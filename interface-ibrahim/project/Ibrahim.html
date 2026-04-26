@@ -980,13 +980,137 @@
     markerEl.style.opacity = nz > 0.02 ? 1 : 0;
   }
 
-  // ---------- audio reactivity (mic in listen, synth in speak) ----------
-  let micAmp = 0;           // 0..1 smoothed amplitude from microphone
-  let micAnalyser = null;
-  let micBuf = null;
-  let micReady = false;
+  // ── backend config ────────────────────────────────────────────────────────
+  const BACKEND_URL  = 'https://ibrahim-backend-production.up.railway.app';
+  const ACCESS_TOKEN = 'f6214183be37ad5e3c593590870077db247a4047c7de3cd72ae008e0f8d447d2';
+
+  function getSession() {
+    let id = sessionStorage.getItem('ibrahim_session');
+    if (!id) { id = `sess_${Date.now()}_${Math.random().toString(36).slice(2)}`; sessionStorage.setItem('ibrahim_session', id); }
+    return id;
+  }
+  const SESSION_ID = getSession();
+
+  // ── audio playback ────────────────────────────────────────────────────────
+  let _audioCtx = null, _audioQueue = [], _audioPlaying = false, _currentSrc = null;
+
+  function unlockAudio() {
+    if (!_audioCtx) { try { _audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; } }
+    if (_audioCtx.state === 'suspended') _audioCtx.resume().catch(() => {});
+    try {
+      const b = _audioCtx.createBuffer(1, 1, 22050);
+      const s = _audioCtx.createBufferSource();
+      s.buffer = b; s.connect(_audioCtx.destination); s.start(0);
+    } catch {}
+  }
+
+  async function _getCtx() {
+    if (!_audioCtx || _audioCtx.state === 'closed') _audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (_audioCtx.state === 'suspended') await _audioCtx.resume();
+    return _audioCtx;
+  }
+
+  async function _drainQueue() {
+    if (_audioPlaying || !_audioQueue.length) return;
+    _audioPlaying = true;
+    try {
+      const ctx = await _getCtx();
+      while (_audioQueue.length) {
+        const buf = _audioQueue.shift();
+        try {
+          const decoded = await ctx.decodeAudioData(buf);
+          const src = ctx.createBufferSource();
+          src.buffer = decoded; src.connect(ctx.destination); _currentSrc = src;
+          await new Promise(ok => { src.onended = () => { _currentSrc = null; ok(); }; src.start(); });
+        } catch {}
+      }
+    } finally { _audioPlaying = false; setState('idle'); }
+  }
+
+  async function playBase64(b64) {
+    try {
+      const bin = atob(b64), bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      _audioQueue.push(bytes.buffer); void _drainQueue();
+    } catch { setState('idle'); }
+  }
+
+  function iosFallback(text, done) {
+    window.speechSynthesis.cancel();
+    const clean = text.replace(/[\u{1F000}-\u{1FFFF}]/gu, '').replace(/\*{1,3}([^*]+)\*{1,3}/g, '$1').trim();
+    const parts = clean.match(/[^.!?…:;]+[.!?…:;]*/g)?.filter(s => s.trim()) ?? [clean];
+    let i = 0;
+    function next() {
+      if (i >= parts.length) { done?.(); return; }
+      const u = new SpeechSynthesisUtterance(parts[i++].trim());
+      u.lang = 'fr-FR'; u.onend = next; u.onerror = next;
+      window.speechSynthesis.speak(u);
+    }
+    next();
+  }
+
+  // ── chat API ──────────────────────────────────────────────────────────────
+  let _busy = false;
+
+  async function askIbrahim(text) {
+    if (_busy) return;
+    _busy = true;
+    captionText.textContent = 'Ibrahim réfléchit…';
+    try {
+      const res = await fetch(`${BACKEND_URL}/api/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${ACCESS_TOKEN}` },
+        body: JSON.stringify({ message: text, sessionId: SESSION_ID }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const d = await res.json();
+      setState('speak');
+      if (d.audio) {
+        await playBase64(d.audio);
+      } else if (d.text) {
+        iosFallback(d.text, () => setState('idle'));
+      } else {
+        setState('idle');
+      }
+    } catch (e) {
+      console.error('[ibrahim]', e);
+      captionText.textContent = 'Erreur de connexion';
+      setTimeout(() => setState('idle'), 2500);
+    } finally { _busy = false; }
+  }
+
+  // ── speech recognition ────────────────────────────────────────────────────
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let _recog = null;
+
+  function startRecognition() {
+    if (!SpeechRec) { captionText.textContent = 'Micro non supporté'; return; }
+    if (_recog) { try { _recog.abort(); } catch {} }
+    _recog = new SpeechRec();
+    _recog.lang = 'fr-FR';
+    _recog.continuous = false;
+    _recog.interimResults = true;
+    _recog.maxAlternatives = 1;
+    _recog.onresult = (e) => {
+      const last = e.results[e.results.length - 1];
+      captionText.textContent = last[0].transcript;
+      if (last.isFinal) { _recog.stop(); askIbrahim(last[0].transcript); }
+    };
+    _recog.onerror = (e) => {
+      if (e.error !== 'aborted') {
+        captionText.textContent = e.error === 'not-allowed' ? 'Micro refusé' : 'Erreur micro';
+        setTimeout(() => setState('idle'), 2000);
+      }
+    };
+    _recog.onend = () => { if (body.getAttribute('data-state') === 'listen' && !_busy) setState('idle'); };
+    _recog.start();
+  }
+
+  // ── audio reactivity (mic → globe visuel) ────────────────────────────────
+  let micAmp = 0, micAnalyser = null, micBuf = null, micReady = false;
 
   async function startMic() {
+    startRecognition();
     if (micReady) return;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
@@ -996,83 +1120,67 @@
       micAnalyser.fftSize = 1024;
       micAnalyser.smoothingTimeConstant = 0.6;
       micBuf = new Uint8Array(micAnalyser.frequencyBinCount);
-      src.connect(micAnalyser);
-      micReady = true;
-    } catch (e) { /* permission refused — fallback to synthesized */ }
+      src.connect(micAnalyser); micReady = true;
+    } catch {}
   }
 
   function sampleMic() {
     if (!micReady || !micAnalyser) return 0;
     micAnalyser.getByteTimeDomainData(micBuf);
     let sum = 0;
-    for (let i = 0; i < micBuf.length; i++) {
-      const v = (micBuf[i] - 128) / 128;
-      sum += v * v;
-    }
-    const rms = Math.sqrt(sum / micBuf.length);
-    return Math.min(1, rms * 3.5);
+    for (let i = 0; i < micBuf.length; i++) { const v = (micBuf[i] - 128) / 128; sum += v * v; }
+    return Math.min(1, Math.sqrt(sum / micBuf.length) * 3.5);
   }
 
-  // smoothed targets for globe transform
   let scaleCur = 1, scaleYCur = 1;
   const globeEl = document.getElementById('globe');
 
   function updateVoiceVisual(dt) {
-    let targetScale = 1, targetScaleY = 1;
+    let ts = 1, tsy = 1;
     if (currentTheme === 'listen') {
       const a = sampleMic();
       micAmp = micAmp * 0.7 + a * 0.3;
-      targetScale = 1 + micAmp * 0.35;
-      targetScaleY = targetScale;
+      ts = tsy = 1 + micAmp * 0.35;
     }
     const k = Math.min(1, dt * 14);
-    scaleCur  += (targetScale  - scaleCur)  * k;
-    scaleYCur += (targetScaleY - scaleYCur) * k;
+    scaleCur  += (ts  - scaleCur)  * k;
+    scaleYCur += (tsy - scaleYCur) * k;
     globeEl.style.transform = `scale(${scaleCur.toFixed(3)}, ${scaleYCur.toFixed(3)})`;
   }
 
-  // ---------- animation loop ----------
+  // ── animation loop ────────────────────────────────────────────────────────
   function loop(t) {
-    const dt = (t - lastT) / 1000;
-    lastT = t;
-    const speed = currentTheme === 'speak' ? 0.35 : currentTheme === 'listen' ? 0.14 : 0.08;
-    lonOffset += speed * dt;
-    renderSphere();
-    updateMarker();
-    updateVoiceVisual(dt);
+    const dt = (t - lastT) / 1000; lastT = t;
+    lonOffset += (currentTheme === 'speak' ? 0.35 : currentTheme === 'listen' ? 0.14 : 0.08) * dt;
+    renderSphere(); updateMarker(); updateVoiceVisual(dt);
     requestAnimationFrame(loop);
   }
-  requestAnimationFrame((t) => { lastT = t; loop(t); });
+  requestAnimationFrame(t => { lastT = t; loop(t); });
 
-  // ---------- build radial rays for speak state ----------
-  (function buildRays() {
+  // ── build rays ────────────────────────────────────────────────────────────
+  (function() {
     const rays = document.getElementById('rays');
-    const N = 48;
-    for (let i = 0; i < N; i++) {
+    for (let i = 0; i < 48; i++) {
       const r = document.createElement('div');
       r.className = 'ray';
-      const angle = (i / N) * 360;
-      r.style.setProperty('--a', angle + 'deg');
+      r.style.setProperty('--a', (i / 48 * 360) + 'deg');
       r.style.setProperty('--d', ((i % 6) * 0.07) + 's');
       rays.appendChild(r);
     }
   })();
 
-  // ---------- build waveform bars ----------
-  (function buildWave() {
+  // ── build waveform ────────────────────────────────────────────────────────
+  (function() {
     const wf = document.getElementById('waveform');
-    const N = 36;
-    for (let i = 0; i < N; i++) {
+    for (let i = 0; i < 36; i++) {
       const b = document.createElement('i');
-      // stagger + random-ish heights via delay
-      const delay = (Math.sin(i * 0.7) * 0.5 + 0.5) * 0.9;
-      b.style.animationDelay = (-delay).toFixed(2) + 's';
+      b.style.animationDelay = (-(Math.sin(i * 0.7) * 0.5 + 0.5) * 0.9).toFixed(2) + 's';
       b.style.animationDuration = (0.7 + (i % 5) * 0.12).toFixed(2) + 's';
       wf.appendChild(b);
     }
   })();
 
-  // ---------- state machine ----------
+  // ── state machine ─────────────────────────────────────────────────────────
   const body = document.body;
   const captionText = document.getElementById('captionText');
   const statusLabel = document.getElementById('statusLabel');
@@ -1083,9 +1191,9 @@
   const btnStop = document.getElementById('btnStop');
 
   const STATES = {
-    idle:   { label: 'Prêt à écouter',     status: 'System · Idle',      ro: 'IDLE',      freq: '0.00 Hz'  },
-    listen: { label: "Ibrahim écoute",     status: 'System · Listening', ro: 'LISTENING', freq: '432.00 Hz' },
-    speak:  { label: 'Ibrahim parle',      status: 'System · Speaking',  ro: 'SPEAKING',  freq: '808.00 Hz' },
+    idle:   { label: 'Prêt à écouter', status: 'System · Idle',      ro: 'IDLE',      freq: '0.00 Hz'  },
+    listen: { label: 'Ibrahim écoute', status: 'System · Listening', ro: 'LISTENING', freq: '432.00 Hz' },
+    speak:  { label: 'Ibrahim parle',  status: 'System · Speaking',  ro: 'SPEAKING',  freq: '808.00 Hz' },
   };
 
   let freqInterval = null;
@@ -1099,43 +1207,40 @@
     captionText.textContent = cfg.label;
     statusLabel.textContent = cfg.status;
     roState.textContent = cfg.ro;
-
     clearInterval(freqInterval);
     if (s === 'idle') {
       roFreq.textContent = cfg.freq;
     } else {
-      // simulate a live frequency readout
       freqInterval = setInterval(() => {
         const base = s === 'listen' ? 432 : 808;
-        const jitter = (Math.random() - 0.5) * (s === 'listen' ? 18 : 46);
-        roFreq.textContent = (base + jitter).toFixed(2) + ' Hz';
+        roFreq.textContent = (base + (Math.random() - 0.5) * (s === 'listen' ? 18 : 46)).toFixed(2) + ' Hz';
       }, 140);
     }
   }
 
-  btnTalk.addEventListener('click', () => setState('listen'));
-  btnReply.addEventListener('click', () => setState('speak'));
-  btnStop.addEventListener('click', () => setState('idle'));
+  btnTalk.addEventListener('click', () => { unlockAudio(); setState('listen'); });
+  btnReply.addEventListener('click', () => { unlockAudio(); setState('speak'); });
+  btnStop.addEventListener('click', () => {
+    if (_recog) { try { _recog.abort(); } catch {} _recog = null; }
+    if (_currentSrc) { try { _currentSrc.stop(); } catch {} }
+    _audioQueue = []; _audioPlaying = false;
+    window.speechSynthesis.cancel();
+    setState('idle');
+  });
 
-  // keyboard shortcuts
-  window.addEventListener('keydown', (e) => {
-    if (e.code === 'Space') { e.preventDefault(); setState('listen'); }
-    if (e.code === 'KeyR')  setState('speak');
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space') { e.preventDefault(); unlockAudio(); setState('listen'); }
     if (e.code === 'Escape') setState('idle');
   });
 
-  // ---------- UTC clock ----------
+  // ── UTC clock ─────────────────────────────────────────────────────────────
   const roTime = document.getElementById('roTime');
   function tick() {
     const d = new Date();
-    const hh = String(d.getUTCHours()).padStart(2,'0');
-    const mm = String(d.getUTCMinutes()).padStart(2,'0');
-    const ss = String(d.getUTCSeconds()).padStart(2,'0');
-    roTime.textContent = `${hh}:${mm}:${ss}`;
+    roTime.textContent = `${String(d.getUTCHours()).padStart(2,'0')}:${String(d.getUTCMinutes()).padStart(2,'0')}:${String(d.getUTCSeconds()).padStart(2,'0')}`;
   }
   tick(); setInterval(tick, 1000);
 
-  // start idle
   setState('idle');
 </script>
 </body>
