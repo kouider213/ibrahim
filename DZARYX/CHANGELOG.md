@@ -1,3 +1,6 @@
+## 28/11 (6) — Auto-critique : plus de faux bugs sur les notifications
+- L'auto-critique de la nuit lisait les blocs ajoutés par le code (« [Notifications AUTOMATIQUES…] », « [Contexte : …] », bouton choisi) comme des paroles de Kouider : « caution Non spécifiée » / « pas encore louée » passaient pour de l'agacement → faux bug « radar et voiture à pousser envoyés sans consentement ». Elle ne garde plus que SES mots (`kouiderOwnWords`) et sait que les notifications auto sont voulues (bug seulement s'il s'en plaint lui-même). Rien n'a été désactivé.
+
 ## 28/11 (5) — Client déjà répondu : plus de rappel
 - « Vérifie avec Houari la demande de +213 794… » revenait le matin alors que Kouider avait déjà répondu sur WhatsApp (pas de dispo) : l'action d'hier est maintenant re-vérifiée (demande déjà répondue = faite) avant d'être reportée, plus seulement à midi.
 - Point de midi : n'affiche plus que les actions qui restent (plus les ✅ déjà faites), « fait N » avec le bon numéro.

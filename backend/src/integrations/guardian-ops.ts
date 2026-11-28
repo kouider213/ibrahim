@@ -13,6 +13,12 @@ import { ai, jsonOf, kvJson, kvPut, tg, research } from './ai-util.js';
 import { supabase } from './supabase.js';
 
 // ── S'améliore seul ──────────────────────────────────────────────────────────
+/** Les mots de Kouider sans les blocs [ … ] ajoutés par le code (notifications citées, contexte, bouton choisi, photo). Vide si rien. */
+export function kouiderOwnWords(text: string): string {
+  let t = text, prev = '';
+  while (t !== prev) { prev = t; t = t.replace(/\[[^\[\]]*\]/g, ' '); }
+  return t.replace(/\s+/g, ' ').trim();
+}
 interface Proposal { kind: 'rule' | 'bug'; text: string; why: string; category?: string }
 const FRUSTRATION = /\b(non|faux|pas ça|n'importe quoi|t'as pas|tu as pas|tu n'as pas|j'ai dit|je t'ai dit|encore|toujours pas|bug|marche pas|ça marche pas|pourquoi tu|arrête|c'est pas|oublié|tu comprends pas|réessaie|re-?fais)\b/i;
 
@@ -23,12 +29,17 @@ export async function jobSelfImprove(): Promise<string> {
   const rows = (data ?? []) as Array<{ role: string; content: string }>;
   const moments: string[] = [];
   rows.forEach((r, i) => {
-    if (r.role === 'user' && FRUSTRATION.test(String(r.content).slice(0, 300)) && i > 0) {
-      moments.push(`DZARYX : ${String(rows[i - 1]!.content).slice(0, 500)}\nKOUIDER : ${String(r.content).slice(0, 400)}${rows[i + 1] ? `\nDZARYX ensuite : ${String(rows[i + 1]!.content).slice(0, 300)}` : ''}`);
-    }
+    if (r.role !== 'user' || i === 0) return;
+    // 28/11 : seulement SES mots — les blocs « [Notifications AUTOMATIQUES…] », « [Contexte : …] », « [Tu m'as envoyé cette
+    // notification…] » ajoutés par le code faisaient croire à une frustration (« caution Non spécifiée », « pas encore louée »)
+    // et l'auto-critique les lisait comme ses paroles → faux bug « notifs radar envoyées sans consentement » (tâche jtszk).
+    const own = kouiderOwnWords(String(r.content));
+    if (own.length < 2 || !FRUSTRATION.test(own.slice(0, 300))) return;
+    moments.push(`DZARYX : ${String(rows[i - 1]!.content).slice(0, 500)}\nKOUIDER : ${own.slice(0, 400)}${rows[i + 1] ? `\nDZARYX ensuite : ${String(rows[i + 1]!.content).slice(0, 300)}` : ''}`);
   });
   if (!moments.length) { await kvPut('improve:pending', []); return 'aucune correction hier'; }
   const o = jsonOf<{ proposals?: Proposal[] }>(await ai(`Tu es Dzaryx et tu fais ton auto-critique. Voici les moments d'hier où Kouider t'a corrigé ou s'est agacé :\n\n${moments.slice(0, 25).join('\n\n———\n\n')}\n\n`
+    + 'Les lignes KOUIDER sont SES mots exacts. Les notifications automatiques (radar concurrents, voiture à pousser, rappels, coach, départs…) sont des fonctions VOULUES par lui : ne les signale comme bug QUE s\'il s\'en plaint lui-même avec ses mots.\n'
     + 'Pour chaque VRAIE erreur de ta part (pas quand c\'était juste une conversation), propose UNE amélioration : soit "rule" = une règle de comportement claire que tu suivras désormais (formulée « Toujours… » / « Ne jamais… »), soit "bug" = un problème technique (outil qui échoue, info fausse renvoyée par un outil, fonction qui manque) à corriger dans ton code. Maximum 5, les plus utiles. Pas de doublon.\n'
     + 'Réponds UNIQUEMENT : {"proposals":[{"kind":"rule|bug","text":"la règle ou le bug, précis","why":"le moment qui le montre, en 1 phrase","category":"business|client|pricing|communication|operations|reminder"}]}', { quality: true, max: 1500 })) ?? {};
   const all = (o.proposals ?? []).filter(p => p.text).slice(0, 5);
