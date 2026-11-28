@@ -54,6 +54,7 @@ import { SOCKET_EVENTS }                         from '../config/constants.js';
 import { redis }                                 from '../queue/queue.js';
 import { saveBeforeState, saveAfterState }        from '../integrations/vehicle-state.js';
 import { executeImageToImage }                    from '../integrations/image-to-image.js';
+import { markCorrectionTurn }                      from '../utils/correction-turn.js';
 import { scanIdentity }                            from '../integrations/tool-executor.js';
 import { savePropertyBeforeState, savePropertyAfterState } from '../integrations/property-state.js';
 
@@ -575,6 +576,7 @@ INTERDIT : lui dire de rentrer chez lui ou de quitter le travail, proposer d'app
   // 16/11 : les raccourcis photo ne lisent que SES mots, pas les consignes [entre crochets] ajoutées par le code
   // (« Tu voit une différence » + 3 photos du corps → retouche lancée à cause de « « modifie mon agenda » » du contexte ne-pas-déranger).
   const ownWords = userMessage.replace(/\[[^\]]*\]/g, ' ').trim();
+  markCorrectionTurn(sessionId, userMessage);   // 28/11 : message modifié dans Telegram → un nouveau rappel remplace l'ancien
 
   // ── Surnoms / mots interdits (21/11) : « Plus jamais tu m'appelle mon rebeu » était compris comme « ne m'appelle plus
   // au téléphone » → réponse fausse puis « ⚠️ Je n'ai pas exécuté cette action ». Le CODE comprend et enregistre.

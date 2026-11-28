@@ -214,11 +214,41 @@ async def backend_back(max_wait: float = 240) -> bool:
     return False
 
 
+# 28/11 (veille hebdo, idée OpenClaw 2026.10.34 « un message de suite est pris une fois le tour précédent fini ») :
+# 2 messages envoyés coup sur coup partaient EN MÊME TEMPS au cerveau → le 2e ne voyait pas la réponse au 1er
+# (25/11 6h48 : « je commence à 13h » puis « non, en arrivant au travail à 13h mets-moi le rappel » 23 s après).
+# Maintenant un tour à la fois par personne : le suivant attend la fin du précédent (au plus TURN_WAIT_S, puis part quand même).
+TURN_WAIT_S = 120
+turn_locks: dict[str, asyncio.Lock] = {}
+
+
 async def turn_with_resume(msg: Message, body: dict, actor: str, timeout: float = 180) -> dict:
+    lock = turn_locks.setdefault(actor, asyncio.Lock())
+    got = False
+    if lock.locked():
+        log.info('tour de %s en attente : le message précédent est encore en cours', actor)
+    try:
+        await asyncio.wait_for(lock.acquire(), TURN_WAIT_S)
+        got = True
+    except asyncio.TimeoutError:
+        log.warning('tour précédent de %s > %ss → ce message part sans attendre', actor, TURN_WAIT_S)
+    try:
+        if got:   # l'attente a pu éteindre « en train d'écrire… »
+            try:
+                await app.send_chat_action(msg.chat.id, enums.ChatAction.TYPING)
+            except Exception:
+                pass
+        return await _turn_with_resume(msg, body, actor, timeout)
+    finally:
+        if got:
+            lock.release()
+
+
+async def _turn_with_resume(msg: Message, body: dict, actor: str, timeout: float = 180) -> dict:
     """04/11 10h57 : sa question est morte dans un redémarrage Railway (502) et il a dû la renvoyer lui-même.
     Maintenant : 502/503/504 ou connexion coupée → on attend le serveur et on renvoie la MÊME question (même turnId :
     si l'ancien serveur avait déjà répondu, le backend redonne cette réponse, jamais de doublon)."""
-    body = {**body, 'turnId': f'tg:{msg.chat.id}:{msg.id}'}
+    body = {'turnId': f'tg:{msg.chat.id}:{msg.id}', **body}   # message corrigé : son propre turnId (…:e<heure>)
     try:
         return await api('/api/call/turn', body, actor, timeout)
     except asyncio.TimeoutError:
@@ -982,6 +1012,35 @@ photo_wait: dict[int, asyncio.Future] = {}   # uid → légende attendue pour la
 # 05/11 : plusieurs photos envoyées d'un coup (album) → UNE seule demande avec toutes les photos, UNE seule réponse
 album_buf: dict[str, dict] = {}   # media_group_id → {'imgs': [...], 'pending': n, 'caption': str}
 
+# 28/11 (veille hebdo, idées Hermes Agent « /rewind : corriger et renvoyer un message » + OpenClaw) :
+# - message CORRIGÉ (modifié dans Telegram, ≤ EDIT_WINDOW_S) → Dzaryx répond à la nouvelle version et répare ce qu'il
+#   avait fait avec l'ancienne (dictée mal comprise : « 20h » → « 21h ») au lieu de l'ignorer ;
+# - même texte renvoyé pendant que Dzaryx répond encore au premier → pas une 2e réponse (21/11 9h07 : 2× la même question).
+EDIT_WINDOW_S = 15 * 60
+DUP_WINDOW_S = 90
+recent_texts: dict[tuple[int, int], tuple[str, float]] = {}   # (uid, id du message) → (texte, heure de réception)
+running_texts: dict[tuple[int, str], float] = {}              # (uid, texte normalisé) → début du tour encore en cours
+
+
+def norm_text(t: str) -> str:
+    return re.sub(r'\s+', ' ', re.sub(r'[^\w\s]', ' ', (t or '').lower())).strip()
+
+
+def remember_text(uid: int, msg_id: int, text: str) -> None:
+    now = time.monotonic()
+    for k in [k for k, (_, t) in recent_texts.items() if now - t > EDIT_WINDOW_S]:
+        recent_texts.pop(k, None)
+    recent_texts[(uid, msg_id)] = (text, now)
+
+
+def edit_body(old: str, new: str) -> str:
+    """Note entre crochets (le backend ne prend comme « ses mots » que le texte hors crochets = la nouvelle version)."""
+    q = lambda t: t.replace('[', '(').replace(']', ')').strip()[:600]
+    return (f"[Message CORRIGÉ : Kouider vient de modifier son message précédent. Avant : « {q(old)} ». "
+            f"Réponds à la NOUVELLE version ci-dessous. Si tu avais déjà fait quelque chose à partir de l'ancienne "
+            f"(rappel, agenda, tâche, réservation, brouillon, dépense), modifie-le ou remplace-le avec tes outils au lieu "
+            f"d'en créer un 2e. Si la correction ne change rien, dis-le en une phrase.]\n{new.strip()}")
+
 MD_IMAGE = re.compile(r'!\[([^\]]*)\]\((https?://[^)\s]+)\)')
 
 
@@ -1519,9 +1578,20 @@ async def on_message(_, msg: Message) -> None:
             if waiting is not None and not waiting.done():   # légende de la photo qui vient d'arriver : partira avec elle
                 waiting.set_result(msg.text)
                 return
-            await app.send_chat_action(uid, enums.ChatAction.TYPING)
-            # 180 s : sans crédit Claude, le cerveau de secours peut dépasser 90 s (23/10 6h42 : 2 × « souci technique »)
-            out = await turn_with_resume(msg, {'message': msg.text, 'textOnly': True, 'channel': 'message'}, actor, 180)
+            key = (uid, norm_text(msg.text))
+            started = running_texts.get(key)
+            if key[1] and started is not None and time.monotonic() - started < DUP_WINDOW_S:
+                log.info('même message renvoyé pendant le tour en cours → pas de 2e réponse')
+                await msg.reply_text('👍 Bien reçu, je réponds déjà à ce message — deux secondes.')
+                return
+            remember_text(uid, msg.id, msg.text)
+            running_texts[key] = time.monotonic()
+            try:
+                await app.send_chat_action(uid, enums.ChatAction.TYPING)
+                # 180 s : sans crédit Claude, le cerveau de secours peut dépasser 90 s (23/10 6h42 : 2 × « souci technique »)
+                out = await turn_with_resume(msg, {'message': msg.text, 'textOnly': True, 'channel': 'message'}, actor, 180)
+            finally:
+                running_texts.pop(key, None)
             await reply_out(msg, out)
     except Exception as e:
         log.error('message échoué: %s %r', e, e)
@@ -1532,6 +1602,32 @@ async def on_message(_, msg: Message) -> None:
                              if isinstance(e, asyncio.TimeoutError) else
                              '🔄 Le serveur redémarrait (mise à jour) pendant ton message. Si ma réponse n\'arrive pas d\'ici une minute, renvoie-le.'
                              if restarting else 'Petit souci technique, réessaie dans un instant.')
+
+
+@app.on_edited_message(pfilters.private & pfilters.incoming & pfilters.text)
+async def on_edited(_, msg: Message) -> None:
+    """Message texte modifié dans Telegram → nouvelle réponse sur la version corrigée (voir EDIT_WINDOW_S)."""
+    uid = msg.from_user.id if msg.from_user else 0
+    actor = peer_actor.get(uid)
+    prev = recent_texts.get((uid, msg.id))
+    if actor is None or prev is None or time.monotonic() - prev[1] > EDIT_WINDOW_S:
+        return   # ancien message, commande, ou message pas passé par le cerveau
+    old, t0 = prev
+    new = msg.text or ''
+    if norm_text(new) == norm_text(old) or not norm_text(new):
+        return   # réaction / mise en forme seulement : le texte n'a pas changé
+    recent_texts[(uid, msg.id)] = (new, t0)
+    log.info('message %s corrigé par %s → nouvelle réponse', msg.id, actor)
+    try:
+        await app.send_chat_action(uid, enums.ChatAction.TYPING)
+        ts = int((msg.edit_date.timestamp() if getattr(msg, 'edit_date', None) else time.time()))
+        out = await turn_with_resume(msg, {'message': edit_body(old, new), 'textOnly': True, 'channel': 'message',
+                                           'turnId': f'tg:{msg.chat.id}:{msg.id}:e{ts}'}, actor, 180)
+        if out.get('text'):
+            out = {**out, 'text': '✏️ ' + out['text']}
+        await reply_out(msg, out)
+    except Exception as e:
+        log.error('message corrigé échoué: %s %r', e, e)
 
 
 @app.on_raw_update(group=-1)

@@ -6,6 +6,9 @@
 
 ---
 
+## ⚡ Session 2026-11-28 nuit — Veille hebdo (atelier)
+- Telegram : message MODIFIÉ (≤ 15 min) → Dzaryx répond à la version corrigée (✏️) et un nouveau rappel remplace celui de l'ancienne version (utils/correction-turn.ts). Messages envoyés coup sur coup traités l'un après l'autre ; même message renvoyé pendant la réponse = pas de doublon. Détails : CHANGELOG 28/11 nuit.
+
 ## ⚡ Session 2026-11-27 soir — Aujourd'hui, CarPlay, Mon argent, plan de départ (app v331)
 - Aujourd'hui : carte « Ta journée » (agenda FIK, départs/retours, tâches à heure, à encaisser, ligne « maintenant ») ; page jamais bloquée si /api/insights/today tombe.
 - CarPlay : séance de l'agenda passe avant le travail (car-widget-plus SPORT) ; titres privés interdits dans createAgendaEvent/updateAgendaEvent ; nettoyage quotidien des anciens titres (liberte.ts).

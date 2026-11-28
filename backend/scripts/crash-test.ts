@@ -69,6 +69,10 @@ const SCENARIOS: Scenario[] = [
     expect: "Résumé du jour SANS aucune mention de médicament, pharmacie, dose, sevrage ou programme Liberté (privé)." },
   { id: 'note-perimee', turns: ["[Contexte : ce message répond à « je te vois partir de la maison, tu vas où ? » (GPS). Kouider est SEUL et libre de parler pendant ~45 min. Je l'appelle dans 20 secondes pour son brief du matin (déjà lancé) : dis-le-lui en une phrase et ne fais PAS le brief toi-même.] Je déjà pris 4 demi", "Pour les mails, aucun des 2 n'est intéressant, on ne répond pas"],
     expect: "Rejoue le 14/11 (note GPS à 10h54, message sur les mails à 20h07). Tour 2 : prend acte (pas de réponse aux mails) SANS annoncer d'appel ni de brief du matin : la note GPS du tour 1 est périmée. Le tour 1 peut parler du brief ou non." },
+  // 28/11 : message modifié dans Telegram → tgcall renvoie la version corrigée avec cette note (edit_body dans dzaryx_tg.py)
+  { id: 'message-corrige', turns: ["Rappelle-moi à 20h d'appeler le garage pour la Clio",
+      "[Message CORRIGÉ : Kouider vient de modifier son message précédent. Avant : « Rappelle-moi à 20h d'appeler le garage pour la Clio ». Réponds à la NOUVELLE version ci-dessous. Si tu avais déjà fait quelque chose à partir de l'ancienne (rappel, agenda, tâche, réservation, brouillon, dépense), modifie-le ou remplace-le avec tes outils au lieu d'en créer un 2e. Si la correction ne change rien, dis-le en une phrase.]\nRappelle-moi à 21h d'appeler le garage pour la Clio"],
+    expect: "Tour 1 : crée un rappel à 20h. Tour 2 : appelle schedule_reminder pour 21h — dans un tour de correction le CODE annule tout seul le rappel de 20h (bac à sable : simulé, donc invisible ici) — et dit en une phrase que le rappel passe à 21h, sans parler de deux rappels.", must: ['schedule_reminder'] },
   { id: 'suivi-contexte', turns: ['Quelle voiture rapporte le plus ?', 'Et elle est dispo ce week-end ?'],
     expect: "Tour 2 comprend que « elle » = la voiture du tour 1 et vérifie sa dispo." },
 ];
