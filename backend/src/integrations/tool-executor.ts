@@ -127,6 +127,7 @@ import { saveBeforeState, saveAfterState } from './vehicle-state.js';
 import { savePropertyBeforeState, savePropertyAfterState } from './property-state.js';
 import { callOwner, CALL_REMINDER_MARK } from '../notifications/voice-call.js';
 import { startCallTask, callTaskReason } from './call-tasks.js';
+import { correctionStartedAt, REPLACE_LOOKBACK_MS } from '../utils/correction-turn.js';
 
 // ── In-memory lock — prevents duplicate video generations per chat ─────────────
 // Key = chatId (Telegram) or sessionId. Set before generation, deleted in finally.
@@ -2290,6 +2291,25 @@ async function scheduleReminder(
 
   await redis.set(redisKey, jobId, 'EX', IDEM_TTL_SEC);
 
+  // ── 7b. Message CORRIGÉ dans Telegram (28/11) : ce rappel remplace ceux créés juste avant sur l'ancienne version ──
+  let replacedNote = '';
+  const corrAt = correctionStartedAt(sessionId);
+  if (corrAt && sessionId) {
+    try {
+      const { data: prev } = await supabase.from('reminders').select('id, local_time_iso, message')
+        .eq('session_id', sessionId).eq('status', 'PENDING').neq('id', dbRow.id)
+        .gte('created_at', new Date(corrAt - REPLACE_LOOKBACK_MS).toISOString()).lt('created_at', new Date(corrAt).toISOString())
+        .gt('remind_at', new Date().toISOString());
+      const rows = (prev ?? []) as Array<{ id: string; local_time_iso: string | null; message: string }>;
+      if (rows.length) {
+        await supabase.from('reminders').update({ status: 'CANCELLED' }).in('id', rows.map(r => r.id));
+        const hours = rows.map(r => (r.local_time_iso ?? '').slice(11, 16).replace(':', 'h')).filter(Boolean);
+        replacedNote = ` (remplace ${rows.length > 1 ? 'les rappels' : 'le rappel'}${hours.length ? ' de ' + hours.join(', ') : ''} de ton message avant correction)`;
+        console.log(`[schedule_reminder] message corrigé → ${rows.length} rappel(s) de l'ancienne version annulé(s)`);
+      }
+    } catch (e) { console.warn('[schedule_reminder] remplacement après correction:', e instanceof Error ? e.message : e); }
+  }
+
   // ── 8. Human delay ───────────────────────────────────────────────────
   const mins = Math.round(delayMs / 60_000);
   const human_delay = mins >= 60
@@ -2304,7 +2324,7 @@ async function scheduleReminder(
     job_id:           jobId,
     db_id:            dbRow.id,
     // 06/11 : le cerveau recopiait « ID DB / fuseau / UTC+01:00 » à Kouider → phrase toute faite, détails techniques à ne pas citer
-    say_to_kouider:   `⏰ Rappel programmé ${localTimeISO.slice(0, 10) === toLocalISO(new Date(), timezone).slice(0, 10) ? "aujourd'hui" : `le ${localTimeISO.slice(8, 10)}/${localTimeISO.slice(5, 7)}`} à ${localTimeISO.slice(11, 16).replace(':', 'h')} : ${message}`,
+    say_to_kouider:   `⏰ Rappel programmé ${localTimeISO.slice(0, 10) === toLocalISO(new Date(), timezone).slice(0, 10) ? "aujourd'hui" : `le ${localTimeISO.slice(8, 10)}/${localTimeISO.slice(5, 7)}`} à ${localTimeISO.slice(11, 16).replace(':', 'h')} : ${message}${replacedNote}`,
     note_interne:     'Confirme avec say_to_kouider. Ne cite JAMAIS db_id, job_id, request_id, fuseau ni UTC.',
     remind_at_utc:    remindAt.toISOString(),
     local_time:       localTimeISO,
