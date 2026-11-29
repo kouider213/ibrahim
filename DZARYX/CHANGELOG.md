@@ -1,3 +1,10 @@
+## 29/11/2026 (5) — Récap argent PDF corrigé
+- Factures snus (perso:stock:orders) absentes du récap → « Commandes snus (factures) » ; une facture payée le même jour qu'un « retrait sans motif » du même ordre de prix = ce retrait (plus compté sans motif).
+- « Pris sur l'argent du jour » compté dans les sorties ; « argent récupéré » n'est plus un gain (ni meilleur jour) — page MON ARGENT et Telegram aussi (cat recupere).
+- Coût par pièce et vraie marge = coût réel des pièces vendues (factures, modèle par modèle), plus « ventes − commandes » ni l'ancien réglage.
+- Trou de jours sans rien de noté (≥ 5 j) signalé en tête ; moyenne par jour de semaine sur les jours notés ; « fin de mois à ce rythme » masqué s'il y a un trou.
+- Livre de caisse : les ventes / prises / corrections de l'app y sont écrites (courbe du cash arrêtée au 27/11 avant) ; fin de courbe = cash du jour.
+
 ## 29/11/2026 (4) — Mon argent : 10 pièces d'un coup, vraie marge, appart / maison + vente voiture reliés aux demandes
 - Snus : boutons « 10 pièces à 50 € » / « 10 pièces à 60 € » enregistrés en un geste ; « Valider la vente » ramené au milieu de l'écran ; une requête bloquée ne gèle plus les boutons (coupée à 25 s).
 - Marge fausse : le coût venait d'un vieux réglage (commande ÷ pièces) → coût réel du MODÈLE vendu sur sa dernière facture (livraison + taxes réparties) ; la marge affichée était trop basse. Prix moyen inchangé (juste) + « N pièces comptées » + coût affiché.

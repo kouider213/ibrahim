@@ -9,7 +9,7 @@ import { supabase } from './supabase.js';
 import { computeBookingFinancials } from './finance.js';
 import { readCashLog, type CashLog } from './argent-direct.js';
 
-type Entry = { d: string; t: 'vente' | 'achat' | 'depense'; cat: string; amount: number; mode: 'cash' | 'carte'; note?: string };
+type Entry = { d: string; t: 'vente' | 'achat' | 'depense' | 'prise'; cat: string; amount: number; mode: 'cash' | 'carte'; note?: string; qty?: number; pid?: string; label?: string };
 type Item = { label: string; value: number; color?: string };
 
 const eur = (n: number) => `${Math.round(n).toLocaleString('fr-FR').replace(/[  ]/g, ' ')} €`;
@@ -57,6 +57,8 @@ export interface Recap {
   order?: { cost: number; everyDays: number; pieces?: number; last?: string; dueIn?: number };
   goal?: { amount: number; until: string };
   snusMargin: number; snusSales: number; snusOrders: number; monthEnd?: number; runway?: number;
+  snusPieces: number; costPiece: number | null; recovered: number; taken: number; gap?: { from: string; to: string; days: number };
+  invoices: Array<{ d: string; total: number; pieces: number; cash: boolean }>;
   savingsBefore?: number; cashBefore?: number; bigOuts: CashLog[];
 }
 
@@ -69,14 +71,39 @@ export async function recapData(from: string | undefined, to: string, title?: st
   const moves = log.filter(e => e.d >= start && e.d <= to);
   const days = dayCount(start, to);
   const sales = list.filter(e => e.t === 'vente'), achats = list.filter(e => e.t === 'achat'), deps = list.filter(e => e.t === 'depense');
-  const unexplained = moves.filter(m => m.delta < 0 && (m.kind === 'retrait' || m.kind === 'ecart'));
+  // 29/11 (Kouider : « regarde que le récap est correct ») — corrections :
+  // • les factures fournisseur (perso:stock:orders) n'étaient pas comptées : une facture payée le même jour (±2 j) qu'un
+  //   « retrait sans motif » du même ordre de prix EST ce retrait → classée « commande snus » ;
+  // • « pris sur l'argent du jour » (repas…) n'était pas une sortie ; • « 400 € récupérés » comptait comme un gain (meilleur jour) ;
+  // • marge snus = ventes − coût réel des pièces vendues (factures), plus « ventes − commandes ».
+  const sp = await import('./stock-produits.js');
+  const [cat, ords] = await Promise.all([sp.catalog().catch(() => []), sp.orders().catch(() => [])]);
+  let unexplainedAll = moves.filter(m => m.delta < 0 && (m.kind === 'retrait' || m.kind === 'ecart'));
+  const invoices: Recap['invoices'] = [];
+  const matchedOut = new Map<CashLog, number>();
+  for (const o of ords.filter(x => x.total && x.d >= start && x.d <= to)) {
+    const pieces = o.lines.reduce((a, l) => a + l.qty, 0);
+    const m = unexplainedAll.find(x => !matchedOut.has(x) && Math.abs(dayCount(x.d, o.d)) <= 3 && -x.delta >= o.total! * 0.9 && -x.delta <= o.total! * 1.25);
+    if (m) matchedOut.set(m, o.total!);
+    invoices.push({ d: o.d, total: o.total!, pieces, cash: !!m });
+  }
+  // le reste d'un retrait au-delà de la facture reste « sans motif »
+  const unexplained = unexplainedAll.flatMap(m => { const t = matchedOut.get(m); if (t === undefined) return [m]; const rest = -m.delta - t; return rest >= 1 ? [{ ...m, delta: -Math.round(rest), why: 'reste du retrait après la commande' }] : []; });
+  unexplainedAll = [];
   const unknownOut = unexplained.reduce((s, m) => s - m.delta, 0);
-  const gains = sum(sales), orders = sum(achats), spent = sum(deps);
+  // « récupéré » : de l'argent qui revient (prêt, dû), pas une vente
+  const isRecovered = (e: Entry) => e.cat === 'recupere' || (e.cat === 'cash' && moves.some(m => m.d === e.d && m.kind === 'ajout' && Math.abs(m.delta - e.amount) < 1 && /r[ée]cup/i.test(m.why)));
+  const recoveredL = sales.filter(isRecovered);
+  const realSales = sales.filter(e => !isRecovered(e));
+  const prises = list.filter(e => e.t === 'prise');
+  const taken = sum(prises), recovered = sum(recoveredL);
+  const invoiceTotal = invoices.reduce((a, i) => a + i.total, 0);
+  const gains = sum(realSales), orders = sum(achats) + invoiceTotal, spent = sum(deps);
 
   const byDay: Recap['byDay'] = [];
   for (let d = start; d <= to; d = addDays(d, 1)) {
-    const u = unexplained.filter(m => m.d === d).reduce((s, m) => s - m.delta, 0);
-    byDay.push({ d, gain: sum(sales.filter(e => e.d === d)), out: sum([...achats, ...deps].filter(e => e.d === d && e.mode === 'cash')) + u });
+    const u = unexplained.filter(m => m.d === d).reduce((s, m) => s - m.delta, 0) + invoices.filter(i => i.cash && i.d === d).reduce((a, i) => a + i.total, 0);
+    byDay.push({ d, gain: sum(realSales.filter(e => e.d === d)), out: sum([...achats, ...deps, ...prises].filter(e => e.d === d && e.mode === 'cash')) + u });
   }
   // Courbe du cash : dernier solde connu de chaque jour
   const before = log.filter(m => m.d < start).at(-1);
@@ -89,8 +116,11 @@ export async function recapData(from: string | undefined, to: string, title?: st
     if (cur != null) curve.push({ d, cash: cur });
   }
 
+  // Fin de la courbe = le cash d'aujourd'hui (les ventes de l'app n'étaient pas au livre de caisse avant le 29/11)
+  if (to === today && f.sideCash != null) { const lastPt = curve.at(-1); if (lastPt?.d === today) lastPt.cash = f.sideCash; else curve.push({ d: today, cash: f.sideCash }); }
+  // Moyenne par jour de la semaine : seulement les jours NOTÉS (un jour oublié n'est pas un jour à 0 €)
   const weekdays = [1, 2, 3, 4, 5, 6, 0].map(w => {
-    const ds = byDay.filter(x => wd(x.d) === w);
+    const ds = byDay.filter(x => wd(x.d) === w && x.gain > 0);
     const total = ds.reduce((s, x) => s + x.gain, 0);
     return { label: DAYS[w]!, total, n: ds.length, avg: ds.length ? Math.round(total / ds.length) : 0 };
   });
@@ -102,24 +132,37 @@ export async function recapData(from: string | undefined, to: string, title?: st
   const b = budget(f);
   const fik = await fikShare(start, to).catch(() => ({ net: 0, missing: 0, n: 0 }));
   const salesBy = new Map<string, number>();
-  for (const e of sales) salesBy.set(e.cat, (salesBy.get(e.cat) ?? 0) + e.amount);
+  for (const e of realSales) salesBy.set(e.cat, (salesBy.get(e.cat) ?? 0) + e.amount);
   const sources: Item[] = [
     ...(b.salary ? [{ label: `Salaire (${monthKeys.length} mois)`, value: b.salary * monthKeys.length }] : []),
-    ...(b.extra ? [{ label: 'Heures sup', value: Math.round(b.extra * monthKeys.length) }] : []),
+    ...(b.extra ? [{ label: 'Heures sup (prévues)', value: Math.round(b.extra * monthKeys.length) }] : []),
     ...[...salesBy].map(([label, value]) => ({ label: catName(label), value })),
     ...(fik.net > 0 ? [{ label: 'FIK (ta part)', value: fik.net }] : []),
+    ...(recovered > 0 ? [{ label: 'Argent récupéré (pas un gain)', value: recovered, color: '#9AA3AD' }] : []),
   ].sort((x, y) => y.value - x.value);
   const out = new Map<string, number>();
   for (const e of achats) out.set(`Commandes ${e.cat}`, (out.get(`Commandes ${e.cat}`) ?? 0) + e.amount);
+  if (invoiceTotal) out.set('Commandes snus (factures)', (out.get('Commandes snus') ?? 0) + invoiceTotal), out.delete('Commandes snus');
+  if (taken) out.set('Pris sur l\'argent du jour', taken);
   for (const e of deps) out.set(capital(e.cat), (out.get(capital(e.cat)) ?? 0) + e.amount);
   if (unknownOut) out.set('Sorties sans motif', unknownOut);
   if (b.charges) out.set(`Charges fixes (${monthKeys.length} mois)`, b.charges * monthKeys.length);
   const sinks: Item[] = [...out].map(([label, value]) => ({ label, value })).sort((x, y) => y.value - x.value);
 
   const side = (f.side?.label ?? 'snus').toLowerCase();
-  const snusSales = sum(sales.filter(e => e.cat === side || e.cat === 'cash')), snusOrders = sum(achats.filter(e => e.cat === side));
-  const lastOrder = all.filter(e => e.t === 'achat' && e.cat === side).map(e => e.d).sort().at(-1);
-  const order = f.side?.order ? { cost: f.side.order.cost, everyDays: f.side.order.everyDays, pieces: f.side.order.pieces, last: lastOrder, dueIn: lastOrder ? f.side.order.everyDays - (dayCount(lastOrder, today) - 1) : undefined } : undefined;
+  const snusL = realSales.filter(e => e.cat === side || e.cat === 'cash');
+  const snusSales = sum(snusL), snusOrders = sum(achats.filter(e => e.cat === side)) + invoiceTotal;
+  // Coût réel d'une pièce : modèle vendu sur sa dernière facture (frais répartis) ; vente en euros sans modèle → moyenne de la dernière facture
+  const lastInv = [...ords].reverse().find(x => x.total && x.lines.length);
+  const avgCost = lastInv ? lastInv.total! / lastInv.lines.reduce((a, l) => a + l.qty, 0) : (f.side?.order?.pieces && f.side.order.cost ? f.side.order.cost / f.side.order.pieces : null);
+  const costOf = (pid?: string) => { if (!pid) return avgCost; const lo = [...ords].reverse().find(x => x.total && x.lines.some(l => l.pid === pid)); const lu = lo?.lines.find(l => l.pid === pid); return lo && lu ? sp.realUnit(lo, lu.unit) : cat.find(p => p.id === pid)?.cost ?? avgCost; };
+  const snusPieces = Math.round(snusL.reduce((a, e) => a + (e.qty ?? (e.note === 'correction' ? 0 : e.amount / 6)), 0));
+  const snusCost = snusL.reduce((a, e) => a + (e.qty ?? (e.note === 'correction' ? 0 : e.amount / 6)) * (costOf(e.pid) ?? 0), 0);
+  const costPiece = snusPieces && avgCost != null ? snusCost / snusPieces : avgCost;
+  // Le plus long trou sans rien de noté (au moins 5 jours) : le récap est incomplet sur cette période
+  let gap: Recap['gap']; { let run: string[] = []; for (const x of [...byDay, { d: '9999-12-31', gain: 1, out: 0 }]) { if (!x.gain && !x.out) run.push(x.d); else { if (run.length >= 5 && (!gap || run.length > gap.days)) gap = { from: run[0]!, to: run.at(-1)!, days: run.length }; run = []; } } }
+  const lastOrder = [...all.filter(e => e.t === 'achat' && e.cat === side).map(e => e.d), ...ords.filter(o => o.lines.length).map(o => o.d)].sort().at(-1);
+  const order = f.side?.order ? { cost: lastInv?.total ? Math.round(lastInv.total) : f.side.order.cost, everyDays: f.side.order.everyDays, pieces: f.side.order.pieces, last: lastOrder, dueIn: lastOrder ? f.side.order.everyDays - (dayCount(lastOrder, today) - 1) : undefined } : undefined;
 
   const noData = byDay.filter(x => !x.gain && !x.out).length;
   const cashOut = byDay.reduce((s, x) => s + x.out, 0);
@@ -138,11 +181,12 @@ export async function recapData(from: string | undefined, to: string, title?: st
     soldDays: byDay.filter(x => x.gain > 0).length, noData, months: monthKeys.length,
     ...(order ? { order } : {}),
     ...(f.goal ? { goal: { amount: f.goal.amount, until: f.goal.until } } : {}),
-    snusMargin: snusSales - snusOrders, snusSales, snusOrders,
-    ...(isCurrent && gains > 0 ? { monthEnd: Math.round(gains / days * inMonth) } : {}),
+    snusMargin: Math.round(snusSales - snusCost), snusSales, snusOrders, snusPieces, costPiece: costPiece != null ? Math.round(costPiece * 100) / 100 : null,
+    recovered, taken, invoices, ...(gap ? { gap } : {}),
+    ...(isCurrent && gains > 0 && !gap ? { monthEnd: Math.round(gains / days * inMonth) } : {}),
     ...(cashOut > 0 ? { runway: Math.round((f.sideCash ?? 0) / (cashOut / days)) } : {}),
     ...(snap ? { savingsBefore: snap.savings, cashBefore: snap.cash } : {}),
-    bigOuts: moves.filter(m => m.delta < 0).sort((x, y) => x.delta - y.delta).slice(0, 5),
+    bigOuts: moves.filter(m => m.delta < 0).map(m => matchedOut.has(m) ? { ...m, why: `commande snus (facture ${eur(matchedOut.get(m)!)})` } : m).sort((x, y) => x.delta - y.delta).slice(0, 5),
   };
 }
 
@@ -285,10 +329,14 @@ export async function recapPdf(r: Recap): Promise<Buffer> {
   const delta = r.cashStart != null ? r.cash - r.cashStart : null;
   const source = r.sources[0], sink = r.sinks[0], cashSink = r.sinks.filter(s => !/^Charges fixes/.test(s.label))[0];
   const lines = [
+    r.gap ? `ATTENTION : rien n'a été noté du ${dm(r.gap.from)} au ${dm(r.gap.to)} (${r.gap.days} jours). Les ventes de ces jours manquent : ce récap est incomplet. Dis-moi « du ${dm(r.gap.from)} au ${dm(r.gap.to)} j'ai fait environ X € » et je les ajoute.` : '',
     delta != null ? `Ta caisse est passée de ${eur(r.cashStart!)} à ${eur(r.cash)}, soit ${sign(delta)}.` : '',
     source ? `Le plus d'argent vient de : ${source.label.toLowerCase()} (${eur(source.value)}).` : '',
     sink ? `La plus grosse sortie : ${sink.label.toLowerCase()} (${eur(sink.value)}).` : '',
     cashSink && cashSink !== sink ? `La plus grosse sortie de cash : ${cashSink.label.toLowerCase()} (${eur(cashSink.value)}).` : '',
+    r.recovered ? `${eur(r.recovered)} récupérés (argent qui revient, pas un gain) : comptés à part.` : '',
+    r.taken ? `${eur(r.taken)} pris sur l'argent du jour (repas, etc.) : comptés dans les sorties.` : '',
+    r.invoices.length ? `Commandes de snus : ${r.invoices.map(i => `${dm(i.d)} ${eur(i.total)}${i.cash ? ' (cash)' : ' (compte)'}`).join(', ')}.` : '',
     r.bestDay ? `Ton meilleur jour : ${DAYS[wd(r.bestDay.d)]!.toLowerCase()} ${dm(r.bestDay.d)}, avec ${eur(r.bestDay.gain)}.` : '',
     r.savingsBefore !== undefined ? `Épargne : ${sign(r.savings - r.savingsBefore)} sur le mois.` : `Épargne actuelle : ${eur(r.savings)} (pas encore d'historique : la comparaison commence avec ce premier récap).`,
   ].filter(Boolean);
@@ -299,7 +347,7 @@ export async function recapPdf(r: Recap): Promise<Buffer> {
 
   // ── Page 2
   doc.addPage(); header(sub);
-  H('Les jours où tu gagnes le plus (moyenne par jour)'); weekdayChart(r.weekdays);
+  H('Les jours où tu gagnes le plus (moyenne des jours notés)'); weekdayChart(r.weekdays);
   if (r.days < 28) P(`Sur ${r.days} jours seulement, chaque jour de la semaine n'apparaît qu'une ou deux fois : la tendance sera fiable après un mois.`, 9, GREY);
   doc.moveDown(0.6);
   H('Calendrier du cash'); calendar();
@@ -314,12 +362,12 @@ export async function recapPdf(r: Recap): Promise<Buffer> {
   const tips: Array<[string, string, string]> = [];
   if (r.order) {
     const free = r.cash - r.order.cost;
-    tips.push(['Ton cash vraiment libre', eur(free), `Une fois ta prochaine commande de ${eur(r.order.cost)} mise de côté, il te reste ça à utiliser.${r.order.dueIn !== undefined ? (r.order.dueIn > 0 ? ` Commande prévue dans ${r.order.dueIn} jours.` : ' Ta commande est à refaire maintenant.') : ' Dis-moi « -900 pour une commande » à la prochaine : je calcule ton rythme.'}`]);
-    if (r.order.pieces) { const unit = r.order.cost / r.order.pieces; tips.push(['Ton coût par pièce', `${unit.toFixed(2).replace('.', ',')} €`, `Tes ${r.order.pieces} pièces à ${eur(r.order.cost)}. Il faut ${Math.ceil(r.order.cost / (r.gains / Math.max(1, r.soldDays) || r.order.cost))} jour(s) de ventes à ton rythme actuel pour rembourser une commande.`]); }
+    tips.push(['Ton cash vraiment libre', eur(free), `Une fois ta prochaine commande de ${eur(r.order.cost)} mise de côté, il te reste ça à utiliser.${r.order.dueIn !== undefined ? (r.order.dueIn > 0 ? ` Commande prévue dans ${r.order.dueIn} jour${r.order.dueIn > 1 ? 's' : ''}.` : ' Ta commande est à refaire maintenant.') : ' Dis-moi « -900 pour une commande » à la prochaine : je calcule ton rythme.'}`]);
+    if (r.costPiece != null) tips.push(['Ton coût par pièce', `${r.costPiece.toFixed(2).replace('.', ',')} €`, `Coût réel d'après tes factures (livraison et taxes comprises), modèle par modèle. Il faut ${Math.ceil(r.order.cost / (r.gains / Math.max(1, r.soldDays) || r.order.cost))} jour(s) de ventes à ton rythme pour payer une commande.`]);
   }
   if (r.monthEnd) tips.push(['À ce rythme, fin de mois', eur(r.monthEnd), `Ce que tu auras rentré en cash ce mois si tu continues pareil (${eur(Math.round(r.gains / r.days))} par jour en moyenne).`]);
   if (r.runway !== undefined) tips.push(['Ton cash tient', `${r.runway} jours`, `Sans aucune nouvelle vente, au rythme de sorties de cette période (${eur(Math.round(r.outs / r.days))} par jour).`]);
-  if (r.snusOrders) tips.push(['Ta vraie marge', eur(r.snusMargin), `Ventes ${eur(r.snusSales)} moins commandes ${eur(r.snusOrders)}.`]);
+  if (r.snusPieces && r.costPiece != null) tips.push(['Ta vraie marge snus', eur(r.snusMargin), `Ventes ${eur(r.snusSales)} moins le coût réel des ${r.snusPieces} pièces vendues (${eur(r.snusSales - r.snusMargin)}). Les commandes (${eur(r.snusOrders)}) sont du stock : ce qui n'est pas vendu reste à toi.`]);
   if (r.goal) { const pct = Math.round((r.savings + r.cash) / r.goal.amount * 100); tips.push([`Objectif ${eur(r.goal.amount)}`, `${pct} %`, `Atteint à ${pct} %, échéance ${r.goal.until.slice(5)}/${r.goal.until.slice(0, 4)}. Il manque ${eur(Math.max(0, r.goal.amount - r.savings - r.cash))}.`]); }
   for (const [lab, val, text] of tips) {
     ensure(56, sub);
@@ -344,7 +392,7 @@ export async function recapPdf(r: Recap): Promise<Buffer> {
     doc.moveDown(0.5);
   }
   ensure(50, sub);
-  P('Calculs faits uniquement à partir de ce que tu as noté et de tes réservations FIK. Salaire et charges sont comptés par mois entier. Les ventes des premiers jours sont reprises de tes messages.', 8.5, GREY);
+  P('Calculs faits uniquement à partir de ce que tu as noté, de tes factures snus et de tes réservations FIK (ta part au prorata des jours loués dans la période). Salaire, heures sup prévues et charges sont comptés par mois entier. Les ventes des premiers jours sont reprises de tes messages.', 8.5, GREY);
   doc.end();
   return done;
 }
