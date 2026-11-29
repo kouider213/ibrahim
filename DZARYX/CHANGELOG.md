@@ -1,3 +1,7 @@
+## 29/11/2026 (12) — État des lieux vidéo : de JARVIS vers le PARC (app v340)
+- L'onglet « 🎥 État lieux » de JARVIS (vidéo du tour de la voiture → dégâts) est maintenant un bouton en haut du PARC (Kouider). JARVIS garde ses onglets assistant.
+- Revue des autres pages : Revenus, Voyages, Réglages, Mon argent, FORME, Coach = un seul sujet chacune, rien à déplacer.
+
 ## 29/11/2026 (11) — PARC / IMMOBILIER / VENTE AUTO séparés + Équipe TikTok sortie de MONTAGE (app v339)
 - PARC = voitures en location seulement (onglets Immo/Vente retirés, plus de chargements inutiles).
 - Page IMMOBILIER (seule page immo) : recherche, Modifier (toute la fiche), prix proprio privé, « avec Houari » ou 50/50, ✅ Loué/Vendu → bénéfice noté (Mon argent + partage Karim), ↩️ Libre, 💬 Partager WhatsApp.
