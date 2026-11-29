@@ -174,7 +174,8 @@ app.use((req, res, next) => {
     res.status(403).json({ error: 'Réservé à Kouider', scope: 'associate' });
     return;
   }
-  runAsAssociate(() => next());
+  // 29/11 (7) : liste des voitures cachées chargée avant toute requête de Karim
+  void import('./integrations/supabase.js').then(m => m.associateFilterReady()).catch(() => {}).finally(() => runAsAssociate(() => next()));
 });
 
 // ── Health check (avec statut APIs) ─────────────────────────────────────

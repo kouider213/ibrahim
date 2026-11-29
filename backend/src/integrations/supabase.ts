@@ -13,15 +13,25 @@ const _rawSupabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY, {
 // 29/11 (4) Kouider « tout cacher » : les voitures des partenaires qu'il ne partage pas avec Karim (share_karim=false,
 // aujourd'hui Houari Douba) et leurs locations sont invisibles pour Karim. Liste gardée en cache (relue toutes les 60 s).
 let hiddenCars: string[] = [];
+let hiddenCarNames: string[] = [];
+const normTxt = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+/** Un texte (événement d'agenda…) qui cite une voiture cachée à Karim. */
+export const mentionsHiddenCar = (text: string): boolean => { const t = normTxt(text); return hiddenCarNames.some(n => t.includes(normTxt(n))); };
 async function refreshHiddenCars(): Promise<void> {
   try {
     const { data } = await _rawSupabase.from('app_kv').select('value').eq('key', 'partners:v1').maybeSingle();
     const raw = (data as { value?: unknown } | null)?.value;
     const list = (typeof raw === 'string' ? JSON.parse(raw) : raw ?? []) as Array<{ share_karim?: boolean; offers?: Array<{ car_id?: string | null }> }>;
     hiddenCars = list.filter(p => p.share_karim === false).flatMap(p => (p.offers ?? []).map(o => o.car_id)).filter((x): x is string => !!x && /^[\w-]+$/.test(x));
+    if (hiddenCars.length) {
+      const { data: cars } = await _rawSupabase.from('cars').select('name').in('id', hiddenCars);
+      hiddenCarNames = ((cars ?? []) as Array<{ name: string }>).map(c => String(c.name ?? '').trim()).filter(n => n.length >= 3);
+    } else hiddenCarNames = [];
   } catch { /* on garde la dernière liste */ }
 }
-void refreshHiddenCars();
+const hiddenReady = refreshHiddenCars();
+/** Les requêtes de Karim attendent la 1re lecture de la liste (sinon, juste après un redémarrage, tout serait visible). */
+export const associateFilterReady = (): Promise<void> => hiddenReady;
 setInterval(() => { void refreshHiddenCars(); }, 60_000).unref();
 export const refreshAssociateHiddenCars = refreshHiddenCars;
 const HIDDEN_CAR_COL: Record<string, string> = { cars: 'id', bookings: 'car_id', car_photos: 'car_id' };

@@ -1,3 +1,8 @@
+## 29/11/2026 (18) — Agenda de Karim = seulement le travail FIK (liste blanche)
+- Kouider : Karim ne doit voir que les dates FIK créées via Dzaryx (locations, remise / retour de voiture, demandes, RDV client…), jamais les moments libres, famille ou travail. isFikEvent() (team-fik.ts) : liste blanche de mots FIK + planning de vie / privé exclus ; copies Google des réservations retirées (ses locations viennent de la base, filtrées) ; événement citant une voiture cachée (Houari Douba) retiré (mentionsHiddenCar, supabase.ts). Même règle pour l'outil list_agenda_events de Karim.
+- Les requêtes de Karim attendent le chargement de la liste des voitures cachées (pas de fenêtre juste après un redémarrage).
+- Espace Karim remis à zéro après le test de Kouider (appareils déconnectés, caches BI de Karim effacées).
+
 ## 29/11/2026 (17) — Test complet de l'espace Karim (navigateur sans écran, 28 pages) + corrections (app v344)
 - FUITE corrigée : l'agenda FIK contient le planning de vie de Kouider (salle de Wemmel, trajets, douche, « Belgique — travail » avec l'adresse de Jette, coucher, « Libre — RDV possibles », « Agence FIK — business Algérie »). Karim le voyait (page Aujourd'hui + Agenda). isKouiderRoutine() (team-fik.ts) les masque dans /api/calendar/all et dans l'outil list_agenda_events pour Karim : 36/36 événements actuels masqués.
 - Choix de Kouider : TIKTOK (stats, idée de pub, réunion → Kouider reçoit sur Telegram) et SITES CLIENTS ouverts à Karim ; STUDIO VIDÉO (vidéos IA payantes) retiré de son menu et fermé.
