@@ -25,6 +25,10 @@ export interface DeviceRecord { h: string; actor: DeviceActor; label: string; cr
 const DEVICES_KEY = 'auth:devices';
 const LEGACY_KEY  = 'auth:legacy';
 const pwKey = (actor: DeviceActor) => `auth:pw:${actor}`;
+// 29/11 : Kouider peut bloquer l'accès de Karim depuis Réglages (kv auth:blocked:karim = '1')
+const blockedKey = (actor: DeviceActor) => `auth:blocked:${actor}`;
+const BLOCKABLE: DeviceActor[] = ['karim'];
+let blocked = new Set<DeviceActor>();
 
 let devices = new Map<string, DeviceRecord>();
 let legacyOff = false;
@@ -42,6 +46,9 @@ async function refresh(): Promise<void> {
     const list = raw ? (JSON.parse(raw) as DeviceRecord[]) : [];
     devices = new Map(list.map(d => [d.h, d]));
     legacyOff = (await kvGet(LEGACY_KEY)) === 'off';
+    const b = new Set<DeviceActor>();
+    for (const a of BLOCKABLE) if ((await kvGet(blockedKey(a))) === '1') b.add(a);
+    blocked = b;
     loaded = true;
   } catch (err) {
     console.warn('[auth] lecture appareils:', err instanceof Error ? err.message : err);
@@ -73,6 +80,7 @@ export function deviceActor(token: string): DeviceActor | null {
   if (!token || token.length < 40) return null;
   const d = devices.get(sha256(token));
   if (!d) return null;
+  if (blocked.has(d.actor)) return null;
   const now = new Date().toISOString();
   if (!d.last || Date.parse(now) - Date.parse(d.last) > 3_600_000) { d.last = now; pendingLast.set(d.h, now); }
   return d.actor;
@@ -138,6 +146,22 @@ export async function revokeAllDevices(actor: DeviceActor, exceptToken?: string)
 
 export function listDevices(actor?: DeviceActor): DeviceRecord[] {
   return [...devices.values()].filter(d => !actor || d.actor === actor);
+}
+
+// ── Accès bloqué (Karim) ──────────────────────────────────────────────────────────
+
+export function isBlocked(actor: DeviceActor): boolean { return blocked.has(actor); }
+
+/** Bloque (et déconnecte tous ses appareils) ou débloque un compte. */
+export async function setBlocked(actor: DeviceActor, on: boolean): Promise<number> {
+  if (!BLOCKABLE.includes(actor)) throw new Error('compte non blocable');
+  await kvSet(blockedKey(actor), on ? '1' : '0');
+  if (on) blocked.add(actor); else blocked.delete(actor);
+  return on ? revokeAllDevices(actor) : 0;
+}
+
+export async function hasPassword(actor: DeviceActor): Promise<boolean> {
+  return !!(await kvGet(pwKey(actor)));
 }
 
 export async function setLegacyOff(off: boolean): Promise<void> {

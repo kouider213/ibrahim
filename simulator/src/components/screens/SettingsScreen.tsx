@@ -174,6 +174,8 @@ export default function SettingsScreen() {
           <Item icon="bulb" hue="#8b5cf6" title={actor === 'karim' ? 'Revoir la visite guidée' : 'Visite guidée (celle de Karim)'} sub="Chaque bouton de l'app expliqué, étape par étape" onClick={() => window.dispatchEvent(new Event('dz:tour'))} />
         </Group>
 
+        {actor === 'kouider' && <KarimAccess />}
+
         <Group title="Compte & sécurité">
           <SecurityPanel open={openSec === 'sec'} onToggle={() => toggleSec('sec')} devOpen={openSec === 'dev'} onDevToggle={() => toggleSec('dev')} />
         </Group>
@@ -378,6 +380,107 @@ function SecurityPanel({ open, onToggle, devOpen, onDevToggle }: { open: boolean
           right={d.last && Date.now() - new Date(d.last).getTime() < 3600000 ? <Pill ok label="Actif" /> : undefined} />
       ))}
     </>
+  );
+}
+
+// ── 29/11 : Réglages › Accès de Karim — partager l'app, donner l'accès, bloquer ──
+type KarimState = { appUrl: string; user: string; blocked: boolean; hasPassword: boolean; devices: Array<{ id: string; label: string; created: string; last: string | null }>; password?: string; loggedOut?: number };
+
+function shareText(st: KarimState, password?: string): string {
+  return [
+    'Salut Karim, voici l’app FIK (Dzaryx) 👇',
+    st.appUrl,
+    '',
+    'Identifiant : karim',
+    password ? `Mot de passe : ${password}` : 'Mot de passe : celui que je t’ai donné',
+    '',
+    'Sur iPhone : ouvre le lien dans Safari → bouton Partager → « Sur l’écran d’accueil ». Une visite guidée te montre tout au premier lancement.',
+  ].join('\n');
+}
+
+async function shareOut(text: string): Promise<'shared' | 'copied' | 'wa'> {
+  const nav = navigator as Navigator & { share?: (d: { text: string }) => Promise<void> };
+  if (nav.share) {
+    try { await nav.share({ text }); return 'shared'; }
+    catch (e) { if ((e as Error)?.name === 'AbortError') return 'shared'; }
+  }
+  try { await navigator.clipboard.writeText(text); return 'copied'; }
+  catch { window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank'); return 'wa'; }
+}
+
+function KarimAccess() {
+  const [st, setSt] = useState<KarimState | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [pw, setPw] = useState<string | null>(null);   // nouveau mot de passe, affiché une seule fois
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => { apiFetch<KarimState>('/api/auth/access').then(setSt).catch(() => setMsg({ ok: false, text: 'Impossible de lire l’accès de Karim.' })); }, []);
+
+  const act = async (action: 'block' | 'unblock' | 'new_password' | 'logout'): Promise<KarimState | null> => {
+    setBusy(action); setMsg(null);
+    try {
+      const r = await apiFetch<KarimState>('/api/auth/access', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action }) });
+      setSt(r); return r;
+    } catch { setMsg({ ok: false, text: 'Échec, réessaie.' }); return null; }
+    finally { setBusy(null); }
+  };
+
+  const toggle = async () => {
+    if (!st) return;
+    if (!st.blocked) {
+      if (!window.confirm('Bloquer l’accès de Karim ? Il est déconnecté tout de suite de tous ses appareils et ne peut plus se connecter tant que tu ne le débloques pas.')) return;
+      const r = await act('block');
+      if (r) setMsg({ ok: true, text: `Karim est bloqué${r.loggedOut ? ` · ${r.loggedOut} appareil(s) déconnecté(s)` : ''}.` });
+    } else {
+      const r = await act('unblock');
+      if (r) setMsg({ ok: true, text: r.hasPassword ? 'Accès rendu : Karim peut se reconnecter avec son mot de passe.' : 'Accès rendu. Crée-lui un mot de passe pour qu’il puisse se connecter.' });
+    }
+  };
+
+  const shareWithPassword = async () => {
+    if (st?.hasPassword && !window.confirm('Créer un nouveau mot de passe pour Karim ? L’ancien ne marchera plus et ses appareils seront déconnectés.')) return;
+    const r = await act('new_password');
+    if (!r?.password) return;
+    setPw(r.password);
+    const how = await shareOut(shareText(r, r.password));
+    setMsg({ ok: true, text: how === 'copied' ? 'Message copié : colle-le à Karim sur WhatsApp.' : 'Accès donné : envoie le message à Karim.' });
+  };
+
+  const shareLink = async () => {
+    if (!st) return;
+    const how = await shareOut(shareText(st));
+    if (how === 'copied') setMsg({ ok: true, text: 'Lien copié : colle-le à Karim.' });
+  };
+
+  const last = st?.devices.map(d => d.last ?? d.created).sort().pop();
+  const seen = last ? new Date(last).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : null;
+  const status = !st ? 'Chargement…' : st.blocked ? 'Bloqué : il ne peut pas se connecter'
+    : !st.hasPassword ? 'Pas encore de mot de passe'
+    : st.devices.length ? `Accès actif · ${st.devices.length} appareil${st.devices.length > 1 ? 's' : ''} · vu le ${seen}` : 'Accès actif · pas encore connecté';
+
+  return (
+    <Group title="Accès de Karim" foot="Karim ne voit que FIK (jamais le snus, ta santé, ton argent ni ta vie privée). Le mot de passe n’est montré qu’une fois, au moment où tu le crées.">
+      <Item icon="users" hue={st?.blocked ? '#ef4444' : '#12b76a'} title="Karim · associé" sub={status}
+        right={st ? <Toggle on={!st.blocked} onChange={() => void toggle()} colorOn={T.ok} colorOff="#ef4444" /> : <Spin />} />
+      <Item icon="share" hue="#3d6bff" title="Partager l’app à Karim" sub="Lien + identifiant + nouveau mot de passe, par WhatsApp ou SMS"
+        onClick={busy ? undefined : () => void shareWithPassword()} right={busy === 'new_password' ? <Spin /> : undefined} />
+      {pw && (
+        <div style={{ padding: '10px 14px 14px', display: 'flex', flexDirection: 'column', gap: 8, borderTop: '1px solid var(--dz-line)' }}>
+          <div style={{ fontSize: 13, color: T.muted }}>Identifiant <b style={{ color: T.text }}>karim</b> · mot de passe :</div>
+          <div style={{ fontFamily: T.mono, fontSize: 20, fontWeight: 700, letterSpacing: '0.04em', userSelect: 'all' }}>{pw}</div>
+          <button onClick={() => { if (st) void shareOut(shareText(st, pw)); }} style={{ ...btnStyle('primary'), width: '100%', minHeight: 46 }}>Renvoyer le message</button>
+        </div>
+      )}
+      <Item icon="more" hue="#64748b" title="Plus d’options" onClick={() => setOpen(o => !o)} right={<Chev open={open} />} />
+      {open && <>
+        <Item icon="link" hue="#8b5cf6" title="Envoyer seulement le lien" sub="Sans changer son mot de passe" onClick={() => void shareLink()} />
+        <Item icon="smartphone" hue="#f59e0b" title="Déconnecter ses appareils" sub="Sans le bloquer : il devra retaper son mot de passe"
+          onClick={busy || !st?.devices.length ? undefined : () => void act('logout').then(r => r && setMsg({ ok: true, text: `${r.loggedOut ?? 0} appareil(s) déconnecté(s).` }))}
+          right={busy === 'logout' ? <Spin /> : undefined} />
+      </>}
+      {msg && <div style={{ fontSize: 13, color: msg.ok ? T.ok : T.bad, padding: '10px 14px', borderTop: '1px solid var(--dz-line)' }}>{msg.text}</div>}
+    </Group>
   );
 }
 

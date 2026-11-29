@@ -63,6 +63,7 @@ const ASSOCIATE_ROUTES = [
 // Sous-routes fermées même dans un préfixe ouvert
 const ASSOCIATE_DENIED = [
   '/api/clients/intelligence', '/api/clients/backfill',
+  '/api/auth/access',           // 29/11 : gestion de l'accès de Karim = Kouider seulement
   '/api/auth/devices',          // il voit ses appareils via /me seulement (la liste ne montre de toute façon que les siens)
 ];
 
