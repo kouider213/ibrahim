@@ -95,7 +95,10 @@ function DayCard({ d, evs, tasks, moves }: { d: Today | null; evs: CalEv[]; task
     </div>);
 }
 
-export default function CommandCenterScreen() {
+// 29/11 Kouider : « il a pas la page Aujourd'hui » → Karim a sa version FIK : départs, retours, RDV FIK, à encaisser,
+// voitures dehors, demandes. Jamais : cash / Mon argent, tâches perso, carte « Toi », boîte « À traiter » (tous les WhatsApp).
+export default function CommandCenterScreen({ actor = 'kouider' }: { actor?: string }) {
+  const isK = actor === 'karim';
   const [d, setD] = useState<Today | null>(null);
   const [loading, setLoading] = useState(true);
   const [ledger, setLedger] = useState<ProfitLedger | null>(null);
@@ -115,16 +118,18 @@ export default function CommandCenterScreen() {
   const load = useCallback(async () => {
     setLoading(true);
     const now = new Date();
+    if (!isK) {
     business.fetchLedger().then(setLedger).catch(() => {});
     apiFetch<MonArgent>('/api/mon-argent').then(setMa).catch((e: unknown) => { if (/403|réservé/i.test(String((e as Error)?.message ?? e))) { setMaState(null); setMaDenied(true); } });
     business.fetchFinanceReport(now.getFullYear(), now.getMonth() + 1).then(r => setMonthCA(r.grossCA)).catch(() => {});
+    }
     business.fetchBookings().then(r => setBks(r.bookings ?? [])).catch(() => {});
     apiFetch<{ events: CalEv[] }>('/api/calendar/all?actor=kouider').then(r => { const t = ymd(); setEvs((r.events ?? []).filter(e => e.source === 'fik' && evDay(e) === t)); }).catch(() => {});
-    apiFetch<{ today: TkTask[]; moves: TkMove[] }>('/api/taches').then(r => setTk({ today: r.today ?? [], moves: r.moves ?? [] })).catch(() => {});
+    if (!isK) apiFetch<{ today: TkTask[]; moves: TkMove[] }>('/api/taches').then(r => setTk({ today: r.today ?? [], moves: r.moves ?? [] })).catch(() => {});
     setTick(x => x + 1);
     try { setD(await business.insightsToday()); } catch { setD(null); }
     finally { setLoading(false); }
-  }, []);
+  }, [isK]);
   useEffect(() => { void load(); }, [load]);
   // Retour dans l'app (ou sur l'onglet) → la page se remet à jour toute seule (max 1 fois / 2 min)
   useEffect(() => {
@@ -151,17 +156,17 @@ export default function CommandCenterScreen() {
 
   return (
     <Screen header={
-      <PageHeader eyebrow={longDate()} title={`${hello()} Kouider`}
+      <PageHeader eyebrow={longDate()} title={`${hello()} ${isK ? 'Karim' : 'Kouider'}`}
         subtitle={loading && !d ? 'Je prépare ta journée…' : summary}
         right={<HeadBtn icon="↻" label="Actualiser" onClick={() => void load()} busy={loading} />} />
     }>
-      {loading && !d && !ma ? <SkeletonCards count={4} /> : (
+      {loading && !d && (isK || !ma) ? <SkeletonCards count={4} /> : (
         <>
           {/* 27/11 : si /api/insights/today tombe, le reste de la page (argent, messages, tâches) s'affiche quand même */}
           {!d && !loading && <div className="dz-press" role="button" onClick={() => void load()} style={{ cursor: 'pointer', marginBottom: 14, padding: '10px 14px', borderRadius: 14, background: tone(T.warn, 0.1), border: `1px solid ${tone(T.warn, 0.35)}`, fontSize: 13.5, color: T.text }}>
             <Ico e="📡" /> Départs et retours pas chargés — <b>toucher pour réessayer</b></div>}
           {/* 27/11 soir : TOUT son cash (en main + chez Houari), chaque morceau nommé — privé (Kouider seulement), sinon l'ancienne carte */}
-          {ma && (() => {
+          {!isK && ma && (() => {
             const hide = localStorage.getItem('dz:argent:hide') === '1', fm = (n: number) => (hide ? '•••• €' : money(n));
             const rec = ma.balances.aRecuperer ?? ledger?.toCollect ?? 0, day = ma.today.day;
             const rows = [{ l: 'Cash en main', v: fm(ma.balances.cash), sub: day && day.net ? `dont ${fm(day.net)} aujourd'hui` : 'snus, ventes…', to: 'argent', c: '#ffffff' },
@@ -187,8 +192,8 @@ export default function CommandCenterScreen() {
               </div>);
           })()}
           {/* Carte argent (façon carte bancaire, à l'encre) : ce que je dois récupérer + CA du mois — pour les autres comptes */}
-          {!ma && !maDenied && <div style={{ height: 250, borderRadius: 28, marginBottom: 18, background: 'linear-gradient(145deg, #2442ff 0%, #2a1878 100%)', opacity: 0.55 }} />}
-          {!ma && maDenied && <>
+          {!isK && !ma && !maDenied && <div style={{ height: 250, borderRadius: 28, marginBottom: 18, background: 'linear-gradient(145deg, #2442ff 0%, #2a1878 100%)', opacity: 0.55 }} />}
+          {!isK && !ma && maDenied && <>
           <div className="dz-press" onClick={() => go('revenue')} role="button" style={{ position: 'relative', overflow: 'hidden', borderRadius: 28, padding: '20px 20px 18px', marginBottom: 18, cursor: 'pointer',
             background: 'radial-gradient(120% 90% at 100% 0%, rgba(34,211,238,0.42), transparent 52%), radial-gradient(110% 90% at 0% 100%, rgba(139,92,246,0.6), transparent 58%), linear-gradient(145deg, #2442ff 0%, #2a1878 100%)', boxShadow: '0 24px 44px -24px rgba(var(--dz-shadow-rgb),0.7)' }}>
             <div style={{ position: 'absolute', top: -70, right: -50, width: 220, height: 220, borderRadius: '50%', border: '1px solid rgba(255,255,255,0.09)', pointerEvents: 'none' }} />
@@ -211,16 +216,23 @@ export default function CommandCenterScreen() {
           <DayCard d={d} evs={evs} tasks={tk.today} moves={tk.moves} />
 
           {/* 27/11 À traiter : WhatsApp, TikTok, relances, réservations — avec les boutons (envoyer, dispo, complet, réécrire…) */}
-          <InboxCard tick={tick} />
+          {!isK && <InboxCard tick={tick} />}
+          {isK && (
+            <div className="dz-press" role="button" onClick={() => go('leads')} style={{ cursor: 'pointer', marginBottom: 18, padding: '14px 16px', borderRadius: 18, background: 'var(--dz-card)', border: '1px solid var(--dz-card-line)', display: 'flex', alignItems: 'center', gap: 12, color: T.text }}>
+              <span style={{ fontSize: 22 }}>📥</span>
+              <div style={{ flex: 1 }}><div style={{ fontWeight: 800, fontSize: 15 }}>Demandes clients</div><div style={{ fontSize: 13, color: T.muted }}>{d && d.newDemands ? `${d.newDemands} nouvelle${d.newDemands > 1 ? 's' : ''} depuis hier` : 'WhatsApp, TikTok, site'}</div></div>
+              <span style={{ color: T.muted, fontWeight: 700 }}>›</span>
+            </div>
+          )}
 
           {/* 27/11 Mes tâches : ce que je lui ai demandé de me rappeler (médecin, banque…) — cocher, demain, autre jour */}
-          <TachesCard tick={tick} />
+          {!isK && <TachesCard tick={tick} />}
 
           {/* 27/11 Mon argent (privé, 403 pour un autre compte → caché) : snus +1 sans chercher la page */}
-          <MonArgentMini />
+          {!isK && <MonArgentMini />}
 
           {/* 27/11 : ses pages perso à un geste (Kouider : « je veux une page où je vois mon stock de snus », analyse, voyages) */}
-          {ma && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 8, marginBottom: 18 }}>
+          {!isK && ma && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 8, marginBottom: 18 }}>
             {([['📦', 'Stock snus', 'stocksnus', '#14b8a6'], ['🧭', 'Mon analyse', 'analyse', '#3d6bff'], ['🧳', 'Mes voyages', 'voyages', '#f59e0b']] as const).map(([i, l, p, c]) => (
               <button key={p} onClick={() => go(p)} className="dz-press" style={{ border: '1px solid var(--dz-card-line)', background: 'var(--dz-card)', borderRadius: 18, padding: '12px 6px', cursor: 'pointer', fontFamily: T.font, color: T.text, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, boxShadow: `${T.shadow}, 0 10px 24px -16px ${c}` }}>
                 <span style={{ fontSize: 22 }}>{i}</span><span style={{ fontSize: 12.5, fontWeight: 700 }}>{l}</span>
@@ -279,7 +291,7 @@ export default function CommandCenterScreen() {
             );
           })()}
 
-          <MeCard key={tick} />
+          {!isK && <MeCard key={tick} />}
 
           {/* 27/11 : agenda, départs, retours, à encaisser → carte « Ta journée » en haut ; résas à confirmer → « À traiter » */}
           {d && d.pendingBookings > 0 && (
