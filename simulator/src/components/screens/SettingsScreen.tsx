@@ -375,7 +375,7 @@ function SecurityPanel({ open, onToggle, devOpen, onDevToggle }: { open: boolean
       )}
       {getSimActor() !== 'karim' && <Item icon="smartphone" hue="#3d6bff" title="Appareils connectés" sub={devices.length ? `${devices.length} au total · ${active} actif${active > 1 ? 's' : ''} cette semaine` : 'Chargement…'} onClick={onDevToggle} right={<Chev open={devOpen} />} />}
       {devOpen && sorted.map(d => (
-        <Item key={d.id} title={<span style={{ fontSize: 14 }}>{d.actor === 'houari' ? 'Houari' : 'Kouider'} · {d.label.replace(/\s*—\s*\d{2}\/\d{2}\/\d{4}$/, '')}</span>}
+        <Item key={d.id} title={<span style={{ fontSize: 14 }}>{d.actor === 'houari' ? 'Houari' : d.actor === 'karim' ? 'Karim' : 'Kouider'} · {d.label.replace(/\s*—\s*\d{2}\/\d{2}\/\d{4}$/, '')}</span>}
           sub={`Vu ${ago(d.last)} · ajouté le ${new Date(d.created).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}`}
           right={d.last && Date.now() - new Date(d.last).getTime() < 3600000 ? <Pill ok label="Actif" /> : undefined} />
       ))}
@@ -389,7 +389,7 @@ type KarimState = { appUrl: string; user: string; blocked: boolean; hasPassword:
 function shareText(st: KarimState, password?: string): string {
   return [
     'Salut Karim, voici l’app FIK (Dzaryx) 👇',
-    st.appUrl,
+    `${st.appUrl}?u=karim`,
     '',
     'Identifiant : karim',
     password ? `Mot de passe : ${password}` : 'Mot de passe : celui que je t’ai donné',

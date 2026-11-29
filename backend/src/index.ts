@@ -54,7 +54,7 @@ import ttsRoutes           from './api/routes/tts.js';
 import callRoutes          from './api/routes/call.js';
 import mcpRoutes           from './api/routes/mcp.js';
 import authDeviceRoutes    from './api/routes/auth-device.js';
-import { startDeviceAuthSync } from './auth/device-auth.js';
+import { onKickActor, startDeviceAuthSync } from './auth/device-auth.js';
 import browserRoutes       from './api/routes/browser.js';
 import transcribeRoutes    from './api/routes/transcribe.js';
 import translateRoutes     from './api/routes/translate.js';
@@ -484,6 +484,9 @@ initPcRelay(io);
 initNexusRelay(io);
 initLauncherRelay(io);
 initCloudPcRelay(io);
+
+// 29/11 : Karim bloqué / déconnecté depuis Réglages → ses connexions en direct sont coupées tout de suite
+onKickActor(actor => { mobileNs.in(`actor:${actor}`).disconnectSockets(true); });
 
 mobileNs.use((socket, next) => {
   const token = socket.handshake.auth['token'] as string | undefined;
