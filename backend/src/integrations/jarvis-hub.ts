@@ -216,18 +216,23 @@ const FOLLOW_RE = /^\W*(alors|et alors|vas[- ]?y|oui|ouais|ok|la suite|suite|con
 const WRITTEN_RE = /\b(sur |par |en )?(telegram|par (é|e)crit|envoie[- ]?(le|la|les|moi)|écris[- ]?(le|moi))\b/i;
 
 /** Texte prêt à être dit par Siri : sans lien ni markdown, coupé en fin de phrase ; le reste est gardé pour « la suite ». */
-function speakable(raw: string, _question: string): { say: string; url?: string; rest?: string } {
+function speakable(raw: string, _question: string, max = 600): { say: string; url?: string; rest?: string } {
   let say = raw || 'Pardon, je n\'ai pas compris.';
   const m = /PHONE_URL:\s*(\S+)/i.exec(say);
   say = say.replace(/PHONE_URL:\s*\S+/i, '').replace(/\bKouider\b/gi, 'Kwider').replace(/https?:\/\/\S+/g, '').replace(/[*_#`>|]/g, '').trim();
-  if (say.length <= 600) return { say, ...(m ? { url: m[1] } : {}) };
-  const cut = say.slice(0, 600);
+  if (say.length <= max) return { say, ...(m ? { url: m[1] } : {}) };
+  const cut = say.slice(0, max);
   const end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('? '), cut.lastIndexOf('! '));
   const at = end > 200 ? end + 1 : cut.lastIndexOf(' ');
   return { say: say.slice(0, at).trim(), rest: say.slice(at).trim(), ...(m ? { url: m[1] } : {}) };
 }
 
-export async function siriTurn(text: string): Promise<{ say: string; url?: string; listen?: boolean }> {
+const WATCH = `[SUR SA MONTRE (Apple Watch) : il lève le poignet, écran minuscule. UNE phrase, 25 mots maximum, la réponse d'abord, chiffres simples. Pas de lien, pas de liste. Les actions de l'iPhone (alarme, appel, SMS, itinéraire, ouvrir une app) ne marchent PAS depuis la montre : dis-lui de le demander à Siri de la montre ou à son iPhone.]`;
+
+export async function siriTurn(text: string, opts: { watch?: boolean } = {}): Promise<{ say: string; url?: string; listen?: boolean }> {
+  // 29/11 montre / salle : phrase de séance pendant une séance en direct → coach de salle direct, sans IA (< 1 s)
+  const gym = await import('./watch-fast.js').then(m => m.gymFast(text, !!opts.watch)).catch(() => null);
+  if (gym) return gym;
   if (CALL_ME_RE.test(text) && text.length < 120) {
     const { callOwner } = await import('../notifications/voice-call.js');
     await callOwner('Tu m\'as demandé de parler depuis Siri. Je t\'écoute, on reprend où on en était.', 'kouider', { force: true });
@@ -241,22 +246,23 @@ export async function siriTurn(text: string): Promise<{ say: string; url?: strin
     const ready = pend.text ?? (pend.job ? await Promise.race([pend.job, new Promise<null>(r => setTimeout(() => r(null), SIRI_BUDGET_MS))]) : null);
     if (ready === null) return { say: 'Je cherche encore, redis-moi « alors » dans quelques secondes.', listen: true };
     siriPending = null;
-    const out = speakable(ready, pend.question);
+    const out = speakable(ready, pend.question, opts.watch ? 240 : 600);
     if (out.rest) siriPending = { question: pend.question, text: out.rest, at: Date.now() };
     const tail = out.rest ? ' Tu veux la suite ?' : '';
     if (followUp) return { say: `${out.say}${tail}`, ...(out.url ? { url: out.url } : { listen: true }) };
     // Nouvelle question alors que l'ancienne réponse attendait : il dit l'ancienne, puis enchaîne
-    const next = await siriTurn(text);
+    const next = await siriTurn(text, opts);
     return { ...next, say: `D'abord, pour ta question d'avant : ${out.say} Maintenant : ${next.say}` };
   }
   if (BYE_RE.test(text.trim()) && text.trim().length < 40) return { say: 'Avec plaisir, je reste là si tu as besoin.' };
   const { processMessage } = await import('../conversation/orchestrator.js');
   const { stripToolTrace } = await import('./supabase.js');
   const run = async (): Promise<string> => {
-    let t = stripToolTrace((await processMessage(`${SIRI}\n${text.slice(0, 1500)}`, 'voice_kouider', true)).text ?? '');
+    const pre = opts.watch ? `${SIRI}\n${WATCH}` : SIRI;
+    let t = stripToolTrace((await processMessage(`${pre}\n${text.slice(0, 1500)}`, 'voice_kouider', true)).text ?? '');
     // « Je regarde… ? » = promesse sans réponse (28/10 11h52) : il n'y a pas de 2e tour sous Siri → on relance une fois
     if (STALL_RE.test(t) && t.length < 220)
-      t = stripToolTrace((await processMessage(`${SIRI}\nFais-le MAINTENANT avec tes outils et donne-moi directement la réponse : ${text.slice(0, 1500)}`, 'voice_kouider', true)).text ?? '') || t;
+      t = stripToolTrace((await processMessage(`${pre}\nFais-le MAINTENANT avec tes outils et donne-moi directement la réponse : ${text.slice(0, 1500)}`, 'voice_kouider', true)).text ?? '') || t;
     return t;
   };
   const job = run();
@@ -271,7 +277,7 @@ export async function siriTurn(text: string): Promise<{ say: string; url?: strin
     void siriPending.job!.then(t => { if (siriPending && siriPending.question === text) siriPending.text = t; });
     return { say: 'Je regarde, ça me prend quelques secondes. Dis-moi « alors » et je te réponds.', listen: true };
   }
-  const out = speakable(raw, text);
+  const out = speakable(raw, text, opts.watch ? 240 : 600);
   if (out.rest) {
     if (WRITTEN_RE.test(text)) { void tg(`🎙️ Réponse complète (Siri) :\n\n${raw.replace(/PHONE_URL:\s*\S+/i, '').trim()}`); return { say: `${out.say} La suite est sur ton Telegram.`, listen: true }; }
     siriPending = { question: text, text: out.rest, at: Date.now() };

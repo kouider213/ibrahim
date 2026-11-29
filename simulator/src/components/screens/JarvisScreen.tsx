@@ -1119,6 +1119,18 @@ function SanteSiri() {
         </div>
         <div style={{ fontSize: 11.5, color: T.faint, marginTop: 8 }}>Ta clé est personnelle : ne la partage avec personne. Si tu te déconnectes de l'app, recopie la nouvelle.</div>
       </Card>
+      <Card accent={T.ok}>
+        <div style={{ fontWeight: 800, fontSize: 14.5, marginBottom: 4 }}><Ico e="⌚" />Dzaryx sur ta montre (Dzaryx, FORME, vocal)</div>
+        <div style={{ fontSize: 12.5, color: T.muted, marginBottom: 8 }}>Le MÊME raccourci « Dzaryx » marche au poignet. Depuis la montre, Dzaryx répond en une phrase courte. À la salle, pendant ta séance, « 60 kilos 12 », « suivant », « il me reste quoi », « séance finie » sont notés <b>en moins d'une seconde</b> (sans passer par l'IA). Le reste (clients, Liberté, FORME, agenda, mails…) marche comme sur l'iPhone.</div>
+        <div style={{ display: 'grid', gap: 8 }}>
+          {step(1, <>Il faut d'abord le raccourci <b>Dzaryx</b> ci-dessus sur ton iPhone.</>)}
+          {step(2, <>Dans ton raccourci <b>Dzaryx</b>, AVANT « Obtenir le contenu de l'URL » : ajoute <b>Obtenir les détails de l'appareil</b> › <b>Modèle de l'appareil</b>. Puis dans le corps JSON de l'URL, ajoute un champ texte <code>appareil</code> = <b>Modèle de l'appareil</b>. Comme ça Dzaryx sait quand tu lui parles depuis la montre.</>)}
+          {step(3, <>Toujours dans le raccourci <b>Dzaryx</b> : touche <b>ⓘ</b> (en bas) › active <b>Afficher sur Apple Watch</b>. Fais pareil pour <b>Dzaryx cœur</b>. Pas besoin pour « Dzaryx Faire » : l'iPhone s'en occupe.</>)}
+          {step(4, <>Sur la montre : <b>lève le poignet et dis « Dis Siri, Dzaryx »</b>. Pour aller encore plus vite : appuie longtemps sur ton cadran › <b>Modifier</b> › <b>Complications</b> › <b>Raccourcis</b> › <b>Dzaryx</b> = 1 tap sur le cadran et tu parles.</>)}
+          {step(5, <><Ico e="🏋️" />À la salle : lance ton entraînement sur la montre, puis entre deux séries : « Dis Siri, Dzaryx » → <b>« 60 kilos 12 »</b> (ou « 12 fois 60 », « série faite »), <b>« suivant »</b>, <b>« machine prise »</b>, <b>« il me reste quoi »</b>, <b>« cardio fini »</b>, <b>« séance finie »</b>. Sur le tapis : « Dis Siri, Dzaryx cœur ».</>)}
+          {step(6, <>Depuis la montre, Dzaryx ne peut pas régler une alarme, appeler ni ouvrir Waze sur l'iPhone : pour ça, demande à ton iPhone ou à Siri de la montre. Pour une vraie discussion longue : « appelle-moi » → il t'appelle sur Telegram (décroche sur l'iPhone ou les AirPods).</>)}
+        </div>
+      </Card>
       <Card accent={T.accent}>
         <div style={{ fontWeight: 800, fontSize: 14.5, marginBottom: 4 }}><Ico e="📲" />Dzaryx pilote ton iPhone</div>
         <div style={{ fontSize: 12.5, color: T.muted, marginBottom: 8 }}>« Réveille-moi à 5h », « minuteur 10 min », « mode avion », « baisse le son », « lance Waze vers la salle », « appelle Houari », « mets Ne pas déranger »… Dzaryx le fait VRAIMENT sur ton iPhone. Par Siri : tout de suite. Par Telegram : dès que tu fermes Telegram. 🔒 Toi seul : ta clé personnelle est obligatoire (elle n'est jamais dans GitHub), Houari, les clients et les tâches automatiques ne peuvent pas s'en servir, et aucun lien inconnu ne peut s'ouvrir.</div>

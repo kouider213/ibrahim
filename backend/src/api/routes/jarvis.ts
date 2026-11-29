@@ -208,7 +208,13 @@ router.post('/siri', express.text({ type: 'text/*', limit: '1mb' }), async (req,
     return;
   }
   try {
-    const out = await import('../../integrations/jarvis-hub.js').then(m => m.siriTurn(text));
+    // 29/11 : même raccourci sur l'Apple Watch → réponses courtes, pas de lien ni d'action iPhone (la montre ne peut pas les lancer)
+    const ua = String(req.headers['user-agent'] ?? '');
+    const watch = await import('../../integrations/watch-fast.js').then(m => m.fromWatch(obj, ua, req.query as Record<string, unknown>));
+    console.log(`[siri] ${watch ? 'montre' : 'iphone'} · ua=${ua.slice(0, 80)}`);
+    const out0 = await import('../../integrations/jarvis-hub.js').then(m => m.siriTurn(text, { watch }));
+    if (watch) { const { url: _u, ...rest } = out0; res.json(rest); return; }
+    const out = out0;
     // 📲 17/11 : actions iPhone en attente → le raccourci « Dzaryx » lance « Dzaryx Faire »
     const n = await import('../../integrations/iphone-actions.js').then(m => m.pendingPhoneCount()).catch(() => 0);
     // 18/11 : action iPhone envoyée = commande finie → pas de « listen » (sinon « jarvis » se relance et redemande)
