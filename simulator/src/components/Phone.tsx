@@ -17,6 +17,7 @@ import VenteAutoScreen from './screens/VenteAutoScreen.tsx';   // 29/11 : rempla
 import OpportunitiesScreen from './screens/OpportunitiesScreen.tsx';
 import ReservationVoucherScreen from './screens/ReservationVoucherScreen.tsx';
 import DemandesScreen from './screens/DemandesScreen.tsx';
+import { AppTour, KARIM_TOUR } from './AppTour.tsx';
 import NewsletterScreen from './screens/NewsletterScreen.tsx';
 import CaisseScreen from './screens/CaisseScreen.tsx';
 import ReviewsScreen from './screens/ReviewsScreen.tsx';
@@ -172,6 +173,9 @@ export default function Phone() {
   }, [goBack, setPage]);
   const [clientRef, setClientRef] = useState<ClientRef | null>(null);
   const [showOnboard, setShowOnboard] = useState<boolean>(() => { try { return !localStorage.getItem('dz:onboarded'); } catch { return false; } });
+  // 29/11 visite guidée (1er lancement de Karim, ?tour=1, ou « Revoir la visite » dans Réglages)
+  const [showTour, setShowTour] = useState<boolean>(() => { try { return new URLSearchParams(window.location.search).get('tour') === '1'; } catch { return false; } });
+  useEffect(() => { const h = () => setShowTour(true); window.addEventListener('dz:tour', h); return () => window.removeEventListener('dz:tour', h); }, []);
   const [wsOk, setWsOk]       = useState(false);
   // Hors de la page vocale (pas de socket), une lecture réussie suffit pour afficher « EN LIGNE »
   useEffect(() => {
@@ -357,6 +361,10 @@ export default function Phone() {
     return () => window.removeEventListener('dz:auth-expired', onExpired);
   }, []);
 
+  useEffect(() => {   // 1er lancement de Karim : visite guidée de toute l'app
+    if (simState !== 'app' || loggedActor !== 'karim') return;
+    try { if (!localStorage.getItem('dz:tour:karim')) setShowTour(true); } catch { /* ignore */ }
+  }, [simState, loggedActor]);
   const actor = loggedActor ?? 'kouider';
 
   const houariOnlyPages: Page[] = [];
@@ -466,12 +474,13 @@ export default function Phone() {
           <StatusBar wsOk={wsOk} page={safePage} actorCol={actorCol} actorInit={actorInit} onLogout={logout}
             onBack={!ROOT_PAGES.includes(safePage) && histRef.current.length ? () => window.history.back() : undefined} />
           <OfflineBanner />
-          <div style={{ flex: 1, overflow: 'hidden', position: 'relative', paddingBottom: DOCK_PAD.includes(safePage) ? 'calc(84px + env(safe-area-inset-bottom, 0px))' : 0 }}>
+          <div data-tour="page" style={{ flex: 1, overflow: 'hidden', position: 'relative', paddingBottom: DOCK_PAD.includes(safePage) ? 'calc(84px + env(safe-area-inset-bottom, 0px))' : 0 }}>
             {renderScreen()}
           </div>
           <NavBar page={safePage} onPage={setPage} actor={loggedActor ?? 'kouider'} />
           {clientRef && <ClientSheet client={clientRef} onClose={() => setClientRef(null)} actor={loggedActor ?? 'kouider'} />}
-          {showOnboard && <Onboarding onDone={() => { try { localStorage.setItem('dz:onboarded', '1'); } catch { /* ignore */ } setShowOnboard(false); }} />}
+          {showTour && <AppTour steps={KARIM_TOUR} onPage={p => setPage(p as Page)} onDone={() => { try { localStorage.setItem(`dz:tour:${loggedActor ?? 'kouider'}`, '1'); localStorage.setItem('dz:onboarded', '1'); } catch { /* ignore */ } setShowTour(false); setShowOnboard(false); setPage('aujourdhui'); }} />}
+          {showOnboard && !showTour && loggedActor !== 'karim' && <Onboarding onDone={() => { try { localStorage.setItem('dz:onboarded', '1'); } catch { /* ignore */ } setShowOnboard(false); }} />}
         </>
       )}
 
@@ -908,7 +917,7 @@ function NavBar({ page, onPage, actor }: { page: Page; onPage: (p: Page) => void
   return (
     <div style={{ position: 'absolute', left: 12, right: 12, bottom: 'max(10px, env(safe-area-inset-bottom, 0px))', zIndex: 50, pointerEvents: 'none' }}>
       <style>{'@keyframes dzOrb{to{transform:rotate(360deg)}}@keyframes dzOrbPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}'}</style>
-      <div style={{
+      <div data-tour="dock" style={{
         pointerEvents: 'auto', display: 'flex', alignItems: 'center', height: 66, padding: '0 6px', borderRadius: 26,
         background: 'var(--dz-dock)', backdropFilter: 'blur(28px) saturate(180%)', WebkitBackdropFilter: 'blur(28px) saturate(180%)',
         border: '1px solid var(--dz-card-line)', boxShadow: '0 1px 0 rgba(255,255,255,0.08) inset, 0 20px 50px -14px rgba(0,0,0,0.55)',
@@ -1031,8 +1040,8 @@ function ToolsGrid({ onOpen, actor }: { onOpen: (p: Page) => void; actor: string
   const favIds = (Object.keys(uses).length ? Object.entries(uses).sort((x, y) => y[1] - x[1]).map(([k]) => k as Page) : (['bookings', 'fleet', 'revenue', 'clients'] as Page[]))
     .filter(id => visible.some(t => t.id === id)).slice(0, 4);
   const ink = 'var(--dz-text)';
-  const tile = (t: (typeof TABS)[number]) => (
-    <button key={t.id} onClick={() => open(t.id)} style={{ background: 'none', border: 'none', padding: '4px 0', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 7, minWidth: 0, fontFamily: '"Geist", Inter, sans-serif' }}>
+  const tile = (t: (typeof TABS)[number], fav = false) => (
+    <button key={t.id} data-tour={fav ? undefined : `tool-${t.id}`} onClick={() => open(t.id)} style={{ background: 'none', border: 'none', padding: '4px 0', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 7, minWidth: 0, fontFamily: '"Geist", Inter, sans-serif' }}>
       <AppIcon id={t.id} />
       <span style={{ fontSize: 11.5, fontWeight: 500, color: ink, letterSpacing: '-0.01em', lineHeight: 1.2, textAlign: 'center', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', padding: '0 2px' }}>{info(t).name}</span>
     </button>
@@ -1044,14 +1053,14 @@ function ToolsGrid({ onOpen, actor }: { onOpen: (p: Page) => void; actor: string
         <div style={{ ...mono, color: 'var(--dz-muted)', display: 'flex', alignItems: 'center', gap: 7 }}><span style={{ width: 6, height: 6, borderRadius: 2, background: '#3d6bff', boxShadow: '0 0 10px #3d6bff' }} />{visible.length} outils</div>
         <div style={{ fontSize: 36, fontWeight: 650, letterSpacing: '-0.045em', lineHeight: 1.02, marginTop: 10 }}>Tous les outils</div>
       </div>
-      <div style={{ position: 'relative', margin: '18px 0 6px' }}>
+      <div data-tour="tools-search" style={{ position: 'relative', margin: '18px 0 6px' }}>
         <span style={{ position: 'absolute', left: 15, top: '50%', transform: 'translateY(-50%)', color: 'var(--dz-faint)' }}><Icon name="search" size={18} /></span>
         <input value={q} onChange={e => setQ(e.target.value)} placeholder="Chercher un outil…" style={{ width: '100%', boxSizing: 'border-box', minHeight: 48, background: 'var(--dz-card)', border: '1px solid var(--dz-card-line)', borderRadius: 16, padding: '0 16px 0 44px', color: ink, fontFamily: 'inherit', fontSize: 16, outline: 'none' }} />
       </div>
       {!q && favIds.length > 0 && (
         <div style={{ marginTop: 18, padding: 14, borderRadius: 24, background: 'var(--dz-card)', border: '1px solid var(--dz-card-line)', boxShadow: 'var(--dz-shadow)' }}>
           <div style={{ ...mono, color: 'var(--dz-muted)', marginBottom: 12 }}>Les plus utilisés</div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', gap: 6 }}>{favIds.map(id => tile(TABS.find(t => t.id === id)!))}</div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', gap: 6 }}>{favIds.map(id => tile(TABS.find(t => t.id === id)!, true))}</div>
         </div>
       )}
       {TOOL_CATS.map(cat => {
@@ -1064,7 +1073,7 @@ function ToolsGrid({ onOpen, actor }: { onOpen: (p: Page) => void; actor: string
               <span style={{ ...mono, color: 'var(--dz-faint)' }}>{items.length}</span>
               <span style={{ flex: 1, height: 1, background: 'var(--dz-line)', marginLeft: 6 }} />
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', rowGap: 16, columnGap: 6 }}>{items.map(tile)}</div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', rowGap: 16, columnGap: 6 }}>{items.map(t => tile(t))}</div>
           </div>
         );
       })}
