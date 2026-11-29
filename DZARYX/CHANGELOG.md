@@ -1,3 +1,8 @@
+## 29/11/2026 (14) — Dispo inventée bloquée (contrôle de nuit du 28/11)
+- Le 28/11 en vocal, Kouider a dit « je lui ai déjà répondu » (client du 18 au 22 décembre) ; le cerveau a inventé « complet du 18 au 22 décembre » et l'a retenu avec dispo_confirmee → pendant 72 h, tous les clients auraient reçu « complet ».
+- dispo_confirmee 'set' vérifie maintenant le dernier message de Kouider dans la session (sans les blocs [ … ] système) : il doit parler lui-même de dispo / complet / loué / « j'ai des voitures »… sinon refus « n'invente rien, demande-lui ».
+- La fausse entrée du 28/11 a été retirée de dispo:confirmed (celle du 27/11 pour le client +213… est gardée).
+
 ## 29/11/2026 (13) — Propriétaire = partenaire de chaque voiture, Karim et partenaires, achat-revente direct (app v341)
 - Plus de « Houari » codé en dur comme propriétaire : chaque voiture a son partenaire (partners:v1). Rapport financier, cerveau, bilan mensuel = « part des propriétaires » avec le détail par partenaire. Page CA : « Mon bénéfice, la part des propriétaires, ce qui reste à récupérer ». PARC : colonne « Proprio ».
 - BUG corrigé : le rapport hebdo / mensuel de Houari additionnait la part proprio de TOUTES les voitures → maintenant seulement ses voitures ; son app (PARC, locations) ne montre que ses voitures.
