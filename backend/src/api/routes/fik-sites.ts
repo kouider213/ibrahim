@@ -10,7 +10,8 @@ import { editTarifs, tarifsText, getTarifs } from '../../integrations/site-tarif
 const router = Router();
 
 router.use(requireMobileAuth, (req, res, next) => {
-  if (req.mobileActor?.id !== 'kouider') { res.status(403).json({ error: 'Réservé à Kouider' }); return; }
+  // 29/11 (6) Kouider : SITES CLIENTS ouvert à Karim (associé FIK)
+  if (req.mobileActor?.id !== 'kouider' && req.mobileActor?.id !== 'karim') { res.status(403).json({ error: 'Réservé à Kouider' }); return; }
   next();
 });
 

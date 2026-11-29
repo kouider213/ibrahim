@@ -1,3 +1,9 @@
+## 29/11/2026 (17) — Test complet de l'espace Karim (navigateur sans écran, 28 pages) + corrections (app v344)
+- FUITE corrigée : l'agenda FIK contient le planning de vie de Kouider (salle de Wemmel, trajets, douche, « Belgique — travail » avec l'adresse de Jette, coucher, « Libre — RDV possibles », « Agence FIK — business Algérie »). Karim le voyait (page Aujourd'hui + Agenda). isKouiderRoutine() (team-fik.ts) les masque dans /api/calendar/all et dans l'outil list_agenda_events pour Karim : 36/36 événements actuels masqués.
+- Choix de Kouider : TIKTOK (stats, idée de pub, réunion → Kouider reçoit sur Telegram) et SITES CLIENTS ouverts à Karim ; STUDIO VIDÉO (vidéos IA payantes) retiré de son menu et fermé.
+- Ouverts à Karim (réservations déjà filtrées) : /api/insights/reengage, /api/insights/forecast, /health (Réglages affichait « Serveur injoignable »).
+- App : plus d'appels refusés chez Karim (notifications de Kouider, fiches « intelligence » client, Nexus, liste des appareils) ; Agenda : filtres Houari / légende Kouider-Houari retirés ; CA : carte « Karim » au lieu de « Kouider ».
+
 ## 29/11/2026 (16) — Page AUJOURD'HUI pour Karim (app v343)
 - Kouider : « il a pas la page Aujourd'hui ». Karim a maintenant sa version FIK (onglet du bas + page d'arrivée après connexion) : « Bonjour Karim », départs / retours / à encaisser du jour, RDV de l'agenda FIK, bouton Demandes clients, raccourcis, voitures dehors et arrivées 7 j.
 - Jamais pour lui : cash / Mon argent, « chez Houari », tâches perso, carte « Toi », boîte « À traiter » (elle mélange tous les WhatsApp, snus compris).
