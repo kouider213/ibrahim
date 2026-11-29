@@ -63,7 +63,7 @@ export default function SitesScreen() {
   const sites = (data?.sites ?? []).filter(s => !ql || `${s.name} ${s.domain?.name ?? ''} ${s.account ?? ''}`.toLowerCase().includes(ql));
 
   return (
-    <div style={{ height: '100%', overflowY: 'auto', background: C.bg, color: C.text, fontFamily: C.font, padding: '20px 16px 40px' }}>
+    <div style={{ height: '100%', overflowY: 'auto', background: C.bg, color: C.text, fontFamily: C.font, padding: '20px 16px calc(150px + env(safe-area-inset-bottom))' }}>
       <div style={{ margin: '-20px -16px 0' }}>
         <Hero eyebrow="Dzaryx · FIK Sites" title="Sites clients" subtitle="Démos, vrais sites, abonnements, domaines et réservations" accent="#2f5bff" />
       </div>
@@ -300,6 +300,11 @@ function SiteDetail({ s, act, onRead }: { s: ClientSiteRow; act: Act; onRead: ()
         {s.status === 'live'
           ? <ConfirmButton label="⏸️ Mettre en pause" confirm="Oui, mettre en pause" color={C.red} onGo={() => act('pause')} />
           : <button onClick={() => act('resume')} style={btn('rgba(47,91,255,0.18)', C.accent)}><Ico e="▶️" />Remettre en ligne</button>}
+        {/* 29/11 (Kouider : « je dois pouvoir le supprimer aussi ») */}
+        <div style={{ marginTop: 12, paddingTop: 12, borderTop: `1px solid ${C.border}` }}>
+          <ConfirmButton label="🗑️ Supprimer le site" confirm="Oui, supprimer définitivement" color={C.red} onGo={() => { void act('delete', { confirm: true }); }} />
+          <div style={{ color: C.muted, fontSize: 11.5, marginTop: 6 }}>Le site n'est plus en ligne, l'espace du patron est fermé et ses photos sont effacées. La fiche (paiements, contact) est gardée de côté.</div>
+        </div>
       </Block>
     </div>
   );

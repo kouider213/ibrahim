@@ -1,3 +1,7 @@
+## 29/11/2026 (6) — Sites clients : supprimer un site + bas de page caché
+- « Mettre en pause » passait sous la barre du bas → marge du bas agrandie (Sites clients, Démarchage, Nexus).
+- Nouveau « 🗑️ Supprimer le site » (double confirmation, app seulement) : site Netlify supprimé, espace du patron fermé, photos effacées, fiche gardée dans fik:site-deleted:<id>.
+
 ## 29/11/2026 (5) — Récap argent PDF corrigé
 - Factures snus (perso:stock:orders) absentes du récap → « Commandes snus (factures) » ; une facture payée le même jour qu'un « retrait sans motif » du même ordre de prix = ce retrait (plus compté sans motif).
 - « Pris sur l'argent du jour » compté dans les sorties ; « argent récupéré » n'est plus un gain (ni meilleur jour) — page MON ARGENT et Telegram aussi (cat recupere).
