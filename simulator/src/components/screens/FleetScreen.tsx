@@ -106,7 +106,7 @@ export default function FleetScreen({ actor = 'kouider' }: { actor?: string }) {
         <PageHeader
           compact
           title={tab === 'cars' ? 'Mes véhicules' : tab === 'immo' ? 'Immobilier' : 'Vente auto'}
-          subtitle={tab === 'cars' ? (isHouari ? 'Prix en dinars (DA)' : 'Prix Houari, prix client et marge par jour') : tab === 'immo' ? 'Biens publiés sur le site' : 'Voitures à vendre sur le site'}
+          subtitle={tab === 'cars' ? (isHouari ? 'Prix en dinars (DA)' : 'Prix proprio, prix client et marge par jour') : tab === 'immo' ? 'Biens publiés sur le site' : 'Voitures à vendre sur le site'}
           right={tab === 'cars' ? (<div style={{ display: 'flex', gap: 8 }}>
             {!isHouari && <button onClick={() => setFormCar('new')} aria-label="Ajouter une voiture" title="Ajouter une voiture" style={{ height: 40, padding: '0 14px', borderRadius: 12, border: 'none', background: T.accent, color: '#fff', fontSize: 14, fontWeight: 800, cursor: 'pointer', flexShrink: 0 }}>＋ Ajouter</button>}
             <button onClick={() => void load()} aria-label="Actualiser" title="Actualiser le parc" style={{ width: 40, height: 40, borderRadius: 12, border: `1px solid ${T.line}`, background: T.surface2, color: T.accent, fontSize: 18, cursor: 'pointer', flexShrink: 0, animation: loading ? 'dzSpin 1s linear infinite' : 'none' }}>↻</button>
@@ -180,7 +180,7 @@ export default function FleetScreen({ actor = 'kouider' }: { actor?: string }) {
 
                   {/* Prix : Houari / Client / Marge */}
                   <div style={{ display: 'grid', gridTemplateColumns: isHouari ? '1fr' : 'repeat(3, minmax(0,1fr))', margin: '12px 14px 0', borderRadius: 14, border: `1px solid ${T.line}`, background: 'rgba(var(--dz-ink-rgb),0.015)' }}>
-                    {!isHouari && <PriceCell label="Houari" value={h} cur={cur} color={T.muted} />}
+                    {!isHouari && <PriceCell label="Proprio" value={h} cur={cur} color={T.muted} />}
                     <PriceCell label={isHouari ? 'Prix de location' : 'Client'} value={k} cur={cur} color={T.text} divider={!isHouari} />
                     {!isHouari && <PriceCell label="Marge" value={margin} cur={cur} color={margin != null && margin > 0 ? T.ok : T.bad} divider plus />}
                   </div>
@@ -357,7 +357,7 @@ function CarDetailSheet({ car, isHouari, stat, busy, onClose, onToggle, onBook, 
 
       {/* Prix */}
       <div style={{ display: 'grid', gridTemplateColumns: isHouari ? '1fr' : 'repeat(3, minmax(0,1fr))', borderRadius: 14, border: `1px solid ${T.line}`, background: 'rgba(var(--dz-ink-rgb),0.015)', marginBottom: 14 }}>
-        {!isHouari && <PriceCell label="Houari" value={h} cur={cur} color={T.muted} />}
+        {!isHouari && <PriceCell label="Proprio" value={h} cur={cur} color={T.muted} />}
         <PriceCell label={isHouari ? 'Prix de location' : 'Client'} value={k} cur={cur} color={T.text} divider={!isHouari} />
         {!isHouari && <PriceCell label="Marge" value={margin} cur={cur} color={margin != null && margin > 0 ? T.ok : T.bad} divider plus />}
       </div>
@@ -569,7 +569,7 @@ function BookingCalendarModal({ car, isHouari, onClose, onCreated }: {
           <input value={phone} onChange={e => setPhone(e.target.value)} placeholder="Téléphone" inputMode="tel" style={{ ...inputStyle, flex: 1 }} />
         </div>
       </Field>
-      <Field label={`Prix par jour (${cur})`} hint={ownerPrice != null ? `Prix Houari : ${fmt(ownerPrice)} ${cur}/j` : undefined}>
+      <Field label={`Prix par jour (${cur})`} hint={ownerPrice != null ? `Prix proprio : ${fmt(ownerPrice)} ${cur}/j` : undefined}>
         <div style={{ display: 'flex', gap: 8 }}>
           <input value={price} onChange={e => setPrice(e.target.value)} type="number" inputMode="decimal" placeholder={`ex. ${defPrice ?? 30}`} style={{ ...inputStyle, flex: 1 }} />
           <Btn onClick={addEntry} style={{ flexShrink: 0 }}>+ Autre client</Btn>

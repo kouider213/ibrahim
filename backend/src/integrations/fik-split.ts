@@ -46,6 +46,24 @@ export function viewerShare(margin: number | null, applies: boolean): number | n
   return inAssociateContext() ? s.karim : s.kouider;
 }
 
+/** 29/11 (3) : propriétaire de chaque voiture = le partenaire qui l'a dans ses offres (Houari Douba aujourd'hui, d'autres demain). */
+export async function carOwners(): Promise<Map<string, { name: string; share_karim: boolean }>> {
+  const out = new Map<string, { name: string; share_karim: boolean }>();
+  try {
+    const list = JSON.parse((await kvGet('partners:v1')) ?? '[]') as Array<{ name: string; share_karim?: boolean; offers?: Array<{ car_id?: string | null }> }>;
+    for (const p of list) for (const o of p.offers ?? []) if (o.car_id) out.set(o.car_id, { name: p.name, share_karim: p.share_karim !== false });
+  } catch { /* pas de partenaires */ }
+  return out;
+}
+
+/** Voitures de Houari Douba (le compte « houari » de l'app). null = aucun partenaire enregistré → ancien comportement (tout le parc). */
+export const IS_HOUARI_OWNER = (name: string) => /douba/i.test(name) || /^houari$/i.test(name.trim());
+export async function houariCarIds(): Promise<Set<string> | null> {
+  const owners = await carOwners();
+  if (!owners.size) return null;
+  return new Set([...owners].filter(([, o]) => IS_HOUARI_OWNER(o.name)).map(([id]) => id));
+}
+
 /** Voitures des partenaires réglés « à moi seul » (share_karim=false) : leur marge n'est jamais partagée. */
 export async function soloCarIds(): Promise<Set<string>> {
   try {

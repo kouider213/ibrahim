@@ -131,13 +131,18 @@ router.post('/:id/photos/cover', requireMobileAuth, async (req, res) => {
 });
 
 // GET /api/cars — full car list with all fields
-router.get('/', requireMobileAuth, async (_req, res) => {
+router.get('/', requireMobileAuth, async (req, res) => {
   try {
     const { data, error } = await supabase
       .from('cars')
       .select('*')
       .order('name', { ascending: true });
     if (error) { res.status(500).json({ error: error.message }); return; }
+    // 29/11 : Houari (proprio) ne voit que SES voitures — pas celles d'un autre partenaire
+    if (req.mobileActor?.id === 'houari') {
+      const mine = await (await import('../../integrations/fik-split.js')).houariCarIds();
+      if (mine) { res.json({ cars: (data ?? []).filter((c: { id: string }) => mine.has(c.id)) }); return; }
+    }
     res.json({ cars: data ?? [] });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : String(err) });

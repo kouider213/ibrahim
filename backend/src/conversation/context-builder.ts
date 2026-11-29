@@ -333,14 +333,14 @@ ${financeReport.bookings.map((b: any) => {
   return `- ${b.client_name} | ${b.car_name} | ${b.nb_days}j | Ton prix: ${b.owner_price_per_day ?? b.client_price_per_day ?? '?'}€/j | Ton revenu: ${revenue}`;
 }).join('\n')}`
       : `\n\nRAPPORT FINANCIER KOUIDER (${needsAnnualFinance ? 'ANNÉE ENTIÈRE' : 'MOIS EN COURS'} — ${financeReport.period}):
-IMPORTANT: Kouider fixe son propre prix client (client_price_per_day). Il paie Houari (owner_price_per_day). Son bénéfice = différence × nb jours. Houari a son propre revenu séparé (owner_price × jours).
+IMPORTANT: Kouider fixe son propre prix client (client_price_per_day). Il paie le PROPRIÉTAIRE de la voiture (owner_price_per_day) — le partenaire indiqué (Houari Douba aujourd'hui, d'autres partenaires possibles). Son bénéfice = différence × nb jours. La part du proprio va à CE partenaire.
 Total: ${financeReport.totalBookings} réservations (Kouider: ${financeReport.kouiderBookings} | Houari direct: ${financeReport.houariBookings})
 CA BRUT (prix réels clients): ${financeReport.grossCA}€
-COÛT HOUARI (owner_price × nb_jours): ${financeReport.ownerTotal}€
+PART DES PROPRIÉTAIRES (owner_price × nb_jours): ${financeReport.ownerTotal}€${financeReport.ownersBreakdown?.length ? ` (${financeReport.ownersBreakdown.map((o: any) => `${o.name} ${o.total}€`).join(', ')})` : ''}
 BÉNÉFICE NET KOUIDER: ${financeReport.kouiderProfit}€
 ${financeReport.missingOwnerPrice > 0 ? `⚠️ ${financeReport.missingOwnerPrice} résa sans owner_price_per_day → bénéfice partiel` : ''}
 DÉTAIL:
-${financeReport.bookings.map((b: any) => `- ${b.client_name} | ${b.car_name} | ${b.nb_days}j | client: ${b.client_price_per_day ?? '?'}€/j — Houari: ${b.owner_price_per_day ?? '?'}€/j | Total client: ${b.final_price ?? '?'}€ | Bénéfice Kouider: ${b.kouider_profit != null ? `${b.kouider_profit}€` : '❓ (owner_ppd manquant)'}`).join('\n')}`
+${financeReport.bookings.map((b: any) => `- ${b.client_name} | ${b.car_name} | ${b.nb_days}j | client: ${b.client_price_per_day ?? '?'}€/j — proprio (${b.owner_name ?? '?'}): ${b.owner_price_per_day ?? '?'}€/j | Total client: ${b.final_price ?? '?'}€ | Bénéfice Kouider: ${b.kouider_profit != null ? `${b.kouider_profit}€` : '❓ (owner_ppd manquant)'}`).join('\n')}`
     : '';
 
   const memResult = memories as MemoryContextResult;

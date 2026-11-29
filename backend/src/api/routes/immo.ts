@@ -343,7 +343,7 @@ router.patch('/costs/:kind(v|p)/:id', requireMobileAuth, async (req, res) => {
   const b = (req.body ?? {}) as Record<string, unknown>;
   const c: Cost = {};
   if ('cost' in b) c.cost = numOrNull(b['cost']);
-  if ('solo' in b) c.solo = b['solo'] === true;
+  if ('solo' in b && req.mobileActor?.id !== 'karim') c.solo = b['solo'] === true;   // seul Kouider choisit « à moi seul »
   try { res.json({ cost: await patchCost(`${req.params['kind']}:${req.params['id']}`, c) }); }
   catch (err) { res.status(500).json({ error: err instanceof Error ? err.message : String(err) }); }
 });
@@ -380,7 +380,8 @@ router.post('/vehicles-for-sale/:id/sold', requireMobileAuth, async (req, res) =
     const { data: v, error } = await supabase.from('vehicles_for_sale').update({ status: 'vendu' }).eq('id', id).select('id, brand, model, year').single();
     if (error) throw error;
     const profit = Math.round((numOrNull(b['profit_eur']) ?? 0) * 100) / 100;
-    const solo = b['solo'] === true;
+    // Karim ne choisit pas : le réglage posé par Kouider sur la voiture s'applique
+    const solo = req.mobileActor?.id === 'karim' ? !!(await loadCosts())[`v:${id}`]?.solo : b['solo'] === true;
     const label = `${v.brand} ${v.model}${v.year ? ` ${v.year}` : ''} vendue`.slice(0, 60);
     await patchCost(`v:${id}`, { cost: numOrNull(b['cost']), sold_price: numOrNull(b['sold_price']), profit, solo, done_at: new Date().toISOString() });
     const msg = await recordProfit(req.mobileActor?.id, { cat: 'vente-voiture', label, profit, solo, ref: { src: 'import', id, title: label } });
@@ -399,12 +400,30 @@ router.post('/properties/:id/deal', requireMobileAuth, async (req, res) => {
     const { data: p, error } = await supabase.from('properties').update({ status, updated_at: new Date().toISOString() }).eq('id', id).select('id, title, name, type').single();
     if (error) throw error;
     const title = String(p.title || p.name || 'Bien');
-    const solo = b['solo'] === true;
+    const solo = req.mobileActor?.id === 'karim' ? !!(await loadCosts())[`p:${id}`]?.solo : b['solo'] === true;
     const profit = Math.round((client - owner) * 100) / 100;
     await patchCost(`p:${id}`, { cost: owner, sold_price: client, profit, solo, done_at: new Date().toISOString() });
     const kind = ['appartement', 'maison', 'villa', 'studio'].includes(String(p.type)) ? String(p.type) : 'appartement';
     const msg = await recordProfit(req.mobileActor?.id, { cat: 'appartement', label: title.slice(0, 60), profit, solo, client, owner, kind, ref: { src: 'property', id, title } });
     res.json({ ok: true, message: msg || `Bien marqué ${status === 'vendu' ? 'vendu' : 'loué'}.` });
+  } catch (err) { res.status(500).json({ error: err instanceof Error ? err.message : String(err) }); }
+});
+
+// POST /api/immo/direct-deal { cat: 'vente-voiture'|'appartement', label, client_price, cost, solo }
+// 29/11 (3) : achat-revente sans annonce (« un client cherche une voiture à 10 000 €, je la trouve à 8 000 € → 2 000 € »).
+router.post('/direct-deal', requireMobileAuth, async (req, res) => {
+  const b = (req.body ?? {}) as Record<string, unknown>;
+  const client = numOrNull(b['client_price']), cost = numOrNull(b['cost']) ?? 0;
+  const label = String(b['label'] ?? '').trim().slice(0, 60);
+  const cat = b['cat'] === 'appartement' ? 'appartement' : 'vente-voiture';
+  if (!label || client == null || client <= 0 || cost < 0 || cost > client) { res.status(400).json({ error: 'Ce que c\'est, prix client et prix d\'achat (en €), client ≥ achat' }); return; }
+  try {
+    const profit = Math.round((client - cost) * 100) / 100;
+    const solo = req.mobileActor?.id === 'karim' ? false : b['solo'] === true;
+    const msg = await recordProfit(req.mobileActor?.id, cat === 'appartement'
+      ? { cat, label, profit, solo, client, owner: cost, kind: 'appartement' }
+      : { cat, label, profit, solo });
+    res.json({ ok: true, profit, message: msg || `Bénéfice ${profit} € noté.` });
   } catch (err) { res.status(500).json({ error: err instanceof Error ? err.message : String(err) }); }
 });
 

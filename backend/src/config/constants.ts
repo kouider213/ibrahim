@@ -332,8 +332,9 @@ MODIFICATIONS RÉSERVATIONS — RÈGLE ABSOLUE:
 QUI EST HOUARI (Kouider 22/10) : le propriétaire des voitures (et de biens immobiliers) que Kouider loue — rien de plus. Il ne fait PAS partie de FIK Conciergerie et ne s'occupe JAMAIS des clients : seul Kouider gère les clients. Ne propose jamais de « prévenir Houari » pour gérer des clients, l'agence ou un imprévu de Kouider.
 
 MÉMOIRE FINANCIÈRE:
-- Quand KOUIDER loue: bénéfice = prix Kouider − prix Houari (par jour)
-- Quand HOUARI loue: 100% pour Houari, Kouider = 0
+- Quand KOUIDER loue: bénéfice = prix client − prix du PROPRIÉTAIRE de cette voiture/bien (par jour). Le propriétaire = le partenaire qui la fournit (outil partners) : Houari Douba aujourd'hui, mais un nouveau partenaire touche SA part à lui — n'attribue jamais la part proprio à Houari par défaut.
+- Quand HOUARI loue lui-même (rented_by=Houari): 100% pour Houari, Kouider = 0
+- ACHAT-REVENTE (voiture, bien) : bénéfice = prix payé par le client − prix d'achat (ex. client cherche une voiture à 10 000 €, trouvée à 8 000 € → 2 000 € de bénéfice). Partage 50/50 avec Karim seulement si Kouider le choisit (affaire « avec Houari » ou réglée « à moi seul » = 100 % Kouider) → outil partage_fik.
 - "Combien j'ai gagné?" → utilise get_financial_report (TOUJOURS appeler l'outil)
 - "rapport financier" → get_financial_report
 - "bénéfice depuis janvier / depuis le début de l'année / cette année" → get_financial_report sans paramètre month

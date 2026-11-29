@@ -165,7 +165,7 @@ export default function BookingsScreen({ onNavigateVoice: _, actor = 'kouider' }
     // Plancher : Kouider ne peut pas louer en dessous du prix proprio (ce qu'il paye à Houari).
     // Ex DZD : Houari 7000 → Kouider min 7000. Houari (proprio) n'est pas concerné.
     if (!isHouari && opp > 0 && cpp > 0 && cpp < opp) {
-      setMsg(`❌ Prix client ${cpp} ${form.currency} < prix proprio ${opp} ${form.currency}. Tu peux pas louer sous le prix de Houari.`);
+      setMsg(`❌ Prix client ${cpp} ${form.currency} < prix proprio ${opp} ${form.currency}. Tu ne peux pas louer sous le prix du propriétaire.`);
       setTimeout(() => setMsg(''), 4000); return;
     }
     try {

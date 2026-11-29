@@ -18,7 +18,12 @@ router.get('/', requireMobileAuth, async (req, res) => {
   const rentedBy  = req.query['rented_by'] as string | undefined;
 
   try {
-    const bookings = await getBookings({ status, clientPhone: phone, limit, q, rentedBy });
+    let bookings = await getBookings({ status, clientPhone: phone, limit, q, rentedBy });
+    // 29/11 : Houari ne voit que les locations de SES voitures (pas celles d'un autre partenaire)
+    if (req.mobileActor?.id === 'houari') {
+      const mine = await (await import('../../integrations/fik-split.js')).houariCarIds();
+      if (mine) bookings = bookings.filter(b => mine.has(String((b as { car_id?: string | null }).car_id ?? '')));
+    }
     res.json({ bookings, count: bookings.length });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : String(err) });

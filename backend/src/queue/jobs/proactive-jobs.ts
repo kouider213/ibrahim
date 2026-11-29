@@ -1361,9 +1361,10 @@ export async function jobMonthlyReport(_job: Job): Promise<void> {
     if (finance) {
       lines.push(`💵 CA Brut: *${finance.grossCA}€*`);
       lines.push(`💰 Bénéfice Kouider: *${finance.kouiderProfit}€*`);
-      lines.push(`📤 Coût Houari: ${finance.ownerTotal}€`);
+      // 29/11 : part de CHAQUE propriétaire (Houari Douba aujourd'hui, d'autres partenaires demain)
+      lines.push(`📤 Part des propriétaires: ${finance.ownerTotal}€${finance.ownersBreakdown.length > 1 ? ` (${finance.ownersBreakdown.map(o => `${o.name} ${o.total}€`).join(', ')})` : finance.ownersBreakdown[0] ? ` (${finance.ownersBreakdown[0].name})` : ''}`);
       if (finance.missingOwnerPrice > 0) {
-        lines.push(`⚠️ ${finance.missingOwnerPrice} résa sans prix Houari — bénéfice partiel`);
+        lines.push(`⚠️ ${finance.missingOwnerPrice} résa sans prix proprio — bénéfice partiel`);
       }
     }
 
@@ -1371,20 +1372,21 @@ export async function jobMonthlyReport(_job: Job): Promise<void> {
 
     emitProactive(`Bilan ${monthName} : ${finance?.kouiderProfit ?? '?'}€ de bénéfice, ${allBookings.length} réservations.`, 'info', stripTgMd(lines.join('\n')));
 
-    // Houari — son bilan propriétaire (ownerTotal = sa part)
+    // Houari — son bilan propriétaire : SEULEMENT ses voitures (29/11 : plus le total de tous les propriétaires)
     if (finance) {
+      const { IS_HOUARI_OWNER } = await import('../../integrations/fik-split.js');
+      const hb = finance.ownersBreakdown.filter(o => IS_HOUARI_OWNER(o.name) || o.name === 'Propriétaire');
+      const houariOwner = finance.ownersBreakdown.length ? Math.round(hb.reduce((s, o) => s + o.total, 0) * 100) / 100 : finance.ownerTotal;
       const houariLines = [
         `📊 Bilan ${monthName} ${prevYear} — Tes revenus`,
         ``,
-        `💰 Revenus propriétaire : ${finance.ownerTotal}€`,
-        `📦 Réservations : ${allBookings.length} (${paid} payées / ${unpaid} impayées)`,
-        `💵 CA total généré : ${finance.grossCA}€`,
+        `💰 Revenus propriétaire : ${houariOwner}€`,
         finance.missingOwnerPrice > 0
           ? `⚠️ ${finance.missingOwnerPrice} résa sans ton tarif renseigné — dis à Kouider de compléter.`
           : `✅ Tous les tarifs propriétaire sont renseignés.`,
       ].join('\n');
       emitProactive(
-        `Bilan ${monthName} — tes revenus propriétaire : ${finance.ownerTotal}€`,
+        `Bilan ${monthName} — tes revenus propriétaire : ${houariOwner}€`,
         'info',
         houariLines,
         'houari',
@@ -1657,9 +1659,11 @@ export async function jobHouariWeeklyReport(_job: Job): Promise<void> {
 
     const { data: bookings } = await supabase
       .from('bookings')
-      .select('client_name, start_date, end_date, owner_price_per_day, final_price, status, cars(name)')
+      .select('client_name, start_date, end_date, owner_price_per_day, final_price, status, car_id, cars(name)')
       .in('status', ['CONFIRMED', 'ACTIVE', 'COMPLETED'])
       .gte('created_at', weekAgo.toISOString());
+    // 29/11 : seulement les voitures de Houari Douba (un autre partenaire n'apparaît pas dans son rapport)
+    const hCars = await (await import('../../integrations/fik-split.js')).houariCarIds();
 
     const all = (bookings ?? []) as unknown as Array<{
       client_name: string;
@@ -1676,6 +1680,7 @@ export async function jobHouariWeeklyReport(_job: Job): Promise<void> {
 
     for (const b of all) {
       if (!b.owner_price_per_day) continue;
+      if (hCars && !hCars.has(String((b as { car_id?: string }).car_id ?? ''))) continue;
       const nbDays = rentalDays(b.start_date, b.end_date, (b as { nb_days?: number | null }).nb_days);
       const houariCut = b.owner_price_per_day * nbDays;
       houariTotal += houariCut;
@@ -1687,7 +1692,7 @@ export async function jobHouariWeeklyReport(_job: Job): Promise<void> {
       `📊 Rapport hebdo — ${dateStr}`,
       ``,
       `💰 Tes revenus cette semaine : ${houariTotal}€`,
-      `📦 Réservations : ${all.length} (${all.filter(b => b.owner_price_per_day).length} avec tarif propriétaire)`,
+      `📦 Locations de tes voitures : ${details.length}`,
       ``,
       details.length > 0 ? `Détail :\n${details.slice(0, 5).join('\n')}` : `Aucune réservation avec tarif propriétaire cette semaine.`,
     ].filter(Boolean).join('\n');

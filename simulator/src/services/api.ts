@@ -887,6 +887,7 @@ export interface FinancialReport {
   houariBookings:     number;
   grossCA:            number;
   ownerTotal:         number;
+  ownersBreakdown?:   Array<{ name: string; total: number }>;   // 29/11 : part de chaque propriétaire
   kouiderProfit:      number;
   encaisse:           number;
   aEncaisser:         number;
@@ -1310,6 +1311,8 @@ export const business = {
     apiFetch<{ cost: unknown }>(`/api/immo/costs/${kind}/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(data) }),
   markVehicleSold: (id: string, data: { sold_price?: number | null; cost?: number | null; profit_eur?: number | null; solo?: boolean }) =>
     apiFetch<{ ok: boolean; message: string }>(`/api/immo/vehicles-for-sale/${encodeURIComponent(id)}/sold`, { method: 'POST', body: JSON.stringify(data) }),
+  directDeal: (data: { cat: 'vente-voiture' | 'appartement'; label: string; client_price: number; cost: number; solo?: boolean }) =>
+    apiFetch<{ ok: boolean; profit: number; message: string }>('/api/immo/direct-deal', { method: 'POST', body: JSON.stringify(data) }),
   deleteVehicleSale: (id: string) =>
     apiFetch<{ ok: boolean }>(`/api/immo/vehicles-for-sale/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   propertyDeal: (id: string, data: { client: number; owner: number; solo?: boolean; status: 'loue' | 'vendu' }) =>

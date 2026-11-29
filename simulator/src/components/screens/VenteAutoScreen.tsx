@@ -33,6 +33,7 @@ export default function VenteAutoScreen({ actor = 'kouider' }: { actor?: string 
   const [edit, setEdit] = useState<{ id?: string; f: Form; photos: string[] } | null>(null);
   const [sold, setSold] = useState<{ v: SaleVehicle; price: string; cost: string; profit: string; solo: boolean } | null>(null);
   const [gallery, setGallery] = useState<{ id: string; name: string } | null>(null);
+  const [direct, setDirect] = useState<{ label: string; client: string; cost: string; solo: boolean } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [toast, setToast] = useState('');
   const say = (m: string) => { setToast(m); setTimeout(() => setToast(''), 3500); };
@@ -97,6 +98,15 @@ export default function VenteAutoScreen({ actor = 'kouider' }: { actor?: string 
     } catch { say('❌ Échec'); } finally { setBusy(null); }
   };
 
+  const saveDirect = async () => {
+    if (!direct) return;
+    const client = num(direct.client), cost = num(direct.cost) ?? 0;
+    if (!direct.label.trim() || client == null || client <= 0 || cost > client) { say('❌ Ce que c\'est, prix client (≥ prix d\'achat) en €'); return; }
+    setBusy('direct');
+    try { const r = await business.directDeal({ cat: 'vente-voiture', label: direct.label.trim(), client_price: client, cost, solo: direct.solo }); say(`✅ ${r.message}`); setDirect(null); }
+    catch { say('❌ Échec'); } finally { setBusy(null); }
+  };
+
   const del = async (v: SaleVehicle) => {
     if (!confirm(`Retirer « ${vName(v)} » du site et de la liste ?`)) return;
     setBusy(v.id);
@@ -135,7 +145,7 @@ export default function VenteAutoScreen({ actor = 'kouider' }: { actor?: string 
         {!isKarim && (
           <button onClick={() => set('solo', !f.solo)} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', marginBottom: 14, background: tone(f.solo ? T.warn : T.ok, 0.1), border: `1px solid ${tone(f.solo ? T.warn : T.ok, 0.35)}`, borderRadius: 14, padding: '11px 12px', color: T.text, fontFamily: T.font, fontSize: 14, textAlign: 'left', cursor: 'pointer' }}>
             <span style={{ fontSize: 20 }}>{f.solo ? '👤' : '🤝'}</span>
-            <span>{f.solo ? <><b>Avec Houari</b> : bénéfice à toi seul</> : <><b>Affaire FIK</b> : bénéfice 50/50 avec Karim</>}<br /><span style={{ fontSize: 12, color: T.muted }}>Touche pour changer</span></span>
+            <span>{f.solo ? <><b>Rien que pour moi</b> : pas de partage avec Karim</> : <><b>Partagé</b> : bénéfice 50/50 avec Karim</>}<br /><span style={{ fontSize: 12, color: T.muted }}>Touche pour changer</span></span>
           </button>
         )}
         <Field label="Ville"><input value={f.city} onChange={e => set('city', e.target.value)} style={inputStyle} /></Field>
@@ -168,6 +178,9 @@ export default function VenteAutoScreen({ actor = 'kouider' }: { actor?: string 
         <Kpi value={stock.marg ? money(stock.marg) : '—'} label="Bénéfice prévu" color={T.warn} sub="sur les voitures en €" />
       </KpiGrid>
 
+      <button onClick={() => setDirect({ label: '', client: '', cost: '', solo: false })} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, padding: '12px 14px', borderRadius: 16, border: `1px solid ${tone(T.violet, 0.35)}`, background: tone(T.violet, 0.08), color: T.text, fontFamily: T.font, fontSize: 14.5, fontWeight: 600, cursor: 'pointer', textAlign: 'left' }}>
+        <span style={{ fontSize: 22 }}>🤝</span><span>Noter une affaire d'achat-revente<br /><span style={{ fontSize: 12.5, color: T.muted, fontWeight: 500 }}>Un client cherche une voiture à 10 000 €, tu la trouves à 8 000 € → 2 000 € de bénéfice</span></span>
+      </button>
       <input value={q} onChange={e => setQ(e.target.value)} placeholder="🔍 Chercher (marque, modèle, année…)" style={{ ...inputStyle, marginBottom: 12 }} />
       <div style={{ marginBottom: 14 }}>
         <Chips value={filter} onChange={setFilter} items={[{ id: 'all', label: 'Toutes', count: counts.all }, { id: 'disponible', label: 'À vendre', count: counts.disponible }, { id: 'reserve', label: 'Réservées', count: counts.reserve }, { id: 'vendu', label: 'Vendues', count: counts.vendu }]} />
@@ -186,7 +199,7 @@ export default function VenteAutoScreen({ actor = 'kouider' }: { actor?: string 
                 <div onClick={() => setGallery({ id: v.id, name: vName(v) })} style={{ height: 150, position: 'relative', cursor: 'pointer', background: v.image_url ? `url(${v.image_url}) center 55%/cover` : `linear-gradient(135deg, ${tone(st.col, 0.18)}, transparent)`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 44 }}>
                   {!v.image_url && '🚗'}
                   <div style={{ position: 'absolute', top: 10, left: 10, display: 'flex', gap: 6 }}><Badge color={st.col} solid>{st.label}</Badge>{v.featured && <Badge color={T.warn} solid>⭐ En avant</Badge>}</div>
-                  {!isKarim && v.solo && <div style={{ position: 'absolute', top: 10, right: 10 }}><Badge color={T.warn} solid>👤 Houari</Badge></div>}
+                  {!isKarim && v.solo && <div style={{ position: 'absolute', top: 10, right: 10 }}><Badge color={T.warn} solid>👤 À toi seul</Badge></div>}
                 </div>
                 <div style={{ padding: 14 }}>
                   <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
@@ -229,10 +242,26 @@ export default function VenteAutoScreen({ actor = 'kouider' }: { actor?: string 
             <input value={sold.profit} onChange={e => setSold(s => s && { ...s, profit: e.target.value })} inputMode="decimal" style={inputStyle} />
           </Field>
           {!isKarim && (
-            <div style={{ marginBottom: 8 }}><Segmented<'fik' | 'solo'> value={sold.solo ? 'solo' : 'fik'} onChange={x => setSold(s => s && { ...s, solo: x === 'solo' })} items={[{ id: 'fik', label: '🤝 50/50 Karim' }, { id: 'solo', label: '👤 Avec Houari (à moi)' }]} /></div>
+            <div style={{ marginBottom: 8 }}><Segmented<'fik' | 'solo'> value={sold.solo ? 'solo' : 'fik'} onChange={x => setSold(s => s && { ...s, solo: x === 'solo' })} items={[{ id: 'fik', label: '🤝 50/50 Karim' }, { id: 'solo', label: '👤 Rien que pour moi' }]} /></div>
           )}
         </Sheet>
       )}
+      {direct && (() => {
+        const c = num(direct.client), a = num(direct.cost);
+        const profit = c != null ? c - (a ?? 0) : null;
+        return (
+          <Sheet title="Affaire d'achat-revente" subtitle="Voiture trouvée pour un client, sans annonce sur le site" onClose={() => setDirect(null)}
+            footer={<Btn variant="primary" onClick={() => void saveDirect()} disabled={busy === 'direct'} style={{ width: '100%' }}>{busy === 'direct' ? '…' : 'Noter le bénéfice'}</Btn>}>
+            <Field label="Ce que c'est"><input value={direct.label} onChange={e => setDirect(d => d && { ...d, label: e.target.value })} placeholder="Golf 8 pour Ahmed" style={inputStyle} /></Field>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <Field label="Payé par le client (€)"><input value={direct.client} onChange={e => setDirect(d => d && { ...d, client: e.target.value })} inputMode="decimal" style={inputStyle} /></Field>
+              <Field label="Prix d'achat (€)"><input value={direct.cost} onChange={e => setDirect(d => d && { ...d, cost: e.target.value })} inputMode="decimal" style={inputStyle} /></Field>
+            </div>
+            {profit != null && <div style={{ fontSize: 15, fontWeight: 700, color: profit > 0 ? T.ok : T.bad, marginBottom: 12 }}>Bénéfice : {money(profit)}{!isKarim && !direct.solo && profit > 0 ? ` → ${money(profit / 2)} chacun avec Karim` : ''}{isKarim && profit > 0 ? ` → ${money(profit / 2)} pour toi, ${money(profit / 2)} pour Kouider` : ''}</div>}
+            {!isKarim && <Segmented<'fik' | 'solo'> value={direct.solo ? 'solo' : 'fik'} onChange={x => setDirect(d => d && { ...d, solo: x === 'solo' })} items={[{ id: 'fik', label: '🤝 50/50 avec Karim' }, { id: 'solo', label: '👤 Rien que pour moi' }]} />}
+          </Sheet>
+        );
+      })()}
       {gallery && <PhotoGallery kind="sale" id={gallery.id} name={gallery.name} onClose={() => setGallery(null)} onChanged={() => void load()} />}
     </Screen>
   );

@@ -89,7 +89,7 @@ export default function RevenueScreen({ actor = 'kouider' }: { actor?: string })
 
   return (
     <Screen toast={msg} header={<>
-      <PageHeader eyebrow="Finances" title="Chiffre d'affaires" subtitle={isHouari ? 'Tes locations et ton CA' : 'Ma marge, la part de Houari, ce qui reste à encaisser'} />
+      <PageHeader eyebrow="Finances" title="Chiffre d'affaires" subtitle={isHouari ? 'Tes locations et ton CA' : 'Mon bénéfice, la part des propriétaires, ce qui reste à récupérer'} />
       <div style={{ padding: '0 16px 10px', display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <button onClick={prevMonth} aria-label="Mois précédent" style={navBtn(false)}>‹</button>
@@ -162,13 +162,23 @@ export default function RevenueScreen({ actor = 'kouider' }: { actor?: string })
 
 // ─── Petites briques ──────────────────────────────────────────────────────────
 
-function PartnerCard({ who, value, label, sub }: { who: 'K' | 'H'; value: string; label: string; sub?: string }) {
+// 29/11 : la part « proprio » va au partenaire de chaque voiture (Houari Douba aujourd'hui, d'autres demain)
+function ownersLabel(r: FinancialReport | null): string {
+  const o = r?.ownersBreakdown ?? [];
+  return o.length === 1 ? o[0]!.name : 'Propriétaires';
+}
+function ownersSub(r: FinancialReport | null, fmt: Fmt): string | undefined {
+  const o = r?.ownersBreakdown ?? [];
+  return o.length > 1 ? o.map(x => `${x.name} ${fmt(x.total)}`).join(' · ') : r ? `${r.kouiderBookings} résas` : undefined;
+}
+
+function PartnerCard({ who, value, label, sub, name }: { who: 'K' | 'H'; value: string; label: string; sub?: string; name?: string }) {
   const c = who === 'K' ? K_COL : H_COL;
   return (
     <Card accent={c}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-        <Avatar name={who} color={c} size={30} />
-        <span style={{ fontSize: 13, fontWeight: 700, color: c }}>{who === 'K' ? 'Kouider' : 'Houari'}</span>
+        <Avatar name={name ?? who} color={c} size={30} />
+        <span style={{ fontSize: 13, fontWeight: 700, color: c }}>{name ?? (who === 'K' ? 'Kouider' : 'Propriétaires')}</span>
       </div>
       <div style={{ fontSize: 24, fontWeight: 800, letterSpacing: '-0.02em' }}>{value}</div>
       <div style={{ fontSize: 12.5, color: T.muted, marginTop: 2 }}>{label}</div>
@@ -324,7 +334,7 @@ function OverviewTab({ rev, report, caMonth, profitK, caHouari, nbBookings, enca
       {/* Kouider / Houari */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 10, marginBottom: 12 }}>
         <PartnerCard who="K" value={fmt(profitK)} label="Mon bénéfice ce mois" sub={report ? `${report.kouiderBookings} résas` : undefined} />
-        <PartnerCard who="H" value={fmt(caHouari)} label="Sa part (location de ses voitures)" sub={report ? `${report.kouiderBookings} résas` : undefined} />
+        <PartnerCard who="H" value={fmt(caHouari)} label="Part des propriétaires (prix proprio)" name={ownersLabel(report)} sub={ownersSub(report, fmt)} />
       </div>
 
       <KpiGrid cols={3}>
@@ -427,7 +437,7 @@ function AnnualTab({ report, year, fmt, isHouari }: { report: FinancialReport | 
       </Card>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 10, marginBottom: 12 }}>
         <PartnerCard who="K" value={fmt(report.kouiderProfit)} label="Bénéfice net annuel" sub={`${report.kouiderBookings} résas`} />
-        <PartnerCard who="H" value={fmt(report.ownerTotal)} label="Sa part sur l'année" sub={`${report.kouiderBookings} résas`} />
+        <PartnerCard who="H" value={fmt(report.ownerTotal)} label="Part des propriétaires sur l'année" name={ownersLabel(report)} sub={ownersSub(report, fmt) ?? `${report.kouiderBookings} résas`} />
       </div>
       {report.missingOwnerPrice > 0 && <Alert icon="⚠️" col={T.warn} text={`${report.missingOwnerPrice} réservation${report.missingOwnerPrice > 1 ? 's' : ''} sans prix propriétaire : marge partielle.`} />}
       <Evolution bookings={report.bookings} year={year} fmt={fmt} />

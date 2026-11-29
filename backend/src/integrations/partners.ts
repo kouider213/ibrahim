@@ -10,6 +10,7 @@ import { kvGet, kvSet } from './app-store.js';
 import { supabase } from './supabase.js';
 import { env } from '../config/env.js';
 import { redis } from '../queue/queue.js';
+import { inAssociateContext } from '../auth/associate.js';
 
 cloudinary.config({
   cloud_name: env.CLOUDINARY_CLOUD_NAME ?? '',
@@ -146,9 +147,11 @@ function partnerFields(b: Record<string, unknown>): Partial<Partner> {
   return f;
 }
 
-export async function upsertPartner(b: Record<string, unknown>, id?: string, extraPhoto?: string): Promise<Partner> {
+export async function upsertPartner(b: Record<string, unknown>, id?: string, extraPhoto?: string, actor?: string): Promise<Partner> {
   const list = await load();
   const fields = partnerFields(b);
+  // 29/11 (3) : seul Kouider choisit « partagé avec Karim / à moi seul ». Ce que Karim crée est toujours partagé.
+  if (actor === 'karim' || inAssociateContext()) { delete fields.share_karim; if (!id) fields.share_karim = true; }
   // photo de la personne : base64 (app) ou photo envoyée dans le chat
   const ph = extraPhoto ?? (b['photo'] ? (await uploadPhotos([b['photo']], 'partners/faces'))[0] : undefined);
   if (ph) fields.photo = ph;
@@ -316,7 +319,7 @@ function partnerText(p: PartnerView): string {
   const info = [p.role, p.city, p.phone && `📞 ${p.phone}`, p.whatsapp && `WhatsApp ${p.whatsapp}`, p.email, p.payment_terms && `Paiement : ${p.payment_terms}`,
     p.commission_pct != null && `Commission ${p.commission_pct} %`, p.deposit && `Caution : ${p.deposit}`, p.contract && `Contrat : ${p.contract}`, p.since && `Depuis ${p.since}`,
     p.rating && `${'★'.repeat(p.rating)}`].filter(Boolean).join(' · ');
-  const extra = [p.nickname && `Surnom : ${p.nickname}`, p.share_karim === false ? 'Bénéfice : à Kouider seul (pas de partage avec Karim)' : 'Bénéfice : partagé 50/50 avec Karim', p.photo && 'photo enregistrée'].filter(Boolean).join(' · ');
+  const extra = [p.nickname && `Surnom : ${p.nickname}`, inAssociateContext() ? '' : p.share_karim === false ? 'Bénéfice : à Kouider seul (pas de partage avec Karim)' : 'Bénéfice : partagé 50/50 avec Karim', p.photo && 'photo enregistrée'].filter(Boolean).join(' · ');
   return `🤝 ${p.name} (${p.status})\n${extra}${info ? `\n${info}` : ''}${p.notes ? `\nNotes : ${p.notes}` : ''}\n${p.offers.length ? p.offers.map(offerLine).join('\n') : 'Aucune offre enregistrée.'}${p.stats.avgMarginPct != null ? `\nMarge moyenne : ${p.stats.avgMarginPct} %` : ''}`;
 }
 
@@ -343,6 +346,7 @@ export async function partnersTool(input: Record<string, unknown>, sessionId?: s
         return `✅ Fiche de ${up.name} mise à jour${face ? ' (photo ajoutée)' : ''}.`;
       }
       case 'remove_partner': {
+        if (inAssociateContext()) return 'Retirer un partenaire, c\'est Kouider qui le fait.';
         if (input['confirm'] !== true) return `⚠️ Supprimer ${needP().name} et ses ${p!.offers.length} offre(s) de la liste des partenaires ? (les voitures/biens restent sur le site). Rappelle avec confirm=true après le oui de Kouider.`;
         await deletePartner(needP().id);
         return `🗑️ ${p!.name} retiré des partenaires.`;
