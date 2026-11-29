@@ -3,6 +3,11 @@
 - Les requêtes de Karim attendent le chargement de la liste des voitures cachées (pas de fenêtre juste après un redémarrage).
 - Espace Karim remis à zéro après le test de Kouider (appareils déconnectés, caches BI de Karim effacées).
 
+## 29/11/2026 — app v345
+- FORME : séances à venir ouvertes en grand + modifiables (POST /api/sport/day-edit).
+- App : visite guidée au 1er lancement de Karim (AppTour.tsx), relançable depuis Réglages.
+- TikTok : fourchette 25-55 €/jour dans la 1re réponse DM ; vieux messages renommés ignorés.
+
 ## 29/11/2026 (17) — Test complet de l'espace Karim (navigateur sans écran, 28 pages) + corrections (app v344)
 - FUITE corrigée : l'agenda FIK contient le planning de vie de Kouider (salle de Wemmel, trajets, douche, « Belgique — travail » avec l'adresse de Jette, coucher, « Libre — RDV possibles », « Agence FIK — business Algérie »). Karim le voyait (page Aujourd'hui + Agenda). isKouiderRoutine() (team-fik.ts) les masque dans /api/calendar/all et dans l'outil list_agenda_events pour Karim : 36/36 événements actuels masqués.
 - Choix de Kouider : TIKTOK (stats, idée de pub, réunion → Kouider reçoit sur Telegram) et SITES CLIENTS ouverts à Karim ; STUDIO VIDÉO (vidéos IA payantes) retiré de son menu et fermé.
