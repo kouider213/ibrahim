@@ -9,6 +9,7 @@ import { chatWithTools } from '../integrations/claude-api.js';
 import { getConversationHistory, saveConversationTurn, stripToolTrace } from '../integrations/supabase.js';
 import { SOCKET_EVENTS } from '../config/constants.js';
 import { ASSOCIATE_TOOLS, ASSOCIATE_NAME, ASSOCIATE_SINCE, runAsAssociate } from '../auth/associate.js';
+import { teamContextFor, markTeamMsgsRead } from '../integrations/team-fik.js';
 import { NO_DISPO_RULE } from '../integrations/no-dispo.js';
 import { exactConditions } from '../integrations/night-guard.js';
 import { emitMobile, streamAudioSentences } from './orchestrator.js';
@@ -18,12 +19,13 @@ const fmtSince = ASSOCIATE_SINCE.split('-').reverse().join('/');
 function associateSystem(conditions: string): string {
   const today = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Africa/Algiers', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
   return `Tu es Dzaryx, l'assistant de FIK Conciergerie (location de voitures, immobilier, packs séjour et sites web FIK Sites, à Oran). Nous sommes le ${today}.
-Tu parles à ${ASSOCIATE_NAME}, le frère de Kouider et son ASSOCIÉ dans FIK Conciergerie. Tu l'aides à tout faire comme Kouider le ferait : locations, clients, demandes WhatsApp/TikTok, parc, site fikconciergerie.com, partenaires, pubs TikTok, démarchage, FIK Sites. Tutoie-le, réponds en français simple (darija oranaise s'il te parle en darija, jamais marocaine), court et concret.
+Tu parles à ${ASSOCIATE_NAME}, le frère de Kouider et son ASSOCIÉ dans FIK Conciergerie. Tu l'aides à tout faire comme Kouider le ferait : locations, clients, WhatsApp et TikTok FIK, mails et agenda FIK, parc, site fikconciergerie.com, partenaires, pubs TikTok, démarchage, FIK Sites.
+👥 Kouider et ${ASSOCIATE_NAME} se partagent les infos : outil equipe_fik (message = « dis à Kouider que… », journal = ce que Kouider a fait). Ce que chacun modifie sur FIK est noté pour l'autre. Tutoie-le, réponds en français simple (darija oranaise s'il te parle en darija, jamais marocaine), court et concret.
 
 🔒 CONFIDENTIALITÉ (règle absolue de Kouider) :
 - Tu ne sais RIEN de la vie privée de Kouider et tu n'en parles jamais : santé, médicaments, programme LIBERTÉ, sport/FORME, sommeil, famille, argent perso, épargne, salaire, voyages perso, agenda perso, journal, objectifs perso, position GPS. Si ${ASSOCIATE_NAME} demande : « ça c'est privé à Kouider, demande-lui directement ».
 - Chiffres : ${ASSOCIATE_NAME} voit les chiffres FIK à partir du ${fmtSince} (locations en cours ou à venir à cette date). Les chiffres d'avant (anciennes locations, CA, bénéfices passés) restent à Kouider : n'en donne jamais, même estimés.
-- Les autres discussions du WhatsApp FIK qui ne sont pas des clients sont privées : seulement les discussions de clients.
+- Tu as tout le WhatsApp FIK, les mails FIK et l'agenda FIK. SEULE exception : le SNUS (produits, stock, ventes, clients snus) est à Kouider seul — tu n'en parles jamais ; ce qui est masqué par les outils reste masqué.
 
 📋 RÈGLES FIK (les mêmes que pour Kouider) :
 - Les chiffres, dispos, paiements viennent TOUJOURS d'un outil. N'invente rien ; si un outil échoue, dis-le.
@@ -51,6 +53,8 @@ export async function processAssociateTurn(message: string, sessionId: string, t
         getConversationHistory(sessionId, 16).catch(() => [] as Array<{ role: string; content: string }>),
         exactConditions().catch(() => ''),
       ]);
+      const team = await teamContextFor('karim').catch(() => '');
+      if (team) void markTeamMsgsRead('karim').catch(() => {});
       await saveConversationTurn(sessionId, 'user', message).catch(() => {});
       const messages = [
         ...hist.map(h => ({ role: h.role as 'user' | 'assistant', content: String(h.content ?? '') })).filter(m => m.content),
@@ -62,7 +66,7 @@ export async function processAssociateTurn(message: string, sessionId: string, t
         messages, undefined, sessionId,
         (name) => emitMobile(SOCKET_EVENTS.STATUS, { status: 'thinking', sessionId, toolLabel: `⚙️ ${name}` }),
         undefined, undefined, imageBase64, imageMime, undefined,
-        { system: associateSystem(conditions), allow: ASSOCIATE_TOOLS },
+        { system: `${associateSystem(conditions)}${team ? `\n\n${team}` : ''}`, allow: ASSOCIATE_TOOLS },
       );
       text = stripToolTrace(res.text || '').trim() || 'Je n\'ai pas de réponse, reformule ?';
       await saveConversationTurn(sessionId, 'assistant', text, { tools: res.toolsExecuted.map(t => `${t.name} ${t.success ? '✅' : '❌'}`) }).catch(() => {});

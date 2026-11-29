@@ -1,3 +1,15 @@
+## 29/11/2026 (8) — Karim : tout le WhatsApp/mails/agenda FIK sauf snus + infos partagées
+- Karim a tout le WhatsApp FIK (plus seulement les clients), les mails FIK et l'agenda FIK (page AGENDA, calendrier FIK seul).
+- Snus et vie privée de Kouider masqués partout pour lui (integrations/team-fik.ts : discussions/mails entiers fermés, lignes retirées des listes, envoi bloqué).
+- Journal commun (kv fik:team_log) : chaque modification business notée avec son auteur ; chaque cerveau voit ce que l'autre a fait (48 h).
+- Outil equipe_fik : « dis à Karim que… » (s'affiche dans son app) / « préviens Kouider que… » (Telegram) + journal.
+
+## 29/11/2026 (7) — Karim, associé FIK : son compte dans l'app
+- Compte « karim » (mot de passe + jeton par téléphone, couleur verte « Ka »). Menu limité aux pages FIK (DEMANDES, chat, voix, réservations, PARC, clients, partenaires, sites, studio, devis, démarchage, avis…).
+- Serveur : routes et temps réel en liste blanche (auth/associate.ts), outils en liste blanche (tool-executor), chiffres d'avant le 29/11 coupés à la base (supabase + caches BI séparés).
+- Cerveau à part (conversation/associate-brain.ts) : jamais Liberté, santé, sommeil, argent perso, journal, GPS, agenda perso, voix clonée, anciens chiffres. WhatsApp : seulement les discussions clients.
+- Tests de fuite OK (octobre refusé, Liberté refusé, non-lus WhatsApp → demandes clients, règle « jamais de dispo » gardée).
+
 ## 29/11/2026 (6) — Sites clients : supprimer un site + bas de page caché
 - « Mettre en pause » passait sous la barre du bas → marge du bas agrandie (Sites clients, Démarchage, Nexus).
 - Nouveau « 🗑️ Supprimer le site » (double confirmation, app seulement) : site Netlify supprimé, espace du patron fermé, photos effacées, fiche gardée dans fik:site-deleted:<id>.

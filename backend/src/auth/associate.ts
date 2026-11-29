@@ -55,6 +55,7 @@ const ASSOCIATE_ROUTES = [
   '/api/reviews', '/api/referrals', '/api/blog', '/api/blog-generate', '/api/newsletter',
   '/api/inspections', '/api/packs', '/api/rates',
   '/api/finance/report', '/api/bi/revenue', '/api/bi/fleet',
+  '/api/calendar/all', '/api/calendar/add',   // 29/11 (2) agenda FIK (privé de Kouider filtré dans calendar.ts)
 ];
 // Sous-routes fermées même dans un préfixe ouvert
 const ASSOCIATE_DENIED = [
@@ -104,6 +105,11 @@ export const ASSOCIATE_TOOLS = new Set<string>([
   'add_prospect', 'list_prospects', 'update_prospect', 'prospect_replies',
   'create_demo_site', 'get_demo_site', 'create_client_site', 'fik_site_contract', 'manage_client_site',
   'carte_live_demo_link',
+  // 29/11 (2) : mails + agenda FIK (contenu filtré : snus / vie privée de Kouider retirés, team-fik.ts)
+  'list_emails', 'read_email', 'read_email_thread', 'read_email_attachment', 'draft_email', 'send_email', 'manage_emails',
+  'list_agenda_events', 'create_agenda_event', 'update_agenda_event', 'delete_agenda_event',
+  // Équipe : messages + journal commun avec Kouider
+  'equipe_fik',
   // Divers sans rien de privé
   'get_weather', 'get_weather_alerts', 'convert_currency', 'web_search', 'fetch_url', 'get_news',
 ]);

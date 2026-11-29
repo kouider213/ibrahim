@@ -1,0 +1,151 @@
+/**
+ * Équipe FIK : Kouider + Karim (associé, 29/11/2026).
+ *
+ * Kouider : « il doit avoir accès au WhatsApp et autre de FIK Conciergerie et tout ce qui est en rapport avec le
+ * business, sauf le truc du SNUS, et qu'on puisse se partager les infos ».
+ *
+ *  1. Filtre privé : dans ce que Karim lit (WhatsApp, mails, agenda FIK), tout ce qui parle de snus ou de la vie
+ *     privée de Kouider (santé, LIBERTÉ, sport, famille) est retiré.
+ *  2. Journal commun : chaque action business qui MODIFIE quelque chose (réservation, client, voiture, message
+ *     envoyé, partenaire…) est notée avec son auteur ; chaque cerveau voit ce que l'autre a fait (48 h).
+ *  3. Messages entre associés : outil equipe_fik (« dis à Karim que… » / « préviens Kouider que… »).
+ */
+import { kvGet, kvSet } from './app-store.js';
+
+// ── 1. Filtre privé ───────────────────────────────────────────────────────────────────────────────────────────
+/** Snus (produits et marques vendus par Kouider) — jamais visible pour Karim. */
+const SNUS_RE = /\b(snus|velo|pablo|zyn|killa|siberia|pouch(es)?|sachets? (de )?nicotine|nicotine)\b/i;
+/** Vie privée de Kouider (agenda / mails). */
+const PRIVATE_RE = /(m[ée]decin|docteur|prise de sang|analyse(s)? (de )?sang|ordonnance|pharmacie|lib[eé]rt[eé]|sevrage|m[ée]dicament|psy|kin[ée]|salle de sport|s[ée]ance (de )?sport|🏋|🏠 maison|temps famille|ibrahim|anniversaire de ma femme|perso\b)/i;
+
+export const isPrivate = (s: string) => SNUS_RE.test(s) || PRIVATE_RE.test(s);
+
+/** Outils dont le résultat est filtré pour Karim. */
+const READ_FILTERED = new Set(['whatsapp_web', 'list_emails', 'read_email', 'read_email_thread', 'read_email_attachment', 'list_agenda_events']);
+
+/** Résultat d'outil tel que Karim a le droit de le voir. */
+export function filterForAssociate(name: string, input: Record<string, unknown>, result: string): string {
+  if (!READ_FILTERED.has(name) || !result) return result;
+  const action = String(input['action'] ?? '');
+  // Une discussion / un mail entier qui parle de snus ou de vie privée → fermé en entier
+  const whole = (name === 'whatsapp_web' && ['read', 'look', 'voice'].includes(action))
+    || name === 'read_email' || name === 'read_email_thread' || name === 'read_email_attachment';
+  if (whole) {
+    return isPrivate(result) ? '🔒 Cette discussion est privée à Kouider (hors FIK).' : result;
+  }
+  // Listes : on retire les lignes / blocs concernés
+  const blocks = result.split(/\n(?=\s*(?:[•\-–*]|\d+[.)]|📧|📅|🗓|✉️))/);
+  const kept = blocks.filter(b => !isPrivate(b));
+  const removed = blocks.length - kept.length;
+  return removed ? `${kept.join('\n')}\n(${removed} élément(s) privé(s) de Kouider masqué(s))` : result;
+}
+
+/** Envoi : Karim n'écrit pas dans une discussion snus / privée. */
+export function associateSendBlocked(_name: string, input: Record<string, unknown>): string | null {
+  const txt = [input['text'], input['chat'], input['subject'], input['body'], input['to'], input['title'], input['summary']]
+    .map(v => String(v ?? '')).join(' ');
+  if (SNUS_RE.test(txt)) return '🔒 Le snus, c\'est à Kouider seulement.';
+  return null;
+}
+
+// ── 2. Journal commun ─────────────────────────────────────────────────────────────────────────────────────────
+export type TeamWho = 'kouider' | 'karim';
+interface TeamEntry { who: TeamWho; at: string; tool: string; what: string }
+const LOG_KEY = 'fik:team_log';
+const MSG_KEY = 'fik:team_msgs';
+
+/** Outils business qui MODIFIENT quelque chose (les lectures ne sont pas notées). */
+const WRITE_RE = /^(create|update|delete|cancel|record|add|mark|set|approve|send|rate|store|apply|publish|generate_contract|generate_reservation_voucher|dispo_confirmee|flash_offer|save_vehicle|save_property|match_lead|manage_client_site|fik_site_contract)/;
+
+export function isTeamWrite(name: string, input: Record<string, unknown>): boolean {
+  const a = String(input['action'] ?? '');
+  if (name === 'whatsapp_web') return ['send', 'send_voice', 'send_file', 'save_client'].includes(a);
+  if (name === 'partners' || name === 'site_admin' || name === 'video_studio') return /^(add|create|update|delete|remove|set|publish|accept|refuse|confirm)/.test(a);
+  return WRITE_RE.test(name);
+}
+
+function describe(_name: string, input: Record<string, unknown>, result: string): string {
+  const keys = ['client_name', 'chat', 'name', 'car', 'car_name', 'model', 'title', 'start_date', 'end_date', 'action', 'status', 'text'];
+  const bits = keys.map(k => input[k]).filter(v => v != null && v !== '').map(v => String(v).slice(0, 60));
+  const res = result.replace(/\s+/g, ' ').slice(0, 140);
+  return `${bits.join(' · ')}${bits.length ? ' → ' : ''}${res}`.slice(0, 240);
+}
+
+async function readLog(): Promise<TeamEntry[]> {
+  try { return JSON.parse((await kvGet(LOG_KEY)) ?? '[]') as TeamEntry[]; } catch { return []; }
+}
+
+export async function logTeamAction(who: TeamWho, name: string, input: Record<string, unknown>, result: string): Promise<void> {
+  if (isPrivate(JSON.stringify(input))) return;           // jamais de snus / privé dans le journal commun
+  const log = await readLog();
+  const cutoff = Date.now() - 7 * 86_400_000;
+  const next = [...log.filter(e => Date.parse(e.at) > cutoff), { who, at: new Date().toISOString(), tool: name, what: describe(name, input, result) }].slice(-200);
+  await kvSet(LOG_KEY, JSON.stringify(next));
+}
+
+const fmtTime = (iso: string) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Africa/Algiers', weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
+const other = (w: TeamWho): TeamWho => (w === 'kouider' ? 'karim' : 'kouider');
+const label = (w: TeamWho) => (w === 'kouider' ? 'Kouider' : 'Karim');
+
+/** Bloc de contexte pour le cerveau de `forWho` : ce que l'autre associé a fait + ses messages non lus. */
+export async function teamContextFor(forWho: TeamWho, hours = 48): Promise<string> {
+  const since = Date.now() - hours * 3_600_000;
+  const done = (await readLog()).filter(e => e.who === other(forWho) && Date.parse(e.at) > since).slice(-15);
+  const msgs = (await readMsgs()).filter(m => m.to === forWho && !m.read);
+  if (!done.length && !msgs.length) return '';
+  const lines: string[] = [`👥 ÉQUIPE FIK — ${label(other(forWho))} (associé) :`];
+  if (msgs.length) lines.push(`Messages de ${label(other(forWho))} pour toi (transmets-les au début de ta réponse) :`, ...msgs.map(m => `• ${fmtTime(m.at)} : « ${m.text} »`));
+  if (done.length) lines.push(`Ce que ${label(other(forWho))} a fait sur FIK (${hours} h) :`, ...done.map(e => `• ${fmtTime(e.at)} ${e.tool} : ${e.what}`));
+  lines.push('Tiens-en compte (ne refais pas ce qui est déjà fait, ne contredis pas une réponse déjà envoyée à un client).');
+  return lines.join('\n');
+}
+
+// ── 3. Messages entre associés ────────────────────────────────────────────────────────────────────────────────
+interface TeamMsg { from: TeamWho; to: TeamWho; at: string; text: string; read?: boolean }
+async function readMsgs(): Promise<TeamMsg[]> {
+  try { return JSON.parse((await kvGet(MSG_KEY)) ?? '[]') as TeamMsg[]; } catch { return []; }
+}
+/** Marque comme lus les messages adressés à `who` (appelé après qu'ils ont été montrés à son cerveau). */
+export async function markTeamMsgsRead(who: TeamWho): Promise<void> {
+  const msgs = await readMsgs();
+  if (!msgs.some(m => m.to === who && !m.read)) return;
+  await kvSet(MSG_KEY, JSON.stringify(msgs.map(m => (m.to === who ? { ...m, read: true } : m))));
+}
+
+export const equipeFikTool = {
+  name: 'equipe_fik',
+  description: "Équipe FIK Conciergerie : Kouider et son frère Karim, associés. action='message' : transmettre un message à l'autre associé (« dis à Karim que… », « préviens Kouider que… ») — il le reçoit tout de suite. action='journal' : ce que l'autre a fait sur FIK ces derniers jours (réservations, clients, messages envoyés…). Jamais rien de privé ni de snus.",
+  input_schema: {
+    type: 'object' as const,
+    properties: {
+      action: { type: 'string', enum: ['message', 'journal'] },
+      text:   { type: 'string', description: 'message : le texte à transmettre' },
+      days:   { type: 'number', description: 'journal : nombre de jours (défaut 2)' },
+    },
+    required: ['action'],
+  },
+};
+
+export async function equipeFik(input: Record<string, unknown>, from: TeamWho): Promise<string> {
+  const to = other(from);
+  if (input['action'] === 'journal') {
+    const days = Math.min(7, Math.max(1, Number(input['days'] ?? 2)));
+    const since = Date.now() - days * 86_400_000;
+    const done = (await readLog()).filter(e => e.who === to && Date.parse(e.at) > since);
+    return done.length ? `Ce que ${label(to)} a fait (${days} j) :\n${done.map(e => `• ${fmtTime(e.at)} ${e.tool} : ${e.what}`).join('\n')}` : `${label(to)} n'a rien modifié sur FIK ces ${days} derniers jours.`;
+  }
+  const text = String(input['text'] ?? '').trim().slice(0, 1000);
+  if (!text) return 'Quel message transmettre ?';
+  if (from === 'karim' && SNUS_RE.test(text)) return '🔒 Le snus, c\'est à Kouider seulement.';
+  const msgs = (await readMsgs()).slice(-100);
+  msgs.push({ from, to, at: new Date().toISOString(), text });
+  await kvSet(MSG_KEY, JSON.stringify(msgs));
+  if (to === 'kouider') {
+    const { queueTelegramMessage } = await import('../notifications/tg-outbox.js');
+    await queueTelegramMessage(`👥 Message de Karim : ${text}`).catch(() => {});
+  } else {
+    const { emitToSession } = await import('../conversation/orchestrator.js');
+    emitToSession('voice_karim', `📩 Message de Kouider : ${text}`);
+  }
+  return `✅ Message transmis à ${label(to)}${to === 'kouider' ? ' (Telegram)' : ' (il le verra dans son app et Dzaryx le lui redira)'}.`;
+}
