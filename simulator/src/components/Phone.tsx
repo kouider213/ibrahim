@@ -193,7 +193,8 @@ export default function Phone() {
   const [simState, setSimState]         = useState<SimState>(session ? 'app' : 'login');
   const [powering, setPowering]         = useState(false);
   const [loggedActor, setLoggedActor]   = useState<Actor | null>(session?.actor ?? null);
-  const [loginUser, setLoginUser]       = useState('');
+  // 29/11 : lien partagé à Karim = …/ibrahim/?u=karim → identifiant déjà rempli
+  const [loginUser, setLoginUser]       = useState(() => { try { return (new URLSearchParams(window.location.search).get('u') ?? '').replace(/[^a-z]/gi, '').slice(0, 20); } catch { return ''; } });
   const [loginPass, setLoginPass]       = useState('');
   const [loginErr, setLoginErr]         = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
@@ -343,7 +344,7 @@ export default function Phone() {
       if (who !== 'karim') void resumeWebPush(); // silencieux ; le prompt se fait via le bouton Réglages (geste iOS)
     } catch (e) {
       setLoginErr(e instanceof Error ? e.message : 'Connexion impossible');
-      setTimeout(() => setLoginErr(''), 3000);
+      setTimeout(() => setLoginErr(''), /suspendu|Trop/.test(String((e as Error)?.message)) ? 9000 : 4000);
     } finally {
       setLoginLoading(false);
     }

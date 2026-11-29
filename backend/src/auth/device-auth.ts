@@ -140,7 +140,7 @@ export async function revokeAllDevices(actor: DeviceActor, exceptToken?: string)
   const keep = exceptToken ? sha256(exceptToken) : '';
   let n = 0;
   for (const [h, d] of devices) if (d.actor === actor && h !== keep && !d.label.startsWith('service:')) { devices.delete(h); n++; }
-  if (n) await saveDevices();
+  if (n) { await saveDevices(); if (actor === 'karim') kickActor(actor); }
   return n;
 }
 
@@ -150,6 +150,11 @@ export function listDevices(actor?: DeviceActor): DeviceRecord[] {
 
 // ── Accès bloqué (Karim) ──────────────────────────────────────────────────────────
 
+// Coupe les connexions en direct (socket) d'un compte — branché par index.ts
+let kickHook: ((actor: DeviceActor) => void) | null = null;
+export function onKickActor(fn: (actor: DeviceActor) => void): void { kickHook = fn; }
+export function kickActor(actor: DeviceActor): void { try { kickHook?.(actor); } catch { /* */ } }
+
 export function isBlocked(actor: DeviceActor): boolean { return blocked.has(actor); }
 
 /** Bloque (et déconnecte tous ses appareils) ou débloque un compte. */
@@ -157,6 +162,7 @@ export async function setBlocked(actor: DeviceActor, on: boolean): Promise<numbe
   if (!BLOCKABLE.includes(actor)) throw new Error('compte non blocable');
   await kvSet(blockedKey(actor), on ? '1' : '0');
   if (on) blocked.add(actor); else blocked.delete(actor);
+  if (on) kickActor(actor);
   return on ? revokeAllDevices(actor) : 0;
 }
 

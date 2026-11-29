@@ -17,6 +17,7 @@ const USERS: Record<string, DeviceActor> = { kouider: 'kouider', houari: 'houari
 const ipFails = new Map<string, number[]>();
 let globalFails: number[] = [];
 let lockedUntil = 0;
+let lastBlockedAlert = 0;
 
 function tooMany(ip: string): string | null {
   const now = Date.now();
@@ -54,6 +55,10 @@ router.post('/login', async (req, res) => {
   }
 
   if (isBlocked(actor)) {
+    if (Date.now() - lastBlockedAlert > 3_600_000) {
+      lastBlockedAlert = Date.now();
+      void queueTelegramMessage('🔒 Karim a essayé de se connecter à l’app, mais son accès est bloqué (Réglages › Accès de Karim).').catch(() => {});
+    }
     res.status(403).json({ error: 'Ton accès à l’app est suspendu pour le moment. Vois avec Kouider.' });
     return;
   }
@@ -61,6 +66,10 @@ router.post('/login', async (req, res) => {
   const label = String(body.label ?? req.headers['user-agent'] ?? 'appareil').slice(0, 80);
   const token = await issueDeviceToken(actor, label);
   console.log(`[auth] connexion ${actor} — ${label}`);
+  if (actor === 'karim') {
+    const n = listDevices('karim').filter(d => !d.label.startsWith('service:')).length;
+    void queueTelegramMessage(`🔑 Karim vient de se connecter à l’app (${label.replace(/\s*—.*$/, '')}) · ${n} appareil${n > 1 ? 's' : ''} connecté${n > 1 ? 's' : ''}. Tu peux le bloquer dans Réglages › Accès de Karim.`).catch(() => {});
+  }
 
   res.json({ token, actor });
 });
