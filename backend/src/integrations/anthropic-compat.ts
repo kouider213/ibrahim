@@ -359,10 +359,16 @@ function ecoSafe(body: Body): boolean {
 /** Origine d'un appel (fichier appelant, sinon début du prompt système) — pour savoir QUI consomme le crédit. */
 function callerSource(body: Body): string {
   const frames = (new Error().stack ?? '').split('\n');
+  // 29/11 : « ai-util » = 85 appels/jour sans savoir qui → on saute les fichiers-outils (ai-util, claude-api, media-util)
+  // pour nommer le vrai job appelant ; s'il n'apparaît pas dans la pile, on garde le nom de l'outil.
+  let wrapper = '';
   for (const f of frames) {
     const m = f.match(/src\/(?:integrations|queue|agents|conversation|api|notifications|bi|orchestrator|actions)\/(?:[\w-]+\/)*([\w-]+)\.(?:ts|js)/);
-    if (m && !/anthropic-compat|cost-tracker/.test(m[1])) return m[1];
+    if (!m || /anthropic-compat|cost-tracker/.test(m[1]!)) continue;
+    if (/^(?:ai-util|claude-api|media-util)$/.test(m[1]!)) { wrapper ||= m[1]!; continue; }
+    return wrapper ? `${m[1]}(${wrapper})` : m[1]!;
   }
+  if (wrapper) return wrapper;
   const sys = Array.isArray(body.system) ? String((body.system as Body[])[0]?.text ?? '') : String(body.system ?? '');
   return `sys-${sys.replace(/\s+/g, ' ').trim().slice(0, 24)}` || 'inconnu';
 }
