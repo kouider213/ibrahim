@@ -357,7 +357,8 @@ ${reply}`;
   const hour = new Date().toISOString().slice(0, 13);
   if (delicate) {
     await autoCall(`waweb-delicate:${name}:${hour}`, `Situation délicate sur ton WhatsApp. ${name} écrit : ${preview.slice(0, 200)}. Je t'ai préparé une réponse, tu veux que je te la lise ?`, { level: 'urgent', vital: kind === 'urgence' || DELICATE_RE.test(preview) });
-  } else if ((kind === 'location' || isBookingRequest(preview)) && neverAnswered) {   // 07/11 : Djillali (client en cours) ≠ « nouvelle demande » → 2 appels au travail
+  } else if ((kind === 'location' || isBookingRequest(preview)) && neverAnswered
+    && !/d[ée]marchage|prospection|partenariat|commercial|propose (?:ses|son|leurs?) (?:services?|outil|logiciel)/i.test(summary)) {   // 29/11 : Biloki (vendeur de logiciel) appelé « nouvelle demande de location »   // 07/11 : Djillali (client en cours) ≠ « nouvelle demande » → 2 appels au travail
     await autoCall(`waweb-booking:${name}:${new Date().toISOString().slice(0, 10)}`, `Nouvelle demande de location sur ton WhatsApp. ${name} : ${summary.slice(0, 200)}. J'ai préparé la réponse, tu veux que je te la lise et que je l'envoie ?`);
   }
 }

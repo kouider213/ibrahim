@@ -771,6 +771,21 @@ async function pickGeminiLiveModel(key: string, avoid?: string): Promise<string>
   return name;
 }
 
+// 29/11 : Dzaryx appelle « réponse WhatsApp préparée, je te la lis ? » mais la session vocale n'avait PAS le texte :
+// « lis-moi la proposition » → il a lu un vieux mail. La réponse en attente (wa:pending) est donnée mot pour mot.
+async function callMemoryText(who: string): Promise<string> {
+  const calls = await recentCallsText(who as Parameters<typeof recentCallsText>[0]).catch(() => '');
+  if (who !== 'kouider') return calls;
+  const raw = await kvGet('wa:pending').catch(() => null);
+  let p: { chat?: string; draft?: string } | null = null;
+  try { p = raw ? JSON.parse(String(raw)) : null; } catch { p = null; }
+  if (!p?.chat || !p.draft) return calls;
+  return `${calls ? calls + '\n\n' : ''}RÉPONSE WHATSAPP PRÉPARÉE (en attente de son accord) pour « ${p.chat} » :\n« ${p.draft.slice(0, 900)} »\n`
+    + `S'il dit « lis-la », « la proposition », « la réponse », « le message que tu vas envoyer » → lis CE texte mot pour mot (pas un mail). `
+    + `S'il dit « envoie », « vas-y » → whatsapp_send avec chat « ${p.chat} » et ce texte (confirmed:true seulement s'il vient de l'entendre lu dans CET appel, sinon lis-le d'abord). `
+    + `S'il veut changer quelque chose, adapte le texte et relis-le avant d'envoyer.`;
+}
+
 router.post('/realtime', requireCallerAuth, async (req, res) => {
   if (!env.OPENAI_API_KEY) { res.status(503).json({ error: 'OPENAI_API_KEY absente' }); return; }
   const who = callActor(req);
@@ -778,7 +793,7 @@ router.post('/realtime', requireCallerAuth, async (req, res) => {
   if (who === 'kouider' && !pcMode) void noteKouiderActivity();   // il a décroché / il appelle → réveillé
   try {
     const [calls, dossier, family] = await Promise.all([
-      recentCallsText(who).catch(() => ''),
+      callMemoryText(who),
       who === 'kouider' ? kouiderDossierText().catch(() => '') : Promise.resolve(''),
       who === 'kouider' ? familyText().catch(() => '') : Promise.resolve(''),
     ]);
@@ -831,7 +846,7 @@ router.post('/realtime-gemini', requireCallerAuth, async (req, res) => {
   if (who === 'kouider' && !pcMode) void dndOnKouiderMessage().catch(() => null);   // on se parle : fin du silence « jusqu'à sa réponse »
   try {
     const [calls, dossier, family] = await Promise.all([
-      recentCallsText(who).catch(() => ''),
+      callMemoryText(who),
       who === 'kouider' ? kouiderDossierText().catch(() => '') : Promise.resolve(''),
       who === 'kouider' ? familyText().catch(() => '') : Promise.resolve(''),
     ]);
