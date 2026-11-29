@@ -31,7 +31,7 @@ const ACTORS = [
 ];
 
 export default function SettingsScreen() {
-  const [actor, setActorLocal] = useState<'kouider' | 'houari'>(getSimActor());
+  const [actor, setActorLocal] = useState<'kouider' | 'houari' | 'karim'>(getSimActor());
   const [health, setHealth]    = useState<{ status: string; uptime?: number } | null>(null);
   const [nexus, setNexus]      = useState<NexusInfo | null>(null);
   const [jobs, setJobs]        = useState<Job[]>([]);
@@ -82,13 +82,13 @@ export default function SettingsScreen() {
     );
   };
 
-  useEffect(() => { void checkHealth(); void loadJobs(); void loadLocation(); }, []);
+  useEffect(() => { void checkHealth(); if (getSimActor() !== 'karim') { void loadJobs(); void loadLocation(); } }, []);
 
   // Détection GPS AUTOMATIQUE : si la permission est déjà accordée, on rafraîchit
   // la position en silence à l'ouverture (plus besoin de cliquer à chaque fois).
   // Le fuseau horaire des rappels suit déjà le device via l'en-tête X-Timezone.
   useEffect(() => {
-    if (!navigator.geolocation) return;
+    if (!navigator.geolocation || getSimActor() === 'karim') return;   // 29/11 : jamais la position de l'associé dans celle de Kouider
     const np = navigator.permissions;
     if (!np?.query) { shareLocation(true); return; } // pas d'API permissions → tente quand même
     np.query({ name: 'geolocation' as PermissionName })
@@ -156,10 +156,10 @@ export default function SettingsScreen() {
         {/* Carte profil */}
         <div style={{ ...glass(T.accent2), borderRadius: 24, padding: 16, display: 'flex', alignItems: 'center', gap: 14, position: 'relative', overflow: 'hidden' }}>
           <div style={{ position: 'absolute', right: -50, top: -60, width: 170, height: 170, borderRadius: '50%', background: T.grad, opacity: 0.2, filter: 'blur(28px)' }} />
-          <div style={{ width: 58, height: 58, borderRadius: 20, background: T.grad, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontFamily: T.display, fontSize: 24, fontWeight: 700, letterSpacing: '-0.04em', flexShrink: 0, boxShadow: '0 10px 30px -10px rgba(139,92,246,0.7)' }}>{actor === 'houari' ? 'H' : 'K'}</div>
+          <div style={{ width: 58, height: 58, borderRadius: 20, background: T.grad, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontFamily: T.display, fontSize: 24, fontWeight: 700, letterSpacing: '-0.04em', flexShrink: 0, boxShadow: '0 10px 30px -10px rgba(139,92,246,0.7)' }}>{actor === 'houari' ? 'H' : actor === 'karim' ? 'Ka' : 'K'}</div>
           <div style={{ flex: 1, minWidth: 0, position: 'relative' }}>
-            <div style={{ fontFamily: T.display, fontSize: 20, fontWeight: 650, letterSpacing: '-0.03em' }}>{actor === 'houari' ? 'Houari' : 'Kouider'}</div>
-            <div style={{ fontSize: 13, color: T.muted, marginTop: 2 }}>{actor === 'houari' ? 'Associé' : 'Gérant'} · FIK Conciergerie</div>
+            <div style={{ fontFamily: T.display, fontSize: 20, fontWeight: 650, letterSpacing: '-0.03em' }}>{actor === 'houari' ? 'Houari' : actor === 'karim' ? 'Karim' : 'Kouider'}</div>
+            <div style={{ fontSize: 13, color: T.muted, marginTop: 2 }}>{actor === 'kouider' ? 'Gérant' : 'Associé'} · FIK Conciergerie</div>
             <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
               <Pill ok={apiOk} label={health ? (apiOk ? 'Dzaryx en ligne' : 'Serveur injoignable') : 'Vérification…'} />
               {version && <span style={{ fontFamily: T.mono, fontSize: 11, color: T.muted, padding: '3px 8px', borderRadius: 8, background: 'var(--dz-track)' }}>{version}</span>}
@@ -169,12 +169,13 @@ export default function SettingsScreen() {
 
         <ThemePicker />
 
-        <NotifPrefs />
+        {actor !== 'karim' && <NotifPrefs />}
 
         <Group title="Compte & sécurité">
           <SecurityPanel open={openSec === 'sec'} onToggle={() => toggleSec('sec')} devOpen={openSec === 'dev'} onDevToggle={() => toggleSec('dev')} />
         </Group>
 
+        {actor !== 'karim' && <>
         <Group title="Position" foot="Sert à calculer tes trajets et l'heure de départ pour les livraisons. Mise à jour automatique à l'ouverture.">
           <Item icon="pin" hue="#12b76a" title={locData ? `${flag ? flag + ' ' : ''}${locData.city ?? locData.country}` : 'Position non partagée'}
             sub={locData ? `Mise à jour à ${new Date(locData.updated_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : 'Dzaryx ne peut pas calculer tes trajets'}
@@ -205,6 +206,7 @@ export default function SettingsScreen() {
           ))}
           <Item icon="bot" hue="#3d6bff" title="Capacités & agents" sub="Ce que Dzaryx sait faire" onClick={() => setShowCaps(true)} />
         </Group>
+        </>}
 
         <div style={{ textAlign: 'center', padding: '4px 0 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
           <div style={{ width: 34, height: 34, borderRadius: 11, background: T.grad, opacity: 0.9 }} />

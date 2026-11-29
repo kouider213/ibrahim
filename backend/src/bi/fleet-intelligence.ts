@@ -27,7 +27,8 @@ export interface FleetIntelligence {
 }
 
 export async function getFleetIntelligence(): Promise<FleetIntelligence> {
-  const CACHE_KEY = `bi:fleet:${new Date().toISOString().slice(0, 13)}`;
+  const { inAssociateContext } = await import('../auth/associate.js');   // 29/11 : cache séparé pour l'associé
+  const CACHE_KEY = `bi:fleet:${inAssociateContext() ? 'karim:' : ''}${new Date().toISOString().slice(0, 13)}`;
   const cached = await redis.get(CACHE_KEY);
   if (cached) return JSON.parse(cached) as FleetIntelligence;
 

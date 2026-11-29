@@ -33,7 +33,7 @@ export default function RevenueScreen({ actor = 'kouider' }: { actor?: string })
     setLoad(true);
     setRev(null); setReport(null); setAnnualReport(null);
     try {
-      if (!isHouari) business.fetchLedger().then(setLedger).catch(() => setLedger(null));
+      if (!isHouari && actor !== 'karim') business.fetchLedger().then(setLedger).catch(() => setLedger(null));
       const [revRes, repRes, annRes] = await Promise.allSettled([
         isCurrentMonth ? business.fetchRevenue() : Promise.resolve(null),
         business.fetchFinanceReport(viewYear, viewMonth),

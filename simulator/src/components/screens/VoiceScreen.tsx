@@ -11,7 +11,7 @@ import DzaryxIcon from '../ui/DzaryxLogo.tsx';
 interface Props {
   onNavigateText: () => void;
   onWsStatus: (ok: boolean) => void;
-  actor?: 'kouider' | 'houari';
+  actor?: 'kouider' | 'houari' | 'karim';
   compact?: boolean;  // overlay barre fine (façon Gemini)
   // Appel en cours (Dzaryx a appelé, ou Kouider l'appelle) : mains libres + barre d'appel
   call?: { id?: string; incoming: boolean; key: number };

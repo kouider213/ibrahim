@@ -281,6 +281,7 @@ export async function chatWithTools(
   imageBase64?:   string,
   imageMime?:     string,
   toolOverride?:  Anthropic.Tool[],  // Phase 3: agent-specific tool subset
+  scope?:         { system: string; allow: Set<string> },   // 29/11 associé Karim : ses consignes (sans la vie de Kouider) + ses outils seulement
 ): Promise<ClaudeResponse> {
 
   const sid = sessionId ?? randomUUID();
@@ -288,9 +289,10 @@ export async function chatWithTools(
   // ══════════════════════════════════════════════════════════════════════════
   // FAST MODE CHECK — Questions simples → Haiku sans outils
   // ══════════════════════════════════════════════════════════════════════════
+  const baseSystem: Anthropic.TextBlockParam[] = scope ? [{ type: 'text', text: scope.system }] : CACHED_SYSTEM;
   if (isFastModeEligible(messages)) {
     console.log('[claude] ⚡ FAST MODE: Question simple détectée');
-    const systemBlocks: Anthropic.TextBlockParam[] = [...CACHED_SYSTEM];
+    const systemBlocks: Anthropic.TextBlockParam[] = [...baseSystem];
     if (systemExtra) systemBlocks.push({ type: 'text', text: systemExtra });
 
     const response = await client.messages.create({
@@ -332,7 +334,7 @@ export async function chatWithTools(
   }
 
   // Build system array with caching on the main system prompt
-  const systemBlocks: Anthropic.TextBlockParam[] = [...CACHED_SYSTEM];
+  const systemBlocks: Anthropic.TextBlockParam[] = [...baseSystem];
   if (systemExtra) {
     systemBlocks.push({ type: 'text', text: systemExtra });
   }
@@ -357,7 +359,7 @@ export async function chatWithTools(
   // restent trouvables par la recherche d'outils. Avant, l'agent ne voyait que son sous-ensemble → « je n'ai pas d'outil
   // WhatsApp / pour supprimer un événement / pour ta position » selon les mots de la phrase.
   const preferred = toolOverride ? new Set(toolOverride.map(t => t.name)) : null;
-  const activeDzaryxTools = Dzaryx_TOOLS;
+  const activeDzaryxTools = scope ? Dzaryx_TOOLS.filter(t => scope.allow.has(t.name)) : Dzaryx_TOOLS;
   const baseTools = useWebSearch
     ? activeDzaryxTools.filter(t => t.name !== 'web_search')
     : activeDzaryxTools;
@@ -369,7 +371,7 @@ export async function chatWithTools(
   // moment (Réservations, Finance…) et le retrait de web_search étaient mélangés aux outils de base → chaque changement de
   // sujet réécrivait tout le cache (outils + 35k de consignes, ~95 % de la facture). Maintenant : les outils de base, toujours
   // dans le même ordre, d'abord (point de cache 1 h sur le dernier), puis ce qui varie. Mêmes outils chargés qu'avant.
-  const stableCore = Dzaryx_TOOLS.filter(t => CORE_TOOLS.has(t.name) && t.name !== 'web_search');
+  const stableCore = activeDzaryxTools.filter(t => CORE_TOOLS.has(t.name) && t.name !== 'web_search');
   const coreNames  = new Set(stableCore.map(t => t.name));
   const scopedTools: Anthropic.Tool[] = useToolSearch
     ? [TOOL_SEARCH_TOOL,
@@ -378,7 +380,7 @@ export async function chatWithTools(
        ...baseTools.filter(t => !coreNames.has(t.name) && t.name !== 'web_search' && !preferred?.has(t.name)).map(t => ({ ...t, defer_loading: true } as Anthropic.Tool))]
     : baseTools;
   if (useToolSearch) systemBlocks.push({ type: 'text', text: TOOL_SEARCH_HINT });
-  systemBlocks.push({ type: 'text', text: MONEY_WA_HINT });
+  if (!scope) systemBlocks.push({ type: 'text', text: MONEY_WA_HINT });
   const tools: Anthropic.Tool[] = useWebSearch
     ? [...scopedTools, ANTHROPIC_WEB_SEARCH_TOOL]
     : scopedTools;

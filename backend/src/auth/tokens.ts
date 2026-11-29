@@ -27,7 +27,7 @@ export function validateToken(token: string, type: TokenType): boolean {
 }
 
 export interface MobileActor {
-  id:          string;  // 'kouider' | 'houari'
+  id:          string;  // 'kouider' | 'houari' | 'karim'
   displayName: string;
   ownerKey:    string;  // for data filtering
   role:        'owner' | 'admin';
@@ -36,13 +36,19 @@ export interface MobileActor {
 // Identify which mobile user based on their token
 const KOUIDER = (): MobileActor => ({ id: 'kouider', displayName: env.OWNER_NAME, ownerKey: 'kouider', role: 'owner' });
 const HOUARI  = (): MobileActor => ({ id: 'houari', displayName: env.PARTNER_NAME, ownerKey: 'houari', role: 'admin' });
+// 29/11 : Karim, associé FIK — accès limité (auth/associate.ts)
+const KARIM   = (): MobileActor => ({ id: 'karim', displayName: 'Karim', ownerKey: 'karim', role: 'admin' });
 
 // Identify which mobile user based on their token : jeton d'appareil (connexion par mot de passe, device-auth.ts),
 // puis anciens codes statiques tant qu'ils ne sont pas coupés (app_kv auth:legacy = off).
 export function identifyMobileActor(token: string): MobileActor | null {
   if (!token) return null;
   const dev = deviceActor(token);
-  if (dev) return dev === 'houari' ? HOUARI() : KOUIDER();
+  // Correspondance explicite : un acteur inconnu n'est JAMAIS pris pour Kouider
+  if (dev === 'kouider') return KOUIDER();
+  if (dev === 'houari') return HOUARI();
+  if (dev === 'karim') return KARIM();
+  if (dev) return null;
   if (!legacyMobileAllowed()) return null;
   if (env.MOBILE_ACCESS_TOKEN && safeEqual(token, env.MOBILE_ACCESS_TOKEN)) return KOUIDER();
   if (env.MOBILE_TOKEN_HOUARI && safeEqual(token, env.MOBILE_TOKEN_HOUARI)) return HOUARI();

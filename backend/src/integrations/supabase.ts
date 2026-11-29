@@ -1,9 +1,39 @@
 ﻿import { createClient } from '@supabase/supabase-js';
 import { env } from '../config/env.js';
 
-export const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY, {
+import { inAssociateContext, ASSOCIATE_DATED_TABLES, ASSOCIATE_BLOCKED_TABLES, ASSOCIATE_SINCE } from '../auth/associate.js';
+
+const _rawSupabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
+
+// 29/11 associé Karim : pendant SES requêtes (contexte AsyncLocalStorage, auth/associate.ts), les tables datées ne
+// montrent / ne modifient que les lignes depuis sa date d'entrée, et les tables privées sont refusées. Hors de son
+// contexte (Kouider, tâches de fond) : client Supabase strictement inchangé.
+function scopedFrom(table: string) {
+  const qb = _rawSupabase.from(table);
+  if (!inAssociateContext()) return qb;
+  if (ASSOCIATE_BLOCKED_TABLES.has(table)) throw new Error('🔒 Données réservées à Kouider');
+  const col = ASSOCIATE_DATED_TABLES[table];
+  if (!col) return qb;
+  return new Proxy(qb, {
+    get(target, prop, recv) {
+      const v = Reflect.get(target, prop, recv);
+      if ((prop === 'select' || prop === 'update' || prop === 'delete') && typeof v === 'function') {
+        return (...args: unknown[]) => (v as (...a: unknown[]) => { gte: (c: string, x: string) => unknown }).apply(target, args).gte(col, ASSOCIATE_SINCE);
+      }
+      return typeof v === 'function' ? v.bind(target) : v;
+    },
+  });
+}
+
+export const supabase = new Proxy(_rawSupabase, {
+  get(target, prop, recv) {
+    if (prop === 'from') return scopedFrom;
+    const v = Reflect.get(target, prop, recv);
+    return typeof v === 'function' ? v.bind(target) : v;
+  },
+}) as typeof _rawSupabase;
 
 // ── Fik Conciergerie real table types ─────────────────────────
 

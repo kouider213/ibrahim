@@ -11,6 +11,8 @@ import { createAnthropic } from '../../integrations/anthropic-compat.js';
 
 import { dndOnKouiderMessage } from '../../notifications/dnd.js';
 import { noteKouiderActivity } from '../../integrations/morning-routine.js';
+import { ASSOCIATE_ID, isAssociateSession } from '../../auth/associate.js';
+import { processAssociateTurn } from '../../conversation/associate-brain.js';
 const router = Router();
 
 const messageSchema = z.object({
@@ -30,6 +32,16 @@ router.post('/', requireMobileAuth, async (req, res) => {
   }
 
   const { message, sessionId, textOnly, imageBase64, imageMime } = parsed.data;
+
+  // 29/11 associé Karim : ses sessions à lui seulement, et son propre cerveau (sans rien de la vie de Kouider)
+  const isKarim = req.mobileActor?.id === ASSOCIATE_ID;
+  if (isKarim !== isAssociateSession(sessionId)) { res.status(403).json({ error: 'Session non autorisée', scope: 'associate' }); return; }
+  if (isKarim) {
+    res.status(202).json({ status: 'processing', sessionId });
+    processAssociateTurn(message, sessionId, textOnly, imageBase64, imageMime).catch(err =>
+      console.error('[chat] associé:', err instanceof Error ? err.message : String(err)));
+    return;
+  }
 
   const _channel = sessionId.startsWith('voice_') ? 'mobile_voice' : 'mobile_text';
   console.log(`[MOBILE_RUNTIME] channel=${_channel} endpoint=/api/chat session=${sessionId.slice(0, 30)} len=${message.length} has_image=${!!imageBase64} base64_length=${imageBase64?.length ?? 0} router_used=true legacy=false`);
@@ -85,6 +97,8 @@ router.post('/', requireMobileAuth, async (req, res) => {
 router.get('/:sessionId/history', requireMobileAuth, async (req, res) => {
   const sessionId = req.params['sessionId'] as string;
   const limit = Number(req.query['limit'] ?? 30);
+  // 29/11 : chacun ne relit que ses propres conversations (Karim ↔ ses sessions, Kouider ↔ les autres)
+  if ((req.mobileActor?.id === ASSOCIATE_ID) !== isAssociateSession(sessionId)) { res.status(403).json({ error: 'Session non autorisée', scope: 'associate' }); return; }
 
   try {
     const history = await getConversationHistory(sessionId, Math.min(limit, 100));

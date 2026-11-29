@@ -74,6 +74,9 @@ export function initOrchestrator(io: Namespace): void {
   _io = io;
 }
 
+/** 29/11 : émission vers l'app pour le cerveau de l'associé (même namespace filtré). */
+export function emitMobile(ev: string, payload: Record<string, unknown>): void { _io?.emit(ev, payload); }
+
 export function emitToSession(sessionId: string, text: string): void {
   _io?.emit(SOCKET_EVENTS.TEXT_COMPLETE, { sessionId, text });
   _io?.emit(SOCKET_EVENTS.STATUS, { status: 'idle', sessionId });
@@ -1155,7 +1158,7 @@ INTERDIT : lui dire de rentrer chez lui ou de quitter le travail, proposer d'app
   return { text: safeText, status: 'done' };
 }
 
-async function streamAudioSentences(text: string, sessionId: string): Promise<void> {
+export async function streamAudioSentences(text: string, sessionId: string): Promise<void> {
   const SENTENCE_END = /([.!?…]+\s+|[.!?…]+$)/g;
   const sentences: string[] = [];
   let last = 0;

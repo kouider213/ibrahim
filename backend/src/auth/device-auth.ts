@@ -19,7 +19,7 @@
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'crypto';
 import { kvGet, kvSet } from '../integrations/app-store.js';
 
-export type DeviceActor = 'kouider' | 'houari';
+export type DeviceActor = 'kouider' | 'houari' | 'karim';
 export interface DeviceRecord { h: string; actor: DeviceActor; label: string; created: string; last?: string }
 
 const DEVICES_KEY = 'auth:devices';

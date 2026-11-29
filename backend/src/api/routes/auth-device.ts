@@ -11,7 +11,7 @@ import { queueTelegramMessage } from '../../notifications/tg-outbox.js';
 // Anti-devinette : 5 échecs / 15 min par adresse IP, et 20 échecs / heure au total (puis blocage 1 h + alerte Telegram).
 
 const router = Router();
-const USERS: Record<string, DeviceActor> = { kouider: 'kouider', houari: 'houari' };
+const USERS: Record<string, DeviceActor> = { kouider: 'kouider', houari: 'houari', karim: 'karim' };
 
 const ipFails = new Map<string, number[]>();
 let globalFails: number[] = [];
