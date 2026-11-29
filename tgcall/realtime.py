@@ -839,10 +839,16 @@ class RealtimeCall:
                 fut.set_result(result)
         else:
             try:   # lecture rapide (réservations, mails, flotte…) sans le cerveau complet
-                out = await self.api('/api/call/tool', {'name': name, 'input': args}, self.actor, 30)
+                # WhatsApp passe par le PC cloud : 30 s ne suffisent pas (29/11 : coupé à 30,7 s → « Erreur technique : . »)
+                slow = name in ('whatsapp_send', 'send_contract')
+                out = await self.api('/api/call/tool', {'name': name, 'input': args}, self.actor, 90 if slow else 30)
                 result = out.get('text') or 'Rien trouvé.'
+            except asyncio.TimeoutError:
+                result = ("Pas de confirmation à temps : NE DIS PAS que c'est envoyé ni que ça a échoué. Dis-lui que tu vérifies "
+                          "et que tu lui confirmes sur Telegram.") if name in ('whatsapp_send', 'send_contract') else \
+                         'Trop long, pas de réponse. Essaie ask_dzaryx.'
             except Exception as e:
-                result = f'Erreur technique : {e}. Essaie ask_dzaryx.'
+                result = f'Erreur technique : {e or type(e).__name__}. Essaie ask_dzaryx.'
         log.info('%s (%.1fs) %r → %r', name, time.monotonic() - t0, (args.get('request') or json.dumps(args, ensure_ascii=False))[:80], result[:120])
         # 22/11 (veille : Hermes v0.23 « UNVERIFIED ») : l'outil et son résultat vont dans la transcription → le résumé
         # de fin d'appel sait ce qui a VRAIMENT été fait, et signale les « c'est noté » dits sans aucun outil.

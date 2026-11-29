@@ -10,7 +10,7 @@ import { redactSecrets } from '../utils/redact-secrets.js';
 // role 'tool' : un outil lancé pendant l'appel + son résultat (tgcall depuis le 22/11) → ce qui a VRAIMENT été fait
 export interface CallLine { role: 'user' | 'dzaryx' | 'tool'; text: string; speaker?: string }   // speaker : qui parlait (sa femme…) si ce n'était pas lui
 // unverified : actions que Dzaryx a dites faites au téléphone sans qu'aucun outil ne l'ait fait (idée Hermes v0.23 « UNVERIFIED »)
-export interface CallMemory { at: string; durationS: number; summary: string; todos: string[]; unverified?: string[] }
+export interface CallMemory { at: string; durationS: number; summary: string; todos: string[]; unverified?: string[]; quiet?: boolean }
 
 // « c'est noté », « j'ai ajouté », « je t'ai mis un rappel »… : Dzaryx affirme avoir FAIT quelque chose
 const DONE_CLAIM = /\b(?:c'est (?:not[ée]|fait|programm[ée]|enregistr[ée]|ajout[ée]|envoy[ée]|r[ée]serv[ée]|annul[ée]|confirm[ée]|cal[ée]|mis)|(?:je l'ai|j'ai(?: bien)?|je t'ai|je lui ai|c'est bien) (?:not[ée]|ajout[ée]|enregistr[ée]|envoy[ée]|programm[ée]|r[ée]serv[ée]|annul[ée]|cr[ée]{1,2}|mis|d[ée]plac[ée]|modifi[ée]|calé|pr[ée]venu|transmis|confirm[ée])|(?:rappel|alarme|r[ée]veil) (?:est )?(?:programm[ée]|mis|cal[ée])|(?:ajout[ée]|not[ée]|enregistr[ée]) (?:à|a|dans) (?:l'agenda|ton agenda|tes notes|ta liste|FORME))/i;
@@ -46,7 +46,22 @@ export async function summarizeCall(who: CallActor, rawLines: CallLine[], durati
     .slice(-12_000);
   const toolsTracked = lines.some(l => l.role === 'tool') || tracked;
   // Appel vide ou juste « allô » : rien à retenir
-  if (lines.filter(l => l.role === 'user' && l.text.trim().split(/\s+/).length >= 3).length === 0) return null;
+  if (lines.filter(l => l.role === 'user' && l.text.trim().split(/\s+/).length >= 3).length === 0) {
+    // 29/11 : Dzaryx appelle (« demande WhatsApp de Sébastien, je te lis la réponse ? »), ses « lis-la » sont pris pour du bruit,
+    // il raccroche et rappelle → le 2e appel ne savait plus de quoi on parlait (il a lu un vieux mail à la place).
+    // Le motif d'un appel resté sans réponse claire est gardé (sans message Telegram) pour l'appel suivant.
+    const motif = lines.find(l => l.role !== 'user' && l.role !== 'tool' && l.text?.trim())?.text.trim() ?? '';
+    if (motif.split(/\s+/).length < 10 || !persist) return null;
+    const mem: CallMemory = {
+      at: new Date().toISOString(),
+      durationS: Math.round(durationS),
+      summary: `Dzaryx a appelé ${name} pour : « ${redactSecrets(motif.replace(/^all[ôo][^.!?]*[.!?]\s*/i, '')).slice(0, 400)} » — ${name} n'a pas pu répondre clairement, rien n'a été décidé. S'il rappelle et parle de « ça », « la proposition », « le message », c'est CE sujet.`,
+      todos: [],
+      quiet: true,
+    };
+    await kvSet(KEY(who), JSON.stringify([...(await load(who)), mem].slice(-KEEP)), TTL_S);
+    return mem;
+  }
 
   const r = await callProvider(
     { provider: 'claude', model: 'claude-sonnet-5-5', temperature: 0.2, maxTokens: 600, fallback: 'openai' },

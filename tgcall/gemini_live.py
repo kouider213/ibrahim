@@ -53,7 +53,12 @@ NOISE_RULE = ("\n\nAPPEL TÉLÉPHONIQUE — BRUITS : un bruit, un souffle, des m
               "(« ¿Cómo? », « ¿A cuánto…? ») vient de quelqu'un autour de lui, pas de lui → ignore-la et continue en français. "
               "MAIS sa voix est parfois mal transcrite : du faux portugais, italien ou espagnol qui SONNE comme du français et suit "
               "la conversation, c'est lui (« Ya comió total en caché » = « je suis à combien au total en cash »). Comprends-le en "
-              "français ; si tu n'es pas sûr du sens, demande « tu peux répéter ? ». Ne réponds JAMAIS dans cette autre langue.")
+              "français ; si tu n'es pas sûr du sens, demande « tu peux répéter ? ». Ne réponds JAMAIS dans cette autre langue. "
+              "QUESTIONS SANS « ? » : la transcription perd l'intonation. Une phrase courte sur le sujet en cours est très souvent "
+              "une QUESTION (« c'est un site qui l'a » = « c'est un site qu'il a ? », « il veut travailler avec nous » = « il veut "
+              "travailler avec nous ? »). RÉPONDS-Y D'ABORD avec ce que tu sais (ou vérifie avec un outil), PUIS seulement demande "
+              "ce qu'il veut faire. Ne lui propose jamais « ne pas donner suite » tant qu'il n'a pas eu sa réponse. "
+              "« Lis-la », « lis-le », « vas-y » = oui, fais ce que tu viens de proposer.")
 
 
 def clean_heard(t: str) -> str:
@@ -69,7 +74,17 @@ SHORT_OK = {'oui', 'non', 'ok', 'okay', 'ouais', 'ouai', 'vas', 'vasy', 'allo', 
             'bon', 'voilà', 'voila', 'salut', 'wesh', 'parfait', 'daccord', 'dac', 'exact', 'exactement', 'voilà', 'pardon',
             'répète', 'repete', 'comment', 'pourquoi', 'quand', 'combien', 'bonjour', 'bonsoir', 'super', 'génial', 'top',
             'nickel', 'raccroche', 'yes', 'yeah', 'sah', 'wah', 'iyeh', 'la', 'là', 'hamdoullah', 'hamdoulah', 'inchallah',
-            'bye', 'fik', 'ciao', 'tchao', 'ah', 'oh', 'euh', 'continue', 'arrête', 'arrete', 'écoute', 'ecoute', 'non non', 'oui oui'}
+            'bye', 'fik', 'ciao', 'tchao', 'ah', 'oh', 'euh', 'continue', 'arrête', 'arrete', 'écoute', 'ecoute', 'non non', 'oui oui',
+            'lis', 'lisla', 'lisle', 'lismoi', 'envoie', 'envoiela', 'envoyer', 'envoi', 'vazy', 'vasyenvoie'}
+
+# « Lis-la » / « vas-y » mal transcrits (29/11 : « tu veux que je te la lise ? » → « lila », « lilas », « limón » ×4,
+# tout jeté comme bruit et Dzaryx a redemandé « tu peux répéter ? » jusqu'à ce qu'il raccroche)
+MISHEARD = {'lila': 'Lis-la.', 'lilas': 'Lis-la.', 'limón': 'Lis-la.', 'limon': 'Lis-la.', 'lisa': 'Lis-la.', 'lisla': 'Lis-la.',
+            'lis-la': 'Lis-la.', 'lis la': 'Lis-la.', 'lit-la': 'Lis-la.', 'lit la': 'Lis-la.', 'visa': 'Vas-y.', 'basil': 'Vas-y.'}
+
+
+def fix_misheard(t: str) -> str:
+    return MISHEARD.get(re.sub(r'[.!?¿¡,]', '', t).strip().lower(), t)
 
 
 def lone_noise(t: str) -> bool:
@@ -97,6 +112,8 @@ class GeminiLiveWS:
         self.pending_tools = 0                 # après une réponse d'outil, Gemini reprend tout seul la parole
         self.in_text = ''                      # transcription de Kouider en cours
         self.out_text = ''                     # transcription de Dzaryx en cours
+        self.asked = False                     # la dernière phrase de Dzaryx était une question (« je te la lis ? »)
+        self.asked_at = 0.0
         self.responding = False
         self.closing = False
         self.barged = False                    # « il parle » déjà signalé pour cette phrase
@@ -211,10 +228,12 @@ class GeminiLiveWS:
             self._put({'type': 'input_audio_buffer.speech_started'})
 
     def _flush_input(self) -> None:
-        heard = clean_heard(self.in_text)
+        heard = fix_misheard(clean_heard(self.in_text))
         noisy = bool(re.search(r'<[^>]{1,20}>|[\u06F0-\u06F9]', self.in_text))   # « <noise> », chiffres persans = bruit mal transcrit
         foreign = bool(re.search(r'[¿¡\u3040-\u30ff\u4e00-\u9fff]', self.in_text))   # espagnol/chinois = gens autour de lui au travail (07/11), pas Kouider
-        if meaningful(heard) and not foreign and (not noisy or speaks(heard)) and not lone_noise(heard):   # un bruit (« <noise> », souffle) n'est pas une phrase de Kouider
+        # il répond à une question que Dzaryx vient de poser : un mot seul est SA réponse, pas un bruit → le modèle juge
+        answering = self.asked and time.monotonic() - self.asked_at < 12
+        if meaningful(heard) and not foreign and (not noisy or speaks(heard)) and (answering or not lone_noise(heard)):   # un bruit (« <noise> », souffle) n'est pas une phrase de Kouider
             self._put({'type': 'input_audio_buffer.committed'})
             self._put({'type': 'conversation.item.input_audio_transcription.completed', 'transcript': heard})
         elif self.in_text.strip():   # pour savoir ce qu'il a VRAIMENT entendu quand Kouider dit « il me comprend pas »
@@ -302,6 +321,8 @@ class GeminiLiveWS:
                 await self._text(NOTE + 'Il a fini de parler : réponds-lui maintenant.', True)
 
     def _end_turn(self) -> None:
+        self.asked = self.out_text.strip().endswith('?')
+        self.asked_at = time.monotonic()
         if self.out_text.strip():
             self._put({'type': 'response.output_audio_transcript.done', 'transcript': self.out_text.strip()})
         self.out_text = ''
