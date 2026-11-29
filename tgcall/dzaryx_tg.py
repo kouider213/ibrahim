@@ -568,6 +568,9 @@ async def remember_call(user_id: int, actor: str, rt: RealtimeCall) -> None:
         if not mem:
             log.info('appel sans rien à retenir')
             return
+        if mem.get('quiet'):   # appel resté sans réponse claire : motif gardé pour son prochain appel, pas de message
+            log.info('appel sans réponse claire → motif gardé pour le prochain appel')
+            return
         text = f"📞 Résumé de l'appel\n{mem['summary']}"
         if mem.get('todos'):
             text += '\n\nÀ faire :\n' + '\n'.join(f'• {t}' for t in mem['todos'])
