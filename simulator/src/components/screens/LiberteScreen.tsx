@@ -31,6 +31,7 @@ interface Overview {
   mission: { text: string; done: boolean } | null;
   victories: Array<{ at: string; text: string }>;
   calm: number;
+  shield?: null | { active: boolean; yTaken: number; yAllowed: number; times: string[]; ifThen: string; bonus: number; held: number; days: number };
   insight?: null | {
     days: Array<{ date: string; taken: number; allowed: number; high: boolean; lowBefore: boolean; sleep: number | null; causes: string[] }>;
     leads: Array<{ key: string; txt: string }>; told: Array<{ cause: string; label: string; n: number }>; unknown: string[];
@@ -154,6 +155,25 @@ export default function LiberteScreen() {
         <Kpi value={o.avoided} label="demis évités" color={DOVE} />
         <Kpi value={`${o.cravings.resisted}/${o.cravings.total}`} label="envies tenues" color={T.violet} />
       </KpiGrid>
+
+      {/* 29/11 Bouclier anti-rebond : le lendemain d'un jour très bas */}
+      {o.shield && (o.shield.active || o.shield.days > 0) && (
+        <Card accent={o.shield.active ? T.violet : T.ok} style={{ margin: '12px 0' }}>
+          <div style={{ fontSize: 15, fontWeight: 750 }}>🛡️ {o.shield.active ? 'Jour bouclier anti-rebond' : 'Bouclier anti-rebond'}</div>
+          {o.shield.active ? (
+            <div style={{ fontSize: 13, color: T.muted, marginTop: 6, lineHeight: 1.45 }}>
+              Hier {demis(o.shield.yTaken)} pour {demis(o.shield.yAllowed)} autorisés : bravo. Chez toi, c'est aujourd'hui que ça remonte.<br />
+              <b style={{ color: T.text }}>Le but : être stable</b>, tes prises prévues à l'heure, rien en rattrapage.<br />
+              Je passe te voir à {o.shield.times.join(' et ')} · tenu ce soir = +{o.shield.bonus} € dans ta cagnotte.<br />
+              <i>« {o.shield.ifThen} »</i>
+            </div>
+          ) : (
+            <div style={{ fontSize: 13, color: T.muted, marginTop: 6, lineHeight: 1.45 }}>
+              Après un jour très bas, le lendemain devient un jour bouclier (passage de Dzaryx avant ton moment dur, +{o.shield.bonus} € s'il est tenu). Tenus : <b style={{ color: T.text }}>{o.shield.held}/{o.shield.days}</b>.
+            </div>
+          )}
+        </Card>
+      )}
 
       {/* Cagnotte (gestion des contingences) */}
       {o.bank && (
