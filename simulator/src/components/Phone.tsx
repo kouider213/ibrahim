@@ -66,7 +66,7 @@ type SimState = 'locked' | 'home' | 'login' | 'app';
 type Actor = 'kouider' | 'houari' | 'karim';
 
 // 29/11 : Karim (associé FIK) ne voit QUE ces pages — tout le reste est fermé, côté app ET côté serveur
-const KARIM_PAGES: Page[] = ['voice', 'text', 'leads', 'fleet', 'immo', 'vente', 'revenue', 'clients', 'bookings', 'partners', 'sites', 'studio', 'tiktok', 'devis', 'voucher', 'reponse', 'demarchage', 'reviews', 'reengage', 'parrainage', 'social', 'pricing', 'blog', 'newsletter', 'calendar', 'settings', 'plus'];
+const KARIM_PAGES: Page[] = ['aujourdhui', 'voice', 'text', 'leads', 'fleet', 'immo', 'vente', 'revenue', 'clients', 'bookings', 'partners', 'sites', 'studio', 'tiktok', 'devis', 'voucher', 'reponse', 'demarchage', 'reviews', 'reengage', 'parrainage', 'social', 'pricing', 'blog', 'newsletter', 'calendar', 'settings', 'plus'];
 
 
 const TABS: Array<{ id: Page; icon: string; label: string; kouiderOnly?: boolean; houariOnly?: boolean; group?: 'tool' }> = [
@@ -335,7 +335,7 @@ export default function Phone() {
       localStorage.setItem('dzaryx_session', JSON.stringify({ actor: who, user: loginUser.toLowerCase().trim() }));
       setLoginPass('');
       setSimState('app');
-      setPage(who === 'karim' ? 'leads' : 'voice');
+      setPage(who === 'karim' ? 'aujourdhui' : 'voice');
       if (who !== 'karim') void resumeWebPush(); // silencieux ; le prompt se fait via le bouton Réglages (geste iOS)
     } catch (e) {
       setLoginErr(e instanceof Error ? e.message : 'Connexion impossible');
@@ -388,7 +388,7 @@ export default function Phone() {
       case 'devis':         return <DevisScreen />;
       case 'voucher':       return <ReservationVoucherScreen />;
       case 'reponse':       return <ReponseScreen />;
-      case 'aujourdhui':    return <CommandCenterScreen />;
+      case 'aujourdhui':    return <CommandCenterScreen actor={actor} />;
       case 'forecast':      return <ForecastScreen />;
       case 'reengage':      return <ReengageScreen />;
       case 'social':        return <SocialScreen />;
@@ -870,7 +870,7 @@ function StatusBar({ wsOk, page, actorCol: _actorCol, actorInit, onLogout, onBac
 const PRIMARY: Record<string, Page[]> = {
   kouider: ['aujourdhui', 'text', 'voice', 'leads'],
   houari:  ['fleet', 'text', 'voice', 'leads'],
-  karim:   ['leads', 'text', 'voice', 'bookings'],
+  karim:   ['aujourdhui', 'leads', 'text', 'voice'],
 };
 
 const NAV_ICON: Partial<Record<Page, IconName>> = { aujourdhui: 'sun', text: 'chat', leads: 'inbox', fleet: 'car', plus: 'grid' };

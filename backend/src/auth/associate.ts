@@ -57,6 +57,7 @@ const ASSOCIATE_ROUTES = [
   '/api/immo',   // 29/11 (3) pages IMMOBILIER + VENTE AUTO (biens et voitures à vendre de FIK)
   '/api/finance/report', '/api/bi/revenue', '/api/bi/fleet',
   '/api/calendar/all', '/api/calendar/add',   // 29/11 (2) agenda FIK (privé de Kouider filtré dans calendar.ts)
+  '/api/insights/today',   // 29/11 (5) sa page Aujourd'hui : départs / retours / à encaisser (réservations déjà filtrées pour lui)
 ];
 // Sous-routes fermées même dans un préfixe ouvert
 const ASSOCIATE_DENIED = [

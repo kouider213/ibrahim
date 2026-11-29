@@ -1,3 +1,8 @@
+## 29/11/2026 (16) — Page AUJOURD'HUI pour Karim (app v343)
+- Kouider : « il a pas la page Aujourd'hui ». Karim a maintenant sa version FIK (onglet du bas + page d'arrivée après connexion) : « Bonjour Karim », départs / retours / à encaisser du jour, RDV de l'agenda FIK, bouton Demandes clients, raccourcis, voitures dehors et arrivées 7 j.
+- Jamais pour lui : cash / Mon argent, « chez Houari », tâches perso, carte « Toi », boîte « À traiter » (elle mélange tous les WhatsApp, snus compris).
+- Serveur : /api/insights/today ouvert à Karim (réservations déjà filtrées : depuis le 29/11, sans les voitures « à moi seul »). /api/insights/me, /api/inbox, /api/taches, /api/mon-argent restent fermés (vérifié).
+
 ## 29/11/2026 (15) — Karim ne voit pas les partenaires « à moi seul » + app toujours en sombre (app v342)
 - Test de Kouider dans l'espace Karim : les voitures de Houari Douba et la fiche Houari étaient visibles. Choix de Kouider : « tout cacher ».
 - Règle générale : un partenaire réglé « rien que pour moi » (share_karim=false) est invisible pour Karim, avec ses voitures (cars, car_photos) et leurs locations (bookings). Filtre central dans supabase.ts (contexte associé, liste en cache 60 s, rafraîchie à chaque modification des partenaires) + partners.ts (liste, fiche, offres). Vérifié : Kouider 16 voitures / 13 locations / Houari Douba ; Karim 0 / 0 / aucun.
