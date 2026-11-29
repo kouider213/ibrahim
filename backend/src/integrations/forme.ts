@@ -1054,6 +1054,10 @@ export async function formeTool(input: Record<string, unknown>): Promise<string>
     if (kind === 'weight' && day.weightPm === kg && day.weight !== kg)
       return `✅ Pesée du soir ${kg} kg notée à part. Ta pesée du matin (${day.weight} kg) reste la référence : 1 à 2 kg de plus le soir, c'est normal (eau, repas, sel). Si c'était une CORRECTION de la pesée du matin, refais avec force: true.`;
     if (kind === 'compo') {
+      // 29/11 : la capture de la balance de la salle affiche aussi le POIDS — le 23/11 seul le % de gras était gardé, pas la pesée
+      // (dernière pesée 17/11 → la sèche ne pouvait plus se régler). Poids lu → pesée du jour si aucune n'est notée.
+      const capKg = Math.round(Number(input.kg) * 10) / 10;
+      if (capKg >= 40 && capKg <= 200 && !day.weight) await logForme('weight', { kg: capKg }, date).catch(() => null);
       const c = await import('./forme-cut.js').then(m => { m.clearFormeSnapshot(); return m.compoTrend('kouider'); }).catch(() => null);
       return `✅ Composition du ${date ?? 'jour'} notée dans FORME (onglet Sèche) : gras ${day.compo?.fat} %${day.compo?.muscle ? `, « muscle » ${day.compo.muscle} %` : ''}${day.compo?.water ? `, eau ${day.compo.water} %` : ''}.${c?.line ? ` ${c.line}` : ''} Rappel à lui dire en une phrase : ces balances varient de 3-5 points selon l'eau → même machine, le matin à jeun avant la séance, 1 fois/semaine ; on juge la courbe, pas un chiffre. Le « % muscle » de ces balances = tout sauf le gras (muscle + eau + organes), pas du vrai muscle.`;
     }
