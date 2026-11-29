@@ -398,6 +398,19 @@ export async function manageClientSite(input: Record<string, unknown>): Promise<
       return action === 'pause'
         ? `⏸️ Site « ${s.name} » en pause : les visiteurs voient « momentanément indisponible » avec le téléphone. ${s.url}`
         : `▶️ Site « ${s.name} » remis en ligne : ${s.url}`;
+    case 'delete': {         // 29/11 (Kouider : « je dois pouvoir le supprimer ») — depuis l'app seulement, après double confirmation
+      if (input['confirm'] !== true) return '❌ Suppression non confirmée.';
+      await revokeSessions(s.id);
+      if (s.netlifySiteId) await axios.delete(`https://api.netlify.com/api/v1/sites/${s.netlifySiteId}`, { headers: netlifyHeaders(), timeout: 20_000 }).catch(() => {});
+      // copie gardée 1 an hors index (paiements, fiche client) au cas où ; les photos du stockage sont effacées
+      await kvSet(`fik:site-deleted:${s.id}`, JSON.stringify({ ...s, deletedAt: new Date().toISOString(), account: undefined }));
+      const listed = await supabase.storage.from(BUCKET).list(s.id, { limit: 200 }).catch(() => null);
+      const paths = (listed?.data ?? []).map(f => `${s.id}/${f.name}`);
+      if (paths.length) await supabase.storage.from(BUCKET).remove(paths).catch(() => {});
+      await kvDel(`fik:site:${s.id}`);
+      await kvSet(INDEX, JSON.stringify((await readIndex()).filter(r => r.id !== s.id)));
+      return `🗑️ Site « ${s.name} » supprimé : il n'est plus en ligne${s.domain ? ` (pense à retirer le domaine ${s.domain.name} chez son vendeur)` : ''} et l'espace du patron est fermé.`;
+    }
     case 'account': {
       const email = str(input['client_email'], 200) || s.account?.email || '';
       if (!EMAIL.test(email)) return '❌ Il me faut l\'e-mail du patron (client_email).';

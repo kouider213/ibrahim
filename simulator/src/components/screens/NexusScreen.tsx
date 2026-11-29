@@ -405,7 +405,7 @@ export default function NexusScreen() {
   }
 
   return (
-    <div style={{ height: '100%', overflowY: 'auto', background: C.bg, color: C.text, fontFamily: C.font, padding: '20px 16px 30px', position: 'relative' }}>
+    <div style={{ height: '100%', overflowY: 'auto', background: C.bg, color: C.text, fontFamily: C.font, padding: '20px 16px calc(150px + env(safe-area-inset-bottom))', position: 'relative' }}>
       <div style={{ margin: '-20px -16px 0' }}><Hero eyebrow="Dzaryx · Nexus" title="Mon PC" /></div>
 
       {/* Quel PC */}

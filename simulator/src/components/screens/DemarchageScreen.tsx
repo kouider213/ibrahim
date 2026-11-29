@@ -98,7 +98,7 @@ export default function DemarchageScreen({ onOpen }: { onOpen?: (page: string) =
   const st = data?.stats;
 
   return (
-    <div style={{ height: '100%', overflowY: 'auto', background: C.bg, color: C.text, fontFamily: C.font, padding: '20px 16px 40px' }}>
+    <div style={{ height: '100%', overflowY: 'auto', background: C.bg, color: C.text, fontFamily: C.font, padding: '20px 16px calc(150px + env(safe-area-inset-bottom))' }}>
       <div style={{ margin: '-20px -16px 0' }}>
         <Hero eyebrow="Dzaryx · Prospection" title="Démarchage" subtitle="Sociétés trouvées, mails envoyés, réponses et décideurs" />
       </div>
