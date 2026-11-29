@@ -962,12 +962,17 @@ export interface SiteProperty {
   price?: number | null; currency?: string | null; price_type?: string | null;
   status?: string | null; type?: string | null; rooms?: number | null;
   surface?: number | null; image_url?: string | null;
+  address?: string | null; description?: string | null; bedrooms?: number | null; bathrooms?: number | null; floor?: number | null; created_at?: string | null;
+  // 29/11 : prix proprio / d'achat + affaire avec Houari (app_kv immo:costs)
+  cost?: number | null; solo?: boolean; sold_price?: number | null; profit?: number | null; done_at?: string;
 }
 
 export interface SaleVehicle {
   id: string; brand: string; model: string; year?: number | null;
   price?: number | null; currency?: string | null; status?: string | null;
   mileage?: number | null; image_url?: string | null;
+  fuel?: string | null; transmission?: string | null; city?: string | null; description?: string | null; condition?: string | null; featured?: boolean | null; created_at?: string | null;
+  cost?: number | null; solo?: boolean; sold_price?: number | null; profit?: number | null; done_at?: string;
 }
 
 export interface ClientLead {
@@ -1299,6 +1304,16 @@ export const business = {
     apiFetch<{ ok: boolean }>(`/api/immo/vehicles-for-sale/${encodeURIComponent(id)}/photos`, { method: 'DELETE', body: JSON.stringify({ url }) }),
   deleteProperty: (id: string) =>
     apiFetch<{ ok: boolean }>(`/api/immo/properties/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  // 29/11 : prix d'achat / proprio, vendu / loué → bénéfice (Mon argent + partage Karim)
+  setImmoCost: (kind: 'v' | 'p', id: string, data: { cost?: number | null; solo?: boolean }) =>
+    apiFetch<{ cost: unknown }>(`/api/immo/costs/${kind}/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  markVehicleSold: (id: string, data: { sold_price?: number | null; cost?: number | null; profit_eur?: number | null; solo?: boolean }) =>
+    apiFetch<{ ok: boolean; message: string }>(`/api/immo/vehicles-for-sale/${encodeURIComponent(id)}/sold`, { method: 'POST', body: JSON.stringify(data) }),
+  deleteVehicleSale: (id: string) =>
+    apiFetch<{ ok: boolean }>(`/api/immo/vehicles-for-sale/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  propertyDeal: (id: string, data: { client: number; owner: number; solo?: boolean; status: 'loue' | 'vendu' }) =>
+    apiFetch<{ ok: boolean; message: string }>(`/api/immo/properties/${encodeURIComponent(id)}/deal`, { method: 'POST', body: JSON.stringify(data) }),
 
   // Vente véhicules (synchro site)
   fetchVehiclesForSale: () =>

@@ -3,6 +3,7 @@ import { v2 as cloudinary } from 'cloudinary';
 import { supabase } from '../../integrations/supabase.js';
 import { requireMobileAuth } from '../middleware/auth.js';
 import { env } from '../../config/env.js';
+import { kvGet, kvSet } from '../../integrations/app-store.js';
 
 cloudinary.config({
   cloud_name: env.CLOUDINARY_CLOUD_NAME ?? '',
@@ -57,7 +58,8 @@ router.get('/properties', requireMobileAuth, async (_req, res) => {
       .select('*')
       .order('created_at', { ascending: false });
     if (error) throw error;
-    res.json({ properties: data ?? [] });
+    const costs = await loadCosts();
+    res.json({ properties: (data ?? []).map(p => ({ ...p, ...(costs[`p:${p.id}`] ?? {}) })) });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
   }
@@ -213,10 +215,11 @@ router.get('/vehicles-for-sale', requireMobileAuth, async (_req, res) => {
   try {
     const { data, error } = await supabase
       .from('vehicles_for_sale')
-      .select('id, brand, model, year, price, currency, status, mileage, image_url, created_at')
+      .select('id, brand, model, year, price, currency, status, mileage, image_url, fuel, transmission, city, description, condition, featured, created_at')
       .order('created_at', { ascending: false });
     if (error) throw error;
-    res.json({ vehicles: data ?? [] });
+    const costs = await loadCosts();
+    res.json({ vehicles: (data ?? []).map(v => ({ ...v, ...(costs[`v:${v.id}`] ?? {}) })) });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
   }
@@ -316,6 +319,92 @@ router.delete('/vehicles-for-sale/:id/photos', requireMobileAuth, async (req, re
     const { data: rest } = await supabase.from('vehicle_sale_photos').select('url').eq('vehicle_id', id).order('position', { ascending: true }).limit(1);
     await supabase.from('vehicles_for_sale').update({ image_url: (rest as { url?: string }[] | null)?.[0]?.url ?? null }).eq('id', id);
     res.json({ ok: true });
+  } catch (err) { res.status(500).json({ error: err instanceof Error ? err.message : String(err) }); }
+});
+
+// ── 29/11 : prix d'achat / prix proprio + « avec Houari » (app_kv, pas de colonne SQL) et VENDU / LOUÉ → bénéfice ──
+// cost = ce que la voiture / le bien coûte (prix d'achat ou prix du propriétaire), solo = affaire avec Houari Douba / Houari bof
+// → bénéfice à Kouider seul (pas de 50/50 avec Karim, fik-split.ts).
+type Cost = { cost?: number | null; solo?: boolean; sold_price?: number | null; profit?: number | null; done_at?: string };
+const COSTS_KEY = 'immo:costs';
+async function loadCosts(): Promise<Record<string, Cost>> {
+  try { return JSON.parse((await kvGet(COSTS_KEY)) ?? '{}') as Record<string, Cost>; } catch { return {}; }
+}
+async function patchCost(key: string, c: Cost): Promise<Cost> {
+  const all = await loadCosts();
+  all[key] = { ...(all[key] ?? {}), ...c };
+  await kvSet(COSTS_KEY, JSON.stringify(all));
+  return all[key]!;
+}
+const numOrNull = (v: unknown) => (v === '' || v == null ? null : Number.isFinite(Number(v)) ? Number(v) : null);
+
+// PATCH /api/immo/costs/:kind/:id { cost, solo }
+router.patch('/costs/:kind(v|p)/:id', requireMobileAuth, async (req, res) => {
+  const b = (req.body ?? {}) as Record<string, unknown>;
+  const c: Cost = {};
+  if ('cost' in b) c.cost = numOrNull(b['cost']);
+  if ('solo' in b) c.solo = b['solo'] === true;
+  try { res.json({ cost: await patchCost(`${req.params['kind']}:${req.params['id']}`, c) }); }
+  catch (err) { res.status(500).json({ error: err instanceof Error ? err.message : String(err) }); }
+});
+
+// DELETE /api/immo/vehicles-for-sale/:id
+router.delete('/vehicles-for-sale/:id', requireMobileAuth, async (req, res) => {
+  const { id } = req.params as { id: string };
+  try {
+    await supabase.from('vehicle_sale_photos').delete().eq('vehicle_id', id);
+    const { error } = await supabase.from('vehicles_for_sale').delete().eq('id', id);
+    if (error) throw error;
+    res.json({ ok: true });
+  } catch (err) { res.status(500).json({ error: err instanceof Error ? err.message : String(err) }); }
+});
+
+/** Note le bénéfice : Kouider → Mon argent (qui note aussi le partage), Karim → partage 50/50 seulement. */
+async function recordProfit(actor: string | undefined, p: { cat: 'vente-voiture' | 'appartement'; label: string; profit: number; solo: boolean; client?: number; owner?: number; kind?: string; ref?: { src: string; id: string; title: string } }): Promise<string> {
+  if (!(p.profit > 0)) return '';
+  if (actor === 'karim') {
+    const d = await (await import('../../integrations/fik-split.js')).addSplitDeal({ who: 'karim', cat: p.cat, label: p.label, margin: p.profit, houari_bof: p.solo });
+    return d.houari_bof ? `Bénéfice ${p.profit} € noté (affaire de Kouider, pas de partage).` : `Bénéfice ${p.profit} € → ${d.karim} € pour toi, ${d.kouider} € pour Kouider.`;
+  }
+  const ma = await import('../../integrations/mon-argent.js');
+  return p.cat === 'appartement' && p.client != null
+    ? await ma.monArgentAdd({ cat: 'appartement', client: p.client, owner: p.owner ?? 0, kind: p.kind, label: p.label, ref: p.ref, houari_bof: p.solo })
+    : await ma.monArgentAdd({ cat: 'vente-voiture', amount: p.profit, label: p.label, ref: p.ref, houari_bof: p.solo });
+}
+
+// POST /api/immo/vehicles-for-sale/:id/sold { sold_price, cost, profit_eur, solo } — voiture vendue + bénéfice noté
+router.post('/vehicles-for-sale/:id/sold', requireMobileAuth, async (req, res) => {
+  const { id } = req.params as { id: string };
+  const b = (req.body ?? {}) as Record<string, unknown>;
+  try {
+    const { data: v, error } = await supabase.from('vehicles_for_sale').update({ status: 'vendu' }).eq('id', id).select('id, brand, model, year').single();
+    if (error) throw error;
+    const profit = Math.round((numOrNull(b['profit_eur']) ?? 0) * 100) / 100;
+    const solo = b['solo'] === true;
+    const label = `${v.brand} ${v.model}${v.year ? ` ${v.year}` : ''} vendue`.slice(0, 60);
+    await patchCost(`v:${id}`, { cost: numOrNull(b['cost']), sold_price: numOrNull(b['sold_price']), profit, solo, done_at: new Date().toISOString() });
+    const msg = await recordProfit(req.mobileActor?.id, { cat: 'vente-voiture', label, profit, solo, ref: { src: 'import', id, title: label } });
+    res.json({ ok: true, message: msg || 'Voiture marquée vendue.' });
+  } catch (err) { res.status(500).json({ error: err instanceof Error ? err.message : String(err) }); }
+});
+
+// POST /api/immo/properties/:id/deal { client, owner, solo, status } — bien loué / vendu + bénéfice (prix client − prix proprio)
+router.post('/properties/:id/deal', requireMobileAuth, async (req, res) => {
+  const { id } = req.params as { id: string };
+  const b = (req.body ?? {}) as Record<string, unknown>;
+  const client = numOrNull(b['client']), owner = numOrNull(b['owner']) ?? 0;
+  if (client == null || client <= 0 || owner < 0 || owner > client) { res.status(400).json({ error: 'Prix client et prix propriétaire (en €), client ≥ propriétaire' }); return; }
+  try {
+    const status = b['status'] === 'vendu' ? 'vendu' : 'loue';
+    const { data: p, error } = await supabase.from('properties').update({ status, updated_at: new Date().toISOString() }).eq('id', id).select('id, title, name, type').single();
+    if (error) throw error;
+    const title = String(p.title || p.name || 'Bien');
+    const solo = b['solo'] === true;
+    const profit = Math.round((client - owner) * 100) / 100;
+    await patchCost(`p:${id}`, { cost: owner, sold_price: client, profit, solo, done_at: new Date().toISOString() });
+    const kind = ['appartement', 'maison', 'villa', 'studio'].includes(String(p.type)) ? String(p.type) : 'appartement';
+    const msg = await recordProfit(req.mobileActor?.id, { cat: 'appartement', label: title.slice(0, 60), profit, solo, client, owner, kind, ref: { src: 'property', id, title } });
+    res.json({ ok: true, message: msg || `Bien marqué ${status === 'vendu' ? 'vendu' : 'loué'}.` });
   } catch (err) { res.status(500).json({ error: err instanceof Error ? err.message : String(err) }); }
 });
 

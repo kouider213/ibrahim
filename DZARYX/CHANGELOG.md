@@ -1,3 +1,10 @@
+## 29/11/2026 (11) — PARC / IMMOBILIER / VENTE AUTO séparés + Équipe TikTok sortie de MONTAGE (app v339)
+- PARC = voitures en location seulement (onglets Immo/Vente retirés, plus de chargements inutiles).
+- Page IMMOBILIER (seule page immo) : recherche, Modifier (toute la fiche), prix proprio privé, « avec Houari » ou 50/50, ✅ Loué/Vendu → bénéfice noté (Mon argent + partage Karim), ↩️ Libre, 💬 Partager WhatsApp.
+- Nouvelle page VENTE AUTO (remplace ACHAT, qui ne contenait que des doublons) : chiffres (à vendre, vendues, valeur du stock, bénéfice prévu), recherche, filtres, fiche complète (carburant, boîte, état, description, mise en avant, prix d'achat), Vendue → bénéfice noté, Réservée/Remettre, Partager, Retirer, alerte « en vente depuis +45 j ».
+- Backend : /api/immo/costs (app_kv immo:costs), DELETE vehicles-for-sale, POST …/sold et properties/:id/deal ; Karim a accès à /api/immo + pages IMMOBILIER/VENTE AUTO.
+- Page ÉQUIPE TIKTOK à part (était un onglet caché de MONTAGE).
+
 ## 29/11/2026 (10) — Houari Douba = bénéfice à Kouider seul + photo des partenaires
 - Partenaire réglé « à moi seul » (share_karim=false) : ses voitures et ses affaires ne sont jamais partagées avec Karim. Houari Douba (16 voitures = toutes les locations) réglé ainsi.
 - « houari douba » dans les notes / le libellé exclut aussi du partage (comme « houari bof »).

@@ -12,7 +12,8 @@ import DocumentsScreen from './screens/DocumentsScreen.tsx';
 import SettingsScreen from './screens/SettingsScreen.tsx';
 import CalendarScreen from './screens/CalendarScreen.tsx';
 import ImmoProScreen from './screens/ImmoProScreen.tsx';
-import DealsScreen from './screens/DealsScreen.tsx';
+import TiktokScreen from './screens/TiktokScreen.tsx';   // 29/11 : sorti de MONTAGE
+import VenteAutoScreen from './screens/VenteAutoScreen.tsx';   // 29/11 : remplace ACHAT (DealsScreen, doublons)
 import OpportunitiesScreen from './screens/OpportunitiesScreen.tsx';
 import ReservationVoucherScreen from './screens/ReservationVoucherScreen.tsx';
 import DemandesScreen from './screens/DemandesScreen.tsx';
@@ -55,7 +56,7 @@ import { setSimActor, resumeWebPush, business, callApi, loginDevice, logoutDevic
 export type Page =
   | 'voice' | 'text' | 'bookings' | 'fleet' | 'revenue'
   | 'clients' | 'documents' | 'calendar'
-  | 'settings' | 'immo' | 'deals' | 'leads' | 'newsletter' | 'caisse' | 'reviews' | 'blog' | 'devis' | 'reponse'
+  | 'settings' | 'immo' | 'vente' | 'tiktok' | 'deals' | 'leads' | 'newsletter' | 'caisse' | 'reviews' | 'blog' | 'devis' | 'reponse'
   | 'aujourdhui' | 'forecast' | 'reengage' | 'social' | 'search' | 'parrainage' | 'pricing' | 'opportunities' | 'voucher' | 'demarchage' | 'sites' | 'partners' | 'paiements' | 'studio' | 'carte' | 'nexus' | 'globe' | 'camera' | 'route' | 'sport' | 'coach' | 'fennou' | 'liberte' | 'argent' | 'stocksnus' | 'analyse' | 'voyages' | 'jeux' | 'jarvis' | 'plus';
 
 // Onglets du bas : pas de bouton retour
@@ -65,7 +66,7 @@ type SimState = 'locked' | 'home' | 'login' | 'app';
 type Actor = 'kouider' | 'houari' | 'karim';
 
 // 29/11 : Karim (associé FIK) ne voit QUE ces pages — tout le reste est fermé, côté app ET côté serveur
-const KARIM_PAGES: Page[] = ['voice', 'text', 'leads', 'fleet', 'revenue', 'clients', 'bookings', 'partners', 'sites', 'studio', 'devis', 'voucher', 'reponse', 'demarchage', 'reviews', 'reengage', 'parrainage', 'social', 'pricing', 'blog', 'newsletter', 'calendar', 'settings', 'plus'];
+const KARIM_PAGES: Page[] = ['voice', 'text', 'leads', 'fleet', 'immo', 'vente', 'revenue', 'clients', 'bookings', 'partners', 'sites', 'studio', 'tiktok', 'devis', 'voucher', 'reponse', 'demarchage', 'reviews', 'reengage', 'parrainage', 'social', 'pricing', 'blog', 'newsletter', 'calendar', 'settings', 'plus'];
 
 
 const TABS: Array<{ id: Page; icon: string; label: string; kouiderOnly?: boolean; houariOnly?: boolean; group?: 'tool' }> = [
@@ -95,13 +96,15 @@ const TABS: Array<{ id: Page; icon: string; label: string; kouiderOnly?: boolean
   { id: 'partners',      icon: '🤝', label: 'PARTENAIRES', kouiderOnly: true, group: 'tool' },
   { id: 'sites',         icon: '🌐', label: 'SITES CLIENTS', kouiderOnly: true, group: 'tool' },
   { id: 'studio',        icon: '🎬', label: 'MONTAGE', kouiderOnly: true, group: 'tool' },
+  { id: 'tiktok',        icon: '📈', label: 'ÉQUIPE TIKTOK', kouiderOnly: true, group: 'tool' },
   { id: 'paiements',     icon: '💳', label: 'À PAYER', kouiderOnly: true, group: 'tool' },
   { id: 'devis',         icon: '🧮', label: 'DEVIS',   kouiderOnly: true, group: 'tool' },
   { id: 'voucher',       icon: '🧾', label: 'BON RÉSA', kouiderOnly: true, group: 'tool' },
   { id: 'reponse',       icon: '🗨️', label: 'RÉPONSE', kouiderOnly: true, group: 'tool' },
   { id: 'bookings',      icon: '📋', label: 'LOCATIONS', group: 'tool' },
-  { id: 'immo',          icon: '🏠', label: 'IMMO',    group: 'tool' },
-  { id: 'deals',         icon: '🔁', label: 'ACHAT',   group: 'tool' },
+  // 29/11 : PARC = voitures en location ; IMMOBILIER et VENTE AUTO = pages à part (avant : onglets du PARC + ACHAT en doublon)
+  { id: 'immo',          icon: '🏠', label: 'IMMOBILIER', group: 'tool' },
+  { id: 'vente',         icon: '🏷️', label: 'VENTE AUTO', group: 'tool' },
   { id: 'opportunities', icon: '💡', label: 'OPPORTUNITÉS', kouiderOnly: true, group: 'tool' },
   { id: 'calendar',      icon: '📅', label: 'AGENDA',  group: 'tool' },
   { id: 'caisse',        icon: '🧾', label: 'CAISSE',  kouiderOnly: true, group: 'tool' },
@@ -357,7 +360,7 @@ export default function Phone() {
   const actor = loggedActor ?? 'kouider';
 
   const houariOnlyPages: Page[] = [];
-  const kouiderOnlyPages: Page[] = ['argent', 'stocksnus', 'analyse', 'voyages', 'coach', 'jarvis', 'jeux', 'fennou', 'liberte', 'documents', 'demarchage', 'sites', 'partners', 'paiements', 'studio', 'carte', 'camera', 'route'];
+  const kouiderOnlyPages: Page[] = ['argent', 'stocksnus', 'analyse', 'voyages', 'coach', 'jarvis', 'jeux', 'fennou', 'liberte', 'documents', 'demarchage', 'sites', 'partners', 'paiements', 'studio', 'tiktok', 'carte', 'camera', 'route'];
 
   const safePage: Page = (() => {
     if (actor === 'karim') return KARIM_PAGES.includes(page) ? page : 'voice';
@@ -398,6 +401,7 @@ export default function Phone() {
       case 'partners':      return <PartnersScreen />;
       case 'paiements':     return <PaiementsScreen />;
       case 'studio':        return <StudioScreen />;
+      case 'tiktok':        return <TiktokScreen />;
       case 'camera':        return <PhoneCamScreen />;
       case 'route':         return <RouteScreen />;
       case 'globe':         return <GlobeScreen />;
@@ -416,8 +420,9 @@ export default function Phone() {
       case 'documents':     return <DocumentsScreen />;
       case 'calendar':      return <CalendarScreen />;
       case 'settings':      return <SettingsScreen />;
-      case 'immo':          return <ImmoProScreen />;
-      case 'deals':         return <DealsScreen />;
+      case 'immo':          return <ImmoProScreen actor={actor} />;
+      case 'vente':
+      case 'deals':         return <VenteAutoScreen actor={actor} />;
       case 'opportunities': return <OpportunitiesScreen onAsk={(prompt) => { try { localStorage.setItem('dz:ask_prompt', prompt); } catch { /* ignore */ } setPage('text'); }} />;
     }
   };

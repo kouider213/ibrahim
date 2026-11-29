@@ -18,7 +18,8 @@ const fmt = (n: number) => (Math.round(n * 100) / 100).toLocaleString('fr-FR');
 
 export default function FleetScreen({ actor = 'kouider' }: { actor?: string }) {
   const isHouari = actor === 'houari';
-  const [tab, setTab]      = useState<ParcTab>('cars');
+  // 29/11 : Immo et Vente ont chacune leur page (IMMOBILIER, VENTE AUTO) — le PARC = voitures en location seulement
+  const tab = 'cars' as ParcTab;
   const [filter, setFilter] = useState<CarFilter>('all');
   const [intel, setIntel]  = useState<FleetIntel | null>(null);
   const [cars, setCars]    = useState<Car[]>([]);
@@ -58,8 +59,6 @@ export default function FleetScreen({ actor = 'kouider' }: { actor?: string }) {
   useEffect(() => {
     void load();
     // Compteurs des onglets Immo / Vente (sans bloquer l'affichage)
-    business.fetchProperties().then(r => setCounts(c => ({ ...c, immo: (r.properties ?? []).length }))).catch(() => {});
-    business.fetchVehiclesForSale().then(r => setCounts(c => ({ ...c, vente: (r.vehicles ?? []).length }))).catch(() => {});
     business.fetchBookings().then(r => {
       const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Africa/Algiers' });
       const m: Record<string, { client: string; until: string }> = {};
@@ -112,21 +111,7 @@ export default function FleetScreen({ actor = 'kouider' }: { actor?: string }) {
           </div>) : undefined}
         />
         <style>{'@keyframes dzSpin{to{transform:rotate(360deg)}}'}</style>
-        <div style={{ padding: '0 16px 12px' }}>
-          <Segmented<ParcTab>
-            value={tab} onChange={setTab}
-            items={[
-              { id: 'cars', label: '🚗 Location', count: cars.length || undefined },
-              { id: 'immo', label: '🏠 Immo', count: counts.immo },
-              { id: 'vente', label: '🏷️ Vente', count: counts.vente },
-            ]}
-          />
-        </div>
       </div>
-
-      {/* Immo / Vente */}
-      {tab === 'immo'  && <ImmoPane  onMsg={(m) => setMsg(m)} onInspect={(name) => setInspect({ kind: 'property', name })} onCount={(n) => setCounts(c => ({ ...c, immo: n }))} />}
-      {tab === 'vente' && <VentePane onMsg={(m) => setMsg(m)} onCount={(n) => setCounts(c => ({ ...c, vente: n }))} />}
 
       {/* Location */}
       {tab === 'cars' && (
@@ -789,188 +774,7 @@ function TwoChoice<K extends string>({ value, onChange, items }: { value: K; onC
   return <Segmented<K> value={value} onChange={onChange} items={items.map(([id, label]) => ({ id, label }))} />;
 }
 
-function ImmoPane({ onMsg, onInspect, onCount }: { onMsg: (m: string) => void; onInspect: (name: string) => void; onCount: (n: number) => void }) {
-  const [gallery, setGallery] = useState<{ id: string; name: string } | null>(null);
-  const [items, setItems] = useState<SiteProperty[]>([]);
-  const [loading, setLoad] = useState(true);
-  const [show, setShow] = useState(false);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [f, setF] = useState({ title: '', transaction: 'location', city: 'Oran', district: '', address: '', price: '', per: 'mois', currency: 'DZD', type: 'appartement', rooms: '' });
-
-  const load = async () => { setLoad(true); try { const r = await business.fetchProperties(); setItems(r.properties ?? []); onCount((r.properties ?? []).length); } catch { setItems([]); } finally { setLoad(false); } };
-  useEffect(() => { void load(); }, []);
-
-  const add = async () => {
-    if (!f.title.trim() || !f.price) { onMsg('❌ Titre et prix obligatoires'); return; }
-    setBusy('add');
-    try {
-      await business.createProperty({
-        title: f.title.trim(), name: f.title.trim(), transaction: f.transaction,
-        city: f.city.trim() || 'Oran', district: f.district.trim() || null, address: f.address.trim() || null,
-        price: Number(f.price), currency: f.currency, price_type: f.transaction === 'location' ? f.per : 'total',
-        type: f.type, rooms: f.rooms ? Number(f.rooms) : null, status: 'disponible',
-      });
-      onMsg('✅ Bien ajouté au site'); setShow(false);
-      setF({ title: '', transaction: 'location', city: 'Oran', district: '', address: '', price: '', per: 'mois', currency: 'DZD', type: 'appartement', rooms: '' });
-      void load();
-    } catch { onMsg('❌ Échec de l\'ajout'); } finally { setBusy(null); }
-  };
-
-  const cycle = async (p: SiteProperty) => {
-    const order = p.transaction === 'vente' ? ['disponible', 'vendu', 'coming_soon'] : ['disponible', 'loue', 'coming_soon'];
-    const cur = (p.status || 'disponible').toLowerCase();
-    const next = order[(order.indexOf(cur) + 1) % order.length];
-    setBusy(p.id);
-    try { await business.updateProperty(p.id, { status: next }); setItems(xs => xs.map(x => x.id === p.id ? { ...x, status: next } : x)); }
-    catch { onMsg('❌ Échec de la mise à jour'); } finally { setBusy(null); }
-  };
-
-  const del = async (p: SiteProperty) => {
-    if (!confirm(`Supprimer « ${p.title || p.name} » du site ?`)) return;
-    setBusy(p.id);
-    try { await business.deleteProperty(p.id); setItems(xs => { const n = xs.filter(x => x.id !== p.id); onCount(n.length); return n; }); onMsg('🗑️ Bien supprimé'); }
-    catch { onMsg('❌ Échec'); } finally { setBusy(null); }
-  };
-
-  return (
-    <PaneShell>
-      <Btn variant={show ? 'ghost' : 'primary'} onClick={() => setShow(s => !s)} style={{ width: '100%' }}>{show ? 'Fermer' : '＋ Ajouter un bien'}</Btn>
-      {show && (
-        <div style={{ background: `linear-gradient(180deg, ${T.surface2}, ${T.surface})`, border: `1px solid ${T.lineStrong}`, borderRadius: 20, padding: 16 }}>
-          <div style={{ marginBottom: 12 }}><TwoChoice value={f.transaction as 'location' | 'vente'} onChange={(t) => setF(s => ({ ...s, transaction: t }))} items={[['location', 'À louer'], ['vente', 'À vendre']]} /></div>
-          <Field label="Titre de l'annonce"><input value={f.title} onChange={e => setF(s => ({ ...s, title: e.target.value }))} placeholder="ex. F3 meublé Akid Lotfi" style={inputStyle} /></Field>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-            <Field label="Ville"><input value={f.city} onChange={e => setF(s => ({ ...s, city: e.target.value }))} style={inputStyle} /></Field>
-            <Field label="Quartier"><input value={f.district} onChange={e => setF(s => ({ ...s, district: e.target.value }))} placeholder="ex. Hay Badr" style={inputStyle} /></Field>
-          </div>
-          <Field label="Adresse précise" hint="Sert à placer le bien sur Google Maps."><input value={f.address} onChange={e => setF(s => ({ ...s, address: e.target.value }))} style={inputStyle} /></Field>
-          {f.transaction === 'location' && <Segmented items={[{ id: 'mois', label: 'Par mois' }, { id: 'jour', label: 'Par jour' }]} value={f.per} onChange={per => setF(s => ({ ...s, per }))} />}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 96px', gap: 8 }}>
-            <Field label={f.transaction === 'location' ? (f.per === 'jour' ? 'Prix par jour' : 'Loyer par mois') : 'Prix de vente'}><input value={f.price} onChange={e => setF(s => ({ ...s, price: e.target.value }))} type="number" inputMode="decimal" style={inputStyle} /></Field>
-            <Field label="Devise"><select value={f.currency} onChange={e => setF(s => ({ ...s, currency: e.target.value }))} style={inputStyle}><option>DZD</option><option>EUR</option></select></Field>
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 96px', gap: 8 }}>
-            <Field label="Type"><select value={f.type} onChange={e => setF(s => ({ ...s, type: e.target.value }))} style={{ ...inputStyle, textTransform: 'capitalize' }}>
-              {['appartement', 'villa', 'maison', 'studio', 'local', 'terrain'].map(o => <option key={o}>{o}</option>)}
-            </select></Field>
-            <Field label="Pièces"><input value={f.rooms} onChange={e => setF(s => ({ ...s, rooms: e.target.value }))} type="number" inputMode="numeric" style={inputStyle} /></Field>
-          </div>
-          <Btn variant="primary" onClick={() => void add()} disabled={busy === 'add'} style={{ width: '100%' }}>{busy === 'add' ? 'Publication…' : 'Publier sur le site'}</Btn>
-        </div>
-      )}
-      {loading ? <SkeletonCards count={3} height={120} /> : items.length === 0 ? (
-        !show && <Empty icon="🏠" title="Aucun bien publié" text="Ajoute ton premier appartement, villa ou local : il apparaîtra tout de suite sur le site." />
-      ) : items.map(p => {
-        const st = IMMO_ST[(p.status || 'disponible').toLowerCase()] ?? { label: p.status || '—', col: T.muted };
-        const cur = p.currency === 'DZD' ? 'DA' : (p.currency || '€');
-        const t = ((p as SiteProperty & { type?: string }).type ?? '').toLowerCase();
-        return (
-          <div key={p.id} style={{ borderRadius: 20, border: `1px solid ${T.line}`, background: `linear-gradient(180deg, ${T.surface2}, ${T.surface})`, padding: 14 }}>
-            <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-              <div style={{ width: 48, height: 48, borderRadius: 14, background: tone(st.col, 0.12), border: `1px solid ${tone(st.col, 0.3)}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, flexShrink: 0 }}>{IMMO_ICON[t] ?? '🏠'}</div>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 16, fontWeight: 700, color: T.text, lineHeight: 1.25 }}>{p.title || p.name}</div>
-                <div style={{ fontSize: 13, color: T.muted, marginTop: 3 }}>{p.transaction === 'vente' ? 'À vendre' : 'À louer'} · {[p.district, p.city].filter(Boolean).join(', ')}{p.rooms ? ` · ${p.rooms} pièces` : ''}</div>
-              </div>
-              <Badge color={st.col}>{st.label}</Badge>
-            </div>
-            <div style={{ fontSize: 20, fontWeight: 800, color: T.text, margin: '12px 0' }}>{p.price != null ? `${Number(p.price).toLocaleString('fr-FR')} ${cur}` : '—'}<span style={{ fontSize: 12.5, color: T.faint, fontWeight: 600 }}>{p.transaction === 'vente' ? '' : ' / mois'}</span></div>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <ActionBtn icon="🔄" label="Statut" color={T.warn} busy={busy === p.id} onClick={() => void cycle(p)} />
-              <ActionBtn icon="🖼️" label="Photos" color={T.ok} onClick={() => setGallery({ id: p.id, name: p.title || p.name || 'Bien' })} />
-              <ActionBtn icon="📷" label="État des lieux" color={T.accent} onClick={() => onInspect(p.title || p.name || 'Bien')} />
-              <ActionBtn icon="🗑️" label="Supprimer" color={T.bad} onClick={() => void del(p)} />
-            </div>
-          </div>
-        );
-      })}
-      {gallery && <PhotoGallery kind="property" id={gallery.id} name={gallery.name} onClose={() => setGallery(null)} onChanged={() => void load()} />}
-    </PaneShell>
-  );
-}
-
-// ── VENTE PANE ───────────────────────────────────────────────────────────────
-const VENTE_ST: Record<string, { label: string; col: string }> = {
-  disponible: { label: 'À vendre', col: T.ok }, reserve: { label: 'Réservée', col: T.warn }, vendu: { label: 'Vendue', col: T.violet },
-};
-
-function VentePane({ onMsg, onCount }: { onMsg: (m: string) => void; onCount: (n: number) => void }) {
-  const [items, setItems] = useState<SaleVehicle[]>([]);
-  const [loading, setLoad] = useState(true);
-  const [show, setShow] = useState(false);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [f, setF] = useState({ brand: '', model: '', year: '', price: '', currency: 'DZD', mileage: '' });
-
-  const load = async () => { setLoad(true); try { const r = await business.fetchVehiclesForSale(); setItems(r.vehicles ?? []); onCount((r.vehicles ?? []).length); } catch { setItems([]); } finally { setLoad(false); } };
-  useEffect(() => { void load(); }, []);
-
-  const add = async () => {
-    if (!f.brand.trim() || !f.model.trim() || !f.price) { onMsg('❌ Marque, modèle et prix obligatoires'); return; }
-    setBusy('add');
-    try {
-      await business.addVehicleForSale({ brand: f.brand.trim(), model: f.model.trim(), year: f.year ? Number(f.year) : null, price: Number(f.price), currency: f.currency, mileage: f.mileage ? Number(f.mileage) : null, status: 'disponible' });
-      onMsg('✅ Voiture ajoutée au site'); setShow(false);
-      setF({ brand: '', model: '', year: '', price: '', currency: 'DZD', mileage: '' });
-      void load();
-    } catch { onMsg('❌ Échec de l\'ajout'); } finally { setBusy(null); }
-  };
-
-  const cycle = async (v: SaleVehicle) => {
-    const order = ['disponible', 'reserve', 'vendu'];
-    const next = order[(order.indexOf((v.status || 'disponible').toLowerCase()) + 1) % order.length];
-    setBusy(v.id);
-    try { await business.updateVehicleSale(v.id, { status: next }); setItems(xs => xs.map(x => x.id === v.id ? { ...x, status: next } : x)); }
-    catch { onMsg('❌ Échec de la mise à jour'); } finally { setBusy(null); }
-  };
-
-  const [gallery, setGallery] = useState<{ id: string; name: string } | null>(null);
-
-  return (
-    <PaneShell>
-      <Btn variant={show ? 'ghost' : 'primary'} onClick={() => setShow(s => !s)} style={{ width: '100%' }}>{show ? 'Fermer' : '＋ Ajouter une voiture à vendre'}</Btn>
-      {show && (
-        <div style={{ background: `linear-gradient(180deg, ${T.surface2}, ${T.surface})`, border: `1px solid ${T.lineStrong}`, borderRadius: 20, padding: 16 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-            <Field label="Marque"><input value={f.brand} onChange={e => setF(s => ({ ...s, brand: e.target.value }))} placeholder="ex. Renault" style={inputStyle} /></Field>
-            <Field label="Modèle"><input value={f.model} onChange={e => setF(s => ({ ...s, model: e.target.value }))} placeholder="ex. Clio 5" style={inputStyle} /></Field>
-            <Field label="Année"><input value={f.year} onChange={e => setF(s => ({ ...s, year: e.target.value }))} type="number" inputMode="numeric" style={inputStyle} /></Field>
-            <Field label="Kilométrage"><input value={f.mileage} onChange={e => setF(s => ({ ...s, mileage: e.target.value }))} type="number" inputMode="numeric" style={inputStyle} /></Field>
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 96px', gap: 8 }}>
-            <Field label="Prix de vente"><input value={f.price} onChange={e => setF(s => ({ ...s, price: e.target.value }))} type="number" inputMode="decimal" style={inputStyle} /></Field>
-            <Field label="Devise"><select value={f.currency} onChange={e => setF(s => ({ ...s, currency: e.target.value }))} style={inputStyle}><option>DZD</option><option>EUR</option></select></Field>
-          </div>
-          <Btn variant="primary" onClick={() => void add()} disabled={busy === 'add'} style={{ width: '100%' }}>{busy === 'add' ? 'Publication…' : 'Publier sur le site'}</Btn>
-        </div>
-      )}
-      {loading ? <SkeletonCards count={3} height={120} /> : items.length === 0 ? (
-        !show && <Empty icon="🏷️" title="Aucune voiture à vendre" text="Ajoute une voiture : elle apparaît tout de suite dans « Vente auto » sur le site." />
-      ) : items.map(v => {
-        const st = VENTE_ST[(v.status || 'disponible').toLowerCase()] ?? { label: v.status || '—', col: T.muted };
-        const cur = v.currency === 'DZD' ? 'DA' : (v.currency || '€');
-        return (
-          <div key={v.id} style={{ borderRadius: 20, border: `1px solid ${T.line}`, background: `linear-gradient(180deg, ${T.surface2}, ${T.surface})`, padding: 14 }}>
-            <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-              <div style={{ width: 48, height: 48, borderRadius: 14, background: tone(st.col, 0.12), border: `1px solid ${tone(st.col, 0.3)}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, flexShrink: 0 }}>🚗</div>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 16, fontWeight: 700, color: T.text }}>{v.brand} {v.model}</div>
-                <div style={{ fontSize: 13, color: T.muted, marginTop: 3 }}>{[v.year, v.mileage ? `${Number(v.mileage).toLocaleString('fr-FR')} km` : null].filter(Boolean).join(' · ') || '—'}</div>
-              </div>
-              <Badge color={st.col}>{st.label}</Badge>
-            </div>
-            <div style={{ fontSize: 20, fontWeight: 800, color: T.text, margin: '12px 0' }}>{v.price != null ? `${Number(v.price).toLocaleString('fr-FR')} ${cur}` : '—'}</div>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <ActionBtn icon="🔄" label="Statut" color={T.warn} busy={busy === v.id} onClick={() => void cycle(v)} />
-              <ActionBtn icon="🖼️" label="Photos" color={T.accent} onClick={() => setGallery({ id: v.id, name: `${v.brand} ${v.model}` })} />
-            </div>
-          </div>
-        );
-      })}
-
-      {gallery && <PhotoGallery kind="sale" id={gallery.id} name={gallery.name} onClose={() => setGallery(null)} onChanged={() => void load()} />}
-    </PaneShell>
-  );
-}
+// 29/11 : ImmoPane / VentePane retirés — pages IMMOBILIER (ImmoProScreen) et VENTE AUTO (VenteAutoScreen)
 
 const btnLabel: CSSProperties = { display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 48, borderRadius: 13, border: `1px dashed ${tone(T.accent, 0.5)}`, background: tone(T.accent, 0.08), color: T.accent, fontSize: 15, fontWeight: 700, fontFamily: T.font };
 

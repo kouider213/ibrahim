@@ -42,20 +42,29 @@ const HOWTO = [
   '➕ Appuie sur + pour publier un bien (location ou vente) directement sur le site.',
   '🖼️ Ajoute plusieurs photos — la 1ʳᵉ est la photo principale.',
   '📍 Tape l\'adresse → choisis la suggestion exacte → une carte s\'affiche sur l\'annonce.',
-  '🔄 « Statut » bascule disponible / loué / vendu. le bouton photo fait l\'état des lieux (IA).',
+  '✅ « Loué / Vendu » note le bénéfice (prix client − prix proprio) dans ton argent, partagé 50/50 avec Karim sauf avec Houari. ✏️ Modifier change tout, 💬 Partager l\'envoie sur WhatsApp.',
 ];
 
 interface AddForm {
   title: string; transaction: 'location' | 'vente'; type: string;
   price: string; per: 'mois' | 'jour'; currency: string; city: string; district: string; address: string;
   surface: string; rooms: string; bedrooms: string; bathrooms: string; floor: string;
-  description: string;
+  description: string; cost: string; solo: boolean;
 }
 const EMPTY: AddForm = {
   title: '', transaction: 'location', type: 'appartement', price: '', per: 'mois', currency: 'DZD',
   city: 'Oran', district: '', address: '', surface: '', rooms: '', bedrooms: '', bathrooms: '', floor: '',
-  description: '',
+  description: '', cost: '', solo: false,
 };
+const SITE_IMMO = 'https://fikconciergerie.com/immo';
+const toForm = (p: SiteProperty): AddForm => ({
+  title: p.title || p.name || '', transaction: p.transaction === 'vente' ? 'vente' : 'location', type: p.type || 'appartement',
+  price: p.price != null ? String(p.price) : '', per: p.price_type === 'jour' ? 'jour' : 'mois', currency: p.currency || 'DZD',
+  city: p.city || 'Oran', district: p.district || '', address: p.address || '', surface: p.surface != null ? String(p.surface) : '',
+  rooms: p.rooms != null ? String(p.rooms) : '', bedrooms: p.bedrooms != null ? String(p.bedrooms) : '', bathrooms: p.bathrooms != null ? String(p.bathrooms) : '',
+  floor: p.floor != null ? String(p.floor) : '', description: p.description || '', cost: p.cost != null ? String(p.cost) : '', solo: !!p.solo,
+});
+const nOrNull = (v: string) => (v.trim() === '' ? null : Number(v.replace(',', '.')));
 
 function fileToDataUrl(file: File): Promise<string> {
   return new Promise((res, rej) => {
@@ -69,7 +78,11 @@ function fileToDataUrl(file: File): Promise<string> {
 const propTitle = (p: SiteProperty) => p.title || p.name || 'Sans titre';
 const statusKey = (p: SiteProperty) => (p.status || 'disponible').toLowerCase();
 
-export default function ImmoProScreen() {
+export default function ImmoProScreen({ actor = 'kouider' }: { actor?: string }) {
+  const isKarim = actor === 'karim';
+  const [editId, setEditId] = useState<string | null>(null);
+  const [q, setQ] = useState('');
+  const [deal, setDeal] = useState<{ p: SiteProperty; client: string; owner: string; solo: boolean } | null>(null);
   const [items, setItems]   = useState<SiteProperty[]>([]);
   const [loading, setLoad]  = useState(true);
   const [filter, setFilter] = useState<Filter>('tous');
@@ -94,7 +107,9 @@ export default function ImmoProScreen() {
   };
   useEffect(() => { void load(); }, []);
 
-  const filtered = items.filter(p => filter === 'tous' || (p.transaction || 'location') === filter);
+  const nq = q.trim().toLowerCase();
+  const filtered = items.filter(p => (filter === 'tous' || (p.transaction || 'location') === filter)
+    && (!nq || [p.title, p.name, p.city, p.district, p.type].some(x => String(x ?? '').toLowerCase().includes(nq))));
   const stats = {
     total: items.length,
     louer: items.filter(p => (p.transaction || 'location') === 'location').length,
@@ -112,7 +127,21 @@ export default function ImmoProScreen() {
     if (!form.title.trim()) { flash('❌ Titre requis'); return; }
     setSaving(true);
     try {
-      await business.createProperty({
+      const fields = {
+        title: form.title.trim(), transaction: form.transaction, type: form.type,
+        price: form.price ? Number(form.price) : null, currency: form.currency,
+        price_type: form.transaction === 'location' ? form.per : 'total',
+        city: form.city.trim() || 'Oran', district: form.district.trim() || null, address: form.address.trim() || null,
+        surface: nOrNull(form.surface), rooms: nOrNull(form.rooms), bedrooms: nOrNull(form.bedrooms), bathrooms: nOrNull(form.bathrooms), floor: nOrNull(form.floor),
+        description: form.description.trim() || null,
+      };
+      if (editId) {
+        await business.updateProperty(editId, fields);
+        await business.setImmoCost('p', editId, { cost: nOrNull(form.cost), solo: form.solo });
+        flash('✅ Bien modifié (site à jour)'); setShow(false); setEditId(null); setForm(EMPTY); void load();
+        return;
+      }
+      const created = await business.createProperty({
         title: form.title.trim(), name: form.title.trim(), transaction: form.transaction,
         type: form.type, status: 'disponible',
         price: form.price ? Number(form.price) : null, currency: form.currency,
@@ -124,16 +153,31 @@ export default function ImmoProScreen() {
         description: form.description.trim() || null,
         photos,
       });
+      if (created.property?.id && (form.cost || form.solo)) await business.setImmoCost('p', created.property.id, { cost: nOrNull(form.cost), solo: form.solo });
       flash('✅ Bien ajouté au site'); setShow(false); setForm(EMPTY); setPhotos([]); void load();
     } catch { flash('❌ Échec ajout'); } finally { setSaving(false); }
   };
 
-  const cycleStatus = async (p: SiteProperty) => {
-    const order = p.transaction === 'vente' ? ['disponible', 'vendu', 'coming_soon'] : ['disponible', 'loue', 'coming_soon'];
-    const next = order[(order.indexOf(statusKey(p)) + 1) % order.length];
+
+  const setFree = async (p: SiteProperty) => {
     setBusy(p.id);
-    try { await business.updateProperty(p.id, { status: next }); setItems(xs => xs.map(x => x.id === p.id ? { ...x, status: next } : x)); }
+    try { await business.updateProperty(p.id, { status: 'disponible' }); setItems(xs => xs.map(x => x.id === p.id ? { ...x, status: 'disponible' } : x)); flash('✅ De nouveau disponible'); }
     catch { flash('❌ Échec MAJ'); } finally { setBusy(null); }
+  };
+  const confirmDeal = async () => {
+    if (!deal) return;
+    const client = nOrNull(deal.client), owner = nOrNull(deal.owner) ?? 0;
+    if (client == null || client <= 0 || owner > client) { flash('❌ Prix client (≥ prix proprio) en €'); return; }
+    setBusy('deal');
+    try {
+      const r = await business.propertyDeal(deal.p.id, { client, owner, solo: deal.solo, status: deal.p.transaction === 'vente' ? 'vendu' : 'loue' });
+      flash(`✅ ${r.message}`); setDeal(null); void load();
+    } catch { flash('❌ Échec'); } finally { setBusy(null); }
+  };
+  const share = (p: SiteProperty) => {
+    const c = p.currency === 'DZD' ? 'DA' : (p.currency || '€');
+    const txt = `🏠 ${propTitle(p)}\n📍 ${[p.district, p.city].filter(Boolean).join(', ') || 'Oran'}${p.rooms ? ` · ${p.rooms} pièces` : ''}${p.surface ? ` · ${p.surface} m²` : ''}\n💰 ${p.price != null ? `${Number(p.price).toLocaleString('fr-FR')} ${c}${p.transaction === 'vente' ? '' : p.price_type === 'jour' ? ' / jour' : ' / mois'}` : 'Prix sur demande'}\nPhotos : ${SITE_IMMO}\nFIK Conciergerie`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank');
   };
 
   const del = async (p: SiteProperty) => {
@@ -166,7 +210,11 @@ export default function ImmoProScreen() {
         <div style={{ flex: 1 }}>
           <Segmented<'tous' | 'location' | 'vente'> value={filter} onChange={setFilter} items={[{ id: 'tous', label: 'Tous' }, { id: 'location', label: 'À louer' }, { id: 'vente', label: 'À vendre' }]} />
         </div>
-        <button onClick={() => setShow(true)} aria-label="Ajouter un bien" style={{ ...btnStyle('primary'), width: 48, height: 48, padding: 0, fontSize: 24 }}>＋</button>
+        <button onClick={() => { setEditId(null); setForm(EMPTY); setShow(true); }} aria-label="Ajouter un bien" style={{ ...btnStyle('primary'), width: 48, height: 48, padding: 0, fontSize: 24 }}>＋</button>
+      </div>
+
+      <div style={{ padding: '0 18px 12px' }}>
+        <input value={q} onChange={e => setQ(e.target.value)} placeholder="🔍 Chercher (titre, quartier, type…)" style={inp} />
       </div>
 
       {/* Liste */}
@@ -190,6 +238,7 @@ export default function ImmoProScreen() {
                   <div style={{ fontSize: 15, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{propTitle(p)}</div>
                   <div style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>{loc || '—'}{p.rooms ? ` · ${p.rooms} pièces` : ''}</div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 7 }}>
+                    {!isKarim && p.solo && <span style={{ fontSize: 12, color: '#b86e00', fontWeight: 700 }}>👤 Houari</span>}
                     <span style={{ fontSize: 15, fontWeight: 800, color: C.goldSoft }}>{p.price != null ? `${Number(p.price).toLocaleString('fr-FR')} ${cur}` : '—'}<span style={{ fontSize: 13.5, color: C.muted, fontWeight: 500 }}>{isVente ? '' : p.price_type === 'jour' ? '/jour' : '/mois'}</span></span>
                   </div>
                 </div>
@@ -198,8 +247,17 @@ export default function ImmoProScreen() {
                   <span style={{ fontSize: 13, color: isVente ? C.blue : C.gold }}>{isVente ? 'Vente' : 'Location'}</span>
                 </div>
               </div>
-              <div style={{ display: 'flex', gap: 1, borderTop: `1px solid ${C.border}` }}>
-                <ActBtn label="Statut" onClick={() => void cycleStatus(p)} disabled={busy === p.id} />
+              {(p.profit != null || p.cost != null) && (
+                <div style={{ padding: '0 12px 10px', fontSize: 12.5, color: C.green, fontWeight: 600 }}>
+                  {p.profit != null && statusKey(p) !== 'disponible' ? `Bénéfice noté : ${p.profit} €` : p.cost != null ? `Prix proprio : ${Number(p.cost).toLocaleString('fr-FR')} ${cur}${p.price != null ? ` · marge ${Number(p.price - p.cost).toLocaleString('fr-FR')} ${cur}` : ''}` : ''}
+                </div>
+              )}
+              <div style={{ display: 'flex', gap: 1, borderTop: `1px solid ${C.border}`, flexWrap: 'wrap' }}>
+                {statusKey(p) === 'disponible'
+                  ? <ActBtn label={isVente ? '✅ Vendu' : '✅ Loué'} onClick={() => setDeal({ p, client: '', owner: '', solo: !!p.solo })} disabled={busy === p.id} />
+                  : <ActBtn label="↩️ Libre" onClick={() => void setFree(p)} disabled={busy === p.id} />}
+                <ActBtn label="✏️ Modifier" onClick={() => { setEditId(p.id); setForm(toForm(p)); setPhotos([]); setShow(true); }} />
+                <ActBtn label="💬 Partager" onClick={() => share(p)} />
                 <ActBtn label="📷 Photos" onClick={() => openManager(p)} disabled={busy === p.id} accent />
                 <ActBtn label="État lieux" onClick={() => setInspect(propTitle(p))} />
                 <ActBtn label={confirmDel === p.id ? 'Confirmer ?' : 'Suppr.'} onClick={() => { if (confirmDel === p.id) { void del(p); setConfirmDel(null); } else { setConfirmDel(p.id); setTimeout(() => setConfirmDel(c => c === p.id ? null : c), 3000); } }} disabled={busy === p.id} danger />
@@ -224,7 +282,7 @@ export default function ImmoProScreen() {
         <div style={{ position: 'absolute', inset: 0, zIndex: 30, background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(6px)', display: 'flex', alignItems: 'flex-end' }}>
           <div style={{ width: '100%', background: C.surface, borderRadius: '22px 22px 0 0', border: `1px solid ${C.border}`, padding: '20px 18px 26px', maxHeight: '88%', overflowY: 'auto' }}>
             <div style={{ width: 38, height: 4, borderRadius: 2, background: C.border, margin: '0 auto 16px' }} />
-            <div style={{ fontSize: 18, fontWeight: 800, marginBottom: 16 }}>Nouveau bien</div>
+            <div style={{ fontSize: 18, fontWeight: 800, marginBottom: 16 }}>{editId ? 'Modifier le bien' : 'Nouveau bien'}</div>
             <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
               {(['location', 'vente'] as const).map(t => (
                 <button key={t} onClick={() => setForm(s => ({ ...s, transaction: t }))} style={{ flex: 1, padding: '10px 0', borderRadius: 12, border: `1px solid ${form.transaction === t ? C.gold : C.border}`, background: form.transaction === t ? `color-mix(in srgb, ${C.gold} 11%, transparent)` : 'transparent', color: form.transaction === t ? C.goldSoft : C.muted, fontFamily: C.font, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>{t === 'location' ? 'À louer' : 'À vendre'}</button>
@@ -258,10 +316,16 @@ export default function ImmoProScreen() {
               <AddressInput value={form.address} onChange={v => setForm(s => ({ ...s, address: v }))} />
             </Field>
 
+            <Field label="Prix du propriétaire (privé, jamais sur le site)"><input type="number" value={form.cost} onChange={e => setForm(s => ({ ...s, cost: e.target.value }))} placeholder="ce que tu paies au proprio" style={inp} /></Field>
+            {!isKarim && (
+              <button onClick={() => setForm(s => ({ ...s, solo: !s.solo }))} style={{ width: '100%', marginBottom: 10, padding: '11px 12px', borderRadius: 12, border: `1px solid ${C.border}`, background: C.surface2, color: C.text, fontFamily: C.font, fontSize: 13.5, textAlign: 'left', cursor: 'pointer' }}>
+                {form.solo ? '👤 Avec Houari : bénéfice à toi seul' : '🤝 Affaire FIK : bénéfice 50/50 avec Karim'} <span style={{ color: C.muted, fontSize: 12 }}>(toucher pour changer)</span>
+              </button>
+            )}
             <Field label="Description"><textarea value={form.description} onChange={e => setForm(s => ({ ...s, description: e.target.value }))} placeholder="Détails du bien…" rows={3} style={{ ...inp, resize: 'vertical' }} /></Field>
 
-            {/* Photos */}
-            <Field label={`Photos (${photos.length})`}>
+            {/* Photos (à l'ajout ; ensuite : bouton Photos de la carte) */}
+            {!editId && <Field label={`Photos (${photos.length})`}>
               {photos.length > 0 && (
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
                   {photos.map((u, i) => (
@@ -275,12 +339,28 @@ export default function ImmoProScreen() {
               )}
               <input ref={fileRef} type="file" accept="image/*" multiple style={{ display: 'none' }} onChange={e => { const arr = Array.from(e.target.files ?? []); e.target.value = ''; void addFiles(arr); }} />
               <button onClick={() => fileRef.current?.click()} style={{ width: '100%', padding: '10px 0', borderRadius: 11, border: `1px dashed color-mix(in srgb, ${C.gold} 33%, transparent)`, background: `color-mix(in srgb, ${C.gold} 6%, transparent)`, color: C.goldSoft, fontFamily: C.font, fontSize: 12.5, fontWeight: 600, cursor: 'pointer' }}><Ico e="🖼️" />Ajouter des photos</button>
-            </Field>
+            </Field>}
 
             <div style={{ display: 'flex', gap: 10, marginTop: 8 }}>
-              <button onClick={() => { setShow(false); setForm(EMPTY); setPhotos([]); }} style={{ flex: 1, padding: 13, borderRadius: 13, border: `1px solid ${C.border}`, background: 'transparent', color: C.muted, fontFamily: C.font, fontSize: 14, cursor: 'pointer' }}>Annuler</button>
-              <button onClick={() => void add()} disabled={saving || !form.title.trim()} style={{ flex: 2, padding: 13, borderRadius: 13, border: 'none', background: `linear-gradient(135deg, ${C.gold}, ${C.goldSoft})`, color: 'var(--dz-text)', fontFamily: C.font, fontSize: 14, fontWeight: 700, cursor: 'pointer', opacity: saving || !form.title.trim() ? 0.5 : 1 }}>{saving ? 'Publication…' : 'Publier sur le site'}</button>
+              <button onClick={() => { setShow(false); setEditId(null); setForm(EMPTY); setPhotos([]); }} style={{ flex: 1, padding: 13, borderRadius: 13, border: `1px solid ${C.border}`, background: 'transparent', color: C.muted, fontFamily: C.font, fontSize: 14, cursor: 'pointer' }}>Annuler</button>
+              <button onClick={() => void add()} disabled={saving || !form.title.trim()} style={{ flex: 2, padding: 13, borderRadius: 13, border: 'none', background: `linear-gradient(135deg, ${C.gold}, ${C.goldSoft})`, color: 'var(--dz-text)', fontFamily: C.font, fontSize: 14, fontWeight: 700, cursor: 'pointer', opacity: saving || !form.title.trim() ? 0.5 : 1 }}>{saving ? 'Enregistrement…' : editId ? 'Enregistrer' : 'Publier sur le site'}</button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {deal && (
+        <div style={{ position: 'absolute', inset: 0, zIndex: 35, background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(6px)', display: 'flex', alignItems: 'flex-end' }} onClick={() => setDeal(null)}>
+          <div onClick={e => e.stopPropagation()} style={{ width: '100%', background: C.surface, borderRadius: '22px 22px 0 0', border: `1px solid ${C.border}`, padding: '20px 18px 26px' }}>
+            <div style={{ fontSize: 18, fontWeight: 800, marginBottom: 4 }}>{propTitle(deal.p)} {deal.p.transaction === 'vente' ? 'vendu' : 'loué'}</div>
+            <div style={{ fontSize: 13, color: C.muted, marginBottom: 14 }}>Bénéfice = prix client − prix proprio. Il est noté tout seul dans l'argent.</div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <Field label="Prix payé par le client (€)" flex><input type="number" value={deal.client} onChange={e => setDeal(d => d && { ...d, client: e.target.value })} style={inp} /></Field>
+              <Field label="Prix proprio (€)" flex><input type="number" value={deal.owner} onChange={e => setDeal(d => d && { ...d, owner: e.target.value })} style={inp} /></Field>
+            </div>
+            {nOrNull(deal.client) != null && <div style={{ fontSize: 14, fontWeight: 700, color: C.green, margin: '4px 0 10px' }}>Bénéfice : {Math.round(((nOrNull(deal.client) ?? 0) - (nOrNull(deal.owner) ?? 0)) * 100) / 100} €{!deal.solo && !isKarim ? ' (moitié pour Karim)' : ''}</div>}
+            {!isKarim && <div style={{ marginBottom: 12 }}><Segmented<'fik' | 'solo'> value={deal.solo ? 'solo' : 'fik'} onChange={x => setDeal(d => d && { ...d, solo: x === 'solo' })} items={[{ id: 'fik', label: '🤝 50/50 Karim' }, { id: 'solo', label: '👤 Avec Houari (à moi)' }]} /></div>}
+            <button onClick={() => void confirmDeal()} disabled={busy === 'deal'} style={{ width: '100%', padding: 13, borderRadius: 13, border: 'none', background: `linear-gradient(135deg, ${C.gold}, ${C.goldSoft})`, color: '#fff', fontFamily: C.font, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>{busy === 'deal' ? '…' : 'Confirmer'}</button>
           </div>
         </div>
       )}
