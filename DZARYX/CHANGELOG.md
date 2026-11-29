@@ -1,3 +1,8 @@
+## 29/11/2026 (19) — Accès de Karim dans Réglages, bouclier anti-rebond, MA SEMAINE+ (app v346→v348)
+- Réglages › Accès de Karim (Kouider seulement) : bloquer / débloquer, « Partager l'app » (nouveau mot de passe montré une fois + lien ?u=karim), déconnecter ses appareils ; blocage = connexions en direct coupées ; Telegram à Kouider quand Karim se connecte ou essaie alors qu'il est bloqué.
+- Liberté : bouclier anti-rebond le lendemain d'un jour très bas (but = stable, passage avant le moment dur, +2 € cagnotte si tenu, s'adapte chaque dimanche) ; carte 🛡️ dans la page LIBERTÉ.
+- MA SEMAINE+ (semaine-plus.ts) : dimanche 20h50 bilan chiffré vs objectifs de la semaine d'avant + objectifs un cran mieux (calculés par le code) + actions jour par jour (IA) ; jeudi 13h30 mi-semaine ; outil ma_semaine ; dans le dossier de tous les cerveaux.
+
 ## 29/11/2026 (18) — Agenda de Karim = seulement le travail FIK (liste blanche)
 - Kouider : Karim ne doit voir que les dates FIK créées via Dzaryx (locations, remise / retour de voiture, demandes, RDV client…), jamais les moments libres, famille ou travail. isFikEvent() (team-fik.ts) : liste blanche de mots FIK + planning de vie / privé exclus ; copies Google des réservations retirées (ses locations viennent de la base, filtrées) ; événement citant une voiture cachée (Houari Douba) retiré (mentionsHiddenCar, supabase.ts). Même règle pour l'outil list_agenda_events de Karim.
 - Les requêtes de Karim attendent le chargement de la liste des voitures cachées (pas de fenêtre juste après un redémarrage).
