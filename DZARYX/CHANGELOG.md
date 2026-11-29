@@ -1,3 +1,9 @@
+## 29/11/2026 (3) — FORME : plancher 72 kg, abdos à chaque séance, pesée depuis la balance de la salle
+- Kouider : « descends, je veux être musclé » → plancher 72 kg (kv floor_kg, profil targetKg, note objectifs) ; les 75 écrits en dur suivent le kv.
+- Programme : + Crunch à la poulie haute en fin de HAUT B → abdos à chaque séance. Constat : depuis le 19/11, HAUT B et ABDOS jamais faits (HAUT A ×2, HAUT C ×2).
+- Capture de la balance de la salle : le poids affiché devient aussi la pesée du jour (23/11 perdu, dernière pesée 17/11).
+- Logs Railway des dernières 24 h : rien de cassé, seulement des cerveaux gratuits saturés.
+
 ## 29/11/2026 (2) — Revue générale : Liberté, auto-critique, cash, FORME, site
 - FORME (kv kouider:sport:program, sauvegarde hors repo) : HAUT A + Développé incliné haltères + Relevés de jambes sur banc ; HAUT C + Développé décliné + Crunch décliné ; ABDOS + Roue abdominale + Crunch inversé.
 - Site : 50 pages du sitemap/accueil + 60 images vérifiées → toutes OK, pas de Belgique, options = siège bébé seulement.
