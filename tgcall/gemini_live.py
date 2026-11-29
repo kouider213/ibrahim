@@ -58,7 +58,10 @@ NOISE_RULE = ("\n\nAPPEL TÉLÉPHONIQUE — BRUITS : un bruit, un souffle, des m
               "une QUESTION (« c'est un site qui l'a » = « c'est un site qu'il a ? », « il veut travailler avec nous » = « il veut "
               "travailler avec nous ? »). RÉPONDS-Y D'ABORD avec ce que tu sais (ou vérifie avec un outil), PUIS seulement demande "
               "ce qu'il veut faire. Ne lui propose jamais « ne pas donner suite » tant qu'il n'a pas eu sa réponse. "
-              "« Lis-la », « lis-le », « vas-y » = oui, fais ce que tu viens de proposer.")
+              "« Lis-la », « lis-le », « vas-y » = oui, fais ce que tu viens de proposer. "
+              "TON NOM : « Dzaryx » est souvent mal transcrit (« Astérix », « Zarix », « Jarik », « AstraZeneca »…) : c'est lui qui "
+              "t'appelle par ton nom, ne réponds jamais sur Astérix ou autre chose. "
+              "Après end_call, tu ne dis PLUS RIEN (jamais d'anglais, jamais un 2e au revoir).")
 
 
 def clean_heard(t: str) -> str:
@@ -83,7 +86,12 @@ MISHEARD = {'lila': 'Lis-la.', 'lilas': 'Lis-la.', 'limón': 'Lis-la.', 'limon':
             'lis-la': 'Lis-la.', 'lis la': 'Lis-la.', 'lit-la': 'Lis-la.', 'lit la': 'Lis-la.', 'visa': 'Vas-y.', 'basil': 'Vas-y.'}
 
 
+# Son nom mal transcrit (13/11 « personnage Astérix » → Dzaryx a raconté Astérix ; « Zarex », « Zarico », « Jarik », « Zarix »)
+NAME_RE = re.compile(r"\b(?:ast[ée]rix|d?zar[iy]?[ckx]s?|zar[eiy]x|zarico|jarik|dzarix|zarx|zaric|zarik|sarix|dzerix|jarix|zarex)\b", re.I)
+
+
 def fix_misheard(t: str) -> str:
+    t = NAME_RE.sub('Dzaryx', t)
     return MISHEARD.get(re.sub(r'[.!?¿¡,]', '', t).strip().lower(), t)
 
 

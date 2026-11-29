@@ -138,6 +138,9 @@ class RealtimeCall:
                  local_tools: dict[str, LocalTool] | None = None):
         self.calls, self.http, self.api = calls, http, api
         self.local_tools = local_tools or {}
+        self.hanging = False         # end_call lancé : on finit l'au revoir puis plus un mot
+        self.hanging_spoke = False
+        self.mute_rest = False
         self.responding = False           # OpenAI est en train de produire une réponse
         self.user_id, self.actor = user_id, actor
         self.ws: aiohttp.ClientWebSocketResponse | None = None
@@ -672,10 +675,22 @@ class RealtimeCall:
             ev = json.loads(msg.data)
             t = ev.get('type', '')
             if t in ('response.output_audio.delta', 'response.audio.delta'):
-                self._play(base64.b64decode(ev['delta']))
+                if not self.mute_rest:
+                    self._play(base64.b64decode(ev['delta']))
             elif t == 'response.created':
                 self.responding = True
                 self._reacted()
+                # 29/11 : après end_call Gemini enchaîne « I've ended the call. » / redit son au revoir → muet. Une seule
+                # phrase permise après le raccrochage, et seulement s'il n'avait pas encore dit au revoir depuis sa dernière phrase.
+                if self.hanging:
+                    since_user = []
+                    for l in reversed(self.lines):
+                        if l['role'] == 'user':
+                            break
+                        since_user.append(l)
+                    said_bye = any(l['role'] == 'dzaryx' for l in since_user)
+                    self.mute_rest = self.hanging_spoke or said_bye
+                    self.hanging_spoke = True
             elif t == 'response.done':
                 self.responding = False
             elif t == 'input_audio_buffer.committed':
@@ -784,6 +799,8 @@ class RealtimeCall:
         elif name in self.local_tools:
             try:
                 result, follow_up = await self.local_tools[name](args)
+                if name == 'end_call' and result.startswith('Raccroché'):
+                    self.hanging = True
             except Exception as e:
                 result = f'Échec : {e}'
         elif name == 'ask_dzaryx' and self._same_ask(args.get('request', '')) is not None:
