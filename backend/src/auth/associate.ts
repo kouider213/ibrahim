@@ -110,7 +110,7 @@ export const ASSOCIATE_TOOLS = new Set<string>([
   'list_emails', 'read_email', 'read_email_thread', 'read_email_attachment', 'draft_email', 'send_email', 'manage_emails',
   'list_agenda_events', 'create_agenda_event', 'update_agenda_event', 'delete_agenda_event',
   // Équipe : messages + journal commun avec Kouider + partage 50/50 du bénéfice
-  'equipe_fik', 'partage_fik',
+  'equipe_fik', 'partage_fik', 'partners',
   // Divers sans rien de privé
   'get_weather', 'get_weather_alerts', 'convert_currency', 'web_search', 'fetch_url', 'get_news',
 ]);

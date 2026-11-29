@@ -1,4 +1,4 @@
-import { splitApplies, splitMargin, viewerShare, soloCarIds } from './fik-split.js';
+import { splitApplies, splitMargin, viewerShare, carOwners } from './fik-split.js';
 import { supabase } from './supabase.js';
 import { VEHICLE_PRICING } from '../config/pricing.js';
 
@@ -30,6 +30,7 @@ export interface FinancialBooking {
   karim_share?:          number | null;
   split?:                boolean;
   solo?:                 boolean;            // voiture d'un partenaire « à moi seul » (Houari Douba)
+  owner_name?:           string | null;      // 29/11 (3) : propriétaire de la voiture (partenaire), pas forcément Houari
 }
 
 export interface FinancialReport {
@@ -43,6 +44,7 @@ export interface FinancialReport {
   kouiderProfit:      number;         // somme partielle — voir missingOwnerPrice. 29/11 : = part de celui qui regarde (Kouider ou Karim)
   fikMargin:          number;         // 29/11 : marge FIK entière (avant partage avec Karim)
   karimShare:         number;         // 29/11 : part de Karim (50 % des affaires créées depuis le 29/11)
+  ownersBreakdown:    Array<{ name: string; total: number }>;   // 29/11 (3) : part de chaque propriétaire (prix proprio × jours)
   encaisse:           number;
   aEncaisser:         number;
   missingOwnerPrice:  number;         // nb bookings sans owner_price_per_day
@@ -281,7 +283,8 @@ export async function getFinancialReport(year: number, month?: number): Promise<
   const pcfg = rp ? await rp.profitCfg().catch(() => null) : null;
   const manualById = new Map<string, number>();
   if (rp && pcfg) for (const b of raw) { const m = rp.manualProfitEur(pcfg, b.id); if (m != null) manualById.set(b.id, m); }
-  const soloCars = await soloCarIds();   // 29/11 : voitures de Houari Douba → bénéfice à Kouider seul
+  const owners = await carOwners();   // 29/11 : propriétaire de chaque voiture ; « à moi seul » (Houari Douba) → pas de partage Karim
+  const soloCars = new Set([...owners].filter(([, o]) => !o.share_karim).map(([id]) => id));
   const result: FinancialBooking[] = raw.map(b => {
     const carObj = Array.isArray(b.cars) ? b.cars[0] : b.cars;
     const calc   = computeBookingFinancials({
@@ -314,6 +317,7 @@ export async function getFinancialReport(year: number, month?: number): Promise<
       karim_share:          manualById.has(b.id) ? splitMargin(manualById.get(b.id)!, calc.split).karim : calc.karim_share,
       split:                calc.split,
       solo:                 !!b.car_id && soloCars.has(b.car_id),
+      owner_name:           (b.car_id && owners.get(b.car_id)?.name) || null,
       discount_applied:     calc.discount_applied,
       price_source:         calc.price_source,
       data_complete:        calc.data_complete,
@@ -346,6 +350,9 @@ export async function getFinancialReport(year: number, month?: number): Promise<
   const kouiderProfit     = r2(eur.reduce((s, b) => s + (b.kouider_profit ?? 0) * w(b), 0));
   const fikMargin         = r2(eur.reduce((s, b) => s + (b.fik_margin ?? 0) * w(b), 0));
   const karimShare        = r2(eur.reduce((s, b) => s + (b.karim_share ?? 0) * w(b), 0));
+  const byOwner = new Map<string, number>();
+  for (const b of eur) if (b.owner_total != null && b.rented_by !== 'Houari') byOwner.set(b.owner_name || 'Propriétaire', (byOwner.get(b.owner_name || 'Propriétaire') ?? 0) + b.owner_total * w(b));
+  const ownersBreakdown = [...byOwner].map(([name, total]) => ({ name, total: r2(total) })).sort((a, b) => b.total - a.total);
   const encaisse          = r2(eur.reduce((s, b) => s + b.paid_amount * w(b), 0));
   // « à encaisser » = ce que le client doit encore, en entier : une dette ne se découpe pas par mois
   const aEncaisser        = eur.reduce((s, b) => s + Math.max(0, (b.final_price ?? 0) - b.paid_amount), 0);
@@ -366,7 +373,7 @@ export async function getFinancialReport(year: number, month?: number): Promise<
   return {
     period, totalBookings: result.length,
     kouiderBookings, houariBookings,
-    grossCA, ownerTotal, houariRevenue, kouiderProfit, fikMargin, karimShare,
+    grossCA, ownerTotal, houariRevenue, kouiderProfit, fikMargin, karimShare, ownersBreakdown,
     encaisse, aEncaisser,
     missingOwnerPrice, missingClientPrice,
     bookings: result,
@@ -382,7 +389,7 @@ export function formatFinancialReport(report: FinancialReport): string {
     `Total: ${report.totalBookings} réservations (Kouider: ${report.kouiderBookings} | Houari: ${report.houariBookings})`,
     ``,
     `💰 CA BRUT (prix réels clients):   ${report.grossCA}€`,
-    `🏢 Coût Houari (prix réels):        ${report.ownerTotal}€`,
+    `🏢 Part des propriétaires (prix proprio × jours): ${report.ownerTotal}€${report.ownersBreakdown.length ? ` — ${report.ownersBreakdown.map(o => `${o.name} ${o.total}€`).join(', ')}` : ''}`,
     ...(report.karimShare > 0
       ? [`🤝 MARGE FIK (avant partage):       ${report.fikMargin}€`, `👤 Part Karim (50 % depuis le 29/11): ${report.karimShare}€`]
       : []),

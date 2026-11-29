@@ -398,7 +398,7 @@ export default function Phone() {
       case 'nexus':         return <NexusScreen />;
       case 'demarchage':    return <DemarchageScreen onOpen={(p) => setPage(p as Page)} />;
       case 'sites':         return <SitesScreen />;
-      case 'partners':      return <PartnersScreen />;
+      case 'partners':      return <PartnersScreen actor={actor} />;
       case 'paiements':     return <PaiementsScreen />;
       case 'studio':        return <StudioScreen />;
       case 'tiktok':        return <TiktokScreen />;
@@ -936,12 +936,12 @@ function NavBar({ page, onPage, actor }: { page: Page; onPage: (p: Page) => void
 // Menu « Plus » : outils rangés par thème, nom lisible + une ligne d'explication, recherche.
 const TOOL_INFO: Partial<Record<Page, { name: string; hint: string; cat: string }>> = {
   bookings:      { name: 'Locations',      hint: 'Réservations voitures', cat: 'Activité' },
-  fleet:         { name: 'Parc',           hint: 'Voitures, prix, photos', cat: 'Activité' },
-  revenue:       { name: 'CA & marge', hint: 'Encaissé, à encaisser', cat: 'Activité' },
+  fleet:         { name: 'Parc location',  hint: 'Voitures à louer, prix, photos', cat: 'Activité' },
+  revenue:       { name: 'CA & marge', hint: 'Mon bénéfice, à récupérer', cat: 'Activité' },
   clients:       { name: 'Clients',        hint: 'Fichier et historique', cat: 'Activité' },
   calendar:      { name: 'Agenda',         hint: 'Rendez-vous et locations', cat: 'Activité' },
-  immo:          { name: 'Immobilier',     hint: 'Biens à louer / vendre', cat: 'Activité' },
-  deals:         { name: 'Achat-revente',  hint: 'Voitures et biens', cat: 'Activité' },
+  immo:          { name: 'Immobilier',     hint: 'Location et vente de biens', cat: 'Activité' },
+  vente:         { name: 'Vente auto',     hint: 'Achat-revente de voitures', cat: 'Activité' },
   caisse:        { name: 'Caisse',         hint: 'Entrées et sorties', cat: 'Activité' },
   paiements:     { name: 'À payer',        hint: 'Abonnements de Dzaryx', cat: 'Activité' },
   documents:     { name: 'Documents',      hint: 'Pièces, contrats PDF', cat: 'Activité' },
@@ -953,6 +953,7 @@ const TOOL_INFO: Partial<Record<Page, { name: string; hint: string; cat: string 
   reviews:       { name: 'Avis',           hint: 'Avis du site', cat: 'Clients & ventes' },
   demarchage:    { name: 'Démarchage',     hint: 'Prospection auto', cat: 'Clients & ventes' },
   sites:         { name: 'Sites clients',  hint: 'FIK Sites', cat: 'Clients & ventes' },
+  tiktok:        { name: 'Équipe TikTok',  hint: 'Vraies stats, tendances, idées de pubs', cat: 'Marketing' },
   social:        { name: 'Réseaux sociaux', hint: 'Posts prêts', cat: 'Marketing' },
   newsletter:    { name: 'Newsletter',     hint: 'Mail aux abonnés', cat: 'Marketing' },
   blog:          { name: 'Blog',           hint: 'Articles du site', cat: 'Marketing' },
@@ -960,7 +961,7 @@ const TOOL_INFO: Partial<Record<Page, { name: string; hint: string; cat: string 
   opportunities: { name: 'Opportunités',   hint: 'Veille business', cat: 'Pilotage' },
   forecast:      { name: 'Prévisions',     hint: 'Saisons et pics', cat: 'Pilotage' },
   pricing:       { name: 'Prix conseillés', hint: 'Selon la demande', cat: 'Pilotage' },
-  partners:      { name: 'Partenaires',    hint: 'Houari et les autres', cat: 'Pilotage' },
+  partners:      { name: 'Partenaires',    hint: 'Proprios, fournisseurs, partage', cat: 'Pilotage' },
   argent:        { name: 'Mon argent',     hint: 'Snus, appart, ventes, soldes', cat: 'Perso & PC' },
   stocksnus:     { name: 'Stock snus',     hint: 'Mon stock par modèle, commandes, ruptures', cat: 'Perso & PC' },
   analyse:       { name: 'Mon analyse',    hint: 'Objectifs + 20 options « si tu fais ça »', cat: 'Perso & PC' },
@@ -975,11 +976,15 @@ const TOOL_INFO: Partial<Record<Page, { name: string; hint: string; cat: string 
   settings:      { name: 'Réglages',       hint: 'Notifications, sécurité', cat: 'Perso & PC' },
 };
 const TOOL_CATS = ['Activité', 'Clients & ventes', 'Marketing', 'Pilotage', 'Perso & PC'];
+// 29/11 : ordre dans chaque thème (Kouider : location, immobilier, vente ensemble ; Équipe TikTok en haut du marketing)
+const TOOL_ORDER: Page[] = ['bookings', 'fleet', 'immo', 'vente', 'revenue', 'clients', 'calendar', 'caisse', 'paiements', 'documents',
+  'tiktok', 'studio', 'social', 'newsletter', 'blog'];
+const toolRank = (p: Page) => { const i = TOOL_ORDER.indexOf(p); return i < 0 ? 999 : i; };
 
 // Une teinte par thème : on repère les outils d'un coup d'œil
 const CAT_COL: Record<string, string> = { 'Activité': '#3d6bff', 'Clients & ventes': '#12b76a', 'Marketing': '#ec4899', 'Pilotage': '#f59e0b', 'Perso & PC': '#8b5cf6' };
 const TOOL_ICON: Partial<Record<Page, IconName>> = {
-  bookings: 'calendar', fleet: 'car', revenue: 'coins', clients: 'users', calendar: 'calendar', immo: 'home', deals: 'repeat', caisse: 'receipt',
+  bookings: 'calendar', fleet: 'car', revenue: 'coins', clients: 'users', calendar: 'calendar', immo: 'home', deals: 'repeat', vente: 'tag', tiktok: 'chart', caisse: 'receipt',
   paiements: 'card', documents: 'file', devis: 'calc', voucher: 'ticket', reponse: 'reply', reengage: 'refresh', parrainage: 'gift', reviews: 'star',
   demarchage: 'send', sites: 'globe', social: 'smartphone', newsletter: 'megaphone', blog: 'pen', studio: 'film', opportunities: 'bulb', forecast: 'trend',
   pricing: 'tag', partners: 'handshake', search: 'search', coach: 'trophy', sport: 'dumbbell', carte: 'pin', nexus: 'monitor', camera: 'eye', globe: 'globe',
@@ -988,7 +993,7 @@ const TOOL_ICON: Partial<Record<Page, IconName>> = {
 // Couleurs d'icône propres à quelques outils (comme sur un écran d'accueil : chaque appli a sa couleur)
 const TOOL_HUE: Partial<Record<Page, [string, string]>> = {
   bookings: ['#3d6bff', '#1e40af'], fleet: ['#0ea5e9', '#1d4ed8'], revenue: ['#22c55e', '#047857'], clients: ['#6366f1', '#4338ca'], calendar: ['#ef4444', '#b91c1c'],
-  immo: ['#f97316', '#c2410c'], deals: ['#14b8a6', '#0f766e'], caisse: ['#84cc16', '#4d7c0f'], paiements: ['#64748b', '#334155'], documents: ['#94a3b8', '#475569'],
+  immo: ['#f97316', '#c2410c'], deals: ['#14b8a6', '#0f766e'], vente: ['#14b8a6', '#0f766e'], tiktok: ['#111827', '#ec4899'], caisse: ['#84cc16', '#4d7c0f'], paiements: ['#64748b', '#334155'], documents: ['#94a3b8', '#475569'],
   devis: ['#10b981', '#065f46'], voucher: ['#06b6d4', '#0e7490'], reponse: ['#22c55e', '#15803d'], reengage: ['#f59e0b', '#b45309'], parrainage: ['#ec4899', '#9d174d'],
   reviews: ['#facc15', '#ca8a04'], demarchage: ['#3b82f6', '#1e3a8a'], sites: ['#0ea5e9', '#0369a1'], social: ['#d946ef', '#86198f'], newsletter: ['#f43f5e', '#9f1239'],
   blog: ['#a855f7', '#6b21a8'], studio: ['#e11d48', '#4c0519'], opportunities: ['#fbbf24', '#b45309'], forecast: ['#22d3ee', '#0e7490'], pricing: ['#fb923c', '#c2410c'],
@@ -1050,7 +1055,7 @@ function ToolsGrid({ onOpen, actor }: { onOpen: (p: Page) => void; actor: string
         </div>
       )}
       {TOOL_CATS.map(cat => {
-        const items = shown.filter(t => info(t).cat === cat);
+        const items = shown.filter(t => info(t).cat === cat).sort((a, b) => toolRank(a.id) - toolRank(b.id));
         if (!items.length) return null;
         return (
           <div key={cat}>

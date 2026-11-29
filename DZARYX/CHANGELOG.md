@@ -1,3 +1,10 @@
+## 29/11/2026 (13) — Propriétaire = partenaire de chaque voiture, Karim et partenaires, achat-revente direct (app v341)
+- Plus de « Houari » codé en dur comme propriétaire : chaque voiture a son partenaire (partners:v1). Rapport financier, cerveau, bilan mensuel = « part des propriétaires » avec le détail par partenaire. Page CA : « Mon bénéfice, la part des propriétaires, ce qui reste à récupérer ». PARC : colonne « Proprio ».
+- BUG corrigé : le rapport hebdo / mensuel de Houari additionnait la part proprio de TOUTES les voitures → maintenant seulement ses voitures ; son app (PARC, locations) ne montre que ses voitures.
+- Karim : voit et ajoute des partenaires (toujours partagés 50/50), ne voit jamais le réglage de partage, ne peut pas retirer un partenaire ; ses ventes/locations suivent le réglage choisi par Kouider.
+- VENTE AUTO : « Noter une affaire d'achat-revente » (client cherche à 10 000 €, trouvée à 8 000 € → 2 000 €), partage au choix de Kouider. Libellés neutres « Rien que pour moi / 50/50 avec Karim ».
+- Menu : VENTE AUTO dans Activité à côté de Parc location et Immobilier ; ÉQUIPE TIKTOK en tête de Marketing (avant : rangées par erreur dans Perso & PC).
+
 ## 29/11/2026 (12) — État des lieux vidéo : de JARVIS vers le PARC (app v340)
 - L'onglet « 🎥 État lieux » de JARVIS (vidéo du tour de la voiture → dégâts) est maintenant un bouton en haut du PARC (Kouider). JARVIS garde ses onglets assistant.
 - Revue des autres pages : Revenus, Voyages, Réglages, Mon argent, FORME, Coach = un seul sujet chacune, rien à déplacer.

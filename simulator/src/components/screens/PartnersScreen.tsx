@@ -65,7 +65,8 @@ type OfferForm = { type: OfferType; title: string; description: string; owner_pr
   capacity: string; location: string; conditions: string; available: boolean; add_to_fleet: boolean; publish_site: boolean; category: string; fuel: string; transmission: string };
 const EMPTY_OFFER: OfferForm = { type: 'vehicle', title: '', description: '', owner_price: '', client_price: '', unit: 'jour', currency: 'EUR', capacity: '', location: '', conditions: '', available: true, add_to_fleet: true, publish_site: false, category: 'citadine', fuel: '', transmission: '' };
 
-export default function PartnersScreen() {
+export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }) {
+  const isKarim = actor === 'karim';   // 29/11 : Karim ajoute des partenaires (toujours partagés) mais ne voit pas le réglage de partage
   const [list, setList] = useState<Partner[] | null>(null);
   const [q, setQ] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
@@ -171,8 +172,8 @@ export default function PartnersScreen() {
           </div>
           {field('name', 'Nom *', 'Houari Douba')}
           {field('nickname', 'Surnom / comment tu l\'appelles', 'Houari le proprio, Houari bof…')}
-          <Toggle on={f.share_karim !== 'false'} onClick={() => setPForm(x => x && { ...x, f: { ...x.f, share_karim: x.f.share_karim === 'false' ? 'true' : 'false' } })}
-            text={f.share_karim !== 'false' ? '🤝 Bénéfice partagé 50/50 avec Karim' : '👤 Bénéfice à moi seul (pas de partage avec Karim)'} />
+          {!isKarim && <Toggle on={f.share_karim !== 'false'} onClick={() => setPForm(x => x && { ...x, f: { ...x.f, share_karim: x.f.share_karim === 'false' ? 'true' : 'false' } })}
+            text={f.share_karim !== 'false' ? '🤝 Bénéfice partagé 50/50 avec Karim' : '👤 Bénéfice à moi seul (pas de partage avec Karim)'} />}
           {field('role', 'Ce qu\'il fait', 'Loueur de voitures, agent immobilier, excursions…')}
           <span style={label}>Statut</span>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -301,14 +302,14 @@ export default function PartnersScreen() {
               <div style={{ fontSize: 21, fontWeight: 800 }}>{p.name} {p.rating ? <span style={{ color: C.gold, fontSize: 14 }}>{'★'.repeat(p.rating)}</span> : null}</div>
               {p.nickname && <div style={{ fontSize: 13.5, fontWeight: 600 }}>« {p.nickname} »</div>}
               <div style={{ color: C.muted, fontSize: 13 }}>{p.role || '—'} · <span style={{ color: STATUS_COL[p.status] ?? C.muted }}>{p.status}</span></div>
-              <div style={{ marginTop: 5 }}><Badge text={p.share_karim === false ? '👤 Bénéfice à toi seul' : '🤝 50/50 avec Karim'} color={p.share_karim === false ? C.gold : C.green} /></div>
+              {!isKarim && <div style={{ marginTop: 5 }}><Badge text={p.share_karim === false ? '👤 Bénéfice à toi seul' : '🤝 50/50 avec Karim'} color={p.share_karim === false ? C.gold : C.green} /></div>}
             </div>
           </div>
           <div style={{ display: 'flex', gap: 6, marginTop: 12, flexWrap: 'wrap' }}>
             {p.phone && <a href={`tel:${p.phone}`} style={{ ...btn(C.surface2, C.text), textDecoration: 'none' }}><Ico e="📞" />Appeler</a>}
             {(p.whatsapp || p.phone) && <a href={waLink(p.whatsapp || p.phone!)} target="_blank" rel="noreferrer" style={{ ...btn('#0a9a5e22', '#25D366'), textDecoration: 'none' }}>WhatsApp</a>}
             <button onClick={() => setPForm({ id: p.id, f: Object.fromEntries(Object.entries(p).filter(([, v]) => typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean').map(([k, v]) => [k, String(v)])) as PartnerForm })} style={btn(C.surface2, C.accent)}><Ico e="✏️" />Modifier</button>
-            <button onClick={() => void removePartner(p)} style={btn(C.surface2, C.red)}>🗑️</button>
+            {!isKarim && <button onClick={() => void removePartner(p)} style={btn(C.surface2, C.red)}>🗑️</button>}
           </div>
           {(infos.some(([, v]) => v) || p.notes) && (
             <div style={{ marginTop: 12, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 14, padding: 12, fontSize: 13, lineHeight: 1.55 }}>
