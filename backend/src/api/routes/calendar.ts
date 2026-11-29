@@ -152,9 +152,11 @@ router.get('/all', requireMobileAuth, async (req, res) => {
     // 29/11 : Karim (associé) → agenda FIK seulement, sans la vie privée de Kouider
     const { inAssociateContext } = await import('../../auth/associate.js');
     if (inAssociateContext()) {
-      const { isPrivate, isKouiderRoutine } = await import('../../integrations/team-fik.js');
-      res.json({ events: events.filter(e => e.source === 'fik' && !isPrivate(`${e.summary ?? ''} ${e.description ?? ''} ${e.location ?? ''}`)
-        && !isKouiderRoutine(e.summary ?? '') && !isKouiderRoutine(e.location ?? '')), actor: 'karim' });
+      const { isFikEvent } = await import('../../integrations/team-fik.js');
+      const { mentionsHiddenCar } = await import('../../integrations/supabase.js');
+      // Les copies Google des réservations sont retirées : ses locations viennent déjà de la base (filtrées pour lui)
+      res.json({ events: events.filter(e => e.source === 'fik' && isFikEvent(e) && !/booking id/i.test(e.description ?? '')
+        && !mentionsHiddenCar(`${e.summary ?? ''} ${e.description ?? ''}`)), actor: 'karim' });
       return;
     }
     res.json({ events, actor });

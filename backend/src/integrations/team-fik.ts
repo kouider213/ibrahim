@@ -22,6 +22,14 @@ export const isPrivate = (s: string) => SNUS_RE.test(s) || PRIVATE_RE.test(s);
 /** 29/11 (6) : le planning de vie que Dzaryx pose dans l'agenda FIK (salle, trajets, douche, travail en Belgique, coucher,
  *  créneaux « Libre — RDV possibles », bloc « Agence FIK — business Algérie ») + tout lieu en Belgique → jamais pour Karim. */
 const ROUTINE_RE = /(belgi|bruxelles|brussel|jette|laeken|wemmel|— travail|\btravail\b|salle de sport|\bsalle\b|trajet|retour maison|douche|petit[- ]d[ée]j|r[ée]veil|au lit|coucher|sommeil|sieste|libre — rdv|rdv possibles|agence fik — business|business alg[ée]rie|temps famille|en famille|\brepas\b)/i;
+/** 29/11 (7) Kouider : l'agenda de Karim = SEULEMENT le travail FIK (locations, remise / retour de voiture, RDV client,
+ *  demandes, livraisons, devis, visites…). Liste blanche : un événement qui ne parle pas clairement de FIK est caché. */
+const FIK_EVENT_RE = /(r[ée]servation fik|booking id|\bclient|location|lou[ée]|remise|r[ée]cup[ée]r|restitution|\bretour (de |du |v[ée]hicule|voiture)|v[ée]hicule|voiture|a[ée]roport|livraison|d[ée]part client|arriv[ée]e client|devis|contrat|caution|[ée]tat des lieux|demande|r[ée]sa\b|visite|appartement|\bappart|maison [àa] vendre|terrain|vente|achat|prospect|partenaire|fik sites|site client|signature|paiement|acompte)/i;
+export function isFikEvent(e: { summary?: string | null; description?: string | null; location?: string | null }): boolean {
+  const all = `${e.summary ?? ''} ${e.description ?? ''} ${e.location ?? ''}`;
+  if (isPrivate(all) || isKouiderRoutine(e.summary ?? '') || isKouiderRoutine(e.location ?? '')) return false;
+  return FIK_EVENT_RE.test(all);
+}
 export const isKouiderRoutine = (s: string) => ROUTINE_RE.test(s) || /^\s*(🍳|🍽️|🥜|🍲|🧠|😴|🏋️|🚿|⏰|🟢)/u.test(s);
 
 /** Outils dont le résultat est filtré pour Karim. */
@@ -39,7 +47,7 @@ export function filterForAssociate(name: string, input: Record<string, unknown>,
   }
   // Listes : on retire les lignes / blocs concernés
   const blocks = result.split(/\n(?=\s*(?:[•\-–*]|\d+[.)]|📧|📅|🗓|✉️))/);
-  const kept = blocks.filter(b => !isPrivate(b) && !(name === 'list_agenda_events' && isKouiderRoutine(b.replace(/^\s*(?:[•\-–*]|\d+[.)]|📅|🗓)\s*/u, ''))));
+  const kept = blocks.filter(b => !isPrivate(b) && !(name === 'list_agenda_events' && /\d{1,2}[:h]\d{2}|\d{4}-\d{2}-\d{2}|📅|🗓/u.test(b) && !isFikEvent({ summary: b.replace(/^\s*(?:[•\-–*]|\d+[.)]|📅|🗓)\s*/u, '') })));
   const removed = blocks.length - kept.length;
   return removed ? `${kept.join('\n')}\n(${removed} élément(s) privé(s) de Kouider masqué(s))` : result;
 }
