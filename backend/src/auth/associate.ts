@@ -108,8 +108,8 @@ export const ASSOCIATE_TOOLS = new Set<string>([
   // 29/11 (2) : mails + agenda FIK (contenu filtré : snus / vie privée de Kouider retirés, team-fik.ts)
   'list_emails', 'read_email', 'read_email_thread', 'read_email_attachment', 'draft_email', 'send_email', 'manage_emails',
   'list_agenda_events', 'create_agenda_event', 'update_agenda_event', 'delete_agenda_event',
-  // Équipe : messages + journal commun avec Kouider
-  'equipe_fik',
+  // Équipe : messages + journal commun avec Kouider + partage 50/50 du bénéfice
+  'equipe_fik', 'partage_fik',
   // Divers sans rien de privé
   'get_weather', 'get_weather_alerts', 'convert_currency', 'web_search', 'fetch_url', 'get_news',
 ]);

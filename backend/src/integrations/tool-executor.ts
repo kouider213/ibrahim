@@ -571,6 +571,7 @@ async function _dispatch(
       case 'update_prospect':           return await updateProspectTool(input);
       case 'prospect_replies':          return await prospectRepliesTool(input);
       case 'prospect_autopilot':        return await prospectAutopilotTool(input);
+      case 'partage_fik':               return sessionId?.includes('houari') ? 'Réservé à Kouider et Karim.' : await (await import('./fik-split.js')).partageFik(input);
       case 'billing':                   return await (await import('./billing.js')).billingTool(input);
       case 'equipe_tiktok':             return sessionId?.includes('houari') ? 'Réservé à Kouider.' : await (await import('../marketing/tiktok-growth.js')).teamTool(input);
       case 'video_studio':              return sessionId?.includes('houari') ? 'Le studio vidéo est réservé à Kouider.' : await (await import('../marketing/video-studio.js')).videoStudioTool(input, 'kouider');

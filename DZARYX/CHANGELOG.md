@@ -1,3 +1,9 @@
+## 29/11/2026 (9) — Bénéfice FIK partagé 50/50 avec Karim
+- Nouveau `fik-split.ts` : marge = prix client − prix proprio, partagée 50/50 pour tout ce qui est créé depuis le 29/11 (locations, reventes de voitures, appart / maison). Exclu : réservations d'avant, affaires « Houari bof », locations directes de Houari.
+- `finance.ts` : `fik_margin`, `karim_share`, `split` par réservation ; `kouider_profit` = part de celui qui regarde (Kouider ou Karim) ; rapport mensuel affiche marge FIK + part Karim.
+- Outil `partage_fik` (bilan du mois / ajouter une affaire), dispo pour Kouider et Karim.
+- Mon argent : revente voiture / appart-maison → notée aussi dans le partage (« dont X € pour Karim »).
+
 ## 29/11/2026 (8) — Karim : tout le WhatsApp/mails/agenda FIK sauf snus + infos partagées
 - Karim a tout le WhatsApp FIK (plus seulement les clients), les mails FIK et l'agenda FIK (page AGENDA, calendrier FIK seul).
 - Snus et vie privée de Kouider masqués partout pour lui (integrations/team-fik.ts : discussions/mails entiers fermés, lignes retirées des listes, envoi bloqué).
