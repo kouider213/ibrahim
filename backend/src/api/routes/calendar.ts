@@ -149,6 +149,13 @@ router.get('/all', requireMobileAuth, async (req, res) => {
       const bT = (b.start.dateTime ?? b.start.date ?? '');
       return aT.localeCompare(bT);
     });
+    // 29/11 : Karim (associé) → agenda FIK seulement, sans la vie privée de Kouider
+    const { inAssociateContext } = await import('../../auth/associate.js');
+    if (inAssociateContext()) {
+      const { isPrivate } = await import('../../integrations/team-fik.js');
+      res.json({ events: events.filter(e => e.source === 'fik' && !isPrivate(`${e.summary ?? ''} ${e.description ?? ''} ${e.location ?? ''}`)), actor: 'karim' });
+      return;
+    }
     res.json({ events, actor });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
@@ -157,6 +164,8 @@ router.get('/all', requireMobileAuth, async (req, res) => {
 
 // POST /api/calendar/add — create event in specific calendar (fik | kouider | houari)
 router.post('/add', requireMobileAuth, async (req, res) => {
+  // 29/11 : Karim n'écrit que dans l'agenda FIK
+  if ((await import('../../auth/associate.js')).inAssociateContext()) (req.body as { calendar?: string }).calendar = 'fik';
   const { calendar, title, startDateTime, endDateTime, description, allDay } = req.body as {
     calendar: 'fik' | 'kouider' | 'houari';
     title: string;

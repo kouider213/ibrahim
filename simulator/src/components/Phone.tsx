@@ -65,7 +65,7 @@ type SimState = 'locked' | 'home' | 'login' | 'app';
 type Actor = 'kouider' | 'houari' | 'karim';
 
 // 29/11 : Karim (associé FIK) ne voit QUE ces pages — tout le reste est fermé, côté app ET côté serveur
-const KARIM_PAGES: Page[] = ['voice', 'text', 'leads', 'fleet', 'revenue', 'clients', 'bookings', 'partners', 'sites', 'studio', 'devis', 'voucher', 'reponse', 'demarchage', 'reviews', 'reengage', 'parrainage', 'social', 'pricing', 'blog', 'newsletter', 'settings', 'plus'];
+const KARIM_PAGES: Page[] = ['voice', 'text', 'leads', 'fleet', 'revenue', 'clients', 'bookings', 'partners', 'sites', 'studio', 'devis', 'voucher', 'reponse', 'demarchage', 'reviews', 'reengage', 'parrainage', 'social', 'pricing', 'blog', 'newsletter', 'calendar', 'settings', 'plus'];
 
 
 const TABS: Array<{ id: Page; icon: string; label: string; kouiderOnly?: boolean; houariOnly?: boolean; group?: 'tool' }> = [

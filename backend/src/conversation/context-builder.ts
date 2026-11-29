@@ -536,7 +536,15 @@ ${financeReport.bookings.map((b: any) => `- ${b.client_name} | ${b.car_name} | $
   const generalQ = factualQuestion(userMessage)
     && !/\b(fik|voitures?|v[ée]hicules?|clients?|r[ée]sa|r[ée]serv|locations?|lou[eé]|flotte|prix|tarif|houari|prospect|site|chiffre|argent|€|euros?|dinars?|caisse|cash|business|entreprise|boite|bo[iî]te|agence|clio|fiat|duster|jumpy|berlingo|jogger|dacia|renault|peugeot|garage|contrat|facture|paiement|agenda|rdv|rendez)/i.test(userMessage);
   const biz = (x: string) => (generalQ ? '' : x);
+  // 29/11 équipe FIK : ce que Karim (associé) a fait + ses messages pour Kouider
+  let teamText = '';
+  if (actor.ownerKey === 'kouider' && !generalQ && !/bench|replay|crash/i.test(sessionId)) {
+    const tf = await import('../integrations/team-fik.js');
+    teamText = await tf.teamContextFor('kouider').catch(() => '');
+    if (teamText) void tf.markTeamMsgsRead('kouider').catch(() => {});
+  }
   const systemExtra = [
+    teamText,
     actorPersonaText,
     toleranceHint,
     urgencyText,

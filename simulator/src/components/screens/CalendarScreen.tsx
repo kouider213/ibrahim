@@ -56,7 +56,7 @@ export default function CalendarScreen() {
   const [viewDate, setViewDate]     = useState(new Date());
   const [filter, setFilter]         = useState<Filter>('all');
   const [showAdd, setShowAdd]       = useState(false);
-  const [addForm, setAddForm]       = useState({ title: '', date: '', time: '09:00', duration: '1', calendar: (actor === 'houari' ? 'houari' : 'kouider') as 'fik' | 'kouider' | 'houari', allDay: false });
+  const [addForm, setAddForm]       = useState({ title: '', date: '', time: '09:00', duration: '1', calendar: (actor === 'houari' ? 'houari' : actor === 'karim' ? 'fik' : 'kouider') as 'fik' | 'kouider' | 'houari', allDay: false });
   const [addSaving, setAddSaving]   = useState(false);
   const [toast, setToast]           = useState<string | null>(null);
 
@@ -177,7 +177,7 @@ export default function CalendarScreen() {
         }),
       });
       setShowAdd(false);
-      setAddForm({ title: '', date: '', time: '09:00', duration: '1', calendar: actor === 'houari' ? 'houari' : 'kouider', allDay: false });
+      setAddForm({ title: '', date: '', time: '09:00', duration: '1', calendar: actor === 'houari' ? 'houari' : actor === 'karim' ? 'fik' : 'kouider', allDay: false });
       showToast('✅ Événement ajouté');
       void load();
     } catch {
@@ -325,7 +325,7 @@ export default function CalendarScreen() {
         </>}>
           <Field label="Agenda">
             <Segmented<'fik' | 'kouider' | 'houari'> value={addForm.calendar} onChange={cal => setAddForm(f => ({ ...f, calendar: cal }))}
-              items={(['fik', actor === 'houari' ? 'houari' : 'kouider'] as const).map(c => ({ id: c, label: SOURCE_LABEL[c] }))} />
+              items={(actor === 'karim' ? (['fik'] as const) : (['fik', actor === 'houari' ? 'houari' : 'kouider'] as const)).map(c => ({ id: c, label: SOURCE_LABEL[c] }))} />
           </Field>
           <Field label="Titre"><input type="text" placeholder="Ex. Livraison Clio à l'aéroport" value={addForm.title} onChange={e => setAddForm(f => ({ ...f, title: e.target.value }))} style={kitInput} /></Field>
           <Field label="Date"><input type="date" value={addForm.date} onChange={e => setAddForm(f => ({ ...f, date: e.target.value }))} style={{ ...kitInput, colorScheme: 'dark' }} /></Field>

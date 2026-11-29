@@ -6,43 +6,20 @@
  */
 import { businessMentorTool } from './business-mentor.js';
 import { ASSOCIATE_TOOLS, ASSOCIATE_WA_ACTIONS, ASSOCIATE_REFUSAL, isAssociateSession, inAssociateContext, runAsAssociate } from '../auth/associate.js';
+import { filterForAssociate, associateSendBlocked, isTeamWrite, logTeamAction, equipeFik } from './team-fik.js';
 
-/** Raison du refus d'un outil pour Karim, ou null si permis. WhatsApp : discussions de CLIENTS seulement. */
+/** Raison du refus d'un outil pour Karim, ou null si permis. 29/11 (2) : tout le WhatsApp FIK, sauf snus / privé. */
 async function associateToolBlock(name: string, input: Record<string, unknown>): Promise<string | null> {
   if (!ASSOCIATE_TOOLS.has(name)) return ASSOCIATE_REFUSAL;
   if (name === 'whatsapp_web') {
     const action = String(input['action'] ?? '');
     if (!ASSOCIATE_WA_ACTIONS.has(action)) return '🔒 Cette action WhatsApp est réservée à Kouider (photos/documents envoyés sur son Telegram, connexion).';
     if (input['ma_voix']) return '🔒 La voix de Kouider est réservée à Kouider.';
-    if (action === 'unread') {
-      // Les non-lus bruts peuvent contenir ses discussions perso → on donne les DEMANDES clients WhatsApp
-      const { listWaDemandes } = await import('./wa-demandes.js');
-      const list = (await listWaDemandes().catch(() => [])).filter(d => !/sans suite|conclu|perdu/i.test(d.status)).slice(0, 15);
-      return list.length
-        ? `Demandes clients WhatsApp en cours (${list.length}) :\n${list.map(d => `• ${d.chat}${d.phone ? ` (${d.phone})` : ''} — ${d.status} : « ${d.text.slice(0, 140)} »`).join('\n')}\nPour lire une discussion : action read + chat.`
-        : 'Aucune demande client WhatsApp en cours.';
-    }
-    const chat = String(input['chat'] ?? '').trim();
-    if (['read', 'look', 'voice', 'send', 'send_voice', 'save_client', 'save_contact'].includes(action) && !(await isClientChat(chat))) {
-      return `🔒 « ${chat || '?'} » n'est pas une discussion client (demande WhatsApp ou réservation). Les autres discussions de ce WhatsApp sont privées à Kouider.`;
-    }
   }
-  return null;
+  if (name === 'read_email_attachment') input['send_to_telegram'] = false;   // le Telegram, c'est celui de Kouider
+  return associateSendBlocked(name, input);
 }
 
-/** Discussion d'un client : numéro saisi, demande WhatsApp connue, ou client d'une réservation. */
-async function isClientChat(chat: string): Promise<boolean> {
-  if (!chat) return false;
-  const digits = chat.replace(/\D/g, '');
-  if (/^\+?[\d\s().-]{8,}$/.test(chat)) return true;
-  const norm = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
-  const c = norm(chat);
-  const { listWaDemandes } = await import('./wa-demandes.js');
-  const dem = await listWaDemandes().catch(() => []);
-  if (dem.some(d => norm(d.chat) === c || (!!digits && (d.phone ?? '').replace(/\D/g, '').endsWith(digits.slice(-9))))) return true;
-  const { data } = await supabase.from('bookings').select('client_name, client_phone').limit(500);
-  return ((data ?? []) as Array<{ client_name: string | null; client_phone: string | null }>).some(b => (b.client_name && norm(b.client_name) === c));
-}
 import { goldWatchTool } from './gold.js';
 import { whatsappWebTool } from './whatsapp-web.js';
 import { kouiderDossierTool } from './kouider-dossier.js';
@@ -312,8 +289,15 @@ export async function executeTool(
   if (simulated !== null) return simulated;
   const t0     = Date.now();
   const sid    = sessionId ?? 'unknown';
-  let result   = await _dispatch(name, input, sessionId);
+  const asKarim = inAssociateContext();
+  let result   = name === 'equipe_fik' ? await equipeFik(input, asKarim ? 'karim' : 'kouider') : await _dispatch(name, input, sessionId);
   sandboxRecord(name, input, result);
+  // 29/11 équipe FIK : Karim ne voit ni snus ni vie privée ; chaque modification business est notée pour l'autre associé
+  if (asKarim) result = filterForAssociate(name, input, result);
+  if (isTeamWrite(name, input) && ASSOCIATE_TOOLS.has(name) && !isToolFailureResult(result, name) && !/bench|replay|test|crash/i.test(sid)
+      && !(/^(whatsapp_web|send_email|send_whatsapp_to_client)$/.test(name) && input['confirmed'] !== true && /relecture|confirm|envoie \?|j'envoie/i.test(result))) {
+    void logTeamAction(asKarim ? 'karim' : 'kouider', name, input, result).catch(() => {});
+  }
   const ms     = Date.now() - t0;
   // Laptop (Nexus) éteint mais PC cloud en ligne → Dzaryx propose le PC cloud au lieu de bloquer
   if ((NEXUS_TOOLS.has(name) || PC_TOOLS.has(name)) && /hors ligne|offline|not connected/i.test(result)) {
