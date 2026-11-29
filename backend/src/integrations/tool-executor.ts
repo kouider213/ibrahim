@@ -2987,7 +2987,7 @@ async function prospectAutopilotTool(input: Record<string, unknown>): Promise<st
   const { count } = await supabase.from('prospects').select('id', { count: 'exact', head: true }).not('gmail_thread_id', 'is', null);
   const mode = await getProspectMode();
   const modeTxt = mode === 'sites' ? '🌐 commerces SANS SITE WEB (proposition de démo FIK Sites)' : mode === 'both' ? '3/5 conciergerie, 2/5 commerces sans site web (FIK Sites)' : 'FIK Conciergerie (entreprises, partenaires)';
-  return dropped + `${s.enabled ? '✅ Démarchage auto ACTIF' : '⏸️ Démarchage auto EN PAUSE'} — ${s.per_day} mail(s)/jour à 10h (heure d\'Oran), ` +
+  return dropped + `${s.enabled ? '✅ Démarchage auto ACTIF' : '⏸️ Démarchage auto EN PAUSE'} — ${s.per_day} mail(s)/jour à 7h30 (heure d\'Oran), ` +
     `nouvelles sociétés uniquement. Cible : ${modeTxt}.` +
     (mode !== 'conciergerie' ? ` Villes : ${(await getSiteCities()).join(' · ')}. La démo n'est faite et envoyée QUE si le commerce répond oui au 1er mail.` : '') +
     ` ${count ?? 0} société(s) démarchée(s) au total.`;
