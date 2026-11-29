@@ -14,7 +14,7 @@ const J = 'perso:journal', CASH_LOG = 'perso:cash_log';
 /** Livre de caisse (08/11) : chaque mouvement, avec le solde après. Sert au récap et à sa courbe. */
 export type CashLog = { at: number; d: string; delta: number; cash: number; why: string; kind: 'vente' | 'commande' | 'depense' | 'retrait' | 'ajout' | 'ecart' | 'correction' };
 export const readCashLog = () => kvJson<CashLog[]>(CASH_LOG, []);
-async function logCash(e: Omit<CashLog, 'at'>): Promise<void> { const l = await readCashLog(); l.push({ at: Date.now(), ...e }); await kvPut(CASH_LOG, l.slice(-3000)); }
+export async function logCash(e: Omit<CashLog, 'at'>): Promise<void> { const l = await readCashLog(); l.push({ at: Date.now(), ...e }); await kvPut(CASH_LOG, l.slice(-3000)); }
 const eur = (n: number) => `${Math.round(n).toLocaleString('fr-FR')} €`;
 const DAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
@@ -276,7 +276,7 @@ const journal = () => kvJson<Entry[]>(J, []);
 
 export async function gainsText(from?: string, to?: string, title?: string): Promise<string> {
   const today = localNow().date;
-  const l = (await journal()).filter(e => e.t === 'vente');
+  const l = (await journal()).filter(e => e.t === 'vente' && e.cat !== 'recupere');
   const sumIn = (a: string, b: string) => l.filter(e => e.d >= a && e.d <= b).reduce((s, e) => s + e.amount, 0);
   const detail = (a: string, b: string) => { const m = new Map<string, number>(); for (const e of l.filter(x => x.d >= a && x.d <= b)) m.set(e.cat, (m.get(e.cat) ?? 0) + e.amount); return [...m].map(([k, v]) => `${k} ${eur(v)}`).join(' · '); };
   if (!l.length) return "📒 Je n'ai encore AUCUNE vente notée — je ne te donne pas de chiffre inventé. Dis-moi chaque soir « snus 150 » (ou « hier j'ai fait 300 avec le snus ») et je tiens les comptes jour par jour.";
@@ -302,7 +302,7 @@ export async function gainsText(from?: string, to?: string, title?: string): Pro
 }
 
 export async function bestDayText(): Promise<string> {
-  const l = (await journal()).filter(e => e.t === 'vente');
+  const l = (await journal()).filter(e => e.t === 'vente' && e.cat !== 'recupere');
   const byDay = new Map<string, number>();
   for (const e of l) byDay.set(e.d, (byDay.get(e.d) ?? 0) + e.amount);
   if (byDay.size < 3) return `📒 Seulement ${byDay.size} jour${byDay.size > 1 ? 's' : ''} noté${byDay.size > 1 ? 's' : ''} pour l'instant — pas assez pour dire quel jour tu gagnes le plus. Note chaque soir (« snus 150 ») : dans 2 semaines je te le dis avec de vrais chiffres.`;
@@ -376,7 +376,7 @@ export async function runMoneyCommand(c: MoneyCommand): Promise<string> {
     if (!dup) {
       l.push({ d: c.sale.date, t: 'vente', cat: c.sale.cat, amount: c.sale.amount, mode: 'cash', note: 'auto', at: Date.now() }); await kvPut(J, l);
       // 27/11 soir : la vente entre dans le cash (sauf « cash +20 » qui le fait déjà, et le FIK)
-      if (c.cashDelta === undefined && c.cash === undefined && c.sale.cat !== 'fik') await (await import('./mon-argent.js')).moveCash(c.sale.amount);
+      if (c.cashDelta === undefined && c.cash === undefined && c.sale.cat !== 'fik') await (await import('./mon-argent.js')).moveCash(c.sale.amount, 0, `vente ${c.sale.cat} (Telegram)`);
     }
     const day = l.filter(e => e.t === 'vente' && e.d === c.sale!.date).reduce((s, e) => s + e.amount, 0);
     out.push(`✅ Enregistré : ${c.sale.cat} +${eur(c.sale.amount)} le ${label(c.sale.date)}${day !== c.sale.amount ? ` (total ce jour-là ${eur(day)})` : ''}.`);

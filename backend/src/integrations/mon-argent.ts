@@ -69,7 +69,7 @@ export async function monArgentOverview() {
     kvJson<{ savings?: number; sideCash?: number; savingsAt?: string; sideCashAt?: string; salary?: number; monthlySaving?: number; side?: { order?: { pieces?: number; cost?: number; everyDays?: number } } }>('perso:finances', {}),
     fikEntries(since), departPlan(),
   ]);
-  const sales = journal.filter(e => e.t === 'vente' && e.d >= since).map(e => ({ ...e, cat: e.cat === 'fik' ? 'autre' : e.cat }));
+  const sales = journal.filter(e => e.t === 'vente' && e.d >= since && e.cat !== 'recupere')   // 29/11 : argent récupéré ≠ gain.map(e => ({ ...e, cat: e.cat === 'fik' ? 'autre' : e.cat }));
   const all = [...sales.map(s => ({ d: s.d, cat: s.cat, amount: s.amount })), ...fik.map(f => ({ d: f.d, cat: 'fik', amount: f.amount }))];
   const sum = (l: Array<{ amount: number }>) => r2(l.reduce((s, e) => s + e.amount, 0));
   const bySource = (l: typeof all) => Object.entries(l.reduce<Record<string, number>>((m, e) => { m[e.cat] = (m[e.cat] ?? 0) + e.amount; return m; }, {}))
@@ -287,7 +287,7 @@ export async function monArgentTake(amount: number, why?: string, date?: string)
   const l = await kvJson<Entry[]>(J, []);
   l.push({ d, t: 'prise', cat: 'jour', amount: r2(amount), mode: 'cash', note: 'app', at: Date.now(), ...(why ? { label: String(why).slice(0, 60) } : {}) });
   await kvPut(J, l);
-  await moveCash(-amount);
+  await moveCash(-amount, 0, `pris sur l'argent du jour${why ? ` : ${String(why).slice(0, 40)}` : ''}`);
   const m = await dayMoney(d);
   return `−${eur(amount)} pris sur l'argent du jour → il te reste ${eur(m.net)}`;
 }
@@ -301,7 +301,7 @@ export async function monArgentSetDay(target: number, date?: string): Promise<st
   const l = await kvJson<Entry[]>(J, []);
   l.push({ d, t: 'vente', cat: 'snus', amount: diff, qty: 0, mode: 'cash', note: 'correction', at: Date.now(), label: 'Correction du jour' });
   await kvPut(J, l);
-  await moveCash(diff);
+  await moveCash(diff, 0, 'correction de l\'argent du jour', 'correction');
   return `Montant du jour corrigé : ${eur(m.net)} → ${eur(target)}`;
 }
 
@@ -332,7 +332,7 @@ export async function monArgentUndo(key: string | number): Promise<boolean> {
   l.splice(hit.i, 1); await kvPut(J, l);
   // Le cash l'avait compté → on l'enlève, sauf si la ligne est plus ancienne que son dernier cash donné à la main (il l'a compté en vrai)
   const f = await kvJson<{ sideCashTs?: number }>('perso:finances', {});
-  if (hit.e.at && hit.e.at > (f.sideCashTs ?? 0) && hit.e.cat !== 'fik') await moveCash(hit.e.t === 'prise' ? hit.e.amount : -hit.e.amount);
+  if (hit.e.at && hit.e.at > (f.sideCashTs ?? 0) && hit.e.cat !== 'fik') await moveCash(hit.e.t === 'prise' ? hit.e.amount : -hit.e.amount, 0, hit.e.t === 'prise' ? 'prise annulée' : 'vente supprimée', 'correction');
   return true;
 }
 
@@ -584,15 +584,18 @@ export async function snusArrivage(pieces: number, cost: number, cash = true): P
   const l = await kvJson<Entry[]>(J, []);
   l.push({ d: localNow().date, t: 'achat', cat: 'snus', amount: r2(cost), qty: Math.round(pieces), mode: cash ? 'cash' : 'carte', note: 'app', at: Date.now() });
   await kvPut(J, l);
-  if (cash && cost > 0) await moveCash(-cost);
+  if (cash && cost > 0) await moveCash(-cost, 0, `commande snus (${Math.round(pieces)} pièces)`, 'commande');
   if (!(await kvJson<unknown>(STOCK_KEY, null))) await kvPut(STOCK_KEY, { pieces: 0, at: Date.now() - 1000 });
   return `📦 Arrivage : ${Math.round(pieces)} pièces pour ${eur(cost)}${cash ? ' (sorti du cash)' : ''}`;
 }
 
-export async function moveCash(delta: number, savingsDelta = 0): Promise<void> {
+export async function moveCash(delta: number, savingsDelta = 0, why?: string, kind?: 'vente' | 'commande' | 'depense' | 'correction' | 'none'): Promise<void> {
   const f = await kvJson<Record<string, unknown> & { sideCash?: number; savings?: number }>('perso:finances', {});
   const d = localNow().date;
-  await kvPut('perso:finances', { ...f, ...(delta ? { sideCash: Math.max(0, r2((f.sideCash ?? 0) + delta)), sideCashAt: d } : {}), ...(savingsDelta ? { savings: Math.max(0, Math.round((f.savings ?? 0) + savingsDelta)), savingsAt: d } : {}) });
+  const cash = Math.max(0, r2((f.sideCash ?? 0) + delta));
+  await kvPut('perso:finances', { ...f, ...(delta ? { sideCash: cash, sideCashAt: d } : {}), ...(savingsDelta ? { savings: Math.max(0, Math.round((f.savings ?? 0) + savingsDelta)), savingsAt: d } : {}) });
+  // 29/11 (récap faux) : les ventes / prises de l'app changeaient le cash SANS l'écrire au livre de caisse → courbe arrêtée au 27/11
+  if (delta && kind !== 'none') await (await import('./argent-direct.js')).logCash({ d, delta: r2(delta), cash, why: why ?? (delta > 0 ? 'vente (app)' : 'sortie (app)'), kind: kind ?? (delta > 0 ? 'vente' : 'depense') }).catch(() => {});
 }
 
 /** Dépense rapide (catégorie) ; payée en cash → le cash baisse. Le plan de départ l'utilise. */
@@ -602,14 +605,14 @@ export async function monArgentExpense(cat: string, amount: number, cash: boolea
   const l = await kvJson<Entry[]>(J, []);
   l.push({ d: localNow().date, t: 'depense', cat, amount: r2(amount), mode: cash ? 'cash' : 'carte', note: 'app', at: Date.now(), ...(label ? { label: String(label).slice(0, 60) } : {}) });
   await kvPut(J, l);
-  if (cash) await moveCash(-amount);
+  if (cash) await moveCash(-amount, 0, DEP_CATS.find(c => c.id === cat)!.label + (label ? ` : ${String(label).slice(0, 40)}` : ''), 'depense');
   return `−${eur(amount)} ${DEP_CATS.find(c => c.id === cat)!.label}${cash ? ' (cash)' : ''}`;
 }
 
 /** Dépôt du cash sur le compte, ou retrait du compte vers le cash (ex. carrelage de la douche payé en cash). */
 export async function monArgentTransfer(kind: 'depot' | 'retrait', amount: number, why?: string): Promise<string> {
   if (!(amount > 0)) throw new Error('Montant invalide');
-  if (kind === 'depot') await moveCash(-amount, amount); else await moveCash(amount, -amount);
+  if (kind === 'depot') await moveCash(-amount, amount, undefined, 'none'); else await moveCash(amount, -amount, undefined, 'none');   // ligne de caisse écrite juste après
   const log = await kvJson<Array<Record<string, unknown>>>('perso:cash_log', []);
   const f = await kvJson<{ sideCash?: number }>('perso:finances', {});
   log.push({ at: Date.now(), d: localNow().date, delta: kind === 'depot' ? -amount : amount, cash: f.sideCash ?? 0, why: `${kind === 'depot' ? 'déposé sur le compte' : 'retiré du compte'}${why ? ` — ${why}` : ''}`, kind: kind === 'depot' ? 'retrait' : 'ajout' });
