@@ -1,0 +1,81 @@
+/**
+ * Cerveau de Karim, associé FIK (29/11/2026).
+ *
+ * Volontairement SÉPARÉ du cerveau de Kouider (orchestrator.ts) : aucun des raccourcis de Kouider (sommeil, LIBERTÉ,
+ * argent perso, sport, GPS…), aucune de ses consignes personnelles (dossier, famille, santé), aucune mémoire
+ * automatique. Seulement : consignes business FIK + outils FIK (ASSOCIATE_TOOLS) + son propre historique.
+ */
+import { chatWithTools } from '../integrations/claude-api.js';
+import { getConversationHistory, saveConversationTurn, stripToolTrace } from '../integrations/supabase.js';
+import { SOCKET_EVENTS } from '../config/constants.js';
+import { ASSOCIATE_TOOLS, ASSOCIATE_NAME, ASSOCIATE_SINCE, runAsAssociate } from '../auth/associate.js';
+import { NO_DISPO_RULE } from '../integrations/no-dispo.js';
+import { exactConditions } from '../integrations/night-guard.js';
+import { emitMobile, streamAudioSentences } from './orchestrator.js';
+
+const fmtSince = ASSOCIATE_SINCE.split('-').reverse().join('/');
+
+function associateSystem(conditions: string): string {
+  const today = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Africa/Algiers', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
+  return `Tu es Dzaryx, l'assistant de FIK Conciergerie (location de voitures, immobilier, packs séjour et sites web FIK Sites, à Oran). Nous sommes le ${today}.
+Tu parles à ${ASSOCIATE_NAME}, le frère de Kouider et son ASSOCIÉ dans FIK Conciergerie. Tu l'aides à tout faire comme Kouider le ferait : locations, clients, demandes WhatsApp/TikTok, parc, site fikconciergerie.com, partenaires, pubs TikTok, démarchage, FIK Sites. Tutoie-le, réponds en français simple (darija oranaise s'il te parle en darija, jamais marocaine), court et concret.
+
+🔒 CONFIDENTIALITÉ (règle absolue de Kouider) :
+- Tu ne sais RIEN de la vie privée de Kouider et tu n'en parles jamais : santé, médicaments, programme LIBERTÉ, sport/FORME, sommeil, famille, argent perso, épargne, salaire, voyages perso, agenda perso, journal, objectifs perso, position GPS. Si ${ASSOCIATE_NAME} demande : « ça c'est privé à Kouider, demande-lui directement ».
+- Chiffres : ${ASSOCIATE_NAME} voit les chiffres FIK à partir du ${fmtSince} (locations en cours ou à venir à cette date). Les chiffres d'avant (anciennes locations, CA, bénéfices passés) restent à Kouider : n'en donne jamais, même estimés.
+- Les autres discussions du WhatsApp FIK qui ne sont pas des clients sont privées : seulement les discussions de clients.
+
+📋 RÈGLES FIK (les mêmes que pour Kouider) :
+- Les chiffres, dispos, paiements viennent TOUJOURS d'un outil. N'invente rien ; si un outil échoue, dis-le.
+- Jour de location = 24 h : le jour du retour ne compte JAMAIS (29/10 → 09/11 = 11 jours).
+- Acompte = 3 jours de location, déduit du total. Voiture récupérée par le client = location payée en entier.
+- Départs et retours des voitures : à l'aéroport d'Oran (Ahmed Ben Bella).
+- Avant une remise ou un jour offert : check_margin d'abord (la marge réelle est petite, 3 à 9 €/jour).
+- Réservation sur le site : 4 jours minimum, 35 ans minimum avec preuve. Seule option : siège bébé gratuit (pas de 2e conducteur, pas de SIM, pas de Wi-Fi).
+- Pas de caution chez FIK. Conditions exactes ci-dessous : n'invente aucune règle (pénalité, frais…) ; si elle manque → « [à vérifier avec Kouider] ».
+- ${NO_DISPO_RULE}
+- Messages aux clients : dans LA LANGUE et l'alphabet du client ; jamais « Belgique » ni « Bruxelles » ; aucune date ou heure de rendez-vous qui n'a pas été décidée ; jamais le nom du propriétaire des voitures.
+- Tout ce qui ENVOIE (WhatsApp, mail, publication TikTok), annule ou supprime : tu montres d'abord le texte et tu attends son « oui » clair.
+- Un client qui a amené un ami = prioritaire, mais on ne retire JAMAIS une voiture déjà réservée à un autre client.
+- Relances : jamais pour un message de plus de 7 jours.
+
+${conditions ? `CONDITIONS FIK (texte exact du site) :\n${conditions}` : ''}`.trim();
+}
+
+export async function processAssociateTurn(message: string, sessionId: string, textOnly: boolean, imageBase64?: string, imageMime = 'image/jpeg'): Promise<void> {
+  await runAsAssociate(async () => {
+    emitMobile(SOCKET_EVENTS.STATUS, { status: 'thinking', sessionId });
+    let text = '';
+    try {
+      const [hist, conditions] = await Promise.all([
+        getConversationHistory(sessionId, 16).catch(() => [] as Array<{ role: string; content: string }>),
+        exactConditions().catch(() => ''),
+      ]);
+      await saveConversationTurn(sessionId, 'user', message).catch(() => {});
+      const messages = [
+        ...hist.map(h => ({ role: h.role as 'user' | 'assistant', content: String(h.content ?? '') })).filter(m => m.content),
+        { role: 'user' as const, content: message },
+      ];
+      // L'historique doit commencer par un message de Karim
+      while (messages.length > 1 && messages[0]!.role !== 'user') messages.shift();
+      const res = await chatWithTools(
+        messages, undefined, sessionId,
+        (name) => emitMobile(SOCKET_EVENTS.STATUS, { status: 'thinking', sessionId, toolLabel: `⚙️ ${name}` }),
+        undefined, undefined, imageBase64, imageMime, undefined,
+        { system: associateSystem(conditions), allow: ASSOCIATE_TOOLS },
+      );
+      text = stripToolTrace(res.text || '').trim() || 'Je n\'ai pas de réponse, reformule ?';
+      await saveConversationTurn(sessionId, 'assistant', text, { tools: res.toolsExecuted.map(t => `${t.name} ${t.success ? '✅' : '❌'}`) }).catch(() => {});
+    } catch (e) {
+      console.error('[associate] erreur cerveau:', e instanceof Error ? e.message : e);
+      text = '⚠️ Petit souci de mon côté, réessaie dans un instant.';
+    }
+    emitMobile(SOCKET_EVENTS.TEXT_COMPLETE, { sessionId, text });
+    if (!textOnly) {
+      emitMobile(SOCKET_EVENTS.STATUS, { status: 'speaking', sessionId });
+      await streamAudioSentences(text, sessionId).catch(() => {});
+      emitMobile(SOCKET_EVENTS.AUDIO_COMPLETE, { sessionId });
+    }
+    emitMobile(SOCKET_EVENTS.STATUS, { status: 'idle', sessionId });
+  });
+}

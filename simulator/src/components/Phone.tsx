@@ -62,7 +62,10 @@ export type Page =
 const ROOT_PAGES: Page[] = ['voice', 'aujourdhui', 'text', 'leads', 'plus'];
 
 type SimState = 'locked' | 'home' | 'login' | 'app';
-type Actor = 'kouider' | 'houari';
+type Actor = 'kouider' | 'houari' | 'karim';
+
+// 29/11 : Karim (associé FIK) ne voit QUE ces pages — tout le reste est fermé, côté app ET côté serveur
+const KARIM_PAGES: Page[] = ['voice', 'text', 'leads', 'fleet', 'revenue', 'clients', 'bookings', 'partners', 'sites', 'studio', 'devis', 'voucher', 'reponse', 'demarchage', 'reviews', 'reengage', 'parrainage', 'social', 'pricing', 'blog', 'newsletter', 'settings', 'plus'];
 
 
 const TABS: Array<{ id: Page; icon: string; label: string; kouiderOnly?: boolean; houariOnly?: boolean; group?: 'tool' }> = [
@@ -192,6 +195,7 @@ export default function Phone() {
   useEffect(() => {
     if (loggedActor) {
       setSimActor(loggedActor);
+      if (loggedActor === 'karim') return;   // 29/11 associé : ni notifs de Kouider, ni sa position partagée
       void resumeWebPush(); // silencieux : re-souscrit si déjà autorisé (jamais de prompt hors gesture)
       // Détection GPS AUTO au démarrage de l'app (silencieux) : rafraîchit la position
       // si la permission est déjà accordée → le fuseau/les trajets suivent où tu es.
@@ -237,7 +241,7 @@ export default function Phone() {
   const activeCallRef = useRef(activeCall);
   activeCallRef.current = activeCall;
   const checkPendingCall = () => {
-    if (!getSavedSession() || activeCallRef.current) return;
+    if (!getSavedSession() || activeCallRef.current || getSavedSession()?.actor === 'karim') return;
     callApi.pending()
       .then(r => { if (r.call && !activeCallRef.current) setRinging({ id: r.call.id, reason: r.call.reason }); })
       .catch(() => {});
@@ -328,7 +332,8 @@ export default function Phone() {
       localStorage.setItem('dzaryx_session', JSON.stringify({ actor: who, user: loginUser.toLowerCase().trim() }));
       setLoginPass('');
       setSimState('app');
-      void resumeWebPush(); // silencieux ; le prompt se fait via le bouton Réglages (geste iOS)
+      setPage(who === 'karim' ? 'leads' : 'voice');
+      if (who !== 'karim') void resumeWebPush(); // silencieux ; le prompt se fait via le bouton Réglages (geste iOS)
     } catch (e) {
       setLoginErr(e instanceof Error ? e.message : 'Connexion impossible');
       setTimeout(() => setLoginErr(''), 3000);
@@ -355,6 +360,7 @@ export default function Phone() {
   const kouiderOnlyPages: Page[] = ['argent', 'stocksnus', 'analyse', 'voyages', 'coach', 'jarvis', 'jeux', 'fennou', 'liberte', 'documents', 'demarchage', 'sites', 'partners', 'paiements', 'studio', 'carte', 'camera', 'route'];
 
   const safePage: Page = (() => {
+    if (actor === 'karim') return KARIM_PAGES.includes(page) ? page : 'voice';
     if (actor === 'houari' && kouiderOnlyPages.includes(page)) return 'voice';
     if (actor === 'kouider' && houariOnlyPages.includes(page)) return 'voice';
     return page;
@@ -416,8 +422,8 @@ export default function Phone() {
     }
   };
 
-  const actorCol  = actor === 'houari' ? '#7a3cff' : '#2f5bff';
-  const actorInit = actor === 'houari' ? 'H' : 'K';
+  const actorCol  = actor === 'houari' ? '#7a3cff' : actor === 'karim' ? '#12b76a' : '#2f5bff';
+  const actorInit = actor === 'houari' ? 'H' : actor === 'karim' ? 'Ka' : 'K';
 
   return (
     <div style={{
@@ -721,7 +727,7 @@ function LoginScreen({
               value={user}
               onChange={e => onUser(e.target.value)}
               onKeyDown={e => { if (e.key === 'Enter') passRef.current?.focus(); }}
-              placeholder="kouider / houari"
+              placeholder="ton identifiant"
               autoComplete="username"
               autoCapitalize="none"
               style={loginInputStyle}
@@ -859,6 +865,7 @@ function StatusBar({ wsOk, page, actorCol: _actorCol, actorInit, onLogout, onBac
 const PRIMARY: Record<string, Page[]> = {
   kouider: ['aujourdhui', 'text', 'voice', 'leads'],
   houari:  ['fleet', 'text', 'voice', 'leads'],
+  karim:   ['leads', 'text', 'voice', 'bookings'],
 };
 
 const NAV_ICON: Partial<Record<Page, IconName>> = { aujourdhui: 'sun', text: 'chat', leads: 'inbox', fleet: 'car', plus: 'grid' };
@@ -1001,7 +1008,8 @@ function ToolsGrid({ onOpen, actor }: { onOpen: (p: Page) => void; actor: string
   const primary = (PRIMARY[actor] ?? PRIMARY.kouider)!;
   const visible = TABS.filter(t =>
     !primary.includes(t.id) &&
-    (!t.kouiderOnly || actor === 'kouider') &&
+    (actor !== 'karim' || KARIM_PAGES.includes(t.id)) &&
+    (!t.kouiderOnly || actor === 'kouider' || actor === 'karim') &&
     (!t.houariOnly  || actor === 'houari')
   );
   const norm = (x: string) => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');

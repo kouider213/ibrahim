@@ -79,8 +79,9 @@ export function setDeviceToken(t: string | null) {
   try { if (t) localStorage.setItem(DEVICE_TOKEN_KEY, t); else localStorage.removeItem(DEVICE_TOKEN_KEY); } catch { /* ignore */ }
 }
 
-let _actor: 'kouider' | 'houari' = 'kouider';
-export const setSimActor = (a: 'kouider' | 'houari') => { _actor = a; };
+export type SimActor = 'kouider' | 'houari' | 'karim';   // 29/11 : Karim, associé FIK (accès limité côté serveur)
+let _actor: SimActor = 'kouider';
+export const setSimActor = (a: SimActor) => { _actor = a; };
 export const getSimActor = () => _actor;
 export function getToken() { return getDeviceToken(); }
 
@@ -101,7 +102,7 @@ function signalAuthExpired() {
     .finally(() => { _checkingAuth = false; });
 }
 
-export async function loginDevice(user: string, password: string): Promise<{ token: string; actor: 'kouider' | 'houari' }> {
+export async function loginDevice(user: string, password: string): Promise<{ token: string; actor: SimActor }> {
   const label = `App ${/iPhone|iPad/.test(navigator.userAgent) ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android' : 'navigateur'} — ${new Date().toLocaleDateString('fr-BE')}`;
   let lastErr: Error | null = null;
   for (let attempt = 0; attempt < _BACKENDS.length; attempt++) {
@@ -110,7 +111,7 @@ export async function loginDevice(user: string, password: string): Promise<{ tok
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ user, password, label }),
       });
-      const data = await res.json().catch(() => ({})) as { token?: string; actor?: 'kouider' | 'houari'; error?: string };
+      const data = await res.json().catch(() => ({})) as { token?: string; actor?: SimActor; error?: string };
       if (res.ok && data.token && data.actor) return { token: data.token, actor: data.actor };
       if ([502, 503, 504].includes(res.status) && await switchIfNextAlive()) continue;
       throw new Error(data.error ?? `Erreur ${res.status}`);

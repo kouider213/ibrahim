@@ -12,7 +12,7 @@ import {
 import { OrbIcon } from '../ui/Premium.tsx';
 import { Ico } from '../ui/Icon.tsx';
 
-interface Props { onNavigateVoice: () => void; actor?: 'kouider' | 'houari'; }
+interface Props { onNavigateVoice: () => void; actor?: 'kouider' | 'houari' | 'karim'; }
 
 interface Message {
   id: string; role: 'user' | 'ai'; text: string;
@@ -21,12 +21,14 @@ interface Message {
   fresh?: boolean;  // réponse fraîche → effet "écriture" (streaming typewriter)
 }
 
-const ACTOR_GREETING: Record<'kouider' | 'houari', string> = {
+const ACTOR_GREETING: Record<'kouider' | 'houari' | 'karim', string> = {
+  karim:   'Salut Karim ! Je suis Dzaryx, l\'assistant de FIK Conciergerie. Locations, clients, demandes, site, pubs… dis-moi ce que tu veux faire.',
   kouider: 'Bonjour Kouider. Je suis Dzaryx, ton assistant personnel Fik Conciergerie. Comment puis-je t\'aider ?',
   houari:  'Labès Houari. Ana Dzaryx, mساعدك الشخصي Fik Conciergerie. Waش nقدر nعاونك ?',
 };
 
-const ACTOR_COLOR: Record<'kouider' | 'houari', string> = {
+const ACTOR_COLOR: Record<'kouider' | 'houari' | 'karim', string> = {
+  karim:   '#b86e00',
   kouider: '#b86e00',
   houari:  '#b86e00',
 };

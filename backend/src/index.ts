@@ -12,7 +12,9 @@ import { ensureTrafficColumns } from './integrations/site-traffic.js';
 import { ensureAppStoreTables } from './integrations/app-store.js';
 import { ensureExpenseColumns } from './integrations/expenses.js';
 import { SOCKET_EVENTS } from './config/constants.js';
-import { validateToken, identifyMobileActor } from './auth/tokens.js';
+import { validateToken, identifyMobileActor, extractBearerToken } from './auth/tokens.js';
+import { ASSOCIATE_ID, associateRouteAllowed, runAsAssociate, isAssociateSession } from './auth/associate.js';
+import type { Namespace } from 'socket.io';
 
 // Middleware
 import { requestLogger, errorHandler } from './api/middleware/logger.js';
@@ -161,6 +163,19 @@ app.use(cors({ origin: '*', credentials: true }));
 app.use(express.json({ limit: '20mb' }));
 app.use(cookieParser());
 app.use(requestLogger);
+
+// 29/11 associé Karim : tout est fermé par défaut, seules les routes FIK listées dans auth/associate.ts sont ouvertes,
+// et chaque requête tourne dans « son » contexte (anciens chiffres filtrés dans Supabase).
+app.use((req, res, next) => {
+  const tok = extractBearerToken(req);
+  const who = tok ? identifyMobileActor(tok) : null;
+  if (who?.id !== ASSOCIATE_ID) { next(); return; }
+  if (!associateRouteAllowed(req.originalUrl || req.url)) {
+    res.status(403).json({ error: 'Réservé à Kouider', scope: 'associate' });
+    return;
+  }
+  runAsAssociate(() => next());
+});
 
 // ── Health check (avec statut APIs) ─────────────────────────────────────
 app.get('/health', (_req, res) => {
@@ -437,7 +452,25 @@ const io = new SocketServer(server, {
 });
 
 // Mobile clients namespace (must be created before init calls)
-const mobileNs = io.of('/mobile');
+const rawMobileNs = io.of('/mobile');
+// 29/11 : les réponses du cerveau sont diffusées avec leur sessionId (l'app filtre). Karim ne doit jamais recevoir
+// celles de Kouider : ses sessions → sa salle seulement ; tout le reste → tout le monde SAUF sa salle.
+function scopedMobileNs(ns: Namespace): Namespace {
+  const room = `actor:${ASSOCIATE_ID}`;
+  return new Proxy(ns, {
+    get(target, prop) {
+      if (prop === 'emit') {
+        return (ev: string, ...args: unknown[]) => {
+          const sid = (args[0] && typeof args[0] === 'object') ? (args[0] as { sessionId?: string }).sessionId : undefined;
+          return isAssociateSession(sid) ? target.to(room).emit(ev, ...args) : target.except(room).emit(ev, ...args);
+        };
+      }
+      const v = Reflect.get(target, prop, target);
+      return typeof v === 'function' ? v.bind(target) : v;
+    },
+  });
+}
+const mobileNs = scopedMobileNs(rawMobileNs);
 
 // Initialize services with the mobile namespace so events reach mobile clients
 setBISocket(mobileNs);
@@ -465,10 +498,11 @@ mobileNs.on('connection', (socket) => {
   const actor = token ? identifyMobileActor(token) : null;
   const actorRoom = actor ? `actor:${actor.id}` : 'actor:kouider';
   void socket.join(actorRoom);
-  void socket.join('actor:all');
+  if (actor?.id !== ASSOCIATE_ID) void socket.join('actor:all');   // Karim : seulement ce qui lui est adressé
   console.log(`[Socket] Mobile client connected: ${socket.id} actor=${actor?.id ?? 'unknown'} room=${actorRoom}`);
 
   socket.on(SOCKET_EVENTS.PC_REGISTER, () => {
+    if (actor?.id === ASSOCIATE_ID) return;   // jamais le PC de Kouider pour l'associé
     registerPcAgent(socket.id);
   });
 

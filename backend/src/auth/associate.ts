@@ -1,0 +1,114 @@
+/**
+ * Karim, associé de Kouider dans FIK Conciergerie (29/11/2026).
+ *
+ * Kouider : « qu'il ait accès à tout FIK via son app Dzaryx, qu'il puisse faire la même chose que moi (site, app,
+ * partenaires…) — juste il ne doit pas voir mes anciens chiffres, LIBERTÉ et les trucs privés ».
+ *
+ * Principe : TOUT EST FERMÉ PAR DÉFAUT pour Karim, on n'ouvre que ce qui est listé ici.
+ *   - routes de l'API : liste blanche (ASSOCIATE_ROUTES) — une nouvelle page privée reste fermée sans rien faire ;
+ *   - outils du cerveau : liste blanche (ASSOCIATE_TOOLS), vérifiée dans executeTool (verrou central) ;
+ *   - anciens chiffres : pendant une requête de Karim, toute lecture/modification de `bookings` ne voit que les
+ *     locations qui finissent à partir de la date d'entrée (ASSOCIATE_SINCE) — appliqué au client Supabase lui-même
+ *     (supabase.ts), donc valable pour toutes les routes et tous les outils sans les réécrire un par un ;
+ *   - temps réel : ses appareils ne rejoignent que la salle `actor:karim` (pas `actor:all`), et les réponses du
+ *     cerveau à Kouider ne lui sont jamais diffusées (scopedMobileNs dans index.ts).
+ */
+import { AsyncLocalStorage } from 'async_hooks';
+
+export const ASSOCIATE_ID = 'karim' as const;
+export const ASSOCIATE_NAME = 'Karim';
+/** Date d'entrée de Karim : il ne voit aucune location terminée avant ce jour. */
+export const ASSOCIATE_SINCE = process.env['ASSOCIATE_SINCE'] || '2026-11-29';
+
+// ── Contexte « c'est Karim qui demande » (suit tous les await d'une requête) ────────────────────────────────
+const store = new AsyncLocalStorage<{ actor: typeof ASSOCIATE_ID }>();
+export function inAssociateContext(): boolean { return store.getStore()?.actor === ASSOCIATE_ID; }
+export function runAsAssociate<T>(fn: () => T): T { return store.run({ actor: ASSOCIATE_ID }, fn); }
+
+/** Sessions de chat de Karim (l'app crée voice_<acteur>). */
+export function isAssociateSession(sessionId?: string | null): boolean {
+  return !!sessionId && /^(voice|mobile)_karim($|_)/i.test(sessionId);
+}
+
+// ── Tables filtrées par date (anciens chiffres) ──────────────────────────────────────────────────────────────
+/** table → colonne de date : seules les lignes à partir de ASSOCIATE_SINCE sont visibles / modifiables. */
+export const ASSOCIATE_DATED_TABLES: Record<string, string> = {
+  bookings:     'end_date',     // locations en cours ou à venir au 29/11 : oui ; terminées avant : non
+  client_deals: 'created_at',   // opérations clients (immo, ventes…)
+  expenses:     'created_at',
+};
+/** Tables jamais lisibles par Karim (même si un outil autorisé y touchait par un chemin détourné). */
+export const ASSOCIATE_BLOCKED_TABLES = new Set([
+  'client_intelligence',   // totaux dépensés par client depuis toujours
+  'memory_facts', 'proactive_history', 'health_data', 'liberte', 'sport_sessions',
+]);
+
+// ── Routes de l'API ouvertes à Karim ─────────────────────────────────────────────────────────────────────────
+// Préfixe exact ; tout le reste répond 403 { scope: 'associate' } (l'app ne se déconnecte pas pour ça).
+const ASSOCIATE_ROUTES = [
+  '/api/auth/',
+  '/api/chat',
+  '/api/tts', '/api/transcribe', '/api/translate', '/api/vision', '/api/weather',
+  '/api/demandes', '/api/bookings', '/api/cars', '/api/clients', '/api/partners',
+  '/api/fik-sites', '/api/client-sites', '/api/studio', '/api/social',
+  '/api/quote', '/api/reservation-voucher', '/api/whatsapp', '/api/prospects',
+  '/api/reviews', '/api/referrals', '/api/blog', '/api/blog-generate', '/api/newsletter',
+  '/api/inspections', '/api/packs', '/api/rates',
+  '/api/finance/report', '/api/bi/revenue', '/api/bi/fleet',
+];
+// Sous-routes fermées même dans un préfixe ouvert
+const ASSOCIATE_DENIED = [
+  '/api/clients/intelligence', '/api/clients/backfill',
+  '/api/auth/devices',          // il voit ses appareils via /me seulement (la liste ne montre de toute façon que les siens)
+];
+
+export function associateRouteAllowed(path: string): boolean {
+  const p = path.split('?')[0].replace(/\/+$/, '') || '/';
+  const under = (pre: string) => p === pre.replace(/\/$/, '') || p.startsWith(pre.endsWith('/') ? pre : `${pre}/`);
+  if (ASSOCIATE_DENIED.some(under)) return false;
+  return ASSOCIATE_ROUTES.some(under);
+}
+
+// ── Outils du cerveau ouverts à Karim ────────────────────────────────────────────────────────────────────────
+export const ASSOCIATE_TOOLS = new Set<string>([
+  // Locations, paiements, contrats
+  'list_bookings', 'check_margin', 'update_booking', 'create_booking', 'cancel_booking',
+  'check_car_availability', 'get_fleet_status', 'get_payment_status', 'record_payment', 'get_unpaid_bookings',
+  'get_late_returns', 'generate_reservation_voucher', 'generate_receipt', 'generate_contract', 'create_signature_link',
+  'get_daily_report', 'plan_b', 'flash_offer', 'dispo_confirmee', 'conditions_fik', 'calculate_delivery_fee',
+  'get_upcoming_seasons', 'anti_arnaque',
+  // Clients
+  'check_client', 'add_client_note', 'rate_client', 'get_client_document', 'store_document', 'set_arrival_pattern',
+  'get_client_history',
+  // Parc
+  'get_car_photo', 'add_car', 'update_car', 'delete_car', 'set_car_papers', 'get_car_papers',
+  'update_vehicle_maintenance', 'get_vehicle_maintenance', 'record_car_km', 'save_vehicle_state_before',
+  'save_vehicle_state_after', 'get_vehicle_states', 'estimate_damage', 'apply_dynamic_pricing', 'suggest_smart_pricing',
+  // Site fikconciergerie.com
+  'site_admin', 'list_reviews', 'approve_review', 'delete_review', 'list_packs', 'create_pack', 'set_pack_status',
+  'list_properties', 'update_property_status', 'create_property', 'update_property', 'list_vehicles_for_sale',
+  'mark_vehicle_sold', 'add_vehicle_for_sale', 'update_vehicle_details', 'set_site_hero', 'update_import_status',
+  'get_site_analytics', 'record_lead', 'list_leads', 'update_lead_status', 'match_lead', 'record_client_deal',
+  'save_property_state_before', 'save_property_state_after', 'get_property_states',
+  // Partenaires
+  'partners',
+  // WhatsApp / TikTok FIK (mêmes comptes que Kouider)
+  'send_whatsapp_to_client', 'whatsapp_web', 'relances', 'chances_clients',
+  'video_studio', 'equipe_tiktok', 'watch_my_tiktok', 'publish_to_socials', 'run_tiktok_research',
+  'analyze_competitors', 'radar_concurrence', 'commercial',
+  'create_social_variants', 'generate_image', 'transform_image', 'search_images', 'add_text_overlay',
+  'analyze_image', 'optimize_image', 'enhance_image', 'remove_background',
+  'analyze_video', 'cut_video', 'add_subtitles', 'optimize_for_platform', 'extract_thumbnail',
+  'add_background_music', 'create_video_preview',
+  // Démarchage + FIK Sites
+  'add_prospect', 'list_prospects', 'update_prospect', 'prospect_replies',
+  'create_demo_site', 'get_demo_site', 'create_client_site', 'fik_site_contract', 'manage_client_site',
+  'carte_live_demo_link',
+  // Divers sans rien de privé
+  'get_weather', 'get_weather_alerts', 'convert_currency', 'web_search', 'fetch_url', 'get_news',
+]);
+
+/** WhatsApp FIK : actions permises à Karim (pas d'envoi de photos/documents sur le Telegram de Kouider, pas de sa voix). */
+export const ASSOCIATE_WA_ACTIONS = new Set(['unread', 'read', 'look', 'voice', 'drafts', 'send', 'send_voice', 'save_client', 'save_contact', 'status']);
+
+export const ASSOCIATE_REFUSAL = '🔒 Ça, c\'est réservé à Kouider. Je peux t\'aider sur tout FIK Conciergerie : locations, clients, demandes, parc, site, partenaires, pubs TikTok, démarchage, FIK Sites.';

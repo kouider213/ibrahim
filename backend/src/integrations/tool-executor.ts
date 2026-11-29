@@ -5,6 +5,44 @@
  * Signature: DZX-FK-OAN-2024-K7X9M2Q1
  */
 import { businessMentorTool } from './business-mentor.js';
+import { ASSOCIATE_TOOLS, ASSOCIATE_WA_ACTIONS, ASSOCIATE_REFUSAL, isAssociateSession, inAssociateContext, runAsAssociate } from '../auth/associate.js';
+
+/** Raison du refus d'un outil pour Karim, ou null si permis. WhatsApp : discussions de CLIENTS seulement. */
+async function associateToolBlock(name: string, input: Record<string, unknown>): Promise<string | null> {
+  if (!ASSOCIATE_TOOLS.has(name)) return ASSOCIATE_REFUSAL;
+  if (name === 'whatsapp_web') {
+    const action = String(input['action'] ?? '');
+    if (!ASSOCIATE_WA_ACTIONS.has(action)) return '🔒 Cette action WhatsApp est réservée à Kouider (photos/documents envoyés sur son Telegram, connexion).';
+    if (input['ma_voix']) return '🔒 La voix de Kouider est réservée à Kouider.';
+    if (action === 'unread') {
+      // Les non-lus bruts peuvent contenir ses discussions perso → on donne les DEMANDES clients WhatsApp
+      const { listWaDemandes } = await import('./wa-demandes.js');
+      const list = (await listWaDemandes().catch(() => [])).filter(d => !/sans suite|conclu|perdu/i.test(d.status)).slice(0, 15);
+      return list.length
+        ? `Demandes clients WhatsApp en cours (${list.length}) :\n${list.map(d => `• ${d.chat}${d.phone ? ` (${d.phone})` : ''} — ${d.status} : « ${d.text.slice(0, 140)} »`).join('\n')}\nPour lire une discussion : action read + chat.`
+        : 'Aucune demande client WhatsApp en cours.';
+    }
+    const chat = String(input['chat'] ?? '').trim();
+    if (['read', 'look', 'voice', 'send', 'send_voice', 'save_client', 'save_contact'].includes(action) && !(await isClientChat(chat))) {
+      return `🔒 « ${chat || '?'} » n'est pas une discussion client (demande WhatsApp ou réservation). Les autres discussions de ce WhatsApp sont privées à Kouider.`;
+    }
+  }
+  return null;
+}
+
+/** Discussion d'un client : numéro saisi, demande WhatsApp connue, ou client d'une réservation. */
+async function isClientChat(chat: string): Promise<boolean> {
+  if (!chat) return false;
+  const digits = chat.replace(/\D/g, '');
+  if (/^\+?[\d\s().-]{8,}$/.test(chat)) return true;
+  const norm = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+  const c = norm(chat);
+  const { listWaDemandes } = await import('./wa-demandes.js');
+  const dem = await listWaDemandes().catch(() => []);
+  if (dem.some(d => norm(d.chat) === c || (!!digits && (d.phone ?? '').replace(/\D/g, '').endsWith(digits.slice(-9))))) return true;
+  const { data } = await supabase.from('bookings').select('client_name, client_phone').limit(500);
+  return ((data ?? []) as Array<{ client_name: string | null; client_phone: string | null }>).some(b => (b.client_name && norm(b.client_name) === c));
+}
 import { goldWatchTool } from './gold.js';
 import { whatsappWebTool } from './whatsapp-web.js';
 import { kouiderDossierTool } from './kouider-dossier.js';
@@ -262,6 +300,12 @@ export async function executeTool(
   input: Record<string, unknown>,
   sessionId?: string,
 ): Promise<string> {
+  // 29/11 associé Karim : verrou central — seuls les outils FIK de la liste blanche, quel que soit le chemin d'appel
+  if (isAssociateSession(sessionId) || inAssociateContext()) {
+    const block = await associateToolBlock(name, input);
+    if (block) { console.log(`[associate] outil refusé à Karim : ${name}`); return block; }
+    if (!inAssociateContext()) return runAsAssociate(() => executeTool(name, input, sessionId));
+  }
   input = aliasToolInput(name, input);              // 05/11 : noms de champs inventés par le cerveau (booking_id, total_price…)
   input = await bookingByClient(name, input);        // 05/11 : « fais le contrat de Halfi » → il demandait l'ID de la résa
   const simulated = sandboxIntercept(name, input);   // crash-test : rien de réel ne part
