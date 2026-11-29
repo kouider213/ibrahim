@@ -1,3 +1,4 @@
+import { splitApplies, splitMargin, viewerShare } from './fik-split.js';
 import { supabase } from './supabase.js';
 import { VEHICLE_PRICING } from '../config/pricing.js';
 
@@ -24,6 +25,10 @@ export interface FinancialBooking {
   data_complete:         boolean;
   currency:              string;             // 'EUR' (défaut) | 'DZD' (locations Houari en dinars)
   share?:                number;             // part de la location qui tombe dans la période (1 = entière)
+  // 29/11 associé Karim : marge FIK entière, part de Karim, partagée 50/50 ou non. kouider_profit = part de celui qui regarde.
+  fik_margin?:           number | null;
+  karim_share?:          number | null;
+  split?:                boolean;
 }
 
 export interface FinancialReport {
@@ -34,7 +39,9 @@ export interface FinancialReport {
   grossCA:            number;
   ownerTotal:         number;
   houariRevenue:      number;         // revenu réel Houari : owner_total (resas Kouider) + CA direct (resas Houari)
-  kouiderProfit:      number;         // somme partielle — voir missingOwnerPrice
+  kouiderProfit:      number;         // somme partielle — voir missingOwnerPrice. 29/11 : = part de celui qui regarde (Kouider ou Karim)
+  fikMargin:          number;         // 29/11 : marge FIK entière (avant partage avec Karim)
+  karimShare:         number;         // 29/11 : part de Karim (50 % des affaires créées depuis le 29/11)
   encaisse:           number;
   aEncaisser:         number;
   missingOwnerPrice:  number;         // nb bookings sans owner_price_per_day
@@ -145,6 +152,7 @@ export function computeBookingFinancials(b: {
   rented_by?:           string | null;
   discount_applied?:    number | null;
   notes?:               string | null;
+  created_at?:          string | null;
 }): {
   nb_days:              number;
   client_price_per_day: number | null;
@@ -152,6 +160,9 @@ export function computeBookingFinancials(b: {
   final_price:          number | null;
   owner_total:          number | null;
   kouider_profit:       number | null;
+  fik_margin:           number | null;
+  karim_share:          number | null;
+  split:                boolean;
   paid_amount:          number;
   discount_applied:     number;
   price_source:         'explicit' | 'computed' | 'missing';
@@ -195,7 +206,7 @@ export function computeBookingFinancials(b: {
     : null;
 
   // Profit Kouider = 0 pour les résa Houari (connu); null si owner_ppd manquant
-  const kouider_profit =
+  const fik_margin =
     rentedBy === 'Houari'
       ? 0
       : (client_price_per_day != null && owner_price_per_day != null)
@@ -204,9 +215,14 @@ export function computeBookingFinancials(b: {
 
   const data_complete = client_price_per_day != null && owner_price_per_day != null;
 
+  // 29/11 : marge partagée 50/50 avec Karim pour ce qui est créé depuis le 29/11 (hors Houari bof) — fik-split.ts
+  const split = splitApplies({ created_at: b.created_at, notes: b.notes, rented_by: rentedBy });
+  const karim_share = splitMargin(fik_margin, split).karim;
+  const kouider_profit = viewerShare(fik_margin, split);
+
   return {
     nb_days, client_price_per_day, owner_price_per_day,
-    final_price, owner_total, kouider_profit,
+    final_price, owner_total, kouider_profit, fik_margin, karim_share, split,
     paid_amount, discount_applied, price_source, data_complete,
   };
 }
@@ -240,7 +256,7 @@ export async function getFinancialReport(year: number, month?: number): Promise<
 
   const { data, error } = await supabase
     .from('bookings')
-    .select('id, client_name, start_date, end_date, nb_days, final_price, client_price_per_day, owner_price_per_day, discount_applied, paid_amount, payment_status, rented_by, status, currency, notes, cars(name)')
+    .select('id, client_name, start_date, end_date, nb_days, final_price, client_price_per_day, owner_price_per_day, discount_applied, paid_amount, payment_status, rented_by, status, currency, notes, created_at, cars(name)')
     .in('status', ['CONFIRMED', 'COMPLETED', 'ACTIVE'])
     .lte('start_date', endDate)
     .gte('end_date',   startDate)
@@ -252,7 +268,7 @@ export async function getFinancialReport(year: number, month?: number): Promise<
     id: string; client_name: string; start_date: string; end_date: string;
     nb_days?: number | null; final_price: number | null;
     client_price_per_day?: number | null; owner_price_per_day?: number | null;
-    discount_applied?: number | null; notes?: string | null;
+    discount_applied?: number | null; notes?: string | null; created_at?: string | null;
     paid_amount?: number | null; payment_status?: string | null;
     rented_by?: string | null; status: string; currency?: string | null;
     cars?: { name: string } | { name: string }[] | null;
@@ -288,7 +304,11 @@ export async function getFinancialReport(year: number, month?: number): Promise<
       // 15/11 : paid_amount reste figé sur l'acompte quand la résa passe « Payé » (Belarbi 75/150, Abdelkader 120/720 PAID)
       // → une résa PAID est encaissée en entier, sinon « reste à encaisser » invente des dettes.
       paid_amount:          paidOf({ final_price: calc.final_price, paid_amount: calc.paid_amount, payment_status: b.payment_status, start_date: b.start_date, status: b.status }),
-      kouider_profit:       manualById.get(b.id) ?? calc.kouider_profit,
+      // bénéfice réel noté à la main = marge entière → partagée pareil
+      kouider_profit:       manualById.has(b.id) ? viewerShare(manualById.get(b.id)!, calc.split) : calc.kouider_profit,
+      fik_margin:           manualById.get(b.id) ?? calc.fik_margin,
+      karim_share:          manualById.has(b.id) ? splitMargin(manualById.get(b.id)!, calc.split).karim : calc.karim_share,
+      split:                calc.split,
       discount_applied:     calc.discount_applied,
       price_source:         calc.price_source,
       data_complete:        calc.data_complete,
@@ -319,6 +339,8 @@ export async function getFinancialReport(year: number, month?: number): Promise<
     return s;
   }, 0));
   const kouiderProfit     = r2(eur.reduce((s, b) => s + (b.kouider_profit ?? 0) * w(b), 0));
+  const fikMargin         = r2(eur.reduce((s, b) => s + (b.fik_margin ?? 0) * w(b), 0));
+  const karimShare        = r2(eur.reduce((s, b) => s + (b.karim_share ?? 0) * w(b), 0));
   const encaisse          = r2(eur.reduce((s, b) => s + b.paid_amount * w(b), 0));
   // « à encaisser » = ce que le client doit encore, en entier : une dette ne se découpe pas par mois
   const aEncaisser        = eur.reduce((s, b) => s + Math.max(0, (b.final_price ?? 0) - b.paid_amount), 0);
@@ -339,7 +361,7 @@ export async function getFinancialReport(year: number, month?: number): Promise<
   return {
     period, totalBookings: result.length,
     kouiderBookings, houariBookings,
-    grossCA, ownerTotal, houariRevenue, kouiderProfit,
+    grossCA, ownerTotal, houariRevenue, kouiderProfit, fikMargin, karimShare,
     encaisse, aEncaisser,
     missingOwnerPrice, missingClientPrice,
     bookings: result,
@@ -356,6 +378,9 @@ export function formatFinancialReport(report: FinancialReport): string {
     ``,
     `💰 CA BRUT (prix réels clients):   ${report.grossCA}€`,
     `🏢 Coût Houari (prix réels):        ${report.ownerTotal}€`,
+    ...(report.karimShare > 0
+      ? [`🤝 MARGE FIK (avant partage):       ${report.fikMargin}€`, `👤 Part Karim (50 % depuis le 29/11): ${report.karimShare}€`]
+      : []),
     `✅ BÉNÉFICE KOUIDER NET:            ${report.kouiderProfit}€`,
     ``,
     `📥 Encaissé:    ${report.encaisse}€`,
@@ -388,7 +413,7 @@ export function formatFinancialReport(report: FinancialReport): string {
     const profitTag = b.rented_by === 'Houari'
       ? 'Houari 100%'
       : b.kouider_profit != null
-        ? `K+${b.kouider_profit}€`
+        ? (b.split ? `marge ${b.fik_margin}€ → K+${b.kouider_profit}€ / Karim+${b.karim_share}€` : `K+${b.kouider_profit}€`)
         : '❓profit inconnu (owner_ppd manquant)';
     const clientPpd = b.client_price_per_day != null ? `${b.client_price_per_day}€/j` : '❓';
     const ownerPpd  = b.owner_price_per_day  != null ? `${b.owner_price_per_day}€/j`  : '❓';

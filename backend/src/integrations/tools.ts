@@ -3,6 +3,7 @@ import { JARVIS3_TOOLS } from './jarvis3-tools.js';
 import { IPHONE_TOOL } from './iphone-tool-def.js';
 import { JARVIS4_TOOLS } from './jarvis4-tools.js';
 import { equipeFikTool } from './team-fik.js';
+import { partageFikTool } from './fik-split.js';
 
 // 🧹 02/11 (Kouider « oui cache les ») : outils morts cachés au cerveau — le code reste (tool-executor), on peut les
 // remettre en les retirant de cette liste. Le cerveau gratuit ne voit qu'~120 outils par message : les morts prenaient la place.
@@ -3373,5 +3374,6 @@ Ne dis "appel programmé" que si le résultat commence par ✅.`,
   ...JARVIS3_TOOLS,
   ...JARVIS4_TOOLS,
   equipeFikTool,   // 29/11 Kouider ↔ Karim
+  partageFikTool,  // 29/11 bénéfice 50/50 Kouider / Karim
 ];
 export const Dzaryx_TOOLS: Anthropic.Tool[] = ALL_TOOLS.filter(t => !HIDDEN_TOOLS.has(t.name));

@@ -232,7 +232,7 @@ const cleanRef = (r: unknown): Entry['ref'] | undefined => {
   const x = r as Record<string, unknown>; const src = String(x['src'] ?? ''), id = String(x['id'] ?? '');
   return /^(property|lead|dossier|import|whatsapp|tiktok|booking)$/.test(src) && id ? { src, id: id.slice(0, 80), ...(x['title'] ? { title: String(x['title']).slice(0, 80) } : {}) } : undefined;
 };
-export async function monArgentAdd(input: { cat: string; amount?: number; qty?: number; tarif?: string; client?: number; owner?: number; label?: string; date?: string; pid?: string; kind?: string; ref?: unknown }): Promise<string> {
+export async function monArgentAdd(input: { cat: string; amount?: number; qty?: number; tarif?: string; client?: number; owner?: number; label?: string; date?: string; pid?: string; kind?: string; ref?: unknown; houari_bof?: boolean }): Promise<string> {
   const { cat } = input;
   if (!SOURCES.some(s => s.id === cat)) throw new Error('Source inconnue');
   const d = /^\d{4}-\d{2}-\d{2}$/.test(input.date ?? '') ? input.date! : localNow().date;
@@ -261,7 +261,16 @@ export async function monArgentAdd(input: { cat: string; amount?: number; qty?: 
   const l = await kvJson<Entry[]>(J, []);
   l.push(e); await kvPut(J, l);
   await moveCash(e.amount);   // 27/11 soir : une vente met l'argent dans le cash (Kouider : le cash doit inclure l'argent du jour)
-  return cat === 'snus' ? `+${e.qty} pièce${e.qty! > 1 ? 's' : ''}${e.label ? ` ${e.label}` : ''} (${eur(e.amount)})` : cat === 'appartement' ? `${e.kind && e.kind !== 'appartement' ? `${e.kind[0]!.toUpperCase()}${e.kind.slice(1)}` : 'Appartement'} : bénéfice ${eur(e.amount)}` : `+${eur(e.amount)} ${LABEL[cat]}`;
+  // 29/11 : revente voiture / appart-maison = affaire FIK → bénéfice partagé 50/50 avec Karim (sauf Houari bof). Le snus et
+  // « autre / heures sup » restent à Kouider. Le montant perso ne change pas : on note seulement ce qui revient à Karim.
+  let karimTxt = '';
+  if (cat === 'vente-voiture' || cat === 'appartement') {
+    try {
+      const deal = await (await import('./fik-split.js')).addSplitDeal({ who: 'kouider', cat, label: e.label || LABEL[cat] || cat, margin: e.amount, d, houari_bof: input.houari_bof === true });
+      if (!deal.houari_bof) karimTxt = ` — dont ${eur(deal.karim)} pour Karim (50/50)`;
+    } catch (err) { console.warn('[mon-argent] partage Karim', err); }
+  }
+  return (cat === 'snus' ? `+${e.qty} pièce${e.qty! > 1 ? 's' : ''}${e.label ? ` ${e.label}` : ''} (${eur(e.amount)})` : cat === 'appartement' ? `${e.kind && e.kind !== 'appartement' ? `${e.kind[0]!.toUpperCase()}${e.kind.slice(1)}` : 'Appartement'} : bénéfice ${eur(e.amount)}` : `+${eur(e.amount)} ${LABEL[cat]}`) + karimTxt;
 }
 
 /** 27/11 soir (Kouider : « je pris 20 € sur le cash d'aujourd'hui… il pense que j'ai [son cash global]… je sais même pas à combien je suis
