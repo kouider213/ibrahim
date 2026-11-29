@@ -17,6 +17,7 @@ interface Offer {
 interface Partner {
   id: string; name: string; role?: string; status: string; phone?: string; whatsapp?: string; email?: string; city?: string; address?: string;
   payment_terms?: string; commission_pct?: number | null; deposit?: string; contract?: string; since?: string; rating?: number | null; notes?: string;
+  photo?: string; nickname?: string; share_karim?: boolean;
   offers: Offer[]; stats: { offers: number; byType: Partial<Record<OfferType, number>>; avgMarginPct: number | null };
 }
 
@@ -59,7 +60,7 @@ async function compress(file: File): Promise<string> {
   } finally { URL.revokeObjectURL(url); }
 }
 
-type PartnerForm = Partial<Record<'name' | 'role' | 'status' | 'phone' | 'whatsapp' | 'email' | 'city' | 'address' | 'payment_terms' | 'commission_pct' | 'deposit' | 'contract' | 'since' | 'rating' | 'notes', string>>;
+type PartnerForm = Partial<Record<'name' | 'role' | 'status' | 'phone' | 'whatsapp' | 'email' | 'city' | 'address' | 'payment_terms' | 'commission_pct' | 'deposit' | 'contract' | 'since' | 'rating' | 'notes' | 'nickname' | 'photo' | 'share_karim', string>>;
 type OfferForm = { type: OfferType; title: string; description: string; owner_price: string; client_price: string; unit: string; currency: 'EUR' | 'DZD';
   capacity: string; location: string; conditions: string; available: boolean; add_to_fleet: boolean; publish_site: boolean; category: string; fuel: string; transmission: string };
 const EMPTY_OFFER: OfferForm = { type: 'vehicle', title: '', description: '', owner_price: '', client_price: '', unit: 'jour', currency: 'EUR', capacity: '', location: '', conditions: '', available: true, add_to_fleet: true, publish_site: false, category: 'citadine', fuel: '', transmission: '' };
@@ -97,7 +98,7 @@ export default function PartnersScreen() {
     if (!pForm.f.name?.trim()) { say('❌ Le nom est obligatoire'); return; }
     setBusy(true);
     try {
-      const body = { ...pForm.f, commission_pct: pForm.f.commission_pct ? Number(pForm.f.commission_pct) : null, rating: pForm.f.rating ? Number(pForm.f.rating) : null };
+      const body = { ...pForm.f, share_karim: pForm.f.share_karim !== 'false', commission_pct: pForm.f.commission_pct ? Number(pForm.f.commission_pct) : null, rating: pForm.f.rating ? Number(pForm.f.rating) : null };
       const r = await apiFetch<{ partner: Partner }>(pForm.id ? `/api/partners/${pForm.id}` : '/api/partners', { method: pForm.id ? 'PATCH' : 'POST', body: JSON.stringify(body) });
       say('✅ Partenaire enregistré'); setPForm(null); await load(); setOpenId(r.partner.id);
     } catch (e) { say(`❌ ${errText(e)}`); } finally { setBusy(false); }
@@ -159,7 +160,19 @@ export default function PartnersScreen() {
         <div style={{ padding: '18px 16px' }}>
           <button onClick={() => setPForm(null)} style={btn('transparent', C.muted)}>← Annuler</button>
           <h2 style={{ margin: '10px 0 4px', fontSize: 20 }}>{pForm.id ? `Modifier ${f.name ?? ''}` : 'Nouveau partenaire'}</h2>
-          {field('name', 'Nom *', 'Karim')}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 10 }}>
+            <label style={{ cursor: 'pointer', position: 'relative' }}>
+              {f.photo
+                ? <img src={f.photo} alt="" style={{ width: 84, height: 84, borderRadius: 42, objectFit: 'cover', display: 'block' }} />
+                : <div style={{ width: 84, height: 84, borderRadius: 42, background: C.surface2, border: `1px dashed ${C.border}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 30 }}>📷</div>}
+              <input type="file" accept="image/*" hidden onChange={async e => { const file = e.target.files?.[0]; if (file) { const ph = await compress(file); setPForm(x => x && { ...x, f: { ...x.f, photo: ph } }); } }} />
+            </label>
+            <div style={{ fontSize: 13, color: C.muted, lineHeight: 1.4 }}>Touche pour mettre sa photo,<br />pour reconnaître qui est qui.</div>
+          </div>
+          {field('name', 'Nom *', 'Houari Douba')}
+          {field('nickname', 'Surnom / comment tu l\'appelles', 'Houari le proprio, Houari bof…')}
+          <Toggle on={f.share_karim !== 'false'} onClick={() => setPForm(x => x && { ...x, f: { ...x.f, share_karim: x.f.share_karim === 'false' ? 'true' : 'false' } })}
+            text={f.share_karim !== 'false' ? '🤝 Bénéfice partagé 50/50 avec Karim' : '👤 Bénéfice à moi seul (pas de partage avec Karim)'} />
           {field('role', 'Ce qu\'il fait', 'Loueur de voitures, agent immobilier, excursions…')}
           <span style={label}>Statut</span>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -283,16 +296,18 @@ export default function PartnersScreen() {
         <div style={{ padding: '16px 16px 4px' }}>
           <button onClick={() => { setOpenId(null); setFilter('all'); }} style={btn('transparent', C.muted)}>← Partenaires</button>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 8 }}>
-            <Avatar name={p.name} />
+            <Avatar name={p.name} photo={p.photo} big onClick={p.photo ? () => setZoom(p.photo!) : undefined} />
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 21, fontWeight: 800 }}>{p.name} {p.rating ? <span style={{ color: C.gold, fontSize: 14 }}>{'★'.repeat(p.rating)}</span> : null}</div>
+              {p.nickname && <div style={{ fontSize: 13.5, fontWeight: 600 }}>« {p.nickname} »</div>}
               <div style={{ color: C.muted, fontSize: 13 }}>{p.role || '—'} · <span style={{ color: STATUS_COL[p.status] ?? C.muted }}>{p.status}</span></div>
+              <div style={{ marginTop: 5 }}><Badge text={p.share_karim === false ? '👤 Bénéfice à toi seul' : '🤝 50/50 avec Karim'} color={p.share_karim === false ? C.gold : C.green} /></div>
             </div>
           </div>
           <div style={{ display: 'flex', gap: 6, marginTop: 12, flexWrap: 'wrap' }}>
             {p.phone && <a href={`tel:${p.phone}`} style={{ ...btn(C.surface2, C.text), textDecoration: 'none' }}><Ico e="📞" />Appeler</a>}
             {(p.whatsapp || p.phone) && <a href={waLink(p.whatsapp || p.phone!)} target="_blank" rel="noreferrer" style={{ ...btn('#0a9a5e22', '#25D366'), textDecoration: 'none' }}>WhatsApp</a>}
-            <button onClick={() => setPForm({ id: p.id, f: Object.fromEntries(Object.entries(p).filter(([, v]) => typeof v === 'string' || typeof v === 'number').map(([k, v]) => [k, String(v)])) as PartnerForm })} style={btn(C.surface2, C.accent)}><Ico e="✏️" />Modifier</button>
+            <button onClick={() => setPForm({ id: p.id, f: Object.fromEntries(Object.entries(p).filter(([, v]) => typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean').map(([k, v]) => [k, String(v)])) as PartnerForm })} style={btn(C.surface2, C.accent)}><Ico e="✏️" />Modifier</button>
             <button onClick={() => void removePartner(p)} style={btn(C.surface2, C.red)}>🗑️</button>
           </div>
           {(infos.some(([, v]) => v) || p.notes) && (
@@ -373,10 +388,10 @@ export default function PartnersScreen() {
         <button onClick={() => setPForm({ f: { status: 'actif', city: 'Oran' } })} style={{ ...btnStyle('primary'), width: '100%', minHeight: 50, fontSize: 15, marginBottom: 12 }}>＋ Nouveau partenaire</button>
         {list === null ? <SkeletonCards count={3} height={86} /> : shown.map(x => (
           <button key={x.id} onClick={() => setOpenId(x.id)} style={{ display: 'flex', gap: 12, alignItems: 'center', width: '100%', textAlign: 'left', background: C.surface, border: `1px solid ${C.border}`, borderRadius: 14, padding: 12, marginBottom: 10, cursor: 'pointer', color: C.text, fontFamily: C.font }}>
-            <Avatar name={x.name} photo={x.offers.find(o => o.photos.length)?.photos[0]} />
+            <Avatar name={x.name} photo={x.photo || x.offers.find(o => o.photos.length)?.photos[0]} round={!!x.photo} />
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontWeight: 800, fontSize: 16 }}>{x.name} <span style={{ fontSize: 11, color: STATUS_COL[x.status] ?? C.muted, fontWeight: 600 }}>● {x.status}</span></div>
-              <div style={{ color: C.muted, fontSize: 12, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{[x.role, x.city].filter(Boolean).join(' · ') || '—'}</div>
+              <div style={{ color: C.muted, fontSize: 12, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{[x.nickname && `« ${x.nickname} »`, x.role, x.city].filter(Boolean).join(' · ') || '—'}</div>
               <div style={{ fontSize: 12, marginTop: 4 }}>
                 {Object.entries(x.stats.byType).map(([t, n]) => `${tInfo(t as OfferType).icon} ${n}`).join('   ') || 'Aucune offre'}
                 {x.stats.avgMarginPct != null && <span style={{ color: C.green, marginLeft: 8 }}>marge {x.stats.avgMarginPct} %</span>}
@@ -393,10 +408,11 @@ export default function PartnersScreen() {
   );
 }
 
-function Avatar({ name, photo }: { name: string; photo?: string }) {
+function Avatar({ name, photo, big, round, onClick }: { name: string; photo?: string; big?: boolean; round?: boolean; onClick?: () => void }) {
+  const sz = big ? 72 : 52, r = big || round ? sz / 2 : 14;
   return photo
-    ? <img src={photo} alt="" style={{ width: 52, height: 52, borderRadius: 14, objectFit: 'cover', flexShrink: 0 }} />
-    : <div style={{ width: 52, height: 52, borderRadius: 14, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'linear-gradient(135deg, #b86e0033, #2f5bff22)', color: '#b86e00', fontWeight: 800, fontSize: 22 }}>{name.slice(0, 1).toUpperCase()}</div>;
+    ? <img src={photo} alt="" onClick={onClick} style={{ width: sz, height: sz, borderRadius: r, objectFit: 'cover', flexShrink: 0, cursor: onClick ? 'zoom-in' : undefined }} />
+    : <div style={{ width: sz, height: sz, borderRadius: r, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'linear-gradient(135deg, #b86e0033, #2f5bff22)', color: '#b86e00', fontWeight: 800, fontSize: 22 }}>{name.slice(0, 1).toUpperCase()}</div>;
 }
 function Badge({ text, color }: { text: string; color: string }) {
   return <span style={{ fontSize: 13.5, fontWeight: 700, color, background: `color-mix(in srgb, ${color} 12%, transparent)`, border: `1px solid color-mix(in srgb, ${color} 27%, transparent)`, borderRadius: 7, padding: '2px 7px' }}>{text}</span>;
@@ -407,7 +423,7 @@ function Price({ lab, val, color = '#0c0e1a' }: { lab: string; val: string; colo
 function Toggle({ on, onClick, text }: { on: boolean; onClick: () => void; text: string }) {
   return (
     <button onClick={onClick} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', marginTop: 12, background: 'transparent', border: 'none', color: 'var(--dz-text)', fontSize: 13.5, cursor: 'pointer', padding: 0, textAlign: 'left', fontFamily: 'inherit' }}>
-      <span style={{ width: 42, height: 24, borderRadius: 12, background: on ? '#2f5bff' : '#2f5bff', position: 'relative', flexShrink: 0, transition: 'background .2s' }}>
+      <span style={{ width: 42, height: 24, borderRadius: 12, background: on ? '#2f5bff' : 'rgba(var(--dz-ink-rgb),0.25)', position: 'relative', flexShrink: 0, transition: 'background .2s' }}>
         <span style={{ position: 'absolute', top: 3, left: on ? 21 : 3, width: 18, height: 18, borderRadius: 9, background: 'var(--dz-surface)', transition: 'left .2s' }} />
       </span>{text}
     </button>
