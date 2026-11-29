@@ -170,6 +170,10 @@ export default function SettingsScreen() {
 
         {actor !== 'karim' && <NotifPrefs />}
 
+        <Group title="Aide">
+          <Item icon="bulb" hue="#8b5cf6" title={actor === 'karim' ? 'Revoir la visite guidée' : 'Visite guidée (celle de Karim)'} sub="Chaque bouton de l'app expliqué, étape par étape" onClick={() => window.dispatchEvent(new Event('dz:tour'))} />
+        </Group>
+
         <Group title="Compte & sécurité">
           <SecurityPanel open={openSec === 'sec'} onToggle={() => toggleSec('sec')} devOpen={openSec === 'dev'} onDevToggle={() => toggleSec('dev')} />
         </Group>

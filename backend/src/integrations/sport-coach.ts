@@ -1033,7 +1033,7 @@ export async function sportAgenda(days = 60) {
     .map(([d]) => ({ date: d, status: 'missed', label: o.past?.find(p => p.date === d)?.label ?? 'Séance', exercises: [] }));
   const skipped = Object.entries(st.skips).filter(([d]) => d >= from && !doneDates.has(d)).map(([d, why]) => ({ date: d, status: 'skip', label: 'Pas de sport', reason: why, exercises: [] }));
   const upcoming = (o.planned ?? []).filter(p => p && p.date >= today && !doneDates.has(p.date)).map(p => ({
-    date: p!.date, status: p!.date === today ? 'today' : 'planned', label: p!.label, emoji: p!.emoji, focus: p!.focus, start: p!.start, end: p!.end, estMin: p!.estMin,
+    date: p!.date, status: p!.date === today ? 'today' : 'planned', type: p!.type, custom: !!customMap[p!.date], label: p!.label, emoji: p!.emoji, focus: p!.focus, start: p!.start, end: p!.end, estMin: p!.estMin,
     warmup: p!.warmup, finisher: p!.finisher, deload: p!.deload,
     exercises: p!.exercises.map(e => {
       const r = best.get(kx.key(e.name)) ?? best.get(kx.key(e.id));
@@ -1630,6 +1630,24 @@ export async function setCustomSession(date: string, p: ProgramSession, why: str
   await planSportWeek(true).catch(() => null);
   const log = await readSportLog();
   return sessionText(type, st.plan[date]?.minutes ?? 75, log, false, date);
+}
+
+/** 29/11 (Kouider : « cliquer sur les séances à venir, les afficher en grand et modifier les exercices ») :
+ *  séance d'UN jour réécrite depuis l'agenda FORME — ses exercices, dans SON ordre (exact), échauffement et cardio gardés. */
+export async function editDaySession(date: string, o: { label?: string; warmup?: string; exercises: ProgramExercise[] }): Promise<void> {
+  const st = await getState();
+  const type = st.overrides[date] ?? st.plan[date]?.type ?? 'core';
+  const cur = customMap[date];
+  const exs = (o.exercises ?? []).filter(e => e?.name).slice(0, 15);
+  if (!exs.length) throw new Error('au moins un exercice');
+  await setCustomSession(date, { label: (o.label || cur?.label || SESSIONS[type].label).slice(0, 40), ...(cur?.emoji ? { emoji: cur.emoji } : {}), warmup: (o.warmup || cur?.warmup || SESSIONS[type].warmup) ?? undefined, exercises: exs },
+    'séance modifiée dans FORME', { exact: true, ...(cur?.blocks?.length ? { blocks: cur.blocks } : {}) });
+}
+/** Revenir à la séance normale du programme pour ce jour (annule la modification). */
+export async function resetDaySession(date: string): Promise<void> {
+  const all = JSON.parse((await kvGet(CUSTOM_KEY).catch(() => null)) ?? '{}') as Record<string, CustomSession>;
+  if (all[date]) { delete all[date]; await kvSet(CUSTOM_KEY, JSON.stringify(all)); customMap = all; }
+  await planSportWeek(true).catch(() => null);
 }
 
 // ── Séance dictée (28/10) : « vendredi 20 min tapis, puis dos + triceps de la vidéo, 20 min elliptique » ──────

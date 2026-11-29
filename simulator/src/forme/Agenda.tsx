@@ -3,6 +3,8 @@ import { apiFetch } from '../services/api.ts';
 import { F, card, Sheet, Spinner } from './ui.tsx';
 import { errText, vibrate } from './api.ts';
 import { Anim, ExerciseSheet, type SessionInfo } from './Exercises.tsx';
+import { SessionEditor } from './SessionEditor.tsx';
+export type { Agenda as AgendaData, Day as AgendaDay };
 
 // 📅 AGENDA DES SÉANCES — 19/11 (Kouider : « l'agenda avec toutes les séances que je dois faire et que j'ai déjà faites ;
 // celles faites avec le poids porté et toutes les infos ; les prochaines avec les objectifs à réaliser, les records à battre »).
@@ -10,12 +12,12 @@ import { Anim, ExerciseSheet, type SessionInfo } from './Exercises.tsx';
 
 type SetX = { kg?: number; reps?: number };
 interface DoneEx { name: string; sets: SetX[]; pr: boolean; demo?: string[] }
-interface PlanEx { name: string; demo?: string[]; tip?: string; video?: string; muscle: string; sets: number; reps: string; rest: number; timed: boolean; plan: number[] | null; up: boolean; goal: string | null; last: string | null;
+export interface PlanEx { name: string; demo?: string[]; tip?: string; video?: string; muscle: string; sets: number; reps: string; rest: number; timed: boolean; plan: number[] | null; up: boolean; goal: string | null; last: string | null;
   prev: Array<{ kg: number; reps: number | null }> | null; record: { kg: number; reps: number | null; date: string } | null }
-interface Day { date: string; status: 'done' | 'missed' | 'skip' | 'planned' | 'today'; label: string; emoji?: string; focus?: string; start?: string; estMin?: number;
+export interface Day { date: string; status: 'done' | 'missed' | 'skip' | 'planned' | 'today'; type?: string; custom?: boolean; label: string; emoji?: string; focus?: string; start?: string; estMin?: number;
   warmup?: string; finisher?: string | null; deload?: boolean; durationMin?: number | null; rpe?: number | null; note?: string | null; volume?: number; prs?: string[]; reason?: string;
   exercises: Array<DoneEx | PlanEx> }
-interface Agenda { today: string; goal: { text: string; done: number; target: number; reached: boolean; kind: string } | null; streak: number; total: number; monthSessions: number; rules: string[]; days: Day[] }
+export interface Agenda { today: string; goal: { text: string; done: number; target: number; reached: boolean; kind: string } | null; streak: number; total: number; monthSessions: number; rules: string[]; days: Day[] }
 
 const fr = (n: number) => String(n).replace('.', ',');
 const dd = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`;
@@ -158,17 +160,19 @@ const pill = (t: ReactNode) => <span style={{ fontSize: 12, fontWeight: 600, bac
 const STATUS_TXT: Record<Day['status'], string> = { today: "Aujourd'hui", planned: 'À venir', done: 'Faite', missed: 'Ratée', skip: 'Repos' };
 
 /** Carte d'un jour : en-tête pro (statut, date, titre, chiffres), aperçu des exercices en photos ; touché = détail complet. */
-function DayCard({ d, open, onToggle, onEx }: { d: Day; open: boolean; onToggle: () => void; onEx: (e: SessionInfo) => void }) {
+function DayCard({ d, open, onToggle, onEx, onFull }: { d: Day; open: boolean; onToggle: () => void; onEx: (e: SessionInfo) => void; onFull: () => void }) {
   const c = COLOR[d.status], rich = d.exercises.length > 0;
+  const future = d.status === 'planned' || d.status === 'today';
   const time = d.start ? new Date(d.start).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' }) : null;
   return (
     <div style={{ ...card, padding: 0, overflow: 'hidden', opacity: d.status === 'skip' ? 0.7 : 1 }}>
-      <button onClick={rich ? onToggle : undefined} style={{ display: 'block', width: '100%', boxSizing: 'border-box', border: 'none', textAlign: 'start', cursor: rich ? 'pointer' : 'default', fontFamily: 'inherit', color: F.ink, padding: '14px 16px 12px',
+      <button onClick={rich ? (future ? () => { vibrate(8); onFull(); } : onToggle) : undefined} style={{ display: 'block', width: '100%', boxSizing: 'border-box', border: 'none', textAlign: 'start', cursor: rich ? 'pointer' : 'default', fontFamily: 'inherit', color: F.ink, padding: '14px 16px 12px',
         background: `linear-gradient(135deg, color-mix(in srgb, ${c} 16%, transparent), transparent 70%)` }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <span style={{ fontSize: 11, fontWeight: 800, color: '#fff', background: c, borderRadius: 999, padding: '3px 9px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{STATUS_TXT[d.status]}{d.status === 'done' ? ' ✓' : ''}</span>
           <span style={{ fontSize: 12.5, color: F.muted, textTransform: 'capitalize', flex: 1 }}>{longDay(d.date)}{time && d.status !== 'done' ? ` · ${time}` : ''}</span>
-          {rich && <span style={{ color: F.muted, fontSize: 14, transform: open ? 'rotate(90deg)' : 'none', transition: 'transform .2s' }}>›</span>}
+          {d.custom && <span style={{ fontSize: 11, fontWeight: 700, color: F.accent }}>✏️ modifiée</span>}
+          {rich && <span style={{ color: F.muted, fontSize: 14, transform: open && !future ? 'rotate(90deg)' : 'none', transition: 'transform .2s' }}>›</span>}
         </div>
         <div style={{ fontSize: 19, fontWeight: 750, letterSpacing: '-0.02em', marginTop: 8, lineHeight: 1.2 }}>{d.emoji ? `${d.emoji} ` : ''}{d.status === 'skip' ? `Pas de sport${d.reason ? ` · ${d.reason}` : ''}` : d.label}</div>
         {d.status === 'missed' && <div style={{ fontSize: 12.5, color: F.muted, marginTop: 4 }}>Pas faite — elle reste dans la rotation pour la prochaine fois.</div>}
@@ -185,12 +189,15 @@ function DayCard({ d, open, onToggle, onEx }: { d: Day; open: boolean; onToggle:
             {(d.exercises as PlanEx[]).some(e => e.up) ? pill(<span style={{ color: F.accent }}>↑ charge en hausse</span>) : null}
           </>}
         </div>}
-        {rich && !open && <div style={{ display: 'flex', gap: 6, marginTop: 12, overflow: 'hidden' }}>
+        {rich && (!open || future) && <div style={{ display: 'flex', gap: 6, marginTop: 12, overflow: 'hidden' }}>
           {d.exercises.slice(0, d.exercises.length > 6 ? 5 : 6).map((e, i) => <Thumb key={i} e={e} size={48} />)}
           {d.exercises.length > 6 && <div style={{ ...thumbBox, width: 48, height: 48, justifyContent: 'center', fontSize: 13, fontWeight: 700, color: F.muted }}>+{d.exercises.length - 5}</div>}
         </div>}
       </button>
-      {rich && open && <div style={{ padding: '0 16px 14px' }}>
+      {rich && future && <div style={{ display: 'flex', gap: 8, padding: '0 16px 14px' }}>
+        <button onClick={() => { vibrate(8); onFull(); }} style={{ flex: 1, border: 'none', borderRadius: 14, padding: '13px 10px', fontFamily: 'inherit', fontSize: 15, fontWeight: 700, cursor: 'pointer', background: F.accent, color: '#fff' }}>Voir la séance en grand · Modifier ›</button>
+      </div>}
+      {rich && open && !future && <div style={{ padding: '0 16px 14px' }}>
         {d.status === 'done' ? <DoneCard d={d} onEx={e => onEx({ name: e.name, demo: e.demo })} /> : <PlannedCard d={d} onEx={e => onEx({ name: e.name, demo: e.demo, sets: e.sets, reps: e.reps, rest: e.rest, tip: e.tip, video: e.video })} />}
       </div>}
     </div>
@@ -204,6 +211,7 @@ export function AgendaSheet({ open, onClose }: { open: boolean; onClose: () => v
   const refs = useRef<Record<string, HTMLDivElement | null>>({});
   const [openD, setOpenD] = useState<Record<string, boolean>>({});
   const [ex, setEx] = useState<SessionInfo | null>(null);
+  const [full, setFull] = useState<string | null>(null);
   useEffect(() => { if (!open) return; setErr(''); apiFetch<Agenda>('/api/sport/agenda?days=120').then(setA).catch(e => setErr(errText(e))); }, [open]);
   const pick = (d: string) => {
     const x = a?.days.find(y => y.date === d);
@@ -237,13 +245,14 @@ export function AgendaSheet({ open, onClose }: { open: boolean; onClose: () => v
           {list.length === 0 && <div style={{ color: F.muted, textAlign: 'center', padding: 20 }}>Rien ici pour l'instant.</div>}
           {list.map((d, i) => (
             <div key={d.date} ref={el => { refs.current[d.date] = el; }} style={{ scrollMarginTop: 12, minWidth: 0 }}>
-              <DayCard d={d} open={openD[d.date] ?? (i === 0 && (d.status === 'today' || d.status === 'planned' || tab === 'done'))} onToggle={() => { vibrate(8); setOpenD(o => ({ ...o, [d.date]: !(o[d.date] ?? (i === 0 && (d.status === 'today' || d.status === 'planned' || tab === 'done'))) })); }} onEx={setEx} />
+              <DayCard d={d} open={openD[d.date] ?? (i === 0 && (d.status === 'today' || d.status === 'planned' || tab === 'done'))} onToggle={() => { vibrate(8); setOpenD(o => ({ ...o, [d.date]: !(o[d.date] ?? (i === 0 && (d.status === 'today' || d.status === 'planned' || tab === 'done'))) })); }} onEx={setEx} onFull={() => setFull(d.date)} />
             </div>
           ))}
         </div>
         {a.rules.length > 0 && <div style={{ fontSize: 12, color: F.muted, marginTop: 14, lineHeight: 1.45 }}>📌 Tes règles : {a.rules.join(' · ')}</div>}
       </>}
       <ExerciseSheet session={ex} onClose={() => setEx(null)} z={70} />
+      <SessionEditor day={a?.days.find(d => d.date === full) ?? null} onClose={() => setFull(null)} onSaved={setA} />
     </Sheet>
   );
 }
