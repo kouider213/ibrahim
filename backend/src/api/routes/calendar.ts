@@ -152,8 +152,9 @@ router.get('/all', requireMobileAuth, async (req, res) => {
     // 29/11 : Karim (associé) → agenda FIK seulement, sans la vie privée de Kouider
     const { inAssociateContext } = await import('../../auth/associate.js');
     if (inAssociateContext()) {
-      const { isPrivate } = await import('../../integrations/team-fik.js');
-      res.json({ events: events.filter(e => e.source === 'fik' && !isPrivate(`${e.summary ?? ''} ${e.description ?? ''} ${e.location ?? ''}`)), actor: 'karim' });
+      const { isPrivate, isKouiderRoutine } = await import('../../integrations/team-fik.js');
+      res.json({ events: events.filter(e => e.source === 'fik' && !isPrivate(`${e.summary ?? ''} ${e.description ?? ''} ${e.location ?? ''}`)
+        && !isKouiderRoutine(e.summary ?? '') && !isKouiderRoutine(e.location ?? '')), actor: 'karim' });
       return;
     }
     res.json({ events, actor });

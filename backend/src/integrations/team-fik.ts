@@ -19,6 +19,10 @@ const SNUS_RE = /\b(snus|velo|pablo|zyn|killa|siberia|pouch(es)?|sachets? (de )?
 const PRIVATE_RE = /(m[ée]decin|docteur|prise de sang|analyse(s)? (de )?sang|ordonnance|pharmacie|lib[eé]rt[eé]|sevrage|m[ée]dicament|psy|kin[ée]|salle de sport|s[ée]ance (de )?sport|🏋|🏠 maison|temps famille|ibrahim|anniversaire de ma femme|perso\b)/i;
 
 export const isPrivate = (s: string) => SNUS_RE.test(s) || PRIVATE_RE.test(s);
+/** 29/11 (6) : le planning de vie que Dzaryx pose dans l'agenda FIK (salle, trajets, douche, travail en Belgique, coucher,
+ *  créneaux « Libre — RDV possibles », bloc « Agence FIK — business Algérie ») + tout lieu en Belgique → jamais pour Karim. */
+const ROUTINE_RE = /(belgi|bruxelles|brussel|jette|laeken|wemmel|— travail|\btravail\b|salle de sport|\bsalle\b|trajet|retour maison|douche|petit[- ]d[ée]j|r[ée]veil|au lit|coucher|sommeil|sieste|libre — rdv|rdv possibles|agence fik — business|business alg[ée]rie|temps famille|en famille|\brepas\b)/i;
+export const isKouiderRoutine = (s: string) => ROUTINE_RE.test(s) || /^\s*(🍳|🍽️|🥜|🍲|🧠|😴|🏋️|🚿|⏰|🟢)/u.test(s);
 
 /** Outils dont le résultat est filtré pour Karim. */
 const READ_FILTERED = new Set(['whatsapp_web', 'list_emails', 'read_email', 'read_email_thread', 'read_email_attachment', 'list_agenda_events']);
@@ -35,7 +39,7 @@ export function filterForAssociate(name: string, input: Record<string, unknown>,
   }
   // Listes : on retire les lignes / blocs concernés
   const blocks = result.split(/\n(?=\s*(?:[•\-–*]|\d+[.)]|📧|📅|🗓|✉️))/);
-  const kept = blocks.filter(b => !isPrivate(b));
+  const kept = blocks.filter(b => !isPrivate(b) && !(name === 'list_agenda_events' && isKouiderRoutine(b.replace(/^\s*(?:[•\-–*]|\d+[.)]|📅|🗓)\s*/u, ''))));
   const removed = blocks.length - kept.length;
   return removed ? `${kept.join('\n')}\n(${removed} élément(s) privé(s) de Kouider masqué(s))` : result;
 }

@@ -73,6 +73,7 @@ export default function CalendarScreen() {
     if (actor === 'kouider') {
       base.splice(2, 0, { id: 'kouider', label: 'Kouider', col: SOURCE_COL.kouider });
     }
+    if (actor === 'karim') return base.filter(x => x.id !== 'houari');   // 29/11 (6) : Karim = agenda FIK seulement
     return base;
   }, [actor]);
 
@@ -267,7 +268,7 @@ export default function CalendarScreen() {
           </div>
         )}
         <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginTop: 10, paddingTop: 10, borderTop: `1px solid ${T.line}` }}>
-          {([['Location', T.ok], ['En attente', T.warn], ...((Object.entries(SOURCE_COL) as Array<[Source, string]>).map(([k, c]) => [`Agenda ${SOURCE_LABEL[k]}`, c]))] as Array<[string, string]>).map(([l, c]) => (
+          {([['Location', T.ok], ['En attente', T.warn], ...((Object.entries(SOURCE_COL) as Array<[Source, string]>).filter(([k]) => actor !== 'karim' || k === 'fik').map(([k, c]) => [`Agenda ${SOURCE_LABEL[k]}`, c]))] as Array<[string, string]>).map(([l, c]) => (
             <span key={l} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: T.muted }}><span style={{ width: 8, height: 8, borderRadius: '50%', background: c }} />{l}</span>
           ))}
         </div>

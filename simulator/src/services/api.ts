@@ -333,7 +333,8 @@ export const api = {
   getFinanceDashboard: () =>
     apiFetch<FinanceDash>('/api/finance/dashboard'),
 
-  getRecentProactives: () =>
+  // 29/11 (6) Karim : ni les notifications de Kouider, ni les fiches client « intelligence » (totaux depuis toujours), ni Nexus
+  getRecentProactives: () => _actor === 'karim' ? Promise.resolve({ messages: [] as Array<{ text: string; type: string; timestamp: string }> }) :
     apiFetch<{ messages: Array<{ text: string; type: string; timestamp: string }> }>(`/api/notifications/proactive/recent?actor=${_actor}`),
 
   getSmartReminders: () =>
@@ -1104,7 +1105,7 @@ export const business = {
   fetchClients: () =>
     apiFetch<{ clients: ClientSummary[] }>('/api/clients'),
 
-  fetchClientIntel: () =>
+  fetchClientIntel: () => _actor === 'karim' ? Promise.resolve({ clients: [] as ClientIntelligence[] }) :
     apiFetch<{ clients: ClientIntelligence[] }>(`/api/clients/intelligence?owner=${_actor}`),
 
   fetchClientDetail: (phone: string) =>
@@ -1422,7 +1423,7 @@ export const business = {
       .then(r => r.json() as Promise<{ status: string; uptime?: number }>)
       .catch(() => ({ status: 'error' })),
 
-  nexus: () =>
+  nexus: () => _actor === 'karim' ? Promise.reject(new Error('karim')) :
     fetch(`${BACKEND_URL}/api/nexus/live-status`, { headers: { Authorization: `Bearer ${getToken()}` } })
       .then(r => r.json() as Promise<{
         nexus_online: boolean; connected?: boolean;

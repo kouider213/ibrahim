@@ -324,6 +324,7 @@ function SecurityPanel({ open, onToggle, devOpen, onDevToggle }: { open: boolean
   const [devices, setDevices] = useState<Array<{ id: string; actor: string; label: string; last: string | null; created: string }>>([]);
 
   useEffect(() => {
+    if (getSimActor() === 'karim') return;   // 29/11 (6) : liste des appareils = Kouider seulement
     apiFetch<{ devices: typeof devices }>('/api/auth/devices').then(d => setDevices(d.devices ?? [])).catch(() => {});
   }, [msg]);
 
@@ -366,7 +367,7 @@ function SecurityPanel({ open, onToggle, devOpen, onDevToggle }: { open: boolean
           {msg && <div style={{ fontSize: 13, color: msg.ok ? T.ok : T.bad }}>{msg.text}</div>}
         </div>
       )}
-      <Item icon="smartphone" hue="#3d6bff" title="Appareils connectés" sub={devices.length ? `${devices.length} au total · ${active} actif${active > 1 ? 's' : ''} cette semaine` : 'Chargement…'} onClick={onDevToggle} right={<Chev open={devOpen} />} />
+      {getSimActor() !== 'karim' && <Item icon="smartphone" hue="#3d6bff" title="Appareils connectés" sub={devices.length ? `${devices.length} au total · ${active} actif${active > 1 ? 's' : ''} cette semaine` : 'Chargement…'} onClick={onDevToggle} right={<Chev open={devOpen} />} />}
       {devOpen && sorted.map(d => (
         <Item key={d.id} title={<span style={{ fontSize: 14 }}>{d.actor === 'houari' ? 'Houari' : 'Kouider'} · {d.label.replace(/\s*—\s*\d{2}\/\d{2}\/\d{4}$/, '')}</span>}
           sub={`Vu ${ago(d.last)} · ajouté le ${new Date(d.created).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}`}

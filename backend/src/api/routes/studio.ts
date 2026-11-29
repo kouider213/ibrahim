@@ -10,8 +10,11 @@ import { EDIT_FORMATS, EDIT_LOOKS, EDIT_CAPTIONS, startEdit, uploadUrl, type Edi
 
 // Page « STUDIO VIDÉO » de l'app (Kouider) : vidéos IA réalistes (Kling 3, Veo 3.1, Seedance 2) montées en 9:16.
 const router = Router();
+// 29/11 (6) Kouider : Karim a la page TIKTOK (stats, idées de pub, réunion) mais PAS le studio vidéo IA payant.
+const KARIM_STUDIO = new Set(['/tiktok', '/pub-tiktok', '/tiktok-meeting']);
 router.use(requireMobileAuth, (req, res, next) => {
-  if (req.mobileActor?.id !== 'kouider') { res.status(403).json({ error: 'Réservé à Kouider' }); return; }
+  const ok = req.mobileActor?.id === 'kouider' || (req.mobileActor?.id === 'karim' && KARIM_STUDIO.has(req.path.replace(/\/+$/, '')));
+  if (!ok) { res.status(403).json({ error: 'Réservé à Kouider' }); return; }
   next();
 });
 const fail = (res: import('express').Response, err: unknown, code = 500) =>
@@ -129,13 +132,13 @@ router.get('/tiktok', async (_req, res) => {
 // Créer une pub depuis une idée de l'équipe (plan ≈ 1 min → la pub arrive sur Telegram + ici, avec les boutons de publication)
 router.post('/pub-tiktok', async (req, res) => {
   const idea = String((req.body ?? {}).idea ?? '').slice(0, 800);
-  res.json({ message: '🎬 Pub lancée : prête dans 5 à 12 min sur Telegram et ici, avec le choix de la publier sur TikTok.' });
+  res.json({ message: req.mobileActor?.id === 'karim' ? '🎬 Pub lancée : prête dans 5 à 12 min. Kouider la reçoit sur Telegram et choisit de la publier.' : '🎬 Pub lancée : prête dans 5 à 12 min sur Telegram et ici, avec le choix de la publier sur TikTok.' });
   void import('../../marketing/tiktok-pub.js').then(m => m.tiktokPubTool({ idea }, 'kouider'))
     .catch(e => console.warn('[studio] pub-tiktok', e instanceof Error ? e.message : e));
 });
 // Réunion d'équipe tout de suite (relit TikTok ≈ 2 min) → Telegram
-router.post('/tiktok-meeting', async (_req, res) => {
-  res.json({ message: '📊 Réunion lancée : je relis ton TikTok, le compte-rendu arrive sur Telegram dans 2-3 min.' });
+router.post('/tiktok-meeting', async (req, res) => {
+  res.json({ message: req.mobileActor?.id === 'karim' ? '📊 Réunion lancée : je relis le TikTok FIK, Kouider reçoit le compte-rendu sur Telegram dans 2-3 min.' : '📊 Réunion lancée : je relis ton TikTok, le compte-rendu arrive sur Telegram dans 2-3 min.' });
   void import('../../marketing/tiktok-growth.js').then(m => m.weeklyMeeting(true)).catch(e => console.warn('[studio] réunion', e instanceof Error ? e.message : e));
 });
 
