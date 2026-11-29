@@ -71,10 +71,10 @@ export async function analyseVie() {
       tone: o.month.pace >= target ? 'ok' : 'warn' });
   }
   if (cut?.weight?.current) {
-    const w = cut.weight, goal = w.goalKg ?? 75;
+    const w = cut.weight, goal = w.goalKg ?? 72;
     obj.push({ id: 'poids', icon: '💪', title: `Poids : ${fr1(goal)} kg puis recomposition`, now: `${fr1(w.current)} kg`, target: `${fr1(goal)} kg`,
       pct: w.toLose > 0 ? null : 100, by: w.eta ? dL(w.eta) : null,
-      text: w.toLose > 0 ? (w.eta ? `À ${fr1(w.rateWeek ?? 0)} kg/semaine, tu y es le ${dL(w.eta)}.` : 'Pas assez de pesées récentes pour calculer la date : pèse-toi 3 matins par semaine.') : 'Objectif de poids atteint : on garde et on construit du muscle (75 kg = plancher).',
+      text: w.toLose > 0 ? (w.eta ? `À ${fr1(w.rateWeek ?? 0)} kg/semaine, tu y es le ${dL(w.eta)}.` : 'Pas assez de pesées récentes pour calculer la date : pèse-toi 3 matins par semaine.') : `Objectif de poids atteint : on garde et on construit du muscle (${fr1(goal)} kg = plancher).`,
       tone: w.toLose > 0 && !w.eta ? 'warn' : 'ok' });
   }
   if (sl && sl.avg7 != null) obj.push({ id: 'sommeil', icon: '😴', title: 'Dormir 7 h par nuit', now: `${fr1(sl.avg7)} h`, target: '7 h', pct: Math.min(100, Math.round(sl.avg7 / 7 * 100)), by: null,

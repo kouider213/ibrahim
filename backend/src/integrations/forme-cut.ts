@@ -178,7 +178,7 @@ export async function cutStatus(uid: Uid = 'kouider') {
     if (pct > 3 && pct < 50) {
       const kgNow = real, leanKg = r1(kgNow * (1 - pct / 100)), fatKg = r1(kgNow - leanKg);
       const absKg = r1(leanKg / 0.88);                       // poids où il serait à 12 % (abdos visibles) en gardant son muscle
-      const floor = goalKg ?? 75;
+      const floor = goalKg ?? 72;
       const atFloorPct = absKg < floor ? Math.round((1 - leanKg / floor) * 1000) / 10 : null;   // plancher 75 kg : % de gras à 75 kg
       const toGo = Math.max(0, kgNow - Math.max(absKg, floor));
       const absEta = atFloorPct == null && rateWeek && rateWeek > 0 ? addDays(today, Math.ceil(toGo / rateWeek * 7)) : null;

@@ -53,8 +53,9 @@ export async function meCard(): Promise<MeCard> {
     { id: 'proteines', label: 'Protéines / jour', now: protAvg(0), prev: protAvg(1), unit: 'g', better: 'up', note: food ? `objectif ${food.b.proteinGoal} g` : undefined },
     { id: 'demis', label: 'Demis Liberté', now: demis(0), prev: demis(1), unit: '', better: 'down' },
   ];
-  // 75 kg = plancher ET objectif (sèche finie) : sous 75 kg la baisse n'est plus « mieux »
-  if ((week[0]!.now ?? 99) <= 75.5) week[0]!.note = 'plancher 75 kg : on stabilise';
+  // Plancher de poids fixé par lui (75 kg jusqu'au 29/11, puis 72 kg « je veux être musclé ») : dessous, la baisse n'est plus « mieux »
+  const floorKg = Number(await kvGet('kouider:forme:floor_kg').catch(() => null)) || 75;
+  if ((week[0]!.now ?? 99) <= floorKg + 0.5) week[0]!.note = `plancher ${floorKg} kg : on stabilise`;
 
   return {
     today, session,
