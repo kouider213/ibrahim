@@ -39,6 +39,8 @@ export interface Partner {
   payment_terms?: string;              // ex. « paiement à la fin de chaque location, cash »
   commission_pct?: number | null;      // si le partenaire travaille à la commission
   deposit?: string; contract?: string; since?: string; rating?: number | null; notes?: string;
+  // 29/11 : photo pour le reconnaître, surnom (« Houari Douba » ≠ « Houari bof »), bénéfice partagé avec Karim ou non
+  photo?: string; nickname?: string; share_karim?: boolean;
   offers: Offer[]; created_at: string; updated_at: string;
 }
 export type PartnerView = Partner & { stats: { offers: number; byType: Partial<Record<OfferType, number>>; avgMarginPct: number | null } };
@@ -134,17 +136,22 @@ function partnerFields(b: Record<string, unknown>): Partial<Partner> {
   set('name', str(b['name'], 80));
   set('role', str(b['role'], 120));
   if (b['status'] && PARTNER_STATUS.includes(b['status'] as Partner['status'])) f.status = b['status'] as Partner['status'];
-  for (const k of ['phone', 'whatsapp', 'email', 'city', 'address', 'payment_terms', 'deposit', 'contract', 'since', 'notes'] as const) {
+  for (const k of ['phone', 'whatsapp', 'email', 'city', 'address', 'payment_terms', 'deposit', 'contract', 'since', 'notes', 'nickname'] as const) {
     if (k in b) f[k] = str(b[k]) ?? '';
   }
   if ('commission_pct' in b) f.commission_pct = num(b['commission_pct']);
+  if ('share_karim' in b) f.share_karim = b['share_karim'] !== false && b['share_karim'] !== 'false';
+  if (b['remove_photo'] === true) f.photo = '';
   if ('rating' in b) { const r = num(b['rating']); f.rating = r == null ? null : Math.max(1, Math.min(5, Math.round(r))); }
   return f;
 }
 
-export async function upsertPartner(b: Record<string, unknown>, id?: string): Promise<Partner> {
+export async function upsertPartner(b: Record<string, unknown>, id?: string, extraPhoto?: string): Promise<Partner> {
   const list = await load();
   const fields = partnerFields(b);
+  // photo de la personne : base64 (app) ou photo envoyée dans le chat
+  const ph = extraPhoto ?? (b['photo'] ? (await uploadPhotos([b['photo']], 'partners/faces'))[0] : undefined);
+  if (ph) fields.photo = ph;
   if (id) {
     const p = list.find(x => x.id === id);
     if (!p) throw new Error('Partenaire introuvable');
@@ -309,7 +316,8 @@ function partnerText(p: PartnerView): string {
   const info = [p.role, p.city, p.phone && `📞 ${p.phone}`, p.whatsapp && `WhatsApp ${p.whatsapp}`, p.email, p.payment_terms && `Paiement : ${p.payment_terms}`,
     p.commission_pct != null && `Commission ${p.commission_pct} %`, p.deposit && `Caution : ${p.deposit}`, p.contract && `Contrat : ${p.contract}`, p.since && `Depuis ${p.since}`,
     p.rating && `${'★'.repeat(p.rating)}`].filter(Boolean).join(' · ');
-  return `🤝 ${p.name} (${p.status})${info ? `\n${info}` : ''}${p.notes ? `\nNotes : ${p.notes}` : ''}\n${p.offers.length ? p.offers.map(offerLine).join('\n') : 'Aucune offre enregistrée.'}${p.stats.avgMarginPct != null ? `\nMarge moyenne : ${p.stats.avgMarginPct} %` : ''}`;
+  const extra = [p.nickname && `Surnom : ${p.nickname}`, p.share_karim === false ? 'Bénéfice : à Kouider seul (pas de partage avec Karim)' : 'Bénéfice : partagé 50/50 avec Karim', p.photo && 'photo enregistrée'].filter(Boolean).join(' · ');
+  return `🤝 ${p.name} (${p.status})\n${extra}${info ? `\n${info}` : ''}${p.notes ? `\nNotes : ${p.notes}` : ''}\n${p.offers.length ? p.offers.map(offerLine).join('\n') : 'Aucune offre enregistrée.'}${p.stats.avgMarginPct != null ? `\nMarge moyenne : ${p.stats.avgMarginPct} %` : ''}`;
 }
 
 export async function partnersTool(input: Record<string, unknown>, sessionId?: string): Promise<string> {
@@ -329,8 +337,10 @@ export async function partnersTool(input: Record<string, unknown>, sessionId?: s
         return `✅ Partenaire « ${np.name} » ajouté. Ajoute ses offres (véhicules, biens, services, activités) avec action add_offer, ou dans l'app : page PARTENAIRES.`;
       }
       case 'update_partner': {
-        const up = await upsertPartner(input['new_name'] ? { ...input, name: input['new_name'] } : { ...input, name: undefined }, needP().id);
-        return `✅ Fiche de ${up.name} mise à jour.`;
+        const face = input['set_photo'] === true ? (await takeSessionPhotos(sessionId))[0] : undefined;
+        if (input['set_photo'] === true && !face) return 'Envoie-moi d\'abord la photo de la personne dans le chat, puis redemande.';
+        const up = await upsertPartner(input['new_name'] ? { ...input, name: input['new_name'], photo: undefined } : { ...input, name: undefined, photo: undefined }, needP().id, face);
+        return `✅ Fiche de ${up.name} mise à jour${face ? ' (photo ajoutée)' : ''}.`;
       }
       case 'remove_partner': {
         if (input['confirm'] !== true) return `⚠️ Supprimer ${needP().name} et ses ${p!.offers.length} offre(s) de la liste des partenaires ? (les voitures/biens restent sur le site). Rappelle avec confirm=true après le oui de Kouider.`;

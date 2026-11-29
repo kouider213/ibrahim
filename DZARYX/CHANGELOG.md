@@ -1,3 +1,8 @@
+## 29/11/2026 (10) — Houari Douba = bénéfice à Kouider seul + photo des partenaires
+- Partenaire réglé « à moi seul » (share_karim=false) : ses voitures et ses affaires ne sont jamais partagées avec Karim. Houari Douba (16 voitures = toutes les locations) réglé ainsi.
+- « houari douba » dans les notes / le libellé exclut aussi du partage (comme « houari bof »).
+- Fiche partenaire : photo de la personne (app + photo envoyée sur Telegram, set_photo), surnom, interrupteur « Bénéfice partagé 50/50 avec Karim / à moi seul ». App v338.
+
 ## 29/11/2026 (9) — Bénéfice FIK partagé 50/50 avec Karim
 - Nouveau `fik-split.ts` : marge = prix client − prix proprio, partagée 50/50 pour tout ce qui est créé depuis le 29/11 (locations, reventes de voitures, appart / maison). Exclu : réservations d'avant, affaires « Houari bof », locations directes de Houari.
 - `finance.ts` : `fik_margin`, `karim_share`, `split` par réservation ; `kouider_profit` = part de celui qui regarde (Kouider ou Karim) ; rapport mensuel affiche marge FIK + part Karim.

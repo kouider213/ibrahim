@@ -1,4 +1,4 @@
-import { splitApplies, splitMargin, viewerShare } from './fik-split.js';
+import { splitApplies, splitMargin, viewerShare, soloCarIds } from './fik-split.js';
 import { supabase } from './supabase.js';
 import { VEHICLE_PRICING } from '../config/pricing.js';
 
@@ -29,6 +29,7 @@ export interface FinancialBooking {
   fik_margin?:           number | null;
   karim_share?:          number | null;
   split?:                boolean;
+  solo?:                 boolean;            // voiture d'un partenaire « à moi seul » (Houari Douba)
 }
 
 export interface FinancialReport {
@@ -153,6 +154,7 @@ export function computeBookingFinancials(b: {
   discount_applied?:    number | null;
   notes?:               string | null;
   created_at?:          string | null;
+  solo?:                boolean;
 }): {
   nb_days:              number;
   client_price_per_day: number | null;
@@ -216,7 +218,7 @@ export function computeBookingFinancials(b: {
   const data_complete = client_price_per_day != null && owner_price_per_day != null;
 
   // 29/11 : marge partagée 50/50 avec Karim pour ce qui est créé depuis le 29/11 (hors Houari bof) — fik-split.ts
-  const split = splitApplies({ created_at: b.created_at, notes: b.notes, rented_by: rentedBy });
+  const split = splitApplies({ created_at: b.created_at, notes: b.notes, rented_by: rentedBy, solo: b.solo });
   const karim_share = splitMargin(fik_margin, split).karim;
   const kouider_profit = viewerShare(fik_margin, split);
 
@@ -256,7 +258,7 @@ export async function getFinancialReport(year: number, month?: number): Promise<
 
   const { data, error } = await supabase
     .from('bookings')
-    .select('id, client_name, start_date, end_date, nb_days, final_price, client_price_per_day, owner_price_per_day, discount_applied, paid_amount, payment_status, rented_by, status, currency, notes, created_at, cars(name)')
+    .select('id, client_name, start_date, end_date, nb_days, final_price, client_price_per_day, owner_price_per_day, discount_applied, paid_amount, payment_status, rented_by, status, currency, notes, created_at, car_id, cars(name)')
     .in('status', ['CONFIRMED', 'COMPLETED', 'ACTIVE'])
     .lte('start_date', endDate)
     .gte('end_date',   startDate)
@@ -268,7 +270,7 @@ export async function getFinancialReport(year: number, month?: number): Promise<
     id: string; client_name: string; start_date: string; end_date: string;
     nb_days?: number | null; final_price: number | null;
     client_price_per_day?: number | null; owner_price_per_day?: number | null;
-    discount_applied?: number | null; notes?: string | null; created_at?: string | null;
+    discount_applied?: number | null; notes?: string | null; created_at?: string | null; car_id?: string | null;
     paid_amount?: number | null; payment_status?: string | null;
     rented_by?: string | null; status: string; currency?: string | null;
     cars?: { name: string } | { name: string }[] | null;
@@ -279,10 +281,12 @@ export async function getFinancialReport(year: number, month?: number): Promise<
   const pcfg = rp ? await rp.profitCfg().catch(() => null) : null;
   const manualById = new Map<string, number>();
   if (rp && pcfg) for (const b of raw) { const m = rp.manualProfitEur(pcfg, b.id); if (m != null) manualById.set(b.id, m); }
+  const soloCars = await soloCarIds();   // 29/11 : voitures de Houari Douba → bénéfice à Kouider seul
   const result: FinancialBooking[] = raw.map(b => {
     const carObj = Array.isArray(b.cars) ? b.cars[0] : b.cars;
     const calc   = computeBookingFinancials({
       ...b,
+      solo:                 !!b.car_id && soloCars.has(b.car_id),
       client_price_per_day: b.client_price_per_day ?? null,
       owner_price_per_day:  b.owner_price_per_day  ?? null,
       discount_applied:     b.discount_applied      ?? null,
@@ -309,6 +313,7 @@ export async function getFinancialReport(year: number, month?: number): Promise<
       fik_margin:           manualById.get(b.id) ?? calc.fik_margin,
       karim_share:          manualById.has(b.id) ? splitMargin(manualById.get(b.id)!, calc.split).karim : calc.karim_share,
       split:                calc.split,
+      solo:                 !!b.car_id && soloCars.has(b.car_id),
       discount_applied:     calc.discount_applied,
       price_source:         calc.price_source,
       data_complete:        calc.data_complete,
