@@ -10,17 +10,43 @@ const _rawSupabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY, {
 // 29/11 associé Karim : pendant SES requêtes (contexte AsyncLocalStorage, auth/associate.ts), les tables datées ne
 // montrent / ne modifient que les lignes depuis sa date d'entrée, et les tables privées sont refusées. Hors de son
 // contexte (Kouider, tâches de fond) : client Supabase strictement inchangé.
+// 29/11 (4) Kouider « tout cacher » : les voitures des partenaires qu'il ne partage pas avec Karim (share_karim=false,
+// aujourd'hui Houari Douba) et leurs locations sont invisibles pour Karim. Liste gardée en cache (relue toutes les 60 s).
+let hiddenCars: string[] = [];
+async function refreshHiddenCars(): Promise<void> {
+  try {
+    const { data } = await _rawSupabase.from('app_kv').select('value').eq('key', 'partners:v1').maybeSingle();
+    const raw = (data as { value?: unknown } | null)?.value;
+    const list = (typeof raw === 'string' ? JSON.parse(raw) : raw ?? []) as Array<{ share_karim?: boolean; offers?: Array<{ car_id?: string | null }> }>;
+    hiddenCars = list.filter(p => p.share_karim === false).flatMap(p => (p.offers ?? []).map(o => o.car_id)).filter((x): x is string => !!x && /^[\w-]+$/.test(x));
+  } catch { /* on garde la dernière liste */ }
+}
+void refreshHiddenCars();
+setInterval(() => { void refreshHiddenCars(); }, 60_000).unref();
+export const refreshAssociateHiddenCars = refreshHiddenCars;
+const HIDDEN_CAR_COL: Record<string, string> = { cars: 'id', bookings: 'car_id', car_photos: 'car_id' };
+
+type Filterable = { gte: (c: string, x: string) => Filterable; or: (f: string) => Filterable; not: (c: string, op: string, v: string) => Filterable };
 function scopedFrom(table: string) {
   const qb = _rawSupabase.from(table);
   if (!inAssociateContext()) return qb;
   if (ASSOCIATE_BLOCKED_TABLES.has(table)) throw new Error('🔒 Données réservées à Kouider');
   const col = ASSOCIATE_DATED_TABLES[table];
-  if (!col) return qb;
+  const carCol = HIDDEN_CAR_COL[table];
+  if (!col && !carCol) return qb;
   return new Proxy(qb, {
     get(target, prop, recv) {
       const v = Reflect.get(target, prop, recv);
       if ((prop === 'select' || prop === 'update' || prop === 'delete') && typeof v === 'function') {
-        return (...args: unknown[]) => (v as (...a: unknown[]) => { gte: (c: string, x: string) => unknown }).apply(target, args).gte(col, ASSOCIATE_SINCE);
+        return (...args: unknown[]) => {
+          let q = (v as (...a: unknown[]) => Filterable).apply(target, args);
+          if (col) q = q.gte(col, ASSOCIATE_SINCE);
+          if (carCol && hiddenCars.length) {
+            const ids = `(${hiddenCars.join(',')})`;
+            q = carCol === 'id' ? q.not('id', 'in', ids) : q.or(`${carCol}.is.null,${carCol}.not.in.${ids}`);
+          }
+          return q;
+        };
       }
       return typeof v === 'function' ? v.bind(target) : v;
     },
