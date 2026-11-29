@@ -1,3 +1,8 @@
+## 29/11/2026 (2) — Revue générale : Liberté, auto-critique, cash
+- Liberté : au-dessus du palier, la réponse directe affichait la consigne au cerveau (« La date du zéro NE BOUGE PAS (25/11 : il veut arrêter au plus vite)… Je l'appelle. ») → retirée.
+- Auto-critique : « augmente le programme à 4 demis » obéi était proposé comme erreur (« ne jamais modifier une règle fixée ») → consigne ajoutée ; 2 fausses règles retirées de improve:pending (celle-ci + « notifications non demandées »).
+- Cash : « je suis retombé à 2200 € mais aujourd'hui je récupère 400 € » partait dans l'argent du jour (« il te reste -90 € ») → total global (banc phase1 197/197).
+
 ## 29/11/2026 — Appels : Dzaryx comprend mieux Kouider
 Appel du 29/11 8h49 (démarchage Biloki) : 4 « lis-la » jetés comme bruit, rappel sans contexte, question « c'est un site qu'il a ? » prise pour une affirmation, envoi WhatsApp coupé. Revue des appels depuis le 13/11 → autres corrections.
 - `tgcall/gemini_live.py` : « lila / lilas / limón / lisa » → « Lis-la. » ; un mot seul juste après une question de Dzaryx n'est plus filtré comme bruit ; son nom mal transcrit (« Astérix », « Zarix », « Jarik », « Zarico »…) → « Dzaryx » (13/11 il avait raconté Astérix) ; consignes : questions sans « ? » = y répondre d'abord, rien après end_call.

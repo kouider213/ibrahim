@@ -141,7 +141,10 @@ export function parseMoneyCommand(raw: string): MoneyCommand | null {
     // 27/11 soir : l'ARGENT DU JOUR (ventes du jour − ce qu'il a pris dessus)
     const dayRef = /aujourd'hui|\bdu jour\b|de la journ[ée]e|\bce jour\b|\bhier\b/i.test(msg);
     const noQ = !/\?|combien/i.test(msg) && !/au total|en tout|tout confondu|[ée]pargne|sur (?:le|mon) compte/i.test(msg);
-    if (dayRef && noQ && /cash|caisse|argent|ventes?\b|recette|sous\b|snus|thune/i.test(msg)) {
+    // 29/11 banc : « j'ai pris 200 du cash hier donc je suis retombé à 2200 mais aujourd'hui je récupère 400 » = CASH GLOBAL
+    // (un total « retombé à / il me reste ») → pas l'argent du jour (« il te reste -90 € »)
+    const globalTotal = /retomb\p{L}*|il me reste|r[ée]cup[èe]r\p{L}*/iu.test(msg);
+    if (dayRef && noQ && !globalTotal && /cash|caisse|argent|ventes?\b|recette|sous\b|snus|thune/i.test(msg)) {
       const tk = msg.match(/(?:pris|prendre|prends|pioch\p{L}*|retir\p{L}*|enlev\p{L}*|sorti\p{L}*|utilis\p{L}*|emprunt\p{L}*)\D{0,14}?(\d[\d\s.,]*)/iu)
         ?? (/\b(?:sur|de|du|dans)\b/i.test(msg) ? msg.match(/(?:^|\s)(?:[−–-]|moins)\s*(\d[\d\s.,]*)/i) : null);
       const tv = tk ? parseNum(tk[1]!) : null;
