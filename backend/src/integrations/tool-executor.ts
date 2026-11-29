@@ -283,6 +283,7 @@ export async function executeTool(
     if (block) { console.log(`[associate] outil refusé à Karim : ${name}`); return block; }
     if (!inAssociateContext()) return runAsAssociate(() => executeTool(name, input, sessionId));
   }
+  if (name === 'dispo_confirmee' && sessionId) input = { ...input, _sid: sessionId };   // 29/11 : vérifie ses vrais mots
   input = aliasToolInput(name, input);              // 05/11 : noms de champs inventés par le cerveau (booking_id, total_price…)
   input = await bookingByClient(name, input);        // 05/11 : « fais le contrat de Halfi » → il demandait l'ID de la résa
   const simulated = sandboxIntercept(name, input);   // crash-test : rien de réel ne part

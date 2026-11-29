@@ -110,11 +110,32 @@ Réponds UNIQUEMENT avec le texte du message.`;
 }
 
 /** Outil du cerveau : Kouider dit à Dzaryx ce qui est dispo (ou complet), même sans client en attente. */
+const DISPO_WORDS = /dispo|complet|libre|plein|full|disponible|lou[ée]|r[ée]serv[ée]|reste|pas de (voiture|place|v[ée]hicule)|j['’ ]?ai (des|une|la|le|plus|pas|rien|aucune?) |prends? (la|le)|available/i;
+
+/** Ses mots (sans les blocs [ … ] système) du dernier message de la session, s'il date de moins de 10 min. null = inconnu → on ne bloque pas. */
+async function lastOwnWords(sid: string): Promise<string | null> {
+  if (!sid || sid === 'unknown') return null;
+  try {
+    const { supabase } = await import('./supabase.js');
+    const { ownWords } = await import('./agentic-fallback.js');
+    const { data } = await supabase.from('conversations').select('content,created_at').eq('session_id', sid).eq('role', 'user')
+      .order('created_at', { ascending: false }).limit(1).maybeSingle();
+    if (!data || Date.now() - new Date(String(data.created_at)).getTime() > 10 * 60_000) return null;
+    return ownWords(String(data.content ?? ''));
+  } catch { return null; }
+}
+
 export async function dispoTool(input: Record<string, unknown>): Promise<string> {
   const a = String(input['action'] ?? 'list');
   if (a === 'set') {
     const text = String(input['text'] ?? '').trim();
     if (!text) return '❌ Dis-moi ce qui est dispo (ses mots exacts dans text).';
+    // 29/11 (contrôle de nuit 28/11) : « je lui ai déjà répondu » → le cerveau a inventé « complet du 18 au 22 » et l'a retenu.
+    // On ne retient que si SON dernier message parle lui-même de dispo / complet.
+    const said = await lastOwnWords(String(input['_sid'] ?? ''));
+    if (said !== null && !DISPO_WORDS.test(said)) {
+      return `❌ Pas retenu : Kouider n'a pas dit lui-même ce qui est dispo ou complet (« ${said.slice(0, 80)} »). N'invente rien : demande-lui ce qu'il a répondu au client si besoin.`;
+    }
     await confirmDispo(text, input['chat'] ? String(input['chat']) : undefined);
     return `✅ Retenu 72 h${input['chat'] ? ` pour ${input['chat']}` : ''} : « ${text} ». Les prochaines réponses aux clients s'en serviront (et seulement de ça).`;
   }
