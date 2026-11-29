@@ -1,4 +1,6 @@
-## 29/11/2026 (2) — Revue générale : Liberté, auto-critique, cash
+## 29/11/2026 (2) — Revue générale : Liberté, auto-critique, cash, FORME, site
+- FORME (kv kouider:sport:program, sauvegarde hors repo) : HAUT A + Développé incliné haltères + Relevés de jambes sur banc ; HAUT C + Développé décliné + Crunch décliné ; ABDOS + Roue abdominale + Crunch inversé.
+- Site : 50 pages du sitemap/accueil + 60 images vérifiées → toutes OK, pas de Belgique, options = siège bébé seulement.
 - Liberté : au-dessus du palier, la réponse directe affichait la consigne au cerveau (« La date du zéro NE BOUGE PAS (25/11 : il veut arrêter au plus vite)… Je l'appelle. ») → retirée.
 - Auto-critique : « augmente le programme à 4 demis » obéi était proposé comme erreur (« ne jamais modifier une règle fixée ») → consigne ajoutée ; 2 fausses règles retirées de improve:pending (celle-ci + « notifications non demandées »).
 - Cash : « je suis retombé à 2200 € mais aujourd'hui je récupère 400 € » partait dans l'argent du jour (« il te reste -90 € ») → total global (banc phase1 197/197).
