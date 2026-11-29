@@ -404,6 +404,21 @@ export async function runMoneyCommand(c: MoneyCommand): Promise<string> {
 export async function moneyToolAction(action: string, input: Record<string, unknown>): Promise<string | null> {
   const today = localNow().date;
   if (action === 'total') return totalText();
+  // 29/11 : location appart / maison / villa (bénéfice = prix client − prix propriétaire) et vente de voiture → MON ARGENT
+  const catTxt = String(input['cat'] ?? '').toLowerCase();
+  const logement = action === 'logement' || (action === 'vente' && /appart|maison|villa|studio|logement/.test(catTxt));
+  const voiture = action === 'vente_voiture' || (action === 'vente' && /voiture|v[ée]hicule|auto/.test(catTxt) && !/loc|fik/.test(catTxt));
+  if (logement || voiture) {
+    const ma = await import('./mon-argent.js');
+    const kind = /maison/.test(catTxt + String(input['kind'] ?? '')) ? 'maison' : /villa/.test(catTxt + String(input['kind'] ?? '')) ? 'villa' : /studio/.test(catTxt + String(input['kind'] ?? '')) ? 'studio' : 'appartement';
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(String(input['date'] ?? '')) ? String(input['date']) : today;
+    const label = input['label'] ? String(input['label']) : undefined;
+    const client = Number(input['client_price']), owner = Number(input['owner_price']), amount = Number(input['amount']);
+    const r = logement
+      ? await ma.monArgentAdd(client > 0 ? { cat: 'appartement', client, owner: owner > 0 ? owner : 0, kind, date, label } : { cat: 'appartement', client: amount, owner: 0, kind, date, label })
+      : await ma.monArgentAdd({ cat: 'vente-voiture', amount, date, label });
+    return `✅ ${r} — noté dans MON ARGENT.`;
+  }
   if (action === 'meilleur_jour') return bestDayText();
   if (action === 'recap') return runMoneyCommand({ ask: { kind: 'recap', ...(input['from'] ? { from: String(input['from']) } : input['depuis_debut'] ? {} : { from: `${today.slice(0, 7)}-01` }), to: today, ...(input['depuis_debut'] ? { title: 'depuis le début' } : {}) } });
   if (action === 'cash') { const a = Number(input['amount']); if (Number.isFinite(a) && a > 0) return runMoneyCommand({ cash: Math.round(a) }); return runMoneyCommand({ ask: { kind: 'cash' } }); }

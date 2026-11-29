@@ -3,6 +3,7 @@ import { BACKEND_URL, getToken } from '../../services/api.ts';
 import { SkeletonCards } from '../ui/Premium.tsx';
 import { T, Screen, PageHeader, HeadBtn, Chips, Segmented, Card, Badge, Avatar, Btn, btnStyle, Empty, Sheet, Field, inputStyle } from '../ui/Kit.tsx';
 import { Ico } from '../ui/Icon.tsx';
+import { GainSheet, type GainCat, type GainRef } from './GainSheet.tsx';
 
 interface Demande {
   id: string;
@@ -196,11 +197,19 @@ export default function DemandesScreen() {
     window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank');
   };
 
+  // 29/11 (Kouider : « vente de voiture et appartement connectés avec les demandes, les leads ») : une demande gagnée
+  // (conclue / livrée / finalisée) ouvre « Tu as gagné combien ? » → MON ARGENT, lié à la demande. Réservations = FIK (déjà compté).
+  const [gain, setGain] = useState<{ cat: GainCat; ref: GainRef } | null>(null);
   const act = async (d: Demande, status: string, okMsg: string) => {
     setBusy(d.id);
     try {
       await postJson('/api/demandes/update', { source: d.source, id: rawId(d.id), status });
       showToast(okMsg);
+      if (d.source !== 'booking' && ['conclu', 'DELIVERED', 'FINALIZED', 'COMPLETED'].includes(status)) {
+        const t = `${d.title} ${d.kind ?? ''} ${d.meta ?? ''}`;
+        const cat: GainCat = d.kind === 'immo' || /appart|maison|villa|studio|logement|immo|chambre|s[ée]jour/i.test(t) ? 'appartement' : d.kind === 'voiture' || d.source === 'import' || /voiture|v[ée]hicule|achat|vente/i.test(t) ? 'vente-voiture' : 'autre';
+        setGain({ cat, ref: { src: d.source, id: rawId(d.id), title: [d.client_name, d.title].filter(Boolean).join(' · ').slice(0, 70), kind: d.kind, closed: true } });
+      }
       await load();
     } catch (e) { showToast(e instanceof Error ? e.message : 'Erreur'); }
     finally { setBusy(''); }
@@ -367,6 +376,7 @@ export default function DemandesScreen() {
         </Sheet>
       )}
 
+      {gain && <GainSheet cat={gain.cat} ref0={gain.ref} onClose={() => setGain(null)} onSaved={m => { setGain(null); showToast(`💰 ${m}`); }} />}
       {showNew && (
         <Sheet title="Nouvelle demande" subtitle="Dossier d'achat, immo, pack ou importation" onClose={() => setShowNew(false)}
           footer={<>

@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../../services/api.ts';
 import { T, tone, PageHeader, Screen, SectionTitle, Btn, Sheet, Field, inputStyle, Badge, Empty, money, glass, CountUp, HeadBtn } from '../ui/Kit.tsx';
 import { SkeletonCards } from '../ui/Premium.tsx';
 import { DepartCard } from './DepartPlan.tsx';
 import { ProdTag, type StockOv } from './StockScreen.tsx';
+import { GainSheet } from './GainSheet.tsx';
 
 // MON ARGENT (27/11) : tout l'argent de Kouider hors salaire — snus (à la pièce), appartement (prix client − propriétaire),
 // vente de voiture, autre / heures sup + bénéfice FIK automatique. Soldes, graphiques, départ pour Oran, 20 repères, conseiller.
@@ -16,7 +17,7 @@ export interface MonArgent {
   balances: { compte: number; cash: number; aRecuperer?: number; total: number; compteAt: string | null; cashAt: string | null };
   today: { total: number; bySource: Src[]; day?: DayMoney }; week: { total: number };
   month: { total: number; prev: number; pace: number; bySource: Src[]; depenses: number }; year: { total: number; bySource: Src[] };
-  snus: { today: number; todayEur: number; week: number; month: number; monthEur: number; avgUnit: number | null; costPiece: number | null; marginPiece: number | null; discount: number; perDay: number };
+  snus: { today: number; todayEur: number; week: number; month: number; monthEur: number; avgUnit: number | null; costPiece: number | null; marginPiece: number | null; discount: number; perDay: number; counted?: number };
   depart: { moveAt: string | null; label: string | null; upfront: number; pct: number | null } | null;
   insights: Array<{ icon: string; title: string; text: string; tone: 'ok' | 'warn' | 'info' }>;
   bestDays: Array<{ d: string; amount: number; day: string }>;
@@ -116,18 +117,19 @@ export default function MonArgentScreen() {
 
   const post = async (path: string, body: unknown, ok: (r: { message?: string; overview?: MonArgent; answer?: string }) => void) => {
     setBusy(true);
-    try { const r = await apiFetch<{ message?: string; overview?: MonArgent; answer?: string }>(path, { method: 'POST', body: JSON.stringify(body) }); if (r.overview) setO(r.overview); ok(r); }
-    catch (e) { flash(e instanceof Error ? e.message : 'Erreur'); }
-    finally { setBusy(false); }
+    // 29/11 « j'arrive pas à valider 10 pièces » : une requête bloquée laissait tous les boutons gelés (busy) → coupée à 25 s
+    const ctrl = new AbortController(); const tm = setTimeout(() => ctrl.abort(), 25_000);
+    try { const r = await apiFetch<{ message?: string; overview?: MonArgent; answer?: string }>(path, { method: 'POST', body: JSON.stringify(body), signal: ctrl.signal }); if (r.overview) setO(r.overview); ok(r); }
+    catch (e) { flash(ctrl.signal.aborted ? '⚠️ Pas de réponse du serveur : vérifie l\'historique avant de réessayer' : e instanceof Error ? e.message.replace(/^API \d+: /, '') : 'Erreur'); }
+    finally { clearTimeout(tm); setBusy(false); }
   };
   const saveSnus = () => qty > 0 && void post('/api/mon-argent/add', { cat: 'snus', qty, tarif, ...(pid ? { pid } : {}) }, r => { setQty(0); flash(`✅ ${r.message}`); });
+  const quickTen = (tarif: 'lot' | 'six') => void post('/api/mon-argent/add', { cat: 'snus', qty: 10, tarif, ...(pid ? { pid } : {}) }, r => { setQty(0); flash(`✅ ${r.message}`); });
   const quickOne = (unit: 5 | 6) => void post('/api/mon-argent/add', { cat: 'snus', qty: 1, tarif: unit === 5 ? 'cinq' : 'six', ...(pid ? { pid } : {}) }, r => flash(`✅ ${r.message}`));
-  const saveOther = () => {
-    if (!sheet) return;
-    const body = sheet === 'appartement' ? { cat: sheet, client: Number(f.client), owner: Number(f.owner || 0), label: f.label } : { cat: sheet, amount: Number(f.amount), label: f.label || (sheet === 'autre' ? 'Heures sup' : '') };
-    void post('/api/mon-argent/add', body, r => { setSheet(''); setF(s => ({ ...s, amount: '', client: '', owner: '', label: '' })); flash(`✅ ${r.message}`); });
-  };
   const preview = qty > 0 ? snusPrice(qty, tarif) : null;
+  // 29/11 : le bouton « Valider la vente » apparaît sous les +N — on le ramène au milieu de l'écran (sinon caché sous la barre du bas)
+  const valRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (qty > 0) valRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, [qty > 0]);   // eslint-disable-line react-hooks/exhaustive-deps
   const maxWd = Math.max(1, ...(o?.weekdays.map(w => w.avg) ?? [1]));
   const monthDiff = o && o.month.prev ? Math.round((o.month.pace - o.month.prev) / o.month.prev * 100) : null;
 
@@ -239,7 +241,7 @@ export default function MonArgentScreen() {
           </div>
           {preview ? (
             /* 27/11 : « je dois pouvoir valider la vente de 10 » → gros bouton bien visible juste sous les +N */
-            <div style={{ marginTop: 10 }}>
+            <div ref={valRef} style={{ marginTop: 10 }}>
               <button disabled={busy} onClick={saveSnus} className="dz-press" style={{ width: '100%', padding: '16px 12px', borderRadius: 16, border: 'none', background: `linear-gradient(135deg, ${SRC_COL.snus}, #0f7a4f)`, color: '#fff', fontFamily: T.font, cursor: 'pointer', boxShadow: `0 14px 28px -14px ${SRC_COL.snus}` }}>
                 <div style={{ fontSize: 18, fontWeight: 800 }}>{busy ? 'Enregistrement…' : `✅ Valider la vente : ${qty} pièce${qty > 1 ? 's' : ''}${pid && stock ? ` ${stock.products.find(p => p.id === pid)?.label ?? ''}` : ''}`}</div>
                 <div style={{ fontSize: 13.5, opacity: 0.9, marginTop: 2 }}>{qty} × {preview.unit} € = {fm(preview.amount)}{tarif === 'lot' && qty < 10 ? ' (le lot à 5 € commence à 10)' : ''}</div>
@@ -252,7 +254,13 @@ export default function MonArgentScreen() {
                 <button key={u} disabled={busy} onClick={() => quickOne(u)} className="dz-press" style={{ padding: '12px 0', borderRadius: 14, border: `1px solid ${SRC_COL.snus}`, background: 'transparent', color: T.text, fontSize: 14.5, fontWeight: 800, fontFamily: T.font, cursor: 'pointer' }}>1 pièce à {u} €<div style={{ fontSize: 11, color: T.muted, fontWeight: 600 }}>enregistrée tout de suite</div></button>
               ))}
             </div>
-            <div style={{ fontSize: 12.5, color: T.muted, marginTop: 10 }}>Plusieurs pièces : appuie sur +1, +2, +5, +10 (ils s'additionnent), puis « Valider la vente ». Ristourne client : « 1 pièce à 5 € ».</div>
+            {/* 29/11 : 10 pièces d'un coup, enregistrées tout de suite (sans passer par +10 puis Valider) */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 8, marginTop: 8 }}>
+              {([['lot', 50], ['six', 60]] as const).map(([t, eur]) => (
+                <button key={t} disabled={busy} onClick={() => quickTen(t)} className="dz-press" style={{ padding: '12px 0', borderRadius: 14, border: 'none', background: tone(SRC_COL.snus, 0.22), color: T.text, fontSize: 14.5, fontWeight: 800, fontFamily: T.font, cursor: 'pointer' }}>10 pièces à {eur} €<div style={{ fontSize: 11, color: T.muted, fontWeight: 600 }}>{t === 'lot' ? 'prix lot' : 'client à 6 €'} · tout de suite</div></button>
+              ))}
+            </div>
+            <div style={{ fontSize: 12.5, color: T.muted, marginTop: 10 }}>Autre nombre : appuie sur +1, +2, +5, +10 (ils s'additionnent), puis le gros bouton vert « Valider la vente ».</div>
           </>}
           <div style={{ display: 'flex', gap: 8, marginTop: 12, alignItems: 'center' }}>
             <div style={{ flex: 1, fontSize: 13.5 }}>📦 Stock : {x?.stock ? <b style={{ color: x.stock.pieces <= 30 ? T.bad : T.text }}>{x.stock.pieces} pièces</b> : <span style={{ color: T.muted }}>pas compté</span>}</div>
@@ -261,14 +269,15 @@ export default function MonArgentScreen() {
           </div>
           {o.snus.marginPiece != null && <div style={{ display: 'flex', gap: 14, marginTop: 12, paddingTop: 10, borderTop: `1px solid ${T.line}`, fontSize: 12.5, color: T.muted, flexWrap: 'wrap' }}>
             <span>Ce mois <b style={{ color: T.text }}>{o.snus.month} pièces</b></span>
-            <span>Prix moyen <b style={{ color: T.text }}>{o.snus.avgUnit?.toFixed(2)} €</b></span>
+            <span>Prix moyen <b style={{ color: T.text }}>{o.snus.avgUnit?.toFixed(2)} €</b>{o.snus.counted ? ` (${o.snus.counted} pièces comptées)` : ''}</span>
+            {o.snus.costPiece != null && <span>Coût <b style={{ color: T.text }}>{o.snus.costPiece.toFixed(2)} €</b> (factures)</span>}
             <span>Marge <b style={{ color: T.ok }}>{o.snus.marginPiece.toFixed(2)} €/pièce</b></span>
           </div>}
         </div>
 
         {/* Autres sources */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 8, marginBottom: 20 }}>
-          {([['appartement', '🏠', 'Appartement'], ['vente-voiture', '🚘', 'Vente voiture'], ['autre', '⏱️', 'Heures sup / autre']] as const).map(([id, ic, l]) => (
+          {([['appartement', '🏠', 'Appart / maison'], ['vente-voiture', '🚘', 'Vente voiture'], ['autre', '⏱️', 'Heures sup / autre']] as const).map(([id, ic, l]) => (
             <button key={id} onClick={() => setSheet(id)} className="dz-press" style={{ ...glass(SRC_COL[id]), borderRadius: 18, padding: '14px 8px', cursor: 'pointer', fontFamily: T.font, color: T.text, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
               <span style={{ fontSize: 24 }}>{ic}</span><span style={{ fontSize: 12.5, fontWeight: 700, textAlign: 'center' }}>{l}</span><span style={{ fontSize: 11, color: T.muted }}>+ ajouter</span>
             </button>
@@ -360,7 +369,7 @@ export default function MonArgentScreen() {
         {o.recent.length > 0 && <>
           <SectionTitle right={<span style={{ fontSize: 12, color: T.muted }}>{o.recent.length} ventes</span>}>Historique des ventes</SectionTitle>
           <div style={{ display: 'flex', gap: 6, marginBottom: 8, flexWrap: 'wrap' }}>
-            {[['', 'Tout'], ['snus', 'Snus'], ['prise', 'Pris'], ['appartement', 'Appart'], ['vente-voiture', 'Voiture'], ['autre', 'Autre']].map(([id, l]) => (
+            {[['', 'Tout'], ['snus', 'Snus'], ['prise', 'Pris'], ['appartement', 'Appart / maison'], ['vente-voiture', 'Voiture'], ['autre', 'Autre']].map(([id, l]) => (
               <button key={id} onClick={() => setFilter(id!)} style={{ padding: '6px 12px', borderRadius: 99, border: `1px solid ${filter === id ? T.accent : T.line}`, background: filter === id ? tone(T.accent, 0.15) : 'transparent', color: T.text, fontSize: 12.5, fontWeight: 700, fontFamily: T.font, cursor: 'pointer' }}>{l}</button>
             ))}
           </div>
@@ -397,15 +406,7 @@ export default function MonArgentScreen() {
         </Sheet>
       )}
       {(sheet === 'appartement' || sheet === 'vente-voiture' || sheet === 'autre') && (
-        <Sheet title={sheet === 'appartement' ? '🏠 Location d\'appartement' : sheet === 'vente-voiture' ? '🚘 Vente de voiture' : '⏱️ Heures sup / autre'}
-          subtitle={sheet === 'appartement' ? 'Ton bénéfice = prix payé par le client − prix du propriétaire' : 'Le montant que tu as gagné'}
-          onClose={() => setSheet('')} footer={<Btn variant="primary" disabled={busy} onClick={saveOther} style={{ width: '100%' }}>{busy ? '…' : 'Enregistrer'}</Btn>}>
-          {sheet === 'appartement' ? <>
-            <Field label="Prix payé par le client (€)"><input inputMode="decimal" value={f.client} onChange={e => setFF('client', e.target.value.replace(',', '.'))} style={inputStyle} /></Field>
-            <Field label="Prix du propriétaire (€)" hint={Number(f.client) > 0 ? `Ton bénéfice : ${fm(Math.max(0, Number(f.client) - Number(f.owner || 0)))}` : undefined}><input inputMode="decimal" value={f.owner} onChange={e => setFF('owner', e.target.value.replace(',', '.'))} style={inputStyle} /></Field>
-          </> : <Field label="Montant gagné (€)"><input inputMode="decimal" value={f.amount} onChange={e => setFF('amount', e.target.value.replace(',', '.'))} style={inputStyle} /></Field>}
-          <Field label="Note (facultatif)"><input value={f.label} placeholder={sheet === 'autre' ? 'Heures sup' : sheet === 'appartement' ? 'Quel appartement, quel client' : 'Quelle voiture'} onChange={e => setFF('label', e.target.value)} style={inputStyle} /></Field>
-        </Sheet>
+        <GainSheet cat={sheet} onClose={() => setSheet('')} onSaved={(m, ov) => { setSheet(''); if (ov) setO(ov as MonArgent); flash(`✅ ${m}`); }} />
       )}
       {sheet === 'objectifs' && (
         <Sheet title="🎯 Tes objectifs" onClose={() => setSheet('')} footer={<Btn variant="primary" disabled={busy} onClick={() => void post('/api/mon-argent/settings', { dayPieces: Number(g.dayPieces || 0), monthEur: Number(g.monthEur || 0) }, () => { setSheet(''); flash('✅ Objectifs enregistrés'); })} style={{ width: '100%' }}>Enregistrer</Btn>}>

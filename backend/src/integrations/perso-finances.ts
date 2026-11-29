@@ -82,6 +82,10 @@ const num = (v: unknown) => { const n = Number(String(v ?? '').replace(/\s/g, ''
 
 export async function financesTool(input: Record<string, unknown>): Promise<string> {
   const action = String(input['action'] ?? 'show');
+  // 29/11 : location appart/maison et vente de voiture → MON ARGENT (avant la caisse générique, qui les rangeait en « fik »)
+  if (action === 'logement' || action === 'vente_voiture' || (action === 'vente' && (/appart|maison|villa|studio|logement/i.test(String(input['cat'] ?? '')) || (/voiture|v[ée]hicule/i.test(String(input['cat'] ?? '')) && !/fik|loc/i.test(String(input['cat'] ?? '')))))) {
+    const r = await import('./argent-direct.js').then(m => m.moneyToolAction(action, input)); if (r !== null) return r;
+  }
   const other = await import('./argent-coach.js').then(m => m.argentTool(action, input));
   if (other !== null) return other;
   const direct = await import('./argent-direct.js').then(m => m.moneyToolAction(action, input));   // 02/11 : vrais chiffres (gains, meilleur jour, total, cash)

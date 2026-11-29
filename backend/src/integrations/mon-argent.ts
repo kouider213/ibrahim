@@ -11,11 +11,12 @@ import { localNow } from './morning-routine.js';
 import { supabase } from './supabase.js';
 
 type Entry = { d: string; t: 'vente' | 'achat' | 'depense' | 'prise'; cat: string; amount: number; mode: 'cash' | 'carte'; note?: string; at?: number;
-  pid?: string; qty?: number; unit?: number; tarif?: string; client?: number; owner?: number; label?: string };
+  pid?: string; qty?: number; unit?: number; tarif?: string; client?: number; owner?: number; label?: string;
+  kind?: string; ref?: { src: string; id: string; title?: string } };   // 29/11 : type de logement + lien demande/lead/bien du site
 const J = 'perso:journal';
 export const SOURCES = [
   { id: 'snus', label: 'Snus', icon: '🟢' },
-  { id: 'appartement', label: 'Appartement', icon: '🏠' },
+  { id: 'appartement', label: 'Appart / maison', icon: '🏠' },   // id gardé (anciennes lignes) ; 29/11 « on fait appartement ET maison »
   { id: 'vente-voiture', label: 'Vente voiture', icon: '🚘' },
   { id: 'autre', label: 'Autre / heures sup', icon: '➕' },
 ] as const;
@@ -29,7 +30,7 @@ export const snusPrice = (qty: number, tarif: string) => {
   const unit = tarif === 'cinq' ? 5 : tarif === 'six' ? 6 : tarif === 'lot' ? (qty >= 10 ? 5 : 6) : 6;
   return { unit, amount: qty * unit };
 };
-const LABEL: Record<string, string> = { cash: 'Autre (cash)', fik: 'Locations FIK', snus: 'Snus', appartement: 'Appartement', 'vente-voiture': 'Vente voiture', autre: 'Autre / heures sup' };
+const LABEL: Record<string, string> = { cash: 'Autre (cash)', fik: 'Locations FIK', snus: 'Snus', appartement: 'Appart / maison', 'vente-voiture': 'Vente voiture', autre: 'Autre / heures sup' };
 const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const wd = (d: string) => new Date(`${d}T12:00:00Z`).getUTCDay();
@@ -90,14 +91,28 @@ export async function monArgentOverview() {
   // Ventes en euros (Telegram « snus 150 ») → pièces estimées à 6 € SANS arrondi (l'arrondi donnait une moyenne > 6 €, impossible)
   const piecesF = (l: Entry[]) => l.reduce((s, e) => s + (e.qty ?? e.amount / 6), 0);
   const pieces = (l: Entry[]) => Math.round(piecesF(l));
+  // 29/11 (Kouider : « le prix moyen et la marge sont pas justes ») : le coût venait d'un vieux réglage (commande ÷ pièces),
+  // pas des factures. Vrai coût d'une pièce = prix du MODÈLE vendu sur sa dernière facture, livraison + taxes réparties.
+  const sp = await import('./stock-produits.js');
+  const [cat, ords] = await Promise.all([sp.catalog().catch(() => []), sp.orders().catch(() => [])]);
+  const realCostOf = (pid?: string): number | null => {
+    if (!pid) return null;
+    const lo = [...ords].reverse().find(x => x.total && x.lines.some(l => l.pid === pid)); const lu = lo?.lines.find(l => l.pid === pid);
+    return lo && lu ? sp.realUnit(lo, lu.unit) : cat.find(p => p.id === pid)?.cost ?? null;
+  };
+  const lastOrd = [...ords].reverse().find(x => x.total && x.lines.length);
+  const lastAvg = lastOrd ? lastOrd.total! / lastOrd.lines.reduce((s, l) => s + l.qty, 0) : null;
   const o = fin.side?.order;
-  const costPiece = o?.pieces && o.cost ? o.cost / o.pieces : null;
+  const fallbackCost = lastAvg ?? (o?.pieces && o.cost ? o.cost / o.pieces : null);
   const snusMonth = snus.filter(e => e.d >= m0), snusPrev = snus.filter(e => e.d >= pm0 && e.d <= pmEnd);
   const pM = pieces(snusMonth), aM = sum(snusMonth);
   // Prix moyen : seulement les ventes comptées en pièces (bouton +1, « 3 pièces ») — les ventes en euros ne disent pas le prix
   const withQty = snusMonth.filter(e => (e.qty ?? 0) > 0);
   const qN = withQty.reduce((s, e) => s + e.qty!, 0);
   const avgUnit = qN >= 5 ? withQty.reduce((s, e) => s + e.amount, 0) / qN : null;
+  // Coût moyen des pièces vendues ce mois (modèle par modèle) ; sans modèle → coût moyen de la dernière facture
+  const costN = withQty.reduce((s, e) => s + e.qty! * (realCostOf(e.pid) ?? fallbackCost ?? 0), 0);
+  const costPiece = qN >= 5 && fallbackCost != null ? costN / qN : fallbackCost;
   const discount = snusMonth.reduce((s, e) => s + (e.qty ? e.qty * 6 - e.amount : 0), 0);
   // Pièces par jour de vente : sur les jours NOTÉS des 30 derniers jours (sur 7 jours, les jours non notés comptaient comme 0 → 2,1/jour, faux)
   const days30 = snus.filter(e => e.d > addDays(today, -30));
@@ -105,7 +120,7 @@ export async function monArgentOverview() {
   const perDayPieces = notedDays ? piecesF(days30) / notedDays : 0;
   const snusStats = { today: pieces(snus.filter(e => e.d === today)), todayEur: sum(snus.filter(e => e.d === today)), week: pieces(snus.filter(e => e.d >= mon)),
     month: pM, monthEur: aM, prevMonthEur: sum(snusPrev), avgUnit: avgUnit ? r2(avgUnit) : null, costPiece: costPiece ? r2(costPiece) : null,
-    marginPiece: avgUnit && costPiece ? r2(avgUnit - costPiece) : null, discount: r2(discount), perDay: r2(perDayPieces) };
+    marginPiece: avgUnit && costPiece ? r2(avgUnit - costPiece) : null, discount: r2(discount), perDay: r2(perDayPieces), counted: qN };
 
   const dep = journal.filter(e => e.t === 'depense' || e.t === 'achat');
   const depMonth = sum(dep.filter(e => e.d >= m0));
@@ -202,7 +217,7 @@ function buildInsights(x: {
   if (x.monthTotal > 0) { const p = Math.round(x.fikMonth / x.monthTotal * 100); push('🚗', 'Part de FIK', `FIK = ${p} % de ce que tu gagnes ce mois. ${p < 30 ? 'Le snus porte tout : FIK doit monter pour que tu sois libre en Algérie (le snus s\'arrête là-bas).' : 'FIK pèse, c\'est ce revenu qui te suivra à Oran.'}`, p < 30 ? 'warn' : 'ok'); }
   // 18. Revenu qui te suivra en Algérie
   const algerie = x.all.filter(e => e.d.startsWith(x.today.slice(0, 7)) && (e.cat === 'fik' || e.cat === 'appartement')).reduce((a, e) => a + e.amount, 0);
-  push('🧳', 'Ce qui te suivra à Oran', `Ce mois, ${eur(algerie)} viennent d'activités qui continuent en Algérie (FIK, appartement). Le snus et les heures sup s'arrêtent au départ.`, algerie > 0 ? 'info' : 'warn');
+  push('🧳', 'Ce qui te suivra à Oran', `Ce mois, ${eur(algerie)} viennent d'activités qui continuent en Algérie (FIK, appart / maison). Le snus et les heures sup s'arrêtent au départ.`, algerie > 0 ? 'info' : 'warn');
   // 19. Zakat (2,5 % de l'épargne si au-dessus du nissab, à vérifier)
   if (x.total > 6000) push('🤲', 'Zakat', `Sur ${eur(x.total)} gardés un an, la zakat serait ≈ ${eur(x.total * 0.025)} (2,5 %). Vérifie le nissab du jour (prix de l'or) avant de payer.`);
   // 20. Heure sup vs snus
@@ -211,7 +226,13 @@ function buildInsights(x: {
   return out.slice(0, 20);
 }
 
-export async function monArgentAdd(input: { cat: string; amount?: number; qty?: number; tarif?: string; client?: number; owner?: number; label?: string; date?: string; pid?: string }): Promise<string> {
+export const LOGEMENT_KINDS = ['appartement', 'maison', 'villa', 'studio'] as const;
+const cleanRef = (r: unknown): Entry['ref'] | undefined => {
+  if (!r || typeof r !== 'object') return undefined;
+  const x = r as Record<string, unknown>; const src = String(x['src'] ?? ''), id = String(x['id'] ?? '');
+  return /^(property|lead|dossier|import|whatsapp|tiktok|booking)$/.test(src) && id ? { src, id: id.slice(0, 80), ...(x['title'] ? { title: String(x['title']).slice(0, 80) } : {}) } : undefined;
+};
+export async function monArgentAdd(input: { cat: string; amount?: number; qty?: number; tarif?: string; client?: number; owner?: number; label?: string; date?: string; pid?: string; kind?: string; ref?: unknown }): Promise<string> {
   const { cat } = input;
   if (!SOURCES.some(s => s.id === cat)) throw new Error('Source inconnue');
   const d = /^\d{4}-\d{2}-\d{2}$/.test(input.date ?? '') ? input.date! : localNow().date;
@@ -226,16 +247,21 @@ export async function monArgentAdd(input: { cat: string; amount?: number; qty?: 
   } else if (cat === 'appartement') {
     const client = Number(input.client), owner = Number(input.owner ?? 0);
     if (!(client > 0) || owner < 0 || owner > client) throw new Error('Prix client et prix propriétaire requis (client ≥ propriétaire)');
-    e = { d, t: 'vente', cat, amount: r2(client - owner), mode: 'cash', note: 'app', at: Date.now(), client, owner, ...(input.label ? { label: String(input.label).slice(0, 60) } : {}) };
+    const kind = (LOGEMENT_KINDS as readonly string[]).includes(String(input.kind)) ? String(input.kind) : 'appartement';
+    const ref = cleanRef(input.ref);
+    const label = String(input.label ?? '').trim().slice(0, 60) || (ref?.title ? `${kind[0]!.toUpperCase()}${kind.slice(1)} · ${ref.title}`.slice(0, 60) : '');
+    e = { d, t: 'vente', cat, amount: r2(client - owner), mode: 'cash', note: 'app', at: Date.now(), client, owner, kind, ...(ref ? { ref } : {}), ...(label ? { label } : {}) };
   } else {
     const amount = Number(input.amount);
     if (!(amount > 0 && amount <= 200_000)) throw new Error('Montant invalide');
-    e = { d, t: 'vente', cat, amount: r2(amount), mode: 'cash', note: 'app', at: Date.now(), ...(input.label ? { label: String(input.label).slice(0, 60) } : {}) };
+    const ref = cleanRef(input.ref);
+    const label = String(input.label ?? '').trim().slice(0, 60) || (ref?.title ? ref.title.slice(0, 60) : '');
+    e = { d, t: 'vente', cat, amount: r2(amount), mode: 'cash', note: 'app', at: Date.now(), ...(ref ? { ref } : {}), ...(label ? { label } : {}) };
   }
   const l = await kvJson<Entry[]>(J, []);
   l.push(e); await kvPut(J, l);
   await moveCash(e.amount);   // 27/11 soir : une vente met l'argent dans le cash (Kouider : le cash doit inclure l'argent du jour)
-  return cat === 'snus' ? `+${e.qty} pièce${e.qty! > 1 ? 's' : ''}${e.label ? ` ${e.label}` : ''} (${eur(e.amount)})` : cat === 'appartement' ? `Appartement : bénéfice ${eur(e.amount)}` : `+${eur(e.amount)} ${LABEL[cat]}`;
+  return cat === 'snus' ? `+${e.qty} pièce${e.qty! > 1 ? 's' : ''}${e.label ? ` ${e.label}` : ''} (${eur(e.amount)})` : cat === 'appartement' ? `${e.kind && e.kind !== 'appartement' ? `${e.kind[0]!.toUpperCase()}${e.kind.slice(1)}` : 'Appartement'} : bénéfice ${eur(e.amount)}` : `+${eur(e.amount)} ${LABEL[cat]}`;
 }
 
 /** 27/11 soir (Kouider : « je pris 20 € sur le cash d'aujourd'hui… il pense que j'ai [son cash global]… je sais même pas à combien je suis
@@ -450,7 +476,7 @@ export async function departDetail(force = false) {
     lever('−100 € de dépenses par mois', 100, '✂️'),
     lever('−250 € de dépenses par mois', 250, '✂️'),
     lever('+1 dimanche d\'heures sup par mois', 150, '⏱️'),
-    lever('Un appartement loué en plus (≈ +150 €/mois)', 150, '🏠'),
+    lever('Un appart ou une maison loué en plus (≈ +150 €/mois)', 150, '🏠'),
   ];
   // Où tu dois t'améliorer (calculé)
   const weak: Array<{ icon: string; text: string }> = [];

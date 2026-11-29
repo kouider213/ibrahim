@@ -1,4 +1,4 @@
-const CACHE = 'dzaryx-v333';
+const CACHE = 'dzaryx-v334';
 const APP_URL = 'https://kouider213.github.io/ibrahim/';
 const STATIC = [
   '/ibrahim/',
