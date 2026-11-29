@@ -1703,7 +1703,10 @@ export async function runMedTake(c: { n: number; total: boolean; extra?: boolean
   const r = await liberteTool({ action: 'prise', n: add, nouvelle: c.total || c.extra ? true : undefined }, 'kouider');
   // 10/11 05h53 : la consigne du cerveau (« demande-lui de confirmer puis rappelle liberte prise avec nouvelle:true ») lui était affichée telle quelle
   return r.replace(/ Si c'est vraiment une NOUVELLE prise en plus, demande-lui de confirmer puis rappelle liberte prise avec nouvelle:true\./, ` Si c'est une prise EN PLUS, écris « j'en ai repris ${halvesShort(add)} en plus ».`)
-    .replace(/\s*Félicite-le d'avoir noté\.?/, '').replace(/ Réponds sans juger.*$/s, '').trim() + (c.total && add !== c.n ? `\n(Total du jour : ${halvesShort(c.n)}, j'ai ajouté ${halvesShort(add)}.)` : '');
+    .replace(/\s*Félicite-le d'avoir noté\.?/, '').replace(/ Réponds sans juger.*$/s, '')
+    // 28/11 : « La date du zéro NE BOUGE PAS (25/11 : il veut arrêter au plus vite) … Je l'appelle. » lui était affiché (note au cerveau)
+    .replace(/La date du zéro NE BOUGE PAS \([^)]*\) : demain on reprend le plan exact\./, 'Demain on reprend le plan.')
+    .replace(/\s*Je l'appelle\.?/, '').replace(/ Il avait arrêté : rechute.*?nouveau plan court\./s, '').replace(/\s{2,}/g, ' ').trim() + (c.total && add !== c.n ? `\n(Total du jour : ${halvesShort(c.n)}, j'ai ajouté ${halvesShort(add)}.)` : '');
 }
 
 // 15/11 « j'avais réussi à diminuer fortement mes médicaments, maintenant j'arrive plus » → réponse sans son vrai statut
