@@ -167,7 +167,6 @@ export default function SettingsScreen() {
           </div>
         </div>
 
-        <ThemePicker />
 
         {actor !== 'karim' && <NotifPrefs />}
 

@@ -7,7 +7,7 @@
 import { randomBytes } from 'crypto';
 import { v2 as cloudinary } from 'cloudinary';
 import { kvGet, kvSet } from './app-store.js';
-import { supabase } from './supabase.js';
+import { supabase, refreshAssociateHiddenCars } from './supabase.js';
 import { env } from '../config/env.js';
 import { redis } from '../queue/queue.js';
 import { inAssociateContext } from '../auth/associate.js';
@@ -60,7 +60,9 @@ const str = (v: unknown, max = 2000) => (v == null ? undefined : String(v).trim(
 async function load(): Promise<Partner[]> {
   try { return JSON.parse((await kvGet(KEY)) ?? '[]') as Partner[]; } catch { return []; }
 }
-async function save(list: Partner[]): Promise<void> { await kvSet(KEY, JSON.stringify(list)); }
+async function save(list: Partner[]): Promise<void> { await kvSet(KEY, JSON.stringify(list)); void refreshAssociateHiddenCars(); }
+/** 29/11 (4) Kouider « tout cacher » : un partenaire qu'il ne partage pas avec Karim (share_karim=false) est invisible pour Karim. */
+const hiddenForKarim = (p: Partner | undefined | null): boolean => !!p && p.share_karim === false && inAssociateContext();
 
 export function findPartner(list: Partner[], q: string): Partner | null {
   const n = norm(q);
@@ -102,7 +104,7 @@ export async function takeSessionPhotos(sessionId?: string): Promise<string[]> {
 type CarRow = { id: string; name: string; category: string | null; base_price: number | null; resale_price: number | null; image_url: string | null; available: boolean | null; seats: number | null; fuel: string | null; transmission: string | null };
 
 export async function listPartners(): Promise<PartnerView[]> {
-  const list = await load();
+  const list = (await load()).filter(p => !hiddenForKarim(p));
   const carIds = list.flatMap(p => p.offers.map(o => o.car_id).filter(Boolean)) as string[];
   const cars = new Map<string, CarRow>();
   const photos = new Map<string, string[]>();
@@ -157,13 +159,13 @@ export async function upsertPartner(b: Record<string, unknown>, id?: string, ext
   if (ph) fields.photo = ph;
   if (id) {
     const p = list.find(x => x.id === id);
-    if (!p) throw new Error('Partenaire introuvable');
+    if (!p || hiddenForKarim(p)) throw new Error('Partenaire introuvable');
     Object.assign(p, fields, { updated_at: now() });
     await save(list);
     return p;
   }
   if (!fields.name) throw new Error('Le nom du partenaire est obligatoire');
-  if (findPartner(list, fields.name) && norm(findPartner(list, fields.name)!.name) === norm(fields.name)) throw new Error(`« ${fields.name} » existe déjà`);
+  if (findPartner(list, fields.name) && !hiddenForKarim(findPartner(list, fields.name)) && norm(findPartner(list, fields.name)!.name) === norm(fields.name)) throw new Error(`« ${fields.name} » existe déjà`);
   const p: Partner = { id: newId(), status: 'actif', offers: [], created_at: now(), updated_at: now(), ...fields, name: fields.name };
   list.push(p);
   await save(list);
@@ -195,7 +197,7 @@ const DEFAULT_UNIT: Record<OfferType, string> = { vehicle: 'jour', property: 'nu
 export async function addOffer(partnerId: string, b: Record<string, unknown>, extraPhotos: string[] = []): Promise<{ partner: Partner; offer: Offer; linked?: string }> {
   const list = await load();
   const p = list.find(x => x.id === partnerId);
-  if (!p) throw new Error('Partenaire introuvable');
+  if (!p || hiddenForKarim(p)) throw new Error('Partenaire introuvable');
   const f = offerFields(b);
   const type = f.type ?? 'other';
   if (!f.title) throw new Error("Le nom de l'offre est obligatoire (ex. « Clio 5 », « Villa Aïn Turck », « Tournée sur la corniche »)");
@@ -242,7 +244,7 @@ export async function updateOffer(partnerId: string, offerId: string, b: Record<
   const list = await load();
   const p = list.find(x => x.id === partnerId);
   const o = p?.offers.find(x => x.id === offerId);
-  if (!p || !o) throw new Error('Offre introuvable');
+  if (!p || !o || hiddenForKarim(p)) throw new Error('Offre introuvable');
   const f = offerFields(b);
   const added = [...extraPhotos, ...(await uploadPhotos(b['photos'], `partners/${p.id}/${o.id}`))];
   if (Array.isArray(b['remove_photos'])) { const rm = new Set((b['remove_photos'] as unknown[]).map(String)); o.photos = o.photos.filter(u => !rm.has(u)); }
@@ -282,7 +284,7 @@ export async function deleteOffer(partnerId: string, offerId: string, removeLink
   const list = await load();
   const p = list.find(x => x.id === partnerId);
   const o = p?.offers.find(x => x.id === offerId);
-  if (!p || !o) throw new Error('Offre introuvable');
+  if (!p || !o || hiddenForKarim(p)) throw new Error('Offre introuvable');
   if (removeLinked && o.car_id) await supabase.from('cars').delete().eq('id', o.car_id);
   if (removeLinked && o.property_id) await supabase.from('properties').delete().eq('id', o.property_id);
   p.offers = p.offers.filter(x => x.id !== offerId);
@@ -294,7 +296,7 @@ export async function deleteOffer(partnerId: string, offerId: string, removeLink
 export async function linkCars(partnerId: string, carIds: string[]): Promise<number> {
   const list = await load();
   const p = list.find(x => x.id === partnerId);
-  if (!p) throw new Error('Partenaire introuvable');
+  if (!p || hiddenForKarim(p)) throw new Error('Partenaire introuvable');
   const taken = new Set(list.flatMap(x => x.offers.map(o => o.car_id)).filter(Boolean));
   const { data } = await supabase.from('cars').select('id, name, seats').in('id', carIds);
   let n = 0;

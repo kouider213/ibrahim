@@ -1,3 +1,8 @@
+## 29/11/2026 (15) — Karim ne voit pas les partenaires « à moi seul » + app toujours en sombre (app v342)
+- Test de Kouider dans l'espace Karim : les voitures de Houari Douba et la fiche Houari étaient visibles. Choix de Kouider : « tout cacher ».
+- Règle générale : un partenaire réglé « rien que pour moi » (share_karim=false) est invisible pour Karim, avec ses voitures (cars, car_photos) et leurs locations (bookings). Filtre central dans supabase.ts (contexte associé, liste en cache 60 s, rafraîchie à chaque modification des partenaires) + partners.ts (liste, fiche, offres). Vérifié : Kouider 16 voitures / 13 locations / Houari Douba ; Karim 0 / 0 / aucun.
+- App Dzaryx toujours en mode sombre (forceTheme dans main.tsx, plus de choix d'apparence dans Réglages). L'app FORME garde son choix.
+
 ## 29/11/2026 (14) — Dispo inventée bloquée (contrôle de nuit du 28/11)
 - Le 28/11 en vocal, Kouider a dit « je lui ai déjà répondu » (client du 18 au 22 décembre) ; le cerveau a inventé « complet du 18 au 22 décembre » et l'a retenu avec dispo_confirmee → pendant 72 h, tous les clients auraient reçu « complet ».
 - dispo_confirmee 'set' vérifie maintenant le dernier message de Kouider dans la session (sans les blocs [ … ] système) : il doit parler lui-même de dispo / complet / loué / « j'ai des voitures »… sinon refus « n'invente rien, demande-lui ».
