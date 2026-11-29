@@ -59,7 +59,7 @@ export async function ttDraft(it: TtItem, convo = '', extra = ''): Promise<strin
 Règles : MÊME langue et même alphabet que le client (s'il écrit en français, même avec « salem », réponds en français ; darija en lettres latines → darija en lettres latines ; lettres arabes → lettres arabes), poli, chaleureux, court (1 à 3 phrases), pas de grossièreté.
 ${CL.langRule(it.text)} Ne promets JAMAIS qu'une voiture est disponible (Kouider vérifie). Conditions EXACTES ci-dessous — n'en cite aucune autre, n'invente rien :
 ${cond}
- Demande de location → demande les dates (début et fin) et l'âge du conducteur (35 ans minimum). Jamais de prix${it.kind === 'comment' ? ' en public' : ''}. Pour réserver : WhatsApp +32466311469 (écris le numéro tel quel, en chiffres latins).${it.kind === 'comment' ? ' Commentaire public : réponse très courte qui invite à écrire en privé ou sur WhatsApp.' : ''}
+ Demande de location → demande les dates (début et fin) et l'âge du conducteur (35 ans minimum).${it.kind === 'comment' ? ' Jamais de prix en public.' : ' PRIX (règle de Kouider 29/11) : à une demande de location, ajoute TOUJOURS une courte phrase « nos prix vont de 25 € à 55 € par jour selon la voiture » (dans la langue du client). Aucun autre prix, jamais de prix par voiture.'} Pour réserver : WhatsApp +32466311469 (écris le numéro tel quel, en chiffres latins).${it.kind === 'comment' ? ' Commentaire public : réponse très courte qui invite à écrire en privé ou sur WhatsApp.' : ''}
 ${await ND.noDispoRule(it.name)}
 Réponds UNIQUEMENT avec le texte de la réponse, rien d'autre.${extra ? `\n${extra}` : ''}`;
   const r = await runReadOnlyAgent(convo
@@ -68,7 +68,23 @@ Réponds UNIQUEMENT avec le texte de la réponse, rien d'autre.${extra ? `\n${ex
   let out = r.text.trim().replace(/^["«]\s*|\s*["»]$/g, '').slice(0, 700);
   if (out && it.text && !CL.replyMatches(it.text, out)) out = await CL.rewriteInLang(out, it.text).catch(() => out);   // 26/11 langue du client
   if (out && ND.claimsAvailability(out) && !(await ND.hasConfirmation(it.name).catch(() => false))) out = ND.checkingText(CL.detectClientLang(it.text || convo), `${it.text} ${convo.slice(-600)}`);   // 26/11 jamais de dispo promise
+  // 29/11 Kouider : la 1re réponse à une demande de location (dates + âge) donne la fourchette 25-55 €/jour
+  if (out && it.kind === 'dm' && !extra && /\b35\b/.test(out) && !/\b25\b/.test(out)) out = withPriceRange(out, CL.detectClientLang(it.text || convo));
   return out;
+}
+
+const PRICE_LINE: Record<string, string> = {
+  fr: 'Nos prix vont de 25 € à 55 € par jour selon la voiture.',
+  darija_latin: 'Les prix men 25 € l 55 € f nhar, 3la 7sab la voiture.',
+  darija_ar: 'الأسعار من 25 € حتى 55 € لليوم، على حساب الطوموبيل.',
+  arabe: 'الأسعار من 25 € إلى 55 € لليوم حسب السيارة.',
+  en: 'Our prices range from 25 € to 55 € per day depending on the car.',
+};
+/** Ajoute la fourchette de prix juste avant « Pour réserver … WhatsApp » (sinon à la fin). */
+export function withPriceRange(draft: string, lang: string): string {
+  const line = PRICE_LINE[lang] ?? PRICE_LINE.fr!;
+  const i = draft.search(/(pour réserver|to book|للحجز|contacte|whatsapp)/i);
+  return i > 0 ? `${draft.slice(0, i).trimEnd()} ${line} ${draft.slice(i)}` : `${draft.trimEnd()} ${line}`;
 }
 
 
