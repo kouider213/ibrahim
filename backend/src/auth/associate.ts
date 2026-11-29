@@ -54,6 +54,7 @@ const ASSOCIATE_ROUTES = [
   '/api/quote', '/api/reservation-voucher', '/api/whatsapp', '/api/prospects',
   '/api/reviews', '/api/referrals', '/api/blog', '/api/blog-generate', '/api/newsletter',
   '/api/inspections', '/api/packs', '/api/rates',
+  '/api/immo',   // 29/11 (3) pages IMMOBILIER + VENTE AUTO (biens et voitures à vendre de FIK)
   '/api/finance/report', '/api/bi/revenue', '/api/bi/fleet',
   '/api/calendar/all', '/api/calendar/add',   // 29/11 (2) agenda FIK (privé de Kouider filtré dans calendar.ts)
 ];
