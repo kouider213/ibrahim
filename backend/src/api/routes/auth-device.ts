@@ -1,8 +1,9 @@
 import { Router } from 'express';
+import { randomInt } from 'crypto';
 import { extractBearerToken } from '../../auth/tokens.js';
 import {
   verifyPassword, setPassword, issueDeviceToken, revokeDeviceToken, revokeAllDevices,
-  listDevices, legacyMobileAllowed, type DeviceActor,
+  listDevices, legacyMobileAllowed, isBlocked, setBlocked, hasPassword, type DeviceActor,
 } from '../../auth/device-auth.js';
 import { requireMobileAuth } from '../middleware/auth.js';
 import { queueTelegramMessage } from '../../notifications/tg-outbox.js';
@@ -52,6 +53,11 @@ router.post('/login', async (req, res) => {
     return;
   }
 
+  if (isBlocked(actor)) {
+    res.status(403).json({ error: 'Ton accès à l’app est suspendu pour le moment. Vois avec Kouider.' });
+    return;
+  }
+
   const label = String(body.label ?? req.headers['user-agent'] ?? 'appareil').slice(0, 80);
   const token = await issueDeviceToken(actor, label);
   console.log(`[auth] connexion ${actor} — ${label}`);
@@ -87,6 +93,51 @@ router.get('/devices', requireMobileAuth, (req, res) => {
   const list = listDevices(actor === 'kouider' ? undefined : actor)
     .map(d => ({ id: d.h.slice(0, 10), actor: d.actor, label: d.label, created: d.created, last: d.last ?? null }));
   res.json({ devices: list });
+});
+
+// ── 29/11 : Réglages › Accès de Karim (Kouider seulement) ───────────────────────────────────
+const APP_URL = 'https://kouider213.github.io/ibrahim/';
+const kouiderOnly = (req: { mobileActor?: { id?: string } }) => req.mobileActor?.id === 'kouider';
+
+async function accessState() {
+  const devs = listDevices('karim').filter(d => !d.label.startsWith('service:'))
+    .map(d => ({ id: d.h.slice(0, 10), label: d.label, created: d.created, last: d.last ?? null }));
+  return { appUrl: APP_URL, user: 'karim', blocked: isBlocked('karim'), hasPassword: await hasPassword('karim'), devices: devs };
+}
+
+// Mot de passe facile à dicter / taper sur iPhone : fik-1234-5678
+function newPassword(): string {
+  const d = () => String(randomInt(1000, 10000));
+  return `fik-${d()}-${d()}`;
+}
+
+// GET /api/auth/access → état de l'accès de Karim
+router.get('/access', requireMobileAuth, async (req, res) => {
+  if (!kouiderOnly(req)) { res.status(403).json({ error: 'Réservé à Kouider' }); return; }
+  res.json(await accessState());
+});
+
+// POST /api/auth/access { action: 'block' | 'unblock' | 'new_password' | 'logout' }
+//  - block        : bloque Karim + déconnecte tous ses appareils
+//  - unblock      : redonne l'accès (même mot de passe)
+//  - new_password : nouveau mot de passe (renvoyé UNE fois pour le partager), débloque, déconnecte ses anciens appareils
+//  - logout       : déconnecte ses appareils sans bloquer
+router.post('/access', requireMobileAuth, async (req, res) => {
+  if (!kouiderOnly(req)) { res.status(403).json({ error: 'Réservé à Kouider' }); return; }
+  const action = String((req.body ?? {}).action ?? '');
+  let password: string | undefined;
+  let loggedOut = 0;
+  if (action === 'block') loggedOut = await setBlocked('karim', true);
+  else if (action === 'unblock') await setBlocked('karim', false);
+  else if (action === 'logout') loggedOut = await revokeAllDevices('karim');
+  else if (action === 'new_password') {
+    password = newPassword();
+    await setPassword('karim', password);
+    await setBlocked('karim', false);
+    loggedOut = await revokeAllDevices('karim');
+  } else { res.status(400).json({ error: 'action inconnue' }); return; }
+  console.log(`[auth] accès Karim : ${action}${loggedOut ? ` (${loggedOut} appareil(s) déconnecté(s))` : ''}`);
+  res.json({ ...(await accessState()), loggedOut, ...(password ? { password } : {}) });
 });
 
 export default router;
