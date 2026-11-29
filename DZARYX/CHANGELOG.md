@@ -1,3 +1,10 @@
+## 29/11/2026 (4) — Mon argent : 10 pièces d'un coup, vraie marge, appart / maison + vente voiture reliés aux demandes
+- Snus : boutons « 10 pièces à 50 € » / « 10 pièces à 60 € » enregistrés en un geste ; « Valider la vente » ramené au milieu de l'écran ; une requête bloquée ne gèle plus les boutons (coupée à 25 s).
+- Marge fausse : le coût venait d'un vieux réglage (commande ÷ pièces) → coût réel du MODÈLE vendu sur sa dernière facture (livraison + taxes réparties) ; la marge affichée était trop basse. Prix moyen inchangé (juste) + « N pièces comptées » + coût affiché.
+- « Appartement » → « Appart / maison » (appartement, maison, villa, studio). Nouvelle fenêtre GainSheet : lie le gain à une demande WhatsApp/TikTok, un lead, un dossier du site ou un bien du site ; peut clore la demande et retirer le bien des dispos du site.
+- DEMANDES : une demande conclue / livrée / finalisée ouvre « Tu as gagné combien ? » → MON ARGENT.
+- Telegram / cerveau : mes_finances 'logement' (client_price, owner_price, kind) et 'vente_voiture' (amount) → MON ARGENT (avant, une « location appart » partait en FIK).
+
 ## 29/11/2026 (3) — FORME : plancher 72 kg, abdos à chaque séance, pesée depuis la balance de la salle
 - Kouider : « descends, je veux être musclé » → plancher 72 kg (kv floor_kg, profil targetKg, note objectifs) ; les 75 écrits en dur suivent le kv.
 - Programme : + Crunch à la poulie haute en fin de HAUT B → abdos à chaque séance. Constat : depuis le 19/11, HAUT B et ABDOS jamais faits (HAUT A ×2, HAUT C ×2).
