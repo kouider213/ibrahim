@@ -163,6 +163,15 @@ async def _scan(emit, first: bool) -> None:
             at = _when(c['time'])
             if first and (not at or datetime.fromisoformat(at) < cutoff):
                 continue
+            # 29/11 : un client qui change de pseudo (« منتوجات رينا » → « Sherine💍 ») refaisait
+            # remonter son vieux message du 1/9 comme nouveau → on ignore > 7 j et le même texte déjà vu sous un autre nom
+            if not first and at and datetime.fromisoformat(at) < datetime.now() - timedelta(days=7):
+                log.info('TikTok : vieux message ignoré (%s, %s)', c['name'], c['time'])
+                continue
+            if not first and any(k.startswith('dm|') and k.split('|', 2)[-1] == c['text'][:120] and k != key for k in seen) \
+                    and len(c['text']) >= 12 and ':' not in c['time']:
+                log.info('TikTok : même message sous un nouveau pseudo ignoré (%s)', c['name'])
+                continue
             await emit('cloud:tt_new', {'kind': 'dm', 'name': c['name'], 'text': c['text'], 'time': c['time'],
                                         'unread': c['unread'], 'backfill': first, 'at': at if first else None})
         # Activité → Commentaires (sans ouvrir aucune vidéo)
