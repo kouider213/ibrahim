@@ -4,6 +4,7 @@ import { SkeletonCards } from '../ui/Premium.tsx';
 import { T, tone, PageHeader, Segmented, Chips, Kpi, Badge, Btn, ActionBtn, Toggle, Sheet, Field, inputStyle, Empty, Toast, SectionTitle } from '../ui/Kit.tsx';
 import PhotoGallery, { type GalleryKind } from '../ui/PhotoGallery.tsx';
 import { Ico } from '../ui/Icon.tsx';
+import { VideoInspection } from './JarvisScreen.tsx';   // 29/11 : sorti de JARVIS
 
 type ParcTab = 'cars' | 'immo' | 'vente';
 type CarFilter = 'all' | 'on' | 'off';
@@ -20,6 +21,7 @@ export default function FleetScreen({ actor = 'kouider' }: { actor?: string }) {
   const isHouari = actor === 'houari';
   // 29/11 : Immo et Vente ont chacune leur page (IMMOBILIER, VENTE AUTO) — le PARC = voitures en location seulement
   const tab = 'cars' as ParcTab;
+  const [videoInsp, setVideoInsp] = useState(false);
   const [filter, setFilter] = useState<CarFilter>('all');
   const [intel, setIntel]  = useState<FleetIntel | null>(null);
   const [cars, setCars]    = useState<Car[]>([]);
@@ -116,6 +118,12 @@ export default function FleetScreen({ actor = 'kouider' }: { actor?: string }) {
       {/* Location */}
       {tab === 'cars' && (
       <div style={{ flex: 1, overflowY: 'auto', padding: '14px 16px 130px' }}>
+        {actor === 'kouider' && (
+          <button onClick={() => setVideoInsp(true)} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, padding: '12px 14px', borderRadius: 16, border: `1px solid ${tone(T.warn, 0.35)}`, background: tone(T.warn, 0.08), color: T.text, fontFamily: T.font, fontSize: 14.5, fontWeight: 600, cursor: 'pointer', textAlign: 'left' }}>
+            <span style={{ fontSize: 22 }}>🎥</span><span>État des lieux en vidéo<br /><span style={{ fontSize: 12.5, color: T.muted, fontWeight: 500 }}>Filme le tour de la voiture au départ ou au retour : Dzaryx repère les dégâts</span></span>
+          </button>
+        )}
+        {videoInsp && <Sheet title="État des lieux en vidéo" onClose={() => setVideoInsp(false)}><VideoInspection /></Sheet>}
         {/* Chiffres clés */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 10, marginBottom: 14 }}>
           <Kpi value={<>{availCount}<span style={{ fontSize: 15, color: T.faint, fontWeight: 600 }}> / {cars.length}</span></>} label="Disponibles" color={T.ok} sub={rentedCount || unavailCount ? [rentedCount ? `${rentedCount} en location` : '', unavailCount - rentedCount > 0 ? `${unavailCount - rentedCount} à l'arrêt` : ''].filter(Boolean).join(' · ') : 'Tout le parc est libre'} />

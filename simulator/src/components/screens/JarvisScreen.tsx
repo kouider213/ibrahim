@@ -360,7 +360,8 @@ async function framesFromVideo(file: File, n = 12): Promise<string[]> {
   }
 }
 
-function VideoInspection() {
+/** État des lieux en vidéo — 29/11 : affiché dans le PARC (n'est plus un onglet de JARVIS). */
+export function VideoInspection() {
   const [type, setType] = useState<'départ' | 'retour'>('départ');
   const [who, setWho] = useState('');
   const [step, setStep] = useState('');
@@ -1150,14 +1151,14 @@ function SanteSiri() {
 
 export default function JarvisScreen({ onAsk }: { onAsk: (prompt: string) => void }) {
   // 31/10 : 🏆 Coach et 🧭 Vie ont déménagé sur la page COACH (menu Plus)
-  const [tab, setTab] = useState<Tab>(() => { try { const t = localStorage.getItem('dz:jarvis_tab') as Tab | null; return t && t !== 'coach' && t !== 'vie' ? t : 'hud'; } catch { return 'souffleur'; } });
+  const [tab, setTab] = useState<Tab>(() => { try { const t = localStorage.getItem('dz:jarvis_tab') as Tab | null; return t && t !== 'coach' && t !== 'vie' && t !== 'video' ? t : 'hud'; } catch { return 'souffleur'; } });
   const pick = (t: Tab) => { setTab(t); try { localStorage.setItem('dz:jarvis_tab', t); } catch { /* ignore */ } };
   return (
     <Screen header={<>
       <PageHeader eyebrow="Dzaryx · mode Jarvis" title="JARVIS" subtitle="Il voit, il écoute, il conduit avec toi, il agit." />
       <div style={{ padding: '0 12px 8px', overflowX: 'auto' }}>
         <Segmented<Tab> items={[{ id: 'cerveau', label: '🧠 Cerveau' }, { id: 'hud', label: '🕶️ HUD' }, { id: 'copilote', label: '🚗 Copilote' }, { id: 'escouade', label: '🛰️ Escouade' }, { id: 'salle', label: '🖥️ Salle' }, { id: 'sante', label: '🩺 Santé·Siri' }, { id: 'souffleur', label: '🎧 Souffleur' }, { id: 'reunion', label: '📝 Réunion' }, { id: 'sparring', label: '🥊 Entraîn.' },
-          { id: 'protocoles', label: '⚡ Protocoles' }, { id: 'video', label: '🎥 État lieux' }]} value={tab} onChange={pick} />
+          { id: 'protocoles', label: '⚡ Protocoles' }]} value={tab} onChange={pick} />
       </div>
     </>}>
       <style>{'@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}@keyframes hudscan{0%{top:0}100%{top:100%}}'}</style>
@@ -1171,7 +1172,6 @@ export default function JarvisScreen({ onAsk }: { onAsk: (prompt: string) => voi
       {tab === 'reunion' && <><LiveMode key="r" kind="reunion" /><History kind="reunion" /></>}
       {tab === 'sparring' && <><LiveMode key="p" kind="sparring" /><History kind="sparring" /></>}
       {tab === 'protocoles' && <Protocols onAsk={onAsk} />}
-      {tab === 'video' && <VideoInspection />}
       {(tab === 'souffleur' || tab === 'reunion' || tab === 'sparring' || tab === 'copilote') && !('MediaRecorder' in window) && <Empty icon="🎙️" title="Micro non pris en charge" text="Mets à jour iOS (14.5 ou plus) pour utiliser le mode Jarvis." />}
     </Screen>
   );
