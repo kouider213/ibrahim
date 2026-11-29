@@ -245,7 +245,10 @@ const JOBS = [
   },
   {
     name:  'prospect-outreach',
-    cron:  '0 10 * * *',            // 10h chaque jour — démarchage auto (nouvelles sociétés, jamais 2 fois la même)
+    // 29/11 Kouider « option 1 » : le démarchage prenait 20-30 % du quota gratuit en pleine journée (« cerveaux saturés »).
+    // 7h30 Alger = avant la remise à zéro du quota Gemini (minuit Pacifique ≈ 9h Bruxelles) : il use le reste de la veille,
+    // et les mails partent quand même à une heure de bureau (pas la nuit = pas l'air d'un spam).
+    cron:  '30 7 * * *',            // 7h30 chaque jour — démarchage auto (nouvelles sociétés, jamais 2 fois la même)
     tz:    'Africa/Algiers',
   },
   {
