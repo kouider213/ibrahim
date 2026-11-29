@@ -2949,7 +2949,7 @@ async function prospectAutopilotTool(input: Record<string, unknown>): Promise<st
   if (action === 'off') {
     // 06/11 : un jour de repos ne coupe pas le démarchage pour de bon (il repart tout seul demain)
     if (input['forever'] !== true && await import('./kouider-dossier.js').then(m => m.isHardDay()).catch(() => false))
-      return '✅ Démarchage en pause pour AUJOURD\'HUI seulement (journée dure) : il repart tout seul demain à 10h. (S\'il dit vraiment « arrête le démarchage pour de bon » : rappelle avec forever=true.)';
+      return '✅ Démarchage en pause pour AUJOURD\'HUI seulement (journée dure) : il repart tout seul demain à 7h30. (S\'il dit vraiment « arrête le démarchage pour de bon » : rappelle avec forever=true.)';
     await setAutopilot({ enabled: false });
   }
   if (action === 'set_per_day') {
