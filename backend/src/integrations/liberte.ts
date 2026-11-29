@@ -210,6 +210,47 @@ function avoided(s: LibState, log: LibLog[]): number {
   return n;
 }
 
+// ── BOUCLIER ANTI-REBOND (29/11, Kouider : « l'effet rebond… il doit trouver une solution pour que ça n'arrive plus ») ──
+// Le jour très bas, c'est le corps qui manque → le lendemain il réclame (effet rebond).
+// Donc le lendemain d'un jour bas (≤ autorisé − 2) = JOUR BOUCLIER : le but n'est PAS de faire encore moins, c'est d'être STABLE
+// (ses prises prévues à l'heure, pas de rattrapage). Passage AVANT son moment le plus chargé, bonus +2 € s'il tient,
+// et chaque dimanche le bouclier s'adapte (passage plus tôt, puis 2e passage) s'il a cédé dans la semaine.
+export interface ShieldCfg { advance: number; second: boolean; week?: string }
+const SHIELD_KEY = 'kouider:liberte:shield';
+export const SHIELD_BONUS = 2;
+export async function shieldCfg(): Promise<ShieldCfg> { return { advance: 30, second: false, ...parse<Partial<ShieldCfg>>(await kvGet(SHIELD_KEY).catch(() => null), {}) }; }
+/** Ce jour est-il un jour bouclier ? (la veille notée et très basse) */
+export function shieldOf(s: LibState, log: LibLog[], date: string): { yTaken: number; yAllowed: number } | null {
+  const y = addDays(date, -1);
+  if (y < s.start || !log.some(l => dayOf(l.at) === y)) return null;
+  const yTaken = takenOn(log, y), yAllowed = allowedOn(s, y);
+  return yAllowed > 0 && yTaken <= yAllowed - 2 ? { yTaken, yAllowed } : null;
+}
+/** Jours bouclier entre deux dates (incluses, jours finis seulement) et combien il en a tenu. */
+export function shieldStats(s: LibState, log: LibLog[], from: string, to: string): { days: number; held: number; list: Array<{ date: string; taken: number; allowed: number; held: boolean }> } {
+  const list: Array<{ date: string; taken: number; allowed: number; held: boolean }> = [];
+  const today = localNow().date;
+  for (let d = from < s.start ? s.start : from; d <= to && d < today; d = addDays(d, 1)) {
+    if (!shieldOf(s, log, d) || !log.some(l => dayOf(l.at) === d)) continue;
+    const taken = takenOn(log, d), allowed = allowedOn(s, d);
+    list.push({ date: d, taken, allowed, held: taken <= allowed });
+  }
+  return { days: list.length, held: list.filter(x => x.held).length, list };
+}
+/** Heure du passage : avant son moment le plus chargé (appris), sinon avant sa 1re heure à risque, sinon 13h30. */
+export function shieldTimes(s: LibState, log: LibLog[], cfg: ShieldCfg): string[] {
+  const top = momentStats(s, log).top;
+  const m = top ? MOMENTS.find(x => x.key === top.key && x.key !== 'reveil') : null;
+  const rh = riskHours(log, s).find(h => h >= 10 && h <= 21);
+  const base = m ? toMin(m.from) : rh != null ? rh * 60 : 14 * 60;
+  const t1 = Math.max(9 * 60, Math.min(21 * 60, base - cfg.advance));
+  const hm = (x: number) => `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`;
+  return cfg.second ? [hm(t1), hm(Math.min(21 * 60 + 30, t1 + 180))] : [hm(t1)];
+}
+function shieldIfThen(s: LibState): string {
+  return (s.ifThen ?? []).find(x => /rebond|veille|trop peu|hier/i.test(x)) ?? IF_THEN['rebond']!;
+}
+
 // ── CAGNOTTE (« gestion des contingences », la méthode la plus prouvée en addictologie — cœur de reSET-O) ──
 // Jour validé = il a noté sa vérité ET il est resté dans le plan → gain qui MONTE chaque jour (2 € +0,5 €/jour, max 10 €).
 // Écart → le gain repart à 2 € ; 3 jours validés d'affilée → il retrouve son niveau d'avant. Il la dépense en récompenses qu'il a choisies.
@@ -221,7 +262,8 @@ export function bank(s: LibState, log: LibLog[]): { earned: number; spent: numbe
   for (let d = s.start; d < today; d = addDays(d, 1)) {
     const ok = logged.has(d) && takenOn(log, d) <= allowedOn(s, d);
     if (ok) {
-      earned += rate; days.push({ date: d, gain: rate });
+      const bonus = shieldOf(s, log, d) ? SHIELD_BONUS : 0;   // 29/11 bouclier anti-rebond tenu
+      earned += rate + bonus; days.push({ date: d, gain: rate + bonus });
       run++; if (run === 3 && prev > rate) rate = prev;
       rate = Math.min(10, rate + 0.5);
     } else {
@@ -686,6 +728,7 @@ export interface LibOverview {
   mission: { text: string; done: boolean } | null;
   victories: Array<{ at: string; text: string }>;
   calm: number;
+  shield: null | { active: boolean; yTaken: number; yAllowed: number; times: string[]; ifThen: string; bonus: number; held: number; days: number };
   pattern: string;
   why: string;
   insight: null | { days: Array<{ date: string; taken: number; allowed: number; high: boolean; lowBefore: boolean; sleep: number | null; causes: string[] }>; leads: Array<{ key: string; txt: string }>; told: Array<{ cause: string; label: string; n: number }>; unknown: string[]; heavy: LibPattern['heavy']; rebound: LibPattern['rebound']; swing: number; avg7: number; allowed7: number; causes: Record<string, string>; moments: MomentStats };
@@ -726,6 +769,10 @@ export async function libOverview(): Promise<LibOverview> {
     mission: s ? { text: missionOf(s, today), done: log.some(l => l.kind === 'mission' && dayOf(l.at) === today) } : null,
     victories: log.filter(l => l.kind === 'victoire' && l.note).slice(-8).reverse().map(l => ({ at: l.at, text: l.note! })),
     calm: log.filter(l => l.kind === 'calme').length,
+    shield: s ? await (async () => {
+      const sh = shieldOf(s, log, today), st = shieldStats(s, log, s.start, today), cfg = await shieldCfg();
+      return { active: !!sh && allowed > 0, yTaken: sh?.yTaken ?? 0, yAllowed: sh?.yAllowed ?? 0, times: shieldTimes(s, log, cfg), ifThen: shieldIfThen(s), bonus: SHIELD_BONUS, held: st.held, days: st.days };
+    })().catch(() => null) : null,
     pattern: s ? patternText(libPattern(s, log, today), true) : '',
     why: s ? await whyText(s, log, true).catch(() => '') : '',
     insight: s ? await (async () => {
@@ -1284,6 +1331,26 @@ export async function liberteTool(input: Record<string, unknown>, sessionId?: st
 
 // ── Bilans ───────────────────────────────────────────────────────────────────
 
+/** Dimanche : le bouclier s'adapte à la semaine (cédé → passage 1 h plus tôt puis 2e passage ; 2 semaines tenues → on allège). */
+async function adaptShield(s: LibState, log: LibLog[], save: boolean): Promise<string> {
+  const today = localNow().date;
+  const cur = await shieldCfg();
+  if (cur.week === today) return '';
+  const w = shieldStats(s, log, addDays(today, -7), addDays(today, -1));
+  const w2 = shieldStats(s, log, addDays(today, -14), addDays(today, -8));
+  const next: ShieldCfg = { ...cur, week: today };
+  let msg = '';
+  if (w.days && w.held < w.days) {
+    if (cur.advance < 90) { next.advance = cur.advance + 60; msg = `Semaine prochaine, le bouclier se renforce : je passe ${next.advance} min avant ton moment dur (au lieu de ${cur.advance}).`; }
+    else if (!cur.second) { next.second = true; msg = 'Semaine prochaine, le bouclier se renforce : 2 passages les jours bouclier (le 2e, 3 h après le premier).'; }
+    else msg = 'Le bouclier est déjà au maximum : ce rebond, on le montre au médecin (rapport) — peut-être répartir autrement les prises.';
+  } else if (w.days && w2.days && w.held === w.days && w2.held === w2.days && (cur.advance > 30 || cur.second)) {
+    next.advance = 30; next.second = false; msg = '2 semaines sans rebond : le bouclier redevient léger (1 passage, 30 min avant). Tu as appris à le faire seul 💪';
+  }
+  if (save) await kvSet(SHIELD_KEY, JSON.stringify(next)).catch(() => {});
+  return msg ? `🔧 ${msg}` : '';
+}
+
 async function weeklyBilan(send: boolean): Promise<string> {
   const o = await libOverview();
   const s = o.state;
@@ -1295,6 +1362,8 @@ async function weeklyBilan(send: boolean): Promise<string> {
   const moods = w.filter(l => l.kind === 'humeur').map(l => l.score ?? 0);
   const avg = (a: number[]) => a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length * 10) / 10 : null;
   const health = await import('./jarvis-hub.js').then(m => m.healthWeekLine()).catch(() => '');
+  const shw = shieldStats(s, log, addDays(o.today, -7), addDays(o.today, -1));
+  const shAdapt = await adaptShield(s, log, send).catch(() => '');
   const text = [
     `🕊️ Bilan LIBERTÉ de la semaine — jour ${o.day}/${o.totalDays}`,
     o.week.map(d => !log.some(l => dayOf(l.at) === d.date) && d.date < o.today ? `${fmtDate(d.date)} : pas noté ❔` : `${fmtDate(d.date)} : ${d.taken}/${d.allowed}${d.taken > d.allowed ? ' ⚠️' : ' ✅'}`).join('\n'),
@@ -1305,6 +1374,8 @@ async function weeklyBilan(send: boolean): Promise<string> {
     `${o.avoided} demis évités depuis le début · ${o.streak} jour(s) d'affilée dans le plan.`,
     o.nextDrop ? `Cette semaine : baisse le ${fmtDate(o.nextDrop.from)} → ${halvesShort(o.nextDrop.max)}/jour.` : 'Tu es au palier zéro. Chaque jour compte.',
     await whyText(s, log).then(t => t.startsWith('🔎') ? `\n${t}\n` : '').catch(() => ''),
+    shw.days ? `🛡️ Anti-rebond cette semaine : ${shw.held}/${shw.days} jour(s) bouclier tenu(s)${shw.list.some(x => !x.held) ? ` (cédé : ${shw.list.filter(x => !x.held).map(x => `${fmtDate(x.date)} ${halvesShort(x.taken)}/${halvesShort(x.allowed)}`).join(', ')})` : ' ✅'}.` : '🛡️ Anti-rebond : aucun jour très bas cette semaine, donc pas de rebond possible — c\'est la régularité qui gagne.',
+    shAdapt,
     o.bank ? `💰 Cagnotte : ${eur(o.bank.balance)} — gain du prochain jour validé : ${eur(o.bank.rate)}` : '',
     o.comeback.length > 1 ? `✨ Ce qui revient : ${(['energie', 'joie', 'clarte'] as const).map(k => { const a = o.comeback[0]![k], b = o.comeback.at(-1)![k]; return a != null && b != null ? `${k} ${a}→${b}` : ''; }).filter(Boolean).join(' · ')}` : '',
     s.doctor.status === 'a_appeler' ? '🩺 Le médecin n\'est toujours pas appelé : c\'est LA chose de la semaine.' : '',
@@ -1324,13 +1395,23 @@ export async function liberteMorningLine(): Promise<string> {
   await kvSet(sentKey(`morning:${o.today}`), '1', 2 * 86_400);
   const plan = o.plan.filter(p => p.n).map(p => `${p.time} → ${halvesShort(p.n)}`).join(' · ');
   const drop = s.steps.find((st, i) => i > 0 && st.from === o.today);   // le 1er palier = dose de départ, pas une baisse (30/10)
-  const risk = o.allowed ? riskToday(s, await readLibLog(), o.today) : null;
+  const log = await readLibLog();
+  const risk = o.allowed ? riskToday(s, log, o.today) : null;
+  const sh = o.allowed ? shieldOf(s, log, o.today) : null;
+  const shTimes = sh ? shieldTimes(s, log, await shieldCfg()) : [];
+  const rb = sh ? libPattern(s, log, o.today).rebound : null;
   return [
     `🕊️ Liberté — jour ${o.day}/${o.totalDays} · 🏁 zéro le ${fmtDate(o.zero)} (J-${daysBetween(o.today, o.zero)})${drop ? ` · NOUVELLE ÉTAPE : ${drop.max === 0 ? 'JOUR ZÉRO, plus rien 💪' : `${halvesShort(drop.max)} max`}` : ''}`,
     o.allowed ? `Aujourd'hui : ${plan}.` : `Aujourd'hui : rien. Chaque envie → dis-moi « envie », je suis là.`,
     `🎯 Mission anti-zombie du jour (+1 €) : ${missionOf(s, o.today)}.`,
     '🌅 Rituel du réveil, à la place du comprimé : 2 grands verres d\'eau → 20 pompes → 30 s d\'eau froide en fin de douche → lumière du jour.',
-    risk ? `⚠️ Jour à surveiller : ${risk.reason}. Aujourd'hui : tes prises à l'heure, pas de rattrapage. Je passe te voir vers 14h.` : '',
+    sh ? [
+      `\n🛡️ JOUR BOUCLIER ANTI-REBOND — hier ${halvesShort(sh.yTaken)} pour ${halvesShort(sh.yAllowed)} autorisés. Bravo… mais chez toi c'est AUJOURD'HUI que ça remonte${rb && rb.lows ? ` (${rb.overAfter} fois sur ${rb.lows} après un jour bas)` : ''}.`,
+      `1) Le but du jour : être STABLE, pas faire encore moins. Tes prises prévues, à l'heure : ${plan}. Rien en avance, rien en rattrapage.`,
+      `2) Je passe te voir à ${shTimes.join(' et à ')}, juste avant ton moment le plus dur.`,
+      `3) Ton plan : « ${shieldIfThen(s)} ».`,
+      `4) Bouclier tenu ce soir = +${SHIELD_BONUS} € de bonus dans ta cagnotte.`,
+    ].join('\n') : risk ? `⚠️ Jour à surveiller : ${risk.reason}. Aujourd'hui : tes prises à l'heure, pas de rattrapage. Je passe te voir vers 14h.` : '',
   ].filter(Boolean).join('\n');
 }
 
@@ -1475,8 +1556,22 @@ export async function jobLiberte(): Promise<void> {
   }
 
   // Jour à surveiller (hier très bas → rebond, ou son jour le plus chargé) : un passage vers 14h, avant que ça déborde (25/11)
-  if (o.allowed && hhmm >= '14:00' && hhmm < '15:00' && !dnd) {
-    const risk = riskToday(s, await readLibLog(), today);
+  const shLog = await readLibLog();
+  const shToday = o.allowed ? shieldOf(s, shLog, today) : null;
+  if (shToday && !dnd && o.taken <= o.allowed) {
+    const times = shieldTimes(s, shLog, await shieldCfg());
+    for (const [i, t] of times.entries()) {
+      if (now < toMin(t) || now >= toMin(t) + 45 || !await once(`shield:${today}:${i}`)) continue;
+      const { createDecision } = await import('./conscience.js');
+      await createDecision(`🛡️ Passage bouclier${times.length > 1 ? ` ${i + 1}/${times.length}` : ''} : hier tu as pris peu, c'est maintenant que ça tire d'habitude. Là tu en es à ${halvesShort(o.taken)} sur ${halvesShort(o.allowed)}${o.next ? `, prochaine prise prévue ${o.next.time} (${halvesShort(o.next.n)})` : ''}. Ton plan : « ${shieldIfThen(s)} ». Comment ça va ?`, [
+        { label: '👍 Je tiens, stable', tool: 'liberte', input: { action: 'victoire', text: `bouclier anti-rebond tenu (${t})` } },
+        { label: '🔥 Ça tire, aide-moi', tool: 'liberte', input: { action: 'envie', trigger: 'lendemain de jour bas (rebond)' } },
+        { label: '🧘 5 min de calme', tool: 'liberte', input: { action: 'calme' } },
+      ]);
+    }
+  }
+  if (!shToday && o.allowed && hhmm >= '14:00' && hhmm < '15:00' && !dnd) {
+    const risk = riskToday(s, shLog, today);
     if (risk && o.taken <= o.allowed && await once(`risk:${today}`)) {
       const { createDecision } = await import('./conscience.js');
       await createDecision(`🕊️ Petit passage : ${risk.reason}. Là tu en es à ${o.taken}/${o.allowed}${o.next ? `, prochaine prise ${o.next.time}` : ''}. Comment ça va ?`, [
@@ -1534,6 +1629,7 @@ export async function jobLiberte(): Promise<void> {
       o.mission && !o.mission.done ? `🎯 Ta mission (« ${o.mission.text} ») : faite ? (+1 €)` : '',
       drop ? `\n⬇️ DEMAIN NOUVELLE ÉTAPE : ${drop.max === 0 ? 'JOUR ZÉRO. Plus rien. Tu es prêt, et je serai là toute la journée.' : `${halvesShort(drop.max)} par jour.`}` : '',
       tomorrow.length ? `\n💊 Prépare ton pilulier de demain MAINTENANT : ${tomorrow.map(p => `${p.time} → ${halvesShort(p.n)}`).join(' · ')} (${halves(o.tomorrow)} au total). Le reste de la boîte : rangé loin de la table de nuit et de la voiture.` : '',
+      shieldOf(s, await readLibLog(), today) && o.allowed ? (o.taken <= o.allowed ? `\n🛡️ Bouclier anti-rebond TENU aujourd'hui ✅ (+${SHIELD_BONUS} € de bonus dans ta cagnotte). C'est exactement comme ça qu'on casse le yo-yo.` : `\n🛡️ Le rebond a gagné aujourd'hui (${halvesShort(o.taken)} pour ${halvesShort(o.allowed)}). Pas grave : dimanche j'adapte ton bouclier (passage plus tôt). Dis-moi juste à quel moment ça a lâché.`) : '',
       o.taken > 0 && o.taken <= o.allowed - 2 ? `\n⚠️ Tu as pris peu aujourd'hui (${halvesShort(o.taken)}) — bravo. Mais attention : chez toi, c'est le LENDEMAIN que ça remonte (effet rebond). Demain : tes prises à l'heure, pas de rattrapage, et au moindre tiraillement tu m'écris « envie ».` : '',
       s.doctor.status === 'a_appeler' ? '\n🩺 Demain 9h : appelle ton médecin. C\'est le pas qui rend tout le reste plus facile.' : '',
     ].filter(Boolean).join('\n'));

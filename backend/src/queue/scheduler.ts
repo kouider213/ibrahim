@@ -392,6 +392,16 @@ const JOBS = [
     tz:    'Europe/Brussels',
   },
   {
+    name:  'semaine-plus',
+    cron:  '50 20 * * 0',           // MA SEMAINE+ : dimanche 20h50 bilan chiffré + programme de la semaine suivante
+    tz:    'Europe/Brussels',
+  },
+  {
+    name:  'semaine-plus-jeudi',
+    cron:  '30 13 * * 4',           // MA SEMAINE+ : jeudi 13h30 (son après-midi libre) point de mi-semaine
+    tz:    'Europe/Brussels',
+  },
+  {
     name:  'liberte',
     cron:  '*/5 5-23 * * *',        // LIBERTÉ : prises autorisées (boutons), envie → « c'est passé ? », soir 21h15, silence 2 j → appel, bilan dimanche
     tz:    'Europe/Brussels',
@@ -926,6 +936,8 @@ const handlers: Record<string, (job: Job) => Promise<void>> = {
   'life-plus':               async () => { await (await import('../integrations/life-plus.js')).jobLifePlus(); },
   'vitalite':                async () => { await (await import('../integrations/vitalite.js')).jobVitalite(); },
   'radars':                  async () => { await (await import('../integrations/speed-cameras.js')).jobRadars(); },
+  'semaine-plus':            async () => { await (await import('../integrations/semaine-plus.js')).jobSemainePlus('dimanche'); },
+  'semaine-plus-jeudi':      async () => { await (await import('../integrations/semaine-plus.js')).jobSemainePlus('jeudi'); },
   'liberte':                 async () => { await (await import('../integrations/liberte.js')).jobLiberte(); },
   'papa-time':               async () => { console.log(`[papa-time] ${await jobPapaTime()}`); },
   'papa-weekly':             async () => { await jobPapaWeekly(); },
