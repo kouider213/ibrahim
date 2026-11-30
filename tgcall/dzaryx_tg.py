@@ -1191,7 +1191,72 @@ def mypub_compress(path: str) -> str | None:
     return out
 
 
+PUBMG_DIR = Path(__file__).resolve().parent.parent / 'pubmg'
+
+
+def mypub_hd(path: str) -> str | None:
+    """30/11 : sa pub = souvent MA pub pubmg (1080p) + sa musique, mais Telegram l'a compressée (464×848).
+    → retrouve la pub d'origine (même durée, même voix), recale le son (corrélation) et remet l'image HD sous SA bande-son."""
+    try:
+        import numpy as np
+
+        def probe(p: str) -> tuple[float, int]:
+            out = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=height:format=duration',
+                                  '-of', 'json', p], capture_output=True, text=True, timeout=30).stdout
+            j = json.loads(out or '{}')
+            return float(j.get('format', {}).get('duration') or 0), int((j.get('streams') or [{}])[0].get('height') or 0)
+
+        def pcm(p: str) -> 'np.ndarray':
+            raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', p, '-t', '30', '-ac', '1', '-ar', '8000', '-f', 's16le', '-'],
+                                 capture_output=True, timeout=120).stdout
+            return np.frombuffer(raw, np.int16).astype(np.float64)
+
+        dur, h = probe(path)
+        if not dur or h >= 1000:
+            return None
+        cands = []
+        for f in PUBMG_DIR.glob('job_*/pub_sans_musique.mp4'):
+            if time.time() - f.stat().st_mtime > 14 * 86_400:
+                continue
+            d, fh = probe(str(f))
+            if fh >= 1000 and abs(d - dur) <= 1.0:
+                cands.append(f)
+        if not cands:
+            return None
+        a = pcm(path)
+        best = None
+        for f in cands:
+            b = pcm(str(f))
+            n = min(len(a), len(b))
+            if n < 8000 * 3:
+                continue
+            fa, fb = np.fft.rfft(a[:n], 2 * n), np.fft.rfft(b[:n], 2 * n)
+            cc = np.fft.irfft(fa * np.conj(fb))
+            k = int(np.argmax(cc)); k = k if k < n else k - 2 * n
+            score = cc.max() / (np.sqrt((a[:n] ** 2).sum() * (b[:n] ** 2).sum()) or 1)
+            if abs(k) <= 8000 * 1.5 and (best is None or score > best[0]):
+                best = (score, k / 8000, f)
+        if not best or best[0] < 0.5:
+            log.info('mypub hd: pas de pub d\'origine reconnue (%s)', best and round(best[0], 2))
+            return None
+        score, off, src = best
+        # off < 0 : son de sa version en avance → on coupe le début de l'image d'origine ; off > 0 : on retarde l'image
+        vf = f'trim=start={-off:.3f},setpts=PTS-STARTPTS' if off < 0 else f'tpad=start_duration={off:.3f}:start_mode=clone'
+        out = tempfile.mktemp(prefix='dzmypubhd_', suffix='.mp4')
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(src), '-i', path, '-filter_complex', f'[0:v]{vf}[v]',
+                        '-map', '[v]', '-map', '1:a', '-c:v', 'libx264', '-crf', '18', '-preset', 'medium', '-pix_fmt', 'yuv420p',
+                        '-r', '30', '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', out], check=True, timeout=900)
+        log.info('mypub hd: %s recalée (%.2f s, corr %.2f) → 1080p', src.parent.name, off, score)
+        return out
+    except Exception as e:
+        log.warning('mypub hd: %s', e)
+        return None
+
+
 async def save_mypub(path: str, caption: str, frames: list[str], audio: str | None, actor: str) -> dict:
+    hd = await asyncio.to_thread(mypub_hd, path)
+    if hd:
+        path = hd
     small = await asyncio.to_thread(mypub_compress, path)
     try:
         up = await api('/api/studio/upload-url', {'name': 'ma-pub.mp4'}, actor, 30)
@@ -1211,6 +1276,8 @@ async def save_mypub(path: str, caption: str, frames: list[str], audio: str | No
     finally:
         if small:
             os.unlink(small)
+        if hd:
+            os.unlink(hd)
 
 
 def rush_compress(path: str) -> str:
