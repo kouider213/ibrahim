@@ -260,12 +260,57 @@ export async function pubMgDone(b: { id?: string; ok?: boolean; url?: string; ur
   // Il veut les pubs SANS musique dans Telegram (il ajoute la sienne) ; la version avec musique est celle publiée s'il n'en renvoie pas.
   await queueTelegramMessage(`🎬 Ta pub « ${job.title} » est prête (${Math.round(b.seconds ?? 0)} s, voix naturelle). Voici la version SANS musique.`,
     undefined, 'kouider', { url: b.url_nm ?? b.url, name: `pub-${job.id}-sans-musique.mp4` }, true);
+  const sc = (meta['script'] as Script | undefined)?.scenes ?? [];
+  const pack = await teamPack(`Pub animée de Dzaryx « ${job.title} ». Voix off : ${sc.map(x => x.say).join(' ').slice(0, 1500)}`);
+  if (pack) { job.caption = `${pack.caption}\n\n${pack.hashtags.join(' ')}`.trim(); await saveJob(job); }
   await queueTelegramMessage([
     `🎵 Tu veux mettre TA musique ? Ajoute-la (CapCut, TikTok…) puis renvoie-moi la vidéo ici avec « ma pub » : elle remplacera celle-ci, et je la publie au meilleur moment.`,
     `Sinon je publie la version avec une musique douce de notre bibliothèque : ${b.url}`,
-    '', `✍️ Légende prévue :\n${job.caption ?? ''}`,
   ].join('\n'), undefined, 'kouider', undefined, true).catch(() => {});
+  await queueTelegramMessage(pack ? packText(pack, slots) : `✍️ Légende prévue :\n${job.caption ?? ''}`, undefined, 'kouider', undefined, true).catch(() => {});
   await offerPubChoice(job, prime).catch(e => console.warn('[pub-mg] choix :', e instanceof Error ? e.message : e));
+}
+
+// ── L'équipe TikTok sur chaque pub (la sienne ou celle de Dzaryx) ───────────
+// 30/11 Kouider : « qu'il utilise tout ce qui est de l'équipe TikTok » → légende SEO (vraies recherches), hashtags, commentaire
+// à épingler, texte de miniature, réponses types, conseils, à partir des stats réelles (growthContext) et des conditions vraies.
+interface Pack { title: string; caption: string; hashtags: string[]; pinned_comment: string; cover_text: string; replies: string[]; tips: string[] }
+export async function teamPack(what: string): Promise<Pack | null> {
+  try {
+    const [cond, growth] = await Promise.all([
+      import('../integrations/night-guard.js').then(m => m.exactConditions()).catch(() => ''),
+      import('./tiktok-growth.js').then(m => m.growthContext()).catch(() => ''),
+    ]);
+    const r = await askJson<Partial<Pack>>(`${SYS}\nRôles : Head of Social, Copywriter, SEO TikTok (75 % de nos vues viennent de la RECHERCHE), Community Manager.`, `${what}
+
+CE QUE L'ÉQUIPE TIKTOK SAIT DE NOTRE COMPTE (stats réelles, recherches, tendances, résultats des dernières pubs) :
+${growth.slice(0, 3500) || '(pas de stats)'}
+
+CONDITIONS VRAIES (ne rien promettre d'autre, jamais de prix, jamais « disponible ») :
+${cond.slice(0, 2000)}
+
+Rends le pack de publication :
+JSON : {"title":"titre court (3-6 mots)","caption":"légende 2-3 lignes, tutoiement, commence par les MOTS QUE LES GENS RECHERCHENT (ex. location voiture Oran aéroport), appel à réserver, emojis sobres, aucun numéro","hashtags":["5 à 7, mélange recherche + niche, sans année passée"],"pinned_comment":"commentaire à épingler (question qui fait répondre ou info réservation)","cover_text":"texte de miniature 2-4 mots","replies":["3 réponses types aux commentaires probables (prix ? dispo ? où ?) sans prix ni date, qui renvoient vers le site ou WhatsApp en bio"],"tips":["2 conseils concrets pour CE post (1re heure, son tendance, etc.)"]}`, 1500);
+    const tags = (Array.isArray(r.hashtags) ? r.hashtags : []).map(h => `#${String(h).replace(/^#+/, '').replace(/\s+/g, '')}`).filter(h => h.length > 1 && !/20(1\d|2[0-5])/.test(h)).slice(0, 8);
+    const clean = (x: unknown) => String(x ?? '').trim();
+    const pack: Pack = { title: clean(r.title).slice(0, 60), caption: clean(r.caption), hashtags: tags, pinned_comment: clean(r.pinned_comment), cover_text: clean(r.cover_text),
+      replies: (r.replies ?? []).map(clean).filter(Boolean).slice(0, 3), tips: (r.tips ?? []).map(clean).filter(Boolean).slice(0, 3) };
+    if (DISPO_RE.test(`${pack.caption} ${pack.pinned_comment}`)) { pack.caption = pack.caption.replace(DISPO_RE, '').trim(); pack.pinned_comment = ''; }
+    pack.replies = pack.replies.filter(x => !DISPO_RE.test(x));
+    return pack.caption ? pack : null;
+  } catch (e) { console.warn('[pub-mg] pack :', e instanceof Error ? e.message : e); return null; }
+}
+function packText(p: Pack, slots: Array<{ label: string; why: string; prime: boolean }>): string {
+  const prime = slots.find(s => s.prime) ?? slots[0];
+  return ['📲 PACK TIKTOK (équipe TikTok)', '',
+    `✍️ Légende :\n${p.caption}\n\n${p.hashtags.join(' ')}`,
+    p.cover_text ? `🖼️ Texte de miniature : « ${p.cover_text} »` : '',
+    p.pinned_comment ? `📌 Commentaire à épingler : ${p.pinned_comment}` : '',
+    prime ? `⏰ Meilleur moment : ${prime.label} — ${prime.why}.${slots.filter(s => s !== prime).slice(0, 2).map(s => `\n   Autre créneau : ${s.label}`).join('')}` : '',
+    p.replies.length ? `💬 Réponses toutes prêtes :\n${p.replies.map(r => `• ${r}`).join('\n')}` : '',
+    p.tips.length ? `🧠 Conseils pour ce post :\n${p.tips.map(t => `• ${t}`).join('\n')}` : '',
+    '📈 Le lendemain je te fais le bilan des vues, et l\'équipe en tire la leçon pour les prochaines pubs.',
+  ].filter(Boolean).join('\n\n');
 }
 
 // ── Sa pub à lui ─────────────────────────────────────────────────────────────
@@ -289,17 +334,9 @@ export async function skipPubToday(): Promise<string> {
 /** Vidéo de Kouider (sa musique) → pub prête : légende, remplace la pub de Dzaryx pas encore publiée, boutons publier. */
 export async function importMyPub(url: string, note = '', describe = ''): Promise<string> {
   const { registerJob } = await import('./video-studio.js');
-  let title = '', caption = '';
-  try {
-    const cond = await import('../integrations/night-guard.js').then(m => m.exactConditions()).catch(() => '');
-    const r = await askJson<{ title: string; caption: string; hashtags: string[] }>(SYS, `Kouider a fait SA pub TikTok (vidéo avec sa musique).
-${describe ? `Ce qu'on voit/entend dans la vidéo : ${describe.slice(0, 1500)}\n` : ''}${note ? `Ce qu'il a écrit avec : « ${note} »\n` : ''}
-CONDITIONS VRAIES (ne rien promettre d'autre) :\n${cond.slice(0, 2000)}
-Écris : un titre court (3-6 mots), une légende TikTok (2-3 lignes, accroche + appel à réserver, emojis sobres, AUCUN numéro), 5 à 7 hashtags.
-JSON : {"title":"…","caption":"…","hashtags":["…"]}`, 800);
-    title = String(r.title ?? '').slice(0, 60);
-    caption = `${String(r.caption ?? '').trim()}\n\n${(r.hashtags ?? []).map(h => `#${String(h).replace(/^#+/, '').replace(/\s+/g, '')}`).join(' ')}`.trim();
-  } catch (e) { console.warn('[pub-mg] légende :', e instanceof Error ? e.message : e); }
+  const pack = await teamPack(`Kouider a fait SA pub TikTok (vidéo avec sa musique) pour FIK Conciergerie.
+${describe ? `Ce qu'on voit/entend dans la vidéo : ${describe.slice(0, 1500)}\n` : ''}${note ? `Ce qu'il a écrit avec : « ${note} »` : ''}`);
+  let title = pack?.title ?? '', caption = pack ? `${pack.caption}\n\n${pack.hashtags.join(' ')}`.trim() : '';
   if (!title) title = `Ta pub du ${new Date().toLocaleDateString('fr-FR', { timeZone: 'Africa/Algiers', day: 'numeric', month: 'long' })}`;
   if (!caption) caption = '🚗 Ta voiture t\'attend à l\'aéroport d\'Oran. Réserve sur fikconciergerie.com\n\n#oran #algerie #locationvoiture #diaspora #fikconciergerie';
   const now = new Date().toISOString();
@@ -316,6 +353,7 @@ JSON : {"title":"…","caption":"…","hashtags":["…"]}`, 800);
   await loadLearnedSlots().catch(() => {});
   const slots = bestPostSlots(); const prime = slots.find(s => s.prime) ?? slots[0];
   await offerPubChoice(job, prime).catch(e => console.warn('[pub-mg] choix :', e instanceof Error ? e.message : e));
+  if (pack) await queueTelegramMessage(packText(pack, slots), undefined, 'kouider', undefined, true).catch(() => {});
   return [`🎬 Bien reçu, ta pub « ${title} » est prête à partir.`,
     replaced.length ? `Elle remplace ${replaced.length > 1 ? 'mes pubs' : 'ma pub'} ${replaced.map(t => `« ${t} »`).join(', ')} (je ne ${replaced.length > 1 ? 'les' : 'la'} publierai pas).` : '',
     `✍️ Légende :\n${caption}`,
