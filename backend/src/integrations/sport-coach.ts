@@ -876,9 +876,23 @@ export async function logSportSession(entry0: Omit<SessionLog, 'at'> & { at?: st
     if (s.kg == null) continue;
     const before = prev.flatMap(l => l.sets).filter(x => kx.key(x.ex) === kx.key(s.ex) && x.kg != null).map(x => x.kg!);
     const k = kx.key(s.ex);
-    if (before.length && s.kg > Math.max(...before) && s.kg > (best.get(k)?.kg ?? 0)) best.set(k, { name: kx.name(s.ex), kg: s.kg });
+    // 30/11 : machine d'assistance (tractions / dips assistés) → moins de kg = moins d'aide = record
+    const assisted = /assist/i.test(kx.name(s.ex));
+    const beats = assisted ? s.kg < Math.min(...before) && s.kg < (best.get(k)?.kg ?? Infinity) : s.kg > Math.max(...before) && s.kg > (best.get(k)?.kg ?? 0);
+    if (before.length && beats) best.set(k, { name: kx.name(s.ex), kg: s.kg });
   }
   const prs = [...best.values()].map(b => `${b.name} : ${b.kg} kg`);
+  // 30/11 (Kouider : « il doit me noter tous les records que je fais dans les séances ») : au poids du corps (tractions, pompes,
+  // dips…) il n'y a pas de kg → le record = le plus de répétitions sur une série. Liste complète : forme-records.ts.
+  const bw = new Map<string, { name: string; reps: number }>();
+  for (const s of entry.sets) {
+    if ((s.kg ?? 0) > 0 || !s.reps) continue;
+    const k = kx.key(s.ex);
+    if (prev.flatMap(l => l.sets).some(x => kx.key(x.ex) === k && (x.kg ?? 0) > 0) && !/traction|pompe|dips|relev|gainage|crunch|abdo|planche/i.test(kx.name(s.ex))) continue;   // machine notée sans kg = oubli
+    const before = prev.flatMap(l => l.sets).filter(x => kx.key(x.ex) === k && !((x.kg ?? 0) > 0) && x.reps).map(x => x.reps!);
+    if (before.length && s.reps > Math.max(...before) && s.reps > (bw.get(k)?.reps ?? 0)) bw.set(k, { name: kx.name(s.ex), reps: s.reps });
+  }
+  prs.push(...[...bw.values()].map(b => `${b.name} : ${b.reps} répétitions (poids du corps)`));
   return { prs, total: merged.sets.length };
 }
 

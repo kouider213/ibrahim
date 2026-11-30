@@ -19,6 +19,22 @@ const fail = (res: import('express').Response, err: unknown, code = 500) =>
 const isDate = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 const isType = (v: unknown): v is SessionType => ROTATION.includes(v as SessionType);
 
+// 30/11 MES RECORDS (FORME › Progrès) : records des séances (calculés) + notés à la main (2 tractions au poids du corps…)
+router.get('/records', async (_req, res) => {
+  try { const m = await import('../../integrations/forme-records.js'); res.json({ records: await m.allRecords() }); } catch (err) { fail(res, err); }
+});
+router.post('/records', async (req, res) => {
+  try {
+    const m = await import('../../integrations/forme-records.js');
+    const b = (req.body ?? {}) as { name?: string; kind?: string; value?: number; reps?: number; date?: string; clean?: boolean; note?: string };
+    const r = await m.addManualRecord({ name: String(b.name ?? ''), kind: String(b.kind ?? 'reps') as import('../../integrations/forme-records.js').RecordKind, value: Number(b.value), reps: b.reps != null ? Number(b.reps) : undefined, date: b.date, clean: b.clean === true, note: b.note });
+    res.json({ ...r, records: await m.allRecords() });
+  } catch (err) { fail(res, err, 400); }
+});
+router.delete('/records/:id', async (req, res) => {
+  try { const m = await import('../../integrations/forme-records.js'); const ok = await m.removeManualRecord(String(req.params['id'])); res.json({ ok, records: await m.allRecords() }); } catch (err) { fail(res, err); }
+});
+
 // GET /api/sport — tout l'écran
 router.get('/', async (_req, res) => {
   try {

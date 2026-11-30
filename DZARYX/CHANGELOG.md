@@ -1,3 +1,8 @@
+## 30/11/2026 (2) — FORME › Mes records + vidéos Telegram lisibles (app v351)
+- Mes records (FORME › Progrès, Kouider) : records des séances CALCULÉS depuis kouider:sport:log (charge la plus lourde, à charge égale plus de reps ; poids du corps = le plus de répétitions) + records notés à la main (kouider:forme:records : poids du corps, charge, temps, distance, case « propre », note). Progression par exercice (2 → 5 tractions), effacer un record noté. Routes GET/POST/DELETE /api/sport/records ; outil mes_records (noter / liste / exercice / effacer), dans les outils toujours disponibles.
+- Séances : record au poids du corps annoncé (« Tractions : 5 répétitions ») ; machine d'assistance (tractions / dips assistés) = moins de kg = record (avant : plus de kg comptait comme record) ; série sans kg sur une machine = oubli, pas un record.
+- Telegram (tgcall) : les .mp4/.mov de l'outbox partent en vraie vidéo lisible (send_video + durée/taille ffprobe). Avant : fichier nommé « mp4 » que l'iPhone n'ouvrait pas.
+
 ## 30/11/2026 — Associé activable + renommable (Réglages › Associé, app v350)
 - Kouider hésite à prendre Karim comme associé : un seul bouton ACTIF / INACTIF. Actif = connexion à l'app, chiffres FIK depuis la date d'activation (choisie), 50/50 et messages d'équipe. Inactif = bloqué, déconnecté, aucun partage : tout à Kouider.
 - Le 50/50 ne vaut plus depuis une date fixe (29/11) : seulement pour les affaires créées pendant une période active (assoc:config.periods). Désactiver ne retire pas ce qui a été partagé pendant la période.
