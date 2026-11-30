@@ -8,6 +8,7 @@
 - tgcall : vidéo avec « ma pub / avec ma musique / voilà la pub… », ou n'importe quelle vidéo quand Dzaryx attend sa pub (kv pub:await_mine) → stockage (son gardé) + /api/studio/my-pub.
 - Voitures variées (Kouider « il utilise souvent les mêmes voitures ») : toute la flotte dispo avec photo (cars.image_url, téléchargée par make.py dans pubmg/cars au 1er usage), rotation kv pub:mg:cars_used (les moins montrées d'abord, celles des 2 dernières pubs évitées), même mot pour 2 voitures géré.
 - POV : le site commence sous une barre d'état noire (la Dynamic Island cachait le bandeau + logo).
+- Équipe TikTok sur chaque pub (la sienne ou celle de Dzaryx) : teamPack (growthContext = stats réelles, recherches, résultats des pubs + conditions vraies) → légende SEO, hashtags, commentaire à épingler, texte de miniature, réponses types, conseils, meilleur créneau.
 - App MONTAGE › onglet 📤 Ma pub : envoyer sa vidéo, 3 idées, fais-la direct, pas de pub.
 - Voix clonée de Kouider (route /api/call/my-voice-tts) : bloquée, fal.ai et Replicate sans crédit.
 
