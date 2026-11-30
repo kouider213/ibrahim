@@ -71,6 +71,8 @@ async function sportTomorrow(date: string): Promise<string | null> {
   const tomorrow = addDays(date, 1);
   const day = (await getRoutineConfig()).days[localNow(localTs(tomorrow, '12:00')).weekday];
   if (!day || day.kind !== 'sport') return null;
+  // 30/11 : séance de demain annulée (« Pas de sport ce jour-là (rendez-vous) ») → ni sac, ni charges, ni réveil 5h
+  if (await import('./sport-coach.js').then(m => m.isSportSkipped(tomorrow)).catch(() => false)) return null;
   const s = await import('./sport-coach.js').then(m => m.sportSessionFor(tomorrow)).catch(() => null);
   if (s && /pas de séance|repos|skip/i.test(s.split('\n')[0] ?? '')) return null;
   return (s?.split('\n')[0] ?? 'Séance prévue').replace(/^[^\p{L}\p{N}]+/u, '').slice(0, 90);

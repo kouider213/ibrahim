@@ -1,3 +1,10 @@
+## 30/11/2026 (13) — Messages du soir après une séance annulée + lettres coréennes
+- 21h15 : séance de demain annulée (RDV ONE) mais « sac de sport + réveil 05h00 », « Demain HAUT B séance allégée », et « Avant de dormir : couché 20:45 (envoyé à 21h15), demain ABS + CARDIO ».
+  - quotidien.sportTomorrow : ne reconnaissait pas « Pas de sport ce jour-là » → vérifie isSportSkipped(demain) (sac, charges).
+  - forme-food.dayContext(date) lisait la séance d'AUJOURD'HUI (sportToday() sans date) → sportToday(date).
+  - eveningSleepMessage : réveil sportif ignoré si la séance de demain est annulée ; jamais une heure de coucher déjà passée (≥ maintenant + 30 min).
+- « t 분석er ton sommeil » : ai() détecte coréen/chinois/japonais/cyrillique dans un texte français → nouvel essai, sinon retiré ; tg() retire aussi en dernier filet (arabe gardé).
+
 ## 30/11/2026 (12) — Cœur humain 2 : RDV fiables, adresses, questions, Ibrahim
 - 20h10 : photo + « Mon rendez-vous à l'ONE pour Ibrahim demain c'est à 9:30 » → l'agenda était bien mis à jour, mais le garde « préfixe fuité » (response-guard) a coupé « C'est noté ! … enregistré à 09:30 » → il n'a reçu que la dernière phrase. Le garde ne coupe plus une confirmation qui porte une info réelle (chiffre, agenda, RDV…).
 - RDV avec heure (ou photo de confirmation, lue même sans question avant) → fait par le CODE : met à jour le RDV qui existe déjà ce jour-là, sinon le crée ; heure absolue (plus de décalage Alger/Bruxelles l'été) ; conflits signalés ; réponse par le code si message court (cerveaux saturés = plus de « saturés »).
