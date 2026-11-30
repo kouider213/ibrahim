@@ -930,10 +930,10 @@ export async function offerPubChoice(job: StudioJob, prime?: { at: Date; label: 
 }
 
 /** 30/11 : sa pub à lui (sa musique) prend la place des pubs de Dzaryx pas encore publiées (48 h) → leurs créneaux sont retirés. */
-export async function replacePendingPubs(keepId: string): Promise<string[]> {
+export async function replacePendingPubs(keepId: string, mine: string[] = []): Promise<string[]> {
   const { listStudioJobs } = await import('./video-studio.js');
   const posted = await postedPubIds();
-  const old = (await listStudioJobs()).jobs.filter(j => j.id !== keepId && j.planId === 'pub' && j.status === 'done' && Date.now() - Date.parse(j.updatedAt) < 48 * 3600_000 && !posted.some(p => p.id === j.id));
+  const old = (await listStudioJobs()).jobs.filter(j => j.id !== keepId && !mine.includes(j.id) && j.planId === 'pub' && j.status === 'done' && Date.now() - Date.parse(j.updatedAt) < 48 * 3600_000 && !posted.some(p => p.id === j.id));
   const all = await pubSlots();
   const hit = old.filter(j => all.some(s => s.jobId === j.id) || Date.now() - Date.parse(j.updatedAt) < 24 * 3600_000);
   if (hit.length) await savePubSlots(all.filter(s => !hit.some(j => j.id === s.jobId)));

@@ -349,7 +349,7 @@ ${describe ? `Ce qu'on voit/entend dans la vidéo : ${describe.slice(0, 1500)}\n
   await kvSet(AWAIT_KEY, '', 1).catch(() => {});
   // Elle prend la place des pubs de Dzaryx pas encore publiées (48 h) : leurs rappels / publications programmées sont retirés.
   const { replacePendingPubs, bestPostSlots, loadLearnedSlots, offerPubChoice } = await import('./tiktok-pub.js');
-  const replaced = await replacePendingPubs(job.id).catch(() => [] as string[]);
+  const replaced = await replacePendingPubs(job.id, mine.map(m => m.id)).catch(() => [] as string[]);   // ses autres pubs à lui restent
   await loadLearnedSlots().catch(() => {});
   const slots = bestPostSlots(); const prime = slots.find(s => s.prime) ?? slots[0];
   await offerPubChoice(job, prime).catch(e => console.warn('[pub-mg] choix :', e instanceof Error ? e.message : e));
