@@ -75,10 +75,10 @@ const DAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'sa
 /** 06/11 job 775e4b18 : « #noel2024 » en novembre 2026 → toute année passée devient l'année en cours. */
 const fixYear = (t: string) => { const y = new Date().getFullYear(); return t.replace(/(?<!\d)20[12]\d(?!\d)/g, m => (Number(m) < y ? String(y) : m)); };
 
-export function bestPostSlots(now = new Date(), minLeadMin = 40): Array<{ at: Date; label: string; prime: boolean; why: string }> {
+export function bestPostSlots(now = new Date(), minLeadMin = 40, days = 4, max = 4): Array<{ at: Date; label: string; prime: boolean; why: string }> {
   const out: Array<{ at: Date; label: string; prime: boolean; why: string }> = [];
   const alg = new Date(now.getTime() + 3600_000);           // « horloge » d'Alger lue en UTC
-  for (let d = 0; d < 4 && out.length < 4; d++) {
+  for (let d = 0; d < days && out.length < max; d++) {
     const day = new Date(Date.UTC(alg.getUTCFullYear(), alg.getUTCMonth(), alg.getUTCDate() + d));
     for (const s of (LEARNED ?? SLOTS)[day.getUTCDay()] ?? SLOTS[day.getUTCDay()]!) {
       const at = new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), s.h, s.m) - 3600_000);
@@ -931,6 +931,46 @@ export async function offerPubChoice(job: StudioJob, prime?: { at: Date; label: 
   await createDecision(`🎬 Ta pub « ${job.title} » est prête (vidéo juste au-dessus). Tu la valides et je la publie sur ton TikTok ?`, opts);
 }
 
+/** 30/11 Kouider : « prévoir des pubs avec mes vidéos pour demain, jeudi, mercredi ou sur toute la semaine, il règle au mieux ».
+ *  Jour demandé (demain, jeudi…) → meilleur créneau de CE jour ; sinon le 1er jour LIBRE (1 pub par jour max) au meilleur créneau.
+ *  Un jour déjà pris par une autre pub programmée/rappelée est sauté. */
+export async function planSlot(note = '', skipJob = ''): Promise<{ at: Date; label: string; why: string; asked: boolean; clash: boolean }> {
+  await loadLearnedSlots().catch(() => {});
+  const all = bestPostSlots(new Date(), 40, 9, 30);
+  const day = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: 'Africa/Algiers' });
+  const taken = new Set((await pubSlots()).filter(x => x.jobId !== skipJob && Date.parse(x.at) > Date.now()).map(x => day(new Date(x.at))));
+  const n = note.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  let want = '';
+  const now = new Date();
+  if (/\b(ce soir|aujourd'?hui)\b/.test(n)) want = day(now);
+  else if (/\bapres[- ]demain\b/.test(n)) want = day(new Date(now.getTime() + 2 * 86_400_000));
+  else if (/\bdemain\b/.test(n)) want = day(new Date(now.getTime() + 86_400_000));
+  else {
+    const i = DAYS.findIndex(d => new RegExp(`\\b${d}\\b`).test(n));
+    if (i >= 0) { for (let k = 0; k < 8; k++) { const d = new Date(now.getTime() + k * 86_400_000); if (new Date(day(d) + 'T12:00:00Z').getUTCDay() === i && all.some(x => day(x.at) === day(d))) { want = day(d); break; } } }
+  }
+  const pick = (l: typeof all) => l.find(x => x.prime) ?? l[0];
+  if (want) {
+    const same = all.filter(x => day(x.at) === want);
+    if (same.length) {
+      const clash = taken.has(want);
+      const s0 = pick(same)!;
+      return { ...s0, asked: true, clash };
+    }
+  }
+  const byDay = [...new Set(all.map(x => day(x.at)))];
+  const free = byDay.find(d => !taken.has(d)) ?? byDay[0]!;
+  const s0 = pick(all.filter(x => day(x.at) === free))!;
+  return { ...s0, asked: false, clash: taken.has(free) };
+}
+
+/** Pubs déjà programmées (pour lui montrer sa semaine). */
+export async function plannedPubsText(): Promise<string> {
+  const l = (await pubSlots()).filter(x => Date.parse(x.at) > Date.now()).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  if (!l.length) return '';
+  return '📅 Tes pubs prévues :\n' + l.map(x => `• ${new Date(x.at).toLocaleString('fr-FR', { timeZone: 'Africa/Algiers', weekday: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })} — « ${x.title} »${x.mode === 'remind' ? ' (en attente de ton choix)' : ''}`).join('\n');
+}
+
 /** 30/11 : retire les créneaux (rappel / publication programmée) d'une pub. */
 export async function dropPubSlots(jobId: string): Promise<void> {
   await savePubSlots((await pubSlots()).filter(s => s.jobId !== jobId));
@@ -1055,6 +1095,12 @@ export async function handlePubPublishReply(message: string): Promise<{ reply: s
   }
   if ((await postedPubIds()).some(p => p.id === job.id)) return { reply: `ℹ️ « ${job.title} » est déjà publiée sur TikTok.` };
   if (PUB_NOW.test(m) && !PUB_BEST.test(m)) return { reply: await publishPubTool({ job_id: job.id }) };
+  // 30/11 : « mets-la vendredi », « publie-la demain » → meilleur créneau de CE jour
+  if (/\b(demain|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|ce soir)\b/i.test(m)) {
+    const ps = await planSlot(m, job.id);
+    await publishPubTool({ job_id: job.id, at: ps.at.toISOString() });
+    return { reply: `📅 C'est noté : je publie « ${job.title} » sur ton TikTok ${ps.label} — ${ps.why}.${ps.clash ? '\n⚠️ Une autre pub est déjà prévue ce jour-là.' : ''}\n\n${await plannedPubsText()}` };
+  }
   const slot = await nextSlot(job);
   await publishPubTool({ job_id: job.id, at: slot.at });
   return { reply: `✅ Pub « ${job.title} » validée.\n⏰ Le meilleur moment pour la partager : ${slot.label} (quand tes followers sont le plus actifs). Je la publie moi-même sur ton TikTok à cette heure-là et je te préviens quand elle est en ligne.\nTu préfères tout de suite ? Dis « publie-la maintenant ». Tu changes d'avis ? « ne publie pas la pub ».` };
