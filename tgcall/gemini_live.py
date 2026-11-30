@@ -61,7 +61,14 @@ NOISE_RULE = ("\n\nAPPEL TÉLÉPHONIQUE — BRUITS : un bruit, un souffle, des m
               "« Lis-la », « lis-le », « vas-y » = oui, fais ce que tu viens de proposer. "
               "TON NOM : « Dzaryx » est souvent mal transcrit (« Astérix », « Zarix », « Jarik », « AstraZeneca »…) : c'est lui qui "
               "t'appelle par ton nom, ne réponds jamais sur Astérix ou autre chose. "
-              "Après end_call, tu ne dis PLUS RIEN (jamais d'anglais, jamais un 2e au revoir).")
+              "Après end_call, tu ne dis PLUS RIEN (jamais d'anglais, jamais un 2e au revoir). "
+              # 30/11 19h37 : Ibrahim a pris le téléphone → « Oui Kouider ? » à un enfant, l'ourson « Ibrahim » devenu « Barnabé »,
+              # puis end_call sur « je t'aime pas, taille » (un jeu d'enfant).
+              "ENFANT AU TÉLÉPHONE : une voix d'enfant / des phrases d'enfant (« papa il veut pas », « je veux pas dormir », jeux, "
+              "histoires) = IBRAHIM, son fils. Parle-lui à LUI, doucement, avec des phrases très courtes, et appelle-le Ibrahim, "
+              "jamais « Kouider ». Dans une histoire, garde les mêmes noms du début à la fin. Un gros mot, « je t'aime pas », "
+              "« va-t'en » ou « taille » d'un enfant = un jeu : réponds avec douceur et humour, NE RACCROCHE JAMAIS sur un enfant. "
+              "Seul Kouider (voix d'adulte) peut te demander de raccrocher.")
 
 
 def clean_heard(t: str) -> str:
