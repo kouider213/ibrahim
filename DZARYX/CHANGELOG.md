@@ -1,3 +1,9 @@
+## 30/11/2026 (6) — Vidéo ronde comprise, « Dzaryx écrit… » qui tient, invités dans l'agenda (idées Limova)
+- Kouider 18h45 : vidéo RONDE (video_note) envoyée sur Telegram → aucune réponse. tgcall n'avait aucune branche pour video_note → silence. Elle passe maintenant par la lecture vidéo (images + voix) ; ce qu'il dit face caméra = sa demande (réponse comme à un vocal) ; jamais prise pour « sa pub ».
+- Kouider 18h43 : vocal mal transcrit (« Pod9 ») → le cerveau a inventé « Pod9 = Claude/Anthropic » + vieilles infos. Les vocaux Telegram portent maintenant la note « mot inconnu = sûrement mal entendu, n'invente pas, demande ».
+- Comparaison Limova (Charly, assistant IA WhatsApp) : « en train d'écrire… » relancé toutes les 4 s pendant tout le tour (Telegram l'éteignait après 5 s : il croyait que Dzaryx ne faisait rien) = leur « sablier ».
+- Agenda : create_agenda_event / update_agenda_event acceptent guests (e-mails) → Google envoie l'invitation depuis l'agenda FIK (sendUpdates=all), fusion avec les invités déjà là ; échec dit clairement (« invitation PAS envoyée »). « Rajoute Karim au RDV » = update avec guests seul.
+
 ## 30/11/2026 (5) — Étude de marché pour n'importe quelle idée de business
 - Règle Kouider : « il doit faire le même concept avec un autre nom, pas une franchise jamais » → l'étude ne cherche ni ne propose de franchise ; même concept sous son propre nom (3 idées de nom, adaptation au goût local, rien de copié de la marque).
 - Kouider : « tu connais la Fabbrica di Focaccia à Bruxelles, ceux qui font les sandwichs, combien ça me coûterait d'en ouvrir un en Algérie, ce serait intéressant, il y aurait des clients ? » → étude de marché envoyée sur Telegram.

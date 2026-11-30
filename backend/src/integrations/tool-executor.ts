@@ -52,7 +52,7 @@ import {
   toLocalISO,
   isValidTimezone,
 } from '../utils/timezone.js';
-import { createCalendarEvent, syncPendingBookings, listUpcomingEvents, deleteCalendarEvent, updateCalendarEvent, createAgendaEvent, deleteAgendaEvent, listAgendaRange, updateAgendaEvent, updateAgendaSeries, agendaAccess } from './google-calendar.js';
+import { createCalendarEvent, syncPendingBookings, listUpcomingEvents, deleteCalendarEvent, updateCalendarEvent, createAgendaEvent, deleteAgendaEvent, listAgendaRange, updateAgendaEvent, updateAgendaSeries, agendaAccess, addAgendaGuests } from './google-calendar.js';
 import { getFinancialReport, formatFinancialReport, rentalDays, paidOf, dueOf } from './finance.js';
 import { setCarPapers, getCarPapers } from './car-papers.js';
 import { listEmails, readEmail, readThread, getAttachment, modifyEmails, searchEmailIds, type MailAction, sendEmail, canSendEmail, type ThreadRef, countSentToday, getGmailConnectLink, gmailAddress, proSenderAddress, GmailNotConnectedError, GmailSendNotAllowedError, GmailModifyNotAllowedError, type GmailAccount } from './gmail.js';
@@ -2513,6 +2513,16 @@ async function deleteCalendarEventTool(input: Record<string, unknown>): Promise<
 
 // ── Personal calendar tools ───────────────────────────────────
 
+// 30/11 : invités d'un RDV (idée Limova) — texte du résultat à ajouter à la réponse de l'outil
+async function guestsLine(id: string, input: Record<string, unknown>): Promise<string> {
+  const raw = input['guests'];
+  const list = Array.isArray(raw) ? raw.map(String) : typeof raw === 'string' ? raw.split(/[,;\s]+/) : [];
+  if (!list.filter(Boolean).length) return '';
+  const g = await addAgendaGuests(id, list);
+  if (!g.ok) return `\n⚠️ Invitation PAS envoyée (${(g.reason ?? '').slice(0, 120)}). Dis-le à Kouider, ne prétends pas qu'elle est partie.`;
+  return g.added.length ? `\n📨 Invitation envoyée par e-mail à : ${g.added.join(', ')} (depuis l'agenda FIK).` : '\n(Ces invités étaient déjà sur le RDV.)';
+}
+
 async function createAgendaEventTool(input: Record<string, unknown>): Promise<string> {
   const title         = input['title']          as string | undefined;
   const startDatetime = input['start_datetime'] as string | undefined;
@@ -2531,7 +2541,7 @@ async function createAgendaEventTool(input: Record<string, unknown>): Promise<st
     /^(YEARLY|MONTHLY|WEEKLY)$/.test(rep) ? { recurrence: [`RRULE:FREQ=${rep}`] } : {});
   if (!eventId) { const acc = await agendaAccess(); return `❌ Impossible d'ajouter le RDV à l'agenda FIK${acc.ok ? '' : ` : ${acc.reason}`}.`; }
   await redis.set('agenda:last_created', eventId, 'EX', 7 * 86_400).catch(() => {});
-  return `✅ RDV ajouté dans l'agenda FIK !\n📅 ${title}\n🗓️ ${startDatetime} → ${endDatetime}${description ? `\n📝 ${description}` : ''}\n🔗 Event ID: ${eventId}`;
+  return `✅ RDV ajouté dans l'agenda FIK !\n📅 ${title}\n🗓️ ${startDatetime} → ${endDatetime}${description ? `\n📝 ${description}` : ''}\n🔗 Event ID: ${eventId}${await guestsLine(eventId, input)}`;
 }
 
 /**
@@ -2572,11 +2582,13 @@ async function updateAgendaEventTool(input: Record<string, unknown>): Promise<st
   const id = r.id;
   const s = (k: string) => (typeof input[k] === 'string' && (input[k] as string).trim() ? (input[k] as string).trim() : undefined);
   const hh = (v?: string) => v?.match(/T(\d{2}:\d{2})/)?.[1] ?? v?.match(/^(\d{2}:\d{2})$/)?.[1];
+  const onlyGuests = input['guests'] && !['title', 'start_datetime', 'end_datetime', 'description', 'location'].some(k => s(k)) && input['whole_series'] !== true;
+  if (onlyGuests) { const line = await guestsLine(id, input); return line.startsWith('\n⚠️') ? `❌${line.slice(3)}` : `✅ RDV mis à jour.${line}`; }
   const ok = input['whole_series'] === true
     ? await updateAgendaSeries(id, { title: s('title'), startTime: hh(s('start_datetime')), endTime: hh(s('end_datetime')), location: s('location') })
     : await updateAgendaEvent(id, { title: s('title'), start: s('start_datetime'), end: s('end_datetime'), description: s('description'), location: s('location'), allDay: input['all_day'] === true });
   if (!ok) { const acc = await agendaAccess(); return acc.ok ? '❌ Événement introuvable ou modification refusée — revérifie l\'id avec list_agenda_events.' : `❌ Pas d'accès à l'agenda FIK : ${acc.reason}`; }
-  return `✅ RDV modifié dans l'agenda FIK${s('title') ? ` : ${s('title')}` : ''}${s('start_datetime') ? ` → ${s('start_datetime')!.replace('T', ' ').slice(0, 16)}` : ''}.`;
+  return `✅ RDV modifié dans l'agenda FIK${s('title') ? ` : ${s('title')}` : ''}${s('start_datetime') ? ` → ${s('start_datetime')!.replace('T', ' ').slice(0, 16)}` : ''}.${await guestsLine(id, input)}`;
 }
 
 // Seule la boîte fikconciergerie@gmail.com est lue (demande Kouider 2026-10-12)

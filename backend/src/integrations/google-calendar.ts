@@ -278,6 +278,22 @@ export async function updateAgendaEvent(googleEventId: string, u: Partial<{ titl
   return r !== null;
 }
 
+// 30/11 (idée Limova « rajoute Guillaume au RDV ») : inviter des gens à un RDV de l'agenda FIK par e-mail.
+// Google envoie lui-même l'invitation (sendUpdates=all) depuis fikconciergerie@gmail.com. Fusionne avec les invités déjà là.
+// Un compte de service ne peut pas inviter (forbiddenForServiceAccounts) → false + raison dans lastCalendarError.
+export async function addAgendaGuests(googleEventId: string, emails: string[]): Promise<{ ok: boolean; added: string[]; reason?: string }> {
+  const clean = [...new Set(emails.map(e => e.trim().toLowerCase()).filter(e => /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(e)))];
+  if (!clean.length) return { ok: false, added: [], reason: 'aucune adresse e-mail valide' };
+  const ev = await calendarRequest<{ attendees?: Array<{ email?: string }> }>('GET', fikPath(`/events/${encodeURIComponent(googleEventId)}`));
+  if (!ev) return { ok: false, added: [], reason: lastCalendarError?.msg ?? 'RDV introuvable' };
+  const have = new Set((ev.attendees ?? []).map(a => (a.email ?? '').toLowerCase()));
+  const added = clean.filter(e => !have.has(e));
+  if (!added.length) return { ok: true, added: [] };
+  const r = await calendarRequest('PATCH', fikPath(`/events/${encodeURIComponent(googleEventId)}?sendUpdates=all`),
+    { attendees: [...(ev.attendees ?? []), ...added.map(email => ({ email }))] });
+  return r === null ? { ok: false, added: [], reason: lastCalendarError?.msg ?? 'refus Google' } : { ok: true, added };
+}
+
 // Modifier TOUTE une série (événement qui se répète) : nouveau titre et/ou nouvelles heures (HH:MM), même jour de
 // départ et même fuseau que la série (ex. Europe/Brussels) → toutes les semaines suivent.
 export async function updateAgendaSeries(anyId: string, u: { title?: string; startTime?: string; endTime?: string; location?: string }): Promise<boolean> {
