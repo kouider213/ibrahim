@@ -1988,6 +1988,34 @@ async def _video_meta(path) -> dict:
 
 # ── Démarrage ────────────────────────────────────────────────────────────────
 
+async def catch_up_missed() -> None:
+    """30/11 19h43 : « Annule ma séance de demain… » envoyé pendant un redémarrage de dzaryx-tg → jamais reçu, jamais
+    répondu. Au démarrage : tout message reçu dans les 30 dernières minutes APRÈS la dernière parole de Dzaryx est traité.
+    (Même turnId côté serveur → si une réponse était déjà calculée, pas de doublon.)"""
+    await asyncio.sleep(3)
+    import datetime as _dt
+    for uid in list(peer_actor):
+        try:
+            pending = []
+            async for m in app.get_chat_history(uid, limit=15):
+                if m.outgoing:          # Dzaryx a parlé après : tout ce qui est avant a eu sa réponse
+                    break
+                d = m.date
+                if d is None:
+                    continue
+                age = (_dt.datetime.now(d.tzinfo) - d).total_seconds() if d.tzinfo else time.time() - d.timestamp()
+                if age > 1800:
+                    break
+                if m.service or (m.media is None and not m.text):
+                    continue
+                pending.append(m)
+            for m in reversed(pending):
+                log.info('rattrapage : message de %s reçu pendant le redémarrage → je le traite', peer_actor.get(uid))
+                await on_message(app, m)
+        except Exception as e:
+            log.warning('rattrapage %s: %s', uid, e)
+
+
 async def main() -> None:
     global http
     http = aiohttp.ClientSession()
@@ -2011,6 +2039,7 @@ async def main() -> None:
     asyncio.create_task(poll_pending())
     asyncio.create_task(heartbeat())
     asyncio.create_task(outbox_loop())
+    asyncio.create_task(catch_up_missed())
     await asyncio.Event().wait()
 
 
