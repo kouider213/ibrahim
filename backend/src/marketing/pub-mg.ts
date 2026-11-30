@@ -1,0 +1,300 @@
+// 30/11/2026 Kouider : « il doit pouvoir créer le même style de vidéo que tu viens de me créer, je dois pouvoir choisir selon
+// plusieurs propositions » + « je vais leur rajouter une musique moi-même, je dois pouvoir les renvoyer à Dzaryx (Telegram ou app),
+// il la partage au bon moment, ça prend la place des pubs que lui a créées » + « il me proposera 3 trucs : il crée la pub, je lui
+// envoie la pub, ou pas de pub ».
+//
+// 1. Choix du jour (10h15, tt-daily-plan) : [🎬 3 idées au choix] [⚡ fais-la direct] [📤 je t'envoie ma pub] [🚫 pas de pub].
+// 2. PUB MOTION DESIGN (style « Toute la famille », « 3 raisons », « Tout Oran ») : le cerveau écrit le script (scènes du moteur
+//    pubmg/engine.html), le VPS fait voix naturelle + animation + 2 versions (avec / sans musique) → /api/call/pub-mg-done.
+// 3. SA PUB à lui (sa musique) : Telegram (« ma pub », ou n'importe quelle vidéo quand il a dit « je t'envoie ma pub ») ou page
+//    MONTAGE → même suite qu'une pub de Dzaryx : légende, choix publier maintenant / au meilleur moment / non, suivi des vues.
+import { randomUUID } from 'crypto';
+import { askJson } from '../integrations/pro-doc.js';
+import { kvGet, kvSet } from '../integrations/app-store.js';
+import { queueTelegramMessage } from '../notifications/tg-outbox.js';
+import type { StudioJob } from './video-studio.js';
+
+const CONCEPTS_KEY = 'pub:mg:concepts';
+const META_KEY = (id: string) => `pub:mg:meta:${id}`;
+const AWAIT_KEY = 'pub:await_mine';
+const MINE_KEY = 'pub:mine';
+
+// Ce que le moteur sait animer (pubmg/engine.html). Repères (« cues ») = un mot PRÉSENT dans « say », sans accent, minuscules.
+const CARS = ['alpine', 'clio4', 'cls', 'creta', 'dduster', 'f500x', 'fiat500', 'jogger', 'jumpy', 'rduster'];
+const CAR_NAMES: Record<string, string> = { alpine: 'Clio 5 Alpine', clio4: 'Clio 4', cls: 'Mercedes CLS', creta: 'Hyundai Creta', dduster: 'Dacia Duster', f500x: 'Fiat 500X', fiat500: 'Fiat 500', jogger: 'Dacia Jogger (7 places)', jumpy: 'Citroën Jumpy 9 places', rduster: 'Renault Duster' };
+const CLIPS = ['home', 'list', 'dates', 'form', 'poles', 'immo', 'packs', 'vente', 'importv', 'concierge', 'entreprises'];
+const TYPES = ['hook', 'strike', 'logo', 'cars', 'check', 'photo', 'site', 'urg', 'poles', 'cta'];
+const FORMATS = [
+  { id: 'probleme', name: 'Problème → solution', how: 'hook choc, ce qui énerve (strike), la solution FIK (logo), les voitures, les avantages (check), le site, CTA' },
+  { id: 'raisons', name: '3 raisons', how: 'hook « 3 raisons de… », raison 1/2/3 (photo, check, site avec pill RAISON n), urgence, CTA' },
+  { id: 'pov', name: 'POV', how: 'hook « POV : … », étapes vécues (check icon num), logo, voitures, avantages, photo émotion, site, CTA' },
+  { id: 'vitrine', name: 'Vitrine des services', how: 'hook, logo, poles (tous les services), un écran par service (check ou photo), équipe, CTA' },
+  { id: 'flotte', name: 'Défilé de la flotte', how: 'hook, cars (4-6 voitures nommées dans la voix), avantages, photo, site, CTA' },
+];
+
+const SCENE_GUIDE = `Chaque scène = { "k": id court unique, "type": …, "say": voix off (1 à 2 phrases courtes, parlé, naturel, tutoiement), + champs du type }.
+Types (n'utilise QUE ceux-là) :
+- hook (1re scène, obligatoire) : "bg" ("seq" ou "car:<id>"), "l1" + "l2" (2 lignes écran MAJUSCULES, 1-3 mots chacune), "sub" (petite ligne MAJUSCULES), "cues": [3 mots de say].
+- strike (ce qui énerve, barré) : "bg": "seq", "title" (MAJUSCULES, peut contenir <span class='gold'>MOT</span>), "rows": [["TEXTE ÉCRAN", "mot_de_say"], … 2 à 4].
+- check (avantages cochés) : "bg", "title", "rows" comme strike, optionnel "icon": "num" (numéros au lieu de coches), optionnel "pill" (étiquette ex. "RAISON 2").
+- photo (une voiture plein écran) : "bg": "car:<id>" ou "seq", "l1", "l2", optionnel "pill", optionnel "badge": ["petit texte", "mot_de_say"], "cap": true.
+- cars (défilé de voitures) : "seq": [["mot_de_say", "<id voiture>", "LIBELLÉ"], … 3 à 6], "cap": true. Chaque mot_de_say doit être DIT dans say, dans l'ordre.
+- logo (logo FIK doré) : "sub" (MAJUSCULES, séparateur « · »).
+- poles (grille de services) : "rows": [["LIBELLÉ", "mot_de_say", "icone"]] icônes : car, home, tag, globe, bag, key, brief, check.
+- site (vidéo du vrai site fikconciergerie.com dans un téléphone) : "clip" parmi ${CLIPS.join(', ')} (home accueil, list flotte, dates calendrier, form réservation, poles/immo/packs/vente/importv/concierge/entreprises pages services), "pill", "title" (peut contenir <span class='goldgrad'>…</span>), optionnel "wa": "mot_de_say" (bulle WhatsApp), "cap": true.
+- urg (urgence, 3 tampons) : "cues": [3 mots de say].
+- cta (dernière scène, obligatoire) : "l1", optionnel "l2", "foot" (avantages séparés par « · »). say finit par « fik conciergerie point com ».
+Voitures (id → modèle) : ${CARS.map(c => `${c} = ${CAR_NAMES[c]}`).join(' ; ')}.
+Règles :
+- 6 à 9 scènes, 25 à 45 secondes de voix au total.
+- "say" = français PARFAIT AVEC TOUS SES ACCENTS (« réserver », « cachés », « aéroport ») : c'est ce que la voix lit. Seuls les repères ("mot_de_say", "cues") s'écrivent sans accent et en minuscules (ex. "aeroport"), et chacun est un mot présent dans say de CETTE scène.
+- Textes écran courts : l1, l2, sub, LIBELLÉS ≤ 18 caractères ; title ≤ 22 caractères (hors balises).
+- INTERDIT : prix, promo, gratuité, « disponible », « dispo », « il reste … », « dernières places », nombre de voitures restantes, dates de dispo — on ne dit JAMAIS qu'une voiture est libre. Urgence autorisée seulement générale (« pour les fêtes, les voitures partent vite », « réserve tôt »).
+- Uniquement des conditions VRAIES (liste fournie), rien d'inventé (pas de livraison gratuite, pas de « premium » non prouvé). Les galères/problèmes restent généraux et vécus (taxis, attente, valises, stress) : aucun chiffre, aucune accusation des concurrents.
+- Hashtags sans année (ou l'année en cours ${new Date().getFullYear()}).
+- Une pub vend des AVANTAGES : jamais les contraintes (âge minimum, documents, passeport, acompte, règles, ce qu'on ne fait pas).
+- Pas d'anglais, pas d'argot, tutoiement partout (voix ET légende, jamais « vous »).`;
+
+interface Concept { title: string; format: string; angle: string; hook: string; pitch: string }
+interface Scene { k: string; type: string; say: string; [f: string]: unknown }
+interface Script { title: string; caption: string; hashtags: string[]; scenes: Scene[] }
+
+async function facts(): Promise<string> {
+  const [cond, growth] = await Promise.all([
+    import('../integrations/night-guard.js').then(m => m.exactConditions()).catch(() => ''),
+    import('./tiktok-growth.js').then(m => m.growthContext()).catch(() => ''),
+  ]);
+  const { pubHistory, momentOfYear } = await import('./tiktok-pub.js');
+  const hist = await pubHistory().catch(() => []);
+  const mo = momentOfYear();
+  return [`CONDITIONS VRAIES (ne rien promettre d'autre) :\n${cond.slice(0, 2500)}`,
+    growth ? `\nCE QUI MARCHE SUR NOTRE TIKTOK :\n${growth.slice(0, 2500)}` : '',
+    `\nMoment de l'année : ${mo.label} (${mo.hints.join(' ; ')})`,
+    hist.length ? `\nDernières pubs (ne pas refaire le même angle/hook) : ${hist.slice(0, 8).map(h => `« ${h.title} » (${h.hook})`).join(' · ')}` : ''].join('\n');
+}
+
+const SYS = `Tu es la meilleure équipe pub TikTok du marché (directeur créatif, copywriter, motion designer, community manager) pour FIK Conciergerie : location de voitures à l'aéroport d'Oran, immobilier, vente et import auto, packs séjour, conciergerie ; clients = diaspora en France + Algériens. Tu réponds UNIQUEMENT en JSON valide.`;
+
+/** 3 idées de pub au choix (boutons). note = consigne de Kouider (facultative). */
+export async function proposePubConcepts(note = ''): Promise<string> {
+  const f = await facts();
+  const r = await askJson<{ concepts: Concept[] }>(SYS, `${f}\n\nFormats possibles : ${FORMATS.map(x => `${x.id} = ${x.name} (${x.how})`).join(' ; ')}.
+${note ? `Consigne de Kouider : « ${note} »\n` : ''}Propose 3 idées de pub TRÈS DIFFÉRENTES (3 formats différents), chacune avec un potentiel viral réel.
+JSON : {"concepts":[{"title":"titre court","format":"id du format","angle":"l'angle en 6 mots","hook":"la 1re phrase dite (≤ 10 mots, arrête le swipe)","pitch":"ce qu'on voit, en 1 phrase simple"}]}`, 1500);
+  const list = (r.concepts ?? []).filter(c => c?.title && c?.hook).slice(0, 3);
+  if (!list.length) return '❌ Pas réussi à trouver des idées de pub, réessaie dans un moment.';
+  await kvSet(CONCEPTS_KEY, JSON.stringify({ at: Date.now(), list }), 3 * 86_400);
+  const { createDecision } = await import('../integrations/conscience.js');
+  await createDecision(`🎬 3 idées de pub (même style que « Tout Oran », voix naturelle, ~30 s). Laquelle je fabrique ?\n\n${list.map((c, i) => `${i + 1}. « ${c.title} » — ${c.pitch}\n   Elle commence par : « ${c.hook} »`).join('\n\n')}`, [
+    ...list.map((c, i) => ({ label: `${i + 1}. ${c.title}`.slice(0, 60), tool: 'video_studio', input: { action: 'pub_mg', concept: i + 1 } })),
+    { label: '🔄 3 autres idées', tool: 'video_studio', input: { action: 'pub_ideas' } },
+  ]);
+  return `🎬 Je t'ai envoyé 3 idées de pub avec des boutons :\n${list.map((c, i) => `${i + 1}. « ${c.title} » — ${c.pitch}`).join('\n')}\nChoisis-en une (bouton, ou « fais la 2 ») et je la fabrique (prête en 10 min environ).`;
+}
+
+const clampWords = (t: string, max: number) => { let out = ''; for (const w of t.split(/\s+/)) { if ((out + ' ' + w).trim().length > max) break; out = (out + ' ' + w).trim(); } return out || t.slice(0, max); };
+// 26/11 règle : jamais dire qu'une voiture est disponible / qu'il en reste → scène retirée si le script le fait quand même
+export const DISPO_RE = /\b(dispo(nible)?s?|il (en )?reste|derni[eè]res? (places?|voitures?)|plus que \d|reste \d|gratuit[e]?s?|promo|offert[e]?s?)\b|\d[\d\s.,]*\s?(€|euros?\b|da\b|dinars?\b)|\b(mille|cent|cents) (euros?|dinars?)\b/i;
+const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+/** Script sûr : types connus, scène hook en 1er et cta en dernier, repères présents dans la voix (sinon le rendu s'arrête). */
+export function cleanScript(raw: Partial<Script>): Script {
+  const seen = new Set<string>();
+  let scenes = (Array.isArray(raw.scenes) ? raw.scenes : []).filter(s => s && TYPES.includes(String(s.type)) && String(s.say ?? '').trim())
+    .map((s, i) => {
+      let k = norm(String(s.k ?? '')) || `s${i}`; while (seen.has(k)) k += 'x'; seen.add(k);
+      const say = String(s.say).trim().replace(/fik ?conciergerie\.com/gi, 'fik conciergerie point com');
+      const words = say.split(/\s+/).map(norm).filter(Boolean);
+      const fb = (n: number) => { const w = words.filter(x => x.length >= 4); return (w.length ? w : words)[Math.min(n, (w.length ? w : words).length - 1)] ?? 'fik'; };
+      const cue = (c: unknown, n: number) => { const x = norm(String(c ?? '')); return x && words.some(w => w.includes(x)) ? x : fb(n); };
+      const o: Scene = { ...s, k, say, type: String(s.type) };
+      for (const f of ['l1', 'l2', 'sub', 'pill']) if (typeof o[f] === 'string') o[f] = clampWords(String(o[f]), f === 'sub' ? 34 : 18);
+      if (Array.isArray(o['cues'])) o['cues'] = (o['cues'] as unknown[]).slice(0, 3).map(cue);
+      if ((o.type === 'hook' || o.type === 'urg')) { const c = (o['cues'] as string[] | undefined) ?? []; while (c.length < 3) c.push(fb(c.length)); o['cues'] = c; }
+      if (Array.isArray(o['rows'])) o['rows'] = (o['rows'] as unknown[][]).filter(Array.isArray).slice(0, 6).map((r, n) => [String(r[0] ?? '').toUpperCase(), cue(r[1], n), ...(r[2] ? [String(r[2])] : [])]);
+      const carCue = (c: unknown, id: string, n: number) => {   // repère raté → un mot du nom du modèle dit dans la voix (« Duster »)
+        const x = norm(String(c ?? '')); if (x.length >= 3 && words.some(w => w.includes(x))) return x;
+        const m = (CAR_NAMES[id] ?? '').split(/\s+/).map(norm).find(p => p.length >= 3 && words.some(w => w.includes(p)));
+        return m ?? fb(n);
+      };
+      if (Array.isArray(o['seq'])) o['seq'] = (o['seq'] as unknown[][]).filter(r => Array.isArray(r) && CARS.includes(String(r[1]))).slice(0, 6).map((r, n) => [carCue(r[0], String(r[1]), n), String(r[1]), String(r[2] ?? CAR_NAMES[String(r[1])] ?? '').toUpperCase()]);
+      if (o.type === 'cars' && !(o['seq'] as unknown[] | undefined)?.length) o.type = 'photo';
+      if (Array.isArray(o['badge'])) o['badge'] = [String((o['badge'] as unknown[])[0] ?? ''), cue((o['badge'] as unknown[])[1], 0)];
+      if (o['wa']) o['wa'] = cue(o['wa'], 0);
+      if (o.type === 'site' && !CLIPS.includes(String(o['clip']))) o['clip'] = 'home';
+      const bg = String(o['bg'] ?? '');
+      if (!bg || (bg.startsWith('car:') && !CARS.includes(bg.slice(4))) || (!bg.startsWith('car:') && bg !== 'seq')) o['bg'] = 'seq';
+      if (['strike', 'check', 'poles'].includes(o.type) && !(o['rows'] as unknown[] | undefined)?.length) o.type = 'photo';
+      if (o.type === 'photo' && !o['l1']) o['l1'] = (say.split(/[,.:!?]/)[0] ?? '').toUpperCase().split(/\s+/).slice(0, 3).join(' ');
+      return o;
+    }).filter(o => !DISPO_RE.test([o.say, o['l1'], o['l2'], o['sub'], o['title'], o['foot'], JSON.stringify(o['rows'] ?? ''), JSON.stringify(o['badge'] ?? '')].join(' ')) || o.type === 'cta')
+    .map(o => o.type === 'cta' && DISPO_RE.test(`${o.say} ${o['l1'] ?? ''} ${o['l2'] ?? ''} ${o['foot'] ?? ''}`) ? { ...o, say: 'Réserve maintenant sur fik conciergerie point com.', l1: 'RÉSERVE', l2: '', foot: "Sans caution · Km illimité · Aéroport d'Oran" } : o)
+    .slice(0, 10);
+  if (scenes[0]?.type !== 'hook') {
+    const first = scenes[0];
+    if (first) { first.type = 'hook'; first['l1'] = first['l1'] ?? first.say.toUpperCase().split(/\s+/).slice(0, 2).join(' '); first['l2'] = first['l2'] ?? ''; first['cues'] = first.say.split(/\s+/).map(norm).filter(w => w.length >= 3).slice(0, 3); }
+  }
+  if (scenes.length && scenes[scenes.length - 1]!.type !== 'cta')
+    scenes.push({ k: 'cta', type: 'cta', say: 'Réserve maintenant sur fik conciergerie point com.', l1: 'RÉSERVE', foot: "Sans caution · Km illimité · Aéroport d'Oran" });
+  scenes = scenes.filter((s, i) => s.type !== 'hook' || i === 0).filter((s, i, a) => s.type !== 'cta' || i === a.length - 1);
+  return { title: String(raw.title ?? 'Pub FIK').slice(0, 70), caption: String(raw.caption ?? '').slice(0, 1500),
+    hashtags: (Array.isArray(raw.hashtags) ? raw.hashtags : []).map(h => `#${String(h).replace(/^#+/, '').replace(/\s+/g, '')}`).filter(h => h.length > 1 && !/20(1\d|2[0-5])/.test(h)).slice(0, 8), scenes };
+}
+
+/** Le script de la pub (scènes du moteur), validé. */
+export async function writeScript(input: Record<string, unknown>): Promise<{ script: Script; concept?: Concept; fmt: (typeof FORMATS)[number]; idea: string }> {
+  let concept: Concept | undefined;
+  const n = Number(input['concept']);
+  if (n >= 1 && n <= 3) {
+    const saved = JSON.parse((await kvGet(CONCEPTS_KEY).catch(() => null)) ?? 'null') as { list: Concept[] } | null;
+    concept = saved?.list?.[n - 1];
+  }
+  const idea = String(input['idea'] ?? '').trim();
+  const fmt = FORMATS.find(x => x.id === concept?.format) ?? FORMATS[Math.floor(Math.random() * FORMATS.length)]!;
+  const raw = await askJson<Partial<Script>>(SYS, `${await facts()}
+
+${concept ? `IDÉE CHOISIE PAR KOUIDER : « ${concept.title} » — ${concept.pitch}. Angle : ${concept.angle}. 1re phrase : « ${concept.hook} ».` : idea ? `Consigne de Kouider (corrige l'orthographe, garde son sens) : « ${idea} »` : 'Pas de consigne : choisis la pub la plus forte pour le moment.'}
+Format : ${fmt.name} — ${fmt.how}.
+
+${SCENE_GUIDE}
+
+Exemple de scène check : {"k":"ben","type":"check","bg":"car:jumpy","say":"Siège bébé sur demande. Kilométrage illimité. Sans caution.","title":"POUR <span class='gold'>VOUS</span>","rows":[["SIÈGE BÉBÉ","siege"],["KM ILLIMITÉ","kilometrage"],["SANS CAUTION","sans"]]}
+
+JSON : {"title":"titre court","caption":"légende TikTok (2-3 lignes, tutoiement, accroche + appel à réserver, emojis sobres, AUCUN numéro de téléphone, aucune contrainte)","hashtags":["5 à 7 hashtags sans #"],"scenes":[…]}`, 4000);
+  const script = cleanScript(raw);
+  return { script, concept, fmt, idea };
+}
+
+/** video_studio action=pub_mg : concept = n° d'une des 3 idées, idea = consigne libre, rien = la meilleure idée du moment. */
+export async function createMgPub(input: Record<string, unknown>, actor = 'kouider'): Promise<string> {
+  const { cloudEmit, isCloudPcOnline } = await import('../actions/handlers/cloudpc-relay.js');
+  if (!isCloudPcOnline()) return '❌ Le serveur qui fabrique les vidéos ne répond pas en ce moment : réessaie dans quelques minutes.';
+  const { listStudioJobs, registerJob, saveJob } = await import('./video-studio.js');
+  const busy = (await listStudioJobs().catch(() => ({ jobs: [] as StudioJob[] }))).jobs
+    .find(j => j.remote && !['done', 'error'].includes(j.status) && Date.now() - Date.parse(j.createdAt) < 45 * 60_000);
+  if (busy && input['force'] !== true) return `⏳ La pub « ${busy.title} » est déjà en fabrication : je te l'envoie dès qu'elle est prête. Pour en lancer une 2e quand même, dis « fais une autre pub ».`;
+  const { script, concept, fmt, idea } = await writeScript(input);
+  if (script.scenes.length < 4) return '❌ Le script de la pub est raté (trop court). Réessaie (« crée la pub »).';
+  const now = new Date().toISOString();
+  const job: StudioJob = { id: randomUUID().slice(0, 8), planId: 'pub', title: script.title, model: 'gratuit', status: 'montage', remote: true,
+    step: '🖥️ Voix + animation sur le serveur…', progress: 10, estimateUsd: 0, costUsd: 0, shotsDone: 0, shotsTotal: script.scenes.length,
+    createdAt: now, updatedAt: now, actor, caption: `${script.caption}\n\n${script.hashtags.join(' ')}`.trim() };
+  await registerJob(job);
+  await kvSet(META_KEY(job.id), JSON.stringify({ script, concept: concept ?? null, idea }), 7 * 86_400);
+  const r = await cloudEmit<{ ok: boolean; error?: string }>('cloud:pubmg', { id: job.id, title: script.title, cfg: { scenes: script.scenes } }, 30_000)
+    .catch(e => ({ ok: false, error: e instanceof Error ? e.message : String(e) }));
+  if (!r.ok) { Object.assign(job, { status: 'error', step: 'Échec', error: r.error }); await saveJob(job); return `❌ Pas pu lancer la fabrication : ${r.error ?? 'erreur'}.`; }
+  await rememberPub(script, concept?.format ?? fmt.id);
+  return `🎬 C'est parti : pub « ${script.title} » (${fmt.name}, voix naturelle, animation comme « Tout Oran »). Prête dans 10 à 15 min sur Telegram, avec les boutons pour la publier au meilleur moment.\nElle commence par : « ${script.scenes[0]!.say} »`;
+}
+
+async function rememberPub(s: Script, angle: string): Promise<void> {
+  const list = JSON.parse((await kvGet('pub:history').catch(() => null)) ?? '[]') as unknown[];
+  list.unshift({ at: new Date().toISOString(), title: s.title, angle, hook: s.scenes[0]?.say ?? '', cars: [], decors: [], brief: 'motion design' });
+  await kvSet('pub:history', JSON.stringify(list.slice(0, 20)), 120 * 86_400).catch(() => {});
+}
+
+/** Retour du VPS (pubmg/make.py). */
+export async function pubMgDone(b: { id?: string; ok?: boolean; url?: string; url_nm?: string; seconds?: number; error?: string; voice?: string }): Promise<void> {
+  const { getStudioJob, saveJob } = await import('./video-studio.js');
+  const job = b.id ? await getStudioJob(String(b.id)) : null;
+  if (!job) return;
+  if (!b.ok || !b.url) {
+    Object.assign(job, { status: 'error', step: 'Échec', error: String(b.error ?? 'erreur').slice(0, 400) }); await saveJob(job);
+    await queueTelegramMessage(`❌ La pub « ${job.title} » a raté pendant la fabrication : ${String(b.error ?? '').slice(0, 160)}\nDis « refais la pub » et je relance.`).catch(() => {});
+    return;
+  }
+  Object.assign(job, { status: 'done', step: 'Terminé ✅', progress: 100, url: b.url }); await saveJob(job);
+  const meta = JSON.parse((await kvGet(META_KEY(job.id)).catch(() => null)) ?? '{}') as Record<string, unknown>;
+  await kvSet(META_KEY(job.id), JSON.stringify({ ...meta, url_nm: b.url_nm }), 7 * 86_400).catch(() => {});
+  const { bestPostSlots, loadLearnedSlots, offerPubChoice } = await import('./tiktok-pub.js');
+  await loadLearnedSlots().catch(() => {});
+  const slots = bestPostSlots(); const prime = slots.find(s => s.prime) ?? slots[0];
+  // Il veut les pubs SANS musique dans Telegram (il ajoute la sienne) ; la version avec musique est celle publiée s'il n'en renvoie pas.
+  await queueTelegramMessage(`🎬 Ta pub « ${job.title} » est prête (${Math.round(b.seconds ?? 0)} s, voix naturelle). Voici la version SANS musique.`,
+    undefined, 'kouider', { url: b.url_nm ?? b.url, name: `pub-${job.id}-sans-musique.mp4` }, true);
+  await queueTelegramMessage([
+    `🎵 Tu veux mettre TA musique ? Ajoute-la (CapCut, TikTok…) puis renvoie-moi la vidéo ici avec « ma pub » : elle remplacera celle-ci, et je la publie au meilleur moment.`,
+    `Sinon je publie la version avec une musique douce de notre bibliothèque : ${b.url}`,
+    '', `✍️ Légende prévue :\n${job.caption ?? ''}`,
+  ].join('\n'), undefined, 'kouider', undefined, true).catch(() => {});
+  await offerPubChoice(job, prime).catch(e => console.warn('[pub-mg] choix :', e instanceof Error ? e.message : e));
+}
+
+// ── Sa pub à lui ─────────────────────────────────────────────────────────────
+
+export async function pubMineWaiting(): Promise<boolean> {
+  return !!(await kvGet(AWAIT_KEY).catch(() => null));
+}
+
+/** « Je t'envoie ma pub » : la prochaine vidéo qu'il envoie sur Telegram (sans rien écrire) est sa pub. */
+export async function waitMyPub(): Promise<string> {
+  await kvSet(AWAIT_KEY, '1', 18 * 3600);
+  return `📤 OK, j'attends ta pub. Envoie-la ici sur Telegram (pas besoin d'écrire quoi que ce soit), ou dans l'app : MONTAGE › 📤 Ma pub.\nJe lui écris la légende, et je te propose de la publier maintenant ou au meilleur moment, comme mes pubs.`;
+}
+
+export async function skipPubToday(): Promise<string> {
+  await kvSet(`tt:dailyplan:${new Date().toISOString().slice(0, 10)}`, 'skip', 2 * 86_400).catch(() => {});
+  await kvSet(AWAIT_KEY, '', 1).catch(() => {});
+  return '👍 Pas de pub aujourd\'hui. Je te repropose demain matin.';
+}
+
+/** Vidéo de Kouider (sa musique) → pub prête : légende, remplace la pub de Dzaryx pas encore publiée, boutons publier. */
+export async function importMyPub(url: string, note = '', describe = ''): Promise<string> {
+  const { registerJob } = await import('./video-studio.js');
+  let title = '', caption = '';
+  try {
+    const cond = await import('../integrations/night-guard.js').then(m => m.exactConditions()).catch(() => '');
+    const r = await askJson<{ title: string; caption: string; hashtags: string[] }>(SYS, `Kouider a fait SA pub TikTok (vidéo avec sa musique).
+${describe ? `Ce qu'on voit/entend dans la vidéo : ${describe.slice(0, 1500)}\n` : ''}${note ? `Ce qu'il a écrit avec : « ${note} »\n` : ''}
+CONDITIONS VRAIES (ne rien promettre d'autre) :\n${cond.slice(0, 2000)}
+Écris : un titre court (3-6 mots), une légende TikTok (2-3 lignes, accroche + appel à réserver, emojis sobres, AUCUN numéro), 5 à 7 hashtags.
+JSON : {"title":"…","caption":"…","hashtags":["…"]}`, 800);
+    title = String(r.title ?? '').slice(0, 60);
+    caption = `${String(r.caption ?? '').trim()}\n\n${(r.hashtags ?? []).map(h => `#${String(h).replace(/^#+/, '').replace(/\s+/g, '')}`).join(' ')}`.trim();
+  } catch (e) { console.warn('[pub-mg] légende :', e instanceof Error ? e.message : e); }
+  if (!title) title = `Ta pub du ${new Date().toLocaleDateString('fr-FR', { timeZone: 'Africa/Algiers', day: 'numeric', month: 'long' })}`;
+  if (!caption) caption = '🚗 Ta voiture t\'attend à l\'aéroport d\'Oran. Réserve sur fikconciergerie.com\n\n#oran #algerie #locationvoiture #diaspora #fikconciergerie';
+  const now = new Date().toISOString();
+  const job: StudioJob = { id: randomUUID().slice(0, 8), planId: 'pub', title, model: 'gratuit', status: 'done', step: 'Ta pub ✅', progress: 100,
+    estimateUsd: 0, costUsd: 0, shotsDone: 0, shotsTotal: 0, createdAt: now, updatedAt: now, actor: 'kouider', url, caption };
+  await registerJob(job);
+  const mine = JSON.parse((await kvGet(MINE_KEY).catch(() => null)) ?? '[]') as Array<{ id: string; at: string; title: string }>;
+  mine.unshift({ id: job.id, at: now, title });
+  await kvSet(MINE_KEY, JSON.stringify(mine.slice(0, 30)), 180 * 86_400).catch(() => {});
+  await kvSet(AWAIT_KEY, '', 1).catch(() => {});
+  // Elle prend la place des pubs de Dzaryx pas encore publiées (48 h) : leurs rappels / publications programmées sont retirés.
+  const { replacePendingPubs, bestPostSlots, loadLearnedSlots, offerPubChoice } = await import('./tiktok-pub.js');
+  const replaced = await replacePendingPubs(job.id).catch(() => [] as string[]);
+  await loadLearnedSlots().catch(() => {});
+  const slots = bestPostSlots(); const prime = slots.find(s => s.prime) ?? slots[0];
+  await offerPubChoice(job, prime).catch(e => console.warn('[pub-mg] choix :', e instanceof Error ? e.message : e));
+  return [`🎬 Bien reçu, ta pub « ${title} » est prête à partir.`,
+    replaced.length ? `Elle remplace ${replaced.length > 1 ? 'mes pubs' : 'ma pub'} ${replaced.map(t => `« ${t} »`).join(', ')} (je ne ${replaced.length > 1 ? 'les' : 'la'} publierai pas).` : '',
+    `✍️ Légende :\n${caption}`,
+    prime ? `⏰ Meilleur moment pour la publier : ${prime.label}. Choisis avec les boutons (ou dis « publie-la maintenant » / « au meilleur moment »). Après, je te fais le bilan des vues comme pour mes pubs.` : 'Dis « publie-la maintenant » ou « au meilleur moment ».',
+  ].filter(Boolean).join('\n\n');
+}
+
+/** Pour le cerveau : ses choix possibles (dans le contexte des pubs). */
+export const PUB_CHOICES_HELP = 'Pubs : « propose-moi des pubs » (3 idées au choix), « fais la pub direct », « je t\'envoie ma pub » (sa vidéo avec sa musique), « pas de pub aujourd\'hui ».';
+
+/** 10h15 : le choix du jour au lieu de fabriquer une pub d'office. */
+export async function offerDailyPubChoice(why = ''): Promise<void> {
+  const { createDecision } = await import('../integrations/conscience.js');
+  await createDecision(`🎬 La pub TikTok du jour${why ? ` (${why})` : ''} : on fait comment ?`, [
+    { label: '🎬 Propose-moi 3 idées', tool: 'video_studio', input: { action: 'pub_ideas' } },
+    { label: '⚡ Fais-la direct (ton meilleur choix)', tool: 'video_studio', input: { action: 'pub_mg' } },
+    { label: '📤 Je t\'envoie ma pub', tool: 'video_studio', input: { action: 'pub_mine_wait' } },
+    { label: '🚫 Pas de pub aujourd\'hui', tool: 'video_studio', input: { action: 'pub_skip' } },
+  ]);
+}
+
+/** « Crée une pub » : style animé par défaut ; ses vraies vidéos de voitures (rushes) ou serveur vidéo absent → ancienne pub voitures. */
+export async function makePub(input: Record<string, unknown>, actor = 'kouider'): Promise<string> {
+  const idea = String(input['idea'] ?? '');
+  const { tiktokPubTool } = await import('./tiktok-pub.js');
+  if (/\b(rush|film[ée]|vraies? vid[ée]os?|mes vid[ée]os)\b/i.test(idea)) return tiktokPubTool(input, actor);
+  const r = await createMgPub({ ...input, idea: idea.slice(0, 800) }, actor);
+  return r.startsWith('❌ Le serveur qui fabrique') ? tiktokPubTool(input, actor) : r;
+}

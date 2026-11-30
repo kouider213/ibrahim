@@ -1,3 +1,14 @@
+## 30/11/2026 (3) — Pubs animées par Dzaryx + SA pub (sa musique) + choix du jour (app v352)
+- Kouider : « une vidéo avec une voix plus naturelle », « il doit pouvoir créer le même style de vidéo », « je dois pouvoir choisir selon plusieurs propositions », « je rajoute ma musique et je la renvoie à Dzaryx, il la partage au bon moment, ça prend la place de ses pubs », « il me propose 3 trucs : il crée la pub, je l'envoie, ou pas de pub ».
+- Moteur des pubs motion design déplacé dans pubmg/ (engine.html, build.py, render.cjs ; images/sons hors git) + pubmg/make.py : voix Gemini « Achird » (la voix ElevenLabs a été jugée « pas bonne » par Kouider ; ElevenLabs seulement en repli), horodatage des mots Whisper Groq, rendu Chrome, versions avec et sans musique, Supabase videos/studio/pub-<id>.mp4, retour POST /api/call/pub-mg-done (jeton PC).
+- cloudpc/agent.py : événement cloud:pubmg → make.py en arrière-plan (flock, une à la fois).
+- backend marketing/pub-mg.ts : proposePubConcepts (3 idées, boutons), writeScript/cleanScript (types du moteur, repères présents dans la voix, textes courts, scènes « dispo / il reste / prix / gratuit » retirées), createMgPub, pubMgDone (Telegram sans musique + lien avec musique + boutons publier), importMyPub (légende, remplace les pubs de Dzaryx non publiées, boutons publier), waitMyPub / skipPubToday, offerDailyPubChoice, makePub.
+- video_studio : actions pub_ideas, pub_mg (concept 1-3), pub_mine_wait, pub_skip. « crée une pub » (fr-commands), réunion TikTok et onglet TikTok → style animé (ancienne pub voitures si vraies vidéos demandées ou serveur vidéo absent).
+- tt-daily-plan 10h15 : n'en fabrique plus d'office → choix [3 idées] [fais-la direct] [je t'envoie ma pub] [pas de pub].
+- tgcall : vidéo avec « ma pub / avec ma musique / voilà la pub… », ou n'importe quelle vidéo quand Dzaryx attend sa pub (kv pub:await_mine) → stockage (son gardé) + /api/studio/my-pub.
+- App MONTAGE › onglet 📤 Ma pub : envoyer sa vidéo, 3 idées, fais-la direct, pas de pub.
+- Voix clonée de Kouider (route /api/call/my-voice-tts) : bloquée, fal.ai et Replicate sans crédit.
+
 ## 30/11/2026 (2) — FORME › Mes records + vidéos Telegram lisibles (app v351)
 - Mes records (FORME › Progrès, Kouider) : records des séances CALCULÉS depuis kouider:sport:log (charge la plus lourde, à charge égale plus de reps ; poids du corps = le plus de répétitions) + records notés à la main (kouider:forme:records : poids du corps, charge, temps, distance, case « propre », note). Progression par exercice (2 → 5 tractions), effacer un record noté. Routes GET/POST/DELETE /api/sport/records ; outil mes_records (noter / liste / exercice / effacer), dans les outils toujours disponibles.
 - Séances : record au poids du corps annoncé (« Tractions : 5 répétitions ») ; machine d'assistance (tractions / dips assistés) = moins de kg = record (avant : plus de kg comptait comme record) ; série sans kg sur une machine = oubli, pas un record.

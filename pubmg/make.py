@@ -1,0 +1,234 @@
+#!/usr/bin/env python3
+"""30/11 PUBS « MOTION DESIGN » fabriquées par Dzaryx (même style que les pubs « Toute la famille », « 3 raisons », « Tout Oran »).
+
+Lancé par l'agent du PC cloud (cloudpc/agent.py, événement cloud:pubmg) quand le cerveau (Railway) a écrit le script d'une pub :
+  make.py <job.json>   job = {id, title, cfg: {scenes: [...], music?: 'in/xxx.mp3'}}
+Étapes : voix naturelle par scène (ElevenLabs → Gemini) → horodatage des mots (Whisper Groq) → build.py (timeline + son)
+→ render.cjs (Chrome, 30 i/s) → 2 mp4 (avec musique + sans musique) → stockage Supabase → POST /api/call/pub-mg-done.
+Les moteurs (engine.html, build.py, render.cjs) et les images (seq/ cars/ sfx/ in/ pro/) sont dans ce dossier.
+"""
+import base64, difflib, json, os, re, shutil, subprocess, sys, time, traceback, unicodedata, urllib.request, wave
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ENV = {}
+for line in (HERE.parent / '.env').read_text().splitlines():
+    if '=' in line and not line.lstrip().startswith('#'):
+        k, v = line.split('=', 1)
+        ENV[k.strip()] = v.strip().strip('"').strip("'")
+BACKEND = os.environ.get('CLOUDPC_BACKEND', 'https://ibrahim-backend-production.up.railway.app')
+norm = lambda s: ''.join(c for c in unicodedata.normalize('NFD', s.lower()) if unicodedata.category(c) != 'Mn' and c.isalnum())
+log = lambda *a: print(time.strftime('%H:%M:%S'), *a, flush=True)
+
+
+def http(url, data=None, headers=None, timeout=120):
+    req = urllib.request.Request(url, data=data, headers=headers or {}, method='POST' if data is not None else 'GET')
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read()
+
+
+def say_text(t):
+    """Ce que la voix doit lire (le site s'écrit fikconciergerie.com mais se dit « fik conciergerie point com »)."""
+    return re.sub(r'fik ?conciergerie\.com', 'fik conciergerie point com', t, flags=re.I)
+
+
+# ── 1. Voix ──────────────────────────────────────────────────────────────────
+def tts_eleven(text, prev, nxt):
+    key, voice = ENV.get('ELEVENLABS_API_KEY'), ENV.get('ELEVENLABS_VOICE_ID')
+    if not key or not voice:
+        raise RuntimeError('ElevenLabs absent')
+    body = {'text': text, 'model_id': 'eleven_multilingual_v2', 'previous_text': prev, 'next_text': nxt,
+            'voice_settings': {'stability': 0.42, 'similarity_boost': 0.8, 'style': 0.35, 'use_speaker_boost': True}}
+    return http(f'https://api.elevenlabs.io/v1/text-to-speech/{voice}?output_format=mp3_44100_128', json.dumps(body).encode(),
+                {'xi-api-key': key, 'Content-Type': 'application/json'}, 90)
+
+
+def tts_gemini(text, out_mp3, voice='Achird'):
+    keys = [k for k in ([ENV.get('GEMINI_API_KEY')] + (ENV.get('GEMINI_API_KEYS') or '').split(',')) if k]
+    last = None
+    for key in keys:
+        try:
+            body = {'contents': [{'parts': [{'text': f'Voix off de pub TikTok, ton chaleureux et dynamique, français naturel : {text}'}]}],
+                    'generationConfig': {'responseModalities': ['AUDIO'], 'speechConfig': {'voiceConfig': {'prebuiltVoiceConfig': {'voiceName': voice}}}}}
+            r = json.loads(http(f'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key={key}',
+                                json.dumps(body).encode(), {'Content-Type': 'application/json'}, 120))
+            pcm = base64.b64decode(r['candidates'][0]['content']['parts'][0]['inlineData']['data'])
+            wav = out_mp3 + '.wav'
+            with wave.open(wav, 'wb') as w:
+                w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000); w.writeframes(pcm)
+            subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', wav, '-b:a', '128k', out_mp3], check=True)
+            os.unlink(wav)
+            return
+        except Exception as e:  # clé suivante
+            last = e
+    raise RuntimeError(f'Gemini TTS : {last}')
+
+
+def voices(d, scenes):
+    """30/11 Kouider : la voix ElevenLabs « pas bonne » → Gemini « Achird » (naturelle, prononce bien Fik et Oran) par défaut,
+    ElevenLabs seulement si Gemini ne répond plus (quota). Une seule voix pour toute la pub."""
+    try:
+        for s in scenes:
+            tts_gemini(say_text(s['say']), str(d / 'vo' / f"vo_{s['k']}.mp3"))
+        return 'gemini'
+    except Exception as e:
+        log('Gemini KO → ElevenLabs :', str(e)[:150])
+    for i, s in enumerate(scenes):
+        (d / 'vo' / f"vo_{s['k']}.mp3").write_bytes(tts_eleven(say_text(s['say']), say_text(scenes[i - 1]['say']) if i else '',
+                                                               say_text(scenes[i + 1]['say']) if i + 1 < len(scenes) else ''))
+    return 'eleven'
+
+
+# ── 2. Horodatage des mots (les animations suivent la voix) ──────────────────
+def words(d, scenes):
+    key = ENV.get('GROQ_API_KEY')
+    out = {}
+    for s in scenes:
+        k, text = s['k'], s['say']
+        f = d / 'vo' / f'vo_{k}.mp3'
+        hw = []
+        if key:
+            try:
+                r = subprocess.run(['curl', '-s', '--max-time', '90', 'https://api.groq.com/openai/v1/audio/transcriptions', '-H', f'Authorization: Bearer {key}',
+                                    '-F', f'file=@{f}', '-F', 'model=whisper-large-v3', '-F', 'language=fr', '-F', 'response_format=verbose_json',
+                                    '-F', 'timestamp_granularities[]=word'], capture_output=True, text=True)
+                hw = json.loads(r.stdout).get('words') or []
+            except Exception as e:
+                log('whisper', k, e)
+        toks = [w for w in re.split(r'\s+', text) if norm(w)]
+        dur = float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', str(f)], capture_output=True, text=True).stdout)
+        T = [None] * len(toks)
+        a, b = [norm(w) for w in toks], [norm(w['word']) for w in hw]
+        for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+            if tag in ('equal', 'replace') and j2 > j1:
+                for n, i in enumerate(range(i1, i2)):
+                    j = min(j1 + n * (j2 - j1) // max(1, i2 - i1), j2 - 1)
+                    T[i] = (hw[j]['start'], hw[j]['end'])
+        if not hw:  # pas de Whisper : mots répartis au prorata des lettres
+            tot, acc = sum(len(x) + 2 for x in a) or 1, 0.0
+            for i, x in enumerate(a):
+                t0 = 0.1 + (dur - 0.2) * acc / tot; acc += len(x) + 2
+                T[i] = (t0, 0.1 + (dur - 0.2) * acc / tot)
+        for i in range(len(T)):
+            if T[i] is None:
+                prev = T[i - 1][1] if i and T[i - 1] else 0.0
+                nxt = next((T[j][0] for j in range(i + 1, len(T)) if T[j]), dur)
+                T[i] = (prev, max(prev + 0.05, (prev + nxt) / 2))
+        out[k] = {'text': text, 'words': [{'w': w, 't': round(t0, 3), 'd': round(max(0.03, t1 - t0), 3)} for w, (t0, t1) in zip(toks, T)]}
+    (d / 'vo' / 'vo_words.json').write_text(json.dumps(out, ensure_ascii=False))
+
+
+# ── 3. Script sûr pour le moteur (repère introuvable → build.py s'arrête) ────
+SITE_CLIPS = sorted(p.name for p in (HERE / 'seq').iterdir() if p.is_dir())
+CARS = sorted(p.stem for p in (HERE / 'cars').glob('*.jpg'))
+
+
+def fix_cfg(cfg):
+    def cue_ok(c, say):
+        return any(norm(c) and norm(c) in norm(w) for w in say.split())
+
+    def fallback(say, n):
+        ws = [w for w in say.split() if len(norm(w)) >= 4] or [w for w in say.split() if norm(w)]
+        return norm(ws[min(n, len(ws) - 1)]) if ws else 'fik'
+
+    for s in cfg['scenes']:
+        say = s['say']
+        if s.get('cues'):
+            s['cues'] = [c if cue_ok(c, say) else fallback(say, i) for i, c in enumerate(s['cues'])]
+            while s['type'] in ('hook', 'urg') and len(s['cues']) < 3:
+                s['cues'].append(fallback(say, len(s['cues'])))
+        for i, r in enumerate(s.get('rows', [])):
+            if not cue_ok(r[1], say):
+                r[1] = fallback(say, i)
+        if s.get('seq'):
+            s['seq'] = [x for x in s['seq'] if x[1] in CARS] or [[fallback(say, 0), CARS[0], CARS[0].upper()]]
+            for i, x in enumerate(s['seq']):
+                if not cue_ok(x[0], say):
+                    x[0] = fallback(say, i)
+        if isinstance(s.get('badge'), list) and not cue_ok(s['badge'][1], say):
+            s['badge'][1] = fallback(say, 0)
+        if s.get('wa') and not cue_ok(s['wa'], say):
+            s.pop('wa')
+        if s.get('clip') and s['clip'] not in SITE_CLIPS:
+            s['clip'] = 'home'
+        bg = s.get('bg')
+        if isinstance(bg, str) and bg.startswith('car:') and bg[4:] not in CARS:
+            s['bg'] = 'seq'
+    return cfg
+
+
+# ── 4. Rendu + vidéos + envoi ────────────────────────────────────────────────
+def upload(local, name):
+    url, key = ENV['SUPABASE_URL'].rstrip('/'), ENV['SUPABASE_SERVICE_KEY']
+    http(f'{url}/storage/v1/object/videos/{name}', Path(local).read_bytes(),
+         {'Authorization': f'Bearer {key}', 'apikey': key, 'Content-Type': 'video/mp4', 'x-upsert': 'true', 'cache-control': '3600'}, 600)
+    return f'{url}/storage/v1/object/public/videos/{name}'
+
+
+def report(payload):
+    http(f'{BACKEND}/api/call/pub-mg-done', json.dumps(payload).encode(),
+         {'Authorization': f"Bearer {ENV['PC_AGENT_TOKEN']}", 'Content-Type': 'application/json'}, 120)
+
+
+def encode(name, d, wav, out, music):
+    main = d / f'main_{name}.mp4'
+    subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-framerate', '30', '-i', str(d / 'out' / '%05d.jpg'), '-i', str(d / wav),
+                    '-af', 'loudnorm=I=-14:TP=-1.2:LRA=9', '-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-maxrate', '8M', '-bufsize', '16M',
+                    '-pix_fmt', 'yuv420p', '-r', '30', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', str(main)], check=True)
+    outro = HERE / 'pro' / 'outro_n.mp4'
+    if music:
+        fc = '[0:v][0:a][1:v][1:a]concat=n=2:v=1:a=1[v][a]'; extra = []
+    else:
+        fc = '[0:v][0:a][1:v][2:a]concat=n=2:v=1:a=1[v][a]'; extra = ['-f', 'lavfi', '-t', '4.3', '-i', 'anullsrc=r=48000:cl=stereo']
+    subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', str(main), '-i', str(outro), *extra, '-filter_complex', fc, '-map', '[v]', '-map', '[a]',
+                    '-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-maxrate', '8M', '-bufsize', '16M', '-pix_fmt', 'yuv420p',
+                    '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', str(out)], check=True)
+
+
+def main():
+    job = json.loads(Path(sys.argv[1]).read_text())
+    jid = re.sub(r'[^a-zA-Z0-9_-]', '', str(job['id']))[:24]
+    ad = f'job_{jid}'
+    d = HERE / ad
+    shutil.rmtree(d, ignore_errors=True)
+    (d / 'vo').mkdir(parents=True)
+    t0 = time.time()
+    try:
+        cfg = fix_cfg(job['cfg'])
+        music = cfg.get('music') if cfg.get('music') and (HERE / cfg['music']).exists() else None
+        musics = sorted(str(p.relative_to(HERE)) for p in (HERE / 'in').glob('*.mp3'))
+        cfg['music'] = music or (musics[hash(jid) % len(musics)] if musics else None)
+        (d / 'cfg.json').write_text(json.dumps(cfg, ensure_ascii=False))
+        voice = voices(d, cfg['scenes']); log('voix', voice)
+        words(d, cfg['scenes']); log('mots ok')
+        subprocess.run(['python3', 'build.py', ad, 'mix'], cwd=HERE, check=True, capture_output=True, text=True)
+        end = json.loads((d / 'timeline.json').read_text())['end']
+        log('durée', end)
+        (d / 'out').mkdir(exist_ok=True)
+        r = subprocess.run(['nice', '-n', '19', 'node', 'render.cjs', str(end)], cwd=HERE, capture_output=True, text=True,
+                           env={**os.environ, 'HTML': f'{ad}_built.html', 'OUT': f'{ad}/out'}, timeout=4 * 3600)
+        n = len(list((d / 'out').glob('*.jpg')))
+        if n < end * 30 - 2:
+            raise RuntimeError(f'rendu incomplet ({n} images) : {(r.stdout + r.stderr)[-300:]}')
+        log('rendu ok', n)
+        with_music, no_music = d / 'pub.mp4', d / 'pub_sans_musique.mp4'
+        encode('music', d, 'mix.wav', with_music, True)
+        encode('nm', d, 'mix_nm.wav', no_music, False)
+        url = upload(with_music, f'studio/pub-{jid}.mp4')
+        url_nm = upload(no_music, f'studio/pub-{jid}-sans-musique.mp4')
+        dur = float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', str(with_music)], capture_output=True, text=True).stdout)
+        report({'id': job['id'], 'ok': True, 'url': url, 'url_nm': url_nm, 'seconds': round(dur, 1), 'voice': voice, 'render_s': round(time.time() - t0)})
+        log('OK', url)
+    except Exception as e:
+        log('ERREUR', traceback.format_exc()[-1500:])
+        try:
+            report({'id': job['id'], 'ok': False, 'error': str(e)[:400]})
+        except Exception as e2:
+            log('report KO', e2)
+    finally:
+        shutil.rmtree(d / 'out', ignore_errors=True)
+        (HERE / f'{ad}_built.html').unlink(missing_ok=True)
+
+
+if __name__ == '__main__':
+    main()

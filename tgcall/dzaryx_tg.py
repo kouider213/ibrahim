@@ -1173,6 +1173,44 @@ SPORT_CODE_CMD = re.compile(r'sport|s[ée]ance|muscu|salle|tapis|elliptique|prog
 # 25/11 : vidéo d'une voiture pour les pubs (« pub Clio », « rush duster », « pour les pubs CLS »)
 RUSH_CMD = re.compile(r'^\s*(pub|rush)\b|\brush(es)?\b|pour (la |les )?pubs?\b|vid[ée]o (de |pour )?pub', re.I)
 
+# 30/11 : SA pub à lui (sa musique) → Dzaryx la publie au bon moment (« ma pub », « voilà la pub avec ma musique »…)
+MYPUB_CMD = re.compile(r"\bma (propre )?pub\b|\bmon (montage|clip)\b|voil[aà] (la|ma) (pub|vid[ée]o)|pub (finie|pr[eê]te|termin[ée]e|avec (la |ma )?musique)|"
+                       r"avec (ma|la|une) musique|[aà] publier|publie[- ]la|partage[- ]la|remplace", re.I)
+
+
+def mypub_compress(path: str) -> str | None:
+    """Sa pub telle quelle (son compris). Trop lourde pour le stockage (> 45 Mo) → réencodée en gardant la musique."""
+    if os.path.getsize(path) <= 45 * 1024 * 1024:
+        return None
+    out = tempfile.mktemp(prefix='dzmypub_', suffix='.mp4')
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', path, '-t', '180',
+                    '-vf', "scale='if(gt(iw,ih),min(1920,iw),-2)':'if(gt(iw,ih),-2,min(1920,ih))'",
+                    '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-maxrate', '5M', '-bufsize', '10M',
+                    '-c:a', 'aac', '-b:a', '160k', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out], check=True, timeout=900)
+    return out
+
+
+async def save_mypub(path: str, caption: str, frames: list[str], audio: str | None, actor: str) -> dict:
+    small = await asyncio.to_thread(mypub_compress, path)
+    try:
+        up = await api('/api/studio/upload-url', {'name': 'ma-pub.mp4'}, actor, 30)
+        assert http is not None
+        async with http.put(up['uploadUrl'], data=Path(small or path).read_bytes(), headers={'Content-Type': 'video/mp4', 'x-upsert': 'true'},
+                            timeout=aiohttp.ClientTimeout(total=600)) as r:
+            if r.status >= 400:
+                raise RuntimeError(f'stockage HTTP {r.status}: {(await r.text())[:150]}')
+        describe = ''
+        try:   # ce qu'on voit / entend → légende fidèle (facultatif)
+            seen = await api('/api/jarvis/video-read', {'frames': [{'base64': f, 'mime': 'image/jpeg'} for f in frames[:10]], 'caption': caption,
+                                                        **({'audio': audio, 'audioMime': 'audio/mpeg'} if audio else {})}, actor, 120)
+            describe = f"{seen.get('description') or ''} {('Voix : ' + seen['speech'][:600]) if seen.get('speech') else ''}".strip()
+        except Exception as e:
+            log.warning('mypub describe: %s', e)
+        return await api('/api/studio/my-pub', {'url': up['publicUrl'], 'text': caption, 'describe': describe}, actor, 180)
+    finally:
+        if small:
+            os.unlink(small)
+
 
 def rush_compress(path: str) -> str:
     """Vidéo de téléphone → mp4 léger pour le stockage (≤ 60 s, côté long ≤ 1920 px, sans son, < 50 Mo)."""
@@ -1441,6 +1479,23 @@ async def on_message(_, msg: Message) -> None:
                         finally:
                             if photo_wait.get(uid) is caption_wait:
                                 del photo_wait[uid]
+                    # 30/11 : SA pub (sa musique) — « ma pub », ou n'importe quelle vidéo quand il a dit « je t'envoie ma pub »
+                    mine = bool(caption and MYPUB_CMD.search(caption))
+                    if not mine and not (caption and (RUSH_CMD.search(caption) or EDL_CMD.search(caption))):
+                        try:
+                            mine = bool((await api('/api/studio/my-pub/waiting', {}, actor, 15)).get('waiting'))
+                        except Exception as e:
+                            log.warning('mypub waiting: %s', e)
+                    if mine:
+                        await msg.reply_text('🎬 Ta pub : je la prépare pour TikTok (légende + meilleur moment, 1 min environ)…')
+                        try:
+                            out = await save_mypub(path, caption, frames, audio, actor)
+                        except Exception as e:
+                            log.warning('mypub: %s', e)
+                            out = {'text': f'❌ Pub pas reçue : {str(e)[:150]}'}
+                        for part in split_text(str(out.get('text') or out.get('error') or 'OK')):
+                            await msg.reply_text(part)
+                        return
                     # 25/11 : « pub Clio » = VRAIE vidéo de la voiture pour les pubs TikTok → stockage FIK + bibliothèque
                     if caption and RUSH_CMD.search(caption):
                         await msg.reply_text('🎥 Vidéo pour les pubs : je la range (30 s environ)…')

@@ -873,7 +873,8 @@ export async function postedPubIds(): Promise<Array<{ id?: string; title?: strin
  *  alors qu'elle était arrivée à 13h55 → le cerveau voit l'état réel des pubs des 12 dernières heures (1 lecture si aucune). */
 export async function pubStatusContext(): Promise<string> {
   const h = await pubHistory().catch(() => []);
-  const RULE = `📲 PUBS : Kouider publie ses pubs UNIQUEMENT sur TikTok. Ne lui propose JAMAIS de partager/republier une pub sur WhatsApp (statut, groupes, contacts), Instagram ou Facebook, ni de reposter une pub déjà publiée. (WhatsApp = seulement le contact clients pour réserver.)`;
+  const RULE = `📲 PUBS : Kouider publie ses pubs UNIQUEMENT sur TikTok. Ne lui propose JAMAIS de partager/republier une pub sur WhatsApp (statut, groupes, contacts), Instagram ou Facebook, ni de reposter une pub déjà publiée. (WhatsApp = seulement le contact clients pour réserver.)
+🎬 30/11 : « crée/fais une pub » = video_studio pub_mg (pub animée style « Tout Oran », voix naturelle) ; « propose-moi des pubs / des idées » = pub_ideas ; « fais la 2 » après les idées = pub_mg concept 2 ; « je t'envoie ma pub » (sa vidéo, sa musique) = pub_mine_wait ; « pas de pub aujourd'hui » = pub_skip. L'ancienne pub vidéo de voitures (pub_tiktok) seulement s'il parle de ses vraies vidéos de voitures.${await import('../integrations/app-store.js').then(async m => (await m.kvGet('pub:await_mine').catch(() => null)) ? '\n⏳ Dzaryx ATTEND sa pub : la prochaine vidéo qu\'il envoie sera prise comme sa pub (rien à faire).' : '').catch(() => '')}`;
   const postedAll = await postedPubIds().catch(() => []);
   const recentPosted = postedAll.filter(x => Date.now() - Date.parse(x.at) < 72 * 3600_000);
   const postedLine = recentPosted.length ? `\n📢 Pubs publiées sur TikTok ces 3 derniers jours : ${recentPosted.map(x => `${x.title ? `« ${x.title} » ` : ''}le ${new Date(x.at).toLocaleString('fr-FR', { timeZone: 'Europe/Brussels', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}`).join(' · ')} → ne lui pousse pas une autre pub à publier (sauf s'il la demande).` : '';
@@ -926,6 +927,17 @@ export async function offerPubChoice(job: StudioJob, prime?: { at: Date; label: 
   opts.push({ label: '❌ Ne pas la publier', tool: 'video_studio', input: { action: 'publish_tiktok', job_id: job.id, decline: true } });
   if (prime) await savePubSlots([...(await pubSlots()).filter(s => s.jobId !== job.id), { jobId: job.id, at: prime.at.toISOString(), mode: 'remind', title: job.title }]);
   await createDecision(`🎬 Ta pub « ${job.title} » est prête (vidéo juste au-dessus). Tu la valides et je la publie sur ton TikTok ?`, opts);
+}
+
+/** 30/11 : sa pub à lui (sa musique) prend la place des pubs de Dzaryx pas encore publiées (48 h) → leurs créneaux sont retirés. */
+export async function replacePendingPubs(keepId: string): Promise<string[]> {
+  const { listStudioJobs } = await import('./video-studio.js');
+  const posted = await postedPubIds();
+  const old = (await listStudioJobs()).jobs.filter(j => j.id !== keepId && j.planId === 'pub' && j.status === 'done' && Date.now() - Date.parse(j.updatedAt) < 48 * 3600_000 && !posted.some(p => p.id === j.id));
+  const all = await pubSlots();
+  const hit = old.filter(j => all.some(s => s.jobId === j.id) || Date.now() - Date.parse(j.updatedAt) < 24 * 3600_000);
+  if (hit.length) await savePubSlots(all.filter(s => !hit.some(j => j.id === s.jobId)));
+  return hit.map(j => j.title);
 }
 
 async function findPub(jobId?: string): Promise<StudioJob | null> {

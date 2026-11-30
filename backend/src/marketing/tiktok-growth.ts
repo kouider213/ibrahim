@@ -345,7 +345,7 @@ export async function weeklyMeeting(refresh = true): Promise<string> {
   if (idea) {
     const { createDecision } = await import('../integrations/conscience.js');
     await createDecision(`🎬 L'équipe propose de créer la vidéo n°1 : « ${idea.title} » (hook « ${idea.hook} »).`, [
-      { label: '🎬 Oui, crée-la', tool: 'video_studio', input: { action: 'pub_tiktok', idea: `${idea.title}. Hook : « ${idea.hook} ». Format : ${idea.format}. ${idea.why}` } },
+      { label: '🎬 Oui, crée-la', tool: 'video_studio', input: { action: 'pub_mg', idea: `${idea.title}. Hook : « ${idea.hook} ». Format : ${idea.format}. ${idea.why}` } },
       { label: 'Pas cette semaine', say: 'OK, je garde les idées pour plus tard.' },
     ]).catch(() => {});
   }
@@ -458,9 +458,10 @@ export async function jobDailyPlan(): Promise<void> {
     await queueTelegramMessage(`🎬 Pas de nouvelle pub aujourd'hui : ${waiting.length} pubs prêtes t'attendent déjà. Appuie sur « publier » sous l'une d'elles (ou dis « publie la pub au meilleur moment »), et demain je t'en refais une.`).catch(() => {});
     return;
   }
+  // 30/11 Kouider : « il me proposera 3 trucs : il crée la pub, moi j'envoie la pub, ou pas de pub » → choix au lieu d'une pub d'office
+  void tiktokPubTool;
   const g = await getGrowth().catch(() => null);
-  const i = g ? weekPlan(g)[0]?.idea : undefined;
-  const r = await tiktokPubTool({ idea: i ? `${i.title}. Hook : « ${i.hook} ». Format : ${i.format}. ${i.why}` : '', free_only: true });
-  console.log(`[tt-daily-plan] ${r.slice(0, 160)}`);
-  if (/^🎬 Pub TikTok lancée/.test(r)) await queueTelegramMessage(`🎬 Pub du jour en préparation${i ? ` : « ${i.title} »` : ''} (tes vraies vidéos et photos, 0 €). Prête dans 10 min environ, tu choisiras quand la publier.`).catch(() => {});
+  const i = g ? weekPlan(g)[0] : undefined;
+  await (await import('./pub-mg.js')).offerDailyPubChoice(i ? `${'⭐'.repeat(i.stars)} meilleure heure pour poster aujourd'hui : ${i.prime}` : '');
+  console.log('[tt-daily-plan] choix du jour envoyé');
 }
