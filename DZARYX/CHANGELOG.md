@@ -1,3 +1,7 @@
+## 30/11/2026 (9) — Appel avec Ibrahim + ligne « Appel sortant »
+- 19h41 : après l'appel, « Je n'arrive pas à lire ce type de message » — la nouvelle branche finale (7) prenait la ligne d'appel Telegram (media None) pour un message. Ne répond plus qu'aux vrais médias inconnus.
+- 19h37 appel : Ibrahim a pris le téléphone → « Oui Kouider ? » à l'enfant, l'ourson « Ibrahim » devenu « Barnabé », end_call sur « je t'aime pas, taille ». Règle voix (gemini_live NOISE_RULE) : voix d'enfant = Ibrahim, lui parler à lui, mêmes noms dans l'histoire, jamais raccrocher sur un enfant ; seul Kouider peut demander de raccrocher.
+
 ## 30/11/2026 (8) — Vidéo ronde : plus de « ⚠️ Je n'ai pas exécuté cette action »
 - Kouider 19h22 : vidéo ronde transférée « c'est qui celui-là qui veut collaborer avec nous ? » → réponse morte du garde anti-fantôme. Cause : tgcall joignait une image de la vidéo → consignes « photo » injectées + relance anti-fantôme désactivée quand il y a une image (orchestrator `!imageBase64`). Vidéo ronde = tour normal sans image (sa voix = la demande), via turn_with_resume.
 - Décision Kouider 30/11 : Dzaryx reste pour lui seul (pas de version vendue aux agences pour le moment) ; étude board + CFO gardée dans /root/dzaryx-agences-founder.

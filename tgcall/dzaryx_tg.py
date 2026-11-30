@@ -1771,7 +1771,7 @@ async def on_message(_, msg: Message) -> None:
                 await reply_out(msg, out)
             elif msg.video or msg.video_note:
                 await msg.reply_text('🎥 Je ne lis les vidéos que pour Kouider. Écris-moi ce que tu veux en texte ou en vocal.')
-            elif not msg.service:
+            elif msg.media is not None and not msg.service:   # 30/11 19h41 : la ligne « Appel sortant » (media None) n'est pas un message
                 log.warning('message de type inconnu reçu (%s) → réponse honnête', msg.media)
                 await msg.reply_text("Je n'arrive pas à lire ce type de message. Envoie-le moi en texte, vocal ou photo 🙏")
     except Exception as e:
