@@ -28,8 +28,20 @@ def http(url, data=None, headers=None, timeout=120):
 
 
 def say_text(t):
-    """Ce que la voix doit lire (le site s'écrit fikconciergerie.com mais se dit « fik conciergerie point com »)."""
-    return re.sub(r'fik ?conciergerie\.com', 'fik conciergerie point com', t, flags=re.I)
+    """Ce que la voix doit lire. Le site s'écrit fikconciergerie.com mais se dit « fik conciergerie point com ».
+    30/11 Kouider : « à la fin il dit Fik Conciergerie en allemand » → la voix Rémy (multilingue) devine la langue PHRASE PAR
+    PHRASE : « Fik Conciergerie. » toute seule = prononcée à l'étrangère. Une phrase de moins de 4 mots est collée à la suivante."""
+    t = re.sub(r'fik ?conciergerie\.com', 'fik conciergerie point com', t, flags=re.I)
+    parts = [p.strip() for p in re.split(r'(?<=[.!?…])\s+', t.strip()) if p.strip()]
+    out = []
+    for p in parts:
+        if out and len(re.findall(r"[\wÀ-ÿ']+", out[-1])) < 4:
+            out[-1] = out[-1].rstrip('.!?… ') + ', ' + p[0].lower() + p[1:]
+        else:
+            out.append(p)
+    if len(out) > 1 and len(re.findall(r"[\wÀ-ÿ']+", out[-1])) < 4:   # dernière phrase trop courte → collée à la précédente
+        last = out.pop(); out[-1] = out[-1].rstrip('.!?… ') + ', ' + last[0].lower() + last[1:]
+    return ' '.join(out)
 
 
 # ── 1. Voix ──────────────────────────────────────────────────────────────────

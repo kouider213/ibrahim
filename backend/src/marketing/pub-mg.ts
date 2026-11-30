@@ -264,7 +264,7 @@ export async function pubMgDone(b: { id?: string; ok?: boolean; url?: string; ur
   const pack = await teamPack(`Pub animée de Dzaryx « ${job.title} ». Voix off : ${sc.map(x => x.say).join(' ').slice(0, 1500)}`);
   if (pack) { job.caption = `${pack.caption}\n\n${pack.hashtags.join(' ')}`.trim(); await saveJob(job); }
   await queueTelegramMessage([
-    `🎵 Tu veux mettre TA musique ? Ajoute-la (CapCut, TikTok…) puis renvoie-moi la vidéo ici avec « ma pub » : elle remplacera celle-ci, et je la publie au meilleur moment.`,
+    `🎵 Tu veux mettre TA musique ? Appuie sur « 🎵 J'ajoute ma musique et je te la renvoie », ajoute-la (CapCut, TikTok…) puis renvoie-moi la vidéo ici : elle remplace celle-ci et je la publie moi-même au meilleur moment.`,
     `Sinon je publie la version avec une musique douce de notre bibliothèque : ${b.url}`,
   ].join('\n'), undefined, 'kouider', undefined, true).catch(() => {});
   await queueTelegramMessage(pack ? packText(pack, slots) : `✍️ Légende prévue :\n${job.caption ?? ''}`, undefined, 'kouider', undefined, true).catch(() => {});
@@ -320,8 +320,16 @@ export async function pubMineWaiting(): Promise<boolean> {
 }
 
 /** « Je t'envoie ma pub » : la prochaine vidéo qu'il envoie sur Telegram (sans rien écrire) est sa pub. */
-export async function waitMyPub(): Promise<string> {
-  await kvSet(AWAIT_KEY, '1', 18 * 3600);
+export async function waitMyPub(jobId = ''): Promise<string> {
+  // 30/11 : bouton « 🎵 J'ajoute ma musique » sur une pub → sa version la remplacera et partira toute seule au meilleur moment
+  let title = '';
+  if (jobId) {
+    const { getStudioJob } = await import('./video-studio.js');
+    const j = await getStudioJob(jobId).catch(() => null);
+    if (j) { title = j.title; await (await import('./tiktok-pub.js')).dropPubSlots(jobId).catch(() => {}); }
+  }
+  await kvSet(AWAIT_KEY, title ? `job:${jobId}` : '1', 18 * 3600);
+  if (title) return `🎵 OK ! Ajoute ta musique à « ${title} » (CapCut, TikTok…), puis renvoie-moi la vidéo ici sur Telegram, sans rien écrire.\nJe la mets à la place de ma version, je lui écris la légende avec l'équipe TikTok, et je la publie moi-même au meilleur moment. Je ne publie rien avant de l'avoir reçue.`;
   return `📤 OK, j'attends ta pub. Envoie-la ici sur Telegram (pas besoin d'écrire quoi que ce soit), ou dans l'app : MONTAGE › 📤 Ma pub.\nJe lui écris la légende, et je te propose de la publier maintenant ou au meilleur moment, comme mes pubs.`;
 }
 
@@ -346,12 +354,28 @@ ${describe ? `Ce qu'on voit/entend dans la vidéo : ${describe.slice(0, 1500)}\n
   const mine = JSON.parse((await kvGet(MINE_KEY).catch(() => null)) ?? '[]') as Array<{ id: string; at: string; title: string }>;
   mine.unshift({ id: job.id, at: now, title });
   await kvSet(MINE_KEY, JSON.stringify(mine.slice(0, 30)), 180 * 86_400).catch(() => {});
+  const waited = String((await kvGet(AWAIT_KEY).catch(() => null)) ?? '');
+  const forJob = waited.startsWith('job:') ? waited.slice(4) : '';
   await kvSet(AWAIT_KEY, '', 1).catch(() => {});
   // Elle prend la place des pubs de Dzaryx pas encore publiées (48 h) : leurs rappels / publications programmées sont retirés.
   const { replacePendingPubs, bestPostSlots, loadLearnedSlots, offerPubChoice } = await import('./tiktok-pub.js');
   const replaced = await replacePendingPubs(job.id, mine.map(m => m.id)).catch(() => [] as string[]);   // ses autres pubs à lui restent
   await loadLearnedSlots().catch(() => {});
   const slots = bestPostSlots(); const prime = slots.find(s => s.prime) ?? slots[0];
+  if (forJob) {
+    // Il a choisi « 🎵 J'ajoute ma musique et je te la renvoie » : sa décision est déjà prise → publiée au meilleur moment, sans re-demander.
+    const { getStudioJob } = await import('./video-studio.js');
+    const orig = await getStudioJob(forJob).catch(() => null);
+    const { dropPubSlots, nextSlot, publishPubTool } = await import('./tiktok-pub.js');
+    await dropPubSlots(forJob).catch(() => {});
+    const slot = await nextSlot(job);
+    await publishPubTool({ job_id: job.id, at: slot.at });
+    if (pack) await queueTelegramMessage(packText(pack, slots), undefined, 'kouider', undefined, true).catch(() => {});
+    return [`🎵 Bien reçu, ta version avec ta musique${orig ? ` remplace « ${orig.title} »` : ''}.`,
+      `✍️ Légende (équipe TikTok) :\n${caption}`,
+      `⏰ Je la publie moi-même sur ton TikTok ${slot.label}, le moment où tes followers sont le plus actifs, et je te préviens quand elle est en ligne.`,
+      `Tu préfères tout de suite ? Dis « publie-la maintenant ». Tu changes d'avis ? « ne publie pas la pub ».`].join('\n\n');
+  }
   await offerPubChoice(job, prime).catch(e => console.warn('[pub-mg] choix :', e instanceof Error ? e.message : e));
   if (pack) await queueTelegramMessage(packText(pack, slots), undefined, 'kouider', undefined, true).catch(() => {});
   return [`🎬 Bien reçu, ta pub « ${title} » est prête à partir.`,
