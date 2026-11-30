@@ -295,7 +295,10 @@ JSON : {"title":"titre court (3-6 mots)","caption":"légende 2-3 lignes, tutoiem
     const clean = (x: unknown) => String(x ?? '').trim();
     const pack: Pack = { title: clean(r.title).slice(0, 60), caption: clean(r.caption), hashtags: tags, pinned_comment: clean(r.pinned_comment), cover_text: clean(r.cover_text),
       replies: (r.replies ?? []).map(clean).filter(Boolean).slice(0, 3), tips: (r.tips ?? []).map(clean).filter(Boolean).slice(0, 3) };
-    if (DISPO_RE.test(`${pack.caption} ${pack.pinned_comment}`)) { pack.caption = pack.caption.replace(DISPO_RE, '').trim(); pack.pinned_comment = ''; }
+    // 30/11 : « (0 € caution, km illimité) » → le filtre prix retirait « 0 € » → « ( caution » = l'inverse. « 0 € / zéro caution » = « sans caution ».
+    const zero = (x: string) => x.replace(/\b(0|z[ée]ro)\s?(€|euros?|da|dinars?)?\s*(de\s+)?(caution|d[ée]p[oô]t de garantie)/gi, 'sans caution');
+    pack.caption = zero(pack.caption); pack.pinned_comment = zero(pack.pinned_comment); pack.replies = pack.replies.map(zero);
+    if (DISPO_RE.test(`${pack.caption} ${pack.pinned_comment}`)) { pack.caption = pack.caption.replace(new RegExp(DISPO_RE.source, 'gi'), '').replace(/\(\s+/g, '(').replace(/\s{2,}/g, ' ').trim(); pack.pinned_comment = ''; }
     pack.replies = pack.replies.filter(x => !DISPO_RE.test(x));
     return pack.caption ? pack : null;
   } catch (e) { console.warn('[pub-mg] pack :', e instanceof Error ? e.message : e); return null; }
