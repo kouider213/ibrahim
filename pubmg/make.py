@@ -123,7 +123,26 @@ SITE_CLIPS = sorted(p.name for p in (HERE / 'seq').iterdir() if p.is_dir())
 CARS = sorted(p.stem for p in (HERE / 'cars').glob('*.jpg'))
 
 
+def fetch_cars(urls):
+    """30/11 : vraies photos de la flotte (site) → cars/<id>.jpg au 1er usage (1080 px de large, jpeg)."""
+    for cid, url in (urls or {}).items():
+        cid = re.sub(r'[^a-z0-9]', '', str(cid).lower())[:24]
+        out = HERE / 'cars' / f'{cid}.jpg'
+        if not cid or out.exists() or not str(url).startswith('https://'):
+            continue
+        tmp = HERE / 'cars' / f'.{cid}.src'
+        try:
+            tmp.write_bytes(http(str(url), timeout=60))
+            subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(tmp), '-vf', "scale='min(1080,iw)':-2", '-q:v', '3', str(out)], check=True, timeout=60)
+        except Exception as e:
+            log('photo voiture', cid, e)
+        finally:
+            tmp.unlink(missing_ok=True)
+
+
 def fix_cfg(cfg):
+    global CARS
+    CARS = sorted(p.stem for p in (HERE / 'cars').glob('*.jpg'))
     def cue_ok(c, say):
         return any(norm(c) and norm(c) in norm(w) for w in say.split())
 
@@ -194,6 +213,7 @@ def main():
     (d / 'vo').mkdir(parents=True)
     t0 = time.time()
     try:
+        fetch_cars(job.get('cars'))
         cfg = fix_cfg(job['cfg'])
         music = cfg.get('music') if cfg.get('music') and (HERE / cfg['music']).exists() else None
         musics = sorted(str(p.relative_to(HERE)) for p in (HERE / 'in').glob('*.mp3'))

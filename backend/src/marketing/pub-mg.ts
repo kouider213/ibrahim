@@ -20,8 +20,38 @@ const AWAIT_KEY = 'pub:await_mine';
 const MINE_KEY = 'pub:mine';
 
 // Ce que le moteur sait animer (pubmg/engine.html). Repères (« cues ») = un mot PRÉSENT dans « say », sans accent, minuscules.
-const CARS = ['alpine', 'clio4', 'cls', 'creta', 'dduster', 'f500x', 'fiat500', 'jogger', 'jumpy', 'rduster'];
-const CAR_NAMES: Record<string, string> = { alpine: 'Clio 5 Alpine', clio4: 'Clio 4', cls: 'Mercedes CLS', creta: 'Hyundai Creta', dduster: 'Dacia Duster', f500x: 'Fiat 500X', fiat500: 'Fiat 500', jogger: 'Dacia Jogger (7 places)', jumpy: 'Citroën Jumpy 9 places', rduster: 'Renault Duster' };
+let CARS = ['alpine', 'clio4', 'cls', 'creta', 'dduster', 'f500x', 'fiat500', 'jogger', 'jumpy', 'rduster'];
+let CAR_NAMES: Record<string, string> = { alpine: 'Clio 5 Alpine', clio4: 'Clio 4', cls: 'Mercedes CLS', creta: 'Hyundai Creta', dduster: 'Dacia Duster', f500x: 'Fiat 500X', fiat500: 'Fiat 500', jogger: 'Dacia Jogger (7 places)', jumpy: 'Citroën Jumpy 9 places', rduster: 'Renault Duster' };
+let CAR_URLS: Record<string, string> = {};
+// 30/11 Kouider : « il utilise souvent les mêmes voitures, il devrait changer un peu » → toute la VRAIE flotte (photos du site,
+// téléchargées par le VPS au 1er usage) + rotation : les moins montrées d'abord, celles des 2 dernières pubs évitées.
+const CARS_USED_KEY = 'pub:mg:cars_used';
+async function loadFleetCars(): Promise<void> {
+  try {
+    const { fleet } = await import('./tiktok-pub.js');
+    const f = await fleet();
+    if (f.length < 3) return;
+    const ids = f.map(c => ({ id: norm(c.name).slice(0, 24), c })).filter((x, i, a) => x.id && a.findIndex(y => y.id === x.id) === i);
+    CARS = ids.map(x => x.id);
+    CAR_NAMES = Object.fromEntries(ids.map(x => [x.id, `${x.c.name}${x.c.category ? ` (${x.c.category})` : ''}`]));
+    CAR_URLS = Object.fromEntries(ids.map(x => [x.id, x.c.url]));
+  } catch (e) { console.warn('[pub-mg] flotte :', e instanceof Error ? e.message : e); }
+}
+async function carRotation(): Promise<string> {
+  const used = JSON.parse((await kvGet(CARS_USED_KEY).catch(() => null)) ?? '[]') as Array<{ at: string; cars: string[] }>;
+  const count = (id: string) => used.slice(0, 6).filter(u => u.cars.includes(id)).length;
+  const last2 = new Set(used.slice(0, 2).flatMap(u => u.cars));
+  const fresh = [...CARS].sort((a, b) => count(a) - count(b) || Math.random() - 0.5).filter(id => !last2.has(id));
+  return `VOITURES À METTRE EN AVANT CETTE FOIS (les moins montrées) : ${fresh.slice(0, 6).map(id => `${id} = ${CAR_NAMES[id]}`).join(' ; ')}.` +
+    (last2.size ? `\nVoitures des 2 dernières pubs, À ÉVITER (sauf si l'idée l'exige) : ${[...last2].filter(id => CAR_NAMES[id]).map(id => CAR_NAMES[id]).join(', ')}.` : '') +
+    `\nVarie aussi les voitures en fond (bg "car:<id>") : jamais la même voiture deux fois dans la pub.`;
+}
+async function rememberCars(s: Script): Promise<void> {
+  const ids = [...new Set(s.scenes.flatMap(sc => [...((sc['seq'] as string[][] | undefined) ?? []).map(r => r[1]!), ...(String(sc['bg'] ?? '').startsWith('car:') ? [String(sc['bg']).slice(4)] : [])]))];
+  const used = JSON.parse((await kvGet(CARS_USED_KEY).catch(() => null)) ?? '[]') as Array<{ at: string; cars: string[] }>;
+  used.unshift({ at: new Date().toISOString(), cars: ids });
+  await kvSet(CARS_USED_KEY, JSON.stringify(used.slice(0, 12)), 120 * 86_400).catch(() => {});
+}
 const CLIPS = ['home', 'list', 'dates', 'form', 'poles', 'immo', 'packs', 'vente', 'importv', 'concierge', 'entreprises'];
 const TYPES = ['hook', 'strike', 'logo', 'cars', 'check', 'photo', 'site', 'urg', 'poles', 'cta'];
 const FORMATS = [
@@ -32,7 +62,7 @@ const FORMATS = [
   { id: 'flotte', name: 'Défilé de la flotte', how: 'hook, cars (4-6 voitures nommées dans la voix), avantages, photo, site, CTA' },
 ];
 
-const SCENE_GUIDE = `Chaque scène = { "k": id court unique, "type": …, "say": voix off (1 à 2 phrases courtes, parlé, naturel, tutoiement), + champs du type }.
+const sceneGuide = () => `Chaque scène = { "k": id court unique, "type": …, "say": voix off (1 à 2 phrases courtes, parlé, naturel, tutoiement), + champs du type }.
 Types (n'utilise QUE ceux-là) :
 - hook (1re scène, obligatoire) : "bg" ("seq" ou "car:<id>"), "l1" + "l2" (2 lignes écran MAJUSCULES, 1-3 mots chacune), "sub" (petite ligne MAJUSCULES), "cues": [3 mots de say].
 - strike (ce qui énerve, barré) : "bg": "seq", "title" (MAJUSCULES, peut contenir <span class='gold'>MOT</span>), "rows": [["TEXTE ÉCRAN", "mot_de_say"], … 2 à 4].
@@ -47,6 +77,7 @@ Types (n'utilise QUE ceux-là) :
 Voitures (id → modèle) : ${CARS.map(c => `${c} = ${CAR_NAMES[c]}`).join(' ; ')}.
 Règles :
 - 6 à 9 scènes, 25 à 45 secondes de voix au total.
+- Défilé (cars) : chaque voiture nommée par un mot DIFFÉRENT dans la voix (« la Clio, la Sandero, le Creta » ; pas deux fois « Clio »).
 - "say" = français PARFAIT AVEC TOUS SES ACCENTS (« réserver », « cachés », « aéroport ») : c'est ce que la voix lit. Seuls les repères ("mot_de_say", "cues") s'écrivent sans accent et en minuscules (ex. "aeroport"), et chacun est un mot présent dans say de CETTE scène.
 - Textes écran courts : l1, l2, sub, LIBELLÉS ≤ 18 caractères ; title ≤ 22 caractères (hors balises).
 - INTERDIT : prix, promo, gratuité, « disponible », « dispo », « il reste … », « dernières places », nombre de voitures restantes, dates de dispo — on ne dit JAMAIS qu'une voiture est libre. Urgence autorisée seulement générale (« pour les fêtes, les voitures partent vite », « réserve tôt »).
@@ -118,6 +149,19 @@ export function cleanScript(raw: Partial<Script>): Script {
         return m ?? fb(n);
       };
       if (Array.isArray(o['seq'])) o['seq'] = (o['seq'] as unknown[][]).filter(r => Array.isArray(r) && CARS.includes(String(r[1]))).slice(0, 6).map((r, n) => [carCue(r[0], String(r[1]), n), String(r[1]), String(r[2] ?? CAR_NAMES[String(r[1])] ?? '').toUpperCase()]);
+      // Deux voitures sur le même mot (« la Clio 4 … la Clio 5 ») : le moteur prend la 1re fois que le mot est dit → la 2e voiture
+      // prend le mot qui suit sa propre mention (« 5 ») s'il n'a pas été dit avant ; sinon elle est retirée du défilé.
+      if (Array.isArray(o['seq'])) {
+        const seen = new Map<string, number>();
+        o['seq'] = (o['seq'] as string[][]).filter(r => {
+          const k = r[0]!; const nth = (seen.get(k) ?? 0) + 1; seen.set(k, nth);
+          if (nth === 1) return true;
+          const pos = words.map((w, i) => w.includes(k) ? i : -1).filter(i => i >= 0)[nth - 1];
+          const next = pos !== undefined ? words[pos + 1] : undefined;
+          if (!next || words.slice(0, pos! + 1).some(w => w.includes(next))) return false;
+          r[0] = next; return true;
+        });
+      }
       if (o.type === 'cars' && !(o['seq'] as unknown[] | undefined)?.length) o.type = 'photo';
       if (Array.isArray(o['badge'])) o['badge'] = [String((o['badge'] as unknown[])[0] ?? ''), cue((o['badge'] as unknown[])[1], 0)];
       if (o['wa']) o['wa'] = cue(o['wa'], 0);
@@ -150,13 +194,15 @@ export async function writeScript(input: Record<string, unknown>): Promise<{ scr
     concept = saved?.list?.[n - 1];
   }
   const idea = String(input['idea'] ?? '').trim();
+  await loadFleetCars();
   const fmt = FORMATS.find(x => x.id === concept?.format) ?? FORMATS[Math.floor(Math.random() * FORMATS.length)]!;
   const raw = await askJson<Partial<Script>>(SYS, `${await facts()}
 
 ${concept ? `IDÉE CHOISIE PAR KOUIDER : « ${concept.title} » — ${concept.pitch}. Angle : ${concept.angle}. 1re phrase : « ${concept.hook} ».` : idea ? `Consigne de Kouider (corrige l'orthographe, garde son sens) : « ${idea} »` : 'Pas de consigne : choisis la pub la plus forte pour le moment.'}
 Format : ${fmt.name} — ${fmt.how}.
 
-${SCENE_GUIDE}
+${sceneGuide()}
+${await carRotation()}
 
 Exemple de scène check : {"k":"ben","type":"check","bg":"car:jumpy","say":"Siège bébé sur demande. Kilométrage illimité. Sans caution.","title":"POUR <span class='gold'>VOUS</span>","rows":[["SIÈGE BÉBÉ","siege"],["KM ILLIMITÉ","kilometrage"],["SANS CAUTION","sans"]]}
 
@@ -181,10 +227,11 @@ export async function createMgPub(input: Record<string, unknown>, actor = 'kouid
     createdAt: now, updatedAt: now, actor, caption: `${script.caption}\n\n${script.hashtags.join(' ')}`.trim() };
   await registerJob(job);
   await kvSet(META_KEY(job.id), JSON.stringify({ script, concept: concept ?? null, idea }), 7 * 86_400);
-  const r = await cloudEmit<{ ok: boolean; error?: string }>('cloud:pubmg', { id: job.id, title: script.title, cfg: { scenes: script.scenes } }, 30_000)
+  const r = await cloudEmit<{ ok: boolean; error?: string }>('cloud:pubmg', { id: job.id, title: script.title, cfg: { scenes: script.scenes }, cars: CAR_URLS }, 30_000)
     .catch(e => ({ ok: false, error: e instanceof Error ? e.message : String(e) }));
   if (!r.ok) { Object.assign(job, { status: 'error', step: 'Échec', error: r.error }); await saveJob(job); return `❌ Pas pu lancer la fabrication : ${r.error ?? 'erreur'}.`; }
   await rememberPub(script, concept?.format ?? fmt.id);
+  await rememberCars(script);
   return `🎬 C'est parti : pub « ${script.title} » (${fmt.name}, voix naturelle, animation comme « Tout Oran »). Prête dans 10 à 15 min sur Telegram, avec les boutons pour la publier au meilleur moment.\nElle commence par : « ${script.scenes[0]!.say} »`;
 }
 
