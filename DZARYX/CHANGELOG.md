@@ -6,6 +6,8 @@
 - video_studio : actions pub_ideas, pub_mg (concept 1-3), pub_mine_wait, pub_skip. « crée une pub » (fr-commands), réunion TikTok et onglet TikTok → style animé (ancienne pub voitures si vraies vidéos demandées ou serveur vidéo absent).
 - tt-daily-plan 10h15 : n'en fabrique plus d'office → choix [3 idées] [fais-la direct] [je t'envoie ma pub] [pas de pub].
 - tgcall : vidéo avec « ma pub / avec ma musique / voilà la pub… », ou n'importe quelle vidéo quand Dzaryx attend sa pub (kv pub:await_mine) → stockage (son gardé) + /api/studio/my-pub.
+- Voitures variées (Kouider « il utilise souvent les mêmes voitures ») : toute la flotte dispo avec photo (cars.image_url, téléchargée par make.py dans pubmg/cars au 1er usage), rotation kv pub:mg:cars_used (les moins montrées d'abord, celles des 2 dernières pubs évitées), même mot pour 2 voitures géré.
+- POV : le site commence sous une barre d'état noire (la Dynamic Island cachait le bandeau + logo).
 - App MONTAGE › onglet 📤 Ma pub : envoyer sa vidéo, 3 idées, fais-la direct, pas de pub.
 - Voix clonée de Kouider (route /api/call/my-voice-tts) : bloquée, fal.ai et Replicate sans crédit.
 
