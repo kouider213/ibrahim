@@ -95,21 +95,29 @@ async function etude(p: Projet): Promise<string> {
       import('./perso-finances.js').then(async m => { const f = await m.loadFinances(); const b = m.budget(f); return `Salarié (${f.job ?? '?'}) : ${eur(b.salary + b.extra)}/mois avec heures sup ; charges fixes ${eur(b.charges)} ; épargne ${eur(f.savings ?? 0)} ; il met ${eur(b.save)}/mois de côté ; reste pour vivre ${eur(b.rest)}/mois. Temps libre limité (travail salarié + FIK + famille, congés lundi et jeudi).`; }).catch(() => ''),
       import('./argent-coach.js').then(m => m.urgence()).catch(() => ''),
     ]);
+    // 30/11 Kouider : « tu connais la Fabbrica di Focaccia à Bruxelles… combien ça me coûterait d'en ouvrir un en Algérie, il y aurait des clients ? »
+    // → l'étude n'est plus écrite pour l'AdBlue seulement : questions de recherche selon le type de projet.
+    const vehicle = /adblue|moteur|calculateur|reprog|stage ?1|obd|fap|egr|diag/i.test(`${p.name} ${p.desc}`);
+    const noFigures = !p.offers.length && !p.costs.length;
     const market = await research(
       `Étude de marché RÉELLE et récente (cite tes sources) pour ce projet : « ${p.name} » — ${p.desc}. Pays / ville : ${p.country ?? 'Algérie (Oran)'}.\n` +
-      `Cherche : 1) la demande (quels véhicules, quels clients : particuliers, utilitaires, flottes, taxis, transport ; saisons), 2) les concurrents réels et LEURS PRIX (Ouedkniss, Facebook, garages, préparateurs), 3) le matériel nécessaire et son vrai prix (PC, interface OBD, logiciel / application de lecture-copie des calculateurs, abonnements, travail à distance avec un technicien à l'étranger), 4) les risques : légaux et réglementaires (contrôle technique, normes antipollution, garantie constructeur, responsabilité en cas de casse moteur, douane / matériel), risques pour le technicien en Belgique, risques de paiement, 5) comment trouver les premiers clients vite et sans local. Réponds en français, chiffres en DA et en €.`,
+      (vehicle
+        ? `Cherche : 1) la demande (quels véhicules, quels clients : particuliers, utilitaires, flottes, taxis, transport ; saisons), 2) les concurrents réels et LEURS PRIX (Ouedkniss, Facebook, garages, préparateurs), 3) le matériel nécessaire et son vrai prix (PC, interface OBD, logiciel / application de lecture-copie des calculateurs, abonnements, travail à distance avec un technicien à l'étranger), 4) les risques : légaux et réglementaires (contrôle technique, normes antipollution, garantie constructeur, responsabilité en cas de casse moteur, douane / matériel), risques pour le technicien en Belgique, risques de paiement, 5) comment trouver les premiers clients vite et sans local.`
+        : `Cherche : 1) si une enseigne / un modèle de référence est cité, ce qu'il vend vraiment, ses prix, pourquoi il marche, et s'il existe une franchise (conditions, droits d'entrée) — sinon comment faire le même concept sous un autre nom sans copier la marque, 2) la demande sur place : clients visés, habitudes, pouvoir d'achat, quartiers porteurs, saisons et Ramadan, 3) les concurrents réels sur place et LEURS PRIX (Google Maps, Facebook, Instagram, Ouedkniss), 4) le COÛT D'OUVERTURE réel en DA avec fourchette basse / haute : local (loyer, avance de loyer exigée, pas-de-porte), travaux et aménagement, matériel, premier stock, enseigne, registre du commerce / statut, autorisations (hygiène, etc.), 5) les frais par mois (loyer, salaires, matières premières, électricité / gaz, emballages) et le prix de revient d'une vente, 6) le ticket moyen et combien de ventes par jour il faut pour couvrir les frais, 7) les risques (approvisionnement, importation d'ingrédients ou de matériel, réglementation, concurrence, gérance à distance), 8) comment trouver les premiers clients vite.`) +
+      ` Réponds en français, chiffres en DA et en €.`,
       { rounds: 6, max: 5000 }).catch(() => 'Recherche web indisponible : marché à vérifier sur le terrain.');
     const material = [
       `PROJET : ${p.name}${p.partner ? ` — associé : ${p.partner}` : ''}`, `MODÈLE DÉCRIT PAR KOUIDER : ${p.desc}`,
       ...p.notes.map(n => `NOTE : ${n}`),
       `PARTAGE DU BÉNÉFICE : Kouider ${p.myShare} %${p.partner ? ` / ${p.partner} ${100 - p.myShare} %` : ''}`,
-      '', 'CHIFFRES CALCULÉS (exacts, à reprendre tels quels, ne pas en inventer d\'autres) :', nums,
+      '', noFigures ? 'CHIFFRES : Kouider n\'a donné AUCUN prix ni coût → estime-les à partir de la recherche, toujours en fourchettes (basse / haute), en DA et en €, en disant d\'où ils viennent ; calcule le point mort (ventes par jour) et la rentabilisation à partir de ces estimations.' : 'CHIFFRES CALCULÉS (exacts, à reprendre tels quels, ne pas en inventer d\'autres) :', noFigures ? '' : nums,
       '', 'SITUATION FINANCIÈRE DE KOUIDER (à utiliser pour la partie « est-ce que je peux me le permettre », sans jamais citer d\'activité d\'appoint) :', fin, fort,
       '', 'RECHERCHE DE MARCHÉ :', market,
     ].join('\n');
     // Mode gratuit : les cerveaux gratuits saturent parfois juste après la recherche (31/10 : 503) → 3 essais espacés
-    const brief = 
-      `Étude de marché + business plan pour Kouider et ${p.partner ?? 'son associé'} : marché et demande, concurrents et prix, offre et prix conseillés, chiffres (marge par client, part de chacun, rentabilisation, scénarios 5/10/20/40 clients), matériel à acheter (liste + prix), fonctionnement pas à pas (client → mécanicien → technicien à distance → paiement), risques (légaux, techniques, paiement) et comment s'en protéger, plan des 30 premiers jours sans local, verdict franc (go / go sous conditions / pas maintenant) et ce que ça change pour ses finances.`;
+    const brief = !vehicle
+      ? `Étude de marché + business plan pour Kouider${p.partner ? ` et ${p.partner}` : ''}, qui demande : combien ça coûte d'ouvrir ça, est-ce que ce serait intéressant, est-ce qu'il y aurait des clients. Parties : le concept et le modèle de référence (ce qui le fait marcher), le marché et la demande sur place, concurrents et prix, offre et prix conseillés, COÛT D'OUVERTURE détaillé (fourchette basse / haute en DA et en €), frais par mois, marge par vente, point mort (ventes par jour), rentabilisation, scénarios prudent / réaliste / bon, faut-il un local ou commencer petit (stand, livraison, food truck), qui le gère au quotidien s'il n'est pas sur place, risques et comment s'en protéger, plan des 30 premiers jours, verdict franc (go / go sous conditions / pas maintenant) et ce que ça change pour ses finances et son départ en Algérie.`
+      : `Étude de marché + business plan pour Kouider et ${p.partner ?? 'son associé'} : marché et demande, concurrents et prix, offre et prix conseillés, chiffres (marge par client, part de chacun, rentabilisation, scénarios 5/10/20/40 clients), matériel à acheter (liste + prix), fonctionnement pas à pas (client → mécanicien → technicien à distance → paiement), risques (légaux, techniques, paiement) et comment s'en protéger, plan des 30 premiers jours sans local, verdict franc (go / go sous conditions / pas maintenant) et ce que ça change pour ses finances.`;
     for (let k = 0; ; k++) {
       try { return await writeDossier(title, brief, material); }
       catch (e) { if (k >= 3 || !/503|overload|gratuit|429|rate/i.test(String(e instanceof Error ? e.message : e))) throw e; await new Promise(r => setTimeout(r, (k + 1) * 120_000)); }
@@ -121,6 +129,18 @@ export async function projetTool(input: Record<string, unknown>): Promise<string
   const action = String(input['action'] ?? 'list');
   const l = await load();
   if (action === 'list') return l.length ? ['💼 TES PROJETS', ...l.map(p => `• ${p.name}${p.partner ? ` (avec ${p.partner})` : ''} — ${p.offers.length} offre(s), ${p.costs.length} coût(s)${p.studies.length ? `, étude du ${p.studies.at(-1)!.at.slice(8, 10)}/${p.studies.at(-1)!.at.slice(5, 7)}` : ''}`)].join('\n') : '💼 Aucun projet. Dis « nouveau projet … avec Houari bof » et décris-le.';
+  // 30/11 : « combien ça me coûterait d'ouvrir X en Algérie, c'est intéressant ? » → un seul appel : projet créé (ou repris) + étude lancée
+  if (action === 'idee') {
+    const name = String(input['name'] ?? '').trim();
+    if (!name) return '❌ Il me faut le nom de l\'idée (name) et sa description (desc).';
+    let p = l.find(x => x.name.toLowerCase() === name.toLowerCase());
+    if (!p) {
+      p = { id: uid(), name, desc: String(input['desc'] ?? name), offers: [], costs: [], myShare: num(input['share']) ?? (input['partner'] ? 50 : 100), notes: [], studies: [], created: new Date().toISOString().slice(0, 10),
+        ...(input['partner'] ? { partner: String(input['partner']) } : {}), country: String(input['country'] ?? 'Algérie (Oran)') };
+      l.push(p); await save(l);
+    } else if (input['desc']) { p.desc = String(input['desc']); if (input['country']) p.country = String(input['country']); await save(l); }
+    return etude(p);
+  }
   if (action === 'create') {
     const name = String(input['name'] ?? '').trim();
     if (!name) return '❌ Il me faut un nom (name).';
