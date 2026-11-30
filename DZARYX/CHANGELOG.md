@@ -1,3 +1,7 @@
+## 30/11/2026 (8) — Vidéo ronde : plus de « ⚠️ Je n'ai pas exécuté cette action »
+- Kouider 19h22 : vidéo ronde transférée « c'est qui celui-là qui veut collaborer avec nous ? » → réponse morte du garde anti-fantôme. Cause : tgcall joignait une image de la vidéo → consignes « photo » injectées + relance anti-fantôme désactivée quand il y a une image (orchestrator `!imageBase64`). Vidéo ronde = tour normal sans image (sa voix = la demande), via turn_with_resume.
+- Décision Kouider 30/11 : Dzaryx reste pour lui seul (pas de version vendue aux agences pour le moment) ; étude board + CFO gardée dans /root/dzaryx-agences-founder.
+
 ## 30/11/2026 (7) — Plus aucun message Telegram sans réponse
 - Kouider : « plus aucun raté ». tgcall on_message : branche finale — contact partagé, sticker, GIF, dé, sondage, fichier illisible → au cerveau avec une description ; vidéo d'un associé → réponse honnête ; tout autre type → « je n'arrive pas à lire ce type de message » (avant : silence total, comme la vidéo ronde de 18h45).
 - Audit 7 jours (23→30/11) : 49 messages, 0 réponse « saturé » / « souci technique » en production ; 8 appels « 0 audio » = appels refusés/manqués (pas une panne) ; contrôle de nuit ≈ 1 ❌/jour, surtout faux positifs du juge.
