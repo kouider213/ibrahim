@@ -562,7 +562,9 @@ export async function departDetail(force = false) {
 type Settings = { dayPieces?: number; monthEur?: number };
 const SET_KEY = 'perso:argent:settings', STOCK_KEY = 'perso:argent:stock';
 export const DEP_CATS = [
-  { id: 'courses', label: 'Courses', icon: '🛒' }, { id: 'essence', label: 'Essence', icon: '⛽' }, { id: 'maison', label: 'Maison', icon: '🏠' },
+  // 30/11 Kouider : raccourcis « j'ai pris du cash » → nourriture, courses, essence, Ibrahim, Hayati (en tête = boutons rapides)
+  { id: 'nourriture', label: 'Nourriture', icon: '🍔' }, { id: 'courses', label: 'Courses', icon: '🛒' }, { id: 'essence', label: 'Essence', icon: '⛽' },
+  { id: 'ibrahim', label: 'Ibrahim', icon: '👦' }, { id: 'hayati', label: 'Hayati', icon: '❤️' }, { id: 'maison', label: 'Maison', icon: '🏠' },
   { id: 'famille', label: 'Famille', icon: '👨‍👩‍👦' }, { id: 'voiture', label: 'Voiture', icon: '🔧' }, { id: 'sante', label: 'Santé', icon: '💊' },
   { id: 'loisirs', label: 'Sorties', icon: '🍽️' }, { id: 'autre', label: 'Autre', icon: '📌' },
 ] as const;

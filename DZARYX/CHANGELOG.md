@@ -1,3 +1,9 @@
+## 30/11/2026 (4) — « J'ai pris du cash » en un geste (app v353)
+- Kouider : « quand je prends du cash je dois pouvoir le faire directement à partir de l'app, avec des raccourcis nourriture, courses, essence, Ibrahim, Hayati ».
+- Carte « Mon argent aujourd'hui » (Aujourd'hui) : lien « 💸 J'ai pris du cash » → 5 gros raccourcis + montant + Noter (dépense payée en cash, le cash baisse, ligne au livre de caisse). L'ancien « J'ai pris dessus » devient « ➖ Pris sur les ventes ».
+- MON ARGENT : bouton « 💸 J'ai pris du cash » à côté de Dépôt/Retrait → feuille dépense en mode cash avec les 5 raccourcis en tête.
+- backend DEP_CATS : + nourriture, ibrahim, hayati.
+
 ## 30/11/2026 (3) — Pubs animées par Dzaryx + SA pub (sa musique) + choix du jour (app v352)
 - 30/11 Pubs de la semaine : « ma pub pour jeudi / demain / pour la semaine » (ou « je t'envoie mes pubs de la semaine » → pub_mine_wait plan) → chaque vidéo programmée 1 par jour au meilleur créneau (planSlot), planning affiché ; « mets-la vendredi » déplace ; les boutons proposent un jour libre (plus 2 pubs le même soir).
 - 30/11 Fix boutons : « Voir la pub » → « ❌ Il faut title et au moins 2 options » (la Conscience mettait l'outil decision avec une action inventée) → bouton sans outil = cerveau complet ; decision refuse les actions inconnues ; la Conscience ne relance plus une pub qui a déjà ses boutons 🎬.
