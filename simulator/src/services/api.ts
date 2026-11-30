@@ -83,6 +83,25 @@ export type SimActor = 'kouider' | 'houari' | 'karim';   // 29/11 : Karim, assoc
 let _actor: SimActor = 'kouider';
 export const setSimActor = (a: SimActor) => { _actor = a; };
 export const getSimActor = () => _actor;
+
+// 30/11 : associé FIK activable + renommable (Réglages › Associé). Nom et état lus sur /api/auth/me.
+type AssocInfo = { name: string; login: string; active: boolean; since: string | null };
+let _assoc: AssocInfo = (() => { try { return JSON.parse(localStorage.getItem('dz:assoc') ?? '') as AssocInfo; } catch { return { name: 'Karim', login: 'karim', active: false, since: null }; } })();
+export const getAssoc = (): AssocInfo => _assoc;
+export const getAssocName = (): string => _assoc.name || 'l’associé';
+export function setAssoc(a: AssocInfo): void {
+  _assoc = a;
+  try { localStorage.setItem('dz:assoc', JSON.stringify(a)); window.dispatchEvent(new CustomEvent('dz:assoc')); } catch { /* SSR */ }
+}
+export async function refreshAssoc(): Promise<void> {
+  const t = getDeviceToken();
+  if (!t) return;
+  try {
+    const r = await fetch(`${BACKEND_URL}/api/auth/me`, { headers: { Authorization: `Bearer ${t}` } });
+    const d = await r.json() as { associate?: AssocInfo };
+    if (d.associate) setAssoc(d.associate);
+  } catch { /* réseau */ }
+}
 export function getToken() { return getDeviceToken(); }
 
 /** Jeton refusé par le serveur (appareil déconnecté, mot de passe changé…) → l'app revient à l'écran de connexion. */

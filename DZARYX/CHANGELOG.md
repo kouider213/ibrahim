@@ -1,3 +1,10 @@
+## 30/11/2026 — Associé activable + renommable (Réglages › Associé, app v350)
+- Kouider hésite à prendre Karim comme associé : un seul bouton ACTIF / INACTIF. Actif = connexion à l'app, chiffres FIK depuis la date d'activation (choisie), 50/50 et messages d'équipe. Inactif = bloqué, déconnecté, aucun partage : tout à Kouider.
+- Le 50/50 ne vaut plus depuis une date fixe (29/11) : seulement pour les affaires créées pendant une période active (assoc:config.periods). Désactiver ne retire pas ce qui a été partagé pendant la période.
+- Nom renommable (Karim, Houari bof, autre) : l'identifiant de connexion suit le nom (« houaribof » ; jamais kouider / houari). « Autre personne » = appareils déconnectés, mot de passe effacé, conversations et messages d'équipe de l'ancien mis de côté. Associé = Houari bof → l'exclusion « houari bof » dans les notes ne s'applique plus (Houari Douba reste à Kouider seul).
+- Code : auth/associate.ts (cache assocCfg / assocName / assocSince / assocPeriodAt), auth/associate-config.ts (app_kv assoc:config, transitions), POST /api/auth/access action=config, /api/auth/me renvoie l'associé ; app : panneau Réglages › Associé, useAssoc, choix 50/50 cachés si inactif.
+- État au 30/11 : associé INACTIF (Karim, aucun appareil, aucune affaire partagée).
+
 ## 29/11/2026 (19) — Accès de Karim dans Réglages, bouclier anti-rebond, MA SEMAINE+ (app v346→v348)
 - Réglages › Accès de Karim (Kouider seulement) : bloquer / débloquer, « Partager l'app » (nouveau mot de passe montré une fois + lien ?u=karim), déconnecter ses appareils ; blocage = connexions en direct coupées ; Telegram à Kouider quand Karim se connecte ou essaie alors qu'il est bloqué.
 - Liberté : bouclier anti-rebond le lendemain d'un jour très bas (but = stable, passage avant le moment dur, +2 € cagnotte si tenu, s'adapte chaque dimanche) ; carte 🛡️ dans la page LIBERTÉ.

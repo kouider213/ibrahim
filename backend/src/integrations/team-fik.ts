@@ -11,6 +11,7 @@
  *  3. Messages entre associés : outil equipe_fik (« dis à Karim que… » / « préviens Kouider que… »).
  */
 import { kvGet, kvSet } from './app-store.js';
+import { assocName, assocActive } from '../auth/associate.js';
 
 // ── 1. Filtre privé ───────────────────────────────────────────────────────────────────────────────────────────
 /** Snus (produits et marques vendus par Kouider) — jamais visible pour Karim. */
@@ -97,10 +98,11 @@ export async function logTeamAction(who: TeamWho, name: string, input: Record<st
 
 const fmtTime = (iso: string) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Africa/Algiers', weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 const other = (w: TeamWho): TeamWho => (w === 'kouider' ? 'karim' : 'kouider');
-const label = (w: TeamWho) => (w === 'kouider' ? 'Kouider' : 'Karim');
+const label = (w: TeamWho) => (w === 'kouider' ? 'Kouider' : assocName());
 
 /** Bloc de contexte pour le cerveau de `forWho` : ce que l'autre associé a fait + ses messages non lus. */
 export async function teamContextFor(forWho: TeamWho, hours = 48): Promise<string> {
+  if (!assocActive()) return '';   // 30/11 : pas d'associé actif → pas d'équipe
   const since = Date.now() - hours * 3_600_000;
   const done = (await readLog()).filter(e => e.who === other(forWho) && Date.parse(e.at) > since).slice(-15);
   const msgs = (await readMsgs()).filter(m => m.to === forWho && !m.read);
@@ -126,7 +128,7 @@ export async function markTeamMsgsRead(who: TeamWho): Promise<void> {
 
 export const equipeFikTool = {
   name: 'equipe_fik',
-  description: "Équipe FIK Conciergerie : Kouider et son frère Karim, associés. action='message' : transmettre un message à l'autre associé (« dis à Karim que… », « préviens Kouider que… ») — il le reçoit tout de suite. action='journal' : ce que l'autre a fait sur FIK ces derniers jours (réservations, clients, messages envoyés…). Jamais rien de privé ni de snus.",
+  description: "Équipe FIK Conciergerie : Kouider et son associé (seulement s'il est activé dans Réglages › Associé). action='message' : transmettre un message à l'autre associé (« dis à mon associé que… », « préviens Kouider que… ») — il le reçoit tout de suite. action='journal' : ce que l'autre a fait sur FIK ces derniers jours (réservations, clients, messages envoyés…). Jamais rien de privé ni de snus.",
   input_schema: {
     type: 'object' as const,
     properties: {
@@ -140,6 +142,7 @@ export const equipeFikTool = {
 
 export async function equipeFik(input: Record<string, unknown>, from: TeamWho): Promise<string> {
   const to = other(from);
+  if (!assocActive()) return 'Aucun associé actif pour l\'instant : active-le dans Réglages › Associé de l\'app.';
   if (input['action'] === 'journal') {
     const days = Math.min(7, Math.max(1, Number(input['days'] ?? 2)));
     const since = Date.now() - days * 86_400_000;
@@ -154,7 +157,7 @@ export async function equipeFik(input: Record<string, unknown>, from: TeamWho): 
   await kvSet(MSG_KEY, JSON.stringify(msgs));
   if (to === 'kouider') {
     const { queueTelegramMessage } = await import('../notifications/tg-outbox.js');
-    await queueTelegramMessage(`👥 Message de Karim : ${text}`).catch(() => {});
+    await queueTelegramMessage(`👥 Message de ${assocName()} : ${text}`).catch(() => {});
   } else {
     const { emitToSession } = await import('../conversation/orchestrator.js');
     emitToSession('voice_karim', `📩 Message de Kouider : ${text}`);

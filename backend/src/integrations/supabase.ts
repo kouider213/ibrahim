@@ -1,7 +1,7 @@
 ﻿import { createClient } from '@supabase/supabase-js';
 import { env } from '../config/env.js';
 
-import { inAssociateContext, ASSOCIATE_DATED_TABLES, ASSOCIATE_BLOCKED_TABLES, ASSOCIATE_SINCE } from '../auth/associate.js';
+import { inAssociateContext, ASSOCIATE_DATED_TABLES, ASSOCIATE_BLOCKED_TABLES, assocSince } from '../auth/associate.js';
 
 const _rawSupabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY, {
   auth: { autoRefreshToken: false, persistSession: false },
@@ -50,7 +50,7 @@ function scopedFrom(table: string) {
       if ((prop === 'select' || prop === 'update' || prop === 'delete') && typeof v === 'function') {
         return (...args: unknown[]) => {
           let q = (v as (...a: unknown[]) => Filterable).apply(target, args);
-          if (col) q = q.gte(col, ASSOCIATE_SINCE);
+          if (col) q = q.gte(col, assocSince());
           if (carCol && hiddenCars.length) {
             const ids = `(${hiddenCars.join(',')})`;
             q = carCol === 'id' ? q.not('id', 'in', ids) : q.or(`${carCol}.is.null,${carCol}.not.in.${ids}`);

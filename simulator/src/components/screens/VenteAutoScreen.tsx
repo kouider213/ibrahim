@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { business, type SaleVehicle } from '../../services/api.ts';
+import { business, type SaleVehicle, getAssoc } from '../../services/api.ts';
 import { SkeletonCards } from '../ui/Premium.tsx';
 import { T, tone, PageHeader, Chips, Kpi, KpiGrid, Badge, Btn, ActionBtn, Sheet, Field, inputStyle, Empty, Screen, Card, HeadBtn, Segmented, money } from '../ui/Kit.tsx';
 import PhotoGallery from '../ui/PhotoGallery.tsx';
@@ -38,6 +38,7 @@ export default function VenteAutoScreen({ actor = 'kouider' }: { actor?: string 
   const [toast, setToast] = useState('');
   const say = (m: string) => { setToast(m); setTimeout(() => setToast(''), 3500); };
   const isKarim = actor === 'karim';
+  const hideShare = isKarim || !getAssoc().active;   // 30/11 : associé inactif → aucun choix de partage 50/50 
 
   const load = async () => {
     setLoading(true);
@@ -142,10 +143,10 @@ export default function VenteAutoScreen({ actor = 'kouider' }: { actor?: string 
         <Field label={`Prix d'achat / prix du propriétaire (${f.currency === 'EUR' ? '€' : 'DA'})`} hint={p != null && c != null ? `Bénéfice prévu : ${money(p - c, f.currency)}` : 'Privé : jamais affiché sur le site.'}>
           <input value={f.cost} onChange={e => set('cost', e.target.value)} inputMode="decimal" style={inputStyle} />
         </Field>
-        {!isKarim && (
+        {!hideShare && (
           <button onClick={() => set('solo', !f.solo)} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', marginBottom: 14, background: tone(f.solo ? T.warn : T.ok, 0.1), border: `1px solid ${tone(f.solo ? T.warn : T.ok, 0.35)}`, borderRadius: 14, padding: '11px 12px', color: T.text, fontFamily: T.font, fontSize: 14, textAlign: 'left', cursor: 'pointer' }}>
             <span style={{ fontSize: 20 }}>{f.solo ? '👤' : '🤝'}</span>
-            <span>{f.solo ? <><b>Rien que pour moi</b> : pas de partage avec Karim</> : <><b>Partagé</b> : bénéfice 50/50 avec Karim</>}<br /><span style={{ fontSize: 12, color: T.muted }}>Touche pour changer</span></span>
+            <span>{f.solo ? <><b>Rien que pour moi</b> : pas de partage avec {getAssoc().name}</> : <><b>Partagé</b> : bénéfice 50/50 avec {getAssoc().name}</>}<br /><span style={{ fontSize: 12, color: T.muted }}>Touche pour changer</span></span>
           </button>
         )}
         <Field label="Ville"><input value={f.city} onChange={e => set('city', e.target.value)} style={inputStyle} /></Field>
@@ -199,7 +200,7 @@ export default function VenteAutoScreen({ actor = 'kouider' }: { actor?: string 
                 <div onClick={() => setGallery({ id: v.id, name: vName(v) })} style={{ height: 150, position: 'relative', cursor: 'pointer', background: v.image_url ? `url(${v.image_url}) center 55%/cover` : `linear-gradient(135deg, ${tone(st.col, 0.18)}, transparent)`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 44 }}>
                   {!v.image_url && '🚗'}
                   <div style={{ position: 'absolute', top: 10, left: 10, display: 'flex', gap: 6 }}><Badge color={st.col} solid>{st.label}</Badge>{v.featured && <Badge color={T.warn} solid>⭐ En avant</Badge>}</div>
-                  {!isKarim && v.solo && <div style={{ position: 'absolute', top: 10, right: 10 }}><Badge color={T.warn} solid>👤 À toi seul</Badge></div>}
+                  {!hideShare && v.solo && <div style={{ position: 'absolute', top: 10, right: 10 }}><Badge color={T.warn} solid>👤 À toi seul</Badge></div>}
                 </div>
                 <div style={{ padding: 14 }}>
                   <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
@@ -241,8 +242,8 @@ export default function VenteAutoScreen({ actor = 'kouider' }: { actor?: string 
           <Field label="Bénéfice en €" hint={sold.v.currency !== 'EUR' ? 'Prix en dinars : écris le bénéfice converti en euros (taux du square).' : 'Vide = rien n\'est noté dans l\'argent.'}>
             <input value={sold.profit} onChange={e => setSold(s => s && { ...s, profit: e.target.value })} inputMode="decimal" style={inputStyle} />
           </Field>
-          {!isKarim && (
-            <div style={{ marginBottom: 8 }}><Segmented<'fik' | 'solo'> value={sold.solo ? 'solo' : 'fik'} onChange={x => setSold(s => s && { ...s, solo: x === 'solo' })} items={[{ id: 'fik', label: '🤝 50/50 Karim' }, { id: 'solo', label: '👤 Rien que pour moi' }]} /></div>
+          {!hideShare && (
+            <div style={{ marginBottom: 8 }}><Segmented<'fik' | 'solo'> value={sold.solo ? 'solo' : 'fik'} onChange={x => setSold(s => s && { ...s, solo: x === 'solo' })} items={[{ id: 'fik', label: `🤝 50/50 ${getAssoc().name}` }, { id: 'solo', label: '👤 Rien que pour moi' }]} /></div>
           )}
         </Sheet>
       )}
@@ -257,8 +258,8 @@ export default function VenteAutoScreen({ actor = 'kouider' }: { actor?: string 
               <Field label="Payé par le client (€)"><input value={direct.client} onChange={e => setDirect(d => d && { ...d, client: e.target.value })} inputMode="decimal" style={inputStyle} /></Field>
               <Field label="Prix d'achat (€)"><input value={direct.cost} onChange={e => setDirect(d => d && { ...d, cost: e.target.value })} inputMode="decimal" style={inputStyle} /></Field>
             </div>
-            {profit != null && <div style={{ fontSize: 15, fontWeight: 700, color: profit > 0 ? T.ok : T.bad, marginBottom: 12 }}>Bénéfice : {money(profit)}{!isKarim && !direct.solo && profit > 0 ? ` → ${money(profit / 2)} chacun avec Karim` : ''}{isKarim && profit > 0 ? ` → ${money(profit / 2)} pour toi, ${money(profit / 2)} pour Kouider` : ''}</div>}
-            {!isKarim && <Segmented<'fik' | 'solo'> value={direct.solo ? 'solo' : 'fik'} onChange={x => setDirect(d => d && { ...d, solo: x === 'solo' })} items={[{ id: 'fik', label: '🤝 50/50 avec Karim' }, { id: 'solo', label: '👤 Rien que pour moi' }]} />}
+            {profit != null && <div style={{ fontSize: 15, fontWeight: 700, color: profit > 0 ? T.ok : T.bad, marginBottom: 12 }}>Bénéfice : {money(profit)}{!hideShare && !direct.solo && profit > 0 ? ` → ${money(profit / 2)} chacun avec ${getAssoc().name}` : ''}{isKarim && profit > 0 ? ` → ${money(profit / 2)} pour toi, ${money(profit / 2)} pour Kouider` : ''}</div>}
+            {!hideShare && <Segmented<'fik' | 'solo'> value={direct.solo ? 'solo' : 'fik'} onChange={x => setDirect(d => d && { ...d, solo: x === 'solo' })} items={[{ id: 'fik', label: `🤝 50/50 avec ${getAssoc().name}` }, { id: 'solo', label: '👤 Rien que pour moi' }]} />}
           </Sheet>
         );
       })()}

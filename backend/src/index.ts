@@ -13,7 +13,8 @@ import { ensureAppStoreTables } from './integrations/app-store.js';
 import { ensureExpenseColumns } from './integrations/expenses.js';
 import { SOCKET_EVENTS } from './config/constants.js';
 import { validateToken, identifyMobileActor, extractBearerToken } from './auth/tokens.js';
-import { ASSOCIATE_ID, associateRouteAllowed, runAsAssociate, isAssociateSession } from './auth/associate.js';
+import { ASSOCIATE_ID, associateRouteAllowed, runAsAssociate, isAssociateSession, assocActive } from './auth/associate.js';
+import { assocConfigReady } from './auth/associate-config.js';   // 30/11 : réglage associé (actif / nom) chargé au démarrage
 import type { Namespace } from 'socket.io';
 
 // Middleware
@@ -170,12 +171,16 @@ app.use((req, res, next) => {
   const tok = extractBearerToken(req);
   const who = tok ? identifyMobileActor(tok) : null;
   if (who?.id !== ASSOCIATE_ID) { next(); return; }
-  if (!associateRouteAllowed(req.originalUrl || req.url)) {
+  // 30/11 : associé désactivé (Réglages › Associé) → plus rien, même avec un jeton encore valide
+  void assocConfigReady.then(() => {
+    if (!assocActive()) { res.status(401).json({ error: 'Accès suspendu : vois avec Kouider.' }); return; }
+    if (!associateRouteAllowed(req.originalUrl || req.url)) {
     res.status(403).json({ error: 'Réservé à Kouider', scope: 'associate' });
     return;
   }
   // 29/11 (7) : liste des voitures cachées chargée avant toute requête de Karim
   void import('./integrations/supabase.js').then(m => m.associateFilterReady()).catch(() => {}).finally(() => runAsAssociate(() => next()));
+  });
 });
 
 // ── Health check (avec statut APIs) ─────────────────────────────────────

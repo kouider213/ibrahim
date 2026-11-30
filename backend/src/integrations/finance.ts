@@ -1,4 +1,5 @@
 import { splitApplies, splitMargin, viewerShare, carOwners } from './fik-split.js';
+import { assocName } from '../auth/associate.js';
 import { supabase } from './supabase.js';
 import { VEHICLE_PRICING } from '../config/pricing.js';
 
@@ -391,7 +392,7 @@ export function formatFinancialReport(report: FinancialReport): string {
     `💰 CA BRUT (prix réels clients):   ${report.grossCA}€`,
     `🏢 Part des propriétaires (prix proprio × jours): ${report.ownerTotal}€${report.ownersBreakdown.length ? ` — ${report.ownersBreakdown.map(o => `${o.name} ${o.total}€`).join(', ')}` : ''}`,
     ...(report.karimShare > 0
-      ? [`🤝 MARGE FIK (avant partage):       ${report.fikMargin}€`, `👤 Part Karim (50 % depuis le 29/11): ${report.karimShare}€`]
+      ? [`🤝 MARGE FIK (avant partage):       ${report.fikMargin}€`, `👤 Part ${assocName()} (50 % pendant qu'il est associé): ${report.karimShare}€`]
       : []),
     `✅ BÉNÉFICE KOUIDER NET:            ${report.kouiderProfit}€`,
     ``,
@@ -425,7 +426,7 @@ export function formatFinancialReport(report: FinancialReport): string {
     const profitTag = b.rented_by === 'Houari'
       ? 'Houari 100%'
       : b.kouider_profit != null
-        ? (b.split ? `marge ${b.fik_margin}€ → K+${b.kouider_profit}€ / Karim+${b.karim_share}€` : `K+${b.kouider_profit}€`)
+        ? (b.split ? `marge ${b.fik_margin}€ → K+${b.kouider_profit}€ / ${assocName()}+${b.karim_share}€` : `K+${b.kouider_profit}€`)
         : '❓profit inconnu (owner_ppd manquant)';
     const clientPpd = b.client_price_per_day != null ? `${b.client_price_per_day}€/j` : '❓';
     const ownerPpd  = b.owner_price_per_day  != null ? `${b.owner_price_per_day}€/j`  : '❓';

@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, type CSSProperties, type ReactNode } from 
 import PhotoGallery from '../ui/PhotoGallery.tsx';
 import { Hero, StatCard } from '../ui/Premium.tsx';
 import { Segmented, btnStyle } from '../ui/Kit.tsx';
-import { business, getOrCreateSessionId, type SiteProperty } from '../../services/api.ts';
+import { business, getOrCreateSessionId, type SiteProperty, getAssoc } from '../../services/api.ts';
 import { InspectionModal } from './FleetScreen.tsx';
 import { Ico, Label } from '../ui/Icon.tsx';
 
@@ -42,7 +42,7 @@ const HOWTO = [
   '➕ Appuie sur + pour publier un bien (location ou vente) directement sur le site.',
   '🖼️ Ajoute plusieurs photos — la 1ʳᵉ est la photo principale.',
   '📍 Tape l\'adresse → choisis la suggestion exacte → une carte s\'affiche sur l\'annonce.',
-  '✅ « Loué / Vendu » note le bénéfice (prix client − prix proprio) dans ton argent, partagé 50/50 avec Karim si tu le choisis. ✏️ Modifier change tout, 💬 Partager l\'envoie sur WhatsApp.',
+  '✅ « Loué / Vendu » note le bénéfice (prix client − prix proprio) dans ton argent, partagé 50/50 avec ton associé (s’il est actif) si tu le choisis. ✏️ Modifier change tout, 💬 Partager l\'envoie sur WhatsApp.',
 ];
 
 interface AddForm {
@@ -80,6 +80,7 @@ const statusKey = (p: SiteProperty) => (p.status || 'disponible').toLowerCase();
 
 export default function ImmoProScreen({ actor = 'kouider' }: { actor?: string }) {
   const isKarim = actor === 'karim';
+  const hideShare = isKarim || !getAssoc().active;   // 30/11 : associé inactif → aucun choix de partage 50/50 
   const [editId, setEditId] = useState<string | null>(null);
   const [q, setQ] = useState('');
   const [deal, setDeal] = useState<{ p: SiteProperty; client: string; owner: string; solo: boolean } | null>(null);
@@ -238,7 +239,7 @@ export default function ImmoProScreen({ actor = 'kouider' }: { actor?: string })
                   <div style={{ fontSize: 15, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{propTitle(p)}</div>
                   <div style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>{loc || '—'}{p.rooms ? ` · ${p.rooms} pièces` : ''}</div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 7 }}>
-                    {!isKarim && p.solo && <span style={{ fontSize: 12, color: '#b86e00', fontWeight: 700 }}>👤 À toi seul</span>}
+                    {!hideShare && p.solo && <span style={{ fontSize: 12, color: '#b86e00', fontWeight: 700 }}>👤 À toi seul</span>}
                     <span style={{ fontSize: 15, fontWeight: 800, color: C.goldSoft }}>{p.price != null ? `${Number(p.price).toLocaleString('fr-FR')} ${cur}` : '—'}<span style={{ fontSize: 13.5, color: C.muted, fontWeight: 500 }}>{isVente ? '' : p.price_type === 'jour' ? '/jour' : '/mois'}</span></span>
                   </div>
                 </div>
@@ -317,9 +318,9 @@ export default function ImmoProScreen({ actor = 'kouider' }: { actor?: string })
             </Field>
 
             <Field label="Prix du propriétaire ou prix d'achat (privé, jamais sur le site)"><input type="number" value={form.cost} onChange={e => setForm(s => ({ ...s, cost: e.target.value }))} placeholder="ce que tu paies au proprio" style={inp} /></Field>
-            {!isKarim && (
+            {!hideShare && (
               <button onClick={() => setForm(s => ({ ...s, solo: !s.solo }))} style={{ width: '100%', marginBottom: 10, padding: '11px 12px', borderRadius: 12, border: `1px solid ${C.border}`, background: C.surface2, color: C.text, fontFamily: C.font, fontSize: 13.5, textAlign: 'left', cursor: 'pointer' }}>
-                {form.solo ? '👤 Rien que pour moi : pas de partage avec Karim' : '🤝 Partagé : bénéfice 50/50 avec Karim'} <span style={{ color: C.muted, fontSize: 12 }}>(toucher pour changer)</span>
+                {form.solo ? `👤 Rien que pour moi : pas de partage avec ${getAssoc().name}` : `🤝 Partagé : bénéfice 50/50 avec ${getAssoc().name}`} <span style={{ color: C.muted, fontSize: 12 }}>(toucher pour changer)</span>
               </button>
             )}
             <Field label="Description"><textarea value={form.description} onChange={e => setForm(s => ({ ...s, description: e.target.value }))} placeholder="Détails du bien…" rows={3} style={{ ...inp, resize: 'vertical' }} /></Field>
@@ -358,8 +359,8 @@ export default function ImmoProScreen({ actor = 'kouider' }: { actor?: string })
               <Field label="Prix payé par le client (€)" flex><input type="number" value={deal.client} onChange={e => setDeal(d => d && { ...d, client: e.target.value })} style={inp} /></Field>
               <Field label="Prix proprio (€)" flex><input type="number" value={deal.owner} onChange={e => setDeal(d => d && { ...d, owner: e.target.value })} style={inp} /></Field>
             </div>
-            {nOrNull(deal.client) != null && <div style={{ fontSize: 14, fontWeight: 700, color: C.green, margin: '4px 0 10px' }}>Bénéfice : {Math.round(((nOrNull(deal.client) ?? 0) - (nOrNull(deal.owner) ?? 0)) * 100) / 100} €{!deal.solo && !isKarim ? ' (moitié pour Karim)' : ''}</div>}
-            {!isKarim && <div style={{ marginBottom: 12 }}><Segmented<'fik' | 'solo'> value={deal.solo ? 'solo' : 'fik'} onChange={x => setDeal(d => d && { ...d, solo: x === 'solo' })} items={[{ id: 'fik', label: '🤝 50/50 Karim' }, { id: 'solo', label: '👤 Rien que pour moi' }]} /></div>}
+            {nOrNull(deal.client) != null && <div style={{ fontSize: 14, fontWeight: 700, color: C.green, margin: '4px 0 10px' }}>Bénéfice : {Math.round(((nOrNull(deal.client) ?? 0) - (nOrNull(deal.owner) ?? 0)) * 100) / 100} €{!deal.solo && !hideShare ? ` (moitié pour ${getAssoc().name})` : ''}</div>}
+            {!hideShare && <div style={{ marginBottom: 12 }}><Segmented<'fik' | 'solo'> value={deal.solo ? 'solo' : 'fik'} onChange={x => setDeal(d => d && { ...d, solo: x === 'solo' })} items={[{ id: 'fik', label: `🤝 50/50 ${getAssoc().name}` }, { id: 'solo', label: '👤 Rien que pour moi' }]} /></div>}
             <button onClick={() => void confirmDeal()} disabled={busy === 'deal'} style={{ width: '100%', padding: 13, borderRadius: 13, border: 'none', background: `linear-gradient(135deg, ${C.gold}, ${C.goldSoft})`, color: '#fff', fontFamily: C.font, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>{busy === 'deal' ? '…' : 'Confirmer'}</button>
           </div>
         </div>

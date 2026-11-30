@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { openClient } from '../ClientSheet.tsx';
-import { business, apiFetch, type TodayItem, type Booking, type ProfitLedger } from '../../services/api.ts';
+import { business, apiFetch, type TodayItem, type Booking, type ProfitLedger, getAssoc } from '../../services/api.ts';
 import { SkeletonCards } from '../ui/Premium.tsx';
 import { MonArgentMini } from './MonArgentMini.tsx';
 import type { MonArgent } from './MonArgentScreen.tsx';
@@ -156,7 +156,7 @@ export default function CommandCenterScreen({ actor = 'kouider' }: { actor?: str
 
   return (
     <Screen header={
-      <PageHeader eyebrow={longDate()} title={`${hello()} ${isK ? 'Karim' : 'Kouider'}`}
+      <PageHeader eyebrow={longDate()} title={`${hello()} ${isK ? getAssoc().name : 'Kouider'}`}
         subtitle={loading && !d ? 'Je prépare ta journée…' : summary}
         right={<HeadBtn icon="↻" label="Actualiser" onClick={() => void load()} busy={loading} />} />
     }>

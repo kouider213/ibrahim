@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { T, PageHeader, glass, tone, Toggle, inputStyle, btnStyle, Sheet } from '../ui/Kit.tsx';
 import { getThemeMode, setThemeMode, type ThemeMode } from '../../services/theme.ts';
-import { business, setSimActor, getSimActor, registerWebPush, notifStatus, changePassword, apiFetch } from '../../services/api.ts';
+import { business, setSimActor, getSimActor, registerWebPush, notifStatus, changePassword, apiFetch, setAssoc } from '../../services/api.ts';
+import { useAssoc } from '../useAssoc.ts';
 import CapacitesScreen from './CapacitesScreen.tsx';
 import { Icon } from '../ui/Icon.tsx';
 
@@ -32,6 +33,7 @@ const ACTORS = [
 
 export default function SettingsScreen() {
   const [actor, setActorLocal] = useState<'kouider' | 'houari' | 'karim'>(getSimActor());
+  const assoc = useAssoc();   // 30/11 : nom de l'associé
   const [health, setHealth]    = useState<{ status: string; uptime?: number } | null>(null);
   const [nexus, setNexus]      = useState<NexusInfo | null>(null);
   const [jobs, setJobs]        = useState<Job[]>([]);
@@ -156,9 +158,9 @@ export default function SettingsScreen() {
         {/* Carte profil */}
         <div style={{ ...glass(T.accent2), borderRadius: 24, padding: 16, display: 'flex', alignItems: 'center', gap: 14, position: 'relative', overflow: 'hidden' }}>
           <div style={{ position: 'absolute', right: -50, top: -60, width: 170, height: 170, borderRadius: '50%', background: T.grad, opacity: 0.2, filter: 'blur(28px)' }} />
-          <div style={{ width: 58, height: 58, borderRadius: 20, background: T.grad, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontFamily: T.display, fontSize: 24, fontWeight: 700, letterSpacing: '-0.04em', flexShrink: 0, boxShadow: '0 10px 30px -10px rgba(139,92,246,0.7)' }}>{actor === 'houari' ? 'H' : actor === 'karim' ? 'Ka' : 'K'}</div>
+          <div style={{ width: 58, height: 58, borderRadius: 20, background: T.grad, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontFamily: T.display, fontSize: 24, fontWeight: 700, letterSpacing: '-0.04em', flexShrink: 0, boxShadow: '0 10px 30px -10px rgba(139,92,246,0.7)' }}>{actor === 'houari' ? 'H' : actor === 'karim' ? assoc.name.slice(0, 2) : 'K'}</div>
           <div style={{ flex: 1, minWidth: 0, position: 'relative' }}>
-            <div style={{ fontFamily: T.display, fontSize: 20, fontWeight: 650, letterSpacing: '-0.03em' }}>{actor === 'houari' ? 'Houari' : actor === 'karim' ? 'Karim' : 'Kouider'}</div>
+            <div style={{ fontFamily: T.display, fontSize: 20, fontWeight: 650, letterSpacing: '-0.03em' }}>{actor === 'houari' ? 'Houari' : actor === 'karim' ? assoc.name : 'Kouider'}</div>
             <div style={{ fontSize: 13, color: T.muted, marginTop: 2 }}>{actor === 'kouider' ? 'Gérant' : 'Associé'} · FIK Conciergerie</div>
             <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
               <Pill ok={apiOk} label={health ? (apiOk ? 'Dzaryx en ligne' : 'Serveur injoignable') : 'Vérification…'} />
@@ -171,10 +173,10 @@ export default function SettingsScreen() {
         {actor !== 'karim' && <NotifPrefs />}
 
         <Group title="Aide">
-          <Item icon="bulb" hue="#8b5cf6" title={actor === 'karim' ? 'Revoir la visite guidée' : 'Visite guidée (celle de Karim)'} sub="Chaque bouton de l'app expliqué, étape par étape" onClick={() => window.dispatchEvent(new Event('dz:tour'))} />
+          <Item icon="bulb" hue="#8b5cf6" title={actor === 'karim' ? 'Revoir la visite guidée' : `Visite guidée (celle de ${assoc.name})`} sub="Chaque bouton de l'app expliqué, étape par étape" onClick={() => window.dispatchEvent(new Event('dz:tour'))} />
         </Group>
 
-        {actor === 'kouider' && <KarimAccess />}
+        {actor === 'kouider' && <AssociateAccess />}
 
         <Group title="Compte & sécurité">
           <SecurityPanel open={openSec === 'sec'} onToggle={() => toggleSec('sec')} devOpen={openSec === 'dev'} onDevToggle={() => toggleSec('dev')} />
@@ -375,7 +377,7 @@ function SecurityPanel({ open, onToggle, devOpen, onDevToggle }: { open: boolean
       )}
       {getSimActor() !== 'karim' && <Item icon="smartphone" hue="#3d6bff" title="Appareils connectés" sub={devices.length ? `${devices.length} au total · ${active} actif${active > 1 ? 's' : ''} cette semaine` : 'Chargement…'} onClick={onDevToggle} right={<Chev open={devOpen} />} />}
       {devOpen && sorted.map(d => (
-        <Item key={d.id} title={<span style={{ fontSize: 14 }}>{d.actor === 'houari' ? 'Houari' : d.actor === 'karim' ? 'Karim' : 'Kouider'} · {d.label.replace(/\s*—\s*\d{2}\/\d{2}\/\d{4}$/, '')}</span>}
+        <Item key={d.id} title={<span style={{ fontSize: 14 }}>{d.actor === 'houari' ? 'Houari' : d.actor === 'karim' ? getAssocLabel() : 'Kouider'} · {d.label.replace(/\s*—\s*\d{2}\/\d{2}\/\d{4}$/, '')}</span>}
           sub={`Vu ${ago(d.last)} · ajouté le ${new Date(d.created).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}`}
           right={d.last && Date.now() - new Date(d.last).getTime() < 3600000 ? <Pill ok label="Actif" /> : undefined} />
       ))}
@@ -383,15 +385,20 @@ function SecurityPanel({ open, onToggle, devOpen, onDevToggle }: { open: boolean
   );
 }
 
-// ── 29/11 : Réglages › Accès de Karim — partager l'app, donner l'accès, bloquer ──
-type KarimState = { appUrl: string; user: string; blocked: boolean; hasPassword: boolean; devices: Array<{ id: string; label: string; created: string; last: string | null }>; password?: string; loggedOut?: number };
+// ── 29/11 → 30/11 : Réglages › Associé — un bouton actif / inactif, son nom, partager l'app ──
+// Kouider : « quand je l'active tout est actif pour lui, sinon non ; je dois pouvoir changer de nom ».
+type Period = { name: string; from: string; to: string | null };
+type AssocState = { appUrl: string; user: string; name: string; lien: string; active: boolean; since: string | null; periods: Period[]; blocked: boolean; hasPassword: boolean; devices: Array<{ id: string; label: string; created: string; last: string | null }>; password?: string; loggedOut?: number; notes?: string[] };
+const getAssocLabel = () => { try { return (JSON.parse(localStorage.getItem('dz:assoc') ?? '{}') as { name?: string }).name || 'Associé'; } catch { return 'Associé'; } };
+const frDate = (d: string) => d.split('-').reverse().join('/');
+const todayIso = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Algiers' });
 
-function shareText(st: KarimState, password?: string): string {
+function shareText(st: AssocState, password?: string): string {
   return [
-    'Salut Karim, voici l’app FIK (Dzaryx) 👇',
-    `${st.appUrl}?u=karim`,
+    `Salut ${st.name}, voici l’app FIK (Dzaryx) 👇`,
+    `${st.appUrl}?u=${st.user}`,
     '',
-    'Identifiant : karim',
+    `Identifiant : ${st.user}`,
     password ? `Mot de passe : ${password}` : 'Mot de passe : celui que je t’ai donné',
     '',
     'Sur iPhone : ouvre le lien dans Safari → bouton Partager → « Sur l’écran d’accueil ». Une visite guidée te montre tout au premier lancement.',
@@ -408,76 +415,121 @@ async function shareOut(text: string): Promise<'shared' | 'copied' | 'wa'> {
   catch { window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank'); return 'wa'; }
 }
 
-function KarimAccess() {
-  const [st, setSt] = useState<KarimState | null>(null);
+function AssociateAccess() {
+  const [st, setSt] = useState<AssocState | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pw, setPw] = useState<string | null>(null);   // nouveau mot de passe, affiché une seule fois
   const [open, setOpen] = useState(false);
+  const [edit, setEdit] = useState<{ name: string; lien: string } | null>(null);
+  const [since, setSince] = useState(todayIso());
+  const [askOn, setAskOn] = useState(false);
 
-  useEffect(() => { apiFetch<KarimState>('/api/auth/access').then(setSt).catch(() => setMsg({ ok: false, text: 'Impossible de lire l’accès de Karim.' })); }, []);
+  const keep = (r: AssocState) => { setSt(r); setAssoc({ name: r.name, login: r.user, active: r.active, since: r.since }); };
+  useEffect(() => { apiFetch<AssocState>('/api/auth/access').then(keep).catch(() => setMsg({ ok: false, text: 'Impossible de lire le réglage de l’associé.' })); }, []);
 
-  const act = async (action: 'block' | 'unblock' | 'new_password' | 'logout'): Promise<KarimState | null> => {
-    setBusy(action); setMsg(null);
+  const post = async (busyKey: string, body: Record<string, unknown>): Promise<AssocState | null> => {
+    setBusy(busyKey); setMsg(null);
     try {
-      const r = await apiFetch<KarimState>('/api/auth/access', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action }) });
-      setSt(r); return r;
+      const r = await apiFetch<AssocState>('/api/auth/access', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      keep(r);
+      if (r.notes?.length) setMsg({ ok: true, text: r.notes.join(' ') });
+      return r;
     } catch { setMsg({ ok: false, text: 'Échec, réessaie.' }); return null; }
     finally { setBusy(null); }
   };
 
   const toggle = async () => {
     if (!st) return;
-    if (!st.blocked) {
-      if (!window.confirm('Bloquer l’accès de Karim ? Il est déconnecté tout de suite de tous ses appareils et ne peut plus se connecter tant que tu ne le débloques pas.')) return;
-      const r = await act('block');
-      if (r) setMsg({ ok: true, text: `Karim est bloqué${r.loggedOut ? ` · ${r.loggedOut} appareil(s) déconnecté(s)` : ''}.` });
-    } else {
-      const r = await act('unblock');
-      if (r) setMsg({ ok: true, text: r.hasPassword ? 'Accès rendu : Karim peut se reconnecter avec son mot de passe.' : 'Accès rendu. Crée-lui un mot de passe pour qu’il puisse se connecter.' });
+    if (st.active) {
+      if (!window.confirm(`Désactiver ${st.name} comme associé ?\n\n• il est déconnecté tout de suite et ne peut plus se connecter\n• plus de 50/50 sur les nouvelles affaires (ce qui a été fait pendant qu’il était associé reste partagé)\n• plus de messages d’équipe`)) return;
+      await post('toggle', { action: 'config', active: false });
+    } else setAskOn(true);
+  };
+  const activate = async () => {
+    setAskOn(false);
+    await post('toggle', { action: 'config', active: true, since });
+  };
+
+  const saveName = async () => {
+    if (!st || !edit) return;
+    const name = edit.name.trim();
+    if (!name) return;
+    let newPerson = false;
+    if (name !== st.name) {
+      newPerson = window.confirm(`« ${name} », c’est une AUTRE personne que ${st.name} ?\n\nOK = autre personne : ${st.name} est déconnecté, son mot de passe effacé, et ${name} ne verra rien des échanges de ${st.name}.\nAnnuler = juste corriger l’orthographe du nom.`);
     }
+    const r = await post('name', { action: 'config', name, lien: edit.lien, newPerson });
+    if (r) setEdit(null);
   };
 
   const shareWithPassword = async () => {
-    if (st?.hasPassword && !window.confirm('Créer un nouveau mot de passe pour Karim ? L’ancien ne marchera plus et ses appareils seront déconnectés.')) return;
-    const r = await act('new_password');
+    if (!st) return;
+    if (!st.active && !window.confirm(`${st.name} n’est pas encore associé. Partager l’app l’active comme associé à partir d’aujourd’hui (accès + 50/50). Continuer ?`)) return;
+    if (st.hasPassword && !window.confirm(`Créer un nouveau mot de passe pour ${st.name} ? L’ancien ne marchera plus et ses appareils seront déconnectés.`)) return;
+    const r = await post('new_password', { action: 'new_password' });
     if (!r?.password) return;
     setPw(r.password);
     const how = await shareOut(shareText(r, r.password));
-    setMsg({ ok: true, text: how === 'copied' ? 'Message copié : colle-le à Karim sur WhatsApp.' : 'Accès donné : envoie le message à Karim.' });
+    setMsg({ ok: true, text: how === 'copied' ? `Message copié : colle-le à ${r.name} sur WhatsApp.` : `Accès donné : envoie le message à ${r.name}.` });
   };
 
   const shareLink = async () => {
     if (!st) return;
     const how = await shareOut(shareText(st));
-    if (how === 'copied') setMsg({ ok: true, text: 'Lien copié : colle-le à Karim.' });
+    if (how === 'copied') setMsg({ ok: true, text: `Lien copié : colle-le à ${st.name}.` });
   };
 
   const last = st?.devices.map(d => d.last ?? d.created).sort().pop();
   const seen = last ? new Date(last).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : null;
-  const status = !st ? 'Chargement…' : st.blocked ? 'Bloqué : il ne peut pas se connecter'
-    : !st.hasPassword ? 'Pas encore de mot de passe'
-    : st.devices.length ? `Accès actif · ${st.devices.length} appareil${st.devices.length > 1 ? 's' : ''} · vu le ${seen}` : 'Accès actif · pas encore connecté';
+  const status = !st ? 'Chargement…'
+    : !st.active ? 'Inactif : pas d’accès, pas de 50/50, tout est à toi'
+    : `Associé depuis le ${frDate(st.since ?? todayIso())} · ${!st.hasPassword ? 'pas encore de mot de passe' : st.devices.length ? `${st.devices.length} appareil${st.devices.length > 1 ? 's' : ''} · vu le ${seen}` : 'pas encore connecté'}`;
+  const past = (st?.periods ?? []).filter(p => p.to);
 
   return (
-    <Group title="Accès de Karim" foot="Karim ne voit que FIK (jamais le snus, ta santé, ton argent ni ta vie privée). Le mot de passe n’est montré qu’une fois, au moment où tu le crées.">
-      <Item icon="users" hue={st?.blocked ? '#ef4444' : '#12b76a'} title="Karim · associé" sub={status}
-        right={st ? <Toggle on={!st.blocked} onChange={() => void toggle()} colorOn={T.ok} colorOff="#ef4444" /> : <Spin />} />
-      <Item icon="share" hue="#3d6bff" title="Partager l’app à Karim" sub="Lien + identifiant + nouveau mot de passe, par WhatsApp ou SMS"
-        onClick={busy ? undefined : () => void shareWithPassword()} right={busy === 'new_password' ? <Spin /> : undefined} />
-      {pw && (
+    <Group title="Associé" foot={st?.active
+      ? `Actif : ${st.name} se connecte, voit FIK depuis le ${frDate(st.since ?? todayIso())}, et le bénéfice des affaires créées pendant qu’il est associé est partagé 50/50. Jamais le snus, ta santé, ton argent ni ta vie privée.`
+      : 'Inactif : personne d’autre que toi. Active-le quand tu es décidé : accès à l’app, 50/50 et messages d’équipe s’allument ensemble.'}>
+      <Item icon="users" hue={st?.active ? '#12b76a' : '#94a3b8'} title={st ? `${st.name} · associé` : 'Associé'} sub={status}
+        right={st ? (busy === 'toggle' ? <Spin /> : <Toggle on={st.active} onChange={() => void toggle()} colorOn={T.ok} colorOff="#94a3b8" />) : <Spin />} />
+      {askOn && st && (
         <div style={{ padding: '10px 14px 14px', display: 'flex', flexDirection: 'column', gap: 8, borderTop: '1px solid var(--dz-line)' }}>
-          <div style={{ fontSize: 13, color: T.muted }}>Identifiant <b style={{ color: T.text }}>karim</b> · mot de passe :</div>
+          <div style={{ fontSize: 14 }}>Activer <b>{st.name}</b> comme associé : accès à l’app, 50/50 et messages d’équipe. À partir du :</div>
+          <input type="date" value={since} onChange={e => setSince(e.target.value)} style={inputStyle} />
+          <div style={{ fontSize: 12, color: T.muted }}>Il verra les chiffres FIK et partagera le bénéfice seulement à partir de ce jour.</div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button onClick={() => setAskOn(false)} style={{ ...btnStyle('ghost'), flex: 1, minHeight: 46 }}>Annuler</button>
+            <button onClick={() => void activate()} style={{ ...btnStyle('primary'), flex: 2, minHeight: 46 }}>Activer {st.name}</button>
+          </div>
+        </div>
+      )}
+      <Item icon="edit" hue="#0ea5e9" title="Nom de l’associé" sub={st ? `${st.name}${st.lien ? ` (${st.lien})` : ''} · identifiant « ${st.user} »` : '…'}
+        onClick={st ? () => setEdit(e => e ? null : { name: st.name, lien: st.lien }) : undefined} right={busy === 'name' ? <Spin /> : <Chev open={!!edit} />} />
+      {edit && (
+        <div style={{ padding: '10px 14px 14px', display: 'flex', flexDirection: 'column', gap: 8, borderTop: '1px solid var(--dz-line)' }}>
+          <input value={edit.name} onChange={e => setEdit({ ...edit, name: e.target.value })} placeholder="Ex. Karim, Houari bof…" style={inputStyle} />
+          <input value={edit.lien} onChange={e => setEdit({ ...edit, lien: e.target.value })} placeholder="Lien avec toi (facultatif) : son frère, son beau-frère…" style={inputStyle} />
+          <div style={{ fontSize: 12, color: T.muted }}>L’identifiant de connexion suit le nom (sans espace ni accent).</div>
+          <button onClick={() => void saveName()} style={{ ...btnStyle('primary'), width: '100%', minHeight: 46 }}>Enregistrer</button>
+        </div>
+      )}
+      <Item icon="share" hue="#3d6bff" title={st ? `Partager l’app à ${st.name}` : 'Partager l’app'} sub="Lien + identifiant + nouveau mot de passe, par WhatsApp ou SMS"
+        onClick={busy ? undefined : () => void shareWithPassword()} right={busy === 'new_password' ? <Spin /> : undefined} />
+      {pw && st && (
+        <div style={{ padding: '10px 14px 14px', display: 'flex', flexDirection: 'column', gap: 8, borderTop: '1px solid var(--dz-line)' }}>
+          <div style={{ fontSize: 13, color: T.muted }}>Identifiant <b style={{ color: T.text }}>{st.user}</b> · mot de passe :</div>
           <div style={{ fontFamily: T.mono, fontSize: 20, fontWeight: 700, letterSpacing: '0.04em', userSelect: 'all' }}>{pw}</div>
-          <button onClick={() => { if (st) void shareOut(shareText(st, pw)); }} style={{ ...btnStyle('primary'), width: '100%', minHeight: 46 }}>Renvoyer le message</button>
+          <button onClick={() => void shareOut(shareText(st, pw))} style={{ ...btnStyle('primary'), width: '100%', minHeight: 46 }}>Renvoyer le message</button>
         </div>
       )}
       <Item icon="more" hue="#64748b" title="Plus d’options" onClick={() => setOpen(o => !o)} right={<Chev open={open} />} />
       {open && <>
         <Item icon="link" hue="#8b5cf6" title="Envoyer seulement le lien" sub="Sans changer son mot de passe" onClick={() => void shareLink()} />
-        <Item icon="smartphone" hue="#f59e0b" title="Déconnecter ses appareils" sub="Sans le bloquer : il devra retaper son mot de passe"
-          onClick={busy || !st?.devices.length ? undefined : () => void act('logout').then(r => r && setMsg({ ok: true, text: `${r.loggedOut ?? 0} appareil(s) déconnecté(s).` }))}
+        <Item icon="smartphone" hue="#f59e0b" title="Déconnecter ses appareils" sub="Sans le désactiver : il devra retaper son mot de passe"
+          onClick={busy || !st?.devices.length ? undefined : () => void post('logout', { action: 'logout' }).then(r => r && setMsg({ ok: true, text: `${r.loggedOut ?? 0} appareil(s) déconnecté(s).` }))}
           right={busy === 'logout' ? <Spin /> : undefined} />
+        {past.length > 0 && <div style={{ fontSize: 12, color: T.muted, padding: '10px 14px', borderTop: '1px solid var(--dz-line)' }}>Périodes passées : {past.map(p => `${p.name} du ${frDate(p.from)} au ${frDate(p.to!)}`).join(' · ')}</div>}
       </>}
       {msg && <div style={{ fontSize: 13, color: msg.ok ? T.ok : T.bad, padding: '10px 14px', borderTop: '1px solid var(--dz-line)' }}>{msg.text}</div>}
     </Group>

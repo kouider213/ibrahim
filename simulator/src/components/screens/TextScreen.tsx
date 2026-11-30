@@ -7,8 +7,7 @@ import {
   playBase64Audio, enqueueChunk, flushChunks, unlockAudio,
   subscribeProactive, unsubscribeProactive, isSocketConnected,
   sendNativeAction, tryParseNativeAction,
-  type DzaryxStatus,
-} from '../../services/api.ts';
+  type DzaryxStatus, getAssoc } from '../../services/api.ts';
 import { OrbIcon } from '../ui/Premium.tsx';
 import { Ico } from '../ui/Icon.tsx';
 
@@ -22,7 +21,7 @@ interface Message {
 }
 
 const ACTOR_GREETING: Record<'kouider' | 'houari' | 'karim', string> = {
-  karim:   'Salut Karim ! Je suis Dzaryx, l\'assistant de FIK Conciergerie. Locations, clients, demandes, site, pubs… dis-moi ce que tu veux faire.',
+  get karim() { return `Salut ${getAssoc().name} ! Je suis Dzaryx, l'assistant de FIK Conciergerie. Locations, clients, demandes, site, pubs… dis-moi ce que tu veux faire.`; },
   kouider: 'Bonjour Kouider. Je suis Dzaryx, ton assistant personnel Fik Conciergerie. Comment puis-je t\'aider ?',
   houari:  'Labès Houari. Ana Dzaryx, mساعدك الشخصي Fik Conciergerie. Waش nقدر nعاونك ?',
 };

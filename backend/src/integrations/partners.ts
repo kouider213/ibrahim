@@ -10,7 +10,7 @@ import { kvGet, kvSet } from './app-store.js';
 import { supabase, refreshAssociateHiddenCars } from './supabase.js';
 import { env } from '../config/env.js';
 import { redis } from '../queue/queue.js';
-import { inAssociateContext } from '../auth/associate.js';
+import { inAssociateContext, assocName, assocActive } from '../auth/associate.js';
 
 cloudinary.config({
   cloud_name: env.CLOUDINARY_CLOUD_NAME ?? '',
@@ -321,7 +321,7 @@ function partnerText(p: PartnerView): string {
   const info = [p.role, p.city, p.phone && `📞 ${p.phone}`, p.whatsapp && `WhatsApp ${p.whatsapp}`, p.email, p.payment_terms && `Paiement : ${p.payment_terms}`,
     p.commission_pct != null && `Commission ${p.commission_pct} %`, p.deposit && `Caution : ${p.deposit}`, p.contract && `Contrat : ${p.contract}`, p.since && `Depuis ${p.since}`,
     p.rating && `${'★'.repeat(p.rating)}`].filter(Boolean).join(' · ');
-  const extra = [p.nickname && `Surnom : ${p.nickname}`, inAssociateContext() ? '' : p.share_karim === false ? 'Bénéfice : à Kouider seul (pas de partage avec Karim)' : 'Bénéfice : partagé 50/50 avec Karim', p.photo && 'photo enregistrée'].filter(Boolean).join(' · ');
+  const extra = [p.nickname && `Surnom : ${p.nickname}`, inAssociateContext() || !assocActive() ? '' : p.share_karim === false ? `Bénéfice : à Kouider seul (pas de partage avec ${assocName()})` : `Bénéfice : partagé 50/50 avec ${assocName()}`, p.photo && 'photo enregistrée'].filter(Boolean).join(' · ');
   return `🤝 ${p.name} (${p.status})\n${extra}${info ? `\n${info}` : ''}${p.notes ? `\nNotes : ${p.notes}` : ''}\n${p.offers.length ? p.offers.map(offerLine).join('\n') : 'Aucune offre enregistrée.'}${p.stats.avgMarginPct != null ? `\nMarge moyenne : ${p.stats.avgMarginPct} %` : ''}`;
 }
 

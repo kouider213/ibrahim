@@ -267,7 +267,7 @@ export async function monArgentAdd(input: { cat: string; amount?: number; qty?: 
   if (cat === 'vente-voiture' || cat === 'appartement') {
     try {
       const deal = await (await import('./fik-split.js')).addSplitDeal({ who: 'kouider', cat, label: e.label || LABEL[cat] || cat, margin: e.amount, d, houari_bof: input.houari_bof === true });
-      if (!deal.houari_bof) karimTxt = ` — dont ${eur(deal.karim)} pour Karim (50/50)`;
+      if (!deal.houari_bof) karimTxt = ` — dont ${eur(deal.karim)} pour ${(await import('../auth/associate.js')).assocName()} (50/50)`;
     } catch (err) { console.warn('[mon-argent] partage Karim', err); }
   }
   return (cat === 'snus' ? `+${e.qty} pièce${e.qty! > 1 ? 's' : ''}${e.label ? ` ${e.label}` : ''} (${eur(e.amount)})` : cat === 'appartement' ? `${e.kind && e.kind !== 'appartement' ? `${e.kind[0]!.toUpperCase()}${e.kind.slice(1)}` : 'Appartement'} : bénéfice ${eur(e.amount)}` : `+${eur(e.amount)} ${LABEL[cat]}`) + karimTxt;
