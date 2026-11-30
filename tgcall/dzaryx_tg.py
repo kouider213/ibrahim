@@ -1175,7 +1175,8 @@ RUSH_CMD = re.compile(r'^\s*(pub|rush)\b|\brush(es)?\b|pour (la |les )?pubs?\b|v
 
 # 30/11 : SA pub à lui (sa musique) → Dzaryx la publie au bon moment (« ma pub », « voilà la pub avec ma musique »…)
 MYPUB_CMD = re.compile(r"\bma (propre )?pub\b|\bmon (montage|clip)\b|voil[aà] (la|ma) (pub|vid[ée]o)|pub (finie|pr[eê]te|termin[ée]e|avec (la |ma )?musique)|"
-                       r"avec (ma|la|une) musique|[aà] publier|publie[- ]la|partage[- ]la|remplace", re.I)
+                       r"avec (ma|la|une) musique|[aà] publier|publie[- ]la|partage[- ]la|remplace|"
+                       r"\bpub\b.{0,25}\b(demain|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|semaine)\b", re.I)
 
 
 def mypub_compress(path: str) -> str | None:
