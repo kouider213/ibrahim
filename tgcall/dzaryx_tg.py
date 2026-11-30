@@ -1610,8 +1610,13 @@ async def on_message(_, msg: Message) -> None:
                 else:
                     note = (f"[🎥 Kouider t'a envoyé une VIDÉO ({seen.get('title') or seen.get('kind')}). Ce qu'on y voit : {seen.get('description', '')}{speech}]\n"
                             + (f'Sa consigne : {caption}' if caption else 'Pas de consigne : résume ce que tu vois en 2 lignes et demande-lui ce qu\'il veut en faire.'))
-                out = await api('/api/call/turn', {'message': note, 'image': frames[len(frames) // 2] if frames else None, 'imageMime': 'image/jpeg',
-                                                   'textOnly': True, 'channel': 'message'}, actor, 240)
+                # 30/11 19h22 : vidéo ronde + image jointe → consignes « photo » + pas de relance anti-fantôme (désactivée avec image)
+                # → réponse morte « ⚠️ Je n'ai pas exécuté cette action ». Vidéo ronde = sa VOIX compte : pas d'image, tour normal.
+                if msg.video_note:
+                    out = await turn_with_resume(msg, {'message': note, 'textOnly': True, 'channel': 'message'}, actor, 240)
+                else:
+                    out = await api('/api/call/turn', {'message': note, 'image': frames[len(frames) // 2] if frames else None, 'imageMime': 'image/jpeg',
+                                                       'textOnly': True, 'channel': 'message'}, actor, 240)
                 await reply_out(msg, out)
                 return
             if caption_wait is not None and photo_wait.get(uid) is caption_wait:
