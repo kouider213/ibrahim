@@ -1772,6 +1772,12 @@ async def outbox_loop() -> None:
                 text = txt.read_text(encoding='utf-8').strip()
                 if docs:
                     for doc in docs:
+                        if doc.suffix.lower() in ('.mp4', '.mov', '.m4v'):
+                            # 30/11 : vidéo = vraie vidéo lisible dans Telegram (avant : fichier « mp4 » que l'iPhone n'ouvrait pas)
+                            meta = await _video_meta(doc)
+                            await app.send_video(uid, str(doc), caption=text[:1000], supports_streaming=True,
+                                                 file_name=f'{txt.stem}{doc.suffix.lower()}', **meta)
+                            continue
                         await app.send_document(uid, str(doc), caption=text[:1000],
                                                 file_name=doc.name[len(txt.stem) + 1:] or doc.name)   # « <stamp>.<nom d'origine> »
                 elif img.exists():
@@ -1787,6 +1793,19 @@ async def outbox_loop() -> None:
                 img.unlink(missing_ok=True)
                 for doc in docs:
                     doc.unlink(missing_ok=True)
+
+
+async def _video_meta(path) -> dict:
+    """Durée / largeur / hauteur (ffprobe) pour que Telegram affiche la vidéo en lecture directe."""
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            'ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height:format=duration',
+            '-of', 'default=nw=1', str(path), stdout=asyncio.subprocess.PIPE)
+        out, _ = await asyncio.wait_for(proc.communicate(), 20)
+        kv = dict(l.split('=', 1) for l in out.decode().splitlines() if '=' in l)
+        return {'width': int(kv['width']), 'height': int(kv['height']), 'duration': int(float(kv['duration']))}
+    except Exception:
+        return {}
 
 
 # ── Démarrage ────────────────────────────────────────────────────────────────
