@@ -1,3 +1,11 @@
+## 30/11/2026 (12) — Cœur humain 2 : RDV fiables, adresses, questions, Ibrahim
+- 20h10 : photo + « Mon rendez-vous à l'ONE pour Ibrahim demain c'est à 9:30 » → l'agenda était bien mis à jour, mais le garde « préfixe fuité » (response-guard) a coupé « C'est noté ! … enregistré à 09:30 » → il n'a reçu que la dernière phrase. Le garde ne coupe plus une confirmation qui porte une info réelle (chiffre, agenda, RDV…).
+- RDV avec heure (ou photo de confirmation, lue même sans question avant) → fait par le CODE : met à jour le RDV qui existe déjà ce jour-là, sinon le crée ; heure absolue (plus de décalage Alger/Bruxelles l'été) ; conflits signalés ; réponse par le code si message court (cerveaux saturés = plus de « saturés »).
+- Adresses retenues par endroit (coeur:places) → mises sur chaque RDV → départ avec trafic (departures.ts). Demandée une fois si inconnue.
+- Questions à poser (« faut que je demande au pédiatre pour ses dents ») → dans le RDV, la veille 20h30, et 10 min avant ; effacées après le RDV.
+- Courbe d'Ibrahim (« Ibrahim fait 11,2 kg et 82 cm ») avec l'écart depuis la dernière mesure ; après l'ONE/pédiatre il demande poids/taille et le prochain RDV.
+- Outil coeur : + adresse, question, ibrahim.
+
 ## 30/11/2026 (11) — Cœur humain (integrations/coeur-humain.ts)
 - Kouider : « comme la vidéo : elle sait qu'il a RDV avec lui, "passe-lui le bonjour", connaît la personne ; des ressentis ; "annule la séance de demain car j'ai un rdv à l'ONE" → savoir ce que c'est, demander l'heure (écrit / vocal / photo), le noter ».
 - RDV perso : séance annulée « car rdv à l'ONE » (réponse du code) → heure demandée ; heure donnée ensuite (texte, vocal transcrit, photo de convocation lue) → 📌 RDV dans l'agenda par le code (sans doublon), description « c'est quoi / à prendre ». Lexique ~26 organismes BE + DZ (ONE, ONEM, CPAS, commune, mutuelle, pédiatre, consulat, APC, CNAS, daïra…).

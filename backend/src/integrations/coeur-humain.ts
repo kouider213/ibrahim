@@ -108,22 +108,47 @@ const titleOf = (w: { what: string; place?: string }) => {
   return `📌 RDV ${p ? `${p.name}${p.who ? ` (${p.who})` : ''}` : /^[A-ZÀ-Ü][a-zà-ÿ'-]+( [A-ZÀ-Ü][a-zà-ÿ'-]+)?$/.test(w.what) ? `avec ${w.what}` : w.what}`;
 };
 
-/** Crée le RDV dans l'agenda (sans doublon). Renvoie la phrase pour Kouider. */
+/** Adresses retenues par endroit (« ONE » → « Rue X, Wemmel ») : les départs avec trafic (departures.ts) suivent tout seuls. */
+const placesKey = 'coeur:places';
+export async function placeAddress(name: string): Promise<string> { return (await kvJson<Record<string, string>>(placesKey, {}))[norm(name)] ?? ''; }
+export async function rememberAddress(name: string, address: string): Promise<void> {
+  if (!address || address.length < 6) return;
+  const m = await kvJson<Record<string, string>>(placesKey, {}); m[norm(name)] = address.slice(0, 160); await kvPut(placesKey, m);
+}
+/** Questions à poser au prochain RDV (« faut que je demande au pédiatre pour ses dents »). */
+const qKey = 'coeur:questions';
+export async function questionsFor(name: string): Promise<string[]> { return (await kvJson<Record<string, string[]>>(qKey, {}))[norm(name)] ?? []; }
+
+/** Crée le RDV dans l'agenda, ou met à jour celui qui existe déjà ce jour-là (heure, adresse, à prendre). Renvoie la phrase pour Kouider. */
 export async function createRdv(w: { what: string; place?: string; date: string; hour: string; address?: string; bring?: string }): Promise<string> {
   const p = LEXIQUE.find(x => x.name === (w.place ?? w.what));
-  const { createAgendaEvent, listAgendaRange } = await import('./google-calendar.js');
+  const key = p?.name ?? w.what;
+  const { createAgendaEvent, listAgendaRange, updateAgendaEvent } = await import('./google-calendar.js');
   const start = localTs(w.date, w.hour);
-  const dup = ((await listAgendaRange(new Date(start - 12 * 3600_000).toISOString(), new Date(start + 12 * 3600_000).toISOString()).catch(() => null)) ?? [])
-    .find(e => { const t = norm(String((e as { summary?: string }).summary ?? '')); return t.includes(norm(p?.name ?? w.what).slice(0, 12)); });
-  const title = titleOf(w);
-  if (dup) return `ℹ️ « ${(dup as { summary?: string }).summary} » est déjà dans ton agenda ce jour-là, je ne le double pas.`;
-  const iso = (ts: number) => new Date(ts).toLocaleString('sv-SE', { timeZone: 'Europe/Brussels' }).replace(' ', 'T');
+  const end = start + (p?.min ?? 60) * 60_000;
+  const dayEvs = ((await listAgendaRange(new Date(localTs(w.date, '00:00')).toISOString(), new Date(localTs(w.date, '23:59')).toISOString()).catch(() => null)) ?? []) as Array<{ id?: string; summary?: string; location?: string; start?: { dateTime?: string }; end?: { dateTime?: string } }>;
+  const k = norm(key).slice(0, 12);
+  const dup = dayEvs.find(e => norm(String(e.summary ?? '')).includes(k));
+  if (w.address) await rememberAddress(key, w.address);
+  const address = w.address || dup?.location || await placeAddress(key);
   const bring = w.bring || p?.bring;
-  const desc = [p ? `C'est quoi : ${p.what}.` : '', bring ? `À prendre : ${bring}.` : '', 'Noté par Dzaryx.'].filter(Boolean).join('\n');
-  const id = await createAgendaEvent(title, iso(start), iso(start + (p?.min ?? 60) * 60_000), desc, false, w.address || undefined).catch(() => null);
-  if (!id) return `❌ Je n'ai pas réussi à écrire « ${title} » dans l'agenda (agenda injoignable) — redis-le-moi tout à l'heure.`;
+  const qs = await questionsFor(key);
+  const desc = [p ? `C'est quoi : ${p.what}.` : '', bring ? `À prendre : ${bring}.` : '', qs.length ? `Questions à poser :\n- ${qs.join('\n- ')}` : '', 'Noté par Dzaryx.'].filter(Boolean).join('\n');
+  const iso = (ts: number) => new Date(ts).toLocaleString('sv-SE', { timeZone: 'Europe/Brussels' }).replace(' ', 'T');
+  const title = titleOf(w);
+  let ok = false, updated = false;
+  if (dup?.id) { ok = await updateAgendaEvent(dup.id, { start: new Date(start).toISOString(), end: new Date(end).toISOString(), description: desc, ...(address ? { location: address } : {}) }).catch(() => false); updated = ok; }
+  if (!ok) ok = !!(await createAgendaEvent(title, iso(start), iso(end), desc, false, address || undefined).catch(() => null));
+  if (!ok) return `❌ Je n'ai pas réussi à écrire « ${title} » dans l'agenda (agenda injoignable) — redis-le-moi tout à l'heure.`;
   await kvPut('coeur:rdv_wait', null);
-  return `📅 C'est dans l'agenda : ${title} — ${fmtDay(w.date)} à ${w.hour.replace(':', 'h')}${w.address ? ` (${w.address})` : ''}.${bring ? ` La veille au soir je te rappelle de prendre : ${bring}.` : ''}`;
+  await kvPut('coeur:last_rdv', { key, date: w.date, hour: w.hour, at: Date.now() }, 7 * 86_400);
+  // Ce qui tombe en même temps (hors le RDV lui-même et les journées entières)
+  const clash = dayEvs.filter(e => e !== dup && e.start?.dateTime && e.end?.dateTime && Date.parse(e.start.dateTime) < end && Date.parse(e.end.dateTime) > start && !/^🚗/.test(String(e.summary ?? '')));
+  return `📅 ${updated ? 'Mis à jour dans l\'agenda' : 'C\'est dans l\'agenda'} : ${title} — ${fmtDay(w.date)} à ${w.hour.replace(':', 'h')}${address ? ` (📍 ${address})` : ''}.`
+    + (bring ? ` La veille à 20h30 je te rappelle de prendre : ${bring}.` : '')
+    + (qs.length ? ` J'ai mis tes ${qs.length} question(s) à poser dans le RDV.` : '')
+    + (clash.length ? `\n⚠️ Ça tombe en même temps que : ${clash.map(e => `« ${e.summary} »`).join(', ')}.` : '')
+    + (!address ? `\n📍 Tu me donnes l'adresse ${p ? `de ${/^[AEIOUÉ]/i.test(p.name) ? 'l\'' : ''}${p.name}` : ''} ? Je la retiens pour toujours et je te dirai quand partir avec le trafic.` : '');
 }
 
 const askHour = (w: { what: string; place?: string; date: string | null }) => {
@@ -140,6 +165,51 @@ export async function rdvFromCancel(raw: string, date: string): Promise<string> 
   await kvPut('coeur:rdv_wait', { what: r.what, place: r.place?.name, date: d, at: Date.now() } satisfies RdvWait, 24 * 3600);
   const label = r.place ? `${/^[AEIOUÉ]/i.test(r.place.name) ? `à l'${r.place.name}` : `— ${r.place.name}`}${r.place.who ? ` (pour ${r.place.who})` : ''}` : `« ${r.what} »`;
   return `\n\n📌 Ton RDV ${label} : ${askHour({ what: r.what, date: d })}`;
+}
+
+/** Photo d'une convocation / d'un SMS de confirmation → date, heure, adresse, à prendre. */
+async function readConvocation(img: { base64: string; mime?: string }, what: string, date: string | null): Promise<{ date?: string; time?: string; address?: string; bring?: string }> {
+  const o = jsonOf<{ date?: string; time?: string; address?: string; bring?: string }>(await ai(
+    `Photo envoyée par Kouider : sans doute la convocation / la confirmation de son RDV « ${what} »${date ? ` (le ${date} ?)` : ''}. Aujourd'hui : ${localNow().date}. Lis-la. Réponds UNIQUEMENT : {"date":"AAAA-MM-JJ ou vide","time":"HH:MM ou vide","address":"adresse complète si écrite","bring":"documents à apporter s'ils sont écrits"}`,
+    { images: [{ base64: img.base64, mime: img.mime ?? 'image/jpeg' }], max: 300 }).catch(() => '')) ?? {};
+  return {
+    date: o.date && /^\d{4}-\d{2}-\d{2}$/.test(o.date) ? o.date : undefined,
+    time: o.time && /^\d{1,2}:\d{2}$/.test(o.time) ? o.time.padStart(5, '0') : undefined,
+    address: (o.address ?? '').trim() || undefined, bring: (o.bring ?? '').trim() || undefined,
+  };
+}
+
+/** « faut que je demande au pédiatre pour ses dents » → { place, q } */
+export function parseQuestion(raw: string): { place: string; q: string } | null {
+  const s = ownWords(raw);
+  const m = s.match(/\b(?:faut que je|il faut que je|je dois|pense [àa]|n'oublie pas de me faire|rappelle-moi de)\s+(?:lui\s+)?(?:demander?|poser (?:la )?question|parler|dire)\s+(?:au |[àa] la |[àa] l['’]\s?|aux |[àa] )?([^\s,:]+(?:\s[^\s,:]+)?)\s*[,:]?\s*(.{4,200})/i)
+    ?? s.match(/\bquestions?\s+pour\s+(?:le |la |l['’]\s?)?([^\s,:]+)\s*[,:]\s*(.{4,200})/i);
+  if (!m) return null;
+  const place = findPlace(m[1]!) ?? findPlace(`${m[1]} ${m[2]}`.slice(0, 40));
+  if (!place) return null;
+  return { place: place.name, q: m[2]!.replace(/^(pour|de|que|sur)\s+/i, '').replace(/[.!]+$/, '').trim() };
+}
+
+/** « Ibrahim fait 11,2 kg et 82 cm » → mesure. */
+export function parseGrowth(raw: string): { kg?: number; cm?: number } | null {
+  const s = ownWords(raw);
+  if (!/\b(ibrahim|mon fils|le petit|b[ée]b[ée])\b/i.test(s)) return null;
+  const kg = s.match(/(\d{1,2}(?:[.,]\d{1,3})?)\s*(?:kg|kilos?)\b/i), cm = s.match(/(\d{2,3}(?:[.,]\d)?)\s*cm\b/i);
+  const out: { kg?: number; cm?: number } = {};
+  if (kg) { const v = Number(kg[1]!.replace(',', '.')); if (v >= 3 && v <= 40) out.kg = v; }
+  if (cm) { const v = Number(cm[1]!.replace(',', '.')); if (v >= 45 && v <= 140) out.cm = v; }
+  return out.kg || out.cm ? out : null;
+}
+interface Growth { date: string; kg?: number; cm?: number }
+async function addGrowth(g: { kg?: number; cm?: number }): Promise<string> {
+  const list = await kvJson<Growth[]>('coeur:ibrahim:growth', []);
+  const prev = [...list].reverse().find(x => (g.kg && x.kg) || (g.cm && x.cm));
+  const date = localNow().date;
+  const i = list.findIndex(x => x.date === date);
+  if (i >= 0) list[i] = { ...list[i]!, ...g }; else list.push({ date, ...g });
+  await kvPut('coeur:ibrahim:growth', list.slice(-60));
+  const diff = (a?: number, b?: number, u = '') => a != null && b != null ? ` (${a - b >= 0 ? '+' : ''}${Math.round((a - b) * 10) / 10} ${u} depuis le ${prev!.date.slice(8)}/${prev!.date.slice(5, 7)})` : '';
+  return `👶 Noté pour Ibrahim : ${[g.kg ? `${g.kg} kg${diff(g.kg, prev?.kg, 'kg')}` : '', g.cm ? `${g.cm} cm${diff(g.cm, prev?.cm, 'cm')}` : ''].filter(Boolean).join(' · ')}.`;
 }
 
 // ── 3. AVEC QUI IL EST (« il est devant moi », « je suis avec Karim ») ───────
@@ -324,11 +394,9 @@ export async function humanTurn(raw: string, opts: { sessionId: string; imageBas
       let date = parseDay(s) ?? wait.date;
       let address = '', bring = '';
       if (!hour && opts.imageBase64) {
-        const o = jsonOf<{ date?: string; time?: string; address?: string; bring?: string }>(await ai(
-          `Photo envoyée par Kouider : sans doute la convocation / le rappel de son RDV « ${wait.what} »${wait.date ? ` du ${wait.date}` : ''}. Lis-la. Réponds UNIQUEMENT : {"date":"AAAA-MM-JJ ou vide","time":"HH:MM ou vide","address":"adresse si écrite","bring":"documents à apporter s'ils sont écrits"}`,
-          { images: [{ base64: opts.imageBase64, mime: opts.imageMime ?? 'image/jpeg' }], max: 300 }).catch(() => '')) ?? {};
-        if (o.time && /^\d{1,2}:\d{2}$/.test(o.time)) hour = o.time.padStart(5, '0');
-        if (o.date && /^\d{4}-\d{2}-\d{2}$/.test(o.date)) date = o.date;
+        const o = await readConvocation({ base64: opts.imageBase64, mime: opts.imageMime }, wait.what, wait.date);
+        if (o.time) hour = o.time;
+        if (o.date) date = o.date;
         address = o.address ?? ''; bring = o.bring ?? '';
       }
       if (hour && date && !opts.sandbox) {
@@ -346,16 +414,45 @@ export async function humanTurn(raw: string, opts: { sessionId: string; imageBas
   const r = !done ? parseRdv(s) : null;
   if (r && !/\?\s*$/.test(s)) {
     const p = r.place;
-    if (r.hour && r.date) pre.push(`Il annonce un RDV perso : « ${r.what} » ${fmtDay(r.date)} à ${r.hour}. Crée-le avec create_agenda_event (titre « ${titleOf({ what: r.what, place: p?.name })} »${p ? `, description : « C'est quoi : ${p.what}. À prendre : ${p.bring ?? '—'} »` : ''}) puis confirme.`);
-    else {
-      if (store) await kvPut('coeur:rdv_wait', { what: r.what, place: p?.name, date: r.date, at: Date.now() } satisfies RdvWait, 24 * 3600);
-      pre.push(`Il parle d'un RDV perso (« ${r.what} »${r.date ? `, ${fmtDay(r.date)}` : ''}) sans l'heure. Fais ce qu'il demande, puis demande-lui : « ${askHour({ what: r.what, place: p?.name, date: r.date })} »`);
+    let { hour, date } = r; let address = '', bring = '';
+    if ((!hour || !date) && opts.imageBase64) {   // photo de la confirmation + « c'est pour demain »
+      const o = await readConvocation({ base64: opts.imageBase64, mime: opts.imageMime }, r.what, r.date);
+      hour = hour ?? o.time ?? null; date = date ?? o.date ?? null; address = o.address ?? ''; bring = o.bring ?? '';
+    }
+    if (hour && date && !opts.sandbox) {
+      done = await createRdv({ what: r.what, place: p?.name, date, hour, address, bring });
+      pre.push(`DÉJÀ FAIT PAR LE CODE (ne crée NI ne modifie PAS l'événement toi-même) : ${done}\nRedis-le-lui en une phrase chaleureuse${p?.who === 'Ibrahim' ? ' (petit mot pour Ibrahim)' : ''}, avec l'heure exacte.`);
+    } else {
+      if (store) await kvPut('coeur:rdv_wait', { what: r.what, place: p?.name, date, at: Date.now() } satisfies RdvWait, 24 * 3600);
+      pre.push(`Il parle d'un RDV perso (« ${r.what} »${date ? `, ${fmtDay(date)}` : ''}) sans l'heure. Fais ce qu'il demande, puis demande-lui : « ${askHour({ what: r.what, place: p?.name, date })} »`);
     }
     if (p) notes.push(`[À SAVOIR — ${p.name} : ${p.what}.${p.bring ? ` À prendre : ${p.bring}.` : ''}]`);
   } else {
     const p = findPlace(s);
     if (p && s.length < 400) notes.push(`[À SAVOIR — ${p.name} : ${p.what}.${p.bring ? ` À prendre : ${p.bring}.` : ''}]`);
   }
+
+  // Adresse donnée après un RDV (« l'ONE c'est au 12 rue … ») → retenue pour toujours + mise sur le RDV (départ avec trafic)
+  const last = await kvJson<{ key: string; date: string; hour: string; at: number } | null>('coeur:last_rdv', null);
+  const addr = s.match(/\b(\d{1,4}[a-z]?,?\s+(?:rue|avenue|av\.?|chauss[ée]e|place|boulevard|bd|square|drève|dreve|clos|all[ée]e|quai)\s+[^,.!?\n]{3,60}(?:,\s*\d{4}\s+[^,.!?\n]{2,30})?|(?:rue|avenue|av\.?|chauss[ée]e|place|boulevard|bd|square|drève|dreve|clos|all[ée]e|quai)\s+[^,.!?\n]{3,60}?\s+\d{1,4}[a-z]?(?:,?\s*\d{4}\s+[^,.!?\n]{2,30})?)/i);
+  const addrFor = !done && addr && last && store && Date.now() - last.at < 2 * 86_400_000
+    && (/\b(adresse|c'est (au|à|a|rue|avenue)|se trouve|situ[ée]|l[àa]-bas)\b/i.test(s) || findPlace(s)?.name === last.key);
+  if (addrFor && addr && last) {
+    await rememberAddress(last.key, addr[1]!.trim());
+    done = await createRdv({ what: last.key, place: LEXIQUE.find(x => x.name === last.key)?.name, date: last.date, hour: last.hour, address: addr[1]!.trim() }).catch(() => undefined);
+    if (done) pre.push(`DÉJÀ FAIT PAR LE CODE : adresse « ${addr[1]!.trim()} » retenue pour ${last.key} et mise sur le RDV → je lui dirai quand partir avec le trafic. ${done}\nConfirme en une phrase.`);
+  }
+  // Question à poser au prochain RDV
+  const q = parseQuestion(s);
+  if (q && store) {
+    const all = await kvJson<Record<string, string[]>>(qKey, {});
+    const k = norm(q.place); all[k] = [...(all[k] ?? []).filter(x => norm(x) !== norm(q.q)), q.q].slice(-10); await kvPut(qKey, all);
+    done = done ?? `❓ Noté : je te rappellerai de demander « ${q.q} » au ${q.place} (dans le RDV de l'agenda, la veille et 10 min avant).`;
+    pre.push(`DÉJÀ FAIT PAR LE CODE : question « ${q.q} » notée pour le prochain RDV ${q.place} (${all[k]!.length} question(s)) — elle sera dans le RDV de l'agenda, dans le rappel de la veille, et je la lui redirai sur place. Confirme en une demi-phrase.`);
+  }
+  // Croissance d'Ibrahim
+  const g = parseGrowth(s);
+  if (g && store) { const gt = await addGrowth(g); done = done ?? gt; pre.push(`DÉJÀ FAIT PAR LE CODE : ${gt}\nRéagis comme un tonton fier, en une phrase (ne parle pas de normes ni de percentiles sauf s'il demande).`); }
 
   // Avec qui il est
   const w = parseWith(s);
@@ -382,7 +479,7 @@ export async function humanTurn(raw: string, opts: { sessionId: string; imageBas
     laughs(opts.sessionId, raw).catch(() => ''),
   ]);
   const after = await kvJson<{ what: string; at: number } | null>('coeur:after', null);
-  if (after && Date.now() - after.at < 6 * 3600_000) { notes.push(`[Tu lui as demandé comment s'est passé « ${after.what} » : s'il en parle, réagis comme un ami et retiens l'essentiel (memoire_gens pour une personne, esprit pour sa journée).]`); if (store) await kvPut('coeur:after', null); }
+  if (after && Date.now() - after.at < 6 * 3600_000) { notes.push(`[Tu lui as demandé comment s'est passé « ${after.what} » : s'il en parle, réagis comme un ami et retiens l'essentiel (memoire_gens pour une personne, esprit pour sa journée). S'il donne un PROCHAIN RDV (date) → outil coeur action rdv ; s'il faut juste penser à le prendre → mes_taches.${/ONE|p[ée]diatre/i.test(after.what) ? ' S\'il ne l\'a pas dit, demande-lui le poids et la taille d\'Ibrahim pour sa courbe.' : ''}]`); if (store) await kvPut('coeur:after', null); }
   for (const x of [pa, thread, feel, joke]) if (x) notes.push(x);
 
   if (store) { void autoFiche(raw).catch(() => {}); void captureThread(raw).catch(() => {}); }
@@ -400,7 +497,7 @@ export async function jobCoeur(): Promise<string> {
     const tomorrow = addDays(date, 1);
     const evs = (await agendaAround(0, 30 * 60).catch(() => [])).filter(e => localNow(e.start).date === tomorrow && isPerso(e.summary));
     if (evs.length) {
-      const lines = evs.map(e => { const p = findPlace(e.summary); return `• ${new Date(e.start).toLocaleTimeString('fr-FR', { timeZone: 'Europe/Brussels', hour: '2-digit', minute: '2-digit' })} — ${e.summary.replace(/^📌\s*/, '')}${p?.bring ? `\n   🎒 À prendre : ${p.bring}` : ''}${e.location ? `\n   📍 ${e.location}` : ''}`; });
+      const lines = await Promise.all(evs.map(async e => { const p = findPlace(e.summary); const qs = p ? await questionsFor(p.name) : []; return `• ${new Date(e.start).toLocaleTimeString('fr-FR', { timeZone: 'Europe/Brussels', hour: '2-digit', minute: '2-digit' })} — ${e.summary.replace(/^📌\s*/, '')}${p?.bring ? `\n   🎒 À prendre : ${p.bring}` : ''}${e.location ? `\n   📍 ${e.location} (je te dis demain quand partir, avec le trafic)` : ''}${qs.length ? `\n   ❓ Tes questions : ${qs.join(' · ')}` : ''}`; }));
       await tg(`🌙 Pour demain :\n${lines.join('\n')}\n\nPrépare-le ce soir, comme ça le matin c'est zen.`);
       out.push(`veille ${evs.length}`);
     }
@@ -417,10 +514,21 @@ export async function jobCoeur(): Promise<string> {
       const what = e.summary.replace(/^📌\s*(RDV\s*)?/, '');
       await tg(p?.who === 'Ibrahim' ? `Alors, ${what} ? Comment va Ibrahim — il a bien grandi ? 🙂` : `Alors, ça s'est passé comment, ${what} ?`);
       await kvPut('coeur:after', { what, at: Date.now() }, 6 * 3600);
+      if (p) { const all = await kvJson<Record<string, string[]>>(qKey, {}); if (all[norm(p.name)]) { delete all[norm(p.name)]; await kvPut(qKey, all); } }
       out.push(`après ${what}`);
       break;
     }
     await kvPut('coeur:after:asked', asked.slice(-30), 7 * 86_400);
+  }
+  // 10 min avant un RDV perso qui a des questions → la liste, pour ne rien oublier sur place
+  const qSent = await kvJson<string[]>('coeur:q:sent', []);
+  for (const e of (await agendaAround(0, 20).catch(() => [])).filter(x => isPerso(x.summary))) {
+    const p = findPlace(e.summary); if (!p) continue;
+    const id = `${p.name}|${e.start}`; const qs = await questionsFor(p.name);
+    if (!qs.length || qSent.includes(id) || e.start - Date.now() > 15 * 60_000) continue;
+    qSent.push(id); await kvPut('coeur:q:sent', qSent.slice(-20), 7 * 86_400);
+    await tg(`❓ Pour ${p.name}${p.who ? ` (${p.who})` : ''}, n'oublie pas de demander :\n${qs.map(q => `• ${q}`).join('\n')}`);
+    out.push(`questions ${p.name}`);
   }
   // Présence auto : RDV en cours avec une personne qui a une fiche → mode discrétion sans rien demander
   const cur = await kvJson<With | null>('coeur:with', null);
@@ -448,6 +556,14 @@ export async function coeurTool(input: Record<string, unknown>): Promise<string>
     await kvPut('coeur:rdv_wait', { what, place, date, at: Date.now() } satisfies RdvWait, 24 * 3600);
     return `⏳ RDV « ${what} » en attente : ${askHour({ what, place, date })}`;
   }
+  if (a === 'adresse') { const name = findPlace(String(input['name'] ?? ''))?.name ?? String(input['name'] ?? '').trim(); const ad = String(input['address'] ?? '').trim(); if (!name || !ad) return '❌ Quel endroit et quelle adresse ?'; await rememberAddress(name, ad); return `📍 Retenu : ${name} = ${ad}. Tous les prochains RDV là-bas auront l'adresse (et l'heure de départ avec le trafic).`; }
+  if (a === 'question') { const name = findPlace(String(input['name'] ?? ''))?.name ?? String(input['name'] ?? '').trim(); const t = String(input['text'] ?? '').trim(); if (!name || !t) return '❌ Pour quel RDV et quelle question ?'; const all = await kvJson<Record<string, string[]>>(qKey, {}); all[norm(name)] = [...(all[norm(name)] ?? []), t].slice(-10); await kvPut(qKey, all); return `❓ Noté pour ${name} : ${all[norm(name)]!.join(' · ')}`; }
+  if (a === 'ibrahim') {
+    const kg = Number(input['kg']) || undefined, cm = Number(input['cm']) || undefined;
+    if (kg || cm) return addGrowth({ kg, cm });
+    const list = await kvJson<Growth[]>('coeur:ibrahim:growth', []);
+    return list.length ? `👶 Courbe d'Ibrahim :\n${list.slice(-12).map(g => `• ${g.date.slice(8)}/${g.date.slice(5, 7)}/${g.date.slice(2, 4)} — ${[g.kg ? `${g.kg} kg` : '', g.cm ? `${g.cm} cm` : ''].filter(Boolean).join(' · ')}`).join('\n')}` : '👶 Pas encore de mesure. Dis-moi « Ibrahim fait 11 kg et 82 cm » après l\'ONE.';
+  }
   if (a === 'suivi_clos') { const list = await kvJson<Thread[]>('coeur:threads', []); await kvPut('coeur:threads', list.map(t => ({ ...t, asked: true }))); return '✅ Plus de nouvelles demandées sur ces sujets.'; }
   if (a === 'oublie_blagues') { await kvPut('coeur:jokes', []); return '🧹 Blagues oubliées.'; }
   const [w, wait, threads, jokes] = await Promise.all([kvJson<With | null>('coeur:with', null), kvJson<RdvWait | null>('coeur:rdv_wait', null), kvJson<Thread[]>('coeur:threads', []), kvJson<Array<{ text: string }>>('coeur:jokes', [])]);
@@ -457,5 +573,7 @@ export async function coeurTool(input: Record<string, unknown>): Promise<string>
     `📌 RDV qui attend son heure : ${wait ? `${wait.what}${wait.date ? ` (${wait.date})` : ''}` : 'aucun'}`,
     `🫶 Nouvelles à prendre : ${threads.filter(t => !t.asked).map(t => `« ${t.said.slice(0, 60)} »`).join(' · ') || 'rien'}`,
     `😂 Blagues retenues : ${jokes.length}`,
+    `📍 Adresses retenues : ${Object.keys(await kvJson<Record<string, string>>(placesKey, {})).join(', ') || 'aucune'}`,
+    `❓ Questions en attente : ${Object.entries(await kvJson<Record<string, string[]>>(qKey, {})).map(([k, v]) => `${k} (${v.length})`).join(', ') || 'aucune'}`,
   ].join('\n');
 }
