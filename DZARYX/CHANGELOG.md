@@ -1,3 +1,8 @@
+## 30/11/2026 (5) — Étude de marché pour n'importe quelle idée de business
+- Kouider : « tu connais la Fabbrica di Focaccia à Bruxelles, ceux qui font les sandwichs, combien ça me coûterait d'en ouvrir un en Algérie, ce serait intéressant, il y aurait des clients ? » → étude de marché envoyée sur Telegram.
+- projet_business action 'idee' (name, desc, country = Oran par défaut, partner) : crée le projet (ou reprend celui du même nom) et lance l'étude en un appel.
+- L'étude n'est plus écrite pour l'AdBlue seulement : pour un projet hors véhicule, la recherche porte sur l'enseigne de référence (franchise ou même concept sous un autre nom), la demande sur place, les concurrents et leurs prix, le coût d'ouverture en fourchettes (local, avance de loyer, travaux, matériel, stock, registre, autorisations), les frais par mois, le ticket moyen et le point mort ; le business plan finit sur un verdict. Sans chiffres donnés par Kouider, les montants sont estimés en fourchettes avec leurs sources (plus de « aucun prix » dans le document).
+
 ## 30/11/2026 (4) — « J'ai pris du cash » en un geste (app v353)
 - Kouider : « quand je prends du cash je dois pouvoir le faire directement à partir de l'app, avec des raccourcis nourriture, courses, essence, Ibrahim, Hayati ».
 - Carte « Mon argent aujourd'hui » (Aujourd'hui) : lien « 💸 J'ai pris du cash » → 5 gros raccourcis + montant + Noter (dépense payée en cash, le cash baisse, ligne au livre de caisse). L'ancien « J'ai pris dessus » devient « ➖ Pris sur les ventes ».
