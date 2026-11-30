@@ -1,0 +1,11 @@
+seq/
+cars/
+sfx/
+in/
+pro/
+logo.png
+job_*
+*.log
+node_modules/
+package*.json
+.render.lock

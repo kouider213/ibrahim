@@ -129,6 +129,8 @@ export interface StudioJob {
   shotsDone: number; shotsTotal: number; createdAt: string; updatedAt: string; actor: string;
   /** Vidéo automatique de la semaine : à valider par Kouider (« Oke ») avant publication. */
   approval?: { car_name: string; car_id: string; label: string };
+  /** 30/11 : rendu fait ailleurs (VPS, pubs motion design pubmg/make.py) — pas dans `running`, ne pas le déclarer interrompu avant 3 h. */
+  remote?: boolean;
 }
 
 const PLAN_KEY = (id: string) => `studio:plan:${id}`;
@@ -661,7 +663,7 @@ export async function getStudioJob(id: string): Promise<StudioJob | null> {
   try {
     const job = JSON.parse((await kvGet(JOB_KEY(id))) ?? 'null') as StudioJob | null;
     // Rendu coupé par un redéploiement Railway : on le marque, sinon il resterait « en cours » pour toujours
-    if (job && !['done', 'error'].includes(job.status) && !running.has(job.id) && Date.now() - new Date(job.updatedAt).getTime() > 15 * 60_000) {
+    if (job && !['done', 'error'].includes(job.status) && !running.has(job.id) && Date.now() - new Date(job.updatedAt).getTime() > (job.remote ? 3 * 3600_000 : 15 * 60_000)) {
       job.status = 'error'; job.error = 'Rendu interrompu (redémarrage du serveur). Relance-le.'; await saveJob(job);
     }
     return job;
@@ -703,6 +705,13 @@ async function addMonthSpent(usd: number): Promise<void> {
 }
 
 const running = new Set<string>();
+
+/** 30/11 : ajoute un job rendu ailleurs (VPS) à la liste de la page MONTAGE, sans le lancer ici. */
+export async function registerJob(job: StudioJob): Promise<void> {
+  await saveJob(job);
+  const ids = JSON.parse((await kvGet(JOBS_INDEX).catch(() => null)) ?? '[]') as string[];
+  await kvSet(JOBS_INDEX, JSON.stringify([job.id, ...ids.filter(x => x !== job.id)].slice(0, 30)));
+}
 
 /** Enregistre un rendu (studio ou montage de rushes) dans la liste de la page MONTAGE et le lance en tâche de fond. */
 export async function launchJob(job: StudioJob, work: () => Promise<void>): Promise<void> {
@@ -895,6 +904,11 @@ export async function videoStudioTool(input: Record<string, unknown>, actor = 'k
     if (action === 'rush_delete') return m.deleteRush(input['rush_id'] ? String(input['rush_id']) : undefined);
     return (await m.rushesSummary(await (await import('./tiktok-pub.js')).fleet())).text;
   }
+  // 30/11 : pubs motion design (style « Tout Oran ») + choix du jour + sa pub à lui
+  if (action === 'pub_ideas') return (await import('./pub-mg.js')).proposePubConcepts(String(input['idea'] ?? ''));
+  if (action === 'pub_mg') return (await import('./pub-mg.js')).createMgPub(input, actor);
+  if (action === 'pub_mine_wait') return (await import('./pub-mg.js')).waitMyPub();
+  if (action === 'pub_skip') return (await import('./pub-mg.js')).skipPubToday();
   if (action === 'pub_tiktok') return (await import('./tiktok-pub.js')).tiktokPubTool(input, actor);
   if (action === 'publish_tiktok') return (await import('./tiktok-pub.js')).publishPubTool(input);   // 24/11 : valider + publier sur TikTok
   if (action === 'edit') {

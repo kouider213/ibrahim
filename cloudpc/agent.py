@@ -578,6 +578,23 @@ async def on_tt(d):
     return await asyncio.wait_for(tiktok_web.action(d), 480)
 
 
+@sio.on('cloud:pubmg', namespace=NS)
+@safe
+async def on_pubmg(d):
+    """30/11 : pub « motion design » écrite par le cerveau → pubmg/make.py en arrière-plan (une à la fois, ~15-40 min),
+    qui renvoie le résultat à /api/call/pub-mg-done. Réponse immédiate : lancé ou non."""
+    jid = ''.join(c for c in str(d.get('id', '')) if c.isalnum() or c in '-_')[:24]
+    if not jid or not isinstance(d.get('cfg'), dict):
+        return {'ok': False, 'error': 'id ou cfg manquant'}
+    pm = ROOT / 'pubmg'
+    jf = pm / f'job_{jid}.json'
+    jf.write_text(json.dumps(d, ensure_ascii=False))
+    logf = open(pm / f'job_{jid}.log', 'w')
+    subprocess.Popen(['flock', str(pm / '.render.lock'), 'python3', str(pm / 'make.py'), str(jf)], cwd=pm,
+                     stdout=logf, stderr=subprocess.STDOUT, start_new_session=True)
+    return {'ok': True}
+
+
 _face = None
 
 

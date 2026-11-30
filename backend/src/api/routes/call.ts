@@ -79,6 +79,12 @@ router.post('/my-voice-tts', requireCallerAuth, async (req, res) => {
     res.json({ b64: buf.toString('base64') });
   } catch (e) { res.status(500).json({ error: e instanceof Error ? e.message : String(e) }); }
 });
+// 30/11 : pub motion design finie (ou ratée) sur le VPS (pubmg/make.py, jeton PC) → Telegram + boutons publier
+router.post('/pub-mg-done', requireCallerAuth, async (req, res) => {
+  if (req.mobileActor?.id !== 'kouider') { res.status(403).json({ error: 'refusé' }); return; }
+  try { await import('../../marketing/pub-mg.js').then(m => m.pubMgDone(req.body ?? {})); res.json({ ok: true }); }
+  catch (e) { res.status(500).json({ error: e instanceof Error ? e.message : String(e) }); }
+});
 router.get('/media/:t.:ext', async (req, res) => {
   const f = await import('../../integrations/my-voice.js').then(m => m.mediaFile(String(req.params['t']))).catch(() => null);
   if (!f) { res.status(404).end(); return; }

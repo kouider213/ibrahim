@@ -1235,6 +1235,9 @@ export const business = {
   studioPubTiktok: (idea: string) => apiFetch<{ message: string }>('/api/studio/pub-tiktok', { method: 'POST', body: JSON.stringify({ idea }) }),
   studioTiktokMeeting: () => apiFetch<{ message: string }>('/api/studio/tiktok-meeting', { method: 'POST', body: '{}' }),
   studioPublishTiktok: (jobId: string) => apiFetch<{ message: string }>('/api/studio/publish-tiktok', { method: 'POST', body: JSON.stringify({ job_id: jobId }) }),
+  // 30/11 : sa pub (sa musique) → Dzaryx la publie au bon moment ; pubs animées style « Tout Oran »
+  studioMyPub: (url: string, text: string) => apiFetch<{ text: string }>('/api/studio/my-pub', { method: 'POST', body: JSON.stringify({ url, text }) }),
+  studioPubAction: (action: 'pub_ideas' | 'pub_mg' | 'pub_mine_wait' | 'pub_skip', idea = '') => apiFetch<{ text: string }>('/api/studio/pub-action', { method: 'POST', body: JSON.stringify({ action, idea }) }),
   studioEditOptions: () => apiFetch<EditOptions>('/api/studio/edit/options'),
   studioUploadUrl: (name: string) => apiFetch<{ uploadUrl: string; publicUrl: string; type: 'video' | 'image' | 'audio' }>('/api/studio/upload-url', { method: 'POST', body: JSON.stringify({ name }) }),
   studioUploadJoin: (urls: string[], name: string) => apiFetch<{ publicUrl: string; type: 'video' | 'image' | 'audio' }>('/api/studio/upload-join', { method: 'POST', body: JSON.stringify({ urls, name }) }),

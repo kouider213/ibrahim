@@ -97,6 +97,27 @@ router.post('/rush', async (req, res) => {
   } catch (err) { fail(res, err); }
 });
 
+// 30/11 POST /api/studio/my-pub { url, text?, describe? } — SA pub (sa musique), Telegram ou app → légende + boutons publier
+router.post('/my-pub', async (req, res) => {
+  const b = req.body as { url?: string; text?: string; describe?: string };
+  if (!b.url || !/^https:\/\//.test(String(b.url))) { res.status(400).json({ error: 'url requise' }); return; }
+  try { res.json({ text: await (await import('../../marketing/pub-mg.js')).importMyPub(String(b.url), String(b.text ?? ''), String(b.describe ?? '')) }); }
+  catch (err) { fail(res, err); }
+});
+// 30/11 POST /api/studio/pub-action { action: pub_ideas|pub_mg|pub_mine_wait|pub_skip, idea? } — boutons de l'onglet 📤 Ma pub
+router.post('/pub-action', async (req, res) => {
+  const b = req.body as { action?: string; idea?: string };
+  if (!['pub_ideas', 'pub_mg', 'pub_mine_wait', 'pub_skip'].includes(String(b.action))) { res.status(400).json({ error: 'action inconnue' }); return; }
+  try {
+    const { videoStudioTool } = await import('../../marketing/video-studio.js');
+    res.json({ text: await videoStudioTool({ action: b.action, idea: String(b.idea ?? '') }, 'kouider') });
+  } catch (err) { fail(res, err); }
+});
+// POST /api/studio/my-pub/waiting — Dzaryx attend-il sa pub (« je t'envoie ma pub ») ? → la prochaine vidéo Telegram = sa pub
+router.post('/my-pub/waiting', async (_req, res) => {
+  res.json({ waiting: await (await import('../../marketing/pub-mg.js')).pubMineWaiting().catch(() => false) });
+});
+
 // POST /api/studio/upload-join { urls, name } — gros fichier envoyé en morceaux → recollé + compressé (< 50 Mo)
 router.post('/upload-join', async (req, res) => {
   const b = req.body as { urls?: string[]; name?: string };
@@ -133,7 +154,7 @@ router.get('/tiktok', async (_req, res) => {
 router.post('/pub-tiktok', async (req, res) => {
   const idea = String((req.body ?? {}).idea ?? '').slice(0, 800);
   res.json({ message: req.mobileActor?.id === 'karim' ? '🎬 Pub lancée : prête dans 5 à 12 min. Kouider la reçoit sur Telegram et choisit de la publier.' : '🎬 Pub lancée : prête dans 5 à 12 min sur Telegram et ici, avec le choix de la publier sur TikTok.' });
-  void import('../../marketing/tiktok-pub.js').then(m => m.tiktokPubTool({ idea }, 'kouider'))
+  void import('../../marketing/pub-mg.js').then(m => m.makePub({ idea }, 'kouider'))
     .catch(e => console.warn('[studio] pub-tiktok', e instanceof Error ? e.message : e));
 });
 // Réunion d'équipe tout de suite (relit TikTok ≈ 2 min) → Telegram

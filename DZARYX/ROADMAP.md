@@ -5,6 +5,12 @@
 
 ---
 
+## Pubs animées + sa pub à lui (✅ 30/11/2026)
+- ✅ Pub motion design par Dzaryx (style « Tout Oran », voix naturelle, 3 idées au choix) — pubmg/ + marketing/pub-mg.ts
+- ✅ Sa pub (sa musique) par Telegram ou app MONTAGE › 📤 Ma pub → légende + publier maintenant / au meilleur moment
+- ✅ Choix du jour 10h15 : 3 idées / fais-la direct / j'envoie ma pub / pas de pub
+- ❌ Pubs avec SA voix clonée : fal.ai + Replicate sans crédit
+
 ## Grand Coach (✅ 31/10/2026)
 - ✅ 10 options business quotidiennes + 10 options coach de vie (outil grand_coach, JARVIS › 🏆 Coach, app v215)
 - 🔵 À valider en vrai : messages planifiés 7h15/12h30/18h30, vendredi, samedi
