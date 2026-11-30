@@ -249,6 +249,16 @@ async def _turn_with_resume(msg: Message, body: dict, actor: str, timeout: float
     Maintenant : 502/503/504 ou connexion coupée → on attend le serveur et on renvoie la MÊME question (même turnId :
     si l'ancien serveur avait déjà répondu, le backend redonne cette réponse, jamais de doublon)."""
     body = {'turnId': f'tg:{msg.chat.id}:{msg.id}', **body}   # message corrigé : son propre turnId (…:e<heure>)
+    # 30/11 (idée Limova « sablier ») : Telegram éteint « en train d'écrire… » après 5 s → pendant un tour de 30 s il
+    # croyait que Dzaryx ne faisait rien. On le relance toutes les 4 s jusqu'à la réponse.
+    async def _keep_typing():
+        while True:
+            await asyncio.sleep(4)
+            try:
+                await app.send_chat_action(msg.chat.id, enums.ChatAction.TYPING)
+            except Exception:
+                pass
+    typing = asyncio.create_task(_keep_typing())
     try:
         return await api('/api/call/turn', body, actor, timeout)
     except asyncio.TimeoutError:
@@ -281,6 +291,8 @@ async def _turn_with_resume(msg: Message, body: dict, actor: str, timeout: float
             raise
         await app.send_chat_action(msg.chat.id, enums.ChatAction.TYPING)
         return await api('/api/call/turn', body, actor, timeout)
+    finally:
+        typing.cancel()
 
 
 async def api_stream(path: str, body: dict, actor: str, timeout: float = 90):
@@ -1505,7 +1517,10 @@ async def on_message(_, msg: Message) -> None:
                 await msg.reply_text("Je n'ai pas bien entendu, tu peux répéter ?")
                 return
             await app.send_chat_action(uid, enums.ChatAction.RECORD_AUDIO)
-            out = await turn_with_resume(msg, {'message': text, 'textOnly': True, 'channel': 'message'}, actor, 180)
+            # 30/11 18h43 : « Pod9 » (mot mal transcrit) → le cerveau a inventé « Pod9 = Claude/Anthropic » + vieilles infos.
+            note = ("[🎤 Vocal transcrit automatiquement (darija + français) : un mot inconnu ou qui ne veut rien dire = sûrement MAL ENTENDU. "
+                    "N'invente jamais ce qu'il désigne : réponds au reste et, si ce mot compte, demande-lui en une ligne ce qu'il a dit.] ")
+            out = await turn_with_resume(msg, {'message': note + text, 'textOnly': True, 'channel': 'message'}, actor, 180)
             reply = out.get('text') or '…'
             try:   # même voix que les appels
                 await reply_voice_pcm(msg, await speak(http, api, re.sub(r'[*_#`>|]', '', reply)[:900], actor))
@@ -1524,7 +1539,8 @@ async def on_message(_, msg: Message) -> None:
                 os.unlink(mp3); os.unlink(ogg)
             else:
                 await reply_out(msg, out)
-        elif (msg.video or (msg.document and (msg.document.mime_type or '').startswith('video/'))) and actor == speaker.OWNER:
+        elif (msg.video or msg.video_note or (msg.document and (msg.document.mime_type or '').startswith('video/'))) and actor == speaker.OWNER:
+            # 30/11 18h45 : la vidéo RONDE (video_note) n'avait aucune branche → silence total. Elle passe maintenant ici.
             # 28/10 : N'IMPORTE QUELLE vidéo (séance de sport, bug d'appli à coder, site à copier…) → images + voix transcrite
             # → description, puis le cerveau normal agit avec ta consigne (texte avec la vidéo ou envoyé juste après).
             # État des lieux (27/10) : légende « départ Clio Benali », ou vidéo de voiture sans consigne.
@@ -1549,7 +1565,7 @@ async def on_message(_, msg: Message) -> None:
                                 del photo_wait[uid]
                     # 30/11 : SA pub (sa musique) — « ma pub », ou n'importe quelle vidéo quand il a dit « je t'envoie ma pub »
                     mine = bool(caption and MYPUB_CMD.search(caption))
-                    if not mine and not (caption and (RUSH_CMD.search(caption) or EDL_CMD.search(caption))):
+                    if not mine and not msg.video_note and not (caption and (RUSH_CMD.search(caption) or EDL_CMD.search(caption))):
                         try:
                             mine = bool((await api('/api/studio/my-pub/waiting', {}, actor, 15)).get('waiting'))
                         except Exception as e:
@@ -1586,8 +1602,14 @@ async def on_message(_, msg: Message) -> None:
                         await msg.reply_text(part)
                     return
                 speech = f"\nVoix dans la vidéo : « {seen.get('speech')[:1500]} »" if seen.get('speech') else ''
-                note = (f"[🎥 Kouider t'a envoyé une VIDÉO ({seen.get('title') or seen.get('kind')}). Ce qu'on y voit : {seen.get('description', '')}{speech}]\n"
-                        + (f'Sa consigne : {caption}' if caption else 'Pas de consigne : résume ce que tu vois en 2 lignes et demande-lui ce qu\'il veut en faire.'))
+                if msg.video_note:   # vidéo ronde = il te PARLE face caméra : ce qu'il dit EST sa demande
+                    note = (f"[🎥 Kouider t'a envoyé une VIDÉO RONDE (il te parle face caméra). Ce qu'on y voit : {seen.get('description', '')}{speech}]\n"
+                            + (f'Sa consigne : {caption}' if caption else
+                               "Ce qu'il dit dans la vidéo = SA DEMANDE : réponds-y directement comme à un vocal, sans décrire la vidéo. "
+                               "S'il ne dit rien d'audible, dis-le en une ligne et demande ce qu'il voulait."))
+                else:
+                    note = (f"[🎥 Kouider t'a envoyé une VIDÉO ({seen.get('title') or seen.get('kind')}). Ce qu'on y voit : {seen.get('description', '')}{speech}]\n"
+                            + (f'Sa consigne : {caption}' if caption else 'Pas de consigne : résume ce que tu vois en 2 lignes et demande-lui ce qu\'il veut en faire.'))
                 out = await api('/api/call/turn', {'message': note, 'image': frames[len(frames) // 2] if frames else None, 'imageMime': 'image/jpeg',
                                                    'textOnly': True, 'channel': 'message'}, actor, 240)
                 await reply_out(msg, out)
