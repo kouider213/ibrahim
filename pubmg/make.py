@@ -65,14 +65,15 @@ def tts_gemini(text, out_mp3, voice='Achird'):
 
 
 def voices(d, scenes):
-    """30/11 Kouider : la voix ElevenLabs « pas bonne » → Gemini « Achird » (naturelle, prononce bien Fik et Oran) par défaut,
-    ElevenLabs seulement si Gemini ne répond plus (quota). Une seule voix pour toute la pub."""
-    try:
-        for s in scenes:
-            tts_gemini(say_text(s['say']), str(d / 'vo' / f"vo_{s['k']}.mp3"))
-        return 'gemini'
-    except Exception as e:
-        log('Gemini KO → ElevenLabs :', str(e)[:150])
+    """Voix de toute la pub (une seule voix). 30/11 Kouider : ElevenLabs « pas bonne », Gemini « Achird » dit « sous une couil »
+    au lieu de « sous une clé » (+ quota gratuit vite épuisé) → retour à l'ancienne voix Microsoft « Rémy » (+8 %) : gratuite,
+    illimitée, bonne prononciation. Repli ElevenLabs si le service Microsoft ne répond pas."""
+    lines = d / 'vo' / 'lines.json'
+    lines.write_text(json.dumps([[s['k'], say_text(s['say'])] for s in scenes], ensure_ascii=False))
+    r = subprocess.run(['node', str(HERE / 'tts_edge.mjs'), str(d / 'vo'), str(lines)], capture_output=True, text=True, timeout=600)
+    if r.returncode == 0:
+        return 'remy'
+    log('Rémy KO → ElevenLabs :', (r.stderr or r.stdout)[-300:])
     for i, s in enumerate(scenes):
         (d / 'vo' / f"vo_{s['k']}.mp3").write_bytes(tts_eleven(say_text(s['say']), say_text(scenes[i - 1]['say']) if i else '',
                                                                say_text(scenes[i + 1]['say']) if i + 1 < len(scenes) else ''))
