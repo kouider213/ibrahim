@@ -11,7 +11,17 @@ export { jsonOf } from './media-util.js';
 /** emergency : 'voix' (voiture, réveil…) = si TOUS les cerveaux gratuits échouent, secours Claude Haiku (anthropic-compat). */
 export const WORK_FACT = 'FAIT FIXE SUR KOUIDER : au TRAVAIL il n\'a AUCUNE pause (ni repas, ni sieste, ni repos, ni téléphone pour FIK). Ne propose JAMAIS rien « à la pause », « pendant ta pause » ou « à midi au travail » : tout ce qui est FIK, sport, appels, messages se fait AVANT ou APRÈS le travail.';
 
+/** 30/11 « montre… que je puisse t 분석er ton sommeil » : un cerveau gratuit glisse du coréen / chinois au milieu du français. */
+export const FOREIGN_SCRIPT = /[\u1100-\u11FF\u3040-\u30FF\u3130-\u318F\u3400-\u4DBF\u4E00-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\u0400-\u04FF\u0E00-\u0E7F]/;
+export const stripForeignScript = (t: string) => t.replace(new RegExp(FOREIGN_SCRIPT.source, 'g'), '').replace(/[ \t]{2,}/g, ' ');
 export async function ai(prompt: string, opts: { system?: string; quality?: boolean; max?: number; images?: Array<{ base64: string; mime: string }>; emergency?: 'voix' | 'chat' } = {}): Promise<string> {
+  const out = await aiInner(prompt, opts);
+  if (!FOREIGN_SCRIPT.test(out) || FOREIGN_SCRIPT.test(prompt)) return out;
+  console.warn('[ai] écriture étrangère dans la réponse → nouvel essai');
+  const again = await aiInner(prompt, { ...opts, system: `${opts.system ? `${opts.system}\n\n` : ''}Écris UNIQUEMENT en français (ou en arabe si on te le demande) : aucun mot coréen, chinois, japonais ou russe.` }).catch(() => '');
+  return stripForeignScript(again && !FOREIGN_SCRIPT.test(again) ? again : (again || out));
+}
+async function aiInner(prompt: string, opts: { system?: string; quality?: boolean; max?: number; images?: Array<{ base64: string; mime: string }>; emergency?: 'voix' | 'chat' } = {}): Promise<string> {
   if (!opts.emergency) return aiOnce(prompt, opts);
   const first = await aiOnce(prompt, opts).catch(e => { console.warn('[ai] gratuit en échec :', e instanceof Error ? e.message.slice(0, 120) : e); return ''; });
   if (first) return first;
@@ -53,7 +63,7 @@ export async function kvPut(key: string, value: unknown, ttlSeconds?: number): P
 /** Message Telegram à Kouider (rien pendant un crash-test). Les ** du markdown sont retirés (Telegram en texte brut). */
 export async function tg(text: string, imageB64?: string): Promise<void> {
   if (inSandbox()) return;
-  await queueTelegramMessage(text.replace(/\*\*/g, ''), imageB64).catch(() => {});
+  await queueTelegramMessage(stripForeignScript(text.replace(/\*\*/g, '')), imageB64).catch(() => {});
 }
 
 /** Dzaryx qui cherche seul (outils de lecture + web), qualité Sonnet. */

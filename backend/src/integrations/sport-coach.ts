@@ -729,9 +729,9 @@ export async function jobSportWatch(): Promise<void> {
 }
 
 /** Séance du jour pour l'assistant GPS (presence.ts). */
-export async function sportToday(): Promise<{ date: string; slot: PlanSlot | null; label: string | null; arrived: boolean; skipped: boolean }> {
+export async function sportToday(day?: string): Promise<{ date: string; slot: PlanSlot | null; label: string | null; arrived: boolean; skipped: boolean }> {
   const st = await getState();
-  const { date } = localNow();
+  const date = day ?? localNow().date;   // 30/11 : le message du soir parlait de DEMAIN avec la séance d'AUJOURD'HUI
   const slot = st.plan[date] ?? null;
   return { date, slot, label: slot ? SESSIONS[slot.type].label : null, arrived: !!st.arrived[date], skipped: !!st.skips[date] };
 }

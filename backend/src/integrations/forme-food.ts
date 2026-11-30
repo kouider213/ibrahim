@@ -582,10 +582,11 @@ function sleepUsual(all: HDay[], date: string): number | null {
 
 async function dayContext(date: string): Promise<string> {
   const bits: string[] = [];
-  const sp = await import('./sport-coach.js').then(m => m.sportToday()).catch(() => null);
+  const sp = await import('./sport-coach.js').then(m => m.sportToday(date)).catch(() => null);
+  const ce = date === localNow().date ? "AUJOURD'HUI" : 'CE JOUR-LÀ';
   // 05/11 : jeudi sans séance → le message du réveil parlait quand même de « séance très légère » : le dire noir sur blanc
-  if (sp?.label && !sp.skipped) bits.push(`Séance de sport prévue aujourd'hui : ${sp.label}.`);
-  else bits.push(`PAS DE SPORT AUJOURD'HUI (${sp?.skipped ? 'séance annulée' : 'jour sans séance'}) : ne parle d'AUCUNE séance, salle ou entraînement ; au plus de la marche / bouger un peu.`);
+  if (sp?.label && !sp.skipped) bits.push(`Séance de sport prévue ${ce.toLowerCase()} : ${sp.label}.`);
+  else bits.push(`PAS DE SPORT ${ce} (${sp?.skipped ? 'séance annulée par Kouider' : 'jour sans séance'}) : ne parle d'AUCUNE séance, salle ou entraînement ; au plus de la marche / bouger un peu.`);
   const { localTs } = await import('./morning-routine.js');
   const ev = await import('./google-calendar.js').then(m => m.listAgendaRange(new Date(localTs(date, '00:00')).toISOString(), new Date(localTs(date, '23:59')).toISOString(), 15)).then(x => x ?? []).catch(() => []);
   if (ev.length) bits.push(`Agenda (FIK) : ${ev.slice(0, 8).map(e => `${e.start?.dateTime ? localNow(Date.parse(e.start.dateTime)).hhmm : ''} ${e.summary ?? ''}`.trim()).join(' ; ')}.`);
@@ -628,9 +629,14 @@ export async function eveningSleepMessage(): Promise<string | null> {
   const b = await foodBudget('kouider', date);
   const cfg = await import('./morning-routine.js').then(m => m.getRoutineConfig()).catch(() => null);
   const tomorrow = cfg?.days[(weekday + 1) % 7];
-  const wake = tomorrow?.kind !== 'none' ? tomorrow?.wake ?? null : null;   // 21/11 : dimanche « none » gardait réveil 05:00 → coucher conseillé trop tôt
+  let wake = tomorrow?.kind !== 'none' ? tomorrow?.wake ?? null : null;   // 21/11 : dimanche « none » gardait réveil 05:00 → coucher conseillé trop tôt
+  // 30/11 : séance de demain annulée → pas de réveil sportif 5h00 (il recevait « couché 20:45 » à 21h15)
+  if (wake && tomorrow?.kind === 'sport' && await import('./sport-coach.js').then(m => m.isSportSkipped(addDays(date, 1))).catch(() => false)) wake = null;
   const adv = await import('./sleep-coach.js').then(m => m.bedtimeAdvance()).catch(() => ({ minutes: 0, why: '' }));
-  const bed = wake ? (() => { const [h, m] = wake.split(':').map(Number); const t = (h! * 60 + m! - 7.5 * 60 - 15 - adv.minutes + 1440) % 1440; return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; })() : null;
+  let bed = wake ? (() => { const [h, m] = wake.split(':').map(Number); const t = (h! * 60 + m! - 7.5 * 60 - 15 - adv.minutes + 1440) % 1440; return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; })() : null;
+  // jamais une heure de coucher déjà passée : au plus tôt dans 30 min
+  const nowMin = (() => { const [h, m] = localNow().hhmm.split(':').map(Number); return h! * 60 + m!; })();
+  if (bed) { const [bh, bm] = bed.split(':').map(Number); const bMin = bh! * 60 + bm!; if (bMin >= 12 * 60 && bMin < nowMin + 30) { const t = Math.min(nowMin + 30, 23 * 60 + 59); bed = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; } }
   const all = await health();
   const last = all.find(x => x.date === date)?.sleep_h;
   const facts = [budgetFacts(b), wake ? `Réveil demain : ${wake} → pour 7 h 30 de sommeil il doit être au lit vers ${bed}${adv.minutes ? ` (avancé de ${adv.minutes} min : ${adv.why})` : ''}.` : '', last ? `Nuit dernière : ${last} h.` : '', await dayContext(addDays(date, 1)).then(x => x ? `DEMAIN — ${x}` : '')].filter(Boolean).join('\n');
