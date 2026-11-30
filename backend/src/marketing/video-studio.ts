@@ -907,7 +907,7 @@ export async function videoStudioTool(input: Record<string, unknown>, actor = 'k
   // 30/11 : pubs motion design (style « Tout Oran ») + choix du jour + sa pub à lui
   if (action === 'pub_ideas') return (await import('./pub-mg.js')).proposePubConcepts(String(input['idea'] ?? ''));
   if (action === 'pub_mg') return (await import('./pub-mg.js')).createMgPub(input, actor);
-  if (action === 'pub_mine_wait') return (await import('./pub-mg.js')).waitMyPub();
+  if (action === 'pub_mine_wait') return (await import('./pub-mg.js')).waitMyPub(input['job_id'] ? String(input['job_id']) : '');
   if (action === 'pub_skip') return (await import('./pub-mg.js')).skipPubToday();
   if (action === 'pub_tiktok') return (await import('./tiktok-pub.js')).tiktokPubTool(input, actor);
   if (action === 'publish_tiktok') return (await import('./tiktok-pub.js')).publishPubTool(input);   // 24/11 : valider + publier sur TikTok

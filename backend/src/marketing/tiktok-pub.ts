@@ -924,9 +924,16 @@ export async function offerPubChoice(job: StudioJob, prime?: { at: Date; label: 
   ];
   if (prime && prime.at.getTime() - Date.now() > 20 * 60_000)
     opts.push({ label: `⏰ Valider et publier ${prime.label.replace(/\s*\(.*\)\s*$/, '')} (heure d'Oran)`, tool: 'video_studio', input: { action: 'publish_tiktok', job_id: job.id, at: prime.at.toISOString() } });
+  // 30/11 Kouider : « il me propose pas le truc quand je vais rajouter une musique et lui renvoyer pour qu'il la publie au bon moment »
+  opts.push({ label: '🎵 J\'ajoute ma musique et je te la renvoie', tool: 'video_studio', input: { action: 'pub_mine_wait', job_id: job.id } });
   opts.push({ label: '❌ Ne pas la publier', tool: 'video_studio', input: { action: 'publish_tiktok', job_id: job.id, decline: true } });
   if (prime) await savePubSlots([...(await pubSlots()).filter(s => s.jobId !== job.id), { jobId: job.id, at: prime.at.toISOString(), mode: 'remind', title: job.title }]);
   await createDecision(`🎬 Ta pub « ${job.title} » est prête (vidéo juste au-dessus). Tu la valides et je la publie sur ton TikTok ?`, opts);
+}
+
+/** 30/11 : retire les créneaux (rappel / publication programmée) d'une pub. */
+export async function dropPubSlots(jobId: string): Promise<void> {
+  await savePubSlots((await pubSlots()).filter(s => s.jobId !== jobId));
 }
 
 /** 30/11 : sa pub à lui (sa musique) prend la place des pubs de Dzaryx pas encore publiées (48 h) → leurs créneaux sont retirés. */
@@ -1023,7 +1030,7 @@ const PUB_NOW = /maintenant|tout de suite|direct|de suite|now/i;
 // Les boutons partent par le bot des notifs (autre chat) → dans le chat Dzaryx il répond avec ses mots : « je valide », « elle est bien »,
 // « partage-la » = publiée AU MEILLEUR CRÉNEAU (jamais tout de suite sauf « maintenant »). Créneau passé → le prochain bon créneau.
 const PUB_OK = /^(je (la )?valide|valid[ée]e?|valide[- ]la|c'?est valid[ée]|elle est (bien|top|parfaite|bonne|nickel|valid[ée]e)|top|parfait|nickel|j'?aime bien|ok (pour )?(la )?(pub|vid[ée]o))(?![a-zà-ÿ])/i;
-async function nextSlot(job: StudioJob): Promise<{ at: string; label: string }> {
+export async function nextSlot(job: StudioJob): Promise<{ at: string; label: string }> {
   const saved = (await pubSlots()).find(x => x.jobId === job.id && Date.parse(x.at) - Date.now() > 5 * 60_000);
   const at = saved ? new Date(saved.at) : (bestPostSlots().find(x => x.prime) ?? bestPostSlots()[0])?.at;
   const d = at ?? new Date(Date.now() + 3600_000);
