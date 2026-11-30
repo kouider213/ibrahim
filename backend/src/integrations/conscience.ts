@@ -33,7 +33,9 @@ export async function createDecision(title: string, options: DecisionOption[], s
   // sans outil : au choix, le cerveau complet s'en charge avec ses vrais outils.
   const { Dzaryx_TOOLS } = await import('./tools.js');
   const known = new Set(Dzaryx_TOOLS.map(t => t.name));
-  options = options.map(o => o.tool && !known.has(o.tool) ? { label: o.label, say: o.say } : o);
+  // 30/11 08h51 : « Voir la pub » → tool « decision » action « review » (inventée) → « ❌ Il faut title et au moins 2 options ».
+  // Un bouton qui rappelle l'outil decision lui-même ne fait rien → bouton sans outil (le cerveau complet s'en charge).
+  options = options.map(o => o.tool && (!known.has(o.tool) || (o.tool === 'decision' && !['choose', 'list'].includes(String(o.input?.['action'] ?? '')))) ? { label: o.label, say: o.say } : o);
   const d: Decision = { id: uid(), at: Date.now(), title: title.slice(0, 1600), options: options.slice(0, 4) };
   const list = (await kvJson<Decision[]>(DEC_KEY, [])).filter(x => Date.now() - x.at < 2 * 86_400_000);
   list.push(d);
@@ -538,6 +540,8 @@ export async function jobConscience(): Promise<string> {
   if (/conseil/i.test(kind) && urgency < 3 && (todayN >= 4 || log.some(n => Date.now() - n.at < 3 * 3600_000) || where === 'work')) return 'tu (conseil : trop tôt)';
   if (urgency < 2 && (scores[kind] ?? 0) <= -3) return `tu (${kind} ignoré d'habitude)`;
   if (urgency < 3 && await consciencePaused()) return 'tu (pause)';
+  // 30/11 : une pub TikTok a déjà ses boutons (publier / 🎵 ma musique / ne pas publier) → la Conscience ne la relance pas
+  if (urgency < 3 && /\bpub\b|tiktok/i.test(`${kind} ${o.text}`) && (await kvJson<Decision[]>(DEC_KEY, [])).some(d => /^🎬/.test(d.title) && Date.now() - d.at < 24 * 3600_000)) return 'tu (pub : ses boutons suffisent)';
   log.push({ id: uid(), at: Date.now(), kind, text: o.text, urgency });
   await kvPut(LOG, log.slice(-200));
   if (o.options?.length) await createDecision(`🧠 ${o.text}`, o.options.map(x => ({ label: x.label, tool: x.tool, input: x.input })));

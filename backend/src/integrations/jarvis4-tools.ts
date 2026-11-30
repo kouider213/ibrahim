@@ -76,6 +76,7 @@ export async function runJarvis4Tool(name: string, input: Record<string, unknown
       if (a === 'choose') return c.chooseDecision(null, Number(input['n']) || 1);
       if (a === 'list') { const l = await c.pendingDecisions(); return l.length ? l.map(d => `• ${d.title}\n${d.options.map((o, i) => `  ${i + 1}. ${o.label}`).join('\n')}`).join('\n') : 'Aucune décision en attente.'; }
       const opts = Array.isArray(input['options']) ? input['options'] as Array<{ label: string; tool?: string; input?: Record<string, unknown> }> : [];
+      if (a !== 'create') return `❌ Action « ${a} » inconnue pour decision (create, choose, list).`;
       if (!input['title'] || opts.length < 2) return '❌ Il faut title et au moins 2 options.';
       await c.createDecision(String(input['title']), opts);
       return '🔘 Choix envoyé sur son Telegram (il répond juste le chiffre). Dis-lui simplement de répondre 1, 2 ou 3.';
