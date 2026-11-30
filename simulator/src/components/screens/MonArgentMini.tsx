@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { apiFetch } from '../../services/api.ts';
 import { T, money, glass } from '../ui/Kit.tsx';
-import { addSnus, snusPrice, SRC_COL, type MonArgent } from './MonArgentScreen.tsx';
+import { addSnus, snusPrice, SRC_COL, CASH_SHORTCUTS, type MonArgent } from './MonArgentScreen.tsx';
 
 // Carte « Mon argent » de la page Aujourd'hui (27/11) : total du jour, snus du jour, +1 / +5 / +10 pièces au prix normal (6 €), 1 à 6 € / 1 à 5 € en un appui.
 // Privée : si le serveur refuse (autre compte que Kouider), la carte ne s'affiche pas.
@@ -12,6 +12,7 @@ export function MonArgentMini() {
   const [qty, setQty] = useState(0);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
+  const [out, setOut] = useState<{ cat: string; amount: string } | null>(null);   // 30/11 « j'ai pris du cash »
   useEffect(() => { apiFetch<MonArgent>('/api/mon-argent').then(setO).catch(() => setO(null)); }, []);
   if (!o) return null;
   const hide = localStorage.getItem('dz:argent:hide') === '1';
@@ -63,8 +64,18 @@ export function MonArgentMini() {
         {qty > 0 && <button disabled={busy} onClick={() => void save()} style={{ flex: 1.6, padding: '11px 0', borderRadius: 14, border: `1px solid ${SRC_COL.snus}`, background: 'transparent', color: T.text, fontSize: 13.5, fontWeight: 800, fontFamily: T.font, cursor: 'pointer' }}>{busy ? '…' : `Noter ${qty} = ${money(p!.amount)}`}</button>}
       </div>
       {qty === 0 && <div style={{ display: 'flex', gap: 14, marginTop: 10, fontSize: 12.5, fontWeight: 700 }}>
-        <span role="button" onClick={take} style={{ color: T.bad, cursor: 'pointer' }}>➖ J'ai pris dessus</span>
+        <span role="button" onClick={() => setOut(v => v ? null : { cat: '', amount: '' })} style={{ color: T.bad, cursor: 'pointer' }}>💸 J'ai pris du cash</span>
+        <span role="button" onClick={take} style={{ color: T.muted, cursor: 'pointer' }}>➖ Pris sur les ventes</span>
         {last && <span role="button" onClick={undoLast} style={{ color: T.muted, cursor: 'pointer' }}>↩ Annuler la dernière</span>}
+      </div>}
+      {out && qty === 0 && <div style={{ marginTop: 10 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0,1fr))', gap: 6 }}>
+          {CASH_SHORTCUTS.map(c => <button key={c.id} onClick={() => setOut(v => ({ amount: v?.amount ?? '', cat: c.id }))} style={{ padding: '8px 2px', borderRadius: 12, border: `1.5px solid ${out.cat === c.id ? T.bad : T.line}`, background: out.cat === c.id ? 'rgba(255,90,90,0.14)' : 'transparent', color: T.text, fontSize: 11, fontWeight: 800, fontFamily: T.font, cursor: 'pointer' }}><div style={{ fontSize: 20 }}>{c.icon}</div>{c.label}</button>)}
+        </div>
+        {out.cat && <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+          <input autoFocus inputMode="decimal" placeholder="Montant €" value={out.amount} onChange={e => setOut(v => v && { ...v, amount: e.target.value.replace(',', '.').replace(/[^\d.]/g, '') })} style={{ flex: 1, minWidth: 0, padding: '10px 12px', borderRadius: 12, border: `1px solid ${T.line}`, background: 'var(--dz-card)', color: T.text, fontSize: 16, fontFamily: T.font }} />
+          <button disabled={busy || !(Number(out.amount) > 0)} onClick={() => void post('/api/mon-argent/depense', { cat: out.cat, amount: Number(out.amount), cash: true }, 'Noté').then(() => setOut(null))} style={{ padding: '0 16px', borderRadius: 12, border: 'none', background: T.bad, color: '#fff', fontSize: 14, fontWeight: 800, fontFamily: T.font, cursor: 'pointer', opacity: Number(out.amount) > 0 ? 1 : 0.5 }}>{busy ? '…' : 'Noter'}</button>
+        </div>}
       </div>}
       {msg ? <div style={{ fontSize: 12.5, color: T.ok, marginTop: 8 }}>{msg}</div>
         : qty > 0 ? <div style={{ fontSize: 12, color: T.muted, marginTop: 8 }}>Prix normal : 6 € la pièce. Lot dès 10 à 5 € : dans « Détails ». <span role="button" onClick={() => setQty(0)} style={{ color: T.bad, fontWeight: 700, cursor: 'pointer' }}>Effacer</span></div> : null}

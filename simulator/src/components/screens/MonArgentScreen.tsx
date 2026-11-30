@@ -79,6 +79,12 @@ function Donut({ rows, size = 120, label }: { rows: Src[]; size?: number; label:
   );
 }
 
+// 30/11 Kouider : « quand je prends du cash » → raccourcis (mêmes ids que DEP_CATS côté serveur)
+export const CASH_SHORTCUTS = [
+  { id: 'nourriture', label: 'Nourriture', icon: '🍔' }, { id: 'courses', label: 'Courses', icon: '🛒' }, { id: 'essence', label: 'Essence', icon: '⛽' },
+  { id: 'ibrahim', label: 'Ibrahim', icon: '👦' }, { id: 'hayati', label: 'Hayati', icon: '❤️' },
+] as const;
+
 export default function MonArgentScreen() {
   const [o, setO] = useState<MonArgent | null>(null);
   const [err, setErr] = useState('');
@@ -159,6 +165,7 @@ export default function MonArgentScreen() {
         {/* Discret / dinars / dépôt / retrait */}
         <div style={{ display: 'flex', gap: 6, marginTop: -6, marginBottom: 14, flexWrap: 'wrap' }}>
           {[{ l: hide ? '👁 Afficher' : '🙈 Discret', f: () => toggle('hide') }, ...(rate ? [{ l: da ? '€ Euros' : 'DA Dinars', f: () => toggle('da') }] : []),
+            { l: '💸 J\'ai pris du cash', f: () => { setG(v => ({ ...v, cat: 'nourriture', cash: true, amount: '', why: '' })); setSheet('depense'); } },
             { l: '🏦 Dépôt', f: () => setSheet('depot') }, { l: '💵 Retrait', f: () => setSheet('retrait') }].map(b => (
             <button key={b.l} onClick={b.f} style={{ flex: 1, minWidth: 74, padding: '9px 6px', borderRadius: 12, border: `1px solid ${T.line}`, background: 'var(--dz-card)', color: T.text, fontSize: 12.5, fontWeight: 700, fontFamily: T.font, cursor: 'pointer' }}>{b.l}</button>
           ))}
@@ -427,11 +434,15 @@ export default function MonArgentScreen() {
         </Sheet>
       )}
       {sheet === 'depense' && x && (
-        <Sheet title="🧾 Nouvelle dépense" onClose={() => setSheet('')} footer={<Btn variant="primary" disabled={busy || !(Number(g.amount) > 0)} onClick={() => void post('/api/mon-argent/depense', { cat: g.cat, amount: Number(g.amount), cash: g.cash, label: g.why }, r => { setSheet(''); setG(v => ({ ...v, amount: '', why: '' })); flash(`✅ ${r.message}`); })} style={{ width: '100%' }}>Enregistrer</Btn>}>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
-            {x.depCats.map(c => <button key={c.id} onClick={() => setGG('cat', c.id)} style={{ padding: '8px 10px', borderRadius: 12, border: `1px solid ${g.cat === c.id ? T.accent : T.line}`, background: g.cat === c.id ? tone(T.accent, 0.15) : 'transparent', color: T.text, fontSize: 13, fontWeight: 700, fontFamily: T.font, cursor: 'pointer' }}>{c.icon} {c.label}</button>)}
+        <Sheet title={g.cash ? '💸 J\'ai pris du cash' : '🧾 Nouvelle dépense'} subtitle="Choisis pour quoi, tape le montant : ton cash baisse" onClose={() => setSheet('')} footer={<Btn variant="primary" disabled={busy || !(Number(g.amount) > 0)} onClick={() => void post('/api/mon-argent/depense', { cat: g.cat, amount: Number(g.amount), cash: g.cash, label: g.why }, r => { setSheet(''); setG(v => ({ ...v, amount: '', why: '' })); flash(`✅ ${r.message}`); })} style={{ width: '100%' }}>Enregistrer</Btn>}>
+          {/* 30/11 Kouider : raccourcis « j'ai pris du cash » */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0,1fr))', gap: 6, marginBottom: 10 }}>
+            {CASH_SHORTCUTS.map(c => <button key={c.id} onClick={() => { setGG('cat', c.id); setGG('cash', true); }} style={{ padding: '10px 2px', borderRadius: 14, border: `1.5px solid ${g.cat === c.id ? T.accent : T.line}`, background: g.cat === c.id ? tone(T.accent, 0.18) : 'var(--dz-card)', color: T.text, fontSize: 11.5, fontWeight: 800, fontFamily: T.font, cursor: 'pointer' }}><div style={{ fontSize: 22 }}>{c.icon}</div>{c.label}</button>)}
           </div>
-          <Field label="Montant (€)"><input inputMode="decimal" value={g.amount} onChange={e => setGG('amount', e.target.value.replace(',', '.'))} style={inputStyle} /></Field>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
+            {x.depCats.filter(c => !CASH_SHORTCUTS.some(k => k.id === c.id)).map(c => <button key={c.id} onClick={() => setGG('cat', c.id)} style={{ padding: '8px 10px', borderRadius: 12, border: `1px solid ${g.cat === c.id ? T.accent : T.line}`, background: g.cat === c.id ? tone(T.accent, 0.15) : 'transparent', color: T.text, fontSize: 13, fontWeight: 700, fontFamily: T.font, cursor: 'pointer' }}>{c.icon} {c.label}</button>)}
+          </div>
+          <Field label="Montant (€)"><input autoFocus inputMode="decimal" value={g.amount} onChange={e => setGG('amount', e.target.value.replace(',', '.'))} style={inputStyle} /></Field>
           <Field label="Note (facultatif)"><input value={g.why} onChange={e => setGG('why', e.target.value)} placeholder="ex. carrelage de la douche" style={inputStyle} /></Field>
           <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 14 }}><input type="checkbox" checked={g.cash} onChange={e => setGG('cash', e.target.checked)} /> Payé en cash (le cash baisse)</label>
         </Sheet>
@@ -439,7 +450,7 @@ export default function MonArgentScreen() {
       {(sheet === 'depot' || sheet === 'retrait') && (
         <Sheet title={sheet === 'depot' ? '🏦 Déposer du cash sur le compte' : '💵 Retirer du compte en cash'} subtitle={sheet === 'depot' ? 'Le cash baisse, le compte monte' : 'Le compte baisse, le cash monte'} onClose={() => setSheet('')}
           footer={<Btn variant="primary" disabled={busy || !(Number(g.amount) > 0)} onClick={() => void post('/api/mon-argent/transfert', { kind: sheet, amount: Number(g.amount), why: g.why }, r => { setSheet(''); setG(v => ({ ...v, amount: '', why: '' })); flash(`✅ ${r.message}`); })} style={{ width: '100%' }}>Valider</Btn>}>
-          <Field label="Montant (€)"><input inputMode="decimal" value={g.amount} onChange={e => setGG('amount', e.target.value.replace(',', '.'))} style={inputStyle} /></Field>
+          <Field label="Montant (€)"><input autoFocus inputMode="decimal" value={g.amount} onChange={e => setGG('amount', e.target.value.replace(',', '.'))} style={inputStyle} /></Field>
           <Field label="Pourquoi (facultatif)"><input value={g.why} onChange={e => setGG('why', e.target.value)} placeholder={sheet === 'retrait' ? 'ex. carrelage de la douche' : 'ex. surplus de la caisse'} style={inputStyle} /></Field>
         </Sheet>
       )}
