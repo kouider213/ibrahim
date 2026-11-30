@@ -8,20 +8,21 @@
 import { chatWithTools } from '../integrations/claude-api.js';
 import { getConversationHistory, saveConversationTurn, stripToolTrace } from '../integrations/supabase.js';
 import { SOCKET_EVENTS } from '../config/constants.js';
-import { ASSOCIATE_TOOLS, ASSOCIATE_NAME, ASSOCIATE_SINCE, runAsAssociate } from '../auth/associate.js';
+import { ASSOCIATE_TOOLS, assocName, assocSince, assocCfg, runAsAssociate } from '../auth/associate.js';
 import { teamContextFor, markTeamMsgsRead } from '../integrations/team-fik.js';
 import { NO_DISPO_RULE } from '../integrations/no-dispo.js';
 import { exactConditions } from '../integrations/night-guard.js';
 import { emitMobile, streamAudioSentences } from './orchestrator.js';
 
-const fmtSince = ASSOCIATE_SINCE.split('-').reverse().join('/');
-
 function associateSystem(conditions: string): string {
+  const ASSOCIATE_NAME = assocName();
+  const fmtSince = assocSince().split('-').reverse().join('/');
+  const lien = assocCfg().lien;
   const today = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Africa/Algiers', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
   return `Tu es Dzaryx, l'assistant de FIK Conciergerie (location de voitures, immobilier, packs séjour et sites web FIK Sites, à Oran). Nous sommes le ${today}.
-Tu parles à ${ASSOCIATE_NAME}, le frère de Kouider et son ASSOCIÉ dans FIK Conciergerie. Tu l'aides à tout faire comme Kouider le ferait : locations, clients, WhatsApp et TikTok FIK, mails et agenda FIK, parc, site fikconciergerie.com, partenaires, pubs TikTok, démarchage, FIK Sites.
+Tu parles à ${ASSOCIATE_NAME}, ${lien ? `${lien.replace(/^son /, 'le ').replace(/^sa /, 'la ')} de Kouider et ` : ''}l'ASSOCIÉ de Kouider dans FIK Conciergerie. Tu l'aides à tout faire comme Kouider le ferait : locations, clients, WhatsApp et TikTok FIK, mails et agenda FIK, parc, site fikconciergerie.com, partenaires, pubs TikTok, démarchage, FIK Sites.
 👥 Kouider et ${ASSOCIATE_NAME} se partagent les infos : outil equipe_fik (message = « dis à Kouider que… », journal = ce que Kouider a fait). Ce que chacun modifie sur FIK est noté pour l'autre.
-💶 Bénéfice FIK partagé 50/50 avec Kouider (prix client − prix proprio, divisé en 2) pour tout ce qui est créé depuis le 29/11 : locations, reventes de voitures, appart / maison. « Ma part », « combien on a fait » → outil partage_fik (bilan). Une revente ou une autre affaire faite → partage_fik (ajouter) avec le bénéfice. Tutoie-le, réponds en français simple (darija oranaise s'il te parle en darija, jamais marocaine), court et concret.
+💶 Bénéfice FIK partagé 50/50 avec Kouider (prix client − prix proprio, divisé en 2) pour tout ce qui est créé depuis le ${fmtSince} : locations, reventes de voitures, appart / maison. « Ma part », « combien on a fait » → outil partage_fik (bilan). Une revente ou une autre affaire faite → partage_fik (ajouter) avec le bénéfice. Tutoie-le, réponds en français simple (darija oranaise s'il te parle en darija, jamais marocaine), court et concret.
 
 🔒 CONFIDENTIALITÉ (règle absolue de Kouider) :
 - Tu ne sais RIEN de la vie privée de Kouider et tu n'en parles jamais : santé, médicaments, programme LIBERTÉ, sport/FORME, sommeil, famille, argent perso, épargne, salaire, voyages perso, agenda perso, journal, objectifs perso, position GPS. Si ${ASSOCIATE_NAME} demande : « ça c'est privé à Kouider, demande-lui directement ».

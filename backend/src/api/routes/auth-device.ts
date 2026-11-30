@@ -3,16 +3,19 @@ import { randomInt } from 'crypto';
 import { extractBearerToken } from '../../auth/tokens.js';
 import {
   verifyPassword, setPassword, issueDeviceToken, revokeDeviceToken, revokeAllDevices,
-  listDevices, legacyMobileAllowed, isBlocked, setBlocked, hasPassword, type DeviceActor,
+  listDevices, legacyMobileAllowed, isBlocked, hasPassword, type DeviceActor,
 } from '../../auth/device-auth.js';
 import { requireMobileAuth } from '../middleware/auth.js';
 import { queueTelegramMessage } from '../../notifications/tg-outbox.js';
+import { assocCfg, assocName } from '../../auth/associate.js';
+import { assocConfigReady, updateAssocConfig } from '../../auth/associate-config.js';
 
 // Connexion de l'app : identifiant + mot de passe vérifiés côté serveur → jeton propre à l'appareil.
 // Anti-devinette : 5 échecs / 15 min par adresse IP, et 20 échecs / heure au total (puis blocage 1 h + alerte Telegram).
 
 const router = Router();
-const USERS: Record<string, DeviceActor> = { kouider: 'kouider', houari: 'houari', karim: 'karim' };
+// 30/11 : l'identifiant de l'associé suit son nom (Réglages › Associé) — « karim », « houaribof »…
+const userFor = (u: string): DeviceActor | undefined => (u === 'kouider' ? 'kouider' : u === 'houari' ? 'houari' : u && u === assocCfg().login ? 'karim' : undefined);
 
 const ipFails = new Map<string, number[]>();
 let globalFails: number[] = [];
@@ -46,7 +49,8 @@ router.post('/login', async (req, res) => {
   if (blocked) { res.status(429).json({ error: blocked }); return; }
 
   const body = (req.body ?? {}) as { user?: string; password?: string; label?: string };
-  const actor = USERS[String(body.user ?? '').toLowerCase().trim()];
+  await assocConfigReady;
+  const actor = userFor(String(body.user ?? '').toLowerCase().replace(/\s+/g, '').trim());
   const password = String(body.password ?? '');
   if (!actor || !password || !(await verifyPassword(actor, password))) {
     recordFail(ip, String(body.user ?? '').slice(0, 30));
@@ -57,7 +61,7 @@ router.post('/login', async (req, res) => {
   if (isBlocked(actor)) {
     if (Date.now() - lastBlockedAlert > 3_600_000) {
       lastBlockedAlert = Date.now();
-      void queueTelegramMessage('🔒 Karim a essayé de se connecter à l’app, mais son accès est bloqué (Réglages › Accès de Karim).').catch(() => {});
+      void queueTelegramMessage(`🔒 ${assocName()} a essayé de se connecter à l’app, mais il n’est pas associé actif (Réglages › Associé).`).catch(() => {});
     }
     res.status(403).json({ error: 'Ton accès à l’app est suspendu pour le moment. Vois avec Kouider.' });
     return;
@@ -68,7 +72,7 @@ router.post('/login', async (req, res) => {
   console.log(`[auth] connexion ${actor} — ${label}`);
   if (actor === 'karim') {
     const n = listDevices('karim').filter(d => !d.label.startsWith('service:')).length;
-    void queueTelegramMessage(`🔑 Karim vient de se connecter à l’app (${label.replace(/\s*—.*$/, '')}) · ${n} appareil${n > 1 ? 's' : ''} connecté${n > 1 ? 's' : ''}. Tu peux le bloquer dans Réglages › Accès de Karim.`).catch(() => {});
+    void queueTelegramMessage(`🔑 ${assocName()} vient de se connecter à l’app (${label.replace(/\s*—.*$/, '')}) · ${n} appareil${n > 1 ? 's' : ''} connecté${n > 1 ? 's' : ''}. Tu peux le désactiver dans Réglages › Associé.`).catch(() => {});
   }
 
   res.json({ token, actor });
@@ -76,7 +80,8 @@ router.post('/login', async (req, res) => {
 
 // GET /api/auth/me → { actor }
 router.get('/me', requireMobileAuth, (req, res) => {
-  res.json({ actor: req.mobileActor?.id, legacy: legacyMobileAllowed() });
+  const c = assocCfg();   // 30/11 : nom de l'associé + actif (l'app affiche son nom, cache le 50/50 s'il est inactif)
+  res.json({ actor: req.mobileActor?.id, legacy: legacyMobileAllowed(), associate: { name: c.name, login: c.login, active: c.active, since: c.since } });
 });
 
 // POST /api/auth/password { current, next, logoutOthers? } — changer son mot de passe
@@ -111,7 +116,8 @@ const kouiderOnly = (req: { mobileActor?: { id?: string } }) => req.mobileActor?
 async function accessState() {
   const devs = listDevices('karim').filter(d => !d.label.startsWith('service:'))
     .map(d => ({ id: d.h.slice(0, 10), label: d.label, created: d.created, last: d.last ?? null }));
-  return { appUrl: APP_URL, user: 'karim', blocked: isBlocked('karim'), hasPassword: await hasPassword('karim'), devices: devs };
+  const c = assocCfg();
+  return { appUrl: APP_URL, user: c.login, name: c.name, lien: c.lien, active: c.active, since: c.since, periods: c.periods, blocked: isBlocked('karim'), hasPassword: await hasPassword('karim'), devices: devs };
 }
 
 // Mot de passe facile à dicter / taper sur iPhone : fik-1234-5678
@@ -136,17 +142,22 @@ router.post('/access', requireMobileAuth, async (req, res) => {
   const action = String((req.body ?? {}).action ?? '');
   let password: string | undefined;
   let loggedOut = 0;
-  if (action === 'block') loggedOut = await setBlocked('karim', true);
-  else if (action === 'unblock') await setBlocked('karim', false);
+  let notes: string[] = [];
+  // 30/11 : bouton associé actif / inactif + nom (« block / unblock » = désactiver / activer, gardés pour les anciennes apps)
+  if (action === 'config' || action === 'block' || action === 'unblock') {
+    const b = (req.body ?? {}) as { active?: boolean; name?: string; lien?: string; since?: string; newPerson?: boolean };
+    const r = await updateAssocConfig(action === 'config' ? b : { active: action === 'unblock' });
+    loggedOut = r.loggedOut; notes = r.notes;
+  }
   else if (action === 'logout') loggedOut = await revokeAllDevices('karim');
   else if (action === 'new_password') {
     password = newPassword();
     await setPassword('karim', password);
-    await setBlocked('karim', false);
+    if (!assocCfg().active) await updateAssocConfig({ active: true });
     loggedOut = await revokeAllDevices('karim');
-  } else { res.status(400).json({ error: 'action inconnue' }); return; }
-  console.log(`[auth] accès Karim : ${action}${loggedOut ? ` (${loggedOut} appareil(s) déconnecté(s))` : ''}`);
-  res.json({ ...(await accessState()), loggedOut, ...(password ? { password } : {}) });
+  } else if (action !== 'config' && action !== 'block' && action !== 'unblock') { res.status(400).json({ error: 'action inconnue' }); return; }
+  console.log(`[auth] associé (${assocName()}) : ${action}${loggedOut ? ` (${loggedOut} appareil(s) déconnecté(s))` : ''}`);
+  res.json({ ...(await accessState()), loggedOut, notes, ...(password ? { password } : {}) });
 });
 
 export default router;

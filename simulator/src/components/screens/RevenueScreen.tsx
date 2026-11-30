@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { ClientName } from '../ClientSheet.tsx';
-import { business, apiFetch, getSimActor, type RevenueSummary, type FinancialReport, type FinancialBooking, type ProfitLedger } from '../../services/api.ts';
+import { business, apiFetch, getSimActor, type RevenueSummary, type FinancialReport, type FinancialBooking, type ProfitLedger, getAssoc } from '../../services/api.ts';
 import { SkeletonCards } from '../ui/Premium.tsx';
 import { T, tone, Screen, PageHeader, Segmented, Kpi, KpiGrid, Card, Row, Avatar, Badge, Btn, SectionTitle, Empty, money, Sheet, Field, inputStyle } from '../ui/Kit.tsx';
 import { Ico } from '../ui/Icon.tsx';
@@ -178,7 +178,7 @@ function PartnerCard({ who, value, label, sub, name }: { who: 'K' | 'H'; value: 
     <Card accent={c}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
         <Avatar name={name ?? (who === 'K' && getSimActor() === 'karim' ? 'Ka' : who)} color={c} size={30} />
-        <span style={{ fontSize: 13, fontWeight: 700, color: c }}>{name ?? (who === 'K' ? (getSimActor() === 'karim' ? 'Karim' : 'Kouider') : 'Propriétaires')}</span>
+        <span style={{ fontSize: 13, fontWeight: 700, color: c }}>{name ?? (who === 'K' ? (getSimActor() === 'karim' ? getAssoc().name : 'Kouider') : 'Propriétaires')}</span>
       </div>
       <div style={{ fontSize: 24, fontWeight: 800, letterSpacing: '-0.02em' }}>{value}</div>
       <div style={{ fontSize: 12.5, color: T.muted, marginTop: 2 }}>{label}</div>

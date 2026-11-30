@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { apiFetch } from '../../services/api.ts';
+import { apiFetch, getAssoc } from '../../services/api.ts';
 import { Hero, StatCard, SkeletonCards, SearchPill } from '../ui/Premium.tsx';
 import { btnStyle } from '../ui/Kit.tsx';
 import { Ico, Label } from '../ui/Icon.tsx';
@@ -66,7 +66,8 @@ type OfferForm = { type: OfferType; title: string; description: string; owner_pr
 const EMPTY_OFFER: OfferForm = { type: 'vehicle', title: '', description: '', owner_price: '', client_price: '', unit: 'jour', currency: 'EUR', capacity: '', location: '', conditions: '', available: true, add_to_fleet: true, publish_site: false, category: 'citadine', fuel: '', transmission: '' };
 
 export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }) {
-  const isKarim = actor === 'karim';   // 29/11 : Karim ajoute des partenaires (toujours partagés) mais ne voit pas le réglage de partage
+  const isKarim = actor === 'karim';
+  const hideShare = isKarim || !getAssoc().active;   // 30/11 : associé inactif → aucun choix de partage 50/50 // 29/11 : Karim ajoute des partenaires (toujours partagés) mais ne voit pas le réglage de partage
   const [list, setList] = useState<Partner[] | null>(null);
   const [q, setQ] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
@@ -172,8 +173,8 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
           </div>
           {field('name', 'Nom *', 'Houari Douba')}
           {field('nickname', 'Surnom / comment tu l\'appelles', 'Houari le proprio, Houari bof…')}
-          {!isKarim && <Toggle on={f.share_karim !== 'false'} onClick={() => setPForm(x => x && { ...x, f: { ...x.f, share_karim: x.f.share_karim === 'false' ? 'true' : 'false' } })}
-            text={f.share_karim !== 'false' ? '🤝 Bénéfice partagé 50/50 avec Karim' : '👤 Bénéfice à moi seul (pas de partage avec Karim)'} />}
+          {!hideShare && <Toggle on={f.share_karim !== 'false'} onClick={() => setPForm(x => x && { ...x, f: { ...x.f, share_karim: x.f.share_karim === 'false' ? 'true' : 'false' } })}
+            text={f.share_karim !== 'false' ? `🤝 Bénéfice partagé 50/50 avec ${getAssoc().name}` : `👤 Bénéfice à moi seul (pas de partage avec ${getAssoc().name})`} />}
           {field('role', 'Ce qu\'il fait', 'Loueur de voitures, agent immobilier, excursions…')}
           <span style={label}>Statut</span>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -302,7 +303,7 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
               <div style={{ fontSize: 21, fontWeight: 800 }}>{p.name} {p.rating ? <span style={{ color: C.gold, fontSize: 14 }}>{'★'.repeat(p.rating)}</span> : null}</div>
               {p.nickname && <div style={{ fontSize: 13.5, fontWeight: 600 }}>« {p.nickname} »</div>}
               <div style={{ color: C.muted, fontSize: 13 }}>{p.role || '—'} · <span style={{ color: STATUS_COL[p.status] ?? C.muted }}>{p.status}</span></div>
-              {!isKarim && <div style={{ marginTop: 5 }}><Badge text={p.share_karim === false ? '👤 Bénéfice à toi seul' : '🤝 50/50 avec Karim'} color={p.share_karim === false ? C.gold : C.green} /></div>}
+              {!hideShare && <div style={{ marginTop: 5 }}><Badge text={p.share_karim === false ? '👤 Bénéfice à toi seul' : `🤝 50/50 avec ${getAssoc().name}`} color={p.share_karim === false ? C.gold : C.green} /></div>}
             </div>
           </div>
           <div style={{ display: 'flex', gap: 6, marginTop: 12, flexWrap: 'wrap' }}>

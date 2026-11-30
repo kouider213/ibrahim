@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { getAssoc } from '../services/api.ts';
 
 // 29/11 (Kouider : « quand Karim va se connecter, Dzaryx doit lui montrer comment utiliser l'app, chaque bouton, chaque
 // détail, comme une vraie app pro au premier lancement »). Visite guidée plein écran : l'élément expliqué est mis en
@@ -9,7 +10,7 @@ export interface TourStep { page?: string; target?: string; title: string; text:
 const tool = (id: string, title: string, text: string): TourStep => ({ page: 'plus', target: `[data-tour="tool-${id}"]`, title, text, optional: true });
 
 export const KARIM_TOUR: TourStep[] = [
-  { title: 'Salut Karim 👋', text: "Bienvenue dans Dzaryx, l'app de FIK Conciergerie. Je te montre chaque bouton en 3 minutes. Tu peux revenir en arrière ou passer quand tu veux." },
+  { get title() { return `Salut ${getAssoc().name} 👋`; }, text: "Bienvenue dans Dzaryx, l'app de FIK Conciergerie. Je te montre chaque bouton en 3 minutes. Tu peux revenir en arrière ou passer quand tu veux." },
   { page: 'aujourdhui', target: '[data-tour="dock"]', title: 'La barre du bas', text: 'Tes raccourcis principaux, toujours visibles en bas de l\'écran, quelle que soit la page. Le rond lumineux au milieu, c\'est Dzaryx en vocal.' },
   { page: 'aujourdhui', target: '[data-tour="dock"] [aria-label="Aujourd\'hui"]', title: "Aujourd'hui", text: 'Ta page d\'accueil : ce qui se passe aujourd\'hui chez FIK.' },
   { page: 'aujourdhui', target: '[data-tour="page"]', title: 'Ta journée FIK', text: 'Les départs et retours de voitures du jour, l\'argent qui reste à encaisser, les rendez-vous FIK de l\'agenda et les voitures dehors. Le bouton « Demandes clients » t\'emmène directement aux nouveaux messages. Regarde-la chaque matin.' },

@@ -14,9 +14,10 @@
  * Le propriétaire des voitures (Houari) touche toujours son prix proprio : seule la marge est partagée.
  */
 import { kvGet, kvSet } from './app-store.js';
-import { inAssociateContext } from '../auth/associate.js';
+import { inAssociateContext, assocPeriodAt, assocName, assocCfg } from '../auth/associate.js';
 
-export const SPLIT_SINCE = process.env['FIK_SPLIT_SINCE'] || '2026-11-29';
+// 30/11 : plus de date fixe — le 50/50 vaut seulement pour ce qui est créé pendant une période où l'associé était ACTIF
+// (Réglages › Associé). Associé inactif = tout à Kouider.
 export const KARIM_PCT = 0.5;
 
 const HOUARI_BOF_RE = /houari\s*(bof|douba)/i;   // « avec Houari bof / Houari Douba » dans les notes → pas de partage
@@ -28,8 +29,14 @@ export function splitApplies(b: { created_at?: string | null; notes?: string | n
   if (!b.created_at) return false;
   if (b.solo) return false;                              // voiture / affaire d'un partenaire « à moi seul » (Houari Douba)                       // date inconnue → règle d'avant (100 % Kouider)
   if (b.rented_by === 'Houari') return false;            // location directe du propriétaire : pas de marge FIK
-  if (b.houari_bof || HOUARI_BOF_RE.test(String(b.notes ?? ''))) return false;
-  return algDate(b.created_at) >= SPLIT_SINCE;
+  const period = assocPeriodAt(algDate(b.created_at));
+  if (!period) return false;                             // pas d'associé actif ce jour-là → 100 % Kouider
+  // L'exclusion « Houari bof » ne vaut pas si l'associé, c'est justement Houari bof
+  const assocIsBof = /bof/i.test(period.name);
+  if (b.houari_bof) return false;                       // case « à moi seul » cochée par Kouider : toujours respectée
+  if (/houari\s*douba/i.test(String(b.notes ?? ''))) return false;
+  if (!assocIsBof && HOUARI_BOF_RE.test(String(b.notes ?? ''))) return false;
+  return true;
 }
 
 /** Parts de la marge : { kouider, karim }. */
@@ -73,7 +80,7 @@ export async function soloCarIds(): Promise<Set<string>> {
 }
 
 // ── Autres affaires FIK (reventes de voitures, appart / maison, autres) ─────────────────────────────────────
-export interface SplitDeal { id: string; d: string; at: string; who: 'kouider' | 'karim'; cat: string; label: string; margin: number; kouider: number; karim: number; houari_bof?: boolean }
+export interface SplitDeal { id: string; d: string; at: string; who: 'kouider' | 'karim'; assoc?: string; cat: string; label: string; margin: number; kouider: number; karim: number; houari_bof?: boolean }
 const DEALS_KEY = 'fik:split_deals';
 
 export async function listSplitDeals(): Promise<SplitDeal[]> {
@@ -84,7 +91,7 @@ export async function addSplitDeal(p: { who: 'kouider' | 'karim'; cat: string; l
   const at = new Date().toISOString();
   const applies = splitApplies({ created_at: at, houari_bof: p.houari_bof, notes: p.label });
   const s = splitMargin(r2(p.margin), applies);
-  const deal: SplitDeal = { id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, d: p.d ?? algDate(at), at, who: p.who, cat: p.cat, label: p.label.slice(0, 80), margin: r2(p.margin), kouider: s.kouider ?? 0, karim: s.karim ?? 0, ...(applies ? {} : { houari_bof: true }) };
+  const deal: SplitDeal = { id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, d: p.d ?? algDate(at), at, who: p.who, assoc: assocPeriodAt(algDate(at))?.name, cat: p.cat, label: p.label.slice(0, 80), margin: r2(p.margin), kouider: s.kouider ?? 0, karim: s.karim ?? 0, ...(applies ? {} : { houari_bof: true }) };
   const l = await listSplitDeals();
   l.push(deal);
   await kvSet(DEALS_KEY, JSON.stringify(l.slice(-500)));
@@ -93,6 +100,13 @@ export async function addSplitDeal(p: { who: 'kouider' | 'karim'; cat: string; l
 
 const CAT_LABEL: Record<string, string> = { 'vente-voiture': 'Vente voiture', appartement: 'Appart / maison', autre: 'Autre' };
 const eur = (n: number) => `${n.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} €`;
+
+const fr = (d: string) => d.split('-').reverse().join('/');
+function periodsTxt(): string {
+  const ps = assocCfg().periods;
+  if (!ps.length) return 'aucun associé activé pour l\'instant : tout est à Kouider';
+  return ps.map(p => `${p.name} associé du ${fr(p.from)}${p.to ? ` au ${fr(p.to)}` : ' à aujourd\'hui'}`).join(' ; ');
+}
 
 /** Bilan du partage pour un mois (YYYY-MM) : locations + autres affaires. */
 export async function splitBilan(month?: string): Promise<string> {
@@ -111,12 +125,12 @@ export async function splitBilan(month?: string): Promise<string> {
   const missing = shared.filter(b => b.fik_margin == null).length;
   const solo = rep.bookings.filter(b => !b.split && b.solo).length;
   const lines = [
-    `🤝 PARTAGE KOUIDER / KARIM (50/50) — ${ym.slice(5)}/${ym.slice(0, 4)} (affaires créées depuis le ${SPLIT_SINCE.split('-').reverse().join('/')})`,
+    `🤝 PARTAGE KOUIDER / ${assocName().toUpperCase()} (50/50) — ${ym.slice(5)}/${ym.slice(0, 4)} (${periodsTxt()})`,
     `🚗 Locations : ${shared.length} résa · marge ${eur(locMargin)} (prix client − prix proprio, part du mois) → ${eur(locKarim)} chacun`,
     ...shared.map(b => `  • ${b.client_name} — ${b.car_name} : marge ${b.fik_margin != null ? eur(b.fik_margin) : '❓ prix proprio manquant'}`),
     `🏷️ Autres affaires : ${sharedDeals.length} · marge ${eur(dealsMargin)} → ${eur(dealsKarim)} chacun`,
-    ...sharedDeals.map(d => `  • ${d.d.slice(8)}/${d.d.slice(5, 7)} ${CAT_LABEL[d.cat] ?? d.cat} « ${d.label} » (noté par ${d.who === 'karim' ? 'Karim' : 'Kouider'}) : ${eur(d.margin)}`),
-    `💰 TOTAL : marge ${eur(r2(locMargin + dealsMargin))} → Kouider ${eur(r2(locMargin + dealsMargin - locKarim - dealsKarim))} · Karim ${eur(r2(locKarim + dealsKarim))}`,
+    ...sharedDeals.map(d => `  • ${d.d.slice(8)}/${d.d.slice(5, 7)} ${CAT_LABEL[d.cat] ?? d.cat} « ${d.label} » (noté par ${d.who === 'karim' ? (d.assoc ?? assocName()) : 'Kouider'}) : ${eur(d.margin)}`),
+    `💰 TOTAL : marge ${eur(r2(locMargin + dealsMargin))} → Kouider ${eur(r2(locMargin + dealsMargin - locKarim - dealsKarim))} · ${assocName()} ${eur(r2(locKarim + dealsKarim))}`,
   ];
   if (solo && !inAssociateContext()) lines.push(`(${solo} location(s) avec les voitures de Houari Douba : bénéfice à toi seul, hors partage)`);
   if (missing) lines.push(`⚠️ ${missing} location(s) sans prix proprio : leur marge n'est pas comptée.`);
@@ -127,7 +141,7 @@ export async function splitBilan(month?: string): Promise<string> {
 
 export const partageFikTool = {
   name: 'partage_fik',
-  description: "Partage 50/50 du bénéfice FIK entre Kouider et Karim (associés) : bénéfice = prix client − prix proprio, partagé en 2, pour tout ce qui est créé depuis le 29/11 (locations, reventes de voitures, appart / maison, autres) — SAUF tout ce qui se fait avec Houari Douba (ses voitures = toutes les locations actuelles) ou Houari bof : là le bénéfice est à Kouider seul. action='bilan' (« combien on a fait ce mois », « c'est quoi ma part ») ; action='ajouter' pour noter une affaire qui n'est pas une location (revente de voiture, appart / maison…) : margin = bénéfice (prix client − prix proprio / prix d'achat), label, cat, houari_bof=true si c'est avec Houari bof OU Houari Douba.",
+  description: "Partage 50/50 du bénéfice FIK entre Kouider et son associé (s'il est activé dans Réglages › Associé) : bénéfice = prix client − prix proprio, partagé en 2, pour tout ce qui est créé pendant que l'associé est actif (locations, reventes de voitures, appart / maison, autres) — SAUF tout ce qui se fait avec Houari Douba (ses voitures = toutes les locations actuelles) ou Houari bof : là le bénéfice est à Kouider seul. action='bilan' (« combien on a fait ce mois », « c'est quoi ma part ») ; action='ajouter' pour noter une affaire qui n'est pas une location (revente de voiture, appart / maison…) : margin = bénéfice (prix client − prix proprio / prix d'achat), label, cat, houari_bof=true si c'est avec Houari bof OU Houari Douba.",
   input_schema: {
     type: 'object' as const,
     properties: {
@@ -152,8 +166,8 @@ export async function partageFik(input: Record<string, unknown>): Promise<string
     const cat = ['vente-voiture', 'appartement', 'autre'].includes(String(input['cat'])) ? String(input['cat']) : 'autre';
     const d = await addSplitDeal({ who, cat, label, margin, houari_bof: input['houari_bof'] === true });
     return d.houari_bof
-      ? `✅ Noté : ${label} — ${eur(d.margin)} (à toi seul, pas de partage avec Karim).`
-      : `✅ Noté : ${label} — bénéfice ${eur(d.margin)} → ${eur(d.kouider)} pour Kouider, ${eur(d.karim)} pour Karim.`;
+      ? `✅ Noté : ${label} — ${eur(d.margin)} (à toi seul, pas de partage${assocCfg().active ? ` avec ${assocName()}` : ' : pas d\'associé actif'}).`
+      : `✅ Noté : ${label} — bénéfice ${eur(d.margin)} → ${eur(d.kouider)} pour Kouider, ${eur(d.karim)} pour ${assocName()}.`;
   }
   return splitBilan(String(input['month'] ?? ''));
 }

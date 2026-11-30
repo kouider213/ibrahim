@@ -52,7 +52,7 @@ import JarvisScreen from './screens/JarvisScreen.tsx';
 import CoachScreen from './screens/CoachScreen.tsx';
 import JeuxScreen from './screens/JeuxScreen.tsx';
 import ClientSheet, { type ClientRef } from './ClientSheet.tsx';
-import { setSimActor, resumeWebPush, business, callApi, loginDevice, logoutDevice, setDeviceToken, getDeviceToken } from '../services/api.ts';
+import { setSimActor, resumeWebPush, business, callApi, loginDevice, logoutDevice, setDeviceToken, getDeviceToken, refreshAssoc } from '../services/api.ts';
 
 export type Page =
   | 'voice' | 'text' | 'bookings' | 'fleet' | 'revenue'
@@ -194,7 +194,7 @@ export default function Phone() {
   const [powering, setPowering]         = useState(false);
   const [loggedActor, setLoggedActor]   = useState<Actor | null>(session?.actor ?? null);
   // 29/11 : lien partagé à Karim = …/ibrahim/?u=karim → identifiant déjà rempli
-  const [loginUser, setLoginUser]       = useState(() => { try { return (new URLSearchParams(window.location.search).get('u') ?? '').replace(/[^a-z]/gi, '').slice(0, 20); } catch { return ''; } });
+  const [loginUser, setLoginUser]       = useState(() => { try { return (new URLSearchParams(window.location.search).get('u') ?? '').replace(/[^a-z0-9]/gi, '').slice(0, 20); } catch { return ''; } });
   const [loginPass, setLoginPass]       = useState('');
   const [loginErr, setLoginErr]         = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
@@ -361,6 +361,8 @@ export default function Phone() {
     window.addEventListener('dz:auth-expired', onExpired);
     return () => window.removeEventListener('dz:auth-expired', onExpired);
   }, []);
+
+  useEffect(() => { if (simState === 'app') void refreshAssoc(); }, [simState]);   // 30/11 : nom + état de l'associé
 
   useEffect(() => {   // 1er lancement de Karim : visite guidée de toute l'app
     if (simState !== 'app' || loggedActor !== 'karim') return;

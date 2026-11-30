@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from 'crypto';
 import { env } from '../config/env.js';
+import { assocName } from './associate.js';
 import type { Request } from 'express';
 import { deviceActor, legacyMobileAllowed } from './device-auth.js';
 
@@ -37,7 +38,7 @@ export interface MobileActor {
 const KOUIDER = (): MobileActor => ({ id: 'kouider', displayName: env.OWNER_NAME, ownerKey: 'kouider', role: 'owner' });
 const HOUARI  = (): MobileActor => ({ id: 'houari', displayName: env.PARTNER_NAME, ownerKey: 'houari', role: 'admin' });
 // 29/11 : Karim, associé FIK — accès limité (auth/associate.ts)
-const KARIM   = (): MobileActor => ({ id: 'karim', displayName: 'Karim', ownerKey: 'karim', role: 'admin' });
+const KARIM   = (): MobileActor => ({ id: 'karim', displayName: assocName(), ownerKey: 'karim', role: 'admin' });
 
 // Identify which mobile user based on their token : jeton d'appareil (connexion par mot de passe, device-auth.ts),
 // puis anciens codes statiques tant qu'ils ne sont pas coupés (app_kv auth:legacy = off).

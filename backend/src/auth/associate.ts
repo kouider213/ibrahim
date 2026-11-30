@@ -1,5 +1,5 @@
 /**
- * Karim, associé de Kouider dans FIK Conciergerie (29/11/2026).
+ * L'associé de Kouider dans FIK Conciergerie (29/11/2026 : Karim ; 30/11 : activable + renommable).
  *
  * Kouider : « qu'il ait accès à tout FIK via son app Dzaryx, qu'il puisse faire la même chose que moi (site, app,
  * partenaires…) — juste il ne doit pas voir mes anciens chiffres, LIBERTÉ et les trucs privés ».
@@ -15,10 +15,31 @@
  */
 import { AsyncLocalStorage } from 'async_hooks';
 
+/** Identifiant technique de la place « associé » (ne change jamais, même si l'associé change de nom). */
 export const ASSOCIATE_ID = 'karim' as const;
-export const ASSOCIATE_NAME = 'Karim';
-/** Date d'entrée de Karim : il ne voit aucune location terminée avant ce jour. */
-export const ASSOCIATE_SINCE = process.env['ASSOCIATE_SINCE'] || '2026-11-29';
+
+// ── 30/11 : associé ACTIVABLE et RENOMMABLE (Réglages › Associé) ─────────────────────────────────────────────
+// Kouider : « je suis hésitant à le mettre comme associé : un bouton, quand je l'active tout est actif pour lui,
+// sinon non ; et je dois pouvoir changer de nom (si c'est pas Karim mais Houari bof ou un autre) ».
+//   - active=false → pas de connexion, pas de 50/50, pas de messages d'équipe : Kouider seul, comme avant le 29/11.
+//   - since = jour d'activation : l'associé ne voit les chiffres qu'à partir de ce jour, et le 50/50 ne vaut que
+//     pour les affaires créées pendant une période active (periods).
+// Config gardée dans app_kv `assoc:config` (chargée par associate-config.ts ; ici seulement le cache synchrone).
+export interface AssocPeriod { name: string; from: string; to: string | null }
+export interface AssocConfig { active: boolean; name: string; login: string; lien: string; since: string | null; periods: AssocPeriod[] }
+export const DEFAULT_ASSOC: AssocConfig = { active: false, name: 'Karim', login: 'karim', lien: 'son frère', since: null, periods: [] };
+let cfg: AssocConfig = { ...DEFAULT_ASSOC };
+export const assocCfg = (): AssocConfig => cfg;
+export function _setAssocCfg(c: AssocConfig): void { cfg = c; }
+export const assocName = (): string => cfg.name || 'l\'associé';
+export const assocActive = (): boolean => cfg.active;
+export const algToday = (): string => new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Algiers' });
+/** Date d'entrée de l'associé : il ne voit aucune location terminée avant ce jour. */
+export const assocSince = (): string => cfg.since ?? algToday();
+/** Période active qui contient ce jour (YYYY-MM-DD), ou null. */
+export function assocPeriodAt(day: string): AssocPeriod | null {
+  return cfg.periods.find(p => p.from <= day && (p.to == null || day <= p.to)) ?? null;
+}
 
 // ── Contexte « c'est Karim qui demande » (suit tous les await d'une requête) ────────────────────────────────
 const store = new AsyncLocalStorage<{ actor: typeof ASSOCIATE_ID }>();
