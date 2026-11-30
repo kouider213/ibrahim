@@ -670,10 +670,14 @@ async function sportSkip(raw: string): Promise<Direct | null> {
   if (!m) return null;
   const day = m[1] ?? 'demain';
   const date = /aujourd|ce soir|ce matin/.test(day) ? localNow().date : day;   // sport_coach comprend demain / lundi…
-  const reason = /crev|fatigu|epuis|naze|mort/.test(t) ? 'fatigue' : /malade|grippe|fievre|mal (au|a la|au dos)|douleur|bless/.test(t) ? 'malade / douleur' : /travail|boulot|taf/.test(t) ? 'travail' : 'repos';
+  const rdv = /\b(rdv|rendez[- ]?vous|convocation|consultation)\b/.test(t);
+  const reason = /crev|fatigu|epuis|naze|mort/.test(t) ? 'fatigue' : /malade|grippe|fievre|mal (au|a la|au dos)|douleur|bless/.test(t) ? 'malade / douleur' : rdv ? 'rendez-vous' : /travail|boulot|taf/.test(t) ? 'travail' : 'repos';
   const { sportCoachTool } = await import('./sport-coach.js');
   const r = await sportCoachTool({ action: 'skip', date, reason });
-  return { text: `${reason === 'fatigue' ? '🛌 Repose-toi bien, la récup fait partie du programme.\n' : ''}${r}`, direct: true };
+  // 30/11 « annule ma séance de demain car j'ai un rdv à l'ONE » → le RDV n'est plus perdu : heure demandée (écrit / vocal / photo) ou mis dans l'agenda
+  const ymd = /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : (await import('./sport-coach.js')).parseDate(date);
+  const rdvTxt = !/^❌/.test(r) ? await import('./coeur-humain.js').then(c => c.rdvFromCancel(raw, ymd)).catch(() => '') : '';
+  return { text: `${reason === 'fatigue' ? '🛌 Repose-toi bien, la récup fait partie du programme.\n' : ''}${r}${rdvTxt ? (rdvTxt.startsWith('\n') ? rdvTxt : `\n\n${rdvTxt}`) : ''}`, direct: true };
 }
 
 /** 🌐 « combien de visites sur le site hier ? » (04/11 banc : il répondait les visites des prospects) → vrai trafic du jour, tri robots/nous */

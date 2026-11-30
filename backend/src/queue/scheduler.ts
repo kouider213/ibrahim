@@ -437,6 +437,11 @@ const JOBS = [
     tz:    'Europe/Brussels',
   },
   {
+    name:  'coeur',
+    cron:  '*/15 7-22 * * *',         // 30/11 cœur humain : veille 20h30 des RDV perso (à prendre), « ça s'est passé comment ? », présence via l'agenda
+    tz:    'Europe/Brussels',
+  },
+  {
     name:  'people-brief',
     cron:  '*/15 8-21 * * *',         // mémoire des gens : RDV dans ~45 min avec une personne connue → sa fiche ; anniversaires du jour
     tz:    'Europe/Brussels',
@@ -946,6 +951,7 @@ const handlers: Record<string, (job: Job) => Promise<void>> = {
   'relance-clients':          async () => { console.log(`[relance] ${await (await import('../integrations/relance-clients.js')).jobRelanceClients()}`); },
   'relance-clients-jeudi':    async () => { console.log(`[relance] ${await (await import('../integrations/relance-clients.js')).jobRelanceClients()}`); },
   'lead-cold':                async () => { console.log(`[lead-cold] ${await (await import('../integrations/lead-cold.js')).jobLeadCold()}`); },
+  'coeur':                    async () => { console.log(`[coeur] ${await (await import('../integrations/coeur-humain.js')).jobCoeur()}`); },
   'people-brief':             async () => { console.log(`[people-brief] ${await (await import('../integrations/people-memory.js')).jobPeopleBrief()}`); },
   'night-list-run':           async () => { console.log(`[night-list-run] ${await (await import('../integrations/night-list.js')).jobNightListRun()}`); },
   'night-list-report':        async () => { console.log(`[night-list-report] ${await (await import('../integrations/night-list.js')).jobNightListReport()}`); },

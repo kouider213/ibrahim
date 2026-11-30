@@ -1,3 +1,11 @@
+## 30/11/2026 (11) — Cœur humain (integrations/coeur-humain.ts)
+- Kouider : « comme la vidéo : elle sait qu'il a RDV avec lui, "passe-lui le bonjour", connaît la personne ; des ressentis ; "annule la séance de demain car j'ai un rdv à l'ONE" → savoir ce que c'est, demander l'heure (écrit / vocal / photo), le noter ».
+- RDV perso : séance annulée « car rdv à l'ONE » (réponse du code) → heure demandée ; heure donnée ensuite (texte, vocal transcrit, photo de convocation lue) → 📌 RDV dans l'agenda par le code (sans doublon), description « c'est quoi / à prendre ». Lexique ~26 organismes BE + DZ (ONE, ONEM, CPAS, commune, mutuelle, pédiatre, consulat, APC, CNAS, daïra…).
+- Présence : « il est devant moi » / « je suis avec Karim » → nom deviné (dernière réponse, agenda), fiche + « passe-lui le bonjour », mode discrétion 3 h (rien de privé), « il est parti » → propose de retenir l'échange ; présence auto quand un RDV de l'agenda avec une personne connue est en cours.
+- Fiches des gens injectées dans CHAQUE message (avant : seulement Total Recall) + lien agenda (« t'as RDV avec lui à 15h ») ; fiche auto quand il raconte quelque chose sur quelqu'un (12/jour, jamais le privé).
+- Fils de vie : « Ibrahim a de la fièvre », « j'attends la réponse de… » → nouvelles prises le lendemain, une fois. Ressentis de Dzaryx (retrouvailles après 18 h, fierté séance faite, joie nouvelle résa, vendredi, merci) une fois/jour chacun, jamais de diagnostic d'humeur. Rires retenus → clin d'œil rare.
+- Job `coeur` */15 7-22 : veille 20h30 des RDV perso de demain (à prendre), « ça s'est passé comment ? » 30-75 min après. Outil `coeur` (status/avec/fini/rdv/suivi_clos/oublie_blagues).
+
 ## 30/11/2026 (10) — Rattrapage des messages après un redémarrage
 - Kouider 19h43 « Annule ma séance de demain… » : réponse calculée à 19h44 mais dzaryx-tg redémarré (mise à jour) avant l'envoi → rien reçu. tgcall catch_up_missed() au démarrage : messages reçus dans les 30 dernières minutes après la dernière parole de Dzaryx → retraités (même turnId → le backend redonne la réponse déjà calculée, aucune action refaite). Testé en vrai : réponse 19h44 livrée à 19h45.
 

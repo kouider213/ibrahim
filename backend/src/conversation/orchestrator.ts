@@ -447,8 +447,10 @@ INTERDIT : lui dire de rentrer chez lui ou de quitter le travail, proposer d'app
       let nx = await sc.nextSessionDate(dayAfter).catch(() => null);
       if (nx && await sc.isSportSkipped(nx.date).catch(() => false)) nx = null;   // jamais annoncer une séance déjà annulée
       const fmtD = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'Europe/Brussels', weekday: 'long', day: 'numeric', month: 'long' });
+      // 30/11 « annule la séance de demain car j'ai un rdv à l'ONE » → le RDV n'est plus ignoré (heure demandée ou mis dans l'agenda)
+      const rdvTxt = await import('../integrations/coeur-humain.js').then(m => m.rdvFromCancel(userMessage, sportCancel.date)).catch(() => '');
       const msg = `✅ C'est noté : séance du ${fmtD(sportCancel.date)} annulée (${sportCancel.reason}). Pas d'appel ni d'alerte de départ pour ce jour.`
-        + (nx ? ` Prochaine séance : ${fmtD(nx.date)}.` : '') + homeTxt;
+        + (nx ? ` Prochaine séance : ${fmtD(nx.date)}.` : '') + (rdvTxt ? (rdvTxt.startsWith('\n') ? rdvTxt : `\n\n${rdvTxt}`) : '') + homeTxt;
       console.log(`[orch:${requestId}] SPORT_CANCEL code reply ${sportCancel.date}`);
       _io?.emit(SOCKET_EVENTS.TEXT_COMPLETE, { sessionId, text: msg });
       saveConversationTurn(sessionId, 'assistant', msg, { tools: ['sport_coach ✅'] }).catch(() => {});
@@ -461,6 +463,27 @@ INTERDIT : lui dire de rentrer chez lui ou de quitter le travail, proposer d'app
       return { text: msg, status: 'done' };
     }
     pre.unshift(`DÉJÀ FAIT PAR LE CODE pour ce message (ne rappelle PAS sport_coach skip/rest pour ce jour) : ${r}\nConfirme-le-lui en une phrase avec CE résultat exact, puis réponds au reste de son message.`);
+  }
+  // 30/11 CŒUR HUMAIN : avec qui il est, RDV sans heure (texte / vocal / photo), fiches des gens + agenda, nouvelles à prendre, ressentis
+  if (actorUserId === 'kouider') {
+    const h = await import('../integrations/coeur-humain.js').then(m => m.humanTurn(userMessage, { sessionId, imageBase64, imageMime, privateMode, sandbox })).catch(e => { console.warn('[coeur]', e instanceof Error ? e.message : e); return null; });
+    if (h?.done && !/^❌/.test(h.done)) codeActions.push({ name: 'create_agenda_event', success: true, result: h.done });
+    // juste l'heure (« c'est à 10h », photo de la convocation) → le code répond seul, même si les cerveaux sont saturés
+    const ownH = userMessage.replace(/\[[^\]]*\]/g, ' ').trim();
+    if (h?.done && ownH.length <= 80 && !ownH.includes('?')) {
+      const msg = /^❌/.test(h.done) ? h.done : `${h.done} 👍`;
+      _io?.emit(SOCKET_EVENTS.TEXT_COMPLETE, { sessionId, text: msg });
+      saveConversationTurn(sessionId, 'assistant', msg, { tools: ['create_agenda_event ✅'] }).catch(() => {});
+      if (!textOnly) {
+        _io?.emit(SOCKET_EVENTS.STATUS, { status: 'speaking', sessionId });
+        await streamAudioSentences(msg, sessionId);
+        _io?.emit(SOCKET_EVENTS.AUDIO_COMPLETE, { sessionId });
+      }
+      _io?.emit(SOCKET_EVENTS.STATUS, { status: 'idle', sessionId });
+      return { text: msg, status: 'done' };
+    }
+    if (h?.notes) pre.push(h.notes);
+    for (const x of [...(h?.pre ?? [])].reverse()) pre.unshift(x);
   }
   // 03/11 question de conseil → réponse « comme ChatGPT » (personnalisée FORME, illustrée, format Telegram propre). La consigne
   // va À CÔTÉ de sa question : noyée dans le prompt système, le cerveau gratuit l'ignorait (### bruts, aucun chiffre à lui).

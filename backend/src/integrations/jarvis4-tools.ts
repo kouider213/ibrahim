@@ -48,6 +48,7 @@ export const JARVIS4_TOOLS: Anthropic.Tool[] = [
   { name: 'dispo_confirmee', description: "DISPOS CONFIRMÉES PAR KOUIDER (26/11) : par défaut Dzaryx ne dit JAMAIS à un client qu'une voiture est dispo (Kouider vérifie avec Houari à chaque fois). Quand KOUIDER dit lui-même ce qui est dispo ou complet (« la Clio et la Creta sont dispo du 18 au 22 », « j'ai des voitures pour décembre », « c'est complet du 20 au 31 », « pour Amine la Duster est dispo ») → action 'set' avec text = SES MOTS EXACTS (+ chat = nom/numéro du client si c'est pour un client précis). Retenu 72 h : les réponses proposées aux clients (WhatsApp, TikTok) disent alors ces voitures-là seulement, ou demandent les préférences du client s'il a juste dit « j'ai des voitures ». 'list' = ce qui est retenu ; 'clear' = tout oublier.", input_schema: obj({ action: act('set', 'list', 'clear'), text: S, chat: S }, ['action']) },
 ];
 
+JARVIS4_TOOLS.push({ name: 'coeur', description: "CŒUR HUMAIN (Kouider) : 'status' = avec qui il est, RDV qui attend son heure, nouvelles à prendre, blagues retenues. 'avec' + name = il est avec quelqu'un (« je suis avec Karim ») → discrétion + fiche ; 'fini' = la personne est partie. 'rdv' + what (+ date AAAA-MM-JJ / demain / lundi, hour HH:MM, address) = noter un RDV perso dans l'agenda avec ce qu'il faut prendre (sans heure → il attend l'heure, que Kouider peut donner par écrit, vocal ou photo de la convocation). 'suivi_clos' = ne plus demander de nouvelles ; 'oublie_blagues'.", input_schema: obj({ action: act('status', 'avec', 'fini', 'rdv', 'suivi_clos', 'oublie_blagues'), name: S, what: S, date: S, hour: S, address: S }, ['action']) });
 export const JARVIS4_NAMES = JARVIS4_TOOLS.map(t => t.name);
 
 export async function runJarvis4Tool(name: string, input: Record<string, unknown>, sessionId?: string): Promise<string | null> {
@@ -102,6 +103,7 @@ export async function runJarvis4Tool(name: string, input: Record<string, unknown
     case 'usine_outils': return (await import('./jarvis4.js')).factoryTool(input);
     case 'ecran': return (await import('./jarvis4.js')).screenTool(input);
     case 'debrief': return (await import('./jarvis4.js')).debriefTool(input);
+    case 'coeur': return (await import('./coeur-humain.js')).coeurTool(input);
     case 'repetition': return (await import('./jarvis4.js')).rehearsalTool(input);
   }
   return null;
