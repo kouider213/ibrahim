@@ -1741,6 +1741,34 @@ async def on_message(_, msg: Message) -> None:
             finally:
                 running_texts.pop(key, None)
             await reply_out(msg, out)
+        else:
+            # 30/11 : plus AUCUN message sans réponse (la vidéo ronde de 18h45 était tombée dans ce trou).
+            # Tout ce qui n'a pas de branche (sticker, GIF, contact, fichier inconnu, vidéo d'un associé…) part au cerveau
+            # avec une description, ou reçoit au moins une réponse honnête.
+            what = None
+            if msg.contact:
+                c = msg.contact
+                what = f"[Il t'a partagé un CONTACT : {' '.join(x for x in (c.first_name, c.last_name) if x)} — {c.phone_number or 'sans numéro'}. Demande ce qu'il veut en faire (l'enregistrer, lui écrire…) si ce n'est pas clair.]"
+            elif msg.sticker:
+                what = f"[Il t'a envoyé un sticker {msg.sticker.emoji or ''} : réponds brièvement et naturellement, comme à cet emoji.]"
+            elif msg.animation:
+                what = '[Il t\'a envoyé un GIF : réponds brièvement et naturellement.]'
+            elif msg.dice:
+                what = f'[Il a lancé un dé Telegram {msg.dice.emoji} → {msg.dice.value}. Réponds en une ligne, avec humour.]'
+            elif msg.poll:
+                what = f"[Il t'a envoyé un sondage : « {msg.poll.question} » — options : {', '.join(o.text for o in msg.poll.options)}. Donne ton avis.]"
+            elif msg.document:
+                what = f"[Il t'a envoyé un fichier « {msg.document.file_name or '?'} » ({msg.document.mime_type or 'type inconnu'}) que tu ne peux pas ouvrir : dis-le en une ligne et propose qu'il l'envoie en PDF, photo ou texte.]"
+            if what:
+                await app.send_chat_action(uid, enums.ChatAction.TYPING)
+                body_txt = what + (f'\nSon texte : {msg.caption}' if msg.caption else '')
+                out = await turn_with_resume(msg, {'message': body_txt, 'textOnly': True, 'channel': 'message'}, actor, 180)
+                await reply_out(msg, out)
+            elif msg.video or msg.video_note:
+                await msg.reply_text('🎥 Je ne lis les vidéos que pour Kouider. Écris-moi ce que tu veux en texte ou en vocal.')
+            elif not msg.service:
+                log.warning('message de type inconnu reçu (%s) → réponse honnête', msg.media)
+                await msg.reply_text("Je n'arrive pas à lire ce type de message. Envoie-le moi en texte, vocal ou photo 🙏")
     except Exception as e:
         log.error('message échoué: %s %r', e, e)
         # 01/11 13h19 : 502 « Application failed to respond » = Railway redémarrait (mise à jour poussée à la même seconde) ;

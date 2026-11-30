@@ -1,3 +1,7 @@
+## 30/11/2026 (7) — Plus aucun message Telegram sans réponse
+- Kouider : « plus aucun raté ». tgcall on_message : branche finale — contact partagé, sticker, GIF, dé, sondage, fichier illisible → au cerveau avec une description ; vidéo d'un associé → réponse honnête ; tout autre type → « je n'arrive pas à lire ce type de message » (avant : silence total, comme la vidéo ronde de 18h45).
+- Audit 7 jours (23→30/11) : 49 messages, 0 réponse « saturé » / « souci technique » en production ; 8 appels « 0 audio » = appels refusés/manqués (pas une panne) ; contrôle de nuit ≈ 1 ❌/jour, surtout faux positifs du juge.
+
 ## 30/11/2026 (6) — Vidéo ronde comprise, « Dzaryx écrit… » qui tient, invités dans l'agenda (idées Limova)
 - Kouider 18h45 : vidéo RONDE (video_note) envoyée sur Telegram → aucune réponse. tgcall n'avait aucune branche pour video_note → silence. Elle passe maintenant par la lecture vidéo (images + voix) ; ce qu'il dit face caméra = sa demande (réponse comme à un vocal) ; jamais prise pour « sa pub ».
 - Kouider 18h43 : vocal mal transcrit (« Pod9 ») → le cerveau a inventé « Pod9 = Claude/Anthropic » + vieilles infos. Les vocaux Telegram portent maintenant la note « mot inconnu = sûrement mal entendu, n'invente pas, demande ».
