@@ -57,6 +57,7 @@ export interface ProgramView { session: (import('../services/api.ts').SportSessi
 const post = <T,>(path: string, body: unknown) => call<T>(path, { method: 'POST', body: JSON.stringify(body) });
 export const get = <T,>(path: string) => call<T>(path);
 export const postJson = <T,>(path: string, body: unknown) => post<T>(path, body);   // 06/11 bilans : adapter / priorité
+export const del = <T,>(path: string) => call<T>(path, { method: 'DELETE' });   // 30/11 Mes records : effacer un record noté
 
 // 17/11 (Kouider à la salle : « il reste chargé la photo ») : un envoi POST n'avait AUCUNE limite de temps → réseau de la salle
 // qui décroche = roue infinie. Maintenant 40 s max, un 2e essai automatique, puis un message clair.

@@ -8,6 +8,7 @@ import { GoalsCard } from './Goals.tsx';
 import { Ico } from '../components/ui/Icon.tsx';
 import { MeasureLine } from './WeekCharts.tsx';
 import WeighIns from './WeighIns.tsx';
+import RecordsCard from './Records.tsx';   // 30/11 Mes records
 
 // Onglet CORPS : poids, mensurations et PHOTOS DE SUIVI. Caméra avec la photo d'avant en transparence pour se placer
 // pareil, minuteur 3 s par défaut (10 s / off au choix), photo « avant » au choix, puis Claude compare avant / maintenant et entoure ce qui a changé.
@@ -242,6 +243,7 @@ export default function BodyScreen({ o, onO, toast }: { o: Overview; onO: (o: Ov
       </div>
 
       <Insights />
+      {o.uid === 'kouider' && <RecordsCard toast={toast} />}
       <Section a="Photos" b="de suivi" right={o.photoDue ? '📸 à faire' : undefined} />
       <div style={{ ...darkCard }}>
         <div style={{ fontSize: 14.5, lineHeight: 1.45, color: 'rgba(255,255,255,0.8)' }}>Même endroit, même lumière, même heure. Ta photo d'avant s'affiche en transparence pour te placer pareil. L'IA entoure ce qui a changé et te dit quoi travailler.</div>
