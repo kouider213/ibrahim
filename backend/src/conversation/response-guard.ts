@@ -255,6 +255,9 @@ export function guardResponse(
 
   const first = (paragraphs[0] ?? '').trim();
   if (!LEAK_PATTERNS.some(p => p.test(first))) return text;
+  // 30/11 20h10 : « C'est noté ! J'ai mis à jour ton agenda : ton RDV à l'ONE pour Ibrahim est enregistré à 09:30 » coupé →
+  // il n'a reçu que la dernière phrase. Une confirmation qui porte une info réelle (chiffre, heure, action faite) n'est pas une fuite.
+  if (/\d|agenda|enregistr|ajout|mis à jour|mise à jour|cr[ée]{2}|envoy|annul|d[ée]plac|rendez|rdv|r[ée]serv/i.test(first)) return text;
 
   const rest = paragraphs.slice(1).join('\n\n').trim();
   if (!rest) return text;

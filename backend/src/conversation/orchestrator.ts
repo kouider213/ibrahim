@@ -467,13 +467,13 @@ INTERDIT : lui dire de rentrer chez lui ou de quitter le travail, proposer d'app
   // 30/11 CŒUR HUMAIN : avec qui il est, RDV sans heure (texte / vocal / photo), fiches des gens + agenda, nouvelles à prendre, ressentis
   if (actorUserId === 'kouider') {
     const h = await import('../integrations/coeur-humain.js').then(m => m.humanTurn(userMessage, { sessionId, imageBase64, imageMime, privateMode, sandbox })).catch(e => { console.warn('[coeur]', e instanceof Error ? e.message : e); return null; });
-    if (h?.done && !/^❌/.test(h.done)) codeActions.push({ name: 'create_agenda_event', success: true, result: h.done });
+    if (h?.done && !/^❌/.test(h.done)) codeActions.push({ name: 'coeur', success: true, result: h.done });
     // juste l'heure (« c'est à 10h », photo de la convocation) → le code répond seul, même si les cerveaux sont saturés
     const ownH = userMessage.replace(/\[[^\]]*\]/g, ' ').trim();
     if (h?.done && ownH.length <= 80 && !ownH.includes('?')) {
       const msg = /^❌/.test(h.done) ? h.done : `${h.done} 👍`;
       _io?.emit(SOCKET_EVENTS.TEXT_COMPLETE, { sessionId, text: msg });
-      saveConversationTurn(sessionId, 'assistant', msg, { tools: ['create_agenda_event ✅'] }).catch(() => {});
+      saveConversationTurn(sessionId, 'assistant', msg, { tools: ['coeur ✅'] }).catch(() => {});
       if (!textOnly) {
         _io?.emit(SOCKET_EVENTS.STATUS, { status: 'speaking', sessionId });
         await streamAudioSentences(msg, sessionId);
