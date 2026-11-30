@@ -67,6 +67,18 @@ router.post('/eye', requireCallerAuth, async (req, res) => {
   const r = await import('../../integrations/eye.js').then(m => m.eyeFrame(String((req.body as { image?: string }).image ?? ''))).catch(e => { console.warn('[eye]', e instanceof Error ? e.message : e); return {}; });
   res.json(r);
 });
+// 30/11 PUBS AVEC SA VOIX : texte → mp3 avec la voix clonée de Kouider (voix off des pubs vidéo, plus naturelle que la voix
+// Edge). Kouider seulement (jeton PC du VPS ou son appareil) ; ~0,1 € / 1 000 caractères chez fal (MiniMax).
+router.post('/my-voice-tts', requireCallerAuth, async (req, res) => {
+  if (req.mobileActor?.id !== 'kouider') { res.status(403).json({ error: 'Réservé à Kouider' }); return; }
+  const { text, lang } = (req.body ?? {}) as { text?: string; lang?: string };
+  const t = String(text ?? '').trim();
+  if (!t || t.length > 1500) { res.status(400).json({ error: 'texte vide ou trop long (1 500 max)' }); return; }
+  try {
+    const buf = await import('../../integrations/my-voice.js').then(m => m.speakAsKouider(t, lang));
+    res.json({ b64: buf.toString('base64') });
+  } catch (e) { res.status(500).json({ error: e instanceof Error ? e.message : String(e) }); }
+});
 router.get('/media/:t.:ext', async (req, res) => {
   const f = await import('../../integrations/my-voice.js').then(m => m.mediaFile(String(req.params['t']))).catch(() => null);
   if (!f) { res.status(404).end(); return; }
