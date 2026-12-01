@@ -68,7 +68,7 @@ const LOG_KEY = 'fik:team_log';
 const MSG_KEY = 'fik:team_msgs';
 
 /** Outils business qui MODIFIENT quelque chose (les lectures ne sont pas notées). */
-const WRITE_RE = /^(create|update|delete|cancel|record|add|mark|set|approve|send|rate|store|apply|publish|generate_contract|generate_reservation_voucher|dispo_confirmee|flash_offer|save_vehicle|save_property|match_lead|manage_client_site|fik_site_contract)/;
+const WRITE_RE = /^(create|update|delete|cancel|record|add|mark|set|approve|send|rate|store|apply|publish|generate_contract|generate_reservation_voucher|dispo_confirmee|hors_dispo|flash_offer|save_vehicle|save_property|match_lead|manage_client_site|fik_site_contract)/;
 
 export function isTeamWrite(name: string, input: Record<string, unknown>): boolean {
   const a = String(input['action'] ?? '');

@@ -317,7 +317,10 @@ export async function jobIdleVehicleAlert(_job: Job): Promise<void> {
 
   const idleCars: Array<{ name: string; base_price: number }> = [];
 
+  // 01/12 : une voiture louée par Houari hors FIK (cette semaine) n'est pas « inactive »
+  const horsDispo = await (await import('../../integrations/owner-rentals.js')).blockedCarIds(cutoffStr, today).catch(() => new Set<string>());
   for (const car of cars as Array<{ id: string; name: string; base_price: number }>) {
+    if (horsDispo.has(car.id)) continue;
     const { count } = await supabase
       .from('bookings').select('id', { count: 'exact', head: true })
       .eq('car_id', car.id).in('status', ['CONFIRMED', 'ACTIVE', 'PENDING'])
