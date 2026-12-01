@@ -22,7 +22,8 @@ async function rawDb(): Promise<RawEx[]> {
   if (!r.ok) throw new Error(`bibliothèque d'exercices indisponible (${r.status})`);
   const all = await r.json() as RawEx[];
   // Haltérophilie olympique / strongman : hors sujet pour une salle classique
-  cache = { at: Date.now(), list: all.filter(e => e.images.length && !['strongman', 'olympic weightlifting'].includes(e.category)) };
+  // 01/12 Kouider : « je suis toujours seul » → jamais d'exercice avec un partenaire (« Overhead_Triceps » = étirement au sol à deux)
+  cache = { at: Date.now(), list: all.filter(e => e.images.length && !['strongman', 'olympic weightlifting'].includes(e.category) && !/partner|parner/i.test(`${e.name} ${(e.instructions ?? []).join(' ')}`)) };
   return cache.list;
 }
 
@@ -91,6 +92,8 @@ const KNOWN: Array<[RegExp, string]> = [
   [/tirage.*(serre|supination)/, 'Close-Grip_Front_Lat_Pulldown'], [/tirage.*(haut|vertical|poitrine|nuque)|lat pulldown/, 'Wide-Grip_Lat_Pulldown'], [/tirage.*(bas|horizontal|assis)|rowing.*(assis|poulie)/, 'Seated_Cable_Rows'],
   [/rowing.*barre.*t|t bar/, 'T-Bar_Row_with_Handle'], [/rowing.*barre/, 'Bent_Over_Barbell_Row'], [/rowing.*(halter|un bras|1 bras)/, 'One-Arm_Dumbbell_Row'],
   [/tractions?.*supination|chin up/, 'Chin-Up'], [/tractions?\b/, 'Pullups'], [/face pull/, 'Face_Pull'], [/shrug|haussement/, 'Barbell_Shrug'], [/lombaire|hyperextension|banc a lombaires/, 'Hyperextensions_Back_Extensions'],
+  // 01/12 : « Extension derrière la tête » tombait (IA) sur un étirement au sol avec partenaire
+  [/extension.*(derriere la tete|nuque|au dessus).*(corde|poulie)|(corde|poulie).*derriere la tete/, 'Triceps_Overhead_Extension_with_Rope'], [/extension.*(derriere la tete|nuque|au dessus de la tete)|overhead.*triceps/, 'Standing_Dumbbell_Triceps_Extension'],
   [/elevations?.*laterale/, 'Side_Lateral_Raise'], [/elevations?.*frontale/, 'Front_Dumbbell_Raise'], [/oiseau|elevations?.*posterieure.*halter/, 'Reverse_Flyes'],
   [/curl.*(pupitre|larry scott).*halter|halter.*(pupitre|larry scott)/, 'One_Arm_Dumbbell_Preacher_Curl'], [/curl.*(pupitre|larry scott)/, 'Preacher_Curl'], [/curl.*(marteau|hammer)/, 'Hammer_Curls'], [/curl.*concentr/, 'Concentration_Curls'], [/curl.*barre/, 'Barbell_Curl'], [/curl.*halter/, 'Dumbbell_Bicep_Curl'],
   [/(triceps|poulie haute).*corde|corde.*triceps/, 'Triceps_Pushdown_-_Rope_Attachment'], [/barre au front|skull/, 'EZ-Bar_Skullcrusher'], [/(extension|tirage).*triceps.*(poulie|barre)|pushdown/, 'Triceps_Pushdown'],
@@ -98,7 +101,7 @@ const KNOWN: Array<[RegExp, string]> = [
   [/leg extension|extension.*(jambe|cuisse)/, 'Leg_Extensions'], [/leg curl.*allonge|ischio.*allonge/, 'Lying_Leg_Curls'], [/leg curl|ischio/, 'Seated_Leg_Curl'],
   [/souleve de terre.*(roumain|jambes tendues)/, 'Romanian_Deadlift'], [/souleve de terre|deadlift/, 'Barbell_Deadlift'], [/fentes?\b/, 'Dumbbell_Lunges'], [/hip thrust/, 'Barbell_Hip_Thrust'], [/mollet/, 'Standing_Calf_Raises'],
   [/planche laterale|gainage lateral/, 'Side_Bridge'], [/planche|gainage/, 'Plank'], [/dead bug/, 'Dead_Bug'], [/pallof/, 'Pallof_Press'], [/releve.*jambes.*(suspendu|barre)/, 'Hanging_Leg_Raise'],
-  [/releve.*jambes/, 'Flat_Bench_Lying_Leg_Raise'], [/crunch.*(poulie|cable)/, 'Cable_Crunch'], [/crunch.*invers/, 'Reverse_Crunch'], [/crunch.*machine/, 'Ab_Crunch_Machine'], [/crunch/, 'Crunches'],
+  [/releve.*jambes/, 'Flat_Bench_Lying_Leg_Raise'], [/crunch.*decline/, 'Decline_Crunch'], [/releve.*genoux.*(suspendu|chaise|barres?)/, 'Knee_Hip_Raise_On_Parallel_Bars'], [/crunch.*(poulie|cable)/, 'Cable_Crunch'], [/crunch.*invers/, 'Reverse_Crunch'], [/crunch.*machine/, 'Ab_Crunch_Machine'], [/crunch/, 'Crunches'],
   [/russian twist|rotation russe/, 'Russian_Twist'], [/roue abdo|ab wheel/, 'Ab_Roller'], [/mountain climber/, 'Mountain_Climbers'],
 ];
 
@@ -116,8 +119,10 @@ export async function matchExerciseId(name: string): Promise<string | null> {
   if (known) return known[1];
   let map: Record<string, string> = {};
   try { map = JSON.parse((await kvGet(MATCH_K)) ?? '{}') as Record<string, string>; } catch { /* vide */ }
+  const lib = await rawDb().catch(() => null);
+  if (map[key] && lib && !lib.some(e => e.id === map[key])) delete map[key];   // id retiré (ex. exercice à 2)
   if (!(key in map)) {
-    const list = await rawDb();
+    const list = lib ?? await rawDb();
     const res = await createAnthropic().messages.create({ model: HAIKU, max_tokens: 60,
       system: 'On te donne un exercice de musculation (souvent en français) et une liste d\'identifiants d\'exercices. Réponds UNIQUEMENT par l\'identifiant EXACT le plus proche (même mouvement, même matériel si possible ; sinon le même mouvement avec un autre matériel), ou "none" si rien ne correspond.',
       messages: [{ role: 'user', content: `Exercice : ${name}\nListe : ${list.map(e => e.id).join(' ')}` }] }).catch(() => null);

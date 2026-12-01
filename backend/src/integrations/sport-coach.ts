@@ -165,11 +165,13 @@ export type AddonGroup = 'abdos' | 'biceps';
 export interface SportAddon { group: AddonGroup; min: number }
 let addons: SportAddon[] = [];
 const ADDON_POOL: Record<AddonGroup, ProgramExercise[]> = {
+  // 01/12 Kouider : « tout ce qui est au sol je veux pas le faire » → debout, assis sur machine, suspendu ou sur banc uniquement
   abdos: [
-    { name: 'Crunch à la poulie haute (à genoux)', sets: 3, reps: '12-15', rest: 45, muscle: 'abdos', tip: 'Enroule le buste vers les genoux, bassin fixe : ce sont les abdos qui tirent, pas les bras.' },
-    { name: 'Relevés de genoux suspendu', sets: 3, reps: '10-15', rest: 60, muscle: 'abdos', tip: 'Monte les genoux en enroulant le bassin, descends lentement, sans balancer.' },
-    { name: 'Rotation au câble (bûcheron)', sets: 3, reps: '12/côté', rest: 45, muscle: 'abdos', tip: 'Bras tendus, la rotation vient du buste ; obliques serrés.' },
-    { name: 'Gainage planche', sets: 3, reps: '45 s', rest: 45, muscle: 'abdos', tip: 'Corps droit, fessiers et abdos serrés, ne creuse pas le dos.' },
+    { name: 'Machine à abdos crunch', sets: 3, reps: '12-15', rest: 45, muscle: 'abdos', tip: 'Assis, enroule le buste vers le bas, souffle en descendant ; ce sont les abdos qui tirent, pas les bras.' },
+    { name: 'Relevés de genoux suspendu', sets: 3, reps: '10-15', rest: 60, muscle: 'abdos', tip: 'À la chaise romaine ou à la barre : monte les genoux en enroulant le bassin, descends lentement, sans balancer.' },
+    { name: 'Rotation au câble (bûcheron)', sets: 3, reps: '12/côté', rest: 45, muscle: 'abdos', tip: 'Debout, bras tendus, la rotation vient du buste ; obliques serrés.' },
+    { name: 'Pallof press au câble', sets: 3, reps: '12/côté', rest: 45, muscle: 'abdos', tip: 'Debout de profil à la poulie, pousse la poignée devant toi et résiste à la rotation : le gainage sans aller au sol.' },
+    { name: 'Crunch décliné', sets: 3, reps: '12-15', rest: 45, muscle: 'abdos', tip: 'Sur le banc décliné, pieds calés : enroule le buste sans tirer sur la nuque.' },
   ],
   biceps: [
     { name: 'Curl haltère unilatéral', sets: 3, reps: '10-12', rest: 60, muscle: 'bras', tip: 'Bras droit d\'abord, puis le gauche avec le même poids et les mêmes reps. Coude collé, descente lente.' },
