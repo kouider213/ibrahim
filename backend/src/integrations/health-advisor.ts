@@ -82,6 +82,7 @@ export async function healthAdvisorHint(userMessage: string): Promise<string> {
     `• Douleur (ventre, flanc, dos…) : une prise de sang normale (créatinine, DFG, urée) N'EXCLUT PAS un calcul au rein, une infection urinaire, une appendicite ou une hernie — ne dis JAMAIS « très peu probable » à cause de la prise de sang. Donne les pistes les plus fréquentes pour LUI, puis dis clairement : douleur au flanc qui dure plus de 24-48 h, qui monte par vagues ou descend vers l'aine, brûlure en urinant, fièvre, sang dans les urines → médecin le jour même ; douleur violente, fièvre forte ou vomissements → 112 / urgences.`,
     `• Finis par **Ton plan** : 3-4 actions précises (quoi acheter, quand prendre, quoi suivre dans FORME) + sources sérieuses (ISSN, EFSA, HAS, études) en fin de message.`,
     `• Format Telegram : **gras** et puces « • », pas de « ### », pas de tableaux. Tutoie-le.`,
+    await import('./liberte.js').then(m => m.liberteSafetyLine()).catch(() => ''),   // 01/12 : interactions avec son traitement (privé)
     dossier ? `\nSON DOSSIER SANTÉ (données réelles, à utiliser) :\n${dossier}` : '',
   ].filter(Boolean).join('\n');
 }

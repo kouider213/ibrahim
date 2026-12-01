@@ -342,7 +342,10 @@ export async function weeklyMeeting(refresh = true): Promise<string> {
   ].filter(x => x !== '').join('\n');
   await queueTelegramMessage(lines.slice(0, 3900), undefined, 'kouider', undefined, true).catch(() => {});
   const idea = a.ideas?.[0];
-  if (idea) {
+  // 01/12 : ses pubs de la semaine déjà programmées (≥ 3) → pas de « crée la vidéo n°1 »
+  const nPlanned = (await import('./tiktok-pub.js').then(m => m.pubSlots()).catch(() => [])).filter(x => x.mode === 'publish' && Date.parse(x.at) > Date.now()).length;
+  if (idea && nPlanned >= 3) await queueTelegramMessage(`🎬 Tes ${nPlanned} pubs de la semaine sont déjà programmées : rien à créer. J'ai gardé l'idée « ${idea.title} » pour la semaine d'après.`, undefined, 'kouider', undefined, true).catch(() => {});
+  else if (idea) {
     const { createDecision } = await import('../integrations/conscience.js');
     await createDecision(`🎬 L'équipe propose de créer la vidéo n°1 : « ${idea.title} » (hook « ${idea.hook} »).`, [
       { label: '🎬 Oui, crée-la', tool: 'video_studio', input: { action: 'pub_mg', idea: `${idea.title}. Hook : « ${idea.hook} ». Format : ${idea.format}. ${idea.why}` } },
@@ -463,6 +466,9 @@ export async function jobDailyPlan(): Promise<void> {
     await queueTelegramMessage(`🎬 Pub du jour déjà programmée : « ${planned[0]!.title} » part toute seule sur TikTok à ${hh}. Rien à faire de ton côté.`).catch(() => {});
     return;
   }
+  // 01/12 : pas de pub aujourd'hui (jour repos) mais d'autres déjà programmées → on ne lui demande RIEN
+  const later = (await import('./tiktok-pub.js').then(m => m.pubSlots()).catch(() => [])).filter(x => x.mode === 'publish' && Date.parse(x.at) > Date.now());
+  if (later.length) { console.log('[tt-daily-plan] pubs déjà programmées, pas de demande'); return; }
   if (waiting.length >= 2) {
     await queueTelegramMessage(`🎬 Pas de nouvelle pub aujourd'hui : ${waiting.length} pubs prêtes t'attendent déjà. Appuie sur « publier » sous l'une d'elles (ou dis « publie la pub au meilleur moment »), et demain je t'en refais une.`).catch(() => {});
     return;

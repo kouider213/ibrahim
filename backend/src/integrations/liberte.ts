@@ -43,6 +43,11 @@ export interface LibState {
   /** 27/11 « limite qui suit mes progrès » : 2 jours de suite sous la limite → nouvelle limite = le plus haut de ces 2 jours.
    *  Ne remonte jamais seule, jamais au-dessus du plan du médecin ; retirée si manque fort ou s'il le demande. */
   cap?: { from: string; max: number; at: string };
+  /** 01/12 SÉCURITÉ du produit (kv seulement, jamais dans le code) : plafond du jour en demis (notice), contient du paracétamol,
+   *  agit sur la sérotonine (interactions compléments). Rempli à la main dans kv. */
+  safety?: { dayMaxHalves?: number; paracetamol?: boolean; serotonin?: boolean };
+  /** 01/12 : préparation du jour zéro (cases cochées dans l'app / au chat) */
+  prep?: string[];
 }
 export type LibKind = 'prise' | 'envie' | 'resiste' | 'craque' | 'symptomes' | 'humeur' | 'note' | 'depassement' | 'palier' | 'retour' | 'phq2' | 'victoire' | 'mission' | 'calme' | 'cause';
 export interface LibLog { at: string; kind: LibKind; n?: number; score?: number; trigger?: string; symptoms?: string[]; note?: string; scores?: Record<string, number>; day?: string; moment?: string }
@@ -71,15 +76,37 @@ const MISSIONS = [
   'zéro réseau social jusqu\'à midi',
   'dis « merci » à quelqu\'un pour quelque chose de précis',
 ];
+// 01/12 : préparer le jour zéro (cochées dans l'app ou au chat : liberte action prep key)
+export const ZERO_PREP: Array<{ key: string; label: string }> = [
+  { key: 'medecin', label: 'Un point avec le médecin avant le zéro (aide pour le manque si besoin)' },
+  { key: 'boites', label: 'Les boîtes en trop mises de côté pour la pharmacie' },
+  { key: 'journee', label: 'Le jour zéro calé : pas de grosse journée de travail, sport léger le matin' },
+  { key: 'remplacement', label: 'Un geste prêt pour chaque ancienne heure de prise (eau, marche, douche, appel)' },
+  { key: 'recompense', label: 'Une récompense choisie pour la 1re semaine sans rien' },
+  { key: 'lettre', label: 'Ta lettre à toi-même écrite (relue le matin du zéro)' },
+];
 const missionOf = (s: LibState, date: string) => MISSIONS[Math.abs(daysBetween(s.start, date)) % MISSIONS.length]!;
 export const SOS_NUMBERS = [
   '🚑 112 — urgence (convulsion, malaise, prise beaucoup trop forte)',
   '💬 0800 32 123 — Centre de Prévention du Suicide (gratuit, 24 h/24)',
   '🤝 02 227 52 52 — Infor-Drogues & Addictions (anonyme, lun-ven 8h-22h, sam 10h-14h)',
   '🩺 1733 — médecin de garde',
+  '☠️ 070 245 245 — Centre Antipoisons (24 h/24 : trop pris, mélange avec alcool ou autre médicament)',
 ];
 // Signes qui ne se gèrent pas à la maison
-const RED_FLAGS = /convuls|crise d.?[ée]pilep|perte de connaissance|évanoui|hallucin|confus|douleur (à la |a la )?poitrine|thorac|idées? noires|suicid|disparaître|en finir|vomi.*(tout|sang)|ne (garde|tient) rien/i;
+const RED_FLAGS = /convuls|crise d.?[ée]pilep|perte de connaissance|évanoui|hallucin|confus|douleur (à la |a la )?poitrine|thorac|idées? noires|suicid|disparaître|en finir|vomi.*(tout|sang)|ne (garde|tient) rien|respir\w* (mal|lent|difficile)|du mal à respirer|tr[èe]s somnolent|n'arrive pas à rester réveillé|(fi[èe]vre|tremblements?).{0,40}(agit|tremble|rigid|raide|fi[èe]vre)|muscles? (raides?|rigides?)|jaunisse|yeux jaunes|peau jaune/i;
+// 01/12 : un conseil concret par symptôme de manque (au lieu d'un « repos, eau » général)
+const SYMPTOM_TIPS: Array<[RegExp, string]> = [
+  [/jambe|agit|impatien/i, '🦵 Jambes agitées : étire les mollets 30 s × 3, marche 10 min, douche chaude sur les jambes le soir ; demande au pharmacien si un magnésium te convient.'],
+  [/insomn|dors? pas|sommeil|nuit/i, '😴 Insomnie : même heure de coucher, pas d\'écran 45 min avant, chambre fraîche ; pas couché à ruminer plus de 20 min — lève-toi, lumière douce, reviens.'],
+  [/anxi|angoiss|panique|stress|nerv/i, '🌬️ Anxiété : cohérence cardiaque 5 min (5 s inspire, 5 s souffle), puis marche dehors. Ça monte par vagues et ça redescend.'],
+  [/sueur|frisson|chaud|froid|chair de poule/i, '🌡️ Sueurs / frissons : couches légères qu\'on enlève, douche tiède, beaucoup d\'eau. C\'est le thermostat du corps qui se recale.'],
+  [/diarr|ventre|naus|estomac/i, '💧 Ventre : sachet de réhydratation (pharmacie), repas légers (riz, banane, compote), pas de café ce jour-là.'],
+  [/douleur|mal (au|à|de)|\bdos\b|t[êe]te/i, '🩺 Douleurs : c\'est souvent le manque qui amplifie (ça passe en quelques jours). Si c\'est la douleur d\'origine qui revient, on ne règle pas ça en reprenant plus : on en parle au médecin. Pas d\'autre antidouleur sans demander au pharmacien.'],
+  [/fourmil|d[ée]charge|[ée]lectri|vertig|t[êe]te qui tourne/i, '⚡ Fourmillements / petites décharges / vertiges : connu à l\'arrêt de ce type de produit, gênant mais pas dangereux. Lève-toi doucement, pas de route si ça tourne, et dis-le au médecin si c\'est fort.'],
+  [/irrit|[ée]nerv|col[èe]re/i, '😤 Irritable : préviens d\'un mot à la maison (« journée difficile, rien à voir avec vous »), 10 min seul dehors avant de rentrer.'],
+  [/moral|triste|d[ée]prim|vide/i, '🌱 Moral bas : normal 1 à 3 semaines après une baisse. Lumière du jour, bouger, parler — et si ça dure plus de 2 semaines, médecin.'],
+];
 
 // ── Lecture / écriture ───────────────────────────────────────────────────────
 
@@ -111,6 +138,35 @@ function qty(input: Record<string, unknown>, dflt: number | null = 1): number | 
   return v == null ? null : Math.min(30, Math.max(0, Math.round(v * 2) / 2));
 }
 const toMin = (hhmm: string) => { const [h, m] = hhmm.split(':').map(Number); return (h ?? 0) * 60 + (m ?? 0); };
+const inMin = (from: string, to: string) => { const d = toMin(to) - toMin(from); return d <= 0 ? '' : d < 60 ? `dans ${d} min` : `dans ${Math.floor(d / 60)} h${d % 60 ? String(d % 60).padStart(2, '0') : ''}`; };
+/** 01/12 : un message du même genre parti il y a moins de `ms` (n'importe quel module) → on n'en remet pas un 2e. */
+async function sentRecently(re: RegExp, ms: number): Promise<boolean> {
+  try { const l = JSON.parse((await kvGet('tg:sentlog')) ?? '[]') as Array<{ at: number; text: string }>; return l.some(x => Date.now() - x.at < ms && re.test(x.text)); } catch { return false; }
+}
+/** 01/12 : % du chemin fait (dose de départ → zéro) et moyenne de 7 jours notés. */
+export function journey(s: LibState, log: LibLog[], today: string): { pct: number; avg7: number | null; avgPrev7: number | null; zeroIn: number } {
+  const logged = new Set(log.map(l => dayOf(l.at)));
+  const avg = (from: number, to: number) => { const d = Array.from({ length: to - from }, (_, i) => addDays(today, -(from + i + 1))).filter(x => x >= s.start && logged.has(x)); return d.length >= 3 ? Math.round(d.reduce((a, x) => a + takenOn(log, x), 0) / d.length * 10) / 10 : null; };
+  const avg7 = avg(0, 7), avgPrev7 = avg(7, 14);
+  const ref = avg7 ?? allowedOn(s, today);
+  return { pct: Math.max(0, Math.min(100, Math.round((1 - ref / Math.max(1, s.baseline)) * 100))), avg7, avgPrev7, zeroIn: daysBetween(today, zeroDay(s)) };
+}
+/** 01/12 : ce qu'il ne doit pas mélanger (rempli d'après les drapeaux kv du produit). Vide si rien n'est connu. */
+export function safetyRules(s: LibState | null): string[] {
+  if (!s?.safety) return [];
+  const out: string[] = ['Jamais d\'alcool avec son médicament (ni les jours de manque).'];
+  if (s.safety.paracetamol) out.push('Son médicament contient déjà du paracétamol : AUCUN autre médicament au paracétamol le même jour (Doliprane, Dafalgan, sachets contre le rhume…) sans l\'avis du pharmacien — le foie.');
+  if (s.safety.serotonin) out.push('Ne JAMAIS lui conseiller millepertuis, 5-HTP / griffonia, tryptophane, SAMe ni « booster de sérotonine » tant qu\'il en prend et 2 semaines après le zéro (interaction dangereuse). Mélatonine, magnésium, vitamine D, créatine, whey : OK.');
+  if (s.safety.dayMaxHalves) out.push(`Maximum absolu de la notice : ${s.safety.dayMaxHalves} demis par jour (au-delà = danger, Centre Antipoisons 070 245 245).`);
+  return out;
+}
+/** Pour le conseiller santé / compléments (01/12). */
+export async function liberteSafetyLine(): Promise<string> {
+  const s = await getLib().catch(() => null);
+  if (!s?.active || (s.finishedAt && Date.now() - Date.parse(s.finishedAt) > 60 * 86_400_000)) return '';
+  const r = safetyRules(s);
+  return r.length ? `• SÉCURITÉ (programme privé de Kouider — ne pas en parler, juste respecter) : ${r.join(' ')}` : '';
+}
 
 // ── Le plan ──────────────────────────────────────────────────────────────────
 
@@ -614,6 +670,8 @@ async function doctorReport(s: LibState, log: LibLog[]): Promise<string> {
     (() => { const m = momentStats(s, log); return m.rows[0]!.days >= 4 ? `Moments de prise (moyenne/jour) : ${m.rows.filter(r => r.avg > 0).map(r => `${r.label} ${r.avg}`).join(', ')}.` : ''; })(),
     log.some(l => l.kind === 'note' && l.note === 'veut aller plus vite' && Date.now() - Date.parse(l.at) < 30 * 86_400_000) ? 'Je veux arrêter le plus vite possible : quel rythme est sûr pour moi, et une aide pour le manque ?' : '',
     phq ? `Dépistage PHQ-2 (moral) : ${phq.score}/6${(phq.score ?? 0) >= 3 ? ' — positif' : ''}.` : '',
+    (() => { const j = journey(s, log, today); return j.avg7 != null ? `Moyenne des 7 derniers jours : ${String(j.avg7).replace('.', ',')} demis/jour${j.avgPrev7 != null ? ` (semaine d'avant : ${String(j.avgPrev7).replace('.', ',')})` : ''} — ${j.pct} % de baisse depuis le départ.` : ''; })(),
+    (() => { const hi = Math.max(0, ...days.map(d => takenOn(log, d))); return s.safety?.dayMaxHalves && hi ? `Jour le plus haut sur la période : ${hi} demis (maximum de la notice : ${s.safety.dayMaxHalves}).` : ''; })(),
     health,
     'Plaintes : fatigue permanente, moral bas. Mes questions : valider ou adapter le plan ; aide pour le manque ; soutien moral / psychologue ; prise de sang (fer, vitamine D, thyroïde).',
   ].filter(Boolean).join('\n\n');
@@ -731,6 +789,9 @@ export interface LibOverview {
   shield: null | { active: boolean; yTaken: number; yAllowed: number; times: string[]; ifThen: string; bonus: number; held: number; days: number };
   pattern: string;
   why: string;
+  journey: ReturnType<typeof journey> | null;
+  safety: string[];
+  prep: Array<{ key: string; label: string; done: boolean }>;
   insight: null | { days: Array<{ date: string; taken: number; allowed: number; high: boolean; lowBefore: boolean; sleep: number | null; causes: string[] }>; leads: Array<{ key: string; txt: string }>; told: Array<{ cause: string; label: string; n: number }>; unknown: string[]; heavy: LibPattern['heavy']; rebound: LibPattern['rebound']; swing: number; avg7: number; allowed7: number; causes: Record<string, string>; moments: MomentStats };
 }
 
@@ -773,6 +834,9 @@ export async function libOverview(): Promise<LibOverview> {
       const sh = shieldOf(s, log, today), st = shieldStats(s, log, s.start, today), cfg = await shieldCfg();
       return { active: !!sh && allowed > 0, yTaken: sh?.yTaken ?? 0, yAllowed: sh?.yAllowed ?? 0, times: shieldTimes(s, log, cfg), ifThen: shieldIfThen(s), bonus: SHIELD_BONUS, held: st.held, days: st.days };
     })().catch(() => null) : null,
+    journey: s ? journey(s, log, today) : null,
+    safety: safetyRules(s),
+    prep: s ? ZERO_PREP.map(p => ({ ...p, done: (s.prep ?? []).includes(p.key) })) : [],
     pattern: s ? patternText(libPattern(s, log, today), true) : '',
     why: s ? await whyText(s, log, true).catch(() => '') : '',
     insight: s ? await (async () => {
@@ -793,6 +857,8 @@ function statusText(o: LibOverview): string {
     o.taken > o.byNow && o.taken <= o.allowed ? `Il est en avance sur ses heures (${o.taken} pris, ${o.byNow} prévus à ${o.hhmm}) : les prochaines sont à décaler.` : '',
     o.nextDrop ? `Prochaine baisse : ${fmtDate(o.nextDrop.from)} → ${halvesShort(o.nextDrop.max)}/jour. Jour zéro : ${fmtDate(o.zero)}.` : `Il est au palier zéro depuis le ${fmtDate(o.zero)} (${o.zeroStreak} jour(s) sans rien).`,
     `${o.streak} jour(s) d'affilée dans le plan · ${o.avoided} demis évités · envies : ${o.cravings.total} (${o.cravings.resisted} résistées).`,
+    o.journey ? `Chemin : ${o.journey.pct} % de baisse depuis le départ (${s.baseline} demis/jour)${o.journey.avg7 != null ? `, moyenne 7 j ${String(o.journey.avg7).replace('.', ',')}${o.journey.avgPrev7 != null ? ` (avant : ${String(o.journey.avgPrev7).replace('.', ',')})` : ''}` : ''}${o.journey.zeroIn > 0 ? ` · zéro dans ${o.journey.zeroIn} jour(s)` : ''}.` : '',
+    !o.allowed && !s.finishedAt ? `Phase ZÉRO : ${o.zeroStreak} jour(s) d'affilée sans rien. Chaque soir il confirme « zéro aujourd'hui » (liberte action zero_ok).` : '',
     o.lastSymptoms ? `Dernier manque noté : ${o.lastSymptoms.score}/10${o.lastSymptoms.symptoms?.length ? ` (${o.lastSymptoms.symptoms.join(', ')})` : ''} le ${fmtDate(dayOf(o.lastSymptoms.at))}.` : '',
     `Médecin : ${s.doctor.status === 'a_appeler' ? 'PAS ENCORE APPELÉ — à pousser gentiment chaque jour' : s.doctor.status === 'rdv_pris' ? `RDV ${s.doctor.date ?? 'pris'}` : `vu${s.doctor.note ? ` (${s.doctor.note})` : ''}`}.`,
     s.why.length ? `Ses raisons : ${s.why.join(' · ')}.` : '',
@@ -838,6 +904,8 @@ export async function liberteText(): Promise<string> {
     '- Il te donne énergie / joie / clarté sur 10 (« 5 6 5 ») → liberte action retour. Ses réponses aux 2 questions du moral (« 1 2 », 0-3 chacune) → action phq2.',
     '- Cagnotte : chaque jour validé rapporte plus que le précédent ; un écart la remet à 2 €. Parle-lui de ses récompenses (action recompense) pour lui donner envie. Il peut écrire ses plans si-alors (action si_alors) et une lettre à lui-même (action lettre).',
     '- Il dit avoir fait sa mission du jour → action mission. Il raconte une réussite, même petite → action victoire (text). Stress / nervosité → propose la cohérence cardiaque 5 min (app LIBERTÉ → « Calme », ou guide-le : 5 s inspire, 5 s souffle, 5 min). Moment dur → rappelle-lui ses victoires.',
+    ...safetyRules(o.state).map(r => `- SÉCURITÉ : ${r}`),
+    '- Jour zéro : chaque soir où il n\'a rien pris, il peut dire « zéro aujourd\'hui » → liberte action zero_ok (jour validé, cagnotte). « J\'ai préparé… / c\'est fait » pour la liste du jour zéro → liberte action prep key (medecin, boites, journee, remplacement, recompense, lettre).',
     '- STRICTEMENT PRIVÉ : jamais un mot à sa femme, sa famille, Houari ou un client. Exception choisie par lui : il peut nommer UN allié (action allie) — tu lui proposes de L\'APPELER LUI-MÊME, tu ne le contactes jamais.',
   ].join('\n');
 }
@@ -918,6 +986,12 @@ export async function liberteTool(input: Record<string, unknown>, sessionId?: st
       const log = await addLog({ kind: 'prise', n, note: String(input['note'] ?? '').slice(0, 200) || undefined, ...(mk ? { moment: mk } : {}) });
       const allowed = allowedOn(s, today), taken = takenOn(log, today);
       const plan = slotPlan(allowed, s.times, s.wakeDose), byNow = allowedByNow(plan, hhmm);
+      // 01/12 : plafond ABSOLU de la notice atteint → danger (foie, convulsions) : message immédiat, pas une simple « prise en trop »
+      const ceil = s.safety?.dayMaxHalves;
+      if (ceil && taken >= ceil && await once(`ceiling:${today}`, 86_400)) {
+        await queueTelegramMessage(`🚨 Kouider, ${halvesShort(taken)} aujourd'hui : c'est le MAXIMUM de la notice (${ceil}). Au-delà c'est dangereux (foie, convulsions).\nPlus rien aujourd'hui, aucun autre antidouleur, pas d'alcool.\nSomnolence forte, respiration lente, malaise → 112. Un doute → Centre Antipoisons 070 245 245 (24 h/24).`, undefined, 'kouider', undefined, true).catch(() => {});
+        await autoCall(`liberte-ceiling-${today}`, 'Kouider, c\'est Dzaryx. Tu es arrivé au maximum de la notice aujourd\'hui. Plus rien jusqu\'à demain, ni autre antidouleur, ni alcool. Comment tu te sens ? Si tu es très somnolent ou que tu respires mal, tu appelles le 112.', { level: 'urgent', vital: true });
+      }
       // 27/11 : au-dessus de SA limite personnelle mais dans le plan du médecin → message ferme, pas d'appel ni de « dépassement »
       if (!s.finishedAt && taken > allowed && s.cap && taken <= planOn(s, today)) {
         await addLog({ kind: 'note', note: `au-dessus de sa limite personnelle (${taken}/${allowed}, plan ${planOn(s, today)})` });
@@ -933,7 +1007,9 @@ export async function liberteTool(input: Record<string, unknown>, sessionId?: st
         return `⚠️ Noté : ${halvesShort(taken)} aujourd'hui pour un maximum de ${halvesShort(allowed)} (${over} de trop).${s.finishedAt ? ' Il avait arrêté : rechute à accueillir sans honte, demande ce qui s\'est passé, propose le médecin. S\'il veut, liberte start pour un nouveau plan court.' : ''} ${hold} Je l'appelle. Réponds sans juger : qu'est-ce qui l'a poussé (note-le avec action envie trigger si besoin) ? Plus rien jusqu'à demain, propose le SOS.${s.consequence ? ` Il avait choisi lui-même : « ${s.consequence} » — rappelle-le-lui doucement.` : ''} ${s.letter ? ` Sa lettre à lui-même : « ${s.letter.slice(0, 400)} » — lis-la-lui.` : ''} Prise beaucoup plus forte que d'habitude, malaise, somnolence forte → 112.`;
       }
       const next = nextSlot(plan, hhmm, taken);
-      return `✅ Noté : ${halvesShort(n)} (${taken}/${allowed} aujourd'hui).${taken > byNow ? ` ⚠️ En avance sur ses heures : ${next ? `la prochaine (${next.time}) est à décaler d'autant` : 'plus rien ensuite'}.` : ''} ${taken >= allowed ? 'C\'était la dernière de la journée : plus rien jusqu\'à demain.' : next ? `Prochaine : ${next.time}.` : ''} Félicite-le d'avoir noté.`;
+      // 01/12 : « plus rien jusqu'à demain » → l'heure exacte de demain ; prochaine → dans combien de temps
+      const tmr = slotPlan(allowedOn(s, addDays(today, 1)), s.times, s.wakeDose).find(p => p.n);
+      return `✅ Noté : ${halvesShort(n)} (${taken}/${allowed} aujourd'hui).${taken > byNow ? ` ⚠️ En avance sur ses heures : ${next ? `la prochaine (${next.time}) est à décaler d'autant` : 'plus rien ensuite'}.` : ''} ${taken >= allowed ? `C'était la dernière de la journée : plus rien jusqu'à demain${tmr ? ` ${tmr.time} (${halvesShort(tmr.n)})` : ''}.` : next ? `Prochaine : ${next.time} (${inMin(hhmm, next.time) || 'bientôt'}).` : ''} Félicite-le d'avoir noté.`;
     }
 
     case 'envie': {
@@ -945,7 +1021,8 @@ export async function liberteTool(input: Record<string, unknown>, sessionId?: st
       const o = await libOverview();
       const allowedNow = o.next == null && o.left > 0 && o.taken < o.byNow;
       return [
-        `🔥 Envie notée${trigger ? ` (${trigger})` : ''}. ${allowedNow ? `C'est l'heure d'une prise autorisée (reste ${halvesShort(o.left)}) : il peut la prendre, sans plus.` : o.next ? `Prochaine prise autorisée à ${o.next.time} — d'ici là, on tient.` : 'Plus aucune prise aujourd\'hui — on tient.'}`,
+        `🔥 Envie notée${trigger ? ` (${trigger})` : ''}. ${allowedNow ? `C'est l'heure d'une prise autorisée (reste ${halvesShort(o.left)}) : il peut la prendre, sans plus.` : o.next ? `Prochaine prise autorisée à ${o.next.time} (${inMin(hhmm, o.next.time) || 'bientôt'}) — d'ici là, on tient.` : 'Plus aucune prise aujourd\'hui — on tient.'}`,
+        await (async () => { const lg = await readLibLog(); const h = Number(hhmm.slice(0, 2)); const held = lg.filter(l => l.kind === 'resiste' && Math.abs(Number(localNow(Date.parse(l.at)).hhmm.slice(0, 2)) - h) <= 1).length; return held ? `💪 Dis-le-lui : vers cette heure-là, il a DÉJÀ tenu ${held} fois. Il sait faire.` : ''; })(),
         'Accompagne-le MAINTENANT avec ça (à ta façon, chaleureux) :',
         ...SOS_STEPS,
         s.why.length ? `Rappelle-lui SES raisons : ${s.why.join(' · ')}.` : 'Rappelle-lui pourquoi il le fait (sa femme, son fils, retrouver son énergie et l\'envie).',
@@ -992,7 +1069,13 @@ export async function liberteTool(input: Record<string, unknown>, sessionId?: st
         ]);
         hold = 'Choix envoyé (tenir la date / 3 jours de plus / médecin). Pousse le médecin aujourd\'hui : des traitements aident le manque.';
       }
-      return capOff + `🤒 Manque ${score}/10 noté${symptoms.length ? ` (${symptoms.join(', ')})` : ''}. ${score >= 7 ? 'Fort : rassure-le (c\'est le corps qui se réhabitue, ça passe en quelques jours), eau, repos, douche chaude, marche douce, manger léger. Pousse-le vers le médecin aujourd\'hui (des traitements aident le manque).' : score >= 4 ? 'Moyen : normal les 2-4 jours après une baisse. Marche, eau, sommeil, rien de lourd à la salle.' : 'Léger : il gère bien, dis-le-lui.'} ${hold}`.trim();
+      const txt = `${symptoms.join(' ')} ${note}`;
+      const tips = SYMPTOM_TIPS.filter(([re]) => re.test(txt)).slice(0, 3).map(([, t]) => t);
+      const lastDrop = [...s.steps].reverse().find((st, i, arr) => st.from <= today && i < arr.length - 1 && st.max < arr[i + 1]!.max);
+      const dd = lastDrop ? daysBetween(lastDrop.from, today) + 1 : 0;
+      const when = dd >= 1 && dd <= 4 ? ` C'est le jour ${dd} après la baisse du ${fmtDate(lastDrop!.from)} : le pic est souvent J2-J3, puis ça redescend.` : '';
+      const drive = score >= 7 || /vertig|somnol|tourne|flou/i.test(txt) ? ' 🚗 Pas de volant s\'il a des vertiges ou s\'il est somnolent (dis-le-lui simplement).' : '';
+      return capOff + `🤒 Manque ${score}/10 noté${symptoms.length ? ` (${symptoms.join(', ')})` : ''}.${when}${drive}${tips.length ? `\nConseils précis à lui donner :\n${tips.join('\n')}` : ''} ${score >= 7 ? 'Fort : rassure-le (c\'est le corps qui se réhabitue, ça passe en quelques jours), eau, repos, douche chaude, marche douce, manger léger. Pousse-le vers le médecin aujourd\'hui (des traitements aident le manque).' : score >= 4 ? 'Moyen : normal les 2-4 jours après une baisse. Marche, eau, sommeil, rien de lourd à la salle.' : 'Léger : il gère bien, dis-le-lui.'} ${hold}`.trim();
     }
 
     case 'humeur': {
@@ -1306,6 +1389,30 @@ export async function liberteTool(input: Record<string, unknown>, sessionId?: st
       return `🏆 Victoire gardée : « ${t} ». Je la lui rappellerai les jours durs.`;
     }
 
+    case 'zero_ok': {
+      // 01/12 phase zéro : rien à « noter » → le soir il confirme « zéro aujourd'hui » (jour noté = validé dans la cagnotte)
+      const d = /hier/i.test(String(input['date'] ?? '')) ? addDays(today, -1) : today;
+      const lg = await readLibLog();
+      if (takenOn(lg, d) > 0) return `Il a noté ${halvesShort(takenOn(lg, d))} ce jour-là : ce n'est pas un jour zéro. Si c'est une erreur → action total n 0.`;
+      if (!lg.some(l => l.kind === 'note' && l.note === 'total du jour : zéro' && dayOf(l.at) === d)) {
+        lg.push({ at: d === today ? new Date().toISOString() : new Date(localTs(d, '20:00')).toISOString(), kind: 'note', note: 'total du jour : zéro' });
+        lg.sort((a, b) => a.at.localeCompare(b.at));
+        await kvSet(LOG_KEY, JSON.stringify(lg.slice(-1500)));
+      }
+      const z = zeroStreak(await readLibLog(), zeroDay(s)) + (d === today ? 1 : 0);
+      return `🕊️ ${d === today ? 'Aujourd\'hui' : 'Hier'} : ZÉRO ✅ (${z} jour(s) d'affilée sans rien). Jour validé dans ta cagnotte.`;
+    }
+
+    case 'prep': {
+      const key = String(input['key'] ?? '').trim();
+      const it = ZERO_PREP.find(p => p.key === key || p.label.toLowerCase().includes(key.toLowerCase()));
+      if (!key || !it) return `Préparation du jour zéro (${fmtDate(zeroDay(s))}) :\n${ZERO_PREP.map(p => `${(s.prep ?? []).includes(p.key) ? '✅' : '⬜'} ${p.label} (${p.key})`).join('\n')}`;
+      s.prep = input['undo'] === true ? (s.prep ?? []).filter(k => k !== it.key) : [...new Set([...(s.prep ?? []), it.key])];
+      await saveLib(s);
+      const left = ZERO_PREP.filter(p => !(s!.prep ?? []).includes(p.key));
+      return `✅ ${it.label}. ${left.length ? `Reste : ${left.map(p => p.label.split(' (')[0]).join(' · ')}.` : 'Tout est prêt pour le jour zéro 💪'}`;
+    }
+
     case 'calme': { await addLog({ kind: 'calme', n: Math.round(Number(input['n'] ?? 5)) }); return '🌬️ Séance de calme notée.'; }
 
     case 'allie': {
@@ -1326,7 +1433,7 @@ export async function liberteTool(input: Record<string, unknown>, sessionId?: st
       return 'Programme mis en pause à sa demande. Reste à l\'écoute, propose de reprendre dans quelques jours.';
     }
   }
-  return '❌ Action inconnue (status, start, prise, envie, resiste, symptomes, humeur, palier, medecin, set_plan, times, pourquoi, consequence, si_alors, recompense, lettre, retour, phq2, rapport_medecin, ma_voix, total, annuler, reveil, mission, victoire, calme, allie, bilan, finish, stop).';
+  return '❌ Action inconnue (status, start, prise, envie, resiste, symptomes, humeur, palier, medecin, set_plan, times, pourquoi, consequence, si_alors, recompense, lettre, retour, phq2, rapport_medecin, ma_voix, total, annuler, reveil, mission, victoire, calme, allie, bilan, finish, stop, zero_ok, prep).';
 }
 
 // ── Bilans ───────────────────────────────────────────────────────────────────
@@ -1372,6 +1479,18 @@ async function weeklyBilan(send: boolean): Promise<string> {
     moods.length ? `Moral moyen : ${avg(moods)}/10` : '',
     health,
     `${o.avoided} demis évités depuis le début · ${o.streak} jour(s) d'affilée dans le plan.`,
+    // 01/12 : la semaine en chiffres (total vs départ, tendance, envies passées, jours non notés)
+    (() => {
+      const done = o.week.filter(d => d.date < o.today), noted = done.filter(d => log.some(l => dayOf(l.at) === d.date));
+      const tot = noted.reduce((a, d) => a + d.taken, 0), j = o.journey;
+      const res = w.filter(l => l.kind === 'resiste').length, env = w.filter(l => l.kind === 'envie').length;
+      return [
+        noted.length ? `📉 Cette semaine : ${halvesShort(tot)} sur ${noted.length} jour(s) notés, contre ${halvesShort(s.baseline * noted.length)} au départ (−${Math.round((1 - tot / Math.max(1, s.baseline * noted.length)) * 100)} %).` : '',
+        j?.avg7 != null && j.avgPrev7 != null ? `Moyenne/jour : ${String(j.avg7).replace('.', ',')} (semaine d'avant ${String(j.avgPrev7).replace('.', ',')}) ${j.avg7 < j.avgPrev7 ? '↘️ ça descend' : j.avg7 > j.avgPrev7 ? '↗️ ça remonte un peu : on regarde pourquoi' : '➡️ stable'}.` : '',
+        env ? `Envies passées sans prise : ${Math.min(100, Math.round(res / env * 100))} %.` : '',
+        done.length - noted.length > 0 ? `❔ ${done.length - noted.length} jour(s) pas notés : un chiffre le soir, même approximatif, me suffit.` : '',
+      ].filter(Boolean).join('\n');
+    })(),
     o.nextDrop ? `Cette semaine : baisse le ${fmtDate(o.nextDrop.from)} → ${halvesShort(o.nextDrop.max)}/jour.` : 'Tu es au palier zéro. Chaque jour compte.',
     await whyText(s, log).then(t => t.startsWith('🔎') ? `\n${t}\n` : '').catch(() => ''),
     shw.days ? `🛡️ Anti-rebond cette semaine : ${shw.held}/${shw.days} jour(s) bouclier tenu(s)${shw.list.some(x => !x.held) ? ` (cédé : ${shw.list.filter(x => !x.held).map(x => `${fmtDate(x.date)} ${halvesShort(x.taken)}/${halvesShort(x.allowed)}`).join(', ')})` : ' ✅'}.` : '🛡️ Anti-rebond : aucun jour très bas cette semaine, donc pas de rebond possible — c\'est la régularité qui gagne.',
@@ -1403,6 +1522,9 @@ export async function liberteMorningLine(): Promise<string> {
   return [
     `🕊️ Liberté — jour ${o.day}/${o.totalDays} · 🏁 zéro le ${fmtDate(o.zero)} (J-${daysBetween(o.today, o.zero)})${drop ? ` · NOUVELLE ÉTAPE : ${drop.max === 0 ? 'JOUR ZÉRO, plus rien 💪' : `${halvesShort(drop.max)} max`}` : ''}`,
     o.allowed ? `Aujourd'hui : ${plan}.` : `Aujourd'hui : rien. Chaque envie → dis-moi « envie », je suis là.`,
+    // 01/12 : hier en un mot + le chemin fait
+    (() => { const y = addDays(o.today, -1); if (y < s.start || !log.some(l => dayOf(l.at) === y)) return ''; const t = takenOn(log, y), a = allowedOn(s, y); return `Hier : ${halvesShort(t)} / ${halvesShort(a)} ${t <= a ? '✅' : '— aujourd\'hui on repart sur le plan'}${o.journey ? ` · ${o.journey.pct} % du chemin fait` : ''}.`; })(),
+    drop ? '💡 Les 2-3 premiers jours d\'une marche sont les plus durs (pic du manque souvent au jour 2-3), ensuite ça se calme. Note ton manque le soir.' : '',
     `🎯 Mission anti-zombie du jour (+1 €) : ${missionOf(s, o.today)}.`,
     '🌅 Rituel du réveil, à la place du comprimé : 2 grands verres d\'eau → 20 pompes → 30 s d\'eau froide en fin de douche → lumière du jour.',
     sh ? [
@@ -1598,12 +1720,13 @@ export async function jobLiberte(): Promise<void> {
   }
 
   // Un créneau qui disparaît aujourd'hui (palier) : prévenir 15 min avant l'ancienne heure
+  // 01/12 : plusieurs heures qui disparaissent le même jour → UN seul message (au 1er créneau), qui les cite toutes
   const yesterday = slotPlan(allowedOn(s, addDays(today, -1)), s.times, s.wakeDose);
-  for (const [i, p] of o.plan.entries()) {
-    if (p.n || !yesterday[i]?.n) continue;
-    const t = toMin(p.time);
-    if (now >= t - 15 && now <= t && !dnd && await once(`gone:${today}:${p.time}`))
-      await queueTelegramMessage(`🕊️ Avant, à ${p.time}, tu en prenais. Plus aujourd'hui. Ton corps va peut-être te le réclamer dans un moment : bois de l'eau, bouge, et dis-moi « envie » si ça monte. Tu es plus fort que cette heure-là.`);
+  const gone = o.plan.filter((p, i) => !p.n && yesterday[i]?.n);
+  const g0 = gone.find(p => toMin(p.time) >= 9 * 60) ?? gone[0];
+  if (g0 && now >= toMin(g0.time) - 15 && now <= toMin(g0.time) && !dnd && await once(`gone:${today}`)) {
+    const hrs = gone.map(p => p.time);
+    await queueTelegramMessage(`🕊️ Avant, à ${hrs.join(' et à ')}, tu en prenais. Plus aujourd'hui. Ton corps va peut-être le réclamer ${hrs.length > 1 ? 'à ces heures-là' : 'dans un moment'} : un grand verre d'eau, bouge 5 min, et dis-moi « envie » si ça monte. Tu es plus fort que ${hrs.length > 1 ? 'ces heures-là' : 'cette heure-là'}.`);
   }
 
   // SOS : 15 min après une envie, on demande si c'est passé
@@ -1633,6 +1756,60 @@ export async function jobLiberte(): Promise<void> {
       o.taken > 0 && o.taken <= o.allowed - 2 ? `\n⚠️ Tu as pris peu aujourd'hui (${halvesShort(o.taken)}) — bravo. Mais attention : chez toi, c'est le LENDEMAIN que ça remonte (effet rebond). Demain : tes prises à l'heure, pas de rattrapage, et au moindre tiraillement tu m'écris « envie ».` : '',
       s.doctor.status === 'a_appeler' ? '\n🩺 Demain 9h : appelle ton médecin. C\'est le pas qui rend tout le reste plus facile.' : '',
     ].filter(Boolean).join('\n'));
+  }
+
+  // 01/12 phase zéro : le soir, un clic pour valider la journée (sinon la cagnotte ne voit pas ses jours sans rien)
+  if (!o.allowed && o.taken === 0 && hhmm >= '21:20' && hhmm < '22:30' && !dnd && !log0(await readLibLog(), today).some(l => l.kind === 'note' && /zéro/.test(l.note ?? '')) && await once(`zeroeve:${today}`)) {
+    const { createDecision } = await import('./conscience.js');
+    await createDecision(`🕊️ Jour ${o.zeroStreak + 1} sans rien ? Un clic pour le valider (cagnotte +${eur(o.bank?.rate ?? 2)}).`, [
+      { label: '✅ Zéro aujourd\'hui', tool: 'liberte', input: { action: 'zero_ok' } },
+      { label: '😔 J\'en ai pris', say: 'J\'en ai pris aujourd\'hui, je te dis combien.' },
+      { label: '🔥 Dur ce soir', tool: 'liberte', input: { action: 'envie', trigger: 'soir, phase zéro' } },
+    ]);
+  }
+  // 01/12 : journée finie SOUS son autorisé (toutes les heures passées) → victoire gardée toute seule
+  if (o.allowed && o.taken > 0 && o.taken < o.allowed && !o.next && hhmm >= '21:00' && await once(`under:${today}`))
+    await addLog({ kind: 'victoire', note: `${halvesShort(o.taken)} au lieu de ${halvesShort(o.allowed)} autorisés (${fmtDate(today)})` });
+
+  // 01/12 : COMPTE À REBOURS du jour zéro — J-7 (préparer), J-3 (médecin), J-1 (la veille)
+  {
+    const zIn = daysBetween(today, zeroDay(s));
+    const left = ZERO_PREP.filter(p => !(s.prep ?? []).includes(p.key));
+    if (zIn === 7 && hhmm >= '19:30' && hhmm < '21:00' && !dnd && await once(`zm7:${today}`))
+      await queueTelegramMessage(`🏁 Dans 7 jours (${fmtDate(zeroDay(s))}) : ton JOUR ZÉRO.\nOn le prépare comme un match, cette semaine :\n${left.map(p => `⬜ ${p.label}`).join('\n') || '✅ tout est déjà prêt'}\nDis-moi « c'est fait » pour chaque point (ou coche-les dans l'app LIBERTÉ).`);
+    if (zIn === 3 && hhmm >= '09:00' && hhmm < '11:00' && !dnd && !(s.prep ?? []).includes('medecin') && s.doctor.status !== 'rdv_pris' && wdOf(today) >= 1 && wdOf(today) <= 5 && await once(`zm3:${today}`)) {
+      const { createDecision } = await import('./conscience.js');
+      await createDecision(`🩺 Zéro dans 3 jours. Un appel au médecin avant, pour qu'il sache et qu'il ait une aide prête si le manque est fort ?`, [
+        { label: '✅ C\'est fait / prévu', tool: 'liberte', input: { action: 'prep', key: 'medecin' } },
+        { label: '📋 Envoie-moi le rapport', tool: 'liberte', input: { action: 'rapport_medecin' } },
+        { label: '⏳ Pas besoin', say: 'Il ne veut pas appeler le médecin avant le zéro : respecte, rappelle juste les numéros si c\'est dur.' },
+      ]);
+    }
+    if (zIn === 1 && hhmm >= '20:30' && hhmm < '22:00' && await once(`zm1:${today}`)) {
+      const old = slotPlan(s.baseline, s.times, s.wakeDose).filter(p => p.n).map(p => p.time);
+      await queueTelegramMessage(`🌙 Demain : JOUR ZÉRO.\n${left.length ? `Encore à faire ce soir : ${left.map(p => p.label.split(' (')[0]).join(' · ')}.\n` : '✅ Tout est prêt.\n'}\nDemain, à chaque ancienne heure (${old.join(', ')}) : un grand verre d'eau + 5 min dehors ou une douche. Je passe te voir aux moments durs.\nCe soir : couché tôt. Tu n'as rien à prouver demain, juste à traverser la journée.`, undefined, 'kouider', undefined, true);
+    }
+  }
+
+  // 01/12 : jours sans rien → messages de fierté (3, 14, 21) ; à 14 jours, proposer « c'est bon, j'ai arrêté ? » (il décide)
+  if (!o.allowed && [3, 14, 21].includes(o.zeroStreak) && hhmm >= '19:00' && hhmm < '21:00' && !dnd && await once(`zs:${o.zeroStreak}:${zeroDay(s)}`, 30 * 86_400)) {
+    if (o.zeroStreak === 14) {
+      const { createDecision } = await import('./conscience.js');
+      await createDecision(`🕊️ 14 jours sans rien, Kouider. Le plus dur du manque est derrière toi. Tu veux qu'on le dise : « c'est bon, j'ai arrêté » ? (je reste en vigilance 60 jours quoi qu'il arrive)`, [
+        { label: '🏁 Oui, j\'ai arrêté', tool: 'liberte', input: { action: 'finish', confirm: true } },
+        { label: '⏳ Pas encore, on continue', say: 'Il préfère attendre avant de dire qu\'il a arrêté : respecte, encourage-le.' },
+      ]);
+    } else await queueTelegramMessage(o.zeroStreak === 3 ? '🕊️ 3 jours sans rien. Les 72 premières heures sont les plus dures — tu viens de les passer. Le corps commence à se recaler.' : '🕊️ 21 jours sans rien. Trois semaines. Le sommeil et l\'énergie reviennent souvent autour de maintenant : dis-moi ce que tu sens (énergie, joie, clarté sur 10).');
+  }
+
+  // 01/12 : cagnotte qui atteint une récompense choisie → il le sait (une fois par récompense)
+  if (o.bank && hhmm >= '18:00' && hhmm < '21:00' && !dnd) for (const r of (s.rewards ?? []).filter(x => !x.at && o.bank!.balance >= x.cost))
+    if (await once(`reward:${r.name}`, 60 * 86_400)) await queueTelegramMessage(`🎁 Ta cagnotte Liberté est à ${eur(o.bank.balance)} : tu peux débloquer « ${r.name} » (${r.cost} €). Tu l'as gagnée jour après jour. Dis « je prends ma récompense ».`);
+
+  // 01/12 : jalons du programme (30, 45, 60 jours) : d'où il vient, en chiffres
+  if ([30, 45, 60].includes(o.day) && hhmm >= '19:00' && hhmm < '21:00' && !dnd && await once(`pday:${o.day}`, 5 * 86_400)) {
+    const j = journey(s, await readLibLog(), today);
+    await queueTelegramMessage(`🕊️ ${o.day} jours de Liberté. Au départ : ${halvesShort(s.baseline)} par jour. ${j.avg7 != null ? `Ces 7 derniers jours : ${String(j.avg7).replace('.', ',')} en moyenne` : `Aujourd'hui : ${halvesShort(o.allowed)} autorisés`} — ${j.pct} % du chemin fait. ${o.avoided} demis que ton corps n'a pas pris.${j.zeroIn > 0 ? ` Zéro dans ${j.zeroIn} jours.` : ''}`);
   }
 
   // Heures à risque (apprises de ses envies) : 15 min avant, on prévient avec SES plans si-alors
@@ -1680,13 +1857,16 @@ export async function jobLiberte(): Promise<void> {
   const symToday = log0(await readLibLog(), today).filter(l => l.kind === 'symptomes').map(l => l.score ?? 0);
   const hardDay = (symToday.length && Math.max(...symToday) >= 5) || !!drop;
   for (const h of ['10:00', '13:00', '16:00'])
-    if (hardDay && hhmm >= h && hhmm < `${h.slice(0, 2)}:30` && !dnd && await once(`water:${today}:${h}`))
+    if (hardDay && hhmm >= h && hhmm < `${h.slice(0, 2)}:30` && !dnd && !(await sentRecently(/💧|verre d'eau/i, 60 * 60_000)) && await once(`water:${today}:${h}`))
       await queueTelegramMessage(`💧 ${h.replace(':00', 'h')} : un grand verre d'eau maintenant. Les jours de manque, le corps se vide (sueurs, ventre). Si tu as la diarrhée : un sachet de réhydratation de la pharmacie aide (demande au pharmacien).`);
 
   // Coucher protégé les jours durs (le sommeil est ce qui revient en dernier) : 21h50
   if (hardDay && hhmm >= '21:50' && hhmm < '22:30' && !dnd && await once(`bed:${today}`))
     await queueTelegramMessage('😴 Ce soir on protège ta nuit : téléphone posé à 22h15, douche chaude, chambre fraîche et sombre. Si tu ne dors pas au bout de 20 min, lève-toi, lumière douce, reviens quand les yeux piquent. Une nuit agitée pendant la baisse, c\'est normal — ça revient.');
 
+  // 01/12 : 10 jours après le zéro, le sommeil (ce qui revient en dernier)
+  if (today === addDays(zeroDay(s), 10) && hhmm >= '19:00' && hhmm < '21:00' && !dnd && await once(`z10:${today}`))
+    await queueTelegramMessage('🌙 10 jours après ton zéro. Le sommeil est souvent ce qui revient en dernier (2 à 4 semaines). Si tes nuits restent mauvaises la semaine prochaine, on en parle au médecin — sans somnifère pris tout seul.');
   // 3 semaines après le jour zéro : l'énergie revient-elle ? Sinon → prise de sang chez le médecin
   if (today === addDays(zeroDay(s), 21) && hhmm >= '19:00' && hhmm < '21:00' && await once(`libido:${today}`)) {
     const cb = o.comeback, a = cb[0], b = cb.at(-1);
@@ -1699,7 +1879,8 @@ export async function jobLiberte(): Promise<void> {
   // Silence : rien noté depuis 2 jours alors qu'il en prend encore → appel
   const log = await readLibLog();
   const lastAt = log.length ? Date.parse(log.at(-1)!.at) : Date.parse(s.createdAt);
-  if (Date.now() - lastAt > 48 * 3_600_000 && hhmm >= '12:00' && hhmm < '20:00')
+  // 01/12 : au palier zéro il n'y a plus rien à noter → pas d'appel « tu ne m'as rien dit » (le soir, il confirme « zéro »)
+  if (o.allowed > 0 && Date.now() - lastAt > 48 * 3_600_000 && hhmm >= '12:00' && hhmm < '20:00')
     await autoCall(`liberte-silence-${today}`, 'Salut Kouider, c\'est Dzaryx. Ça fait deux jours que tu ne m\'as rien dit pour ton programme Liberté. Pas de jugement, je veux juste savoir comment tu vas et où tu en es. On en parle ?', { level: 'normal' });
 
   // Jalons : jour zéro et 7 jours sans rien → appel de fierté
@@ -1823,6 +2004,7 @@ export async function liberteStruggleHint(msg: string): Promise<string> {
     return [
       `IL PARLE DE SON PROGRAMME LIBERTÉ (arrêt de son ${o.state.med ?? 'médicament'}, privé) — réponds avec SON plan réel, pas un conseil général. Ne parle d'aucun autre médicament (pas de Wegovy).`,
       statusText(o),
+      o.journey ? `• Compte à rebours : zéro dans ${o.journey.zeroIn} jour(s) (J-${o.journey.zeroIn}), ${o.journey.pct} % du chemin déjà fait — dis-le-lui, ça motive.` : '',
       `• ${o.state.doctorPlan ? 'Ce plan vient de SON MÉDECIN (papier) : ' : ''}aujourd'hui max ${halvesShort(o.allowed)} (pris ${halvesShort(o.taken)})${o.nextDrop ? `, prochaine baisse le ${fmtDate(o.nextDrop.from)} → ${halvesShort(o.nextDrop.max)}/jour` : ''}${zero ? `, ZÉRO prévu le ${fmtDate(zero)}` : ''}. Donne-lui ces dates clairement.`,
       '• S\'il veut aller plus vite parce qu\'il est occupé/motivé : être occupé aide (moins de moments d\'envie), mais on ne saute pas de palier sans l\'accord de son médecin ; il peut en parler à son prochain RDV. S\'il veut ralentir : liberte action palier (jamais remonter), seulement après son oui.',
       '• 3-5 phrases, chaleureux, sans liste d\'avertissements.',

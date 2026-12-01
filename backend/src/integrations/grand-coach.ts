@@ -207,7 +207,12 @@ async function briefSignals(): Promise<{ signals: Signal[]; stats: string[] }> {
   const idle = cars.filter(c => c.available !== false && !books.some(b => S(b['car_id']) === c.id && d10(b['start_date']) < in14 && d10(b['end_date']) > today)).map(c => c.name)
     .sort((a, b) => Number(/creta|500 ?x|duster/i.test(b)) - Number(/creta|500 ?x|duster/i.test(a)));
   const avail = cars.filter(c => c.available !== false).length;
-  if (idle.length && idle.length >= avail * 0.7) sig.push({ score: 55, prio: 'Remplis les 2 prochaines semaines', why: `aucune location prévue d'ici le ${fmtD(in14)} (${idle.length} voitures sur ${avail}).`,
+  // 01/12 Kouider : « il me demande de partager une pub alors qu'on en a déjà prêtes pour presque toute la semaine » →
+  // pubs déjà PROGRAMMÉES dans les 7 jours = pas d'action « prépare une pub » (le reste des signaux prend la place)
+  const pubsPlanned = (await import('../marketing/tiktok-pub.js').then(m => m.pubSlots()).catch(() => []))
+    .filter(x => x.mode === 'publish' && Date.parse(x.at) > Date.now() && Date.parse(x.at) < Date.now() + 7 * 86_400_000).length;
+  if (pubsPlanned) { /* pubs prêtes : rien à préparer */ }
+  else if (idle.length && idle.length >= avail * 0.7) sig.push({ score: 55, prio: 'Remplis les 2 prochaines semaines', why: `aucune location prévue d'ici le ${fmtD(in14)} (${idle.length} voitures sur ${avail}).`,
     action: `Prépare une pub TikTok pour la ${idle[0]}, une de tes voitures phares` });
   else if (idle.length) sig.push({ score: 50, prio: `Fais tourner la ${idle[0]}`, why: `aucune location prévue pour elle d'ici le ${fmtD(in14)}${idle.length > 1 ? ` (${idle.length} voitures dans ce cas)` : ''}.`,
     action: `Prépare une pub TikTok pour la ${idle[0]} (aucune location d'ici 14 jours)` });
@@ -259,7 +264,8 @@ async function makeBrief(force = false): Promise<Brief> {
     + `- lecon : 2 phrases simples. Ce que ${sage.name} ferait face à la priorité n°1 (« ${top.prio} »), et pourquoi. Commence par « ${sage.name} ». Pas de biographie, pas de métaphore, pas de grande phrase : du concret.`,
     { system: COACH_SYS, max: 350 }).catch(() => '')) ?? {};
   const bad = /disponibles?\b.*(client|groupe|liste)|(liste|groupes?).*disponibles?/i;
-  const acts = (o.actions ?? []).map(a => S(a).replace(/^[\s\-•*\d.)]+/, '').trim()).filter(a => a.length > 12 && a.length < 160 && !bad.test(a));
+  const pubsReady = (await import('../marketing/tiktok-pub.js').then(m => m.pubSlots()).catch(() => [])).some(x => x.mode === 'publish' && Date.parse(x.at) > Date.now());
+  const acts = (o.actions ?? []).map(a => S(a).replace(/^[\s\-•*\d.)]+/, '').trim()).filter(a => a.length > 12 && a.length < 160 && !bad.test(a) && !(pubsReady && /\b(pub|vid[ée]o|tiktok)\b/i.test(a) && !/r[ée]ponds/i.test(a)));
   const actions = (acts.length === 3 ? acts : signals.slice(0, 3).map(x => x.action)).map(a => a.replace(/[.\s]+$/, ''));
   const lecon = S(o.lecon).trim().startsWith(sage.name.split(' ')[0]!) ? S(o.lecon).trim() : `${sage.name} : ${sage.principles[0]}.`;
   // Au travail jusqu'à HH:MM, aucune pause : « avant 20:00 » → « après 20:00 »
