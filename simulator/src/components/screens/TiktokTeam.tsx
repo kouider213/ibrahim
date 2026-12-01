@@ -67,7 +67,7 @@ export default function TiktokTeam({ say }: { say: (t: string) => void }) {
       {!!g.week?.length && (
         <div style={card}>
           <div style={h}>🗓️ Ta semaine TikTok</div>
-          <div style={{ fontSize: 12, color: C.muted, marginBottom: 8, lineHeight: 1.4 }}>Heure d'Oran (= heure de France). ⭐⭐⭐ = les jours où tes abonnés sont le plus là. 5 vidéos par semaine, les 2 jours les plus calmes en repos.</div>
+          <div style={{ fontSize: 12, color: C.muted, marginBottom: 8, lineHeight: 1.4 }}>Heure d'Oran (= heure de France). ⭐⭐⭐ = les jours où tes abonnés sont le plus là. 5 vidéos par semaine, les 2 jours les plus calmes en repos. 🎬 = pub déjà programmée (Dzaryx la publie) · ✅ = déjà publiée. Jamais 2 fois la même vidéo.</div>
           {g.week.map((r, n) => (
             <div key={r.date} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '8px 0', borderTop: n ? `1px solid ${C.border}` : 'none' }}>
               <div style={{ width: 92, flexShrink: 0 }}>
@@ -75,11 +75,15 @@ export default function TiktokTeam({ say }: { say: (t: string) => void }) {
                 <div style={{ fontSize: 11.5 }}>{'⭐'.repeat(r.stars)}</div>
               </div>
               <div style={{ width: 62, flexShrink: 0, textAlign: 'center' }}>
-                <div style={{ fontSize: 15, fontWeight: 800, color: C.pink }}>{r.prime}</div>
-                <div style={{ fontSize: 10.5, color: C.muted }}>ou {r.second}</div>
+                <div style={{ fontSize: 15, fontWeight: 800, color: r.planned ? '#22a06b' : C.pink }}>{r.planned?.time ?? r.posted?.time ?? r.prime}</div>
+                {!r.planned && !r.posted && <div style={{ fontSize: 10.5, color: C.muted }}>ou {r.second}</div>}
               </div>
-              <div style={{ flex: 1, minWidth: 0, fontSize: 12.5, color: r.idea ? C.text : C.muted }}>{r.idea ? r.idea.title : 'Repos (ou reposte une vidéo qui a marché)'}</div>
-              {r.idea && <button style={{ ...btn('rgba(232,38,94,0.12)', C.pink), padding: '6px 9px', fontSize: 12 }} disabled={!!busy}
+              <div style={{ flex: 1, minWidth: 0, fontSize: 12.5, color: r.planned || r.posted || r.idea ? C.text : C.muted }}>
+                {r.planned ? <><div style={{ fontSize: 11, fontWeight: 700, color: '#22a06b' }}>🎬 PROGRAMMÉE · Dzaryx la publie</div>« {r.planned.title} »</>
+                  : r.posted ? <><div style={{ fontSize: 11, fontWeight: 700, color: C.muted }}>✅ PUBLIÉE</div>« {r.posted.title} »</>
+                  : r.idea ? <><div style={{ fontSize: 11, color: C.muted }}>💡 idée (rien de prévu)</div>{r.idea.title}</> : 'Repos'}
+              </div>
+              {r.idea && !r.planned && !r.posted && <button style={{ ...btn('rgba(232,38,94,0.12)', C.pink), padding: '6px 9px', fontSize: 12 }} disabled={!!busy}
                 onClick={() => void create(`w${n}`, `${r.idea!.title}. Hook : « ${r.idea!.hook} ». Format : ${r.idea!.format}. ${r.idea!.why}. À poster ${r.label} vers ${r.prime}.`)}>🎬</button>}
             </div>
           ))}

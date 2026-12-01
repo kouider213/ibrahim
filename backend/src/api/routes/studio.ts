@@ -139,6 +139,19 @@ router.post('/ai-edit', async (req, res) => {
 });
 
 // 24/11 : onglet 📈 TikTok de la page MONTAGE — chiffres + idées de l'équipe TikTok (tiktok-growth.ts)
+// 01/12 Kouider (capture « Ta semaine TikTok ») : « Repos » aujourd'hui alors qu'une pub part à 20h30 → chaque jour montre
+// la pub VRAIMENT programmée (titre + heure) ou celle déjà publiée ; plus de conseil « reposte une vidéo ».
+async function weekWithPubs<T extends { date: string }>(rows: T[]): Promise<Array<T & { planned?: { title: string; time: string }; posted?: { title: string; time: string } }>> {
+  const tp = await import('../../marketing/tiktok-pub.js');
+  const slots = (await tp.pubSlots().catch(() => [])).filter(x => x.mode === 'publish' && Date.parse(x.at) > Date.now());
+  const posted = await tp.postedPubIds().catch(() => []);
+  const day = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Africa/Algiers' });
+  const hh = (iso: string) => new Date(iso).toLocaleTimeString('fr-FR', { timeZone: 'Africa/Algiers', hour: '2-digit', minute: '2-digit' }).replace(':', 'h');
+  return rows.map(r => {
+    const pl = slots.find(x => day(x.at) === r.date), po = posted.find(x => day(x.at) === r.date);
+    return { ...r, ...(pl ? { planned: { title: pl.title, time: hh(pl.at) } } : {}), ...(po ? { posted: { title: po.title ?? 'pub', time: hh(po.at) } } : {}) };
+  });
+}
 router.get('/tiktok', async (_req, res) => {
   try {
     const tg = await import('../../marketing/tiktok-growth.js');
@@ -149,7 +162,7 @@ router.get('/tiktok', async (_req, res) => {
       at: g.at, followers: g.followers, followers7: g.followers7, views7: g.views7, audience: g.audience,
       bestHour: best ? `${best.h}h${String(best.m).padStart(2, '0')}` : null, hours: g.hours ?? null,
       videos: g.videos.slice(0, 5).map(v => ({ id: v.id, desc: v.desc.replace(/#\S+/g, '').replace(/\s+/g, ' ').trim().slice(0, 120), plays: v.plays, likes: v.likes, saves: v.saves, shares: v.shares })),
-      searches: g.searches.slice(0, 8), analysis: g.analysis, traffic: g.traffic ?? null, week: tg.weekPlan(g),
+      searches: g.searches.slice(0, 8), analysis: g.analysis, traffic: g.traffic ?? null, week: await weekWithPubs(tg.weekPlan(g)),
     } });
   } catch (err) { fail(res, err); }
 });
