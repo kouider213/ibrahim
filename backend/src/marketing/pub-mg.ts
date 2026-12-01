@@ -82,6 +82,7 @@ Règles :
 - Textes écran courts : l1, l2, sub, LIBELLÉS ≤ 18 caractères ; title ≤ 22 caractères (hors balises).
 - INTERDIT : prix, promo, gratuité, « disponible », « dispo », « il reste … », « dernières places », nombre de voitures restantes, dates de dispo — on ne dit JAMAIS qu'une voiture est libre. Urgence autorisée seulement générale (« pour les fêtes, les voitures partent vite », « réserve tôt »).
 - Uniquement des conditions VRAIES (liste fournie), rien d'inventé (pas de livraison gratuite, pas de « premium » non prouvé). Les galères/problèmes restent généraux et vécus (taxis, attente, valises, stress) : aucun chiffre, aucune accusation des concurrents.
+- Si un client apparaît (avis, formulaire, message, POV) : il s'appelle UNIQUEMENT « Client FIK ». Jamais de prénom ni de nom (ni inventé, ni réel, ni personnage public).
 - Hashtags sans année (ou l'année en cours ${new Date().getFullYear()}).
 - Une pub vend des AVANTAGES : jamais les contraintes (âge minimum, documents, passeport, acompte, règles, ce qu'on ne fait pas).
 - Pas d'anglais, pas d'argot, tutoiement partout (voix ET légende, jamais « vous »).`;
