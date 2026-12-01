@@ -53,12 +53,14 @@ async function rememberCars(s: Script): Promise<void> {
   await kvSet(CARS_USED_KEY, JSON.stringify(used.slice(0, 12)), 120 * 86_400).catch(() => {});
 }
 const CLIPS = ['home', 'list', 'dates', 'form', 'poles', 'immo', 'packs', 'vente', 'importv', 'concierge', 'entreprises'];
-const TYPES = ['hook', 'strike', 'logo', 'cars', 'check', 'photo', 'site', 'urg', 'poles', 'cta'];
+const TYPES = ['hook', 'strike', 'logo', 'cars', 'check', 'photo', 'site', 'urg', 'poles', 'service', 'pov', 'cta'];
 const FORMATS = [
   { id: 'probleme', name: 'Problème → solution', how: 'hook choc, ce qui énerve (strike), la solution FIK (logo), les voitures, les avantages (check), le site, CTA' },
   { id: 'raisons', name: '3 raisons', how: 'hook « 3 raisons de… », raison 1/2/3 (photo, check, site avec pill RAISON n), urgence, CTA' },
   { id: 'pov', name: 'POV', how: 'hook « POV : … », étapes vécues (check icon num), logo, voitures, avantages, photo émotion, site, CTA' },
-  { id: 'vitrine', name: 'Vitrine des services', how: 'hook, logo, poles (tous les services), un écran par service (check ou photo), équipe, CTA' },
+  { id: 'vitrine', name: 'Vitrine des services (comme « Tout Oran sous une clé »)', how: 'hook « Tu rentres à Oran ? On gère tout », poles (tous les services), puis UNE scène service par service (location, immobilier, packs, vente/import, entreprises), check récap, CTA' },
+  { id: 'histoire', name: 'Histoire dans le téléphone (comme « Location Oran Aéroport Sans Caution »)', how: 'TOUT en scènes pov à la 1re personne (« je ») : pov lock (notification : vol dans X jours, pas de voiture), pov search (il cherche sur Google, tombe sur FIK), pov clip home, pov clip list, pov clip dates, pov clip form (il envoie), pov chat (WhatsApp : demande → « on vérifie et on revient vers vous » → « C\'est confirmé ✅ »), photo d\'une voiture, CTA' },
+  { id: 'question', name: 'Question de client sur WhatsApp', how: 'hook = la vraie question d\'un client, pov chat (le client pose la question, FIK répond avec la condition VRAIE), 1-2 scènes check/service qui la montrent, CTA' },
   { id: 'flotte', name: 'Défilé de la flotte', how: 'hook, cars (4-6 voitures nommées dans la voix), avantages, photo, site, CTA' },
 ];
 
@@ -72,6 +74,13 @@ Types (n'utilise QUE ceux-là) :
 - logo (logo FIK doré) : "sub" (MAJUSCULES, séparateur « · »).
 - poles (grille de services) : "rows": [["LIBELLÉ", "mot_de_say", "icone"]] icônes : car, home, tag, globe, bag, key, brief, check.
 - site (vidéo du vrai site fikconciergerie.com dans un téléphone) : "clip" parmi ${CLIPS.join(', ')} (home accueil, list flotte, dates calendrier, form réservation, poles/immo/packs/vente/importv/concierge/entreprises pages services), "pill", "title" (peut contenir <span class='goldgrad'>…</span>), optionnel "wa": "mot_de_say" (bulle WhatsApp), "cap": true.
+- service (un service avec le vrai site dans un téléphone à droite + 2-3 puces à gauche) : "clip" (même liste que site), "pill", "title" (MAJUSCULES, peut contenir <span class='goldgrad'>…</span>), "rows": [["PUCE ≤ 18 CAR.", "mot_de_say", "icone"]] 2 à 3, "cap": true.
+- pov (écran de téléphone vécu à la 1re personne, les scènes pov se suivent) : "mode" =
+  · "lock" : écran verrouillé + notification. "over" (titre au-dessus, ex. "POV : <span class='gold'>TU RENTRES À ORAN</span>"), "time" ("21:47"), "date" ("lundi 15 décembre"), "napp" ("CALENDRIER"), "ntitle" ("Vol pour Oran"), "ntext" (1 ligne), "ncue" (mot de say où la notif tombe).
+  · "search" : recherche Google. "query" (ce qu'il tape, en minuscules), "type0" + "type1" (mots de say : début et fin de la frappe), "rcue" (mot de say où les résultats s'affichent), "results": [["fikconciergerie.com", "titre FIK", "1 phrase vraie"], ["annonces", "titre neutre", "phrase neutre"]], "cap": true.
+  · "clip" : le vrai site dans le téléphone. "clip" (home, list, dates, form…), "cap": true. Pour clip form : "tapcue" = mot de say où il appuie sur envoyer.
+  · "chat" : WhatsApp avec FIK Conciergerie. "msgs": [["out" ou "in", "texte (HTML simple, <br>)", "mot_de_say où le message apparaît", "21:52"]] 2 à 4, "cap": true. Ordre : le message du client → FIK « Bien reçu ✅ On vérifie et on revient vers vous » → plus tard « <b>C'est confirmé ✅</b> » (chaque mot_de_say dans l'ordre où la voix le dit). Jamais « c'est dispo ». Le client n'a JAMAIS de nom.
+  Une suite de scènes pov commence par "lock" ou "search" avec "over" (titre POV) ; ne mets pas un pov isolé au milieu d'autres types.
 - urg (urgence, 3 tampons) : "cues": [3 mots de say].
 - cta (dernière scène, obligatoire) : "l1", optionnel "l2", "foot" (avantages séparés par « · »). say finit par « fik conciergerie point com ».
 Voitures (id → modèle) : ${CARS.map(c => `${c} = ${CAR_NAMES[c]}`).join(' ; ')}.
@@ -166,16 +175,45 @@ export function cleanScript(raw: Partial<Script>): Script {
       if (o.type === 'cars' && !(o['seq'] as unknown[] | undefined)?.length) o.type = 'photo';
       if (Array.isArray(o['badge'])) o['badge'] = [String((o['badge'] as unknown[])[0] ?? ''), cue((o['badge'] as unknown[])[1], 0)];
       if (o['wa']) o['wa'] = cue(o['wa'], 0);
-      if (o.type === 'site' && !CLIPS.includes(String(o['clip']))) o['clip'] = 'home';
+      if ((o.type === 'site' || o.type === 'service' || (o.type === 'pov' && o['mode'] === 'clip')) && !CLIPS.includes(String(o['clip']))) o['clip'] = 'home';
+      if (o.type === 'service' && !(o['rows'] as unknown[] | undefined)?.length) o.type = 'site';
+      if (o.type === 'service') { o['rows'] = (o['rows'] as unknown[][]).slice(0, 3); o['cap'] = true; o['maxf'] = 0.85; }
+      if (o.type === 'pov') {
+        const mode = String(o['mode'] ?? '');
+        if (!['lock', 'search', 'clip', 'chat'].includes(mode)) o.type = 'photo';
+        else {
+          o['cap'] = mode !== 'lock'; o['time'] = /^\d{1,2}:\d{2}$/.test(String(o['time'] ?? '')) ? o['time'] : '21:48';
+          if (typeof o['over'] === 'string') o['over'] = String(o['over']).slice(0, 80);
+          if (mode === 'lock') { o['date'] = String(o['date'] ?? 'lundi 15 décembre').slice(0, 30); o['napp'] = String(o['napp'] ?? 'CALENDRIER').slice(0, 20).toUpperCase();
+            o['ntitle'] = String(o['ntitle'] ?? 'Vol pour Oran').slice(0, 40); o['ntext'] = String(o['ntext'] ?? '').slice(0, 60); o['ncue'] = cue(o['ncue'], 1); o['mind'] = 3.6; }
+          if (mode === 'search') {
+            o['query'] = String(o['query'] ?? 'location voiture aéroport oran').toLowerCase().slice(0, 50);
+            o['type0'] = cue(o['type0'], 0); o['type1'] = cue(o['type1'], 1); o['rcue'] = cue(o['rcue'], 2);
+            if (words.indexOf(String(o['type1'])) <= words.indexOf(String(o['type0']))) { o['type0'] = words[0] ?? 'fik'; o['type1'] = fb(1); }
+            const r = Array.isArray(o['results']) ? (o['results'] as unknown[][]).filter(Array.isArray) : [];
+            o['results'] = [['fikconciergerie.com', String(r[0]?.[1] ?? 'Fik Conciergerie — Location voiture Oran sans caution').slice(0, 60), String(r[0]?.[2] ?? "Ta voiture t'attend à l'aéroport d'Oran.").slice(0, 90)],
+              ['annonces', String(r[1]?.[1] ?? 'Location voiture Oran — annonces').slice(0, 60), String(r[1]?.[2] ?? 'Contactez chaque loueur pour connaître ses conditions.').slice(0, 90)]];
+            o['taps'] = [[o['rcue'], 50, 27]];
+          }
+          if (mode === 'clip') { o['mind'] = o['clip'] === 'form' ? 6 : 4; o['taps'] = o['clip'] === 'form' ? [[cue(o['tapcue'], words.length), 83, 95]] : []; delete o['tapcue']; }
+          if (mode === 'chat') {
+            const ms = (Array.isArray(o['msgs']) ? o['msgs'] as unknown[][] : []).filter(m => Array.isArray(m) && m[1]).slice(0, 4)
+              .map((m, n) => [m[0] === 'in' ? 'in' : 'out', String(m[1]).replace(/<(?!\/?(br|b)\b)[^>]*>/gi, '').slice(0, 160), cue(m[2], n), /^\d{1,2}:\d{2}$/.test(String(m[3] ?? '')) ? String(m[3]) : String(o['time'])]);
+            const at = (c: string) => words.findIndex(w => w.includes(c));
+            ms.sort((x, y) => at(x[2]!) - at(y[2]!));   // les bulles apparaissent dans l'ordre où la voix dit leur mot
+            if (!ms.length) o.type = 'photo'; else { o['msgs'] = ms; o['mind'] = 6.5; }
+          }
+        }
+      }
       const bg = String(o['bg'] ?? '');
       if (!bg || (bg.startsWith('car:') && !CARS.includes(bg.slice(4))) || (!bg.startsWith('car:') && bg !== 'seq')) o['bg'] = 'seq';
       if (['strike', 'check', 'poles'].includes(o.type) && !(o['rows'] as unknown[] | undefined)?.length) o.type = 'photo';
       if (o.type === 'photo' && !o['l1']) o['l1'] = (say.split(/[,.:!?]/)[0] ?? '').toUpperCase().split(/\s+/).slice(0, 3).join(' ');
       return o;
-    }).filter(o => !DISPO_RE.test([o.say, o['l1'], o['l2'], o['sub'], o['title'], o['foot'], JSON.stringify(o['rows'] ?? ''), JSON.stringify(o['badge'] ?? '')].join(' ')) || o.type === 'cta')
+    }).filter(o => !DISPO_RE.test([o.say, o['l1'], o['l2'], o['sub'], o['title'], o['foot'], JSON.stringify(o['rows'] ?? ''), JSON.stringify(o['badge'] ?? ''), o['over'], o['ntext'], o['ntitle'], o['query'], JSON.stringify(o['results'] ?? ''), JSON.stringify(o['msgs'] ?? '')].join(' ')) || o.type === 'cta')
     .map(o => o.type === 'cta' && DISPO_RE.test(`${o.say} ${o['l1'] ?? ''} ${o['l2'] ?? ''} ${o['foot'] ?? ''}`) ? { ...o, say: 'Réserve maintenant sur fik conciergerie point com.', l1: 'RÉSERVE', l2: '', foot: "Sans caution · Km illimité · Aéroport d'Oran" } : o)
     .slice(0, 10);
-  if (scenes[0]?.type !== 'hook') {
+  if (scenes[0]?.type !== 'hook' && scenes[0]?.type !== 'pov') {   // une histoire dans le téléphone commence par un écran pov
     const first = scenes[0];
     if (first) { first.type = 'hook'; first['l1'] = first['l1'] ?? first.say.toUpperCase().split(/\s+/).slice(0, 2).join(' '); first['l2'] = first['l2'] ?? ''; first['cues'] = first.say.split(/\s+/).map(norm).filter(w => w.length >= 3).slice(0, 3); }
   }
@@ -196,7 +234,11 @@ export async function writeScript(input: Record<string, unknown>): Promise<{ scr
   }
   const idea = String(input['idea'] ?? '').trim();
   await loadFleetCars();
-  const fmt = FORMATS.find(x => x.id === concept?.format) ?? FORMATS[Math.floor(Math.random() * FORMATS.length)]!;
+  // 01/12 : « comme Tout Oran » = vitrine ; « histoire / dans le téléphone / comme la pub sans caution » = histoire ; « question de client » = question
+  const asked = String(input['pub_format'] ?? input['format'] ?? '').replace(/^(9:16|1:1|16:9)$/, '') || (/tout oran|sous une cl[ée]|tous (les|nos) services/i.test(idea) ? 'vitrine'
+    : /histoire|t[ée]l[ée]phone|iphone|sans caution.{0,20}(pub|comme)|comme (la|ma) (derni[eè]re|pub)/i.test(idea) ? 'histoire'
+    : /question (d.un |de )?client|whatsapp/i.test(idea) ? 'question' : '');
+  const fmt = FORMATS.find(x => x.id === (asked || concept?.format)) ?? FORMATS[Math.floor(Math.random() * FORMATS.length)]!;
   const raw = await askJson<Partial<Script>>(SYS, `${await facts()}
 
 ${concept ? `IDÉE CHOISIE PAR KOUIDER : « ${concept.title} » — ${concept.pitch}. Angle : ${concept.angle}. 1re phrase : « ${concept.hook} ».` : idea ? `Consigne de Kouider (corrige l'orthographe, garde son sens) : « ${idea} »` : 'Pas de consigne : choisis la pub la plus forte pour le moment.'}
