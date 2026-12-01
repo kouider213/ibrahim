@@ -133,6 +133,12 @@ async function getLiveFleetContext(): Promise<string> {
       bookedMap.get(b.car_id)!.push({ start: b.start_date, end: b.end_date });
     }
 
+    // 01/12 : périodes hors dispo (louées hors FIK) = comme des réservations pour le client
+    for (const h of await (await import('../../integrations/owner-rentals.js')).listHorsDispo().catch(() => [])) {
+      if (h.to < today) continue;
+      if (!bookedMap.has(h.car_id)) bookedMap.set(h.car_id, []);
+      bookedMap.get(h.car_id)!.push({ start: h.from, end: h.to });
+    }
     const fleetLines = (cars ?? []).map((c: Record<string, unknown>) => {
       const ranges = bookedMap.get(c.id as string) || [];
       const isBookedToday = ranges.some(r => r.start <= today && r.end >= today);

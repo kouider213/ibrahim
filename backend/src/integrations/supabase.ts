@@ -286,12 +286,18 @@ export async function getAvailableCars(startDate: string, endDate: string): Prom
   try {
     const { data } = await supabase
       .rpc('check_car_availability', { p_start: startDate, p_end: endDate });
-    if (data) return data as Car[];
+    if (data) return await withoutHorsDispo(data as Car[], startDate, endDate);
   } catch { /* RPC not available, fallback below */ }
 
   // Fallback: filter by available flag
   const { data: cars } = await supabase.from('cars').select('*').eq('available', true);
-  return (cars ?? []) as Car[];
+  return withoutHorsDispo((cars ?? []) as Car[], startDate, endDate);
+}
+
+// 01/12 : voitures louées par Houari hors FIK (owner-rentals.ts) → jamais « libres » sur ces dates
+async function withoutHorsDispo(cars: Car[], start: string, end: string): Promise<Car[]> {
+  const blocked = await (await import('./owner-rentals.js')).blockedCarIds(start, end).catch(() => new Set<string>());
+  return blocked.size ? cars.filter(c => !blocked.has((c as { id: string }).id)) : cars;
 }
 
 export async function checkCarAvailability(
@@ -312,7 +318,9 @@ export async function checkCarAvailability(
 
   const { count, error } = await query;
   if (error) throw new Error(`Availability check failed: ${error.message}`);
-  return (count ?? 0) === 0;
+  if ((count ?? 0) > 0) return false;
+  const blocked = await (await import('./owner-rentals.js')).blockedCarIds(startDate, endDate).catch(() => new Set<string>());
+  return !blocked.has(carId);
 }
 
 export async function getBookings(filters?: {
