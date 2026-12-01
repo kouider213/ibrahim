@@ -1,6 +1,11 @@
 ## 01/12/2026 (nuit) — UN message du matin (Kouider : « oui »)
 - digest.ts route 'morning' : entre 5h30 et 7h30 (Bruxelles), briefing ☀️, BI 📊, démarchage 📤, auto-test 🩺, pistes 💡/📈, saisons 📅, bilan du mois → gardés (kv morning:bundle), envoyés en UN message à 7h30 (job morning-bundle), briefing en premier, découpé proprement si > 3800 car. Jamais gardés : clients, alertes, appels, questions à boutons, Liberté. Reste non envoyé (redémarrage à 7h30) → part avec le point de 12h30.
 
+## 01/12/2026 — Pubs : « Client FIK » + 3 nouvelles pubs
+- Pub publique : un client = « Client FIK », jamais de nom (règle SYS pub-mg.ts, dcd7725d).
+- createMgPub(input, actor, emit?) : emit = lancement direct sur le VPS (scripts/_3pubs.ts), bba21501.
+- 3 pubs lancées d'après l'analyse équipe TikTok (manques : kilométrage illimité, Noël diaspora, zéro surprise assurance) : f146ed19, 82d99c0f, 7b26652a. 26749b2c annulée (doublon Noël).
+
 ## 01/12/2026 — Nom de démo = Houari Boumediene
 - Démos/explications : faux client « Houari Boumediene » (demande Kouider). `isDemoName()` (relance-clients.ts) : jamais relancé ni affiché (relances panier + inbox).
 
