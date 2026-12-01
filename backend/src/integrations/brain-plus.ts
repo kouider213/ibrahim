@@ -250,6 +250,9 @@ export async function fortune(): Promise<{ total: number; lines: Array<{ label: 
   const { data } = await supabase.from('bookings').select('amount_remaining').gt('amount_remaining', 0).not('status', 'in', '(REJECTED,CANCELLED,cancelled)').neq('payment_status', 'PAID');   // payées : amount_remaining jamais remis à 0 (28/10 : 3 850 € fantômes)
   const due = ((data ?? []) as Array<{ amount_remaining: number }>).reduce((s, b) => s + Number(b.amount_remaining || 0), 0);
   if (due > 0) lines.push({ label: 'Ce que les clients doivent encore à FIK', kind: 'créance', eur: due });
+  // 01/12 : son bénéfice FIK encore chez Houari = de l'argent à LUI → compté dans la fortune nette comme dans l'app
+  const rec = await import('./real-profit.js').then(m => m.profitLedger()).then(l => l.toCollect).catch(() => 0);
+  if (rec > 0) lines.push({ label: 'Bénéfice FIK à récupérer chez Houari', kind: 'créance', eur: rec });
   const total = lines.reduce((s, l) => s + l.eur, 0);
   // Projection prudente : voitures -12 %/an, or +5 %/an, biens +3 %/an, reste 0 % (taux réglables par actif via growth)
   const rateOf = (k: string, a?: Asset) => a?.growth ?? ({ voiture: -0.12, or: 0.05, bien: 0.03 } as Record<string, number>)[k] ?? 0;
