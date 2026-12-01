@@ -26,7 +26,7 @@ export async function exportBookingsToExcel(year?: number, month?: number): Prom
     .select('id, client_name, client_phone, start_date, end_date, final_price, paid_amount, status, payment_status, client_price_per_day, owner_price_per_day, cars(name)')
     .gte('start_date', month ? `${y}-${String(month).padStart(2, '0')}-01` : `${y}-01-01`)
     .lte('start_date', month
-      ? `${y}-${String(month).padStart(2, '0')}-31`
+      ? `${y}-${String(month).padStart(2, '0')}-${String(new Date(Date.UTC(y, month, 0)).getUTCDate()).padStart(2, '0')}`   // 01/12 : « 2026-11-31 » refusé par Supabase → vrai dernier jour
       : `${y}-12-31`,
     )
     .order('start_date', { ascending: true });

@@ -93,7 +93,10 @@ export async function runBIEngine(forceTelegram = false): Promise<BIReport> {
     const highAlerts = reminders.filter(r => r.priority === 'HIGH');
     const shortMsg = highAlerts.length > 0
       ? `🔴 ${highAlerts.length} alerte(s) urgente(s) — ${fleet.total_cars} voitures / ${revenue.month_revenue}€`
-      : `📊 BI — ${fleet.total_cars} voitures / ${revenue.month_revenue}€ ce mois`;
+      // 01/12 : le 1er du mois « 0€ ce mois » ne veut rien dire → le mois qui vient de finir
+      : new Date().getDate() <= 2 && !revenue.month_revenue
+        ? `📊 BI — ${fleet.total_cars} voitures · mois dernier : ${revenue.last_month_revenue}€ (bénéfice ${revenue.last_month_profit}€)`
+        : `📊 BI — ${fleet.total_cars} voitures / ${revenue.month_revenue}€ ce mois`;
     emitProactive(shortMsg, highAlerts.length > 0 ? 'alert' : 'info', clean, 'kouider');
   }
 
