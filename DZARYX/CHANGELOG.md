@@ -1,3 +1,8 @@
+## 01/12/2026 — Vocal du matin : « message TikTok » faux
+- Compte TikTok « منتوجات رينا » (message du 01/09) renommé « Sherine💍 » → son vieux message remonté le 29/11 comme NOUVELLE demande (répondue, relancée ce matin, citée dans le vocal voiture). onTtNew ignore un DM dont le texte = celui d'une autre demande > 3 j. Sherine passée « sans suite ».
+- carBrief (vocal CarPlay du matin) : l'exemple TikTok ne vient que des messages SANS réponse ; les « contacté » = « on attend le client ».
+- Revue : app (31 pages, lecture seule) sans erreur ; journaux Railway propres (sauf agenda Houari non partagé, déjà limité à 1 essai/12 h). Espace Google toujours plein.
+
 ## 01/12/2026 — Faux client « Yacine Benali » supprimé
 - Panier du site créé le 30/11 à 04h33 par une capture vidéo (playwright) sur le VRAI /reservation (« Yacine Benali », 6 12 34 56 78) → apparaissait dans Aujourd'hui (demande du site + relance). Supprimé de client_leads et de relance:queue ; aucun autre faux trouvé (leads, bookings, app_kv). Garde-fou isFakePhone (…12345678) dans les relances et la boîte Aujourd'hui. hors_dispo : seulement sur demande explicite.
 
