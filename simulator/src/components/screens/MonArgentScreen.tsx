@@ -92,7 +92,7 @@ export default function MonArgentScreen() {
   const [qty, setQty] = useState(0);
   const [tarif, setTarif] = useState('normal');
   const [busy, setBusy] = useState(false);
-  const [sheet, setSheet] = useState<'' | 'appartement' | 'vente-voiture' | 'autre' | 'soldes' | 'conseil' | 'objectifs' | 'arrivage' | 'stock' | 'depense' | 'depot' | 'retrait' | 'prise' | 'jour'>('');
+  const [sheet, setSheet] = useState<'' | 'appartement' | 'vente-voiture' | 'autre' | 'soldes' | 'conseil' | 'objectifs' | 'arrivage' | 'stock' | 'depense' | 'depot' | 'retrait' | 'entree' | 'prise' | 'jour'>('');
   const [f, setF] = useState({ amount: '', client: '', owner: '', label: '', compte: '', cash: '', q: '' });
   const [answer, setAnswer] = useState('');
   const [showAll, setShowAll] = useState(false);
@@ -166,6 +166,7 @@ export default function MonArgentScreen() {
         <div style={{ display: 'flex', gap: 6, marginTop: -6, marginBottom: 14, flexWrap: 'wrap' }}>
           {[{ l: hide ? '👁 Afficher' : '🙈 Discret', f: () => toggle('hide') }, ...(rate ? [{ l: da ? '€ Euros' : 'DA Dinars', f: () => toggle('da') }] : []),
             { l: '💸 J\'ai pris du cash', f: () => { setG(v => ({ ...v, cat: 'nourriture', cash: true, amount: '', why: '' })); setSheet('depense'); } },
+            { l: '➕ Ajout compte', f: () => { setG(v => ({ ...v, amount: '', why: '' })); setSheet('entree'); } },
             { l: '🏦 Dépôt', f: () => setSheet('depot') }, { l: '💵 Retrait', f: () => setSheet('retrait') }].map(b => (
             <button key={b.l} onClick={b.f} style={{ flex: 1, minWidth: 74, padding: '9px 6px', borderRadius: 12, border: `1px solid ${T.line}`, background: 'var(--dz-card)', color: T.text, fontSize: 12.5, fontWeight: 700, fontFamily: T.font, cursor: 'pointer' }}>{b.l}</button>
           ))}
@@ -445,6 +446,16 @@ export default function MonArgentScreen() {
           <Field label="Montant (€)"><input autoFocus inputMode="decimal" value={g.amount} onChange={e => setGG('amount', e.target.value.replace(',', '.'))} style={inputStyle} /></Field>
           <Field label="Note (facultatif)"><input value={g.why} onChange={e => setGG('why', e.target.value)} placeholder="ex. carrelage de la douche" style={inputStyle} /></Field>
           <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 14 }}><input type="checkbox" checked={g.cash} onChange={e => setGG('cash', e.target.checked)} /> Payé en cash (le cash baisse)</label>
+        </Sheet>
+      )}
+      {sheet === 'entree' && (
+        <Sheet title="➕ Ajouter sur le compte" subtitle="Argent qui arrive sur ton compte en banque (salaire, virement…) : le compte monte, le cash ne bouge pas" onClose={() => setSheet('')}
+          footer={<Btn variant="primary" disabled={busy || !(Number(g.amount) > 0)} onClick={() => void post('/api/mon-argent/transfert', { kind: 'entree', amount: Number(g.amount), why: g.why }, r => { setSheet(''); setG(v => ({ ...v, amount: '', why: '' })); flash(`✅ ${r.message}`); })} style={{ width: '100%' }}>Ajouter au compte</Btn>}>
+          <Field label="Montant (€)"><input autoFocus inputMode="decimal" value={g.amount} onChange={e => setGG('amount', e.target.value.replace(',', '.'))} style={inputStyle} /></Field>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
+            {['Salaire', 'Virement', 'Remboursement', 'Location FIK'].map(w => <button key={w} onClick={() => setGG('why', w)} style={{ padding: '8px 10px', borderRadius: 12, border: `1px solid ${g.why === w ? T.accent : T.line}`, background: g.why === w ? tone(T.accent, 0.15) : 'transparent', color: T.text, fontSize: 13, fontWeight: 700, fontFamily: T.font, cursor: 'pointer' }}>{w}</button>)}
+          </div>
+          <Field label="D'où vient cet argent (facultatif)"><input value={g.why} onChange={e => setGG('why', e.target.value)} placeholder="ex. salaire de novembre" style={inputStyle} /></Field>
         </Sheet>
       )}
       {(sheet === 'depot' || sheet === 'retrait') && (
