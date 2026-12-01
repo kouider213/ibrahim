@@ -184,7 +184,8 @@ export function parseMoneyCommand(raw: string): MoneyCommand | null {
   if (!msg || msg.length > 300 || !MONEY.test(msg) || OTHER.test(msg)) return null;
   const question0 = /\?|combien|quel(?:le)?s? jours?|meilleur jour|j.en suis|je suis (?:à|a) combien|c.est quoi mon|quel(?:le)? est (?:mon|ma) (?:cash|caisse|liquide)|dis[- ]moi/i.test(msg);
   // 08/11 appel : « et au total tout confondu depuis le début » (sans « ? » à l'oral, sans chiffre) = une question, pas un enregistrement
-  const question = question0 || (!/\d/.test(msg) && /tout confondu|tous revenus confondus|au total|en tout|montant total/i.test(msg));
+  // 01/12 « Est mon argent total » partait au cerveau → outil fortune (sans le bénéfice FIK) ≠ app
+  const question = question0 || (!/\d/.test(msg) && /tout confondu|tous revenus confondus|au total|en tout|montant total|argent total|mon total|total de mon argent/i.test(msg));
   const snus = /snus/i.test(msg);
   if (/combien de (?!fric|thune|sous|argent|cash|liquide)\p{L}/iu.test(msg) && !/gagn|vend|encaiss|€|euros?\b/i.test(msg)) return null;   // « combien de messages/clients au total » ≠ argent
   if (FIK_ONLY.test(msg) && !snus && !/tout confondu/i.test(msg)) return null;
@@ -199,7 +200,7 @@ export function parseMoneyCommand(raw: string): MoneyCommand | null {
     if (/quel(?:le)?s? jours?|meilleur jour|jour o[ùu]/i.test(msg) && /gagn|vend|plus|meilleur|rapport/i.test(msg)) out.ask = { kind: 'best' };
     // 27/11 soir « je sais même pas à combien je suis aujourd'hui » partait sur le cash global → l'argent DU JOUR
     else if (dq && !/au total|en tout|tout confondu|capital|fortune|patrimoine|[ée]pargne|semaine|mois/i.test(msg)) out.ask = { kind: 'gains', from: dq, to: dq, title: dq === today ? "aujourd'hui" : dq === addDays(today, -1) ? 'hier' : label(dq) };
-    else if (/tout confondu|tous revenus confondus|montant total|au total|en tout|capital|fortune|patrimoine|[ée]pargne|combien d.argent|j.ai combien|je suis (?:à|a) combien|combien j.ai(?! (?:gagn|vendu|fait|encaiss))/i.test(msg) && (!/gagn|vendu|encaiss/i.test(msg) || /confondu/i.test(msg))) out.ask = { kind: /cash|caisse|liquide/i.test(msg) && !/confondu|capital|patrimoine|(?:au total|en tout)(?!\s+(?:en|de|du)\s+(?:cash|liquide|caisse))/i.test(msg) ? 'cash' : 'total' };   // 08/11 « je suis à combien au total en cash » = la caisse, pas épargne + cash
+    else if (/tout confondu|tous revenus confondus|montant total|argent total|mon total|total de mon argent|au total|en tout|capital|fortune|patrimoine|[ée]pargne|combien d.argent|j.ai combien|je suis (?:à|a) combien|combien j.ai(?! (?:gagn|vendu|fait|encaiss))/i.test(msg) && (!/gagn|vendu|encaiss/i.test(msg) || /confondu/i.test(msg))) out.ask = { kind: /cash|caisse|liquide/i.test(msg) && !/confondu|capital|patrimoine|(?:au total|en tout)(?!\s+(?:en|de|du)\s+(?:cash|liquide|caisse))/i.test(msg) ? 'cash' : 'total' };   // 08/11 « je suis à combien au total en cash » = la caisse, pas épargne + cash
     else if (/(?:combien.{0,25}|c.est quoi (?:mon|ma)\s+|quel(?:le)? est (?:mon|ma)\s+)(cash|caisse|liquide)/i.test(msg) && !/gagn|vendu/i.test(msg)) out.ask = { kind: 'cash' };
     else if (/gagn|vend|ventes?\b|encaiss|rentr|b[ée]n[ée]f|fait\b.{0,15}(€|euros?|snus)|snus/i.test(msg)) {
       if (/semaine derni|la semaine pass/i.test(msg)) { const mon = addDays(today, -((wd(today) + 6) % 7) - 7); out.ask = { kind: 'gains', from: mon, to: addDays(mon, 6), title: 'la semaine dernière' }; }
