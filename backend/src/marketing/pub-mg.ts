@@ -213,9 +213,10 @@ JSON : {"title":"titre court","caption":"légende TikTok (2-3 lignes, tutoiement
 }
 
 /** video_studio action=pub_mg : concept = n° d'une des 3 idées, idea = consigne libre, rien = la meilleure idée du moment. */
-export async function createMgPub(input: Record<string, unknown>, actor = 'kouider'): Promise<string> {
+export async function createMgPub(input: Record<string, unknown>, actor = 'kouider',
+  emit?: (payload: Record<string, unknown>) => Promise<{ ok: boolean; error?: string }>): Promise<string> {   // emit = lancement direct sur le VPS (script local)
   const { cloudEmit, isCloudPcOnline } = await import('../actions/handlers/cloudpc-relay.js');
-  if (!isCloudPcOnline()) return '❌ Le serveur qui fabrique les vidéos ne répond pas en ce moment : réessaie dans quelques minutes.';
+  if (!emit && !isCloudPcOnline()) return '❌ Le serveur qui fabrique les vidéos ne répond pas en ce moment : réessaie dans quelques minutes.';
   const { listStudioJobs, registerJob, saveJob } = await import('./video-studio.js');
   const busy = (await listStudioJobs().catch(() => ({ jobs: [] as StudioJob[] }))).jobs
     .find(j => j.remote && !['done', 'error'].includes(j.status) && Date.now() - Date.parse(j.createdAt) < 45 * 60_000);
@@ -228,7 +229,8 @@ export async function createMgPub(input: Record<string, unknown>, actor = 'kouid
     createdAt: now, updatedAt: now, actor, caption: `${script.caption}\n\n${script.hashtags.join(' ')}`.trim() };
   await registerJob(job);
   await kvSet(META_KEY(job.id), JSON.stringify({ script, concept: concept ?? null, idea }), 7 * 86_400);
-  const r = await cloudEmit<{ ok: boolean; error?: string }>('cloud:pubmg', { id: job.id, title: script.title, cfg: { scenes: script.scenes }, cars: CAR_URLS }, 30_000)
+  const payload = { id: job.id, title: script.title, cfg: { scenes: script.scenes }, cars: CAR_URLS };
+  const r = await (emit ? emit(payload) : cloudEmit<{ ok: boolean; error?: string }>('cloud:pubmg', payload, 30_000))
     .catch(e => ({ ok: false, error: e instanceof Error ? e.message : String(e) }));
   if (!r.ok) { Object.assign(job, { status: 'error', step: 'Échec', error: r.error }); await saveJob(job); return `❌ Pas pu lancer la fabrication : ${r.error ?? 'erreur'}.`; }
   await rememberPub(script, concept?.format ?? fmt.id);
