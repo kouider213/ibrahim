@@ -5,6 +5,9 @@
 - 29/11 Siri « combien de jours avant mon prochain changement de palier ? » → « mercredi 4 décembre » inventé sans outil (2 min après « mardi 1er » juste). Route du code liberteNext (fr-commands) : prochaine baisse, jour zéro, autorisé du jour depuis libOverview.
 - Banc : phase1 197/197 ; phase1b 23/25 (modif-prolonge / modif-prix-total KO aussi sans ces changements, test à revoir).
 
+## 2026-12-01 — Pubs programmées dans l'agenda
+- Chaque pub programmée (mode publish) = créneau libre « 🎬 Pub TikTok — titre » 15 min dans l'agenda FIK (syncPubAgenda dans savePubSlots, kv pub:agenda) ; déplacée/annulée suivie ; rattrapage des pubs déjà programmées au 1er passage de pub-tiktok-slots.
+
 ## 2026-12-01 — Ses pubs de la semaine (v354)
 - Ses pubs (Telegram « ma pub » / album, ou app MONTAGE › Ma pub, plusieurs fichiers) = programmées toutes seules 1 par jour au meilleur créneau (jour pris = suivant) ; « maintenant » = publiée tout de suite. Traitées une par une (plus de 2 le même jour).
 - Une pub déjà programmée (mode publish) n'est plus retirée quand il envoie les siennes.
