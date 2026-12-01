@@ -5,6 +5,11 @@
 - 29/11 Siri « combien de jours avant mon prochain changement de palier ? » → « mercredi 4 décembre » inventé sans outil (2 min après « mardi 1er » juste). Route du code liberteNext (fr-commands) : prochaine baisse, jour zéro, autorisé du jour depuis libOverview.
 - Banc : phase1 197/197 ; phase1b 23/25 (modif-prolonge / modif-prix-total KO aussi sans ces changements, test à revoir).
 
+## 2026-12-01 — Pub programmée, relance sans dispo, rapport santé pro
+- Pub du jour 10h15 : voit la pub déjà programmée (pub:tiktok:slots) → « déjà programmée à 20h30 » au lieu de « pas de nouvelle pub ».
+- Relances : plus de « je vous la bloque ? » ni de dispo affirmée (brouillon Sherine « rah kayn automatique… nblokalik »).
+- Rapport santé mensuel refait (health-report.ts) : en-tête, 6 cartes avec écart au mois d'avant, courbes pas/sommeil/cœur, poids FORME, 1 page ; fini « 18 /362 ».
+
 ## 2026-12-01 — Revue du matin
 - La Conscience recevait des RDV sans trajet et inventait « ~20 min » (RDV ONE à 3-4 min) → appel « pars maintenant » 18 min avant. Elle reçoit le vrai trajet Google ; sans lui, pas d'heure de départ ; un RDV = un seul message, jamais d'appel pour < 10 min de route.
 - Brief : plus de conseil FIK le soir après le travail (contradiction avec la coupure famille 20h).

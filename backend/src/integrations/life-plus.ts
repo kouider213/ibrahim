@@ -323,37 +323,29 @@ export async function waterLine(date = localNow().date): Promise<string> {
 
 async function monthReport(month?: string): Promise<string> {
   const m = month ?? addDays(`${localNow().date.slice(0, 7)}-01`, -1).slice(0, 7);
-  const health = (await kvJson<Array<{ date: string; steps?: number; rhr?: number; hrv?: number; weight?: number; active_kcal?: number }>>('health:daily', [])).filter(h => h.date.startsWith(m));
-  const watch = (await import('./workout-live.js').then(x => x.readWorkouts()).catch(() => [])).filter(w => w.at.startsWith(m));
-  const sport = (await import('./sport-coach.js').then(x => x.readSportLog()).catch(() => [])).filter(s => s.date.startsWith(m));
-  const rs = (await import('./workout-live.js').then(x => x.readinessSeries()).catch(() => [])).filter(r => r.date.startsWith(m));
-  const avg = (v: number[]) => v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0;
-  const nz = (k: 'steps' | 'rhr' | 'hrv' | 'active_kcal') => health.map(h => Number(h[k] ?? 0)).filter(Boolean);
-  const ws = health.map(h => h.weight).filter((x): x is number => !!x);
-  const lines: Array<[string, string]> = [
-    ['Jours de données montre', String(health.length)],
-    ['Pas par jour (moyenne)', nz('steps').length ? Math.round(avg(nz('steps'))).toLocaleString('fr-FR') : '—'],
-    ['Cœur au repos (moyenne)', nz('rhr').length ? `${Math.round(avg(nz('rhr')))} bpm (min ${Math.min(...nz('rhr'))}, max ${Math.max(...nz('rhr'))})` : '—'],
-    ['Variabilité cardiaque (VFC)', nz('hrv').length ? `${Math.round(avg(nz('hrv')))} ms` : '—'],
-    ['Récupération moyenne', rs.length ? `${Math.round(avg(rs.map(r => r.score)))}/100` : '—'],
-    ['Séances de sport', String(new Set([...sport.map(s => s.date), ...watch.map(w => w.at.slice(0, 10))]).size)],
-    ['Entraînements montre', watch.length ? `${watch.length} (${watch.reduce((a, w) => a + w.min, 0)} min, ${watch.reduce((a, w) => a + (w.kcal ?? 0), 0)} kcal)` : '—'],
-    ['Minutes en zone 2', watch.length ? String(watch.reduce((a, w) => a + (w.zones?.[1] ?? 0), 0)) : '—'],
-    ['Cœur max en séance', watch.some(w => w.hrMax) ? `${Math.max(...watch.map(w => w.hrMax ?? 0))} bpm` : '—'],
-    ['Poids', ws.length >= 2 ? `${ws[0]} → ${ws[ws.length - 1]} kg` : ws.length ? `${ws[0]} kg` : '—'],
-  ];
-  const PDFDocument = (await import('pdfkit')).default;
-  const doc = new PDFDocument({ size: 'A4', margin: 50 });
-  const chunks: Buffer[] = [];
-  doc.on('data', (c: Buffer) => chunks.push(c));
-  const done = new Promise<Buffer>(res => doc.on('end', () => res(Buffer.concat(chunks))));
+  const pm = addDays(`${m}-01`, -1).slice(0, 7);
+  const all = await kvJson<Array<{ date: string; steps?: number; rhr?: number; hrv?: number; sleep_h?: number; active_kcal?: number; weight?: number }>>('health:daily', []);
+  const watchAll = await import('./workout-live.js').then(x => x.readWorkouts()).catch(() => []);
+  const watch = watchAll.filter(w => w.at.startsWith(m));
+  const sportAll = await import('./sport-coach.js').then(x => x.readSportLog()).catch(() => []);
+  const rs = await import('./workout-live.js').then(x => x.readinessSeries()).catch(() => []);
+  const sessionsOf = (mm: string) => [...new Set([...sportAll.filter(s => s.date.startsWith(mm)).map(s => s.date), ...watchAll.filter(w => w.at.startsWith(mm)).map(w => w.at.slice(0, 10))])];
+  // Poids : pesées FORME du mois (+ celles de la montre s'il y en a)
+  const fd = await kvJson<Record<string, { weight?: number }>>('kouider:forme:days', {});
+  const wMap = new Map<string, number>();
+  for (const h of all) if (h.date.startsWith(m) && h.weight) wMap.set(h.date, h.weight);
+  for (const [d, v] of Object.entries(fd)) if (d.startsWith(m) && v?.weight) wMap.set(d, v.weight);
+  const { renderHealthReport } = await import('./health-report.js');
+  const pdf = await renderHealthReport({
+    month: m,
+    days: all.filter(h => h.date.startsWith(m)), prev: all.filter(h => h.date.startsWith(pm)),
+    readiness: rs.filter(r => r.date.startsWith(m)), prevReadiness: rs.filter(r => r.date.startsWith(pm)),
+    weights: [...wMap.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([date, kg]) => ({ date, kg })),
+    sessions: sessionsOf(m), prevSessions: sessionsOf(pm).length,
+    watch: { count: watch.length, min: watch.reduce((a, w) => a + w.min, 0), kcal: watch.reduce((a, w) => a + (w.kcal ?? 0), 0),
+      z2: watch.reduce((a, w) => a + (w.zones?.[1] ?? 0), 0), hrMax: Math.max(0, ...watch.map(w => w.hrMax ?? 0)) },
+  });
   const title = new Date(`${m}-15T12:00:00Z`).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-  doc.fontSize(20).fillColor('#0B3D91').text(`Rapport santé — ${title}`).moveDown(0.3);
-  doc.fontSize(10).fillColor('#666').text('Kouider · données Apple Watch / Santé iPhone + séances notées par Dzaryx').moveDown(1);
-  for (const [k, v] of lines) { doc.fontSize(12).fillColor('#222').text(`${k} : `, { continued: true }).fillColor('#0B3D91').text(v); doc.moveDown(0.3); }
-  doc.moveDown(1).fontSize(9).fillColor('#888').text('Valeurs mesurées par la montre (sommeil compris depuis le 01/11/2026). Document informatif, pas un avis médical.');
-  doc.end();
-  const pdf = await done;
   const { queueTelegramFile } = await import('../actions/handlers/nexus-relay.js');
   await queueTelegramFile(pdf.toString('base64'), `Rapport-sante-${m}.pdf`, `🩺 Ton rapport santé de ${title} (à montrer à ton médecin si tu veux).`);
   return `✅ Rapport santé de ${title} envoyé en PDF sur Telegram.`;

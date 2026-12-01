@@ -454,6 +454,15 @@ export async function jobDailyPlan(): Promise<void> {
   if (pubs.some(j => j.createdAt.slice(0, 10) === day)) return;
   const waiting = pubs.filter(j => j.status === 'done' && Date.now() - Date.parse(j.updatedAt) < 48 * 3600_000 && !posted.some(p => p.id === j.id));
   await kvSet(`tt:dailyplan:${day}`, '1', 2 * 86_400).catch(() => {});
+  // 01/12 : « pas de nouvelle pub aujourd'hui, 4 pubs t'attendent » alors qu'une pub était PROGRAMMÉE à 20h30 → la dire, et c'est la pub du jour
+  const bxl = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: 'Europe/Brussels' });
+  const planned = (await import('./tiktok-pub.js').then(m => m.pubSlots()).catch(() => []))
+    .filter(x => x.mode === 'publish' && Date.parse(x.at) > Date.now() && bxl(new Date(x.at)) === bxl(new Date()));
+  if (planned.length) {
+    const hh = new Date(planned[0]!.at).toLocaleTimeString('fr-FR', { timeZone: 'Europe/Brussels', hour: '2-digit', minute: '2-digit' }).replace(':', 'h');
+    await queueTelegramMessage(`🎬 Pub du jour déjà programmée : « ${planned[0]!.title} » part toute seule sur TikTok à ${hh}. Rien à faire de ton côté.`).catch(() => {});
+    return;
+  }
   if (waiting.length >= 2) {
     await queueTelegramMessage(`🎬 Pas de nouvelle pub aujourd'hui : ${waiting.length} pubs prêtes t'attendent déjà. Appuie sur « publier » sous l'une d'elles (ou dis « publie la pub au meilleur moment »), et demain je t'en refais une.`).catch(() => {});
     return;
