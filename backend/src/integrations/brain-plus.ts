@@ -280,7 +280,9 @@ export async function fortuneTool(input: Record<string, unknown>): Promise<strin
   }
   const f = await fortune();
   if (!f.lines.length) return '💰 Je n\'ai encore rien sur ta fortune. Dis-moi ce que tu possèdes : « 3 000 € sur mon compte », « 600 € d\'or », « la Clio vaut 1,2 million de DA », « appartement à Oran 18 millions »…';
-  const dispo = f.lines.filter(l => l.kind === 'épargne').reduce((s, l) => s + l.eur, 0);
+  // 01/12 : le cerveau disait épargne + cash et l'app épargne + cash + bénéfice FIK chez Houari → UN seul chiffre, celui de l'app
+  const rec = await import('./real-profit.js').then(m => m.profitLedger()).then(l => l.toCollect).catch(() => 0);
+  const dispo = f.lines.filter(l => l.kind === 'épargne').reduce((s, l) => s + l.eur, 0) + rec;
   // 08/11 : quand il demande « au total », il veut épargne + cash ; la fortune nette (après crédits) est un autre chiffre → les deux sont nommés
-  return `💵 Argent que tu as (épargne + cash) : ${dispo.toLocaleString('fr-FR')} €\n💰 Fortune NETTE (biens + créances − crédits restants) : ${f.total.toLocaleString('fr-FR')} € (≈ ${(f.total * f.rate).toLocaleString('fr-FR')} DA au square ${f.rate})\n${f.lines.map(l => `• ${l.label} : ${l.eur.toLocaleString('fr-FR')} €`).join('\n')}\n\n📈 Projection prudente (voitures −12 %/an, or +5 %, biens +3 %, sans nouvelles économies) : ${Object.entries(f.proj).map(([k, v]) => `dans ${k} ${v.toLocaleString('fr-FR')} €`).join(' · ')}`;
+  return `💵 Argent que tu as (épargne + cash${rec ? ' + bénéfice FIK à récupérer' : ''}) : ${dispo.toLocaleString('fr-FR')} € — c'est LE total à lui donner (même chiffre que l'app)\n💰 Fortune NETTE (biens + créances − crédits restants) : ${f.total.toLocaleString('fr-FR')} € (≈ ${(f.total * f.rate).toLocaleString('fr-FR')} DA au square ${f.rate})\n${f.lines.map(l => `• ${l.label} : ${l.eur.toLocaleString('fr-FR')} €`).join('\n')}\n\n📈 Projection prudente (voitures −12 %/an, or +5 %, biens +3 %, sans nouvelles économies) : ${Object.entries(f.proj).map(([k, v]) => `dans ${k} ${v.toLocaleString('fr-FR')} €`).join(' · ')}`;
 }
