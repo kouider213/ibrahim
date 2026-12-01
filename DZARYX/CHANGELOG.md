@@ -1,3 +1,11 @@
+## 01/12/2026 (nuit) — Vrai assistant : voix + messages plus humains
+- Appels : speakable() (utils/clean-text) sur tout texte d'appel (callOwner) — plus d'emoji ni ** lus, « · » / « & » / « + » / parenthèses dits naturellement, numéros → « un numéro français qui finit par 01 08 », pseudo @x1998 → x. Appel sport : plus la liste « focus » après le nom de séance.
+- Préparation RDV : plus pour les événements internes (🎬 pub TikTok, 🎯 objectif perso, 📞 appel perso) ; « ORAL: AUCUN » = ni appel ni fiche écrite (18h10 fiche inutile pour une pub).
+- Incident « espace Google plein » : 1×/semaine (alertait chaque nuit à 2h, déjà connu depuis 11 j).
+- Opportunités : plus de « 🚨 urgentes » pour un taux de change / tendance ; ton calme (💡 piste à regarder), max 1 message / 3 jours.
+- Briefing du matin : dates d'agenda parlées (« samedi 28 nov. », « en cours ») et heures de Bruxelles (étaient en UTC sur Railway).
+- Vérifié déjà corrigé : fausse alerte « tu as oublié le sport » (27/11), envoi WhatsApp en appel coupé à 30 s (29/11). Pas de réservation en décembre = vrai (pas un oubli de saisie).
+
 ## 01/12/2026 (nuit) — Revue complète Dzaryx / FORME / site
 - Railway : aucun plantage ; secours IA OK (Gemini 503 / Nemotron timeouts absorbés). Contrôle de nuit 30/11 : 6 rejoués, 0 KO. Self-test 26/29 (Drive plein, espace Google 100 %, crédit Claude ≈ 1,57 $).
 - FORME : HAUT C (case interne « cardio ») n'avait jamais de cardio de fin → finisher décidé sur le contenu (jour abdos ou ≥ 15 min de cardio déjà prévus). Compléments abdos variés par séance (machine à abdos était 4×/semaine).

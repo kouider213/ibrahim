@@ -29,7 +29,9 @@ function isBookingOrNoise(e: Ev): boolean {
 // 11/11 : « Agence FIK — business Algérie » (bloc de travail de la routine) passait → appel avec un RDV inventé (Keyin-DZ, IOM…)
 const PERSONAL_RE = /\b(agence\s+fik|business\s+alg[ée]rie|libre|dispo(nible)?s?|famille|perso(nnel)?|travail|boulot|belgique|sport|salle|gym|repos|pause|d[ée]jeuner|d[îi]ner|focus|bloqu[ée]|trajet|route|vol|avion|cong[ée]|vacances|off|sieste|pri[èe]re|mosqu[ée]e|courses|m[ée]decin|dentiste|enfants?|[ée]cole)\b/i;
 function isPersonalBlock(e: Ev): boolean {
-  if (/^(🍳|🍽️|🥜|🍲|🧠|😴|🏋️)/u.test(e.summary ?? '')) return true;      // repas / mental / coucher / sport posés par le coach
+  if (/^(🍳|🍽️|🥜|🍲|🧠|😴|🏋️|🎬|🎯|📞|💊|💧)/u.test(e.summary ?? '')) return true;
+  // 01/12 : « 🎬 Pub TikTok — … » (publication programmée par Dzaryx) recevait une « Préparation du RDV » de 18h10
+  if (/\b(pub(lication)?\s+tiktok|objectif perso|appel perso)\b/i.test(e.summary ?? '')) return true;      // repas / mental / coucher / sport posés par le coach
   const others = (e.attendees ?? []).filter(a => !a.self);
   return others.length === 0 && PERSONAL_RE.test(e.summary ?? '') && !/@/.test(e.description ?? '');
 }
@@ -73,6 +75,7 @@ export async function jobMeetingPrep(): Promise<void> {
     await kvSet(key, '1', 3 * 86_400);
     try {
       const { oral, detail } = await prepareMeeting(e);
+      if (/^AUCUN\b/i.test(oral)) continue;   // pas un vrai RDV avec quelqu'un : ni appel ni fiche écrite
       const hour = new Date(e.start!.dateTime!).toLocaleTimeString('fr-BE', { timeZone: TZ, hour: '2-digit', minute: '2-digit' });
       emitProactive(`📋 RDV ${hour} — ${e.summary ?? ''} : fiche prête`, 'reminder',
         `📋 Préparation du RDV de ${hour} — ${e.summary ?? ''}\n\n${detail}`);

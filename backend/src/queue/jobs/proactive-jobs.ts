@@ -152,9 +152,13 @@ export async function jobMorningBriefing(_job: Job): Promise<void> {
   if (calendarEvents.length > 0) {
     lines.push(`📆 *Agenda:*`);
     for (const e of calendarEvents.slice(0, 3)) {
+      // 01/12 : « étape 6/9 — 2026-11-28 » (date brute) et heures en UTC (serveur Railway) → date parlée, heure de Bruxelles
+      const allDay = (e.start as unknown as { date?: string }).date ?? '';
+      const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Brussels' });
       const start = e.start.dateTime
-        ? new Date(e.start.dateTime).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
-        : (e.start as unknown as { date?: string }).date ?? '';
+        ? new Date(e.start.dateTime).toLocaleString('fr-FR', { timeZone: 'Europe/Brussels', weekday: 'long', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+        : !allDay ? '' : allDay < todayIso ? 'en cours' : allDay === todayIso ? "aujourd'hui"
+        : new Date(`${allDay}T12:00:00Z`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'short' });
       lines.push(`  • ${e.summary} — ${start}`);
     }
     lines.push(``);
@@ -2043,11 +2047,17 @@ export async function jobOpportunitiesRefresh(_job: Job): Promise<void> {
     try { const raw = await kv.get(OPP_SEEN_KEY); if (raw) seen = JSON.parse(raw) as string[]; } catch { /* ignore */ }
     const fresh = urgent.filter(u => !seen.includes(u.title));
 
-    if (fresh.length) {
+    // 01/12 (« je dois avoir un vrai assistant ») : « 🚨 opportunités urgentes » chaque matin pour un taux de change ou une
+    // tendance générale = du bruit. On écarte les infos générales, ton calme, et au plus 1 message tous les 3 jours.
+    const real = fresh.filter(o => !/taux|change|square|dinar|tendance|march[ée] (parall|global)|inflation/i.test(o.title));
+    const quiet = await kv.get('deals:opp:lastnotif').catch(() => null);
+    if (real.length && !quiet) {
+      await kv.set('deals:opp:lastnotif', '1', 'EX', 3 * 86_400).catch(() => {});
+      const fresh = real;
       const lines = fresh.slice(0, 4).map(o => `• ${o.title}${o.action ? ` — ${o.action}` : ''}`);
-      const full = `🚨 *Nouvelle${fresh.length > 1 ? 's' : ''} opportunité${fresh.length > 1 ? 's' : ''} urgente${fresh.length > 1 ? 's' : ''}*\n\n${lines.join('\n')}\n\n_Détail dans l'onglet Opportunités._`;
-      const tts = `Kouider, ${fresh.length} nouvelle${fresh.length > 1 ? 's' : ''} opportunité${fresh.length > 1 ? 's' : ''} urgente${fresh.length > 1 ? 's' : ''}. ${fresh[0].title}.`;
-      emitProactive(tts, 'alert', stripTgMd(full), 'kouider', 'opportunities');
+      const full = `💡 *${fresh.length > 1 ? `${fresh.length} pistes à regarder` : 'Une piste à regarder'}*\n\n${lines.join('\n')}\n\n_Détail dans l'onglet Opportunités._`;
+      const tts = `Kouider, j'ai repéré ${fresh.length > 1 ? `${fresh.length} pistes` : 'une piste'} pour toi. ${fresh[0].title}.`;
+      emitProactive(tts, 'reminder', stripTgMd(full), 'kouider', 'opportunities');
     }
 
     // Mémorise les urgentes du jour (garde 60 derniers titres pour borner)

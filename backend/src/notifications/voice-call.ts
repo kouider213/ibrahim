@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { cleanModelText } from '../utils/clean-text.js';
+import { cleanModelText, speakable } from '../utils/clean-text.js';
 import { kvGet, kvSet, kvDel } from '../integrations/app-store.js';
 import { supabase, saveConversationTurn } from '../integrations/supabase.js';
 import { env } from '../config/env.js';
@@ -48,7 +48,7 @@ export async function callOwner(reason: string, actor: CallActor = 'kouider', op
     return { id: 'held', held: true };
   }
   // 06/11 : « Allô Kouider, c'est Dzaryx. Salut Kouider, c'est Dzaryx. … » → le motif se présentait déjà : on ne le dit qu'une fois
-  const body = stripSelfIntro(clean);
+  const body = speakable(stripSelfIntro(clean));
   const call: PendingCall = {
     id:        randomUUID(),
     reason:    clean,
