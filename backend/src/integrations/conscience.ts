@@ -503,6 +503,10 @@ export async function jobConscience(): Promise<string> {
   if (last && last.sig === sig && Date.now() - last.at < 60 * 60_000) return 'inchangé';
   // 27/11 07h33 « cerveaux gratuits saturés » : la nuit (urgence 3 seulement) une seule réflexion IA par heure, pas toutes les 10 min
   if (night && last && Date.now() - last.at < 60 * 60_000) return 'nuit (1/h)';
+  // 01/12 : 54-72 réflexions IA/jour (≈ 35 % du quota gratuit) pour presque toujours « silence » → espacées :
+  // 20 min en journée, 45 min au travail ou pendant le temps famille du soir (là seule l'urgence 3 peut parler).
+  const gapMin = where === 'work' || familyQuiet ? 45 : 20;
+  if (!night && last && Date.now() - last.at < gapMin * 60_000) return `espacé (${gapMin} min)`;
   await kvPut('conscience:last', { sig, at: Date.now() });
   const log = await kvJson<Nudge[]>(LOG, []);
   const todayN = log.filter(n => localNow(n.at).date === date && n.urgency < 3).length;

@@ -1,3 +1,8 @@
+## 01/12/2026 (nuit) — Moins de bruit, plus de quota pour lui
+- Conscience = 54-72 appels IA/jour (≈ 35 % du quota gratuit) pour presque toujours « silence » → réflexion espacée : 20 min en journée, 45 min au travail / temps famille (nuit déjà 1/h).
+- Auto-test 6h45 : plus envoyé chaque matin pour les mêmes problèmes connus → seulement si un problème est NOUVEAU, ou le lundi en rappel.
+- Contrôle de nuit 25-30/11 relu : KO = faux positifs du banc (cerveaux « saturés » et agenda injoignable = banc sans clés) ; 0 réponse « saturés » en production aujourd'hui.
+
 ## 01/12/2026 (nuit) — Vrai assistant : voix + messages plus humains
 - Appels : speakable() (utils/clean-text) sur tout texte d'appel (callOwner) — plus d'emoji ni ** lus, « · » / « & » / « + » / parenthèses dits naturellement, numéros → « un numéro français qui finit par 01 08 », pseudo @x1998 → x. Appel sport : plus la liste « focus » après le nom de séance.
 - Préparation RDV : plus pour les événements internes (🎬 pub TikTok, 🎯 objectif perso, 📞 appel perso) ; « ORAL: AUCUN » = ni appel ni fiche écrite (18h10 fiche inutile pour une pub).
