@@ -28,6 +28,8 @@ const OWN_NUMBERS = ['491115145', '466311469'];   // son WhatsApp privé, le Wha
 const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const fr = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 const digits9 = (s: string) => String(s ?? '').replace(/\D/g, '').slice(-9);
+/** 01/12 : « Yacine Benali / 6 12 34 56 78 » = faux client tapé par un test sur le vrai site → jamais relancé ni affiché. */
+export const isFakePhone = (raw: string | null | undefined) => /(12345678|23456789|00000000|11111111)$/.test(String(raw ?? '').replace(/\D/g, ''));
 const first = (name: string) => (String(name ?? '').trim().split(/\s+/)[0] ?? '').replace(/^./, c => c.toUpperCase());
 
 /** Numéro WhatsApp « +indicatif… » ; null si on ne peut pas savoir le pays (06/07 sans indicatif : France OU Algérie). */
@@ -80,6 +82,7 @@ export async function paniers(today: string): Promise<Relance[]> {
     let info: { car_id?: string; car?: string; start?: string; end?: string; age?: number } = {};
     try { info = JSON.parse(String(l['notes']).replace(/^🛒 panier\s*/, '')) as typeof info; } catch { /* vieux format */ }
     if (info.age && info.age < 35) continue;
+    if (isFakePhone(l['client_phone'])) continue;
     if (info.start && info.start < today) continue;   // dates passées
     // Il a réservé quand même (autre voiture, ou par WhatsApp) → pas de relance
     const { data: bk } = await supabase.from('bookings').select('client_phone').gte('created_at', String(l['created_at'])).limit(200);

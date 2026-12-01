@@ -1,3 +1,6 @@
+## 01/12/2026 — Faux client « Yacine Benali » supprimé
+- Panier du site créé le 30/11 à 04h33 par une capture vidéo (playwright) sur le VRAI /reservation (« Yacine Benali », 6 12 34 56 78) → apparaissait dans Aujourd'hui (demande du site + relance). Supprimé de client_leads et de relance:queue ; aucun autre faux trouvé (leads, bookings, app_kv). Garde-fou isFakePhone (…12345678) dans les relances et la boîte Aujourd'hui. hors_dispo : seulement sur demande explicite.
+
 ## 01/12/2026 — Voitures « hors dispo » (louées par Houari sans FIK)
 - Kouider : « oui pour les hors dispo, car Houari a déjà loué ces voitures mais pas avec moi, donc je gagne rien ». Nouvel outil `hors_dispo` (owner-rentals.ts, app_kv cars:hors_dispo) : add (voiture(s) ou « toutes », du/au), list, remove. Ces périodes bloquent getAvailableCars + checkCarAvailability (voiture jamais « libre »), le widget client, l'alerte « sans réservation » et la voiture à pousser du matin. 0 € : ce ne sont PAS des réservations, le chiffre FIK ne bouge pas.
 
