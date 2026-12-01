@@ -227,7 +227,8 @@ export async function carBrief(body: Record<string, unknown> = {}, prep = false)
       kvJson<{ prio?: string; why?: string } | null>(`gc:brief:${date}`, null)]);
     const who = (c: string) => (/^[+\d\s().-]+$/.test(c) ? 'un numéro inconnu' : c.replace(/^@/, ''));
     return {
-      tiktok: { sans_reponse: tt.filter(d => d.status === 'nouveau').length, en_cours: tt.length, exemple: tt[0] ? `${who(tt[0].chat)} : ${tt[0].text.split('\n').at(-1)?.slice(0, 80)}` : null },
+      // 01/12 : l'exemple ne vient QUE d'un message sans réponse (avant : tt[0] = Sherine, déjà répondue le 29/11, citée comme nouvelle)
+      tiktok: (() => { const nv = tt.filter(d => d.status === 'nouveau'); return { messages_sans_reponse: nv.length, deja_repondus_on_attend_le_client: tt.length - nv.length, exemple_sans_reponse: nv[0] ? `${who(nv[0].chat)} : ${nv[0].text.split('\n').at(-1)?.slice(0, 80)}` : null }; })(),
       demandes_whatsapp_ouvertes: wa.length,
       reservations_7_jours: (soon as Array<Record<string, unknown>>).filter(b => !/REJECT|CANCEL/i.test(String(b['status']))).map(b => `${b['client_name']} (${(b['cars'] as { name?: string } | null)?.name ?? ''}) le ${String(b['start_date']).slice(8, 10)}/${String(b['start_date']).slice(5, 7)}`),
       priorite_du_jour: brief?.prio ? brief.prio.replace(/\+?\d[\d\s().-]{7,}\d/g, 'un numéro inconnu').replace(/@/g, '') : null,

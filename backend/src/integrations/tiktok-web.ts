@@ -24,6 +24,15 @@ export function ttIsDemande(it: TtItem): boolean {
 
 export async function onTtNew(it: TtItem): Promise<void> {
   if (!it?.name || !ttIsDemande(it)) return;
+  // 01/12 : « منتوجات رينا » (01/09) a changé de nom en « Sherine💍 » → TikTok remonte son VIEUX message sous le nouveau nom
+  // et on l'a pris pour une nouvelle demande (relancée, citée dans le vocal du matin). Même texte déjà vu sous un autre nom = ancien.
+  if (it.kind === 'dm' && !it.backfill) {
+    const norm = (x: string) => x.toLowerCase().replace(/\s+/g, ' ').trim();
+    const t = norm(it.text);
+    const old = t.length >= 12 ? (await listWaDemandes('tiktok').catch(() => [])).find(d => d.chat.toLowerCase() !== it.name.toLowerCase()
+      && norm(d.text.split('\n').at(-1) ?? '') === t && Date.now() - Date.parse(d.updated_at) > 3 * 86_400_000) : undefined;
+    if (old) { console.log(`[tt] « ${it.name} » = ancien message de « ${old.chat} » (renommé), ignoré`); return; }
+  }
   const added = await recordDemande('tiktok', it.name, it.text, 'nouveau', { via: it.kind, video: it.video, at: it.at });
   if (!added || it.backfill) return;
   const where = it.kind === 'dm' ? 'message privé' : `commentaire${it.video ? ` (${it.video})` : ''}`;
