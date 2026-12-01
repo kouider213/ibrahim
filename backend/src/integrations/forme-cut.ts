@@ -290,7 +290,18 @@ export async function formeSnapshot(): Promise<string> {
     ? ` RÈGLES SPORT DONNÉES PAR KOUIDER (OBLIGATOIRES : ne propose, ne programme, ne conseille JAMAIS l'inverse ; seule exception = il le demande lui-même dans son message) : ${r.map(x => `« ${x.text} »`).join(' · ')}.` : '').catch(() => '');
   const fl = c?.weight.goalKg ?? (await getFormeProfile('kouider').catch(() => null))?.targetKg;
   const rule = fl ? ` RÈGLE DE POIDS (décidée par Kouider) : ${fl} kg est son MINIMUM et sa cible — ne lui conseille JAMAIS de descendre dessous ni de « perdre encore ». Son but est la forme du corps : ventre plat, abdos visibles, gros bras, pecs. Arrivé à ${fl} kg : maintien des calories, protéines hautes, charges qui montent.` : '';
-  snapCache = { at: Date.now(), text: text + goalsLine + rulesLine + nextLine + rule };
+  // 01/12 « assez de cardio et d'abdos ? » → réponse inventée (« séance CORE & MOBILITÉ », « 20 min de cardio après chaque séance »).
+  // Le VRAI programme en une ligne : séances, exercices abdos et cardio de chacune.
+  const progLine = await (async () => {
+    try {
+      const { kvGet } = await import('./app-store.js');
+      const p = JSON.parse((await kvGet('kouider:sport:program')) ?? 'null') as { sessions?: Array<{ label: string; exercises?: Array<{ name: string; sets?: number | string; reps?: string }> }> } | null;
+      if (!p?.sessions?.length) return '';
+      const ABS = /abdo|crunch|gainage|relev|roue|bûcheron|planche/i, CARDIO = /tapis|\bv[ée]lo\b|elliptique|rameur|marche|course|cardio/i;
+      return ` · PROGRAMME RÉEL (${p.sessions.length} séances, n'en invente aucune autre) : ${p.sessions.map(x => { const ex = x.exercises ?? []; const a = ex.filter(e => ABS.test(e.name)).map(e => e.name), c = ex.filter(e => CARDIO.test(e.name)).map(e => `${e.name}${e.reps ? ` ${e.reps}` : ''}`); return `${x.label} [abdos : ${a.join(', ') || 'aucun'} ; cardio : ${c.join(', ') || 'aucun (seulement l\'échauffement)'}]`; }).join(' / ')}. Son cardio quotidien = ses pas au travail (montre).`;
+    } catch { return ''; }
+  })();
+  snapCache = { at: Date.now(), text: text + progLine + goalsLine + rulesLine + nextLine + rule };
   return snapCache.text;
   return text;
 }
