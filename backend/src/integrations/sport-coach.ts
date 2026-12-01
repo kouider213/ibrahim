@@ -188,8 +188,12 @@ export function withAddons(list: ProgramExercise[], rules: SportAddon[] = addons
   // les compléments passent AVANT le cardio de fin (on finit toujours par le cardio)
   const tail = (() => { let i = out.length; while (i > 0 && guessMuscle(out[i - 1]!.name, out[i - 1]!.muscle) === 'cardio') i--; return i; })();
   let at = tail;
-  for (const r of rules) {
+  // les bras passent AVANT les abdos de fin (on finit par les abdos puis le cardio)
+  let absStart = tail; while (absStart > 0 && guessMuscle(out[absStart - 1]!.name, out[absStart - 1]!.muscle) === 'abdos') absStart--;
+  for (const r of [...rules].sort((a, b) => (a.group === 'biceps' ? 0 : 1) - (b.group === 'biceps' ? 0 : 1))) {
     if (r.group === 'biceps' && coreDay) continue;
+    if (r.group === 'biceps') at = absStart;
+    else at = Math.max(at, tail + added.length);
     let have = out.filter(e => inGroup(e, r.group)).length;
     for (const cand of ADDON_POOL[r.group]) {
       if (have >= r.min) break;
@@ -513,13 +517,25 @@ export function fitSession(type: SessionType, minutes: number, date?: string): {
   if (date && customMap[date]?.exact) return { exercises: s.exercises, express: false, estMin: Math.round(s.exercises.reduce((a, e) => a + exMinutes(e), 0) + 5), deload, low };
   const budget = Math.max(20, minutes - 8 - 5);           // échauffement + retour au calme
   const out: Exercise[] = []; let used = 0;
-  const core = s.exercises.filter(e => e.muscle === 'abdos').slice(-1);
+  // 01/12 : séance raccourcie = on coupe le reste, JAMAIS ses compléments (N abdos, 1 biceps) ni le cardio du jour abdos/cardio.
+  // Avant : seul le dernier abdo était gardé → le curl ajouté et le 2e abdo sautaient dès 60-75 min, le tapis 25 min aussi.
+  const nAbs = Math.max(1, addons.find(a => a.group === 'abdos')?.min ?? 1);
+  const wantBi = addons.some(a => a.group === 'biceps');
+  const abs = s.exercises.filter(e => e.muscle === 'abdos'), lifts = s.exercises.filter(e => e.muscle !== 'cardio');
+  const coreDay = abs.length > lifts.length / 2;
+  const bi = wantBi && !coreDay ? s.exercises.filter(e => isBiceps(e.name)).slice(0, 1) : [];
+  const keepAbs = coreDay ? [] : abs.slice(-nAbs);
+  const cardio = coreDay ? s.exercises.filter(e => e.muscle === 'cardio') : [];
+  const kept = new Set([...bi, ...keepAbs, ...cardio]);
+  const reserve = [...kept].reduce((a, e) => a + exMinutes(e), 0);
   for (const e of s.exercises) {
-    if (core.includes(e)) continue;
-    if (used + exMinutes(e) > budget - (core[0] ? exMinutes(core[0]) : 0) && out.length >= 2) break;
+    if (kept.has(e)) continue;
+    if (used + exMinutes(e) > budget - reserve && out.length >= 2) continue;   // continue : un exercice plus court peut encore entrer
     out.push(e); used += exMinutes(e);
   }
-  if (core[0]) { out.push(core[0]); used += exMinutes(core[0]); }
+  for (const e of kept) { out.push(e); used += exMinutes(e); }
+  // même ordre que son programme (rien n'est déplacé, on retire seulement ce qui ne rentre pas)
+  const chosen = new Set(out); out.splice(0, out.length, ...s.exercises.filter(e => chosen.has(e)));
   const left = budget - used;
   // Objectif de Kouider (25/10) : perdre le ventre et du poids en gardant le muscle → finisher brûle-graisse à chaque séance de muscu
   const finMin = Math.max(10, Math.min(25, Math.floor(left / 5) * 5));

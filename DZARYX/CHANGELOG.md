@@ -2,6 +2,7 @@
 - Demande : « rajoute abdo et biceps à chaque fois que je vais à la salle ». Limite : une séance changée au dernier moment (« pectoraux et abdos ») ou dictée (plan_day) était composée par le code sans ces ajouts.
 - `sport-coach.ts` : `withAddons()` + kv `kouider:sport:addons` ; appliqué au programme (toSession) ET à planCustomDay (séances composées / dictées). Minimum N exercices par groupe, pris dans SES exercices, sans doublon, avant le cardio de fin ; biceps jamais le jour abdos/cardio ; cardio seul = rien.
 - Outil sport_coach action `always` (group abdos|biceps, min, 0 = enlever). Réglé : abdos 2, biceps 1 → Haut A +crunch poulie +curl unilatéral, Haut B +relevés de genoux, Haut C +crunch poulie.
+- Séance raccourcie (60-75 min) : fitSession ne gardait que le dernier abdo → le curl ajouté, le 2e abdo et le tapis 25 min du jour ABDOS + CARDIO sautaient. Maintenant compléments + cardio du jour abdos protégés, le reste coupé, ordre du programme gardé ; curls ajoutés placés avant les abdos de fin.
 
 ## 01/12/2026 (soir) — PLANNING haute saison : 20 fonctions réservations
 - Constat : 3 réservations seulement en base pour nov-déc alors qu'il est presque plein dès le 15/12 → CA, Excel, alertes faux.
