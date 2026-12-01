@@ -182,7 +182,7 @@ const ADDON_POOL: Record<AddonGroup, ProgramExercise[]> = {
 const isBiceps = (n: string) => { const t = norm(n); return /curl|biceps/.test(t) && !/poignet|jambe|ischio|leg/.test(t); };
 const inGroup = (e: ProgramExercise, g: AddonGroup) => g === 'biceps' ? isBiceps(e.name) : guessMuscle(e.name, e.muscle) === 'abdos';
 /** Ajoute les compléments manquants. Pas de muscu (cardio seul) → rien ; jour surtout abdos/cardio → pas de bras. */
-export function withAddons(list: ProgramExercise[], rules: SportAddon[] = addons): { exercises: ProgramExercise[]; added: string[] } {
+export function withAddons(list: ProgramExercise[], rules: SportAddon[] = addons, label?: string): { exercises: ProgramExercise[]; added: string[] } {
   const lifts = list.filter(e => guessMuscle(e.name, e.muscle) !== 'cardio');
   if (!rules.length || !lifts.length) return { exercises: list, added: [] };
   const coreDay = lifts.filter(e => guessMuscle(e.name, e.muscle) === 'abdos').length > lifts.length / 2;
@@ -197,7 +197,9 @@ export function withAddons(list: ProgramExercise[], rules: SportAddon[] = addons
     if (r.group === 'biceps') at = absStart;
     else at = Math.max(at, tail + added.length);
     let have = out.filter(e => inGroup(e, r.group)).length;
-    for (const cand of ADDON_POOL[r.group]) {
+    // 01/12 : on varie selon la séance (avant : toujours le 1er de la liste → machine à abdos 4×/semaine)
+    const pool = ADDON_POOL[r.group], seed = [...(label ?? '')].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % pool.length;
+    for (const cand of [...pool.slice(seed), ...pool.slice(0, seed)]) {
       if (have >= r.min) break;
       if (out.some(e => norm(e.name) === norm(cand.name))) continue;
       out.splice(at++, 0, { ...cand }); added.push(cand.name); have++;
@@ -222,7 +224,7 @@ export function addonsText(): string {
 }
 function toSession(p: ProgramSession, slot: SessionType): typeof SESSIONS[SessionType] {
   const used = new Set<string>();
-  const exercises: Exercise[] = withAddons(p.exercises).exercises.slice(0, 15).map(e => {
+  const exercises: Exercise[] = withAddons(p.exercises, addons, p.label).exercises.slice(0, 15).map(e => {
     const known0 = findExerciseIn(Object.values(DEFAULT_SESSIONS).flatMap(x => x.exercises), e.name, 2);
     const known = known0 && sameMove(e.name, known0.name) ? known0 : null;   // même mouvement ET même matériel, sinon c'est un autre exercice
     let id = known?.id ?? `${slot}_${slug(e.name)}`;
@@ -541,7 +543,11 @@ export function fitSession(type: SessionType, minutes: number, date?: string): {
   const left = budget - used;
   // Objectif de Kouider (25/10) : perdre le ventre et du poids en gardant le muscle → finisher brûle-graisse à chaque séance de muscu
   const finMin = Math.max(10, Math.min(25, Math.floor(left / 5) * 5));
-  const finisher = !deload && !low && type !== 'cardio' && type !== 'core' ? (finMin >= 15 ? `Brûle-graisse : ${finMin} min de cardio zone 2 (vélo, elliptique ou marche inclinée 10 %) — c'est ce qui fait fondre le ventre` : `Brûle-graisse : 10 min de fractionné (30 s fort / 60 s facile au vélo ou rameur)`) : undefined;
+  // 01/12 : avec SON programme, 'cardio'/'core' ne sont que des numéros de case (HAUT C est dans la case « cardio ») →
+  // on décide sur le contenu : pas de finisher le jour abdos/cardio ni s'il y a déjà ≥ 15 min de cardio dans la séance.
+  const longCardio = s.exercises.some(e => e.muscle === 'cardio' && Number(/(\d+)\s*min/.exec(String(e.reps))?.[1] ?? 0) >= 15);
+  const noFin = programInfo ? coreDay || longCardio : type === 'cardio' || type === 'core';
+  const finisher = !deload && !low && !noFin ? (finMin >= 15 ? `Brûle-graisse : ${finMin} min de cardio zone 2 (vélo, elliptique ou marche inclinée 10 %) — c'est ce qui fait fondre le ventre` : `Brûle-graisse : 10 min de fractionné (30 s fort / 60 s facile au vélo ou rameur)`) : undefined;
   return { exercises: out, finisher, express: out.length < s.exercises.length, estMin: Math.round(used + 13 + (finisher ? finMin : 0)), deload, low };
 }
 
@@ -1775,7 +1781,7 @@ export async function planCustomDay(o: { date: string; start?: string; label?: s
   const blocks = [...blk(o.before, 'avant'), ...blk(o.after, 'apres')];
   const cardioEx = (b: CardioBlock): ProgramExercise => ({ name: b.name, sets: 1, reps: `${b.min} min`, rest: 0, muscle: 'cardio', tip: b.when === 'avant' ? 'Échauffement : allure régulière, tu dois pouvoir parler.' : 'Zone 2 : allure où tu peux parler en phrases courtes — c\'est ce qui fait fondre le ventre.' });
   await loadAddons();
-  const lifts = withAddons((o.exercises ?? []).filter(e => e?.name).slice(0, 12)).exercises.slice(0, 14);
+  const lifts = withAddons((o.exercises ?? []).filter(e => e?.name).slice(0, 12), addons, o.label).exercises.slice(0, 14);
   if (!lifts.length && !blocks.length) return '❌ Donne-moi les exercices (ceux de la vidéo / photo) et/ou le cardio.';
   const st = await getState();
   if (st.skips[date]) await setSportSkip(date, null);

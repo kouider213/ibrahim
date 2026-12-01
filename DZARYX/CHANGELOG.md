@@ -1,3 +1,8 @@
+## 01/12/2026 (nuit) — Revue complète Dzaryx / FORME / site
+- Railway : aucun plantage ; secours IA OK (Gemini 503 / Nemotron timeouts absorbés). Contrôle de nuit 30/11 : 6 rejoués, 0 KO. Self-test 26/29 (Drive plein, espace Google 100 %, crédit Claude ≈ 1,57 $).
+- FORME : HAUT C (case interne « cardio ») n'avait jamais de cardio de fin → finisher décidé sur le contenu (jour abdos ou ≥ 15 min de cardio déjà prévus). Compléments abdos variés par séance (machine à abdos était 4×/semaine).
+- Site : 47 pages 200 < 2,5 s, 215 liens/images OK ; description Google des fiches voitures enrichie (≈ 50 → 150 car.).
+
 ## 01/12/2026 (soir) — FORME : « Voir comment faire », rien au sol, rien à deux (v359)
 - « Voir comment faire » ne s'ouvrait pas dans l'Agenda / la séance : ExerciseSheet en zIndex z (72) sous la Sheet FORME (1000 + z) → 1000 + z.
 - « Tout ce qui est au sol je veux pas » : programme réécrit (Roue abdominale → Pallof press, Crunch inversé → Relevés de jambes sur banc, Gainage planche → Crunch décliné, Crunch poulie à genoux → Machine à abdos), compléments sans exercice au sol, règle sport n°4 (jamais au sol, jamais à deux).
