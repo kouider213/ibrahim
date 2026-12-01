@@ -407,8 +407,14 @@ export async function jobLifePlus(): Promise<void> {
   const run = async (k: string, f: () => Promise<unknown>) => { if (await once(`${k}:${date}`)) await f().catch(e => console.error(`[life-plus] ${k}:`, e instanceof Error ? e.message : e)); };
   await prayerReminders().catch(() => {});
   if (at('07:45')) await run('overtrain-check', overtrainingCheck);
-  if (at('11:30')) await run('water-1', async () => tg(`${await waterLine()}\nOù tu en es ? Un grand verre maintenant.`));
-  if (at('15:30')) await run('water-2', async () => tg('💧 Mi-journée : tu as bu combien ? Il te reste ~1 L à boire avant ce soir.'));
+  const wn = () => import('./water-nudge.js');
+  if (at('11:30')) await run('water-1', async () => { if (await (await wn()).waterNudgeOk()) await tg(`${await waterLine()}\nOù tu en es ? Un grand verre maintenant.`); });
+  // 01/12 : « il te reste ~1 L » était fixe → vrai reste d'après FORME
+  if (at('15:30')) await run('water-2', async () => {
+    const m = await wn(); if (!await m.waterNudgeOk()) return;
+    const w = await m.waterToday().catch(() => null), f = (x: number) => String(Math.round(x * 10) / 10).replace('.', ',');
+    await tg(w && w.l > 0 ? `💧 Mi-journée : ${f(w.l)} L notés sur ${f(w.goal)} L. Il t'en reste ${f(w.goal - w.l)} L d'ici ce soir.` : '💧 Mi-journée : tu as bu combien ? Dis-le-moi (« j\'ai bu 1 L ») et je le note.');
+  });
   if (hhmm >= '21:00' && hhmm < '21:15') await run('votes', eveningVotes);
   if (weekday === 0 && hhmm >= '19:00' && hhmm < '19:15') await run('revue', sundayReview);
   if (weekday === 0 && hhmm >= '20:30' && hhmm < '20:45') await run('revue-relance', async () => {

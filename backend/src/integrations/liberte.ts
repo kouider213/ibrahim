@@ -1857,7 +1857,7 @@ export async function jobLiberte(): Promise<void> {
   const symToday = log0(await readLibLog(), today).filter(l => l.kind === 'symptomes').map(l => l.score ?? 0);
   const hardDay = (symToday.length && Math.max(...symToday) >= 5) || !!drop;
   for (const h of ['10:00', '13:00', '16:00'])
-    if (hardDay && hhmm >= h && hhmm < `${h.slice(0, 2)}:30` && !dnd && !(await sentRecently(/💧|verre d'eau/i, 60 * 60_000)) && await once(`water:${today}:${h}`))
+    if (hardDay && hhmm >= h && hhmm < `${h.slice(0, 2)}:30` && !dnd && !(await sentRecently(/💧|verre d'eau/i, 60 * 60_000)) && await once(`water:${today}:${h}`) && await (await import('./water-nudge.js')).waterNudgeOk())
       await queueTelegramMessage(`💧 ${h.replace(':00', 'h')} : un grand verre d'eau maintenant. Les jours de manque, le corps se vide (sueurs, ventre). Si tu as la diarrhée : un sachet de réhydratation de la pharmacie aide (demande au pharmacien).`);
 
   // Coucher protégé les jours durs (le sommeil est ce qui revient en dernier) : 21h50

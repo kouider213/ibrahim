@@ -709,6 +709,7 @@ async function water(raw: string): Promise<Direct | null> {
   const glasses = Math.round(liters * 4);
   const f = await import('./forme.js');
   const day = await f.updateDay('kouider', localNow().date, d => { d.water = Math.max(0, Math.min(30, setTotal ? glasses : (d.water ?? 0) + glasses)); });
+  await import('./water-nudge.js').then(m => m.waterLogged()).catch(() => {});
   const prof = await f.getFormeProfile('kouider').catch(() => null);
   const goalL = (prof?.waterGoal ?? 8) * 0.25, totL = day.water * 0.25;
   const fmt = (x: number) => String(Math.round(x * 10) / 10).replace('.', ',');
