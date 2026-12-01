@@ -996,7 +996,14 @@ export async function planSlot(note = '', skipJob = ''): Promise<{ at: Date; lab
     }
   }
   const byDay = [...new Set(all.map(x => day(x.at)))];
-  const free = byDay.find(d => !taken.has(d)) ?? byDay[0]!;
+  // 01/12 : sa 2e pub tombait jeudi, jour « repos » de Ta semaine TikTok (abonnés les moins là) → on saute les 2 jours de repos
+  const rest = new Set<string>();
+  try {
+    const tg = await import('./tiktok-growth.js');
+    const g = await tg.getGrowth();
+    if (g) for (const r of tg.weekPlan(g)) if (!r.idea) rest.add(r.date);
+  } catch { /* sans stats : tous les jours */ }
+  const free = byDay.find(d => !taken.has(d) && !rest.has(d)) ?? byDay.find(d => !taken.has(d)) ?? byDay[0]!;
   const s0 = pick(all.filter(x => day(x.at) === free))!;
   return { ...s0, asked: false, clash: taken.has(free) };
 }
@@ -1121,6 +1128,26 @@ export async function jobPubSlots(): Promise<void> {
   // 01/12 : pubs déjà programmées avant l'ajout à l'agenda (ex. 20h30 ce soir) → mises dans l'agenda au 1er passage
   const { kvGet } = await import('../integrations/app-store.js');
   if (!(await kvGet(PUB_AGENDA_KEY).catch(() => 'x'))) console.log(`[pub] agenda : ${await syncPubAgenda().catch(e => String(e))}`);
+  // 01/12 (une fois) : ses pubs programmées sur un jour « repos » (ex. jeudi 3) → replacées sur le prochain bon jour libre
+  if (!(await kvGet('pub:replan:rest-2026-12-01').catch(() => '1'))) {
+    const { kvSet } = await import('../integrations/app-store.js');
+    await kvSet('pub:replan:rest-2026-12-01', '1', 30 * 86_400);
+    try {
+      const tg = await import('./tiktok-growth.js');
+      const g = await tg.getGrowth();
+      const rest = new Set(g ? tg.weekPlan(g).filter(r => !r.idea).map(r => r.date) : []);
+      const dayA = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Africa/Algiers' });
+      const today = dayA(new Date().toISOString());
+      for (const x of (await pubSlots()).filter(x => x.mode === 'publish' && Date.parse(x.at) > Date.now() && rest.has(dayA(x.at)) && dayA(x.at) !== today)) {
+        const slot = await planSlot('', x.jobId);
+        if (dayA(slot.at.toISOString()) !== dayA(x.at)) {
+          await publishPubTool({ job_id: x.jobId, at: slot.at.toISOString() });
+          console.log(`[pub] « ${x.title} » déplacée du jour repos ${dayA(x.at)} → ${slot.label}`);
+          await queueTelegramMessage(`📅 J'ai déplacé ta pub « ${x.title} » : le ${new Date(x.at).toLocaleDateString('fr-FR', { timeZone: 'Africa/Algiers', weekday: 'long' })} est un jour calme pour tes abonnés. Elle part ${slot.label} (${slot.why}). L'agenda suit.`).catch(() => {});
+        }
+      }
+    } catch (e) { console.warn('[pub] replan :', e instanceof Error ? e.message : e); }
+  }
   // 01/12 : empreintes des pubs publiées / programmées calculées à l'avance (2 par passage), pour un contrôle de doublon instantané
   try {
     const { storedPrints, printOfJob } = await import('./pub-print.js');

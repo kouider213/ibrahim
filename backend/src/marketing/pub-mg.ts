@@ -381,6 +381,21 @@ ${describe ? `Ce qu'on voit/entend dans la vidéo : ${describe.slice(0, 1500)}\n
   // 01/12 : la même vidéo qu'une pub déjà publiée ou déjà programmée → ni programmée ni publiée
   const { sameVideoAs, dupText } = await import('./tiktok-pub.js');
   const dup = await sameVideoAs(job, 'both', forJob).catch(() => null);
+  const { videoHeight } = await import('./pub-print.js');
+  const myH = await videoHeight(url).catch(() => 0);
+  // 01/12 : même pub renvoyée en meilleure qualité (fichier / app) alors qu'elle est déjà programmée → elle REMPLACE la vidéo prévue
+  if (dup?.kind === 'planned') {
+    const { getStudioJob, saveJob } = await import('./video-studio.js');
+    const old = await getStudioJob(dup.id).catch(() => null);
+    const oldH = old?.url ? await videoHeight(old.url).catch(() => 0) : 0;
+    if (old && myH > oldH + 100) {
+      old.url = url; await saveJob(old);
+      const { savePrint, videoPrint } = await import('./pub-print.js');
+      const p = await videoPrint(url).catch(() => null); if (p) await savePrint(old.id, p);
+      if (!forJob) await kvSet(AWAIT_KEY, waited.startsWith('plan:') ? waited : 'plan:suite', waited.startsWith('plan:') ? 18 * 3600 : 600).catch(() => {});
+      return `✅ Version en meilleure qualité reçue (${myH} px au lieu de ${oldH}) : elle remplace « ${old.title} », toujours prévue ${new Date(dup.at).toLocaleString('fr-FR', { timeZone: 'Europe/Brussels', weekday: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })}. Légende et agenda inchangés.`;
+    }
+  }
   if (dup) {
     if (!forJob) await kvSet(AWAIT_KEY, waited.startsWith('plan:') ? waited : 'plan:suite', waited.startsWith('plan:') ? 18 * 3600 : 600).catch(() => {});
     return `${dupText(title, dup)}\nEnvoie-moi une autre vidéo si tu veux une pub ce jour-là.`;
@@ -399,7 +414,10 @@ ${describe ? `Ce qu'on voit/entend dans la vidéo : ${describe.slice(0, 1500)}\n
     const slot = await planSlot(note, job.id);
     await publishPubTool({ job_id: job.id, at: slot.at.toISOString() });
     if (pack) await queueTelegramMessage(packText(pack, slots), undefined, 'kouider', undefined, true).catch(() => {});
-    return [`📅 Bien reçu, ta pub « ${title} » est programmée.`,
+    const lowQ = myH > 0 && myH < 1000
+      ? `⚠️ Qualité basse (${myH} px de haut au lieu de 1920) : Telegram l'a compressée. Pour la HD, renvoie la même vidéo en 📎 › Fichier (ou par l'app, MONTAGE › Ma pub) : je remplace celle-ci automatiquement, même jour même heure.`
+      : '';
+    return [`📅 Bien reçu, ta pub « ${title} » est programmée.`, lowQ,
       `⏰ Je la publie moi-même sur ton TikTok ${slot.label} — ${slot.why}.${slot.clash ? ' ⚠️ Une autre pub est déjà prévue ce jour-là : dis-moi si tu préfères un autre jour.' : ''}`,
       `✍️ Légende (équipe TikTok) :\n${caption}`,
       await plannedPubsText(),

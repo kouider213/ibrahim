@@ -65,3 +65,16 @@ export async function printOfJob(jobId: string, url?: string): Promise<PubPrint 
   if (p) await savePrint(jobId, p);
   return p;
 }
+
+/** Hauteur de la vidéo (px) — 01/12 : ses 2 pubs Telegram arrivées en 464×848 (Telegram compresse les « vidéos », pas les « fichiers »). */
+export async function videoHeight(url: string): Promise<number> {
+  const bin = (await ffmpegBin()) === 'ffmpeg' ? 'ffprobe' : String(ffmpegStatic ?? 'ffmpeg').replace(/ffmpeg$/, 'ffprobe');
+  return new Promise<number>(res => {
+    const p = spawn(bin, ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', url]);
+    let out = '';
+    const kill = setTimeout(() => p.kill('SIGKILL'), 30_000);
+    p.stdout.on('data', (c: Buffer) => { out += c.toString(); });
+    p.on('error', () => { clearTimeout(kill); res(0); });
+    p.on('close', () => { clearTimeout(kill); const [w, h] = out.trim().split(',').map(Number); res(Math.max(w || 0, h || 0)); });
+  });
+}
