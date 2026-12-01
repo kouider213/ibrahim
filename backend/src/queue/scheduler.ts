@@ -556,6 +556,11 @@ const JOBS = [
     cron:  '0 19 * * 0',            // dimanche — GPS de vie
     tz:    'Europe/Brussels',
   },
+  // 01/12 : PLANNING haute saison (planning.ts)
+  { name: 'planning-oubliees', cron: '0 21 * * *',        tz: 'Europe/Brussels' },   // réservations confirmées sur WhatsApp/TikTok mais pas enregistrées → Oui/Non
+  { name: 'planning-semaine',  cron: '40 18 * * 0',       tz: 'Europe/Brussels' },   // dimanche : arrivées/retours de la semaine à l'aéroport d'Oran
+  { name: 'planning-doubles',  cron: '5 9 * * *',         tz: 'Europe/Brussels' },   // doubles réservations sur toute la saison
+  { name: 'planning-attente',  cron: '*/30 8-21 * * *',   tz: 'Europe/Brussels' },   // liste d'attente : voiture libérée → bouton
   {
     name:  'plan-b',
     cron:  '0 8,18 * * *',          // plan B des locations des 3 prochains jours
@@ -975,6 +980,10 @@ const handlers: Record<string, (job: Job) => Promise<void>> = {
   'tomorrow-sim':              async () => { console.log(`[tomorrow-sim] ${await (await import('../integrations/foresight.js')).jobTomorrowSim()}`); },
   'promises':                  async () => { console.log(`[promises] ${await (await import('../integrations/foresight.js')).jobPromises()}`); },
   'life-gps':                  async () => { console.log(`[life-gps] ${await (await import('../integrations/foresight.js')).jobLifeGps()}`); },
+  'planning-oubliees':         async () => { console.log(`[planning-oubliees] ${await (await import('../integrations/planning.js')).jobForgotten()}`); },
+  'planning-semaine':          async () => { console.log(`[planning-semaine] ${await (await import('../integrations/planning.js')).jobWeekArrivals()}`); },
+  'planning-doubles':          async () => { console.log(`[planning-doubles] ${await (await import('../integrations/planning.js')).jobConflicts()}`); },
+  'planning-attente':          async () => { console.log(`[planning-attente] ${await (await import('../integrations/planning.js')).jobWaitlist()}`); },
   'plan-b':                    async () => { console.log(`[plan-b] ${await (await import('../integrations/foresight.js')).jobPlanB()}`); },
   'sales-lessons':             async () => { console.log(`[sales-lessons] ${await (await import('../integrations/foresight.js')).jobSalesLessons()}`); },
   'time-bank':                 async () => { console.log(`[time-bank] ${await (await import('../integrations/gps-life.js')).jobTimeBank()}`); },

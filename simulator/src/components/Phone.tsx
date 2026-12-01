@@ -46,6 +46,7 @@ import FennouScreen from './screens/FennouScreen.tsx';
 import LiberteScreen from './screens/LiberteScreen.tsx';
 import MonArgentScreen from './screens/MonArgentScreen.tsx';
 import StockScreen from './screens/StockScreen.tsx';
+import PlanningScreen from './screens/PlanningScreen.tsx';
 import AnalyseScreen from './screens/AnalyseScreen.tsx';
 import VoyagesScreen from './screens/VoyagesScreen.tsx';
 import JarvisScreen from './screens/JarvisScreen.tsx';
@@ -55,7 +56,7 @@ import ClientSheet, { type ClientRef } from './ClientSheet.tsx';
 import { setSimActor, resumeWebPush, business, callApi, loginDevice, logoutDevice, setDeviceToken, getDeviceToken, refreshAssoc } from '../services/api.ts';
 
 export type Page =
-  | 'voice' | 'text' | 'bookings' | 'fleet' | 'revenue'
+  | 'voice' | 'text' | 'bookings' | 'planning' | 'fleet' | 'revenue'
   | 'clients' | 'documents' | 'calendar'
   | 'settings' | 'immo' | 'vente' | 'tiktok' | 'deals' | 'leads' | 'newsletter' | 'caisse' | 'reviews' | 'blog' | 'devis' | 'reponse'
   | 'aujourdhui' | 'forecast' | 'reengage' | 'social' | 'search' | 'parrainage' | 'pricing' | 'opportunities' | 'voucher' | 'demarchage' | 'sites' | 'partners' | 'paiements' | 'studio' | 'carte' | 'nexus' | 'globe' | 'camera' | 'route' | 'sport' | 'coach' | 'fennou' | 'liberte' | 'argent' | 'stocksnus' | 'analyse' | 'voyages' | 'jeux' | 'jarvis' | 'plus';
@@ -103,6 +104,7 @@ const TABS: Array<{ id: Page; icon: string; label: string; kouiderOnly?: boolean
   { id: 'voucher',       icon: '🧾', label: 'BON RÉSA', kouiderOnly: true, group: 'tool' },
   { id: 'reponse',       icon: '🗨️', label: 'RÉPONSE', kouiderOnly: true, group: 'tool' },
   { id: 'bookings',      icon: '📋', label: 'LOCATIONS', group: 'tool' },
+  { id: 'planning',      icon: '🗓️', label: 'PLANNING', kouiderOnly: true, group: 'tool' },
   // 29/11 : PARC = voitures en location ; IMMOBILIER et VENTE AUTO = pages à part (avant : onglets du PARC + ACHAT en doublon)
   { id: 'immo',          icon: '🏠', label: 'IMMOBILIER', group: 'tool' },
   { id: 'vente',         icon: '🏷️', label: 'VENTE AUTO', group: 'tool' },
@@ -371,7 +373,7 @@ export default function Phone() {
   const actor = loggedActor ?? 'kouider';
 
   const houariOnlyPages: Page[] = [];
-  const kouiderOnlyPages: Page[] = ['argent', 'stocksnus', 'analyse', 'voyages', 'coach', 'jarvis', 'jeux', 'fennou', 'liberte', 'documents', 'demarchage', 'sites', 'partners', 'paiements', 'studio', 'tiktok', 'carte', 'camera', 'route'];
+  const kouiderOnlyPages: Page[] = ['planning', 'argent', 'stocksnus', 'analyse', 'voyages', 'coach', 'jarvis', 'jeux', 'fennou', 'liberte', 'documents', 'demarchage', 'sites', 'partners', 'paiements', 'studio', 'tiktok', 'carte', 'camera', 'route'];
 
   const safePage: Page = (() => {
     if (actor === 'karim') return KARIM_PAGES.includes(page) ? page : 'voice';
@@ -388,6 +390,7 @@ export default function Phone() {
                                 call={activeCall ?? undefined} onHangup={() => setActiveCall(null)} onStartCall={startCall} />;
       case 'text':          return <TextScreen onNavigateVoice={() => setPage('voice')} actor={actor} />;
       case 'bookings':      return <BookingsScreen actor={actor} />;
+      case 'planning':      return <PlanningScreen />;
       case 'fleet':         return <FleetScreen actor={actor} />;
       case 'revenue':       return <RevenueScreen actor={actor} />;
       case 'clients':       return <ClientsScreen />;
@@ -948,6 +951,7 @@ function NavBar({ page, onPage, actor }: { page: Page; onPage: (p: Page) => void
 // Menu « Plus » : outils rangés par thème, nom lisible + une ligne d'explication, recherche.
 const TOOL_INFO: Partial<Record<Page, { name: string; hint: string; cat: string }>> = {
   bookings:      { name: 'Locations',      hint: 'Réservations voitures', cat: 'Activité' },
+  planning:      { name: 'Planning',       hint: 'Voitures × jours, trous, doubles, attente', cat: 'Activité' },
   fleet:         { name: 'Parc location',  hint: 'Voitures à louer, prix, photos', cat: 'Activité' },
   revenue:       { name: 'CA & marge', hint: 'Mon bénéfice, à récupérer', cat: 'Activité' },
   clients:       { name: 'Clients',        hint: 'Fichier et historique', cat: 'Activité' },
@@ -989,14 +993,14 @@ const TOOL_INFO: Partial<Record<Page, { name: string; hint: string; cat: string 
 };
 const TOOL_CATS = ['Activité', 'Clients & ventes', 'Marketing', 'Pilotage', 'Perso & PC'];
 // 29/11 : ordre dans chaque thème (Kouider : location, immobilier, vente ensemble ; Équipe TikTok en haut du marketing)
-const TOOL_ORDER: Page[] = ['bookings', 'fleet', 'immo', 'vente', 'revenue', 'clients', 'calendar', 'caisse', 'paiements', 'documents',
+const TOOL_ORDER: Page[] = ['bookings', 'planning', 'fleet', 'immo', 'vente', 'revenue', 'clients', 'calendar', 'caisse', 'paiements', 'documents',
   'tiktok', 'studio', 'social', 'newsletter', 'blog'];
 const toolRank = (p: Page) => { const i = TOOL_ORDER.indexOf(p); return i < 0 ? 999 : i; };
 
 // Une teinte par thème : on repère les outils d'un coup d'œil
 const CAT_COL: Record<string, string> = { 'Activité': '#3d6bff', 'Clients & ventes': '#12b76a', 'Marketing': '#ec4899', 'Pilotage': '#f59e0b', 'Perso & PC': '#8b5cf6' };
 const TOOL_ICON: Partial<Record<Page, IconName>> = {
-  bookings: 'calendar', fleet: 'car', revenue: 'coins', clients: 'users', calendar: 'calendar', immo: 'home', deals: 'repeat', vente: 'tag', tiktok: 'chart', caisse: 'receipt',
+  bookings: 'calendar', planning: 'calendar', fleet: 'car', revenue: 'coins', clients: 'users', calendar: 'calendar', immo: 'home', deals: 'repeat', vente: 'tag', tiktok: 'chart', caisse: 'receipt',
   paiements: 'card', documents: 'file', devis: 'calc', voucher: 'ticket', reponse: 'reply', reengage: 'refresh', parrainage: 'gift', reviews: 'star',
   demarchage: 'send', sites: 'globe', social: 'smartphone', newsletter: 'megaphone', blog: 'pen', studio: 'film', opportunities: 'bulb', forecast: 'trend',
   pricing: 'tag', partners: 'handshake', search: 'search', coach: 'trophy', sport: 'dumbbell', carte: 'pin', nexus: 'monitor', camera: 'eye', globe: 'globe',
@@ -1004,7 +1008,7 @@ const TOOL_ICON: Partial<Record<Page, IconName>> = {
 };
 // Couleurs d'icône propres à quelques outils (comme sur un écran d'accueil : chaque appli a sa couleur)
 const TOOL_HUE: Partial<Record<Page, [string, string]>> = {
-  bookings: ['#3d6bff', '#1e40af'], fleet: ['#0ea5e9', '#1d4ed8'], revenue: ['#22c55e', '#047857'], clients: ['#6366f1', '#4338ca'], calendar: ['#ef4444', '#b91c1c'],
+  bookings: ['#3d6bff', '#1e40af'], planning: ['#f97316', '#9a3412'], fleet: ['#0ea5e9', '#1d4ed8'], revenue: ['#22c55e', '#047857'], clients: ['#6366f1', '#4338ca'], calendar: ['#ef4444', '#b91c1c'],
   immo: ['#f97316', '#c2410c'], deals: ['#14b8a6', '#0f766e'], vente: ['#14b8a6', '#0f766e'], tiktok: ['#111827', '#ec4899'], caisse: ['#84cc16', '#4d7c0f'], paiements: ['#64748b', '#334155'], documents: ['#94a3b8', '#475569'],
   devis: ['#10b981', '#065f46'], voucher: ['#06b6d4', '#0e7490'], reponse: ['#22c55e', '#15803d'], reengage: ['#f59e0b', '#b45309'], parrainage: ['#ec4899', '#9d174d'],
   reviews: ['#facc15', '#ca8a04'], demarchage: ['#3b82f6', '#1e3a8a'], sites: ['#0ea5e9', '#0369a1'], social: ['#d946ef', '#86198f'], newsletter: ['#f43f5e', '#9f1239'],

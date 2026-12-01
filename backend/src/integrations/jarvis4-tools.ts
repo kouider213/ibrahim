@@ -50,6 +50,9 @@ export const JARVIS4_TOOLS: Anthropic.Tool[] = [
 ];
 
 JARVIS4_TOOLS.push({ name: 'coeur', description: "CŒUR HUMAIN (Kouider) : 'status' = avec qui il est, RDV qui attend son heure, nouvelles à prendre, blagues retenues. 'avec' + name = il est avec quelqu'un (« je suis avec Karim ») → discrétion + fiche ; 'fini' = la personne est partie. 'rdv' + what (+ date AAAA-MM-JJ / demain / lundi, hour HH:MM, address) = noter un RDV perso dans l'agenda avec ce qu'il faut prendre (sans heure → il attend l'heure, que Kouider peut donner par écrit, vocal ou photo de la convocation). 'adresse' + name + address = retenir l'adresse d'un endroit (ONE, pédiatre…) pour tous ses RDV (départ avec trafic). 'question' + name + text = question à poser au prochain RDV (« faut que je demande au pédiatre pour ses dents »). 'ibrahim' (+ kg, cm) = noter / voir la courbe de croissance d'Ibrahim. 'suivi_clos' = ne plus demander de nouvelles ; 'oublie_blagues'.", input_schema: obj({ action: act('status', 'avec', 'fini', 'rdv', 'adresse', 'question', 'ibrahim', 'suivi_clos', 'oublie_blagues'), name: S, what: S, date: S, hour: S, address: S, text: S, kg: N, cm: N }, ['action']) });
+// 01/12 : planning haute saison (20 fonctions, planning.ts)
+import { PLANNING_TOOL } from './planning-tool.js';
+JARVIS4_TOOLS.push(PLANNING_TOOL as Anthropic.Tool);
 export const JARVIS4_NAMES = JARVIS4_TOOLS.map(t => t.name);
 
 export async function runJarvis4Tool(name: string, input: Record<string, unknown>, sessionId?: string): Promise<string | null> {
@@ -59,6 +62,7 @@ export async function runJarvis4Tool(name: string, input: Record<string, unknown
   switch (name) {
     case 'dispo_confirmee': return (await import('./no-dispo.js')).dispoTool(input);
     case 'hors_dispo': return (await import('./owner-rentals.js')).horsDispoTool(input);
+    case 'planning': return (await import('./planning.js')).planningTool(input);
     case 'conscience': return (await import('./conscience.js')).conscienceTool(input);
     case 'esprit': return (await import('./mon-esprit.js')).espritTool(input);
     case 'vitalite': return (await import('./vitalite.js')).vitaliteTool(input, sessionId);
