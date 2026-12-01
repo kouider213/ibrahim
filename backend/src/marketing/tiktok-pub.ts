@@ -907,7 +907,7 @@ export async function pubStatusContext(): Promise<string> {
 interface PubSlot { jobId: string; at: string; mode: 'remind' | 'publish'; title: string }
 const SLOTS_KEY = 'pub:tiktok:slots';
 
-async function pubSlots(): Promise<PubSlot[]> {
+export async function pubSlots(): Promise<PubSlot[]> {
   const { kvGet } = await import('../integrations/app-store.js');
   try { return JSON.parse((await kvGet(SLOTS_KEY)) ?? '[]') as PubSlot[]; } catch { return []; }
 }
