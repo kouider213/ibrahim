@@ -5,6 +5,11 @@
 - 29/11 Siri « combien de jours avant mon prochain changement de palier ? » → « mercredi 4 décembre » inventé sans outil (2 min après « mardi 1er » juste). Route du code liberteNext (fr-commands) : prochaine baisse, jour zéro, autorisé du jour depuis libOverview.
 - Banc : phase1 197/197 ; phase1b 23/25 (modif-prolonge / modif-prix-total KO aussi sans ces changements, test à revoir).
 
+## 2026-12-01 — Anti-doublon des pubs + semaine TikTok vraie (v355)
+- pub-print.ts : empreinte visuelle (1 img/s, dHash 9×8) ; même vidéo recompressée/autre musique = 0,91-1,00, pubs différentes ≤ 0,31 (testé sur 6 vraies pubs). Seuil 0,7.
+- Sa pub = même vidéo qu'une pub publiée ou programmée → ni programmée ni publiée (message). publishNow refuse aussi un doublon. pub:posted gardé 1 an (100). Empreintes pré-calculées dans pub-tiktok-slots.
+- App ÉQUIPE TIKTOK › Ta semaine : pub programmée (heure réelle) / publiée par jour, idée marquée « rien de prévu », plus de « reposte une vidéo ».
+
 ## 2026-12-01 — Pubs programmées dans l'agenda
 - Chaque pub programmée (mode publish) = créneau libre « 🎬 Pub TikTok — titre » 15 min dans l'agenda FIK (syncPubAgenda dans savePubSlots, kv pub:agenda) ; déplacée/annulée suivie ; rattrapage des pubs déjà programmées au 1er passage de pub-tiktok-slots.
 

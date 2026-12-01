@@ -856,7 +856,7 @@ export async function markPubPosted(): Promise<string> {
   const dup = list[0] && Date.now() - Date.parse(list[0].at) < 10 * 60_000;
   const entry = already ? { at: new Date().toISOString() } : { id: job?.id, title: job?.title, at: new Date().toISOString() };
   if (!dup) list.unshift(entry);
-  await kvSet('pub:posted', JSON.stringify(list.slice(0, 30)), 30 * 86_400).catch(() => {});
+  await kvSet('pub:posted', JSON.stringify(list.slice(0, 100)), 365 * 86_400).catch(() => {});   // 01/12 : gardé 1 an (anti-doublon)
   const name = job && !already ? ` « ${job.title} »` : '';
   return `🔥 Bien joué ! C'est noté : ta pub${name} est en ligne sur TikTok.\n` +
     `👉 La 1re heure compte le plus : réponds vite aux commentaires et épingle celui avec le numéro (+32 466 31 14 69).\n` +
@@ -1067,7 +1067,38 @@ export async function publishPubTool(input: Record<string, unknown>): Promise<st
   try { return await publishNow(job); } finally { await kvSet(lock, '', 1).catch(() => {}); }
 }
 
+/**
+ * 01/12 Kouider : « il doit voir quelles pubs ont été partagées pour pas repartager les mêmes vidéos ».
+ * Même vidéo (empreinte visuelle ≥ 70 %, même recompressée / autre musique) qu'une pub déjà publiée, ou déjà programmée.
+ */
+export async function sameVideoAs(job: { id: string; url?: string }, scope: 'posted' | 'planned' | 'both' = 'both', exclude = ''): Promise<{ kind: 'posted' | 'planned'; id: string; title: string; at: string } | null> {
+  if (!job.url) return null;
+  const { printOfJob, printSimilarity } = await import('./pub-print.js');
+  const { getStudioJob } = await import('./video-studio.js');
+  const mine = await printOfJob(job.id, job.url);
+  if (!mine) return null;
+  const cands: Array<{ kind: 'posted' | 'planned'; id: string; title: string; at: string }> = [];
+  if (scope !== 'planned') for (const p of await postedPubIds()) if (p.id && p.id !== job.id) cands.push({ kind: 'posted', id: p.id, title: p.title ?? '', at: p.at });
+  if (scope !== 'posted') for (const x of await pubSlots()) if (x.jobId !== job.id && x.mode === 'publish' && Date.parse(x.at) > Date.now()) cands.push({ kind: 'planned', id: x.jobId, title: x.title, at: x.at });
+  for (const c of cands) {
+    if (c.id === exclude) continue;   // sa version avec musique d'une pub de Dzaryx : c'est voulu
+    const j = await getStudioJob(c.id).catch(() => null);
+    const other = await printOfJob(c.id, j?.url);
+    if (other && printSimilarity(mine, other) >= 0.7) return c;
+  }
+  return null;
+}
+const whenFr = (iso: string) => new Date(iso).toLocaleString('fr-FR', { timeZone: 'Europe/Brussels', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+export function dupText(title: string, d: { kind: 'posted' | 'planned'; title: string; at: string }): string {
+  return d.kind === 'posted'
+    ? `⛔ « ${title} » est la MÊME vidéo que « ${d.title} », déjà publiée sur TikTok le ${whenFr(d.at)}. Je ne la reprogramme pas (pas de doublon sur ton compte).`
+    : `⛔ « ${title} » est la MÊME vidéo que « ${d.title} », déjà programmée ${whenFr(d.at)}. Je ne la programme pas une 2e fois.`;
+}
+
 async function publishNow(job: StudioJob): Promise<string> {
+  // 01/12 : dernier contrôle avant de poster — jamais deux fois la même vidéo sur le compte
+  const dup = await sameVideoAs(job, 'posted').catch(() => null);
+  if (dup) { await dropPubSlots(job.id).catch(() => {}); return dupText(job.title, dup); }
   const { cloudEmit, isCloudPcOnline } = await import('../actions/handlers/cloudpc-relay.js');
   if (!isCloudPcOnline()) return '❌ Le PC cloud ne répond pas : je n\'ai pas pu publier. Réessaie dans un moment (« publie la pub sur TikTok »).';
   const base = (job.caption ?? '').trim();
@@ -1090,6 +1121,14 @@ export async function jobPubSlots(): Promise<void> {
   // 01/12 : pubs déjà programmées avant l'ajout à l'agenda (ex. 20h30 ce soir) → mises dans l'agenda au 1er passage
   const { kvGet } = await import('../integrations/app-store.js');
   if (!(await kvGet(PUB_AGENDA_KEY).catch(() => 'x'))) console.log(`[pub] agenda : ${await syncPubAgenda().catch(e => String(e))}`);
+  // 01/12 : empreintes des pubs publiées / programmées calculées à l'avance (2 par passage), pour un contrôle de doublon instantané
+  try {
+    const { storedPrints, printOfJob } = await import('./pub-print.js');
+    const { getStudioJob } = await import('./video-studio.js');
+    const have = await storedPrints();
+    const ids = [...(await postedPubIds()).map(p => p.id ?? ''), ...(await pubSlots()).map(x => x.jobId)].filter(id => id && !have[id]);
+    for (const id of [...new Set(ids)].slice(0, 2)) await printOfJob(id, (await getStudioJob(id).catch(() => null))?.url);
+  } catch { /* facultatif */ }
   const all = await pubSlots();
   const due = all.filter(s => Date.parse(s.at) <= Date.now());
   if (!due.length) return;

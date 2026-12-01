@@ -378,6 +378,13 @@ ${describe ? `Ce qu'on voit/entend dans la vidéo : ${describe.slice(0, 1500)}\n
   // « maintenant » dans son mot = publiée tout de suite.
   void DAY_RE;
   const nowWanted = /\b(maintenant|tout de suite|direct(ement)?)\b/i.test(note);
+  // 01/12 : la même vidéo qu'une pub déjà publiée ou déjà programmée → ni programmée ni publiée
+  const { sameVideoAs, dupText } = await import('./tiktok-pub.js');
+  const dup = await sameVideoAs(job, 'both', forJob).catch(() => null);
+  if (dup) {
+    if (!forJob) await kvSet(AWAIT_KEY, waited.startsWith('plan:') ? waited : 'plan:suite', waited.startsWith('plan:') ? 18 * 3600 : 600).catch(() => {});
+    return `${dupText(title, dup)}\nEnvoie-moi une autre vidéo si tu veux une pub ce jour-là.`;
+  }
   const planned = !forJob && !nowWanted;
   // Les vidéos suivantes (album de 3, la légende n'est que sur la 1re) restent prises comme ses pubs pendant 10 min
   if (!forJob) await kvSet(AWAIT_KEY, waited.startsWith('plan:') ? waited : 'plan:suite', waited.startsWith('plan:') ? 18 * 3600 : 600).catch(() => {});
