@@ -1029,6 +1029,15 @@ export async function sportOverview() {
     const p = st.plan[date];
     if (!p) return null;
     const fit = fitSession(p.type, p.minutes, date);
+    // 01/12 Kouider : « je vois pas la séance cardio sur l'app FORME » → le cardio de fin devient le DERNIER exercice
+    // (chrono en minutes dans le mode séance, compté dans « Cardio — … »), au lieu d'une ligne de texte jamais affichée.
+    if (fit.finisher && !fit.exercises.slice(-1).some(e => e.muscle === 'cardio')) {
+      const min = Number(/(\d{1,3}) min/.exec(fit.finisher)?.[1] ?? 10), hiit = /fractionn/i.test(fit.finisher);
+      fit.exercises.push(hiit
+        ? ex('cardio_fin_hiit', 'Cardio fin — Fractionné vélo', 'cardio', 1, `${min} min`, 0, '30 s fort / 60 s facile, au vélo ou au rameur. Ça brûle le gras sans manger ton muscle.', ['Rameur'])
+        : ex('cardio_fin_tapis', 'Cardio fin — Tapis incliné', 'cardio', 1, `${min} min`, 0, 'Pente 10-12 %, 5,5 km/h, sans te tenir aux barres. Allure où tu peux parler en phrases courtes (zone 2) : c\'est ce qui fait fondre le ventre.', ['Elliptique', 'Vélo']));
+      fit.finisher = undefined;
+    }
     return { date, type: p.type, ...SESSIONS[p.type], ...(customMap[date] ? { label: customMap[date]!.label, focus: customMap[date]!.focus, custom: customMap[date]!.why } : {}), deload: fit.deload, low: fit.low, form: st.form[date] ?? null, exercises: fit.exercises.map(e => ({ ...e, suggestion: suggestFor(e, log, date), timed: isTimed(e), demo: demoFor(e), video: videoOf(e.name) })),
       finisher: fit.finisher ?? null, estMin: fit.estMin, start: p.start, end: p.end, minutes: p.minutes, arrived: st.arrived[date] ?? null };
   };
