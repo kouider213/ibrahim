@@ -1,3 +1,8 @@
+## 01/12/2026 (soir) — Rappels d'eau : plus de doublons
+- À 16h il a reçu 2 rappels d'eau à la même minute (pause dos + Liberté), 14 min après « j'ai déjà bu 1,5 L ».
+- Nouveau `integrations/water-nudge.ts` : 1 rappel d'eau max par heure tous envoyeurs confondus (life-plus 11h30/15h30, Liberté 10/13/16h, pause dos), aucun dans l'heure qui suit une eau notée (Telegram ou app), aucun si l'objectif est atteint.
+- 15h30 : « il te reste ~1 L » fixe → vrai reste d'après FORME.
+
 ## 01/12/2026 — « Assez de cardio et d'abdos ? » : réponse inventée
 - Dzaryx a répondu « une séance CORE & MOBILITÉ » et « 20 min de cardio après chaque séance de muscu » : rien de ça n'existe (programme réel : ABDOS + CARDIO avec tapis 25 min, abdos en fin de HAUT A/B/C, aucun cardio après la muscu). Le cerveau ne voyait pas le programme. formeSnapshot ajoute une ligne « PROGRAMME RÉEL » (séances + abdos + cardio de chacune, lue dans kv) dans tous les cerveaux.
 

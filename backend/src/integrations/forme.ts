@@ -750,6 +750,7 @@ export async function formeOverview(uid: Uid = 'kouider') {
 export async function logForme(kind: string, b: Record<string, unknown>, date = localNow().date, uid: Uid = 'kouider'): Promise<FormeDay> {
   const n = (v: unknown) => { const x = Number(v); return Number.isFinite(x) ? x : 0; };
   let pmKept = false;
+  if (uid === 'kouider' && (kind === 'water' || kind === 'water-set')) await import('./water-nudge.js').then(m => m.waterLogged()).catch(() => {});
   const d = await updateDay(uid, date, d => {
     if (kind === 'water') d.water = Math.max(0, Math.min(30, d.water + (n(b.delta) || 1)));
     else if (kind === 'water-set') d.water = Math.max(0, Math.min(30, Math.round(n(b.glasses))));

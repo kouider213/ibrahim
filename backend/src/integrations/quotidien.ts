@@ -211,7 +211,8 @@ async function dosCheck(date: string): Promise<boolean> {
   if (st.n >= 2 || Date.now() < st.since + (st.n + 1) * 2 * 3600_000) { await kvSet(K, JSON.stringify(st), 2 * 86_400); return false; }
   st.n += 1; await kvSet(K, JSON.stringify(st), 2 * 86_400);
   const n = Math.floor(Date.now() / 86_400_000) * 2 + st.n;
-  await tg(`🧘 1 minute pour ton dos (debout depuis ${st.n * 2} h) :\n• ${DOS[n % DOS.length]}\n• ${DOS[(n + 3) % DOS.length]}\n💧 + un verre d'eau.`);
+  const water = await import('./water-nudge.js').then(m => m.waterNudgeOk()).catch(() => false);   // 01/12 : pas 2 rappels d'eau à la même minute
+  await tg(`🧘 1 minute pour ton dos (debout depuis ${st.n * 2} h) :\n• ${DOS[n % DOS.length]}\n• ${DOS[(n + 3) % DOS.length]}${water ? "\n💧 + un verre d'eau." : ''}`);
   return true;
 }
 
