@@ -149,7 +149,7 @@ export function ExerciseSheet({ session, id, onClose, z = 65 }: { session?: Sess
     <AnimatePresence>
       {open && (
         <motion.div key="ex" initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }} transition={{ type: 'spring', damping: 32, stiffness: 320 }}
-          style={{ position: 'fixed', inset: 0, zIndex: z, background: `linear-gradient(180deg, var(--f-bg2), ${F.bg})`, overflowY: 'auto', fontFamily: F.sans, color: F.ink, paddingBottom: 'calc(40px + env(safe-area-inset-bottom))' }}>
+          style={{ position: 'fixed', inset: 0, zIndex: 1000 + z, background: `linear-gradient(180deg, var(--f-bg2), ${F.bg})`, overflowY: 'auto', fontFamily: F.sans, color: F.ink, paddingBottom: 'calc(40px + env(safe-area-inset-bottom))' }}>
           <div style={{ position: 'sticky', top: 0, zIndex: 3, background: 'color-mix(in srgb, var(--f-bg) 90%, transparent)', backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)', padding: 'calc(8px + env(safe-area-inset-top)) 12px 0' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <button onClick={onClose} aria-label="Retour" style={{ width: 40, height: 40, border: 'none', background: 'none', fontSize: 26, cursor: 'pointer', color: F.ink, lineHeight: 1 }}>‹</button>

@@ -1,3 +1,8 @@
+## 01/12/2026 (soir) — FORME : « Voir comment faire », rien au sol, rien à deux (v359)
+- « Voir comment faire » ne s'ouvrait pas dans l'Agenda / la séance : ExerciseSheet en zIndex z (72) sous la Sheet FORME (1000 + z) → 1000 + z.
+- « Tout ce qui est au sol je veux pas » : programme réécrit (Roue abdominale → Pallof press, Crunch inversé → Relevés de jambes sur banc, Gainage planche → Crunch décliné, Crunch poulie à genoux → Machine à abdos), compléments sans exercice au sol, règle sport n°4 (jamais au sol, jamais à deux).
+- « Extension derrière la tête » montrait un étirement au sol avec partenaire (Overhead_Triceps) : KNOWN → Standing_Dumbbell_Triceps_Extension / corde ; bibliothèque sans les 33 exercices « partner » ; cache de correspondance purgé si l'id a disparu.
+
 ## 01/12/2026 (soir) — Abdos + biceps à chaque séance (compléments obligatoires)
 - Demande : « rajoute abdo et biceps à chaque fois que je vais à la salle ». Limite : une séance changée au dernier moment (« pectoraux et abdos ») ou dictée (plan_day) était composée par le code sans ces ajouts.
 - `sport-coach.ts` : `withAddons()` + kv `kouider:sport:addons` ; appliqué au programme (toSession) ET à planCustomDay (séances composées / dictées). Minimum N exercices par groupe, pris dans SES exercices, sans doublon, avant le cardio de fin ; biceps jamais le jour abdos/cardio ; cardio seul = rien.
