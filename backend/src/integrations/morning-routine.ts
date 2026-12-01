@@ -22,7 +22,7 @@ const DAYS_V2_FLAG = 'routine:days:v5';   // v5 : douche « famille » (dim/lun)
 const START_FLAG = 'routine:start:2026-10-19';          // sport à partir du lundi 19/10 : séries recréées après la pause
 const DAY_NAMES = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 const RRULE_DAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
-const ROUTINE_TITLE = /^(🏋️ [^—]+— salle de Wemmel|🚗 Trajet → salle de Wemmel|🚗 Retour maison|🚿 Douche|⏰ Réveil, douche, petit-déj)/u;
+const ROUTINE_TITLE = /^(🍽️ Manger avant le travail|🏋️ [^—]+— salle de Wemmel|🚗 Trajet → salle de Wemmel|🚗 Retour maison|🚿 Douche|⏰ Réveil, douche, petit-déj)/u;
 
 export interface DayPlan {
   kind: 'sport' | 'work' | 'none';
@@ -32,6 +32,26 @@ export interface DayPlan {
   shower?: string;               // début douche (+ petit-déj ensuite)
   eat?: string;                  // petit-déj
   next?: string;                 // ce qui suit, ex. « 09:00 Agence FIK »
+}
+
+/**
+ * 01/12 Kouider : « tout le temps avant d'aller au travail […] de 11h à 11h40 je dois manger » (aucune pause au travail).
+ * Repas = de 1 h avant le début du travail à 20 min avant (trajet maison → Jette) : 12h → 11:00-11:40, 13h → 12:00-12:40.
+ * Pas de créneau si le petit-déj est déjà juste avant le travail (dimanche 09:35 → 10h, jeudi magasin 06:30).
+ */
+export const PRE_WORK_MEAL_TITLE = '🍽️ Manger avant le travail';
+export function preWorkMeal(p?: DayPlan): [string, string] | null {
+  if (!p || p.kind === 'none' && !/travail/i.test(p.next ?? '')) return null;
+  let ws: string | null = null;
+  for (const part of (p.next ?? '').split(',')) {
+    const m = part.match(/(\d{2}:\d{2})\s*(.*)/);
+    if (m && /travail/i.test(m[2]!) && !/cong[ée]/i.test(part)) { ws = m[1]!; break; }
+  }
+  if (!ws) return null;
+  const w = toMin(ws), a = w - 60, b = w - 20;
+  if (p.eat && toMin(p.eat) + 25 > a) return null;
+  const f = (x: number) => `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`;
+  return [f(a), f(b)];
 }
 
 export interface RoutineConfig {
@@ -243,7 +263,8 @@ export async function routineCalledRecently(min: number): Promise<boolean> {
 function planLine(p: DayPlan, addrs: RoutineConfig['addresses']): string {
   if (p.kind === 'sport') {
     const gymCity = /wemmel/i.test(addrs.gym) ? 'Wemmel' : 'la salle';
-    return `📋 Ton matin : ${p.leave} départ → 🏋️ ${p.sport?.[0]}–${p.sport?.[1]} salle (${gymCity}) → 🚿 ${p.shower} douche → 🍳 ${p.eat} petit-déj → ${p.next ?? ''}`.trim();
+    const meal = preWorkMeal(p);
+    return `📋 Ton matin : ${p.leave} départ → 🏋️ ${p.sport?.[0]}–${p.sport?.[1]} salle (${gymCity}) → 🚿 ${p.shower} douche → 🍳 ${p.eat} petit-déj → ${p.next ?? ''}${meal ? ` · 🍽️ ${meal[0]}–${meal[1]} tu manges avant le travail` : ''}`.trim();
   }
   return `📋 Ton matin : 🚿 ${p.shower} douche → 🍳 ${p.eat} petit-déj → 🚗 ${p.leave} départ → ${p.next ?? 'travail'}`;
 }
@@ -372,10 +393,34 @@ export async function ensureRoutineStart(): Promise<void> {
     await kvSet('routine:fix:famille-20h:result', r, 30 * 86_400).catch(() => {});
     console.log(`[routine] temps famille / fin du travail : ${r}`);
   }
+  // 01/12 : « avant le travail je dois manger (11h-11h40) » → séries recréées une fois, + le créneau d'aujourd'hui (la série commence au prochain jour)
+  if ((await kvGetStrict(MEAL_FLAG).catch(() => '1')) !== '1') {
+    await kvSet(MEAL_FLAG, '1', 60 * 86_400).catch(() => {});
+    const r = await syncRoutineCalendar().catch(e => String(e));
+    if (!/^\d+\/\d+ séries/.test(r) || r.startsWith('0/')) await kvSet(MEAL_FLAG, '0', 60 * 86_400).catch(() => {});
+    const today = await addTodayPreWorkMeal().catch(e => String(e));
+    console.log(`[routine] repas avant le travail : ${r} ; aujourd'hui : ${today}`);
+  }
   if ((await kvGetStrict(START_FLAG).catch(() => '1')) === '1') return;
   const r = await syncRoutineCalendar().catch(e => String(e));
   if (/^\d+\/\d+ séries/.test(r) && !r.startsWith('0/')) await kvSet(START_FLAG, '1');
   console.log(`[routine] séries après la pause : ${r}`);
+}
+
+const MEAL_FLAG = 'routine:resync:2026-12-01-repas';
+/** Créneau repas d'aujourd'hui (les séries partent du prochain jour) — seulement s'il n'est pas fini et s'il travaille aujourd'hui. */
+async function addTodayPreWorkMeal(): Promise<string> {
+  const { date, hhmm } = localNow();
+  const c = await getRoutineConfig();
+  const meal = preWorkMeal(await effectiveDay(c, date));
+  if (!meal || hhmm >= meal[1]) return 'rien (pas de travail ou déjà passé)';
+  const evs = await listAgendaRange(new Date(localTs(date, '00:00')).toISOString(), new Date(localTs(date, '23:59')).toISOString(), 60);
+  if (!evs) return 'agenda injoignable';
+  if (evs.some(e => (e.summary ?? '').startsWith(PRE_WORK_MEAL_TITLE))) return 'déjà là';
+  if (!evs.some(e => /travail/i.test(e.summary ?? ''))) return 'pas de travail dans l\'agenda aujourd\'hui';
+  const id = await createAgendaEvent(PRE_WORK_MEAL_TITLE, `${date}T${meal[0]}:00`, `${date}T${meal[1]}:00`,
+    `Aucune pause au travail : tu manges ici, puis départ à ${meal[1]} pour le travail.`, false, c.addresses.home, { timeZone: TZ }).catch(() => null);
+  return id ? `ajouté ${meal[0]}-${meal[1]}` : 'échec';
 }
 
 export async function jobMorningRoutine(): Promise<void> {
@@ -487,7 +532,11 @@ export async function syncRoutineCalendar(cfg?: RoutineConfig): Promise<string> 
         add(`douche-${p.shower}-${p.eat}-${familyMeal ? 'famille' : 'seul'}`, { title: familyMeal ? '🚿 Douche (puis petit-déj en famille)' : '🚿 Douche + 🍳 petit-déj',
           start: p.shower, end: familyMeal ? p.eat : after(p.eat, 25), location: c.addresses.home, desc: `Ensuite : ${p.next ?? ''}` }, d);
       }
-    } else if (p.kind === 'work' && p.wake && p.leave) {
+    }
+    const meal = preWorkMeal(p0);
+    if (meal) add(`repas-${meal[0]}-${meal[1]}`, { title: PRE_WORK_MEAL_TITLE, start: meal[0], end: meal[1], location: c.addresses.home,
+      desc: `Aucune pause au travail : tu manges ici, puis départ à ${meal[1]} pour le travail.` }, d);
+    if (p.kind === 'work' && p.wake && p.leave) {
       add(`work-${p.wake}-${p.leave}`, { title: '⏰ Réveil, douche, petit-déj', start: p.wake, end: p.leave, location: c.addresses.home,
         desc: `Pas de sport aujourd'hui : ${p.next ?? 'travail'}. Départ ${p.leave}.` }, d);
     }
@@ -536,6 +585,8 @@ export async function setOneDay(date: string, plan: DayPlan, noWork: boolean): P
     await mk('🚗 Retour maison', sEnd, homeBy, 'Temps de trajet salle → maison.');
     if (plan.shower && plan.eat) await mk(/famille/i.test(plan.next ?? '') ? '🚿 Douche (puis petit-déj en famille)' : '🚿 Douche + 🍳 petit-déj', plan.shower, /famille/i.test(plan.next ?? '') ? plan.eat : after(plan.eat, 25), `Ensuite : ${plan.next ?? ''}`, c.addresses.home);
   }
+  const meal = noWork ? null : preWorkMeal(plan);
+  if (meal) await mk(PRE_WORK_MEAL_TITLE, meal[0], meal[1], `Aucune pause au travail : tu manges ici, puis départ à ${meal[1]} pour le travail.`, c.addresses.home);
   return { removed, created, ok: true };
 }
 

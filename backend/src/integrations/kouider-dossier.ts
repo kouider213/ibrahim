@@ -150,7 +150,7 @@ export async function weekScheduleText(): Promise<string> {
     const wd = brusselsWeekday(i), from = await dayOffFrom(i), end = await workEndToday(i);
     out.push([wd, `${names[wd]} : ${off.includes(wd) ? (from ? `travaille le matin, libre dès ${from}` : 'CONGÉ, il ne travaille pas') : `travaille (librairie, de 12h${end ? ` à ${end.replace(':', 'h')}` : ''}), libre avant`}`]);
   }
-  return `Sa semaine (il est salarié en Belgique, FIK se fait sur son temps libre) — ${out.sort((a, b) => ((a[0] + 6) % 7) - ((b[0] + 6) % 7)).map(x => x[1]).join(' ; ')}.`;
+  return `Sa semaine (il est salarié en Belgique, FIK se fait sur son temps libre) — ${out.sort((a, b) => ((a[0] + 6) % 7) - ((b[0] + 6) % 7)).map(x => x[1]).join(' ; ')}. Les jours de travail, il MANGE À LA MAISON juste avant de partir (travail à 12h → repas 11h00-11h40, départ 11h40 ; à 13h → 12h00-12h40) : aucune pause au travail, ne mets rien d'autre sur ce créneau.`;
 }
 
 /** Soirée libre MAINTENANT : un jour travaillé (mar/mer/ven/sam) après sa fin de travail (20h). */

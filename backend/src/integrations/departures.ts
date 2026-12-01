@@ -89,6 +89,16 @@ export async function jobDepartureWatch(): Promise<void> {
     if (!e.id || !e.start.dateTime || e.transparency === 'transparent') continue;
     const title = e.summary ?? 'RDV';
     if (night && !/^🧳/u.test(title)) continue;                      // la nuit : seulement l'aéroport (vol à 6h → partir vers 3h)
+    // 01/12 Kouider : repas avant le travail (11h-11h40) → un seul petit message au début du créneau
+    if (title.startsWith('🍽️ Manger avant le travail')) {
+      const st0 = Date.parse(e.start.dateTime), end0 = Date.parse(e.end?.dateTime ?? e.start.dateTime);
+      const k = `meal:${e.id}`;
+      if (!paused && now >= st0 - 2 * 60_000 && now < st0 + 15 * 60_000 && !(await kvGet(k))) {
+        await kvSet(k, '1', 86_400);
+        await queueTelegramMessage(`🍽️ ${hm(st0)} : c'est l'heure de manger avant le travail (pas de pause là-bas). Départ à ${hm(end0)}.`);
+      }
+      continue;
+    }
     if (!e.location?.trim()) { await askAddress(e.id, title, Date.parse(e.start.dateTime), now, !!e.recurringEventId); continue; }
     if (/^(🟢|🏠|🚿|⏰)/u.test(title) || e.location.trim() === cfg.addresses.home) continue;
     // 19/11 Kouider : « je travaille pour FIK de n'importe où, jamais à l'agence » → le créneau Agence FIK n'est jamais un trajet
