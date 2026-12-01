@@ -2016,33 +2016,11 @@ export async function jobMonthlyExcel(_job: Job): Promise<void> {
       return;
     }
 
-    const { exportBookingsToExcel } = await import('../../integrations/excel-export.js');
-    const buffer  = await exportBookingsToExcel(prevYear, prevMonth);
-    const label   = `${String(prevMonth).padStart(2, '0')}_${prevYear}`;
-    const filename = `fik_conciergerie_${label}.xlsx`;
-
-    let downloadUrl: string | undefined;
-    if (process.env.CLOUDINARY_URL || process.env.CLOUDINARY_CLOUD_NAME) {
-      try {
-        const { v2: cloudinary } = await import('cloudinary');
-        const result = await new Promise<{ secure_url: string }>((resolve, reject) => {
-          const uploadStream = cloudinary.uploader.upload_stream(
-            { resource_type: 'raw', public_id: `excel/${filename}`, overwrite: true },
-            (err, res) => (err ? reject(err) : resolve(res as { secure_url: string })),
-          );
-          uploadStream.end(buffer);
-        });
-        downloadUrl = result.secure_url;
-      } catch { /* no Cloudinary — push without URL */ }
-    }
-
-    const monthName = new Date(prevYear, prevMonth - 1).toLocaleDateString('fr-FR', { month: 'long' });
-    const msg = downloadUrl
-      ? `📊 Export Excel ${monthName} ${prevYear} prêt\n🔗 ${downloadUrl}`
-      : `📊 Export Excel ${monthName} ${prevYear} généré (${Math.round(buffer.length / 1024)} KB)`;
-
-    emitProactive(`Export Excel ${monthName} prêt`, 'info', msg, 'kouider');
-
+    // 01/12 : le vrai fichier mis en forme sur Telegram (avant : un lien ou « généré (19 KB) »)
+    const { sendExcelToTelegram } = await import('../../integrations/excel-export.js');
+    const { caption, filename, size } = await sendExcelToTelegram(prevYear, prevMonth);
+    emitProactive(caption.split('\n')[0]!, 'info', caption, 'kouider');
+    const buffer = { length: size };
     console.log(`[job:monthly-excel] ✅ ${filename} (${Math.round(buffer.length / 1024)} KB)`);
   } catch (err) {
     console.error('[job:monthly-excel] ❌', err instanceof Error ? err.message : String(err));
