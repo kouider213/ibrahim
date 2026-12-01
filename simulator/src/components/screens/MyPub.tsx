@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { business } from '../../services/api.ts';
 import { uploadFile } from './MontageEditor.tsx';
 
@@ -20,18 +20,35 @@ export default function MyPub({ say }: { say: (t: string) => void }) {
   const [busy, setBusy] = useState('');
   const [answer, setAnswer] = useState('');
 
-  const send = async (f: File | undefined) => {
-    if (!f) return;
-    if (!f.type.startsWith('video/')) { say('Choisis une vidéo'); return; }
-    setPct(0); setAnswer('');
+  type Planned = Awaited<ReturnType<typeof business.studioPlanned>>;
+  const [plan, setPlan] = useState<Planned | null>(null);
+  const [open, setOpen] = useState('');
+  const [step, setStep] = useState('');
+  const loadPlan = () => business.studioPlanned().then(setPlan).catch(() => {});
+  useEffect(() => { void loadPlan(); }, []);
+
+  // 01/12 : plusieurs vidéos d'un coup → envoyées une par une, chacune programmée 1 par jour au meilleur moment
+  const send = async (list: FileList | null) => {
+    const files = [...(list ?? [])].filter(f => f.type.startsWith('video/'));
+    if (!files.length) { say('Choisis une ou plusieurs vidéos'); return; }
+    setAnswer('');
+    const out: string[] = [];
     try {
-      const url = await uploadFile(f, setPct);
-      setBusy('mine');
-      const r = await business.studioMyPub(url, note);
-      setAnswer(r.text); say('🎬 Pub reçue : les boutons pour la publier arrivent sur Telegram');
+      for (const [i, f] of files.entries()) {
+        setStep(files.length > 1 ? `Pub ${i + 1}/${files.length} · ` : '');
+        setPct(0);
+        const url = await uploadFile(f, setPct);
+        setPct(null); setBusy('mine');
+        const r = await business.studioMyPub(url, note);
+        out.push(r.text.split('\n\n').slice(0, 2).join('\n'));
+        setBusy('');
+      }
+      setAnswer(out.join('\n\n')); say(`🎬 ${files.length > 1 ? `${files.length} pubs programmées` : 'Pub programmée'}`);
+      void loadPlan();
     } catch (e) { say(`❌ ${e instanceof Error ? e.message : 'envoi raté'}`); }
-    finally { setPct(null); setBusy(''); }
+    finally { setPct(null); setBusy(''); setStep(''); }
   };
+  const when = (iso: string) => new Date(iso).toLocaleString('fr-FR', { timeZone: 'Europe/Brussels', weekday: 'long', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
   const act = async (action: 'pub_ideas' | 'pub_mg' | 'pub_skip') => {
     setBusy(action); setAnswer('');
@@ -43,13 +60,33 @@ export default function MyPub({ say }: { say: (t: string) => void }) {
   return (<>
     <div style={card}>
       <div style={title}>📤 Envoie ta pub</div>
-      <div style={sub}>Ta vidéo finie (avec ta musique). Dzaryx écrit la légende, elle remplace sa pub du jour, et il te propose de la publier maintenant ou au meilleur moment. Ensuite il te fait le bilan des vues.</div>
+      <div style={sub}>Une ou plusieurs vidéos finies (avec ta musique). Dzaryx écrit la légende et les publie tout seul sur TikTok, 1 par jour au meilleur moment (écris « maintenant » pour publier tout de suite). Ensuite il te fait le bilan des vues.</div>
       <input value={note} onChange={e => setNote(e.target.value)} placeholder="Un mot sur la pub (facultatif)"
         style={{ width: '100%', boxSizing: 'border-box', padding: '10px 11px', borderRadius: 10, border: `1px solid ${C.border}`, background: 'transparent', color: C.text, fontSize: 14, marginBottom: 8, fontFamily: C.font }} />
       <label style={{ ...btn(C.accent, '#fff'), display: 'block', textAlign: 'center', opacity: pct !== null || busy ? 0.6 : 1 }}>
-        {pct !== null ? `Envoi… ${pct} %` : busy === 'mine' ? 'Dzaryx prépare ta pub…' : '🎬 Choisir ma vidéo'}
-        <input type="file" accept="video/*" style={{ display: 'none' }} disabled={pct !== null || !!busy} onChange={e => void send(e.target.files?.[0])} />
+        {pct !== null ? `${step}Envoi… ${pct} %` : busy === 'mine' ? `${step}Dzaryx prépare ta pub…` : '🎬 Choisir mes vidéos (1 ou plusieurs)'}
+        <input type="file" accept="video/*" multiple style={{ display: 'none' }} disabled={pct !== null || !!busy} onChange={e => void send(e.target.files)} />
       </label>
+    </div>
+
+    <div style={card}>
+      <div style={title}>📅 Mes pubs prévues{plan ? ` (${plan.planned.length})` : ''}</div>
+      {!plan ? <div style={sub}>Chargement…</div> : !plan.planned.length ? <div style={sub}>Aucune pub programmée.</div> : plan.planned.map(p => (
+        <div key={p.id + p.at} style={{ borderTop: `1px solid ${C.border}`, padding: '9px 0' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, cursor: 'pointer' }} onClick={() => setOpen(open === p.id ? '' : p.id)}>
+            <div style={{ fontSize: 14, fontWeight: 600, color: C.text }}>« {p.title} »</div>
+            <div style={{ fontSize: 12, color: p.mode === 'publish' ? C.accent : C.muted, whiteSpace: 'nowrap' }}>{p.mode === 'publish' ? '⏰ programmée' : '❔ à choisir'}</div>
+          </div>
+          <div style={{ fontSize: 12.5, color: C.muted, marginTop: 2 }}>{when(p.at)}</div>
+          {open === p.id && <>
+            {p.url && <video src={p.url} controls playsInline style={{ width: '100%', maxHeight: 360, borderRadius: 10, marginTop: 8, background: '#000' }} />}
+            {p.caption && <div style={{ fontSize: 12.5, whiteSpace: 'pre-wrap', color: C.text, marginTop: 6, lineHeight: 1.45 }}>{p.caption}</div>}
+          </>}
+        </div>))}
+      {!!plan?.posted.length && <>
+        <div style={{ ...sub, marginTop: 10, fontWeight: 600 }}>✅ Publiées ces 7 jours</div>
+        {plan.posted.map(p => <div key={(p.id ?? '') + p.at} style={{ fontSize: 12.5, color: C.muted, padding: '3px 0' }}>{p.title ? `« ${p.title} » · ` : ''}{when(p.at)}</div>)}
+      </>}
     </div>
 
     <div style={card}>

@@ -347,7 +347,15 @@ export async function skipPubToday(): Promise<string> {
 }
 
 /** Vidéo de Kouider (sa musique) → pub prête : légende, remplace la pub de Dzaryx pas encore publiée, boutons publier. */
-export async function importMyPub(url: string, note = '', describe = ''): Promise<string> {
+// 01/12 : il envoie 3 pubs d'un coup (album Telegram / plusieurs fichiers dans l'app) → traitées une par une,
+// sinon les 3 lisaient les mêmes créneaux libres et tombaient le même jour.
+let myPubChain: Promise<unknown> = Promise.resolve();
+export function importMyPub(url: string, note = '', describe = ''): Promise<string> {
+  const run = myPubChain.then(() => importMyPubOne(url, note, describe));
+  myPubChain = run.catch(() => {});
+  return run;
+}
+async function importMyPubOne(url: string, note = '', describe = ''): Promise<string> {
   const { registerJob } = await import('./video-studio.js');
   const pack = await teamPack(`Kouider a fait SA pub TikTok (vidéo avec sa musique) pour FIK Conciergerie.
 ${describe ? `Ce qu'on voit/entend dans la vidéo : ${describe.slice(0, 1500)}\n` : ''}${note ? `Ce qu'il a écrit avec : « ${note} »` : ''}`);
@@ -365,8 +373,15 @@ ${describe ? `Ce qu'on voit/entend dans la vidéo : ${describe.slice(0, 1500)}\n
   const forJob = waited.startsWith('job:') ? waited.slice(4) : '';
   // 30/11 : un jour dans son message (« pour jeudi », « demain », « pour la semaine »…) ou mode « mes pubs de la semaine » → programmée directement
   const DAY_RE = /\b(demain|apr[eè]s[- ]demain|ce soir|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|semaine|programme|pr[eé]vois|planifie)/i;
-  const planned = !forJob && (waited.startsWith('plan:') || DAY_RE.test(note));
-  if (!waited.startsWith('plan:')) await kvSet(AWAIT_KEY, '', 1).catch(() => {});
+  // 01/12 Kouider : « il prépare les autres pour le reste de la semaine au bon moment » → SES pubs sont toujours programmées
+  // toutes seules (1 par jour, meilleur créneau, jour déjà pris = jour suivant) ; plus de boutons à choisir.
+  // « maintenant » dans son mot = publiée tout de suite.
+  void DAY_RE;
+  const nowWanted = /\b(maintenant|tout de suite|direct(ement)?)\b/i.test(note);
+  const planned = !forJob && !nowWanted;
+  // Les vidéos suivantes (album de 3, la légende n'est que sur la 1re) restent prises comme ses pubs pendant 10 min
+  if (!forJob) await kvSet(AWAIT_KEY, waited.startsWith('plan:') ? waited : 'plan:suite', waited.startsWith('plan:') ? 18 * 3600 : 600).catch(() => {});
+  else await kvSet(AWAIT_KEY, '', 1).catch(() => {});
   // Elle prend la place des pubs de Dzaryx pas encore publiées (48 h) : leurs rappels / publications programmées sont retirés.
   const { replacePendingPubs, bestPostSlots, loadLearnedSlots, offerPubChoice } = await import('./tiktok-pub.js');
   const replaced = await replacePendingPubs(job.id, mine.map(m => m.id)).catch(() => [] as string[]);   // ses autres pubs à lui restent
@@ -396,6 +411,11 @@ ${describe ? `Ce qu'on voit/entend dans la vidéo : ${describe.slice(0, 1500)}\n
       `✍️ Légende (équipe TikTok) :\n${caption}`,
       `⏰ Je la publie moi-même sur ton TikTok ${slot.label}, le moment où tes followers sont le plus actifs (1 pub par jour), et je te préviens quand elle est en ligne.`,
       `Tu préfères tout de suite ? Dis « publie-la maintenant ». Tu changes d'avis ? « ne publie pas la pub ».`].join('\n\n');
+  }
+  if (nowWanted) {
+    const { publishPubTool } = await import('./tiktok-pub.js');
+    const r = await publishPubTool({ job_id: job.id }).catch(e => `❌ ${e instanceof Error ? e.message : e}`);
+    return [`🎬 Bien reçu, ta pub « ${title} » part maintenant sur TikTok.`, `✍️ Légende :\n${caption}`, r].filter(Boolean).join('\n\n');
   }
   await offerPubChoice(job, prime).catch(e => console.warn('[pub-mg] choix :', e instanceof Error ? e.message : e));
   if (pack) await queueTelegramMessage(packText(pack, slots), undefined, 'kouider', undefined, true).catch(() => {});

@@ -1186,6 +1186,7 @@ SPORT_CODE_CMD = re.compile(r'sport|s[ée]ance|muscu|salle|tapis|elliptique|prog
 RUSH_CMD = re.compile(r'^\s*(pub|rush)\b|\brush(es)?\b|pour (la |les )?pubs?\b|vid[ée]o (de |pour )?pub', re.I)
 
 # 30/11 : SA pub à lui (sa musique) → Dzaryx la publie au bon moment (« ma pub », « voilà la pub avec ma musique »…)
+MYPUB_GROUPS: dict = {}   # media_group_id → album de ses pubs
 MYPUB_CMD = re.compile(r"\bma (propre )?pub\b|\bmon (montage|clip)\b|voil[aà] (la|ma) (pub|vid[ée]o)|pub (finie|pr[eê]te|termin[ée]e|avec (la |ma )?musique)|"
                        r"avec (ma|la|une) musique|[aà] publier|publie[- ]la|partage[- ]la|remplace|"
                        r"\bpub\b.{0,25}\b(demain|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|semaine)\b", re.I)
@@ -1565,6 +1566,12 @@ async def on_message(_, msg: Message) -> None:
                                 del photo_wait[uid]
                     # 30/11 : SA pub (sa musique) — « ma pub », ou n'importe quelle vidéo quand il a dit « je t'envoie ma pub »
                     mine = bool(caption and MYPUB_CMD.search(caption))
+                    # 01/12 : 3 pubs envoyées ensemble (album) → la légende n'est que sur la 1re ; les autres suivent
+                    gid = getattr(msg, 'media_group_id', None)
+                    if gid and mine:
+                        MYPUB_GROUPS[gid] = time.monotonic()
+                    elif gid and gid in MYPUB_GROUPS:
+                        mine = True
                     if not mine and not msg.video_note and not (caption and (RUSH_CMD.search(caption) or EDL_CMD.search(caption))):
                         try:
                             mine = bool((await api('/api/studio/my-pub/waiting', {}, actor, 15)).get('waiting'))
