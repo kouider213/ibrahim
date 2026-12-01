@@ -87,7 +87,9 @@ export async function jobMorningBriefing(_job: Job): Promise<void> {
     ``,
   ];
 
-  // Météo
+  // Météo — 01/12 : il vit à Bruxelles, le matin il veut SA météo (la veste, la route), Oran reste pour les voitures
+  const home = await homeWeather().catch(() => null);
+  if (home) lines.push(`🧥 *Chez toi :* ${home}`);
   if (weather) {
     lines.push(`🌡 *Météo Oran:* ${weather.temperature}°C — ${weather.condition}`);
     lines.push(``);
@@ -224,11 +226,25 @@ export async function jobMorningBriefing(_job: Job): Promise<void> {
   const ttsLines: string[] = [`${greeting} Kouider !`];
   if (actives.length > 0) ttsLines.push(`${actives.length} voiture${actives.length > 1 ? 's' : ''} en location aujourd'hui.`);
   if (retToday.length > 0) ttsLines.push(`${retToday.length} retour${retToday.length > 1 ? 's' : ''} prévu${retToday.length > 1 ? 's' : ''} aujourd'hui.`);
-  if (weather) ttsLines.push(`Météo Oran : ${weather.temperature} degrés, ${weather.condition}.`);
+  if (home) ttsLines.push(`Chez toi : ${home}.`);
+  else if (weather) ttsLines.push(`Météo Oran : ${weather.temperature} degrés, ${weather.condition}.`);
   if (recap?.short) ttsLines.push(recap.short);
   emitProactive(ttsLines.join(' '), 'morning', stripTgMd(fullMsg), 'kouider', 'bookings');
 
   console.log('[job:morning-briefing] Sent');
+}
+
+/** 01/12 : météo du jour à SON adresse (routine) — min/max + pluie, en mots simples. */
+async function homeWeather(): Promise<string | null> {
+  const { getRoutineConfig } = await import('../../integrations/morning-routine.js');
+  const { geocode } = await import('../../integrations/departures.js');
+  const cfg = await getRoutineConfig(); const h = cfg.addresses?.home ? await geocode(cfg.addresses.home) : null;
+  if (!h) return null;
+  const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${h.lat}&longitude=${h.lng}&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=1`, { signal: AbortSignal.timeout(6000) });
+  const d = ((await r.json()) as { daily?: { temperature_2m_max?: number[]; temperature_2m_min?: number[]; precipitation_probability_max?: number[] } }).daily;
+  const mx = d?.temperature_2m_max?.[0], mn = d?.temperature_2m_min?.[0], rain = d?.precipitation_probability_max?.[0] ?? 0;
+  if (mx == null || mn == null) return null;
+  return `${Math.round(mn)} à ${Math.round(mx)} degrés${rain >= 50 ? `, pluie probable (${rain} %) : prends un parapluie` : rain >= 25 ? ', un peu de pluie possible' : ''}${mx <= 5 ? ', couvre-toi bien' : ''}`;
 }
 
 function getDailyTip(dayOfWeek: number, activeCount: number, upcomingCount: number): string {
@@ -314,6 +330,12 @@ export async function jobIdleVehicleAlert(_job: Job): Promise<void> {
     return;
   }
 
+  // 01/12 : la même alerte « 16 véhicules » tombait CHAQUE matin → une fois par semaine, sauf si la liste change
+  const sig = idleCars.map(c => c.name).sort().join('|');
+  const prev = await kv.get('job:idle-vehicle:last').catch(() => null);
+  try { const p = prev ? JSON.parse(prev) as { sig: string; d: string } : null;
+    if (p && p.sig === sig && (Date.parse(today) - Date.parse(p.d)) < 7 * 86400_000) { console.log('[job:idle-vehicle] même liste, déjà dit cette semaine'); return; } } catch { /* ancien format */ }
+  await kv.set('job:idle-vehicle:last', JSON.stringify({ sig, d: today }), 'EX', 86400 * 30);
   const list = idleCars.map(c => `  • ${c.name}`).join('\n');
   emitProactive(
     `${idleCars.length} véhicule(s) sans réservation depuis 7 jours.`,
@@ -2021,6 +2043,8 @@ export async function jobMonthlyExcel(_job: Job): Promise<void> {
     console.log(`[job:monthly-excel] ✅ ${filename} (${Math.round(buffer.length / 1024)} KB)`);
   } catch (err) {
     console.error('[job:monthly-excel] ❌', err instanceof Error ? err.message : String(err));
+    // 01/12 : le verrou restait posé après un échec → plus aucun essai du mois. On le libère pour le prochain passage.
+    try { const n = new Date(); const pm = n.getMonth() === 0 ? 12 : n.getMonth(); const py = n.getMonth() === 0 ? n.getFullYear() - 1 : n.getFullYear(); await kv.del(`job:monthly-excel:sent:${py}-${pm}`); } catch { /* ignore */ }
   }
 }
 

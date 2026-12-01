@@ -71,7 +71,8 @@ export function asksForAction(userMessage: string): boolean {
 }
 
 export const PHANTOM_REFUSAL =
-  "⚠️ Je n'ai pas exécuté cette action. Aucun outil réel n'a été appelé — je ne peux pas confirmer avoir effectué quoi que ce soit.";
+    // 01/12 Kouider « côté humain » : l'ancien texte robot (« Aucun outil réel n'a été appelé ») → honnête mais humain, et dit quoi faire
+  "Oups, je n'ai pas réussi à le faire cette fois : rien n'a été enregistré de mon côté. Redis-le-moi en une phrase (ou renvoie la photo) et je m'en occupe tout de suite.";
 
 /**
  * Protection bloquante anti-phantom : si la réponse contient une affirmation

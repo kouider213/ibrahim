@@ -144,9 +144,9 @@ const GUARD_I18N: Record<string, Partial<Record<GuardLang, string>>> = {
     en:     '⚠️ I can\'t confirm a payment status without checking the data. Verifying with get_payment_status.',
   },
   phantom_action: {
-    darija: '⚠️ ما درتش هاد الحاجة. حتى أداة حقيقية ما تلانسات — ما نجمش نأكد بللي درت شي حاجة.',
-    es:     '⚠️ No ejecuté esa acción. No se llamó ninguna herramienta real — no puedo confirmar haber hecho nada.',
-    en:     '⚠️ I didn\'t perform that action. No real tool was called — I can\'t confirm I did anything.',
+    darija: 'سمحلي، ما قدرتش ندير هاد الحاجة هاد المرة : ما تسجل والو عندي. عاودهالي بجملة وحدة ونديرها دركا.',
+    es:     'Perdona, esta vez no lo he conseguido: no se ha guardado nada por mi parte. Repítemelo en una frase y me encargo ahora mismo.',
+    en:     'Sorry, I didn\'t manage to do it this time: nothing was saved on my side. Tell me again in one sentence and I\'ll handle it right away.',
   },
   fast_path: {
     darija: '⚠️ ما عنديش الداتا فالوقت الحقيقي لهاد السؤال. قولهالي نيشان ونشوف القاعدة باش نجاوبك بالصح.',

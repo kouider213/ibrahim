@@ -1,3 +1,10 @@
+## 01/12/2026 — Revue « humain + pro » des messages du jour
+- Export Excel du mois (1er à 9h30) planté : « 2026-11-31 » refusé par Supabase → vrai dernier jour du mois ; le verrou est libéré en cas d'échec (avant : plus aucun essai du mois). Excel de novembre envoyé à la main sur Telegram.
+- Brief du matin : météo de CHEZ LUI (min/max, pluie → parapluie, froid → couvre-toi) ; Oran reste pour les voitures.
+- BI du matin le 1er/2 du mois : plus de « 0 € ce mois » → chiffres du mois qui vient de finir.
+- Alerte « N véhicules sans réservation » : une fois par semaine si la liste ne change pas (tombait chaque matin).
+- Refus anti-fantôme humain : « Oups, je n'ai pas réussi… redis-le-moi » au lieu de « Aucun outil réel n'a été appelé » (FR/darija/es/en).
+
 ## 01/12/2026 — Mon argent : « ➕ Ajout compte »
 - Kouider : « je dois pouvoir rajouter l'argent que je vais rajouter sur le compte en banque ». Nouveau bouton ➕ Ajout compte (Mon argent) : montant + origine (Salaire / Virement / Remboursement / Location FIK / libre) → le compte monte, le cash ne bouge pas. /api/mon-argent/transfert kind=entree, historique perso:compte_log. « 🏦 Dépôt » reste le cash → compte.
 
