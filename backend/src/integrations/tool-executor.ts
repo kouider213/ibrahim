@@ -126,7 +126,6 @@ import { saveProcedureTool, listProceduresTool, deleteProcedureTool } from './pr
 import { browserTaskTool, browserReplyTool, browserStatusTool } from './browser-relay.js';
 import { airAlgerieSearchTool, airAlgerieWatchTool } from './air-algerie.js';
 import { generateRentalContract } from './generate-contract.js';
-import { exportBookingsToExcel } from './excel-export.js';
 // schedulerQueue removed — schedule_reminder now uses worker-only delivery (no BullMQ)
 import { redis } from '../queue/queue.js';
 import { recordToolExecution } from '../orchestrator/action-engine.js';
@@ -3295,38 +3294,11 @@ async function generateContractTool(input: Record<string, unknown>, _sessionId?:
 }
 
 async function exportExcelTool(input: Record<string, unknown>, _sessionId?: string): Promise<string> {
-  const year  = input['year']  ? Number(input['year'])  : undefined;
+  const year  = input['year']  ? Number(input['year'])  : new Date().getFullYear();
   const month = input['month'] ? Number(input['month']) : undefined;
-  const buffer = await exportBookingsToExcel(year, month);
-
-  const y     = year  ?? new Date().getFullYear();
-  const label = month ? `${String(month).padStart(2, '0')}_${y}` : String(y);
-  const filename = `Fik_Conciergerie_${label}.xlsx`;
-
-  // Upload sur Cloudinary pour URL téléchargeable
-  let downloadUrl = '';
-  try {
-    const { v2: cloudinary } = await import('cloudinary');
-    const result = await new Promise<{ secure_url: string }>((resolve, reject) => {
-      const uploadStream = cloudinary.uploader.upload_stream(
-        { resource_type: 'raw', public_id: `excel/${filename}`, overwrite: true },
-        (err, res) => err ? reject(err) : resolve(res as { secure_url: string }),
-      );
-      uploadStream.end(buffer);
-    });
-    downloadUrl = result.secure_url;
-  } catch {
-    // Pas de Cloudinary — retourner texte seul
-  }
-
-  // Notifier via app (Socket.IO + Expo Push)
-  const { emitProactive } = await import('../notifications/mobile-push.js');
-  const msg = downloadUrl
-    ? `🛰 📊 Export Excel ${label} prêt\n🔗\n${downloadUrl}`
-    : `📊 Export Excel ${label} généré (${Math.round(buffer.length / 1024)} KB)`;
-  emitProactive(`Export Excel ${label} prêt`, 'info', msg);
-
-  return `✅ Export Excel ${label} généré ! 📊${downloadUrl ? `\n🔗\n${downloadUrl}` : ''}`;
+  // 01/12 : rapport mis en forme (Synthèse, Locations, Par voiture), envoyé comme FICHIER sur Telegram
+  const { caption } = await (await import('./excel-export.js')).sendExcelToTelegram(year, month);
+  return `✅ Fichier Excel envoyé sur Telegram (il arrive dans quelques secondes).\n\n${caption}`;
 }
 
 async function getFleetStatus(): Promise<string> {

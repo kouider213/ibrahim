@@ -1,3 +1,7 @@
+## 01/12/2026 — Excel du mois refait « pro »
+- Kouider : « le dernier Excel n'est pas pro du tout ». excel-export.ts réécrit avec exceljs : 3 onglets mis en forme (Synthèse avec comparaison au mois précédent + occupation + prix moyen, Locations avec dates FR / € / statuts en français / totaux / filtres, Par voiture). Chiffres = getFinancialReport (mêmes que l'app et le bilan : prorata, bénéfice réel, sans les refusées — avant les REJECTED étaient comptées).
+- Envoyé comme FICHIER sur Telegram (sendExcelToTelegram) par le job du 1er et l'outil export_excel ; avant : un lien Cloudinary ou « généré (19 KB) ».
+
 ## 01/12/2026 — Vocal du matin : « message TikTok » faux
 - Compte TikTok « منتوجات رينا » (message du 01/09) renommé « Sherine💍 » → son vieux message remonté le 29/11 comme NOUVELLE demande (répondue, relancée ce matin, citée dans le vocal voiture). onTtNew ignore un DM dont le texte = celui d'une autre demande > 3 j. Sherine passée « sans suite ».
 - carBrief (vocal CarPlay du matin) : l'exemple TikTok ne vient que des messages SANS réponse ; les « contacté » = « on attend le client ».
