@@ -12,6 +12,7 @@
  *  - HUMEUR EN DIRECT : ses derniers messages (mots, rythme, heure) → stressé/crevé → il propose de prendre le relais.
  *  - ÉNERGIE PRÉVUE : ses heures fortes / faibles (sommeil, montre, activité, humeur) → les choses dures au bon moment.
  */
+import { getLocation } from './location.js';
 import { kvJson, kvPut, tg, ai, uid } from './ai-util.js';
 import { jsonOf } from './media-util.js';
 import { localNow, lastKouiderActivity, getRoutineConfig } from './morning-routine.js';
@@ -423,6 +424,23 @@ export async function snapshot(): Promise<Record<string, unknown>> {
     const day = diff === 0 ? "aujourd'hui" : diff === -1 ? 'hier' : diff === 1 ? 'demain' : `${diff < 0 ? 'il y a' : 'dans'} ${Math.abs(diff)} jours (${d.date.slice(8)}/${d.date.slice(5, 7)})`;
     return iso.length > 10 && iso.slice(11, 16) !== '00:00' ? `${day} ${d.hhmm}` : day;
   };
+  // 01/12 : « RDV ONE 09:30, prévois de partir d'ici ~20 min » puis appel « pars maintenant » à 09:12 → 3-4 min de route en vrai.
+  // La Conscience reçoit le VRAI trajet (Google, depuis le GPS frais sinon la maison) ; sans lui, elle ne donne pas d'heure de départ.
+  const roads = new Map<string, string>();
+  try {
+    const dep = await import('./departures.js');
+    const cfgR = await import('./morning-routine.js').then(m => m.getRoutineConfig());
+    const loc = await getLocation('kouider').catch(() => null);
+    const fresh = loc && Date.now() - Date.parse(loc.updated_at) < 20 * 60_000 ? { lat: loc.lat, lng: loc.lng } : null;
+    const origin = fresh ?? await dep.geocode(cfgR.addresses.home);
+    for (const e of ((agenda ?? []) as Array<{ location?: string; start?: { dateTime?: string } }>)) {
+      if (!origin || !e.location || roads.has(e.location) || oran || /oran|alg[ée]rie|\bdz\b/i.test(e.location)) continue;
+      if (!e.start?.dateTime || Date.parse(e.start.dateTime) < Date.now()) continue;
+      const d = await dep.geocode(e.location).catch(() => null);
+      const t = d ? await dep.drive(origin, d).catch(() => null) : null;
+      if (t) roads.set(e.location, ` (trajet réel en voiture ${fresh ? "d'où il est" : 'depuis la maison'} : ${t.min} min, ${t.km} km)`);
+    }
+  } catch { /* sans trajet réel → pas d'heure de départ */ }
   return {
     date_du_jour: date, heure: localNow().hhmm, jour: ['dim', 'lun', 'mar', 'mer', 'jeu', 'ven', 'sam'][localNow().weekday],
     lieu: where ? `${where.where} depuis ${Math.round((Date.now() - where.since) / 60_000)} min` : 'inconnu', vitesse_kmh: Math.round(gps.last?.kmh ?? 0),
@@ -435,7 +453,7 @@ export async function snapshot(): Promise<Record<string, unknown>> {
       .filter(e => !/travail|boulot|\btaf\b|shift|poste/i.test(e.summary ?? '') && !/agence fik|business alg/i.test(e.summary ?? ''))
       // 28/11 : « 🎯 Objectif perso — étape 6/9 » = son programme privé (titre neutre) → la Conscience proposait « préparer le TikTok » pour cette étape
       .filter(e => !/objectif perso|appel perso/i.test(e.summary ?? ''))
-      .map(e => `${e.start?.dateTime?.slice(11, 16) ?? ''} ${e.summary ?? ''}${e.location ? ` @${e.location}${!oran && /oran|alg[ée]rie|\bdz\b/i.test(e.location) ? ' (en Algérie, il est en Belgique : à distance, AUCUN trajet ni départ)' : ''}` : ''}${e.start?.dateTime && Date.parse(e.start.dateTime) < Date.now() ? ' (déjà commencé)' : ''}`),
+      .map(e => `${e.start?.dateTime?.slice(11, 16) ?? ''} ${e.summary ?? ''}${e.location ? ` @${e.location}${!oran && /oran|alg[ée]rie|\bdz\b/i.test(e.location) ? ' (en Algérie, il est en Belgique : à distance, AUCUN trajet ni départ)' : ''}` : ''}${e.start?.dateTime && Date.parse(e.start.dateTime) < Date.now() ? ' (déjà commencé)' : ''}${e.location ? roads.get(e.location) ?? '' : ''}`),
     locations_aujourdhui_demain: (books as Array<Record<string, unknown>>).filter(b => !/REJECT|CANCEL/i.test(String(b['status']))).map(b => {
       const st = String(b['start_date']), en = String(b['end_date']);
       // 26/11 : location rendue à 08:00 (COMPLETED) → « revient AUJOURD'HUI » répété à 13h20, 19h20, 22h50 + un WhatsApp d'un autre numéro collé dessus
@@ -494,6 +512,7 @@ export async function jobConscience(): Promise<string> {
     + `Goûts appris (type de conseil → score, négatif = il ignore, positif = il apprécie) : ${JSON.stringify(scores)}\n`
     + `Déjà ${todayN}/${MAX_PER_DAY} conseils aujourd'hui.${night ? ' C\'est la NUIT : seulement urgence 3.' : ''}${familyQuiet ? ' Temps en famille du soir : seulement urgence 3.' : ''}\n\n`
     + `Cherche UNE chose qui vaut VRAIMENT la peine d'être dite maintenant, en CROISANT les infos (ex. client qui atterrit + Houari loin ; rendez-vous dans 40 min + 35 min de route ; promesse due aujourd'hui ; décision qui attend depuis longtemps ; santé mauvaise + grosse journée ; il roule vers un lieu alors qu'un truc l'attend ailleurs). `
+    + `TRAJETS : n'invente JAMAIS une durée de route ni une heure de départ. Utilise seulement le « trajet réel » écrit dans agenda_4h ; s'il n'y en a pas, ne dis pas quand partir. Un trajet de moins de 10 min ne mérite pas de message avant 15 min du RDV, et jamais d'appel. Les départs avec trafic ont déjà leur propre alerte : un RDV = au plus UN message de ta part.\n`
     + `Sa position (lieu) est la vérité : « work » = il est à son poste de travail, c'est normal, jamais un retard ; ne lui annonce pas un RDV ailleurs pendant qu'il y est sauf s'il est noté hors travail. `
     + `Les dates sont déjà écrites en relatif (aujourd'hui / hier / demain) : ne dis JAMAIS qu'une chose se passe aujourd'hui si elle est notée « hier ». Une location « EN COURS » est déjà partie : ne parle pas de son départ. Un message WhatsApp reçu hier n'est pas « nouveau ». Une location « TERMINÉE » : n'en parle plus. Ne relie JAMAIS un WhatsApp à un client si le nom ou le numéro ne correspond pas exactement (un +213 inconnu n'est pas un client en cours). `
     + `Tu ne réponds JAMAIS à une question ou demande de kouider_a_dit_2h : il a déjà eu sa réponse, tu n'es pas la conversation. `
