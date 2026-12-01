@@ -160,6 +160,7 @@ export async function inboxList(): Promise<{ items: InboxItem[]; stats: DayStats
       if (l.status && !/^(new|nouveau)$/i.test(String(l.status))) continue;
       const id = `lead:${l.id}`;
       if (hidden(id, l.created_at)) continue;
+      if ((await import('./relance-clients.js')).isFakePhone(l.client_phone)) continue;   // 01/12 faux client de test
       const nums = (await import('./relance-clients.js')).waPhone(l.client_phone);
       const txt = [l.criteria || l.category, l.budget_max ? `budget ${l.budget_max} ${l.currency || ''}` : ''].filter(Boolean).join(' · ');
       const f = await flagsFor(l.client_name ?? '', txt, l.created_at);
