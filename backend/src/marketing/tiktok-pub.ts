@@ -917,6 +917,40 @@ export async function pubSlots(): Promise<PubSlot[]> {
 async function savePubSlots(l: PubSlot[]): Promise<void> {
   const { kvSet } = await import('../integrations/app-store.js');
   await kvSet(SLOTS_KEY, JSON.stringify(l.slice(-20)), 7 * 86_400);
+  await syncPubAgenda(l).catch(e => console.warn('[pub] agenda :', e instanceof Error ? e.message : e));
+}
+
+/**
+ * 01/12 Kouider : « il doit les rajouter dans l'agenda aussi ». Chaque pub PROGRAMMÉE (mode publish, à venir) = un créneau
+ * « 🎬 Pub TikTok — titre » de 15 min dans l'agenda FIK (libre : pas de trajet, ne bloque rien). Déplacée → créneau déplacé ;
+ * annulée → retiré ; publiée → le créneau passé reste (historique).
+ */
+const PUB_AGENDA_KEY = 'pub:agenda';
+export async function syncPubAgenda(l?: PubSlot[]): Promise<string> {
+  const { kvGet, kvSet } = await import('../integrations/app-store.js');
+  const { createAgendaEvent, deleteAgendaEvent } = await import('../integrations/google-calendar.js');
+  const slots = (l ?? await pubSlots()).filter(x => x.mode === 'publish' && Date.parse(x.at) > Date.now());
+  let map: Record<string, { at: string; eventId: string }> = {};
+  try { map = JSON.parse((await kvGet(PUB_AGENDA_KEY)) ?? '{}'); } catch { /* vide */ }
+  const out: Record<string, { at: string; eventId: string }> = {};
+  let added = 0, removed = 0;
+  for (const [jobId, e] of Object.entries(map)) {
+    const keep = slots.find(x => x.jobId === jobId && x.at === e.at);
+    if (keep) { out[jobId] = e; continue; }
+    if (Date.parse(e.at) > Date.now() && await deleteAgendaEvent(e.eventId).catch(() => false)) removed++;   // annulée / déplacée
+  }
+  const loc = (ms: number) => new Date(ms).toLocaleString('sv-SE', { timeZone: 'Europe/Brussels' }).replace(' ', 'T');
+  for (const x of slots) {
+    if (out[x.jobId]) continue;
+    const t = Date.parse(x.at);
+    const hh = new Date(t).toLocaleTimeString('fr-FR', { timeZone: 'Europe/Brussels', hour: '2-digit', minute: '2-digit' });
+    const id = await createAgendaEvent(`🎬 Pub TikTok — ${x.title}`, loc(t), loc(t + 15 * 60_000),
+      `Dzaryx publie cette pub tout seul sur TikTok à ${hh}. Rien à faire.\nChanger : « mets-la vendredi », « publie-la maintenant » ou « ne publie pas la pub ».\nVoir : app › MONTAGE › Ma pub.`,
+      false, undefined, { transparent: true, timeZone: 'Europe/Brussels' }).catch(() => null);
+    if (id) { out[x.jobId] = { at: x.at, eventId: id }; added++; }
+  }
+  await kvSet(PUB_AGENDA_KEY, JSON.stringify(out), 30 * 86_400);
+  return `${added} ajoutée(s), ${removed} retirée(s), ${Object.keys(out).length} dans l'agenda`;
 }
 
 /** Pub prête → choix sur Telegram + rappel au meilleur créneau (remplacé par la publication s'il choisit « plus tard »). */
@@ -1053,6 +1087,9 @@ async function publishNow(job: StudioJob): Promise<string> {
 
 /** Job toutes les 10 min : publication programmée arrivée → publier ; simple rappel → le prévenir s'il n'a ni publié ni refusé. */
 export async function jobPubSlots(): Promise<void> {
+  // 01/12 : pubs déjà programmées avant l'ajout à l'agenda (ex. 20h30 ce soir) → mises dans l'agenda au 1er passage
+  const { kvGet } = await import('../integrations/app-store.js');
+  if (!(await kvGet(PUB_AGENDA_KEY).catch(() => 'x'))) console.log(`[pub] agenda : ${await syncPubAgenda().catch(e => String(e))}`);
   const all = await pubSlots();
   const due = all.filter(s => Date.parse(s.at) <= Date.now());
   if (!due.length) return;
