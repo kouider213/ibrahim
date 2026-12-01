@@ -5,6 +5,9 @@
 - 29/11 Siri « combien de jours avant mon prochain changement de palier ? » → « mercredi 4 décembre » inventé sans outil (2 min après « mardi 1er » juste). Route du code liberteNext (fr-commands) : prochaine baisse, jour zéro, autorisé du jour depuis libOverview.
 - Banc : phase1 197/197 ; phase1b 23/25 (modif-prolonge / modif-prix-total KO aussi sans ces changements, test à revoir).
 
+## 2026-12-01 — Repas avant le travail
+- Kouider : « avant d'aller au travail je dois manger (11h-11h40) ». Créneau « 🍽️ Manger avant le travail » = 1 h → 20 min avant le début du travail (mar/ven/sam 11:00-11:40, mer 12:00-12:40 ; pas dim/jeu, petit-déj déjà collé au travail). Séries agenda + créneau du jour, plan du matin, semaine type des textes IA, petit message Telegram au début du créneau.
+
 ## 30/11/2026 (13) — Messages du soir après une séance annulée + lettres coréennes
 - 21h15 : séance de demain annulée (RDV ONE) mais « sac de sport + réveil 05h00 », « Demain HAUT B séance allégée », et « Avant de dormir : couché 20:45 (envoyé à 21h15), demain ABS + CARDIO ».
   - quotidien.sportTomorrow : ne reconnaissait pas « Pas de sport ce jour-là » → vérifie isSportSkipped(demain) (sac, charges).
