@@ -861,6 +861,24 @@ export function dateDiffText(raw: string, today = localNow().date): string | nul
   const head = months ? `${pl(months, 'mois', 'mois')}${rest ? ` et ${pl(rest, 'jour')}` : ''}` : pl(rest, 'jour');
   return `📅 Du ${full(a)} au ${full(b)}${b === today ? " (aujourd'hui)" : ''} : ${head}${ym}.\nSoit ${total.toLocaleString('fr-FR')} jours ≈ ${pl(Math.floor(total / 7), 'semaine')}${total % 7 ? ` et ${pl(total % 7, 'jour')}` : ''}.`;
 }
+/** 01/12 (29/11 Siri : « combien de jours avant mon prochain changement de palier ? » → « mercredi 4 décembre » inventé sans outil,
+ *  2 min après « prochaine baisse mardi 1er » par l'outil) → date réelle du plan Liberté, calculée par le code. */
+async function liberteNext(raw: string): Promise<Direct | null> {
+  let own = raw, prev = ''; while (own !== prev) { prev = own; own = own.replace(/\[[^\[\]]*\]/g, ' '); }
+  const t = strip(own);
+  if (t.length > 160 || !/\b(palier|prochaine baisse|baisse|jour zero|zero)\b/.test(t) || !/\b(quand|combien|date|prochain|prochaine|c'est quand|dans)\b/.test(t)) return null;
+  if (/\b(prix|tarif|loyer|voiture|location|client|kg|poids|calorie|kcal|stock|vente|euro|€)\b/.test(t)) return null;
+  const { libOverview } = await import('./liberte.js');
+  const o = await libOverview().catch(() => null);
+  if (!o?.state || o.state.finishedAt) return null;
+  const today = localNow().date;
+  const days = (d: string) => Math.round((Date.parse(d) - Date.parse(today)) / 86_400_000);
+  const half = (n: number) => `${n} demi${n > 1 ? 's' : ''}`;
+  if (!o.nextDrop) return { text: `🕊️ Tu es déjà au palier zéro depuis le ${frDate(o.zero)}.`, direct: true };
+  const n = days(o.nextDrop.from), z = days(o.zero);
+  const when = n <= 0 ? "aujourd'hui" : n === 1 ? 'demain' : `dans ${n} jours`;
+  return { text: `🕊️ Prochaine baisse ${when}, le ${frDate(o.nextDrop.from)} : tu passes à ${half(o.nextDrop.max)} par jour. Jour zéro le ${frDate(o.zero)} (dans ${z} jours). Aujourd'hui : max ${half(o.allowed)}, déjà ${half(o.taken)}.`, direct: true };
+}
 async function dateDiff(raw: string): Promise<Direct | null> {
   const text = dateDiffText(raw);
   return text ? { text, direct: true } : null;
@@ -872,7 +890,7 @@ export async function frCommand(raw: string, sessionId = 'telegram_kouider'): Pr
   if (!msg) return null;
   // 13/11 : « mauvaise semaine, adapte la semaine prochaine » → coach de semaine dans l'orchestrateur (action + conseils), pas une commande courte
   if ((await import('./coach-week.js')).isWeekTalk(msg)) return null;
-  for (const f of [dateDiff, sharePub, pubTiktok, craving, noSales, carKm, formeBilan, formeProgram, workBack, sportMoveDay, sportSkip, water, rentalCount, rentalTotal, mindWeek, privacy, reminder, rdv, agendaAnything, present, dnd, dispoAt, sleep, couple, weather, islamicDates, flight, salary, financePlans, fikRevenue, siteVisits, bodyEta, skipJudge, toolIntent, businessAdvice]) {
+  for (const f of [dateDiff, liberteNext, sharePub, pubTiktok, craving, noSales, carKm, formeBilan, formeProgram, workBack, sportMoveDay, sportSkip, water, rentalCount, rentalTotal, mindWeek, privacy, reminder, rdv, agendaAnything, present, dnd, dispoAt, sleep, couple, weather, islamicDates, flight, salary, financePlans, fikRevenue, siteVisits, bodyEta, skipJudge, toolIntent, businessAdvice]) {
     const r = await f(msg).catch(e => ({ text: `❌ ${e instanceof Error ? e.message : e}`, direct: true }));
     if (r) return r;
   }

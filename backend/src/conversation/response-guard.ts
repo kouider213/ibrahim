@@ -59,6 +59,17 @@ const PHANTOM_ACTION_PATTERNS: RegExp[] = [
   /\b(site\s+mis\s+[aà]\s+jour|r[eé]servation\s+cr[eé][eé]e?|paiement\s+enregistr[eé]|agenda\s+mis\s+[aà]\s+jour|envoy[eé]e?\s+sur\s+telegram|fichier\s+modifi[eé]|code\s+corrig[eé]|bug\s+corrig[eé]|d[eé]ploy[eé]\s+sur\s+railway|vid[eé]o\s+cr[eé][eé]e?|image\s+g[eé]n[eé]r[eé]e?|rappel\s+programm[eé])\b/im,
 ];
 
+/** SES mots (voix d'une vidéo/vocal si présente, sinon le texte sans les blocs [ … ] du système) demandent-ils une action ? */
+export function asksForAction(userMessage: string): boolean {
+  const voice = userMessage.match(/Voix dans la vid[ée]o\s*:\s*«([^»]*)»/i)?.[1];
+  let own = voice ?? userMessage;
+  if (!voice) {
+    let prev = ''; while (own !== prev) { prev = own; own = own.replace(/\[[^\[\]]*\]/g, ' '); }
+    own = own.replace(/Ce qu.il dit dans la vid[ée]o = SA DEMANDE[^\n]*/i, ' ');
+  }
+  return /\b(envoie|envoy|r[ée]ponds?|r[ée]pondre|transf[èe]re|archive|supprime|efface|marque|annule|ajoute|cr[ée]e|modifie|change|d[ée]place|note|enregistre|mets|programme|publie|relance|[ée]cris|dis[- ]lui|rappelle)/i.test(own);
+}
+
 export const PHANTOM_REFUSAL =
   "⚠️ Je n'ai pas exécuté cette action. Aucun outil réel n'a été appelé — je ne peux pas confirmer avoir effectué quoi que ce soit.";
 
@@ -99,6 +110,12 @@ export function phantomGuard(
     || ACTION_TOOLS.has(t.name)
     || /^\s*(✅|📄|🗑️|⏳ Dossier)/.test(t.result ?? '')));
   if (hasSuccessfulWriteTool) return text;
+
+  // 01/12 (30/11 18h22, vidéo « c'est qui celui-là qui veut collaborer ? ») : list_emails + read_email puis
+  // « c'est un mail de démarchage que nous avons envoyé… » = il DÉCRIT un mail lu, il ne prétend pas agir → réponse bloquée 2×.
+  // Seulement des lectures de mails + aucune demande d'action dans SES mots → on laisse passer.
+  const MAIL_READS = /^(list_emails|read_email|read_email_thread|read_email_attachment|search_emails)$/;
+  if (toolsExecuted.length > 0 && toolsExecuted.every(t => MAIL_READS.test(t.name)) && !asksForAction(userMessage)) return text;
 
   // ⛔ PHANTOM DÉTECTÉ
   const toolNames = toolsExecuted.map(t => t.name).join(', ') || 'aucun';

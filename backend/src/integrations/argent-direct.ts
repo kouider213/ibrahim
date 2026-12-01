@@ -27,7 +27,7 @@ export type MoneyCommand = {
   cash?: number;
   cashDelta?: number;   // 03/11 : mouvement de caisse sans total (« j'ai pris 200 du cash ») → appliqué au cash enregistré
   cashCalc?: string;    // le calcul fait, montré à Kouider (« 2 200 € + 400 € récupérés »)
-  ask?: { kind: 'total' | 'cash' | 'gains' | 'best' | 'recap'; from?: string; to?: string; title?: string };
+  ask?: { kind: 'total' | 'cash' | 'gains' | 'best' | 'recap' | 'stockvalue'; from?: string; to?: string; title?: string };
   /** Argent sorti de la caisse avec un motif : « -900 pour une commande », « j'ai pris 60 pour les courses » */
   out?: { amount: number; kind: 'achat' | 'depense'; cat: string; date: string; left?: number };
   /** 11/11 : « aucun / rien gagné aujourd'hui, pas eu le temps » → journée à 0 € (05/11 : « ⚠️ Je n'ai pas exécuté cette action ») */
@@ -171,6 +171,8 @@ export function parseMoneyCommand(raw: string): MoneyCommand | null {
     const dq = dayOf(msg, today);
     if (dq) return { ask: { kind: 'gains', from: dq, to: dq, title: dq === today ? "aujourd'hui" : dq === addDays(today, -1) ? 'hier' : label(dq) } };
   }
+  // 01/12 (29/11 « si je revends tout mon stock de snus je gagne combien ? » → répondu « tes gains notés ») : valeur du stock
+  if (msg.length <= 200 && /stock/i.test(msg) && /revend|vend|gagn|rapport|vaut|valeur|b[ée]n[ée]f|combien/i.test(msg) && !/commande|arrivage|il me reste \d|j'ai (?:compt|re[çc]u)/i.test(msg)) return { ask: { kind: 'stockvalue' } };
   const cashOut = msg ? parseCashOut(msg, today) : null;
   if (cashOut) return { out: cashOut };
   // 08/11 « fais-moi le récap de mon argent depuis le début », « bilan de mon cash du mois »
@@ -274,6 +276,20 @@ export function parseMoneyCommand(raw: string): MoneyCommand | null {
 // ── Lectures ──
 const journal = () => kvJson<Entry[]>(J, []);
 
+/** 01/12 : « si je revends tout mon stock je gagne combien » → pièces en stock × prix de vente, moins le vrai coût d'achat. */
+export async function stockValueText(): Promise<string> {
+  const so = await (await import('./stock-produits.js')).stockOverview().catch(() => null);
+  const rows = (so?.products ?? []).filter(p => (p.stock ?? 0) > 0);
+  if (!so?.counted || !rows.length) return '📦 Ton stock n\'est pas compté. Ouvre MON ARGENT › Stock › « Compter mon stock », puis redemande-moi.';
+  const n = rows.reduce((s, p) => s + p.stock!, 0), cost = rows.reduce((s, p) => s + p.stock! * p.realCost, 0);
+  const at6 = n * 6, at5 = n * 5;
+  return [`📦 SI TU REVENDS TOUT TON STOCK (${n} pièces, compté le ${dm(so.counted)})`,
+    ...rows.sort((a, b) => b.stock! - a.stock!).map(p => `• ${p.label} : ${p.stock}`),
+    `💶 À 6 € la pièce : ${eur(at6)} encaissés → bénéfice ≈ ${eur(at6 - cost)}`,
+    `💶 Tout en lots à 5 € : ${eur(at5)} → bénéfice ≈ ${eur(at5 - cost)}`,
+    `(coût d'achat de ce stock ≈ ${eur(cost)}, livraison + taxes compris)`].join('\n');
+}
+
 export async function gainsText(from?: string, to?: string, title?: string): Promise<string> {
   const today = localNow().date;
   const l = (await journal()).filter(e => e.t === 'vente' && e.cat !== 'recupere');
@@ -332,6 +348,7 @@ export async function runMoneyCommand(c: MoneyCommand): Promise<string> {
   if (c.ask) {
     if (c.ask.kind === 'total') return totalText();
     if (c.ask.kind === 'best') return bestDayText();
+    if (c.ask.kind === 'stockvalue') return stockValueText();
     if (c.ask.kind === 'recap') return import('./argent-recap.js').then(m => m.sendRecap(c.ask!.from, c.ask!.to ?? localNow().date, c.ask!.title));
     if (c.ask.kind === 'cash') { const f = await loadFinances() as { sideCash?: number; sideCashAt?: string }; return f.sideCash ? `💵 Cash : ${eur(f.sideCash)}${f.sideCashAt ? ` (noté le ${dm(f.sideCashAt)})` : ''}.` : '📒 Ton cash n\'est pas noté. Dis « cash 2400 ».'; }
     return gainsText(c.ask.from, c.ask.to, c.ask.title);

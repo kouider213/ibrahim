@@ -1,3 +1,10 @@
+## 01/12/2026 — Revue des vrais messages 28-30/11 : 4 ratés corrigés
+- 30/11 18h22 vidéo « c'est qui celui-là qui veut collaborer ? » → réponse remplacée 2× par « ⚠️ Je n'ai pas exécuté cette action » (logs Railway : phantom-guard sur « mail … envoyé », seulement list_emails/read_email). phantomGuard laisse passer quand seuls des mails ont été LUS et que SES mots (voix de la vidéo / texte sans [..]) ne demandent aucune action (asksForAction).
+- 30/11 17h42 : le mail de prospection qu'on s'envoie à nous-mêmes (prospects en copie cachée) était présenté comme « collaboration reçue à Oran ». list_emails « reçus » retire les mails ENVOYÉS.
+- 29/11 « si je revends tout mon stock de snus je gagne combien ? » → répondait « tes gains notés ». Nouvelle réponse du code : pièces en stock × 6 € / lots à 5 €, moins le vrai coût d'achat (stockValueText).
+- 29/11 Siri « combien de jours avant mon prochain changement de palier ? » → « mercredi 4 décembre » inventé sans outil (2 min après « mardi 1er » juste). Route du code liberteNext (fr-commands) : prochaine baisse, jour zéro, autorisé du jour depuis libOverview.
+- Banc : phase1 197/197 ; phase1b 23/25 (modif-prolonge / modif-prix-total KO aussi sans ces changements, test à revoir).
+
 ## 30/11/2026 (13) — Messages du soir après une séance annulée + lettres coréennes
 - 21h15 : séance de demain annulée (RDV ONE) mais « sac de sport + réveil 05h00 », « Demain HAUT B séance allégée », et « Avant de dormir : couché 20:45 (envoyé à 21h15), demain ABS + CARDIO ».
   - quotidien.sportTomorrow : ne reconnaissait pas « Pas de sport ce jour-là » → vérifie isSportSkipped(demain) (sac, charges).
