@@ -621,8 +621,17 @@ export async function monArgentExpense(cat: string, amount: number, cash: boolea
 }
 
 /** Dépôt du cash sur le compte, ou retrait du compte vers le cash (ex. carrelage de la douche payé en cash). */
-export async function monArgentTransfer(kind: 'depot' | 'retrait', amount: number, why?: string): Promise<string> {
-  if (!(amount > 0)) throw new Error('Montant invalide');
+export async function monArgentTransfer(kind: 'depot' | 'retrait' | 'entree', amount: number, why?: string): Promise<string> {
+  if (!(amount > 0 && amount <= 1_000_000)) throw new Error('Montant invalide');
+  // 01/12 Kouider : « je dois pouvoir rajouter l'argent que je vais rajouter sur le compte » → argent qui ARRIVE sur le compte
+  // (salaire, virement…) : le compte monte, le cash ne bouge pas. Historique dans perso:compte_log.
+  if (kind === 'entree') {
+    await moveCash(0, amount, undefined, 'none');
+    const cl = await kvJson<Array<Record<string, unknown>>>('perso:compte_log', []);
+    cl.push({ at: Date.now(), d: localNow().date, delta: r2(amount), why: why ? String(why).slice(0, 60) : 'ajout sur le compte' });
+    await kvPut('perso:compte_log', cl.slice(-1000));
+    return `🏦 +${eur(amount)} sur le compte${why ? ` (${String(why).slice(0, 60)})` : ''}`;
+  }
   if (kind === 'depot') await moveCash(-amount, amount, undefined, 'none'); else await moveCash(amount, -amount, undefined, 'none');   // ligne de caisse écrite juste après
   const log = await kvJson<Array<Record<string, unknown>>>('perso:cash_log', []);
   const f = await kvJson<{ sideCash?: number }>('perso:finances', {});

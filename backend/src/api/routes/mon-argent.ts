@@ -33,7 +33,7 @@ router.post('/settings', act(b => monArgentSettings({ dayPieces: b['dayPieces'] 
 router.post('/stock', act(b => setSnusStock(Number(b['pieces']))));
 router.post('/arrivage', act(b => snusArrivage(Number(b['pieces']), Number(b['cost']), b['cash'] !== false)));
 router.post('/depense', act(b => monArgentExpense(String(b['cat']), Number(b['amount']), b['cash'] === true, b['label'] ? String(b['label']) : undefined)));
-router.post('/transfert', act(b => monArgentTransfer(b['kind'] === 'retrait' ? 'retrait' : 'depot', Number(b['amount']), b['why'] ? String(b['why']) : undefined)));
+router.post('/transfert', act(b => monArgentTransfer(b['kind'] === 'retrait' ? 'retrait' : b['kind'] === 'entree' ? 'entree' : 'depot', Number(b['amount']), b['why'] ? String(b['why']) : undefined)));
 // 27/11 soir : argent du jour — « j'ai pris 20 € dessus » et « corrige le montant du jour »
 router.post('/prise', act(b => monArgentTake(Number(b['amount']), b['why'] ? String(b['why']) : undefined)));
 router.post('/jour', act(b => monArgentSetDay(Number(b['amount']))));

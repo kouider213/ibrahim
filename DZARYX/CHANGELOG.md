@@ -1,3 +1,6 @@
+## 01/12/2026 — Mon argent : « ➕ Ajout compte »
+- Kouider : « je dois pouvoir rajouter l'argent que je vais rajouter sur le compte en banque ». Nouveau bouton ➕ Ajout compte (Mon argent) : montant + origine (Salaire / Virement / Remboursement / Location FIK / libre) → le compte monte, le cash ne bouge pas. /api/mon-argent/transfert kind=entree, historique perso:compte_log. « 🏦 Dépôt » reste le cash → compte.
+
 ## 01/12/2026 — Revue des vrais messages 28-30/11 : 4 ratés corrigés
 - 30/11 18h22 vidéo « c'est qui celui-là qui veut collaborer ? » → réponse remplacée 2× par « ⚠️ Je n'ai pas exécuté cette action » (logs Railway : phantom-guard sur « mail … envoyé », seulement list_emails/read_email). phantomGuard laisse passer quand seuls des mails ont été LUS et que SES mots (voix de la vidéo / texte sans [..]) ne demandent aucune action (asksForAction).
 - 30/11 17h42 : le mail de prospection qu'on s'envoie à nous-mêmes (prospects en copie cachée) était présenté comme « collaboration reçue à Oran ». list_emails « reçus » retire les mails ENVOYÉS.
