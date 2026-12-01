@@ -4,6 +4,7 @@
 ## 01/12/2026 — Pubs : « Client FIK » + 3 nouvelles pubs
 - Pub publique : un client = « Client FIK », jamais de nom (règle SYS pub-mg.ts, dcd7725d).
 - createMgPub(input, actor, emit?) : emit = lancement direct sur le VPS (scripts/_3pubs.ts), bba21501.
+- Nouveaux styles Dzaryx : scènes `pov` (histoire dans le téléphone) + `service` (Tout Oran) ; formats histoire / vitrine / question ; param `pub_format` (bcaa9ce1). Test rendu : 4ecc9e2a.
 - 3 pubs lancées d'après l'analyse équipe TikTok (manques : kilométrage illimité, Noël diaspora, zéro surprise assurance) : f146ed19, 82d99c0f, 7b26652a. 26749b2c annulée (doublon Noël).
 
 ## 01/12/2026 — Nom de démo = Houari Boumediene
