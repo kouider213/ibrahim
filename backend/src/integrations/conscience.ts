@@ -24,7 +24,7 @@ export interface Decision { id: string; at: number; title: string; options: Deci
 const DEC_KEY = 'decisions';
 const MED_RE = /comprim|cachet|m[ée]doc|m[ée]dicament|traitement|lib[ée]rt[ée]|\bdemis?\b|prise autoris/i;
 
-export async function createDecision(title: string, options: DecisionOption[], send = true): Promise<Decision> {
+export async function createDecision(title: string, options: DecisionOption[], send = true, video?: string): Promise<Decision> {   // video = lien mp4 envoyé AVEC les boutons (pub)
   // Bouton « Envoyer au client » : le texte qui partira doit être visible (01/11 14h20 : « Voici le message… » sans le message)
   const waText = options.map(o => o.tool === 'whatsapp_web' && typeof o.input?.['text'] === 'string' ? String(o.input['text']) : '').find(Boolean);
   if (waText && !title.includes(waText.slice(0, 40))) title = `${title.slice(0, 300)}\n« ${waText.slice(0, 1200)} »`;
@@ -44,7 +44,7 @@ export async function createDecision(title: string, options: DecisionOption[], s
   if (send) {
     // 15/11 Kouider : « des boutons comme sur les notifs FIK, pour cliquer au lieu de taper 1 ou 2 » → envoyé par le bot
     // des notifs (seuls les bots ont des boutons), clic → site → Railway. Si le bot échoue : texte Dzaryx comme avant.
-    if (!(await sendDecisionButtons(d).catch(() => false)))
+    if (!(await sendDecisionButtons(d, video).catch(() => false)))
       await tg(`🔘 ${d.title}\n${d.options.map((o, i) => `${i + 1}️⃣ ${o.label}`).join('\n')}\nRéponds juste le chiffre.`);
     const { emitProactive } = await import('../notifications/mobile-push.js');
     emitProactive(`🔘 ${d.title.slice(0, 80)}`, 'reminder', d.options.map((o, i) => `${i + 1}. ${o.label}`).join(' · '));
@@ -53,18 +53,18 @@ export async function createDecision(title: string, options: DecisionOption[], s
 }
 
 /** Message du bot des notifs FIK avec un bouton par ligne (data = « dz:<id>:<n> »). false si pas envoyé. */
-export async function sendBotButtons(text: string, buttons: Array<{ text: string; data: string }>): Promise<boolean> {
+export async function sendBotButtons(text: string, buttons: Array<{ text: string; data: string }>, video?: string): Promise<boolean> {
   const token = process.env['INTERNAL_API_TOKEN'];
   if (!token || process.env['DECISION_BUTTONS'] === '0') return false;
   const r = await fetch('https://fikconciergerie.com/api/dzaryx-buttons', {
     method: 'POST', headers: { 'Content-Type': 'application/json', 'x-internal-token': token },
-    body: JSON.stringify({ text, buttons: buttons.map(b => ({ text: b.text.slice(0, 60), data: b.data })) }),
-    signal: AbortSignal.timeout(15_000),
+    body: JSON.stringify({ text, buttons: buttons.map(b => ({ text: b.text.slice(0, 60), data: b.data })), ...(video ? { video } : {}) }),
+    signal: AbortSignal.timeout(video ? 60_000 : 15_000),
   });
   return r.ok && (await r.json().catch(() => ({})) as { ok?: boolean }).ok === true;
 }
-function sendDecisionButtons(d: Decision): Promise<boolean> {
-  return sendBotButtons(`🔘 ${d.title.replace(/\*\*/g, '')}\n\n(ou réponds le chiffre à Dzaryx)`, d.options.map((o, i) => ({ text: `${i + 1}️⃣ ${o.label}`, data: `dz:${d.id}:${i + 1}` })));
+function sendDecisionButtons(d: Decision, video?: string): Promise<boolean> {
+  return sendBotButtons(`🔘 ${d.title.replace(/\*\*/g, '')}\n\n(ou réponds le chiffre à Dzaryx)`, d.options.map((o, i) => ({ text: `${i + 1}️⃣ ${o.label}`, data: `dz:${d.id}:${i + 1}` })), video);
 }
 export const FORME_LABELS = ['😴 Crevé', '🥱 Fatigué', '🙂 Correct', '😃 En forme', '💪 Au top'];
 
