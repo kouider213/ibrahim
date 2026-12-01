@@ -31,6 +31,9 @@ interface Overview {
   mission: { text: string; done: boolean } | null;
   victories: Array<{ at: string; text: string }>;
   calm: number;
+  journey?: null | { pct: number; avg7: number | null; avgPrev7: number | null; zeroIn: number };
+  safety?: string[];
+  prep?: Array<{ key: string; label: string; done: boolean }>;
   shield?: null | { active: boolean; yTaken: number; yAllowed: number; times: string[]; ifThen: string; bonus: number; held: number; days: number };
   insight?: null | {
     days: Array<{ date: string; taken: number; allowed: number; high: boolean; lowBefore: boolean; sleep: number | null; causes: string[] }>;
@@ -156,6 +159,39 @@ export default function LiberteScreen() {
         <Kpi value={`${o.cravings.resisted}/${o.cravings.total}`} label="envies tenues" color={T.violet} />
       </KpiGrid>
 
+      {/* 01/12 Route vers le zéro : % du chemin, moyenne 7 j, compte à rebours */}
+      {o.journey && !s.finishedAt && (
+        <Card accent={DOVE} style={{ marginTop: 12, marginBottom: 12 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
+            <div style={{ fontWeight: 700 }}><Ico e="🏁" />Route vers le zéro</div>
+            <div style={{ fontSize: 13, color: T.muted }}>{o.journey.zeroIn > 0 ? `J-${o.journey.zeroIn} · ${fmt(o.zero)}` : `${o.zeroStreak} jour(s) sans rien`}</div>
+          </div>
+          <div style={{ height: 10, borderRadius: 6, background: T.line, marginTop: 10, overflow: 'hidden' }}>
+            <div style={{ width: `${o.journey.pct}%`, height: '100%', background: DOVE, borderRadius: 6 }} />
+          </div>
+          <div style={{ fontSize: 13, color: T.muted, marginTop: 8, lineHeight: 1.45 }}>
+            {o.journey.pct} % du chemin fait (départ : {demis(s.baseline)}/jour).
+            {o.journey.avg7 != null && <> Moyenne 7 jours : <b style={{ color: T.text }}>{String(o.journey.avg7).replace('.', ',')}</b>{o.journey.avgPrev7 != null && <> (avant : {String(o.journey.avgPrev7).replace('.', ',')} {o.journey.avg7 < o.journey.avgPrev7 ? '↘️' : o.journey.avg7 > o.journey.avgPrev7 ? '↗️' : '➡️'})</>}.</>}
+          </div>
+          {!o.allowed && o.taken === 0 && (
+            <div style={{ marginTop: 12 }}><Btn variant="primary" color={T.ok} disabled={busy} onClick={() => act({ action: 'zero_ok' }, '🕊️ Jour zéro validé')}><Ico e="✅" />Zéro aujourd'hui</Btn></div>
+          )}
+        </Card>
+      )}
+
+      {/* 01/12 Préparer le jour zéro (visible les 14 derniers jours) */}
+      {o.prep && o.journey && o.journey.zeroIn > 0 && o.journey.zeroIn <= 14 && (
+        <Card accent={T.violet} style={{ marginBottom: 12 }}>
+          <div style={{ fontWeight: 700, marginBottom: 8 }}><Ico e="🎒" />Préparer le jour zéro · {o.prep.filter(p => p.done).length}/{o.prep.length}</div>
+          {o.prep.map(p => (
+            <div key={p.key} onClick={() => { if (!busy) void act({ action: 'prep', key: p.key, undo: p.done }, p.done ? 'Décoché' : '✅ Coché'); }} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '7px 0', cursor: 'pointer', borderTop: `1px solid ${T.line}` }}>
+              <span style={{ fontSize: 16 }}>{p.done ? '✅' : '⬜'}</span>
+              <span style={{ fontSize: 13.5, lineHeight: 1.4, color: p.done ? T.muted : T.text, textDecoration: p.done ? 'line-through' : 'none' }}>{p.label}</span>
+            </div>
+          ))}
+        </Card>
+      )}
+
       {/* 29/11 Bouclier anti-rebond : le lendemain d'un jour très bas */}
       {o.shield && (o.shield.active || o.shield.days > 0) && (
         <Card accent={o.shield.active ? T.violet : T.ok} style={{ margin: '12px 0' }}>
@@ -268,6 +304,13 @@ export default function LiberteScreen() {
           Les premiers jours après chaque marche peuvent être durs (fatigue, nervosité, sommeil). Puis, semaine après semaine : l'énergie, l'esprit clair, l'envie, le rire. Le corps se répare — laisse-lui quelques semaines.
         </div>
       </Card>
+
+      {o.safety && o.safety.length > 0 && (
+        <Card accent={T.warn} style={{ marginTop: 12 }}>
+          <div style={{ fontWeight: 700, marginBottom: 6 }}><Ico e="⚠️" />Sécurité</div>
+          {o.safety.map((r, i) => <div key={i} style={{ fontSize: 13, color: T.muted, lineHeight: 1.45, marginTop: 4 }}>• {r}</div>)}
+        </Card>
+      )}
 
       <SosCard sos={o.sos} />
 
