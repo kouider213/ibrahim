@@ -272,13 +272,20 @@ export function formatSelfTest(r: SelfTestReport, onlyProblems = false): string 
 export async function jobSelfTest(): Promise<string> {
   const r = await runSelfTest();
   const monday = new Date().getDay() === 1;
-  if (r.failed) {
+  // 01/12 (« vrai assistant ») : les MÊMES problèmes connus (Google plein, crédit Claude) répétés chaque matin à 6h45 →
+  // message seulement si un problème est NOUVEAU depuis le dernier envoi, ou une fois par semaine (lundi) pour rappel.
+  const failing = r.checks.filter(c => !c.ok).map(c => c.name).sort();
+  const prev = JSON.parse((await kvGet('selftest:sent-names')) ?? '[]') as string[];
+  const isNew = failing.some(n => !prev.includes(n));
+  if (r.failed) await kvSet('selftest:sent-names', JSON.stringify(isNew || monday ? failing : prev.filter(n => failing.includes(n))));
+  else await kvSet('selftest:sent-names', '[]');
+  if (r.failed && (isNew || monday)) {
     const text = `${formatSelfTest(r, true)}\n\nDis « auto-test » pour relancer la vérification.`;
     emitProactive(`🩺 Auto-test : ${r.failed} problème${r.failed > 1 ? 's' : ''} détecté${r.failed > 1 ? 's' : ''}.`, 'alert', text, 'kouider');
     // Sur Telegram aussi : c'est là qu'il lit (l'historique de l'app seul, il ne le voyait pas)
     const { queueTelegramMessage } = await import('../notifications/tg-outbox.js');
     await queueTelegramMessage(`🩺 Bilan santé de Dzaryx\n${text}`).catch(() => {});
-  } else if (monday) {
+  } else if (!r.failed && monday) {
     emitProactive('🩺 Auto-test : tout fonctionne.', 'info', formatSelfTest(r, true), 'kouider');
   }
   return `${r.ok} OK, ${r.failed} en échec`;
