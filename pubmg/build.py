@@ -1,7 +1,7 @@
 import json, os, sys, subprocess, unicodedata
 ad = sys.argv[1]; D = ad + '/'
 cfg = json.load(open(D + 'cfg.json')); W = json.load(open(D + 'vo/vo_words.json'))
-norm = lambda s: ''.join(c for c in unicodedata.normalize('NFD', s.lower()) if unicodedata.category(c) != 'Mn')
+norm = lambda s: ''.join(c for c in unicodedata.normalize('NFD', s.lower()) if unicodedata.category(c) != 'Mn' and c.isalnum())   # 01/12 : « c'est » = « cest »
 end = lambda k: W[k]['words'][-1]['t'] + W[k]['words'][-1]['d']
 S, B, CT, t = {}, {}, {}, 0.0
 for i, sc in enumerate(cfg['scenes']):
