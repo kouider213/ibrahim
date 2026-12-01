@@ -19,19 +19,19 @@ export function incidentKey(text: string): string {
 }
 
 /** 'call' = appeler ; 'alert' = alerte écrite seulement (plafond du jour atteint) ; 'dup' = déjà signalé récemment. */
-async function decide(key: string): Promise<'call' | 'alert' | 'dup'> {
+async function decide(key: string, repeatH = REPEAT_H): Promise<'call' | 'alert' | 'dup'> {
   const seenKey = `incident:seen:${key}`;
   const dayKey  = `incident:calls:${today()}`;
   try {
     if (await kvGet(seenKey)) return 'dup';
     const count = Number(await kvGet(dayKey) ?? 0);
-    await kvSet(seenKey, '1', REPEAT_H * 3600);
+    await kvSet(seenKey, '1', repeatH * 3600);
     if (count >= DAILY_MAX) return 'alert';
     await kvSet(dayKey, String(count + 1), 26 * 3600);
     return 'call';
   } catch {
     const last = seenLocal.get(key) ?? 0;
-    if (Date.now() - last < REPEAT_H * 3600_000) return 'dup';
+    if (Date.now() - last < repeatH * 3600_000) return 'dup';
     seenLocal.set(key, Date.now());
     if (dayLocal.day !== today()) dayLocal = { day: today(), count: 0 };
     return ++dayLocal.count <= DAILY_MAX ? 'call' : 'alert';
@@ -45,7 +45,9 @@ async function decide(key: string): Promise<'call' | 'alert' | 'dup'> {
  */
 export async function reportIncident(key: string, spoken: string, detail?: string | null): Promise<void> {
   try {
-    const what = await decide(incidentKey(key));
+    // 01/12 : problème déjà connu de Kouider et qui dépend de lui (espace Google plein) → 1 fois par semaine, pas chaque nuit à 2h
+    const chronic = /espace Google (est )?plein|storageQuotaExceeded|storage quota/i.test(`${spoken} ${detail ?? ''}`);
+    const what = await decide(chronic ? 'chronic:google-full' : incidentKey(key), chronic ? 7 * 24 : REPEAT_H);
     if (what === 'dup') return;
     if (detail !== null) emitProactive(`🚨 ${spoken}`.slice(0, 140), 'alert', `🚨 PROBLÈME DÉTECTÉ\n${detail ?? spoken}`, 'kouider');
     if (what === 'call') {
