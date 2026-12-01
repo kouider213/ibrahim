@@ -954,7 +954,7 @@ export async function syncPubAgenda(l?: PubSlot[]): Promise<string> {
 }
 
 /** Pub prête → choix sur Telegram + rappel au meilleur créneau (remplacé par la publication s'il choisit « plus tard »). */
-export async function offerPubChoice(job: StudioJob, prime?: { at: Date; label: string }): Promise<void> {
+export async function offerPubChoice(job: StudioJob, prime?: { at: Date; label: string }, video?: string): Promise<void> {
   const { createDecision } = await import('../integrations/conscience.js');
   const opts: Array<{ label: string; tool: string; input: Record<string, unknown> }> = [
     { label: '✅ Valider et publier sur TikTok maintenant', tool: 'video_studio', input: { action: 'publish_tiktok', job_id: job.id } },
@@ -965,7 +965,8 @@ export async function offerPubChoice(job: StudioJob, prime?: { at: Date; label: 
   opts.push({ label: '🎵 J\'ajoute ma musique et je te la renvoie', tool: 'video_studio', input: { action: 'pub_mine_wait', job_id: job.id } });
   opts.push({ label: '❌ Ne pas la publier', tool: 'video_studio', input: { action: 'publish_tiktok', job_id: job.id, decline: true } });
   if (prime) await savePubSlots([...(await pubSlots()).filter(s => s.jobId !== job.id), { jobId: job.id, at: prime.at.toISOString(), mode: 'remind', title: job.title }]);
-  await createDecision(`🎬 Ta pub « ${job.title} » est prête (vidéo juste au-dessus). Tu la valides et je la publie sur ton TikTok ?`, opts);
+  // 01/12 : « il m'envoie ça sans que je voie la vidéo » → la vidéo part AVEC les boutons (bot des notifs)
+  await createDecision(`🎬 Ta pub « ${job.title} » est prête${video ? '' : ' (vidéo juste au-dessus, dans Dzaryx)'}. Tu la valides et je la publie sur ton TikTok ?`, opts, true, video);
 }
 
 /** 30/11 Kouider : « prévoir des pubs avec mes vidéos pour demain, jeudi, mercredi ou sur toute la semaine, il règle au mieux ».

@@ -313,7 +313,7 @@ export async function pubMgDone(b: { id?: string; ok?: boolean; url?: string; ur
     `Sinon je publie la version avec une musique douce de notre bibliothèque : ${b.url}`,
   ].join('\n'), undefined, 'kouider', undefined, true).catch(() => {});
   await queueTelegramMessage(pack ? packText(pack, slots) : `✍️ Légende prévue :\n${job.caption ?? ''}`, undefined, 'kouider', undefined, true).catch(() => {});
-  await offerPubChoice(job, prime).catch(e => console.warn('[pub-mg] choix :', e instanceof Error ? e.message : e));
+  await offerPubChoice(job, prime, b.url_nm ?? b.url).catch(e => console.warn('[pub-mg] choix :', e instanceof Error ? e.message : e));
 }
 
 // ── L'équipe TikTok sur chaque pub (la sienne ou celle de Dzaryx) ───────────
