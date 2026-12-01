@@ -157,9 +157,66 @@ function guessMuscle(name: string, hint?: string): Muscle {
   if (/pec|couche|developpe|ecarte|pompe|chest|butterfly|bench|papillon/.test(t)) return 'pecs';
   return 'abdos';
 }
+// 01/12 (Kouider : « rajoute abdo et biceps à chaque fois que je vais à la salle ») : COMPLÉMENTS OBLIGATOIRES.
+// Chaque séance muscu (programme, séance changée au dernier moment, séance dictée) a AU MOINS N exercices de ce groupe ;
+// s'il en manque, on ajoute à la fin un exercice de SON programme qui n'y est pas déjà. Jamais sur un jour abdos/cardio pour les bras.
+const ADDONS_KEY = 'kouider:sport:addons';
+export type AddonGroup = 'abdos' | 'biceps';
+export interface SportAddon { group: AddonGroup; min: number }
+let addons: SportAddon[] = [];
+const ADDON_POOL: Record<AddonGroup, ProgramExercise[]> = {
+  abdos: [
+    { name: 'Crunch à la poulie haute (à genoux)', sets: 3, reps: '12-15', rest: 45, muscle: 'abdos', tip: 'Enroule le buste vers les genoux, bassin fixe : ce sont les abdos qui tirent, pas les bras.' },
+    { name: 'Relevés de genoux suspendu', sets: 3, reps: '10-15', rest: 60, muscle: 'abdos', tip: 'Monte les genoux en enroulant le bassin, descends lentement, sans balancer.' },
+    { name: 'Rotation au câble (bûcheron)', sets: 3, reps: '12/côté', rest: 45, muscle: 'abdos', tip: 'Bras tendus, la rotation vient du buste ; obliques serrés.' },
+    { name: 'Gainage planche', sets: 3, reps: '45 s', rest: 45, muscle: 'abdos', tip: 'Corps droit, fessiers et abdos serrés, ne creuse pas le dos.' },
+  ],
+  biceps: [
+    { name: 'Curl haltère unilatéral', sets: 3, reps: '10-12', rest: 60, muscle: 'bras', tip: 'Bras droit d\'abord, puis le gauche avec le même poids et les mêmes reps. Coude collé, descente lente.' },
+    { name: 'Curl marteau', sets: 3, reps: '10-12', rest: 60, muscle: 'bras', tip: 'Prise neutre, coudes fixes, bras droit en premier.' },
+    { name: 'Curl pupitre (haltères)', sets: 3, reps: '10-12', rest: 60, muscle: 'bras', tip: 'Extension complète en bas, sans élan.' },
+  ],
+};
+const isBiceps = (n: string) => { const t = norm(n); return /curl|biceps/.test(t) && !/poignet|jambe|ischio|leg/.test(t); };
+const inGroup = (e: ProgramExercise, g: AddonGroup) => g === 'biceps' ? isBiceps(e.name) : guessMuscle(e.name, e.muscle) === 'abdos';
+/** Ajoute les compléments manquants. Pas de muscu (cardio seul) → rien ; jour surtout abdos/cardio → pas de bras. */
+export function withAddons(list: ProgramExercise[], rules: SportAddon[] = addons): { exercises: ProgramExercise[]; added: string[] } {
+  const lifts = list.filter(e => guessMuscle(e.name, e.muscle) !== 'cardio');
+  if (!rules.length || !lifts.length) return { exercises: list, added: [] };
+  const coreDay = lifts.filter(e => guessMuscle(e.name, e.muscle) === 'abdos').length > lifts.length / 2;
+  const out = [...list], added: string[] = [];
+  // les compléments passent AVANT le cardio de fin (on finit toujours par le cardio)
+  const tail = (() => { let i = out.length; while (i > 0 && guessMuscle(out[i - 1]!.name, out[i - 1]!.muscle) === 'cardio') i--; return i; })();
+  let at = tail;
+  for (const r of rules) {
+    if (r.group === 'biceps' && coreDay) continue;
+    let have = out.filter(e => inGroup(e, r.group)).length;
+    for (const cand of ADDON_POOL[r.group]) {
+      if (have >= r.min) break;
+      if (out.some(e => norm(e.name) === norm(cand.name))) continue;
+      out.splice(at++, 0, { ...cand }); added.push(cand.name); have++;
+    }
+  }
+  return { exercises: out, added };
+}
+async function loadAddons(): Promise<void> {
+  try { const a = JSON.parse((await kvGet(ADDONS_KEY)) ?? '[]') as SportAddon[]; addons = Array.isArray(a) ? a.filter(x => (x?.group === 'abdos' || x?.group === 'biceps') && x.min > 0) : []; } catch { /* garde */ }
+}
+export async function setSportAddon(group: AddonGroup, min: number): Promise<string> {
+  await loadAddons();
+  const n = Math.max(0, Math.min(3, Math.round(min)));
+  addons = [...addons.filter(a => a.group !== group), ...(n ? [{ group, min: n }] : [])];
+  await kvSet(ADDONS_KEY, JSON.stringify(addons));
+  programLoadedAt = 0;
+  await setSportProgram({ sessions: undefined, reapply: true });
+  return addonsText();
+}
+export function addonsText(): string {
+  return addons.length ? `➕ Compléments à CHAQUE séance muscu : ${addons.map(a => `${a.min} exercice(s) ${a.group === 'abdos' ? 'd\'abdos' : 'de biceps (pas les jours abdos/cardio)'}`).join(' · ')} — ajoutés tout seuls s'il en manque, même quand il change de séance au dernier moment.` : '➕ Aucun complément obligatoire.';
+}
 function toSession(p: ProgramSession, slot: SessionType): typeof SESSIONS[SessionType] {
   const used = new Set<string>();
-  const exercises: Exercise[] = p.exercises.slice(0, 15).map(e => {
+  const exercises: Exercise[] = withAddons(p.exercises).exercises.slice(0, 15).map(e => {
     const known0 = findExerciseIn(Object.values(DEFAULT_SESSIONS).flatMap(x => x.exercises), e.name, 2);
     const known = known0 && sameMove(e.name, known0.name) ? known0 : null;   // même mouvement ET même matériel, sinon c'est un autre exercice
     let id = known?.id ?? `${slot}_${slug(e.name)}`;
@@ -187,12 +244,14 @@ function applyProgram(p: SportProgram | null): void {
 async function loadProgram(force = false): Promise<void> {
   if (!force && Date.now() - programLoadedAt < 60_000) return;
   programLoadedAt = Date.now();
+  await loadAddons();
   try { applyProgram(JSON.parse((await kvGet(PROGRAM_KEY)) ?? 'null') as SportProgram | null); } catch { /* garde le programme en mémoire */ }
 }
 /** Remplace le programme (toutes les séances) ou une seule séance (index 1…n), puis réécrit l'agenda des 7 jours. */
-export async function setSportProgram(o: { sessions?: ProgramSession[]; index?: number; session?: ProgramSession; reset?: boolean; source?: string }): Promise<string> {
+export async function setSportProgram(o: { sessions?: ProgramSession[]; index?: number; session?: ProgramSession; reset?: boolean; source?: string; reapply?: boolean }): Promise<string> {
   await loadProgram(true);
-  if (o.reset) { await kvSet(PROGRAM_KEY, 'null'); applyProgram(null); }
+  if (o.reapply) { /* compléments changés : loadProgram vient de tout réappliquer */ }
+  else if (o.reset) { await kvSet(PROGRAM_KEY, 'null'); applyProgram(null); }
   else {
     const cur = (JSON.parse((await kvGet(PROGRAM_KEY)) ?? 'null') as SportProgram | null)?.sessions
       ?? DEFAULT_ROTATION.map(t => ({ label: DEFAULT_SESSIONS[t].label, emoji: DEFAULT_SESSIONS[t].emoji, focus: DEFAULT_SESSIONS[t].focus, warmup: DEFAULT_SESSIONS[t].warmup,
@@ -1460,8 +1519,13 @@ export async function sportCoachTool(input: Record<string, unknown>, sessionId?:
     return `✅ ${fmt(date)} : à la maison à ${h.replace(':', 'h')}. À la salle je calcule le départ avec le trafic, je l'appelle pour partir et le cardio de fin prend le temps qui reste.`;
   }
   if (action === 'sync') { const r = await planSportWeek(true); return `✅ ${r.slots.length} séance(s) planifiées, ${r.note}.`; }
-  if (action === 'program') { await getState(); const rules = await readSportRules(); return sportProgramText() + (rules.length ? `\n\n📌 RÈGLES de Kouider (à respecter) :\n${rules.map(r => `- ${r.text}`).join('\n')}` : ''); }
+  if (action === 'program') { await getState(); const rules = await readSportRules(); return sportProgramText() + `\n\n${addonsText()}` + (rules.length ? `\n\n📌 RÈGLES de Kouider (à respecter) :\n${rules.map(r => `- ${r.text}`).join('\n')}` : ''); }
   if (action === 'rule') return sportRuleTool(input);
+  if (action === 'always') {
+    const g = /bicep|bras|curl/i.test(String(input['group'] ?? '')) ? 'biceps' : /abdo|core|gainage/i.test(String(input['group'] ?? '')) ? 'abdos' : null;
+    if (!g) { await loadProgram(true); return addonsText(); }
+    return setSportAddon(g, Number(input['min'] ?? 1));
+  }
   // 11/11 (10/11 : « déplace ma séance de demain à jeudi et enlève mon jour de travail jeudi », redit 4 fois, « je le vois pas »)
   if (action === 'move_day') {
     const from = parseDate(input['from'] ?? input['date']);
@@ -1683,7 +1747,8 @@ export async function planCustomDay(o: { date: string; start?: string; label?: s
     (l ?? []).filter(b => b?.name).map(b => { const flex = !!b.flex || Number(b.min) === 0; return { name: String(b.name).slice(0, 40), min: flex ? 15 : Math.max(1, Math.min(120, Math.round(Number(b.min) || 20))), when, ...(flex ? { flex } : {}) }; });
   const blocks = [...blk(o.before, 'avant'), ...blk(o.after, 'apres')];
   const cardioEx = (b: CardioBlock): ProgramExercise => ({ name: b.name, sets: 1, reps: `${b.min} min`, rest: 0, muscle: 'cardio', tip: b.when === 'avant' ? 'Échauffement : allure régulière, tu dois pouvoir parler.' : 'Zone 2 : allure où tu peux parler en phrases courtes — c\'est ce qui fait fondre le ventre.' });
-  const lifts = (o.exercises ?? []).filter(e => e?.name).slice(0, 12);
+  await loadAddons();
+  const lifts = withAddons((o.exercises ?? []).filter(e => e?.name).slice(0, 12)).exercises.slice(0, 14);
   if (!lifts.length && !blocks.length) return '❌ Donne-moi les exercices (ceux de la vidéo / photo) et/ou le cardio.';
   const st = await getState();
   if (st.skips[date]) await setSportSkip(date, null);
