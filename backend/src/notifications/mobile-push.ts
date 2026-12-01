@@ -4,7 +4,7 @@ import { kvGet, kvSet } from '../integrations/app-store.js';
 import { env } from '../config/env.js';
 import { sendFcm, isFcmToken } from './fcm.js';
 import { getWebSub, getAllWebSubs, sendWebPush } from './web-push-service.js';
-import { routeOf, addToDigest } from './digest.js';
+import { routeOf, addToDigest, addToMorning } from './digest.js';
 
 let _io: Namespace | null = null;
 
@@ -158,6 +158,7 @@ export function emitProactive(
     const route = routeOf(chatPayload);
     if (route === 'drop') { console.log(`[mobile-push] inutile, pas envoyé : ${chatPayload.slice(0, 50)}`); return; }
     if (route === 'digest') { digest = true; void addToDigest(chatPayload).catch(() => {}); }
+    if (route === 'morning') { digest = true; void addToMorning(chatPayload).catch(() => {}); }
   }
 
   // Historique durable (Supabase) — chaque acteur ne voit que les siennes + celles pour 'all'
