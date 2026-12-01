@@ -1,3 +1,7 @@
+## 01/12/2026 (soir) — PLANNING haute saison : 20 fonctions réservations
+- Constat : 3 réservations seulement en base pour nov-déc alors qu'il est presque plein dès le 15/12 → CA, Excel, alertes faux.
+- `integrations/planning.ts` (+ outil `planning`, route `/api/planning`, page app PLANNING v358) : 1 réservations oubliées (21h, discussions WhatsApp/TikTok confirmées sans réservation → Oui/Non ; ne lit que les discussions déjà répondues pour ne pas marquer « lu »), 2 grille voiture × jour, 3 saisie rapide Telegram « Duster 18-25/12 Samir 0661… 35 € » → create_booking, 4 arrivées de la semaine (dim 18h40), 5 doubles réservations sur toute la saison (9h05), 6 trous, 7 remplissage/jour + jours complets, 8 liste d'attente, 9 paiement par location, 10 enchaînements même jour, 11 jours chargés aéroport, 12 prévision CA/bénéfice, 13 fiches incomplètes, 14 planning propriétaires, 15 client déjà venu, 16 hors dispo dans la grille, 17 « qui a la Duster le 22/12 », 18 voitures libres triées par bénéfice (pour lui seulement), 19 voiture libérée → liste d'attente proposée (*/30), 20 résumé Telegram.
+
 ## 01/12/2026 (soir) — Rappels d'eau : plus de doublons
 - À 16h il a reçu 2 rappels d'eau à la même minute (pause dos + Liberté), 14 min après « j'ai déjà bu 1,5 L ».
 - Nouveau `integrations/water-nudge.ts` : 1 rappel d'eau max par heure tous envoyeurs confondus (life-plus 11h30/15h30, Liberté 10/13/16h, pause dos), aucun dans l'heure qui suit une eau notée (Telegram ou app), aucun si l'objectif est atteint.

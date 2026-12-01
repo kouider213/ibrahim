@@ -891,6 +891,8 @@ export async function frCommand(raw: string, sessionId = 'telegram_kouider'): Pr
   if (!msg) return null;
   // 13/11 : « mauvaise semaine, adapte la semaine prochaine » → coach de semaine dans l'orchestrateur (action + conseils), pas une commande courte
   if ((await import('./coach-week.js')).isWeekTalk(msg)) return null;
+  // 01/12 : saisie rapide « Duster 18-25/12 Samir 0661… 35 € » → réservation créée (planning.ts)
+  if (!/houari|karim|assoc/i.test(SID)) { const qb = await (await import('./planning.js')).quickBooking(msg, SID).catch(() => null); if (qb) return { text: qb, direct: true }; }
   for (const f of [dateDiff, liberteNext, sharePub, pubTiktok, craving, noSales, carKm, formeBilan, formeProgram, workBack, sportMoveDay, sportSkip, water, rentalCount, rentalTotal, mindWeek, privacy, reminder, rdv, agendaAnything, present, dnd, dispoAt, sleep, couple, weather, islamicDates, flight, salary, financePlans, fikRevenue, siteVisits, bodyEta, skipJudge, toolIntent, businessAdvice]) {
     const r = await f(msg).catch(e => ({ text: `❌ ${e instanceof Error ? e.message : e}`, direct: true }));
     if (r) return r;
