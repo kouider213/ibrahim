@@ -5,6 +5,11 @@
 - 29/11 Siri « combien de jours avant mon prochain changement de palier ? » → « mercredi 4 décembre » inventé sans outil (2 min après « mardi 1er » juste). Route du code liberteNext (fr-commands) : prochaine baisse, jour zéro, autorisé du jour depuis libOverview.
 - Banc : phase1 197/197 ; phase1b 23/25 (modif-prolonge / modif-prix-total KO aussi sans ces changements, test à revoir).
 
+## 2026-12-01 — Revue de ses 2 pubs
+- Reçues 11h46 : 417b14c7 (mer 2, 20h30), 0723e5dc (jeu 3) ; pas de doublon (0,25-0,29), légendes conformes aux conditions. Mais 464×848 (Telegram compresse les vidéos).
+- Sa pub < 1000 px → avertissement + « renvoie en 📎 Fichier ou par l'app » ; même pub renvoyée en meilleure qualité alors que programmée → remplace la vidéo (même créneau, agenda inchangé).
+- planSlot saute les 2 jours « repos » de Ta semaine TikTok ; une fois : ses pubs déjà sur un jour repos replacées (message Telegram).
+
 ## 2026-12-01 — Anti-doublon des pubs + semaine TikTok vraie (v355)
 - pub-print.ts : empreinte visuelle (1 img/s, dHash 9×8) ; même vidéo recompressée/autre musique = 0,91-1,00, pubs différentes ≤ 0,31 (testé sur 6 vraies pubs). Seuil 0,7.
 - Sa pub = même vidéo qu'une pub publiée ou programmée → ni programmée ni publiée (message). publishNow refuse aussi un doublon. pub:posted gardé 1 an (100). Empreintes pré-calculées dans pub-tiktok-slots.
