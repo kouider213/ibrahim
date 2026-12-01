@@ -55,10 +55,11 @@ export async function queueTelegramMessage(text: string, image?: string, actor =
     text = bw.scrubBanned(text, await bw.loadBanned().catch(() => []));
   }
   if (actor === 'kouider' && !bypassDigest && !image && !file) {   // tri anti-bruit (digest.ts)
-    const { routeOf, addToDigest } = await import('./digest.js');
+    const { routeOf, addToDigest, addToMorning } = await import('./digest.js');
     const route = routeOf(text);
     if (route === 'drop') return;
     if (route === 'digest') { await addToDigest(text); return; }
+    if (route === 'morning') { await addToMorning(text); return; }
   }
   await push(actor, { text: text.slice(0, 4000), ...(image && image.length <= MAX_IMAGE_B64 ? { image } : {}), ...(file ? { file } : {}) }, passShield);
 }

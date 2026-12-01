@@ -292,6 +292,11 @@ const JOBS = [
     tz:    'Europe/Brussels',
   },
   {
+    name:  'morning-bundle',
+    cron:  '30 7 * * *',            // 7h30 — UN message du matin (briefing + business + démarchage gardés depuis 5h30, digest.ts)
+    tz:    'Europe/Brussels',
+  },
+  {
     name:  'digest',
     cron:  '30 12 * * *',           // 12h30 — « le point » : les infos secondaires de la matinée en UN message
     tz:    'Europe/Brussels',
@@ -925,6 +930,7 @@ const handlers: Record<string, (job: Job) => Promise<void>> = {
   'mentor-news':             jobMentorNewsWatch,
   'gold-watch':              jobGoldWatch,
   'sport-plan':              async () => { await (await import('../integrations/sport-coach.js')).jobSportPlan(); },
+  'morning-bundle':          async () => { console.log(`[morning-bundle] ${await (await import('../notifications/digest.js')).jobMorningBundle()}`); },
   'digest':                  async () => { console.log(`[digest] ${await (await import('../notifications/digest.js')).jobDigest()}`); },
   'digest-evening':          async () => { console.log(`[digest] ${await (await import('../notifications/digest.js')).jobDigest()}`); },
   'dzaryx-weekly':           async () => { await (await import('../integrations/dzaryx-weekly.js')).jobDzaryxWeekly(); },

@@ -1,3 +1,6 @@
+## 01/12/2026 (nuit) — UN message du matin (Kouider : « oui »)
+- digest.ts route 'morning' : entre 5h30 et 7h30 (Bruxelles), briefing ☀️, BI 📊, démarchage 📤, auto-test 🩺, pistes 💡/📈, saisons 📅, bilan du mois → gardés (kv morning:bundle), envoyés en UN message à 7h30 (job morning-bundle), briefing en premier, découpé proprement si > 3800 car. Jamais gardés : clients, alertes, appels, questions à boutons, Liberté. Reste non envoyé (redémarrage à 7h30) → part avec le point de 12h30.
+
 ## 01/12/2026 (nuit) — Moins de bruit, plus de quota pour lui
 - Conscience = 54-72 appels IA/jour (≈ 35 % du quota gratuit) pour presque toujours « silence » → réflexion espacée : 20 min en journée, 45 min au travail / temps famille (nuit déjà 1/h).
 - Auto-test 6h45 : plus envoyé chaque matin pour les mêmes problèmes connus → seulement si un problème est NOUVEAU, ou le lundi en rappel.
