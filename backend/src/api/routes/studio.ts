@@ -114,6 +114,9 @@ router.post('/pub-action', async (req, res) => {
   } catch (err) { fail(res, err); }
 });
 // POST /api/studio/my-pub/waiting — Dzaryx attend-il sa pub (« je t'envoie ma pub ») ? → la prochaine vidéo Telegram = sa pub
+router.get('/planned', async (_req, res) => {
+  try { res.json(await (await import('../../marketing/tiktok-pub.js')).plannedPubsList()); } catch (err) { fail(res, err); }
+});
 router.post('/my-pub/waiting', async (_req, res) => {
   res.json({ waiting: await (await import('../../marketing/pub-mg.js')).pubMineWaiting().catch(() => false) });
 });

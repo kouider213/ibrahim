@@ -878,7 +878,10 @@ export async function pubStatusContext(): Promise<string> {
   const postedAll = await postedPubIds().catch(() => []);
   const recentPosted = postedAll.filter(x => Date.now() - Date.parse(x.at) < 72 * 3600_000);
   const postedLine = recentPosted.length ? `\n📢 Pubs publiées sur TikTok ces 3 derniers jours : ${recentPosted.map(x => `${x.title ? `« ${x.title} » ` : ''}le ${new Date(x.at).toLocaleString('fr-FR', { timeZone: 'Europe/Brussels', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}`).join(' · ')} → ne lui pousse pas une autre pub à publier (sauf s'il la demande).` : '';
-  if (!h[0] || Date.now() - Date.parse(h[0].at) > 12 * 3600_000) return RULE + postedLine;
+  // 01/12 : « combien de pubs, quand elles vont être partagées » → la vraie liste programmée, toujours dans le contexte
+  const plannedTxt = await plannedPubsText().catch(() => '');
+  const plannedLine = plannedTxt ? `\n${plannedTxt}\n(heure d'Oran ; Dzaryx les publie tout seul sur TikTok. Pour « combien / quand », recopie cette liste, rien d'autre.)` : '\n📅 Aucune pub programmée pour le moment.';
+  if (!h[0] || Date.now() - Date.parse(h[0].at) > 12 * 3600_000) return RULE + postedLine + plannedLine;
   const { getStudioJob } = await import('./video-studio.js');
   const { kvGet } = await import('../integrations/app-store.js');
   const ids = (JSON.parse((await kvGet('studio:jobs').catch(() => null)) ?? '[]') as string[]).slice(0, 6);
@@ -886,7 +889,7 @@ export async function pubStatusContext(): Promise<string> {
   const fmt = (d: string) => new Date(d).toLocaleTimeString('fr-FR', { timeZone: 'Europe/Brussels', hour: '2-digit', minute: '2-digit' });
   const jobs = (await Promise.all(ids.map(id => getStudioJob(id).catch(() => null))))
     .filter((j): j is NonNullable<typeof j> => !!j && j.planId === 'pub' && Date.parse(j.createdAt) >= since);
-  if (!jobs.length) return RULE + postedLine;
+  if (!jobs.length) return RULE + postedLine + plannedLine;
   const posted = postedAll;
   const lines = jobs.map(j => {
     const p = posted.find(x => x.id === j.id);
@@ -971,6 +974,15 @@ export async function plannedPubsText(): Promise<string> {
   return '📅 Tes pubs prévues :\n' + l.map(x => `• ${new Date(x.at).toLocaleString('fr-FR', { timeZone: 'Africa/Algiers', weekday: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })} — « ${x.title} »${x.mode === 'remind' ? ' (en attente de ton choix)' : ''}`).join('\n');
 }
 
+/** 01/12 : pour l'app (MONTAGE › Ma pub) : pubs programmées + publiées ces 7 jours, avec vidéo et légende. */
+export async function plannedPubsList(): Promise<{ planned: Array<{ id: string; at: string; title: string; mode: string; url?: string; caption?: string }>; posted: Array<{ id?: string; title?: string; at: string }> }> {
+  const { getStudioJob } = await import('./video-studio.js');
+  const l = (await pubSlots()).filter(x => Date.parse(x.at) > Date.now()).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  const planned = await Promise.all(l.map(async x => { const j = await getStudioJob(x.jobId).catch(() => null); return { id: x.jobId, at: x.at, title: x.title, mode: x.mode, url: j?.url, caption: j?.caption }; }));
+  const posted = (await postedPubIds()).filter(p => Date.now() - Date.parse(p.at) < 7 * 86_400_000).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  return { planned, posted };
+}
+
 /** 30/11 : retire les créneaux (rappel / publication programmée) d'une pub. */
 export async function dropPubSlots(jobId: string): Promise<void> {
   await savePubSlots((await pubSlots()).filter(s => s.jobId !== jobId));
@@ -982,7 +994,8 @@ export async function replacePendingPubs(keepId: string, mine: string[] = []): P
   const posted = await postedPubIds();
   const old = (await listStudioJobs()).jobs.filter(j => j.id !== keepId && !mine.includes(j.id) && j.planId === 'pub' && j.status === 'done' && Date.now() - Date.parse(j.updatedAt) < 48 * 3600_000 && !posted.some(p => p.id === j.id));
   const all = await pubSlots();
-  const hit = old.filter(j => all.some(s => s.jobId === j.id) || Date.now() - Date.parse(j.updatedAt) < 24 * 3600_000);
+  // 01/12 : une pub déjà PROGRAMMÉE (mode publish, ex. 20h30 ce soir) n'est jamais retirée par ses nouvelles pubs
+  const hit = old.filter(j => !all.some(s => s.jobId === j.id && s.mode === 'publish') && (all.some(s => s.jobId === j.id) || Date.now() - Date.parse(j.updatedAt) < 24 * 3600_000));
   if (hit.length) await savePubSlots(all.filter(s => !hit.some(j => j.id === s.jobId)));
   return hit.map(j => j.title);
 }

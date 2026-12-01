@@ -1237,6 +1237,7 @@ export const business = {
   studioPublishTiktok: (jobId: string) => apiFetch<{ message: string }>('/api/studio/publish-tiktok', { method: 'POST', body: JSON.stringify({ job_id: jobId }) }),
   // 30/11 : sa pub (sa musique) → Dzaryx la publie au bon moment ; pubs animées style « Tout Oran »
   studioMyPub: (url: string, text: string) => apiFetch<{ text: string }>('/api/studio/my-pub', { method: 'POST', body: JSON.stringify({ url, text }) }),
+  studioPlanned: () => apiFetch<{ planned: Array<{ id: string; at: string; title: string; mode: string; url?: string; caption?: string }>; posted: Array<{ id?: string; title?: string; at: string }> }>('/api/studio/planned'),
   studioPubAction: (action: 'pub_ideas' | 'pub_mg' | 'pub_mine_wait' | 'pub_skip', idea = '') => apiFetch<{ text: string }>('/api/studio/pub-action', { method: 'POST', body: JSON.stringify({ action, idea }) }),
   studioEditOptions: () => apiFetch<EditOptions>('/api/studio/edit/options'),
   studioUploadUrl: (name: string) => apiFetch<{ uploadUrl: string; publicUrl: string; type: 'video' | 'image' | 'audio' }>('/api/studio/upload-url', { method: 'POST', body: JSON.stringify({ name }) }),

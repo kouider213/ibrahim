@@ -5,6 +5,12 @@
 - 29/11 Siri « combien de jours avant mon prochain changement de palier ? » → « mercredi 4 décembre » inventé sans outil (2 min après « mardi 1er » juste). Route du code liberteNext (fr-commands) : prochaine baisse, jour zéro, autorisé du jour depuis libOverview.
 - Banc : phase1 197/197 ; phase1b 23/25 (modif-prolonge / modif-prix-total KO aussi sans ces changements, test à revoir).
 
+## 2026-12-01 — Ses pubs de la semaine (v354)
+- Ses pubs (Telegram « ma pub » / album, ou app MONTAGE › Ma pub, plusieurs fichiers) = programmées toutes seules 1 par jour au meilleur créneau (jour pris = suivant) ; « maintenant » = publiée tout de suite. Traitées une par une (plus de 2 le même jour).
+- Une pub déjà programmée (mode publish) n'est plus retirée quand il envoie les siennes.
+- Contexte du cerveau : liste réelle des pubs prévues (« combien / quand »). App : carte « 📅 Mes pubs prévues » (date, vidéo, légende) + publiées 7 j. GET /api/studio/planned.
+- tgcall : vidéos d'un même album suivent la 1re (« ma pub »).
+
 ## 2026-12-01 — Pub programmée, relance sans dispo, rapport santé pro
 - Pub du jour 10h15 : voit la pub déjà programmée (pub:tiktok:slots) → « déjà programmée à 20h30 » au lieu de « pas de nouvelle pub ».
 - Relances : plus de « je vous la bloque ? » ni de dispo affirmée (brouillon Sherine « rah kayn automatique… nblokalik »).
