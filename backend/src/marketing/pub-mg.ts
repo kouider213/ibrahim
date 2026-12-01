@@ -201,6 +201,11 @@ export function cleanScript(raw: Partial<Script>): Script {
               .map((m, n) => [m[0] === 'in' ? 'in' : 'out', String(m[1]).replace(/<(?!\/?(br|b)\b)[^>]*>/gi, '').slice(0, 160), cue(m[2], n), /^\d{1,2}:\d{2}$/.test(String(m[3] ?? '')) ? String(m[3]) : String(o['time'])]);
             const at = (c: string) => words.findIndex(w => w.includes(c));
             ms.sort((x, y) => at(x[2]!) - at(y[2]!));   // les bulles apparaissent dans l'ordre où la voix dit leur mot
+            const pos = ms.map(m => at(m[2]!));   // 2 bulles sur le même mot (« confirmé » ×2) → réparties sur la phrase
+            if (pos.some((p, i) => p < 0 || (i > 0 && p <= pos[i - 1]!))) {
+              const idx = words.map((w, i) => (w.length >= 3 ? i : -1)).filter(i => i >= 0);
+              ms.forEach((m, i) => { m[2] = words[idx[Math.min(idx.length - 1, Math.floor(i * idx.length / ms.length))] ?? 0] ?? m[2]!; });
+            }
             if (!ms.length) o.type = 'photo'; else { o['msgs'] = ms; o['mind'] = 6.5; }
           }
         }
