@@ -1,3 +1,5 @@
+## 02/12 — v362 : carte « Pubs TikTok prévues » sur Aujourd'hui (toucher → MONTAGE › Ma pub)
+
 ## 02/12/2026 — Pub prête = UN seul message (vidéo + boutons)
 - Kouider : « il m'a renvoyé 2x la même pub » + « le texte qu'il écrit est trop long ». pubMgDone envoyait la vidéo dans le chat Dzaryx PUIS la même vidéo avec les boutons (bot notifs) + 3 pavés (musique, pack TikTok, conseils). Maintenant : un seul message (vidéo sans musique + boutons) ; la légende de l'équipe est gardée en silence.
 - Pubs du jour : « Récupération voiture aéroport Oran » (eda3d2c2) programmée lundi 7 20h30 ; « Réservation depuis le canapé » (156cdde0) annulée = même pub que « Location Oran Aéroport Sans Caution ».

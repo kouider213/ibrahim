@@ -39,7 +39,7 @@ export default function StudioScreen() {
   const [spent, setSpent] = useState(0);
   const [toast, setToast] = useState('');
   const [busy, setBusy] = useState(false);
-  const [tab, setTab] = useState<'editor' | 'retouche' | 'ia' | 'tiktok' | 'mapub'>('editor');
+  const [tab, setTab] = useState<'editor' | 'retouche' | 'ia' | 'tiktok' | 'mapub'>(() => { try { const t = sessionStorage.getItem('dz:studio-tab'); sessionStorage.removeItem('dz:studio-tab'); if (t === 'mapub') return 'mapub'; } catch { /* rien */ } return 'editor'; });
 
   // Création
   const [mode, setMode] = useState<'viral' | 'single'>('viral');
