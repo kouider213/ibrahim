@@ -2861,7 +2861,7 @@ Ne dis "appel programmé" que si le résultat commence par ✅.`,
     input_schema: {
       type: 'object' as const,
       properties: {
-        ma_voix: { type: 'boolean', description: 'send_voice : true = le vocal part avec la VRAIE voix de Kouider (outil ma_voix), sinon voix de Dzaryx' },
+        ma_voix: { type: 'boolean', description: 'send_voice : ignoré — 02/12 un vocal WhatsApp part TOUJOURS avec la vraie voix de Kouider (jamais celle de Dzaryx), et il l\'écoute avant l\'envoi' },
         action: { type: 'string', enum: ['unread', 'read', 'look', 'photos', 'documents', 'voice', 'send_voice', 'drafts', 'send', 'send_file', 'save_client', 'save_contact', 'status', 'connect'] },
         country: { type: 'string', description: "Pays du numéro s'il n'a pas d'indicatif : FR, DZ, BE, MA, TN…" },
         name: { type: 'string', description: 'Nom du client / du contact (save_client, save_contact)' },

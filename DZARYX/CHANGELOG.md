@@ -1,3 +1,9 @@
+## 02/12/2026 — WhatsApp : vocaux avec la voix de Kouider + propriétaires / collaborations
+- Kouider : un propriétaire lui propose son appartement en vocal ; Dzaryx doit écouter, présenter nos services, répondre, et répondre en vocal TOUJOURS avec sa voix, qu'il écoute avant l'envoi.
+- Client en vocal → réponse préparée + vocal fait avec la voix clonée de Kouider (speakAsKouider) envoyé sur son Telegram ; « oui » = CE vocal part, « écrit » = le texte, « non » = rien. Texte changé → nouveau vocal à écouter avant.
+- La voix de Dzaryx n'est plus jamais utilisée pour un vocal WhatsApp (pas de repli) ; Karim ne peut pas envoyer de vocal.
+- REPLY_SYSTEM : kind « partenariat » (propriétaire / collaboration) → pas de dates/âge, présentation FIK, question du bien (quartier, type, photos, prix, dispo), aucune commission inventée. PARTNER_RE : pas de 1er message auto ni de demande de location.
+
 ## 02/12/2026 — Relances : faux client TikTok « Sherine💍 » reproposé plusieurs fois
 - Compte TikTok renommé (« منتوجات رينا » → « Sherine💍 ») : son vieux message du 01/09 est devenu une « nouvelle » demande le 29/11 → relancé le 01/12 (relance « sans réponse ») puis le 02/12 (réveil « fêtes »), avec 2 clés différentes.
 - relance-clients : une demande dont le texte = une demande plus ancienne (3 j+) sous un autre nom n'est jamais relancée ; un client TikTok proposé par une relance ne revient plus par l'autre pendant 21 j (clé ttany).
