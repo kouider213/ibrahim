@@ -1,3 +1,9 @@
+## 02/12/2026 — Relance de réveil alors qu'il était déjà sur la route + pub 7j/7 refaite
+- 05h48 : relance « tu ne m'as toujours pas répondu » 3 min après un appel Siri (voix Gemini) et en route vers la salle avec CarPlay.
+  Cause : /api/call/realtime-gemini ne passait pas par noteKouiderActivity ; la relance ne revérifiait ni GPS ni CarPlay.
+  Fix : /api/call/summary marque Kouider actif s'il a parlé ; morning-routine alreadyUp(from) = parlé / car:last-event / GPS hors maison, vérifié avant le 1er message ET avant chaque relance.
+- Pubs : clampWords 18 → 24 car. et jamais de petit mot pendant en fin de ligne (« TRAVAIL LE ») ; pub de1f8f9f re-rendue.
+
 ## 01/12/2026 (nuit) — UN message du matin (Kouider : « oui »)
 - digest.ts route 'morning' : entre 5h30 et 7h30 (Bruxelles), briefing ☀️, BI 📊, démarchage 📤, auto-test 🩺, pistes 💡/📈, saisons 📅, bilan du mois → gardés (kv morning:bundle), envoyés en UN message à 7h30 (job morning-bundle), briefing en premier, découpé proprement si > 3800 car. Jamais gardés : clients, alertes, appels, questions à boutons, Liberté. Reste non envoyé (redémarrage à 7h30) → part avec le point de 12h30.
 

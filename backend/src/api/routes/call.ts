@@ -953,6 +953,8 @@ router.post('/summary', requireCallerAuth, async (req, res) => {
   const { lines, durationS, toolsTracked } = req.body as { lines?: CallLine[]; durationS?: number; toolsTracked?: boolean };
   if (!Array.isArray(lines)) { res.status(400).json({ error: 'lines required' }); return; }
   try {
+    // 02/12 : la voix Gemini (Siri, appels) ne passait jamais par noteKouiderActivity → relance de réveil alors qu'il venait de parler
+    if (callActor(req) === 'kouider' && lines.some(l => l?.role === 'user' && String(l.text ?? '').trim())) void noteKouiderActivity().catch(() => null);
     if (await isPrivate(callActor(req)).catch(() => false)) { res.json({ memory: null, private: true }); return; }
     const mem = await summarizeCall(callActor(req), lines.slice(-200), Number(durationS) || 0, toolsTracked === true);
     res.json({ memory: mem });
