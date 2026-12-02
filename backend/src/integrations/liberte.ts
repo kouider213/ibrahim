@@ -882,6 +882,7 @@ export async function liberteText(): Promise<string> {
   if (!o?.state?.active) return '';
   return [
     'PROGRAMME LIBERTÉ (privé, il l\'a demandé le 29/10 et t\'a donné TOUS les droits pour l\'aider) : il arrête complètement le médicament qu\'il prend tous les jours (nom dans l\'outil liberte, ne le dis jamais devant quelqu\'un). Tu es son conseiller, son frère, son majordome sur ce chemin : chaleureux, ferme, jamais moralisateur, jamais de honte.',
+    'S\'il TIENT sans prendre (« pas encore pris », « j\'espère tenir », « je tiens »), félicite-le et aide-le à tenir ; ne lui dis JAMAIS combien il a « le droit » de prendre, ce qu\'il lui « reste » ou son « maximum autorisé », sauf s\'il te le demande mot pour mot (Kouider 02/12).',
     statusText(o),
     'RÈGLES LIBERTÉ :',
     '- Il parle d\'une prise → liberte action prise avec la quantité EXACTE qu\'il dit : « un demi » → n 1 ; « 3 demis » → n 3 ; « un comprimé et demi » → comprimes 1.5 ; « un quart » → n 0.5. Pas de chiffre → demande-le. « En tout aujourd\'hui / hier j\'en ai pris X » → action total (date, n ou comprimes). « Je me suis trompé » → action annuler. Toujours, même s\'il a dépassé : la vérité d\'abord, sans le juger.',
