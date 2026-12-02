@@ -88,7 +88,7 @@ Règles :
 - 6 à 9 scènes, 25 à 45 secondes de voix au total.
 - Défilé (cars) : chaque voiture nommée par un mot DIFFÉRENT dans la voix (« la Clio, la Sandero, le Creta » ; pas deux fois « Clio »).
 - "say" = français PARFAIT AVEC TOUS SES ACCENTS (« réserver », « cachés », « aéroport ») : c'est ce que la voix lit. Seuls les repères ("mot_de_say", "cues") s'écrivent sans accent et en minuscules (ex. "aeroport"), et chacun est un mot présent dans say de CETTE scène.
-- Textes écran courts : l1, l2, sub, LIBELLÉS ≤ 18 caractères ; title ≤ 22 caractères (hors balises).
+- Textes écran courts : l1, l2, sub, LIBELLÉS ≤ 18 caractères, et chaque ligne doit avoir un sens seule (jamais finir par « le », « de », « et »…) ; title ≤ 22 caractères (hors balises).
 - INTERDIT : prix, promo, gratuité, « disponible », « dispo », « il reste … », « dernières places », nombre de voitures restantes, dates de dispo — on ne dit JAMAIS qu'une voiture est libre. Urgence autorisée seulement générale (« pour les fêtes, les voitures partent vite », « réserve tôt »).
 - Uniquement des conditions VRAIES (liste fournie), rien d'inventé (pas de livraison gratuite, pas de « premium » non prouvé). Les galères/problèmes restent généraux et vécus (taxis, attente, valises, stress) : aucun chiffre, aucune accusation des concurrents.
 - Si un client apparaît (avis, formulaire, message, POV) : il s'appelle UNIQUEMENT « Client FIK ». Jamais de prénom ni de nom (ni inventé, ni réel, ni personnage public).
@@ -133,7 +133,14 @@ JSON : {"concepts":[{"title":"titre court","format":"id du format","angle":"l'an
   return `🎬 Je t'ai envoyé 3 idées de pub avec des boutons :\n${list.map((c, i) => `${i + 1}. « ${c.title} » — ${c.pitch}`).join('\n')}\nChoisis-en une (bouton, ou « fais la 2 ») et je la fabrique (prête en 10 min environ).`;
 }
 
-const clampWords = (t: string, max: number) => { let out = ''; for (const w of t.split(/\s+/)) { if ((out + ' ' + w).trim().length > max) break; out = (out + ' ' + w).trim(); } return out || t.slice(0, max); };
+// Coupe à `max` caractères SANS laisser un petit mot pendant (« TRAVAIL LE » → bug 01/12).
+const DANGLING = /^(le|la|les|l'|de|du|des|d'|un|une|et|ou|à|a|au|aux|en|on|tu|ton|ta|tes|ce|ces|pour|par|sur|avec|sans|dans|qui|que|si|ne|pas|plus|vous|nous|je|il|ils)$/i;
+const clampWords = (t: string, max: number) => {
+  if (t.trim().length <= max) return t.trim();
+  const ws: string[] = []; for (const w of t.split(/\s+/)) { if ([...ws, w].join(' ').length > max) break; ws.push(w); }
+  while (ws.length > 1 && DANGLING.test(ws[ws.length - 1]!)) ws.pop();
+  return ws.join(' ') || t.slice(0, max);
+};
 // 26/11 règle : jamais dire qu'une voiture est disponible / qu'il en reste → scène retirée si le script le fait quand même
 export const DISPO_RE = /\b(dispo(nible)?s?|il (en )?reste|derni[eè]res? (places?|voitures?)|plus que \d|reste \d|gratuit[e]?s?|promo|offert[e]?s?)\b|\d[\d\s.,]*\s?(€|euros?\b|da\b|dinars?\b)|\b(mille|cent|cents) (euros?|dinars?)\b/i;
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -149,7 +156,7 @@ export function cleanScript(raw: Partial<Script>): Script {
       const fb = (n: number) => { const w = words.filter(x => x.length >= 4); return (w.length ? w : words)[Math.min(n, (w.length ? w : words).length - 1)] ?? 'fik'; };
       const cue = (c: unknown, n: number) => { const x = norm(String(c ?? '')); return x && words.some(w => w.includes(x)) ? x : fb(n); };
       const o: Scene = { ...s, k, say, type: String(s.type) };
-      for (const f of ['l1', 'l2', 'sub', 'pill']) if (typeof o[f] === 'string') o[f] = clampWords(String(o[f]), f === 'sub' ? 34 : 18);
+      for (const f of ['l1', 'l2', 'sub', 'pill']) if (typeof o[f] === 'string') o[f] = clampWords(String(o[f]), f === 'sub' ? 34 : 24); // le rendu (.fit) rétrécit la police : 24 car. restent lisibles
       if (Array.isArray(o['cues'])) o['cues'] = (o['cues'] as unknown[]).slice(0, 3).map(cue);
       if ((o.type === 'hook' || o.type === 'urg')) { const c = (o['cues'] as string[] | undefined) ?? []; while (c.length < 3) c.push(fb(c.length)); o['cues'] = c; }
       if (Array.isArray(o['rows'])) o['rows'] = (o['rows'] as unknown[][]).filter(Array.isArray).slice(0, 6).map((r, n) => [String(r[0] ?? '').toUpperCase(), cue(r[1], n), ...(r[2] ? [String(r[2])] : [])]);
