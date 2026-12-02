@@ -73,6 +73,17 @@ async function locate(place: string): Promise<Spot | null> {
   return g ? { ...g, label: place } : null;
 }
 
+/** 02/12 : c'est SA demande → jamais trié en résumé / gardé par le bouclier famille ; longues listes coupées proprement. */
+async function send(text: string): Promise<void> {
+  const parts: string[] = [];
+  let cur = '';
+  for (const line of text.split('\n')) {
+    if ((cur + '\n' + line).length > 3500 && cur) { parts.push(cur); cur = line; } else cur = cur ? `${cur}\n${line}` : line;
+  }
+  if (cur) parts.push(cur);
+  for (const p of parts) await queueTelegramMessage(p, undefined, 'kouider', undefined, true, true).catch(() => {});
+}
+
 /** Appelé à chaque position GPS de Kouider (assistant GPS).
  *  02/11 : 7 « Tu es arrivé — maison » d'un coup → positions traitées une par une (verrou) + armement hors zone. */
 let chain: Promise<void> = Promise.resolve();
@@ -80,33 +91,46 @@ export function checkPlaceReminders(pos: { lat: number; lng: number }): Promise<
   chain = chain.then(() => checkOnce(pos)).catch(() => {});
   return chain;
 }
-/** Magasin où il est arrêté (Google Places autour de lui), seulement quand il est IMMOBILE (pas en passant en voiture). */
+/** Magasin où il est arrêté (Google Places autour de lui), seulement quand il est IMMOBILE (pas en passant en voiture).
+ *  02/12 revue : GPS dans un magasin = ±100 m → seuils larges ; arrêts déjà regardés gardés (maison, travail : 0 appel Google en plus). */
+type Shop = { name: string; lat: number; lng: number; addr: string };
 let lastPos: { lat: number; lng: number; at: number } | null = null;
-let stopChecked: { lat: number; lng: number; shops: Array<{ name: string; lat: number; lng: number; addr: string }> } | null = null;
-async function shopsWhereStopped(pos: { lat: number; lng: number }): Promise<Array<{ name: string; lat: number; lng: number; addr: string }>> {
-  const now = Date.now();
-  const prev = lastPos;
-  if (!prev || km(prev, pos) * 1000 > 60) { lastPos = { ...pos, at: now }; return stopChecked && km(stopChecked, pos) * 1000 < 150 ? stopChecked.shops : []; }
-  if (now - prev.at < 90_000) return stopChecked && km(stopChecked, pos) * 1000 < 150 ? stopChecked.shops : [];   // pas encore arrêté
-  if (stopChecked && km(stopChecked, pos) * 1000 < 150) return stopChecked.shops;      // déjà regardé pour cet arrêt
+const stops: Array<{ lat: number; lng: number; at: number; shops: Shop[]; deep: boolean }> = [];
+const knownStop = (pos: { lat: number; lng: number }) => stops.find(x => km(x, pos) * 1000 < 150 && Date.now() - x.at < 7 * 86_400_000);
+async function nearbyShops(pos: { lat: number; lng: number }, extra: string): Promise<Shop[]> {
   const key = process.env['GOOGLE_MAPS_API_KEY'];
   if (!key) return [];
-  const j = await fetch(`https://maps.googleapis.com/maps/api/place/nearbysearch/json?location=${pos.lat},${pos.lng}&radius=150&language=fr&key=${key}`, { signal: AbortSignal.timeout(8000) })
+  const j = await fetch(`https://maps.googleapis.com/maps/api/place/nearbysearch/json?location=${pos.lat},${pos.lng}&language=fr&key=${key}&${extra}`, { signal: AbortSignal.timeout(8000) })
     .then(r => r.json()).catch(() => ({})) as { results?: Array<{ name: string; vicinity?: string; types?: string[]; geometry: { location: { lat: number; lng: number } } }> };
-  const shops = (j.results ?? []).filter(x => !(x.types ?? []).some(t => /route|locality|political/.test(t))).map(x => ({ name: x.name, addr: x.vicinity ?? '', ...x.geometry.location }));
-  stopChecked = { ...pos, shops };
-  return shops;
+  return (j.results ?? []).filter(x => !(x.types ?? []).some(t => /route|locality|political/.test(t))).map(x => ({ name: x.name, addr: x.vicinity ?? '', ...x.geometry.location }));
 }
+export async function shopsWhereStopped(pos: { lat: number; lng: number }, brands: string[]): Promise<Shop[]> {
+  const now = Date.now();
+  const prev = lastPos;
+  if (!prev || km(prev, pos) * 1000 > 120) { lastPos = { ...pos, at: now }; return []; }
+  if (now - prev.at < 90_000) return [];   // pas encore arrêté (feu rouge, bouchon)
+  let st = knownStop(pos);
+  if (!st) { st = { ...pos, at: now, shops: await nearbyShops(pos, 'radius=200'), deep: false }; stops.push(st); if (stops.length > 40) stops.shift(); }
+  // Rien de ses enseignes dans les 20 lieux « connus » → 2e regard : les magasins les plus PROCHES (une fois par arrêt)
+  if (!st.deep && !st.shops.some(x => matchBrand(x.name, brands))) {
+    st.deep = true;
+    const type = brands.some(b => SHOPS.includes(b)) ? 'supermarket' : 'store';
+    st.shops = [...st.shops, ...await nearbyShops(pos, `rankby=distance&type=${type}`)];
+  }
+  return st.shops;
+}
+export const matchBrand = (name: string, brands: string[]) => { const n = ` ${normName(name)} `; return brands.some(b => n.includes(` ${normName(b)} `)); };
 
 async function checkOnce(pos: { lat: number; lng: number }): Promise<void> {
   const all = await list();
   let changed = false;
   const needShops = all.some(r => !r.done && r.brands?.length && (!r.from || Date.now() >= Date.parse(r.from)));
-  const shops = needShops ? await shopsWhereStopped(pos).catch(() => []) : [];
+  const allBrands = [...new Set(all.filter(r => !r.done && r.brands?.length).flatMap(r => r.brands!))];
+  const shops = needShops ? await shopsWhereStopped(pos, allBrands).catch(() => []) : [];
   for (const r of all) {
     if (r.done) continue;
     if (r.brands?.length) {
-      const hit = shops.find(x => km(pos, x) * 1000 <= 160 && r.brands!.some(b => normName(x.name).startsWith(normName(b)) || normName(x.name).includes(` ${normName(b)}`) || normName(x.name) === normName(b)));
+      const hit = shops.filter(x => km(pos, x) * 1000 <= 220 && matchBrand(x.name, r.brands!)).sort((a, b) => km(pos, a) - km(pos, b))[0];
       if (!hit) { if (r.armed === false && !shops.length) { r.armed = true; changed = true; } continue; }
       if (r.armed === false) continue;
       if (r.from && Date.now() < Date.parse(r.from)) continue;
@@ -116,7 +140,7 @@ async function checkOnce(pos: { lat: number; lng: number }): Promise<void> {
       changed = true;
       const where = `${hit.name}${hit.addr ? `, ${hit.addr}` : ''}`;
       await save(all);
-      await queueTelegramMessage(`📍 Tu es au ${where}\n🔔 ${r.text}${r.task ? '\n⏳ Je te prépare ça, ça arrive dans une minute.' : ''}`).catch(() => {});
+      await send(`📍 Tu es chez ${where}\n🔔 ${r.text}${r.task ? '\n⏳ Je te prépare ça, ça arrive dans une minute.' : ''}`);
       emitProactive(`📍 ${hit.name} : ${r.text.slice(0, 80)}`, 'alert', `${where} — ${r.text}`);
       if (r.task) void runTask(r.task, where);
       continue;
@@ -139,7 +163,7 @@ async function checkOnce(pos: { lat: number; lng: number }): Promise<void> {
     const where = r.points?.length ? (near as { label: string }).label : r.place;
     const text = `📍 ${r.on === 'leave' ? 'Tu pars de' : 'Tu es arrivé —'} ${where}\n🔔 ${r.text}${r.task ? '\n⏳ Je te prépare ça, ça arrive dans une minute.' : ''}`;
     await save(all);   // enregistré AVANT d'envoyer : jamais deux fois
-    await queueTelegramMessage(text).catch(() => {});
+    await send(text);
     emitProactive(`📍 ${where.split(',')[0]} : ${r.text.slice(0, 80)}`, 'alert', text);
     if (r.task) void runTask(r.task, where);
   }
@@ -151,10 +175,21 @@ async function runTask(task: string, where: string): Promise<void> {
   try {
     const { processMessage } = await import('../conversation/orchestrator.js');
     const { stripToolTrace } = await import('./supabase.js');
+    // vraie recherche internet pour la partie « choisis le meilleur / prix » (sans ses infos perso dans la requête)
+    let web = '';
+    if (/meilleur|choisi|prix|promo|compar|whey|cr[ée]atine|acheter|lien/i.test(task)) {
+      const q = task.replace(/\([^)]*\)/g, ' ').replace(/\b(moi|ma femme|mon fils|mes parents|ibrahim|kouider)\b/gi, ' ').replace(/\s+/g, ' ').slice(0, 180);
+      const r = await Promise.race([
+        import('./web-search-provider.js').then(m => m.multiProviderWebSearch(`${q} ${where.split(',')[0]} Belgique ${new Date().getFullYear()}`, 'place-task')).catch(() => null),
+        new Promise<null>(res => setTimeout(() => res(null), 9000)),
+      ]);
+      if (r && r.results_count > 0 && !/^NO_DATA/.test(r.text)) web = `\n[RÉSULTATS RECHERCHE INTERNET (faite par le code, ${r.source}) — cite seulement ces sources :\n${r.text.slice(0, 2500)}]`;
+    }
     const msg = `[Rappel de lieu programmé par Kouider : il vient d'arriver à ${where}. Fais MAINTENANT ce qu'il t'avait demandé pour ce moment, avec tout ce que tu sais de lui (dossier, FORME, objectifs, produits, règles, famille) et la recherche internet si utile. Réponse prête à utiliser dans le magasin : liste claire par rayon, quantités, pas de question.]\n${task}`;
-    const out = await processMessage(msg, 'voice_kouider', true);
+    const out = await processMessage(msg + web, 'voice_kouider', true);
     const t = stripToolTrace(out.text ?? '').trim();
-    if (t) await queueTelegramMessage(`🛒 ${t}`.slice(0, 3900));
+    if (t) await send(`🛒 ${t}`);
+    else await send(`⚠️ Je n'ai pas réussi à préparer « ${task.slice(0, 80)} » — redemande-le-moi ici.`);
   } catch (e) { console.warn('[place-reminders] task', e instanceof Error ? e.message : e); }
 }
 

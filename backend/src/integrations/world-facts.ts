@@ -49,8 +49,13 @@ const PRIVATE = /\bfik\b|r[ée]sa\b|r[ée]serv|\bclients?\b|flotte|caisse|b[ée]
 let kDay = '', kCount = 0;
 const K_MAX = 25;   // Tavily gratuit = 1 000 / mois : 25 par jour pour ces questions, l'actu garde le reste
 
+// 02/12 revue : « comment ça va ? », « est-ce que tu peux m'envoyer… » = bavardage / ordre → pas de recherche ni de réponse « ChatGPT »
+const SMALLTALK = /\bcomment (?:ça|ca|tu) va|\bcomment vas|\bcomment tu t'appelles|\bça va\b.{0,12}$|\btu fais quoi\b|\bt'es o[uù]\b/i;
+const ORDER = /\b(?:tu peux|peux-tu|tu pourrais|pourrais-tu|envoie|envoyer|mets|mettre|ajoute|supprime|annule|programme|r[ée]serve|appelle|rappelle|note|enregistre|ouvre|lance|publie)\b/i;
+const EXPLAIN = /\bpourquoi\b|\bexplique|\bc'?est quoi\b|\bdiff[ée]rence\b|\bqu'est.?ce que c'est\b|\bconseill|\bmeilleur/i;
 export function isKnowledgeQuestion(msg: string): boolean {
   const m = ownWords(msg);
+  if (SMALLTALK.test(m) || (ORDER.test(m) && !EXPLAIN.test(m))) return false;
   return m.length >= 15 && m.length <= 500 && KNOW.test(m) && !PRIVATE.test(m);
 }
 
