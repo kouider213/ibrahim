@@ -1,3 +1,9 @@
+## 02/12/2026 — FORME : abdos/biceps de fin de séance OPTIONNELS
+- Kouider : « ces séries d'abdos doivent pas être obligées, je dois pouvoir choisir ».
+- withAddons() marque optional les compléments ajoutés + les abdos de fin (hors jour abdos/cardio).
+- App séance : badge « ➕ Optionnel — tu choisis » + bouton « ⏭ Pas aujourd'hui » (1 tap, sans confirmation) ; un optionnel non fait n'est plus compté « non fait » dans le bilan.
+- Telegram : « (optionnel) » dans la séance, coach live : « dis « je saute » ».
+
 ## 02/12/2026 — Relance de réveil alors qu'il était déjà sur la route + pub 7j/7 refaite
 - 05h48 : relance « tu ne m'as toujours pas répondu » 3 min après un appel Siri (voix Gemini) et en route vers la salle avec CarPlay.
   Cause : /api/call/realtime-gemini ne passait pas par noteKouiderActivity ; la relance ne revérifiait ni GPS ni CarPlay.

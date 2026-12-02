@@ -171,6 +171,7 @@ function lateAdvice(l: Live, margin: number | null, once = false): string {
 function exLine(e: Exercise, sug: { kg: number | null; last?: string; up?: boolean }, warm = false): string {
   const kg = sug.kg != null ? ` — charge conseillée ${sug.kg} kg${sug.up ? ' ⬆️ (tu as tout réussi la dernière fois)' : ''}` : ' — 1re fois : prends une charge où tu fais 12 reps propres en gardant 2 reps en réserve';
   return [`▶️ ${e.name} : ${e.sets} × ${e.reps}, repos ${e.rest} s${kg}`, sug.last ? `   Dernière fois : ${sug.last}` : '', `   💡 ${e.tip}`,
+    e.optional ? '   ➕ Optionnel : tu le fais si tu veux, sinon dis « je saute » (rien ne sera compté comme raté).' : '',
     warm ? warmupLine(sug.kg) : '', platesLine(e.name, sug.kg)].filter(Boolean).join('\n');
 }
 

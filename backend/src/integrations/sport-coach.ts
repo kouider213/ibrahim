@@ -29,6 +29,7 @@ export const ROTATION: SessionType[] = ['push', 'pull', 'legs', 'cardio', 'upper
 export interface Exercise {
   id: string; name: string; muscle: Muscle; sets: number; reps: string; rest: number;   // reps : « 8-10 », « 40 s », « 10/côté »
   tip: string; alt: string[]; step?: number;                                           // step : kg ajoutés quand tout est réussi
+  optional?: boolean;                                                                  // 02/12 : complément (abdos/biceps de fin) → il choisit de le faire ou pas
 }
 
 const ex = (id: string, name: string, muscle: Muscle, sets: number, reps: string, rest: number, tip: string, alt: string[], step?: number): Exercise =>
@@ -138,7 +139,7 @@ export const ALL_EXERCISES = (): Exercise[] => [...Object.values(SESSIONS).flatM
 const PROGRAM_KEY = 'kouider:sport:program';
 const DEFAULT_SESSIONS = structuredClone(SESSIONS);
 const DEFAULT_ROTATION = [...ROTATION];
-export interface ProgramExercise { name: string; sets?: number; reps?: string | number; rest?: number; tip?: string; muscle?: string; alt?: string[] }
+export interface ProgramExercise { name: string; sets?: number; reps?: string | number; rest?: number; tip?: string; muscle?: string; alt?: string[]; optional?: boolean }
 export interface ProgramSession { label: string; emoji?: string; focus?: string; warmup?: string; exercises: ProgramExercise[] }
 interface SportProgram { sessions: ProgramSession[]; source?: string; updatedAt: string }
 let programLoadedAt = 0;
@@ -202,9 +203,13 @@ export function withAddons(list: ProgramExercise[], rules: SportAddon[] = addons
     for (const cand of [...pool.slice(seed), ...pool.slice(0, seed)]) {
       if (have >= r.min) break;
       if (out.some(e => norm(e.name) === norm(cand.name))) continue;
-      out.splice(at++, 0, { ...cand }); added.push(cand.name); have++;
+      out.splice(at++, 0, { ...cand, optional: true }); added.push(cand.name); have++;
     }
   }
+  // 02/12 Kouider : « ces séries d'abdos doivent pas être obligées, je dois pouvoir choisir » → les abdos de fin (hors jour abdos)
+  // et les compléments ajoutés sont OPTIONNELS : proposés, jamais comptés comme « non faits ».
+  if (!coreDay) { let k = out.length; while (k > 0 && guessMuscle(out[k - 1]!.name, out[k - 1]!.muscle) === 'cardio') k--;
+    while (k > 0 && guessMuscle(out[k - 1]!.name, out[k - 1]!.muscle) === 'abdos') { out[k - 1] = { ...out[k - 1]!, optional: true }; k--; } }
   return { exercises: out, added };
 }
 async function loadAddons(): Promise<void> {
@@ -220,7 +225,7 @@ export async function setSportAddon(group: AddonGroup, min: number): Promise<str
   return addonsText();
 }
 export function addonsText(): string {
-  return addons.length ? `➕ Compléments à CHAQUE séance muscu : ${addons.map(a => `${a.min} exercice(s) ${a.group === 'abdos' ? 'd\'abdos' : 'de biceps (pas les jours abdos/cardio)'}`).join(' · ')} — ajoutés tout seuls s'il en manque, même quand il change de séance au dernier moment.` : '➕ Aucun complément obligatoire.';
+  return addons.length ? `➕ Compléments à CHAQUE séance muscu : ${addons.map(a => `${a.min} exercice(s) ${a.group === 'abdos' ? 'd\'abdos' : 'de biceps (pas les jours abdos/cardio)'}`).join(' · ')} — ajoutés tout seuls s'il en manque, même quand il change de séance au dernier moment. OPTIONNELS (02/12) : proposés à la fin, il choisit de les faire ou pas ; ne jamais lui reprocher de les avoir sautés.` : '➕ Aucun complément obligatoire.';
 }
 function toSession(p: ProgramSession, slot: SessionType): typeof SESSIONS[SessionType] {
   const used = new Set<string>();
@@ -231,9 +236,10 @@ function toSession(p: ProgramSession, slot: SessionType): typeof SESSIONS[Sessio
     if (used.has(id)) id = `${slot}_${slug(e.name)}_${used.size}`;
     used.add(id);
     const muscle = (['pecs', 'dos', 'epaules', 'bras', 'jambes', 'abdos', 'cardio'] as Muscle[]).includes(e.muscle as Muscle) ? e.muscle as Muscle : known?.muscle ?? guessMuscle(e.name, e.muscle);
-    return ex(id, e.name.slice(0, 80), muscle, Math.max(1, Math.min(10, Math.round(Number(e.sets) || 3))), String(e.reps ?? '10-12').slice(0, 20),
+    const x = ex(id, e.name.slice(0, 80), muscle, Math.max(1, Math.min(10, Math.round(Number(e.sets) || 3))), String(e.reps ?? '10-12').slice(0, 20),
       Math.max(0, Math.min(300, Math.round(Number(e.rest) || (muscle === 'cardio' || muscle === 'abdos' ? 45 : 90)))),
       (e.tip || known?.tip || 'Mouvement contrôlé, amplitude complète, pas d\'élan.').slice(0, 200), (e.alt?.length ? e.alt : known?.alt ?? []).slice(0, 3), known?.step);
+    return e.optional ? { ...x, optional: true } : x;
   });
   const muscles = [...new Set(exercises.map(e => e.muscle))];
   return { label: p.label.slice(0, 40).toUpperCase(), emoji: p.emoji?.slice(0, 4) || DEFAULT_SESSIONS[slot].emoji,
@@ -558,7 +564,8 @@ export function sessionText(type: SessionType, minutes: number, log: SessionLog[
   const lines = fit.exercises.map((e, i) => {
     const sug = suggestFor(e, log, date);
     const kg = sug.kg != null ? ` — ${sug.kg} kg${sug.up ? ' ⬆️' : ''}` : '';
-    return compact ? `${i + 1}. ${e.name} ${e.sets}×${e.reps}${kg}` : `${i + 1}. ${e.name} — ${e.sets} × ${e.reps}, repos ${e.rest ? `${e.rest} s` : '—'}${kg}\n   💡 ${e.tip}`;
+    const opt = e.optional ? ' (optionnel)' : '';
+    return compact ? `${i + 1}. ${e.name}${opt} ${e.sets}×${e.reps}${kg}` : `${i + 1}. ${e.name}${opt} — ${e.sets} × ${e.reps}, repos ${e.rest ? `${e.rest} s` : '—'}${kg}\n   💡 ${e.tip}`;
   });
   return [
     `${s.emoji} ${s.label} — ${s.focus}${fit.express ? ` (version ${minutes} min)` : ''}`,
