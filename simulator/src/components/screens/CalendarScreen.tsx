@@ -1,7 +1,9 @@
 import { useState, useEffect, useMemo } from 'react';
 import { business, apiFetch, getSimActor, type Booking } from '../../services/api.ts';
 import { SkeletonCards } from '../ui/Premium.tsx';
-import { T, tone, Screen, PageHeader, HeadBtn, Chips, Segmented, Card, Badge, Btn, SectionTitle, Kpi, KpiGrid, Sheet, Field, Toggle, inputStyle as kitInput } from '../ui/Kit.tsx';
+import { T, tone, Screen, PageHeader, HeadBtn, Segmented, Badge, Btn, Sheet, Field, Toggle, inputStyle as kitInput } from '../ui/Kit.tsx';
+import { Panel, List, Item, IconTile, StatStrip, Pill } from '../ui/Pro.tsx';
+import { Icon } from '../ui/Icon.tsx';
 
 type Source = 'fik' | 'kouider' | 'houari';
 type Filter = 'all' | Source;
@@ -200,121 +202,120 @@ export default function CalendarScreen() {
     .filter(b => stKey(b.status) !== 'REJECTED' && (b.start_date.slice(0, 7) === pfx || b.end_date.slice(0, 7) === pfx || (b.start_date <= `${pfx}-31` && b.end_date >= `${pfx}-01`)))
     .sort((a, b) => a.start_date.localeCompare(b.start_date));
   const showBookings = filter === 'all' || filter === 'fik';
-  const navBtn = { width: 40, height: 40, borderRadius: 12, border: `1px solid ${T.line}`, background: 'rgba(var(--dz-ink-rgb),0.022)', color: T.accent, fontSize: 20, cursor: 'pointer' } as const;
+  const navBtn = { width: 34, height: 34, borderRadius: 10, border: '1px solid var(--dz-card-line)', background: 'var(--dz-track)', color: T.text, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' } as const;
 
-  const BookingLine = ({ b, onClick }: { b: Booking; onClick?: () => void }) => {
+  const BookingItem = ({ b, onClick }: { b: Booking; onClick?: () => void }) => {
     const col = STATUS_COL[stKey(b.status)] ?? T.faint;
+    const sd = parseYmd(b.start_date);
     return (
-      <Card accent={col} pad={12} onClick={onClick} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        <div style={{ width: 52, flexShrink: 0, textAlign: 'center' }}>
-          <div style={{ fontSize: 18 }}>🚗</div>
-          <div style={{ fontSize: 11.5, color: T.faint, marginTop: 2 }}>Location</div>
-        </div>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 15, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{b.client_name}</div>
-          <div style={{ fontSize: 13, color: T.muted }}>{b.cars?.name ?? '—'} · {shortD(b.start_date)} → {shortD(b.end_date)}</div>
-        </div>
-        <Badge color={col}>{STATUS_FR[stKey(b.status)] ?? b.status}</Badge>
-      </Card>
+      <Item onClick={onClick}
+        lead={<div style={{ width: 42, height: 46, borderRadius: 12, flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'var(--dz-track)', border: '1px solid var(--dz-card-line)' }}>
+          <span style={{ fontFamily: T.mono, fontSize: 9.5, letterSpacing: '0.06em', color: col, textTransform: 'uppercase' }}>{sd.toLocaleDateString('fr-FR', { month: 'short' }).replace('.', '')}</span>
+          <span className="dz-num" style={{ fontSize: 17, fontWeight: 650, letterSpacing: '-0.03em', lineHeight: 1.1 }}>{sd.getDate()}</span>
+        </div>}
+        title={b.client_name} sub={`${b.cars?.name ?? '—'} · ${shortD(b.start_date)} → ${shortD(b.end_date)}`}
+        right={<Badge color={col}>{STATUS_FR[stKey(b.status)] ?? b.status}</Badge>} />
     );
   };
+  const weeks = Math.ceil(cells.length / 7);
+  const dayItems = [
+    ...selectedGc.map((e, idx) => ({ k: `g${e.id ?? idx}`, time: fmtTime(e), sort: e.start.dateTime ?? '', col: SOURCE_COL[e.source], title: e.summary, sub: e.description, tag: SOURCE_LABEL[e.source] })),
+    ...(showBookings ? selectedBookings.map(b => {
+      const st = b.start_date.slice(0, 10) === selected, en = b.end_date.slice(0, 10) === selected;
+      return { k: `b${b.id}`, time: st ? 'Départ' : en ? 'Retour' : 'En cours', sort: st || en ? '0' : '~', col: STATUS_COL[stKey(b.status)] ?? T.faint, title: `${b.client_name}`, sub: `${b.cars?.name ?? '—'} · ${shortD(b.start_date)} → ${shortD(b.end_date)}`, tag: STATUS_FR[stKey(b.status)] ?? b.status };
+    }) : []),
+  ].sort((a, b) => a.sort.localeCompare(b.sort));
 
   return (
     <Screen toast={toast ?? ''} header={<>
-      <PageHeader eyebrow="Agenda" title={`${MONTH_FR[month]} ${year}`}
-        subtitle={loading ? 'Chargement…' : `${monthBks.length} location${monthBks.length > 1 ? 's' : ''} · ${monthEvents} rendez-vous ce mois-ci`}
+      <PageHeader eyebrow={actor === "kouider" ? "FIK · perso · Houari" : "Agenda partagé"} title="Agenda" compact
+        subtitle={loading ? 'Chargement…' : `${monthBks.length} location${monthBks.length > 1 ? "s" : ""} · ${monthEvents} rendez-vous en ${MONTH_FR[month].toLowerCase()}`}
         right={<div style={{ display: 'flex', gap: 8 }}>
           <HeadBtn icon="↻" label="Actualiser" onClick={() => void load()} busy={loading} />
-          <HeadBtn icon="＋" label="Ajouter" onClick={() => { setAddForm(f => ({ ...f, date: selected ?? today })); setShowAdd(true); }} />
+          <button onClick={() => { setAddForm(f => ({ ...f, date: selected ?? today })); setShowAdd(true); }} aria-label="Ajouter" style={{ width: 44, height: 44, borderRadius: 14, border: 'none', background: T.ink, color: T.onInk, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}><Icon name="plus" size={20} stroke={2.2} /></button>
         </div>} />
-      <div style={{ padding: '0 16px 10px' }}>
-        <Chips<Filter> value={filter} onChange={setFilter} items={tabs.map(t => ({ id: t.id, label: t.label }))} />
+      <div className="dz-scroll" style={{ display: 'flex', gap: 8, overflowX: 'auto', padding: '0 16px 12px' }}>
+        {tabs.map(t => <Pill key={t.id} on={filter === t.id} onClick={() => setFilter(t.id)}>{t.id !== 'all' && <span style={{ width: 7, height: 7, borderRadius: 4, background: t.col }} />}{t.label}</Pill>)}
       </div>
     </>}>
-      {/* Calendrier du mois */}
-      <Card style={{ marginBottom: 14 }} pad={12}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-          <button onClick={prevMonth} aria-label="Mois précédent" style={navBtn}>‹</button>
-          <div style={{ flex: 1, textAlign: 'center', fontSize: 16, fontWeight: 800 }}>{MONTH_FR[month]} {year}</div>
-          <button onClick={nextMonth} aria-label="Mois suivant" style={navBtn}>›</button>
+      {/* Mois */}
+      <Panel pad={14}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 12, padding: '0 2px' }}>
+          <div style={{ flex: 1, fontSize: 16, fontWeight: 600, letterSpacing: '-0.02em' }}>{MONTH_FR[month]} <span style={{ color: T.muted, fontWeight: 500 }}>{year}</span></div>
+          {(selected !== today || month !== new Date().getMonth()) && <button onClick={() => { setSelected(today); setViewDate(new Date()); }} style={{ ...navBtn, width: 'auto', padding: '0 12px', fontSize: 13, fontWeight: 600, color: T.text, fontFamily: T.font }}>Aujourd'hui</button>}
+          <button onClick={prevMonth} aria-label="Mois précédent" style={navBtn}><Icon name="chevronLeft" size={17} stroke={2.2} /></button>
+          <button onClick={nextMonth} aria-label="Mois suivant" style={navBtn}><Icon name="chevronRight" size={17} stroke={2.2} /></button>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0,1fr))', gap: 4, marginBottom: 4 }}>
-          {DAY_LABELS.map((l, i) => <div key={i} style={{ textAlign: 'center', fontSize: 12, fontWeight: 700, color: i >= 5 ? T.faint : T.muted, padding: '2px 0' }}>{l}</div>)}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0,1fr))', marginBottom: 4 }}>
+          {DAY_LABELS.map((l, i) => <div key={i} style={{ textAlign: 'center', fontFamily: T.mono, fontSize: 11, color: i >= 5 ? T.faint : T.muted, padding: '2px 0 6px' }}>{l}</div>)}
         </div>
-        {loading && !bookings.length ? <SkeletonCards count={1} height={260} /> : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0,1fr))', gap: 4 }}>
+        {loading && !bookings.length ? <SkeletonCards count={1} height={250} /> : (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0,1fr))', gridTemplateRows: `repeat(${weeks}, 54px)`, rowGap: 2 }}>
             {cells.map((cell, i) => {
               if (!cell.day || !cell.iso) return <div key={i} />;
               const bks    = showBookings ? (bookingsByDay[cell.iso] ?? []) : [];
               const gcEvts = filteredGcByDay[cell.iso] ?? [];
               const isToday = cell.iso === today;
               const isSel   = cell.iso === selected;
-              const bkDots = [...new Set(bks.map(b => STATUS_COL[stKey(b.status)] ?? T.faint))].slice(0, 2);
-              const gcDots = [...new Set(gcEvts.map(e => SOURCE_COL[e.source]))].slice(0, 2);
+              const dow = i % 7;
+              const bars = bks.slice(0, 2).map(bk => ({ id: bk.id, col: STATUS_COL[stKey(bk.status)] ?? T.faint,
+                st: bk.start_date.slice(0, 10) === cell.iso || dow === 0 || cell.day === 1, en: bk.end_date.slice(0, 10) === cell.iso || dow === 6 || cell.day === daysInMonth }));
+              const gcDots = [...new Set(gcEvts.map(e => SOURCE_COL[e.source]))].slice(0, 3);
               return (
-                <button key={cell.iso} onClick={() => setSelected(cell.iso)} style={{
-                  aspectRatio: '1', minHeight: 40, borderRadius: 12, cursor: 'pointer', fontFamily: T.font, padding: 0,
-                  background: isSel ? `linear-gradient(135deg, ${T.accent}, ${T.accent2})` : isToday ? tone(T.accent, 0.12) : bks.length || gcEvts.length ? 'rgba(var(--dz-ink-rgb),0.03)' : 'transparent',
-                  border: isToday && !isSel ? `1px solid ${tone(T.accent, 0.55)}` : '1px solid transparent',
-                  display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3,
-                }}>
-                  <span style={{ fontSize: 15, fontWeight: isToday || isSel ? 800 : 600, color: isSel ? '#ffffff' : isToday ? T.accent : T.text, lineHeight: 1 }}>{cell.day}</span>
-                  <span style={{ display: 'flex', gap: 3, height: 6 }}>
-                    {[...bkDots, ...gcDots].slice(0, 3).map((c, di) => <span key={di} style={{ width: 6, height: 6, borderRadius: '50%', background: isSel ? 'var(--dz-surface)' : c }} />)}
-                  </span>
+                <button key={cell.iso} onClick={() => setSelected(cell.iso)} style={{ position: 'relative', background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: T.font, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-start', paddingTop: 3 }}>
+                  <span className="dz-num" style={{ width: 32, height: 32, borderRadius: 16, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, fontWeight: isSel || isToday ? 650 : 500, letterSpacing: '-0.02em',
+                    background: isSel ? T.ink : 'transparent', color: isSel ? T.onInk : isToday ? T.accent : dow >= 5 ? T.muted : T.text, boxShadow: isToday && !isSel ? `inset 0 0 0 1.5px ${tone(T.accent, 0.7)}` : 'none' }}>{cell.day}</span>
+                  {bars.map((b, bi) => <span key={b.id} style={{ position: 'absolute', bottom: 7 + bi * 6, left: b.st ? 6 : 0, right: b.en ? 6 : 0, height: 4, background: tone(b.col, 0.8), borderRadius: `${b.st ? 2 : 0}px ${b.en ? 2 : 0}px ${b.en ? 2 : 0}px ${b.st ? 2 : 0}px` }} />)}
+                  {gcDots.length > 0 && <span style={{ position: 'absolute', bottom: 8 + bars.length * 6, display: 'flex', gap: 2.5 }}>{gcDots.map((c, di) => <span key={di} style={{ width: 4, height: 4, borderRadius: 2, background: c }} />)}</span>}
                 </button>
               );
             })}
           </div>
         )}
-        <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginTop: 10, paddingTop: 10, borderTop: `1px solid ${T.line}` }}>
-          {([['Location', T.ok], ['En attente', T.warn], ...((Object.entries(SOURCE_COL) as Array<[Source, string]>).filter(([k]) => actor !== 'karim' || k === 'fik').map(([k, c]) => [`Agenda ${SOURCE_LABEL[k]}`, c]))] as Array<[string, string]>).map(([l, c]) => (
-            <span key={l} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: T.muted }}><span style={{ width: 8, height: 8, borderRadius: '50%', background: c }} />{l}</span>
+        <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginTop: 10, paddingTop: 12, borderTop: '1px solid var(--dz-line)' }}>
+          {([['Confirmée', T.ok, 'bar'], ['En cours', T.accent, 'bar'], ['En attente', T.warn, 'bar'], ...((Object.entries(SOURCE_COL) as Array<[Source, string]>).filter(([k]) => actor !== 'karim' || k === 'fik').map(([k, c]) => [SOURCE_LABEL[k], c, 'dot']))] as Array<[string, string, string]>).map(([l, c, k]) => (
+            <span key={l} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11.5, color: T.muted }}><span style={k === 'bar' ? { width: 12, height: 4, borderRadius: 2, background: c } : { width: 5, height: 5, borderRadius: 3, background: c }} />{l}</span>
           ))}
         </div>
-      </Card>
+      </Panel>
 
-      {/* Programme du jour sélectionné */}
-      {selected && (
-        <>
-          <SectionTitle right={selected !== today ? <button onClick={() => setSelected(today)} style={{ background: 'none', border: 'none', color: T.accent, fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: T.font }}>Aujourd'hui</button> : undefined}>{dayTitle(selected)}</SectionTitle>
-          {selectedGc.length === 0 && (!showBookings || selectedBookings.length === 0) ? (
-            <div style={{ fontSize: 14, color: T.faint, padding: '2px 2px 16px' }}>Rien de prévu ce jour-là.</div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
-              {selectedGc.map((e, idx) => {
-                const col = SOURCE_COL[e.source];
-                return (
-                  <Card key={e.id ?? idx} accent={col} pad={12} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                    <div style={{ width: 52, flexShrink: 0, textAlign: 'center' }}>
-                      <div style={{ fontSize: 15, fontWeight: 800, color: col }}>{fmtTime(e)}</div>
-                    </div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: 15, fontWeight: 700 }}>{e.summary}</div>
-                      {e.description && <div style={{ fontSize: 13, color: T.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{e.description}</div>}
-                    </div>
-                    <Badge color={col}>{SOURCE_LABEL[e.source]}</Badge>
-                  </Card>
-                );
-              })}
-              {showBookings && selectedBookings.map(b => <BookingLine key={b.id} b={b} />)}
-            </div>
-          )}
-        </>
-      )}
+      {/* Programme du jour */}
+      {selected && <>
+        <div style={{ padding: '14px 4px 10px' }}>
+          <div style={{ fontFamily: T.mono, fontSize: 11, letterSpacing: '0.08em', textTransform: 'uppercase', color: selected === today ? T.accent : T.muted }}>{selected === today ? "Aujourd'hui" : 'Programme'}{dayItems.length ? ` · ${dayItems.length} élément${dayItems.length > 1 ? 's' : ''}` : ''}</div>
+          <div style={{ fontFamily: T.display, fontSize: 20, fontWeight: 600, letterSpacing: '-0.03em', marginTop: 5 }}>{dayTitle(selected).replace("Aujourd'hui · ", '')}</div>
+        </div>
+        {dayItems.length === 0 ? (
+          <Panel><div style={{ display: 'flex', alignItems: 'center', gap: 12, color: T.muted, fontSize: 14 }}><IconTile i="calendar" color={T.muted} size={36} />Rien de prévu ce jour-là.</div></Panel>
+        ) : (
+          <List>
+            {dayItems.map(it => (
+              <div key={it.k} style={{ display: 'flex', alignItems: 'stretch', gap: 12, padding: '13px 14px' }}>
+                <span className="dz-num" style={{ width: 58, flexShrink: 0, fontFamily: T.mono, fontSize: 11.5, color: T.muted, paddingTop: 2, whiteSpace: 'nowrap' }}>{it.time}</span>
+                <span style={{ width: 3, borderRadius: 2, background: it.col, flexShrink: 0 }} />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 15, fontWeight: 560, letterSpacing: '-0.015em' }}>{it.title}</div>
+                  {it.sub && <div style={{ fontSize: 12.5, color: T.muted, marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.sub}</div>}
+                </div>
+                <span style={{ alignSelf: 'center', fontSize: 11.5, fontWeight: 600, color: it.col, whiteSpace: 'nowrap' }}>{it.tag}</span>
+              </div>
+            ))}
+          </List>
+        )}
+      </>}
 
       {!loading && <>
-        <SectionTitle>Ce mois-ci</SectionTitle>
-        <KpiGrid>
-          <Kpi value={countSt('CONFIRMED')} label="Confirmées" color={T.ok} />
-          <Kpi value={countSt('PENDING')} label="En attente" color={T.warn} />
-          <Kpi value={countSt('ACTIVE')} label="En cours" color={T.accent} />
-          <Kpi value={monthEvents} label="Rendez-vous" color={T.violet} />
-        </KpiGrid>
+        <div style={{ padding: '14px 4px 8px', fontFamily: T.mono, fontSize: 11, letterSpacing: '0.08em', textTransform: 'uppercase', color: T.muted }}>Ce mois-ci</div>
+        <StatStrip items={[
+          { label: 'Confirmées', value: countSt('CONFIRMED'), color: T.ok },
+          { label: 'Attente', value: countSt('PENDING'), color: countSt('PENDING') ? T.warn : undefined },
+          { label: 'En cours', value: countSt('ACTIVE') },
+          { label: 'RDV', value: monthEvents },
+        ]} />
         {showBookings && monthBks.length > 0 && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {monthBks.map(b => <BookingLine key={b.id} b={b} onClick={() => setSelected(b.start_date.slice(0, 10))} />)}
-          </div>
+          <List title="Locations du mois">
+            {monthBks.map(b => <BookingItem key={b.id} b={b} onClick={() => setSelected(b.start_date.slice(0, 10))} />)}
+          </List>
         )}
       </>}
 

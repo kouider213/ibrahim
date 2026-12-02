@@ -1,22 +1,14 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { business, type EditOptions, type EditTimelineText } from '../../services/api.ts';
+import { Ic } from '../ui/Pro.tsx';
 import { Ico, Icon } from '../ui/Icon.tsx';
+import { C, btn, chip, card, input, small } from '../ui/studioStyle.ts';
+import { Label } from '../ui/Icon.tsx';
 
 // ÉDITEUR façon CapCut (gratuit, illimité, sans filigrane) : tes rushes → timeline → coupes, vitesse, volume,
 // textes, filtres, sous-titres auto, musique, format, signature FIK → export rendu par le serveur.
 // « 🪄 Dzaryx monte tout » = montage automatique (silences coupés, zooms, accroche, sous-titres).
 
-const C = {
-  surface: 'var(--dz-surface)', border: 'rgba(var(--dz-ink-rgb),0.16)', accent: '#3d6bff', green: '#2f5bff', gold: '#b86e00', red: '#e0304f',
-  text: 'var(--dz-text)', muted: 'var(--dz-muted)', font: '-apple-system, "Segoe UI", Roboto, sans-serif',
-};
-const btn = (bg: string, color: string) => ({ background: bg, color, border: 'none', borderRadius: 10, padding: '10px 13px', fontSize: 13, fontWeight: 800, cursor: 'pointer', fontFamily: C.font } as const);
-const chip = (on: boolean) => ({ background: on ? C.accent : 'rgba(var(--dz-ink-rgb),0.045)', color: on ? '#ffffff' : C.text, border: `1px solid ${on ? C.accent : C.border}`,
-  borderRadius: 999, padding: '6px 11px', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: C.font, whiteSpace: 'nowrap' } as const);
-const card = { background: C.surface, border: `1px solid ${C.border}`, borderRadius: 14, padding: 12, marginBottom: 10 } as const;
-const input = { width: '100%', boxSizing: 'border-box', background: 'var(--dz-surface)', color: C.text, border: `1px solid ${C.border}`, borderRadius: 10,
-  padding: 10, fontSize: 13, fontFamily: C.font } as const;
-const small = { fontSize: 11.5, color: C.muted } as const;
 
 // Aperçu approximatif des filtres (le vrai rendu est fait par le serveur)
 const LOOK_CSS: Record<string, string> = {
@@ -232,20 +224,20 @@ export default function MontageEditor({ onExported, say }: { onExported: () => v
           background: '#000', borderRadius: 10, overflow: 'hidden' }}>
           {!clips.length && (
             <button onClick={() => fileIn.current?.click()} style={{ position: 'absolute', inset: 0, background: 'none', border: `2px dashed ${C.border}`, borderRadius: 10,
-              color: C.muted, fontSize: 13, fontFamily: C.font, cursor: 'pointer' }}>＋ Ajoute tes vidéos et photos</button>
+              color: C.muted, fontSize: 13, fontFamily: C.font, cursor: 'pointer' }}><Label>＋ Ajoute tes vidéos et photos</Label></button>
           )}
           <video ref={vid} playsInline muted={false} onTimeUpdate={onTime}
             style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', filter: LOOK_CSS[look], display: curClip?.type === 'video' ? 'block' : 'none' }} />
           {curClip?.type === 'image' && <img src={curClip.local} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', filter: LOOK_CSS[look] }} />}
           {activeTexts.map((t, k) => (
-            <div key={k} style={{ position: 'absolute', left: 8, right: 8, textAlign: 'center', fontWeight: 900, fontSize: 14, textTransform: t.style === 'simple' ? 'none' : 'uppercase',
+            <div key={k} style={{ position: 'absolute', left: 8, right: 8, textAlign: 'center', fontWeight: 650, fontSize: 14, textTransform: t.style === 'simple' ? 'none' : 'uppercase',
               top: t.pos === 'haut' ? '12%' : t.pos === 'milieu' ? '45%' : undefined, bottom: t.pos === 'bas' ? '10%' : undefined,
               color: 'var(--dz-text)', textShadow: '0 2px 4px #000' }}>
               <span style={t.style === 'bandeau' ? { background: '#000', padding: '3px 8px' } : undefined}>{t.text}</span>
             </div>
           ))}
           {captions !== 'aucun' && clips.length > 0 && (
-            <div style={{ position: 'absolute', left: 0, right: 0, bottom: captions === 'minimal' ? '6%' : '24%', textAlign: 'center', fontSize: 11, fontWeight: 900, color: 'var(--dz-text)', textShadow: '0 1px 3px #000', opacity: 0.55 }}>
+            <div style={{ position: 'absolute', left: 0, right: 0, bottom: captions === 'minimal' ? '6%' : '24%', textAlign: 'center', fontSize: 11, fontWeight: 650, color: 'var(--dz-text)', textShadow: '0 1px 3px #000', opacity: 0.55 }}>
               SOUS-TITRES <span style={{ color: '#b86e00' }}>AUTO</span>
             </div>
           )}
@@ -271,19 +263,19 @@ export default function MontageEditor({ onExported, say }: { onExported: () => v
             <span style={{ position: 'absolute', left: 3, bottom: 2, fontSize: 9.5, color: 'var(--dz-text)', textShadow: '0 1px 2px #000', fontWeight: 700 }}>
               {i + 1} · {outDur(c).toFixed(1)}s{c.speed !== 1 ? ` ×${c.speed}` : ''}
             </span>
-            {!c.url && !c.failed && <span style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.55)', color: C.gold, fontSize: 11, fontWeight: 800, display: 'grid', placeItems: 'center' }}>{c.progress}%</span>}
-            {c.failed && <span style={{ position: 'absolute', inset: 0, background: 'rgba(var(--dz-surface-rgb),0.6)', color: 'var(--dz-text)', fontSize: 11, display: 'grid', placeItems: 'center' }}>❌</span>}
+            {!c.url && !c.failed && <span style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.55)', color: C.gold, fontSize: 11, fontWeight: 600, display: 'grid', placeItems: 'center' }}>{c.progress}%</span>}
+            {c.failed && <span style={{ position: 'absolute', inset: 0, background: 'rgba(var(--dz-surface-rgb),0.6)', color: 'var(--dz-text)', fontSize: 11, display: 'grid', placeItems: 'center' }}><Label>❌</Label></span>}
           </button>
         ))}
-        <button onClick={() => fileIn.current?.click()} style={{ flex: '0 0 auto', width: 58, height: 62, borderRadius: 8, border: `1px dashed ${C.border}`, background: 'rgba(var(--dz-ink-rgb),0.03)', color: C.text, fontSize: 22, cursor: 'pointer' }}>＋</button>
+        <button onClick={() => fileIn.current?.click()} style={{ flex: '0 0 auto', width: 58, height: 62, borderRadius: 8, border: `1px dashed ${C.border}`, background: 'rgba(var(--dz-ink-rgb),0.03)', color: C.text, fontSize: 22, cursor: 'pointer' }}><Label>＋</Label></button>
       </div>
 
       {/* ── Barre d'outils façon CapCut ── */}
       <div style={{ display: 'flex', gap: 2, overflowX: 'auto', marginBottom: 8 }}>
         {TOOLS.map(([id, icon, lbl]) => (
-          <button key={id} onClick={() => setTool(id)} style={{ flex: '0 0 auto', minWidth: 58, background: tool === id ? 'rgba(214,51,138,0.15)' : 'transparent', border: 'none', borderRadius: 10,
-            color: tool === id ? C.accent : C.text, padding: '6px 4px', cursor: 'pointer', fontFamily: C.font }}>
-            <div style={{ fontSize: 18 }}>{icon}</div><div style={{ fontSize: 10.5, fontWeight: 700 }}>{lbl}</div>
+          <button key={id} onClick={() => setTool(id)} style={{ flex: '0 0 auto', minWidth: 58, background: tool === id ? 'var(--dz-card)' : 'transparent', border: 'none', borderRadius: 10,
+            color: tool === id ? C.text : C.muted, padding: '8px 4px', cursor: 'pointer', fontFamily: C.font, boxShadow: tool === id ? 'inset 0 0 0 1px var(--dz-card-line)' : 'none' }}>
+            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 5 }}>{icon === '🅣' ? <span style={{ fontWeight: 700, fontSize: 17, lineHeight: '20px' }}>T</span> : <Ic i={icon} size={20} />}</div><div style={{ fontSize: 11, fontWeight: 600 }}>{lbl}</div>
           </button>
         ))}
       </div>
@@ -329,11 +321,11 @@ export default function MontageEditor({ onExported, say }: { onExported: () => v
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
                 {(['haut', 'milieu', 'bas'] as const).map(p => <button key={p} style={chip(t.pos === p)} onClick={() => setTexts(ts => ts.map((x, j) => (j === k ? { ...x, pos: p } : x)))}>{p}</button>)}
                 {(['titre', 'bandeau', 'simple'] as const).map(s => <button key={s} style={chip(t.style === s)} onClick={() => setTexts(ts => ts.map((x, j) => (j === k ? { ...x, style: s } : x)))}>{s}</button>)}
-                <button style={{ ...chip(false), color: C.red }} onClick={() => setTexts(ts => ts.filter((_, j) => j !== k))}>🗑</button>
+                <button style={{ ...chip(false), color: C.red }} onClick={() => setTexts(ts => ts.filter((_, j) => j !== k))}><Label>🗑</Label></button>
               </div>
             </div>
           ))}
-          <button style={btn('rgba(var(--dz-ink-rgb),0.072)', C.text)} onClick={() => setTexts(ts => [...ts, { text: 'Ton texte', start: time, end: Math.min(Math.max(total, 2), time + 2.5), pos: 'milieu', style: 'titre' }])}>＋ Ajouter un texte ici</button>
+          <button style={btn('rgba(var(--dz-ink-rgb),0.072)', C.text)} onClick={() => setTexts(ts => [...ts, { text: 'Ton texte', start: time, end: Math.min(Math.max(total, 2), time + 2.5), pos: 'milieu', style: 'titre' }])}><Label>＋ Ajouter un texte ici</Label></button>
         </>)}
         {tool === 'music' && (<>
           {music ? (<>
@@ -341,7 +333,7 @@ export default function MontageEditor({ onExported, say }: { onExported: () => v
             <div style={{ ...small, marginTop: 6 }}>Volume : {Math.round(musicVol * 100)} % (baisse toute seule quand on parle)</div>
             <input type="range" min={0} max={1.5} step={0.05} value={musicVol} style={{ width: '100%' }} onChange={e => setMusicVol(Number(e.target.value))} />
             <button style={{ ...chip(false), color: C.red }} onClick={() => setMusic(null)}><Ico e="🗑" />Enlever</button>
-          </>) : <button style={btn('rgba(var(--dz-ink-rgb),0.072)', C.text)} onClick={() => musicIn.current?.click()}>＋ Choisir une musique (fichier audio)</button>}
+          </>) : <button style={btn('rgba(var(--dz-ink-rgb),0.072)', C.text)} onClick={() => musicIn.current?.click()}><Label>＋ Choisir une musique (fichier audio)</Label></button>}
         </>)}
         {tool === 'look' && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>{looks.map(l => <button key={l.id} style={chip(look === l.id)} onClick={() => setLook(l.id)}>{l.label}</button>)}</div>}
         {tool === 'captions' && (<>

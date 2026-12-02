@@ -1,17 +1,12 @@
 import { useState, useEffect } from 'react';
 import { business } from '../../services/api.ts';
+import { Label } from '../ui/Icon.tsx';
 import { uploadFile } from './MontageEditor.tsx';
+import { C, card, btn, chip, label } from '../ui/studioStyle.ts';
 
 // 🪄 Retouche IA : ta photo ou ta vidéo + une phrase (« remplace la voiture par une Ferrari Purosangue »)
 // → Dzaryx la modifie en gardant tout le reste. Photo gratuite ; vidéo via Kling (devis affiché avant).
 
-const C = { surface: 'var(--dz-surface)', border: 'rgba(var(--dz-ink-rgb),0.16)', accent: '#3d6bff', green: '#2f5bff', gold: '#b86e00', text: 'var(--dz-text)', muted: 'var(--dz-muted)',
-  font: '-apple-system, "Segoe UI", Roboto, sans-serif' };
-const card = { background: C.surface, border: `1px solid ${C.border}`, borderRadius: 14, padding: 12, marginBottom: 10 } as const;
-const btn = (bg: string, color: string) => ({ background: bg, color, border: 'none', borderRadius: 10, padding: '11px 13px', fontSize: 13.5, fontWeight: 800, cursor: 'pointer', fontFamily: C.font } as const);
-const chip = (on: boolean) => ({ background: on ? C.accent : 'rgba(var(--dz-ink-rgb),0.045)', color: on ? '#ffffff' : C.text, border: `1px solid ${on ? C.accent : C.border}`,
-  borderRadius: 999, padding: '6px 11px', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: C.font, whiteSpace: 'nowrap' } as const);
-const label = { fontSize: 12.5, fontWeight: 600, color: C.muted, margin: '14px 0 7px' } as const;
 const IDEAS = ['Remplace la voiture par une Ferrari Purosangue noire', 'Mets la scène de nuit avec les lumières de la ville', 'Mets-nous sur la corniche d\'Oran au coucher du soleil', 'Enlève les gens en arrière-plan'];
 
 export default function AiRetouche({ say, onLaunched }: { say: (t: string) => void; onLaunched: () => void }) {
@@ -62,8 +57,8 @@ export default function AiRetouche({ say, onLaunched }: { say: (t: string) => vo
         Envoie ta photo ou ta vidéo et dis ce que tu veux changer. Dzaryx garde tout le reste (toi, Ibrahim, le décor, le cadrage).
       </div>
 
-      <label style={{ ...btn('rgba(var(--dz-ink-rgb),0.072)', C.text), display: 'block', textAlign: 'center', marginTop: 12 }}>
-        {pct !== null ? `📤 Envoi… ${pct} %${pct >= 92 && pct < 100 ? ' (compression)' : ''}` : media ? '✅ Prête — changer de photo/vidéo' : '📸🎥 Choisir une photo ou une vidéo'}
+      <label style={{ ...btn('rgba(var(--dz-ink-rgb),0.072)', C.text), display: 'flex', textAlign: 'center', marginTop: 12 }}>
+        <Label>{`${pct !== null ? `📤 Envoi… ${pct} %${pct >= 92 && pct < 100 ? ' (compression)' : ''}` : media ? '✅ Prête — changer de photo/vidéo' : '📸🎥 Choisir une photo ou une vidéo'}`}</Label>
         <input type="file" accept="image/*,video/*" style={{ display: 'none' }} disabled={pct !== null} onChange={e => { void pick(e.target.files?.[0]); e.target.value = ''; }} />
       </label>
 

@@ -1,17 +1,13 @@
 import { useEffect, useState } from 'react';
 import { business } from '../../services/api.ts';
 import { uploadFile } from './MontageEditor.tsx';
+import { C, card, btn as baseBtn, ghost, title, sub } from '../ui/studioStyle.ts';
+import { Label } from '../ui/Icon.tsx';
+const wbtn = (bg: string, color: string) => ({ ...baseBtn(bg, color), width: '100%' });
 
 // 📤 30/11 Kouider : « je vais rajouter une musique moi-même, je dois pouvoir les renvoyer à Dzaryx, il la partage au bon moment »
 // + « il doit pouvoir créer le même style de vidéo, je dois pouvoir choisir selon plusieurs propositions ».
 
-const C = { surface: 'var(--dz-surface)', border: 'rgba(var(--dz-ink-rgb),0.16)', accent: '#3d6bff', gold: '#b86e00', text: 'var(--dz-text)', muted: 'var(--dz-muted)',
-  font: '-apple-system, "Segoe UI", Roboto, sans-serif' };
-const card = { background: C.surface, border: `1px solid ${C.border}`, borderRadius: 14, padding: 12, marginBottom: 10 } as const;
-const btn = (bg: string, color: string) => ({ background: bg, color, border: 'none', borderRadius: 10, padding: '11px 13px', fontSize: 13.5, fontWeight: 800, cursor: 'pointer', fontFamily: C.font, width: '100%' } as const);
-const ghost = { ...btn('rgba(var(--dz-ink-rgb),0.05)', 'var(--dz-text)'), border: `1px solid ${C.border}` } as const;
-const title = { fontSize: 15, fontWeight: 800, color: C.text, marginBottom: 4 } as const;
-const sub = { fontSize: 12.5, color: C.muted, lineHeight: 1.45, marginBottom: 10 } as const;
 
 export default function MyPub({ say }: { say: (t: string) => void }) {
   const [pct, setPct] = useState<number | null>(null);
@@ -59,23 +55,23 @@ export default function MyPub({ say }: { say: (t: string) => void }) {
 
   return (<>
     <div style={card}>
-      <div style={title}>📤 Envoie ta pub</div>
+      <div style={title}><Label>📤 Envoie ta pub</Label></div>
       <div style={sub}>Une ou plusieurs vidéos finies (avec ta musique). Dzaryx écrit la légende et les publie tout seul sur TikTok, 1 par jour au meilleur moment (écris « maintenant » pour publier tout de suite). Ensuite il te fait le bilan des vues.</div>
       <input value={note} onChange={e => setNote(e.target.value)} placeholder="Un mot sur la pub (facultatif)"
         style={{ width: '100%', boxSizing: 'border-box', padding: '10px 11px', borderRadius: 10, border: `1px solid ${C.border}`, background: 'transparent', color: C.text, fontSize: 14, marginBottom: 8, fontFamily: C.font }} />
-      <label style={{ ...btn(C.accent, '#fff'), display: 'block', textAlign: 'center', opacity: pct !== null || busy ? 0.6 : 1 }}>
-        {pct !== null ? `${step}Envoi… ${pct} %` : busy === 'mine' ? `${step}Dzaryx prépare ta pub…` : '🎬 Choisir mes vidéos (1 ou plusieurs)'}
+      <label style={{ ...wbtn(C.accent, '#fff'), display: 'flex', textAlign: 'center', opacity: pct !== null || busy ? 0.6 : 1 }}>
+        <Label>{`${pct !== null ? `${step}Envoi… ${pct} %` : busy === 'mine' ? `${step}Dzaryx prépare ta pub…` : '🎬 Choisir mes vidéos (1 ou plusieurs)'}`}</Label>
         <input type="file" accept="video/*" multiple style={{ display: 'none' }} disabled={pct !== null || !!busy} onChange={e => void send(e.target.files)} />
       </label>
     </div>
 
     <div style={card}>
-      <div style={title}>📅 Mes pubs prévues{plan ? ` (${plan.planned.length})` : ''}</div>
+      <div style={title}><Label>{`📅 Mes pubs prévues${plan ? ` (${plan.planned.length})` : ''}`}</Label></div>
       {!plan ? <div style={sub}>Chargement…</div> : !plan.planned.length ? <div style={sub}>Aucune pub programmée.</div> : plan.planned.map(p => (
         <div key={p.id + p.at} style={{ borderTop: `1px solid ${C.border}`, padding: '9px 0' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, cursor: 'pointer' }} onClick={() => setOpen(open === p.id ? '' : p.id)}>
             <div style={{ fontSize: 14, fontWeight: 600, color: C.text }}>« {p.title} »</div>
-            <div style={{ fontSize: 12, color: p.mode === 'publish' ? C.accent : C.muted, whiteSpace: 'nowrap' }}>{p.mode === 'publish' ? '⏰ programmée' : '❔ à choisir'}</div>
+            <div style={{ fontSize: 12, color: p.mode === 'publish' ? C.accent : C.muted, whiteSpace: 'nowrap' }}><Label>{p.mode === 'publish' ? '⏰ programmée' : '❔ à choisir'}</Label></div>
           </div>
           <div style={{ fontSize: 12.5, color: C.muted, marginTop: 2 }}>{when(p.at)}</div>
           {open === p.id && <>
@@ -84,20 +80,20 @@ export default function MyPub({ say }: { say: (t: string) => void }) {
           </>}
         </div>))}
       {!!plan?.posted.length && <>
-        <div style={{ ...sub, marginTop: 10, fontWeight: 600 }}>✅ Publiées ces 7 jours</div>
+        <div style={{ ...sub, marginTop: 10, fontWeight: 600 }}><Label>✅ Publiées ces 7 jours</Label></div>
         {plan.posted.map(p => <div key={(p.id ?? '') + p.at} style={{ fontSize: 12.5, color: C.muted, padding: '3px 0' }}>{p.title ? `« ${p.title} » · ` : ''}{when(p.at)}</div>)}
       </>}
     </div>
 
     <div style={card}>
-      <div style={title}>✨ Pub animée par Dzaryx</div>
+      <div style={title}><Label>✨ Pub animée par Dzaryx</Label></div>
       <div style={sub}>Même style que « Tout Oran » : voix naturelle, textes animés, vraies voitures, vidéo du site. 0 €, prête en 10 à 15 min sur Telegram (avec et sans musique).</div>
       <input value={idea} onChange={e => setIdea(e.target.value)} placeholder="Ton idée (facultatif) : ex. les packs pour l'été"
         style={{ width: '100%', boxSizing: 'border-box', padding: '10px 11px', borderRadius: 10, border: `1px solid ${C.border}`, background: 'transparent', color: C.text, fontSize: 14, marginBottom: 8, fontFamily: C.font }} />
       <div style={{ display: 'grid', gap: 7 }}>
-        <button style={btn(C.gold, '#fff')} disabled={!!busy} onClick={() => void act('pub_ideas')}>{busy === 'pub_ideas' ? 'Dzaryx réfléchit…' : '💡 Propose-moi 3 idées'}</button>
-        <button style={ghost} disabled={!!busy} onClick={() => void act('pub_mg')}>{busy === 'pub_mg' ? 'Écriture du script…' : '⚡ Fais-la direct'}</button>
-        <button style={{ ...ghost, fontWeight: 600, color: C.muted }} disabled={!!busy} onClick={() => void act('pub_skip')}>🚫 Pas de pub aujourd'hui</button>
+        <button style={wbtn(C.gold, '#fff')} disabled={!!busy} onClick={() => void act('pub_ideas')}><Label>{busy === 'pub_ideas' ? 'Dzaryx réfléchit…' : '💡 Propose-moi 3 idées'}</Label></button>
+        <button style={ghost} disabled={!!busy} onClick={() => void act('pub_mg')}><Label>{busy === 'pub_mg' ? 'Écriture du script…' : '⚡ Fais-la direct'}</Label></button>
+        <button style={{ ...ghost, fontWeight: 600, color: C.muted }} disabled={!!busy} onClick={() => void act('pub_skip')}><Label>🚫 Pas de pub aujourd'hui</Label></button>
       </div>
     </div>
 
