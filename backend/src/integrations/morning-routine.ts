@@ -225,6 +225,13 @@ export async function lastKouiderActivity(): Promise<number> {
   return Number((await kvGet(ACTIVE_KEY).catch(() => null)) ?? 0);
 }
 
+/** Preuve qu'il est déjà debout depuis `from` : il a parlé à Dzaryx, a démarré la voiture (CarPlay) ou le GPS le voit hors de la maison. */
+async function alreadyUp(from: number): Promise<string | null> {
+  if (await lastKouiderActivity() >= from) return 'il a parlé à Dzaryx';
+  try { const car = JSON.parse((await kvGet('car:last-event')) ?? '{}') as { at?: number }; if ((car.at ?? 0) >= from) return 'il a démarré la voiture (CarPlay)'; } catch { /* rien */ }
+  return (await import('./presence.js')).kouiderOutSince(from).catch(() => null);
+}
+
 /**
  * À appeler à chaque message / appel décroché de Kouider. Retourne une consigne à donner à Dzaryx si ce message
  * répond au contrôle de réveil du matin (sinon null).
@@ -446,9 +453,7 @@ export async function jobMorningRoutine(): Promise<void> {
   if (!st.sentAt) {
     if (now < wake || now > wake + 60) return;
     // Déjà debout (il m'a parlé depuis 4 h, GPS hors de la maison, séance déjà notée) : pas de « tu es réveillé ? » ni d'appel (Kouider 26/10)
-    const from = localTs(date, '04:00');
-    const up = await lastKouiderActivity() >= from ? 'il a déjà parlé à Dzaryx ce matin'
-      : await (await import('./presence.js')).kouiderOutSince(from).catch(() => null);
+    const up = await alreadyUp(localTs(date, '04:00'));
     if (up) {
       st.sentAt = st.awakeAt = Date.now();
       await saveState(date, st);
@@ -468,6 +473,10 @@ export async function jobMorningRoutine(): Promise<void> {
   const due = st.calls === 0 ? since >= cfg.callAfterMin
     : st.calls === 1 ? (Date.now() - (st.lastCallAt ?? 0)) / 60000 >= cfg.recallAfterMin : false;
   if (!due) return;
+  // 02/12 05h48 : relance « tu ne m'as toujours pas répondu » alors qu'il venait de parler à Dzaryx (Siri, 05h45)
+  // et roulait vers la salle avec CarPlay → on revérifie tout ce qui prouve qu'il est debout depuis le message.
+  const upNow = await alreadyUp(st.sentAt);
+  if (upNow) { st.awakeAt = Date.now(); await saveState(date, st); console.log(`[routine] relance annulée : ${upNow}`); return; }
   if (await getPendingCall('kouider')) return;     // un appel sonne déjà
   st.calls += 1; st.lastCallAt = Date.now();
   await saveState(date, st);
