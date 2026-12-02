@@ -98,7 +98,7 @@ const restsOf = (exs: PEx[], rows: Record<string, SetRow[]>): Record<string, num
   const t = (rows[e.id] ?? []).filter(r => r.done && r.at).map(r => r.at!).sort((a, b) => a - b);
   return [e.id, t.slice(1).map((x, k) => Math.round((x - t[k]!) / 1000) - 30).filter(x => x > 0)];
 }).filter(([, v]) => (v as number[]).length));
-const logExtras = (exs: PEx[], rows: Record<string, SetRow[]>, date: string) => ({ names: exNames(exs), planned: exs.length, rests: restsOf(exs, rows), challenge: challengeOf(exs, date) ?? undefined });
+const logExtras = (exs: PEx[], rows: Record<string, SetRow[]>, date: string) => ({ names: exNames(exs), planned: exs.filter(e => !e.optional || (rows[e.id] ?? []).some(r => r.done)).length, rests: restsOf(exs, rows), challenge: challengeOf(exs, date) ?? undefined });
 type PEx = SportExercise & { libId?: string | null };
 type SaveFn = (sets: Array<{ ex: string; kg?: number; reps?: number }>, durationMin: number, rpe: number, exs: PEx[], rows: Record<string, SetRow[]>, note: string) => Promise<string>;
 const T_NEXT: Record<SetT, SetT> = { n: 'w', w: 'd', d: 'f', f: 'n' };
@@ -372,6 +372,14 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
     setExs(e => e.filter(y => y.id !== ex.id)); setRows(r => { const n = { ...r }; delete n[ex.id]; return n; });
     setI(j => Math.max(0, Math.min(j, exs.length - 2)));
   };
+  // 02/12 Kouider : les abdos / biceps ajoutés en fin de séance sont OPTIONNELS → 1 tap, sans confirmation, rien compté comme raté
+  const skipOptional = () => {
+    if (!ex) return;
+    vibrate(15); setRest(null);
+    const lastOne = i >= exs.length - 1;
+    setExs(e => e.filter(y => y.id !== ex.id)); setRows(r => { const n = { ...r }; delete n[ex.id]; return n; });
+    if (lastOne) { setI(Math.max(0, exs.length - 2)); setFinish(true); }
+  };
   const swap = (items: LibItem[]) => {
     const x = items[0]; if (!x || !ex) return;
     const ne = { ...fromLib(x, 0), sets: ex.sets, reps: ex.reps, rest: ex.rest, muscle: ex.muscle };
@@ -487,6 +495,7 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
                   <div style={{ flex: 1 }}>
                     <div style={{ fontSize: 12, fontWeight: 600, color: F.accent }}>{i + 1}/{exs.length}{isWarmEx(ex) ? ' · Échauffement · toujours en 1er' : <>{ex.muscle ? ` · ${MUSCLE[ex.muscle] ?? ex.muscle}` : ''}{isCardioEx(ex) ? '' : ` · repos ${ex.rest}s`}</>}{best(ex) ? ` · record ${best(ex)} kg` : ''}</div>
                     <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: '-0.01em', marginTop: 2 }}>{ex.name}</div>
+                    {ex.optional && <div style={{ display: 'inline-block', fontSize: 12, fontWeight: 700, marginTop: 4, padding: '3px 8px', borderRadius: 8, background: F.soft, color: F.accent }}>➕ Optionnel — tu choisis</div>}
                   </div>
                   <button onClick={() => setHow(true)} aria-label="Comment faire" style={{ width: 34, height: 34, borderRadius: 17, border: `1px solid ${F.line}`, background: 'var(--f-card)', cursor: 'pointer', fontWeight: 700, color: F.accent, flexShrink: 0 }}>i</button>
                 </div>
@@ -495,6 +504,7 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
                 {ex.tip && <div style={{ fontSize: 13.5, color: F.muted, marginTop: 6, lineHeight: 1.4 }}>💡 {ex.tip}</div>}
                 {ex.suggestion.up && <div style={{ fontSize: 13, fontWeight: 600, marginTop: 6, color: F.green }}>↑ On monte à {ex.suggestion.kg} kg aujourd'hui</div>}
                 {ex.suggestion.goal && <div style={{ fontSize: 13, fontWeight: 700, marginTop: 6, padding: '8px 10px', borderRadius: 10, background: 'color-mix(in srgb, #e09a12 14%, var(--f-card))', lineHeight: 1.35 }}><Ico e="🎯" />{ex.suggestion.goal}</div>}
+                {ex.optional && !sets.some(r => r.done) && <button onClick={skipOptional} style={{ ...tool, width: '100%', marginTop: 8, padding: 11, fontSize: 14, fontWeight: 700 }}>⏭ Pas aujourd'hui — passer cet exercice</button>}
                 {chal === ex.id && !ex.suggestion.goal && <div style={{ fontSize: 13, fontWeight: 700, marginTop: 6, padding: '8px 10px', borderRadius: 10, background: 'color-mix(in srgb, #e09a12 14%, var(--f-card))' }}><Ico e="🎯" />Défi du jour : fais mieux que la dernière fois ({ex.suggestion.last}) — 1 rep ou 1 kg de plus</div>}
                 <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>
                   {!isCardioEx(ex) && <button onClick={warmup} style={tool}><Ico e="🔥" />Échauffement</button>}
