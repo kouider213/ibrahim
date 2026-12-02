@@ -1,3 +1,9 @@
+## 02/12/2026 — Dzaryx plus « open » : les questions à réfléchir vont toujours au cerveau
+- Kouider (capture) : « Regarde en vendant 240 snus par semaine avec le prix que je paye c'est quoi mon bénéfice » → réponse figée « TES GAINS NOTÉS ». « On est trop bloqué, il doit pouvoir répondre à tout avec toutes les infos qu'il a sur moi, comme ChatGPT / Gemini. »
+- integrations/open-question.ts : isOpenQuestion() (hypothèse « si je / en vendant / avec le prix que », calcul, projection « X par semaine », conseil, pourquoi, compare, vaut le coup…) → orchestrator saute les raccourcis à réponse figée (argent, GPS de vie, prix voiture, réponse directe fr-commands) ; appel vocal : plus de raccourci argent non plus.
+- openQuestionHint() posé à côté de sa question : « réponds comme ChatGPT, calcule avec ses vrais chiffres, pose les hypothèses » + ses chiffres réels lus sur le serveur (prix moyen, coût réel, marge par pièce, rythme, gains, soldes, stock par modèle) — aucun chiffre dans le code.
+- Les enregistrements simples (« snus 150 », « 10 pièces à 5 », « j'ai pris 20 sur le cash ») et les questions simples (« combien j'ai gagné hier ? ») gardent leur réponse rapide (12 cas testés).
+
 ## 02/12/2026 — v364 : prix libre snus, miniatures Montage, pubs prévues, carte Aujourd'hui + Départ au style pro
 - Kouider : « quand je vends un snus je dois pouvoir choisir le montant que je fais payer » → monArgentAdd accepte `total` (tarif 'libre', unit = total/qté). App : bouton « Modifier le prix (prix libre) » dans MON ARGENT › Ventes (pièces ± + total) et « Autre prix » sur la carte Aujourd'hui.
 - « Dans les vidéos il n'y a pas de fond, je ne sais pas c'est quelle vidéo » → MONTAGE : miniature 9:16 de chaque vidéo (#t=0.5 pour iPhone), toucher = lecture.

@@ -335,7 +335,7 @@ router.post('/turn', requireCallerAuth, async (req, res) => {
     const heard = typeof req.body?.heard === 'string' ? req.body.heard.trim().slice(0, 300) : '';
     if (heard && who === 'kouider' && channel !== 'message' && !image) {
       const am = await import('../../integrations/argent-direct.js');
-      const cmd = am.parseMoneyCommand(heard);
+      const cmd = (await import('../../integrations/open-question.js')).isOpenQuestion(heard) ? null : am.parseMoneyCommand(heard);   // 02/12 question à réfléchir → cerveau
       if (cmd?.ask) { res.json({ text: await am.runMoneyCommand(cmd), audio: null }); return; }
     }
     // 08/11 : le cerveau voit aussi ce qu'il a VRAIMENT dit (« tarifs de la nicotine » : demande inventée par la voix temps réel)

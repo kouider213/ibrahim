@@ -294,7 +294,10 @@ async function processMessageInner(
   }
   // GPS de vie en phrases normales (« j'ai épargné 17 000 », « je pèse 78 », « départ 20 % », « où j'en suis de mes objectifs ? »)
   // → mis à jour pour de vrai par le code, réponse directe (le cerveau seul ne le faisait pas de façon fiable)
-  const lifeCmd = actorUserId === 'kouider' && !sandbox ? (await import('../integrations/foresight.js')).parseLifeGoalCommand(userMessage) : null;
+  // 02/12 « il n'est pas assez open » : une question à RÉFLÉCHIR (hypothèse, calcul, conseil…) ne prend aucun raccourci à réponse
+  // figée (argent, GPS de vie, prix voiture, commandes) → le cerveau répond librement avec ses vrais chiffres (open-question.ts)
+  const openQ = actorUserId === 'kouider' && !sandbox ? (await import('../integrations/open-question.js')).isOpenQuestion(userMessage) : false;
+  const lifeCmd = actorUserId === 'kouider' && !sandbox && !openQ ? (await import('../integrations/foresight.js')).parseLifeGoalCommand(userMessage) : null;
   if (lifeCmd) {
     const done = await (await import('../integrations/foresight.js')).runLifeGoalCommand(lifeCmd).catch(e => `❌ échec : ${e instanceof Error ? e.message : e}`);
     _io?.emit(SOCKET_EVENTS.TEXT_COMPLETE, { sessionId, text: done });
@@ -311,7 +314,7 @@ async function processMessageInner(
   let codeHint = '';   // consigne du code (fr-commands) : remise aussi À CÔTÉ de la question (04/11 : noyée dans le système, ignorée)
   if (actorUserId === 'kouider' && !sandbox) {
     const fc = await (await import('../integrations/fr-commands.js')).frCommand(userMessage, sessionId).catch(() => null);
-    if (fc?.direct) {
+    if (fc?.direct && !openQ) {
       _io?.emit(SOCKET_EVENTS.TEXT_COMPLETE, { sessionId, text: fc.text });
       saveConversationTurn(sessionId, 'assistant', fc.text).catch(() => {});
       _io?.emit(SOCKET_EVENTS.STATUS, { status: 'idle', sessionId });
@@ -333,7 +336,7 @@ async function processMessageInner(
     pre.unshift(`DÉJÀ FAIT PAR LE CODE (ne rappelle PAS esprit noter) : ${done}\nDis-le en une demi-phrase puis réponds chaleureusement à ce qu'il raconte (court, une question au plus).`);
   }
   // PRIX D'UNE VOITURE (05/11 banc) : « la Clio 4 diesel on la loue combien ? » → « pas accès aux données » → lu dans la flotte
-  if (actorUserId === 'kouider' && !sandbox) {
+  if (actorUserId === 'kouider' && !sandbox && !openQ) {
     const cp = await import('../integrations/car-price-direct.js');
     const price = await cp.bestCarAnswer(userMessage).catch(() => null) ?? await cp.carPriceAnswer(userMessage).catch(() => null);
     if (price) {
@@ -343,7 +346,7 @@ async function processMessageInner(
       return { text: price, status: 'done' };
     }
   }
-  const moneyCmd = actorUserId === 'kouider' && !sandbox && !privateMode ? (await import('../integrations/argent-direct.js')).parseMoneyCommand(userMessage) : null;
+  const moneyCmd = actorUserId === 'kouider' && !sandbox && !privateMode && !openQ ? (await import('../integrations/argent-direct.js')).parseMoneyCommand(userMessage) : null;
   if (moneyCmd) {
     const done = await (await import('../integrations/argent-direct.js')).runMoneyCommand(moneyCmd).catch(e => `❌ échec : ${e instanceof Error ? e.message : e}`);
     _io?.emit(SOCKET_EVENTS.TEXT_COMPLETE, { sessionId, text: done });
@@ -493,7 +496,7 @@ INTERDIT : lui dire de rentrer chez lui ou de quitter le travail, proposer d'app
   if (extraNotes) ctx.systemExtra = `${extraNotes}\n\n${ctx.systemExtra ?? ''}`.trim();
   if (pre.length) ctx.systemExtra = `${pre.join('\n\n')}\n\n${ctx.systemExtra ?? ''}`.trim();
   if (actorUserId === 'kouider' && !(sessionId.startsWith('voice_') && !textOnly)) {
-    const [rich, world, health, week, alg, lib] = await Promise.all([
+    const [rich, world, health, week, alg, lib, open] = await Promise.all([
       import('../integrations/rich-answer.js').then(m => m.richAnswerHint(userMessage)).catch(() => ''),
       // 11/11 « quelle protéine / créatine prendre, quel complément pour moi » → tout son dossier santé à côté de la question
       import('../integrations/health-advisor.js').then(m => m.healthAdvisorHint(userMessage)).catch(() => ''),
@@ -504,12 +507,13 @@ INTERDIT : lui dire de rentrer chez lui ou de quitter le travail, proposer d'app
       import('../integrations/algerie-plan.js').then(m => m.algerieAdviceHint(userMessage)).catch(() => ''),
       // 15/11 « je n'arrive plus à baisser mes médicaments » → statut Liberté réel + prochaine baisse, à côté de sa phrase
       import('../integrations/liberte.js').then(m => m.liberteStruggleHint(userMessage)).catch(() => ''),
+      openQ ? import('../integrations/open-question.js').then(m => m.openQuestionHint(userMessage)).catch(() => '') : Promise.resolve(''),
     ]);
     if (week.acted) codeActions.push({ name: 'sport_coach', success: true, result: '✅ semaine prochaine replanifiée par le code' });
     // 15/11 : chiffres fournis par le code (statut Liberté, plan Algérie, dossier santé) = vérifiés → pas remplacés par « pas accès aux données »
-    worldChecked = /RÉSULTATS RECHERCHE INTERNET/.test(world) || !!lib || !!alg || !!health;
+    worldChecked = /RÉSULTATS RECHERCHE INTERNET/.test(world) || !!lib || !!alg || !!health || /SES CHIFFRES RÉELS/.test(open);
     const last = ctx.messages[ctx.messages.length - 1];
-    const hint = [codeHint, week.hint, lib, alg, world, health, rich].filter(Boolean).join('\n\n');
+    const hint = [codeHint, open, week.hint, lib, alg, world, health, rich].filter(Boolean).join('\n\n');
     if (hint && last && last.role === 'user' && typeof last.content === 'string') last.content = `${last.content}\n\n[Consigne pour ta réponse, pas un message de Kouider :\n${hint}]`;
   }
   if (v2ContextAddition) {
