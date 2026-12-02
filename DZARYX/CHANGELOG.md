@@ -1,3 +1,8 @@
+## 02/12/2026 — TikTok : semaine test (une pub chaque jour) → Dzaryx trouve le jour mort
+- Kouider : « on partage quand même 1 jeudi pour être sûr que c'est un jour mort ; après Dzaryx saura quel jour marche le moins et on ne repartage plus ce jour-là ».
+- Album « Ma pub » (3 vidéos) vérifié : sam 5, dim 6, lun 7. La pub de lundi 7 (d06583e0) est déplacée sur jeudi 3 à 20h30.
+- tiktok-growth : semaine test 02→08/12 = aucun jour repos (weekPlan.rest). Ensuite computeDeadDay() (dans jobPubFollowUp) classe les jours avec les vues de NOS pubs (% de la médiane) → le plus faible devient le seul jour repos (kv tt:dead-days) + message Telegram du classement. planSlot / replan utilisent r.rest (plus « pas d'idée »).
+
 ## 02/12/2026 — WhatsApp : VRAI message vocal (micro bleu) au lieu d'un fichier
 - Kouider : « rends le plus vrai, en message vocal pas fichier ». Le client recevait « Message vocal FIK.mp3 » (fichier à ouvrir).
 - cloudpc/whatsapp_web.py send_voice_note : le micro de la page WhatsApp est remplacé par l'audio déjà écouté par Kouider (WebAudio), Dzaryx appuie sur « Message vocal », laisse « enregistrer » la durée exacte puis envoie → vrai vocal avec onde. Rien n'est joué sur le haut-parleur. Vocal muet détecté (niveau) → supprimé, jamais envoyé.
