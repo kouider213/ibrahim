@@ -68,7 +68,7 @@ export async function computeDeadDay(force = false): Promise<string> {
     + rank.map((r, i) => `${i === 0 ? '🥇' : i === rank.length - 1 ? '💤' : '•'} ${DAY[r.d]} : ${r.plays.toLocaleString('fr-FR')} vues (${r.ratio} % d'une vidéo normale)`).join('\n')
     + (missing.length ? `\n(pas de chiffres pour : ${missing.join(', ')})` : '')
     + `\n\n💤 Le jour qui marche le moins = le ${DAY[worst.d]}. À partir de maintenant, plus de pub le ${DAY[worst.d]} : je les mets sur les autres jours.`
-    + `\nDis « remets le ${DAY[worst.d]} » si tu veux quand même poster ce jour-là.`, undefined, 'kouider', undefined, true).catch(() => {});
+    + `\nTu veux quand même une pub ce jour-là ? Dis « mets-la ${DAY[worst.d]} » quand tu envoies ou valides une pub.`, undefined, 'kouider', undefined, true).catch(() => {});
   return `jour mort = ${DAY[worst.d]}`;
 }
 
