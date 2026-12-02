@@ -71,11 +71,11 @@ router.post('/eye', requireCallerAuth, async (req, res) => {
 // Edge). Kouider seulement (jeton PC du VPS ou son appareil) ; ~0,1 € / 1 000 caractères chez fal (MiniMax).
 router.post('/my-voice-tts', requireCallerAuth, async (req, res) => {
   if (req.mobileActor?.id !== 'kouider') { res.status(403).json({ error: 'Réservé à Kouider' }); return; }
-  const { text, lang } = (req.body ?? {}) as { text?: string; lang?: string };
+  const { text, lang, emotion, speed } = (req.body ?? {}) as { text?: string; lang?: string; emotion?: 'auto' | 'happy' | 'neutral'; speed?: number };
   const t = String(text ?? '').trim();
   if (!t || t.length > 1500) { res.status(400).json({ error: 'texte vide ou trop long (1 500 max)' }); return; }
   try {
-    const buf = await import('../../integrations/my-voice.js').then(m => m.speakAsKouider(t, lang));
+    const buf = await import('../../integrations/my-voice.js').then(m => m.speakAsKouider(t, lang, { emotion, speed: typeof speed === 'number' && speed >= 0.8 && speed <= 1.3 ? speed : undefined }));
     res.json({ b64: buf.toString('base64') });
   } catch (e) { res.status(500).json({ error: e instanceof Error ? e.message : String(e) }); }
 });
