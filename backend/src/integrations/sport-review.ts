@@ -200,10 +200,12 @@ export async function buildReview(date: string, o: { names?: Record<string, stri
   }
   // 20/11 (Kouider : « il me dit pas refait alors que je fais exactement tous les exercices de FORME ») : la séance d'avant
   // venait d'un ancien programme. « Pas refait » = seulement les exercices du PROGRAMME DU JOUR qu'il n'a pas faits.
+  // 02/12 : « <id>_autre_machine » = même exercice sur une autre machine (pas comparé, mais bien fait).
+  // 02/12 : jamais les compléments optionnels (abdos/biceps de fin) — il choisit de les faire ou pas.
   const doneKeys = new Set([...now.keys()].map(k => kx.key(k)));
   const plan = await import('./sport-coach.js').then(m => m.liveSessionPlan(date)).catch(() => null);
   const lost = plan?.exercises.length
-    ? plan.exercises.filter(e => e.muscle !== 'cardio' && !now.has(base(e.id)) && !doneKeys.has(kx.key(e.id))).map(e => e.id)
+    ? plan.exercises.filter(e => e.muscle !== 'cardio' && !e.optional && !now.has(base(e.id)) && ![...now.keys()].some(k => k.startsWith(`${base(e.id)}_autre`)) && !doneKeys.has(kx.key(e.id))).map(e => e.id)
     : [];
   if (lost.length) improve.push(`Pas refait : ${lost.slice(0, 3).map(k => nameOf(k, names)).join(', ')}`);
   if (prevVol && volume >= prevVol * 1.05) good.push(`Volume total +${Math.round((volume / prevVol - 1) * 100)} % vs la même séance du ${prevS!.date.slice(8)}/${prevS!.date.slice(5, 7)}`);

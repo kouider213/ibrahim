@@ -1,3 +1,8 @@
+## 02/12/2026 — Bilan séance : développé épaules comparé à la mauvaise machine
+- Kouider a fait le développé épaules sur une autre machine que d'habitude (poulie) → bilan « en baisse 45 → 35 kg », « tu manques de carburant » : faux.
+- Données : séries du 02/12 passées en `shoulder_press_autre_machine` (« Développé épaules (autre machine) », 1re fois, sauvegarde kv `kouider:sport:log:backup:2026-12-02-epaules`), bilan recalculé sans renvoi.
+- sport-review : « Pas refait » ignore les exercices optionnels et compte `<id>_autre…` comme fait.
+
 ## 02/12/2026 — FORME : remplacer le cardio par une autre machine
 - Kouider a remplacé le vélo par l'elliptique pour finir : la bibliothèque n'a pas de machines cardio → impossible depuis « Remplacer ».
 - Sur un exercice cardio (échauffement ou fin), « Remplacer » ouvre le choix Vélo / Elliptique / Tapis / Rameur / Stepper, même durée.
