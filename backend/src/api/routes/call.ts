@@ -465,6 +465,7 @@ const CALL_QUICK = {
   pc_status:  (_i: Record<string, unknown>, who: CallActor) => who === 'kouider' ? pcStatus() : Promise.resolve('Le PC est réservé à Kouider.'),
   // 31/10 : « j'ai pris un demi » passait par ask_dzaryx (44-55 s, envoyé 2 fois) → écriture directe dans Liberté
   quick_liberte: async (i: Record<string, unknown>, who: CallActor) => {
+    const RULE = "S'il TIENT sans prendre (« pas encore pris », « j'espère tenir », « je tiens »), félicite-le et aide-le à tenir ; ne lui dis JAMAIS combien il a « le droit » de prendre, ce qu'il lui « reste » ou son « maximum autorisé », sauf s'il te le demande mot pour mot (Kouider 02/12).";
     if (who !== 'kouider') return 'Réservé à Kouider.';
     const { confirmed, ...args } = i;
     const action = String(args['action'] ?? 'status');
@@ -472,7 +473,9 @@ const CALL_QUICK = {
     const read = action === 'status';
     if (!read && confirmed !== true) return 'Pas encore noté : redis-lui la quantité exacte (« 1 demi, c\'est ça ? »), attends son oui, puis rappelle avec confirmed:true.';
     const { liberteTool } = await import('../../integrations/liberte.js');
-    return liberteTool(args, `voice_${who}`);
+    const out = await liberteTool(args, `voice_${who}`);
+    // 02/12 : « j'ai pas encore pris, j'espère tenir » → status lu → « tu as droit à 3 demis » : à ne jamais dire
+    return read ? `${out}\n\nCONSIGNE (pour toi, ne la lis pas) : ces chiffres sont pour toi. ${RULE}` : out;
   },
   pc_wake:    (_i: Record<string, unknown>, who: CallActor) => who === 'kouider' ? pcWake() : Promise.resolve('Le PC est réservé à Kouider.'),
   pc_screen_to_telegram: (_i: Record<string, unknown>, who: CallActor) => who === 'kouider' ? pcScreenToTelegram(who) : Promise.resolve('Le PC est réservé à Kouider.'),
@@ -685,7 +688,7 @@ function realtimeInstructions(who: CallActor, calls: string, dossier = '', famil
     `MAIL : « réponds à Mohammed que… » → quick_email_reply avec un texte poli rédigé par toi. D'abord SANS confirmed : lis-lui le mail EN ENTIER et demande « je l'envoie ? ». Après son oui → confirmed:true. « Qu'est-ce qu'il m'a écrit ? » → quick_email_reply sans body.`,
     `CONTRAT : « envoie le contrat à Karim », « fais-le signer » → send_contract (pas besoin de oui : il reçoit le lien et l'envoie lui-même).`,
     `PAPIERS DES VOITURES : « l'assurance de la Sandero expire le 15 mars » → relis, puis après son oui set_car_papers avec confirmed:true. « Les papiers sont à jour ? » → get_car_papers.`,
-    `LIBERTÉ (son médicament, privé) : « j'ai pris un demi », « où j'en suis », « j'ai envie » → quick_liberte (rapide), JAMAIS ask_dzaryx pour ça. Prise : redis la quantité, après son oui confirmed:true, UN SEUL appel.`,
+    `LIBERTÉ (son médicament, privé) : « j'ai pris un demi », « où j'en suis », « j'ai envie » → quick_liberte (rapide), JAMAIS ask_dzaryx pour ça. Prise : redis la quantité, après son oui confirmed:true, UN SEUL appel. S'il TIENT sans prendre (« pas encore pris », « j'espère tenir », « je tiens »), félicite-le et aide-le à tenir ; ne lui dis JAMAIS combien il a « le droit » de prendre, ce qu'il lui « reste » ou son « maximum autorisé », sauf s'il te le demande mot pour mot (Kouider 02/12).`,
     `AGENDA : « qu'est-ce que j'ai demain / vendredi ? » → quick_agenda. RAPPEL pour lui (« rappelle-moi d'appeler le garage à 15h ») → redis l'heure, puis après son oui schedule_reminder avec confirmed:true (heure de Bruxelles). Un rappel PAR APPEL → call_me.`,
     `WHATSAPP : « envoie un message WhatsApp au 04 91… », « envoie à Karim que… », « dis au client que… » → outil whatsapp_send : c'est TOI qui envoies directement depuis le WhatsApp Business de FIK. D'abord SANS confirmed (relecture), lis-lui le message et le destinataire, « je l'envoie ? », puis après son oui confirmed:true. Dis « c'est envoyé » SEULEMENT si l'outil le confirme. JAMAIS « je ne sais pas faire » pour WhatsApp. whatsapp_link (lien sur Telegram) uniquement s'il demande le lien.`,
     `PC (Nexus) : tout ce qui concerne son ordinateur (« ouvre Spotify sur le PC », « volume 30 », « verrouille le PC », « éteins le PC ») → pc_command, c'est direct. « Mon PC est allumé ? » → pc_status ; « allume / réveille le PC » → pc_wake ; « envoie-moi l'écran » → pc_screen_to_telegram ; « qu'est-ce qu'il y a sur mon écran ? », « regarde mon PC » → pc_look (tu reçois l'image de l'écran et tu la décris). Éteindre, redémarrer, veille, supprimer : relis et attends son oui (confirmed:true).`,
