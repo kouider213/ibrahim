@@ -337,7 +337,7 @@ export async function onWaNew(c: WaChat): Promise<void> {
   const text = `📲 WhatsApp — ${name}${c.unread > 1 ? ` (${c.unread} non lus)` : ''}${prio ? `\n⭐ Client prioritaire (${prio.p.uses} ami${prio.p.uses > 1 ? 's' : ''} amené${prio.p.uses > 1 ? 's' : ''})` : ''}\n« ${preview} »${money ? `\n${money}` : ''}`
     + (flags.length ? `\n🚩 Attention : ${flags.join(' · ')}.` : '')
     + (translation ? `\n🇫🇷 Traduction : ${translation}` : '')
-    + (reply ? `\n\n✍️ Réponse proposée :\n${reply}\n${(await CL.frLines('', reply)).reply}\n${voiceCount ? `🎙️ Il t'a parlé en vocal : je te mets la réponse en vocal avec TA voix juste en dessous, écoute-la.\nRéponds « oui » pour lui envoyer CE vocal, « écrit » pour envoyer le texte à la place, « non » pour laisser, ou dis-moi quoi changer.` : `Réponds « oui » pour l'envoyer à ${name}, « vocal » pour la lui envoyer en vocal avec ta voix, « non » pour laisser, ou dis-moi quoi changer.`}` : '');
+    + (reply ? `\n\n✍️ Réponse proposée :\n${reply}\n${(await CL.frLines('', reply)).reply}\n${voiceCount ? `🎙️ Il t'a parlé en vocal : je te mets la réponse en vocal juste en dessous (ta voix, sinon une voix d'homme naturelle), écoute-la.\nRéponds « oui » pour lui envoyer CE vocal, « écrit » pour envoyer le texte à la place, « non » pour laisser, ou dis-moi quoi changer.` : `Réponds « oui » pour l'envoyer à ${name}, « vocal » pour la lui envoyer en vocal avec ta voix, « non » pour laisser, ou dis-moi quoi changer.`}` : '');
   // AUTONOMIE PROGRESSIVE : type activé par Kouider → envoyé seul (jamais dispo / réservation / paiement / plainte)
   const delicateNow = kind === 'plainte' || kind === 'urgence' || isComplaint(preview) || DELICATE_RE.test(preview) || flags.length > 0;
   if (reply && !delicateNow && !voiceCount && await import('./autonomy.js').then(m => m.canAutoSend(kind, reply)).catch(() => false)) {
@@ -357,7 +357,7 @@ ${reply}`;
   if (reply) await kvSet(PENDING_KEY, JSON.stringify({ chat: name, draft: reply, voice: voiceCount > 0, kind }), 12 * 3600);
   await queueTelegramMessage(text).catch(() => {});
   // 02/12 Kouider : client en vocal → réponse en vocal, TOUJOURS avec sa voix, et il l'écoute AVANT qu'elle parte
-  if (reply && voiceCount) await prepareWaVoice(name, reply).then(ok => ok ? null : queueTelegramMessage(`❌ Pas de vocal pour ${name} : ${voiceErrorText()}. Je n'utilise AUCUNE autre voix : réponds « écrit » pour envoyer le texte.`)).catch(() => {});
+  if (reply && voiceCount) await prepareWaVoice(name, reply).then(ok => ok ? null : queueTelegramMessage(`❌ Pas de vocal pour ${name} : aucune voix naturelle disponible (${voiceErrorText()}). Je n'envoie jamais une voix de robot : réponds « écrit » pour envoyer le texte.`)).catch(() => {});
   void import('./copilot.js').then(m => m.copilotPush({ chat: name, text: translation || preview, reply })).catch(() => {});   // page COPILOTE : lu à voix haute
   const delicate = kind === 'plainte' || kind === 'urgence' || isComplaint(preview) || DELICATE_RE.test(preview);
   emitProactive(`WhatsApp — ${name} : ${preview.slice(0, 70)}`, delicate ? 'alert' : 'info', text);
@@ -395,11 +395,24 @@ function voiceErrorText(): string {
 }
 export async function prepareWaVoice(chat: string, text: string): Promise<boolean> {
   if (inAssociateContext()) return false;
-  const audio = await import('./my-voice.js').then(m => m.speakAsKouider(forVoice(text))).catch((e: unknown) => { lastVoiceError = e instanceof Error ? e.message : String(e); return null; });
+  const said = forVoice(text);
+  let audio = await import('./my-voice.js').then(m => m.speakAsKouider(said)).catch((e: unknown) => { lastVoiceError = e instanceof Error ? e.message : String(e); return null; });
+  let who = 'avec TA voix';
+  // 02/12 Kouider : « si il sait pas le faire avec ma voix, une autre voix NATURELLE — on doit jamais penser que c'est un robot »
+  // → voix d'homme naturelle (Rémy, gratuite) → ElevenLabs → Gemini. JAMAIS la voix Google Traduction (robot).
+  if (!audio?.length) {
+    const D = await import('../notifications/dispatcher.js');
+    audio = await D.synthesizeVoiceRemy(said);
+    if (audio?.length) who = `avec une voix d'homme naturelle (ta voix : ${voiceErrorText()})`;
+    else {
+      audio = await D.synthesizeVoiceGemini(said, { voice: 'Achird' }).catch(() => null);
+      if (audio?.length) who = `avec une voix naturelle de secours (ta voix : ${voiceErrorText()})`;
+    }
+  }
   if (!audio?.length) return false;
   const wav = audio.subarray(0, 4).toString('ascii') === 'RIFF';
   await kvSet(VOICE_READY(chat), JSON.stringify({ sig: voiceSig(text), b64: audio.toString('base64'), wav }), 12 * 3600);
-  await import('./my-voice.js').then(m => m.sendAudio(audio, `🎙️ Vocal pour ${chat}, avec TA voix — écoute-le avant que je l'envoie.`, `vocal-${chat.replace(/\W+/g, '')}.${wav ? 'wav' : 'mp3'}`));
+  await import('./my-voice.js').then(m => m.sendAudio(audio!, `🎙️ Vocal pour ${chat}, ${who} — écoute-le avant que je l'envoie.`, `vocal-${chat.replace(/\W+/g, '')}.${wav ? 'wav' : 'mp3'}`));
   return true;
 }
 
@@ -411,10 +424,10 @@ export async function sendWaVoice(chat: string, text: string, _own = true): Prom
   let ready: { sig: string; b64: string; wav?: boolean } | null = null;
   try { ready = JSON.parse((await kvGet(VOICE_READY(chat))) ?? 'null'); } catch { /* */ }
   if (!ready || ready.sig !== voiceSig(text)) {
-    if (!(await prepareWaVoice(chat, text))) return `❌ Pas de vocal : ${voiceErrorText()}. Je n'envoie AUCUNE autre voix. Réponds « écrit » pour envoyer le texte.`;
+    if (!(await prepareWaVoice(chat, text))) return `❌ Pas de vocal : aucune voix naturelle disponible (${voiceErrorText()}). Je n'envoie jamais une voix de robot. Réponds « écrit » pour envoyer le texte.`;
     await clearTt();
     await kvSet(PENDING_KEY, JSON.stringify({ chat, draft: text, voice: true }), 12 * 3600);
-    return `🎧 Je t'ai envoyé le vocal avec ta voix pour ${chat} : écoute-le. Réponds « oui » pour le lui envoyer, « écrit » pour envoyer le texte, « non » pour laisser.`;
+    return `🎧 Je t'ai envoyé le vocal pour ${chat} : écoute-le. Réponds « oui » pour le lui envoyer, « écrit » pour envoyer le texte, « non » pour laisser.`;
   }
   const up = await cloudEmit<R & { name?: string }>('cloud:file_put', { name: `Message vocal FIK.${ready.wav ? 'wav' : 'mp3'}`, b64: ready.b64 }, 60_000);
   if (!up.ok || !up['name']) return `❌ Vocal pas préparé : ${up.error ?? '?'}`;
@@ -425,7 +438,7 @@ export async function sendWaVoice(chat: string, text: string, _own = true): Prom
   const d = await drafts(); delete d[chat.toLowerCase()]; await kvSet(DRAFTS_KEY, JSON.stringify(d), 3 * 86_400);
   void import('./foresight.js').then(m => m.logWa(chat, 'out', `🎙️ ${text}`)).catch(() => {});
   noteWaSent(); void markDemande(chat, 'contacté', ['nouveau']).catch(() => {});
-  return `✅ Vocal envoyé avec ta voix à ${r['chat'] || chat} : « ${text.slice(0, 200)} »`;
+  return `✅ Vocal envoyé à ${r['chat'] || chat} : « ${text.slice(0, 200)} »`;
 }
 
 /** Message écrit de Kouider juste après une réponse WhatsApp proposée : « oui » → envoi, « non » → on laisse.

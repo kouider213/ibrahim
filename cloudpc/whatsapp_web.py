@@ -87,7 +87,8 @@ JS_MESSAGES = r"""((max) => {
     const links = [...m.querySelectorAll('a[href^="http"]')].map(a => a.href).filter((h, i, l) => l.indexOf(h) === i);
     const quoted = (m.querySelector('[data-testid="quoted-message"], [aria-label*="Message cité"], [aria-label*="Quoted"]') || {}).innerText || '';
     let kind = '';
-    if (m.querySelector('audio, [data-icon*="audio"], [data-icon*="ptt"]')) kind = 'message vocal';
+    // 02/12 : plus d'icône « ptt » → le vocal se reconnaît à son bouton « Lire le message vocal »
+    if (m.querySelector('audio, [data-icon*="audio"], [data-icon*="ptt"], [aria-label="Message vocal"], [aria-label^="Lire le message vocal"], [aria-label^="Play voice message"], [aria-label^="Voice message"]')) kind = 'message vocal';
     else if (m.querySelector('[data-icon*="document"], [data-testid*="document"]')) kind = 'document';
     else if (m.querySelector('img[src^="blob:"], [data-testid*="image"]')) kind = 'photo';
     else if (m.querySelector('video, [data-icon*="video"]')) kind = 'vidéo';

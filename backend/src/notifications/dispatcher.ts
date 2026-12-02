@@ -179,6 +179,29 @@ export async function synthesizeVoiceGemini(text: string, opts: { voice?: string
 
 // fast = modèle flash (latence ~75 ms) : pour les vrais appels, où chaque seconde compte.
 // Dernier secours SANS clé ni crédit : voix Google Traduction (MP3, morceaux de ≤ 190 caractères).
+/** 02/12 : voix NATURELLE gratuite et illimitée (Microsoft « Rémy », homme, multilingue — la voix des pubs).
+ *  Secours des vocaux WhatsApp quand la voix clonée de Kouider ne marche pas : le client ne doit jamais entendre un robot. */
+export async function synthesizeVoiceRemy(text: string): Promise<Buffer | null> {
+  try {
+    const { MsEdgeTTS, OUTPUT_FORMAT } = await import('msedge-tts');
+    const tts = new MsEdgeTTS();
+    await tts.setMetadata('fr-FR-RemyMultilingualNeural', OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3);
+    const { audioStream } = tts.toStream(cleanTextForTTS(text).slice(0, 2500));
+    const chunks: Buffer[] = [];
+    await new Promise<void>((res, rej) => {
+      const t = setTimeout(() => rej(new Error('timeout')), 60_000);
+      audioStream.on('data', (c: Buffer) => chunks.push(c));
+      audioStream.on('end', () => { clearTimeout(t); res(); });
+      audioStream.on('error', (e: Error) => { clearTimeout(t); rej(e); });
+    });
+    try { tts.close(); } catch { /* */ }
+    return chunks.length ? Buffer.concat(chunks) : null;
+  } catch (err) {
+    console.error('[remy-tts] failed:', err instanceof Error ? err.message : String(err));
+    return null;
+  }
+}
+
 export async function synthesizeVoiceFree(text: string): Promise<Buffer | null> {
   const chunks: string[] = [];
   let cur = '';
