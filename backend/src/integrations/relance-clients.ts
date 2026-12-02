@@ -33,6 +33,15 @@ export const isFakePhone = (raw: string | null | undefined) => /(12345678|234567
 /** 01/12 : nom de démo imposé par Kouider = « Houari Boumediene » (et l'ancien Yacine Benali) → toujours un faux client. */
 export const isDemoName = (raw: string | null | undefined) => /boum[eé]dien|boukharouba|yacine\s+benali/i.test(String(raw ?? ''));
 const first = (name: string) => (String(name ?? '').trim().split(/\s+/)[0] ?? '').replace(/^./, c => c.toUpperCase());
+/** 02/12 « Sherine💍 » : un compte TikTok renommé fait réapparaître un vieux message (01/09) comme nouvelle demande →
+ *  jamais relancé (même texte qu'une demande plus ancienne de 3 j+ sous un autre nom). */
+const normTxt = (t: string) => String(t ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
+function isRenamedCopy(d: { chat: string; text: string; created_at: string }, all: Array<{ chat: string; text: string; created_at: string }>): boolean {
+  const t = normTxt(d.text);
+  return !!t && all.some(o => o.chat !== d.chat && normTxt(o.text) === t && Date.parse(d.created_at) - Date.parse(o.created_at) > 3 * 86_400_000);
+}
+/** 02/12 : un client TikTok proposé par UNE relance (sans réponse OU réveil d'ancien) ne revient pas par l'autre pendant 21 j. */
+const TT_ANY = (chat: string) => DONE(`ttany:${chat.toLowerCase()}`);
 
 /** Numéro WhatsApp « +indicatif… » ; null si on ne peut pas savoir le pays (06/07 sans indicatif : France OU Algérie). */
 export function waPhone(raw: string | null): string | null {
@@ -186,12 +195,14 @@ async function ttSilent(today: string): Promise<Relance[]> {
   if (!isCloudPcOnline()) return [];
   const tt = await import('./tiktok-web.js');
   const { listWaDemandes, WA_CLOSED, markDemande } = await import('./wa-demandes.js');
-  const cands = (await listWaDemandes('tiktok'))
-    .filter(d => (d.via ?? 'dm') === 'dm' && !WA_CLOSED.has(d.status) && Date.now() - Date.parse(d.updated_at) < MAX_AGE).slice(0, 6);
+  const allTt = await listWaDemandes('tiktok');
+  const cands = allTt
+    .filter(d => (d.via ?? 'dm') === 'dm' && !WA_CLOSED.has(d.status) && Date.now() - Date.parse(d.updated_at) < MAX_AGE && !isRenamedCopy(d, allTt)).slice(0, 6);
   const out: Relance[] = [];
   for (const d of cands) {
     const key = `tt:${d.chat.toLowerCase()}`;
     if (await kvGet(DONE(key)).catch(() => null)) continue;
+    if (await kvGet(TT_ANY(d.chat)).catch(() => null)) continue;
     const msgs = await tt.readTtChat(d.chat);
     if (!msgs?.length) continue;
     const last = msgs[msgs.length - 1]!;
@@ -230,8 +241,9 @@ async function ttWinback(today: string): Promise<Relance[]> {
   if (!wave) return [];
   const tt = await import('./tiktok-web.js');
   const { listWaDemandes } = await import('./wa-demandes.js');
-  const cands = (await listWaDemandes('tiktok'))
-    .filter(d => (d.via ?? 'dm') === 'dm' && d.status === 'sans suite' && Date.now() - Date.parse(d.updated_at) < MAX_AGE)
+  const allTt = await listWaDemandes('tiktok');
+  const cands = allTt
+    .filter(d => (d.via ?? 'dm') === 'dm' && d.status === 'sans suite' && Date.now() - Date.parse(d.updated_at) < MAX_AGE && !isRenamedCopy(d, allTt))
     .sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at));
   const fmt = (iso: string) => new Date(iso + 'T12:00:00Z').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' });
   const out: Relance[] = [];
@@ -240,6 +252,8 @@ async function ttWinback(today: string): Promise<Relance[]> {
     if (out.length >= WINBACK_PER_DAY || tried >= WINBACK_PER_DAY + 4) break;
     const key = `ttwb:${wave.id}:${d.chat.toLowerCase()}`;
     if (await kvGet(DONE(key)).catch(() => null)) continue;
+    if (await kvGet(TT_ANY(d.chat)).catch(() => null)) continue;
+    if (await kvGet(DONE(`tt:${d.chat.toLowerCase()}`)).catch(() => null)) continue;   // déjà relancé comme « sans réponse »
     tried++;
     const msgs = await tt.readTtChat(d.chat);
     if (!msgs?.length) { await kvSet(DONE(key), 'introuvable', 30 * 86_400).catch(() => {}); continue; }
@@ -269,6 +283,7 @@ async function present(q: Queue): Promise<string> {
     q.done++;
     await kvSet(DONE(p.key), String(Date.now()), 21 * 86_400).catch(() => {});
     await kvPut(QUEUE, q);
+    if (p.kind === 'tt') await kvSet(TT_ANY(p.chat), String(Date.now()), 21 * 86_400).catch(() => {});
     if (p.kind === 'tt') { await import('./tiktok-web.js').then(m => m.setTtPending(p.chat, p.draft, [], true)); return card(p, q.done, q.total); }
     const wa = await import('./whatsapp-web.js');
     if (p.ask) { await wa.saveWaDraft(p.chat, p.why, p.draft).catch(() => {}); return card(p, q.done, q.total); }
