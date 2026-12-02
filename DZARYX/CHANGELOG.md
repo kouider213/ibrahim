@@ -1,3 +1,10 @@
+## 02/12/2026 (3) — Vraies recherches sur toutes les questions + vitesse de sèche juste
+- world-facts.ts : knowledgeHint() → toute question ouverte ou de connaissance (sport, nutrition, culture, démarches…) reçoit une vraie recherche internet faite par le code, à côté de son dossier ; jamais pour les sujets privés (agence, argent, santé privée, famille, agenda) ; 25/jour max ; sources citées seulement si elles sont dans les résultats (fini les sources inventées).
+- Requêtes internet nettoyées des blocs [Notifications…]/[Contexte…] ajoutés par le code.
+- orchestrator : variables world/health inversées dans le Promise.all → corrigé.
+- forme-cut weightPace : vitesse de perte ramenée aux vrais jours entre deux pesées (avant : surestimée quand les pesées sont espacées → fausse décision « trop vite »).
+- formeSnapshot : séance du jour avec son vrai nom au lieu de la case interne du programme.
+
 ## 02/12/2026 (2) — « Pas que pour l'argent mais tout »
 - context-builder : le dossier Kouider (qui il est, famille, santé, sport, objectifs) est maintenant donné au cerveau même pour une question générale (avant : coupé) ; consigne « très bon professeur + personnalise avec ce que tu sais de lui ».
 - Question ouverte (hypothèse, conseil, calcul) : plus jamais remplacée par « ⚠️ Je n'ai pas accès aux données en temps réel » (c'est un raisonnement, pas une donnée inventée).

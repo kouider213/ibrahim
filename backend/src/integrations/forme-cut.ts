@@ -64,7 +64,12 @@ export function weightPace(weights: Array<{ date: string; kg: number }>, today: 
   const wAgo = trendAt(tr, addDays(today, -7));
   // 26/11 : dernière pesée le 17/11 → tendance plate → « 0 kg/sem » affiché (faux) : pas de vitesse sans pesée depuis > 5 jours
   const fresh = weights.length > 0 && dayDiff(weights[weights.length - 1]!.date, today) <= 5;
-  const rateWeek = fresh && wAgo != null && weights.length >= 5 && dayDiff(weights[0]!.date, today) >= 7 ? Number((wAgo - cur).toFixed(2)) : null;   // 13/11 : « 0.8099999999999999 kg/semaine » affiché
+  // 02/12 : pesées espacées → la tendance « d'il y a 7 j » datait en fait de bien plus longtemps → vitesse presque doublée,
+  // et une fausse décision « tu perds trop vite ». Vitesse = écart ramené aux VRAIS jours écoulés entre pesées.
+  const anchor = [...tr].reverse().find(x => x.date <= addDays(today, -7));
+  const lastD = weights.length ? weights[weights.length - 1]!.date : today;
+  const span = anchor ? dayDiff(anchor.date, lastD) : 0;
+  const rateWeek = fresh && wAgo != null && anchor && span >= 5 && weights.length >= 5 && dayDiff(weights[0]!.date, today) >= 7 ? Number(((anchor.trend - cur) / span * 7).toFixed(2)) : null;   // 13/11 : « 0.8099999999999999 kg/semaine » affiché
   return { rateWeek, trend: cur, real: weights.length ? weights[weights.length - 1]!.kg : fallbackKg };
 }
 
@@ -256,7 +261,7 @@ export async function formeSnapshot(): Promise<string> {
   const lastPh = [...photos].reverse().find(p => p.analysis && p.analysis.visible !== 'non');
   const notTrained = ins ? Object.entries(ins.sets).filter(([, n]) => n === 0).map(([m]) => m) : [];
   const bits = [
-    sport?.done ? `Sport aujourd'hui : FAIT (${sport.done.note?.startsWith('Fait en vrai') ? sport.done.note.split('·')[0]!.replace('Fait en vrai : ', '') : sport.done.type}${sport.done.durationMin ? `, ${sport.done.durationMin} min` : ''})` : sport?.planned ? `Sport aujourd'hui : prévu, pas encore fait (${String(sport.planned).split('\n')[0]!.slice(0, 80)})` : 'Pas de sport prévu aujourd\'hui',
+    sport?.done ? `Sport aujourd'hui : FAIT (${sport.done.note?.startsWith('Fait en vrai') ? sport.done.note.split('·')[0]!.replace('Fait en vrai : ', '') : await import('./sport-coach.js').then(m => m.sessionLabel(sport.done!)).catch(() => 'séance')}${sport.done.durationMin ? `, ${sport.done.durationMin} min` : ''})` : sport?.planned ? `Sport aujourd'hui : prévu, pas encore fait (${String(sport.planned).split('\n')[0]!.slice(0, 80)})` : 'Pas de sport prévu aujourd\'hui',
     ins ? `semaine ${ins.week.done}/${ins.week.target} séances${notTrained.length ? `, muscles pas travaillés en 7 j : ${notTrained.join(', ')}` : ''}` : '',
     c ? `sèche semaine ${c.weeksIn + 1} : poids ${c.weight.current} kg (dernière pesée)${c.weight.rateWeek != null ? ` (${c.weight.rateWeek > 0 ? '−' : '+'}${Math.abs(c.weight.rateWeek)} kg/sem)` : ''}, objectif ${c.weight.goalKg ?? '?'} kg${c.weight.eta ? ` vers le ${c.weight.eta}` : ''} ; score du jour ${c.score}/100 (${c.parts.filter(p => !p.ok).map(p => `${p.k} manquant : ${p.hint}`).join(', ') || 'tout bon'})` : '',
     c?.dropping.length ? `force en baisse : ${c.dropping.join(', ')}` : '',

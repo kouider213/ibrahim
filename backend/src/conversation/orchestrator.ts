@@ -496,7 +496,7 @@ INTERDIT : lui dire de rentrer chez lui ou de quitter le travail, proposer d'app
   if (extraNotes) ctx.systemExtra = `${extraNotes}\n\n${ctx.systemExtra ?? ''}`.trim();
   if (pre.length) ctx.systemExtra = `${pre.join('\n\n')}\n\n${ctx.systemExtra ?? ''}`.trim();
   if (actorUserId === 'kouider' && !(sessionId.startsWith('voice_') && !textOnly)) {
-    const [rich, world, health, week, alg, lib, open] = await Promise.all([
+    const [rich, health, world, week, alg, lib, open] = await Promise.all([   // 02/12 : ordre = ordre des promesses (world et health étaient inversés)
       import('../integrations/rich-answer.js').then(m => m.richAnswerHint(userMessage)).catch(() => ''),
       // 11/11 « quelle protéine / créatine prendre, quel complément pour moi » → tout son dossier santé à côté de la question
       import('../integrations/health-advisor.js').then(m => m.healthAdvisorHint(userMessage)).catch(() => ''),
