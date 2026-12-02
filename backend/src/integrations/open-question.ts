@@ -39,13 +39,22 @@ async function moneyFacts(): Promise<string> {
   return lines.join('\n');
 }
 
+const FIKISH = /\bfik\b|locations?|lou(?:er|e|é)|voitures?|clients?|r[ée]serv|chiffre d.affaires|\bca\b|houari|flotte|saison|tarif/i;
+/** Chiffres FIK réels (réservations du serveur) pour une hypothèse sur l'agence. */
+async function fikFacts(): Promise<string> {
+  try {
+    const r = await (await import('../bi/revenue-intelligence.js')).getRevenueSummary();
+    return `FIK (réservations réelles) : CA ce mois ${Math.round(r.month_revenue)} € sur ${r.total_bookings_month} location(s), bénéfice de Kouider ce mois ${Math.round(r.kouider_profit_month)} €, mois dernier CA ${Math.round(r.last_month_revenue)} € / bénéfice ${Math.round(r.last_month_profit)} €, panier moyen ${Math.round(r.avg_booking_value)} €. Les voitures appartiennent à Houari ; la marge FIK = prix client − prix propriétaire par jour.`;
+  } catch { return ''; }
+}
+
 /** Consigne posée À CÔTÉ de sa question quand elle est ouverte. '' sinon. */
 export async function openQuestionHint(raw: string): Promise<string> {
   if (!isOpenQuestion(raw)) return '';
   const m = own(raw);
-  const facts = MONEYISH.test(m) ? await moneyFacts() : '';
+  const facts = [MONEYISH.test(m) ? await moneyFacts() : '', FIKISH.test(m) ? await fikFacts() : ''].filter(Boolean).join('\n');
   return [
-    'QUESTION OUVERTE de Kouider : réponds comme ChatGPT / Gemini, librement et complètement, avec TOUT ce que tu sais de lui (mémoire, dossier, outils).',
+    'QUESTION OUVERTE de Kouider (sur n\'importe quel sujet : argent, FIK, santé, sport, famille, projets, culture…) : réponds comme ChatGPT / Gemini, librement et complètement, avec TOUT ce que tu sais de lui (dossier, mémoire, outils, recherche internet si besoin).',
     "- Fais le calcul ou le raisonnement demandé, étape par étape en 2-4 lignes, avec ses VRAIS chiffres ci-dessous ou tes outils ; pose clairement les hypothèses (ex. « 240 pièces/semaine × marge 3,10 € = … »).",
     '- Donne le résultat net (par semaine, par mois, par an si utile), puis une phrase d\'avis concret. Pas de texte tout fait, pas de « je n\'ai pas accès », pas de liste de ses gains notés s\'il ne la demande pas.',
     '- Si un chiffre manque vraiment, fais l\'hypothèse la plus probable, dis-la, et calcule quand même.',
