@@ -510,10 +510,15 @@ async def voice_notes(chat: str, n: int = 1) -> dict:
     n = max(1, min(int(n), 5))
     async with LOCK:
         async with await _page() as p:
+            # 02/12 : onglet en arrière-plan (TikTok devant) → le clic sur « Lire » ne lance rien → aucun vocal récupéré
+            try:
+                await p.call('Page.bringToFront', {})
+            except Exception:
+                pass
             if not await _open_chat(p, chat):
                 return {'ok': False, 'error': f'Discussion « {chat} » introuvable.'}
             metas = []
-            for _ in range(12):        # les bulles se chargent après l'ouverture
+            for _ in range(20):        # les bulles se chargent après l'ouverture
                 await asyncio.sleep(0.6)
                 metas = await p.js(f'({VOICE_MARK})({n})') or []
                 if metas:
@@ -526,7 +531,10 @@ async def voice_notes(chat: str, n: int = 1) -> dict:
                     if st == 'played':
                         await asyncio.sleep(1.2)
                         got = await p.js(VOICE_GRAB)
-                        break
+                        if got and got.get('b64'):
+                            break
+                        await asyncio.sleep(1)   # 02/12 : 1er clic parfois sans effet → on relance la lecture
+                        continue
                     if st == 'gone':
                         break
                     await asyncio.sleep(1)
