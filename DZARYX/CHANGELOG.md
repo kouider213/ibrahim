@@ -1,3 +1,9 @@
+## 02/12/2026 (6) — Revue « chaque détail compte »
+- Rappels de lieu : messages jamais triés en résumé ni gardés par le bouclier famille (c'est sa demande) ; longues listes coupées en plusieurs messages (avant : coupées à 4 000 caractères) ; échec du travail → message « redemande-le-moi ».
+- Magasins : seuils GPS élargis (GPS à ±100 m dans un magasin), arrêts déjà regardés gardés 7 j (maison/travail = 0 appel Google), 2e regard « magasins les plus proches » si l'enseigne n'est pas dans les 20 lieux connus, enseigne reconnue par mot entier (« Actions sociales » ≠ Action), « Tu es chez … ».
+- Travail à l'arrivée : vraie recherche internet (sans ses infos perso dans la requête) quand il faut choisir / comparer / un prix.
+- Recherche du code : pas pour « comment ça va » ni pour un ordre (« tu peux m'envoyer… »), sauf s'il demande une explication.
+
 ## 02/12/2026 (5) — Enseignes reconnues partout + « quand je pars de… »
 - place-reminders.ts : brands → quand il s'arrête (≥ 90 s au même endroit), Google Places dit dans quel magasin il est → n'importe quel Colruyt / Lidl / Aldi / Action / Auchan… près ou loin (testé : Colruyt Halle, Action Halle, Aldi Halle, Lidl Anderlecht). « supermarché / courses » = tous les supermarchés. 1 appel Google par arrêt seulement.
 - on='leave' : rappel/travail quand il QUITTE un lieu.
