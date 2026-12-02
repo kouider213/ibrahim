@@ -431,8 +431,15 @@ export async function sendWaVoice(chat: string, text: string, _own = true): Prom
   }
   const up = await cloudEmit<R & { name?: string }>('cloud:file_put', { name: `Message vocal FIK.${ready.wav ? 'wav' : 'mp3'}`, b64: ready.b64 }, 60_000);
   if (!up.ok || !up['name']) return `❌ Vocal pas préparé : ${up.error ?? '?'}`;
-  const r = await cloudEmit<R & { chat?: string }>('cloud:wa', { action: 'send_file', chat, file: String(up['name']), caption: '' }, 620_000)
-    .catch(err => ({ ok: false, error: err instanceof Error ? err.message : String(err) } as R));
+  // 02/12 : VRAI message vocal WhatsApp (micro bleu + onde). Repli sur le fichier audio seulement si l'enregistrement n'a pas pu démarrer
+  // (fallback = rien n'est parti) ; une erreur APRÈS le clic Envoyer ne renvoie jamais une 2e fois.
+  let r = await cloudEmit<R & { chat?: string; fallback?: boolean }>('cloud:wa', { action: 'send_voice_note', chat, file: String(up['name']) }, 620_000)
+    .catch(err => ({ ok: false, error: err instanceof Error ? err.message : String(err) } as R & { fallback?: boolean }));
+  if (!r.ok && r.fallback) {
+    console.warn('[wa] vrai vocal impossible, envoi en fichier audio :', r.error);
+    r = await cloudEmit<R & { chat?: string }>('cloud:wa', { action: 'send_file', chat, file: String(up['name']), caption: '' }, 620_000)
+      .catch(err => ({ ok: false, error: err instanceof Error ? err.message : String(err) } as R));
+  }
   if (!r.ok) return `❌ Vocal pas envoyé à ${chat} : ${r.error ?? 'erreur'}`;
   await kvSet(VOICE_READY(chat), '', 60).catch(() => {});
   const d = await drafts(); delete d[chat.toLowerCase()]; await kvSet(DRAFTS_KEY, JSON.stringify(d), 3 * 86_400);

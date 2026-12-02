@@ -631,6 +631,105 @@ async def send_file(chat: str, path: str, caption: str = '') -> dict:
                     return {'ok': True, 'chat': title or chat, 'file': f.name}
     return {'ok': False, 'error': "Le fichier n'apparaît pas encore comme envoyé (vérifie sur le téléphone)."}
 
+# 02/12 : VRAI message vocal (micro bleu, onde) au lieu d'un fichier « Message vocal FIK.mp3 ».
+# On remplace le micro de la page par l'audio déjà écouté par Kouider, puis on « enregistre » avec le bouton
+# Message vocal de WhatsApp pendant la durée de l'audio, et on envoie. Rien n'est joué sur le haut-parleur.
+JS_FAKE_MIC = r"""(async (b64) => {
+  const bin = atob(b64), u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  const ctx = new AudioContext();
+  const buf = await ctx.decodeAudioData(u8.buffer);
+  const md = navigator.mediaDevices;
+  window.__dzMic = { ctx, buf, gum: window.__dzMic?.gum || md.getUserMedia.bind(md), level: 0, started: 0 };
+  md.getUserMedia = async (c) => {
+    const M = window.__dzMic;
+    if (!c || !c.audio || c.video) return M.gum(c);
+    await M.ctx.resume();
+    const dest = M.ctx.createMediaStreamDestination();
+    const an = M.ctx.createAnalyser(); an.fftSize = 512;
+    const src = M.ctx.createBufferSource(); src.buffer = M.buf;
+    src.connect(dest); src.connect(an);
+    src.start(M.ctx.currentTime + 0.25); M.started = Date.now();
+    const d = new Uint8Array(an.fftSize);
+    M.timer = setInterval(() => { an.getByteTimeDomainData(d); let m = 0; for (const v of d) m = Math.max(m, Math.abs(v - 128)); M.level = Math.max(M.level, m); }, 100);
+    return dest.stream;
+  };
+  return Math.round(buf.duration * 10) / 10;
+})"""
+
+JS_MIC_RESTORE = r"""(() => { const M = window.__dzMic; if (!M) return false; clearInterval(M.timer);
+  navigator.mediaDevices.getUserMedia = M.gum; try { M.ctx.close(); } catch (e) {} delete window.__dzMic; return true; })()"""
+
+
+async def send_voice_note(chat: str, path: str, dry: bool = False) -> dict:
+    """Envoie l'audio comme un VRAI message vocal WhatsApp (pas un fichier). dry=True : enregistre puis supprime."""
+    import base64
+    f = Path(path)
+    if not f.is_file():
+        return {'ok': False, 'error': f'Fichier introuvable : {f.name}'}
+    b64 = base64.b64encode(f.read_bytes()).decode()
+    mic = """(() => { const b = [...document.querySelectorAll('#main footer button[aria-label="Message vocal"], #main footer button[aria-label="Voice message"]')]
+        .find(e => e.getBoundingClientRect().width > 0); if (!b) return null; const r = b.getBoundingClientRect(); return {x: r.x + r.width / 2, y: r.y + r.height / 2}; })()"""
+    # Pendant l'enregistrement, le pied de discussion montre « Envoyer » et « Supprimer »
+    rec_btn = lambda lab: f"""(() => {{ const b = [...document.querySelectorAll('#main footer [aria-label]')].find(e => {lab}.test(e.getAttribute('aria-label')) && e.getBoundingClientRect().width > 0);
+        if (!b) return null; const r = (b.closest('button,[role=button]') || b).getBoundingClientRect(); return {{x: r.x + r.width / 2, y: r.y + r.height / 2}}; }})()"""
+    send_btn, del_btn = rec_btn('/^(Envoyer|Send)/i'), rec_btn('/^(Supprimer|Delete|Annuler|Cancel)/i')
+    async with LOCK:
+        async with await _page() as p:
+            if not await _open_chat(p, chat):
+                return {'ok': False, 'error': f'Discussion « {chat} » introuvable.'}
+            title = await p.js("((document.querySelector('#main header span[title], #main header span[dir=\"auto\"]') || {}).innerText || '')")
+            await asyncio.sleep(3)
+            try:
+                await p.call('Browser.grantPermissions', {'origin': 'https://web.whatsapp.com', 'permissions': ['audioCapture']})
+            except Exception as e:
+                log.info('permission micro : %s', e)
+            try:
+                dur = float(await p.js(f'{JS_FAKE_MIC}({json.dumps(b64)})') or 0)
+            except Exception as e:
+                return {'ok': False, 'error': f'audio illisible : {e}', 'fallback': True}
+            if not 0.5 < dur < 600:
+                await p.js(JS_MIC_RESTORE)
+                return {'ok': False, 'error': f'durée audio anormale ({dur} s)', 'fallback': True}
+            try:
+                box = await p.js(mic)
+                if not box:
+                    return {'ok': False, 'error': 'Bouton « Message vocal » introuvable.', 'fallback': True}
+                await _mouse(p, box)
+                for _ in range(20):          # l'enregistrement démarre : le bouton Envoyer apparaît dans le pied
+                    await asyncio.sleep(0.25)
+                    if await p.js(send_btn) and await p.js('!!(window.__dzMic && window.__dzMic.started)'):
+                        break
+                else:
+                    if await p.js(del_btn):
+                        await _mouse(p, await p.js(del_btn))
+                    return {'ok': False, 'error': "L'enregistrement WhatsApp n'a pas démarré.", 'fallback': True}
+                await asyncio.sleep(dur + 0.9)
+                level = await p.js('window.__dzMic ? window.__dzMic.level : 0') or 0
+                if level < 3 or dry:         # silence = la voix n'est pas passée : on jette, rien ne part
+                    b = await p.js(del_btn)
+                    if b:
+                        await _mouse(p, b)
+                    if dry:
+                        return {'ok': True, 'dry': True, 'duration': dur, 'level': level, 'chat': title or chat}
+                    return {'ok': False, 'error': 'Vocal muet à l\'enregistrement (rien envoyé).', 'fallback': True}
+                b = await p.js(send_btn)
+                if not b:
+                    return {'ok': False, 'error': 'Bouton Envoyer du vocal introuvable.'}
+                await _mouse(p, b)
+                for _ in range(16):
+                    await asyncio.sleep(0.5)
+                    if await p.js(mic) and not await p.js(send_btn):
+                        return {'ok': True, 'chat': title or chat, 'voice_note': True, 'duration': dur}
+                await _key(p, 'Enter', 'Enter', 13)
+                await asyncio.sleep(2)
+                if not await p.js(send_btn):
+                    return {'ok': True, 'chat': title or chat, 'voice_note': True, 'duration': dur}
+                return {'ok': False, 'error': "Le vocal n'apparaît pas comme envoyé (vérifie sur le téléphone)."}
+            finally:
+                await p.js(JS_MIC_RESTORE)
+
+
 DOWNLOADS = Path(os.environ.get('CLOUDPC_DATA', '/root/cloudpc-data')) / 'downloads'
 
 
@@ -819,6 +918,8 @@ async def action(d: dict) -> dict:
         return await photos(str(d.get('chat') or ''), int(d.get('n') or 6))
     if a == 'send_file':
         return await send_file(str(d.get('chat') or ''), str(d.get('path') or ''), str(d.get('caption') or ''))
+    if a == 'send_voice_note':
+        return await send_voice_note(str(d.get('chat') or ''), str(d.get('path') or ''), bool(d.get('dry')))
     if a == 'voice_notes':
         return await voice_notes(str(d.get('chat') or ''), int(d.get('n') or 1))
     if a == 'documents':

@@ -1,3 +1,18 @@
+## 02/12/2026 — WhatsApp : VRAI message vocal (micro bleu) au lieu d'un fichier
+- Kouider : « rends le plus vrai, en message vocal pas fichier ». Le client recevait « Message vocal FIK.mp3 » (fichier à ouvrir).
+- cloudpc/whatsapp_web.py send_voice_note : le micro de la page WhatsApp est remplacé par l'audio déjà écouté par Kouider (WebAudio), Dzaryx appuie sur « Message vocal », laisse « enregistrer » la durée exacte puis envoie → vrai vocal avec onde. Rien n'est joué sur le haut-parleur. Vocal muet détecté (niveau) → supprimé, jamais envoyé.
+- Repli sur l'ancien fichier audio UNIQUEMENT si l'enregistrement n'a pas démarré (fallback) ; jamais de double envoi.
+- Vérifié : vrai vocal 0:31 envoyé dans la discussion FIK « Vous ».
+
+## 02/12/2026 — Vocaux WhatsApp plus enthousiastes
+- Kouider : « il doit être plus enthousiaste ». Voix clonée : emotion happy + vitesse 1,06 (MiniMax) ; Rémy +8 % ; réponses vocales écrites sur un ton enthousiaste. /api/call/my-voice-tts accepte emotion/speed.
+- Replicate rechargé : voix re-clonée sur Replicate.
+
+## 02/12/2026 — Vocaux WhatsApp : voix naturelle de secours + vocaux reconnus
+- Kouider : « si il sait pas le faire avec ma voix, il doit le faire avec une autre voix naturelle, on doit jamais penser que c'est un robot ». Voix clonée (Replicate/fal sans crédit) → Rémy (Microsoft, homme, gratuite, msedge-tts) → Gemini Achird. Jamais Google Traduction.
+- whatsapp_web.py : les vocaux n'avaient plus d'icône « ptt » → lus « [pièce jointe] », jamais transcrits. Reconnus par le bouton « Lire le message vocal ».
+- Telegram dit quelle voix est utilisée et pourquoi.
+
 ## 02/12/2026 — WhatsApp : vocaux avec la voix de Kouider + propriétaires / collaborations
 - Kouider : un propriétaire lui propose son appartement en vocal ; Dzaryx doit écouter, présenter nos services, répondre, et répondre en vocal TOUJOURS avec sa voix, qu'il écoute avant l'envoi.
 - Client en vocal → réponse préparée + vocal fait avec la voix clonée de Kouider (speakAsKouider) envoyé sur son Telegram ; « oui » = CE vocal part, « écrit » = le texte, « non » = rien. Texte changé → nouveau vocal à écouter avant.
