@@ -109,6 +109,15 @@ const cardioMin = (e: PEx) => Number(/(\d{1,3})\s*min/.exec(e.reps)?.[1] ?? /(\d
 // 17/11 Kouider : l'échauffement = un vrai exercice, TOUJOURS le 1er, machine choisie selon la séance + réglages (pente, vitesse…)
 const WARM_IMG = (id: string) => [0, 1].map(n => `https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/${id}/${n}.jpg`);
 const isWarmEx = (e?: PEx | null) => !!e && e.id.startsWith('warmup_');
+// 02/12 Kouider : « je viens de remplacer le vélo par l'elliptique pour terminer » → la bibliothèque n'a pas de machines cardio :
+// pour un exercice cardio (échauffement ou fin), « Remplacer » propose directement les machines, en gardant les minutes.
+const CARDIO_MACHINES = [
+  { k: 'velo', name: 'Vélo', img: 'Bicycling_Stationary', tip: 'Résistance 6 à 8 · 80-90 tours/min. Tu dois pouvoir parler en phrases courtes.' },
+  { k: 'elliptique', name: 'Elliptique', img: 'Elliptical_Trainer', tip: 'Résistance 6 à 8 · environ 60 tours/min, pousse et tire avec les poignées. Tu dois pouvoir parler en phrases courtes.' },
+  { k: 'tapis', name: 'Tapis (marche inclinée)', img: 'Walking_Treadmill', tip: 'Pente 8-10 % · 5,5-6 km/h, sans te tenir aux barres.' },
+  { k: 'rameur', name: 'Rameur', img: 'Rowing_Stationary', tip: 'Résistance 4-5 · 22-24 coups/min, pousse avec les jambes puis tire avec le dos.' },
+  { k: 'stepper', name: 'Stepper / escalier', img: 'Stairmaster', tip: 'Rythme régulier, buste droit, sans t\'appuyer sur les barres.' },
+] as const;
 export function warmupFor(s: { muscles?: string[]; exercises: PEx[] }, min: number): PEx {
   const m = new Set([...(s.muscles ?? []), ...s.exercises.map(e => e.muscle)].map(x => String(x).toLowerCase()));
   const easy = 'Tu dois être un peu essoufflé mais pouvoir encore parler.';
@@ -248,6 +257,7 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
   const [rpe, setRpe] = useState(7);
   const [busy, setBusy] = useState(false);
   const [picker, setPicker] = useState<'add' | 'swap' | null>(null);
+  const [cardioPick, setCardioPick] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
   const [plates, setPlates] = useState(false);
   const [flash, setFlash] = useState<string | null>(null);
@@ -380,6 +390,15 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
     setExs(e => e.filter(y => y.id !== ex.id)); setRows(r => { const n = { ...r }; delete n[ex.id]; return n; });
     if (lastOne) { setI(Math.max(0, exs.length - 2)); setFinish(true); }
   };
+  const swapCardio = (m: typeof CARDIO_MACHINES[number]) => {
+    setCardioPick(false); if (!ex) return; vibrate(15);
+    const warm = isWarmEx(ex);
+    const ne: PEx = { ...ex, id: warm ? `warmup_${m.k}` : `cardio_${m.k}~${Date.now().toString(36)}`, libId: null, muscle: 'cardio',
+      name: warm ? `Échauffement — ${m.name}` : m.name, tip: m.tip, alt: [], demo: WARM_IMG(m.img),
+      video: `https://www.youtube.com/results?search_query=${encodeURIComponent(`${m.img.replace(/_/g, ' ')} cardio`)}`, suggestion: { kg: null } };
+    setExs(e => e.map((y, j) => j === i ? ne : y));
+    setRows(r => { const n = { ...r, [ne.id]: r[ex.id] ?? mkRows(ne) }; if (ne.id !== ex.id) delete n[ex.id]; return n; });
+  };
   const swap = (items: LibItem[]) => {
     const x = items[0]; if (!x || !ex) return;
     const ne = { ...fromLib(x, 0), sets: ex.sets, reps: ex.reps, rest: ex.rest, muscle: ex.muscle };
@@ -509,7 +528,7 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
                 <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>
                   {!isCardioEx(ex) && <button onClick={warmup} style={tool}><Ico e="🔥" />Échauffement</button>}
                   {!isCardioEx(ex) && <button onClick={() => setPlates(true)} style={tool}><Ico e="🧮" />Disques</button>}
-                  <button onClick={() => setPicker('swap')} style={tool}><Ico e="🔁" />Remplacer</button>
+                  <button onClick={() => isCardioEx(ex) ? setCardioPick(true) : setPicker('swap')} style={tool}><Ico e="🔁" />Remplacer</button>
                   {!isCardioEx(ex) && exs[i + 1] && !isCardioEx(exs[i + 1]!) && <button onClick={() => { vibrate(15); setSs(x => ({ ...x, [ex.id]: !x[ex.id] })); }} aria-label="Superset avec l'exercice suivant" style={{ ...tool, flex: '0 0 auto', padding: '9px 11px', background: ss[ex.id] ? F.accent : F.bg, color: ss[ex.id] ? '#fff' : F.ink }}>🔗</button>}
                   <button onClick={removeEx} aria-label="Retirer cet exercice" style={{ ...tool, flex: '0 0 auto', padding: '9px 11px' }}>🗑️</button>
                 </div>
@@ -556,6 +575,14 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
         </AnimatePresence>)}
         <ExerciseSheet session={how && ex ? ex : null} onClose={() => setHow(false)} z={70} />
       </>}
+      {cardioPick && ex && <div onClick={() => setCardioPick(false)} style={{ position: 'fixed', inset: 0, zIndex: 60, background: 'rgba(0,0,0,0.45)', display: 'flex', alignItems: 'flex-end' }}>
+        <div onClick={e => e.stopPropagation()} style={{ width: '100%', background: F.card, borderRadius: '18px 18px 0 0', padding: '16px 14px calc(16px + env(safe-area-inset-bottom))', boxSizing: 'border-box' }}>
+          <div style={{ fontSize: 17, fontWeight: 700, marginBottom: 4 }}>Remplacer par…</div>
+          <div style={{ fontSize: 13, color: F.muted, marginBottom: 10 }}>Même durée ({Number(rows[ex.id]?.[0]?.reps) || cardioMin(ex)} min), autre machine</div>
+          {CARDIO_MACHINES.map(m => <button key={m.k} onClick={() => swapCardio(m)} style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', border: 'none', background: F.bg, borderRadius: 12, padding: 10, marginBottom: 6, cursor: 'pointer', fontFamily: 'inherit', color: F.ink, fontSize: 15, fontWeight: 600, textAlign: 'left' }}>
+            <div style={{ ...thumb, width: 46, height: 46 }}><Anim img={WARM_IMG(m.img)} alt="" h={40} /></div>{m.name}{ex.name.includes(m.name) ? ' ✓' : ''}</button>)}
+        </div>
+      </div>}
       <LibraryPicker open={!!picker} onClose={() => setPicker(null)} multi={picker === 'add'} title={picker === 'swap' ? 'Remplacer par…' : 'Ajouter des exercices'} group={picker === 'swap' && ex ? COACH_TO_GROUP[ex.muscle] ?? null : null} likeId={picker === 'swap' && ex ? libIdOf(ex) : null} onPick={items => picker === 'swap' ? swap(items) : addExs(items)} />
       <ScanSheet open={scanOpen} onClose={() => setScanOpen(false)} onAdd={addScanned} />
       <PlateCalc open={plates} onClose={() => setPlates(false)} kg0={Number(sets.find(r => r.t !== 'w')?.kg.replace(',', '.')) || 0} />

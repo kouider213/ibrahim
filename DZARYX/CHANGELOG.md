@@ -1,3 +1,7 @@
+## 02/12/2026 — FORME : remplacer le cardio par une autre machine
+- Kouider a remplacé le vélo par l'elliptique pour finir : la bibliothèque n'a pas de machines cardio → impossible depuis « Remplacer ».
+- Sur un exercice cardio (échauffement ou fin), « Remplacer » ouvre le choix Vélo / Elliptique / Tapis / Rameur / Stepper, même durée.
+
 ## 02/12/2026 — FORME : abdos/biceps de fin de séance OPTIONNELS
 - Kouider : « ces séries d'abdos doivent pas être obligées, je dois pouvoir choisir ».
 - withAddons() marque optional les compléments ajoutés + les abdos de fin (hors jour abdos/cardio).
