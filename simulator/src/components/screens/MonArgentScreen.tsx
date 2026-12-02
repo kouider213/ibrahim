@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../../services/api.ts';
-import { T, tone, PageHeader, Screen, SectionTitle, Btn, Sheet, Field, inputStyle, Badge, Empty, money, glass, CountUp, HeadBtn } from '../ui/Kit.tsx';
+import { T, tone, PageHeader, Screen, Btn, Sheet, Field, inputStyle, Empty, money, CountUp, HeadBtn, Segmented, Toggle } from '../ui/Kit.tsx';
+import { Panel, List, Item, IconTile, QuickActions, Sparkline, Bars, Meter, Ring, StatStrip, Delta, Tabs, Pill, LinkBtn } from '../ui/Pro.tsx';
+import { Icon } from '../ui/Icon.tsx';
 import { SkeletonCards } from '../ui/Premium.tsx';
 import { DepartCard } from './DepartPlan.tsx';
 import { ProdTag, type StockOv } from './StockScreen.tsx';
@@ -44,40 +46,12 @@ const dm = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-FR',
 export const snusPrice = (qty: number, tarif: string) => { const unit = tarif === 'cinq' ? 5 : tarif === 'lot' ? (qty >= 10 ? 5 : 6) : 6; return { unit, amount: qty * unit }; };
 export const addSnus = (qty: number, tarif: string, pid?: string) => apiFetch<{ message: string; overview: MonArgent }>('/api/mon-argent/add', { method: 'POST', body: JSON.stringify({ cat: 'snus', qty, tarif, ...(pid ? { pid } : {}) }) });
 
-/** Barres empilées par source (mois ou jours). */
-function Stacked({ cols, height = 120, labels }: { cols: Array<{ key: string; amount: number; parts: Part[]; label?: string; hi?: boolean }>; height?: number; labels?: boolean }) {
-  const mx = Math.max(1, ...cols.map(c => c.amount));
-  return (
-    <div>
-      <div style={{ display: 'flex', alignItems: 'flex-end', gap: labels ? 8 : 3, height }}>
-        {cols.map(c => (
-          <div key={c.key} style={{ flex: 1, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', alignItems: 'center', gap: 4 }}>
-            {labels && <span style={{ fontSize: 10.5, fontWeight: 800, color: c.amount ? T.text : T.faint, whiteSpace: 'nowrap' }}>{c.amount ? `${Math.round(c.amount)}` : ''}</span>}
-            <div title={`${c.label ?? c.key} : ${money(c.amount)}`} style={{ width: '100%', height: `${Math.max(c.amount ? 4 : 2, c.amount / mx * (labels ? 82 : 100))}%`, display: 'flex', flexDirection: 'column-reverse', borderRadius: 5, overflow: 'hidden', background: c.amount ? 'transparent' : T.line, opacity: c.hi === false ? 0.85 : 1 }}>
-              {c.parts.map(p => <div key={p.id} style={{ flex: p.amount, background: SRC_COL[p.id] ?? T.accent }} />)}
-            </div>
-          </div>
-        ))}
-      </div>
-      {labels && <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>{cols.map(c => <span key={c.key} style={{ flex: 1, textAlign: 'center', fontSize: 11, color: c.hi ? T.text : T.faint, fontWeight: c.hi ? 800 : 500 }}>{c.label}</span>)}</div>}
-    </div>
-  );
-}
-
-/** Anneau des sources (SVG). */
-function Donut({ rows, size = 120, label }: { rows: Src[]; size?: number; label: string }) {
-  const tot = rows.reduce((s, r) => s + r.amount, 0);
-  const r = size / 2 - 10, c = 2 * Math.PI * r;
-  let off = 0;
-  return (
-    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ flexShrink: 0 }}>
-      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(var(--dz-ink-rgb),0.06)" strokeWidth={14} />
-      {tot > 0 && rows.map(x => { const len = x.amount / tot * c; const el = <circle key={x.id} cx={size / 2} cy={size / 2} r={r} fill="none" stroke={SRC_COL[x.id] ?? T.accent} strokeWidth={14} strokeDasharray={`${len} ${c - len}`} strokeDashoffset={-off} transform={`rotate(-90 ${size / 2} ${size / 2})`} />; off += len; return el; })}
-      <text x="50%" y="47%" textAnchor="middle" fontSize="11" fill="currentColor" opacity={0.55}>ce mois</text>
-      <text x="50%" y="62%" textAnchor="middle" fontSize="14" fontWeight={800} fill="currentColor">{label}</text>
-    </svg>
-  );
-}
+const heroChip = { fontSize: 12, fontWeight: 600, color: '#fff', background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.12)', padding: '6px 11px', borderRadius: 99, cursor: 'pointer', fontFamily: T.font } as const;
+const iconBtn = { width: 30, height: 30, borderRadius: 9, border: 'none', background: 'rgba(var(--dz-ink-rgb),0.06)', color: T.muted, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 } as const;
+const subLabel = { fontSize: 12, fontWeight: 600, color: T.muted, marginBottom: 8 } as const;
+const SRC_ICON: Record<string, string> = { snus: 'layers', fik: 'car', appartement: 'home', 'vente-voiture': 'car', autre: 'clock', prise: 'minus', cash: 'coins' };
+/** Icônes au trait des catégories de dépenses (ids du serveur, DEP_CATS) — repli : l'emoji du serveur. */
+export const DEP_ICON: Record<string, string> = { nourriture: 'utensils', courses: 'receipt', essence: 'car', ibrahim: 'smile', hayati: 'heart', maison: 'home', voiture: 'car', sante: 'stethoscope', sport: 'dumbbell', voyage: 'plane', cadeau: 'gift', factures: 'file', loisirs: 'sparkles', autre: 'tag' };
 
 // 30/11 Kouider : « quand je prends du cash » → raccourcis (mêmes ids que DEP_CATS côté serveur)
 export const CASH_SHORTCUTS = [
@@ -139,263 +113,248 @@ export default function MonArgentScreen() {
   const maxWd = Math.max(1, ...(o?.weekdays.map(w => w.avg) ?? [1]));
   const monthDiff = o && o.month.prev ? Math.round((o.month.pace - o.month.prev) / o.month.prev * 100) : null;
 
+  const [tab, setTab] = useState<'apercu' | 'ventes' | 'analyse' | 'historique'>(() => (localStorage.getItem('dz:argent:tab') as 'apercu') || 'apercu');
+  const goTab = (t: typeof tab) => { setTab(t); localStorage.setItem('dz:argent:tab', t); };
+  const dd = o?.today.day;
+  const histRows = o ? o.recent.filter(r => !filter || r.cat === filter).slice(0, histN) : [];
+  const monthTot = o ? o.month.bySource.reduce((s, r) => s + r.amount, 0) : 0;
+  const curModel = pid && stock ? stock.products.find(p => p.id === pid) : undefined;
+
   return (
-    <Screen toast={toast} header={<PageHeader eyebrow="Privé · toi seul" title="Mon argent" subtitle={o ? `${fm(o.today.day?.net ?? o.today.total)} aujourd'hui · ${fm(o.month.total)} ce mois` : 'Tout ce que tu gagnes, hors salaire'}
-      right={<HeadBtn icon="↻" label="Actualiser" onClick={() => void load()} />} />}>
+    <Screen toast={toast} header={<>
+      <PageHeader eyebrow="Privé · toi seul" title="Mon argent" compact
+        right={<div style={{ display: 'flex', gap: 8 }}>
+          <HeadBtn icon={hide ? '👁' : '🔒'} label={hide ? 'Afficher les montants' : 'Mode discret'} onClick={() => toggle('hide')} />
+          <HeadBtn icon="↻" label="Actualiser" onClick={() => void load()} />
+        </div>} />
+      <Tabs value={tab} onChange={goTab} items={[{ id: 'apercu', label: 'Aperçu' }, { id: 'ventes', label: 'Ventes' }, { id: 'analyse', label: 'Analyse' }, { id: 'historique', label: 'Historique', ...(o ? { count: o.recent.length } : {}) }]} />
+    </>}>
+      <div style={{ height: 14 }} />
       {err ? <Empty icon="🔒" title="Indisponible" text={err} action={<Btn onClick={() => void load()}>Réessayer</Btn>} />
         : !o ? <SkeletonCards count={4} height={120} /> : <>
 
-        {/* Carte principale (style Aujourd'hui) */}
-        <div style={{ position: 'relative', overflow: 'hidden', borderRadius: 28, padding: '20px 20px 18px', marginBottom: 16,
-          background: 'radial-gradient(120% 90% at 100% 0%, rgba(95,224,168,0.45), transparent 52%), radial-gradient(110% 90% at 0% 100%, rgba(13,148,136,0.7), transparent 58%), linear-gradient(145deg, #0f7a4f 0%, #0b3b37 100%)', boxShadow: '0 24px 44px -24px rgba(var(--dz-shadow-rgb),0.7)' }}>
-          <div style={{ position: 'absolute', top: -70, right: -50, width: 220, height: 220, borderRadius: '50%', border: '1px solid rgba(255,255,255,0.09)', pointerEvents: 'none' }} />
-          <div style={{ position: 'relative', display: 'flex', alignItems: 'center', fontFamily: T.mono, fontSize: 11, letterSpacing: '0.09em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.75)' }}>
-            Tout ton argent
-            <button onClick={() => { setF(s => ({ ...s, compte: String(o.balances.compte || ''), cash: String(o.balances.cash || '') })); setSheet('soldes'); }} style={{ marginLeft: 'auto', fontSize: 12.5, fontWeight: 700, color: '#fff', background: 'rgba(255,255,255,0.14)', padding: '6px 12px', borderRadius: 99, border: 'none', cursor: 'pointer', fontFamily: T.font }}>Modifier</button>
-          </div>
-          <div style={{ position: 'relative', fontFamily: T.display, fontSize: 50, fontWeight: 600, letterSpacing: '-0.055em', lineHeight: 1, color: '#fff', marginTop: 10, fontVariantNumeric: 'tabular-nums' }}><CountUp value={fm(o.balances.total)} /></div>
-          <div style={{ position: 'relative', display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 8, marginTop: 18, paddingTop: 14, borderTop: '1px solid rgba(255,255,255,0.14)' }}>
-            {[{ l: 'Compte', v: fm(o.balances.compte) }, { l: 'Cash', v: fm(o.balances.cash) }, ...(o.balances.aRecuperer ? [{ l: 'Chez Houari', v: fm(o.balances.aRecuperer), c: '#ffd78a' }] : [{ l: 'Gagné ce mois', v: fm(o.month.total), c: '#9ef0c6' }])].map(x => (
-              <div key={x.l}><div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.6)', fontWeight: 600 }}>{x.l}</div>
-                <div style={{ fontFamily: T.display, fontSize: 17, fontWeight: 800, color: x.c ?? '#fff', marginTop: 3, whiteSpace: 'nowrap' }}><CountUp value={x.v} /></div></div>
-            ))}
-          </div>
-        </div>
-
-        {/* Discret / dinars / dépôt / retrait */}
-        <div style={{ display: 'flex', gap: 6, marginTop: -6, marginBottom: 14, flexWrap: 'wrap' }}>
-          {[{ l: hide ? '👁 Afficher' : '🙈 Discret', f: () => toggle('hide') }, ...(rate ? [{ l: da ? '€ Euros' : 'DA Dinars', f: () => toggle('da') }] : []),
-            { l: '💸 J\'ai pris du cash', f: () => { setG(v => ({ ...v, cat: 'nourriture', cash: true, amount: '', why: '' })); setSheet('depense'); } },
-            { l: '➕ Ajout compte', f: () => { setG(v => ({ ...v, amount: '', why: '' })); setSheet('entree'); } },
-            { l: '🏦 Dépôt', f: () => setSheet('depot') }, { l: '💵 Retrait', f: () => setSheet('retrait') }].map(b => (
-            <button key={b.l} onClick={b.f} style={{ flex: 1, minWidth: 74, padding: '9px 6px', borderRadius: 12, border: `1px solid ${T.line}`, background: 'var(--dz-card)', color: T.text, fontSize: 12.5, fontWeight: 700, fontFamily: T.font, cursor: 'pointer' }}>{b.l}</button>
-          ))}
-        </div>
-        {x && x.balancesAge > 7 && <div onClick={() => setSheet('soldes')} style={{ ...glass(T.warn), borderRadius: 14, padding: '10px 12px', marginBottom: 12, fontSize: 13, cursor: 'pointer' }}>🧾 Tes soldes datent de {x.balancesAge} jours : touche pour les mettre à jour (ton plan de départ en dépend).</div>}
-
-        {/* 27/11 soir : argent d'aujourd'hui — ventes − pris dessus, heures, modifiable */}
-        {o.today.day && (() => { const dd = o.today.day!; return (
-          <div style={{ ...glass(SRC_COL.snus), borderRadius: 22, padding: 16, marginBottom: 12 }}>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-              <div style={{ flex: 1, fontSize: 16, fontWeight: 800 }}>💵 Argent d'aujourd'hui</div>
-              <span style={{ fontSize: 11.5, color: T.faint }}>lu à {dd.readAt ?? '—'}</span>
+        {tab === 'apercu' && <>
+          {/* Carte patrimoine */}
+          <div style={{ position: 'relative', overflow: 'hidden', borderRadius: 26, padding: '20px 20px 16px', marginBottom: 18, border: '1px solid rgba(255,255,255,0.08)',
+            background: 'radial-gradient(90% 70% at 100% 0%, rgba(18,183,106,0.28), transparent 60%), radial-gradient(80% 60% at 0% 100%, rgba(18,183,106,0.10), transparent 60%), linear-gradient(160deg, #13171a 0%, #0a0c0d 100%)',
+            boxShadow: '0 30px 60px -30px rgba(0,0,0,0.9), inset 0 1px 0 rgba(255,255,255,0.06)', color: '#fff' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span style={{ fontFamily: T.mono, fontSize: 11, letterSpacing: '0.09em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.6)' }}>Tout ton argent</span>
+              <span style={{ flex: 1 }} />
+              {rate && <button onClick={() => toggle('da')} style={heroChip}>{da ? 'EUR' : 'DA'}</button>}
+              <button onClick={() => { setF(s => ({ ...s, compte: String(o.balances.compte || ''), cash: String(o.balances.cash || '') })); setSheet('soldes'); }} style={heroChip}>Modifier</button>
             </div>
-            <div style={{ fontFamily: T.display, fontSize: 38, fontWeight: 700, letterSpacing: '-0.04em', marginTop: 6, fontVariantNumeric: 'tabular-nums' }}>{fm(dd.net)}</div>
-            <div style={{ fontSize: 13, color: T.muted, marginTop: 2 }}>
-              {dd.pris ? <>ventes {fm(dd.ventes)} − pris <b style={{ color: T.bad }}>{fm(dd.pris)}</b></> : <>ventes {fm(dd.ventes)}</>}{dd.last ? ` · dernière ligne à ${dd.last}` : ' · rien noté encore'}
+            <div className="dz-num" style={{ fontFamily: T.display, fontSize: 46, fontWeight: 600, letterSpacing: '-0.055em', lineHeight: 1, marginTop: 14 }}><CountUp value={fm(o.balances.total)} /></div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, fontSize: 13, color: 'rgba(255,255,255,0.65)' }}>
+              <span style={{ color: '#5ee6a8', fontWeight: 600 }} className="dz-num">+{fm(dd?.net ?? o.today.total)}</span> aujourd'hui
+              <span style={{ opacity: 0.4 }}>·</span>
+              <span className="dz-num" style={{ color: '#fff', fontWeight: 600 }}>{fm(o.month.total)}</span> ce mois
             </div>
-            {dd.lines.length > 0 && <div style={{ marginTop: 10, borderTop: `1px solid ${T.line}` }}>
-              {[...dd.lines].reverse().slice(0, dayN).map(l => (
-                <div key={l.key} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 0', borderBottom: `1px solid ${T.line}` }}>
-                  <span style={{ fontFamily: T.mono, fontSize: 12.5, color: T.muted, width: 42 }}>{l.time ?? '--:--'}</span>
-                  <span style={{ flex: 1, fontSize: 13, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.label}</span>
-                  <b style={{ fontSize: 14, color: l.amount < 0 ? T.bad : T.text }}>{l.amount < 0 ? '−' : '+'}{fm(Math.abs(l.amount))}</b>
-                  <button onClick={() => { if (window.confirm(`Supprimer cette ligne (${l.time ?? ''} ${fm(Math.abs(l.amount))}) ?`)) void post('/api/mon-argent/undo', { key: l.key }, () => flash('🗑️ Ligne supprimée')); }}
-                    aria-label="Supprimer" style={{ background: 'none', border: 'none', color: T.faint, fontSize: 14, cursor: 'pointer', padding: 2 }}>✕</button>
+            <div style={{ margin: '14px -4px 0' }}><Sparkline id="hero" values={o.last30.map(d => d.amount)} color="#3ddc97" height={50} /></div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', marginTop: 12, paddingTop: 14, borderTop: '1px solid rgba(255,255,255,0.09)' }}>
+              {[{ l: 'Compte', v: fm(o.balances.compte) }, { l: 'Cash', v: fm(o.balances.cash) }, ...(o.balances.aRecuperer ? [{ l: 'Chez Houari', v: fm(o.balances.aRecuperer) }] : [{ l: 'Gagné ce mois', v: fm(o.month.total) }])].map((b, i) => (
+                <div key={b.l} style={{ paddingLeft: i ? 12 : 0, borderLeft: i ? '1px solid rgba(255,255,255,0.09)' : 'none', minWidth: 0 }}>
+                  <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.5)' }}>{b.l}</div>
+                  <div className="dz-num" style={{ fontSize: 16, fontWeight: 600, marginTop: 4, letterSpacing: '-0.03em', whiteSpace: 'nowrap' }}><CountUp value={b.v} /></div>
                 </div>
               ))}
-              {dd.lines.length > dayN && <button onClick={() => setDayN(n => n + 20)} style={{ background: 'none', border: 'none', color: T.accent, fontWeight: 700, fontSize: 12.5, cursor: 'pointer', fontFamily: T.font, padding: '8px 0 0' }}>Voir les {dd.lines.length - dayN} autres</button>}
-            </div>}
-            <div style={{ display: 'flex', gap: 6, marginTop: 12 }}>
-              <Btn variant="ghost" onClick={() => { setG(v => ({ ...v, amount: '', why: '' })); setSheet('prise'); }} style={{ flex: 1 }}>➖ J'ai pris dessus</Btn>
-              <Btn variant="ghost" onClick={() => { setG(v => ({ ...v, amount: String(dd.net) })); setSheet('jour'); }} style={{ flex: 1 }}>✏️ Modifier le montant</Btn>
             </div>
-          </div>); })()}
-
-        {/* Hier + objectifs */}
-        {x && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 8, marginBottom: 12 }}>
-          <div style={{ ...glass(T.accent), borderRadius: 18, padding: 12 }}>
-            <div style={{ fontSize: 12, color: T.muted, fontWeight: 600 }}>Hier</div>
-            <div style={{ fontSize: 20, fontWeight: 800 }}>{fm(x.yesterday.total)}</div>
-            <div style={{ fontSize: 12, color: T.muted }}>{x.yesterday.pieces ? `${x.yesterday.pieces} pièces de snus` : 'rien noté en snus'}</div>
           </div>
-          <div onClick={() => { setG(v => ({ ...v, dayPieces: String(x.settings.dayPieces ?? ''), monthEur: String(x.settings.monthEur ?? '') })); setSheet('objectifs'); }} style={{ ...glass(T.violet), borderRadius: 18, padding: 12, cursor: 'pointer' }}>
-            <div style={{ fontSize: 12, color: T.muted, fontWeight: 600 }}>Objectifs ✏️</div>
-            {x.dayGoal || x.monthGoal ? <>
-              {x.dayGoal && <><div style={{ fontSize: 13.5, fontWeight: 700 }}>{x.dayGoal.done}/{x.dayGoal.target} pièces aujourd'hui</div>
-                <div style={{ height: 6, borderRadius: 3, background: 'rgba(var(--dz-ink-rgb),0.07)', margin: '4px 0 6px' }}><div style={{ height: '100%', width: `${Math.min(100, x.dayGoal.done / Math.max(1, x.dayGoal.target) * 100)}%`, background: SRC_COL.snus, borderRadius: 3 }} /></div></>}
-              {x.monthGoal && <div style={{ fontSize: 12, color: T.muted }}>Mois : {fm(x.monthGoal.done)} / {fm(x.monthGoal.target)}{x.monthGoal.perDayLeft ? ` · encore ${fm(x.monthGoal.perDayLeft)}/jour` : ' ✅'}</div>}
-            </> : <div style={{ fontSize: 13, color: T.muted, marginTop: 4 }}>Fixe un nombre de pièces par jour et un objectif du mois</div>}
-          </div>
-        </div>}
 
-        {/* Snus : compteur de pièces */}
-        <div style={{ ...glass(SRC_COL.snus), borderRadius: 22, padding: 16, marginBottom: 12 }}>
-          <div style={{ display: 'flex', alignItems: 'baseline', marginBottom: 10 }}>
-            <div style={{ flex: 1, fontSize: 16, fontWeight: 800 }}>🟢 Snus vendus</div>
-            <div style={{ fontSize: 13, color: T.muted }}>aujourd'hui <b style={{ color: T.text }}>{o.snus.today} pièce{o.snus.today > 1 ? 's' : ''}</b> · {fm(o.snus.todayEur)}</div>
-          </div>
-          {stock && stock.products.some(p => p.active) && <>
-            <div style={{ display: 'flex', alignItems: 'center', marginBottom: 6 }}><span style={{ flex: 1, fontSize: 12, color: T.muted, fontWeight: 800 }}>QUEL MODÈLE ?</span><button onClick={() => go('stocksnus')} style={{ background: 'none', border: 'none', color: T.accent, fontWeight: 700, fontSize: 12.5, cursor: 'pointer', fontFamily: T.font }}>Stock & commandes ›</button></div>
-            <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 6, marginBottom: 8 }}>
-              {stock.products.filter(p => p.active).sort((a, b) => b.sold30 - a.sold30 || (a.brand + (a.points ?? 0)).localeCompare(b.brand + (b.points ?? 0))).map(p => (
-                <button key={p.id} onClick={() => pick(pid === p.id ? '' : p.id)} style={{ flexShrink: 0, padding: '7px 9px', borderRadius: 12, border: `2px solid ${pid === p.id ? SRC_COL.snus : T.line}`, background: pid === p.id ? tone(SRC_COL.snus, 0.15) : 'transparent', color: T.text, cursor: 'pointer', fontFamily: T.font, opacity: p.rupture && !(p.stock ?? 0) ? 0.5 : 1 }}>
-                  <ProdTag p={p} small />{p.stock != null && <div style={{ fontSize: 10.5, color: T.muted, marginTop: 2 }}>stock {p.stock}</div>}
-                </button>
-              ))}
-            </div>
-          </>}
-          <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
-            {o.tarifs.map(t => (
-              <button key={t.id} onClick={() => setTarif(t.id)} style={{ flex: 1, padding: '8px 4px', borderRadius: 12, fontFamily: T.font, cursor: 'pointer', border: `1px solid ${tarif === t.id ? SRC_COL.snus : T.line}`, background: tarif === t.id ? tone(SRC_COL.snus, 0.18) : 'transparent', color: T.text }}>
-                <div style={{ fontSize: 13, fontWeight: 800 }}>{t.label}</div><div style={{ fontSize: 11, color: T.muted }}>{t.hint}</div>
-              </button>
-            ))}
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', gap: 8 }}>
-            {[1, 2, 5, 10].map(n => (
-              <button key={n} disabled={busy} onClick={() => setQty(q => q + n)} className="dz-press" style={{ padding: '16px 0', borderRadius: 16, border: 'none', background: SRC_COL.snus, color: '#fff', fontSize: 20, fontWeight: 800, fontFamily: T.font, cursor: 'pointer', boxShadow: `0 10px 22px -12px ${SRC_COL.snus}` }}>+{n}</button>
-            ))}
-          </div>
-          {preview ? (
-            /* 27/11 : « je dois pouvoir valider la vente de 10 » → gros bouton bien visible juste sous les +N */
-            <div ref={valRef} style={{ marginTop: 10 }}>
-              <button disabled={busy} onClick={saveSnus} className="dz-press" style={{ width: '100%', padding: '16px 12px', borderRadius: 16, border: 'none', background: `linear-gradient(135deg, ${SRC_COL.snus}, #0f7a4f)`, color: '#fff', fontFamily: T.font, cursor: 'pointer', boxShadow: `0 14px 28px -14px ${SRC_COL.snus}` }}>
-                <div style={{ fontSize: 18, fontWeight: 800 }}>{busy ? 'Enregistrement…' : `✅ Valider la vente : ${qty} pièce${qty > 1 ? 's' : ''}${pid && stock ? ` ${stock.products.find(p => p.id === pid)?.label ?? ''}` : ''}`}</div>
-                <div style={{ fontSize: 13.5, opacity: 0.9, marginTop: 2 }}>{qty} × {preview.unit} € = {fm(preview.amount)}{tarif === 'lot' && qty < 10 ? ' (le lot à 5 € commence à 10)' : ''}</div>
-              </button>
-              <button onClick={() => setQty(0)} style={{ width: '100%', marginTop: 6, padding: 8, background: 'none', border: 'none', color: T.bad, fontWeight: 700, cursor: 'pointer', fontFamily: T.font, fontSize: 13.5 }}>Annuler ({qty} pièce{qty > 1 ? 's' : ''})</button>
-            </div>
-          ) : <>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 8, marginTop: 8 }}>
-              {([6, 5] as const).map(u => (
-                <button key={u} disabled={busy} onClick={() => quickOne(u)} className="dz-press" style={{ padding: '12px 0', borderRadius: 14, border: `1px solid ${SRC_COL.snus}`, background: 'transparent', color: T.text, fontSize: 14.5, fontWeight: 800, fontFamily: T.font, cursor: 'pointer' }}>1 pièce à {u} €<div style={{ fontSize: 11, color: T.muted, fontWeight: 600 }}>enregistrée tout de suite</div></button>
-              ))}
-            </div>
-            {/* 29/11 : 10 pièces d'un coup, enregistrées tout de suite (sans passer par +10 puis Valider) */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 8, marginTop: 8 }}>
-              {([['lot', 50], ['six', 60]] as const).map(([t, eur]) => (
-                <button key={t} disabled={busy} onClick={() => quickTen(t)} className="dz-press" style={{ padding: '12px 0', borderRadius: 14, border: 'none', background: tone(SRC_COL.snus, 0.22), color: T.text, fontSize: 14.5, fontWeight: 800, fontFamily: T.font, cursor: 'pointer' }}>10 pièces à {eur} €<div style={{ fontSize: 11, color: T.muted, fontWeight: 600 }}>{t === 'lot' ? 'prix lot' : 'client à 6 €'} · tout de suite</div></button>
-              ))}
-            </div>
-            <div style={{ fontSize: 12.5, color: T.muted, marginTop: 10 }}>Autre nombre : appuie sur +1, +2, +5, +10 (ils s'additionnent), puis le gros bouton vert « Valider la vente ».</div>
-          </>}
-          <div style={{ display: 'flex', gap: 8, marginTop: 12, alignItems: 'center' }}>
-            <div style={{ flex: 1, fontSize: 13.5 }}>📦 Stock : {x?.stock ? <b style={{ color: x.stock.pieces <= 30 ? T.bad : T.text }}>{x.stock.pieces} pièces</b> : <span style={{ color: T.muted }}>pas compté</span>}</div>
-            <button onClick={() => setSheet('arrivage')} style={{ padding: '7px 10px', borderRadius: 10, border: `1px solid ${T.line}`, background: 'transparent', color: T.text, fontSize: 12.5, fontWeight: 700, fontFamily: T.font, cursor: 'pointer' }}>＋ Arrivage</button>
-            <button onClick={() => setSheet('stock')} style={{ padding: '7px 10px', borderRadius: 10, border: `1px solid ${T.line}`, background: 'transparent', color: T.text, fontSize: 12.5, fontWeight: 700, fontFamily: T.font, cursor: 'pointer' }}>Compter</button>
-          </div>
-          {o.snus.marginPiece != null && <div style={{ display: 'flex', gap: 14, marginTop: 12, paddingTop: 10, borderTop: `1px solid ${T.line}`, fontSize: 12.5, color: T.muted, flexWrap: 'wrap' }}>
-            <span>Ce mois <b style={{ color: T.text }}>{o.snus.month} pièces</b></span>
-            <span>Prix moyen <b style={{ color: T.text }}>{o.snus.avgUnit?.toFixed(2)} €</b>{o.snus.counted ? ` (${o.snus.counted} pièces comptées)` : ''}</span>
-            {o.snus.costPiece != null && <span>Coût <b style={{ color: T.text }}>{o.snus.costPiece.toFixed(2)} €</b> (factures)</span>}
-            <span>Marge <b style={{ color: T.ok }}>{o.snus.marginPiece.toFixed(2)} €/pièce</b></span>
-          </div>}
-        </div>
+          <QuickActions items={[
+            { icon: 'plus', label: 'Vente', primary: true, color: T.ok, onClick: () => goTab('ventes') },
+            { icon: 'minus', label: 'Pris du cash', onClick: () => { setG(v => ({ ...v, cat: 'nourriture', cash: true, amount: '', why: '' })); setSheet('depense'); } },
+            { icon: 'download', label: 'Dépôt', onClick: () => setSheet('depot') },
+            { icon: 'upload', label: 'Retrait', onClick: () => setSheet('retrait') },
+            { icon: 'card', label: 'Ajout compte', onClick: () => { setG(v => ({ ...v, amount: '', why: '' })); setSheet('entree'); } },
+          ]} />
 
-        {/* Autres sources */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 8, marginBottom: 20 }}>
-          {([['appartement', '🏠', 'Appart / maison'], ['vente-voiture', '🚘', 'Vente voiture'], ['autre', '⏱️', 'Heures sup / autre']] as const).map(([id, ic, l]) => (
-            <button key={id} onClick={() => setSheet(id)} className="dz-press" style={{ ...glass(SRC_COL[id]), borderRadius: 18, padding: '14px 8px', cursor: 'pointer', fontFamily: T.font, color: T.text, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
-              <span style={{ fontSize: 24 }}>{ic}</span><span style={{ fontSize: 12.5, fontWeight: 700, textAlign: 'center' }}>{l}</span><span style={{ fontSize: 11, color: T.muted }}>+ ajouter</span>
-            </button>
-          ))}
-        </div>
+          {x && x.balancesAge > 7 && <List><Item icon="alert" color={T.warn} title="Soldes à mettre à jour" sub={`Notés il y a ${x.balancesAge} jours — ton plan de départ en dépend`} chevron onClick={() => setSheet('soldes')} /></List>}
 
-        {/* Départ : plan par étapes (DepartPlan.tsx) — 27/11 nuit : remonté, c'est son objectif n°1 */}
-        <SectionTitle>Ton départ pour Oran</SectionTitle>
-        <DepartCard real={x?.realCurve ?? []} fm={fm} />
-
-        {/* Dépenses */}
-        <SectionTitle right={<button onClick={() => setSheet('depense')} style={{ background: 'none', border: 'none', color: T.accent, fontWeight: 800, fontSize: 13, cursor: 'pointer', fontFamily: T.font }}>＋ Dépense</button>}>Tes dépenses ce mois</SectionTitle>
-        <div style={{ ...glass(T.bad), borderRadius: 22, padding: 16, marginBottom: 16 }}>
-          {x && x.expenses.byCat.length ? <>
-            {x.expenses.byCat.map(c => <div key={c.id} style={{ display: 'flex', fontSize: 13.5, marginBottom: 6 }}><span style={{ flex: 1 }}>{c.icon} {c.label}</span><b>{fm(c.amount)}</b></div>)}
-            <div style={{ display: 'flex', fontSize: 13, color: T.muted, marginTop: 8, paddingTop: 8, borderTop: `1px solid ${T.line}` }}><span style={{ flex: 1 }}>Total {fm(x.expenses.total)}</span>{x.expenses.saveRate != null && <span>Tu gardes <b style={{ color: x.expenses.saveRate >= 30 ? T.ok : T.warn }}>{x.expenses.saveRate} %</b> de ce que tu gagnes en plus</span>}</div>
-          </> : <div style={{ fontSize: 13, color: T.muted, lineHeight: 1.45 }}>Aucune dépense notée ce mois. Note les grosses (courses, essence, maison…) : ton plan de départ devient juste au lieu de supposer que tu dépenses tout.</div>}
-        </div>
-
-        {/* Ce mois : anneau + sources */}
-        <SectionTitle right={monthDiff != null ? <Badge color={monthDiff >= 0 ? T.ok : T.bad}>{monthDiff >= 0 ? '▲ +' : '▼ '}{monthDiff} % vs mois dernier</Badge> : undefined}>Ce mois</SectionTitle>
-        <div style={{ ...glass(T.accent), borderRadius: 22, padding: 16, marginBottom: 12, display: 'flex', gap: 16, alignItems: 'center' }}>
-          <Donut rows={o.month.bySource} label={fm(o.month.total)} />
-          <div style={{ flex: 1, minWidth: 0 }}>
-            {o.month.bySource.length ? o.month.bySource.map(s => (
-              <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 7, fontSize: 13.5 }}>
-                <span style={{ width: 10, height: 10, borderRadius: 3, background: SRC_COL[s.id] ?? T.accent, flexShrink: 0 }} />
-                <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.label}</span><b>{fm(s.amount)}</b>
-              </div>)) : <div style={{ fontSize: 13, color: T.faint }}>Rien de noté ce mois.</div>}
-            <div style={{ fontSize: 12, color: T.muted, marginTop: 6 }}>À ce rythme : <b style={{ color: T.text }}>{fm(o.month.pace)}</b> fin du mois</div>
-          </div>
-        </div>
-
-        {/* 6 mois */}
-        <SectionTitle>6 derniers mois</SectionTitle>
-        <div style={{ ...glass(T.violet), borderRadius: 22, padding: 16, marginBottom: 12 }}>
-          <Stacked labels height={140} cols={o.months6.map((m, i) => ({ key: m.ym, amount: m.amount, parts: m.parts, label: m.label, hi: i === o.months6.length - 1 }))} />
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 12 }}>
-            {Object.keys(SRC_NAME).filter(k => o.months6.some(m => m.parts.some(p => p.id === k))).map(k => <span key={k} style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11.5, color: T.muted }}><span style={{ width: 8, height: 8, borderRadius: 2, background: SRC_COL[k] }} />{SRC_NAME[k]}</span>)}
-          </div>
-        </div>
-
-        {/* 30 jours */}
-        <SectionTitle>30 derniers jours</SectionTitle>
-        <div style={{ ...glass(T.ok), borderRadius: 22, padding: 16, marginBottom: 12 }}>
-          <Stacked height={90} cols={o.last30.map(d => ({ key: d.d, amount: d.amount, parts: d.parts, label: dm(d.d) }))} />
-          {o.last30[0] && <div style={{ display: 'flex', fontSize: 11.5, color: T.faint, marginTop: 6 }}><span style={{ flex: 1 }}>{dm(o.last30[0].d)}</span><span>aujourd'hui</span></div>}
-        </div>
-
-        {/* Repères */}
-        {o.insights.length > 0 && <>
-          <SectionTitle>{o.insights.length} repères pour toi</SectionTitle>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 12 }}>
-            {(showAll ? o.insights : o.insights.slice(0, 6)).map((x, i) => (
-              <div key={i} style={{ ...glass(x.tone === 'ok' ? T.ok : x.tone === 'warn' ? T.warn : T.accent), borderRadius: 18, padding: '12px 14px', display: 'flex', gap: 12 }}>
-                <span style={{ fontSize: 22 }}>{x.icon}</span>
-                <div style={{ minWidth: 0 }}><div style={{ fontSize: 14, fontWeight: 800 }}>{x.title}</div><div style={{ fontSize: 13, color: T.muted, lineHeight: 1.45, marginTop: 2 }}>{x.text}</div></div>
+          {/* Aujourd'hui */}
+          {dd && <Panel title="Aujourd'hui" right={<span style={{ fontSize: 12, color: T.faint }}>{dd.readAt ? `lu à ${dd.readAt}` : ''}</span>}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div className="dz-num" style={{ fontFamily: T.display, fontSize: 36, fontWeight: 600, letterSpacing: '-0.05em', lineHeight: 1 }}><CountUp value={fm(dd.net)} /></div>
+                <div style={{ fontSize: 13, color: T.muted, marginTop: 8 }}>
+                  Ventes <span className="dz-num" style={{ color: T.text }}>{fm(dd.ventes)}</span>{dd.pris ? <> · pris <span className="dz-num" style={{ color: T.bad }}>{fm(dd.pris)}</span></> : null}
+                </div>
               </div>
-            ))}
-            {o.insights.length > 6 && <Btn variant="ghost" onClick={() => setShowAll(v => !v)}>{showAll ? 'Moins' : `Voir les ${o.insights.length - 6} autres`}</Btn>}
-          </div>
+              {x?.dayGoal && <Ring pct={x.dayGoal.done / Math.max(1, x.dayGoal.target) * 100} size={70} color={T.ok}>
+                <span className="dz-num" style={{ fontSize: 15, fontWeight: 650, letterSpacing: '-0.03em' }}>{x.dayGoal.done}</span>
+                <span style={{ fontSize: 10, color: T.muted }}>/ {x.dayGoal.target} pcs</span>
+              </Ring>}
+            </div>
+            {dd.lines.length > 0 ? <div style={{ marginTop: 14 }}>
+              {[...dd.lines].reverse().slice(0, dayN).map(l => (
+                <div key={l.key} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', borderTop: '1px solid var(--dz-line)' }}>
+                  <span className="dz-num" style={{ fontFamily: T.mono, fontSize: 12, color: T.faint, width: 40 }}>{l.time ?? '--:--'}</span>
+                  <span style={{ width: 7, height: 7, borderRadius: 4, background: l.amount < 0 ? T.bad : T.ok, flexShrink: 0 }} />
+                  <span style={{ flex: 1, fontSize: 14, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.label}</span>
+                  <span className="dz-num" style={{ fontSize: 14, fontWeight: 600, color: l.amount < 0 ? T.bad : T.text }}>{l.amount < 0 ? '−' : '+'}{fm(Math.abs(l.amount))}</span>
+                  <button onClick={() => { if (window.confirm(`Supprimer cette ligne (${l.time ?? ''} ${fm(Math.abs(l.amount))}) ?`)) void post('/api/mon-argent/undo', { key: l.key }, () => flash('🗑️ Ligne supprimée')); }}
+                    aria-label="Supprimer" style={iconBtn}><Icon name="x" size={14} stroke={2.2} /></button>
+                </div>
+              ))}
+              {dd.lines.length > dayN && <LinkBtn color={T.accent} onClick={() => setDayN(n => n + 20)}>Voir les {dd.lines.length - dayN} autres</LinkBtn>}
+            </div> : <div style={{ fontSize: 13, color: T.faint, marginTop: 12 }}>Rien noté pour l'instant aujourd'hui.</div>}
+            <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
+              <Btn variant="ghost" onClick={() => { setG(v => ({ ...v, amount: '', why: '' })); setSheet('prise'); }} style={{ flex: 1, minHeight: 42, fontSize: 13.5 }}>Pris sur les ventes</Btn>
+              <Btn variant="ghost" onClick={() => { setG(v => ({ ...v, amount: String(dd.net) })); setSheet('jour'); }} style={{ flex: 1, minHeight: 42, fontSize: 13.5 }}>Corriger le montant</Btn>
+            </div>
+          </Panel>}
+
+          {x && <StatStrip items={[
+            { label: 'Hier', value: fm(x.yesterday.total), sub: x.yesterday.pieces ? `${x.yesterday.pieces} pièces` : 'rien noté' },
+            { label: 'Ce mois', value: fm(o.month.total), sub: <>fin ≈ {fm(o.month.pace)}</> },
+            { label: 'Objectif mois', value: x.monthGoal ? `${Math.round(x.monthGoal.done / Math.max(1, x.monthGoal.target) * 100)} %` : '—', sub: x.monthGoal ? (x.monthGoal.perDayLeft ? `${fm(x.monthGoal.perDayLeft)}/jour` : 'atteint') : 'à fixer',
+              onClick: () => { setG(v => ({ ...v, dayPieces: String(x.settings.dayPieces ?? ''), monthEur: String(x.settings.monthEur ?? '') })); setSheet('objectifs'); } },
+          ]} />}
+
+          <div style={{ padding: '10px 4px 8px', fontFamily: T.mono, fontSize: 11, letterSpacing: '0.08em', textTransform: 'uppercase', color: T.muted }}>Ton départ pour Oran</div>
+          <DepartCard real={x?.realCurve ?? []} fm={fm} />
+
+          <List title="Outils" >
+            <Item icon="bulb" color={T.violet} title="Ton conseiller" sub="Une idée, un achat, un business : il calcule l'effet sur ton départ" chevron onClick={() => setSheet('conseil')} />
+            <Item icon="target" color={T.accent} title="Objectifs" sub={x?.dayGoal ? `${x.dayGoal.target} pièces / jour${x.monthGoal ? ` · ${fm(x.monthGoal.target)} / mois` : ''}` : 'Pièces par jour et gains du mois'} chevron
+              onClick={() => { setG(v => ({ ...v, dayPieces: String(x?.settings.dayPieces ?? ''), monthEur: String(x?.settings.monthEur ?? '') })); setSheet('objectifs'); }} />
+            <Item icon="file" color={T.muted} title="Récap PDF du mois" sub="Envoyé sur Telegram" chevron onClick={() => { if (!busy) void post('/api/mon-argent/recap', {}, r => flash(r.message ?? 'Envoyé')); }} />
+          </List>
         </>}
 
-        {/* Conseiller */}
-        <SectionTitle>Ton conseiller</SectionTitle>
-        <div className="dz-press" role="button" onClick={() => setSheet('conseil')} style={{ ...glass(T.violet), borderRadius: 22, padding: 16, marginBottom: 12, cursor: 'pointer' }}>
-          <div style={{ fontSize: 15, fontWeight: 800 }}>💡 Une idée, un achat, un nouveau business ?</div>
-          <div style={{ fontSize: 13, color: T.muted, marginTop: 4, lineHeight: 1.45 }}>Il connaît ton capital, ce que tu gagnes, que les voitures FIK sont à Houari et ton départ : il cherche les vrais prix, calcule, et te dit si ça avance ou recule ton départ.</div>
-        </div>
+        {tab === 'ventes' && <>
+          <Panel title="Vente de snus" right={<span className="dz-num" style={{ fontSize: 12.5, color: T.muted }}>aujourd'hui <b style={{ color: T.text, fontWeight: 600 }}>{o.snus.today} pcs</b> · {fm(o.snus.todayEur)}</span>}>
+            {stock && stock.products.some(p => p.active) && <>
+              <div style={subLabel}>Modèle</div>
+              <div className="dz-scroll" style={{ display: 'flex', gap: 8, overflowX: 'auto', margin: '0 -16px 14px', padding: '0 16px' }}>
+                {stock.products.filter(p => p.active).sort((a, b) => b.sold30 - a.sold30 || (a.brand + (a.points ?? 0)).localeCompare(b.brand + (b.points ?? 0))).map(p => {
+                  const on = pid === p.id;
+                  return (
+                    <button key={p.id} onClick={() => pick(on ? '' : p.id)} style={{ flexShrink: 0, padding: '10px 12px', borderRadius: 14, textAlign: 'left', border: `1px solid ${on ? tone(T.ok, 0.7) : 'var(--dz-card-line)'}`, background: on ? tone(T.ok, 0.1) : 'var(--dz-track)', color: T.text, cursor: 'pointer', fontFamily: T.font, opacity: p.rupture && !(p.stock ?? 0) ? 0.45 : 1 }}>
+                      <ProdTag p={p} small />
+                      {p.stock != null && <div className="dz-num" style={{ fontSize: 11.5, color: (p.stock ?? 0) <= 20 ? T.warn : T.muted, marginTop: 6 }}>{p.stock} en stock</div>}
+                    </button>
+                  );
+                })}
+              </div>
+            </>}
+            {o.tarifs.length > 0 && <div style={{ marginBottom: 14 }}><Segmented value={tarif} onChange={setTarif} items={o.tarifs.map(t => ({ id: t.id, label: `${t.label} · ${t.hint}` }))} /></div>}
 
-        <Btn variant="ghost" disabled={busy} onClick={() => void post('/api/mon-argent/recap', {}, r => flash(r.message ?? 'Envoyé'))} style={{ width: '100%', marginBottom: 16 }}>📄 Recevoir le récap PDF du mois sur Telegram</Btn>
-
-        {/* Jours */}
-        <SectionTitle>Tes meilleurs jours</SectionTitle>
-        <div style={{ ...glass(T.accent), borderRadius: 22, padding: 16, marginBottom: 12 }}>
-          {[1, 2, 3, 4, 5, 6, 0].map(i => o.weekdays[i]).filter((w): w is NonNullable<typeof w> => !!w).map(w => (
-            <div key={w.name} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 7, fontSize: 13 }}>
-              <span style={{ width: 78, color: T.muted }}>{w.name}</span>
-              <div style={{ flex: 1, height: 9, background: 'rgba(var(--dz-ink-rgb),0.05)', borderRadius: 5 }}><div style={{ height: '100%', width: `${w.avg / maxWd * 100}%`, background: `linear-gradient(90deg, ${tone(T.accent, 0.5)}, ${T.accent})`, borderRadius: 5 }} /></div>
-              <span style={{ width: 60, textAlign: 'right', fontWeight: 700 }}>{w.n ? fm(w.avg) : '—'}</span>
+            <div style={{ textAlign: 'center', padding: '6px 0 14px' }}>
+              <div className="dz-num" style={{ fontFamily: T.display, fontSize: 54, fontWeight: 600, letterSpacing: '-0.06em', lineHeight: 1, color: qty ? T.text : T.faint }}>{qty}</div>
+              <div style={{ fontSize: 13, color: T.muted, marginTop: 6 }}>{preview ? <>pièce{qty > 1 ? 's' : ''} · {qty} × {preview.unit} € = <b className="dz-num" style={{ color: T.text, fontWeight: 600 }}>{fm(preview.amount)}</b>{tarif === 'lot' && qty < 10 ? ' (lot dès 10)' : ''}</> : 'pièce à enregistrer'}</div>
             </div>
-          ))}
-          {o.bestDays.length > 0 && <div style={{ marginTop: 10, paddingTop: 10, borderTop: `1px solid ${T.line}` }}>
-            {o.bestDays.slice(0, 3).map((b, i) => <div key={b.d} style={{ display: 'flex', fontSize: 14, marginBottom: 4 }}><span style={{ flex: 1 }}>{['🥇', '🥈', '🥉'][i]} {dm(b.d)}</span><b>{fm(b.amount)}</b></div>)}
-          </div>}
-        </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', gap: 8 }}>
+              {[1, 2, 5, 10].map(n => (
+                <button key={n} disabled={busy} onClick={() => setQty(q => q + n)} className="dz-num" style={{ minHeight: 56, borderRadius: 16, border: '1px solid var(--dz-card-line)', background: 'var(--dz-track)', color: T.text, fontSize: 19, fontWeight: 600, fontFamily: T.display, cursor: 'pointer', letterSpacing: '-0.03em' }}>+{n}</button>
+              ))}
+            </div>
+            <div ref={valRef} style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+              {qty > 0 && <Btn variant="ghost" onClick={() => setQty(0)} style={{ minHeight: 54 }}>Annuler</Btn>}
+              <button disabled={busy || !qty} onClick={saveSnus} style={{ flex: 1, minHeight: 54, borderRadius: 16, border: 'none', background: qty ? T.ok : 'var(--dz-track)', color: qty ? '#fff' : T.faint, fontFamily: T.font, fontSize: 15.5, fontWeight: 600, cursor: qty ? 'pointer' : 'default', letterSpacing: '-0.015em', boxShadow: qty ? `0 14px 30px -14px ${T.ok}` : 'none' }}>
+                {busy ? 'Enregistrement…' : qty ? `Valider ${qty} pièce${qty > 1 ? 's' : ''}${curModel ? ` · ${curModel.label}` : ''}` : 'Valider la vente'}
+              </button>
+            </div>
+          </Panel>
 
-        {/* 27/11 : historique de TOUTES ses ventes (app + Telegram), chacune supprimable */}
-        {o.recent.length > 0 && <>
-          <SectionTitle right={<span style={{ fontSize: 12, color: T.muted }}>{o.recent.length} ventes</span>}>Historique des ventes</SectionTitle>
-          <div style={{ display: 'flex', gap: 6, marginBottom: 8, flexWrap: 'wrap' }}>
-            {[['', 'Tout'], ['snus', 'Snus'], ['prise', 'Pris'], ['appartement', 'Appart / maison'], ['vente-voiture', 'Voiture'], ['autre', 'Autre']].map(([id, l]) => (
-              <button key={id} onClick={() => setFilter(id!)} style={{ padding: '6px 12px', borderRadius: 99, border: `1px solid ${filter === id ? T.accent : T.line}`, background: filter === id ? tone(T.accent, 0.15) : 'transparent', color: T.text, fontSize: 12.5, fontWeight: 700, fontFamily: T.font, cursor: 'pointer' }}>{l}</button>
-            ))}
-          </div>
-          <div style={{ ...glass(), borderRadius: 22, padding: '4px 14px' }}>
-            {o.recent.filter(r => !filter || r.cat === filter).slice(0, histN).map((r, k, arr) => (
-              <div key={r.key}>
-                {(k === 0 || arr[k - 1]!.d !== r.d) && <div style={{ fontSize: 11.5, fontWeight: 800, color: T.faint, letterSpacing: '0.05em', padding: '10px 0 2px' }}>{dm(r.d).toUpperCase()}</div>}
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '9px 0', borderBottom: `1px solid ${T.line}` }}>
-                  <Badge color={SRC_COL[r.cat] ?? T.accent}>{r.qty ? `${r.qty} × ${r.unit} €` : r.label}</Badge>
-                  <span style={{ flex: 1, fontSize: 12, color: T.faint }}>{r.time ? `${r.time} · ` : ''}{r.via === 'telegram' ? 'Telegram' : ''}</span>
-                  <b style={{ fontSize: 15, color: r.amount < 0 ? T.bad : undefined }}>{r.amount < 0 ? '−' : '+'}{fm(Math.abs(r.amount))}</b>
-                  <button onClick={() => { if (window.confirm(`Supprimer cette vente (${fm(r.amount)}, ${dm(r.d)}) ?`)) void post('/api/mon-argent/undo', { key: r.key }, () => flash('🗑️ Vente supprimée')); }}
-                    aria-label="Supprimer" style={{ background: tone(T.bad, 0.12), border: 'none', color: T.bad, width: 30, height: 30, borderRadius: 10, fontSize: 16, cursor: 'pointer' }}>🗑</button>
-                </div>
+          <List title="Vente express · enregistrée tout de suite">
+            {([6, 5] as const).map(u => <Item key={`1-${u}`} icon="plus" color={T.ok} title={`1 pièce à ${u} €`} sub={u === 6 ? 'Prix normal' : 'Prix lot'} value={fm(u)} onClick={() => { if (!busy) quickOne(u); }} />)}
+            {([['lot', 50], ['six', 60]] as const).map(([t, eur]) => <Item key={t} icon="layers" color={T.ok} title={`10 pièces à ${eur} €`} sub={t === 'lot' ? 'Prix lot' : 'Client à 6 €'} value={fm(eur)} onClick={() => { if (!busy) quickTen(t); }} />)}
+          </List>
+
+          <List title="Stock" right={<LinkBtn color={T.accent} onClick={() => go('stocksnus')}>Stock & commandes <Icon name="chevronRight" size={13} stroke={2.4} /></LinkBtn>}>
+            <Item icon="layers" color={x?.stock && x.stock.pieces <= 30 ? T.bad : T.accent} title="En stock" sub={x?.stock ? `depuis le comptage du ${dm(x.stock.since)}` : 'pas encore compté'} value={x?.stock ? `${x.stock.pieces} pcs` : '—'} valueColor={x?.stock && x.stock.pieces <= 30 ? T.bad : undefined} />
+            <Item icon="download" color={T.muted} title="Arrivage" sub="Pièces reçues et prix payé" chevron onClick={() => setSheet('arrivage')} />
+            <Item icon="calc" color={T.muted} title="Compter mon stock" chevron onClick={() => setSheet('stock')} />
+          </List>
+
+          {o.snus.marginPiece != null && <StatStrip items={[
+            { label: 'Ce mois', value: `${o.snus.month} pcs`, sub: fm(o.snus.monthEur) },
+            { label: 'Prix moyen', value: `${o.snus.avgUnit?.toFixed(2) ?? '—'} €`, sub: o.snus.costPiece != null ? `coût ${o.snus.costPiece.toFixed(2)} €` : undefined },
+            { label: 'Marge', value: `${o.snus.marginPiece.toFixed(2)} €`, sub: 'par pièce', color: T.ok },
+          ]} />}
+
+          <List title="Autres revenus">
+            <Item icon="home" color="#f97316" title="Appart / maison" sub="Prix client − prix propriétaire" chevron onClick={() => setSheet('appartement')} />
+            <Item icon="car" color={T.violet} title="Vente de voiture" sub="Ce que tu as gagné" chevron onClick={() => setSheet('vente-voiture')} />
+            <Item icon="clock" color={T.warn} title="Heures sup / autre" chevron onClick={() => setSheet('autre')} />
+          </List>
+        </>}
+
+        {tab === 'analyse' && <>
+          <Panel title="Ce mois" right={monthDiff != null ? <Delta pct={monthDiff} /> : undefined}>
+            <div className="dz-num" style={{ fontFamily: T.display, fontSize: 34, fontWeight: 600, letterSpacing: '-0.05em', lineHeight: 1 }}><CountUp value={fm(o.month.total)} /></div>
+            <div style={{ fontSize: 13, color: T.muted, marginTop: 6 }}>À ce rythme : <span className="dz-num" style={{ color: T.text, fontWeight: 600 }}>{fm(o.month.pace)}</span> en fin de mois</div>
+            {monthTot > 0 && <div style={{ display: 'flex', height: 10, borderRadius: 5, overflow: 'hidden', gap: 2, margin: '16px 0 12px' }}>
+              {o.month.bySource.map(s => <div key={s.id} style={{ flex: s.amount, background: SRC_COL[s.id] ?? T.accent }} />)}
+            </div>}
+            {o.month.bySource.length ? o.month.bySource.map(s => (
+              <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0', fontSize: 14 }}>
+                <span style={{ width: 8, height: 8, borderRadius: 2, background: SRC_COL[s.id] ?? T.accent }} />
+                <span style={{ flex: 1, color: T.muted }}>{s.label}</span>
+                <span className="dz-num" style={{ color: T.faint, fontSize: 12.5 }}>{monthTot ? Math.round(s.amount / monthTot * 100) : 0} %</span>
+                <span className="dz-num" style={{ fontWeight: 600, width: 80, textAlign: 'right' }}>{fm(s.amount)}</span>
+              </div>)) : <div style={{ fontSize: 13, color: T.faint, marginTop: 12 }}>Rien de noté ce mois.</div>}
+          </Panel>
+
+          <Panel title="6 derniers mois">
+            <Bars height={150} showValues colors={SRC_COL} fmt={n => hide ? '•' : String(Math.round(n))} cols={o.months6.map((m, i) => ({ key: m.ym, label: m.label, value: m.amount, parts: m.parts, hi: i === o.months6.length - 1 }))} />
+            <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginTop: 14 }}>
+              {Object.keys(SRC_NAME).filter(k => o.months6.some(m => m.parts.some(p => p.id === k))).map(k => <span key={k} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: T.muted }}><span style={{ width: 8, height: 8, borderRadius: 2, background: SRC_COL[k] }} />{SRC_NAME[k]}</span>)}
+            </div>
+          </Panel>
+
+          <Panel title="30 derniers jours" right={<span className="dz-num" style={{ fontSize: 12.5, color: T.muted }}>moy. {fm(o.last30.reduce((s, d) => s + d.amount, 0) / Math.max(1, o.last30.length))}/j</span>}>
+            <Bars height={96} colors={SRC_COL} cols={o.last30.map((d, i) => ({ key: d.d, value: d.amount, parts: d.parts, hi: i === o.last30.length - 1 }))} />
+            {o.last30[0] && <div style={{ display: 'flex', fontSize: 11.5, color: T.faint, marginTop: 8 }}><span style={{ flex: 1 }}>{dm(o.last30[0].d)}</span><span>aujourd'hui</span></div>}
+          </Panel>
+
+          <List title="Dépenses ce mois" right={<LinkBtn color={T.accent} onClick={() => { setG(v => ({ ...v, cash: false, amount: '', why: '' })); setSheet('depense'); }}><Icon name="plus" size={13} stroke={2.4} /> Dépense</LinkBtn>}>
+            {x && x.expenses.byCat.length ? [
+              ...x.expenses.byCat.map(c => <Item key={c.id} lead={<IconTile i={DEP_ICON[c.id] ?? c.icon} color={T.bad} size={34} />} title={c.label} value={`−${fm(c.amount)}`} />),
+              <Item key="tot" title={<span style={{ color: T.muted }}>Total</span>} sub={x.expenses.saveRate != null ? <>Tu gardes <b style={{ color: x.expenses.saveRate >= 30 ? T.ok : T.warn }}>{x.expenses.saveRate} %</b> de ce que tu gagnes en plus</> : undefined} value={`−${fm(x.expenses.total)}`} />,
+            ] : <Item icon="receipt" color={T.muted} title="Aucune dépense notée" sub="Note les grosses : ton plan de départ devient juste" />}
+          </List>
+
+          <Panel title="Tes meilleurs jours">
+            {[1, 2, 3, 4, 5, 6, 0].map(i => o.weekdays[i]).filter((w): w is NonNullable<typeof w> => !!w).map(w => (
+              <div key={w.name} style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 10, fontSize: 13 }}>
+                <span style={{ width: 74, color: T.muted }}>{w.name}</span>
+                <div style={{ flex: 1 }}><Meter pct={w.avg / maxWd * 100} color={w.avg === maxWd ? T.ok : tone(T.ok, 0.45)} /></div>
+                <span className="dz-num" style={{ width: 56, textAlign: 'right', fontWeight: 600 }}>{w.n ? fm(w.avg) : '—'}</span>
               </div>
             ))}
+            {o.bestDays.length > 0 && <div style={{ marginTop: 6, paddingTop: 6, borderTop: '1px solid var(--dz-line)' }}>
+              {o.bestDays.slice(0, 3).map((b, i) => <div key={b.d} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 14, padding: '8px 0' }}>
+                <span className="dz-num" style={{ width: 22, height: 22, borderRadius: 7, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11.5, fontWeight: 650, background: i === 0 ? tone(T.warn, 0.18) : 'rgba(var(--dz-ink-rgb),0.07)', color: i === 0 ? T.warn : T.muted }}>{i + 1}</span>
+                <span style={{ flex: 1 }}>{dm(b.d)}</span><span className="dz-num" style={{ fontWeight: 600 }}>{fm(b.amount)}</span></div>)}
+            </div>}
+          </Panel>
+
+          {o.insights.length > 0 && <List title={`${o.insights.length} repères`}>
+            {[...(showAll ? o.insights : o.insights.slice(0, 6)).map((r, i) => (
+              <Item key={i} icon={r.tone === 'ok' ? 'trend' : r.tone === 'warn' ? 'alert' : 'bulb'} color={r.tone === 'ok' ? T.ok : r.tone === 'warn' ? T.warn : T.accent} title={r.title} sub={r.text} />
+            )), ...(o.insights.length > 6 ? [<Item key="more" title={<span style={{ color: T.accent }}>{showAll ? 'Moins' : `Voir les ${o.insights.length - 6} autres`}</span>} onClick={() => setShowAll(v => !v)} />] : [])]}
+          </List>}
+        </>}
+
+        {tab === 'historique' && <>
+          <div className="dz-scroll" style={{ display: 'flex', gap: 8, overflowX: 'auto', margin: '0 -16px 14px', padding: '0 16px' }}>
+            {[['', 'Tout'], ['snus', 'Snus'], ['prise', 'Pris'], ['appartement', 'Appart / maison'], ['vente-voiture', 'Voiture'], ['autre', 'Autre']].map(([id, l]) => <Pill key={id} on={filter === id} onClick={() => setFilter(id!)}>{l}</Pill>)}
           </div>
-          {o.recent.length > histN && <Btn variant="ghost" onClick={() => setHistN(n => n + 30)} style={{ width: '100%', marginTop: 8 }}>Voir plus ({o.recent.length - histN})</Btn>}
+          {!histRows.length ? <Empty icon="🧾" title="Aucune vente" text="Les ventes notées ici ou sur Telegram apparaissent dans cette liste." /> :
+            histRows.reduce<Array<{ d: string; rows: typeof histRows }>>((acc, r) => { const last = acc[acc.length - 1]; if (last && last.d === r.d) last.rows.push(r); else acc.push({ d: r.d, rows: [r] }); return acc; }, []).map(gp => (
+              <List key={gp.d} title={dm(gp.d)} right={<span className="dz-num" style={{ fontSize: 12, color: T.muted }}>{fm(gp.rows.reduce((s, r) => s + r.amount, 0))}</span>}>
+                {gp.rows.map(r => (
+                  <Item key={r.key} lead={<IconTile i={SRC_ICON[r.cat] ?? 'coins'} color={SRC_COL[r.cat] ?? T.accent} size={36} />}
+                    title={r.qty ? `${SRC_NAME[r.cat] ?? r.label} · ${r.qty} × ${r.unit} €` : r.label}
+                    sub={`${r.time ?? ''}${r.via === 'telegram' ? `${r.time ? ' · ' : ''}via Telegram` : ''}`}
+                    value={`${r.amount < 0 ? '−' : '+'}${fm(Math.abs(r.amount))}`} valueColor={r.amount < 0 ? T.bad : undefined}
+                    right={<button onClick={() => { if (window.confirm(`Supprimer cette vente (${fm(r.amount)}, ${dm(r.d)}) ?`)) void post('/api/mon-argent/undo', { key: r.key }, () => flash('🗑️ Vente supprimée')); }} aria-label="Supprimer" style={iconBtn}><Icon name="trash" size={15} /></button>} />
+                ))}
+              </List>
+            ))}
+          {o.recent.filter(r => !filter || r.cat === filter).length > histN && <Btn variant="ghost" onClick={() => setHistN(n => n + 30)} style={{ width: '100%' }}>Voir plus</Btn>}
         </>}
       </>}
 
@@ -426,7 +385,7 @@ export default function MonArgentScreen() {
         <Sheet title="📦 Arrivage de snus" subtitle="Ce que tu viens de recevoir et ce que tu as payé" onClose={() => setSheet('')} footer={<Btn variant="primary" disabled={busy} onClick={() => void post('/api/mon-argent/arrivage', { pieces: Number(g.pieces), cost: Number(g.cost), cash: g.cash }, r => { setSheet(''); flash(`✅ ${r.message}`); })} style={{ width: '100%' }}>Enregistrer</Btn>}>
           <Field label="Pièces reçues"><input inputMode="numeric" value={g.pieces} onChange={e => setGG('pieces', e.target.value.replace(/\D/g, ''))} style={inputStyle} /></Field>
           <Field label="Prix payé (€)" hint={Number(g.pieces) > 0 && Number(g.cost) > 0 ? `${(Number(g.cost) / Number(g.pieces)).toFixed(2)} € la pièce` : undefined}><input inputMode="decimal" value={g.cost} onChange={e => setGG('cost', e.target.value.replace(',', '.'))} style={inputStyle} /></Field>
-          <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 14 }}><input type="checkbox" checked={g.cash} onChange={e => setGG('cash', e.target.checked)} /> Payé avec le cash (le cash baisse)</label>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '4px 2px' }}><span style={{ flex: 1, fontSize: 14.5, fontWeight: 500 }}>Payé avec le cash<div style={{ fontSize: 12.5, color: T.muted, fontWeight: 400 }}>Le cash baisse</div></span><Toggle on={g.cash} onChange={() => setGG('cash', !g.cash)} colorOff={T.faint} /></div>
         </Sheet>
       )}
       {sheet === 'stock' && (
@@ -438,14 +397,14 @@ export default function MonArgentScreen() {
         <Sheet title={g.cash ? '💸 J\'ai pris du cash' : '🧾 Nouvelle dépense'} subtitle="Choisis pour quoi, tape le montant : ton cash baisse" onClose={() => setSheet('')} footer={<Btn variant="primary" disabled={busy || !(Number(g.amount) > 0)} onClick={() => void post('/api/mon-argent/depense', { cat: g.cat, amount: Number(g.amount), cash: g.cash, label: g.why }, r => { setSheet(''); setG(v => ({ ...v, amount: '', why: '' })); flash(`✅ ${r.message}`); })} style={{ width: '100%' }}>Enregistrer</Btn>}>
           {/* 30/11 Kouider : raccourcis « j'ai pris du cash » */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0,1fr))', gap: 6, marginBottom: 10 }}>
-            {CASH_SHORTCUTS.map(c => <button key={c.id} onClick={() => { setGG('cat', c.id); setGG('cash', true); }} style={{ padding: '10px 2px', borderRadius: 14, border: `1.5px solid ${g.cat === c.id ? T.accent : T.line}`, background: g.cat === c.id ? tone(T.accent, 0.18) : 'var(--dz-card)', color: T.text, fontSize: 11.5, fontWeight: 800, fontFamily: T.font, cursor: 'pointer' }}><div style={{ fontSize: 22 }}>{c.icon}</div>{c.label}</button>)}
+            {CASH_SHORTCUTS.map(c => { const on = g.cat === c.id; return <button key={c.id} onClick={() => { setGG('cat', c.id); setGG('cash', true); }} style={{ padding: '12px 2px 10px', borderRadius: 16, border: `1px solid ${on ? tone(T.accent, 0.6) : 'var(--dz-card-line)'}`, background: on ? tone(T.accent, 0.12) : 'var(--dz-card)', color: on ? T.text : T.muted, fontSize: 11.5, fontWeight: 600, fontFamily: T.font, cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 7 }}><IconTile i={DEP_ICON[c.id] ?? c.icon} color={on ? T.accent : T.muted} size={32} />{c.label}</button>; })}
           </div>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
-            {x.depCats.filter(c => !CASH_SHORTCUTS.some(k => k.id === c.id)).map(c => <button key={c.id} onClick={() => setGG('cat', c.id)} style={{ padding: '8px 10px', borderRadius: 12, border: `1px solid ${g.cat === c.id ? T.accent : T.line}`, background: g.cat === c.id ? tone(T.accent, 0.15) : 'transparent', color: T.text, fontSize: 13, fontWeight: 700, fontFamily: T.font, cursor: 'pointer' }}>{c.icon} {c.label}</button>)}
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 14 }}>
+            {x.depCats.filter(c => !CASH_SHORTCUTS.some(k => k.id === c.id)).map(c => <Pill key={c.id} on={g.cat === c.id} onClick={() => setGG('cat', c.id)}>{c.label}</Pill>)}
           </div>
           <Field label="Montant (€)"><input autoFocus inputMode="decimal" value={g.amount} onChange={e => setGG('amount', e.target.value.replace(',', '.'))} style={inputStyle} /></Field>
           <Field label="Note (facultatif)"><input value={g.why} onChange={e => setGG('why', e.target.value)} placeholder="ex. carrelage de la douche" style={inputStyle} /></Field>
-          <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 14 }}><input type="checkbox" checked={g.cash} onChange={e => setGG('cash', e.target.checked)} /> Payé en cash (le cash baisse)</label>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '4px 2px' }}><span style={{ flex: 1, fontSize: 14.5, fontWeight: 500 }}>Payé en cash<div style={{ fontSize: 12.5, color: T.muted, fontWeight: 400 }}>Le cash baisse</div></span><Toggle on={g.cash} onChange={() => setGG('cash', !g.cash)} colorOff={T.faint} /></div>
         </Sheet>
       )}
       {sheet === 'entree' && (
@@ -453,7 +412,7 @@ export default function MonArgentScreen() {
           footer={<Btn variant="primary" disabled={busy || !(Number(g.amount) > 0)} onClick={() => void post('/api/mon-argent/transfert', { kind: 'entree', amount: Number(g.amount), why: g.why }, r => { setSheet(''); setG(v => ({ ...v, amount: '', why: '' })); flash(`✅ ${r.message}`); })} style={{ width: '100%' }}>Ajouter au compte</Btn>}>
           <Field label="Montant (€)"><input autoFocus inputMode="decimal" value={g.amount} onChange={e => setGG('amount', e.target.value.replace(',', '.'))} style={inputStyle} /></Field>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
-            {['Salaire', 'Virement', 'Remboursement', 'Location FIK'].map(w => <button key={w} onClick={() => setGG('why', w)} style={{ padding: '8px 10px', borderRadius: 12, border: `1px solid ${g.why === w ? T.accent : T.line}`, background: g.why === w ? tone(T.accent, 0.15) : 'transparent', color: T.text, fontSize: 13, fontWeight: 700, fontFamily: T.font, cursor: 'pointer' }}>{w}</button>)}
+            {['Salaire', 'Virement', 'Remboursement', 'Location FIK'].map(w => <Pill key={w} on={g.why === w} onClick={() => setGG('why', w)}>{w}</Pill>)}
           </div>
           <Field label="D'où vient cet argent (facultatif)"><input value={g.why} onChange={e => setGG('why', e.target.value)} placeholder="ex. salaire de novembre" style={inputStyle} /></Field>
         </Sheet>

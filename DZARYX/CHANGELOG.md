@@ -1,3 +1,11 @@
+## 02/12/2026 — v363 : MON ARGENT, STOCK, AGENDA, MONTAGE refaits « niveau pro »
+- Kouider : « rends mon argent, commande stock, calendrier et montage beaucoup plus pro, l'app doit ressembler à une app à des milliards d'euros ».
+- Nouveau kit ui/Pro.tsx (listes groupées à filets, actions rondes façon Revolut, courbes/barres SVG fines, anneau, bande de chiffres, onglets soulignés) + ui/studioStyle.ts (styles communs du Montage, avant copiés dans 4 fichiers).
+- MON ARGENT : 4 onglets (Aperçu / Ventes / Analyse / Historique, mémorisé), carte patrimoine graphite + courbe 30 j, actions rondes (Vente, Pris du cash, Dépôt, Retrait, Ajout compte), journée avec anneau d'objectif, caisse snus (compteur + ventes express en liste), historique groupé par jour. Mêmes fonctions et mêmes appels serveur.
+- STOCK : bande En stock / Autonomie / J−x commande, commande conseillée, modèles avec jauge de couverture, best-sellers, jours en barres, fiche modèle en liste, interrupteurs à la place des cases.
+- AGENDA : locations en barres continues dans le mois (2 superposées max), RDV en points, programme du jour en timeline, bande de chiffres, locations avec pastille de date.
+- MONTAGE : en-tête + onglets du kit, cartes vidéos avec statut/progression, Geist partout, emojis → icônes, bouton principal encre.
+
 ## 02/12 — v362 : carte « Pubs TikTok prévues » sur Aujourd'hui (toucher → MONTAGE › Ma pub)
 
 ## 02/12/2026 — Pub prête = UN seul message (vidéo + boutons)
