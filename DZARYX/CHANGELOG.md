@@ -1,3 +1,8 @@
+## 02/12/2026 — Relances : faux client TikTok « Sherine💍 » reproposé plusieurs fois
+- Compte TikTok renommé (« منتوجات رينا » → « Sherine💍 ») : son vieux message du 01/09 est devenu une « nouvelle » demande le 29/11 → relancé le 01/12 (relance « sans réponse ») puis le 02/12 (réveil « fêtes »), avec 2 clés différentes.
+- relance-clients : une demande dont le texte = une demande plus ancienne (3 j+) sous un autre nom n'est jamais relancée ; un client TikTok proposé par une relance ne revient plus par l'autre pendant 21 j (clé ttany).
+- Données : la copie Sherine💍 passée en « perdu », bloquée 90 j.
+
 ## 02/12/2026 — Bilan séance : développé épaules comparé à la mauvaise machine
 - Kouider a fait le développé épaules sur une autre machine que d'habitude (poulie) → bilan « en baisse 45 → 35 kg », « tu manques de carburant » : faux.
 - Données : séries du 02/12 passées en `shoulder_press_autre_machine` (« Développé épaules (autre machine) », 1re fois, sauvegarde kv `kouider:sport:log:backup:2026-12-02-epaules`), bilan recalculé sans renvoi.
