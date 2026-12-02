@@ -1002,7 +1002,7 @@ export async function planSlot(note = '', skipJob = ''): Promise<{ at: Date; lab
   try {
     const tg = await import('./tiktok-growth.js');
     const g = await tg.getGrowth();
-    if (g) for (const r of tg.weekPlan(g)) if (!r.idea) rest.add(r.date);
+    if (g) for (const r of tg.weekPlan(g)) if (r.rest) rest.add(r.date);
   } catch { /* sans stats : tous les jours */ }
   const free = byDay.find(d => !taken.has(d) && !rest.has(d)) ?? byDay.find(d => !taken.has(d)) ?? byDay[0]!;
   const s0 = pick(all.filter(x => day(x.at) === free))!;
@@ -1136,7 +1136,7 @@ export async function jobPubSlots(): Promise<void> {
     try {
       const tg = await import('./tiktok-growth.js');
       const g = await tg.getGrowth();
-      const rest = new Set(g ? tg.weekPlan(g).filter(r => !r.idea).map(r => r.date) : []);
+      const rest = new Set(g ? tg.weekPlan(g).filter(r => r.rest).map(r => r.date) : []);
       const dayA = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Africa/Algiers' });
       const today = dayA(new Date().toISOString());
       for (const x of (await pubSlots()).filter(x => x.mode === 'publish' && Date.parse(x.at) > Date.now() && rest.has(dayA(x.at)) && dayA(x.at) !== today)) {

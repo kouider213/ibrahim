@@ -35,6 +35,41 @@ export interface Growth {
   traffic?: string;   // sources de trafic (24/11 : 76 % recherche)
   weekdays?: Array<{ day: number; score: number; h1: number; h2: number }>;   // profil par jour de la semaine (heure d'Oran)
   fik?: string;   // ce que Dzaryx sait de FIK (conditions exactes, flotte, saisons, réservations, questions des clients)
+  testWeek?: boolean;   // 02/12 : semaine test = une pub CHAQUE jour (aucun jour repos)
+  deadDays?: number[];  // 02/12 : jour(s) mort(s) mesurés sur NOS pubs → plus de pub ce jour-là
+}
+
+// ── 02/12 Kouider : « on partage quand même 1 jeudi pour être sûr que c'est un jour mort ; comme ça on a toute la semaine,
+// après Dzaryx saura quel jour marche le moins et on ne repartage plus ce jour-là ».
+// Semaine test 02/12 → 08/12 (heure d'Oran) : aucun jour repos. Ensuite le jour le plus faible (vues de NOS pubs, % de la médiane)
+// devient le seul jour repos (kv tt:dead-days), à la place de l'estimation « activité des abonnés ».
+const DAY_TEST = { from: '2026-12-02', until: '2026-12-08' };
+const DEAD_KEY = 'tt:dead-days';
+const oranDay = (iso: string | Date) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Africa/Algiers' });
+export function inDayTest(now = new Date()): boolean { const d = oranDay(now); return d >= DAY_TEST.from && d <= DAY_TEST.until; }
+async function deadDays(): Promise<number[] | undefined> {
+  try { const r = JSON.parse((await kvGet(DEAD_KEY)) ?? 'null') as { days?: number[] } | null; return r?.days?.length ? r.days : undefined; } catch { return undefined; }
+}
+
+/** Après la semaine test : classement des jours avec les vrais résultats de nos pubs → jour mort (1 seul), message à Kouider une fois. */
+export async function computeDeadDay(force = false): Promise<string> {
+  if (!force && (await kvGet(DEAD_KEY).catch(() => null))) return 'déjà fait';
+  const res = (await pubResults()).filter(r => oranDay(r.at) >= DAY_TEST.from && oranDay(r.at) <= DAY_TEST.until);
+  const by = new Map<number, Array<{ ratio: number; plays: number; title: string }>>();
+  for (const r of res) { const d = new Date(oranDay(r.at) + 'T12:00:00Z').getUTCDay(); (by.get(d) ?? by.set(d, []).get(d)!).push({ ratio: r.ratio, plays: r.plays, title: r.title }); }
+  const finished = Date.now() > Date.parse(DAY_TEST.until + 'T23:00:00Z') + 24 * 3600_000;   // les chiffres du dernier jour arrivent ~20 h après
+  if (!(by.size >= 7 || (finished && by.size >= 4))) return `pas encore assez de jours mesurés (${by.size}/7)`;
+  const med = (a: number[]) => { const x = [...a].sort((p, q) => p - q); return x[Math.floor(x.length / 2)] ?? 0; };
+  const rank = [...by.entries()].map(([d, l]) => ({ d, ratio: med(l.map(x => x.ratio)), plays: med(l.map(x => x.plays)), n: l.length })).sort((a, b) => b.ratio - a.ratio);
+  const worst = rank[rank.length - 1]!;
+  await kvSet(DEAD_KEY, JSON.stringify({ days: [worst.d], rank, at: new Date().toISOString() }));
+  const missing = [0, 1, 2, 3, 4, 5, 6].filter(d => !by.has(d)).map(d => DAY[d]);
+  await queueTelegramMessage(`📊 Semaine test TikTok terminée : quel jour marche le mieux pour tes pubs ?\n`
+    + rank.map((r, i) => `${i === 0 ? '🥇' : i === rank.length - 1 ? '💤' : '•'} ${DAY[r.d]} : ${r.plays.toLocaleString('fr-FR')} vues (${r.ratio} % d'une vidéo normale)`).join('\n')
+    + (missing.length ? `\n(pas de chiffres pour : ${missing.join(', ')})` : '')
+    + `\n\n💤 Le jour qui marche le moins = le ${DAY[worst.d]}. À partir de maintenant, plus de pub le ${DAY[worst.d]} : je les mets sur les autres jours.`
+    + `\nDis « remets le ${DAY[worst.d]} » si tu veux quand même poster ce jour-là.`, undefined, 'kouider', undefined, true).catch(() => {});
+  return `jour mort = ${DAY[worst.d]}`;
 }
 
 /** 24/11 Kouider : « tu connais toutes les conditions via Dzaryx, où on est, Oran… aide-toi aussi de ça ».
@@ -97,7 +132,12 @@ const parseCount = (t?: string): number | undefined => {
 };
 
 export async function getGrowth(): Promise<Growth | null> {
-  try { const r = await kvGet(KEY); return r ? JSON.parse(r) as Growth : null; } catch { return null; }
+  try {
+    const r = await kvGet(KEY); if (!r) return null;
+    const g = JSON.parse(r) as Growth;
+    g.testWeek = inDayTest(); g.deadDays = g.testWeek ? undefined : await deadDays();
+    return g;
+  } catch { return null; }
 }
 
 /** Heures (heure d'Oran) où les followers sont le plus actifs → 2 créneaux par jour, le meilleur = prime. */
@@ -153,12 +193,13 @@ function slotsFromWeek(w: NonNullable<Growth['weekdays']>): Growth['slots'] {
 }
 
 /** 🗓️ Les 7 prochains jours : meilleure heure de chaque jour, étoiles (meilleurs jours de la semaine), idée de vidéo prévue. */
-export function weekPlan(g: Growth): Array<{ date: string; label: string; stars: number; prime: string; second: string; idea?: { title: string; hook: string; format: string; why: string } }> {
+export function weekPlan(g: Growth): Array<{ date: string; label: string; stars: number; prime: string; second: string; rest: boolean; idea?: { title: string; hook: string; format: string; why: string } }> {
   const w = g.weekdays ?? [];
   if (!w.length) return [];
   const ranked = [...w].sort((a, b) => b.score - a.score).map(x => x.day);
   const ideas = g.analysis?.ideas ?? [];
-  const rows = [];
+  type Row = { date: string; label: string; stars: number; prime: string; second: string; rank: number; idea?: { title: string; hook: string; format: string; why: string } };
+  const rows: Row[] = [];
   for (let i = 0; i < 7; i++) {
     const dt = new Date(Date.now() + ORAN_UTC_OFFSET * 3600_000 + i * 86_400_000);
     const d = dt.getUTCDay(), p = w.find(x => x.day === d)!;
@@ -169,7 +210,9 @@ export function weekPlan(g: Growth): Array<{ date: string; label: string; stars:
   // les idées vont sur les meilleurs jours (5 posts / semaine : on laisse les 2 jours les plus faibles)
   const order = [...rows].sort((a, b) => a.rank - b.rank);
   order.slice(0, 5).forEach((r, k) => { if (ideas[k]) (r as { idea?: unknown }).idea = ideas[k]; });
-  return rows.map(({ rank: _r, ...x }) => x);
+  // jours repos : semaine test → aucun ; jour mort mesuré sur nos pubs → lui seul ; sinon les 2 jours où les abonnés sont le moins là
+  const isRest = (r: Row) => g.testWeek ? false : g.deadDays ? g.deadDays.includes(new Date(r.date + 'T12:00:00Z').getUTCDay()) : r.rank >= 5;
+  return rows.map(({ rank: _r, ...x }) => ({ ...x, rest: isRest({ ...x, rank: _r }) }));
 }
 
 /** Lecture complète (≈ 1-2 min sur le PC cloud) + analyse de l'équipe. */
@@ -437,6 +480,7 @@ export async function jobPubFollowUp(): Promise<void> {
 Je garde cette leçon : l'équipe s'en sert pour la prochaine pub.`, undefined, 'kouider', undefined, true, true).catch(() => {});
   }
   await kvSet(RESULTS, JSON.stringify(res.slice(0, 40)));
+  if (!inDayTest()) await computeDeadDay().then(m => m !== 'déjà fait' && console.log('[tt-pub] jour mort :', m)).catch(e => console.warn('[tt-pub] jour mort', e));
 }
 
 export async function jobWeeklyMeeting(): Promise<void> { await weeklyMeeting(true).catch(e => console.warn('[tt-growth] réunion', e)); }
