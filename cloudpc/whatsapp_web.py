@@ -589,12 +589,12 @@ async def send_file(chat: str, path: str, caption: str = '') -> dict:
                 return {'ok': False, 'error': 'Champ fichier WhatsApp introuvable (page changée ?).'}
             await p.call('DOM.setFileInputFiles', {'files': [str(f.resolve())], 'objectId': obj})
             # Aperçu : attendre le bouton Envoyer, taper la légende, envoyer
-            send_js = """(() => { const b = [...document.querySelectorAll('[aria-label="Envoyer"], [aria-label="Send"], [data-icon="send"], [data-icon="wds-ic-send-filled"]')]
+            send_js = """(() => { const b = [...document.querySelectorAll('[aria-label^="Envoyer"], [aria-label^="Send"], [data-icon="send"], [data-icon="wds-ic-send-filled"]')]
                 .map(e => e.closest('[role=button],button') || e).find(e => !e.closest('#main footer'));
               if (!b) return null; const r = b.getBoundingClientRect(); return {x: r.x + r.width / 2, y: r.y + r.height / 2}; })()"""
             for _ in range(60):
                 await asyncio.sleep(1)
-                if await p.js("!![...document.querySelectorAll('[aria-label=\"Envoyer\"], [aria-label=\"Send\"], [data-icon=send], [data-icon=wds-ic-send-filled]')].find(e => !e.closest('#main footer'))"):
+                if await p.js("!![...document.querySelectorAll('[aria-label^=\"Envoyer\"], [aria-label^=\"Send\"], [data-icon=send], [data-icon=wds-ic-send-filled]')].find(e => !e.closest('#main footer'))"):
                     break
             else:
                 return {'ok': False, 'error': "L'aperçu d'envoi ne s'est pas ouvert (fichier refusé par WhatsApp ?)."}
