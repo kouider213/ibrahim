@@ -116,10 +116,12 @@ export async function cloneMyVoice(): Promise<Clone> {
   throw new Error(errs.join(' | '));
 }
 
-async function synth(c: Clone, text: string, boost: string): Promise<Buffer> {
+/** 02/12 Kouider : « il doit être plus enthousiaste » → vocaux aux clients : ton joyeux, un poil plus rapide. */
+export interface VoiceStyle { emotion?: 'auto' | 'happy' | 'neutral'; speed?: number }
+async function synth(c: Clone, text: string, boost: string, st: VoiceStyle = {}): Promise<Buffer> {
   const url = c.provider === 'replicate'
-    ? pick(await replicate('minimax/speech-02-hd', { text, voice_id: c.voiceId, language_boost: boost, emotion: 'auto', speed: 1, english_normalization: boost === 'English' }), 'audio', 'url')
-    : pick(await fal('fal-ai/minimax/speech-02-hd', { text, voice_setting: { voice_id: c.voiceId, speed: 1 }, language_boost: boost, output_format: 'url' }), 'audio', 'url');
+    ? pick(await replicate('minimax/speech-02-hd', { text, voice_id: c.voiceId, language_boost: boost, emotion: st.emotion ?? 'auto', speed: st.speed ?? 1, english_normalization: boost === 'English' }), 'audio', 'url')
+    : pick(await fal('fal-ai/minimax/speech-02-hd', { text, voice_setting: { voice_id: c.voiceId, speed: st.speed ?? 1, ...(st.emotion && st.emotion !== 'auto' ? { emotion: st.emotion } : {}) }, language_boost: boost, output_format: 'url' }), 'audio', 'url');
   if (!url) throw new Error('pas d\'audio en retour');
   const r = await fetch(url, { signal: AbortSignal.timeout(60_000) });
   if (!r.ok) throw new Error(`audio ${r.status}`);
@@ -127,12 +129,12 @@ async function synth(c: Clone, text: string, boost: string): Promise<Buffer> {
 }
 
 /** Texte → mp3 avec la voix de Kouider. Voix clonée expirée (MiniMax oublie une voix inutilisée) → réapprise une fois. */
-export async function speakAsKouider(text: string, lang?: string): Promise<Buffer> {
+export async function speakAsKouider(text: string, lang?: string, st: VoiceStyle = {}): Promise<Buffer> {
   let c = JSON.parse((await kvGet(CLONE)) ?? 'null') as Clone | null;
   if (!c) c = await cloneMyVoice();
   const { boost } = langOf(lang);
-  try { return await synth(c, text.slice(0, 2500), boost); }
-  catch { c = await cloneMyVoice(); return synth(c, text.slice(0, 2500), boost); }
+  try { return await synth(c, text.slice(0, 2500), boost, st); }
+  catch { c = await cloneMyVoice(); return synth(c, text.slice(0, 2500), boost, st); }
 }
 export const hasMyVoice = async () => !!(await kvGet(CLONE).catch(() => null));
 
