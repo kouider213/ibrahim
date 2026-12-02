@@ -1,3 +1,10 @@
+## 02/12/2026 — v364 : prix libre snus, miniatures Montage, pubs prévues, carte Aujourd'hui + Départ au style pro
+- Kouider : « quand je vends un snus je dois pouvoir choisir le montant que je fais payer » → monArgentAdd accepte `total` (tarif 'libre', unit = total/qté). App : bouton « Modifier le prix (prix libre) » dans MON ARGENT › Ventes (pièces ± + total) et « Autre prix » sur la carte Aujourd'hui.
+- « Dans les vidéos il n'y a pas de fond, je ne sais pas c'est quelle vidéo » → MONTAGE : miniature 9:16 de chaque vidéo (#t=0.5 pour iPhone), toucher = lecture.
+- « Rien marqué en cours alors qu'il y a des pubs qui vont arriver » → bande « En fabrication » + « Pubs prévues » (date de la prochaine) et liste des pubs programmées sur TikTok.
+- « Le Pablo Frosted Ice je le vois pas bien » → étiquette produit en pastille pleine contrastée (texte blanc/noir selon la couleur), points éclaircis pour les marques foncées.
+- MonArgentMini (Aujourd'hui) et carte Départ (DepartPlan) refaites au style pro.
+
 ## 02/12/2026 — v363 : MON ARGENT, STOCK, AGENDA, MONTAGE refaits « niveau pro »
 - Kouider : « rends mon argent, commande stock, calendrier et montage beaucoup plus pro, l'app doit ressembler à une app à des milliards d'euros ».
 - Nouveau kit ui/Pro.tsx (listes groupées à filets, actions rondes façon Revolut, courbes/barres SVG fines, anneau, bande de chiffres, onglets soulignés) + ui/studioStyle.ts (styles communs du Montage, avant copiés dans 4 fichiers).

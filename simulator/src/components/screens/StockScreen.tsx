@@ -21,17 +21,24 @@ export interface StockOv {
 }
 const dm = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 
+/** Luminance 0..1 d'une couleur #rrggbb (repli : moyenne). */
+const lum = (c: string) => { const m = /^#?([0-9a-f]{6})$/i.exec(c.trim()); if (!m) return 0.5; const n = parseInt(m[1]!, 16); return (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; };
+/** Couleur de marque lisible sur fond sombre : une marque foncée (ex. noir / marine) est éclaircie. */
+const readable = (c: string) => lum(c) < 0.42 ? `color-mix(in srgb, ${c} 45%, #ffffff)` : c;
+
 /** Pastilles de « points » (force) : pleines / vides sur 6. */
 export function Points({ n, color = T.accent }: { n: number; color?: string }) {
-  return <span style={{ display: 'inline-flex', gap: 2.5, verticalAlign: 'middle' }}>{Array.from({ length: 6 }, (_, i) => <span key={i} style={{ width: 5, height: 5, borderRadius: 3, background: i < n ? color : 'rgba(var(--dz-ink-rgb),0.14)' }} />)}</span>;
+  const c = readable(color);
+  return <span style={{ display: 'inline-flex', gap: 2.5, verticalAlign: 'middle' }}>{Array.from({ length: 6 }, (_, i) => <span key={i} style={{ width: 5, height: 5, borderRadius: 3, background: i < n ? c : 'rgba(var(--dz-ink-rgb),0.14)' }} />)}</span>;
 }
-/** Pastille produit : marque (teinte de sa couleur) + points ou nom court. */
+/** Pastille produit : marque en pastille pleine (texte blanc ou noir selon la couleur) + points ou nom en clair.
+ *  02/12 Kouider : « le Pablo Frosted Ice je le vois pas bien » → plus de marque teintée transparente. */
 export function ProdTag({ p, small }: { p: Pick<Prod, 'brand' | 'name' | 'points' | 'color'>; small?: boolean }) {
-  const c = p.color ?? T.accent;
+  const c = p.color ?? T.accent, dark = lum(c) < 0.6;
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, flexShrink: 0 }}>
-      <span style={{ fontFamily: T.mono, fontSize: small ? 10 : 10.5, fontWeight: 600, letterSpacing: '0.06em', color: c, background: tone(c, 0.16), border: `1px solid ${tone(c, 0.3)}`, padding: small ? '2px 6px' : '3px 7px', borderRadius: 6, filter: 'brightness(1.35)' }}>{p.brand}</span>
-      {p.points ? <><span className="dz-num" style={{ fontSize: small ? 13.5 : 15, fontWeight: 600, letterSpacing: '-0.02em' }}>{p.points}</span><Points n={p.points} color={c} /></> : <span style={{ fontSize: small ? 13 : 15, fontWeight: 600, letterSpacing: '-0.015em' }}>{p.name}</span>}
+      <span style={{ fontFamily: T.mono, fontSize: small ? 10 : 10.5, fontWeight: 700, letterSpacing: '0.06em', color: dark ? '#ffffff' : '#0b0b0c', background: c, boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.28)', padding: small ? '3px 6px' : '3px 7px', borderRadius: 6 }}>{p.brand}</span>
+      {p.points ? <><span className="dz-num" style={{ fontSize: small ? 13.5 : 15, fontWeight: 600, letterSpacing: '-0.02em', color: T.text }}>{p.points}</span><Points n={p.points} color={c} /></> : <span style={{ fontSize: small ? 13 : 15, fontWeight: 600, letterSpacing: '-0.015em', color: T.text, whiteSpace: 'nowrap' }}>{p.name}</span>}
     </span>
   );
 }
@@ -134,7 +141,7 @@ export default function StockScreen() {
                 <span className="dz-num" style={{ fontSize: 13.5, fontWeight: 600 }}>{p.sold30} pcs</span>
                 <span className="dz-num" style={{ fontSize: 13, color: T.ok, width: 62, textAlign: 'right' }}>+{money(p.profit30)}</span>
               </div>
-              <Meter pct={p.sold30 / best[0]!.sold30 * 100} color={p.color ?? T.accent} height={5} />
+              <Meter pct={p.sold30 / best[0]!.sold30 * 100} color={readable(p.color ?? T.accent)} height={5} />
             </div>
           ))}
         </Panel>}

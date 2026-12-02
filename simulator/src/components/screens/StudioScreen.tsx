@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { business, type StudioOptions, type StudioPlan, type StudioJob, type StudioShot } from '../../services/api.ts';
 import { SkeletonCards } from '../ui/Premium.tsx';
 import { T, Screen, PageHeader, Segmented, Badge } from '../ui/Kit.tsx';
-import { StatStrip, IconTile, Meter } from '../ui/Pro.tsx';
+import { StatStrip, Meter } from '../ui/Pro.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import MontageEditor, { uploadFile } from './MontageEditor.tsx';
 import AiRetouche from './AiRetouche.tsx';
@@ -127,6 +127,21 @@ export default function StudioScreen() {
 
   const setShot = (i: number, patch: Partial<StudioShot>) => plan && setPlan({ ...plan, shots: plan.shots.map((s, k) => (k === i ? { ...s, ...patch } : s)) });
   const done = jobs.filter(j => j.status === 'done').length;
+  // 02/12 Kouider : « rien marqué en cours alors qu'il y a des pubs qui vont arriver » → pubs programmées comptées et listées
+  const [planned, setPlanned] = useState<Array<{ id: string; at: string; title: string; mode: string; url?: string }>>([]);
+  useEffect(() => { business.studioPlanned().then(r => setPlanned(r.planned ?? [])).catch(() => setPlanned([])); }, [tab]);
+  const [openJob, setOpenJob] = useState('');
+  const isImg = (u: string) => /\.(jpe?g|png|webp)(\?|$)/i.test(u);
+  const thumbSrc = (u: string) => (u.includes('#') ? u : `${u}#t=0.5`);
+  const whenFr = (iso: string) => new Date(iso).toLocaleString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const Thumb = ({ url, w = 58 }: { url?: string; w?: number }) => (
+    <div style={{ width: w, height: Math.round(w * 16 / 9), borderRadius: 12, overflow: 'hidden', flexShrink: 0, background: '#000', border: '1px solid var(--dz-card-line)', position: 'relative' }}>
+      {url ? (isImg(url) ? <img src={url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+        : <video src={thumbSrc(url)} muted playsInline preload="metadata" style={{ width: '100%', height: '100%', objectFit: 'cover', pointerEvents: 'none' }} />)
+        : <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'rgba(255,255,255,0.35)' }}><Icon name="film" size={20} /></div>}
+      {url && !isImg(url) && <span style={{ position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%,-50%)', width: 26, height: 26, borderRadius: 13, background: 'rgba(0,0,0,0.55)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icon name="play" size={12} stroke={2.4} /></span>}
+    </div>
+  );
 
   return (
     <Screen toast={toast} header={<>
@@ -138,8 +153,8 @@ export default function StudioScreen() {
         {!opts ? <SkeletonCards /> : (<>
           <StatStrip items={[
             { label: 'Vidéos', value: String(done) },
-            { label: 'En cours', value: String(jobs.filter(j => RUNNING.includes(j.status)).length), color: anyRunning ? T.warn : undefined },
-            { label: 'Dépensé fal.ai', value: `${Math.round(spent)} $` },
+            { label: 'En fabrication', value: String(jobs.filter(j => RUNNING.includes(j.status)).length), color: anyRunning ? T.warn : undefined },
+            { label: 'Pubs prévues', value: String(planned.length), sub: planned[0] ? whenFr(planned[0].at) : 'aucune', color: planned.length ? T.ok : undefined, onClick: () => setTab('mapub') },
           ]} />
           {tab === 'mapub' && <MyPub say={say} />}
           {tab === 'retouche' && <AiRetouche say={say} onLaunched={() => void loadJobs()} />}
@@ -283,27 +298,45 @@ export default function StudioScreen() {
             </div>
           </>)}
 
+          {tab !== 'mapub' && planned.length > 0 && <>
+            <div style={{ ...label, margin: '22px 4px 10px' }}>Pubs prévues sur TikTok · {planned.length}</div>
+            <div style={{ ...card, padding: 0, overflow: 'hidden' }}>
+              {planned.map((p, i) => (
+                <div key={p.id + p.at} onClick={() => setTab('mapub')} role="button" className="dz-press" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderTop: i ? '1px solid var(--dz-line)' : 'none', cursor: 'pointer' }}>
+                  <Thumb url={p.url} w={40} />
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 15, fontWeight: 600, letterSpacing: '-0.015em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.title}</div>
+                    <div className="dz-num" style={{ fontSize: 12.5, color: C.muted, marginTop: 2 }}>{whenFr(p.at)}</div>
+                  </div>
+                  <Badge color={p.mode === 'publish' ? T.ok : T.warn}>{p.mode === 'publish' ? 'Programmée' : 'À choisir'}</Badge>
+                </div>
+              ))}
+            </div>
+          </>}
+
           {jobs.length > 0 && <div style={{ ...label, margin: '22px 4px 10px' }}>Mes vidéos · {jobs.length}</div>}
           {jobs.map(j => {
             const run = RUNNING.includes(j.status);
-            const kind = j.planId === 'montage' ? { i: 'scissors', l: 'Montage' } : j.planId === 'ai-edit' ? { i: 'sparkles', l: 'Retouche IA' } : j.planId === 'pub' ? { i: 'megaphone', l: 'Pub' } : { i: 'film', l: opts.models.find(x => x.id === j.model)?.label ?? j.model };
+            const kind = j.planId === 'montage' ? 'Montage' : j.planId === 'ai-edit' ? 'Retouche IA' : j.planId === 'pub' ? 'Pub' : (opts.models.find(x => x.id === j.model)?.label ?? j.model);
+            const ready = j.status === 'done' && !!j.url;
+            const open = openJob === j.id;
             return (
             <div key={j.id} style={card}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <IconTile i={kind.i} color={j.status === 'error' ? T.bad : run ? T.warn : T.accent} size={38} />
+              <div onClick={() => ready && setOpenJob(open ? '' : j.id)} role={ready ? 'button' : undefined} style={{ display: 'flex', alignItems: 'center', gap: 12, cursor: ready ? 'pointer' : undefined }}>
+                <Thumb url={ready ? j.url : undefined} />
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 15, fontWeight: 600, letterSpacing: '-0.015em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{j.title}</div>
-                  <div className="dz-num" style={{ fontSize: 12.5, color: C.muted, marginTop: 2 }}>{kind.l} · {new Date(j.createdAt).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · {j.model === 'gratuit' ? '0 €' : j.status === 'done' ? `${j.costUsd.toFixed(2)} $` : `≈ ${j.estimateUsd.toFixed(2)} $`}</div>
+                  <div style={{ fontSize: 15, fontWeight: 600, letterSpacing: '-0.015em', lineHeight: 1.3, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{j.title}</div>
+                  <div className="dz-num" style={{ fontSize: 12.5, color: C.muted, marginTop: 4 }}>{kind} · {new Date(j.createdAt).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}{j.model === 'gratuit' ? '' : ` · ${j.status === 'done' ? j.costUsd.toFixed(2) : `≈ ${j.estimateUsd.toFixed(2)}`} $`}</div>
+                  <div style={{ marginTop: 8 }}><Badge color={j.status === 'done' ? T.ok : j.status === 'error' ? T.bad : T.warn}>{j.status === 'done' ? (ready ? (open ? 'Lecture' : 'Prête · toucher pour voir') : 'Prête') : j.status === 'error' ? 'Erreur' : `En fabrication · ${j.progress} %`}</Badge></div>
                 </div>
-                <Badge color={j.status === 'done' ? T.ok : j.status === 'error' ? T.bad : T.warn}>{j.status === 'done' ? 'Prête' : j.status === 'error' ? 'Erreur' : `${j.progress} %`}</Badge>
               </div>
               {run && <div style={{ marginTop: 12 }}><Meter pct={j.progress} color={T.warn} height={4} /><div style={{ fontSize: 12, color: C.muted, marginTop: 7 }}>{j.step}</div></div>}
               {j.status === 'error' && <div style={{ fontSize: 12.5, color: T.bad, marginTop: 10, lineHeight: 1.45 }}>{j.error}</div>}
-              {j.status === 'done' && j.url && (<>
-                {/\.(jpe?g|png|webp)(\?|$)/i.test(j.url)
-                  ? <img src={j.url} alt="" style={{ width: '100%', maxHeight: 480, objectFit: 'contain', borderRadius: 14, marginTop: 12, background: '#000' }} />
-                  : <video src={j.url} controls playsInline preload="metadata" style={{ width: '100%', maxHeight: 480, borderRadius: 14, marginTop: 12, background: '#000' }} />}
-                <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+              {ready && open && (isImg(j.url!)
+                ? <img src={j.url} alt="" style={{ width: '100%', maxHeight: 520, objectFit: 'contain', borderRadius: 14, marginTop: 12, background: '#000' }} />
+                : <video src={thumbSrc(j.url!)} controls autoPlay playsInline preload="metadata" style={{ width: '100%', maxHeight: 520, borderRadius: 14, marginTop: 12, background: '#000' }} />)}
+              {ready && (<>
+                <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
                   <a href={j.url} target="_blank" rel="noreferrer" download style={{ ...btn('var(--dz-card)', C.text), border: '1px solid var(--dz-line-strong)', textDecoration: 'none', flex: 1 }}><Icon name="download" size={16} />Télécharger</a>
                   {j.caption && <button style={{ ...btn('var(--dz-card)', C.text), border: '1px solid var(--dz-line-strong)', flex: 1 }}
                     onClick={() => { void navigator.clipboard?.writeText(j.caption ?? '').then(() => say('📋 Légende copiée')).catch(() => say(j.caption ?? '')); }}><Icon name="copy" size={16} />Légende</button>}

@@ -232,7 +232,7 @@ const cleanRef = (r: unknown): Entry['ref'] | undefined => {
   const x = r as Record<string, unknown>; const src = String(x['src'] ?? ''), id = String(x['id'] ?? '');
   return /^(property|lead|dossier|import|whatsapp|tiktok|booking)$/.test(src) && id ? { src, id: id.slice(0, 80), ...(x['title'] ? { title: String(x['title']).slice(0, 80) } : {}) } : undefined;
 };
-export async function monArgentAdd(input: { cat: string; amount?: number; qty?: number; tarif?: string; client?: number; owner?: number; label?: string; date?: string; pid?: string; kind?: string; ref?: unknown; houari_bof?: boolean }): Promise<string> {
+export async function monArgentAdd(input: { cat: string; amount?: number; qty?: number; tarif?: string; total?: number; client?: number; owner?: number; label?: string; date?: string; pid?: string; kind?: string; ref?: unknown; houari_bof?: boolean }): Promise<string> {
   const { cat } = input;
   if (!SOURCES.some(s => s.id === cat)) throw new Error('Source inconnue');
   const d = /^\d{4}-\d{2}-\d{2}$/.test(input.date ?? '') ? input.date! : localNow().date;
@@ -240,8 +240,12 @@ export async function monArgentAdd(input: { cat: string; amount?: number; qty?: 
   if (cat === 'snus') {
     const qty = Math.round(Number(input.qty));
     if (!(qty >= 1 && qty <= 500)) throw new Error('Nombre de pièces invalide');
-    const tarif = ['normal', 'lot', 'cinq', 'six'].includes(String(input.tarif)) ? String(input.tarif) : 'normal';
-    const p = snusPrice(qty, tarif);
+    // 02/12 Kouider : « je dois pouvoir choisir le montant que je fais payer au client » → total libre pour la vente
+    const total = Number(input.total);
+    const libre = input.total != null && total > 0 && total <= 5000;
+    if (input.total != null && !libre) throw new Error('Montant de la vente invalide');
+    const tarif = libre ? 'libre' : ['normal', 'lot', 'cinq', 'six'].includes(String(input.tarif)) ? String(input.tarif) : 'normal';
+    const p = libre ? { amount: r2(total), unit: r2(total / qty) } : snusPrice(qty, tarif);
     const prod = input.pid ? (await (await import('./stock-produits.js')).catalog()).find(x => x.id === input.pid) : undefined;
     e = { d, t: 'vente', cat, amount: p.amount, mode: 'cash', note: 'app', at: Date.now(), qty, unit: p.unit, tarif, ...(prod ? { pid: prod.id, label: (await import('./stock-produits.js')).label(prod) } : {}) };
   } else if (cat === 'appartement') {

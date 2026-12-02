@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../../services/api.ts';
 import { T, tone, Sheet, Btn, Field, inputStyle, glass, Badge } from '../ui/Kit.tsx';
+import { Icon } from '../ui/Icon.tsx';
+import { Ic } from '../ui/Pro.tsx';
 
 // PLAN PAR ÉTAPES (27/11) : réserve → voiture → maison → départ (+ ses propres projets), dates en 3 scénarios,
 // leviers, points faibles, points de contrôle, 20 options. Tout est calculé côté serveur sur ses chiffres (privé).
@@ -29,46 +31,44 @@ export function DepartCard({ real, fm }: { real: Array<{ ym: string; v: number }
   useEffect(() => { apiFetch<Plan>('/api/mon-argent/plan').then(setP).catch(() => setP(null)); }, []);
   if (!p) return null;
   return (<>
-    <div className="dz-press" role="button" onClick={() => setOpen(true)} style={{ ...glass('#0ea5e9'), borderRadius: 22, padding: 16, marginBottom: 12, cursor: 'pointer' }}>
-      <div style={{ display: 'flex', alignItems: 'baseline' }}>
-        <div style={{ flex: 1, fontSize: 13, color: T.muted, fontWeight: 600 }}>Départ potentiel</div>
-        <span style={{ fontSize: 12.5, fontWeight: 700, color: T.accent }}>Détails ›</span>
+    <div className="dz-press" role="button" onClick={() => setOpen(true)} style={{ background: 'var(--dz-card)', border: '1px solid var(--dz-card-line)', borderRadius: 20, padding: 16, marginBottom: 12, cursor: 'pointer', position: 'relative', overflow: 'hidden' }}>
+      <div style={{ position: 'absolute', top: -70, right: -50, width: 180, height: 180, borderRadius: '50%', background: tone(T.accent, 0.13), filter: 'blur(44px)', pointerEvents: 'none' }} />
+      <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+        <div style={{ flex: 1, fontFamily: T.mono, fontSize: 11, letterSpacing: '0.08em', textTransform: 'uppercase', color: T.muted }}>Départ potentiel</div>
+        <span style={{ fontSize: 13, fontWeight: 600, color: T.text, display: 'inline-flex', alignItems: 'center', gap: 3 }}>Détails<Icon name="chevronRight" size={14} stroke={2.4} /></span>
       </div>
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginTop: 2 }}>
-        <div style={{ fontFamily: T.display, fontSize: 26, fontWeight: 800, letterSpacing: '-0.03em' }}>{p.departLabel}</div>
-        {p.daysLeft != null && <Badge color={T.accent}>J-{p.daysLeft}</Badge>}
+      <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 10, marginTop: 10 }}>
+        <div style={{ fontFamily: T.display, fontSize: 30, fontWeight: 600, letterSpacing: '-0.045em', lineHeight: 1 }}>{p.departLabel}</div>
+        {p.daysLeft != null && <Badge color={T.accent}>J−{p.daysLeft}</Badge>}
       </div>
-      <div style={{ fontSize: 12.5, color: T.muted }}>entre {p.departBest} (tu gardes tout) et {p.departSlow} (tu dépenses plus)</div>
-      {p.biz && <div style={{ fontSize: 12, color: T.warn, marginTop: 2 }}>⚠️ avec {p.biz.name} ({p.biz.clients} clients/mois) · sans : {p.biz.noBizLabel}</div>}
-      {/* 27/11 nuit : ce qu'il faut faire concrètement */}
-      {p.perMonth != null && p.perMonth > 0 && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 8, marginTop: 12 }}>
-        <div style={{ background: 'rgba(var(--dz-ink-rgb),0.05)', borderRadius: 14, padding: '10px 12px' }}><div style={{ fontSize: 11.5, color: T.muted, fontWeight: 600 }}>À mettre de côté</div><div style={{ fontSize: 18, fontWeight: 800 }}>{fm(p.perMonth)}<span style={{ fontSize: 12, color: T.muted, fontWeight: 600 }}> /mois</span></div><div style={{ fontSize: 11.5, color: T.faint }}>soit {fm(p.perWeek ?? 0)} par semaine</div></div>
+      <div style={{ fontSize: 13, color: T.muted, marginTop: 7 }}>entre {p.departBest} (tu gardes tout) et {p.departSlow} (tu dépenses plus)</div>
+      {p.biz && <div style={{ display: 'flex', gap: 7, alignItems: 'flex-start', fontSize: 12.5, color: T.warn, marginTop: 8, lineHeight: 1.4 }}><span style={{ flexShrink: 0, marginTop: 1 }}><Icon name="alert" size={14} /></span>avec {p.biz.name} ({p.biz.clients} clients/mois) · sans : {p.biz.noBizLabel}</div>}
+      {p.perMonth != null && p.perMonth > 0 && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', marginTop: 14, border: '1px solid var(--dz-line)', borderRadius: 16, overflow: 'hidden' }}>
+        <div style={{ padding: '12px 12px' }}><div style={{ fontSize: 11.5, color: T.muted }}>À mettre de côté</div><div className="dz-num" style={{ fontSize: 19, fontWeight: 600, letterSpacing: '-0.035em', marginTop: 5 }}>{fm(p.perMonth)}<span style={{ fontSize: 12, color: T.muted, fontWeight: 500 }}> /mois</span></div><div className="dz-num" style={{ fontSize: 11.5, color: T.faint, marginTop: 2 }}>{fm(p.perWeek ?? 0)} par semaine</div></div>
         {p.thisMonth ? (() => { const tm = p.thisMonth!, ok = tm.saved >= tm.target, pc = tm.target ? Math.max(0, Math.min(100, tm.saved / tm.target * 100)) : 100; return (
-          <div style={{ background: 'rgba(var(--dz-ink-rgb),0.05)', borderRadius: 14, padding: '10px 12px' }}><div style={{ fontSize: 11.5, color: T.muted, fontWeight: 600 }}>Ce mois-ci</div><div style={{ fontSize: 18, fontWeight: 800, color: tm.saved < 0 ? T.bad : ok ? T.ok : T.text }}>{tm.saved < 0 ? '−' : '+'}{fm(Math.abs(tm.saved))}</div>
-            <div style={{ height: 5, borderRadius: 3, background: 'rgba(var(--dz-ink-rgb),0.08)', marginTop: 4 }}><div style={{ height: '100%', width: `${pc}%`, borderRadius: 3, background: ok ? T.ok : T.warn }} /></div>
-            <div style={{ fontSize: 11.5, color: T.faint, marginTop: 3 }}>{ok ? 'dans les temps ✅' : `prévu ${fm(tm.target)}`}</div></div>); })()
-          : p.nextStep && <div style={{ background: 'rgba(var(--dz-ink-rgb),0.05)', borderRadius: 14, padding: '10px 12px' }}><div style={{ fontSize: 11.5, color: T.muted, fontWeight: 600 }}>Prochaine étape</div><div style={{ fontSize: 14, fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.nextStep.icon} {p.nextStep.name}</div><div style={{ fontSize: 11.5, color: T.faint }}>encore {fm(p.nextStep.missing)}</div></div>}
+          <div style={{ padding: '12px 12px', borderLeft: '1px solid var(--dz-line)' }}><div style={{ fontSize: 11.5, color: T.muted }}>Ce mois-ci</div><div className="dz-num" style={{ fontSize: 19, fontWeight: 600, letterSpacing: '-0.035em', marginTop: 5, color: tm.saved < 0 ? T.bad : ok ? T.ok : T.text }}>{tm.saved < 0 ? '−' : '+'}{fm(Math.abs(tm.saved))}</div>
+            <div style={{ height: 4, borderRadius: 2, background: 'rgba(var(--dz-ink-rgb),0.08)', marginTop: 6 }}><div style={{ height: '100%', width: `${pc}%`, borderRadius: 2, background: ok ? T.ok : T.warn }} /></div>
+            <div className="dz-num" style={{ fontSize: 11.5, color: T.faint, marginTop: 4 }}>{ok ? 'dans les temps' : `prévu ${fm(tm.target)}`}</div></div>); })()
+          : p.nextStep && <div style={{ padding: '12px 12px', borderLeft: '1px solid var(--dz-line)', minWidth: 0 }}><div style={{ fontSize: 11.5, color: T.muted }}>Prochaine étape</div><div style={{ fontSize: 14.5, fontWeight: 600, marginTop: 5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.nextStep.name}</div><div className="dz-num" style={{ fontSize: 11.5, color: T.faint, marginTop: 2 }}>encore {fm(p.nextStep.missing)}</div></div>}
       </div>}
-      {/* Frise des étapes */}
-      <div style={{ marginTop: 14 }}>
+      <div style={{ marginTop: 16 }}>
         {p.steps.map((s, i) => (
-          <div key={s.id} style={{ display: 'flex', gap: 10, alignItems: 'stretch' }}>
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: 26 }}>
-              <div style={{ width: 26, height: 26, borderRadius: 13, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, background: s.done ? tone(T.ok, 0.25) : 'rgba(var(--dz-ink-rgb),0.06)', border: `1px solid ${s.done ? T.ok : T.line}` }}>{s.done ? '✓' : s.icon}</div>
-              {i < p.steps.length - 1 && <div style={{ flex: 1, width: 2, background: s.done ? T.ok : T.line, minHeight: 14 }} />}
+          <div key={s.id} style={{ display: 'flex', gap: 12, alignItems: 'stretch' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: 28 }}>
+              <div style={{ width: 28, height: 28, borderRadius: 9, display: 'flex', alignItems: 'center', justifyContent: 'center', background: s.done ? T.ok : 'var(--dz-track)', color: s.done ? '#fff' : T.muted, border: s.done ? 'none' : '1px solid var(--dz-card-line)' }}>{s.done ? <Icon name="check" size={15} stroke={2.6} /> : <Ic i={s.icon} size={15} />}</div>
+              {i < p.steps.length - 1 && <div style={{ flex: 1, width: 1.5, background: s.done ? T.ok : 'var(--dz-line)', minHeight: 12, margin: '3px 0' }} />}
             </div>
-            <div style={{ flex: 1, paddingBottom: 10, minWidth: 0 }}>
-              <div style={{ display: 'flex', gap: 8 }}><span style={{ flex: 1, fontSize: 14, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.name}</span><b style={{ fontSize: 13.5, color: s.done ? T.ok : T.text }}>{s.done ? 'atteint' : s.label}</b></div>
-              <div style={{ fontSize: 12, color: T.faint }}>{fm(s.cost)}</div>
+            <div style={{ flex: 1, paddingBottom: 12, minWidth: 0 }}>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'baseline' }}><span style={{ flex: 1, fontSize: 14.5, fontWeight: 560, letterSpacing: '-0.015em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.name}</span><span className="dz-num" style={{ fontSize: 13, fontWeight: 600, color: s.done ? T.ok : T.text }}>{s.done ? 'atteint' : s.label}</span></div>
+              <div className="dz-num" style={{ fontSize: 12, color: T.faint, marginTop: 2 }}>{fm(s.cost)}</div>
             </div>
           </div>
         ))}
       </div>
-      <div style={{ height: 8, borderRadius: 4, background: 'rgba(var(--dz-ink-rgb),0.06)', marginTop: 4, overflow: 'hidden' }}><div style={{ height: '100%', width: `${p.pct}%`, background: 'linear-gradient(90deg,#22d3ee,#3d6bff)' }} /></div>
-      <div style={{ display: 'flex', fontSize: 12, color: T.muted, marginTop: 6 }}><span style={{ flex: 1 }}>{fm(p.have)} réunis</span><span>{p.pct} % de {fm(p.total)}</span></div>
-      {/* 27/11 nuit : « il manque X » faisait croire à un retard — c'est ce qu'il reste à mettre de côté d'ici là */}
-      {p.next && <div style={{ fontSize: 12.5, marginTop: 8, color: p.next.missing ? T.muted : T.ok }}>📍 Repère {p.next.label} : avoir {fm(p.next.need)}{p.next.missing ? ` — encore ${fm(p.next.missing)} à mettre de côté d'ici là` : ' — déjà atteint ✅'}</div>}
-      {p.nextStep && p.thisMonth && <div style={{ fontSize: 12.5, marginTop: 4, color: T.muted }}>{p.nextStep.icon} Prochaine étape : {p.nextStep.name} — encore {fm(p.nextStep.missing)} ({p.nextStep.label})</div>}
+      <div style={{ height: 6, borderRadius: 3, background: 'rgba(var(--dz-ink-rgb),0.07)', overflow: 'hidden' }}><div style={{ height: '100%', width: `${p.pct}%`, borderRadius: 3, background: T.accent }} /></div>
+      <div className="dz-num" style={{ display: 'flex', fontSize: 12, color: T.muted, marginTop: 7 }}><span style={{ flex: 1 }}>{fm(p.have)} réunis</span><span>{p.pct} % de {fm(p.total)}</span></div>
+      {p.next && <div style={{ fontSize: 12.5, marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--dz-line)', color: p.next.missing ? T.muted : T.ok, lineHeight: 1.45 }}>Repère {p.next.label} : avoir {fm(p.next.need)}{p.next.missing ? ` — encore ${fm(p.next.missing)} à mettre de côté d'ici là` : ' — déjà atteint'}</div>}
+      {p.nextStep && p.thisMonth && <div style={{ fontSize: 12.5, marginTop: 4, color: T.muted }}>Prochaine étape : {p.nextStep.name} — encore {fm(p.nextStep.missing)} ({p.nextStep.label})</div>}
     </div>
     {open && <PlanSheet plan={p} onClose={() => setOpen(false)} onChange={setP} real={real} fm={fm} />}
   </>);

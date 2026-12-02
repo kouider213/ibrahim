@@ -48,6 +48,7 @@ export const addSnus = (qty: number, tarif: string, pid?: string) => apiFetch<{ 
 
 const heroChip = { fontSize: 12, fontWeight: 600, color: '#fff', background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.12)', padding: '6px 11px', borderRadius: 99, cursor: 'pointer', fontFamily: T.font } as const;
 const iconBtn = { width: 30, height: 30, borderRadius: 9, border: 'none', background: 'rgba(var(--dz-ink-rgb),0.06)', color: T.muted, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 } as const;
+const stepBtn = { width: 50, height: 50, flexShrink: 0, borderRadius: 14, border: '1px solid var(--dz-line-strong)', background: 'var(--dz-card)', color: T.text, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' } as const;
 const subLabel = { fontSize: 12, fontWeight: 600, color: T.muted, marginBottom: 8 } as const;
 const SRC_ICON: Record<string, string> = { snus: 'layers', fik: 'car', appartement: 'home', 'vente-voiture': 'car', autre: 'clock', prise: 'minus', cash: 'coins' };
 /** Icônes au trait des catégories de dépenses (ids du serveur, DEP_CATS) — repli : l'emoji du serveur. */
@@ -66,7 +67,7 @@ export default function MonArgentScreen() {
   const [qty, setQty] = useState(0);
   const [tarif, setTarif] = useState('normal');
   const [busy, setBusy] = useState(false);
-  const [sheet, setSheet] = useState<'' | 'appartement' | 'vente-voiture' | 'autre' | 'soldes' | 'conseil' | 'objectifs' | 'arrivage' | 'stock' | 'depense' | 'depot' | 'retrait' | 'entree' | 'prise' | 'jour'>('');
+  const [sheet, setSheet] = useState<'' | 'appartement' | 'vente-voiture' | 'autre' | 'soldes' | 'conseil' | 'objectifs' | 'arrivage' | 'stock' | 'depense' | 'depot' | 'retrait' | 'entree' | 'prise' | 'jour' | 'prix'>('');
   const [f, setF] = useState({ amount: '', client: '', owner: '', label: '', compte: '', cash: '', q: '' });
   const [answer, setAnswer] = useState('');
   const [showAll, setShowAll] = useState(false);
@@ -249,6 +250,10 @@ export default function MonArgentScreen() {
                 <button key={n} disabled={busy} onClick={() => setQty(q => q + n)} className="dz-num" style={{ minHeight: 56, borderRadius: 16, border: '1px solid var(--dz-card-line)', background: 'var(--dz-track)', color: T.text, fontSize: 19, fontWeight: 600, fontFamily: T.display, cursor: 'pointer', letterSpacing: '-0.03em' }}>+{n}</button>
               ))}
             </div>
+            <button onClick={() => { setG(v => ({ ...v, pieces: String(qty || 1), amount: preview ? String(preview.amount) : '' })); setSheet('prix'); }}
+              style={{ width: '100%', marginTop: 8, minHeight: 46, borderRadius: 14, border: '1px dashed var(--dz-line-strong)', background: 'transparent', color: T.text, fontFamily: T.font, fontSize: 14, fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+              <Icon name="edit" size={16} />Modifier le prix (prix libre)
+            </button>
             <div ref={valRef} style={{ display: 'flex', gap: 8, marginTop: 10 }}>
               {qty > 0 && <Btn variant="ghost" onClick={() => setQty(0)} style={{ minHeight: 54 }}>Annuler</Btn>}
               <button disabled={busy || !qty} onClick={saveSnus} style={{ flex: 1, minHeight: 54, borderRadius: 16, border: 'none', background: qty ? T.ok : 'var(--dz-track)', color: qty ? '#fff' : T.faint, fontFamily: T.font, fontSize: 15.5, fontWeight: 600, cursor: qty ? 'pointer' : 'default', letterSpacing: '-0.015em', boxShadow: qty ? `0 14px 30px -14px ${T.ok}` : 'none' }}>
@@ -358,6 +363,21 @@ export default function MonArgentScreen() {
         </>}
       </>}
 
+      {sheet === 'prix' && (() => { const n = Number(g.pieces), t = Number(g.amount); const ok = n >= 1 && n <= 500 && t > 0; return (
+        <Sheet title="✏️ Prix libre" subtitle="Le montant que tu fais vraiment payer au client pour cette vente" onClose={() => setSheet('')}
+          footer={<Btn variant="primary" disabled={busy || !ok} onClick={() => void post('/api/mon-argent/add', { cat: 'snus', qty: n, total: t, ...(pid ? { pid } : {}) }, r => { setSheet(''); setQty(0); flash(`✅ ${r.message}`); })} style={{ width: '100%' }}>{ok ? `Valider ${n} pièce${n > 1 ? 's' : ''} · ${fm(t)}` : 'Valider'}</Btn>}>
+          {curModel && <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14, fontSize: 13, color: T.muted }}>Modèle : <ProdTag p={curModel} small /></div>}
+          <Field label="Nombre de pièces">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <button onClick={() => setGG('pieces', String(Math.max(1, n - 1)))} style={stepBtn}><Icon name="minus" size={18} /></button>
+              <input inputMode="numeric" value={g.pieces} onChange={e => setGG('pieces', e.target.value.replace(/\D/g, ''))} style={{ ...inputStyle, textAlign: 'center', fontSize: 20, fontWeight: 600 }} />
+              <button onClick={() => setGG('pieces', String(n + 1))} style={stepBtn}><Icon name="plus" size={18} /></button>
+            </div>
+          </Field>
+          <Field label="Prix total payé par le client (€)" hint={ok ? `soit ${(t / n).toFixed(2).replace('.', ',')} € la pièce` : undefined}>
+            <input autoFocus inputMode="decimal" value={g.amount} onChange={e => setGG('amount', e.target.value.replace(',', '.').replace(/[^\d.]/g, ''))} placeholder="ex. 25" style={{ ...inputStyle, fontSize: 20, fontWeight: 600 }} />
+          </Field>
+        </Sheet>); })()}
       {sheet === 'prise' && (
         <Sheet title="➖ J'ai pris sur l'argent du jour" subtitle="Ça baisse l'argent d'aujourd'hui et ton cash" onClose={() => setSheet('')}
           footer={<Btn variant="primary" disabled={busy || !(Number(g.amount) > 0)} onClick={() => void post('/api/mon-argent/prise', { amount: Number(g.amount), why: g.why }, r => { setSheet(''); setG(v => ({ ...v, amount: '', why: '' })); flash(`✅ ${r.message}`); })} style={{ width: '100%' }}>Valider</Btn>}>
