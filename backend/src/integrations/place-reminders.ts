@@ -15,7 +15,11 @@ interface PlaceRem { id: string; text: string; place: string; lat: number; lng: 
   /** 02/11 : « arrivé » = il faut d'abord l'avoir vu HORS de la zone (créé à la maison → ne sonne pas tout de suite) */
   armed?: boolean;
   /** pas avant (ISO) : « demain quand je rentre de la salle » */
-  from?: string }
+  from?: string;
+  /** 02/12 : « quand tu me vois au Colruyt, fais-moi une liste de courses » → à l'arrivée le CERVEAU fait ce travail (recherche + son dossier) */
+  task?: string;
+  /** 02/12 : enseigne (Colruyt, Lidl…) → toutes ses adresses autour de lui, pas seulement la plus proche au moment du rappel */
+  points?: Array<{ lat: number; lng: number; label: string }> }
 const KEY = 'placerem:list';
 
 async function list(): Promise<PlaceRem[]> {
@@ -23,7 +27,9 @@ async function list(): Promise<PlaceRem[]> {
 }
 async function save(l: PlaceRem[]): Promise<void> { await kvSet(KEY, JSON.stringify(l.slice(-60))); }
 
-async function locate(place: string): Promise<{ lat: number; lng: number; label: string } | null> {
+type Spot = { lat: number; lng: number; label: string; points?: Array<{ lat: number; lng: number; label: string }> };
+const normName = (x: string) => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ').trim();
+async function locate(place: string): Promise<Spot | null> {
   const p = place.trim().toLowerCase();
   if (/^(ici|l[àa]|o[uù] je suis)$/.test(p)) {
     const loc = await getLocation('kouider').catch(() => null);
@@ -39,7 +45,13 @@ async function locate(place: string): Promise<{ lat: number; lng: number; label:
     const j = await fetch(`https://maps.googleapis.com/maps/api/place/textsearch/json?query=${encodeURIComponent(place)}&language=fr&key=${key}${loc ? `&location=${loc.lat},${loc.lng}&radius=20000` : ''}`)
       .then(r => r.json()).catch(() => ({})) as { results?: Array<{ name: string; formatted_address?: string; geometry: { location: { lat: number; lng: number } } }> };
     const r = j.results?.[0];
-    if (r) return { ...r.geometry.location, label: `${r.name}${r.formatted_address ? `, ${r.formatted_address}` : ''}` };
+    if (r) {
+      // Même enseigne (nom du lieu = 1er mot de sa phrase, ex. « Colruyt ») → toutes les adresses trouvées sonnent
+      const brand = normName(place).replace(/^(le|la|les|au|aux|chez)\s+/, '').split(' ')[0] ?? '';
+      const same = brand.length >= 3 ? (j.results ?? []).filter(x => normName(x.name).includes(brand)).slice(0, 15) : [];
+      const points = same.length > 1 ? same.map(x => ({ ...x.geometry.location, label: `${x.name}${x.formatted_address ? `, ${x.formatted_address}` : ''}` })) : undefined;
+      return { ...r.geometry.location, label: points ? `${same[0]!.name} (${points.length} magasins autour de toi)` : `${r.name}${r.formatted_address ? `, ${r.formatted_address}` : ''}`, ...(points ? { points } : {}) };
+    }
   }
   const g = await geocode(place).catch(() => null);
   return g ? { ...g, label: place } : null;
@@ -57,7 +69,8 @@ async function checkOnce(pos: { lat: number; lng: number }): Promise<void> {
   let changed = false;
   for (const r of all) {
     if (r.done) continue;
-    const d = km(pos, r) * 1000;
+    const near = r.points?.length ? r.points.reduce((b, x) => km(pos, x) < km(pos, b) ? x : b, r.points[0]!) : r;
+    const d = km(pos, near) * 1000;
     if (r.armed === false) { if (d > r.radius + 150) { r.armed = true; changed = true; } continue; }
     if (d > r.radius) continue;
     if (r.from && Date.now() < Date.parse(r.from)) continue;
@@ -65,12 +78,26 @@ async function checkOnce(pos: { lat: number; lng: number }): Promise<void> {
     r.firedAt = new Date().toISOString();
     if (!r.repeat) r.done = true; else r.armed = false;   // répété : il doit ressortir avant de re-sonner
     changed = true;
-    const text = `📍 Tu es arrivé — ${r.place}\n🔔 ${r.text}`;
+    const where = r.points?.length ? (near as { label: string }).label : r.place;
+    const text = `📍 Tu es arrivé — ${where}\n🔔 ${r.text}${r.task ? '\n⏳ Je te prépare ça, ça arrive dans une minute.' : ''}`;
     await save(all);   // enregistré AVANT d'envoyer : jamais deux fois
     await queueTelegramMessage(text).catch(() => {});
-    emitProactive(`📍 ${r.place} : ${r.text.slice(0, 80)}`, 'alert', text);
+    emitProactive(`📍 ${where.split(',')[0]} : ${r.text.slice(0, 80)}`, 'alert', text);
+    if (r.task) void runTask(r.task, where);
   }
   if (changed) await save(all);
+}
+
+/** 02/12 : le travail demandé pour l'arrivée (liste de courses…) fait par le cerveau, avec son dossier + vraie recherche internet. */
+async function runTask(task: string, where: string): Promise<void> {
+  try {
+    const { processMessage } = await import('../conversation/orchestrator.js');
+    const { stripToolTrace } = await import('./supabase.js');
+    const msg = `[Rappel de lieu programmé par Kouider : il vient d'arriver à ${where}. Fais MAINTENANT ce qu'il t'avait demandé pour ce moment, avec tout ce que tu sais de lui (dossier, FORME, objectifs, produits, règles, famille) et la recherche internet si utile. Réponse prête à utiliser dans le magasin : liste claire par rayon, quantités, pas de question.]\n${task}`;
+    const out = await processMessage(msg, 'voice_kouider', true);
+    const t = stripToolTrace(out.text ?? '').trim();
+    if (t) await queueTelegramMessage(`🛒 ${t}`.slice(0, 3900));
+  } catch (e) { console.warn('[place-reminders] task', e instanceof Error ? e.message : e); }
 }
 
 export async function placeReminderTool(input: Record<string, unknown>): Promise<string> {
@@ -87,9 +114,10 @@ export async function placeReminderTool(input: Record<string, unknown>): Promise
     const fromRaw = String(input['from'] ?? '').trim();
     const from = /^\d{4}-\d{2}-\d{2}/.test(fromRaw) ? new Date(localTs(fromRaw.slice(0, 10), /\d{2}:\d{2}$/.test(fromRaw) ? fromRaw.slice(-5) : '00:00')).toISOString() : undefined;
     const r: PlaceRem = { id: Math.random().toString(36).slice(2, 8), text, place: p.label, lat: p.lat, lng: p.lng, radius, repeat: input['repeat'] === true, created: new Date().toISOString(),
-      ...(inside ? { armed: false } : {}), ...(from ? { from } : {}) };
+      ...(inside ? { armed: false } : {}), ...(from ? { from } : {}),
+      ...(String(input['task'] ?? '').trim() ? { task: String(input['task']).trim().slice(0, 1500) } : {}), ...(p.points ? { points: p.points } : {}) };
     await save([...all, r]);
-    return `✅ Rappel de lieu enregistré : en arrivant à ${p.label} (à ${radius} m), je te dis « ${text} »${r.repeat ? ' — à chaque passage' : ''}${from ? ` (pas avant ${fromRaw})` : ''}${inside ? ' — tu y es déjà : il sonnera la prochaine fois que tu y arrives' : ''}.\n(Il faut que ta position soit partagée : app ou position en direct Telegram.)`;
+    return `✅ Rappel de lieu enregistré : en arrivant à ${p.label} (à ${radius} m), je te dis « ${text} »${r.repeat ? ' — à chaque passage' : ''}${from ? ` (pas avant ${fromRaw})` : ''}${inside ? ' — tu y es déjà : il sonnera la prochaine fois que tu y arrives' : ''}${r.task ? ` — en arrivant, je te prépare : ${r.task.slice(0, 160)}` : ''}.\n(Il faut que ta position soit partagée : app ou position en direct Telegram.)`;
   }
   if (action === 'delete') {
     const q = String(input['id'] ?? input['text'] ?? '').toLowerCase();
@@ -98,5 +126,5 @@ export async function placeReminderTool(input: Record<string, unknown>): Promise
     return `🗑️ ${all.length - keep.length} rappel(s) de lieu supprimé(s).`;
   }
   const open = all.filter(r => !r.done);
-  return open.length ? `📍 Rappels de lieu actifs :\n${open.map(r => `• [${r.id}] ${r.place} → « ${r.text} »${r.repeat ? ' (à chaque fois)' : ''}`).join('\n')}` : 'Aucun rappel de lieu actif.';
+  return open.length ? `📍 Rappels de lieu actifs :\n${open.map(r => `• [${r.id}] ${r.place} → « ${r.text} »${r.repeat ? ' (à chaque fois)' : ''}${r.task ? ` + je prépare : ${r.task.slice(0, 100)}` : ''}`).join('\n')}` : 'Aucun rappel de lieu actif.';
 }

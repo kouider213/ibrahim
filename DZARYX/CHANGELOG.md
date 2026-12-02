@@ -1,3 +1,8 @@
+## 02/12/2026 (4) — Rappel de lieu qui FAIT un travail à l'arrivée + enseignes
+- place-reminders.ts : champ task → à son arrivée, le cerveau fait la demande (ex. liste de courses de la semaine) avec son dossier et la recherche internet, résultat sur Telegram (« 🛒 … ») après le « 📍 Tu es arrivé ».
+- Enseigne (Colruyt, Lidl…) : toutes les adresses Google Places de la même enseigne autour de lui (jusqu'à 15) sonnent, pas seulement la plus proche au moment de la demande.
+- tools.ts rappel_lieu : description + paramètre task.
+
 ## 02/12/2026 (3) — Vraies recherches sur toutes les questions + vitesse de sèche juste
 - world-facts.ts : knowledgeHint() → toute question ouverte ou de connaissance (sport, nutrition, culture, démarches…) reçoit une vraie recherche internet faite par le code, à côté de son dossier ; jamais pour les sujets privés (agence, argent, santé privée, famille, agenda) ; 25/jour max ; sources citées seulement si elles sont dans les résultats (fini les sources inventées).
 - Requêtes internet nettoyées des blocs [Notifications…]/[Contexte…] ajoutés par le code.
