@@ -3,6 +3,7 @@
   Cause : /api/call/realtime-gemini ne passait pas par noteKouiderActivity ; la relance ne revérifiait ni GPS ni CarPlay.
   Fix : /api/call/summary marque Kouider actif s'il a parlé ; morning-routine alreadyUp(from) = parlé / car:last-event / GPS hors maison, vérifié avant le 1er message ET avant chaque relance.
 - Liberté : « pas encore pris, j'espère tenir » → Dzaryx répondait « maximum de 3 demis autorisés ». Règle : s'il tient, on l'encourage, jamais « tu as le droit / il te reste » sauf s'il le demande (appel quick_liberte status + dossier cerveau).
+- CarPlay : vocal préparé aussi gardé dans app_kv (car:prep:audio, 2 h) → un redéploiement ne le perd plus (02/12 5h41 : 40 s d'attente après le push de 5h34).
 - Pubs : clampWords 18 → 24 car. et jamais de petit mot pendant en fin de ligne (« TRAVAIL LE ») ; pub de1f8f9f re-rendue.
 
 ## 01/12/2026 (nuit) — UN message du matin (Kouider : « oui »)

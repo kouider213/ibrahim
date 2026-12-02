@@ -4,13 +4,26 @@
  * dans 5 à 12 min (routine : départ maison, fin de séance, début et fin du travail ; ses vrais démarrages des semaines
  * passées), le texte ET la voix sont fabriqués d'avance, en UNE seule voix. Au démarrage, s'il est dans le même mode
  * (retour / famille / normal) et la même tranche d'heure (« un peu plus de 7 heures »), le son part tout de suite.
- * Sinon : chemin direct inchangé. Gardé en mémoire du serveur (un redéploiement le perd → chemin direct).
+ * Sinon : chemin direct inchangé. Gardé en mémoire ET dans app_kv (02/12 : un redéploiement à 5h34 avait perdu le vocal de 5h30
+ * → 40 s d'attente dans la voiture à 5h41) ; relu depuis app_kv si le serveur a redémarré.
  */
 import { kvJson, kvPut } from './ai-util.js';
 import { localNow } from './morning-routine.js';
 
 interface Prepared { forAt: number; madeAt: number; phrase: string; homeward: boolean; family: boolean; say: string; buf: Buffer }
 let PREP: Prepared | null = null;
+const PREP_K = 'car:prep:audio';
+async function savePrep(p: Prepared | null): Promise<void> {
+  await kvPut(PREP_K, p ? { ...p, buf: p.buf.toString('base64') } : null, 2 * 3600).catch(() => {});
+}
+/** Après un redéploiement, PREP (mémoire) est vide : on relit la copie gardée dans app_kv. */
+async function loadPrep(): Promise<Prepared | null> {
+  if (PREP) return PREP;
+  const k = await kvJson<(Omit<Prepared, 'buf'> & { buf: string }) | null>(PREP_K, null);
+  if (!k?.buf || !k.forAt) return null;
+  PREP = { ...k, buf: Buffer.from(k.buf, 'base64') };
+  return PREP;
+}
 const STARTS_K = 'car:starts', COUNT_K = (d: string) => `car:prep:count:${d}`;
 const MAX_PER_DAY = 6;          // la voix Gemini gratuite ≈ 10 par jour et par modèle : on n'en gâche pas
 const VALID_AFTER_MS = 30 * 60_000;
@@ -59,6 +72,7 @@ export async function jobCarPrep(): Promise<void> {
   const forAt = now + (target - cur) * 60_000;
   // 11/11 : pas de vocal préparé pour un départ où la voix restera muette (coupée / trajet ordinaire)
   if (!(await import('./car-voice-mode.js').then(m => m.shouldSpeak({}, forAt)).then(g => g.speak).catch(() => true))) return;
+  await loadPrep();
   if (PREP && Math.abs(PREP.forAt - forAt) < 20 * 60_000 && now - PREP.madeAt < 40 * 60_000) return;
   const n = await kvJson<number>(COUNT_K(ln.date), 0);
   if (n >= MAX_PER_DAY) return;
@@ -87,11 +101,12 @@ export async function jobCarPrep(): Promise<void> {
   if (!buf) return;
   PREP = { forAt, madeAt: Date.now(), phrase: cc.approxTimePhrase(at), homeward, family, say: full.replace(/\s*\[\[Q:[\d,]+\]\]/g, '').trim(), buf };
   void kvPut('car:prep:last', { forAt, madeAt: PREP.madeAt, homeward, family }).catch(() => {});
+  await savePrep(PREP);
 }
 
 /** Au démarrage : le vocal préparé s'il correspond encore (même mode, même tranche d'heure), sinon null. */
 export async function takePrepared(homeward: boolean, family: boolean): Promise<{ say: string; buf: Buffer } | null> {
-  const p = PREP;
+  const p = await loadPrep();
   if (!p) return null;
   const now = Date.now();
   const { approxTimePhrase } = await import('./car-coach.js');
@@ -100,8 +115,8 @@ export async function takePrepared(homeward: boolean, family: boolean): Promise<
   // un 2e démarrage < 30 min = « Re-bonjour » direct (court) : le préparé reste pour plus tard s'il est encore valable
   const last = await kvJson<number>('car:greet:last', 0);
   if (!why && now - last < 30 * 60_000) { console.log('[car-prep] non utilisé : re-bonjour'); return null; }
-  if (why) { console.log(`[car-prep] non utilisé : ${why}`); if (why === 'trop tard') PREP = null; return null; }
-  PREP = null;
+  if (why) { console.log(`[car-prep] non utilisé : ${why}`); if (why === 'trop tard') { PREP = null; void savePrep(null); } return null; }
+  PREP = null; void savePrep(null);
   await kvPut('car:greet:last', now);
   console.log(`[car-timing] vocal PRÉPARÉ utilisé (fait il y a ${Math.round((now - p.madeAt) / 60_000)} min)`);
   return { say: p.say, buf: p.buf };
