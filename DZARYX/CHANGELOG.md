@@ -1,3 +1,8 @@
+## 02/12/2026 (2) — « Pas que pour l'argent mais tout »
+- context-builder : le dossier Kouider (qui il est, famille, santé, sport, objectifs) est maintenant donné au cerveau même pour une question générale (avant : coupé) ; consigne « très bon professeur + personnalise avec ce que tu sais de lui ».
+- Question ouverte (hypothèse, conseil, calcul) : plus jamais remplacée par « ⚠️ Je n'ai pas accès aux données en temps réel » (c'est un raisonnement, pas une donnée inventée).
+- open-question : hypothèses sur FIK (« si je loue 10 voitures de plus… ») reçoivent les vrais chiffres FIK du serveur (CA, bénéfice, panier moyen).
+
 ## 02/12/2026 — Dzaryx plus « open » : les questions à réfléchir vont toujours au cerveau
 - Kouider (capture) : « Regarde en vendant 240 snus par semaine avec le prix que je paye c'est quoi mon bénéfice » → réponse figée « TES GAINS NOTÉS ». « On est trop bloqué, il doit pouvoir répondre à tout avec toutes les infos qu'il a sur moi, comme ChatGPT / Gemini. »
 - integrations/open-question.ts : isOpenQuestion() (hypothèse « si je / en vendant / avec le prix que », calcul, projection « X par semaine », conseil, pourquoi, compare, vaut le coup…) → orchestrator saute les raccourcis à réponse figée (argent, GPS de vie, prix voiture, réponse directe fr-commands) ; appel vocal : plus de raccourci argent non plus.

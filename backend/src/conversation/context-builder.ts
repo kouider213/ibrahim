@@ -575,8 +575,10 @@ ${financeReport.bookings.map((b: any) => `- ${b.client_name} | ${b.car_name} | $
     biz(remindersText),
     learnedRulesText,
     callsMemText ? `\n\n${callsMemText}` : '',
-    biz(dossierText ? `\n\n${dossierText}` : ''),
-    generalQ ? '\n\n[Question GÉNÉRALE : réponds comme un très bon professeur, exemples de la vie courante, sans parler de FIK ni de voitures.]' : '',
+    // 02/12 Kouider : « il doit pouvoir répondre à tout avec toutes les infos qu'il a sur moi, comme ChatGPT / Gemini » → le dossier
+    // (qui il est, famille, santé, sport, objectifs) est TOUJOURS donné, même pour une question générale ; seules les données FIK restent coupées.
+    dossierText ? `\n\n${dossierText}` : '',
+    generalQ ? '\n\n[Question GÉNÉRALE : réponds comme un très bon professeur (complet, clair, exemples de la vie courante), et personnalise avec ce que tu sais de Kouider quand ça l\'aide vraiment (sa vie, sa famille, son sport, ses projets) — sans exemples FIK ni voitures.]' : '',
   ].join('');
 
   // Filter old confirmation-only messages from non-recent history to prevent context contamination.

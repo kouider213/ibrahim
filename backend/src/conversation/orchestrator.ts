@@ -511,7 +511,8 @@ INTERDIT : lui dire de rentrer chez lui ou de quitter le travail, proposer d'app
     ]);
     if (week.acted) codeActions.push({ name: 'sport_coach', success: true, result: '✅ semaine prochaine replanifiée par le code' });
     // 15/11 : chiffres fournis par le code (statut Liberté, plan Algérie, dossier santé) = vérifiés → pas remplacés par « pas accès aux données »
-    worldChecked = /RÉSULTATS RECHERCHE INTERNET/.test(world) || !!lib || !!alg || !!health || /SES CHIFFRES RÉELS/.test(open);
+    // 02/12 : question ouverte (hypothèse, calcul, conseil) = un raisonnement, pas une donnée inventée → pas remplacé par « pas accès aux données »
+    worldChecked = /RÉSULTATS RECHERCHE INTERNET/.test(world) || !!lib || !!alg || !!health || !!open;
     const last = ctx.messages[ctx.messages.length - 1];
     const hint = [codeHint, open, week.hint, lib, alg, world, health, rich].filter(Boolean).join('\n\n');
     if (hint && last && last.role === 'user' && typeof last.content === 'string') last.content = `${last.content}\n\n[Consigne pour ta réponse, pas un message de Kouider :\n${hint}]`;
