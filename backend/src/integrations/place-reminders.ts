@@ -19,7 +19,23 @@ interface PlaceRem { id: string; text: string; place: string; lat: number; lng: 
   /** 02/12 : « quand tu me vois au Colruyt, fais-moi une liste de courses » → à l'arrivée le CERVEAU fait ce travail (recherche + son dossier) */
   task?: string;
   /** 02/12 : enseigne (Colruyt, Lidl…) → toutes ses adresses autour de lui, pas seulement la plus proche au moment du rappel */
-  points?: Array<{ lat: number; lng: number; label: string }> }
+  points?: Array<{ lat: number; lng: number; label: string }>;
+  /** 02/12 (« pas que les Colruyt autour de moi, même celui de Halle, et Action, Lidl, Auchan, Aldi… ») : enseignes reconnues
+   *  PARTOUT — quand il s'arrête, Google dit dans quel magasin il est. */
+  brands?: string[];
+  /** 'leave' = quand il PART du lieu (« quand je sors de la salle… ») */
+  on?: 'arrive' | 'leave';
+  /** leave : il a été vu dans la zone */
+  inside?: boolean }
+
+/** Enseignes connues : « Colruyt » dans sa phrase → reconnu dans TOUS les Colruyt, pas une adresse. */
+export const KNOWN_BRANDS = ['Colruyt', 'Lidl', 'Aldi', 'Action', 'Auchan', 'Carrefour', 'Delhaize', 'Intermarché', 'Okay', 'Spar', 'Albert Heijn', 'Jumbo', 'Leclerc', 'Kruidvat', 'Decathlon', 'IKEA', 'Brico', 'Hubo', 'Gamma', 'MediaMarkt', 'Fnac', 'Primark', 'Zeeman', 'Basic-Fit', 'McDonald', 'Burger King', 'Quick', 'TotalEnergies', 'Shell', 'Esso', 'Q8', 'Pharmacie', 'Bpost', 'Hema', 'Di', 'Ici Paris', 'JBC', 'C&A', 'H&M', 'Zara', 'Lunch Garden', 'Cora', 'Bio-Planet', 'Proxy Delhaize', 'Carrefour Express'];
+const SHOPS = ['Colruyt', 'Lidl', 'Aldi', 'Auchan', 'Carrefour', 'Delhaize', 'Intermarché', 'Okay', 'Spar', 'Albert Heijn', 'Jumbo', 'Leclerc', 'Cora', 'Bio-Planet'];
+export function brandsIn(txt: string): string[] {
+  const t = normName(txt);
+  if (/\b(supermarche|grande surface|magasin|courses)\b/.test(t) && !KNOWN_BRANDS.some(b => t.includes(normName(b)))) return SHOPS;
+  return KNOWN_BRANDS.filter(b => normName(b).length >= 3 ? t.includes(normName(b)) : new RegExp(`\\b${normName(b)}\\b`).test(t));
+}
 const KEY = 'placerem:list';
 
 async function list(): Promise<PlaceRem[]> {
@@ -27,8 +43,8 @@ async function list(): Promise<PlaceRem[]> {
 }
 async function save(l: PlaceRem[]): Promise<void> { await kvSet(KEY, JSON.stringify(l.slice(-60))); }
 
+const normName = (x: string) => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
 type Spot = { lat: number; lng: number; label: string; points?: Array<{ lat: number; lng: number; label: string }> };
-const normName = (x: string) => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ').trim();
 async function locate(place: string): Promise<Spot | null> {
   const p = place.trim().toLowerCase();
   if (/^(ici|l[àa]|o[uù] je suis)$/.test(p)) {
@@ -64,22 +80,64 @@ export function checkPlaceReminders(pos: { lat: number; lng: number }): Promise<
   chain = chain.then(() => checkOnce(pos)).catch(() => {});
   return chain;
 }
+/** Magasin où il est arrêté (Google Places autour de lui), seulement quand il est IMMOBILE (pas en passant en voiture). */
+let lastPos: { lat: number; lng: number; at: number } | null = null;
+let stopChecked: { lat: number; lng: number; shops: Array<{ name: string; lat: number; lng: number; addr: string }> } | null = null;
+async function shopsWhereStopped(pos: { lat: number; lng: number }): Promise<Array<{ name: string; lat: number; lng: number; addr: string }>> {
+  const now = Date.now();
+  const prev = lastPos;
+  if (!prev || km(prev, pos) * 1000 > 60) { lastPos = { ...pos, at: now }; return stopChecked && km(stopChecked, pos) * 1000 < 150 ? stopChecked.shops : []; }
+  if (now - prev.at < 90_000) return stopChecked && km(stopChecked, pos) * 1000 < 150 ? stopChecked.shops : [];   // pas encore arrêté
+  if (stopChecked && km(stopChecked, pos) * 1000 < 150) return stopChecked.shops;      // déjà regardé pour cet arrêt
+  const key = process.env['GOOGLE_MAPS_API_KEY'];
+  if (!key) return [];
+  const j = await fetch(`https://maps.googleapis.com/maps/api/place/nearbysearch/json?location=${pos.lat},${pos.lng}&radius=150&language=fr&key=${key}`, { signal: AbortSignal.timeout(8000) })
+    .then(r => r.json()).catch(() => ({})) as { results?: Array<{ name: string; vicinity?: string; types?: string[]; geometry: { location: { lat: number; lng: number } } }> };
+  const shops = (j.results ?? []).filter(x => !(x.types ?? []).some(t => /route|locality|political/.test(t))).map(x => ({ name: x.name, addr: x.vicinity ?? '', ...x.geometry.location }));
+  stopChecked = { ...pos, shops };
+  return shops;
+}
+
 async function checkOnce(pos: { lat: number; lng: number }): Promise<void> {
   const all = await list();
   let changed = false;
+  const needShops = all.some(r => !r.done && r.brands?.length && (!r.from || Date.now() >= Date.parse(r.from)));
+  const shops = needShops ? await shopsWhereStopped(pos).catch(() => []) : [];
   for (const r of all) {
     if (r.done) continue;
+    if (r.brands?.length) {
+      const hit = shops.find(x => km(pos, x) * 1000 <= 160 && r.brands!.some(b => normName(x.name).startsWith(normName(b)) || normName(x.name).includes(` ${normName(b)}`) || normName(x.name) === normName(b)));
+      if (!hit) { if (r.armed === false && !shops.length) { r.armed = true; changed = true; } continue; }
+      if (r.armed === false) continue;
+      if (r.from && Date.now() < Date.parse(r.from)) continue;
+      if (r.firedAt && Date.now() - Date.parse(r.firedAt) < 6 * 3600_000) continue;
+      r.firedAt = new Date().toISOString();
+      if (!r.repeat) r.done = true; else r.armed = false;
+      changed = true;
+      const where = `${hit.name}${hit.addr ? `, ${hit.addr}` : ''}`;
+      await save(all);
+      await queueTelegramMessage(`📍 Tu es au ${where}\n🔔 ${r.text}${r.task ? '\n⏳ Je te prépare ça, ça arrive dans une minute.' : ''}`).catch(() => {});
+      emitProactive(`📍 ${hit.name} : ${r.text.slice(0, 80)}`, 'alert', `${where} — ${r.text}`);
+      if (r.task) void runTask(r.task, where);
+      continue;
+    }
     const near = r.points?.length ? r.points.reduce((b, x) => km(pos, x) < km(pos, b) ? x : b, r.points[0]!) : r;
     const d = km(pos, near) * 1000;
-    if (r.armed === false) { if (d > r.radius + 150) { r.armed = true; changed = true; } continue; }
-    if (d > r.radius) continue;
+    if (r.on === 'leave') {
+      if (d <= r.radius) { if (!r.inside) { r.inside = true; changed = true; } continue; }
+      if (!r.inside || d < r.radius + 150) continue;
+      r.inside = false;
+    } else {
+      if (r.armed === false) { if (d > r.radius + 150) { r.armed = true; changed = true; } continue; }
+      if (d > r.radius) continue;
+    }
     if (r.from && Date.now() < Date.parse(r.from)) continue;
     if (r.firedAt && Date.now() - Date.parse(r.firedAt) < 6 * 3600_000) continue;
     r.firedAt = new Date().toISOString();
     if (!r.repeat) r.done = true; else r.armed = false;   // répété : il doit ressortir avant de re-sonner
     changed = true;
     const where = r.points?.length ? (near as { label: string }).label : r.place;
-    const text = `📍 Tu es arrivé — ${where}\n🔔 ${r.text}${r.task ? '\n⏳ Je te prépare ça, ça arrive dans une minute.' : ''}`;
+    const text = `📍 ${r.on === 'leave' ? 'Tu pars de' : 'Tu es arrivé —'} ${where}\n🔔 ${r.text}${r.task ? '\n⏳ Je te prépare ça, ça arrive dans une minute.' : ''}`;
     await save(all);   // enregistré AVANT d'envoyer : jamais deux fois
     await queueTelegramMessage(text).catch(() => {});
     emitProactive(`📍 ${where.split(',')[0]} : ${r.text.slice(0, 80)}`, 'alert', text);
@@ -106,6 +164,16 @@ export async function placeReminderTool(input: Record<string, unknown>): Promise
   if (action === 'add') {
     const text = String(input['text'] ?? '').trim(), place = String(input['place'] ?? '').trim();
     if (!text || !place) return '❌ Il me faut le rappel (text) ET le lieu (place).';
+    const fromRaw0 = String(input['from'] ?? '').trim();
+    const from0 = /^\d{4}-\d{2}-\d{2}/.test(fromRaw0) ? new Date(localTs(fromRaw0.slice(0, 10), /\d{2}:\d{2}$/.test(fromRaw0) ? fromRaw0.slice(-5) : '00:00')).toISOString() : undefined;
+    const task0 = String(input['task'] ?? '').trim();
+    const brands = Array.isArray(input['brands']) && (input['brands'] as unknown[]).length ? (input['brands'] as unknown[]).map(String).filter(Boolean).slice(0, 20) : brandsIn(place);
+    if (brands.length && input['exact_address'] !== true) {
+      const r: PlaceRem = { id: Math.random().toString(36).slice(2, 8), text, place: brands.join(', '), lat: 0, lng: 0, radius: 160, repeat: input['repeat'] === true, created: new Date().toISOString(), brands,
+        ...(from0 ? { from: from0 } : {}), ...(task0 ? { task: task0.slice(0, 1500) } : {}) };
+      await save([...all, r]);
+      return `✅ Rappel enregistré : dans N'IMPORTE QUEL ${brands.join(' / ')} (Belgique, France, Algérie, partout — reconnu quand tu t'y arrêtes), je te dis « ${text} »${r.repeat ? ' — à chaque fois' : ''}${from0 ? ` (pas avant ${fromRaw0})` : ''}${task0 ? ` — et je te prépare : ${task0.slice(0, 160)}` : ''}.\n(Il faut que ta position soit partagée : app ou position en direct Telegram.)`;
+    }
     const p = await locate(place);
     if (!p) return `❌ Je ne trouve pas « ${place} » sur la carte. Donne une adresse, ou dis « ici » quand tu y es.`;
     const radius = Math.min(Math.max(Number(input['radius_m']) || 200, 80), 2000);
@@ -114,7 +182,8 @@ export async function placeReminderTool(input: Record<string, unknown>): Promise
     const fromRaw = String(input['from'] ?? '').trim();
     const from = /^\d{4}-\d{2}-\d{2}/.test(fromRaw) ? new Date(localTs(fromRaw.slice(0, 10), /\d{2}:\d{2}$/.test(fromRaw) ? fromRaw.slice(-5) : '00:00')).toISOString() : undefined;
     const r: PlaceRem = { id: Math.random().toString(36).slice(2, 8), text, place: p.label, lat: p.lat, lng: p.lng, radius, repeat: input['repeat'] === true, created: new Date().toISOString(),
-      ...(inside ? { armed: false } : {}), ...(from ? { from } : {}),
+      ...(inside && input['on'] !== 'leave' ? { armed: false } : {}), ...(inside && input['on'] === 'leave' ? { inside: true } : {}), ...(from ? { from } : {}),
+      ...(input['on'] === 'leave' ? { on: 'leave' as const } : {}),
       ...(String(input['task'] ?? '').trim() ? { task: String(input['task']).trim().slice(0, 1500) } : {}), ...(p.points ? { points: p.points } : {}) };
     await save([...all, r]);
     return `✅ Rappel de lieu enregistré : en arrivant à ${p.label} (à ${radius} m), je te dis « ${text} »${r.repeat ? ' — à chaque passage' : ''}${from ? ` (pas avant ${fromRaw})` : ''}${inside ? ' — tu y es déjà : il sonnera la prochaine fois que tu y arrives' : ''}${r.task ? ` — en arrivant, je te prépare : ${r.task.slice(0, 160)}` : ''}.\n(Il faut que ta position soit partagée : app ou position en direct Telegram.)`;

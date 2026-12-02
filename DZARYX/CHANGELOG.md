@@ -1,3 +1,8 @@
+## 02/12/2026 (5) — Enseignes reconnues partout + « quand je pars de… »
+- place-reminders.ts : brands → quand il s'arrête (≥ 90 s au même endroit), Google Places dit dans quel magasin il est → n'importe quel Colruyt / Lidl / Aldi / Action / Auchan… près ou loin (testé : Colruyt Halle, Action Halle, Aldi Halle, Lidl Anderlecht). « supermarché / courses » = tous les supermarchés. 1 appel Google par arrêt seulement.
+- on='leave' : rappel/travail quand il QUITTE un lieu.
+- tools.ts rappel_lieu : task = n'importe quel travail (courses, comparer les prix, questions pour un RDV, séance, recette, idées cadeau…).
+
 ## 02/12/2026 (4) — Rappel de lieu qui FAIT un travail à l'arrivée + enseignes
 - place-reminders.ts : champ task → à son arrivée, le cerveau fait la demande (ex. liste de courses de la semaine) avec son dossier et la recherche internet, résultat sur Telegram (« 🛒 … ») après le « 📍 Tu es arrivé ».
 - Enseigne (Colruyt, Lidl…) : toutes les adresses Google Places de la même enseigne autour de lui (jusqu'à 15) sonnent, pas seulement la plus proche au moment de la demande.
