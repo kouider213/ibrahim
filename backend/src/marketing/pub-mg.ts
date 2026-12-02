@@ -314,17 +314,12 @@ export async function pubMgDone(b: { id?: string; ok?: boolean; url?: string; ur
   const { bestPostSlots, loadLearnedSlots, offerPubChoice } = await import('./tiktok-pub.js');
   await loadLearnedSlots().catch(() => {});
   const slots = bestPostSlots(); const prime = await (await import('./tiktok-pub.js')).planSlot('', job.id).catch(() => slots.find(s => s.prime) ?? slots[0]);   // 30/11 : 1 pub par jour
-  // Il veut les pubs SANS musique dans Telegram (il ajoute la sienne) ; la version avec musique est celle publiée s'il n'en renvoie pas.
-  await queueTelegramMessage(`🎬 Ta pub « ${job.title} » est prête (${Math.round(b.seconds ?? 0)} s, voix naturelle). Voici la version SANS musique.`,
-    undefined, 'kouider', { url: b.url_nm ?? b.url, name: `pub-${job.id}-sans-musique.mp4` }, true);
+  // 02/12 Kouider : « il m'a renvoyé 2x la même pub » + « le texte est trop long » → UN seul message : la vidéo (sans musique) + les boutons.
+  // Plus de vidéo en double dans le chat Dzaryx, plus de pavés (musique, pack TikTok, conseils) : la légende de l'équipe est gardée en silence.
   const sc = (meta['script'] as Script | undefined)?.scenes ?? [];
   const pack = await teamPack(`Pub animée de Dzaryx « ${job.title} ». Voix off : ${sc.map(x => x.say).join(' ').slice(0, 1500)}`);
   if (pack) { job.caption = `${pack.caption}\n\n${pack.hashtags.join(' ')}`.trim(); await saveJob(job); }
-  await queueTelegramMessage([
-    `🎵 Tu veux mettre TA musique ? Appuie sur « 🎵 J'ajoute ma musique et je te la renvoie », ajoute-la (CapCut, TikTok…) puis renvoie-moi la vidéo ici : elle remplace celle-ci et je la publie moi-même au meilleur moment.`,
-    `Sinon je publie la version avec une musique douce de notre bibliothèque : ${b.url}`,
-  ].join('\n'), undefined, 'kouider', undefined, true).catch(() => {});
-  await queueTelegramMessage(pack ? packText(pack, slots) : `✍️ Légende prévue :\n${job.caption ?? ''}`, undefined, 'kouider', undefined, true).catch(() => {});
+  void slots; void packText;
   await offerPubChoice(job, prime, b.url_nm ?? b.url).catch(e => console.warn('[pub-mg] choix :', e instanceof Error ? e.message : e));
 }
 

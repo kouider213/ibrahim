@@ -1,3 +1,8 @@
+## 02/12/2026 — Pub prête = UN seul message (vidéo + boutons)
+- Kouider : « il m'a renvoyé 2x la même pub » + « le texte qu'il écrit est trop long ». pubMgDone envoyait la vidéo dans le chat Dzaryx PUIS la même vidéo avec les boutons (bot notifs) + 3 pavés (musique, pack TikTok, conseils). Maintenant : un seul message (vidéo sans musique + boutons) ; la légende de l'équipe est gardée en silence.
+- Pubs du jour : « Récupération voiture aéroport Oran » (eda3d2c2) programmée lundi 7 20h30 ; « Réservation depuis le canapé » (156cdde0) annulée = même pub que « Location Oran Aéroport Sans Caution ».
+- pubmg/seq/form : le formulaire tapait « Yacine Benali » (faux client) → « Client FIK » (police DM Sans du site, 176 images ; originaux dans /root/backups/pubmg-form-orig).
+
 ## 02/12/2026 — TikTok : semaine test (une pub chaque jour) → Dzaryx trouve le jour mort
 - Kouider : « on partage quand même 1 jeudi pour être sûr que c'est un jour mort ; après Dzaryx saura quel jour marche le moins et on ne repartage plus ce jour-là ».
 - Album « Ma pub » (3 vidéos) vérifié : sam 5, dim 6, lun 7. La pub de lundi 7 (d06583e0) est déplacée sur jeudi 3 à 20h30.
