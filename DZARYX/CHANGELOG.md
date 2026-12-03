@@ -1,3 +1,7 @@
+## 2026-12-03 — Réponse WhatsApp à un vocal : reste en vocal après les changements
+- whatsapp-web.ts : choix « vocal » mémorisé par discussion (kv wa:voice:want:<chat>, 12 h). Il tient après chaque « change… » (réécriture du cerveau, outil send, captureWaRewrite) : la nouvelle version est refaite en vocal et envoyée sur Telegram pour écoute, et son « oui » envoie CE vocal. « écrit » efface le choix. L'outil send_voice prépare aussi le vocal tout de suite et met la réponse en attente.
+- Bug du 03/12 9h31 : deux changements demandés sur une réponse à un client en vocal, puis « oui » → parti en TEXTE.
+
 ## 2026-12-03 — Devis et bon de réservation niveau pro
 - quote.ts : devis PDF refait dans la charte du bon de réservation (logo, bandeau or, tableau, total en encadré, « valable jusqu'au »), flèches/emojis retirés des lignes (Helvetica ne les affiche pas).
 - reservation-voucher.ts : plus de 2 pages blanches en trop (pied de page sous la marge), période « du … au … » au lieu d'une flèche cassée, badge « CONFIRMÉ » sans ✓ cassé, WhatsApp de l'en-tête lu depuis l'admin du site.
