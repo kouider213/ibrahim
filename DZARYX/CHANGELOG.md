@@ -1,3 +1,8 @@
+## 2026-12-03 nuit — FORME « Remplacer » (app v368)
+- Remplacer un exercice (séance en grand → Modifier, et pendant la séance) : s'ouvre sur « Similaires » = mêmes muscles principaux, même matériel d'abord ; cardio → seulement du cardio (machines d'abord) ; jamais de jambes sauf si l'exercice remplacé en est un.
+- Toucher un exercice ouvre sa fiche (photo, muscles, comment faire) avec « Remplacer par cet exercice » en bas : on valide depuis la fiche.
+- Passe icônes : aussi dans les fiches / feuilles (portails hors de #root) ; onglets Séance collés sous l'en-tête.
+
 ## 2026-12-03 soir — FORME « pro » (app v367)
 - Design : plus aucun emoji couleur dans FORME (passe DOM forme/emojiPass.ts → icônes au trait, même pour les textes du serveur), graisses de police allégées (800/900 → 680/740), bandeau notifications compact et seulement sur Séance.
 - Séance : 3 vues (Aujourd'hui / Corps / Stats) au lieu d'un écran de 14 000 px ; historique 5 + « Voir tout ».

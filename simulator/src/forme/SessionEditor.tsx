@@ -180,6 +180,7 @@ export function SessionEditor({ day, onClose, onSaved }: { day: AgendaDay | null
 
       <ExerciseSheet session={ex} onClose={() => setEx(null)} z={72} />
       <LibraryPicker open={!!picker} z={74} multi={picker?.mode === 'add'} title={picker?.mode === 'replace' ? `Remplacer ${items[picker.i]?.name ?? ''}` : 'Ajouter des exercices'}
+        likeName={picker?.mode === 'replace' ? items[picker.i]?.name ?? null : null}
         onClose={() => setPicker(null)}
         onPick={l => {
           const mk = (x: (typeof l)[number], base?: EditEx): EditEx => ({ name: x.fr || x.name, sets: base?.sets ?? 3, reps: base?.reps ?? '10-12', rest: base?.rest ?? 90, demo: x.img });
