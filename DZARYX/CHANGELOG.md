@@ -1,3 +1,8 @@
+## 2026-12-03 (3) — Après le dîner : sa whey en doses, plus de 2e repas proposé
+- Bug 19h30 : « 🍲 Ce soir » proposait 2 dîners complets (≈ 750 kcal) alors qu'il venait de manger et qu'il ne manquait que 22 g de protéines.
+- forme-food.ts : job dîner → s'il a déjà mangé ce soir (repas « soir » ou < 2 h 30 après 16h30) eveningTopUp() = nombre de doses de SA whey calculé (≤ 2, dans la marge kcal), rien si protéines atteintes. Réponse après un repas du soir : pas de « prochain repas », la whey en doses.
+- Sa whey XXL Nutrition Whey Isolate était enregistrée « complément » 0 kcal / 0 g (unité « 450g ») → le bouton Repas ajoutait 0 g. Corrigé (30 g = 110 kcal, 26,5 g P, étiquette officielle) ; setMyProduct : whey = toujours aliment, refus si 0 g de protéines, unité « 450g » → g.
+
 ## 2026-12-03 (2) — FORME et Chat plus pros (vus en captures)
 - Chat : les consignes internes ajoutées à ses messages (« [Il est réveillé… ne parle pas de jour de congé] ») ne s'affichent plus dans l'historique (cleanUserText) ; en-tête « Ton assistant » au lieu de « PDG ».
 - FORME › Sèche : bilan avec noms d'exercices en FRANÇAIS (dictionnaire de la bibliothèque + noms anglais courants du journal) → plus de « Wide Grip Lat Pulldown », et doublons fusionnés (Lateral raise / Élévation latérale).
