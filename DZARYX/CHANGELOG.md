@@ -1,3 +1,9 @@
+## 2026-12-03 (4) — Widget CarPlay : vrai « Prochain », nom du client, texte lisible
+- « Prochain » = le plus proche entre une location FIK et un vrai RDV de l'agenda (sans routines ni privé), étiquette PROCHAIN · AGENDA / FIK.
+- Plus de « Flotte au calme · rien de prévu » : « Rien d'urgent · la soirée est à vous » (soir/repos) ou « je surveille FIK pour vous ».
+- Client qui attend : le prénom quand on l'a (« Yacine attend votre réponse »), jamais de numéro.
+- Format moyen : voile sombre à gauche derrière le texte (la photo claire gênait la lecture). Toujours aucun chiffre (règle 03/11).
+
 ## 2026-12-03 (3) — Après le dîner : sa whey en doses, plus de 2e repas proposé
 - Bug 19h30 : « 🍲 Ce soir » proposait 2 dîners complets (≈ 750 kcal) alors qu'il venait de manger et qu'il ne manquait que 22 g de protéines.
 - forme-food.ts : job dîner → s'il a déjà mangé ce soir (repas « soir » ou < 2 h 30 après 16h30) eveningTopUp() = nombre de doses de SA whey calculé (≤ 2, dans la marge kcal), rien si protéines atteintes. Réponse après un repas du soir : pas de « prochain repas », la whey en doses.

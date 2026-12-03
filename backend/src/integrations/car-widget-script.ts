@@ -220,7 +220,7 @@ if (small) {
   t(info, 52, 650, W - 100, 42, FF("bold", 30), infoColor);
   extra.slice(0, 3).forEach((e, i) => t(e, 52, 696 + i * 36, W - 100, 34, FF("semibold", 26), SOFT));
   bar(52, 806, 120);
-  t("PROCHAIN · FIK", 52, 828, 500, 32, FF("heavy", 24), GOLD);
+  t(data.nextLabel || "PROCHAIN · FIK", 52, 828, 500, 32, FF("heavy", 24), GOLD);
   t(data.nextTitle, 52, 860, W - 100, 56, FF("bold", 46), WHITE);
   t(data.nextWhen, 52, 916, W - 100, 44, FF("semibold", 34), GOLD);
   c.setFillColor(new Color("#ffffff", 0.12)); c.fillRect(R(52, 990, W - 104, 2));
@@ -228,6 +228,9 @@ if (small) {
   t(scanLine, 52, 1180, W - 104, 34, FF("semibold", 22), new Color(ACC, 0.95));
   scan(H - 12);
 } else {
+  // 03/12 lisibilité : voile sombre de gauche à droite derrière le texte (la photo restait trop claire sous les lignes)
+  const nv = 32;
+  for (let i = 0; i < nv; i++) { c.setFillColor(new Color("#000000", 0.62 * (1 - i / nv))); c.fillRect(R(i * W * 0.7 / nv, 0, W * 0.7 / nv + 1, H)); }
   sky(W - 250, 270, 190);
   hud(46, 40, 76);
   t("DZARYX", 150, 46, 420, 46, FF("heavy", 40), WHITE);
@@ -237,7 +240,7 @@ if (small) {
   t(info, 48, 258, 760, 34, FF("bold", 26), infoColor);
   t(line2, 48, 291, 760, 32, FF("semibold", 23), SOFT);
   bar(48, 330, 110);
-  t("PROCHAIN · FIK", 48, 346, 400, 30, FF("heavy", 22), GOLD);
+  t(data.nextLabel || "PROCHAIN · FIK", 48, 346, 400, 30, FF("heavy", 22), GOLD);
   t(data.nextTitle, 48, 374, 640, 52, FF("bold", 40), WHITE);
   t(data.nextWhen, 48, 424, 640, 40, FF("semibold", 30), GOLD);
   t(jarvis, 48, 474, 760, 72, FF("italic", 27), SOFT);
