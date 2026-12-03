@@ -538,7 +538,7 @@ ${financeReport.bookings.map((b: any) => `- ${b.client_name} | ${b.car_name} | $
   const biz = (x: string) => (generalQ ? '' : x);
   // 29/11 équipe FIK : ce que Karim (associé) a fait + ses messages pour Kouider
   let teamText = '';
-  if (actor.ownerKey === 'kouider' && !generalQ && !/bench|replay|crash/i.test(sessionId)) {
+  if (false && actor.ownerKey === 'kouider' && !generalQ && !/bench|replay|crash/i.test(sessionId)) {   // 03/12 : plus d'équipe (Kouider seul)
     const tf = await import('../integrations/team-fik.js');
     teamText = await tf.teamContextFor('kouider').catch(() => '');
     if (teamText) void tf.markTeamMsgsRead('kouider').catch(() => {});

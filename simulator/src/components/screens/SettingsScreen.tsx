@@ -28,7 +28,7 @@ const RULES = [
 
 const ACTORS = [
   { id: 'kouider' as const, label: 'KOUIDER', role: 'Gérant principal', col: '#2f5bff', icon: 'K' },
-  { id: 'houari'  as const, label: 'HOUARI',  role: 'Associé',          col: '#7a3cff', icon: 'H' },
+  { id: 'houari'  as const, label: 'HOUARI',  role: 'Propriétaire',     col: '#7a3cff', icon: 'H' },
 ];
 
 export default function SettingsScreen() {
@@ -161,7 +161,7 @@ export default function SettingsScreen() {
           <div style={{ width: 58, height: 58, borderRadius: 20, background: T.grad, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontFamily: T.display, fontSize: 24, fontWeight: 700, letterSpacing: '-0.04em', flexShrink: 0, boxShadow: '0 10px 30px -10px rgba(139,92,246,0.7)' }}>{actor === 'houari' ? 'H' : actor === 'karim' ? assoc.name.slice(0, 2) : 'K'}</div>
           <div style={{ flex: 1, minWidth: 0, position: 'relative' }}>
             <div style={{ fontFamily: T.display, fontSize: 20, fontWeight: 650, letterSpacing: '-0.03em' }}>{actor === 'houari' ? 'Houari' : actor === 'karim' ? assoc.name : 'Kouider'}</div>
-            <div style={{ fontSize: 13, color: T.muted, marginTop: 2 }}>{actor === 'kouider' ? 'Gérant' : 'Associé'} · FIK Conciergerie</div>
+            <div style={{ fontSize: 13, color: T.muted, marginTop: 2 }}>{actor === 'kouider' ? 'Gérant' : 'Partenaire'} · FIK Conciergerie</div>
             <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
               <Pill ok={apiOk} label={health ? (apiOk ? 'Dzaryx en ligne' : 'Serveur injoignable') : 'Vérification…'} />
               {version && <span style={{ fontFamily: T.mono, fontSize: 11, color: T.muted, padding: '3px 8px', borderRadius: 8, background: 'var(--dz-track)' }}>{version}</span>}
@@ -172,11 +172,9 @@ export default function SettingsScreen() {
 
         {actor !== 'karim' && <NotifPrefs />}
 
-        <Group title="Aide">
-          <Item icon="bulb" hue="#8b5cf6" title={actor === 'karim' ? 'Revoir la visite guidée' : `Visite guidée (celle de ${assoc.name})`} sub="Chaque bouton de l'app expliqué, étape par étape" onClick={() => window.dispatchEvent(new Event('dz:tour'))} />
-        </Group>
+        {/* 03/12 : visite guidée de l'associé retirée (Kouider seul) */}
 
-        {actor === 'kouider' && <AssociateAccess />}
+        {/* 03/12 : plus d'associé (Kouider travaille seul) — <AssociateAccess /> retiré */}
 
         <Group title="Compte & sécurité">
           <SecurityPanel open={openSec === 'sec'} onToggle={() => toggleSec('sec')} devOpen={openSec === 'dev'} onDevToggle={() => toggleSec('dev')} />

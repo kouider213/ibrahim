@@ -86,10 +86,11 @@ export const getSimActor = () => _actor;
 
 // 30/11 : associé FIK activable + renommable (Réglages › Associé). Nom et état lus sur /api/auth/me.
 type AssocInfo = { name: string; login: string; active: boolean; since: string | null };
-let _assoc: AssocInfo = (() => { try { return JSON.parse(localStorage.getItem('dz:assoc') ?? '') as AssocInfo; } catch { return { name: 'Karim', login: 'karim', active: false, since: null }; } })();
+let _assoc: AssocInfo = (() => { try { return { ...(JSON.parse(localStorage.getItem('dz:assoc') ?? '') as AssocInfo), active: false }; } catch { return { name: 'Karim', login: 'karim', active: false, since: null }; } })();
 export const getAssoc = (): AssocInfo => _assoc;
 export const getAssocName = (): string => _assoc.name || 'l’associé';
 export function setAssoc(a: AssocInfo): void {
+  a = { ...a, active: false };   // 03/12 : Kouider travaille seul, jamais d'associé actif
   _assoc = a;
   try { localStorage.setItem('dz:assoc', JSON.stringify(a)); window.dispatchEvent(new CustomEvent('dz:assoc')); } catch { /* SSR */ }
 }

@@ -98,6 +98,7 @@ export async function updateAssocConfig(u: AssocUpdate): Promise<{ cfg: AssocCon
   }
   if (typeof u.lien === 'string') next.lien = u.lien.trim().slice(0, 40);
 
+  if (u.active === true && (await import('./associate.js')).SOLO) throw new Error('Mode solo : plus d\'associé (03/12).');
   if (u.active === true && !cur.active) {
     const since = u.since && /^\d{4}-\d{2}-\d{2}$/.test(u.since) ? u.since : today;
     next.active = true;

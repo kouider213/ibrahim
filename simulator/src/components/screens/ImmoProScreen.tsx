@@ -42,7 +42,7 @@ const HOWTO = [
   '➕ Appuie sur + pour publier un bien (location ou vente) directement sur le site.',
   '🖼️ Ajoute plusieurs photos — la 1ʳᵉ est la photo principale.',
   '📍 Tape l\'adresse → choisis la suggestion exacte → une carte s\'affiche sur l\'annonce.',
-  '✅ « Loué / Vendu » note le bénéfice (prix client − prix proprio) dans ton argent, partagé 50/50 avec ton associé (s’il est actif) si tu le choisis. ✏️ Modifier change tout, 💬 Partager l\'envoie sur WhatsApp.',
+  '✅ « Loué / Vendu » note le bénéfice (prix client − prix proprio) dans ton argent (100 % pour toi). ✏️ Modifier change tout, 💬 Partager l\'envoie sur WhatsApp.',
 ];
 
 interface AddForm {

@@ -695,8 +695,13 @@ export async function formeOverview(uid: Uid = 'kouider') {
   const day = days[today] ?? emptyDay();
   // Journée très active (montre) : la cible de base compte déjà une activité normale (~400 kcal) → on rend la moitié
   // du surplus, plafonné à +300 kcal, en glucides (énergie pour la séance)
-  const t0 = formeTargets(p);
-  const bonusKcal = Math.min(300, Math.max(0, Math.round(((day.activeKcal ?? 0) - 400) * 0.5 / 10) * 10));
+  const t00 = formeTargets(p);
+  // 03/12 audit : le tableau de bord montrait 2 770 kcal (calcul « prise de masse » du profil) alors que le compteur Repas
+  // visait 2 040 (sèche, déficit 500). UNE seule vérité : l'objectif du compteur (dépense réelle − déficit, ou + surplus).
+  const fb = await import('./forme-food.js').then(m => m.foodBudget(uid, today)).catch(() => null);
+  const t0 = fb ? { ...t00, kcal: fb.target, f: Math.round(fb.target * 0.27 / 9), c: Math.max(60, Math.round((fb.target - t00.p * 4 - Math.round(fb.target * 0.27 / 9) * 9) / 4)) } : t00;
+  // la dépense réelle (montre) est déjà dans l'objectif du compteur → pas de bonus en plus
+  const bonusKcal = fb ? 0 : Math.min(300, Math.max(0, Math.round(((day.activeKcal ?? 0) - 400) * 0.5 / 10) * 10));
   const t = bonusKcal ? { ...t0, kcal: t0.kcal + bonusKcal, c: t0.c + Math.round(bonusKcal / 4), bonusKcal, activeKcal: day.activeKcal } : t0;
   const weights = Object.entries(days).filter(([, d]) => d.weight).map(([date, d]) => ({ date, kg: d.weight! })).sort((a, b) => a.date.localeCompare(b.date));
   const measures = Object.entries(days).filter(([, d]) => d.measures && Object.keys(d.measures).length).map(([date, d]) => ({ date, ...d.measures })).sort((a, b) => a.date.localeCompare(b.date));

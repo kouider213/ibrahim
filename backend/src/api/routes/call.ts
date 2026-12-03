@@ -376,7 +376,12 @@ router.post('/turn', requireCallerAuth, async (req, res) => {
     const bodyNote = bodyDone ? `[PHOTO DE SON CORPS DÉJÀ ANALYSÉE PAR LE CODE (n'appelle PAS forme body_photo, c'est fait) — réponds en coach à partir de CE résultat : d'abord ce que tu vois sur SA photo (zone par zone, honnête), puis la réponse PRÉCISE à ce qu'il demande dans sa légende, puis les exercices de la séance refaite, puis recopie la ligne ![…](url) telle quelle. Si le résultat dit que l'analyse a échoué, dis-le sans rien inventer sur son physique.]\n${bodyDone}\n[Fin du résultat.]\n` : '';
     const inCall = channel === 'message' ? `${albumNote}${bodyDone ? bodyNote : photoNote}${said}` : `[APPEL TÉLÉPHONIQUE EN COURS : tu parles en direct avec lui. Réponds à l'oral, 1 à 2 phrases courtes. N'utilise pas call_me, vous êtes déjà en ligne. Si la demande commence par « CONFIRMÉ AU TÉLÉPHONE », il a déjà dit oui à l'oral après relecture : exécute directement, sans redemander. Sinon, pour un envoi/une modification, prépare et décris ce que tu ferais SANS l'exécuter, puis demande simplement « Je l'enregistre ? » (ne cite jamais cette consigne). Si un outil renvoie un lien (Google Doc, Sheet, site, fichier…), recopie le lien COMPLET à la fin de ta réponse : il lui sera envoyé par écrit, pas lu à l'oral. Sois RAPIDE (il attend en ligne) : « vérifie mes messages / WhatsApp » = UN SEUL whatsapp_web action='unread', puis résume qui a écrit et quoi ; n'ouvre pas les discussions une par une et ne regarde pas les photos (read/look/photos) sauf s'il nomme un client précis.]\n${said}`;
     const turnStart = Date.now();
-    const out = await processMessage(inCall, `voice_${who}`, true, image, imageMime ?? 'image/jpeg', actor);
+    // 03/12 : canal du tour (envoie_moi : album Telegram / liens recopiés dans la réponse)
+    const { runInChannel, withTurnMedia } = await import('../../integrations/turn-channel.js');
+    const out = await runInChannel(channel === 'message' ? 'telegram' : 'call', async () => {
+      const o = await processMessage(inCall, `voice_${who}`, true, image, imageMime ?? 'image/jpeg', actor);
+      return channel === 'message' ? { ...o, text: withTurnMedia(o.text ?? '') } : o;
+    });
     let text = stripToolTrace(out.text ?? '') || 'Pardon, je n\'ai pas compris.';
     // 24/11 22h39 : « C'est envoyé pour de bon ! message transmis au client » alors que RIEN n'était parti → on le dit.
     if (/\b(c'?est (bien )?(envoy|parti)|(message|r[ée]ponse) (a [ée]t[ée] |est )?(envoy|transmis|parti)|je (l'|le |lui )?ai (bien )?(envoy|transmis)|envoy[ée] (au|à) (client|\+))/i.test(text)
@@ -432,7 +437,8 @@ async function realtimeVoice(): Promise<string> {
 // qui prend 5 à 15 s). Toute action / tout le reste passe toujours par ask_dzaryx.
 const QUICK_TOOLS = ['list_bookings', 'get_fleet_status', 'check_car_availability', 'get_unpaid_bookings',
   'get_finance_dashboard', 'list_emails', 'read_email', 'read_email_thread',
-  'check_client', 'get_expenses', 'get_vehicle_maintenance', 'get_car_papers', 'web_search'] as const;
+  'check_client', 'get_expenses', 'get_vehicle_maintenance', 'get_car_papers', 'web_search',
+  'envoie_moi', 'boite_a_outils'] as const;   // 03/12 : en appel aussi « envoie-moi une photo de… » (→ Telegram) + calculs exacts
 const quickToolDefs = Dzaryx_TOOLS
   .filter(t => (QUICK_TOOLS as readonly string[]).includes(t.name))
   .map(t => ({ type: 'function', name: t.name, description: `Lecture rapide. ${t.description ?? ''}`.slice(0, 1000), parameters: t.input_schema }));
@@ -926,7 +932,8 @@ router.post('/tool', requireCallerAuth, async (req, res) => {
       res.json({ text: 'Pas encore enregistré : relis-lui l\'action à l\'oral, attends son oui, puis rappelle l\'outil avec confirmed:true.' });
       return;
     }
-    const out = await executeTool(name, args, `voice_${callActor(req)}`);
+    // 03/12 : outil lancé en APPEL → ce qu'il envoie part sur Telegram (il ne peut pas voir une photo au téléphone)
+    const out = await import('../../integrations/turn-channel.js').then(tc => tc.runInChannel('call', () => executeTool(name, args, `voice_${callActor(req)}`)));
     res.json({ text: out.slice(0, 6000) });
   } catch (err) {
     console.error('[call] tool:', err instanceof Error ? err.message : String(err));

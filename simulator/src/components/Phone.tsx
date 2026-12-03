@@ -977,7 +977,7 @@ const TOOL_INFO: Partial<Record<Page, { name: string; hint: string; cat: string 
   opportunities: { name: 'Opportunités',   hint: 'Veille business', cat: 'Pilotage' },
   forecast:      { name: 'Prévisions',     hint: 'Saisons et pics', cat: 'Pilotage' },
   pricing:       { name: 'Prix conseillés', hint: 'Selon la demande', cat: 'Pilotage' },
-  partners:      { name: 'Partenaires',    hint: 'Proprios, fournisseurs, partage', cat: 'Pilotage' },
+  partners:      { name: 'Partenaires',    hint: 'Proprios, fournisseurs', cat: 'Pilotage' },
   argent:        { name: 'Mon argent',     hint: 'Snus, appart, ventes, soldes', cat: 'Perso & PC' },
   stocksnus:     { name: 'Stock snus',     hint: 'Mon stock par modèle, commandes, ruptures', cat: 'Perso & PC' },
   analyse:       { name: 'Mon analyse',    hint: 'Objectifs + 20 options « si tu fais ça »', cat: 'Perso & PC' },

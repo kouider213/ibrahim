@@ -30,7 +30,9 @@ export interface AssocConfig { active: boolean; name: string; login: string; lie
 export const DEFAULT_ASSOC: AssocConfig = { active: false, name: 'Karim', login: 'karim', lien: 'son frère', since: null, periods: [] };
 let cfg: AssocConfig = { ...DEFAULT_ASSOC };
 export const assocCfg = (): AssocConfig => cfg;
-export function _setAssocCfg(c: AssocConfig): void { cfg = c; }
+// 03/12 Kouider : « je vais continuer à travailler seul » → plus d'associé : jamais actif (pas de connexion, pas de 50/50, pas d'équipe).
+export const SOLO = true;
+export function _setAssocCfg(c: AssocConfig): void { cfg = SOLO ? { ...c, active: false } : c; }
 export const assocName = (): string => cfg.name || 'l\'associé';
 export const assocActive = (): boolean => cfg.active;
 export const algToday = (): string => new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Algiers' });
