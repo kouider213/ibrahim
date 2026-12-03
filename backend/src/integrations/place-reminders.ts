@@ -93,7 +93,7 @@ export function checkPlaceReminders(pos: { lat: number; lng: number }): Promise<
 }
 /** Magasin où il est arrêté (Google Places autour de lui), seulement quand il est IMMOBILE (pas en passant en voiture).
  *  02/12 revue : GPS dans un magasin = ±100 m → seuils larges ; arrêts déjà regardés gardés (maison, travail : 0 appel Google en plus). */
-type Shop = { name: string; lat: number; lng: number; addr: string };
+type Shop = { name: string; lat: number; lng: number; addr: string; open?: boolean };
 let lastPos: { lat: number; lng: number; at: number } | null = null;
 const stops: Array<{ lat: number; lng: number; at: number; shops: Shop[]; deep: boolean }> = [];
 const knownStop = (pos: { lat: number; lng: number }) => stops.find(x => km(x, pos) * 1000 < 150 && Date.now() - x.at < 7 * 86_400_000);
@@ -101,11 +101,28 @@ async function nearbyShops(pos: { lat: number; lng: number }, extra: string): Pr
   const key = process.env['GOOGLE_MAPS_API_KEY'];
   if (!key) return [];
   const j = await fetch(`https://maps.googleapis.com/maps/api/place/nearbysearch/json?location=${pos.lat},${pos.lng}&language=fr&key=${key}&${extra}`, { signal: AbortSignal.timeout(8000) })
-    .then(r => r.json()).catch(() => ({})) as { results?: Array<{ name: string; vicinity?: string; types?: string[]; geometry: { location: { lat: number; lng: number } } }> };
-  return (j.results ?? []).filter(x => !(x.types ?? []).some(t => /route|locality|political/.test(t))).map(x => ({ name: x.name, addr: x.vicinity ?? '', ...x.geometry.location }));
+    .then(r => r.json()).catch(() => ({})) as { results?: Array<{ name: string; vicinity?: string; types?: string[]; opening_hours?: { open_now?: boolean }; geometry: { location: { lat: number; lng: number } } }> };
+  return (j.results ?? []).filter(x => !(x.types ?? []).some(t => /route|locality|political/.test(t))).map(x => ({ name: x.name, addr: x.vicinity ?? '', open: x.opening_hours?.open_now, ...x.geometry.location }));
+}
+/** 03/12 : « Tu es chez Lidl » à 00:02 alors qu'il dormait — maison à 260 m d'un Lidl, GPS ±100 m.
+ *  Jamais d'enseigne : la nuit (21:30-07:00, magasins fermés), près de la maison / du travail (< 170 m), ou magasin fermé selon Google. */
+const homeWork: { at: number; pts: Array<{ lat: number; lng: number }> } = { at: 0, pts: [] };
+async function nearHomeOrWork(pos: { lat: number; lng: number }): Promise<boolean> {
+  if (Date.now() - homeWork.at > 6 * 3600_000) {
+    const a = (await getRoutineConfig()).addresses;
+    const pts = (await Promise.all([a.home, a.work].filter(Boolean).map(x => geocode(x).catch(() => null)))).filter((x): x is { lat: number; lng: number } => !!x);
+    if (pts.length) { homeWork.pts = pts; homeWork.at = Date.now(); }
+  }
+  return homeWork.pts.some(x => km(x, pos) * 1000 < 170);
+}
+function shopHours(): boolean {
+  const hm = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Brussels', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
+  const [h, m] = hm.split(':').map(Number); const t = (h ?? 0) * 60 + (m ?? 0);
+  return t >= 7 * 60 && t < 21 * 60 + 30;
 }
 export async function shopsWhereStopped(pos: { lat: number; lng: number }, brands: string[]): Promise<Shop[]> {
   const now = Date.now();
+  if (!shopHours() || await nearHomeOrWork(pos)) { lastPos = { ...pos, at: now }; return []; }
   const prev = lastPos;
   if (!prev || km(prev, pos) * 1000 > 120) { lastPos = { ...pos, at: now }; return []; }
   if (now - prev.at < 90_000) return [];   // pas encore arrêté (feu rouge, bouchon)
@@ -130,7 +147,7 @@ async function checkOnce(pos: { lat: number; lng: number }): Promise<void> {
   for (const r of all) {
     if (r.done) continue;
     if (r.brands?.length) {
-      const hit = shops.filter(x => km(pos, x) * 1000 <= 220 && matchBrand(x.name, r.brands!)).sort((a, b) => km(pos, a) - km(pos, b))[0];
+      const hit = shops.filter(x => x.open !== false && km(pos, x) * 1000 <= 220 && matchBrand(x.name, r.brands!)).sort((a, b) => km(pos, a) - km(pos, b))[0];
       if (!hit) { if (r.armed === false && !shops.length) { r.armed = true; changed = true; } continue; }
       if (r.armed === false) continue;
       if (r.from && Date.now() < Date.parse(r.from)) continue;
