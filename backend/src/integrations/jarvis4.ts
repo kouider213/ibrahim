@@ -380,9 +380,10 @@ export async function carWidgetData(): Promise<Record<string, unknown>> {
   ]);
   // 04/11 : quand partir / trafic / retard prédit / client qui attend — en mots (car-widget-plus.ts)
   const plus = await import('./car-widget-plus.js');
-  const [roadI, waiting] = await Promise.all([
+  const [roadI, waiting, agendaNext] = await Promise.all([
     plus.carRoad(here, freshPos, homeward).catch(() => ({ go: '', road: '', late: '' })),
     plus.clientWaiting().catch(() => ''),
+    plus.nextAgenda().catch(() => null),
   ]);
   const prayers = prayerData?.timings ?? null;
   const hijri = prayerData?.date?.hijri;
@@ -450,7 +451,13 @@ export async function carWidgetData(): Promise<Record<string, unknown>> {
     at: hhmm, phase, sunPos, moonPos, mode, modeLabel, greeting, fx,
     alert: meteo ? (t! <= 3 ? '❄️ Risque de verglas' : meteo.rain ? '🌧️ Pluie, prudence' : meteo.wind >= 50 ? '💨 Vent fort' : '') : '',
     weatherE: phase === 'nuit' && meteo && meteo.code <= 1 ? '🌙' : phase === 'nuit' && meteo && meteo.code <= 3 ? '☁️' : meteo?.e ?? '', weather: [feel, (meteo?.label ?? '').toLowerCase()].filter(Boolean).join(' · '),
-    nextTitle: m ? `${m.k} ${carName(m.car)}` : 'Flotte au calme', nextWhen: m ? whenWords(m.at) : 'rien de prévu',
+    // 03/12 : « Flotte au calme · rien de prévu » alors qu'il avait « Pub TikTok » ce soir → le plus proche entre location et agenda
+    ...(() => {
+      const useAgenda = agendaNext && (!m || agendaNext.at < (m.at.length < 16 ? `${m.at}T09:00` : m.at));
+      if (useAgenda) return { nextLabel: 'PROCHAIN · AGENDA', nextTitle: agendaNext!.title, nextWhen: whenWords(agendaNext!.at) };
+      if (m) return { nextLabel: 'PROCHAIN · FIK', nextTitle: `${m.k} ${carName(m.car)}`, nextWhen: whenWords(m.at) };
+      return { nextLabel: 'PROCHAIN', nextTitle: 'Rien d\'urgent', nextWhen: mode === 'retour' || mode === 'repos' || mode === 'nuit' ? 'la soirée est à vous' : 'je surveille FIK pour vous' };
+    })(),
     prayer, jarvis,
     go: roadI.go, road: roadI.road, late: roadI.late, waiting,
   };

@@ -118,6 +118,18 @@ export async function carRoad(here: LatLng, fresh: boolean, homeward: boolean): 
 }
 
 /** 3 : un client attend une réponse WhatsApp (sans nom, sans texte). */
+/** 03/12 : prochain VRAI rendez-vous de l'agenda (reste d'aujourd'hui + demain), sans routines ni privé — pour « Prochain » du widget. */
+export async function nextAgenda(): Promise<{ title: string; at: string } | null> {
+  const { date } = localNow();
+  const tomorrow = new Date(Date.parse(`${date}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  const { listAgendaRange } = await import('./google-calendar.js');
+  const evs = await listAgendaRange(new Date().toISOString(), `${tomorrow}T23:00:00+01:00`, 15).catch(() => null);
+  const e = (evs ?? []).find(x => x.transparency !== 'transparent' && x.start?.dateTime && !ROUTINE.test(x.summary ?? '') && !PRIVATE.test(x.summary ?? '') && !/^(libre|au lit|dodo|sommeil|r[ée]veil|salle|sport)\b/i.test((x.summary ?? '').replace(/^[^\p{L}]+/u, '')));
+  if (!e) return null;
+  const at = new Date(e.start!.dateTime!).toLocaleString('sv-SE', { timeZone: 'Europe/Brussels' }).replace(' ', 'T').slice(0, 16);
+  return { title: (e.summary ?? '').replace(/^[^\p{L}\d]+/u, '').split(' — ')[0]!.trim().slice(0, 40), at };
+}
+
 export async function clientWaiting(): Promise<string> {
   const h = localNow().hhmm;
   if (h < '07:00' || h >= '22:00') return '';
@@ -126,7 +138,12 @@ export async function clientWaiting(): Promise<string> {
   for (const m of log) last.set(m.chat, m);
   const now = Date.now();
   const n = [...last.values()].filter(m => m.dir === 'in' && now - m.at > 15 * 60_000 && now - m.at < 24 * 3600_000).length;
-  return n === 0 ? '' : n === 1 ? 'Un client attend votre réponse' : 'Des clients attendent votre réponse';
+  if (n === 0) return '';
+  // 03/12 : le nom quand on l'a (« Yacine attend votre réponse »), jamais de numéro (widget sans chiffres)
+  const waiting = [...last.entries()].filter(([, m]) => m.dir === 'in' && now - m.at > 15 * 60_000 && now - m.at < 24 * 3600_000);
+  const named = waiting.map(([chat]) => chat.replace(/[+\d\s()-]{6,}/g, '').replace(/[^\p{L}' -]/gu, '').trim().split(/\s+/)[0] ?? '').filter(x => x.length >= 2);
+  if (n === 1) return named[0] ? `${named[0]} attend votre réponse` : 'Un client attend votre réponse';
+  return named.length ? `${named.slice(0, 2).join(' et ')}${n > 2 ? ' et d\'autres' : ''} attendent votre réponse` : 'Des clients attendent votre réponse';
 }
 
 /** 6 : CarPlay coupé — discours d'arrivée (à la maison) ou phrase courte (ailleurs). */
