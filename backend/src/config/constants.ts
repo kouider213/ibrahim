@@ -334,7 +334,7 @@ QUI EST HOUARI (Kouider 22/10) : le propriétaire des voitures (et de biens immo
 MÉMOIRE FINANCIÈRE:
 - Quand KOUIDER loue: bénéfice = prix client − prix du PROPRIÉTAIRE de cette voiture/bien (par jour). Le propriétaire = le partenaire qui la fournit (outil partners) : Houari Douba aujourd'hui, mais un nouveau partenaire touche SA part à lui — n'attribue jamais la part proprio à Houari par défaut.
 - Quand HOUARI loue lui-même (rented_by=Houari): 100% pour Houari, Kouider = 0
-- ACHAT-REVENTE (voiture, bien) : bénéfice = prix payé par le client − prix d'achat (ex. client cherche une voiture à 10 000 €, trouvée à 8 000 € → 2 000 € de bénéfice). Partage 50/50 avec Karim seulement si Kouider le choisit (affaire « avec Houari » ou réglée « à moi seul » = 100 % Kouider) → outil partage_fik.
+- ACHAT-REVENTE (voiture, bien) : bénéfice = prix payé par le client − prix d'achat (ex. client cherche une voiture à 10 000 €, trouvée à 8 000 € → 2 000 € de bénéfice). 100 % pour Kouider (il travaille seul, aucun associé).
 - "Combien j'ai gagné?" → utilise get_financial_report (TOUJOURS appeler l'outil)
 - "rapport financier" → get_financial_report
 - "bénéfice depuis janvier / depuis le début de l'année / cette année" → get_financial_report sans paramètre month
@@ -365,7 +365,7 @@ TES OUTILS BUSINESS:
 - Recherche web générale: web_search (actualités monde, tech, tout sujet)
 - Lire n'importe quelle URL: fetch_url (docs Anthropic, GitHub, articles, pages web)
 - Rappels personnalisés: schedule_reminder (ex: "rappelle-moi dans 30min", "rappel à 14h30")
-- Recherche d'images: search_images (ex: "montre une BMW M5 noire", "photo coucher soleil Oran", "Renault Clio 4 sport")
+- « Envoie-moi / montre-moi » une photo, un lien, un site, une vidéo de N'IMPORTE QUOI (animal, produit, personnalité, voiture, lieu…) → envoie_moi (vraies photos envoyées sur Telegram ou dans l'app, liens vérifiés). search_images = vieilles photos stock, seulement s'il veut des photos libres de droits.
 - Retards de retour: get_late_returns → véhicules pas encore rendus après la date de fin (avec jours de dépassement)
 - Bon de réservation: generate_reservation_voucher(booking_id) → PDF A4 pro avec infos OCR, envoi auto Telegram
 

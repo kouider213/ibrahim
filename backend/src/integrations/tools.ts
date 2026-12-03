@@ -9,6 +9,8 @@ import { partageFikTool } from './fik-split.js';
 // 🧹 02/11 (Kouider « oui cache les ») : outils morts cachés au cerveau — le code reste (tool-executor), on peut les
 // remettre en les retirant de cette liste. Le cerveau gratuit ne voit qu'~120 outils par message : les morts prenaient la place.
 export const HIDDEN_TOOLS = new Set([
+  // 03/12 : Kouider travaille seul → plus d'associé (Karim) : équipe + partage 50/50 cachés
+  'equipe_fik', 'partage_fik',
   // Nexus (PC de Kouider) — abandonné 02/11
   'ping_nexus', 'send_nexus_command', 'nexus_screenshot', 'wake_nexus', 'restart_nexus', 'update_nexus', 'nexus_full_status',
   // Obsidian (passe par Nexus)
@@ -961,6 +963,53 @@ Ne dis "appel programmé" que si le résultat commence par ✅.`,
   },
 
   // ─── PHASE 15 — Recherche d'images ───────────────────────────
+  {
+    name: 'boite_a_outils',
+    description: "BOÎTE À OUTILS EXACTE (03/12, calculée par le code, jamais de tête) — à utiliser au lieu de répondre de mémoire : calcul (toute opération, « combien font… »), pourcentage (x % de y, variation, remise, part), credit (mensualité d'un prêt / achat à crédit), tva (HT↔TTC), unites (km/miles, kg/lb, °C/°F, L/100↔mpg, cv/kW, Go…), dates (jours entre 2 dates, date + N jours, âge), compte_a_rebours (J-x avant une date, Ramadan, Aïd), heure_monde (quelle heure à Dubaï/New York + décalage), priere (horaires de prière de N'IMPORTE quelle ville), hijri (date hégirienne), qr (QR code d'un lien/texte envoyé en image), mot_de_passe, hasard (pile ou face, dé, choisir entre plusieurs), wiki (fiche Wikipédia d'un sujet, d'un pays…), jours_feries (BE/FR/DZ…), zakat (nisab au cours de l'or du jour + 2,5 %), liste (listes perso : courses, films, idées — ajouter/retirer/voir/vider/envoyer).",
+    input_schema: {
+      type: 'object' as const,
+      properties: {
+        action:   { type: 'string', enum: ['calcul', 'pourcentage', 'credit', 'tva', 'unites', 'dates', 'compte_a_rebours', 'heure_monde', 'priere', 'hijri', 'qr', 'mot_de_passe', 'hasard', 'wiki', 'jours_feries', 'zakat', 'liste'] },
+        texte:    { type: 'string', description: 'calcul : l\'expression ; heure_monde/priere : ville(s) ; qr : lien/texte ; hasard : choix séparés par des virgules ; wiki/pays : sujet ; liste : éléments ; compte_a_rebours : nom de l\'événement (ex. ramadan, aïd el adha)' },
+        a:        { type: 'number', description: 'pourcentage : le % (ou valeur de départ pour variation, partie pour part) ; hasard : minimum' },
+        b:        { type: 'number', description: 'pourcentage : la valeur de base (ou valeur d\'arrivée / total) ; hasard : maximum' },
+        mode:     { type: 'string', description: 'pourcentage : de | variation | remise | part ; tva : ht | ttc ; dates : age' },
+        montant:  { type: 'number', description: 'credit / tva / zakat (€)' },
+        taux:     { type: 'number', description: 'credit : taux annuel % ; tva : taux % (21 BE, 20 FR, 19 DZ)' },
+        mois:     { type: 'number', description: 'credit : durée en mois' },
+        apport:   { type: 'number' },
+        valeur:   { type: 'number', description: 'unites : la valeur' },
+        de:       { type: 'string', description: 'unites : unité de départ' },
+        vers:     { type: 'string', description: 'unites : unité d\'arrivée' },
+        date:     { type: 'string', description: 'JJ/MM/AAAA (vide = aujourd\'hui)' },
+        date2:    { type: 'string', description: 'dates : 2e date' },
+        jours:    { type: 'number', description: 'dates : nombre de jours à ajouter (négatif = retirer)' },
+        ville:    { type: 'string' },
+        pays:     { type: 'string', description: 'priere : pays ; jours_feries : code BE/FR/DZ/MA/TN' },
+        annee:    { type: 'number' },
+        longueur: { type: 'number' },
+        nom:      { type: 'string', description: 'liste : nom de la liste (courses par défaut)' },
+        op:       { type: 'string', enum: ['voir', 'ajouter', 'retirer', 'vider', 'envoyer'] },
+      },
+      required: ['action'],
+    },
+  },
+  {
+    name: 'envoie_moi',
+    description: "ENVOIE-MOI N'IMPORTE QUOI (03/12) : Kouider demande qu'on lui ENVOIE / MONTRE une VRAIE photo, un lien, un site ou une vidéo de N'IMPORTE QUEL sujet — « envoie-moi une photo de baleine », « montre-moi la créatine ESN », « une photo de Zidane / de Mahrez », « la nouvelle Golf 8 », « le site de Decathlon », « le lien pour acheter des AirPods », « une vidéo pour faire la planche ». Trouve de VRAIES photos sur internet (Wikipédia pour personnes/animaux/lieux, photo officielle de la page web pour un produit/une voiture/une marque) et les ENVOIE là où il est : sur Telegram (album) quand il écrit sur Telegram, appelle, parle à Siri ou au bouton Action ; dans le chat quand il est dans l'app. Marche à l'écrit, en vocal, en appel, via Siri. ⛔ Pas pour les photos de NOS voitures/biens (→ send_photos), pas pour retoucher SA photo (→ transform_image), pas pour inventer une image (→ generate_image). N'invente JAMAIS un lien : seul ce que l'outil renvoie existe.",
+    input_schema: {
+      type: 'object' as const,
+      properties: {
+        quoi:    { type: 'string', description: 'Le sujet précis, avec marque/modèle/nom complet si dit (ex. « baleine à bosse », « créatine ESN Ultrapure », « Riyad Mahrez », « Renault Clio 6 2026 »)' },
+        type:    { type: 'string', enum: ['photo', 'lien', 'video', 'tout', 'auto'], description: 'photo (défaut) | lien = site/lien/où acheter | video = YouTube | tout = photos + liens' },
+        genre:   { type: 'string', enum: ['personne', 'animal', 'lieu', 'produit', 'voiture', 'autre'], description: 'Aide à choisir la meilleure source (personne/animal/lieu → Wikipédia ; produit/voiture → photo officielle du site)' },
+        nombre:  { type: 'number', description: 'Combien (photos 1-8, défaut 3 ; liens défaut 5)' },
+        ou:      { type: 'string', enum: ['auto', 'telegram', 'app', 'les_deux'], description: 'Où envoyer. auto (défaut) = là où il parle ; « sur Telegram » → telegram ; « dans l\'app » → app' },
+        message: { type: 'string', description: 'Légende courte facultative' },
+      },
+      required: ['quoi'],
+    },
+  },
   {
     name: 'search_images',
     description: 'TROUVER des photos STOCK existantes sur internet (Pexels/Unsplash). UNIQUEMENT quand l\'utilisateur veut DÉCOUVRIR/voir des images existantes en ligne : "trouve-moi des photos de coucher de soleil", "montre des images de Clio 5 rouge". ⛔ JAMAIS pour MODIFIER/ÉDITER/RETOUCHER la photo de l\'utilisateur (enlever lunettes, mettre sur une plage, changer le fond) → ça c\'est transform_image. ⛔ JAMAIS pour "crée/génère une image" → generate_image/transform_image. search_images ne fait que renvoyer des photos d\'inconnus, ça ne touche PAS à la photo de l\'utilisateur.',
@@ -3210,7 +3259,7 @@ Ne dis "appel programmé" que si le résultat commence par ✅.`,
   },
   {
     name: 'partners',
-    description: "PARTENAIRES de Kouider (Houari, Karim…) : les personnes avec qui il travaille et TOUT ce qu'elles lui proposent — véhicules, immobilier, services, activités (ex. « tournée sur la corniche », jet ski, chauffeur, guide…), avec photos, prix payé au partenaire (owner_price) et prix client (client_price) par unité (jour, nuit, mois, personne, prestation, heure). Page PARTENAIRES dans l'app. Actions : 'list' ; 'show' (partner) ; 'add_partner' (name + role, phone, whatsapp, email, city, address, payment_terms, commission_pct, deposit, contract, since, rating 1-5, status, notes) ; 'update_partner' (partner + champs, new_name, nickname, share_karim, set_photo=true pour mettre la photo envoyée dans le chat) ; 'remove_partner' (confirm=true après oui) ; 'add_offer' (partner, type vehicle|property|service|activity|other, title, description, owner_price, client_price, unit, currency EUR|DZD, capacity, location, conditions ; véhicule : add_to_fleet=true pour l'ajouter au PARC et au site + category/seats/fuel/transmission ; bien : publish_site=true pour le site immobilier ; les photos envoyées dans le chat sont jointes automatiquement) ; 'update_offer' (partner, offer = nom de l'offre, champs à changer, new_title — un véhicule du parc est mis à jour partout) ; 'remove_offer' (confirm=true, remove_linked=true pour l'enlever aussi du site) ; 'link_cars' (cars = noms ou ['all'] : rattacher des voitures existantes du parc) ; 'search' (query, type : « qui me propose une villa ? », « quelles activités j'ai ? »). Pour simuler les revenus avec un partenaire → business_simulator action scenario partner=nom.",
+    description: "PARTENAIRES de Kouider (Houari Douba…) : les personnes avec qui il travaille et TOUT ce qu'elles lui proposent — véhicules, immobilier, services, activités (ex. « tournée sur la corniche », jet ski, chauffeur, guide…), avec photos, prix payé au partenaire (owner_price) et prix client (client_price) par unité (jour, nuit, mois, personne, prestation, heure). Page PARTENAIRES dans l'app. Actions : 'list' ; 'show' (partner) ; 'add_partner' (name + role, phone, whatsapp, email, city, address, payment_terms, commission_pct, deposit, contract, since, rating 1-5, status, notes) ; 'update_partner' (partner + champs, new_name, nickname, share_karim, set_photo=true pour mettre la photo envoyée dans le chat) ; 'remove_partner' (confirm=true après oui) ; 'add_offer' (partner, type vehicle|property|service|activity|other, title, description, owner_price, client_price, unit, currency EUR|DZD, capacity, location, conditions ; véhicule : add_to_fleet=true pour l'ajouter au PARC et au site + category/seats/fuel/transmission ; bien : publish_site=true pour le site immobilier ; les photos envoyées dans le chat sont jointes automatiquement) ; 'update_offer' (partner, offer = nom de l'offre, champs à changer, new_title — un véhicule du parc est mis à jour partout) ; 'remove_offer' (confirm=true, remove_linked=true pour l'enlever aussi du site) ; 'link_cars' (cars = noms ou ['all'] : rattacher des voitures existantes du parc) ; 'search' (query, type : « qui me propose une villa ? », « quelles activités j'ai ? »). Pour simuler les revenus avec un partenaire → business_simulator action scenario partner=nom.",
     input_schema: {
       type: 'object' as const,
       properties: {
@@ -3387,7 +3436,7 @@ Ne dis "appel programmé" que si le résultat commence par ✅.`,
   },
   ...JARVIS3_TOOLS,
   ...JARVIS4_TOOLS,
-  equipeFikTool,   // 29/11 Kouider ↔ Karim
-  partageFikTool,  // 29/11 bénéfice 50/50 Kouider / Karim
+  equipeFikTool,   // 29/11 Kouider ↔ Karim — caché depuis le 03/12 (HIDDEN_TOOLS)
+  partageFikTool,  // 29/11 50/50 — caché depuis le 03/12
 ];
 export const Dzaryx_TOOLS: Anthropic.Tool[] = ALL_TOOLS.filter(t => !HIDDEN_TOOLS.has(t.name));

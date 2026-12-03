@@ -1,4 +1,5 @@
-﻿import { buildContext }                          from './context-builder.js';
+import { withTurnMedia } from '../integrations/turn-channel.js';
+import { buildContext }                          from './context-builder.js';
 import { preprocessMessage, setPendingAction }    from './engine-v2.js';
 import { autoExtractMemory }                      from './auto-memory.js';
 import { noteOwnerTurn }                          from './self-learning.js';
@@ -72,6 +73,13 @@ function detectSourceChannel(sessionId: string): 'telegram' | 'mobile_voice' | '
 
 export function initOrchestrator(io: Namespace): void {
   _io = io;
+  // 03/12 : photos / liens d'envoie_moi garantis dans la réponse du chat de l'app (si le cerveau oublie de les recopier)
+  const emit = io.emit.bind(io);
+  (io as unknown as { emit: (ev: string, ...args: unknown[]) => boolean }).emit = (ev: string, ...args: unknown[]) => {
+    const p = args[0] as { text?: unknown } | undefined;
+    if (ev === SOCKET_EVENTS.TEXT_COMPLETE && p && typeof p.text === 'string') args[0] = { ...p, text: withTurnMedia(p.text) };
+    return (emit as (ev: string, ...a: unknown[]) => boolean)(ev, ...args);
+  };
 }
 
 /** 29/11 : émission vers l'app pour le cerveau de l'associé (même namespace filtré). */

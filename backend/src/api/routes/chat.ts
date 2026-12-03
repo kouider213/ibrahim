@@ -1,4 +1,5 @@
-﻿import { Router } from 'express';
+import { runInChannel } from '../../integrations/turn-channel.js';
+import { Router } from 'express';
 import { z } from 'zod';
 import { processWithOrchestration } from '../../orchestrator/orchestrator-engine.js';
 import { requireMobileAuth } from '../middleware/auth.js';
@@ -88,7 +89,7 @@ router.post('/', requireMobileAuth, async (req, res) => {
   const dndNote = actor.ownerKey !== 'houari' ? await dndOnKouiderMessage().catch(() => null) : null;   // « ne pas déranger »
   const wakeNote = actor.ownerKey !== 'houari' ? await noteKouiderActivity(message) : null;
   const notes = [dndNote, wakeNote].filter(Boolean).join('\n');
-  processWithOrchestration(notes ? `${notes}\n${message}` : message, sessionId, textOnly, imageBase64, imageMime, actor).catch(err => {
+  runInChannel('app', () => processWithOrchestration(notes ? `${notes}\n${message}` : message, sessionId, textOnly, imageBase64, imageMime, actor)).catch(err => {   // 03/12 canal app (envoie_moi)
     console.error('[chat] processWithOrchestration error:', err instanceof Error ? err.message : String(err));
   });
 });

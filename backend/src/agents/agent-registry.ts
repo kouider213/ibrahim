@@ -208,7 +208,7 @@ ENVOI DE PHOTO EXISTANTE (≠ création pub) — "envoie/montre la photo de X" :
     'analyze_image','optimize_image','create_social_variants','enhance_image','remove_background',
     'add_text_overlay','analyze_video','cut_video','add_subtitles','optimize_for_platform',
     'extract_thumbnail','add_background_music','create_video_preview',
-    'generate_image','transform_image','estimate_damage','video_studio','generate_ai_video','animate_car_photo','search_images',
+    'generate_image','transform_image','estimate_damage','video_studio','generate_ai_video','animate_car_photo','search_images','envoie_moi',
     'create_marketing_video','edit_marketing_video','regenerate_voice','create_scenario_video',
     'generate_tiktok_video','merge_videos','publish_to_socials',
   ],
@@ -277,7 +277,7 @@ SPÉCIALITÉ: concevoir des interfaces, maquettes, composants React/CSS, charte 
 Style de marque: sombre, luxueux, professionnel (noir #0D0D0D, cyan #00D4FF, violet #8B5CF6).
 TOUJOURS: produire du code React/CSS directement utilisable, penser mobile-first, accessibilité, animations fluides.`,
   toolNames: [
-    'generate_image','search_images','enhance_image','create_social_variants',
+    'generate_image','search_images','envoie_moi','enhance_image','create_social_variants',
     'web_search','github_read_file','github_write_file',
   ],
   keywords:  /\b(design|ui|ux|interface|maquette|composant|css|layout|couleur|palette|logo|icône|figma|wireframe|prototype|style|thème|charte graphique)\b/i,
@@ -329,7 +329,7 @@ FORMAT RÉPONSE:
 2. Analyse basée UNIQUEMENT sur ces sources.`,
   toolNames: [
     'web_search','run_tiktok_research','analyze_competitors','watch_my_tiktok',
-    'get_news','search_images',
+    'get_news','search_images','envoie_moi',
   ],
   keywords:  /\b(analyse?\s+(?:les?\s+)?(?:r[eé]seaux?|concurrent\w*|march[eé]|seo)|veille\s+(?:concurrentiel\w*|r[eé]seau|march[eé])|benchmark|recherche\s+concurrent\w*|concurrent\w*|part\s+de\s+march[eé]|positionnement|croissance\s+(?:tiktok|instagram|r[eé]seaux))\b/i,
   priority:  7,
@@ -425,7 +425,7 @@ RÈGLES:
   Quand un prospect répond, Kouider reçoit un récap dans l'app. "réponds à X" / "réponds-lui" / "qui a répondu ?" → prospect_replies → draft_email avec reply_to_prospect (texte proposé, adapté à ses consignes) → montre EN ENTIER → "Je l'envoie ?" → "oui" = send_email ; "non" = rien n'est envoyé, demande ce qu'il faut changer.
 
 FORMAT: réponse directe, concise, sans blabla. Si données récentes → cite la source.`,
-  toolNames: ['web_search', 'get_news', 'get_weather', 'get_weather_alerts', 'convert_currency', 'get_football',
+  toolNames: ['web_search', 'envoie_moi', 'boite_a_outils', 'get_news', 'get_weather', 'get_weather_alerts', 'convert_currency', 'get_football',
     // Immo/vente/photos accessibles même en routage catch-all (sinon Claude
     // sortait les appels en texte <invoke> faute d'avoir l'outil en natif).
     'list_properties', 'get_property_photo', 'update_property_status',
@@ -435,7 +435,7 @@ FORMAT: réponse directe, concise, sans blabla. Si données récentes → cite l
     'create_property', 'add_vehicle_for_sale', 'update_property', 'update_vehicle_details', 'set_site_hero',
     'list_packs', 'create_pack', 'set_pack_status',
     'record_lead', 'list_leads', 'update_lead_status', 'match_lead', 'get_daily_report',
-    'generate_image', 'transform_image', 'remove_background', 'search_images',
+    'generate_image', 'transform_image', 'remove_background', 'search_images','envoie_moi',
     'create_signature_link', 'apply_dynamic_pricing', 'estimate_damage',
     'list_emails', 'read_email', 'read_email_thread', 'read_email_attachment', 'manage_emails', 'connect_gmail', 'draft_email', 'send_email',
     'create_google_doc', 'create_google_sheet',

@@ -212,7 +212,7 @@ router.post('/siri', express.text({ type: 'text/*', limit: '1mb' }), async (req,
     const ua = String(req.headers['user-agent'] ?? '');
     const watch = await import('../../integrations/watch-fast.js').then(m => m.fromWatch(obj, ua, req.query as Record<string, unknown>));
     console.log(`[siri] ${watch ? 'montre' : 'iphone'} · ua=${ua.slice(0, 80)}`);
-    const out0 = await import('../../integrations/jarvis-hub.js').then(m => m.siriTurn(text, { watch }));
+    const out0 = await import('../../integrations/turn-channel.js').then(tc => tc.runInChannel('siri', () => import('../../integrations/jarvis-hub.js').then(m => m.siriTurn(text, { watch }))));
     if (watch) { const { url: _u, ...rest } = out0; res.json(rest); return; }
     const out = out0;
     // 📲 17/11 : actions iPhone en attente → le raccourci « Dzaryx » lance « Dzaryx Faire »

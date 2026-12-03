@@ -1,8 +1,16 @@
+## 2026-12-03 — Kouider seul (plus d'associé) + « envoie-moi n'importe quoi » + boîte à outils + FORME objectif unique
+- Associé (Karim) retiré : SOLO forcé (auth/associate.ts, activation refusée), Réglages › Associé et visite guidée retirés, outils equipe_fik/partage_fik cachés, contexte équipe coupé, prompts sans 50/50 ; base : mot de passe karim effacé, fik:team_log vidé, karim bloqué. Code de l'acteur gardé (inactif).
+- envoie_moi (integrations/envoie-moi.ts) : vraies photos (Wikipédia, image officielle de la page web, Openverse/Pexels/Tavily), liens vérifiés, vidéos YouTube ; recopiées dans Supabase (videos/envoie/…) puis envoyées là où il parle : album Telegram (Telegram écrit, appel, Siri, bouton Action) ou lignes 📹 dans le chat de l'app. turn-channel.ts = canal du tour (ALS) + ajout garanti des médias à la réponse (call.ts, chat.ts via TEXT_COMPLETE, Siri). Aussi dispo en appel Gemini Live.
+- boite_a_outils (integrations/boite-outils.ts) : calcul exact, %, crédit, TVA, unités, dates/âge, J-x (Ramadan/Aïd via Aladhan), heure dans le monde, prière de n'importe quelle ville, hijri, QR code, mot de passe, hasard, Wikipédia, jours fériés, zakat (or du jour), listes perso.
+- FORME : le tableau de bord affichait 2 770 kcal (calcul prise de masse) alors que le compteur Repas vise 2 040 (sèche) → formeOverview prend l'objectif du compteur. 75 exercices « connus » vérifiés contre la bibliothèque (0 manquant).
+
 ## 2026-12-03 — Réponse WhatsApp à un vocal : reste en vocal après les changements
+- 03/12 — fix(liberte) : « déjà pris N » = total du jour ; « c'est faux, que N » = correction (plus de faux dépassement).
 - whatsapp-web.ts : choix « vocal » mémorisé par discussion (kv wa:voice:want:<chat>, 12 h). Il tient après chaque « change… » (réécriture du cerveau, outil send, captureWaRewrite) : la nouvelle version est refaite en vocal et envoyée sur Telegram pour écoute, et son « oui » envoie CE vocal. « écrit » efface le choix. L'outil send_voice prépare aussi le vocal tout de suite et met la réponse en attente.
 - Bug du 03/12 9h31 : deux changements demandés sur une réponse à un client en vocal, puis « oui » → parti en TEXTE.
 
 ## 2026-12-03 — Devis et bon de réservation niveau pro
+- 03/12 — fix(liberte) : « déjà pris N » = total du jour ; « c'est faux, que N » = correction (plus de faux dépassement).
 - quote.ts : devis PDF refait dans la charte du bon de réservation (logo, bandeau or, tableau, total en encadré, « valable jusqu'au »), flèches/emojis retirés des lignes (Helvetica ne les affiche pas).
 - reservation-voucher.ts : plus de 2 pages blanches en trop (pied de page sous la marge), période « du … au … » au lieu d'une flèche cassée, badge « CONFIRMÉ » sans ✓ cassé, WhatsApp de l'en-tête lu depuis l'admin du site.
 - Site (autolux-location dfd27fc) : bande « Bientôt chez Fik » retirée de l'accueil, « livraison » vague → aéroport d'Oran / agence, numéro formaté sur À propos.
