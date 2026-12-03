@@ -13,6 +13,7 @@ import QuickProtein from './Quick.tsx';
 // Une photo reste une estimation (±15-20 %) → chaque aliment se corrige en grammes.
 const STEPS = ['Je regarde ton assiette…', 'Je reconnais les aliments…', 'J\'estime les portions…', 'Je calcule les calories…', 'Je compare avec ta montre…'];
 const SLOT: Record<MealLog['slot'], string> = { matin: 'Petit-déj', midi: 'Midi', collation: 'Collation', soir: 'Soir' };
+const nf = (n: number) => Math.round(n).toLocaleString('fr-FR');
 const SRC: Record<FoodBudget['activeSource'], string> = { montre: 'mesurée par ta montre', moyenne: 'moyenne de ta montre (14 j)', estimation: 'estimée (pas encore de données montre)' };
 
 export default function FoodScreen({ toast, o, onO }: { toast: (t: string) => void; o: Overview; onO: (o: Overview) => void }) {
@@ -105,9 +106,9 @@ export default function FoodScreen({ toast, o, onO }: { toast: (t: string) => vo
             <div style={{ fontSize: 11.5, opacity: 0.75 }}>{bulk ? (b.left > 0 ? 'kcal à manger' : 'objectif atteint') : over ? 'kcal en trop' : 'kcal restantes'}</div>
           </Ring>
           <div style={{ flex: 1, minWidth: 0, fontSize: 13.5, lineHeight: 1.55 }}>
-            <div><b>{b.eaten.kcal}</b> / {b.target} kcal mangées</div>
-            <div style={{ opacity: 0.75 }}>{b.burnedNow != null ? <>Brûlé à {b.asOf} : <b style={{ color: '#ffb38a' }}>{b.burnedNow}</b> · journée ≈ {b.burn}</> : <>Dépense {b.burn} kcal</>}</div>
-            <div style={{ opacity: 0.75 }}>{bulk ? `Surplus visé +${b.surplus} kcal (prise de masse)` : `Objectif : déficit d'au moins ${b.deficit} kcal · ce soir : ${b.burn - b.eaten.kcal} kcal`}</div>
+            <div><b>{nf(b.eaten.kcal)}</b> / {nf(b.target)} kcal mangées</div>
+            <div style={{ opacity: 0.75 }}>{b.burnedNow != null ? <>🔥 Brûlé jusqu'ici : <b style={{ color: '#ffb38a' }}>{nf(b.burnedNow)}</b> kcal</> : <>🔥 Dépense du jour ≈ {nf(b.burn)} kcal</>}</div>
+            <div style={{ opacity: 0.75 }}>{bulk ? `Surplus visé +${b.surplus} kcal (prise de masse)` : `🎯 Déficit visé : ${nf(b.deficit)} kcal (journée ≈ ${nf(b.burn)})`}</div>
             <div style={{ marginTop: 6, fontSize: 12.5, fontWeight: 600, color: over || late ? (late ? '#ffd27a' : '#ff8a80') : near ? '#ffd27a' : '#8ff0b8' }}>{bulk ? (b.left <= 0 ? '✅ Objectif atteint : tu construis du muscle' : late ? `⚠️ Il te manque ${b.left} kcal ce soir — mange encore !` : `💪 Encore ${b.left} kcal à manger aujourd'hui`) : over ? '⚠️ Déficit dépassé' : near ? '⚠️ Bientôt la limite — garde de la place pour ce soir' : '✅ Tu es dans ton déficit'}</div>
           </div>
         </div>
@@ -116,8 +117,7 @@ export default function FoodScreen({ toast, o, onO }: { toast: (t: string) => vo
           {b.macros ? range('Glucides', b.eaten.c, b.macros.carbMin, b.macros.carbMax, '#ffd27a', carbRoom) : macro('Glucides', b.eaten.c, null, '#ffd27a')}
           {b.macros ? range('Lipides', b.eaten.f, b.macros.fatMin, b.macros.fatMax, '#ff9f80') : macro('Lipides', b.eaten.f, null, '#ff9f80')}
         </div>
-        {b.macros && <div style={{ fontSize: 11.5, opacity: 0.6, marginTop: 8 }}>Fourchettes pour {b.target} kcal : lipides 0,8 g/kg à 35 % des kcal (jamais moins, hormones) · glucides = le reste.</div>}
-        <div style={{ fontSize: 11.5, opacity: 0.6, marginTop: 12 }}>Base {b.bmr} + activité {b.active} kcal, {SRC[b.activeSource]}.{b.session?.used ? ` Dont ta séance ≈ ${b.session.kcal} kcal (${b.session.min} min), calculée par Dzaryx car pas lancée sur ta montre.` : ''}</div>
+        <div style={{ fontSize: 11.5, opacity: 0.6, marginTop: 12 }}>Calcul : corps au repos {nf(b.bmr)} + activité {nf(b.active)} kcal ({SRC[b.activeSource]}).{b.session?.used ? ` Dont ta séance ≈ ${b.session.kcal} kcal (${b.session.min} min), calculée par Dzaryx car pas lancée sur ta montre.` : ''}</div>
       </div>
 
       <QuickProtein b={b} onBudget={setB} toast={toast} />

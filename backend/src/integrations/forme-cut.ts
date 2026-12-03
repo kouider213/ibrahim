@@ -130,7 +130,12 @@ export async function cutStatus(uid: Uid = 'kouider') {
   // Force pendant la sèche : 1RM estimé (Epley) — journal du coach + fiches FORME
   // 16/11 (Kouider : « je n'ai pas fait 92 kg au butterfly ») : on garde aussi la vraie meilleure série (66 kg × 12) ; l'id « ~mwiuf57z0 » des fiches est retiré du nom
   const best = new Map<string, Array<{ date: string; e1: number; kg: number; reps: number }>>();
-  const pretty = (n: string) => { const t = n.replace(/~.*$/, '').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim(); return t.charAt(0).toUpperCase() + t.slice(1); };
+  // 03/12 : le journal du coach a parfois des noms anglais (« Lateral raise ») → même nom français que les fiches (sinon 2 lignes pour 1 exercice)
+  const EN_FR: Array<[RegExp, string]> = [[/^(dumbbell )?lateral raises?$/i, 'Élévation latérale'], [/^élévations? latérales?$/i, 'Élévation latérale'], [/^incline (bench |dumbbell |chest )?press$/i, 'Développé incliné'], [/^(barbell )?bench press$/i, 'Développé couché'],
+    [/^(wide grip )?lat pull ?downs?$/i, 'Tirage vertical prise large'], [/^(seated )?cable rows?$/i, 'Tirage horizontal'], [/^(dumbbell )?shoulder press$/i, 'Développé épaules'], [/^leg press$/i, 'Presse à cuisses'],
+    [/^(barbell |dumbbell )?bicep?s? curls?$/i, 'Curl biceps'], [/^hammer curls?$/i, 'Curl marteau'], [/^triceps? push ?downs?( rope)?$/i, 'Extension triceps poulie'], [/^chest press$/i, 'Développé machine'],
+    [/^(pec deck|butterfly|chest fly|dumbbell flyes?)$/i, 'Papillon'], [/^(rear delt fly|reverse fly(es)?)$/i, 'Oiseau'], [/^(barbell )?squat$/i, 'Squat'], [/^(barbell )?deadlift$/i, 'Soulevé de terre'], [/^pull ?ups?$/i, 'Tractions'], [/^face pulls?$/i, 'Face pull']];
+  const pretty = (n: string) => { const t = n.replace(/~.*$/, '').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim(); const fr = EN_FR.find(([re]) => re.test(t))?.[1]; if (fr) return fr; return t.charAt(0).toUpperCase() + t.slice(1); };
   const push = (raw: string, date: string, kg?: number, reps?: number) => {
     if (!kg || !reps || reps > 15 || kg < 5) return;
     const name = pretty(raw);
@@ -143,7 +148,11 @@ export async function cutStatus(uid: Uid = 'kouider') {
     for (const s of log) for (const x of s.sets ?? []) push(x.ex, s.date, x.kg, x.reps);
   }
   const exlog = await exlogP;
-  for (const [id, l] of Object.entries(exlog)) for (const x of l) push(x.name ?? id.replace(/_/g, ' '), x.date, x.kg, x.reps);
+  // 03/12 : « Wide Grip Lat Pulldown baisse » dans le bilan → nom FRANÇAIS de la bibliothèque (même nom que le journal du coach)
+  let frNames: Record<string, string> = {};
+  try { frNames = JSON.parse((await kvGet('sport:exlib:names:fr')) ?? '{}') as Record<string, string>; } catch { /* noms bruts */ }
+  const frOf = (id: string, name?: string) => { const base = id.replace(/~.*$/, ''); return frNames[base] ?? (name && !/^[A-Z][\w-]*(_[\w-]+)+$/.test(name) ? name : null) ?? frNames[(name ?? '').replace(/ /g, '_')] ?? name ?? base.replace(/_/g, ' '); };
+  for (const [id, l] of Object.entries(exlog)) for (const x of l) push(frOf(id, x.name), x.date, x.kg, x.reps);
   const lifts: Lift[] = [...best.entries()].map(([name, l]) => {
     l.sort((a, b) => a.date.localeCompare(b.date));
     const last = l[l.length - 1]!;

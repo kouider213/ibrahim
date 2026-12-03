@@ -50,7 +50,7 @@ function ExRow({ e, onClick, sub }: { e: SportExercise; onClick: () => void; sub
       <div style={thumb}>{e.demo.length ? <Anim img={e.demo} alt={e.name} h={56} /> : <span style={{ margin: 'auto', fontSize: 24 }}>🏋️</span>}</div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.25 }}>{e.name}</div>
-        <div style={{ fontSize: 12.5, color: F.muted, marginTop: 2 }}>{sub ?? `${e.sets} séries × ${e.reps}${e.suggestion.kg != null ? ` · ${e.suggestion.kg} kg${e.suggestion.up ? ' ↑' : ''}` : ''}`}</div>
+        <div style={{ fontSize: 12.5, color: F.muted, marginTop: 2 }}>{sub ?? `${e.sets} série${Number(e.sets) > 1 ? 's' : ''} × ${e.reps}${e.suggestion.kg != null ? ` · ${e.suggestion.kg} kg${e.suggestion.up ? ' ↑' : ''}` : ''}`}</div>
       </div>
       <span style={{ color: '#b5b0c0', fontSize: 20 }}>›</span>
     </button>
