@@ -274,6 +274,32 @@ function avoided(s: LibState, log: LibLog[]): number {
 export interface ShieldCfg { advance: number; second: boolean; week?: string }
 const SHIELD_KEY = 'kouider:liberte:shield';
 export const SHIELD_BONUS = 2;
+/** 03/12 Kouider : « hier j'en ai pris moins que la limite, il doit me féliciter ». Jour fini SOUS l'autorisé (et > 0)
+ *  → bonus cagnotte +1 € par demi en moins (max 3 €), série de jours sous la limite, vraies félicitations matin + soir. */
+export const UNDER_BONUS_FROM = '2026-12-02';
+export const underBonus = (taken: number, allowed: number) => taken > 0 && taken < allowed ? Math.min(3, allowed - taken) : 0;
+/** Jours d'affilée (notés) sous la limite, jusqu'à `day` inclus. */
+export function underStreak(s: LibState, log: LibLog[], day: string): number {
+  let n = 0;
+  for (let d = day; d >= s.start; d = addDays(d, -1)) {
+    const t = takenOn(log, d), a = allowedOn(s, d);
+    if (!log.some(l => dayOf(l.at) === d) || !(t < a)) break;
+    n++;
+  }
+  return n;
+}
+/** Félicitations pour un jour sous la limite (null sinon). */
+export function underPraise(s: LibState, log: LibLog[], day: string, when: 'hier' | "aujourd'hui"): string | null {
+  const t = takenOn(log, day), a = allowedOn(s, day);
+  if (!(t > 0 && t < a)) return null;
+  const saved = a - t, st = underStreak(s, log, day), b = day >= UNDER_BONUS_FROM ? underBonus(t, a) : 0;
+  const total = log.filter(l => l.kind === 'prise').length ? avoided(s, log) : 0;
+  return [
+    `🏆 BRAVO Kouider ! ${when === 'hier' ? 'Hier' : 'Aujourd\'hui'} : ${halvesShort(t)} au lieu de ${halvesShort(a)} — ${halvesShort(saved)} de MOINS que ce que tu avais le droit.`,
+    `Personne ne t'a obligé : c'est TOI qui as choisi. C'est exactement ça, reprendre le contrôle 💪`,
+    [b ? `+${b} € de bonus dans ta cagnotte` : '', st >= 2 ? `${st} jours d'affilée sous la limite 🔥` : '', total ? `${total} demis évités depuis le début` : ''].filter(Boolean).join(' · ') + (b || st >= 2 || total ? '.' : ''),
+  ].filter(x => x && x !== '.').join('\n');
+}
 export async function shieldCfg(): Promise<ShieldCfg> { return { advance: 30, second: false, ...parse<Partial<ShieldCfg>>(await kvGet(SHIELD_KEY).catch(() => null), {}) }; }
 /** Ce jour est-il un jour bouclier ? (la veille notée et très basse) */
 export function shieldOf(s: LibState, log: LibLog[], date: string): { yTaken: number; yAllowed: number } | null {
@@ -318,7 +344,8 @@ export function bank(s: LibState, log: LibLog[]): { earned: number; spent: numbe
   for (let d = s.start; d < today; d = addDays(d, 1)) {
     const ok = logged.has(d) && takenOn(log, d) <= allowedOn(s, d);
     if (ok) {
-      const bonus = shieldOf(s, log, d) ? SHIELD_BONUS : 0;   // 29/11 bouclier anti-rebond tenu
+      const bonus = (shieldOf(s, log, d) ? SHIELD_BONUS : 0)   // 29/11 bouclier anti-rebond tenu
+        + (d >= UNDER_BONUS_FROM ? underBonus(takenOn(log, d), allowedOn(s, d)) : 0);   // 03/12 sous la limite
       earned += rate + bonus; days.push({ date: d, gain: rate + bonus });
       run++; if (run === 3 && prev > rate) rate = prev;
       rate = Math.min(10, rate + 0.5);
@@ -882,6 +909,7 @@ export async function liberteText(): Promise<string> {
   if (!o?.state?.active) return '';
   return [
     'PROGRAMME LIBERTÉ (privé, il l\'a demandé le 29/10 et t\'a donné TOUS les droits pour l\'aider) : il arrête complètement le médicament qu\'il prend tous les jours (nom dans l\'outil liberte, ne le dis jamais devant quelqu\'un). Tu es son conseiller, son frère, son majordome sur ce chemin : chaleureux, ferme, jamais moralisateur, jamais de honte.',
+    'S\'il a pris MOINS que sa limite (hier ou aujourd\'hui, ex. 2 au lieu de 3) → FÉLICITE-LE vraiment, chaleureusement et concrètement (combien de demis en moins, série, cagnotte : bonus +1 € par demi en moins) : c\'est LUI qui a choisi. Jamais « c\'est bien mais… » dans la même phrase (Kouider 03/12).',
     'S\'il TIENT sans prendre (« pas encore pris », « j\'espère tenir », « je tiens »), félicite-le et aide-le à tenir ; ne lui dis JAMAIS combien il a « le droit » de prendre, ce qu\'il lui « reste » ou son « maximum autorisé », sauf s\'il te le demande mot pour mot (Kouider 02/12).',
     statusText(o),
     'RÈGLES LIBERTÉ :',
@@ -1352,7 +1380,7 @@ export async function liberteTool(input: Record<string, unknown>, sessionId?: st
       const allowed = allowedOn(s, d);
       if (n > allowed && d >= s.start && !log.some(l => l.kind === 'depassement' && dayOf(l.at) === d)) await addLog({ kind: 'depassement', n: n - allowed, note: `total du ${d}` });
       const undone = n <= allowed ? await undoOverrun(s, d) : '';
-      return `${undone}✅ ${d === today ? 'Aujourd\'hui' : `Le ${fmtDate(d)}`} : ${halvesShort(n)} au total (${String(n / 2).replace('.', ',')} comprimé${n > 2 ? 's' : ''}) pour ${halvesShort(allowed)} autorisés.${n > allowed ? ' Au-dessus du plan : sans jugement, demande ce qui s\'est passé, on repart.' : ' Dans le plan ✅.'} Merci pour la vérité.`;
+      return `${undone}✅ ${d === today ? 'Aujourd\'hui' : `Le ${fmtDate(d)}`} : ${halvesShort(n)} au total (${String(n / 2).replace('.', ',')} comprimé${n > 2 ? 's' : ''}) pour ${halvesShort(allowed)} autorisés.${n > allowed ? ' Au-dessus du plan : sans jugement, demande ce qui s\'est passé, on repart.' : n > 0 && n < allowed ? ` MOINS que le plan 🏆 (${halvesShort(allowed - n)} évité${allowed - n > 1 ? 's' : ''}${d >= UNDER_BONUS_FROM ? `, +${underBonus(n, allowed)} € de bonus cagnotte` : ''}) → FÉLICITE-LE vraiment, chaleureusement, concrètement : c'est lui qui a choisi.` : ' Dans le plan ✅.'} Merci pour la vérité.`;
     }
 
     case 'annuler': {
@@ -1524,12 +1552,12 @@ export async function liberteMorningLine(): Promise<string> {
     `🕊️ Liberté — jour ${o.day}/${o.totalDays} · 🏁 zéro le ${fmtDate(o.zero)} (J-${daysBetween(o.today, o.zero)})${drop ? ` · NOUVELLE ÉTAPE : ${drop.max === 0 ? 'JOUR ZÉRO, plus rien 💪' : `${halvesShort(drop.max)} max`}` : ''}`,
     o.allowed ? `Aujourd'hui : ${plan}.` : `Aujourd'hui : rien. Chaque envie → dis-moi « envie », je suis là.`,
     // 01/12 : hier en un mot + le chemin fait
-    (() => { const y = addDays(o.today, -1); if (y < s.start || !log.some(l => dayOf(l.at) === y)) return ''; const t = takenOn(log, y), a = allowedOn(s, y); return `Hier : ${halvesShort(t)} / ${halvesShort(a)} ${t <= a ? '✅' : '— aujourd\'hui on repart sur le plan'}${o.journey ? ` · ${o.journey.pct} % du chemin fait` : ''}.`; })(),
+    (() => { const y = addDays(o.today, -1); if (y < s.start || !log.some(l => dayOf(l.at) === y)) return ''; const t = takenOn(log, y), a = allowedOn(s, y); const praise = underPraise(s, log, y, 'hier'); if (praise) return `${praise}${o.journey ? `\n📈 ${o.journey.pct} % du chemin fait.` : ''}`; return `Hier : ${halvesShort(t)} / ${halvesShort(a)} ${t <= a ? '✅' : '— aujourd\'hui on repart sur le plan'}${o.journey ? ` · ${o.journey.pct} % du chemin fait` : ''}.`; })(),
     drop ? '💡 Les 2-3 premiers jours d\'une marche sont les plus durs (pic du manque souvent au jour 2-3), ensuite ça se calme. Note ton manque le soir.' : '',
     `🎯 Mission anti-zombie du jour (+1 €) : ${missionOf(s, o.today)}.`,
     '🌅 Rituel du réveil, à la place du comprimé : 2 grands verres d\'eau → 20 pompes → 30 s d\'eau froide en fin de douche → lumière du jour.',
     sh ? [
-      `\n🛡️ JOUR BOUCLIER ANTI-REBOND — hier ${halvesShort(sh.yTaken)} pour ${halvesShort(sh.yAllowed)} autorisés. Bravo… mais chez toi c'est AUJOURD'HUI que ça remonte${rb && rb.lows ? ` (${rb.overAfter} fois sur ${rb.lows} après un jour bas)` : ''}.`,
+      `\n🛡️ JOUR BOUCLIER ANTI-REBOND — hier ${halvesShort(sh.yTaken)} pour ${halvesShort(sh.yAllowed)} autorisés 🏆. Maintenant le seul piège, chez toi, c'est que ça remonte AUJOURD'HUI${rb && rb.lows ? ` (${rb.overAfter} fois sur ${rb.lows} après un jour bas)` : ''}.`,
       `1) Le but du jour : être STABLE, pas faire encore moins. Tes prises prévues, à l'heure : ${plan}. Rien en avance, rien en rattrapage.`,
       `2) Je passe te voir à ${shTimes.join(' et à ')}, juste avant ton moment le plus dur.`,
       `3) Ton plan : « ${shieldIfThen(s)} ».`,
@@ -1749,12 +1777,13 @@ export async function jobLiberte(): Promise<void> {
     const drop = s.steps.find((st, i) => i > 0 && st.from === addDays(today, 1));
     await queueTelegramMessage([
       `🌙 Liberté — ta journée : ${o.taken ? `${halvesShort(o.taken)} noté${o.taken > 1 ? 's' : ''} sur ${o.allowed} autorisé${o.allowed > 1 ? 's' : ''}` : o.allowed ? 'rien de noté aujourd\'hui. Tu en as pris combien vraiment ? La vérité, sans jugement.' : 'jour sans rien 🕊️'}${o.taken > o.allowed ? ' — demain on repart.' : o.taken ? ' ✅' : ''}`,
+      (o.next ? '' : underPraise(s, await readLibLog(), today, "aujourd'hui")) ?? '',
       '❓ Ton manque de 0 à 10 ? Ton moral de 1 à 10 ? Et ta VICTOIRE du jour, même petite ?',
       o.mission && !o.mission.done ? `🎯 Ta mission (« ${o.mission.text} ») : faite ? (+1 €)` : '',
       drop ? `\n⬇️ DEMAIN NOUVELLE ÉTAPE : ${drop.max === 0 ? 'JOUR ZÉRO. Plus rien. Tu es prêt, et je serai là toute la journée.' : `${halvesShort(drop.max)} par jour.`}` : '',
       tomorrow.length ? `\n💊 Prépare ton pilulier de demain MAINTENANT : ${tomorrow.map(p => `${p.time} → ${halvesShort(p.n)}`).join(' · ')} (${halves(o.tomorrow)} au total). Le reste de la boîte : rangé loin de la table de nuit et de la voiture.` : '',
       shieldOf(s, await readLibLog(), today) && o.allowed ? (o.taken <= o.allowed ? `\n🛡️ Bouclier anti-rebond TENU aujourd'hui ✅ (+${SHIELD_BONUS} € de bonus dans ta cagnotte). C'est exactement comme ça qu'on casse le yo-yo.` : `\n🛡️ Le rebond a gagné aujourd'hui (${halvesShort(o.taken)} pour ${halvesShort(o.allowed)}). Pas grave : dimanche j'adapte ton bouclier (passage plus tôt). Dis-moi juste à quel moment ça a lâché.`) : '',
-      o.taken > 0 && o.taken <= o.allowed - 2 ? `\n⚠️ Tu as pris peu aujourd'hui (${halvesShort(o.taken)}) — bravo. Mais attention : chez toi, c'est le LENDEMAIN que ça remonte (effet rebond). Demain : tes prises à l'heure, pas de rattrapage, et au moindre tiraillement tu m'écris « envie ».` : '',
+      o.taken > 0 && o.taken <= o.allowed - 2 ? `\n⚠️ Tu as pris peu aujourd'hui (${halvesShort(o.taken)}) 🏆. Pour garder cette victoire, un seul piège : chez toi c'est le LENDEMAIN que ça remonte (effet rebond). Demain : tes prises à l'heure, pas de rattrapage, et au moindre tiraillement tu m'écris « envie ».` : '',
       s.doctor.status === 'a_appeler' ? '\n🩺 Demain 9h : appelle ton médecin. C\'est le pas qui rend tout le reste plus facile.' : '',
     ].filter(Boolean).join('\n'));
   }

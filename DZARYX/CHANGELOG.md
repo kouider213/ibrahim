@@ -1,3 +1,6 @@
+## 2026-12-03 — Liberté : vraies félicitations sous la limite
+- liberte.ts : jour fini sous l’autorisé → message « 🏆 BRAVO » le soir (21h15) et dans le message du matin, bonus cagnotte +1 € par demi en moins (max 3 €, dès 02/12), série de jours sous la limite, demis évités ; action total + cerveau félicitent sans « mais ». Messages anti-rebond reformulés sans « bravo… mais ».
+
 ## 2026-12-03 — Rappel de lieu : plus de « Tu es chez Lidl » depuis la maison
 - place-reminders.ts : enseignes ignorées la nuit (21:30-07:00), à < 170 m de la maison/du travail, et si Google dit le magasin fermé (faux déclenchement 00:02, maison à 260 m d’un Lidl). Rappel fz6zis réarmé.
 
