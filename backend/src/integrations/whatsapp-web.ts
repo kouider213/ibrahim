@@ -355,6 +355,7 @@ ${reply}`;
   }
   if (reply) await clearTt();
   if (reply) await kvSet(PENDING_KEY, JSON.stringify({ chat: name, draft: reply, voice: voiceCount > 0, kind }), 12 * 3600);
+  if (reply) await setWantsVoice(name, voiceCount > 0);
   await queueTelegramMessage(text).catch(() => {});
   // 02/12 Kouider : client en vocal → réponse en vocal, TOUJOURS avec sa voix, et il l'écoute AVANT qu'elle parte
   if (reply && voiceCount) await prepareWaVoice(name, reply).then(ok => ok ? null : queueTelegramMessage(`❌ Pas de vocal pour ${name} : aucune voix naturelle disponible (${voiceErrorText()}). Je n'envoie jamais une voix de robot : réponds « écrit » pour envoyer le texte.`)).catch(() => {});
@@ -380,6 +381,12 @@ const VOICE_RE = /^\s*(oui\s*,?\s*)?(en\s+)?(vocal|audio|voix|message vocal)\s*[
 const TEXT_RE = /^\s*(oui\s*,?\s*)?(par\s+|en\s+)?([ée]crit|texte|message [ée]crit)\s*[.!]?\s*$/i;
 
 const VOICE_READY = (chat: string) => `wa:voice:ready:${chat.toLowerCase()}`;
+/** 03/12 : réponse à un client qui a parlé en VOCAL, Kouider demande 2 changements, dit « oui »
+ *  → parti en TEXTE (la réécriture du cerveau remettait le brouillon en attente sans « voice »). Le choix vocal tient
+ *  pour la discussion jusqu'à l'envoi ou « écrit ». */
+const VOICE_WANT = (chat: string) => `wa:voice:want:${chat.toLowerCase()}`;
+const wantsVoice = async (chat: string) => (await kvGet(VOICE_WANT(chat)).catch(() => null)) === '1';
+const setWantsVoice = (chat: string, on: boolean) => kvSet(VOICE_WANT(chat), on ? '1' : '', on ? 12 * 3600 : 60).catch(() => {});
 /** Texte dit à voix haute : sans emoji ni lien long. */
 const forVoice = (t: string) => t.replace(/https?:\/\/(www\.)?/g, '').replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, '').replace(/\s+/g, ' ').trim();
 const voiceSig = (t: string) => createHash('sha1').update(forVoice(t)).digest('hex').slice(0, 16);
@@ -427,6 +434,7 @@ export async function sendWaVoice(chat: string, text: string, _own = true): Prom
     if (!(await prepareWaVoice(chat, text))) return `❌ Pas de vocal : aucune voix naturelle disponible (${voiceErrorText()}). Je n'envoie jamais une voix de robot. Réponds « écrit » pour envoyer le texte.`;
     await clearTt();
     await kvSet(PENDING_KEY, JSON.stringify({ chat, draft: text, voice: true }), 12 * 3600);
+    await setWantsVoice(chat, true);
     return `🎧 Je t'ai envoyé le vocal pour ${chat} : écoute-le. Réponds « oui » pour le lui envoyer, « écrit » pour envoyer le texte, « non » pour laisser.`;
   }
   const up = await cloudEmit<R & { name?: string }>('cloud:file_put', { name: `Message vocal FIK.${ready.wav ? 'wav' : 'mp3'}`, b64: ready.b64 }, 60_000);
@@ -442,6 +450,7 @@ export async function sendWaVoice(chat: string, text: string, _own = true): Prom
   }
   if (!r.ok) return `❌ Vocal pas envoyé à ${chat} : ${r.error ?? 'erreur'}`;
   await kvSet(VOICE_READY(chat), '', 60).catch(() => {});
+  await setWantsVoice(chat, false);
   const d = await drafts(); delete d[chat.toLowerCase()]; await kvSet(DRAFTS_KEY, JSON.stringify(d), 3 * 86_400);
   void import('./foresight.js').then(m => m.logWa(chat, 'out', `🎙️ ${text}`)).catch(() => {});
   noteWaSent(); void markDemande(chat, 'contacté', ['nouveau']).catch(() => {});
@@ -473,6 +482,7 @@ export async function handleWaYesNo(message: string): Promise<{ reply?: string; 
   const yes = short && YES_RE.test(message), no = short && NO_RE.test(message);
   let p: { chat: string; draft: string; voice?: boolean; kind?: string };
   try { p = JSON.parse(raw) as { chat: string; draft: string; voice?: boolean; kind?: string }; } catch { return null; }
+  if (!p.voice && await wantsVoice(p.chat)) p.voice = true;
   // 26/11 Kouider : « la Clio est dispo » / « j'ai des voitures » / « c'est complet » → retenu + réponse réécrite avec ÇA
   // (même « oui elle est dispo » : sinon le « oui » envoyait l'ancienne réponse « on vérifie »)
   if (ND.dispoWords(message)) {
@@ -507,7 +517,13 @@ export async function handleWaYesNo(message: string): Promise<{ reply?: string; 
       }
     }
   }
-  if (!yes && !no && !asText) return { chat: p.chat, note: `[Contexte : tu viens de lui proposer cette réponse WhatsApp pour ${p.chat} : « ${p.draft} ». S'il demande un changement, réécris-la puis outil whatsapp_web send (relecture, puis confirmed:true après son oui).]` };
+  if (!yes && !no && !asText) {
+    if (p.voice) await setWantsVoice(p.chat, true);
+    return { chat: p.chat, note: p.voice
+      ? `[Contexte : tu viens de lui proposer cette réponse WhatsApp pour ${p.chat}, qui partira en MESSAGE VOCAL avec sa voix (le client a parlé en vocal) : « ${p.draft} ». S'il demande un changement, réécris-la puis outil whatsapp_web send_voice avec le nouveau texte (relecture). Ne dis jamais « je l'envoie en texte ».]`
+      : `[Contexte : tu viens de lui proposer cette réponse WhatsApp pour ${p.chat} : « ${p.draft} ». S'il demande un changement, réécris-la puis outil whatsapp_web send (relecture, puis confirmed:true après son oui).]` };
+  }
+  if (asText) await setWantsVoice(p.chat, false);
   // 21/11 relances clients : après chaque oui / non, la relance suivante de la file du matin
   const next = () => import('./relance-clients.js').then(m => m.nextRelance()).catch(() => '');
   if (no) return { reply: `👍 Je n'envoie rien à ${p.chat}. La réponse reste prête si tu changes d'avis (« envoie la réponse à ${p.chat} »).${await next()}` };
@@ -531,8 +547,11 @@ export async function captureWaRewrite(chat: string, reply: string): Promise<voi
     ?? reply.split('\n').filter(l => /^\s*>/.test(l)).map(l => l.replace(/^\s*>\s?/, '')).join('\n').trim();
   const draft = (quoted || '').replace(/^\s*>\s?/gm, '').replace(/\*\*/g, '').replace(/^[«"\s]+|[»"\s]+$/g, '').trim();
   if (draft.length < 15) return;
-  await kvSet(PENDING_KEY, JSON.stringify({ chat, draft }), 12 * 3600).catch(() => {});
+  const voice = await wantsVoice(chat);
+  await kvSet(PENDING_KEY, JSON.stringify({ chat, draft, ...(voice ? { voice: true } : {}) }), 12 * 3600).catch(() => {});
   await saveWaDraft(chat, (await drafts())[chat.toLowerCase()]?.preview ?? '', draft).catch(() => {});
+  // Vocal voulu : il entend tout de suite la nouvelle version (le « oui » envoie CE fichier)
+  if (voice) await prepareWaVoice(chat, draft).catch(() => false);
 }
 
 /** Réponse proposée (ex. suite à un mail de démarchage) : « envoie la réponse à <chat> » la retrouve. */
@@ -822,7 +841,12 @@ export async function whatsappWebTool(input: Record<string, unknown>, sessionId?
       const shown = await kvGet(PREVIEW_KEY).catch(() => null);
       if (input['confirmed'] !== true || shown !== sig) {
         await kvSet(PREVIEW_KEY, sig, 20 * 60);
-        return `🎙️ Message VOCAL à envoyer à ${chat} (avec TA voix, jamais une autre) :\n« ${text} »\n\nDEMANDE À KOUIDER : « Je l'envoie en vocal ? ». Après son oui → même outil, même chat, même texte, confirmed:true.`;
+        // 03/12 : il écoute le vocal tout de suite et son « oui » envoie CE vocal (avant : rien en attente → texte possible)
+        await clearTt();
+        await kvSet(PENDING_KEY, JSON.stringify({ chat, draft: text, voice: true }), 12 * 3600).catch(() => {});
+        await setWantsVoice(chat, true);
+        const heard = await prepareWaVoice(chat, text).catch(() => false);
+        return `🎙️ Message VOCAL à envoyer à ${chat} (avec TA voix, jamais une autre) :\n« ${text} »\n${heard ? '🎧 Le vocal lui est envoyé sur Telegram pour qu\'il l\'écoute.\n' : `❌ Vocal impossible (${voiceErrorText()}) : propose-lui « écrit ».\n`}\nDEMANDE À KOUIDER : « Je l'envoie en vocal ? ». Après son oui → même outil, même chat, même texte, confirmed:true.`;
       }
       await kvSet(PREVIEW_KEY, '', 60);
       return sendWaVoice(chat, text);
@@ -842,13 +866,15 @@ export async function whatsappWebTool(input: Record<string, unknown>, sessionId?
         await kvSet(PREVIEW_KEY, sig, 20 * 60);
         // Le texte relu devient LE brouillon en attente : « montre-moi le message » / « oui » portent sur la dernière version
         await clearTt();
-        await kvSet(PENDING_KEY, JSON.stringify({ chat, draft: text }), 12 * 3600).catch(() => {});
+        await kvSet(PENDING_KEY, JSON.stringify({ chat, draft: text, ...(await wantsVoice(chat) ? { voice: true } : {}) }), 12 * 3600).catch(() => {});
         await saveWaDraft(chat, (await drafts())[chat.toLowerCase()]?.preview ?? '', text).catch(() => {});
         // Anti-regret (Jarvis 4) : message écrit sous l'énervement → version calme proposée, il choisit
         const calm = await import('./foresight.js').then(m => m.calmVersion(text)).catch(() => null);
         if (calm) return `📝 À envoyer sur WhatsApp à ${chat} :\n« ${text} »\n\n🧯 ANTI-REGRET : ce message risque de braquer. Version calme, même fond :\n« ${calm} »\n\nDEMANDE À KOUIDER : « J'envoie la tienne ou la version calme ? ». Envoie celle qu'il choisit (même outil, même chat, le texte choisi ; montre-le s'il change, puis confirmed:true après son oui). Ne bloque jamais.`;
         return `${refused ? '⛔ PAS ENVOYÉ (ce texte n\'est pas celui qu\'il a relu) — ne dis SURTOUT PAS « envoyé » ou « c\'est fait ».\n' : ''}📝 À envoyer sur WhatsApp à ${chat} :\n« ${text} »\n\nDEMANDE À KOUIDER : « Je l'envoie ? ». Seulement après son oui clair → même outil, même chat, même texte, confirmed:true.`;
       }
+      // 03/12 : client qui a parlé en vocal → la réponse part en VOCAL (sauf s'il a dit « écrit », qui efface ce choix)
+      if (await wantsVoice(chat)) { await kvSet(PREVIEW_KEY, '', 60); return sendWaVoice(chat, text); }
       const r = await cloudEmit<R & { chat?: string }>('cloud:wa', { action: 'send', chat, text }, 80_000);
       if (!r.ok) return `❌ Pas envoyé : ${r.error}`;
       await kvSet(PREVIEW_KEY, '', 60);
