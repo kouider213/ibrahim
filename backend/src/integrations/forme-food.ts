@@ -383,14 +383,16 @@ export async function setMyProduct(uid: Uid, o: Partial<MyProduct> & { remove?: 
   }
   const prev = i >= 0 ? list[i]! : null;
   const n = (v: unknown, d: number) => (Number.isFinite(Number(v)) && Number(v) >= 0 ? Math.round(Number(v) * 10) / 10 : d);
-  const kind: 'food' | 'supp' = o.kind === 'supp' || o.kind === 'food' ? o.kind : prev?.kind ?? (slot === 'creatine' ? 'supp' : 'food');
+  // 03/12 : sa whey XXL était notée « complément » à 0 kcal / 0 g → le bouton ajoutait 0 g de protéines. Une whey = un aliment, toujours.
+  const kind: 'food' | 'supp' = slot === 'whey' ? 'food' : o.kind === 'supp' || o.kind === 'food' ? o.kind : prev?.kind ?? (slot === 'creatine' ? 'supp' : 'food');
   const next: MyProduct = {
     slot, kind, brand: String(o.brand ?? prev?.brand ?? o.label ?? slot).slice(0, 50),
     label: String(o.label ?? (slot === 'whey' ? `Whey ${String(o.brand ?? '').split(' ')[0]}`.trim() : prev?.label ?? o.brand ?? slot)).slice(0, 22),
     dose: n(o.dose, prev?.dose ?? 30), unit: String(o.unit ?? prev?.unit ?? 'g').slice(0, 6),
     kcal: n(o.kcal, kind === 'supp' ? 0 : prev?.kcal ?? 0), p: n(o.p, kind === 'supp' ? 0 : prev?.p ?? 0), c: n(o.c, kind === 'supp' ? 0 : prev?.c ?? 0), f: n(o.f, kind === 'supp' ? 0 : prev?.f ?? 0),
   };
-  if (kind === 'food' && !next.kcal) return `❌ Pas enregistré : il me faut les kcal et protéines PAR DOSE de « ${next.brand} » (lis l'étiquette ou cherche-les).`;
+  if (!/^[a-zA-Zµ]{1,5}$/.test(next.unit)) next.unit = 'g';   // « 450g » (taille du pot) n'est pas une unité de dose
+  if (kind === 'food' && (!next.kcal || (slot === 'whey' && !next.p))) return `❌ Pas enregistré : il me faut les kcal et protéines PAR DOSE de « ${next.brand} » (lis l'étiquette ou cherche-les).`;
   if (i >= 0) list[i] = next; else list.push(next);
   await kvSet(PRODUCTS_K(uid), JSON.stringify(list));
   return `✅ ${prev ? `« ${prev.brand} » remplacé par` : 'Ajouté :'} « ${next.brand} » — ${next.dose} ${next.unit}${kind === 'food' ? ` = ${next.kcal} kcal · ${next.p} g protéines` : ' (complément, coché « pris aujourd\'hui »)'}. Bouton « ${next.label} » dans FORME → Repas → Protéines en 1 geste.`;
@@ -535,6 +537,11 @@ async function afterMeal(uid: Uid, meal: MealLog): Promise<{ meal: MealLog; budg
   const surplus = b.mode === 'surplus';
   const head = `🍽️ ${meal.title} — ${meal.kcal} kcal · ${meal.p} g protéines · ${meal.c} g glucides · ${meal.f} g lipides${meal.confidence === 'basse' ? ' (estimation peu sûre : corrige les grammes dans FORME si besoin)' : ''}\n${meal.items.map(i => `• ${i.name} ${i.grams} g : ${i.kcal} kcal · ${i.p} g P`).join('\n')}${meal.assumptions ? `\nℹ️ J'ai compté : ${meal.assumptions}` : ''}${meal.question ? `\n❓ ${meal.question} (réponds-moi et je corrige)` : ''}\n\n📊 Aujourd'hui : ${b.eaten.kcal} / ${b.target} kcal · protéines ${b.eaten.p}/${b.proteinGoal} g → ${b.left >= 0 ? `il te reste ${b.left} kcal${surplus ? ' à manger' : ''}` : surplus ? `objectif atteint ✅ (+${over} kcal)` : `tu as dépassé de ${over} kcal`}.`;
   const hh = Number(localNow().hhmm.slice(0, 2));
+  // 03/12 : repas du soir (après 17h30) = dîner → pas de « prochain repas », la whey de Kouider en doses s'il manque des protéines
+  const evening = meal.slot === 'soir' || localNow(meal.at).hhmm >= '17:30';
+  const whey = uid === 'kouider' ? (await myProducts(uid)).find(pr => pr.slot === 'whey' && pr.kind === 'food' && pr.p > 0) : undefined;
+  const nScoops = whey ? Math.min(2, Math.max(1, Math.round(b.proteinLeft / whey.p))) : 0;
+  const wheyTip = whey ? `${nScoops} dose${nScoops > 1 ? 's' : ''} de ${whey.brand} (${nScoops * whey.dose} ${whey.unit}, +${Math.round(nScoops * whey.p)} g de protéines, ${Math.round(nScoops * whey.kcal)} kcal) dans de l'eau` : 'un skyr nature 250 g (+27 g de protéines)';
   const ask = surplus
     ? (b.left <= 0
       ? `Objectif de la journée ATTEINT (${b.eaten.kcal}/${b.target} kcal). Félicite-le en 2-3 phrases${-b.left > 600 ? ` ; il est ${-b.left} kcal au-dessus : pas grave pour une prise de masse, mais dis-lui de ne pas dépasser autant tous les jours (sinon du gras en plus du muscle)` : ''} ; protéines ${b.eaten.p}/${b.proteinGoal} g${b.proteinLeft > 0 ? ` — il manque ${b.proteinLeft} g de protéines, propose 1 idée` : ''}.`
@@ -545,7 +552,9 @@ async function afterMeal(uid: Uid, meal: MealLog): Promise<{ meal: MealLog; budg
     ? `Ce repas le fait DÉPASSER son objectif de ${over} kcal. Équivalent pour rattraper : ${burnEquivalent(over, kg)}. Dis-le calmement en 3-4 phrases : pas de drame, ce qu'il peut faire (une des options sport chiffrées ci-dessus OU accepter un jour au maintien), et ce qu'il mange encore aujourd'hui s'il a faim (très léger, protéiné).`
     : b.pct >= 75
       ? `Il approche de la limite (${b.pct} %). Avertis-le en 3-4 phrases : « fais attention, laisse de la place pour ce soir », et propose 2 idées précises pour le reste de la journée qui tiennent dans ${b.left} kcal avec le plus de protéines possible.`
-      : `En 2-3 phrases : un retour sur ce repas (protéines suffisantes ? bon choix ?), puis ce qu'il garde pour la suite (${b.left} kcal, ${b.proteinLeft} g de protéines) avec 1 idée pour le prochain repas.`;
+      : evening
+        ? `En 2-3 phrases : un retour sur ce repas (protéines suffisantes ? bon choix ?). C'est son DÎNER : ne propose PAS d'autre repas ni de collation. ${b.proteinLeft >= 8 ? `Il lui manque ${b.proteinLeft} g de protéines → dis-lui exactement : ${wheyTip}.` : 'Ses protéines sont atteintes : dis-lui que sa journée est bouclée.'}`
+        : `En 2-3 phrases : un retour sur ce repas (protéines suffisantes ? bon choix ?), puis ce qu'il garde pour la suite (${b.left} kcal, ${b.proteinLeft} g de protéines) avec 1 idée pour le prochain repas.`;
   const say = await coachSay(`${budgetFacts(b)}\nRepas qu'il vient d'envoyer : ${meal.title} (${meal.items.map(i => `${i.name} ${i.grams} g`).join(', ')})${meal.coach ? ` — remarque : ${meal.coach}` : ''}.`, ask, 450, uid);
   const message = `${head}${say ? `\n\n${say}` : ''}`;
   meal.coach = say || meal.coach;
@@ -686,15 +695,34 @@ export async function jobFoodCoach(): Promise<string> {
   if (!working && at('16:00') && !at('17:30') && await once('snack-pm', date, snack('Goûter'))) sent.push('goûter');
   if (at('18:30') && !at('20:00') && await once('dinner', date, async () => {
     const x = await b();
+    // 03/12 19h30 (Kouider : « il me dit de refaire un repas blanc de poulet alors que j'ai déjà mangé, il devrait plutôt me dire
+    // prends de la protéine, combien de scoops ») : repas déjà pris ce soir (ou il y a < 2 h 30) → pas de 2e dîner, juste ce qui manque.
+    const last = [...x.meals].sort((m1, m2) => m2.at - m1.at)[0];
+    const justAte = !!last && (last.slot === 'soir' || Date.now() - last.at < 150 * 60_000) && localNow(last.at).hhmm >= '16:30';
+    if (justAte) return eveningTopUp(x);
     const ask = x.left <= 150
       ? `Il a déjà presque tout mangé (${x.left} kcal restantes). En 3-4 phrases : pour rester en déficit ce soir, propose un dîner TRÈS léger et protéiné chiffré (ou dis honnêtement que manger un peu au-dessus n'est pas grave si la journée est dure), jamais sauter le dîner s'il a faim.`
-      : `Dis-lui « pour ce soir il te reste ${x.left} kcal et ${x.proteinLeft} g de protéines » et propose 2 dîners halal précis chiffrés qui tiennent dedans (portion en grammes). 4 lignes max.`;
+      : `Dis-lui « pour ce soir il te reste ${x.left} kcal et ${x.proteinLeft} g de protéines » et propose 2 dîners halal précis chiffrés qui tiennent dedans (portion en grammes) ET qui apportent ces ${x.proteinLeft} g de protéines${x.proteinLeft > 45 ? ' (si un dîner n\'y arrive pas, ajoute « + 1 dose de whey »)' : ''}. 4 lignes max.`;
     return `🍲 Ce soir\n${await coachSay(budgetFacts(x), ask, 350)}`;
   })) sent.push('dîner');
   // 21h : pas en déficit → exercices maison pour l'atteindre (avant le message du coucher)
   if (at('21:00') && !at('22:00') && await once('deficit-21h', date, () => deficitCheckText('kouider', true))) sent.push('déficit 21h');
   if (at('21:00') && !at('22:30') && await once('evening', date, eveningSleepMessage)) sent.push('soir');
   return sent.join(', ') || 'rien';
+}
+
+/** Il a déjà dîné : seulement ce qui manque — sa whey (nombre de doses calculé) si ce sont les protéines, rien sinon. */
+export async function eveningTopUp(x: Budget): Promise<string | null> {
+  const whey = (await myProducts('kouider')).find(pr => pr.slot === 'whey' && pr.kind === 'food' && pr.p > 0);
+  if (x.proteinLeft < 8) return null;   // protéines atteintes : pas de message pour pousser à manger
+  if (!whey) return `🥤 Ce soir\nTon repas est noté. Il te manque encore ${x.proteinLeft} g de protéines : un skyr 250 g (+27 g) suffit. Pas besoin d'un 2e repas.`;
+  const fit = Math.max(0, Math.floor(Math.max(0, x.left) / Math.max(1, whey.kcal)));
+  const scoops = Math.min(2, Math.max(1, Math.round(x.proteinLeft / whey.p)), Math.max(1, fit));
+  const p = Math.round(scoops * whey.p), k = Math.round(scoops * whey.kcal);
+  const after = x.left - k;
+  return `🥤 Ce soir\nTon repas est noté, pas besoin d'en refaire un. Il te manque ${x.proteinLeft} g de protéines :\n`
+    + `👉 ${scoops} dose${scoops > 1 ? 's' : ''} de ${whey.brand} (${scoops * whey.dose} ${whey.unit}) dans de l'eau = +${p} g de protéines · ${k} kcal.\n`
+    + `${after >= 0 ? `Tu restes en déficit (encore ${after} kcal de marge).` : `Ça dépasse de ${-after} kcal : prends-en ${scoops > 1 ? '1 seule' : 'une demi'} dose.`} Coche-la dans FORME → Repas (« Protéines en 1 geste »).`;
 }
 
 /** Ligne pour le dossier de Dzaryx (chat, appels) : où il en est aujourd'hui. */
