@@ -79,16 +79,16 @@ export function TodayForm() {
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 12, fontWeight: 600, color: F.muted }}>FORME DU JOUR</div>
             <div style={{ fontSize: 19, fontWeight: 700, color: r ? col(r.score) : F.ink }}>{r ? word(r.score) : 'Pas encore de données montre'}</div>
-            <div style={{ fontSize: 12.5, color: F.muted, marginTop: 2 }}>{ago == null ? 'Aucune donnée reçue' : ago === 0 ? 'Montre synchronisée aujourd\'hui' : `Dernière synchro il y a ${ago} j`}{r?.from ? ' · cœur/VFC d\'hier' : ''}</div>
-            {r?.energy != null && <div style={{ fontSize: 13.5, fontWeight: 700, color: col(r.energy), marginTop: 4 }}><Ico e="⚡" />Énergie maintenant : {r.energy}/100</div>}
+            <div style={{ fontSize: 12.5, color: F.muted, marginTop: 2 }}>{ago == null ? 'Aucune donnée reçue' : ago === 0 ? 'Montre synchronisée aujourd\'hui' : `Dernière synchro il y a ${ago} j`}{r?.from ? ' · cœur d\'hier' : ''}</div>
+            {r?.energy != null && <div style={{ fontSize: 13.5, fontWeight: 700, color: col(r.energy), marginTop: 4 }}><Ico e="⚡" />Batterie du corps : {r.energy}/100</div>}
             {d.series.length > 1 && <div style={{ marginTop: 6 }}><Spark pts={d.series.map(x => x.score)} /></div>}
           </div>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6, marginTop: 12 }}>
-          {mini(l?.hrv ? String(l.hrv) : '—', 'VFC ms', d.usual.hrv ? `hab. ${Math.round(d.usual.hrv)}` : undefined, l?.hrv && d.usual.hrv ? (l.hrv >= d.usual.hrv ? F.green : F.red) : undefined)}
-          {mini(l?.rhr ? String(l.rhr) : '—', 'Cœur repos', d.usual.rhr ? `hab. ${Math.round(d.usual.rhr)}` : undefined, l?.rhr && d.usual.rhr ? (l.rhr <= d.usual.rhr + 2 ? F.green : F.red) : undefined)}
-          {mini(l?.steps ? `${Math.round(l.steps / 100) / 10}k` : '—', 'Pas', d.usual.steps ? `hab. ${Math.round(d.usual.steps / 100) / 10}k` : undefined)}
-          {mini(l?.sleep_h ? `${l.sleep_h} h` : '—', 'Sommeil')}
+          {mini(l?.hrv ? String(l.hrv) : '—', 'Variabilité cœur', d.usual.hrv ? `normal ${Math.round(d.usual.hrv)}` : undefined, l?.hrv && d.usual.hrv ? (l.hrv >= d.usual.hrv ? F.green : F.red) : undefined)}
+          {mini(l?.rhr ? String(l.rhr) : '—', 'Cœur au repos', d.usual.rhr ? `normal ${Math.round(d.usual.rhr)}` : undefined, l?.rhr && d.usual.rhr ? (l.rhr <= d.usual.rhr + 2 ? F.green : F.red) : undefined)}
+          {mini(l?.steps ? Math.round(l.steps).toLocaleString('fr-FR') : '—', 'Pas', d.usual.steps ? `normal ${Math.round(d.usual.steps).toLocaleString('fr-FR')}` : undefined)}
+          {mini(l?.sleep_h ? `${Math.floor(l.sleep_h)} h ${String(Math.round((l.sleep_h % 1) * 60)).padStart(2, '0')}` : '—', 'Sommeil')}
         </div>
         {r?.line && <div style={{ fontSize: 13.5, lineHeight: 1.45, marginTop: 10 }}>{r.line.replace(/^🔋\s*/, '')}</div>}
         <button onClick={() => setGuide(true)} style={{ width: '100%', marginTop: 12, border: 'none', background: F.soft, color: F.accent, borderRadius: 12, padding: '11px', fontWeight: 600, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' }}><Ico e="⌚" />Utiliser Dzaryx depuis ma montre</button>

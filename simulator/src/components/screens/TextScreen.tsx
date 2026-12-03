@@ -201,7 +201,7 @@ export default function TextScreen({ onNavigateVoice, actor = 'kouider' }: Props
       const items: Item[] = [];
 
       for (const h of history) {
-        items.push({ role: h.role === 'user' ? 'user' : 'ai', text: h.content, at: new Date(h.created_at).getTime() });
+        items.push({ role: h.role === 'user' ? 'user' : 'ai', text: h.role === 'user' ? cleanUserText(h.content) : h.content, at: new Date(h.created_at).getTime() });
       }
 
       const usefulProactives = messages
@@ -467,7 +467,7 @@ export default function TextScreen({ onNavigateVoice, actor = 'kouider' }: Props
             Dzaryx
           </span>
           <span style={{ fontFamily: 'Inter', fontSize: 11, fontWeight: 400, color: `color-mix(in srgb, ${actorCol} 53%, transparent)`, letterSpacing: '0.02em' }}>
-            {actor === 'kouider' ? 'PDG' : 'Partenaire'}
+            {actor === 'kouider' ? 'Ton assistant' : 'Partenaire'}
           </span>
         </div>
 
@@ -668,6 +668,13 @@ export default function TextScreen({ onNavigateVoice, actor = 'kouider' }: Props
       </div>
     </div>
   );
+}
+
+// 03/12 : l'historique gardait les consignes internes ajoutées au message (« [Il est réveillé… ne parle pas de jour de congé] »)
+// → on n'affiche que ce que Kouider a vraiment écrit
+function cleanUserText(t: string): string {
+  const c = t.replace(/(^|\n)\s*\[[^\[\]]{40,}\]\s*(?=\n|$)/g, '\n').replace(/^\s*\[(CONTEXTE|NOTE|SYSTÈME|SYSTEME|APPEL|PHOTO)[^\]]*\]\s*/gi, '').replace(/\n{3,}/g, '\n\n').trim();
+  return c || t;
 }
 
 const VIDEO_EXT = /\.(mp4|mov|webm|ogg)(\?.*)?$/i;

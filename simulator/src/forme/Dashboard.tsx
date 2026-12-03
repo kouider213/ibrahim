@@ -8,7 +8,7 @@ import type { Overview } from './api.ts';
 
 type Pt = { label: string; v: number | null; today?: boolean };
 
-const fmtK = (n: number) => n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1).replace('.', ',')}k` : String(Math.round(n));
+const fmtK = (n: number) => Math.round(n).toLocaleString('fr-FR');   // 03/12 : « 13k / 8,0k » → 13 060 / 8 000
 const dayL = (d: string) => ['D', 'L', 'M', 'M', 'J', 'V', 'S'][new Date(`${d}T12:00:00Z`).getUTCDay()]!;
 
 function Rings({ rings, size = 132 }: { rings: Array<{ v: number; max: number; color: string }>; size?: number }) {

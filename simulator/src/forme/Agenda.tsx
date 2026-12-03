@@ -97,7 +97,7 @@ function PlannedCard({ d, onEx }: { d: Day; onEx: (e: PlanEx) => void }) {
         const rows = e.plan?.length ? e.plan : null;
         return (
           <ExBlock key={k} e={e} onOpen={() => onEx(e)} badge={<>
-            <div style={{ fontSize: 12.5, color: F.muted, marginTop: 2 }}>{e.sets} séries × {e.reps}{e.rest ? ` · repos ${e.rest} s` : ''}</div>
+            <div style={{ fontSize: 12.5, color: F.muted, marginTop: 2 }}>{e.sets} série{Number(e.sets) > 1 ? 's' : ''} × {e.reps}{e.rest ? ` · repos ${e.rest} s` : ''}</div>
             {e.record && <div style={{ display: 'inline-block', marginTop: 5, fontSize: 11.5, fontWeight: 700, color: F.gold, background: 'rgba(245,158,11,0.13)', borderRadius: 999, padding: '3px 9px' }}>🏆 Record à battre · {fr(e.record.kg)} kg{e.record.reps ? ` × ${e.record.reps}` : ''}</div>}
           </>}>
             {rows ? (

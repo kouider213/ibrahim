@@ -1,3 +1,10 @@
+## 2026-12-03 (2) — FORME et Chat plus pros (vus en captures)
+- Chat : les consignes internes ajoutées à ses messages (« [Il est réveillé… ne parle pas de jour de congé] ») ne s'affichent plus dans l'historique (cleanUserText) ; en-tête « Ton assistant » au lieu de « PDG ».
+- FORME › Sèche : bilan avec noms d'exercices en FRANÇAIS (dictionnaire de la bibliothèque + noms anglais courants du journal) → plus de « Wide Grip Lat Pulldown », et doublons fusionnés (Lateral raise / Élévation latérale).
+- FORME › Repas : carte simplifiée (brûlé jusqu'ici, déficit visé, calcul lisible, plus de « fourchettes … hormones »), chiffres au format français.
+- FORME › Progrès : étape dépassée = « En retard (prévu le …) » au lieu de « Prochaine deadline » passée ; décimales à la virgule ; « 1 série ».
+- FORME › montre : VFC/hab. → « Variabilité cœur », « normal », pas en chiffres entiers, sommeil en h min, « Batterie du corps ».
+
 ## 2026-12-03 — Kouider seul (plus d'associé) + « envoie-moi n'importe quoi » + boîte à outils + FORME objectif unique
 - Associé (Karim) retiré : SOLO forcé (auth/associate.ts, activation refusée), Réglages › Associé et visite guidée retirés, outils equipe_fik/partage_fik cachés, contexte équipe coupé, prompts sans 50/50 ; base : mot de passe karim effacé, fik:team_log vidé, karim bloqué. Code de l'acteur gardé (inactif).
 - envoie_moi (integrations/envoie-moi.ts) : vraies photos (Wikipédia, image officielle de la page web, Openverse/Pexels/Tavily), liens vérifiés, vidéos YouTube ; recopiées dans Supabase (videos/envoie/…) puis envoyées là où il parle : album Telegram (Telegram écrit, appel, Siri, bouton Action) ou lignes 📹 dans le chat de l'app. turn-channel.ts = canal du tour (ALS) + ajout garanti des médias à la réponse (call.ts, chat.ts via TEXT_COMPLETE, Siri). Aussi dispo en appel Gemini Live.
