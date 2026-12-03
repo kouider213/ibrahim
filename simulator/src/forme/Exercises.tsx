@@ -113,7 +113,7 @@ const ytOf = (q: string) => `https://www.youtube.com/results?search_query=${enco
 
 type DTab = 'about' | 'hist' | 'prog';
 /** Fiche plein écran d'un exercice : celui d'une séance / d'un scan (session) ou de la bibliothèque (id). */
-export function ExerciseSheet({ session, id, onClose, z = 65 }: { session?: SessionInfo | null; id?: string | null; onClose: () => void; z?: number }) {
+export function ExerciseSheet({ session, id, onClose, z = 65, action }: { session?: SessionInfo | null; id?: string | null; onClose: () => void; z?: number; action?: { label: string; onClick: () => void } }) {
   const open = !!session || !!id;
   const [d, setD] = useState<LibDetail | null>(null);
   const [err, setErr] = useState('');
@@ -205,6 +205,10 @@ export function ExerciseSheet({ session, id, onClose, z = 65 }: { session?: Sess
             </>}
             {tab !== 'about' && key && <HistoryTab id={key} prog={tab === 'prog'} />}
           </div>
+          {/* 03/12 : « Remplacer » → on regarde la fiche AVANT de valider */}
+          {action && <div style={{ position: 'sticky', bottom: 0, zIndex: 4, padding: '12px 16px calc(12px + env(safe-area-inset-bottom))', marginBottom: 'calc(-40px - env(safe-area-inset-bottom))', background: `linear-gradient(180deg, transparent, ${F.bg} 30%)` }}>
+            <button onClick={action.onClick} style={{ ...btn, width: '100%', padding: '16px 20px', fontSize: 16 }}>{action.label}</button>
+          </div>}
         </motion.div>
       )}
     </AnimatePresence>,
@@ -378,26 +382,53 @@ export function RecoveryMap({ rec, h = 190 }: { rec: Array<{ muscle: string; pct
 let libCache: LibItem[] | null = null;
 export async function loadLib(): Promise<LibItem[]> { if (!libCache) libCache = (await get<{ items: LibItem[] }>('/api/forme/exlib')).items; return libCache; }
 export const COACH_TO_GROUP: Record<string, string> = { pecs: 'chest', dos: 'back', epaules: 'shoulders', bras: 'biceps', jambes: 'legs', abdos: 'abs' };
-export function LibraryPicker({ open, onClose, onPick, multi = false, group: g0 = null, likeId = null, title = 'Ajouter des exercices', z = 75 }: { open: boolean; onClose: () => void; onPick: (items: LibItem[]) => void; multi?: boolean; group?: string | null; likeId?: string | null; title?: string; z?: number }) {
+export function LibraryPicker({ open, onClose, onPick, multi = false, group: g0 = null, likeId = null, likeName = null, title = 'Ajouter des exercices', z = 75 }: { open: boolean; onClose: () => void; onPick: (items: LibItem[]) => void; multi?: boolean; group?: string | null; likeId?: string | null; likeName?: string | null; title?: string; z?: number }) {
   const [items, setItems] = useState<LibItem[] | null>(libCache);
   const [group, setGroup] = useState<string | null>(g0);
   const [q, setQ] = useState('');
   const [sel, setSel] = useState<LibItem[]>([]);
   const [n, setN] = useState(30);
-  const groupOf = (lib: LibItem[] | null) => { const it = likeId && lib ? lib.find(x => x.id === likeId) : null; return it ? GROUPS.find(gr => it.p.some(m => gr.m.includes(m)))?.id ?? g0 : g0; };
-  useEffect(() => { if (open) { setSel([]); setQ(''); setGroup(groupOf(items)); setN(30); if (!items) void loadLib().then(l => { setItems(l); setGroup(groupOf(l)); }).catch(() => {}); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [peek, setPeek] = useState<LibItem | null>(null);
+  // 03/12 (Kouider : « quand je remplace, il doit aller direct sur les exercices qui se ressemblent ») :
+  // l'exercice d'origine (par id, sinon par nom) → onglet « Similaires » ouvert d'office, classé par ressemblance.
+  const norm = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+  const origOf = (lib: LibItem[] | null): LibItem | null => {
+    if (!lib) return null;
+    const byId = likeId ? lib.find(x => x.id === likeId) : null;
+    if (byId) return byId;
+    const n0 = likeName ? norm(likeName.split(/\s[—–-]\s/).slice(-1)[0] ?? likeName) : '';   // « Cardio fin — Fractionné vélo » → « fractionne velo »
+    return n0 ? lib.find(x => norm(x.fr) === n0 || norm(x.name) === n0) ?? lib.find(x => norm(x.fr).includes(n0) || n0.includes(norm(x.fr))) ?? null : null;
+  };
+  const orig = useMemo(() => open ? origOf(items) : null, [open, items, likeId, likeName]); // eslint-disable-line react-hooks/exhaustive-deps
+  const similar = !multi && (!!likeId || !!likeName);
+  const groupOf = (lib: LibItem[] | null) => { if (similar && (origOf(lib) || g0)) return 'like'; const it = origOf(lib); return it ? GROUPS.find(gr => it.p.some(m => gr.m.includes(m)))?.id ?? g0 : g0; };
+  useEffect(() => { if (open) { setSel([]); setQ(''); setPeek(null); setGroup(groupOf(items)); setN(30); if (!items) void loadLib().then(l => { setItems(l); setGroup(groupOf(l)); }).catch(() => {}); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const list = useMemo(() => {
     if (!items) return [];
     const t = q.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-    const gg = GROUPS.find(x => x.id === group);
     const rank = (x: LibItem) => (x.cat === 'strength' ? 0 : 1) + (['dumbbell', 'barbell', 'cable', 'machine'].includes(x.eq) ? 0 : 1);
-    return items.filter(x => (!t || `${x.fr} ${x.name}`.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(t)) && (!gg || x.p.some(m => gg.m.includes(m)))).sort((a, b) => rank(a) - rank(b));
-  }, [items, group, q]);
-  const pick = (x: LibItem) => { vibrate(10); if (!multi) { onPick([x]); onClose(); return; } setSel(s => s.some(y => y.id === x.id) ? s.filter(y => y.id !== x.id) : [...s, x]); };
+    const txt = (x: LibItem) => !t || `${x.fr} ${x.name}`.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(t);
+    if (group === 'like') {
+      // Similaires : mêmes muscles principaux d'abord, puis même matériel, muscles secondaires en commun
+      const gg = GROUPS.find(gr => orig?.p.some(m => gr.m.includes(m))) ?? GROUPS.find(x => x.id === g0);
+      // cardio (vélo, rameur…) → seulement du cardio ; ses règles : pas de jambes sauf si l'exercice d'origine en est un
+      const LEGS = ['quadriceps', 'hamstrings', 'adductors', 'abductors', 'glutes', 'calves'];
+      const cardioName = /velo|rameur|tapis|elliptique|course|cardio|fractionne|marche|corde|bike|row/.test(norm(likeName ?? ''));
+      if (orig?.cat === 'cardio' || (!orig && cardioName) || (cardioName && orig?.cat !== 'strength')) return items.filter(x => x.cat === 'cardio' && x.id !== orig?.id && txt(x)).sort((a, b) => (a.eq === 'machine' ? 0 : 1) - (b.eq === 'machine' ? 0 : 1));
+      const legsOk = !!orig && orig.p.some(m => LEGS.includes(m));
+      const score = (x: LibItem) => !orig ? 0 : x.p.filter(m => orig.p.includes(m)).length * 10 + (x.eq === orig.eq ? 8 : 0) + x.s.filter(m => orig.s.includes(m) || orig.p.includes(m)).length * 2 - rank(x);
+      return items.filter(x => x.id !== orig?.id && txt(x) && (legsOk || !x.p.some(m => LEGS.includes(m))) && (orig ? x.p.some(m => orig.p.includes(m)) : !!gg && x.p.some(m => gg.m.includes(m)))).sort((a, b) => score(b) - score(a) || rank(a) - rank(b));
+    }
+    const gg = GROUPS.find(x => x.id === group);
+    return items.filter(x => txt(x) && (!gg || x.p.some(m => gg.m.includes(m)))).sort((a, b) => rank(a) - rank(b));
+  }, [items, group, q, orig]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 03/12 : en « Remplacer », toucher un exercice ouvre sa fiche ; on valide depuis la fiche
+  const pick = (x: LibItem) => { vibrate(10); if (!multi) { setPeek(x); return; } setSel(s => s.some(y => y.id === x.id) ? s.filter(y => y.id !== x.id) : [...s, x]); };
   return (
     <Sheet open={open} onClose={onClose} z={z} title={<div style={{ fontSize: 20, fontWeight: 700, paddingTop: 6 }}>{title}</div>}>
       <input value={q} onChange={e => setQ(e.target.value)} placeholder="Chercher un exercice" style={{ ...input, borderRadius: 12, background: F.tile, border: 'none', marginBottom: 8 }} />
       <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 8, scrollbarWidth: 'none' }}>
+        {similar && <button onClick={() => setGroup('like')} style={{ flexShrink: 0, padding: '7px 12px', borderRadius: 999, border: 'none', background: group === 'like' ? F.accent : F.tile, color: group === 'like' ? '#fff' : F.ink, fontWeight: 600, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>Similaires</button>}
         {GROUPS.map(x => <button key={x.id} onClick={() => setGroup(group === x.id ? null : x.id)} style={{ flexShrink: 0, padding: '7px 12px', borderRadius: 999, border: 'none', background: group === x.id ? F.ink : F.tile, color: group === x.id ? F.bg : F.ink, fontWeight: 600, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>{x.label}</button>)}
       </div>
       {!items && <div style={{ display: 'flex', justifyContent: 'center', padding: 30 }}><Spinner /></div>}
@@ -410,6 +441,8 @@ export function LibraryPicker({ open, onClose, onPick, multi = false, group: g0 
           </button>); })}
       </div>
       {list.length > n && <button onClick={() => setN(n + 30)} style={{ ...ghostBtn, width: '100%', marginTop: 8 }}>Voir plus</button>}
+      {group === 'like' && orig && <div style={{ fontSize: 12, color: F.muted, margin: '0 4px 6px' }}>Même muscle que {orig.fr} ({orig.p.map(m => MUSCLE_FR[m] ?? m).join(', ')}), les plus proches en premier.</div>}
+      <ExerciseSheet session={peek ? { name: peek.fr, img: peek.img, id: peek.id } : null} onClose={() => setPeek(null)} z={z + 2} action={peek ? { label: `${title.startsWith('Remplacer') ? 'Remplacer par' : 'Choisir'} cet exercice`, onClick: () => { vibrate(12); onPick([peek]); setPeek(null); onClose(); } } : undefined} />
       {multi && <div style={{ position: 'sticky', bottom: 0, paddingTop: 10, background: F.bg }}><button disabled={!sel.length} onClick={() => { onPick(sel); onClose(); }} style={{ ...btn, width: '100%', opacity: sel.length ? 1 : 0.5 }}>Ajouter {sel.length ? `(${sel.length})` : ''}</button></div>}
     </Sheet>
   );
