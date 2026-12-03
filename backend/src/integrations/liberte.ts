@@ -1994,18 +1994,25 @@ export function parseMedTake(text: string): { n: number; total: boolean; rest?: 
   const rest = !planOnly && left.length >= 3 || /marre|moral|fatigu|triste|stress|angoiss|d[ée]prim|craqu|pleur|seul|[ée]nerv|peux plus|en peux|mal\b|dur\b|travail|boulot|taf|aide/.test(t);
   // 11/11 : « j'en ai repris 2 en plus » = vraie prise EN PLUS (pas le doublon d'une prise dont il reparle)
   const extra = /\ben plus\b|\brepris\b|\breprends?\b|\brajout\w*|\bajout\w*|\bnouvelle prise\b|\bune autre\b|\bencore (un|une|\d)/.test(t);
-  return { n, total: /aujourd|aujaurd|auj\b|en tout|au total|depuis ce matin|dans la journ[ée]e/.test(t), rest, ...(extra ? { extra } : {}) };
+  // 03/12 10h51 « Je déjà pris 3 demi mais je vais pas prendre plus » (3 déjà notés) → +3 → « 6 demis, 3 de trop » + message de crise.
+  // « déjà pris N » = son TOTAL du jour, jamais une nouvelle prise. « c'est faux je pris que 3 » = CORRECTION → remplace le total.
+  const fix = !extra && /\bfaux\b|\bque (\d|un|une|deux|trois|quatre|cinq|six)|\bseulement\b|\bjuste \d|\berreur\b|\btromp|\bcorrig|\bpas (\d+|six|cinq|quatre) demi/.test(t);
+  const total = !extra && (fix || /aujourd|aujaurd|auj\b|en tout|au total|depuis ce matin|dans la journ[ée]e|\bd[ée]j[àa](?![a-zà-ÿ])/.test(t));
+  return { n, total, rest, ...(extra ? { extra } : {}), ...(fix ? { fix } : {}) };
 }
 /** Exécutée par le code (orchestrateur), réponse directe. « aujourd'hui / en tout » = TOTAL du jour → on n'ajoute que la différence. */
-export async function runMedTake(c: { n: number; total: boolean; extra?: boolean }): Promise<string> {
+export async function runMedTake(c: { n: number; total: boolean; extra?: boolean; fix?: boolean }): Promise<string> {
   const s = await getLib();
   if (!s) return 'Programme LIBERTÉ pas encore commencé.';
   const today = localNow().date;
   let add = c.n;
   if (c.total) {
     const already = takenOn(await readLibLog(), today);
+    // 03/12 « Non c'est faux je pris que 3 demi » : il corrige → SON chiffre remplace le compte (et efface le faux dépassement)
+    if (c.fix && already > c.n) return (await liberteTool({ action: 'total', n: c.n }, 'kouider'))
+      .replace(/ → FÉLICITE-LE.*?choisi\./s, '.').replace(/ Au-dessus du plan :.*?on repart\./s, '').replace(/ Merci pour la vérité\./, ' Corrigé, désolé pour l\'erreur 🙏');
     add = c.n - already;
-    if (add <= 0) return `✅ Déjà noté : ${halvesShort(already)} aujourd'hui${add < 0 ? ` (tu dis ${halvesShort(c.n)} — dis-moi « corrige liberté » si mon compte est faux)` : ''}. Rien ajouté.`;
+    if (add <= 0) return `✅ Déjà noté : ${halvesShort(already)} aujourd'hui${add < 0 ? ` (tu dis ${halvesShort(c.n)} — dis-moi « c'est faux, j'en ai pris que ${halvesShort(c.n)} » si mon compte est faux)` : ''}. Rien ajouté.${add === 0 && already <= allowedOn(s, today) ? ' Tu es dans ton plan ✅ Tiens bon, je suis avec toi 💪' : ''}`;
   }
   const r = await liberteTool({ action: 'prise', n: add, nouvelle: c.total || c.extra ? true : undefined }, 'kouider');
   // 10/11 05h53 : la consigne du cerveau (« demande-lui de confirmer puis rappelle liberte prise avec nouvelle:true ») lui était affichée telle quelle
