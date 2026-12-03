@@ -535,10 +535,10 @@ async function afterMeal(uid: Uid, meal: MealLog): Promise<{ meal: MealLog; budg
   const kg = (await getFormeProfile(uid)).weightKg;
   const over = -b.left;
   const surplus = b.mode === 'surplus';
-  const head = `🍽️ ${meal.title} — ${meal.kcal} kcal · ${meal.p} g protéines · ${meal.c} g glucides · ${meal.f} g lipides${meal.confidence === 'basse' ? ' (estimation peu sûre : corrige les grammes dans FORME si besoin)' : ''}\n${meal.items.map(i => `• ${i.name} ${i.grams} g : ${i.kcal} kcal · ${i.p} g P`).join('\n')}${meal.assumptions ? `\nℹ️ J'ai compté : ${meal.assumptions}` : ''}${meal.question ? `\n❓ ${meal.question} (réponds-moi et je corrige)` : ''}\n\n📊 Aujourd'hui : ${b.eaten.kcal} / ${b.target} kcal · protéines ${b.eaten.p}/${b.proteinGoal} g → ${b.left >= 0 ? `il te reste ${b.left} kcal${surplus ? ' à manger' : ''}` : surplus ? `objectif atteint ✅ (+${over} kcal)` : `tu as dépassé de ${over} kcal`}.`;
+  const evening = meal.slot === 'soir' || localNow(meal.at).hhmm >= '17:30';
+  const head = `🍽️ ${meal.title} — ${meal.kcal} kcal · ${meal.p} g protéines · ${meal.c} g glucides · ${meal.f} g lipides${meal.confidence === 'basse' ? ' (estimation peu sûre : corrige les grammes dans FORME si besoin)' : ''}\n${meal.items.map(i => `• ${i.name} ${i.grams} g : ${i.kcal} kcal · ${i.p} g P`).join('\n')}${meal.assumptions ? `\nℹ️ J'ai compté : ${meal.assumptions}` : ''}${meal.question ? `\n❓ ${meal.question} (réponds-moi et je corrige)` : ''}\n\n📊 Aujourd'hui : ${b.eaten.kcal} / ${b.target} kcal · protéines ${b.eaten.p}/${b.proteinGoal} g → ${b.left >= 0 ? (evening && !surplus ? `marge de ${b.left} kcal (pas besoin de la manger, ton déficit n'en est que meilleur)` : `il te reste ${b.left} kcal${surplus ? ' à manger' : ''}`) : surplus ? `objectif atteint ✅ (+${over} kcal)` : `tu as dépassé de ${over} kcal`}.`;
   const hh = Number(localNow().hhmm.slice(0, 2));
   // 03/12 : repas du soir (après 17h30) = dîner → pas de « prochain repas », la whey de Kouider en doses s'il manque des protéines
-  const evening = meal.slot === 'soir' || localNow(meal.at).hhmm >= '17:30';
   const whey = uid === 'kouider' ? (await myProducts(uid)).find(pr => pr.slot === 'whey' && pr.kind === 'food' && pr.p > 0) : undefined;
   const nScoops = whey ? Math.min(2, Math.max(1, Math.round(b.proteinLeft / whey.p))) : 0;
   const wheyTip = whey ? `${nScoops} dose${nScoops > 1 ? 's' : ''} de ${whey.brand} (${nScoops * whey.dose} ${whey.unit}, +${Math.round(nScoops * whey.p)} g de protéines, ${Math.round(nScoops * whey.kcal)} kcal) dans de l'eau` : 'un skyr nature 250 g (+27 g de protéines)';
@@ -550,10 +550,11 @@ async function afterMeal(uid: Uid, meal: MealLog): Promise<{ meal: MealLog; budg
         : `En 2-3 phrases : un retour sur ce repas (assez de protéines ? assez de calories pour une prise de masse ?), puis ce qu'il lui reste à manger aujourd'hui (${b.left} kcal, ${b.proteinLeft} g de protéines) avec 1 idée de prochain repas bien calorique.`)
     : over > 0
     ? `Ce repas le fait DÉPASSER son objectif de ${over} kcal. Équivalent pour rattraper : ${burnEquivalent(over, kg)}. Dis-le calmement en 3-4 phrases : pas de drame, ce qu'il peut faire (une des options sport chiffrées ci-dessus OU accepter un jour au maintien), et ce qu'il mange encore aujourd'hui s'il a faim (très léger, protéiné).`
-    : b.pct >= 75
-      ? `Il approche de la limite (${b.pct} %). Avertis-le en 3-4 phrases : « fais attention, laisse de la place pour ce soir », et propose 2 idées précises pour le reste de la journée qui tiennent dans ${b.left} kcal avec le plus de protéines possible.`
-      : evening
-        ? `En 2-3 phrases : un retour sur ce repas (protéines suffisantes ? bon choix ?). C'est son DÎNER : ne propose PAS d'autre repas ni de collation. ${b.proteinLeft >= 8 ? `Il lui manque ${b.proteinLeft} g de protéines → dis-lui exactement : ${wheyTip}.` : 'Ses protéines sont atteintes : dis-lui que sa journée est bouclée.'}`
+    // 03/12 20h44 (« il me dit encore de manger alors que j'ai le ventre rempli ») : le dîner passe AVANT « approche de la limite »
+    : evening
+      ? `En 2-3 phrases : un retour sur ce repas (protéines suffisantes ? bon choix ?). C'est son DÎNER, il a le ventre plein : ne propose AUCUN autre repas, aucune collation, ne parle pas des kcal restantes à manger. ${b.proteinLeft >= 8 ? `Il lui manque ${b.proteinLeft} g de protéines → dis-lui seulement : ${wheyTip} (s'il n'a plus faim, ce n'est pas grave).` : 'Ses protéines sont atteintes : dis-lui que sa journée est bouclée.'}`
+      : b.pct >= 75
+        ? `Il approche de la limite (${b.pct} %). Avertis-le en 3-4 phrases : « fais attention, laisse de la place pour ce soir », et propose 2 idées précises pour le reste de la journée qui tiennent dans ${b.left} kcal avec le plus de protéines possible.`
         : `En 2-3 phrases : un retour sur ce repas (protéines suffisantes ? bon choix ?), puis ce qu'il garde pour la suite (${b.left} kcal, ${b.proteinLeft} g de protéines) avec 1 idée pour le prochain repas.`;
   const say = await coachSay(`${budgetFacts(b)}\nRepas qu'il vient d'envoyer : ${meal.title} (${meal.items.map(i => `${i.name} ${i.grams} g`).join(', ')})${meal.coach ? ` — remarque : ${meal.coach}` : ''}.`, ask, 450, uid);
   const message = `${head}${say ? `\n\n${say}` : ''}`;
@@ -565,6 +566,13 @@ async function afterMeal(uid: Uid, meal: MealLog): Promise<{ meal: MealLog; budg
 }
 
 // ── Photo envoyée sur Telegram (outil forme action meal_photo) ──────────────
+/** 03/12 : consigne pour le cerveau qui recopie — après un dîner, il ne propose plus rien à manger (il avait inventé « skyr + banane + amandes »). */
+export function dinnerNote(meal: { slot: string; at: number }): string {
+  return meal.slot === 'soir' || localNow(meal.at).hhmm >= '17:30'
+    ? "\n\n[CONSIGNE : c'est son DÎNER, il a le ventre plein. Ne propose AUCUN autre aliment, collation ni repas, ne dis pas « il te reste X kcal à manger ». S'il manque des protéines, seulement la dose de whey écrite ci-dessus. Message déjà envoyé : réponds en 1 phrase courte ou rien.]"
+    : '';
+}
+
 export async function mealFromTelegram(note = ''): Promise<string> {
   const { lastTelegramPhoto } = await import('./forme.js');
   const ph = await lastTelegramPhoto();
@@ -579,7 +587,7 @@ export async function mealFromTelegram(note = ''): Promise<string> {
     if (seen) return `${await checkFood(seen.trim())}\n\n(Pas noté dans FORME : dis « je l'ai mangé » pour l'enregistrer.)`;
   }
   const r = await analyzeMealPhoto('kouider', { base64: ph.b64, mime: ph.mime }, { note });
-  return `${r.message}\n\n(déjà envoyé sur son Telegram et enregistré dans FORME → Repas)`;
+  return `${r.message}\n\n(déjà envoyé sur son Telegram et enregistré dans FORME → Repas)${dinnerNote(r.meal)}`;
 }
 
 // ── Sommeil : matin au réveil, soir avant de dormir ─────────────────────────
