@@ -1,3 +1,6 @@
+## 2026-12-03 — Rappel de lieu : plus de « Tu es chez Lidl » depuis la maison
+- place-reminders.ts : enseignes ignorées la nuit (21:30-07:00), à < 170 m de la maison/du travail, et si Google dit le magasin fermé (faux déclenchement 00:02, maison à 260 m d’un Lidl). Rappel fz6zis réarmé.
+
 ## 02/12/2026 (6) — Revue « chaque détail compte »
 - Rappels de lieu : messages jamais triés en résumé ni gardés par le bouclier famille (c'est sa demande) ; longues listes coupées en plusieurs messages (avant : coupées à 4 000 caractères) ; échec du travail → message « redemande-le-moi ».
 - Magasins : seuils GPS élargis (GPS à ±100 m dans un magasin), arrêts déjà regardés gardés 7 j (maison/travail = 0 appel Google), 2e regard « magasins les plus proches » si l'enseigne n'est pas dans les 20 lieux connus, enseigne reconnue par mot entier (« Actions sociales » ≠ Action), « Tu es chez … ».
