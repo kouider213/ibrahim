@@ -9,10 +9,10 @@ import { getBrandInfo, type BrandInfo } from '../../integrations/brand-info.js';
 const router = Router();
 
 const sym = (c: string) => (c === 'EUR' ? 'EUR' : c === 'USD' ? 'USD' : 'DA');
-const money = (n: number, c: string) => `${Math.round(n).toLocaleString('fr-FR')} ${sym(c)}`;
+const money = (n: number, c: string) => `${Math.round(n).toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ')} ${sym(c)}`;
 
 // Récupère le logo (PNG/JPEG uniquement — pdfkit ne gère pas SVG/WebP). Best-effort.
-async function fetchLogoBuffer(): Promise<Buffer | null> {
+export async function fetchLogoBuffer(): Promise<Buffer | null> {
   let url = 'https://fikconciergerie.com/logo.png';
   try {
     const { data } = await supabase.from('site_settings').select('logo_url').eq('id', 1).single();
@@ -47,7 +47,7 @@ interface VoucherData {
 
 type Row = [string, string] | [string, string, string];
 
-function buildVoucherPDF(d: VoucherData, ref: string, logo: Buffer | null, brand: BrandInfo): Promise<Buffer> {
+export function buildVoucherPDF(d: VoucherData, ref: string, logo: Buffer | null, brand: BrandInfo): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: 'A4', margins: { top: 0, bottom: 50, left: 50, right: 50 } });
     const chunks: Buffer[] = [];
@@ -79,7 +79,7 @@ function buildVoucherPDF(d: VoucherData, ref: string, logo: Buffer | null, brand
     doc.font('Helvetica').fontSize(8.5).fillColor(SUB)
       .text('Conciergerie premium · Location · Vente · Immobilier · Import — Oran, Algérie', tx, headY + 28, { width: R - tx });
     doc.font('Helvetica').fontSize(8.5).fillColor(SUB)
-      .text('WhatsApp +32 466 31 14 69   ·   fikconciergerie.com', tx, headY + 41, { width: R - tx });
+      .text(`WhatsApp ${brand.whatsapp}   ·   fikconciergerie.com`, tx, headY + 41, { width: R - tx });
 
     // ── Titre + bloc référence ──
     let y = 108;
@@ -87,7 +87,7 @@ function buildVoucherPDF(d: VoucherData, ref: string, logo: Buffer | null, brand
     // Badge "CONFIRMÉ"
     const badgeW = 92, badgeX = R - badgeW;
     doc.roundedRect(badgeX, y - 2, badgeW, 22, 11).fill(GREEN);
-    doc.font('Helvetica-Bold').fontSize(9.5).fillColor('#ffffff').text('✓ CONFIRMÉ', badgeX, y + 4, { width: badgeW, align: 'center' });
+    doc.font('Helvetica-Bold').fontSize(9.5).fillColor('#ffffff').text('CONFIRMÉ', badgeX, y + 4, { width: badgeW, align: 'center' });
     y += 28;
     doc.font('Helvetica').fontSize(9.5).fillColor(SUB)
       .text(`N° ${ref}`, X, y, { continued: true })
@@ -120,7 +120,7 @@ function buildVoucherPDF(d: VoucherData, ref: string, logo: Buffer | null, brand
 
     section('Réservation', [
       ['Véhicule', d.vehicle || ''],
-      ['Période', (d.start_date || d.end_date) ? `${d.start_date || '—'}   →   ${d.end_date || '—'}` : ''],
+      ['Période', (d.start_date || d.end_date) ? `du ${d.start_date || '—'} au ${d.end_date || '—'}` : ''],
       ['Lieu de récupération', d.pickup || ''],
       ['Lieu de dépôt', d.dropoff || ''],
     ]);
@@ -140,6 +140,8 @@ function buildVoucherPDF(d: VoucherData, ref: string, logo: Buffer | null, brand
       X, y, { width: W, align: 'left', lineGap: 2 });
 
     // ── Pied de page ──
+    // pas de marge basse pour le pied de page, sinon pdfkit ouvre des pages blanches
+    doc.page.margins.bottom = 0;
     const footY = doc.page.height - 60;
     doc.rect(X, footY, W, 1).fill(LINE);
     doc.font('Helvetica-Bold').fontSize(8.5).fillColor(DARK)

@@ -1,3 +1,8 @@
+## 2026-12-03 — Devis et bon de réservation niveau pro
+- quote.ts : devis PDF refait dans la charte du bon de réservation (logo, bandeau or, tableau, total en encadré, « valable jusqu'au »), flèches/emojis retirés des lignes (Helvetica ne les affiche pas).
+- reservation-voucher.ts : plus de 2 pages blanches en trop (pied de page sous la marge), période « du … au … » au lieu d'une flèche cassée, badge « CONFIRMÉ » sans ✓ cassé, WhatsApp de l'en-tête lu depuis l'admin du site.
+- Site (autolux-location dfd27fc) : bande « Bientôt chez Fik » retirée de l'accueil, « livraison » vague → aéroport d'Oran / agence, numéro formaté sur À propos.
+
 ## 2026-12-03 — Liberté : vraies félicitations sous la limite
 - liberte.ts : jour fini sous l’autorisé → message « 🏆 BRAVO » le soir (21h15) et dans le message du matin, bonus cagnotte +1 € par demi en moins (max 3 €, dès 02/12), série de jours sous la limite, demis évités ; action total + cerveau félicitent sans « mais ». Messages anti-rebond reformulés sans « bravo… mais ».
 
