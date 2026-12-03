@@ -41,11 +41,11 @@ function BigExercise({ e, n, onOpen }: { e: PlanEx; n: number; onOpen: () => voi
     <div style={{ ...card, padding: 0, overflow: 'hidden' }}>
       <button onClick={onOpen} style={{ display: 'block', width: '100%', border: 'none', padding: 0, background: F.tile, cursor: 'pointer', position: 'relative' }} aria-label={`Fiche ${e.name}`}>
         {e.demo?.length ? <Anim img={e.demo} alt={e.name} h={200} style={{ width: '100%', objectFit: 'contain' }} /> : <div style={{ height: 120, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 44 }}>🏋️</div>}
-        <span style={{ position: 'absolute', top: 10, left: 10, background: 'rgba(0,0,0,0.6)', color: '#fff', fontWeight: 800, fontSize: 14, borderRadius: 999, width: 30, height: 30, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{n}</span>
+        <span style={{ position: 'absolute', top: 10, left: 10, background: 'rgba(0,0,0,0.6)', color: '#fff', fontWeight: 680, fontSize: 14, borderRadius: 999, width: 30, height: 30, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{n}</span>
         <span style={{ position: 'absolute', bottom: 10, right: 10, background: 'rgba(0,0,0,0.6)', color: '#fff', fontWeight: 600, fontSize: 12.5, borderRadius: 999, padding: '5px 10px' }}>Voir comment faire ›</span>
       </button>
       <div style={{ padding: '14px 16px 16px' }}>
-        <div style={{ fontSize: 21, fontWeight: 750, letterSpacing: '-0.02em', lineHeight: 1.2 }}>{e.name}</div>
+        <div style={{ fontSize: 21, fontWeight: 680, letterSpacing: '-0.02em', lineHeight: 1.2 }}>{e.name}</div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
           {[`${e.sets} série${e.sets > 1 ? 's' : ''}`, `${e.reps}${/min|s$|côté/.test(String(e.reps)) ? '' : ' reps'}`, e.rest ? `repos ${e.rest} s` : null].filter(Boolean).map(t => (
             <span key={t} style={{ fontSize: 14.5, fontWeight: 650, background: F.bg, borderRadius: 10, padding: '7px 12px' }}>{t}</span>
@@ -134,10 +134,10 @@ export function SessionEditor({ day, onClose, onSaved }: { day: AgendaDay | null
     <Sheet open={!!day} onClose={onClose} z={66} title={day ? (
       <div style={{ paddingTop: 4 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span style={{ fontSize: 11.5, fontWeight: 800, color: '#fff', background: F.accent, borderRadius: 999, padding: '4px 10px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{day.status === 'today' ? "Aujourd'hui" : 'À venir'}</span>
+          <span style={{ fontSize: 11.5, fontWeight: 680, color: '#fff', background: F.accent, borderRadius: 999, padding: '4px 10px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{day.status === 'today' ? "Aujourd'hui" : 'À venir'}</span>
           <span style={{ fontSize: 14, color: F.muted, textTransform: 'capitalize' }}>{longDay(day.date)}{time ? ` · ${time}` : ''}</span>
         </div>
-        <div style={{ fontSize: 27, fontWeight: 800, letterSpacing: '-0.03em', marginTop: 8, lineHeight: 1.15 }}>{day.emoji ? `${day.emoji} ` : ''}{day.label}</div>
+        <div style={{ fontSize: 27, fontWeight: 680, letterSpacing: '-0.03em', marginTop: 8, lineHeight: 1.15 }}>{day.emoji ? `${day.emoji} ` : ''}{day.label}</div>
       </div>
     ) : null}>
       {day && !edit && <>

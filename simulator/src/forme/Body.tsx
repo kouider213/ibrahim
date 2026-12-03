@@ -27,7 +27,7 @@ function Circles({ zones, before }: { zones: Analysis['zones']; before?: boolean
     return (
       <motion.div key={i} initial={{ scale: 0, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay: 0.3 + i * 0.15, type: 'spring' }}
         style={{ position: 'absolute', left: `${x * 100}%`, top: `${y * 100}%`, width: `${r * 200}%`, aspectRatio: '1', transform: 'translate(-50%, -50%)', borderRadius: '50%', border: `3px solid ${c}`, boxShadow: `0 0 0 2px rgba(255,255,255,0.7), 0 0 18px ${c}88`, pointerEvents: 'none' }}>
-        <div style={{ position: 'absolute', top: -11, left: -11, width: 22, height: 22, borderRadius: 11, background: c, color: '#fff', fontSize: 12, fontWeight: 900, display: 'flex', alignItems: 'center', justifyContent: 'center', border: '2px solid #fff' }}>{i + 1}</div>
+        <div style={{ position: 'absolute', top: -11, left: -11, width: 22, height: 22, borderRadius: 11, background: c, color: '#fff', fontSize: 12, fontWeight: 740, display: 'flex', alignItems: 'center', justifyContent: 'center', border: '2px solid #fff' }}>{i + 1}</div>
       </motion.div>
     );
   })}</>;
@@ -39,7 +39,7 @@ function Framed({ url, zones, before, label }: { url: string | null; zones: Anal
       <div style={{ position: 'relative', borderRadius: 18, overflow: 'hidden', background: F.dark }}>
         {url ? <img src={url} alt={label} style={{ width: '100%', display: 'block' }} /> : <div style={{ aspectRatio: '3/4' }} />}
         <Circles zones={zones} before={before} />
-        <div style={{ position: 'absolute', left: 8, bottom: 8, background: before ? 'rgba(0,0,0,0.6)' : F.accent, color: '#fff', borderRadius: 999, padding: '4px 10px', fontSize: 11.5, fontWeight: 900, letterSpacing: '0.08em' }}>{label}</div>
+        <div style={{ position: 'absolute', left: 8, bottom: 8, background: before ? 'rgba(0,0,0,0.6)' : F.accent, color: '#fff', borderRadius: 999, padding: '4px 10px', fontSize: 11.5, fontWeight: 740, letterSpacing: '0.08em' }}>{label}</div>
       </div>
     </div>
   );
@@ -53,13 +53,13 @@ export function Compare({ photo, before, a, onReanalyze, onRetake, photos, onPic
   return (
     <div>
       {onPickBefore && others.length > 0 && <div style={{ marginBottom: 12 }}>
-        <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 6, display: 'flex', alignItems: 'center', gap: 8 }}><Ico e="👆" />Choisis ta photo AVANT {picking && <><Spinner size={14} /> <span style={{ fontWeight: 600, color: F.muted }}>nouvelle comparaison…</span></>}</div>
+        <div style={{ fontSize: 13, fontWeight: 680, marginBottom: 6, display: 'flex', alignItems: 'center', gap: 8 }}><Ico e="👆" />Choisis ta photo AVANT {picking && <><Spinner size={14} /> <span style={{ fontWeight: 600, color: F.muted }}>nouvelle comparaison…</span></>}</div>
         <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 4 }}>
           {others.map(p => {
             const on = before?.id === p.id;
             return <button key={p.id} disabled={picking} onClick={() => !on && onPickBefore(p.id)} style={{ position: 'relative', flexShrink: 0, width: 64, aspectRatio: '3/4', padding: 0, borderRadius: 10, overflow: 'hidden', border: on ? `3px solid ${F.accent}` : '3px solid transparent', background: F.dark, cursor: 'pointer', opacity: picking && !on ? 0.5 : 1 }}>
               <img src={p.url!} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-              <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.65)', color: '#fff', fontSize: 9.5, fontWeight: 800, padding: '2px 0' }}>{p.date.slice(8)}/{p.date.slice(5, 7)} · {p.pose}</div>
+              <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.65)', color: '#fff', fontSize: 9.5, fontWeight: 680, padding: '2px 0' }}>{p.date.slice(8)}/{p.date.slice(5, 7)} · {p.pose}</div>
             </button>;
           })}
         </div>
@@ -81,27 +81,27 @@ export function Compare({ photo, before, a, onReanalyze, onRetake, photos, onPic
             <img src={before.url ?? ''} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
           </div>
           <div style={{ position: 'absolute', top: 0, bottom: 0, left: `${pos}%`, width: 3, background: 'var(--f-card)', transform: 'translateX(-50%)', boxShadow: '0 0 8px rgba(0,0,0,0.4)' }}>
-            <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%,-50%)', width: 36, height: 36, borderRadius: 18, background: 'var(--f-card)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900 }}>⇆</div>
+            <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%,-50%)', width: 36, height: 36, borderRadius: 18, background: 'var(--f-card)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 740 }}>⇆</div>
           </div>
-          <div style={{ position: 'absolute', left: 8, top: 8, background: 'rgba(0,0,0,0.6)', color: '#fff', borderRadius: 999, padding: '4px 10px', fontSize: 11.5, fontWeight: 900 }}>AVANT</div>
-          <div style={{ position: 'absolute', right: 8, top: 8, background: F.accent, color: '#fff', borderRadius: 999, padding: '4px 10px', fontSize: 11.5, fontWeight: 900 }}>MAINTENANT</div>
+          <div style={{ position: 'absolute', left: 8, top: 8, background: 'rgba(0,0,0,0.6)', color: '#fff', borderRadius: 999, padding: '4px 10px', fontSize: 11.5, fontWeight: 740 }}>AVANT</div>
+          <div style={{ position: 'absolute', right: 8, top: 8, background: F.accent, color: '#fff', borderRadius: 999, padding: '4px 10px', fontSize: 11.5, fontWeight: 740 }}>MAINTENANT</div>
         </div>
       )}
       <div style={{ ...darkCard, marginTop: 12, display: 'flex', gap: 14, alignItems: 'center' }}>
-        <Ring value={a.score} max={100} size={78} stroke={8} color={a.score >= 55 ? F.green : a.score >= 45 ? F.gold : F.accent}><div style={{ fontSize: 20, fontWeight: 900 }}>{a.score}</div></Ring>
+        <Ring value={a.score} max={100} size={78} stroke={8} color={a.score >= 55 ? F.green : a.score >= 45 ? F.gold : F.accent}><div style={{ fontSize: 20, fontWeight: 740 }}>{a.score}</div></Ring>
         <div style={{ fontSize: 14, lineHeight: 1.45 }}>{a.summary}</div>
       </div>
       <Section a="Ce qui a" b="changé" />
       {a.zones.map((z, i) => (
         <div key={i} style={{ ...card, display: 'flex', gap: 12, alignItems: 'flex-start', padding: 12, marginBottom: 8 }}>
-          <div style={{ width: 28, height: 28, borderRadius: 14, background: TREND[z.trend], color: '#fff', fontWeight: 900, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{i + 1}</div>
-          <div><div style={{ fontWeight: 800 }}>{z.label} <span style={{ fontSize: 12, color: TREND[z.trend], fontWeight: 800 }}>· {z.trend}</span></div><div style={{ fontSize: 13.5, color: F.muted, marginTop: 2 }}>{z.note}</div></div>
+          <div style={{ width: 28, height: 28, borderRadius: 14, background: TREND[z.trend], color: '#fff', fontWeight: 740, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{i + 1}</div>
+          <div><div style={{ fontWeight: 680 }}>{z.label} <span style={{ fontSize: 12, color: TREND[z.trend], fontWeight: 680 }}>· {z.trend}</span></div><div style={{ fontSize: 13.5, color: F.muted, marginTop: 2 }}>{z.note}</div></div>
         </div>
       ))}
       <Section a="Mes" b="conseils" />
       <div style={{ ...card }}>
         {a.advice.map((x, i) => <div key={i} style={{ display: 'flex', gap: 10, padding: '7px 0', fontSize: 14.5, lineHeight: 1.4 }}><span>🎯</span><span>{x}</span></div>)}
-        {a.focus.length > 0 && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>{a.focus.map(f => <span key={f} style={{ background: F.soft, color: F.accent, borderRadius: 999, padding: '5px 11px', fontSize: 12.5, fontWeight: 800 }}>💪 {f}</span>)}</div>}
+        {a.focus.length > 0 && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>{a.focus.map(f => <span key={f} style={{ background: F.soft, color: F.accent, borderRadius: 999, padding: '5px 11px', fontSize: 12.5, fontWeight: 680 }}>💪 {f}</span>)}</div>}
       </div>
       <div style={{ fontSize: 12, color: F.muted, textAlign: 'center', marginTop: 10 }}>Analyse par Claude · envoyée à Dzaryx · photos privées (jamais partagées)</div>
       {onRetake && <button onClick={onRetake} style={{ ...btn, width: '100%', marginTop: 10 }}><Ico e="📸" />Reprendre la photo</button>}
@@ -153,13 +153,13 @@ function Camera({ ghost, onShot, onClose }: { ghost: string | null; onShot: (dat
         {!ghost && !failed && <svg viewBox="0 0 100 160" preserveAspectRatio="xMidYMid meet" style={{ position: 'absolute', inset: '8% 18%', width: '64%', height: '84%', opacity: 0.45, pointerEvents: 'none' }}>
           <g fill="none" stroke="#fff" strokeWidth="1.2" strokeDasharray="3 3"><circle cx="50" cy="16" r="10" /><path d="M30 34 Q50 28 70 34 L76 80 M30 34 L24 80 M36 34 L38 92 L36 150 M64 34 L62 92 L64 150 M38 92 L62 92" /></g>
         </svg>}
-        {count != null && <motion.div key={count} initial={{ scale: 1.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 120, fontWeight: 900, textShadow: '0 4px 30px rgba(0,0,0,0.6)' }}>{count}</motion.div>}
+        {count != null && <motion.div key={count} initial={{ scale: 1.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 120, fontWeight: 740, textShadow: '0 4px 30px rgba(0,0,0,0.6)' }}>{count}</motion.div>}
         <button onClick={onClose} style={{ position: 'absolute', top: 'calc(14px + env(safe-area-inset-top))', left: 14, ...ghostBtn, width: 42, height: 42, padding: 0, borderRadius: 21 }}>✕</button>
         {ghost && <button onClick={() => setShowGhost(g => !g)} style={{ position: 'absolute', top: 'calc(14px + env(safe-area-inset-top))', right: 14, ...ghostBtn, padding: '8px 12px', fontSize: 12.5 }}>{showGhost ? 'Masquer' : 'Afficher'} l'ancienne</button>}
       </div>
       <div style={{ background: '#000', padding: '14px 18px calc(18px + env(safe-area-inset-bottom))', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
         <button onClick={() => file.current?.click()} style={{ ...ghostBtn, background: '#222', color: '#fff', border: 'none', fontSize: 12.5 }}>Galerie</button>
-        <button onClick={shoot} disabled={failed} aria-label={count != null ? 'Annuler' : 'Prendre la photo'} style={{ width: 74, height: 74, borderRadius: 37, border: '5px solid #fff', background: count != null ? '#444' : F.accent, color: '#fff', fontWeight: 900, fontSize: 13, cursor: 'pointer' }}>{count != null ? '✕' : delay ? `${delay} s` : ''}</button>
+        <button onClick={shoot} disabled={failed} aria-label={count != null ? 'Annuler' : 'Prendre la photo'} style={{ width: 74, height: 74, borderRadius: 37, border: '5px solid #fff', background: count != null ? '#444' : F.accent, color: '#fff', fontWeight: 740, fontSize: 13, cursor: 'pointer' }}>{count != null ? '✕' : delay ? `${delay} s` : ''}</button>
         <div style={{ display: 'flex', gap: 6 }}>
           <button onClick={cycleDelay} disabled={failed || count != null} style={{ ...ghostBtn, background: delay ? F.accent : '#222', color: '#fff', border: 'none', fontSize: 12.5 }}>⏱ {delay ? `${delay} s` : 'off'}</button>
           <button onClick={() => setFacing(f => f === 'user' ? 'environment' : 'user')} aria-label="Retourner" style={{ ...ghostBtn, background: '#222', color: '#fff', border: 'none', fontSize: 15 }}>⟲</button>
@@ -233,7 +233,7 @@ export default function BodyScreen({ o, onO, toast }: { o: Overview; onO: (o: Ov
       {o.eta && <div style={{ ...card, marginTop: 10, display: 'flex', gap: 12, alignItems: 'center' }}><span style={{ fontSize: 30 }}>🎯</span><div><b>{o.profile.targetKg} kg vers le {o.eta.slice(8)}/{o.eta.slice(5, 7)}/{o.eta.slice(0, 4)}</b><div style={{ fontSize: 13, color: F.muted }}>à ton rythme actuel ({String(o.weightRate).replace('.', ',')} kg/semaine) — continue comme ça</div></div></div>}
       {o.tooFast && <div style={{ ...card, marginTop: 10, background: 'color-mix(in srgb, #e09a12 14%, var(--f-card))', fontSize: 13.5, lineHeight: 1.4 }}><Ico e="⚠️" />Tu perds {o.weightRate} kg/semaine : un peu vite. Pour garder ton muscle : atteins tes {o.targets.p} g de protéines chaque jour et ne saute pas la muscu. {o.uid !== 'ami' ? 'Parles-en à ton médecin au prochain contrôle.' : ''}</div>}
       <div style={{ ...card, marginTop: 12 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><div style={{ fontWeight: 800 }}><Ico e="⚖️" />Courbe de poids</div>{o.weightRate != null && <div style={{ fontSize: 12.5, color: F.muted, fontWeight: 700 }}>{o.weightRate > 0 ? '−' : '+'}{Math.abs(o.weightRate)} kg/sem.</div>}</div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><div style={{ fontWeight: 680 }}><Ico e="⚖️" />Courbe de poids</div>{o.weightRate != null && <div style={{ fontSize: 12.5, color: F.muted, fontWeight: 700 }}>{o.weightRate > 0 ? '−' : '+'}{Math.abs(o.weightRate)} kg/sem.</div>}</div>
         <LineChart points={o.weights.slice(-30).map(w => ({ x: w.date, y: w.kg }))} goal={o.profile.targetKg} digits={1} forecast={o.eta ? { x: o.eta, y: o.profile.targetKg } : null} />
         <div style={{ display: 'flex', gap: 8 }}>
           <input inputMode="decimal" value={kg} onChange={e => setKg(e.target.value)} placeholder="Poids du jour (kg) — retape pour corriger" style={input} />
@@ -256,7 +256,7 @@ export default function BodyScreen({ o, onO, toast }: { o: Overview; onO: (o: Ov
         <input ref={gal} type="file" accept="image/*" hidden onChange={async e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) await shot(await compressImage(f)); else setAdaptAfter(false); }} />
       </div>
       <div style={{ ...card, marginTop: 12 }}>
-        <div style={{ fontWeight: 800, fontSize: 16 }}><Ico e="🎯" />Ce que je veux perdre ou améliorer</div>
+        <div style={{ fontWeight: 680, fontSize: 16 }}><Ico e="🎯" />Ce que je veux perdre ou améliorer</div>
         <div style={{ fontSize: 13, color: F.muted, margin: '4px 0 10px', lineHeight: 1.4 }}>Avec tes photos analysées, le coach refait ta prochaine séance exercice par exercice (programme + agenda).</div>
         <textarea value={goal} onChange={e => setGoal(e.target.value)} rows={2} placeholder="ex. le ventre et les poignées d'amour, plus de pecs" style={{ ...input, resize: 'none', fontFamily: 'inherit' }} />
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '8px 0' }}>{['Le ventre', "Les poignées d'amour", 'Le bas du dos', 'Plus de pecs', 'Les bras', 'Les cuisses', 'Le dos plus large'].map(x => <Chip key={x} onClick={() => setGoal(g => g ? `${g}, ${x.toLowerCase()}` : x)}>{x}</Chip>)}</div>
@@ -270,8 +270,8 @@ export default function BodyScreen({ o, onO, toast }: { o: Overview; onO: (o: Ov
           {o.photos.map(ph => (
             <button key={ph.id} onClick={() => void openPhoto(ph)} style={{ position: 'relative', padding: 0, border: 'none', borderRadius: 14, overflow: 'hidden', aspectRatio: '3/4', background: F.dark, cursor: 'pointer' }}>
               {ph.url && <img src={ph.url} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
-              <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '14px 6px 5px', background: 'linear-gradient(transparent, rgba(0,0,0,0.75))', color: '#fff', fontSize: 11, fontWeight: 800, textAlign: 'left' }}>{ph.date.slice(8)}/{ph.date.slice(5, 7)} · {ph.pose}{ph.weight ? ` · ${ph.weight} kg` : ''}</div>
-              {ph.analysis && <div style={{ position: 'absolute', top: 5, right: 5, background: F.accent, color: '#fff', borderRadius: 8, padding: '2px 6px', fontSize: 10.5, fontWeight: 900 }}>⭕ {ph.analysis.score}</div>}
+              <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '14px 6px 5px', background: 'linear-gradient(transparent, rgba(0,0,0,0.75))', color: '#fff', fontSize: 11, fontWeight: 680, textAlign: 'left' }}>{ph.date.slice(8)}/{ph.date.slice(5, 7)} · {ph.pose}{ph.weight ? ` · ${ph.weight} kg` : ''}</div>
+              {ph.analysis && <div style={{ position: 'absolute', top: 5, right: 5, background: F.accent, color: '#fff', borderRadius: 8, padding: '2px 6px', fontSize: 10.5, fontWeight: 740 }}>⭕ {ph.analysis.score}</div>}
             </button>
           ))}
         </div>
@@ -284,7 +284,7 @@ export default function BodyScreen({ o, onO, toast }: { o: Overview; onO: (o: Ov
           const first = o.measures[0]!, last = o.measures[o.measures.length - 1]!;
           return ['taille', 'hanches', 'poitrine', 'bras', 'cuisse'].filter(k => last[k] != null).map(k => {
             const d = Number(last[k]) - Number(first[k] ?? last[k]);
-            return <div key={k} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: `1px solid ${F.line}`, fontSize: 14.5 }}><span style={{ textTransform: 'capitalize', fontWeight: 700 }}>{k}</span><span><b>{last[k]} cm</b> {d !== 0 && <span style={{ color: (k === 'bras' || k === 'poitrine') === d > 0 ? F.green : F.accent, fontWeight: 800, fontSize: 13 }}>{d > 0 ? '+' : ''}{d.toFixed(1)}</span>}</span></div>;
+            return <div key={k} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: `1px solid ${F.line}`, fontSize: 14.5 }}><span style={{ textTransform: 'capitalize', fontWeight: 700 }}>{k}</span><span><b>{last[k]} cm</b> {d !== 0 && <span style={{ color: (k === 'bras' || k === 'poitrine') === d > 0 ? F.green : F.accent, fontWeight: 680, fontSize: 13 }}>{d > 0 ? '+' : ''}{d.toFixed(1)}</span>}</span></div>;
           });
         })() : <div style={{ color: F.muted, fontSize: 14 }}>Le tour de taille dit souvent mieux la vérité que la balance (le muscle pèse lourd). Note-le toutes les 2 semaines.</div>}
       </div>

@@ -16,7 +16,7 @@ function Choice<T extends string>({ v, set, opts }: { v: T; set: (x: T) => void;
         <button key={o.id} onClick={() => { set(o.id); vibrate(8); }} style={{ ...card, display: 'flex', gap: 12, alignItems: 'center', padding: 13, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'start', color: F.ink, border: v === o.id ? `2px solid ${F.accent}` : '2px solid transparent' }}>
           <span style={{ fontSize: 26 }}>{o.e}</span>
           <div style={{ flex: 1 }}><div style={{ fontWeight: 700 }}>{o.l}</div>{o.sub && <div style={{ fontSize: 12.5, color: F.muted, marginTop: 1 }}>{o.sub}</div>}</div>
-          {v === o.id && <span style={{ color: F.accent, fontWeight: 800 }}>✓</span>}
+          {v === o.id && <span style={{ color: F.accent, fontWeight: 680 }}>✓</span>}
         </button>
       ))}
     </div>
@@ -24,7 +24,7 @@ function Choice<T extends string>({ v, set, opts }: { v: T; set: (x: T) => void;
 }
 
 export function BulkPlanView({ plan }: { plan: BulkPlan }) {
-  const big = (v: ReactNode, l: string, c: string = F.ink) => <div style={{ ...card, padding: 12, flex: 1, minWidth: 0 }}><div style={{ fontSize: 22, fontWeight: 800, color: c, letterSpacing: '-0.02em' }}>{v}</div><div style={{ fontSize: 11.5, color: F.muted, fontWeight: 600 }}>{l}</div></div>;
+  const big = (v: ReactNode, l: string, c: string = F.ink) => <div style={{ ...card, padding: 12, flex: 1, minWidth: 0 }}><div style={{ fontSize: 22, fontWeight: 680, color: c, letterSpacing: '-0.02em' }}>{v}</div><div style={{ fontSize: 11.5, color: F.muted, fontWeight: 600 }}>{l}</div></div>;
   return (
     <div style={{ display: 'grid', gap: 10 }}>
       <div style={{ display: 'flex', gap: 8 }}>{big(plan.kcal, 'kcal par jour', F.green)}{big(`${plan.prot} g`, 'protéines / jour', '#1f63f0')}{big(`+${String(plan.kgMonth).replace('.', ',')} kg`, 'par mois')}</div>
@@ -34,8 +34,8 @@ export function BulkPlanView({ plan }: { plan: BulkPlan }) {
         <div style={{ display: 'flex', gap: 14, marginTop: 8, fontSize: 13, color: F.muted }}><span>Glucides {plan.carb} g</span><span>Lipides {plan.fat} g</span><span>{plan.meals} repas/jour</span></div>
       </div>
       <div style={{ ...card, padding: 14 }}>
-        <div style={{ fontWeight: 800, marginBottom: 8 }}>Ton plan prise de masse</div>
-        <div style={{ display: 'grid', gap: 10 }}>{plan.tips.map((t, i) => <div key={i} style={{ display: 'flex', gap: 10, fontSize: 14, lineHeight: 1.45 }}><span style={{ color: F.green, fontWeight: 800 }}>✓</span><span>{t}</span></div>)}</div>
+        <div style={{ fontWeight: 680, marginBottom: 8 }}>Ton plan prise de masse</div>
+        <div style={{ display: 'grid', gap: 10 }}>{plan.tips.map((t, i) => <div key={i} style={{ display: 'flex', gap: 10, fontSize: 14, lineHeight: 1.45 }}><span style={{ color: F.green, fontWeight: 680 }}>✓</span><span>{t}</span></div>)}</div>
       </div>
     </div>
   );
@@ -59,7 +59,7 @@ export function BulkQuiz({ open, onClose, o, onO, toast }: { open: boolean; onCl
         <label key={l} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '8px 0', borderBottom: `1px solid ${F.line}` }}><span style={{ fontWeight: 600 }}>{l}</span><input inputMode="decimal" value={v} onChange={e => s(e.target.value)} style={{ ...input, width: 100, textAlign: 'right', padding: '9px 12px' }} /></label>))}</div>) },
     { q: 'Combien veux-tu peser ?', sub: 'Le poids que tu vises. On peut le changer plus tard.', ok: n(tg) > n(w), body: (
       <div style={{ display: 'grid', gap: 10 }}>
-        <input inputMode="decimal" value={tg} onChange={e => setTg(e.target.value)} style={{ ...input, fontSize: 28, fontWeight: 800, textAlign: 'center' }} />
+        <input inputMode="decimal" value={tg} onChange={e => setTg(e.target.value)} style={{ ...input, fontSize: 28, fontWeight: 680, textAlign: 'center' }} />
         <div style={{ display: 'flex', gap: 6, justifyContent: 'center' }}>{[3, 5, 8, 10].map(k => <button key={k} onClick={() => setTg(String(n(w) + k))} style={{ ...ghostBtn, padding: '8px 12px' }}>+{k} kg</button>)}</div>
         {n(tg) <= n(w) && <div style={{ color: F.red, fontSize: 13, textAlign: 'center' }}>Le poids visé doit être plus haut que ton poids actuel.</div>}
       </div>) },
@@ -97,7 +97,7 @@ export function BulkQuiz({ open, onClose, o, onO, toast }: { open: boolean; onCl
         <div style={{ display: 'flex', gap: 4, marginBottom: 14 }}>{steps.map((_, k) => <div key={k} style={{ flex: 1, height: 5, borderRadius: 3, background: k <= i ? F.accent : F.bg2 }} />)}</div>
         <AnimatePresence mode="wait">
           <motion.div key={i} initial={{ opacity: 0, x: 18 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -18 }} transition={{ duration: 0.18 }}>
-            <div style={{ fontSize: 22, fontWeight: 800, letterSpacing: '-0.02em' }}>{st.q}</div>
+            <div style={{ fontSize: 22, fontWeight: 680, letterSpacing: '-0.02em' }}>{st.q}</div>
             {st.sub && <div style={{ fontSize: 13.5, color: F.muted, margin: '4px 0 12px' }}>{st.sub}</div>}
             {!st.sub && <div style={{ height: 12 }} />}
             {st.body}
@@ -121,14 +121,14 @@ export function BulkCard({ o, onO, toast }: { o: Overview; onO: (o: Overview) =>
       {!o.profile.bulk ? (
         <button onClick={() => setOpen(true)} style={{ ...card, width: '100%', border: `2px solid ${F.green}`, display: 'flex', gap: 12, alignItems: 'center', cursor: 'pointer', fontFamily: F.sans, color: F.ink, textAlign: 'start', marginBottom: 14 }}>
           <span style={{ fontSize: 32 }}>💪</span>
-          <div style={{ flex: 1 }}><div style={{ fontWeight: 800 }}>Questionnaire prise de masse</div><div style={{ fontSize: 13, color: F.muted, lineHeight: 1.4 }}>7 questions (2 min) : combien manger pour prendre du muscle, à quel rythme, et comment y arriver.</div></div>
-          <span style={{ color: F.green, fontWeight: 800, fontSize: 20 }}>›</span>
+          <div style={{ flex: 1 }}><div style={{ fontWeight: 680 }}>Questionnaire prise de masse</div><div style={{ fontSize: 13, color: F.muted, lineHeight: 1.4 }}>7 questions (2 min) : combien manger pour prendre du muscle, à quel rythme, et comment y arriver.</div></div>
+          <span style={{ color: F.green, fontWeight: 680, fontSize: 20 }}>›</span>
         </button>
       ) : plan && (
         <div style={{ ...card, marginBottom: 14 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <span style={{ fontSize: 26 }}>💪</span>
-            <div style={{ flex: 1 }}><div style={{ fontWeight: 800 }}>Prise de masse</div><div style={{ fontSize: 13, color: F.muted }}>{plan.kcal} kcal · {plan.prot} g protéines · +{String(plan.kgMonth).replace('.', ',')} kg/mois{plan.eta ? ` · ${plan.targetKg} kg vers le ${new Date(`${plan.eta}T12:00:00Z`).toLocaleDateString('fr-BE', { day: 'numeric', month: 'short', timeZone: 'UTC' })}` : ''}</div></div>
+            <div style={{ flex: 1 }}><div style={{ fontWeight: 680 }}>Prise de masse</div><div style={{ fontSize: 13, color: F.muted }}>{plan.kcal} kcal · {plan.prot} g protéines · +{String(plan.kgMonth).replace('.', ',')} kg/mois{plan.eta ? ` · ${plan.targetKg} kg vers le ${new Date(`${plan.eta}T12:00:00Z`).toLocaleDateString('fr-BE', { day: 'numeric', month: 'short', timeZone: 'UTC' })}` : ''}</div></div>
           </div>
           <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
             <button onClick={() => setShow(true)} style={{ ...ghostBtn, flex: 1 }}>Mon plan</button>

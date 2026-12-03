@@ -302,7 +302,8 @@ export async function buildReport(kind: Kind, end = localNow().date, withCoach =
   let coach = '';
   if (withCoach) {
     const facts = { objectif: goal?.lines, si_pas_assez: goal?.ifBehind, periode: p.title, notes: core.scores, notes_avant: core.prevScores, totaux: core.totals, avant: core.prev, forts: an.strengths, faibles: an.weaknesses, actions: an.actions, charges: core.progression };
-    coach = (await ai(`Tu es le coach sportif et de vie de Kouider (grand frère exigeant et bienveillant, tutoiement, français simple). Voici SES chiffres réels :\n${JSON.stringify(facts)}\n\n`
+    const brain = await import('./forme-brain.js');
+    coach = (await ai(`${brain.FORME_STYLE}\n\nTu es le coach sportif et de vie de Kouider (grand frère exigeant et bienveillant, tutoiement, français simple). Voici SES chiffres réels :\n${JSON.stringify(facts)}\n\n`
       + `Écris 3 à 4 phrases : ce qui progresse (avec un chiffre), le point n°1 à améliorer et COMMENT concrètement, une phrase de motivation liée à sa femme et son fils. N'invente AUCUN chiffre. Pas de médicament. Pas de liste, pas de titre.`,
       { max: 300 }).catch(() => '')).trim().replace(/^["«]|["»]$/g, '');
   }

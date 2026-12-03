@@ -29,7 +29,7 @@ export function FitnessCard({ f }: { f: Fitness | null }) {
     <div style={{ ...card, marginTop: 10 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
         <div style={{ width: 74, height: 74, borderRadius: 37, background: 'linear-gradient(135deg,#ff5a1f,#e5322d)', color: '#fff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-          <div style={{ fontSize: 24, fontWeight: 800, lineHeight: 1 }}>{String(f.vdot).replace('.', ',')}</div><div style={{ fontSize: 9.5, fontWeight: 700, opacity: 0.85 }}>VO2max</div>
+          <div style={{ fontSize: 24, fontWeight: 680, lineHeight: 1 }}>{String(f.vdot).replace('.', ',')}</div><div style={{ fontSize: 9.5, fontWeight: 700, opacity: 0.85 }}>VO2max</div>
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontWeight: 700 }}><Ico e="🫀" />Ma forme</div>
@@ -38,13 +38,13 @@ export function FitnessCard({ f }: { f: Fitness | null }) {
       </div>
       <div style={{ fontSize: 12, fontWeight: 700, color: F.muted, textTransform: 'uppercase', letterSpacing: '0.06em', margin: '14px 0 6px' }}>Si tu courais aujourd'hui</div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
-        {f.predictions.map(p => <div key={p.label} style={{ background: F.bg, borderRadius: 12, padding: '8px 6px', textAlign: 'center' }}><div style={{ fontSize: 11, color: F.muted, fontWeight: 700 }}>{p.label}</div><div style={{ fontWeight: 800, fontSize: 14.5, fontVariantNumeric: 'tabular-nums' }}>{fmtDur(p.sec)}</div><div style={{ fontSize: 10, color: F.muted }}>{fmtPace(p.sec / (p.m / 1000))}/km</div></div>)}
+        {f.predictions.map(p => <div key={p.label} style={{ background: F.bg, borderRadius: 12, padding: '8px 6px', textAlign: 'center' }}><div style={{ fontSize: 11, color: F.muted, fontWeight: 700 }}>{p.label}</div><div style={{ fontWeight: 680, fontSize: 14.5, fontVariantNumeric: 'tabular-nums' }}>{fmtDur(p.sec)}</div><div style={{ fontSize: 10, color: F.muted }}>{fmtPace(p.sec / (p.m / 1000))}/km</div></div>)}
       </div>
       <div style={{ fontSize: 12, fontWeight: 700, color: F.muted, textTransform: 'uppercase', letterSpacing: '0.06em', margin: '14px 0 6px' }}>Tes allures d'entraînement</div>
       {([['Facile / footing', P.easy, F.green, 'on peut parler'], ['Marathon', P.marathon, '#1f63f0', 'longues sorties rythmées'], ['Seuil / tempo', P.threshold, F.gold, '20-40 min « confortablement dur »'], ['Fractionné', P.interval, F.red, '3-5 min vite'], ['Vitesse', P.rep, '#7b5cf0', '200-400 m']] as const).map(([l, v, c, sub]) => (
         <div key={l} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0', borderTop: `1px solid ${F.line}` }}>
           <span style={{ width: 8, height: 8, borderRadius: 4, background: c }} /><div style={{ flex: 1 }}><div style={{ fontWeight: 600, fontSize: 14 }}>{l}</div><div style={{ fontSize: 11.5, color: F.muted }}>{sub}</div></div>
-          <div style={{ fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{fmtPace(v)}<span style={{ fontSize: 11, color: F.muted, fontWeight: 600 }}>/km</span></div>
+          <div style={{ fontWeight: 680, fontVariantNumeric: 'tabular-nums' }}>{fmtPace(v)}<span style={{ fontSize: 11, color: F.muted, fontWeight: 600 }}>/km</span></div>
         </div>
       ))}
     </div>
@@ -63,9 +63,9 @@ export function LoadCard({ l }: { l: Load }) {
     <div style={{ ...card, marginTop: 10 }}>
       <div style={{ fontWeight: 700 }}><Ico e="📈" />Charge d'entraînement <span style={{ color: 'var(--f-muted)', fontWeight: 600 }}>90 jours</span></div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, margin: '10px 0' }}>
-        <div><div style={{ fontSize: 20, fontWeight: 800, color: F.accent }}>{Math.round(l.ctl)}</div><div style={{ fontSize: 11.5, color: F.muted, fontWeight: 600 }}>Forme (42 j)</div></div>
-        <div><div style={{ fontSize: 20, fontWeight: 800, color: '#e5322d' }}>{Math.round(l.atl)}</div><div style={{ fontSize: 11.5, color: F.muted, fontWeight: 600 }}>Fatigue (7 j)</div></div>
-        <div><div style={{ fontSize: 20, fontWeight: 800, color: tsbColor }}>{l.tsb > 0 ? '+' : ''}{Math.round(l.tsb)}</div><div style={{ fontSize: 11.5, color: F.muted, fontWeight: 600 }}>Fraîcheur</div></div>
+        <div><div style={{ fontSize: 20, fontWeight: 680, color: F.accent }}>{Math.round(l.ctl)}</div><div style={{ fontSize: 11.5, color: F.muted, fontWeight: 600 }}>Forme (42 j)</div></div>
+        <div><div style={{ fontSize: 20, fontWeight: 680, color: '#e5322d' }}>{Math.round(l.atl)}</div><div style={{ fontSize: 11.5, color: F.muted, fontWeight: 600 }}>Fatigue (7 j)</div></div>
+        <div><div style={{ fontSize: 20, fontWeight: 680, color: tsbColor }}>{l.tsb > 0 ? '+' : ''}{Math.round(l.tsb)}</div><div style={{ fontSize: 11.5, color: F.muted, fontWeight: 600 }}>Fraîcheur</div></div>
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: H, display: 'block' }}>
         <path d={`${path('ctl')}L${W},${H}L0,${H}Z`} fill={F.accent} opacity={0.1} />
@@ -115,20 +115,20 @@ export function PlanCard({ plan, onPlan, onStart, toast }: { plan: PlanView | nu
       {!plan ? (
         <button onClick={() => setOpen(true)} style={{ ...card, marginTop: 10, width: '100%', border: 'none', textAlign: 'start', cursor: 'pointer', fontFamily: F.sans, color: F.ink, display: 'flex', gap: 12, alignItems: 'center', background: 'linear-gradient(135deg,#eef3ff,#fff)' }}>
           <div style={{ fontSize: 34 }}>📋</div>
-          <div style={{ flex: 1 }}><div style={{ fontWeight: 800 }}>Plan d'entraînement guidé</div><div style={{ fontSize: 13, color: F.muted, marginTop: 2, lineHeight: 1.4 }}>Débuter, 5 km, 10 km ou semi : séances calées sur tes jours, allures calculées pour toi, la voix te guide pendant la séance.</div></div>
-          <span style={{ color: F.accent, fontWeight: 800, fontSize: 20 }}>›</span>
+          <div style={{ flex: 1 }}><div style={{ fontWeight: 680 }}>Plan d'entraînement guidé</div><div style={{ fontSize: 13, color: F.muted, marginTop: 2, lineHeight: 1.4 }}>Débuter, 5 km, 10 km ou semi : séances calées sur tes jours, allures calculées pour toi, la voix te guide pendant la séance.</div></div>
+          <span style={{ color: F.accent, fontWeight: 680, fontSize: 20 }}>›</span>
         </button>
       ) : (
         <div style={{ ...card, marginTop: 10 }}>
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
-            <div style={{ fontWeight: 800 }}>📋 {plan.label}</div>
+            <div style={{ fontWeight: 680 }}>📋 {plan.label}</div>
             <div style={{ fontSize: 12.5, color: F.muted, fontWeight: 600 }}>Semaine {plan.week}/{plan.weeks}</div>
           </div>
           <div style={{ height: 8, borderRadius: 4, background: F.bg2, overflow: 'hidden', margin: '8px 0 4px' }}><div style={{ width: `${plan.done / Math.max(1, plan.total) * 100}%`, height: '100%', background: F.green, borderRadius: 4 }} /></div>
           <div style={{ fontSize: 12, color: F.muted }}>{plan.done}/{plan.total} séances faites{plan.missed ? ` · ${plan.missed} manquée${plan.missed > 1 ? 's' : ''}` : ''} · objectif le {fmtDay(plan.race)}</div>
           {w && <div style={{ marginTop: 12, borderRadius: 16, padding: 14, background: `linear-gradient(135deg, ${KIND[w.kind].c}18, #fff)`, border: `1px solid ${KIND[w.kind].c}33` }}>
             <div style={{ fontSize: 12, fontWeight: 700, color: KIND[w.kind].c, textTransform: 'uppercase', letterSpacing: '0.06em' }}>{w.date === new Date().toLocaleDateString('sv-SE') ? 'Aujourd\'hui' : `Prochaine · ${fmtDay(w.date)}`}</div>
-            <div style={{ fontWeight: 800, fontSize: 18, marginTop: 2 }}>{KIND[w.kind].e} {w.title}</div>
+            <div style={{ fontWeight: 680, fontSize: 18, marginTop: 2 }}>{KIND[w.kind].e} {w.title}</div>
             <div style={{ fontSize: 13, color: F.muted, marginTop: 4, lineHeight: 1.4 }}>{w.desc}</div>
             <div style={{ fontSize: 12.5, marginTop: 8, display: 'grid', gap: 2 }}>{w.steps.filter((s, i, a) => i < 5 || i === a.length - 1).map((s, i) => <div key={i}>• {s.label} — <b>{stepTxt(s)}</b></div>)}{w.steps.length > 6 && <div style={{ color: F.muted }}>… {w.steps.length} étapes au total</div>}</div>
             <button onClick={() => onStart(w)} style={{ ...btn, width: '100%', marginTop: 12, background: KIND[w.kind].c }}><Ico e="▶" />Lancer la séance guidée</button>
@@ -143,7 +143,7 @@ export function PlanCard({ plan, onPlan, onStart, toast }: { plan: PlanView | nu
       <Sheet open={all} onClose={() => setAll(false)} title={plan?.label ?? 'Plan'}>
         {plan && Array.from({ length: plan.weeks }, (_, k) => k + 1).map(wk => (
           <div key={wk} style={{ marginBottom: 12 }}>
-            <div style={{ fontWeight: 800, margin: '6px 2px' }}>Semaine {wk}{wk === plan.week ? ' · en cours' : ''}{(wk % 4 === 0 && wk !== plan.weeks) ? ' · récup' : ''}</div>
+            <div style={{ fontWeight: 680, margin: '6px 2px' }}>Semaine {wk}{wk === plan.week ? ' · en cours' : ''}{(wk % 4 === 0 && wk !== plan.weeks) ? ' · récup' : ''}</div>
             {plan.workouts.filter(x => x.week === wk).map(x => <div key={x.id} style={{ ...card, padding: 12, marginBottom: 6, display: 'flex', gap: 10, alignItems: 'center', opacity: x.done ? 0.6 : 1 }}>
               <div style={{ fontSize: 22 }}>{x.done ? '✅' : KIND[x.kind].e}</div>
               <div style={{ flex: 1 }}><div style={{ fontSize: 12, color: F.muted }}>{fmtDay(x.date)}</div><div style={{ fontWeight: 700 }}>{x.title}</div><div style={{ fontSize: 12, color: F.muted }}>≈ {String(x.km).replace('.', ',')} km</div></div>
@@ -184,7 +184,7 @@ export function ShoesSection({ shoes, onShoes, toast }: { shoes: Shoe[]; onShoes
   const act = async (b: Parameters<typeof forme.shoe>[0]) => { try { onShoes((await forme.shoe(b)).shoes); } catch (e) { toast(errText(e)); } };
   return (
     <>
-      <div style={{ fontWeight: 800, margin: '18px 2px 8px' }}><Ico e="👟" />Mes chaussures</div>
+      <div style={{ fontWeight: 680, margin: '18px 2px 8px' }}><Ico e="👟" />Mes chaussures</div>
       <div style={{ ...card, padding: '6px 14px' }}>
         {shoes.map(s => <div key={s.id} style={{ padding: '10px 0', borderBottom: `1px solid ${F.line}`, opacity: s.retired ? 0.5 : 1 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><div style={{ flex: 1, fontWeight: 700 }}>{s.name}{s.retired ? ' (retraite)' : ''}</div><div style={{ fontSize: 13, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{String(s.km).replace('.', ',')} / {s.maxKm} km</div></div>
@@ -265,11 +265,11 @@ export function LiveViewer({ token }: { token: string }) {
       <div ref={el} style={{ position: 'absolute', inset: 0 }} />
       <div style={box}>
         {err ? <div style={{ fontWeight: 700, color: F.red }}>{err}</div> : !d ? <Spinner /> : <>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><span style={{ width: 10, height: 10, borderRadius: 5, background: d.ended ? F.muted : F.green, boxShadow: d.ended ? 'none' : `0 0 0 4px ${F.green}33` }} /><div style={{ fontWeight: 800, flex: 1 }}>{d.ended ? `${d.name} a terminé` : `${d.name} est en sortie`}</div><div style={{ fontSize: 12, color: F.muted }}>{ago < 60 ? `il y a ${ago} s` : `il y a ${Math.round(ago / 60)} min`}</div></div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><span style={{ width: 10, height: 10, borderRadius: 5, background: d.ended ? F.muted : F.green, boxShadow: d.ended ? 'none' : `0 0 0 4px ${F.green}33` }} /><div style={{ fontWeight: 680, flex: 1 }}>{d.ended ? `${d.name} a terminé` : `${d.name} est en sortie`}</div><div style={{ fontSize: 12, color: F.muted }}>{ago < 60 ? `il y a ${ago} s` : `il y a ${Math.round(ago / 60)} min`}</div></div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginTop: 10, fontVariantNumeric: 'tabular-nums' }}>
-            <div><div style={{ fontSize: 22, fontWeight: 800 }}>{(d.dist / 1000).toFixed(2).replace('.', ',')}</div><div style={{ fontSize: 11.5, color: F.muted }}>km</div></div>
-            <div><div style={{ fontSize: 22, fontWeight: 800 }}>{fmtDur(d.moving)}</div><div style={{ fontSize: 11.5, color: F.muted }}>temps</div></div>
-            <div><div style={{ fontSize: 22, fontWeight: 800 }}>{d.dist > 100 ? fmtPace(d.moving / (d.dist / 1000)) : '–:––'}</div><div style={{ fontSize: 11.5, color: F.muted }}>/km</div></div>
+            <div><div style={{ fontSize: 22, fontWeight: 680 }}>{(d.dist / 1000).toFixed(2).replace('.', ',')}</div><div style={{ fontSize: 11.5, color: F.muted }}>km</div></div>
+            <div><div style={{ fontSize: 22, fontWeight: 680 }}>{fmtDur(d.moving)}</div><div style={{ fontSize: 11.5, color: F.muted }}>temps</div></div>
+            <div><div style={{ fontSize: 22, fontWeight: 680 }}>{d.dist > 100 ? fmtPace(d.moving / (d.dist / 1000)) : '–:––'}</div><div style={{ fontSize: 11.5, color: F.muted }}>/km</div></div>
           </div>
           <div style={{ fontSize: 11.5, color: F.muted, marginTop: 8 }}><Ico e="📍" />Suivi en direct FORME · mis à jour toutes les 15 s · départ {new Date(d.startedAt).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' })}</div>
         </>}

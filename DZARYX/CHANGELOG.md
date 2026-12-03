@@ -1,3 +1,11 @@
+## 2026-12-03 soir — FORME « pro » (app v367)
+- Design : plus aucun emoji couleur dans FORME (passe DOM forme/emojiPass.ts → icônes au trait, même pour les textes du serveur), graisses de police allégées (800/900 → 680/740), bandeau notifications compact et seulement sur Séance.
+- Séance : 3 vues (Aujourd'hui / Corps / Stats) au lieu d'un écran de 14 000 px ; historique 5 + « Voir tout ».
+- Repas : la photo du plat en haut ; après le dîner « Journée bouclée — pas besoin de manger plus » + « kcal de marge ».
+- Progrès : « Physique visé » au lieu d'« Arrivée » (ne se confond plus avec la date des 72 kg).
+- Cerveau : backend/src/integrations/forme-brain.ts — FORME_STYLE commun (repas, soir, bilans, avis de séance) + formeLiveContext() (séance/jour maison, règles sport, sommeil, pas, poids, ses produits, travail sans pause, famille).
+- Fix : après un repas du soir, plus de proposition de manger (marge au lieu de « reste », consigne au cerveau qui recopie).
+
 ## 2026-12-03 (4) — Widget CarPlay : vrai « Prochain », nom du client, texte lisible
 - « Prochain » = le plus proche entre une location FIK et un vrai RDV de l'agenda (sans routines ni privé), étiquette PROCHAIN · AGENDA / FIK.
 - Plus de « Flotte au calme · rien de prévu » : « Rien d'urgent · la soirée est à vous » (soir/repos) ou « je surveille FIK pour vous ».

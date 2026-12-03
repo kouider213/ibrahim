@@ -57,8 +57,10 @@ export default function FoodScreen({ toast, o, onO }: { toast: (t: string) => vo
   const bulk = b.mode === 'surplus';
   // Prise de masse : dépasser = objectif atteint (vert) ; le soir, trop peu mangé = alerte
   const over = !bulk && b.left < 0, near = !bulk && !over && b.pct >= 75;
+  // 03/12 (« il me dit de manger alors que j'ai le ventre plein ») : dîner noté → journée bouclée, plus « garde de la place »
+  const dinnerDone = !bulk && b.date === new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Brussels' }) && b.meals.some(m => m.slot === 'soir' || m.time >= '17:30');
   const late = bulk && b.left > 0 && new Date().getHours() >= 18 && b.pct < 70;
-  const ringColor = over ? F.red : near ? F.gold : bulk && b.left > 0 ? (late ? F.gold : '#5b8cff') : '#3ddc84';
+  const ringColor = over ? F.red : dinnerDone ? '#3ddc84' : near ? F.gold : bulk && b.left > 0 ? (late ? F.gold : '#5b8cff') : '#3ddc84';
   const macro = (l: string, v: number, goal: number | null, color: string) => (
     <div style={{ flex: 1, minWidth: 0 }}>
       <div style={{ fontSize: 12, opacity: 0.7 }}>{l}</div>
@@ -95,21 +97,21 @@ export default function FoodScreen({ toast, o, onO }: { toast: (t: string) => vo
         <div style={{ fontSize: 28, fontWeight: 700, letterSpacing: '-0.02em', padding: '4px 2px' }}>Repas</div>
         <button onClick={() => setSettings(true)} aria-label="Réglages" style={{ ...ghostBtn, width: 40, height: 40, padding: 0, borderRadius: 20 }}>⚙️</button>
       </div>
-      <div style={{ fontSize: 14, color: F.muted, margin: '0 2px 14px', lineHeight: 1.4 }}>{bulk ? 'Prends ton plat en photo : je compte les calories et les protéines, et je te dis ce qu\'il te reste à manger pour prendre du muscle.' : 'Prends ton plat en photo : je compte les calories et les protéines, et je te dis ce qu\'il te reste pour rester en déficit.'}</div>
+      <div style={{ fontSize: 14, color: F.muted, margin: '0 2px 14px', lineHeight: 1.4 }}>Photo du plat → calories et protéines, {bulk ? 'pour prendre du muscle' : 'pour rester en déficit'}.</div>
       {o.profile.goal === 'muscle' && (o.uid !== 'kouider' || !!o.profile.bulk) && <BulkCard o={o} onO={onO} toast={toast} />}
 
       {/* Budget du jour */}
       <div style={{ ...darkCard, marginBottom: 14 }}>
         <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
           <Ring value={b.eaten.kcal} max={b.target} size={128} stroke={12} color={ringColor}>
-            <div style={{ fontSize: 26, fontWeight: 800, color: over ? '#ff8a80' : '#fff' }}>{bulk && b.left <= 0 ? '✓' : Math.abs(b.left)}</div>
-            <div style={{ fontSize: 11.5, opacity: 0.75 }}>{bulk ? (b.left > 0 ? 'kcal à manger' : 'objectif atteint') : over ? 'kcal en trop' : 'kcal restantes'}</div>
+            <div style={{ fontSize: 26, fontWeight: 680, color: over ? '#ff8a80' : '#fff' }}>{bulk && b.left <= 0 ? '✓' : Math.abs(b.left)}</div>
+            <div style={{ fontSize: 11.5, opacity: 0.75 }}>{bulk ? (b.left > 0 ? 'kcal à manger' : 'objectif atteint') : over ? 'kcal en trop' : dinnerDone ? 'kcal de marge' : 'kcal restantes'}</div>
           </Ring>
           <div style={{ flex: 1, minWidth: 0, fontSize: 13.5, lineHeight: 1.55 }}>
             <div><b>{nf(b.eaten.kcal)}</b> / {nf(b.target)} kcal mangées</div>
             <div style={{ opacity: 0.75 }}>{b.burnedNow != null ? <>🔥 Brûlé jusqu'ici : <b style={{ color: '#ffb38a' }}>{nf(b.burnedNow)}</b> kcal</> : <>🔥 Dépense du jour ≈ {nf(b.burn)} kcal</>}</div>
             <div style={{ opacity: 0.75 }}>{bulk ? `Surplus visé +${b.surplus} kcal (prise de masse)` : `🎯 Déficit visé : ${nf(b.deficit)} kcal (journée ≈ ${nf(b.burn)})`}</div>
-            <div style={{ marginTop: 6, fontSize: 12.5, fontWeight: 600, color: over || late ? (late ? '#ffd27a' : '#ff8a80') : near ? '#ffd27a' : '#8ff0b8' }}>{bulk ? (b.left <= 0 ? '✅ Objectif atteint : tu construis du muscle' : late ? `⚠️ Il te manque ${b.left} kcal ce soir — mange encore !` : `💪 Encore ${b.left} kcal à manger aujourd'hui`) : over ? '⚠️ Déficit dépassé' : near ? '⚠️ Bientôt la limite — garde de la place pour ce soir' : '✅ Tu es dans ton déficit'}</div>
+            <div style={{ marginTop: 6, fontSize: 12.5, fontWeight: 600, color: over || late ? (late ? '#ffd27a' : '#ff8a80') : dinnerDone ? '#8ff0b8' : near ? '#ffd27a' : '#8ff0b8' }}>{bulk ? (b.left <= 0 ? '✅ Objectif atteint : tu construis du muscle' : late ? `⚠️ Il te manque ${b.left} kcal ce soir — mange encore !` : `💪 Encore ${b.left} kcal à manger aujourd'hui`) : over ? '⚠️ Déficit dépassé' : dinnerDone ? '✅ Journée bouclée — pas besoin de manger plus' : near ? '⚠️ Bientôt la limite — garde de la place pour ce soir' : '✅ Tu es dans ton déficit'}</div>
           </div>
         </div>
         <div style={{ display: 'flex', gap: 12, marginTop: 16 }}>
@@ -119,10 +121,6 @@ export default function FoodScreen({ toast, o, onO }: { toast: (t: string) => vo
         </div>
         <div style={{ fontSize: 11.5, opacity: 0.6, marginTop: 12 }}>Calcul : corps au repos {nf(b.bmr)} + activité {nf(b.active)} kcal ({SRC[b.activeSource]}).{b.session?.used ? ` Dont ta séance ≈ ${b.session.kcal} kcal (${b.session.min} min), calculée par Dzaryx car pas lancée sur ta montre.` : ''}</div>
       </div>
-
-      <QuickProtein b={b} onBudget={setB} toast={toast} />
-
-      {!bulk && <DeficitCard b={b} me={o.uid === 'kouider'} onRefresh={() => void load()} />}
 
       <input ref={cam} type="file" accept="image/*" capture="environment" hidden onChange={e => void go(e.target.files?.[0])} />
       <input ref={lib} type="file" accept="image/*" hidden onChange={e => void go(e.target.files?.[0])} />
@@ -135,11 +133,11 @@ export default function FoodScreen({ toast, o, onO }: { toast: (t: string) => vo
         </div>
       ) : (
         <>
-          <motion.button whileTap={{ scale: 0.98 }} onClick={() => cam.current?.click()} style={{ width: '100%', border: 'none', cursor: 'pointer', borderRadius: 24, padding: '24px 20px', background: 'linear-gradient(160deg, #1f9d5c, #12795f)', color: '#fff', fontFamily: 'inherit', boxShadow: '0 16px 34px rgba(31,157,92,0.3)', display: 'flex', alignItems: 'center', gap: 14 }}>
-            <div style={{ width: 60, height: 60, borderRadius: 30, background: 'rgba(255,255,255,0.18)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, fontSize: 30 }}>📸</div>
+          <motion.button whileTap={{ scale: 0.98 }} onClick={() => cam.current?.click()} style={{ width: '100%', border: 'none', cursor: 'pointer', borderRadius: 20, padding: '14px 16px', background: F.grad, color: '#fff', fontFamily: 'inherit', boxShadow: '0 14px 30px -14px rgba(255,90,31,0.7)', display: 'flex', alignItems: 'center', gap: 14 }}>
+            <div style={{ width: 44, height: 44, borderRadius: 14, background: 'rgba(255,255,255,0.18)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, fontSize: 22 }}>📸</div>
             <div style={{ textAlign: 'left' }}>
-              <div style={{ fontSize: 18, fontWeight: 700 }}>Photo de mon plat</div>
-              <div style={{ fontSize: 13, opacity: 0.85 }}>Vue d'en haut, toute l'assiette dans le cadre</div>
+              <div style={{ fontSize: 16.5, fontWeight: 650 }}>Photo de mon plat</div>
+              <div style={{ fontSize: 12.5, opacity: 0.85 }}>Vue d'en haut, toute l'assiette</div>
             </div>
           </motion.button>
           <input value={note} onChange={e => setNote(e.target.value)} placeholder="Précision (facultatif) : « 200 g de riz », « sans huile »…" style={{ ...input, marginTop: 10, fontSize: 14 }} />
@@ -162,6 +160,11 @@ export default function FoodScreen({ toast, o, onO }: { toast: (t: string) => vo
         </div>
       )}
 
+
+      <QuickProtein b={b} onBudget={setB} toast={toast} />
+
+      {!bulk && <DeficitCard b={b} me={o.uid === 'kouider'} onRefresh={() => void load()} />}
+
       <div style={{ fontSize: 19, fontWeight: 700, margin: '22px 2px 10px' }}>Aujourd'hui</div>
       {!b.meals.length && <div style={{ ...card, color: F.muted, fontSize: 14 }}>Rien de noté pour l'instant. Ton premier plat en photo, et je m'occupe du reste.</div>}
       {[...b.meals].reverse().map(m => (
@@ -172,7 +175,7 @@ export default function FoodScreen({ toast, o, onO }: { toast: (t: string) => vo
             <div style={{ fontWeight: 650, fontSize: 15, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.title}</div>
             <div style={{ fontSize: 12.5, color: F.muted }}>P {m.p} g · G {m.c} g · L {m.f} g</div>
           </div>
-          <div style={{ fontWeight: 800, fontSize: 17, whiteSpace: 'nowrap' }}>{m.kcal}<span style={{ fontSize: 11, color: F.muted, fontWeight: 500 }}> kcal</span></div>
+          <div style={{ fontWeight: 680, fontSize: 17, whiteSpace: 'nowrap' }}>{m.kcal}<span style={{ fontSize: 11, color: F.muted, fontWeight: 500 }}> kcal</span></div>
         </motion.button>
       ))}
 
@@ -275,7 +278,7 @@ function DeficitCard({ b, me, onRefresh }: { b: FoodBudget; me: boolean; onRefre
   const cell = (label: string, v: string, color?: string) => (
     <div style={{ flex: 1, minWidth: 0, textAlign: 'center' }}>
       <div style={{ fontSize: 12, color: F.muted }}>{label}</div>
-      <div style={{ fontSize: 20, fontWeight: 800, color: color ?? F.ink }}>{v}</div>
+      <div style={{ fontSize: 20, fontWeight: 680, color: color ?? F.ink }}>{v}</div>
     </div>
   );
   return (
@@ -339,7 +342,7 @@ function WeekHistory({ onOpen }: { onOpen: (m: MealLog) => void }) {
               {d.meals ? (
                 <div style={{ flex: 1, minWidth: 0, fontSize: 12.5, color: F.muted }}>mangé {d.eaten} · brûlé {d.burn}{d.measured ? ' ⌚' : ''}<br />protéines {d.p}/{d.proteinGoal} g · {d.meals} repas</div>
               ) : <div style={{ flex: 1, fontSize: 12.5, color: F.muted }}>aucun repas noté</div>}
-              {d.meals > 0 && <div style={{ fontWeight: 800, fontSize: 15, whiteSpace: 'nowrap', color: d.today ? F.muted : ok ? F.green : F.red }}>{d.real >= 0 ? `−${d.real}` : `+${-d.real}`}</div>}
+              {d.meals > 0 && <div style={{ fontWeight: 680, fontSize: 15, whiteSpace: 'nowrap', color: d.today ? F.muted : ok ? F.green : F.red }}>{d.real >= 0 ? `−${d.real}` : `+${-d.real}`}</div>}
             </button>
           );
         })}
@@ -350,7 +353,7 @@ function WeekHistory({ onOpen }: { onOpen: (m: MealLog) => void }) {
           <button key={m.id} onClick={() => { setDay(null); onOpen(m); }} style={{ ...card, width: '100%', border: 'none', textAlign: 'left', fontFamily: 'inherit', color: F.ink, display: 'flex', gap: 12, alignItems: 'center', marginBottom: 8, padding: 10 }}>
             {m.thumb ? <img src={m.thumb} alt="" style={{ width: 48, height: 48, borderRadius: 12, objectFit: 'cover' }} /> : <div style={{ fontSize: 24 }}>🍽️</div>}
             <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 12, color: F.muted }}>{SLOT[m.slot]} · {m.time}</div><div style={{ fontWeight: 650, fontSize: 14.5 }}>{m.title}</div></div>
-            <div style={{ fontWeight: 800 }}>{m.kcal}</div>
+            <div style={{ fontWeight: 680 }}>{m.kcal}</div>
           </button>
         ))}
       </Sheet>

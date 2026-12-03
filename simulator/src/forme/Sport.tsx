@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Reac
 import { motion, AnimatePresence } from 'framer-motion';
 import { apiFetch, type SportOverview, type SportSession, type SportExercise, type SportType } from '../services/api.ts';
 import { formeToken, errText, SHORT_DAYS, dayOf, vibrate, forme, compressImage, type MachineEx, type MachineScan, type ProgramView, type LibItem, type Routine, type RoutineEx, type ExSet, type Overview } from './api.ts';
-import { F, card, btn, ghostBtn, input, Sheet, Spinner } from './ui.tsx';
+import { F, card, btn, ghostBtn, input, Sheet, Spinner, Seg, useStored } from './ui.tsx';
 import { ExerciseSheet, Anim, LibraryPicker, COACH_TO_GROUP } from './Exercises.tsx';
 import { TodayForm } from './Watch.tsx';
 import { WeekGoal } from './Insights.tsx';
@@ -779,7 +779,7 @@ export function ReviewView({ r, startOpen = false }: { r: SessionReviewV; startO
     <>
       <div style={{ ...card }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <div style={{ width: 56, height: 56, borderRadius: 28, border: `4px solid ${col(r.scores.global)}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 18 }}>{r.scores.global}<span style={{ fontSize: 11, color: F.muted }}>/10</span></div>
+          <div style={{ width: 56, height: 56, borderRadius: 28, border: `4px solid ${col(r.scores.global)}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 680, fontSize: 18 }}>{r.scores.global}<span style={{ fontSize: 11, color: F.muted }}>/10</span></div>
           <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 700 }}>{r.emoji} {r.label} · {r.date.slice(8)}/{r.date.slice(5, 7)}</div>
             <div style={{ fontSize: 12.5, color: F.muted }}>{r.totals.sets} séries · {r.totals.volume.toLocaleString('fr-FR')} kg{r.totals.durationMin ? ` · ${r.totals.durationMin} min` : ''}{r.prev && r.prev.comparable !== false ? ` · avant : ${r.prev.volume.toLocaleString('fr-FR')} kg` : ''}</div></div>
         </div>
@@ -868,6 +868,9 @@ export default function SportScreen({ toast, go, o }: { toast: (t: string) => vo
   const [bump, setBump] = useState(0);
   const [hist, setHist] = useState<string | null>(null);
   const [agenda, setAgenda] = useState(false);
+  // 03/12 « FORME pro » : l'écran faisait 14 000 px — 3 vues : la séance du jour d'abord, le corps, les stats
+  const [view, setView] = useStored<'jour' | 'corps' | 'stats'>('forme:sport:view', 'jour', ['jour', 'corps', 'stats']);
+  const [histAll, setHistAll] = useState(false);
   // 24/11 Kouider : « tout doit être comme à la salle, exactement pareil, sauf une version pour la maison » → bouton Salle / Maison
   const [home, setHome] = useState<Record<string, boolean>>(() => { try { return JSON.parse(localStorage.getItem('forme:home-mode') ?? '{}') as Record<string, boolean>; } catch { return {}; } });
   const [hs, setHs] = useState<Record<string, SportSession | null>>({});
@@ -941,15 +944,10 @@ export default function SportScreen({ toast, go, o }: { toast: (t: string) => vo
           );
         })}
       </div>
-      <button onClick={() => { vibrate(10); setAgenda(true); }} style={{ ...card, width: '100%', marginTop: 12, padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 12, cursor: 'pointer', color: F.ink, fontFamily: 'inherit', textAlign: 'start' }}>
-        <span style={{ fontSize: 24 }}>📅</span>
-        <span style={{ flex: 1 }}><span style={{ display: 'block', fontWeight: 700, fontSize: 15 }}>Agenda des séances</span><span style={{ display: 'block', fontSize: 12.5, color: F.muted, marginTop: 2 }}>Faites (poids, séries, records) · à venir (objectifs, records à battre)</span></span>
-        <span style={{ color: F.muted, fontSize: 18 }}>›</span>
-      </button>
+      <Seg value={view} onChange={setView} items={[['jour', "Aujourd'hui"], ['corps', 'Corps'], ['stats', 'Stats']]} />
+      {view === 'jour' && <>
       <ResumeBanner toast={toast} onDone={() => { void load(); setBump(b => b + 1); }} />
-      {o && <Dashboard o={o} weeks={d.stats.weeks} weekDone={strip.filter(w => w.status === 'done').length} weekGoal={o.profile?.sessionsPerWeek || strip.filter(w => w.type && !w.skip).length || 4} streak={d.stats.streak} />}
-      <TodayForm />
-      {doneToday && !pick && <div style={{ ...card, marginTop: 14, display: 'flex', alignItems: 'center', gap: 12 }}><div style={{ width: 40, height: 40, borderRadius: 20, background: F.green, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, fontWeight: 800 }}>✓</div><div><div style={{ fontWeight: 700 }}>Séance du jour faite{d.today?.label ? ` : ${d.today.label}` : ''}</div><div style={{ fontSize: 13, color: F.muted }}>Bravo. Récupère bien — voici la prochaine.</div></div></div>}
+      {doneToday && !pick && <div style={{ ...card, marginTop: 14, display: 'flex', alignItems: 'center', gap: 12 }}><div style={{ width: 40, height: 40, borderRadius: 20, background: F.green, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, fontWeight: 680 }}>✓</div><div><div style={{ fontWeight: 700 }}>Séance du jour faite{d.today?.label ? ` : ${d.today.label}` : ''}</div><div style={{ fontSize: 13, color: F.muted }}>Bravo. Récupère bien — voici la prochaine.</div></div></div>}
       {s && !homeDate && <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 14, background: 'var(--f-card)', borderRadius: 14, padding: 4, border: `1px solid ${F.line}` }}>
         {([['🏋️ Salle', false], ['🏠 Maison', true]] as const).map(([t, on]) => (
           <button key={t} onClick={() => setHomeOn(on)} style={{ border: 'none', borderRadius: 11, padding: '10px 0', fontWeight: 700, fontSize: 14.5, cursor: 'pointer', fontFamily: 'inherit', background: homeOn === on ? F.accent : 'transparent', color: homeOn === on ? '#fff' : F.ink }}>{t}</button>
@@ -968,6 +966,14 @@ export default function SportScreen({ toast, go, o }: { toast: (t: string) => vo
       <DidButton toast={toast} onDone={() => void load()} />
       <Routines toast={toast} prs={prs} onDone={() => void load()} />
       <Shortcuts go={go} />
+      <button onClick={() => { vibrate(10); setAgenda(true); }} style={{ ...card, width: '100%', marginTop: 12, padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 12, cursor: 'pointer', color: F.ink, fontFamily: 'inherit', textAlign: 'start' }}>
+        <span style={{ fontSize: 24 }}>📅</span>
+        <span style={{ flex: 1 }}><span style={{ display: 'block', fontWeight: 700, fontSize: 15 }}>Agenda des séances</span><span style={{ display: 'block', fontSize: 12.5, color: F.muted, marginTop: 2 }}>Faites et à venir · charges, records à battre</span></span>
+        <span style={{ color: F.muted, fontSize: 18 }}>›</span>
+      </button>
+      </>}
+      {view === 'corps' && <>
+      <TodayForm />
       <H2>Ton corps — touche un muscle</H2>
       <BodyZones rec={d.recovery} onStart={z => void startZone(z)} toast={toast} />
       <div style={{ ...card, marginTop: 8, padding: '10px 12px' }}>
@@ -976,6 +982,9 @@ export default function SportScreen({ toast, go, o }: { toast: (t: string) => vo
           {d.recovery.map(r => <span key={r.muscle} style={{ fontSize: 12.5, fontWeight: 600, background: F.bg, borderRadius: 999, padding: '5px 10px', color: r.pct >= 100 ? F.green : r.pct >= 60 ? F.gold : F.red }}>{MUSCLE[r.muscle] ?? r.muscle} {r.pct >= 100 ? '✓' : `${r.pct}%`}</span>)}
         </div>
       </div>
+      </>}
+      {view === 'stats' && <>
+      {o && <Dashboard o={o} weeks={d.stats.weeks} weekDone={strip.filter(w => w.status === 'done').length} weekGoal={o.profile?.sessionsPerWeek || strip.filter(w => w.type && !w.skip).length || 4} streak={d.stats.streak} />}
       <ReviewCard dates={[...new Set([...(d.week[0]?.status === 'done' && today ? [today] : []), ...(d.recent ?? []).map(x => x.date)])].slice(0, 3)} bump={bump} />
       <H2>Statistiques</H2>
       <div style={{ display: 'flex', gap: 8 }}>{statTile(d.stats.monthSessions, 'Séances ce mois')}{statTile(d.stats.total, 'Au total')}{statTile(weekVol ? `${Math.round(weekVol / 100) / 10} t` : '—', 'Volume semaine')}</div>
@@ -984,14 +993,16 @@ export default function SportScreen({ toast, go, o }: { toast: (t: string) => vo
       {d.recent?.length > 0 && <>
         <H2>Historique</H2>
         <div style={{ display: 'grid', gap: 8 }}>
-          {d.recent.slice(0, 12).map(r => (
+          {d.recent.slice(0, histAll ? 30 : 5).map(r => (
             <button key={`${r.date}-${r.type}`} onClick={() => setHist(r.date)} style={{ ...card, padding: 14, width: '100%', textAlign: 'start', cursor: 'pointer', color: F.ink, fontFamily: 'inherit' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}><div style={{ fontWeight: 700 }}>{r.label}</div><div style={{ fontSize: 12.5, color: F.muted }}>{new Date(`${r.date}T12:00:00Z`).toLocaleDateString('fr-BE', { weekday: 'short', day: 'numeric', month: 'short' })}</div></div>
               <div style={{ display: 'flex', gap: 16, fontSize: 13, color: F.muted, marginTop: 6 }}>{r.durationMin ? <span>⏱ {r.durationMin} min</span> : null}<span>🏋️ {Math.round(r.volume)} kg</span><span>{r.sets} séries</span>{r.rpe ? <span>💥 {r.rpe}/10</span> : null}</div>
             <div style={{ fontSize: 12, color: F.accent, marginTop: 6, fontWeight: 600 }}>Voir le détail ›</div>
             </button>
           ))}
+          {d.recent.length > 5 && <button onClick={() => setHistAll(x => !x)} style={{ ...ghostBtn, width: '100%' }}>{histAll ? 'Réduire' : `Voir tout l'historique (${Math.min(30, d.recent.length)})`}</button>}
         </div>
+      </>}
       </>}
       <ExerciseSheet session={ex} onClose={() => setEx(null)} />
       {play && <Player s={play} prs={prs} onClose={() => setPlay(null)} onFinished={msg => { setPlay(null); toast(msg); void load(); setBump(b => b + 1); }} save={async (sets, durationMin, rpe, exs, rws, note) => {
@@ -1087,7 +1098,7 @@ function ScanSheet({ open, onClose, onAdd }: { open: boolean; onClose: () => voi
             <button key={k} onClick={() => setSel(v => on ? v.filter(y => y !== k) : [...v, k])} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 8, borderRadius: 14, border: on ? `2px solid ${F.accent}` : `2px solid ${F.line}`, background: 'var(--f-card)', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
               <div style={{ width: 52, height: 52, borderRadius: 10, background: F.tile, overflow: 'hidden', flexShrink: 0 }}>{x.img?.length ? <Anim img={x.img} alt="" h={52} /> : null}</div>
               <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 600, fontSize: 14.5, color: F.ink }}>{x.name}</div><div style={{ fontSize: 12, color: F.muted }}>{x.muscles.join(', ')}</div></div>
-              <div style={{ width: 26, height: 26, borderRadius: 7, background: on ? F.accent : 'var(--f-card)', border: on ? 'none' : `2px solid ${F.line}`, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800 }}>{on ? '✓' : ''}</div>
+              <div style={{ width: 26, height: 26, borderRadius: 7, background: on ? F.accent : 'var(--f-card)', border: on ? 'none' : `2px solid ${F.line}`, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 680 }}>{on ? '✓' : ''}</div>
             </button>); })}
         </div>
         <button disabled={!sel.length} onClick={() => onAdd(sel.sort((a, b) => a - b).map(k => scan.exercises[k]!))} style={{ ...btn, width: '100%', marginTop: 14, opacity: sel.length ? 1 : 0.5 }}>＋ Ajouter à ma séance{sel.length > 1 ? ` (${sel.length})` : ''}</button>
@@ -1107,7 +1118,7 @@ function DoneToggle({ date, label, done, live, toast, onD }: { date: string; lab
   };
   return (
     <button disabled={busy} onClick={() => void flip()} style={{ ...card, marginTop: 10, width: '100%', display: 'flex', alignItems: 'center', gap: 12, border: 'none', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', opacity: busy ? 0.6 : 1 }}>
-      <div style={{ width: 30, height: 30, borderRadius: 8, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 18,
+      <div style={{ width: 30, height: 30, borderRadius: 8, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 680, fontSize: 18,
         background: done ? F.green : 'var(--f-card)', color: '#fff', border: done ? 'none' : `2px solid ${F.line}` }}>{busy ? '…' : done ? '✓' : ''}</div>
       <div style={{ minWidth: 0 }}>
         <div style={{ fontWeight: 700, color: F.ink }}>{done ? `${label} : faite` : `${label} : pas encore faite`}</div>

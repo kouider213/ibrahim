@@ -169,12 +169,12 @@ function DayCard({ d, open, onToggle, onEx, onFull }: { d: Day; open: boolean; o
       <button onClick={rich ? (future ? () => { vibrate(8); onFull(); } : onToggle) : undefined} style={{ display: 'block', width: '100%', boxSizing: 'border-box', border: 'none', textAlign: 'start', cursor: rich ? 'pointer' : 'default', fontFamily: 'inherit', color: F.ink, padding: '14px 16px 12px',
         background: `linear-gradient(135deg, color-mix(in srgb, ${c} 16%, transparent), transparent 70%)` }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span style={{ fontSize: 11, fontWeight: 800, color: '#fff', background: c, borderRadius: 999, padding: '3px 9px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{STATUS_TXT[d.status]}{d.status === 'done' ? ' ✓' : ''}</span>
+          <span style={{ fontSize: 11, fontWeight: 680, color: '#fff', background: c, borderRadius: 999, padding: '3px 9px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{STATUS_TXT[d.status]}{d.status === 'done' ? ' ✓' : ''}</span>
           <span style={{ fontSize: 12.5, color: F.muted, textTransform: 'capitalize', flex: 1 }}>{longDay(d.date)}{time && d.status !== 'done' ? ` · ${time}` : ''}</span>
           {d.custom && <span style={{ fontSize: 11, fontWeight: 700, color: F.accent }}>✏️ modifiée</span>}
           {rich && <span style={{ color: F.muted, fontSize: 14, transform: open && !future ? 'rotate(90deg)' : 'none', transition: 'transform .2s' }}>›</span>}
         </div>
-        <div style={{ fontSize: 19, fontWeight: 750, letterSpacing: '-0.02em', marginTop: 8, lineHeight: 1.2 }}>{d.emoji ? `${d.emoji} ` : ''}{d.status === 'skip' ? `Pas de sport${d.reason ? ` · ${d.reason}` : ''}` : d.label}</div>
+        <div style={{ fontSize: 19, fontWeight: 680, letterSpacing: '-0.02em', marginTop: 8, lineHeight: 1.2 }}>{d.emoji ? `${d.emoji} ` : ''}{d.status === 'skip' ? `Pas de sport${d.reason ? ` · ${d.reason}` : ''}` : d.label}</div>
         {d.status === 'missed' && <div style={{ fontSize: 12.5, color: F.muted, marginTop: 4 }}>Pas faite — elle reste dans la rotation pour la prochaine fois.</div>}
         {rich && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
           {d.status === 'done' ? <>

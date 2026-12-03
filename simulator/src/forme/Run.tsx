@@ -193,7 +193,7 @@ function RunChart({ d, onCursor }: { d: RunDetail; onCursor: (i: number | null) 
 
 // ───────────────────────────────── Détail d'une sortie ─────────────────────────────────
 const statCell = (v: ReactNode, l: string, big = false): JSX.Element => (
-  <div style={{ minWidth: 0 }}><div style={{ fontSize: big ? 26 : 19, fontWeight: 800, letterSpacing: '-0.02em', fontVariantNumeric: 'tabular-nums' }}>{v}</div><div style={{ fontSize: 11.5, color: F.muted, fontWeight: 600, marginTop: 1 }}>{l}</div></div>
+  <div style={{ minWidth: 0 }}><div style={{ fontSize: big ? 26 : 19, fontWeight: 680, letterSpacing: '-0.02em', fontVariantNumeric: 'tabular-nums' }}>{v}</div><div style={{ fontSize: 11.5, color: F.muted, fontWeight: 600, marginTop: 1 }}>{l}</div></div>
 );
 
 function Splits({ r }: { r: RunSummary }) {
@@ -282,13 +282,13 @@ function RunDetailSheet({ id, onClose, onChanged, onGhost, toast, name, shoes, o
     } catch { /* annulé */ }
   };
   return (
-    <Sheet open={!!id} onClose={onClose} z={60} title={r ? <div><div style={{ fontSize: 12.5, color: F.muted, fontWeight: 600 }}>{TYPE_E[r.type]} {fmtDate(r.date)} · {new Date(r.startedAt).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' })}</div><div style={{ fontSize: 24, fontWeight: 800, letterSpacing: '-0.02em', marginTop: 2 }}>{r.title}</div></div> : 'Sortie'}>
+    <Sheet open={!!id} onClose={onClose} z={60} title={r ? <div><div style={{ fontSize: 12.5, color: F.muted, fontWeight: 600 }}>{TYPE_E[r.type]} {fmtDate(r.date)} · {new Date(r.startedAt).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' })}</div><div style={{ fontSize: 24, fontWeight: 680, letterSpacing: '-0.02em', marginTop: 2 }}>{r.title}</div></div> : 'Sortie'}>
       {err && <div style={{ color: F.red, fontWeight: 700 }}>{err}</div>}
       {!d && !err && <div style={{ display: 'flex', justifyContent: 'center', padding: 40 }}><Spinner /></div>}
       {d && r && <div style={{ display: 'grid', gap: 12 }}>
         <RouteMap d={d} cursor={cursor} />
         {r.prs.length > 0 && <div style={{ ...card, background: 'linear-gradient(135deg,#fff6e0,#fff)', border: `1px solid ${F.gold}55`, padding: 12 }}>
-          <div style={{ fontWeight: 800, color: '#a86b00' }}>🏆 {r.prs.length} record{r.prs.length > 1 ? 's' : ''} battu{r.prs.length > 1 ? 's' : ''} !</div>
+          <div style={{ fontWeight: 680, color: '#a86b00' }}>🏆 {r.prs.length} record{r.prs.length > 1 ? 's' : ''} battu{r.prs.length > 1 ? 's' : ''} !</div>
           <div style={{ fontSize: 13.5, marginTop: 4 }}>{r.prs.join(' · ')}</div></div>}
         <div style={{ ...card, display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14 }}>
           {statCell(km(r.dist), 'km', true)}{statCell(fmtDur(r.moving), 'temps en mouvement', true)}{statCell(paceOrSpeed(r.type, r.pace, r.speed), isBike(r.type) ? 'km/h moyenne' : 'allure /km', true)}
@@ -316,8 +316,8 @@ function RunDetailSheet({ id, onClose, onChanged, onGhost, toast, name, shoes, o
           <div style={{ fontWeight: 700, marginBottom: 8 }}>Meilleurs efforts</div>
           {r.efforts.map(e => <div key={e.m} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0', borderTop: `1px solid ${F.line}` }}>
             <div style={{ flex: 1, fontWeight: 600 }}>{e.label}</div>
-            {e.pr && <span style={{ fontSize: 11.5, fontWeight: 800, color: '#a86b00', background: 'color-mix(in srgb, #e09a12 14%, var(--f-card))', padding: '3px 8px', borderRadius: 8 }}><Ico e="🏆" />RECORD</span>}
-            <div style={{ fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{fmtDur(e.sec)}</div>
+            {e.pr && <span style={{ fontSize: 11.5, fontWeight: 680, color: '#a86b00', background: 'color-mix(in srgb, #e09a12 14%, var(--f-card))', padding: '3px 8px', borderRadius: 8 }}><Ico e="🏆" />RECORD</span>}
+            <div style={{ fontWeight: 680, fontVariantNumeric: 'tabular-nums' }}>{fmtDur(e.sec)}</div>
             <div style={{ width: 62, textAlign: 'end', fontSize: 12.5, color: F.muted, fontVariantNumeric: 'tabular-nums' }}>{fmtPace(e.sec / (e.m / 1000))}/km</div>
           </div>)}
         </div>}
@@ -527,7 +527,7 @@ function Recorder({ type, cfg, ghost, goal, resume, workout, onDone, onCancel, t
     say(`Bravo ! ${km(d, 2).replace(',', ' virgule ')} kilomètres en ${sayDur(mov)}.`);
     onDone({ ...L0 });
   };
-  const big: CSSProperties = { fontSize: 44, fontWeight: 800, letterSpacing: '-0.03em', fontVariantNumeric: 'tabular-nums', lineHeight: 1 };
+  const big: CSSProperties = { fontSize: 44, fontWeight: 680, letterSpacing: '-0.03em', fontVariantNumeric: 'tabular-nums', lineHeight: 1 };
   const lbl: CSSProperties = { fontSize: 11.5, fontWeight: 700, color: 'rgba(255,255,255,0.55)', letterSpacing: '0.06em', textTransform: 'uppercase', marginTop: 4 };
 
   return (
@@ -547,7 +547,7 @@ function Recorder({ type, cfg, ghost, goal, resume, workout, onDone, onCancel, t
         {gpsErr && <div style={{ position: 'absolute', left: 12, right: 12, top: 'calc(56px + env(safe-area-inset-top))', zIndex: 500, background: F.red, borderRadius: 14, padding: '10px 12px', fontSize: 13.5, fontWeight: 700 }}>{gpsErr}</div>}
       </div>
       <div style={{ padding: '16px 18px calc(16px + env(safe-area-inset-bottom))', background: `linear-gradient(180deg, ${F.dark2}, ${F.dark})`, borderRadius: '24px 24px 0 0', marginTop: -20, position: 'relative', zIndex: 600 }}>
-        {paused && <div style={{ textAlign: 'center', fontWeight: 800, color: '#f1c232', marginBottom: 8, letterSpacing: '0.08em' }}>{autoPausedAt.current != null ? 'PAUSE AUTO — reprend dès que tu bouges' : 'EN PAUSE'}</div>}
+        {paused && <div style={{ textAlign: 'center', fontWeight: 680, color: '#f1c232', marginBottom: 8, letterSpacing: '0.08em' }}>{autoPausedAt.current != null ? 'PAUSE AUTO — reprend dès que tu bouges' : 'EN PAUSE'}</div>}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, textAlign: 'center' }}>
           <div><div style={{ ...big, fontSize: 56 }}>{fmtDur(mov)}</div><div style={lbl}>Temps</div></div>
           <div><div style={{ ...big, fontSize: 56 }}>{km(d)}</div><div style={lbl}>Kilomètres</div></div>
@@ -558,34 +558,34 @@ function Recorder({ type, cfg, ghost, goal, resume, workout, onDone, onCancel, t
           {!isBike(type) && <span>⛰ {elev} m</span>}
           {cfg.targetPace && !isBike(type) && !W && <span><Ico e="🎯" />cible {fmtPace(cfg.targetPace)}</span>}
           {L0.laps.length > 0 && <span>🔁 {L0.laps.length} tour{L0.laps.length > 1 ? 's' : ''}</span>}
-          {gDiff != null && <span style={{ color: gDiff >= 0 ? '#3ad07a' : '#ff8a80', fontWeight: 800 }}>👻 {gDiff >= 0 ? `+${gDiff} s d'avance` : `${gDiff} s de retard`}</span>}
+          {gDiff != null && <span style={{ color: gDiff >= 0 ? '#3ad07a' : '#ff8a80', fontWeight: 680 }}>👻 {gDiff >= 0 ? `+${gDiff} s d'avance` : `${gDiff} s de retard`}</span>}
         </div>
         {W && L0.step && (() => { const st = L0.step; const step = W.steps[Math.min(st.i, W.steps.length - 1)]!; const pr = stepProgress(step, st, d, mov);
           return <div style={{ marginTop: 10, borderRadius: 16, padding: '10px 12px', background: st.done ? 'rgba(58,208,122,0.18)' : 'rgba(255,255,255,0.08)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, fontWeight: 700, color: 'rgba(255,255,255,0.6)' }}><span>{st.done ? '✅ SÉANCE TERMINÉE' : `${STEP_E[step.kind]} · étape ${st.i + 1}/${W.steps.length}`}</span><span>{W.title}</span></div>
-            {!st.done && <><div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginTop: 4 }}><div style={{ fontSize: 15, fontWeight: 700, flex: 1 }}>{step.label}</div><div style={{ fontSize: 26, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{pr.txt}</div></div>
+            {!st.done && <><div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginTop: 4 }}><div style={{ fontSize: 15, fontWeight: 700, flex: 1 }}>{step.label}</div><div style={{ fontSize: 26, fontWeight: 680, fontVariantNumeric: 'tabular-nums' }}>{pr.txt}</div></div>
               {step.pace && <div style={{ fontSize: 12.5, color: 'rgba(255,255,255,0.7)', marginTop: 2 }}>Allure visée {fmtPace(step.pace)}/km{instPace ? ` · toi ${fmtPace(instPace)}` : ''}</div>}
               <div style={{ height: 6, borderRadius: 3, background: 'rgba(255,255,255,0.12)', overflow: 'hidden', marginTop: 6 }}><div style={{ width: `${pr.pct * 100}%`, height: '100%', background: '#ff5a1f', transition: 'width .5s' }} /></div>
               {W.steps[st.i + 1] && <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.5)', marginTop: 4 }}>Ensuite : {W.steps[st.i + 1]!.label}</div>}</>}
           </div>; })()}
         {(cad.live || liveLink) && <div style={{ display: 'flex', justifyContent: 'center', gap: 10, marginTop: 8, alignItems: 'center' }}>
           {cad.live && <span style={{ fontSize: 13, color: 'rgba(255,255,255,0.7)', fontWeight: 600 }}>👣 {cad.live} pas/min</span>}
-          {liveLink && <button onClick={() => shareLiveLink(liveLink, toast)} style={{ background: 'rgba(58,208,122,0.2)', color: '#3ad07a', border: 'none', borderRadius: 999, padding: '6px 12px', fontWeight: 800, fontSize: 12.5, cursor: 'pointer', fontFamily: F.sans }}><Ico e="📍" />Envoyer le suivi</button>}
+          {liveLink && <button onClick={() => shareLiveLink(liveLink, toast)} style={{ background: 'rgba(58,208,122,0.2)', color: '#3ad07a', border: 'none', borderRadius: 999, padding: '6px 12px', fontWeight: 680, fontSize: 12.5, cursor: 'pointer', fontFamily: F.sans }}><Ico e="📍" />Envoyer le suivi</button>}
         </div>}
         {goal && <div style={{ marginTop: 10 }}><div style={{ height: 8, borderRadius: 4, background: 'rgba(255,255,255,0.12)', overflow: 'hidden' }}><div style={{ width: `${goalPct * 100}%`, height: '100%', background: goalPct >= 1 ? '#3ad07a' : F.accent2, transition: 'width .5s' }} /></div><div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', marginTop: 4, textAlign: 'center' }}>Objectif {goal.v} {goal.kind === 'km' ? 'km' : 'min'} · {Math.round(goalPct * 100)} %</div></div>}
         <div style={{ display: 'flex', gap: 10, marginTop: 16, alignItems: 'center' }}>
-          <button onClick={() => { L0.laps.push(now()); vibrate(50); say(`Tour ${L0.laps.length}`); force(x => x + 1); }} disabled={paused || count > 0} style={{ width: 62, height: 62, borderRadius: 31, border: 'none', background: 'rgba(255,255,255,0.12)', color: '#fff', fontWeight: 800, fontSize: 13, cursor: 'pointer' }}>Tour</button>
-          <button onClick={() => paused ? resumeRun() : pause()} disabled={count > 0} style={{ flex: 1, height: 66, borderRadius: 33, border: 'none', background: paused ? F.green : 'var(--f-card)', color: paused ? '#fff' : F.ink, fontWeight: 800, fontSize: 18, cursor: 'pointer' }}>{paused ? '▶ Reprendre' : '❚❚ Pause'}</button>
+          <button onClick={() => { L0.laps.push(now()); vibrate(50); say(`Tour ${L0.laps.length}`); force(x => x + 1); }} disabled={paused || count > 0} style={{ width: 62, height: 62, borderRadius: 31, border: 'none', background: 'rgba(255,255,255,0.12)', color: '#fff', fontWeight: 680, fontSize: 13, cursor: 'pointer' }}>Tour</button>
+          <button onClick={() => paused ? resumeRun() : pause()} disabled={count > 0} style={{ flex: 1, height: 66, borderRadius: 33, border: 'none', background: paused ? F.green : 'var(--f-card)', color: paused ? '#fff' : F.ink, fontWeight: 680, fontSize: 18, cursor: 'pointer' }}>{paused ? '▶ Reprendre' : '❚❚ Pause'}</button>
           <button onPointerDown={() => setHold(10)} onPointerUp={() => setHold(0)} onPointerLeave={() => setHold(0)} disabled={count > 0}
-            style={{ position: 'relative', width: 62, height: 62, borderRadius: 31, border: 'none', background: F.red, color: '#fff', fontWeight: 800, fontSize: 12, cursor: 'pointer', overflow: 'hidden', touchAction: 'none' }}>
+            style={{ position: 'relative', width: 62, height: 62, borderRadius: 31, border: 'none', background: F.red, color: '#fff', fontWeight: 680, fontSize: 12, cursor: 'pointer', overflow: 'hidden', touchAction: 'none' }}>
             <span style={{ position: 'absolute', left: 0, bottom: 0, right: 0, height: `${hold}%`, background: 'rgba(0,0,0,0.3)' }} /><span style={{ position: 'relative' }}>FIN<br /><span style={{ fontSize: 9, opacity: 0.8 }}>maintenir</span></span>
           </button>
         </div>
         {d < 30 && count <= 0 && <button onClick={() => { if (confirm('Annuler cette sortie ?')) { writeLive(null); onCancel(); } }} style={{ ...ghostBtn, width: '100%', marginTop: 10, background: 'transparent', color: 'rgba(255,255,255,0.6)', border: '1px solid rgba(255,255,255,0.15)' }}>Annuler</button>}
       </div>
-      <AnimatePresence>{count > 0 && <motion.div key={count} initial={{ scale: 1.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.6, opacity: 0 }} style={{ position: 'fixed', inset: 0, zIndex: 900, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(13,12,18,0.82)', fontSize: 150, fontWeight: 900 }}>{count}</motion.div>}</AnimatePresence>
+      <AnimatePresence>{count > 0 && <motion.div key={count} initial={{ scale: 1.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.6, opacity: 0 }} style={{ position: 'fixed', inset: 0, zIndex: 900, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(13,12,18,0.82)', fontSize: 150, fontWeight: 740 }}>{count}</motion.div>}</AnimatePresence>
       {pocket && <div onDoubleClick={() => setPocket(false)} onClick={e => { if (e.detail >= 2) setPocket(false); }} style={{ position: 'fixed', inset: 0, zIndex: 950, background: '#000', color: '#555', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, userSelect: 'none' }}>
-        <div style={{ fontSize: 64, fontWeight: 800, color: '#333', fontVariantNumeric: 'tabular-nums' }}>{km(d)} km</div>
+        <div style={{ fontSize: 64, fontWeight: 680, color: '#333', fontVariantNumeric: 'tabular-nums' }}>{km(d)} km</div>
         <div style={{ fontSize: 34, fontWeight: 700, color: '#2a2a2a', fontVariantNumeric: 'tabular-nums' }}>{fmtDur(mov)}</div>
         <div style={{ fontSize: 13, marginTop: 30, color: '#3a3a3a', textAlign: 'center', padding: '0 30px' }}>Mode poche : écran noir mais le GPS continue.<br />Ne verrouille pas le téléphone. Touche 2× pour revenir.</div>
       </div>}
@@ -719,7 +719,7 @@ export default function RunScreen({ toast, name = '' }: { toast: (t: string) => 
       </div>
 
       {pending && <div style={{ ...card, background: 'color-mix(in srgb, #e09a12 14%, var(--f-card))', border: `1px solid ${F.gold}66`, marginBottom: 12 }}>
-        <div style={{ fontWeight: 800 }}><Ico e="⚠️" />Sortie non terminée</div>
+        <div style={{ fontWeight: 680 }}><Ico e="⚠️" />Sortie non terminée</div>
         <div style={{ fontSize: 13.5, color: F.muted, margin: '4px 0 10px' }}>{TYPE_L[pending.type]} commencée à {new Date(pending.startedAt).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' })} · {pending.points.length} points GPS gardés sur le téléphone.</div>
         <div style={{ display: 'flex', gap: 8 }}>
           <button onClick={() => { const l = pending; setPending(null); setRecording({ ghost: null, goal: l.goal ?? null, resume: l, type: l.type }); }} style={{ ...btn, flex: 1, padding: '11px 12px' }}><Ico e="▶" />Reprendre</button>
@@ -731,7 +731,7 @@ export default function RunScreen({ toast, name = '' }: { toast: (t: string) => 
       <div style={{ background: `linear-gradient(160deg, ${F.dark2}, ${F.dark})`, color: '#fff', borderRadius: 26, padding: 18, boxShadow: '0 14px 30px rgba(var(--f-shadow-rgb),0.25)' }}>
         <div style={{ display: 'flex', gap: 6, marginBottom: 14 }}>{TYPES.map(t => <button key={t.id} onClick={() => { setType(t.id); vibrate(8); }} style={{ flex: 1, padding: '10px 0', borderRadius: 14, border: 'none', background: type === t.id ? 'var(--f-card)' : 'rgba(255,255,255,0.08)', color: type === t.id ? F.ink : '#fff', fontWeight: 700, fontSize: 12.5, cursor: 'pointer', fontFamily: F.sans }}><div style={{ fontSize: 20 }}>{t.e}</div>{t.l}</button>)}</div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-          {wk && <Ring value={wk.km} max={wk.goalKm || 1} size={104} stroke={10} color="#5b8cff"><div style={{ fontSize: 22, fontWeight: 800 }}>{String(wk.km).replace('.', ',')}</div><div style={{ fontSize: 10.5, opacity: 0.6, fontWeight: 600 }}>/ {wk.goalKm} km</div></Ring>}
+          {wk && <Ring value={wk.km} max={wk.goalKm || 1} size={104} stroke={10} color="#5b8cff"><div style={{ fontSize: 22, fontWeight: 680 }}>{String(wk.km).replace('.', ',')}</div><div style={{ fontSize: 10.5, opacity: 0.6, fontWeight: 600 }}>/ {wk.goalKm} km</div></Ring>}
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 13, opacity: 0.6, fontWeight: 600 }}>Cette semaine</div>
             <div style={{ fontSize: 15, fontWeight: 700, marginTop: 2 }}>{wk ? `${wk.n} sortie${wk.n > 1 ? 's' : ''} · ${fmtDurLong(wk.sec)} · ${wk.elev} m D+` : '…'}</div>
@@ -755,7 +755,7 @@ export default function RunScreen({ toast, name = '' }: { toast: (t: string) => 
           {([['Mois', s.month], ['Année', s.year], ['Total', s.total]] as const).map(([l, t]) => (
             <div key={l} style={{ ...card, padding: 12 }}>
               <div style={{ fontSize: 11.5, color: F.muted, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em' }}>{l}</div>
-              <div style={{ fontSize: 22, fontWeight: 800, letterSpacing: '-0.02em', marginTop: 2 }}>{String(t.km).replace('.', ',')}<span style={{ fontSize: 12, color: F.muted }}> km</span></div>
+              <div style={{ fontSize: 22, fontWeight: 680, letterSpacing: '-0.02em', marginTop: 2 }}>{String(t.km).replace('.', ',')}<span style={{ fontSize: 12, color: F.muted }}> km</span></div>
               <div style={{ fontSize: 11.5, color: F.muted, marginTop: 2 }}>{t.n} sorties · {fmtDurLong(t.sec)}</div>
               <div style={{ fontSize: 11.5, color: F.muted }}>{t.elev} m D+ · {t.kcal} kcal</div>
             </div>
@@ -781,8 +781,8 @@ export default function RunScreen({ toast, name = '' }: { toast: (t: string) => 
             <div key={t.id} style={{ marginTop: 8 }}>
               <div style={{ fontSize: 12, fontWeight: 700, color: F.muted, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 4 }}>{t.e} {t.l}</div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))', gap: 6 }}>
-                {s.records.filter(r => r.type === t.id).map(r => <button key={r.label} onClick={() => setOpenId(r.runId)} style={{ background: F.bg, border: 'none', borderRadius: 12, padding: '8px 10px', textAlign: 'start', cursor: 'pointer', fontFamily: F.sans, color: F.ink }}><div style={{ fontSize: 11.5, color: F.muted, fontWeight: 700 }}>{r.label}</div><div style={{ fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{fmtDur(r.sec)}</div><div style={{ fontSize: 10.5, color: F.muted }}>{fmtPace(r.sec / (r.m / 1000))}/km</div></button>)}
-                {s.longest.filter(r => r.type === t.id).map(r => <button key="long" onClick={() => setOpenId(r.runId)} style={{ background: F.bg, border: 'none', borderRadius: 12, padding: '8px 10px', textAlign: 'start', cursor: 'pointer', fontFamily: F.sans, color: F.ink }}><div style={{ fontSize: 11.5, color: F.muted, fontWeight: 700 }}>Plus longue</div><div style={{ fontWeight: 800 }}>{String(r.km).replace('.', ',')} km</div><div style={{ fontSize: 10.5, color: F.muted }}>{fmtDate(r.date)}</div></button>)}
+                {s.records.filter(r => r.type === t.id).map(r => <button key={r.label} onClick={() => setOpenId(r.runId)} style={{ background: F.bg, border: 'none', borderRadius: 12, padding: '8px 10px', textAlign: 'start', cursor: 'pointer', fontFamily: F.sans, color: F.ink }}><div style={{ fontSize: 11.5, color: F.muted, fontWeight: 700 }}>{r.label}</div><div style={{ fontWeight: 680, fontVariantNumeric: 'tabular-nums' }}>{fmtDur(r.sec)}</div><div style={{ fontSize: 10.5, color: F.muted }}>{fmtPace(r.sec / (r.m / 1000))}/km</div></button>)}
+                {s.longest.filter(r => r.type === t.id).map(r => <button key="long" onClick={() => setOpenId(r.runId)} style={{ background: F.bg, border: 'none', borderRadius: 12, padding: '8px 10px', textAlign: 'start', cursor: 'pointer', fontFamily: F.sans, color: F.ink }}><div style={{ fontSize: 11.5, color: F.muted, fontWeight: 700 }}>Plus longue</div><div style={{ fontWeight: 680 }}>{String(r.km).replace('.', ',')} km</div><div style={{ fontSize: 10.5, color: F.muted }}>{fmtDate(r.date)}</div></button>)}
               </div>
             </div>
           ))}
