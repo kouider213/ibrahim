@@ -74,7 +74,7 @@ export default function RecordsCard({ toast }: { toast: (t: string) => void }) {
                       </span>
                     </span>
                     <span style={{ textAlign: 'right' }}>
-                      <span style={{ display: 'block', fontWeight: 800, fontSize: 17, color: F.gold }}>{fmt(r.kind, r.best)}</span>
+                      <span style={{ display: 'block', fontWeight: 680, fontSize: 17, color: F.gold }}>{fmt(r.kind, r.best)}</span>
                       {newRec && <span style={{ fontSize: 11, fontWeight: 700, color: F.green }}>🆕 record</span>}
                     </span>
                   </button>
@@ -165,7 +165,7 @@ function AddRecord({ open, onClose, preset, names, onSaved, toast }: { open: boo
       {lab('Date')}
       <input type="date" value={date} max={today()} onChange={e => setDate(e.target.value)} style={input} />
       <button onClick={() => setClean(c => !c)} style={{ ...ghostBtn, width: '100%', marginTop: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderColor: clean ? F.green : F.line }}>
-        <span>✨ Fait parfaitement (exécution propre)</span><span style={{ fontWeight: 800, color: clean ? F.green : F.muted }}>{clean ? 'Oui' : 'Non'}</span>
+        <span>✨ Fait parfaitement (exécution propre)</span><span style={{ fontWeight: 680, color: clean ? F.green : F.muted }}>{clean ? 'Oui' : 'Non'}</span>
       </button>
       <input value={note} onChange={e => setNote(e.target.value)} placeholder="Note (facultatif) : prise large, lesté…" style={{ ...input, marginTop: 10 }} />
       <button disabled={busy} onClick={() => void save()} style={{ ...btn, width: '100%', marginTop: 16, opacity: busy ? 0.6 : 1 }}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>

@@ -126,7 +126,7 @@ export const Spinner = ({ size = 22, color = F.accent }: { size?: number; color?
   <motion.div animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 0.9, ease: 'linear' }} style={{ width: size, height: size, borderRadius: '50%', border: `3px solid ${color}33`, borderTopColor: color }} />;
 
 export const Stat = ({ v, l, color = F.ink }: { v: ReactNode; l: string; color?: string }) =>
-  <div style={{ ...card, padding: '12px 12px', flex: 1, minWidth: 0 }}><div style={{ fontSize: 22, fontWeight: 800, color, letterSpacing: '-0.02em' }}>{v}</div><div style={{ fontSize: 12, color: F.muted, fontWeight: 600, marginTop: 2 }}>{l}</div></div>;
+  <div style={{ ...card, padding: '12px 12px', flex: 1, minWidth: 0 }}><div style={{ fontSize: 22, fontWeight: 680, color, letterSpacing: '-0.02em' }}>{v}</div><div style={{ fontSize: 12, color: F.muted, fontWeight: 600, marginTop: 2 }}>{l}</div></div>;
 
 /** Courbe SVG sans librairie. 09/11 : tactile (doigt posé = valeur + date), moyenne en pointillés, mini / moy. / maxi sous la courbe,
  *  prévision en pointillés jusqu'à l'objectif (forecast), dégradé à la bonne couleur (avant : toutes les courbes prenaient celui de la 1re). */
@@ -184,11 +184,27 @@ export function LineChart({ points, h = 150, color = F.accent, unit = 'kg', goal
           <text x={tipX} y={(Y(s.y) > 52 ? Y(s.y) - 44 : Y(s.y) + 12) + 26} fontSize="9.5" fill="rgba(255,255,255,0.72)" textAnchor="middle">{fmtD(s.x)}</text>
         </g>}
       </svg>
-      {tr && <div style={{ display: 'flex', gap: 14, justifyContent: 'center', fontSize: 11.5, color: F.muted, marginTop: 2 }}><span><span style={{ color }}>●</span> tes pesées</span><span><span style={{ color: F.green, fontWeight: 900 }}>━</span> tendance (vrai gras perdu)</span></div>}
+      {tr && <div style={{ display: 'flex', gap: 14, justifyContent: 'center', fontSize: 11.5, color: F.muted, marginTop: 2 }}><span><span style={{ color }}>●</span> tes pesées</span><span><span style={{ color: F.green, fontWeight: 740 }}>━</span> tendance (vrai gras perdu)</span></div>}
       {stats && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6, margin: '6px 0 10px' }}>
         {([['Dernier', vals[last]!, color], ['Moyenne', avg, F.ink], ['Mini', lo, F.ink], ['Maxi', hi, F.ink]] as const).map(([l, v, c]) =>
-          <div key={l} style={{ background: F.bg, borderRadius: 10, padding: '6px 4px', textAlign: 'center' }}><div style={{ fontSize: 14.5, fontWeight: 800, color: c, letterSpacing: '-0.01em' }}>{fmtV(v)}</div><div style={{ fontSize: 10.5, color: F.muted, fontWeight: 600 }}>{l}</div></div>)}
+          <div key={l} style={{ background: F.bg, borderRadius: 10, padding: '6px 4px', textAlign: 'center' }}><div style={{ fontSize: 14.5, fontWeight: 680, color: c, letterSpacing: '-0.01em' }}>{fmtV(v)}</div><div style={{ fontSize: 10.5, color: F.muted, fontWeight: 600 }}>{l}</div></div>)}
       </div>}
     </div>
   );
+}
+
+/** 03/12 « FORME pro » : sélecteur segmenté façon iOS (sous-onglets d'un écran), choix gardé par clé. */
+export function Seg<T extends string>({ value, onChange, items, sticky = true }: { value: T; onChange: (v: T) => void; items: Array<[T, string]>; sticky?: boolean }) {
+  return (
+    <div style={{ position: sticky ? 'sticky' : 'static', top: 'calc(env(safe-area-inset-top) + 6px)', zIndex: 20, margin: '12px 0 2px', padding: 3, borderRadius: 14, display: 'grid', gridTemplateColumns: `repeat(${items.length}, 1fr)`, gap: 2, background: 'var(--f-dock)', backdropFilter: 'blur(18px) saturate(1.6)', WebkitBackdropFilter: 'blur(18px) saturate(1.6)', border: `1px solid ${F.line}` }}>
+      {items.map(([v, l]) => {
+        const on = v === value;
+        return <button key={v} onClick={() => { try { navigator.vibrate?.(6); } catch { /* */ } onChange(v); }} style={{ border: 'none', borderRadius: 11, padding: '8px 0', fontSize: 13.5, fontWeight: on ? 640 : 540, letterSpacing: '-0.01em', cursor: 'pointer', fontFamily: F.sans, background: on ? 'var(--f-card)' : 'transparent', color: on ? F.ink : F.muted, boxShadow: on ? '0 1px 0 rgba(255,255,255,0.06) inset, 0 4px 12px -6px rgba(var(--f-shadow-rgb),0.6)' : 'none', transition: 'background .18s, color .18s' }}>{l}</button>;
+      })}
+    </div>
+  );
+}
+export function useStored<T extends string>(key: string, def: T, ok: readonly T[]): [T, (v: T) => void] {
+  const [v, setV] = useState<T>(() => { try { const s = localStorage.getItem(key) as T | null; return s && ok.includes(s) ? s : def; } catch { return def; } });
+  return [v, (n: T) => { setV(n); try { localStorage.setItem(key, n); } catch { /* */ } }];
 }

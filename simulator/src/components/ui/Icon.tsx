@@ -179,3 +179,9 @@ export function Ico({ e, color }: { e: string; color?: string }) {
       style={{ display: 'inline-block', verticalAlign: '-0.16em', marginRight: '0.38em', flexShrink: 0, opacity: 0.9 }} aria-hidden>{P[name]}</svg>
   );
 }
+
+/** 03/12 FORME pro : nom d'icône d'un emoji (null si inconnu) — utilisé par la passe DOM forme/emojiPass.ts. */
+export function emojiIcon(e: string): IconName | null {
+  const k = e.replace(/️/g, '');
+  return EMOJI[k] ?? EMOJI[[...k][0] ?? ''] ?? null;
+}

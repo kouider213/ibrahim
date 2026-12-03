@@ -24,7 +24,7 @@ export function GoalsCard({ toast }: { toast: (t: string) => void }) {
         <span style={{ fontSize: 13, fontWeight: 700, color: F.accent2 }}>Ouvrir ›</span>
       </div>
       {p ? <>
-        <div style={{ fontSize: 20, fontWeight: 800, marginTop: 6 }}>Arrivée ~{fmt(p.eta)} <span style={{ fontSize: 14, fontWeight: 600, color: 'rgba(255,255,255,0.6)' }}>· {weeksLeft(p.eta)} sem.</span></div>
+        <div style={{ fontSize: 20, fontWeight: 680, marginTop: 6 }}>Physique visé ~{fmt(p.eta)} <span style={{ fontSize: 14, fontWeight: 600, color: 'rgba(255,255,255,0.6)' }}>· {weeksLeft(p.eta)} sem.</span></div>
         <div style={{ display: 'grid', gap: 6, marginTop: 10 }}>
           {p.zones.slice(0, 4).map(z => <div key={z.id}><div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, marginBottom: 3 }}><span>{g!.state.priority.includes(z.id) || p.focus?.zones.includes(z.id) ? '⭐ ' : ''}{z.label}</span><b>{z.now == null ? '?' : `${z.now}/100`}</b></div><Bar value={z.now ?? 0} max={100} color={(z.now ?? 0) >= 70 ? '#1f63f0' : (z.now ?? 0) >= 40 ? '#f5c400' : '#e5322d'} /></div>)}
         </div>
@@ -63,21 +63,21 @@ function Goals({ g, setG, toast }: { g: GoalsView; setG: (g: GoalsView) => void;
   return <div style={{ paddingBottom: 10 }}>
     {/* 1. Ce que je veux */}
     {edit || !p ? <div style={card}>
-      <div style={{ fontWeight: 800, marginBottom: 8 }}>Ce que je veux</div>
+      <div style={{ fontWeight: 680, marginBottom: 8 }}>Ce que je veux</div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
         {g.zones.map(z => <Chip key={z.id} on={zones.includes(z.id)} onClick={() => toggleZone(z.id)}>{z.emoji} {z.label}</Chip>)}
       </div>
       {zones.length > 0 && <>
-        <div style={{ fontWeight: 800, margin: '14px 0 4px' }}><Ico e="⭐" />À travailler plus souvent</div>
+        <div style={{ fontWeight: 680, margin: '14px 0 4px' }}><Ico e="⭐" />À travailler plus souvent</div>
         <div style={{ fontSize: 12.5, color: F.muted, marginBottom: 6 }}>Facultatif. Si tu ne choisis rien, le coach décide d'après ta photo (ex. bras déjà dessinés → priorité aux abdos).</div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
           {zones.map(id => { const z = g.zones.find(x => x.id === id)!; return <Chip key={id} color={F.gold} on={prio.includes(id)} onClick={() => setPrio(pr => pr.includes(id) ? pr.filter(x => x !== id) : [...pr, id])}>⭐ {z.label}</Chip>; })}
         </div>
       </>}
       <button onClick={() => { setZones(['dos', 'bras', 'pecs', 'abdos', 'jambes']); setPrio(['dos', 'bras', 'pecs', 'abdos']); setNote('D\'abord le haut du corps (dos, bras, pecs, ventre plat avec abdos). Quand le haut est bien entraîné, je commence le bas du corps.'); }} style={{ ...ghostBtn, width: '100%', marginTop: 12, fontSize: 13 }}><Ico e="⚡" />Raccourci : haut du corps d'abord, le bas ensuite</button>
-      <div style={{ fontWeight: 800, margin: '14px 0 6px' }}>Avec tes mots</div>
+      <div style={{ fontWeight: 680, margin: '14px 0 6px' }}>Avec tes mots</div>
       <textarea value={note} onChange={e => setNote(e.target.value)} rows={3} placeholder="Ex. je veux des pecs bien dessinés et un ventre plat avec les abdos pour l'été, sans perdre mes bras" style={{ ...input, resize: 'vertical', fontSize: 15 }} />
-      <div style={{ fontWeight: 800, margin: '14px 0 6px' }}><Ico e="📅" />Je veux voir des résultats d'ici le</div>
+      <div style={{ fontWeight: 680, margin: '14px 0 6px' }}><Ico e="📅" />Je veux voir des résultats d'ici le</div>
       <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
         <input type="date" value={wantBy} min={new Date().toISOString().slice(0, 10)} onChange={e => setWantBy(e.target.value)} style={{ ...input, flex: 1 }} />
         {wantBy && <button onClick={() => setWantBy('')} style={{ ...ghostBtn, padding: '10px 12px' }}>✕</button>}
@@ -115,7 +115,7 @@ function Plan({ g, setG, toast, busy, run }: { g: GoalsView; setG: (g: GoalsView
   const s = g.state, p = s.plan!;
   const [applied, setApplied] = useState<{ date: string; text: string } | null>(null);
   const v = s.vision;
-  const H = ({ t }: { t: string }) => <div style={{ fontSize: 17, fontWeight: 800, margin: '20px 2px 8px' }}>{t}</div>;
+  const H = ({ t }: { t: string }) => <div style={{ fontSize: 17, fontWeight: 680, margin: '20px 2px 8px' }}>{t}</div>;
   const [exId, setExId] = useState<string | null>(null);
   const [details, setDetails] = useState(false);
   const vision = () => run('vision', async () => { await forme.goalVision(); setG(await forme.goals()); });
@@ -134,7 +134,7 @@ function Plan({ g, setG, toast, busy, run }: { g: GoalsView; setG: (g: GoalsView
 
     {details && p.focus?.why && <><H t="⭐ Ce qu'on priorise" />
       <div style={card}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>{(p.focus.zones.length ? p.focus.zones : s.priority).map(id => <span key={id} style={{ background: 'color-mix(in srgb, #e09a12 14%, var(--f-card))', color: F.gold, borderRadius: 999, padding: '4px 10px', fontSize: 12.5, fontWeight: 800 }}>⭐ {g.zones.find(z => z.id === id)?.label ?? id}</span>)}</div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>{(p.focus.zones.length ? p.focus.zones : s.priority).map(id => <span key={id} style={{ background: 'color-mix(in srgb, #e09a12 14%, var(--f-card))', color: F.gold, borderRadius: 999, padding: '4px 10px', fontSize: 12.5, fontWeight: 680 }}>⭐ {g.zones.find(z => z.id === id)?.label ?? id}</span>)}</div>
         <div style={{ fontSize: 14, lineHeight: 1.45 }}>{p.focus.why}</div>
         <button disabled={!!busy} onClick={() => run('apply', async () => { const r = await forme.goalApply(); setApplied(r); vibrate(60); toast('🏋️ Prochaine séance refaite'); })} style={{ ...darkBtn, width: '100%', marginTop: 12 }}>{busy === 'apply' ? <Spinner size={16} color="#fff" /> : '🏋️ Mettre ça dans ma prochaine séance'}</button>
         {applied && <div style={{ fontSize: 13, whiteSpace: 'pre-wrap', marginTop: 8, background: F.tile, borderRadius: 12, padding: 10 }}><b>Séance du {fmt(applied.date)}</b>{'\n'}{applied.text}</div>}
@@ -169,7 +169,7 @@ function ChallengeRow({ c, setG, toast }: { c: GoalChallenge; setG: (g: GoalsVie
     <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
       <div style={{ fontSize: 26 }}>{c.emoji}</div>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontWeight: 800, fontSize: 14.5 }}>{c.title}</div>
+        <div style={{ fontWeight: 680, fontSize: 14.5 }}>{c.title}</div>
         <div style={{ fontSize: 12, color: c.late ? F.red : F.muted }}>{c.finished ? `Terminé le ${fmt(c.end)}` : `Jour ${c.dayNo}/${c.days} · fin ${fmt(c.end)}`} · {c.label}{c.late ? ' · à rattraper' : ''}</div>
       </div>
       <button onClick={() => { if (confirm(`Supprimer « ${c.title} » ?`)) void act({ action: 'delete', id: c.id }); }} style={{ background: 'none', border: 'none', color: F.muted, fontSize: 16, cursor: 'pointer' }}>✕</button>
@@ -195,18 +195,18 @@ function Challenges({ g, setG, toast }: { g: GoalsView; setG: (g: GoalsView) => 
   const fromPlan = (s.plan?.challenges ?? []).map((p, i) => ({ p, i })).filter(({ p }) => !running.has(p.title));
   const kindTxt = (k: GoalChallenge['kind'], t: number, u: string, d: number) => k === 'daily' ? `${t} ${u}/jour · ${d} j` : k === 'total' ? `${t} ${u} en ${d} j` : k === 'record' ? `objectif ${t} ${u} · ${d} j` : `chaque jour · ${d} j`;
   return <>
-    <div style={{ fontSize: 17, fontWeight: 800, margin: '20px 2px 8px' }}><Ico e="🏆" />Défis</div>
+    <div style={{ fontSize: 17, fontWeight: 680, margin: '20px 2px 8px' }}><Ico e="🏆" />Défis</div>
     <div style={{ display: 'grid', gap: 8 }}>
       {s.challenges.filter(c => !c.finished).map(c => <ChallengeRow key={c.id} c={c} setG={setG} toast={toast} />)}
       {s.challenges.filter(c => c.finished).slice(-3).map(c => <div key={c.id} style={{ ...card, padding: 10, fontSize: 13, display: 'flex', justifyContent: 'space-between' }}><span>{c.progress >= 1 ? '🏅' : '🏳️'} {c.title}</span><span style={{ color: F.muted }}>{c.label}</span></div>)}
     </div>
-    {fromPlan.length > 0 && <div style={{ fontSize: 13, fontWeight: 800, margin: '12px 2px 6px', color: F.muted }}>PROPOSÉS PAR TON COACH</div>}
+    {fromPlan.length > 0 && <div style={{ fontSize: 13, fontWeight: 680, margin: '12px 2px 6px', color: F.muted }}>PROPOSÉS PAR TON COACH</div>}
     <div style={{ display: 'grid', gap: 6 }}>
-      {fromPlan.map(({ p, i }) => <button key={`p${i}`} onClick={() => add({ fromPlan: i })} style={{ ...card, padding: 10, border: 'none', textAlign: 'left', cursor: 'pointer', display: 'flex', gap: 10, alignItems: 'center', fontFamily: F.sans, color: F.ink }}><span style={{ fontSize: 22 }}>{p.emoji}</span><span style={{ flex: 1 }}><b style={{ fontSize: 14 }}>{p.title}</b><br /><span style={{ fontSize: 12, color: F.muted }}>{kindTxt(p.kind, p.target, p.unit, p.days)}</span></span><span style={{ color: F.accent, fontWeight: 800 }}>+ Lancer</span></button>)}
+      {fromPlan.map(({ p, i }) => <button key={`p${i}`} onClick={() => add({ fromPlan: i })} style={{ ...card, padding: 10, border: 'none', textAlign: 'left', cursor: 'pointer', display: 'flex', gap: 10, alignItems: 'center', fontFamily: F.sans, color: F.ink }}><span style={{ fontSize: 22 }}>{p.emoji}</span><span style={{ flex: 1 }}><b style={{ fontSize: 14 }}>{p.title}</b><br /><span style={{ fontSize: 12, color: F.muted }}>{kindTxt(p.kind, p.target, p.unit, p.days)}</span></span><span style={{ color: F.accent, fontWeight: 680 }}>+ Lancer</span></button>)}
     </div>
-    {forMe.length > 0 && <div style={{ fontSize: 13, fontWeight: 800, margin: '12px 2px 6px', color: F.muted }}>{more ? 'TOUS LES DÉFIS' : 'POUR TES OBJECTIFS'}</div>}
+    {forMe.length > 0 && <div style={{ fontSize: 13, fontWeight: 680, margin: '12px 2px 6px', color: F.muted }}>{more ? 'TOUS LES DÉFIS' : 'POUR TES OBJECTIFS'}</div>}
     <div style={{ display: 'grid', gap: 6 }}>
-      {forMe.map(({ p, i }) => <button key={i} onClick={() => add({ preset: i })} style={{ ...card, padding: 10, border: 'none', textAlign: 'left', cursor: 'pointer', display: 'flex', gap: 10, alignItems: 'center', fontFamily: F.sans, color: F.ink }}><span style={{ fontSize: 22 }}>{p.emoji}</span><span style={{ flex: 1 }}><b style={{ fontSize: 14 }}>{p.title}</b><br /><span style={{ fontSize: 12, color: F.muted }}>{kindTxt(p.kind, p.target, p.unit, p.days)}</span></span><span style={{ color: F.accent, fontWeight: 800 }}>+ Lancer</span></button>)}
+      {forMe.map(({ p, i }) => <button key={i} onClick={() => add({ preset: i })} style={{ ...card, padding: 10, border: 'none', textAlign: 'left', cursor: 'pointer', display: 'flex', gap: 10, alignItems: 'center', fontFamily: F.sans, color: F.ink }}><span style={{ fontSize: 22 }}>{p.emoji}</span><span style={{ flex: 1 }}><b style={{ fontSize: 14 }}>{p.title}</b><br /><span style={{ fontSize: 12, color: F.muted }}>{kindTxt(p.kind, p.target, p.unit, p.days)}</span></span><span style={{ color: F.accent, fontWeight: 680 }}>+ Lancer</span></button>)}
     </div>
     {!more && <button onClick={() => setMore(true)} style={{ ...ghostBtn, width: '100%', marginTop: 8 }}>Voir tous les défis</button>}
   </>;
@@ -226,7 +226,7 @@ function Coach({ g, setG, toast }: { g: GoalsView; setG: (g: GoalsView) => void;
   const ideas = ['Qu\'est-ce que je dois prioriser ?', 'Je veux surtout les abdos, change mon plan', 'Je peux aller plus vite ?', 'J\'ai mal à l\'épaule, j\'adapte comment ?'];
   return <>
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', margin: '20px 2px 8px' }}>
-      <div style={{ fontSize: 17, fontWeight: 800 }}><Ico e="💬" />Parle à ton coach</div>
+      <div style={{ fontSize: 17, fontWeight: 680 }}><Ico e="💬" />Parle à ton coach</div>
       {chat.length > 0 && <button onClick={async () => { try { setG((await forme.goalChat('', true)).overview); } catch (e) { toast(errText(e)); } }} style={{ background: 'none', border: 'none', color: F.muted, fontSize: 12.5, cursor: 'pointer' }}>Effacer</button>}
     </div>
     <div style={{ ...card, padding: 10 }}>
@@ -251,7 +251,7 @@ function Tracking({ g, setG, toast, busy, run }: { g: GoalsView; setG: (g: Goals
   const col = pc?.status === 'retard' ? F.red : pc?.status === 'avance' ? F.green : pc?.status === 'ok' ? F.accent : F.muted;
   return <div style={{ ...card, marginTop: 12, borderLeft: `4px solid ${col}` }}>
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-      <div style={{ fontWeight: 800, color: col }}>{pc?.status === 'retard' ? '⚠️ En retard sur tes deadlines' : pc?.status === 'avance' ? '🚀 En avance sur tes deadlines' : pc?.status === 'ok' ? '✅ Dans les temps' : '📊 Suivi automatique'}</div>
+      <div style={{ fontWeight: 680, color: col }}>{pc?.status === 'retard' ? '⚠️ En retard sur tes deadlines' : pc?.status === 'avance' ? '🚀 En avance sur tes deadlines' : pc?.status === 'ok' ? '✅ Dans les temps' : '📊 Suivi automatique'}</div>
     </div>
     {pc && <div style={{ fontSize: 13.5, lineHeight: 1.45, marginTop: 4 }}>{pc.text}</div>}
     {pc?.next?.projected != null && <div style={{ fontSize: 12.5, color: F.muted, marginTop: 4 }}>Projection au {fmt(pc.next.date)} : {pc.next.projected} kg (objectif {pc.next.target} kg)</div>}
@@ -261,7 +261,7 @@ function Tracking({ g, setG, toast, busy, run }: { g: GoalsView; setG: (g: Goals
     </label>
     <button disabled={!!busy} onClick={() => run('check', async () => { const r = await forme.goalCheck(); setG(r.overview); toast(r.entry.changes.length ? '🤖 Ajusté' : 'Vérifié'); })} style={{ ...ghostBtn, width: '100%', marginTop: 8 }}>{busy === 'check' ? <Spinner size={14} /> : '🔎 Vérifier maintenant'}</button>
     {log.length > 0 && <div style={{ marginTop: 10, display: 'grid', gap: 6 }}>
-      <div style={{ fontSize: 12, fontWeight: 800, color: F.muted }}>DERNIERS BILANS</div>
+      <div style={{ fontSize: 12, fontWeight: 680, color: F.muted }}>DERNIERS BILANS</div>
       {log.map((e, i) => <div key={i} style={{ fontSize: 12.5, background: F.tile, borderRadius: 10, padding: 8 }}>
         <b>{fmt(e.date)} · {e.status === 'retard' ? 'retard' : e.status === 'avance' ? 'avance' : e.status === 'ok' ? 'dans les temps' : 'pas assez de données'}</b>
         {e.changes.map((c, j) => <div key={j}>🤖 {c}</div>)}

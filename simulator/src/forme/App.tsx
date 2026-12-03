@@ -68,7 +68,7 @@ function Login({ onOk }: { onOk: () => void }) {
   const paste = (v: string) => { const t = inviteIn(v); if (!t) return setU(v); try { const l = /[?&]l=(fr|ar)/.exec(v)?.[1] as 'fr' | 'ar' | undefined; if (l) localStorage.setItem(LANG_K, l); localStorage.setItem(FORME_TOKEN, t); keepInvite(t, l ?? 'ar'); } catch { /* */ } onOk(); }; const [p, setP] = useState(''); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
   return (
     <div style={{ minHeight: '100dvh', background: `radial-gradient(140% 60% at 50% 0%, ${F.soft}, ${F.bg})`, padding: 24, display: 'flex', flexDirection: 'column', justifyContent: 'center', boxSizing: 'border-box' }}>
-      <div style={{ width: 70, height: 70, borderRadius: 22, background: F.accent, color: '#fff', fontSize: 38, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 14px 30px rgba(31,99,240,0.35)' }}>F</div>
+      <div style={{ width: 70, height: 70, borderRadius: 22, background: F.accent, color: '#fff', fontSize: 38, fontWeight: 680, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 14px 30px rgba(31,99,240,0.35)' }}>F</div>
       <Title a="Bienvenue sur" b="FORME" sub="Connecte-toi avec ton compte Dzaryx : tes séances et ton suivi sont partagés avec lui." />
       <div style={{ ...card, marginBottom: 14, fontSize: 14, lineHeight: 1.5 }} dir="rtl">مرحبًا! إذا كنتِ زوجة قويدر، افتحي الرابط الذي أرسله لكِ، أو الصقي الرابط في الخانة الأولى هنا.</div>
       <input value={u} onChange={e => paste(e.target.value)} placeholder="Identifiant — ou colle le lien / الصقي الرابط" style={{ ...input, marginBottom: 8 }} autoCapitalize="none" />
@@ -106,7 +106,7 @@ function Invite({ o, toast, who = 'femme' }: { o: Overview; toast: (t: string) =
   };
   return (
     <div style={{ ...card, marginTop: 14 }}>
-      <div style={{ fontWeight: 800 }}>{who === 'ami' ? '🤝 L\'appli de mon ami' : '👫 L\'appli de ma femme'}</div>
+      <div style={{ fontWeight: 680 }}>{who === 'ami' ? '🤝 L\'appli de mon ami' : '👫 L\'appli de ma femme'}</div>
       <div style={{ fontSize: 13, color: F.muted, margin: '4px 0 10px', lineHeight: 1.4 }}>{who === 'ami' ? 'Il a SA propre FORME : séances, exercices, scanner, photos, course GPS avec carte et records. Rien en commun avec la tienne : tu ne vois pas son suivi, il ne voit pas le tien, Dzaryx ne le lit pas.' : 'Elle a SA propre FORME (séances, exercices, scanner, photos, Wegovy, course GPS), en arabe littéraire ou en français. Vous ne voyez pas le suivi de l\'autre.'}{st?.active ? ' ✅ Accès actif.' : ''}</div>
       <input value={name} onChange={e => setName(e.target.value)} placeholder="Son prénom" style={{ ...input, marginBottom: 8 }} />
       <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}><Chip on={lang === 'ar'} onClick={() => setLang('ar')}>العربية (principale)</Chip><Chip on={lang === 'fr'} onClick={() => setLang('fr')}>Français</Chip></div>
@@ -143,19 +143,19 @@ function Settings({ o, open, onClose, onO, toast }: { o: Overview; open: boolean
         {num('Poids actuel (kg)', 'weightKg')}{num('Poids visé (kg)', 'targetKg')}{num('Âge', 'age')}{num('Taille (cm)', 'heightCm')}
         {num('Séances / semaine', 'sessionsPerWeek')}{num('Photo tous les … jours', 'photoEveryDays')}
       </div>
-      <div style={{ fontWeight: 800, margin: '16px 2px 8px' }}><Ico e="🌗" />Apparence</div>
+      <div style={{ fontWeight: 680, margin: '16px 2px 8px' }}><Ico e="🌗" />Apparence</div>
       <div style={{ display: 'flex', gap: 6 }}>{([['light', '☀️ Clair'], ['dark', '🌙 Sombre'], ['auto', '📱 Auto']] as const).map(([m, l]) => <Chip key={m} on={theme === m} onClick={() => { setTheme(m); setThemeMode(m); }}>{l}</Chip>)}</div>
-      <div style={{ fontWeight: 800, margin: '16px 2px 8px' }}><Ico e="🌐" />Langue · اللغة</div>
+      <div style={{ fontWeight: 680, margin: '16px 2px 8px' }}><Ico e="🌐" />Langue · اللغة</div>
       <div style={{ display: 'flex', gap: 6 }}><Chip on={p.lang === 'ar'} onClick={() => void save({ lang: 'ar' })}>العربية</Chip><Chip on={p.lang === 'fr'} onClick={() => void save({ lang: 'fr' })}>Français</Chip></div>
       {o.uid === 'femme' && <div style={{ ...card, padding: '4px 14px', marginTop: 12 }}><Toggle on={p.shareWithDzaryx} onChange={v => void save({ shareWithDzaryx: v })} label="Partager mon suivi avec Dzaryx (l'assistant de Kouider)" /><div style={{ fontSize: 12.5, color: F.muted, padding: '6px 0 10px' }}>Désactivé : ton suivi, tes photos et ton traitement restent rien qu'à toi.</div></div>}
       {(p.goal === 'muscle' || o.uid !== 'kouider') && <button onClick={() => setQuiz(true)} style={{ ...ghostBtn, width: '100%', marginBottom: 6 }}><Ico e="💪" />Questionnaire prise de masse{o.profile.bulk ? ' (refaire)' : ''}</button>}
       <BulkQuiz open={quiz} onClose={() => setQuiz(false)} o={o} onO={onO} toast={toast} />
       {o.uid === 'kouider' && <><Invite o={o} toast={toast} /><Invite o={o} toast={toast} who="ami" /></>}
-      <div style={{ fontWeight: 800, margin: '16px 2px 8px' }}><Ico e="🛌" />Jours de repos (pas de sport)</div>
+      <div style={{ fontWeight: 680, margin: '16px 2px 8px' }}><Ico e="🛌" />Jours de repos (pas de sport)</div>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{[1, 2, 3, 4, 5, 6, 0].map(d => <Chip key={d} on={p.restDays.includes(d)} onClick={() => void save({ restDays: p.restDays.includes(d) ? p.restDays.filter(x => x !== d) : [...p.restDays, d] })}>{DAYS[d]!.slice(0, 3)}</Chip>)}</div>
       {o.uid === 'kouider' && <div style={{ fontSize: 12.5, color: F.muted, marginTop: 6 }}>Tes séances à la salle restent calées par Dzaryx sur ton agenda Google.</div>}
       {o.uid !== 'ami' && <>
-      <div style={{ fontWeight: 800, margin: '16px 2px 8px' }}><Ico e="💉" />Wegovy</div>
+      <div style={{ fontWeight: 680, margin: '16px 2px 8px' }}><Ico e="💉" />Wegovy</div>
       <div style={{ ...card, padding: '4px 14px' }}>
         <Toggle on={p.wegovy.on} onChange={v => void save({ wegovy: { ...p.wegovy, on: v } })} label="Traitement en cours" />
         <div style={{ display: 'flex', gap: 4, padding: '10px 0', flexWrap: 'wrap' }}>{[1, 2, 3, 4, 5, 6, 0].map(d => <Chip key={d} on={p.wegovy.day === d} onClick={() => void save({ wegovy: { ...p.wegovy, day: d } })}>{DAYS[d]!.slice(0, 3)}</Chip>)}</div>
@@ -164,7 +164,7 @@ function Settings({ o, open, onClose, onO, toast }: { o: Overview; open: boolean
           {(p.wegovy.doses?.length ?? 0) > 0 && <div style={{ fontSize: 12.5, color: F.muted, marginTop: 8 }}>Historique : {p.wegovy.doses!.map(x => `${x.dose} (${x.date.slice(8)}/${x.date.slice(5, 7)})`).join(' → ')}</div>}</div>
       </div>
       </>}
-      <div style={{ fontWeight: 800, margin: '16px 2px 8px' }}><Ico e="🔔" />Notifications</div>
+      <div style={{ fontWeight: 680, margin: '16px 2px 8px' }}><Ico e="🔔" />Notifications</div>
       <div style={{ ...card, padding: '4px 14px' }}>
         {o.uid !== 'ami' && <Toggle on={p.notif.injection} onChange={v => void save({ notif: { ...p.notif, injection: v } })} label="Jour d'injection" />}
         <Toggle on={p.notif.weigh} onChange={v => void save({ notif: { ...p.notif, weigh: v } })} label="Pesée du lundi" />
@@ -218,7 +218,7 @@ export default function App() {
 function AutoSyncToggle({ Toggle }: { Toggle: (p: { on: boolean; onChange: (v: boolean) => void; label: string }) => React.ReactElement }) {
   const [on, setOn] = useState(() => { try { return localStorage.getItem('forme:autosync:off') !== '1'; } catch { return true; } });
   return (<>
-    <div style={{ fontWeight: 800, margin: '16px 2px 8px' }}><Ico e="⌚" />Montre en direct</div>
+    <div style={{ fontWeight: 680, margin: '16px 2px 8px' }}><Ico e="⌚" />Montre en direct</div>
     <div style={{ ...card, padding: '4px 14px' }}>
       <Toggle on={on} onChange={v => { setOn(v); try { if (v) localStorage.removeItem('forme:autosync:off'); else localStorage.setItem('forme:autosync:off', '1'); } catch { /* */ } }} label="Lancer « Dzaryx Santé » quand j'ouvre FORME" />
       <div style={{ fontSize: 12.5, color: F.muted, padding: '0 0 10px' }}>Si ta montre n'a rien envoyé depuis 20 min, FORME lance le raccourci (au plus 1 fois toutes les 20 min, de 5h à 23h). Reviens ensuite sur FORME : les chiffres sont à jour.</div>
@@ -276,7 +276,7 @@ function FormeApp() {
   if (!authed) return <Login onOk={() => setAuthed(true)} />;
   if (!o) return (
     <div style={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16, background: F.bg, padding: 24, textAlign: 'center' }}>
-      {err ? <><div style={{ color: F.red, fontWeight: 700 }}>❌ {err}</div><button onClick={() => void load()} style={btn}>Réessayer</button></> : <><div style={{ width: 64, height: 64, borderRadius: 20, background: F.accent, color: '#fff', fontSize: 34, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>F</div><Spinner /></>}
+      {err ? <><div style={{ color: F.red, fontWeight: 700 }}>❌ {err}</div><button onClick={() => void load()} style={btn}>Réessayer</button></> : <><div style={{ width: 64, height: 64, borderRadius: 20, background: F.accent, color: '#fff', fontSize: 34, fontWeight: 680, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>F</div><Spinner /></>}
     </div>
   );
   if (!o.profile.onboarded) return <Setup initial={o.profile} onDone={() => { void load(); setTab('sport'); }} />;
@@ -290,14 +290,14 @@ function FormeApp() {
           <span style={{ width: 30, height: 30, borderRadius: 10, background: 'linear-gradient(145deg, #ff7a1a, #ff2d55)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 8px 18px -8px #ff5a1f' }}>
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round"><path d="M6.5 7v10M3.5 9.5v5M17.5 7v10M20.5 9.5v5M6.5 12h11" /></svg>
           </span>
-          <span style={{ fontWeight: 750, fontSize: 19, letterSpacing: '-0.05em' }}>FORME</span>
+          <span style={{ fontWeight: 680, fontSize: 19, letterSpacing: '-0.05em' }}>FORME</span>
         </div>
         <button data-tour="profile" onClick={() => setSettings(true)} aria-label="Profil" style={{ width: 38, height: 38, borderRadius: 19, border: '1px solid rgba(255,255,255,0.18)', background: 'linear-gradient(145deg, #ff7a1a, #ff2d55)', color: '#fff', fontWeight: 700, fontSize: 15, cursor: 'pointer' }}>{(o.profile.name || 'K').slice(0, 1).toUpperCase()}</button>
       </header>
-      {!embedded && notifState !== 'granted' && (notifState !== 'dismissed' || standalone) && (
-        <div style={{ margin: '6px 14px 0', ...card, display: 'flex', gap: 12, alignItems: 'center', background: F.dark, color: '#fff' }}>
-          <span style={{ fontSize: 24 }}>🔔</span>
-          <div style={{ flex: 1, fontSize: 13.5, lineHeight: 1.35 }}>{standalone ? 'Active les notifications : rappels de séance et de suivi.' : 'Pour les notifications : Partager → « Sur l\'écran d\'accueil », puis ouvre FORME depuis l\'icône.'}</div>
+      {!embedded && tab === 'sport' && notifState !== 'granted' && (notifState !== 'dismissed' || standalone) && (
+        <div style={{ margin: '6px 14px 0', ...card, padding: '10px 12px', borderRadius: 16, display: 'flex', gap: 10, alignItems: 'center', background: F.dark, color: '#fff' }}>
+          <span style={{ fontSize: 18 }}>🔔</span>
+          <div style={{ flex: 1, fontSize: 12.5, lineHeight: 1.3, opacity: 0.85 }}>{standalone ? 'Active les notifications : rappels de séance et de suivi.' : 'Notifications : Partager → « Sur l\'écran d\'accueil ».'}</div>
           {standalone ? <button onClick={async () => { try { toast(await enablePush()); } catch (e) { toast(errText(e)); } setNotifState(typeof Notification !== 'undefined' ? Notification.permission : 'default'); }} style={{ ...btn, padding: '10px 14px', fontSize: 13.5 }}>Activer</button>
             : <button onClick={() => { setNotifState('dismissed'); try { localStorage.setItem('forme:notif-dismissed', '1'); } catch { /* */ } }} style={{ ...ghostBtn, padding: '8px 12px', background: 'rgba(255,255,255,0.12)', color: '#fff', border: 'none' }}>OK</button>}
         </div>

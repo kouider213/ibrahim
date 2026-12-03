@@ -25,7 +25,7 @@ function ScoreBars({ s, prev }: { s: Scores; prev?: Scores }) {
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 8 }}>
-        <div style={{ fontSize: 34, fontWeight: 800, color: col(s.global) }}>{s.global}</div><div style={{ color: F.muted, fontSize: 14 }}>/100{prev?.global ? ` · avant ${prev.global}` : ''}</div>
+        <div style={{ fontSize: 34, fontWeight: 680, color: col(s.global) }}>{s.global}</div><div style={{ color: F.muted, fontSize: 14 }}>/100{prev?.global ? ` · avant ${prev.global}` : ''}</div>
       </div>
       {Object.entries(LABEL).map(([k, l]) => {
         const v = s[k as keyof Scores]; if (typeof v !== 'number') return null;
@@ -60,7 +60,7 @@ function Versus({ r, kind }: { r: ReportData; kind: 'day' | 'week' | 'month' }) 
     return (
       <div key={label} style={{ background: F.bg, borderRadius: 14, padding: '10px 10px 8px' }}>
         <div style={{ fontSize: 11.5, color: F.muted, fontWeight: 600 }}>{label}</div>
-        <div style={{ fontSize: 19, fontWeight: 800, letterSpacing: '-0.02em', marginTop: 1 }}>{n(v, d)}<span style={{ fontSize: 11.5, fontWeight: 600, color: F.muted }}> {unit}</span></div>
+        <div style={{ fontSize: 19, fontWeight: 680, letterSpacing: '-0.02em', marginTop: 1 }}>{n(v, d)}<span style={{ fontSize: 11.5, fontWeight: 600, color: F.muted }}> {unit}</span></div>
         <div style={{ fontSize: 11.5, fontWeight: 700, color: mode === 'total' || flat ? F.muted : better ? F.green : F.red, marginTop: 1 }}>
           {!pv ? '—' : mode === 'total' ? `avant : ${n(pv, d)}` : flat ? `= ${n(pv, d)}` : `${diff > 0 ? '↗' : '↘'} ${diff > 0 ? '+' : '−'}${n(Math.abs(diff), d)} (avant ${n(pv, d)})`}
         </div>
@@ -115,7 +115,7 @@ function ReportCharts({ r, kind }: { r: ReportData; kind: 'day' | 'week' | 'mont
           <div key={m} style={{ display: 'grid', gridTemplateColumns: '70px 1fr 34px', alignItems: 'center', gap: 8, padding: '4px 0' }}>
             <div style={{ fontSize: 13, fontWeight: 600 }}>{MUSCLE[m]}</div>
             <div style={{ height: 12, background: F.bg, borderRadius: 6, overflow: 'hidden' }}><div style={{ width: `${Math.min(100, n / (kind === 'month' ? Math.max(msMax, 60) : msMax) * 100)}%`, height: '100%', borderRadius: 6, background: n >= target ? F.green : n >= target / 2 ? F.gold : F.red }} /></div>
-            <div style={{ fontSize: 13, fontWeight: 800, textAlign: 'right' }}>{n}</div>
+            <div style={{ fontSize: 13, fontWeight: 680, textAlign: 'right' }}>{n}</div>
           </div>))}
       </div>}
     </div>

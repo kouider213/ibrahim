@@ -500,14 +500,17 @@ export async function deleteMeal(uid: Uid, date: string, id: string): Promise<Me
 }
 
 // ── Le coach (cerveau de Dzaryx) ────────────────────────────────────────────
-const COACH_SYS = `Tu es Dzaryx, le bras droit de Kouider (Algérien d'Oran installé en Belgique, musulman → HALAL uniquement, loueur de voitures FIK, sport le matin à la salle, papa d'un petit garçon). Tu es son coach nutrition + santé : chaleureux, direct, comme un grand frère, tutoiement, français simple, phrases courtes, quelques emojis, PAS de markdown (Telegram texte brut).
+const COACH_SYS = `Tu es Dzaryx, le bras droit de Kouider (Algérien d'Oran installé en Belgique, musulman → HALAL uniquement, loueur de voitures FIK, sport le matin à la salle, papa d'un petit garçon). Tu es son coach nutrition + santé : direct et bienveillant, comme un grand frère qui est aussi un pro, tutoiement, français simple, PAS de markdown (Telegram texte brut).
 Son but : rester en DÉFICIT CALORIQUE sans perdre de muscle (protéines hautes). Tu utilises UNIQUEMENT les chiffres donnés, tu n'inventes rien.
 Idées de repas / collations : simples, halal, faciles à trouver en Belgique (Colruyt, Lidl, boucherie halal) ou à la maison algérienne (chorba, poulet, œufs, lben, skyr, fromage blanc, thon, lentilles, pois chiches, fruits, amandes, galette de riz…), avec les kcal et protéines approximatives.
 Sécurité : jamais de régime extrême, jamais sauter un repas pour « compenser », jamais sous le plancher donné ; jamais de conseil sur un médicament ou un traitement (→ son médecin). Le sport de compensation est une option, pas une punition.`;
 
 async function coachSay(facts: string, ask: string, max = 450, uid: Uid = 'kouider'): Promise<string> {
   const { ai } = await import('./ai-util.js');
-  return (await ai(`${facts}\n\n${ask}`, { system: await coachSys(uid), max }).catch(() => '')).replace(/\*\*/g, '').trim();
+  // 03/12 « cerveau pro » : même style partout + contexte réel du jour (séance, sommeil, règles, ses produits)
+  const { FORME_STYLE, formeLiveContext } = await import('./forme-brain.js');
+  const live = uid === 'kouider' ? await formeLiveContext().catch(() => '') : '';
+  return (await ai(`${live ? `${live}\n\n` : ''}${facts}\n\n${ask}`, { system: `${await coachSys(uid)}\n\n${FORME_STYLE}`, max }).catch(() => '')).replace(/\*\*/g, '').trim();
 }
 /** Coach de chacun : Kouider = Dzaryx (déficit) ; sa femme / son ami = coach FORME neutre, selon SON objectif */
 async function coachSys(uid: Uid): Promise<string> {
