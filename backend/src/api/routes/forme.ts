@@ -5,7 +5,7 @@ import {
   parseImage, addBodyPhoto, removeBodyPhoto, analyzeBodyPhoto, askFormeCoach, storeFormeSub, formeTargets,
   adaptNextSession, doctorReport, translateAr, createInvite, revokeInvite, uidFromFormeToken, getProgram, programOverview,
   type FormeProfile, type BodyPhoto, type Uid,
-  scanMachine, machineHistory, deleteMachine, exFavs, toggleExFav, exHistory, addExSet, delExSet, addExSets, exLast, routines, saveRoutine, deleteRoutine, type RoutineEx,
+  scanMachine, scanByRid, machineHistory, deleteMachine, exFavs, toggleExFav, exHistory, addExSet, delExSet, addExSets, exLast, routines, saveRoutine, deleteRoutine, type RoutineEx,
 } from '../../integrations/forme.js';
 import type { PushSubscription } from 'web-push';
 import { exerciseLibrary, exerciseDetail, matchExercise } from '../../integrations/exercise-lib.js';
@@ -65,9 +65,11 @@ router.get('/exlib/:id', async (req, res) => {
 
 // 📷 Scan d'une machine : POST /machine { image: dataURL, thumb?: petite dataURL } → appareil + exercices (images, vidéo)
 router.post('/machine', async (req, res) => {
-  const b = req.body as { image?: string; thumb?: string };
-  try { res.json({ scan: await scanMachine(U(req), parseImage(String(b.image ?? '')), typeof b.thumb === 'string' ? b.thumb : undefined) }); } catch (err) { fail(res, err, 400); }
+  const b = req.body as { image?: string; thumb?: string; rid?: string };
+  try { res.json({ scan: await scanMachine(U(req), parseImage(String(b.image ?? '')), typeof b.thumb === 'string' ? b.thumb : undefined, typeof b.rid === 'string' ? b.rid : undefined) }); } catch (err) { fail(res, err, 400); }
 });
+// 04/12 : l'app vient chercher un scan déjà fait quand la réponse s'est perdue (réseau de la salle)
+router.get('/machine/:rid', async (req, res) => { try { res.json({ scan: await scanByRid(U(req), String(req.params.rid).slice(0, 24)) }); } catch (err) { fail(res, err); } });
 router.get('/machines', async (req, res) => { try { res.json({ machines: await machineHistory(U(req)) }); } catch (err) { fail(res, err); } });
 router.delete('/machines/:id', async (req, res) => { try { res.json({ machines: await deleteMachine(U(req), String(req.params.id)) }); } catch (err) { fail(res, err); } });
 // Marque-pages + historique par exercice (fiche : À propos / Historique / Progrès)

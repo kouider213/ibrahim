@@ -852,12 +852,17 @@ export async function formeText(uid: Uid = 'kouider'): Promise<string> {
 // Une photo (machine, banc, poulie, haltères…) → la vision (gratuite par défaut, cf. anthropic-compat) reconnaît l'appareil et
 // choisit dans la bibliothèque (free-exercise-db : photos + muscles) les exercices faisables dessus. Lien YouTube = recherche.
 export interface MachineEx { id: string | null; name: string; muscles: string[]; tip: string; img: string[]; video: string }
-export interface MachineScan { id: string; at: number; date: string; machine: string; what: string; setup: string; exercises: MachineEx[]; thumb?: string }
+export interface MachineScan { id: string; at: number; date: string; machine: string; what: string; setup: string; exercises: MachineEx[]; thumb?: string; rid?: string }
 const MACH_K = (uid: Uid) => `${uid}:forme:machines`;
 export async function machineHistory(uid: Uid): Promise<MachineScan[]> { return readJson<MachineScan[]>(MACH_K(uid), []); }
 const ytSearch = (q: string) => `https://www.youtube.com/results?search_query=${encodeURIComponent(`${q} technique musculation`)}`;
 
-export async function scanMachine(uid: Uid, img: Img, thumb?: string): Promise<MachineScan> {
+// 04/12 Kouider (Supine Press) : « il reste chargé et il le trouve pas » — le serveur avait reconnu la machine 5 fois, mais la
+// réponse ne revenait pas au téléphone. Chaque photo a un rid : un 2e essai ou l'app qui « vient chercher » reçoit le scan déjà fait.
+export async function scanByRid(uid: Uid, rid: string): Promise<MachineScan | null> { return (await machineHistory(uid)).find(h => h.rid === rid) ?? null; }
+export async function scanMachine(uid: Uid, img: Img, thumb?: string, rid?: string): Promise<MachineScan> {
+  rid = rid && /^[a-z0-9]{6,24}$/i.test(rid) ? rid : undefined;
+  if (rid) { const done = await scanByRid(uid, rid); if (done) return done; }
   const { exerciseLibrary } = await import('./exercise-lib.js');
   const { vision, jsonOf } = await import('./media-util.js');
   const lib = await exerciseLibrary();
@@ -865,7 +870,7 @@ export async function scanMachine(uid: Uid, img: Img, thumb?: string): Promise<M
   const ids = gym.map(e => e.id).join(' ');
   const lang = (await getFormeProfile(uid)).lang;
   const raw = await vision([{ base64: img.data, mime: img.media }], `Voici une photo prise à la salle de sport (une machine, une poulie, un banc, des haltères, une barre, un appareil de cardio…).
-1) Reconnais l'appareil (nom courant en salle${lang === 'ar' ? ', en arabe' : ' en français'}).
+1) Lis d'abord ce qui est ÉCRIT sur l'appareil (autocollant, plaque : ex. « SUPINE PRESS », « CHEST PRESS », marque) et sers-t'en. Reconnais l'appareil (nom courant en salle${lang === 'ar' ? ', en arabe' : ' en français'}).
 2) Choisis de 4 à 8 exercices qu'on peut faire DESSUS (ou avec), du plus classique au plus avancé. Pour chacun, prends l'identifiant EXACT le plus proche dans cette liste (même mouvement, même matériel), ou null s'il n'y en a pas :
 ${ids}
 Tutoie (« règle », « place-toi »). Réponds UNIQUEMENT en JSON : {"machine":"nom de l'appareil","what":"à quoi il sert en 1 phrase","setup":"comment le régler / se placer en 1-2 phrases (siège, coussins, poids, prise)","exercises":[{"id":"Identifiant_Exact ou null","name":"nom ${lang === 'ar' ? 'en arabe' : 'en français'} comme on le dit en salle","muscles":["muscles principaux${lang === 'ar' ? ' en arabe' : ' en français'}"],"tip":"le conseil clé en 1 phrase"}]}
@@ -878,7 +883,7 @@ Si la photo ne montre aucun matériel de sport : {"machine":"","what":"pas de ma
     const name = String(x.name || e?.fr || '').slice(0, 80);
     return { id: e?.id ?? null, name, muscles: (x.muscles ?? []).map(String).slice(0, 4), tip: String(x.tip ?? '').slice(0, 220), img: e?.img ?? [], video: ytSearch(e?.name ?? name) };
   }).filter(x => x.name);
-  const scan: MachineScan = { id: Math.random().toString(36).slice(2, 10), at: Date.now(), date: localNow().date, machine: String(j.machine ?? '').slice(0, 80), what: String(j.what ?? '').slice(0, 240), setup: String(j.setup ?? '').slice(0, 400), exercises, thumb: thumb && thumb.length < 60_000 ? thumb : undefined };
+  const scan: MachineScan = { id: Math.random().toString(36).slice(2, 10), at: Date.now(), date: localNow().date, machine: String(j.machine ?? '').slice(0, 80), what: String(j.what ?? '').slice(0, 240), setup: String(j.setup ?? '').slice(0, 400), exercises, thumb: thumb && thumb.length < 60_000 ? thumb : undefined, ...(rid ? { rid } : {}) };
   if (scan.machine && exercises.length) {
     const hist = await machineHistory(uid);
     await kvSet(MACH_K(uid), JSON.stringify([scan, ...hist.filter(h => h.machine.toLowerCase() !== scan.machine.toLowerCase())].slice(0, 30)));
