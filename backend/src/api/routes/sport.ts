@@ -66,7 +66,7 @@ router.post('/log', async (req, res) => {
   try {
     const date = isDate(b.date) ? b.date : localNow().date;
     const sets = (b.sets ?? []).filter(s => typeof s?.ex === 'string').slice(0, 80)
-      .map(s => ({ ex: s.ex, ...(Number(s.kg) > 0 ? { kg: Math.round(Number(s.kg) * 10) / 10 } : {}), ...(Number(s.reps) > 0 ? { reps: Math.round(Number(s.reps)) } : {}) }));
+      .map(s => ({ ex: s.ex, ...(Number(s.kg) > 0 ? { kg: Math.round(Number(s.kg) * 10) / 10 } : {}), ...(Number(s.reps) > 0 ? { reps: Math.round(Number(s.reps)) } : {}), ...(s.tech === true ? { tech: true } : {}) }));
     const before = await computeGame().catch(() => null);
     const names0 = b.names && typeof b.names === 'object' ? Object.fromEntries(Object.entries(b.names).slice(0, 60).map(([k, v]) => [String(k).slice(0, 80), String(v).slice(0, 60)])) : undefined;
     const r = await logSportSession({ date, type: b.type, sets, ...(names0 ? { names: names0 } : {}), ...(typeof b.label === 'string' && b.label.trim() ? { label: b.label.trim().slice(0, 60) } : {}),

@@ -63,7 +63,7 @@ export async function allRecords(): Promise<ExerciseRecord[]> {
     // meilleure série de la séance par exercice (une seule ligne par jour)
     const day = new Map<string, { name: string; kind: RecordKind; p: RecordPoint }>();
     for (const s of l.sets) {
-      if (!s.reps && !s.kg) continue;
+      if ((!s.reps && !s.kg) || s.tech) continue;   // 04/12 : technique à perfectionner ≠ record
       const name = kx.name(s.ex);
       const kind: RecordKind = s.kg && s.kg > 0 ? 'kg' : 'reps';
       if (kind === 'reps' && weighted.has(recKey(name)) && !BODYWEIGHT_RE.test(norm(name))) continue;

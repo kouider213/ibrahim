@@ -87,8 +87,8 @@ router.post('/exlog', async (req, res) => {
 // POST /api/forme/log { kind, date?, … } — eau, poids, repas coché, aliment, protéines, mensurations, injection, effet, séance
 // Fin de séance : toutes les séries → historique des exercices ; dernières séries de plusieurs exercices (colonne « Précédent »)
 router.post('/exlog-batch', async (req, res) => {
-  const sets = Array.isArray((req.body as { sets?: unknown }).sets) ? (req.body as { sets: Array<{ id: string; kg?: number; reps?: number; fb?: 'easy' | 'ok' | 'hard' }> }).sets : [];
-  try { res.json({ n: await addExSets(U(req), sets.map(x => ({ id: String(x.id ?? '').slice(0, 100), kg: Number(x.kg) || undefined, reps: Number(x.reps) || undefined, fb: x.fb }))) }); } catch (err) { fail(res, err); }
+  const sets = Array.isArray((req.body as { sets?: unknown }).sets) ? (req.body as { sets: Array<{ id: string; kg?: number; reps?: number; fb?: 'easy' | 'ok' | 'hard' | 'tech'; tech?: boolean }> }).sets : [];
+  try { res.json({ n: await addExSets(U(req), sets.map(x => ({ id: String(x.id ?? '').slice(0, 100), kg: Number(x.kg) || undefined, reps: Number(x.reps) || undefined, fb: x.fb, tech: x.tech === true }))) }); } catch (err) { fail(res, err); }
 });
 // POST /api/forme/fix-prev { ex, libId?, kg, day?: 'jj/mm', date? } — 10/11 : corriger un ancien poids mal noté (colonne PRÉCÉDENT)
 router.post('/fix-prev', async (req, res) => {

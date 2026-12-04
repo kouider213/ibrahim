@@ -84,7 +84,7 @@ function SessionCard({ s, kicker, onStart, onEx, start }: { s: SportSession; kic
 // ── Mode séance en direct (Hevy + Strong + Fitbod réunis) ───────────────────────
 // Types de série (W échauffement, D dégressive, F échec), échauffement auto, calculateur de disques, remplacer / ajouter
 // un exercice depuis la bibliothèque, record battu en direct, précédent, repos en bas, résumé de fin.
-type SetT = 'n' | 'w' | 'd' | 'f';
+type SetT = 'n' | 'w' | 'd' | 'f' | 't';   // t : 04/12 technique à perfectionner (pas un échec, pas un record)
 type SetRow = { kg: string; reps: string; done: boolean; t: SetT; at?: number };
 // 07/11 : défi du jour = un exercice déjà fait avant (pour pouvoir comparer), choisi selon la date
 const challengeOf = (exs: PEx[], seed: string): string | null => {
@@ -101,8 +101,11 @@ const restsOf = (exs: PEx[], rows: Record<string, SetRow[]>): Record<string, num
 const logExtras = (exs: PEx[], rows: Record<string, SetRow[]>, date: string) => ({ names: exNames(exs), planned: exs.filter(e => !e.optional || (rows[e.id] ?? []).some(r => r.done)).length, rests: restsOf(exs, rows), challenge: challengeOf(exs, date) ?? undefined });
 type PEx = SportExercise & { libId?: string | null };
 type SaveFn = (sets: Array<{ ex: string; kg?: number; reps?: number }>, durationMin: number, rpe: number, exs: PEx[], rows: Record<string, SetRow[]>, note: string) => Promise<string>;
-const T_NEXT: Record<SetT, SetT> = { n: 'w', w: 'd', d: 'f', f: 'n' };
-const T_LOOK: Record<Exclude<SetT, 'n'>, { l: string; c: string; name: string }> = { w: { l: 'W', c: '#e08a00', name: 'Échauffement' }, d: { l: 'D', c: '#7b5cf0', name: 'Dégressive' }, f: { l: 'F', c: '#e5322d', name: 'Échec' } };
+const T_NEXT: Record<SetT, SetT> = { n: 't', t: 'w', w: 'd', d: 'f', f: 'n' };
+const T_LOOK: Record<Exclude<SetT, 'n'>, { l: string; c: string; name: string }> = { w: { l: 'W', c: '#e08a00', name: 'Échauffement' }, d: { l: 'D', c: '#7b5cf0', name: 'Dégressive' }, f: { l: 'F', c: '#e5322d', name: 'Échec' }, t: { l: 'T', c: '#0e9fb8', name: 'Technique à perfectionner' } };
+// 04/12 Kouider : haltères Basic-Fit de 2 en 2 (12, 14, 16 kg) → jamais 13 kg proposé (même règle que le serveur)
+const isDb = (name: string, id = '') => /halt[eè]re|dumbbell|(^|_)db_|marteau|hammer|lateral_raise|[ée]l[ée]vations? lat[ée]rales|concentr|kickback|arnold|goblet/i.test(`${name} ${id}`) && !/poulie|c[aâ]ble|cable|machine|barre|barbell|smith|corde|rope|lever(age)?/i.test(name);
+const dbKg = (k: number) => Math.max(2, Math.floor(k / 2 + 1e-9) * 2);
 // 13/11 Kouider : le tapis (vélo, elliptique…) n'est pas une série × kg × reps → une seule ligne en MINUTES, hors séries/volume
 const isCardioEx = (e: PEx) => e.muscle === 'cardio' || (/tapis|treadmill|ellipti|stepper|escalier|corde [àa] sauter|^(marche|course|v[ée]lo|rameur)\b|cardio/i.test(e.name) && !/fermier|farmer|crunch/i.test(e.name));
 const cardioMin = (e: PEx) => Number(/(\d{1,3})\s*min/.exec(e.reps)?.[1] ?? /(\d{1,3})\s*min/.exec(e.tip)?.[1] ?? 10);
@@ -203,8 +206,8 @@ const cellBig: CSSProperties = { background: 'var(--f-card)', border: `1px solid
 const VOICE_K = 'forme:voice';
 function speak(t: string) { try { if (localStorage.getItem(VOICE_K) === '0') return; const u = new SpeechSynthesisUtterance(t); u.lang = 'fr-FR'; u.rate = 1.05; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch { /* */ } }
 // Ressenti par exercice (façon Freeletics) : la prochaine fois, la charge s'ajuste toute seule.
-type Feel = 'easy' | 'ok' | 'hard';
-const FEEL: Array<{ id: Feel; e: string; l: string }> = [{ id: 'easy', e: '😌', l: 'Facile' }, { id: 'ok', e: '👍', l: 'Parfait' }, { id: 'hard', e: '🥵', l: 'Dur' }];
+type Feel = 'easy' | 'ok' | 'hard' | 'tech';
+const FEEL: Array<{ id: Feel; e: string; l: string }> = [{ id: 'easy', e: '😌', l: 'Facile' }, { id: 'ok', e: '👍', l: 'Parfait' }, { id: 'hard', e: '🥵', l: 'Dur' }, { id: 'tech', e: '🎯', l: 'À perfectionner' }];
 
 /** Carte à partager (façon Strava) : image 1080×1350 de la séance. */
 async function shareCard(o: { title: string; dur: string; volume: number; sets: number; lines: string[]; prs: string[] }) {
@@ -343,7 +346,8 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
     if (warm) stopWarm();
     const r0 = rows[ex.id]![k]!;
     const kg = Number(r0.kg.replace(',', '.')) || 0;
-    if (r0.t !== 'w' && kg > 0 && best(ex) > 0 && kg > best(ex) && !newPrs.includes(ex.name)) { setNewPrs(p => [...p, ex.name]); setFlash(`🏆 Nouveau record : ${kg} kg !`); vibrate(300); setTimeout(() => setFlash(null), 3500); }
+    if (r0.t !== 'w' && r0.t !== 't' && kg > 0 && best(ex) > 0 && kg > best(ex) && !newPrs.includes(ex.name)) { setNewPrs(p => [...p, ex.name]); setFlash(`🏆 Nouveau record : ${kg} kg !`); vibrate(300); setTimeout(() => setFlash(null), 3500); }
+    if (r0.t === 't') { setFlash('🎯 Noté : technique à perfectionner — pas un échec'); setTimeout(() => setFlash(null), 3000); }
     setRows(r => ({ ...r, [ex.id]: r[ex.id]!.map((x, j) => j === k ? { ...x, done: true, at: Date.now() } : j === k + 1 && !x.done ? { ...x, kg: x.kg || r0.kg } : x) }));
     const last = sets.every((x, j) => j === k || x.done);
     if (isCardioEx(ex)) { speak('Cardio noté. Bien joué !'); if (i < exs.length - 1) setTimeout(() => setI(i + 1), 600); return; }
@@ -361,7 +365,8 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
     if (!ex) return;
     const top = Number(sets.find(r => r.t !== 'w')?.kg.replace(',', '.')) || 0;
     if (!top) { setFlash('Mets d\'abord ta charge de travail (kg)'); setTimeout(() => setFlash(null), 2500); return; }
-    const w: SetRow[] = [[0.5, 10], [0.7, 5], [0.85, 3]].map(([p, r]) => ({ kg: String(Math.max(0, r25(top * p!))), reps: String(r), done: false, t: 'w' as SetT }));
+    const rd = isDb(ex.name, ex.id) ? dbKg : r25;
+    const w: SetRow[] = [[0.5, 10], [0.7, 5], [0.85, 3]].map(([p, r]) => ({ kg: String(Math.max(0, rd(top * p!))), reps: String(r), done: false, t: 'w' as SetT }));
     setRows(rr => ({ ...rr, [ex.id]: [...w, ...rr[ex.id]!.filter(x => x.t !== 'w')] }));
   };
   const addExs = (items: LibItem[]) => {
@@ -428,12 +433,15 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
   const save = async () => {
     setBusy(true);
     try {
-      const out = lifts.flatMap(e => (rows[e.id] ?? []).filter(r => r.done && r.t !== 'w').map(r => ({ ex: e.id, kg: Number(r.kg.replace(',', '.')) || undefined, reps: Number(r.reps) || undefined })));
+      // 🎯 « À perfectionner » sans série marquée T → les séries les plus lourdes (au-dessus du poids propre) sont à perfectionner
+      const techRows = (e: PEx) => { const d = (rows[e.id] ?? []).filter(r => r.done && r.t !== 'w'); if (d.some(r => r.t === 't') || feel[e.id] !== 'tech') return new Set(d.filter(r => r.t === 't')); const kgs = d.map(r => Number(r.kg.replace(',', '.')) || 0); const hi = Math.max(0, ...kgs); return new Set(d.filter((_, j) => kgs[j] === hi)); };
+      const tech = new Map(lifts.map(e => [e.id, techRows(e)]));
+      const out = lifts.flatMap(e => (rows[e.id] ?? []).filter(r => r.done && r.t !== 'w').map(r => ({ ex: e.id, kg: Number(r.kg.replace(',', '.')) || undefined, reps: Number(r.reps) || undefined, ...(tech.get(e.id)?.has(r) ? { tech: true } : {}) })));
       const fb = exs.filter(e => feel[e.id]).map(e => `${e.name} : ${FEEL.find(f => f.id === feel[e.id])!.l.toLowerCase()}`);
       const notes = [warmDone ? `Échauffement — ${(exs.find(isWarmEx)?.name.replace(/^Échauffement — /, '') ?? 'tapis').toLowerCase()} ${warmDone} min` : '', cardioDone.length ? `Cardio — ${cardioDone.join(' ; ')}` : '', fb.length ? `Ressenti — ${fb.join(' ; ')}` : ''].filter(Boolean).join(' · ');
       const msg = await saveFn(out, Math.round(elapsed / 60), rpe, lifts, rows, notes);
       // Historique de chaque exercice de la bibliothèque (fiche → Historique / Progrès)
-      const lib = lifts.flatMap(e => { const id = libIdOf(e); return id ? (rows[e.id] ?? []).filter(r => r.done && r.t !== 'w').map(r => ({ id, kg: Number(r.kg.replace(',', '.')) || undefined, reps: Number(r.reps) || undefined, ...(feel[e.id] ? { fb: feel[e.id] } : {}) })) : []; });
+      const lib = lifts.flatMap(e => { const id = libIdOf(e); return id ? (rows[e.id] ?? []).filter(r => r.done && r.t !== 'w').map(r => ({ id, kg: Number(r.kg.replace(',', '.')) || undefined, reps: Number(r.reps) || undefined, ...(feel[e.id] ? { fb: feel[e.id] } : {}), ...(tech.get(e.id)?.has(r) ? { tech: true } : {}) })) : []; });
       if (lib.length) await forme.exBatch(lib).catch(() => {});
       clearLive();
       void apiFetch('/api/sport/live-app', { method: 'POST', body: JSON.stringify({ current: null, left: [], done: doneSets.length, total: work.length, finished: true }) }).catch(() => {});
@@ -546,7 +554,7 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
               </div>); })() : (
               <div style={{ padding: '6px 10px 10px' }}>
                 <div style={{ display: 'grid', gridTemplateColumns: cols, gap: 6, fontSize: 11, fontWeight: 600, color: F.muted, padding: '6px 4px', textAlign: 'center' }}><div>SÉRIE</div><div>PRÉCÉDENT</div><div>KG</div><div>{ex.timed ? 'SEC' : 'REPS'}</div><div>✓</div></div>
-                {sets.map((r, k) => { const look = r.t !== 'n' ? T_LOOK[r.t] : null; if (r.t === 'n') nNum++; const num = nNum; return (
+                {sets.map((r, k) => { const look = r.t !== 'n' ? T_LOOK[r.t] : null; if (r.t === 'n' || r.t === 't') nNum++; const num = nNum; return (
                   <div key={k} style={{ display: 'grid', gridTemplateColumns: cols, gap: 6, alignItems: 'center', padding: '4px', borderRadius: 10, background: r.done ? 'color-mix(in srgb, #1f9d5c 14%, var(--f-card))' : 'transparent', transition: 'background .2s' }}>
                     <button onClick={() => upd(k, { t: T_NEXT[r.t] })} title={look?.name ?? 'Série normale — touche pour changer le type'} style={{ fontWeight: 700, textAlign: 'center', border: 'none', background: 'none', cursor: 'pointer', fontSize: 15, color: look?.c ?? F.ink, fontFamily: 'inherit' }}>{look?.l ?? num}</button>
                     <button onClick={() => void fixPrev()} disabled={r.t === 'w' || !ex.suggestion.last} title="Touche pour corriger ce poids s'il est faux" style={{ fontSize: 13, color: F.muted, textAlign: 'center', border: 'none', background: 'none', padding: '6px 0', cursor: 'pointer', fontFamily: 'inherit', textDecoration: r.t !== 'w' && ex.suggestion.last ? 'underline dotted' : 'none', textUnderlineOffset: 3 }}>{r.t === 'w' ? '—' : prevOf(ex.suggestion, num - 1)}</button>
@@ -562,7 +570,7 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
                   <div style={{ fontSize: 12.5, fontWeight: 600, color: F.muted, textAlign: 'center', marginBottom: 6 }}>Ton ressenti ? (la charge s'adapte la prochaine fois)</div>
                   <div style={{ display: 'flex', gap: 6 }}>{FEEL.map(f => <button key={f.id} onClick={() => { vibrate(15); setFeel(x => ({ ...x, [ex.id]: f.id })); if (i < exs.length - 1) setTimeout(() => setI(i + 1), 500); }} style={{ ...tool, fontSize: 13.5, padding: 10, background: feel[ex.id] === f.id ? F.accent : F.bg, color: feel[ex.id] === f.id ? '#fff' : F.ink }}>{f.e} {f.l}</button>)}</div>
                 </div>}
-                <div style={{ fontSize: 11.5, color: F.muted, textAlign: 'center', marginTop: 6 }}>Touche le n° de série : W échauffement · D dégressive · F échec · touche PRÉCÉDENT pour corriger un ancien poids</div>
+                <div style={{ fontSize: 11.5, color: F.muted, textAlign: 'center', marginTop: 6 }}>Touche le n° de série : T technique à perfectionner · W échauffement · D dégressive · F échec · touche PRÉCÉDENT pour corriger un ancien poids</div>
                 <input value={note} onChange={e => { setNote(e.target.value); try { localStorage.setItem(noteKey(ex), e.target.value); } catch { /* */ } }} placeholder="📝 Note (ex. siège cran 4, prise serrée…) — gardée pour la prochaine fois" style={{ ...input, marginTop: 10, fontSize: 14, padding: '10px 12px', background: F.bg, border: 'none' }} />
               </div>)}
             </div>
@@ -633,10 +641,11 @@ async function routineSession(r: Routine | null): Promise<SportSession> {
   const today = new Date().toISOString().slice(0, 10);
   return { date: today, type: 'push', label: r?.name ?? 'Séance libre', emoji: '⭐', focus: '', muscles: [], warmup: '', finisher: null, estMin: exs.length * 8, start: new Date().toISOString(), end: '', minutes: 0, arrived: null,
     exercises: exs.map((e, k) => {
-      const l = (last[e.id] ?? []).filter(x => x.kg || x.reps); const top = l.reduce((a, x) => Math.max(a, x.kg ?? 0), 0);
+      const l = (last[e.id] ?? []).filter(x => (x.kg || x.reps) && !x.tech); const top = l.reduce((a, x) => Math.max(a, x.kg ?? 0), 0);
+      const st = isDb(e.name, e.id) ? 2 : 2.5, rd = (k: number) => isDb(e.name, e.id) ? dbKg(k) : k;
       return { id: `${e.id}~${k}`, libId: e.id, name: e.name, muscle: '', sets: e.sets, reps: e.reps, rest: e.rest, tip: '', alt: [], timed: false, demo: e.img,
         video: `https://www.youtube.com/results?search_query=${encodeURIComponent(`${e.name} technique musculation`)}`,
-        suggestion: { kg: (top ? Math.max(0, top + (l.some(x => x.fb === 'easy') ? 2.5 : l.some(x => x.fb === 'hard') ? -2.5 : 0)) : 0) || null, up: l.some(x => x.fb === 'easy'), ...(l.length ? { last: `${l.length}×${l.map(x => x.reps ?? '?').join('/')} à ${top} kg (${l[0]!.date.slice(8)}/${l[0]!.date.slice(5, 7)})` } : {}) } } as PEx;
+        suggestion: { kg: (top ? rd(Math.max(0, top + (l.some(x => x.fb === 'easy') ? st : l.some(x => x.fb === 'hard') ? -st : 0))) : 0) || null, up: l.some(x => x.fb === 'easy'), ...(l.length ? { last: `${l.length}×${l.map(x => x.reps ?? '?').join('/')} à ${top} kg (${l[0]!.date.slice(8)}/${l[0]!.date.slice(5, 7)})` } : {}) } } as PEx;
     }) } as unknown as SportSession;
 }
 

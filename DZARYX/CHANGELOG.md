@@ -1,3 +1,7 @@
+## 2026-12-04 matin — FORME haltères Basic-Fit + « technique à perfectionner » (app v369)
+- Haltères (curl marteau, élévations latérales, développé haltères…) : la progression monte/descend de 2 kg et ne propose que des poids pairs (12 → 14, plus jamais 13). isDumbbell()/dbKg() dans sport-coach.ts, aussi bilans (forme-report), coach en direct (gym-live), routines et séries d'échauffement de l'app. Plafond « max 5 kg » → 4 kg en haltères.
+- Série « T » (toucher le n° de série) ou ressenti « 🎯 À perfectionner » : série faite mais technique à revoir → ni échec, ni record ; la progression repart des séries propres et l'objectif rappelle « 14 kg : technique à perfectionner ». SetLog.tech / ExSet.tech.
+
 ## 2026-12-03 nuit — FORME « Remplacer » (app v368)
 - Remplacer un exercice (séance en grand → Modifier, et pendant la séance) : s'ouvre sur « Similaires » = mêmes muscles principaux, même matériel d'abord ; cardio → seulement du cardio (machines d'abord) ; jamais de jambes sauf si l'exercice remplacé en est un.
 - Toucher un exercice ouvre sa fiche (photo, muscles, comment faire) avec « Remplacer par cet exercice » en bas : on valide depuis la fiche.
