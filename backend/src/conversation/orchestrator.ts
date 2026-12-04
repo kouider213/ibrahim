@@ -719,8 +719,10 @@ INTERDIT : lui dire de rentrer chez lui ou de quitter le travail, proposer d'app
   }
 
   // ── Multi-Agent path — cross-domain analysis ─────────────────────────────
-  if (!imageBase64 && needsMultiAgent(effectiveMessage)) {
-    const agentIds = selectAgents(effectiveMessage) as Parameters<typeof runMultiAgent>[2];
+  // 04/12 : « Lance l'escouade pour devenir riche » partait en multi-agents (texte inventé, AUCUN outil) parce que le test lisait
+  // aussi le bloc de notifications injecté (FIK, stratégie, Oran…). On ne teste que SES mots, et une demande d'escouade va à l'outil.
+  if (!imageBase64 && !/\bescouade|squad\b/i.test(ownWords) && needsMultiAgent(ownWords)) {
+    const agentIds = selectAgents(ownWords) as Parameters<typeof runMultiAgent>[2];
     console.log(`[orch:${requestId}] MULTI-AGENT ▶ agents=[${agentIds.join(',')}]`);
     _io?.emit(SOCKET_EVENTS.STATUS, { status: 'thinking', sessionId, toolLabel: `🤖 Multi-agents: ${agentIds.length} spécialistes...` });
 

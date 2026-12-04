@@ -74,7 +74,9 @@ async function run(s: Squad, onDone?: (final: string, s: Squad) => Promise<void>
       try {
         const out = await runReadOnlyAgent(
           `Aujourd'hui : ${new Date().toISOString().slice(0, 10)} (pense à cette année dans tes recherches web). Tu es l'agent « ${a.name} » d'une escouade. Objectif global de Kouider : « ${s.goal} ».${await situation()}\nTA mission : ${a.task}\n`
-          + 'Travaille avec tes outils (vraies données), puis rends un résultat concret et court (8 à 15 lignes) : faits trouvés avec leur source, chiffres, recommandations.',
+          + 'Travaille avec tes outils (vraies données), puis rends un résultat concret et court (8 à 15 lignes) : faits trouvés avec leur source, chiffres, recommandations.\n'
+          + 'VÉRITÉ (04/12) : chaque chiffre venu du web = sa source entre parenthèses (site + date), sinon ne le donne pas. Une prévision n\'est pas un fait (« selon X, prévision »). '
+          + 'Chiffres FIK = seulement ce que tes outils renvoient. Jamais de « taux d\'occupation » ni de « parc à l\'arrêt » : les propriétaires louent aussi de leur côté.',
           { sessionId: `squad_${s.id}_${i}`, maxRounds: 7, maxTokens: 1500, quality: true,
             onStep: st => { a.steps.push({ at: new Date().toISOString(), text: stepText(st.tool, st.input) }); a.steps = a.steps.slice(-12); persist(); } });
         a.result = out.text; a.status = 'done'; a.steps.push({ at: new Date().toISOString(), text: '✅ terminé' });
@@ -89,6 +91,18 @@ async function run(s: Squad, onDone?: (final: string, s: Squad) => Promise<void>
 `Objectif de Kouider : « ${s.goal} ».${await situation()}\nVoici le travail de ton escouade :\n\n${s.agents.map(a => `## ${a.icon} ${a.name}\n${a.result ?? '(rien)'}`).join('\n\n')}\n\n`
 + 'Assemble UN plan final pour Kouider : 3 lignes de synthèse, puis les actions numérotées (qui, quoi, quand, combien), puis les risques. Chaque action doit être faisable avec SON agenda, SON argent et depuis là où il est (à distance si à l\'étranger). Retire tout ce qui contredit sa situation (ex. « parc à l\'arrêt / 0 % d\'occupation » : faux, les propriétaires louent aussi). Tutoie-le, français simple, pas de tableau, pas d\'invention.' }] }, QUALITY);
     s.final = r.content.map(b => (b.type === 'text' ? b.text : '')).join('').trim();
+    // 04/12 Kouider : « vérifie que ce qu'il dit est vrai » → relecture : chaque affirmation doit être appuyée par le travail
+    // des agents (avec source) ET compatible avec sa situation ; sinon retirée ou marquée « à vérifier ».
+    s.status = 'merging'; await save(s);
+    try {
+      const v = await createAnthropic().messages.create({ model: CLAUDE_MAIN, max_tokens: 1800, messages: [{ role: 'user', content:
+`Tu es le VÉRIFICATEUR. Voici la situation réelle de Kouider :${await situation()}\nVoici les résultats bruts des agents (avec leurs sources) :\n\n${s.agents.map(a => `## ${a.name}\n${a.result ?? '(rien)'}`).join('\n\n')}\n\nVoici le plan proposé :\n${s.final}\n\n`
++ 'Réécris le plan en gardant sa forme, mais : 1) retire tout chiffre ou fait qui n\'apparaît pas dans les résultats bruts ; 2) un chiffre du web sans source → retire-le ; une prévision → écris « prévision (source) » ; '
++ '3) retire ce qui contredit sa situation (parc à l\'arrêt / taux d\'occupation, démarchage en Belgique, actions sur place alors qu\'il est à l\'étranger, dépenses au-delà de ce qu\'il peut payer, recruter quelqu\'un pour gérer ses clients) ; '
++ '4) termine par une ligne « Vérifié : X affirmations gardées, Y retirées » puis la liste courte des points « à vérifier » avant d\'agir. Ne rajoute aucun fait. Tutoie-le, français simple.' }] }, QUALITY);
+      const checked = v.content.map(b => (b.type === 'text' ? b.text : '')).join('').trim();
+      if (checked.length > 200) s.final = checked;
+    } catch (err) { console.warn('[squad] vérification:', err instanceof Error ? err.message : err); }
     s.status = 'done';
     await save(s);
     if (inSandbox()) return;   // crash-test : rien chez Kouider

@@ -1,3 +1,7 @@
+## 2026-12-04 — « Lance l'escouade pour devenir riche » ne lançait pas l'Escouade
+- Bug : le test multi-agents lisait aussi le bloc de notifications injecté (FIK, stratégie, Oran…) → réponse inventée par 3 agents sans aucun outil (« bras droit pour gérer Houari », « feu vert pour l'erreur 403 »). Maintenant : seulement ses mots (ownWords), et toute demande d'« escouade » va à l'outil.
+- Escouade : chaque chiffre du web avec sa source, prévision ≠ fait ; nouvelle étape VÉRIFICATEUR qui retire ce qui n'est pas dans les résultats des agents ou contredit sa situation, et liste les points à vérifier.
+
 ## 2026-12-04 — Page MES BIENS + alertes documents + vraie part associé (app v373)
 - App : page MES BIENS (Plus › Pilotage, Kouider seul) — filtre partenaire / à moi / associé, total « pour toi », marge partenaires, dépenses, documents à renouveler, fiche par bien (dépense, document, propriétaire, info), ajout d'un bien hors parc. Routes GET /api/biens, POST /api/biens/action (même logique que l'outil mes_biens).
 - Pas de doublon : dépense d'une voiture du parc → caisse (cash_entries, record_expense, DA converti au taux) ; assurance / contrôle technique / vignette avec date → suivi des papiers existant (appel 7 j avant).
