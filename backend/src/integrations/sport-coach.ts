@@ -516,6 +516,9 @@ function suggestRaw(e: Exercise, log: SessionLog[]): Suggestion {
       return { kg: up, last, up: true, prev, plan: [up, ...Array(Math.max(0, e.sets - 1)).fill(top)],
         goal: `Tes ${e.sets} séries sont passées à ${fr(top)} kg → on monte : 1re série à ${fr(up)} kg, les autres à ${fr(top)} kg. La prochaine fois, 2 séries à ${fr(up)} kg.${techNote}` };
     }
+    // 04/12 : séries plus lourdes « à perfectionner » → toutes les séries au poids propre, parfaites, puis on retente le lourd
+    if (techKg > top) return { kg: top, last, prev, plan: Array(e.sets).fill(top),
+      goal: `Technique d'abord : ${e.sets} séries parfaites à ${fr(top)} kg (coudes fixes, sans élan, descente lente). Quand elles passent toutes proprement, on retente ${fr(techKg)} kg.` };
     // Pas encore toutes : une série de plus au poids lourd à chaque séance (1 → 2 → 3…)
     const n = Math.min(e.sets, okN === atTop.length ? okN + 1 : Math.max(1, atTop.length));
     const rest = e.sets - n;

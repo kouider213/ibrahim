@@ -63,7 +63,10 @@ export function MuscleMap({ p, s, h = 230 }: { p: string[]; s: string[]; h?: num
 export function Anim({ img, alt, h, style }: { img: string[]; alt: string; h: number | string; style?: CSSProperties }) {
   const [f, setF] = useState(0);
   useEffect(() => { if (img.length < 2) return; const t = setInterval(() => setF(x => 1 - x), 900); return () => clearInterval(t); }, [img.length]);
-  return <Img src={img[f] ?? img[0]} alt={alt} style={{ width: '100%', height: h, objectFit: 'contain', background: 'transparent', mixBlendMode: 'var(--f-blend)' as CSSProperties['mixBlendMode'], borderRadius: 12, ...style }} />;
+  // 04/12 « FORME pro » : photos de sources différentes (fonds rouges, sombres…) → vignettes recadrées pareil (remplies, centrées)
+  // et mêmes couleurs adoucies, pour que la liste ne fasse plus patchwork. Les grandes vues gardent la photo entière.
+  const small = typeof h === 'number' && h <= 90;
+  return <Img src={img[f] ?? img[0]} alt={alt} style={{ width: '100%', height: h, objectFit: small ? 'cover' : 'contain', objectPosition: 'center 40%', background: 'transparent', mixBlendMode: 'var(--f-blend)' as CSSProperties['mixBlendMode'], filter: 'saturate(0.82) contrast(1.04)', borderRadius: small ? 10 : 12, ...style }} />;
 }
 
 // ── Marque-pages (partagés entre la bibliothèque, le scanner et les fiches) ──
@@ -280,7 +283,7 @@ function HistoryTab({ id, prog }: { id: string; prog: boolean }) {
 }
 
 /** 📚 Bibliothèque plein onglet, comme l'appli de la vidéo. */
-export function LibraryScreen() {
+export function LibraryScreen({ onScan }: { onScan?: () => void } = {}) {
   const [items, setItems] = useState<LibItem[] | null>(null);
   const [err, setErr] = useState('');
   const [group, setGroup] = useState<string | null>(null);
@@ -309,6 +312,7 @@ export function LibraryScreen() {
     <div style={{ padding: '0 14px' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '4px 0 6px' }}>
         <div style={{ flex: 1, fontSize: 28, fontWeight: 700, letterSpacing: '-0.02em' }}>Bibliothèque</div>
+        {onScan && <button aria-label="Scanner une machine" onClick={onScan} style={iconBtn}><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.7l1.3-2h5l1.3 2h1.7A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z" /><circle cx="12" cy="12.5" r="3.3" /></svg></button>}
         <button aria-label="Chercher" onClick={() => { setSearching(s => !s); if (searching) setQ(''); }} style={iconBtn}><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg></button>
         <button aria-label="Filtrer" onClick={() => { setDraft(eqs); setFilterOpen(true); }} style={{ ...iconBtn, position: 'relative' }}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="9.5" /><path d="M7.5 9h9M9 12.5h6M10.5 16h3" /></svg>

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { forme, errText, compressImage, vibrate, type FoodBudget, type FoodCfg, type MealLog, type FoodPart, type FoodDay } from './api.ts';
-import { F, card, darkCard, btn, ghostBtn, input, Ring, Bar, Sheet, Spinner } from './ui.tsx';
+import { F, card, darkCard, btn, ghostBtn, input, Ring, Bar, Sheet, Spinner, Info } from './ui.tsx';
 import { BulkCard, BulkQuiz } from './Bulk.tsx';
 import type { Overview } from './api.ts';
 import { Ico } from '../components/ui/Icon.tsx';
@@ -28,6 +28,7 @@ export default function FoodScreen({ toast, o, onO }: { toast: (t: string) => vo
   const [last, setLast] = useState<{ meal: MealLog; message: string } | null>(null);
   const [open, setOpen] = useState<MealLog | null>(null);
   const [text, setText] = useState('');
+  const [write, setWrite] = useState(false);   // 04/12 : champ « écrire » ouvert par ✏️
   const [settings, setSettings] = useState(false);
   const [err, setErr] = useState('');
   const load = () => forme.food().then(r => { setB(r.budget); setCfg(r.cfg); }).catch(e => setErr(errText(e)));
@@ -43,14 +44,14 @@ export default function FoodScreen({ toast, o, onO }: { toast: (t: string) => vo
       const [image, thumb] = await Promise.all([compressImage(file, 1280, 0.82), compressImage(file, 220, 0.6)]);
       setPreview(thumb);
       const r = await forme.foodPhoto(image, thumb, note.trim() || undefined);
-      setB(r.budget); setLast({ meal: r.meal, message: r.message }); setNote(''); vibrate(60);
+      setB(r.budget); setLast({ meal: r.meal, message: r.message }); setNote(''); setText(''); setWrite(false); vibrate(60);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (e) { setErr(errText(e)); } finally { clearInterval(tick); setBusy(false); if (cam.current) cam.current.value = ''; if (lib.current) lib.current.value = ''; }
   };
   const byText = async () => {
     if (!text.trim()) return;
     setBusy(true); setErr(''); setStep(1);
-    try { const r = await forme.foodText(text.trim()); setB(r.budget); setLast({ meal: r.meal, message: r.message }); setText(''); } catch (e) { setErr(errText(e)); } finally { setBusy(false); }
+    try { const r = await forme.foodText(text.trim()); setB(r.budget); setLast({ meal: r.meal, message: r.message }); setText(''); setNote(''); setWrite(false); } catch (e) { setErr(errText(e)); } finally { setBusy(false); }
   };
 
   if (!b) return <div style={{ padding: 40, display: 'flex', justifyContent: 'center' }}>{err ? <div style={{ color: F.red }}>{err}</div> : <Spinner />}</div>;
@@ -94,10 +95,10 @@ export default function FoodScreen({ toast, o, onO }: { toast: (t: string) => vo
   return (
     <div style={{ padding: '0 14px', overflowX: 'hidden' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div style={{ fontSize: 28, fontWeight: 700, letterSpacing: '-0.02em', padding: '4px 2px' }}>Repas</div>
+        <div style={{ fontSize: 28, fontWeight: 700, letterSpacing: '-0.02em', padding: '4px 2px 10px' }}>Repas</div>
         <button onClick={() => setSettings(true)} aria-label="Réglages" style={{ ...ghostBtn, width: 40, height: 40, padding: 0, borderRadius: 20 }}>⚙️</button>
       </div>
-      <div style={{ fontSize: 14, color: F.muted, margin: '0 2px 14px', lineHeight: 1.4 }}>Photo du plat → calories et protéines, {bulk ? 'pour prendre du muscle' : 'pour rester en déficit'}.</div>
+      
       {o.profile.goal === 'muscle' && (o.uid !== 'kouider' || !!o.profile.bulk) && <BulkCard o={o} onO={onO} toast={toast} />}
 
       {/* Budget du jour */}
@@ -119,7 +120,7 @@ export default function FoodScreen({ toast, o, onO }: { toast: (t: string) => vo
           {b.macros ? range('Glucides', b.eaten.c, b.macros.carbMin, b.macros.carbMax, '#ffd27a', carbRoom) : macro('Glucides', b.eaten.c, null, '#ffd27a')}
           {b.macros ? range('Lipides', b.eaten.f, b.macros.fatMin, b.macros.fatMax, '#ff9f80') : macro('Lipides', b.eaten.f, null, '#ff9f80')}
         </div>
-        <div style={{ fontSize: 11.5, opacity: 0.6, marginTop: 12 }}>Calcul : corps au repos {nf(b.bmr)} + activité {nf(b.active)} kcal ({SRC[b.activeSource]}).{b.session?.used ? ` Dont ta séance ≈ ${b.session.kcal} kcal (${b.session.min} min), calculée par Dzaryx car pas lancée sur ta montre.` : ''}</div>
+        <div style={{ fontSize: 11.5, opacity: 0.6, marginTop: 12, display: 'flex', alignItems: 'center' }}>Comment c'est calculé<Info light text={`Corps au repos ${nf(b.bmr)} + activité ${nf(b.active)} kcal (${SRC[b.activeSource]}).${b.session?.used ? ` Dont ta séance ≈ ${b.session.kcal} kcal (${b.session.min} min), calculée par Dzaryx car pas lancée sur ta montre.` : ''}`} /></div>
       </div>
 
       <input ref={cam} type="file" accept="image/*" capture="environment" hidden onChange={e => void go(e.target.files?.[0])} />
@@ -133,20 +134,19 @@ export default function FoodScreen({ toast, o, onO }: { toast: (t: string) => vo
         </div>
       ) : (
         <>
-          <motion.button whileTap={{ scale: 0.98 }} onClick={() => cam.current?.click()} style={{ width: '100%', border: 'none', cursor: 'pointer', borderRadius: 20, padding: '14px 16px', background: F.grad, color: '#fff', fontFamily: 'inherit', boxShadow: '0 14px 30px -14px rgba(255,90,31,0.7)', display: 'flex', alignItems: 'center', gap: 14 }}>
-            <div style={{ width: 44, height: 44, borderRadius: 14, background: 'rgba(255,255,255,0.18)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, fontSize: 22 }}>📸</div>
-            <div style={{ textAlign: 'left' }}>
-              <div style={{ fontSize: 16.5, fontWeight: 650 }}>Photo de mon plat</div>
-              <div style={{ fontSize: 12.5, opacity: 0.85 }}>Vue d'en haut, toute l'assiette</div>
-            </div>
-          </motion.button>
-          <input value={note} onChange={e => setNote(e.target.value)} placeholder="Précision (facultatif) : « 200 g de riz », « sans huile »…" style={{ ...input, marginTop: 10, fontSize: 14 }} />
-          <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-            <button onClick={() => lib.current?.click()} style={{ ...ghostBtn, flex: 1 }}><Ico e="🖼️" />Galerie</button>
+          {/* 04/12 « FORME pro » : une seule barre  Photo | Galerie | Écrire  (au lieu de 3 champs empilés) */}
+          <div style={{ marginBottom: 14 }}>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <motion.button whileTap={{ scale: 0.98 }} onClick={() => cam.current?.click()} style={{ flex: 1, border: 'none', cursor: 'pointer', borderRadius: 18, padding: '0 14px', height: 56, background: F.grad, color: '#fff', fontFamily: 'inherit', boxShadow: '0 14px 30px -14px rgba(255,90,31,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, fontSize: 16, fontWeight: 650 }}>
+              <Ico e="📸" />Photo du plat
+            </motion.button>
+            <button onClick={() => lib.current?.click()} aria-label="Galerie" style={{ ...ghostBtn, width: 56, height: 56, padding: 0, borderRadius: 18, fontSize: 20, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>🖼️</button>
+            <button onClick={() => setWrite(w => !w)} aria-label="Écrire" style={{ ...ghostBtn, width: 56, height: 56, padding: 0, borderRadius: 18, fontSize: 20, display: 'flex', alignItems: 'center', justifyContent: 'center', background: write ? F.soft : 'var(--f-card)' }}>✏️</button>
           </div>
-          <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-            <input value={text} onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') void byText(); }} placeholder="Ou écris : « 2 œufs et une tartine »" style={{ ...input, flex: 1, fontSize: 14 }} />
+          {write && <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+            <input autoFocus value={text} onChange={e => { setText(e.target.value); setNote(e.target.value); }} onKeyDown={e => { if (e.key === 'Enter') void byText(); }} placeholder="« 2 œufs et une tartine » ou une précision pour la photo" style={{ ...input, flex: 1, fontSize: 14 }} />
             <button onClick={() => void byText()} disabled={!text.trim()} style={{ ...btn, padding: '0 16px', opacity: text.trim() ? 1 : 0.5 }}>OK</button>
+          </div>}
           </div>
         </>
       )}

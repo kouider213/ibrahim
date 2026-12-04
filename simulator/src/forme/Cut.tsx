@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { get, forme, errText, vibrate } from './api.ts';
-import { F, card, darkCard, btn, ghostBtn, input, Ring, Bar, LineChart, Spinner } from './ui.tsx';
+import { F, card, darkCard, btn, ghostBtn, input, Ring, Bar, LineChart, Spinner, Info } from './ui.tsx';
 import { Ico, Icon } from '../components/ui/Icon.tsx';
 import WeighIns from './WeighIns.tsx';
 import { EnergyChart, useFoodWeek } from './WeekCharts.tsx';
@@ -55,18 +55,20 @@ export default function CutScreen({ toast }: { toast: (t: string) => void }) {
 
   if (!c) return <div style={{ padding: 40, display: 'flex', justifyContent: 'center' }}>{err ? <div style={{ color: F.red }}>{err}</div> : <Spinner />}</div>;
   const w = c.weight;
-  const sc = c.score >= 80 ? F.green : c.score >= 55 ? F.gold : F.red;
+  const nOk = c.parts.filter(p => p.ok).length;
+  const sc = nOk === 0 ? 'rgba(255,255,255,0.35)' : c.score >= 80 ? F.green : c.score >= 55 ? F.gold : F.accent;
   const rateColor = w.ratePct == null ? F.muted : w.ratePct > 1.1 ? F.red : w.ratePct < 0.25 ? F.gold : F.green;
   const lvl = { ok: ['✅', F.green], up: ['🍽️', F.gold], down: ['📉', F.blue], wait: ['⏳', F.muted], break: ['🛑', F.violet] }[c.decision.level];
 
   return (
     <div style={{ padding: '0 14px', overflowX: 'hidden' }}>
       <div style={{ fontSize: 28, fontWeight: 700, letterSpacing: '-0.02em', padding: '4px 2px' }}>Sèche</div>
-      <div style={{ fontSize: 14, color: F.muted, margin: '0 2px 14px', lineHeight: 1.4 }}>Perdre le gras, garder (et monter) le muscle. Semaine {c.weeksIn + 1} · déficit {c.deficit} kcal/jour · {c.protein.goal} g de protéines ({c.protein.perKg} g/kg).</div>
+      <div style={{ fontSize: 14, color: F.muted, margin: '0 2px 14px', lineHeight: 1.4, display: 'flex', alignItems: 'center', flexWrap: 'wrap' }}>Semaine {c.weeksIn + 1} · déficit {c.deficit} kcal · {c.protein.goal} g protéines<Info text={<>Perdre le gras, garder (et monter) le muscle. {c.protein.goal} g de protéines = {c.protein.perKg} g par kg.<br /><br /><b>Les 5 règles :</b> charges lourdes (baisse les séries si fatigué, jamais la charge) · {c.protein.goal} g de protéines sur 3-4 repas · 8 000 pas minimum · 7 h de sommeil · photo de chaque repas.</>} /></div>
 
       {/* Score du jour */}
       <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} style={{ ...darkCard, display: 'flex', gap: 16, alignItems: 'center' }}>
-        <Ring value={c.score} max={100} size={112} stroke={11} color={sc}><div style={{ textAlign: 'center' }}><div style={{ fontSize: 30, fontWeight: 680 }}>{c.score}</div><div style={{ fontSize: 11, opacity: 0.7 }}>/ 100</div></div></Ring>
+        {/* 04/12 « FORME pro » : plus de « 0 / 100 » au réveil (ressemblait à un échec) → objectifs remplis au fil de la journée */}
+        <Ring value={nOk} max={Math.max(1, c.parts.length)} size={112} stroke={11} color={sc}><div style={{ textAlign: 'center' }}><div style={{ fontSize: 30, fontWeight: 680 }}>{nOk}<span style={{ fontSize: 17, opacity: 0.6 }}>/{c.parts.length}</span></div><div style={{ fontSize: 11, opacity: 0.7 }}>objectifs</div></div></Ring>
         <div style={{ flex: 1, minWidth: 0, display: 'grid', gap: 5 }}>
           <div style={{ fontWeight: 700, fontSize: 15 }}>Ta journée de sèche</div>
           {c.parts.map(p => <div key={p.k} style={{ display: 'flex', gap: 6, fontSize: 12.5, alignItems: 'baseline' }}><span>{p.ok ? '✅' : '⬜'}</span><span style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>{p.k}</span><span style={{ opacity: 0.65, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.hint}</span></div>)}
@@ -86,19 +88,17 @@ export default function CutScreen({ toast }: { toast: (t: string) => void }) {
       <div style={card}>
         <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}>
           {/* 02/11 : il se pèse 79,4 et voyait 80,1 (la tendance) en gros → le gros chiffre = SA pesée, la tendance en dessous */}
-          <div><div style={{ fontSize: 34, fontWeight: 680, letterSpacing: '-0.02em' }}>{w.last?.kg ?? w.current}<span style={{ fontSize: 16, color: F.muted }}> kg</span></div><div style={{ fontSize: 12, color: F.muted }}>{w.last ? `pesée du ${fmt(w.last.date)} · tendance ${w.trend ?? w.current} kg (moyenne qui ignore l'eau du jour)` : 'tendance lissée'}</div></div>
+          <div><div style={{ fontSize: 34, fontWeight: 680, letterSpacing: '-0.02em' }}>{w.last?.kg ?? w.current}<span style={{ fontSize: 16, color: F.muted }}> kg</span></div><div style={{ fontSize: 12, color: F.muted }}>{w.last ? <>pesée du {fmt(w.last.date)} · tendance {w.trend ?? w.current} kg<Info text="La tendance = une moyenne qui ignore l'eau du jour. Le chiffre de la balance saute de ±1 kg (eau, sel) : on suit la tendance. Pèse-toi le matin, à jeun, après les toilettes. La courbe complète est dans Progrès." /></> : 'tendance lissée'}</div></div>
           <div style={{ marginLeft: 'auto', textAlign: 'right' }}>
             <div style={{ fontSize: 18, fontWeight: 700, color: rateColor }}>{w.rateWeek != null ? `${w.rateWeek > 0 ? '−' : '+'}${String(Math.abs(w.rateWeek)).replace('.', ',')} kg/sem` : '—'}</div>
-            <div style={{ fontSize: 12, color: F.muted }}>{w.ratePct != null ? `${w.ratePct} %/sem · zone sûre 0,5-1 %` : '5 pesées sur 7 j pour la vitesse'}</div>
+            <div style={{ fontSize: 12, color: F.muted }}>{w.ratePct != null ? `${w.ratePct} %/sem` : '5 pesées sur 7 j'}</div>
           </div>
         </div>
-        <div style={{ marginTop: 10 }}><LineChart points={w.points.map(p => ({ x: p.date, y: p.kg ?? p.trend }))} trend={w.points.map(p => ({ x: p.date, y: p.trend }))} goal={w.goalKg ?? undefined} color={F.violet} digits={1} forecast={w.eta && w.goalKg ? { x: w.eta, y: w.goalKg } : null} /></div>
         {w.goalKg && <div style={{ marginTop: 6 }}><div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 5 }}><span>Objectif {w.goalKg} kg · encore {Math.max(0, Math.round(((w.last?.kg ?? w.current) - w.goalKg) * 10) / 10)} kg</span><b>{w.eta ? `vers le ${fmt(w.eta)}` : ''}</b></div><Bar value={Math.max(0, (w.points[0]?.trend ?? w.current) - w.current)} max={Math.max(0.1, (w.points[0]?.trend ?? w.current) - w.goalKg)} color={F.violet} track={F.bg2} /></div>}
         <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
           <input value={kg} onChange={e => setKg(e.target.value)} inputMode="decimal" placeholder={w.loggedToday ? 'Déjà pesé ✓ — retape pour corriger' : 'Poids ce matin (kg)'} style={{ ...input, flex: 1 }} />
           <button disabled={busy || !kg} onClick={() => void logW()} style={{ ...btn, padding: '12px 18px' }}>⚖️</button>
         </div>
-        <div style={{ fontSize: 12, color: F.muted, marginTop: 6 }}>Le matin, à jeun, après les toilettes. Le chiffre de la balance saute de ±1 kg (eau, sel) : on suit la tendance.</div>
         <WeighIns onChanged={() => load()} toast={toast} />
       </div>
 
@@ -120,7 +120,7 @@ export default function CutScreen({ toast }: { toast: (t: string) => void }) {
           <div title="Déficit" style={{ height: 26, borderRadius: 8, background: !d.logged ? F.bg2 : d.deficitOk ? 'color-mix(in srgb, #1f9d5c 14%, var(--f-card))' : 'color-mix(in srgb, #e5322d 14%, var(--f-card))', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{!d.logged ? '·' : d.deficitOk ? <Icon name="flame" size={15} color="#1f9d5c" /> : <Icon name="x" size={14} color="#e5322d" />}</div>
           <div title="Protéines" style={{ height: 26, borderRadius: 8, background: !d.logged ? F.bg2 : d.proteinOk ? 'color-mix(in srgb, #1f63f0 14%, var(--f-card))' : 'color-mix(in srgb, #e09a12 14%, var(--f-card))', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{!d.logged ? '·' : d.proteinOk ? <Icon name="check" size={15} color="#1f63f0" stroke={2.4} /> : '—'}</div>
         </div>)}
-        <div style={{ gridColumn: '1 / -1', fontSize: 12, color: F.muted, marginTop: 4 }}>1re ligne : déficit tenu · 2e ligne : protéines ≥ 90 % · « · » = repas pas notés</div>
+        <div style={{ gridColumn: '1 / -1', fontSize: 12, color: F.muted, marginTop: 4, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>Déficit · protéines<Info text="1re ligne : déficit tenu · 2e ligne : protéines ≥ 90 % · « · » = repas pas notés." /></div>
       </div>
 
       {/* Force */}
@@ -131,7 +131,7 @@ export default function CutScreen({ toast }: { toast: (t: string) => void }) {
           <div style={{ fontWeight: 680, whiteSpace: 'nowrap' }}>{l.kg ? <>{l.kg} kg <span style={{ color: F.muted, fontWeight: 600 }}>× {l.reps}</span></> : `${l.now} kg`}</div>
           <div style={{ minWidth: 62, textAlign: 'right', fontSize: 13, fontWeight: 700, color: l.pct == null ? F.muted : l.pct <= -5 ? F.red : l.pct >= 0 ? F.green : F.gold }}>{l.pct == null ? 'nouveau' : `${l.pct > 0 ? '+' : ''}${l.pct} %`}</div>
         </div>) : <div style={{ fontSize: 14, color: F.muted }}>Note tes séries (kg × reps) pendant la séance : je surveille que tu ne perds pas de force.</div>}
-        <div style={{ fontSize: 12, color: F.muted, marginTop: 8, lineHeight: 1.4 }}>Ta meilleure série de la dernière séance. En sèche, garder ses charges = garder son muscle. Si un exo baisse de plus de 5 % en 2 semaines, je te le dis et on ajuste.</div>
+        <div style={{ fontSize: 12, color: F.muted, marginTop: 8, display: 'flex', alignItems: 'center' }}>Meilleure série de la dernière séance<Info text="En sèche, garder ses charges = garder son muscle. Si un exercice baisse de plus de 5 % en 2 semaines, je te le dis et on ajuste." /></div>
       </div>
 
       {/* Tour de taille */}
@@ -161,7 +161,7 @@ export default function CutScreen({ toast }: { toast: (t: string) => void }) {
               : c.fat.atFloorPct != null ? <><Ico e="🎯" />À <b>75 kg</b> (ton plancher) tu seras vers <b>{String(c.fat.atFloorPct).replace('.', ',')} %</b>. Pour descendre à 12 % sans passer sous 75 kg : <b>recomposition</b> — muscle en plus, gras en moins, à poids stable.</>
               : <><Ico e="🎯" />Abdos visibles (~12 %) vers <b>{String(c.fat.absKg).replace('.', ',')} kg</b>{c.fat.absEta ? <> — à ton rythme, vers le <b>{fmt(c.fat.absEta)}</b></> : ''}, si tu gardes tes charges.</>}
           </div>
-          <div style={{ fontSize: 11.5, color: F.muted, marginTop: 6 }}>Estimation méthode US Navy (taille + cou + hauteur), précision ±3 %. Mesure taille au nombril, cou sous la pomme d'Adam.</div>
+          <div style={{ fontSize: 11.5, color: F.muted, marginTop: 6, display: 'flex', alignItems: 'center' }}>Estimation ±3 %<Info text="Méthode US Navy (taille + cou + hauteur), précision ±3 %. Mesure la taille au nombril, le cou sous la pomme d'Adam." /></div>
         </> : <div style={{ fontSize: 14, color: F.muted, lineHeight: 1.45 }}>{c.waist.length ? 'Il me manque ton tour de cou (sous la pomme d\'Adam) pour calculer ton % de gras et la date de tes abdos visibles.' : 'Note ton tour de taille ci-dessus et ton tour de cou ici : je calcule ton % de gras et quand tes abdos se verront.'}</div>}
         <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
           <input value={neck} onChange={e => setNeck(e.target.value)} inputMode="decimal" placeholder={c.neck ? `Tour de cou (dernier : ${c.neck} cm)` : 'Tour de cou (cm)'} style={{ ...input, flex: 1 }} />
@@ -183,18 +183,9 @@ export default function CutScreen({ toast }: { toast: (t: string) => void }) {
             {c.compo.dFat != null ? <>Depuis le {fmt(c.compo.ref!)} : gras <b>{c.compo.dFat > 0 ? '+' : ''}{String(c.compo.dFat).replace('.', ',')} pt</b>{c.compo.dLean != null && <>, masse maigre <b>{c.compo.dLean > 0 ? '+' : ''}{String(c.compo.dLean).replace('.', ',')} kg</b></>} — {c.compo.verdict}.</> : <>Mesure du {fmt(c.compo.last.date)} = ton point de départ. Abdos visibles vers 12-14 %.</>}
           </div>
         </> : <div style={{ fontSize: 14, color: F.muted, lineHeight: 1.45 }}>Envoie à Dzaryx sur Telegram la capture « Composition corporelle » de la balance de la salle : je note ton % de gras et je trace la courbe ici.</div>}
-        <div style={{ fontSize: 11.5, color: F.muted, marginTop: 8, lineHeight: 1.4 }}>Ces balances varient de 3-5 points selon l'eau : même machine, le matin à jeun avant la séance, 1 fois par semaine. On juge la courbe, pas un chiffre. Le « % muscle » de la balance = tout sauf le gras : le vrai repère, c'est la masse maigre en kg qui tient pendant que le gras baisse.</div>
+        <div style={{ fontSize: 11.5, color: F.muted, marginTop: 8, display: 'flex', alignItems: 'center' }}>Même machine, à jeun, 1×/semaine<Info text="Ces balances varient de 3-5 points selon l'eau : même machine, le matin à jeun avant la séance, 1 fois par semaine. On juge la courbe, pas un chiffre. Le « % muscle » de la balance = tout sauf le gras : le vrai repère, c'est la masse maigre en kg qui tient pendant que le gras baisse." /></div>
       </div>
 
-      {/* Règles */}
-      <H2>Les 5 règles de ta sèche</H2>
-      <div style={{ ...card, display: 'grid', gap: 8, fontSize: 14, lineHeight: 1.4 }}>
-        <div>🏋️ <b>Charges lourdes</b> : garde tes poids, baisse le nombre de séries si tu es fatigué, jamais la charge.</div>
-        <div>🥩 <b>{c.protein.goal} g de protéines</b> par jour, réparties sur 3-4 repas.</div>
-        <div>🚶 <b>8 000 pas minimum</b> : c'est ce qui brûle le plus sans fatiguer tes séances.</div>
-        <div>😴 <b>7 h de sommeil</b> : moins = plus de faim et moins de muscle.</div>
-        <div>📸 <b>Photo de chaque repas</b> : sans ça, impossible de savoir ta vraie dépense.</div>
-      </div>
     </div>
   );
 }

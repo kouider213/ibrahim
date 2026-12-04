@@ -308,13 +308,13 @@ function FormeApp() {
           {tab === 'cut' && <CutScreen toast={toast} />}
           {tab === 'run' && <RunScreen toast={toast} name={o.profile.name} />}
           {tab === 'food' && <FoodScreen toast={toast} o={o} onO={setO} />}
-          {tab === 'library' && <LibraryScreen />}
-          {tab === 'scan' && <ScanScreen toast={toast} />}
+          {tab === 'library' && <LibraryScreen onScan={() => setTab('scan')} />}
+          {tab === 'scan' && <><button onClick={() => setTab('sport')} style={{ border: 'none', background: 'none', color: F.accent, fontWeight: 600, fontSize: 15, padding: '4px 16px', cursor: 'pointer', fontFamily: F.sans }}>‹ Retour</button><ScanScreen toast={toast} /></>}
           {tab === 'body' && <BodyScreen o={o} onO={setO} toast={toast} />}
         </motion.main>
       </AnimatePresence>
       <nav style={{ position: 'fixed', left: 12, right: 12, bottom: 'max(10px, env(safe-area-inset-bottom))', zIndex: 30, height: 66, borderRadius: 26, background: 'var(--f-dock)', backdropFilter: 'blur(28px) saturate(180%)', WebkitBackdropFilter: 'blur(28px) saturate(180%)', border: `1px solid ${F.line}`, boxShadow: '0 1px 0 rgba(255,255,255,0.08) inset, 0 20px 50px -14px rgba(0,0,0,0.55)', padding: '0 6px', display: 'flex', alignItems: 'center', maxWidth: 560, margin: '0 auto' }}>
-        {TABS.filter(t => o.uid === 'kouider' ? t.id !== 'run' : t.id !== 'cut').map(t => {
+        {TABS.filter(t => t.id !== 'scan' && (o.uid === 'kouider' ? t.id !== 'run' : t.id !== 'cut')).map(t => {   // 04/12 : 5 onglets, le Scanner = bouton appareil photo
           const on = tab === t.id;
           return (
             <button key={t.id} data-tour={`nav-${t.id}`} onClick={() => { vibrate(8); setTab(t.id); }} style={{ flex: 1, height: 52, margin: '0 2px', borderRadius: 18, border: 'none', background: on ? 'linear-gradient(145deg, rgba(255,122,26,0.22), rgba(255,45,85,0.16))' : 'none', color: on ? F.accent : F.muted, padding: 0, cursor: 'pointer', fontFamily: F.sans, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
