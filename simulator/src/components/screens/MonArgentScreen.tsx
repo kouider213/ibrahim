@@ -37,11 +37,11 @@ export interface MonArgent {
     realCurve: Array<{ ym: string; v: number }>; balancesAge: number; rate: number | null; depCats: Array<{ id: string; label: string; icon: string }>;
   };
 }
-export const SRC_COL: Record<string, string> = { prise: '#ef4444', fik: '#3d6bff', snus: '#12b76a', appartement: '#f97316', 'vente-voiture': '#8b5cf6', autre: '#f59e0b', cash: '#64748b' };
+export const SRC_COL: Record<string, string> = { prise: '#ef4444', fik: '#3d6bff', snus: '#12b76a', appartement: '#f97316', 'vente-voiture': '#8b5cf6', service: '#0d9488', autre: '#f59e0b', cash: '#64748b' };
 // 27/11 soir : l'argent DU JOUR = ventes − ce qu'il a pris dessus, chaque ligne avec son heure
 type DayMoney = { date: string; ventes: number; pris: number; net: number; last: string | null; readAt: string | null;
   lines: Array<{ key: string; at: number; time: string | null; kind: 'vente' | 'prise' | 'correction'; label: string; amount: number }> };
-const SRC_NAME: Record<string, string> = { fik: 'FIK', snus: 'Snus', appartement: 'Appart', 'vente-voiture': 'Voiture', autre: 'Autre', cash: 'Cash' };
+const SRC_NAME: Record<string, string> = { fik: 'FIK', snus: 'Snus', appartement: 'Appart', 'vente-voiture': 'Voiture', service: 'Services', autre: 'Autre', cash: 'Cash' };
 const dm = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 export const snusPrice = (qty: number, tarif: string) => { const unit = tarif === 'cinq' ? 5 : tarif === 'lot' ? (qty >= 10 ? 5 : 6) : 6; return { unit, amount: qty * unit }; };
 export const addSnus = (qty: number, tarif: string, pid?: string) => apiFetch<{ message: string; overview: MonArgent }>('/api/mon-argent/add', { method: 'POST', body: JSON.stringify({ cat: 'snus', qty, tarif, ...(pid ? { pid } : {}) }) });

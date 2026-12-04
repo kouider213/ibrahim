@@ -7076,6 +7076,10 @@ async function updateCarTool(input: Record<string, unknown>): Promise<string> {
   if (input['available']     !== undefined) updates['available']     = input['available'];
   if (input['base_price']    !== undefined) updates['base_price']    = input['base_price'];
   if (input['resale_price']  !== undefined) updates['resale_price']  = input['resale_price'];
+  if (input['resale_price'] !== undefined && input['base_price'] === undefined && Number.isFinite(Number(input['resale_price']))) {   // 04/12 : voiture en % chez un partenaire
+    const bp = await import('./partners.js').then(m => m.carPctOwner(carId!, Number(input['resale_price']))).catch(() => null);
+    if (bp != null) updates['base_price'] = bp;
+  }
   if (input['description']   !== undefined) updates['description']   = input['description'];
   if (input['name']          !== undefined) updates['name']          = input['name'];
   if (input['category']      !== undefined) updates['category']      = input['category'];

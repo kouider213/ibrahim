@@ -48,6 +48,10 @@ Réponds UNIQUEMENT avec ce JSON : {"summary":"en une phrase, ce que veut le cli
 /** 02/12 : propriétaire / collaboration (pas un client qui veut louer) → jamais le 1er message automatique « dates + âge ». */
 const PARTNER_RE = /appartement|logement|villa|\bf[2-6]\b|propri[ée]taire|collaborat|partenari|confier (mon|ma|mes)|proposer (mon|ma|mes|nos|notre)|gestion locative|شقة|دار للكراء/i;
 
+/** 04/12 : vraie intention de PROPRIÉTAIRE (« mes appartements », « confier », « gestion »…) — PARTNER_RE seul attrape aussi
+ *  un client qui CHERCHE un appartement pour ses vacances. */
+const OWNER_RE = /\b(mon|ma|mes|notre|nos)\s+(appartements?|apparts?|biens?|logements?|villas?|maisons?|studios?|f[2-6])\b|propri[ée]taire|confier|gestion (locative|int[ée]grale|compl[eè]te)|g[ée]rer mes|mettre (mon|ma|mes) .{0,20}en location|شقتي|شققي|عقاري/i;
+
 /** Vocaux du client (réceptionniste vocal, 27/10) : son récupéré sur le PC cloud → texte (Whisper, langue détectée seule). */
 async function transcribeVoices(chat: string, count: number): Promise<string[]> {
   const r = await cloudEmit<R & { voices?: Array<{ meta: string; mime: string; b64: string }> }>('cloud:wa', { action: 'voice_notes', chat, n: Math.min(count, 3) }, 90_000)
@@ -205,7 +209,7 @@ export async function onWaNew(c: WaChat): Promise<void> {
       void recordWaDemande(name, newText || '📞 Appel WhatsApp manqué', a !== null && a < 35 ? 'refusé' : 'nouveau').catch(() => {});
   }
   // 04/12 : propriétaire qui veut nous confier son bien → page GESTION DE BIENS (avant : nulle part, PARTNER_RE l'écartait des DEMANDES)
-  if (fromClient.length && PARTNER_RE.test(msgs.filter(m => !m.me).map(m => m.text).join('\n')))
+  if (fromClient.length && OWNER_RE.test(msgs.filter(m => !m.me).map(m => m.text).join('\n')))
     void import('./gestion-biens.js').then(m => m.recordProspect(name, fromClient.map(x => x.text).join('\n'))).catch(() => {});
   // Jarvis 4 : journal (chances de réservation, leçons de vente, promesses) + note du client
   if (fromClient.length) void import('./foresight.js').then(async f => {

@@ -237,7 +237,12 @@ router.patch('/:id', requireMobileAuth, async (req, res) => {
     return;
   }
 
-  const updates = { ...parsed.data };
+  const updates: Record<string, unknown> = { ...parsed.data };
+  // 04/12 : voiture « en % » chez un partenaire → nouveau prix client = nouveau prix partenaire calculé seul
+  if (typeof updates['resale_price'] === 'number' && !('base_price' in updates)) {
+    const bp = await import('../../integrations/partners.js').then(m => m.carPctOwner(id, updates['resale_price'] as number)).catch(() => null);
+    if (bp != null) updates['base_price'] = bp;
+  }
 
   try {
     const { data, error } = await supabase

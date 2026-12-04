@@ -187,7 +187,7 @@ export default function GestionScreen() {
           <div style={{ fontSize: 14, lineHeight: 1.5, whiteSpace: 'pre-wrap', marginBottom: 12 }}>« {open.text} »</div>
           <Field label="Où on en est">
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {STATUSES.map(s => <Pill key={s} on={open.status === s} onClick={async () => { const l = await patchP({ chat: open.chat, status: s }); const n = l?.find(x => x.chat === open.chat); if (n) setOpen(n); }}>{s}</Pill>)}
+              {STATUSES.map(s => <Pill key={s} on={open.status === s} onClick={async () => { const l = await patchP({ chat: open.chat, status: s }, s === 'signé' ? '✅ Signé — il est maintenant dans PARTENAIRES (commission de la grille)' : '✅ Enregistré'); const n = l?.find(x => x.chat === open.chat); if (n) setOpen(n); }}>{s}</Pill>)}
             </div>
           </Field>
           <Field label="Nombre de biens"><input style={inputStyle} inputMode="numeric" defaultValue={open.biens ?? ''} onBlur={e => { const n = Number(e.target.value); if (n && n !== open.biens) void patchP({ chat: open.chat, biens: n }); }} /></Field>
