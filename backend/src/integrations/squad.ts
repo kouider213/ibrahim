@@ -76,7 +76,7 @@ async function run(s: Squad, onDone?: (final: string, s: Squad) => Promise<void>
           `Aujourd'hui : ${new Date().toISOString().slice(0, 10)} (pense à cette année dans tes recherches web). Tu es l'agent « ${a.name} » d'une escouade. Objectif global de Kouider : « ${s.goal} ».${await situation()}\nTA mission : ${a.task}\n`
           + 'Travaille avec tes outils (vraies données), puis rends un résultat concret et court (8 à 15 lignes) : faits trouvés avec leur source, chiffres, recommandations.\n'
           + 'VÉRITÉ (04/12) : chaque chiffre venu du web = sa source entre parenthèses (site + date), sinon ne le donne pas. Une prévision n\'est pas un fait (« selon X, prévision »). '
-          + 'Chiffres FIK = seulement ce que tes outils renvoient. Jamais de « taux d\'occupation » ni de « parc à l\'arrêt » : les propriétaires louent aussi de leur côté.',
+          + 'Chiffres FIK = seulement ce que tes outils renvoient. Pour chaque prospect / lieu cité, écris sa VILLE telle que l\'outil la donne. Jamais de « taux d\'occupation » ni de « parc à l\'arrêt » : les propriétaires louent aussi de leur côté.',
           { sessionId: `squad_${s.id}_${i}`, maxRounds: 7, maxTokens: 1500, quality: true,
             onStep: st => { a.steps.push({ at: new Date().toISOString(), text: stepText(st.tool, st.input) }); a.steps = a.steps.slice(-12); persist(); } });
         a.result = out.text; a.status = 'done'; a.steps.push({ at: new Date().toISOString(), text: '✅ terminé' });
