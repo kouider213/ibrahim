@@ -96,6 +96,7 @@ import jarvisRoutes from './api/routes/jarvis.js';
 import coachRoutes from './api/routes/coach.js';
 import liberteRoutes from './api/routes/liberte.js';
 import monArgentRoutes from './api/routes/mon-argent.js';
+import biensRoutes from './api/routes/biens.js';
 import planningRoutes from './api/routes/planning.js';
 import inboxRoutes from './api/routes/inbox.js';
 import tachesRoutes from './api/routes/taches.js';
@@ -437,7 +438,8 @@ app.get('/atelier/:slug', async (req, res) => {
 });   // page JARVIS : souffleur, réunion, entraînement, état des lieux vidéo
 app.use('/api/coach',      apiLimiter, coachRoutes);
 app.use('/api/liberte',    apiLimiter, liberteRoutes);
-app.use('/api/mon-argent', apiLimiter, monArgentRoutes);   // page MON ARGENT (Kouider, privé)
+app.use('/api/mon-argent', apiLimiter, monArgentRoutes);
+app.use('/api/biens', apiLimiter, biensRoutes);   // page MES BIENS (Kouider, privé)   // page MON ARGENT (Kouider, privé)
 app.use('/api/planning', apiLimiter, planningRoutes);   // page PLANNING haute saison (Kouider)
 app.use('/api/inbox',      apiLimiter, inboxRoutes);         // 27/11 boîte de réception (page Aujourd'hui)
 app.use('/api/taches',     apiLimiter, tachesRoutes);        // 27/11 mes tâches (page Aujourd'hui)

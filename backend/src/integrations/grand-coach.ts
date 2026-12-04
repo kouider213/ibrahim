@@ -110,11 +110,11 @@ export async function voitures(): Promise<string> {
     return { name: c.name, d, net: p - cost, cost, occ: Math.round(d / 90 * 100) };
   }).sort((x, y) => y.net - x.net);
   if (!rows.length) return 'Aucune voiture.';
-  const verdict = (r: typeof rows[number]) => r.occ >= 60 ? '🟢 monte le prix de 5-10 %' : r.occ >= 25 ? '🟡 garde, pousse-la en pub' : r.d === 0 ? '🔴 dort : offre flash + statut WhatsApp' : '🟠 trop peu louée : baisse ou pub ciblée';
+  const verdict = (r: typeof rows[number]) => r.occ >= 60 ? '🟢 monte le prix de 5-10 %' : r.occ >= 25 ? '🟡 garde, pousse-la en pub' : r.d === 0 ? '⚪ pas louée par toi' : '🟠 trop peu louée : baisse ou pub ciblée';
   const sleeping = rows.filter(r => r.d === 0).map(r => r.name);
-  return ['🚗 Rentabilité par voiture (90 jours, bénéfice − dépenses notées)', ...rows.filter(r => r.d > 0).map(r => `• ${r.name} : ${r.d} j loués (${r.occ} %), net ${eur(r.net)}${r.cost ? ` (dont ${eur(r.cost)} de frais)` : ''} → ${verdict(r)}`),
-    ...(sleeping.length ? [`🔴 ${sleeping.length} voiture(s) pas louées en 90 j : ${sleeping.join(', ')} → offre flash + statut WhatsApp, ou retire-les de la vitrine.`] : []),
-    'Rappel Buffett : chaque voiture doit se payer seule. Une voiture qui dort 90 jours chez un propriétaire, demande-toi si elle a sa place dans ta flotte.'].join('\n');
+  return ['🚗 Rentabilité par voiture (90 jours, bénéfice − dépenses notées)', ...rows.filter(r => r.d > 0).map(r => `• ${r.name} : ${r.d} j loués par toi (${r.occ} %), net ${eur(r.net)}${r.cost ? ` (dont ${eur(r.cost)} de frais)` : ''} → ${verdict(r)}`),
+    ...(sleeping.length ? [`⚪ ${sleeping.length} voiture(s) pas louées PAR TOI en 90 j : ${sleeping.join(', ')} (le propriétaire les loue aussi de son côté → pas forcément libres ; pousse-les en pub seulement si tu veux).`] : []),
+    'Les % = tes locations seulement : le propriétaire loue aussi ses voitures sans te prévenir.'].join('\n');
 }
 
 // B4 — Les 3 actions qui rapportent

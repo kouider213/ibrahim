@@ -1,3 +1,10 @@
+## 2026-12-04 — Page MES BIENS + alertes documents + vraie part associé (app v373)
+- App : page MES BIENS (Plus › Pilotage, Kouider seul) — filtre partenaire / à moi / associé, total « pour toi », marge partenaires, dépenses, documents à renouveler, fiche par bien (dépense, document, propriétaire, info), ajout d'un bien hors parc. Routes GET /api/biens, POST /api/biens/action (même logique que l'outil mes_biens).
+- Pas de doublon : dépense d'une voiture du parc → caisse (cash_entries, record_expense, DA converti au taux) ; assurance / contrôle technique / vignette avec date → suivi des papiers existant (appel 7 j avant).
+- Job biens-docs 9h05 : autres documents à J-30 / J-7 / J-1 / expirés → message Telegram (une fois par palier).
+- MON ARGENT : voiture en association → seulement sa part du bénéfice FIK.
+- Alerte « véhicules inactifs » et rentabilité du Grand Coach : « sans location FIK / pas louée par toi » (le propriétaire loue aussi), plus de « dort / retire-la de la vitrine ».
+
 ## 2026-12-04 — MES BIENS + Escouade avec sa vraie situation + dossier PDF de secours
 - Bug : l'Escouade finissait, mais le dossier échouait (Google Docs 403, compte Google pro plein) → « ❌ Création du dossier échouée ». Secours : le même dossier en PDF (pdfkit, renderLocalPdf) envoyé sur Telegram.
 - Bug : le dossier disait « parc à l'arrêt, 0 % d'occupation, 16/16 libres » et « offensive à Bruxelles ». Rédacteur, Escouade et get_fleet_status savent maintenant que les propriétaires partenaires (Houari, futurs partenaires) louent aussi de leur côté → « sans location FIK » ≠ libre ; démarchage FR + DZ seulement ; Houari = propriétaire partenaire, pas associé.

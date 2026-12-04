@@ -345,9 +345,10 @@ export async function jobIdleVehicleAlert(_job: Job): Promise<void> {
   await kv.set('job:idle-vehicle:last', JSON.stringify({ sig, d: today }), 'EX', 86400 * 30);
   const list = idleCars.map(c => `  • ${c.name}`).join('\n');
   emitProactive(
-    `${idleCars.length} véhicule(s) sans réservation depuis 7 jours.`,
-    'alert',
-    `⚠️ ${idleCars.length} véhicule(s) inactifs (7j):\n\n${list}\n\n💡 Fais un TikTok ou propose une promo.`,
+    `${idleCars.length} véhicule(s) sans location FIK depuis 7 jours.`,
+    'info',
+    // 04/12 Kouider : le propriétaire loue aussi de son côté → « sans location FIK » ≠ inactive
+    `🚗 ${idleCars.length} véhicule(s) sans location FIK depuis 7 j :\n\n${list}\n\nLe propriétaire les a peut-être louées de son côté. Si tu veux en pousser une : TikTok ou statut WhatsApp.`,
   );
   console.log(`[job:idle-vehicle] ${idleCars.length} idle`);
 }

@@ -80,10 +80,36 @@ export async function assetBilan(a: Asset, s: Store, from: string, to: string) {
       margin += o.kind === 'partenaire' ? Number(b.profit_kouider ?? 0) : Number(b.final_price ?? 0);
     }
   }
-  const costs = s.costs.filter(c => c.asset === a.key && c.date >= from && c.date <= to).reduce((t, c) => t + c.eur, 0);
+  const costs = s.costs.filter(c => c.asset === a.key && c.date >= from && c.date <= to).reduce((t, c) => t + c.eur, 0)
+    + (a.carId && o.kind !== 'partenaire' ? (await carCosts(a.carId, from, to)).reduce((t, c) => t + c.eur, 0) : 0);
   const net = o.kind === 'partenaire' ? margin : margin - costs;
   const share = o.kind === 'associe' ? (o.part ?? 50) / 100 : 1;
   return { owner: o, rentals: n, days, revenue: r2(revenue), margin: r2(margin), costs: r2(costs), net: r2(net), mine: r2(net * share), partnerShare: r2(net * (1 - share)) };
+}
+
+// Les dépenses d'une voiture du parc vont dans la CAISSE (cash_entries + car_id, outil record_expense, même caisse que
+// l'app et le site) — pas de doublon ici. Les biens hors parc (immo, « autre ») gardent leurs dépenses dans biens:v1.
+interface CarCost { id: string; date: string; eur: number; label: string; cat: string; source: 'caisse' }
+async function daRate(): Promise<number> {
+  try { return (await (await import('./real-profit.js')).profitCfg()).rate || 275; } catch { return 275; }
+}
+async function carCosts(carId: string, from = '2000-01-01', to = '2100-01-01'): Promise<CarCost[]> {
+  const { data, error } = await supabase.from('cash_entries').select('id, category, label, amount, currency, entry_date').eq('kind', 'expense').eq('car_id', carId).gte('entry_date', from).lte('entry_date', to);
+  if (error) return [];
+  const rate = await daRate();
+  return ((data ?? []) as Array<{ id: string; category?: string; label?: string; amount: number; currency?: string; entry_date: string }>).map(e => ({
+    id: e.id, date: e.entry_date, eur: r2(String(e.currency ?? 'DZD').toUpperCase() === 'EUR' ? Number(e.amount) : Number(e.amount) / rate),
+    label: e.label || e.category || 'dépense', cat: e.category || 'autre', source: 'caisse' as const }));
+}
+const PAPER_COLS: Array<{ col: 'insurance_expiry' | 'technical_expiry' | 'vignette_expiry'; name: string; re: RegExp }> = [
+  { col: 'insurance_expiry', name: 'Assurance', re: /assurance/i },
+  { col: 'technical_expiry', name: 'Contrôle technique', re: /contr[oô]le|technique|\bct\b/i },
+  { col: 'vignette_expiry', name: 'Vignette', re: /vignette/i },
+];
+async function carPapers(carId: string): Promise<Doc[]> {
+  const { data } = await supabase.from('cars').select('insurance_expiry, technical_expiry, vignette_expiry').eq('id', carId).maybeSingle();
+  const row = (data ?? {}) as Record<string, string | null>;
+  return PAPER_COLS.filter(p => row[p.col]).map(p => ({ id: `papier:${p.col}`, asset: `car:${carId}`, name: p.name, expiry: row[p.col]!, added: '', note: 'suivi des papiers (appel 7 j avant)' }));
 }
 
 // ── Contexte pour le cerveau, l'Escouade et les dossiers ─────────────────────────────────────────────────
@@ -140,6 +166,7 @@ export const mesBiensTool = {
     + "'depense' + asset + eur + label [+ cat assurance|entretien|reparation|papiers|impots|charges|achat|autre, date] : « 120 € d'assurance pour la Clio » ; 'depense_effacer' + id. "
     + "'document' + asset + name [+ expiry AAAA-MM-JJ, note, url] : carte grise, assurance, contrôle technique, acte, contrat… ; 'document_effacer' + id. "
     + "'info' + asset + text : note libre (kilométrage, numéro de contrat, adresse…). "
+    + "PHOTO d'un ticket / d'une facture pour un bien → lis le montant et appelle 'depense'. Pour une voiture du parc, la dépense va dans la caisse (même que record_expense) et l'assurance / le contrôle technique / la vignette avec date vont dans le suivi des papiers (appel 7 j avant). "
     + "'bilan' [+ asset, year] : revenus FIK, dépenses, bénéfice net et SA part (associé). Les voitures des partenaires : il ne garde que la marge et ne note pas leurs dépenses.",
   input_schema: {
     type: 'object' as const,
@@ -149,7 +176,7 @@ export const mesBiensTool = {
       owner:   { type: 'string', enum: ['partenaire', 'moi', 'associe'] },
       partner: { type: 'string' }, associe: { type: 'string' }, part: { type: 'number', description: 'Part de Kouider en % (associé)' },
       name:    { type: 'string' }, type: { type: 'string', enum: ['voiture', 'immo', 'autre'] },
-      eur:     { type: 'number' }, label: { type: 'string' }, cat: { type: 'string' }, date: { type: 'string' },
+      eur:     { type: 'number', description: 'Montant (en € par défaut ; currency=DZD pour des dinars, voitures seulement)' }, currency: { type: 'string', enum: ['EUR', 'DZD'] }, label: { type: 'string' }, cat: { type: 'string' }, date: { type: 'string' },
       expiry:  { type: 'string' }, note: { type: 'string' }, url: { type: 'string' }, text: { type: 'string' }, info: { type: 'string' },
       id:      { type: 'string' }, year: { type: 'number' },
     },
@@ -199,8 +226,13 @@ export async function mesBiens(input: Record<string, unknown>): Promise<string> 
     return `✅ ${A.name} : ${ownerText(s.owners[A.key]!)}.${kind !== 'partenaire' ? ' Note ses dépenses (assurance, entretien…) : elles seront retirées de ton bénéfice.' : ''}`;
   }
   if (a === 'depense') {
-    const eur = Number(input['eur']);
-    if (!(eur > 0)) return '❌ eur (montant en €) requis.';
+    const eur = Number(input['eur'] ?? input['amount']);
+    if (!(eur > 0)) return '❌ eur (montant) requis.';
+    if (A.carId) {
+      const cats: Record<string, string> = { papiers: 'autre', impots: 'autre', charges: 'autre', achat: 'autre', controle: 'controle_technique' };
+      const { recordExpense } = await import('./expenses.js');
+      return recordExpense({ amount: eur, currency: str('currency') || 'EUR', category: cats[str('cat')] ?? (str('cat') || 'autre'), car_name: A.name, label: str('label'), date: str('date') });
+    }
     const c: Cost = { id: id(), asset: A.key, date: /^\d{4}-\d{2}-\d{2}$/.test(str('date')) ? str('date') : today, eur: r2(eur), label: (str('label') || str('cat') || 'dépense').slice(0, 120), cat: str('cat') || 'autre' };
     s.costs.push(c); await save(s);
     const o = await ownerOf(A, s);
@@ -214,6 +246,11 @@ export async function mesBiens(input: Record<string, unknown>): Promise<string> 
   if (a === 'document') {
     const name = str('name');
     if (!name || name === A.name) return '❌ name = le document (carte grise, assurance, contrôle technique, acte…).';
+    const paper = A.carId ? PAPER_COLS.find(p => p.re.test(name)) : undefined;
+    if (paper && /^\d{4}-\d{2}-\d{2}$/.test(str('expiry'))) {
+      const { setCarPapers } = await import('./car-papers.js');
+      return setCarPapers({ car_name: A.name, [paper.col]: str('expiry') });
+    }
     const d: Doc = { id: id(), asset: A.key, name: name.slice(0, 80), ...(/^\d{4}-\d{2}-\d{2}$/.test(str('expiry')) ? { expiry: str('expiry') } : {}), ...(str('note') ? { note: str('note').slice(0, 300) } : {}), ...(str('url') ? { url: str('url') } : {}), added: today };
     s.docs.push(d); await save(s);
     return `✅ Document noté pour ${A.name} : ${d.name}${d.expiry ? `, expire le ${d.expiry} (je te préviens avant)` : ''} [id ${d.id}].`;
@@ -239,8 +276,8 @@ export async function mesBiens(input: Record<string, unknown>): Promise<string> 
   }
   // fiche / bilan d'un bien
   const b = await assetBilan(A, s, from, to);
-  const costs = s.costs.filter(c => c.asset === A.key).slice(-10);
-  const docs = s.docs.filter(d => d.asset === A.key);
+  const costs = [...s.costs.filter(c => c.asset === A.key), ...(A.carId ? await carCosts(A.carId) : [])].sort((x, y) => x.date.localeCompare(y.date)).slice(-10);
+  const docs = [...(A.carId ? await carPapers(A.carId) : []), ...s.docs.filter(d => d.asset === A.key)];
   return [
     `🔑 ${A.name} — ${ownerText(b.owner)}`,
     `${year} : ${b.rentals} location(s) FIK, ${b.days} j, encaissé ${b.revenue} € → ${b.owner.kind === 'partenaire' ? `ta marge ${b.margin} €` : `bénéfice ${b.net} € après ${b.costs} € de dépenses`}${b.owner.kind === 'associe' ? ` → ta part ${b.mine} €, ${b.owner.associe ?? 'associé'} ${b.partnerShare} €` : ''}.`,
@@ -248,4 +285,60 @@ export async function mesBiens(input: Record<string, unknown>): Promise<string> 
     docs.length ? `Documents : ${docs.map(d => `${d.name}${d.expiry ? ` (exp. ${d.expiry})` : ''} [${d.id}]`).join(' ; ')}` : 'Documents : aucun noté.',
     s.infos[A.key] ? `Infos :\n${s.infos[A.key]}` : '',
   ].filter(Boolean).join('\n');
+}
+
+// ── Page MES BIENS de l'app (04/12) ──────────────────────────────────────────────────────────────────────
+export async function biensOverview(year?: number) {
+  const s = await load();
+  const list = await allAssets(s);
+  const y = year || Number(localNow().date.slice(0, 4));
+  const from = `${y}-01-01`, to = `${y}-12-31`, today = localNow().date;
+  const assets = await Promise.all(list.map(async a => {
+    const b = await assetBilan(a, s, from, to);
+    const costs = [...s.costs.filter(c => c.asset === a.key).map(c => ({ ...c, source: 'bien' as const })), ...(a.carId ? await carCosts(a.carId) : [])].sort((x, z) => z.date.localeCompare(x.date)).slice(0, 30);
+    const docs = [...(a.carId ? await carPapers(a.carId) : []), ...s.docs.filter(d => d.asset === a.key)]
+      .map(d => ({ ...d, daysLeft: d.expiry ? Math.round((Date.parse(d.expiry) - Date.parse(today)) / 86_400_000) : null }));
+    return { key: a.key, name: a.name, type: a.type, owner: b.owner, ownerText: ownerText(b.owner), bilan: b, costs, docs, info: s.infos[a.key] ?? s.extra[a.key]?.info ?? '' };
+  }));
+  const mine = assets.filter(a => a.owner.kind !== 'partenaire');
+  const alerts = assets.flatMap(a => a.docs.filter(d => d.daysLeft != null && d.daysLeft <= 30).map(d => ({ asset: a.name, name: d.name, expiry: d.expiry!, daysLeft: d.daysLeft! }))).sort((p, q) => p.daysLeft - q.daysLeft);
+  return {
+    year: y, assets, alerts,
+    totals: {
+      mine: r2(assets.reduce((t, a) => t + a.bilan.mine, 0)),
+      costs: r2(mine.reduce((t, a) => t + a.bilan.costs, 0)),
+      partnerMargin: r2(assets.filter(a => a.owner.kind === 'partenaire').reduce((t, a) => t + a.bilan.margin, 0)),
+      own: mine.length, partners: assets.length - mine.length,
+    },
+  };
+}
+
+/** Part de Kouider par voiture (associé → part %, sinon 1) : MON ARGENT compte sa VRAIE part. */
+export async function carShares(): Promise<Map<string, number>> {
+  const s = await load();
+  const m = new Map<string, number>();
+  for (const [k, o] of Object.entries(s.owners)) if (k.startsWith('car:') && o.kind === 'associe') m.set(k.slice(4), (o.part ?? 50) / 100);
+  return m;
+}
+
+/** Tous les matins : documents des biens (hors papiers voiture, déjà suivis avec appel) à J-30, J-7, J-1 et expirés → message. */
+export async function jobBiensDocs(): Promise<string> {
+  const s = await load();
+  const today = localNow().date;
+  const names = new Map((await allAssets(s)).map(a => [a.key, a.name]));
+  const sent = JSON.parse((await kvGet('biens:docs:sent')) ?? '{}') as Record<string, string>;
+  const out: string[] = [];
+  for (const d of s.docs) {
+    if (!d.expiry) continue;
+    const left = Math.round((Date.parse(d.expiry) - Date.parse(today)) / 86_400_000);
+    const step = left < 0 ? 'exp' : left <= 1 ? 'j1' : left <= 7 ? 'j7' : left <= 30 ? 'j30' : '';
+    if (!step || sent[d.id] === step) continue;
+    sent[d.id] = step;
+    out.push(`• ${names.get(d.asset) ?? 'Bien'} — ${d.name} : ${left < 0 ? `EXPIRÉ depuis ${-left} j` : left === 0 ? "expire AUJOURD'HUI" : `expire dans ${left} j (${d.expiry.slice(8, 10)}/${d.expiry.slice(5, 7)})`}`);
+  }
+  if (!out.length) return 'rien';
+  await kvSet('biens:docs:sent', JSON.stringify(sent));
+  const { queueTelegramMessage } = await import('../notifications/tg-outbox.js');
+  await queueTelegramMessage(`📄 Documents de tes biens à renouveler :\n${out.join('\n')}\n\nQuand c'est fait, dis-moi la nouvelle date d'expiration.`);
+  return `${out.length} alerte(s)`;
 }

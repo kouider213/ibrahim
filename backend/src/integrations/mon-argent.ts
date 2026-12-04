@@ -41,10 +41,12 @@ const ymLabel = (ym: string) => `${MOIS[+ym.slice(5, 7) - 1]} ${ym.slice(0, 4)}`
 
 /** Bénéfice FIK de Kouider, au jour de début de location (réservations non annulées). */
 async function fikEntries(since: string): Promise<Array<{ d: string; amount: number; label: string }>> {
-  const { data } = await supabase.from('bookings').select('client_name, start_date, status, profit, profit_kouider, cars(name)').gte('start_date', since);
+  const { data } = await supabase.from('bookings').select('client_name, start_date, status, profit, profit_kouider, car_id, cars(name)').gte('start_date', since);
+  // 04/12 : voiture en association (mes_biens) → seulement SA part du bénéfice
+  const shares = await (await import('./mes-biens.js')).carShares().catch(() => new Map<string, number>());
   return ((data ?? []) as Array<Record<string, unknown>>)
     .filter(b => !/CANCEL|REJECT|ANNUL/i.test(String(b['status'])))
-    .map(b => ({ d: String(b['start_date']).slice(0, 10), amount: Number(b['profit_kouider'] ?? b['profit'] ?? 0) || 0,
+    .map(b => ({ d: String(b['start_date']).slice(0, 10), amount: Math.round((Number(b['profit_kouider'] ?? b['profit'] ?? 0) || 0) * (shares.get(String(b['car_id'])) ?? 1) * 100) / 100,
       label: `${String(b['client_name'] ?? '')} · ${String((b['cars'] as { name?: string } | null)?.name ?? '')}` }))
     .filter(e => e.amount > 0);
 }

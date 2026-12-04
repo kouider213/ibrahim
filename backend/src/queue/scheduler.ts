@@ -652,6 +652,11 @@ const JOBS = [
     tz:    'Europe/Brussels',
   },
   {
+    name:  'biens-docs',
+    cron:  '5 9 * * *',             // 04/12 MES BIENS : documents (hors papiers voiture) à J-30 / J-7 / J-1 / expirés → message
+    tz:    'Europe/Brussels',
+  },
+  {
     name:  'forme-reminders',
     cron:  '*/15 7-22 * * *',       // app FORME : injection Wegovy, pesée, repas, eau, photo de suivi (1 fois/jour chacun)
     tz:    'Europe/Brussels',
@@ -1007,6 +1012,7 @@ const handlers: Record<string, (job: Job) => Promise<void>> = {
   'predictions':             async () => { await (await import('../integrations/predictions.js')).jobPredictions(); },
   'payments-repair':         async () => { const r = await (await import('../integrations/finance.js')).repairPayments(); if (r !== 'rien à corriger') console.log(`[payments-repair] ${r}`); },
   'connections-watch':       async () => { console.log(`[connections] ${await jobConnectionsWatch()}`); },
+  'biens-docs':              async () => { console.log(`[biens-docs] ${await (await import('../integrations/mes-biens.js')).jobBiensDocs()}`); },
   'forme-reminders':         async () => { console.log(`[forme] ${await jobFormeReminders()}`); },
   'forme-weekly':            async () => { await jobFormeWeekly(); },
   'forme-report-day':        async () => { await (await import('../integrations/forme-report.js')).jobFormeDaily(); },
