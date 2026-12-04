@@ -1,4 +1,6 @@
 ## 2026-12-04 — FORME poids du corps sans KG (app v371)
+- Bilan de séance (sport-review) : séries « à perfectionner » exclues des records / charge max, ligne « 🎯 X kg à perfectionner (pas un échec) ».
+- Programme HAUT A (kv) : « Tractions assistées (machine) » → « Tractions » 2 × 4-8 au poids du corps, prise serrée (choix de Kouider).
 - Tractions, relevés de genoux, pompes, dips, gainage, crunch… (pas « assistée », pas machine/poulie) : case KG remplacée par « PDC », pas de Disques/Échauffement ; PRÉCÉDENT = « N reps ». isBodyweight() + bwSuggest() côté serveur : objectif = 1 rep propre de plus.
 
 ## 2026-12-04 — FORME plus pro : 5 onglets, Séance allégée, (i) au lieu des phrases (app v370)
