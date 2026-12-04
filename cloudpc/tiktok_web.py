@@ -240,6 +240,7 @@ async def publish(url: str, caption: str, dry: bool = False) -> dict:
             cdp_json('/json/new?' + UPLOAD, 'PUT')
             await asyncio.sleep(2)
             async with Page('https://www.tiktok.com/tiktokstudio/upload', UPLOAD) as p:
+                await p.call('Page.bringToFront', {})   # 04/12 : onglet caché (WhatsApp devant) = clics ignorés par Chrome
                 p.activate()
                 tab = p.target
                 await asyncio.sleep(10)
@@ -471,6 +472,7 @@ async def reply(name: str, text: str, dry: bool = False) -> dict:
         return {'ok': False, 'error': 'texte vide'}
     async with LOCK:
         async with Page('https://www.tiktok.com', URL) as p:
+            await p.call('Page.bringToFront', {})   # 04/12 : onglet caché (WhatsApp devant) = clics ignorés par Chrome
             r = await _open_chat(p, name)
             if not r.get('ok'):
                 return {'ok': False, **r}

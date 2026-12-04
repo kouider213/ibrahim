@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { requireMobileAuth } from '../middleware/auth.js';
-import { listPartners, upsertPartner, deletePartner, addOffer, updateOffer, deleteOffer, linkCars, OFFER_TYPES, PARTNER_STATUS } from '../../integrations/partners.js';
+import { listPartners, upsertPartner, deletePartner, addOffer, updateOffer, deleteOffer, linkCars, OFFER_TYPES, PARTNER_STATUS, sellOffer, partnerDebts, markPartnerPaid } from '../../integrations/partners.js';
 
 // Page « PARTENAIRES » de l'app (Kouider) : Houari, Karim… et tout ce qu'ils proposent (véhicules, immobilier, services, activités).
 const router = Router();
@@ -44,6 +44,17 @@ router.patch('/:id/offers/:oid', async (req, res) => {
 // DELETE /api/partners/:id/offers/:oid?remove_linked=1
 router.delete('/:id/offers/:oid', async (req, res) => {
   try { await deleteOffer(req.params['id']!, req.params['oid']!, req.query['remove_linked'] === '1'); res.json({ ok: true }); } catch (err) { fail(res, err); }
+});
+// 04/12 : vente notée sur une offre { qty, total?, date? } → part partenaire + bénéfice de Kouider (Mon argent)
+router.post('/:id/offers/:oid/sell', async (req, res) => {
+  if (isKarim(req)) { fail(res, new Error('Réservé à Kouider'), 403); return; }
+  try { const r = await sellOffer(String(req.params['id']), String(req.params['oid']), body(req) as { qty?: unknown; total?: unknown; date?: unknown; label?: unknown }); res.json({ ...r, partners: await listPartners(), debts: await partnerDebts() }); } catch (err) { fail(res, err, 400); }
+});
+// 04/12 : ce que Kouider doit encore à chaque partenaire ; « payé » sur un partenaire (ou une vente)
+router.get('/debts', async (req, res) => { if (isKarim(req)) { res.json({ debts: [] }); return; } try { res.json({ debts: await partnerDebts() }); } catch (err) { fail(res, err); } });
+router.post('/:id/paid', async (req, res) => {
+  if (isKarim(req)) { fail(res, new Error('Réservé à Kouider'), 403); return; }
+  try { const n = await markPartnerPaid(String(req.params['id']), body(req)['sale'] ? String(body(req)['sale']) : undefined); res.json({ n, partners: await listPartners(), debts: await partnerDebts() }); } catch (err) { fail(res, err, 400); }
 });
 // POST /api/partners/:id/link-cars { car_ids: [] } — rattacher des voitures existantes du parc
 router.post('/:id/link-cars', async (req, res) => {

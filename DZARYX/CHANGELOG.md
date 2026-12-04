@@ -1,3 +1,8 @@
+## 2026-12-04 — Ma part en % partout (partenaires, immo, parc) + ventes et dettes partenaires
+- partners.ts : offre commission_pct (ou pct_from_partner = suit la commission du partenaire, recalcul quand elle change) → prix partenaire calculé seul (et base_price du PARC). 100 % = à Kouider. sellOffer (qty/total, DA→€ au square) → Mon argent (cat appartement ou nouvelle cat « service »), historique sales, partnerDebts / markPartnerPaid / partnerBilan. Outil partners : vendre, dettes, payer, bilan. Routes /sell, /debts, /paid.
+- App v375 : PARTENAIRES (Mon % / Prix fixe / À moi, bénéfice en direct, 💰 Vendre, « à lui donner » + J'ai payé, montants lisibles en sombre), IMMOBILIER (à qui est ce bien → offre chez le partenaire, Loué = vente calculée), PARC fiche voiture (à qui + mon %).
+- PC cloud : WhatsApp ne passe au premier plan que pour une vraie action (la surveillance toutes les 20 s volait l'onglet TikTok) ; TikTok publish/reply → bringToFront.
+
 ## 2026-12-04 — GESTION DE BIENS + envois WhatsApp réparés
 - Envois WhatsApp en échec : l'onglet WA était « caché » derrière TikTok → Chrome ignorait clics/touches (texte empilé, jamais envoyé). _UseHere fait Page.bringToFront.
 - integrations/gestion-biens.ts : grille propriétaires (20 %, 18 % dès 3 biens, rien si pas loué), simulateur, message FR/darija/arabe, prospects (kv gestion:prospects, remplis depuis WhatsApp via PARTNER_RE). Outil offre_gestion ; grille dans publicInfo (conditions_fik, gardien de nuit) et brouillons WA.
