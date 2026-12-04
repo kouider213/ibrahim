@@ -1,5 +1,6 @@
 ## 2026-12-04 — « Lance l'escouade pour devenir riche » ne lançait pas l'Escouade
 - Bug : le test multi-agents lisait aussi le bloc de notifications injecté (FIK, stratégie, Oran…) → réponse inventée par 3 agents sans aucun outil (« bras droit pour gérer Houari », « feu vert pour l'erreur 403 »). Maintenant : seulement ses mots (ownWords), et toute demande d'« escouade » va à l'outil.
+- Situation donnée à l'Escouade précisée (test réel 04/12) : capital = ce qu'il a déjà (pas l'objectif), salaire + épargne prévue, revenus hors salaire du mois DERNIER et moyenne 6 mois (pas le mois commencé), objectif réel de départ (somme, %, date), marge FIK 12 mois déjà calculée (l'agent avait fait 785 ÷ 6), VRAIS tarifs FIK Sites (le client paie ; plus de prix web).
 - Escouade : chaque chiffre du web avec sa source, prévision ≠ fait ; nouvelle étape VÉRIFICATEUR qui retire ce qui n'est pas dans les résultats des agents ou contredit sa situation, et liste les points à vérifier.
 
 ## 2026-12-04 — Page MES BIENS + alertes documents + vraie part associé (app v373)
