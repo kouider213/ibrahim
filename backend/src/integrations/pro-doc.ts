@@ -1,3 +1,5 @@
+import { existsSync } from 'fs';
+import { join } from 'path';
 import axios from 'axios';
 import { createAnthropic, CLAUDE_MAIN } from './anthropic-compat.js';
 import { token, notConnected, googleFileRef, sendGooglePdfToTelegram } from './google-docs.js';
@@ -19,7 +21,8 @@ export type Block =
   | { type: 'h2'; text: string }
   | { type: 'bullets'; items: string[] }
   | { type: 'numbers'; items: string[] }
-  | { type: 'chart'; chart: ChartSpec };
+  | { type: 'chart'; chart: ChartSpec }
+  | { type: 'kpis'; items: Array<{ label: string; value: string }> };
 export interface Section { title: string; blocks: Block[] }
 export interface DocSpec { title: string; subtitle?: string; summary: string[]; sections: Section[] }
 
@@ -176,6 +179,7 @@ function build(spec: DocSpec, withLogo: boolean, chartUrls: Map<ChartSpec, strin
       else if (bl.type === 'bullets') b.list(bl.items, false);
       else if (bl.type === 'numbers') b.list(bl.items, true);
       else if (bl.type === 'chart') b.chart(bl.chart, chartUrls.get(bl.chart) ?? null);
+      else if (bl.type === 'kpis') b.list(bl.items.map(k => `${k.value} — ${k.label}`), false);
     }
   });
   return b;
@@ -291,41 +295,182 @@ export async function renderProDoc(spec: DocSpec, withLogo = true, withImages = 
 
 // 04/12 (Escouade « devenir riche ») : Google refusait de créer le Doc (403, compte Google pro plein) → Kouider recevait
 // « ❌ Création du dossier échouée ». Secours : le même dossier en PDF fait ici (pdfkit), envoyé sur Telegram.
-const strip = (t: string) => t.replace(/\*\*/g, '');
+const strip = (t: string) => t.replace(/\*\*/g, '').replace(/≈\s?/g, '~');   // ≈ absent de la police de titre
+// 04/12 bis : « rends le dossier plus propre, plus pro » → mise en page soignée (couverture sombre + logo or, sommaire
+// avec pages réelles, chiffres clés en cartes, parties qui s'enchaînent sans pages à moitié vides, listes alignées).
+const ASSETS = [join(process.cwd(), 'assets'), join(process.cwd(), 'backend/assets')].find(d => existsSync(d)) ?? 'assets';
+const FONT_DIR = join(ASSETS, 'fonts'), LOGO_PNG = join(ASSETS, 'logo.png');
 export async function renderLocalPdf(spec: DocSpec): Promise<Buffer> {
   const PDFDocument = (await import('pdfkit')).default;
-  const doc = new PDFDocument({ size: 'A4', margin: 56, bufferPages: true });
+  const M = 62, TOP = 78, BOTTOM = 70;
+  const doc = new PDFDocument({ size: 'A4', margins: { top: TOP, bottom: BOTTOM, left: M, right: M }, bufferPages: true,
+    info: { Title: strip(spec.title), Author: 'FIK Conciergerie' } });
   const chunks: Buffer[] = [];
   doc.on('data', (c: Buffer) => chunks.push(c));
   const done = new Promise<void>(r => doc.on('end', () => r()));
-  const ink = '#1d1d1f', grey = '#6e6e73', W = doc.page.width - 112;
-  doc.moveDown(8).font('Helvetica-Bold').fontSize(26).fillColor(ink).text(strip(spec.title), { width: W });
-  if (spec.subtitle) doc.moveDown(0.6).font('Helvetica').fontSize(14).fillColor(grey).text(strip(spec.subtitle), { width: W });
-  doc.moveDown(1).font('Helvetica').fontSize(10).fillColor(grey).text(`FIK Conciergerie  ·  ${new Date().toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris' })}`);
+  const F = { R: 'Helvetica', B: 'Helvetica-Bold', I: 'Helvetica-Oblique', S: 'Times-Bold' };
+  try {
+    for (const [k, f] of [['R', 'NotoSans-Regular'], ['B', 'NotoSans-Bold'], ['I', 'NotoSans-Italic'], ['S', 'NotoSerif-Bold']] as const) {
+      const file = join(FONT_DIR, `${f}.ttf`);
+      if (existsSync(file)) { doc.registerFont(k, file); F[k] = k; }
+    }
+  } catch { /* polices absentes : Helvetica */ }
+  const C = { ink: '#16150f', body: '#2e2c27', muted: '#77736a', gold: '#b08a2e', goldSoft: '#f7f2e6', line: '#e7e1d4', night: '#14120d', cream: '#d9d1bf' };
+  const PW = doc.page.width, PH = doc.page.height, W = PW - 2 * M, maxY = () => PH - BOTTOM;
+  const date = new Date().toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'long', year: 'numeric' });
+  const title = strip(spec.title);
+
+  const ensure = (h: number) => { if (doc.y + h > maxY()) doc.addPage(); };
+  /** Texte avec **gras** : segments enchaînés (continued). */
+  const rich = (text: string, x: number, width: number, size: number, color: string, gap = 8) => {
+    const parts = text.split('**').map((t, i) => ({ t, b: i % 2 === 1 })).filter(p => p.t);
+    if (!parts.length) return;
+    doc.fillColor(color).fontSize(size);
+    parts.forEach((p, i) => {
+      const last = i === parts.length - 1;
+      doc.font(p.b ? F.B : F.R);
+      if (i === 0) doc.text(p.t, x, doc.y, { width, lineGap: 3.2, continued: !last, paragraphGap: last ? gap : 0 });
+      else doc.text(p.t, { continued: !last, paragraphGap: last ? gap : 0 });
+    });
+  };
+  const hOf = (text: string, width: number, size: number) => doc.font(F.R).fontSize(size).heightOfString(strip(text), { width, lineGap: 3.2 });
+
+  // ── Couverture ──
+  doc.rect(0, 0, PW, PH).fill(C.night);
+  doc.rect(0, 0, PW, 6).fill(C.gold);
+  doc.font(F.B).fontSize(8.5).fillColor(C.gold).text('FIK CONCIERGERIE', M, 46, { characterSpacing: 2.4, lineBreak: false });
+  doc.font(F.R).fontSize(8.5).fillColor(C.cream).text('DOSSIER', M, 46, { width: W, align: 'right', characterSpacing: 2.4, lineBreak: false });
+  if (existsSync(LOGO_PNG)) doc.image(LOGO_PNG, (PW - 96) / 2, 150, { fit: [96, 170], align: 'center' });
+  doc.font(F.S).fontSize(30).fillColor('#ffffff');
+  const tY = 372;
+  doc.text(title, M + 20, tY, { width: W - 40, align: 'center', lineGap: 2 });
+  let y = doc.y + 18;
+  doc.rect(PW / 2 - 22, y, 44, 2).fill(C.gold);
+  if (spec.subtitle) doc.font(F.R).fontSize(12).fillColor(C.cream).text(strip(spec.subtitle), M + 40, y + 22, { width: W - 80, align: 'center', lineGap: 3 });
+  doc.font(F.R).fontSize(9.5).fillColor(C.cream).text(`Oran  ·  ${date}`, M, PH - 92, { width: W, align: 'center', characterSpacing: 0.6, lineBreak: false });
+  doc.rect(0, PH - 6, PW, 6).fill(C.gold);
+
+  // ── En bref + sommaire ──
+  doc.addPage();
+  const label = (t: string) => { doc.font(F.B).fontSize(8.5).fillColor(C.gold).text(t.toUpperCase(), M, doc.y, { characterSpacing: 2, width: W }); doc.moveDown(0.7); };
   if (spec.summary.length) {
-    doc.addPage().font('Helvetica-Bold').fontSize(18).fillColor(ink).text('En bref').moveDown(0.5);
-    for (const line of spec.summary) doc.font('Helvetica').fontSize(11.5).fillColor(ink).text(`•  ${strip(line)}`, { width: W, paragraphGap: 6 });
+    label('En bref');
+    const pad = 16, inner = W - 2 * pad - 4;
+    const h = spec.summary.reduce((s, p) => s + hOf(p, inner, 11) + 8, 0) + 2 * pad - 8;
+    const y0 = doc.y;
+    doc.rect(M, y0, W, h).fill(C.goldSoft); doc.rect(M, y0, 3, h).fill(C.gold);
+    doc.y = y0 + pad;
+    for (const p of spec.summary) rich(p, M + pad + 4, inner, 11, C.body);
+    doc.y = y0 + h + 34;
   }
+  label('Sommaire');
+  const tocY = doc.y, starts: number[] = [];
+
+  // ── Parties ──
+  let first = true;
   for (const [i, sec] of spec.sections.entries()) {
-    doc.addPage().font('Helvetica-Bold').fontSize(18).fillColor(ink).text(`${i + 1}. ${strip(sec.title)}`, { width: W }).moveDown(0.6);
+    if (first || doc.y > PH * 0.6) doc.addPage(); else doc.y += 30;
+    first = false;
+    starts.push(doc.bufferedPageRange().start + doc.bufferedPageRange().count - 1);
+    doc.font(F.S).fontSize(12).fillColor(C.gold).text(String(i + 1).padStart(2, '0'), M, doc.y, { width: W });
+    doc.moveDown(0.15);
+    doc.font(F.S).fontSize(20).fillColor(C.ink).text(strip(sec.title), M, doc.y, { width: W, lineGap: 1 });
+    doc.rect(M, doc.y + 8, 36, 2).fill(C.gold);
+    doc.y += 24;
     for (const bl of sec.blocks) {
-      if (bl.type === 'p') doc.font('Helvetica').fontSize(11).fillColor(ink).text(strip(bl.text), { width: W, paragraphGap: 8, lineGap: 2 });
-      else if (bl.type === 'h2') doc.moveDown(0.3).font('Helvetica-Bold').fontSize(13).fillColor(ink).text(strip(bl.text), { width: W }).moveDown(0.3);
-      else if (bl.type === 'bullets' || bl.type === 'numbers') bl.items.forEach((it, k) => doc.font('Helvetica').fontSize(11).fillColor(ink).text(`${bl.type === 'numbers' ? `${k + 1}.` : '•'}  ${strip(it)}`, { width: W, indent: 8, paragraphGap: 4 }));
-      else if (bl.type === 'chart') {
-        try {
-          const url = await chartPngUrl(bl.chart);
-          if (url) { const { data } = await axios.get(url, { responseType: 'arraybuffer', timeout: 20_000 }); if (doc.y > doc.page.height - 330) doc.addPage(); doc.image(Buffer.from(data as ArrayBuffer), { fit: [W, 260], align: 'center' }); doc.moveDown(1); }
-        } catch { /* graphique injoignable : on continue sans */ }
+      if (bl.type === 'p') { ensure(Math.min(60, hOf(bl.text, W, 10.5))); rich(bl.text, M, W, 10.5, C.body, 9); }
+      else if (bl.type === 'h2') {
+        ensure(70); doc.y += 6;
+        doc.font(F.B).fontSize(12).fillColor(C.ink).text(strip(bl.text), M, doc.y, { width: W }); doc.y += 6;
+      } else if (bl.type === 'bullets' || bl.type === 'numbers') {
+        bl.items.forEach((it, k) => {
+          const ind = bl.type === 'numbers' ? 26 : 16, h = hOf(it, W - ind, 10.5);
+          ensure(Math.min(h, 40));
+          const y0 = doc.y;
+          if (bl.type === 'numbers') {
+            doc.circle(M + 8, y0 + 7.5, 8).fill(C.gold);
+            doc.font(F.B).fontSize(8).fillColor('#ffffff').text(String(k + 1), M, y0 + 3.2, { width: 16, align: 'center', lineBreak: false });
+          } else doc.rect(M + 2, y0 + 6, 4.5, 4.5).fill(C.gold);
+          doc.y = y0;
+          rich(it, M + ind, W - ind, 10.5, C.body, 6);
+        });
+        doc.y += 6;
+      } else if (bl.type === 'kpis') {
+        const n = bl.items.length, gap = 10, cw = (W - gap * (n - 1)) / n;
+        const lh = Math.max(...bl.items.map(k => doc.font(F.R).fontSize(9).heightOfString(strip(k.label), { width: cw - 24 })));
+        const ch = 58 + lh;
+        ensure(ch + 10); doc.y += 4;
+        const y0 = doc.y;
+        bl.items.forEach((k, j) => {
+          const x = M + j * (cw + gap);
+          doc.rect(x, y0, cw, ch).fill(C.goldSoft); doc.rect(x, y0, cw, 2.5).fill(C.gold);
+          doc.font(F.B).fontSize(n > 3 ? 16 : 18).fillColor(C.ink).text(strip(k.value), x + 12, y0 + 16, { width: cw - 24, lineBreak: false, ellipsis: true });
+          doc.font(F.R).fontSize(9).fillColor(C.muted).text(strip(k.label), x + 12, y0 + 46, { width: cw - 24 });
+        });
+        doc.x = M; doc.y = y0 + ch + 18;
+      } else if (bl.type === 'chart') {
+        // Dessiné ici, en vectoriel (avant : image Cloudinary, absente sans clé → graphiques perdus).
+        const c = bl.chart, data = c.data.slice(0, 10), unit = c.unit ? ` ${c.unit}` : '';
+        const fmt = (v: number) => `${Math.round(v * 10) / 10}`.replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + unit;
+        const isLine = c.type === 'line' && data.length >= 2;
+        const h = isLine ? 190 : 40 + data.length * 26;
+        ensure(h + 30); doc.y += 4;
+        const y0 = doc.y;
+        doc.rect(M, y0, W, h + 14).fill('#fbf9f4');
+        doc.font(F.B).fontSize(10).fillColor(C.ink).text(strip(c.title), M + 16, y0 + 14, { width: W - 32, lineBreak: false, ellipsis: true });
+        const total = data.reduce((t, d) => t + d.value, 0) || 1;
+        if (!isLine) {
+          const lw = 130, bx = M + 16 + lw, bw = W - 32 - lw - 70, max = Math.max(...data.map(d => d.value), 1);
+          data.forEach((d, j) => {
+            const ry = y0 + 42 + j * 26;
+            doc.font(F.R).fontSize(9).fillColor(C.body).text(strip(d.label), M + 16, ry + 3, { width: lw - 10, lineBreak: false, ellipsis: true });
+            doc.rect(bx, ry + 1, bw, 14).fill('#efe9dc');
+            doc.rect(bx, ry + 1, Math.max(2, bw * (c.type === 'pie' ? d.value / total : d.value / max)), 14).fill(d.value === max && c.type !== 'pie' ? C.gold : '#d4b874');
+            const val = c.type === 'pie' ? `${Math.round(d.value / total * 100)} %` : fmt(d.value);
+            doc.font(F.B).fontSize(9).fillColor(C.ink).text(val, bx + bw + 8, ry + 3, { width: 62, lineBreak: false });
+          });
+        } else {
+          const px = M + 40, pw = W - 70, py = y0 + 46, ph = h - 70;
+          const vals = data.map(d => d.value), lo = Math.min(0, ...vals), hi = Math.max(...vals, 1);
+          const X = (j: number) => px + (pw * j) / (data.length - 1), Y = (v: number) => py + ph - ((v - lo) / (hi - lo || 1)) * ph;
+          doc.moveTo(px, py + ph).lineTo(px + pw, py + ph).lineWidth(0.6).strokeColor(C.line).stroke();
+          data.forEach((d, j) => { if (j) doc.moveTo(X(j - 1), Y(data[j - 1]!.value)).lineTo(X(j), Y(d.value)).lineWidth(2).strokeColor(C.gold).stroke(); });
+          data.forEach((d, j) => {
+            doc.circle(X(j), Y(d.value), 3).fill(C.gold);
+            if (data.length <= 8 || j % 2 === 0 || j === data.length - 1) {
+              doc.font(F.B).fontSize(7.5).fillColor(C.ink).text(fmt(d.value), X(j) - 30, Y(d.value) - 13, { width: 60, align: 'center', lineBreak: false });
+              doc.font(F.R).fontSize(7.5).fillColor(C.muted).text(strip(d.label), X(j) - 30, py + ph + 6, { width: 60, align: 'center', lineBreak: false, ellipsis: true });
+            }
+          });
+        }
+        doc.x = M; doc.y = y0 + h + 30;
       }
     }
   }
-  const range = doc.bufferedPageRange();
-  for (let i = 1; i < range.count; i++) {
+
+  // ── Sommaire (pages réelles) ──
+  const total = doc.bufferedPageRange().count;
+  doc.switchToPage(1);
+  spec.sections.forEach((sec, i) => {
+    const ry = tocY + i * 30;
+    doc.font(F.S).fontSize(11).fillColor(C.gold).text(String(i + 1).padStart(2, '0'), M, ry, { lineBreak: false });
+    doc.font(F.R).fontSize(11).fillColor(C.ink).text(strip(sec.title), M + 32, ry, { width: W - 80, lineBreak: false, ellipsis: true });
+    doc.font(F.R).fontSize(10.5).fillColor(C.muted).text(String((starts[i] ?? 0) + 1), M, ry, { width: W, align: 'right', lineBreak: false });
+    doc.moveTo(M, ry + 20).lineTo(M + W, ry + 20).lineWidth(0.5).strokeColor(C.line).stroke();
+  });
+
+  // ── En-têtes et pieds de page ──
+  for (let i = 1; i < total; i++) {
     doc.switchToPage(i);
-    const bottom = doc.page.margins.bottom; doc.page.margins.bottom = 0;   // sinon pdfkit ajoute une page blanche
-    doc.font('Helvetica').fontSize(8.5).fillColor(grey).text(`FIK Conciergerie  ·  ${strip(spec.title).slice(0, 70)}  ·  ${i + 1}/${range.count}`, 56, doc.page.height - 40, { width: W, align: 'center', lineBreak: false });
-    doc.page.margins.bottom = bottom;
+    const mb = doc.page.margins.bottom, mt = doc.page.margins.top;
+    doc.page.margins.bottom = 0; doc.page.margins.top = 0;   // sinon pdfkit ajoute une page blanche
+    doc.font(F.B).fontSize(7.5).fillColor(C.gold).text('FIK CONCIERGERIE', M, 36, { characterSpacing: 1.8, lineBreak: false });
+    doc.font(F.R).fontSize(8).fillColor(C.muted).text(title.slice(0, 80), M, 36, { width: W, align: 'right', lineBreak: false });
+    doc.moveTo(M, 52).lineTo(M + W, 52).lineWidth(0.5).strokeColor(C.line).stroke();
+    doc.moveTo(M, PH - 50).lineTo(M + W, PH - 50).lineWidth(0.5).strokeColor(C.line).stroke();
+    doc.font(F.R).fontSize(8).fillColor(C.muted).text(date, M, PH - 40, { lineBreak: false });
+    doc.font(F.B).fontSize(8).fillColor(C.ink).text(`${i + 1} / ${total}`, M, PH - 40, { width: W, align: 'right', lineBreak: false });
+    doc.page.margins.bottom = mb; doc.page.margins.top = mt;
   }
   doc.end();
   await done;
@@ -347,8 +492,8 @@ Règles absolues :
 - Chaque partie est vraiment rédigée : un paragraphe d'introduction, puis des développements (paragraphes, sous-titres h2, listes). Pas de style télégraphique.
 - GRAPHIQUES : dès que les faits contiennent des chiffres comparables (revenus, répartition, évolution, projection, comparaison), ajoute un bloc chart là où il éclaire le propos (2 à 5 dans un dossier chiffré, aucun sinon). chart.type = "bar" (comparer), "pie" (répartition d'un total), "line" (évolution dans le temps). Valeurs = uniquement les chiffres fournis ; si ce sont des hypothèses, écris-le dans le titre du graphique. Le texte autour commente le graphique.
 Réponds UNIQUEMENT avec un objet JSON valide, sans texte autour, de la forme :
-{"title": "...", "subtitle": "...", "summary": ["paragraphe", "..."], "sections": [{"title": "...", "blocks": [{"type":"p","text":"..."},{"type":"h2","text":"..."},{"type":"bullets","items":["..."]},{"type":"numbers","items":["..."]},{"type":"chart","chart":{"type":"bar","title":"...","unit":"€","data":[{"label":"...","value":123}]}}]}]}
-summary = 2 ou 3 paragraphes qui présentent le dossier et annoncent ce que contient chaque partie. sections = 3 à 8 parties, titres courts (sans numéro).`;
+{"title": "...", "subtitle": "...", "summary": ["paragraphe", "..."], "sections": [{"title": "...", "blocks": [{"type":"p","text":"..."},{"type":"h2","text":"..."},{"type":"bullets","items":["..."]},{"type":"numbers","items":["..."]},{"type":"kpis","items":[{"label":"...","value":"..."}]},{"type":"chart","chart":{"type":"bar","title":"...","unit":"€","data":[{"label":"...","value":123}]}}]}]}
+CHIFFRES CLÉS : dans la 1re partie (et au plus une autre), un bloc kpis de 3 ou 4 chiffres qui comptent (value courte comme « 785 € » ou « 9 % », label de 2 à 6 mots), valeurs copiées des faits uniquement.\nsummary = 2 ou 3 paragraphes qui présentent le dossier et annoncent ce que contient chaque partie. sections = 3 à 8 parties, titres courts (sans numéro).`;
 
 // Schéma imposé à l'API (sortie structurée) : la réponse est TOUJOURS un JSON valide de cette forme
 const STR = { type: 'string' } as const;
@@ -366,6 +511,7 @@ const DOSSIER_SCHEMA = {
       blocks: { type: 'array', items: { anyOf: [
         block('p', { text: STR }), block('h2', { text: STR }),
         block('bullets', { items: strs }), block('numbers', { items: strs }),
+        block('kpis', { items: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['label', 'value'], properties: { label: STR, value: STR } } } }),
         block('chart', { chart: { type: 'object', additionalProperties: false, required: ['type', 'title', 'unit', 'data'], properties: {
           type: { type: 'string', enum: ['bar', 'pie', 'line'] }, title: STR, unit: STR,
           data: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['label', 'value'],
@@ -425,6 +571,10 @@ function cleanSpec(raw: DocSpec, fallbackTitle: string): DocSpec {
       if ((bl.type === 'bullets' || bl.type === 'numbers') && Array.isArray(bl.items)) {
         const items = bl.items.map(str).filter(Boolean);
         return items.length ? [{ type: bl.type, items }] : [];
+      }
+      if (bl.type === 'kpis' && Array.isArray(bl.items)) {
+        const items = bl.items.map(k => ({ label: str(k?.label), value: str(k?.value) })).filter(k => k.label && k.value).slice(0, 4);
+        return items.length >= 2 ? [{ type: 'kpis', items }] : [];
       }
       if (bl.type === 'chart') {
         const chart = cleanChart(bl.chart);
