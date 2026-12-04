@@ -60,7 +60,7 @@ function nameOf(id: string, names: Record<string, string>): string {
   return names[b] ?? ALL_EXERCISES().find(e => e.id === b)?.name ?? pretty(b);
 }
 
-type PerEx = { sets: number; volume: number; topKg: number | null; topReps: number | null; e1rm: number | null; topSets: number };
+type PerEx = { sets: number; volume: number; topKg: number | null; topReps: number | null; e1rm: number | null; topSets: number; tech?: number };   // tech : 04/12 kg le plus lourd « à perfectionner »
 function perEx(s: SessionLog): Map<string, PerEx> {
   const m = new Map<string, PerEx>();
   for (const z of s.sets) {
@@ -68,6 +68,8 @@ function perEx(s: SessionLog): Map<string, PerEx> {
     const x = m.get(k) ?? { sets: 0, volume: 0, topKg: null, topReps: null, e1rm: null, topSets: 0 };
     x.sets++;
     x.volume += (z.kg ?? 0) * (z.reps ?? 0);
+    // 04/12 : série « technique à perfectionner » = ni record ni charge de référence
+    if (z.tech) { if (z.kg) x.tech = Math.max(x.tech ?? 0, z.kg); m.set(k, x); continue; }
     if (z.kg && (x.topKg == null || z.kg > x.topKg)) { x.topKg = z.kg; x.topReps = z.reps ?? null; x.topSets = 1; }
     else if (z.kg && z.kg === x.topKg) x.topSets++;   // 20/11 : séries faites à la charge max (1 à 8 kg puis 6, 6 ≠ 3 à 8 kg)
     if (z.kg && z.reps) x.e1rm = Math.max(x.e1rm ?? 0, e1rm(z.kg, z.reps));
@@ -196,6 +198,7 @@ export async function buildReview(date: string, o: { names?: Record<string, stri
     else if (e.e1rm && e.prev?.e1rm && e.e1rm > e.prev.e1rm) good.push(`${e.name} : plus fort que la dernière fois (${e.prev.topKg ?? '?'} → ${e.topKg} kg)`);
     else if (e.prev && e.e1rm && e.prev.e1rm && e.e1rm >= e.prev.e1rm && e.topKg === e.prev.topKg && (e.topSets ?? 0) > (e.prev.topSets ?? 0)) good.push(`${e.name} : ${e.topSets} séries à ${e.topKg} kg (${e.prev.topSets} la dernière fois)`)
     else if (e.e1rm && e.prev?.e1rm && e.e1rm < e.prev.e1rm * 0.93) improve.push(`${e.name} : en baisse (${e.prev.topKg} → ${e.topKg} kg) — sommeil, repas ou repos entre séries ?`);
+    if ((e as ExCompare & { tech?: number }).tech) improve.push(`🎯 ${e.name} : ${(e as ExCompare & { tech?: number }).tech} kg à perfectionner (technique, pas un échec) — séries parfaites à ${e.topKg ?? 'ton poids propre'} kg, puis on retente`);
     if (e.sets <= 2 && (e.prev?.sets ?? 3) >= 3) improve.push(`${e.name} : seulement ${e.sets} série${e.sets > 1 ? 's' : ''} (${e.prev?.sets ?? 3} la dernière fois)`);
   }
   // 20/11 (Kouider : « il me dit pas refait alors que je fais exactement tous les exercices de FORME ») : la séance d'avant
