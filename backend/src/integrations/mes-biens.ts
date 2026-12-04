@@ -148,9 +148,25 @@ export async function kouiderSituation(): Promise<string> {
     if (ev.length) parts.push(`SON AGENDA (14 j) : ${ev.map(e => `${when(e).slice(0, 16).replace('T', ' ')} ${e.summary ?? ''}`).join(' ; ')}.`);
   } catch { /* agenda injoignable */ }
   try {
+    // 04/12 : l'Escouade lisait « capital » comme l'objectif et « 110 € ce mois » (au 4 du mois) comme son revenu → plan absurde.
     const { monArgentOverview } = await import('./mon-argent.js');
     const o = await monArgentOverview();
-    parts.push(`SON ARGENT (privé, pour calibrer les propositions, ne jamais l'écrire dans un document pour des tiers) : capital ${Math.round(o.balances.total)} € ; gagné hors salaire ce mois ${Math.round(o.month.total)} € ; objectif : s'installer à Oran (${o.depart?.label ?? 'date non calculée'}). Propose des mises de départ qu'il peut payer sans toucher à sa réserve.`);
+    const fin = JSON.parse((await kvGet('perso:finances')) ?? '{}') as { salary?: number; monthlySaving?: number };
+    const avg6 = o.months6?.length ? Math.round(o.months6.reduce((t, m) => t + m.amount, 0) / o.months6.length) : null;
+    parts.push([
+      "SON ARGENT (privé : pour calibrer, ne jamais l'écrire dans un document pour des tiers) :",
+      `- CE QU'IL A DÉJÀ (capital = compte + cash + à récupérer) : ${Math.round(o.balances.total)} €. Ce n'est PAS son objectif.`,
+      fin.salary ? `- Salaire net : ${Math.round(fin.salary)} €/mois (emploi salarié à l'étranger)${fin.monthlySaving ? ` ; épargne prévue ${Math.round(fin.monthlySaving)} €/mois` : ''}.` : '- Il a un salaire fixe (emploi salarié à l\'étranger).',
+      (() => { const fik = (o.year.bySource as Array<{ id?: string; cat?: string; amount: number }>).find(x => (x.id ?? x.cat) === 'fik')?.amount ?? 0;
+        return `- FIK (sa marge, 12 derniers mois) : ${Math.round(fik)} € au total ≈ ${Math.round(fik / 12)} €/mois — chiffre déjà calculé, ne le refais pas.`; })(),
+      `- Revenus hors salaire (ventes perso + FIK) : mois dernier ${Math.round(o.month.prev)} €, moyenne 6 mois ${avg6 ?? '?'} €/mois (le mois en cours vient de commencer : ne le prends pas comme référence).`,
+      o.depart ? `- SON OBJECTIF : s'installer à Oran avec sa famille, maison PUIS voiture payées — somme totale à réunir ≈ ${Math.round(o.depart.upfront)} € ; il en a ${o.depart.pct ?? '?'} % ; date réaliste au rythme actuel : ${o.depart.label ?? 'non calculée'}.` : "- SON OBJECTIF : s'installer à Oran (maison puis voiture payées).",
+      '- Propose des mises de départ payables sans toucher à sa réserve ; montre ce que chaque idée fait gagner par mois et combien de mois elle avance son départ.',
+    ].join('\n'));
+  } catch { /* */ }
+  try {
+    const { tarifsText } = await import('./site-tarifs.js');
+    parts.push(`FIK SITES — SES VRAIS TARIFS (le CLIENT paie, jamais Kouider ; n'utilise pas de prix trouvés sur le web) :\n${(await tarifsText()).slice(0, 2200)}\nProspects : France ET Algérie (Oran : hôtels, agences, commerces) — jamais la Belgique.`);
   } catch { /* */ }
   parts.push(await biensFacts().catch(() => ''));
   return parts.filter(Boolean).join('\n');
