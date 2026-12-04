@@ -5,7 +5,7 @@ import { getRoutineConfig, localNow, localTs, hm } from './morning-routine.js';
 import { queueTelegramMessage } from '../notifications/tg-outbox.js';
 import { emitProactive } from '../notifications/mobile-push.js';
 import { callOwner, getPendingCall } from '../notifications/voice-call.js';
-import { liveSessionPlan, logSportSession, readSportLog, suggestFor, type Exercise, type CardioBlock, type SessionType } from './sport-coach.js';
+import { liveSessionPlan, logSportSession, readSportLog, suggestFor, isDumbbell, type Exercise, type CardioBlock, type SessionType } from './sport-coach.js';
 
 // COACH EN DIRECT À LA SALLE (Kouider 28/10) : « je dois être à la maison à 7h20 » → départ de la salle recalculé avec le
 // trafic à chaque passage (toutes les 5 min), rappel 10 min avant puis APPEL « pars maintenant ». Pendant la séance Dzaryx
@@ -255,7 +255,7 @@ async function logSet(l: Live, o: { exercise?: string; kg?: number; reps?: numbe
   for (let i = 0; i < n; i++) arr.push({ ...(o.kg ? { kg: o.kg } : {}), ...(o.reps ? { reps: o.reps } : {}), ...(o.rpe ? { rpe: o.rpe } : {}) });
   l.liftsAt ??= now; l.lastSetAt = now; l.nudges = 0;
   const r = await logSportSession({ date: l.date, type: l.type, sets: Array.from({ length: n }, () => ({ ex: e.id, ...(o.kg ? { kg: o.kg } : {}), ...(o.reps ? { reps: o.reps } : {}) })) });
-  const k = arr.length, { lo, hi } = range(e.reps), step = Math.abs(e.step ?? 2.5);
+  const k = arr.length, { lo, hi } = range(e.reps), step = isDumbbell(e.name, e.id) ? 2 : Math.abs(e.step ?? 2.5);   // haltères Basic-Fit : de 2 en 2
   const advice: string[] = [];
   if (isTimed(e) || !o.reps) advice.push('');
   else if (o.reps >= hi + 3) advice.push(`Trop facile : monte à ${o.kg ? `${o.kg + step} kg` : `+${step} kg`} dès la prochaine série.`);

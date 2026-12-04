@@ -58,7 +58,7 @@ export const SESSIONS: Record<SessionType, { label: string; emoji: string; focus
       ex('db_row', 'Rowing unilatéral haltère (appui banc)', 'dos', 3, '10-12', 60, 'Main et genou sur le banc, dos plat, tire vers la hanche.', ['Rowing machine unilatéral'], 2),
       ex('face_pull', 'Face pull poulie', 'epaules', 3, '15', 60, 'Tire vers le front en écartant les mains : top pour la posture.', ['Oiseau haltères assis'], 2.5),
       ex('db_curl', 'Curl biceps haltères assis', 'bras', 3, '10-12', 60, 'Coudes fixes, descends lentement.', ['Curl poulie basse'], 1),
-      ex('hammer_curl', 'Curl marteau', 'bras', 3, '12', 60, 'Prise neutre, pas d\'élan du dos.', ['Curl corde poulie'], 1),
+      ex('hammer_curl', 'Curl marteau', 'bras', 3, '12', 60, 'Prise neutre, pas d\'élan du dos.', ['Curl corde poulie'], 2),
       ex('bird_dog', 'Bird dog', 'abdos', 3, '10/côté', 45, 'À quatre pattes, bras et jambe opposés tendus, dos immobile 2 s.', ['Dead bug']),
     ],
   },
@@ -343,7 +343,15 @@ export function sportProgramText(): string {
     ...ROTATION.map((t, i) => `${i + 1}. ${SESSIONS[t].emoji} ${SESSIONS[t].label} — ${SESSIONS[t].focus}\n${SESSIONS[t].exercises.map(e => `   - ${e.name} : ${e.sets} × ${e.reps}, repos ${e.rest} s`).join('\n')}`)].join('\n');
 }
 
-export interface SetLog { ex: string; kg?: number; reps?: number }
+export interface SetLog { ex: string; kg?: number; reps?: number; tech?: boolean }   // tech : 04/12 série faite mais technique à perfectionner (ni échec, ni record)
+
+// 04/12 Kouider : « je fais avec les poids de Basic-Fit, c'est à chaque fois par 2 (12, 14, 16 kg) » → un exercice aux haltères
+// monte / descend de 2 kg et ne propose jamais un poids impair (12 → 13 kg n'existe pas).
+const DB_RX = /halt[eè]re|dumbbell|(^|_)db_|marteau|hammer|lateral_raise|[ée]l[ée]vations? lat[ée]rales|concentr|kickback|arnold|goblet/i;
+const NOT_DB_RX = /poulie|c[aâ]ble|cable|machine|barre|barbell|smith|corde|rope|lever(age)?/i;
+export const isDumbbell = (name: string, id = '') => DB_RX.test(`${name} ${id}`) && !NOT_DB_RX.test(name);
+/** Haltères Basic-Fit : poids pairs seulement (arrondi vers le bas, jamais au-dessus de ce qui est demandé). */
+export const dbKg = (k: number) => Math.max(2, Math.floor(k / 2 + 1e-9) * 2);
 export interface SessionLog { date: string; type: SessionType; at: string; durationMin?: number; rpe?: number; note?: string; sets: SetLog[]; label?: string }   // label : 17/11 vrai nom (« JAMBES », « Abdos + obliques ») quand la case du programme ne correspond pas
 interface PlanSlot { type: SessionType; eventId: string; start: string; end: string; minutes: number; title: string }
 type DayStatus = 'done' | 'missed' | 'skip';
@@ -452,15 +460,17 @@ export interface Suggestion {
 /** Dernière perf sur l'exercice ; toutes les séries au haut de la fourchette → + step kg. */
 export function suggestFor(e: Exercise, log: SessionLog[], date?: string): Suggestion {
   const s = capped(e, suggestRaw(e, log));
-  const r9 = (k: number) => Math.round(k * 0.9 * 2) / 2;
+  const db = isDumbbell(e.name, e.id);
+  const r9 = (k: number) => db ? dbKg(k * 0.9) : Math.round(k * 0.9 * 2) / 2;
   return (inDeload(date) || lowForm(date)) && s.kg ? { kg: r9(s.kg), last: s.last, ...(s.prev ? { prev: s.prev } : {}), ...(s.plan ? { plan: s.plan.map(r9) } : {}), goal: 'Semaine allégée : charges −10 %.' } : s;
 }
 function capped(e: Exercise, s: Suggestion): Suggestion {
   const c = capFor(e);
   if (!c) return s;
   const fr = (k: number) => String(k).replace('.', ',');
-  return { ...s, kg: s.kg == null ? c.kg : Math.min(s.kg, c.kg), up: false, plan: (s.plan ?? Array(e.sets).fill(c.kg)).map(k => Math.min(k, c.kg)),
-    goal: `Maximum ${fr(c.kg)} kg (ta règle : « ${c.text} »). Ne monte pas la charge : fais les reps lentement, sans élan, et quand ${e.reps} passent facilement, ajoute 2-3 reps ou ralentis la descente.` };
+  const max = isDumbbell(e.name, e.id) ? dbKg(c.kg) : c.kg;   // « maximum 5 kg » en haltères Basic-Fit (2 en 2) → 4 kg
+  return { ...s, kg: s.kg == null ? max : Math.min(s.kg, max), up: false, plan: (s.plan ?? Array(e.sets).fill(max)).map(k => Math.min(k, max)),
+    goal: `Maximum ${fr(max)} kg (ta règle : « ${c.text} »${max !== c.kg ? ` — ${fr(c.kg)} kg n'existe pas en haltères Basic-Fit` : ''}). Ne monte pas la charge : fais les reps lentement, sans élan, et quand ${e.reps} passent facilement, ajoute 2-3 reps ou ralentis la descente.` };
 }
 let exNamesMap: Record<string, string> = {};   // noms réels notés par l'appli (kouider:sport:exnames), rafraîchis par getState()
 const sameName = (a: string | undefined, b: string) => !!a && norm(a).replace(/\s+/g, ' ').trim() === norm(b).replace(/\s+/g, ' ').trim();
@@ -478,34 +488,39 @@ function suggestRaw(e: Exercise, log: SessionLog[]): Suggestion {
   for (let i = log.length - 1; i >= 0; i--) {
     // 17/11 : même exercice passé dans une autre séance du programme (« pull_curl_barre » → « cardio_curl_barre ») = mêmes charges
     // … mais pas un AUTRE exercice qui portait le même identifiant (« shoulder_press » noté « Écarté assis machine » ≠ « Développé épaules machine »)
-    const sets = log[i]!.sets.filter(s => (s.ex === e.id || slotless(s.ex) === slotless(e.id) || sameName(exNamesMap[s.ex.replace(/~.*$/, '')], e.name) || sameExercise(exLabel(s.ex), e.name)) && s.kg != null && (!exNamesMap[s.ex.replace(/~.*$/, '')] || sameMove(exNamesMap[s.ex.replace(/~.*$/, '')]!, e.name) || sameExercise(exLabel(s.ex), e.name)));
-    if (!sets.length) continue;
-    const work = sets.filter(x => (x as { t?: string }).t !== 'w');
+    const all = log[i]!.sets.filter(s => (s.ex === e.id || slotless(s.ex) === slotless(e.id) || sameName(exNamesMap[s.ex.replace(/~.*$/, '')], e.name) || sameExercise(exLabel(s.ex), e.name)) && s.kg != null && (!exNamesMap[s.ex.replace(/~.*$/, '')] || sameMove(exNamesMap[s.ex.replace(/~.*$/, '')]!, e.name) || sameExercise(exLabel(s.ex), e.name)));
+    if (!all.length) continue;
+    // 04/12 : séries « technique à perfectionner » (14 kg mal fait au curl marteau) = ni un échec ni le poids de référence :
+    // la progression repart des séries propres, et le poids à perfectionner est rappelé dans l'objectif.
+    const techKg = Math.max(0, ...all.filter(x => x.tech).map(x => x.kg!));
+    const sets = all.some(x => !x.tech) ? all.filter(x => !x.tech) : all;
     const top = Math.max(...sets.map(s => s.kg!));
     const atTop = sets.filter(s => s.kg === top);
     const lo = Number(e.reps.match(/\d+/)?.[0] ?? 0);                     // bas de la fourchette (« 10-12 » → 10) = série réussie
     const okN = atTop.filter(s => (s.reps ?? 0) >= lo).length;
     const last = `${atTop.length}×${atTop.map(s => s.reps ?? '?').join('/')} à ${top} kg (${log[i]!.date.slice(8)}/${log[i]!.date.slice(5, 7)})`;
-    const prev = (work.length ? work : sets).map(x => ({ kg: x.kg!, reps: x.reps ?? null }));
+    const prev = (all.some(x => (x as { t?: string }).t !== 'w') ? all.filter(x => (x as { t?: string }).t !== 'w') : all).map(x => ({ kg: x.kg!, reps: x.reps ?? null }));   // PRÉCÉDENT = ce qu'il a vraiment fait, séries à perfectionner comprises
     // Ressenti noté dans FORME (31/10, façon Freeletics) : « Nom : facile » → on monte ; « dur » → on redescend d'un cran
     const feel = new RegExp(`${e.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} : (facile|parfait|dur)`, 'i').exec(log[i]!.note ?? '')?.[1]?.toLowerCase();
-    const step = e.step || 2.5;
-    const r1 = (k: number) => Math.max(0, Math.round(k * 10) / 10);
+    const db = isDumbbell(e.name, e.id);
+    const step = db ? 2 : e.step || 2.5;
+    const r1 = (k: number) => db ? dbKg(k) : Math.max(0, Math.round(k * 10) / 10);
     const fr = (k: number) => String(k).replace('.', ',');
+    const techNote = techKg > top ? ` ${fr(techKg)} kg : technique à perfectionner — on y retourne quand tes séries à ${fr(top)} kg sont parfaites (coudes fixes, sans élan).` : '';
     const below = (() => { const o = sets.filter(x => x.kg! < top).map(x => x.kg!); return o.length ? Math.max(...o) : r1(top - step); })();
     const allOk = okN >= e.sets;
-    if (feel === 'dur' && !allOk) { const k = r1(top - step); return { kg: k, last, prev, plan: Array(e.sets).fill(k), goal: `C'était dur la dernière fois → ${fr(k)} kg sur toutes les séries.` }; }
+    if (feel === 'dur' && !allOk) { const k = r1(top - step); return { kg: k, last, prev, plan: Array(e.sets).fill(k), goal: `C'était dur la dernière fois → ${fr(k)} kg sur toutes les séries.${techNote}` }; }
     // Toutes les séries réussies à ce poids (ou « facile ») → on monte : 1re série au nouveau poids, les autres restent, et ça recommence
     if (allOk || feel === 'facile') {
       const up = r1(top + step);
       return { kg: up, last, up: true, prev, plan: [up, ...Array(Math.max(0, e.sets - 1)).fill(top)],
-        goal: `Tes ${e.sets} séries sont passées à ${fr(top)} kg → on monte : 1re série à ${fr(up)} kg, les autres à ${fr(top)} kg. La prochaine fois, 2 séries à ${fr(up)} kg.` };
+        goal: `Tes ${e.sets} séries sont passées à ${fr(top)} kg → on monte : 1re série à ${fr(up)} kg, les autres à ${fr(top)} kg. La prochaine fois, 2 séries à ${fr(up)} kg.${techNote}` };
     }
     // Pas encore toutes : une série de plus au poids lourd à chaque séance (1 → 2 → 3…)
     const n = Math.min(e.sets, okN === atTop.length ? okN + 1 : Math.max(1, atTop.length));
     const rest = e.sets - n;
     return { kg: top, last, prev, plan: [...Array(n).fill(top), ...Array(rest).fill(below)],
-      goal: `Objectif : ${n} série${n > 1 ? 's' : ''} à ${fr(top)} kg (la dernière fois : ${okN})${rest ? `, ${rest === 1 ? 'la dernière' : `les ${rest} autres`} à ${fr(below)} kg` : ''}. Quand les ${e.sets} passent à ${fr(top)} kg (${lo}+ reps), on monte.` };
+      goal: `Objectif : ${n} série${n > 1 ? 's' : ''} à ${fr(top)} kg (la dernière fois : ${okN})${rest ? `, ${rest === 1 ? 'la dernière' : `les ${rest} autres`} à ${fr(below)} kg` : ''}. Quand les ${e.sets} passent à ${fr(top)} kg (${lo}+ reps), on monte.${techNote}` };
   }
   return { kg: null };
 }
@@ -963,7 +978,7 @@ export async function logSportSession(entry0: Omit<SessionLog, 'at'> & { at?: st
   const best = new Map<string, { name: string; kg: number }>();
   const kx = await exKeyer(entry0.names ?? {});
   for (const s of entry.sets) {
-    if (s.kg == null) continue;
+    if (s.kg == null || s.tech) continue;   // technique à perfectionner = pas un record
     const before = prev.flatMap(l => l.sets).filter(x => kx.key(x.ex) === kx.key(s.ex) && x.kg != null).map(x => x.kg!);
     const k = kx.key(s.ex);
     // 30/11 : machine d'assistance (tractions / dips assistés) → moins de kg = moins d'aide = record

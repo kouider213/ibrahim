@@ -7,6 +7,7 @@
 // gratuit) ne reçoit que ces chiffres. Données privées : rien de chiffré dans ce dépôt public.
 import { kvJson, kvPut, ai } from './ai-util.js';
 import { localNow } from './morning-routine.js';
+import { isDumbbell } from './sport-coach.js';
 import { getFormeProfile, readDays, type FormeDay } from './forme.js';
 
 type Kind = 'day' | 'week' | 'month';
@@ -170,19 +171,19 @@ function totals(ds: DayStat[], sessTarget: number, s: Src): Report['totals'] {
   };
 }
 
-/** Charge à augmenter : dernière séance de chaque exercice, toutes les séries à ≥ 12 répétitions au même poids → +2,5 kg (+1 kg petits haltères). */
+/** Charge à augmenter : dernière séance de chaque exercice, toutes les séries à ≥ 12 répétitions au même poids → +2,5 kg (haltères Basic-Fit : +2 kg). */
 function progression(s: Src, to: string): string[] {
   const out: Array<{ t: string; at: string }> = [];
   for (const [ex, l] of Object.entries(s.exlog)) {
     if (s.noLegs && muscleOf(ex, s) === 'jambes') continue;   // 22/11 : « Leg Extensions → passe à 41,5 kg » malgré sa règle « plus de jambes »
     const dates = [...new Set(l.filter(x => x.date <= to).map(x => x.date))].sort();
     const last = dates.at(-1); if (!last || last < addDays(to, -21)) continue;
-    const sets = l.filter(x => x.date === last && x.kg && x.reps);
+    const sets = l.filter(x => x.date === last && x.kg && x.reps && !(x as { tech?: boolean }).tech);
     if (sets.length < 2) continue;
     const kg = Math.max(...sets.map(x => x.kg!));
     const top = sets.filter(x => x.kg === kg);
     if (top.length >= 2 && top.every(x => (x.reps ?? 0) >= 12)) {
-      const step = kg < 12 ? 1 : 2.5;
+      const step = isDumbbell(exName(ex, s), ex) ? 2 : kg < 12 ? 1 : 2.5;   // 04/12 haltères Basic-Fit : de 2 en 2
       out.push({ t: `${exName(ex, s)} : ${fr(kg, 1)} kg × ${top[0]!.reps} sur toutes tes séries → passe à ${fr(kg + step, 1)} kg (8-10 reps), puis remonte à 12.`, at: last });
     }
     // Plateau : même charge max sur les 3 dernières séances sans atteindre 12 reps → changer quelque chose
