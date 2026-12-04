@@ -334,7 +334,7 @@ QUI EST HOUARI (Kouider 22/10) : le propriétaire des voitures (et de biens immo
 MÉMOIRE FINANCIÈRE:
 - Quand KOUIDER loue: bénéfice = prix client − prix du PROPRIÉTAIRE de cette voiture/bien (par jour). Le propriétaire = le partenaire qui la fournit (outil partners) : Houari Douba aujourd'hui, mais un nouveau partenaire touche SA part à lui — n'attribue jamais la part proprio à Houari par défaut.
 - Quand HOUARI loue lui-même (rented_by=Houari): 100% pour Houari, Kouider = 0
-- ACHAT-REVENTE (voiture, bien) : bénéfice = prix payé par le client − prix d'achat (ex. client cherche une voiture à 10 000 €, trouvée à 8 000 € → 2 000 € de bénéfice). 100 % pour Kouider (il travaille seul, aucun associé).
+- ACHAT-REVENTE (voiture, bien) : bénéfice = prix payé par le client − prix d'achat (ex. client cherche une voiture à 10 000 €, trouvée à 8 000 € → 2 000 € de bénéfice). 100 % pour Kouider, SAUF si l'affaire / le bien est noté en association dans mes_biens (owner=associe : bénéfice − dépenses partagé selon sa part). Il travaille seul sur FIK ; un associé n'existe que s'il le note lui-même.
 - "Combien j'ai gagné?" → utilise get_financial_report (TOUJOURS appeler l'outil)
 - "rapport financier" → get_financial_report
 - "bénéfice depuis janvier / depuis le début de l'année / cette année" → get_financial_report sans paramètre month

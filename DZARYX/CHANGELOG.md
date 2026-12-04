@@ -1,3 +1,9 @@
+## 2026-12-04 — MES BIENS + Escouade avec sa vraie situation + dossier PDF de secours
+- Bug : l'Escouade finissait, mais le dossier échouait (Google Docs 403, compte Google pro plein) → « ❌ Création du dossier échouée ». Secours : le même dossier en PDF (pdfkit, renderLocalPdf) envoyé sur Telegram.
+- Bug : le dossier disait « parc à l'arrêt, 0 % d'occupation, 16/16 libres » et « offensive à Bruxelles ». Rédacteur, Escouade et get_fleet_status savent maintenant que les propriétaires partenaires (Houari, futurs partenaires) louent aussi de leur côté → « sans location FIK » ≠ libre ; démarchage FR + DZ seulement ; Houari = propriétaire partenaire, pas associé.
+- Escouade : plan, agents et plan final reçoivent sa situation (à l'étranger / en Algérie, agenda 14 j, capital et objectif Oran, ses biens) — kouiderSituation().
+- Nouvel outil mes_biens (integrations/mes-biens.ts, app_kv biens:v1) : propriétaire de chaque voiture / bien (partenaire | moi | associé avec sa part en %), biens hors parc, dépenses, documents avec échéance, infos, bilan de ce qu'il garde. Sa voiture → base_price 0 (tout le prix client = bénéfice). Règles injectées dans le contexte (biensFacts).
+
 ## 2026-12-04 — FORME photo de machine qui « reste chargée » (app v372)
 - Le serveur reconnaissait la machine, mais la réponse se perdait sur le réseau de la salle : l'app tournait dans le vide et chaque nouvel essai créait un doublon.
 - Chaque photo a maintenant un identifiant (rid) : si la réponse se perd, l'app récupère le scan déjà fait (GET /api/forme/machine/:rid), et un 2e essai ne relance pas l'analyse.

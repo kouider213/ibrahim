@@ -515,6 +515,7 @@ async function _dispatch(
         if (act === 'priorite') return await m.prioritize((Array.isArray(input['muscles']) ? input['muscles'] : [input['muscles']]).map(x => String(x ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')));
         const g = await m.goalStatus(); return [...g.lines, ...(g.ifBehind.length ? ['Pour aller plus vite :', ...g.ifBehind] : [])].join('\n') || 'Pas encore d\'objectif de poids dans FORME.';
       }
+      case 'mes_biens':                  return await (await import('./mes-biens.js')).mesBiens(input);
       case 'mes_records':                return await (await import('./forme-records.js')).mesRecords(input);
       case 'forme_bilan':                return await (await import('./forme-report.js')).formeReportTool(input);
       // ─── PHASE 15 — Recherche images ───
@@ -3358,7 +3359,9 @@ async function getFleetStatus(): Promise<string> {
   }
 
   lines.push('─'.repeat(35));
-  lines.push(`✅ ${available} dispo | 🔴 ${rented} loué(s) | 🔧 ${unavailable} hors service`);
+  lines.push(`✅ ${available} sans location FIK | 🔴 ${rented} loué(s) par toi | 🔧 ${unavailable} hors service`);
+  // 04/12 Kouider : le propriétaire (Houari, futurs partenaires) loue aussi de son côté → « dispo » ≠ libre, peu de loc ≠ parc à l'arrêt
+  lines.push('⚠️ Voitures des partenaires : le propriétaire les loue aussi lui-même sans te prévenir. « Sans location FIK » ≠ libre (à vérifier avec lui pour une date) — ne parle jamais de « parc à l\'arrêt » ni de taux d\'occupation.');
   return lines.join('\n');
 }
 

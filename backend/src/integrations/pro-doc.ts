@@ -289,13 +289,58 @@ export async function renderProDoc(spec: DocSpec, withLogo = true, withImages = 
   }
 }
 
+// 04/12 (Escouade « devenir riche ») : Google refusait de créer le Doc (403, compte Google pro plein) → Kouider recevait
+// « ❌ Création du dossier échouée ». Secours : le même dossier en PDF fait ici (pdfkit), envoyé sur Telegram.
+const strip = (t: string) => t.replace(/\*\*/g, '');
+export async function renderLocalPdf(spec: DocSpec): Promise<Buffer> {
+  const PDFDocument = (await import('pdfkit')).default;
+  const doc = new PDFDocument({ size: 'A4', margin: 56, bufferPages: true });
+  const chunks: Buffer[] = [];
+  doc.on('data', (c: Buffer) => chunks.push(c));
+  const done = new Promise<void>(r => doc.on('end', () => r()));
+  const ink = '#1d1d1f', grey = '#6e6e73', W = doc.page.width - 112;
+  doc.moveDown(8).font('Helvetica-Bold').fontSize(26).fillColor(ink).text(strip(spec.title), { width: W });
+  if (spec.subtitle) doc.moveDown(0.6).font('Helvetica').fontSize(14).fillColor(grey).text(strip(spec.subtitle), { width: W });
+  doc.moveDown(1).font('Helvetica').fontSize(10).fillColor(grey).text(`FIK Conciergerie  ·  ${new Date().toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris' })}`);
+  if (spec.summary.length) {
+    doc.addPage().font('Helvetica-Bold').fontSize(18).fillColor(ink).text('En bref').moveDown(0.5);
+    for (const line of spec.summary) doc.font('Helvetica').fontSize(11.5).fillColor(ink).text(`•  ${strip(line)}`, { width: W, paragraphGap: 6 });
+  }
+  for (const [i, sec] of spec.sections.entries()) {
+    doc.addPage().font('Helvetica-Bold').fontSize(18).fillColor(ink).text(`${i + 1}. ${strip(sec.title)}`, { width: W }).moveDown(0.6);
+    for (const bl of sec.blocks) {
+      if (bl.type === 'p') doc.font('Helvetica').fontSize(11).fillColor(ink).text(strip(bl.text), { width: W, paragraphGap: 8, lineGap: 2 });
+      else if (bl.type === 'h2') doc.moveDown(0.3).font('Helvetica-Bold').fontSize(13).fillColor(ink).text(strip(bl.text), { width: W }).moveDown(0.3);
+      else if (bl.type === 'bullets' || bl.type === 'numbers') bl.items.forEach((it, k) => doc.font('Helvetica').fontSize(11).fillColor(ink).text(`${bl.type === 'numbers' ? `${k + 1}.` : '•'}  ${strip(it)}`, { width: W, indent: 8, paragraphGap: 4 }));
+      else if (bl.type === 'chart') {
+        try {
+          const url = await chartPngUrl(bl.chart);
+          if (url) { const { data } = await axios.get(url, { responseType: 'arraybuffer', timeout: 20_000 }); if (doc.y > doc.page.height - 330) doc.addPage(); doc.image(Buffer.from(data as ArrayBuffer), { fit: [W, 260], align: 'center' }); doc.moveDown(1); }
+        } catch { /* graphique injoignable : on continue sans */ }
+      }
+    }
+  }
+  const range = doc.bufferedPageRange();
+  for (let i = 1; i < range.count; i++) {
+    doc.switchToPage(i);
+    const bottom = doc.page.margins.bottom; doc.page.margins.bottom = 0;   // sinon pdfkit ajoute une page blanche
+    doc.font('Helvetica').fontSize(8.5).fillColor(grey).text(`FIK Conciergerie  ·  ${strip(spec.title).slice(0, 70)}  ·  ${i + 1}/${range.count}`, 56, doc.page.height - 40, { width: W, align: 'center', lineBreak: false });
+    doc.page.margins.bottom = bottom;
+  }
+  doc.end();
+  await done;
+  return Buffer.concat(chunks);
+}
+
 // ── Rédaction ────────────────────────────────────────────────────────────────
 const anthropic = createAnthropic();
 const MODEL = process.env['DOSSIER_MODEL'] ?? CLAUDE_MAIN;
 
-const WRITER_SYSTEM = `Tu es le rédacteur de FIK Conciergerie (location de voitures et conciergerie à Oran, Algérie ; fondateur Kouider, basé à Bruxelles ; associé Houari à Oran).
+const WRITER_SYSTEM = `Tu es le rédacteur de FIK Conciergerie (location de voitures et conciergerie à Oran, Algérie ; fondateur Kouider, qui gère FIK à distance depuis l'étranger ; les voitures appartiennent à des PARTENAIRES propriétaires, Houari Douba aujourd'hui, qui n'est PAS un associé).
 Tu rédiges des DOSSIERS DE PRÉSENTATION à remettre (partenaires, clients, investisseurs, banque) : français impeccable, ton professionnel et chaleureux, phrases claires, vouvoiement du lecteur.
 Règles absolues :
+- PARC : les propriétaires partenaires louent AUSSI leurs voitures eux-mêmes, sans prévenir Kouider. N'écris JAMAIS « parc à l'arrêt », « 0 % d'occupation », « X véhicules libres » ni « remplir le parc à 100 % » à partir des réservations FIK : peu de réservations FIK ne veut pas dire voitures libres.
+- Démarchage FIK Sites : France et Algérie seulement (jamais la Belgique ni Bruxelles).
 - N'utilise QUE les faits fournis. N'invente aucun chiffre, nom, prix, date ni client. S'il manque une info, n'en parle pas.
 - Pas de markdown sauf **gras** pour quelques mots-clés. Pas d'émojis. Pas de titres dans les paragraphes.
 - Chaque partie est vraiment rédigée : un paragraphe d'introduction, puis des développements (paragraphes, sous-titres h2, listes). Pas de style télégraphique.
@@ -427,6 +472,19 @@ export function startDossierJob(title: string, make: () => Promise<DocSpec>): st
       if (r.ok) {
         const last = await getLastDossier();
         if (last) await kvSet(LAST_KEY, JSON.stringify({ ...last, url: r.url })).catch(() => {});
+      }
+      if (!r.ok) {
+        console.warn('[pro-doc] Google Docs refusé, PDF local :', r.error.slice(0, 200));
+        try {
+          const pdf = await renderLocalPdf(spec);
+          const { queueTelegramFile } = await import('../actions/handlers/nexus-relay.js');
+          const name = `${spec.title.replace(/[^\p{L}\p{N} _-]+/gu, '').trim().replace(/\s+/g, '_').slice(0, 80) || 'dossier'}.pdf`;
+          const cap = `📄 Ton dossier « ${spec.title} » (${spec.sections.length} parties) — en PDF.`;
+          await queueTelegramFile(pdf.toString('base64'), name, cap);
+          console.log('[pro-doc]', cap);
+          emitProactive(cap.slice(0, 100), 'info', `${cap} Envoyé sur Telegram.`);
+          return;
+        } catch (e) { console.warn('[pro-doc] PDF local raté :', e instanceof Error ? e.message : String(e)); }
       }
       msg = r.ok ? `📄 Ton dossier « ${spec.title} » est prêt (page de garde, résumé, sommaire, ${spec.sections.length} parties${nCharts ? `, ${nCharts} graphique${nCharts > 1 ? 's' : ''}` : ''}) :\n${r.url}` : r.error;
     } catch (err) {
