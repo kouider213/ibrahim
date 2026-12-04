@@ -62,15 +62,21 @@ export const del = <T,>(path: string) => call<T>(path, { method: 'DELETE' });   
 // 17/11 (Kouider à la salle : « il reste chargé la photo ») : un envoi POST n'avait AUCUNE limite de temps → réseau de la salle
 // qui décroche = roue infinie. Maintenant 40 s max, un 2e essai automatique, puis un message clair.
 async function scanMachinePhoto(image: string, thumb?: string): Promise<{ scan: MachineScan }> {
+  // 04/12 (Supine Press, 5 scans réussis côté serveur, aucun affiché) : la photo porte un rid ; si la réponse se perd,
+  // on va chercher le scan déjà fait au lieu de tourner dans le vide.
+  const rid = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const fetchDone = async () => { const c = new AbortController(); const t = setTimeout(() => c.abort(), 8000); try { const r = await call<{ scan: MachineScan | null }>(`/api/forme/machine/${rid}`, { signal: c.signal }); return r.scan ? { scan: r.scan } : null; } catch { return null; } finally { clearTimeout(t); } };
   for (let k = 0; k < 2; k++) {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 40_000);
+    const timer = setTimeout(() => ctrl.abort(), 35_000);
     try {
-      return await call<{ scan: MachineScan }>('/api/forme/machine', { method: 'POST', body: JSON.stringify({ image, thumb: k ? undefined : thumb }), signal: ctrl.signal });
+      return await call<{ scan: MachineScan }>('/api/forme/machine', { method: 'POST', body: JSON.stringify({ image, thumb: k ? undefined : thumb, rid }), signal: ctrl.signal });
     } catch (e) {
       if (/API 4\d\d/.test(String((e as Error)?.message ?? e))) throw e;   // vraie réponse du serveur (photo illisible…) : pas de 2e essai
+      const done = await fetchDone(); if (done) return done;
     } finally { clearTimeout(timer); }
   }
+  for (let w = 0; w < 4; w++) { await new Promise(r => setTimeout(r, 4000)); const done = await fetchDone(); if (done) return done; }
   const off = typeof navigator !== 'undefined' && navigator.onLine === false;
   throw new Error(off ? 'Pas de réseau à la salle — la photo n\'est pas partie. Réessaie quand tu as du réseau, ou ajoute l\'exercice depuis la liste.'
     : `Le réseau est trop lent, la photo n'est pas passée (2 essais). Réessaie, ou ajoute l'exercice depuis la liste.`);

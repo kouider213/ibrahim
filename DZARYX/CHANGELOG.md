@@ -1,3 +1,8 @@
+## 2026-12-04 — FORME photo de machine qui « reste chargée » (app v372)
+- Le serveur reconnaissait la machine, mais la réponse se perdait sur le réseau de la salle : l'app tournait dans le vide et chaque nouvel essai créait un doublon.
+- Chaque photo a maintenant un identifiant (rid) : si la réponse se perd, l'app récupère le scan déjà fait (GET /api/forme/machine/:rid), et un 2e essai ne relance pas l'analyse.
+- L'analyse lit d'abord ce qui est écrit sur la machine (ex. « SUPINE PRESS »).
+
 ## 2026-12-04 — FORME poids du corps sans KG (app v371)
 - Bilan de séance (sport-review) : séries « à perfectionner » exclues des records / charge max, ligne « 🎯 X kg à perfectionner (pas un échec) ».
 - Programme HAUT A (kv) : « Tractions assistées (machine) » → « Tractions » 2 × 4-8 au poids du corps, prise serrée (choix de Kouider).
