@@ -108,6 +108,8 @@ const T_NEXT: Record<SetT, SetT> = { n: 't', t: 'w', w: 'd', d: 'f', f: 'n' };
 const T_LOOK: Record<Exclude<SetT, 'n'>, { l: string; c: string; name: string }> = { w: { l: 'W', c: '#e08a00', name: 'Échauffement' }, d: { l: 'D', c: '#7b5cf0', name: 'Dégressive' }, f: { l: 'F', c: '#e5322d', name: 'Échec' }, t: { l: 'T', c: '#0e9fb8', name: 'Technique à perfectionner' } };
 // 04/12 Kouider : haltères Basic-Fit de 2 en 2 (12, 14, 16 kg) → jamais 13 kg proposé (même règle que le serveur)
 const isDb = (name: string, id = '') => /halt[eè]re|dumbbell|(^|_)db_|marteau|hammer|lateral_raise|[ée]l[ée]vations? lat[ée]rales|concentr|kickback|arnold|goblet/i.test(`${name} ${id}`) && !/poulie|c[aâ]ble|cable|machine|barre|barbell|smith|corde|rope|lever(age)?/i.test(name);
+// 04/12 Kouider : tractions, relevés de genoux, pompes… = poids du corps → pas de case KG, juste les reps (même règle que le serveur)
+const isBw = (name: string, id = '') => /traction|pull-?ups?|chin-?ups?|relev[ée]s? de (genoux|jambes)|knee.?(hip.?)?raises?|leg.?raises?|hanging|pompes?|push-?ups?|\bdips?\b|gainage|planche|plank|burpee|mountain.?climber|muscle.?up|l.?sit|toes.?to.?bar|crunch/i.test(`${name} ${id.replace(/_/g, ' ')}`) && !/assist|machine|poulie|c[aâ]ble|cable|lest|weighted|halt[eè]re|dumbbell|barre guid|smith/i.test(name);
 const dbKg = (k: number) => Math.max(2, Math.floor(k / 2 + 1e-9) * 2);
 // 13/11 Kouider : le tapis (vélo, elliptique…) n'est pas une série × kg × reps → une seule ligne en MINUTES, hors séries/volume
 const isCardioEx = (e: PEx) => e.muscle === 'cardio' || (/tapis|treadmill|ellipti|stepper|escalier|corde [àa] sauter|^(marche|course|v[ée]lo|rameur)\b|cardio/i.test(e.name) && !/fermier|farmer|crunch/i.test(e.name));
@@ -144,7 +146,7 @@ const r25 = (x: number) => Math.round(x / 2.5) * 2.5;
 // 17/11 Kouider : 1 seule série faite à ce poids la dernière fois → PRÉCÉDENT ne la recopie plus sur toutes les lignes :
 // chaque ligne montre la série vraiment faite (20,3 × 12 · 18 × 12 · 18 × 12), « — » s'il n'y en avait pas.
 function prevOf(sg: PEx['suggestion'], k: number): string {
-  if (sg.prev) { const p = sg.prev[k]; return p ? `${p.kg} × ${p.reps ?? '?'}` : '—'; }
+  if (sg.prev) { const p = sg.prev[k]; return p ? (p.kg ? `${p.kg} × ${p.reps ?? '?'}` : `${p.reps ?? '?'} reps`) : '—'; }
   const m = /×([\d?/]+) à ([\d.,]+) kg/.exec(sg.last ?? '');
   if (!m) return '—';
   const reps = m[1]!.split('/');
@@ -251,7 +253,7 @@ const clearLive = () => { try { localStorage.removeItem(LIVE_K); } catch { /* */
 const noteKey = (e: PEx) => `forme:exnote:${libIdOf(e) ?? norm(e.name)}`;
 
 function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach', resume }: { s: SportSession; onClose: () => void; onFinished: (msg: string) => void; save: SaveFn; prs?: Record<string, number>; kind?: 'coach' | 'routine'; resume?: LiveState | null }) {
-  const mkRows = (e: PEx): SetRow[] => isCardioEx(e) ? [{ kg: '', reps: String(cardioMin(e)), done: false, t: 'n' as SetT }] : Array.from({ length: e.sets }, (_, k) => ({ kg: (e.suggestion.plan?.[k] ?? e.suggestion.kg) ? String(e.suggestion.plan?.[k] ?? e.suggestion.kg) : '', reps: String(parseInt(e.reps) || ''), done: false, t: 'n' as SetT }));
+  const mkRows = (e: PEx): SetRow[] => isCardioEx(e) ? [{ kg: '', reps: String(cardioMin(e)), done: false, t: 'n' as SetT }] : Array.from({ length: e.sets }, (_, k) => ({ kg: !isBw(e.name, libIdOf(e) ?? e.id) && (e.suggestion.plan?.[k] ?? e.suggestion.kg) ? String(e.suggestion.plan?.[k] ?? e.suggestion.kg) : '', reps: String(parseInt(e.reps) || ''), done: false, t: 'n' as SetT }));
   const warmMin0 = (() => { try { const v = Number(localStorage.getItem(WARM_K)); if (v >= 3 && v <= 30) return v; } catch { /* */ } return Math.max(3, Math.min(15, Number(/(\d{1,2})\s*min/.exec(s.warmup ?? '')?.[1] ?? 8))); })();
   const startExs = (): PEx[] => { const l = s.exercises.map(e => ({ ...e })); return l.length && !l.some(isWarmEx) ? [warmupFor({ muscles: s.muscles, exercises: l }, warmMin0), ...l] : l; };
   const [exs, setExs] = useState<PEx[]>(() => resume?.exs ?? startExs());
@@ -459,6 +461,7 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
   useEffect(() => { if (online && pendingSave && !busy) void save(); }, [online, pendingSave]); // eslint-disable-line react-hooks/exhaustive-deps
   const cell: CSSProperties = { background: F.bg, border: 'none', borderRadius: 9, padding: '9px 4px', fontSize: 16, fontWeight: 600, width: '100%', boxSizing: 'border-box', fontFamily: F.sans, textAlign: 'center', color: F.ink };
   const cols = '34px 1fr 64px 56px 42px';
+  const bw = !!ex && isBw(ex.name, libIdOf(ex) ?? ex.id);
   const tool: CSSProperties = { flex: 1, border: 'none', background: F.bg, borderRadius: 10, padding: '9px 4px', fontWeight: 600, fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit', color: F.ink, whiteSpace: 'nowrap' };
   let nNum = 0;
   return (
@@ -537,8 +540,8 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
                 {ex.optional && !sets.some(r => r.done) && <button onClick={skipOptional} style={{ ...tool, width: '100%', marginTop: 8, padding: 11, fontSize: 14, fontWeight: 700 }}>⏭ Pas aujourd'hui — passer cet exercice</button>}
                 {chal === ex.id && !ex.suggestion.goal && <div style={{ fontSize: 13, fontWeight: 700, marginTop: 6, padding: '8px 10px', borderRadius: 10, background: 'color-mix(in srgb, #e09a12 14%, var(--f-card))' }}><Ico e="🎯" />Défi du jour : fais mieux que la dernière fois ({ex.suggestion.last}) — 1 rep ou 1 kg de plus</div>}
                 <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>
-                  {!isCardioEx(ex) && <button onClick={warmup} style={tool}><Ico e="🔥" />Échauffement</button>}
-                  {!isCardioEx(ex) && <button onClick={() => setPlates(true)} style={tool}><Ico e="🧮" />Disques</button>}
+                  {!isCardioEx(ex) && !bw && <button onClick={warmup} style={tool}><Ico e="🔥" />Échauffement</button>}
+                  {!isCardioEx(ex) && !bw && <button onClick={() => setPlates(true)} style={tool}><Ico e="🧮" />Disques</button>}
                   <button onClick={() => isCardioEx(ex) ? setCardioPick(true) : setPicker('swap')} style={tool}><Ico e="🔁" />Remplacer</button>
                   {!isCardioEx(ex) && exs[i + 1] && !isCardioEx(exs[i + 1]!) && <button onClick={() => { vibrate(15); setSs(x => ({ ...x, [ex.id]: !x[ex.id] })); }} aria-label="Superset avec l'exercice suivant" style={{ ...tool, flex: '0 0 auto', padding: '9px 11px', background: ss[ex.id] ? F.accent : F.bg, color: ss[ex.id] ? '#fff' : F.ink }}>🔗</button>}
                   <button onClick={removeEx} aria-label="Retirer cet exercice" style={{ ...tool, flex: '0 0 auto', padding: '9px 11px' }}>🗑️</button>
@@ -561,7 +564,8 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
                   <div key={k} style={{ display: 'grid', gridTemplateColumns: cols, gap: 6, alignItems: 'center', padding: '4px', borderRadius: 10, background: r.done ? 'color-mix(in srgb, #1f9d5c 14%, var(--f-card))' : 'transparent', transition: 'background .2s' }}>
                     <button onClick={() => upd(k, { t: T_NEXT[r.t] })} title={look?.name ?? 'Série normale — touche pour changer le type'} style={{ fontWeight: 700, textAlign: 'center', border: 'none', background: 'none', cursor: 'pointer', fontSize: 15, color: look?.c ?? F.ink, fontFamily: 'inherit' }}>{look?.l ?? num}</button>
                     <button onClick={() => void fixPrev()} disabled={r.t === 'w' || !ex.suggestion.last} title="Touche pour corriger ce poids s'il est faux" style={{ fontSize: 13, color: F.muted, textAlign: 'center', border: 'none', background: 'none', padding: '6px 0', cursor: 'pointer', fontFamily: 'inherit', textDecoration: r.t !== 'w' && ex.suggestion.last ? 'underline dotted' : 'none', textUnderlineOffset: 3 }}>{r.t === 'w' ? '—' : prevOf(ex.suggestion, num - 1)}</button>
-                    <input inputMode="decimal" value={r.kg} onChange={e => upd(k, { kg: e.target.value })} placeholder="—" style={{ ...cell, background: r.done ? 'transparent' : F.bg }} />
+                    {bw ? <div title="Poids du corps" style={{ fontSize: 12, fontWeight: 700, color: F.muted, textAlign: 'center' }}>PDC</div>
+                      : <input inputMode="decimal" value={r.kg} onChange={e => upd(k, { kg: e.target.value })} placeholder="—" style={{ ...cell, background: r.done ? 'transparent' : F.bg }} />}
                     <input inputMode="numeric" value={r.reps} onChange={e => upd(k, { reps: e.target.value })} placeholder="—" style={{ ...cell, background: r.done ? 'transparent' : F.bg }} />
                     <button onClick={() => r.done ? upd(k, { done: false }) : validate(k)} aria-label="Série faite" style={{ width: 38, height: 36, borderRadius: 10, border: 'none', background: r.done ? F.green : F.bg2, color: r.done ? '#fff' : F.muted, fontSize: 17, fontWeight: 700, cursor: 'pointer' }}>✓</button>
                   </div>); })}
