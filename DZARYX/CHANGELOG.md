@@ -1,3 +1,7 @@
+## 2026-12-04 — WhatsApp : anti-gel + suite de conversation
+- Onglet WhatsApp Web figé 26/11→04/12 (connecté mais plus aucun message) → rechargé toutes les 30 min (cloudpc/whatsapp_web.py watch).
+- Brouillons WA : règle SUITE DE CONVERSATION (pas de re-présentation ni de questions déjà posées).
+
 ## 2026-12-04 — « Lance l'escouade pour devenir riche » ne lançait pas l'Escouade
 - Dossiers PDF « pro » (04/12) : couverture sombre + logo or, En bref encadré, sommaire avec vraies pages, chiffres clés en cartes (nouveau bloc kpis), parties enchaînées sans pages vides, puces/numéros alignés, graphiques dessinés dans le PDF (avant : perdus sans Cloudinary), en-tête/pied de page ; polices Noto (OFL) dans backend/assets/fonts.
 - Bug : le test multi-agents lisait aussi le bloc de notifications injecté (FIK, stratégie, Oran…) → réponse inventée par 3 agents sans aucun outil (« bras droit pour gérer Houari », « feu vert pour l'erreur 403 »). Maintenant : seulement ses mots (ownWords), et toute demande d'« escouade » va à l'outil.

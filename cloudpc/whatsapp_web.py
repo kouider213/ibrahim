@@ -20,6 +20,7 @@ from cdp import Page, cdp_json
 log = logging.getLogger('cloudpc.wa')
 URL = 'https://web.whatsapp.com/'
 LOCK = asyncio.Lock()          # un seul acteur à la fois dans l'onglet WhatsApp
+RELOAD_EVERY = 30 * 60        # anti-gel de l'onglet (04/12)
 # Pendant une connexion (30 min après une demande de code) : chaque nouveau code affiché → Telegram (il change souvent)
 LINK_FLAG = Path(os.environ.get('CLOUDPC_DATA', '/root/cloudpc-data')) / 'wa_link_until'
 
@@ -935,8 +936,22 @@ async def watch(emit) -> None:
     first = True
     was_logged = None
     last_code = None
+    last_reload = time.time()
     while True:
         try:
+            # 04/12 : l'onglet est resté FIGÉ du 26/11 au 04/12 (connecté, mais plus aucun nouveau message ni nos réponses du téléphone)
+            # → rechargé toutes les 30 min quand personne ne l'utilise ; on attend que la liste revienne (pas de faux « déconnecté »).
+            if not LOCK.locked() and not _linking() and was_logged and time.time() - last_reload > RELOAD_EVERY:
+                async with LOCK:
+                    async with await _page() as p:
+                        await p.call('Page.reload', {'ignoreCache': False})
+                        for _ in range(45):
+                            await asyncio.sleep(2)
+                            if await p.js("!!document.querySelector('#pane-side')"):
+                                break
+                        await asyncio.sleep(8)   # la liste se remplit
+                last_reload = time.time()
+                log.info('onglet WhatsApp rechargé (anti-gel)')
             if not LOCK.locked():
                 async with await _page() as p:
                     s = await p.js(JS_STATE)
