@@ -1,3 +1,10 @@
+## 2026-12-04 — Revue : trous bouchés
+- Prix client d'une voiture « en % » changé via PRIX (PATCH /api/cars) ou l'outil Dzaryx → base_price recalculé (partners.carPctOwner).
+- Prospects GESTION : OWNER_RE (« mes appartements », confier, gestion…) au lieu de PARTNER_RE (un client qui CHERCHE un appart n'est plus un propriétaire).
+- Vente d'un véhicule partenaire → Mon argent « Services » (plus « heures sup ») ; couleur/nom « Services » dans les graphiques (app v376).
+- Relances du matin : exception propriétaires gestion de biens (avant : exclus comme « partenaire »).
+- Prospect « signé » → fiche PARTENAIRE créée seule (commission de la grille, 18 % dès 3 biens).
+
 ## 2026-12-04 — Ma part en % partout (partenaires, immo, parc) + ventes et dettes partenaires
 - partners.ts : offre commission_pct (ou pct_from_partner = suit la commission du partenaire, recalcul quand elle change) → prix partenaire calculé seul (et base_price du PARC). 100 % = à Kouider. sellOffer (qty/total, DA→€ au square) → Mon argent (cat appartement ou nouvelle cat « service »), historique sales, partnerDebts / markPartnerPaid / partnerBilan. Outil partners : vendre, dettes, payer, bilan. Routes /sell, /debts, /paid.
 - App v375 : PARTENAIRES (Mon % / Prix fixe / À moi, bénéfice en direct, 💰 Vendre, « à lui donner » + J'ai payé, montants lisibles en sombre), IMMOBILIER (à qui est ce bien → offre chez le partenaire, Loué = vente calculée), PARC fiche voiture (à qui + mon %).

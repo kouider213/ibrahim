@@ -222,6 +222,21 @@ function applyPct(o: Offer, p: Partner): void {
   const pct = offerPct(o, p);
   if (pct != null && o.client_price != null) o.owner_price = r2(o.client_price * (1 - pct / 100));
 }
+/** 04/12 : prix client d'une voiture changé ailleurs (page PRIX, outil Dzaryx) → si elle est « en % » chez un partenaire,
+ *  nouveau prix partenaire (base_price) calculé seul. null = voiture à prix fixe ou sans partenaire. */
+export async function carPctOwner(carId: string, resale: number): Promise<number | null> {
+  const list = await load();
+  for (const p of list) for (const o of p.offers) {
+    if (o.car_id !== carId) continue;
+    const pct = offerPct(o, p);
+    if (pct == null) return null;
+    o.client_price = resale; o.owner_price = r2(resale * (1 - pct / 100)); o.updated_at = now();
+    await save(list);
+    return o.owner_price;
+  }
+  return null;
+}
+
 /** Ce que rapporte une unité : bénéfice de Kouider, part du partenaire, % réel. */
 export function unitProfit(o: Offer): { kouider: number; owner: number; pct: number } | null {
   if (o.client_price == null || o.owner_price == null || o.client_price <= 0) return null;
@@ -414,7 +429,7 @@ export async function sellOffer(partnerId: string, offerId: string, b: { qty?: u
     if (o.type === 'property') {
       const cEur = o.currency === 'DZD' ? await dzdToEur(client) : client;
       money = await ma.monArgentAdd({ cat: 'appartement', client: cEur ?? eur, owner: r2((cEur ?? eur) - eur), label, ref, houari_bof: true }).catch(e => `(Mon argent : ${e instanceof Error ? e.message : e})`);
-    } else money = await ma.monArgentAdd({ cat: o.type === 'vehicle' ? 'autre' : 'service', amount: eur, label, houari_bof: true }).catch(e => `(Mon argent : ${e instanceof Error ? e.message : e})`);
+    } else money = await ma.monArgentAdd({ cat: 'service', amount: eur, label, houari_bof: true }).catch(e => `(Mon argent : ${e instanceof Error ? e.message : e})`);
   }
   const text = `✅ ${o.title} — ${qty} ${o.unit}${qty > 1 && !/[sx]$/.test(o.unit) ? 's' : ''} : le client paie ${f(client)}\n`
     + `• ${p.name} : ${f(owner)}${owner > 0 ? ' (à lui donner)' : ''}\n• TON BÉNÉFICE : ${f(kouider)}${pct != null ? ` (${pct} %)` : ''}${o.currency === 'DZD' ? ` ≈ ${Math.round(eur)} €` : ''}`

@@ -145,9 +145,23 @@ export async function recordProspect(chat: string, text: string, source = 'whats
 export async function updateProspect(chat: string, patch: Partial<Pick<Prospect, 'status' | 'biens' | 'note'>>): Promise<Prospect | null> {
   const l = await prospects(), p = l.find(x => pkey(x.chat) === pkey(chat));
   if (!p) return null;
+  const signing = patch.status === 'signé' && p.status !== 'signé';
   Object.assign(p, patch, { updated: new Date().toISOString() });
   await saveP(l);
+  if (signing) await signedToPartner(p).catch(e => console.warn('[gestion] partenaire', e));
   return p;
+}
+
+/** 04/12 : propriétaire SIGNÉ → fiche PARTENAIRE (commission = grille, dégressif selon le nombre de biens) : ses appartements
+ *  s'ajoutent ensuite comme offres « immobilier » et chaque location se note avec 💰 Vendre (bénéfice + ce qu'on lui doit). */
+async function signedToPartner(p: Prospect): Promise<void> {
+  const P = await import('./partners.js');
+  const g = await grille();
+  const list = await P.listPartners();
+  const digits = p.chat.replace(/\D/g, '');
+  if (list.some(x => (digits && (x.phone ?? '').replace(/\D/g, '').endsWith(digits.slice(-9))) || x.name === p.chat)) return;
+  await P.upsertPartner({ name: p.chat, role: 'Propriétaire — gestion de biens', status: 'actif', city: 'Oran', commission_pct: pctFor(g, p.biens ?? 1),
+    ...(digits.length >= 9 ? { phone: p.chat, whatsapp: p.chat } : {}), notes: `Gestion de biens signée le ${new Date().toISOString().slice(0, 10)}. ${p.biens ? `${p.biens} bien(s). ` : ''}${p.note ?? ''}`.trim() });
 }
 export async function deleteProspect(chat: string): Promise<void> { await saveP((await prospects()).filter(x => pkey(x.chat) !== pkey(chat))); }
 
