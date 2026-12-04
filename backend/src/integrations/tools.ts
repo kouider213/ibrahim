@@ -1,6 +1,7 @@
 ﻿import type Anthropic from '@anthropic-ai/sdk';
 import { JARVIS3_TOOLS } from './jarvis3-tools.js';
 import { mesRecordsTool } from './forme-records.js';
+import { mesBiensTool } from './mes-biens.js';
 import { IPHONE_TOOL } from './iphone-tool-def.js';
 import { JARVIS4_TOOLS } from './jarvis4-tools.js';
 import { equipeFikTool } from './team-fik.js';
@@ -893,6 +894,9 @@ Retourne: { status, db_id, job_id, remind_at_utc, local_time, timezone_used, utc
 
   // ─── RECORDS PERSONNELS FORME (30/11) — définition dans forme-records.ts ───
   mesRecordsTool,
+
+  // ─── MES BIENS (04/12) : propriétaire, dépenses, documents, associé — définition dans mes-biens.ts ───
+  mesBiensTool,
 
   // ─── BILANS FORME (06/11) ─────────────────────────────────
   {

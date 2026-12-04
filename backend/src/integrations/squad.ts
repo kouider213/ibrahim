@@ -39,10 +39,19 @@ export async function getSquad(id?: string): Promise<Squad | null> {
   try { return JSON.parse((await kvGet(key(sid))) ?? 'null') as Squad | null; } catch { return null; }
 }
 
+// 04/12 Kouider : l'Escouade doit chercher et proposer avec SA vraie situation (agenda, argent, position à l'étranger,
+// parc des partenaires qui louent aussi de leur côté) — sinon « parc à l'arrêt, remplissez 16 voitures ».
+let sitCache: { at: number; text: string } = { at: 0, text: '' };
+async function situation(): Promise<string> {
+  if (Date.now() - sitCache.at > 10 * 60_000) sitCache = { at: Date.now(), text: await (await import('./mes-biens.js')).kouiderSituation().catch(() => '') };
+  return sitCache.text ? `\nSA SITUATION RÉELLE (à respecter dans toute proposition) :\n${sitCache.text}\n` : '';
+}
+
 async function plan(goal: string): Promise<Array<{ name: string; icon: string; task: string }>> {
+  const sit = await situation();
   const r = await createAnthropic().messages.create({ model: CLAUDE_MAIN, max_tokens: 1500, messages: [{ role: 'user', content:
-`Tu es le chef d'une escouade d'agents IA qui travaillent pour Kouider (FIK Conciergerie : location de voitures à Oran, sites web FIK Sites, Bruxelles).
-Objectif de Kouider : « ${goal} »
+`Tu es le chef d'une escouade d'agents IA qui travaillent pour Kouider (FIK Conciergerie : location de voitures à Oran gérée à distance, sites web FIK Sites).
+Objectif de Kouider : « ${goal} »${sit}
 Découpe en 2 à 4 missions qui peuvent avancer EN MÊME TEMPS, sans se marcher dessus (ex. Chercheur marché, Analyste chiffres FIK, Stratège, Rédacteur).
 Les agents ont seulement des outils de LECTURE : réservations, finances, flotte, mails, prospects, avis, saisons, recherche web, pages web.
 Réponds UNIQUEMENT : {"agents":[{"name":"nom court","icon":"un emoji","task":"mission précise en 30 mots maximum"}]}` }] }, QUALITY);
@@ -64,7 +73,7 @@ async function run(s: Squad, onDone?: (final: string, s: Squad) => Promise<void>
       a.status = 'working'; a.steps.push({ at: new Date().toISOString(), text: '🚀 au travail' }); persist();
       try {
         const out = await runReadOnlyAgent(
-          `Aujourd'hui : ${new Date().toISOString().slice(0, 10)} (pense à cette année dans tes recherches web). Tu es l'agent « ${a.name} » d'une escouade. Objectif global de Kouider : « ${s.goal} ».\nTA mission : ${a.task}\n`
+          `Aujourd'hui : ${new Date().toISOString().slice(0, 10)} (pense à cette année dans tes recherches web). Tu es l'agent « ${a.name} » d'une escouade. Objectif global de Kouider : « ${s.goal} ».${await situation()}\nTA mission : ${a.task}\n`
           + 'Travaille avec tes outils (vraies données), puis rends un résultat concret et court (8 à 15 lignes) : faits trouvés avec leur source, chiffres, recommandations.',
           { sessionId: `squad_${s.id}_${i}`, maxRounds: 7, maxTokens: 1500, quality: true,
             onStep: st => { a.steps.push({ at: new Date().toISOString(), text: stepText(st.tool, st.input) }); a.steps = a.steps.slice(-12); persist(); } });
@@ -77,8 +86,8 @@ async function run(s: Squad, onDone?: (final: string, s: Squad) => Promise<void>
     await pending;
     s.status = 'merging'; await save(s);
     const r = await createAnthropic().messages.create({ model: CLAUDE_MAIN, max_tokens: 1600, messages: [{ role: 'user', content:
-`Objectif de Kouider : « ${s.goal} ». Voici le travail de ton escouade :\n\n${s.agents.map(a => `## ${a.icon} ${a.name}\n${a.result ?? '(rien)'}`).join('\n\n')}\n\n`
-+ 'Assemble UN plan final pour Kouider : 3 lignes de synthèse, puis les actions numérotées (qui, quoi, quand, combien), puis les risques. Tutoie-le, français simple, pas de tableau, pas d\'invention.' }] }, QUALITY);
+`Objectif de Kouider : « ${s.goal} ».${await situation()}\nVoici le travail de ton escouade :\n\n${s.agents.map(a => `## ${a.icon} ${a.name}\n${a.result ?? '(rien)'}`).join('\n\n')}\n\n`
++ 'Assemble UN plan final pour Kouider : 3 lignes de synthèse, puis les actions numérotées (qui, quoi, quand, combien), puis les risques. Chaque action doit être faisable avec SON agenda, SON argent et depuis là où il est (à distance si à l\'étranger). Retire tout ce qui contredit sa situation (ex. « parc à l\'arrêt / 0 % d\'occupation » : faux, les propriétaires louent aussi). Tutoie-le, français simple, pas de tableau, pas d\'invention.' }] }, QUALITY);
     s.final = r.content.map(b => (b.type === 'text' ? b.text : '')).join('').trim();
     s.status = 'done';
     await save(s);
