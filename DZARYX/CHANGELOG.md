@@ -1,3 +1,6 @@
+## 2026-12-04 — FORME poids du corps sans KG (app v371)
+- Tractions, relevés de genoux, pompes, dips, gainage, crunch… (pas « assistée », pas machine/poulie) : case KG remplacée par « PDC », pas de Disques/Échauffement ; PRÉCÉDENT = « N reps ». isBodyweight() + bwSuggest() côté serveur : objectif = 1 rep propre de plus.
+
 ## 2026-12-04 — FORME plus pro : 5 onglets, Séance allégée, (i) au lieu des phrases (app v370)
 - Barre du bas : 5 onglets (Séance, Sèche, Repas, Exercices, Progrès). Le Scanner = bouton appareil photo en haut de Séance et d'Exercices (‹ Retour).
 - Séance : carte du jour + bouton + liste des exercices ; Salle/Maison, cocher, changer la séance, « ce que j'ai vraiment fait », routines et agenda dans « ⋯ Plus d'options » (ui.tsx More). Version maison active → le choix reste visible.

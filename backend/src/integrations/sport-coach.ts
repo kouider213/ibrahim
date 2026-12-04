@@ -351,6 +351,10 @@ const DB_RX = /halt[eè]re|dumbbell|(^|_)db_|marteau|hammer|lateral_raise|[ée]l
 const NOT_DB_RX = /poulie|c[aâ]ble|cable|machine|barre|barbell|smith|corde|rope|lever(age)?/i;
 export const isDumbbell = (name: string, id = '') => DB_RX.test(`${name} ${id}`) && !NOT_DB_RX.test(name);
 /** Haltères Basic-Fit : poids pairs seulement (arrondi vers le bas, jamais au-dessus de ce qui est demandé). */
+// 04/12 Kouider : « tractions, relevés de genoux… : pas de poids, c'est au poids du corps, juste compter les reps »
+const BW_RX = /traction|pull-?ups?|chin-?ups?|relev[ée]s? de (genoux|jambes)|knee.?(hip.?)?raises?|leg.?raises?|hanging|pompes?|push-?ups?|\bdips?\b|gainage|planche|plank|burpee|mountain.?climber|muscle.?up|l.?sit|toes.?to.?bar|crunch/i;
+const NOT_BW_RX = /assist|machine|poulie|c[aâ]ble|cable|lest|weighted|halt[eè]re|dumbbell|barre guid|smith/i;
+export const isBodyweight = (name: string, id = '') => BW_RX.test(`${name} ${id.replace(/_/g, ' ')}`) && !NOT_BW_RX.test(name);
 export const dbKg = (k: number) => Math.max(2, Math.floor(k / 2 + 1e-9) * 2);
 export interface SessionLog { date: string; type: SessionType; at: string; durationMin?: number; rpe?: number; note?: string; sets: SetLog[]; label?: string }   // label : 17/11 vrai nom (« JAMBES », « Abdos + obliques ») quand la case du programme ne correspond pas
 interface PlanSlot { type: SessionType; eventId: string; start: string; end: string; minutes: number; title: string }
@@ -459,6 +463,7 @@ export interface Suggestion {
 
 /** Dernière perf sur l'exercice ; toutes les séries au haut de la fourchette → + step kg. */
 export function suggestFor(e: Exercise, log: SessionLog[], date?: string): Suggestion {
+  if (isBodyweight(e.name, e.id)) return bwSuggest(e, log);
   const s = capped(e, suggestRaw(e, log));
   const db = isDumbbell(e.name, e.id);
   const r9 = (k: number) => db ? dbKg(k * 0.9) : Math.round(k * 0.9 * 2) / 2;
@@ -484,6 +489,22 @@ const SAME_EX: RegExp[] = [
 ];
 const exLabel = (id: string) => exNamesMap[id.replace(/~.*$/, '')] ?? id.replace(/~.*$/, '').replace(/^(push|pull|legs|cardio|upper|core)_/, '').replace(/[_-]+/g, ' ');
 export const sameExercise = (a: string, b: string) => { const x = norm(a).replace(/[_-]+/g, ' '), y = norm(b).replace(/[_-]+/g, ' '); return SAME_EX.some(r => r.test(x) && r.test(y)); };
+/** Poids du corps : pas de kg — la progression, c'est 1 rep propre de plus. */
+function bwSuggest(e: Exercise, log: SessionLog[]): Suggestion {
+  for (let i = log.length - 1; i >= 0; i--) {
+    const sets = log[i]!.sets.filter(s => (s.ex === e.id || slotless(s.ex) === slotless(e.id) || sameName(exNamesMap[s.ex.replace(/~.*$/, '')], e.name)) && s.reps && !(s.kg && s.kg > 0));
+    if (!sets.length) continue;
+    const reps = sets.map(s => s.reps!);
+    const d = `${log[i]!.date.slice(8)}/${log[i]!.date.slice(5, 7)}`;
+    const hi = Number(e.reps.match(/\d+/g)?.at(-1) ?? 0);
+    const best = Math.max(...reps);
+    return { kg: null, last: `${reps.length}×${reps.join('/')} au poids du corps (${d})`, prev: reps.map(r => ({ kg: 0, reps: r })),
+      goal: hi && reps.length >= e.sets && reps.every(r => r >= hi)
+        ? `Poids du corps : ${reps.length} × ${hi} propres → ajoute 2 reps ou ralentis la descente (3 s).`
+        : `Poids du corps : la dernière fois ${reps.join('/')} reps. Objectif : ${best + 1} sur la 1re série, parfaite (sans élan, descente contrôlée) — mieux vaut ${best} parfaites que ${best + 1} moches.` };
+  }
+  return { kg: null };
+}
 function suggestRaw(e: Exercise, log: SessionLog[]): Suggestion {
   for (let i = log.length - 1; i >= 0; i--) {
     // 17/11 : même exercice passé dans une autre séance du programme (« pull_curl_barre » → « cardio_curl_barre ») = mêmes charges
