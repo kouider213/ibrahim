@@ -82,7 +82,8 @@ export async function publicInfo(): Promise<string> {
   const { WIDGET_BASE_PROMPT } = await import('../api/routes/widget.js');
   const a = WIDGET_BASE_PROMPT.indexOf('📍 ADRESSE'), z = WIDGET_BASE_PROMPT.indexOf('RÉSERVATION EN LIGNE');
   const widget = WIDGET_BASE_PROMPT.slice(a, z > a ? z : undefined).replace(/✅ Confirmation par WhatsApp sous 1h maximum\n?/, '');
-  return `${widget}\n\nCONDITIONS ET FAQ DU SITE (texte exact du site ${SITE}) :\n${site || '(site injoignable : utilise seulement la fiche ci-dessus)'}`;
+  const gestion = await import('./gestion-biens.js').then(m => m.grilleText()).catch(() => '');
+  return `${widget}\n\n${gestion}\n\nCONDITIONS ET FAQ DU SITE (texte exact du site ${SITE}) :\n${site || '(site injoignable : utilise seulement la fiche ci-dessus)'}`;
 }
 
 const SYSTEM = (info: string, fleet: string, first: boolean) => `Tu es l'ASSISTANT IA de Kouider (FIK Conciergerie, Oran). Il est tard : Kouider dort, tu réponds à sa place sur WhatsApp.

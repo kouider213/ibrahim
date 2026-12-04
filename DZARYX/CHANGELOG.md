@@ -1,3 +1,8 @@
+## 2026-12-04 — GESTION DE BIENS + envois WhatsApp réparés
+- Envois WhatsApp en échec : l'onglet WA était « caché » derrière TikTok → Chrome ignorait clics/touches (texte empilé, jamais envoyé). _UseHere fait Page.bringToFront.
+- integrations/gestion-biens.ts : grille propriétaires (20 %, 18 % dès 3 biens, rien si pas loué), simulateur, message FR/darija/arabe, prospects (kv gestion:prospects, remplis depuis WhatsApp via PARTNER_RE). Outil offre_gestion ; grille dans publicInfo (conditions_fik, gardien de nuit) et brouillons WA.
+- App v374 : page GESTION DE BIENS (/api/gestion, Kouider seul).
+
 ## 2026-12-04 — WhatsApp : anti-gel + suite de conversation
 - Onglet WhatsApp Web figé 26/11→04/12 (connecté mais plus aucun message) → rechargé toutes les 30 min (cloudpc/whatsapp_web.py watch).
 - Brouillons WA : règle SUITE DE CONVERSATION (pas de re-présentation ni de questions déjà posées).

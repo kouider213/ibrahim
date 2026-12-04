@@ -515,6 +515,7 @@ async function _dispatch(
         if (act === 'priorite') return await m.prioritize((Array.isArray(input['muscles']) ? input['muscles'] : [input['muscles']]).map(x => String(x ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')));
         const g = await m.goalStatus(); return [...g.lines, ...(g.ifBehind.length ? ['Pour aller plus vite :', ...g.ifBehind] : [])].join('\n') || 'Pas encore d\'objectif de poids dans FORME.';
       }
+      case 'offre_gestion':             return await (await import('./gestion-biens.js')).gestionAction(input);
       case 'mes_biens':                  return await (await import('./mes-biens.js')).mesBiens(input);
       case 'mes_records':                return await (await import('./forme-records.js')).mesRecords(input);
       case 'forme_bilan':                return await (await import('./forme-report.js')).formeReportTool(input);
