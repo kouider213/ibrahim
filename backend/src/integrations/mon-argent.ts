@@ -18,6 +18,7 @@ export const SOURCES = [
   { id: 'snus', label: 'Snus', icon: '🟢' },
   { id: 'appartement', label: 'Appart / maison', icon: '🏠' },   // id gardé (anciennes lignes) ; 29/11 « on fait appartement ET maison »
   { id: 'vente-voiture', label: 'Vente voiture', icon: '🚘' },
+  { id: 'service', label: 'Services / activités', icon: '🤝' },   // 04/12 : jet ski, excursions… vendus via un partenaire
   { id: 'autre', label: 'Autre / heures sup', icon: '➕' },
 ] as const;
 /** Tarifs snus (27/11, corrigé par Kouider) : normal = pièces × 6 € (12 = 72 €) ; lot = dès 10 pièces 5 € la pièce, au-delà aussi
@@ -30,7 +31,7 @@ export const snusPrice = (qty: number, tarif: string) => {
   const unit = tarif === 'cinq' ? 5 : tarif === 'six' ? 6 : tarif === 'lot' ? (qty >= 10 ? 5 : 6) : 6;
   return { unit, amount: qty * unit };
 };
-const LABEL: Record<string, string> = { cash: 'Autre (cash)', fik: 'Locations FIK', snus: 'Snus', appartement: 'Appart / maison', 'vente-voiture': 'Vente voiture', autre: 'Autre / heures sup' };
+const LABEL: Record<string, string> = { cash: 'Autre (cash)', fik: 'Locations FIK', snus: 'Snus', appartement: 'Appart / maison', 'vente-voiture': 'Vente voiture', service: 'Services / activités', autre: 'Autre / heures sup' };
 const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const wd = (d: string) => new Date(`${d}T12:00:00Z`).getUTCDay();

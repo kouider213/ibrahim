@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, type CSSProperties } from 'react';
-import { business, getOrCreateSessionId, type Car, type FleetIntel, type SiteProperty, type SaleVehicle, type InspectionResult, type DamageBox } from '../../services/api.ts';
+import { apiFetch, business, getOrCreateSessionId, type Car, type FleetIntel, type SiteProperty, type SaleVehicle, type InspectionResult, type DamageBox } from '../../services/api.ts';
 import { SkeletonCards } from '../ui/Premium.tsx';
 import { T, tone, PageHeader, Segmented, Chips, Kpi, Badge, Btn, ActionBtn, Toggle, Sheet, Field, inputStyle, Empty, Toast, SectionTitle } from '../ui/Kit.tsx';
 import PhotoGallery, { type GalleryKind } from '../ui/PhotoGallery.tsx';
@@ -693,9 +693,36 @@ function CarFormModal({ car, onClose, onSaved }: { car: Car | null; onClose: () 
   const [saving, setSaving] = useState(false);
   const [writing, setWriting] = useState(false);
   const [err, setErr] = useState('');
-  const o = owner ? Number(owner) : null;
+  // 04/12 : à qui est la voiture (partenaire / à moi) et comment je gagne : prix fixe du proprio ou MON % du prix client
+  type PL = { id: string; name: string; commission_pct?: number | null; offers: Array<{ id: string; car_id?: string | null; commission_pct?: number | null; pct_from_partner?: boolean }> };
+  const [partners, setPartners] = useState<PL[]>([]);
+  const [who, setWho] = useState<string>('');            // '' = pas précisé, 'moi', ou id partenaire
+  const [mode, setMode] = useState<'fixe' | 'pct'>('fixe');
+  const [pct, setPct] = useState('');
+  const link = car ? partners.flatMap(x => x.offers.filter(of => of.car_id === car.id).map(of => ({ p: x, of })))[0] : undefined;
+  useEffect(() => {
+    apiFetch<{ partners: PL[] }>('/api/partners').then(r => {
+      const ps = r.partners ?? []; setPartners(ps);
+      const lk = car ? ps.flatMap(x => x.offers.filter(of => of.car_id === car.id).map(of => ({ p: x, of })))[0] : undefined;
+      if (lk) { setWho(lk.p.id); const pc = lk.of.commission_pct ?? (lk.of.pct_from_partner ? lk.p.commission_pct ?? null : null); if (pc != null) { setMode('pct'); setPct(String(pc)); } }
+      else if (car && car.base_price === 0) setWho('moi');
+    }).catch(() => {});
+  }, [car]);
   const c = client ? Number(client) : null;
+  const o = who === 'moi' ? 0 : mode === 'pct' && c != null && pct !== '' ? Math.round(c * (1 - Number(pct) / 100) * 100) / 100 : owner ? Number(owner) : null;
   const marge = o != null && c != null ? c - o : null;
+  /** Après l'enregistrement : la voiture est rattachée au partenaire (offre véhicule) avec ma part en % si choisi. */
+  const syncWho = async (carId: string) => {
+    if (!who || who === 'moi') return;
+    let lk: { p: PL; of: PL['offers'][number] } | undefined = partners.flatMap(x => x.offers.filter(of => of.car_id === carId).map(of => ({ p: x, of })))[0];
+    if (lk && lk.p.id !== who) { await apiFetch(`/api/partners/${lk.p.id}/offers/${lk.of.id}`, { method: 'DELETE' }); lk = undefined; }
+    if (!lk) {
+      await apiFetch(`/api/partners/${who}/link-cars`, { method: 'POST', body: JSON.stringify({ car_ids: [carId] }) });
+      const r = await apiFetch<{ partners: PL[] }>('/api/partners');
+      lk = (r.partners ?? []).flatMap(x => x.offers.filter(of => of.car_id === carId).map(of => ({ p: x, of })))[0];
+    }
+    if (lk) await apiFetch(`/api/partners/${who}/offers/${lk.of.id}`, { method: 'PATCH', body: JSON.stringify(mode === 'pct' && pct !== '' ? { commission_pct: Number(pct) } : { owner_price: o ?? 0 }) });
+  };
 
   const write = async () => {
     if (!name.trim()) { setErr('Mets d\'abord le nom de la voiture.'); return; }
@@ -717,10 +744,12 @@ function CarFormModal({ car, onClose, onSaved }: { car: Car | null; onClose: () 
       if (isNew) {
         delete payload.currency;   // le serveur force EUR à la création
         const r = await business.createCar(payload);
+        await syncWho(r.car.id).catch(() => {});
         onSaved(r.car, true);
       } else {
         if (!desc.trim()) delete payload.description;
         const r = await business.updateCar(car.id, payload);
+        await syncWho(car.id).catch(() => {});
         onSaved(r.car ?? { ...car, ...payload } as Car, false);
       }
     } catch { setErr('Échec de l\'enregistrement. Réessaie.'); setSaving(false); }
@@ -743,10 +772,16 @@ function CarFormModal({ car, onClose, onSaved }: { car: Car | null; onClose: () 
       <Field label="Carburant"><Pills items={[['essence', 'Essence'], ['diesel', 'Diesel'], ['hybride', 'Hybride']]} value={fuel} onChange={setFuel} /></Field>
       <Field label="Boîte"><Pills items={[['manuelle', 'Manuelle'], ['automatique', 'Automatique']]} value={box} onChange={setBox} /></Field>
       <Field label="Places"><Pills items={[['4', '4'], ['5', '5'], ['7', '7'], ['9', '9']]} value={seats} onChange={setSeats} /></Field>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-        <Field label="Prix Houari / jour (€)">
+      <Field label="À qui est la voiture ?">
+        <Pills items={[...partners.map(x => [x.id, x.name] as [string, string]), ['moi', 'À moi']]} value={who} onChange={v => { setWho(v); const pp = partners.find(x => x.id === v); if (pp?.commission_pct != null && !link) { setMode('pct'); setPct(String(pp.commission_pct)); } }} />
+      </Field>
+      {who !== 'moi' && <Field label="Comment tu gagnes ?"><Pills items={[['fixe', 'Prix fixe au proprio'], ['pct', 'Mon % du prix client']]} value={mode} onChange={v => setMode(v as 'fixe' | 'pct')} /></Field>}
+      <div style={{ display: 'grid', gridTemplateColumns: who === 'moi' ? '1fr' : '1fr 1fr', gap: 10 }}>
+        {who !== 'moi' && (mode === 'pct'
+          ? <Field label="Ma part (%)" hint={o != null ? `Proprio : ${fmt(o)} €/j (calculé seul)` : undefined}><input value={pct} onChange={e => setPct(e.target.value)} type="number" inputMode="decimal" placeholder="ex. 25" style={inputStyle} /></Field>
+          : <Field label={`Prix ${partners.find(x => x.id === who)?.name ?? 'proprio'} / jour (€)`}>
           <input value={owner} onChange={e => setOwner(e.target.value)} type="number" inputMode="decimal" placeholder="ex. 16" style={inputStyle} />
-        </Field>
+        </Field>)}
         <Field label="Prix client / jour (€)">
           <input value={client} onChange={e => setClient(e.target.value)} type="number" inputMode="decimal" placeholder="ex. 25" style={inputStyle} />
         </Field>

@@ -32,8 +32,15 @@ export interface Offer {
   capacity?: number | null;            // places, personnes, chambres…
   location?: string; conditions?: string; available: boolean;
   car_id?: string | null; property_id?: string | null;
+  // 04/12 (Kouider : « il doit faire le calcul seul de mon pourcentage sur le prix que le client paye ») :
+  // commission_pct = SA part en % du prix client → prix partenaire calculé tout seul (et poussé au PARC pour une voiture).
+  // pct_from_partner = la part suit la commission de la fiche partenaire. 100 % = c'est à lui (jet ski à lui, etc.).
+  commission_pct?: number | null; pct_from_partner?: boolean;
+  sales?: Sale[];                      // ventes notées (« 2 h de jet ski à 8 000 DA ») → bénéfice dans Mon argent
   created_at: string; updated_at: string;
 }
+/** Une vente / location notée sur une offre : ce que le client a payé, ce qui revient au partenaire, ce qui reste à Kouider. */
+export interface Sale { id: string; d: string; qty: number; client: number; owner: number; kouider: number; currency: 'EUR' | 'DZD'; eur: number; label?: string; paid?: boolean; at: string }
 export interface Partner {
   id: string; name: string; role?: string; status: typeof PARTNER_STATUS[number];
   phone?: string; whatsapp?: string; email?: string; city?: string; address?: string;
@@ -44,7 +51,7 @@ export interface Partner {
   photo?: string; nickname?: string; share_karim?: boolean;
   offers: Offer[]; created_at: string; updated_at: string;
 }
-export type PartnerView = Partner & { stats: { offers: number; byType: Partial<Record<OfferType, number>>; avgMarginPct: number | null } };
+export type PartnerView = Partner & { stats: { offers: number; byType: Partial<Record<OfferType, number>>; avgMarginPct: number | null; bilan?: ReturnType<typeof partnerBilan> } };
 
 const KEY = 'partners:v1';
 const now = () => new Date().toISOString();
@@ -128,7 +135,7 @@ export async function listPartners(): Promise<PartnerView[]> {
     const margins = offers.filter(o => o.client_price && o.owner_price != null).map(o => (o.client_price! - o.owner_price!) / o.client_price! * 100);
     const byType: Partial<Record<OfferType, number>> = {};
     for (const o of offers) byType[o.type] = (byType[o.type] ?? 0) + 1;
-    return { ...p, offers, stats: { offers: offers.length, byType, avgMarginPct: margins.length ? Math.round(margins.reduce((a, b) => a + b, 0) / margins.length) : null } };
+    return { ...p, offers, stats: { offers: offers.length, byType, avgMarginPct: margins.length ? Math.round(margins.reduce((a, b) => a + b, 0) / margins.length) : null, bilan: partnerBilan(p) } };
   });
 }
 
@@ -160,7 +167,19 @@ export async function upsertPartner(b: Record<string, unknown>, id?: string, ext
   if (id) {
     const p = list.find(x => x.id === id);
     if (!p || hiddenForKarim(p)) throw new Error('Partenaire introuvable');
+    const pctChanged = 'commission_pct' in fields && fields.commission_pct !== p.commission_pct;
     Object.assign(p, fields, { updated_at: now() });
+    if (pctChanged) {   // 04/12 : les offres qui suivent la commission du partenaire sont recalculées (et le PARC pour ses voitures)
+      for (const o of p.offers.filter(x => x.pct_from_partner)) {
+        if (o.car_id) {
+          const { data: car } = await supabase.from('cars').select('resale_price').eq('id', o.car_id).single();
+          const rp = (car as { resale_price: number | null } | null)?.resale_price; if (rp != null) o.client_price = rp;
+        }
+        applyPct(o, p);
+        if (o.car_id && o.owner_price != null) await supabase.from('cars').update({ base_price: o.owner_price }).eq('id', o.car_id);
+      }
+      void import('../config/pricing.js').then(m => m.refreshPricing()).catch(() => {});
+    }
     await save(list);
     return p;
   }
@@ -188,7 +207,26 @@ function offerFields(b: Record<string, unknown>): Partial<Offer> {
   if (b['unit']) f.unit = String(b['unit']).trim().slice(0, 30);
   if (b['currency'] === 'DZD' || b['currency'] === 'EUR') f.currency = b['currency'];
   if ('available' in b) f.available = b['available'] !== false && b['available'] !== 'false';
+  if ('commission_pct' in b) { const c = num(b['commission_pct']); f.commission_pct = c == null ? null : Math.max(0, Math.min(100, c)); }
   return f;
+}
+
+const r2 = (n: number) => Math.round(n * 100) / 100;
+/** Part de Kouider (%) pour une offre : la sienne, sinon celle de la fiche partenaire si l'offre la suit. */
+export function offerPct(o: Offer, p: Partner): number | null {
+  if (o.commission_pct != null) return o.commission_pct;
+  return o.pct_from_partner && p.commission_pct != null ? p.commission_pct : null;
+}
+/** Prix partenaire recalculé depuis le prix client et le % (rien si pas de % : marge fixe tapée à la main). */
+function applyPct(o: Offer, p: Partner): void {
+  const pct = offerPct(o, p);
+  if (pct != null && o.client_price != null) o.owner_price = r2(o.client_price * (1 - pct / 100));
+}
+/** Ce que rapporte une unité : bénéfice de Kouider, part du partenaire, % réel. */
+export function unitProfit(o: Offer): { kouider: number; owner: number; pct: number } | null {
+  if (o.client_price == null || o.owner_price == null || o.client_price <= 0) return null;
+  const k = r2(o.client_price - o.owner_price);
+  return { kouider: k, owner: o.owner_price, pct: Math.round(k / o.client_price * 1000) / 10 };
 }
 
 const DEFAULT_UNIT: Record<OfferType, string> = { vehicle: 'jour', property: 'nuit', service: 'prestation', activity: 'personne', other: 'prestation' };
@@ -207,7 +245,9 @@ export async function addOffer(partnerId: string, b: Record<string, unknown>, ex
     id, type, title: f.title, description: f.description, photos, owner_price: f.owner_price ?? null, client_price: f.client_price ?? null,
     unit: f.unit ?? DEFAULT_UNIT[type], currency: f.currency ?? 'EUR', capacity: f.capacity ?? null, location: f.location, conditions: f.conditions,
     available: f.available ?? true, car_id: null, property_id: null, created_at: now(), updated_at: now(),
+    ...(f.commission_pct != null ? { commission_pct: f.commission_pct } : f.owner_price == null && p.commission_pct != null ? { pct_from_partner: true } : {}),
   };
+  applyPct(offer, p);
   let linked: string | undefined;
   if (type === 'vehicle' && (b['add_to_fleet'] === true || b['add_to_fleet'] === 'true')) {
     const { data, error } = await supabase.from('cars').insert({
@@ -221,7 +261,10 @@ export async function addOffer(partnerId: string, b: Record<string, unknown>, ex
     if (photos.length) await supabase.from('car_photos').insert(photos.map((url, i) => ({ car_id: offer.car_id, url, position: i })));
     linked = 'ajoutée au PARC et au site';
   }
-  if (type === 'property' && (b['publish_site'] === true || b['publish_site'] === 'true')) {
+  if (type === 'property' && b['property_id']) {   // 04/12 : bien DÉJÀ sur la page IMMOBILIER → rattaché à ce partenaire
+    offer.property_id = String(b['property_id']).slice(0, 60);
+    linked = 'rattaché au bien de la page IMMOBILIER';
+  } else if (type === 'property' && (b['publish_site'] === true || b['publish_site'] === 'true')) {
     const { data, error } = await supabase.from('properties').insert({
       title: offer.title, name: offer.title, type: str(b['property_type'], 30) ?? 'appartement', transaction: 'location', status: 'disponible',
       price: offer.client_price, price_type: offer.unit === 'mois' ? 'mois' : offer.unit, currency: offer.currency,
@@ -248,7 +291,19 @@ export async function updateOffer(partnerId: string, offerId: string, b: Record<
   const f = offerFields(b);
   const added = [...extraPhotos, ...(await uploadPhotos(b['photos'], `partners/${p.id}/${o.id}`))];
   if (Array.isArray(b['remove_photos'])) { const rm = new Set((b['remove_photos'] as unknown[]).map(String)); o.photos = o.photos.filter(u => !rm.has(u)); }
+  // 04/12 : prix partenaire tapé à la main → marge fixe ; un % donné → prix partenaire recalculé seul
+  if (f.commission_pct === undefined && f.owner_price != null) { o.commission_pct = null; o.pct_from_partner = false; }
+  if (f.commission_pct !== undefined) { if (f.commission_pct == null) delete f.owner_price; o.pct_from_partner = false; }
+  else if (offerPct(o, p) != null) delete f.owner_price;
   Object.assign(o, f, { photos: [...o.photos, ...added], updated_at: now() });
+  if (o.car_id && offerPct(o, p) != null && f.client_price === undefined) {
+    const { data: car } = await supabase.from('cars').select('resale_price').eq('id', o.car_id).single();
+    const rp = (car as { resale_price: number | null } | null)?.resale_price;
+    if (rp != null) o.client_price = rp;
+  }
+  const before = o.owner_price;
+  applyPct(o, p);
+  if (o.owner_price !== before || (offerPct(o, p) != null && f.client_price !== undefined)) f.owner_price = o.owner_price;
   if (o.car_id) {
     // Véhicule du parc : la source de vérité reste cars (site + app + Carte live)
     const upd: Record<string, unknown> = {};
@@ -311,11 +366,97 @@ export async function linkCars(partnerId: string, carIds: string[]): Promise<num
   return n;
 }
 
+// ── 04/12 : VENTES sur une offre → bénéfice calculé seul + noté dans Mon argent + ce qu'on doit au partenaire ──
+/** Dinars → euros au taux du square (même source que l'or), sinon le taux parallèle. */
+export async function dzdToEur(da: number): Promise<number | null> {
+  const gold = await import('./gold.js').then(m => m.goldMarket()).catch(() => null);
+  let rate = gold?.eurDzd ?? null;
+  if (!rate) rate = await import('./exchange-rates.js').then(m => m.getRates()).then(r => r?.parallel?.eur_to_dzd ?? null).catch(() => null);
+  return rate ? r2(da / rate) : null;
+}
+
+/** Note une vente : qty unités au prix client (ou un total libre) → part partenaire / bénéfice de Kouider → Mon argent. */
+export async function sellOffer(partnerId: string, offerId: string, b: { qty?: unknown; total?: unknown; date?: unknown; label?: unknown; record?: boolean }): Promise<{ sale: Sale; text: string }> {
+  const list = await load();
+  const p = list.find(x => x.id === partnerId);
+  const o = p?.offers.find(x => x.id === offerId);
+  if (!p || !o || hiddenForKarim(p)) throw new Error('Offre introuvable');
+  if (o.car_id) {   // prix d'une voiture du PARC = cars
+    const { data: car } = await supabase.from('cars').select('base_price, resale_price').eq('id', o.car_id).single();
+    const c = car as { base_price: number | null; resale_price: number | null } | null;
+    if (c?.resale_price != null) o.client_price = c.resale_price;
+    if (c?.base_price != null && offerPct(o, p) == null) o.owner_price = c.base_price;
+    applyPct(o, p);
+  }
+  const qty = Math.max(0.5, Math.min(1000, num(b.qty) ?? 1));
+  const total = num(b.total);
+  const pct = offerPct(o, p);
+  const client = r2(total != null && total > 0 ? total : (o.client_price ?? 0) * qty);
+  if (!(client > 0)) throw new Error(`Pas de prix client pour « ${o.title} » : donne le total payé par le client (total).`);
+  // % → part de Kouider sur le vrai total ; marge fixe → prix partenaire × quantité
+  const owner = pct != null ? r2(client * (1 - pct / 100)) : o.owner_price != null ? r2(o.owner_price * qty) : null;
+  if (owner == null) throw new Error(`Je ne sais pas combien revient à ${p.name} pour « ${o.title} » : donne son prix (owner_price) ou ton % (commission_pct).`);
+  if (owner > client) throw new Error(`Le partenaire toucherait plus que ce que paie le client (${owner} > ${client}) : vérifie les prix.`);
+  const kouider = r2(client - owner);
+  const eur = o.currency === 'DZD' ? await dzdToEur(kouider) : kouider;
+  if (eur == null) throw new Error('Taux du dinar introuvable pour le moment : réessaie dans un instant.');
+  const d = typeof b.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(b.date) ? b.date : new Date().toISOString().slice(0, 10);
+  const sale: Sale = { id: newId(), d, qty, client, owner, kouider, currency: o.currency, eur, ...(b.label ? { label: String(b.label).slice(0, 80) } : {}), paid: owner === 0, at: now() };
+  o.sales = [...(o.sales ?? []), sale].slice(-200);
+  p.updated_at = now();
+  await save(list);
+  const cur = o.currency === 'DZD' ? 'DA' : '€', f = (n: number) => `${Math.round(n).toLocaleString('fr-FR')} ${cur}`;
+  let money = '';
+  if (b.record !== false && eur > 0) {
+    const ma = await import('./mon-argent.js');
+    const label = `${o.title}${p.name ? ` · ${p.name}` : ''}`.slice(0, 60);
+    const ref = o.property_id ? { src: 'property', id: o.property_id, title: o.title } : undefined;
+    if (o.type === 'property') {
+      const cEur = o.currency === 'DZD' ? await dzdToEur(client) : client;
+      money = await ma.monArgentAdd({ cat: 'appartement', client: cEur ?? eur, owner: r2((cEur ?? eur) - eur), label, ref, houari_bof: true }).catch(e => `(Mon argent : ${e instanceof Error ? e.message : e})`);
+    } else money = await ma.monArgentAdd({ cat: o.type === 'vehicle' ? 'autre' : 'service', amount: eur, label, houari_bof: true }).catch(e => `(Mon argent : ${e instanceof Error ? e.message : e})`);
+  }
+  const text = `✅ ${o.title} — ${qty} ${o.unit}${qty > 1 && !/[sx]$/.test(o.unit) ? 's' : ''} : le client paie ${f(client)}\n`
+    + `• ${p.name} : ${f(owner)}${owner > 0 ? ' (à lui donner)' : ''}\n• TON BÉNÉFICE : ${f(kouider)}${pct != null ? ` (${pct} %)` : ''}${o.currency === 'DZD' ? ` ≈ ${Math.round(eur)} €` : ''}`
+    + (money ? `\n💰 Mon argent : ${money}` : '');
+  return { sale, text };
+}
+
+/** Ce que Kouider doit encore à chaque partenaire (ventes notées pas encore payées). */
+export async function partnerDebts(): Promise<Array<{ partner: string; id: string; EUR: number; DZD: number; sales: number }>> {
+  return (await load()).filter(p => !hiddenForKarim(p)).map(p => {
+    const open = p.offers.flatMap(o => (o.sales ?? []).filter(s => !s.paid && s.owner > 0).map(s => ({ ...s, cur: o.currency })));
+    return { partner: p.name, id: p.id, EUR: r2(open.filter(s => s.cur === 'EUR').reduce((a, s) => a + s.owner, 0)), DZD: r2(open.filter(s => s.cur === 'DZD').reduce((a, s) => a + s.owner, 0)), sales: open.length };
+  }).filter(x => x.sales > 0);
+}
+/** « J'ai payé Houari » → toutes ses ventes en attente (ou une seule) passent payées. */
+export async function markPartnerPaid(partnerId: string, saleId?: string): Promise<number> {
+  const list = await load();
+  const p = list.find(x => x.id === partnerId);
+  if (!p) throw new Error('Partenaire introuvable');
+  let n = 0;
+  for (const o of p.offers) for (const s of o.sales ?? []) if (!s.paid && (!saleId || s.id === saleId)) { s.paid = true; n++; }
+  await save(list);
+  return n;
+}
+/** Bilan d'un partenaire : ventes, total client, sa part, bénéfice de Kouider (par devise). */
+export function partnerBilan(p: Partner): { sales: number; byCur: Record<string, { client: number; owner: number; kouider: number; owed: number }>; eur: number } {
+  const byCur: Record<string, { client: number; owner: number; kouider: number; owed: number }> = {};
+  let n = 0, eur = 0;
+  for (const o of p.offers) for (const s of o.sales ?? []) {
+    const c = (byCur[s.currency] ??= { client: 0, owner: 0, kouider: 0, owed: 0 });
+    c.client = r2(c.client + s.client); c.owner = r2(c.owner + s.owner); c.kouider = r2(c.kouider + s.kouider); if (!s.paid) c.owed = r2(c.owed + s.owner);
+    n++; eur = r2(eur + s.eur);
+  }
+  return { sales: n, byCur, eur };
+}
+
 // ── Outil Dzaryx « partners » ───────────────────────────────────────────────
 const money = (n: number | null | undefined, cur = 'EUR') => (n == null ? '?' : `${Math.round(n * 10) / 10} ${cur === 'DZD' ? 'DA' : '€'}`);
 export function offerLine(o: Offer): string {
   const m = o.client_price != null && o.owner_price != null ? o.client_price - o.owner_price : null;
-  return `• [${OFFER_LABEL[o.type]}] ${o.title}${o.available ? '' : ' (indisponible)'} — partenaire ${money(o.owner_price, o.currency)} · client ${money(o.client_price, o.currency)} /${o.unit}${m != null ? ` · marge ${money(m, o.currency)}${o.client_price ? ` (${Math.round(m / o.client_price * 100)} %)` : ''}` : ''}${o.capacity ? ` · ${o.capacity} pers./places` : ''}${o.location ? ` · ${o.location}` : ''}${o.photos.length ? ` · ${o.photos.length} photo(s)` : ''}${o.car_id ? ' · dans le PARC' : ''}${o.property_id ? ' · sur le site' : ''}`;
+  const pct = o.commission_pct ?? null;
+  return `• [${OFFER_LABEL[o.type]}] ${o.title}${pct === 100 ? ' (à toi)' : pct != null || o.pct_from_partner ? ` (ta part ${pct ?? 'du partenaire'} %)` : ''}${o.available ? '' : ' (indisponible)'} — partenaire ${money(o.owner_price, o.currency)} · client ${money(o.client_price, o.currency)} /${o.unit}${m != null ? ` · marge ${money(m, o.currency)}${o.client_price ? ` (${Math.round(m / o.client_price * 100)} %)` : ''}` : ''}${o.capacity ? ` · ${o.capacity} pers./places` : ''}${o.location ? ` · ${o.location}` : ''}${o.photos.length ? ` · ${o.photos.length} photo(s)` : ''}${o.car_id ? ' · dans le PARC' : ''}${o.property_id ? ' · sur le site' : ''}`;
 }
 function partnerText(p: PartnerView): string {
   const info = [p.role, p.city, p.phone && `📞 ${p.phone}`, p.whatsapp && `WhatsApp ${p.whatsapp}`, p.email, p.payment_terms && `Paiement : ${p.payment_terms}`,
@@ -381,6 +522,25 @@ export async function partnersTool(input: Record<string, unknown>, sessionId?: s
         const ids = names.length && !names.includes('all') ? all.filter(c => names.some(n => norm(c.name).includes(norm(n)))).map(c => c.id) : all.map(c => c.id);
         const n = await linkCars(needP().id, ids);
         return `✅ ${n} voiture(s) du parc rattachée(s) à ${p!.name}.`;
+      }
+      case 'vendre': {   // 04/12 : « j'ai vendu 2 h de jet ski chez X à 8 000 DA » → bénéfice calculé + Mon argent
+        const o = findOffer(needP(), String(input['offer'] ?? input['title'] ?? ''));
+        if (!o) return `❌ Offre introuvable chez ${p!.name}. Offres : ${p!.offers.map(x => x.title).join(', ') || 'aucune'}.`;
+        return (await sellOffer(p!.id, o.id, { qty: input['qty'], total: input['total'], date: input['date'], label: input['label'] })).text;
+      }
+      case 'dettes': {
+        const d = await partnerDebts();
+        if (!d.length) return '✅ Tu ne dois rien à tes partenaires (toutes les ventes notées sont payées).';
+        return '💸 Ce que tu dois encore à tes partenaires :\n' + d.map(x => `• ${x.partner} : ${[x.EUR ? `${Math.round(x.EUR)} €` : '', x.DZD ? `${Math.round(x.DZD).toLocaleString('fr-FR')} DA` : ''].filter(Boolean).join(' + ')} (${x.sales} vente${x.sales > 1 ? 's' : ''})`).join('\n');
+      }
+      case 'payer': {
+        const n = await markPartnerPaid(needP().id);
+        return n ? `✅ ${n} vente(s) de ${p!.name} marquée(s) payée(s).` : `Rien à payer à ${p!.name}.`;
+      }
+      case 'bilan': {
+        const b = partnerBilan(needP());
+        if (!b.sales) return `Aucune vente notée avec ${p!.name} pour le moment.`;
+        return `📊 ${p!.name} — ${b.sales} vente(s)\n` + Object.entries(b.byCur).map(([c, v]) => { const u = c === 'DZD' ? 'DA' : '€'; return `• ${c} : clients ${Math.round(v.client).toLocaleString('fr-FR')} ${u} · ${p!.name} ${Math.round(v.owner).toLocaleString('fr-FR')} ${u} · TON BÉNÉFICE ${Math.round(v.kouider).toLocaleString('fr-FR')} ${u}${v.owed ? ` · encore dû : ${Math.round(v.owed).toLocaleString('fr-FR')} ${u}` : ''}`; }).join('\n') + `\nTotal bénéfice ≈ ${Math.round(b.eur)} €`;
       }
       case 'search': {
         const q = norm(String(input['query'] ?? ''));

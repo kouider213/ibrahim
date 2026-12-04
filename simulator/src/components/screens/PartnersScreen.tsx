@@ -13,12 +13,16 @@ interface Offer {
   owner_price: number | null; client_price: number | null; unit: string; currency: 'EUR' | 'DZD';
   capacity?: number | null; location?: string; conditions?: string; available: boolean;
   car_id?: string | null; property_id?: string | null;
+  commission_pct?: number | null; pct_from_partner?: boolean;
+  sales?: Array<{ id: string; d: string; qty: number; client: number; owner: number; kouider: number; currency: 'EUR' | 'DZD'; eur: number; paid?: boolean }>;
 }
+type Bilan = { sales: number; byCur: Record<string, { client: number; owner: number; kouider: number; owed: number }>; eur: number };
+type Debt = { partner: string; id: string; EUR: number; DZD: number; sales: number };
 interface Partner {
   id: string; name: string; role?: string; status: string; phone?: string; whatsapp?: string; email?: string; city?: string; address?: string;
   payment_terms?: string; commission_pct?: number | null; deposit?: string; contract?: string; since?: string; rating?: number | null; notes?: string;
   photo?: string; nickname?: string; share_karim?: boolean;
-  offers: Offer[]; stats: { offers: number; byType: Partial<Record<OfferType, number>>; avgMarginPct: number | null };
+  offers: Offer[]; stats: { offers: number; byType: Partial<Record<OfferType, number>>; avgMarginPct: number | null; bilan?: Bilan };
 }
 
 const C = {
@@ -37,7 +41,7 @@ const UNITS = ['jour', 'nuit', 'semaine', 'mois', 'personne', 'heure', 'prestati
 const STATUSES = ['actif', 'en discussion', 'en pause', 'terminé'];
 const STATUS_COL: Record<string, string> = { actif: C.green, 'en discussion': C.gold, 'en pause': C.muted, terminé: C.red };
 const tInfo = (t: OfferType) => TYPES.find(x => x.id === t) ?? TYPES[4]!;
-const money = (n: number | null | undefined, cur: string) => (n == null ? '—' : `${Math.round(n * 10) / 10} ${cur === 'DZD' ? 'DA' : '€'}`);
+const money = (n: number | null | undefined, cur: string) => (n == null || !Number.isFinite(n) ? '—' : `${(cur === 'DZD' ? Math.round(n) : Math.round(n * 10) / 10).toLocaleString('fr-FR')} ${cur === 'DZD' ? 'DA' : '€'}`);
 const btn = (bg: string, color: string) => ({ background: bg, color, border: 'none', borderRadius: 10, padding: '9px 12px', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', fontFamily: C.font } as const);
 const input = { width: '100%', boxSizing: 'border-box' as const, background: C.surface2, border: `1px solid ${C.border}`, borderRadius: 10, padding: '10px 12px', color: C.text, fontSize: 16, fontFamily: C.font, outline: 'none' };
 const label = { fontSize: 16, color: C.muted, fontWeight: 600, margin: '10px 0 4px', display: 'block' } as const;
@@ -62,8 +66,16 @@ async function compress(file: File): Promise<string> {
 
 type PartnerForm = Partial<Record<'name' | 'role' | 'status' | 'phone' | 'whatsapp' | 'email' | 'city' | 'address' | 'payment_terms' | 'commission_pct' | 'deposit' | 'contract' | 'since' | 'rating' | 'notes' | 'nickname' | 'photo' | 'share_karim', string>>;
 type OfferForm = { type: OfferType; title: string; description: string; owner_price: string; client_price: string; unit: string; currency: 'EUR' | 'DZD';
-  capacity: string; location: string; conditions: string; available: boolean; add_to_fleet: boolean; publish_site: boolean; category: string; fuel: string; transmission: string };
-const EMPTY_OFFER: OfferForm = { type: 'vehicle', title: '', description: '', owner_price: '', client_price: '', unit: 'jour', currency: 'EUR', capacity: '', location: '', conditions: '', available: true, add_to_fleet: true, publish_site: false, category: 'citadine', fuel: '', transmission: '' };
+  capacity: string; location: string; conditions: string; available: boolean; add_to_fleet: boolean; publish_site: boolean; category: string; fuel: string; transmission: string;
+  // 04/12 : « mon % sur le prix client » (prix partenaire calculé seul), prix fixe partenaire, ou « c'est à moi » (100 %)
+  mode: 'pct' | 'marge' | 'moi'; pct: string };
+const EMPTY_OFFER: OfferForm = { type: 'vehicle', title: '', description: '', owner_price: '', client_price: '', unit: 'jour', currency: 'EUR', capacity: '', location: '', conditions: '', available: true, add_to_fleet: true, publish_site: false, category: 'citadine', fuel: '', transmission: '', mode: 'pct', pct: '' };
+const nz = (v: string) => Number(v.replace(',', '.').replace(/\s/g, ''));
+const offerMode = (o: Offer, p: Partner): Pick<OfferForm, 'mode' | 'pct'> => {
+  const pct = o.commission_pct ?? (o.pct_from_partner ? p.commission_pct ?? null : null);
+  return pct === 100 ? { mode: 'moi', pct: '100' } : pct != null ? { mode: 'pct', pct: String(pct) } : { mode: 'marge', pct: '' };
+};
+const newOffer = (p: Partner): OfferForm => ({ ...EMPTY_OFFER, mode: 'pct', pct: p.commission_pct != null ? String(p.commission_pct) : '20' });
 
 export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }) {
   const isKarim = actor === 'karim';
@@ -77,10 +89,13 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
   const [pForm, setPForm] = useState<{ id?: string; f: PartnerForm } | null>(null);
   const [oForm, setOForm] = useState<{ id?: string; f: OfferForm; photos: string[] } | null>(null);
   const [zoom, setZoom] = useState<string | null>(null);
+  const [sell, setSell] = useState<{ o: Offer; qty: string; total: string; date: string } | null>(null);
+  const [debts, setDebts] = useState<Debt[]>([]);
 
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(''), 3500); };
   const load = useCallback(async () => {
     try { setList((await apiFetch<{ partners: Partner[] }>('/api/partners')).partners); } catch (e) { say(`❌ ${errText(e)}`); setList(l => l ?? []); }
+    if (!isKarim) apiFetch<{ debts: Debt[] }>('/api/partners/debts').then(r => setDebts(r.debts)).catch(() => {});
   }, []);
   useEffect(() => { void load(); }, [load]);
 
@@ -117,7 +132,12 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
     try {
       const body = {
         type: f.type, title: f.title, description: f.description, unit: f.unit, currency: f.currency, location: f.location, conditions: f.conditions, available: f.available,
-        owner_price: f.owner_price === '' ? null : Number(f.owner_price.replace(',', '.')), client_price: f.client_price === '' ? null : Number(f.client_price.replace(',', '.')),
+        client_price: f.client_price === '' ? null : nz(f.client_price),
+        // % : on n'envoie pas de prix partenaire, le serveur le calcule ; même % que la fiche partenaire (nouvelle offre) → elle le suit
+        ...(f.mode === 'marge' ? { owner_price: f.owner_price === '' ? null : nz(f.owner_price), ...(oForm.id ? { commission_pct: null } : {}) }
+          : f.mode === 'moi' ? { commission_pct: 100 }
+          : !oForm.id && p.commission_pct != null && nz(f.pct) === p.commission_pct ? {}
+          : { commission_pct: f.pct === '' ? null : nz(f.pct) }),
         capacity: f.capacity === '' ? null : Number(f.capacity), photos: oForm.photos,
         ...(!oForm.id && f.type === 'vehicle' ? { add_to_fleet: f.add_to_fleet, category: f.category, fuel: f.fuel, transmission: f.transmission, seats: f.capacity ? Number(f.capacity) : undefined } : {}),
         ...(!oForm.id && f.type === 'property' ? { publish_site: f.publish_site } : {}),
@@ -213,8 +233,9 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
   if (oForm && p) {
     const f = oForm.f;
     const set = <K extends keyof OfferForm>(k: K, v: OfferForm[K]) => setOForm(s => s && { ...s, f: { ...s.f, [k]: v } });
-    const own = Number(f.owner_price.replace(',', '.')), cli = Number(f.client_price.replace(',', '.'));
-    const margin = f.owner_price !== '' && f.client_price !== '' && cli > 0 ? cli - own : null;
+    const cli = nz(f.client_price), pctN = f.mode === 'moi' ? 100 : nz(f.pct);
+    const own = f.mode === 'marge' ? nz(f.owner_price) : f.client_price !== '' && f.pct !== '' || f.mode === 'moi' ? Math.round(cli * (1 - pctN / 100) * 100) / 100 : NaN;
+    const margin = f.client_price !== '' && cli > 0 && Number.isFinite(own) && (f.mode !== 'marge' || f.owner_price !== '') ? cli - own : null;
     return (
       <div style={page}>
         <div style={{ padding: '18px 16px' }}>
@@ -230,13 +251,24 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
           <input value={f.title} onChange={e => set('title', e.target.value)} placeholder={f.type === 'vehicle' ? 'Clio 5' : f.type === 'property' ? 'Villa Aïn Turck 4 chambres' : f.type === 'activity' ? 'Tournée sur la corniche' : 'Chauffeur aéroport'} style={input} />
           <span style={label}>Description</span>
           <textarea value={f.description} onChange={e => set('description', e.target.value)} rows={3} style={{ ...input, resize: 'vertical' }} />
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-            <div><span style={label}>Je paie au partenaire</span><input value={f.owner_price} onChange={e => set('owner_price', e.target.value)} inputMode="decimal" placeholder="30" style={input} /></div>
-            <div><span style={label}>Le client paie</span><input value={f.client_price} onChange={e => set('client_price', e.target.value)} inputMode="decimal" placeholder="42" style={input} /></div>
+          <span style={label}>Comment tu gagnes ?</span>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6 }}>
+            {([['pct', 'Mon %', 'sur le prix client'], ['marge', 'Prix fixe', 'je paie X au partenaire'], ['moi', 'À moi', '100 % pour moi']] as const).map(([m, t, sub]) => (
+              <button key={m} onClick={() => set('mode', m)} style={{ ...btn(f.mode === m ? `color-mix(in srgb, ${C.accent} 15%, transparent)` : C.surface2, f.mode === m ? C.accent : C.muted), border: `1px solid ${f.mode === m ? C.accent : C.border}`, display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '8px 4px' }}>
+                <span style={{ fontWeight: 800, fontSize: 14 }}>{t}</span><span style={{ fontSize: 11, fontWeight: 500 }}>{sub}</span>
+              </button>
+            ))}
           </div>
+          <div style={{ display: 'grid', gridTemplateColumns: f.mode === 'moi' ? '1fr' : '1fr 1fr', gap: 8 }}>
+            <div><span style={label}>Le client paie</span><input value={f.client_price} onChange={e => set('client_price', e.target.value)} inputMode="decimal" placeholder={f.currency === 'DZD' ? '8000' : '42'} style={input} /></div>
+            {f.mode === 'pct' && <div><span style={label}>Ma part (%)</span><input value={f.pct} onChange={e => set('pct', e.target.value)} inputMode="decimal" placeholder="20" style={input} /></div>}
+            {f.mode === 'marge' && <div><span style={label}>Je paie au partenaire</span><input value={f.owner_price} onChange={e => set('owner_price', e.target.value)} inputMode="decimal" placeholder="30" style={input} /></div>}
+          </div>
+          {f.mode === 'pct' && p.commission_pct != null && <div style={{ fontSize: 11.5, color: C.muted, marginTop: 4 }}>Par défaut chez {p.name} : {p.commission_pct} % (si tu changes sa commission, cette offre suit).</div>}
           {margin != null && (
-            <div style={{ marginTop: 8, padding: '9px 12px', borderRadius: 10, background: margin > 0 ? `color-mix(in srgb, ${C.green} 10%, transparent)` : `color-mix(in srgb, ${C.red} 10%, transparent)`, color: margin > 0 ? C.green : C.red, fontSize: 13, fontWeight: 700 }}>
-              Ta marge : {money(margin, f.currency)} par {f.unit} ({Math.round(margin / cli * 100)} %){margin <= 0 ? ' — tu perds de l\'argent' : ''}
+            <div style={{ marginTop: 8, padding: '10px 12px', borderRadius: 10, background: margin > 0 ? `color-mix(in srgb, ${C.green} 10%, transparent)` : `color-mix(in srgb, ${C.red} 10%, transparent)`, color: margin > 0 ? C.green : C.red, fontSize: 13, fontWeight: 700, lineHeight: 1.5 }}>
+              Ton bénéfice : {money(margin, f.currency)} par {f.unit} ({Math.round(margin / cli * 100)} %){margin <= 0 ? ' — tu perds de l\'argent' : ''}
+              {f.mode !== 'moi' && <div style={{ fontWeight: 600, color: C.muted }}>{p.name} reçoit {money(own, f.currency)} par {f.unit}{f.mode === 'pct' ? ' (calculé tout seul)' : ''}</div>}
             </div>
           )}
           <div style={{ display: 'grid', gridTemplateColumns: '1.3fr 1fr', gap: 8 }}>
@@ -323,6 +355,19 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
             <StatCard icon="💰" value={p.stats.avgMarginPct != null ? `${p.stats.avgMarginPct} %` : '—'} label="marge moy." color={C.green} />
             <StatCard icon="🚗" value={String(p.offers.filter(o => o.car_id).length)} label="dans le parc" color={C.gold} />
           </div>
+          {!isKarim && p.stats.bilan && p.stats.bilan.sales > 0 && (() => {
+            const b = p.stats.bilan!; const owed = Object.entries(b.byCur).filter(([, v]) => v.owed > 0);
+            return (
+              <div style={{ marginTop: 10, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 14, padding: 12, fontSize: 13, lineHeight: 1.6 }}>
+                <div style={{ fontWeight: 800 }}>{b.sales} vente{b.sales > 1 ? 's' : ''} notée{b.sales > 1 ? 's' : ''} · ton bénéfice ≈ <span style={{ color: C.green }}>{money(b.eur, 'EUR')}</span></div>
+                {Object.entries(b.byCur).map(([c, v]) => <div key={c} style={{ color: C.muted }}>Clients {money(v.client, c as 'EUR' | 'DZD')} · {p.name} {money(v.owner, c as 'EUR' | 'DZD')} · toi {money(v.kouider, c as 'EUR' | 'DZD')}</div>)}
+                {owed.length > 0 && <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6 }}>
+                  <span style={{ color: C.red, fontWeight: 700, flex: 1 }}>À lui donner : {owed.map(([c, v]) => money(v.owed, c as 'EUR' | 'DZD')).join(' + ')}</span>
+                  <button onClick={async () => { try { await apiFetch(`/api/partners/${p.id}/paid`, { method: 'POST', body: '{}' }); say(`✅ ${p.name} payé`); await load(); } catch (e) { say(`❌ ${errText(e)}`); } }} style={btn(C.surface2, C.green)}>✓ J'ai payé</button>
+                </div>}
+              </div>
+            );
+          })()}
           <div style={{ display: 'flex', gap: 6, overflowX: 'auto', margin: '14px 0 4px', paddingBottom: 4 }}>
             {[{ id: 'all' as const, icon: '✨', label: 'Tout' }, ...TYPES].filter(t => t.id === 'all' || p.stats.byType[t.id as OfferType]).map(t => (
               <button key={t.id} onClick={() => setFilter(t.id)} style={{ ...btn(filter === t.id ? `${C.accent}26` : C.surface2, filter === t.id ? C.accent : C.muted), whiteSpace: 'nowrap', flexShrink: 0 }}>
@@ -332,7 +377,7 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
           </div>
         </div>
         <div style={{ padding: '0 16px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <button onClick={() => setOForm({ f: { ...EMPTY_OFFER }, photos: [] })} style={{ ...btn(C.accent, '#ffffff'), padding: 12 }}>＋ Ajouter une offre (véhicule, bien, service, activité…)</button>
+          <button onClick={() => setOForm({ f: newOffer(p), photos: [] })} style={{ ...btn(C.accent, '#ffffff'), padding: 12 }}>＋ Ajouter une offre (véhicule, bien, service, activité…)</button>
           {offers.map(o => {
             const t = tInfo(o.type);
             const m = o.client_price != null && o.owner_price != null ? o.client_price - o.owner_price : null;
@@ -346,6 +391,7 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
                 <div style={{ padding: 12 }}>
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 4 }}>
                     <Badge text={`${t.icon} ${t.label}`} color={C.accent} />
+                    {(() => { const m = offerMode(o, p); return m.mode === 'moi' ? <Badge text="À toi 100 %" color={C.green} /> : m.mode === 'pct' ? <Badge text={`Ta part ${m.pct} %`} color={C.green} /> : null; })()}
                     {o.car_id && <Badge text="Dans le PARC" color={C.gold} />}
                     {o.property_id && <Badge text="Sur le site" color={C.gold} />}
                     {!o.available && <Badge text="Indisponible" color={C.red} />}
@@ -357,9 +403,11 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
                     <Price lab="Client paie" val={money(o.client_price, o.currency)} />
                     <Price lab="Ma marge" val={m != null ? `${money(m, o.currency)}${o.client_price ? ` · ${Math.round(m / o.client_price * 100)}%` : ''}` : '—'} color={m == null ? C.muted : m > 0 ? C.green : C.red} />
                   </div>
+                  {(o.sales?.length ?? 0) > 0 && <div style={{ fontSize: 12, marginTop: 6, color: C.green, fontWeight: 700 }}>{o.sales!.length} vente{o.sales!.length > 1 ? 's' : ''} · ton bénéfice {money(o.sales!.reduce((a, x) => a + x.kouider, 0), o.currency)}</div>}
                   <div style={{ color: C.muted, fontSize: 11.5, marginTop: 6 }}>par {o.unit}{o.capacity ? ` · ${o.capacity} ${o.type === 'vehicle' ? 'places' : 'pers.'}` : ''}{o.location ? ` · ${o.location}` : ''}{o.conditions ? ` · ${o.conditions}` : ''}</div>
                   <div style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
-                    <button onClick={() => setOForm({ id: o.id, photos: [], f: { ...EMPTY_OFFER, type: o.type, title: o.title, description: o.description ?? '', owner_price: o.owner_price != null ? String(o.owner_price) : '', client_price: o.client_price != null ? String(o.client_price) : '', unit: o.unit, currency: o.currency, capacity: o.capacity != null ? String(o.capacity) : '', location: o.location ?? '', conditions: o.conditions ?? '', available: o.available } })} style={btn(C.surface2, C.accent)}><Ico e="✏️" />Modifier</button>
+                    <button onClick={() => setOForm({ id: o.id, photos: [], f: { ...EMPTY_OFFER, type: o.type, title: o.title, description: o.description ?? '', owner_price: o.owner_price != null ? String(o.owner_price) : '', client_price: o.client_price != null ? String(o.client_price) : '', unit: o.unit, currency: o.currency, capacity: o.capacity != null ? String(o.capacity) : '', location: o.location ?? '', conditions: o.conditions ?? '', available: o.available, ...offerMode(o, p) } })} style={btn(C.surface2, C.accent)}><Ico e="✏️" />Modifier</button>
+                    {!isKarim && <button onClick={() => setSell({ o, qty: '1', total: '', date: new Date().toISOString().slice(0, 10) })} style={btn(`color-mix(in srgb, ${C.green} 14%, transparent)`, C.green)}>💰 Vendre</button>}
                     <label style={{ ...btn(C.surface2, C.text), display: 'inline-block' }}><Ico e="📷" />Photos<input type="file" accept="image/*" multiple hidden onChange={e => void addPhotos(o, e.target.files)} /></label>
                     <button onClick={() => void removeOffer(o)} style={btn(C.surface2, C.red)}>🗑️</button>
                   </div>
@@ -369,8 +417,35 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
           })}
           {!offers.length && <div style={{ color: C.muted, textAlign: 'center', padding: 24, fontSize: 13 }}>Aucune offre pour l'instant.</div>}
         </div>
+        {sell && (() => {
+          const o = sell.o, m = offerMode(o, p), q = nz(sell.qty) || 1;
+          const client = sell.total !== '' ? nz(sell.total) : (o.client_price ?? 0) * q;
+          const owner = m.mode !== 'marge' ? client * (1 - nz(m.pct) / 100) : o.owner_price != null ? o.owner_price * q : NaN;
+          const gain = client - owner;
+          return (
+            <div onClick={() => setSell(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 55, display: 'flex', alignItems: 'flex-end' }}>
+              <div onClick={e => e.stopPropagation()} style={{ background: C.bg, width: '100%', borderRadius: '18px 18px 0 0', padding: '18px 16px 28px', color: C.text, fontFamily: C.font }}>
+                <div style={{ fontWeight: 800, fontSize: 18 }}>💰 Vendre — {o.title}</div>
+                <div style={{ color: C.muted, fontSize: 12.5 }}>Le bénéfice est calculé et noté dans Mon argent{o.currency === 'DZD' ? ' (DA → € au square)' : ''}.</div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.3fr', gap: 8 }}>
+                  <div><span style={label}>Combien de {o.unit}{/[sx]$/.test(o.unit) ? '' : 's'}</span><input value={sell.qty} onChange={e => setSell({ ...sell, qty: e.target.value })} inputMode="decimal" style={input} /></div>
+                  <div><span style={label}>Total payé (si différent)</span><input value={sell.total} onChange={e => setSell({ ...sell, total: e.target.value })} inputMode="decimal" placeholder={money(client, o.currency)} style={input} /></div>
+                </div>
+                <span style={label}>Date</span><input type="date" value={sell.date} onChange={e => setSell({ ...sell, date: e.target.value })} style={input} />
+                {Number.isFinite(gain) && client > 0 && <div style={{ marginTop: 10, padding: '10px 12px', borderRadius: 10, background: `color-mix(in srgb, ${C.green} 10%, transparent)`, fontSize: 13.5, lineHeight: 1.6 }}>
+                  Client : <b>{money(client, o.currency)}</b>{m.mode !== 'moi' && <> · {p.name} : <b>{money(owner, o.currency)}</b></>}<br /><span style={{ color: C.green, fontWeight: 800 }}>Ton bénéfice : {money(gain, o.currency)}</span>
+                </div>}
+                <button disabled={busy} onClick={async () => {
+                  setBusy(true);
+                  try { const r = await apiFetch<{ text: string }>(`/api/partners/${p.id}/offers/${o.id}/sell`, { method: 'POST', body: JSON.stringify({ qty: q, ...(sell.total !== '' ? { total: nz(sell.total) } : {}), date: sell.date }) }); setSell(null); say(r.text.split('\n').slice(-2).join(' · ')); await load(); }
+                  catch (e) { say(`❌ ${errText(e)}`); } finally { setBusy(false); }
+                }} style={{ ...btn(C.green, '#ffffff'), width: '100%', marginTop: 12, padding: 13 }}>Noter la vente</button>
+              </div>
+            </div>
+          );
+        })()}
         {zoom && <div onClick={() => setZoom(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.92)', zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><img src={zoom} alt="" style={{ maxWidth: '100%', maxHeight: '100%' }} /></div>}
-        {busy && <Toast text="⏳ Envoi des photos…" />}
+        {busy && !sell && <Toast text="⏳ Envoi des photos…" />}
         {toast && <Toast text={toast} />}
       </div>
     );
@@ -386,6 +461,10 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
           <StatCard icon="📦" value={String(totals.offers)} label="offres" />
           <StatCard icon="💰" value={totals.margin != null ? `${totals.margin} %` : '—'} label="marge moy." color={C.green} />
         </div>
+        {debts.length > 0 && <div style={{ marginTop: 10, background: `color-mix(in srgb, ${C.red} 8%, transparent)`, border: `1px solid color-mix(in srgb, ${C.red} 25%, transparent)`, borderRadius: 14, padding: 12, fontSize: 13, lineHeight: 1.6 }}>
+          <div style={{ fontWeight: 800 }}>💸 À donner à tes partenaires</div>
+          {debts.map(d => <button key={d.id} onClick={() => setOpenId(d.id)} style={{ display: 'block', background: 'none', border: 'none', padding: 0, color: C.text, fontFamily: C.font, fontSize: 13, cursor: 'pointer', textAlign: 'left' }}>• {d.partner} : <b>{[d.EUR ? money(d.EUR, 'EUR') : '', d.DZD ? money(d.DZD, 'DZD') : ''].filter(Boolean).join(' + ')}</b> ({d.sales} vente{d.sales > 1 ? 's' : ''})</button>)}
+        </div>}
         <div style={{ margin: '12px 0' }}><SearchPill value={q} onChange={setQ} placeholder="Chercher un partenaire ou une offre…" /></div>
         <button onClick={() => setPForm({ f: { status: 'actif', city: 'Oran' } })} style={{ ...btnStyle('primary'), width: '100%', minHeight: 50, fontSize: 15, marginBottom: 12 }}>＋ Nouveau partenaire</button>
         {list === null ? <SkeletonCards count={3} height={86} /> : shown.map(x => (
@@ -419,7 +498,7 @@ function Avatar({ name, photo, big, round, onClick }: { name: string; photo?: st
 function Badge({ text, color }: { text: string; color: string }) {
   return <span style={{ fontSize: 13.5, fontWeight: 700, color, background: `color-mix(in srgb, ${color} 12%, transparent)`, border: `1px solid color-mix(in srgb, ${color} 27%, transparent)`, borderRadius: 7, padding: '2px 7px' }}>{text}</span>;
 }
-function Price({ lab, val, color = '#0c0e1a' }: { lab: string; val: string; color?: string }) {
+function Price({ lab, val, color = 'var(--dz-text)' }: { lab: string; val: string; color?: string }) {
   return <div style={{ background: 'var(--dz-surface)', borderRadius: 10, padding: '7px 8px' }}><div style={{ fontSize: 13.5, color: 'var(--dz-muted)' }}>{lab}</div><div style={{ fontWeight: 800, fontSize: 13.5, color }}>{val}</div></div>;
 }
 function Toggle({ on, onClick, text }: { on: boolean; onClick: () => void; text: string }) {

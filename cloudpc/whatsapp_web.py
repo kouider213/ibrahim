@@ -112,7 +112,7 @@ JS_SCROLL_UP = r"""(() => {
 })()"""
 
 
-async def _page():
+async def _page(front: bool = True):
     # Un seul onglet WhatsApp : avec deux, chacun reprend la main (« ouvert dans une autre fenêtre ») et coupe l'autre en plein envoi
     try:
         tabs = [t for t in cdp_json('/json/list') if t['type'] == 'page' and t['url'].startswith('https://web.whatsapp.com')]
@@ -120,19 +120,26 @@ async def _page():
             cdp_json(f"/json/close/{t['id']}")
     except Exception as e:
         log.warning('onglets WhatsApp en double : %s', e)
-    return _UseHere('https://web.whatsapp.com', URL)
+    return _UseHere('https://web.whatsapp.com', URL, front)
 
 
 class _UseHere(Page):
     """Page WhatsApp qui clique tout seul sur « Utiliser ici » si WhatsApp s'est cru ouvert ailleurs."""
+    def __init__(self, prefix: str, url: str, front: bool = True):
+        super().__init__(prefix, url)
+        self.front = front
+
     async def __aenter__(self):
         await super().__aenter__()
         # 04/12 : l'onglet TikTok passait devant → onglet WhatsApp « hidden » : Chrome ignorait clics et touches
         # (bouton Envoyer sans effet, zone de saisie jamais vidée → message empilé deux fois). On le remet toujours devant.
-        try:
-            await self.call('Page.bringToFront', {})
-        except Exception:
-            pass
+        # … mais SEULEMENT pour une vraie action (envoi, lecture…) : la surveillance toutes les 20 s et status() ne le font pas,
+        # sinon WhatsApp volerait la place de l'onglet TikTok (publications) en permanence.
+        if self.front:
+            try:
+                await self.call('Page.bringToFront', {})
+            except Exception:
+                pass
         if await self.js("!![...document.querySelectorAll('button, div[role=button]')].find(b => /^(Utiliser ici|Use here)$/i.test((b.innerText || '').trim()))"):
             await self.js("[...document.querySelectorAll('button, div[role=button]')].find(b => /^(Utiliser ici|Use here)$/i.test((b.innerText || '').trim())).click()")
             for _ in range(30):
@@ -180,7 +187,7 @@ async def status() -> dict:
     except asyncio.TimeoutError:
         locked = False
     try:
-        async with await _page() as p:
+        async with await _page(front=False) as p:
             s = await p.js(JS_STATE)
             for _ in range(15):   # jusqu'à 30 s : écran de chargement (ni liste, ni QR / code) → on attend
                 if s['logged'] or s['code'] or await p.js("!!document.querySelector('canvas[aria-label], [data-ref], [data-testid=link-device-qrcode]')"):
@@ -227,7 +234,7 @@ async def link_code(phone: str) -> dict:
 
 
 async def unread() -> dict:
-    async with await _page() as p:
+    async with await _page(front=False) as p:
         chats = await p.js(JS_CHATS)
     if chats is None:
         return {'ok': False, 'error': 'WhatsApp non connecté sur le PC cloud.'}
@@ -949,7 +956,7 @@ async def watch(emit) -> None:
             # → rechargé toutes les 30 min quand personne ne l'utilise ; on attend que la liste revienne (pas de faux « déconnecté »).
             if not LOCK.locked() and not _linking() and was_logged and time.time() - last_reload > RELOAD_EVERY:
                 async with LOCK:
-                    async with await _page() as p:
+                    async with await _page(front=False) as p:
                         await p.call('Page.reload', {'ignoreCache': False})
                         for _ in range(45):
                             await asyncio.sleep(2)
@@ -959,7 +966,7 @@ async def watch(emit) -> None:
                 last_reload = time.time()
                 log.info('onglet WhatsApp rechargé (anti-gel)')
             if not LOCK.locked():
-                async with await _page() as p:
+                async with await _page(front=False) as p:
                     s = await p.js(JS_STATE)
                     logged = bool(s['logged'])
                     if logged != was_logged:
