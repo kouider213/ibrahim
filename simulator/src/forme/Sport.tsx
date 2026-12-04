@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Reac
 import { motion, AnimatePresence } from 'framer-motion';
 import { apiFetch, type SportOverview, type SportSession, type SportExercise, type SportType } from '../services/api.ts';
 import { formeToken, errText, SHORT_DAYS, dayOf, vibrate, forme, compressImage, type MachineEx, type MachineScan, type ProgramView, type LibItem, type Routine, type RoutineEx, type ExSet, type Overview } from './api.ts';
-import { F, card, btn, ghostBtn, input, Sheet, Spinner, Seg, useStored } from './ui.tsx';
+import { F, card, btn, ghostBtn, input, Sheet, Spinner, Seg, useStored, Info, More } from './ui.tsx';
 import { ExerciseSheet, Anim, LibraryPicker, COACH_TO_GROUP } from './Exercises.tsx';
 import { TodayForm } from './Watch.tsx';
 import { WeekGoal } from './Insights.tsx';
@@ -32,6 +32,9 @@ export function beep() {
   } catch { /* */ }
 }
 
+// 04/12 « FORME pro » : 5 onglets au lieu de 6 — le Scanner devient un bouton appareil photo dans Séance et Exercices
+export const CAM_SVG = <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.7l1.3-2h5l1.3 2h1.7A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z" /><circle cx="12" cy="12.5" r="3.3" /></svg>;
+export const camBtn: CSSProperties = { width: 40, height: 40, borderRadius: 20, border: `1px solid ${F.line}`, background: 'var(--f-card)', color: F.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0, marginInlineEnd: 8, flexShrink: 0 };
 /** Raccourcis vers le scanner et la bibliothèque. */
 function Shortcuts({ go }: { go?: (t: 'library' | 'scan') => void }) {
   if (!go) return null;
@@ -75,7 +78,7 @@ function SessionCard({ s, kicker, onStart, onEx, start }: { s: SportSession; kic
           <button key={e.id} onClick={() => onEx(e)} style={{ ...thumb, width: 78, height: 78, border: 'none', cursor: 'pointer' }}>{e.demo.length ? <Anim img={e.demo} alt={e.name} h={70} /> : <span style={{ margin: 'auto' }}>🏋️</span>}</button>
         ))}
       </div>
-      <div style={{ padding: '6px 16px 0', fontSize: 12.5, color: F.muted }}><Ico e="🔥" />Échauffement : {s.exercises[0]?.id.startsWith('warmup_') ? `${s.exercises[0].name} · ${s.exercises[0].reps}` : warmupFor({ muscles: s.muscles, exercises: s.exercises }, 8).name.replace('Échauffement — ', '')} (1er exercice de la séance){finisher ? ` · Fin : ${finisher}` : ''}</div>
+      <div style={{ padding: '6px 16px 0', fontSize: 12.5, color: F.muted }}><Ico e="🔥" />Échauffement : {s.exercises[0]?.id.startsWith('warmup_') ? `${s.exercises[0].name} · ${s.exercises[0].reps}` : warmupFor({ muscles: s.muscles, exercises: s.exercises }, 8).name.replace('Échauffement — ', '')} {finisher ? ` · Fin : ${finisher}` : ''}</div>
       <div style={{ padding: 16 }}><button onClick={onStart} style={{ ...btn, width: '100%' }}>{start}</button></div>
     </div>
   );
@@ -931,11 +934,17 @@ export default function SportScreen({ toast, go, o }: { toast: (t: string) => vo
   const weekVol = d.stats.weeks[d.stats.weeks.length - 1]?.volume ?? 0;
   const prs = Object.fromEntries(d.stats.prs.map(p => [norm(p.ex), p.kg]));
   const dateLong = new Date().toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'long' });
+  const salleMaison = <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 14, background: 'var(--f-card)', borderRadius: 14, padding: 4, border: `1px solid ${F.line}` }}>
+    {([['🏋️ Salle', false], ['🏠 Maison', true]] as const).map(([t, on]) => (
+      <button key={t} onClick={() => setHomeOn(on)} style={{ border: 'none', borderRadius: 11, padding: '10px 0', fontWeight: 700, fontSize: 14.5, cursor: 'pointer', fontFamily: 'inherit', background: homeOn === on ? F.accent : 'transparent', color: homeOn === on ? '#fff' : F.ink }}>{t}</button>
+    ))}
+  </div>;
   return (
     <div style={{ padding: '0 14px' }}>
       <div style={{ fontSize: 13, color: F.muted, fontWeight: 500, margin: '2px 2px 0', textTransform: 'capitalize' }}>{dateLong}</div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', margin: '0 2px' }}>
-        <div style={{ fontSize: 28, fontWeight: 700, letterSpacing: '-0.02em' }}>Entraînement</div>
+        <div style={{ fontSize: 28, fontWeight: 700, letterSpacing: '-0.02em', flex: 1 }}>Entraînement</div>
+        {go && <button onClick={() => { vibrate(8); go('scan'); }} aria-label="Scanner une machine" style={camBtn}>{CAM_SVG}</button>}
         <WeekGoal />
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 4, marginTop: 12 }}>
@@ -957,29 +966,26 @@ export default function SportScreen({ toast, go, o }: { toast: (t: string) => vo
       {view === 'jour' && <>
       <ResumeBanner toast={toast} onDone={() => { void load(); setBump(b => b + 1); }} />
       {doneToday && !pick && <div style={{ ...card, marginTop: 14, display: 'flex', alignItems: 'center', gap: 12 }}><div style={{ width: 40, height: 40, borderRadius: 20, background: F.green, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, fontWeight: 680 }}>✓</div><div><div style={{ fontWeight: 700 }}>Séance du jour faite{d.today?.label ? ` : ${d.today.label}` : ''}</div><div style={{ fontSize: 13, color: F.muted }}>Bravo. Récupère bien — voici la prochaine.</div></div></div>}
-      {s && !homeDate && <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 14, background: 'var(--f-card)', borderRadius: 14, padding: 4, border: `1px solid ${F.line}` }}>
-        {([['🏋️ Salle', false], ['🏠 Maison', true]] as const).map(([t, on]) => (
-          <button key={t} onClick={() => setHomeOn(on)} style={{ border: 'none', borderRadius: 11, padding: '10px 0', fontWeight: 700, fontSize: 14.5, cursor: 'pointer', fontFamily: 'inherit', background: homeOn === on ? F.accent : 'transparent', color: homeOn === on ? '#fff' : F.ink }}>{t}</button>
-        ))}
-      </div>}
-      {homeDate && <div style={{ fontSize: 12.5, color: F.muted, margin: '14px 4px 0' }}>🏠 <b>Jour maison</b> : pas de salle ce jour-là, voici ta séance avec tes 2 haltères et ta planche à pompes. Lance « Renforcement musculaire » sur ta montre.</div>}
-      {homeOn && <div style={{ fontSize: 12.5, color: F.muted, margin: '6px 4px 0' }}>Même séance que la salle, exercice par exercice, avec tes 2 haltères et ta planche à pompes. Lance « Renforcement musculaire » sur ta montre.</div>}
+      {s && !homeDate && homeOn && salleMaison}
+      {(homeDate || homeOn) && <div style={{ fontSize: 12.5, color: F.muted, margin: '10px 4px 0', display: 'flex', alignItems: 'center' }}><Ico e="🏠" />{homeDate ? 'Jour maison' : 'Version maison'}<Info text={homeDate ? 'Pas de salle ce jour-là : ta séance avec tes 2 haltères et ta planche à pompes. Lance « Renforcement musculaire » sur ta montre.' : 'Même séance que la salle, exercice par exercice, avec tes 2 haltères et ta planche à pompes. Lance « Renforcement musculaire » sur ta montre.'} /></div>}
       {s ? <SessionCard s={shown ?? s} kicker={homeDate ? `${homeDate === today ? "Aujourd'hui" : `${SHORT_DAYS[dayOf(homeDate)]} ${homeDate.slice(8)}`} · jour maison${statusOf(homeDate) === 'done' ? ' · faite ✓' : ''}` : isToday ? (doneToday ? 'Aujourd\'hui · faite ✓' : "Aujourd'hui") : `${pick ? '' : 'Prochaine · '}${SHORT_DAYS[dayOf(s.date)]} ${s.date.slice(8)} · ${new Date(s.start).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Brussels' })}`} onStart={() => { if (homeOn && !shown) return; setPlay(shown ?? s); }} onEx={setEx} start={homeDate ? (homeDate === today ? '🏠 Démarrer à la maison' : '🏠 Voir / faire à la maison') : homeOn && !shown ? 'Chargement de la version maison…' : homeOn ? (isToday ? '🏠 Démarrer à la maison' : '🏠 Voir / faire à la maison') : isToday ? 'Démarrer l\'entraînement' : 'Voir / faire cette séance'} />
         : homeDate ? <div style={{ ...card, marginTop: 14, display: 'flex', justifyContent: 'center' }}><Spinner /></div> : <div style={{ ...card, marginTop: 14 }}>Pas de séance prévue cette semaine. Dis à Dzaryx « cale mes séances » 💬</div>}
-      {s && !homeDate && s.date <= (today ?? '') && <DoneToggle date={s.date} label={s.label} done={statusOf(s.date) === 'done'} live={statusOf(s.date) === 'en_cours'} toast={toast} onD={x => { setD(x); setPick(s.date); }} />}
-      {s && !homeDate && s.date >= (today ?? '') && statusOf(s.date) !== 'done' && <SwapRow d={d} date={s.date} current={s.type} toast={toast} onD={x => { setD(x); setPick(s.date); }} />}
       {s && <>
         <H2 right={<span style={{ fontSize: 13, color: F.muted }}>{(shown ?? s).exercises.length}</span>}>{homeOn ? 'Exercices à la maison' : 'Exercices'}</H2>
         <div style={{ ...card, padding: '4px 14px' }}>{(shown ?? s).exercises.map((e, k, a) => <div key={e.id} style={{ borderBottom: k < a.length - 1 ? `1px solid ${F.line}` : 'none' }}><ExRow e={e} onClick={() => setEx(e)} /></div>)}</div>
       </>}
+      <More>
+      {s && !homeDate && !homeOn && salleMaison}
+      {s && !homeDate && s.date <= (today ?? '') && <DoneToggle date={s.date} label={s.label} done={statusOf(s.date) === 'done'} live={statusOf(s.date) === 'en_cours'} toast={toast} onD={x => { setD(x); setPick(s.date); }} />}
+      {s && !homeDate && s.date >= (today ?? '') && statusOf(s.date) !== 'done' && <SwapRow d={d} date={s.date} current={s.type} toast={toast} onD={x => { setD(x); setPick(s.date); }} />}
       <DidButton toast={toast} onDone={() => void load()} />
       <Routines toast={toast} prs={prs} onDone={() => void load()} />
-      <Shortcuts go={go} />
       <button onClick={() => { vibrate(10); setAgenda(true); }} style={{ ...card, width: '100%', marginTop: 12, padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 12, cursor: 'pointer', color: F.ink, fontFamily: 'inherit', textAlign: 'start' }}>
         <span style={{ fontSize: 24 }}>📅</span>
         <span style={{ flex: 1 }}><span style={{ display: 'block', fontWeight: 700, fontSize: 15 }}>Agenda des séances</span><span style={{ display: 'block', fontSize: 12.5, color: F.muted, marginTop: 2 }}>Faites et à venir · charges, records à battre</span></span>
         <span style={{ color: F.muted, fontSize: 18 }}>›</span>
       </button>
+      </More>
       </>}
       {view === 'corps' && <>
       <TodayForm />
@@ -1131,7 +1137,7 @@ function DoneToggle({ date, label, done, live, toast, onD }: { date: string; lab
         background: done ? F.green : 'var(--f-card)', color: '#fff', border: done ? 'none' : `2px solid ${F.line}` }}>{busy ? '…' : done ? '✓' : ''}</div>
       <div style={{ minWidth: 0 }}>
         <div style={{ fontWeight: 700, color: F.ink }}>{done ? `${label} : faite` : `${label} : pas encore faite`}</div>
-        <div style={{ fontSize: 12.5, color: F.muted }}>{done ? 'Touche pour décocher si tu ne l\'as pas faite' : live ? 'Tu es à la salle : coche quand tu as fini' : 'Touche pour cocher si tu l\'as faite'}</div>
+        <div style={{ fontSize: 12.5, color: F.muted }}>{done ? 'Touche pour décocher si tu ne l\'as pas faite' : live ? 'Coche quand tu as fini' : 'Touche pour cocher si tu l\'as faite'}</div>
       </div>
     </button>
   );

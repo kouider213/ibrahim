@@ -1,3 +1,12 @@
+## 2026-12-04 — FORME plus pro : 5 onglets, Séance allégée, (i) au lieu des phrases (app v370)
+- Barre du bas : 5 onglets (Séance, Sèche, Repas, Exercices, Progrès). Le Scanner = bouton appareil photo en haut de Séance et d'Exercices (‹ Retour).
+- Séance : carte du jour + bouton + liste des exercices ; Salle/Maison, cocher, changer la séance, « ce que j'ai vraiment fait », routines et agenda dans « ⋯ Plus d'options » (ui.tsx More). Version maison active → le choix reste visible.
+- Explications → petite icône (i) (ui.tsx Info) : Sèche (intro + 5 règles, tendance du poids, force, US Navy, balance), Repas (calcul de la dépense), Séance (jour maison).
+- Sèche : « 1/5 objectifs » au lieu de « 0/100 » ; la courbe de poids n'est plus en double (reste dans Progrès) ; bloc « 5 règles » rangé dans le (i).
+- Repas : une seule barre Photo du plat | Galerie | ✏️ (le champ écrit sert aussi de précision pour la photo).
+- Photos d'exercices : vignettes recadrées pareil (cover, centrées) + couleurs adoucies ; grandes vues inchangées.
+- Curl marteau du 04/12 : les 2 séries à 14 kg marquées « technique à perfectionner » dans kouider:sport:log ; suggestion = 3 × 12 kg parfaites puis retenter 14 kg.
+
 ## 2026-12-04 matin — FORME haltères Basic-Fit + « technique à perfectionner » (app v369)
 - Haltères (curl marteau, élévations latérales, développé haltères…) : la progression monte/descend de 2 kg et ne propose que des poids pairs (12 → 14, plus jamais 13). isDumbbell()/dbKg() dans sport-coach.ts, aussi bilans (forme-report), coach en direct (gym-live), routines et séries d'échauffement de l'app. Plafond « max 5 kg » → 4 kg en haltères.
 - Série « T » (toucher le n° de série) ou ressenti « 🎯 À perfectionner » : série faite mais technique à revoir → ni échec, ni record ; la progression repart des séries propres et l'objectif rappelle « 14 kg : technique à perfectionner ». SetLog.tech / ExSet.tech.

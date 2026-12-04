@@ -208,3 +208,27 @@ export function useStored<T extends string>(key: string, def: T, ok: readonly T[
   const [v, setV] = useState<T>(() => { try { const s = localStorage.getItem(key) as T | null; return s && ok.includes(s) ? s : def; } catch { return def; } });
   return [v, (n: T) => { setV(n); try { localStorage.setItem(key, n); } catch { /* */ } }];
 }
+
+/** 04/12 « FORME pro » : l'explication ne s'affiche plus en phrase sous le chiffre — petite icône (i), le texte s'ouvre au toucher. */
+export function Info({ text, light }: { text: ReactNode; light?: boolean }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <span style={{ position: 'relative', display: 'inline-flex', verticalAlign: 'middle' }}>
+      <button onClick={e => { e.stopPropagation(); setOpen(o => !o); }} aria-label="Explication" style={{ width: 18, height: 18, borderRadius: 9, border: `1.3px solid ${light ? 'rgba(255,255,255,0.55)' : F.muted}`, background: 'none', color: light ? 'rgba(255,255,255,0.75)' : F.muted, fontSize: 11, fontWeight: 700, fontStyle: 'italic', fontFamily: 'Georgia, serif', lineHeight: 1, padding: 0, cursor: 'pointer', marginInlineStart: 6 }}>i</button>
+      {open && <span onClick={e => { e.stopPropagation(); setOpen(false); }} style={{ position: 'absolute', top: 24, insetInlineStart: -8, zIndex: 40, width: 'min(270px, 76vw)', background: F.dark, color: '#fff', borderRadius: 12, padding: '10px 12px', fontSize: 12.5, fontWeight: 500, lineHeight: 1.4, boxShadow: '0 14px 30px -10px rgba(0,0,0,0.6)', textAlign: 'start', whiteSpace: 'normal' }}>{text}</span>}
+    </span>
+  );
+}
+
+/** 04/12 : un seul bouton « Plus d'options » au lieu de 7 blocs empilés. */
+export function More({ label = "Plus d'options", children }: { label?: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div style={{ marginTop: 14 }}>
+      <button onClick={() => setOpen(o => !o)} style={{ ...ghostBtn, width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, color: F.muted }}>
+        <span style={{ fontSize: 18, lineHeight: 1, letterSpacing: 1 }}>⋯</span>{open ? 'Moins d\'options' : label}
+      </button>
+      {open && <div>{children}</div>}
+    </div>
+  );
+}
