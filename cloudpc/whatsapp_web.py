@@ -127,6 +127,12 @@ class _UseHere(Page):
     """Page WhatsApp qui clique tout seul sur « Utiliser ici » si WhatsApp s'est cru ouvert ailleurs."""
     async def __aenter__(self):
         await super().__aenter__()
+        # 04/12 : l'onglet TikTok passait devant → onglet WhatsApp « hidden » : Chrome ignorait clics et touches
+        # (bouton Envoyer sans effet, zone de saisie jamais vidée → message empilé deux fois). On le remet toujours devant.
+        try:
+            await self.call('Page.bringToFront', {})
+        except Exception:
+            pass
         if await self.js("!![...document.querySelectorAll('button, div[role=button]')].find(b => /^(Utiliser ici|Use here)$/i.test((b.innerText || '').trim()))"):
             await self.js("[...document.querySelectorAll('button, div[role=button]')].find(b => /^(Utiliser ici|Use here)$/i.test((b.innerText || '').trim())).click()")
             for _ in range(30):
