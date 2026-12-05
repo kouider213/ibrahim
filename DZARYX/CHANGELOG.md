@@ -1,3 +1,8 @@
+## 2026-12-06 — Propriétaires en décembre : « prospection différée » verrouillée
+- Cas réel 05/12 (prospect 4 F3) : Kouider a dû retirer 2 fois l'appel / la visite proposés et dicter le report. gestion-biens.ts : reportStatus (actif tout décembre, réglable app_kv gestion:report), reportParagraph (texte validé FR + darija latin + arabe), applyReport (retire les phrases appel / RDV / visite, ajoute le paragraphe), reportRule ajoutée à grilleText (brouillons WA, gardien de nuit, conditions_fik).
+- whatsapp-web.ts : brouillon d'un propriétaire corrigé avant de lui être montré ; relecture whatsapp_web send d'un prospect suivi → version report proposée direct (keep_call:true pour garder l'appel) ; rappel de la règle dans le contexte de réécriture.
+- offre_gestion : action report (texte verrouillé, on/off/until), message = texte verrouillé « mot pour mot » + paragraphe en décembre. Crash-test : scénario proprio-report ; sandbox laisse tourner les lectures d'offre_gestion.
+
 ## 2026-12-05 — Messages Telegram coupés au milieu d'un emoji
 - Cas réel 20h00 : un message du cerveau coupé à 1000 caractères (slice JS) finissait par un demi-emoji → Pyrogram plantait (« utf-16-le can't decode ») et le message n'est jamais arrivé. Demi-emojis retirés dans tg-outbox push() (backend) et tg_format (tgcall).
 

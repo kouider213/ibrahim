@@ -332,6 +332,11 @@ export async function onWaNew(c: WaChat): Promise<void> {
   if (reply && firstReply && !(age !== null && age < 35) && (kind === 'location' || isBookingRequest(preview)) && !/[âa]ge|عمر/i.test(reply)) {
     reply += '\n' + CL.askDatesAge(CL.detectClientLang(preview || clientText));
   }
+  // 05/12 Kouider : propriétaire en décembre = PROSPECTION DIFFÉRÉE (pas d'appel / visite, paragraphe « terminer décembre » validé)
+  if (reply && (kind === 'partenariat' || OWNER_RE.test(clientText) || await import('./gestion-biens.js').then(m => m.isProspect(name)).catch(() => false))) {
+    const rp = await import('./gestion-biens.js').then(m => m.applyReport(reply)).catch(() => null);
+    if (rp?.changed) { if (rp.removed.length) console.log('[wa-web] report décembre, retiré:', rp.removed.join(' | ').slice(0, 200)); reply = rp.text; }
+  }
   if (kind === 'location' && fromClient.length) void recordWaDemande(name, fromClient.map(m => m.text).join('\n')).catch(() => {});
   if (reply) {
     const all = await drafts();
@@ -529,7 +534,7 @@ export async function handleWaYesNo(message: string): Promise<{ reply?: string; 
     if (p.voice) await setWantsVoice(p.chat, true);
     return { chat: p.chat, note: p.voice
       ? `[Contexte : tu viens de lui proposer cette réponse WhatsApp pour ${p.chat}, qui partira en MESSAGE VOCAL avec sa voix (le client a parlé en vocal) : « ${p.draft} ». S'il demande un changement, réécris-la puis outil whatsapp_web send_voice avec le nouveau texte (relecture). Ne dis jamais « je l'envoie en texte ».]`
-      : `[Contexte : tu viens de lui proposer cette réponse WhatsApp pour ${p.chat} : « ${p.draft} ». S'il demande un changement, réécris-la puis outil whatsapp_web send (relecture, puis confirmed:true après son oui).]` };
+      : `[Contexte : tu viens de lui proposer cette réponse WhatsApp pour ${p.chat} : « ${p.draft} ». S'il demande un changement, réécris-la puis outil whatsapp_web send (relecture, puis confirmed:true après son oui).${await reportHint(p.chat, p.draft)}]` };
   }
   if (asText) await setWantsVoice(p.chat, false);
   // 21/11 relances clients : après chaque oui / non, la relance suivante de la file du matin
@@ -544,6 +549,14 @@ export async function handleWaYesNo(message: string): Promise<{ reply?: string; 
   const d = await drafts(); delete d[p.chat.toLowerCase()]; await kvSet(DRAFTS_KEY, JSON.stringify(d), 3 * 86_400);
   void import('./night-guard.js').then(m => m.clearClientWaiting(p.chat)).catch(() => {});
   return { reply: `✅ Envoyé sur WhatsApp à ${r['chat'] || p.chat}.${await next()}` };
+}
+
+/** 05/12 : propriétaire suivi + décembre → rappel de la règle « prospection différée » pour la réécriture du cerveau. */
+async function reportHint(chat: string, draft = ''): Promise<string> {
+  const G = await import('./gestion-biens.js').catch(() => null);
+  if (!G || !(await G.isProspect(chat).catch(() => false))) return '';
+  const st = await G.reportStatus().catch(() => null);
+  return st ? ` PROPRIÉTAIRE + PROSPECTION DIFFÉRÉE (décembre) : aucun appel / visite / RDV proposé, et garde à la fin le paragraphe validé « ${G.reportParagraph(G.langOf(draft), st.until)} ».` : '';
 }
 
 /** 13/11 : le cerveau (surtout le gratuit) réécrit le brouillon dans sa réponse SANS appeler send → le « oui » suivant ne trouvait
@@ -870,6 +883,15 @@ export async function whatsappWebTool(input: Record<string, unknown>, sessionId?
       const sig = `${chatKey}|${text.replace(/[«»"“”*_`>]/g, '').replace(/\s+/g, ' ').trim()}`;
       const shown = await kvGet(PREVIEW_KEY).catch(() => null);
       if (input['confirmed'] !== true || shown !== sig) {
+        // 05/12 Kouider : propriétaire en décembre → la version « report décembre » est proposée DIRECT (appel / visite retirés)
+        if (input['keep_call'] !== true && await import('./gestion-biens.js').then(m => m.isProspect(chat)).catch(() => false)) {
+          const rp = await import('./gestion-biens.js').then(m => m.applyReport(text)).catch(() => null);
+          if (rp?.changed) {
+            const why = rp.removed.length ? `j'ai retiré « ${rp.removed.join(' ').slice(0, 160)} » et mis` : 'j\'ai ajouté';
+            return `🔒 PROSPECTION DIFFÉRÉE (règle de Kouider, décembre) : ${why} le paragraphe validé « terminer décembre » — c'est CETTE version à lui montrer. (S'il veut vraiment proposer l'appel : même outil avec keep_call:true.)\n`
+              + await whatsappWebTool({ ...input, text: rp.text, keep_call: true }, sessionId);
+          }
+        }
         const refused = input['confirmed'] === true;
         await kvSet(PREVIEW_KEY, sig, 20 * 60);
         // Le texte relu devient LE brouillon en attente : « montre-moi le message » / « oui » portent sur la dernière version
