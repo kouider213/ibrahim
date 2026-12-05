@@ -113,10 +113,14 @@ export async function removeManualRecord(id: string): Promise<boolean> {
   return true;
 }
 
+const MEAL_RX = /\b(repas|mang[ée]s?|manger|d[üu]r[üu]m|kebab|tacos|pizza|burger|sandwich|salade|frites?|sauces?|samoura[iï]|poulet|riz|p[âa]tes|petit[- ]d[ée]j|d[ée]jeuner|d[îi]ner|go[ûu]ter|kcal|calories?)\b/i;
+const SPORT_RX = /\b(tractions?|pompes?|gainage|planche|squat|d[ée]velopp[ée]|curl|dips|course|km|rameur|v[ée]lo|soulev[ée]|rowing|presse)\b/i;
+export function looksLikeMeal(t: string): boolean { return MEAL_RX.test(t) && !SPORT_RX.test(t); }
+
 // ── Outil du cerveau ──────────────────────────────────────────────────────────────────────────────────────────
 export const mesRecordsTool = {
   name: 'mes_records',
-  description: "RECORDS PERSONNELS de sport de Kouider (FORME). action='noter' quand il dit avoir fait un record ou une perf à retenir (« note record : 2 tractions au poids du corps », « 1 min 30 de gainage », « 100 kg au développé couché × 3 », « 5 km ») : name = exercice, kind = reps (répétitions au poids du corps) | kg (charge, reps = répétitions) | time (secondes) | distance (mètres), clean=true s'il dit « parfaitement / propre ». action='liste' : tous ses records (séances + notés) avec leur progression. action='exercice' : la progression d'un exercice (name). action='effacer' : id d'un record noté par erreur. Les records battus en séance sont déjà notés tout seuls.",
+  description: "RECORDS PERSONNELS de sport de Kouider (FORME). action='noter' quand il dit avoir fait un record ou une perf à retenir (« note record : 2 tractions au poids du corps », « 1 min 30 de gainage », « 100 kg au développé couché × 3 », « 5 km ») : name = exercice, kind = reps (répétitions au poids du corps) | kg (charge, reps = répétitions) | time (secondes) | distance (mètres), clean=true s'il dit « parfaitement / propre ». action='liste' : tous ses records (séances + notés) avec leur progression. action='exercice' : la progression d'un exercice (name). action='effacer' : id d'un record noté par erreur. Les records battus en séance sont déjà notés tout seuls. JAMAIS pour un REPAS / aliment (« dürum salade frites », « j'ai mangé… ») → outil forme action=meal_text.",
   input_schema: {
     type: 'object' as const,
     properties: {
@@ -137,6 +141,13 @@ export const mesRecordsTool = {
 export async function mesRecords(input: Record<string, unknown>): Promise<string> {
   const a = String(input['action'] ?? 'liste');
   if (a === 'noter') {
+    // 05/12 : replay du 04/12 — « Durum salade tomate oignon samurai… » noté en record « 19 min 46 s ». Un repas va au compteur calories.
+    const said = `${String(input['name'] ?? '')} ${String(input['note'] ?? '')}`;
+    if (looksLikeMeal(said)) {
+      const txt = String(input['name'] ?? '').replace(/^repas\s*[-:–]\s*/i, '').trim() || said.trim();
+      const r = await (await import('./forme.js')).formeTool({ action: 'meal_text', text: txt });
+      return `ℹ️ Ce n'est pas un record de sport, c'est un REPAS → enregistré dans le compteur calories FORME (rien noté dans les records).\n\n${r}`;
+    }
     const kind = String(input['kind'] ?? 'reps') as RecordKind;
     const r = await addManualRecord({ name: String(input['name'] ?? ''), kind, value: Number(input['value']), reps: input['reps'] != null ? Number(input['reps']) : undefined, date: input['date'] ? String(input['date']) : undefined, clean: input['clean'] === true, note: input['note'] ? String(input['note']) : undefined });
     const now = fmtPoint(kind, r.rec);
