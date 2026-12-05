@@ -313,7 +313,7 @@ export async function onWaNew(c: WaChat): Promise<void> {
   try {
     const run = await runReadOnlyAgent(`Client WhatsApp « ${name} » (${c.unread} message(s) non lu(s)).${msgs.some(m => m.me && !isAuto(m)) ? ' ⚠️ SUITE de conversation : FIK lui a déjà répondu (voir la discussion) — pas de re-présentation, pas de question déjà posée.' : ' Premier échange.'} Nouveau(x) message(s) du client :\n« ${preview} »`
       + (convo ? `\n\nDiscussion récente (contexte) :\n${convo}` : '') + `\n\n${CL.langRule(preview || clientText)}`,
-      { system: `${REPLY_SYSTEM}\n\nCONDITIONS EXACTES DE FIK (24/11 : n'en cite aucune autre — ex. il n'y a AUCUNE caution) :\n${await import('./night-guard.js').then(m => m.exactConditions()).catch(() => '')}${prio?.rule ?? ''}\n\n${await import('./gestion-biens.js').then(m => m.grilleText()).catch(() => '')}\n\n${await ND.noDispoRule(name)}`, sessionId: 'wa_web_draft', maxRounds: 4, maxTokens: 900 });
+      { system: `${REPLY_SYSTEM}\n\nCONDITIONS EXACTES DE FIK (24/11 : n'en cite aucune autre — ex. il n'y a AUCUNE caution) :\n${await import('./night-guard.js').then(m => m.exactConditions()).catch(() => '')}${prio?.rule ?? ''}\n\n${await import('./gestion-biens.js').then(m => m.grilleText()).catch(() => '')}\n\n${await ND.noDispoRule(name)}${await import('./draft-edits.js').then(m => m.draftStyleHint()).catch(() => '')}`, sessionId: 'wa_web_draft', maxRounds: 4, maxTokens: 900 });
     const a = run.text.indexOf('{'), z = run.text.lastIndexOf('}');
     const o = JSON.parse(run.text.slice(a, z + 1)) as { summary?: string; reply?: string; kind?: string; translation?: string };
     summary = String(o.summary ?? preview); reply = String(o.reply ?? '').trim(); kind = String(o.kind ?? 'autre');
@@ -528,6 +528,19 @@ export async function handleWaYesNo(message: string): Promise<{ reply?: string; 
         await kvSet(PENDING_KEY, JSON.stringify({ ...p, draft: nd }), 12 * 3600);
         return { reply: `✍️ Nouvelle version pour ${p.chat} :\n« ${nd} »\n${(await CL.frLines('', nd)).reply}\nRéponds « oui » pour l'envoyer, « non » pour laisser, ou dis-moi quoi changer.` };
       }
+    }
+  }
+  // 05/12 : « enlève tout après X » / « enlève la dernière phrase » / « enlève X » → coupe EXACTE par le code (instantané, le reste
+  // ne bouge pas), et la coupe est retenue pour les prochains brouillons (03/12 « apartir de dites moi », 05/12 « après su vous souhaitez »)
+  if (!yes && !no && !asText) {
+    const DE = await import('./draft-edits.js').catch(() => null);
+    const ed = DE?.applyDraftEdit(message, p.draft);
+    if (DE && ed) {
+      await kvSet(PENDING_KEY, JSON.stringify({ ...p, draft: ed.draft }), 12 * 3600);
+      await saveWaDraft(p.chat, (await drafts())[p.chat.toLowerCase()]?.preview ?? '', ed.draft).catch(() => {});
+      await DE.noteDraftEdit(ed, p.chat).catch(() => {});
+      if (p.voice) await prepareWaVoice(p.chat, ed.draft).catch(() => false);
+      return { reply: `✂️ Coupé : « ${ed.removed.length > 160 ? ed.removed.slice(0, 160) + '…' : ed.removed} »\n\n✍️ Nouvelle version pour ${p.chat} :\n« ${ed.draft} »\n\nRéponds « oui » pour l'envoyer${p.voice ? ' (en vocal avec ta voix)' : ''}, « non » pour laisser, ou dis-moi quoi changer. (Je retiens : je n'écrirai plus ce genre de passage.)` };
     }
   }
   if (!yes && !no && !asText) {

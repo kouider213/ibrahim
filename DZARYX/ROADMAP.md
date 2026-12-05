@@ -5,6 +5,9 @@
 
 ---
 
+## Brouillons qui apprennent de ses coupes (✅ 06/12/2026)
+- « enlève tout après X » coupé par le code ; les coupes retenues guident les brouillons WhatsApp + TikTok suivants (draft-edits.ts).
+
 ## Pubs animées + sa pub à lui (✅ 30/11/2026)
 - ✅ Pub motion design par Dzaryx (style « Tout Oran », voix naturelle, 3 idées au choix) — pubmg/ + marketing/pub-mg.ts
 - ✅ Sa pub (sa musique) par Telegram ou app MONTAGE › 📤 Ma pub → légende + publier maintenant / au meilleur moment
