@@ -2,9 +2,15 @@
 
 > **CE FICHIER EST MIS À JOUR À CHAQUE FIN DE SESSION.**
 > Tout agent AI lit ce fichier EN PREMIER pour savoir où en est le projet.
-> Dernière mise à jour : **2026-11-27**.
+> Dernière mise à jour : **2026-12-05**.
 
 ---
+
+## ⚡ Session 2026-12-05 soir — Parents sous son toit, WhatsApp + TikTok ensemble, emojis coupés
+- Ses parents vivent avec lui : plus aucune phrase « appelle ta mère / prends des nouvelles de tes parents » (listes fixes retirées, HOME_FACT dans tous les textes générés, filtre conversation/family-guard.ts sur tout ce qui part).
+- 18h30 : un seul message Ibrahim (papa-time 18h45, se tait si le Quotidien Ibrahim est parti).
+- PC cloud : WhatsApp dans sa propre fenêtre Chrome → WhatsApp et TikTok restent actifs en même temps même si une autre page est ouverte (cdp.new_tab ouvre hors fenêtre WhatsApp). Vérifié en vrai.
+- Telegram : un texte coupé au milieu d'un emoji ne fait plus planter l'envoi (message de 20h00 perdu) — nettoyé dans tg-outbox et tgcall.
 
 ## ⚡ Session 2026-11-28 nuit — Veille hebdo (atelier)
 - Telegram : message MODIFIÉ (≤ 15 min) → Dzaryx répond à la version corrigée (✏️) et un nouveau rappel remplace celui de l'ancienne version (utils/correction-turn.ts). Messages envoyés coup sur coup traités l'un après l'autre ; même message renvoyé pendant la réponse = pas de doublon. Détails : CHANGELOG 28/11 nuit.
