@@ -161,7 +161,8 @@ export async function draftStyleHint(): Promise<string> {
   const ends = recent.filter(l => l.kind === 'cut_end');
   const ex = recent.slice(-5).reverse().map(l => `« ${l.removed.replace(/\s+/g, ' ').slice(0, 140)} »`).join(' ; ');
   return `\n\nCE QUE KOUIDER A DÉJÀ COUPÉ DANS TES BROUILLONS (${recent.length} fois ces dernières semaines${ends.length ? `, dont ${ends.length} fois la FIN du message` : ''}) — ne réécris plus ce genre de passage : ${ex}.`
-    + (ends.length >= 2 ? ' Il veut des messages qui S\'ARRÊTENT dès que l\'info utile est dite : pas de phrase finale de politesse ou de relance (« Si vous souhaitez… », « n\'hésitez pas… », « Dites-moi… », « À tout de suite ! », proposition d\'appel ou de visite) sauf s\'il l\'a demandée.' : '');
+    + (ends.length >= 2 ? ' Il veut des messages qui S\'ARRÊTENT dès que l\'info utile est dite : pas de phrase finale de politesse ou de relance (« Si vous souhaitez… », « n\'hésitez pas… », « Dites-moi… », « À tout de suite ! », proposition d\'appel ou de visite) sauf s\'il l\'a demandée.' : '')
+    + ' (Ses règles écrites restent prioritaires : au 1er échange d\'une demande de location, la question dates + âge du conducteur reste.)';
 }
 
 /** Pour le rapport / l'app : nombre de retouches retenues. */
