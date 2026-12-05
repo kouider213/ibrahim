@@ -1,3 +1,6 @@
+## 2026-12-05 — Messages Telegram coupés au milieu d'un emoji
+- Cas réel 20h00 : un message du cerveau coupé à 1000 caractères (slice JS) finissait par un demi-emoji → Pyrogram plantait (« utf-16-le can't decode ») et le message n'est jamais arrivé. Demi-emojis retirés dans tg-outbox push() (backend) et tg_format (tgcall).
+
 ## 2026-12-05 — Parents sous son toit + WhatsApp et TikTok visibles en même temps
 - Plus jamais « appelle ta mère / prends des nouvelles de tes parents » : phrases fixes retirées (Baraka du vendredi, missions Liberté), HOME_FACT ajouté à tous les textes générés (ai-util), règle dans SA VIE (constants) et Grand Coach, filtre de sortie conversation/family-guard.ts (Telegram + réponses du cerveau).
 - 18h30 : plus deux messages Ibrahim (papa-time passe à 18h45 et se tait si le Quotidien Ibrahim est parti) ; plus de « ça fait 16 jours que je n'ai rien noté » culpabilisant.

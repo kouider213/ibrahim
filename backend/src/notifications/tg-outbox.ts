@@ -25,6 +25,8 @@ async function readHeld(): Promise<Held[]> {
 }
 
 async function push(actor: string, m: TgOutMessage, passShield = false): Promise<void> {
+  // 05/12 : slice(0, N) peut couper un emoji en deux → demi-emoji refusé par Telegram (message de 20h00 perdu) → retiré
+  if (m.text) m = { ...m, text: m.text.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '') };
   // 09/11 : le bouclier famille (automatique) ne retient plus les messages des clients WhatsApp ; « ne me dérange pas » oui
   // 26/11 (Kouider : « Dzaryx m'a pas prévenu qu'il a partagé la vidéo ») : la réponse à SON choix (pub publiée à l'heure qu'il a
   // choisie) était gardée par le bouclier jusqu'à 22h30 → passShield la laisse passer (bouclier seulement, pas « ne me dérange pas »)
