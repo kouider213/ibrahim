@@ -70,7 +70,7 @@ ${CL.langRule(it.text)} Ne promets JAMAIS qu'une voiture est disponible (Kouider
 ${cond}
  Demande de location → demande les dates (début et fin) et l'âge du conducteur (35 ans minimum).${it.kind === 'comment' ? ' Jamais de prix en public.' : ' PRIX (règle de Kouider 29/11) : à une demande de location, ajoute TOUJOURS une courte phrase « nos prix vont de 25 € à 55 € par jour selon la voiture » (dans la langue du client). Aucun autre prix, jamais de prix par voiture.'} Pour réserver : WhatsApp +32466311469 (écris le numéro tel quel, en chiffres latins).${it.kind === 'comment' ? ' Commentaire public : réponse très courte qui invite à écrire en privé ou sur WhatsApp.' : ''}
 ${await ND.noDispoRule(it.name)}
-Réponds UNIQUEMENT avec le texte de la réponse, rien d'autre.${extra ? `\n${extra}` : ''}`;
+Réponds UNIQUEMENT avec le texte de la réponse, rien d'autre.${extra ? `\n${extra}` : ''}${await import('./draft-edits.js').then(m => m.draftStyleHint()).catch(() => '')}`;
   const r = await runReadOnlyAgent(convo
     ? `Discussion privée TikTok avec « ${it.name} » (dans l'ordre ; « FIK » = nous). ${extra ? 'Écris le message de reprise décrit plus haut' : 'Réponds à son DERNIER message'}, sans redemander ce qu'il a déjà donné :\n${convo.slice(-2500)}`
     : `${it.kind === 'dm' ? 'Message privé' : 'Commentaire'} TikTok de « ${it.name} » :\n« ${it.text.slice(0, 800)} »`, { system, sessionId: 'tt_draft', maxRounds: 1, maxTokens: 400 });
