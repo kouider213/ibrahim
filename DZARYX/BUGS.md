@@ -7,6 +7,9 @@
 
 ## Bugs Ouverts 🔴
 
+### B069 — Brouillon propriétaire avec appel / visite au lieu du report décembre (05/12 10h09 et 13h23) ✅ FIXÉ
+Prospect gestion de biens (4 F3) : deux brouillons proposaient « échanger par téléphone / visite sur place » puis « Kouider peut vous appeler » ; Kouider a retiré deux fois et dicté « laissez-nous terminer décembre ». Gabarit verrouillé « prospection différée » (`gestion-biens.ts` applyReport / reportRule / offre_gestion report) appliqué aux brouillons WhatsApp, à la relecture `whatsapp_web send` et à la règle des cerveaux.
+
 ### B065 — Client WhatsApp sans réponse à 22h34 (10/11) ✅ FIXÉ
 Bouclier du soir fini à 22h30, gardien de nuit à 23h00 : trou de 30 min. Le gardien prend le relais dès 22h30 (`night-guard.ts`).
 
