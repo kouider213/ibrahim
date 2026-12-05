@@ -1,3 +1,6 @@
+## 2026-12-05 — Contrôle de nuit : un repas n'est plus un record
+- forme-records.ts : mes_records noter → looksLikeMeal() (dürum, salade, frites, sauce, mangé…, sans mot de sport) → redirigé vers forme meal_text (compteur calories), rien noté dans les records. Replay 04/12 : « Durum salade… » était noté « 19 min 46 s ».
+
 ## 2026-12-04 — Revue : trous bouchés
 - Prix client d'une voiture « en % » changé via PRIX (PATCH /api/cars) ou l'outil Dzaryx → base_price recalculé (partners.carPctOwner).
 - Prospects GESTION : OWNER_RE (« mes appartements », confier, gestion…) au lieu de PARTNER_RE (un client qui CHERCHE un appart n'est plus un propriétaire).
