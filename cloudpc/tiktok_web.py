@@ -20,7 +20,7 @@ from pathlib import Path
 
 import aiohttp
 
-from cdp import Page, cdp_json
+from cdp import Page, cdp_json, new_tab
 
 log = logging.getLogger('cloudpc.tt')
 URL = 'https://www.tiktok.com/messages?allow_label=true&lang=fr&scene=business'
@@ -237,7 +237,7 @@ async def publish(url: str, caption: str, dry: bool = False) -> dict:
             for t in cdp_json('/json/list'):
                 if t['type'] == 'page' and '/tiktokstudio/upload' in t['url']:
                     cdp_json(f"/json/close/{t['id']}")
-            cdp_json('/json/new?' + UPLOAD, 'PUT')
+            new_tab(UPLOAD)
             await asyncio.sleep(2)
             async with Page('https://www.tiktok.com/tiktokstudio/upload', UPLOAD) as p:
                 await p.call('Page.bringToFront', {})   # 04/12 : onglet caché (WhatsApp devant) = clics ignorés par Chrome

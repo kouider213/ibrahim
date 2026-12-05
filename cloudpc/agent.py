@@ -30,6 +30,7 @@ from pathlib import Path
 import socketio
 
 import tiktok_web
+from cdp import new_tab
 import whatsapp_web
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -245,7 +246,7 @@ async def on_open_url(d):
         return {'ok': False, 'error': 'url manquante'}
     if '://' not in url:
         url = 'https://' + url
-    t = await run(lambda: cdp_json('/json/new?' + urllib.parse.quote(url, safe=':/?&=%#+@,;~'), 'PUT'))
+    t = await run(lambda: new_tab(urllib.parse.quote(url, safe=':/?&=%#+@,;~')))
     await run(lambda: cdp_json(f"/json/activate/{t['id']}") if t else None)
     return ok(f'ouvert : {url}')
 
@@ -477,7 +478,7 @@ async def on_file_open(d):
         subprocess.Popen(['soffice', '--norestore', str(p)], env={**os.environ, 'DISPLAY': DISPLAY},
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         return ok(f'{p.name} ouvert dans LibreOffice')
-    t = await run(lambda: cdp_json('/json/new?' + urllib.parse.quote(p.as_uri(), safe=':/'), 'PUT'))
+    t = await run(lambda: new_tab(urllib.parse.quote(p.as_uri(), safe=':/')))
     if isinstance(t, dict):
         await run(lambda: cdp_json(f"/json/activate/{t['id']}"))
     return ok(f'{p.name} ouvert dans Chrome')

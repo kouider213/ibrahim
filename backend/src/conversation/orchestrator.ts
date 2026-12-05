@@ -10,6 +10,7 @@ import { openTasksContext }                       from '../integrations/team-tas
 import { trackEpisode }                           from './episode-tracker.js';
 import { type OrgMember, DEFAULT_MEMBER }        from '../orchestrator/org-resolver.js';
 import { scrubBanned } from './banned-words.js';
+import { scrubParentCalls } from './family-guard.js';
 import { guardResponse, applyScopeGuard, phantomGuard, PHANTOM_REFUSAL, earlyToolAvailabilityCheck, stripWorkBreak, fixLanguageSlips } from './response-guard.js';
 import { checkAntiHallucination, fastPathGuard, localizeGuard, FAST_PATH_REFUSAL, type HallucinationCheck, type GuardLang } from '../orchestrator/anti-hallucination.js';
 import { detectLanguage } from './language-detector.js';
@@ -1250,5 +1251,6 @@ function oranize(text: string, _actor?: { ownerKey?: string }): string {
     .replace(/\bdyal\b/gi, 'ta3')
     .replace(/\bwakha\b/gi, 'yesah');
   for (const [ma, dz] of MOROCCAN_AR) out = out.replace(new RegExp(`(^|[^\\u0600-\\u06FF])${ma}(?![\\u0600-\\u06FF])`, 'g'), `$1${dz}`);
-  return scrubBanned(fixLanguageSlips(stripWorkBreak(out), _actor?.ownerKey === 'kouider'));
+  const k = _actor?.ownerKey === 'kouider';
+  return scrubBanned(fixLanguageSlips(stripWorkBreak(k ? scrubParentCalls(out) : out), k));
 }

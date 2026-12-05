@@ -104,7 +104,10 @@ export async function jobPapaTime(): Promise<string> {
   } else if (hour >= 12 && !off) {
     const last = together(log).sort((a, b) => b.at - a.at)[0];
     if (last && last.at > Date.now() - 2 * 86_400_000) return 'temps passé récemment';
-    msg = `💛 Ça fait ${last ? `${Math.floor((Date.now() - last.at) / 86_400_000)} jours` : 'un moment'} que je n'ai rien noté avec ${p.name}. Ce soir, même 15 minutes : ${idea('home', p.born)} ?\n(Dis-moi « j'ai joué avec ${p.name} » et je le note.)`;
+    // 05/12 : à 18h30 il recevait DEUX messages Ibrahim (celui-ci + « Ce soir avec Ibrahim » du Quotidien), dont un
+    // « ça fait 16 jours que je n'ai rien noté » culpabilisant alors qu'il vit avec son fils. Quotidien actif → on se tait.
+    if (await kvGet(`quotidien:sent:ibrahim:${now.date}`).catch(() => null)) return 'déjà le message Ibrahim du Quotidien';
+    msg = `💛 Ce soir, 15 minutes rien qu'avec ${p.name} : ${idea('home', p.born)} ?\n(Dis-moi « j'ai joué avec ${p.name} » et je le note.)`;
   }
   if (!msg) return 'rien à dire';
   await kvSet(NUDGE_KEY(now.date), '1', 36 * 3600);

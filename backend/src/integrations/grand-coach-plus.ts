@@ -297,7 +297,7 @@ export async function saving(input: Row): Promise<string> {
 
 // ── 18. Baraka du vendredi ───────────────────────────────────────────────────
 export function baraka(): string {
-  const ideas = ['une petite sadaqa (même 1 €, ou payer un café à quelqu\'un)', 'appeler ta mère ou ton père, juste pour prendre des nouvelles', 'remercier quelqu\'un qui t\'a aidé cette semaine (Houari ?)', 'un message à un ami que tu n\'as pas vu depuis longtemps'];
+  const ideas = ['une petite sadaqa (même 1 €, ou payer un café à quelqu\'un)', 'aider quelqu\'un dans le besoin autour de toi (un voisin, un collègue)', 'remercier quelqu\'un qui t\'a aidé cette semaine (Houari ?)', 'un message à un ami que tu n\'as pas vu depuis longtemps'];
   return `🤲 Baraka du vendredi : « la sadaqa ne diminue jamais une richesse ». Aujourd'hui : ${ideas[dayIdx(localNow().date) % ideas.length]}.`;
 }
 

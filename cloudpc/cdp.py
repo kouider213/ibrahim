@@ -18,6 +18,17 @@ def cdp_json(path: str, method: str = 'GET'):
         return body   # /json/activate répond « Target activated »
 
 
+def new_tab(url: str):
+    """Nouvel onglet HORS de la fenêtre WhatsApp (05/12 : WhatsApp a sa propre fenêtre, il doit rester visible)."""
+    try:
+        other = next((t for t in cdp_json('/json/list') if t['type'] == 'page' and not t['url'].startswith('https://web.whatsapp.com')), None)
+        if other:
+            cdp_json(f"/json/activate/{other['id']}")
+    except Exception:
+        pass
+    return cdp_json('/json/new?' + url, 'PUT')
+
+
 class Page:
     """Session CDP attachée à l'onglet dont l'adresse commence par `prefix` (créé s'il n'existe pas)."""
 
@@ -29,7 +40,9 @@ class Page:
     async def __aenter__(self):
         tab = next((t for t in cdp_json('/json/list') if t['type'] == 'page' and t['url'].startswith(self.prefix)), None)
         if not tab:
-            tab = cdp_json('/json/new?' + self.url, 'PUT')
+            # 05/12 : WhatsApp a SA fenêtre (whatsapp_web._own_window) ; un nouvel onglet s'ouvre dans la dernière fenêtre active →
+            # on active d'abord un onglet hors WhatsApp pour qu'il n'aille pas cacher WhatsApp.
+            tab = new_tab(self.url) if not self.prefix.startswith('https://web.whatsapp.com') else cdp_json('/json/new?' + self.url, 'PUT')
         self.target = tab['id']
         self.http = aiohttp.ClientSession()
         self.ws = await self.http.ws_connect(tab['webSocketDebuggerUrl'], max_msg_size=0)

@@ -53,6 +53,7 @@ export async function queueTelegramMessage(text: string, image?: string, actor =
   if (actor === 'kouider') {   // 21/11 : surnoms interdits (« mon rebeu ») retirés de tout ce qui part
     const bw = await import('../conversation/banned-words.js');
     text = bw.scrubBanned(text, await bw.loadBanned().catch(() => []));
+    text = (await import('../conversation/family-guard.js')).scrubParentCalls(text);   // 05/12 parents sous son toit
   }
   if (actor === 'kouider' && !bypassDigest && !image && !file) {   // tri anti-bruit (digest.ts)
     const { routeOf, addToDigest, addToMorning } = await import('./digest.js');
