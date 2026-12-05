@@ -1061,6 +1061,9 @@ MD_IMAGE = re.compile(r'!\[([^\]]*)\]\((https?://[^)\s]+)\)')
 
 def tg_format(text: str) -> str:
     """Markdown du cerveau → ce que Telegram affiche (03/11 : « ### 1. Titre », « --- » et « * » apparaissaient bruts)."""
+    # 05/12 : un texte coupé côté backend au milieu d'un emoji (slice JS) laissait un demi-emoji → Pyrogram plantait
+    # (« utf-16-le can't decode… ») et le message de 20h00 n'est jamais parti → on retire les demi-emojis
+    text = re.sub('[\ud800-\udfff]', '', text)
     out = []
     for line in text.split('\n'):
         if re.fullmatch(r'\s*([-*_—])\1{2,}\s*', line):          # --- / *** : ligne de séparation → rien
