@@ -120,7 +120,50 @@ async def _page(front: bool = True):
             cdp_json(f"/json/close/{t['id']}")
     except Exception as e:
         log.warning('onglets WhatsApp en double : %s', e)
+    await _own_window()
     return _UseHere('https://web.whatsapp.com', URL, front)
+
+
+async def _own_window():
+    """05/12 Kouider : « il doit savoir travailler avec WhatsApp et TikTok via le serveur même si une autre page est ouverte ».
+    Un seul onglet visible par fenêtre : WhatsApp et TikTok dans la MÊME fenêtre = l'un des deux toujours « hidden »
+    (clics ignorés, minuteurs ralentis). WhatsApp vit donc dans SA propre fenêtre : chacun reste visible et l'un ne vole
+    plus jamais la place de l'autre."""
+    try:
+        pages = [t for t in cdp_json('/json/list') if t['type'] == 'page']
+        wa = next((t for t in pages if t['url'].startswith('https://web.whatsapp.com')), None)
+        others = [t for t in pages if t is not wa]
+        if not others:
+            return
+        import aiohttp
+        ver = cdp_json('/json/version')
+        async with aiohttp.ClientSession() as http:
+            async with http.ws_connect(ver['webSocketDebuggerUrl'], max_msg_size=0) as ws:
+                seq = 0
+
+                async def call(method, params):
+                    nonlocal seq
+                    seq += 1
+                    await ws.send_json({'id': seq, 'method': method, 'params': params})
+                    while True:
+                        r = await asyncio.wait_for(ws.receive_json(), 15)
+                        if r.get('id') == seq:
+                            return r.get('result', {})
+
+                if wa:
+                    mine = (await call('Browser.getWindowForTarget', {'targetId': wa['id']})).get('windowId')
+                    for o in others:
+                        if (await call('Browser.getWindowForTarget', {'targetId': o['id']})).get('windowId') == mine:
+                            break
+                    else:
+                        return   # déjà seul dans sa fenêtre
+                    cdp_json(f"/json/close/{wa['id']}")
+                    await asyncio.sleep(1)
+                await call('Target.createTarget', {'url': URL, 'newWindow': True, 'background': True})
+                log.info('WhatsApp ouvert dans sa propre fenêtre (toujours visible, même avec TikTok ouvert)')
+                await asyncio.sleep(8)
+    except Exception as e:
+        log.warning('fenêtre WhatsApp séparée : %s', e)
 
 
 class _UseHere(Page):

@@ -32,7 +32,7 @@ async function aiInner(prompt: string, opts: { system?: string; quality?: boolea
 async function aiOnce(prompt: string, opts: { system?: string; quality?: boolean; max?: number; images?: Array<{ base64: string; mime: string }> }): Promise<string> {
   // 07/11 Kouider : « je t'ai dit hier que je n'ai JAMAIS de pause au travail, et aujourd'hui il m'en reparle » → fait fixe ajouté
   // à tous les textes générés qui parlent de lui (coach, mentor, matin, missions…), pas seulement au cerveau principal.
-  if (/kouider/i.test(prompt) || /kouider/i.test(opts.system ?? '')) opts = { ...opts, system: `${opts.system ? `${opts.system}\n\n` : ''}${WORK_FACT}` };
+  if (/kouider/i.test(prompt) || /kouider/i.test(opts.system ?? '')) opts = { ...opts, system: `${opts.system ? `${opts.system}\n\n` : ''}${WORK_FACT}\n${(await import('../conversation/family-guard.js')).HOME_FACT}` };
   const bw = await import('../conversation/banned-words.js');
   const banned = await bw.loadBanned().catch(() => [] as string[]);
   if (banned.length) opts = { ...opts, system: `${opts.system ? `${opts.system}\n\n` : ''}${bw.bannedFact(banned)}` };
@@ -44,7 +44,8 @@ async function aiOnce(prompt: string, opts: { system?: string; quality?: boolean
     model: opts.quality ? CLAUDE_MAIN : CLAUDE_FAST, max_tokens: opts.max ?? 1200,
     ...(opts.system ? { system: opts.system } : {}), messages: [{ role: 'user', content }],
   }, opts.quality ? QUALITY : undefined);
-  return bw.scrubBanned(r.content.map(b => (b.type === 'text' ? b.text : '')).join('').trim(), banned);
+  const fg = await import('../conversation/family-guard.js');
+  return fg.scrubParentCalls(bw.scrubBanned(r.content.map(b => (b.type === 'text' ? b.text : '')).join('').trim(), banned));
 }
 
 export async function kvJson<T>(key: string, fallback: T): Promise<T> {

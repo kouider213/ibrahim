@@ -413,7 +413,7 @@ const JOBS = [
   },
   {
     name:  'papa-time',
-    cron:  '30 9,18 * * *',         // 9h30 jour off : idée de sortie avec le petit ; 18h30 : rien depuis 2 jours → petit rappel
+    cron:  '45 9,18 * * *',         // 05/12 : 18h45 (après le Quotidien Ibrahim 18h30) ; 9h45 jour off : idée de sortie avec le petit ; 18h30 : rien depuis 2 jours → petit rappel
     tz:    'Europe/Brussels',
   },
   {

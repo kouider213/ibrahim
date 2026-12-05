@@ -1,3 +1,8 @@
+## 2026-12-05 — Parents sous son toit + WhatsApp et TikTok visibles en même temps
+- Plus jamais « appelle ta mère / prends des nouvelles de tes parents » : phrases fixes retirées (Baraka du vendredi, missions Liberté), HOME_FACT ajouté à tous les textes générés (ai-util), règle dans SA VIE (constants) et Grand Coach, filtre de sortie conversation/family-guard.ts (Telegram + réponses du cerveau).
+- 18h30 : plus deux messages Ibrahim (papa-time passe à 18h45 et se tait si le Quotidien Ibrahim est parti) ; plus de « ça fait 16 jours que je n'ai rien noté » culpabilisant.
+- PC cloud : WhatsApp dans SA propre fenêtre Chrome (_own_window) → WhatsApp et TikTok restent visibles en même temps, même avec une autre page ouverte ; nouveaux onglets ouverts hors de la fenêtre WhatsApp (cdp.new_tab) ; Chrome sans ralentissement des onglets en arrière-plan. Testé : WA visible avec Wikipédia + action TikTok, statut/non lues/vidéos TikTok OK.
+
 ## 2026-12-05 — Liberté : « j'ai déjà pris X » n'est plus additionné
 - liberte prise : si n = total déjà noté aujourd'hui (et pas nouvelle:true) → rien ajouté, c'est son total redit. Cas réel 03/12 9h51 : 3 + 3 = 6 notés, faux dépassement. Descriptions outil : « j'ai DÉJÀ pris X » → action total.
 - Contrôle de nuit 04/12 vérifié contre les vraies réponses : Waze/séance, escouade, dürum = bonnes en vrai (le rejeu manque le contexte injecté et lit l'état du lendemain, ex. squad:last).

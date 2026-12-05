@@ -40,7 +40,8 @@ while kill -0 $XPID 2>/dev/null; do
   prefs
   "$CHROME" --user-data-dir="$DATA/profile" --remote-debugging-port=9223 --remote-debugging-address=127.0.0.1 \
     --no-first-run --no-default-browser-check --start-maximized --lang=fr-FR --accept-lang=fr-FR,fr,en --disable-dev-shm-usage \
-    --password-store=basic --no-sandbox --disable-features=Translate --disable-session-crashed-bubble \
+    --password-store=basic --no-sandbox --disable-features=Translate,CalculateNativeWinOcclusion,IntensiveWakeUpThrottling --disable-session-crashed-bubble \
+    --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-renderer-backgrounding \
     "--window-size=${SIZE/x/,}" --window-position=0,0 https://www.google.com/ >>"$DATA/chrome.log" 2>&1
   echo "$(date -Is) Chrome fermé → relance dans 2 s" >>"$DATA/chrome.log"
   sleep 2
