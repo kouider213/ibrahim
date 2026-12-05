@@ -1,3 +1,7 @@
+## 2026-12-05 — Liberté : « j'ai déjà pris X » n'est plus additionné
+- liberte prise : si n = total déjà noté aujourd'hui (et pas nouvelle:true) → rien ajouté, c'est son total redit. Cas réel 03/12 9h51 : 3 + 3 = 6 notés, faux dépassement. Descriptions outil : « j'ai DÉJÀ pris X » → action total.
+- Contrôle de nuit 04/12 vérifié contre les vraies réponses : Waze/séance, escouade, dürum = bonnes en vrai (le rejeu manque le contexte injecté et lit l'état du lendemain, ex. squad:last).
+
 ## 2026-12-05 — Contrôle de nuit : un repas n'est plus un record
 - forme-records.ts : mes_records noter → looksLikeMeal() (dürum, salade, frites, sauce, mangé…, sans mot de sport) → redirigé vers forme meal_text (compteur calories), rien noté dans les records. Replay 04/12 : « Durum salade… » était noté « 19 min 46 s ».
 

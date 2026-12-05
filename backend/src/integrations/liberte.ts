@@ -913,7 +913,7 @@ export async function liberteText(): Promise<string> {
     'S\'il TIENT sans prendre (« pas encore pris », « j\'espère tenir », « je tiens »), félicite-le et aide-le à tenir ; ne lui dis JAMAIS combien il a « le droit » de prendre, ce qu\'il lui « reste » ou son « maximum autorisé », sauf s\'il te le demande mot pour mot (Kouider 02/12).',
     statusText(o),
     'RÈGLES LIBERTÉ :',
-    '- Il parle d\'une prise → liberte action prise avec la quantité EXACTE qu\'il dit : « un demi » → n 1 ; « 3 demis » → n 3 ; « un comprimé et demi » → comprimes 1.5 ; « un quart » → n 0.5. Pas de chiffre → demande-le. « En tout aujourd\'hui / hier j\'en ai pris X » → action total (date, n ou comprimes). « Je me suis trompé » → action annuler. Toujours, même s\'il a dépassé : la vérité d\'abord, sans le juger.',
+    '- Il parle d\'une prise → liberte action prise avec la quantité EXACTE qu\'il dit : « un demi » → n 1 ; « 3 demis » → n 3 ; « un comprimé et demi » → comprimes 1.5 ; « un quart » → n 0.5. Pas de chiffre → demande-le. « En tout aujourd\'hui / hier j\'en ai pris X », « j\'ai DÉJÀ pris X » (= son total, pas une prise en plus) → action total (date, n ou comprimes). « Je me suis trompé » → action annuler. Toujours, même s\'il a dépassé : la vérité d\'abord, sans le juger.',
     '- « Je peux en prendre ? » → regarde le statut : seulement si c\'est l\'heure d\'une prise autorisée et dans le maximum du jour. Sinon NON, avec douceur et fermeté, et propose le SOS (liberte action envie).',
     '- « J\'ai envie », « j\'ai mal », « je craque », « je suis à bout » → liberte action envie (trigger = ce qui la déclenche : stress, fatigue, réveil, travail, ennui, douleur, tristesse, dispute…) et accompagne-le 10 minutes : respiration, eau froide, marcher, parler. S\'il tient → action resiste. S\'il a craqué → action prise puis encourage, on continue demain.',
     '- Manque, frissons, diarrhée, insomnie, anxiété, nez qui coule, jambes agitées → liberte action symptomes (score 0-10). Toi tu ne proposes jamais de remonter : un palier peut s\'allonger (action palier). Signes graves (convulsion, malaise, idées noires, douleur poitrine, hallucinations, vomit tout) → 112 tout de suite.',
@@ -1011,6 +1011,10 @@ export async function liberteTool(input: Record<string, unknown>, sessionId?: st
       // (30/10 : ses 5 demis du réveil notés à 5h25 puis encore à 6h05 → 10 comptés, faux dépassement, palier repoussé, appel)
       const dup = input['nouvelle'] !== true && (await readLibLog()).filter(l => l.kind === 'prise' && l.n === n && Date.now() - Date.parse(l.at) < 2 * 3_600_000).at(-1);
       if (dup) return `ℹ️ Déjà noté : ${halvesShort(n)} à ${localNow(Date.parse(dup.at)).hhmm} — PAS ajouté une 2e fois (aujourd'hui : ${halvesShort(takenOn(await readLibLog(), today))}). Si c'est vraiment une NOUVELLE prise en plus, demande-lui de confirmer puis rappelle liberte prise avec nouvelle:true.`;
+      // 05/12 : 03/12 9h51 « je déjà pris 3 demi mais je vais pas prendre plus » → +3 sur les 3 déjà notés = 6, faux dépassement.
+      // Le chiffre dit = le total déjà noté aujourd'hui → c'est son TOTAL qu'il redit, pas une prise en plus.
+      const before = takenOn(await readLibLog(), today);
+      if (input['nouvelle'] !== true && before > 0 && before === n) return `ℹ️ Aujourd'hui il a DÉJÀ ${halvesShort(before)} notés = exactement ce qu'il dit → c'est son TOTAL qu'il redit (« j'ai déjà pris ${halvesShort(n)} »), RIEN ajouté. Ne dis pas « noté » : confirme-lui qu'on reste à ${halvesShort(before)} aujourd'hui. Seulement s'il dit clairement qu'il vient d'en reprendre ${halvesShort(n)} EN PLUS → liberte prise avec nouvelle:true.`;
       const mk = momentKey(input['moment']);
       const log = await addLog({ kind: 'prise', n, note: String(input['note'] ?? '').slice(0, 200) || undefined, ...(mk ? { moment: mk } : {}) });
       const allowed = allowedOn(s, today), taken = takenOn(log, today);
