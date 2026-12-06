@@ -22,6 +22,7 @@ export async function makeInvoice(o: InvoiceInput): Promise<{ rec: InvoiceRec; b
   const kind: 'facture' | 'recu' = isRegistered(c) ? 'facture' : 'recu';
   const cur = String(b.currency ?? 'EUR');
   const ttc = Number(b.final_price ?? b.total_price ?? 0);
+  if (/cancel|annul|reject|refus/i.test(String(b.status ?? ''))) throw new Error('Réservation annulée : pas de reçu ni de facture.');
   if (!(ttc > 0)) throw new Error('Cette réservation n\'a pas de prix total : impossible de faire la pièce.');
   const days = Number(b.nb_days) || Math.max(1, Math.round((Date.parse(String(b.end_date)) - Date.parse(String(b.start_date))) / 86_400_000));
   const rate = kind === 'facture' && c.status !== 'auto_entrepreneur' ? (c.tva ?? 0) : 0;
@@ -108,7 +109,9 @@ export function renderInvoicePdf(d: InvoiceDraw): Promise<Buffer> {
     };
     if (rate) { tot('Total HT', money(ht, cur)); tot(`TVA ${rate} %`, money(tva, cur)); }
     tot(rate ? 'Total TTC' : 'Total', money(ttc, cur), true);
-    const paid = Number(b.total_paid ?? b.amount_paid ?? b.paid_amount ?? 0);
+    // règle FIK : voiture récupérée (début passé + confirmée/en cours/terminée) ou PAID = tout payé
+    const picked = String(b.start_date ?? '').slice(0, 10) <= today && /^(confirmed|accepted|active|completed)$/i.test(String(b.status ?? ''));
+    const paid = picked || /^paid$/i.test(String(b.payment_status ?? '')) ? ttc : Number(b.total_paid ?? b.amount_paid ?? b.paid_amount ?? 0);
     if (paid > 0 && paid < ttc) { tot('Déjà payé', money(paid, cur)); tot('Reste à payer', money(ttc - paid, cur)); }
     y += 8;
     doc.font('Helvetica').fontSize(9.5).fillColor(INK).text(`Arrêté${kind === 'facture' ? 'e la présente facture' : ' le présent reçu'} à la somme de : `, X, y, { continued: true })

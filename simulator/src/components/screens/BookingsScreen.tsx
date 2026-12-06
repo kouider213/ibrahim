@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { openClient, ClientName } from '../ClientSheet.tsx';
-import { business, type Booking, type Car, type ClientOperation, type ClientDetail } from '../../services/api.ts';
+import { business, apiFetch, type Booking, type Car, type ClientOperation, type ClientDetail } from '../../services/api.ts';
 import { SkeletonCards, SearchPill } from '../ui/Premium.tsx';
 import { T, tone, Screen, PageHeader, HeadBtn, Segmented, Kpi, KpiGrid, Card, Row, Avatar, Badge, Btn, btnStyle, ActionBtn, Empty, Sheet, Field, inputStyle as inputStyleKit, waLink, money } from '../ui/Kit.tsx';
 import { Ico } from '../ui/Icon.tsx';
@@ -320,7 +320,7 @@ export default function BookingsScreen({ onNavigateVoice: _, actor = 'kouider' }
                     <Badge color={payCol}>{payLbl}</Badge>
                   </div>
                 </div>
-                {isExp && <BookingFiche b={b} ccy={ccy} nb={nb} margin={mg} stLabel={ST_FR[st] ?? b.status} stCol={stCol} payLbl={payLbl} payCol={payCol} own={own}
+                {isExp && <BookingFiche b={b} ccy={ccy} nb={nb} margin={mg} stLabel={ST_FR[st] ?? b.status} stCol={stCol} payLbl={payLbl} payCol={payCol} own={own} docs={!isHouari}
                   onEdit={() => openEdit(b)} onDelete={() => void handleDelete(b.id)} />}
               </Card>
             );
@@ -575,10 +575,20 @@ function GpsCalculator() {
 }
 
 // ─── Fiche complète d'une réservation (15/11 : « quand je clique sur un client il devrait me donner toute sa fiche ») ───
-function BookingFiche({ b, ccy, nb, margin, stLabel, stCol, payLbl, payCol, own, onEdit, onDelete }: {
+function BookingFiche({ b, ccy, nb, margin, stLabel, stCol, payLbl, payCol, own, onEdit, onDelete, docs: canDoc }: {
   b: Booking; ccy: string; nb: number; margin: number | null; stLabel: string; stCol: string; payLbl: string; payCol: string; own: 'H' | 'K';
-  onEdit: () => void; onDelete: () => void;
+  onEdit: () => void; onDelete: () => void; docs?: boolean;
 }) {
+  // 06/12 : reçu (ou facture dès qu'il y a un NIF dans MA SOCIÉTÉ) en un toucher — une seule pièce par réservation
+  const [inv, setInv] = useState<{ busy?: boolean; msg?: string }>({});
+  const makeDoc = async () => {
+    setInv({ busy: true });
+    try {
+      const r = await apiFetch<{ invoice: { no: string; url?: string; kind: string }; existing: boolean }>('/api/company/invoice', { method: 'POST', body: JSON.stringify({ bookingId: b.id }) });
+      setInv({ msg: `${r.invoice.kind === 'facture' ? 'Facture' : 'Reçu'} ${r.invoice.no}${r.existing ? ' (déjà fait)' : ''}` });
+      if (r.invoice.url) window.open(r.invoice.url, '_blank');
+    } catch (e) { setInv({ msg: e instanceof Error ? e.message : 'Erreur' }); }
+  };
   const [detail, setDetail] = useState<ClientDetail | null>(null);
   useEffect(() => { if (b.client_phone) business.fetchClientDetail(b.client_phone).then(setDetail).catch(() => setDetail(null)); }, [b.client_phone]);
   const m = (n: number | null | undefined) => n == null ? '—' : money(n, ccy);
@@ -654,6 +664,9 @@ function BookingFiche({ b, ccy, nb, margin, stLabel, stCol, payLbl, payCol, own,
         </div>)}
       </div>}
       <button onClick={() => openClient({ name: b.client_name, phone: b.client_phone })} style={{ width: '100%', marginBottom: 10, minHeight: 46, borderRadius: 14, border: `1px solid ${tone(T.accent, 0.4)}`, background: tone(T.accent, 0.1), color: T.accent, fontSize: 14.5, fontWeight: 700, cursor: 'pointer', fontFamily: T.font }}><Ico e="👤" />Voir la fiche client complète ›</button>
+      {canDoc && <button onClick={() => void makeDoc()} disabled={inv.busy} style={{ width: '100%', marginBottom: 10, minHeight: 46, borderRadius: 14, border: `1px solid ${T.line}`, background: 'var(--dz-card)', color: T.text, fontSize: 14.5, fontWeight: 700, cursor: 'pointer', fontFamily: T.font }}>
+        <Ico e="🧾" />{inv.busy ? 'Création du PDF…' : inv.msg ?? 'Reçu / facture PDF'}
+      </button>}
       <div style={{ display: 'flex', gap: 8 }}>
         <ActionBtn icon="✏️" label="Modifier" color={T.warn} onClick={onEdit} />
         {b.client_phone && <ActionBtn icon="📞" label="Appeler" onClick={() => { window.location.href = `tel:${b.client_phone}`; }} />}
