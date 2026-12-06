@@ -4,6 +4,8 @@
 - Test : src/tests/draft-edits.test.ts (10 cas, dont les 2 vrais).
 
 ## 06/12/2026 (midi)
+- Vitesse : localNow() réutilise son Intl.DateTimeFormat → aperçu Liberté 3 s → 0,5 s, carte « Toi » 4,7 s → 1,5 s (résultat identique vérifié).
+- FORME : repas dit au cerveau (meal_text) = 1 seul appel IA ; le cerveau écrit le commentaire coach (consigne `ask`) — « 1 tartine » en vocal prenait 32 s.
 - Site : accueil mobile 3 Mo → 1 Mo (photos Cloudinary compressées via thumb(), image d'accueil webp préchargée, logo 8 Ko) ; LCP test mobile 12 s → 7 s (site b4d7eb9).
 - Backend : les logs de requêtes montrent le chemin complet (/api/...) pour repérer les pages lentes de l'app.
 

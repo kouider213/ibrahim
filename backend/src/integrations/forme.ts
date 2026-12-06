@@ -1095,7 +1095,7 @@ export async function formeTool(input: Record<string, unknown>): Promise<string>
       const txt = String(input.text ?? input.question ?? '');
       if ((await import('./liberte.js')).looksLikeMedText(txt)) return `❌ RIEN enregistré dans FORME : « ${txt.slice(0, 80)} » parle de ses DEMI-COMPRIMÉS (programme Liberté), pas de nourriture. Utilise l'outil liberte (action prise, n = nombre de demis).`;
     }
-    if (a === 'meal_text') { const r = await f.logMealText('kouider', String(input.text ?? input.question ?? '')); return `${r.message}\n\n(enregistré dans FORME et déjà envoyé sur son Telegram)${f.dinnerNote(r.meal)}`; }
+    if (a === 'meal_text') { const r = await f.logMealText('kouider', String(input.text ?? input.question ?? ''), undefined, undefined, { coach: false }); return `${r.message}\n\n(enregistré dans FORME et déjà envoyé sur son Telegram)${r.ask ? `\n\n[TON COMMENTAIRE DE COACH, à toi de l'écrire : ${r.ask}]` : ''}${f.dinnerNote(r.meal)}`; }
     if (a === 'food_cut') return await import('./forme-cut.js').then(m => m.cutText());
     if (a === 'meal_fix') return await f.fixMeal('kouider', String(input.text ?? input.question ?? ''), { date: typeof input.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input.date) ? input.date : undefined });
     if (a === 'food_check') return await f.checkFood(String(input.text ?? input.question ?? ''));
