@@ -36,7 +36,13 @@ export interface MonArgent {
     expenses: { total: number; byCat: Array<{ id: string; label: string; icon: string; amount: number }>; saveRate: number | null };
     realCurve: Array<{ ym: string; v: number }>; balancesAge: number; rate: number | null; depCats: Array<{ id: string; label: string; icon: string }>;
   };
+  // 06/12 : argent qui entre (salaire, heures sup, virement mensuel) + virements automatiques
+  incomes?: { recurrents: Array<{ id: string; label: string; amount: number; to: 'compte' | 'cash'; day: number }>; entrees: Array<{ d: string; amount: number; label: string; to: 'compte' | 'cash'; auto: boolean }> };
 }
+// 06/12 Kouider : « je vois pas un truc pour ajouter de l'argent sur mon compte (heures sup, virement de chaque mois) »
+const INCOME_TYPES = [
+  { id: 'Salaire', icon: 'card' }, { id: 'Heures sup', icon: 'clock' }, { id: 'Virement mensuel', icon: 'repeat' }, { id: 'Remboursement', icon: 'undo' }, { id: 'Autre', icon: 'plus' },
+] as const;
 export const SRC_COL: Record<string, string> = { prise: '#ef4444', fik: '#3d6bff', snus: '#12b76a', appartement: '#f97316', 'vente-voiture': '#8b5cf6', service: '#0d9488', autre: '#f59e0b', cash: '#64748b' };
 // 27/11 soir : l'argent DU JOUR = ventes − ce qu'il a pris dessus, chaque ligne avec son heure
 type DayMoney = { date: string; ventes: number; pris: number; net: number; last: string | null; readAt: string | null;
@@ -77,6 +83,8 @@ export default function MonArgentScreen() {
   const [filter, setFilter] = useState('');
   const [dayN, setDayN] = useState(6);
   const [g, setG] = useState({ dayPieces: '', monthEur: '', pieces: '', cost: '', amount: '', cat: 'courses', cash: true, why: '' });
+  const [inc, setInc] = useState({ to: 'compte' as 'compte' | 'cash', type: 'Salaire', note: '', monthly: false, day: '' });
+  const openIncome = () => { setG(v => ({ ...v, amount: '' })); setInc({ to: 'compte', type: 'Salaire', note: '', monthly: false, day: String(new Date().getDate()) }); setSheet('entree'); };
   const setGG = (k: keyof typeof g, v: string | boolean) => setG(x => ({ ...x, [k]: v }));
   const rate = o?.extras?.rate ?? null;
   const fm = (n: number) => (hide ? '•••• €' : da && rate ? `${Math.round(n * rate).toLocaleString('fr-FR')} DA` : money(n));
@@ -162,12 +170,17 @@ export default function MonArgentScreen() {
             </div>
           </div>
 
+          <button onClick={openIncome} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '14px 16px', marginBottom: 12, borderRadius: 20, border: `1px solid ${tone(T.ok, 0.45)}`, background: tone(T.ok, 0.12), color: T.text, cursor: 'pointer', fontFamily: T.font, textAlign: 'left' }}>
+            <IconTile i="plus" color={T.ok} size={38} />
+            <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: 'block', fontSize: 15.5, fontWeight: 650 }}>Ajouter de l'argent</span><span style={{ display: 'block', fontSize: 12.5, color: T.muted, marginTop: 2 }}>Salaire, heures sup, virement de chaque mois… sur le compte ou en cash</span></span>
+            <Icon name="chevronRight" size={18} />
+          </button>
+
           <QuickActions items={[
             { icon: 'plus', label: 'Vente', primary: true, color: T.ok, onClick: () => goTab('ventes') },
             { icon: 'minus', label: 'Pris du cash', onClick: () => { setG(v => ({ ...v, cat: 'nourriture', cash: true, amount: '', why: '' })); setSheet('depense'); } },
             { icon: 'download', label: 'Dépôt', onClick: () => setSheet('depot') },
             { icon: 'upload', label: 'Retrait', onClick: () => setSheet('retrait') },
-            { icon: 'card', label: 'Ajout compte', onClick: () => { setG(v => ({ ...v, amount: '', why: '' })); setSheet('entree'); } },
           ]} />
 
           {x && x.balancesAge > 7 && <List><Item icon="alert" color={T.warn} title="Soldes à mettre à jour" sub={`Notés il y a ${x.balancesAge} jours — ton plan de départ en dépend`} chevron onClick={() => setSheet('soldes')} /></List>}
@@ -428,13 +441,25 @@ export default function MonArgentScreen() {
         </Sheet>
       )}
       {sheet === 'entree' && (
-        <Sheet title="➕ Ajouter sur le compte" subtitle="Argent qui arrive sur ton compte en banque (salaire, virement…) : le compte monte, le cash ne bouge pas" onClose={() => setSheet('')}
-          footer={<Btn variant="primary" disabled={busy || !(Number(g.amount) > 0)} onClick={() => void post('/api/mon-argent/transfert', { kind: 'entree', amount: Number(g.amount), why: g.why }, r => { setSheet(''); setG(v => ({ ...v, amount: '', why: '' })); flash(`✅ ${r.message}`); })} style={{ width: '100%' }}>Ajouter au compte</Btn>}>
-          <Field label="Montant (€)"><input autoFocus inputMode="decimal" value={g.amount} onChange={e => setGG('amount', e.target.value.replace(',', '.'))} style={inputStyle} /></Field>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
-            {['Salaire', 'Virement', 'Remboursement', 'Location FIK'].map(w => <Pill key={w} on={g.why === w} onClick={() => setGG('why', w)}>{w}</Pill>)}
+        <Sheet title="➕ Ajouter de l'argent" subtitle="Argent qui arrive (pas une vente) : il s'ajoute au compte ou au cash, sans compter dans « gagné »" onClose={() => setSheet('')}
+          footer={<Btn variant="primary" disabled={busy || !(Number(g.amount) > 0)} onClick={() => void post('/api/mon-argent/entree', { amount: Number(g.amount), to: inc.to, label: [inc.type === 'Autre' ? '' : inc.type, inc.note.trim()].filter(Boolean).join(' — ') || 'Autre', monthly: inc.monthly, day: Number(inc.day) || undefined }, r => { setSheet(''); setG(v => ({ ...v, amount: '' })); flash(`✅ ${r.message}`); })} style={{ width: '100%' }}>{inc.to === 'cash' ? 'Ajouter au cash' : 'Ajouter au compte'}{inc.monthly ? ' · chaque mois' : ''}</Btn>}>
+          <div style={{ marginBottom: 14 }}><Segmented value={inc.to} onChange={v => setInc(s => ({ ...s, to: v }))} items={[{ id: 'compte', label: '🏦 Sur le compte' }, { id: 'cash', label: '💵 En cash' }]} /></div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0,1fr))', gap: 6, marginBottom: 14 }}>
+            {INCOME_TYPES.map(t => { const on = inc.type === t.id; return <button key={t.id} onClick={() => setInc(s => ({ ...s, type: t.id, monthly: t.id === 'Virement mensuel' ? true : t.id === 'Heures sup' || t.id === 'Remboursement' ? false : s.monthly }))} style={{ padding: '12px 2px 10px', borderRadius: 16, border: `1px solid ${on ? tone(T.ok, 0.6) : 'var(--dz-card-line)'}`, background: on ? tone(T.ok, 0.12) : 'var(--dz-card)', color: on ? T.text : T.muted, fontSize: 11, fontWeight: 600, fontFamily: T.font, cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 7, lineHeight: 1.15 }}><IconTile i={t.icon} color={on ? T.ok : T.muted} size={32} />{t.id}</button>; })}
           </div>
-          <Field label="D'où vient cet argent (facultatif)"><input value={g.why} onChange={e => setGG('why', e.target.value)} placeholder="ex. salaire de novembre" style={inputStyle} /></Field>
+          <Field label="Montant (€)"><input autoFocus inputMode="decimal" value={g.amount} onChange={e => setGG('amount', e.target.value.replace(',', '.'))} style={inputStyle} /></Field>
+          <Field label="Note (facultatif)"><input value={inc.note} onChange={e => setInc(s => ({ ...s, note: e.target.value }))} placeholder={inc.type === 'Heures sup' ? 'ex. dimanche 7 décembre' : 'ex. novembre'} style={inputStyle} /></Field>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '4px 2px' }}><span style={{ flex: 1, fontSize: 14.5, fontWeight: 500 }}>Chaque mois<div style={{ fontSize: 12.5, color: T.muted, fontWeight: 400 }}>Ajouté maintenant, puis tout seul chaque mois (tu reçois un message)</div></span><Toggle on={inc.monthly} onChange={() => setInc(s => ({ ...s, monthly: !s.monthly }))} colorOff={T.faint} /></div>
+          {inc.monthly && <Field label="Le combien du mois ?" hint="1 à 28"><input inputMode="numeric" value={inc.day} onChange={e => setInc(s => ({ ...s, day: e.target.value.replace(/\D/g, '').slice(0, 2) }))} style={inputStyle} /></Field>}
+          {(o?.incomes?.recurrents.length ?? 0) > 0 && <div style={{ marginTop: 16 }}>
+            <div style={subLabel}>Ajoutés chaque mois</div>
+            <List>{o!.incomes!.recurrents.map(r => <Item key={r.id} icon="repeat" color={T.ok} title={r.label} sub={`le ${r.day} de chaque mois · ${r.to === 'cash' ? 'cash' : 'compte'}`} value={`+${fm(r.amount)}`}
+              right={<button aria-label="Arrêter" onClick={() => { if (window.confirm(`Arrêter « ${r.label} » chaque mois ?`)) void post('/api/mon-argent/recurrent/delete', { id: r.id }, x => flash(`✅ ${x.message}`)); }} style={iconBtn}><Icon name="x" size={14} stroke={2.2} /></button>} />)}</List>
+          </div>}
+          {(o?.incomes?.entrees.length ?? 0) > 0 && <div style={{ marginTop: 16 }}>
+            <div style={subLabel}>Derniers ajouts</div>
+            <List>{o!.incomes!.entrees.slice(0, 6).map((e, i) => <Item key={i} icon={e.to === 'cash' ? 'coins' : 'card'} color={T.muted} title={e.label || 'Ajout'} sub={`${dm(e.d)} · ${e.to === 'cash' ? 'cash' : 'compte'}${e.auto ? ' · auto' : ''}`} value={`+${fm(e.amount)}`} />)}</List>
+          </div>}
         </Sheet>
       )}
       {(sheet === 'depot' || sheet === 'retrait') && (
