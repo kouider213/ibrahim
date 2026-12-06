@@ -68,8 +68,14 @@ export async function homeWidgetData(): Promise<Record<string, unknown>> {
   const low = rows.filter(r => r.stock !== null && (r.stock <= 5 || (r.daysLeft !== null && r.daysLeft <= 5))).sort((a, b) => (a.stock ?? 0) - (b.stock ?? 0));
   const cash = fin.sideCash ?? null;
   const net = day?.net ?? 0;
+  // 06/12 v3 : courbe 7 jours (ventes nettes hors FIK, comme « Aujourd'hui ») + écart avec hier + jours de stock snus
+  const days7 = Array.from({ length: 7 }, (_, i) => new Date(Date.parse(`${today}T12:00:00Z`) - (6 - i) * 86_400_000).toISOString().slice(0, 10));
+  const spark = await Promise.all(days7.map(d => d === today ? Promise.resolve(net) : safe(ma.dayMoney(d).then(x => x.net), 0)));
+  const vsHier = Math.round(net - (spark[5] ?? 0));
+  const perDay = rows.reduce((s2, r) => s2 + ((r as Row & { perDay?: number }).perDay ?? 0), 0);
+  const snusDays = stock && perDay > 0 ? Math.floor(stock.pieces / perDay) : null;
   return {
-    v: 1, at: hhmm, rtl, voice: 'Jarvis',
+    v: 3, at: hhmm, rtl, voice: 'Jarvis', spark, vsHier, snusDays,
     money: eur(net), moneySub: cash !== null ? `cash ${eur(cash)}` : 'cash non noté',
     snus: stock ? `${stock.pieces} pièce${stock.pieces > 1 ? 's' : ''}` : 'à compter',
     snusSub: low.length ? `${low[0]!.label} ${low[0]!.stock ? 'bientôt vide' : 'vide'}` : 'stock OK',
