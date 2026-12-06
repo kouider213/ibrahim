@@ -250,6 +250,18 @@ router.post('/event', express.text({ type: 'text/*', limit: '256kb' }), async (r
 router.get('/widget', async (_req, res) => {
   try { res.json(await import('../../integrations/jarvis4.js').then(m => m.widgetData())); } catch (e) { fail(res, e); }
 });
+// 🏠 06/12 Widget d'accueil (Scriptable, grand) : infos + vente snus / résa / cash / tâche
+router.get('/home-widget', async (_req, res) => {
+  try { res.json(await import('../../integrations/home-widget.js').then(m => m.homeWidgetData())); } catch (e) { fail(res, e); }
+});
+router.post('/home-widget/act', async (req, res) => {
+  try { res.json(await import('../../integrations/home-widget.js').then(m => m.homeWidgetAct((req.body ?? {}) as Record<string, unknown>))); }
+  catch (e) { res.status(200).json({ error: (e as Error).message || 'Erreur' }); }
+});
+router.get('/home-widget/script', async (_req, res) => {
+  const { HOME_WIDGET_RENDER } = await import('../../integrations/home-widget-script.js');
+  res.setHeader('Content-Type', 'text/javascript; charset=utf-8'); res.setHeader('Cache-Control', 'no-store'); res.end(HOME_WIDGET_RENDER);
+});
 router.get('/car-widget', async (_req, res) => {
   try { res.json(await import('../../integrations/jarvis4.js').then(m => m.carWidgetData())); } catch (e) { fail(res, e); }
 });
