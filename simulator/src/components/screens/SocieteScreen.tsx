@@ -9,11 +9,11 @@ import { SkeletonCards } from '../ui/Premium.tsx';
 // légales, CGV), devis, contrats, bons de réservation, factures. /api/company (compte Kouider). Aucun numéro dans ce code.
 
 type Status = 'aucun' | 'auto_entrepreneur' | 'personne_physique' | 'eurl' | 'sarl' | 'snc' | 'spa';
-interface Company { status: Status; raison?: string; nomCommercial?: string; gerant?: string; capital?: string; siege?: string; rc?: string; nif?: string; nis?: string; ai?: string; carteAE?: string; tva?: 0 | 9 | 19; rib?: string; banque?: string; emailPro?: string; dateCreation?: string }
+interface Company { status: Status; raison?: string; nomCommercial?: string; gerant?: string; capital?: string; siege?: string; rc?: string; nif?: string; nis?: string; ai?: string; carteAE?: string; tva?: 0 | 9 | 19; rib?: string; banque?: string; emailPro?: string; dateCreation?: string; prep?: string[] }
 interface Inv { no: string; bookingId: string; date: string; client: string; ttc: number; currency: string; url?: string; kind: 'facture' | 'recu' }
 interface View {
   company: Company; statusLabels: Record<Status, string>; legal: string; tax: string; warnings: string[];
-  steps: Array<{ key: string; label: string; done: boolean; why: string }>; obligations: string[]; invoices: Inv[];
+  steps: Array<{ key: string; label: string; done: boolean; why: string; manual?: boolean; phase?: 'avant' | 'creation' | 'apres' }>; obligations: string[]; invoices: Inv[];
   ae: { ca: number; ceiling: number; pct: number };
 }
 
@@ -68,6 +68,11 @@ export default function SocieteScreen() {
     } catch (e) { say(e instanceof Error ? e.message : 'Erreur'); } finally { setBusy(false); }
   };
 
+  const toggle = async (key: string) => {
+    if (!v) return;
+    const set = new Set(v.company.prep ?? []); if (set.has(key)) set.delete(key); else set.add(key);
+    try { setV(await apiFetch<View>('/api/company', { method: 'PUT', body: JSON.stringify({ prep: [...set] }) })); } catch (e) { say(e instanceof Error ? e.message : 'Erreur'); }
+  };
   const c = v?.company;
   const registered = !!(c?.nif || c?.carteAE);
   const done = v ? v.steps.filter(s => s.done).length : 0;
@@ -94,9 +99,14 @@ export default function SocieteScreen() {
           {v.warnings.map((w, i) => <div key={i} style={{ marginTop: 8, fontSize: 12.5, color: T.warn }}>⚠️ {w}</div>)}
         </Panel>
 
-        <List title="Devenir une vraie société">
-          {v.steps.map(s => <Item key={s.key} icon={s.done ? 'checkCircle' : 'clock'} color={s.done ? T.ok : T.muted} title={s.label} sub={s.why} />)}
-        </List>
+        {([['avant', 'Avant de créer'], ['creation', 'La création'], ['apres', 'Juste après']] as const).map(([ph, t]) => {
+          const list = v.steps.filter(s => (s.phase ?? 'creation') === ph);
+          return list.length ? <List key={ph} title={`${t} · ${list.filter(s => s.done).length}/${list.length}`}>
+            {list.map(s => <Item key={s.key} icon={s.done ? 'checkCircle' : 'clock'} color={s.done ? T.ok : T.muted} title={s.label}
+              sub={<>{s.why}{s.manual && <span style={{ color: T.faint }}> · {s.done ? 'touche pour décocher' : 'touche quand c\'est fait'}</span>}{!s.manual && !s.done && <span style={{ color: T.faint }}> · se coche quand tu ajoutes le numéro</span>}</>}
+              onClick={s.manual ? () => void toggle(s.key) : undefined} />)}
+          </List> : null;
+        })}
 
         {c.status === 'auto_entrepreneur' && <Panel title={`Plafond auto-entrepreneur ${new Date().getFullYear()}`}>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, marginBottom: 8 }}>

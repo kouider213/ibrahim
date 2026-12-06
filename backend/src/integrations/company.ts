@@ -24,6 +24,7 @@ export interface Company {
   banque?: string;
   emailPro?: string;
   dateCreation?: string;  // YYYY-MM-DD
+  prep?: string[];        // 06/12 étapes de création cochées à la main (nom, notaire, siège…)
   updatedAt?: string;
 }
 
@@ -34,7 +35,7 @@ export const STATUS_LABEL: Record<CompanyStatus, string> = {
 const FIELD_LABEL: Record<string, string> = {
   status: 'statut', raison: 'raison sociale', nomCommercial: 'nom commercial', gerant: 'gérant', capital: 'capital', siege: 'siège',
   rc: 'RC', nif: 'NIF', nis: 'NIS', ai: 'article d\'imposition', carteAE: 'carte auto-entrepreneur', tva: 'TVA', rib: 'RIB', banque: 'banque',
-  emailPro: 'email pro', dateCreation: 'date de création',
+  emailPro: 'email pro', dateCreation: 'date de création', prep: 'étapes',
 };
 
 let cache: { at: number; c: Company } | null = null;
@@ -92,6 +93,7 @@ export async function setCompany(patch: Partial<Company>): Promise<{ company: Co
   for (const [k, v] of Object.entries(patch)) {
     if (!(k in FIELD_LABEL)) continue;
     if (k === 'tva') { const n = Number(v); next.tva = (n === 9 || n === 19 ? n : 0) as 0 | 9 | 19; continue; }
+    if (k === 'prep') { next.prep = Array.isArray(v) ? [...new Set(v.map(String).filter(x => PREP_KEYS.has(x)))] : cur.prep; continue; }
     if (k === 'status') { if (v && String(v) in STATUS_LABEL) next.status = String(v) as CompanyStatus; continue; }
     const s = String(v ?? '').trim().slice(0, 200);
     (next as unknown as Record<string, unknown>)[k] = s || undefined;
@@ -173,18 +175,39 @@ export async function yearRevenueDA(year = Number(localNow().date.slice(0, 4))):
 }
 
 // ── « Devenir une vraie société » : étapes + obligations selon le statut (texte prudent, à valider) ───────────
-export function companySteps(c: Company): Array<{ key: string; label: string; done: boolean; why: string }> {
+export interface CompanyStep { key: string; label: string; done: boolean; why: string; manual: boolean; phase: 'avant' | 'creation' | 'apres' }
+// Étapes cochées à la main (aucun numéro ne les prouve). Repères généraux — à valider avec notaire/comptable.
+const PREP: Array<{ key: string; label: string; why: string; phase: CompanyStep['phase']; when?: (c: Company) => boolean }> = [
+  { key: 'activite', phase: 'avant', label: 'Vérifier les activités réglementées', why: 'Location de véhicules, agent immobilier, vente de véhicules d\'occasion : chacune a son code d\'activité et peut demander une autorisation. Demande au CNRC/notaire avant les statuts.' },
+  { key: 'comptable', phase: 'avant', label: 'Choisir un comptable à Oran', why: 'Il conseille le statut, le taux de TVA et fait les déclarations (G50, bilan).' },
+  { key: 'nom', phase: 'avant', label: 'Réserver le nom (CNRC — Sidjilcom)', why: 'Attestation de dénomination : première pièce du dossier.', when: c => c.status !== 'auto_entrepreneur' },
+  { key: 'siege', phase: 'avant', label: 'Siège en Algérie (bail au nom de la société)', why: 'Le local d\'Oran : contrat de location ou domiciliation, au nom de la future société.', when: c => c.status !== 'auto_entrepreneur' },
+  { key: 'notaire', phase: 'creation', label: 'Statuts chez le notaire', why: 'Objet social (location, conciergerie, immobilier…), capital, gérant, siège.', when: c => ['aucun', 'eurl', 'sarl', 'snc', 'spa'].includes(c.status) },
+  { key: 'depot', phase: 'creation', label: 'Dépôt du capital à la banque', why: 'Attestation de dépôt pour le dossier CNRC.', when: c => ['aucun', 'eurl', 'sarl', 'spa'].includes(c.status) },
+  { key: 'casnos', phase: 'apres', label: 'Affiliation CASNOS du gérant', why: 'Sécurité sociale des non-salariés (CNAS si tu embauches).' },
+  { key: 'assurance', phase: 'apres', label: 'Assurances au nom de la société', why: 'Véhicules loués et responsabilité civile pro : un client accidenté ne doit jamais tomber sur toi personnellement.' },
+  { key: 'contrats', phase: 'apres', label: 'Contrats écrits avec les propriétaires', why: 'Les voitures des partenaires louées par la société : qui assure, qui paie quoi, ta commission.' },
+  { key: 'belgique', phase: 'apres', label: 'Déclarer en Belgique (tant que tu y habites)', why: 'Compte bancaire algérien à la BNB + revenus dans ta déclaration : la convention Belgique–Algérie évite de payer deux fois. Demande à un conseiller fiscal belge.' },
+];
+const PREP_KEYS = new Set(PREP.map(p => p.key));
+
+export function companySteps(c: Company): CompanyStep[] {
   const ae = c.status === 'auto_entrepreneur';
+  const on = new Set(c.prep ?? []);
+  const man = (phase: CompanyStep['phase']) => PREP.filter(p => p.phase === phase && (!p.when || p.when(c))).map(p => ({ key: p.key, label: p.label, why: p.why, phase, manual: true, done: on.has(p.key) }));
+  const auto = (key: string, label: string, done: boolean, why: string): CompanyStep => ({ key, label, done, why, manual: false, phase: 'creation' });
   return [
-    { key: 'statut', label: 'Choisir le statut (auto-entrepreneur, EURL, SARL…)', done: c.status !== 'aucun', why: 'Auto-entrepreneur = simple et IFU 0,5 % du CA, mais plafond 5 M DA/an et activités limitées. EURL/SARL = vraie société, sans plafond, comptabilité obligatoire.' },
-    ae
-      ? { key: 'carte', label: 'Carte auto-entrepreneur (ANAE)', done: !!c.carteAE, why: 'Inscription au registre national des auto-entrepreneurs.' }
-      : { key: 'rc', label: 'Registre du commerce (CNRC)', done: !!c.rc, why: 'Obligatoire pour une société ou un commerçant.' },
-    { key: 'nif', label: 'NIF — numéro d\'identification fiscale (impôts)', done: !!c.nif, why: 'Doit figurer sur tes factures.' },
-    { key: 'nis', label: 'NIS — numéro statistique (ONS)', done: !!c.nis, why: 'Mention de la facture.' },
-    ...(ae ? [] : [{ key: 'ai', label: 'Article d\'imposition', done: !!c.ai, why: 'Remis par l\'inspection des impôts.' }]),
-    { key: 'banque', label: 'Compte bancaire pro + RIB', done: !!c.rib, why: 'Séparer l\'argent pro du perso ; le RIB s\'imprime sur les factures pour les virements.' },
-    ...(['eurl', 'sarl', 'spa'].includes(c.status) ? [{ key: 'capital', label: 'Capital social', done: !!c.capital, why: 'Obligatoire sur les documents d\'une société.' }] : []),
+    { ...auto('statut', 'Choisir le statut (auto-entrepreneur, EURL, SARL…)', c.status !== 'aucun', 'Auto-entrepreneur = simple et IFU 0,5 % du CA, mais plafond 5 M DA/an et activités limitées. EURL = vraie société à toi seul, sans plafond, comptabilité obligatoire.'), phase: 'avant' },
+    ...man('avant'),
+    ...man('creation'),
+    ae ? auto('carte', 'Carte auto-entrepreneur (ANAE)', !!c.carteAE, 'Inscription au registre national des auto-entrepreneurs.')
+       : auto('rc', 'Registre du commerce (CNRC)', !!c.rc, 'Obligatoire pour une société ou un commerçant.'),
+    auto('nif', 'NIF — numéro d\'identification fiscale (impôts)', !!c.nif, 'Doit figurer sur tes factures.'),
+    auto('nis', 'NIS — numéro statistique (ONS)', !!c.nis, 'Mention de la facture.'),
+    ...(ae ? [] : [auto('ai', 'Article d\'imposition', !!c.ai, 'Remis par l\'inspection des impôts.')]),
+    ...(['eurl', 'sarl', 'spa'].includes(c.status) ? [auto('capital', 'Capital social', !!c.capital, 'Obligatoire sur les documents d\'une société.')] : []),
+    { ...auto('banque', 'Compte bancaire pro + RIB', !!c.rib, 'Séparer l\'argent pro du perso ; le RIB s\'imprime sur les factures pour les virements.'), phase: 'apres' },
+    ...man('apres'),
   ];
 }
 export function companyObligations(c: Company): string[] {
@@ -217,12 +240,13 @@ export const maSocieteTool = {
   name: 'ma_societe',
   description: "SA SOCIÉTÉ (fiche unique recopiée partout : site, devis, contrats, bons de réservation, factures). "
     + "'voir' = la fiche + ce qui manque ; 'modifier' + champs (status auto_entrepreneur|personne_physique|eurl|sarl|snc|spa|aucun, raison, nomCommercial, gerant, capital, siege, rc, nif, nis, ai, carteAE, tva 0|9|19, rib, banque, emailPro, dateCreation) : « mon NIF c'est 0016… », « j'ai fait une SARL au capital de 100 000 DA » ; "
-    + "'etapes' = comment devenir une vraie société ; 'obligations' = déclarations, TVA/IFU ; 'facture' + client (nom ou id de réservation) [+ paiement, nif_client, adresse_client, nouvelle=true pour refaire] = facture (ou reçu sans NIF) envoyée en PDF sur Telegram ; 'factures' = liste ; 'plafond' = CA de l'année vs plafond auto-entrepreneur. "
+    + "'etapes' = comment devenir une vraie société ; 'cocher'/'decocher' + etape = étape faite à la main (« j'ai réservé le nom », « le notaire c'est fait ») ; 'obligations' = déclarations, TVA/IFU ; 'facture' + client (nom ou id de réservation) [+ paiement, nif_client, adresse_client, nouvelle=true pour refaire] = facture (ou reçu sans NIF) envoyée en PDF sur Telegram ; 'factures' = liste ; 'plafond' = CA de l'année vs plafond auto-entrepreneur. "
     + "JAMAIS inventer un numéro : seulement ceux qu'il donne.",
   input_schema: {
     type: 'object' as const,
     properties: {
-      action: { type: 'string', enum: ['voir', 'modifier', 'etapes', 'obligations', 'facture', 'factures', 'plafond'] },
+      action: { type: 'string', enum: ['voir', 'modifier', 'etapes', 'cocher', 'decocher', 'obligations', 'facture', 'factures', 'plafond'] },
+      etape: { type: 'string', description: 'cocher/decocher : activite|comptable|nom|siege|notaire|depot|casnos|assurance|contrats|belgique' },
       status: { type: 'string' }, raison: { type: 'string' }, nomCommercial: { type: 'string' }, gerant: { type: 'string' }, capital: { type: 'string' },
       siege: { type: 'string' }, rc: { type: 'string' }, nif: { type: 'string' }, nis: { type: 'string' }, ai: { type: 'string' }, carteAE: { type: 'string' },
       tva: { type: 'number' }, rib: { type: 'string' }, banque: { type: 'string' }, emailPro: { type: 'string' }, dateCreation: { type: 'string' },
@@ -255,6 +279,14 @@ export async function maSociete(input: Record<string, unknown>): Promise<string>
     const { company, warnings } = await setCompany(patch);
     const changed = Object.keys(patch).map(k => FIELD_LABEL[k]).join(', ');
     return `✅ ${changed} enregistré${Object.keys(patch).length > 1 ? 's' : ''}. C'est maintenant sur le site (pied de page, mentions légales), les devis, contrats, bons de réservation et factures.\n${await companyText(company)}${warnings.length ? '' : ''}`;
+  }
+  if (a === 'cocher' || a === 'decocher') {
+    const k = String(input['etape'] ?? '').trim();
+    if (!PREP_KEYS.has(k)) return `Étape inconnue. Possibles : ${[...PREP_KEYS].join(', ')}.`;
+    const set = new Set(c.prep ?? []); if (a === 'cocher') set.add(k); else set.delete(k);
+    const r = await setCompany({ prep: [...set] });
+    const st = companySteps(r.company);
+    return `${a === 'cocher' ? '✅' : '⬜'} ${PREP.find(p => p.key === k)!.label}. Étapes : ${st.filter(x => x.done).length}/${st.length}.`;
   }
   if (a === 'etapes') return companySteps(c).map(s => `${s.done ? '✅' : '⬜'} ${s.label} — ${s.why}`).join('\n') + '\n(À valider avec un comptable : les règles peuvent changer avec la loi de finances.)';
   if (a === 'obligations') return `📋 ${STATUS_LABEL[c.status]} :\n${companyObligations(c).map(x => `• ${x}`).join('\n')}\n(Repères généraux, à valider avec ton comptable.)`;
