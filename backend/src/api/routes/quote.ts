@@ -109,7 +109,7 @@ router.post('/pdf', requireMobileAuth, async (req, res) => {
   const valid = (lines ?? []).filter(l => l && l.label && Number(l.amount) > 0).map(l => ({ label: String(l.label), amount: Number(l.amount), currency: l.currency || 'DZD' }));
   if (valid.length === 0) { res.status(400).json({ error: 'au moins une ligne requise' }); return; }
   try {
-    const ref = 'DEV-' + Date.now().toString(36).toUpperCase().slice(-6);
+    const ref = await (await import('../../integrations/company.js')).nextQuoteNo().catch(() => 'DEV-' + Date.now().toString(36).toUpperCase().slice(-6));
     const buffer = await buildQuotePDF(client_name || 'Client', valid, ref, await getBrandInfo(), await fetchLogoBuffer());
     const path = `quotes/${ref}.pdf`;
     await supabase.storage.createBucket('client-documents', { public: true }).catch(() => {});

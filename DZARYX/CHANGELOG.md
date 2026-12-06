@@ -3,6 +3,10 @@
 - Chaque coupe retenue (app_kv wa:edit_lessons, 30 dernières) ; draftStyleHint() ajouté aux prompts des brouillons WhatsApp (REPLY_SYSTEM) et TikTok (ttDraft) : plus de relances finales qu'il coupe à chaque fois. Idée reprise de Hermes Agent (« l'agent qui grandit avec toi »).
 - Test : src/tests/draft-edits.test.ts (10 cas, dont les 2 vrais).
 
+## 06/12/2026 (nuit) — Finitions pro
+- Devis numérotés DEV-AAAA-NNNN (compteur continu, comme les factures) au lieu d'un code aléatoire.
+- Site : contraste du pied de page (ligne légale/numéros société lisible), sous-titres accueil, newsletter ; titres des cartes voitures en h2 (ordre des titres).
+
 ## 06/12/2026 (soir) — Création de la société : checklist
 - MA SOCIÉTÉ : étapes en 3 temps (avant / création / juste après), cases à cocher à la main (activités réglementées, comptable, nom CNRC, siège, notaire, dépôt capital, CASNOS, assurances, contrats propriétaires, déclaration Belgique) ; outil ma_societe cocher/decocher. App v380.
 
