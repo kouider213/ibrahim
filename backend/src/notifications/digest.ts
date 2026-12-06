@@ -65,7 +65,31 @@ export async function jobMorningBundle(): Promise<string> {
   if (chunk) await queueTelegramMessage(chunk.slice(0, 4000), undefined, 'kouider', undefined, true);
   const { emitProactive } = await import('./mobile-push.js');
   emitProactive(`☀️ Ton matin : ${items.length} info${items.length > 1 ? 's' : ''}`, 'morning', text, 'kouider', undefined, true);
+  void sendMorningVoice(text).catch(e => console.error('[morning-voice]', e instanceof Error ? e.message : e));
   return `${items.length} info(s) envoyée(s)`;
+}
+
+/** 06/12 Kouider (vidéo « OpenJarvis te lit ta journée ») : le message du matin AUSSI en vocal (≈ 30-40 s) sur Telegram.
+ *  Remplace le vocal du coach de 7h15 (un seul vocal le matin). « plus de vocal le matin » → kv morning:voice_off. */
+export async function sendMorningVoice(text: string, deliver?: (buf: Buffer, say: string) => Promise<void>): Promise<boolean> {
+  if ((await kvGet('morning:voice_off').catch(() => null)) === '1') return false;
+  const { runReadOnlyAgent } = await import('../integrations/readonly-agent.js');
+  const r = await runReadOnlyAgent(`Message du matin de Kouider :\n${text.slice(0, 6000)}`, {
+    sessionId: 'morning_voice', maxRounds: 1, maxTokens: 500,
+    system: `Tu écris le texte d'un VOCAL de 30 à 40 secondes (90 à 120 mots) qui résume à Kouider le message du matin ci-dessous, comme un assistant qui lui lit sa journée pendant qu'il se prépare.
+Commence par « Bonjour Kwider. » (écris Kwider, c'est la prononciation). Dans l'ordre et seulement si c'est dans le message : la priorité du jour ; les rendez-vous, arrivées, retours de voitures et tâches qui comptent aujourd'hui (avec l'heure) ; le ou les clients qui attendent une réponse (nom et depuis quand) ; une alerte importante (argent, papier, paiement). Termine par une phrase courte d'encouragement.
+Français parlé, phrases courtes, AUCUN emoji, aucun symbole, aucune liste, aucun lien, nombres écrits simplement. N'invente rien. Ne parle JAMAIS de médicaments, de santé, du programme Liberté, de poids ni de montants personnels (épargne, fortune) : ce vocal peut être écouté à voix haute.
+Réponds UNIQUEMENT avec le texte à lire.` }).catch(() => null);
+  let say = (r?.text ?? '').trim().replace(/[*_#>`]/g, '').replace(/\p{Extended_Pictographic}/gu, '');
+  if (say.length < 60) say = await import('../integrations/grand-coach.js').then(m => m.briefVoice()).catch(() => '');
+  if (!say) return false;
+  const D = await import('./dispatcher.js');
+  const buf = (await D.synthesizeVoiceRemy(say)) ?? (await D.synthesizeVoiceGemini(say));
+  if (!buf) return false;
+  if (deliver) { await deliver(buf, say); return true; }   // essai local : rien envoyé
+  const { sendAudio } = await import('../integrations/my-voice.js');
+  await sendAudio(buf, '🎧 Ta journée en 30 secondes', `matin-${new Date().toISOString().slice(0, 10)}.${buf.subarray(0, 4).toString() === 'RIFF' ? 'wav' : 'mp3'}`);
+  return true;
 }
 
 interface Item { at: number; text: string }
