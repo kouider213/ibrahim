@@ -45,6 +45,7 @@ export async function onTtNew(it: TtItem): Promise<void> {
       && norm(d.text.split('\n').at(-1) ?? '') === t && Date.now() - Date.parse(d.updated_at) > 3 * 86_400_000) : undefined;
     if (old) { console.log(`[tt] « ${it.name} » = ancien message de « ${old.chat} » (renommé), ignoré`); return; }
   }
+  if (it.kind === 'dm') void import('./client-memory.js').then(m => m.remember('tt', it.name, 'in', it.text, it.at ? Date.parse(it.at) || Date.now() : Date.now())).catch(() => {});
   const added = await recordDemande('tiktok', it.name, it.text, 'nouveau', { via: it.kind, video: it.video, at: it.at });
   if (!added || it.backfill) return;
   const where = it.kind === 'dm' ? 'message privé' : `commentaire${it.video ? ` (${it.video})` : ''}`;
@@ -52,7 +53,8 @@ export async function onTtNew(it: TtItem): Promise<void> {
   const dm = !!draft && (it.kind === 'dm' || !!it.video);   // 06/12 : commentaire aussi → « oui » = publié sous le commentaire
   if (dm) await setTtPending(it.name, draft, [], false, it.kind === 'comment' ? { video: it.video!, text: it.text } : undefined);
   const fr = await CL.frLines(it.text, draft);   // 26/11 traduction comme WhatsApp
-  const t = `🎵 TikTok — ${it.name} (${where})\n« ${it.text.slice(0, 500)} »\n${fr.client}\n`
+  const ban = it.kind === 'dm' ? await import('./client-memory.js').then(async m => [await m.clientBanner('tt', it.name), await m.refusalWarning('tt', it.name, draft)].filter(Boolean).join('\n')).catch(() => '') : '';
+  const t = `🎵 TikTok — ${it.name} (${where})${ban ? `\n${ban}` : ''}\n« ${it.text.slice(0, 500)} »\n${fr.client}\n`
     + (dm ? `✍️ Réponse prête :\n« ${draft} »\n${fr.reply}\nRéponds « oui » pour ${it.kind === 'comment' ? 'la publier sous son commentaire' : 'l\'envoyer sur TikTok'}, « non » pour laisser, ou dis-moi quoi changer.`
       : (draft ? `✍️ Réponse à copier-coller sous le commentaire :\n${draft}\n\n` : '') + `Ajouté dans DEMANDES.`);
   await queueTelegramMessage(t).catch(() => {});
@@ -82,7 +84,7 @@ ${CL.langRule(it.text)} Ne promets JAMAIS qu'une voiture est disponible (Kouider
 ${cond}
  Demande de location → demande les dates (début et fin) et l'âge du conducteur (35 ans minimum). Jamais « je n'ai pas cette information » : question non couverte → donne les conditions qui s'y rapportent puis « on vous confirme le reste sur WhatsApp ». Deuxième conducteur → mêmes conditions que le conducteur principal (35 ans minimum, passeport + permis valide), le reste confirmé sur WhatsApp.${it.kind === 'comment' ? ' Jamais de prix en public.' : ' PRIX (règle de Kouider 29/11) : à une demande de location, ajoute TOUJOURS une courte phrase « nos prix vont de 25 € à 55 € par jour selon la voiture » (dans la langue du client). Aucun autre prix, jamais de prix par voiture.'} Pour réserver : WhatsApp +32466311469 (écris le numéro tel quel, en chiffres latins).${it.kind === 'comment' ? ' Commentaire public : réponse très courte qui invite à écrire en privé ou sur WhatsApp.' : ''}
 ${await ND.noDispoRule(it.name)}
-Réponds UNIQUEMENT avec le texte de la réponse, rien d'autre.${extra ? `\n${extra}` : ''}${await import('./draft-edits.js').then(m => m.draftStyleHint()).catch(() => '')}`;
+Réponds UNIQUEMENT avec le texte de la réponse, rien d'autre.${extra ? `\n${extra}` : ''}${it.kind === 'dm' ? await import('./client-memory.js').then(async m => { const x = await m.clientMemoryContext('tt', it.name); return x ? `\n\n${x}` : ''; }).catch(() => '') : ''}${await import('./draft-edits.js').then(m => m.draftStyleHint()).catch(() => '')}`;
   const r = await runReadOnlyAgent(convo
     ? `Discussion privée TikTok avec « ${it.name} » (dans l'ordre ; « FIK » = nous). ${extra ? 'Écris le message de reprise décrit plus haut' : 'Réponds à son DERNIER message'}, sans redemander ce qu'il a déjà donné :\n${convo.slice(-2500)}`
     : `${it.kind === 'dm' ? 'Message privé' : 'Commentaire'} TikTok de « ${it.name} » :\n« ${it.text.slice(0, 800)} »`, { system, sessionId: 'tt_draft', maxRounds: 1, maxTokens: 400 });
@@ -210,6 +212,7 @@ export async function sendTtReply(chat: string, text: string): Promise<{ ok: boo
   const r = await cloudEmit<R>('cloud:tt', { action: 'reply', name: chat, text }, 180_000)
     .catch(err => ({ ok: false, error: err instanceof Error ? err.message : String(err) } as R));
   if (r.ok) await markDemande(chat, 'contacté', ['nouveau'], 'tiktok').catch(() => {});
+  if (r.ok) void import('./client-memory.js').then(async m => { await m.remember('tt', chat, 'out', text); await m.closePromises('tt', chat); }).catch(() => {});
   return { ok: r.ok, error: r.error };
 }
 

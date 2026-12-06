@@ -427,6 +427,11 @@ const JOBS = [
     tz:    'Europe/Brussels',
   },
   {
+    name:  'client-memory',
+    cron:  '20 3 * * *',             // 06/12 : fiches clients mises à jour depuis les nouveaux messages (la nuit, quota gratuit)
+    tz:    'Europe/Brussels',
+  },
+  {
     name:  'relance-clients',
     cron:  '45 9 * * 0-3,5,6',       // 21/11 : relances (WhatsApp silencieux, paniers du site, prolongations) une par une, avant le travail
     tz:    'Europe/Brussels',
@@ -969,6 +974,7 @@ const handlers: Record<string, (job: Job) => Promise<void>> = {
   'papa-weekly':             async () => { await jobPapaWeekly(); },
   'week-card':                async () => { console.log(`[week-card] ${await (await import('../integrations/me-week.js')).jobWeekCard()}`); },
   'client-ids-cleanup':       async () => { console.log(`[client-ids] ${await (await import('../integrations/client-ids-cleanup.js')).jobClientIdsCleanup()}`); },
+  'client-memory':            async () => { console.log(`[cmem] ${await (await import('../integrations/client-memory.js')).jobClientMemory()}`); },
   'relance-clients':          async () => { console.log(`[relance] ${await (await import('../integrations/relance-clients.js')).jobRelanceClients()}`); },
   'relance-clients-jeudi':    async () => { console.log(`[relance] ${await (await import('../integrations/relance-clients.js')).jobRelanceClients()}`); },
   'lead-cold':                async () => { console.log(`[lead-cold] ${await (await import('../integrations/lead-cold.js')).jobLeadCold()}`); },

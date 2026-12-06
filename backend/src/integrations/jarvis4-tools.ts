@@ -53,6 +53,9 @@ JARVIS4_TOOLS.push({ name: 'coeur', description: "CŒUR HUMAIN (Kouider) : 'stat
 // 01/12 : planning haute saison (20 fonctions, planning.ts)
 import { PLANNING_TOOL } from './planning-tool.js';
 JARVIS4_TOOLS.push(PLANNING_TOOL as Anthropic.Tool);
+// 06/12 : mémoire client totale (client-memory.ts)
+JARVIS4_TOOLS.push({ name: 'memoire_client', description: "MÉMOIRE CLIENT TOTALE (06/12) : tout ce que FIK sait d'un client ou prospect, tous canaux (WhatsApp, TikTok, site, réservations, passeport, visage). 'fiche' (client = nom, numéro ou pseudo TikTok) = qui c'est, locations, prix déjà donnés, dates demandées, proches, préférences, REFUS, promesses, papiers, derniers messages — pour « c'est qui ce numéro », « dis-moi tout sur X », « qu'est-ce qu'on avait dit à X », « X avait demandé quoi » ; 'messages' = toute la discussion gardée ; 'cherche' (text) = trouver les clients qui ont parlé de quelque chose (« qui voulait un 7 places en août ») ; 'liste' = clients en mémoire ; 'note' / 'refus' / 'alerte' (client + text) = retenir un détail dit par Kouider (« X ne veut plus de Clio », « X a abîmé le pare-choc ») ; 'reviennent' = anciens clients qui avaient loué à cette période l'an dernier (suggestion, rien envoyé) ; 'oublie' (client, confirm=true seulement après son « oui ») = tout effacer. Visage : une photo envoyée sur Telegram est comparée tout seul aux passeports.",
+  input_schema: obj({ action: act('fiche', 'messages', 'cherche', 'liste', 'note', 'refus', 'alerte', 'reviennent', 'oublie'), client: S, text: S, messages: N, confirm: { type: 'boolean' } }, ['action']) });
 export const JARVIS4_NAMES = JARVIS4_TOOLS.map(t => t.name);
 
 export async function runJarvis4Tool(name: string, input: Record<string, unknown>, sessionId?: string): Promise<string | null> {
@@ -62,6 +65,7 @@ export async function runJarvis4Tool(name: string, input: Record<string, unknown
   switch (name) {
     case 'dispo_confirmee': return (await import('./no-dispo.js')).dispoTool(input);
     case 'hors_dispo': return (await import('./owner-rentals.js')).horsDispoTool(input);
+    case 'memoire_client': return (await import('./client-memory.js')).memoireClientTool(input);
     case 'planning': return (await import('./planning.js')).planningTool(input);
     case 'conscience': return (await import('./conscience.js')).conscienceTool(input);
     case 'esprit': return (await import('./mon-esprit.js')).espritTool(input);

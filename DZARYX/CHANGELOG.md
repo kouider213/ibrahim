@@ -2,6 +2,13 @@
 - « Derniers ajouts » : toucher une ligne → changer montant, compte ↔ cash, libellé, ou Supprimer. Solde corrigé seulement si l'ajout est plus récent que le dernier solde tapé à la main (savingsTs / sideCashTs) → jamais de double correction.
 - savingsTs écrit à chaque solde du compte tapé à la main (app, Telegram, foresight).
 
+## 2026-12-06 — Mémoire client totale + visage du passeport
+- `client-memory.ts` : une fiche par personne (WhatsApp + TikTok + site + réservations + papiers), TOUS les messages gardés (avant 45 j), faits triés la nuit (03:20) : langue, proches, préférences, dates, prix déjà donnés, REFUS, promesses, alertes.
+- Injectée dans les brouillons WhatsApp, TikTok et gardien de nuit (jamais repartir de zéro, jamais reproposer un refus) + bandeau « 🔁 Déjà client / ⛔ a refusé » dans les notifs Telegram + avertissement si le brouillon repropose une voiture refusée.
+- Outil `memoire_client` (fiche, messages, cherche, liste, note/refus/alerte, reviennent, oublie) ; `get_client_brain` enrichi.
+- Visage : passeport/permis lu → empreinte locale VPS (`tgcall/faceprints/clients`, gitignoré) ; photos Telegram/app reconnues (« client X » ou « peut-être X, à vérifier »). Reprise : 80 fiches, 14 visages (`scripts/client-memory-backfill.ts`).
+- FORME (partie A) : poids réels de l'historique, polices des images (`canvas-fonts.ts`), albums de photos du corps comparés pose par pose.
+
 ## 2026-12-06 (3) — MON ARGENT : « Ajouter de l'argent »
 - Gros bouton vert sous la carte « Tout ton argent » : salaire, heures sup, virement mensuel, remboursement, autre → sur le compte OU en cash (pas compté comme une vente).
 - « Chaque mois » : ajouté maintenant puis rejoué tout seul le jour choisi (job argent, dès 7h, message Telegram) ; liste des virements mensuels avec bouton arrêter + derniers ajouts.

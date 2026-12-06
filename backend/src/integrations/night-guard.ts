@@ -132,13 +132,13 @@ const SAFE_AGAIN = (said: string) => CL.detectClientLang(said) === 'darija_latin
 export async function draftNightReply(chat: string, said: string, convo: string, first = true): Promise<{ reply: string; asked: string; needs: string }> {
   const already = !first || /assistant IA/i.test(convo);
   if (already && JUST_THANKS.test(said.trim())) return { reply: '', asked: said.slice(0, 160), needs: '' };
-  const [info, fleet] = await Promise.all([publicInfo(), fleetNoAvailability()]);
+  const [info, fleet, mem] = await Promise.all([publicInfo(), fleetNoAvailability(), import('./client-memory.js').then(m => m.clientMemoryContext('wa', chat)).catch(() => '')]);
   let reply = '', asked = said.slice(0, 160), needs = '';
   for (const mode of [QUALITY, FAST]) {   // 1er cerveau à court (quota) → le rapide, plutôt que le message tout fait
     try {
       const r = await createAnthropic().messages.create({
         model: CLAUDE_MAIN, max_tokens: 700, system: SYSTEM(info, fleet, !already),
-        messages: [{ role: 'user', content: `Client WhatsApp « ${chat} ». Discussion récente :\n${convo || '(aucune)'}\n\nNouveau(x) message(s) du client :\n« ${said} »\n\n${CL.langRule(said)}` }],
+        messages: [{ role: 'user', content: `Client WhatsApp « ${chat} ». Discussion récente :\n${convo || '(aucune)'}\n\nNouveau(x) message(s) du client :\n« ${said} »\n\n${CL.langRule(said)}${mem ? `\n\n${mem}` : ''}` }],
       }, mode);
       const o = jsonOf<{ reply?: string; asked?: string; needs?: string }>(r.content.map(b => (b.type === 'text' ? b.text : '')).join(''));
       if (!o) continue;
