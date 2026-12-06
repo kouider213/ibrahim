@@ -8,7 +8,7 @@ export function requestLogger(req: Request, res: Response, next: NextFunction): 
                 : res.statusCode >= 400 ? '\x1b[33m'
                 : '\x1b[32m';
     console.log(
-      `${color}[${new Date().toISOString()}] ${req.method} ${req.path} ${res.statusCode} +${ms}ms\x1b[0m`,
+      `${color}[${new Date().toISOString()}] ${req.method} ${(req.originalUrl || req.path).split("?")[0]} ${res.statusCode} +${ms}ms\x1b[0m`,
     );
   });
   next();

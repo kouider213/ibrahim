@@ -3,6 +3,10 @@
 - Chaque coupe retenue (app_kv wa:edit_lessons, 30 dernières) ; draftStyleHint() ajouté aux prompts des brouillons WhatsApp (REPLY_SYSTEM) et TikTok (ttDraft) : plus de relances finales qu'il coupe à chaque fois. Idée reprise de Hermes Agent (« l'agent qui grandit avec toi »).
 - Test : src/tests/draft-edits.test.ts (10 cas, dont les 2 vrais).
 
+## 06/12/2026 (midi)
+- Site : accueil mobile 3 Mo → 1 Mo (photos Cloudinary compressées via thumb(), image d'accueil webp préchargée, logo 8 Ko) ; LCP test mobile 12 s → 7 s (site b4d7eb9).
+- Backend : les logs de requêtes montrent le chemin complet (/api/...) pour repérer les pages lentes de l'app.
+
 ## 06/12/2026 — GPS vieux + photos voitures
 - Conscience : plus de « tu es encore au travail, tu rentres ? » quand le dernier point GPS a plus de 40 min (sauf au travail avant la fin de journée) ou que le GPS dit maison au moment d'envoyer (0c0fc59f).
 - App v377 : photos du Parc location nettes en mode sombre (voile noir, photo 16/10).
