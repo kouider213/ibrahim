@@ -212,9 +212,11 @@ export async function mesBiens(input: Record<string, unknown>): Promise<string> 
     return f ?? `❌ Je ne trouve pas « ${q} ». Biens : ${list.map(x => x.name).join(', ')}. (Nouveau bien → action ajouter.)`;
   };
 
+  // 06/12 Kouider : « faut pas que les biens de mes partenaires soient dans mes biens » → liste = SES biens (à lui / en association)
   if (a === 'liste') {
-    const rows = await Promise.all(list.map(async x => `• ${x.name} — ${ownerText(await ownerOf(x, s))}`));
-    return `🔑 Tes biens (${list.length}) :\n${rows.join('\n')}`;
+    const withOwner = await Promise.all(list.map(async x => ({ x, o: await ownerOf(x, s) })));
+    const own = withOwner.filter(r => r.o.kind !== 'partenaire'), part = withOwner.length - own.length;
+    return `🔑 Tes biens à toi (${own.length}) :\n${own.map(r => `• ${r.x.name} — ${ownerText(r.o)}`).join('\n') || "(aucun pour l'instant : quand tu achètes une voiture ou un bien, dis « ajoute ma voiture X » ou « la Clio maintenant c'est la mienne »)"}${part ? `\n(${part} voiture(s)/bien(s) de tes partenaires : ce ne sont PAS tes biens → page PARTENAIRES / outil partners.)` : ''}`;
   }
   if (a === 'ajouter') {
     const name = str('name') || str('asset');
@@ -286,9 +288,9 @@ export async function mesBiens(input: Record<string, unknown>): Promise<string> 
   const from = `${year}-01-01`, to = `${year}-12-31`;
   if (a === 'bilan' && typeof asset === 'string') {
     const rows = await Promise.all(list.map(async x => ({ x, b: await assetBilan(x, s, from, to) })));
-    const used = rows.filter(r => r.b.rentals || r.b.costs);
+    const used = rows.filter(r => (r.b.rentals || r.b.costs) && r.b.owner.kind !== 'partenaire');
     const tot = used.reduce((t, r) => t + r.b.mine, 0);
-    return `📊 Bilan ${year} de tes biens (ce que TU gardes) :\n${used.map(r => `• ${r.x.name} — ${r.b.rentals} loc. FIK, ${r.b.days} j : ${r.b.mine} €${r.b.costs ? ` (dépenses ${r.b.costs} €)` : ''}${r.b.owner.kind === 'associe' ? ` · part ${r.b.owner.associe ?? 'associé'} ${r.b.partnerShare} €` : ''}`).join('\n') || '(rien cette année)'}\nTotal pour toi : ${r2(tot)} €.\nRappel : les voitures des partenaires sont aussi louées par leur propriétaire — ces chiffres = seulement TES locations.`;
+    return `📊 Bilan ${year} de tes biens (ce que TU gardes) :\n${used.map(r => `• ${r.x.name} — ${r.b.rentals} loc. FIK, ${r.b.days} j : ${r.b.mine} €${r.b.costs ? ` (dépenses ${r.b.costs} €)` : ''}${r.b.owner.kind === 'associe' ? ` · part ${r.b.owner.associe ?? 'associé'} ${r.b.partnerShare} €` : ''}`).join('\n') || '(rien cette année)'}\nTotal pour toi : ${r2(tot)} €.\n(Les voitures des partenaires ne sont pas tes biens : leur marge est dans PARTENAIRES / CA & marge.)`;
   }
   // fiche / bilan d'un bien
   const b = await assetBilan(A, s, from, to);
@@ -321,7 +323,7 @@ export async function biensOverview(year?: number) {
   return {
     year: y, assets, alerts,
     totals: {
-      mine: r2(assets.reduce((t, a) => t + a.bilan.mine, 0)),
+      mine: r2(mine.reduce((t, a) => t + a.bilan.mine, 0)),
       costs: r2(mine.reduce((t, a) => t + a.bilan.costs, 0)),
       partnerMargin: r2(assets.filter(a => a.owner.kind === 'partenaire').reduce((t, a) => t + a.bilan.margin, 0)),
       own: mine.length, partners: assets.length - mine.length,

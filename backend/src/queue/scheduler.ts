@@ -652,6 +652,11 @@ const JOBS = [
     tz:    'Europe/Brussels',
   },
   {
+    name:  'company-watch',
+    cron:  '10 9 * * *',            // 06/12 MA SOCIÉTÉ : plafond auto-entrepreneur 80 % / 100 % (une alerte par palier et par an)
+    tz:    'Europe/Brussels',
+  },
+  {
     name:  'biens-docs',
     cron:  '5 9 * * *',             // 04/12 MES BIENS : documents (hors papiers voiture) à J-30 / J-7 / J-1 / expirés → message
     tz:    'Europe/Brussels',
@@ -1012,6 +1017,7 @@ const handlers: Record<string, (job: Job) => Promise<void>> = {
   'predictions':             async () => { await (await import('../integrations/predictions.js')).jobPredictions(); },
   'payments-repair':         async () => { const r = await (await import('../integrations/finance.js')).repairPayments(); if (r !== 'rien à corriger') console.log(`[payments-repair] ${r}`); },
   'connections-watch':       async () => { console.log(`[connections] ${await jobConnectionsWatch()}`); },
+  'company-watch':           async () => { console.log(`[company-watch] ${await (await import('../integrations/company.js')).jobCompanyWatch()}`); },
   'biens-docs':              async () => { console.log(`[biens-docs] ${await (await import('../integrations/mes-biens.js')).jobBiensDocs()}`); },
   'forme-reminders':         async () => { console.log(`[forme] ${await jobFormeReminders()}`); },
   'forme-weekly':            async () => { await jobFormeWeekly(); },

@@ -145,7 +145,7 @@ export function buildVoucherPDF(d: VoucherData, ref: string, logo: Buffer | null
     const footY = doc.page.height - 60;
     doc.rect(X, footY, W, 1).fill(LINE);
     doc.font('Helvetica-Bold').fontSize(8.5).fillColor(DARK)
-      .text('FIK CONCIERGERIE', X, footY + 10, { continued: true })
+      .text(brand.name, X, footY + 10, { continued: true })
       .font('Helvetica').fillColor(SUB)
       .text(`  —  ${brand.address}${brand.legal ? `  ·  ${brand.legal}` : ''}`);
     doc.font('Helvetica').fontSize(8.5).fillColor(SUB)

@@ -3,6 +3,11 @@
 - Chaque coupe retenue (app_kv wa:edit_lessons, 30 dernières) ; draftStyleHint() ajouté aux prompts des brouillons WhatsApp (REPLY_SYSTEM) et TikTok (ttDraft) : plus de relances finales qu'il coupe à chaque fois. Idée reprise de Hermes Agent (« l'agent qui grandit avec toi »).
 - Test : src/tests/draft-edits.test.ts (10 cas, dont les 2 vrais).
 
+## 06/12/2026 (après-midi) — Ma société + Mes biens
+- MES BIENS : seulement ses biens (à lui / associé) ; voitures des partenaires → PARTENAIRES (app + outil mes_biens liste/bilan).
+- MA SOCIÉTÉ (company.ts, site_settings.content.company) : statut, raison sociale, capital, RC, NIF, NIS, AI, carte AE, TVA 0/9/19, RIB → recopiés sur site (pied de page, mentions légales, CGV, emails), devis, bons, contrats (PDF + signé), factures.
+- Factures (invoice.ts) : numérotation continue FIK-AAAA-NNNN, une par réservation, HT/TVA/TTC, montant en lettres, mode de paiement, RIB ; REÇU (REC-…) tant qu'il n'y a pas de NIF. Outil ma_societe (voir/modifier/etapes/obligations/facture/factures/plafond), /api/company, page app MA SOCIÉTÉ (v379), job company-watch 9h10 (plafond auto-entrepreneur 80/100 %).
+
 ## 06/12/2026 (midi)
 - Audit visuel des 46 pages de l'app (v378) : Aujourd'hui compte les vrais RDV (plus « Libre »/« Au lit »), Liberté « envies tenues » cohérent (6/2 impossible), tableaux du Chat qui vont à la ligne, libellés Mes biens/Stock lisibles. 0 erreur JS, 0 requête en échec.
 - Vitesse : localNow() réutilise son Intl.DateTimeFormat → aperçu Liberté 3 s → 0,5 s, carte « Toi » 4,7 s → 1,5 s (résultat identique vérifié).

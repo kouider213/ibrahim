@@ -53,7 +53,7 @@ interface SigRow { id?: string; client_name?: string; status?: string; signature
 interface Contract {
   row: SigRow; carName: string; start: string; end: string; total: number; currency: string;
   paid: number; nbDays: number; perDay: number; acompte: number; reste: number; cs: string; refNum: string;
-  pickup: string; dropoff: string;
+  pickup: string; dropoff: string; legal?: string; coName?: string;
 }
 
 const DEFAULT_PLACE = 'Agence Fik Conciergerie — Hay Badr, Oran';
@@ -94,7 +94,10 @@ async function loadContract(token: string): Promise<Contract | null> {
   const reste   = Math.max(0, total - acompte);
   const pickup  = String(d['pickup_location'] ?? '').trim() || DEFAULT_PLACE;
   const dropoff = String(d['return_location'] ?? '').trim() || pickup;
-  return { row, carName, start, end, total, currency, paid, nbDays, perDay, acompte, reste, cs: cur(currency), refNum: (row.booking_id ?? token).slice(0, 8).toUpperCase(), pickup, dropoff };
+  // 06/12 : fiche « Ma société » → raison sociale + numéros légaux sur le contrat signé
+  const brand = await (await import('../../integrations/brand-info.js')).getBrandInfo().catch(() => null);
+  const coName = brand?.registered ? brand.name : 'Fik Conciergerie';
+  return { row, carName, start, end, total, currency, paid, nbDays, perDay, acompte, reste, cs: cur(currency), refNum: (row.booking_id ?? token).slice(0, 8).toUpperCase(), pickup, dropoff, legal: brand?.legal ?? '', coName };
 }
 
 function detailRows(c: Contract): [string, string][] {
@@ -213,7 +216,7 @@ router.get('/:token/contrat', async (req, res) => {
     </div>
   </div>` : `
   <div class="sign"><div class="lbl">Signature / validation du locataire</div><div class="line"></div></div>`}
-  <div class="foot">Fik Conciergerie — Oran, Algérie · Document généré automatiquement</div>
+  <div class="foot">${esc(c.coName ?? 'Fik Conciergerie')} — Oran, Algérie${c.legal ? ` · ${esc(c.legal)}` : ''} · Document généré automatiquement</div>
 </div>
 <a class="print" href="/sign/${esc(token)}/pdf" style="text-decoration:none;left:16px;right:auto">⬇️ Télécharger PDF</a>
 <button class="print" onclick="window.print()">🖨️ Imprimer</button>
@@ -270,7 +273,7 @@ router.get('/:token/pdf', async (req, res) => {
   doc.fillColor(GOLD).font('Helvetica-Bold').fontSize(15).text(c.refNum, 422, 56);
   doc.moveTo(M, 94).lineTo(RIGHT, 94).lineWidth(2).strokeColor(GOLD).stroke();
   doc.fillColor(DARK).font('Helvetica-Bold').fontSize(16).text('CONTRAT DE LOCATION', M, 106);
-  doc.fillColor(GREY).font('Helvetica').fontSize(9).text('Établi entre Fik Conciergerie (le loueur) et le locataire désigné ci-dessous.', M, 127, { width: CW });
+  doc.fillColor(GREY).font('Helvetica').fontSize(9).text(`Établi entre ${c.coName ?? 'Fik Conciergerie'}${c.legal ? ` (${c.legal})` : ''} (le loueur) et le locataire désigné ci-dessous.`, M, 127, { width: CW });
   y = 152;
 
   // ── Locataire & véhicule ──
@@ -331,7 +334,7 @@ router.get('/:token/pdf', async (req, res) => {
   }
 
   // ── Pied de page ──
-  doc.fillColor(GREY).font('Helvetica').fontSize(7.5).text('Fik Conciergerie — Hay Badr, Oran, Algérie — Document généré automatiquement et horodaté.', M, Math.max(y + 10, 800), { width: CW, align: 'center' });
+  doc.fillColor(GREY).font('Helvetica').fontSize(7.5).text(`${c.coName ?? 'Fik Conciergerie'} — Hay Badr, Oran, Algérie${c.legal ? ` — ${c.legal}` : ''} — Document généré automatiquement et horodaté.`, M, Math.max(y + 10, 800), { width: CW, align: 'center' });
 
   doc.end();
 });

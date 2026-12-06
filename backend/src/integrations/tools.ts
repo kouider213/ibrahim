@@ -2,6 +2,7 @@
 import { JARVIS3_TOOLS } from './jarvis3-tools.js';
 import { mesRecordsTool } from './forme-records.js';
 import { mesBiensTool } from './mes-biens.js';
+import { maSocieteTool } from './company.js';
 import { gestionTool } from './gestion-biens.js';
 import { IPHONE_TOOL } from './iphone-tool-def.js';
 import { JARVIS4_TOOLS } from './jarvis4-tools.js';
@@ -898,6 +899,7 @@ Retourne: { status, db_id, job_id, remind_at_utc, local_time, timezone_used, utc
 
   // ─── MES BIENS (04/12) : propriétaire, dépenses, documents, associé — définition dans mes-biens.ts ───
   mesBiensTool,
+  maSocieteTool,
 
   // ─── GESTION DE BIENS (04/12) : grille propriétaires, simulateur, message, prospects — gestion-biens.ts ───
   gestionTool,
