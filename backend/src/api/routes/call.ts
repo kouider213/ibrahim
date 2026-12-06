@@ -483,6 +483,15 @@ const CALL_QUICK = {
     // 02/12 : « j'ai pas encore pris, j'espère tenir » → status lu → « tu as droit à 3 demis » : à ne jamais dire
     return read ? `${out}\n\nCONSIGNE (pour toi, ne la lis pas) : ces chiffres sont pour toi. ${RULE}` : out;
   },
+  // 06/12 : la revue de vie promet « je mets tes 3 intentions dans ton agenda » mais aucun outil rapide ne le faisait au téléphone
+  quick_intentions: async (i: Record<string, unknown>, who: CallActor) => {
+    if (who !== 'kouider') return 'Réservé à Kouider.';
+    const items = (Array.isArray(i['items']) ? (i['items'] as unknown[]).map(String) : String(i['items'] ?? '').split(/\n|;/)).map(t => t.trim()).filter(Boolean);
+    if (!items.length) return 'Aucune intention reçue : demande-lui ses 3 intentions de la semaine.';
+    if (i['confirmed'] !== true) return `Pas encore noté. Relis-lui : ${items.map((t, k) => `${k + 1}. ${t}`).join(' ; ')} — « je les mets dans ton agenda ? ». Après son oui → confirmed:true.`;
+    const { lifeTool } = await import('../../integrations/life-plus.js');
+    return lifeTool({ action: 'intentions', items });
+  },
   pc_wake:    (_i: Record<string, unknown>, who: CallActor) => who === 'kouider' ? pcWake() : Promise.resolve('Le PC est réservé à Kouider.'),
   pc_screen_to_telegram: (_i: Record<string, unknown>, who: CallActor) => who === 'kouider' ? pcScreenToTelegram(who) : Promise.resolve('Le PC est réservé à Kouider.'),
 } as const;
@@ -517,6 +526,9 @@ const CALL_QUICK_DEFS = [
       score: { type: 'number' }, text: { type: 'string' }, note: { type: 'string' },
       nouvelle: { type: 'boolean', description: 'true seulement s\'il confirme que c\'est une prise EN PLUS d\'une déjà notée' },
       confirmed: CONFIRMED_PARAM }, required: ['action'] } },
+  { type: 'function', name: 'quick_intentions',
+    description: 'REVUE DE VIE (dimanche) : enregistrer ses intentions de la semaine (1 à 5 phrases courtes, ses mots) → gardées + rappels agenda mardi et jeudi 8h. 1er appel SANS confirmed → relis-les ; après son oui → confirmed:true.',
+    parameters: { type: 'object', properties: { items: { type: 'array', items: { type: 'string' } }, confirmed: CONFIRMED_PARAM }, required: ['items'] } },
   { type: 'function', name: 'quick_agenda',
     description: 'AGENDA D\'UN JOUR (« qu\'est-ce que j\'ai demain ? », « mon programme vendredi ») : départs et retours de voitures, rendez-vous (agenda FIK + perso), rappels prévus. date YYYY-MM-DD (défaut aujourd\'hui). Lecture seule.',
     parameters: { type: 'object', properties: { date: { type: 'string' } } } },
@@ -695,6 +707,7 @@ function realtimeInstructions(who: CallActor, calls: string, dossier = '', famil
     `CONTRAT : « envoie le contrat à Karim », « fais-le signer » → send_contract (pas besoin de oui : il reçoit le lien et l'envoie lui-même).`,
     `PAPIERS DES VOITURES : « l'assurance de la Sandero expire le 15 mars » → relis, puis après son oui set_car_papers avec confirmed:true. « Les papiers sont à jour ? » → get_car_papers.`,
     `LIBERTÉ (son médicament, privé) : « j'ai pris un demi », « où j'en suis », « j'ai envie » → quick_liberte (rapide), JAMAIS ask_dzaryx pour ça. Prise : redis la quantité, après son oui confirmed:true, UN SEUL appel. S'il TIENT sans prendre (« pas encore pris », « j'espère tenir », « je tiens »), félicite-le et aide-le à tenir ; ne lui dis JAMAIS combien il a « le droit » de prendre, ce qu'il lui « reste » ou son « maximum autorisé », sauf s'il te le demande mot pour mot (Kouider 02/12).`,
+    `REVUE DE VIE : quand il donne ses intentions de la semaine → quick_intentions (relis, puis après son oui confirmed:true). Ne dis jamais « c'est noté » avant que l'outil l'ait fait.`,
     `AGENDA : « qu'est-ce que j'ai demain / vendredi ? » → quick_agenda. RAPPEL pour lui (« rappelle-moi d'appeler le garage à 15h ») → redis l'heure, puis après son oui schedule_reminder avec confirmed:true (heure de Bruxelles). Un rappel PAR APPEL → call_me.`,
     `WHATSAPP : « envoie un message WhatsApp au 04 91… », « envoie à Karim que… », « dis au client que… » → outil whatsapp_send : c'est TOI qui envoies directement depuis le WhatsApp Business de FIK. D'abord SANS confirmed (relecture), lis-lui le message et le destinataire, « je l'envoie ? », puis après son oui confirmed:true. Dis « c'est envoyé » SEULEMENT si l'outil le confirme. JAMAIS « je ne sais pas faire » pour WhatsApp. whatsapp_link (lien sur Telegram) uniquement s'il demande le lien.`,
     `PC (Nexus) : tout ce qui concerne son ordinateur (« ouvre Spotify sur le PC », « volume 30 », « verrouille le PC », « éteins le PC ») → pc_command, c'est direct. « Mon PC est allumé ? » → pc_status ; « allume / réveille le PC » → pc_wake ; « envoie-moi l'écran » → pc_screen_to_telegram ; « qu'est-ce qu'il y a sur mon écran ? », « regarde mon PC » → pc_look (tu reçois l'image de l'écran et tu la décris). Éteindre, redémarrer, veille, supprimer : relis et attends son oui (confirmed:true).`,

@@ -283,8 +283,10 @@ ${common}
 
 async function bookCouple(date: string, time = '19:30', place = 'Soirée à deux'): Promise<string> {
   const { createAgendaEvent } = await import('./google-calendar.js');
-  const end = `${String(Math.min(23, Number(time.slice(0, 2)) + 3)).padStart(2, '0')}:${time.slice(3, 5)}`;
-  const id = await createAgendaEvent(`💑 ${place}`, `${date}T${time}:00`, `${date}T${end}:00`, 'Soirée à deux. Téléphone en silencieux : Dzaryx garde les clients (bouclier famille).', false).catch(() => null);
+  // 06/12 : le déjeuner en famille du lundi (Shami 12h30 avec Ibrahim) était écrit « 💑 … Soirée à deux » jusqu'à 15h30
+  const day = time < '17:00' && !/maison/i.test(place);
+  const end = `${String(Math.min(23, Number(time.slice(0, 2)) + (day ? 2 : 3))).padStart(2, '0')}:${time.slice(3, 5)}`;
+  const id = await createAgendaEvent(`${day ? '👨‍👩‍👦' : '💑'} ${place}`, `${date}T${time}:00`, `${date}T${end}:00`, day ? 'Sortie en famille (jour de congé). Téléphone en silencieux : Dzaryx garde les clients (bouclier famille).' : 'Soirée à deux. Téléphone en silencieux : Dzaryx garde les clients (bouclier famille).', false).catch(() => null);
   await kvPut(COUPLE_KEY, { last: date, next: { date, time, place, ...(id ? { eventId: id } : {}) } });
   return `✅ ${place} le ${fmtD(date)} à ${time.replace(':', 'h')} dans ton agenda.${id ? '' : ' (agenda injoignable : pas écrit dedans)'} ${/maison/i.test(place) ? 'Le jour même je te rappelle ce qu\'il faut préparer.' : 'Je te rappelle 2 jours avant de prévoir la garde d\'Ibrahim (si vous sortez à deux), et le jour même je t\'envoie l\'itinéraire.'} C'est toi qui proposes à ta femme : je ne la contacte jamais.`;
 }

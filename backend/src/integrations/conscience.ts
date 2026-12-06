@@ -132,6 +132,8 @@ export async function chooseDecision(id: string | null, n: number): Promise<stri
   }
   await finish().catch(() => {});
   if (o.say) return `✅ ${o.label} — ${o.say}`;
+  // 06/12 8h02 : « Rien pour l'instant » partait au cerveau (« fais-le maintenant avec tes outils ») → tour pour rien + réponse vide
+  if (/^\s*(non\b|rien\b|pas (cette fois|maintenant|aujourd|pour l)|plus tard|ignore|laisse|annule|aucun)/i.test(o.label)) return `✅ Noté : ${o.label}.`;
   // Bouton sans outil valide → le cerveau fait l'action demandée avec ses vrais outils (au lieu d'un simple « Noté »)
   try {
     const { processMessage } = await import('../conversation/orchestrator.js');

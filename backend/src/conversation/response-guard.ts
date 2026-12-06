@@ -44,7 +44,7 @@ const PHANTOM_ACTION_PATTERNS: RegExp[] = [
   // ✅ + verbe d'action write (début de réponse ou de paragraphe)
   /^\s*✅\s*(corrig[eé]|modifi[eé]|cr[eé][eé]|envoy[eé]|supprim[eé]|annul[eé]|mis\s+[aà]\s+jour|ajout[eé]|publi[eé]|r[eé]par[eé]|g[eé]n[eé]r[eé]|lanc[eé]|ex[eé]cut[eé]|fix[eé]|d[eé]ploy[eé]|push[eé]|commit[eé]|enregistr[eé]|planifi[eé]|programm[eé]|effac[eé])/im,
   // j'ai + verbe write
-  /j'ai\s+(corrig[eé]|modifi[eé]|cr[eé][eé]|envoy[eé]|supprim[eé]|annul[eé]|mis\s+[aà]\s+jour|ajout[eé]|publi[eé]|r[eé]par[eé]|g[eé]n[eé]r[eé]|lanc[eé]|ex[eé]cut[eé]|fix[eé]|d[eé]ploy[eé]|push[eé]|commit[eé]|enregistr[eé]|effac[eé])/im,
+  /j'ai\s+(recalcul[eé]|refait\s+(le|ton)\s+calcul|corrig[eé]|modifi[eé]|cr[eé][eé]|envoy[eé]|supprim[eé]|annul[eé]|mis\s+[aà]\s+jour|ajout[eé]|publi[eé]|r[eé]par[eé]|g[eé]n[eé]r[eé]|lanc[eé]|ex[eé]cut[eé]|fix[eé]|d[eé]ploy[eé]|push[eé]|commit[eé]|enregistr[eé]|effac[eé])/im,
   // Claims directs sans formule j'ai
   // 03/11 argent : « ✅ **Cash +400 €** enregistré » (gras entre ✅ et le verbe) / « c'est noté, 2 600 € en cash » sans rien écrire
   /✅[^\n]{0,60}(cash|caisse|liquide|[ée]pargne|vente|€)[^\n]{0,40}(enregistr[eé]|not[eé]|mis\s+[aà]\s+jour|ajout[eé])/im,
