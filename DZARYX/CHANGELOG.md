@@ -4,6 +4,7 @@
 - Test : src/tests/draft-edits.test.ts (10 cas, dont les 2 vrais).
 
 ## 06/12/2026 (midi)
+- Audit visuel des 46 pages de l'app (v378) : Aujourd'hui compte les vrais RDV (plus « Libre »/« Au lit »), Liberté « envies tenues » cohérent (6/2 impossible), tableaux du Chat qui vont à la ligne, libellés Mes biens/Stock lisibles. 0 erreur JS, 0 requête en échec.
 - Vitesse : localNow() réutilise son Intl.DateTimeFormat → aperçu Liberté 3 s → 0,5 s, carte « Toi » 4,7 s → 1,5 s (résultat identique vérifié).
 - FORME : repas dit au cerveau (meal_text) = 1 seul appel IA ; le cerveau écrit le commentaire coach (consigne `ask`) — « 1 tartine » en vocal prenait 32 s.
 - Site : accueil mobile 3 Mo → 1 Mo (photos Cloudinary compressées via thumb(), image d'accueil webp préchargée, logo 8 Ko) ; LCP test mobile 12 s → 7 s (site b4d7eb9).

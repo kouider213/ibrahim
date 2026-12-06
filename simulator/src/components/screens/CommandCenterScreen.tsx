@@ -144,8 +144,10 @@ export default function CommandCenterScreen({ actor = 'kouider' }: { actor?: str
   const due = d ? d.toCollect.reduce((s, x) => s + x.due, 0) : 0;
   const moves = d ? d.departures.length + d.returns.length : 0;
   const openTasks = tk.today.filter(x => !x.done).length;
+  // 06/12 : « 7 RDV » comptait les créneaux « Libre — RDV possibles », « Au lit », « temps famille » → seulement les vrais RDV
+  const realEvs = evs.filter(e => !/libre\b|au lit|coucher|temps famille/i.test(e.summary ?? '')).length;
   // 27/11 : le résumé du haut dit tout en une ligne (voitures, RDV, tâches, argent)
-  const summary = [moves ? `${moves} voiture${moves > 1 ? 's' : ''} qui bouge${moves > 1 ? 'nt' : ''}` : '', evs.length ? `${evs.length} RDV` : '', openTasks ? `${openTasks} tâche${openTasks > 1 ? 's' : ''}` : '', due ? `${money(due)} à encaisser` : '']
+  const summary = [moves ? `${moves} voiture${moves > 1 ? 's' : ''} qui bouge${moves > 1 ? 'nt' : ''}` : '', realEvs ? `${realEvs} RDV` : '', openTasks ? `${openTasks} tâche${openTasks > 1 ? 's' : ''}` : '', due ? `${money(due)} à encaisser` : '']
     .filter(Boolean).join(' · ') || (d ? 'Journée calme : rien de prévu.' : 'Voitures indisponibles pour le moment.');
 
   // En ce moment : voitures dehors (sans celles qui partent / rentrent aujourd'hui : elles sont déjà plus bas) + arrivées 7 j

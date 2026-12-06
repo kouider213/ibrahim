@@ -189,7 +189,11 @@ html, body, #root {
 .dz-md pre code { background: none; padding: 0; color: var(--dz-text); font-size: 13px; line-height: 1.55; }
 .dz-md blockquote { border-left: 3px solid #2f5bff; margin: 10px 0; padding: 4px 0 4px 14px; color: var(--dz-muted); }
 .dz-md table { border-collapse: collapse; margin: 10px 0; width: 100%; font-size: 13.5px; display: block; overflow-x: auto; }
-.dz-md th, .dz-md td { border: 1px solid rgba(var(--dz-ink-rgb),0.12); padding: 8px 11px; text-align: left; white-space: nowrap; }
+/* 06/12 : nowrap coupait les tableaux à droite sur iPhone (colonne « S… » invisible) → le texte va à la ligne, le tableau tient dans la bulle */
+.dz-md th, .dz-md td { border: 1px solid rgba(var(--dz-ink-rgb),0.12); padding: 7px 9px; text-align: left; white-space: normal; vertical-align: top; min-width: 56px; }
+.dz-md table { display: table; table-layout: auto; }
+.dz-md .dz-tablewrap { overflow-x: auto; margin: 10px 0; }
+.dz-md .dz-tablewrap table { margin: 0; }
 .dz-md th { background: rgba(47,91,255,0.1); font-weight: 700; color: var(--dz-text); }
 .dz-md tr:nth-child(even) td { background: rgba(var(--dz-ink-rgb),0.015); }
 .dz-md hr { border: none; border-top: 1px solid rgba(var(--dz-ink-rgb),0.1); margin: 14px 0; }
