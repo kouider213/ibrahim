@@ -100,6 +100,9 @@ export async function prepareMeetingTool(input: Record<string, unknown>): Promis
   const ev = !q ? events[0] : events.find(e => `${e.summary ?? ''} ${e.location ?? ''} ${e.description ?? ''}`.toLowerCase().includes(q))
     ?? (t ? events.find(e => { const [h, m] = hhmm(e).split(':').map(Number); return h === Number(t[1]) && (!t[2] || m === Number(t[2])); }) : undefined);
   if (!ev) return `❌ Aucun rendez-vous trouvé${q ? ` pour « ${q} »` : ''}. Prochains : ${events.slice(0, 5).map(e => `${hhmm(e)} ${e.summary}`).join(' · ') || 'aucun'}.`;
+  // 06/12 appel 19h : « Agence FIK — business Algérie » (bloc de routine, sans personne ni notes) → l'agent a inventé
+  // « lancement à Alger, local, recrutement, partenariat DarBooking ». Un créneau de routine n'est pas un RDV : rien à préparer.
+  if (isPersonalBlock(ev)) return `ℹ️ « ${ev.summary} » à ${hhmm(ev)} est un CRÉNEAU DE SA ROUTINE (bloc de travail/perso récurrent), PAS un rendez-vous : aucun interlocuteur, aucun sujet noté dans l'agenda. N'invente AUCUN objectif ni ordre du jour : dis-lui simplement que c'est son créneau de travail et demande-lui sur quoi il veut avancer.`;
   const { detail } = await prepareMeeting(ev);
   return `📋 RDV « ${ev.summary} » — ${new Date(ev.start!.dateTime!).toLocaleString('fr-BE', { timeZone: TZ })}\n\n${detail}`;
 }

@@ -56,6 +56,8 @@ const PHANTOM_ACTION_PATTERNS: RegExp[] = [
   /(✅|\bsont|\best|\bj.ai|\bont\s+été|\ba\s+été)[^\n]{0,40}\b(marqu[ée]e?s?\s+(comme\s+)?(non[\s-])?lue?s?|archiv[ée]e?s?)\b/im,
   // 18/11 14h14 : « 🔄 Mise à jour de ton shaker (en plus du précédent) : total 420 kcal » sans aucun outil → rien dans FORME
   /^\s*🔄\s*\**\s*mise\s+[àa]\s+jour|\ben\s+plus\s+du\s+pr[ée]c[ée]dent\b|\b(ajout[ée]|compt[ée]|not[ée])\s+dans\s+(ta\s+journ[ée]e|forme|ton\s+compteur)\b/im,
+  // 06/12 18h08 : « Oui annule le partenariat avec darbooking » → « C'est noté, j'annule le point… » avec 0 outil (rien gardé)
+  /(c.est\s+not[eé]|^\s*(✅\s*)?(ok|d.accord|entendu|parfait)\b)[^\n]{0,40}\bj.(annule|enl[eè]ve|retire|supprime|efface|arr[êe]te)\b/im,
   /\b(site\s+mis\s+[aà]\s+jour|r[eé]servation\s+cr[eé][eé]e?|paiement\s+enregistr[eé]|agenda\s+mis\s+[aà]\s+jour|envoy[eé]e?\s+sur\s+telegram|fichier\s+modifi[eé]|code\s+corrig[eé]|bug\s+corrig[eé]|d[eé]ploy[eé]\s+sur\s+railway|vid[eé]o\s+cr[eé][eé]e?|image\s+g[eé]n[eé]r[eé]e?|rappel\s+programm[eé])\b/im,
 ];
 
