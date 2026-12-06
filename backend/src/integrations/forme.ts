@@ -422,6 +422,8 @@ export async function addBodyPhoto(uid: Uid, img: Img, pose: BodyPhoto['pose']):
   const photos = await readPhotos(uid);
   const ph: BodyPhoto = { id, date, pose, path, weight };
   photos.push(ph);
+  // 06/12 : photo de Kouider dans FORME (app) → son empreinte de visage s'enrichit aussi (avant : seulement les photos Telegram)
+  if (uid === 'kouider' && pose !== 'dos') void import('../actions/handlers/cloudpc-relay.js').then(m => m.isCloudPcOnline() ? m.cloudEmit('cloud:face', { b64: img.data, learn: true }, 20_000) : null).catch(() => {});
   await kvSet(PHK(uid), JSON.stringify(photos.slice(-120)));
   return ph;
 }

@@ -614,7 +614,10 @@ def face_hint(jpg: bytes) -> str:
 @safe
 async def on_face(d):
     """Photo de l'app (chat, caméra) → « [VISAGE : …] » ou '' (aucun visage)."""
-    return {'ok': True, 'hint': await run(face_hint, base64.b64decode(d.get('b64', '')))}
+    jpg = base64.b64decode(d.get('b64', ''))
+    if d.get('learn'):   # 06/12 : photo FORME de Kouider → son empreinte s'enrichit si c'est bien lui (≥ 0,50)
+        return {'ok': True, 'hint': await run(lambda: _face_mod().hint(jpg, True))}
+    return {'ok': True, 'hint': await run(face_hint, jpg)}
 
 
 def _face_mod():
@@ -659,6 +662,24 @@ def face_enroll(d: dict) -> dict:
 @safe
 async def on_face_enroll(d):
     return await run(face_enroll, d)
+
+
+def face_dups() -> dict:
+    """Fiches clients dont les visages se ressemblent beaucoup (même personne ? frères ?) → [(nom, nom, score)]."""
+    cl = list(_face_mod().clients().values())
+    pairs = []
+    for i in range(len(cl)):
+        for j in range(i + 1, len(cl)):
+            s = float(cl[i][0] @ cl[j][0])
+            if s >= 0.55 and cl[i][1] != cl[j][1]:
+                pairs.append([cl[i][1], cl[j][1], round(s, 2)])
+    return {'ok': True, 'pairs': sorted(pairs, key=lambda p: -p[2])[:15]}
+
+
+@sio.on('cloud:face_dups', namespace=NS)
+@safe
+async def on_face_dups(d):
+    return await run(face_dups)
 
 
 @sio.on('cloud:face_forget', namespace=NS)

@@ -300,7 +300,8 @@ export async function jobTaches(): Promise<string> {
     const [h, mi] = m.time!.split(':').map(Number); const [nh, nm] = dzNow.hhmm.split(':').map(Number);
     const diff = h! * 60 + mi! - (nh! * 60 + nm!);
     if (diff > 0 && diff <= 75 && await once(`move1h:${m.id}`)) {
-      await tg(`${m.kind === 'arrivee' ? '🛬' : '🔑'} Dans ${diff < 60 ? `${diff} min` : '1 h'} : ${m.kind === 'arrivee' ? 'arrivée' : 'retour'} de ${m.client} (${m.car}) à ${m.time!.replace(':', 'h')}. Il manque encore : ${m.missing.map(x => x.toLowerCase()).join(', ')}.`);
+      const know = await import('./client-memory.js').then(x => x.clientOneLiner(m.client)).catch(() => '');
+      await tg(`${know ? `${know}\n` : ''}${m.kind === 'arrivee' ? '🛬' : '🔑'} Dans ${diff < 60 ? `${diff} min` : '1 h'} : ${m.kind === 'arrivee' ? 'arrivée' : 'retour'} de ${m.client} (${m.car}) à ${m.time!.replace(':', 'h')}. Il manque encore : ${m.missing.map(x => x.toLowerCase()).join(', ')}.`);
       out.push(`move1h:${m.id}`);
     }
   }
