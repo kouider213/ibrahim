@@ -24,7 +24,7 @@ export async function recordCallHealth(kind: CallKind): Promise<void> {
   const key = healthKey(brusselsDay());
   const h = JSON.parse((await kvGet(key)) ?? '{}') as Partial<Record<CallKind, number>>;
   h[kind] = (h[kind] ?? 0) + 1;
-  await kvSet(key, JSON.stringify(h), 4 * 86_400);
+  await kvSet(key, JSON.stringify(h), 9 * 86_400);   // 06/12 : 4 j alors que le rapport de la semaine somme 7 j → « 0 appel réussi » faux
 }
 
 async function callHealthYesterday(): Promise<{ ok: boolean; info: string }> {

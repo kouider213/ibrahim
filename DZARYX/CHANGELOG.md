@@ -1,3 +1,10 @@
+## 2026-12-06 (2) — Revue point par point après l'appel de 19h
+- Rapport « Ce que j'ai fait pour toi » : « 0 appel réussi » faux — compteurs calls:health effacés après 4 j alors que le rapport somme 7 j → 9 j.
+- Bouton « Rien pour l'instant / Non / Pas cette fois » sans outil : n'appelle plus le cerveau (tour pour rien + réponse vide à 8h02).
+- Sortie en famille du lundi (vie couple book en journée) : 👨‍👩‍👦 + « Sortie en famille », 2 h, au lieu de « 💑 Soirée à deux » 3 h.
+- Appel : nouvel outil rapide quick_intentions (revue de vie → intentions gardées + rappels agenda mar/jeu), au lieu de « c'est noté » sans rien.
+- phantomGuard : « j'ai recalculé ton plan » sans outil bloqué (message de 19h08).
+
 ## 2026-12-06 — Revue de vie du dimanche : appel muet, faux RDV, « c'est noté » sans rien faire
 - Appel 19h (Bruxelles) : Gemini n'a jamais dit l'accueil (0 son en 14 s), Kouider a raccroché. tgcall greet_guard : 6 s sans voix après le décroché → ancienne chaîne + accueil dit par la voix de secours. Raccroché sans avoir rien entendu → motif écrit + gardé pour son rappel (why muet, pas de silence 1 h).
 - Son rappel tombait sur « Salut Kouider, c'est ton coach… Je n'ai pas encore de suivi » : doublon jobLifeCoachWeekly (même heure que la revue de vie) coupé.
