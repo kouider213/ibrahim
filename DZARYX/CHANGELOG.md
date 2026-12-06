@@ -1,3 +1,9 @@
+## 2026-12-06 — Widget d'accueil Dzaryx (Scriptable, grand format)
+- Kouider : « un widget comme Claude, avec des trucs utiles (ventes snus, réservations…) ». backend/src/integrations/home-widget.ts + home-widget-script.ts ; routes /api/jarvis/home-widget (infos), /act (actions), /script (code servi, le chargeur collé une fois se met à jour seul).
+- Infos : argent du jour (dayMoney) + cash, stock snus (alerte modèle vide/≤5 j), prochain client (arrivée/retour), demandes WA+TikTok à répondre + tâches du jour.
+- Boutons : Vente snus (pièces → modèle → prix auto lot/6 € ou prix libre → monArgentAdd), Réservation (planning.quickBooking), Cash (dépense DEP_CATS ou ajout), Tâche (tacheAdd), Parler (raccourci « Jarvis »).
+- Clé : trousseau Scriptable dzaryx_token, reprise auto du script « Dzaryx Auto », sinon demandée. Lignes miroir si car:widget:rtl (Scriptable en arabe). Rendu non vu sur iPhone au moment du commit 24642034.
+
 ## 2026-12-06 — Brouillons WhatsApp/TikTok : coupe par le code + Dzaryx retient ce que Kouider coupe (veille hebdo)
 - Cas réels 03/12 « Non enlève tout le reste apartir de dites moi » et 05/12 « Non enlève tout après su vous souhaitez » : le gros cerveau mettait 15-20 s à réécrire. Nouveau integrations/draft-edits.ts : « enlève tout après / à partir de X », « enlève la dernière phrase / la fin », « enlève X » → coupe EXACTE et instantanée (fautes tolérées, le reste ne bouge pas) ; « remplace … par … », langue, ajout → cerveau comme avant.
 - Chaque coupe retenue (app_kv wa:edit_lessons, 30 dernières) ; draftStyleHint() ajouté aux prompts des brouillons WhatsApp (REPLY_SYSTEM) et TikTok (ttDraft) : plus de relances finales qu'il coupe à chaque fois. Idée reprise de Hermes Agent (« l'agent qui grandit avec toi »).
