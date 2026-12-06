@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { requireMobileAuth } from '../middleware/auth.js';
-import { monArgentOverview, monArgentAdd, monArgentUndo, monArgentBalances, monArgentAdvise, fikInsights, departDetail, setGoals, monArgentSettings, setSnusStock, snusArrivage, monArgentExpense, monArgentTransfer, monArgentTake, monArgentSetDay, monArgentIncome, monArgentRecurrentDelete } from '../../integrations/mon-argent.js';
+import { monArgentOverview, monArgentAdd, monArgentUndo, monArgentBalances, monArgentAdvise, fikInsights, departDetail, setGoals, monArgentSettings, setSnusStock, snusArrivage, monArgentExpense, monArgentTransfer, monArgentTake, monArgentSetDay, monArgentIncome, monArgentRecurrentDelete, monArgentIncomeDelete, monArgentIncomeEdit } from '../../integrations/mon-argent.js';
 
 // Page « MON ARGENT » de l'app (27/11) : ventes hors FIK, soldes, meilleurs jours. PRIVÉ : compte Kouider seulement.
 const router = Router();
@@ -36,6 +36,8 @@ router.post('/depense', act(b => monArgentExpense(String(b['cat']), Number(b['am
 router.post('/transfert', act(b => monArgentTransfer(b['kind'] === 'retrait' ? 'retrait' : b['kind'] === 'entree' ? 'entree' : 'depot', Number(b['amount']), b['why'] ? String(b['why']) : undefined)));
 // 06/12 : argent qui entre (salaire, heures sup, virement mensuel) → compte ou cash
 router.post('/entree', act(b => monArgentIncome({ amount: Number(b['amount']), to: String(b['to'] ?? 'compte'), label: b['label'] ? String(b['label']) : '', monthly: b['monthly'] === true, day: Number(b['day']) || undefined })));
+router.post('/entree/delete', act(b => monArgentIncomeDelete(Number(b['at']))));
+router.post('/entree/edit', act(b => monArgentIncomeEdit(Number(b['at']), { amount: b['amount'] != null ? Number(b['amount']) : undefined, to: b['to'] ? String(b['to']) : undefined, label: b['label'] != null ? String(b['label']) : undefined })));
 router.post('/recurrent/delete', act(b => monArgentRecurrentDelete(String(b['id']))));
 // 27/11 soir : argent du jour — « j'ai pris 20 € dessus » et « corrige le montant du jour »
 router.post('/prise', act(b => monArgentTake(Number(b['amount']), b['why'] ? String(b['why']) : undefined)));

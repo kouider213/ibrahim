@@ -37,7 +37,7 @@ export interface MonArgent {
     realCurve: Array<{ ym: string; v: number }>; balancesAge: number; rate: number | null; depCats: Array<{ id: string; label: string; icon: string }>;
   };
   // 06/12 : argent qui entre (salaire, heures sup, virement mensuel) + virements automatiques
-  incomes?: { recurrents: Array<{ id: string; label: string; amount: number; to: 'compte' | 'cash'; day: number }>; entrees: Array<{ d: string; amount: number; label: string; to: 'compte' | 'cash'; auto: boolean }> };
+  incomes?: { recurrents: Array<{ id: string; label: string; amount: number; to: 'compte' | 'cash'; day: number }>; entrees: Array<{ at: number; d: string; amount: number; label: string; to: 'compte' | 'cash'; auto: boolean }> };
 }
 // 06/12 Kouider : « je vois pas un truc pour ajouter de l'argent sur mon compte (heures sup, virement de chaque mois) »
 const INCOME_TYPES = [
@@ -84,6 +84,8 @@ export default function MonArgentScreen() {
   const [dayN, setDayN] = useState(6);
   const [g, setG] = useState({ dayPieces: '', monthEur: '', pieces: '', cost: '', amount: '', cat: 'courses', cash: true, why: '' });
   const [inc, setInc] = useState({ to: 'compte' as 'compte' | 'cash', type: 'Salaire', note: '', monthly: false, day: '' });
+  // 06/12 : modifier / supprimer un ajout (erreur compte ↔ cash, mauvais montant)
+  const [ed, setEd] = useState<null | { at: number; amount: string; to: 'compte' | 'cash'; label: string }>(null);
   const openIncome = () => { setG(v => ({ ...v, amount: '' })); setInc({ to: 'compte', type: 'Salaire', note: '', monthly: false, day: String(new Date().getDate()) }); setSheet('entree'); };
   const setGG = (k: keyof typeof g, v: string | boolean) => setG(x => ({ ...x, [k]: v }));
   const rate = o?.extras?.rate ?? null;
@@ -457,9 +459,21 @@ export default function MonArgentScreen() {
               right={<button aria-label="Arrêter" onClick={() => { if (window.confirm(`Arrêter « ${r.label} » chaque mois ?`)) void post('/api/mon-argent/recurrent/delete', { id: r.id }, x => flash(`✅ ${x.message}`)); }} style={iconBtn}><Icon name="x" size={14} stroke={2.2} /></button>} />)}</List>
           </div>}
           {(o?.incomes?.entrees.length ?? 0) > 0 && <div style={{ marginTop: 16 }}>
-            <div style={subLabel}>Derniers ajouts</div>
-            <List>{o!.incomes!.entrees.slice(0, 6).map((e, i) => <Item key={i} icon={e.to === 'cash' ? 'coins' : 'card'} color={T.muted} title={e.label || 'Ajout'} sub={`${dm(e.d)} · ${e.to === 'cash' ? 'cash' : 'compte'}${e.auto ? ' · auto' : ''}`} value={`+${fm(e.amount)}`} />)}</List>
+            <div style={subLabel}>Derniers ajouts · touche une ligne pour la modifier ou la supprimer</div>
+            <List>{o!.incomes!.entrees.slice(0, 8).map((e, i) => <Item key={e.at || i} icon={e.to === 'cash' ? 'coins' : 'card'} color={T.muted} title={e.label || 'Ajout'} sub={`${dm(e.d)} · ${e.to === 'cash' ? 'cash' : 'compte'}${e.auto ? ' · auto' : ''}`} value={`+${fm(e.amount)}`}
+              chevron={!!e.at} onClick={e.at ? () => setEd({ at: e.at, amount: String(e.amount), to: e.to, label: e.label }) : undefined} />)}</List>
           </div>}
+        </Sheet>
+      )}
+      {ed && (
+        <Sheet z={70} title="✏️ Modifier l'ajout" subtitle="Change le montant ou l'endroit (compte ↔ cash) : tes soldes sont corrigés tout seuls" onClose={() => setEd(null)}
+          footer={<div style={{ display: 'flex', gap: 8, width: '100%' }}>
+            <Btn disabled={busy} onClick={() => { if (window.confirm('Supprimer cet ajout ?')) void post('/api/mon-argent/entree/delete', { at: ed.at }, r => { setEd(null); flash(`✅ ${r.message}`); }); }} style={{ flex: 1, color: T.bad }}>Supprimer</Btn>
+            <Btn variant="primary" disabled={busy || !(Number(ed.amount) > 0)} onClick={() => void post('/api/mon-argent/entree/edit', { at: ed.at, amount: Number(ed.amount), to: ed.to, label: ed.label }, r => { setEd(null); flash(`✅ ${r.message}`); })} style={{ flex: 2 }}>Enregistrer</Btn>
+          </div>}>
+          <div style={{ marginBottom: 14 }}><Segmented value={ed.to} onChange={v => setEd(s => s && { ...s, to: v })} items={[{ id: 'compte', label: '🏦 Sur le compte' }, { id: 'cash', label: '💵 En cash' }]} /></div>
+          <Field label="Montant (€)"><input inputMode="decimal" value={ed.amount} onChange={e => { const v = e.target.value.replace(',', '.'); setEd(s => s && { ...s, amount: v }); }} style={inputStyle} /></Field>
+          <Field label="Libellé"><input value={ed.label} onChange={e => { const v = e.target.value; setEd(s => s && { ...s, label: v }); }} style={inputStyle} /></Field>
         </Sheet>
       )}
       {(sheet === 'depot' || sheet === 'retrait') && (

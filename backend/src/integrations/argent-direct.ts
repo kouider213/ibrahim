@@ -370,7 +370,7 @@ export async function runMoneyCommand(c: MoneyCommand): Promise<string> {
   }
   if (c.savings != null) {
     const f = await kvJson<Record<string, unknown>>('perso:finances', {});
-    await kvPut('perso:finances', { ...f, savings: c.savings, savingsAt: localNow().date });
+    await kvPut('perso:finances', { ...f, savings: c.savings, savingsAt: localNow().date, savingsTs: Date.now() });
     out.push(`✅ Épargne (compte) mise à jour : ${eur(c.savings)}.`);
   }
   if (c.out) {
