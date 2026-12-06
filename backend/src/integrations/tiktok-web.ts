@@ -23,7 +23,19 @@ export function ttIsDemande(it: TtItem): boolean {
 }
 
 export async function onTtNew(it: TtItem): Promise<void> {
-  if (!it?.name || !ttIsDemande(it)) return;
+  if (!it?.name || /^fik[_ ]?conciergerie$/i.test(it.name.trim())) return;
+  // 06/12 Kouider : un commentaire qui n'est pas une demande (« Les meilleures ! très sérieux », 👍) → on le remercie quand même, comme sur l'app
+  if (it.kind === 'comment' && !ttIsDemande(it)) {
+    if (it.backfill || !it.text.trim() || !it.video) return;
+    const draft = await ttDraft(it, '', 'Ce commentaire n\'est PAS une demande : c\'est un avis, un compliment ou une réaction. Réponds par un remerciement chaleureux et sincère en 1 phrase courte (emoji possible), sans demander de dates ni donner de prix ni de numéro.').catch(() => '');
+    if (!draft) return;
+    await setTtPending(it.name, draft, [], false, { video: it.video, text: it.text });
+    const fr = await CL.frLines(it.text, draft);
+    const t = `🎵 TikTok — ${it.name} a commenté ta vidéo\n« ${it.text.slice(0, 400)} »\n${fr.client}\n✍️ Réponse prête :\n« ${draft} »\n${fr.reply}\nRéponds « oui » pour la publier sous son commentaire, « non » pour laisser, ou dis-moi quoi changer.`;
+    await queueTelegramMessage(t).catch(() => {});
+    return;
+  }
+  if (!ttIsDemande(it)) return;
   // 01/12 : « منتوجات رينا » (01/09) a changé de nom en « Sherine💍 » → TikTok remonte son VIEUX message sous le nouveau nom
   // et on l'a pris pour une nouvelle demande (relancée, citée dans le vocal du matin). Même texte déjà vu sous un autre nom = ancien.
   if (it.kind === 'dm' && !it.backfill) {
@@ -37,11 +49,11 @@ export async function onTtNew(it: TtItem): Promise<void> {
   if (!added || it.backfill) return;
   const where = it.kind === 'dm' ? 'message privé' : `commentaire${it.video ? ` (${it.video})` : ''}`;
   const draft = await ttDraft(it).catch(() => '');
-  const dm = it.kind === 'dm' && !!draft;
-  if (dm) await setTtPending(it.name, draft);
+  const dm = !!draft && (it.kind === 'dm' || !!it.video);   // 06/12 : commentaire aussi → « oui » = publié sous le commentaire
+  if (dm) await setTtPending(it.name, draft, [], false, it.kind === 'comment' ? { video: it.video!, text: it.text } : undefined);
   const fr = await CL.frLines(it.text, draft);   // 26/11 traduction comme WhatsApp
   const t = `🎵 TikTok — ${it.name} (${where})\n« ${it.text.slice(0, 500)} »\n${fr.client}\n`
-    + (dm ? `✍️ Réponse prête :\n« ${draft} »\n${fr.reply}\nRéponds « oui » pour l'envoyer sur TikTok, « non » pour laisser, ou dis-moi quoi changer.`
+    + (dm ? `✍️ Réponse prête :\n« ${draft} »\n${fr.reply}\nRéponds « oui » pour ${it.kind === 'comment' ? 'la publier sous son commentaire' : 'l\'envoyer sur TikTok'}, « non » pour laisser, ou dis-moi quoi changer.`
       : (draft ? `✍️ Réponse à copier-coller sous le commentaire :\n${draft}\n\n` : '') + `Ajouté dans DEMANDES.`);
   await queueTelegramMessage(t).catch(() => {});
   emitProactive(`TikTok — ${it.name} : ${it.text.slice(0, 70)}`, 'info', t);
@@ -101,8 +113,9 @@ export function withPriceRange(draft: string, lang: string): string {
 type R = { ok: boolean; error?: string; [k: string]: unknown };
 const PENDING = 'tt:pending';   // { chat, draft, queue: [noms suivants] } — le prochain message de Kouider (oui / non) décide
 
-export async function setTtPending(chat: string, draft: string, queue: string[] = [], relance = false): Promise<void> {
-  await kvSet(PENDING, JSON.stringify({ chat, draft, queue, relance }), 12 * 3600);
+export interface TtComment { video: string; text: string }
+export async function setTtPending(chat: string, draft: string, queue: string[] = [], relance = false, comment?: TtComment): Promise<void> {
+  await kvSet(PENDING, JSON.stringify({ chat, draft, queue, relance, comment }), 12 * 3600);
   await import('./whatsapp-web.js').then(m => m.clearWaPending()).catch(() => {});   // un seul « oui » en attente à la fois
 }
 export async function clearTtPending(): Promise<void> { await kvSet(PENDING, '', 60).catch(() => {}); }
@@ -200,6 +213,16 @@ export async function sendTtReply(chat: string, text: string): Promise<{ ok: boo
   return { ok: r.ok, error: r.error };
 }
 
+/** 06/12 : répondre sous un commentaire (PC cloud : ouvre la vidéo, trouve le commentaire, « Répondre », publie). */
+export async function sendTtCommentReply(name: string, c: TtComment, text: string, dry = false): Promise<{ ok: boolean; error?: string; shot?: string }> {
+  if (!c.video) return { ok: false, error: 'vidéo du commentaire inconnue' };
+  if (!isCloudPcOnline()) return { ok: false, error: 'le PC cloud ne répond pas' };
+  const r = await cloudEmit<R>('cloud:tt', { action: 'comment_reply', video: c.video, name, comment: c.text, text, dry }, 180_000)
+    .catch(err => ({ ok: false, error: err instanceof Error ? err.message : String(err) } as R));
+  if (r.ok && !dry) await markDemande(name, 'contacté', ['nouveau'], 'tiktok').catch(() => {});
+  return { ok: r.ok, error: r.error, shot: r['shot'] as string | undefined };
+}
+
 const TT_SHOW_RE = /\b(tik ?tok|tiktok)\b/i;
 const SHOW_WORD_RE = /\b(montre|monte|motre|affiche|lis|voir|quels?|r[ée]pond|message|msg|dm)/i;
 const YES_RE = /^\s*(oui|ouais|wi|yes|ok|okay|d'?accord|vas[- ]y|envoie(-la|-le)?|go|c'?est bon|parfait|nickel|wah|ih|نعم|واه)(?=$|[\s,.!👍])/i;
@@ -219,15 +242,15 @@ export async function handleTtYesNo(message: string): Promise<{ reply?: string; 
   if (TT_SHOW_RE.test(m) && SHOW_WORD_RE.test(m) && m.length <= 80 && !/\b(pub|vid[ée]o|publi|stat|abonn|post)/i.test(m)) return { reply: await showTiktokMessages() };
   const raw = await kvGet(PENDING).catch(() => null);
   if (!raw) return null;
-  let p: { chat: string; draft: string; queue?: string[]; relance?: boolean };
+  let p: { chat: string; draft: string; queue?: string[]; relance?: boolean; comment?: TtComment };
   try { p = JSON.parse(raw); } catch { return null; }
   await clearTtPending();
   // 26/11 : « la Clio est dispo » / « c'est complet » → retenu + réponse réécrite avec ça (même précédé de « oui »)
   if (ND.dispoWords(m)) {
     const nd = await ND.draftFromConfirmation(p.chat, p.draft, `Réponse qu'on allait envoyer à « ${p.chat} » sur TikTok : ${p.draft}`, m).catch(() => '');
     if (nd) {
-      await setTtPending(p.chat, nd, p.queue, p.relance);
-      return { reply: `📌 Retenu (72 h) : « ${m} »\n\n✍️ Nouvelle réponse pour ${p.chat} :\n« ${nd} »\n${(await CL.frLines('', nd)).reply}\nRéponds « oui » pour l'envoyer sur TikTok, « non » pour passer, ou dis-moi quoi changer.` };
+      await setTtPending(p.chat, nd, p.queue, p.relance, p.comment);
+      return { reply: `📌 Retenu (72 h) : « ${m} »\n\n✍️ Nouvelle réponse pour ${p.chat} :\n« ${nd} »\n${(await CL.frLines('', nd)).reply}\nRéponds « oui » pour l'envoyer sur TikTok${p.comment ? ' (sous son commentaire)' : ''}, « non » pour passer, ou dis-moi quoi changer.` };
     }
   }
   const short = m.length <= 40 && !CHANGE_RE.test(m);
@@ -240,9 +263,9 @@ export async function handleTtYesNo(message: string): Promise<{ reply?: string; 
     if (want) {
       const nd = await CL.rewriteInLang(p.draft, '', want).catch(() => p.draft);
       if (nd !== p.draft) {
-        await setTtPending(p.chat, nd, p.queue, p.relance);
+        await setTtPending(p.chat, nd, p.queue, p.relance, p.comment);
         const fr = await CL.frLines('', nd);
-        return { reply: `✍️ Nouvelle réponse pour ${p.chat} :\n« ${nd} »\n${fr.reply}\nRéponds « oui » pour l'envoyer sur TikTok, « non » pour passer, ou dis-moi quoi changer.` };
+        return { reply: `✍️ Nouvelle réponse pour ${p.chat} :\n« ${nd} »\n${fr.reply}\nRéponds « oui » pour l'envoyer sur TikTok${p.comment ? ' (sous son commentaire)' : ''}, « non » pour passer, ou dis-moi quoi changer.` };
       }
     }
     if (CHANGE_RE.test(m) || m.length <= 120) {
@@ -251,8 +274,8 @@ export async function handleTtYesNo(message: string): Promise<{ reply?: string; 
         system: `Tu réécris la réponse de FIK Conciergerie à un message privé TikTok de « ${p.chat} » selon la consigne de Kouider. Garde la langue, le vouvoiement et ce qui n'est pas concerné. N'invente aucune condition ni prix : les conditions EXACTES de FIK sont ci-dessous (06/12 « mets nos conditions d'âge » → reprends-les telles quelles).\n${await import('./night-guard.js').then(m => m.exactConditions()).catch(() => '')}\n Si la consigne n'a rien à voir avec cette réponse, renvoie exactement : AUTRE. Sinon réponds UNIQUEMENT avec le nouveau texte.` }).catch(() => null);
       const t = (r?.text ?? '').trim().replace(/^["«]\s*|\s*["»]$/g, '').slice(0, 900);
       if (t && t !== 'AUTRE') {
-        await setTtPending(p.chat, t, p.queue, p.relance);
-        return { reply: `✍️ Nouvelle réponse pour ${p.chat} :\n« ${t} »\n\nRéponds « oui » pour l'envoyer sur TikTok, « non » pour passer, ou dis-moi quoi changer.` };
+        await setTtPending(p.chat, t, p.queue, p.relance, p.comment);
+        return { reply: `✍️ Nouvelle réponse pour ${p.chat} :\n« ${t} »\n\nRéponds « oui » pour l'envoyer sur TikTok${p.comment ? ' (sous son commentaire)' : ''}, « non » pour passer, ou dis-moi quoi changer.` };
       }
     }
     return null;   // autre sujet : il passe à Dzaryx normalement (« montre les messages tiktok » la repropose)
@@ -261,7 +284,17 @@ export async function handleTtYesNo(message: string): Promise<{ reply?: string; 
   // Relance du matin : la suite vient de la file des relances (WhatsApp, site, TikTok)
   const after = async () => p.relance ? await import('./relance-clients.js').then(m => m.nextRelance()).catch(() => '') : `\n\n${await propose(queue)}`;
   if (no) return { reply: `👍 Rien envoyé à ${p.chat}.${await after()}`.trim() };
+  // 06/12 : réponse à un COMMENTAIRE → publiée sous son commentaire (sinon texte à copier)
+  if (p.comment) {
+    const rc = await sendTtCommentReply(p.chat, p.comment, p.draft);
+    if (!rc.ok) {
+      await setTtPending(p.chat, p.draft, p.queue, p.relance, p.comment);   // « oui » = on réessaie
+      if (/puzzle/i.test(rc.error ?? '')) return { reply: `🧩 TikTok demande son puzzle anti-robot avant de publier. Ouvre l'app → MON PC → écran du PC cloud, fais glisser la pièce, puis redis « oui » : je publie la réponse sous le commentaire de ${p.chat}.\n\n(Ou copie-la toi-même : ${p.draft})` };
+      return { reply: `❌ Pas publié sous le commentaire de ${p.chat} : ${rc.error ?? 'erreur'}. Redis « oui » pour réessayer.\nOu copie-colle sous son commentaire :\n${p.draft}` };
+    }
+    return { reply: `✅ Réponse publiée sous le commentaire de ${p.chat}.${await after()}`.trim() };
+  }
   const r = await sendTtReply(p.chat, p.draft);
-  if (!r.ok) { await setTtPending(p.chat, p.draft, p.queue, p.relance); return { reply: `❌ Pas envoyé sur TikTok à ${p.chat} : ${r.error ?? 'erreur'}. Redis « oui » pour réessayer.` }; }
+  if (!r.ok) { await setTtPending(p.chat, p.draft, p.queue, p.relance, p.comment); return { reply: `❌ Pas envoyé sur TikTok à ${p.chat} : ${r.error ?? 'erreur'}. Redis « oui » pour réessayer.` }; }
   return { reply: `✅ Envoyé sur TikTok à ${p.chat}.${await after()}`.trim() };
 }
