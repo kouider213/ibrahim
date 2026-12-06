@@ -158,6 +158,14 @@ export async function nextInvoiceNo(kind: 'facture' | 'recu'): Promise<string> {
   await kvSet(k, String(n));
   return `${kind === 'facture' ? 'FIK' : 'REC'}-${y}-${String(n).padStart(4, '0')}`;
 }
+/** 06/12 : devis numérotés comme une vraie société (DEV-AAAA-NNNN), compteur séparé des factures. */
+export async function nextQuoteNo(): Promise<string> {
+  const y = localNow().date.slice(0, 4);
+  const k = `${SEQ_K(y)}:devis`;
+  const n = (Number(await kvGet(k)) || 0) + 1;
+  await kvSet(k, String(n));
+  return `DEV-${y}-${String(n).padStart(4, '0')}`;
+}
 export async function recordInvoice(r: InvoiceRec): Promise<void> {
   const l = await invoiceList();
   l.push(r);
