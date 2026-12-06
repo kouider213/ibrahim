@@ -3,6 +3,11 @@
 - Chaque coupe retenue (app_kv wa:edit_lessons, 30 dernières) ; draftStyleHint() ajouté aux prompts des brouillons WhatsApp (REPLY_SYSTEM) et TikTok (ttDraft) : plus de relances finales qu'il coupe à chaque fois. Idée reprise de Hermes Agent (« l'agent qui grandit avec toi »).
 - Test : src/tests/draft-edits.test.ts (10 cas, dont les 2 vrais).
 
+## 06/12/2026 — GPS vieux + photos voitures
+- Conscience : plus de « tu es encore au travail, tu rentres ? » quand le dernier point GPS a plus de 40 min (sauf au travail avant la fin de journée) ou que le GPS dit maison au moment d'envoyer (0c0fc59f).
+- App v377 : photos du Parc location nettes en mode sombre (voile noir, photo 16/10).
+- Site : photos Jumpy (entier, fond studio), Fiat 500 X, Jogger (vrai vert) remplacées.
+
 ## 2026-12-06 — Propriétaires en décembre : « prospection différée » verrouillée
 - Cas réel 05/12 (prospect 4 F3) : Kouider a dû retirer 2 fois l'appel / la visite proposés et dicter le report. gestion-biens.ts : reportStatus (actif tout décembre, réglable app_kv gestion:report), reportParagraph (texte validé FR + darija latin + arabe), applyReport (retire les phrases appel / RDV / visite, ajoute le paragraphe), reportRule ajoutée à grilleText (brouillons WA, gardien de nuit, conditions_fik).
 - whatsapp-web.ts : brouillon d'un propriétaire corrigé avant de lui être montré ; relecture whatsapp_web send d'un prospect suivi → version report proposée direct (keep_call:true pour garder l'appel) ; rappel de la règle dans le contexte de réécriture.
