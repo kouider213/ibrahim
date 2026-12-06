@@ -180,8 +180,9 @@ export async function saveVoiceSample(b64: string, seconds: number): Promise<str
   return had ? 'ok' : 'premier échantillon';
 }
 
-export async function sendAudio(buf: Buffer, caption: string, name: string): Promise<void> {
-  await queueTelegramMessage(caption, undefined, 'kouider', { url: await publish(buf.toString('base64')), name }, true);
+/** voice = vrai message vocal Telegram (micro bleu, lecture d'un toucher) ; sinon fichier audio (à transférer). */
+export async function sendAudio(buf: Buffer, caption: string, name: string, voice = false): Promise<void> {
+  await queueTelegramMessage(caption, undefined, 'kouider', { url: await publish(buf.toString('base64')), name, ...(voice ? { voice: true } : {}) }, true);
 }
 
 /** Outil ma_voix. */

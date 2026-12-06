@@ -4,7 +4,7 @@
 import { kvGet, kvSet } from '../integrations/app-store.js';
 import { dndAllowsMessage, getDnd } from './dnd.js';
 
-export interface TgOutMessage { text: string; image?: string; file?: { url: string; name: string }; album?: { url: string }[]; location?: { lat: number; lng: number; title: string; address: string } }   // image = JPEG en base64 ; file = lien que tgcall télécharge et envoie en document
+export interface TgOutMessage { text: string; image?: string; file?: { url: string; name: string; voice?: boolean }; album?: { url: string }[]; location?: { lat: number; lng: number; title: string; address: string } }   // image = JPEG en base64 ; file = lien que tgcall télécharge et envoie en document
 
 const key = (actor: string) => `tg:outbox:${actor}`;
 const MAX_IMAGE_B64 = 900_000;
