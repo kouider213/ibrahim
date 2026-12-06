@@ -221,6 +221,11 @@ async function processMessageInner(
     const hint = await faceHint(imageBase64, sessionId).catch(() => '');
     if (hint) userMessage = `${hint}\n${userMessage}`.trim();
   }
+  // 06/12 : « décris-moi / tu me reconnais ? » → son portrait appris de ses photos FORME
+  if (!/houari/i.test(sessionId)) {
+    const ph = await import('../integrations/self-portrait.js').then(m => m.portraitHint(userMessage)).catch(() => '');
+    if (ph) userMessage = `${ph}\n${userMessage}`.trim();
+  }
 
   // 10/11 05h50 « je prie 5 demis déjà » (= pris) → « qu'Allah accepte ta prière » : faute de frappe corrigée avant tout cerveau
   userMessage = userMessage.replace(/\b(je|j'ai|j’ai)(\s+d[ée]j[àa])?\s+(prie|pri|prix|prit)\b(?=[^.?!\n]{0,25}?\b(\d+|un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix)\s*(demi|comprim|cachet|m[ée]doc))/gi, '$1$2 pris');
