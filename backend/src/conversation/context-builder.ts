@@ -392,7 +392,8 @@ ${financeReport.bookings.map((b: any) => `- ${b.client_name} | ${b.car_name} | $
     ? `\n\nSTYLE DE ${actor.displayName.toUpperCase()} (IMPORTANT — adapte ton registre à ces exemples réels):\n${actor.displayName} parle comme ça:\n${(styleMessages as string[]).slice(-20).map(m => `• ${m}`).join('\n')}\nMiroir son style: longueur phrases, mélange français/darija/arabe, niveau familiarité, ponctuation.`
     : '';
 
-  const biensText = actor.ownerKey === 'houari' ? '' : await import('../integrations/mes-biens.js').then(async m => `\n\nMES BIENS / PARC :\n${await m.biensFacts()}`).catch(() => '');
+  const biensText = actor.ownerKey === 'houari' ? '' : await import('../integrations/mes-biens.js').then(async m => `\n\nMES BIENS / PARC :\n${await m.biensFacts()}`).catch(() => '')
+    + (actor.ownerKey === 'houari' ? '' : await import('../integrations/company.js').then(async m => `\n${await m.companyFacts()}`).catch(() => ''));
   const pricingText = `\n\nGRILLE TARIFAIRE (Houari=prix base | Kouider=prix majoré | Bénéfice=K-H):\n${formatPricingTable()}`;
 
   // Humeur — injectée seulement si non-normal

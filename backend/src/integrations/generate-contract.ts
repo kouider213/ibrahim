@@ -17,7 +17,8 @@ export async function generateRentalContract(
   const seq  = String(booking['id'] ?? '').slice(-6).toUpperCase();
   const contractNumber = `CTR-${year}-${seq}`;
 
-  const pdfBuffer = await buildContractPDF(booking as Record<string, unknown>, contractNumber);
+  const brand = await (await import('./brand-info.js')).getBrandInfo();
+  const pdfBuffer = await buildContractPDF(booking as Record<string, unknown>, contractNumber, brand);
 
   const safeName    = String(booking['client_name'] ?? 'client').replace(/[^a-zA-Z0-9]/g, '_');
   const storagePath = `contracts/CTR_${safeName}_${String(booking['start_date'] ?? '')}.pdf`;
@@ -47,7 +48,7 @@ export async function generateRentalContract(
   };
 }
 
-function buildContractPDF(booking: Record<string, unknown>, contractNumber: string): Promise<Buffer> {
+function buildContractPDF(booking: Record<string, unknown>, contractNumber: string, brand: import('./brand-info.js').BrandInfo): Promise<Buffer> {
   return new Promise<Buffer>((resolve, reject) => {
     const doc    = new PDFDocument({ size: 'A4', margins: { top: 50, bottom: 50, left: 50, right: 50 } });
     const chunks: Buffer[] = [];
@@ -86,7 +87,9 @@ function buildContractPDF(booking: Record<string, unknown>, contractNumber: stri
 
     // ── PARTIES ──────────────────────────────────────────────────
     sectionTitle(doc, 'PARTIES AU CONTRAT');
-    rowBold(doc, 'Bailleur', 'Fik Conciergerie — AutoLux Location, Oran');
+    // 06/12 : fiche « Ma société » → raison sociale + numéros légaux dès qu'ils existent
+    rowBold(doc, 'Bailleur', brand.registered ? `${brand.name} — ${brand.address}` : 'Fik Conciergerie — AutoLux Location, Oran');
+    if (brand.legal) rowBold(doc, 'Identifiants', brand.legal);
     row(doc, 'Représenté par', 'La direction');
     doc.moveDown(0.5);
     rowBold(doc, 'Locataire', String(booking['client_name'] ?? '—'));
@@ -146,7 +149,7 @@ function buildContractPDF(booking: Record<string, unknown>, contractNumber: stri
     doc.font('Helvetica-Bold').fontSize(9).fillColor('#111111')
       .text('LE BAILLEUR', 55, sigY);
     doc.font('Helvetica').fontSize(8.5).fillColor('#555555')
-      .text('Fik Conciergerie', 55, sigY + 14)
+      .text(brand.registered ? brand.name : 'Fik Conciergerie', 55, sigY + 14)
       .text('Date: _______________', 55, sigY + 28)
       .text('Signature: _______________', 55, sigY + 42);
 
@@ -161,7 +164,7 @@ function buildContractPDF(booking: Record<string, unknown>, contractNumber: stri
     // ── PIED DE PAGE ─────────────────────────────────────────────
     doc.font('Helvetica').fontSize(7).fillColor('#cccccc')
       .text(
-        `Fik Conciergerie — ${contractNumber} — Document généré par Dzaryx IA — ${emitted}`,
+        `${brand.registered ? brand.name : 'Fik Conciergerie'} — ${contractNumber}${brand.legal ? ` — ${brand.legal}` : ''} — ${emitted}`,
         50, 775, { align: 'center', width: 495 },
       );
 

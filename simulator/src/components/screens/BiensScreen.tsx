@@ -50,18 +50,19 @@ export default function BiensScreen() {
   };
   const openSheet = (k: typeof sheet, init: Record<string, string> = {}) => { setF(init); setSheet(k); };
 
-  const assets = (o?.assets ?? []).filter(a => filter === 'tous' || a.owner.kind === filter);
+  // 06/12 : les biens des PARTENAIRES ne sont pas « mes biens » → ici seulement ce qui est à lui ou en association
+  const ownAssets = (o?.assets ?? []).filter(a => a.owner.kind !== 'partenaire');
+  const assets = ownAssets.filter(a => filter === 'tous' || a.owner.kind === filter);
   const count = (k: OwnerKind) => (o?.assets ?? []).filter(a => a.owner.kind === k).length;
 
   return (
     <Screen toast={toast} header={<PageHeader eyebrow="Privé · toi seul" title="Mes biens" compact
-      subtitle={o ? `${o.totals.partners} chez des partenaires · ${o.totals.own} à toi ou en association` : 'Voitures, immobilier, associés'}
+      subtitle={o ? (o.totals.own ? `${o.totals.own} bien${o.totals.own > 1 ? 's' : ''} à toi ou en association` : 'Ce qui est vraiment à toi') : 'Voitures, immobilier, associés'}
       right={<HeadBtn icon="↻" label="Actualiser" onClick={() => void load()} />} />}>
       {err ? <Empty icon="🔒" title="Indisponible" text={err} /> : !o ? <SkeletonCards count={4} height={90} /> : <>
 
         <StatStrip items={[
           { label: `Pour toi ${o.year}`, value: money(o.totals.mine), sub: 'net de tout', color: T.ok },
-          { label: 'Partenaires', value: money(o.totals.partnerMargin), sub: 'ta marge' },
           { label: 'Dépenses', value: money(o.totals.costs), sub: 'tes biens', color: o.totals.costs ? T.warn : undefined },
         ]} />
 
@@ -75,12 +76,12 @@ export default function BiensScreen() {
         </Panel>}
 
         <div style={{ fontSize: 12.5, color: T.muted, lineHeight: 1.45, margin: '0 2px 12px' }}>
-          Les voitures des partenaires sont aussi louées par leur propriétaire, sans te prévenir : « pas de location chez toi » ne veut pas dire « libre ».
+          Ici : seulement ce qui est à toi (100 %) ou en association. Les {o.totals.partners} voitures/biens de tes partenaires sont dans la page Partenaires (ta marge {money(o.totals.partnerMargin)} en {o.year}).
         </div>
 
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
-          <Pill on={filter === 'tous'} onClick={() => setFilter('tous')}>Tous · {o.assets.length}</Pill>
-          {(['moi', 'associe', 'partenaire'] as OwnerKind[]).map(k => <Pill key={k} on={filter === k} onClick={() => setFilter(k)}>{OWN_LABEL[k]} · {count(k)}</Pill>)}
+          <Pill on={filter === 'tous'} onClick={() => setFilter('tous')}>Tous · {ownAssets.length}</Pill>
+          {(['moi', 'associe'] as OwnerKind[]).map(k => <Pill key={k} on={filter === k} onClick={() => setFilter(k)}>{OWN_LABEL[k]} · {count(k)}</Pill>)}
         </div>
 
         <List title="Biens" right={<LinkBtn color={T.accent} onClick={() => openSheet('add', { type: 'immo', owner: 'moi', part: '50' })}><Icon name="plus" size={13} stroke={2.4} /> Ajouter</LinkBtn>}>
@@ -91,7 +92,7 @@ export default function BiensScreen() {
               sub={a.owner.kind === 'partenaire' ? `Partenaire${a.owner.partner ? ` · ${a.owner.partner}` : ''}` : a.owner.kind === 'moi' ? 'À toi · 100 %' : `Associé ${a.owner.associe ?? ''} · ta part ${a.owner.part ?? 50} %`}
               value={a.bilan.rentals || a.bilan.costs ? money(a.bilan.mine) : '—'} valueSub={a.bilan.rentals ? `${a.bilan.rentals} loc. · ${a.bilan.days} j` : undefined}
               valueColor={a.bilan.mine < 0 ? T.bad : undefined} />;
-          }) : <div style={{ padding: 14, fontSize: 13.5, color: T.muted }}>Aucun bien dans ce filtre.</div>}
+          }) : <div style={{ padding: 14, fontSize: 13.5, color: T.muted, lineHeight: 1.5 }}>{ownAssets.length ? 'Aucun bien dans ce filtre.' : "Aucun bien à toi pour l'instant. Le jour où tu achètes une voiture, un appartement ou un terrain (seul ou en association), ajoute-le ici : je suivrai ton bénéfice, tes dépenses et tes papiers."}</div>}
         </List>
       </>}
 

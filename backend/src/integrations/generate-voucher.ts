@@ -120,7 +120,7 @@ export async function generateReservationVoucher(
   }
 
   // 3. Générer PDF
-  const pdfBuffer: Buffer = await buildPDF(booking as Record<string, unknown>, passportInfo);
+  const pdfBuffer: Buffer = await buildPDF(booking as Record<string, unknown>, passportInfo, await (await import('./brand-info.js')).getBrandInfo());
 
   // 4. Upload Supabase Storage (bucket client-documents, dossier vouchers/)
   const safeName    = String(booking['client_name'] ?? 'client').replace(/[^a-zA-Z0-9]/g, '_');
@@ -139,7 +139,7 @@ export async function generateReservationVoucher(
 
 // ── Construction PDF ──────────────────────────────────────────────────────────
 
-function buildPDF(booking: Record<string, unknown>, passport: Record<string, string>): Promise<Buffer> {
+function buildPDF(booking: Record<string, unknown>, passport: Record<string, string>, brand: import('./brand-info.js').BrandInfo): Promise<Buffer> {
   return new Promise<Buffer>((resolve, reject) => {
     const doc = new PDFDocument({ size: 'A4', margins: { top: 50, bottom: 50, left: 50, right: 50 } });
     const chunks: Buffer[] = [];
@@ -248,7 +248,7 @@ function buildPDF(booking: Record<string, unknown>, passport: Record<string, str
 
     // ── PIED DE PAGE ─────────────────────────────────────────────
     doc.font('Helvetica').fontSize(7).fillColor('#cccccc')
-      .text(`Fik Conciergerie — AutoLux Location Oran — Ref: ${refNo} — Document genere par Dzaryx IA`, 50, 770, {
+      .text(`${brand.registered ? brand.name : 'Fik Conciergerie — AutoLux Location Oran'} — Ref: ${refNo}${brand.legal ? ` — ${brand.legal}` : ''}`, 50, 770, {
         align: 'center', width: 495,
       });
 

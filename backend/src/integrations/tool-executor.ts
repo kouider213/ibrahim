@@ -516,6 +516,7 @@ async function _dispatch(
         const g = await m.goalStatus(); return [...g.lines, ...(g.ifBehind.length ? ['Pour aller plus vite :', ...g.ifBehind] : [])].join('\n') || 'Pas encore d\'objectif de poids dans FORME.';
       }
       case 'offre_gestion':             return await (await import('./gestion-biens.js')).gestionAction(input);
+      case 'ma_societe':                 return await (await import('./company.js')).maSociete(input);
       case 'mes_biens':                  return await (await import('./mes-biens.js')).mesBiens(input);
       case 'mes_records':                return await (await import('./forme-records.js')).mesRecords(input);
       case 'forme_bilan':                return await (await import('./forme-report.js')).formeReportTool(input);

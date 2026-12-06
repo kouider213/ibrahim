@@ -5,10 +5,11 @@ import { supabase } from './supabase.js';
  * WhatsApp, numéro algérien, adresse, RC / NIF. Lues ici pour que les PDF de Dzaryx (bon de réservation,
  * devis) les reprennent tout seuls dès qu'il les ajoute. Cache 10 min.
  */
-export interface BrandInfo { whatsapp: string; phone: string; address: string; legal: string }
+export interface BrandInfo { whatsapp: string; phone: string; address: string; legal: string; name: string; tax: string; rib: string; registered: boolean }
 
-const FALLBACK: BrandInfo = { whatsapp: '+32 466 31 14 69', phone: '', address: 'Rue Derbouz Draoua Houari, Hay Badr, Oran 31300, Algérie', legal: '' };
+const FALLBACK: BrandInfo = { whatsapp: '+32 466 31 14 69', phone: '', address: 'Rue Derbouz Draoua Houari, Hay Badr, Oran 31300, Algérie', legal: '', name: 'FIK CONCIERGERIE', tax: '', rib: '', registered: false };
 let cache: { at: number; info: BrandInfo } | null = null;
+export function clearBrandCache(): void { cache = null; }
 
 export async function getBrandInfo(): Promise<BrandInfo> {
   if (cache && Date.now() - cache.at < 10 * 60_000) return cache.info;
@@ -21,8 +22,21 @@ export async function getBrandInfo(): Promise<BrandInfo> {
       phone: String(data?.phone ?? '').trim(),
       // « Houari » fait partie du nom de la rue : jamais de virgule avant
       address: String(data?.address || FALLBACK.address).replace(/Draoua\s*,\s*Houari/i, 'Draoua Houari'),
-      legal: [content.rc?.trim() && `RC ${content.rc.trim()}`, content.nif?.trim() && `NIF ${content.nif.trim()}`].filter(Boolean).join(' · '),
+      legal: '', name: FALLBACK.name, tax: '', rib: '', registered: false,
     };
+    // 06/12 : fiche « Ma société » (company.ts) → raison sociale, forme, capital, RC, NIF, NIS, AI, carte AE sur TOUS les PDF
+    const co = await import('./company.js');
+    const c = await co.getCompany().catch(() => null);
+    if (c) {
+      info.legal = co.legalLine(c);
+      info.name = co.displayName(c).toUpperCase();
+      info.tax = co.taxMention(c);
+      info.rib = c.rib?.trim() ? `RIB ${c.rib.trim()}${c.banque ? ` (${c.banque.trim()})` : ''}` : '';
+      info.registered = co.isRegistered(c);
+      if (c.siege?.trim()) info.address = c.siege.trim();
+    } else {
+      info.legal = [content.rc?.trim() && `RC ${content.rc.trim()}`, content.nif?.trim() && `NIF ${content.nif.trim()}`].filter(Boolean).join(' · ');
+    }
     cache = { at: Date.now(), info };
     return info;
   } catch {
