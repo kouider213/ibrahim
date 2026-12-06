@@ -356,7 +356,7 @@ export async function monArgentUndo(key: string | number): Promise<boolean> {
 export async function monArgentBalances(compte?: number, cash?: number): Promise<void> {
   const f = await kvJson<Record<string, unknown>>('perso:finances', {});
   const d = localNow().date;
-  await kvPut('perso:finances', { ...f, ...(compte != null && compte >= 0 ? { savings: Math.round(compte), savingsAt: d } : {}), ...(cash != null && cash >= 0 ? { sideCash: Math.round(cash), sideCashAt: d, sideCashTs: Date.now() } : {}) });
+  await kvPut('perso:finances', { ...f, ...(compte != null && compte >= 0 ? { savings: Math.round(compte), savingsAt: d, savingsTs: Date.now() } : {}), ...(cash != null && cash >= 0 ? { sideCash: Math.round(cash), sideCashAt: d, sideCashTs: Date.now() } : {}) });
   await kvPut('perso:argent:plan', null);   // le départ se recalcule avec les nouveaux soldes
 }
 
@@ -682,6 +682,47 @@ async function applyIncome(amount: number, to: 'compte' | 'cash', label: string,
   cl.push({ at: Date.now(), d, delta: r2(amount), why: label, to, ...(auto ? { auto: true } : {}) });
   await kvPut('perso:compte_log', cl.slice(-1000));
 }
+/** 06/12 Kouider : « 115 mis sur le compte au lieu du cash, je trouve pas comment supprimer » → supprimer / modifier un ajout.
+ *  Le solde n'est corrigé que si l'ajout est PLUS RÉCENT que le dernier solde tapé à la main (savingsTs / sideCashTs) :
+ *  sinon il a déjà corrigé lui-même via « Modifier » et on ne touche que la ligne (pas de double correction). */
+async function reverseIncome(e: { at?: number; delta: number; to?: string }): Promise<boolean> {
+  const f = await kvJson<{ savingsTs?: number; sideCashTs?: number }>('perso:finances', {});
+  const cash = e.to === 'cash';
+  if (!e.at || e.at <= ((cash ? f.sideCashTs : f.savingsTs) ?? 0)) return false;
+  if (cash) {
+    await moveCash(-e.delta, 0, undefined, 'none');
+    const f2 = await kvJson<{ sideCash?: number }>('perso:finances', {});
+    await (await import('./argent-direct.js')).logCash({ d: localNow().date, delta: r2(-e.delta), cash: f2.sideCash ?? 0, why: 'ajout supprimé', kind: 'correction' }).catch(() => {});
+  } else await moveCash(0, -e.delta, undefined, 'none');
+  return true;
+}
+export async function monArgentIncomeDelete(at: number): Promise<string> {
+  const cl = await kvJson<Array<{ at?: number; d: string; delta: number; why?: string; to?: string }>>('perso:compte_log', []);
+  const i = cl.findIndex(e => e.at === at);
+  if (i < 0) throw new Error('Ajout introuvable');
+  const e = cl[i]!;
+  const moved = await reverseIncome(e);
+  cl.splice(i, 1);
+  await kvPut('perso:compte_log', cl);
+  return `🗑️ Ajout supprimé (${eur(e.delta)}${e.why ? `, ${e.why}` : ''})${moved ? ` : ${e.to === 'cash' ? 'cash' : 'compte'} −${eur(e.delta)}` : ' — soldes non touchés (tu les avais déjà corrigés à la main)'}`;
+}
+export async function monArgentIncomeEdit(at: number, b: { amount?: number; to?: string; label?: string }): Promise<string> {
+  const cl = await kvJson<Array<{ at?: number; d: string; delta: number; why?: string; to?: string; auto?: boolean }>>('perso:compte_log', []);
+  const i = cl.findIndex(e => e.at === at);
+  if (i < 0) throw new Error('Ajout introuvable');
+  const old = cl[i]!;
+  const amount = b.amount != null ? Number(b.amount) : old.delta, to = b.to === 'cash' ? 'cash' : b.to === 'compte' ? 'compte' : (old.to === 'cash' ? 'cash' : 'compte');
+  if (!(amount > 0 && amount <= 1_000_000)) throw new Error('Montant invalide');
+  const label = b.label != null ? (String(b.label).trim().slice(0, 60) || old.why || 'Ajout') : (old.why ?? 'Ajout');
+  const moved = await reverseIncome(old);
+  cl.splice(i, 1);
+  await kvPut('perso:compte_log', cl);
+  if (moved) { await applyIncome(amount, to, label); return `✏️ Corrigé : +${eur(amount)} ${to === 'cash' ? 'en cash' : 'sur le compte'} (${label})`; }
+  // solde déjà corrigé à la main après cet ajout → on corrige seulement la ligne, au même moment
+  cl.splice(i, 0, { ...old, delta: r2(amount), to, why: label });
+  await kvPut('perso:compte_log', cl);
+  return `✏️ Ligne corrigée (${eur(amount)} ${to === 'cash' ? 'cash' : 'compte'}) — soldes non touchés : tu les avais modifiés à la main après. Vérifie-les avec « Modifier ».`;
+}
 export async function monArgentRecurrentDelete(id: string): Promise<string> {
   const l = await kvJson<Recurrent[]>(REC_KEY, []);
   const r = l.find(x => x.id === id);
@@ -703,7 +744,7 @@ export async function applyRecurrents(): Promise<string[]> {
 }
 export async function monArgentIncomes() {
   const cl = await kvJson<Array<{ at?: number; d: string; delta: number; why?: string; to?: string; auto?: boolean }>>('perso:compte_log', []);
-  return { recurrents: await kvJson<Recurrent[]>(REC_KEY, []), entrees: cl.slice(-15).reverse().map(e => ({ d: e.d, amount: e.delta, label: e.why ?? '', to: e.to === 'cash' ? 'cash' : 'compte', auto: !!e.auto })) };
+  return { recurrents: await kvJson<Recurrent[]>(REC_KEY, []), entrees: cl.slice(-15).reverse().map(e => ({ at: e.at ?? 0, d: e.d, amount: e.delta, label: e.why ?? '', to: e.to === 'cash' ? 'cash' : 'compte', auto: !!e.auto })) };
 }
 
 /** 27/11 Kouider : « la revue du patron prend juste la location, pas le snus, l'achat-revente, l'argent… » → tout ce qui n'est

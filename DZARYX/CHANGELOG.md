@@ -1,3 +1,7 @@
+## 2026-12-06 (4) — MON ARGENT : modifier / supprimer un ajout
+- « Derniers ajouts » : toucher une ligne → changer montant, compte ↔ cash, libellé, ou Supprimer. Solde corrigé seulement si l'ajout est plus récent que le dernier solde tapé à la main (savingsTs / sideCashTs) → jamais de double correction.
+- savingsTs écrit à chaque solde du compte tapé à la main (app, Telegram, foresight).
+
 ## 2026-12-06 (3) — MON ARGENT : « Ajouter de l'argent »
 - Gros bouton vert sous la carte « Tout ton argent » : salaire, heures sup, virement mensuel, remboursement, autre → sur le compte OU en cash (pas compté comme une vente).
 - « Chaque mois » : ajouté maintenant puis rejoué tout seul le jour choisi (job argent, dès 7h, message Telegram) ; liste des virements mensuels avec bouton arrêter + derniers ajouts.
