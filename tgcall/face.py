@@ -100,14 +100,67 @@ def enroll(name: str, vec: np.ndarray) -> int:
     return n + 1
 
 
+# ── Clients (06/12) : visage appris depuis la photo de leur passeport / permis. faceprints/clients/<id>.npy + .json {name, n}.
+# Photo de passeport ≠ photo prise en vrai (lumière, âge) : seuil plus bas « à vérifier » entre CLIENT_MAYBE et MATCH.
+CLIENTS = PRINTS / 'clients'
+CLIENT_MAYBE = 0.36
+
+
+def clients() -> dict[str, tuple[np.ndarray, str]]:
+    if not CLIENTS.exists():
+        return {}
+    out = {}
+    for f in CLIENTS.glob('*.npy'):
+        meta = f.with_suffix('.json')
+        name = json.loads(meta.read_text()).get('name', f.stem) if meta.exists() else f.stem
+        out[f.stem] = (np.load(f), name)
+    return out
+
+
+def enroll_client(cid: str, name: str, jpg: bytes) -> int:
+    """Photo du passeport → empreinte du client (le plus grand visage de la page). 0 = aucun visage trouvé."""
+    vecs = embed(jpg)
+    if not vecs:
+        return 0
+    CLIENTS.mkdir(parents=True, exist_ok=True)
+    safe = ''.join(ch for ch in cid if ch.isalnum())[:40]
+    f = CLIENTS / f'{safe}.npy'
+    meta = CLIENTS / f'{safe}.json'
+    n = json.loads(meta.read_text()).get('n', 0) if meta.exists() else 0
+    cur = np.load(f) if f.exists() else None
+    v = vecs[0]
+    new = v if cur is None else (cur * n + v) / (n + 1)
+    np.save(f, new / (np.linalg.norm(new) or 1))
+    meta.write_text(json.dumps({'name': name, 'n': n + 1}))
+    log.info('visage du client %s appris depuis ses papiers (%d)', name, n + 1)
+    return n + 1
+
+
+def forget_client(cid: str) -> None:
+    safe = ''.join(ch for ch in cid if ch.isalnum())[:40]
+    for ext in ('.npy', '.json'):
+        (CLIENTS / f'{safe}{ext}').unlink(missing_ok=True)
+
+
 def identify(vec: np.ndarray) -> tuple[str, float]:
-    """→ (personne reconnue ou '' , score)."""
+    """→ (personne reconnue ou '' , score). Client : 'client:<nom>' (sûr) ou 'client?:<nom>' (ressemble, à vérifier)."""
     best, best_s = '', -1.0
     for name, ref in people().items():
         s = float(np.dot(vec, ref))
         if s > best_s:
             best, best_s = name, s
-    return (best if best_s >= MATCH else ''), best_s
+    if best_s >= MATCH:
+        return best, best_s
+    cb, cb_s = '', -1.0
+    for _, (ref, name) in clients().items():
+        s = float(np.dot(vec, ref))
+        if s > cb_s:
+            cb, cb_s = name, s
+    if cb_s >= MATCH:
+        return f'client:{cb}', cb_s
+    if cb_s >= CLIENT_MAYBE:
+        return f'client?:{cb}', cb_s
+    return '', max(best_s, cb_s)
 
 
 def who_is_there(jpg: bytes, learn: bool = False) -> list[tuple[str, float]]:
@@ -124,7 +177,7 @@ def who_is_there(jpg: bytes, learn: bool = False) -> list[tuple[str, float]]:
 
 def hint(jpg: bytes, learn: bool = False) -> str:
     """Phrase pour Dzaryx (« [VISAGE : …] ») ou '' s'il n'y a aucun visage / rien d'appris."""
-    if not available() or not people():
+    if not available() or not (people() or clients()):
         return ''
     try:
         found = who_is_there(jpg, learn)
@@ -133,7 +186,14 @@ def hint(jpg: bytes, learn: bool = False) -> str:
         return ''
     if not found:
         return ''
-    names = ['Kouider (c\'est bien lui, reconnu à son visage)' if w == OWNER else
-             (w.capitalize() if w != 'inconnu' else 'une personne que tu ne connais pas') for w, _ in found]
+    def label(w: str) -> str:
+        if w == OWNER:
+            return 'Kouider (c\'est bien lui, reconnu à son visage)'
+        if w.startswith('client:'):
+            return f'le client {w[7:]} (reconnu grâce à la photo de son passeport — regarde sa fiche avec memoire_client)'
+        if w.startswith('client?:'):
+            return f'peut-être le client {w[8:]} (ressemble à la photo de son passeport, À VÉRIFIER, ne l\'affirme pas)'
+        return w.capitalize() if w != 'inconnu' else 'une personne que tu ne connais pas'
+    names = [label(w) for w, _ in found]
     log.info('visages : %s', ', '.join(f'{w} {s:.2f}' for w, s in found))
     return f"[VISAGE : sur l'image il y a {', '.join(names)}.]"

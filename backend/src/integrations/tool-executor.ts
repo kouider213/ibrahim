@@ -1353,6 +1353,13 @@ export async function scanIdentity(
     console.warn('[scanIdentity] insert client_documents exception:', e);
   }
 
+  // 06/12 Kouider : Dzaryx se souvient de lui (fiche mémoire au nom du passeport) ET de son visage (photo du passeport/permis)
+  if (nom && nom !== 'Inconnu') void import('./client-memory.js').then(async m => {
+    await m.linkIdentity({ name: opts.clientName?.trim() || String(nom), phone: opts.clientPhone, passport: isPermis ? undefined
+      : { number: permisNo ? String(permisNo) : undefined, expiry: data['date_expiration'] ? String(data['date_expiration']) : undefined, birth: data['date_naissance'] ? String(data['date_naissance']) : undefined, nationality: data['nationalité'] ? String(data['nationalité']) : data['nationalite'] ? String(data['nationalite']) : undefined } });
+    await m.enrollFaceFromDoc({ name: opts.clientName?.trim() || String(nom), phone: opts.clientPhone, ...(isPdf ? { url: fileUrl } : { b64: buffer.toString('base64') }) });
+  }).catch(() => {});
+
   // Lie le passeport à la RÉSERVATION du client (n° + expiration) — best-effort.
   // Gère l'ordre prénom/nom inversé (ex: scan "MORALD BOUFRAINE" vs résa "Boufraine Morald").
   let linkedToBooking = false;
@@ -6878,7 +6885,8 @@ async function getClientBrainTool(nameOrPhone: string, sessionId?: string): Prom
   }
   // Lecture seule : les papiers ne partent plus d'ici. Cet outil sert aussi aux agents internes (Total Recall, Conscience…)
   // et envoyait permis + passeport sur Telegram sans qu'il ait rien demandé (28/10 15h30). Pour les envoyer : get_client_document.
-  return `${result.context}\n\n(Papiers non envoyés. S'il demande la photo du permis / passeport : get_client_document.)`;
+  const mem = await import('./client-memory.js').then(async m => { const c = await m.findClient(nameOrPhone); return c ? `\n\n── MÉMOIRE CLIENT (tous canaux) ──\n${await m.clientCard(c, 10)}` : ''; }).catch(() => '');
+  return `${result.context}${mem}\n\n(Papiers non envoyés. S'il demande la photo du permis / passeport : get_client_document.)`;
 }
 
 async function addClientNoteTool(nameOrPhone: string, note: string, sessionId?: string): Promise<string> {

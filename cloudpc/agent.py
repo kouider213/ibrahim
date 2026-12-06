@@ -617,6 +617,57 @@ async def on_face(d):
     return {'ok': True, 'hint': await run(face_hint, base64.b64decode(d.get('b64', '')))}
 
 
+def _face_mod():
+    """tgcall/face.py chargé une fois (mêmes empreintes que le service Telegram)."""
+    global _face
+    if _face is None:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('dzaryx_face', ROOT / 'tgcall' / 'face.py')
+        _face = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(_face)
+    return _face
+
+
+def face_enroll(d: dict) -> dict:
+    """06/12 : photo du passeport / permis d'un client (image ou PDF) → empreinte de son visage, gardée sur le VPS."""
+    import subprocess
+    import tempfile
+    import urllib.request
+    data = base64.b64decode(d['b64']) if d.get('b64') else b''
+    url = str(d.get('url') or '')
+    if not data and url.startswith('http'):
+        with urllib.request.urlopen(url, timeout=40) as r:
+            data = r.read(25_000_000)
+    if not data:
+        return {'ok': False, 'error': 'aucune image'}
+    if data[:4] == b'%PDF':
+        with tempfile.TemporaryDirectory() as t:
+            pdf = Path(t) / 'p.pdf'
+            pdf.write_bytes(data)
+            subprocess.run(['pdftoppm', '-jpeg', '-r', '150', '-f', '1', '-l', '2', str(pdf), str(Path(t) / 'pg')], timeout=60, check=False)
+            pages = sorted(Path(t).glob('pg*.jpg'))
+            for pg in pages:
+                n = _face_mod().enroll_client(str(d['id']), str(d.get('name') or ''), pg.read_bytes())
+                if n:
+                    return {'ok': True, 'n': n}
+        return {'ok': False, 'error': 'aucun visage dans le PDF'}
+    n = _face_mod().enroll_client(str(d['id']), str(d.get('name') or ''), data)
+    return {'ok': bool(n), 'n': n, **({} if n else {'error': 'aucun visage sur la photo'})}
+
+
+@sio.on('cloud:face_enroll', namespace=NS)
+@safe
+async def on_face_enroll(d):
+    return await run(face_enroll, d)
+
+
+@sio.on('cloud:face_forget', namespace=NS)
+@safe
+async def on_face_forget(d):
+    await run(lambda: _face_mod().forget_client(str(d.get('id', ''))))
+    return {'ok': True}
+
+
 async def wa_emit(event: str, data: dict) -> None:
     if sio.connected:
         await sio.emit(event, data, namespace=NS)

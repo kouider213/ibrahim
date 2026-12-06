@@ -309,11 +309,13 @@ export async function onWaNew(c: WaChat): Promise<void> {
   if (fromClient.length && ng && !DELICATE_RE.test(preview) && !isComplaint(preview) && await ng.nightGuardActive().catch(() => false))
     await ng.noteClientWaiting(name, preview).catch(() => {});
   let summary = preview, reply = '', kind = 'autre', translation = '';
+  // 06/12 Kouider : se rappeler de TOUT sur le client (anciens messages, locations, refus, prix déjà donnés, promesses)
+  const memCtx = await import('./client-memory.js').then(m => m.clientMemoryContext('wa', name, msgs.length || 12)).catch(() => '');
   // 26/11 : client qui nous a amené un ami = prioritaire en haute saison (jamais au prix d'une voiture déjà réservée par un autre)
   const prio = await import('./priority-referral.js').then(m => m.findPriority(name).then(p => p ? { p, rule: m.priorityRule(p) } : null)).catch(() => null);
   try {
     const run = await runReadOnlyAgent(`Client WhatsApp « ${name} » (${c.unread} message(s) non lu(s)).${msgs.some(m => m.me && !isAuto(m)) ? ' ⚠️ SUITE de conversation : FIK lui a déjà répondu (voir la discussion) — pas de re-présentation, pas de question déjà posée.' : ' Premier échange.'} Nouveau(x) message(s) du client :\n« ${preview} »`
-      + (convo ? `\n\nDiscussion récente (contexte) :\n${convo}` : '') + `\n\n${CL.langRule(preview || clientText)}`,
+      + (convo ? `\n\nDiscussion récente (contexte) :\n${convo}` : '') + `\n\n${CL.langRule(preview || clientText)}` + (memCtx ? `\n\n${memCtx}` : ''),
       { system: `${REPLY_SYSTEM}\n\nCONDITIONS EXACTES DE FIK (24/11 : n'en cite aucune autre — ex. il n'y a AUCUNE caution) :\n${await import('./night-guard.js').then(m => m.exactConditions()).catch(() => '')}${prio?.rule ?? ''}\n\n${await import('./gestion-biens.js').then(m => m.grilleText()).catch(() => '')}\n\n${await ND.noDispoRule(name)}${await import('./draft-edits.js').then(m => m.draftStyleHint()).catch(() => '')}`, sessionId: 'wa_web_draft', maxRounds: 4, maxTokens: 900 });
     const a = run.text.indexOf('{'), z = run.text.lastIndexOf('}');
     const o = JSON.parse(run.text.slice(a, z + 1)) as { summary?: string; reply?: string; kind?: string; translation?: string };
@@ -348,7 +350,8 @@ export async function onWaNew(c: WaChat): Promise<void> {
   // Montant en dinars dans le message → aussi en euros (change du square)
   const money = await import('./dzd-convert.js').then(m => m.dzdLine(preview)).catch(() => '');
   const flags = redFlags(clientText);
-  const text = `📲 WhatsApp — ${name}${c.unread > 1 ? ` (${c.unread} non lus)` : ''}${prio ? `\n⭐ Client prioritaire (${prio.p.uses} ami${prio.p.uses > 1 ? 's' : ''} amené${prio.p.uses > 1 ? 's' : ''})` : ''}\n« ${preview} »${money ? `\n${money}` : ''}`
+  const memBan = await import('./client-memory.js').then(async m => [await m.clientBanner('wa', name), reply ? await m.refusalWarning('wa', name, reply) : ''].filter(Boolean).join('\n')).catch(() => '');
+  const text = `📲 WhatsApp — ${name}${c.unread > 1 ? ` (${c.unread} non lus)` : ''}${memBan ? `\n${memBan}` : ''}${prio ? `\n⭐ Client prioritaire (${prio.p.uses} ami${prio.p.uses > 1 ? 's' : ''} amené${prio.p.uses > 1 ? 's' : ''})` : ''}\n« ${preview} »${money ? `\n${money}` : ''}`
     + (flags.length ? `\n🚩 Attention : ${flags.join(' · ')}.` : '')
     + (translation ? `\n🇫🇷 Traduction : ${translation}` : '')
     + (reply ? `\n\n✍️ Réponse proposée :\n${reply}\n${(await CL.frLines('', reply)).reply}\n${voiceCount ? `🎙️ Il t'a parlé en vocal : je te mets la réponse en vocal juste en dessous (ta voix, sinon une voix d'homme naturelle), écoute-la.\nRéponds « oui » pour lui envoyer CE vocal, « écrit » pour envoyer le texte à la place, « non » pour laisser, ou dis-moi quoi changer.` : `Réponds « oui » pour l'envoyer à ${name}, « vocal » pour la lui envoyer en vocal avec ta voix, « non » pour laisser, ou dis-moi quoi changer.`}` : '');
