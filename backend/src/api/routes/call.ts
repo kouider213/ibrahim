@@ -247,6 +247,7 @@ const PHOTO_TG = '[Photo envoyée par écrit sur Telegram';
 /** 05/11 : plusieurs photos envoyées d'un coup (album Telegram) → UNE image numérotée 1…N pour le cerveau (une seule réponse). */
 async function photoCollage(imgs: Array<{ b64: string }>): Promise<string> {
   const { createCanvas, loadImage } = await import('@napi-rs/canvas');
+  const FONT = await import('../../integrations/canvas-fonts.js').then(m => m.canvasFont());
   const n = Math.min(imgs.length, 10), cols = n <= 2 ? n : n <= 4 ? 2 : 3, rows = Math.ceil(n / cols), W = 560, H = 750, gap = 8;
   const c = createCanvas(cols * W + (cols - 1) * gap, rows * H + (rows - 1) * gap); const g = c.getContext('2d');
   g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);
@@ -255,7 +256,7 @@ async function photoCollage(imgs: Array<{ b64: string }>): Promise<string> {
     const x0 = (i % cols) * (W + gap), y0 = Math.floor(i / cols) * (H + gap);
     if (im) { const k = Math.min(W / im.width, H / im.height), w = im.width * k, h = im.height * k; g.drawImage(im, x0 + (W - w) / 2, y0 + (H - h) / 2, w, h); }
     g.fillStyle = '#e11d48'; g.beginPath(); g.arc(x0 + 34, y0 + 34, 26, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#fff'; g.font = 'bold 30px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(i + 1), x0 + 34, y0 + 35);
+    g.fillStyle = '#fff'; g.font = `bold 30px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(i + 1), x0 + 34, y0 + 35);
   }
   return c.toBuffer('image/jpeg', 82).toString('base64');
 }
@@ -347,7 +348,7 @@ router.post('/turn', requireCallerAuth, async (req, res) => {
     // Message Telegram écrit (texte/photo) : pas de consigne « appel en cours »
     // Photo écrite (capture d'un billet, d'un document…) : boucle complète avec outils, pas la vision rapide de l'appel vidéo
     // Photo de Kouider : gardée 30 min pour l'outil forme (body_photo) s'il s'agit de son corps
-    if (channel === 'message' && image && who === 'kouider') await import('../../integrations/forme.js').then(m => m.stashTelegramPhoto(image, imageMime ?? 'image/jpeg', String(message ?? ''))).catch(() => {});
+    if (channel === 'message' && image && who === 'kouider') await import('../../integrations/forme.js').then(async m => { await m.stashTelegramPhoto(image, imageMime ?? 'image/jpeg', String(message ?? '')); await m.stashTelegramAlbum(album.length > 1 ? album.map(a => a.b64) : []); }).catch(() => {});
     // 11/11 PRISE DE SANG (Vitalité, privé) : photos / PDF du labo → lues page par page par le code, plan recalculé.
     // Album gardé en entier (le collage rend les chiffres illisibles). Une prise de sang se reconnaît à sa légende ou au texte du PDF.
     if (channel === 'message' && who === 'kouider') {
@@ -367,7 +368,7 @@ router.post('/turn', requireCallerAuth, async (req, res) => {
       const cap = String(message ?? '').replace(/^\s*\[[\s\S]*?\]\s*/, '');
       const BODY_CAP = /veines?|vascular|avant[- ]?bras|\bbras\b|biceps|triceps|\bdos\b|ventre|abdos?|\bpecs?\b|pectora|poitrine|torse|[ée]paules?|c[ôo]t[ée]s|poign[ée]es? d'amour|gras|graisse|muscl|physique|mon corps|s[èe]che|m[ée]ta?mo?r?pho|transformation|progr[eè]s/i;
       const NOT_BODY = /plat|repas|mang|assiette|nourriture|calorie|billet|vol\b|embarquement|voiture|client|contrat|facture|re[çc]u|passeport|permis|prise de sang|analyse|labo/i;
-      if (channel === 'message' && image && who === 'kouider' && album.length <= 1 && BODY_CAP.test(cap) && !NOT_BODY.test(cap)) {
+      if (channel === 'message' && image && who === 'kouider' && BODY_CAP.test(cap) && !NOT_BODY.test(cap)) {
         const { bodyFromTelegram } = await import('../../integrations/forme.js');
         bodyDone = await bodyFromTelegram({ focus: cap.slice(0, 300) }).catch(e => `❌ Analyse photo impossible : ${e instanceof Error ? e.message : e}`);
       }

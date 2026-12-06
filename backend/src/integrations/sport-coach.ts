@@ -2066,3 +2066,39 @@ export async function dayInfos(dates: string[]): Promise<Record<string, DayInfo>
 }
 export async function dayInfo(date: string): Promise<DayInfo> { return (await dayInfos([date]))[date]!; }
 export const sessionMuscles = (t: SessionType): string[] => SESSIONS[t]?.muscles ?? [];
+
+// 06/12 (vérif de sa séance du 7/12) : le coach photo avait mis « Pec deck 11,5 kg » et « développé haltères 16 kg × 8 »
+// alors qu'il fait 66 kg au papillon et 18 kg au développé incliné → les poids ne venaient pas de son historique
+// (noms différents = aucun lien avec ses vraies séances). Le coach reçoit maintenant ses VRAIS derniers poids, et chaque
+// exercice qui est le même mouvement qu'un exercice déjà fait reprend son nom exact (→ les charges suivent son historique).
+export async function realHistoryForCoach(days = 45): Promise<{ text: string; names: string[] }> {
+  const log = await readSportLog();
+  const k = await exKeyer();
+  const from = addDays(localNow().date, -days);
+  const last = new Map<string, { name: string; kg: number; reps: number | null; date: string }>();
+  for (const s of log) {
+    if (s.date < from) continue;
+    for (const x of s.sets) {
+      if (x.kg == null || !(x.kg > 0)) continue;
+      const name = k.name(x.ex), key = k.key(x.ex);
+      const cur = last.get(key);
+      if (!cur || s.date > cur.date || (s.date === cur.date && x.kg > cur.kg)) last.set(key, { name, kg: x.kg, reps: x.reps ?? null, date: s.date });
+    }
+  }
+  const rows = [...last.values()].sort((a, b) => b.date.localeCompare(a.date));
+  const fr = (n: number) => String(n).replace('.', ',');
+  return {
+    names: rows.map(r => r.name),
+    text: rows.length ? rows.slice(0, 40).map(r => `« ${r.name} » : ${fr(r.kg)} kg${r.reps ? ` × ${r.reps}` : ''} (${r.date.slice(8)}/${r.date.slice(5, 7)})`).join('\n') : '',
+  };
+}
+/** Nom déjà utilisé dans son historique pour le MÊME mouvement (même matériel, même inclinaison) — sinon le nom donné. */
+export function snapToHistoryName(name: string, names: string[]): string {
+  if (names.some(n => sameName(n, name))) return name;
+  const cand = names.filter(n => sameMove(n, name) && (sameExercise(n, name) || (() => {
+    const w = (t: string) => new Set(norm(t).split(/\s+/).filter(x => x.length > 3));
+    const a = w(n), b = w(name); let c = 0; for (const x of a) if (b.has(x)) c++;
+    return c >= 2 || (c >= 1 && Math.min(a.size, b.size) <= 1);
+  })()));
+  return cand[0] ?? name;
+}
