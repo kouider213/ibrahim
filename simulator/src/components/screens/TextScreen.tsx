@@ -884,6 +884,7 @@ function Markdown({ text }: { text: string }) {
         remarkPlugins={[remarkGfm]}
         components={{
           a: ({ node, ...p }) => <a {...p} target="_blank" rel="noopener noreferrer" />,
+          table: ({ node, ...p }) => <div className="dz-tablewrap"><table {...p} /></div>,
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           code: ({ node, className, children, ...p }: any) => {
             if (/language-chart/.test(className || '')) {

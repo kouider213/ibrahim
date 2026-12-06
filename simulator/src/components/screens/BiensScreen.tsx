@@ -60,8 +60,8 @@ export default function BiensScreen() {
       {err ? <Empty icon="🔒" title="Indisponible" text={err} /> : !o ? <SkeletonCards count={4} height={90} /> : <>
 
         <StatStrip items={[
-          { label: `Pour toi ${o.year}`, value: money(o.totals.mine), sub: 'après dépenses et parts', color: T.ok },
-          { label: 'Marge partenaires', value: money(o.totals.partnerMargin), sub: 'tes locations seulement' },
+          { label: `Pour toi ${o.year}`, value: money(o.totals.mine), sub: 'net de tout', color: T.ok },
+          { label: 'Partenaires', value: money(o.totals.partnerMargin), sub: 'ta marge' },
           { label: 'Dépenses', value: money(o.totals.costs), sub: 'tes biens', color: o.totals.costs ? T.warn : undefined },
         ]} />
 

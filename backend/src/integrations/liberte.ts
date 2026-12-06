@@ -844,7 +844,8 @@ export async function libOverview(): Promise<LibOverview> {
     streak: s ? cleanStreak(s, log) : 0,
     zeroStreak: s ? zeroStreak(log, zeroDay(s)) : 0,
     avoided: s ? avoided(s, log) : 0,
-    cravings: { total: cr.length, resisted: log.filter(l => l.kind === 'resiste').length, week: cr.filter(l => Date.parse(l.at) > weekAgo).length },
+    // 06/12 : « envies tenues 6/2 » dans l'app — une victoire « j'ai résisté » est notée sans envie avant → chaque résistance est aussi une envie
+    cravings: (() => { const resisted = log.filter(l => l.kind === 'resiste').length; return { total: Math.max(cr.length, resisted), resisted, week: cr.filter(l => Date.parse(l.at) > weekAgo).length }; })(),
     lastSymptoms: [...log].reverse().find(l => l.kind === 'symptomes') ?? null,
     triggers: [...trig.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([trigger, n]) => ({ trigger, n })),
     week: s ? Array.from({ length: 7 }, (_, i) => addDays(today, i - 6)).filter(d => d >= s.start).map(d => ({ date: d, taken: takenOn(log, d), allowed: allowedOn(s, d) })) : [],

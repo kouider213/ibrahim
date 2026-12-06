@@ -81,7 +81,7 @@ export default function StockScreen() {
         <StatStrip items={[
           { label: 'En stock', value: o.totalStock != null ? `${o.totalStock}` : '—', sub: 'pièces' },
           { label: 'Autonomie', value: o.reorder.minDays != null ? `${o.reorder.minDays} j` : '—', sub: 'au plus bas', color: o.reorder.minDays != null && o.reorder.minDays <= 5 ? T.bad : undefined },
-          { label: 'Commande', value: nextIn == null ? '—' : nextIn <= 0 ? 'Maintenant' : `J−${nextIn}`, sub: o.rhythm.nextOrder ? dm(o.rhythm.nextOrder) : 'ajoute tes factures', color: o.reorder.urgent ? T.bad : undefined },
+          { label: 'Commande', value: nextIn == null ? '—' : nextIn <= 0 ? 'Urgent' : `J−${nextIn}`, sub: o.rhythm.nextOrder ? dm(o.rhythm.nextOrder) : 'ajoute tes factures', color: o.reorder.urgent ? T.bad : undefined },
         ]} />
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 8, marginBottom: 16 }}>
