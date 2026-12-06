@@ -183,6 +183,8 @@ export async function quickQuote(input: Record<string, unknown>, sessionId: stri
 
 // ── 4. Agenda d'un jour ──────────────────────────────────────────────────────
 
+// 06/12 : « 🗓 19:00 🏢 Agence FIK — business Algérie » était présenté au téléphone comme « notre réunion business Algérie »
+const ROUTINE_RE = /^\s*(🏢\s*Agence FIK|🟢\s*Libre|🏠\s*Maison|✈️\s*Belgique)/u;
 export async function quickAgenda(input: Record<string, unknown>, actor: string): Promise<string> {
   const day = DATE.test(String(input['date'] ?? '')) ? String(input['date']) : todayYmd();
   const out: string[] = [`📅 ${frDate(day)} :`];
@@ -201,7 +203,7 @@ export async function quickAgenda(input: Record<string, unknown>, actor: string)
   const pro = await listUpcomingEvents(50).catch(() => [] as unknown[]);   // agenda FIK seulement (jamais l'agenda perso)
   for (const e of pro as Ev[]) {   // les locations (« 🚗 … ») sont déjà listées en départs/retours
     const iso = e.start?.dateTime ?? e.start?.date;
-    if ((e.start?.date === day || sameDay(iso)) && !(e.summary ?? '').startsWith('🚗')) out.push(`🗓 ${hhmm(e.start?.dateTime)} ${e.summary}`);
+    if ((e.start?.date === day || sameDay(iso)) && !(e.summary ?? '').startsWith('🚗')) out.push(`🗓 ${hhmm(e.start?.dateTime)} ${e.summary}${ROUTINE_RE.test(e.summary ?? '') ? ' (créneau de sa routine, PAS un rendez-vous ni une réunion)' : ''}`);
   }
 
   const from = new Date(`${day}T00:00:00Z`); from.setUTCHours(from.getUTCHours() - 3);

@@ -559,6 +559,11 @@ async def on_left(_, update: ChatUpdate) -> None:
             if st.outgoing and st.rt.rms_max == 0 and st.rt.n_in >= 200:
                 log.warning('appel MUET raccroché par %s : %d tranches, volume 0 → j\'écris', st.actor, st.rt.n_in)
                 asyncio.create_task(missed_call(st.actor, update.chat_id, st.greeting, None, why='muet', tip=MUTE_TIP))
+            # 06/12 : décroché, son OK, mais Dzaryx n'a rien dit avant qu'il raccroche → il n'a rien entendu du motif :
+            # motif écrit + gardé pour son prochain appel (sinon son rappel tombait sur un autre sujet)
+            elif st.outgoing and st.rt.n_voiced == 0 and st.rt.n_in >= 200:
+                log.warning('appel raccroché sans que Dzaryx ait parlé → motif écrit et gardé')
+                asyncio.create_task(missed_call(st.actor, update.chat_id, st.greeting, None, why='muet'))
         log.info('appel terminé avec %s', update.chat_id)
 
 
@@ -858,6 +863,7 @@ async def start_realtime(actor: str, user_id: int) -> bool:
         rt.start_audio()
         await rt.greet(greeting, st.outgoing)
         asyncio.create_task(mute_guard(actor, user_id, rt, greeting, st.outgoing))
+        asyncio.create_task(greet_guard(user_id, rt, greeting))
     except Exception as e:
         log.error('appel %s impossible: %s', actor, e)
         await rt.close()
@@ -876,7 +882,22 @@ MUTE_TIP = ('🔇 L\'appel était muet : ton téléphone n\'envoyait aucun son (
             'Ferme l\'app Dzaryx (et toute app qui utilise le micro), vérifie le Bluetooth, puis rappelle-moi.\n\n')
 
 
-async def switch_to_claude(user_id: int, rt: RealtimeCall, why: str) -> None:
+GREET_WAIT_S = float(os.environ.get('GREET_WAIT_S', '6'))
+
+
+async def greet_guard(user_id: int, rt: RealtimeCall, greeting: str) -> None:
+    """06/12 18h00 : appel de la revue de vie décroché, Gemini n'a JAMAIS dit l'accueil (0 tranche de voix en 14 s),
+    Kouider a dit « Allô. » puis raccroché. Si la voix temps réel n'a rien dit 6 s après le décroché, l'appel passe
+    sur l'ancienne chaîne et l'accueil est dit par la voix de secours."""
+    await asyncio.sleep(GREET_WAIT_S)
+    st = active.get(user_id)
+    if st is None or st.rt is not rt or rt.closed or rt.n_voiced or rt.responding:
+        return
+    log.warning('accueil muet (%.0f s sans voix de Gemini) → voix de secours', GREET_WAIT_S)
+    await switch_to_claude(user_id, rt, 'accueil muet', phrase=greeting)
+
+
+async def switch_to_claude(user_id: int, rt: RealtimeCall, why: str, phrase: str | None = None) -> None:
     """La voix temps réel (Gemini) ne répond plus en plein appel : l'appel continue sur l'ancienne chaîne
     (transcription → cerveau Claude avec tous ses outils → voix), au lieu de laisser Kouider parler dans le vide."""
     st = active.get(user_id)
@@ -889,7 +910,7 @@ async def switch_to_claude(user_id: int, rt: RealtimeCall, why: str) -> None:
     await rt.close()
     asyncio.create_task(remember_call(user_id, st.actor, rt))
     try:
-        tts = await api('/api/tts', {'text': 'Pardon, je t\'entendais mal. C\'est bon, je t\'écoute : tu peux répéter ?'}, st.actor, 30)
+        tts = await api('/api/tts', {'text': phrase or 'Pardon, je t\'entendais mal. C\'est bon, je t\'écoute : tu peux répéter ?'}, st.actor, 30)
         await say(user_id, tts.get('audio'))
     except Exception as e:
         log.warning('phrase de reprise: %s', e)

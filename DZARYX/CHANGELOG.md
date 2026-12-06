@@ -1,3 +1,9 @@
+## 2026-12-06 — Revue de vie du dimanche : appel muet, faux RDV, « c'est noté » sans rien faire
+- Appel 19h (Bruxelles) : Gemini n'a jamais dit l'accueil (0 son en 14 s), Kouider a raccroché. tgcall greet_guard : 6 s sans voix après le décroché → ancienne chaîne + accueil dit par la voix de secours. Raccroché sans avoir rien entendu → motif écrit + gardé pour son rappel (why muet, pas de silence 1 h).
+- Son rappel tombait sur « Salut Kouider, c'est ton coach… Je n'ai pas encore de suivi » : doublon jobLifeCoachWeekly (même heure que la revue de vie) coupé.
+- « Agence FIK — business Algérie » (créneau de routine) présenté comme « notre réunion » + ordre du jour inventé (lancement à Alger, local, recrutement, DarBooking) : prepare_meeting refuse les créneaux de routine, quick_agenda les marque « pas un rendez-vous ».
+- « Oui annule le partenariat avec darbooking » → « C'est noté, j'annule » avec 0 outil : nouveau motif phantomGuard (« c'est noté/ok… j'annule/retire/supprime ») → relance qui agit vraiment. Décision appliquée : prospect DarBooking → stop + règle mémorisée.
+
 ## 2026-12-06 — Widget d'accueil Dzaryx (Scriptable, grand format)
 - Kouider : « un widget comme Claude, avec des trucs utiles (ventes snus, réservations…) ». backend/src/integrations/home-widget.ts + home-widget-script.ts ; routes /api/jarvis/home-widget (infos), /act (actions), /script (code servi, le chargeur collé une fois se met à jour seul).
 - Infos : argent du jour (dayMoney) + cash, stock snus (alerte modèle vide/≤5 j), prochain client (arrivée/retour), demandes WA+TikTok à répondre + tâches du jour.

@@ -223,6 +223,9 @@ export async function jobLifeCoachEvening(): Promise<void> {
 
 /** Dimanche 18h : bilan de la semaine au téléphone (poids, moral, sport) et cap de la semaine suivante. */
 export async function jobLifeCoachWeekly(): Promise<void> {
+  // 06/12 : faisait doublon avec la REVUE DE VIE du dimanche 19h (life-plus.ts, chiffres réels + 3 intentions) → ce 2e
+  // appel « Je n'ai pas encore de suivi » s'est retrouvé dans la boîte et a remplacé la revue quand il a rappelé. Coupé.
+  if (Date.now() > 0) return;
   const week = (await readLog()).filter(l => Date.now() - new Date(l.at).getTime() < 7 * 86_400_000);
   const moods = week.filter(l => l.mood != null).map(l => l.mood!);
   const weights = week.filter(l => l.weight != null).map(l => l.weight!);
