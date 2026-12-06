@@ -698,7 +698,7 @@ export async function jobGrandCoach(): Promise<void> {
     } catch (e) { console.error(`[grand-coach] ${k}:`, e instanceof Error ? e.message : e); }
   };
   if (weekday === 1 && at('07:00')) await run('defi', async () => { await newDefi(); }, { silent: true });
-  if (at('07:15')) await run('matin', morningMessage, { important: true, voice: true });
+  if (at('07:15')) await run('matin', morningMessage, { important: true });   // 06/12 : le vocal = celui du message de 7h30 (digest.sendMorningVoice)
   const off = await dayOff();
   if (at('10:00', 600)) await run('principes', plus.failuresToLearn);
   if (!off && at('12:30')) await run('midi', middayCheck, { important: true });
