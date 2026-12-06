@@ -3,7 +3,7 @@
 // + 5 boutons (Vente snus, Réservation, Cash, Tâche, Parler). Le bouton ouvre Scriptable → petites fenêtres → POST /act.
 // Tout passe par les MÊMES fonctions que l'app / Telegram (mon-argent, planning.quickBooking, taches) : rien de neuf à tenir à jour.
 // Aucun montant, nom de client ni prix dans ce fichier (repo public) : tout vient de app_kv / Supabase.
-import { kvJson } from './ai-util.js';
+import { kvJson, kvPut } from './ai-util.js';
 import { localNow } from './morning-routine.js';
 import { supabase } from './supabase.js';
 
@@ -127,6 +127,52 @@ export async function homeWidgetAct(b: Record<string, unknown>): Promise<{ ok: b
     if ('dup' in r) return { ok: true, message: `Déjà notée : ${r.dup.text}` };
     const when = r.due ? (r.due === localNow().date ? "aujourd'hui" : dayWord(r.due, localNow().date)) : 'sans date';
     return { ok: true, message: `${r.text} — ${when}${r.time ? ` à ${r.time.replace(/:00$/, 'h').replace(':', 'h')}` : ''}.\nRappel le jour même ; visible sur Aujourd'hui.` };
+  }
+  // 06/12 v4 : détails au toucher d'une case + annuler une ligne du jour (vente, prise ou dépense)
+  if (a === 'jour') {
+    const today = localNow().date;
+    const day = await ma.dayMoney(today);
+    const l = await kvJson<Array<{ d: string; t: string; cat: string; amount: number; at?: number; label?: string; mode?: string }>>('perso:journal', []);
+    const deps = l.filter(e => e.d === today && e.t === 'depense' && e.at).map(e => ({ key: `a${e.at}`, at: e.at!, time: ma.hhmm(e.at), label: `${ma.DEP_CATS.find(c => c.id === e.cat)?.label ?? e.cat}${e.label ? ` · ${e.label}` : ''}`, amount: -e.amount, kind: 'depense' }));
+    const lines = [...day.lines.map(x => ({ ...x, kind: x.kind })), ...deps].sort((x, y) => (y.at ?? 0) - (x.at ?? 0)).slice(0, 25);
+    return { ok: true, message: `Ventes ${eur(day.ventes)}${day.pris ? ` − pris ${eur(day.pris)}` : ''} = ${eur(day.net)}`, ...{ lines: lines.map(x => ({ key: x.key, text: `${x.time ?? '--:--'} · ${x.label} · ${x.amount >= 0 ? '+' : '−'}${eur(Math.abs(x.amount))}` })) } } as { ok: boolean; message: string };
+  }
+  if (a === 'undo') {
+    const key = String(b['key'] ?? '');
+    if (await ma.monArgentUndo(key)) return { ok: true, message: 'Ligne annulée, le cash est corrigé.' };
+    const l = await kvJson<Array<{ t: string; amount: number; at?: number; mode?: string }>>('perso:journal', []);
+    const i = l.findIndex(e => e.t === 'depense' && e.at && `a${e.at}` === key);
+    if (i < 0) return { ok: false, message: 'Ligne introuvable (déjà annulée ?).' };
+    const [e] = l.splice(i, 1); await kvPut('perso:journal', l);
+    if (e!.mode === 'cash') await ma.moveCash(e!.amount, 0, 'dépense annulée', 'correction');
+    return { ok: true, message: `Dépense annulée${e!.mode === 'cash' ? ', le cash est corrigé' : ''}.` };
+  }
+  if (a === 'stock') {
+    const so = await (await import('./stock-produits.js')).stockOverview();
+    const rows = (so.products as Array<{ label: string; stock: number | null; daysLeft: number | null; active: boolean; rupture?: boolean }>).filter(r => r.active);
+    const txt = rows.sort((x, y) => (y.stock ?? -1) - (x.stock ?? -1)).map(r => `${r.label} : ${r.stock ?? '?'}${r.rupture ? ' · rupture fournisseur' : r.daysLeft !== null ? ` · ≈ ${r.daysLeft} j` : ''}`).join('\n');
+    return { ok: true, message: txt || 'Aucun modèle. Fais un comptage dans l\'app (Stock).' };
+  }
+  if (a === 'clients') {
+    const today = localNow().date;
+    const { data: books } = await supabase.from('bookings').select('client_name, car_id, start_date, end_date, status').or(`start_date.gte.${today},end_date.gte.${today}`).limit(200);
+    const { data: cars } = await supabase.from('cars').select('id, name');
+    const cn = new Map(((cars ?? []) as Array<{ id: string; name: string }>).map(c => [c.id, c.name]));
+    const mv: Array<{ d: string; t: string }> = [];
+    for (const x of (books ?? []) as Array<{ client_name?: string; car_id?: string; start_date?: string; end_date?: string; status?: string }>) {
+      if (/^(REJECTED|CANCELLED|CANCELED)$/i.test(x.status ?? '')) continue;
+      const who = `${x.client_name ?? 'Client'}${cn.get(x.car_id ?? '') ? ` · ${cn.get(x.car_id ?? '')}` : ''}`;
+      if (x.start_date && x.start_date.slice(0, 10) >= today) mv.push({ d: x.start_date.slice(0, 10), t: `${dayWord(x.start_date.slice(0, 10), today)} · arrive · ${who}` });
+      if (x.end_date && x.end_date.slice(0, 10) >= today) mv.push({ d: x.end_date.slice(0, 10), t: `${dayWord(x.end_date.slice(0, 10), today)} · rend · ${who}` });
+    }
+    mv.sort((x, y) => x.d.localeCompare(y.d));
+    return { ok: true, message: mv.slice(0, 8).map(x => x.t).join('\n') || 'Aucune arrivée ni retour prévu.' };
+  }
+  if (a === 'demandes') {
+    const wd = await import('./wa-demandes.js');
+    const all = [...(await wd.listWaDemandes('whatsapp')).map(d => ({ ...d, ch: 'WhatsApp' })), ...(await wd.listWaDemandes('tiktok')).map(d => ({ ...d, ch: 'TikTok' }))]
+      .filter(d => !wd.WA_CLOSED.has(d.status) && (!d.replied_at || d.updated_at > d.replied_at)).sort((x, y) => y.updated_at.localeCompare(x.updated_at));
+    return { ok: true, message: all.slice(0, 8).map(d => `${d.ch} · ${d.chat} : ${d.text.replace(/\s+/g, ' ').slice(0, 60)}`).join('\n\n') || 'Personne n\'attend de réponse. 👌' };
   }
   throw new Error('Action inconnue');
 }
