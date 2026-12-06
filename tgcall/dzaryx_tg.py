@@ -987,7 +987,24 @@ async def send_outbox_message(uid: int, m: dict) -> None:
                     r.raise_for_status()
                     doc = io.BytesIO(await r.read())
             doc.name = (m['file'].get('name') or 'fichier')[:120]
-            await app.send_document(uid, doc, caption=text[:1000] or None)
+            sent = False
+            if m['file'].get('voice'):   # 06/12 : vocal du matin / du coach = VRAI message vocal (OGG Opus), pas un fichier
+                ogg = tempfile.mktemp(prefix='dzv_', suffix='.ogg')
+                try:
+                    await asyncio.to_thread(subprocess.run, ['ffmpeg', '-y', '-loglevel', 'error', '-i', '-', '-ac', '1', '-c:a', 'libopus', '-b:a', '48k', ogg],
+                                            input=doc.getvalue(), check=True, timeout=60)
+                    await app.send_voice(uid, ogg, caption=text[:1000] or None)
+                    sent = True
+                except Exception as e:
+                    log.warning('vocal → fichier audio : %s', e)
+                finally:
+                    try:
+                        os.unlink(ogg)
+                    except OSError:
+                        pass
+            if not sent:
+                doc.seek(0)
+                await app.send_document(uid, doc, caption=text[:1000] or None)
         elif m.get('location'):  # point GPS épinglé (salle de sport…) : s'ouvre dans Maps / Waze
             loc = m['location']
             await app.send_venue(uid, float(loc['lat']), float(loc['lng']), (loc.get('title') or 'Lieu')[:100],

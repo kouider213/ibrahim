@@ -88,7 +88,7 @@ Réponds UNIQUEMENT avec le texte à lire.` }).catch(() => null);
   if (!buf) return false;
   if (deliver) { await deliver(buf, say); return true; }   // essai local : rien envoyé
   const { sendAudio } = await import('../integrations/my-voice.js');
-  await sendAudio(buf, '🎧 Ta journée en 30 secondes', `matin-${new Date().toISOString().slice(0, 10)}.${buf.subarray(0, 4).toString() === 'RIFF' ? 'wav' : 'mp3'}`);
+  await sendAudio(buf, '🎧 Ta journée en 30 secondes', `matin-${new Date().toISOString().slice(0, 10)}.${buf.subarray(0, 4).toString() === 'RIFF' ? 'wav' : 'mp3'}`, true);
   return true;
 }
 

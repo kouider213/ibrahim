@@ -50,7 +50,7 @@ export async function sendVoice(text: string, caption = '🎧 Ton coach en audio
   const buf = await synthesizeVoiceGemini(text.replace(/[*_#]/g, '').slice(0, 1800)).catch(() => null);
   if (!buf) return false;
   const { sendAudio } = await import('./my-voice.js');
-  await sendAudio(buf, caption, `coach-${localNow().date}.${buf.subarray(0, 4).toString() === 'RIFF' ? 'wav' : 'mp3'}`);
+  await sendAudio(buf, caption, `coach-${localNow().date}.${buf.subarray(0, 4).toString() === 'RIFF' ? 'wav' : 'mp3'}`, true);
   return true;
 }
 
