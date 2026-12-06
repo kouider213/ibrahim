@@ -68,7 +68,7 @@ export async function ttDraft(it: TtItem, convo = '', extra = ''): Promise<strin
 Règles : MÊME langue et même alphabet que le client (s'il écrit en français, même avec « salem », réponds en français ; darija en lettres latines → darija en lettres latines ; lettres arabes → lettres arabes), poli, chaleureux, court (1 à 3 phrases), pas de grossièreté.
 ${CL.langRule(it.text)} Ne promets JAMAIS qu'une voiture est disponible (Kouider vérifie). Conditions EXACTES ci-dessous — n'en cite aucune autre, n'invente rien :
 ${cond}
- Demande de location → demande les dates (début et fin) et l'âge du conducteur (35 ans minimum).${it.kind === 'comment' ? ' Jamais de prix en public.' : ' PRIX (règle de Kouider 29/11) : à une demande de location, ajoute TOUJOURS une courte phrase « nos prix vont de 25 € à 55 € par jour selon la voiture » (dans la langue du client). Aucun autre prix, jamais de prix par voiture.'} Pour réserver : WhatsApp +32466311469 (écris le numéro tel quel, en chiffres latins).${it.kind === 'comment' ? ' Commentaire public : réponse très courte qui invite à écrire en privé ou sur WhatsApp.' : ''}
+ Demande de location → demande les dates (début et fin) et l'âge du conducteur (35 ans minimum). Jamais « je n'ai pas cette information » : question non couverte → donne les conditions qui s'y rapportent puis « on vous confirme le reste sur WhatsApp ». Deuxième conducteur → mêmes conditions que le conducteur principal (35 ans minimum, passeport + permis valide), le reste confirmé sur WhatsApp.${it.kind === 'comment' ? ' Jamais de prix en public.' : ' PRIX (règle de Kouider 29/11) : à une demande de location, ajoute TOUJOURS une courte phrase « nos prix vont de 25 € à 55 € par jour selon la voiture » (dans la langue du client). Aucun autre prix, jamais de prix par voiture.'} Pour réserver : WhatsApp +32466311469 (écris le numéro tel quel, en chiffres latins).${it.kind === 'comment' ? ' Commentaire public : réponse très courte qui invite à écrire en privé ou sur WhatsApp.' : ''}
 ${await ND.noDispoRule(it.name)}
 Réponds UNIQUEMENT avec le texte de la réponse, rien d'autre.${extra ? `\n${extra}` : ''}${await import('./draft-edits.js').then(m => m.draftStyleHint()).catch(() => '')}`;
   const r = await runReadOnlyAgent(convo
@@ -204,7 +204,14 @@ const TT_SHOW_RE = /\b(tik ?tok|tiktok)\b/i;
 const SHOW_WORD_RE = /\b(montre|monte|motre|affiche|lis|voir|quels?|r[ée]pond|message|msg|dm)/i;
 const YES_RE = /^\s*(oui|ouais|wi|yes|ok|okay|d'?accord|vas[- ]y|envoie(-la|-le)?|go|c'?est bon|parfait|nickel|wah|ih|نعم|واه)(?=$|[\s,.!👍])/i;
 const NO_RE = /^\s*(non|no|nan|laisse|annule|passe|suivant|pas maintenant|لا)(?=$|[\s,.!])/i;
-const CHANGE_RE = /mais|change|modifi|plut[oô]t|sauf|ajoute|enl[eè]ve|corrige/i;
+const CHANGE_RE = /mais|change|modifi|plut[oô]t|sauf|ajoute|enl[eè]ve|corrige|\bmets?\b|mettre|rajoute|retire|remplace|reformule|refais|pr[ée]cise|explique|condition|\bdis[- ]lui\b|r[ée]ponds?[- ]lui/i;
+// oui/non « nu » : au plus 2 mots après (« non merci », « oui vas-y envoie ») — sinon c'est une consigne de réécriture
+const SOFT = /^(merci|stp|svp|pas|maintenant|tomber|laisse|bon|c'?est|ça|va|envoie(-la|-le)?|vas[- ]y|go|parfait|top|frère|khoya|chef)$/i;
+function bareAnswer(re: RegExp, msg: string): boolean {
+  if (!re.test(msg)) return false;
+  const rest = msg.replace(re, '').replace(/[\s,.!?👍]+/g, ' ').trim().split(' ').filter(Boolean);
+  return rest.filter(w => !SOFT.test(w)).length <= 1 && rest.length <= 3;
+}
 
 /** Avant WhatsApp : « montre les messages TikTok » et le oui / non d'une réponse TikTok proposée. null = pas concerné. */
 export async function handleTtYesNo(message: string): Promise<{ reply?: string; note?: string } | null> {
@@ -224,7 +231,8 @@ export async function handleTtYesNo(message: string): Promise<{ reply?: string; 
     }
   }
   const short = m.length <= 40 && !CHANGE_RE.test(m);
-  const yes = short && YES_RE.test(m), no = short && NO_RE.test(m);
+  // 06/12 « Non met nos conditions d'âge… » = une CORRECTION, pas un non : oui/non seulement si presque rien ne suit
+  const yes = short && bareAnswer(YES_RE, m), no = short && bareAnswer(NO_RE, m);
   if (!yes && !no) {
     // « change … / ajoute … / plutôt … » (ou consigne courte) → réécrite ici, toujours en attente de son oui
     // 26/11 « écris-la en darija / en arabe » → réécriture guidée (darija d'Oran)
@@ -240,7 +248,7 @@ export async function handleTtYesNo(message: string): Promise<{ reply?: string; 
     if (CHANGE_RE.test(m) || m.length <= 120) {
       const { runReadOnlyAgent } = await import('./readonly-agent.js');
       const r = await runReadOnlyAgent(`Réponse actuelle : « ${p.draft} »\nConsigne de Kouider : « ${m} »`, { sessionId: 'tt_draft', maxRounds: 1, maxTokens: 400,
-        system: `Tu réécris la réponse de FIK Conciergerie à un message privé TikTok de « ${p.chat} » selon la consigne de Kouider. Garde la langue, le vouvoiement et ce qui n'est pas concerné. N'invente aucune condition ni prix. Si la consigne n'a rien à voir avec cette réponse, renvoie exactement : AUTRE. Sinon réponds UNIQUEMENT avec le nouveau texte.` }).catch(() => null);
+        system: `Tu réécris la réponse de FIK Conciergerie à un message privé TikTok de « ${p.chat} » selon la consigne de Kouider. Garde la langue, le vouvoiement et ce qui n'est pas concerné. N'invente aucune condition ni prix : les conditions EXACTES de FIK sont ci-dessous (06/12 « mets nos conditions d'âge » → reprends-les telles quelles).\n${await import('./night-guard.js').then(m => m.exactConditions()).catch(() => '')}\n Si la consigne n'a rien à voir avec cette réponse, renvoie exactement : AUTRE. Sinon réponds UNIQUEMENT avec le nouveau texte.` }).catch(() => null);
       const t = (r?.text ?? '').trim().replace(/^["«]\s*|\s*["»]$/g, '').slice(0, 900);
       if (t && t !== 'AUTRE') {
         await setTtPending(p.chat, t, p.queue, p.relance);

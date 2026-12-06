@@ -3,6 +3,10 @@
 - Chaque coupe retenue (app_kv wa:edit_lessons, 30 dernières) ; draftStyleHint() ajouté aux prompts des brouillons WhatsApp (REPLY_SYSTEM) et TikTok (ttDraft) : plus de relances finales qu'il coupe à chaque fois. Idée reprise de Hermes Agent (« l'agent qui grandit avec toi »).
 - Test : src/tests/draft-edits.test.ts (10 cas, dont les 2 vrais).
 
+## 06/12/2026 — Brouillons TikTok/WhatsApp : « non + consigne »
+- « Non met nos conditions d'âge… » était lu comme un non (rien envoyé) → oui/non seulement si presque rien ne suit (bareAnswer), CHANGE_RE élargi (mets, rajoute, condition, précise…). TikTok + WhatsApp.
+- Réécriture TikTok reçoit les conditions exactes ; plus jamais « je n'ai pas cette information » ; 2e conducteur = mêmes conditions (35 ans, passeport + permis).
+
 ## 06/12/2026 (nuit) — Finitions pro
 - Devis numérotés DEV-AAAA-NNNN (compteur continu, comme les factures) au lieu d'un code aléatoire.
 - Site : contraste du pied de page (ligne légale/numéros société lisible), sous-titres accueil, newsletter ; titres des cartes voitures en h2 (ordre des titres).
