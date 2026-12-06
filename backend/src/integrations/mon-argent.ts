@@ -162,6 +162,7 @@ export async function monArgentOverview() {
       .map(({ e, key }) => ({ key, at: e.at ?? 0, time: hhmm(e.at), d: e.d, cat: e.t === 'prise' ? 'prise' : e.cat, label: e.t === 'prise' ? (e.label || 'Pris sur l\'argent du jour') : e.label || (LABEL[e.cat] ?? e.cat), amount: e.t === 'prise' ? -e.amount : e.amount, qty: e.qty || null, unit: e.unit ?? null, via: e.note === 'app' || e.note === 'correction' ? 'app' : 'telegram' })),
     sources: SOURCES, tarifs: SNUS_TARIFS,
     extras: await monArgentExtras().catch(() => null),
+    incomes: await monArgentIncomes().catch(() => ({ recurrents: [], entrees: [] })),
   };
 }
 
@@ -647,6 +648,64 @@ export async function monArgentTransfer(kind: 'depot' | 'retrait' | 'entree', am
   return kind === 'depot' ? `🏦 ${eur(amount)} déposés sur le compte` : `💵 ${eur(amount)} retirés du compte${why ? ` (${why})` : ''}`;
 }
 
+/** 06/12 Kouider : « je vois pas un truc pour ajouter de l'argent : salaire, heures sup, le virement que je me verse chaque mois ».
+ *  Argent qui ENTRE (pas une vente, pas compté dans « gagné ») : sur le compte (épargne +) ou en cash (cash +).
+ *  monthly = virement qui revient chaque mois au jour `day` : enregistré maintenant ET rejoué par jobMonArgent les mois suivants. */
+export type Recurrent = { id: string; label: string; amount: number; to: 'compte' | 'cash'; day: number; lastYm: string; since: string };
+const REC_KEY = 'perso:argent:recurrents';
+export async function monArgentIncome(b: { amount: number; to?: string; label?: string; monthly?: boolean; day?: number }): Promise<string> {
+  const amount = Number(b.amount), to = b.to === 'cash' ? 'cash' : 'compte';
+  const label = String(b.label ?? '').trim().slice(0, 60) || (to === 'cash' ? 'ajout en cash' : 'ajout sur le compte');
+  if (!(amount > 0 && amount <= 1_000_000)) throw new Error('Montant invalide');
+  const { date } = localNow();
+  await applyIncome(amount, to, label);
+  let extra = '';
+  if (b.monthly) {
+    const day = Math.min(28, Math.max(1, Math.round(Number(b.day) || +date.slice(8, 10))));
+    const l = await kvJson<Recurrent[]>(REC_KEY, []);
+    l.push({ id: Date.now().toString(36), label, amount: r2(amount), to, day, lastYm: date.slice(0, 7), since: date });
+    await kvPut(REC_KEY, l);
+    extra = ` · revient tout seul le ${day} de chaque mois`;
+  }
+  return `${to === 'cash' ? '💵' : '🏦'} +${eur(amount)} ${to === 'cash' ? 'en cash' : 'sur le compte'} (${label})${extra}`;
+}
+async function applyIncome(amount: number, to: 'compte' | 'cash', label: string, auto = false): Promise<void> {
+  const d = localNow().date;
+  if (to === 'cash') {
+    await moveCash(amount, 0, undefined, 'none');
+    const f = await kvJson<{ sideCash?: number }>('perso:finances', {});
+    await (await import('./argent-direct.js')).logCash({ d, delta: r2(amount), cash: f.sideCash ?? 0, why: label, kind: 'ajout' }).catch(() => {});
+  } else {
+    await moveCash(0, amount, undefined, 'none');
+  }
+  const cl = await kvJson<Array<Record<string, unknown>>>('perso:compte_log', []);
+  cl.push({ at: Date.now(), d, delta: r2(amount), why: label, to, ...(auto ? { auto: true } : {}) });
+  await kvPut('perso:compte_log', cl.slice(-1000));
+}
+export async function monArgentRecurrentDelete(id: string): Promise<string> {
+  const l = await kvJson<Recurrent[]>(REC_KEY, []);
+  const r = l.find(x => x.id === id);
+  if (!r) throw new Error('Virement introuvable');
+  await kvPut(REC_KEY, l.filter(x => x.id !== id));
+  return `🗑️ « ${r.label} » ne sera plus ajouté chaque mois`;
+}
+/** Rejoue les virements mensuels dus (jour atteint, pas encore fait ce mois). Appelé par jobMonArgent. */
+export async function applyRecurrents(): Promise<string[]> {
+  const { date } = localNow(), ym = date.slice(0, 7), dom = +date.slice(8, 10);
+  const l = await kvJson<Recurrent[]>(REC_KEY, []);
+  const due = l.filter(r => r.lastYm < ym && dom >= r.day);
+  if (!due.length) return [];
+  for (const r of due) r.lastYm = ym;
+  await kvPut(REC_KEY, l);   // marqué AVANT d'appliquer : jamais deux fois même si l'ajout plante
+  const out: string[] = [];
+  for (const r of due) { await applyIncome(r.amount, r.to, r.label, true); out.push(`+${eur(r.amount)} ${r.to === 'cash' ? 'en cash' : 'sur le compte'} (${r.label})`); }
+  return out;
+}
+export async function monArgentIncomes() {
+  const cl = await kvJson<Array<{ at?: number; d: string; delta: number; why?: string; to?: string; auto?: boolean }>>('perso:compte_log', []);
+  return { recurrents: await kvJson<Recurrent[]>(REC_KEY, []), entrees: cl.slice(-15).reverse().map(e => ({ d: e.d, amount: e.delta, label: e.why ?? '', to: e.to === 'cash' ? 'cash' : 'compte', auto: !!e.auto })) };
+}
+
 /** 27/11 Kouider : « la revue du patron prend juste la location, pas le snus, l'achat-revente, l'argent… » → tout ce qui n'est
  *  pas FIK sur une période (from exclu, to inclus) : ventes par source, pièces de snus, achats de stock, dépenses. */
 export async function periodMoney(from: string, to: string) {
@@ -694,6 +753,8 @@ export async function jobMonArgent(): Promise<void> {
   const { date, hhmm, weekday } = localNow();
   const { queueTelegramMessage } = await import('../notifications/tg-outbox.js');
   const once = async (k: string, ttl: number) => { const key = `perso:argent:sent:${k}`; if (await kvJson<string | null>(key, null)) return false; await kvPut(key, '1', ttl); return true; };
+  // 06/12 : virements mensuels (salaire, virement à soi-même…) — dès 07:00 le jour prévu
+  if (hhmm >= '07:00') { const done = await applyRecurrents().catch(e => { console.error('[mon-argent] recurrents', e); return [] as string[]; }); if (done.length) await queueTelegramMessage(`🔁 Ajouté comme chaque mois :\n${done.map(x => `• ${x}`).join('\n')}\n(MON ARGENT › Ajouter de l'argent pour arrêter ou changer)`).catch(() => {}); }
   if (hhmm < '09:00' || hhmm >= '21:30') return;
   const st = await snusStock();
   const reoCounted = !!(await (await import('./stock-produits.js')).stockOverview().catch(() => null))?.counted;

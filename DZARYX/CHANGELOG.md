@@ -1,3 +1,8 @@
+## 2026-12-06 (3) — MON ARGENT : « Ajouter de l'argent »
+- Gros bouton vert sous la carte « Tout ton argent » : salaire, heures sup, virement mensuel, remboursement, autre → sur le compte OU en cash (pas compté comme une vente).
+- « Chaque mois » : ajouté maintenant puis rejoué tout seul le jour choisi (job argent, dès 7h, message Telegram) ; liste des virements mensuels avec bouton arrêter + derniers ajouts.
+- API POST /api/mon-argent/entree et /recurrent/delete ; kv perso:argent:recurrents ; l'ancien « Ajout compte » caché en 5e bouton est remplacé.
+
 ## 2026-12-06 (2) — Revue point par point après l'appel de 19h
 - Rapport « Ce que j'ai fait pour toi » : « 0 appel réussi » faux — compteurs calls:health effacés après 4 j alors que le rapport somme 7 j → 9 j.
 - Bouton « Rien pour l'instant / Non / Pas cette fois » sans outil : n'appelle plus le cerveau (tour pour rien + réponse vide à 8h02).
