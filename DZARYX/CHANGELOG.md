@@ -2,6 +2,10 @@
 - « Derniers ajouts » : toucher une ligne → changer montant, compte ↔ cash, libellé, ou Supprimer. Solde corrigé seulement si l'ajout est plus récent que le dernier solde tapé à la main (savingsTs / sideCashTs) → jamais de double correction.
 - savingsTs écrit à chaque solde du compte tapé à la main (app, Telegram, foresight).
 
+## 2026-12-06 (6) — Mon portrait : Dzaryx reconnaît ET décrit Kouider
+- Test visage sur ses 23 photos FORME : 16/18 visages reconnus → empreinte enrichie (7 → 22 échantillons) → 17/18 (seul raté : photo de dos).
+- `self-portrait.ts` : portrait en mots (visage, cheveux, barbe, carrure, style, évolution depuis octobre) fait depuis ses photos FORME, kv `kouider:portrait`, refait chaque dimanche 03:40 ; injecté dans l'orchestrateur sur « décris-moi / tu me reconnais / à quoi je ressemble ».
+
 ## 2026-12-06 — Mémoire client totale + visage du passeport
 - `client-memory.ts` : une fiche par personne (WhatsApp + TikTok + site + réservations + papiers), TOUS les messages gardés (avant 45 j), faits triés la nuit (03:20) : langue, proches, préférences, dates, prix déjà donnés, REFUS, promesses, alertes.
 - Injectée dans les brouillons WhatsApp, TikTok et gardien de nuit (jamais repartir de zéro, jamais reproposer un refus) + bandeau « 🔁 Déjà client / ⛔ a refusé » dans les notifs Telegram + avertissement si le brouillon repropose une voiture refusée.
