@@ -120,7 +120,7 @@ export async function homeWidgetAct(b: Record<string, unknown>): Promise<{ ok: b
     const r = await m.tacheAdd({ text: String(b['text'] ?? ''), due: due || undefined, time: b['time'], source: 'app' });
     if ('dup' in r) return { ok: true, message: `Déjà notée : ${r.dup.text}` };
     const when = r.due ? (r.due === localNow().date ? "aujourd'hui" : dayWord(r.due, localNow().date)) : 'sans date';
-    return { ok: true, message: `${r.text} — ${when}${r.time ? ` à ${r.time.replace(':', 'h')}` : ''}.\nRappel le jour même ; visible sur Aujourd'hui.` };
+    return { ok: true, message: `${r.text} — ${when}${r.time ? ` à ${r.time.replace(/:00$/, 'h').replace(':', 'h')}` : ''}.\nRappel le jour même ; visible sur Aujourd'hui.` };
   }
   throw new Error('Action inconnue');
 }
