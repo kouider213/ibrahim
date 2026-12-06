@@ -162,15 +162,15 @@ export default function FleetScreen({ actor = 'kouider' }: { actor?: string }) {
               return (
                 <div key={car.id} style={{ borderRadius: 22, overflow: 'hidden', background: `linear-gradient(180deg, ${T.surface2}, ${T.surface})`, border: `1px solid ${car.available ? T.line : tone(stCol, 0.35)}`, boxShadow: '0 18px 40px -24px rgba(15,17,30,0.198)' }}>
                   {/* Photo pleine largeur */}
-                  <div onClick={() => setDetail(car)} role="button" aria-label={`Fiche ${car.name}`} style={{ position: 'relative', height: 170, background: 'var(--dz-bg)', overflow: 'hidden', cursor: 'pointer' }}>
+                  <div onClick={() => setDetail(car)} role="button" aria-label={`Fiche ${car.name}`} style={{ position: 'relative', aspectRatio: '16 / 10', background: '#e9ebee', overflow: 'hidden', cursor: 'pointer' }}>
                     <CarPhoto url={car.image_url ?? null} name={car.name} col={stCol} />
-                    <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(var(--dz-ink-rgb),0.28) 0%, transparent 34%, transparent 46%, rgba(var(--dz-ink-rgb),0.82) 100%)', pointerEvents: 'none' }} />
-                    {!car.available && <div style={{ position: 'absolute', inset: 0, background: 'rgba(var(--dz-ink-rgb),0.175)', backdropFilter: 'grayscale(0.7)', pointerEvents: 'none' }} />}
+                    <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(0,0,0,0.30) 0%, transparent 22%, transparent 62%, rgba(0,0,0,0.78) 100%)', pointerEvents: 'none' }} />
+                    {!car.available && <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.25)', backdropFilter: 'grayscale(0.7)', pointerEvents: 'none' }} />}
                     <div style={{ position: 'absolute', top: 12, left: 12 }}><Badge color={stCol} solid>{stLbl}</Badge></div>
                     <div onClick={e => e.stopPropagation()} style={{ position: 'absolute', top: 10, right: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
                       <Toggle on={car.available} busy={toggling === car.id} onChange={() => void toggle(car)} />
                     </div>
-                    <div style={{ position: 'absolute', left: 14, right: 14, bottom: 10 }}>
+                    <div style={{ position: 'absolute', left: 14, right: 14, bottom: 10, textShadow: '0 1px 8px rgba(0,0,0,0.55)' }}>
                       <div style={{ fontSize: 21, fontWeight: 800, letterSpacing: '-0.02em', color: '#ffffff', fontFamily: T.display, lineHeight: 1.15 }}>{car.name}</div>
                       <div style={{ fontSize: 12.5, color: 'rgba(255,255,255,0.8)', marginTop: 2, display: 'flex', alignItems: 'center', gap: 8 }}><span style={{ textTransform: 'capitalize' }}>{[car.category, car.fuel].filter(Boolean).join(' · ') || 'Standard'}</span><span style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 700, color: '#ffffff' }}>Voir la fiche ›</span></div>
                     </div>
@@ -835,7 +835,7 @@ function CarPhoto({ url, name, col }: { url: string | null; name: string; col: s
         src={url} alt={name}
         style={{
           position: 'absolute', inset: 0, width: '100%', height: '100%',
-          objectFit: 'cover', objectPosition: 'center 55%',
+          objectFit: 'cover', objectPosition: 'center 60%',
           display: loaded ? 'block' : 'none',
         }}
         onLoad={() => setLoaded(true)}
