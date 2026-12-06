@@ -2,6 +2,10 @@
 - « Derniers ajouts » : toucher une ligne → changer montant, compte ↔ cash, libellé, ou Supprimer. Solde corrigé seulement si l'ajout est plus récent que le dernier solde tapé à la main (savingsTs / sideCashTs) → jamais de double correction.
 - savingsTs écrit à chaque solde du compte tapé à la main (app, Telegram, foresight).
 
+## 2026-12-06 (8) — Widget d'accueil v5 « pro »
+- Grand widget : carte héros (argent du jour en grand + courbe 7 j + écart vs hier + cash), 3 cases alignées à gauche avec icônes, « À faire aujourd'hui » (2 tâches, en retard en rouge) à la place du grand vide, 5 boutons sur une ligne, date du jour dans l'en-tête.
+- Moyen : même style. Données : tasks/tasksN (v5). Code servi par le serveur → l'iPhone se met à jour seul.
+
 ## 2026-12-06 (7) — Mémoire client + visage : 8 améliorations
 - Discussion entière gardée (`rememberThread`) : aussi les réponses tapées par Kouider sur son téléphone (WA + TikTok + relances).
 - Relances : mémoire du client dans le jugement, jamais de relance après un refus.
