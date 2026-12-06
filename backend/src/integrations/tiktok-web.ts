@@ -166,6 +166,7 @@ export async function draftFor(chat: string, preview: string): Promise<{ draft: 
     const r = await cloudEmit<R & { messages?: Array<{ me: boolean; text: string }> }>('cloud:tt', { action: 'read_chat', name: chat }, 120_000).catch(() => null);
     if (r && !r.ok && /introuvable/.test(String(r.error))) return { draft: '', last: 'discussion introuvable dans TikTok (pseudo changé ?)', missing: true };
     const msgs = r?.ok ? r.messages ?? [] : [];
+    if (msgs.length) void import('./client-memory.js').then(m => m.rememberThread('tt', chat, msgs)).catch(() => {});   // 06/12 mémoire client
     if (msgs.length) {
       convo = msgs.map(m => `${m.me ? 'FIK' : chat} : ${m.text.replace(/\s+/g, ' ').slice(0, 400)}`).join('\n');
       const theirs = msgs.filter(m => !m.me);

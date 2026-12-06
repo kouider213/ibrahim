@@ -187,6 +187,8 @@ export async function onWaNew(c: WaChat): Promise<void> {
     if (!prev || prev === inSig) return;
   }
   if (lastIn) await kvSet(inKey, inSig, 30 * 86_400).catch(() => {});
+  // 06/12 : toute la discussion dans la mémoire client, y compris les réponses que Kouider a tapées lui-même sur son téléphone
+  if (msgs.length) void import('./client-memory.js').then(m => m.rememberThread('wa', name, msgs)).catch(() => {});
   const fromClient = msgs.filter(m => !m.me).slice(-Math.max(1, c.unread || 1));
   // Vocaux : remplacés par leur transcription (le client attend une réponse à ce qu'il a DIT)
   const voiceCount = fromClient.filter(m => m.text.startsWith('[message vocal')).length;

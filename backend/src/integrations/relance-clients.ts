@@ -159,8 +159,10 @@ Réponds UNIQUEMENT avec ce JSON : {"relancer": true|false, "pourquoi": "en une 
 export async function judgeRelance(name: string, msgs: WaMsg[], today: string): Promise<{ relancer?: boolean; pourquoi?: string; message?: string } | null> {
   const clientText = msgs.filter(m => !m.me).map(m => m.text).slice(-4).join('\n');
   const convo = msgs.map(m => `${m.me ? (AUTO.test(m.text) ? 'RÉPONSE AUTO' : 'FIK') : 'CLIENT'} ${(m.meta ?? '').replace(/\]\s.*$/, ']')} : ${m.text.slice(0, 400)}`).join('\n');
+  // 06/12 : ce qu'on sait déjà de lui (refus, prix donnés, locations) — un client qui a dit non n'est jamais relancé sur la même chose
+  const mem = await import('./client-memory.js').then(async m => { void m.rememberThread('wa', name, msgs); return m.clientMemoryContext('wa', name, msgs.length); }).catch(() => '');
   const o = jsonOf<{ relancer?: boolean; pourquoi?: string; message?: string }>(
-    await ai(`Aujourd'hui : ${today}. Discussion WhatsApp avec « ${name} » (du plus ancien au plus récent) :\n${convo}\n\n${CL.langRule(clientText)}`, { system: RELANCE_SYSTEM, max: 500 }).catch(() => ''));
+    await ai(`Aujourd'hui : ${today}. Discussion WhatsApp avec « ${name} » (du plus ancien au plus récent) :\n${convo}\n\n${CL.langRule(clientText)}${mem ? `\n\n${mem}\nS'il a REFUSÉ ou dit non (voir ⛔), relancer=false.` : ''}`, { system: RELANCE_SYSTEM, max: 500 }).catch(() => ''));
   if (o?.message && clientText && !CL.replyMatches(clientText, o.message)) o.message = await CL.rewriteInLang(o.message, clientText).catch(() => o.message);   // 26/11
   return o;
 }

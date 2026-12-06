@@ -110,6 +110,8 @@ async function merge(a: Client, b: Client, idx: Idx[]): Promise<Client> {
   if (isPhoneChat(a.name) && !isPhoneChat(b.name)) a.name = b.name;
   const i = idx.findIndex(x => x.id === b.id); if (i >= 0) idx.splice(i, 1);
   await kvPut(KEY(b.id), null).catch(() => {});
+  // visage en double : on garde celui de la fiche gardée (sinon celui de b reste, il porte un nom de la fiche)
+  if (a.face && b.face) void import('../actions/handlers/cloudpc-relay.js').then(m => m.isCloudPcOnline() ? m.cloudEmit('cloud:face_forget', { id: b.id }, 20_000) : null).catch(() => {});
   return a;
 }
 
@@ -129,6 +131,7 @@ export function remember(ch: Ch, chat: string, dir: 'in' | 'out', text: string, 
     const r = await resolve(ch, chat); if (!r) return;
     let { c } = r; const { idx } = r;
     if (c.msgs.some(m => m.dir === dir && m.text === t.slice(0, 1500) && Math.abs(m.at - at) < 10 * 60_000)) return;
+    if (!c.msgs.length) { c.first = at; c.last = at; }   // fiche neuve : la vraie date du message, pas « maintenant »
     c.msgs.push({ at, ch, dir, text: t.slice(0, 1500) });
     c.last = Math.max(c.last, at); c.first = c.first ? Math.min(c.first, at) : at;
     if (dir === 'in') {
@@ -151,6 +154,31 @@ export function remember(ch: Ch, chat: string, dir: 'in' | 'out', text: string, 
     }
     await saveClient(c, idx);
   }).catch(e => console.warn('[cmem] remember:', e instanceof Error ? e.message : e));
+}
+
+/**
+ * Discussion lue en entier (WhatsApp / TikTok) → les messages qu'on n'a pas encore sont ajoutés, y compris les réponses
+ * que Kouider a tapées LUI-MÊME sur son téléphone (avant : seules celles envoyées par Dzaryx étaient gardées).
+ * Pas d'heure exacte dans la lecture : heure approximative (maintenant, dans l'ordre).
+ */
+export function rememberThread(ch: Ch, chat: string, msgs: Array<{ me: boolean; text: string }>): Promise<void> {
+  const list = msgs.filter(m => m.text?.trim() && !/^\[(message vocal|photo|document|pièce jointe)/i.test(m.text));
+  if (!chat || !list.length || /^fik[_ ]?conciergerie$/i.test(chat.trim())) return Promise.resolve();
+  return serial(async () => {
+    const r = await resolve(ch, chat); if (!r) return;
+    const { c, idx } = r;
+    const recent = c.msgs.slice(-120).map(m => `${m.dir}|${m.text.slice(0, 300)}`);
+    const now = Date.now(); let added = 0;
+    list.forEach((m, i) => {
+      const k = `${m.me ? 'out' : 'in'}|${m.text.trim().slice(0, 1500).slice(0, 300)}`;
+      if (recent.includes(k)) return;
+      c.msgs.push({ at: now - (list.length - i) * 1000, ch, dir: m.me ? 'out' : 'in', text: m.text.trim().slice(0, 1500) });
+      recent.push(k); added++;
+    });
+    if (!added) return;
+    c.last = now; c.first = c.first || now;
+    await saveClient(c, idx);
+  }).catch(e => console.warn('[cmem] thread:', e instanceof Error ? e.message : e));
 }
 
 /** Rattache une identité connue (nom complet du passeport, numéro, pseudo) à la fiche d'une discussion. */
@@ -221,6 +249,23 @@ async function intelOf(c: Client): Promise<{ notes?: string | null; ai_insights?
 const bkLine = (b: Bk) => `${b.cars?.name ?? 'voiture'} du ${String(b.start_date ?? '').slice(0, 10).split('-').reverse().join('/')} au ${String(b.end_date ?? '').slice(0, 10).split('-').reverse().join('/')}`
   + `${b.final_price ?? b.total_price ? ` — ${b.final_price ?? b.total_price} €` : ''}${b.status ? ` (${String(b.status).toLowerCase()})` : ''}`;
 const REAL_BK = (b: Bk) => !/annul|cancel|refus/i.test(String(b.status ?? ''));
+const todayIso = () => new Date().toISOString().slice(0, 10);
+/** « 14/05/2034 », « 2034-05-14 », « 14.05.2034 » → AAAA-MM-JJ (ou ''). */
+export function isoDate(s?: string | null): string {
+  const t = String(s ?? '').trim();
+  let m = t.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  m = t.match(/^(\d{1,2})[/.\- ](\d{1,2})[/.\- ](\d{4})/); if (m) return `${m[3]}-${m[2]!.padStart(2, '0')}-${m[1]!.padStart(2, '0')}`;
+  return '';
+}
+const nextBooking = (bks: Bk[]) => bks.filter(b => REAL_BK(b) && String(b.end_date ?? '').slice(0, 10) >= todayIso()).sort((a, b) => String(a.start_date).localeCompare(String(b.start_date)))[0];
+/** Passeport périmé ou qui expire avant la fin de sa prochaine location → alerte pour Kouider. */
+function passportAlert(c: Client, bks: Bk[]): string {
+  const exp = isoDate(c.passport?.expiry); if (!exp) return '';
+  const nb = nextBooking(bks); const end = String(nb?.end_date ?? '').slice(0, 10);
+  if (exp < todayIso()) return `🛂 Passeport PÉRIMÉ depuis le ${exp.split('-').reverse().join('/')} — demande-lui le nouveau`;
+  if (end && exp <= end) return `🛂 Son passeport expire le ${exp.split('-').reverse().join('/')}, avant la fin de sa location (${end.split('-').reverse().join('/')})`;
+  return '';
+}
 
 // ── Contexte pour les brouillons ────────────────────────────────────────────────────────────────────────────────
 /**
@@ -241,6 +286,7 @@ export async function clientMemoryContext(ch: Ch, chat: string, shownMsgs = 12):
       'RÈGLES : ne repars JAMAIS de zéro, ne te re-présente pas, ne redemande pas ce qu\'il a déjà donné (dates, âge, papiers, nom), parle-lui comme quelqu\'un qu\'on connaît (sans en faire trop), reste cohérent avec ce qu\'on lui a déjà dit. Ne cite pas cette fiche telle quelle au client.'];
     const real = bks.filter(REAL_BK);
     if (real.length) L.push(`🚗 Il a déjà loué chez nous ${real.length} fois : ${real.slice(0, 4).map(bkLine).join(' ; ')}. C'est un client qui revient → chaleureux (« content de vous revoir »).`);
+    const nb = nextBooking(bks); if (nb) L.push(`📅 Il a une location À VENIR / EN COURS : ${bkLine(nb)} — ne lui redemande pas ses dates.`);
     if (f.summary) L.push(`👤 ${f.summary}`);
     if (f.lang) L.push(`🗣️ Langue : ${f.lang}`);
     if (f.family?.length) L.push(`👨‍👩‍👧 Proches : ${f.family.join(' ; ')}`);
@@ -268,12 +314,26 @@ export async function clientBanner(ch: Ch, chat: string): Promise<string> {
     const parts: string[] = [];
     if (bks.length) parts.push(`🔁 Déjà client : ${bks.length} location${bks.length > 1 ? 's' : ''} (dernière : ${bkLine(bks[0]!)})`);
     else if (prevDays) parts.push(`🔁 On s'est déjà parlé (${prevDays} jour${prevDays > 1 ? 's' : ''} d'échanges depuis le ${dfr(c.first)})`);
+    const nb = nextBooking(bks); if (nb) parts.push(`📅 Location à venir / en cours : ${bkLine(nb)}`);
+    const pa = passportAlert(c, bks); if (pa) parts.push(pa);
     if (c.names.length && !isPhoneChat(c.name) && norm(c.name) !== norm(chat)) parts.push(`👤 ${c.name}`);
     if (c.facts.refused?.length) parts.push(`⛔ a refusé : ${c.facts.refused.slice(-2).map(x => x.replace(/\s*\(en réponse à.*$/, '')).join(' ; ')}`);
     if (c.facts.flags?.length) parts.push(`🚩 ${c.facts.flags.slice(-2).join(' ; ')}`);
     const open = c.promises.filter(p => !p.done && Date.now() - p.at < 30 * DAY);
     if (open.length) parts.push(`🤝 promis : « ${open.at(-1)!.text.slice(0, 90)} »`);
     return parts.join('\n');
+  } catch { return ''; }
+}
+
+/** Une ligne « ce qu'il faut savoir » sur un client (rappel d'arrivée / retour). '' si rien. */
+export async function clientOneLiner(nameOrPhone: string): Promise<string> {
+  try {
+    const c = await findClient(nameOrPhone); if (!c) return '';
+    const bks = (await bookingsOf(c).catch(() => [] as Bk[]));
+    const n = bks.filter(REAL_BK).length;
+    const bits = [n > 1 ? `${n}e location chez nous` : '', passportAlert(c, bks), c.facts.family?.slice(0, 2).join(', ') ?? '', c.facts.prefs?.slice(0, 2).join(', ') ?? '',
+      c.facts.flags?.length ? `🚩 ${c.facts.flags.slice(-1)[0]}` : '', c.face ? 'visage connu (photo → je confirme que c\'est lui)' : ''].filter(Boolean);
+    return bits.length ? `🧠 ${bits.join(' · ')}` : '';
   } catch { return ''; }
 }
 
@@ -331,8 +391,40 @@ N'invente RIEN : seulement ce qui est écrit dans la discussion. Un refus = le C
   return true;
 }
 
+/** Même numéro de passeport sur 2 fiches = même personne → fusion (sûr). Renvoie le nombre de fusions. */
+export function mergeSamePassport(): Promise<number> {
+  return serial(async () => {
+    const idx = await loadIdx(); const seen = new Map<string, Client>(); let n = 0;
+    for (const e of [...idx]) {
+      const c = await loadClient(e.id); const num = String(c?.passport?.number ?? '').replace(/\s/g, '').toUpperCase();
+      if (!c || num.length < 6) continue;
+      const a = seen.get(num);
+      if (a) { const m = await merge(a, c, idx); await kvPut(KEY(m.id), m); seen.set(num, m); n++; } else seen.set(num, c);
+    }
+    if (n) { for (const c of seen.values()) await saveClient(c, idx); }
+    return n;
+  });
+}
+
+/** 07:20 : promesses faites à un client depuis plus de 20 h sans aucun message de FIK depuis → rappel à Kouider (message du matin). */
+export async function jobClientPromises(): Promise<string> {
+  const idx = await loadIdx(); const late: string[] = [];
+  for (const e of idx.filter(x => Date.now() - x.last < 10 * DAY)) {
+    const c = await loadClient(e.id); if (!c) continue;
+    for (const p of c.promises.filter(p => !p.done && Date.now() - p.at > 20 * 3600_000 && Date.now() - p.at < 7 * DAY)) {
+      if (c.msgs.some(m => m.dir === 'out' && m.at > p.at + 60_000)) { p.done = true; continue; }
+      late.push(`• ${c.name} : « ${p.text.slice(0, 120)} » (${dfr(p.at)})`);
+    }
+  }
+  if (!late.length) return 'aucune promesse en retard';
+  const { tg } = await import('./ai-util.js');
+  await tg(`🤝 Promesses faites à des clients, pas encore tenues :\n${late.slice(0, 8).join('\n')}\n\nDis « lis WhatsApp X » pour lui répondre, ou « c'est fait pour X ».`);
+  return `${late.length} promesse(s) rappelée(s)`;
+}
+
 /** Job de nuit : met à jour les fiches qui ont de nouveaux messages (au plus `max`). */
 export async function jobClientMemory(max = 40): Promise<string> {
+  const merged = await mergeSamePassport().catch(() => 0);
   const idx = await loadIdx();
   let done = 0, seen = 0;
   for (const e of idx.sort((a, b) => b.last - a.last)) {
@@ -341,7 +433,7 @@ export async function jobClientMemory(max = 40): Promise<string> {
     seen++;
     if (await refreshFacts(c).catch(() => false)) { await serial(async () => { const cur = await loadClient(c.id); if (!cur) return; cur.facts = c.facts; cur.factsAt = c.factsAt; cur.names = c.names; cur.name = c.name; await saveClient(cur); }); done++; }
   }
-  return `${done}/${seen} fiche(s) client mises à jour (${idx.length} au total)`;
+  return `${done}/${seen} fiche(s) client mises à jour (${idx.length} au total, ${merged} doublon(s) fusionné(s))`;
 }
 
 // ── Visage (passeport) ──────────────────────────────────────────────────────────────────────────────────────────
@@ -372,6 +464,8 @@ export async function clientCard(c: Client, withMsgs = 15): Promise<string> {
   if (f.summary) L.push(`\n${f.summary}`);
   const real = bks.filter(REAL_BK);
   L.push(real.length ? `\n🚗 Locations (${real.length}) :\n${real.map(b => `• ${bkLine(b)}${b.payment_status ? ` · ${String(b.payment_status).toLowerCase()}` : ''}`).join('\n')}` : '\n🚗 Pas encore de location chez nous.');
+  const nb = nextBooking(bks as Bk[]); if (nb) L.push(`📅 Prochaine location : ${bkLine(nb)}`);
+  const pa = passportAlert(c, bks as Bk[]); if (pa) L.push(`⚠️ ${pa}`);
   const canceled = bks.filter(b => !REAL_BK(b)); if (canceled.length) L.push(`❌ Annulées : ${canceled.map(bkLine).join(' ; ')}`);
   const pp = docs.find(d => /passport|passeport|identit/i.test(d.type))?.extracted_data as Record<string, unknown> | undefined;
   if (pp || c.passport) {
@@ -417,6 +511,29 @@ export async function memoireClientTool(input: Record<string, unknown>): Promise
     }
     return hits.length ? `🔎 ${hits.length} client(s) pour « ${text || who} » :\n${hits.slice(0, 20).join('\n')}` : `Aucun client trouvé pour « ${text || who} ».`;
   }
+  if (action === 'doublons') {
+    const merged = await mergeSamePassport().catch(() => 0);
+    const { isCloudPcOnline, cloudEmit } = await import('../actions/handlers/cloudpc-relay.js');
+    const r = isCloudPcOnline() ? await cloudEmit<{ ok: boolean; pairs?: Array<[string, string, number]> }>('cloud:face_dups', {}, 30_000).catch(() => null) : null;
+    const all = r?.pairs ?? [];
+    // ≥ 0,95 = la MÊME photo de papier enregistrée 2 fois sous 2 noms → même personne, fusion sûre
+    let same = 0;
+    for (const [a, b, sc] of all.filter(p => p[2] >= 0.95)) {
+      const ca = await findClient(a), cb = await findClient(b);
+      if (ca && cb && ca.id !== cb.id) { await serial(async () => { const idx = await loadIdx(); const m = await merge(ca, cb, idx); await saveClient(m, idx); }); await import('../actions/handlers/cloudpc-relay.js').then(m => m.cloudEmit('cloud:face_forget', { id: cb.id }, 20_000)).catch(() => {}); same++; void sc; }
+    }
+    const pairs = all.filter(p => p[2] < 0.95);
+    if (same) return `✅ ${merged + same} fiche(s) en double fusionnée(s) (même passeport / même photo).` + (pairs.length ? `\n🙂 Visages ressemblants : ${pairs.map(([a, b, sc]) => `${a} ↔ ${b} (${Math.round(sc * 100)} %)`).join(' ; ')}` : '');
+    return `${merged ? `✅ ${merged} fiche(s) en double fusionnée(s) (même n° de passeport).\n` : ''}`
+      + (pairs.length ? `🙂 Visages très ressemblants (même personne ? ou frères — à toi de dire) :\n${pairs.map(([a, b, s]) => `• ${a} ↔ ${b} (${Math.round(s * 100)} %)`).join('\n')}\nDis « fusionne X et Y » si c'est la même personne.` : 'Aucun visage en double.');
+  }
+  if (action === 'fusionne') {
+    const a = await findClient(who), b = await findClient(text);
+    if (!a || !b || a.id === b.id) return '❌ Donne les deux clients (client = le 1er, text = le 2e).';
+    await serial(async () => { const idx = await loadIdx(); const m = await merge(a, b, idx); await saveClient(m, idx); });
+    await import('../actions/handlers/cloudpc-relay.js').then(m => m.cloudEmit('cloud:face_forget', { id: b.id }, 20_000)).catch(() => {});
+    return `✅ ${b.name} fusionné dans la fiche de ${a.name}.`;
+  }
   if (action === 'reviennent') {
     // Clients qui ont loué ce mois-ci (± 1 mois) une année d'avant → suggestion pour Kouider seulement, rien n'est envoyé
     const now = new Date(); const ms = [now.getMonth() + 1, now.getMonth() + 2].map(m => ((m - 1) % 12) + 1);
@@ -441,6 +558,10 @@ export async function memoireClientTool(input: Record<string, unknown>): Promise
     return clientCard(c, Number(input['messages'] ?? 15));
   }
   if (action === 'messages') return c.msgs.length ? `💬 ${c.name} — ${c.msgs.length} message(s) :\n${c.msgs.slice(-Number(input['messages'] ?? 40)).map(m => `${dfr(m.at)} ${m.ch === 'tt' ? '🎵' : m.ch === 'wa' ? '📲' : '🌐'} ${m.dir === 'in' ? 'Lui' : 'FIK'} : ${m.text.slice(0, 300)}`).join('\n')}` : `Aucun message gardé pour ${c.name}.`;
+  if (action === 'promesse_faite') {
+    const id = c.id; await serial(async () => { const cur = await loadClient(id); if (!cur) return; cur.promises.forEach(p => { p.done = true; }); await saveClient(cur); });
+    return `✅ Promesses à ${c.name} cochées.`;
+  }
   if (action === 'note' || action === 'refus' || action === 'alerte') {
     if (!text) return '❌ Quoi retenir ? (text)';
     const id = c.id;
@@ -459,5 +580,5 @@ export async function memoireClientTool(input: Record<string, unknown>): Promise
     await import('../actions/handlers/cloudpc-relay.js').then(m => m.cloudEmit('cloud:face_forget', { id }, 20_000)).catch(() => {});
     return `🗑️ ${name} oublié (messages, fiche et visage effacés). Ses réservations restent dans la comptabilité.`;
   }
-  return '❌ action inconnue (fiche, messages, cherche, liste, note, refus, alerte, reviennent, oublie)';
+  return '❌ action inconnue (fiche, messages, cherche, liste, note, refus, alerte, promesse_faite, doublons, fusionne, reviennent, oublie)';
 }
