@@ -186,6 +186,14 @@ async function judgePast(): Promise<void> {
   if (changed) await kvPut(LOG, log.slice(-200));
 }
 
+/** Dernier point GPS de plus de 40 min : on ne sait plus où il est (le partage Telegram se tait à l'arrêt). */
+function gpsStale(t: number | undefined): boolean { return !t || Date.now() - t > 40 * 60_000; }
+/** Avant sa fin de travail du jour : immobile au travail sans GPS = normal, il y est encore. */
+async function duringWork(): Promise<boolean> {
+  const fin = await import('./kouider-dossier.js').then(m => m.workEndToday()).catch(() => null);
+  return !!fin && localNow().hhmm < fin;
+}
+
 // ── Mouvement (appelé par gps-life) ──────────────────────────────────────────
 export async function noteMovement(where: string): Promise<void> {
   const prev = await kvJson<{ where: string; since: number } | null>('conscience:where', null);
@@ -412,7 +420,7 @@ export async function snapshot(): Promise<Record<string, unknown>> {
     pendingDecisions(),
     kvJson<{ title: string; steps: Array<{ text: string; done?: boolean }> } | null>('crisis', null),
   ]);
-  const gps = await kvJson<{ last?: { kmh: number } }>('gps:state', {});
+  const gps = await kvJson<{ last?: { kmh: number; t?: number } }>('gps:state', {});
   // Ce que Kouider a dit ces 2 h : ses corrections (« je n'ai pas de RDV », « je suis au travail ») priment sur l'agenda
   const { data: said } = await supabase.from('conversations').select('content, created_at').eq('session_id', 'voice_kouider').eq('role', 'user').gte('created_at', new Date(Date.now() - 2 * 3600_000).toISOString()).order('created_at').limit(15);
   const health = (await kvJson<Array<Record<string, unknown>>>('health:daily', [])).find(h => h['date'] === date);
@@ -443,7 +451,11 @@ export async function snapshot(): Promise<Record<string, unknown>> {
   } catch { /* sans trajet réel → pas d'heure de départ */ }
   return {
     date_du_jour: date, heure: localNow().hhmm, jour: ['dim', 'lun', 'mar', 'mer', 'jeu', 'ven', 'sam'][localNow().weekday],
-    lieu: where ? `${where.where} depuis ${Math.round((Date.now() - where.since) / 60_000)} min` : 'inconnu', vitesse_kmh: Math.round(gps.last?.kmh ?? 0),
+    // 06/12 : samedi 21:30 « tu es encore affiché work depuis 9h43, tu rentres ? » alors qu'il était à la maison : le GPS
+    // Telegram se tait quand il ne bouge pas, « work » de 11h47 restait affiché toute la journée. Position vieille = inconnue.
+    lieu: !where ? 'inconnu' : gpsStale(gps.last?.t) && !(where.where === 'work' && await duringWork())
+      ? `INCONNU — dernier point GPS il y a ${Math.round((Date.now() - (gps.last?.t ?? 0)) / 60_000)} min (${where.where}) ; il a pu bouger depuis : n'en déduis RIEN, ne lui demande jamais s'il rentre ou s'il est encore au travail`
+      : `${where.where} depuis ${Math.round((Date.now() - where.since) / 60_000)} min`, vitesse_kmh: Math.round(gps.last?.kmh ?? 0),
     mode_oran: !!oran, bouclier_famille: await shieldActive(),
     ...(await commuteHome()),
     // Son créneau de TRAVAIL n'est pas un rendez-vous ; un événement déjà commencé est marqué comme tel
@@ -556,6 +568,12 @@ export async function jobConscience(): Promise<string> {
   // Un conseil ignoré un autre jour ne revient pas recopié (≥ 50 % des mots identiques)
   const same = (a: string[], b: string[]) => { const B = new Set(b); return a.length > 0 && a.filter(w => B.has(w)).length / a.length >= 0.5; };
   if (log.some(n => n.reacted === false && localNow(n.at).date !== date && Date.now() - n.at < 3 * 86_400_000 && same(said, words(n.text)))) return 'tu (déjà dit un autre jour)';
+  // 06/12 : jamais « tu es encore au travail / tu rentres ? » sur une position vieille, ou si le GPS dit maison au moment d'envoyer
+  if (/\bwork\b|travail|rentre|toujours l[àa]|encore l[àa]/i.test(o.text) && /rentr|encore|toujours|affich/i.test(o.text)) {
+    const nowWhere = (await kvJson<{ where: string } | null>('conscience:where', null))?.where ?? '';
+    const fix = (await kvJson<{ last?: { t?: number } }>('gps:state', {})).last?.t;
+    if (nowWhere === 'home' || (gpsStale(fix) && !(nowWhere === 'work' && await duringWork()))) return 'tu (position vieille ou déjà à la maison)';
+  }
   // Au travail d'après le GPS → pas d'alerte « retard » (il est déjà là où il doit être)
   if (where === 'work' && /retard|rdv/i.test(kind)) return 'tu (au travail)';
   if (urgency < 3 && (night || familyQuiet || todayN >= MAX_PER_DAY)) return 'tu (limite)';
