@@ -356,18 +356,20 @@ export async function adaptNextSession(uid: Uid, o: { focus: string; observation
   const sc = await import('./sport-coach.js');
   const next = uid === 'kouider' ? await sc.nextSessionDate() : null;
   const lib = uid === 'kouider' ? sc.exerciseLibraryText() : Object.entries(exLibFor(p)).map(([k, v]) => `${k} (${v})`).join(', ');
+  const hist = uid === 'kouider' ? await sc.realHistoryForCoach().catch(() => ({ text: '', names: [] as string[] })) : { text: '', names: [] as string[] };
   const res = await createAnthropic().messages.create({ model: 'claude-sonnet-5-5', max_tokens: 3000,
     system: `Tu es son coach sportif. Il/elle t'a dit ce qu'il/elle veut perdre ou améliorer${obs ? ' et tu as ses photos analysées' : ''}. Tu refais SA PROCHAINE SÉANCE, exercice par exercice, précise et faisable (~${p.sex === 'h' ? '60-75' : '40-50'} min, lieu : ${p.gym}). Vérité utile : on ne « fond » pas une zone précise — la graisse part avec le déficit calorique + les protéines ; la séance renforce la zone visée, augmente la dépense (circuits, cardio en fin) et améliore la posture. Dis-le en une phrase dans "why".${uid === 'kouider' ? ' Dos à ménager : pas de charge lourde sur la colonne (pas de soulevé de terre lourd ni squat barre lourde).' : ''}${goalRule(p)}${p.wegovy.on ? ' Traitement GLP-1 : renforcement prioritaire pour garder le muscle, hydratation.' : ''}
 Exercices de préférence parmi : ${lib}.${uid !== 'kouider' ? ' UNIQUEMENT ces identifiants dans "id".' : ''}${LANG_RULE(p.lang)}
 Réponds UNIQUEMENT en JSON : {"label":"nom court","emoji":"🔥","focus":"zones travaillées","warmup":"échauffement","why":"pourquoi cette séance (≤ 180 car.)","exercises":[{"id":"(femme : identifiant)","name":"nom","sets":3,"reps":"12","rest":60,"tip":"consigne précise (≤ 110 car.)","muscle":"pecs|dos|epaules|bras|jambes|abdos|cardio","alt":["variante"]}]} — 6 à 8 exercices dont un finisher cardio.`,
-    messages: [{ role: 'user', content: `OBJECTIF : ${o.focus.slice(0, 300)}\n${obs}` }] }, QUALITY);
+    messages: [{ role: 'user', content: `OBJECTIF : ${o.focus.slice(0, 300)}\n${obs}${hist.text ? `\n\nSES VRAIS DERNIERS POIDS (historique FORME) :\n${hist.text}\nRÈGLE : un exercice qui est le MÊME mouvement qu'un exercice de cette liste (même matériel, même inclinaison) garde EXACTEMENT son nom de la liste (ex. « Papillon », pas « Pec deck / écarté poulie ») — ses charges seront reprises de son historique. Préfère ses exercices connus. N'écris JAMAIS de kg toi-même (ni dans "name" ni dans "tip").` : ''}` }] }, QUALITY);
   const j = jsonOf<{ label?: string; emoji?: string; focus?: string; warmup?: string; why?: string; exercises?: Array<Partial<ProgEx> & { muscle?: string }> }>(textOf(res));
   const why = String(j.why ?? o.focus).slice(0, 200);
   if (uid === 'kouider') {
     if (!next) throw new Error('aucune séance prévue dans les 7 prochains jours (dis à Dzaryx « cale mes séances »)');
     const text = await sc.setCustomSession(next.date, { label: String(j.label ?? 'Séance sur mesure'), emoji: j.emoji, focus: j.focus, warmup: j.warmup,
-      exercises: (j.exercises ?? []).map(e => ({ name: String(e.name), sets: Number(e.sets) || 3, reps: String(e.reps ?? '12'), rest: Number(e.rest) || 60, tip: e.tip, muscle: e.muscle, alt: e.alt })) }, why);
-    return { date: next.date, text: `${why}\n\n${text}` };
+      exercises: (j.exercises ?? []).map(e => ({ name: sc.snapToHistoryName(String(e.name), hist.names), sets: Number(e.sets) || 3, reps: String(e.reps ?? '12'), rest: Number(e.rest) || 60, tip: e.tip ? String(e.tip).replace(/\b\d+(?:[.,]\d+)?\s?kg\b/gi, 'ta charge') : e.tip, muscle: e.muscle, alt: e.alt })) }, why, { exact: true });
+    // exact : la séance COMPLÈTE est annoncée (avant, un exercice coupé « faute de temps » était dans l'app mais absent du message)
+    return { date: next.date, text: `${why}\n\n${text}\n\n(Poids = calculés depuis ses vraies séances ; un exercice sans kg = jamais fait → il démarre léger et note. Annonce TOUS les exercices de la liste, tels quels, sans changer un seul poids.)` };
   }
   const session: ProgSession = { label: String(j.label ?? 'Séance sur mesure').slice(0, 40), emoji: String(j.emoji ?? '🎯').slice(0, 4), focus: String(j.focus ?? '').slice(0, 80), warmup: String(j.warmup ?? '').slice(0, 160), estMin: 45,
     exercises: (j.exercises ?? []).filter(e => e.id && exLibFor(p)[String(e.id)]).map(e => ({ id: String(e.id), name: String(e.name ?? e.id).slice(0, 60), muscle: EX_ALL[String(e.id)]!, sets: Number(e.sets) || 3, reps: String(e.reps ?? '12'), rest: Number(e.rest) || 60,
@@ -392,7 +394,7 @@ export const imgBlock = (i: Img) => ({ type: 'image' as const, source: { type: '
 
 export interface Zone { label: string; x: number; y: number; r: number; bx?: number; by?: number; br?: number; trend: 'mieux' | 'pareil' | 'à travailler'; note: string }
 export interface BodyAnalysis { at: number; vs: string | null; summary: string; zones: Zone[]; advice: string[]; focus: string[]; score: number; visible?: 'oui' | 'partiel' | 'non'; seen?: string; comparable?: string }
-export interface BodyPhoto { id: string; date: string; pose: 'face' | 'profil' | 'dos' | 'bras' | 'ventre' | 'pecs'; path: string; weight?: number; analysis?: BodyAnalysis }
+export interface BodyPhoto { id: string; date: string; pose: 'face' | 'profil' | 'dos' | 'bras' | 'ventre' | 'pecs' | 'trois_quarts' | 'biceps_face' | 'biceps_dos' | 'contracte'; path: string; weight?: number; analysis?: BodyAnalysis }
 
 async function ensureBucket() { await supabase.storage.createBucket(BUCKET, { public: false }).catch(() => {}); }
 
@@ -444,11 +446,12 @@ async function gridImage(img: Img): Promise<Img> {
   try {
     const { createCanvas, loadImage } = await import('@napi-rs/canvas');
     const im = await loadImage(Buffer.from(img.data, 'base64'));
+    const FONT = await import('./canvas-fonts.js').then(m => m.canvasFont());
     const s = Math.min(1, 1100 / Math.max(im.width, im.height));
     const w = Math.round(im.width * s), h = Math.round(im.height * s);
     const c = createCanvas(w, h); const g = c.getContext('2d');
     g.drawImage(im, 0, 0, w, h);
-    g.lineWidth = 1; g.font = 'bold 16px sans-serif';
+    g.lineWidth = 1; g.font = `bold 16px ${FONT}`;
     for (let i = 1; i < 10; i++) {
       g.strokeStyle = 'rgba(0,255,255,0.55)';
       g.beginPath(); g.moveTo(w * i / 10, 0); g.lineTo(w * i / 10, h); g.stroke();
@@ -533,6 +536,7 @@ export async function annotatePhoto(uid: Uid, id: string): Promise<string | null
   if (!cur?.analysis) return null;
   const before = cur.analysis.vs ? photos.find(p => p.id === cur.analysis!.vs) ?? null : null;
   const { createCanvas, loadImage } = await import('@napi-rs/canvas');
+  const FONT = await import('./canvas-fonts.js').then(m => m.canvasFont());
   const imgs = await Promise.all([before ? photoB64(before.path) : null, photoB64(cur.path)]);
   const load = async (i: Img | null) => i ? loadImage(Buffer.from(i.data, 'base64')) : null;
   const [bi, ci] = await Promise.all([load(imgs[0]), load(imgs[1])]);
@@ -542,7 +546,7 @@ export async function annotatePhoto(uid: Uid, id: string): Promise<string | null
   const c = createCanvas(bw + gap + cw, H + top + 10);
   const g = c.getContext('2d');
   g.fillStyle = '#211d1c'; g.fillRect(0, 0, c.width, c.height);
-  g.fillStyle = '#ffffff'; g.font = 'bold 46px sans-serif';
+  g.fillStyle = '#ffffff'; g.font = `bold 46px ${FONT}`;
   g.fillText(bi ? 'AVANT' : 'POINT DE DÉPART', 20, 62);
   if (bi) { g.fillStyle = '#ff7a45'; g.fillText('MAINTENANT', bw + gap + 20, 62); }
   const COL: Record<string, string> = { 'mieux': '#22c55e', 'pareil': '#f2a516', 'à travailler': '#ff4b2b' };
@@ -555,7 +559,7 @@ export async function annotatePhoto(uid: Uid, id: string): Promise<string | null
       g.lineWidth = 9; g.strokeStyle = 'rgba(255,255,255,0.85)'; g.beginPath(); g.arc(cx, cy, rad, 0, Math.PI * 2); g.stroke();
       g.lineWidth = 6; g.strokeStyle = COL[z.trend] ?? '#ff4b2b'; g.beginPath(); g.arc(cx, cy, rad, 0, Math.PI * 2); g.stroke();
       g.fillStyle = COL[z.trend] ?? '#ff4b2b'; g.beginPath(); g.arc(cx - rad * 0.72, cy - rad * 0.72, 24, 0, Math.PI * 2); g.fill();
-      g.fillStyle = '#fff'; g.font = 'bold 28px sans-serif'; g.fillText(String(i + 1), cx - rad * 0.72 - 8, cy - rad * 0.72 + 10);
+      g.fillStyle = '#fff'; g.font = `bold 28px ${FONT}`; g.fillText(String(i + 1), cx - rad * 0.72 - 8, cy - rad * 0.72 + 10);
     });
   };
   if (bi) draw(bi, 0, bw, true);
@@ -580,14 +584,92 @@ export async function lastTelegramPhoto(): Promise<{ b64: string; mime: string; 
   return raw ? JSON.parse(raw) as { b64: string; mime: string; caption?: string } : null;
 }
 
+// 06/12 (vérif de ses 7 photos de 20h22) : l'album était collé en UNE image puis comparé à UNE photo de face d'avant →
+// cadrages incomparables, score bloqué à 65, cercles sur sa tête et ses poings. Maintenant chaque photo de l'album est rangée
+// avec SA pose et comparée à la même pose d'avant (face avec face, profil avec profil, double biceps avec double biceps).
+const TG_ALBUM_KEY = 'kouider:forme:tg-album';
+const POSES: BodyPhoto['pose'][] = ['face', 'profil', 'dos', 'bras', 'ventre', 'pecs', 'trois_quarts', 'biceps_face', 'biceps_dos', 'contracte'];
+const POSE_FR: Record<string, string> = { face: 'de face', profil: 'de profil', dos: 'de dos', bras: 'gros plan bras', ventre: 'gros plan ventre', pecs: 'gros plan pecs', trois_quarts: '3/4', biceps_face: 'double biceps de face', biceps_dos: 'double biceps de dos', contracte: 'contracté (most muscular)' };
+export async function stashTelegramAlbum(imgs: string[]): Promise<void> {
+  if (imgs.length < 2) { await kvDel(TG_ALBUM_KEY).catch(() => {}); return; }
+  const list = imgs.filter(b => b.length < 9_000_000).slice(0, 10);
+  await kvSet(TG_ALBUM_KEY, JSON.stringify({ imgs: list, at: Date.now() }), 1800);
+}
+async function smallImg(b64: string, max = 640): Promise<Img> {
+  try {
+    const { createCanvas, loadImage } = await import('@napi-rs/canvas');
+    const im = await loadImage(Buffer.from(b64, 'base64'));
+    const k = Math.min(1, max / Math.max(im.width, im.height));
+    const c = createCanvas(Math.round(im.width * k), Math.round(im.height * k));
+    c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+    return { media: 'image/jpeg', data: c.toBuffer('image/jpeg', 80).toString('base64') };
+  } catch { return { media: 'image/jpeg', data: b64 }; }
+}
+async function albumPoses(imgs: string[]): Promise<Array<BodyPhoto['pose'] | null>> {
+  const small = await Promise.all(imgs.map(b => smallImg(b)));
+  const content = [...small.flatMap((im, i) => [{ type: 'text' as const, text: `Photo ${i + 1} :` }, imgBlock(im)]),
+    { type: 'text' as const, text: `Pour CHAQUE photo, sa pose parmi : face (debout de face, bras relâchés), profil (vrai profil), dos (de dos relâché), trois_quarts, biceps_face (double biceps de face), biceps_dos (double biceps de dos), contracte (most muscular / tout contracté), bras, ventre, pecs (gros plans). "aucune" si ce n'est pas une photo de son corps. Réponds UNIQUEMENT en JSON : [{"n":1,"pose":"face"}, …]` }];
+  const ask = (model: string) => createAnthropic().messages.create({ model, max_tokens: 400, messages: [{ role: 'user', content }] }, QUALITY)
+    .then(r => jsonLoose<Array<{ n?: number; pose?: string }>>(textOf(r))).catch(() => null);
+  const j = (await ask('claude-haiku-5-5')) ?? (await ask('claude-sonnet-5-5')) ?? [];
+  return imgs.map((_, i) => { const x = (Array.isArray(j) ? j : []).find(y => Number(y.n) === i + 1); const ps = String(x?.pose ?? ''); return ps === 'aucune' ? null : (POSES.includes(ps as BodyPhoto['pose']) ? ps as BodyPhoto['pose'] : 'face'); });
+}
+async function bodyAlbum(imgs: string[], o: { focus?: string; adapt?: boolean }): Promise<string> {
+  const poses = await albumPoses(imgs);
+  const stored: Array<{ n: number; id: string; pose: BodyPhoto['pose'] }> = [];
+  for (let i = 0; i < imgs.length; i++) {
+    const pose = poses[i]; if (!pose) continue;
+    const ph = await addBodyPhoto('kouider', { media: 'image/jpeg', data: imgs[i]! }, pose);
+    stored.push({ n: i + 1, id: ph.id, pose });
+  }
+  await kvDel(TG_ALBUM_KEY).catch(() => {});
+  await kvDel(TG_PHOTO_KEY).catch(() => {});
+  if (!stored.length) return '📸 Aucune de ces photos ne montre ton corps : rien rangé dans FORME.';
+  const res: Array<{ n: number; id: string; pose: string; a: BodyAnalysis | null }> = [];
+  for (let i = 0; i < stored.length; i += 3) {
+    const part = await Promise.all(stored.slice(i, i + 3).map(async x => ({ ...x, a: await analyzeBodyPhoto('kouider', x.id, o.focus ?? '').catch(() => null) })));
+    res.push(...part);
+  }
+  const ok = res.filter(r => r.a && r.a.visible !== 'non');
+  const compared = ok.filter(r => r.a!.vs && (r.a!.comparable === 'oui' || r.a!.comparable === 'moyen'));
+  const score = compared.length ? Math.round(compared.reduce((t, r) => t + r.a!.score, 0) / compared.length) : null;
+  const photos = await readPhotos('kouider');
+  const dOf = (id: string | null) => { const d = photos.find(p => p.id === id)?.date; return d ? `${d.slice(8)}/${d.slice(5, 7)}` : ''; };
+  // Photos entourées : d'abord les vraies comparaisons (même pose), 4 au plus
+  const order = [...compared, ...ok.filter(r => !compared.includes(r))].slice(0, 4);
+  const urls = (await Promise.all(order.map(r => annotatePhoto('kouider', r.id).then(u => u ? { u, r } : null).catch(() => null)))).filter(Boolean) as Array<{ u: string; r: typeof ok[number] }>;
+  let session = '';
+  if (o.adapt !== false && ok.length) {
+    const obs = ok.map(r => `${POSE_FR[r.pose]} : ${r.a!.summary} Zones : ${r.a!.zones.map(z => `${z.label} (${z.trend})`).join(', ')}.`).join('\n');
+    const r = await adaptNextSession('kouider', { focus: o.focus ?? '', observations: obs }).catch(e => ({ date: '', text: `(séance non modifiée : ${e instanceof Error ? e.message : e})` }));
+    session = r.date ? `\n\n🏋️ SÉANCE DU ${r.date} REFAITE (programme, agenda et app FORME mis à jour) :\n${r.text}` : `\n\n${r.text}`;
+  }
+  return [
+    `📸 ${stored.length} photos rangées dans FORME, chacune avec SA pose et comparée à la MÊME pose d'avant (jamais une pose avec une autre).`,
+    score != null ? `Score de progression : ${score}/100 (moyenne des ${compared.length} pose(s) vraiment comparable(s) : ${compared.map(r => POSE_FR[r.pose]).join(', ')}).` : 'Pas de score cette fois : aucune pose n\'a de photo d\'avant prise dans des conditions comparables (c\'est le point de départ pour ces poses).',
+    ...res.map(r => {
+      if (!r.a) return `Photo ${r.n} (${POSE_FR[r.pose]}) : analyse impossible (cerveau saturé), photo gardée.`;
+      if (r.a.visible === 'non') return `Photo ${r.n} (${POSE_FR[r.pose]}) : corps pas assez visible, pas jugé.`;
+      const head = r.a.vs ? `comparée au ${dOf(r.a.vs)} (${r.a.comparable === 'oui' ? 'mêmes conditions' : r.a.comparable === 'moyen' ? 'conditions un peu différentes : prudence' : 'pas comparable : point actuel seulement'})` : 'première photo de cette pose = point de départ';
+      return `Photo ${r.n} — ${POSE_FR[r.pose]}, ${head} :\n${r.a.seen ? `Ce que je vois : ${r.a.seen}\n` : ''}${r.a.summary}\n${r.a.zones.map((z, i) => `  ${i + 1}. ${z.label} — ${z.trend} : ${z.note}`).join('\n')}`;
+    }),
+    `CONSEILS :\n${[...new Set(ok.flatMap(r => r.a!.advice))].slice(0, 5).map(x => `• ${x}`).join('\n')}`,
+    'RÈGLE : ne dis RIEN qui ne soit pas écrit ci-dessus (pas de « ventre plat » ni « abdos qui se dessinent » si ce n\'est pas dans l\'analyse).',
+    session,
+    urls.length ? `\nRecopie TEL QUEL à la fin de ta réponse (photos entourées, elles partiront en images) :\n${urls.map(x => `![${POSE_FR[x.r.pose]}](${x.u})`).join('\n')}` : '',
+  ].filter(Boolean).join('\n');
+}
+
 /** Photo de lui envoyée à Dzaryx : stockée, analysée (avant / maintenant), séance de demain refaite partout, photo entourée. */
 export async function bodyFromTelegram(o: { focus?: string; pose?: string; adapt?: boolean }): Promise<string> {
+  const album = await kvGet(TG_ALBUM_KEY).catch(() => null);
+  if (album) { const al = JSON.parse(album) as { imgs: string[] }; if (al.imgs?.length > 1) return await bodyAlbum(al.imgs, o); }
   const raw = await kvGet(TG_PHOTO_KEY);
   if (!raw) return '❌ Je n\'ai pas de photo récente (30 min max) : renvoie-moi ta photo.';
   const stash = JSON.parse(raw) as { b64: string; mime: string; photoId?: string; pose?: string };
   // 13/11 : gros plan d'une partie (bras pour les veines, ventre, pecs) = sa propre « pose » → comparé au gros plan d'avant, pas au corps entier
   const guess = /veine|bras|biceps|avant-bras|triceps/i.test(o.focus ?? '') ? 'bras' : /ventre|abdo|poign[ée]es? d'amour|c[ôo]t[ée]s?/i.test(o.focus ?? '') ? 'ventre' : /pecs?|pectoraux|poitrine/i.test(o.focus ?? '') ? 'pecs' : /\bdos\b/i.test(o.focus ?? '') ? 'dos' : 'face';
-  const pose = (['face', 'profil', 'dos', 'bras', 'ventre', 'pecs'].includes(String(o.pose)) ? o.pose : guess) as BodyPhoto['pose'];
+  const pose = (POSES.includes(String(o.pose) as BodyPhoto['pose']) ? o.pose : guess) as BodyPhoto['pose'];
   // 05/11 : la photo était effacée AVANT l'analyse → l'analyse plante, le 2e essai disait « pas de photo récente ».
   // Maintenant : rangée une seule fois dans FORME, et gardée 30 min tant que l'analyse n'a pas réussi.
   const ph = stash.photoId ? { id: stash.photoId } : await addBodyPhoto('kouider', { media: (/png|webp/.test(stash.mime) ? stash.mime : 'image/jpeg') as Img['media'], data: stash.b64 }, pose);
