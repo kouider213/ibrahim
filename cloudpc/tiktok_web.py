@@ -513,6 +513,97 @@ async def reply(name: str, text: str, dry: bool = False) -> dict:
             return {'ok': False, 'error': "TikTok n'a pas confirmé l'envoi (vérifie sur MON PC)", 'shot': await _shot(p)}
 
 
+# 06/12 : répondre SOUS un commentaire (Kouider : « il doit pouvoir faire la même chose que WhatsApp et les messages TikTok »).
+# La vidéo (id venu de Activité → Commentaires), le panneau des commentaires, le commentaire de `name` qui commence par `comment`,
+# son bouton « Répondre », le texte, « Publier », puis vérification que notre réponse apparaît.
+JS_FIND_COMMENT = r"""((name, snip) => {
+  const norm = t => (t || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  const n = norm(name), s = norm(snip).slice(0, 25);
+  const btns = [...document.querySelectorAll('[data-e2e^=comment-reply], span, button, div[role=button], p')]
+    .filter(e => /^(Répondre|Reply)$/i.test((e.innerText || '').trim()));
+  for (const b of btns) {
+    let box = b;
+    for (let i = 0; i < 8 && box; i++) {
+      box = box.parentElement;
+      const t = norm(box && box.innerText);
+      if (t.includes(n) && (!s || t.includes(s))) {
+        if (t.length > 1500) break;
+        b.setAttribute('data-claude-reply', '1');
+        return { ok: true, box: t.slice(0, 200) };
+      }
+    }
+  }
+  return { ok: false, replies: btns.length, comments: document.querySelectorAll('[data-e2e*=comment-level], [data-e2e*=comment-item]').length };
+})"""
+
+EDITOR = "document.querySelector('[data-e2e=comment-input] [contenteditable=true], [data-e2e=comment-text] [contenteditable=true], [data-e2e=comment-input] .public-DraftEditor-content')"
+
+
+async def comment_reply(video: str, name: str, comment: str, text: str, dry: bool = False) -> dict:
+    text = ' '.join(text.split())[:150 * 4]
+    if not (video and name and text):
+        return {'ok': False, 'error': 'vidéo, nom ou texte manquant'}
+    url = f'https://www.tiktok.com/@fik_conciergerie/video/{video}'
+    async with LOCK:
+        async with Page('https://www.tiktok.com/@fik_conciergerie/video/', url) as p:
+            keep = False   # puzzle : l'onglet reste ouvert pour que Kouider le fasse glisser sur MON PC
+            try:
+                await p.call('Page.bringToFront', {})
+                await p.call('Page.navigate', {'url': url})
+                await asyncio.sleep(10)
+                await _dismiss(p)
+                st = await p.js(JS_STATE) or {}
+                if st.get('captcha'):
+                    keep = True
+                    return {'ok': False, 'captcha': True, 'error': 'puzzle anti-robot TikTok à faire sur MON PC', 'shot': await _shot(p)}
+                if not await p.js(EDITOR.replace("document.querySelector", "!!document.querySelector")):
+                    await p.js("(() => { const i = document.querySelector('[data-e2e=comment-icon]'); if (i) (i.closest('button') || i).click(); })()")
+                    await asyncio.sleep(6)
+                found = {'ok': False}
+                for _ in range(4):
+                    found = await p.js(f'({JS_FIND_COMMENT})({json.dumps(name)}, {json.dumps(comment)})') or {'ok': False}
+                    if found.get('ok'):
+                        break
+                    await p.js("(() => { const l = document.querySelector('[class*=CommentListContainer], [class*=comment-list], [data-e2e=comment-list]'); if (l) l.scrollBy(0, 800); })()")
+                    await asyncio.sleep(3)
+                if not found.get('ok'):
+                    st = await p.js(JS_STATE) or {}
+                    keep = bool(st.get('captcha'))
+                    why = 'puzzle anti-robot TikTok à faire sur MON PC' if keep else "commentaire introuvable sous la vidéo"
+                    return {'ok': False, 'captcha': keep, 'error': why, 'debug': found, 'shot': await _shot(p)}
+                p.activate()
+                await p.js("document.querySelector('[data-claude-reply]').click()")
+                await asyncio.sleep(2)
+                ok = await p.js(f"(() => {{ const e = {EDITOR}; if (!e) return false; e.focus(); const r = document.createRange(); r.selectNodeContents(e); r.collapse(false); const s = getSelection(); s.removeAllRanges(); s.addRange(r); return true; }})()")
+                if not ok:
+                    return {'ok': False, 'error': 'zone de réponse introuvable', 'shot': await _shot(p)}
+                await p.call('Input.insertText', {'text': text})
+                await asyncio.sleep(1.2)
+                typed = (await p.js(f"(() => ({EDITOR} || {{}}).innerText || '')()") or '').strip()
+                if ' '.join(text.split())[:25].lower() not in ' '.join(typed.split()).lower():
+                    return {'ok': False, 'error': "la réponse ne s'est pas écrite correctement", 'typed': typed[:200], 'shot': await _shot(p)}
+                if dry:
+                    shot = await _shot(p)
+                    await p.js(f"(() => {{ const e = {EDITOR}; e.focus(); const r = document.createRange(); r.selectNodeContents(e); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }})()")
+                    await _key(p, 'Backspace', 'Backspace', 8)
+                    return {'ok': True, 'dry': True, 'typed': typed, 'found': found.get('box'), 'shot': shot}
+                await p.js("(() => { const b = document.querySelector('[data-e2e=comment-post]'); if (b) b.click(); })()")
+                snip = ' '.join(text.split())[:30].lower()
+                for _ in range(12):
+                    await asyncio.sleep(1)
+                    left = (await p.js(f"(() => ({EDITOR} || {{}}).innerText || '')()") or '').strip()
+                    body = ' '.join((await p.js("document.body.innerText") or '').split()).lower()
+                    if not left and snip in body:
+                        return {'ok': True}
+                return {'ok': False, 'error': "TikTok n'a pas confirmé la publication (vérifie sur MON PC)", 'shot': await _shot(p)}
+            finally:
+                try:
+                    if not keep:
+                        cdp_json(f'/json/close/{p.target}')   # l'onglet vidéo ne doit pas devenir « l'onglet TikTok » du scan
+                except Exception:
+                    pass
+
+
 PROFILE = 'https://www.tiktok.com/@fik_conciergerie'
 
 
@@ -540,6 +631,8 @@ async def recent() -> dict:
 async def action(d: dict) -> dict:
     if d.get('action') == 'read_chat':
         return await read_chat(str(d.get('name') or ''))
+    if d.get('action') == 'comment_reply':
+        return await comment_reply(str(d.get('video') or ''), str(d.get('name') or ''), str(d.get('comment') or ''), str(d.get('text') or ''), bool(d.get('dry')))
     if d.get('action') == 'reply':
         return await reply(str(d.get('name') or ''), str(d.get('text') or ''), bool(d.get('dry')))
     if d.get('action') == 'insights':
