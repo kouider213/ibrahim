@@ -112,9 +112,13 @@ export function localTs(date: string, hhmm: string, tz = TZ): number {
   return ts;
 }
 
+// 06/12 : un Intl.DateTimeFormat par fuseau, réutilisé — le recréer à chaque appel coûtait ~3 s à l'écran « Toi » de l'app
+// (Liberté appelle localNow des milliers de fois). Résultat identique.
+const LOCAL_FMT = new Map<string, Intl.DateTimeFormat>();
 export function localNow(ts = Date.now(), tz = TZ): { date: string; hhmm: string; weekday: number } {
-  const p = new Intl.DateTimeFormat('en-CA', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', weekday: 'short' })
-    .formatToParts(new Date(ts));
+  let f = LOCAL_FMT.get(tz);
+  if (!f) { f = new Intl.DateTimeFormat('en-CA', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', weekday: 'short' }); LOCAL_FMT.set(tz, f); }
+  const p = f.formatToParts(new Date(ts));
   const g = (t: string) => p.find(x => x.type === t)?.value ?? '';
   return { date: `${g('year')}-${g('month')}-${g('day')}`, hhmm: `${g('hour')}:${g('minute')}`, weekday: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(g('weekday')) };
 }
