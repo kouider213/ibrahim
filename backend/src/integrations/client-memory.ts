@@ -582,3 +582,20 @@ export async function memoireClientTool(input: Record<string, unknown>): Promise
   }
   return '❌ action inconnue (fiche, messages, cherche, liste, note, refus, alerte, promesse_faite, doublons, fusionne, reviennent, oublie)';
 }
+
+/**
+ * 07/12 Kouider : « Dzaryx ne doit JAMAIS répondre seul à un client avec qui on a déjà parlé sans mon accord ».
+ * Déjà parlé = la fiche garde une réponse de FIK qui n'est pas un message automatique de Dzaryx (isBot), ou une location.
+ * Retourne la raison (pour Telegram / les logs), '' si c'est un nouveau client.
+ */
+export async function priorHumanContact(ch: Ch, chat: string, isBot: (text: string) => boolean): Promise<string> {
+  try {
+    const r = await resolve(ch, chat, false); if (!r) return '';
+    const c = r.c;
+    const human = c.msgs.filter(m => m.dir === 'out' && !isBot(m.text));
+    if (human.length) return `FIK lui a déjà répondu (${human.length} message${human.length > 1 ? 's' : ''}, dès le ${dfr(human[0]!.at)})`;
+    const bks = (await bookingsOf(c).catch(() => [] as Bk[])).filter(REAL_BK);
+    if (bks.length) return `déjà client (${bks.length} location${bks.length > 1 ? 's' : ''})`;
+    return '';
+  } catch { return ''; }
+}

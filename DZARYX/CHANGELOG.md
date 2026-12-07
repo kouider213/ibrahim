@@ -1,3 +1,9 @@
+## 2026-12-07 (2) — WhatsApp : jamais de réponse seule à un client connu + refus des moins de 35 ans
+- Règle Kouider : client avec qui on a déjà parlé (réponse de Kouider visible, mémoire client, contact enregistré, déjà client) → JAMAIS de réponse seule (gardien de nuit, attente 1 h, autonomie) : proposition + rappel Telegram seulement. knownClientReason() + priorHumanContact() ; messages envoyés seuls par Dzaryx retenus (wa:botsent:*).
+- Cause : le job « client attend 1 h » répondait aussi aux clients connus (un propriétaire en pleine discussion, 07/12 12h50).
+- Nouveau client à qui seul Dzaryx a parlé : âge < 35 → refus envoyé seul ; dates + âge ≥ 35 → « on vérifie la dispo » envoyé seul ; Kouider prévenu à chaque fois.
+- Cause du refus raté (« j'ai 24 ») : la discussion restait ouverte sur le PC cloud → réponses du client lues sans badge → jamais signalées. Le PC cloud signale maintenant tout nouvel aperçu entrant, même sans badge ; le backend prend tous les messages depuis notre dernière réponse et ignore les doublons.
+
 ## 2026-12-07 — App « tout le reste plus pro » (v384)
 - Toute l'app : plus aucun emoji couleur (passe emojiPass de FORME branchée sur l'app, sauf champs éditables ; jeux Fennou en iframe intacts).
 - Poids de police max 650 partout (règle CSS sur les styles en ligne 800/900, 700 → 620).
