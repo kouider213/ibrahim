@@ -214,7 +214,7 @@ function LiveMode({ kind }: { kind: Kind }) {
       <div style={{ display: 'grid', gap: 12 }}>
         <Card accent={color}><div style={{ fontSize: 13.5, color: T.muted, lineHeight: 1.5 }}>{intro}</div></Card>
         {kind === 'sparring' && (
-          <Field label="Qui joue-t-il ?" hint="ex. « Karim, client d'Alger qui trouve 30 €/jour trop cher » ou « garagiste qui veut 40 000 DA pour la vidange »">
+          <Field label="Qui joue-t-il ?" hint="ex. « Samir, client d'Alger qui trouve 30 €/jour trop cher » ou « garagiste qui veut 40 000 DA pour la vidange »">
             <textarea value={role} onChange={e => setRole(e.target.value)} rows={2} style={{ ...inputStyle, resize: 'vertical' }} placeholder="Un client exigeant qui négocie le prix d'une Clio…" />
           </Field>
         )}

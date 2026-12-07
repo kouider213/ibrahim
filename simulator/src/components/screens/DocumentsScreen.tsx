@@ -79,7 +79,7 @@ export default function DocumentsScreen() {
         <Field label="Nom du client">
           <input value={name} onChange={e => setName(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter' && activeType) void fetchDocs(activeType); }}
-            placeholder="Ex. Karim Benali" style={inputStyle} />
+            placeholder="Ex. Samir Benali" style={inputStyle} />
         </Field>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 8 }}>
           {Object.entries(TYPE_MAP).map(([key, { label, icon }]) => {

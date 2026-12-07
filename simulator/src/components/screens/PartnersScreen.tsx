@@ -482,7 +482,7 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
           </button>
         ))}
         {list && !shown.length && <div style={{ color: C.muted, textAlign: 'center', padding: 24, fontSize: 13 }}>{q ? 'Aucun résultat.' : 'Aucun partenaire. Ajoute ton premier !'}</div>}
-        <div style={{ color: C.muted, fontSize: 11, lineHeight: 1.5, marginTop: 8 }}><Ico e="💡" />Tu peux aussi le dire à Dzaryx : « ajoute Karim comme partenaire, il me propose une villa à 80 € la nuit que je loue 110 € » ou « si je travaille avec Karim, combien je gagne ? ».</div>
+        <div style={{ color: C.muted, fontSize: 11, lineHeight: 1.5, marginTop: 8 }}><Ico e="💡" />Tu peux aussi le dire à Dzaryx : « ajoute Samir comme partenaire, il me propose une villa à 80 € la nuit que je loue 110 € » ou « si je travaille avec Samir, combien je gagne ? ».</div>
       </div>
       {toast && <Toast text={toast} />}
     </div>

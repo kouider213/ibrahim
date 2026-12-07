@@ -32,7 +32,7 @@ function fix(t: Text) {
   const old = icons.get(t);
   if (!HAS.test(v)) return;
   const p = t.parentElement;
-  if (!p || SKIP.has(p.tagName) || p.closest('[data-emoji],svg')) return;
+  if (!p || SKIP.has(p.tagName) || p.closest('[data-emoji],svg,[contenteditable="true"]')) return;
   const first = v.match(EMO)?.[0] ?? '';
   const lead = v.trimStart().startsWith(first);
   const name = lead ? emojiIcon(first) : null;

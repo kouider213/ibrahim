@@ -125,7 +125,7 @@ export default function DevisScreen() {
     <Screen toast={toast} header={<PageHeader eyebrow="Conciergerie" title="Devis instantané" subtitle="Voiture + logement + extras → PDF → WhatsApp en 1 tap" />}>
       <SectionTitle>Client</SectionTitle>
       <Card style={{ marginBottom: 16 }}>
-        <Field label="Nom du client"><input value={name} onChange={e => setName(e.target.value)} placeholder="Ex : Karim Benali" style={inputStyle} /></Field>
+        <Field label="Nom du client"><input value={name} onChange={e => setName(e.target.value)} placeholder="Ex : Samir Benali" style={inputStyle} /></Field>
         <Field label="Téléphone WhatsApp"><input value={phone} onChange={e => setPhone(e.target.value)} inputMode="tel" placeholder="+33 … ou +213 …" style={inputStyle} /></Field>
         <div style={{ marginBottom: -12 }}><Field label="Langue du devis"><Segmented items={LANGS} value={lang} onChange={setLang} /></Field></div>
       </Card>

@@ -85,7 +85,7 @@ export default function ParrainageScreen() {
       {show && (
         <Sheet title="Nouveau code parrain" subtitle="Le code est créé à partir du nom" accent={T.warn} onClose={() => setShow(false)}
           footer={<Btn variant="primary" disabled={busy === 'add' || !name.trim()} onClick={() => void create()} style={{ width: '100%' }}>{busy === 'add' ? 'Création…' : 'Créer le code'}</Btn>}>
-          <Field label="Nom du parrain" hint="Un client existant"><input value={name} onChange={e => setName(e.target.value)} placeholder="Ex : Karim Benali" style={inputStyle} /></Field>
+          <Field label="Nom du parrain" hint="Un client existant"><input value={name} onChange={e => setName(e.target.value)} placeholder="Ex : Samir Benali" style={inputStyle} /></Field>
           <Field label="Téléphone (facultatif)"><input value={phone} onChange={e => setPhone(e.target.value)} inputMode="tel" style={inputStyle} /></Field>
           <Field label="Récompense"><input value={reward} onChange={e => setReward(e.target.value)} placeholder="Ex : 10 % de réduction, 1 jour offert" style={inputStyle} /></Field>
         </Sheet>

@@ -1,3 +1,10 @@
+## 2026-12-07 — App « tout le reste plus pro » (v384)
+- Toute l'app : plus aucun emoji couleur (passe emojiPass de FORME branchée sur l'app, sauf champs éditables ; jeux Fennou en iframe intacts).
+- Poids de police max 650 partout (règle CSS sur les styles en ligne 800/900, 700 → 620).
+- Kit : cases chiffres sans halo coloré, cartes à accent teintées discrètement, bouton « primary » toujours blanc (un seul accent).
+- Parc : en-tête comme les autres pages (sur-titre, boutons Ajouter/Actualiser neutres, bandeau vidéo neutre). Clients : barres et cases d'une seule couleur. Demandes : titre de carte plus léger, 3 lignes max.
+- TikTok, Liberté : boutons secondaires neutres. Placeholders sans 🔍. Exemples « Karim » → « Samir » (associé supprimé).
+
 ## 2026-12-06 (4) — MON ARGENT : modifier / supprimer un ajout
 - « Derniers ajouts » : toucher une ligne → changer montant, compte ↔ cash, libellé, ou Supprimer. Solde corrigé seulement si l'ajout est plus récent que le dernier solde tapé à la main (savingsTs / sideCashTs) → jamais de double correction.
 - savingsTs écrit à chaque solde du compte tapé à la main (app, Telegram, foresight).

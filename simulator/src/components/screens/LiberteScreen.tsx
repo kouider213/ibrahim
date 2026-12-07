@@ -123,10 +123,10 @@ export default function LiberteScreen() {
           <style>{'.lib-grid button{white-space:normal;padding:0 8px;line-height:1.2;width:100%;min-width:0}'}</style>
           <Btn variant="primary" color={DOVE} disabled={busy} onClick={() => setSheet('take')}><Ico e="💊" />J'ai pris…</Btn>
           <Btn variant="danger" onClick={() => setSheet('sos')}><Ico e="🔥" />J'ai une envie</Btn>
-          <Btn onClick={() => setSheet('sym')}><Ico e="🤒" />Mon état du jour</Btn>
-          <Btn onClick={() => setSheet('why')}><Ico e="❤️" />Mes raisons</Btn>
-          <Btn color={T.violet} onClick={() => setSheet('calm')}><Ico e="🌬️" />Calme 5 min</Btn>
-          <Btn color={T.ok} onClick={() => { const v = prompt('Ta victoire du jour (même petite) ?'); if (v?.trim()) void act({ action: 'victoire', text: v.trim() }, '🏆 Victoire gardée'); }}><Ico e="🏆" />Une victoire</Btn>
+          <Btn variant="ghost" onClick={() => setSheet('sym')}><Ico e="🤒" />Mon état du jour</Btn>
+          <Btn variant="ghost" onClick={() => setSheet('why')}><Ico e="❤️" />Mes raisons</Btn>
+          <Btn variant="ghost" onClick={() => setSheet('calm')}><Ico e="🌬️" />Calme 5 min</Btn>
+          <Btn variant="ghost" onClick={() => { const v = prompt('Ta victoire du jour (même petite) ?'); if (v?.trim()) void act({ action: 'victoire', text: v.trim() }, '🏆 Victoire gardée'); }}><Ico e="🏆" />Une victoire</Btn>
         </div>
       </Card>
 

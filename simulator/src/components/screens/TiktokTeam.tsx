@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { business, type TiktokGrowth } from '../../services/api.ts';
 import { Ico } from '../ui/Icon.tsx';
+import { btnStyle } from '../ui/Kit.tsx';
 
 // 24/11 : onglet 📈 TikTok de la page MONTAGE — l'équipe TikTok de FIK (vraies stats du compte + tendances + savoir de Dzaryx).
 const C = {
@@ -61,7 +62,7 @@ export default function TiktokTeam({ say }: { say: (t: string) => void }) {
         )}
         {g.audience && <div style={{ fontSize: 12, color: C.muted, marginTop: 8, lineHeight: 1.45 }}>{g.audience}</div>}
         {a.summary && <div style={{ fontSize: 13, color: C.text, marginTop: 8, lineHeight: 1.45 }}>🧭 {a.summary}</div>}
-        <button style={{ ...btn(C.pink, '#fff'), width: '100%', marginTop: 10, opacity: busy === 'meet' ? 0.6 : 1 }} disabled={!!busy} onClick={() => void meeting()}>📊 Réunion d'équipe maintenant (Telegram)</button>
+        <button style={{ ...btnStyle('ghost'), width: '100%', marginTop: 10, opacity: busy === 'meet' ? 0.6 : 1 }} disabled={!!busy} onClick={() => void meeting()}>📊 Réunion d'équipe maintenant (Telegram)</button>
       </div>
 
       {!!g.week?.length && (

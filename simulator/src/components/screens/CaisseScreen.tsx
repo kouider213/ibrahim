@@ -111,7 +111,7 @@ export default function CaisseScreen() {
               <div style={{ flex: 1.2 }}><Segmented items={[{ id: 'DZD', label: 'DA' }, { id: 'EUR', label: '€' }]} value={f.currency} onChange={k => setFF('currency', k)} /></div>
             </div>
           </Field>
-          <Field label="Libellé (facultatif)"><input value={f.label} onChange={e => setFF('label', e.target.value)} placeholder="Ex : Clio — Karim" style={inputStyle} /></Field>
+          <Field label="Libellé (facultatif)"><input value={f.label} onChange={e => setFF('label', e.target.value)} placeholder="Ex : Clio — Samir" style={inputStyle} /></Field>
         </Sheet>
       )}
     </Screen>

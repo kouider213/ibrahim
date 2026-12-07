@@ -298,7 +298,7 @@ export default function DemandesScreen() {
                   {d.lang && <span style={{ fontSize: 14 }}>{LANG_FLAG[d.lang] || ''}</span>}
                   <span style={{ marginLeft: 'auto', fontSize: 12, color: T.faint }}>{ago(d.created_at)}</span>
                 </div>
-                <div style={{ fontSize: 16.5, fontWeight: 800, color: T.text, lineHeight: 1.25, letterSpacing: '-0.01em' }}>{d.title}</div>
+                <div style={{ fontSize: 15.5, fontWeight: 560, color: T.text, lineHeight: 1.35, letterSpacing: '-0.01em', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{d.title}</div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 10 }}>
                   <Avatar name={d.client_name || 'Client'} color={s.color} size={36} />
                   <div style={{ minWidth: 0, flex: 1 }}>
@@ -393,7 +393,7 @@ export default function DemandesScreen() {
                 items={[{ id: 'voiture', label: '🚗 Achat voiture' }, { id: 'immo', label: '🏠 Immo' }, { id: 'pack', label: '🎫 Pack séjour' }]} />
             </div>
           )}
-          <Field label="Nom du client"><input value={form.client_name} onChange={e => setF('client_name', e.target.value)} placeholder="Ex. Karim Benali" style={inputStyle} /></Field>
+          <Field label="Nom du client"><input value={form.client_name} onChange={e => setF('client_name', e.target.value)} placeholder="Ex. Samir Benali" style={inputStyle} /></Field>
           <Field label="Téléphone (WhatsApp)"><input value={form.client_phone} onChange={e => setF('client_phone', e.target.value)} placeholder="+213 …" inputMode="tel" style={inputStyle} /></Field>
           <Field label="Email (optionnel)"><input value={form.client_email} onChange={e => setF('client_email', e.target.value)} placeholder="client@mail.com" inputMode="email" style={inputStyle} /></Field>
           {form.type === 'dossier'
