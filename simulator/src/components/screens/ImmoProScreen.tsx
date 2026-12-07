@@ -249,7 +249,7 @@ export default function ImmoProScreen({ actor = 'kouider' }: { actor?: string })
       </div>
 
       <div style={{ padding: '0 18px 12px' }}>
-        <input value={q} onChange={e => setQ(e.target.value)} placeholder="🔍 Chercher (titre, quartier, type…)" style={inp} />
+        <input value={q} onChange={e => setQ(e.target.value)} placeholder="Chercher (titre, quartier, type…)" style={inp} />
       </div>
 
       {/* Liste */}

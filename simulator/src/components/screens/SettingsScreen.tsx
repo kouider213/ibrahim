@@ -506,7 +506,7 @@ function AssociateAccess() {
         onClick={st ? () => setEdit(e => e ? null : { name: st.name, lien: st.lien }) : undefined} right={busy === 'name' ? <Spin /> : <Chev open={!!edit} />} />
       {edit && (
         <div style={{ padding: '10px 14px 14px', display: 'flex', flexDirection: 'column', gap: 8, borderTop: '1px solid var(--dz-line)' }}>
-          <input value={edit.name} onChange={e => setEdit({ ...edit, name: e.target.value })} placeholder="Ex. Karim, Houari bof…" style={inputStyle} />
+          <input value={edit.name} onChange={e => setEdit({ ...edit, name: e.target.value })} placeholder="Ex. Houari bof…" style={inputStyle} />
           <input value={edit.lien} onChange={e => setEdit({ ...edit, lien: e.target.value })} placeholder="Lien avec toi (facultatif) : son frère, son beau-frère…" style={inputStyle} />
           <div style={{ fontSize: 12, color: T.muted }}>L’identifiant de connexion suit le nom (sans espace ni accent).</div>
           <button onClick={() => void saveName()} style={{ ...btnStyle('primary'), width: '100%', minHeight: 46 }}>Enregistrer</button>

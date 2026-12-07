@@ -67,9 +67,9 @@ if (typeof document !== 'undefined' && !document.getElementById('dz-kit-css')) {
 /** Fond de carte commun : verre fumé + liseré lumineux en haut (sombre), blanc + filet (clair). `accent` = halo de couleur en coin. */
 export const glass = (accent?: string): CSSProperties => ({
   background: accent
-    ? `radial-gradient(120% 90% at 0% 0%, ${tone(accent, 0.16)}, transparent 55%), var(--dz-card)`
+    ? `radial-gradient(120% 90% at 0% 0%, ${tone(accent, 0.07)}, transparent 50%), var(--dz-card)`   // 07/12 pro : teinte discrète
     : 'var(--dz-card)',
-  border: `1px solid ${accent ? tone(accent, 0.22) : 'var(--dz-card-line)'}`,
+  border: `1px solid ${accent ? tone(accent, 0.14) : 'var(--dz-card-line)'}`,
   boxShadow: T.shadow,
 });
 
@@ -180,9 +180,8 @@ export function Chips<K extends string>({ items, value, onChange }: { items: { i
 export function Kpi({ value, label, color = T.accent, sub, icon }: { value: ReactNode; label: string; color?: string; sub?: ReactNode; icon?: string }) {
   return (
     <div className="dz-kpi" style={{ minWidth: 0 }}><div className="dz-kpi-in" style={{ height: '100%', boxSizing: 'border-box', ...glass(), borderRadius: 18, padding: '13px 14px 14px', position: 'relative', overflow: 'hidden' }}>
-      <div style={{ position: 'absolute', top: -30, right: -30, width: 80, height: 80, borderRadius: '50%', background: tone(color, 0.18), filter: 'blur(22px)', pointerEvents: 'none' }} />
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, fontWeight: 500, color: T.muted, lineHeight: 1.25, letterSpacing: '-0.005em' }}>
-        <span className="dz-kpi-dot" style={{ width: 6, height: 6, borderRadius: 2, background: color, boxShadow: `0 0 8px ${color}`, flexShrink: 0 }} />
+        <span className="dz-kpi-dot" style={{ width: 6, height: 6, borderRadius: 2, background: color, flexShrink: 0 }} />
         <span className="dz-kpi-lb" lang="fr" style={{ minWidth: 0, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', hyphens: 'auto', WebkitHyphens: 'auto' }}>{label}</span>
       </div>
       <div className="dz-num" style={{ display: 'flex', alignItems: 'center', gap: 6, fontFamily: T.display, fontSize: 25, fontWeight: 600, letterSpacing: '-0.045em', color: T.text, lineHeight: 1.1, marginTop: 10, whiteSpace: 'nowrap' }}>{icon && (() => { const ic = splitEmoji(icon); return ic.icon ? <span style={{ color, display: 'flex' }}><Icon name={ic.icon} size={18} stroke={2} /></span> : <span style={{ fontSize: 16 }}>{icon}</span>; })()}<CountUp value={value} /></div>
@@ -207,7 +206,8 @@ export function Badge({ children, color = T.accent, solid = false }: { children:
 type BtnVariant = 'primary' | 'soft' | 'ghost' | 'danger';
 export function btnStyle(variant: BtnVariant = 'soft', color: string = T.accent): CSSProperties {
   const base: CSSProperties = { minHeight: 46, padding: '0 18px', borderRadius: 14, fontFamily: T.font, fontSize: 14.5, fontWeight: 600, letterSpacing: '-0.01em', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7, border: 'none', boxSizing: 'border-box', whiteSpace: 'nowrap' };
-  if (variant === 'primary') return { ...base, background: color === T.accent ? T.ink : color, color: color === T.accent ? T.onInk : '#ffffff', boxShadow: '0 1px 0 rgba(255,255,255,0.25) inset, 0 10px 24px -12px rgba(var(--dz-shadow-rgb),0.6)' };
+  if (variant === 'primary') return { ...base, background: T.ink, color: T.onInk,   // 07/12 pro : un seul bouton principal (blanc), plus de boutons orange/rose/vert pleins
+    boxShadow: '0 1px 0 rgba(255,255,255,0.25) inset, 0 10px 24px -12px rgba(var(--dz-shadow-rgb),0.6)' };
   if (variant === 'danger') return { ...base, background: tone(T.bad, 0.12), color: T.bad, border: `1px solid ${tone(T.bad, 0.2)}` };
   if (variant === 'ghost') return { ...base, background: 'var(--dz-card)', color: T.text, border: '1px solid var(--dz-line-strong)' };
   return { ...base, background: tone(color, 0.12), color, border: `1px solid ${tone(color, 0.16)}` };

@@ -1,9 +1,9 @@
 import { useState, useEffect, useRef, type CSSProperties } from 'react';
 import { apiFetch, business, getOrCreateSessionId, type Car, type FleetIntel, type SiteProperty, type SaleVehicle, type InspectionResult, type DamageBox } from '../../services/api.ts';
 import { SkeletonCards } from '../ui/Premium.tsx';
-import { T, tone, PageHeader, Segmented, Chips, Kpi, Badge, Btn, ActionBtn, Toggle, Sheet, Field, inputStyle, Empty, Toast, SectionTitle } from '../ui/Kit.tsx';
+import { T, tone, PageHeader, Segmented, Chips, Kpi, Badge, Btn, ActionBtn, Toggle, Sheet, Field, inputStyle, Empty, Toast, SectionTitle, HeadBtn } from '../ui/Kit.tsx';
 import PhotoGallery, { type GalleryKind } from '../ui/PhotoGallery.tsx';
-import { Ico } from '../ui/Icon.tsx';
+import { Ico, Icon } from '../ui/Icon.tsx';
 import { VideoInspection } from './JarvisScreen.tsx';   // 29/11 : sorti de JARVIS
 
 type ParcTab = 'cars' | 'immo' | 'vente';
@@ -102,14 +102,14 @@ export default function FleetScreen({ actor = 'kouider' }: { actor?: string }) {
       <Toast text={msg} />
 
       {/* En-tête : titre + actualiser + onglets */}
-      <div style={{ flexShrink: 0, borderBottom: `1px solid ${T.line}`, background: `linear-gradient(180deg, ${T.surface}, ${T.bg})` }}>
+      <div style={{ flexShrink: 0 }}>
         <PageHeader
-          compact
-          title={tab === 'cars' ? 'Mes véhicules' : tab === 'immo' ? 'Immobilier' : 'Vente auto'}
+          eyebrow={tab === 'cars' ? 'Parc' : tab === 'immo' ? 'Immobilier' : 'Vente'}
+          title={tab === 'cars' ? 'Véhicules' : tab === 'immo' ? 'Immobilier' : 'Vente auto'}
           subtitle={tab === 'cars' ? (isHouari ? 'Prix en dinars (DA)' : 'Prix proprio, prix client et marge par jour') : tab === 'immo' ? 'Biens publiés sur le site' : 'Voitures à vendre sur le site'}
           right={tab === 'cars' ? (<div style={{ display: 'flex', gap: 8 }}>
-            {!isHouari && <button onClick={() => setFormCar('new')} aria-label="Ajouter une voiture" title="Ajouter une voiture" style={{ height: 40, padding: '0 14px', borderRadius: 12, border: 'none', background: T.accent, color: '#fff', fontSize: 14, fontWeight: 800, cursor: 'pointer', flexShrink: 0 }}>＋ Ajouter</button>}
-            <button onClick={() => void load()} aria-label="Actualiser" title="Actualiser le parc" style={{ width: 40, height: 40, borderRadius: 12, border: `1px solid ${T.line}`, background: T.surface2, color: T.accent, fontSize: 18, cursor: 'pointer', flexShrink: 0, animation: loading ? 'dzSpin 1s linear infinite' : 'none' }}>↻</button>
+            {!isHouari && <HeadBtn icon="➕" label="Ajouter" onClick={() => setFormCar('new')} />}
+            <HeadBtn icon="🔄" label="Actualiser le parc" onClick={() => void load()} busy={loading} />
           </div>) : undefined}
         />
         <style>{'@keyframes dzSpin{to{transform:rotate(360deg)}}'}</style>
@@ -119,8 +119,8 @@ export default function FleetScreen({ actor = 'kouider' }: { actor?: string }) {
       {tab === 'cars' && (
       <div style={{ flex: 1, overflowY: 'auto', padding: '14px 16px 130px' }}>
         {actor === 'kouider' && (
-          <button onClick={() => setVideoInsp(true)} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, padding: '12px 14px', borderRadius: 16, border: `1px solid ${tone(T.warn, 0.35)}`, background: tone(T.warn, 0.08), color: T.text, fontFamily: T.font, fontSize: 14.5, fontWeight: 600, cursor: 'pointer', textAlign: 'left' }}>
-            <span style={{ fontSize: 22 }}>🎥</span><span>État des lieux en vidéo<br /><span style={{ fontSize: 12.5, color: T.muted, fontWeight: 500 }}>Filme le tour de la voiture au départ ou au retour : Dzaryx repère les dégâts</span></span>
+          <button onClick={() => setVideoInsp(true)} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, padding: '12px 14px', borderRadius: 16, border: '1px solid var(--dz-card-line)', background: 'var(--dz-card)', color: T.text, fontFamily: T.font, fontSize: 14.5, fontWeight: 600, cursor: 'pointer', textAlign: 'left' }}>
+            <span style={{ width: 38, height: 38, borderRadius: 12, background: 'rgba(var(--dz-ink-rgb),0.06)', display: 'grid', placeItems: 'center', flexShrink: 0 }}><Icon name="film" size={19} /></span><span>État des lieux en vidéo<br /><span style={{ fontSize: 12.5, color: T.muted, fontWeight: 500 }}>Filme le tour de la voiture au départ ou au retour : Dzaryx repère les dégâts</span></span>
           </button>
         )}
         {videoInsp && <Sheet title="État des lieux en vidéo" onClose={() => setVideoInsp(false)}><VideoInspection /></Sheet>}

@@ -310,7 +310,6 @@ export default function ClientsScreen() {
     { id: 'new', label: 'Nouveaux', count: clients.filter(c => inSeg(c, 'new')).length },
     { id: 'dormant', label: 'À relancer', count: clients.filter(c => inSeg(c, 'dormant')).length },
   ];
-  const BAR = ['#3d6bff', '#8b5cf6', '#22d3ee', '#12b76a', '#f59e0b'];
 
   return (
     <div className="dz-scroll" style={{ height: '100%', overflowY: 'auto', background: C.bg, color: C.text, fontFamily: T.font, position: 'relative' }}>
@@ -321,8 +320,7 @@ export default function ClientsScreen() {
 
       {/* Héros : CA cumulé + 3 chiffres + top 5 en barres */}
       <div style={{ padding: '0 16px 14px' }}>
-        <div style={{ ...glass(T.accent2), borderRadius: 24, padding: 18, position: 'relative', overflow: 'hidden' }}>
-          <div style={{ position: 'absolute', right: -40, top: -50, width: 180, height: 180, borderRadius: '50%', background: T.grad, opacity: 0.18, filter: 'blur(30px)' }} />
+        <div style={{ ...glass(), borderRadius: 24, padding: 18, position: 'relative', overflow: 'hidden' }}>
           <div style={{ fontFamily: T.mono, fontSize: 11, letterSpacing: '0.14em', textTransform: 'uppercase', color: T.muted }}>CA cumulé clients</div>
           <div className="dz-num" style={{ fontFamily: T.display, fontSize: 40, fontWeight: 700, letterSpacing: '-0.045em', lineHeight: 1.05, marginTop: 6 }}><CountUp value={fmt(totalSpent)} /></div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginTop: 14 }}>
@@ -331,7 +329,7 @@ export default function ClientsScreen() {
               { v: String(fideles), l: 'Reviennent', c: T.ok },
               { v: totalBk ? fmt(totalSpent / totalBk) : '—', l: 'Panier moyen', c: T.warn },
             ].map(k => (
-              <div key={k.l} style={{ background: tone(k.c, 0.1), border: `1px solid ${tone(k.c, 0.2)}`, borderRadius: 14, padding: '9px 10px' }}>
+              <div key={k.l} style={{ background: 'rgba(var(--dz-ink-rgb),0.04)', border: '1px solid var(--dz-card-line)', borderRadius: 14, padding: '9px 10px' }}>
                 <div className="dz-num" style={{ fontSize: 18, fontWeight: 700, letterSpacing: '-0.03em' }}>{k.v}</div>
                 <div style={{ fontSize: 11.5, color: T.muted, marginTop: 1 }}>{k.l}</div>
               </div>
@@ -344,7 +342,7 @@ export default function ClientsScreen() {
                 <button key={c.name} onClick={() => { setSearch(c.name); setSeg('all'); }} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', background: 'none', border: 'none', padding: '5px 0', cursor: 'pointer', color: T.text, fontFamily: T.font, textAlign: 'left' }}>
                   <span style={{ width: 92, fontSize: 12.5, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', flexShrink: 0 }}>{c.name}</span>
                   <span style={{ flex: 1, height: 10, borderRadius: 6, background: 'var(--dz-line)', overflow: 'hidden' }}>
-                    <span style={{ display: 'block', height: '100%', width: `${Math.max(6, (c.totalSpent / topMax) * 100)}%`, borderRadius: 6, background: `linear-gradient(90deg, ${BAR[i]}, ${tone(BAR[i], 0.55)})`, transition: 'width .8s cubic-bezier(.16,.84,.3,1)' }} />
+                    <span style={{ display: 'block', height: '100%', width: `${Math.max(6, (c.totalSpent / topMax) * 100)}%`, borderRadius: 6, background: i === 0 ? T.accent : tone(T.accent, 0.55 - i * 0.07), transition: 'width .8s cubic-bezier(.16,.84,.3,1)' }} />
                   </span>
                   <span className="dz-num" style={{ width: 62, textAlign: 'right', fontSize: 12.5, fontWeight: 700, flexShrink: 0 }}>{fmt(c.totalSpent)}</span>
                 </button>

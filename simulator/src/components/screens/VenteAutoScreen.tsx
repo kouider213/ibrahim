@@ -182,7 +182,7 @@ export default function VenteAutoScreen({ actor = 'kouider' }: { actor?: string 
       <button onClick={() => setDirect({ label: '', client: '', cost: '', solo: false })} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, padding: '12px 14px', borderRadius: 16, border: `1px solid ${tone(T.violet, 0.35)}`, background: tone(T.violet, 0.08), color: T.text, fontFamily: T.font, fontSize: 14.5, fontWeight: 600, cursor: 'pointer', textAlign: 'left' }}>
         <span style={{ fontSize: 22 }}>🤝</span><span>Noter une affaire d'achat-revente<br /><span style={{ fontSize: 12.5, color: T.muted, fontWeight: 500 }}>Un client cherche une voiture à 10 000 €, tu la trouves à 8 000 € → 2 000 € de bénéfice</span></span>
       </button>
-      <input value={q} onChange={e => setQ(e.target.value)} placeholder="🔍 Chercher (marque, modèle, année…)" style={{ ...inputStyle, marginBottom: 12 }} />
+      <input value={q} onChange={e => setQ(e.target.value)} placeholder="Chercher (marque, modèle, année…)" style={{ ...inputStyle, marginBottom: 12 }} />
       <div style={{ marginBottom: 14 }}>
         <Chips value={filter} onChange={setFilter} items={[{ id: 'all', label: 'Toutes', count: counts.all }, { id: 'disponible', label: 'À vendre', count: counts.disponible }, { id: 'reserve', label: 'Réservées', count: counts.reserve }, { id: 'vendu', label: 'Vendues', count: counts.vendu }]} />
       </div>
