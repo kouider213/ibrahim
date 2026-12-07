@@ -1194,3 +1194,30 @@ export async function whatsappWebTool(input: Record<string, unknown>, sessionId?
     return `❌ WhatsApp : ${err instanceof Error ? err.message : String(err)}`;
   }
 }
+
+/**
+ * 07/12 Kouider : « Dzaryx m'avait pas montré le message, je l'ai pas vu, la date est passée, j'ai perdu un client ».
+ * Filet de sécurité toutes les 15 min : dans les discussions récentes, une dont le DERNIER message vient du client
+ * et n'a jamais été traité (≠ wa:lastin) → traitée comme un nouveau message (proposition / prévenu sur Telegram).
+ */
+export async function jobWaMissedCheck(): Promise<string> {
+  if (!isCloudPcOnline()) return 'PC cloud hors ligne';
+  const r = await cloudEmit<R & { recent?: WaChat[] }>('cloud:wa', { action: 'unread' }, 60_000).catch(() => null);
+  const recent = r?.ok ? (r['recent'] as WaChat[] | undefined) ?? [] : [];
+  const norm = (t: string) => t.replace(/\s+/g, ' ').trim().toLowerCase().slice(0, 30);
+  const done: string[] = [];
+  for (const c of recent) {
+    if (done.length >= 3) break;
+    if (c.out || !c.preview || !/^\d{1,2}:\d{2}$/.test(c.time ?? '')) continue;            // de nous, ou pas d'aujourd'hui
+    if (/supprim|deleted|écrit|typing/i.test(c.preview)) continue;
+    const name = c.name, k = name.toLowerCase();
+    const last = await kvGet(`wa:lastin:${k}`).catch(() => null);
+    if (last && norm(last).startsWith(norm(c.preview).slice(0, 20))) continue;              // déjà traité
+    if ((await kvGet(`wa:checked:${k}`).catch(() => null)) === c.preview) continue;          // déjà vérifié (photo, vocal…)
+    await kvSet(`wa:checked:${k}`, c.preview, 2 * 86_400).catch(() => {});
+    console.log(`[wa-missed] ${name} : dernier message du client jamais traité → traité maintenant`);
+    await onWaNew({ ...c, unread: 0 }).catch(e => console.warn('[wa-missed]', e instanceof Error ? e.message : e));
+    done.push(name);
+  }
+  return done.length ? `rattrapé : ${done.join(', ')}` : 'rien de raté';
+}

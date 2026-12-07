@@ -1,3 +1,6 @@
+## 2026-12-07 (4) — WhatsApp : filet « message jamais montré »
+- Job wa-missed-check (:07/:22/:37/:52) : discussion du jour dont le dernier message vient du client et n'a jamais été traité (≠ wa:lastin) → onWaNew (proposition + Telegram). 3 max par passage, wa:checked évite les répétitions. Kouider a perdu un client dont le message n'a jamais été montré.
+
 ## 2026-12-07 (3) — WhatsApp : petites améliorations
 - « [pièce jointe] » envoyée par un client (album / image non reconnue) → les photos partent sur le Telegram de Kouider (action photos) ; avant, jamais montrées.
 - Âge : chiffres arabes (« ٢٤ سنة ») et date de naissance (« né le 03/05/2002 ») comptent aussi pour le refus < 35 ans.
