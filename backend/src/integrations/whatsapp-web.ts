@@ -74,7 +74,8 @@ interface WaMsg { me: boolean; meta?: string; text: string; reply_to?: string; l
 const isAuto = (m: WaMsg) => m.me && AUTO_GREETING.test(m.text);
 /** Âge déclaré par le client (« j'ai 24 ans », « âge : 41 ») — pas les années de permis. Kouider 07/11 : 24 ans → refus. */
 export function clientAge(text: string): number | null {
-  const t = text.toLowerCase();
+  // 07/12 : chiffres arabes (« عمري ٢٤ سنة ») ramenés en 0-9
+  const t = text.toLowerCase().replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x6f0));
   const res = [/(?:j'?\s*ai|j’ai|[âa]ge\s*:?|عمري|3mri|omri)\s*(\d{2})(?!\d)/gi, /\b(\d{2})\s*(?:ans|سنة)/gi];
   for (const re of res) for (const m of t.matchAll(re)) {
     const after = t.slice(m.index! + m[0].length, m.index! + m[0].length + 25);
@@ -240,6 +241,10 @@ export async function onWaNew(c: WaChat): Promise<void> {
   // Le client envoie une photo / un document → analysé tout seul : passeport, carte d'identité, permis → dossier client
   // (nom, n°, dates, âge), résa renommée et contact WhatsApp enregistré à son nom (Kouider 28/10)
   if (fromClient.some(m => /^\[(photo|document)\]/.test(m.text))) autoScanClientPapers(name);
+  // 07/12 : « [pièce jointe] » (album, image pas encore reconnue) — le propriétaire en a envoyé 2, Kouider ne les a jamais vues
+  // → envoyées sur son Telegram (photos + description), après la proposition de réponse
+  const unknownAtt = fromClient.filter(m => /^\[pièce jointe\]$/.test(m.text.trim())).length;
+  if (unknownAtt) setTimeout(() => { void whatsappWebTool({ action: 'photos', chat: name, count: Math.min(unknownAtt, 6) }, `wa_att_${Date.now()}`).catch(() => {}); }, 25_000);
   // 24/11 : demande de client sur WhatsApp → aussi dans la page DEMANDES de l'app (comme celles du site)
   {
     const newText = fromClient.map(m => m.text).join('\n');
@@ -299,7 +304,7 @@ export async function onWaNew(c: WaChat): Promise<void> {
   // Kouider 07/11 : NOUVEAU client (numéro pas enregistré, jamais de réponse de FIK) → Dzaryx envoie SEUL le 1er message :
   // âge < 35 → refus poli ; sinon demande des dates et/ou de l'âge manquants. Aussi après un appel WhatsApp manqué.
   const clientText = msgs.filter(m => !m.me).map(m => m.text).join('\n') || preview;
-  const age = clientAge(clientText);
+  const age = clientAge(clientText) ?? birthDateAge(clientText);   // 07/12 : « né le 03/05/2002 » compte aussi
   const missedCall = MISSED_CALL_RE.test(c.preview ?? '') || MISSED_CALL_RE.test(preview);
   const unknownNumber = /^\+?[\d\s().-]{8,}$/.test(name);
   const neverAnswered = !msgs.some(m => m.me && !isAuto(m));
@@ -406,7 +411,9 @@ export async function onWaNew(c: WaChat): Promise<void> {
   // 26/11 Kouider : jamais « nos véhicules / c'est dispo » — lui-même doit demander à chaque fois (presque complet dès le 15/12)
   if (reply && ND.claimsAvailability(reply) && !(await ND.hasConfirmation(name).catch(() => false))) { console.log('[wa-web] dispo promise retirée:', reply.slice(0, 120)); reply = ND.checkingText(CL.detectClientLang(preview || clientText), clientText); }
   // Âge < 35 déclaré dans la discussion : JAMAIS de liste de voitures, refus poli (07/11 : « Parfait, t'as l'âge » à un 24 ans)
-  if (age !== null && age < 35 && (kind === 'location' || isBookingRequest(clientText) || reply)) { reply = declineText(CL.detectClientLang(clientText) === 'darija_latin' ? 'dz' : isArabic(clientText)); kind = 'location'; await markAgeRefused(name, age); }
+  // 07/12 : déjà refusé et il dit juste « ok / merci » → on ne lui renvoie pas le refus une 2e fois
+  if (age !== null && age < 35 && refused && !isBookingRequest(preview)) reply = '';
+  else if (age !== null && age < 35 && (kind === 'location' || isBookingRequest(clientText) || reply)) { reply = declineText(CL.detectClientLang(clientText) === 'darija_latin' ? 'dz' : isArabic(clientText)); kind = 'location'; await markAgeRefused(name, age); }
   // Règle de Kouider (01/11) : 1re réponse à une demande de location = demander dates + âge (si le cerveau l'a oublié)
   const firstReply = !msgs.some(m => m.me && !isAuto(m));
   if (reply && firstReply && !(age !== null && age < 35) && (kind === 'location' || isBookingRequest(preview)) && !/[âa]ge|عمر/i.test(reply)) {

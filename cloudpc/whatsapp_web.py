@@ -1033,7 +1033,7 @@ async def watch(emit) -> None:
                     # pas de nous = nouveau message, même sans badge (le backend ignore si le texte est déjà traité).
                     quiet_new = (not c['unread'] and not c.get('out') and prev is not None and c['preview']
                                  and prev.split('|', 1)[-1] != c['preview']
-                                 and not re.search(r"écrit|ecrit|typing|enregistre|recording", c['preview'], re.I))
+                                 and not re.search(r"écrit|ecrit|typing|enregistre|recording|supprim|deleted", c['preview'], re.I))
                     if not first and ((c['unread'] and prev != sig) or quiet_new):
                         await emit('cloud:wa_new', c)
                     seen[key] = sig

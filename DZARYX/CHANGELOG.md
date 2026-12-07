@@ -1,3 +1,9 @@
+## 2026-12-07 (3) — WhatsApp : petites améliorations
+- « [pièce jointe] » envoyée par un client (album / image non reconnue) → les photos partent sur le Telegram de Kouider (action photos) ; avant, jamais montrées.
+- Âge : chiffres arabes (« ٢٤ سنة ») et date de naissance (« né le 03/05/2002 ») comptent aussi pour le refus < 35 ans.
+- Client déjà refusé qui répond juste « ok / merci » → plus de 2e refus proposé.
+- PC cloud : un message supprimé par le client ne déclenche plus de faux « nouveau message ».
+
 ## 2026-12-07 (2) — WhatsApp : jamais de réponse seule à un client connu + refus des moins de 35 ans
 - Règle Kouider : client avec qui on a déjà parlé (réponse de Kouider visible, mémoire client, contact enregistré, déjà client) → JAMAIS de réponse seule (gardien de nuit, attente 1 h, autonomie) : proposition + rappel Telegram seulement. knownClientReason() + priorHumanContact() ; messages envoyés seuls par Dzaryx retenus (wa:botsent:*).
 - Cause : le job « client attend 1 h » répondait aussi aux clients connus (un propriétaire en pleine discussion, 07/12 12h50).
