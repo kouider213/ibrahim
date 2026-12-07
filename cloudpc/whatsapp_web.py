@@ -10,6 +10,7 @@ conversations existantes, tapées dans la vraie page comme un humain (limite le 
 """
 import asyncio
 import json
+import re
 import logging
 import os
 import time
@@ -1026,9 +1027,16 @@ async def watch(emit) -> None:
                 for c in chats or []:
                     key = c['name']
                     sig = f"{c['unread']}|{c['preview']}"
-                    if c['unread'] and seen.get(key) != sig and not first:
+                    prev = seen.get(key)
+                    # 07/12 : la discussion restée OUVERTE ici (après une lecture / un envoi) passe « lue » toute seule →
+                    # pas de badge. « Du 7 au 15 » / « j'ai 24 » du client n'ont jamais été vus. Nouvel aperçu qui ne vient
+                    # pas de nous = nouveau message, même sans badge (le backend ignore si le texte est déjà traité).
+                    quiet_new = (not c['unread'] and not c.get('out') and prev is not None and c['preview']
+                                 and prev.split('|', 1)[-1] != c['preview']
+                                 and not re.search(r"écrit|ecrit|typing|enregistre|recording", c['preview'], re.I))
+                    if not first and ((c['unread'] and prev != sig) or quiet_new):
                         await emit('cloud:wa_new', c)
-                    seen[key] = sig if c['unread'] else ''
+                    seen[key] = sig
                 if chats is not None:
                     first = False
         except Exception as e:  # onglet rechargé, Chrome relancé… on réessaie au tour suivant

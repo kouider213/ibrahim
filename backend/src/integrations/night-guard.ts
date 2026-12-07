@@ -174,6 +174,7 @@ export async function nightReply(chat: string, said: string, convo: string): Pro
   const r = await cloudEmit<{ ok: boolean; error?: string }>('cloud:wa', { action: 'send', chat, text: reply }, 80_000)
     .catch(err => ({ ok: false, error: err instanceof Error ? err.message : String(err) }));
   if (!r.ok) { console.warn('[night-guard] envoi:', r.error); return null; }
+  void import('./whatsapp-web.js').then(m => m.noteBotSent(chat, reply)).catch(() => {});
   all.push({ at: new Date().toISOString(), chat, asked, answered: reply, needs });
   await kvSet(LOG_KEY, JSON.stringify(all.slice(-80)), 4 * 86_400);
   return `🌙 Gardien de nuit — ${chat} : « ${said.slice(0, 300)} »\n✅ Répondu seul (infos/prix seulement, aucune dispo, rien de réservé) :\n${reply}${needs ? `\n📌 À toi au réveil : ${needs}` : ''}`;
@@ -255,6 +256,13 @@ export async function jobClientWaitingReply(): Promise<string> {
     const msgs = r.ok ? r.messages ?? [] : [];
     if (!msgs.length) continue;
     if (msgs[msgs.length - 1]!.me) continue;                                        // quelqu'un lui a répondu entre-temps
+    // 07/12 Kouider : client avec qui on a déjà parlé → JAMAIS de réponse seule, juste un rappel (12h50 : propriétaire répondu seul)
+    const known = await import('./whatsapp-web.js').then(m => m.knownClientReason(w.chat, msgs)).catch(() => 'inconnu (erreur)');
+    if (known) {
+      console.log(`[client-wait] ${w.chat} : client connu (${known}) → rappel seulement`);
+      await queueTelegramMessage(`⏱️ WhatsApp — ${w.chat} attend ta réponse depuis 1 h :\n« ${w.said.slice(-300)} »\nJe ne lui réponds pas seul (vous avez déjà parlé). Dis « lis WhatsApp ${w.chat} » pour la réponse proposée.`).catch(() => {});
+      continue;
+    }
     const convo = msgs.map(m => `${m.me ? 'FIK' : 'Client'} : ${m.text}`).join('\n').slice(-2500);
     const { reply, asked, needs } = await draftNightReply(w.chat, w.said, convo, !/assistant IA/i.test(convo));
     if (!reply) continue;
@@ -262,6 +270,7 @@ export async function jobClientWaitingReply(): Promise<string> {
       .catch(err => ({ ok: false, error: err instanceof Error ? err.message : String(err) }));
     if (!sent.ok) { console.warn('[client-wait] envoi:', sent.error); continue; }
     await kvSet(`wa:hold:${k}`, '1', 6 * 3600);
+    void import('./whatsapp-web.js').then(m => m.noteBotSent(w.chat, reply)).catch(() => {});
     const l = await log();
     l.push({ at: new Date().toISOString(), chat: w.chat, asked, answered: reply, needs });
     await kvSet(LOG_KEY, JSON.stringify(l.slice(-80)), 4 * 86_400);
