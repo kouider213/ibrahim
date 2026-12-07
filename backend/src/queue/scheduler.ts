@@ -642,6 +642,11 @@ const JOBS = [
     tz:    'Europe/Brussels',
   },
   {
+    name:  'wa-missed-check',
+    cron:  '7,22,37,52 * * * *',    // 07/12 : message client jamais montré à Kouider (client perdu) → rattrapé
+    tz:    'Europe/Brussels',
+  },
+  {
     name:  'client-waiting-reply',
     cron:  '*/10 * * * *',          // 11/11 : client sans réponse depuis 1 h (bouclier / nuit) → l'assistant IA répond (conditions, dates + âge)
     tz:    'Europe/Brussels',
@@ -1030,6 +1035,7 @@ const handlers: Record<string, (job: Job) => Promise<void>> = {
   'tt-daily-plan':           async () => { await (await import('../marketing/tiktok-growth.js')).jobDailyPlan(); },
   'tt-weekly-meeting':       async () => { await (await import('../marketing/tiktok-growth.js')).jobWeeklyMeeting(); },
   'pub-tiktok-slots':        async () => { await (await import('../marketing/tiktok-pub.js')).jobPubSlots(); },
+  'wa-missed-check':         async () => { console.log('[wa-missed]', await (await import('../integrations/whatsapp-web.js')).jobWaMissedCheck()); },
   'client-waiting-reply':    async () => { await (await import('../integrations/night-guard.js')).jobClientWaitingReply(); },
   'nego-watch':              async () => { await (await import('../integrations/negotiator.js')).jobNegoWatch(); },
   'predictions':             async () => { await (await import('../integrations/predictions.js')).jobPredictions(); },
