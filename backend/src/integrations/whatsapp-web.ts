@@ -419,23 +419,8 @@ export async function onWaNew(c: WaChat): Promise<void> {
   if (reply && firstReply && !(age !== null && age < 35) && (kind === 'location' || isBookingRequest(preview)) && !/[âa]ge|عمر/i.test(reply)) {
     reply += '\n' + CL.askDatesAge(CL.detectClientLang(preview || clientText));
   }
-  // 05/12 Kouider : propriétaire en décembre = PROSPECTION DIFFÉRÉE (pas d'appel / visite, paragraphe « terminer décembre » validé)
-  // 08/12 : seulement un PROPRIÉTAIRE de logement (avant : tout « partenariat » → un vendeur de voitures Nissan/Wuling recevait « vos biens »),
-  // et le paragraphe UNE SEULE FOIS par contact (déjà dans la discussion visible ou déjà noté envoyé → retiré du brouillon)
-  if (reply && (OWNER_RE.test(clientText) || await import('./gestion-biens.js').then(m => m.isProspect(name)).catch(() => false))) {
-    const G = await import('./gestion-biens.js').catch(() => null);
-    const seen = msgs.some(m => m.me && !!G?.hasReportParagraph(m.text));
-    if (seen) void G?.markReportSent(name);
-    const rp = G ? await G.applyReport(reply, new Date(), { chat: name, alreadySent: seen }).catch(() => null) : null;
-    if (rp?.changed) { if (rp.removed.length) console.log('[wa-web] report décembre, retiré:', rp.removed.join(' | ').slice(0, 200)); reply = rp.text; }
-  } else if (reply) {
-    // pas un propriétaire (fournisseur, client voiture…) : le cerveau ne doit pas y coller « vos biens / terminer décembre »
-    const G = await import('./gestion-biens.js').catch(() => null);
-    if (G && G.hasReportParagraph(reply)) {
-      const kept = reply.split(/\n{2,}/).filter(p => !G.hasReportParagraph(p)).join('\n\n').trim();
-      if (kept) { console.log('[wa-web] paragraphe décembre retiré (pas un propriétaire)'); reply = kept; }
-    }
-  }
+  // 08/12 Kouider : plus AUCUN paragraphe « terminer décembre » (il ne le voulait qu'une fois) → retiré si un cerveau le réécrit
+  if (reply) { const G = await import('./gestion-biens.js').catch(() => null); if (G) reply = G.stripReport(reply); }
   if (kind === 'location' && fromClient.length) void recordWaDemande(name, fromClient.map(m => m.text).join('\n')).catch(() => {});
   if (reply) {
     const all = await drafts();
@@ -656,7 +641,7 @@ export async function handleWaYesNo(message: string): Promise<{ reply?: string; 
     if (p.voice) await setWantsVoice(p.chat, true);
     return { chat: p.chat, note: p.voice
       ? `[Contexte : tu viens de lui proposer cette réponse WhatsApp pour ${p.chat}, qui partira en MESSAGE VOCAL avec sa voix (le client a parlé en vocal) : « ${p.draft} ». S'il demande un changement, réécris-la puis outil whatsapp_web send_voice avec le nouveau texte (relecture). Ne dis jamais « je l'envoie en texte ».]`
-      : `[Contexte : tu viens de lui proposer cette réponse WhatsApp pour ${p.chat} : « ${p.draft} ». S'il demande un changement, réécris-la puis outil whatsapp_web send (relecture, puis confirmed:true après son oui).${await reportHint(p.chat, p.draft)}]` };
+      : `[Contexte : tu viens de lui proposer cette réponse WhatsApp pour ${p.chat} : « ${p.draft} ». S'il demande un changement, réécris-la puis outil whatsapp_web send (relecture, puis confirmed:true après son oui).]` };
   }
   if (asText) await setWantsVoice(p.chat, false);
   // 21/11 relances clients : après chaque oui / non, la relance suivante de la file du matin
@@ -671,15 +656,6 @@ export async function handleWaYesNo(message: string): Promise<{ reply?: string; 
   const d = await drafts(); delete d[p.chat.toLowerCase()]; await kvSet(DRAFTS_KEY, JSON.stringify(d), 3 * 86_400);
   void import('./night-guard.js').then(m => m.clearClientWaiting(p.chat)).catch(() => {});
   return { reply: `✅ Envoyé sur WhatsApp à ${r['chat'] || p.chat}.${await next()}` };
-}
-
-/** 05/12 : propriétaire suivi + décembre → rappel de la règle « prospection différée » pour la réécriture du cerveau. */
-async function reportHint(chat: string, draft = ''): Promise<string> {
-  const G = await import('./gestion-biens.js').catch(() => null);
-  if (!G || !(await G.isProspect(chat).catch(() => false))) return '';
-  const st = await G.reportStatus().catch(() => null);
-  if (st && await G.reportAlreadySent(chat).catch(() => false)) return ' PROPRIÉTAIRE en décembre : aucun appel / visite / RDV proposé. Le paragraphe « terminer décembre » lui a DÉJÀ été envoyé : ne le remets PAS (règle de Kouider 08/12 : une seule fois).';
-  return st ? ` PROPRIÉTAIRE + PROSPECTION DIFFÉRÉE (décembre) : aucun appel / visite / RDV proposé, et garde à la fin le paragraphe validé « ${G.reportParagraph(G.langOf(draft), st.until)} ».` : '';
 }
 
 /** 13/11 : le cerveau (surtout le gratuit) réécrit le brouillon dans sa réponse SANS appeler send → le « oui » suivant ne trouvait
@@ -1006,15 +982,6 @@ export async function whatsappWebTool(input: Record<string, unknown>, sessionId?
       const sig = `${chatKey}|${text.replace(/[«»"“”*_`>]/g, '').replace(/\s+/g, ' ').trim()}`;
       const shown = await kvGet(PREVIEW_KEY).catch(() => null);
       if (input['confirmed'] !== true || shown !== sig) {
-        // 05/12 Kouider : propriétaire en décembre → la version « report décembre » est proposée DIRECT (appel / visite retirés)
-        if (input['keep_call'] !== true && await import('./gestion-biens.js').then(m => m.isProspect(chat)).catch(() => false)) {
-          const rp = await import('./gestion-biens.js').then(m => m.applyReport(text, new Date(), { chat })).catch(() => null);
-          if (rp?.changed) {
-            const why = rp.removed.length ? `j'ai retiré « ${rp.removed.join(' ').slice(0, 160)} » et mis` : 'j\'ai ajouté';
-            return `🔒 PROSPECTION DIFFÉRÉE (règle de Kouider, décembre) : ${why} le paragraphe validé « terminer décembre » — c'est CETTE version à lui montrer. (S'il veut vraiment proposer l'appel : même outil avec keep_call:true.)\n`
-              + await whatsappWebTool({ ...input, text: rp.text, keep_call: true }, sessionId);
-          }
-        }
         const refused = input['confirmed'] === true;
         await kvSet(PREVIEW_KEY, sig, 20 * 60);
         // Le texte relu devient LE brouillon en attente : « montre-moi le message » / « oui » portent sur la dernière version
