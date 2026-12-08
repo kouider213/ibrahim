@@ -516,6 +516,7 @@ async function _dispatch(
         const g = await m.goalStatus(); return [...g.lines, ...(g.ifBehind.length ? ['Pour aller plus vite :', ...g.ifBehind] : [])].join('\n') || 'Pas encore d\'objectif de poids dans FORME.';
       }
       case 'offre_gestion':             return await (await import('./gestion-biens.js')).gestionAction(input);
+      case 'mes_documents':              return await (await import('./sent-docs.js')).mesDocuments(input);
       case 'ma_societe':                 return await (await import('./company.js')).maSociete(input);
       case 'mes_biens':                  return await (await import('./mes-biens.js')).mesBiens(input);
       case 'mes_records':                return await (await import('./forme-records.js')).mesRecords(input);
@@ -6195,6 +6196,22 @@ async function updateLeadStatusTool(input: Record<string, unknown>): Promise<str
   const query = (input['lead_query'] as string | undefined)?.trim();
   const status = (input['status'] as string | undefined)?.trim();
   if (!query || !status) return '❌ lead_query et status requis.';
+  // 08/12 : « supprime la demande de Sirine » → demandes WhatsApp/TikTok effacées + jamais reprises
+  if (/^suppr|^effac|^delete/i.test(status)) {
+    const gone = await (await import('./wa-demandes.js')).forgetChat(query);
+    if (!gone.length) return `❌ Aucune demande WhatsApp ou TikTok trouvée pour « ${query} ».`;
+    return `✅ Supprimé pour de bon : ${gone.map(g => `${g.chat} (${g.ch === 'tiktok' ? 'TikTok' : 'WhatsApp'}, ${g.n} fiche${g.n > 1 ? 's' : ''})`).join(' ; ')}. Je n'en reparlerai plus, même si le message remonte.`;
+  }
+  if (['nouveau', 'en_cours', 'conclu', 'perdu'].includes(status)) {
+    const wd = await import('./wa-demandes.js');
+    for (const ch of ['tiktok', 'whatsapp'] as const) {
+      const hits = (await wd.listWaDemandes(ch)).filter(d => wd.chatMatches(d.chat, query) && !wd.WA_CLOSED.has(d.status));
+      if (hits.length) {
+        for (const d of hits) await wd.updateWaDemande(d.id, status === 'en_cours' ? 'contacté' : status, ch);
+        return `✅ Demande ${ch === 'tiktok' ? 'TikTok' : 'WhatsApp'} de ${hits[0]!.chat} → ${status}.`;
+      }
+    }
+  }
   const { data: leads, error } = await supabase.from('client_leads')
     .select('id, client_name, criteria').or(`client_name.ilike.%${query}%,criteria.ilike.%${query}%`).limit(5);
   if (error) return `❌ Erreur: ${error.message}`;

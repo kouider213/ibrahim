@@ -61,6 +61,7 @@ async function recordDemandeNow(ch: Channel, chat: string, text: string, status:
   extra: { via?: WaDemande['via']; video?: string; at?: string }): Promise<boolean> {
   const clean = text.split('\n').map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n').slice(0, 500);
   if (!chat || !clean) return false;
+  if (await isIgnoredChat(ch, chat)) return false;   // 08/12 : supprimé par Kouider → jamais repris
   const list = await all(ch);
   const now = extra.at || new Date().toISOString();
   const i = list.findIndex(d => d.chat.toLowerCase() === chat.toLowerCase() && !WA_CLOSED.has(d.status) && (d.via ?? 'dm') === (extra.via ?? 'dm'));
@@ -150,4 +151,51 @@ export function archiveStale(days = 30): Promise<number> {
     }
     return n;
   });
+}
+
+// ── 08/12 Kouider : « Dzaryx me parle à chaque fois d'un message TikTok de Sirine qui n'existe pas, supprime ce truc ».
+// Supprimer = toutes les fiches de cette discussion partent ET le nom va dans une liste « ignorés » (kv tt:ignore / wa:ignore) :
+// si TikTok ou WhatsApp la refait remonter, elle n'est plus jamais reprise (ni Telegram, ni relance, ni vocal du matin).
+const IGN: Record<Channel, string> = { whatsapp: 'wa:ignore', tiktok: 'tt:ignore' };
+/** Nom sans emoji/accents/espaces : « Sherine💍 » → « sherine ». */
+export const chatKey = (s: string) => s.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+function lev(a: string, b: string): number {
+  const d = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = d[0]!; d[0] = i;
+    for (let j = 1; j <= b.length; j++) { const t = d[j]!; d[j] = Math.min(d[j]! + 1, d[j - 1]! + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = t; }
+  }
+  return d[b.length]!;
+}
+/** « Sirine » trouve « Sherine💍 » (orthographe à l'oral ou au clavier). */
+export function chatMatches(chat: string, query: string): boolean {
+  const a = chatKey(chat), q = chatKey(query);
+  if (!a || q.length < 3) return false;
+  if (a.includes(q) || q.includes(a)) return true;
+  return lev(a, q) <= (q.length >= 6 ? 2 : 1);
+}
+export async function ignoredChats(ch: Channel): Promise<string[]> {
+  try { return JSON.parse((await kvGet(IGN[ch])) ?? '[]') as string[]; } catch { return []; }
+}
+export async function isIgnoredChat(ch: Channel, chat: string): Promise<boolean> {
+  const k = chatKey(chat);
+  return !!k && (await ignoredChats(ch)).includes(k);
+}
+/** Supprime les demandes de ce client (WhatsApp + TikTok) et ne les reprend plus. Renvoie les noms supprimés. */
+export async function forgetChat(query: string, only?: Channel): Promise<Array<{ ch: Channel; chat: string; n: number }>> {
+  const out: Array<{ ch: Channel; chat: string; n: number }> = [];
+  for (const ch of (only ? [only] : ['tiktok', 'whatsapp']) as Channel[]) {
+    await serial(async () => {
+      const list = await all(ch);
+      const hit = new Map<string, number>();
+      for (const d of list) if (chatMatches(d.chat, query) || (d.phone && query.replace(/\D/g, '').length >= 8 && d.phone.includes(query.replace(/\D/g, '')))) hit.set(d.chat, (hit.get(d.chat) ?? 0) + 1);
+      if (!hit.size) return;
+      await save(list.filter(d => !hit.has(d.chat)), ch);
+      const ign = await ignoredChats(ch);
+      for (const c of hit.keys()) { const k = chatKey(c); if (k && !ign.includes(k)) ign.push(k); }
+      await kvSet(IGN[ch], JSON.stringify(ign.slice(-200)));
+      for (const [chat, n] of hit) out.push({ ch, chat, n });
+    });
+  }
+  return out;
 }

@@ -5,7 +5,7 @@
 import * as CL from './client-lang.js';
 import * as ND from './no-dispo.js';
 import { kvGet, kvSet } from './app-store.js';
-import { recordDemande, looksLikeDemande, listWaDemandes, markDemande, WA_CLOSED } from './wa-demandes.js';
+import { recordDemande, looksLikeDemande, listWaDemandes, markDemande, WA_CLOSED, isIgnoredChat } from './wa-demandes.js';
 import { cloudEmit, isCloudPcOnline } from '../actions/handlers/cloudpc-relay.js';
 import { queueTelegramMessage } from '../notifications/tg-outbox.js';
 import { emitProactive } from '../notifications/mobile-push.js';
@@ -24,6 +24,7 @@ export function ttIsDemande(it: TtItem): boolean {
 
 export async function onTtNew(it: TtItem): Promise<void> {
   if (!it?.name || /^fik[_ ]?conciergerie$/i.test(it.name.trim())) return;
+  if (await isIgnoredChat('tiktok', it.name).catch(() => false)) return;   // 08/12 « Sirine » supprimée par Kouider
   // 06/12 Kouider : un commentaire qui n'est pas une demande (« Les meilleures ! très sérieux », 👍) → on le remercie quand même, comme sur l'app
   if (it.kind === 'comment' && !ttIsDemande(it)) {
     if (it.backfill || !it.text.trim() || !it.video) return;
