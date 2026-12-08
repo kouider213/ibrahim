@@ -21,30 +21,36 @@ export const STYLE_HINT: Record<StyleId, string> = {
 };
 const BY_KIND: Record<string, StyleId> = {
   restaurant: 'luxe', hotel: 'luxe', traiteur: 'luxe', patisserie: 'editorial', boulangerie: 'editorial', fleuriste: 'minimal', cafe: 'editorial', librairie: 'editorial', boutique: 'editorial', bar: 'urban',
-  garage: 'urban', vente_auto: 'urban', coiffure: 'minimal', beaute: 'minimal', sante: 'minimal', tabac: 'vibrant', autre: 'vibrant',
+  garage: 'urban', vente_auto: 'urban', location: 'urban', coiffure: 'minimal', beaute: 'minimal', sante: 'minimal', tabac: 'vibrant', autre: 'vibrant',
 };
 
+// Sites de loueurs : la signature FIK mène à la page Pack Loueur, jamais au site de location FIK (un concurrent pour eux)
+export const LOUEUR_PAGE = 'https://fik-pack-loueur.netlify.app';
 export const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 const hash = (s: string) => [...s].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
 
 export interface RenderOpts { demo: boolean; siteId?: string; formApi?: string }
 
 // Formulaire du site selon le métier : réservation de table, rendez-vous, ou simple message.
-export type FormMode = 'table' | 'rdv' | 'contact' | 'commande';
+export type FormMode = 'table' | 'rdv' | 'contact' | 'commande' | 'location';
 /** Restaurant / café : réservation de table OU commande à emporter (gâteau, plateau…) au choix du visiteur. */
 export const ORDER_KINDS = ['patisserie', 'boulangerie', 'traiteur', 'fleuriste', 'boutique'];
 const TAKEAWAY_KINDS = ['restaurant', 'cafe'];
 export function formKind(kind: string): { mode: FormMode; title: string; nav: string } {
+  if (kind === 'location') return { mode: 'location', title: 'Réserver une voiture', nav: 'Réserver' };   // Pack Loueur (08/12)
   if (ORDER_KINDS.includes(kind)) return { mode: 'commande', title: 'Passer commande', nav: 'Commander' };
   if (['restaurant', 'cafe', 'bar', 'hotel'].includes(kind)) return { mode: 'table', title: kind === 'hotel' ? 'Réserver' : 'Réserver une table', nav: 'Réserver' };
   if (['coiffure', 'beaute', 'garage', 'sante'].includes(kind)) return { mode: 'rdv', title: 'Prendre rendez-vous', nav: 'Rendez-vous' };
   return { mode: 'contact', title: 'Nous écrire', nav: 'Contact' };
 }
 
-function formSection(c: Content, siteId: string, api: string, wa: string, shop: string): string {
+function formSection(c: Content, siteId: string, api: string, wa: string, shop: string, demo = false): string {
   const f = formKind(c.kind);
   const takeaway = f.mode === 'table' && TAKEAWAY_KINDS.includes(c.kind);
-  const extra = f.mode === 'commande'
+  const cars = c.offer.flatMap(g => g.items.map(it => `${it.name}${it.price ? ` — ${it.price}` : ''}`)).slice(0, 40);
+  const extra = f.mode === 'location'
+    ? `${cars.length ? `<label>Voiture<select name="car" required><option value="">Choisir une voiture</option>${cars.map(x => `<option>${esc(x)}</option>`).join('')}<option>Peu importe, conseillez-moi</option></select></label>` : ''}<div class="f3"><label>Départ le<input name="date" type="date" required></label><label>Heure<input name="time" type="time"></label><label>Retour le<input name="dateEnd" type="date" required></label></div><label>Lieu de remise (aéroport, adresse…)<input name="place" maxlength="120"></label>`
+    : f.mode === 'commande'
     ? `<div class="f3"><label>Pour le<input name="date" type="date" required></label><label>Heure de retrait<input name="time" type="time"></label></div>`
     : f.mode === 'table'
     ? `${takeaway ? `<label>Votre demande<select name="type"><option value="table">Réserver une table</option><option value="commande">Commander à emporter</option></select></label>` : ''}<div class="f3"><label>Date<input name="date" type="date" required></label><label>Heure<input name="time" type="time" required></label><label>Personnes<input name="people" type="number" min="1" max="200" value="2" required></label></div>`
@@ -62,9 +68,10 @@ function formSection(c: Content, siteId: string, api: string, wa: string, shop: 
 <script>
 (function(){const f=document.getElementById('fikform'),m=f.querySelector('.fmsg'),t0=Date.now(),ty=f.querySelector('select[name=type]');
 if(ty)ty.addEventListener('change',()=>{const o=ty.value==='commande',pp=f.querySelector('input[name=people]'),tm=f.querySelector('input[name=time]');pp.required=!o;pp.closest('label').hidden=o;tm.required=!o});
-f.addEventListener('submit',async e=>{e.preventDefault();const b=f.querySelector('button');b.disabled=true;m.textContent='Envoi…';
+const dS=f.querySelector('input[name=date]'),dE=f.querySelector('input[name=dateEnd]');if(dE){const t0d=new Date().toISOString().slice(0,10);dS.min=t0d;dE.min=t0d;dS.addEventListener('change',()=>{dE.min=dS.value||t0d})}
+f.addEventListener('submit',async e=>{e.preventDefault();${demo ? `m.textContent='Démo : sur votre vrai site, cette réservation arrive aussitôt sur votre téléphone (appli + e-mail), avec un bouton pour répondre sur WhatsApp.';return;` : ''}const b=f.querySelector('button');b.disabled=true;m.textContent='Envoi…';
 const d=Object.fromEntries(new FormData(f));d.mode=${JSON.stringify(f.mode)};d.elapsed=Date.now()-t0;
-const L={type:'',name:'Nom',phone:'Tél',email:'E-mail',date:'Date',time:'Heure',people:'Personnes',message:'Message'},k=d.type==='commande'||d.mode==='commande'?'Nouvelle commande':d.mode==='table'?'Réservation de table':d.mode==='rdv'?'Demande de rendez-vous':'Message';
+const L={type:'',name:'Nom',phone:'Tél',email:'E-mail',car:'Voiture',date:'Date',time:'Heure',dateEnd:'Retour',place:'Remise',people:'Personnes',message:'Message'},k=d.mode==='location'?'Demande de réservation':d.type==='commande'||d.mode==='commande'?'Nouvelle commande':d.mode==='table'?'Réservation de table':d.mode==='rdv'?'Demande de rendez-vous':'Message';
 const txt=k+' ('+${JSON.stringify(shop)}+', via le site)\\n'+Object.keys(L).filter(x=>L[x]&&d[x]&&!(x==='people'&&d.type==='commande')).map(x=>L[x]+' : '+d[x]).join('\\n');
 try{const r=await fetch(${JSON.stringify(`${api}/api/client-sites/public/${siteId}/message`)},{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});const j=await r.json().catch(()=>({}));
 if(!r.ok)throw new Error(j.error||'Envoi impossible');f.reset();const w=f.querySelector('.fwa');if(w){w.href=${JSON.stringify(wa)}+'?text='+encodeURIComponent(txt);w.hidden=false}m.textContent=${JSON.stringify(f.mode === 'contact' ? 'Merci, votre message a bien été envoyé. Nous vous répondons rapidement.' : 'Merci, votre demande a bien été envoyée. Nous vous recontactons pour la confirmer.')}}
@@ -321,7 +328,9 @@ export function renderHtml(p: Omit<Place, 'photoRefs'>, c: Content, photos: stri
   const mapEmbed = `https://maps.google.com/maps?q=${encodeURIComponent(`${p.name}, ${p.address}`)}&z=16&output=embed`;
   const stars = (n: number) => '★'.repeat(Math.round(n)) + '☆'.repeat(5 - Math.round(n));
   const days = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
-  const hasForm = !!(opts.formApi && opts.siteId);
+  // Démo d'un loueur : le formulaire de réservation est montré (c'est ce qu'on vend), mais rien n'est envoyé
+  const demoForm = opts.demo && c.kind === 'location';
+  const hasForm = !!(opts.formApi && opts.siteId) || demoForm;
   let k = 0;   // numéros des sections (style editorial)
 
   const meta = `<div class="meta">${p.hours.length ? '<span class="open" id="open"><i></i><span>Horaires</span></span>' : ''}` +
@@ -404,7 +413,7 @@ ${reviews.length ? `<section class="offer"><div class="wrap narrow reveal">${eb(
   ${reviews.length > 1 ? `<div class="dots2">${reviews.map((_, i) => `<b class="${i ? '' : 'on'}"></b>`).join('')}</div>` : ''}</div></section>` : ''}
 
 ${finale}
-${hasForm ? formSection(c, opts.siteId!, opts.formApi!, wa, p.name) : ''}
+${hasForm ? formSection(c, opts.siteId ?? '', opts.formApi ?? '', wa, p.name, demoForm) : ''}
 
 <section id="contact"><div class="wrap info">
   <div class="reveal">${eb('Horaires')}<h2>Quand venir</h2>
@@ -415,7 +424,7 @@ ${hasForm ? formSection(c, opts.siteId!, opts.formApi!, wa, p.name) : ''}
 </div></section>
 
 <footer><b>${esc(p.name)}</b> · ${esc(p.address)}<br>
-<a class="fik" href="https://fikconciergerie.com" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2l8.66 5v10L12 22l-8.66-5V7z"/><path d="M9 8h6M9 12h4M9 8v8"/></svg>${opts.demo ? 'Démo signée' : 'Site signé'} FIK</a></footer>
+<a class="fik" href="${c.kind === 'location' ? LOUEUR_PAGE : 'https://fikconciergerie.com'}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2l8.66 5v10L12 22l-8.66-5V7z"/><path d="M9 8h6M9 12h4M9 8v8"/></svg>${opts.demo ? 'Démo signée' : 'Site signé'} FIK</a></footer>
 ${opts.demo ? '<div class="demo">Version de démonstration</div>' : ''}
 <div class="bar">${tel ? `<a class="main" href="${tel}">📞 Appeler</a>` : ''}<a href="${esc(route)}" target="_blank" rel="noopener">📍 Itinéraire</a>${wa ? `<a href="${wa}" target="_blank" rel="noopener">💬 WhatsApp</a>` : hasForm ? `<a href="#form">${esc(formKind(c.kind).nav)}</a>` : ''}</div>
 <script>

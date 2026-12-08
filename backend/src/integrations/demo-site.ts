@@ -124,8 +124,9 @@ C'est la signature FIK : le patron doit avoir un coup de cœur en l'ouvrant. Le 
 Tu reçois sa fiche Google. Écris dans la langue du pays (français par défaut), ton chaleureux, précis et vendeur, phrases naturelles et concrètes (des détails sensoriels, des mots des avis), aucun cliché (« bienvenue dans notre établissement », « qualité et savoir-faire »).
 RÈGLE CLÉ : utilise d'abord les VRAIES infos de la fiche. Ce qui manque (carte/menu, prestations, prix, véhicules à vendre, produits…), tu l'INVENTES de façon crédible pour ce type de commerce et ce pays, et tu le notes précisément dans "invented" (ex. « Menu : 14 plats et leurs prix inventés — aucun menu sur Google »). Ne jamais inventer : nom, adresse, téléphone, horaires, note, avis.
 Prix dans la monnaie du pays de l'adresse (Algérie → DA, zone euro → €).
+LOCATION DE VOITURES (agence de location, loueur) : kind = "location", offerTitle = "Nos voitures", offer = les voitures rangées par catégorie (Citadines, Berlines, SUV, Utilitaires…), chaque voiture avec son prix PAR JOUR (« 5 500 DA / jour », « 39 € / jour ») et en description boîte, places, carburant ; les modèles et prix inventés vont dans "invented". showcase = 3 voitures phares (photo : la voiture seule, propre, en extérieur, SANS plaque lisible). highlights : livraison, aéroport, kilométrage, caution… seulement si la fiche le dit, sinon reste général sans promesse.
 Réponds UNIQUEMENT en JSON :
-{"kind": "restaurant|cafe|patisserie|boulangerie|traiteur|fleuriste|bar|coiffure|beaute|garage|vente_auto|boutique|librairie|tabac|hotel|sante|autre",
+{"kind": "location|restaurant|cafe|patisserie|boulangerie|traiteur|fleuriste|bar|coiffure|beaute|garage|vente_auto|boutique|librairie|tabac|hotel|sante|autre",
  "tagline": "accroche courte (8 mots max)",
  "about": ["2 paragraphes de présentation"],
  "offerTitle": "Notre carte | Nos prestations | Véhicules à vendre | Nos produits…",
@@ -272,7 +273,7 @@ export async function deployNetlify(slug: string, files: Record<string, Buffer>,
 const DEMO_BUCKET = 'fik-demos';
 let demoBucketReady = false;
 const DEMO_BASE = () => process.env['PUBLIC_API_URL'] ?? 'https://ibrahim-backend-production.up.railway.app';
-const TYPES: Record<string, string> = { html: 'text/html; charset=utf-8', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', svg: 'image/svg+xml', css: 'text/css', js: 'text/javascript' };
+const TYPES: Record<string, string> = { html: 'text/html; charset=utf-8', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', svg: 'image/svg+xml', css: 'text/css', js: 'text/javascript', mp4: 'video/mp4', pdf: 'application/pdf', webmanifest: 'application/manifest+json' };
 const typeOf = (path: string) => TYPES[path.split('.').pop()!.toLowerCase()] ?? 'application/octet-stream';
 
 async function hostDemoHere(slug: string, files: Record<string, Buffer>): Promise<string> {
