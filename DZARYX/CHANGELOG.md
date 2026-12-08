@@ -1,3 +1,7 @@
+## 2026-12-08 (3) — WhatsApp : paragraphe « terminer décembre » une seule fois
+- Kouider : « je lui ai dit de l'écrire qu'une fois, maintenant il l'envoie tout le temps ». Le paragraphe part UNE fois par contact (kv gestion:report:sent:<9 chiffres>, noté dans foresight.logWa dès qu'un message le contenant part ; aussi détecté dans la discussion visible) puis est retiré des brouillons ; reportHint/reportRule le disent au cerveau.
+- Seulement pour un propriétaire de logement (OWNER_RE / prospect) : avant, tout « partenariat » (ex. vendeur de voitures Nissan/Wuling/Changan) recevait « vos biens » ; pour les autres, le paragraphe est retiré s'il a été écrit par le cerveau.
+
 ## 2026-12-08 (2) — FORME : programme selon photos + performances
 - Programme refait d'après ses photos (V du dos, épaules, bas des pecs = surtout gras), la photo cible et ses perfs : 7 exercices fixes par séance (on répète les mêmes pour progresser), noms identiques à son historique pour garder les charges, repères kg dans les conseils, élévations latérales 4×/semaine.
 - fitSession : les compléments optionnels (abdos/curl) ne réservent plus de place → ils faisaient sauter épaules, latérales et triceps du créneau 65 min.
