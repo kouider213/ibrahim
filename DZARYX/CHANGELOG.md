@@ -1,3 +1,8 @@
+## 2026-12-08 — FORME : dos en priorité, 4 séances/semaine max
+- Constat : 6 séries de dos sur les 4 dernières séances (contre 30+ pecs) → programme refait (kv, sauvegarde dzaryx-bench/backup_program_2026-12-08.json) : DOS A · Largeur & Biceps / BAS DES PECS · Épaules & Triceps / DOS B · Épaisseur & Bras / BAS DES PECS · Bras & Dos. Dos dans chaque séance, ~22 séries/semaine ; ABDOS + CARDIO retiré (abdos restent en compléments optionnels).
+- Règle sport ajoutée : max 4 séances/semaine, priorités dos > bras > bas des pecs.
+- bigSessionType (samedi) pondéré par les séries de chaque muscle (avant : présence seule → séance pecs avec 1 pull-over gagnait).
+
 ## 2026-12-07 (4) — WhatsApp : filet « message jamais montré »
 - Job wa-missed-check (:07/:22/:37/:52) : discussion du jour dont le dernier message vient du client et n'a jamais été traité (≠ wa:lastin) → onWaNew (proposition + Telegram). 3 max par passage, wa:checked évite les répétitions. Kouider a perdu un client dont le message n'a jamais été montré.
 

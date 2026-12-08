@@ -642,7 +642,8 @@ async function bigSessionType(): Promise<SessionType | null> {
   let best: SessionType | null = null, bestScore = -1;
   for (const t of ROTATION) {
     const s = SESSIONS[t]; if (!s) continue;
-    const score = (s.muscles ?? []).reduce((a, m) => a + w(m), 0) * 100 + s.exercises.reduce((a, e) => a + e.sets, 0);
+    // 08/12 : pondéré par les SÉRIES de chaque muscle (avant : simple présence → une séance pecs avec 1 pull-over battait DOS & BICEPS)
+    const score = s.exercises.reduce((a, e) => a + e.sets * (w(e.muscle) || 0.2), 0);
     if (score > bestScore) { best = t; bestScore = score; }
   }
   return prio.length ? best : null;
