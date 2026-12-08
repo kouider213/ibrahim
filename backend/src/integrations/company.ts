@@ -239,7 +239,7 @@ export function companyObligations(c: Company): string[] {
 export async function companyFacts(): Promise<string> {
   const c = await getCompany().catch(() => null);
   if (!c) return '';
-  const notaire = ' Création : forme conseillée EURL s\'il est seul, SARL avec un associé ; SEL = NON (réservée aux professions libérales : avocats, médecins). Dossier pour le notaire = outil ma_societe action dossier_notaire (PDF sur Telegram).';
+  const notaire = ' Création : forme conseillée EURL s\'il est seul, SARL avec un associé ; SEL = NON (réservée aux professions libérales : avocats, médecins). Dossier pour le notaire = outil ma_societe action dossier_notaire (PDF sur Telegram) ; « enlève/ajoute/remets … dans le dossier » = même action avec retirer/ajouter/annuler, puis le nouveau PDF part tout seul.';
   if (!isRegistered(c) && c.status === 'aucun') return 'SOCIÉTÉ : pas encore de société ni de NIF → jamais de numéro fiscal inventé ; documents = reçus. S\'il donne un numéro (NIF, NIS, RC, AI, RIB, carte auto-entrepreneur) → outil ma_societe action modifier : il se met partout tout seul.' + notaire;
   return `SOCIÉTÉ : ${STATUS_LABEL[c.status]}${c.raison ? ` « ${c.raison} »` : ''} — ${legalLine(c) || 'numéros incomplets'}. ${taxMention(c)} Factures numérotées : outil ma_societe action facture.`;
 }
@@ -249,7 +249,7 @@ export const maSocieteTool = {
   name: 'ma_societe',
   description: "SA SOCIÉTÉ (fiche unique recopiée partout : site, devis, contrats, bons de réservation, factures). "
     + "'voir' = la fiche + ce qui manque ; 'modifier' + champs (status auto_entrepreneur|personne_physique|eurl|sarl|snc|spa|aucun, raison, nomCommercial, gerant, capital, siege, rc, nif, nis, ai, carteAE, tva 0|9|19, rib, banque, emailPro, dateCreation) : « mon NIF c'est 0016… », « j'ai fait une SARL au capital de 100 000 DA » ; "
-    + "'etapes' = comment devenir une vraie société ; 'cocher'/'decocher' + etape = étape faite à la main (« j'ai réservé le nom », « le notaire c'est fait ») ; 'obligations' = déclarations, TVA/IFU ; 'facture' + client (nom ou id de réservation) [+ paiement, nif_client, adresse_client, nouvelle=true pour refaire] = facture (ou reçu sans NIF) envoyée en PDF sur Telegram ; 'factures' = liste ; 'plafond' = CA de l'année vs plafond auto-entrepreneur ; 'dossier_notaire' [+ associe = prénom de l'associé s'il y en a un] = dossier PDF pro complet pour le notaire (activités, fonctionnement, travail avec les propriétaires, forme EURL/SARL — SEL = non, objet social, questions, documents, étapes) envoyé sur Telegram : à utiliser pour « dossier/document pour le notaire », « présenter FIK au notaire », « refais le dossier notaire ». "
+    + "'etapes' = comment devenir une vraie société ; 'cocher'/'decocher' + etape = étape faite à la main (« j'ai réservé le nom », « le notaire c'est fait ») ; 'obligations' = déclarations, TVA/IFU ; 'facture' + client (nom ou id de réservation) [+ paiement, nif_client, adresse_client, nouvelle=true pour refaire] = facture (ou reçu sans NIF) envoyée en PDF sur Telegram ; 'factures' = liste ; 'plafond' = CA de l'année vs plafond auto-entrepreneur ; 'dossier_notaire' = dossier PDF pro pour le notaire (activités, fonctionnement, travail avec les propriétaires, forme EURL/SARL — SEL = non, objet social, questions, documents, étapes) envoyé sur Telegram ; « dossier/document pour le notaire », « présenter FIK au notaire », « refais-le ». Options : associe (prénom → SARL) ; retirer (« enlève X du dossier » : mots ou phrase, plusieurs séparés par ; — toute puce/phrase/partie qui les contient disparaît) ; ajouter + partie (« ajoute … dans la partie … ») ; annuler (« remets X ») ; reset=true (toutes les modifs effacées) ; voir_modifs=true. Les modifs sont GARDÉES pour les prochaines versions. Déjà voulu par Kouider (08/12) : pas de prénoms de partenaires, pas de chiffres, pas d'adresse tant qu'il n'a pas de local ; FIK travaille avec des propriétaires pour le moment et compte le devenir ; adresse = siège de la fiche (modifier siege). "
     + "JAMAIS inventer un numéro : seulement ceux qu'il donne.",
   input_schema: {
     type: 'object' as const,
@@ -260,6 +260,7 @@ export const maSocieteTool = {
       siege: { type: 'string' }, rc: { type: 'string' }, nif: { type: 'string' }, nis: { type: 'string' }, ai: { type: 'string' }, carteAE: { type: 'string' },
       tva: { type: 'number' }, rib: { type: 'string' }, banque: { type: 'string' }, emailPro: { type: 'string' }, dateCreation: { type: 'string' },
       associe: { type: 'string', description: 'dossier_notaire : prénom de l\'associé (SARL) ; vide = seul (EURL)' },
+      retirer: { type: 'string', description: 'dossier_notaire : mots/phrases à enlever, séparés par ;' }, ajouter: { type: 'string', description: 'dossier_notaire : texte à ajouter' }, partie: { type: 'string', description: 'dossier_notaire : partie où ajouter (ex. activités, propriétaires, questions)' }, annuler: { type: 'string', description: 'dossier_notaire : modif à défaire (mots)' }, reset: { type: 'boolean' }, voir_modifs: { type: 'boolean' },
       client: { type: 'string' }, paiement: { type: 'string' }, nif_client: { type: 'string' }, adresse_client: { type: 'string' }, nouvelle: { type: 'boolean' },
     },
     required: ['action'],
@@ -282,7 +283,10 @@ export async function maSociete(input: Record<string, unknown>): Promise<string>
   const a = String(input['action'] ?? 'voir');
   const c = await getCompany();
   if (a === 'voir') return companyText(c);
-  if (a === 'dossier_notaire') return (await import('./notaire-dossier.js')).sendNotaireDossier(input['associe'] as string | undefined);
+  if (a === 'dossier_notaire') {
+    const str = (k: string) => (typeof input[k] === 'string' ? (input[k] as string) : undefined);
+    return (await import('./notaire-dossier.js')).sendNotaireDossier({ associe: str('associe'), retirer: str('retirer'), ajouter: str('ajouter'), partie: str('partie'), annuler: str('annuler'), reset: input['reset'] === true, modifs: input['voir_modifs'] === true });
+  }
   if (a === 'modifier') {
     const patch: Partial<Company> = {};
     for (const k of Object.keys(FIELD_LABEL)) if (input[k] !== undefined && input[k] !== null && input[k] !== '') (patch as Record<string, unknown>)[k] = input[k];

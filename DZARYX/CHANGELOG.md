@@ -1,3 +1,8 @@
+## 2026-12-08 (7) — Dossier notaire modifiable par Dzaryx
+- Kouider : « et tout ça Dzaryx doit savoir le faire aussi » (les corrections du dossier).
+- ma_societe dossier_notaire : retirer (mots/phrases ; un sous-titre retiré emporte sa partie), ajouter + partie, annuler, reset, voir_modifs. Modifs gardées dans app_kv notaire:modifs et réappliquées à chaque version ; le nouveau PDF part sur Telegram, avec ce qui n'a pas été trouvé.
+- Adresse = siège de la fiche société quand il est rempli, sinon « pas encore de local ». Règles du 08/12 (pas de prénoms, pas de chiffres, pas d'adresse, FIK travaille avec des propriétaires) dans la description de l'outil et companyFacts.
+
 ## 2026-12-08 (6) — Dossier notaire allégé
 - Kouider : enlever Houari (propriétaire et beau-frère), les chiffres, l'adresse de Hay Badr (pas d'adresse pour le moment) ; dire que FIK n'est pas encore propriétaire, travaille avec des propriétaires et compte le devenir.
 - Partie « Chiffres » supprimée, « Organisation et partenaires » → « Travail avec les propriétaires », % de gestion et acompte chiffré retirés ; notaire:faits = résidence seulement.
