@@ -1,3 +1,9 @@
+## 2026-12-08 (9) — Renvoyer les documents + supprimer Sirine
+- Bug : un PDF fait sur le VPS (queueTelegramFile) pointait vers Railway → 404, jamais reçu (dossier notaire de 18:53). Les documents (hors photos) sont maintenant gardés 30 j dans app_kv doc:file:<id> + index doc:recent ; /api/nexus/tmpfile/:id les lit en base si pas en mémoire.
+- Outil mes_documents (liste / renvoyer : « renvoie le dernier document », « renvoie le dossier notaire », « les documents » = dernières 24 h).
+- Kouider : « Dzaryx me parle à chaque fois d'un message TikTok de Sirine qui n'existe pas ». update_lead_status status « supprimé » → forgetChat() : demandes WA/TikTok effacées + nom dans tt:ignore/wa:ignore (onTtNew et recordDemande l'ignorent). Nom approché (Sirine → Sherine💍), jamais un nom < 3 lettres (« S » effacé par erreur au 1er essai, restauré).
+- Sherine💍 + منتوجات رينا effacées ; guide propriétaire + dossier notaire renvoyés (vérifié : lien 200, file Telegram vide sans erreur).
+
 ## 2026-12-08 (8) — Dossier notaire : euros ou dinars
 - Kouider : les clients paient en euros ou en dinars (plus « diaspora = euros » seulement).
 - Partie Paiements corrigée + question au notaire sur l'encaissement légal des deux monnaies ; PDF renvoyé sur Telegram, doc en ligne corrigé.
