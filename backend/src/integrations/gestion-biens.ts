@@ -129,14 +129,21 @@ export function langOf(t: string): Lang {
   return 'fr';
 }
 
+// 08/12 Kouider : « je lui ai dit de l'écrire qu'UNE fois, maintenant il l'envoie tout le temps » → le paragraphe part UNE SEULE
+// FOIS par contact (noté quand un message qui le contient part : foresight.logWa) ; ensuite il est retiré des brouillons.
+const sentKey = (chat: string) => `gestion:report:sent:${pkey(chat)}`;
+export async function reportAlreadySent(chat: string): Promise<boolean> { return !!(await kvGet(sentKey(chat)).catch(() => null)); }
+export async function markReportSent(chat: string): Promise<void> { await kvSet(sentKey(chat), new Date().toISOString(), 120 * 86_400).catch(() => {}); }
+
 /** Brouillon pour un PROPRIÉTAIRE pendant le report : retire les phrases appel / RDV / visite, puis termine par le paragraphe
- *  validé (s'il n'y est pas). Renvoie le texte inchangé hors période. */
-export async function applyReport(text: string, now = new Date()): Promise<{ text: string; changed: boolean; removed: string[] }> {
+ *  validé (s'il n'y est pas) — sauf s'il lui a déjà été envoyé une fois (alors il est retiré). Hors période : inchangé. */
+export async function applyReport(text: string, now = new Date(), opts: { chat?: string; alreadySent?: boolean } = {}): Promise<{ text: string; changed: boolean; removed: string[] }> {
   const st = await reportStatus(now);
   if (!st || !text.trim()) return { text, changed: false, removed: [] };
+  const already = opts.alreadySent || (opts.chat ? await reportAlreadySent(opts.chat) : false);
   const removed: string[] = [];
   const paras = text.split(/\n{2,}/).map(p => {
-    if (hasReportParagraph(p)) return p;
+    if (hasReportParagraph(p)) { if (!already) return p; removed.push(p.trim()); return ''; }
     const lines = p.split('\n').map(line => {
       const parts = line.match(/[^.!?؟]+[.!?؟]*\s*/g) ?? [line];
       const keep = parts.filter(x => { const bad = CALL_RE.test(x); if (bad) removed.push(x.trim()); return !bad; });
@@ -145,7 +152,7 @@ export async function applyReport(text: string, now = new Date()): Promise<{ tex
     return lines.filter(l => l.trim()).join('\n');
   }).filter(p => p.trim());
   let out = paras.join('\n\n').trim();
-  if (!hasReportParagraph(out)) out = `${out}${out ? '\n\n' : ''}${reportParagraph(langOf(text), st.until)}`;
+  if (!already && !hasReportParagraph(out)) out = `${out}${out ? '\n\n' : ''}${reportParagraph(langOf(text), st.until)}`;
   return { text: out, changed: out !== text.trim(), removed };
 }
 
@@ -156,7 +163,7 @@ export async function reportRule(now = new Date()): Promise<string> {
   const fin = st.until.endsWith('-01-01') ? 'fin décembre' : `le ${st.until.slice(8, 10)}/${st.until.slice(5, 7)}`;
   return `PROSPECTION DIFFÉRÉE — ACTIVE jusqu'à ${fin} (règle de Kouider 05/12, haute saison : on est très chargés) : à un PROPRIÉTAIRE / prospect gestion de biens, `
     + `ne propose JAMAIS d'appel, de rendez-vous, de visite sur place ni « Kouider peut vous appeler » (il l'a retiré deux fois le 05/12). `
-    + `Réponds à ses questions (grille, fonctionnement, conseils d'ameublement) puis TERMINE TOUJOURS par ce paragraphe validé, mot pour mot (traduit seulement si le client écrit en arabe / darija) :\n« ${reportParagraph('fr', st.until)} »`;
+    + `Réponds à ses questions (grille, fonctionnement, conseils d'ameublement) puis termine par ce paragraphe validé, mot pour mot (traduit seulement si le client écrit en arabe / darija) — UNE SEULE FOIS par personne : s'il l'a déjà reçu, ne le remets JAMAIS (règle de Kouider 08/12) ; seulement pour un propriétaire de logement, jamais pour un vendeur / fournisseur de voitures :\n« ${reportParagraph('fr', st.until)} »`;
 }
 
 // ── Simulateur ─────────────────────────────────────────────────────────────────────────────────────────────

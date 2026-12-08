@@ -23,6 +23,8 @@ export async function logWa(chat: string, dir: 'in' | 'out', text: string): Prom
   const l = await kvJson<WaLog[]>('wa:convlog', []);
   l.push({ chat: chat.slice(0, 80), at: Date.now(), dir, text: text.slice(0, 600) });
   await kvPut('wa:convlog', l.filter(x => Date.now() - x.at < 45 * 86_400_000).slice(-1500));
+  // 08/12 : le paragraphe « terminer décembre » est parti → plus jamais pour ce contact
+  if (dir === 'out') void import('./gestion-biens.js').then(g => g.hasReportParagraph(text) ? g.markReportSent(chat) : undefined).catch(() => {});
   // 06/12 : mémoire client totale — gardé pour toujours, fiche par personne
   void import('./client-memory.js').then(async m => { await m.remember('wa', chat, dir, text); if (dir === 'out') await m.closePromises('wa', chat); }).catch(() => {});
 }
