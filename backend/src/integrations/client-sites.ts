@@ -11,7 +11,7 @@ import { emitProactive } from '../notifications/mobile-push.js';
 import {
   type Place, type Content, type OfferItem, FONT_PAIRS, HEX, esc, renderHtml, deployNetlify, slugify, loadDemo, formKind, type FormMode,
 } from './demo-site.js';
-import { adminPageHtml } from './client-site-admin.js';
+import { adminPageHtml, adminManifest, adminIcon } from './client-site-admin.js';
 import { STYLES, STYLE_HINT, styleOf } from './site-design.js';
 import { type Country, type Pack, getTarifs, tarifsText, editTarifs, countryOf, findPack, packPrice } from './site-tarifs.js';
 
@@ -47,6 +47,7 @@ export interface Billing {
 export interface SiteMessage {
   id: string; at: string; mode: FormMode; name: string; phone: string; email?: string;
   date?: string; time?: string; people?: number; message?: string; read: boolean;
+  dateEnd?: string; car?: string; place?: string;   // réservation de voiture (Pack Loueur)
 }
 interface IndexRow { id: string; name: string; url: string; status: ClientSite['status']; fromDemo?: string }
 
@@ -54,7 +55,7 @@ const INDEX = 'fik:sites';
 const BUCKET = 'fik-sites';
 const SESSION_DAYS = 30;
 export const MAX_PHOTOS = 20;
-const ADMIN_VERSION = 3;   // à monter quand client-site-admin.ts change (3 = choix du style + phrase signature)
+const ADMIN_VERSION = 4;   // à monter quand client-site-admin.ts change (3 = choix du style + phrase signature ; 4 = appli installable + réservations voiture)
 const SITE_VERSION = 3;    // 2 = compteur de visites ; 3 = nouveau design FIK (styles uniques) ; les sites plus vieux sont republiés par le job du matin
 const STAFF_HOURS = 2;
 export const API_BASE = () => process.env['PUBLIC_API_URL'] ?? 'https://ibrahim-backend-production.up.railway.app';
@@ -118,7 +119,12 @@ export async function publishSite(s: ClientSite): Promise<string> {
   const files: Record<string, Buffer> = {
     'index.html': Buffer.from(s.status === 'paused' ? pausedHtml(s) : renderHtml(s.place, s.content, s.photos, { demo: false, siteId: s.id, formApi: API_BASE() })),
     'admin/index.html': Buffer.from(adminPageHtml(s.id, s.place.name, API_BASE())),
+    'admin/manifest.webmanifest': Buffer.from(adminManifest(s.place.name, s.content.palette.primary)),
   };
+  for (const n of [192, 512]) {   // icône de l'appli « espace client » (sans elle, on publie quand même)
+    const png = await adminIcon(s.place.name, s.content.palette.primary, n).catch(() => null);
+    if (png) files[`admin/icon-${n}.png`] = png;
+  }
   const { url, siteId } = await deployNetlify(s.id, files, s.netlifySiteId || undefined);
   // Une fois un domaine branché, Netlify renvoie ce domaine : on garde l'adresse netlify.app comme adresse de base.
   if (!s.url) s.url = url;
@@ -331,6 +337,7 @@ export async function manageClientSite(input: Record<string, unknown>): Promise<
     return `Sites clients (${index.length}) :\n${index.map(r => `- ${r.name} — ${r.url}${r.status === 'paused' ? ' (EN PAUSE)' : ''}`).join('\n')}`;
   }
   if (action === 'report') return billingReport();
+  if (action === 'pack_loueur') return (await import('./loueur-pack.js')).loueurPackText();
   if (action === 'tarifs') {   // grille de prix : la lire, ou la changer (changes)
     const changes = str(input['changes'], 4000);
     return changes ? editTarifs(changes) : tarifsText();
@@ -487,12 +494,17 @@ export async function markMessagesRead(siteId: string, ids?: string[]): Promise<
   await kvSet(MSGS(siteId), JSON.stringify(list));
 }
 
-const MODE_LABEL = { table: 'réservation de table', rdv: 'demande de rendez-vous', contact: 'message', commande: 'commande' } as const;
+const MODE_LABEL = { table: 'réservation de table', rdv: 'demande de rendez-vous', contact: 'message', commande: 'commande', location: 'demande de réservation' } as const;
+
+/** Jours de location : 24 h par jour, le jour du retour ne compte pas (29/10 → 09/11 = 11 jours). */
+const rentalDaysOf = (from: string, to: string) => Math.max(1, Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000));
 
 function describeMessage(m: SiteMessage): string {
   return [
     `Nom : ${m.name}`, `Téléphone : ${m.phone}`, m.email ? `E-mail : ${m.email}` : '',
     m.date ? `Date : ${new Date(`${m.date}T12:00:00Z`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}${m.time ? ` à ${m.time}` : ''}` : '',
+    m.dateEnd ? `Retour : ${new Date(`${m.dateEnd}T12:00:00Z`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}${m.date ? ` (${rentalDaysOf(m.date, m.dateEnd)} jour(s))` : ''}` : '',
+    m.car ? `Voiture : ${m.car}` : '', m.place ? `Remise : ${m.place}` : '',
     m.people ? `Personnes : ${m.people}` : '', m.message ? `Message : ${m.message}` : '',
   ].filter(Boolean).join('\n');
 }
@@ -519,7 +531,12 @@ export async function receiveMessage(siteId: string, raw: Record<string, unknown
     ...(/^\d{2}:\d{2}$/.test(str(raw['time'])) ? { time: str(raw['time']) } : {}),
     ...(mode === 'table' && Number(raw['people']) > 0 ? { people: Math.min(200, Math.round(Number(raw['people']))) } : {}),
     ...(str(raw['message'], 2000) ? { message: str(raw['message'], 2000) } : {}),
+    ...(mode === 'location' && /^\d{4}-\d{2}-\d{2}$/.test(str(raw['dateEnd'])) ? { dateEnd: str(raw['dateEnd']) } : {}),
+    ...(mode === 'location' && str(raw['car'], 120) ? { car: str(raw['car'], 120) } : {}),
+    ...(mode === 'location' && str(raw['place'], 120) ? { place: str(raw['place'], 120) } : {}),
   };
+  if (mode === 'location' && (!m.date || !m.dateEnd)) return 'Indiquez la date de départ et la date de retour';
+  if (mode === 'location' && m.dateEnd! <= m.date!) return 'La date de retour doit être après la date de départ';
   if (mode === 'contact' && !m.message) return 'Écrivez votre message';
   if (mode === 'commande' && !m.message) return 'Écrivez votre commande';
   const list = await listMessages(siteId);

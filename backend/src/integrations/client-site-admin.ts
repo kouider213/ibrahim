@@ -10,6 +10,8 @@ export function adminPageHtml(siteId: string, siteName: string, apiBase: string)
 <html lang="fr"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex"><title>Espace client</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="theme-color" content="#22201c">
 <style>
 :root{--p:#9a6b1f;--bg:#f4f2ee;--card:#fff;--ink:#22201c;--mut:#77726a;--line:#e4e0d8;--ok:#1f7a4d;--bad:#b3261e}
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:16px;line-height:1.45}
@@ -87,12 +89,13 @@ function card(title,hint,...body){return h('section',{class:'card'},h('h2',{text
 
 function render(){
   const p=st.place,c=st.content;
-  app.replaceChildren(
+  app.replaceChildren(...[
     h('header',{},h('b',{text:p.name}),h('div',{class:'row',style:'flex:0 0 auto'},h('a',{href:siteUrl,target:'_blank',rel:'noopener'},'Voir mon site'),h('button',{on:{click:logout}},'Quitter'))),
     staff?h('div',{class:'staff',text:'Mode FIK Conciergerie : vous modifiez le site à la place du patron. Sa connexion et son mot de passe ne changent pas.'}):null,
     h('div',{class:'bar'},h('span',{id:'status',text:'Tout est publié'}),h('button',{class:'btn main',id:'pub',on:{click:publish}},'Publier')),
     h('main',{},
       messagesCard(),
+      installCard(),
       card('Informations','Ce qui s\\'affiche en haut du site et dans le pied de page.',
         ...field('Nom du commerce',p,'name'),...field('Phrase d\\'accroche',c,'tagline'),...field('Phrase signature (mise en avant dans la présentation)',c,'signature'),...field('Téléphone',p,'phone',{ph:'+213 …'}),...field('Adresse',p,'address')),
       hoursCard(),
@@ -102,7 +105,7 @@ function render(){
       photosCard(),
       styleCard(),
       card('Couleurs',null,h('div',{class:'colors'},color('Couleur principale','primary'),color('Couleur d\\'accent','accent'))),
-      staff?null:passwordCard()));
+      staff?null:passwordCard())].filter(Boolean));
 }
 
 const STYLES=[['luxe','Luxe','Fond sombre, doré, élégant'],['editorial','Magazine','Clair, grand titre, photo encadrée'],['vibrant','Vitaminé','Couleurs vives, formes arrondies'],['minimal','Épuré','Blanc, très grand texte'],['urban','Urbain','Noir, majuscules, néon']];
@@ -111,16 +114,28 @@ function styleCard(){
   const draw=()=>box.replaceChildren(...STYLES.map(([id,name,desc])=>h('button',{class:'stl'+(st.content.style===id?' on':''),type:'button',on:{click:()=>{st.content.style=id;touch();draw()}}},h('b',{text:name}),h('span',{text:desc}))));
   draw();return card('Style du site','L\\'univers graphique de tout le site. Choisissez, puis « Publier » pour voir le résultat.',box);
 }
+// Installer l'espace client comme une appli (icône sur l'écran d'accueil, plein écran, sans magasin d'applis)
+let installEvt=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e});
+function installCard(){
+  if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)return null;
+  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+  const steps=ios?['Ouvrez cette page dans Safari','Touchez le bouton Partager (carré avec une flèche vers le haut)','Choisissez « Sur l\\'écran d\\'accueil », puis « Ajouter »']
+    :['Ouvrez cette page dans Chrome','Touchez le menu ⋮ en haut à droite','Choisissez « Installer l\\'application » ou « Ajouter à l\\'écran d\\'accueil »'];
+  const btn=h('button',{class:'btn main',style:'margin-top:10px',on:{click:async()=>{if(!installEvt){toast('Suivez les 3 étapes ci-dessus');return}installEvt.prompt();await installEvt.userChoice.catch(()=>null);installEvt=null}}},'📲 Installer sur ce téléphone');
+  return card('Votre appli sur le téléphone','Une icône sur votre écran d\\'accueil pour voir vos réservations et modifier votre site en un geste. Rien à télécharger sur un magasin d\\'applis.',
+    h('ol',{style:'margin:8px 0 0 18px;line-height:1.7'},...steps.map(t=>h('li',{text:t}))),ios?null:btn);
+}
 function messagesCard(){
   const box=h('div',{},h('p',{class:'hint',text:'Chargement…'}));
   const fmt=iso=>new Date(iso).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
   const day=d=>new Date(d+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
-  const KIND={table:'Réservation',rdv:'Rendez-vous',contact:'Message',commande:'Commande'};
+  const KIND={table:'Réservation',rdv:'Rendez-vous',contact:'Message',commande:'Commande',location:'Réservation voiture'};
   api('/me/messages').then(d=>{const list=d.messages||[];const unread=list.filter(m=>!m.read).length;
     if(!list.length){box.replaceChildren(h('p',{class:'hint',text:'Aucun message pour le moment. Les demandes envoyées depuis le formulaire de votre site arrivent ici et par e-mail.'}));return}
     box.replaceChildren(...list.slice(0,40).map(m=>h('div',{class:'msg'+(m.read?'':' new')},
       h('div',{class:'mh'},h('b',{text:KIND[m.mode]+' — '+m.name}),h('span',{text:fmt(m.at)})),
-      m.date?h('div',{text:'📅 '+day(m.date)+(m.time?' à '+m.time:'')+(m.people?' · '+m.people+' pers.':'')}):null,
+      m.date?h('div',{text:'📅 '+day(m.date)+(m.time?' à '+m.time:'')+(m.dateEnd?' → '+day(m.dateEnd):'')+(m.people?' · '+m.people+' pers.':'')}):null,
+      m.car?h('div',{text:'🚗 '+m.car+(m.place?' · 📍 '+m.place:'')}):null,
       h('div',{},'📞 ',h('a',{href:'tel:'+m.phone.replace(/\s/g,''),text:m.phone}),m.email?h('span',{},' · ✉️ ',h('a',{href:'mailto:'+m.email,text:m.email})):null),
       m.message?h('div',{class:'mt',text:m.message}):null)),
       unread?h('button',{class:'btn small',style:'margin-top:10px',on:{click:async()=>{await api('/me/messages/read',{method:'POST',body:'{}'});box.querySelectorAll('.msg.new').forEach(e=>e.classList.remove('new'));toast('Messages marqués comme lus')}}},'Tout marquer comme lu ('+unread+')'):null)
@@ -192,4 +207,24 @@ async function publish(){
 token?load():renderLogin();
 </script>
 </body></html>`;
+}
+
+/** Manifeste de l'appli « espace client » (installable sur Android et iPhone). */
+export function adminManifest(siteName: string, color: string): string {
+  return JSON.stringify({ name: `${siteName} — Espace client`, short_name: siteName.slice(0, 12), start_url: './', scope: './', display: 'standalone',
+    background_color: '#f4f2ee', theme_color: /^#[0-9a-f]{6}$/i.test(color) ? color : '#22201c',
+    icons: [{ src: 'icon-192.png', sizes: '192x192', type: 'image/png' }, { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }] });
+}
+
+/** Icône carrée aux initiales du commerce, couleur du site. */
+export async function adminIcon(siteName: string, color: string, size: number): Promise<Buffer> {
+  const { createCanvas } = await import('@napi-rs/canvas');
+  const c = createCanvas(size, size), g = c.getContext('2d');
+  g.fillStyle = /^#[0-9a-f]{6}$/i.test(color) ? color : '#22201c'; g.fillRect(0, 0, size, size);
+  const ini = siteName.normalize('NFD').replace(/[̀-ͯ]/g, '').split(/[^A-Za-z0-9]+/).filter(w => w.length > 1 && !/^(le|la|les|de|du|des|et|l|d)$/i.test(w))
+    .slice(0, 2).map(w => w[0]!.toUpperCase()).join('') || 'F';
+  g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = `bold ${Math.round(size * (ini.length > 1 ? 0.38 : 0.5))}px sans-serif`;
+  g.fillText(ini, size / 2, size / 2 + size * 0.02);
+  return c.toBuffer('image/png');
 }

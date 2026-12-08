@@ -1,3 +1,13 @@
+## 2026-12-08 (10) — Pack Loueur (sites pour agences de location)
+- Kouider : vendre FIK Sites aux loueurs d'Oran et de France, vidéo démo + guide + installation téléphone, et « Dzaryx le fait tout seul, je n'ai plus qu'à envoyer le lien ».
+- Sites FIK : métier « location » → formulaire Réserver une voiture (voiture de la liste, départ/retour, heure, lieu de remise ; retour après départ ; jours = 24 h, retour non compté). Message, mail et espace client montrent voiture, dates, jours, lieu. Démo d'un loueur : formulaire visible, rien envoyé. Rédacteur de démo : voitures par catégorie, prix/jour.
+- Espace client (/admin) installable comme une appli : manifeste + icônes aux initiales (canvas), carte « Votre appli sur le téléphone » (Android bouton/étapes, iPhone Safari). ADMIN_VERSION 4 → sites republiés par le job du matin.
+- Bugs corrigés dans l'espace client : un « null » s'affichait sous l'en-tête (replaceChildren avec null).
+- Grille : packs loueur-dz (50 000 DA installation + 5 000 DA/mois) et loueur-fr (390 € + 59 €/mois), champ setup ; ajoutés à une grille déjà enregistrée sans toucher au reste. PROPOSITIONS, modifiables par message.
+- Démarchage : focus « loueurs » par défaut (siteprospect:focus) → 4 recherches/6 = agences de location (Oran + villes de France) ; jamais FIK elle-même ; premier mail et mail de démo adaptés (lien page Pack Loueur).
+- Page publique https://fik-pack-loueur.netlify.app (vidéo, guide PDF, prix en direct via GET /api/client-sites/public/loueur/tarifs, formulaire) → POST /api/client-sites/public/loueur/demande (loueur-pack.ts) : prospect « intéressé », démo fabriquée et envoyée par mail tout seul, Kouider prévenu + fiche vente. Anti-abus : piège, 3/jour/IP, 15/jour.
+- Outil manage_client_site action pack_loueur = le lien à envoyer + prix. Signature des sites de loueurs → page Pack Loueur (pas fikconciergerie.com).
+
 ## 2026-12-08 (9) — Renvoyer les documents + supprimer Sirine
 - Bug : un PDF fait sur le VPS (queueTelegramFile) pointait vers Railway → 404, jamais reçu (dossier notaire de 18:53). Les documents (hors photos) sont maintenant gardés 30 j dans app_kv doc:file:<id> + index doc:recent ; /api/nexus/tmpfile/:id les lit en base si pas en mémoire.
 - Outil mes_documents (liste / renvoyer : « renvoie le dernier document », « renvoie le dossier notaire », « les documents » = dernières 24 h).

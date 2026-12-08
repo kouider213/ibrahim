@@ -12,6 +12,7 @@ export interface Pack {
   id: string; country: Country; name: string; currency: string; for: string; includes: string[];
   monthly?: number; yearly?: number;     // abonnement (l'année = 10 mois payés)
   once?: number; renewal?: number;       // achat unique + hébergement/domaine par an
+  setup?: number;                        // frais d'installation payés une fois, en plus de l'abonnement (Pack Loueur)
 }
 export interface PackOption { id: string; country: Country; name: string; currency: string; monthly?: number; once?: number; note: string }
 export interface Tarifs { updatedAt: string; packs: Pack[]; options: PackOption[]; offers: Record<Country, string> }
@@ -19,6 +20,10 @@ export interface Tarifs { updatedAt: string; packs: Pack[]; options: PackOption[
 const KEY = 'fik:tarifs';
 const BASE_DZ = ['Site d\'une page à son nom, sur téléphone et ordinateur', 'Adresse sur Google Maps, boutons Appeler et WhatsApp', 'Horaires, photos, formulaire de contact', 'Modifications par simple message à FIK'];
 const BASE_FR = ['Site à son nom, sur téléphone et ordinateur', 'Plan Google Maps, boutons Appeler et WhatsApp', 'Horaires, photos, formulaire de contact', 'Modifications par simple message à FIK'];
+// Pack Loueur (08/12) : agences de location de voitures. Seulement ce que la plateforme fait VRAIMENT.
+const LOUEUR = ['Site à son nom avec toutes ses voitures et prix par jour', 'Réservation en ligne : voiture, dates aller/retour, lieu de remise',
+  'Chaque demande par e-mail + dans son appli « espace client » + bouton WhatsApp', 'Appli sur son téléphone (Android et iPhone) pour voir les réservations et changer voitures, prix, photos',
+  'Boutons Appeler / WhatsApp / Itinéraire, plan Google Maps', 'Bilan des visites chaque mois'];
 const PRO = ['Tout le pack Vitrine', 'Menu / catalogue avec les prix', 'Réservation ou prise de rendez-vous en ligne', 'Espace client pour tout modifier soi-même', 'Bilan des visites chaque mois'];
 
 // 24/10 : alignés sur le marché (DZ : freelances 20-50 000 DA, Hostynet 22 000 + 8 000/an ; FR : Simplébo 400 € + 60 €/mois, Wix 3-14 €/mois)
@@ -29,8 +34,10 @@ export const DEFAULT_TARIFS: Tarifs = {
     { id: 'vitrine-dz', country: 'DZ', name: 'Vitrine', currency: 'DA', monthly: 1500, yearly: 15000, for: 'commerce de quartier', includes: BASE_DZ },
     { id: 'pro-dz', country: 'DZ', name: 'Pro', currency: 'DA', monthly: 2500, yearly: 25000, for: 'restaurants, cafés, artisans, salons', includes: PRO },
     { id: 'unique-dz', country: 'DZ', name: 'Achat unique', currency: 'DA', once: 30000, renewal: 6000, for: 'ceux qui ne veulent pas d\'abonnement', includes: [...BASE_DZ, 'Payé une fois, puis hébergement + domaine chaque année'] },
+    { id: 'loueur-dz', country: 'DZ', name: 'Pack Loueur', currency: 'DA', monthly: 5000, yearly: 50000, setup: 50000, for: 'agences de location de voitures', includes: LOUEUR },
     { id: 'vitrine-fr', country: 'FR', name: 'Vitrine', currency: '€', monthly: 29, yearly: 290, for: 'commerce de quartier, artisan', includes: BASE_FR },
     { id: 'pro-fr', country: 'FR', name: 'Pro', currency: '€', monthly: 49, yearly: 490, for: 'restaurants, salons, instituts', includes: PRO },
+    { id: 'loueur-fr', country: 'FR', name: 'Pack Loueur', currency: '€', monthly: 59, yearly: 590, setup: 390, for: 'loueurs de voitures', includes: LOUEUR },
     { id: 'unique-fr', country: 'FR', name: 'Achat unique', currency: '€', once: 490, renewal: 90, for: 'ceux qui ne veulent pas d\'abonnement', includes: [...BASE_FR, 'Payé une fois, puis hébergement + domaine chaque année'] },
   ],
   options: [
@@ -46,13 +53,17 @@ export const DEFAULT_TARIFS: Tarifs = {
 };
 
 export async function getTarifs(): Promise<Tarifs> {
-  try { return JSON.parse((await kvGet(KEY)) ?? 'null') ?? DEFAULT_TARIFS; } catch { return DEFAULT_TARIFS; }
+  let t: Tarifs;
+  try { t = JSON.parse((await kvGet(KEY)) ?? 'null') ?? DEFAULT_TARIFS; } catch { t = DEFAULT_TARIFS; }
+  // Grille déjà enregistrée avant le Pack Loueur : on l'ajoute sans toucher au reste (Kouider garde ses changements)
+  const missing = DEFAULT_TARIFS.packs.filter(p => p.id.startsWith('loueur-') && !t.packs.some(x => x.id === p.id));
+  return missing.length ? { ...t, packs: [...t.packs, ...missing] } : t;
 }
 
 const n = (x: number, cur: string) => `${x.toLocaleString('fr-FR')} ${cur}`;
 export function packPrice(p: Pack): string {
   return p.once != null ? `${n(p.once, p.currency)} une fois + ${n(p.renewal ?? 0, p.currency)}/an`
-    : `${n(p.monthly ?? 0, p.currency)}/mois ou ${n(p.yearly ?? 0, p.currency)}/an`;
+    : `${p.setup ? `${n(p.setup, p.currency)} d'installation + ` : ''}${n(p.monthly ?? 0, p.currency)}/mois ou ${n(p.yearly ?? 0, p.currency)}/an`;
 }
 
 export async function tarifsText(country?: Country): Promise<string> {

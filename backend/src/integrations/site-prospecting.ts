@@ -54,6 +54,21 @@ const CATEGORIES = [
   'plombier', 'électricien', 'onglerie', 'salon de thé',
 ];
 
+// Pack Loueur (08/12, demande de Kouider) : priorité aux agences de location de voitures, Oran + France.
+const LOUEUR_CATS = ['location de voiture', 'agence de location de voitures', 'location voiture aéroport'];
+const LOUEUR_CITIES = ['Oran, Algérie', 'Paris, France', 'Lyon, France', 'Marseille, France', 'Lille, France', 'Toulouse, France', 'Nice, France', 'Bordeaux, France', 'Saint-Denis, France'];
+const FOCUS_KEY = 'siteprospect:focus';
+export type ProspectFocus = 'loueurs' | 'tous';
+export async function getProspectFocus(): Promise<ProspectFocus> { return (await kvGet(FOCUS_KEY).catch(() => null)) === 'tous' ? 'tous' : 'loueurs'; }
+export async function setProspectFocus(f: ProspectFocus): Promise<void> { await kvSet(FOCUS_KEY, f); }
+/** Le commerce démarché est un loueur de voitures ? (catégorie notée à la découverte, ou types Google) */
+export const isLoueur = (p: { notes?: string | null }, types: string[] = []) =>
+  types.includes('car_rental') || /^(location de voiture|agence de location de voitures|location voiture aéroport) sans site/im.test(p.notes ?? '');
+const PAGE_KEY = 'loueur:page_url';
+import { LOUEUR_PAGE as LOUEUR_PAGE_DEFAULT } from './site-design.js';
+export { LOUEUR_PAGE_DEFAULT };
+export async function loueurPage(): Promise<string> { return (await kvGet(PAGE_KEY).catch(() => null)) || LOUEUR_PAGE_DEFAULT; }
+
 /** Infos Google gardées pour chaque commerce démarché (servent à faire la démo s'il dit oui). */
 export interface SiteProspectInfo {
   placeId: string; mapsUrl?: string; address: string; types: string[]; rating?: number; ratings?: number; social?: string;
@@ -158,10 +173,13 @@ export async function discoverSiteProspects(wanted: number): Promise<number> {
   const { data: rows } = await supabase.from('prospects').select('company').eq('segment', 'site_web').limit(3000);
   const known = new Set((rows ?? []).map((r: { company: string }) => companyKey(r.company)));
   const day = Math.floor(Date.now() / 86_400_000);
+  const loueurs = (await getProspectFocus()) === 'loueurs';
   let added = 0, searches = 0, emailLookups = 0;
   for (let i = 0; i < 6 && added < wanted; i++) {
-    const city = cities[(day + i) % cities.length]!;
-    const cat  = CATEGORIES[(day * 3 + i * 7) % CATEGORIES.length]!;
+    // Focus loueurs : 4 recherches sur 6 = agences de location (Oran un jour sur deux, sinon une ville de France)
+    const asLoueur = loueurs && i < 4;
+    const city = asLoueur ? LOUEUR_CITIES[(day + i) % LOUEUR_CITIES.length]! : cities[(day + i) % cities.length]!;
+    const cat  = asLoueur ? LOUEUR_CATS[(day + i) % LOUEUR_CATS.length]! : CATEGORIES[(day * 3 + i * 7) % CATEGORIES.length]!;
     const hits = await textSearch(`${cat} ${city}`).catch(err => { console.error('[site-prospect] recherche:', err instanceof Error ? err.message : err); return [] as Hit[]; });
     searches++;
     for (const h of hits) {
@@ -169,6 +187,7 @@ export async function discoverSiteProspects(wanted: number): Promise<number> {
       if (h.business_status && h.business_status !== 'OPERATIONAL') continue;
       if ((h.user_ratings_total ?? 0) < 5) continue;   // commerce réellement actif
       if (known.has(companyKey(h.name))) continue;
+      if (/\bfik\b/i.test(h.name)) continue;   // jamais nous-mêmes
       const d = await details(h.place_id).catch(() => null);
       if (!d || (d.website && !NOT_A_SITE.test(d.website))) { known.add(companyKey(h.name)); continue; }  // a déjà un vrai site
       emailLookups++;
@@ -195,8 +214,13 @@ export async function discoverSiteProspects(wanted: number): Promise<number> {
 export async function writeSiteOutreach(p: Prospect): Promise<{ subject: string; body: string; lang: string } | null> {
   const info = await getSiteInfo(p.id);
   const country = await countryOf(p.city);
+  const loueurMail = isLoueur(p, info?.types)
+    ? `\nCE COMMERCE EST UNE AGENCE DE LOCATION DE VOITURES : parle de SES clients (${country === 'Algérie' ? 'la diaspora qui prépare ses vacances depuis la France, ' : ''}les voyageurs) ` +
+      `qui cherchent une voiture le soir et veulent voir les voitures, les prix par jour et réserver tout de suite ; la démo montrera ses voitures et une réservation en ligne ` +
+      `(voiture, dates aller/retour, lieu de remise) qui arrive sur son téléphone. Le manque : sans site, ces demandes partent chez un autre loueur.\n`
+    : '';
   const out = parseJson<{ subject: string; body: string }>(await ask(
-    `Tu écris le PREMIER mail de Kouider (FIK Sites, création de sites web pour commerces) à un commerce qui n'a PAS de site internet. ` +
+    `Tu écris le PREMIER mail de Kouider (FIK Sites, création de sites web pour commerces) à un commerce qui n'a PAS de site internet. ` + loueurMail +
     `But unique : qu'il réponde « oui » pour recevoir une DÉMO de son futur site, préparée avec les infos de sa fiche Google ` +
     `(nom, adresse, horaires, photos, avis). Sans engagement, rien à payer pour voir la démo.\n` +
     `TON : professionnel, confiant et humain — un artisan du web qui a VRAIMENT regardé son commerce, pas une agence qui envoie en masse. ` +
@@ -319,7 +343,9 @@ export async function sendDemo(p: Prospect, base: Pick<ReplyBase, 'gmail_thread_
     if ((await countSentToday(ACCOUNT)) >= DAILY_CAP) throw new Error(`limite de ${DAILY_CAP} mails/jour atteinte — la démo partira à la prochaine vérification`);
     const info = await getSiteInfo(p.id);
     let demo = info?.demoSlug ? await loadDemo(p.company) : null;
-    if (!demo || demo.slug !== info?.demoSlug) demo = await buildDemo(`${p.company} ${info?.address ?? p.city}`, '', info?.placeId);
+    const loueur = isLoueur(p, info?.types);
+    if (!demo || demo.slug !== info?.demoSlug) demo = await buildDemo(`${p.company} ${info?.address ?? p.city}`,
+      loueur ? 'Agence de location de voitures : kind « location », ses voitures avec prix par jour, formulaire de réservation.' : '', info?.placeId);
     const invented = demo.content.invented;
     const out = parseJson<{ body: string }>(await ask(
       'Tu écris la réponse de Kouider (FIK Sites) à un commerce qui a accepté de recevoir la démo de son site. Français, vouvoiement, ' +
@@ -339,6 +365,7 @@ export async function sendDemo(p: Prospect, base: Pick<ReplyBase, 'gmail_thread_
     body = body.replace('{{LIEN}}', demo.url)
       .replace('{{INVENTE}}', invented.map(x => `- ${x}`).join('\n'));
     if (invented.length && !invented.every(x => body.includes(x))) body += `\n\nÉléments inventés pour la démo :\n${invented.map(x => `- ${x}`).join('\n')}`;
+    if (loueur) body += `\n\n🎬 Comment ça marche (vidéo de 1 minute, guide, installation sur téléphone) :\n${await loueurPage()}`;
     body += `\n\n👉 ${RDV_LINE} ${rdvLink(p.id)}`;
     body += `\n\n${SIGNATURE}`;
     const subjBase = base.last_subject || p.last_subject || `Démo du site ${p.company}`;
