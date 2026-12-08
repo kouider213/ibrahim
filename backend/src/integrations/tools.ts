@@ -3,6 +3,7 @@ import { JARVIS3_TOOLS } from './jarvis3-tools.js';
 import { mesRecordsTool } from './forme-records.js';
 import { mesBiensTool } from './mes-biens.js';
 import { maSocieteTool } from './company.js';
+import { mesDocumentsTool } from './sent-docs.js';
 import { gestionTool } from './gestion-biens.js';
 import { IPHONE_TOOL } from './iphone-tool-def.js';
 import { JARVIS4_TOOLS } from './jarvis4-tools.js';
@@ -900,6 +901,7 @@ Retourne: { status, db_id, job_id, remind_at_utc, local_time, timezone_used, utc
   // ─── MES BIENS (04/12) : propriétaire, dépenses, documents, associé — définition dans mes-biens.ts ───
   mesBiensTool,
   maSocieteTool,
+  mesDocumentsTool,
 
   // ─── GESTION DE BIENS (04/12) : grille propriétaires, simulateur, message, prospects — gestion-biens.ts ───
   gestionTool,
@@ -1878,12 +1880,12 @@ Ne dis "appel programmé" que si le résultat commence par ✅.`,
   },
   {
     name: 'update_lead_status',
-    description: 'Changer le statut d\'un lead/demande (nouveau → en_cours → conclu/perdu). Ex: "marque la demande de Karim comme conclue".',
+    description: 'Changer le statut d\'un lead/demande (nouveau → en_cours → conclu/perdu), y compris les demandes WhatsApp et TikTok. Ex: "marque la demande de Karim comme conclue". status "supprimé" = « supprime / efface la demande de X », « ce message de X n\'existe pas, arrête de m\'en parler » : ses demandes WhatsApp/TikTok sont effacées et elle ne revient plus jamais (le nom peut être mal écrit : « Sirine » trouve « Sherine💍 »).',
     input_schema: {
       type: 'object' as const,
       properties: {
         lead_query: { type: 'string', description: 'Nom du client ou critère du lead.' },
-        status:     { type: 'string', enum: ['nouveau', 'en_cours', 'conclu', 'perdu'], description: 'Nouveau statut.' },
+        status:     { type: 'string', enum: ['nouveau', 'en_cours', 'conclu', 'perdu', 'supprimé'], description: 'Nouveau statut. supprimé = effacer pour de bon (WhatsApp/TikTok).' },
         notes:      { type: 'string', description: 'Note optionnelle.' },
       },
       required: ['lead_query', 'status'],

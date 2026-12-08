@@ -1049,6 +1049,8 @@ export async function queueTelegramFile(base64: string, filename: string, captio
   while (_tmpFiles.size >= 40) _tmpFiles.delete(_tmpFiles.keys().next().value!);
   const id = randomBytes(16).toString('hex');
   _tmpFiles.set(id, { buf: Buffer.from(base64, 'base64'), name: filename, at: Date.now() });
+  // 08/12 : gardé aussi en base → le lien marche même si ce fichier vient d'un autre serveur (VPS) + outil mes_documents
+  await (await import('../../integrations/sent-docs.js')).saveSentDoc(id, _tmpFiles.get(id)!.buf, filename, caption).catch(e => console.warn('[docs] non gardé :', e));
   const api = process.env['PUBLIC_API_URL'] ?? 'https://ibrahim-backend-production.up.railway.app';
   const { queueTelegramMessage } = await import('../../notifications/tg-outbox.js');
   await queueTelegramMessage(caption, undefined, 'kouider', { url: `${api}/api/nexus/tmpfile/${id}`, name: filename });

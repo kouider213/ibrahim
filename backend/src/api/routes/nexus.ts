@@ -186,8 +186,11 @@ router.get('/globe/:kind', requireMobileAuth, async (req, res) => {
 router.get('/journal', requireMobileAuth, (_req, res) => { res.json({ ok: true, items: getNexusJournal() }); });
 
 // GET /api/nexus/tmpfile/:id — fichier du PC envoyé sur Telegram (lien aléatoire, 26 h) que tgcall récupère
-router.get('/tmpfile/:id', (req, res) => {
-  const f = /^[0-9a-f]{32}$/.test(String(req.params['id'])) ? takeTmpFile(String(req.params['id'])) : null;
+router.get('/tmpfile/:id', async (req, res) => {
+  const id = String(req.params['id']);
+  const ok = /^[0-9a-f]{32}$/.test(id);
+  // 08/12 : pas en mémoire ici (fichier fait sur un autre serveur, ou redémarrage) → copie gardée en base
+  const f = ok ? (takeTmpFile(id) ?? await (await import('../../integrations/sent-docs.js')).loadSentDoc(id)) : null;
   if (!f) { res.status(404).send('Expiré'); return; }
   res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(f.name)}"`);
   res.type('application/octet-stream').send(f.buf);
