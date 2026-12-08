@@ -486,13 +486,17 @@ const SAME_EX: RegExp[] = [
   /^(?!.*(unilateral|one arm|1 bras|haltere|dumbbell|barre|barbell|machine|t-bar|inverse)).*(tirage poulie basse|tirage horizontal|tirage assis|rowing (assis )?poulie|rowing assis|seated (cable )?row|cable seated row)/,
   /^(?!.*(unilateral|one arm|1 bras|serre|close|neutre|inverse|reverse)).*(tirage poulie haute|tirage vertical|wide grip lat pulldown|lat pulldown)/,
   /^(?!.*(haltere|dumbbell|poulie|cable)).*(papillon|butterfly|pec deck|ecarte (assis )?machine)/,
+  // 08/12 : programme refait avec ses noms → les charges notées sous le nom anglais de la bibliothèque suivent
+  /^(?!.*(haltere|dumbbell|machine|smith)).*(developpe decline|decline (barbell )?bench)/,
+  /^(?!.*(assist|band|elastique|serre|close|inverse)).*(^| )(tractions?|pull ?ups?|pullups)( |$)/,
+  /^(?!.*(haltere|dumbbell|poulie|cable|t bar)).*(rowing machine|iso row|leverage iso row|row machine)/,
 ];
 const exLabel = (id: string) => exNamesMap[id.replace(/~.*$/, '')] ?? id.replace(/~.*$/, '').replace(/^(push|pull|legs|cardio|upper|core)_/, '').replace(/[_-]+/g, ' ');
 export const sameExercise = (a: string, b: string) => { const x = norm(a).replace(/[_-]+/g, ' '), y = norm(b).replace(/[_-]+/g, ' '); return SAME_EX.some(r => r.test(x) && r.test(y)); };
 /** Poids du corps : pas de kg — la progression, c'est 1 rep propre de plus. */
 function bwSuggest(e: Exercise, log: SessionLog[]): Suggestion {
   for (let i = log.length - 1; i >= 0; i--) {
-    const sets = log[i]!.sets.filter(s => (s.ex === e.id || slotless(s.ex) === slotless(e.id) || sameName(exNamesMap[s.ex.replace(/~.*$/, '')], e.name)) && s.reps && !(s.kg && s.kg > 0));
+    const sets = log[i]!.sets.filter(s => (s.ex === e.id || slotless(s.ex) === slotless(e.id) || sameName(exNamesMap[s.ex.replace(/~.*$/, '')], e.name) || sameExercise(exLabel(s.ex), e.name)) && s.reps && !(s.kg && s.kg > 0));
     if (!sets.length) continue;
     const reps = sets.map(s => s.reps!);
     const d = `${log[i]!.date.slice(8)}/${log[i]!.date.slice(5, 7)}`;
@@ -575,14 +579,18 @@ export function fitSession(type: SessionType, minutes: number, date?: string): {
   const bi = wantBi && !coreDay ? s.exercises.filter(e => isBiceps(e.name)).slice(0, 1) : [];
   const keepAbs = coreDay ? [] : abs.slice(-nAbs);
   const cardio = coreDay ? s.exercises.filter(e => e.muscle === 'cardio') : [];
-  const kept = new Set([...bi, ...keepAbs, ...cardio]);
+  // 08/12 : les compléments OPTIONNELS ne réservent plus de place : avant, 2 abdos + 1 curl optionnels faisaient sauter
+  // les élévations latérales, le développé épaules et les triceps de sa séance (créneau 65 min). Ils passent s'il reste du temps.
+  const kept = new Set([...bi, ...keepAbs, ...cardio].filter(e => !e.optional));
+  const extra = [...bi, ...keepAbs].filter(e => e.optional);
   const reserve = [...kept].reduce((a, e) => a + exMinutes(e), 0);
   for (const e of s.exercises) {
-    if (kept.has(e)) continue;
+    if (kept.has(e) || extra.includes(e)) continue;
     if (used + exMinutes(e) > budget - reserve && out.length >= 2) continue;   // continue : un exercice plus court peut encore entrer
     out.push(e); used += exMinutes(e);
   }
   for (const e of kept) { out.push(e); used += exMinutes(e); }
+  for (const e of extra) if (used + exMinutes(e) <= budget + 6) { out.push(e); used += exMinutes(e); }
   // même ordre que son programme (rien n'est déplacé, on retire seulement ce qui ne rentre pas)
   const chosen = new Set(out); out.splice(0, out.length, ...s.exercises.filter(e => chosen.has(e)));
   const left = budget - used;
