@@ -1,8 +1,8 @@
 // 08/12/2026 Kouider : « j'ai besoin d'un document détaillé de tout ce que fait FIK Conciergerie, comment on travaille,
 // pour le présenter à un notaire pour créer ma société ; est-ce qu'il me fait le bon truc (SEL ou autre) » puis
 // « envoie-le-moi sur Telegram en pro, Dzaryx doit savoir le faire, n'oublie aucun détail ».
-// → Dossier écrit ICI (pas par une IA : rien d'inventé), rempli avec la fiche société et la grille de gestion en direct,
-//   rendu en PDF soigné (renderLocalPdf : couverture + sommaire) et envoyé sur Telegram. Outil ma_societe action dossier_notaire.
+// → Dossier écrit ICI (pas par une IA : rien d'inventé), rempli avec la fiche société en direct,
+//   sans chiffres, prénoms ni adresse (08/12), rendu en PDF soigné (renderLocalPdf : couverture + sommaire) et envoyé sur Telegram. Outil ma_societe action dossier_notaire.
 // Les règles algériennes sont des repères généraux, présentés comme « à confirmer avec le notaire ».
 import type { DocSpec } from './pro-doc.js';
 import type { Company } from './company.js';
@@ -19,18 +19,15 @@ const PREP_FR: Record<string, string> = {
 };
 
 // Faits privés (résidence, chiffres, prénoms des partenaires) : JAMAIS dans ce fichier (repo public) → app_kv « notaire:faits » (JSON).
-export interface NotaireFacts { residence?: string; pays?: string; ca?: string; margeSite?: string; margeReelle?: string; proprietaire?: string; brasDroit?: string }
-export interface NotaireExtras extends NotaireFacts { gestionPct?: number; gestionPctMulti?: number; gestionMultiFrom?: number; gestionLongue?: string; associe?: string }
+// 08/12 Kouider : pas de prénoms de partenaires, pas de chiffres (CA, marges, %), pas d'adresse (pas encore de local).
+export interface NotaireFacts { residence?: string; pays?: string }
+export interface NotaireExtras extends NotaireFacts { associe?: string }
 
 export function buildNotaireSpec(c: Company, x: NotaireExtras = {}): DocSpec {
-  const pct = x.gestionPct ?? 20, pctMulti = x.gestionPctMulti ?? 18, multiFrom = x.gestionMultiFrom ?? 3;
-  const longue = x.gestionLongue ?? '1 mois de loyer, une seule fois, quand le locataire signe';
   const done = (c.prep ?? []).map(k => PREP_FR[k]).filter(Boolean);
   const numeros = [c.rc && `RC ${c.rc}`, c.nif && `NIF ${c.nif}`, c.nis && `NIS ${c.nis}`, c.ai && `AI ${c.ai}`].filter(Boolean).join(' · ');
   const seul = !x.associe;
   const loin = x.residence ? `, qui réside ${x.residence} et gère l'activité à distance` : '';
-  const prop = x.proprietaire ? `${x.proprietaire}, propriétaire du parc` : 'Le propriétaire du parc';
-  const bras = x.brasDroit ?? 'Le bras droit sur place';
   const pays = x.pays ?? 'à l\'étranger';
 
   return {
@@ -56,8 +53,8 @@ export function buildNotaireSpec(c: Company, x: NotaireExtras = {}): DocSpec {
           { type: 'h2', text: 'Fiche d\'identité' },
           { type: 'bullets', items: [
             '**Nom officiel voulu** : FIK Conciergerie (sur Internet, aussi connue sous « FK Location » pour la recherche Google ; ce nom ne figure pas sur les documents légaux).',
-            '**Agence** : rue Derbouz Draoua Houari, Hay Badr, Oran 31300.',
-            '**Remise et retour des voitures** : aéroport d\'Oran Ahmed Ben Bella (Es-Sénia) ou agence de Hay Badr.',
+            '**Adresse** : pas encore de local ; le siège à Oran reste à définir (bail ou domiciliation).',
+            '**Remise et retour des voitures** : aéroport d\'Oran Ahmed Ben Bella (Es-Sénia).',
             `**Fondateur et dirigeant** : Kouider${c.gerant ? ` (${c.gerant})` : ''}${loin}.`,
             '**Clients** : diaspora algérienne en vacances, familles, voyageurs, entreprises en mission (offres sur devis).',
             '**Canaux** : site fikconciergerie.com (réservation en ligne, français, arabe, anglais), WhatsApp, TikTok ; e-mail contact@fikconciergerie.com.',
@@ -77,7 +74,6 @@ export function buildNotaireSpec(c: Company, x: NotaireExtras = {}): DocSpec {
             'Sans caution : passeport (ou carte d\'identité) et permis valides suffisent ; photo de la pièce d\'identité demandée à la réservation.',
             'Kilométrage illimité ; prix par jour affiché sur la fiche de chaque voiture, sans frais cachés.',
             'Seule option : siège bébé offert sur demande.',
-            'Voitures phares : Hyundai Creta, Fiat 500X, Renault Duster.',
             '**Revenu de FIK** : la différence entre le prix payé par le client et le prix par jour versé au propriétaire de la voiture.',
             '**Réglementée** : oui, agence de location de véhicules.',
           ] },
@@ -92,8 +88,8 @@ export function buildNotaireSpec(c: Company, x: NotaireExtras = {}): DocSpec {
           { type: 'bullets', items: [
             'Mise en relation pour louer ou vendre des biens à Oran.',
             'Gestion de biens pour des propriétaires (location courte durée) : annonce et photos, réponses aux voyageurs, accueil et remise des clés, ménage et linge entre deux séjours, suivi du bien, relevé chaque mois.',
-            `**Revenu de FIK** : ${pct} % des loyers encaissés (${pctMulti} % à partir de ${multiFrom} biens), rien si le bien n\'est pas loué ; ménage payé par le voyageur.`,
-            `Location à l\'année : ${longue} pour trouver le locataire ; gestion mensuelle sur devis.`,
+            '**Revenu de FIK** : une commission sur les loyers encaissés, rien si le bien n\'est pas loué.',
+            'Location à l\'année : honoraires pour trouver le locataire ; gestion mensuelle sur devis.',
             '**Réglementée** : oui, agent immobilier (agrément).',
           ] },
           { type: 'h2', text: '4. Vente de voitures' },
@@ -118,9 +114,9 @@ export function buildNotaireSpec(c: Company, x: NotaireExtras = {}): DocSpec {
           { type: 'numbers', items: [
             '**Demande** : le client réserve sur le site, par WhatsApp ou via TikTok ; il donne ses dates, la voiture voulue, sa date de naissance et une photo de sa pièce d\'identité (gardée de façon privée, effacée après la location).',
             '**Vérification** : FIK vérifie la disponibilité auprès du propriétaire avant de confirmer ; aucune disponibilité n\'est promise sans cette vérification.',
-            '**Confirmation et acompte** : le client reçoit une confirmation écrite (dates, total, lieu de remise) et verse un acompte de 3 jours de location, déduit du total.',
+            '**Confirmation et acompte** : le client reçoit une confirmation écrite (dates, total, lieu de remise) et verse un acompte, déduit du total.',
             '**Contrat** : le contrat de location est signé en ligne avant l\'arrivée.',
-            '**Remise de la voiture** : à l\'aéroport d\'Oran ou à l\'agence de Hay Badr ; à la remise, la location est réglée en totalité.',
+            '**Remise de la voiture** : à l\'aéroport d\'Oran ; à la remise, la location est réglée en totalité.',
             '**Retour** : le client rend la voiture à l\'aéroport d\'Oran.',
             '**Paiement du propriétaire** : FIK lui reverse son prix par jour et garde la différence.',
           ] },
@@ -133,43 +129,24 @@ export function buildNotaireSpec(c: Company, x: NotaireExtras = {}): DocSpec {
           ] },
           { type: 'h2', text: 'Paiements' },
           { type: 'bullets', items: [
-            'Acompte de 3 jours puis solde à la remise de la voiture.',
+            'Acompte à la réservation, solde à la remise de la voiture.',
             'Les clients de la diaspora paient en euros (prix affichés en euros sur le site).',
             'À organiser avec la société : encaissement en Algérie (compte en dinars, compte devises) et terminal de paiement.',
           ] },
         ],
       },
       {
-        title: 'Organisation et partenaires',
+        title: 'Travail avec les propriétaires',
         blocks: [
-          { type: 'p', text: `Kouider est le seul dirigeant et le seul à traiter avec les clients. Les voitures et une partie des biens immobiliers appartiennent à des partenaires.` },
+          { type: 'p', text: '**Pour le moment, FIK n\'est propriétaire ni de voitures ni de biens immobiliers : elle travaille avec des propriétaires.** L\'objectif est de devenir propriétaire de ses propres voitures et biens.' },
           { type: 'bullets', items: [
-            `**Kouider** — fondateur : clients, réservations, prix, marketing, gestion. Dans la société : gérant et ${seul ? 'associé unique' : 'associé'}.`,
-            `**${prop}** — possède les voitures louées et des biens immobiliers ; aucun contact avec les clients. Dans la société : partenaire fournisseur, **pas associé** ; un contrat de mise à disposition des véhicules est à prévoir.`,
-            `**${bras}** — aide sur place à Oran. ${x.associe ? `Associé de la société.` : 'Associé possible plus tard, à décider.'}`,
-            '**Autres propriétaires** — confient un logement à gérer ou une voiture à vendre : clients de la gestion de biens, avec un contrat de mandat.',
+            'Les propriétaires confient à FIK leurs voitures, leurs logements à gérer ou les véhicules à vendre.',
+            'FIK s\'occupe de tout le reste : clients, réservations, contrats, remise et retour, encaissement.',
+            'Le propriétaire reçoit le prix convenu à l\'avance ; FIK garde la différence ou sa commission.',
+            `Kouider est le seul dirigeant${x.associe ? ` ; ${x.associe} est associé` : ''}.`,
+            'Quand FIK aura ses propres voitures ou biens, tout le bénéfice reviendra à la société.',
           ] },
-          { type: 'h2', text: 'Répartition des revenus' },
-          { type: 'bullets', items: [
-            'Location d\'une voiture d\'un partenaire : le propriétaire reçoit son prix par jour fixé à l\'avance ; FIK garde le reste.',
-            'Bien géré : FIK garde son pourcentage et reverse le loyer au propriétaire.',
-            'Bien ou voiture appartenant à Kouider : tout le bénéfice revient à la société.',
-          ] },
-          { type: 'p', text: '**Point à signaler au notaire** : la société louera des voitures qui ne sont pas à son nom. Il faut savoir si la réglementation des agences de location l\'autorise, ou si les voitures doivent être au nom de la société (achat, apport ou location longue durée).' },
-        ],
-      },
-      {
-        title: 'Chiffres et modèle économique',
-        blocks: [
-          { type: 'p', text: `L'activité est encore petite et très saisonnière${x.ca ? ` : ${x.ca}` : ''}, concentrée sur l'été et les fêtes de fin d'année.` },
-          { type: 'bullets', items: [
-            ...(x.ca ? [`Chiffre d'affaires location : ${x.ca}.`] : []),
-            ...(x.margeSite ? [`Marge par jour au prix du site : ${x.margeSite}.`] : []),
-            ...(x.margeReelle ? [`Marge par jour quand le prix est négocié : ${x.margeReelle}.`] : []),
-            'Acompte : 3 jours de location. Durée minimum : 4 jours.',
-            'Saisons fortes : juillet-août et décembre (vacances de la diaspora).',
-          ] },
-          { type: 'p', text: 'Conséquence : les premières années, le chiffre d\'affaires restera bas. Il faut une structure dont les frais fixes (comptable, déclarations, sécurité sociale) restent supportables, mais qui couvre toutes les activités, ce que le statut auto-entrepreneur ne permet pas.' },
+          { type: 'p', text: '**Point à signaler au notaire** : la société louera des voitures qui ne sont pas à son nom. Il faut savoir si la réglementation des agences de location l\'autorise, avec quel contrat avec le propriétaire, ou si les voitures doivent être au nom de la société (achat, apport ou location longue durée).' },
         ],
       },
       {
@@ -246,7 +223,7 @@ export function buildNotaireSpec(c: Company, x: NotaireExtras = {}): DocSpec {
             'Inscription au registre du commerce (CNRC), puis NIF, NIS et article d\'imposition.',
             'Affiliation CASNOS du gérant, compte bancaire professionnel.',
             'Assurances au nom de la société (véhicules loués, responsabilité civile).',
-            'Contrats écrits avec les propriétaires des voitures et des biens.',
+            'Contrats écrits avec les propriétaires des voitures et des biens confiés.',
             ...(x.residence ? [`Tant que Kouider vit ${pays} : déclarer là-bas les parts, le compte bancaire algérien et les revenus (convention fiscale avec l'Algérie), avec un comptable de ce pays.`] : []),
           ] },
           ...(done.length ? [{ type: 'p' as const, text: `**Déjà fait** : ${done.join(', ')}.` }] : []),
@@ -266,15 +243,11 @@ export async function sendNotaireDossier(associe?: string): Promise<string> {
     const { kvGet } = await import('./app-store.js');
     Object.assign(extras, JSON.parse((await kvGet('notaire:faits')) ?? '{}') as NotaireFacts);
   } catch { /* faits privés absents : texte générique */ }
-  try {
-    const g = await (await import('./gestion-biens.js')).grille();
-    Object.assign(extras, { gestionPct: g.pct, gestionPctMulti: g.pctMulti, gestionMultiFrom: g.multiFrom, gestionLongue: g.longueRecherche });
-  } catch { /* grille par défaut */ }
   const spec = buildNotaireSpec(c, extras);
   const { renderLocalPdf } = await import('./pro-doc.js');
   const pdf = await renderLocalPdf(spec);
   const { queueTelegramFile } = await import('../actions/handlers/nexus-relay.js');
   await queueTelegramFile(pdf.toString('base64'), 'FIK_Conciergerie_dossier_notaire.pdf',
     `📄 Dossier pour le notaire — FIK Conciergerie (${spec.sections.length} parties). Forme conseillée : ${extras.associe ? 'SARL' : 'EURL'} ; la SEL ne convient pas.`);
-  return `✅ Dossier notaire envoyé sur Telegram en PDF (${spec.sections.length} parties : activités, fonctionnement, partenaires, chiffres, forme de société, objet social, questions au notaire, documents et étapes). Forme conseillée : ${extras.associe ? `SARL avec ${extras.associe}` : 'EURL (seul)'} ; SEL = non (professions libérales).`;
+  return `✅ Dossier notaire envoyé sur Telegram en PDF (${spec.sections.length} parties : activités, fonctionnement, travail avec les propriétaires, forme de société, objet social, questions au notaire, documents et étapes). Forme conseillée : ${extras.associe ? `SARL avec ${extras.associe}` : 'EURL (seul)'} ; SEL = non (professions libérales).`;
 }

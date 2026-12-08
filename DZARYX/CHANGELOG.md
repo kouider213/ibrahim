@@ -1,3 +1,7 @@
+## 2026-12-08 (6) — Dossier notaire allégé
+- Kouider : enlever Houari (propriétaire et beau-frère), les chiffres, l'adresse de Hay Badr (pas d'adresse pour le moment) ; dire que FIK n'est pas encore propriétaire, travaille avec des propriétaires et compte le devenir.
+- Partie « Chiffres » supprimée, « Organisation et partenaires » → « Travail avec les propriétaires », % de gestion et acompte chiffré retirés ; notaire:faits = résidence seulement.
+
 ## 2026-12-08 (5) — Dossier pour le notaire (ma_societe dossier_notaire)
 - Kouider : « un document détaillé de tout ce que fait FIK, pour le notaire qui crée ma société ; SEL ou autre ? » puis « envoie-le sur Telegram en pro, Dzaryx doit savoir le faire, n'oublie aucun détail ».
 - integrations/notaire-dossier.ts : dossier écrit dans le code (aucune invention d'IA), 9 parties (présentation, 5 activités, parcours client, partenaires, chiffres, forme EURL/SARL — SEL = non, checklist des statuts, objet social, questions au notaire, documents et étapes), PDF pdfkit (couverture + sommaire) → Telegram. Fiche société + grille gestion en direct.
