@@ -1,3 +1,8 @@
+## 2026-12-08 (2) — FORME : programme selon photos + performances
+- Programme refait d'après ses photos (V du dos, épaules, bas des pecs = surtout gras), la photo cible et ses perfs : 7 exercices fixes par séance (on répète les mêmes pour progresser), noms identiques à son historique pour garder les charges, repères kg dans les conseils, élévations latérales 4×/semaine.
+- fitSession : les compléments optionnels (abdos/curl) ne réservent plus de place → ils faisaient sauter épaules, latérales et triceps du créneau 65 min.
+- SAME_EX : décliné/Decline Bench, Tractions/Pullups, Rowing machine/Iso Row ; bwSuggest utilise aussi sameExercise.
+
 ## 2026-12-08 — FORME : dos en priorité, 4 séances/semaine max
 - Constat : 6 séries de dos sur les 4 dernières séances (contre 30+ pecs) → programme refait (kv, sauvegarde dzaryx-bench/backup_program_2026-12-08.json) : DOS A · Largeur & Biceps / BAS DES PECS · Épaules & Triceps / DOS B · Épaisseur & Bras / BAS DES PECS · Bras & Dos. Dos dans chaque séance, ~22 séries/semaine ; ABDOS + CARDIO retiré (abdos restent en compléments optionnels).
 - Règle sport ajoutée : max 4 séances/semaine, priorités dos > bras > bas des pecs.
