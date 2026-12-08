@@ -130,8 +130,8 @@ export function buildNotaireSpec(c: Company, x: NotaireExtras = {}): DocSpec {
           { type: 'h2', text: 'Paiements' },
           { type: 'bullets', items: [
             'Acompte à la réservation, solde à la remise de la voiture.',
-            'Les clients de la diaspora paient en euros (prix affichés en euros sur le site).',
-            'À organiser avec la société : encaissement en Algérie (compte en dinars, compte devises) et terminal de paiement.',
+            'Les clients paient en euros ou en dinars, au choix.',
+            'À organiser avec la société : encaissement des deux monnaies en Algérie (compte en dinars et compte en devises) et terminal de paiement.',
           ] },
         ],
       },
@@ -198,6 +198,7 @@ export function buildNotaireSpec(c: Company, x: NotaireExtras = {}): DocSpec {
             ...(x.residence ? [`Je réside ${x.residence} : puis-je être gérant à distance ? Faut-il une procuration pour quelqu'un sur place à Oran ?`] : []),
             'Pour le siège à Oran, faut-il un bail commercial ou une domiciliation suffit-elle ?',
             'Quel est le coût total (honoraires, enregistrement, publication au BOAL, CNRC) et le délai jusqu\'au registre du commerce ?',
+            'Les clients paient en euros ou en dinars : comment la société peut-elle encaisser légalement les deux (compte devises, déclaration) ?',
             'Quels documents dois-je apporter ?',
             'Après la création, quelles démarches suivent (NIF, NIS, article d\'imposition, CASNOS, compte bancaire, assurances) ?',
           ] },
