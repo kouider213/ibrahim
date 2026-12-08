@@ -4,7 +4,7 @@
 // → Dossier écrit ICI (pas par une IA : rien d'inventé), rempli avec la fiche société en direct,
 //   sans chiffres, prénoms ni adresse (08/12), rendu en PDF soigné (renderLocalPdf : couverture + sommaire) et envoyé sur Telegram. Outil ma_societe action dossier_notaire.
 // Les règles algériennes sont des repères généraux, présentés comme « à confirmer avec le notaire ».
-import type { DocSpec } from './pro-doc.js';
+import type { DocSpec, Block, Section } from './pro-doc.js';
 import type { Company } from './company.js';
 
 const STATUS_FR: Record<string, string> = {
@@ -53,7 +53,7 @@ export function buildNotaireSpec(c: Company, x: NotaireExtras = {}): DocSpec {
           { type: 'h2', text: 'Fiche d\'identité' },
           { type: 'bullets', items: [
             '**Nom officiel voulu** : FIK Conciergerie (sur Internet, aussi connue sous « FK Location » pour la recherche Google ; ce nom ne figure pas sur les documents légaux).',
-            '**Adresse** : pas encore de local ; le siège à Oran reste à définir (bail ou domiciliation).',
+            c.siege?.trim() ? `**Siège** : ${c.siege.trim()}.` : '**Adresse** : pas encore de local ; le siège à Oran reste à définir (bail ou domiciliation).',
             '**Remise et retour des voitures** : aéroport d\'Oran Ahmed Ben Bella (Es-Sénia).',
             `**Fondateur et dirigeant** : Kouider${c.gerant ? ` (${c.gerant})` : ''}${loin}.`,
             '**Clients** : diaspora algérienne en vacances, familles, voyageurs, entreprises en mission (offres sur devis).',
@@ -234,8 +234,64 @@ export function buildNotaireSpec(c: Company, x: NotaireExtras = {}): DocSpec {
   };
 }
 
+// ── Modifications demandées par Kouider (08/12 : « tout ça Dzaryx doit savoir le faire ») ─────────────
+// « enlève X du dossier notaire » / « ajoute Y dans la partie Z » : gardées dans app_kv notaire:modifs et
+// réappliquées à chaque nouvelle version. Règles déjà intégrées (demandées le 08/12) : pas de prénoms de
+// partenaires, pas de chiffres (CA, marges, %), pas d'adresse tant qu'il n'a pas de local (siège = fiche société).
+export interface NotaireModifs { retirer: string[]; ajouter: Array<{ partie?: string; texte: string }> }
+const MKEY = 'notaire:modifs';
+const norm = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\*\*/g, '').toLowerCase().replace(/[’']/g, "'").replace(/\s+/g, ' ').trim();
+
+export async function getModifs(): Promise<NotaireModifs> {
+  try { const { kvGet } = await import('./app-store.js'); const m = JSON.parse((await kvGet(MKEY)) ?? '{}') as Partial<NotaireModifs>; return { retirer: m.retirer ?? [], ajouter: m.ajouter ?? [] }; }
+  catch { return { retirer: [], ajouter: [] }; }
+}
+async function saveModifs(m: NotaireModifs) { const { kvSet } = await import('./app-store.js'); await kvSet(MKEY, JSON.stringify(m)); }
+
+/** Retire toute phrase / puce / partie contenant un des mots demandés ; ajoute les textes demandés. Pur (testable). */
+export function applyModifs(spec: DocSpec, m: NotaireModifs): { spec: DocSpec; misses: string[] } {
+  const keys = m.retirer.map(norm).filter(Boolean);
+  const hit = new Set<string>();
+  const has = (t: string) => { const n = norm(t); const k = keys.find(x => n.includes(x)); if (k) hit.add(k); return !!k; };
+  const sections = spec.sections
+    .filter(sec => !has(sec.title))
+    .map((sec): Section => { let skip = false; return { ...sec, blocks: sec.blocks.flatMap((bl): Block[] => {
+      // un sous-titre retiré emporte tout ce qui le suit jusqu'au sous-titre suivant
+      if (bl.type === 'h2') { skip = has(bl.text); return skip ? [] : [bl]; }
+      if (skip) return [];
+      if (bl.type === 'p') return has(bl.text) ? [] : [bl];
+      if (bl.type === 'bullets' || bl.type === 'numbers') { const items = bl.items.filter(x => !has(x)); return items.length ? [{ ...bl, items }] : []; }
+      if (bl.type === 'kpis') { const items = bl.items.filter(x => !has(`${x.value} ${x.label}`)); return items.length ? [{ ...bl, items }] : []; }
+      return [bl];
+    }) }; })
+    .filter(sec => sec.blocks.length);
+  const summary = spec.summary.filter(x => !has(x));
+  const extra: string[] = [];
+  for (const a of m.ajouter) {
+    const sec = a.partie ? sections.find(x => norm(x.title).includes(norm(a.partie!))) : undefined;
+    if (sec) sec.blocks.push({ type: 'p', text: a.texte }); else extra.push(a.texte);
+  }
+  if (extra.length) sections.push({ title: 'Compléments', blocks: [{ type: 'bullets', items: extra }] });
+  return { spec: { ...spec, summary, sections }, misses: keys.filter(k => !hit.has(k)) };
+}
+
+export interface NotaireInput { associe?: string; retirer?: string; ajouter?: string; partie?: string; annuler?: string; reset?: boolean; modifs?: boolean }
+
 /** Construit le dossier avec les données en direct, rend le PDF et l'envoie sur Telegram. */
-export async function sendNotaireDossier(associe?: string): Promise<string> {
+export async function sendNotaireDossier(input: NotaireInput = {}): Promise<string> {
+  const associe = input.associe;
+  let m = await getModifs();
+  const list = (x: NotaireModifs) => [...x.retirer.map(r => `− « ${r} »`), ...x.ajouter.map(a => `+ « ${a.texte} »${a.partie ? ` (partie ${a.partie})` : ''}`)].join('\n') || 'aucune';
+  if (input.modifs) return `Modifications gardées pour le dossier notaire :\n${list(m)}`;
+  if (input.reset) m = { retirer: [], ajouter: [] };
+  const split = (t?: string) => (t ?? '').split(/\s*[;\n|]\s*/).map(x => x.trim()).filter(Boolean);
+  for (const r of split(input.retirer)) if (!m.retirer.some(x => norm(x) === norm(r))) m.retirer.push(r);
+  if (input.ajouter?.trim()) m.ajouter.push({ texte: input.ajouter.trim(), partie: input.partie?.trim() || undefined });
+  for (const u of split(input.annuler)) {
+    m.retirer = m.retirer.filter(x => !norm(x).includes(norm(u)));
+    m.ajouter = m.ajouter.filter(x => !norm(x.texte).includes(norm(u)));
+  }
+  if (input.reset || input.retirer || input.ajouter || input.annuler) await saveModifs(m);
   const { getCompany } = await import('./company.js');
   const c = await getCompany();
   const extras: NotaireExtras = { associe: associe?.trim() || undefined };
@@ -243,11 +299,11 @@ export async function sendNotaireDossier(associe?: string): Promise<string> {
     const { kvGet } = await import('./app-store.js');
     Object.assign(extras, JSON.parse((await kvGet('notaire:faits')) ?? '{}') as NotaireFacts);
   } catch { /* faits privés absents : texte générique */ }
-  const spec = buildNotaireSpec(c, extras);
+  const { spec, misses } = applyModifs(buildNotaireSpec(c, extras), m);
   const { renderLocalPdf } = await import('./pro-doc.js');
   const pdf = await renderLocalPdf(spec);
   const { queueTelegramFile } = await import('../actions/handlers/nexus-relay.js');
   await queueTelegramFile(pdf.toString('base64'), 'FIK_Conciergerie_dossier_notaire.pdf',
     `📄 Dossier pour le notaire — FIK Conciergerie (${spec.sections.length} parties). Forme conseillée : ${extras.associe ? 'SARL' : 'EURL'} ; la SEL ne convient pas.`);
-  return `✅ Dossier notaire envoyé sur Telegram en PDF (${spec.sections.length} parties : activités, fonctionnement, travail avec les propriétaires, forme de société, objet social, questions au notaire, documents et étapes). Forme conseillée : ${extras.associe ? `SARL avec ${extras.associe}` : 'EURL (seul)'} ; SEL = non (professions libérales).`;
+  return `✅ Dossier notaire envoyé sur Telegram en PDF (${spec.sections.length} parties : activités, fonctionnement, travail avec les propriétaires, forme de société, objet social, questions au notaire, documents et étapes). Forme conseillée : ${extras.associe ? `SARL avec ${extras.associe}` : 'EURL (seul)'} ; SEL = non (professions libérales).\nModifications appliquées : ${list(m)}${misses.length ? `\n⚠️ Rien trouvé à retirer pour : ${misses.map(x => `« ${x} »`).join(', ')} (déjà absent du dossier).` : ''}`;
 }
