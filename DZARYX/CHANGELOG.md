@@ -1,3 +1,7 @@
+## 2026-12-08 (8) — Dossier notaire : euros ou dinars
+- Kouider : les clients paient en euros ou en dinars (plus « diaspora = euros » seulement).
+- Partie Paiements corrigée + question au notaire sur l'encaissement légal des deux monnaies ; PDF renvoyé sur Telegram, doc en ligne corrigé.
+
 ## 2026-12-08 (7) — Dossier notaire modifiable par Dzaryx
 - Kouider : « et tout ça Dzaryx doit savoir le faire aussi » (les corrections du dossier).
 - ma_societe dossier_notaire : retirer (mots/phrases ; un sous-titre retiré emporte sa partie), ajouter + partie, annuler, reset, voir_modifs. Modifs gardées dans app_kv notaire:modifs et réappliquées à chaque version ; le nouveau PDF part sur Telegram, avec ce qui n'a pas été trouvé.
