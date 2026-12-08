@@ -170,7 +170,7 @@ function lev(a: string, b: string): number {
 /** « Sirine » trouve « Sherine💍 » (orthographe à l'oral ou au clavier). */
 export function chatMatches(chat: string, query: string): boolean {
   const a = chatKey(chat), q = chatKey(query);
-  if (!a || q.length < 3) return false;
+  if (a.length < 3 || q.length < 3) return false;   // « S » ne doit pas trouver « Sirine »
   if (a.includes(q) || q.includes(a)) return true;
   return lev(a, q) <= (q.length >= 6 ? 2 : 1);
 }
