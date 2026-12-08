@@ -56,7 +56,7 @@ export const pctFor = (g: Grille, biens: number) => (biens >= g.multiFrom ? g.pc
 
 /** Texte de la grille pour les cerveaux (seuls tarifs à donner à un propriétaire). */
 export async function grilleText(): Promise<string> {
-  const [g, rule] = await Promise.all([grille(), reportRule().catch(() => '')]);
+  const g = await grille();
   return [`GRILLE GESTION DE BIENS FIK (propriétaires qui nous confient leur appartement / maison — décidée par Kouider) :`,
     `- Location courte durée (voyageurs, diaspora) : ${g.pct} % des loyers encaissés${g.rienSiVide ? ' ; si le bien n\'est pas loué, le propriétaire ne paie RIEN' : ''}.`,
     `- À partir de ${g.multiFrom} biens confiés : ${g.pctMulti} % sur chacun.`,
@@ -65,105 +65,18 @@ export async function grilleText(): Promise<string> {
     `- Location à l'année : recherche du locataire = ${g.longueRecherche} ; gestion mensuelle : ${g.longueGestion}.`,
     `- ${g.meuble[0].toUpperCase()}${g.meuble.slice(1)}.`,
     ...(g.note ? [`- ${g.note}`] : []),
-    `Rien d'autre (pas de contrat d'exclusivité, de garantie de loyer ni de revenu promis) : ce qui n'est pas dans cette grille, « Kouider vous en parle directement ».`,
-    ...(rule ? ['', rule] : [])].join('\n');
+    `Rien d'autre (pas de contrat d'exclusivité, de garantie de loyer ni de revenu promis) : ce qui n'est pas dans cette grille, « Kouider vous en parle directement ».`].join('\n');
 }
 
-// ── Prospection différée (05/12/2026, Kouider) ─────────────────────────────────────────────────────────────
-// Cas réel 05/12 : prospect propriétaire (4 F3, Oran Est) → les brouillons proposaient « échanger par téléphone / visite
-// sur place » / « Kouider peut vous appeler » ; Kouider l'a retiré DEUX FOIS et a dicté le report : « laissez-nous le temps
-// de terminer le mois de décembre, on est fortement chargés… ». En haute saison (décembre) : JAMAIS d'appel / visite / RDV
-// proposé à un propriétaire, et le paragraphe validé termine la réponse. Actif tout décembre ; réglable (app_kv « gestion:report »).
-const RKEY = 'gestion:report';
-export interface ReportCfg { on: boolean; until: string }   // until = 1er jour où le report ne s'applique plus (AAAA-MM-JJ)
-interface ReportKv { on?: boolean; until?: string }
-
-const todayDz = (now: Date) => now.toLocaleDateString('en-CA', { timeZone: 'Africa/Algiers' });
-
-/** Report actif maintenant ? (par défaut : tout le mois de décembre ; « gestion:report » peut l'arrêter ou le prolonger) */
-export async function reportStatus(now = new Date()): Promise<ReportCfg | null> {
-  let o: ReportKv = {};
-  try { o = JSON.parse((await kvGet(RKEY).catch(() => null)) ?? '{}') as ReportKv; } catch { /* défaut */ }
-  const today = todayDz(now);
-  if (o.until && /^\d{4}-\d{2}-\d{2}$/.test(o.until) && today < o.until) return o.on === false ? null : { on: true, until: o.until };
-  const [y, m] = today.split('-').map(Number);
-  return m === 12 ? { on: true, until: `${y + 1}-01-01` } : null;
-}
-export async function setReport(on: boolean, until?: string): Promise<ReportCfg | null> {
-  // « plus de report » sans date = arrêté pour CETTE saison seulement (décembre suivant : de nouveau actif par défaut)
-  const cur = await reportStatus();
-  const u = until && /^\d{4}-\d{2}-\d{2}$/.test(until) ? until : (cur?.until ?? todayDz(on ? new Date(Date.now() + 31 * 86_400_000) : new Date()));
-  await kvSet(RKEY, JSON.stringify({ on, until: u }));
-  return reportStatus();
-}
-
-/** Le paragraphe validé par Kouider (05/12), mot pour mot en français ; darija latin / arabe = même sens. */
-export function reportParagraph(lang: Lang = 'fr', until = ''): string {
-  const dec = !until || until.endsWith('-01-01');
-  const d = until ? `${until.slice(8, 10)}/${until.slice(5, 7)}` : '';
-  if (lang === 'ar') return dec
-    ? 'اتركوا لنا فقط الوقت لإنهاء شهر ديسمبر، فنحن مشغولون جداً في هذه الفترة. بعد انقضاء شهر ديسمبر، يمكننا عرض عقاراتكم على مواقعنا وعلى زبائننا. إذا رغبتم، أرسلوا لنا حينها الحي وبعض الصور، إن شاء الله.'
-    : `اتركوا لنا فقط بعض الوقت، فنحن مشغولون جداً في هذه الفترة. ابتداءً من ${d}، يمكننا عرض عقاراتكم على مواقعنا وعلى زبائننا. إذا رغبتم، أرسلوا لنا حينها الحي وبعض الصور، إن شاء الله.`;
-  if (lang === 'dz') return dec
-    ? 'Khallouna ghir el wa9t bach nkemmlou chhar décembre, rana chargés bezzaf had la période. Ki ykemmel décembre, nqedrou n7ottou les biens ta3kom 3la les sites ta3na w n9addmouhom l les clients ta3na. Ila bghitou, b3atoulna f dak el wa9t le quartier w des photos, inchallah.'
-    : `Khallouna ghir chwiya wa9t, rana chargés bezzaf had la période. Men ${d}, nqedrou n7ottou les biens ta3kom 3la les sites ta3na w n9addmouhom l les clients ta3na. Ila bghitou, b3atoulna f dak el wa9t le quartier w des photos, inchallah.`;
-  return dec
-    ? 'Laissez-nous juste le temps de terminer le mois de décembre car nous sommes actuellement très chargés. Une fois le mois de décembre passé, nous pourrons proposer vos biens sur nos sites et à notre clientèle. Si vous le souhaitez, indiquez-nous le quartier et envoyez-nous des photos à ce moment-là, inshallah.'
-    : `Laissez-nous juste un peu de temps car nous sommes actuellement très chargés. À partir du ${d}, nous pourrons proposer vos biens sur nos sites et à notre clientèle. Si vous le souhaitez, indiquez-nous le quartier et envoyez-nous des photos à ce moment-là, inshallah.`;
-}
-
-/** Phrase qui propose un appel, un RDV ou une visite (ce que Kouider retire en période de report). */
-const CALL_RE = /(?<![\p{L}\p{N}])(appel(?:er|le|lera|ons|ez)?|rappel(?:er|le|lera)?|t[ée]l[ée]phon\w*|de vive voix|visite(?:r)?\b(?! des voyageurs)|rendez-vous|\brdv\b|(?:se|vous) rencontrer|passer vous voir|[ée]changer directement|en discuter (?:plus en d[ée]tail|directement)|nt(?:e)?la9aw|nhadrou f (?:tel|t[ée]l[ée]phone)|n3aytou?lek|نتصل|نتصلو|زيارة|موعد|الهاتف|نلتقي)/iu;
-const sig = (t: string) => t.replace(/[^\p{L}\p{N}]+/gu, ' ').toLowerCase().trim().slice(0, 60);
-
-export const proposesCall = (t: string) => CALL_RE.test(t);
-export const hasReportParagraph = (t: string) => {
-  const s = sig(t.replace(/\s+/g, ' '));
-  return (['fr', 'dz', 'ar'] as Lang[]).some(l => s.includes(sig(reportParagraph(l)).slice(0, 35)) || s.includes(sig(reportParagraph(l, '2099-01-15')).slice(0, 35)))
-    || /terminer (?:le mois de )?d[ée]cembre|fin (?:du mois )?de d[ée]cembre|apr[eè]s (?:le mois de )?d[ée]cembre|d[ée]cembre pass[ée]|nkemm?lou chhar|ديسمبر/i.test(t);
-};
-/** Langue d'un texte pour le paragraphe (arabe / darija latin / français). */
-export function langOf(t: string): Lang {
-  if (/[؀-ۿ]/.test(t)) return 'ar';
-  if (/\b(rana|ta3|wach|bezzaf|nta3|kifach|khoya|ch7al|9bal|3la|ghir|inchallah|n?qedrou)\b/i.test(t) && !/\b(nous|vous|est|sont|avec)\b/i.test(t)) return 'dz';
-  return 'fr';
-}
-
-// 08/12 Kouider : « je lui ai dit de l'écrire qu'UNE fois, maintenant il l'envoie tout le temps » → le paragraphe part UNE SEULE
-// FOIS par contact (noté quand un message qui le contient part : foresight.logWa) ; ensuite il est retiré des brouillons.
-const sentKey = (chat: string) => `gestion:report:sent:${pkey(chat)}`;
-export async function reportAlreadySent(chat: string): Promise<boolean> { return !!(await kvGet(sentKey(chat)).catch(() => null)); }
-export async function markReportSent(chat: string): Promise<void> { await kvSet(sentKey(chat), new Date().toISOString(), 120 * 86_400).catch(() => {}); }
-
-/** Brouillon pour un PROPRIÉTAIRE pendant le report : retire les phrases appel / RDV / visite, puis termine par le paragraphe
- *  validé (s'il n'y est pas) — sauf s'il lui a déjà été envoyé une fois (alors il est retiré). Hors période : inchangé. */
-export async function applyReport(text: string, now = new Date(), opts: { chat?: string; alreadySent?: boolean } = {}): Promise<{ text: string; changed: boolean; removed: string[] }> {
-  const st = await reportStatus(now);
-  if (!st || !text.trim()) return { text, changed: false, removed: [] };
-  const already = opts.alreadySent || (opts.chat ? await reportAlreadySent(opts.chat) : false);
-  const removed: string[] = [];
-  const paras = text.split(/\n{2,}/).map(p => {
-    if (hasReportParagraph(p)) { if (!already) return p; removed.push(p.trim()); return ''; }
-    const lines = p.split('\n').map(line => {
-      const parts = line.match(/[^.!?؟]+[.!?؟]*\s*/g) ?? [line];
-      const keep = parts.filter(x => { const bad = CALL_RE.test(x); if (bad) removed.push(x.trim()); return !bad; });
-      return keep.join('').trimEnd();
-    });
-    return lines.filter(l => l.trim()).join('\n');
-  }).filter(p => p.trim());
-  let out = paras.join('\n\n').trim();
-  if (!already && !hasReportParagraph(out)) out = `${out}${out ? '\n\n' : ''}${reportParagraph(langOf(text), st.until)}`;
-  return { text: out, changed: out !== text.trim(), removed };
-}
-
-/** Règle pour les cerveaux (brouillons WhatsApp, gardien de nuit, conditions_fik) — vide hors période. */
-export async function reportRule(now = new Date()): Promise<string> {
-  const st = await reportStatus(now);
-  if (!st) return '';
-  const fin = st.until.endsWith('-01-01') ? 'fin décembre' : `le ${st.until.slice(8, 10)}/${st.until.slice(5, 7)}`;
-  return `PROSPECTION DIFFÉRÉE — ACTIVE jusqu'à ${fin} (règle de Kouider 05/12, haute saison : on est très chargés) : à un PROPRIÉTAIRE / prospect gestion de biens, `
-    + `ne propose JAMAIS d'appel, de rendez-vous, de visite sur place ni « Kouider peut vous appeler » (il l'a retiré deux fois le 05/12). `
-    + `Réponds à ses questions (grille, fonctionnement, conseils d'ameublement) puis termine par ce paragraphe validé, mot pour mot (traduit seulement si le client écrit en arabe / darija) — UNE SEULE FOIS par personne : s'il l'a déjà reçu, ne le remets JAMAIS (règle de Kouider 08/12) ; seulement pour un propriétaire de logement, jamais pour un vendeur / fournisseur de voitures :\n« ${reportParagraph('fr', st.until)} »`;
+// 08/12 Kouider : le paragraphe « laissez-nous terminer décembre » est SUPPRIMÉ (il ne le voulait qu'une fois, c'est fait).
+// Seul reste un garde-fou : si un cerveau le réécrit de lui-même, il est retiré du brouillon.
+const REPORT_RE = /terminer (?:le mois de )?d[ée]cembre|fin (?:du mois )?de d[ée]cembre|apr[eè]s (?:le mois de )?d[ée]cembre|d[ée]cembre pass[ée]|nkemm?lou chhar|إنهاء شهر ديسمبر|بعد انقضاء شهر ديسمبر/i;
+export const hasReportParagraph = (t: string) => REPORT_RE.test(t);
+/** Retire d'un brouillon tout paragraphe « terminer décembre » (vide si c'était tout le message → inchangé). */
+export function stripReport(text: string): string {
+  if (!hasReportParagraph(text)) return text;
+  const kept = text.split(/\n{2,}/).filter(p => !hasReportParagraph(p)).join('\n\n').trim();
+  return kept || text;
 }
 
 // ── Simulateur ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -197,9 +110,7 @@ export function simText(s: SimOut): string {
 // ── Message prêt pour le propriétaire ───────────────────────────────────────────────────────────────────────
 export type Lang = 'fr' | 'dz' | 'ar';
 export async function offreMessage(opts: { lang?: Lang; biens?: number; excuse?: boolean; sim?: SimOut | null } = {}): Promise<string> {
-  const msg = await offreBase(opts);
-  const st = await reportStatus().catch(() => null);   // 05/12 : décembre = report, paragraphe validé à la fin
-  return st ? `${msg}\n\n${reportParagraph(opts.lang ?? 'fr', st.until)}` : msg;
+  return offreBase(opts);
 }
 async function offreBase(opts: { lang?: Lang; biens?: number; excuse?: boolean; sim?: SimOut | null }): Promise<string> {
   const g = await grille(), lang = opts.lang ?? 'fr', n = opts.biens ?? 0;
@@ -281,14 +192,11 @@ export const gestionTool = {
     + "'simuler' + prixNuit [+ biens, occupation %, devise DZD|EUR] : ce que le propriétaire gagnerait par mois / an et ce que FIK touche. "
     + "'message' [+ lang fr|dz|ar, biens, excuse:true pour s'excuser du retard] : message prêt à envoyer sur WhatsApp, à recopier MOT POUR MOT (puis whatsapp_web send) — à utiliser pour TOUT message à un propriétaire au lieu de l'écrire toi-même. "
     + "'prospects' : propriétaires intéressés et où on en est. 'statut' + chat + status (nouveau|offre envoyée|en discussion|signé|perdu) [+ biens, note]. "
-    + "'report' [+ lang] : le message VERROUILLÉ « prospection différée » validé par Kouider (05/12 : « laissez-nous terminer décembre », pas d'appel ni de visite) — à utiliser pour tout propriétaire en décembre ; "
-    + "'report' + on:false (« plus de report », « on reprend les propriétaires ») ou on:true [+ until AAAA-MM-JJ pour prolonger] : SEULEMENT si Kouider le demande. "
     + "'modifier' + champ(s) à changer (pct, pctMulti, multiFrom, menage, longueRecherche, longueGestion, note) : SEULEMENT si Kouider le demande.",
   input_schema: {
     type: 'object' as const,
     properties: {
-      action: { type: 'string', enum: ['grille', 'simuler', 'message', 'report', 'prospects', 'statut', 'modifier'] },
-      on: { type: 'boolean' }, until: { type: 'string', description: 'AAAA-MM-JJ : 1er jour où le report ne s\'applique plus' },
+      action: { type: 'string', enum: ['grille', 'simuler', 'message', 'prospects', 'statut', 'modifier'] },
       prixNuit: { type: 'number' }, biens: { type: 'number' }, occupation: { type: 'number' }, devise: { type: 'string', enum: ['DZD', 'EUR'] },
       lang: { type: 'string', enum: ['fr', 'dz', 'ar'] }, excuse: { type: 'boolean' },
       chat: { type: 'string' }, status: { type: 'string' }, note: { type: 'string' },
@@ -310,15 +218,6 @@ export async function gestionAction(input: Record<string, unknown>): Promise<str
     const sim = input['prixNuit'] ? await simuler(input as SimIn) : null;
     const msg = await offreMessage({ lang: (input['lang'] as Lang) || 'fr', biens: Number(input['biens']) || 0, excuse: !!input['excuse'], sim });
     return `${LOCK}\n« ${msg} »`;
-  }
-  if (a === 'report') {
-    if (typeof input['on'] === 'boolean') {
-      const st = await setReport(input['on'] as boolean, input['until'] ? String(input['until']) : undefined);
-      return st ? `✅ Prospection différée ACTIVE jusqu'au ${st.until} (exclu) : aucun appel / visite proposé aux propriétaires, paragraphe validé à la fin.` : '✅ Prospection différée ARRÊTÉE : les brouillons pour les propriétaires redeviennent normaux.';
-    }
-    const st = await reportStatus();
-    const lang = (input['lang'] as Lang) || 'fr';
-    return `${st ? `🔒 Prospection différée ACTIVE (jusqu'au ${st.until}, exclu).` : 'ℹ️ Prospection différée inactive en ce moment (hors décembre) — voici quand même le message.'}\n${LOCK}\nÀ envoyer tel quel (whatsapp_web send) ou à mettre à la FIN de la réponse au propriétaire :\n« ${reportParagraph(lang, st?.until ?? '')} »`;
   }
   if (a === 'prospects') {
     const l = await prospects();

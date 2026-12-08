@@ -37,7 +37,6 @@ export function sandboxIntercept(tool: string, input: Record<string, unknown>): 
   if (READ_TOOLS.has(tool) && !SIDE_EFFECT_READS.has(tool)) return null;
   // Outils mixtes : leurs actions de LECTURE tournent pour de vrai (05/12 : offre_gestion message simulé → le cerveau inventait le texte)
   if (tool === 'offre_gestion' && ['grille', 'simuler', 'message', 'prospects'].includes(String(input['action'] ?? 'grille'))) return null;
-  if (tool === 'offre_gestion' && input['action'] === 'report' && typeof input['on'] !== 'boolean') return null;
   // Outils à relecture : sans confirmed:true le vrai outil ne fait que montrer le message → on imite ça
   const result = PREVIEW_TOOLS.has(tool) && input['confirmed'] !== true
     ? `📝 Relecture : voici ce qui partirait. Demande à Kouider « je l'envoie ? » ; après son oui, rappelle l'outil avec confirmed:true.`

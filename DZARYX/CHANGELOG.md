@@ -1,3 +1,7 @@
+## 2026-12-08 (4) — Paragraphe « terminer décembre » SUPPRIMÉ
+- Kouider : « il sert plus à rien, je voulais juste qu'il le dise 1 fois ». Prospection différée retirée entièrement : reportStatus/setReport/reportParagraph/applyReport/reportRule/reportHint, action offre_gestion « report », keep_call, marquage foresight.
+- Il ne reste qu'un garde-fou (stripReport) : si un cerveau réécrit « terminer décembre » dans un brouillon WhatsApp, le paragraphe est retiré. Appels / visites ne sont plus retirés des brouillons propriétaires.
+
 ## 2026-12-08 (3) — WhatsApp : paragraphe « terminer décembre » une seule fois
 - Kouider : « je lui ai dit de l'écrire qu'une fois, maintenant il l'envoie tout le temps ». Le paragraphe part UNE fois par contact (kv gestion:report:sent:<9 chiffres>, noté dans foresight.logWa dès qu'un message le contenant part ; aussi détecté dans la discussion visible) puis est retiré des brouillons ; reportHint/reportRule le disent au cerveau.
 - Seulement pour un propriétaire de logement (OWNER_RE / prospect) : avant, tout « partenariat » (ex. vendeur de voitures Nissan/Wuling/Changan) recevait « vos biens » ; pour les autres, le paragraphe est retiré s'il a été écrit par le cerveau.
