@@ -239,7 +239,8 @@ export function companyObligations(c: Company): string[] {
 export async function companyFacts(): Promise<string> {
   const c = await getCompany().catch(() => null);
   if (!c) return '';
-  if (!isRegistered(c) && c.status === 'aucun') return 'SOCIÉTÉ : pas encore de société ni de NIF → jamais de numéro fiscal inventé ; documents = reçus. S\'il donne un numéro (NIF, NIS, RC, AI, RIB, carte auto-entrepreneur) → outil ma_societe action modifier : il se met partout tout seul.';
+  const notaire = ' Création : forme conseillée EURL s\'il est seul, SARL avec un associé ; SEL = NON (réservée aux professions libérales : avocats, médecins). Dossier pour le notaire = outil ma_societe action dossier_notaire (PDF sur Telegram).';
+  if (!isRegistered(c) && c.status === 'aucun') return 'SOCIÉTÉ : pas encore de société ni de NIF → jamais de numéro fiscal inventé ; documents = reçus. S\'il donne un numéro (NIF, NIS, RC, AI, RIB, carte auto-entrepreneur) → outil ma_societe action modifier : il se met partout tout seul.' + notaire;
   return `SOCIÉTÉ : ${STATUS_LABEL[c.status]}${c.raison ? ` « ${c.raison} »` : ''} — ${legalLine(c) || 'numéros incomplets'}. ${taxMention(c)} Factures numérotées : outil ma_societe action facture.`;
 }
 
@@ -248,16 +249,17 @@ export const maSocieteTool = {
   name: 'ma_societe',
   description: "SA SOCIÉTÉ (fiche unique recopiée partout : site, devis, contrats, bons de réservation, factures). "
     + "'voir' = la fiche + ce qui manque ; 'modifier' + champs (status auto_entrepreneur|personne_physique|eurl|sarl|snc|spa|aucun, raison, nomCommercial, gerant, capital, siege, rc, nif, nis, ai, carteAE, tva 0|9|19, rib, banque, emailPro, dateCreation) : « mon NIF c'est 0016… », « j'ai fait une SARL au capital de 100 000 DA » ; "
-    + "'etapes' = comment devenir une vraie société ; 'cocher'/'decocher' + etape = étape faite à la main (« j'ai réservé le nom », « le notaire c'est fait ») ; 'obligations' = déclarations, TVA/IFU ; 'facture' + client (nom ou id de réservation) [+ paiement, nif_client, adresse_client, nouvelle=true pour refaire] = facture (ou reçu sans NIF) envoyée en PDF sur Telegram ; 'factures' = liste ; 'plafond' = CA de l'année vs plafond auto-entrepreneur. "
+    + "'etapes' = comment devenir une vraie société ; 'cocher'/'decocher' + etape = étape faite à la main (« j'ai réservé le nom », « le notaire c'est fait ») ; 'obligations' = déclarations, TVA/IFU ; 'facture' + client (nom ou id de réservation) [+ paiement, nif_client, adresse_client, nouvelle=true pour refaire] = facture (ou reçu sans NIF) envoyée en PDF sur Telegram ; 'factures' = liste ; 'plafond' = CA de l'année vs plafond auto-entrepreneur ; 'dossier_notaire' [+ associe = prénom de l'associé s'il y en a un] = dossier PDF pro complet pour le notaire (activités, fonctionnement, partenaires, chiffres, forme EURL/SARL — SEL = non, objet social, questions, documents, étapes) envoyé sur Telegram : à utiliser pour « dossier/document pour le notaire », « présenter FIK au notaire », « refais le dossier notaire ». "
     + "JAMAIS inventer un numéro : seulement ceux qu'il donne.",
   input_schema: {
     type: 'object' as const,
     properties: {
-      action: { type: 'string', enum: ['voir', 'modifier', 'etapes', 'cocher', 'decocher', 'obligations', 'facture', 'factures', 'plafond'] },
+      action: { type: 'string', enum: ['voir', 'modifier', 'etapes', 'cocher', 'decocher', 'obligations', 'facture', 'factures', 'plafond', 'dossier_notaire'] },
       etape: { type: 'string', description: 'cocher/decocher : activite|comptable|nom|siege|notaire|depot|casnos|assurance|contrats|belgique' },
       status: { type: 'string' }, raison: { type: 'string' }, nomCommercial: { type: 'string' }, gerant: { type: 'string' }, capital: { type: 'string' },
       siege: { type: 'string' }, rc: { type: 'string' }, nif: { type: 'string' }, nis: { type: 'string' }, ai: { type: 'string' }, carteAE: { type: 'string' },
       tva: { type: 'number' }, rib: { type: 'string' }, banque: { type: 'string' }, emailPro: { type: 'string' }, dateCreation: { type: 'string' },
+      associe: { type: 'string', description: 'dossier_notaire : prénom de l\'associé (SARL) ; vide = seul (EURL)' },
       client: { type: 'string' }, paiement: { type: 'string' }, nif_client: { type: 'string' }, adresse_client: { type: 'string' }, nouvelle: { type: 'boolean' },
     },
     required: ['action'],
@@ -280,6 +282,7 @@ export async function maSociete(input: Record<string, unknown>): Promise<string>
   const a = String(input['action'] ?? 'voir');
   const c = await getCompany();
   if (a === 'voir') return companyText(c);
+  if (a === 'dossier_notaire') return (await import('./notaire-dossier.js')).sendNotaireDossier(input['associe'] as string | undefined);
   if (a === 'modifier') {
     const patch: Partial<Company> = {};
     for (const k of Object.keys(FIELD_LABEL)) if (input[k] !== undefined && input[k] !== null && input[k] !== '') (patch as Record<string, unknown>)[k] = input[k];

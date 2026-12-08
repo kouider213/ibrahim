@@ -1,3 +1,9 @@
+## 2026-12-08 (5) — Dossier pour le notaire (ma_societe dossier_notaire)
+- Kouider : « un document détaillé de tout ce que fait FIK, pour le notaire qui crée ma société ; SEL ou autre ? » puis « envoie-le sur Telegram en pro, Dzaryx doit savoir le faire, n'oublie aucun détail ».
+- integrations/notaire-dossier.ts : dossier écrit dans le code (aucune invention d'IA), 9 parties (présentation, 5 activités, parcours client, partenaires, chiffres, forme EURL/SARL — SEL = non, checklist des statuts, objet social, questions au notaire, documents et étapes), PDF pdfkit (couverture + sommaire) → Telegram. Fiche société + grille gestion en direct.
+- Faits privés (résidence, CA, marges, prénoms) dans app_kv « notaire:faits », jamais dans le repo public.
+- ma_societe action dossier_notaire [+ associe → SARL] ; companyFacts rappelle EURL/SARL/SEL au cerveau.
+
 ## 2026-12-08 (4) — Paragraphe « terminer décembre » SUPPRIMÉ
 - Kouider : « il sert plus à rien, je voulais juste qu'il le dise 1 fois ». Prospection différée retirée entièrement : reportStatus/setReport/reportParagraph/applyReport/reportRule/reportHint, action offre_gestion « report », keep_call, marquage foresight.
 - Il ne reste qu'un garde-fou (stripReport) : si un cerveau réécrit « terminer décembre » dans un brouillon WhatsApp, le paragraphe est retiré. Appels / visites ne sont plus retirés des brouillons propriétaires.
