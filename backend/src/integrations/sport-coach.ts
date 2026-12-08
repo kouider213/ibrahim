@@ -487,9 +487,9 @@ const SAME_EX: RegExp[] = [
   /^(?!.*(unilateral|one arm|1 bras|serre|close|neutre|inverse|reverse)).*(tirage poulie haute|tirage vertical|wide grip lat pulldown|lat pulldown)/,
   /^(?!.*(haltere|dumbbell|poulie|cable)).*(papillon|butterfly|pec deck|ecarte (assis )?machine)/,
   // 08/12 : programme refait avec ses noms → les charges notées sous le nom anglais de la bibliothèque suivent
-  /^(?!.*(haltere|dumbbell|machine|smith)).*(developpe decline|decline (barbell )?bench)/,
+  /^(?!.*(haltere|dumbbell|machine|smith)).*(developpe.*decline|decline (barbell )?bench)/,
   /^(?!.*(assist|band|elastique|serre|close|inverse)).*(^| )(tractions?|pull ?ups?|pullups)( |$)/,
-  /^(?!.*(haltere|dumbbell|poulie|cable|t bar)).*(rowing machine|iso row|leverage iso row|row machine)/,
+  /^(?!.*(haltere|dumbbell|poulie|cable|t bar)).*(rowing machine|iso row|leverage iso row|row machine|tirage horizontal convergent)/,
 ];
 const exLabel = (id: string) => exNamesMap[id.replace(/~.*$/, '')] ?? id.replace(/~.*$/, '').replace(/^(push|pull|legs|cardio|upper|core)_/, '').replace(/[_-]+/g, ' ');
 export const sameExercise = (a: string, b: string) => { const x = norm(a).replace(/[_-]+/g, ' '), y = norm(b).replace(/[_-]+/g, ' '); return SAME_EX.some(r => r.test(x) && r.test(y)); };
