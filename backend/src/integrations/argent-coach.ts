@@ -212,13 +212,29 @@ export async function argentTool(action: string, input: Record<string, unknown>)
     case 'commande': {
       if (amount === undefined) return '❌ Combien ta commande ? (amount)';
       const cat = catOf(input['cat'], f);
-      await add({ d: date, t: 'achat', cat, amount, mode: /carte|cb|virement/i.test(String(input['mode'] ?? '')) ? 'carte' : 'cash', ...(note ? { note } : {}) });
       // 09/12 : facture snus envoyée en photo → l'argent était noté mais le STOCK jamais augmenté. Les lignes vont au stock par modèle.
+      // Facture déjà enregistrée (photo renvoyée) → ni stock ni argent en double.
       const lignes = Array.isArray(input['lignes']) ? input['lignes'] as Array<{ produit: string; qty: number; unit?: number; total?: number }> : [];
-      const stockLine = lignes.length ? await (await import('./stock-produits.js')).commandeFromFacture({ d: date, lignes, shipping: num(input['shipping']), taxes: num(input['taxes']), total: num(input['total']) ?? amount }).catch(e => `⚠️ Stock non mis à jour : ${String(e).slice(0, 120)}`) : '';
+      const stockLine = lignes.length ? await (await import('./stock-produits.js')).commandeFromFacture({ d: date, lignes, shipping: num(input['shipping']), taxes: num(input['taxes']), total: num(input['total']) ?? amount, recu: input['recu'] === true }).catch(e => `⚠️ Stock non mis à jour : ${String(e).slice(0, 120)}`) : '';
+      if (stockLine.startsWith('ℹ️')) return `${stockLine} Rien n'a été compté deux fois (ni le stock ni l'argent).`;
+      await add({ d: date, t: 'achat', cat, amount, mode: /carte|cb|virement/i.test(String(input['mode'] ?? '')) ? 'carte' : 'cash', ...(note ? { note } : {}) });
       const st = await stockInfo(cat);
       if (stockLine) return `💶 Commande ${cat} de ${eur(amount)} notée dans ton argent.\n${stockLine}`;
-      return `📦 Commande ${cat} de ${eur(amount)} notée.${st.avgDays ? ` Tu commandes en moyenne tous les ${st.avgDays} jours : je te le rappelle avant la prochaine.` : ' Dès la 2e commande je connais ton rythme et je te préviens avant d\'en manquer.'}${st.sales30 ? ` Sur 30 j : ventes ${eur(st.sales30)} − stock ${eur(st.buys30)} = ${eur(st.margin30)} net.` : ''}`;
+      const hint = cat === 'snus' ? '\n(Stock modèle par modèle PAS mis à jour : il me faut les lignes de la facture — envoie sa photo, ou MON ARGENT › Stock › Facture.)' : '';
+      return `📦 Commande ${cat} de ${eur(amount)} notée.${st.avgDays ? ` Tu commandes en moyenne tous les ${st.avgDays} jours : je te le rappelle avant la prochaine.` : ' Dès la 2e commande je connais ton rythme et je te préviens avant d\'en manquer.'}${st.sales30 ? ` Sur 30 j : ventes ${eur(st.sales30)} − stock ${eur(st.buys30)} = ${eur(st.margin30)} net.` : ''}${hint}`;
+    }
+    case 'colis': {
+      // « colis snus reçu » / « reçu sauf 10 VELO 4 » → la commande en route entre dans le stock en main
+      const sp = await import('./stock-produits.js');
+      let recues: Record<string, number> | undefined;
+      const manque = Array.isArray(input['lignes']) ? input['lignes'] as Array<{ produit: string; qty: number }> : [];
+      const pending = (await sp.orders()).find(o => o.route);
+      if (!pending) return '📦 Aucune commande snus en route : tout est déjà dans ton stock.';
+      if (manque.length) { recues = {}; for (const m of manque) { const p = await sp.findProduit(m.produit); const line = p && pending.lines.find(l => l.pid === p.id); if (line) recues[line.pid] = Math.max(0, line.qty - Math.round(Number(m.qty) || 0)); } }
+      const o = await sp.receiveCommande(pending.id, recues);
+      if (!o) return '❌ Commande introuvable.';
+      const s = await sp.stockOverview();
+      return `✅ Colis du ${o.d.slice(8)}/${o.d.slice(5, 7)} reçu : +${o.lines.reduce((a, l) => a + l.qty, 0)} pièces dans ton stock${recues ? ' (quantités manquantes retirées — pense à réclamer au fournisseur)' : ''}.\nStock en main : ${s.totalStock ?? '—'} pièces.`;
     }
     case 'depense': {
       if (amount === undefined) return '❌ Combien ? (amount)';
@@ -242,7 +258,9 @@ export async function argentTool(action: string, input: Record<string, unknown>)
       return l.length ? [`📒 ${date.slice(8)}/${date.slice(5, 7)}`, ...block(l)].join('\n') : 'Rien de noté ce jour-là.';
     }
     case 'stock': {
-      const cat = catOf(input['cat'], f); const st = await stockInfo(cat);
+      const cat = catOf(input['cat'], f);
+      if (cat === 'snus') return (await import('./stock-produits.js')).stockText();
+      const st = await stockInfo(cat);
       return `📦 Stock ${cat} : dernière commande ${st.last ? `le ${st.last.slice(8)}/${st.last.slice(5, 7)}` : 'jamais notée'}${st.avgDays ? `, rythme ${st.avgDays} j → ${st.dueIn! <= 0 ? 'à recommander MAINTENANT' : `prochaine dans ≈ ${st.dueIn} j`}` : ''}. 30 j : ventes ${eur(st.sales30)} − stock ${eur(st.buys30)} = ${eur(st.margin30)} net.`;
     }
     case 'semaine': return (await bilanSemaine()) || 'Rien de noté cette semaine. Dis « snus 180 », « commande snus 1000 », « 45 essence »…';

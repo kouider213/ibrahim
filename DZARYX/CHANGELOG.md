@@ -1,3 +1,10 @@
+## 2026-12-09 (4) — Stock snus pro : factures → stock, colis en route, scan photo, remplacements
+- Bug : facture snus envoyée en photo → seul l'argent était noté, jamais le stock. mes_finances 'commande' accepte maintenant les lignes de la facture (commandeFromFacture : modèles reconnus ou créés, ruptures levées, facture en double ignorée — argent compris).
+- Colis EN ROUTE : une facture ne compte dans le stock en main qu'à la réception (« colis snus reçu », « reçu sauf 10 velo 4 », bouton Reçu / Il manque… dans l'app). Rappel unique si le colis n'est pas confirmé après délai DHL + 2 j. L'autonomie et la commande conseillée comptent le colis en route.
+- Commande conseillée par marque : un modèle bientôt fini couvert par le surplus d'un autre de la même marque → « propose plutôt X » au lieu d'une commande urgente.
+- Écart d'inventaire à chaque comptage (attendu vs compté), valeur du stock (payé / une fois vendu / bénéfice), rentabilité attendue par commande, « nouveaux modèles à tester » (plus de faux « stock qui dort » sur un arrivage), copier la liste pour le fournisseur.
+- App Stock : 📷 Scanner une facture (photo → lignes vérifiables → stock + cash/compte/déjà noté). Telegram « mon stock snus » = détail par modèle.
+
 ## 2026-12-09 (3) — Pubs avec les photos propres, Liberté sans fausse « nouvelle étape »
 - Pubs : pubmg gardait à vie sa copie des photos de voitures (30/11-01/12, voitures sales) → la Duster sale dans « POV Arrivée Aéroport Oran ». Cache maintenant lié à l'URL (photo retouchée = re-téléchargée), anciennes copies supprimées (sauvegarde /root/backups/pubmg-cars-sales-2026-12-09), pub refaite.
 - Liberté : realDrop() = palier du plan ET limite réelle qui baisse. Le plan passait à 2 le 09/12 alors que la limite auto était déjà à 2 depuis le 06/12 → plus de « nouvelle étape », d'appel 12h30 ni de « j'allège ta journée » ; le matin dit « le plan te rejoint ». Veille au soir, grosse marche et prochaine baisse de l'app idem.
