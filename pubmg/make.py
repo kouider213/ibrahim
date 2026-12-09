@@ -242,7 +242,8 @@ def main():
                            env={**os.environ, 'HTML': f'{ad}_built.html', 'OUT': f'{ad}/out'}, timeout=4 * 3600)
         n = len(list((d / 'out').glob('*.jpg')))
         if n < end * 30 - 2:
-            raise RuntimeError(f'rendu incomplet ({n} images) : {(r.stdout + r.stderr)[-300:]}')
+            log('sortie rendu', (r.stdout + r.stderr)[-1500:])
+            raise RuntimeError(f'rendu coupé à {n}/{round(end * 30)} images (Chrome a planté 5 fois de suite)')
         log('rendu ok', n)
         with_music, no_music = d / 'pub.mp4', d / 'pub_sans_musique.mp4'
         encode('music', d, 'mix.wav', with_music, True)

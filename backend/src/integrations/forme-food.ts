@@ -46,6 +46,23 @@ const CFG_K = (u: Uid) => `${u}:forme:foodcfg`;
 const SENT_K = (what: string, date: string) => `kouider:forme:foodsent:${what}:${date}`;
 const DEFAULT_CFG: FoodCfg = { on: true, deficit: 500, telegram: true };
 
+/** 09/12 : repas DIT en phrase (« Je manger 1 tartine au chocolat », « J'ai mangé une paella ») → enregistré par le CODE avant le cerveau
+ *  (le cerveau gratuit de secours répondait « c'est noté » sans appeler forme meal_text → repas perdu). Strict : pas de question, pas de négation,
+ *  pas de correction (meal_fix), pas de futur. */
+export function isMealReport(raw: string): string | null {
+  const t = raw.replace(/\[[^\]]*\]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!t || t.length > 300 || t.includes('?')) return null;
+  const m = /^(?:(?:ce (?:matin|midi|soir)|à midi|hier(?: soir)?|tout à l'heure)[ ,]+)?(?:je|j['’ ]?ai|j)\s*(?:viens? d['’ ]?|vien de\s+)?mang(?:e|er|é|ée|ées|és|ait)(?=[\s,.!]|$)\s*(.*)$/i.exec(t);
+  if (!m) return null;
+  const rest = m[1]!.trim();
+  if (rest.length < 3 || /^(?:pas|rien|que dalle|ça)\b/i.test(rest)) return null;
+  if (/\b(?:si je|est-ce|combien|je (?:peux|vais|veux|dois|devrais)|demain|recette|conseil|liste de courses|quoi|qu['’]est-ce|comment)\b/i.test(t)) return null;
+  if (/\b(?:demis?|comprim|cachets?|m[ée]doc|m[ée]dicament)/i.test(rest)) return null;   // Liberté, pas de la nourriture
+  return t;
+}
+/** Dernier repas enregistré par le code (orchestrateur) : forme meal_text appelé juste après par le cerveau = doublon, ignoré. */
+export const codeMeal = { at: 0, message: '' };
+
 const readJson = async <T,>(key: string, fallback: T): Promise<T> => {
   try { const raw = await kvGet(key); return raw ? JSON.parse(raw) as T : fallback; } catch { return fallback; }
 };
