@@ -213,7 +213,11 @@ export async function argentTool(action: string, input: Record<string, unknown>)
       if (amount === undefined) return '❌ Combien ta commande ? (amount)';
       const cat = catOf(input['cat'], f);
       await add({ d: date, t: 'achat', cat, amount, mode: /carte|cb|virement/i.test(String(input['mode'] ?? '')) ? 'carte' : 'cash', ...(note ? { note } : {}) });
+      // 09/12 : facture snus envoyée en photo → l'argent était noté mais le STOCK jamais augmenté. Les lignes vont au stock par modèle.
+      const lignes = Array.isArray(input['lignes']) ? input['lignes'] as Array<{ produit: string; qty: number; unit?: number; total?: number }> : [];
+      const stockLine = lignes.length ? await (await import('./stock-produits.js')).commandeFromFacture({ d: date, lignes, shipping: num(input['shipping']), taxes: num(input['taxes']), total: num(input['total']) ?? amount }).catch(e => `⚠️ Stock non mis à jour : ${String(e).slice(0, 120)}`) : '';
       const st = await stockInfo(cat);
+      if (stockLine) return `💶 Commande ${cat} de ${eur(amount)} notée dans ton argent.\n${stockLine}`;
       return `📦 Commande ${cat} de ${eur(amount)} notée.${st.avgDays ? ` Tu commandes en moyenne tous les ${st.avgDays} jours : je te le rappelle avant la prochaine.` : ' Dès la 2e commande je connais ton rythme et je te préviens avant d\'en manquer.'}${st.sales30 ? ` Sur 30 j : ventes ${eur(st.sales30)} − stock ${eur(st.buys30)} = ${eur(st.margin30)} net.` : ''}`;
     }
     case 'depense': {
