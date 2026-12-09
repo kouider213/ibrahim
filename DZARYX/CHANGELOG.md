@@ -1,3 +1,8 @@
+## 2026-12-09 (2) — Pub ratée réparée, repas notés par le code, billet du 6 mars surveillé
+- Pub « POV Arrivée Aéroport Oran » coupée à 739/1134 images : cause = Chrome rendu dans le scope systemd de la session SSH, tué à la déconnexion (aussi le Chrome WhatsApp du PC cloud → « WhatsApp déconnecté » 11h05 ; déjà vu 04/12 et 05/12). Fix : `loginctl enable-linger root` + render.cjs sans bus D-Bus de session, reprise automatique (jusqu'à 5 plantages, images déjà faites sautées), message d'erreur lisible. Pub relancée.
+- Repas dit en phrase (« Je manger… », « J'ai mangé… ») : enregistré par le CODE avant le cerveau (forme-food isMealReport) + réponse courte du code ; le cerveau gratuit de secours disait « c'est noté » sans enregistrer. Doublon meal_text bloqué 3 min. Le banc voit les repas du code (plus de fausses alertes au contrôle de nuit).
+- Surveillance Air Algérie 8b2842 : aller simple LIL→ORN 06/03/2027 famille, 2 semaines, toutes les 12 h. Tâche « Passeport d'Ibrahim » le 11/01/2027 10h.
+
 ## 2026-12-09 — Projet loueurs annulé, achats avec liens, billets aller simple, chasseur de voitures, repas
 - Dzaryx Loueur (assistant IA pour agences de location) construit puis ANNULÉ le même matin par Kouider (« on garde Dzaryx pour nous, rien en ligne, pas de démarchage ») : revert cf952515 + 731f0a64, données dzl:* effacées, site Netlify fik-pack-loueur supprimé, prospect:mode = conciergerie (plus de mails FIK Sites).
 - Achats (« cherche-moi un modèle », « je veux lui acheter », « envoie-moi les liens ») : world-facts.ts isShoppingRequest() → 2 vraies recherches du code + consigne : 3-5 produits réels avec lien exact, prix seulement s'il est écrit, livraison Belgique/France, jamais un magasin sans lien (d2c2928a).

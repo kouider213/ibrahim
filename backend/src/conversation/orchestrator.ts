@@ -481,6 +481,47 @@ INTERDIT : lui dire de rentrer chez lui ou de quitter le travail, proposer d'app
     }
     pre.unshift(`DÉJÀ FAIT PAR LE CODE pour ce message (ne rappelle PAS sport_coach skip/rest pour ce jour) : ${r}\nConfirme-le-lui en une phrase avec CE résultat exact, puis réponds au reste de son message.`);
   }
+  // 09/12 REPAS dit en phrase (« Je manger une salade… ») → enregistré par le CODE : le cerveau gratuit de secours répondait
+  // « c'est noté, c'est enregistré » sans appeler forme meal_text (contrôle de nuit 08/12) → repas perdu du compteur.
+  if (actorUserId === 'kouider' && !imageBase64) {
+    const ff = await import('../integrations/forme-food.js');
+    const meal = ff.isMealReport(userMessage);
+    if (meal && !(await import('../integrations/liberte.js')).looksLikeMedText(meal)) {
+      if (sandbox) {
+        codeActions.push({ name: 'forme', success: true, result: '✅ (banc) repas enregistré par le code' });
+        pre.unshift('DÉJÀ FAIT PAR LE CODE : ce repas est enregistré dans FORME (banc de test). Ne rappelle PAS forme meal_text. Confirme en une phrase courte, sans inventer de détail ni de chiffre.');
+      } else {
+        // coach:true → la fiche + le mot du coach partent sur Telegram (comme une photo de plat) ; le code répond court, sans cerveau
+        // (le cerveau gratuit de secours ignorait la consigne : « Miam, ça a l'air bon ! » sans dire que c'était noté)
+        const r = await ff.logMealText('kouider', meal, undefined, undefined, { coach: true }).catch(e => { console.warn('[meal-code]', e instanceof Error ? e.message : e); return null; });
+        if (r && /^(?:✅|ℹ️)/.test(r.message)) {
+          // doublon (même repas déjà noté il y a < 5 min) : le message du compteur suffit
+          ff.codeMeal.at = Date.now(); ff.codeMeal.message = r.message;
+          _io?.emit(SOCKET_EVENTS.TEXT_COMPLETE, { sessionId, text: r.message });
+          saveConversationTurn(sessionId, 'assistant', r.message, { tools: ['forme ✅'] }).catch(() => {});
+          _io?.emit(SOCKET_EVENTS.STATUS, { status: 'idle', sessionId });
+          return { text: r.message, status: 'done' };
+        }
+        if (r) {
+          ff.codeMeal.at = Date.now(); ff.codeMeal.message = r.message;
+          const tgOn = sessionId.startsWith('telegram');
+          const msg = `✅ Noté dans FORME : ${r.meal.title} — ${r.meal.kcal} kcal · ${r.meal.p} g protéines. `
+            + (r.budget.left >= 0 ? `Il te reste ${r.budget.left} kcal aujourd'hui.` : `Tu as dépassé de ${-r.budget.left} kcal aujourd'hui.`)
+            + (tgOn ? ' Le détail et mon conseil sont juste au-dessus.' : ' Le détail et mon conseil sont sur ton Telegram.');
+          console.log(`[orch:${requestId}] MEAL code-logged + code reply « ${meal.slice(0, 60)} »`);
+          _io?.emit(SOCKET_EVENTS.TEXT_COMPLETE, { sessionId, text: msg });
+          saveConversationTurn(sessionId, 'assistant', msg, { tools: ['forme ✅'] }).catch(() => {});
+          if (!textOnly) {
+            _io?.emit(SOCKET_EVENTS.STATUS, { status: 'speaking', sessionId });
+            await streamAudioSentences(msg, sessionId);
+            _io?.emit(SOCKET_EVENTS.AUDIO_COMPLETE, { sessionId });
+          }
+          _io?.emit(SOCKET_EVENTS.STATUS, { status: 'idle', sessionId });
+          return { text: msg, status: 'done' };
+        }
+      }
+    }
+  }
   // 30/11 CŒUR HUMAIN : avec qui il est, RDV sans heure (texte / vocal / photo), fiches des gens + agenda, nouvelles à prendre, ressentis
   if (actorUserId === 'kouider') {
     const h = await import('../integrations/coeur-humain.js').then(m => m.humanTurn(userMessage, { sessionId, imageBase64, imageMime, privateMode, sandbox })).catch(e => { console.warn('[coeur]', e instanceof Error ? e.message : e); return null; });
