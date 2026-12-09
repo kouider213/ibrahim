@@ -272,6 +272,17 @@ function cleanItems(items: RawMeal['items']): FoodPart[] {
     .map(x => { const m = x.p * 4 + x.c * 4 + x.f * 9; return m > 30 && Math.abs(m - x.kcal) / m > 0.35 ? { ...x, kcal: m } : x; });
 }
 
+// 09/12 : « Petit-déjeuner tartines » dit à 20h12 était rangé dans « Soir » (créneau = heure du message). Le repas nommé
+// (petit-déj, déjeuner, goûter, dîner) l'emporte sur l'heure ; sinon l'heure, comme avant.
+function slotFromWords(t: string): MealSlot | undefined {
+  const s = t.toLowerCase();
+  if (/petit[- ]?d[ée]j|\bbreakfast\b|\bftour\b/.test(s)) return 'matin';
+  if (/\bgo[uû]ter\b|\bcollation\b|\ben-cas\b|\bsnack\b/.test(s)) return 'collation';
+  if (/\bd[îi]ner\b|\bsouper\b|\bce soir\b|\bdinner\b/.test(s)) return 'soir';
+  if (/\bd[ée]jeuner\b|\bce midi\b|\blunch\b/.test(s)) return 'midi';
+  return undefined;
+}
+
 async function storeMeal(uid: Uid, raw: RawMeal, o: { src: MealLog['src']; note?: string; thumb?: string; slot?: MealSlot; date?: string }): Promise<MealLog> {
   const items = cleanItems(raw.items);
   if (!items.length && ((raw.items ?? []).some(x => /^eau\b/i.test(String(x.name ?? ''))) || /\beau\b/i.test(o.note ?? ''))) throw new Error('💧 De l\'eau = 0 kcal, je ne la compte pas comme un repas. Bien joué pour l\'hydratation !');
@@ -280,7 +291,7 @@ async function storeMeal(uid: Uid, raw: RawMeal, o: { src: MealLog['src']; note?
   const date = o.date ?? today;
   const tot = sumOf(items);
   const meal: MealLog = {
-    id: Math.random().toString(36).slice(2, 10), at: Date.now(), date, time: hhmm, slot: o.slot ?? slotOf(hhmm),
+    id: Math.random().toString(36).slice(2, 10), at: Date.now(), date, time: hhmm, slot: o.slot ?? slotFromWords(`${o.note ?? ''} ${raw.title ?? ''}`) ?? slotOf(hhmm),
     title: String(raw.title || items.map(i => i.name).slice(0, 3).join(', ')).slice(0, 70), items, ...tot,
     confidence: (['haute', 'moyenne', 'basse'].includes(String(raw.confidence)) ? raw.confidence : 'moyenne') as MealLog['confidence'],
     ...(o.note ? { note: o.note.slice(0, 200) } : {}), ...(o.thumb && o.thumb.length < 60_000 ? { thumb: o.thumb } : {}), src: o.src,
