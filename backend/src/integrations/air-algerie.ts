@@ -335,7 +335,15 @@ export function shortFiche(text: string): string {
     return m ? `${icon} ${name} : ${m[1]}, ${m[2]} → ${m[3]}` : '';
   };
   const link = /https?:\/\/\S+/.exec(text.split('\n').find(x => x.includes('🔗')) ?? '')?.[0];
-  return [leg('🛫', 'Aller'), leg('🛬', 'Retour'), `💶 ${euro(price)} (total, bagages compris)`, link ? `🔗 ${link}` : '']
+  // 09/12 Kouider : « sur la photo il montre 340,34 mais il dit 455,34 » → on montre d'où vient la différence
+  // (prix du site = billets ; + valises achetées en plus selon sa règle : 1 par personne bébé compris + 1 pour le groupe)
+  const detail = text.split('\n').find(x => /Détail/i.test(x)) ?? '';
+  const site = Number((/([\d\s]+[.,]\d{2})\s*€/.exec(detail)?.[1] ?? '').replace(/\s/g, '').replace(',', '.'));
+  const extra = site > 0 && site < price ? Math.round((price - site) * 100) / 100 : 0;
+  const priceLine = extra
+    ? `💶 ${euro(price)} au total =\n   ${euro(site)} prix des billets (celui de la capture)\n + ${euro(extra)} de valises à ajouter en réservant (ta règle : 1 valise par personne + 1 pour le groupe)`
+    : `💶 ${euro(price)} (total, bagages compris)`;
+  return [leg('🛫', 'Aller'), leg('🛬', 'Retour'), priceLine, link ? `🔗 ${link}` : '']
     .filter(Boolean).join('\n');
 }
 
