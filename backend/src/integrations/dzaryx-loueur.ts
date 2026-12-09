@@ -221,9 +221,7 @@ export async function widgetChat(id: string, raw: { sid?: unknown; message?: unk
   while (history[0]?.role === 'assistant') history.shift();
   let out: ChatOut;
   try {
-    const { langRule } = await import('./client-lang.js');
-    out = await haikuJson<ChatOut>(`${chatSystem(a)}\n\n${langRule(message)}`, [...history, { role: 'user', content: message }], CHAT_SCHEMA, 600, 'dzaryx-loueur-site');
-    out.reply = await inClientLang(out.reply, message);
+    out = await haikuJson<ChatOut>(chatSystem(a), [...history, { role: 'user', content: message }], CHAT_SCHEMA, 600, 'dzaryx-loueur-site');
   } catch (e) {
     console.error('[dzaryx-loueur] chat', e instanceof Error ? e.message : e);
     return { reply: 'Petit souci technique : écrivez-nous sur WhatsApp, on vous répond vite.', wa };
@@ -241,20 +239,6 @@ export function withLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
   locks.set(key, run);
   void run.finally(() => { if (locks.get(key) === run) locks.delete(key); }).catch(() => {});
   return run;
-}
-
-/** Le code vérifie la langue (le cerveau gratuit répond parfois en français à un message en arabe) et fait réécrire si besoin. */
-async function inClientLang(reply: string, clientText: string): Promise<string> {
-  const { replyMatches, detectClientLang, langLabel } = await import('./client-lang.js');
-  if (!reply.trim() || clientText.replace(/[^\p{L}]/gu, '').length < 4 || replyMatches(clientText, reply)) return reply;
-  const l = detectClientLang(clientText);
-  try {
-    const r = await haikuJson<{ text: string }>(
-      `Réécris ce message en ${langLabel(l)} (même langue et même alphabet que le client). Même sens exact, mêmes chiffres, rien d'ajouté. Darija d'Oran, jamais marocaine.`,
-      [{ role: 'user', content: `Client : « ${clientText} »\nMessage à réécrire : « ${reply} »` }],
-      { type: 'object', additionalProperties: false, required: ['text'], properties: { text: { type: 'string' } } }, 500, 'dzaryx-loueur-langue');
-    return r.text.trim() && replyMatches(clientText, r.text) ? r.text.trim() : reply;
-  } catch { return reply; }
 }
 
 /** Une demande du site : créée une fois par conversation, complétée ensuite ; le loueur est prévenu sur Telegram. */

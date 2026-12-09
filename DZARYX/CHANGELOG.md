@@ -5,7 +5,6 @@
 - Job dzaryx-loueur */15 7-23h : point du matin 8h (départs, retours, retards, reste à encaisser, demandes), rappel demande sans réponse 1 h, relance prête à 2 j (jamais > 7 j).
 - Appli du loueur /api/dzaryx-loueur/app/<id> (PWA) : Demandes, Planning 14 j, Voitures, Infos, Installer. Page démo /demo/<id>.
 - Page publique : formulaire avec l'adresse du site → Dzaryx lit le site (voitures, prix, conditions), crée une démo 14 j, l'envoie par mail, Kouider prévenu. Agence vitrine fictive « Exemple Location » (exemple-location-oran) dont la bulle tourne sur la page.
-- Langue vérifiée par le code (replyMatches) : réponse réécrite si le cerveau gratuit répond en français à un message en arabe.
 - Cerveau : gratuit par défaut (règle 0 €), JSON tolérant ; manage_client_site loueur_brain=claude pour passer en Haiku seulement si Kouider le décide. Outil : loueur_list/create/info/open/paid/pause/resume/access/read_site, pack_loueur = nouveau texte. Grille : « Dzaryx Loueur », contenu suit le code, prix de Kouider inchangés (propositions).
 
 ## 2026-12-08 (10) — Pack Loueur (sites pour agences de location)
