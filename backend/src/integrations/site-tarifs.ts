@@ -21,12 +21,9 @@ const KEY = 'fik:tarifs';
 const BASE_DZ = ['Site d\'une page à son nom, sur téléphone et ordinateur', 'Adresse sur Google Maps, boutons Appeler et WhatsApp', 'Horaires, photos, formulaire de contact', 'Modifications par simple message à FIK'];
 const BASE_FR = ['Site à son nom, sur téléphone et ordinateur', 'Plan Google Maps, boutons Appeler et WhatsApp', 'Horaires, photos, formulaire de contact', 'Modifications par simple message à FIK'];
 // Pack Loueur (08/12) : agences de location de voitures. Seulement ce que la plateforme fait VRAIMENT.
-// 09/12 : Dzaryx Loueur — l'agence a DÉJÀ son site ; on lui donne SON Dzaryx (seulement ce que la plateforme fait VRAIMENT).
-const LOUEUR = ['Assistant IA sur son site (1 ligne de code) : répond 24 h/24 en darija, français, arabe, anglais, avec SES voitures, prix et conditions',
-  'Ne promet jamais une dispo : récupère la demande (voiture, dates, lieu, WhatsApp)',
-  'Son Dzaryx sur Telegram : chaque demande avec la réponse WhatsApp déjà écrite, à envoyer en 1 clic',
-  'Planning par message ou vocal, alerte double réservation, point du matin (départs, retours, reste à encaisser)',
-  'Rappel des demandes sans réponse et relances prêtes', 'Appli sur son téléphone : demandes, planning, voitures et prix, conditions']
+const LOUEUR = ['Site à son nom avec toutes ses voitures et prix par jour', 'Réservation en ligne : voiture, dates aller/retour, lieu de remise',
+  'Chaque demande par e-mail + dans son appli « espace client » + bouton WhatsApp', 'Appli sur son téléphone (Android et iPhone) pour voir les réservations et changer voitures, prix, photos',
+  'Boutons Appeler / WhatsApp / Itinéraire, plan Google Maps', 'Bilan des visites chaque mois'];
 const PRO = ['Tout le pack Vitrine', 'Menu / catalogue avec les prix', 'Réservation ou prise de rendez-vous en ligne', 'Espace client pour tout modifier soi-même', 'Bilan des visites chaque mois'];
 
 // 24/10 : alignés sur le marché (DZ : freelances 20-50 000 DA, Hostynet 22 000 + 8 000/an ; FR : Simplébo 400 € + 60 €/mois, Wix 3-14 €/mois)
@@ -37,10 +34,10 @@ export const DEFAULT_TARIFS: Tarifs = {
     { id: 'vitrine-dz', country: 'DZ', name: 'Vitrine', currency: 'DA', monthly: 1500, yearly: 15000, for: 'commerce de quartier', includes: BASE_DZ },
     { id: 'pro-dz', country: 'DZ', name: 'Pro', currency: 'DA', monthly: 2500, yearly: 25000, for: 'restaurants, cafés, artisans, salons', includes: PRO },
     { id: 'unique-dz', country: 'DZ', name: 'Achat unique', currency: 'DA', once: 30000, renewal: 6000, for: 'ceux qui ne veulent pas d\'abonnement', includes: [...BASE_DZ, 'Payé une fois, puis hébergement + domaine chaque année'] },
-    { id: 'loueur-dz', country: 'DZ', name: 'Dzaryx Loueur', currency: 'DA', monthly: 5000, yearly: 50000, setup: 50000, for: 'agences de location de voitures', includes: LOUEUR },
+    { id: 'loueur-dz', country: 'DZ', name: 'Pack Loueur', currency: 'DA', monthly: 5000, yearly: 50000, setup: 50000, for: 'agences de location de voitures', includes: LOUEUR },
     { id: 'vitrine-fr', country: 'FR', name: 'Vitrine', currency: '€', monthly: 29, yearly: 290, for: 'commerce de quartier, artisan', includes: BASE_FR },
     { id: 'pro-fr', country: 'FR', name: 'Pro', currency: '€', monthly: 49, yearly: 490, for: 'restaurants, salons, instituts', includes: PRO },
-    { id: 'loueur-fr', country: 'FR', name: 'Dzaryx Loueur', currency: '€', monthly: 59, yearly: 590, setup: 390, for: 'loueurs de voitures', includes: LOUEUR },
+    { id: 'loueur-fr', country: 'FR', name: 'Pack Loueur', currency: '€', monthly: 59, yearly: 590, setup: 390, for: 'loueurs de voitures', includes: LOUEUR },
     { id: 'unique-fr', country: 'FR', name: 'Achat unique', currency: '€', once: 490, renewal: 90, for: 'ceux qui ne veulent pas d\'abonnement', includes: [...BASE_FR, 'Payé une fois, puis hébergement + domaine chaque année'] },
   ],
   options: [
@@ -60,12 +57,7 @@ export async function getTarifs(): Promise<Tarifs> {
   try { t = JSON.parse((await kvGet(KEY)) ?? 'null') ?? DEFAULT_TARIFS; } catch { t = DEFAULT_TARIFS; }
   // Grille déjà enregistrée avant le Pack Loueur : on l'ajoute sans toucher au reste (Kouider garde ses changements)
   const missing = DEFAULT_TARIFS.packs.filter(p => p.id.startsWith('loueur-') && !t.packs.some(x => x.id === p.id));
-  // 09/12 : le contenu du pack loueur suit toujours le code (Dzaryx Loueur) ; les PRIX restent ceux de Kouider
-  const packs = [...t.packs, ...missing].map(p => {
-    const d = p.id.startsWith('loueur-') ? DEFAULT_TARIFS.packs.find(x => x.id === p.id) : undefined;
-    return d ? { ...p, name: d.name, includes: d.includes, for: d.for } : p;
-  });
-  return { ...t, packs };
+  return missing.length ? { ...t, packs: [...t.packs, ...missing] } : t;
 }
 
 const n = (x: number, cur: string) => `${x.toLocaleString('fr-FR')} ${cur}`;
