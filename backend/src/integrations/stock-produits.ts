@@ -7,9 +7,14 @@ import { kvJson, kvPut } from './ai-util.js';
 import { localNow } from './morning-routine.js';
 
 export interface Produit { id: string; brand: string; name: string; points?: number; color?: string; cost: number; active: boolean; rupture?: boolean; remplace?: string; aliases?: string[] }
-export interface Commande { id: string; d: string; lines: Array<{ pid: string; qty: number; unit: number }>; shipping?: number; taxes?: number; total?: number }
+// 09/12 : route = colis payé mais pas encore arrivé (DHL) → pas dans le stock en main tant qu'il n'est pas reçu ; recu = horodatage de réception.
+// Anciennes commandes (sans route) = reçues le jour de la facture.
+export interface Commande { id: string; d: string; lines: Array<{ pid: string; qty: number; unit: number }>; shipping?: number; taxes?: number; total?: number; route?: boolean; recu?: number; asked?: boolean }
+/** Moment où la commande est entrée dans le stock en main (null = encore en route). */
+export const arrivedAt = (o: Commande): number | null => o.route ? null : (o.recu ?? Date.parse(`${o.d}T23:00:00Z`));
+type CountSnap = { at: number; counts: Record<string, number>; expected?: Record<string, number> };
 type Entry = { d: string; t: 'vente' | 'achat' | 'depense'; cat: string; amount: number; qty?: number; pid?: string; at?: number; note?: string; mode?: string };
-const CAT = 'perso:stock:catalog', ORD = 'perso:stock:orders', CNT = 'perso:stock:count', J = 'perso:journal';
+const CAT = 'perso:stock:catalog', ORD = 'perso:stock:orders', CNT = 'perso:stock:count', HIST = 'perso:stock:counts', J = 'perso:journal';
 const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
@@ -40,14 +45,30 @@ export async function addCommande(o: Omit<Commande, 'id'>): Promise<Commande> {
 export async function deleteCommande(id: string): Promise<void> { await kvPut(ORD, (await orders()).filter(o => o.id !== id)); }
 
 /** Comptage de l'après-midi : ce qu'il a vraiment en main, modèle par modèle. */
+// 09/12 : on garde ce que le stock AURAIT dû être juste avant le comptage → écart d'inventaire (pièces offertes, fumées, ventes oubliées).
 export async function setCount(counts: Record<string, number>): Promise<void> {
   const clean = Object.fromEntries(Object.entries(counts).map(([k, v]) => [k, Math.max(0, Math.round(Number(v) || 0))]));
-  await kvPut(CNT, { at: Date.now(), counts: clean });
+  const before = await stockOverview().catch(() => null);
+  const expected = before?.counted ? Object.fromEntries(before.products.filter(p => p.stock !== null).map(p => [p.id, p.stock!])) : undefined;
+  const snap: CountSnap = { at: Date.now(), counts: clean, ...(expected ? { expected } : {}) };
+  await kvPut(CNT, snap);
+  const h = await kvJson<CountSnap[]>(HIST, []); h.push(snap); await kvPut(HIST, h.slice(-30));
+}
+
+/** Colis arrivé : la commande en route (la plus ancienne, ou id) entre dans le stock maintenant. lignes = quantités vraiment reçues (si différent). */
+export async function receiveCommande(id?: string, recues?: Record<string, number>): Promise<Commande | null> {
+  const l = await orders();
+  const o = id ? l.find(x => x.id === id) : l.find(x => x.route);
+  if (!o || !o.route) return null;
+  if (recues) o.lines = o.lines.map(x => recues[x.pid] !== undefined ? { ...x, qty: Math.max(0, Math.round(recues[x.pid]!)) } : x).filter(x => x.qty > 0);
+  delete o.route; o.recu = Date.now();
+  await kvPut(ORD, l);
+  return o;
 }
 
 export async function stockOverview() {
   const today = localNow().date, d30 = addDays(today, -30), d14 = addDays(today, -14);
-  const [cat, ords, cnt, journal] = await Promise.all([catalog(), orders(), kvJson<{ at: number; counts: Record<string, number> } | null>(CNT, null), kvJson<Entry[]>(J, [])]);
+  const [cat, ords, cnt, journal] = await Promise.all([catalog(), orders(), kvJson<CountSnap | null>(CNT, null), kvJson<Entry[]>(J, [])]);
   const sales = journal.filter(e => e.t === 'vente' && e.cat === 'snus');
   const countDay = cnt ? new Date(cnt.at).toISOString().slice(0, 10) : null;
   const lastOrder = (pid: string) => [...ords].reverse().find(o => o.lines.some(l => l.pid === pid));
@@ -59,14 +80,16 @@ export async function stockOverview() {
     // Stock : comptage + arrivages après le comptage − ventes après le comptage
     let stock: number | null = null;
     if (cnt) {
-      const inn = ords.filter(o => Date.parse(`${o.d}T23:00:00Z`) > cnt.at).flatMap(o => o.lines).filter(l => l.pid === p.id).reduce((s, l) => s + l.qty, 0);
+      const inn = ords.filter(o => (arrivedAt(o) ?? 0) > cnt.at).flatMap(o => o.lines).filter(l => l.pid === p.id).reduce((s, l) => s + l.qty, 0);
       const out = sales.filter(e => e.pid === p.id && (e.at ?? 0) > cnt.at).reduce((s, e) => s + piecesOf(e), 0);
       stock = Math.max(0, (cnt.counts[p.id] ?? 0) + inn - out);
     }
+    const route = ords.filter(o => o.route).flatMap(o => o.lines).filter(l => l.pid === p.id).reduce((s, l) => s + l.qty, 0);
     const perDay = sales.filter(e => e.pid === p.id && e.d >= d14).reduce((s, e) => s + piecesOf(e), 0) / 14 || sold30 / 30;
     const avgPrice = sold30 ? eur30 / sold30 : 6;
-    return { ...p, label: label(p), stock, sold30, eur30: r2(eur30), perDay: r2(perDay), daysLeft: stock !== null && perDay > 0 ? Math.floor(stock / perDay) : null,
-      realCost, marginPiece: r2(avgPrice - realCost), profit30: r2(eur30 - sold30 * realCost), lastBought: lo?.d ?? null };
+    return { ...p, label: label(p), stock, route, sold30, avgPrice: r2(avgPrice), eur30: r2(eur30), perDay: r2(perDay), daysLeft: stock !== null && perDay > 0 ? Math.floor(stock / perDay) : null,
+      realCost, marginPiece: r2(avgPrice - realCost), profit30: r2(eur30 - sold30 * realCost), lastBought: lo?.d ?? null,
+      daysWithRoute: stock !== null && perDay > 0 ? Math.floor((stock + route) / perDay) : null };
   });
   const unassigned = sales.filter(e => !e.pid && e.d >= d30).reduce((s, e) => s + piecesOf(e), 0);
   // Rythme des commandes (dates des factures)
@@ -78,7 +101,20 @@ export async function stockOverview() {
   const lead = 4;   // délai DHL Express + marge
   // Commande conseillée : couvrir (rythme + délai) jours au rythme de vente, ruptures remplacées
   const cover = every + lead;
-  const advice = rows.filter(r => r.active).map(r => ({ r, need: Math.max(0, Math.ceil((r.perDay * cover - (r.stock ?? 0)) / 10) * 10) })).filter(x => x.need > 0);
+  const advice0 = rows.filter(r => r.active).map(r => ({ r, need: Math.max(0, Math.ceil((r.perDay * cover - (r.stock ?? 0) - r.route) / 10) * 10) })).filter(x => x.need > 0);
+  // 09/12 : modèle bientôt fini mais la MÊME marque a du surplus (ex. VELO 4/6 en route pour un VELO 5) → on propose le remplacement
+  // au client au lieu d'une commande urgente ; seul ce qui n'est pas couvert reste à commander.
+  const spare = new Map<string, number>();
+  for (const r of rows) if (r.active && !r.rupture) spare.set(r.id, Math.max(0, Math.floor((r.stock ?? 0) + r.route - r.perDay * cover)));
+  const swaps: Array<{ pid: string; label: string; with: string[]; pieces: number }> = [];
+  const advice = advice0.map(({ r, need }) => {
+    if (r.rupture && r.remplace) return { r, need };
+    const mates = rows.filter(x => x.id !== r.id && x.brand === r.brand && (spare.get(x.id) ?? 0) > 0);
+    let left = need; const used: string[] = []; let got = 0;
+    for (const m of mates) { if (left <= 0) break; const take = Math.min(left, spare.get(m.id)!); spare.set(m.id, spare.get(m.id)! - take); left -= take; got += take; used.push(m.label); }
+    if (got > 0) swaps.push({ pid: r.id, label: r.label, with: used, pieces: got });
+    return { r, need: Math.max(0, Math.ceil(left / 10) * 10) };
+  }).filter(x => x.need > 0);
   const cart = new Map<string, { pid: string; label: string; qty: number; note?: string }>();
   for (const { r, need } of advice) {
     const target = r.rupture && r.remplace ? rows.find(x => x.id === r.remplace) : r.rupture ? null : r;
@@ -89,21 +125,33 @@ export async function stockOverview() {
   const cartList = [...cart.values()].sort((a, b) => b.qty - a.qty);
   const cartCost = cartList.reduce((s, c) => s + c.qty * (cat.find(p => p.id === c.pid)?.cost ?? 0), 0);
   // Livraison + taxes par pièce, commande par commande
-  const perOrder = ords.filter(o => o.total && o.lines.length).map(o => { const n = o.lines.reduce((s, l) => s + l.qty, 0); return { d: o.d, pieces: n, total: o.total!, fees: r2((o.shipping ?? 0) + (o.taxes ?? 0)), feePiece: r2(((o.shipping ?? 0) + (o.taxes ?? 0)) / n), costPiece: r2(o.total! / n) }; });
+  const avgSale = (() => { const q = sales.filter(e => e.d >= d30 && e.qty); const n = q.reduce((s, e) => s + e.qty!, 0); return n ? q.reduce((s, e) => s + e.amount, 0) / n : 6; })();
+  const perOrder = ords.filter(o => o.total && o.lines.length).map(o => { const n = o.lines.reduce((s, l) => s + l.qty, 0); return { id: o.id, d: o.d, pieces: n, total: o.total!, fees: r2((o.shipping ?? 0) + (o.taxes ?? 0)), feePiece: r2(((o.shipping ?? 0) + (o.taxes ?? 0)) / n), costPiece: r2(o.total! / n),
+    // Rentabilité attendue : toutes les pièces vendues au prix moyen des 30 derniers jours
+    revenue: r2(n * avgSale), profit: r2(n * avgSale - o.total!) }; });
   // Meilleurs jours (pièces) sur 60 jours
   const wd = DAYS.map((name, i) => ({ name, pieces: sales.filter(e => e.d >= addDays(today, -60) && new Date(`${e.d}T12:00:00Z`).getUTCDay() === i).reduce((s, e) => s + piecesOf(e), 0) }));
-  const minDays = Math.min(...rows.filter(r => r.active && !r.rupture && r.daysLeft !== null).map(r => r.daysLeft!), 999);
+  // Autonomie : un colis en route compte (il arrive avant la rupture) ; la plus basse des modèles qui se vendent
+  const minDays = Math.min(...rows.filter(r => r.active && !r.rupture && r.daysWithRoute !== null && cart.has(r.id)).map(r => r.daysWithRoute!), 999);
+  const routeOrders = ords.filter(o => o.route).map(o => ({ id: o.id, d: o.d, pieces: o.lines.reduce((s, l) => s + l.qty, 0), days: Math.round((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${o.d}T12:00:00Z`)) / 86_400_000) }));
+  // Valeur du stock en main : ce qu'il a coûté (tout compris) et ce qu'il rapportera vendu au prix moyen
+  const value = { cost: r2(rows.reduce((s, r) => s + (r.stock ?? 0) * r.realCost, 0)), sale: r2(rows.reduce((s, r) => s + (r.stock ?? 0) * r.avgPrice, 0)), route: rows.reduce((s, r) => s + r.route, 0) };
+  // Écart du dernier comptage : attendu − compté
+  const ecart = cnt?.expected ? (() => {
+    const lines = Object.keys({ ...cnt.expected, ...cnt.counts }).map(id => { const p = rows.find(r => r.id === id); const diff = (cnt.counts[id] ?? 0) - (cnt.expected![id] ?? 0); return { pid: id, label: p?.label ?? id, diff, eur: r2(diff * (p?.avgPrice ?? 6)) }; }).filter(x => x.diff !== 0);
+    return { d: countDay!, pieces: lines.reduce((s, x) => s + x.diff, 0), eur: r2(lines.reduce((s, x) => s + x.eur, 0)), lines };
+  })() : null;
   const totalStock = cnt ? rows.reduce((s, r) => s + (r.stock ?? 0), 0) : null;
   return {
-    products: rows.sort((a, b) => b.sold30 - a.sold30), unassigned, counted: countDay, totalStock,
+    products: rows.sort((a, b) => b.sold30 - a.sold30), unassigned, counted: countDay, totalStock, value, ecart, routeOrders, avgSale: r2(avgSale),
     orders: [...ords].reverse().map(o => ({ ...o, pieces: o.lines.reduce((s, l) => s + l.qty, 0) })),
-    rhythm: { every, last, nextOrder, lead }, reorder: { urgent: minDays <= lead + 2 || (nextOrder !== null && nextOrder <= addDays(today, 2)), minDays: minDays === 999 ? null : minDays, cart: cartList, cartCost: r2(cartCost) },
+    rhythm: { every, last, nextOrder, lead }, reorder: { swaps, urgent: cartList.length > 0 && (minDays <= lead + 2 || (nextOrder !== null && nextOrder <= addDays(today, 2))), minDays: minDays === 999 ? null : minDays, cart: cartList, cartCost: r2(cartCost) },
     perOrder, weekdays: wd,
-    tips: tips(rows, perOrder, unassigned, cnt !== null, every),
+    tips: tips(rows, perOrder, unassigned, cnt !== null, every, today, ecart),
   };
 }
 
-function tips(rows: Array<{ label: string; sold30: number; profit30: number; marginPiece: number; daysLeft: number | null; rupture?: boolean; active: boolean; stock: number | null; perDay: number }>, per: Array<{ pieces: number; feePiece: number; costPiece: number; d: string }>, unassigned: number, counted: boolean, every: number): Array<{ icon: string; title: string; text: string }> {
+function tips(rows: Array<{ label: string; sold30: number; profit30: number; marginPiece: number; daysLeft: number | null; rupture?: boolean; active: boolean; stock: number | null; perDay: number; lastBought: string | null; route: number }>, per: Array<{ pieces: number; feePiece: number; costPiece: number; d: string }>, unassigned: number, counted: boolean, every: number, today: string, ecart: { pieces: number; eur: number; d: string } | null): Array<{ icon: string; title: string; text: string }> {
   const out: Array<{ icon: string; title: string; text: string }> = [];
   const add = (icon: string, title: string, text: string) => out.push({ icon, title, text });
   const sold = rows.filter(r => r.sold30 > 0).sort((a, b) => b.sold30 - a.sold30);
@@ -114,10 +162,14 @@ function tips(rows: Array<{ label: string; sold30: number; profit30: number; mar
   if (best) add('💶', 'Celui qui rapporte le plus', `${best.label} : ${best.profit30.toFixed(0)} € de bénéfice en 30 jours (${best.marginPiece.toFixed(2)} € par pièce).`);
   const thin = [...rows].filter(r => r.sold30 > 0).sort((a, b) => a.marginPiece - b.marginPiece)[0];
   if (thin && thin.marginPiece < 2.5) add('📉', 'Marge la plus faible', `${thin.label} : ${thin.marginPiece.toFixed(2)} € par pièce. Évite la ristourne à 5 € sur ce modèle.`);
-  const sleeping = rows.filter(r => r.active && !r.rupture && (r.stock ?? 0) > 20 && r.sold30 === 0);
+  // 09/12 : un modèle qui vient d'arriver n'est pas « qui dort » (rien vendu parce qu'il n'était pas là)
+  const sleeping = rows.filter(r => r.active && !r.rupture && (r.stock ?? 0) > 20 && r.sold30 === 0 && (!r.lastBought || r.lastBought <= addDays(today, -14)));
   if (sleeping.length) add('😴', 'Stock qui dort', `${sleeping.map(r => r.label).join(', ')} : en stock mais rien vendu en 30 jours. Commande-en moins la prochaine fois.`);
   const soon = rows.filter(r => r.active && !r.rupture && r.daysLeft !== null && r.daysLeft <= 5);
-  if (soon.length) add('⏳', 'Bientôt à court', soon.map(r => `${r.label} (${r.daysLeft} j)`).join(', '));
+  if (soon.length) add('⏳', 'Bientôt à court', soon.map(r => `${r.label} (${r.daysLeft} j${r.route ? `, ${r.route} en route` : ''})`).join(', '));
+  if (ecart && ecart.pieces < 0) add('🔎', 'Écart au dernier comptage', `Le ${ecart.d.slice(8)}/${ecart.d.slice(5, 7)} il manquait ${-ecart.pieces} pièce(s) par rapport aux ventes notées (≈ ${Math.round(-ecart.eur)} € de ventes). Pièces offertes, prises pour toi ou ventes oubliées : note-les avec +1 pour que la marge soit juste.`);
+  const fresh = rows.filter(r => r.lastBought && r.lastBought > addDays(today, -14) && r.sold30 === 0 && (r.stock ?? 0) + r.route > 0);
+  if (fresh.length) add('🆕', 'Nouveaux modèles à tester', `${fresh.map(r => r.label).join(', ')} : propose-les à tes habitués cette semaine. Dans 2 semaines je te dis s'ils valent la peine d'être recommandés.`);
   if (per.length >= 2) { const a = per.reduce((s, p) => s + p.feePiece, 0) / per.length; add('🚚', 'Livraison + taxes par pièce', `En moyenne ${a.toFixed(2)} € par pièce partent en DHL + taxes. Une commande de 360 pièces au lieu de 240 fait baisser ce coût par pièce (la livraison est presque fixe).`); }
   if (per.length) { const c = per[per.length - 1]!; add('🧾', 'Vrai prix d\'une pièce', `Dernière commande : ${c.costPiece.toFixed(2)} € la pièce tout compris (articles + DHL + taxes).`); }
   add('📅', 'Ton rythme de commande', `Tu commandes environ tous les ${every} jours. Commande 4 jours avant d'être à court (délai DHL).`);
@@ -127,8 +179,30 @@ function tips(rows: Array<{ label: string; sold30: number; profit30: number; mar
 /** Alerte (job « argent ») : un modèle courant à moins de délai+2 jours, ou date de recommande atteinte. */
 export async function jobStock(): Promise<string | null> {
   const s = await stockOverview().catch(() => null);
-  if (!s || !s.counted || !s.reorder.urgent || !s.reorder.cart.length) return null;
-  return `📦 C'est le moment de recommander${s.reorder.minDays !== null ? ` (un modèle tient encore ≈ ${s.reorder.minDays} j)` : ''}.\nCommande conseillée :\n${s.reorder.cart.map(c => `• ${c.label} × ${c.qty}${c.note ? ` — ${c.note}` : ''}`).join('\n')}\n≈ ${Math.round(s.reorder.cartCost)} € d'articles (+ DHL et taxes). Détails : MON ARGENT › Stock.`;
+  if (!s) return null;
+  // 09/12 : colis en route depuis plus que le délai DHL + 2 j → on demande UNE fois s'il est arrivé (sinon le stock en main reste faux)
+  const late = s.routeOrders.find(o => o.days >= s.rhythm.lead + 2);
+  if (late) {
+    const l = await orders(); const o = l.find(x => x.id === late.id);
+    if (o && !o.asked) { o.asked = true; await kvPut(ORD, l);
+      return `📦 Ta commande snus du ${late.d.slice(8)}/${late.d.slice(5, 7)} (${late.pieces} pièces) est arrivée ? Réponds « colis snus reçu » (ou « reçu sauf 10 VELO 4 » s'il manque quelque chose) : elle entre dans ton stock.`; }
+  }
+  if (!s.counted || !s.reorder.urgent || !s.reorder.cart.length) return null;
+  return `📦 C'est le moment de recommander${s.reorder.minDays !== null ? ` (un modèle tient encore ≈ ${s.reorder.minDays} j${s.value.route ? ', colis en route compris' : ''})` : ''}.\nCommande conseillée :\n${s.reorder.cart.map(c => `• ${c.label} × ${c.qty}${c.note ? ` — ${c.note}` : ''}`).join('\n')}\n≈ ${Math.round(s.reorder.cartCost)} € d'articles (+ DHL et taxes). Détails : MON ARGENT › Stock.`;
+}
+
+/** Résumé Telegram « mon stock snus » : modèle par modèle, en route, valeur, quoi recommander. */
+export async function stockText(): Promise<string> {
+  const s = await stockOverview();
+  if (!s.counted) return '📦 Ton stock n\'est pas encore compté : MON ARGENT › Stock › Compter (une fois), ensuite chaque vente et chaque colis le tiennent à jour.';
+  const act = s.products.filter(p => p.active && ((p.stock ?? 0) > 0 || p.route > 0 || p.sold30 > 0));
+  return [`📦 STOCK SNUS — ${s.totalStock} pièces en main${s.value.route ? ` + ${s.value.route} en route` : ''}`,
+    ...act.map(p => `• ${p.label} : ${p.stock ?? 0}${p.route ? ` (+${p.route} en route)` : ''}${p.daysLeft !== null ? ` — ≈ ${p.daysLeft} j` : ''}${p.rupture ? ' — rupture fournisseur' : ''}`),
+    `Valeur : ${Math.round(s.value.cost)} € payés → ≈ ${Math.round(s.value.sale)} € une fois vendu (≈ ${Math.round(s.value.sale - s.value.cost)} € de bénéfice).`,
+    ...(s.routeOrders.length ? [`🚚 En route : ${s.routeOrders.map(o => `commande du ${o.d.slice(8)}/${o.d.slice(5, 7)} (${o.pieces} pièces)`).join(', ')} — dis « colis snus reçu » à l'arrivée.`] : []),
+    ...s.reorder.swaps.map(w => `🔁 ${w.label} bientôt fini : propose ${w.with.join(' / ')} à la place (≈ ${w.pieces} pièces de surplus).`),
+    ...(s.reorder.cart.length ? [`${s.reorder.urgent ? '⚠️ À recommander' : 'Prochaine commande conseillée'} : ${s.reorder.cart.map(c => `${c.label} × ${c.qty}`).join(', ')}.`] : ['✅ Rien à recommander pour l\'instant.']),
+    ...(s.ecart && s.ecart.pieces < 0 ? [`🔎 Dernier comptage : ${-s.ecart.pieces} pièce(s) manquaient par rapport aux ventes notées.`] : [])].join('\n');
 }
 
 /** « 3 <modèle> », « 2 <modèle> » → produit (alias du catalogue privé). */
@@ -174,7 +248,7 @@ async function matchOrCreate(raw: string, unit: number): Promise<Produit> {
 }
 
 /** Facture fournisseur (photo ou texte) → commande au stock : lignes reconnues ou créées, ruptures levées pour ce qui arrive. */
-export async function commandeFromFacture(input: { d: string; lignes: Array<{ produit: string; qty: number; unit?: number; total?: number }>; shipping?: number; taxes?: number; total?: number }): Promise<string> {
+export async function commandeFromFacture(input: { d: string; lignes: Array<{ produit: string; qty: number; unit?: number; total?: number }>; shipping?: number; taxes?: number; total?: number; recu?: boolean }): Promise<string> {
   const lines: Commande['lines'] = []; const seen: string[] = [];
   for (const l of input.lignes) {
     const qty = Math.round(Number(l.qty) || 0); if (qty <= 0 || !l.produit) continue;
@@ -186,13 +260,38 @@ export async function commandeFromFacture(input: { d: string; lignes: Array<{ pr
   const ords = await orders();
   const pieces = lines.reduce((s, l) => s + l.qty, 0);
   if (ords.some(o => o.d === input.d && o.lines.reduce((s, l) => s + l.qty, 0) === pieces && (!input.total || o.total === input.total))) return `ℹ️ Cette facture du ${input.d} est déjà au stock (${pieces} pièces).`;
-  await addCommande({ d: input.d, lines, shipping: input.shipping, taxes: input.taxes, total: input.total });
+  await addCommande({ d: input.d, lines, shipping: input.shipping, taxes: input.taxes, total: input.total, ...(input.recu ? {} : { route: true }) });
   const cat = await catalog(); let back = 0;
   for (const p of cat) if (p.rupture && lines.some(l => l.pid === p.id)) { delete p.rupture; delete p.remplace; back++; }
   if (back) await saveCatalog(cat);
   const s = await stockOverview().catch(() => null);
-  return [`📦 Facture ajoutée au STOCK : +${pieces} pièces.`, ...seen,
+  return [input.recu ? `📦 Facture ajoutée au STOCK : +${pieces} pièces.` : `📦 Facture enregistrée : ${pieces} pièces EN ROUTE (elles entrent dans le stock quand tu dis « colis snus reçu »).`, ...seen,
     ...(input.total ? [`Total payé ${input.total.toFixed(2).replace('.', ',')} € (livraison + taxes réparties sur chaque pièce).`] : []),
     ...(back ? [`✅ ${back} modèle(s) n'est/ne sont plus en rupture.`] : []),
-    ...(s?.totalStock != null ? [`Stock total maintenant ≈ ${s.totalStock} pièces (MON ARGENT › Stock).`] : [])].join('\n');
+    ...(s?.totalStock != null ? [`Stock en main ≈ ${s.totalStock} pièces${s.value.route ? ` + ${s.value.route} en route` : ''} (MON ARGENT › Stock).`] : [])].join('\n');
+}
+
+/** 09/12 : photo de facture fournisseur (app) → lignes lues par la vision. Rien n'est enregistré ici : l'app montre d'abord. */
+export async function scanFacture(base64: string, mime: string): Promise<{ d: string; lignes: Array<{ produit: string; qty: number; total: number }>; shipping: number; taxes: number; total: number }> {
+  const { vision, jsonOf } = await import('./media-util.js');
+  const txt = await vision([{ base64: base64.replace(/^data:[^,]+,/, ''), mime }], `Facture d'un fournisseur de sachets de nicotine. Réponds UNIQUEMENT en JSON :
+{"date":"AAAA-MM-JJ ou vide","lignes":[{"produit":"MARQUE + nom du modèle tel qu'écrit (sans le code entre parenthèses, garde le dosage)","qty":nombre,"total":montant de la ligne en €}],"shipping":frais de livraison €,"taxes":taxes €,"total":total payé TTC €}
+Lis chaque ligne d'article. Nombres avec un point décimal. N'invente rien : 0 si absent.`, { quality: true, maxTokens: 1200 });
+  const j = jsonOf<{ date?: string; lignes?: Array<{ produit?: string; qty?: number; total?: number }>; shipping?: number; taxes?: number; total?: number }>(txt);
+  const lignes = (j?.lignes ?? []).map(l => ({ produit: String(l.produit ?? '').trim(), qty: Math.round(Number(l.qty) || 0), total: r2(Number(l.total) || 0) })).filter(l => l.produit && l.qty > 0);
+  if (!lignes.length) throw new Error('Facture illisible : reprends la photo bien à plat, ou saisis-la à la main.');
+  return { d: /^\d{4}-\d{2}-\d{2}$/.test(j?.date ?? '') ? j!.date! : localNow().date, lignes, shipping: r2(Number(j?.shipping) || 0), taxes: r2(Number(j?.taxes) || 0), total: r2(Number(j?.total) || 0) };
+}
+
+/** Facture validée dans l'app : stock (en route ou reçu) + l'argent (cash / compte / déjà noté). */
+export async function factureApp(b: { d: string; lignes: Array<{ produit: string; qty: number; total?: number; unit?: number }>; shipping?: number; taxes?: number; total?: number; recu?: boolean; pay?: string }): Promise<string> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(b.d)) b.d = localNow().date;
+  const msg = await commandeFromFacture({ d: b.d, lignes: b.lignes, shipping: b.shipping, taxes: b.taxes, total: b.total, recu: b.recu });
+  if (msg.startsWith('ℹ️') || msg.startsWith('❌') || !b.total || !(b.pay === 'cash' || b.pay === 'compte')) return msg;
+  const j = await kvJson<Entry[]>(J, []);
+  j.push({ d: b.d, t: 'achat', cat: 'snus', amount: b.total, mode: b.pay === 'cash' ? 'cash' : 'carte', note: 'facture', at: Date.now() });
+  await kvPut(J, j);
+  const ma = await import('./mon-argent.js');
+  await ma.moveCash(b.pay === 'cash' ? -b.total : 0, b.pay === 'compte' ? -b.total : 0, 'commande snus (facture)', 'commande');
+  return `${msg}\n💶 ${b.total.toFixed(2).replace('.', ',')} € retirés ${b.pay === 'cash' ? 'du cash' : 'du compte'}.`;
 }
