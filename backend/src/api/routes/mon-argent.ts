@@ -57,6 +57,14 @@ router.post('/stock/facture', async (req, res) => { try { const b = (req.body ??
   const lignes = (Array.isArray(b['lignes']) ? b['lignes'] : []).map((l: Record<string, unknown>) => ({ produit: String(l['produit'] ?? ''), qty: Number(l['qty']), total: Number(l['total'] ?? 0), unit: Number(l['unit'] ?? 0) }));
   const message = await m.factureApp({ d: String(b['d'] ?? ''), lignes, shipping: Number(b['shipping'] ?? 0), taxes: Number(b['taxes'] ?? 0), total: Number(b['total'] ?? 0), recu: b['recu'] === true, pay: String(b['pay'] ?? 'non') });
   res.json({ message, overview: await m.stockOverview() }); } catch (e) { fail(res, e); } });
+// 09/12 : précommandes clients (réservées, payées, livrées)
+const pr = (f: (m: typeof import('../../integrations/stock-produits.js'), b: Record<string, unknown>) => Promise<string>) => async (req: import('express').Request, res: import('express').Response) => {
+  try { const m = await import('../../integrations/stock-produits.js'); const message = await f(m, (req.body ?? {}) as Record<string, unknown>); if (message.startsWith('❌')) throw new Error(message.slice(2).trim()); res.json({ message, overview: await m.stockOverview() }); } catch (e) { fail(res, e); }
+};
+router.post('/stock/preco', pr((m, b) => m.precoAdd({ client: String(b['client'] ?? ''), pid: String(b['pid'] ?? ''), qty: Number(b['qty']), amount: Number(b['amount'] ?? 0), paye: b['paye'] === true ? true : Number(b['paye'] ?? 0) })));
+router.post('/stock/preco/pay', pr((m, b) => m.precoPay(String(b['client'] ?? ''), Number(b['amount'] ?? 0) || undefined)));
+router.post('/stock/preco/deliver', pr((m, b) => m.precoDeliver(String(b['client'] ?? ''))));
+router.post('/stock/preco/cancel', pr((m, b) => m.precoCancel(String(b['client'] ?? ''), b['rembourse'] === true)));
 router.post('/stock/order/delete', sp((m, b) => m.deleteCommande(String(b['id']))));
 router.post('/stock/product', sp(async (m, b) => { const c = await m.catalog(); const p = c.find(x => x.id === b['id']); if (!p) throw new Error('Produit inconnu'); if (b['rupture'] !== undefined) p.rupture = !!b['rupture']; if (b['remplace'] !== undefined) p.remplace = String(b['remplace']) || undefined; if (b['active'] !== undefined) p.active = !!b['active']; if (b['cost'] !== undefined) p.cost = Number(b['cost']); await m.saveCatalog(c); }));
 // Analyse FIK (quand les clients écrivent, délai avant réservation, évolution par mois)

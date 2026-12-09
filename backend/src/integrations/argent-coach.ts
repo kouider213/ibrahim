@@ -234,7 +234,18 @@ export async function argentTool(action: string, input: Record<string, unknown>)
       const o = await sp.receiveCommande(pending.id, recues);
       if (!o) return '❌ Commande introuvable.';
       const s = await sp.stockOverview();
-      return `✅ Colis du ${o.d.slice(8)}/${o.d.slice(5, 7)} reçu : +${o.lines.reduce((a, l) => a + l.qty, 0)} pièces dans ton stock${recues ? ' (quantités manquantes retirées — pense à réclamer au fournisseur)' : ''}.\nStock en main : ${s.totalStock ?? '—'} pièces.`;
+      return `✅ Colis du ${o.d.slice(8)}/${o.d.slice(5, 7)} reçu : +${o.lines.reduce((a, l) => a + l.qty, 0)} pièces dans ton stock${recues ? ' (quantités manquantes retirées — pense à réclamer au fournisseur)' : ''}.\nStock en main : ${s.totalStock ?? '—'} pièces.${await sp.precosReady()}`;
+    }
+    case 'precommande': {
+      // 09/12 : précommande d'un client (pièces réservées, paiement en avance ou plus tard, sortie du stock à la livraison)
+      const sp = await import('./stock-produits.js');
+      const op = String(input['op'] ?? 'add'); const client = String(input['client'] ?? input['label'] ?? '').trim();
+      if (op === 'list') return sp.precoList();
+      if (op === 'paye') return sp.precoPay(client, num(input['amount']));
+      if (op === 'livre') return sp.precoDeliver(client);
+      if (op === 'annule') return sp.precoCancel(client, input['rembourse'] === true);
+      const paye = input['paye_tout'] === true || input['paye'] === true ? true : num(input['paye']);
+      return sp.precoAdd({ client, produit: String(input['produit'] ?? input['cat'] ?? ''), qty: num(input['qty']) ?? 0, amount: num(input['amount']), paye });
     }
     case 'depense': {
       if (amount === undefined) return '❌ Combien ? (amount)';
