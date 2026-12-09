@@ -1,3 +1,12 @@
+## 2026-12-09 (1) — Dzaryx Loueur : chaque agence a SON Dzaryx (plus de site à fabriquer)
+- Kouider : « pas assez pro ; on ne leur crée pas un site mais leur propre Dzaryx, ils ont déjà leur site ». Choix V1 : site + Telegram + appli.
+- dzaryx-loueur.ts : fiche agence (voitures/prix, lieux, conditions, FAQ, couleur) dans app_kv dzl:*. Bulle IA sur LEUR site (1 balise <script> /api/dzaryx-loueur/w/<id>.js, Shadow DOM) : langue + alphabet du client (darija d'Oran), rien d'inventé, jamais « disponible », récupère la demande → D<n> + réponse WhatsApp rédigée (planning vérifié, total jours × prix, retour non compté). Verrou par agence (2 messages rapprochés créaient 2 demandes).
+- Bot Telegram des loueurs (LOUEUR_BOT_TOKEN, webhook /api/dzaryx-loueur/tg/<secret>) : /start <code> relie jusqu'à 5 téléphones ; demandes avec boutons WhatsApp/Répondu/Réservé/Perdu ; texte ou vocal → opérations vérifiées par le code (résa, partie/rendue/annulée, demande → planning, prix, voitures) ; alerte double réservation ; sans Telegram → e-mail.
+- Job dzaryx-loueur */15 7-23h : point du matin 8h (départs, retours, retards, reste à encaisser, demandes), rappel demande sans réponse 1 h, relance prête à 2 j (jamais > 7 j).
+- Appli du loueur /api/dzaryx-loueur/app/<id> (PWA) : Demandes, Planning 14 j, Voitures, Infos, Installer. Page démo /demo/<id>.
+- Page publique : formulaire avec l'adresse du site → Dzaryx lit le site (voitures, prix, conditions), crée une démo 14 j, l'envoie par mail, Kouider prévenu. Agence vitrine fictive « Exemple Location » (exemple-location-oran) dont la bulle tourne sur la page.
+- Cerveau : gratuit par défaut (règle 0 €), JSON tolérant ; manage_client_site loueur_brain=claude pour passer en Haiku seulement si Kouider le décide. Outil : loueur_list/create/info/open/paid/pause/resume/access/read_site, pack_loueur = nouveau texte. Grille : « Dzaryx Loueur », contenu suit le code, prix de Kouider inchangés (propositions).
+
 ## 2026-12-08 (10) — Pack Loueur (sites pour agences de location)
 - Kouider : vendre FIK Sites aux loueurs d'Oran et de France, vidéo démo + guide + installation téléphone, et « Dzaryx le fait tout seul, je n'ai plus qu'à envoyer le lien ».
 - Sites FIK : métier « location » → formulaire Réserver une voiture (voiture de la liste, départ/retour, heure, lieu de remise ; retour après départ ; jours = 24 h, retour non compté). Message, mail et espace client montrent voiture, dates, jours, lieu. Démo d'un loueur : formulaire visible, rien envoyé. Rédacteur de démo : voitures par catégorie, prix/jour.
