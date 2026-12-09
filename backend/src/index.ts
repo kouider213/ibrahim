@@ -87,7 +87,6 @@ import dealsRoutes          from './api/routes/deals.js';
 import fikSiteWebhookRoutes from './api/routes/fik-site-webhook.js';
 import { rentalDays } from './integrations/finance.js';
 import clientSitesRoutes from './api/routes/client-sites.js';
-import dzaryxLoueurRoutes from './api/routes/dzaryx-loueur.js';
 import fikSitesRoutes from './api/routes/fik-sites.js';
 import billingRoutes from './api/routes/billing.js';
 import studioRoutes from './api/routes/studio.js';
@@ -455,7 +454,6 @@ app.use('/contrat',        apiLimiter, contratRoutes);     // page publique « c
 app.use('/rdv',            apiLimiter, rdvRoutes);        // page publique « choisir mon rendez-vous » (FIK Sites)    // page « À PAYER » (Kouider)
 app.use('/api/fik-sites',  apiLimiter, fikSitesRoutes);   // page « Sites clients » de l'app (Kouider)
 app.use('/api/client-sites', apiLimiter, clientSitesRoutes); // espace client des sites FIK (jeton de session du patron)
-app.use('/api/dzaryx-loueur', apiLimiter, dzaryxLoueurRoutes); // 09/12 Dzaryx Loueur : bulle des sites des loueurs, appli, bot Telegram
 
 app.use(errorHandler);
 
@@ -662,8 +660,6 @@ server.listen(PORT, () => {
   if (process.env['JOBS_ENABLED'] === 'false') {
     console.warn('⚠️ JOBS_ENABLED=false — instance backup : scheduler/workers désactivés');
   } else {
-    // 09/12 Dzaryx Loueur : le bot Telegram des loueurs reçoit ses messages ici (si LOUEUR_BOT_TOKEN est réglé)
-    void import('./integrations/dzaryx-loueur.js').then(m => m.tgReady() ? m.setWebhook().then(r => console.log(`[dzaryx-loueur] webhook Telegram : ${r}`)) : undefined).catch(() => {});
     initScheduler();
     initReminderWorker();
     void autoBackfillClientIntel();

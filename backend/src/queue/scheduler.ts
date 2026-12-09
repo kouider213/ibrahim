@@ -737,11 +737,6 @@ const JOBS = [
     tz:    'Europe/Brussels',
   },
   {
-    name:  'dzaryx-loueur',
-    cron:  '*/15 7-23 * * *',       // 09/12 Dzaryx Loueur : point du matin 8h, demandes sans réponse 1 h, relances à 2 j (≤ 7 j)
-    tz:    'Africa/Algiers',
-  },
-  {
     name:  'client-sites-monthly',
     cron:  '0 10 1 * *',            // le 1er à 10h — bilan du mois précédent envoyé à chaque patron FIK Sites + résumé et idées de vente
     tz:    'Africa/Algiers',
@@ -959,7 +954,6 @@ const handlers: Record<string, (job: Job) => Promise<void>> = {
   'smart-alarm':             jobSmartAlarm,
   'monthly-excel':           jobMonthlyExcel,
   'billing-watch':           jobBillingWatch,
-  'dzaryx-loueur':           async () => { console.log(`[dzaryx-loueur] ${await (await import('../integrations/dzaryx-loueur.js')).jobDzaryxLoueur()}`); },
   'client-sites-monthly':    async () => { console.log(`[client-sites-monthly] ${await (await import('../integrations/client-site-stats.js')).jobClientSitesMonthly()}`); },
   'self-test':               async () => { console.log(`[self-test] ${await jobSelfTest()}`); },
   'business-mentor':         async () => { await jobBusinessMentor(); },
