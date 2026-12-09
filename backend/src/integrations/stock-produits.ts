@@ -13,8 +13,12 @@ export interface Commande { id: string; d: string; lines: Array<{ pid: string; q
 /** Moment où la commande est entrée dans le stock en main (null = encore en route). */
 export const arrivedAt = (o: Commande): number | null => o.route ? null : (o.recu ?? Date.parse(`${o.d}T23:00:00Z`));
 type CountSnap = { at: number; counts: Record<string, number>; expected?: Record<string, number> };
-type Entry = { d: string; t: 'vente' | 'achat' | 'depense'; cat: string; amount: number; qty?: number; pid?: string; at?: number; note?: string; mode?: string };
-const CAT = 'perso:stock:catalog', ORD = 'perso:stock:orders', CNT = 'perso:stock:count', HIST = 'perso:stock:counts', J = 'perso:journal';
+type Entry = { d: string; t: 'vente' | 'achat' | 'depense'; cat: string; amount: number; qty?: number; pid?: string; at?: number; note?: string; mode?: string; pre?: string };
+// 09/12 PRÉCOMMANDE CLIENT (« un client m'a commandé des Fox, il me paie aujourd'hui en avance ») : pièces RÉSERVÉES (même en route),
+// argent encaissé quand il paie (vente au journal marquée pre → compte dans l'argent du jour, PAS dans la sortie de stock),
+// le stock baisse à la LIVRAISON. Nom du client = donnée privée (app_kv seulement).
+export interface Preco { id: string; d: string; client: string; pid: string; qty: number; amount: number; paid: number; livre?: number; at: number }
+const PRE = 'perso:stock:precos', CAT = 'perso:stock:catalog', ORD = 'perso:stock:orders', CNT = 'perso:stock:count', HIST = 'perso:stock:counts', J = 'perso:journal';
 const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
@@ -68,7 +72,7 @@ export async function receiveCommande(id?: string, recues?: Record<string, numbe
 
 export async function stockOverview() {
   const today = localNow().date, d30 = addDays(today, -30), d14 = addDays(today, -14);
-  const [cat, ords, cnt, journal] = await Promise.all([catalog(), orders(), kvJson<CountSnap | null>(CNT, null), kvJson<Entry[]>(J, [])]);
+  const [cat, ords, cnt, journal, pre] = await Promise.all([catalog(), orders(), kvJson<CountSnap | null>(CNT, null), kvJson<Entry[]>(J, []), precos()]);
   const sales = journal.filter(e => e.t === 'vente' && e.cat === 'snus');
   const countDay = cnt ? new Date(cnt.at).toISOString().slice(0, 10) : null;
   const lastOrder = (pid: string) => [...ords].reverse().find(o => o.lines.some(l => l.pid === pid));
@@ -81,15 +85,18 @@ export async function stockOverview() {
     let stock: number | null = null;
     if (cnt) {
       const inn = ords.filter(o => (arrivedAt(o) ?? 0) > cnt.at).flatMap(o => o.lines).filter(l => l.pid === p.id).reduce((s, l) => s + l.qty, 0);
-      const out = sales.filter(e => e.pid === p.id && (e.at ?? 0) > cnt.at).reduce((s, e) => s + piecesOf(e), 0);
+      // Paiements de précommandes exclus : leurs pièces sortent à la livraison
+      const out = sales.filter(e => e.pid === p.id && !e.pre && (e.at ?? 0) > cnt.at).reduce((s, e) => s + piecesOf(e), 0)
+        + pre.filter(x => x.pid === p.id && x.livre && x.livre > cnt.at).reduce((s, x) => s + x.qty, 0);
       stock = Math.max(0, (cnt.counts[p.id] ?? 0) + inn - out);
     }
+    const reserved = pre.filter(x => x.pid === p.id && !x.livre).reduce((s, x) => s + x.qty, 0);
     const route = ords.filter(o => o.route).flatMap(o => o.lines).filter(l => l.pid === p.id).reduce((s, l) => s + l.qty, 0);
     const perDay = sales.filter(e => e.pid === p.id && e.d >= d14).reduce((s, e) => s + piecesOf(e), 0) / 14 || sold30 / 30;
     const avgPrice = sold30 ? eur30 / sold30 : 6;
-    return { ...p, label: label(p), stock, route, sold30, avgPrice: r2(avgPrice), eur30: r2(eur30), perDay: r2(perDay), daysLeft: stock !== null && perDay > 0 ? Math.floor(stock / perDay) : null,
+    return { ...p, label: label(p), stock, route, reserved, sold30, avgPrice: r2(avgPrice), eur30: r2(eur30), perDay: r2(perDay), daysLeft: stock !== null && perDay > 0 ? Math.floor(stock / perDay) : null,
       realCost, marginPiece: r2(avgPrice - realCost), profit30: r2(eur30 - sold30 * realCost), lastBought: lo?.d ?? null,
-      daysWithRoute: stock !== null && perDay > 0 ? Math.floor((stock + route) / perDay) : null };
+      daysWithRoute: stock !== null && perDay > 0 ? Math.floor(Math.max(0, stock + route - reserved) / perDay) : null };
   });
   const unassigned = sales.filter(e => !e.pid && e.d >= d30).reduce((s, e) => s + piecesOf(e), 0);
   // Rythme des commandes (dates des factures)
@@ -101,11 +108,11 @@ export async function stockOverview() {
   const lead = 4;   // délai DHL Express + marge
   // Commande conseillée : couvrir (rythme + délai) jours au rythme de vente, ruptures remplacées
   const cover = every + lead;
-  const advice0 = rows.filter(r => r.active).map(r => ({ r, need: Math.max(0, Math.ceil((r.perDay * cover - (r.stock ?? 0) - r.route) / 10) * 10) })).filter(x => x.need > 0);
+  const advice0 = rows.filter(r => r.active).map(r => ({ r, need: Math.max(0, Math.ceil((r.perDay * cover - (r.stock ?? 0) - r.route + r.reserved) / 10) * 10) })).filter(x => x.need > 0);
   // 09/12 : modèle bientôt fini mais la MÊME marque a du surplus (ex. VELO 4/6 en route pour un VELO 5) → on propose le remplacement
   // au client au lieu d'une commande urgente ; seul ce qui n'est pas couvert reste à commander.
   const spare = new Map<string, number>();
-  for (const r of rows) if (r.active && !r.rupture) spare.set(r.id, Math.max(0, Math.floor((r.stock ?? 0) + r.route - r.perDay * cover)));
+  for (const r of rows) if (r.active && !r.rupture) spare.set(r.id, Math.max(0, Math.floor((r.stock ?? 0) + r.route - r.reserved - r.perDay * cover)));
   const swaps: Array<{ pid: string; label: string; with: string[]; pieces: number }> = [];
   const advice = advice0.map(({ r, need }) => {
     if (r.rupture && r.remplace) return { r, need };
@@ -143,6 +150,7 @@ export async function stockOverview() {
   })() : null;
   const totalStock = cnt ? rows.reduce((s, r) => s + (r.stock ?? 0), 0) : null;
   return {
+    precos: pre.filter(x => !x.livre || x.livre > Date.now() - 7 * 86_400_000).map(x => ({ ...x, label: (() => { const p = cat.find(c => c.id === x.pid); return p ? label(p) : x.pid; })(), inHand: (rows.find(r => r.id === x.pid)?.stock ?? 0) >= x.qty })),
     products: rows.sort((a, b) => b.sold30 - a.sold30), unassigned, counted: countDay, totalStock, value, ecart, routeOrders, avgSale: r2(avgSale),
     orders: [...ords].reverse().map(o => ({ ...o, pieces: o.lines.reduce((s, l) => s + l.qty, 0) })),
     rhythm: { every, last, nextOrder, lead }, reorder: { swaps, urgent: cartList.length > 0 && (minDays <= lead + 2 || (nextOrder !== null && nextOrder <= addDays(today, 2))), minDays: minDays === 999 ? null : minDays, cart: cartList, cartCost: r2(cartCost) },
@@ -197,9 +205,10 @@ export async function stockText(): Promise<string> {
   if (!s.counted) return '📦 Ton stock n\'est pas encore compté : MON ARGENT › Stock › Compter (une fois), ensuite chaque vente et chaque colis le tiennent à jour.';
   const act = s.products.filter(p => p.active && ((p.stock ?? 0) > 0 || p.route > 0 || p.sold30 > 0));
   return [`📦 STOCK SNUS — ${s.totalStock} pièces en main${s.value.route ? ` + ${s.value.route} en route` : ''}`,
-    ...act.map(p => `• ${p.label} : ${p.stock ?? 0}${p.route ? ` (+${p.route} en route)` : ''}${p.daysLeft !== null ? ` — ≈ ${p.daysLeft} j` : ''}${p.rupture ? ' — rupture fournisseur' : ''}`),
+    ...act.map(p => `• ${p.label} : ${p.stock ?? 0}${p.route ? ` (+${p.route} en route)` : ''}${p.reserved ? ` — ${p.reserved} réservées` : ''}${p.daysLeft !== null ? ` — ≈ ${p.daysLeft} j` : ''}${p.rupture ? ' — rupture fournisseur' : ''}`),
     `Valeur : ${Math.round(s.value.cost)} € payés → ≈ ${Math.round(s.value.sale)} € une fois vendu (≈ ${Math.round(s.value.sale - s.value.cost)} € de bénéfice).`,
     ...(s.routeOrders.length ? [`🚚 En route : ${s.routeOrders.map(o => `commande du ${o.d.slice(8)}/${o.d.slice(5, 7)} (${o.pieces} pièces)`).join(', ')} — dis « colis snus reçu » à l'arrivée.`] : []),
+    ...(s.precos.some(x => !x.livre) ? [`📝 Précommandes : ${s.precos.filter(x => !x.livre).map(x => `${x.client} ${x.label} × ${x.qty}${x.paid >= x.amount ? ' (payé)' : ''}`).join(', ')}.`] : []),
     ...s.reorder.swaps.map(w => `🔁 ${w.label} bientôt fini : propose ${w.with.join(' / ')} à la place (≈ ${w.pieces} pièces de surplus).`),
     ...(s.reorder.cart.length ? [`${s.reorder.urgent ? '⚠️ À recommander' : 'Prochaine commande conseillée'} : ${s.reorder.cart.map(c => `${c.label} × ${c.qty}`).join(', ')}.`] : ['✅ Rien à recommander pour l\'instant.']),
     ...(s.ecart && s.ecart.pieces < 0 ? [`🔎 Dernier comptage : ${-s.ecart.pieces} pièce(s) manquaient par rapport aux ventes notées.`] : [])].join('\n');
@@ -294,4 +303,84 @@ export async function factureApp(b: { d: string; lignes: Array<{ produit: string
   const ma = await import('./mon-argent.js');
   await ma.moveCash(b.pay === 'cash' ? -b.total : 0, b.pay === 'compte' ? -b.total : 0, 'commande snus (facture)', 'commande');
   return `${msg}\n💶 ${b.total.toFixed(2).replace('.', ',')} € retirés ${b.pay === 'cash' ? 'du cash' : 'du compte'}.`;
+}
+
+// ─── PRÉCOMMANDES CLIENTS (09/12) ───────────────────────────────────────────
+export const precos = () => kvJson<Preco[]>(PRE, []);
+const eurs = (n: number) => `${n.toFixed(2).replace('.', ',').replace(',00', '')} €`;
+async function encaisser(p: Preco, amount: number): Promise<void> {
+  if (!(amount > 0)) return;
+  const j = await kvJson<Entry[]>(J, []);
+  const first = !j.some(e => e.pre === p.id);
+  // 1er paiement porte les pièces (stats de vente du modèle), un complément = argent seul (qty 0)
+  j.push({ d: localNow().date, t: 'vente', cat: 'snus', amount: r2(amount), mode: 'cash', note: 'precommande', at: Date.now(), pid: p.pid, qty: first ? p.qty : 0, pre: p.id });
+  await kvPut(J, j);
+  await (await import('./mon-argent.js')).moveCash(r2(amount), 0, `précommande ${p.client}`, 'vente');
+}
+/** Trouve la précommande ouverte d'un client (nom partiel, sans accents). */
+async function findPreco(client: string, open = true): Promise<{ list: Preco[]; p: Preco | undefined }> {
+  const n = (x: string) => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+  const list = await precos();
+  const byId = list.find(x => x.id === client); if (byId) return { list, p: !open || !byId.livre ? byId : undefined };
+  const c = n(client);
+  const cands = list.filter(x => (!open || !x.livre) && (!c || n(x.client).includes(c) || c.includes(n(x.client))));
+  return { list, p: cands.at(-1) };
+}
+export async function precoAdd(i: { client: string; produit?: string; pid?: string; qty: number; amount?: number; paye?: number | boolean }): Promise<string> {
+  const qty = Math.round(Number(i.qty) || 0);
+  if (!i.client?.trim() || qty <= 0) return '❌ Il me faut le client et le nombre de pièces.';
+  const cat = await catalog();
+  const prod = i.pid ? cat.find(c => c.id === i.pid) : i.produit ? (await findProduit(i.produit)) ?? cat.find(c => (`${c.brand} ${c.name}`).toLowerCase().includes(String(i.produit).toLowerCase())) : null;
+  if (!prod) return `❌ Modèle « ${i.produit ?? '?'} » inconnu. Modèles : ${cat.filter(c => c.active).map(label).join(', ')}.`;
+  const { snusPrice } = await import('./mon-argent.js');
+  const amount = Number(i.amount) > 0 ? r2(Number(i.amount)) : snusPrice(qty, 'normal').amount;
+  const p: Preco = { id: Math.random().toString(36).slice(2, 9), d: localNow().date, client: i.client.trim().slice(0, 40), pid: prod.id, qty, amount, paid: 0, at: Date.now() };
+  const l = await precos(); l.push(p); await kvPut(PRE, l);
+  const pay = i.paye === true ? amount : Number(i.paye) > 0 ? Math.min(amount, Number(i.paye)) : 0;
+  if (pay) { await encaisser(p, pay); p.paid = pay; await kvPut(PRE, l); }
+  const s = await stockOverview(); const r = s.products.find(x => x.id === prod.id);
+  const dispo = r ? (r.stock ?? 0) + r.route - r.reserved : 0;
+  return [`📝 Précommande : ${p.client} — ${label(prod)} × ${qty} pour ${eurs(amount)}.`,
+    pay ? `💵 ${eurs(pay)} encaissé${pay < amount ? ` (reste ${eurs(amount - pay)})` : ' (payé en entier)'} → dans ton cash et l'argent du jour.` : `💵 Pas encore payé : dis « ${p.client} a payé » quand il te donne l'argent.`,
+    r && (r.stock ?? 0) >= qty ? `📦 Tu les as en main : réservées pour lui.` : r && r.route > 0 ? `🚚 Réservées sur ton colis en route : je te le rappelle à l'arrivée.` : `⚠️ Pas en stock ni en route : pense à les commander.`,
+    ...(r && dispo < 0 ? [`⚠️ Tu as réservé plus de ${label(prod)} que tu n'en auras (${dispo}).`] : [])].join('\n');
+}
+export async function precoPay(client: string, amount?: number): Promise<string> {
+  const { list, p } = await findPreco(client, false);
+  const cand = p && p.paid < p.amount ? p : list.filter(x => x.paid < x.amount && (!client || x.id === client || x.client.toLowerCase().includes(client.toLowerCase()))).at(-1);
+  if (!cand) return `❌ Aucune précommande à payer${client ? ` pour « ${client} »` : ''}.`;
+  const pay = Number(amount) > 0 ? Math.min(Number(amount), cand.amount - cand.paid) : cand.amount - cand.paid;
+  await encaisser(cand, pay); cand.paid = r2(cand.paid + pay); await kvPut(PRE, list);
+  return `💵 ${cand.client} : ${eurs(pay)} encaissé${cand.paid < cand.amount ? `, reste ${eurs(cand.amount - cand.paid)}` : ' — payé en entier'}. Dans ton cash et l'argent du jour.${cand.livre ? '' : ' Les pièces restent réservées jusqu\'à la livraison.'}`;
+}
+export async function precoDeliver(client: string): Promise<string> {
+  const { list, p } = await findPreco(client);
+  if (!p) return `❌ Aucune précommande à livrer${client ? ` pour « ${client} »` : ''}.`;
+  p.livre = Date.now(); await kvPut(PRE, list);
+  const prod = (await catalog()).find(c => c.id === p.pid);
+  return `✅ Livré à ${p.client} : ${prod ? label(prod) : p.pid} × ${p.qty} (sorties du stock).${p.paid < p.amount ? `\n⚠️ Il te doit encore ${eurs(p.amount - p.paid)} — dis « ${p.client} a payé » quand c'est fait.` : ''}`;
+}
+export async function precoCancel(client: string, rembourse = false): Promise<string> {
+  const { list, p } = await findPreco(client);
+  if (!p) return `❌ Aucune précommande ouverte${client ? ` pour « ${client} »` : ''}.`;
+  await kvPut(PRE, list.filter(x => x.id !== p.id));
+  if (p.paid && rembourse) {
+    await kvPut(J, (await kvJson<Entry[]>(J, [])).filter(e => e.pre !== p.id));
+    await (await import('./mon-argent.js')).moveCash(-p.paid, 0, `remboursement précommande ${p.client}`, 'correction');
+    return `🗑️ Précommande de ${p.client} annulée, ${eurs(p.paid)} remboursés (retirés du cash).`;
+  }
+  if (p.paid) { const j = await kvJson<Entry[]>(J, []); for (const e of j) if (e.pre === p.id) { delete e.pre; e.qty = 0; } await kvPut(J, j); }
+  return `🗑️ Précommande de ${p.client} annulée, pièces libérées.${p.paid ? ` Les ${eurs(p.paid)} déjà payés restent dans ton argent (dis « annule et rembourse » s'il faut les rendre).` : ''}`;
+}
+export async function precoList(): Promise<string> {
+  const s = await stockOverview();
+  const open = s.precos.filter(x => !x.livre);
+  if (!open.length) return '📝 Aucune précommande client en cours.';
+  return ['📝 PRÉCOMMANDES', ...open.map(x => `• ${x.client} — ${x.label} × ${x.qty} — ${x.paid >= x.amount ? 'payé ✅' : x.paid ? `payé ${eurs(x.paid)} / ${eurs(x.amount)}` : `à payer ${eurs(x.amount)}`} — ${x.inHand ? 'prêt à livrer 📦' : 'en attente du colis 🚚'}`)].join('\n');
+}
+/** Après réception d'un colis : qui livrer maintenant. */
+export async function precosReady(): Promise<string> {
+  const s = await stockOverview();
+  const ready = s.precos.filter(x => !x.livre && x.inHand);
+  return ready.length ? `\n📝 À livrer maintenant : ${ready.map(x => `${x.client} (${x.label} × ${x.qty}${x.paid < x.amount ? `, encaisser ${eurs(x.amount - x.paid)}` : ', déjà payé'})`).join(' ; ')}.` : '';
 }

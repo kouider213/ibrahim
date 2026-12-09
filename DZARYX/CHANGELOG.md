@@ -1,3 +1,8 @@
+## 2026-12-09 (5) — Précommandes clients snus
+- Un client commande des pièces (même encore dans le colis) : réservées pour lui (kv perso:stock:precos), argent encaissé quand il paie (vente marquée pre → cash + argent du jour, pas de sortie de stock), stock qui baisse à la LIVRAISON. Acompte / reste à payer, annulation avec ou sans remboursement.
+- La commande conseillée et l'autonomie déduisent les pièces réservées ; à la réception d'un colis, Dzaryx dit qui livrer et combien encaisser.
+- Telegram : mes_finances 'precommande' (op add/paye/livre/annule/list). App Stock : carte « Précommandes clients » (Payé / Livré / annuler) + fiche « Précommande ».
+
 ## 2026-12-09 (4) — Stock snus pro : factures → stock, colis en route, scan photo, remplacements
 - Bug : facture snus envoyée en photo → seul l'argent était noté, jamais le stock. mes_finances 'commande' accepte maintenant les lignes de la facture (commandeFromFacture : modèles reconnus ou créés, ruptures levées, facture en double ignorée — argent compris).
 - Colis EN ROUTE : une facture ne compte dans le stock en main qu'à la réception (« colis snus reçu », « reçu sauf 10 velo 4 », bouton Reçu / Il manque… dans l'app). Rappel unique si le colis n'est pas confirmé après délai DHL + 2 j. L'autonomie et la commande conseillée comptent le colis en route.

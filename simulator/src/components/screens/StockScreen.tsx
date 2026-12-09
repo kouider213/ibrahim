@@ -11,7 +11,7 @@ import { compressImage } from '../../forme/api.ts';
 // /api/mon-argent/stock (compte Kouider seulement) — aucun nom de produit ni prix dans ce code (dépôt public).
 
 export interface Prod { id: string; brand: string; name: string; points?: number; color?: string; cost: number; active: boolean; rupture?: boolean; remplace?: string; label: string;
-  stock: number | null; route: number; avgPrice: number; sold30: number; eur30: number; perDay: number; daysLeft: number | null; realCost: number; marginPiece: number; profit30: number; lastBought: string | null }
+  stock: number | null; route: number; reserved: number; avgPrice: number; sold30: number; eur30: number; perDay: number; daysLeft: number | null; realCost: number; marginPiece: number; profit30: number; lastBought: string | null }
 interface Order { id: string; d: string; lines: Array<{ pid: string; qty: number; unit: number }>; shipping?: number; taxes?: number; total?: number; pieces: number; route?: boolean }
 interface ScanLine { produit: string; qty: string; total: string }
 export interface StockOv {
@@ -19,6 +19,7 @@ export interface StockOv {
   value: { cost: number; sale: number; route: number }; avgSale: number;
   ecart: { d: string; pieces: number; eur: number; lines: Array<{ pid: string; label: string; diff: number; eur: number }> } | null;
   routeOrders: Array<{ id: string; d: string; pieces: number; days: number }>;
+  precos: Array<{ id: string; d: string; client: string; pid: string; qty: number; amount: number; paid: number; livre?: number; label: string; inHand: boolean }>;
   rhythm: { every: number; last: string | null; nextOrder: string | null; lead: number };
   reorder: { urgent: boolean; minDays: number | null; cart: Array<{ pid: string; label: string; qty: number; note?: string }>; cartCost: number; swaps: Array<{ pid: string; label: string; with: string[]; pieces: number }> };
   perOrder: Array<{ id: string; d: string; pieces: number; total: number; fees: number; feePiece: number; costPiece: number; revenue: number; profit: number }>;
@@ -53,7 +54,8 @@ export default function StockScreen() {
   const [err, setErr] = useState('');
   const [toast, setToast] = useState('');
   const [busy, setBusy] = useState(false);
-  const [sheet, setSheet] = useState<'' | 'count' | 'order' | 'prod' | 'scan' | 'recv'>('');
+  const [sheet, setSheet] = useState<'' | 'count' | 'order' | 'prod' | 'scan' | 'recv' | 'preco'>('');
+  const [pre, setPre] = useState<{ client: string; pid: string; qty: string; amount: string; paye: boolean }>({ client: '', pid: '', qty: '', amount: '', paye: false });
   // 09/12 : facture scannée (photo → lignes) à vérifier avant d'enregistrer ; colis reçu (quantités vraiment reçues)
   const [scan, setScan] = useState<{ d: string; lignes: ScanLine[]; shipping: string; taxes: string; total: string; recu: boolean; pay: 'cash' | 'compte' | 'non' } | null>(null);
   const [scanning, setScanning] = useState(false);
@@ -91,6 +93,13 @@ export default function StockScreen() {
     finally { setBusy(false); }
   };
   const openRecv = (id: string) => { const x = o?.orders.find(y => y.id === id); if (!x) return; setRecv({ id, qty: Object.fromEntries(x.lines.map(l => [l.pid, String(l.qty)])) }); setSheet('recv'); };
+  const preAct = async (path: string, body: unknown) => {
+    setBusy(true);
+    try { const r = await apiFetch<{ message: string; overview: StockOv }>(path, { method: 'POST', body: JSON.stringify(body) }); setO(r.overview); setSheet(''); flash(r.message.split('\n')[0]!.slice(0, 90)); }
+    catch (e) { flash(e instanceof Error ? e.message : 'Erreur'); }
+    finally { setBusy(false); }
+  };
+  const openPre = () => { setPre({ client: '', pid: (o?.products.find(p => p.active && ((p.stock ?? 0) > 0 || p.route > 0)) ?? o?.products[0])?.id ?? '', qty: '', amount: '', paye: false }); setSheet('preco'); };
   const copyCart = () => { if (!o) return; const t = o.reorder.cart.map(c => `${c.label} × ${c.qty}`).join('\n'); void navigator.clipboard?.writeText(t).then(() => flash('📋 Liste copiée — colle-la chez le fournisseur'), () => flash('Copie impossible')); };
   const openCount = () => { setCounts(Object.fromEntries((o?.products ?? []).map(p => [p.id, p.stock != null ? String(p.stock) : '']))); setSheet('count'); };
   const openOrder = () => { setOrd({ d: new Date().toISOString().slice(0, 10), lines: Object.fromEntries((o?.products ?? []).map(p => [p.id, { qty: '', unit: String(p.cost) }])), shipping: '', taxes: '', total: '' }); setSheet('order'); };
@@ -161,6 +170,28 @@ export default function StockScreen() {
           {o.rhythm.last && <div style={{ fontSize: 12, color: T.faint, marginTop: 10 }}>Dernière commande le {dm(o.rhythm.last)} · tous les {o.rhythm.every} j</div>}
         </Panel>
 
+        {/* Précommandes clients : réservées, payées ou non, livrées */}
+        <Panel title="Précommandes clients" right={<LinkBtn color={T.accent} onClick={openPre}><Icon name="plus" size={13} stroke={2.4} /> Précommande</LinkBtn>}>
+          {o.precos.filter(x => !x.livre).length === 0 ? <div style={{ fontSize: 13, color: T.muted, lineHeight: 1.5 }}>Un client te commande des pièces (même encore en route) ? Note-le ici : elles sont réservées pour lui, l'argent compte quand il paie, le stock baisse à la livraison.</div>
+            : o.precos.filter(x => !x.livre).map((x, i) => { const p = byId(x.pid); const due = Math.round((x.amount - x.paid) * 100) / 100; return (
+              <div key={x.id} style={{ padding: '10px 0', borderTop: i ? '1px solid var(--dz-line)' : 'none' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span style={{ fontSize: 15, fontWeight: 600, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.client}</span>
+                  {due <= 0 ? <Badge color={T.ok}>payé</Badge> : <Badge color={T.warn}>{x.paid ? `reste ${money(due)}` : `à payer ${money(due)}`}</Badge>}
+                </div>
+                <div className="dz-num" style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6, fontSize: 12.5, color: T.muted }}>
+                  {p ? <ProdTag p={p} small /> : x.label}<span>× {x.qty}</span><span>· {money(x.amount)}</span>
+                  <span style={{ marginLeft: 'auto', color: x.inHand ? T.ok : T.accent }}>{x.inHand ? 'prêt à livrer' : 'attend le colis'}</span>
+                </div>
+                <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
+                  {due > 0 && <Btn variant="ghost" disabled={busy} onClick={() => void preAct('/api/mon-argent/stock/preco/pay', { client: x.id })} style={{ flex: 1, padding: '7px 8px' }}>Payé {money(due)}</Btn>}
+                  <Btn variant={x.inHand ? 'primary' : 'ghost'} disabled={busy} onClick={() => void preAct('/api/mon-argent/stock/preco/deliver', { client: x.id })} style={{ flex: 1, padding: '7px 8px' }}>Livré</Btn>
+                  <button aria-label="Annuler" onClick={() => { if (window.confirm(`Annuler la précommande de ${x.client} ?${x.paid ? `\nOK = annuler ET rembourser ${money(x.paid)} (retirés du cash).` : ''}`)) void preAct('/api/mon-argent/stock/preco/cancel', { client: x.id, rembourse: x.paid > 0 }); }}
+                    style={{ width: 34, borderRadius: 9, border: 'none', background: 'rgba(var(--dz-ink-rgb),0.06)', color: T.muted, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}><Icon name="trash" size={15} /></button>
+                </div>
+              </div>); })}
+        </Panel>
+
         {/* Valeur du stock en main */}
         {o.counted && <Panel title="Valeur de ton stock">
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 8 }}>
@@ -194,6 +225,7 @@ export default function StockScreen() {
                 <div className="dz-num" style={{ display: 'flex', gap: 14, fontSize: 12, color: T.muted, flexWrap: 'wrap' }}>
                   <span>{p.sold30} vendues / 30 j</span>
                   {p.route > 0 && <span style={{ color: T.accent }}>+{p.route} en route</span>}
+                  {p.reserved > 0 && <span style={{ color: T.warn }}>{p.reserved} réservées</span>}
                   {p.daysLeft != null && <span>≈ {p.daysLeft} j restants</span>}
                   <span style={{ marginLeft: 'auto', color: T.ok }}>+{p.marginPiece.toFixed(2)} €/pc</span>
                 </div>
@@ -302,6 +334,25 @@ export default function StockScreen() {
               {([['cash', 'Cash'], ['compte', 'Compte'], ['non', 'Déjà noté']] as const).map(([k, l]) => <Btn key={k} variant={scan.pay === k ? 'primary' : 'ghost'} onClick={() => setScan(v => v && { ...v, pay: k })}>{l}</Btn>)}
             </div>
           </Field>
+        </Sheet>
+      )}
+      {sheet === 'preco' && o && (
+        <Sheet title="📝 Précommande client" subtitle="Les pièces sont réservées pour lui, même si elles sont encore dans le colis." onClose={() => setSheet('')}
+          footer={<Btn variant="primary" disabled={busy || !pre.client.trim() || !(Number(pre.qty) > 0)} onClick={() => void preAct('/api/mon-argent/stock/preco', { client: pre.client, pid: pre.pid, qty: Number(pre.qty), amount: Number(pre.amount || 0), paye: pre.paye })} style={{ width: '100%' }}>{busy ? '…' : 'Réserver'}</Btn>}>
+          <Field label="Client"><input value={pre.client} onChange={e => setPre(v => ({ ...v, client: e.target.value }))} placeholder="Prénom" style={inputStyle} /></Field>
+          <Field label="Modèle">
+            <select value={pre.pid} onChange={e => setPre(v => ({ ...v, pid: e.target.value }))} style={inputStyle}>
+              {prods.filter(p => p.active).map(p => <option key={p.id} value={p.id}>{p.label} — {p.stock ?? 0} en main{p.route ? ` + ${p.route} en route` : ''}{p.reserved ? `, ${p.reserved} réservées` : ''}</option>)}
+            </select>
+          </Field>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 6 }}>
+            <Field label="Pièces"><input inputMode="numeric" value={pre.qty} onChange={e => setPre(v => ({ ...v, qty: e.target.value.replace(/\D/g, '') }))} style={inputStyle} /></Field>
+            <Field label="Prix total"><input inputMode="decimal" value={pre.amount} placeholder={pre.qty ? `${Number(pre.qty) * 6} €` : '6 €/pièce'} onChange={e => setPre(v => ({ ...v, amount: e.target.value.replace(',', '.') }))} style={inputStyle} /></Field>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 10, padding: '4px 2px' }}>
+            <span style={{ flex: 1, fontSize: 14.5, fontWeight: 500 }}>Il a déjà payé<div style={{ fontSize: 12, color: T.muted, fontWeight: 400 }}>L'argent entre dans ton cash et l'argent du jour</div></span>
+            <Toggle on={pre.paye} colorOff={T.faint} onChange={() => setPre(v => ({ ...v, paye: !v.paye }))} />
+          </div>
         </Sheet>
       )}
       {sheet === 'recv' && recv && o && (
