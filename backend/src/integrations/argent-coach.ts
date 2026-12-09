@@ -241,6 +241,8 @@ export async function argentTool(action: string, input: Record<string, unknown>)
       const sp = await import('./stock-produits.js');
       const op = String(input['op'] ?? 'add'); const client = String(input['client'] ?? input['label'] ?? '').trim();
       if (op === 'list') return sp.precoList();
+      if (op === 'clients') return sp.clientsText();
+      if (op === 'credit') return sp.venteCredit({ client, produit: String(input['produit'] ?? ''), qty: num(input['qty']) ?? 0, amount: num(input['amount']), acompte: num(input['paye']) });
       if (op === 'paye') return sp.precoPay(client, num(input['amount']));
       if (op === 'livre') return sp.precoDeliver(client);
       if (op === 'annule') return sp.precoCancel(client, input['rembourse'] === true);

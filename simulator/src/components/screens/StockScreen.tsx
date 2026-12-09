@@ -19,6 +19,7 @@ export interface StockOv {
   value: { cost: number; sale: number; route: number }; avgSale: number;
   ecart: { d: string; pieces: number; eur: number; lines: Array<{ pid: string; label: string; diff: number; eur: number }> } | null;
   routeOrders: Array<{ id: string; d: string; pieces: number; days: number }>;
+  clients?: { ardoise: number; clients: Array<{ name: string; pieces: number; eur: number; visits: number; last: string; every: number | null; late: boolean; fav: string | null; owes: number; reserved: number }>; late: Array<{ name: string }> };
   precos: Array<{ id: string; d: string; client: string; pid: string; qty: number; amount: number; paid: number; livre?: number; label: string; inHand: boolean }>;
   rhythm: { every: number; last: string | null; nextOrder: string | null; lead: number };
   reorder: { urgent: boolean; minDays: number | null; cart: Array<{ pid: string; label: string; qty: number; note?: string }>; cartCost: number; swaps: Array<{ pid: string; label: string; with: string[]; pieces: number }> };
@@ -191,6 +192,23 @@ export default function StockScreen() {
                 </div>
               </div>); })}
         </Panel>
+
+        {/* Clients : meilleurs clients, ardoise (crédit), habitués pas revenus */}
+        {o.clients && o.clients.clients.length > 0 && <List title="Tes clients" right={o.clients.ardoise > 0 ? <Badge color={T.warn}>ardoise {money(o.clients.ardoise)}</Badge> : <span style={{ fontSize: 12, color: T.muted }}>{o.clients.clients.length}</span>}>
+          {o.clients.clients.slice(0, 10).map(c => (
+            <div key={c.name} style={{ padding: '12px 14px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span style={{ fontSize: 15, fontWeight: 600, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</span>
+                {c.owes > 0 && <Badge color={T.warn}>doit {money(c.owes)}</Badge>}
+                {c.late && <Badge color={T.muted}>pas revenu</Badge>}
+                <span className="dz-num" style={{ fontSize: 14, fontWeight: 600 }}>{money(c.eur)}</span>
+              </div>
+              <div className="dz-num" style={{ fontSize: 12, color: T.muted, marginTop: 4, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                <span>{c.pieces} pcs</span>{c.every ? <span>tous les ~{c.every} j</span> : null}<span>dernier {dm(c.last)}</span>{c.fav ? <span>{c.fav}</span> : null}
+              </div>
+              {c.owes > 0 && <div style={{ marginTop: 8 }}><Btn variant="ghost" disabled={busy} onClick={() => void preAct('/api/mon-argent/stock/preco/pay', { client: c.name })} style={{ padding: '7px 12px' }}>Il m'a payé</Btn></div>}
+            </div>))}
+        </List>}
 
         {/* Valeur du stock en main */}
         {o.counted && <Panel title="Valeur de ton stock">

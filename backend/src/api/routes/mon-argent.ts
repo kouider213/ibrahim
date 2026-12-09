@@ -62,6 +62,7 @@ const pr = (f: (m: typeof import('../../integrations/stock-produits.js'), b: Rec
   try { const m = await import('../../integrations/stock-produits.js'); const message = await f(m, (req.body ?? {}) as Record<string, unknown>); if (message.startsWith('❌')) throw new Error(message.slice(2).trim()); res.json({ message, overview: await m.stockOverview() }); } catch (e) { fail(res, e); }
 };
 router.post('/stock/preco', pr((m, b) => m.precoAdd({ client: String(b['client'] ?? ''), pid: String(b['pid'] ?? ''), qty: Number(b['qty']), amount: Number(b['amount'] ?? 0), paye: b['paye'] === true ? true : Number(b['paye'] ?? 0) })));
+router.post('/stock/credit', pr((m, b) => m.venteCredit({ client: String(b['client'] ?? ''), pid: String(b['pid'] ?? ''), qty: Number(b['qty']), amount: Number(b['amount'] ?? 0) || undefined })));
 router.post('/stock/preco/pay', pr((m, b) => m.precoPay(String(b['client'] ?? ''), Number(b['amount'] ?? 0) || undefined)));
 router.post('/stock/preco/deliver', pr((m, b) => m.precoDeliver(String(b['client'] ?? ''))));
 router.post('/stock/preco/cancel', pr((m, b) => m.precoCancel(String(b['client'] ?? ''), b['rembourse'] === true)));

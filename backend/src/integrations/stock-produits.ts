@@ -150,6 +150,7 @@ export async function stockOverview() {
   })() : null;
   const totalStock = cnt ? rows.reduce((s, r) => s + (r.stock ?? 0), 0) : null;
   return {
+    clients: await clientsOverview().catch(() => ({ clients: [] as ClientRow[], ardoise: 0, late: [] as ClientRow[] })),
     precos: pre.filter(x => !x.livre || x.livre > Date.now() - 7 * 86_400_000).map(x => ({ ...x, label: (() => { const p = cat.find(c => c.id === x.pid); return p ? label(p) : x.pid; })(), inHand: (rows.find(r => r.id === x.pid)?.stock ?? 0) >= x.qty })),
     products: rows.sort((a, b) => b.sold30 - a.sold30), unassigned, counted: countDay, totalStock, value, ecart, routeOrders, avgSale: r2(avgSale),
     orders: [...ords].reverse().map(o => ({ ...o, pieces: o.lines.reduce((s, l) => s + l.qty, 0) })),
@@ -346,6 +347,13 @@ export async function precoAdd(i: { client: string; produit?: string; pid?: stri
     ...(r && dispo < 0 ? [`⚠️ Tu as réservé plus de ${label(prod)} que tu n'en auras (${dispo}).`] : [])].join('\n');
 }
 export async function precoPay(client: string, amount?: number): Promise<string> {
+  // Sans montant : tout ce que ce client doit (plusieurs ardoises comprises)
+  if (!(Number(amount) > 0) && client) {
+    const l = await precos(); const n = (x: string) => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+    const due = l.filter(x => x.paid < x.amount && (x.id === client || n(x.client) === n(client)));
+    if (due.length > 1) { let tot = 0; for (const x of due) { const d = r2(x.amount - x.paid); await encaisser(x, d); x.paid = x.amount; tot += d; } await kvPut(PRE, l);
+      return `💵 ${due[0]!.client} : ${eurs(r2(tot))} encaissés (${due.length} dettes soldées). Dans ton cash et l'argent du jour.`; }
+  }
   const { list, p } = await findPreco(client, false);
   const cand = p && p.paid < p.amount ? p : list.filter(x => x.paid < x.amount && (!client || x.id === client || x.client.toLowerCase().includes(client.toLowerCase()))).at(-1);
   if (!cand) return `❌ Aucune précommande à payer${client ? ` pour « ${client} »` : ''}.`;
@@ -383,4 +391,78 @@ export async function precosReady(): Promise<string> {
   const s = await stockOverview();
   const ready = s.precos.filter(x => !x.livre && x.inHand);
   return ready.length ? `\n📝 À livrer maintenant : ${ready.map(x => `${x.client} (${x.label} × ${x.qty}${x.paid < x.amount ? `, encaisser ${eurs(x.amount - x.paid)}` : ', déjà payé'})`).join(' ; ')}.` : '';
+}
+
+// ─── CLIENTS & ARDOISE (09/12) ──────────────────────────────────────────────
+// Fichier clients construit sur les ventes nommées (« 3 <modèle> à Karim », app « pour qui ? ») + précommandes.
+// Ardoise = précommande LIVRÉE pas (entièrement) payée : « je lui ai donné 2 à crédit ».
+export interface ClientRow { name: string; pieces: number; eur: number; visits: number; last: string; every: number | null; late: boolean; fav: string | null; owes: number; reserved: number }
+export async function clientsOverview(): Promise<{ clients: ClientRow[]; ardoise: number; late: ClientRow[] }> {
+  const today = localNow().date;
+  const [j, pre, cat] = await Promise.all([kvJson<Array<Entry & { who?: string }>>(J, []), precos(), catalog()]);
+  const key = (n: string) => n.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+  const by = new Map<string, { name: string; days: Set<string>; pieces: number; eur: number; models: Map<string, number>; owes: number; reserved: number }>();
+  const get = (name: string) => { const k = key(name); let c = by.get(k); if (!c) { c = { name, days: new Set(), pieces: 0, eur: 0, models: new Map(), owes: 0, reserved: 0 }; by.set(k, c); } return c; };
+  for (const e of j) if (e.t === 'vente' && e.cat === 'snus' && e.who) { const c = get(e.who); c.days.add(e.d); c.pieces += e.qty ?? 0; c.eur += e.amount; if (e.pid) c.models.set(e.pid, (c.models.get(e.pid) ?? 0) + (e.qty ?? 0)); }
+  for (const p of pre) {
+    const c = get(p.client);
+    if (p.livre) { c.owes += Math.max(0, p.amount - p.paid); const d = new Date(p.livre).toISOString().slice(0, 10); c.days.add(d); } else c.reserved += p.qty;
+    // pièces/argent des précommandes (paiements au journal sans nom → comptés ici)
+    c.pieces += p.livre ? p.qty : 0; c.eur += p.paid; c.models.set(p.pid, (c.models.get(p.pid) ?? 0) + p.qty);
+  }
+  const clients = [...by.values()].map(c => {
+    const days = [...c.days].sort(); const last = days.at(-1) ?? today;
+    const gaps = days.slice(1).map((d, i) => (Date.parse(d) - Date.parse(days[i]!)) / 86_400_000);
+    const every = gaps.length >= 2 ? Math.round(gaps.reduce((a, b) => a + b, 0) / gaps.length) : null;
+    const since = (Date.parse(today) - Date.parse(last)) / 86_400_000;
+    const favId = [...c.models.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+    const fav = favId ? (() => { const p = cat.find(x => x.id === favId); return p ? label(p) : null; })() : null;
+    return { name: c.name, pieces: c.pieces, eur: r2(c.eur), visits: days.length, last, every, late: every !== null && since > Math.max(5, every * 1.5) && !c.reserved, fav, owes: r2(c.owes), reserved: c.reserved };
+  }).sort((a, b) => b.eur - a.eur);
+  return { clients, ardoise: r2(clients.reduce((s, c) => s + c.owes, 0)), late: clients.filter(c => c.late) };
+}
+/** « je lui ai donné 2 velo 5 à crédit » : sortie de stock maintenant, argent quand il paie. */
+export async function venteCredit(i: { client: string; produit?: string; pid?: string; qty: number; amount?: number; acompte?: number }): Promise<string> {
+  const r = await precoAdd({ client: i.client, produit: i.produit, pid: i.pid, qty: i.qty, amount: i.amount, paye: i.acompte });
+  if (r.startsWith('❌')) return r;
+  const l = await precos(); const p = l.at(-1)!; p.livre = Date.now(); await kvPut(PRE, l);
+  const owes = r2(p.amount - p.paid);
+  const c = (await clientsOverview()).clients.find(x => x.name.toLowerCase() === p.client.toLowerCase());
+  return `📒 À crédit : ${p.client} — ${p.qty} pièce(s) pour ${eurs(p.amount)}${p.paid ? `, ${eurs(p.paid)} payés` : ''}. Il te doit ${eurs(owes)}${c && c.owes > owes ? ` (${eurs(c.owes)} au total sur son ardoise)` : ''}.\nDis « ${p.client} a payé » quand il te rembourse.`;
+}
+export async function clientsText(): Promise<string> {
+  const o = await clientsOverview();
+  if (!o.clients.length) return '👥 Pas encore de clients nommés. Ajoute le prénom à tes ventes : « 3 <modèle> à Karim » (ou « pour qui ? » dans l\'app).';
+  return ['👥 TES CLIENTS SNUS', ...o.clients.slice(0, 12).map(c => `• ${c.name} : ${c.pieces} pcs · ${eurs(c.eur)}${c.every ? ` · tous les ~${c.every} j` : ''} · dernier achat ${c.last.slice(8)}/${c.last.slice(5, 7)}${c.fav ? ` · ${c.fav}` : ''}${c.owes ? ` · ⚠️ doit ${eurs(c.owes)}` : ''}`),
+    ...(o.ardoise ? [`📒 Ardoise : ${eurs(o.ardoise)} à récupérer.`] : []),
+    ...(o.late.length ? [`⏰ Habitués qui ne sont pas revenus : ${o.late.map(c => `${c.name} (tous les ~${c.every} j, dernier ${c.last.slice(8)}/${c.last.slice(5, 7)})`).join(', ')}.`] : [])].join('\n');
+}
+
+/** Bilan snus de la semaine (dimanche) : ventes, bénéfice réel, vs semaine d'avant, modèle et client du moment, ardoise, stock, comptage. */
+export async function weeklySnus(): Promise<string | null> {
+  const today = localNow().date;
+  const j = await kvJson<Array<Entry & { who?: string }>>(J, []);
+  const s = await stockOverview(); const cl = await clientsOverview();
+  const w = (from: string, to: string) => j.filter(e => e.t === 'vente' && e.cat === 'snus' && e.d > from && e.d <= to);
+  const cur = w(addDays(today, -7), today), prev = w(addDays(today, -14), addDays(today, -7));
+  const pcs = (l: Entry[]) => l.reduce((a, e) => a + piecesOf(e), 0), eurOf = (l: Entry[]) => l.reduce((a, e) => a + e.amount, 0);
+  if (!cur.length && !prev.length) return null;
+  const cost = cur.reduce((a, e) => a + piecesOf(e) * (s.products.find(p => p.id === e.pid)?.realCost ?? (s.perOrder.at(-1)?.costPiece ?? 3.5)), 0);
+  const diff = eurOf(prev) ? Math.round((eurOf(cur) - eurOf(prev)) / eurOf(prev) * 100) : null;
+  const byModel = new Map<string, number>(); for (const e of cur) if (e.pid) byModel.set(e.pid, (byModel.get(e.pid) ?? 0) + piecesOf(e));
+  const topM = [...byModel.entries()].sort((a, b) => b[1] - a[1])[0];
+  const byDay = new Map<string, number>(); for (const e of cur) byDay.set(e.d, (byDay.get(e.d) ?? 0) + e.amount);
+  const topD = [...byDay.entries()].sort((a, b) => b[1] - a[1])[0];
+  const DAYN = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+  const countAge = s.counted ? Math.round((Date.parse(today) - Date.parse(s.counted)) / 86_400_000) : null;
+  const weekClients = cl.clients.filter(c => c.last > addDays(today, -7)).slice(0, 3);
+  return [`📊 TA SEMAINE SNUS`,
+    `${pcs(cur)} pièces · ${eurs(r2(eurOf(cur)))} encaissés · ≈ ${eurs(r2(eurOf(cur) - cost))} de bénéfice réel${diff !== null ? ` (${diff >= 0 ? '+' : ''}${diff} % vs semaine d'avant)` : ''}.`,
+    ...(topM ? [`🏆 Modèle de la semaine : ${s.products.find(p => p.id === topM[0])?.label ?? topM[0]} (${topM[1]} pcs).`] : []),
+    ...(topD ? [`📅 Meilleur jour : ${DAYN[new Date(`${topD[0]}T12:00:00Z`).getUTCDay()]} (${eurs(r2(topD[1]))}).`] : []),
+    ...(weekClients.length ? [`👥 Clients de la semaine : ${weekClients.map(c => c.name).join(', ')}.`] : []),
+    ...(cl.ardoise ? [`📒 Ardoise : ${eurs(cl.ardoise)} à récupérer (${cl.clients.filter(c => c.owes).map(c => `${c.name} ${eurs(c.owes)}`).join(', ')}).`] : []),
+    ...(cl.late.length ? [`⏰ Pas revenus : ${cl.late.map(c => c.name).join(', ')}.`] : []),
+    `📦 Stock : ${s.totalStock ?? '—'} en main${s.value.route ? ` + ${s.value.route} en route` : ''}${s.reorder.cart.length ? ` · à commander : ${s.reorder.cart.map(c => `${c.label} × ${c.qty}`).join(', ')}` : ' · rien à commander'}.`,
+    ...(countAge !== null && countAge >= 7 ? [`🧮 Dernier comptage il y a ${countAge} j : recompte (2 min, MON ARGENT › Stock) pour garder un stock juste.`] : [])].join('\n');
 }

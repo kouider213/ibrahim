@@ -1,3 +1,9 @@
+## 2026-12-09 (6) — Clients snus, ardoise, bilan de la semaine
+- Ventes nommées : « 3 <modèle> à Karim » (whoOf, modèles du catalogue exclus) et champ « Pour qui ? » dans MON ARGENT › Ventes → champ journal who (≠ client = prix appart).
+- Vente À CRÉDIT (Telegram op credit, bouton « À crédit » dans l'app) : stock sorti tout de suite, argent quand il paie ; « X a payé » solde toutes ses dettes. Fichier clients (clientsOverview) : pièces, €, fréquence, dernier achat, modèle préféré, ardoise, habitués pas revenus. Carte « Tes clients » dans Stock.
+- Bilan snus du dimanche 18h (weeklySnus) : pièces, encaissé, bénéfice réel, vs semaine d'avant, modèle et jour du moment, clients, ardoise, stock, rappel de comptage si > 7 j.
+- Fix : MON ARGENT › Ventes « Arrivage » / « Compter mon stock » écrivaient dans l'ancien stock global (jamais dans le stock par modèle) → renvoient vers Stock & commandes.
+
 ## 2026-12-09 (5) — Précommandes clients snus
 - Un client commande des pièces (même encore dans le colis) : réservées pour lui (kv perso:stock:precos), argent encaissé quand il paie (vente marquée pre → cash + argent du jour, pas de sortie de stock), stock qui baisse à la LIVRAISON. Acompte / reste à payer, annulation avec ou sans remboursement.
 - La commande conseillée et l'autonomie déduisent les pièces réservées ; à la réception d'un colis, Dzaryx dit qui livrer et combien encaisser.
