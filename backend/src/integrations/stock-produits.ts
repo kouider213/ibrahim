@@ -153,3 +153,46 @@ export function aliasHit(text: string): string | null {
   const t = ` ${text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')} `;
   return aliasCache.find(x => t.includes(` ${x.a} `) || t.includes(` ${x.a}.`) || t.includes(` ${x.a},`))?.pid ?? null;
 }
+
+/** Produit de facture → produit du catalogue : alias, puis nom complet, puis mots du nom ; inconnu → créé (marque = 1er mot). */
+async function matchOrCreate(raw: string, unit: number): Promise<Produit> {
+  const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const t = norm(raw);
+  const cat = await catalog();
+  // Nom le plus long contenu dans la ligne (« Freezing Peppermint Max » gagne sur « Freezing Peppermint »)
+  const byName = cat.map(p => ({ p, n: norm(`${p.brand} ${p.name}`), m: norm(p.name) }))
+    .filter(x => t.includes(x.m) && t.includes(norm(x.p.brand))).sort((a, b) => b.m.length - a.m.length)[0]?.p;
+  const hit = byName ?? await findProduit(raw);
+  if (hit) return hit;
+  const words = raw.trim().split(/\s+/);
+  const brand = (words[0] ?? 'AUTRE').toUpperCase();
+  let rest = words.slice(1).join(' ').replace(/\(.*?\)|\d+([.,]\d+)?\s*mg(\/\w+)?/gi, '').replace(new RegExp(`^${brand}\\s+`, 'i'), '').trim() || raw.trim();
+  rest = rest.replace(/\s+/g, ' ');
+  const p: Produit = { id: norm(`${brand} ${rest}`).replace(/ /g, '-').slice(0, 40), brand, name: rest, cost: unit, active: true, aliases: [norm(rest), norm(`${brand} ${rest}`)] };
+  cat.push(p); await saveCatalog(cat); aliasAt = 0;
+  return p;
+}
+
+/** Facture fournisseur (photo ou texte) → commande au stock : lignes reconnues ou créées, ruptures levées pour ce qui arrive. */
+export async function commandeFromFacture(input: { d: string; lignes: Array<{ produit: string; qty: number; unit?: number; total?: number }>; shipping?: number; taxes?: number; total?: number }): Promise<string> {
+  const lines: Commande['lines'] = []; const seen: string[] = [];
+  for (const l of input.lignes) {
+    const qty = Math.round(Number(l.qty) || 0); if (qty <= 0 || !l.produit) continue;
+    const unit = r2(Number(l.unit) || (Number(l.total) ? Number(l.total) / qty : 0));
+    const p = await matchOrCreate(String(l.produit), unit);
+    lines.push({ pid: p.id, qty, unit }); seen.push(`• ${label(p)} × ${qty}${unit ? ` (${unit.toFixed(2).replace('.', ',')} €)` : ''}`);
+  }
+  if (!lines.length) return '❌ Aucune ligne lisible sur la facture (produit + quantité).';
+  const ords = await orders();
+  const pieces = lines.reduce((s, l) => s + l.qty, 0);
+  if (ords.some(o => o.d === input.d && o.lines.reduce((s, l) => s + l.qty, 0) === pieces && (!input.total || o.total === input.total))) return `ℹ️ Cette facture du ${input.d} est déjà au stock (${pieces} pièces).`;
+  await addCommande({ d: input.d, lines, shipping: input.shipping, taxes: input.taxes, total: input.total });
+  const cat = await catalog(); let back = 0;
+  for (const p of cat) if (p.rupture && lines.some(l => l.pid === p.id)) { delete p.rupture; delete p.remplace; back++; }
+  if (back) await saveCatalog(cat);
+  const s = await stockOverview().catch(() => null);
+  return [`📦 Facture ajoutée au STOCK : +${pieces} pièces.`, ...seen,
+    ...(input.total ? [`Total payé ${input.total.toFixed(2).replace('.', ',')} € (livraison + taxes réparties sur chaque pièce).`] : []),
+    ...(back ? [`✅ ${back} modèle(s) n'est/ne sont plus en rupture.`] : []),
+    ...(s?.totalStock != null ? [`Stock total maintenant ≈ ${s.totalStock} pièces (MON ARGENT › Stock).`] : [])].join('\n');
+}
