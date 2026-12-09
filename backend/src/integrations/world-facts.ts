@@ -22,6 +22,7 @@ const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet'
 
 /** Consigne + résultats à mettre à côté de la question, ou '' si ce n'est pas une question du monde. */
 export async function worldFactsHint(msg: string): Promise<string> {
+  if (isShoppingRequest(msg)) return shoppingHint(msg);
   if (!isWorldQuestion(msg)) return knowledgeHint(msg);
   const now = new Date();
   const today = now.toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'long', year: 'numeric' });
@@ -76,4 +77,39 @@ async function knowledgeHint(msg: string): Promise<string> {
     + 'Cite seulement des sources qui sont DANS les résultats (nom du site) ; n\'invente JAMAIS de source, d\'étude ni de chiffre. Si les résultats ne disent rien d\'utile, réponds sans écrire de ligne « Sources ».';
   if (!found) return `${rules}\nRÉSULTATS : aucun (recherche vide) → pas de ligne « Sources ».`;
   return `${rules}\nRÉSULTATS RECHERCHE INTERNET (faite par le code, ${r!.source}) :\n${r!.text.slice(0, 3000)}`;
+}
+
+// 09/12 Kouider (lit au sol pour Ibrahim) : « cherche-moi un modèle, je veux lui acheter… » → réponse de mémoire avec des noms de
+// magasins (« Vertbaudet, Tikamoon, Amazon ») mais AUCUN lien. Une demande d'achat a maintenant une vraie recherche faite par le
+// code, et la réponse doit donner des produits réels avec leur lien exact (copié des résultats, jamais inventé).
+const SHOP = /\b(?:cherche|trouve|chercher|trouver)[- ]?(?:moi|nous|lui)?\b.{0,80}\b(?:mod[eè]les?|produits?|un|une|des|les meilleur)|\bje (?:veux|voudrais|vais|compte|aimerais) (?:lui |leur |m'|me |nous |t')?(?:acheter|offrir|commander|prendre)\b|\bo[uù] (?:acheter|commander|trouver)\b|\b(?:envoie|donne)[- ]?moi (?:les |des |le )?liens?\b|\bavec (?:les |des )?liens\b|\bcompare(?:r)? (?:les )?prix\b/i;
+const NOT_SHOP = /\bsnus\b|\bvelo\b|\bstock\b|r[ée]sa\b|r[ée]serv|\bclients?\b|billet d'avion|\bvols?\b|air alg[ée]rie|\bfik\b|\bflotte\b|appart|maison [àa] vendre|immobil/i;
+let sDay = '', sCount = 0;
+const S_MAX = 15;
+
+export function isShoppingRequest(msg: string): boolean {
+  const m = ownWords(msg);
+  return m.length >= 12 && m.length <= 500 && SHOP.test(m) && !NOT_SHOP.test(m);
+}
+
+async function shoppingHint(msg: string): Promise<string> {
+  const day = new Date().toISOString().slice(0, 10);
+  if (sDay !== day) { sDay = day; sCount = 0; }
+  if (sCount >= S_MAX) return '';
+  sCount++;
+  const words = ownWords(msg).replace(/\b(?:oui|ok|stp|svp|s'il te pla[iî]t|dzaryx|cherche[- ]?moi|trouve[- ]?moi|je (?:veux|voudrais|vais) (?:lui |leur |m'|me )?(?:acheter|offrir|commander))\b/gi, ' ').replace(/\s+/g, ' ').trim();
+  const query = `${words.slice(0, 160)} acheter prix`;
+  const [a, b] = await Promise.all([query, `${words.slice(0, 160)} meilleur modèle avis`].map(q => Promise.race([
+    multiProviderWebSearch(q, 'shopping').catch(() => null),
+    new Promise<null>(res => setTimeout(() => res(null), 9000)),
+  ])));
+  const ok = (r: typeof a) => !!r && r.results_count > 0 && !/^NO_DATA/.test(r.text) && /https?:\/\//.test(r.text);
+  const rules = 'DEMANDE D\'ACHAT : propose 3 à 5 produits RÉELS tirés des résultats ci-dessous. Pour CHAQUE produit : le nom, pourquoi il lui convient '
+    + '(sa famille, l\'âge de l\'enfant, ce qu\'il a dit), le site, le prix SEULEMENT s\'il est écrit dans les résultats, et le LIEN EXACT copié tel quel depuis les résultats '
+    + '(une ligne « 🔗 https://… » par produit). Il vit en Belgique : privilégie les sites qui livrent en Belgique ou en France. '
+    + 'INTERDIT : un lien qui n\'est pas dans les résultats, un lien inventé ou « raccourci », un magasin cité sans lien, un prix inventé. '
+    + 'Si les résultats n\'ont pas assez de produits, relance web_search avec une requête plus précise ; s\'il n\'y a toujours rien, dis-le simplement.';
+  const parts = [a, b].filter(ok).map(r => r!.text.slice(0, 2600));
+  if (!parts.length) return `${rules}\nRÉSULTATS : aucun (recherche vide) → utilise web_search ; sans résultat, dis « je n'ai pas trouvé de lien sûr » au lieu de citer des magasins de mémoire.`;
+  return `${rules}\nRÉSULTATS RECHERCHE INTERNET (faite par le code) :\n${parts.join('\n\n---\n\n')}`;
 }
