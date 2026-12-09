@@ -141,12 +141,16 @@ def fetch_cars(urls):
     for cid, url in (urls or {}).items():
         cid = re.sub(r'[^a-z0-9]', '', str(cid).lower())[:24]
         out = HERE / 'cars' / f'{cid}.jpg'
-        if not cid or out.exists() or not str(url).startswith('https://'):
+        mark = HERE / 'cars' / f'.{cid}.url'   # 09/12 : photo retouchée (nouvelle URL) → re-téléchargée (avant : vieille photo sale gardée à vie)
+        if not cid or not str(url).startswith('https://'):
+            continue
+        if out.exists() and mark.exists() and mark.read_text().strip() == str(url):
             continue
         tmp = HERE / 'cars' / f'.{cid}.src'
         try:
             tmp.write_bytes(http(str(url), timeout=60))
             subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(tmp), '-vf', "scale='min(1080,iw)':-2", '-q:v', '3', str(out)], check=True, timeout=60)
+            mark.write_text(str(url))
         except Exception as e:
             log('photo voiture', cid, e)
         finally:

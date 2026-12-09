@@ -193,6 +193,19 @@ export function planOn(s: LibState, date: string): number {
   for (const st of s.steps) if (st.from <= date) max = st.max;
   return max;
 }
+/** 09/12 : VRAIE baisse ce jour-là = un palier du plan commence ET la limite réelle (plan + limite auto) descend.
+ *  Le plan papier passait à 2 le 09/12 alors qu'il était déjà à 2 depuis le 06/12 (limite auto) → « on passe à 2 demis » faux. */
+export function realDrop(s: LibState, date: string): { from: string; max: number } | null {
+  const st = s.steps.find((x, i) => i > 0 && x.from === date);
+  if (!st) return null;
+  const now = allowedOn(s, date), before = allowedOn(s, addDays(date, -1));
+  return now < before ? { from: date, max: now } : null;
+}
+/** Palier du plan qui commence ce jour-là mais qu'il avait DÉJÀ atteint (limite auto) → le plan le rejoint. */
+export function planCatchUp(s: LibState, date: string): number | null {
+  const st = s.steps.find((x, i) => i > 0 && x.from === date);
+  return st && !realDrop(s, date) ? allowedOn(s, date) : null;
+}
 export function allowedOn(s: LibState, date: string): number {
   const plan = planOn(s, date);
   return s.cap && s.cap.from <= date ? Math.min(plan, s.cap.max) : plan;
@@ -839,7 +852,7 @@ export async function libOverview(): Promise<LibOverview> {
     allowed, taken, left: Math.max(0, allowed - taken), byNow: allowedByNow(plan, hhmm),
     plan, next: s ? nextSlot(plan, hhmm, taken) : null,
     tomorrow: s ? allowedOn(s, addDays(today, 1)) : 0,
-    nextDrop: s?.steps.find(st => st.from > today) ?? null,
+    nextDrop: s ? (s.steps.filter(st => st.from > today).map(st => realDrop(s, st.from)).find(Boolean) ?? null) : null,   // 09/12 : palier déjà atteint (limite auto) ≠ prochaine baisse
     zero: s ? zeroDay(s) : '',
     streak: s ? cleanStreak(s, log) : 0,
     zeroStreak: s ? zeroStreak(log, zeroDay(s)) : 0,
@@ -1547,14 +1560,15 @@ export async function liberteMorningLine(): Promise<string> {
   if (!o || !s?.active || s.finishedAt) return '';
   await kvSet(sentKey(`morning:${o.today}`), '1', 2 * 86_400);
   const plan = o.plan.filter(p => p.n).map(p => `${p.time} → ${halvesShort(p.n)}`).join(' · ');
-  const drop = s.steps.find((st, i) => i > 0 && st.from === o.today);   // le 1er palier = dose de départ, pas une baisse (30/10)
+  const drop = realDrop(s, o.today);   // le 1er palier = dose de départ, pas une baisse (30/10) ; 09/12 : déjà atteint = pas une baisse
+  const catchUp = planCatchUp(s, o.today);
   const log = await readLibLog();
   const risk = o.allowed ? riskToday(s, log, o.today) : null;
   const sh = o.allowed ? shieldOf(s, log, o.today) : null;
   const shTimes = sh ? shieldTimes(s, log, await shieldCfg()) : [];
   const rb = sh ? libPattern(s, log, o.today).rebound : null;
   return [
-    `🕊️ Liberté — jour ${o.day}/${o.totalDays} · 🏁 zéro le ${fmtDate(o.zero)} (J-${daysBetween(o.today, o.zero)})${drop ? ` · NOUVELLE ÉTAPE : ${drop.max === 0 ? 'JOUR ZÉRO, plus rien 💪' : `${halvesShort(drop.max)} max`}` : ''}`,
+    `🕊️ Liberté — jour ${o.day}/${o.totalDays} · 🏁 zéro le ${fmtDate(o.zero)} (J-${daysBetween(o.today, o.zero)})${drop ? ` · NOUVELLE ÉTAPE : ${drop.max === 0 ? 'JOUR ZÉRO, plus rien 💪' : `${halvesShort(drop.max)} max`}` : catchUp !== null ? ` · le plan te rejoint aujourd'hui : tu étais DÉJÀ à ${halvesShort(catchUp)} max, rien ne change pour toi ✅` : ''}`,
     o.allowed ? `Aujourd'hui : ${plan}.` : `Aujourd'hui : rien. Chaque envie → dis-moi « envie », je suis là.`,
     // 01/12 : hier en un mot + le chemin fait
     (() => { const y = addDays(o.today, -1); if (y < s.start || !log.some(l => dayOf(l.at) === y)) return ''; const t = takenOn(log, y), a = allowedOn(s, y); const praise = underPraise(s, log, y, 'hier'); if (praise) return `${praise}${o.journey ? `\n📈 ${o.journey.pct} % du chemin fait.` : ''}`; return `Hier : ${halvesShort(t)} / ${halvesShort(a)} ${t <= a ? '✅' : '— aujourd\'hui on repart sur le plan'}${o.journey ? ` · ${o.journey.pct} % du chemin fait` : ''}.`; })(),
@@ -1670,8 +1684,8 @@ export async function jobLiberte(): Promise<void> {
   // 25/11 : grosse marche qui arrive (≥ 2 demis d'un coup) et il a déjà eu des rebonds → 2 jours avant, il CHOISIT
   {
     const i = s.steps.findIndex(st => st.from > today);
-    const drop = i >= 1 ? s.steps[i]! : null, prev = i >= 1 ? s.steps[i - 1]!.max : 0;
-    if (drop && prev - drop.max >= 2 && daysBetween(today, drop.from) <= 2 && hhmm >= '19:00' && hhmm < '21:00' && !dnd) {
+    const drop = i >= 1 ? s.steps[i]! : null, prev = drop ? allowedOn(s, addDays(drop.from, -1)) : 0;   // 09/12 : niveau RÉEL avant la marche (limite auto comprise)
+    if (drop && prev - allowedOn(s, drop.from) >= 2 && daysBetween(today, drop.from) <= 2 && hhmm >= '19:00' && hhmm < '21:00' && !dnd) {
       const p = libPattern(s, await readLibLog());
       if (await once(`bigdrop:${drop.from}`, 5 * 86_400)) {
         const { createDecision } = await import('./conscience.js');
@@ -1779,7 +1793,7 @@ export async function jobLiberte(): Promise<void> {
   // Soir 21h15 : la vérité du jour + manque + moral + pilulier de demain
   if (hhmm >= '21:15' && hhmm < '22:30' && !dnd && await once(`evening:${today}`)) {
     const tomorrow = slotPlan(o.tomorrow, s.times, s.wakeDose).filter(p => p.n);
-    const drop = s.steps.find((st, i) => i > 0 && st.from === addDays(today, 1));
+    const drop = realDrop(s, addDays(today, 1));
     await queueTelegramMessage([
       `🌙 Liberté — ta journée : ${o.taken ? `${halvesShort(o.taken)} noté${o.taken > 1 ? 's' : ''} sur ${o.allowed} autorisé${o.allowed > 1 ? 's' : ''}` : o.allowed ? 'rien de noté aujourd\'hui. Tu en as pris combien vraiment ? La vérité, sans jugement.' : 'jour sans rien 🕊️'}${o.taken > o.allowed ? ' — demain on repart.' : o.taken ? ' ✅' : ''}`,
       (o.next ? '' : underPraise(s, await readLibLog(), today, "aujourd'hui")) ?? '',
@@ -1855,7 +1869,7 @@ export async function jobLiberte(): Promise<void> {
   }
 
   // Jour de marche (le palier baisse aujourd'hui) : appel à 12h30 pour voir comment il tient
-  const drop = s.steps.find((st, i) => i > 0 && st.from === today);
+  const drop = realDrop(s, today);
   if (drop && hhmm >= '12:30' && hhmm < '18:00')
     await autoCall(`liberte-drop-${today}`, drop.max === 0
       ? 'Kouider, c\'est Dzaryx. Jour zéro aujourd\'hui. Je voulais juste entendre ta voix. Comment tu tiens ?'
