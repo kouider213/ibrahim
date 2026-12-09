@@ -1,3 +1,10 @@
+## 2026-12-09 — Projet loueurs annulé, achats avec liens, billets aller simple, chasseur de voitures, repas
+- Dzaryx Loueur (assistant IA pour agences de location) construit puis ANNULÉ le même matin par Kouider (« on garde Dzaryx pour nous, rien en ligne, pas de démarchage ») : revert cf952515 + 731f0a64, données dzl:* effacées, site Netlify fik-pack-loueur supprimé, prospect:mode = conciergerie (plus de mails FIK Sites).
+- Achats (« cherche-moi un modèle », « je veux lui acheter », « envoie-moi les liens ») : world-facts.ts isShoppingRequest() → 2 vraies recherches du code + consigne : 3-5 produits réels avec lien exact, prix seulement s'il est écrit, livraison Belgique/France, jamais un magasin sans lien (d2c2928a).
+- Vols : « juste un aller / le retour je l'achète plus tard » → one_way=true ; « derniers jours du ramadan / l'Aïd là-bas » → ~4 jours avant l'Aïd. Chaîne PC cloud → capture + fiche + lien vérifiée (job 1bc57035, LIL→ORN 06/03/2027). Message Telegram : prix des billets (capture) + valises à ajouter = total.
+- Chasseur de voitures / radar : prix en millions de CENTIMES ramenés en DA (511 000 000 → 5 110 000) ; voiture équivalente de la flotte choisie par le modèle (twinOf), plus par la marque.
+- FORME : le créneau d'un repas suit son nom (petit-déj, déjeuner, goûter, dîner) avant l'heure du message. Les KO « c'est noté sans outil » du contrôle de nuit sur les repas étaient de fausses alertes (repas bien enregistrés par le code).
+
 ## 2026-12-08 (10) — Pack Loueur (sites pour agences de location)
 - Kouider : vendre FIK Sites aux loueurs d'Oran et de France, vidéo démo + guide + installation téléphone, et « Dzaryx le fait tout seul, je n'ai plus qu'à envoyer le lien ».
 - Sites FIK : métier « location » → formulaire Réserver une voiture (voiture de la liste, départ/retour, heure, lieu de remise ; retour après départ ; jours = 24 h, retour non compté). Message, mail et espace client montrent voiture, dates, jours, lieu. Démo d'un loueur : formulaire visible, rien envoyé. Rédacteur de démo : voitures par catégorie, prix/jour.
