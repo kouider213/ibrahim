@@ -114,9 +114,24 @@ export default function MonArgentScreen() {
     catch (e) { flash(ctrl.signal.aborted ? '⚠️ Pas de réponse du serveur : vérifie l\'historique avant de réessayer' : e instanceof Error ? e.message.replace(/^API \d+: /, '') : 'Erreur'); }
     finally { clearTimeout(tm); setBusy(false); }
   };
-  const saveSnus = () => qty > 0 && void post('/api/mon-argent/add', { cat: 'snus', qty, tarif, ...(pid ? { pid } : {}) }, r => { setQty(0); flash(`✅ ${r.message}`); });
-  const quickTen = (tarif: 'lot' | 'six') => void post('/api/mon-argent/add', { cat: 'snus', qty: 10, tarif, ...(pid ? { pid } : {}) }, r => { setQty(0); flash(`✅ ${r.message}`); });
-  const quickOne = (unit: 5 | 6) => void post('/api/mon-argent/add', { cat: 'snus', qty: 1, tarif: unit === 5 ? 'cinq' : 'six', ...(pid ? { pid } : {}) }, r => flash(`✅ ${r.message}`));
+  // 09/12 : « pour qui ? » (fichier clients) et vente À CRÉDIT (stock sorti, argent quand il paie → ardoise)
+  const [who, setWho] = useState('');
+  const [credit, setCredit] = useState(false);
+  const sell = (body: { qty: number; tarif?: string; total?: number }, done: () => void) => {
+    const name = who.trim();
+    if (credit && name) {
+      const amount = body.total ?? snusPrice(body.qty, body.tarif ?? 'normal').amount;
+      setBusy(true);
+      void apiFetch<{ message: string; overview: StockOv }>('/api/mon-argent/stock/credit', { method: 'POST', body: JSON.stringify({ client: name, pid, qty: body.qty, amount }) })
+        .then(async r => { setStock(r.overview); await load(); done(); setWho(''); setCredit(false); flash(r.message.split('\n')[0]!.slice(0, 90)); })
+        .catch(e => flash(e instanceof Error ? e.message.replace(/^API \d+: /, '') : 'Erreur')).finally(() => setBusy(false));
+      return;
+    }
+    void post('/api/mon-argent/add', { cat: 'snus', ...body, ...(pid ? { pid } : {}), ...(name ? { who: name } : {}) }, r => { done(); setWho(''); flash(`✅ ${r.message}`); });
+  };
+  const saveSnus = () => qty > 0 && sell({ qty, tarif }, () => setQty(0));
+  const quickTen = (tarif: 'lot' | 'six') => sell({ qty: 10, tarif }, () => setQty(0));
+  const quickOne = (unit: 5 | 6) => sell({ qty: 1, tarif: unit === 5 ? 'cinq' : 'six' }, () => {});
   const preview = qty > 0 ? snusPrice(qty, tarif) : null;
   // 29/11 : le bouton « Valider la vente » apparaît sous les +N — on le ramène au milieu de l'écran (sinon caché sous la barre du bas)
   const valRef = useRef<HTMLDivElement>(null);
@@ -255,6 +270,15 @@ export default function MonArgentScreen() {
               </div>
             </>}
             {o.tarifs.length > 0 && <div style={{ marginBottom: 14 }}><Segmented value={tarif} onChange={setTarif} items={o.tarifs.map(t => ({ id: t.id, label: `${t.label} · ${t.hint}` }))} /></div>}
+            <div style={subLabel}>Pour qui ? <span style={{ fontWeight: 400, textTransform: 'none', letterSpacing: 0 }}>(facultatif)</span></div>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 }}>
+              <input value={who} onChange={e => setWho(e.target.value)} placeholder="Prénom du client" style={{ ...inputStyle, flex: 1, minWidth: 0 }} />
+              {who.trim() && <button onClick={() => setCredit(c => !c)} style={{ flexShrink: 0, padding: '10px 12px', borderRadius: 12, border: `1px solid ${credit ? tone(T.warn, 0.7) : 'var(--dz-card-line)'}`, background: credit ? tone(T.warn, 0.12) : 'var(--dz-track)', color: credit ? T.warn : T.muted, fontFamily: T.font, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>{credit ? '📒 À crédit' : 'Payé'}</button>}
+            </div>
+            {stock?.clients && stock.clients.clients.length > 0 && !who && <div className="dz-scroll" style={{ display: 'flex', gap: 6, overflowX: 'auto', marginBottom: 14 }}>
+              {stock.clients.clients.slice(0, 8).map(c => <button key={c.name} onClick={() => setWho(c.name)} style={{ flexShrink: 0, padding: '6px 10px', borderRadius: 999, border: '1px solid var(--dz-card-line)', background: 'var(--dz-track)', color: T.text, fontFamily: T.font, fontSize: 12.5, cursor: 'pointer' }}>{c.name}{c.owes ? ` · doit ${fm(c.owes)}` : ''}</button>)}
+            </div>}
+            {credit && who.trim() && <div style={{ fontSize: 12, color: T.warn, marginBottom: 12, lineHeight: 1.45 }}>À crédit : les pièces sortent du stock maintenant, l'argent compte quand {who.trim()} te paie (« {who.trim()} a payé »).</div>}
 
             <div style={{ textAlign: 'center', padding: '6px 0 14px' }}>
               <div className="dz-num" style={{ fontFamily: T.display, fontSize: 54, fontWeight: 600, letterSpacing: '-0.06em', lineHeight: 1, color: qty ? T.text : T.faint }}>{qty}</div>
@@ -272,7 +296,7 @@ export default function MonArgentScreen() {
             <div ref={valRef} style={{ display: 'flex', gap: 8, marginTop: 10 }}>
               {qty > 0 && <Btn variant="ghost" onClick={() => setQty(0)} style={{ minHeight: 54 }}>Annuler</Btn>}
               <button disabled={busy || !qty} onClick={saveSnus} style={{ flex: 1, minHeight: 54, borderRadius: 16, border: 'none', background: qty ? T.ok : 'var(--dz-track)', color: qty ? '#fff' : T.faint, fontFamily: T.font, fontSize: 15.5, fontWeight: 600, cursor: qty ? 'pointer' : 'default', letterSpacing: '-0.015em', boxShadow: qty ? `0 14px 30px -14px ${T.ok}` : 'none' }}>
-                {busy ? 'Enregistrement…' : qty ? `Valider ${qty} pièce${qty > 1 ? 's' : ''}${curModel ? ` · ${curModel.label}` : ''}` : 'Valider la vente'}
+                {busy ? 'Enregistrement…' : qty ? `${credit && who.trim() ? `À crédit pour ${who.trim()} :` : 'Valider'} ${qty} pièce${qty > 1 ? 's' : ''}${curModel ? ` · ${curModel.label}` : ''}` : 'Valider la vente'}
               </button>
             </div>
           </Panel>
@@ -284,8 +308,9 @@ export default function MonArgentScreen() {
 
           <List title="Stock" right={<LinkBtn color={T.accent} onClick={() => go('stocksnus')}>Stock & commandes <Icon name="chevronRight" size={13} stroke={2.4} /></LinkBtn>}>
             <Item icon="layers" color={x?.stock && x.stock.pieces <= 30 ? T.bad : T.accent} title="En stock" sub={x?.stock ? `depuis le comptage du ${dm(x.stock.since)}` : 'pas encore compté'} value={x?.stock ? `${x.stock.pieces} pcs` : '—'} valueColor={x?.stock && x.stock.pieces <= 30 ? T.bad : undefined} />
-            <Item icon="download" color={T.muted} title="Arrivage" sub="Pièces reçues et prix payé" chevron onClick={() => setSheet('arrivage')} />
-            <Item icon="calc" color={T.muted} title="Compter mon stock" chevron onClick={() => setSheet('stock')} />
+            {/* 09/12 : arrivage et comptage passent par Stock & commandes (stock PAR MODÈLE) — l'ancien arrivage global n'entrait pas dans le stock par modèle */}
+            <Item icon="download" color={T.muted} title="Facture / arrivage" sub="Scanner la facture, colis en route" chevron onClick={() => go('stocksnus')} />
+            <Item icon="calc" color={T.muted} title="Compter mon stock" sub="Modèle par modèle" chevron onClick={() => go('stocksnus')} />
           </List>
 
           {o.snus.marginPiece != null && <StatStrip items={[
@@ -380,7 +405,7 @@ export default function MonArgentScreen() {
 
       {sheet === 'prix' && (() => { const n = Number(g.pieces), t = Number(g.amount); const ok = n >= 1 && n <= 500 && t > 0; return (
         <Sheet title="✏️ Prix libre" subtitle="Le montant que tu fais vraiment payer au client pour cette vente" onClose={() => setSheet('')}
-          footer={<Btn variant="primary" disabled={busy || !ok} onClick={() => void post('/api/mon-argent/add', { cat: 'snus', qty: n, total: t, ...(pid ? { pid } : {}) }, r => { setSheet(''); setQty(0); flash(`✅ ${r.message}`); })} style={{ width: '100%' }}>{ok ? `Valider ${n} pièce${n > 1 ? 's' : ''} · ${fm(t)}` : 'Valider'}</Btn>}>
+          footer={<Btn variant="primary" disabled={busy || !ok} onClick={() => sell({ qty: n, total: t }, () => { setSheet(''); setQty(0); })} style={{ width: '100%' }}>{ok ? `Valider ${n} pièce${n > 1 ? 's' : ''} · ${fm(t)}` : 'Valider'}</Btn>}>
           {curModel && <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14, fontSize: 13, color: T.muted }}>Modèle : <ProdTag p={curModel} small /></div>}
           <Field label="Nombre de pièces">
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
