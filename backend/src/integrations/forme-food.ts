@@ -11,6 +11,7 @@
  * VIE PRIVÉE : dépôt PUBLIC → tout dans app_kv, rien de perso ici. Jamais de conseil de dose d'un traitement.
  */
 import { kvGet, kvSet } from './app-store.js';
+import { hasPillDemi } from './demi-guard.js';
 import { localNow } from './morning-routine.js';
 import { getFormeProfile, formeTargets, type Uid } from './forme.js';
 
@@ -57,7 +58,8 @@ export function isMealReport(raw: string): string | null {
   const rest = m[1]!.trim();
   if (rest.length < 3 || /^(?:pas|rien|que dalle|ça)\b/i.test(rest)) return null;
   if (/\b(?:si je|est-ce|combien|je (?:peux|vais|veux|dois|devrais)|demain|recette|conseil|liste de courses|quoi|qu['’]est-ce|comment)\b/i.test(t)) return null;
-  if (/\b(?:demis?|comprim|cachets?|m[ée]doc|m[ée]dicament)/i.test(rest)) return null;   // Liberté, pas de la nourriture
+  // 10/12 « Je manger 1 tartiné chocolat 1 demi fromage » → bloqué pour un simple « demi » → repas jamais noté. « demi + aliment » = de la nourriture.
+  if (/\b(?:comprim|cachets?|m[ée]doc|m[ée]dicament)/i.test(rest) || (/\bdemi(?:e|s|es)?\b/i.test(rest) && hasPillDemi(rest))) return null;   // Liberté, pas de la nourriture
   // 10/12 : une 2e demande dans le même message (« …, rappelle-moi d'appeler le garage ») → le cerveau doit la voir
   if (/\b(?:rappelle|appelle|envoie|envoi|mets|ajoute|cherche|regarde|dis[- ]moi|note|programme|r[ée]serve|écris|ecris|pr[ée]viens|fais|peux[- ]tu|tu peux)\b/i.test(rest)) return null;
   // « je mange avec ma femme ce soir » = un projet, pas un repas mangé
