@@ -109,16 +109,8 @@ router.get('/public/loueur/tarifs', async (_req, res) => {
 });
 
 // Page Pack Loueur (lien envoyé par Kouider) : un loueur demande sa démo → Dzaryx la fabrique et l'envoie tout seul.
-router.post('/public/loueur/demande', async (req, res) => {
-  try {
-    const { requestLoueurDemo } = await import('../../integrations/loueur-pack.js');
-    const r = await requestLoueurDemo((req.body ?? {}) as Record<string, unknown>, req.ip ?? '');
-    res.status(r.ok ? 200 : 400).json(r.ok ? { ok: true, msg: r.msg } : { error: r.msg });
-  } catch (e) {
-    console.error('[pack-loueur] demande', e instanceof Error ? e.message : e);
-    res.status(500).json({ error: 'Envoi impossible pour le moment, réessayez dans un instant.' });
-  }
-});
+// 10/12 : Pack Loueur ANNULÉ le 09/12 (« on garde Dzaryx pour nous ») → formulaire coupé : plus aucune démo ni mail envoyé
+router.post('/public/loueur/demande', (_req, res) => { res.status(410).json({ error: 'Offre indisponible.' }); });
 
 // Formulaire public du site (réservation / rendez-vous / message) — sans connexion.
 router.post('/public/:id/message', async (req, res) => {

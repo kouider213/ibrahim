@@ -105,7 +105,8 @@ export async function ageRefusal(chat: string): Promise<{ chat: string; age: num
 }
 /** Âge tiré d'une date de naissance écrite (« né le 12/03/1968 », « 1968 »). */
 export function birthDateAge(text: string): number | null {
-  const m = /\b(\d{1,2})\s*[\/.-]\s*(\d{1,2})\s*[\/.-]\s*(19\d{2}|20\d{2})\b/.exec(text) ?? /(?:n[ée]e?\s+(?:en|le)?|naissance)\D{0,15}(19\d{2})/i.exec(text);
+  // 10/12 : une date complète ne compte que si elle suit « né le / naissance / DDN » (avant : « permis du 12/06/2005 » = 21 ans → refus)
+  const m = /(?:(?:^|[^a-zà-ÿ])n[ée]e?(?![a-zà-ÿ])|naissance|\bddn\b|مولود|الميلاد)\D{0,15}\b(\d{1,2})\s*[\/.-]\s*(\d{1,2})\s*[\/.-]\s*(19\d{2}|20\d{2})\b/i.exec(text) ?? /(?:n[ée]e?\s+(?:en|le)?|naissance)\D{0,15}(19\d{2})/i.exec(text);
   if (!m) return null;
   const y = Number(m.length > 3 ? m[3] : m[1]);
   const a = new Date().getFullYear() - y;
@@ -188,8 +189,8 @@ export async function botTextTester(chat: string): Promise<(text: string) => boo
   try { list = JSON.parse((await kvGet(botSentKey(chat))) ?? '[]') as string[]; } catch { /* vide */ }
   const night = await import('./night-guard.js').then(m => m.nightAnswered(chat)).catch(() => [] as string[]);
   const sigs = new Set([...list, ...night.map(sig40)]);
-  // un message à lien (site) s'affiche « [pièce jointe] » : ne compte comme Dzaryx que si Dzaryx a déjà écrit seul à ce client
-  return (text: string) => AUTO_GREETING.test(text) || BOT_TEXT_RE.test(text) || sigs.has(sig40(text)) || (sigs.size > 0 && /^\[pièce jointe\]$/.test(text.trim()));
+  // 10/12 : « [pièce jointe] » = photos envoyées par Kouider depuis son téléphone → vraie discussion (client connu), jamais Dzaryx
+  return (text: string) => AUTO_GREETING.test(text) || BOT_TEXT_RE.test(text) || sigs.has(sig40(text));
 }
 /**
  * Client CONNU (= jamais de réponse seule) : contact enregistré sous un nom, OU une vraie réponse de FIK dans la discussion
@@ -326,7 +327,7 @@ export async function onWaNew(c: WaChat): Promise<void> {
       const sent = await cloudEmit<R>('cloud:wa', { action: 'send', chat: name, text: first }, 80_000).catch(() => ({ ok: false } as R));
       if (sent.ok) {
         await noteBotSent(name, first);
-        if (declined) await markAgeRefused(name, age!);
+        if (declined) { await markAgeRefused(name, age!); await kvSet(`wa:auto:refus:${name}`, '1', 60 * 86_400); }   // 10/12 : pas de 2e refus au « ok merci »
         await kvSet(`wa:first:${name}`, '1', 30 * 86_400);
         noteWaSent(); void markDemande(name, 'contacté', ['nouveau']).catch(() => {});
         await kvSet(`wa:handled:${name.toLowerCase()}`, String(Date.now()), 86_400);
@@ -345,7 +346,7 @@ export async function onWaNew(c: WaChat): Promise<void> {
   if (!known && !neverAnswered && unknownNumber && fromClient.length && !DELICATE_RE.test(preview) && !isComplaint(preview)
       && !redFlags(clientText).length && !PARTNER_RE.test(clientText) && !/site\s*(web|internet)|sitek|fik\s*sites/i.test(clientText) && isCloudPcOnline()) {
     const lang = CL.detectClientLang(clientText);
-    const tooYoung = age !== null && age < 35;
+    const tooYoung = age !== null && age < 35 && !refused;   // 10/12 : déjà refusé → jamais un 2e refus automatique
     const ready = age !== null && age >= 35 && hasDates(clientText);
     const step = tooYoung ? 'refus' : ready ? 'verif' : '';
     if (step && !(await kvGet(`wa:auto:${step}:${name}`).catch(() => null))) {

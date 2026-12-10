@@ -190,9 +190,10 @@ export async function jobStock(): Promise<string | null> {
   const s = await stockOverview().catch(() => null);
   if (!s) return null;
   // 09/12 : colis en route depuis plus que le délai DHL + 2 j → on demande UNE fois s'il est arrivé (sinon le stock en main reste faux)
-  const late = s.routeOrders.find(o => o.days >= s.rhythm.lead + 2);
+  const l0 = await orders();   // 10/12 : le 1er colis en retard PAS encore demandé (avant : bloqué sur le 1er déjà demandé)
+  const late = s.routeOrders.find(o => o.days >= s.rhythm.lead + 2 && !l0.find(x => x.id === o.id)?.asked);
   if (late) {
-    const l = await orders(); const o = l.find(x => x.id === late.id);
+    const l = l0; const o = l.find(x => x.id === late.id);
     if (o && !o.asked) { o.asked = true; await kvPut(ORD, l);
       return `📦 Ta commande snus du ${late.d.slice(8)}/${late.d.slice(5, 7)} (${late.pieces} pièces) est arrivée ? Réponds « colis snus reçu » (ou « reçu sauf 10 VELO 4 » s'il manque quelque chose) : elle entre dans ton stock.`; }
   }
@@ -270,7 +271,7 @@ export async function commandeFromFacture(input: { d: string; lignes: Array<{ pr
   const ords = await orders();
   const pieces = lines.reduce((s, l) => s + l.qty, 0);
   if (ords.some(o => o.d === input.d && o.lines.reduce((s, l) => s + l.qty, 0) === pieces && (!input.total || o.total === input.total))) return `ℹ️ Cette facture du ${input.d} est déjà au stock (${pieces} pièces).`;
-  await addCommande({ d: input.d, lines, shipping: input.shipping, taxes: input.taxes, total: input.total, ...(input.recu ? {} : { route: true }) });
+  await addCommande({ d: input.d, lines, shipping: input.shipping, taxes: input.taxes, total: input.total, ...(input.recu ? { recu: Date.now() } : { route: true }) });   // 10/12 : reçu = maintenant (pas la date de facture 23h)
   const cat = await catalog(); let back = 0;
   for (const p of cat) if (p.rupture && lines.some(l => l.pid === p.id)) { delete p.rupture; delete p.remplace; back++; }
   if (back) await saveCatalog(cat);

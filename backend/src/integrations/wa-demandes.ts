@@ -181,14 +181,37 @@ export async function isIgnoredChat(ch: Channel, chat: string): Promise<boolean>
   const k = chatKey(chat);
   return !!k && (await ignoredChats(ch)).includes(k);
 }
-/** Supprime les demandes de ce client (WhatsApp + TikTok) et ne les reprend plus. Renvoie les noms supprimés. */
-export async function forgetChat(query: string, only?: Channel): Promise<Array<{ ch: Channel; chat: string; n: number }>> {
-  const out: Array<{ ch: Channel; chat: string; n: number }> = [];
+/** 10/12 : UN seul client visé. Nom exact (ou numéro) d'abord ; sinon un seul nom approchant ; plusieurs → on demande.
+ *  (« supprime Ali » effaçait aussi Khalil et Natalia, et les ignorait pour toujours.) */
+export function pickChat(chats: Array<{ chat: string; phone?: string | null }>, query: string): { keys: Set<string>; ambiguous: string[] } {
+  const q = chatKey(query), digits = query.replace(/\D/g, '');
+  const byKey = new Map<string, string>();
+  for (const c of chats) if (chatKey(c.chat)) byKey.set(chatKey(c.chat), c.chat);
+  const exact = [...byKey.keys()].filter(k => k === q);
+  const phone = digits.length >= 8 ? chats.filter(c => c.phone?.includes(digits)).map(c => chatKey(c.chat)) : [];
+  if (exact.length || phone.length) return { keys: new Set([...exact, ...phone]), ambiguous: [] };
+  const fuzzy = [...byKey.keys()].filter(k => chatMatches(byKey.get(k)!, query));
+  if (fuzzy.length > 1) return { keys: new Set(), ambiguous: fuzzy.map(k => byKey.get(k)!) };
+  return { keys: new Set(fuzzy), ambiguous: [] };
+}
+/** Demandes WA + TikTok de toutes les chaînes, pour choisir le client visé. */
+export async function pickDemandeChat(query: string, only?: Channel): Promise<{ keys: Set<string>; ambiguous: string[] }> {
+  const chats: Array<{ chat: string; phone?: string | null }> = [];
+  for (const ch of (only ? [only] : ['tiktok', 'whatsapp']) as Channel[]) chats.push(...(await all(ch)));
+  return pickChat(chats, query);
+}
+/** Supprime les demandes de ce client (WhatsApp + TikTok) et ne les reprend plus. Renvoie les noms supprimés ;
+ *  si plusieurs clients différents correspondent, ne supprime rien et renvoie leurs noms dans `ambiguous`. */
+export async function forgetChat(query: string, only?: Channel): Promise<Array<{ ch: Channel; chat: string; n: number }> & { ambiguous?: string[] }> {
+  const out: Array<{ ch: Channel; chat: string; n: number }> & { ambiguous?: string[] } = [];
+  const pick = await pickDemandeChat(query, only);
+  if (pick.ambiguous.length) { out.ambiguous = pick.ambiguous; return out; }
+  if (!pick.keys.size) return out;
   for (const ch of (only ? [only] : ['tiktok', 'whatsapp']) as Channel[]) {
     await serial(async () => {
       const list = await all(ch);
       const hit = new Map<string, number>();
-      for (const d of list) if (chatMatches(d.chat, query) || (d.phone && query.replace(/\D/g, '').length >= 8 && d.phone.includes(query.replace(/\D/g, '')))) hit.set(d.chat, (hit.get(d.chat) ?? 0) + 1);
+      for (const d of list) if (pick.keys.has(chatKey(d.chat))) hit.set(d.chat, (hit.get(d.chat) ?? 0) + 1);
       if (!hit.size) return;
       await save(list.filter(d => !hit.has(d.chat)), ch);
       const ign = await ignoredChats(ch);

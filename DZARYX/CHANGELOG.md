@@ -1,3 +1,14 @@
+## 2026-12-10 — Relecture du code 07-09/12 : 10 corrections
+- WhatsApp : plus de 2e refus d'âge automatique au « ok merci » (wa:auto:refus posé dès le 1er contact, et jamais si déjà refusé).
+- WhatsApp : une date complète n'est une date de naissance qu'après « né le / naissance / DDN » (« permis du 12/06/2005 » ne fait plus refuser un client de 45 ans).
+- WhatsApp : « [pièce jointe] » ne compte plus comme message de Dzaryx (photos envoyées par Kouider = client connu → jamais de réponse seule).
+- « Supprime la demande de X » : un seul client visé (nom exact / numéro, sinon un seul nom approchant ; plusieurs → on demande), idem pour changer le statut. Avant : « Ali » effaçait Khalil et Natalia.
+- stripReport : seulement « terminer décembre » (les phrases « fin de décembre » des brouillons clients ne sont plus coupées).
+- Repas : « j'ai mangé X, rappelle-moi… » et « je mange avec ma femme ce soir » vont au cerveau (plus de repas inventé ni de demande perdue).
+- Achats : « prendre rendez-vous » / « cherche-moi un restaurant » ne sont plus des achats ; quota d'achats atteint → recherche normale.
+- Stock : facture scannée « reçue » = reçue maintenant ; colis en retard → on demande pour le 1er pas encore demandé.
+- Pack Loueur (annulé 09/12) : formulaire public /public/loueur/demande coupé (410), action pack_loueur désactivée.
+
 ## 2026-12-09 (6) — Clients snus, ardoise, bilan de la semaine
 - Ventes nommées : « 3 <modèle> à Karim » (whoOf, modèles du catalogue exclus) et champ « Pour qui ? » dans MON ARGENT › Ventes → champ journal who (≠ client = prix appart).
 - Vente À CRÉDIT (Telegram op credit, bouton « À crédit » dans l'app) : stock sorti tout de suite, argent quand il paie ; « X a payé » solde toutes ses dettes. Fichier clients (clientsOverview) : pièces, €, fréquence, dernier achat, modèle préféré, ardoise, habitués pas revenus. Carte « Tes clients » dans Stock.
