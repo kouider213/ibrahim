@@ -337,7 +337,7 @@ export async function manageClientSite(input: Record<string, unknown>): Promise<
     return `Sites clients (${index.length}) :\n${index.map(r => `- ${r.name} — ${r.url}${r.status === 'paused' ? ' (EN PAUSE)' : ''}`).join('\n')}`;
   }
   if (action === 'report') return billingReport();
-  if (action === 'pack_loueur') return (await import('./loueur-pack.js')).loueurPackText();
+  if (action === 'pack_loueur') return 'Le Pack Loueur est annulé depuis le 09/12 (« on garde Dzaryx pour nous ») : rien à envoyer aux loueurs.';
   if (action === 'tarifs') {   // grille de prix : la lire, ou la changer (changes)
     const changes = str(input['changes'], 4000);
     return changes ? editTarifs(changes) : tarifsText();

@@ -58,6 +58,10 @@ export function isMealReport(raw: string): string | null {
   if (rest.length < 3 || /^(?:pas|rien|que dalle|ça)\b/i.test(rest)) return null;
   if (/\b(?:si je|est-ce|combien|je (?:peux|vais|veux|dois|devrais)|demain|recette|conseil|liste de courses|quoi|qu['’]est-ce|comment)\b/i.test(t)) return null;
   if (/\b(?:demis?|comprim|cachets?|m[ée]doc|m[ée]dicament)/i.test(rest)) return null;   // Liberté, pas de la nourriture
+  // 10/12 : une 2e demande dans le même message (« …, rappelle-moi d'appeler le garage ») → le cerveau doit la voir
+  if (/\b(?:rappelle|appelle|envoie|envoi|mets|ajoute|cherche|regarde|dis[- ]moi|note|programme|r[ée]serve|écris|ecris|pr[ée]viens|fais|peux[- ]tu|tu peux)\b/i.test(rest)) return null;
+  // « je mange avec ma femme ce soir » = un projet, pas un repas mangé
+  if (/\bmange\b/i.test(t.slice(0, t.length - rest.length)) && /\b(?:avec|ce soir|chez|plus tard|tout à l'heure|bient[ôo]t|au resto|restaurant)\b/i.test(rest)) return null;
   return t;
 }
 /** Dernier repas enregistré par le code (orchestrateur) : forme meal_text appelé juste après par le cerveau = doublon, ignoré. */

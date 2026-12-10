@@ -70,7 +70,8 @@ export async function grilleText(): Promise<string> {
 
 // 08/12 Kouider : le paragraphe « laissez-nous terminer décembre » est SUPPRIMÉ (il ne le voulait qu'une fois, c'est fait).
 // Seul reste un garde-fou : si un cerveau le réécrit de lui-même, il est retiré du brouillon.
-const REPORT_RE = /terminer (?:le mois de )?d[ée]cembre|fin (?:du mois )?de d[ée]cembre|apr[eè]s (?:le mois de )?d[ée]cembre|d[ée]cembre pass[ée]|nkemm?lou chhar|إنهاء شهر ديسمبر|بعد انقضاء شهر ديسمبر/i;
+// 10/12 : seulement la formule « (laissez-nous) terminer décembre » — « fin de décembre » / « après décembre » sont des phrases normales de client
+const REPORT_RE = /terminer (?:le mois de )?d[ée]cembre|nkemm?lou chhar|إنهاء شهر ديسمبر/i;
 export const hasReportParagraph = (t: string) => REPORT_RE.test(t);
 /** Retire d'un brouillon tout paragraphe « terminer décembre » (vide si c'était tout le message → inchangé). */
 export function stripReport(text: string): string {

@@ -6199,13 +6199,16 @@ async function updateLeadStatusTool(input: Record<string, unknown>): Promise<str
   // 08/12 : « supprime la demande de Sirine » → demandes WhatsApp/TikTok effacées + jamais reprises
   if (/^suppr|^effac|^delete/i.test(status)) {
     const gone = await (await import('./wa-demandes.js')).forgetChat(query);
+    if (gone.ambiguous?.length) return `⚠️ Plusieurs clients correspondent à « ${query} » : ${gone.ambiguous.join(', ')}. Rien supprimé : demande à Kouider lequel (nom exact).`;
     if (!gone.length) return `❌ Aucune demande WhatsApp ou TikTok trouvée pour « ${query} ».`;
     return `✅ Supprimé pour de bon : ${gone.map(g => `${g.chat} (${g.ch === 'tiktok' ? 'TikTok' : 'WhatsApp'}, ${g.n} fiche${g.n > 1 ? 's' : ''})`).join(' ; ')}. Je n'en reparlerai plus, même si le message remonte.`;
   }
   if (['nouveau', 'en_cours', 'conclu', 'perdu'].includes(status)) {
     const wd = await import('./wa-demandes.js');
+    const pick = await wd.pickDemandeChat(query);   // 10/12 : un seul client, jamais « Ali » → Khalil + Natalia
+    if (pick.ambiguous.length) return `⚠️ Plusieurs clients correspondent à « ${query} » : ${pick.ambiguous.join(', ')}. Demande à Kouider lequel.`;
     for (const ch of ['tiktok', 'whatsapp'] as const) {
-      const hits = (await wd.listWaDemandes(ch)).filter(d => wd.chatMatches(d.chat, query) && !wd.WA_CLOSED.has(d.status));
+      const hits = (await wd.listWaDemandes(ch)).filter(d => pick.keys.has(wd.chatKey(d.chat)) && !wd.WA_CLOSED.has(d.status));
       if (hits.length) {
         for (const d of hits) await wd.updateWaDemande(d.id, status === 'en_cours' ? 'contacté' : status, ch);
         return `✅ Demande ${ch === 'tiktok' ? 'TikTok' : 'WhatsApp'} de ${hits[0]!.chat} → ${status}.`;

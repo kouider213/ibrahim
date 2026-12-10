@@ -82,7 +82,8 @@ async function knowledgeHint(msg: string): Promise<string> {
 // 09/12 Kouider (lit au sol pour Ibrahim) : « cherche-moi un modèle, je veux lui acheter… » → réponse de mémoire avec des noms de
 // magasins (« Vertbaudet, Tikamoon, Amazon ») mais AUCUN lien. Une demande d'achat a maintenant une vraie recherche faite par le
 // code, et la réponse doit donner des produits réels avec leur lien exact (copié des résultats, jamais inventé).
-const SHOP = /\b(?:cherche|trouve|chercher|trouver)[- ]?(?:moi|nous|lui)?\b.{0,80}\b(?:mod[eè]les?|produits?|un|une|des|les meilleur)|\bje (?:veux|voudrais|vais|compte|aimerais) (?:lui |leur |m'|me |nous |t')?(?:acheter|offrir|commander|prendre)\b|\bo[uù] (?:acheter|commander|trouver)\b|\b(?:envoie|donne)[- ]?moi (?:les |des |le )?liens?\b|\bavec (?:les |des )?liens\b|\bcompare(?:r)? (?:les )?prix\b/i;
+// 10/12 : plus de « prendre » ni de « cherche-moi un … » (« prendre rendez-vous », « cherche un restaurant » ≠ achat)
+const SHOP = /\b(?:cherche|trouve|chercher|trouver)[- ]?(?:moi|nous|lui)?\b.{0,80}\b(?:mod[eè]les?|produits?)\b|\b(?:cherche|trouve)[- ]?(?:moi|nous|lui)?\b.{0,60}\b(?:pas cher|en promo|moins cher|meilleur prix)|\bje (?:veux|voudrais|vais|compte|aimerais) (?:lui |leur |m'|me |nous |t')?(?:acheter|offrir|commander)\b|\bo[uù] (?:acheter|commander|trouver)\b|\b(?:envoie|donne)[- ]?moi (?:les |des |le )?liens?\b|\bavec (?:les |des )?liens\b|\bcompare(?:r)? (?:les )?prix\b/i;
 const NOT_SHOP = /\bsnus\b|\bvelo\b|\bstock\b|r[ée]sa\b|r[ée]serv|\bclients?\b|billet d'avion|\bvols?\b|air alg[ée]rie|\bfik\b|\bflotte\b|appart|maison [àa] vendre|immobil/i;
 let sDay = '', sCount = 0;
 const S_MAX = 15;
@@ -95,7 +96,7 @@ export function isShoppingRequest(msg: string): boolean {
 async function shoppingHint(msg: string): Promise<string> {
   const day = new Date().toISOString().slice(0, 10);
   if (sDay !== day) { sDay = day; sCount = 0; }
-  if (sCount >= S_MAX) return '';
+  if (sCount >= S_MAX) return knowledgeHint(msg);   // 10/12 : quota d'achats atteint → recherche normale, pas rien
   sCount++;
   const words = ownWords(msg).replace(/\b(?:oui|ok|stp|svp|s'il te pla[iî]t|dzaryx|cherche[- ]?moi|trouve[- ]?moi|je (?:veux|voudrais|vais) (?:lui |leur |m'|me )?(?:acheter|offrir|commander))\b/gi, ' ').replace(/\s+/g, ' ').trim();
   const query = `${words.slice(0, 160)} acheter prix`;
