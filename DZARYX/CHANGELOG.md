@@ -1,3 +1,7 @@
+## 2026-12-10 — fix: « demi tartine » ≠ demi-comprimés
+- FOOD_RE (liberte.ts) : tartine, fromage, chocolat, œufs, etc. → une correction de repas avec « demi » n'est plus bloquée comme Liberté.
+- response-guard : la consigne interne de l'outil (« Utilise l'outil … ») n'est plus envoyée à Kouider.
+
 ## 2026-12-10 — Relecture du code 07-09/12 : 10 corrections
 - WhatsApp : plus de 2e refus d'âge automatique au « ok merci » (wa:auto:refus posé dès le 1er contact, et jamais si déjà refusé).
 - WhatsApp : une date complète n'est une date de naissance qu'après « né le / naissance / DDN » (« permis du 12/06/2005 » ne fait plus refuser un client de 45 ans).

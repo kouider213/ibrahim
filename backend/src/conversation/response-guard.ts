@@ -90,7 +90,10 @@ export function phantomGuard(
   // 09/11 : sport_coach ❌ puis « C'est fait ! » (agenda jamais changé) : le dernier outil a échoué → on dit la vérité
   const lastTool = toolsExecuted.at(-1);
   if (lastTool && (!lastTool.success || /^\s*❌/.test(lastTool.result ?? '')) && /^\s*(✅|c.est\s+(fait|bon|ok)\b|voil[aà]\b|termin[eé]\b|parfait\b)/i.test(text)) {
-    return `⚠️ Ça n'a pas marché, rien n'a changé. ${(lastTool.result ?? '').replace(/^\s*❌\s*/, '').slice(0, 300)}`.trim();
+    // 10/12 : la consigne interne de l'outil (« Utilise l'outil liberte… ») partait telle quelle sur son Telegram → on la coupe
+    const why = (lastTool.result ?? '').replace(/^\s*❌\s*/, '').replace(/\[[^\]]*\]/g, ' ')
+      .split(/(?<=[.!?])\s+/).filter(x => !/\b(utilise|appelle|rappelle)\s+l.outil\b|\boutil\s+\w+\s*\(|ne le re-note pas|recopie/i.test(x)).join(' ').trim();
+    return `⚠️ Ça n'a pas marché, rien n'a changé. ${why.slice(0, 300)}`.trim();
   }
   // 10/11 19h59 : update_agenda_event ❌ puis 3 lectures ✅ → « C'est fait » ; l'agenda n'avait pas bougé (redit 4 fois).
   // Une écriture d'agenda ratée et jamais réussie ensuite = on ne dit pas « fait » sans le dire.
