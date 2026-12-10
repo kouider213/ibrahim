@@ -1,4 +1,5 @@
 import { kvGet, kvSet } from './app-store.js';
+import { hasPillDemi } from './demi-guard.js';
 import { localNow, localTs } from './morning-routine.js';
 import { createAgendaEvent, deleteAgendaEvent, listAgendaRange } from './google-calendar.js';
 import { queueTelegramMessage } from '../notifications/tg-outbox.js';
@@ -1978,14 +1979,16 @@ async function pharmacyWatch(): Promise<void> {
 
 // ── Prise dite en phrase normale (03/11 : « Je pris 6 demi aujourd'hui » → le cerveau a compté 6 DATTES dans FORME) ──
 const NUM_WORDS: Record<string, number> = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12 };
+// 10/12 : jus/lait/pain/riz en mots entiers (« jusqu'à », « s'il te plait », « copain » passaient pour de la nourriture)
 // 10/12 10h29 « 1 demi tartine fromage et une tartine au chocolat » → pris pour des demi-comprimés (tartine/fromage/chocolat absents) → repas pas corrigé
-const FOOD_RE = /mang|bouff|dattes?|baguette|pain|pizza|kebab|tacos|poulet|riz|p[âa]tes?|verre|bi[èe]re|litre|caf[ée]|th[ée]\b|lait|jus|sandwich|burger|kcal|calorie|tartine|fromage|chocolat|nutella|confiture|beurre|biscuit|g[âa]teau|croissant|brioche|c[ée]r[ée]ale|yaourt|yogourt|fruit|pomme|banane|orange|avocat|[œo]eufs?|omelette|thon|viande|steak|b[œo]euf|dinde|poisson|saumon|soupe|salade|l[ée]gume|frites?|pur[ée]e|galette|cr[êe]pe|msemen|harcha|couscous|chorba|whey|prot[ée]ine|portion|assiette|bol\b|tranche|morceau/i;
+const FOOD_RE = /mang|bouff|dattes?|baguette|\bpains?\b|pizza|kebab|tacos|poulet|\briz\b|p[âa]tes?|verre|bi[èe]re|litre|caf[ée]|th[ée]\b|\blait\b|\bjus\b|sandwich|burger|kcal|calorie|tartin|fromage|chocolat|nutella|confiture|beurre|biscuit|g[âa]teau|croissant|brioche|c[ée]r[ée]ale|yaourt|yogourt|fruit|pomme|banane|orange|avocat|[œo]eufs?|omelette|thon|viande|steak|b[œo]euf|dinde|poisson|saumon|soupe|salade|l[ée]gume|frites?|pur[ée]e|galette|cr[êe]pe|msemen|harcha|couscous|chorba|whey|prot[ée]ine|portion|assiette|bol\b|tranche|morceau/i;
 /** Texte qui parle de SES comprimés (demi(s), comprimé(s), cachet(s), médoc, traitement) et pas de nourriture. */
 export function looksLikeMedText(text: string): boolean {
   const t = text.toLowerCase();
   if (/comprim|cachet|m[ée]doc|m[ée]dicament|traitement|lib[ée]rt[ée]/.test(t)) return true;
-  return /\bdemi(?:e|s|es)?\b/.test(t) && !FOOD_RE.test(t);
+  return /\bdemi(?:e|s|es)?\b/.test(t) && !FOOD_RE.test(t) && hasPillDemi(t);
 }
+// 10/12 garde-fou « demi + NOM » : voir demi-guard.ts (partagé avec forme-food.ts)
 /** « j'ai pris 2 demis », « je pris 6 demi aujourd'hui », « pris un comprimé et demi » → quantité en demis + total du jour ou nouvelle prise. */
 export function parseMedTake(text: string): { n: number; total: boolean; rest?: boolean; extra?: boolean } | null {
   // 05/11 19h53 : « Je pris 8 demis » précédé de « [Contexte : ne pas déranger…] » → trop long → rien noté, réponse vide

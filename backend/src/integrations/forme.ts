@@ -1177,7 +1177,8 @@ export async function formeTool(input: Record<string, unknown>): Promise<string>
     if (a === 'meal_photo') return await f.mealFromTelegram(String(input.note ?? input.question ?? ''));
     if (a === 'meal_text' || a === 'meal_fix' || a === 'food_check') {
       const txt = String(input.text ?? input.question ?? '');
-      if ((await import('./liberte.js')).looksLikeMedText(txt)) return `❌ RIEN enregistré dans FORME : « ${txt.slice(0, 80)} » parle de ses DEMI-COMPRIMÉS (programme Liberté), pas de nourriture. Utilise l'outil liberte (action prise, n = nombre de demis).`;
+      // 10/12 (1lk32) : « Utilise l'outil liberte » → le cerveau a narré un faux changement d'outil sur une demi-tartine → il demande au lieu d'affirmer
+      if ((await import('./liberte.js')).looksLikeMedText(txt)) return `❌ RIEN enregistré dans FORME : « ${txt.slice(0, 80)} » ressemble à ses DEMI-COMPRIMÉS (Liberté), pas à de la nourriture. Si son message parlait clairement d'une prise → note-la avec liberte (n = nombre de demis). Si c'était un repas ou si tu as un doute → pose-lui UNE question courte (« c'était à manger ou un demi-comprimé ? »). Ne lui parle JAMAIS d'outil ni de « je passe sur Liberté », et ne dis pas que c'est noté.`;
     }
     if (a === 'meal_text' && Date.now() - f.codeMeal.at < 3 * 60_000) return `${f.codeMeal.message}\n\n(DÉJÀ enregistré par le code il y a moins de 3 min — pas une 2e fois ; ne le re-note pas)`;
     if (a === 'meal_text') { const r = await f.logMealText('kouider', String(input.text ?? input.question ?? ''), undefined, undefined, { coach: false }); return `${r.message}\n\n(enregistré dans FORME et déjà envoyé sur son Telegram)${r.ask ? `\n\n[TON COMMENTAIRE DE COACH, à toi de l'écrire : ${r.ask}]` : ''}${f.dinnerNote(r.meal)}`; }

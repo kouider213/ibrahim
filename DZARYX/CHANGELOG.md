@@ -1,3 +1,10 @@
+## 2026-12-10 — garde-fou « demi + NOM » (auto-critique 1lk32)
+- demi-guard.ts : « demi » suivi d'un nom (demi tartine, demi-portion, demi blanc de poulet, demi-heure, demi-écrémé) = adjectif, pas un comprimé. Vérifié sur toutes ses vraies phrases Liberté 30/10→10/12.
+- forme-food isMealReport : « 1 demi fromage » n'empêche plus le code de noter le repas.
+- FOOD_RE : jus/lait/pain/riz en mots entiers (« jusqu'à », « s'il te plait » faisaient rater une vraie prise).
+- forme meal_* bloqué : le cerveau pose une question (« à manger ou un demi-comprimé ? ») au lieu de narrer un changement d'outil.
+- Tests : src/tests/demi-guard.test.ts (34 cas) + crash-test « demi-tartine ».
+
 ## 2026-12-10 — fix: « demi tartine » ≠ demi-comprimés
 - FOOD_RE (liberte.ts) : tartine, fromage, chocolat, œufs, etc. → une correction de repas avec « demi » n'est plus bloquée comme Liberté.
 - response-guard : la consigne interne de l'outil (« Utilise l'outil … ») n'est plus envoyée à Kouider.
