@@ -1,3 +1,4 @@
+import { stripCtx } from './strip-ctx.js';
 /**
  * 🩺 CONSEILLER SANTÉ & COMPLÉMENTS PERSONNEL (11/11, Kouider : « je veux pouvoir lui demander tout et n'importe quoi,
  * comme le document médical, quelle protéine / créatine prendre, quel complément serait bien pour moi, avec toutes les
@@ -15,7 +16,7 @@ const ASK = /\?|quel|quelle|c'est quoi|\bquoi\b|meilleur|mieux|\bou\b|lequel|laq
 const NOT = /\b(client|voiture|location|r[ée]serv|clio|houari|whatsapp|mail|facture|devis|prospect)\b/i;
 
 export function isHealthQuestion(q: string): boolean {
-  const t = q.replace(/^\s*\[[\s\S]*?\]\s*/, '').replace(/[’`]/g, "'").trim();
+  const t = stripCtx(q).replace(/[’`]/g, "'").trim();
   if (t.length < 8 || t.length > 600 || NOT.test(t)) return false;
   if (/\bj'?ai (tr[eè]s |trop |encore )?mal\b|\bdouleur|\bsympt[ôo]me|\bje me sens (mal|faible|bizarre)|\bvertige|naus[ée]e/i.test(t)) return true;   // symptôme dit sans question
   return (SUPP.test(t) || HEALTH.test(t)) && ASK.test(t);

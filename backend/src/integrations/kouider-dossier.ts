@@ -1,3 +1,4 @@
+import { stripCtx } from './strip-ctx.js';
 import { kvGet, kvSet } from './app-store.js';
 import { supabase, getRecentUserMessages } from './supabase.js';
 import { getLearnedRules } from './learned-rules.js';
@@ -103,7 +104,7 @@ export async function isNoCallDay(): Promise<boolean> { return (await getNoCallD
 /** Règle permanente dite en phrase normale : « le lundi tu m'appelles jamais » / « tu peux m'appeler le lundi ». */
 export function parseCallRule(raw: string): { days: number[]; ring: boolean } | null {
   let t = raw;
-  for (let i = 0; i < 3; i++) { const m = t.match(/^\s*\[[\s\S]*?\]\s*/); if (!m) break; t = t.slice(m[0].length); }
+  t = stripCtx(t);
   t = t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
   if (t.length > 140 || /\d ?h\b|\b(?:il|elle|ils|client|houari)\b/.test(t)) return null;
   const days = DAY_NAMES.flatMap((d, i) => new RegExp(`\\b(?:le|les|chaque|tous les) ${d}s?\\b`).test(t) ? [i] : []);

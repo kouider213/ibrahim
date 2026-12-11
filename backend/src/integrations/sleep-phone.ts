@@ -1,3 +1,4 @@
+import { stripCtx } from './strip-ctx.js';
 /**
  * 😴 SOMMEIL SANS MONTRE (04/11/2026) — Kouider ne met pas toujours sa montre la nuit, ni toujours d'alarme.
  * Raccourci iPhone « Dzaryx Sommeil » → POST /api/jarvis/sleep {kind:'auto'|'couche'|'leve'} :
@@ -151,7 +152,7 @@ const NOT_SLEEP_RE = /\b(pas encore|dors pas|dort pas|(peux|arrive) pas (à |a )
 const MORNING_RE = /\b(bonjour|bonjoir|sala+m\w*|salut|sbah|sba7|sbah el ?kh?ir|r[ée]v[eé]ill?(?:[ée]e?s?|er|ez)|je me l[èe]ve|je suis (debout|lev[ée])|debout)(?![\wà-ÿ])/i;
 export async function sleepFromMessage(text: string): Promise<string | null> {
   // 05/11 : « bonne nuit » avec « [Contexte : ne pas déranger jusqu'à 23h30…] » devant → trop long → coucher pas noté
-  let raw = text; for (let i = 0; i < 3; i++) { const m = raw.match(/^\s*\[[\s\S]*?\]\s*/); if (!m) break; raw = raw.slice(m[0].length); }
+  let raw = text; raw = stripCtx(raw);
   const t = raw.trim();
   if (!t || t.length > 400) return null;
   const { date, hhmm } = localNow();

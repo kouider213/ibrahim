@@ -1,3 +1,4 @@
+import { stripCtx } from '../integrations/strip-ctx.js';
 /**
  * tiktok-pub.ts — PUB TIKTOK COMPLÈTE, prête à poster (06/11, demande de Kouider)
  * ─────────────────────────────────────────────────────────────────────────────
@@ -1196,7 +1197,7 @@ export async function nextSlot(job: StudioJob): Promise<{ at: string; label: str
   return { at: d.toISOString(), label: `${today ? 'aujourd\'hui' : d.toLocaleDateString('fr-FR', { timeZone: 'Africa/Algiers', weekday: 'long' })} à ${h} (heure d'Oran)` };
 }
 export async function handlePubPublishReply(message: string): Promise<{ reply: string } | null> {
-  let m = message.trim(); for (let i = 0; i < 3; i++) { const x = m.match(/^\s*\[[\s\S]*?\]\s*/); if (!x) break; m = m.slice(x[0].length); }
+  let m = message.trim(); m = stripCtx(m);
   if (m.length > 120) return null;
   const ok = PUB_OK.test(m);
   if (!ok && (!PUB_VERB.test(m) || !PUB_OBJ.test(m))) return null;

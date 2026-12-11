@@ -1127,9 +1127,12 @@ async function runJob(name: string, slot: string): Promise<void> {
 const TRANSIENT_RE = /timeout|ETIMEDOUT|ECONNRESET|ECONNREFUSED|EAI_AGAIN|socket hang up|fetch failed|\b429\b|\b50[234]\b/i;
 
 async function firstTransientFailure(name: string, msg: string): Promise<boolean> {
-  if (!TRANSIENT_RE.test(msg)) return false;
   const next = crons.find(c => c.name === name)?.nextRun();
-  if (!next || next.getTime() - Date.now() > 2 * 3600_000) return false;
+  if (!next) return false;
+  // 11/12 15:20 : prospect-replies (toutes les 10 min) « status code 400 » une fois → « 🛠 a planté » sur son Telegram,
+  // alors que l'essai de 15:30 marchait. Tâche qui repasse dans ≤ 20 min : TOUTE 1re erreur attend l'essai suivant.
+  const soon = next.getTime() - Date.now() <= 20 * 60_000;
+  if (!soon && (!TRANSIENT_RE.test(msg) || next.getTime() - Date.now() > 2 * 3600_000)) return false;
   try {
     if (await kvGet(`jobfail:${name}`)) return false;
     await kvSet(`jobfail:${name}`, '1', 6 * 3600);

@@ -1,3 +1,4 @@
+import { stripCtx } from '../../integrations/strip-ctx.js';
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import { extractBearerToken, validateToken } from '../../auth/tokens.js';
 import { requireMobileAuth } from '../middleware/auth.js';
@@ -365,7 +366,7 @@ router.post('/turn', requireCallerAuth, async (req, res) => {
     // forme body_photo (pas de zones entourées, pas de comparaison). Photo + légende sur son corps = analyse faite par le CODE.
     let bodyDone = '';
     {
-      const cap = String(message ?? '').replace(/^\s*\[[\s\S]*?\]\s*/, '');
+      const cap = stripCtx(String(message ?? ''));
       const BODY_CAP = /veines?|vascular|avant[- ]?bras|\bbras\b|biceps|triceps|\bdos\b|ventre|abdos?|\bpecs?\b|pectora|poitrine|torse|[ée]paules?|c[ôo]t[ée]s|poign[ée]es? d'amour|gras|graisse|muscl|physique|mon corps|s[èe]che|m[ée]ta?mo?r?pho|transformation|progr[eè]s/i;
       const NOT_BODY = /plat|repas|mang|assiette|nourriture|calorie|billet|vol\b|embarquement|voiture|client|contrat|facture|re[çc]u|passeport|permis|prise de sang|analyse|labo/i;
       if (channel === 'message' && image && who === 'kouider' && BODY_CAP.test(cap) && !NOT_BODY.test(cap)) {

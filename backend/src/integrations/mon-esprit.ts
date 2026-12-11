@@ -1,3 +1,4 @@
+import { stripCtx } from './strip-ctx.js';
 /**
  * MON ESPRIT (04/11/2026, demande de Kouider) : Dzaryx sait quels jours il va bien ou mal, quel sport il a fait (même dit
  * à la voix), et que ses meilleurs moments sont avec sa femme et son fils Ibrahim. Chaque soir un JOURNAL du jour est
@@ -278,7 +279,7 @@ export async function espritText(): Promise<string> {
 /** « ma journée 8/10 », « je mets 7 à ma journée », « journée de merde 3 sur 10 » → noté par le CODE (05/11 banc : le cerveau
  *  disait « c'est top » sans rien enregistrer). rest = il raconte autre chose → le cerveau répond aussi. */
 export function parseDayNote(raw: string): { score: number; famille?: string; top?: string; date?: string; rest: boolean } | null {
-  const t = raw.replace(/^\s*\[[\s\S]*?\]\s*/, '').trim();
+  const t = stripCtx(raw).trim();
   if (t.length > 300 || /\?/.test(t)) return null;
   const m = /\bjourn[ée]e\b[^0-9?]{0,40}?\b(10|[1-9])(?:[.,]5)?\s*(?:\/|sur)\s*10\b/i.exec(t) ?? /\b(10|[1-9])\s*(?:\/|sur)\s*10\b[^?]{0,25}\bjourn[ée]e\b/i.exec(t) ?? /\bje (?:mets|donne)\s+(10|[1-9])\b[^?]{0,20}\bjourn[ée]e/i.exec(t);
   if (!m) return null;

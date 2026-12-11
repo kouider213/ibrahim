@@ -1,3 +1,4 @@
+import { stripCtx } from './strip-ctx.js';
 // PRIX D'UNE VOITURE en phrase normale (05/11/2026, banc « comme Kouider ») : « la Clio 4 diesel on la loue combien par
 // jour ? » → le cerveau gratuit ne cherchait pas et répondait « je n'ai pas accès aux données en temps réel ».
 // Le prix est dans la flotte (cars.resale_price = prix client/jour, cars.base_price = prix Houari/jour) : lu par le CODE.
@@ -25,7 +26,7 @@ function carsIn(msg: string, cars: CarRow[]): CarRow[] {
 }
 
 export async function carPriceAnswer(raw: string): Promise<string | null> {
-  const msg = raw.replace(/^\s*\[[\s\S]*?\]\s*/, '').trim();
+  const msg = stripCtx(raw).trim();
   if (msg.length > 160 || !PRICE_Q.test(msg) || NOT_PRICE.test(msg)) return null;
   const { data } = await supabase.from('cars').select('name, base_price, resale_price, available, currency');
   const cars = (data ?? []) as CarRow[];
@@ -44,7 +45,7 @@ export async function carPriceAnswer(raw: string): Promise<string | null> {
 // « Quelle voiture rapporte le plus ? » (05/11 banc : « je n'ai aucune donnée » alors que chaque résa a son bénéfice)
 const BEST_Q = /(quelle|quel)\s+(voiture|caisse|auto|v[ée]hicule|mod[eè]le)\b[^?]{0,40}(rapport|rentab|gagn|marche le mieux|plus lou[ée]|plus de (b[ée]n[ée]f|clients|r[ée]serv))|voitures? la plus rentable|classement des voitures|top (des )?voitures/i;
 export async function bestCarAnswer(raw: string): Promise<string | null> {
-  const msg = raw.replace(/^\s*\[[\s\S]*?\]\s*/, '').trim();
+  const msg = stripCtx(raw).trim();
   if (msg.length > 200 || !BEST_Q.test(msg)) return null;
   const [{ data: cars }, { data: bks }] = await Promise.all([
     supabase.from('cars').select('id, name'),

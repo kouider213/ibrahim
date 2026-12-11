@@ -1,3 +1,4 @@
+import { stripCtx } from './strip-ctx.js';
 /**
  * CŒUR HUMAIN (30/11/2026) — Kouider : « comme dans la vidéo : il parle à son IA devant quelqu'un, elle sait qu'il a RDV
  * avec lui, lui dit "passe-lui le bonjour", connaît déjà tout de cette personne ; et qu'elle ait des ressentis comme un humain.
@@ -15,7 +16,7 @@ const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,
 const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'Europe/Brussels', weekday: 'long', day: 'numeric', month: 'long' });
 /** Ce que Kouider a vraiment dit (sans les [contextes] ajoutés par Telegram / l'appel). */
-export const ownWords = (raw: string) => { let s = raw; for (let i = 0; i < 4; i++) { const m = s.match(/^\s*\[[\s\S]*?\]\s*/); if (!m) break; s = s.slice(m[0].length); } return s.trim(); };
+export const ownWords = (raw: string) => stripCtx(raw);
 
 // ── 1. LEXIQUE : les endroits / organismes de sa vie (Belgique + Algérie) ────
 interface Place { re: RegExp; name: string; what: string; bring?: string; who?: string; min: number }

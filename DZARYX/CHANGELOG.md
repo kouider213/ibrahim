@@ -1,3 +1,11 @@
+## 2026-12-11 (4) — revue des conversations 08-11/12
+- strip-ctx.ts stripCtx() : retire TOUS les blocs [..] de tête (imbriqués compris) ; remplace le « 1 seul bloc / 3 blocs » de 17 fichiers (fr-commands, coach-week, santé, Mon esprit, Liberté, sport, appels…). Bug réel 11/12 05:56 : « Je suis à la salle » → refus « 🔒 je le garde entre nous » (blocs séance + WhatsApp lus comme ses mots).
+- voice-call : quand il appelle lui-même, les messages de réveil en attente (« Debout champion… ») ne sont plus relus (11/12 05:16).
+- response-guard PHANTOM_REFUSAL : plus de « (ou renvoie la photo) » sur une phrase Siri mal comprise.
+- forme-food isMealReport : « Je manger1 sandwich » (sans espace) reconnu.
+- scheduler : tâche qui repasse dans ≤ 20 min → toute 1re erreur attend l'essai suivant (fausse alerte « prospect-replies a planté » 11/12 15:20).
+- Vérifié sans changement : « Oui » 08/12 20:08 = prise du soir correcte ; immobilier du site réellement vide (0 bien, 0 pack).
+
 ## 2026-12-11 (3) — sèche : tour de taille, Wegovy/faim, petit-déj 1 geste
 - forme : rappel tour de taille le dimanche 8h30 (si aucune mesure depuis 6 j) ; « taille 91 » noté par le CODE (orchestrateur, parseWaist) + évolution en cm (waistTrendLine).
 - forme : rappel injection Wegovy du vendredi = boutons (Faite / autre endroit / pas cette semaine) + relance le samedi matin si pas notée ; injectionHunger() = kcal et écarts selon le jour après l'injection (8 semaines de vrais repas) → ligne du réveil les jours de faim + action outil wegovy_faim.

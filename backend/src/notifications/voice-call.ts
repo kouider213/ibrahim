@@ -125,6 +125,9 @@ export function waitingGreeting(actor: CallActor, waiting: string[]): string {
  * @param waiting  infos qui attendaient Kouider (boîte des appels) : dites en premier quand c'est LUI qui appelle
  */
 export async function answerCall(actor: CallActor, callId?: string, noAudio = false, waiting: string[] = []): Promise<{ text: string; audio: string | null; incoming: boolean }> {
+  // 11/12 05:16 : il appelle lui-même → « Avant tout : Debout champion, il est 05 h 08 ! Dis-moi que tu es réveillé » :
+  // s'il appelle, il est réveillé. Les messages de réveil en attente ne sont plus relus.
+  waiting = waiting.filter(w => !/debout champion|l[èe]ve-toi|dis-moi que tu es (?:bien )?r[ée]veill[ée]|tu ne m'as toujours pas r[ée]pondu/i.test(w));
   const pending = await getPendingCall(actor);
   const incoming = !!pending && (!callId || pending.id === callId);
   const text = incoming ? pending!.greeting : waitingGreeting(actor, waiting);

@@ -1,3 +1,4 @@
+import { stripCtx } from './strip-ctx.js';
 // 💬 RÉPONSES « COMME CHATGPT » (Kouider 03/11, capture ChatGPT « rendre les veines du bras plus visibles ») :
 // pour une question de conseil / « comment faire », Dzaryx doit répondre en profondeur, PERSONNALISÉ avec ses vraies
 // données (poids, objectif de sèche, séances… de FORME) et illustré (photos d'exercices de la bibliothèque FORME,
@@ -35,7 +36,7 @@ async function exerciseImages(q: string): Promise<Array<{ fr: string; url: strin
 
 /** Consigne ajoutée au contexte du cerveau (canal texte uniquement), '' si ce n'est pas une question de conseil. */
 export async function richAnswerHint(userMessage: string): Promise<string> {
-  const q = userMessage.replace(/^\s*\[[\s\S]*?\]\s*/, '').trim();
+  const q = stripCtx(userMessage).trim();
   // 13/11 : « je fais quoi pour rendre les veines de mon bras plus visibles », « pas de changement au dos, toujours rempli de graisse,
   // je veux me métamorphoser » → aucun conseil personnalisé (HOWTO ne connaissait pas ces tournures, 400 car. max)
   if (q.length < 12 || q.length > 900 || !(HOWTO.test(q) || HOWTO2.test(q) || (BODY.test(q) && BODY_TALK.test(q))) || WORK.test(q)) return '';
