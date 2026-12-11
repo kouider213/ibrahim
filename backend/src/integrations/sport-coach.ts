@@ -801,6 +801,18 @@ export async function sportDepartureNotice(o: { start: number; leaveBy: number; 
 
 /** 23/11 Kouider : « tous les lundis quand j'arrive à la salle (ma position Telegram), rappelle-moi de faire la balance » →
  *  lundi, GPS frais à la salle, pas encore de composition notée ce jour → UN message Telegram (pas d'appel : lundi sans appel). */
+/** 11/12 Kouider (« le rappel de pesée doit être à la salle à chaque fois que je vais m'entraîner ») : à CHAQUE arrivée à la salle,
+ *  s'il n'a pas de pesée du jour → monter sur la balance de la salle AVANT l'effort. Une fois par jour (même drapeau que le rappel du lundi). */
+export async function gymScaleLine(date = localNow().date): Promise<string> {
+  const flag = `kouider:forme:scale_reminded:${date}`;
+  if (await kvGet(flag).catch(() => null)) return '';
+  const days = JSON.parse((await kvGet('kouider:forme:days').catch(() => null)) ?? '{}') as Record<string, { weight?: number; compo?: unknown }>;
+  await kvSet(flag, '1').catch(() => {});
+  if (days[date]?.weight) return '';
+  return `⚖️ AVANT DE COMMENCER : monte sur la balance de la salle (avant l'effort, sans manger si possible).
+Envoie-moi la capture (ou juste « 75,2 kg ») : je la note dans FORME → Sèche. C'est ce qui me donne ta vraie courbe.`;
+}
+
 async function mondayScaleReminder(): Promise<void> {
   const { date } = localNow();
   if (new Date(`${date}T12:00:00Z`).getUTCDay() !== 1) return;
@@ -839,7 +851,8 @@ export async function jobSportWatch(): Promise<void> {
     st.arrived[date] = now;
     await saveState(st);
     const live = await import('./gym-live.js').then(m => m.startLive(date, now)).catch(() => '');
-    const text = `💪 Bien arrivé à la salle ! C'est parti pour ${s.label}.\n\n${sessionText(p.type, p.minutes, await readSportLog(), false, date)}${live ? `\n\n${live}` : ''}`;
+    const scale = await gymScaleLine(date).catch(() => '');
+    const text = `💪 Bien arrivé à la salle ! C'est parti pour ${s.label}.${scale ? `\n\n${scale}` : ''}\n\n${sessionText(p.type, p.minutes, await readSportLog(), false, date)}${live ? `\n\n${live}` : ''}`;
     await queueTelegramMessage(text);
     await sendSportPlaylist(date).catch(() => null);
     emitProactive(`💪 ${s.label} — ta séance est prête`, 'reminder', text, 'kouider', 'sport');
@@ -901,8 +914,9 @@ export async function confirmGymArrival(at = Date.now()): Promise<{ text: string
   await saveState(st);
   const s = p ? SESSIONS[p.type] : null;
   const live = p ? await import('./gym-live.js').then(m => m.startLive(date, at)).catch(() => '') : '';
+  const scale = await gymScaleLine(date).catch(() => '');
   const text = p && s
-    ? `💪 ${s.label} — validée à ${hm(at)}.\n\n${sessionText(p.type, p.minutes, await readSportLog(), false, date)}${live ? `\n\n${live}` : ''}`
+    ? `💪 ${s.label} — validée à ${hm(at)}.${scale ? `\n\n${scale}` : ''}\n\n${sessionText(p.type, p.minutes, await readSportLog(), false, date)}${live ? `\n\n${live}` : ''}`
     : `💪 Séance hors programme notée à ${hm(at)}. Dis-moi ce que tu fais (ex. « 4×10 squat à 40 kg ») et je le note.`;
   return { text, shifted };
 }

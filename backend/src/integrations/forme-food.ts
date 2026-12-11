@@ -740,6 +740,19 @@ export async function jobFoodCoach(): Promise<string> {
     return x.meals.some(m => m.slot === 'midi') ? null : `📸 Tu as mangé à midi ? Envoie-moi la photo de ton plat (FORME → Repas, ou ici sur Telegram) pour que je garde ton compte juste. Il te reste ${x.left} kcal aujourd'hui.`;
   })) sent.push('rappel midi');
   if (!working && at('16:00') && !at('17:30') && await once('snack-pm', date, snack('Goûter'))) sent.push('goûter');
+  // 11/12 Kouider (analyse : ~77 g de protéines/jour en décembre pour 150 visés) : alerte à 18h s'il est sous 100 g.
+  // Au travail il n'a aucune pause → l'alerte attend qu'il en sorte (jusqu'à 21h30).
+  if (!working && at('18:00') && !at('21:30') && await once('protein-18h', date, async () => {
+    const x = await b();
+    if (x.eaten.p >= 100) return null;
+    const whey = (await myProducts('kouider')).find(pr => pr.slot === 'whey' && pr.kind === 'food' && pr.p > 0);
+    const miss = Math.max(0, x.proteinGoal - x.eaten.p);
+    const scoops = whey ? Math.min(2, Math.max(1, Math.round(Math.min(miss, 60) / whey.p))) : 0;
+    return `🥩 Protéines : ${x.eaten.p} g seulement aujourd'hui (objectif ${x.proteinGoal} g, il manque ${miss} g).\n`
+      + `Ce soir, mets une vraie portion de viande, poulet ou poisson (150-200 g = 35-45 g)`
+      + (whey ? ` + ${scoops} dose${scoops > 1 ? 's' : ''} de ${whey.brand} (+${Math.round(scoops * whey.p)} g).` : ` + un skyr 250 g (+27 g).`)
+      + `\nC'est ce qui garde ton muscle et coupe l'envie de sucre le soir.`;
+  })) sent.push('protéines 18h');
   if (at('18:30') && !at('20:00') && await once('dinner', date, async () => {
     const x = await b();
     // 03/12 19h30 (Kouider : « il me dit de refaire un repas blanc de poulet alors que j'ai déjà mangé, il devrait plutôt me dire
