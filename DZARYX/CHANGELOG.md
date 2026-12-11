@@ -1,3 +1,8 @@
+## 2026-12-11 — pesée à la salle + alerte protéines 18h
+- sport-coach gymScaleLine() : à CHAQUE arrivée à la salle (GPS, « oui je suis à la salle », outil live start) → « monte sur la balance de la salle avant l'effort, envoie la capture » si aucune pesée du jour. 1 fois/jour (drapeau partagé avec le rappel du lundi).
+- forme-food jobFoodCoach : alerte « protéines » à 18h (ou à la sortie du travail, jusqu'à 21h30) si < 100 g mangés → portion viande/poisson + doses de sa whey.
+- Pourquoi : analyse du 11/12 — 9 pesées en 7 semaines, ~77 g de protéines/jour en décembre pour 150 visés.
+
 ## 2026-12-10 — garde-fou « demi + NOM » (auto-critique 1lk32)
 - demi-guard.ts : « demi » suivi d'un nom (demi tartine, demi-portion, demi blanc de poulet, demi-heure, demi-écrémé) = adjectif, pas un comprimé. Vérifié sur toutes ses vraies phrases Liberté 30/10→10/12.
 - forme-food isMealReport : « 1 demi fromage » n'empêche plus le code de noter le repas.

@@ -356,7 +356,8 @@ export async function liveTool(input: Record<string, unknown>): Promise<string> 
   let l = await getLive();
   if (op === 'start' || (!l && op === 'set')) {
     const txt = await startLive(undefined, undefined, true);
-    if (op === 'start') return `${txt}\n\n[Il est à la salle : réponds court et motivant. Ne lui demande JAMAIS ses poids ni ses reps : c'est lui qui les donne s'il veut ; tu suis la séance au chrono et avec sa montre.]`;
+    const scale = op === 'start' ? await import('./sport-coach.js').then(m => m.gymScaleLine()).catch(() => '') : '';
+    if (op === 'start') return `${scale ? `${scale}\n\n` : ''}${txt}\n\n[Il est à la salle : réponds court et motivant. Ne lui demande JAMAIS ses poids ni ses reps : c'est lui qui les donne s'il veut ; tu suis la séance au chrono et avec sa montre.]`;
     l = await getLive();
   }
   if (!l) return 'Pas de séance en cours.';
