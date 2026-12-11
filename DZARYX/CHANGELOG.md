@@ -1,3 +1,7 @@
+## 2026-12-11 (5) — position : appels « pars au travail » alors qu'il y était
+- departures : trajet ≤ 6 min sans GPS frais (< 20 min) → message Telegram au lieu d'un appel. Cause vérifiée sur gps:track : aucune position entre 09:59 (maison) et 11:55 (travail) le 11/12, ni entre 02:33 et 06:25 le 10/12 ; la position arrive au moment où l'appel ouvre Telegram.
+- call /answer : décrocher ou appeler = noteKouiderActivity (11/12 : appel à 05:16 sans phrase → relance « lève-toi » à 05:30).
+
 ## 2026-12-11 (4) — revue des conversations 08-11/12
 - strip-ctx.ts stripCtx() : retire TOUS les blocs [..] de tête (imbriqués compris) ; remplace le « 1 seul bloc / 3 blocs » de 17 fichiers (fr-commands, coach-week, santé, Mon esprit, Liberté, sport, appels…). Bug réel 11/12 05:56 : « Je suis à la salle » → refus « 🔒 je le garde entre nous » (blocs séance + WhatsApp lus comme ses mots).
 - voice-call : quand il appelle lui-même, les messages de réveil en attente (« Debout champion… ») ne sont plus relus (11/12 05:16).

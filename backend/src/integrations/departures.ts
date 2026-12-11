@@ -147,6 +147,13 @@ export async function jobDepartureWatch(): Promise<void> {
       const moved = fresh && st.originAtWarn ? km(fresh, st.originAtWarn) > 0.5 : false;
       const answered = !fresh && (await lastKouiderActivity()) > st.warnedAt;
       if (moved || answered) st = { ...st, done: true };
+      // 11/12 11h55 et 10/12 06h25 : appel « pars au travail, 3 min » alors qu'il y était déjà. L'iPhone n'avait envoyé AUCUNE
+      // position depuis 2 h (Telegram n'envoie la position en direct que par moments) → calcul depuis la maison.
+      // Trajet court sans GPS frais : un message suffit, pas d'appel.
+      else if (!fresh && t.min <= 6) {
+        await queueTelegramMessage(`⏰ C'est l'heure de partir pour ${name} (${hm(start)}, ${t.min} min de route). Déjà sur place ? Rien à faire.`);
+        st = { ...st, called: true };
+      }
       else if (!(await getPendingCall('kouider'))) {
         const late = Math.max(0, Math.round((now + t.min * 60_000 - start) / 60_000));
         await callOwner(`Kouider, il faut partir maintenant pour ${name} à ${hm(start).replace('h', ' h ')} : il y a ${t.min} minutes de route avec la circulation${late > 0 ? `, tu as déjà environ ${late} minutes de retard` : ', sinon tu vas arriver en retard'}. Allez, on y va !`);
