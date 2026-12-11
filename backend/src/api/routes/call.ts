@@ -147,6 +147,9 @@ router.post('/answer', requireMobileAuth, async (req, res) => {
   try {
     const { callId, noAudio } = req.body as { callId?: string; noAudio?: boolean };
     const who = callActor(req);
+    // 11/12 : il a appelé à 05h16 sans dire de phrase → pas compté « réveillé » → relance « lève-toi » à 05h30.
+    // Décrocher ou appeler = il est réveillé.
+    if (who === 'kouider') void import('../../integrations/morning-routine.js').then(m => m.noteKouiderActivity()).catch(() => null);
     // C'est Kouider qui appelle (rien ne sonnait) → il entend d'abord ce qui l'attendait
     const pending = await getPendingCall(who);
     const ringing = !!pending && (!callId || pending.id === callId);
