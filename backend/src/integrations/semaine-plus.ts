@@ -36,12 +36,13 @@ interface Facts {
   big3: { done: number; total: number };
   books: { n: number; profit: number };
   money: number | null;
+  seche: { protDays: number; weighIns: number; ecarts: number; logged: number } | null;
 }
 
 const PLAN_KEY = (monday: string) => `week:plan:${monday}`;
 
 // ── Mesure d'une semaine (du lundi « from » au dimanche « to ») ──────────────────────────────────────────────────────────
-async function measure(from: string, to: string): Promise<Facts> {
+export async function measure(from: string, to: string): Promise<Facts> {
   const days = Array.from({ length: 7 }, (_, i) => addDays(from, i)).filter(d => d <= to);
   const lib = await (async () => {
     const L = await import('./liberte.js');
@@ -75,8 +76,22 @@ async function measure(from: string, to: string): Promise<Facts> {
     .gte('created_at', `${from}T00:00:00`).lte('created_at', `${to}T23:59:59`);
   const books = ((bk ?? []) as Array<Record<string, unknown>>).filter(b => !/REJECT|CANCEL/i.test(String(b['status'] ?? '')));
   const money = await import('./mon-argent.js').then(m => m.periodMoney(addDays(from, -1), to)).then(m => m.net).catch(() => null);
+  // 11/12 Kouider (« je diminue pas assez vite et je remange ») : les 3 leviers de SA sèche mesurés chaque semaine
+  const seche = await (async () => {
+    const fd = await kvJson<Record<string, { weight?: number }>>('kouider:forme:days', {});
+    let protDays = 0, ecarts = 0, logged = 0;
+    for (const d of days) {
+      const meals = await kvJson<Array<{ title?: string; p?: number; items?: Array<{ name?: string }> }>>(`kouider:forme:food:${d}`, []);
+      if (!meals.length) continue;
+      logged++;
+      if (meals.reduce((a, m) => a + (Number(m.p) || 0), 0) >= 120) protDays++;
+      const txt = meals.map(m => `${m.title ?? ''} ${(m.items ?? []).map(i => i.name ?? '').join(' ')}`).join(' ').toLowerCase();
+      if (/chocolat|bonbon|milka|biscuit|p[âa]te [àa] tartiner|nutella|confiture|tiramisu|mille-feuille|g[âa]teau|burger|kebab|d[üu]r[üu]m|tacos|pizza|frites|naan|croque/.test(txt)) ecarts++;
+    }
+    return logged ? { protDays, weighIns: days.filter(d => fd[d]?.weight).length, ecarts, logged } : null;
+  })().catch(() => null);
   return {
-    from, to, lib,
+    from, to, lib, seche,
     sport: { done: sp.done.length, missed: sp.missed.length },
     sleep: (() => { const a = avg(hw.map(h => h.sleep_h ?? 0).filter(x => x > 2)); return a == null ? null : r1(a); })(),
     steps: (() => { const a = avg(hw.map(h => h.steps ?? 0).filter(x => x > 300)); return a == null ? null : Math.round(a); })(),
@@ -102,6 +117,9 @@ function valueOf(f: Facts, key: string): number | null {
     case 'sleep': return f.sleep;
     case 'steps': return f.steps;
     case 'famille': return f.esprit.days ? f.esprit.famille : null;
+    case 'prot': return f.seche ? f.seche.protDays : null;
+    case 'pesee': return f.seche ? f.seche.weighIns : null;
+    case 'ecarts': return f.seche ? f.seche.ecarts : null;
     case 'big3': return f.big3.total ? Math.round(f.big3.done / f.big3.total * 100) : null;
     default: return null;
   }
@@ -122,6 +140,11 @@ async function nextTargets(f: Facts): Promise<Target[]> {
   t.push({ key: 'sport', label: '💪 Séances de sport', target: sportT, unit: 'séances', dir: 'min', last: f.sport.done });
   if (f.sleep != null) t.push({ key: 'sleep', label: '😴 Sommeil moyen', target: Math.min(7.5, Math.round((f.sleep + 0.25) * 4) / 4), unit: 'h', dir: 'min', last: f.sleep });
   if (f.steps != null) t.push({ key: 'steps', label: f.steps >= 10_000 ? '🚶 Pas par jour (garde ton niveau)' : '🚶 Pas par jour', target: Math.min(10_000, Math.max(f.steps, Math.round(f.steps * 1.1 / 500) * 500)), unit: 'pas', dir: 'min', last: f.steps });
+  if (f.seche) {
+    t.push({ key: 'prot', label: '🥩 Jours à 120 g de protéines ou plus', target: Math.min(7, Math.max(3, f.seche.protDays + 2)), unit: 'j', dir: 'min', last: f.seche.protDays });
+    t.push({ key: 'pesee', label: '⚖️ Pesées (balance de la salle)', target: 4, unit: 'pesées', dir: 'min', last: f.seche.weighIns });
+    t.push({ key: 'ecarts', label: '🍫 Jours avec sucre ou fast-food', target: Math.max(2, f.seche.ecarts - 2), unit: 'j', dir: 'max', last: f.seche.ecarts });
+  }
   t.push({ key: 'famille', label: '👨‍👩‍👦 Jours avec un vrai moment famille', target: Math.min(7, Math.max(4, f.esprit.famille + 1)), unit: 'j', dir: 'min', last: f.esprit.days ? f.esprit.famille : null });
   const b3 = valueOf(f, 'big3');
   t.push({ key: 'big3', label: '💼 Actions business du jour faites', target: Math.min(100, Math.max(60, (b3 ?? 50) + 10)), unit: '%', dir: 'min', last: b3 });
@@ -226,8 +249,8 @@ export async function midWeek(send = true): Promise<string> {
   const lines = plan.targets.map(t => {
     const v = valueOf(f, t.key);
     // objectifs « en jours / séances » : on compare au rythme attendu ; moyennes et % : on compare direct
-    const cumul = t.unit === 'j' || t.unit === 'séances';
-    const onTrack = v != null && (cumul ? v + left >= t.target : met(t, v));
+    const cumul = t.unit === 'j' || t.unit === 'séances' || t.unit === 'pesées';
+    const onTrack = v != null && (t.dir === 'max' ? v <= t.target : cumul ? v + left >= t.target : met(t, v));
     return `${onTrack ? '🟢' : '🟠'} ${t.label} : ${show(t, v)}${cumul ? ` sur ${daysGone} jour(s)` : ''} — objectif ${show(t, t.target)}`;
   });
   const text = [`📍 MI-SEMAINE — où tu en es`, ...lines, '', plan.actions ? `Rappel de LA chose de la semaine : ${(plan.actions.match(/🎯[^\n]*/)?.[0] ?? '').replace(/^🎯\s*LA chose de la semaine\s*:\s*/i, '') || 'voir ton programme de dimanche'}` : '', `Il reste ${left} jour(s) : 🟠 = c'est là qu'on rattrape.`].filter(Boolean).join('\n');
