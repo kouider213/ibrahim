@@ -1,3 +1,8 @@
+## 2026-12-11 (2) — sèche : semaine mesurée, anti-rebond, leviers
+- semaine-plus : 3 objectifs sèche mesurés chaque semaine (jours ≥ 120 g protéines, pesées ≥ 4, jours sucre/fast-food ≤ X) ; mi-semaine gère les objectifs « au plus ».
+- forme-food : alerte anti-rebond 20h30-22h si < 1 400 kcal mangés (collation protéinée avant de dormir).
+- formeSnapshot vérité 6 : leviers de sa sèche (protéines, sucre après séance, fruits secs 30 g, fast-food 1/sem, jamais trop bas, 0,4-0,6 kg/sem).
+
 ## 2026-12-11 — pesée à la salle + alerte protéines 18h
 - sport-coach gymScaleLine() : à CHAQUE arrivée à la salle (GPS, « oui je suis à la salle », outil live start) → « monte sur la balance de la salle avant l'effort, envoie la capture » si aucune pesée du jour. 1 fois/jour (drapeau partagé avec le rappel du lundi).
 - forme-food jobFoodCoach : alerte « protéines » à 18h (ou à la sortie du travail, jusqu'à 21h30) si < 100 g mangés → portion viande/poisson + doses de sa whey.

@@ -765,6 +765,14 @@ export async function jobFoodCoach(): Promise<string> {
       : `Dis-lui « pour ce soir il te reste ${x.left} kcal et ${x.proteinLeft} g de protéines » et propose 2 dîners halal précis chiffrés qui tiennent dedans (portion en grammes) ET qui apportent ces ${x.proteinLeft} g de protéines${x.proteinLeft > 45 ? ' (si un dîner n\'y arrive pas, ajoute « + 1 dose de whey »)' : ''}. 4 lignes max.`;
     return `🍲 Ce soir\n${await coachSay(budgetFacts(x), ask, 350)}`;
   })) sent.push('dîner');
+  // 11/12 (analyse : jours à 680-780 kcal suivis de jours où il remange) : journée trop basse → collation protéinée AVANT de dormir.
+  if (at('20:30') && !at('22:00') && await once('low-day', date, async () => {
+    const x = await b();
+    if (!x.meals.length || x.eaten.kcal >= 1400) return null;
+    const whey = (await myProducts('kouider')).find(pr => pr.slot === 'whey' && pr.kind === 'food' && pr.p > 0);
+    return `🛡️ Anti-rebond : seulement ${x.eaten.kcal} kcal aujourd'hui. Trop bas = grosse faim et sucre demain.\n`
+      + `Avant de dormir : ${whey ? `1 dose de ${whey.brand} dans du lait` : 'un skyr 250 g'} + 1 fruit ou 2 œufs (≈ 300 kcal). Tu restes largement en déficit.`;
+  })) sent.push('anti-rebond');
   // 21h : pas en déficit → exercices maison pour l'atteindre (avant le message du coucher)
   if (at('21:00') && !at('22:00') && await once('deficit-21h', date, () => deficitCheckText('kouider', true))) sent.push('déficit 21h');
   if (at('21:00') && !at('22:30') && await once('evening', date, eveningSleepMessage)) sent.push('soir');
