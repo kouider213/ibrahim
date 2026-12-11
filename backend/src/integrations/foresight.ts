@@ -1,3 +1,4 @@
+import { stripCtx } from './strip-ctx.js';
 /**
  * IL VOIT L'AVENIR (Jarvis 4, 28/10/2026)
  *  - SIMULATION DE DEMAIN (21h) : agenda + routine + séance + locations + vols + prières + trajets + énergie → les
@@ -232,7 +233,7 @@ export function parseLifeGoalCommand(raw: string): LifeGoalCommand | null {
   // Siri / appel : la consigne [SIRI …] / [APPEL …] devant contient des chiffres et « combien » → on ne lit que ce qu'il a dit
   // (28/10 9h52 : « CONFIRMÉ AU TÉLÉPHONE : mets à jour le poids à 80 kg » n'avait rien fait)
   let msg = raw;
-  for (let i = 0; i < 3; i++) { const m = msg.match(/^\s*\[[\s\S]*?\]\s*/); if (!m) break; msg = msg.slice(m[0].length); }
+  msg = stripCtx(msg);
   msg = msg.replace(/^CONFIRM[ÉE] AU T[ÉE]L[ÉE]PHONE\s*:\s*/i, '');
   const num = (re: RegExp): number | null => {
     const m = msg.match(re); if (!m) return null;

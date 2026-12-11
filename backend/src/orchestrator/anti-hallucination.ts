@@ -1,3 +1,4 @@
+import { stripCtx } from '../integrations/strip-ctx.js';
 import type { ToolExecution } from '../integrations/claude-api.js';
 import { phantomGuard, PHANTOM_REFUSAL } from '../conversation/response-guard.js';
 
@@ -97,7 +98,7 @@ export const FAST_PATH_REFUSAL = '⚠️ Je n\'ai pas accès aux données en tem
 export function fastPathGuard(text: string, userMessage: string, requestId: string): string {
   // 03/11 : « explique-moi l'inflation » → l'exemple « 100 € » était pris pour un chiffre FIK inventé → réponse remplacée.
   // Ce garde-fou ne vaut que pour les questions sur SES données (FIK, son argent) ; culture générale / prix publics = libre.
-  if (!BUSINESS_Q.test(userMessage.replace(/^\s*\[[\s\S]*?\]\s*/, ''))) return text;
+  if (!BUSINESS_Q.test(stripCtx(userMessage))) return text;
   // Il donne lui-même ses montants (« hier j'ai fait 180 € ») → les reprendre/calculer n'est pas une donnée inventée
   const userGaveMoney = MONEY_RE.test(userMessage);
   const hasForbiddenClaim = FAST_PATH_FORBIDDEN_PATTERNS.some(p => !(userGaveMoney && USER_MONEY_OK.has(p)) && p.test(text));

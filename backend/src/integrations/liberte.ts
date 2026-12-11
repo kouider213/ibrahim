@@ -1,3 +1,4 @@
+import { stripCtx } from './strip-ctx.js';
 import { kvGet, kvSet } from './app-store.js';
 import { hasPillDemi } from './demi-guard.js';
 import { localNow, localTs } from './morning-routine.js';
@@ -1992,7 +1993,7 @@ export function looksLikeMedText(text: string): boolean {
 /** « j'ai pris 2 demis », « je pris 6 demi aujourd'hui », « pris un comprimé et demi » → quantité en demis + total du jour ou nouvelle prise. */
 export function parseMedTake(text: string): { n: number; total: boolean; rest?: boolean; extra?: boolean } | null {
   // 05/11 19h53 : « Je pris 8 demis » précédé de « [Contexte : ne pas déranger…] » → trop long → rien noté, réponse vide
-  let raw = text; for (let i = 0; i < 3; i++) { const m = raw.match(/^\s*\[[\s\S]*?\]\s*/); if (!m) break; raw = raw.slice(m[0].length); }
+  let raw = text; raw = stripCtx(raw);
   raw = raw.replace(/^CONFIRM[ÉE] AU T[ÉE]L[ÉE]PHONE\s*:\s*/i, '');
   // 06/11 banc fautes : « jé pris 2 demie » → pas lu (jé ≠ je, demie ≠ demi) → cerveau
   const t = raw.toLowerCase().replace(/[’`]/g, "'").trim().replace(/\bj[ée]\s/g, 'je ').replace(/\bjai\b/g, "j'ai").replace(/\bdemies\b/g, 'demis').replace(/\bdemie\b/g, 'demi');
@@ -2081,7 +2082,7 @@ export async function liberteStruggleHint(msg: string): Promise<string> {
 
 /** 28/11 « Augmente le programme à 4 demi autorisé » → n (demis/jour) ; null si ce n'est pas une demande d'augmenter l'autorisé. */
 export function parseAllowRaise(text: string): number | null {
-  let raw = text; for (let i = 0; i < 3; i++) { const m = raw.match(/^\s*\[[\s\S]*?\]\s*/); if (!m) break; raw = raw.slice(m[0].length); }
+  let raw = text; raw = stripCtx(raw);
   const t = raw.toLowerCase().replace(/[’`]/g, "'").replace(/\bdemies?\b/g, 'demi').trim();
   if (t.length > 200 || /\?/.test(t)) return null;
   if (!/\b(augment\w*|remont\w*|monte|mets?|passe|change)\b/.test(t)) return null;

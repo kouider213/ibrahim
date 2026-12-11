@@ -53,7 +53,7 @@ const DEFAULT_CFG: FoodCfg = { on: true, deficit: 500, telegram: true };
 export function isMealReport(raw: string): string | null {
   const t = raw.replace(/\[[^\]]*\]/g, ' ').replace(/\s+/g, ' ').trim();
   if (!t || t.length > 300 || t.includes('?')) return null;
-  const m = /^(?:(?:ce (?:matin|midi|soir)|à midi|hier(?: soir)?|tout à l'heure)[ ,]+)?(?:je|j['’ ]?ai|j)\s*(?:viens? d['’ ]?|vien de\s+)?mang(?:e|er|é|ée|ées|és|ait)(?=[\s,.!]|$)\s*(.*)$/i.exec(t);
+  const m = /^(?:(?:ce (?:matin|midi|soir)|à midi|hier(?: soir)?|tout à l'heure)[ ,]+)?(?:je|j['’ ]?ai|j)\s*(?:viens? d['’ ]?|vien de\s+)?mang(?:e|er|é|ée|ées|és|ait)(?=[\s,.!\d]|$)\s*(.*)$/i.exec(t);
   if (!m) return null;
   const rest = m[1]!.trim();
   if (rest.length < 3 || /^(?:pas|rien|que dalle|ça)\b/i.test(rest)) return null;

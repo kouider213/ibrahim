@@ -1,3 +1,4 @@
+import { stripCtx } from './strip-ctx.js';
 // PHRASES DU QUOTIDIEN exécutées par le CODE (05/11/2026, banc « comme Kouider ») — le cerveau gratuit prenait le mauvais
 // outil ou disait « c'est noté » sans rien faire :
 //  « rappelle-moi le 1er décembre de payer l'assurance » → create_intention (ne sonne jamais) + « Rappel noté ! »
@@ -502,7 +503,7 @@ async function pubTiktok(raw: string): Promise<Direct | null> {
   const since = new Date(Date.now() - 3 * 3600_000).toISOString();
   const { data } = await supabase.from('conversations').select('role, content, created_at').eq('session_id', SID).eq('role', 'user')
     .gte('created_at', since).order('created_at', { ascending: false }).limit(8);
-  const recent = ((data ?? []) as Array<{ content: string }>).map(r => String(r.content ?? '').replace(/^\s*\[[\s\S]*?\]\s*/, '').trim());
+  const recent = ((data ?? []) as Array<{ content: string }>).map(r => stripCtx(String(r.content ?? '')).trim());
   const tiktokNow = /\b(tiktok|tik tok|reels?|insta)\b/.test(t);
   const { tiktokPubTool, pubHistory } = await import('../marketing/tiktok-pub.js');
   // un message déjà transformé en pub n'est pas réutilisé tel quel (« crée moi une pub » = une NOUVELLE pub)
@@ -887,7 +888,9 @@ async function dateDiff(raw: string): Promise<Direct | null> {
 
 export async function frCommand(raw: string, sessionId = 'telegram_kouider'): Promise<Direct | null> {
   SID = sessionId;
-  const msg = raw.replace(/^\s*\[[\s\S]*?\]\s*/, '').trim();
+  // 11/12 05:56 « Je suis à la salle » → refus « 🔒 je le garde entre nous » : seul le 1er bloc [..] était retiré, les blocs
+  // « SÉANCE EN COURS … Santé » + « réponse WhatsApp … send » restaient et déclenchaient privacy(). Tous les blocs [..] de tête sont retirés (stripCtx).
+  const msg = stripCtx(raw);
   if (!msg) return null;
   // 13/11 : « mauvaise semaine, adapte la semaine prochaine » → coach de semaine dans l'orchestrateur (action + conseils), pas une commande courte
   if ((await import('./coach-week.js')).isWeekTalk(msg)) return null;

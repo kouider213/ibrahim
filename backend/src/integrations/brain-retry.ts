@@ -1,3 +1,4 @@
+import { stripCtx } from './strip-ctx.js';
 // QUESTION GARDÉE quand tous les cerveaux gratuits sont saturés (05/11/2026, banc « comme Kouider ») : avant, Dzaryx répondait
 // « ⚠️ Service temporairement indisponible. Réessaie dans quelques secondes. » et la question était perdue. Maintenant elle
 // est gardée, rejouée toutes les 5 min (6 essais, 6 h max) et la réponse part sur Telegram dès qu'un cerveau revient.
@@ -82,6 +83,6 @@ export async function jobBrainRetry(): Promise<string> {
   await kvSet(KEY, JSON.stringify((await readQ()).filter(x => !(x.at === item.at && x.sessionId === item.sessionId))));
   const { queueTelegramMessage } = await import('../notifications/tg-outbox.js');
   const hh = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Brussels', hour: '2-digit', minute: '2-digit' }).format(new Date(item.at));
-  await queueTelegramMessage(`↩️ Ta question de ${hh} : « ${item.message.replace(/^\s*\[[\s\S]*?\]\s*/, '').slice(0, 140)} »\n\n${text}`, undefined, 'kouider', undefined, true);
+  await queueTelegramMessage(`↩️ Ta question de ${hh} : « ${stripCtx(item.message).slice(0, 140)} »\n\n${text}`, undefined, 'kouider', undefined, true);
   return 'répondu';
 }

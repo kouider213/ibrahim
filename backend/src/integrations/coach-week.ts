@@ -1,3 +1,4 @@
+import { stripCtx } from './strip-ctx.js';
 /**
  * 13/11 — COACH DE SEMAINE + TRAVAIL (Kouider : « je dois pouvoir lui dire que j'ai raté cette semaine parce que la police a fermé
  * mon lieu de travail, que je refais ma douche, que je cours à droite à gauche, que je profite de la famille → il adapte la semaine
@@ -11,7 +12,7 @@
 import { kvGet, kvSet } from './app-store.js';
 import { localNow } from './morning-routine.js';
 
-const norm = (s: string) => s.replace(/^\s*\[[\s\S]*?\]\s*/, '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’`]/g, "'").replace(/\s+/g, ' ').trim();
+const norm = (s: string) => stripCtx(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’`]/g, "'").replace(/\s+/g, ' ').trim();
 const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const wd = (d: string) => new Date(`${d}T12:00:00Z`).getUTCDay();
 const mondayOf = (d: string) => addDays(d, -((wd(d) + 6) % 7));
@@ -47,7 +48,7 @@ async function noteWorkFeeling(msg: string): Promise<void> {
   const t = norm(msg);
   if (!(WORK_WORDS.test(t) && WORK_FEEL.test(t))) return;
   const all = await workFeelings();
-  all.push(`${localNow().date} : « ${msg.replace(/^\s*\[[\s\S]*?\]\s*/, '').replace(/\s+/g, ' ').slice(0, 260)} »`);
+  all.push(`${localNow().date} : « ${stripCtx(msg).replace(/\s+/g, ' ').slice(0, 260)} »`);
   await kvSet(FEEL_KEY, JSON.stringify(all.slice(-8)), 365 * 86_400);
 }
 
@@ -72,7 +73,7 @@ async function adaptNextWeek(msg: string): Promise<{ text: string; done: number;
   // histoire de la semaine (raisons données par Kouider), gardée 3 semaines pour les bilans et le coach
   const key = `kouider:week:story:${from}`;
   const prev = (await kvGet(key).catch(() => null)) ?? '';
-  await kvSet(key, `${prev ? `${prev}\n` : ''}${today} : ${msg.replace(/^\s*\[[\s\S]*?\]\s*/, '').replace(/\s+/g, ' ').slice(0, 700)}`.slice(-2500), 21 * 86_400);
+  await kvSet(key, `${prev ? `${prev}\n` : ''}${today} : ${stripCtx(msg).replace(/\s+/g, ' ').slice(0, 700)}`.slice(-2500), 21 * 86_400);
   const lines: string[] = [];
   lines.push(`Cette semaine (depuis lundi ${from.slice(8)}/${from.slice(5, 7)}) : ${done} séance${done > 1 ? 's' : ''} faite${done > 1 ? 's' : ''}${att.done.length ? ` (${att.done.map(fmtD).join(', ')})` : ''}${att.skipped.length ? ` · annulées : ${att.skipped.map(([d, r]) => `${fmtD(d)}${r ? ` (${r})` : ''}`).join(', ')}` : ''}${att.missed.length ? ` · ratées : ${att.missed.map(fmtD).join(', ')}` : ''}.`);
   // 14/11 : « annulée mercredi, déplacée au jeudi » + jeudi compté « jour de repos » → le cerveau se contredisait

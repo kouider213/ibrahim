@@ -1,3 +1,4 @@
+import { stripCtx } from '../integrations/strip-ctx.js';
 import { withTurnMedia } from '../integrations/turn-channel.js';
 import { buildContext }                          from './context-builder.js';
 import { preprocessMessage, setPendingAction }    from './engine-v2.js';
@@ -422,7 +423,7 @@ async function processMessageInner(
     if (/\b(marre|moral|peux plus|peut plus|en peux|fatigu|crev|epuis|stress|dur|deprim|triste|craque|ras le bol|ras-le-bol|travail|boulot|taf)\b/.test(feel)
         && !/\b(rappelle|envoie|ajoute|mets|appelle|note|cherche|reserve|annule|programme|dis a|previens)\b/.test(feel)) {
       const { ai } = await import('../integrations/ai-util.js');
-      const support = await ai(`Kouider (ton ami, tu le tutoies, darija oranaise légère possible) t'écrit : « ${userMessage.replace(/^\s*\[[\s\S]*?\]\s*/, '').slice(0, 400)} ».
+      const support = await ai(`Kouider (ton ami, tu le tutoies, darija oranaise légère possible) t'écrit : « ${stripCtx(userMessage).slice(0, 400)} ».
 Sa prise est déjà notée. Réponds en 3 phrases maximum, comme un ami proche : montre que tu comprends ce qu'il ressent (le travail, la fatigue), rappelle-lui avec une phrase concrète qu'il tient le coup et pourquoi il fait tout ça (sa femme, Ibrahim, leur avenir à Oran), puis UNE question douce pour qu'il en parle.
 INTERDIT : lui dire de rentrer chez lui ou de quitter le travail, proposer d'appeler quelqu'un, dramatiser, faire la morale sur le comprimé, donner des chiffres de dose, liste ou titre.`, { max: 400, emergency: 'chat' }).catch(() => '');
       if (support.trim()) {

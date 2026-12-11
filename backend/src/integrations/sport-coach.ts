@@ -1,3 +1,4 @@
+import { stripCtx } from './strip-ctx.js';
 import { kvGet, kvSet } from './app-store.js';
 import { knownExerciseId } from './exercise-lib.js';
 import { listAgendaRange, updateAgendaEvent, deleteAgendaEvent, type AgendaEvent } from './google-calendar.js';
@@ -1777,7 +1778,7 @@ export async function moveSportTime(o: { start: string; date?: string; week?: bo
 /** Phrase directe : « change ma séance de cette semaine par une séance à 8h », « demain ma séance à 8h30 ». */
 export function parseSportMove(raw: string): { start: string; week?: boolean; tomorrow?: boolean; weekday?: number } | null {
   let t = raw;
-  for (let i = 0; i < 3; i++) { const m = t.match(/^\s*\[[\s\S]*?\]\s*/); if (!m) break; t = t.slice(m[0].length); }
+  t = stripCtx(t);
   if (t.length > 120 || t.includes('?')) return null;
   const n = norm(t).replace(/\s+/g, ' ').trim();
   const DAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
@@ -1969,7 +1970,7 @@ export async function exerciseMuscles(): Promise<Record<string, { muscle: string
 // (tools: []) et l'agenda gardait la séance. → l'annulation est faite par le CODE, avant le cerveau, qui reçoit le résultat.
 export function parseSportCancel(raw: string): { date: string; reason: string } | null {
   // 05/11 : avec « [Contexte : ne pas déranger…] » devant (trop long, et la consigne parle de « séance sport ») → on ne lit que ce qu'il a dit
-  for (let i = 0; i < 3; i++) { const m = raw.match(/^\s*\[[\s\S]*?\]\s*/); if (!m) break; raw = raw.slice(m[0].length); }
+  raw = stripCtx(raw);
   if (raw.includes('?') || raw.length > 400) return null;
   const s = norm(raw);
   if (/remet|reprend|unskip|annule l.annulation|finalement je (vais|fais)/.test(s)) return null;
