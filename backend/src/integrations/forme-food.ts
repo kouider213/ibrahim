@@ -66,6 +66,8 @@ export function isMealReport(raw: string): string | null {
   if (/\bmange\b/i.test(t.slice(0, t.length - rest.length)) && /\b(?:avec|ce soir|chez|plus tard|tout à l'heure|bient[ôo]t|au resto|restaurant)\b/i.test(rest)) return null;
   return t;
 }
+/** 11/12 : sucre / fast-food (objectif « jours d'écart » de Ma semaine+, faim selon le jour Wegovy). */
+export const ECART_RE = /chocolat|bonbon|milka|biscuit|p[âa]te [àa] tartiner|nutella|confiture|tiramisu|mille-feuille|g[âa]teau|burger|kebab|d[üu]r[üu]m|tacos|pizza|frites|naan|croque/;
 /** Dernier repas enregistré par le code (orchestrateur) : forme meal_text appelé juste après par le cerveau = doublon, ignoré. */
 export const codeMeal = { at: 0, message: '' };
 
@@ -448,6 +450,11 @@ export async function quickFoodsFor(uid: Uid): Promise<Record<string, { label: s
   const out: Record<string, { label: string; title: string; items: FoodPart[]; supp?: boolean }> = {};
   for (const x of mine) out[`my:${x.slot}`] = { label: x.label, title: x.kind === 'supp' ? x.brand : `${x.brand} (${x.dose} ${x.unit})`, supp: x.kind === 'supp',
     items: [{ name: `${x.brand} (${x.dose} ${x.unit})`, grams: x.dose, kcal: x.kcal, p: x.p, c: x.c, f: x.f }] };
+  // 11/12 : « Petit-déj sèche » = sa whey + 3 œufs en 1 geste (à la place de la tartine au chocolat de presque tous les matins)
+  const whey = mine.find(x => x.slot === 'whey' && x.kind === 'food' && x.p > 0);
+  if (uid === 'kouider') out['pdj'] = { label: 'Petit-déj sèche', title: 'Petit-déj sèche', items: [
+    whey ? { name: `${whey.brand} (${whey.dose} ${whey.unit})`, grams: whey.dose, kcal: whey.kcal, p: whey.p, c: whey.c, f: whey.f } : { ...QUICK_FOODS['shake']!.items[0]! },
+    { ...QUICK_FOODS['oeufs']!.items[0]! }] };
   for (const [k, q] of Object.entries(QUICK_FOODS)) if (!(k === 'shake' && mine.some(x => x.slot === 'whey'))) out[k] = q;
   return out;
 }
@@ -672,7 +679,8 @@ export async function morningSleepMessage(force = false): Promise<string | null>
     const r = await import('./sport-coach.js').then(m => m.setFormFromWatch(date, 2)).catch(() => null);
     if (r && !/pas de séance/i.test(r)) lighter = 'La séance du jour vient d\'être passée en version courte et légère automatiquement (−10 % sur les charges).';
   }
-  const facts = [sleepLine, week ? `Semaine : ${week}` : '', ready, lighter, yLine, `Budget d'aujourd'hui : ${b.target} kcal (déficit ${b.deficit}), protéines ${b.proteinGoal} g.`, await dayContext(date)].filter(Boolean).join('\n');
+  const hunger = await import('./forme.js').then(m => m.hungerDayHint()).catch(() => '');
+  const facts = [sleepLine, week ? `Semaine : ${week}` : '', ready, lighter, yLine, hunger, `Budget d'aujourd'hui : ${b.target} kcal (déficit ${b.deficit}), protéines ${b.proteinGoal} g.`, await dayContext(date)].filter(Boolean).join('\n');
   const say = await coachSay(facts, `C'est le MESSAGE DU RÉVEIL (6-9 lignes max). 1) Sa nuit en une phrase honnête (si pas reçue : dis-lui de lancer le raccourci « Dzaryx Santé » ou de te dire combien il a dormi). 2) Ce que ça change AUJOURD'HUI, concrètement, pour : le SPORT (UNIQUEMENT si une séance est prévue aujourd'hui dans les faits ; sinon n'en parle pas), le BUSINESS (les tâches importantes quand ? seulement sur ses créneaux LIBRES de l'agenda : il n'a aucune pause au travail et le soir après le travail c'est la famille ; ne parle jamais d'« après 15h » s'il travaille l'après-midi (01/12) ; nuit courte = grosses décisions sur le créneau libre le plus tôt), le MORAL (patience, pause, respiration, famille) — mauvaise nuit = plus de faim et d'envies sucrées : préviens-le. 3) Hier côté calories en une phrase. 4) Son budget du jour + une idée de petit-déj protéiné qui va avec.`, 600);
   if (!say) return null;
   await kvSet(SENT_K('morning', date), '1', 2 * 86_400);
