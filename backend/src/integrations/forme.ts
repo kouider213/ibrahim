@@ -759,6 +759,8 @@ export async function askFormeCoach(question: string, uid: Uid = 'kouider', mode
 }
 
 // ── Vue d'ensemble pour l'app ────────────────────────────────────────────────
+/** Une « dose » qui parle de comprimés / demis = Liberté, jamais une injection Wegovy. */
+export const INJ_NOT_WEGOVY = /comprim|cachet|\bdemis?\b|m[ée]doc/i;
 const SITES = ['ventre gauche', 'ventre droit', 'cuisse gauche', 'cuisse droite', 'bras gauche', 'bras droit'];
 
 export function nextInjection(p: FormeProfile, days: Record<string, FormeDay>) {
@@ -859,7 +861,8 @@ export async function logForme(kind: string, b: Record<string, unknown>, date = 
     // 23/11 : composition corporelle (balance impédance de la salle) — % de gras / muscle / eau
     else if (kind === 'compo' && n(b.fat) > 3 && n(b.fat) < 60) d.compo = { fat: Math.round(n(b.fat) * 10) / 10, ...(n(b.muscle) > 20 && n(b.muscle) < 95 ? { muscle: Math.round(n(b.muscle) * 10) / 10 } : {}), ...(n(b.water) > 30 && n(b.water) < 80 ? { water: Math.round(n(b.water) * 10) / 10 } : {}), ...(/^\d{2}:\d{2}$/.test(String(b.at ?? '')) ? { at: String(b.at) } : {}) };
     else if (kind === 'compo-del') delete d.compo;
-    else if (kind === 'injection' && uid !== 'ami') d.injection = { at: Date.now(), site: String(b.site ?? '').slice(0, 30), ...(b.dose ? { dose: String(b.dose).slice(0, 20) } : {}) };
+    // 11/12 : le 30/10 et le 02/11, des prises Liberté (« 0.5 comprimé », « 6 demi ») avaient été notées comme injections Wegovy
+    else if (kind === 'injection' && uid !== 'ami' && !INJ_NOT_WEGOVY.test(String(b.dose ?? ''))) d.injection = { at: Date.now(), site: String(b.site ?? '').slice(0, 30), ...(b.dose ? { dose: String(b.dose).slice(0, 20) } : {}) };
     else if (kind === 'injection-del') delete d.injection;
     else if (kind === 'side') (d.sides ??= []).push({ what: String(b.what ?? '').slice(0, 40), level: Math.min(3, Math.max(1, n(b.level) || 1)), at: Date.now() });
     else if (kind === 'sleep' && n(b.hours) > 0) d.sleep = Math.min(14, Math.round(n(b.hours) * 2) / 2);
@@ -1101,6 +1104,76 @@ async function notify(uid: Uid, what: keyof typeof MSG.fr, arg: string, date = l
   return true;
 }
 
+// ── 11/12 Kouider (« perfectionne ma sèche ») : tour de taille du dimanche + faim selon le jour Wegovy ──
+const ddmm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+/** Évolution du tour de taille (cm), en une phrase. '' si aucune mesure. */
+export async function waistTrendLine(uid: Uid = 'kouider'): Promise<string> {
+  const w = Object.entries(await readDays(uid)).filter(([, d]) => d.measures?.taille).sort(([a], [b]) => a.localeCompare(b)).map(([date, d]) => ({ date, cm: d.measures!.taille! }));
+  if (!w.length) return '';
+  if (w.length === 1) return 'Première mesure : on compare dimanche prochain.';
+  const last = w[w.length - 1]!, prev = w[w.length - 2]!, first = w[0]!;
+  const diff = Math.round((last.cm - prev.cm) * 10) / 10, tot = Math.round((last.cm - first.cm) * 10) / 10;
+  const since = w.length > 2 ? ` (${tot > 0 ? '+' : ''}${tot} cm depuis le ${ddmm(first.date)})` : '';
+  if (diff < 0) return `${diff} cm depuis le ${ddmm(prev.date)}${since} : c'est du gras de ventre en moins, même si la balance bouge peu.`;
+  if (diff === 0) return `Pareil que le ${ddmm(prev.date)}${since} : normal sur une semaine, on juge sur 3 semaines.`;
+  return `+${diff} cm depuis le ${ddmm(prev.date)}${since} : mesure toujours au nombril, le matin à jeun, ventre relâché. On juge sur 3 semaines.`;
+}
+/** « taille 91 », « tour de taille : 90,5 cm », « mon ventre fait 91 cm » → cm, sinon null. */
+export function parseWaist(raw: string): number | null {
+  const t = raw.replace(/\s+/g, ' ').trim();
+  const m = /^(?:mon |ma )?(?:tour de (?:taille|ventre)|taille|ventre)(?: (?:fait|est de|est à|=))?\s*[:=]?\s*(\d{2,3}(?:[.,]\d)?)\s*(?:cm|centim[eè]tres?)?\s*[.!]?$/i.exec(t);
+  if (!m) return null;
+  const cm = Number(m[1]!.replace(',', '.'));
+  return cm >= 50 && cm <= 160 ? cm : null;
+}
+/** Jours après l'injection (J+0 = jour de l'injection) pour une date : injections notées, sinon le jour prévu du profil (supposé). */
+function injOffset(date: string, injDates: string[], wday: number): { j: number; sure: boolean } {
+  const lastInj = injDates.filter(d => d <= date).pop();
+  if (lastInj) { const j = Math.round((Date.parse(date) - Date.parse(lastInj)) / 86_400_000); if (j <= 7) return { j: Math.min(j, 6), sure: true }; }
+  const wd = new Date(`${date}T12:00:00Z`).getUTCDay();
+  return { j: (wd - wday + 7) % 7, sure: false };
+}
+/** Faim / écarts selon le jour après l'injection, sur ses vrais repas des 8 dernières semaines. */
+export async function injectionHunger(uid: Uid = 'kouider') {
+  const p = await getFormeProfile(uid);
+  if (!p.wegovy.on) return null;
+  const days = await readDays(uid);
+  const injDates = Object.entries(days).filter(([, d]) => d.injection).map(([d]) => d).sort();
+  const ff = await import('./forme-food.js');
+  const today = localNow().date;
+  const rows: Array<{ j: number; kcal: number; ecart: boolean; sure: boolean }> = [];
+  for (let i = 1; i <= 56; i++) {
+    const date = addDays(today, -i);
+    const meals = await ff.mealsOf(uid, date);
+    if (meals.length < 2) continue;   // journée pas assez notée
+    const txt = meals.map(m => `${m.title} ${m.items.map(x => x.name).join(' ')}`).join(' ').toLowerCase();
+    const o = injOffset(date, injDates, p.wegovy.day);
+    rows.push({ j: o.j, kcal: meals.reduce((a, m) => a + m.kcal, 0), ecart: ff.ECART_RE.test(txt), sure: o.sure });
+  }
+  const byDay = Array.from({ length: 7 }, (_, j) => {
+    const r = rows.filter(x => x.j === j);
+    return { j, days: r.length, kcal: r.length ? Math.round(r.reduce((a, x) => a + x.kcal, 0) / r.length) : 0, ecart: r.length ? Math.round(100 * r.filter(x => x.ecart).length / r.length) : 0 };
+  });
+  const ok = byDay.filter(x => x.days >= 2);
+  const avg = ok.length ? ok.reduce((a, x) => a + x.kcal, 0) / ok.length : 0;
+  // jours « faim » = au-dessus de la moyenne de 10 % en kcal OU écarts plus fréquents que d'habitude
+  const avgE = ok.length ? ok.reduce((a, x) => a + x.ecart, 0) / ok.length : 0;
+  const hungry = ok.filter(x => x.days >= 3 && (x.kcal > avg * 1.15 || x.ecart >= avgE + 25)).sort((a, b) => b.kcal - a.kcal).slice(0, 2).map(x => x.j);
+  const logged = injDates.filter(d => d >= addDays(today, -56)).length;
+  const assumed = rows.some(x => !x.sure);
+  const label = (j: number) => j === 0 ? 'le jour de l\'injection' : `J+${j}`;
+  const line = !ok.length ? '' : hungry.length
+    ? `Faim selon le jour Wegovy (${rows.length} jours de repas${assumed ? `, injection supposée le ${['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'][p.wegovy.day]} quand elle n'est pas notée` : ''}) : il mange le plus ${hungry.map(label).join(' et ')} (${hungry.map(j => `${byDay[j]!.kcal} kcal, écarts ${byDay[j]!.ecart} %`).join(' ; ')}) contre ${Math.round(avg)} kcal en moyenne.`
+    : `Faim selon le jour Wegovy : pas de jour qui ressort (${rows.length} jours de repas).`;
+  return { byDay, hungry, line, logged, assumed, today: injOffset(today, injDates, p.wegovy.day).j };
+}
+/** Ligne pour le message du réveil : aujourd'hui = un de ses jours de faim ? '' sinon. */
+export async function hungerDayHint(uid: Uid = 'kouider'): Promise<string> {
+  const h = await injectionHunger(uid).catch(() => null);
+  if (!h || !h.hungry.includes(h.today)) return '';
+  return `WEGOVY / FAIM : aujourd'hui = J+${h.today} après son injection, un de SES jours où il mange le plus (${h.byDay[h.today]!.kcal} kcal en moyenne, écarts ${h.byDay[h.today]!.ecart} % de ces jours). Préviens-le en une phrase : petit-déj solide en protéines (whey + œufs) et protéines à chaque repas aujourd'hui, ça coupe la faim. Jamais de conseil de dose.`;
+}
+
 /** Toutes les 15 min, 7h-22h, pour chacun : injection, pesée, photo, rappels perso. Une seule fois par jour pour chaque. */
 export async function jobFormeReminders(): Promise<string> {
   const out: string[] = [];
@@ -1113,7 +1186,30 @@ export async function jobFormeReminders(): Promise<string> {
     const sent: string[] = [];
     const at = (h: string) => hhmm >= h;
     const inj = nextInjection(p, days);
-    if (p.notif.injection && inj?.inDays === 0 && !d.injection && at(p.wegovy.hour) && await notify(uid, 'inj', inj.site)) sent.push('injection');
+    // 11/12 : Kouider → boutons « Faite / Pas cette semaine » (1 seule injection notée en 7 semaines avec le simple rappel texte)
+    if (uid === 'kouider' && p.notif.injection && inj?.inDays === 0 && !d.injection && at(p.wegovy.hour) && !(await kvGet(SENT_K(uid, 'inj', date)))) {
+      await kvSet(SENT_K(uid, 'inj', date), '1', 2 * 86_400);
+      await askInjection(p, inj.site, date).catch(e => console.warn('[forme] inj :', e));
+      sent.push('injection');
+    }
+    else if (uid !== 'kouider' && p.notif.injection && inj?.inDays === 0 && !d.injection && at(p.wegovy.hour) && await notify(uid, 'inj', inj.site)) sent.push('injection');
+    // Le lendemain matin, pas notée → on redemande une fois (il a pu la faire sans cliquer)
+    const yest = addDays(date, -1);
+    if (uid === 'kouider' && p.wegovy.on && p.notif.injection && new Date(`${yest}T12:00:00Z`).getUTCDay() === p.wegovy.day && !days[yest]?.injection && !d.injection
+      && at('09:00') && !at('12:00') && await kvGet(SENT_K(uid, 'inj', yest)) && !(await kvGet(SENT_K(uid, 'inj-late', date)))) {
+      await kvSet(SENT_K(uid, 'inj-late', date), '1', 2 * 86_400);
+      await askInjection(p, inj?.site ?? SITES[0]!, yest, true).catch(e => console.warn('[forme] inj-late :', e));
+      sent.push('injection (rappel)');
+    }
+    // 11/12 : tour de taille le dimanche matin (la mesure la plus fiable en sèche) si aucune depuis 6 jours
+    const wdNow = new Date(`${date}T12:00:00Z`).getUTCDay();
+    if (uid === 'kouider' && wdNow === 0 && at('08:30') && !at('12:00') && ![0, 1, 2, 3, 4, 5].some(i => days[addDays(date, -i)]?.measures?.taille)
+      && !(await kvGet(SENT_K(uid, 'waist', date)))) {
+      await kvSet(SENT_K(uid, 'waist', date), '1', 2 * 86_400);
+      const w = await waistTrendLine(uid);
+      await queueTelegramMessage(`📏 Tour de taille du dimanche (10 secondes)\nMètre ruban au niveau du NOMBRIL, à jeun, ventre relâché (ne rentre pas le ventre).\nRéponds juste « taille 91 » et c'est noté dans FORME.${w ? `\nDernière fois : ${w}` : ''}`).catch(() => {});
+      sent.push('tour de taille');
+    }
     if (p.notif.weigh && at('07:30') && !at('10:00') && !d.weight && (p.weighDaily || new Date(`${date}T12:00:00Z`).getUTCDay() === 1) && await notify(uid, 'weigh', '')) sent.push('pesée');
     // 31/10 : plus de rappels repas / eau (FORME = sport seulement)
     const photos = await readPhotos(uid);
@@ -1125,6 +1221,19 @@ export async function jobFormeReminders(): Promise<string> {
     if (sent.length) out.push(`${uid}: ${sent.join(', ')}`);
   }
   return out.join(' · ') || 'rien';
+}
+
+async function askInjection(p: FormeProfile, site: string, date: string, late = false): Promise<void> {
+  const { createDecision } = await import('./conscience.js');
+  const h = await injectionHunger('kouider').catch(() => null);
+  const title = late
+    ? `💉 Ton injection Wegovy d'hier soir (${ddmm(date)}) n'est pas notée. Tu l'as faite ?`
+    : `💉 Wegovy ce soir. Site conseillé : ${site}.${p.wegovy.dose ? ` Dose : ${p.wegovy.dose}.` : ''}\nUn clic une fois faite : je vois ensuite quels jours ta faim revient.${h?.hungry.length ? `\n(${h.line})` : ''}`;
+  await createDecision(title, [
+    { label: `✅ Faite (${site})`, tool: 'forme', input: { action: 'log', kind: 'injection', site, ...(p.wegovy.dose ? { dose: p.wegovy.dose } : {}), ...(late ? { date } : {}) } },
+    { label: '📍 Faite, autre endroit', say: 'Dis-moi où (ventre gauche/droit, cuisse, bras) et je la note.' },
+    { label: '⏭️ Pas cette semaine', say: 'D\'accord, rien de noté. Si ton médecin a changé le jour ou la dose, dis-le-moi.' },
+  ]);
 }
 
 /** Dimanche 19h : avant, bilan nutrition + semaine de repas. 31/10 : nutrition retirée de FORME → plus rien ici
@@ -1140,7 +1249,8 @@ export async function formeTool(input: Record<string, unknown>): Promise<string>
   if (a === 'status') return await formeText('kouider');
   if (a === 'log') {
     const kind = String(input.kind ?? '');
-    if (!['weight', 'weight-del', 'injection', 'side', 'measures', 'compo', 'compo-del'].includes(kind)) return 'kind invalide (weight, weight-del, injection, side, measures, compo, compo-del) — FORME ne suit plus la nourriture';
+    if (!['weight', 'weight-del', 'injection', 'injection-del', 'side', 'measures', 'compo', 'compo-del'].includes(kind)) return 'kind invalide (weight, weight-del, injection, injection-del, side, measures, compo, compo-del) — FORME ne suit plus la nourriture';
+    if (kind === 'injection' && INJ_NOT_WEGOVY.test(String(input.dose ?? ''))) return '❌ Pas noté : des comprimés / demis, ce n\'est PAS une injection Wegovy. C\'est le suivi privé (outil liberte, action prise).';
     if (kind === 'compo' && !(Number(input.fat) > 3 && Number(input.fat) < 60)) return 'compo : il faut fat (% de masse grasse lu sur la capture, ex. 19).';
     // 17/11 : « je me suis trompé, c'est 76,9 » → kind weight + kg (même date = remplace) ; date YYYY-MM-DD pour un autre jour ; weight-del = supprimer
     const date = /^\d{4}-\d{2}-\d{2}$/.test(String(input.date ?? '')) ? String(input.date) : undefined;
@@ -1157,6 +1267,9 @@ export async function formeTool(input: Record<string, unknown>): Promise<string>
       return `✅ Composition du ${date ?? 'jour'} notée dans FORME (onglet Sèche) : gras ${day.compo?.fat} %${day.compo?.muscle ? `, « muscle » ${day.compo.muscle} %` : ''}${day.compo?.water ? `, eau ${day.compo.water} %` : ''}.${c?.line ? ` ${c.line}` : ''} Rappel à lui dire en une phrase : ces balances varient de 3-5 points selon l'eau → même machine, le matin à jeun avant la séance, 1 fois/semaine ; on juge la courbe, pas un chiffre. Le « % muscle » de ces balances = tout sauf le gras (muscle + eau + organes), pas du vrai muscle.`;
     }
     if (kind === 'compo-del') return `✅ Mesure de composition du ${date ?? 'jour'} supprimée.`;
+    if (kind === 'injection') return `✅ Injection Wegovy notée dans FORME (${date ?? "aujourd'hui"}${day.injection?.site ? `, ${day.injection.site}` : ''}). Prochaine dans 7 jours.`;
+    if (kind === 'injection-del') return `✅ Injection du ${date ?? 'jour'} supprimée dans FORME.`;
+    if (kind === 'measures' && day.measures?.taille) { const w = await waistTrendLine('kouider'); return `✅ Tour de taille ${day.measures.taille} cm noté dans FORME (onglet Sèche).${w ? ` ${w}` : ''}`; }
     return kind === 'weight-del' ? `✅ Pesée du ${date ?? "jour"} supprimée dans FORME.` : kind === 'weight' ? `✅ Poids ${input.kg} kg noté dans FORME pour le ${date ?? "jour"} (remplace l'ancienne pesée de ce jour).` : `✅ Noté dans FORME (${kind}).`;
   }
   if (a === 'machines') {
@@ -1182,6 +1295,7 @@ export async function formeTool(input: Record<string, unknown>): Promise<string>
     }
     if (a === 'meal_text' && Date.now() - f.codeMeal.at < 3 * 60_000) return `${f.codeMeal.message}\n\n(DÉJÀ enregistré par le code il y a moins de 3 min — pas une 2e fois ; ne le re-note pas)`;
     if (a === 'meal_text') { const r = await f.logMealText('kouider', String(input.text ?? input.question ?? ''), undefined, undefined, { coach: false }); return `${r.message}\n\n(enregistré dans FORME et déjà envoyé sur son Telegram)${r.ask ? `\n\n[TON COMMENTAIRE DE COACH, à toi de l'écrire : ${r.ask}]` : ''}${f.dinnerNote(r.meal)}`; }
+    if (a === 'wegovy_faim') { const h = await injectionHunger('kouider'); if (!h) return 'Wegovy pas activé dans FORME.'; return `${h.line || 'Pas assez de repas notés.'}\nDétail (J+0 = jour de l'injection) : ${h.byDay.filter(x => x.days).map(x => `J+${x.j} ${x.kcal} kcal / écarts ${x.ecart} % (${x.days} j)`).join(' · ')}.\nInjections notées sur 8 semaines : ${h.logged}. Jamais de conseil de dose → médecin.`; }
     if (a === 'food_cut') return await import('./forme-cut.js').then(m => m.cutText());
     if (a === 'meal_fix') return await f.fixMeal('kouider', String(input.text ?? input.question ?? ''), { date: typeof input.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input.date) ? input.date : undefined });
     if (a === 'food_check') return await f.checkFood(String(input.text ?? input.question ?? ''));

@@ -1,3 +1,9 @@
+## 2026-12-11 (3) — sèche : tour de taille, Wegovy/faim, petit-déj 1 geste
+- forme : rappel tour de taille le dimanche 8h30 (si aucune mesure depuis 6 j) ; « taille 91 » noté par le CODE (orchestrateur, parseWaist) + évolution en cm (waistTrendLine).
+- forme : rappel injection Wegovy du vendredi = boutons (Faite / autre endroit / pas cette semaine) + relance le samedi matin si pas notée ; injectionHunger() = kcal et écarts selon le jour après l'injection (8 semaines de vrais repas) → ligne du réveil les jours de faim + action outil wegovy_faim.
+- forme : garde-fou INJ_NOT_WEGOVY — une « dose » en comprimés/demis n'est jamais une injection ; kind injection-del ouvert à l'outil. 2 fausses injections (30/10, 02/11) supprimées des données.
+- forme-food : bouton « Petit-déj sèche » (sa whey + 3 œufs) dans Protéines en 1 geste ; ECART_RE partagé avec semaine-plus.
+
 ## 2026-12-11 (2) — sèche : semaine mesurée, anti-rebond, leviers
 - semaine-plus : 3 objectifs sèche mesurés chaque semaine (jours ≥ 120 g protéines, pesées ≥ 4, jours sucre/fast-food ≤ X) ; mi-semaine gère les objectifs « au plus ».
 - forme-food : alerte anti-rebond 20h30-22h si < 1 400 kcal mangés (collation protéinée avant de dormir).

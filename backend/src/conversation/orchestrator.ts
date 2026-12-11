@@ -481,6 +481,29 @@ INTERDIT : lui dire de rentrer chez lui ou de quitter le travail, proposer d'app
     }
     pre.unshift(`DÉJÀ FAIT PAR LE CODE pour ce message (ne rappelle PAS sport_coach skip/rest pour ce jour) : ${r}\nConfirme-le-lui en une phrase avec CE résultat exact, puis réponds au reste de son message.`);
   }
+  // 11/12 TOUR DE TAILLE (« taille 91 », réponse au rappel du dimanche) → noté par le CODE dans FORME, réponse directe
+  if (actorUserId === 'kouider' && !imageBase64) {
+    const fm = await import('../integrations/forme.js');
+    const cm = fm.parseWaist(userMessage);
+    if (cm != null) {
+      if (sandbox) {
+        codeActions.push({ name: 'forme', success: true, result: '✅ (banc) tour de taille noté par le code' });
+        pre.unshift(`DÉJÀ FAIT PAR LE CODE : tour de taille ${cm} cm noté dans FORME (banc). Ne rappelle PAS forme. Confirme en une phrase.`);
+      } else {
+        const msg = await fm.formeTool({ action: 'log', kind: 'measures', measures: { taille: cm } }).catch(e => `❌ ${e instanceof Error ? e.message : e}`);
+        console.log(`[orch:${requestId}] WAIST code-logged ${cm} cm`);
+        _io?.emit(SOCKET_EVENTS.TEXT_COMPLETE, { sessionId, text: msg });
+        saveConversationTurn(sessionId, 'assistant', msg, { tools: ['forme ✅'] }).catch(() => {});
+        if (!textOnly) {
+          _io?.emit(SOCKET_EVENTS.STATUS, { status: 'speaking', sessionId });
+          await streamAudioSentences(msg, sessionId);
+          _io?.emit(SOCKET_EVENTS.AUDIO_COMPLETE, { sessionId });
+        }
+        _io?.emit(SOCKET_EVENTS.STATUS, { status: 'idle', sessionId });
+        return { text: msg, status: 'done' };
+      }
+    }
+  }
   // 09/12 REPAS dit en phrase (« Je manger une salade… ») → enregistré par le CODE : le cerveau gratuit de secours répondait
   // « c'est noté, c'est enregistré » sans appeler forme meal_text (contrôle de nuit 08/12) → repas perdu du compteur.
   if (actorUserId === 'kouider' && !imageBase64) {

@@ -79,6 +79,7 @@ export async function measure(from: string, to: string): Promise<Facts> {
   // 11/12 Kouider (« je diminue pas assez vite et je remange ») : les 3 leviers de SA sèche mesurés chaque semaine
   const seche = await (async () => {
     const fd = await kvJson<Record<string, { weight?: number }>>('kouider:forme:days', {});
+    const { ECART_RE } = await import('./forme-food.js');
     let protDays = 0, ecarts = 0, logged = 0;
     for (const d of days) {
       const meals = await kvJson<Array<{ title?: string; p?: number; items?: Array<{ name?: string }> }>>(`kouider:forme:food:${d}`, []);
@@ -86,7 +87,7 @@ export async function measure(from: string, to: string): Promise<Facts> {
       logged++;
       if (meals.reduce((a, m) => a + (Number(m.p) || 0), 0) >= 120) protDays++;
       const txt = meals.map(m => `${m.title ?? ''} ${(m.items ?? []).map(i => i.name ?? '').join(' ')}`).join(' ').toLowerCase();
-      if (/chocolat|bonbon|milka|biscuit|p[âa]te [àa] tartiner|nutella|confiture|tiramisu|mille-feuille|g[âa]teau|burger|kebab|d[üu]r[üu]m|tacos|pizza|frites|naan|croque/.test(txt)) ecarts++;
+      if (ECART_RE.test(txt)) ecarts++;
     }
     return logged ? { protDays, weighIns: days.filter(d => fd[d]?.weight).length, ecarts, logged } : null;
   })().catch(() => null);
