@@ -208,6 +208,9 @@ export async function onWaNew(c: WaChat): Promise<void> {
   const name = String(c.name ?? '').slice(0, 80);
   let preview = String(c.preview ?? '').slice(0, 600);
   if (!name) return;
+  // 12/12 : « WhatsApp Business » (compte officiel Meta : conseils pub « Pour les fêtes, chaque publicité compte ! ») traité comme un
+  // client → brouillon de réponse + rappel « message en attente depuis 4 h ». Les comptes officiels ne sont jamais des clients.
+  if (/^(whatsapp|whatsapp business|meta|meta business|facebook|instagram|meta verified)$/i.test(name.replace(/[\u200e\u200f\u202a-\u202e]/g, '').trim())) return;
   // Kouider (2026-10-16) : il faut LIRE le vrai message, tant pis si la discussion passe « lue » sur son téléphone.
   // L'aperçu de la liste ne montre que le dernier message — souvent NOTRE message d'accueil automatique.
   let convo = '';

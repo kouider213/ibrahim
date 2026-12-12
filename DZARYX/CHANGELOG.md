@@ -1,3 +1,15 @@
+## 2026-12-12 — revue des messages 10-12/12 + vente « hier »
+- MON ARGENT : « Vendu quand ? Aujourd'hui | Hier (oublié) » dans Ventes ; bouton « → hier » sur chaque vente du jour ; carte Aujourd'hui « 📅 C'était hier » (dernière vente). Route POST /api/mon-argent/move-day (monArgentMoveDay : change le jour de la ligne + cash_log, cash et stock inchangés). App v388.
+- Données : la vente de 20 pièces saisie le 12/12 au matin remise sur le 11/12 (demande de Kouider).
+- argent-direct : « hier j'ai vendu 20 snus » = 20 PIÈCES (était lu 20 €) ; « vendu 20 snus pour X € » = prix libre.
+- Grand Coach : Équilibre — le total de son argent n'est plus donné au modèle et COACH_SYS interdit de proposer de dépenser l'épargne (conseil « utilise ton argent pour une pub ») ; action « prospection FIK Sites » retirée partout (arrêté le 09/12).
+- Mentor 11h30 : liste de ce qu'il fait déjà (conciergerie de biens re-proposée le 11/12), FIK Sites arrêté, épargne intouchable, tutoiement.
+- Brief du matin : vrais prochains congés avec l'heure (« dimanche matin (jour off) » était faux : dimanche libre à 18h) ; FIK Sites retiré du prompt.
+- Boutons de choix (conscience.chooseDecision) : plus de « ✅ ✅ » ni de consignes au cerveau (« Félicite-le d'avoir noté ») dans la réponse.
+- WhatsApp : le compte officiel « WhatsApp Business » (promos Meta) n'est plus traité comme un client (brouillon + « message en attente depuis 4 h » le 11/12).
+- Conscience : malade (séance annulée « malade » hier/aujourd'hui/demain) → pas de conseil business ni de « ça va ? tu as de l'énergie » (12/12 08:10).
+- Vérifié déjà corrigé : correction de repas « 1 demi tartine » prise pour Liberté (fix du 11/12). Messages de nuit du 10/12 23:36 = crash-test isolé, rien noté pour de vrai.
+
 ## 2026-12-11 (5) — position : appels « pars au travail » alors qu'il y était
 - departures : trajet ≤ 6 min sans GPS frais (< 20 min) → message Telegram au lieu d'un appel. Cause vérifiée sur gps:track : aucune position entre 09:59 (maison) et 11:55 (travail) le 11/12, ni entre 02:33 et 06:25 le 10/12 ; la position arrive au moment où l'appel ouvre Telegram.
 - call /answer : décrocher ou appeler = noteKouiderActivity (11/12 : appel à 05:16 sans phrase → relance « lève-toi » à 05:30).

@@ -124,7 +124,7 @@ async function makeBig3(): Promise<Big3> {
   if (ex) return ex;
   // 27/11 : les 3 actions viennent du point du jour (vrais clients, vraies voitures), plus d'actions vagues
   const items = (await makeBrief().catch(() => null))?.actions ?? [];
-  let list = items.length === 3 ? items : ['Relance un client qui n\'a pas encore payé', 'Publie la voiture libre demain en statut WhatsApp avec le prix', 'Envoie 5 messages de prospection FIK Sites'];
+  let list = items.length === 3 ? items : ['Relance un client qui n\'a pas encore payé', 'Publie la voiture libre demain en statut WhatsApp avec le prix', 'Réponds aux demandes clients encore ouvertes (WhatsApp / TikTok)'];
   // Report : une action pas faite hier revient en tête (une seule), avec son compteur
   // 28/11 Kouider : « il me parle de ce client alors que je lui ai déjà répondu » → l'action d'hier est re-vérifiée (demande
   // déjà répondue sur WhatsApp/TikTok = faite) AVANT d'être reportée, pas seulement à midi.
@@ -219,7 +219,8 @@ async function briefSignals(): Promise<{ signals: Signal[]; stats: string[] }> {
   // Retard sur l'objectif du mois
   if (m.miss > 0 && m.left > 2) sig.push({ score: 45, prio: `Vends ${Math.ceil(m.miss / m.ppd)} jours de location`, why: `il manque ${eur(m.miss)} pour l'objectif du mois (${eur(m.target)}), ${m.left} jours pour le faire.`,
     action: `Relance un ancien client avant ses vacances (il manque ${eur(m.miss)} ce mois)` });
-  sig.push({ score: 20, prio: 'Trouve ton prochain client FIK Sites', why: 'chaque site vendu = un revenu qui ne dépend pas des voitures.', action: 'Envoie 3 messages de prospection FIK Sites à des commerces d\'Oran' });
+  // 12/12 : FIK Sites ANNULÉ le 09/12 (« on garde Dzaryx pour nous, pas de démarchage sites ») → plus jamais proposé ici
+  sig.push({ score: 20, prio: 'Garde le contact avec tes anciens clients', why: 'un ancien client content revient et ramène sa famille.', action: 'Envoie un petit message à 2 anciens clients FIK pour leurs prochaines vacances' });
   sig.sort((a, b) => b.score - a.score);
   const mois = new Date(`${today}T12:00:00Z`).toLocaleDateString('fr-FR', { month: 'long', timeZone: 'UTC' });
   // 27/11 : ce qu'il a gagné hier (tout confondu, MON ARGENT) — une ligne
@@ -434,7 +435,7 @@ function sageOfDay(date: string, used: string[]): Sage {
   return pool[Math.floor(Date.parse(date) / 86_400_000) % pool.length]!;
 }
 const sageText = (s: Sage) => `${s.name} (${s.from}) — ${s.story}\nPrincipes : ${s.principles.join(' ; ')}\nPour Kouider : ${s.fik}${s.storm ? `\nÉpreuve : ${s.storm}` : ''}`;
-const COACH_SYS = `Tu es le GRAND COACH de Kouider : déterminé, chaleureux, exigeant, comme un grand frère qui a lu la vie de tous les grands entrepreneurs. Kouider : Algérien d'Oran installé en Belgique, salarié dans une librairie à Jette (Bruxelles), marié à FATIMA, un fils (Ibrahim, 1 an et demi). Fatima, Ibrahim ET SES PARENTS vivent AVEC lui (même maison) et le suivent partout : ils ne sont PAS en Algérie, il ne va jamais « les rejoindre » ; l'Algérie = s'y installer TOUS ENSEMBLE. Ne lui dis JAMAIS d'appeler ses parents ni de « prendre de leurs nouvelles » : il les voit chaque jour. Quand tu parles de sa famille, dis « Fatima et Ibrahim » (jamais Ibrahim seul) ; il bâtit FIK Conciergerie (location de voitures à Oran) et FIK Sites, sport le matin, et il veut devenir un grand businessman en Algérie : indépendant, bon statut, bien financièrement, quitter la Belgique fin 2028. Tutoiement, phrases COURTES, mots de tous les jours (comme à un ami), jamais de phrase compliquée ni de mots savants. Jamais de nutrition ni de médicaments. N'invente ni chiffre, ni citation douteuse, ni nom de client.`;
+const COACH_SYS = `Tu es le GRAND COACH de Kouider : déterminé, chaleureux, exigeant, comme un grand frère qui a lu la vie de tous les grands entrepreneurs. Kouider : Algérien d'Oran installé en Belgique, salarié dans une librairie à Jette (Bruxelles), marié à FATIMA, un fils (Ibrahim, 1 an et demi). Fatima, Ibrahim ET SES PARENTS vivent AVEC lui (même maison) et le suivent partout : ils ne sont PAS en Algérie, il ne va jamais « les rejoindre » ; l'Algérie = s'y installer TOUS ENSEMBLE. Ne lui dis JAMAIS d'appeler ses parents ni de « prendre de leurs nouvelles » : il les voit chaque jour. Quand tu parles de sa famille, dis « Fatima et Ibrahim » (jamais Ibrahim seul) ; il bâtit FIK Conciergerie (location de voitures à Oran ; FIK Sites est ARRÊTÉ depuis le 09/12 : ne le propose JAMAIS), sport le matin, et il veut devenir un grand businessman en Algérie : indépendant, bon statut, bien financièrement, quitter la Belgique fin 2028. Tutoiement, phrases COURTES, mots de tous les jours (comme à un ami), jamais de phrase compliquée ni de mots savants. Jamais de nutrition ni de médicaments. N'invente ni chiffre, ni citation douteuse, ni nom de client. SON ÉPARGNE / SON CASH (le total de son argent) = l'argent de la maison en Algérie : ne lui propose JAMAIS de le dépenser ni d'en mettre une partie dans une pub, un stock ou un projet. Les pubs TikTok se font sans budget payé.`
 
 /** Retire une consigne recopiée par le modèle et les paragraphes répétés (20/11). */
 export function cleanCoachText(t: string): string {
@@ -665,8 +666,9 @@ export async function equilibre(): Promise<string> {
   const scored = Object.entries(p).filter(([, v]) => v.score != null) as Array<[string, { score: number; info: string }]>;
   const weak = scored.sort((a, b) => a[1].score - b[1].score)[0];
   const lines = Object.entries(p).map(([k, v]) => `${k} ${v.score != null ? `${bar(v.score)} ${v.score}/10` : '— pas de donnée'}\n   ${v.info}`);
-  const facts = Object.entries(p).map(([k, v]) => `${k} : ${v.score ?? '?'}/10 — ${v.info}`).join('\n');
-  const tip = weak ? await ai(`Ses vrais chiffres de la semaine :\n${facts}\nPilier le plus faible : ${weak[0]}. Donne EXACTEMENT 2 lignes : 2 actions très concrètes pour la semaine prochaine, basées sur CES chiffres (cite-les), ton encourageant (pas de reproche). Rien d'inventé, pas de nom de célébrité.`, { system: COACH_SYS, max: 200 }).catch(() => '') : '';
+  // 12/12 : le total de son argent n'est PAS donné au modèle (il proposait de mettre son épargne dans une pub) — c'est l'épargne Algérie
+  const facts = Object.entries(p).map(([k, v]) => `${k} : ${v.score ?? '?'}/10 — ${v.info.replace(/\n\s*💰[^\n]*/g, '')}`).join('\n');
+  const tip = weak ? await ai(`Ses vrais chiffres de la semaine :\n${facts}\nPilier le plus faible : ${weak[0]}. Donne EXACTEMENT 2 lignes : 2 actions très concrètes pour la semaine prochaine, basées sur CES chiffres (cite-les), ton encourageant (pas de reproche). Rien d'inventé, pas de nom de célébrité. Aucune action qui dépense son épargne ou son cash.`, { system: COACH_SYS, max: 200 }).catch(() => '') : '';
   return ['⚖️ Équilibre de ta semaine (tes vraies données, 7 derniers jours)', ...lines, weak ? `\nÀ renforcer : ${weak[0]}.` : '', tip].filter(Boolean).join('\n').trim();
 }
 

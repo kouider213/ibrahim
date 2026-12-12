@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { requireMobileAuth } from '../middleware/auth.js';
-import { monArgentOverview, monArgentAdd, monArgentUndo, monArgentBalances, monArgentAdvise, fikInsights, departDetail, setGoals, monArgentSettings, setSnusStock, snusArrivage, monArgentExpense, monArgentTransfer, monArgentTake, monArgentSetDay, monArgentIncome, monArgentRecurrentDelete, monArgentIncomeDelete, monArgentIncomeEdit } from '../../integrations/mon-argent.js';
+import { monArgentOverview, monArgentAdd, monArgentUndo, monArgentBalances, monArgentAdvise, fikInsights, departDetail, setGoals, monArgentSettings, setSnusStock, snusArrivage, monArgentExpense, monArgentTransfer, monArgentTake, monArgentSetDay, monArgentIncome, monArgentRecurrentDelete, monArgentIncomeDelete, monArgentIncomeEdit, monArgentMoveDay } from '../../integrations/mon-argent.js';
 
 // Page « MON ARGENT » de l'app (27/11) : ventes hors FIK, soldes, meilleurs jours. PRIVÉ : compte Kouider seulement.
 const router = Router();
@@ -29,6 +29,8 @@ router.post('/goals', async (req, res) => { try { await setGoals(Array.isArray(r
 const act = (f: (b: Record<string, unknown>) => Promise<unknown>) => async (req: import('express').Request, res: import('express').Response) => {
   try { const message = await f((req.body ?? {}) as Record<string, unknown>); res.json({ message: typeof message === 'string' ? message : 'OK', overview: await monArgentOverview() }); } catch (e) { fail(res, e); }
 };
+// 12/12 : ligne notée le mauvais jour (vente d'hier saisie ce matin) → déplacée, cash inchangé
+router.post('/move-day', act(b => monArgentMoveDay(String(b['key'] ?? ''), String(b['date'] ?? ''))));
 router.post('/settings', act(b => monArgentSettings({ dayPieces: b['dayPieces'] as number | undefined, monthEur: b['monthEur'] as number | undefined })));
 router.post('/stock', act(b => setSnusStock(Number(b['pieces']))));
 router.post('/arrivage', act(b => snusArrivage(Number(b['pieces']), Number(b['cost']), b['cash'] !== false)));

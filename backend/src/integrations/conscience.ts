@@ -110,6 +110,14 @@ export async function pendingDecisions(): Promise<Decision[]> {
   return (await kvJson<Decision[]>(DEC_KEY, [])).filter(d => !d.done && Date.now() - d.at < 3 * 3600_000);
 }
 
+/** Résultat d'outil écrit pour le cerveau → texte pour Kouider (sans « Félicite-le », « Dis-lui », [consignes]). */
+export function forHim(r: string): string {
+  const brain = /^(félicite|dis-lui|demande-lui|réponds|rappelle-lui|ne lui|utilise l.outil|appelle l.outil)\b|\b(félicite-le|dis-lui|demande-lui)\b/i;
+  return r.replace(/\[[^\]]{0,600}\]/g, ' ').split('\n')
+    .map(line => line.split(/(?<=[.!?])[ \t]+/).filter(x => !brain.test(x.trim())).join(' ').replace(/[ \t]{2,}/g, ' ').trimEnd())
+    .join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
 export async function chooseDecision(id: string | null, n: number): Promise<string> {
   const list = await kvJson<Decision[]>(DEC_KEY, []);
   const d = id ? list.find(x => x.id === id) : list.filter(x => !x.done && Date.now() - x.at < 3 * 3600_000).pop();
@@ -128,7 +136,8 @@ export async function chooseDecision(id: string | null, n: number): Promise<stri
     if (o.tool === 'whatsapp_web' && o.input?.['action'] === 'send') await executeTool(o.tool, { ...o.input }, 'voice_kouider').catch(() => '');
     const r = await executeTool(o.tool, { ...(o.input ?? {}), confirmed: true }, 'voice_kouider').catch(e => `❌ ${e instanceof Error ? e.message : e}`);
     await finish().catch(() => {});
-    if (!String(r).startsWith('Outil inconnu')) return `✅ ${o.label}\n${String(r).slice(0, 1500)}`;
+    // 12/12 : « ✅ ✅ Pris (2 demis) … Félicite-le d'avoir noté. » lui arrivait tel quel → pas de double ✅, consignes au cerveau coupées
+    if (!String(r).startsWith('Outil inconnu')) return `${/^\s*✅/.test(o.label) ? '' : '✅ '}${o.label}\n${forHim(String(r)).slice(0, 1500)}`;
   }
   await finish().catch(() => {});
   if (o.say) return `✅ ${o.label} — ${o.say}`;
@@ -525,6 +534,11 @@ export async function jobConscience(): Promise<string> {
   const log = await kvJson<Nudge[]>(LOG, []);
   const todayN = log.filter(n => localNow(n.at).date === date && n.urgency < 3).length;
   const scores = await kvJson<Record<string, number>>(SCORES, {});
+  // 12/12 : il avait dit « je suis malade, j'ai la grippe » (séance annulée) et la Conscience lui a quand même envoyé « Salut, ça va ?
+  // tu as de l'énergie jusqu'à 11h… objectif du mois » le lendemain → malade (séance annulée pour maladie hier/aujourd'hui/demain) = repos
+  const skips = (await kvJson<{ skips?: Record<string, string> }>('kouider:sport:state', {})).skips ?? {};
+  const addD = (n: number) => new Date(Date.parse(`${date}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+  const sick = [-1, 0, 1].some(n => /malade|grippe/i.test(skips[addD(n)] ?? ''));
   const o = jsonOf<{ speak?: boolean; kind?: string; urgency?: number; text?: string; options?: Array<{ label: string; tool?: string; input?: Record<string, unknown> }> }>(await ai(
     `Tu es LA CONSCIENCE de Dzaryx, l'assistant personnel (style Jarvis) de Kouider. Voici TOUT ce que tu vois maintenant :\n${JSON.stringify(snap, null, 1)}\n\n`
     + `Goûts appris (type de conseil → score, négatif = il ignore, positif = il apprécie) : ${JSON.stringify(scores)}\n`
@@ -541,6 +555,7 @@ export async function jobConscience(): Promise<string> {
     + `Pas de redite de ce qui a déjà été envoyé ces 3 h. Pas de banalité, pas de motivation creuse, pas de « bonne journée ». `
     + `CONSEIL BUSINESS : s'il est libre (lieu ≠ work, pas la nuit, pas le temps famille du soir), qu'aucun conseil n'a été donné depuis 3 h et qu'il en a eu moins de 4 aujourd'hui, donne UN conseil concret tiré de pistes_business (kind "conseil-business", urgency 2) : le vrai nom (client, voiture, chiffre) + l'action précise en 10-20 min depuis son téléphone. Jamais une piste déjà dans conseils_deja_donnes_aujourdhui ou ignores_24h, jamais dire à un client qu'une voiture est dispo, les pubs = TikTok seulement. `
     + `PRENDRE DE SES NOUVELLES (tu es son bras droit, comme un frère) : une fois par jour maximum, s'il est libre (pas au travail, pas la nuit, pas le temps famille du soir) et que heures_sans_message_de_kouider ≥ 5, demande-lui simplement comment ça va, en lien avec SA vraie journée (sa séance, son travail, sa fatigue, un client, Ibrahim…) et propose ton aide pour une chose précise (kind "nouvelles", urgency 2). Jamais d'humeur affirmée, jamais de note, jamais les médicaments. `
+    + (sick ? `IL EST MALADE (grippe / malade, il l'a dit) : AUCUN conseil business, aucun « tu as de l'énergie », aucun « ça va ? » générique, rien sur les objectifs d'argent. Seulement une vraie urgence (client, vol, RDV) ; sinon speak:false. `: '')
     + `Sinon, si rien d'utile → speak:false.\n`
     + `Réponds UNIQUEMENT en JSON : {"speak":true|false,"kind":"type court (ex. retard-rdv, client-aeroport, promesse, sante, argent, famille, decision)","urgency":1|2|3,"text":"ce que tu lui dis, 1 à 3 phrases, tutoiement, concret","options":[{"label":"bouton court","tool":"outil Dzaryx facultatif","input":{}}]} (options facultatives, 2-3 max, seulement si un simple choix permet d'agir ; "tool" = UNIQUEMENT un vrai nom d'outil Dzaryx (ex. promesses avec input {"action":"list"}), sinon ne mets pas de "tool").`,
     { max: 500 }));

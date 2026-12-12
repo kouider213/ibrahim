@@ -106,7 +106,7 @@ export async function letter2036(): Promise<string> {
 
 // ── 6. Pré-mortem ────────────────────────────────────────────────────────────
 export async function premortem(): Promise<string> {
-  const t = await ai(`Pré-mortem (méthode d'inversion de Charlie Munger) pour la semaine de Kouider (FIK Conciergerie à Oran + FIK Sites, travaille en Belgique, sport le matin, papa). Imagine que dimanche soir la semaine a été RATÉE. Donne les 3 causes les plus probables et pour chacune la parade (une ligne chacune, format « ❌ cause → ✅ parade »). Rien d'autre.`, { max: 220 }).catch(() => '');
+  const t = await ai(`Pré-mortem (méthode d'inversion de Charlie Munger) pour la semaine de Kouider (FIK Conciergerie à Oran, travaille en Belgique, sport le matin, papa). Imagine que dimanche soir la semaine a été RATÉE. Donne les 3 causes les plus probables et pour chacune la parade (une ligne chacune, format « ❌ cause → ✅ parade »). Rien d'autre.`, { max: 220 }).catch(() => '');
   return t ? `🔮 Pré-mortem de la semaine (Munger : « dis-moi où je vais mourir, que je n'y aille jamais ») :\n${t}` : '';
 }
 
@@ -196,7 +196,7 @@ export async function negociation(): Promise<string> {
 export async function gradeObjection(answer: string): Promise<string> {
   const date = localNow().date;
   const o = (await kvJson<string | null>(K.drill(date), null)) ?? (await kvJson<string | null>(K.drill(addDays(date, -1)), null)) ?? OBJECTIONS[0]!;
-  return ai(`Objection client (location de voitures FIK à Oran / FIK Sites) : « ${o} »\nRéponse de Kouider : « ${answer} »\nNote sur 10, puis en 4 lignes max : ce qui est bien, ce qui manque, et LA réponse idéale (naturelle, honnête, qui garde le client). Tutoiement, encourageant.`, { max: 320 });
+  return ai(`Objection client (location de voitures FIK à Oran) : « ${o} »\nRéponse de Kouider : « ${answer} »\nNote sur 10, puis en 4 lignes max : ce qui est bien, ce qui manque, et LA réponse idéale (naturelle, honnête, qui garde le client). Tutoiement, encourageant.`, { max: 320 });
 }
 
 // ── 12. Les Principes de Kouider ─────────────────────────────────────────────

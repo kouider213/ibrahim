@@ -354,6 +354,27 @@ export async function monArgentUndo(key: string | number): Promise<boolean> {
   return true;
 }
 
+/** 12/12 Kouider : « j'ai oublié de noter les 20 snus d'hier, je les ai faits ce matin et c'est compté pour aujourd'hui » →
+ *  déplace une ligne (vente / prise) sur un autre jour, sans toucher au cash ni au stock (l'argent est déjà compté). */
+export async function monArgentMoveDay(key: string | number, date: string): Promise<string> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('Date invalide');
+  const today = localNow().date;
+  if (date > today || date < addDays(today, -60)) throw new Error('Choisis un jour entre aujourd\'hui et il y a 60 jours');
+  const l = await kvJson<Entry[]>(J, []);
+  const k = typeof key === 'number' || /^\d+$/.test(String(key)) ? `a${key}` : String(key);
+  const hit = keyed(l).find(x => x.key === k && (x.e.t === 'vente' || x.e.t === 'prise'));
+  if (!hit) throw new Error('Ligne introuvable');
+  const from = hit.e.d;
+  if (from === date) return 'Déjà sur ce jour';
+  l[hit.i] = { ...hit.e, d: date }; await kvPut(J, l);
+  // le journal du cash garde le même mouvement, juste rangé sur le bon jour
+  const cl = await kvJson<Array<{ at?: number; d?: string }>>('perso:cash_log', []);
+  const c = hit.e.at ? cl.find(x => x.at != null && Math.abs(x.at - hit.e.at!) < 2000 && x.d === from) : undefined;
+  if (c) { c.d = date; await kvPut('perso:cash_log', cl); }
+  const fmt = (d: string) => new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${d}T12:00:00Z`));
+  return `Déplacé sur ${date === addDays(today, -1) ? 'hier' : fmt(date)} (${eur(hit.e.amount)}) — le cash ne change pas`;
+}
+
 export async function monArgentBalances(compte?: number, cash?: number): Promise<void> {
   const f = await kvJson<Record<string, unknown>>('perso:finances', {});
   const d = localNow().date;
