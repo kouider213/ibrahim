@@ -104,8 +104,11 @@ export async function jobPromises(): Promise<string> {
     + `Trouve les PROMESSES / ENGAGEMENTS de Kouider envers quelqu'un (« je vous rappelle demain », « je vous envoie le contrat », « je passe jeudi », « je lui ai promis la Clio à 27 € », « je dois rembourser Karim samedi »). Ignore les demandes faites à Dzaryx lui-même et ce qui est DÉJÀ FAIT. Une promesse = une personne PRÉCISE + une action PRÉCISE avec un mot d'engagement de Kouider (« je vais », « je te », « promis ») ; si l'objet n'est pas clair, si c'est un simple refus déjà donné ou un « au cas où », NE LA NOTE PAS. Dans le doute, pas de promesse.\n`
     + `Réponds UNIQUEMENT : {"promises":[{"to":"qui","what":"quoi, court","due":"AAAA-MM-JJTHH:MM (échéance probable ; « demain » = demain 10:00 ; sans date = dans 24 h)","chat":"nom WhatsApp si promis sur WhatsApp","draft":"message prêt à envoyer pour tenir la promesse, si c'est un message"}]}`, { max: 1200 })) ?? {};
   const list = await kvJson<Promise_[]>('promises', []);
+  const taches = await kvJson<Array<{ text: string; done?: unknown }>>('perso:taches', []);
+  const { mentionsTask } = await import('./topic-guard.js');
   let n = 0;
   for (const p of o.promises ?? []) {
+    if (p.what && taches.some(t => !t.done && mentionsTask(t.text, `${p.what} ${p.to}`))) continue;   // 12/12 : déjà dans ses tâches
     // « Dzaryx : confirme que… (déjà fait selon Kouider) » était noté comme promesse de Kouider (28/10)
     if (!p.to || !p.what || /dzaryx|kouider/i.test(p.to) || /d[ée]j[aà] (fait|envoy|transmis|r[ée]gl)|c.est fait|non pr[ée]cis|si ce n.est pas|pas encore fait|^vous\b|interlocuteur/i.test(`${p.what} ${p.to}`) || list.some(x => !x.done && x.to.toLowerCase() === p.to.toLowerCase() && x.what.slice(0, 20).toLowerCase() === p.what.slice(0, 20).toLowerCase())) continue;
     list.push({ id: uid(), to: p.to, what: p.what, due: p.due || new Date(Date.now() + 86_400_000).toISOString().slice(0, 16), source: p.chat ? 'whatsapp' : 'telegram', draft: p.draft, chat: p.chat });

@@ -582,13 +582,13 @@ async function prospectStock(): Promise<number> {
 }
 
 const DRY_KEY = 'prospect:dry_days';
-/** Jours d'affilée où la recherche n'a pas trouvé assez de sociétés. Alerte au 1er, 3e, 7e jour puis chaque semaine. */
+/** Jours d'affilée où la recherche n'a pas trouvé assez de sociétés. Alerte une fois par semaine de suite (12/12 : 1er/3e/7e jour = trop). */
 async function checkDryStock(wanted: number, found: number, stock: number | null): Promise<string | null> {
   if (wanted <= 0) return null;
   if (found >= wanted) { await kvDel(DRY_KEY); return null; }
   const days = Number(await kvGet(DRY_KEY) ?? 0) + 1;
   await kvSet(DRY_KEY, String(days));
-  if (![1, 3, 7].includes(days) && days % 7 !== 0) return null;
+  if (days % 7 !== 0) return null;
   const since = days > 1 ? ` (${days} jours d'affilée)` : '';
   const text = [
     `⚠️ Démarchage : je n'ai trouvé que ${found} société(s) avec un email sur les ${wanted} prévues aujourd'hui${since}.`,

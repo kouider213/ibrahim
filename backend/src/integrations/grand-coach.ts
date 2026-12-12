@@ -133,6 +133,12 @@ async function makeBig3(): Promise<Big3> {
   const yBrief = await kvJson<Brief | null>(KB(addDays(date, -1)), null);   // report seulement des actions du point du jour (pas des anciennes vagues)
   const left = yBrief && y?.items.find(i => !i.done && (i.carried ?? 0) < 2 && !/disponibles?\b/i.test(i.text));   // 27/11 : jamais « voitures disponibles » reporté
   if (left) list = [left.text, ...list.filter(t => t !== left.text)].slice(0, 3);
+  // 12/12 : « tourne une vidéo Fiat 500 X » + « prépare une pub Fiat 500 X » = la même action 2 fois → une seule, complétée par une autre vraie action
+  const { sameTopic } = await import('./topic-guard.js');
+  const kept: string[] = [];
+  for (const t of [...list, 'Réponds aux demandes clients encore ouvertes (WhatsApp / TikTok)', 'Demande à Houari une photo ou une courte vidéo récente d\'une voiture pour tes prochaines pubs'])
+    if (kept.length < 3 && !kept.some(k => k === t || (!/^Réponds à /.test(t) && sameTopic(k, t, 2)))) kept.push(t);
+  list = kept;
   const b: Big3 = { date, items: list.map(text => (left && text === left.text ? { text, carried: (left.carried ?? 0) + 1 } : { text })) };
   await kvPut(K.big3(date), b, 3 * 86_400);
   return b;
@@ -692,7 +698,8 @@ export async function jobGrandCoach(): Promise<void> {
   const at = (h: string, span = 90) => { const d = toMin(hhmm) - toMin(h); return d >= 0 && d < span; };
   const run = async (k: string, f: () => Promise<string | void>, o: { important?: boolean; silent?: boolean; voice?: boolean } = {}) => {
     if (await kvJson<string | null>(`gc:sent:${k}:${date}`, null)) return;
-    if (!o.silent && !(await plus.canSpeak(o.important))) return;
+    // 12/12 : avant 7h30 le texte est gardé pour LE message du matin (digest.ts) → pas d'attente « il conduit », sinon il partait tout seul après
+    if (!o.silent && hhmm >= '07:30' && !(await plus.canSpeak(o.important))) return;
     await kvPut(`gc:sent:${k}:${date}`, '1', 2 * 86_400);
     try {
       const t = await f();
@@ -708,7 +715,7 @@ export async function jobGrandCoach(): Promise<void> {
   if (!off && at('18:30')) await run('soir', eveningCheck, { important: true });
   if (at('21:30', 60)) await run('victoires', async () => { await plus.collectWins(); }, { silent: true });
   if (weekday === 5 && at('17:00')) await run('revue', revue);
-  if (weekday === 6 && at('10:00')) await run('equilibre', async () => `${await equilibre()}\n\n${await plus.wordScore()}\n\n${await import('./grand-coach-futur.js').then(m => m.evolution()).catch(() => '')}`);
+  if (weekday === 6 && at('07:15')) await run('equilibre', async () => `${await equilibre()}\n\n${await plus.wordScore()}\n\n${await import('./grand-coach-futur.js').then(m => m.evolution()).catch(() => '')}`);
   if (weekday === 0 && at('22:00', 120)) await run('snapshot', async () => { await import('./grand-coach-futur.js').then(m => m.snapshot()); }, { silent: true });
   if (date.endsWith('-15') && at('09:00')) await run('futur', async () => import('./grand-coach-futur.js').then(m => m.futur()));
   if (weekday === 0 && at('10:00')) await run('ibrahim', plus.ibrahimQuestion);

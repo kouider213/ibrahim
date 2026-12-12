@@ -158,6 +158,7 @@ export function emitProactive(
     const route = routeOf(chatPayload);
     if (route === 'drop') { console.log(`[mobile-push] inutile, pas envoyé : ${chatPayload.slice(0, 50)}`); return; }
     if (route === 'digest') { digest = true; void addToDigest(chatPayload).catch(() => {}); }
+    if (route === 'app') digest = true;   // historique de l'app seulement
     if (route === 'morning') { digest = true; void addToMorning(chatPayload).catch(() => {}); }
   }
 

@@ -1,3 +1,10 @@
+## 2026-12-12 (2) — un seul message le matin, un sujet = une fois
+- digest.ts : message de 7h30 = coach + briefing allégé (trimMorning) + tâches du jour + WhatsApp sans réponse. BI quotidien, « Démarchage du jour », « Ta nuit », opportunités du samedi = historique de l'app seulement (route 'app'). Équilibre du samedi dans le message de 7h30.
+- Liste de tâches de 8h : ne part que si le message de 7h30 n'est pas parti. Récap de 10h : seulement si une voiture n'est pas rendue. Brief du matin : plus proposé tout seul (AUTO_BRIEF=false), « brief » marche toujours.
+- topic-guard.ts : la Conscience et le gardien des promesses comparent le SUJET (mots), plus le nom du type ; une tâche déjà dans sa liste n'est plus relancée ailleurs.
+- À PAYER : service facultatif jamais configuré = plus d'alerte. Démarchage à sec : alerte 1×/semaine. Grand Coach : 3 actions jamais en double.
+- FORME : réponse dès que les calories sont calculées (conseil envoyé juste après), même phrase déjà dite = valeurs reprises sans IA, bouton « 🔁 Je l'ai mangé encore une fois » dans la fiche repas.
+
 ## 2026-12-12 — revue des messages 10-12/12 + vente « hier »
 - MON ARGENT : « Vendu quand ? Aujourd'hui | Hier (oublié) » dans Ventes ; bouton « → hier » sur chaque vente du jour ; carte Aujourd'hui « 📅 C'était hier » (dernière vente). Route POST /api/mon-argent/move-day (monArgentMoveDay : change le jour de la ligne + cash_log, cash et stock inchangés). App v388.
 - Données : la vente de 20 pièces saisie le 12/12 au matin remise sur le 11/12 (demande de Kouider).

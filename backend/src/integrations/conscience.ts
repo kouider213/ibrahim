@@ -42,6 +42,7 @@ export async function createDecision(title: string, options: DecisionOption[], s
   list.push(d);
   await kvPut(DEC_KEY, list.slice(-20));
   if (send) {
+    await import('./topic-guard.js').then(t => t.noteSaid(title)).catch(() => {});
     // 15/11 Kouider : « des boutons comme sur les notifs FIK, pour cliquer au lieu de taper 1 ou 2 » → envoyé par le bot
     // des notifs (seuls les bots ont des boutons), clic → site → Railway. Si le bot échoue : texte Dzaryx comme avant.
     if (!(await sendDecisionButtons(d, video).catch(() => false)))
@@ -494,7 +495,7 @@ export async function snapshot(): Promise<Record<string, unknown>> {
     // 19/11 : humeur = SUPPOSITION d'après ses mots, vérifiée avec la montre ; vide = ne pas en parler
     humeur_supposee: await import('./mood-guard.js').then(async m => m.moodHintLine(await kvJson<MoodNow | null>('mood:now', null))).catch(() => '') || null,
     // Liberté (son médicament) a son propre suivi : la Conscience n'en voit rien et n'en parle jamais (03/11)
-    decisions_en_attente: decisions.filter(d => !d.title.startsWith('🕊️')).map(d => d.title.slice(0, 80)),
+    decisions_en_attente: decisions.filter(d => !/^(🕊️|📝|🌙)/u.test(d.title)).map(d => d.title.slice(0, 80)),
     salle_de_crise: crisis ? `${crisis.title} — ${crisis.steps.filter(s => !s.done).length} étape(s) restante(s)` : null,
     kouider_a_dit_2h: typedByHim((said ?? []) as Array<{ content: string; created_at: string }>).filter(t => !MED_RE.test(String(t.content))).map(t => `${localNow(Date.parse(t.created_at)).hhmm} ${String(t.content).replace(/^\[[^\]]{20,}\]\s*/s, '').slice(0, 200)}`),
     deja_envoye_3h: sent.filter(s => Date.now() - s.at < 3 * 3600_000).map(s => s.text.slice(0, 140)),
@@ -600,6 +601,8 @@ export async function jobConscience(): Promise<string> {
   if (urgency < 3 && await consciencePaused()) return 'tu (pause)';
   // 30/11 : une pub TikTok a déjà ses boutons (publier / 🎵 ma musique / ne pas publier) → la Conscience ne la relance pas
   if (urgency < 3 && /\bpub\b|tiktok/i.test(`${kind} ${o.text}`) && (await kvJson<Decision[]>(DEC_KEY, [])).some(d => /^🎬/.test(d.title) && Date.now() - d.at < 24 * 3600_000)) return 'tu (pub : ses boutons suffisent)';
+  // 12/12 : le lit d'Ibrahim dit 3 fois en 24 h sous 3 noms (promesse, famille, décision) → on compare le SUJET, pas le nom du type
+  if (urgency < 3) { const why = await import('./topic-guard.js').then(t => t.alreadyCovered(o.text!)).catch(() => null); if (why) return `tu (${why})`; }
   log.push({ id: uid(), at: Date.now(), kind, text: o.text, urgency });
   await kvPut(LOG, log.slice(-200));
   if (o.options?.length) await createDecision(`🧠 ${o.text}`, o.options.map(x => ({ label: x.label, tool: x.tool, input: x.input })));

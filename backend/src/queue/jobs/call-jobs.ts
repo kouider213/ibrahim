@@ -52,6 +52,8 @@ export async function jobDailyRecapCall(): Promise<void> {
     return;
   }
 
+  // 12/12 : départs / retours / aucune location = déjà dans le message de 7h30 → le récap de 10h ne part que pour un vrai problème
+  if (!late.data?.length) return;
   const parts: string[] = ['Voici ton récap du jour.'];
   const nActive = actives.data?.length ?? 0;
   parts.push(nActive ? `${plural(nActive, 'voiture')} en location aujourd'hui.` : `Aucune voiture en location aujourd'hui.`);

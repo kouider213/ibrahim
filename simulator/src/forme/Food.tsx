@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { forme, errText, compressImage, vibrate, type FoodBudget, type FoodCfg, type MealLog, type FoodPart, type FoodDay } from './api.ts';
+import { forme, postJson, errText, compressImage, vibrate, type FoodBudget, type FoodCfg, type MealLog, type FoodPart, type FoodDay } from './api.ts';
 import { F, card, darkCard, btn, ghostBtn, input, Ring, Bar, Sheet, Spinner, Info } from './ui.tsx';
 import { BulkCard, BulkQuiz } from './Bulk.tsx';
 import type { Overview } from './api.ts';
@@ -213,6 +213,11 @@ function MealSheet({ meal, onClose, onBudget }: { meal: MealLog | null; onClose:
     setBusy(true);
     try { onBudget((await forme.foodEdit({ date: meal.date, id: meal.id, ...(del ? { del: true } : { items: keep }) })).budget); } catch (e) { alert(errText(e)); } finally { setBusy(false); }
   };
+  // 12/12 (Kouider : « exactement le même, je l'ai mangé 2× ») : recopié à l'heure d'aujourd'hui, sans photo ni IA
+  const again = async () => {
+    setBusy(true);
+    try { onBudget((await postJson<{ budget: FoodBudget }>('/api/forme/food/quick', { from: { date: meal.date, id: meal.id } })).budget); } catch (e) { alert(errText(e)); } finally { setBusy(false); }
+  };
   return (
     <Sheet open={!!meal} onClose={onClose} title={meal.title}>
       {meal.thumb && <img src={meal.thumb} alt="" style={{ width: '100%', maxHeight: 200, objectFit: 'cover', borderRadius: 18, margin: '8px 0 12px' }} />}
@@ -234,6 +239,7 @@ function MealSheet({ meal, onClose, onBudget }: { meal: MealLog | null; onClose:
       <div style={{ fontSize: 12, color: F.muted, margin: '-4px 2px 10px' }}>Total = somme des lignes. ✕ retire un aliment, puis « Enregistrer ».</div>
       {meal.coach && <div style={{ ...card, fontSize: 13.5, lineHeight: 1.5, whiteSpace: 'pre-wrap', marginBottom: 12 }}>{meal.coach}</div>}
       <button disabled={busy} onClick={() => void save()} style={{ ...btn, width: '100%' }}>{busy ? '…' : 'Enregistrer'}</button>
+      <button disabled={busy} onClick={() => void again()} style={{ ...ghostBtn, width: '100%', marginTop: 8 }}><Ico e="🔁" />Je l'ai mangé encore une fois</button>
       <button disabled={busy} onClick={() => { if (confirm('Supprimer ce repas ?')) void save(true); }} style={{ ...ghostBtn, width: '100%', marginTop: 8, color: F.red }}>Supprimer ce repas</button>
     </Sheet>
   );
