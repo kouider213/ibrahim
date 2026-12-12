@@ -117,6 +117,9 @@ export default function MonArgentScreen() {
   // 09/12 : « pour qui ? » (fichier clients) et vente À CRÉDIT (stock sorti, argent quand il paie → ardoise)
   const [who, setWho] = useState('');
   const [credit, setCredit] = useState(false);
+  // 12/12 Kouider : « j'ai vendu 20 snus hier, je les ai notés ce matin et c'est compté pour aujourd'hui » → choisir le jour de la vente
+  const [forDay, setForDay] = useState<'today' | 'hier'>('today');
+  const yesterday = (() => { const t = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Brussels' }).format(new Date()); const d = new Date(`${t}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); })();
   const sell = (body: { qty: number; tarif?: string; total?: number }, done: () => void) => {
     const name = who.trim();
     if (credit && name) {
@@ -127,7 +130,8 @@ export default function MonArgentScreen() {
         .catch(e => flash(e instanceof Error ? e.message.replace(/^API \d+: /, '') : 'Erreur')).finally(() => setBusy(false));
       return;
     }
-    void post('/api/mon-argent/add', { cat: 'snus', ...body, ...(pid ? { pid } : {}), ...(name ? { who: name } : {}) }, r => { done(); setWho(''); flash(`✅ ${r.message}`); });
+    const hier = forDay === 'hier';
+    void post('/api/mon-argent/add', { cat: 'snus', ...body, ...(pid ? { pid } : {}), ...(name ? { who: name } : {}), ...(hier ? { date: yesterday } : {}) }, r => { done(); setWho(''); setForDay('today'); flash(`✅ ${r.message}${hier ? ' — compté pour hier' : ''}`); });
   };
   const saveSnus = () => qty > 0 && sell({ qty, tarif }, () => setQty(0));
   const quickTen = (tarif: 'lot' | 'six') => sell({ qty: 10, tarif }, () => setQty(0));
@@ -223,6 +227,8 @@ export default function MonArgentScreen() {
                   <span style={{ width: 7, height: 7, borderRadius: 4, background: l.amount < 0 ? T.bad : T.ok, flexShrink: 0 }} />
                   <span style={{ flex: 1, fontSize: 14, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.label}</span>
                   <span className="dz-num" style={{ fontSize: 14, fontWeight: 600, color: l.amount < 0 ? T.bad : T.text }}>{l.amount < 0 ? '−' : '+'}{fm(Math.abs(l.amount))}</span>
+                  {l.kind === 'vente' && <button onClick={() => { if (window.confirm(`Mettre cette vente (${l.time ?? ''} ${fm(Math.abs(l.amount))}) sur HIER ? Le cash ne change pas.`)) void post('/api/mon-argent/move-day', { key: l.key, date: yesterday }, r => flash(`📅 ${r.message ?? 'Déplacée sur hier'}`)); }}
+                    aria-label="Mettre sur hier" style={{ ...iconBtn, width: 'auto', padding: '0 8px', fontSize: 11.5, fontWeight: 600, fontFamily: T.font }}>→ hier</button>}
                   <button onClick={() => { if (window.confirm(`Supprimer cette ligne (${l.time ?? ''} ${fm(Math.abs(l.amount))}) ?`)) void post('/api/mon-argent/undo', { key: l.key }, () => flash('🗑️ Ligne supprimée')); }}
                     aria-label="Supprimer" style={iconBtn}><Icon name="x" size={14} stroke={2.2} /></button>
                 </div>
@@ -270,6 +276,8 @@ export default function MonArgentScreen() {
               </div>
             </>}
             {o.tarifs.length > 0 && <div style={{ marginBottom: 14 }}><Segmented value={tarif} onChange={setTarif} items={o.tarifs.map(t => ({ id: t.id, label: `${t.label} · ${t.hint}` }))} /></div>}
+            <div style={subLabel}>Vendu quand ?</div>
+            <div style={{ marginBottom: 14 }}><Segmented value={forDay} onChange={v => setForDay(v as 'today' | 'hier')} items={[{ id: 'today', label: "Aujourd'hui" }, { id: 'hier', label: 'Hier (oublié)' }]} /></div>
             <div style={subLabel}>Pour qui ? <span style={{ fontWeight: 400, textTransform: 'none', letterSpacing: 0 }}>(facultatif)</span></div>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 }}>
               <input value={who} onChange={e => setWho(e.target.value)} placeholder="Prénom du client" style={{ ...inputStyle, flex: 1, minWidth: 0 }} />
@@ -296,7 +304,7 @@ export default function MonArgentScreen() {
             <div ref={valRef} style={{ display: 'flex', gap: 8, marginTop: 10 }}>
               {qty > 0 && <Btn variant="ghost" onClick={() => setQty(0)} style={{ minHeight: 54 }}>Annuler</Btn>}
               <button disabled={busy || !qty} onClick={saveSnus} style={{ flex: 1, minHeight: 54, borderRadius: 16, border: 'none', background: qty ? T.ok : 'var(--dz-track)', color: qty ? '#fff' : T.faint, fontFamily: T.font, fontSize: 15.5, fontWeight: 600, cursor: qty ? 'pointer' : 'default', letterSpacing: '-0.015em', boxShadow: qty ? `0 14px 30px -14px ${T.ok}` : 'none' }}>
-                {busy ? 'Enregistrement…' : qty ? `${credit && who.trim() ? `À crédit pour ${who.trim()} :` : 'Valider'} ${qty} pièce${qty > 1 ? 's' : ''}${curModel ? ` · ${curModel.label}` : ''}` : 'Valider la vente'}
+                {busy ? 'Enregistrement…' : qty ? `${credit && who.trim() ? `À crédit pour ${who.trim()} :` : 'Valider'} ${qty} pièce${qty > 1 ? 's' : ''}${curModel ? ` · ${curModel.label}` : ''}${forDay === 'hier' && !(credit && who.trim()) ? ' · hier' : ''}` : 'Valider la vente'}
               </button>
             </div>
           </Panel>

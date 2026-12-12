@@ -45,6 +45,12 @@ export function MonArgentMini() {
   };
   const take = () => { const v = window.prompt('Combien tu as pris sur l\'argent d\'aujourd\'hui (€) ?', ''); const n = Number(String(v ?? '').replace(',', '.')); if (n > 0) void post('/api/mon-argent/prise', { amount: n }, 'Noté'); };
   const undoLast = () => { if (last && window.confirm(`Annuler « ${last.label} » (${last.time ?? ''}, ${money(Math.abs(last.amount))}) ?`)) void post('/api/mon-argent/undo', { key: last.key }, 'Annulé'); };
+  // 12/12 : la dernière vente était d'hier (oubliée, notée ce matin) → 1 tap pour la mettre sur hier, cash inchangé
+  const toYesterday = () => {
+    if (!last || last.kind !== 'vente') return;
+    const t = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Brussels' }).format(new Date()); const d = new Date(`${t}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - 1);
+    if (window.confirm(`Mettre « ${last.label} » (${money(Math.abs(last.amount))}) sur HIER ?`)) void post('/api/mon-argent/move-day', { key: last.key, date: d.toISOString().slice(0, 10) }, 'Mis sur hier');
+  };
   const stockLow = (o.extras?.stock?.pieces ?? 99) <= 30;
   const tileBtn = (on?: boolean) => ({ flex: 1, minWidth: 0, minHeight: 48, borderRadius: 14, border: `1px solid ${on ? 'transparent' : 'var(--dz-card-line)'}`, background: on ? T.ok : 'var(--dz-track)', color: on ? '#fff' : T.text, fontSize: 15, fontWeight: 600, fontFamily: T.font, cursor: 'pointer', letterSpacing: '-0.02em' } as const);
   const linkS = { background: 'none', border: 'none', padding: 0, fontFamily: T.font, fontSize: 13, fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 5 } as const;
@@ -94,6 +100,7 @@ export function MonArgentMini() {
         <button onClick={() => setOut(v => v ? null : { cat: '', amount: '' })} style={{ ...linkS, color: T.bad }}><Icon name="minus" size={14} />Pris du cash</button>
         <button onClick={take} style={{ ...linkS, color: T.muted }}>Pris sur les ventes</button>
         {last && <button onClick={undoLast} style={{ ...linkS, color: T.muted }}><Icon name="undo" size={14} />Annuler</button>}
+        {last?.kind === 'vente' && <button onClick={toYesterday} style={{ ...linkS, color: T.muted }}>📅 C'était hier</button>}
       </div>}
       {out && qty === 0 && !free && <div style={{ marginTop: 12 }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0,1fr))', gap: 6 }}>

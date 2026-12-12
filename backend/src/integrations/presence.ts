@@ -172,6 +172,17 @@ async function briefFacts(): Promise<string> {
   ]);
   // 07/11 : « travail jusqu'à 21h » dans le brief (déduit du « 21:00 temps famille » de l'agenda) alors qu'il finit à 20h
   const workEnd = await import('./kouider-dossier.js').then(m => m.workEndToday()).catch(() => null);
+  // 12/12 : « Dimanche matin (jour off) : envoie les mails » alors que le dimanche n'est libre qu'à partir de 18h → vrais congés des 7 jours
+  const offs = await import('./kouider-dossier.js').then(async m => {
+    const out: string[] = [];
+    for (let i = 1; i <= 7; i++) {
+      if (!(await m.hasDayOff(i))) continue;
+      const from = await m.dayOffFrom(i);
+      const nm = new Date(Date.now() + i * 86_400_000).toLocaleDateString('fr-FR', { timeZone: TZ, weekday: 'long', day: 'numeric' });
+      out.push(`${nm} ${from ? `(libre seulement à partir de ${from})` : '(toute la journée)'}`);
+    }
+    return out.join(' ; ');
+  }).catch(() => '');
   const carCount: Record<string, number> = {};
   for (const v of (cv.data ?? []) as Array<{ cars?: { name?: string } | null }>) { const n = v.cars?.name ?? '?'; carCount[n] = (carCount[n] ?? 0) + 1; }
   const topCars = Object.entries(carCount).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n, c]) => `${n} ${c}`).join(', ');
@@ -185,6 +196,7 @@ async function briefFacts(): Promise<string> {
     prospects?.lines.length ? `- Prospection :\n  ${prospects.lines.join('\n  ')}` : '- Prospection : rien de noté',
     `AUJOURD'HUI :`,
     workEnd ? `- Travail : il FINIT à ${workEnd} (horaire fixe, plus fort que l'agenda ; le temps famille commence après)` : '',
+    offs ? `- Prochains congés (n'en invente pas d'autres, respecte l'heure) : ${offs}` : '',
     `- Agenda : ${evs.length ? evs.join(' ; ') : 'rien de prévu'}`,
     sport?.slot ? `- Sport : ${sport.label} ${hm(Date.parse(sport.slot.start))}${sport.arrived ? ' (déjà à la salle / faite)' : sport.skipped ? ' (annulée)' : ''}` : '',
     `- Locations : départs ${type(departs.data) || 'aucun'} ; retours ${type(returns.data) || 'aucun'}${late.data?.length ? ` ; ⚠️ ${late.data.length} voiture(s) pas rendue(s)` : ''}`,
@@ -193,7 +205,7 @@ async function briefFacts(): Promise<string> {
   ].filter(Boolean).join('\n');
 }
 
-const BRIEF_SYSTEM = `Tu es Dzaryx, le bras droit de Kouider (FIK Conciergerie : location de voitures à Oran, FIK Sites). Tu lui fais son BRIEF DU MATIN à partir des FAITS fournis — n'invente AUCUN chiffre, client, mail ni événement.
+const BRIEF_SYSTEM = `Tu es Dzaryx, le bras droit de Kouider (FIK Conciergerie : location de voitures à Oran ; FIK Sites est arrêté depuis le 09/12, n'en parle pas). Tu lui fais son BRIEF DU MATIN à partir des FAITS fournis — n'invente AUCUN chiffre, client, mail ni événement.
 Réponds en JSON strict : {"written": "...", "spoken": "..."}
 - written : message Telegram, sections avec émojis (📊 Hier, 📅 Aujourd'hui, 📬 Mails, 📲 WhatsApp, 🌐 Site, 💡 3 conseils concrets pour aujourd'hui tirés des faits, 🔥 une phrase de motivation). Court et clair, tutoiement.
 - Il n'a AUCUNE pause au travail (19/11 : « relance-les ce matin » alors qu'il travaille jusqu'à 13h) : un conseil business se place sur un créneau LIBRE de l'agenda avant le travail (jamais sur « Manger avant le travail »), ou un jour de congé — jamais « pendant le travail ». 01/12 : « envoie tes mails ce soir après 20h » ET « respecte ta coupure de 20h pour la famille » dans le même brief → après la fin du travail c'est la FAMILLE : n'y place aucune tâche FIK. Les 3 conseils ne doivent jamais se contredire.

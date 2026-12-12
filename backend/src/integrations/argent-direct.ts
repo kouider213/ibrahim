@@ -40,7 +40,7 @@ export type MoneyCommand = {
   /** 11/11 : « aucun / rien gagné aujourd'hui, pas eu le temps » → journée à 0 € (05/11 : « ⚠️ Je n'ai pas exécuté cette action ») */
   zero?: { date: string };
   /** 27/11 « 3 pièces », « 10 pièces à 5 », « 12 pièces lot » = des PIÈCES de snus (prix calculé comme dans l'app) */
-  pieces?: { qty: number; tarif: string; date: string; pid?: string; who?: string };
+  pieces?: { qty: number; tarif: string; date: string; pid?: string; who?: string; total?: number };
   /** 27/11 « j'ai 12000 sur le compte » (exemple), « épargne 12 000 » (la réponse elle-même disait de l'écrire comme ça, et rien n'était compris) */
   savings?: number;
   /** 27/11 soir « j'ai dû prendre -20 € sur le cash d'aujourd'hui » = pris sur les VENTES DU JOUR (pas le cash global) */
@@ -135,6 +135,16 @@ export function parseMoneyCommand(raw: string): MoneyCommand | null {
     if (pc && !/\?|combien|appart|logement|maison|chambre|\bf[1-6]\b|studio|pi[eè]ces? (?:détachée|auto|moteur)/i.test(msg)) {
       const qty = Number(pc[1]);
       if (qty >= 1 && qty <= 500) return { pieces: { qty, tarif: pc[2] === '5' ? 'cinq' : pc[2] === '6' ? 'six' : pc[3] ? 'lot' : 'normal', date: dayOf(msg, today) ?? today, ...(aliasHit(msg) ? { pid: aliasHit(msg)! } : {}), ...whoOf(msg) } };
+    }
+    // 12/12 : « hier j'ai vendu 20 snus » était lu 20 € → « vendu N snus » (sans €) = N PIÈCES (« snus 150 » seul reste des euros)
+    const vt = msg.match(/\bvendu\s+(\d{1,3})\s+(?:snus|boites?|boîtes?|pi[eè]ces?)\s+(?:pour|à|a)\s+(\d{1,4})\s*(?:€|e\b|euros?)\s*(?:en tout|au total)?/i);
+    if (vt && !/\?|combien/i.test(msg) && Number(vt[1]) >= 1 && Number(vt[2]) > Number(vt[1]) * 2) {
+      return { pieces: { qty: Number(vt[1]), tarif: 'libre', total: Number(vt[2]), date: dayOf(msg, today) ?? today, ...(aliasHit(msg) ? { pid: aliasHit(msg)! } : {}), ...whoOf(msg) } };
+    }
+    const vs = msg.match(/\bvendu\s+(\d{1,3})\s+(?:snus|boites?|boîtes?)\b(?!\s*(?:pour|à|a)\s*\d+\s*(?:€|e\b|euros?))/i);
+    if (vs && !/\?|combien|€|euros?\b/i.test(msg)) {
+      const qty = Number(vs[1]); const at = msg.match(/(?:à|a)\s*([56])\s*(?:€|e\b|euros?)?/i);
+      if (qty >= 1 && qty <= 300) return { pieces: { qty, tarif: at?.[1] === '5' ? 'cinq' : at?.[1] === '6' ? 'six' : /\blot\b/i.test(msg) ? 'lot' : 'normal', date: dayOf(msg, today) ?? today, ...(aliasHit(msg) ? { pid: aliasHit(msg)! } : {}), ...whoOf(msg) } };
     }
     // « 3 <modèle> », « hier 2 <modèle> à 5 » : un nombre + un produit de SON catalogue (privé) = des pièces de ce produit
     const pid = !/\?|combien/i.test(msg) ? aliasHit(msg) : null;
@@ -371,7 +381,7 @@ export async function runMoneyCommand(c: MoneyCommand): Promise<string> {
     return `✅ ${msg[0]!.toUpperCase()}${msg.slice(1)}.\n💵 Argent ${t === "aujourd'hui" ? "d'aujourd'hui" : `du ${t}`} (lu à ${m.readAt}) : ventes ${eur(m.ventes)}${m.pris ? ` − pris ${eur(m.pris)}` : ''} = ${eur(m.net)}${m.last ? ` · dernière ligne ${m.last}` : ''}.\n💵 Cash : ${eur(((await loadFinances()) as { sideCash?: number }).sideCash ?? 0)}.`;
   }
   if (c.pieces) {
-    const r = await (await import('./mon-argent.js')).monArgentAdd({ cat: 'snus', qty: c.pieces.qty, tarif: c.pieces.tarif, date: c.pieces.date, ...(c.pieces.pid ? { pid: c.pieces.pid } : {}), ...(c.pieces.who ? { who: c.pieces.who } : {}) });
+    const r = await (await import('./mon-argent.js')).monArgentAdd({ cat: 'snus', qty: c.pieces.qty, tarif: c.pieces.tarif, date: c.pieces.date, ...(c.pieces.total ? { total: c.pieces.total } : {}), ...(c.pieces.pid ? { pid: c.pieces.pid } : {}), ...(c.pieces.who ? { who: c.pieces.who } : {}) });
     const st = await (await import('./mon-argent.js')).snusStock().catch(() => null);
     return `✅ ${r[0]!.toUpperCase()}${r.slice(1)}${c.pieces.date !== localNow().date ? ` le ${label(c.pieces.date)}` : ''}.${st ? ` Stock : ≈ ${st.pieces} pièces.` : ''}`;
   }
