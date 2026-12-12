@@ -1,3 +1,8 @@
+## 2026-12-12 (3) — plan de départ : plus de business compté tout seul
+- plan-biz.ts (kv perso:plan:biz) : un projet noté (AdBlue) n'est plus compté dans la date de départ ; seulement les business que Kouider ajoute (fiche « Ton plan de départ » › Mes business à lancer, ou Telegram projet_business action 'plan'). Deux types : sa part €/mois, ou jours de location FIK en plus × sa vraie marge par jour. Début, mise de départ, pause, « sans ces business : … ».
+- perso-projection : bénéfice snus MESURÉ sur les ventes notées (dès 14 jours) au lieu du chiffre annoncé ; dépenses de vie = au moins ce qui reste après son épargne fixe (le journal incomplet donnait une vie presque gratuite → dates trop optimistes).
+- Fiche : « Cette date compte sur » (salaire épargné modifiable, snus, FIK). Route POST /api/mon-argent/plan-biz. App v390.
+
 ## 2026-12-12 (2) — un seul message le matin, un sujet = une fois
 - digest.ts : message de 7h30 = coach + briefing allégé (trimMorning) + tâches du jour + WhatsApp sans réponse. BI quotidien, « Démarchage du jour », « Ta nuit », opportunités du samedi = historique de l'app seulement (route 'app'). Équilibre du samedi dans le message de 7h30.
 - Liste de tâches de 8h : ne part que si le message de 7h30 n'est pas parti. Récap de 10h : seulement si une voiture n'est pas rendue. Brief du matin : plus proposé tout seul (AUTO_BRIEF=false), « brief » marche toujours.

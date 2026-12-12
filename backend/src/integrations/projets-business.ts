@@ -128,6 +128,7 @@ async function etude(p: Projet): Promise<string> {
 export async function projetTool(input: Record<string, unknown>): Promise<string> {
   const action = String(input['action'] ?? 'list');
   const l = await load();
+  if (action === 'plan') return (await import('./plan-biz.js')).planBizTool(input);
   if (action === 'list') return l.length ? ['💼 TES PROJETS', ...l.map(p => `• ${p.name}${p.partner ? ` (avec ${p.partner})` : ''} — ${p.offers.length} offre(s), ${p.costs.length} coût(s)${p.studies.length ? `, étude du ${p.studies.at(-1)!.at.slice(8, 10)}/${p.studies.at(-1)!.at.slice(5, 7)}` : ''}`)].join('\n') : '💼 Aucun projet. Dis « nouveau projet … avec Houari bof » et décris-le.';
   // 30/11 : « combien ça me coûterait d'ouvrir X en Algérie, c'est intéressant ? » → un seul appel : projet créé (ou repris) + étude lancée
   if (action === 'idee') {

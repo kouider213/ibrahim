@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { requireMobileAuth } from '../middleware/auth.js';
-import { monArgentOverview, monArgentAdd, monArgentUndo, monArgentBalances, monArgentAdvise, fikInsights, departDetail, setGoals, monArgentSettings, setSnusStock, snusArrivage, monArgentExpense, monArgentTransfer, monArgentTake, monArgentSetDay, monArgentIncome, monArgentRecurrentDelete, monArgentIncomeDelete, monArgentIncomeEdit, monArgentMoveDay } from '../../integrations/mon-argent.js';
+import { monArgentOverview, monArgentAdd, monArgentUndo, monArgentBalances, monArgentAdvise, fikInsights, departDetail, setGoals, setPlanBusiness, monArgentSettings, setSnusStock, snusArrivage, monArgentExpense, monArgentTransfer, monArgentTake, monArgentSetDay, monArgentIncome, monArgentRecurrentDelete, monArgentIncomeDelete, monArgentIncomeEdit, monArgentMoveDay } from '../../integrations/mon-argent.js';
 
 // Page « MON ARGENT » de l'app (27/11) : ventes hors FIK, soldes, meilleurs jours. PRIVÉ : compte Kouider seulement.
 const router = Router();
@@ -25,6 +25,7 @@ router.post('/advise', async (req, res) => { try { res.json({ answer: await monA
 // Plan par étapes (maison, voiture, départ…) + leviers + 20 options ; ses étapes à lui
 router.get('/plan', async (req, res) => { try { res.json(await departDetail(req.query['force'] === '1')); } catch (e) { fail(res, e); } });
 router.post('/goals', async (req, res) => { try { await setGoals(Array.isArray(req.body?.goals) ? req.body.goals : []); res.json(await departDetail()); } catch (e) { fail(res, e); } });
+router.post('/plan-biz', async (req, res) => { try { await setPlanBusiness(req.body ?? {}); res.json(await departDetail(true)); } catch (e) { fail(res, e); } });
 // 27/11 soir : objectifs, stock, arrivage, dépense, dépôt/retrait, PDF du mois
 const act = (f: (b: Record<string, unknown>) => Promise<unknown>) => async (req: import('express').Request, res: import('express').Response) => {
   try { const message = await f((req.body ?? {}) as Record<string, unknown>); res.json({ message: typeof message === 'string' ? message : 'OK', overview: await monArgentOverview() }); } catch (e) { fail(res, e); }
