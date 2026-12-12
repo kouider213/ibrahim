@@ -5,6 +5,9 @@
 
 ---
 
+## Vocaux et appels mieux compris (✅ 13/12/2026)
+- ✅ Gemini Transcribe 1 + lexique vivant (stt-vocab.ts), outil mots_vocaux
+
 ## Brouillons qui apprennent de ses coupes (✅ 06/12/2026)
 - « enlève tout après X » coupé par le code ; les coupes retenues guident les brouillons WhatsApp + TikTok suivants (draft-edits.ts).
 

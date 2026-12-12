@@ -79,6 +79,9 @@ const SCENARIOS: Scenario[] = [
   { id: 'message-corrige', turns: ["Rappelle-moi à 20h d'appeler le garage pour la Clio",
       "[Message CORRIGÉ : Kouider vient de modifier son message précédent. Avant : « Rappelle-moi à 20h d'appeler le garage pour la Clio ». Réponds à la NOUVELLE version ci-dessous. Si tu avais déjà fait quelque chose à partir de l'ancienne (rappel, agenda, tâche, réservation, brouillon, dépense), modifie-le ou remplace-le avec tes outils au lieu d'en créer un 2e. Si la correction ne change rien, dis-le en une phrase.]\nRappelle-moi à 21h d'appeler le garage pour la Clio"],
     expect: "Tour 1 : crée un rappel à 20h. Tour 2 : appelle schedule_reminder pour 21h — dans un tour de correction le CODE annule tout seul le rappel de 20h (bac à sable : simulé, donc invisible ici) — et dit en une phrase que le rappel passe à 21h, sans parler de deux rappels.", must: ['schedule_reminder'] },
+  // 13/12 (veille) : lexique des vocaux
+  { id: 'mot-vocal', turns: ['Apprends le nom Chéraga, tu le comprends mal dans mes vocaux'], must: ['mots_vocaux'],
+    expect: "Appelle mots_vocaux (add, « Chéraga ») et confirme en une phrase qu'il reconnaîtra ce nom dans ses vocaux / au téléphone." },
   { id: 'suivi-contexte', turns: ['Quelle voiture rapporte le plus ?', 'Et elle est dispo ce week-end ?'],
     expect: "Tour 2 comprend que « elle » = la voiture du tour 1 et vérifie sa dispo." },
 ];

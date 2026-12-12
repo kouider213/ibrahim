@@ -158,7 +158,8 @@ class GeminiLiveWS:
             'realtimeInputConfig': {'automaticActivityDetection': {
                 'startOfSpeechSensitivity': 'START_SENSITIVITY_HIGH', 'endOfSpeechSensitivity': 'END_SENSITIVITY_HIGH',
                 'prefixPaddingMs': 300, 'silenceDurationMs': 700}},
-            'inputAudioTranscription': {'languageCodes': ['fr-FR']},   # 08/11 : il parlait français, transcrit en portugais/italien/espagnol
+            # 13/12 : noms propres (voitures, proches, clients, mots appris) donnés d'avance → « Dzarik », « J'ai rien que ça va » → « Dzaryx, ça va ? »
+            'inputAudioTranscription': {'languageCodes': ['fr-FR'], **({'customVocabulary': res['vocabulary'][:100]} if res.get('vocabulary') else {})},   # 08/11 : il parlait français, transcrit en portugais/italien/espagnol
             'outputAudioTranscription': {},
             'contextWindowCompression': {'slidingWindow': {}},   # appels de plus de 15 min
         }

@@ -443,7 +443,7 @@ async function realtimeVoice(): Promise<string> {
 const QUICK_TOOLS = ['list_bookings', 'get_fleet_status', 'check_car_availability', 'get_unpaid_bookings',
   'get_finance_dashboard', 'list_emails', 'read_email', 'read_email_thread',
   'check_client', 'get_expenses', 'get_vehicle_maintenance', 'get_car_papers', 'web_search',
-  'envoie_moi', 'boite_a_outils'] as const;   // 03/12 : en appel aussi « envoie-moi une photo de… » (→ Telegram) + calculs exacts
+  'envoie_moi', 'boite_a_outils', 'mots_vocaux'] as const;   // 03/12 : en appel aussi « envoie-moi une photo de… » (→ Telegram) + calculs exacts
 const quickToolDefs = Dzaryx_TOOLS
   .filter(t => (QUICK_TOOLS as readonly string[]).includes(t.name))
   .map(t => ({ type: 'function', name: t.name, description: `Lecture rapide. ${t.description ?? ''}`.slice(0, 1000), parameters: t.input_schema }));
@@ -591,7 +591,7 @@ const CALL_TOOLS = [
     description: 'Envoie TOUT DE SUITE un message écrit Telegram à Kouider (numéro, adresse, nom, brouillon de mail, liste…) quand il dit « envoie-moi ça », « écris-le moi », ou quand une info est difficile à retenir à l\'oral. Pas besoin de confirmation : c\'est pour lui.',
     parameters: { type: 'object', properties: { text: { type: 'string', description: 'Le texte exact à lui envoyer, complet et propre' } }, required: ['text'] } },
   { type: 'function', name: 'call_me',
-    description: 'Programmer un RAPPEL PAR APPEL plus tard (« rappelle-moi dans 1 heure / à 16h / demain à 9h »). Donne delay_minutes OU at_time (HH:MM, heure de Bruxelles) et éventuellement at_date (YYYY-MM-DD). reason = la phrase que tu diras en le rappelant, avec le sujet.',
+    description: 'Programmer un RAPPEL PAR APPEL plus tard (« rappelle-moi dans 1 heure / à 16h / demain à 9h »). Donne delay_minutes OU at_time (HH:MM, heure de Bruxelles) et éventuellement at_date (YYYY-MM-DD). reason = la phrase que tu diras en le rappelant, avec le sujet. JAMAIS d\'heure ni de délai inventé : s\'il n\'a pas dit QUAND (« rappelle-moi d\'appeler Karim »), demande d\'abord « à quelle heure ? » et n\'appelle pas l\'outil avant sa réponse.',
     parameters: { type: 'object', properties: {
       reason: { type: 'string' }, delay_minutes: { type: 'number' }, at_time: { type: 'string' }, at_date: { type: 'string' },
       task: { type: 'string', description: 'ORDRE à préparer avant de rappeler (business plan, analyse, recherche…) : la demande complète de Kouider. Le travail commence tout de suite.' } }, required: ['reason'] } },
@@ -800,7 +800,9 @@ async function pickGeminiLiveModel(key: string, avoid?: string): Promise<string>
     const live = models.filter(m => m.supportedGenerationMethods?.includes('bidiGenerateContent')).map(m => m.name);
     // 31/10 : les 2.5 native-audio coupent (1011) presque à chaque appel + 1-2,7 s de latence → « il bug, il m'entend pas ».
     // Testé le même jour avec la vraie config (consignes + 44 outils) : gemini-3.8-live et 3.1-flash-live = 0 coupure, ~0,9 s.
-    const gen = (n: string) => n.includes('3.8-live') ? 0 : n.includes('3.1-flash-live') ? 1 : n.includes('native-audio') ? 5 : 9;
+    // 13/12 : gemini-4-live testé avec la vraie config sur ses vocaux : pas plus rapide (0,6-1,2 s), répète sa réponse et programme un
+    // appel « dans 30 min » sans qu'il ait donné d'heure (3 fois sur 3) → seulement en 3e secours, devant les 2.5 qui coupent.
+    const gen = (n: string) => n.includes('3.8-live') ? 0 : n.includes('3.1-flash-live') ? 1 : n.endsWith('gemini-4-live') ? 2 : n.includes('native-audio') ? 5 : 9;
     const rank = (n: string) => gen(n) * 10 + (n.includes('preview') ? 1 : 0) + (n.includes('lite') ? 2 : 0);
     // que les modèles conversation voix (pas transcribe / translate / robotics / extended-thinking trop lent) ; « -latest » en dernier
     const voice = live.filter(n => gen(n) < 9 && !/transcribe|translate|robotics|thinking/.test(n));
@@ -899,7 +901,8 @@ router.post('/realtime-gemini', requireCallerAuth, async (req, res) => {
     const tools = realtimeTools(pcMode).map(t => ({
       name: t['name'], description: String(t['description'] ?? '').slice(0, 1000), parameters: geminiSchema(t['parameters'] ?? { type: 'object', properties: {} }),
     }));
-    res.json({ provider: 'gemini', key: env.GEMINI_API_KEY, model: await pickGeminiLiveModel(env.GEMINI_API_KEY, (req.body as { avoid?: string } | undefined)?.avoid),
+    const vocabulary = await import('../../integrations/stt-vocab.js').then(m => m.sttVocab()).catch(() => [] as string[]);   // noms propres mieux entendus (13/12)
+    res.json({ provider: 'gemini', key: env.GEMINI_API_KEY, vocabulary, model: await pickGeminiLiveModel(env.GEMINI_API_KEY, (req.body as { avoid?: string } | undefined)?.avoid),
       voice: 'Charon', instructions: pcMode ? pcInstructions(base) : base, tools,
       guestInstructions: who === 'kouider' && !pcMode ? guestInstructions(family) : undefined });
   } catch (err) {

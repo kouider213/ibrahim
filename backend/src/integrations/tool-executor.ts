@@ -523,6 +523,7 @@ async function _dispatch(
       case 'forme_bilan':                return await (await import('./forme-report.js')).formeReportTool(input);
       // ─── PHASE 15 — Recherche images ───
       case 'search_images':              return await searchImages(input);
+      case 'mots_vocaux':                return await import('./stt-vocab.js').then(m => m.motsVocauxTool(input));
       case 'boite_a_outils':             return await import('./boite-outils.js').then(m => m.boiteOutilsTool(input, sessionId));
       case 'envoie_moi':                 return await import('./envoie-moi.js').then(m => m.envoieMoiTool(input, sessionId));
       // ─── GOOGLE CALENDAR ───
