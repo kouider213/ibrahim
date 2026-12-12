@@ -1,3 +1,10 @@
+## 2026-12-13 — veille hebdo : vocaux et appels mieux compris (Gemini Transcribe 1 + lexique)
+- transcribe.ts : **Gemini Transcribe 1** (Google, 10/12, gratuit 300/jour, ~0,5 s) en premier pour les vocaux de Kouider (Telegram, app) et des clients (WhatsApp) ; Whisper prend le relais si panne/quota/12 s. Testé sur 4 vrais vocaux : « Dzarik… Pod9 » → « Dzaryx… Pas de neuf ? », « Adéblu » → « AdBlue ». Darija client comprise, silence = vide.
+- stt-vocab.ts : **lexique vivant** (voitures, proches, clients des 60 derniers jours, mots appris), 100 mots max, gardé 10 min ; aussi donné aux appels (Gemini 3.8 Live, customVocabulary). Outil `mots_vocaux` : « apprends le nom X ». kv stt:mots / stt:ignore.
+- Appels : « rappelle-moi d'appeler X » sans heure → il demande l'heure au lieu d'inventer un délai (call_me).
+- **Gemini 4 Live testé et écarté** (02/12) avec la vraie config : pas plus rapide, se répète, programme un appel sans heure donnée 3 fois sur 3 → 3e secours seulement.
+- Repéré, pas fait : Gemini 4 Live Translate (interprète vocal 70 langues), séparation des voix dans les réunions (Transcribe 1), Nano Banana 3 (payant), outils asynchrones de l'API Claude (cerveau gratuit → inutile), Hermes 1.0 (approbations à la voix, objectifs qui se relancent seuls : déjà là en grande partie), OpenClaw 2026.12 (modèles d'agents, inutile ici).
+
 ## 2026-12-12 (4) — FORME : la bonne photo pour chaque exercice
 - exercise-lib.ts : photo = 1. choisie par Kouider (kv sport:exlib:photo) 2. nom EXACT de la bibliothèque 3. règles KNOWN précises (poignets, inversé, incliné, machine, poulie basse…) 4. IA. Avant, 339 exercices sur 824 changeaient de photo après « Remplacer par » ; 19 exercices de ses séances corrigés. Exercice sans bonne photo = schéma du muscle, plus une photo d'un autre mouvement. Noms « … Leverage » traduits.
 - Fiche d'exercice : « Mauvaise photo ? Changer la photo » (POST /api/forme/exphoto), gardée partout.

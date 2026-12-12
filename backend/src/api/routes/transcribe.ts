@@ -2,21 +2,23 @@ import { Router } from 'express';
 import { requireMobileAuth } from '../middleware/auth.js';
 import { env } from '../../config/env.js';
 import { isOut, noteFailure } from '../../integrations/credit-guard.js';
+import { sttVocab } from '../../integrations/stt-vocab.js';
 
 const router = Router();
 
-/** Transcription réutilisable (Souffleur, réunions, vocaux WhatsApp) : Groq → OpenAI → Gemini, langue libre par défaut. */
+/** Transcription réutilisable (Souffleur, réunions, vocaux WhatsApp) : Gemini Transcribe 1 → Groq → OpenAI → Gemini, langue libre par défaut. */
 export async function transcribeAudio(audio: string, mimeType: string, language?: string, neutral = false): Promise<{ text: string; provider: string }> {
   // neutral : quelqu'un d'autre que Kouider parle (souffleur, vocal client) → pas de consigne « surtout du français »,
   // sinon Whisper TRADUIT l'arabe en français au lieu de le transcrire (« dinar » devenait « $ »)
   const chain: Array<{ key: string; fn: () => Promise<string> }> = [];
+  if (env.GEMINI_API_KEY) chain.push({ key: 'transcribe1', fn: () => transcribeWithTranscribe1(audio, mimeType, language, neutral) });
   if (env.GROQ_API_KEY)   chain.push({ key: 'groq',      fn: () => transcribeWithGroq(audio, mimeType, language, neutral) });
   if (env.OPENAI_API_KEY) chain.push({ key: 'openai-4o', fn: () => transcribeWithOpenAI(audio, mimeType) });
   if (env.GEMINI_API_KEY) chain.push({ key: 'gemini',    fn: () => transcribeWithGemini(audio, mimeType) });
   let lastErr = 'no STT provider configured';
   for (const stt of chain) {
     if (isOut(stt.key)) continue;
-    try { return { text: cleanTranscript(await stt.fn()), provider: stt.key }; } catch (err) {
+    try { const raw = await stt.fn(); return { text: stt.key === 'transcribe1' ? raw : cleanTranscript(raw), provider: stt.key }; } catch (err) {
       lastErr = err instanceof Error ? err.message : String(err);
       noteFailure(stt.key, err);
     }
@@ -36,12 +38,13 @@ router.post('/', requireMobileAuth, async (req, res) => {
     return;
   }
 
-  // Ordre STT : Groq Whisper (gratuit, ~0,3 s) → OpenAI gpt-4o-transcribe (payant) → Google → Gemini (gratuit, dernier secours).
+  // Ordre STT : Gemini Transcribe 1 + lexique (gratuit 300/jour, ~0,5 s, veille 13/12) → Groq Whisper (gratuit, ~0,3 s) → OpenAI gpt-4o-transcribe (payant) → Google → Gemini (gratuit, dernier secours).
   // Un fournisseur sans crédit est sauté 30 min (credit-guard). 'provider' force un moteur si fourni.
   const chain: Array<{ key: string; fn: () => Promise<string> }> = [];
   if (provider === 'google' && env.GOOGLE_SERVICE_ACCOUNT_JSON) {
     chain.push({ key: 'google', fn: () => transcribeWithGoogle(audio, mimeType) });
   } else {
+    if (env.GEMINI_API_KEY)              chain.push({ key: 'transcribe1', fn: () => transcribeWithTranscribe1(audio, mimeType, provider === 'fast' ? 'fr' : undefined) });
     // Vrais appels ('fast') : français imposé — chaque seconde compte, la darija n'est plus utilisée.
     if (env.GROQ_API_KEY)                chain.push({ key: 'groq',      fn: () => transcribeWithGroq(audio, mimeType, provider === 'fast' ? 'fr' : undefined) });
     if (env.OPENAI_API_KEY)              chain.push({ key: 'openai-4o', fn: () => transcribeWithOpenAI(audio, mimeType) });
@@ -53,7 +56,9 @@ router.post('/', requireMobileAuth, async (req, res) => {
   for (const stt of chain) {
     if (isOut(stt.key)) continue;
     try {
-      const text = cleanTranscript(await stt.fn());
+      const raw = await stt.fn();
+      // Whisper invente (« Merci. », « Sous-titrage… ») sur du silence → filtre ; Transcribe 1 rend vide, un vrai « Merci » est gardé
+      const text = stt.key === 'transcribe1' ? raw : cleanTranscript(raw);
       res.json({ text, provider: stt.key });
       return;
     } catch (err) {
@@ -64,6 +69,35 @@ router.post('/', requireMobileAuth, async (req, res) => {
   }
   res.status(500).json({ error: lastErr });
 });
+
+// ── Gemini Transcribe 1 (sorti le 10/12/2026) : gratuit (300/jour), français + darija mélangés, lexique de noms propres ──
+// Testé le 13/12 sur 4 vrais vocaux : Whisper « Dzarik, ça va ? Pod9 » / « la suppression d'Adéblu » → ici « Dzaryx, ça va ?
+// Pas de neuf ? » / « la suppression d'AdBlue ». Vocal client en darija : compris (Whisper inventait). Silence/bruit → vide.
+// Échec, quota (429 → 30 min de côté) ou plus de 12 s → Whisper prend le relais comme avant.
+const LANGS: Record<string, string[]> = { fr: ['fr-FR'], ar: ['ar-EG', 'fr-FR'], en: ['en-US'] };
+async function transcribeWithTranscribe1(audio: string, mimeType: string, language?: string, neutral = false): Promise<string> {
+  const base = mimeType.split(';')[0]!.trim();
+  const mime = /m4a|mp4/.test(base) ? 'audio/m4a' : base === 'audio/mpeg' ? 'audio/mp3' : base;
+  const vocab = await sttVocab(neutral);
+  const resp = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-transcribe-1:generateContent', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY ?? '' },
+    body: JSON.stringify({
+      contents: [{ parts: [{ inlineData: { mimeType: mime, data: audio } }] }],
+      generationConfig: { audioTranscriptionConfig: {
+        customVocabulary: vocab,
+        // quelqu'un d'autre parle → langue détectée seule ; Kouider → français + arabe
+        languageCodes: language ? LANGS[language] ?? [] : neutral ? [] : ['fr-FR', 'ar-EG'],
+      } },
+    }),
+    signal: AbortSignal.timeout(12_000),
+  });
+  if (!resp.ok) throw new Error(`Transcribe 1: HTTP ${resp.status} — ${(await resp.text()).slice(0, 200)}`);
+  const data = await resp.json() as { candidates?: Array<{ finishReason?: string; content?: { parts?: Array<{ text?: string }> } }> };
+  const c = data.candidates?.[0];
+  if (!c || (c.finishReason && c.finishReason !== 'STOP')) throw new Error(`Transcribe 1: réponse incomplète (${c?.finishReason ?? 'vide'})`);
+  return (c.content?.parts ?? []).map(p => p.text ?? '').join('').replace(/([?!])(?=\p{L})/gu, '$1 ').trim();   // « ça va ?Pas de neuf »
+}
 
 // ── OpenAI gpt-4o-transcribe (meilleur STT, gère darija/accents/mix FR-arabe) ──
 async function transcribeWithOpenAI(audio: string, mimeType: string): Promise<string> {

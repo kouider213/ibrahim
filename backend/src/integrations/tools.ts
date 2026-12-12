@@ -976,6 +976,18 @@ Ne dis "appel programmé" que si le résultat commence par ✅.`,
 
   // ─── PHASE 15 — Recherche d'images ───────────────────────────
   {
+    name: 'mots_vocaux',
+    description: "LEXIQUE DE TON OREILLE : les noms propres à bien reconnaître dans ses vocaux et au téléphone. action='add' + mots : quand il dit « apprends le mot / le nom X », « retiens comment s'écrit X », ou quand il CORRIGE un nom mal entendu (« non, j'ai dit X, pas Y » → 'add' X puis 'remove' Y si Y est un nom inventé). 'remove' : ne plus jamais souffler ce mot. 'list' : « quels mots tu connais ? ». Voitures, proches et clients récents y sont déjà tout seuls. Ne sert PAS à retenir une info sur quelqu'un (→ memoire_gens).",
+    input_schema: {
+      type: 'object' as const,
+      properties: {
+        action: { type: 'string', enum: ['add', 'remove', 'list'] },
+        mots:   { type: 'array', items: { type: 'string' }, description: 'le ou les mots, bien orthographiés' },
+      },
+      required: ['action'],
+    },
+  },
+  {
     name: 'boite_a_outils',
     description: "BOÎTE À OUTILS EXACTE (03/12, calculée par le code, jamais de tête) — à utiliser au lieu de répondre de mémoire : calcul (toute opération, « combien font… »), pourcentage (x % de y, variation, remise, part), credit (mensualité d'un prêt / achat à crédit), tva (HT↔TTC), unites (km/miles, kg/lb, °C/°F, L/100↔mpg, cv/kW, Go…), dates (jours entre 2 dates, date + N jours, âge), compte_a_rebours (J-x avant une date, Ramadan, Aïd), heure_monde (quelle heure à Dubaï/New York + décalage), priere (horaires de prière de N'IMPORTE quelle ville), hijri (date hégirienne), qr (QR code d'un lien/texte envoyé en image), mot_de_passe, hasard (pile ou face, dé, choisir entre plusieurs), wiki (fiche Wikipédia d'un sujet, d'un pays…), jours_feries (BE/FR/DZ…), zakat (nisab au cours de l'or du jour + 2,5 %), liste (listes perso : courses, films, idées — ajouter/retirer/voir/vider/envoyer).",
     input_schema: {
