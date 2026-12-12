@@ -59,9 +59,23 @@ export function MuscleMap({ p, s, h = 230 }: { p: string[]; s: string[]; h?: num
   );
 }
 
+/** 12/12 : pas de bonne photo → le muscle travaillé (mieux qu'une photo d'un AUTRE exercice). */
+export function NoPhoto({ muscle, h }: { muscle?: string | null; h: number }) {
+  const g = GROUPS.find(x => x.id === COACH_TO_GROUP[muscle ?? '']);
+  return g ? <div style={{ margin: 'auto', display: 'flex' }}><Figure side={g.side} p={g.m} h={h} /></div> : <span style={{ margin: 'auto', fontSize: h / 2.2 }}>🏋️</span>;
+}
+
+// 12/12 « Changer la photo » : la nouvelle photo se voit tout de suite partout (séance, agenda, fiche), avant même de recharger
+const photoFix = new Map<string, string[]>();
+const fixSubs = new Set<() => void>();
+function applyPhoto(name: string, demo: string[]) { photoFix.set(name, demo); fixSubs.forEach(f => f()); }
+
 /** Les 2 photos de l'exercice en alternance = l'exercice « bouge ». Fond clair fondu dans la tuile (multiply). */
-export function Anim({ img, alt, h, style }: { img: string[]; alt: string; h: number | string; style?: CSSProperties }) {
+export function Anim({ img: img0, alt, h, style }: { img: string[]; alt: string; h: number | string; style?: CSSProperties }) {
   const [f, setF] = useState(0);
+  const [, redraw] = useState(0);
+  useEffect(() => { const r = () => redraw(x => x + 1); fixSubs.add(r); return () => { fixSubs.delete(r); }; }, []);
+  const img = photoFix.get(alt) ?? img0;
   useEffect(() => { if (img.length < 2) return; const t = setInterval(() => setF(x => 1 - x), 900); return () => clearInterval(t); }, [img.length]);
   // 04/12 « FORME pro » : photos de sources différentes (fonds rouges, sombres…) → vignettes recadrées pareil (remplies, centrées)
   // et mêmes couleurs adoucies, pour que la liste ne fasse plus patchwork. Les grandes vues gardent la photo entière.
@@ -124,12 +138,15 @@ export function ExerciseSheet({ session, id, onClose, z = 65, action }: { sessio
   const [tab, setTab] = useState<DTab>('about');
   const [favs, toggleFav] = useFavs();
   const [toast, setToast] = useState('');
+  const [photoPick, setPhotoPick] = useState(false);
+  const [photoN, setPhotoN] = useState(0);   // photo changée → on recharge la fiche du BON exercice
   useEffect(() => {
     setD(null); setErr(''); setTab('about');
     if (!open) return;
     // 20/11 : l'id d'un exercice du programme (« cardio_curl_pupitre_halteres ») n'est pas dans la bibliothèque → « exercice inconnu ».
     // On essaie l'id, puis la photo, puis le nom, jusqu'à trouver la fiche.
-    const ids = [...new Set([id, session?.id, dbIdOf(session?.demo ?? session?.img)].filter((x): x is string => !!x))];
+    const fixed = session?.name ? photoFix.get(session.name) : undefined;
+    const ids = [...new Set([dbIdOf(fixed), id, session?.id?.replace(/~.*$/, ''), dbIdOf(session?.demo ?? session?.img)].filter((x): x is string => !!x))];
     setBusy(true);
     void (async () => {
       let last: unknown = null;
@@ -137,10 +154,19 @@ export function ExerciseSheet({ session, id, onClose, z = 65, action }: { sessio
       if (session?.name) { try { const r = await get<{ ex: LibDetail | null }>(`/api/forme/exlib-match?name=${encodeURIComponent(session.name)}`); if (r.ex) { setD(r.ex); return; } } catch (e) { last = e; } }
       if (last) setErr(errText(last));
     })().finally(() => setBusy(false));
-  }, [open, id, session?.name]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, id, session?.name, photoN]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!open) return; const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [open, onClose]);
   const img = session?.demo?.length ? session.demo : session?.img?.length ? session.img : d?.img ?? [];
   const title = session?.name ?? d?.fr ?? '';
+  const changePhoto = async (pid: string | null) => {
+    if (!session?.name) return;
+    try {
+      const { demo } = await forme.exPhoto(session.name, pid);
+      applyPhoto(session.name, demo); setPhotoN(n => n + 1); vibrate(20);
+      setToast(pid ? 'Photo changée, elle restera partout' : 'Photo automatique remise');
+    } catch (e) { setToast(errText(e)); }
+    setTimeout(() => setToast(''), 3000);
+  };
   const key = d?.id ?? (title ? slug(title) : '');
   const video = session?.video ?? ytOf(d?.name ?? title);
   const share = async () => {
@@ -168,8 +194,9 @@ export function ExerciseSheet({ session, id, onClose, z = 65, action }: { sessio
           <div style={{ padding: '0 16px' }}>
             {tab === 'about' && <>
               <div style={{ height: 290, display: 'flex', alignItems: 'center', justifyContent: 'center', marginTop: 8 }}>
-                {img.length ? <Anim img={img} alt={title} h={280} /> : busy ? <Spinner /> : <div style={{ fontSize: 60 }}>🏋️</div>}
+                {(session?.name && photoFix.get(session.name)?.length) || img.length ? <Anim img={img} alt={title} h={280} /> : busy ? <Spinner /> : <div style={{ fontSize: 60 }}>🏋️</div>}
               </div>
+              {session?.name && !action && <button onClick={() => setPhotoPick(true)} style={{ display: 'block', margin: '0 auto 6px', border: 'none', background: 'none', color: F.muted, fontSize: 13, fontWeight: 600, padding: '6px 10px', cursor: 'pointer', fontFamily: 'inherit' }}>Mauvaise photo ? <span style={{ color: F.accent }}>Changer la photo</span></button>}
               <div style={{ display: 'flex', gap: 8, overflowX: 'auto', padding: '6px 0 4px' }}>
                 {key && <button onClick={() => toggleFav(key)} style={pill}><svg width="15" height="15" viewBox="0 0 24 24" fill={favs.includes(key) ? F.accent : 'none'} stroke={favs.includes(key) ? F.accent : F.ink} strokeWidth="2"><path d="M6 3h12v18l-6-4.5L6 21z" /></svg>{favs.includes(key) ? 'Favori' : 'Favoris'}</button>}
                 <a href={video} target="_blank" rel="noreferrer" style={pill}><span style={{ background: '#ff0000', color: '#fff', borderRadius: 4, fontSize: 9, padding: '2px 4px' }}>▶</span>YouTube</a>
@@ -212,6 +239,7 @@ export function ExerciseSheet({ session, id, onClose, z = 65, action }: { sessio
           {action && <div style={{ position: 'sticky', bottom: 0, zIndex: 4, padding: '12px 16px calc(12px + env(safe-area-inset-bottom))', marginBottom: 'calc(-40px - env(safe-area-inset-bottom))', background: `linear-gradient(180deg, transparent, ${F.bg} 30%)` }}>
             <button onClick={action.onClick} style={{ ...btn, width: '100%', padding: '16px 20px', fontSize: 16 }}>{action.label}</button>
           </div>}
+          {photoPick && <LibraryPicker open onClose={() => setPhotoPick(false)} title="Choisir la bonne photo" likeName={title} z={z + 3} onPick={l => { if (l[0]) void changePhoto(l[0].id); }} />}
         </motion.div>
       )}
     </AnimatePresence>,
@@ -424,8 +452,11 @@ export function LibraryPicker({ open, onClose, onPick, multi = false, group: g0 
       return items.filter(x => x.id !== orig?.id && txt(x) && (legsOk || !x.p.some(m => LEGS.includes(m))) && (orig ? x.p.some(m => orig.p.includes(m)) : !!gg && x.p.some(m => gg.m.includes(m)))).sort((a, b) => score(b) - score(a) || rank(a) - rank(b));
     }
     const gg = GROUPS.find(x => x.id === group);
-    return items.filter(x => txt(x) && (!gg || x.p.some(m => gg.m.includes(m)))).sort((a, b) => rank(a) - rank(b));
-  }, [items, group, q, orig]); // eslint-disable-line react-hooks/exhaustive-deps
+    // 12/12 : nom absent de la bibliothèque (« Curl poignets assis ») → ceux qui partagent le plus de mots d'abord (poignets = poignet)
+    const words = likeName ? norm(likeName).split(' ').filter(w => w.length > 3).map(w => w.replace(/s$/, '')) : [];
+    const common = (x: LibItem) => { const h = norm(x.fr); return words.filter(w => h.includes(w)).length; };
+    return items.filter(x => txt(x) && (!gg || x.p.some(m => gg.m.includes(m)))).sort((a, b) => (common(b) - common(a)) || rank(a) - rank(b));
+  }, [items, group, q, orig, likeName]); // eslint-disable-line react-hooks/exhaustive-deps
   // 03/12 : en « Remplacer », toucher un exercice ouvre sa fiche ; on valide depuis la fiche
   const pick = (x: LibItem) => { vibrate(10); if (!multi) { setPeek(x); return; } setSel(s => s.some(y => y.id === x.id) ? s.filter(y => y.id !== x.id) : [...s, x]); };
   return (
@@ -446,7 +477,7 @@ export function LibraryPicker({ open, onClose, onPick, multi = false, group: g0 
       </div>
       {list.length > n && <button onClick={() => setN(n + 30)} style={{ ...ghostBtn, width: '100%', marginTop: 8 }}>Voir plus</button>}
       {group === 'like' && orig && <div style={{ fontSize: 12, color: F.muted, margin: '0 4px 6px' }}>Même muscle que {orig.fr} ({orig.p.map(m => MUSCLE_FR[m] ?? m).join(', ')}), les plus proches en premier.</div>}
-      <ExerciseSheet session={peek ? { name: peek.fr, img: peek.img, id: peek.id } : null} onClose={() => setPeek(null)} z={z + 2} action={peek ? { label: `${title.startsWith('Remplacer') ? 'Remplacer par' : 'Choisir'} cet exercice`, onClick: () => { vibrate(12); onPick([peek]); setPeek(null); onClose(); } } : undefined} />
+      <ExerciseSheet session={peek ? { name: peek.fr, img: peek.img, id: peek.id } : null} onClose={() => setPeek(null)} z={z + 2} action={peek ? { label: title.includes('photo') ? 'Utiliser cette photo' : `${title.startsWith('Remplacer') ? 'Remplacer par' : 'Choisir'} cet exercice`, onClick: () => { vibrate(12); onPick([peek]); setPeek(null); onClose(); } } : undefined} />
       {multi && <div style={{ position: 'sticky', bottom: 0, paddingTop: 10, background: F.bg }}><button disabled={!sel.length} onClick={() => { onPick(sel); onClose(); }} style={{ ...btn, width: '100%', opacity: sel.length ? 1 : 0.5 }}>Ajouter {sel.length ? `(${sel.length})` : ''}</button></div>}
     </Sheet>
   );

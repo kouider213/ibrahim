@@ -148,6 +148,7 @@ export const forme = {
   machine: scanMachinePhoto,
   machines: () => call<{ machines: MachineScan[] }>('/api/forme/machines'),
   delMachine: (id: string) => call<{ machines: MachineScan[] }>(`/api/forme/machines/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  exPhoto: (name: string, id: string | null) => post<{ demo: string[] }>('/api/forme/exphoto', { name, id }),   // 12/12 « Changer la photo »
   exFavs: () => call<{ ids: string[] }>('/api/forme/exfav'),
   exFav: (id: string, on: boolean) => post<{ ids: string[] }>('/api/forme/exfav', { id, on }),
   exLog: (id: string) => call<{ sets: ExSet[] }>(`/api/forme/exlog/${encodeURIComponent(id)}`),

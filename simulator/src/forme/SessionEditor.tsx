@@ -2,7 +2,7 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { apiFetch } from '../services/api.ts';
 import { F, card, btn, ghostBtn, Sheet, Spinner, Toast } from './ui.tsx';
 import { errText, vibrate } from './api.ts';
-import { Anim, ExerciseSheet, LibraryPicker, type SessionInfo } from './Exercises.tsx';
+import { Anim, NoPhoto, ExerciseSheet, LibraryPicker, type SessionInfo } from './Exercises.tsx';
 import type { AgendaData, AgendaDay, PlanEx } from './Agenda.tsx';
 
 // 29/11 (Kouider : « les séances à venir, je dois pouvoir cliquer dessus pour les afficher et les modifier, modifier les
@@ -40,7 +40,7 @@ function BigExercise({ e, n, onOpen }: { e: PlanEx; n: number; onOpen: () => voi
   return (
     <div style={{ ...card, padding: 0, overflow: 'hidden' }}>
       <button onClick={onOpen} style={{ display: 'block', width: '100%', border: 'none', padding: 0, background: F.tile, cursor: 'pointer', position: 'relative' }} aria-label={`Fiche ${e.name}`}>
-        {e.demo?.length ? <Anim img={e.demo} alt={e.name} h={200} style={{ width: '100%', objectFit: 'contain' }} /> : <div style={{ height: 120, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 44 }}>🏋️</div>}
+        {e.demo?.length ? <Anim img={e.demo} alt={e.name} h={200} style={{ width: '100%', objectFit: 'contain' }} /> : <div style={{ height: 120, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><NoPhoto muscle={e.muscle} h={108} /></div>}
         <span style={{ position: 'absolute', top: 10, left: 10, background: 'rgba(0,0,0,0.6)', color: '#fff', fontWeight: 680, fontSize: 14, borderRadius: 999, width: 30, height: 30, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{n}</span>
         <span style={{ position: 'absolute', bottom: 10, right: 10, background: 'rgba(0,0,0,0.6)', color: '#fff', fontWeight: 600, fontSize: 12.5, borderRadius: 999, padding: '5px 10px' }}>Voir comment faire ›</span>
       </button>
@@ -80,7 +80,7 @@ function EditRow({ e, i, count, onChange, onMove, onReplace, onDelete }: { e: Ed
     <div style={{ ...card, padding: 14 }}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
         <div style={{ width: 58, height: 58, borderRadius: 14, background: F.tile, flexShrink: 0, overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          {e.demo?.length ? <Anim img={e.demo} alt={e.name} h={52} /> : <span style={{ fontSize: 24 }}>🏋️</span>}
+          {e.demo?.length ? <Anim img={e.demo} alt={e.name} h={52} /> : <NoPhoto muscle={e.muscle} h={50} />}
         </div>
         <div style={{ flex: 1, minWidth: 0, fontSize: 16.5, fontWeight: 700, lineHeight: 1.25 }}><span style={{ color: F.muted }}>{i + 1}.</span> {e.name}</div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
