@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { apiFetch } from '../services/api.ts';
 import { F, card, Sheet, Spinner } from './ui.tsx';
 import { errText, vibrate } from './api.ts';
-import { Anim, ExerciseSheet, type SessionInfo } from './Exercises.tsx';
+import { Anim, NoPhoto, ExerciseSheet, type SessionInfo } from './Exercises.tsx';
 import { SessionEditor } from './SessionEditor.tsx';
 export type { Agenda as AgendaData, Day as AgendaDay };
 
@@ -64,8 +64,8 @@ function MonthGrid({ days, today, onPick }: { days: Day[]; today: string; onPick
 }
 
 const thumbBox: CSSProperties = { width: 68, height: 68, borderRadius: 16, background: F.tile, flexShrink: 0, display: 'flex', alignItems: 'center', overflow: 'hidden', padding: 4, boxSizing: 'border-box' };
-const Thumb = ({ e, size = 68 }: { e: { name: string; demo?: string[] }; size?: number }) => (
-  <div style={{ ...thumbBox, width: size, height: size }}>{e.demo?.length ? <Anim img={e.demo} alt={e.name} h={size - 8} /> : <span style={{ margin: 'auto', fontSize: size / 2.6 }}>🏋️</span>}</div>
+const Thumb = ({ e, size = 68 }: { e: { name: string; demo?: string[]; muscle?: string }; size?: number }) => (
+  <div style={{ ...thumbBox, width: size, height: size }}>{e.demo?.length ? <Anim img={e.demo} alt={e.name} h={size - 8} /> : <NoPhoto muscle={e.muscle} h={size - 10} />}</div>
 );
 const th: CSSProperties = { fontSize: 10.5, fontWeight: 700, color: F.muted, textTransform: 'uppercase', letterSpacing: '0.05em', padding: '0 0 4px' };
 const td: CSSProperties = { fontSize: 13.5, fontWeight: 600, padding: '5px 0', borderTop: `1px solid ${F.line}`, fontVariantNumeric: 'tabular-nums' };

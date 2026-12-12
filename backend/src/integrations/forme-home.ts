@@ -4,6 +4,7 @@
 // Sans IA (toujours dispo, gratuit) : la séance prévue ce jour-là (HAUT A / B / C, ABDOS + CARDIO) traduite avec SON matériel.
 // Ses règles : pas de jambes · élévations latérales ≤ 5 kg (→ bouteilles d'eau) · curls bras DROIT d'abord.
 import { kvGet, kvSet } from './app-store.js';
+import { chosenPhoto } from './exercise-lib.js';
 
 export interface HomeGear { dumbbellKg: number; dumbbells: number; pushupBoard: boolean; note?: string }
 const GEAR_K = 'kouider:forme:home_gear';
@@ -135,9 +136,9 @@ const ABS_FINISH = (): HomeAppEx[] => [
 // 24/11 Kouider (capture 10h43) : photos de MACHINES pour la maison → chaque exercice maison a SA photo (haltères / poids du corps)
 const DEMO = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises';
 const IMG: Record<string, string> = {
-  pompes_planche_larges: 'Pushups_Close_and_Wide_Hand_Positions', pompes_mains_surelevees: 'Incline_Push-Up', pompes_pieds_sureleves: 'Push-Ups_With_Feet_Elevated',
+  pompes_planche_larges: 'Push-Up_Wide', marche_rapide: 'Trail_Running_Walking', pompes_mains_surelevees: 'Incline_Push-Up', pompes_pieds_sureleves: 'Push-Ups_With_Feet_Elevated',
   dips_chaises: 'Dips_-_Chest_Version', ecarte_sol: 'Dumbbell_Flyes', pullover_sol: 'Bent-Arm_Dumbbell_Pullover',
-  rowing_1_bras: 'One-Arm_Dumbbell_Row', rowing_coude_large: 'Bent_Over_Two-Dumbbell_Row_With_Palms_In', rowing_2_bras_penche: 'Bent_Over_Two-Dumbbell_Row',
+  rowing_1_bras: 'One-Arm_Dumbbell_Row', rowing_coude_large: 'One-Arm_Dumbbell_Row', rowing_2_bras_penche: 'Bent_Over_Two-Dumbbell_Row',
   lat_bouteilles: 'Side_Lateral_Raise', oiseau: 'Seated_Bent-Over_Rear_Delt_Raise', dev_epaules: 'Seated_Dumbbell_Press',
   curl_1_bras: 'Dumbbell_Alternate_Bicep_Curl', curl_concentre: 'Concentration_Curls', curl_marteau: 'Hammer_Curls',
   ext_triceps_tete: 'Standing_Dumbbell_Triceps_Extension', kickback: 'Tricep_Dumbbell_Kickback', pompes_serrees: 'Push-Ups_-_Close_Triceps_Position',
@@ -210,7 +211,7 @@ export async function homeSportSession(date?: string) {
     const kg = exs[i]!.kg;
     const sug = kg == null ? { kg: null, ...(e.suggestion.last ? { last: e.suggestion.last } : {}), ...(e.suggestion.prev ? { prev: e.suggestion.prev } : {}) }
       : { ...e.suggestion, kg, plan: Array(e.sets).fill(kg), goal: `À la maison : ${kg} kg → monte les reps, descente lente.` };
-    return { ...e, demo: imgOf(e.id), suggestion: sug, tip: `${e.tip}${exs[i]!.from && !e.id.startsWith('warmup_') && !/demandé/.test(exs[i]!.from) ? ` (à la salle : « ${exs[i]!.from} »)` : ''}` };
+    return { ...e, demo: chosenPhoto(e.name) ?? imgOf(e.id), suggestion: sug, tip: `${e.tip}${exs[i]!.from && !e.id.startsWith('warmup_') && !/demandé/.test(exs[i]!.from) ? ` (à la salle : « ${exs[i]!.from} »)` : ''}` };
   });
   const sets = exercises.reduce((a, e) => a + e.sets, 0);
   const estMin = Math.round(5 + sets * 2.3 + (exercises.some(e => e.muscle === 'cardio' && e.id !== 'warmup_maison') ? 20 : 0));

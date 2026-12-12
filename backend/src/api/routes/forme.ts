@@ -8,7 +8,7 @@ import {
   scanMachine, scanByRid, machineHistory, deleteMachine, exFavs, toggleExFav, exHistory, addExSet, delExSet, addExSets, exLast, routines, saveRoutine, deleteRoutine, type RoutineEx,
 } from '../../integrations/forme.js';
 import type { PushSubscription } from 'web-push';
-import { exerciseLibrary, exerciseDetail, matchExercise } from '../../integrations/exercise-lib.js';
+import { exerciseLibrary, exerciseDetail, matchExercise, setPhotoChoice } from '../../integrations/exercise-lib.js';
 import { gamesBoard, submitScore, roomAction, roomPeek, getIsland, islandAction } from '../../integrations/couple-games.js';
 
 // App « FORME » (sport + suivi du corps ; nutrition retirée le 31/10) : page de l'app Dzaryx et appli à part sur l'écran d'accueil.
@@ -58,6 +58,11 @@ router.get('/exlib', async (_req, res) => {
 });
 router.get('/exlib-match', async (req, res) => {
   try { res.json({ ex: await matchExercise(String(req.query.name ?? '').slice(0, 100)) }); } catch (err) { fail(res, err); }
+});
+// 12/12 : « Changer la photo » d'un exercice — { name, id } (id null = revenir à la photo automatique)
+router.post('/exphoto', async (req, res) => {
+  const b = req.body as { name?: string; id?: string | null };
+  try { res.json({ demo: await setPhotoChoice(String(b.name ?? '').slice(0, 100), b.id ? String(b.id).slice(0, 100) : null) }); } catch (err) { fail(res, err, 400); }
 });
 router.get('/exlib/:id', async (req, res) => {
   try { const ex = await exerciseDetail(String(req.params.id).slice(0, 100)); if (!ex) { res.status(404).json({ error: 'exercice inconnu' }); return; } res.json({ ex }); } catch (err) { fail(res, err); }

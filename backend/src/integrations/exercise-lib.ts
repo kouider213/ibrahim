@@ -30,6 +30,9 @@ async function rawDb(): Promise<RawEx[]> {
 const textOf = (res: { content: Array<{ type: string }> }) => res.content.filter(b => b.type === 'text').map(b => (b as unknown as { text: string }).text).join('');
 const arrOf = (raw: string): unknown[] => { try { return JSON.parse(raw.slice(raw.indexOf('['), raw.lastIndexOf(']') + 1)) as unknown[]; } catch { return []; } };
 
+// 12/12 : « Rowing iso Leverage », « Développé pectoraux Leverage »… = traductions ratées → les mots de la salle
+const FR_FIX: Record<string, string> = { Leverage_Iso_Row: 'Rowing machine', Leverage_Chest_Press: 'Développé couché machine convergente', Leverage_Incline_Chest_Press: 'Développé incliné machine', Leverage_Decline_Chest_Press: 'Développé décliné machine',
+  Leverage_High_Row: 'Tirage haut machine convergente', Leverage_Shoulder_Press: 'Développé épaules machine', Leverage_Shrug: "Haussement d'épaules machine", Leverage_Deadlift: 'Soulevé de terre machine', Band_Hip_Adductions: 'Adduction de hanche avec élastique' };
 async function frNames(list: RawEx[]): Promise<Record<string, string>> {
   let map: Record<string, string> = {};
   try { map = JSON.parse((await kvGet(NAMES_K)) ?? '{}') as Record<string, string>; } catch { /* vide */ }
@@ -48,7 +51,7 @@ async function frNames(list: RawEx[]): Promise<Record<string, string>> {
   return map;
 }
 
-const item = (e: RawEx, fr: Record<string, string>): LibItem => ({ id: e.id, name: e.name, fr: fr[e.id] ?? e.name, p: e.primaryMuscles, s: e.secondaryMuscles,
+const item = (e: RawEx, fr: Record<string, string>): LibItem => ({ id: e.id, name: e.name, fr: FR_FIX[e.id] ?? fr[e.id] ?? e.name, p: e.primaryMuscles, s: e.secondaryMuscles,
   eq: e.equipment ?? 'none', level: e.level, cat: e.category, img: e.images.slice(0, 2).map(i => `${IMG_BASE}/${i}`) });
 
 export async function exerciseLibrary(): Promise<LibItem[]> {
@@ -78,6 +81,39 @@ export async function exerciseDetail(id: string): Promise<LibDetail | null> {
 /** 09/11 — exercices courants reconnus PAR LE CODE (du plus précis au plus général) : la bonne photo sort tout de suite, sans IA
  *  (qui peut être en panne de quota, ou se tromper de matériel : « développé couché barre » montrait des haltères). */
 const KNOWN: Array<[RegExp, string]> = [
+  // ── 12/12 Kouider : « leur image parfois correspond pas à l'exercice » — cas PRÉCIS d'abord (position, prise, matériel) ; '' = aucune bonne photo
+  [/bird dog/, ''], [/mcgill/, 'Crunches'], [/chat vache/, 'Cat_Stretch'],
+  // avant-bras (« Curl poignets assis » montrait un curl biceps)
+  [/poignets?\b.*(poulie|cable)/, 'Cable_Wrist_Curl'], [/poignets?\b.*invers|poignets?\b.*pronation/, 'Seated_Dumbbell_Palms-Down_Wrist_Curl'], [/poignets?\b.*(sur|appui).*banc/, 'Palms-Up_Dumbbell_Wrist_Curl_Over_A_Bench'],
+  [/(curl|flexion).*poignets?\b.*barre/, 'Seated_Palm-Up_Barbell_Wrist_Curl'], [/(curl|flexions?).*poignets?\b/, 'Seated_Dumbbell_Palms-Up_Wrist_Curl'],
+  // curls
+  [/curl.*(invers|pronation).*pupitre/, 'Reverse_Barbell_Preacher_Curls'], [/curl.*(invers|pronation).*(poulie|cable)/, 'Reverse_Cable_Curl'], [/curl.*(invers|pronation).*halter/, 'Standing_Dumbbell_Reverse_Curl'], [/curl.*(invers|pronation)|reverse curl/, 'Reverse_Barbell_Curl'],
+  [/^(?=.*curl)(?=.*(marteau|hammer))(?=.*incline)/, 'Incline_Hammer_Curls'], [/^(?=.*curl)(?=.*incline)(?=.*altern)/, 'Alternate_Incline_Dumbbell_Curl'], [/curl.*incline/, 'Incline_Dumbbell_Curl'],
+  [/^(?=.*curl)(?!.*(leg|jambe|ischio))(?=.*(poulie|cable|corde))(?=.*(corde|marteau|hammer))/, 'Cable_Hammer_Curls_-_Rope_Attachment'], [/^(?=.*curl)(?=.*(poulie|cable))(?=.*(pupitre|larry))/, 'Cable_Preacher_Curl'],
+  [/^(?=.*curl)(?!.*(leg|jambe|ischio))(?=.*(poulie|cable))(?=.*(un bras|1 bras|unilateral))/, 'Standing_One-Arm_Cable_Curl'], [/^(?=.*curl)(?!.*(leg|jambe|ischio))(?=.*(poulie|cable))/, 'Standing_Biceps_Cable_Curl'],
+  [/^(?=.*curl)(?=.*(marteau|hammer))(?=.*altern)/, 'Alternate_Hammer_Curl'], [/^(?=.*curl)(?=.*(un bras|1 bras|unilateral|altern))(?!.*(leg|jambe|ischio|marteau|hammer|pupitre|larry|concentr))/, 'Dumbbell_Alternate_Bicep_Curl'],
+  [/curl.*barre ez|curl.*\bez\b/, 'EZ-Bar_Curl'],
+  // dos (« Rowing machine » montrait le rameur de cardio)
+  [/(rowing|tirage horizontal).*(machine|convergent)/, 'Leverage_Iso_Row'], [/tirage.*(vertical|haut).*convergent/, 'Leverage_High_Row'], [/tirage.*(vertical|haut|poitrine).*(unilateral|un bras|1 bras)/, 'One_Arm_Lat_Pulldown'],
+  [/tirage.*(triangle|prise neutre)/, 'V-Bar_Pulldown'], [/tirage.*(haut|vertical|poitrine).*supination/, 'Underhand_Cable_Pulldowns'], [/tractions?.*assist/, 'Band_Assisted_Pull-Up'],
+  [/(rowing|tirage).*menton/, 'Upright_Barbell_Row'], [/(shrug|haussement).*halter/, 'Dumbbell_Shrug'],
+  // pecs
+  [/ecarte.*(poulie.*basse|vers le haut|bas en haut)/, 'Low_Cable_Crossover'], [/ecarte.*(couche|banc).*(poulie|cable)/, 'Flat_Bench_Cable_Flyes'], [/ecarte.*incline.*(poulie|cable)/, 'Incline_Cable_Flye'], [/ecarte.*incline/, 'Incline_Dumbbell_Flyes'], [/ecarte.*decline/, 'Decline_Dumbbell_Flyes'],
+  [/developpe.*incline.*smith/, 'Smith_Machine_Incline_Bench_Press'], [/developpe.*decline.*halter/, 'Decline_Dumbbell_Bench_Press'], [/developpe.*decline.*smith/, 'Smith_Machine_Decline_Press'], [/developpe.*decline.*(machine|convergent)/, 'Leverage_Decline_Chest_Press'],
+  [/developpe.*couche.*serre/, 'Close-Grip_Barbell_Bench_Press'], [/chest press|supine press/, 'Leverage_Chest_Press'],
+  [/pompes?\b.*(serre|triceps|diamant)/, 'Push-Ups_-_Close_Triceps_Position'], [/pompes?\b.*pieds sur/, 'Push-Ups_With_Feet_Elevated'], [/pompes?\b.*mains sur/, 'Incline_Push-Up'], [/pompes?\b.*large/, 'Push-Up_Wide'],
+  [/dips.*machine/, 'Dip_Machine'], [/dips.*triceps/, 'Dips_-_Triceps_Version'],
+  // épaules
+  [/(oiseau|posterieure?s?|arriere d epaule|pec deck inverse).*machine|pec deck inverse/, 'Reverse_Machine_Flyes'], [/(oiseau|posterieure?s?).*(poulie|cable)/, 'Cable_Rear_Delt_Fly'], [/oiseau.*(assis|penche)/, 'Seated_Bent-Over_Rear_Delt_Raise'],
+  [/elevations?.*laterale.*(poulie|cable)/, 'Cable_Seated_Lateral_Raise'], [/elevations?.*laterale.*assis/, 'Seated_Side_Lateral_Raise'], [/developpe.*(epaule|militaire|halter).*halter.*assis|developpe.*assis.*halter|developpe.*halter.*assis/, 'Seated_Dumbbell_Press'],
+  // triceps
+  [/kick ?back/, 'Tricep_Dumbbell_Kickback'], [/extension.*(nuque|tete).*(un bras|1 bras|unilateral)/, 'Dumbbell_One-Arm_Triceps_Extension'], [/(extension|triceps).*machine/, 'Machine_Triceps_Extension'],
+  // jambes
+  [/hack.*barre/, 'Barbell_Hack_Squat'], [/hack/, 'Hack_Squat'], [/squat.*smith/, 'Smith_Machine_Squat'], [/squat.*(avant|front)|front squat/, 'Front_Barbell_Squat'], [/mollets?.*presse/, 'Calf_Press_On_The_Leg_Press_Machine'], [/mollets?.*assis/, 'Seated_Calf_Raise'],
+  [/presse.*serre/, 'Narrow_Stance_Leg_Press'], [/abducteur/, 'Thigh_Abductor'], [/adducteur/, 'Thigh_Adductor'], [/(pont|bridge).*fessier|glute bridge/, 'Butt_Lift_Bridge'],
+  // abdos
+  [/(bucheron|wood ?chop|rotation).*(poulie|cable)|(poulie|cable).*(bucheron|wood ?chop|rotation)/, 'Standing_Cable_Wood_Chop'], [/bucheron/, ''], [/crunch.*assis.*(poulie|cable)/, 'Cable_Seated_Crunch'], [/crunch.*leste/, 'Weighted_Crunches'], [/crunch.*decline.*invers/, 'Decline_Reverse_Crunch'], [/crunch.*oblique/, 'Oblique_Crunches'],
+  // ── règles d'origine
   [/developpe.*(epaule|militaire).*machine|machine.*epaule/, 'Leverage_Shoulder_Press'], [/machine.*(abdo|crunch)|crunch.*machine/, 'Ab_Crunch_Machine'],
   [/developpe.*incline.*(barre|smith)/, 'Barbell_Incline_Bench_Press_-_Medium_Grip'], [/developpe.*incline.*halter/, 'Incline_Dumbbell_Press'], [/developpe.*incline/, 'Leverage_Incline_Chest_Press'],
   [/developpe.*decline/, 'Decline_Barbell_Bench_Press'], [/developpe.*couche.*halter/, 'Dumbbell_Bench_Press'], [/developpe.*couche.*smith/, 'Smith_Machine_Bench_Press'],
@@ -103,20 +139,63 @@ const KNOWN: Array<[RegExp, string]> = [
   [/planche laterale|gainage lateral/, 'Side_Bridge'], [/planche|gainage/, 'Plank'], [/dead bug/, 'Dead_Bug'], [/pallof/, 'Pallof_Press'], [/releve.*jambes.*(suspendu|barre)/, 'Hanging_Leg_Raise'],
   [/releve.*jambes/, 'Flat_Bench_Lying_Leg_Raise'], [/crunch.*decline/, 'Decline_Crunch'], [/releve.*genoux.*(suspendu|chaise|barres?)/, 'Knee_Hip_Raise_On_Parallel_Bars'], [/crunch.*(poulie|cable)/, 'Cable_Crunch'], [/crunch.*invers/, 'Reverse_Crunch'], [/crunch.*machine/, 'Ab_Crunch_Machine'], [/crunch/, 'Crunches'],
   [/russian twist|rotation russe/, 'Russian_Twist'], [/roue abdo|ab wheel/, 'Ab_Roller'], [/mountain climber/, 'Mountain_Climbers'],
+  // cardio
+  [/rameur/, 'Rowing_Stationary'], [/ellipti/, 'Elliptical_Trainer'], [/stepper|escaliers? (mecanique|machine)|stairmaster/, 'Stairmaster'], [/\bvelo\b/, 'Bicycling_Stationary'], [/(tapis|treadmill)/, 'Walking_Treadmill'], [/marche inclinee/, 'Walking_Treadmill'], [/marche/, 'Trail_Running_Walking'],
 ];
 
-/** 20/11 : identifiant reconnu par le code seul (sans IA), ou null — sert à corriger la photo des exercices du programme. */
-export function knownExerciseId(name: string): string | null {
-  const key = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
-  return KNOWN.find(([re]) => re.test(key))?.[1] ?? null;
+// 12/12 — ordre de confiance pour la photo : 1. celle que Kouider a CHOISIE (« Changer la photo ») 2. nom EXACT de la bibliothèque
+// (« Remplacer par X » n'envoie que le nom : 339 exercices sur 824 changeaient de photo après) 3. règles KNOWN 4. IA (matchExerciseId).
+const PHOTO_K = 'sport:exlib:photo';
+const keyOf = (name: string) => name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\([^)]*\bkg\b[^)]*\)/g, ' ').replace(/\s[—–-]\s*bras droit.*$/, '').replace(/^(echauffement|cardio fin)\s*[—–-]\s*/, '').replace(/[^a-z0-9]+/g, ' ').trim().slice(0, 80);
+let choices: Record<string, string> = {};
+let exact = new Map<string, string>(), libIds = new Set<string>(), indexAt = 0;
+const photosOf = (id: string): string[] => [0, 1].map(i => `${IMG_BASE}/${id}/${i}.jpg`);
+/** Charge en mémoire les photos choisies + les noms exacts (une fois par heure) : les fonctions synchrones ci-dessous s'en servent. */
+export async function loadPhotoIndex(): Promise<void> {
+  if (Date.now() - indexAt < 3600_000) return;
+  indexAt = Date.now();
+  try {
+    const [c, n] = await Promise.all([kvGet(PHOTO_K), kvGet(NAMES_K)]);
+    if (c) choices = JSON.parse(c) as Record<string, string>;
+    const names = JSON.parse(n ?? '{}') as Record<string, string>;
+    const m = new Map<string, string>(), dup = new Set<string>();
+    for (const [id, fr] of Object.entries(names)) for (const k of new Set([keyOf(fr), keyOf(id), keyOf(FR_FIX[id] ?? fr)])) { if (m.has(k) && m.get(k) !== id) dup.add(k); m.set(k, id); }
+    for (const k of dup) m.delete(k);   // deux exercices du même nom → on laisse les règles décider
+    if (m.size) { exact = m; libIds = new Set(Object.keys(names)); }
+  } catch { indexAt = 0; }
 }
+/** Photo choisie à la main pour cet exercice (null = enlever le choix). */
+export async function setPhotoChoice(name: string, id: string | null): Promise<string[]> {
+  const k = keyOf(name);
+  if (!k) throw new Error('exercice sans nom');
+  if (id && !(await rawDb()).some(e => e.id === id)) throw new Error('photo inconnue');
+  const raw = await kvGet(PHOTO_K);
+  const cur = JSON.parse(raw ?? '{}') as Record<string, string>;
+  if (id) cur[k] = id; else delete cur[k];
+  await kvSet(PHOTO_K, JSON.stringify(cur));
+  choices = cur;
+  return id ? photosOf(id) : demoForName(name);
+}
+export const chosenPhoto = (name: string): string[] | null => { const id = choices[keyOf(name)]; return id ? photosOf(id) : null; };
+/** Identifiant de séance (« Barbell_Curl~m1x ») qui est déjà celui de la bibliothèque → sa photo, sans deviner. */
+export const libraryPhoto = (id: string): string[] | null => { const b = id.replace(/~.*$/, ''); return libIds.has(b) ? photosOf(b) : null; };
+
+/** Identifiant reconnu sans IA : '' = exercice connu SANS bonne photo (on n'en montre pas une fausse), null = inconnu. */
+function codeMatch(name: string): string | null {
+  const k = keyOf(name);
+  if (!choices[k] && k === 'velo') return 'Bicycling_Stationary';   // salle : vélo fixe, pas le vélo de route de la bibliothèque
+  return choices[k] ?? exact.get(k) ?? KNOWN.find(([re]) => re.test(k))?.[1] ?? null;
+}
+/** 20/11 : identifiant reconnu par le code seul (sans IA), ou null — sert à corriger la photo des exercices du programme. */
+export const knownExerciseId = (name: string): string | null => codeMatch(name) || null;
 
 /** Nom libre d'exercice (« Élévations frontales alternées ») → identifiant de la bibliothèque le plus proche (cache app_kv). */
 export async function matchExerciseId(name: string): Promise<string | null> {
-  const key = name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim().slice(0, 80);
+  const key = keyOf(name);
   if (!key) return null;
-  const known = KNOWN.find(([re]) => re.test(key));
-  if (known) return known[1];
+  await loadPhotoIndex();
+  const known = codeMatch(name);
+  if (known !== null) return known || null;
   let map: Record<string, string> = {};
   try { map = JSON.parse((await kvGet(MATCH_K)) ?? '{}') as Record<string, string>; } catch { /* vide */ }
   const lib = await rawDb().catch(() => null);

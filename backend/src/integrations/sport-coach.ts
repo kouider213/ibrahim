@@ -1,6 +1,6 @@
 import { stripCtx } from './strip-ctx.js';
 import { kvGet, kvSet } from './app-store.js';
-import { knownExerciseId } from './exercise-lib.js';
+import { knownExerciseId, chosenPhoto, libraryPhoto, loadPhotoIndex } from './exercise-lib.js';
 import { listAgendaRange, updateAgendaEvent, deleteAgendaEvent, type AgendaEvent } from './google-calendar.js';
 import { getLocation } from './location.js';
 import { geocode, drive, km } from './departures.js';
@@ -383,7 +383,7 @@ interface WeekGoal { week: string; kind: 'sessions' | 'lift'; target: number; ex
 const DEFAULT_STATE: SportState = { next: 0, plan: {}, overrides: {}, skips: {}, history: {}, arrived: {}, alerts: {}, form: {}, settings: { callBefore: true, gymCheck: true, playlist: true } };
 
 async function getState(): Promise<SportState> {
-  await loadProgram();
+  await Promise.all([loadProgram(), loadPhotoIndex()]);
   await refreshKgCaps();
   try {
     const s = JSON.parse((await kvGet(STATE_KEY)) ?? '{}') as Partial<SportState>;
@@ -965,11 +965,15 @@ export function sameMove(a: string, b: string): boolean {
 /** Nom d'origine de l'exercice de base qui porte cet identifiant (pour savoir si sa photo convient au nom affiché). */
 const baseNameOf = (id: string): string | null => Object.values(DEFAULT_SESSIONS).flatMap(x => x.exercises).find(e => e.id === id)?.name ?? null;
 // 20/11 Kouider : « Curl pupitre (haltères) » montrait un curl debout, « Écarté poulie vis-à-vis » le papillon → le nom précis (exercise-lib KNOWN) passe d'abord
+// 12/12 « l'image correspond pas » : « Curl poignets assis » (rattaché à db_curl) gardait la photo du curl biceps → sans photo SÛRE on renvoie []
+// et fillDemos cherche le nom exact ; plus jamais la photo de l'exercice de base sous un autre nom.
 const demoFor = (e: { id: string; name: string }): string[] => {
+  const sure = chosenPhoto(e.name) ?? libraryPhoto(e.id);
+  if (sure) return sure;
   const b = baseNameOf(e.id);
-  const k = b && !sameName(b, e.name) ? knownExerciseId(e.name) : null;   // rattaché à un exercice de base d'un autre nom → photo du nom exact
-  if (k) return [0, 1].map(i => `${DEMO_BASE}/${k}/${i}.jpg`);
-  return b && !sameMove(e.name, b) ? [] : demoOf(e.id);
+  if (b && sameName(b, e.name) && DEMO[e.id]) return demoOf(e.id);
+  const k = knownExerciseId(e.name);
+  return k ? [0, 1].map(i => `${DEMO_BASE}/${k}/${i}.jpg`) : [];
 };
 
 function findExerciseIn(list: Exercise[], q: string, minScore = 1): Exercise | null {
@@ -2063,12 +2067,12 @@ export async function plannedSessionLabel(date: string): Promise<{ type: Session
 /** 24/11 — séance MAISON dans l'app : mêmes exercices habillés comme ceux de la salle (dernière fois, photos, vidéo). */
 export async function decorateExercises(exs: Exercise[], date: string) {
   const log = await readSportLog();
-  return exs.map(e => ({ ...e, suggestion: suggestFor(e, log, date), timed: isTimed(e), demo: knownExerciseId(e.name) ? [0, 1].map(i => `${DEMO_BASE}/${knownExerciseId(e.name)}/${i}.jpg`) : [] as string[], video: videoOf(e.name) }));
+  return exs.map(e => ({ ...e, suggestion: suggestFor(e, log, date), timed: isTimed(e), demo: demoFor(e), video: videoOf(e.name) }));
 }
 
 /** 24/11 — séance d'un TYPE donné pour une date sans créneau (jour MAISON : mardi annulé, jeudi, dimanche). */
 export async function sessionForType(type: SessionType, date: string) {
-  await loadProgram();
+  await Promise.all([loadProgram(), loadPhotoIndex()]);
   const log = await readSportLog();
   const fit = fitSession(type, 75, date);
   return { date, type, ...SESSIONS[type], deload: fit.deload, low: fit.low, form: null, exercises: fit.exercises.map(e => ({ ...e, suggestion: suggestFor(e, log, date), timed: isTimed(e), demo: demoFor(e), video: videoOf(e.name) })),

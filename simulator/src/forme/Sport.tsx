@@ -5,7 +5,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { apiFetch, type SportOverview, type SportSession, type SportExercise, type SportType } from '../services/api.ts';
 import { formeToken, errText, SHORT_DAYS, dayOf, vibrate, forme, compressImage, type MachineEx, type MachineScan, type ProgramView, type LibItem, type Routine, type RoutineEx, type ExSet, type Overview } from './api.ts';
 import { F, card, btn, ghostBtn, input, Sheet, Spinner, Seg, useStored, Info, More } from './ui.tsx';
-import { ExerciseSheet, Anim, LibraryPicker, COACH_TO_GROUP } from './Exercises.tsx';
+import { ExerciseSheet, Anim, NoPhoto, LibraryPicker, loadLib, COACH_TO_GROUP } from './Exercises.tsx';
+import { backupsOf } from './backup.ts';
 import { TodayForm } from './Watch.tsx';
 import { WeekGoal } from './Insights.tsx';
 import { BodyZones, type ZoneSession } from './BodyZones.tsx';
@@ -50,7 +51,7 @@ function Shortcuts({ go }: { go?: (t: 'library' | 'scan') => void }) {
 function ExRow({ e, onClick, sub }: { e: SportExercise; onClick: () => void; sub?: string }) {
   return (
     <button onClick={onClick} style={{ display: 'flex', gap: 12, alignItems: 'center', padding: '8px 0', width: '100%', border: 'none', background: 'none', textAlign: 'start', cursor: 'pointer', fontFamily: 'inherit', color: F.ink }}>
-      <div style={thumb}>{e.demo.length ? <Anim img={e.demo} alt={e.name} h={56} /> : <span style={{ margin: 'auto', fontSize: 24 }}>🏋️</span>}</div>
+      <div style={thumb}>{e.demo.length ? <Anim img={e.demo} alt={e.name} h={56} /> : <NoPhoto muscle={e.muscle} h={56} />}</div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.25 }}>{e.name}</div>
         <div style={{ fontSize: 12.5, color: F.muted, marginTop: 2 }}>{sub ?? `${e.sets} série${Number(e.sets) > 1 ? 's' : ''} × ${e.reps}${e.suggestion.kg != null ? ` · ${e.suggestion.kg} kg${e.suggestion.up ? ' ↑' : ''}` : ''}`}</div>
@@ -75,7 +76,7 @@ function SessionCard({ s, kicker, onStart, onEx, start }: { s: SportSession; kic
       </div>
       <div style={{ display: 'flex', gap: 8, overflowX: 'auto', padding: '8px 16px 4px', scrollbarWidth: 'none' }}>
         {s.exercises.map(e => (
-          <button key={e.id} onClick={() => onEx(e)} style={{ ...thumb, width: 78, height: 78, border: 'none', cursor: 'pointer' }}>{e.demo.length ? <Anim img={e.demo} alt={e.name} h={70} /> : <span style={{ margin: 'auto' }}>🏋️</span>}</button>
+          <button key={e.id} onClick={() => onEx(e)} style={{ ...thumb, width: 78, height: 78, border: 'none', cursor: 'pointer' }}>{e.demo.length ? <Anim img={e.demo} alt={e.name} h={70} /> : <NoPhoto muscle={e.muscle} h={68} />}</button>
         ))}
       </div>
       <div style={{ padding: '6px 16px 0', fontSize: 12.5, color: F.muted }}><Ico e="🔥" />Échauffement : {s.exercises[0]?.id.startsWith('warmup_') ? `${s.exercises[0].name} · ${s.exercises[0].reps}` : warmupFor({ muscles: s.muscles, exercises: s.exercises }, 8).name.replace('Échauffement — ', '')} {finisher ? ` · Fin : ${finisher}` : ''}</div>
@@ -153,7 +154,7 @@ function prevOf(sg: PEx['suggestion'], k: number): string {
   return reps[k] ? `${m[2]} × ${reps[k]}` : '—';
 }
 
-function RestBar({ seconds, onDone }: { seconds: number; onDone: () => void }) {
+function RestBar({ seconds, onDone, next }: { seconds: number; onDone: () => void; next?: { text: string; ex: PEx } | null }) {
   const end = useRef(Date.now() + seconds * 1000);
   const total = useRef(seconds);
   const [left, setLeft] = useState(seconds);
@@ -173,6 +174,11 @@ function RestBar({ seconds, onDone }: { seconds: number; onDone: () => void }) {
   return (
     <motion.div initial={{ y: 80 }} animate={{ y: 0 }} exit={{ y: 80 }} style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 62, background: F.dark, color: '#fff', padding: '0 16px calc(12px + env(safe-area-inset-bottom))' }}>
       <div style={{ height: 4, background: 'rgba(255,255,255,0.12)', margin: '0 -16px 12px' }}><div style={{ height: '100%', width: `${(left / total.current) * 100}%`, background: F.accent2, transition: 'width .25s linear' }} /></div>
+      {/* 12/12 : pendant le repos, on voit déjà la suite (kg à préparer, ou la machine vers laquelle aller) */}
+      {next && <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+        {next.ex.demo.length > 0 && <div style={{ width: 42, height: 42, borderRadius: 10, overflow: 'hidden', flexShrink: 0 }}><Anim img={next.ex.demo} alt={next.ex.name} h={42} style={{ mixBlendMode: 'normal' }} /></div>}
+        <div style={{ minWidth: 0 }}><div style={{ fontSize: 11.5, opacity: 0.6, fontWeight: 600 }}>ENSUITE</div><div style={{ fontSize: 14.5, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{next.text}</div></div>
+      </div>}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <div style={{ flex: 1 }}><div style={{ fontSize: 11.5, opacity: 0.6, fontWeight: 600 }}>REPOS</div><div style={{ fontSize: 26, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{fmtTime(left)}</div></div>
         <button onClick={() => add(-15)} style={{ ...small, background: 'rgba(255,255,255,0.12)', color: '#fff' }}>−15</button>
@@ -409,10 +415,40 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
     setExs(e => e.map((y, j) => j === i ? ne : y));
     setRows(r => { const n = { ...r, [ne.id]: r[ex.id] ?? mkRows(ne) }; if (ne.id !== ex.id) delete n[ex.id]; return n; });
   };
+  // 12/12 : la suite pendant le repos — la prochaine série de cet exercice, sinon l'exercice d'après
+  const nextUp = (): { text: string; ex: PEx } | null => {
+    if (!ex) return null;
+    const l = rows[ex.id] ?? [], k = l.findIndex(r => !r.done);
+    if (k >= 0 && !isCardioEx(ex)) {
+      const r = l[k]!, unit = ex.timed ? 's' : 'reps';
+      const n = r.t === 'w' ? 'Échauffement' : `Série ${l.slice(0, k + 1).filter(x => x.t !== 'w').length}/${l.filter(x => x.t !== 'w').length}`;
+      return { ex, text: `${n}${r.kg ? ` · ${r.kg} kg` : ''}${r.reps ? ` × ${r.reps}${r.kg ? '' : ` ${unit}`}` : ''}` };
+    }
+    const nx = exs[i + 1]; if (!nx) return null;
+    const kg = isCardioEx(nx) ? '' : (rows[nx.id] ?? [])[0]?.kg;
+    return { ex: nx, text: `${nx.name}${kg ? ` · ${kg} kg` : ''}` };
+  };
+  // 12/12 « Machine prise ? » : 3 remplaçants en photo, 1 tap
+  const [plans, setPlans] = useState<LibItem[]>([]);
+  const curLib = ex && !isCardioEx(ex) ? libIdOf(ex) : null;
+  useEffect(() => {
+    let on = true; setPlans([]);
+    const ids = backupsOf(curLib);
+    if (ids.length) void loadLib().then(l => { if (on) setPlans(ids.map(id => l.find(x => x.id === id)).filter((x): x is LibItem => !!x)); }).catch(() => {});
+    return () => { on = false; };
+  }, [curLib]);
   const swap = (items: LibItem[]) => {
     const x = items[0]; if (!x || !ex) return;
     const ne = { ...fromLib(x, 0), sets: ex.sets, reps: ex.reps, rest: ex.rest, muscle: ex.muscle };
     setExs(e => e.map((y, j) => j === i ? ne : y)); setRows(r => ({ ...r, [ne.id]: mkRows(ne) }));
+    // 12/12 : s'il l'a déjà fait, son dernier poids est repris (avant : case KG vide après « Remplacer »)
+    void forme.exLast([x.id]).then(({ last }) => {
+      const l = (last[x.id] ?? []).filter(z => z.kg && !z.tech); if (!l.length) return;
+      const kg = Math.max(...l.map(z => z.kg!)), d = l[0]!.date;
+      const sug = { kg, last: `${l.length}×${l.map(z => z.reps ?? '?').join('/')} à ${kg} kg (${d.slice(8)}/${d.slice(5, 7)})` };
+      setExs(e => e.map(y => y.id === ne.id ? { ...y, suggestion: { ...y.suggestion, ...sug } } : y));
+      if (!isBw(ne.name, x.id)) setRows(r => r[ne.id] ? { ...r, [ne.id]: r[ne.id]!.map(z => z.kg || z.done ? z : { ...z, kg: String(kg) }) } : r);
+    }).catch(() => {});
   };
   const allRows = exs.flatMap(e => rows[e.id] ?? []);
   const lifts = exs.filter(e => !isCardioEx(e));
@@ -498,7 +534,7 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
         <div style={{ display: 'flex', gap: 6, overflowX: 'auto', padding: '2px 14px 8px', scrollbarWidth: 'none' }}>
           {exs.map((e, j) => { const ok = isCardioEx(e) ? !!rows[e.id]?.[0]?.done : (rows[e.id] ?? []).length > 0 && rows[e.id]!.every(r => r.done); return (
             <button key={e.id} onClick={() => setI(j)} style={{ flexShrink: 0, border: j === i ? `2px solid ${F.accent}` : '2px solid transparent', borderRadius: 14, background: ok ? 'color-mix(in srgb, #1f9d5c 14%, var(--f-card))' : F.tile, width: 54, height: 54, padding: 3, cursor: 'pointer', position: 'relative' }}>
-              {e.demo.length ? <Anim img={e.demo} alt="" h={44} /> : '🏋️'}
+              {e.demo.length ? <Anim img={e.demo} alt={e.name} h={44} /> : <div style={{ display: 'flex' }}><NoPhoto muscle={e.muscle} h={44} /></div>}
               {ok && <span style={{ position: 'absolute', top: -4, right: -4, width: 18, height: 18, borderRadius: 9, background: F.green, color: '#fff', fontSize: 11, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>✓</span>}
             </button>); })}
           <button onClick={() => setPicker('add')} aria-label="Ajouter un exercice" style={{ flexShrink: 0, borderRadius: 14, border: `2px dashed ${F.line}`, background: 'transparent', width: 54, height: 54, fontSize: 22, color: F.muted, cursor: 'pointer' }}>＋</button>
@@ -522,7 +558,7 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
           <motion.div key={ex.id} initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} style={{ padding: '0 14px' }}>
             <div style={{ ...card, padding: 0, overflow: 'hidden', position: 'relative' }}>
               <AnimatePresence>{flash && <motion.div initial={{ y: -40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ opacity: 0 }} style={{ position: 'absolute', top: 10, left: 10, right: 10, zIndex: 2, background: F.dark, color: '#fff', borderRadius: 12, padding: '10px 12px', fontWeight: 600, textAlign: 'center' }}>{flash}</motion.div>}</AnimatePresence>
-              <div style={{ background: F.tile, height: 200, display: 'flex', alignItems: 'center', padding: 8, boxSizing: 'border-box' }}>{ex.demo.length ? <Anim img={ex.demo} alt={ex.name} h={184} /> : <div style={{ margin: 'auto', fontSize: 50 }}>🏋️</div>}</div>
+              <div style={{ background: F.tile, height: 200, display: 'flex', alignItems: 'center', padding: 8, boxSizing: 'border-box' }}>{ex.demo.length ? <Anim img={ex.demo} alt={ex.name} h={184} /> : <NoPhoto muscle={ex.muscle} h={180} />}</div>
               <div style={{ padding: '12px 14px 4px' }}>
                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
                   <div style={{ flex: 1 }}>
@@ -539,12 +575,12 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
                 {ex.suggestion.goal && <div style={{ fontSize: 13, fontWeight: 700, marginTop: 6, padding: '8px 10px', borderRadius: 10, background: 'color-mix(in srgb, #e09a12 14%, var(--f-card))', lineHeight: 1.35 }}><Ico e="🎯" />{ex.suggestion.goal}</div>}
                 {ex.optional && !sets.some(r => r.done) && <button onClick={skipOptional} style={{ ...tool, width: '100%', marginTop: 8, padding: 11, fontSize: 14, fontWeight: 700 }}>⏭ Pas aujourd'hui — passer cet exercice</button>}
                 {chal === ex.id && !ex.suggestion.goal && <div style={{ fontSize: 13, fontWeight: 700, marginTop: 6, padding: '8px 10px', borderRadius: 10, background: 'color-mix(in srgb, #e09a12 14%, var(--f-card))' }}><Ico e="🎯" />Défi du jour : fais mieux que la dernière fois ({ex.suggestion.last}) — 1 rep ou 1 kg de plus</div>}
-                <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
                   {!isCardioEx(ex) && !bw && <button onClick={warmup} style={tool}><Ico e="🔥" />Échauffement</button>}
                   {!isCardioEx(ex) && !bw && <button onClick={() => setPlates(true)} style={tool}><Ico e="🧮" />Disques</button>}
                   <button onClick={() => isCardioEx(ex) ? setCardioPick(true) : setPicker('swap')} style={tool}><Ico e="🔁" />Remplacer</button>
-                  {!isCardioEx(ex) && exs[i + 1] && !isCardioEx(exs[i + 1]!) && <button onClick={() => { vibrate(15); setSs(x => ({ ...x, [ex.id]: !x[ex.id] })); }} aria-label="Superset avec l'exercice suivant" style={{ ...tool, flex: '0 0 auto', padding: '9px 11px', background: ss[ex.id] ? F.accent : F.bg, color: ss[ex.id] ? '#fff' : F.ink }}>🔗</button>}
-                  <button onClick={removeEx} aria-label="Retirer cet exercice" style={{ ...tool, flex: '0 0 auto', padding: '9px 11px' }}>🗑️</button>
+                  {!isCardioEx(ex) && exs[i + 1] && !isCardioEx(exs[i + 1]!) && <button onClick={() => { vibrate(15); setSs(x => ({ ...x, [ex.id]: !x[ex.id] })); }} aria-label="Superset avec l'exercice suivant" style={{ ...tool, padding: '9px 11px', background: ss[ex.id] ? F.accent : F.bg, color: ss[ex.id] ? '#fff' : F.ink }}><Ico e="🔗" />Superset</button>}
+                  <button onClick={removeEx} aria-label="Retirer cet exercice" style={{ ...tool, padding: '9px 11px' }}><Ico e="🗑️" />Retirer</button>
                 </div>
               </div>
               {isCardioEx(ex) ? (() => { const r = sets[0] ?? { kg: '', reps: String(cardioMin(ex)), done: false, t: 'n' as SetT }; return (
@@ -581,7 +617,14 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
                 <input value={note} onChange={e => { setNote(e.target.value); try { localStorage.setItem(noteKey(ex), e.target.value); } catch { /* */ } }} placeholder="📝 Note (ex. siège cran 4, prise serrée…) — gardée pour la prochaine fois" style={{ ...input, marginTop: 10, fontSize: 14, padding: '10px 12px', background: F.bg, border: 'none' }} />
               </div>)}
             </div>
-            {ex.alt.length > 0 && <div style={{ fontSize: 13, color: F.muted, margin: '10px 4px 0' }}>Machine prise ? Remplace par : {ex.alt.join(' · ')}</div>}
+            {plans.length > 0 && !sets.some(r => r.done) && <div style={{ ...card, marginTop: 12, padding: 12 }}>
+              <div style={{ fontSize: 13.5, fontWeight: 700, marginBottom: 8 }}>Machine prise ? Touche pour remplacer</div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
+                {plans.map(p => <button key={p.id} onClick={() => { vibrate(15); swap([p]); }} style={{ border: 'none', background: F.tile, borderRadius: 14, padding: 6, cursor: 'pointer', fontFamily: 'inherit', color: F.ink, textAlign: 'start' }}>
+                  <Anim img={p.img} alt={p.fr} h={70} /><div style={{ fontSize: 12, fontWeight: 600, lineHeight: 1.25, margin: '6px 2px 2px' }}>{p.fr}</div></button>)}
+              </div>
+            </div>}
+            {!plans.length && ex.alt.length > 0 && <div style={{ fontSize: 13, color: F.muted, margin: '10px 4px 0' }}>Machine prise ? Remplace par : {ex.alt.join(' · ')}</div>}
             <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
               <button disabled={i === 0} onClick={() => setI(i - 1)} style={{ ...ghostBtn, flex: 1, opacity: i ? 1 : 0.4 }}>‹ Précédent</button>
               <button onClick={() => i < exs.length - 1 ? setI(i + 1) : setFinish(true)} style={{ ...ghostBtn, flex: 1 }}>{i < exs.length - 1 ? 'Suivant ›' : 'Terminer'}</button>
@@ -601,7 +644,7 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
       <LibraryPicker open={!!picker} onClose={() => setPicker(null)} multi={picker === 'add'} title={picker === 'swap' ? 'Remplacer par…' : 'Ajouter des exercices'} group={picker === 'swap' && ex ? COACH_TO_GROUP[ex.muscle] ?? null : null} likeId={picker === 'swap' && ex ? libIdOf(ex) : null} onPick={items => picker === 'swap' ? swap(items) : addExs(items)} />
       <ScanSheet open={scanOpen} onClose={() => setScanOpen(false)} onAdd={addScanned} />
       <PlateCalc open={plates} onClose={() => setPlates(false)} kg0={Number(sets.find(r => r.t !== 'w')?.kg.replace(',', '.')) || 0} />
-      <AnimatePresence>{rest && !finish && <RestBar key={rest.key} seconds={rest.n} onDone={endRest} />}</AnimatePresence>
+      <AnimatePresence>{rest && !finish && <RestBar key={rest.key} seconds={rest.n} onDone={endRest} next={nextUp()} />}</AnimatePresence>
     </div>
   );
 }
