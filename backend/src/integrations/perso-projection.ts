@@ -8,6 +8,7 @@ import { localNow } from './morning-routine.js';
 import { loadFinances, budget, type Finances } from './perso-finances.js';
 import { supabase } from './supabase.js';
 import { computeBookingFinancials } from './finance.js';
+import { bizMonth, type PlanBizCalc } from './plan-biz.js';
 
 type Side = NonNullable<Finances['side']> & { daysPerWeek?: number; order?: { pieces?: number; cost: number; everyDays: number } };
 type Entry = { d: string; t: 'vente' | 'achat' | 'depense'; cat: string; amount: number };
@@ -42,7 +43,7 @@ export async function fikMonthlyNet(): Promise<{ months: Array<{ m: string; net:
 
 export interface ProjMonth { m: string; salary: number; extra: number; side: number; fik: number; charges: number; living: number; fixedSave: number; biz: number; bizInvest: number }
 export interface ProjBiz { name: string; partner?: string; share: number; perClient: number; clients: number; start: string; invest: number; monthly: number; offerName: string; perMonthFull: number }
-export interface ProjOpts { target?: number; projet?: string; offer?: string; clients?: number; projetStart?: string; projetInvest?: number; quit?: string; clientsAfterQuit?: number; algerie?: Partial<AlgerieCfg> }
+export interface ProjOpts { target?: number; projet?: string; offer?: string; clients?: number; projetStart?: string; projetInvest?: number; quit?: string; clientsAfterQuit?: number; planBiz?: PlanBizCalc[]; algerie?: Partial<AlgerieCfg> }
 export interface AlgerieCfg { houseDa: number; carDa: number; livingDa: number; loanRate: number; years: number; apportPct: number; sideAlg: number }
 /** Défauts sourcés (01/11/2026) : maison ≈ 125 m² × 200 000 DA/m² (prix moyen Oran, dz-immobilier / zoomalgerie) ; voiture neuve Doblo/Tipo 2,7–3,3 M DA ;
  *  vie famille Oran ≈ 1 600 €/mois au taux officiel (Numbeo/Wise) ≈ 243 000 DA ; crédit CNEP ≈ 6,5 %, 20 ans, apport 20 %. Snus : s'arrête (vendu en Belgique). */
@@ -79,13 +80,18 @@ export async function buildProjection(until = '2028-12', opts: ProjOpts = {}): P
   const sideSales = daily * days * W;
   const sideStock = side?.order ? side.order.cost * (365 / side.order.everyDays) / 12 : 0;
   if (side && !side.order) warnings.push('Coût du stock de l\'appoint inconnu : le revenu d\'appoint est compté SANS déduire les commandes.');
-  const sideNet = sideSales - sideStock;
+  // 12/12 : dès 14 jours de ventes notées en pièces, son bénéfice MESURÉ remplace le chiffre annoncé (les dates étaient trop optimistes)
+  const realSide = side && /snus/i.test(side.label ?? '') ? await import('./stock-produits.js').then(m => m.snusRealMonthly()).catch(() => null) : null;
+  const sideNet = realSide ? realSide.net : sideSales - sideStock;
 
   // Dépenses de vie : son journal s'il y a au moins 2 mois notés, sinon tout ce qui reste du salaire après charges et épargne fixe
   const dep = journal.filter(e => e.t === 'depense');
   const depMonths = new Set(dep.map(e => e.d.slice(0, 7))).size;
-  const living = depMonths >= 2 ? dep.reduce((s, e) => s + e.amount, 0) / depMonths : Math.max(0, b.rest);
-  const livingSource = depMonths >= 2 ? `moyenne de ses dépenses notées (${depMonths} mois)` : 'hypothèse : il dépense tout ce qui reste du salaire + heures sup après charges fixes et épargne fixe';
+  // 12/12 : le journal ne contient que ce qu'il note (surtout du cash) → quelques lignes par mois donnaient une vie à presque 0 €.
+  // On garde donc AU MOINS « il dépense tout ce qui reste après son épargne fixe » ; le journal ne compte que s'il montre plus.
+  const noted = depMonths >= 2 ? dep.reduce((s, e) => s + e.amount, 0) / depMonths : 0, rest = Math.max(0, b.rest);
+  const living = Math.max(noted, rest);
+  const livingSource = noted > rest ? `moyenne de ses dépenses notées (${depMonths} mois)` : 'hypothèse : il dépense tout ce qui reste du salaire + heures sup après charges fixes et épargne fixe';
 
   // Projet business en plus (« si j'ajoute le business avec Houari bof ») : sa part de la marge, montée en 3 mois
   let biz: ProjBiz | undefined;
@@ -114,7 +120,8 @@ export async function buildProjection(until = '2028-12', opts: ProjOpts = {}): P
     const charges = f.charges.filter(c => !c.until || c.until >= m).reduce((s, c) => s + c.amount, 0);
     // FIK : même mois de l'an dernier (saison de la diaspora), sinon la moyenne
     const last = fik.months.find(x => x.m.slice(5) === m.slice(5) && x.n > 0);
-    months.push({ m, salary: f.salary ?? 0, extra: b.extra, side: sideNet, fik: last ? last.net : fik.avg, charges, living, fixedSave: f.monthlySaving ?? 0, biz: bizAt(m), bizInvest: biz && m === biz.start ? biz.invest : 0 });
+    const pb = opts.planBiz?.length ? bizMonth(opts.planBiz, m) : { net: 0, invest: 0 };
+    months.push({ m, salary: f.salary ?? 0, extra: b.extra, side: sideNet, fik: last ? last.net : fik.avg, charges, living, fixedSave: f.monthlySaving ?? 0, biz: bizAt(m) + pb.net, bizInvest: (biz && m === biz.start ? biz.invest : 0) + pb.invest });
   }
   const start = (f.savings ?? 0) + (f.sideCash ?? 0);
   // Ce qui reste du salaire chaque mois (épargne fixe + crédit libéré) + la part GARDÉE du cash (appoint + FIK)
@@ -125,7 +132,7 @@ export async function buildProjection(until = '2028-12', opts: ProjOpts = {}): P
   };
   const NAMES: Array<[string, number]> = [['Discipliné (tu gardes tout le cash)', 1], ['Réaliste (tu gardes 70 % du cash)', 0.7], ['Prudent (tu gardes 40 % du cash)', 0.4]];
   const scenarios = NAMES.map(([n, k]) => scen(n, k));
-  const base = biz ? NAMES.map(([n, k]) => scen(n, k, false)) : undefined;
+  const base = biz || opts.planBiz?.some(x => x.on) ? NAMES.map(([n, k]) => scen(n, k, false)) : undefined;
 
   // Quitter la librairie = déménager en Algérie (Kouider 01/11) : plus de salaire ni de charges belges (crédit auto compris),
   // voiture + maison achetées à Oran (comptant ou crédit), vie en Algérie, snus arrêté sauf s'il dit le contraire.
@@ -188,7 +195,7 @@ export async function buildProjection(until = '2028-12', opts: ProjOpts = {}): P
   if (miss) warnings.push(`${miss} réservation(s) FIK sans prix Houari : leur bénéfice n'est PAS compté (jamais inventé).`);
   const hypotheses = [
     `Salaire net ${eur(f.salary ?? 0)}/mois${b.extra ? ` + ${(f.extras ?? []).map(e => `${e.label} ${eur(e.amount)}/${e.per}`).join(', ')} (≈ ${eur(b.extra)}/mois)` : ''}.`,
-    side ? `Appoint : ${eur(daily)}/jour × ${days} jours/semaine = ${eur(sideSales)}/mois de ventes${side.order ? ` − stock ${eur(side.order.cost)} tous les ${side.order.everyDays} jours (≈ ${eur(sideStock)}/mois)` : ''} = ${eur(sideNet)}/mois net.` : '',
+    realSide ? `Appoint : ${realSide.pieces} pièces vendues en ${realSide.days} jours (tes ventes notées, coût réel des factures) = ${eur(sideNet)}/mois de bénéfice.` : side ? `Appoint : ${eur(daily)}/jour × ${days} jours/semaine = ${eur(sideSales)}/mois de ventes${side.order ? ` − stock ${eur(side.order.cost)} tous les ${side.order.everyDays} jours (≈ ${eur(sideStock)}/mois)` : ''} = ${eur(sideNet)}/mois net.` : '',
     `FIK : bénéfice net réel (prix client − prix Houari) des 12 derniers mois, mois par mois (moyenne ${eur(fik.avg)}/mois sur ${fik.withData} mois).`,
     `Charges fixes : ${f.charges.map(c => `${c.label} ${eur(c.amount)}${c.until ? ` jusqu'à ${c.until.slice(5)}/${c.until.slice(0, 4)}` : ''}`).join(', ')}.`,
     `Dépenses de vie : ${eur(living)}/mois (${livingSource}).`,

@@ -435,19 +435,21 @@ type Goal = { id: string; name: string; icon: string; cost: number; fixed?: bool
 const GOALS_KEY = 'perso:argent:goals';
 const ymAdd = (ym: string, n: number) => { const d = new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7) - 1 + n, 1)); return d.toISOString().slice(0, 7); };
 type Curves = { at: number; now: string; rate: number; curves: Array<{ name: string; curve: number[] }>; parts: Array<[string, number]>; fund: number; m0: Record<string, number>; aptPriceDa: number; aptRentDa: number; houseDa: number; carEur: number;
-  biz?: { name: string; clients: number; perMonth: number; start: string; partner?: string; noBiz: string | null } | null };
+  v?: number; noBiz?: number[] | null; fikAvg?: number; creditEnd?: string | null; creditAmount?: number; sideNote?: string };
 
 async function curves(force = false): Promise<Curves | null> {
   const c = await kvJson<Curves | null>('perso:argent:curves', null);
-  if (!force && c && 'biz' in c && Date.now() - c.at < 6 * 3600_000) return c;
+  if (!force && c?.v === 2 && Date.now() - c.at < 6 * 3600_000) return c;
   try {
     const p = await (await import('./algerie-plan.js')).buildPlan();
     const v: Curves = { at: Date.now(), now: localNow().date.slice(0, 7), rate: p.rate, curves: p.belgium.scenarios.map(s => ({ name: s.name, curve: s.curve.map(Math.round) })),
       parts: p.upfront.map(([k, n]) => [k, Math.round(n)] as [string, number]), fund: Math.round(p.fundAtMove), m0: (p.belgium.months[0] ?? {}) as unknown as Record<string, number>,
       aptPriceDa: p.cfg.aptPriceDa, aptRentDa: p.cfg.aptRentDa, houseDa: p.cfg.houseDa, carEur: p.cfg.carEur,
-      // 27/11 nuit : la date réaliste peut compter sur un business pas encore lancé → on le DIT dans le plan
-      biz: p.bizName && p.belgium.biz ? { name: p.bizName, clients: p.adblueClients, perMonth: Math.round(p.adblueClients * p.perClient * p.share / 100), start: String(p.belgium.biz.start ?? ''), partner: p.belgium.biz.partner, noBiz: p.moveAtNoBiz } : null };
+      // 12/12 : courbe sans les business choisis (pour dire « sans eux : départ … ») + d'où viennent les chiffres
+      v: 2, noBiz: p.belgium.base?.[1]?.curve.map(Math.round) ?? null, fikAvg: p.belgium.fikAvg, creditEnd: p.belgium.creditEnd, creditAmount: p.belgium.creditAmount,
+      sideNote: /ventes notées/.test(p.belgium.hypotheses.join(' ')) ? 'mesuré sur tes ventes notées' : 'chiffre annoncé, pas encore mesuré' };
     await kvPut('perso:argent:curves', v);
+    await kvPut('perso:argent:plan', { at: 0, v: { moveAt: p.moveAt, upfront: Math.round(p.upfrontTotal + p.fundAtMove), rate: p.rate } });
     return v;
   } catch { return c; }
 }
@@ -482,6 +484,16 @@ const reachAt = (curve: number[], need: number, extra = 0, from = 0) => { for (l
 const MOISL = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const ymL = (ym: string) => `${MOISL[+ym.slice(5, 7) - 1]} ${ym.slice(0, 4)}`;
 
+/** 12/12 : business comptés dans le plan (et ce qu'il épargne sur son salaire) → tout est recalculé tout de suite. */
+export async function setPlanBusiness(body: { list?: unknown[]; save?: unknown }): Promise<void> {
+  if (Array.isArray(body.list)) await (await import('./plan-biz.js')).setPlanBiz(body.list);
+  const n = Number(body.save);
+  if (body.save != null && body.save !== '' && Number.isFinite(n) && n >= 0) {
+    const f = await kvJson<Record<string, unknown>>('perso:finances', {});
+    if (Object.keys(f).length) await kvPut('perso:finances', { ...f, monthlySaving: Math.round(n) });
+  }
+}
+
 export async function departDetail(force = false) {
   const c = await curves(force);
   if (!c) return null;
@@ -506,7 +518,8 @@ export async function departDetail(force = false) {
   // Leviers : combien de mois gagnés si + X €/mois
   const m0 = c.m0;
   const marge = o.snus.marginPiece ?? 2;
-  const fikDay = 8;   // marge FIK moyenne par jour de location (fik-margins : 3-9 €/j)
+  const pb = await import('./plan-biz.js');
+  const fikDay = await pb.fikMarginDay(), bizList = await pb.planBiz();   // sa vraie marge par jour loué
   const lever = (label: string, perMonth: number, icon: string) => { const i = reachAt(real, total, perMonth); return { icon, label, perMonth: Math.round(perMonth), date: lab(i), gain: iDep !== null && i !== null ? iDep - i : null }; };
   const levers = [
     lever('+1 pièce de snus par jour', marge * 26, '🟢'),
@@ -565,6 +578,8 @@ export async function departDetail(force = false) {
   // 27/11 nuit (« améliore le plan de départ ») : ce qu'il faut FAIRE — par mois, par semaine, ce mois-ci, prochaine étape, J-x
   const today = localNow().date;
   const left = Math.max(0, total - o.balances.total);
+  // Salaire vraiment mis sur le compte ce mois-ci (bouton « Ajouter de l'argent ») : affiché à côté du réglage pour qu'il le corrige si besoin
+  const putAside = (await kvJson<Array<{ d: string; delta: number; why: string }>>('perso:compte_log', [])).filter(e => e.d.startsWith(c.now) && /salaire/i.test(e.why)).reduce((x, e) => x + e.delta, 0);
   const monthsLeft = iDep !== null ? Math.max(1, iDep) : null;
   const perMonth = monthsLeft ? Math.round(left / monthsLeft) : null;
   const daysLeft = iDep !== null ? Math.max(0, Math.round((Date.parse(`${at(iDep)}-01T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86_400_000)) : null;
@@ -576,7 +591,15 @@ export async function departDetail(force = false) {
   const nx = steps.find(st => !st.done);
   const nextStep = nx ? { name: nx.name, icon: nx.icon, missing: Math.max(0, nx.cumul - o.balances.total), label: nx.label } : null;
   return {
-    biz: c.biz ? { ...c.biz, startLabel: c.biz.start ? ymL(c.biz.start) : '', noBizLabel: c.biz.noBiz ? ymL(c.biz.noBiz) : 'pas avant 15 ans' } : null,
+    biz: null,   // ancienne app (avant v390) : plus de carte « compte sur AdBlue »
+    // 12/12 : les business qu'IL choisit de compter + ce sur quoi la date est calculée
+    business: { list: bizList.map(b => ({ ...b, startLabel: ymL(b.start) })), on: bizList.some(b => b.on), noBizLabel: lab(reachAt(c.noBiz ? live(c.noBiz) : real, total)) },
+    basis: [
+      { id: 'save', label: 'Épargné sur ton salaire', perMonth: Math.round((m0['salary'] ?? 0) + (m0['extra'] ?? 0) - (m0['charges'] ?? 0) - (m0['living'] ?? 0)), note: putAside ? `ton réglage — en ${ymL(c.now)} tu as mis ${eur(putAside)}` : 'ton réglage' },
+      { id: 'snus', label: 'Bénéfice snus', perMonth: Math.round(m0['side'] ?? 0), note: c.sideNote ?? '' },
+      { id: 'fik', label: 'Bénéfice FIK', perMonth: Math.round(c.fikAvg ?? 0), note: 'moyenne des 12 derniers mois' },
+    ],
+    credit: c.creditEnd ? { label: ymL(c.creditEnd), perMonth: Math.round(c.creditAmount ?? 0) } : null,
     marge, fikDay, perMonth, perWeek: perMonth != null ? Math.round(perMonth * 12 / 52) : null, daysLeft, thisMonth, nextStep, left,
     totalDa: Math.round(total * c.rate), rate: c.rate,
     now: c.now, total, departLabel: lab(iDep), departBest: lab(reachAt(best, total)), departSlow: lab(reachAt(slow, total)),

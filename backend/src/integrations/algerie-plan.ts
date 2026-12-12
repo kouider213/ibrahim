@@ -4,12 +4,13 @@
 // Tout est CALCULÉ mois par mois : phase Belgique = projection réaliste (perso-projection), puis vie à Oran avec un budget
 // détaillé, puis chaque investissement lancé seulement quand il reste 6 mois de dépenses de côté après l'avoir payé.
 // PRIVÉ : ses chiffres viennent d'app_kv (perso:finances.algeriePlan) ; ici seulement des défauts publics sourcés.
-import { kvJson, kvPut } from './ai-util.js';
+import { kvPut } from './ai-util.js';
 import { kvGet } from './app-store.js';
 import { localNow } from './morning-routine.js';
 import { buildProjection, fikMonthlyNet, type Projection } from './perso-projection.js';
 import { loadFinances } from './perso-finances.js';
 import { supabase } from './supabase.js';
+import { planBiz, bizMonth, type PlanBizCalc } from './plan-biz.js';
 
 /** Réglages du plan (DA sauf mention €). Défauts : sources dans SOURCES, « estimation » = à remplacer par ses prix. */
 export interface PlanCfg {
@@ -56,7 +57,7 @@ export interface PlanMonth { m: string; inc: Record<string, number>; exp: Record
 export interface Plan {
   cfg: PlanCfg; rate: number; now: string; moveAt: string | null; moveAtNoBiz: string | null; upfront: Array<[string, number]>; upfrontTotal: number; fundAtMove: number;
   belgium: Projection; months: PlanMonth[]; invs: Inv[]; child: { name: string; birth: string } | null; bizName: string | null; adblueClients: number;
-  perClient: number; share: number; fikDayPrice: number; fikDaysYear: number; warnings: string[];
+  perClient: number; share: number; bizList: PlanBizCalc[]; bizTxt: string; fikDayPrice: number; fikDaysYear: number; warnings: string[];
 }
 
 const eur = (n: number) => `${Math.round(n).toLocaleString('fr-FR').replace(/ /g, ' ')} €`;
@@ -116,16 +117,19 @@ export async function buildPlan(input: { projet?: string; offer?: string; client
   const warnings: string[] = [];
   const until = `${+now.slice(0, 4) + 14}-12`;
 
-  // Phase Belgique : la projection réaliste (70 % du cash gardé), avec le projet business s'il y en a un
-  const projets = await kvJson<Array<{ name: string }>>('projets', []);
-  const projet = input.projet ?? (projets.length ? '' : undefined);
+  // Phase Belgique : la projection réaliste (70 % du cash gardé). 12/12 (Kouider) : un projet noté n'est PLUS compté tout seul —
+  // seulement les business qu'il a mis dans son plan (plan-biz), ou un projet qu'il demande de tester (« et avec l'AdBlue ? »).
+  const projet = input.projet;
+  const bizList = projet === undefined ? (await planBiz().catch(() => [])).filter(b => b.on) : [];
   const clients = input.clients ?? (cfg.adblueClients > 0 ? cfg.adblueClients : undefined);
-  const belgium = await buildProjection(until, { projet, offer: input.offer ?? (projet !== undefined ? 'adblue' : undefined), clients });
+  const belgium = await buildProjection(until, { projet, offer: input.offer, clients, planBiz: bizList });
   const noBiz = belgium.base ? belgium.base[1]!.curve : belgium.scenarios[1]!.curve;
   const real = belgium.scenarios[1]!.curve;
   warnings.push(...belgium.warnings);
   const biz = belgium.biz;
   const adblueClients = biz?.clients ?? 0;
+  const hasBiz = !!biz || bizList.length > 0;
+  const bizTxt = biz ? `${biz.name} à ${biz.clients} clients/mois` : bizList.map(b => `${b.name} (+${eur(b.net)}/mois dès ${ymLabel(b.start)})`).join(' + ');
   const fik = await fikMonthlyNet().catch(() => ({ months: [], avg: 0, withData: 0 }));
   const rent = await fikRental().catch(() => ({ price: 35, daysYear: 0 }));
   const dayPrice = cfg.carPriceDayEur > 0 ? cfg.carPriceDayEur : rent.price;
@@ -164,7 +168,7 @@ export async function buildPlan(input: { projet?: string; offer?: string; client
   const firstMonthExp = (m: string) => Object.entries(expenses(m, 0, 0)).filter(([k]) => !/Zakat|Impôts/.test(k)).reduce((s, [, v]) => s + v, 0);
   const months0 = belgium.months;
   const findMove = (curve: number[]) => { for (let k = 0; k < months0.length; k++) { const m = months0[k]!.m; if (curve[k]! >= upfrontTotal + cfg.fundMonths * firstMonthExp(m)) return m; } return null; };
-  const moveAt = findMove(real), moveAtNoBiz = biz ? findMove(noBiz) : null;
+  const moveAt = findMove(real), moveAtNoBiz = hasBiz ? findMove(noBiz) : null;
   const fundAtMove = moveAt ? cfg.fundMonths * firstMonthExp(moveAt) : 0;
 
   // Phase Oran, mois par mois, avec les investissements lancés quand on peut se les payer
@@ -195,6 +199,7 @@ export async function buildPlan(input: { projet?: string; offer?: string; client
       }
       const inc: Record<string, number> = { 'FIK (voitures de Houari)': fikByMonth(m) };
       if (biz) inc[biz.name] = adblueClients * biz.perClient * biz.share / 100 - biz.monthly;
+      for (const b of bizList) inc[b.name] = (inc[b.name] ?? 0) + bizMonth([b], m).net;
       const since = (inv: Inv) => inv.at && m >= inv.at ? monthsBetween(inv.at, m) : -1;
       const c = since(invs[0]!); if (c >= 0) inc['Tes voitures de location'] = carNet * Math.min(1, (c + 1) / 2);
       const a = since(invs[1]!); if (a >= 1) inc['Loyer appartement'] = aptNet;
@@ -210,7 +215,7 @@ export async function buildPlan(input: { projet?: string; offer?: string; client
   } else warnings.push(`Avec ces chiffres, maison + voiture + réserve (${eur(upfrontTotal)} + 6 mois) ne sont pas atteints avant ${ymLabel(until)}.`);
   if (!child) warnings.push('Date de naissance du fils inconnue (profil voyage) : école non comptée. Dis-la à Dzaryx (air_algerie_watch profile).');
   if (cfg.salleInvestDa === PLAN_DEFAUT.salleInvestDa) warnings.push('Salle des fêtes : coût d\'achat/construction = estimation (aucun prix fiable trouvé). Donne un vrai prix (salle_invest).');
-  return { cfg, rate, now, moveAt, moveAtNoBiz, upfront, upfrontTotal, fundAtMove, belgium, months, invs, child, bizName: biz?.name ?? null, adblueClients,
+  return { cfg, rate, now, moveAt, moveAtNoBiz, upfront, upfrontTotal, fundAtMove, belgium, months, invs, child, bizName: biz?.name ?? (bizList.length ? bizList.map(b => b.name).join(' + ') : null), adblueClients, bizList, bizTxt,
     perClient: biz?.perClient ?? 0, share: biz?.share ?? 0, fikDayPrice: dayPrice, fikDaysYear: rent.daysYear, warnings };
 }
 
@@ -236,7 +241,7 @@ export const MISSED = [
 export function planText(p: Plan): string {
   const L: string[] = [`🇩🇿 PLAN ALGÉRIE — calculé sur tes vrais chiffres (taux ${Math.round(p.rate)} DA/€)`];
   L.push(`• À payer avant de partir : ${eur(p.upfrontTotal)} (maison ${daFmt(p.cfg.houseDa)} + frais ${p.cfg.houseFeesPct} % + meubles + voiture ${eur(p.cfg.carEur)} + déménagement) + ${p.cfg.fundMonths} mois de dépenses d'avance (${eur(p.fundAtMove)}).`);
-  L.push(p.moveAt ? `• Tu peux quitter la Belgique en ${ymLabel(p.moveAt)}${p.bizName ? ` (avec ${p.bizName} à ${p.adblueClients} clients/mois ; sans : ${p.moveAtNoBiz ? ymLabel(p.moveAtNoBiz) : 'pas avant 15 ans'})` : ''}, maison et voiture PAYÉES, sans crédit.` : '• Départ pas possible avec ces chiffres (voir le document).');
+  L.push(p.moveAt ? `• Tu peux quitter la Belgique en ${ymLabel(p.moveAt)}${p.bizName ? ` (avec ${p.bizTxt} ; sans : ${p.moveAtNoBiz ? ymLabel(p.moveAtNoBiz) : 'pas avant 15 ans'})` : ''}, maison et voiture PAYÉES, sans crédit.` : '• Départ pas possible avec ces chiffres (voir le document).');
   if (p.moveAt && p.months.length) {
     const y1 = yearAvg(p, 0);
     L.push(`• Ton « salaire » à Oran la 1re année : ${eur(y1.salary)}/mois en moyenne (ce qui reste après TOUTES les dépenses, école comprise).`);
@@ -278,7 +283,7 @@ export async function planPdf(p: Plan): Promise<Buffer> {
     doc.roundedRect(45, doc.y, 505, 46, 6).fill('#EAF5EE');
     const y = doc.y;
     doc.fillColor(GREEN).fontSize(20).text(ymLabel(p.moveAt), 58, y + 8);
-    doc.fillColor('#333').fontSize(9).text(`maison + voiture PAYÉES, sans crédit, avec ${p.cfg.fundMonths} mois de dépenses d'avance${p.bizName ? `\n(avec ${p.bizName} à ${p.adblueClients} clients/mois ; sans : ${p.moveAtNoBiz ? ymLabel(p.moveAtNoBiz) : 'pas avant 15 ans'})` : ''}`, 230, y + 9, { width: 310 });
+    doc.fillColor('#333').fontSize(9).text(`maison + voiture PAYÉES, sans crédit, avec ${p.cfg.fundMonths} mois de dépenses d'avance${p.bizName ? `\n(avec ${p.bizTxt} ; sans : ${p.moveAtNoBiz ? ymLabel(p.moveAtNoBiz) : 'pas avant 15 ans'})` : ''}`, 230, y + 9, { width: 310 });
     doc.y = y + 56; doc.x = 45;
   } else P('Pas possible avec ces chiffres : voir les avertissements page suivante.', 11, RED);
   P(`Jusque-là tu restes en Belgique (salaire, heures sup, snus, FIK${p.bizName ? `, ${p.bizName}` : ''}) et tu gardes 70 % du cash — la projection réaliste.`, 9.5, GREY);
@@ -334,7 +339,7 @@ export async function planPdf(p: Plan): Promise<Buffer> {
       const a3 = ymAdd(p.child.birth, 36), a6 = ymAdd(p.child.birth, 72);
       P(`École de ${p.child.name} : maternelle privée dès ${ymLabel(a3)} (${daFmt(p.cfg.maternelleDaMonth)}/mois), primaire privée dès ${ymLabel(a6)} (${daFmt(p.cfg.primaireDaYear)}/an) — comptées automatiquement selon son âge.`, 9.5);
     }
-    if (p.bizName) P(`Chaque client ${p.bizName} de plus par mois = +${eur(p.perClient * p.share / 100)}/mois pour toi (tu en comptes ${p.adblueClients}).`, 9.5);
+    if (p.belgium.biz) P(`Chaque client ${p.bizName} de plus par mois = +${eur(p.perClient * p.share / 100)}/mois pour toi (tu en comptes ${p.adblueClients}).`, 9.5);
     P(`Le salaire varie selon les mois : FIK et les mariages rapportent surtout l'été.`, 9, GREY);
 
     // Évolution année par année
@@ -384,7 +389,6 @@ export async function planPdf(p: Plan): Promise<Buffer> {
     'Louer la maison en été (diaspora) si vous êtes en voyage, ou un studio sur le toit / au rez-de-chaussée.',
     'Location courte durée (diaspora l\'été) au lieu d\'un loyer à l\'année : plus cher par nuit, plus de travail.',
     'Package mariage : salle + voitures de cortège FIK + photographe = plus cher par soirée, un seul client.',
-    'AdBlue / reprogrammation : former un mécanicien pour faire plus de clients sans ton temps.',
   ]) P(`• ${t}`, 9.5);
 
   // Page 4 : ce à quoi tu n'as pas pensé + hypothèses

@@ -70,6 +70,28 @@ export async function receiveCommande(id?: string, recues?: Record<string, numbe
   return o;
 }
 
+/** 12/12 : bénéfice RÉEL du mois d'après ses ventes notées (30 derniers jours au plus, prix − coût réel du modèle).
+ *  null tant qu'il n'y a pas 14 jours de ventes comptées en pièces. Utilisé par la projection au lieu du chiffre annoncé. */
+export async function snusRealMonthly(): Promise<{ net: number; days: number; pieces: number; perDay: number } | null> {
+  const today = localNow().date, d30 = addDays(today, -29);
+  const [cat, ords, journal] = await Promise.all([catalog(), orders(), kvJson<Entry[]>(J, [])]);
+  const l = journal.filter(e => e.t === 'vente' && e.cat === 'snus' && (e.qty ?? 0) > 0 && e.d >= d30).sort((a, b) => a.d.localeCompare(b.d));
+  if (!l.length) return null;
+  // Fenêtre = depuis la 1re vente comptée en pièces (avant, tout n'était pas noté)
+  const days = Math.round((Date.parse(today) - Date.parse(l[0]!.d)) / 86_400_000) + 1;
+  const lastOrd = [...ords].reverse().find(o => o.total && o.lines.length);
+  const avg = lastOrd ? lastOrd.total! / lastOrd.lines.reduce((s, x) => s + x.qty, 0) : null;
+  const cost = (pid?: string): number | null => {
+    const o = pid ? [...ords].reverse().find(x => x.total && x.lines.some(y => y.pid === pid)) : undefined, y = o?.lines.find(z => z.pid === pid);
+    return o && y ? realUnit(o, y.unit) : (pid ? cat.find(p => p.id === pid)?.cost : undefined) ?? avg;
+  };
+  const inWin = journal.filter(e => e.t === 'vente' && e.cat === 'snus' && e.d >= l[0]!.d);
+  let net = 0, pieces = 0;
+  for (const e of inWin) { const q = e.qty ?? e.amount / 6, c = cost(e.pid); if (c === null) return null; pieces += q; net += e.amount - q * c; }
+  if (days < 14 || pieces < 30) return null;
+  return { net: r2(net / days * 365 / 12), days, pieces: Math.round(pieces), perDay: r2(pieces / days) };
+}
+
 export async function stockOverview() {
   const today = localNow().date, d30 = addDays(today, -30), d14 = addDays(today, -14);
   const [cat, ords, cnt, journal, pre] = await Promise.all([catalog(), orders(), kvJson<CountSnap | null>(CNT, null), kvJson<Entry[]>(J, []), precos()]);

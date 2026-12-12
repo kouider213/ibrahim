@@ -8,6 +8,7 @@ import { Ic } from '../ui/Pro.tsx';
 // leviers, points faibles, points de contrôle, 20 options. Tout est calculé côté serveur sur ses chiffres (privé).
 
 interface Step { id: string; name: string; icon: string; cost: number; cumul: number; at: string | null; label: string; best: string; slow: string; done: boolean; pct: number; fixed?: boolean }
+interface Biz { id: string; name: string; kind: 'fik' | 'autre'; perMonth: number; days?: number; start: string; invest: number; on: boolean; net?: number; startLabel?: string }
 interface Plan {
   now: string; total: number; departLabel: string; departBest: string; departSlow: string; have: number; pct: number;
   steps: Step[]; levers: Array<{ icon: string; label: string; perMonth: number; date: string; gain: number | null }>;
@@ -16,7 +17,9 @@ interface Plan {
   monthly: number[]; next: { label: string; need: number; have: number; missing: number };
   // 27/11 nuit : ce qu'il faut faire (serveur) — anciennes versions du serveur : champs absents
   marge?: number; fikDay?: number; perMonth?: number | null; perWeek?: number | null; daysLeft?: number | null; left?: number;
-  biz?: { name: string; clients: number; perMonth: number; startLabel: string; partner?: string; noBizLabel: string } | null;
+  // 12/12 : les business qu'IL choisit de compter (vide = aucun) + sur quoi la date est calculée
+  business?: { list: Biz[]; on: boolean; noBizLabel: string };
+  basis?: Array<{ id: string; label: string; perMonth: number; note: string }>; credit?: { label: string; perMonth: number } | null;
   thisMonth?: { saved: number; target: number } | null; nextStep?: { name: string; icon: string; missing: number; label: string } | null; totalDa?: number;
 }
 type Fm = (n: number) => string;
@@ -42,7 +45,7 @@ export function DepartCard({ real, fm }: { real: Array<{ ym: string; v: number }
         {p.daysLeft != null && <Badge color={T.accent}>J−{p.daysLeft}</Badge>}
       </div>
       <div style={{ fontSize: 13, color: T.muted, marginTop: 7 }}>entre {p.departBest} (tu gardes tout) et {p.departSlow} (tu dépenses plus)</div>
-      {p.biz && <div style={{ display: 'flex', gap: 7, alignItems: 'flex-start', fontSize: 12.5, color: T.warn, marginTop: 8, lineHeight: 1.4 }}><span style={{ flexShrink: 0, marginTop: 1 }}><Icon name="alert" size={14} /></span>avec {p.biz.name} ({p.biz.clients} clients/mois) · sans : {p.biz.noBizLabel}</div>}
+      {p.business?.on && <div style={{ fontSize: 12.5, color: T.muted, marginTop: 6, lineHeight: 1.4 }}>avec {p.business.list.filter(b => b.on).map(b => b.name).join(' + ')} · sans : {p.business.noBizLabel}</div>}
       {p.perMonth != null && p.perMonth > 0 && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', marginTop: 14, border: '1px solid var(--dz-line)', borderRadius: 16, overflow: 'hidden' }}>
         <div style={{ padding: '12px 12px' }}><div style={{ fontSize: 11.5, color: T.muted }}>À mettre de côté</div><div className="dz-num" style={{ fontSize: 19, fontWeight: 600, letterSpacing: '-0.035em', marginTop: 5 }}>{fm(p.perMonth)}<span style={{ fontSize: 12, color: T.muted, fontWeight: 500 }}> /mois</span></div><div className="dz-num" style={{ fontSize: 11.5, color: T.faint, marginTop: 2 }}>{fm(p.perWeek ?? 0)} par semaine</div></div>
         {p.thisMonth ? (() => { const tm = p.thisMonth!, ok = tm.saved >= tm.target, pc = tm.target ? Math.max(0, Math.min(100, tm.saved / tm.target * 100)) : 100; return (
@@ -172,18 +175,13 @@ function PlanSheet({ plan: p, onClose, onChange, real, fm }: { plan: Plan; onClo
         </div>
       </div>
 
-      {/* 27/11 nuit : la date réaliste compte sur un business pas encore lancé → le dire clairement */}
-      {p.biz && <div style={{ ...glass(T.warn), borderRadius: 16, padding: 12, marginTop: 10, fontSize: 13.5, lineHeight: 1.45, display: 'flex', gap: 10 }}>
-        <span style={{ flexShrink: 0 }}>⚠️</span>
-        <div style={{ minWidth: 0 }}>Cette date compte sur <b>{p.biz.name}</b>{p.biz.partner ? ` avec ${p.biz.partner}` : ''} : <b>{p.biz.clients} clients/mois</b> dès {p.biz.startLabel || 'bientôt'}, soit <b>+{fm(p.biz.perMonth)}/mois</b> pour toi.
-          <div style={{ marginTop: 4 }}>Sans ce business : départ <b style={{ color: T.bad }}>{p.biz.noBizLabel}</b>.</div></div>
-      </div>}
+      {p.business && <BizSection p={p} fm={fm} onChange={onChange} />}
 
       {/* 2. Ce qu'il faut faire */}
       {p.perMonth != null && p.perMonth > 0 && <>
         <H>Ce que tu dois faire</H>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 8 }}>
-          <div style={card(T.accent)}><div style={{ fontSize: 11.5, color: T.muted, fontWeight: 600 }}>Mettre de côté</div><div style={{ fontSize: 20, fontWeight: 800 }}>{fm(p.perMonth)}<span style={{ fontSize: 12, color: T.muted }}> /mois</span></div><div style={{ fontSize: 11.5, color: T.faint }}>{fm(p.perWeek ?? 0)} par semaine</div></div>
+          <div style={card(T.accent)}><div style={{ fontSize: 11.5, color: T.muted, fontWeight: 600 }}>Mettre de côté</div><div style={{ fontSize: 20, fontWeight: 800 }}>{fm(p.perMonth)}<span style={{ fontSize: 12, color: T.muted }}> /mois</span></div><div style={{ fontSize: 11.5, color: T.faint }}>{fm(p.perWeek ?? 0)} par semaine, en moyenne</div></div>
           {p.thisMonth ? (() => { const tm = p.thisMonth!, ok = tm.saved >= tm.target; return (
             <div style={card(ok ? T.ok : T.warn)}><div style={{ fontSize: 11.5, color: T.muted, fontWeight: 600 }}>Ce mois-ci</div><div style={{ fontSize: 20, fontWeight: 800, color: tm.saved < 0 ? T.bad : ok ? T.ok : T.text }}>{tm.saved < 0 ? '−' : '+'}{fm(Math.abs(tm.saved))}</div>
               <div style={{ height: 5, borderRadius: 3, background: 'rgba(var(--dz-ink-rgb),0.08)', marginTop: 4 }}><div style={{ height: '100%', width: `${tm.target ? Math.max(0, Math.min(100, tm.saved / tm.target * 100)) : 100}%`, borderRadius: 3, background: ok ? T.ok : T.warn }} /></div>
@@ -279,6 +277,87 @@ function PlanSheet({ plan: p, onClose, onChange, real, fm }: { plan: Plan; onClo
       </div>
     </Sheet>
   );
+}
+
+/** 12/12 (Kouider : « il ne doit plus compter sur l'AdBlue, les chiffres doivent s'adapter au business que je vais lancer ») :
+ *  sur quoi la date est calculée + ses business à lui (ajouter, modifier, mettre en pause, supprimer) → recalcul immédiat. */
+function BizSection({ p, fm, onChange }: { p: Plan; fm: Fm; onChange: (p: Plan) => void }) {
+  const b = p.business!;
+  const empty = (): Biz => ({ id: Math.random().toString(36).slice(2, 8), name: '', kind: 'autre', perMonth: 0, start: ymAdd(p.now, 2), invest: 0, on: true });
+  const [ed, setEd] = useState<Biz | null>(null);
+  const [f, setF] = useState({ val: '', invest: '' });
+  const [save, setSave] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const post = async (body: unknown) => {
+    setBusy(true); setErr('');
+    try { onChange(await apiFetch<Plan>('/api/mon-argent/plan-biz', { method: 'POST', body: JSON.stringify(body) })); setEd(null); setSave(null); }
+    catch { setErr('Pas enregistré, réessaie.'); } finally { setBusy(false); }
+  };
+  const open = (x: Biz) => { setF({ val: String((x.kind === 'fik' ? x.days : x.perMonth) || ''), invest: String(x.invest || '') }); setEd(x); setErr(''); };
+  const num = (v: string) => v.replace(',', '.').replace(/[^\d.]/g, '');
+  const ok = !!ed && Number(f.val) > 0 && (ed.kind === 'fik' || !!ed.name.trim()) && /^\d{4}-\d{2}$/.test(ed.start);
+  const submit = () => {
+    if (!ed || !ok) return;
+    const x: Biz = { ...ed, name: ed.name.trim() || 'Développer FIK', invest: Number(f.invest) || 0, ...(ed.kind === 'fik' ? { days: Number(f.val), perMonth: 0 } : { perMonth: Number(f.val) }) };
+    void post({ list: b.list.some(y => y.id === x.id) ? b.list.map(y => (y.id === x.id ? x : y)) : [...b.list, x] });
+  };
+  const months = Array.from({ length: 36 }, (_, i) => ymAdd(p.now, i));
+  const lab = (ym: string) => `${MOISL[+ym.slice(5, 7) - 1]} ${ym.slice(0, 4)}`;
+  const h: React.CSSProperties = { fontSize: 12.5, color: T.muted, fontWeight: 800, letterSpacing: '0.04em', margin: '22px 0 10px' };
+  const inp: React.CSSProperties = { ...inputStyle, minHeight: 46, fontSize: 16, padding: '0 12px', width: '100%', boxSizing: 'border-box' };
+  const link: React.CSSProperties = { background: 'none', border: 'none', color: T.accent, fontWeight: 700, fontSize: 13, cursor: 'pointer', fontFamily: T.font, padding: '8px 0' };
+  return (<>
+    {!!p.basis?.length && <>
+      <div style={h}>CETTE DATE COMPTE SUR</div>
+      <div style={{ ...glass(T.accent), borderRadius: 18, padding: '2px 14px' }}>
+        {p.basis.map((x, i) => (
+          <div key={x.id} style={{ padding: '11px 0', borderTop: i ? `1px solid ${T.line}` : 'none' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 14, fontWeight: 600 }}>{x.label}</div>{x.note && <div style={{ fontSize: 12, color: T.faint }}>{x.note}</div>}</div>
+              <b className="dz-num" style={{ fontSize: 14.5, whiteSpace: 'nowrap' }}>{fm(x.perMonth)}/mois</b>
+              {x.id === 'save' && save === null && <button onClick={() => setSave(String(x.perMonth))} style={link}>Modifier</button>}
+            </div>
+            {x.id === 'save' && save !== null && <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+              <input aria-label="Épargné par mois sur ton salaire" inputMode="decimal" value={save} onChange={e => setSave(num(e.target.value))} style={{ ...inp, flex: 1, minWidth: 0 }} />
+              <Btn variant="primary" disabled={busy || !save} onClick={() => void post({ save: Number(save) })}>{busy ? '…' : 'OK'}</Btn>
+            </div>}
+          </div>))}
+      </div>
+      <div style={{ fontSize: 12, color: T.faint, marginTop: 6, lineHeight: 1.4 }}>Snus, FIK et business : 70 % gardés dans la date réaliste.{p.credit ? ` Crédit auto fini en ${p.credit.label} : +${fm(p.credit.perMonth)}/mois ensuite.` : ''}</div>
+    </>}
+
+    <div style={h}>MES BUSINESS À LANCER</div>
+    {!b.list.length && !ed && <div style={{ fontSize: 13.5, color: T.muted, lineHeight: 1.45, marginBottom: 10 }}>Aucun business compté. Quand tu sais ce que tu lances, ajoute-le : la date se recalcule.</div>}
+    {b.list.map(x => ed?.id === x.id ? null : (
+      <div key={x.id} style={{ ...glass(T.accent), borderRadius: 16, padding: '10px 12px', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 10, opacity: x.on ? 1 : 0.6 }}>
+        <div role="button" onClick={() => open(x)} style={{ flex: 1, minWidth: 0, cursor: 'pointer' }}>
+          <div style={{ fontSize: 14.5, fontWeight: 650, overflowWrap: 'anywhere' }}>{x.name}</div>
+          <div style={{ fontSize: 12, color: T.muted, lineHeight: 1.4 }}>+{fm(x.net ?? x.perMonth)}/mois dès {x.startLabel ?? lab(x.start)}{x.kind === 'fik' ? ` · ${x.days} jours de location en plus` : ''}{x.invest ? ` · mise ${fm(x.invest)}` : ''}</div>
+        </div>
+        <button disabled={busy} onClick={() => void post({ list: b.list.map(y => (y.id === x.id ? { ...y, on: !y.on } : y)) })} style={{ ...link, color: x.on ? T.ok : T.muted, whiteSpace: 'nowrap' }}>{x.on ? 'Compté' : 'En pause'}</button>
+      </div>))}
+    {b.on && <div style={{ fontSize: 13, color: T.muted, margin: '2px 0 10px' }}>Sans ces business : départ <b style={{ color: T.text }}>{b.noBizLabel}</b>.</div>}
+    {ed ? <div style={{ ...glass(T.accent), borderRadius: 18, padding: 14 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 12 }}>
+        {([['autre', 'Nouveau business'], ['fik', 'Développer FIK']] as const).map(([k, l]) => <Btn key={k} variant={ed.kind === k ? 'primary' : 'ghost'} onClick={() => { setEd({ ...ed, kind: k }); setF({ ...f, val: '' }); }}>{l}</Btn>)}
+      </div>
+      <div style={{ display: 'grid', gap: 10 }}>
+        {ed.kind === 'autre' && <Field label="Nom"><input value={ed.name} placeholder="Ex. snack, import, lavage…" onChange={e => setEd({ ...ed, name: e.target.value })} style={inp} /></Field>}
+        <Field label={ed.kind === 'fik' ? 'Jours de location en plus par mois' : 'Ta part par mois, frais payés (€)'}><input inputMode="decimal" value={f.val} onChange={e => setF({ ...f, val: num(e.target.value) })} style={inp} /></Field>
+        {ed.kind === 'fik' && <div style={{ fontSize: 12.5, color: T.muted }}>Ta vraie marge : {(p.fikDay ?? 8).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} € par jour loué{Number(f.val) > 0 ? `, soit +${fm(Number(f.val) * (p.fikDay ?? 8))}/mois` : ''}.</div>}
+        <Field label="Début"><select value={ed.start} onChange={e => setEd({ ...ed, start: e.target.value })} style={inp}>{(months.includes(ed.start) ? months : [ed.start, ...months]).map(m => <option key={m} value={m}>{lab(m)}</option>)}</select></Field>
+        <Field label="Mise de départ (€, si tu la connais)"><input inputMode="decimal" value={f.invest} onChange={e => setF({ ...f, invest: num(e.target.value) })} style={inp} /></Field>
+      </div>
+      <div style={{ fontSize: 12, color: T.faint, margin: '10px 0', lineHeight: 1.4 }}>Compté en douceur : un tiers le 1er mois, deux tiers le 2e, puis tout.</div>
+      <Btn variant="primary" disabled={busy || !ok} onClick={submit} style={{ width: '100%' }}>{busy ? 'Calcul…' : 'Compter dans mon plan'}</Btn>
+      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 4 }}>
+        <button onClick={() => setEd(null)} style={link}>Annuler</button>
+        {b.list.some(y => y.id === ed.id) && <button disabled={busy} onClick={() => void post({ list: b.list.filter(y => y.id !== ed.id) })} style={{ ...link, color: T.bad }}>Supprimer</button>}
+      </div>
+    </div> : <Btn variant="ghost" onClick={() => open(empty())} style={{ width: '100%' }}>Ajouter un business</Btn>}
+    {err && <div style={{ color: T.bad, fontSize: 13, marginTop: 8 }}>{err}</div>}
+  </>);
 }
 
 /** 27/11 soir (Kouider : « quand je bouge le curseur, toute la page bouge ») : curseur maison — le doigt ne fait JAMAIS défiler la page
