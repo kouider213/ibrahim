@@ -244,6 +244,8 @@ export async function jobBillingWatch(): Promise<void> {
   const lines: string[] = [];
   for (const r of rows) {
     let step = '';
+    // 12/12 : OpenAI « non configuré » alerté tous les jours alors qu'il a choisi de ne pas le prendre → facultatif jamais activé = silence
+    if (r.level === 'optionnel' && r.status === 'Non configuré') continue;
     if (r.state === 'out') step = 'out';
     else if (r.daysLeft !== null && r.kind !== 'gratuit') {
       if (r.daysLeft < 0) step = `late:${r.due}`;

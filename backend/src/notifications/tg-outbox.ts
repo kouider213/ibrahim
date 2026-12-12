@@ -40,7 +40,7 @@ async function push(actor: string, m: TgOutMessage, passShield = false): Promise
   const list = await read(actor);
   list.push(m);
   await kvSet(key(actor), JSON.stringify(list.slice(-10)), 24 * 3600);
-  if (actor === 'kouider' && m.text) await logSent(m.text).catch(() => {});
+  if (actor === 'kouider' && m.text) { await logSent(m.text).catch(() => {}); await import('../integrations/topic-guard.js').then(t => t.noteSaid(m.text)).catch(() => {}); }
 }
 
 /** Journal des 3 dernières heures envoyées à Kouider : la Conscience s'en sert pour ne pas répéter. */
@@ -63,6 +63,7 @@ export async function queueTelegramMessage(text: string, image?: string, actor =
     if (route === 'drop') return;
     if (route === 'digest') { await addToDigest(text); return; }
     if (route === 'morning') { await addToMorning(text); return; }
+    if (route === 'app') { (await import('./mobile-push.js')).emitProactive(text.split('\n')[0]!, 'info', text); return; }
   }
   await push(actor, { text: text.slice(0, 4000), ...(image && image.length <= MAX_IMAGE_B64 ? { image } : {}), ...(file ? { file } : {}) }, passShield);
 }

@@ -151,6 +151,9 @@ export async function sportPlaylistText(_type: string, label?: string): Promise<
 
 const algiers = (off = 0) => new Date(Date.now() + off * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Africa/Algiers' });
 
+// 12/12 « un seul message le matin » : le brief n'est plus proposé tout seul (tout est dans le message de 7h30). « brief » / « fais-moi mon brief » marche toujours.
+const AUTO_BRIEF: boolean = false;
+
 async function briefFacts(): Promise<string> {
   const today = localNow().date;
   const yStart = new Date(localTs(today, '00:00') - 86_400_000).toISOString(), tStart = new Date(localTs(today, '00:00')).toISOString();
@@ -296,7 +299,7 @@ async function onLeftHome(st: PresenceState, now: number, prefs: Prefs): Promise
   const gymLikely = !!(sp?.slot && !sp.arrived && !sp.skipped && now > Date.parse(sp.slot.start) - 100 * 60_000 && now < Date.parse(sp.slot.end));
   const trip = gymLikely ? null : await nextTrip(now);
   const hour = Number(localNow(now).hhmm.slice(0, 2));
-  const briefDue = prefs.brief && hour < 12 && !did(st, 'brief') && !(await routinePausedReason(localNow(now).date).catch(() => null));
+  const briefDue = AUTO_BRIEF && prefs.brief && hour < 12 && !did(st, 'brief') && !(await routinePausedReason(localNow(now).date).catch(() => null));
   const guess = gymLikely ? ` À la salle pour ton ${sp!.label} ?` : trip ? ` Pour « ${trip.name} » à ${hm(trip.start)} ?` : '';
   const lines = [`🚗 Je te vois partir de la maison (${hm(now)}). Tu vas où ?${guess}`,
     briefDue ? `Si tu es seul, réponds-moi (un mot suffit) : je t'appelle pour ton brief du matin — hier, aujourd'hui, mails, WhatsApp, visites du site.`
@@ -366,7 +369,7 @@ async function onWork(st: PresenceState, now: number): Promise<void> {
     .map(e => `• ${hm(Date.parse(e.start.dateTime!))} ${e.summary}`);
   const mission = await import('./grand-coach-plus.js').then(m => m.workMissionLine()).catch(() => '');
   await queueTelegramMessage([`💼 Bien arrivé au travail (${hm(now)}). Bonne journée champion !`, mission ? `\n${mission}` : '', list.length ? `\nLa suite :\n${list.join('\n')}` : '',
-    did(st, 'brief') ? '' : `\nTon brief du matin t'attend : écris « brief » quand tu es seul (ou « écris-le »).`].filter(Boolean).join('\n'));
+    !AUTO_BRIEF || did(st, 'brief') ? '' : `\nTon brief du matin t'attend : écris « brief » quand tu es seul (ou « écris-le »).`].filter(Boolean).join('\n'));
 }
 
 async function onHomeEvening(st: PresenceState, now: number): Promise<void> {
@@ -434,7 +437,7 @@ export async function jobPresenceWatch(): Promise<void> {
     // Brief : 10 min avant le travail s'il n'a pas eu lieu ; sans réponse 25 min plus tard → écrit
     const cfg = await getRoutineConfig();
     const ws = workStart(cfg.days[weekday]?.next);
-    if (prefs.brief && ws && !did(st, 'brief') && !(await routinePausedReason(date, cfg).catch(() => null))) {
+    if (AUTO_BRIEF && prefs.brief && ws && !did(st, 'brief') && !(await routinePausedReason(date, cfg).catch(() => null))) {
       const t = localTs(date, ws);
       if (!did(st, 'brief-ask') && now >= t - 10 * 60_000 && now < t + 60 * 60_000 && !st.ask) {
         mark(st, 'brief-ask');
@@ -501,7 +504,7 @@ export async function handlePresenceReply(message: string): Promise<{ reply?: st
   if (/h[oô]pital|urgence|malade|m[ée]decin|accident|pharmacie de garde|ambulance|bless|police|d[ée]c[eè]s|enterrement/i.test(msg)) {
     return { note: `[Contexte : ce message répond à « je te vois partir de la maison, tu vas où ? » (GPS). Il part pour un SOUCI (santé, urgence…). Sois humain et bref : demande ce qui se passe et si tout le monde va bien, donne le temps de trajet si utile (gps_assistant action eta), dis-lui de rouler prudemment. Ne propose NI musique NI playlist NI business. Propose seulement de couper les appels/messages (pause_calls) et de prévenir quelqu'un s'il veut.]` };
   }
-  const briefDue = !did(st, 'brief') && Number(localNow(now).hhmm.slice(0, 2)) < 12 && (await getPresencePrefs()).brief;
+  const briefDue = AUTO_BRIEF && !did(st, 'brief') && Number(localNow(now).hhmm.slice(0, 2)) < 12 && (await getPresencePrefs()).brief;
   let briefNote = '';
   if (briefDue && !busy) {
     if (WRITE.test(msg)) { await deliverBrief('write'); briefNote = 'Son brief du matin vient de lui être envoyé par écrit juste avant ta réponse : dis-le en une demi-phrase.'; }

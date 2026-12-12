@@ -517,7 +517,7 @@ INTERDIT : lui dire de rentrer chez lui ou de quitter le travail, proposer d'app
       } else {
         // coach:true → la fiche + le mot du coach partent sur Telegram (comme une photo de plat) ; le code répond court, sans cerveau
         // (le cerveau gratuit de secours ignorait la consigne : « Miam, ça a l'air bon ! » sans dire que c'était noté)
-        const r = await ff.logMealText('kouider', meal, undefined, undefined, { coach: true }).catch(e => { console.warn('[meal-code]', e instanceof Error ? e.message : e); return null; });
+        const r = await ff.logMealText('kouider', meal, undefined, undefined, { coach: 'later' }).catch(e => { console.warn('[meal-code]', e instanceof Error ? e.message : e); return null; });
         if (r && /^(?:✅|ℹ️)/.test(r.message)) {
           // doublon (même repas déjà noté il y a < 5 min) : le message du compteur suffit
           ff.codeMeal.at = Date.now(); ff.codeMeal.message = r.message;
@@ -531,7 +531,7 @@ INTERDIT : lui dire de rentrer chez lui ou de quitter le travail, proposer d'app
           const tgOn = sessionId.startsWith('telegram');
           const msg = `✅ Noté dans FORME : ${r.meal.title} — ${r.meal.kcal} kcal · ${r.meal.p} g protéines. `
             + (r.budget.left >= 0 ? `Il te reste ${r.budget.left} kcal aujourd'hui.` : `Tu as dépassé de ${-r.budget.left} kcal aujourd'hui.`)
-            + (tgOn ? ' Le détail et mon conseil sont juste au-dessus.' : ' Le détail et mon conseil sont sur ton Telegram.');
+            + (tgOn ? ' Le détail et mon conseil arrivent juste après.' : ' Le détail et mon conseil arrivent sur ton Telegram.');
           console.log(`[orch:${requestId}] MEAL code-logged + code reply « ${meal.slice(0, 60)} »`);
           _io?.emit(SOCKET_EVENTS.TEXT_COMPLETE, { sessionId, text: msg });
           saveConversationTurn(sessionId, 'assistant', msg, { tools: ['forme ✅'] }).catch(() => {});

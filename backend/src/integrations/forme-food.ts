@@ -354,19 +354,31 @@ export async function analyzeMealPhoto(uid: Uid, img: { base64: string; mime: st
   return afterMeal(uid, meal);
 }
 
+const mealKey = (a?: string) => (a ?? '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+/** Même phrase exacte dans les 30 derniers jours, jamais corrigée (une correction change la note) → valeurs reprises. */
+async function knownMeal(uid: Uid, text: string): Promise<RawMeal | null> {
+  const k = mealKey(text);
+  if (k.length < 8 || /\b(hier|m[êe]me|reste|comme|pareil|encore)\b/.test(k)) return null;
+  const today = localNow().date;
+  const days = await Promise.all(Array.from({ length: 30 }, (_, i) => mealsOf(uid, addDays(today, -i)))).catch(() => [] as MealLog[][]);
+  const m = days.flat().sort((a, b) => b.at - a.at).find(x => x.src === 'texte' && x.items.length > 0 && mealKey(x.note) === k);
+  return m ? { title: m.title, items: m.items.map(x => ({ ...x })), confidence: m.confidence } : null;
+}
+
 /** « J'ai mangé 2 œufs et une tartine » (tool / app) → même calcul, sans photo. */
 // 06/12 : appelé par le cerveau (coach:false) → pas de 2e appel IA pour le commentaire : le cerveau commente lui-même avec `ask`
 // (« 1 tartine au chocolat » en vocal = 32 s, dont 2 appels IA en série dans FORME).
-export async function logMealText(uid: Uid, text: string, slot?: MealSlot, date?: string, o: { coach?: boolean } = {}): Promise<{ meal: MealLog; budget: Budget; message: string; ask?: string }> {
+export async function logMealText(uid: Uid, text: string, slot?: MealSlot, date?: string, o: { coach?: boolean | 'later' } = {}): Promise<{ meal: MealLog; budget: Budget; message: string; ask?: string }> {
   const { ai, jsonOf } = await import('./ai-util.js');
-  const raw = await ai(`${VISION_PROMPT(text).replace('Regarde la photo et liste CHAQUE aliment visible.', `Voici ce qu'il a mangé (pas de photo) : « ${text} ». Liste chaque aliment, avec une portion normale si la quantité n'est pas dite.`)}`, { quality: true, max: 1200 });
-  const j = jsonOf<RawMeal>(raw);
+  const known = await knownMeal(uid, text);   // 12/12 : phrase déjà dite (« 1 tartine au chocolat ») → mêmes valeurs, sans IA
+  const raw = known ? '' : await ai(`${VISION_PROMPT(text).replace('Regarde la photo et liste CHAQUE aliment visible.', `Voici ce qu'il a mangé (pas de photo) : « ${text} ». Liste chaque aliment, avec une portion normale si la quantité n'est pas dite.`)}`, { quality: true, max: 1200 });
+  const j = known ?? jsonOf<RawMeal>(raw);
   if (!j) throw new Error('Je n\'ai pas compris ce repas — redis-le avec les quantités.');
   // Même repas déjà noté il y a moins de 5 min (03/11 : « 250 g de skyr » noté 2× à 24 s d'écart — le cerveau a rappelé
   // meal_text) → on ne le compte pas une 2e fois
   const kcalNew = cleanItems(j.items).reduce((a, x) => a + x.kcal, 0);
   // 21/11 : « 3 œufs avec 2 morceaux d'emmental » noté 2× à 20 s (458 puis 368 kcal : l'IA chiffre différemment) → même phrase = même repas
-  const same = (a?: string) => (a ?? '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const same = mealKey;
   const twin = (await mealsOf(uid)).find(m => m.src === 'texte' && Date.now() - m.at < 5 * 60_000 && kcalNew > 0
     && (Math.abs(m.kcal - kcalNew) <= Math.max(25, kcalNew * 0.15) || (!!same(text) && same(m.note) === same(text))));
   // 20/11 : le cerveau avait appelé meal_text 2× pour UN message et a lu ce message à Kouider (« je ne l'ai pas compté une
@@ -379,7 +391,7 @@ export async function logMealText(uid: Uid, text: string, slot?: MealSlot, date?
     return { meal: twin, budget: b, message };
   }
   const meal = await storeMeal(uid, j, { src: 'texte', note: text, slot, ...(date ? { date } : {}) });   // 07/11 : repas oublié noté après coup sur son jour
-  return afterMeal(uid, meal, o.coach !== false);
+  return afterMeal(uid, meal, o.coach ?? true);
 }
 
 // ── 16/11 : protéines en 1 geste (Kouider : compteur à 0/154 g en pleine sèche) — valeurs fixes, sans IA (instantané, 0 quota)
@@ -485,7 +497,7 @@ export async function quickMeal(uid: Uid, o: { preset?: string; from?: { date: s
   const twin = (await mealsOf(uid)).find(m => Date.now() - m.at < 20_000 && m.title === raw!.title);
   if (twin) return { meal: twin, budget: await foodBudget(uid, twin.date), message: `Déjà noté : ${twin.title}` };
   const meal = await storeMeal(uid, raw, { src: 'texte' });
-  return afterMeal(uid, meal);
+  return afterMeal(uid, meal, 'later');   // bouton : réponse immédiate
 }
 
 /** Avant de manger : « si je mange ça ? » → kcal estimées + verdict + compensation. Rien n'est enregistré. */
@@ -576,7 +588,7 @@ export function budgetFacts(b: Budget): string {
     b.meals.length ? `Repas du jour : ${b.meals.map(m => `${m.time} ${SLOT_LABEL[m.slot]} « ${m.title} » ${m.kcal} kcal / ${m.p} g P`).join(' ; ')}.` : 'Aucun repas noté aujourd\'hui.'].join('\n');
 }
 
-async function afterMeal(uid: Uid, meal: MealLog, coach = true): Promise<{ meal: MealLog; budget: Budget; message: string; ask?: string }> {
+async function afterMeal(uid: Uid, meal: MealLog, coach: boolean | 'later' = true): Promise<{ meal: MealLog; budget: Budget; message: string; ask?: string }> {
   const b = await foodBudget(uid, meal.date);
   const kg = (await getFormeProfile(uid)).weightKg;
   const over = -b.left;
@@ -602,12 +614,19 @@ async function afterMeal(uid: Uid, meal: MealLog, coach = true): Promise<{ meal:
       : b.pct >= 75
         ? `Il approche de la limite (${b.pct} %). Avertis-le en 3-4 phrases : « fais attention, laisse de la place pour ce soir », et propose 2 idées précises pour le reste de la journée qui tiennent dans ${b.left} kcal avec le plus de protéines possible.`
         : `En 2-3 phrases : un retour sur ce repas (protéines suffisantes ? bon choix ?), puis ce qu'il garde pour la suite (${b.left} kcal, ${b.proteinLeft} g de protéines) avec 1 idée pour le prochain repas.`;
+  const finish = async () => {
   const say = !coach ? '' : await coachSay(`${budgetFacts(b)}\nRepas qu'il vient d'envoyer : ${meal.title} (${meal.items.map(i => `${i.name} ${i.grams} g`).join(', ')})${meal.coach ? ` — remarque : ${meal.coach}` : ''}.`, ask, 450, uid);
   const message = `${head}${say ? `\n\n${say}` : ''}`;
   meal.coach = say || meal.coach;
   const meals = await mealsOf(uid, meal.date);
   const m = meals.find(x => x.id === meal.id); if (m) { m.coach = meal.coach; await saveMeals(uid, meal.date, meals); }
   if (uid === 'kouider' && (await foodCfg()).telegram) await (await import('./ai-util.js')).tg(message);
+  return message;
+  };
+  // 12/12 (réponses à 24 s en moyenne) : « later » → les calories tout de suite, la fiche + le conseil arrivent sur Telegram quand ils sont prêts
+  let message = head;
+  if (coach === 'later') void finish().catch(e => console.error('[forme-food] conseil:', e instanceof Error ? e.message : e));
+  else message = await finish();
   return { meal, budget: b, message, ...(coach ? {} : { ask }) };
 }
 

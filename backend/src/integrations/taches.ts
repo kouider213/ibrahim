@@ -352,6 +352,24 @@ export async function jobTaches(): Promise<string> {
   return out.join(',') || 'rien';
 }
 
+/** 12/12 : les tâches du jour dans LE message de 7h30 (la liste de 8h ne part plus que si ce message n'est pas parti). */
+export async function morningTasks(): Promise<string | null> {
+  const now = localNow();
+  const L = await import('./taches-lies.js');
+  const here = await L.currentPlace();
+  const due = (await all()).filter(t => !t.done && (!t.lieu || t.lieu === here) && t.due && t.due <= now.date);
+  const moves = L.movesLines(await L.clientMoves(3).catch(() => []), localNow(Date.now(), 'Africa/Algiers').date);
+  const trips = (await L.myTrips(3).catch(() => [] as Awaited<ReturnType<typeof L.myTrips>>)).filter(t => t.inDays <= 1);
+  await kvPut(`perso:taches:sent:matin:${now.date}`, '1', 86_400);
+  if (!due.length && !moves.length && !trips.length) return null;
+  if (due.length) await kvPut(LAST, due.map(t => t.id), 3 * 86_400);
+  return [
+    due.length ? `📝 Aujourd'hui tu dois :\n${due.map((t, i) => `${line(t, i + 1)}${t.due! < now.date ? ' ⚠️ en retard' : ''}${t.who ? ` (pour ${t.who})` : ''}`).join('\n')}\n« tâche 1 faite » ou « tâche 1 demain ».` : '',
+    ...trips.map(t => `✈️ ${t.title} ${t.inDays === 0 ? "aujourd'hui" : 'demain'} à ${t.time.replace(':', 'h')}`),
+    moves.length ? `🚗 Clients aujourd'hui :\n${moves.join('\n')}` : '',
+  ].filter(Boolean).join('\n\n');
+}
+
 /** Ligne pour les contextes (dossier Kouider, Grand Coach) : tâches du jour. */
 export async function tachesToday(): Promise<string[]> {
   const today = localNow().date;
