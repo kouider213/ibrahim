@@ -37,6 +37,13 @@ export function sandboxIntercept(tool: string, input: Record<string, unknown>): 
   if (READ_TOOLS.has(tool) && !SIDE_EFFECT_READS.has(tool)) return null;
   // Outils mixtes : leurs actions de LECTURE tournent pour de vrai (05/12 : offre_gestion message simulé → le cerveau inventait le texte)
   if (tool === 'offre_gestion' && ['grille', 'simuler', 'message', 'prospects'].includes(String(input['action'] ?? 'grille'))) return null;
+  // 13/12 : « des WhatsApp non lus ? » recevait « Relecture : voici ce qui partirait » → le cerveau inventait des clients. La vraie lecture
+  // passe par le PC cloud (Railway seul) : on le dit franchement au lieu d'imiter un envoi.
+  if (tool === 'whatsapp_web' && ['unread', 'read', 'look', 'photos', 'documents', 'voice', 'drafts', 'status'].includes(String(input['action'] ?? ''))) {
+    const r = '⚠️ WhatsApp illisible pour l\'instant (PC cloud non joignable) : aucune information sur les messages. Dis-le, n\'invente rien.';
+    store.calls.push({ tool, input, simulated: true, result: r });
+    return r;
+  }
   // Outils à relecture : sans confirmed:true le vrai outil ne fait que montrer le message → on imite ça
   const result = PREVIEW_TOOLS.has(tool) && input['confirmed'] !== true
     ? `📝 Relecture : voici ce qui partirait. Demande à Kouider « je l'envoie ? » ; après son oui, rappelle l'outil avec confirmed:true.`
