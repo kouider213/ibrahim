@@ -3,6 +3,7 @@
 - stt-vocab.ts : **lexique vivant** (voitures, proches, clients des 60 derniers jours, mots appris), 100 mots max, gardé 10 min ; aussi donné aux appels (Gemini 3.8 Live, customVocabulary). Outil `mots_vocaux` : « apprends le nom X ». kv stt:mots / stt:ignore.
 - Appels : « rappelle-moi d'appeler X » sans heure → il demande l'heure au lieu d'inventer un délai (call_me).
 - **Gemini 4 Live testé et écarté** (02/12) avec la vraie config : pas plus rapide, se répète, programme un appel sans heure donnée 3 fois sur 3 → 3e secours seulement.
+- Bac à sable des tests : lire WhatsApp répond « illisible pendant le test » au lieu d'une fausse relecture (le cerveau inventait des clients).
 - Repéré, pas fait : Gemini 4 Live Translate (interprète vocal 70 langues), séparation des voix dans les réunions (Transcribe 1), Nano Banana 3 (payant), outils asynchrones de l'API Claude (cerveau gratuit → inutile), Hermes 1.0 (approbations à la voix, objectifs qui se relancent seuls : déjà là en grande partie), OpenClaw 2026.12 (modèles d'agents, inutile ici).
 
 ## 2026-12-12 (4) — FORME : la bonne photo pour chaque exercice
