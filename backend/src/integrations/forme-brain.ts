@@ -27,6 +27,11 @@ export async function formeLiveContext(): Promise<string> {
   if (sp?.label && !sp.skipped) bits.push(`Sport aujourd'hui : ${sp.label}${sp.arrived ? ' (il est passé à la salle)' : ''}.`);
   else if (home) bits.push(`Jour MAISON (pas de salle) : séance à la maison « ${home.label} » avec ses haltères.`);
   else bits.push(`Pas de séance aujourd'hui${sp?.skipped ? ' (annulée par lui)' : ''}.`);
+  const up = await import('./sport-coach.js').then(m => m.upcomingSlots()).catch(() => []);
+  const sw = up.filter(x => x.swapped);
+  if (sw.length) bits.push(`Séances qu'il a choisies lui-même à la place du programme (jamais une séance ratée, ne le lui reproche pas) : ${sw.map(x => `${x.date} « ${x.label} » à la place de ${x.swapped!.label}`).join(' ; ')}.`);
+  const ready = await import('./forme-zones.js').then(m => m.zoneStatusText('kouider')).catch(() => '');
+  if (ready) bits.push(`État de ses muscles : ${ready.replace(/\n/g, ' ; ')}.`);
   const rules = await import('./sport-coach.js').then(m => m.readSportRules()).catch(() => []);
   if (rules.length) bits.push(`Ses règles sport (à respecter sans exception) : ${rules.map(r => r.text).join(' ; ')}.`);
   try {

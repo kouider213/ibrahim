@@ -62,6 +62,8 @@ router.get('/home', async (req, res) => {
 // POST /api/sport/log { date?, type, sets: [{ ex, kg?, reps? }], durationMin?, rpe?, note? } — fin de séance
 router.post('/log', async (req, res) => {
   const b = req.body as { date?: string; type?: string; label?: string; sets?: SetLog[]; durationMin?: number; rpe?: number; note?: string; names?: Record<string, string>; planned?: number; rests?: Record<string, number[]>; challenge?: string };
+  // 15/12 : une séance « épaules » ou « abdos » de la carte du corps portait un type absent de SON programme → refusée, rien n'était enregistré
+  if (!isType(b.type)) b.type = await import('../../integrations/sport-coach.js').then(m => m.slotForExercises((b.sets ?? []).filter(s => typeof s?.ex === 'string').map(s => ({ name: String(b.names?.[s.ex] ?? s.ex), sets: 1 })))).catch(() => ROTATION[0]!);
   if (!isType(b.type)) { fail(res, 'type de séance invalide', 400); return; }
   try {
     const date = isDate(b.date) ? b.date : localNow().date;
@@ -133,6 +135,30 @@ router.post('/day-edit', async (req, res) => {
         rest: Number(e['rest']) >= 0 ? Number(e['rest']) : 90, ...(e['muscle'] ? { muscle: String(e['muscle']) } : {}), ...(e['tip'] ? { tip: String(e['tip']).slice(0, 200) } : {}) })) });
     res.json(await sc.sportAgenda(120));
   } catch (err) { fail(res, err); }
+});
+
+// 15/12 — POST /api/sport/replace { date|null, label, exercises[], mode: 'shift'|'skip' } : sa séance à la place de celle d'un jour.
+// date null = maintenant, sans rien remplacer (jour de repos, séance du jour déjà faite) → renvoie la séance habillée, prête à lancer.
+router.post('/replace', async (req, res) => {
+  const b = req.body as { date?: string | null; label?: string; mode?: string; exercises?: Array<Record<string, unknown>> };
+  const exercises = (Array.isArray(b.exercises) ? b.exercises : []).filter(e => typeof e?.['name'] === 'string').slice(0, 12).map(e => ({ name: String(e['name']).slice(0, 80), sets: Math.max(1, Math.min(10, Number(e['sets']) || 3)), reps: String(e['reps'] ?? '10-12').slice(0, 20),
+    rest: Number(e['rest']) >= 0 ? Number(e['rest']) : 90, ...(e['muscle'] ? { muscle: String(e['muscle']).slice(0, 12) } : {}), ...(e['tip'] ? { tip: String(e['tip']).slice(0, 200) } : {}) }));
+  const label = String(b.label ?? '').trim().slice(0, 40) || 'Ma séance';
+  if (!exercises.length) { fail(res, 'Ajoute au moins un exercice', 400); return; }
+  if (b.date != null && !isDate(b.date)) { fail(res, 'date invalide', 400); return; }
+  try {
+    const sc = await import('../../integrations/sport-coach.js');
+    if (!b.date) { res.json({ session: await sc.looseSession({ label, exercises }) }); return; }
+    const r = await sc.replaceDaySession(b.date, { label, exercises }, b.mode === 'skip' ? 'skip' : 'shift');
+    const o = await sportOverview();
+    res.json({ ...r, overview: o, session: (o.planned ?? []).find(x => x?.date === b.date) ?? null });
+  } catch (err) { fail(res, err, 400); }
+});
+// POST /api/sport/restore { date } — « remettre la séance prévue »
+router.post('/restore', async (req, res) => {
+  const b = req.body as { date?: string };
+  if (!isDate(b.date)) { fail(res, 'date invalide', 400); return; }
+  try { const label = await (await import('../../integrations/sport-coach.js')).restoreDaySession(b.date); res.json({ label, overview: await sportOverview() }); } catch (err) { fail(res, err); }
 });
 
 // POST /api/sport/live-app { current, left[], done, total, finished? } | { abandon: true } — 07/11 l'app FORME mène la séance en direct

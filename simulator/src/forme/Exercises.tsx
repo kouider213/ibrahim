@@ -80,7 +80,7 @@ export function Anim({ img: img0, alt, h, style }: { img: string[]; alt: string;
   // 04/12 « FORME pro » : photos de sources différentes (fonds rouges, sombres…) → vignettes recadrées pareil (remplies, centrées)
   // et mêmes couleurs adoucies, pour que la liste ne fasse plus patchwork. Les grandes vues gardent la photo entière.
   const small = typeof h === 'number' && h <= 90;
-  return <Img src={img[f] ?? img[0]} alt={alt} style={{ width: '100%', height: h, objectFit: small ? 'cover' : 'contain', objectPosition: 'center 40%', background: 'transparent', mixBlendMode: 'var(--f-blend)' as CSSProperties['mixBlendMode'], filter: 'saturate(0.82) contrast(1.04)', borderRadius: small ? 10 : 12, ...style }} />;
+  return <Img fallback={<Ico e="🏋️" />} src={img[f] ?? img[0]} alt={alt} style={{ width: '100%', height: h, objectFit: small ? 'cover' : 'contain', objectPosition: 'center 40%', background: 'transparent', mixBlendMode: 'var(--f-blend)' as CSSProperties['mixBlendMode'], filter: 'saturate(0.82) contrast(1.04)', borderRadius: small ? 10 : 12, ...style }} />;
 }
 
 // ── Marque-pages (partagés entre la bibliothèque, le scanner et les fiches) ──

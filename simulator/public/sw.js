@@ -1,4 +1,7 @@
-const CACHE = 'dzaryx-v391';
+const CACHE = 'dzaryx-v392';
+// 15/12 : photos des exercices gardées d'une version à l'autre (la salle est en sous-sol, souvent sans réseau)
+const PHOTOS = 'forme-photos-1', PHOTOS_MAX = 500;
+const isExPhoto = u => u.hostname === 'raw.githubusercontent.com' && u.pathname.includes('/free-exercise-db/');
 const APP_URL = 'https://kouider213.github.io/ibrahim/';
 const STATIC = [
   '/ibrahim/',
@@ -17,7 +20,7 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))
+      Promise.all(keys.filter(k => k !== CACHE && k !== PHOTOS).map(k => caches.delete(k)))
     ).then(() => self.clients.claim())
   );
 });
@@ -30,6 +33,17 @@ self.addEventListener('fetch', e => {
   if (url.pathname.startsWith('/socket.io')) return;
   if (url.pathname.startsWith('/api/')) return;
   if (!url.protocol.startsWith('http')) return;
+
+  if (isExPhoto(url)) {
+    e.respondWith(caches.open(PHOTOS).then(async c => {
+      const hit = await c.match(url.href);
+      if (hit) return hit;
+      const res = await fetch(url.href, { mode: 'cors' });
+      if (res.ok) { const copy = res.clone(); e.waitUntil(c.put(url.href, copy).then(() => c.keys()).then(k => Promise.all(k.slice(0, Math.max(0, k.length - PHOTOS_MAX)).map(x => c.delete(x)))).catch(() => {})); }
+      return res;
+    }));
+    return;
+  }
 
   // Network-first for HTML (fresh app shell)
   if (e.request.mode === 'navigate') {

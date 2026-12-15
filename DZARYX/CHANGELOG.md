@@ -1,3 +1,11 @@
+## 2026-12-15 (2) — FORME : la carte du corps remplace la séance prévue (v392)
+- Corps → muscles → aperçu modifiable (séries, ordre, changer, ajouter, nom) → « Quand tu la fais ? » : aujourd'hui, une des prochaines séances, ou maintenant sans rien remplacer. La séance remplacée revient au créneau suivant (`shift`) ou est passée (`skip`) ; jamais « ratée ». « Remettre » = retour exact. `SportState.swapped`, `replaceDaySession`, `restoreDaySession`, `upcomingSlots` (sport-coach.ts), `POST /api/sport/replace|restore`, `/api/forme/zones/slots`, `When.tsx`.
+- Même chose par message ou à la voix : sport_coach `replace`, `replace_undo`, `ready`. Le coach en direct connaît les séances remplacées et l'état des muscles.
+- État par muscle (récupération, dernière fois, séries sur 7 jours), jour conseillé + alerte si même muscle la veille / le lendemain. Routine et ancienne séance programmables pareil.
+- Séance des zones : jamais au sol, pas deux fois le même mouvement, gros mouvements d'abord, durée réelle, charges conseillées, matériel et style au choix, cardio = vrai bloc.
+- 784 exercices et leurs 1568 photos revus : une cinquantaine de noms faux corrigés, « Étirements » ne montre plus la machine leg curl. Photos gardées sur le téléphone (sw.js), écran allumé pendant la séance.
+- Bugs B070 à B073. Testé au banc privé (agenda simulé) + captures 390 et 320 px.
+
 ## 2026-12-15 — projet « agences clientes » annulé
 - Essayé puis retiré le jour même à la demande de Kouider : site motion, showroom 3D, espace par agence. Code, projet Vercel et données supprimés. Dzaryx et le site FIK n'ont pas changé.
 
