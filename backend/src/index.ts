@@ -88,6 +88,8 @@ import fikSiteWebhookRoutes from './api/routes/fik-site-webhook.js';
 import { rentalDays } from './integrations/finance.js';
 import clientSitesRoutes from './api/routes/client-sites.js';
 import fikSitesRoutes from './api/routes/fik-sites.js';
+import { agencesRouter } from './api/routes/agences.js';
+import { agencesDeps } from './agences/deps.js';
 import billingRoutes from './api/routes/billing.js';
 import studioRoutes from './api/routes/studio.js';
 import sportRoutes from './api/routes/sport.js';
@@ -454,6 +456,7 @@ app.use('/contrat',        apiLimiter, contratRoutes);     // page publique « c
 app.use('/rdv',            apiLimiter, rdvRoutes);        // page publique « choisir mon rendez-vous » (FIK Sites)    // page « À PAYER » (Kouider)
 app.use('/api/fik-sites',  apiLimiter, fikSitesRoutes);   // page « Sites clients » de l'app (Kouider)
 app.use('/api/client-sites', apiLimiter, clientSitesRoutes); // espace client des sites FIK (jeton de session du patron)
+app.use('/api/agences', apiLimiter, agencesRouter(agencesDeps)); // 15/12 agences clientes : site + espace du patron (projet Vercel fik-agences)
 
 app.use(errorHandler);
 
