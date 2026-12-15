@@ -45,11 +45,11 @@ const v0 = await A.view(`${AG}`); t('agenda iPhone : clé obligatoire', (await g
 const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const day = (k: number) => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10), fr = (k: number) => day(k).split('-').reverse().slice(0, 2).join('/');
 for (const [n, w, h, m, o] of [['tel', 390, 844, true, 0], ['pc', 1440, 860, false, 20]] as const) {
-  const c = await b.newContext({ viewport: { width: w, height: h }, isMobile: m, hasTouch: m }), E = await c.newPage();
+  const c = await b.newContext({ locale: 'fr-FR', viewport: { width: w, height: h }, isMobile: m, hasTouch: m }), E = await c.newPage();
   const watch = (x: any) => { x.on('pageerror', (e: Error) => t(`${n} erreur ${e.message}`, 0)); x.on('response', (r: any) => { if (r.status() >= 400 && !r.url().includes('favicon')) t(`${n} ${r.status()} ${r.url().slice(-50)}`, 0); }); };
   watch(E); const pic = async (x: any, k: string) => { await x.waitForTimeout(500); if (out) await x.screenshot({ path: `${out}/${n}-${k}.png` }); }, wide = async (x: any, k: string) => t(`${n} ${k} sans débordement`, await x.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await E.goto(`${U}/?k=${KEY}`); await E.waitForSelector('article'); t(n + ' page de gestion', (await E.locator('article').count()) === 2); await pic(E, '0-gestion'); await wide(E, 'gestion');
-  const p = await c.newPage(); watch(p); await p.goto(U + `/${AG}/`); await p.waitForFunction(() => document.querySelector('#load')!.classList.contains('ok')); await pic(p, '1-motion'); await wide(p, 'motion');
+  const p = await c.newPage(); watch(p); await p.goto(U + `/${AG}/`); await p.waitForFunction(() => document.querySelector('#load')!.classList.contains('ok')); await pic(p, '1-motion'); await wide(p, 'motion'); t(n + ' bouton Réserver entier', await p.evaluate(() => { const r = document.querySelector('header .btn')!.getBoundingClientRect(); return r.right <= innerWidth && r.left >= 0; }));
   for (const [s, k] of [['#flotte', '2-flotte'], ['#vitre', '3-vitre'], ['#reserver', '4-demande']] as const) { await p.evaluate((s: string) => scrollTo(0, document.querySelector(s)!.getBoundingClientRect().top + scrollY), s); await p.waitForTimeout(1200); await pic(p, k); }
   t(n + ' site sans agenda ni assistant', !/agenda|assistant/i.test(await p.evaluate(() => document.body.innerText)));
   const send = async (x: any, car: string) => { await x.selectOption('[name=car]', car); await x.fill('[name=a]', day(5 + o)); await x.fill('[name=b]', day(8 + o)); await x.fill('[name=who]', N); await x.fill('[name=tel]', '0600000000'); await x.click('form .b, form .btn, form button'); };

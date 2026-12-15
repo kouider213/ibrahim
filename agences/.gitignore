@@ -1,3 +1,6 @@
 public/_m/
 .vercel/
 node_modules/
+
+node_modules/
+public/_t/showroom.js

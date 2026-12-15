@@ -1,3 +1,8 @@
+## 2026-12-15 (2) — site motion : showroom 3D et site plus pro
+- sitemotion/showroom : modèle 3D exact de la voiture, tour complet au défilement ou au doigt, phares, portes, entrée par la portière arrière, vue de la banquette. Chargé seulement à l'approche ; image fixe si le téléphone ne suit pas.
+- Site : français, anglais, arabe (droite à gauche), filtres, fiche voiture avec plusieurs photos, étapes, récapitulatif dans la demande.
+- Testé : agences-e2e.mts + parcours visuel téléphone (360 et 390) et ordinateur. Pas testé sur un vrai iPhone.
+
 ## 2026-12-15 — agences clientes : un site + un espace « comme Dzaryx » par agence (privé, visible par Kouider seul)
 - backend/src/agences + routes/agences.ts : fiche et état séparés par agence, comptes patron, demandes du site, agenda sans double réservation, réponses aux clients (règles + IA contrôlée), assistant du patron, calendrier à lire dans Google/iPhone.
 - agences/ : projet Vercel fik-agences (page de gestion, site vitrine, espace), porte fermée sans la clé de Kouider. sitemotion/ : fabrique des sites motion.
