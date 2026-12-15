@@ -7,6 +7,9 @@
 
 ## Bugs Ouverts 🔴
 
+### B074 — Séance de « demain » annulée le mauvais jour après minuit, agenda non confirmé ✅ FIXÉ (16/12)
+00h10 : « demain » = le surlendemain du coucher (jour sans séance), puis « rien à enlever (ou agenda injoignable) ». skipDate() + relecture de l'agenda (`sport-skip.ts`).
+
 ### B070 — Séance « épaules » ou « abdos » de la carte du corps impossible à enregistrer ✅ FIXÉ (15/12)
 Type absent de son programme de 4 séances → « type de séance invalide ». sport.ts choisit la case la plus proche (slotForExercises).
 

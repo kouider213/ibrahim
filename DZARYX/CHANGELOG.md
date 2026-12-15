@@ -1,3 +1,8 @@
+## 2026-12-16 — annuler une séance : le bon jour, et l'agenda relu
+- « Annule ma séance de demain » écrit entre minuit et 4h = la séance du réveil (sauf « demain jeudi », « après-demain », ou s'il n'y a pas de séance ce jour-là). Dzaryx dit le jour compris. Pareil pour « déplace ma séance de demain ».
+- sport-skip.ts : après l'annulation, l'agenda est relu. Quatre réponses possibles et jamais deux à la fois : enlevé, rien ce jour-là, créneau encore là, agenda injoignable. Dans les deux derniers cas, nouvel essai à chaque passage (5 min).
+- « La séance passe au créneau suivant » retiré : seule la prochaine séance déjà prévue est annoncée. Test : src/tests/sport-skip.test.ts.
+
 ## 2026-12-15 (2) — FORME : la carte du corps remplace la séance prévue (v392)
 - Corps → muscles → aperçu modifiable (séries, ordre, changer, ajouter, nom) → « Quand tu la fais ? » : aujourd'hui, une des prochaines séances, ou maintenant sans rien remplacer. La séance remplacée revient au créneau suivant (`shift`) ou est passée (`skip`) ; jamais « ratée ». « Remettre » = retour exact. `SportState.swapped`, `replaceDaySession`, `restoreDaySession`, `upcomingSlots` (sport-coach.ts), `POST /api/sport/replace|restore`, `/api/forme/zones/slots`, `When.tsx`.
 - Même chose par message ou à la voix : sport_coach `replace`, `replace_undo`, `ready`. Le coach en direct connaît les séances remplacées et l'état des muscles.

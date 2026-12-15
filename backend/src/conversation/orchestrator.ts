@@ -450,25 +450,21 @@ INTERDIT : lui dire de rentrer chez lui ou de quitter le travail, proposer d'app
   // « ✅ annulée » sans appeler l'outil, la séance restait dans l'agenda) → fait par le CODE, le cerveau reçoit le résultat
   const sportCancel = actorUserId === 'kouider' && !sandbox ? (await import('../integrations/sport-coach.js')).parseSportCancel(userMessage) : null;
   if (sportCancel) {
-    const r = await (await import('../integrations/sport-coach.js')).runSportCancel(sportCancel).catch(e => `❌ échec de l'annulation : ${e instanceof Error ? e.message : e}`);
+    const r = await (await import('../integrations/sport-coach.js')).runSportCancel(sportCancel, userMessage)
+      .then(x => { sportCancel.date = x.date; return x.text; })   // « demain » à 00h10 = le jour de son réveil
+      .catch(e => `❌ échec de l'annulation : ${e instanceof Error ? e.message : e}`);
     // 23/11 Kouider : « je vais pas à la salle demain mais il faut quand même qu'il me fasse des exercices maison »
     const homeTxt = !/^❌/.test(r) && sportCancel.reason !== 'malade' && sportCancel.date >= (await import('../integrations/morning-routine.js')).localNow().date
       ? await import('../integrations/forme-home.js').then(async h => `\n\n${h.homeSessionText(await h.homeSessionFor(sportCancel.date))}`).catch(() => '') : '';
-    if (!/^❌/.test(r)) codeActions.push({ name: 'sport_coach', success: true, result: `✅ ${r}${homeTxt ? `${homeTxt}\n(→ donne-lui cette séance maison telle quelle)` : ''}` });
+    if (!/^❌/.test(r)) codeActions.push({ name: 'sport_coach', success: true, result: `${r}${homeTxt ? `${homeTxt}\n(→ donne-lui cette séance maison telle quelle)` : ''}` });
     // 21/11 7h27 : « Je pas été m'entraîner aujourd'hui annulé ma séance » → séance bien annulée par le code, mais le cerveau
     // a répondu « comme demain c'est ton jour de repos… » sans jamais dire « annulée ». Message court = juste l'annulation
     // → le CODE répond lui-même, clair et sûr.
     const own = userMessage.replace(/\[[^\]]*\]/g, ' ').trim();
     if (!/^❌/.test(r) && own.length <= 140 && !own.includes('?')) {
-      const sc = await import('../integrations/sport-coach.js');
-      const dayAfter = new Date(Date.parse(`${sportCancel.date}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
-      let nx = await sc.nextSessionDate(dayAfter).catch(() => null);
-      if (nx && await sc.isSportSkipped(nx.date).catch(() => false)) nx = null;   // jamais annoncer une séance déjà annulée
-      const fmtD = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'Europe/Brussels', weekday: 'long', day: 'numeric', month: 'long' });
       // 30/11 « annule la séance de demain car j'ai un rdv à l'ONE » → le RDV n'est plus ignoré (heure demandée ou mis dans l'agenda)
       const rdvTxt = await import('../integrations/coeur-humain.js').then(m => m.rdvFromCancel(userMessage, sportCancel.date)).catch(() => '');
-      const msg = `✅ C'est noté : séance du ${fmtD(sportCancel.date)} annulée (${sportCancel.reason}). Pas d'appel ni d'alerte de départ pour ce jour.`
-        + (nx ? ` Prochaine séance : ${fmtD(nx.date)}.` : '') + (rdvTxt ? (rdvTxt.startsWith('\n') ? rdvTxt : `\n\n${rdvTxt}`) : '') + homeTxt;
+      const msg = r + (rdvTxt ? (rdvTxt.startsWith('\n') ? rdvTxt : `\n\n${rdvTxt}`) : '') + homeTxt;
       console.log(`[orch:${requestId}] SPORT_CANCEL code reply ${sportCancel.date}`);
       _io?.emit(SOCKET_EVENTS.TEXT_COMPLETE, { sessionId, text: msg });
       saveConversationTurn(sessionId, 'assistant', msg, { tools: ['sport_coach ✅'] }).catch(() => {});
