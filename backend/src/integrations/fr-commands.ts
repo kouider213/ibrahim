@@ -642,8 +642,8 @@ async function sportMoveDay(raw: string): Promise<Direct | null> {
   if (uniq.length < 2) return null;
   const from = uniq[0]!, to = uniq[1]!;
   const noWork = /\b(enleve|retire|supprime|annule|vire)\w*\b[^.!]{0,25}\b(jours?|journee|creneau)\s+de\s+(travail|boulot|taf)\b|\bje (ne )?(travaille|bosse) pas\b|\bpas de (travail|boulot)\b|\b(conge|off)\b/.test(t);
-  const { sportCoachTool } = await import('./sport-coach.js');
-  const r = await sportCoachTool({ action: 'move_day', from: from === "aujourd'hui" ? localNow().date : from, to: to === "aujourd'hui" ? localNow().date : to, no_work: noWork });
+  const { sportCoachTool, skipDate } = await import('./sport-coach.js');
+  const r = await sportCoachTool({ action: 'move_day', from: from === "aujourd'hui" ? localNow().date : from === 'demain' ? (await skipDate(from)).date : from, to: to === "aujourd'hui" ? localNow().date : to, no_work: noWork });
   return { text: r, direct: true };
 }
 
@@ -673,10 +673,10 @@ async function sportSkip(raw: string): Promise<Direct | null> {
   const date = /aujourd|ce soir|ce matin/.test(day) ? localNow().date : day;   // sport_coach comprend demain / lundi…
   const rdv = /\b(rdv|rendez[- ]?vous|convocation|consultation)\b/.test(t);
   const reason = /crev|fatigu|epuis|naze|mort/.test(t) ? 'fatigue' : /malade|grippe|fievre|mal (au|a la|au dos)|douleur|bless/.test(t) ? 'malade / douleur' : rdv ? 'rendez-vous' : /travail|boulot|taf/.test(t) ? 'travail' : 'repos';
-  const { sportCoachTool } = await import('./sport-coach.js');
-  const r = await sportCoachTool({ action: 'skip', date, reason });
+  const { sportCoachTool, skipDate } = await import('./sport-coach.js');
+  const ymd = (await skipDate(date, t)).date;   // AVANT l'annulation (« demain » dit à 00h10 = aujourd'hui tant que la séance est là)
+  const r = await sportCoachTool({ action: 'skip', date, reason, said: t });
   // 30/11 « annule ma séance de demain car j'ai un rdv à l'ONE » → le RDV n'est plus perdu : heure demandée (écrit / vocal / photo) ou mis dans l'agenda
-  const ymd = /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : (await import('./sport-coach.js')).parseDate(date);
   const rdvTxt = !/^❌/.test(r) ? await import('./coeur-humain.js').then(c => c.rdvFromCancel(raw, ymd)).catch(() => '') : '';
   return { text: `${reason === 'fatigue' ? '🛌 Repose-toi bien, la récup fait partie du programme.\n' : ''}${r}${rdvTxt ? (rdvTxt.startsWith('\n') ? rdvTxt : `\n\n${rdvTxt}`) : ''}`, direct: true };
 }

@@ -8,6 +8,7 @@ import { getRoutineConfig, routinePausedReason, routineCalledRecently, localNow,
 import { queueTelegramMessage } from '../notifications/tg-outbox.js';
 import { emitProactive } from '../notifications/mobile-push.js';
 import { callOwner, getPendingCall } from '../notifications/voice-call.js';
+import { clearSportDay, checkSportDay, isNightTomorrow, skipAgendaLine, type SkipAgendaApi, type SkipResult } from './sport-skip.js';
 
 // COACH SPORTIF (demande de Kouider 2026-10-17) : chaque créneau sport de l'agenda FIK reçoit sa séance — PUSH DAY,
 // PULL DAY, LEG DAY, CARDIO DAY… — avec les exercices, séries × répétitions, repos et la charge conseillée (progression
@@ -1259,35 +1260,72 @@ export async function setSportOverride(date: string, type: SessionType | null): 
     const all = JSON.parse((await kvGet(CUSTOM_KEY).catch(() => null)) ?? '{}') as Record<string, CustomSession>;
     if (all[date]) { delete all[date]; await kvSet(CUSTOM_KEY, JSON.stringify(all)); customMap = all; }
   }
-  if (unskip) await setSportSkip(date, null).catch(() => []);
+  if (unskip) await setSportSkip(date, null).catch(() => null);
   await planSportWeek(true);
 }
 /** Jour sans sport : trajet, séance, retour et douche de la routine enlevés de l'agenda ce jour-là (Kouider 20/10). */
-async function removeSportDayFromAgenda(date: string): Promise<string[]> {
-  if (date < localNow().date) return [];
-  const evs = await listAgendaRange(new Date(localTs(date, '00:00')).toISOString(), new Date(localTs(date, '23:59')).toISOString(), 60).catch(() => null);
-  const removed: string[] = [];
-  for (const e of evs ?? []) {
-    if (!e.id || !e.start.dateTime || !CHAIN.test(e.summary ?? '')) continue;
-    if (await deleteAgendaEvent(e.id).catch(() => false)) removed.push(`${(e.summary ?? '').split(' — ')[0]} ${hm(Date.parse(e.start.dateTime))}`);
-  }
-  return removed;
-}
+const sportDayApi = (date: string): SkipAgendaApi<AgendaEvent> => ({
+  list: () => listAgendaRange(new Date(localTs(date, '00:00')).toISOString(), new Date(localTs(date, '23:59')).toISOString(), 60),
+  remove: deleteAgendaEvent,
+  match: e => CHAIN.test(e.summary ?? ''),
+  label: e => `${(e.summary ?? '').split(' — ')[0]} ${hm(Date.parse(e.start.dateTime!))}`,
+});
 
-export async function setSportSkip(date: string, reason: string | null): Promise<string[]> {
+/** Annule (ou remet, reason = null) le sport d'un jour. Le résultat vient d'une RELECTURE de l'agenda (16/12 : « rien à enlever (ou injoignable) »). */
+export async function setSportSkip(date: string, reason: string | null): Promise<SkipResult> {
   const st = await getState();
+  const planned = st.plan[date]?.title?.replace(/ — .*/, '') ?? null;
   if (reason) st.skips[date] = reason; else delete st.skips[date];
   await saveState(st);
-  let removed: string[] = [];
-  if (reason) removed = await removeSportDayFromAgenda(date);
-  else {
+  if (!reason) {
     // Sport remis : on recrée les séries de la routine (le créneau revient), puis on ré-enlève les autres jours annulés
     const { syncRoutineCalendar } = await import('./morning-routine.js');
     await syncRoutineCalendar().catch(() => null);
-    for (const d of Object.keys(st.skips)) if (d >= localNow().date) await removeSportDayFromAgenda(d);
+    for (const d of Object.keys(st.skips)) if (d >= localNow().date) await clearSportDay(sportDayApi(d));
+    await planSportWeek(true);
+    return { state: 'none', removed: [], left: [], planned };
   }
-  await planSportWeek(true);
-  return removed;
+  if (date < localNow().date) { await planSportWeek(true); return { state: 'past', removed: [], left: [], planned }; }
+  const { removed } = await clearSportDay(sportDayApi(date));
+  await planSportWeek(true);                                   // enlève aussi ce qui resterait des jours annulés
+  const check = await checkSportDay(sportDayApi(date), removed);
+  if (check.state === 'left' || check.state === 'unreachable') {
+    // pas confirmé → planning à refaire dès le prochain passage (5 min), qui retire les jours annulés encore affichés
+    console.warn(`[sport] annulation ${date} non confirmée dans l'agenda (${check.state})`);
+    const s2 = await getState(); s2.plannedAt = 0; await saveState(s2);
+  }
+  return { ...check, removed, planned };
+}
+
+/** « demain » écrit à 00h10 sans avoir dormi = le jour où il se réveille (16/12). Sinon : le jour demandé, tel quel. */
+export async function skipDate(word: unknown, raw = String(word ?? '')): Promise<{ date: string; note: string }> {
+  const asked = parseDate(word), now = localNow();
+  if (asked !== addDays(now.date, 1)) return { date: asked, note: '' };
+  const st = await getState();
+  const waiting = !!st.plan[now.date] && !st.skips[now.date] && !st.arrived[now.date] && !st.history[now.date];
+  if (!isNightTomorrow(raw, now, waiting)) return { date: asked, note: '' };
+  const f = (d: string) => new Date(localTs(d, '12:00')).toLocaleDateString('fr-FR', { timeZone: TZ, weekday: 'long', day: 'numeric' });
+  return { date: now.date, note: `🌙 Il est ${now.hhmm.replace(':', 'h')} : j'ai compris la séance de ton réveil, ${f(now.date)}. Si tu parlais de ${f(asked)}, dis-le-moi et je corrige.` };
+}
+
+/** Prochaines séances encore prévues après un jour donné. */
+async function nextPlannedLine(after: string): Promise<string> {
+  const st = await getState();
+  const d = Object.keys(st.plan).filter(x => x > after && !st.skips[x]).sort()[0];
+  if (!d) return '';
+  const day = new Date(localTs(d, '12:00')).toLocaleDateString('fr-FR', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long' });
+  return `➡️ Prochaine séance déjà prévue : ${st.plan[d]!.title ? st.plan[d]!.title.replace(/ — .*/, '') : dayLabel(d, st.plan[d]!.type)}, ${day}.`;
+}
+
+/** Réponse à une annulation : ce qui est fait, ce que dit l'agenda relu, la prochaine séance. Jamais un report inventé. */
+async function skipText(date: string, reason: string, r: SkipResult, note = ''): Promise<string> {
+  const day = new Date(localTs(date, '12:00')).toLocaleDateString('fr-FR', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long' });
+  const empty = r.state === 'none' && !r.planned;
+  const head = empty ? `ℹ️ Aucune séance n'était prévue le ${day} : rien à annuler (je note quand même pas de sport ce jour-là).`
+    : `✅ Séance du ${day} annulée (${reason})${r.planned ? ` : ${r.planned}` : ''}.${r.state === 'past' ? '' : ' Pas d\'appel de réveil ni d\'alerte de départ.'}`;
+  // rien ce jour-là : il pensait peut-être à une autre séance, y compris celle d'aujourd'hui
+  const next = await nextPlannedLine(empty ? addDays(localNow().date, -1) : date);
+  return [note, head, skipAgendaLine(r), next, empty && next ? 'Si c\'est celle-là que tu veux annuler, dis-moi le jour.' : ''].filter(Boolean).join('\n');
 }
 export async function sportHistory(): Promise<{ history: Record<string, 'done' | 'missed' | 'skip'>; arrived: Record<string, number> }> {
   const st = await getState();
@@ -1563,13 +1601,8 @@ export async function sportCoachTool(input: Record<string, unknown>, sessionId?:
   if (action === 'ready') { await loadProgram(); return (await import('./forme-zones.js')).zoneStatusText('kouider'); }
   if (action === 'skip') {
     const reason = String(input['reason'] ?? 'repos').slice(0, 60);
-    const removed = await setSportSkip(date, reason);
-    // 13/11 : il avait promis « demain on reprend les Épaules » alors que le planning disait Dos & Biceps → on lit la vraie suite
-    const stN = await getState();
-    const nextD = Object.keys(stN.plan).filter(d => d > date).sort()[0];
-    // 19/11 : la consigne « (dis exactement celle-ci…) » s'affichait telle quelle quand le code répond directement
-    const nextLine = nextD ? `\n➡️ Prochaine séance prévue (la seule vraie) : ${stN.plan[nextD]!.title ?? SESSIONS[stN.plan[nextD]!.type]?.label ?? stN.plan[nextD]!.type} le ${fmt(nextD)}.` : '';
-    return `✅ Pas de sport le ${fmt(date)} (${reason}) : pas de message ni d'appel de réveil, pas d'alerte de départ, et la séance passe au créneau suivant. Agenda : ${removed.length ? `enlevé ${removed.join(', ')}` : 'rien à enlever (ou agenda injoignable)'}.${nextLine}`;
+    const d = await skipDate(input['date'], String(input['said'] ?? input['date'] ?? ''));
+    return skipText(d.date, reason, await setSportSkip(d.date, reason), d.note);
   }
   if (action === 'rest' || action === 'rest_off') {
     const { setRestDay, restDayReason } = await import('../notifications/rest-day.js');
@@ -1581,8 +1614,9 @@ export async function sportCoachTool(input: Record<string, unknown>, sessionId?:
     }
     const reason = String(input['reason'] ?? 'repos').slice(0, 50);
     await setRestDay(date, reason);
-    const removed = await setSportSkip(date, `🛌 ${reason}`);
-    return `🛌 Mode repos le ${fmt(date)} (${reason}) : pas de sport (séance décalée au prochain créneau${removed.length ? `, enlevé de l'agenda : ${removed.join(', ')}` : ''}), pas de réveil ni de routine du matin, aucun appel de ta part (gardés pour plus tard). Les messages passent toujours. Souhaite-lui bon rétablissement en une phrase, sans conseil de nutrition.`;
+    const sk = await setSportSkip(date, `🛌 ${reason}`);
+    const agenda = skipAgendaLine(sk);
+    return `🛌 Mode repos le ${fmt(date)} (${reason}) : pas de sport, pas de réveil ni de routine du matin, aucun appel de ta part (gardés pour plus tard). Les messages passent toujours. Souhaite-lui bon rétablissement en une phrase, sans conseil de nutrition.${agenda ? `\n${agenda}` : ''}`;
   }
   if (action === 'form') {
     const n = Number(input['score']);
@@ -2125,10 +2159,9 @@ export function parseSportCancel(raw: string): { date: string; reason: string } 
   const reason = /malade/.test(s) ? 'malade' : /fatigu|creve/.test(s) ? 'fatigué' : notGone ? 'pas allé' : /regl|occup|truc|chose|rdv|rendez|boulot|travail/.test(s) ? 'empêché' : 'repos demandé';
   return { date, reason };
 }
-export async function runSportCancel(c: { date: string; reason: string }): Promise<string> {
-  const removed = await setSportSkip(c.date, c.reason);
-  const fmt = new Date(localTs(c.date, '12:00')).toLocaleDateString('fr-FR', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long' });
-  return `Séance du ${fmt} annulée (${c.reason}) : pas d'appel ni d'alerte de départ, la séance passe au prochain créneau. Agenda : ${removed.length ? `enlevé ${removed.join(', ')}` : 'rien à enlever (ou agenda injoignable)'}.`;
+export async function runSportCancel(c: { date: string; reason: string }, raw = ''): Promise<{ date: string; text: string }> {
+  const d = await skipDate(c.date, stripCtx(raw));
+  return { date: d.date, text: await skipText(d.date, c.reason, await setSportSkip(d.date, c.reason), d.note) };
 }
 
 /** Dates décochées par Kouider (« pas faite ») — pour FORME (calendrier, objectif, bilans). */
