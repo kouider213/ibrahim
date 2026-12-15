@@ -1,3 +1,8 @@
+## 2026-12-15 — agences clientes : un site + un espace « comme Dzaryx » par agence (privé, visible par Kouider seul)
+- backend/src/agences + routes/agences.ts : fiche et état séparés par agence, comptes patron, demandes du site, agenda sans double réservation, réponses aux clients (règles + IA contrôlée), assistant du patron, calendrier à lire dans Google/iPhone.
+- agences/ : projet Vercel fik-agences (page de gestion, site vitrine, espace), porte fermée sans la clé de Kouider. sitemotion/ : fabrique des sites motion.
+- Testé : scripts/agences-e2e.mts (accès refusés entre agences, parcours complet téléphone + ordinateur). Pas fait : WhatsApp, synchro Google dans les deux sens.
+
 ## 2026-12-13 — veille hebdo : vocaux et appels mieux compris (Gemini Transcribe 1 + lexique)
 - transcribe.ts : **Gemini Transcribe 1** (Google, 10/12, gratuit 300/jour, ~0,5 s) en premier pour les vocaux de Kouider (Telegram, app) et des clients (WhatsApp) ; Whisper prend le relais si panne/quota/12 s. Testé sur 4 vrais vocaux : « Dzarik… Pod9 » → « Dzaryx… Pas de neuf ? », « Adéblu » → « AdBlue ». Darija client comprise, silence = vide.
 - stt-vocab.ts : **lexique vivant** (voitures, proches, clients des 60 derniers jours, mots appris), 100 mots max, gardé 10 min ; aussi donné aux appels (Gemini 3.8 Live, customVocabulary). Outil `mots_vocaux` : « apprends le nom X ». kv stt:mots / stt:ignore.

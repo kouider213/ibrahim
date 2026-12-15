@@ -1,0 +1,40 @@
+{
+ "framework": null,
+ "buildCommand": null,
+ "installCommand": null,
+ "outputDirectory": "public",
+ "rewrites": [
+  {
+   "source": "/api/:path*",
+   "destination": "https://ibrahim-backend-production.up.railway.app/api/agences/:path*"
+  }
+ ],
+ "headers": [
+  {
+   "source": "/(.*)",
+   "headers": [
+    {
+     "key": "X-Content-Type-Options",
+     "value": "nosniff"
+    },
+    {
+     "key": "X-Frame-Options",
+     "value": "SAMEORIGIN"
+    },
+    {
+     "key": "Referrer-Policy",
+     "value": "no-referrer"
+    }
+   ]
+  },
+  {
+   "source": "/_m/:slug/i/(.*)",
+   "headers": [
+    {
+     "key": "Cache-Control",
+     "value": "private, max-age=604800"
+    }
+   ]
+  }
+ ]
+}
