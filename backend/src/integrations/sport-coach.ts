@@ -1324,7 +1324,8 @@ async function skipText(date: string, reason: string, r: SkipResult, note = ''):
   const head = empty ? `ℹ️ Aucune séance n'était prévue le ${day} : rien à annuler (je note quand même pas de sport ce jour-là).`
     : `✅ Séance du ${day} annulée (${reason})${r.planned ? ` : ${r.planned}` : ''}.${r.state === 'past' ? '' : ' Pas d\'appel de réveil ni d\'alerte de départ.'}`;
   // rien ce jour-là : il pensait peut-être à une autre séance, y compris celle d'aujourd'hui
-  const next = await nextPlannedLine(empty ? addDays(localNow().date, -1) : date);
+  // agenda illisible = planning pas recalculé : on n'annonce pas de suite
+  const next = r.state === 'unreachable' ? '' : await nextPlannedLine(empty ? addDays(localNow().date, -1) : date);
   return [note, head, skipAgendaLine(r), next, empty && next ? 'Si c\'est celle-là que tu veux annuler, dis-moi le jour.' : ''].filter(Boolean).join('\n');
 }
 export async function sportHistory(): Promise<{ history: Record<string, 'done' | 'missed' | 'skip'>; arrived: Record<string, number> }> {
