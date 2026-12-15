@@ -7,6 +7,18 @@
 
 ## Bugs Ouverts 🔴
 
+### B070 — Séance « épaules » ou « abdos » de la carte du corps impossible à enregistrer ✅ FIXÉ (15/12)
+Type absent de son programme de 4 séances → « type de séance invalide ». sport.ts choisit la case la plus proche (slotForExercises).
+
+### B071 — Séance faite le matin : le lendemain affichait la même jusqu'à 20h15 ✅ FIXÉ (15/12)
+planSportWeek n'avançait la rotation qu'après la clôture du soir.
+
+### B072 — « Adapter la prochaine séance » (Corps, objectif) refaisait tout le programme ✅ FIXÉ (15/12)
+Deux routes POST /api/forme/adapt ; avec `focus`, la première passe la main à la seconde.
+
+### B073 — Nom de la séance choisie ignoré (message du départ, journal, case cochée) et exercices perdus en déplaçant le jour ✅ FIXÉ (15/12)
+dayLabel() partout, carryCustom() dans move_day.
+
 ### B069 — Brouillon propriétaire avec appel / visite au lieu du report décembre (05/12 10h09 et 13h23) ✅ FIXÉ
 Prospect gestion de biens (4 F3) : deux brouillons proposaient « échanger par téléphone / visite sur place » puis « Kouider peut vous appeler » ; Kouider a retiré deux fois et dicté « laissez-nous terminer décembre ». Gabarit verrouillé « prospection différée » (`gestion-biens.ts` applyReport / reportRule / offre_gestion report) appliqué aux brouillons WhatsApp, à la relecture `whatsapp_web send` et à la règle des cerveaux.
 

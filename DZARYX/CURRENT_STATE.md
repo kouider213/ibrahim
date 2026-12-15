@@ -2,9 +2,12 @@
 
 > **CE FICHIER EST MIS À JOUR À CHAQUE FIN DE SESSION.**
 > Tout agent AI lit ce fichier EN PREMIER pour savoir où en est le projet.
-> Dernière mise à jour : **2026-12-05**.
+> Dernière mise à jour : **2026-12-15**.
 
 ---
+
+## ⚡ Session 2026-12-15 — FORME : carte du corps qui remplace la séance prévue
+- App v392 + backend : voir CHANGELOG. État dans `kouider:sport:state`.swapped. Photos d'exercices : 784 revus.
 
 ## ⚡ Session 2026-12-05 soir — Parents sous son toit, WhatsApp + TikTok ensemble, emojis coupés
 - Ses parents vivent avec lui : plus aucune phrase « appelle ta mère / prends des nouvelles de tes parents » (listes fixes retirées, HOME_FACT dans tous les textes générés, filtre conversation/family-guard.ts sur tout ce qui part).

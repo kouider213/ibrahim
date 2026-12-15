@@ -5,6 +5,9 @@
 
 ---
 
+## Carte du corps → remplacer / programmer une séance (✅ 15/12/2026)
+- ✅ Remplacement sans échec, retour arrière, jour conseillé, Dzaryx par message (sport_coach replace / replace_undo / ready)
+
 ## Vocaux et appels mieux compris (✅ 13/12/2026)
 - ✅ Gemini Transcribe 1 + lexique vivant (stt-vocab.ts), outil mots_vocaux
 

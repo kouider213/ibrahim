@@ -318,7 +318,8 @@ router.get('/report', async (req, res) => {
   } catch (err) { fail(res, err); }
 });
 // 06/11 : POST /api/forme/adapt → objectif vérifié + programme refait partout (agenda, FORME) · POST /api/forme/priority { muscles: ['dos'] }
-router.post('/adapt', async (req, res) => {
+router.post('/adapt', async (req, res, next) => {
+  if ('focus' in ((req.body ?? {}) as object)) { next(); return; }   // 15/12 : « je veux perdre le ventre » = la prochaine séance seulement (route plus bas) ; avant, ça refaisait TOUT le programme
   try { if (U(req) !== 'kouider') { res.status(403).json({ error: 'réservé' }); return; } res.json(await import('../../integrations/forme-adapt.js').then(m => m.adaptProgram())); } catch (err) { fail(res, err); }
 });
 router.post('/priority', async (req, res) => {
@@ -331,7 +332,7 @@ router.post('/priority', async (req, res) => {
 // 17/11 : carte du corps cliquable — zones, objectif par zone, séance générée pour les muscles touchés, programme sur mesure
 const zonesMod = () => import('../../integrations/forme-zones.js');
 router.get('/zones', async (req, res) => {
-  try { const z = await zonesMod(); res.json({ zones: z.ZONES.map(({ id, label, group }) => ({ id, label, group })), goals: z.ZONE_GOALS, mine: await z.readZoneGoals(U(req)) }); } catch (err) { fail(res, err); }
+  try { const z = await zonesMod(); res.json({ zones: z.ZONES.map(({ id, label, group }) => ({ id, label, group })), goals: z.ZONE_GOALS, mine: await z.readZoneGoals(U(req)), status: await z.zoneStatus(U(req)).catch(() => ({})) }); } catch (err) { fail(res, err); }
 });
 router.post('/zones/goals', async (req, res) => {
   const b = req.body as { zones?: unknown; goal?: unknown; note?: unknown };
@@ -342,8 +343,24 @@ router.post('/zones/goals', async (req, res) => {
   } catch (err) { fail(res, err, 400); }
 });
 router.post('/zones/workout', async (req, res) => {
-  const b = req.body as { zones?: unknown; minutes?: unknown };
-  try { res.json({ session: await (await zonesMod()).zoneWorkout(U(req), Array.isArray(b.zones) ? b.zones.map(String).slice(0, 20) : [], Math.min(120, Math.max(15, Number(b.minutes) || 60))) }); } catch (err) { fail(res, err, 400); }
+  const b = req.body as { zones?: unknown; minutes?: unknown; gear?: unknown; style?: unknown; seed?: unknown };
+  try {
+    const z = await zonesMod();
+    const zones = Array.isArray(b.zones) ? b.zones.map(String).slice(0, 20) : [];
+    const session = await z.zoneWorkout(U(req), zones, Math.min(120, Math.max(15, Number(b.minutes) || 60)), {
+      ...(['machines', 'libre', 'poulies'].includes(String(b.gear)) ? { gear: b.gear as import('../../integrations/forme-zones.js').Gear } : {}),
+      ...(typeof b.style === 'string' && b.style in z.ZONE_GOALS ? { style: b.style as import('../../integrations/forme-zones.js').ZoneGoal } : {}), seed: Number(b.seed) || 0 });
+    res.json({ session });
+  } catch (err) { fail(res, err, 400); }
+});
+// 15/12 — « programmer sur mes prochaines séances » : les séances remplaçables + muscles trop proches + la meilleure
+router.post('/zones/slots', async (req, res) => {
+  try {
+    if (U(req) !== 'kouider') { res.status(403).json({ error: 'réservé' }); return; }
+    const z = await zonesMod(); const b = req.body as { zones?: unknown; exercises?: unknown };
+    const zones = Array.isArray(b.zones) ? b.zones.map(String).slice(0, 20) : [];
+    res.json(await z.slotChoices(zones.length ? zones : await z.zonesOfNames(Array.isArray(b.exercises) ? b.exercises.map(String).slice(0, 15) : [])));
+  } catch (err) { fail(res, err); }
 });
 router.post('/zones/program', async (req, res) => {
   try {

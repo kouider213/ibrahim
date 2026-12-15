@@ -9,7 +9,8 @@ import { ExerciseSheet, Anim, NoPhoto, LibraryPicker, loadLib, COACH_TO_GROUP } 
 import { backupsOf } from './backup.ts';
 import { TodayForm } from './Watch.tsx';
 import { WeekGoal } from './Insights.tsx';
-import { BodyZones, type ZoneSession } from './BodyZones.tsx';
+import { BodyZones } from './BodyZones.tsx';
+import { WhenSheet, SwappedLine, type WhenSession } from './When.tsx';
 import { AgendaSheet } from './Agenda.tsx';
 import { Ico } from '../components/ui/Icon.tsx';
 
@@ -72,7 +73,7 @@ function SessionCard({ s, kicker, onStart, onEx, start }: { s: SportSession; kic
         <div style={{ display: 'flex', gap: 14, fontSize: 13, color: F.muted, marginTop: 6, flexWrap: 'wrap' }}>
           <span><Ico e="⏱" />~{s.estMin} min</span><span>🏋️ {s.exercises.length} exercices</span><span>🎯 {s.focus}</span>{deload && <span><Ico e="🪶" />semaine allégée</span>}
         </div>
-        {custom && <div style={{ fontSize: 13, background: F.soft, color: F.accent, borderRadius: 12, padding: '8px 10px', marginTop: 10 }}>Sur mesure : {custom}</div>}
+        {custom && !swapOf(s) && <div style={{ fontSize: 13, background: F.soft, color: F.accent, borderRadius: 12, padding: '8px 10px', marginTop: 10 }}>Sur mesure : {custom}</div>}
       </div>
       <div style={{ display: 'flex', gap: 8, overflowX: 'auto', padding: '8px 16px 4px', scrollbarWidth: 'none' }}>
         {s.exercises.map(e => (
@@ -291,6 +292,15 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   useEffect(() => { if (Object.values(rows).flat().some(r => r.done) || exs.filter(e => !isWarmEx(e)).length !== s.exercises.length || exs.filter(e => !isWarmEx(e)).some((e, j) => e.id !== s.exercises[j]?.id)) { try { localStorage.setItem(LIVE_K, JSON.stringify({ kind, s, exs, rows, i, start: start.current, feel, at: Date.now(), ss, wu: warmDone } satisfies LiveState)); } catch { /* */ } } }, [rows, exs, i, feel, ss, warmDone]); // eslint-disable-line react-hooks/exhaustive-deps
   const [note, setNote] = useState('');
+  // 15/12 : l'écran reste allumé pendant la séance (avant, il s'éteignait entre deux séries)
+  useEffect(() => {
+    type Lock = { release: () => Promise<void> };
+    const wl = (navigator as unknown as { wakeLock?: { request: (t: 'screen') => Promise<Lock> } }).wakeLock;
+    let lock: Lock | null = null, off = false;
+    const ask = () => { if (wl && document.visibilityState === 'visible') void wl.request('screen').then(l => { if (off) void l.release(); else lock = l; }).catch(() => {}); };
+    ask(); document.addEventListener('visibilitychange', ask);
+    return () => { off = true; document.removeEventListener('visibilitychange', ask); void lock?.release().catch(() => {}); };
+  }, []);
   const ex = exs[Math.min(i, exs.length - 1)];
   const chal = useRef(kind === 'coach' ? challengeOf(s.exercises, s.date) : null).current;
   // 07/11 : 💧 rappel « bois » toutes les 20 min de séance
@@ -707,10 +717,11 @@ async function saveRoutineToSport(s: SportSession, sets: Array<{ ex: string; kg?
   return `💪 ${s.label} enregistrée${r.prs.length ? ` — 🏆 record : ${r.prs.join(', ')}` : ''} · bilan dans 1 min`;
 }
 
-function Routines({ toast, prs, onDone }: { toast: (t: string) => void; prs: Record<string, number>; onDone?: () => void }) {
+function Routines({ toast, prs, onDone, onPlanned, onPlay }: { onPlanned?: (o: SportOverview) => void; onPlay?: (s: SportSession) => void; toast: (t: string) => void; prs: Record<string, number>; onDone?: () => void }) {
   const [list, setList] = useState<Routine[] | null>(null);
   const [edit, setEdit] = useState<Routine | null | 'new'>(null);
   const [play, setPlay] = useState<SportSession | null>(null);
+  const [when, setWhen] = useState<WhenSession | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   useEffect(() => { forme.routines().then(r => setList(r.routines)).catch(() => setList([])); }, []);
   const go = async (r: Routine | null) => { setBusy(r?.id ?? 'free'); try { setPlay(await routineSession(r)); } finally { setBusy(null); } };
@@ -729,9 +740,11 @@ function Routines({ toast, prs, onDone }: { toast: (t: string) => void; prs: Rec
             <button onClick={async () => { if (confirm(`Supprimer « ${r.name} » ?`)) setList((await forme.delRoutine(r.id)).routines); }} aria-label="Supprimer" style={{ border: 'none', background: F.bg, borderRadius: 10, width: 34, height: 34, cursor: 'pointer', color: F.red }}>✕</button>
           </div>
           <div style={{ display: 'flex', gap: 6, overflowX: 'auto', margin: '10px 0', scrollbarWidth: 'none' }}>{r.exercises.map((e, k) => <div key={k} style={{ ...thumb, width: 54, height: 54 }}>{e.img.length ? <Anim img={e.img} alt="" h={46} /> : '🏋️'}</div>)}</div>
-          <button onClick={() => void go(r)} style={{ ...btn, width: '100%', padding: '11px 16px', fontSize: 14.5 }}>{busy === r.id ? '…' : '▶ Démarrer la routine'}</button>
+          <div style={{ display: 'flex', gap: 8 }}><button onClick={() => void go(r)} style={{ ...btn, flex: 1, padding: '11px 16px', fontSize: 14.5 }}>{busy === r.id ? '…' : '▶ Démarrer'}</button>
+            {onPlanned && r.exercises.length > 0 && <button onClick={() => setWhen({ label: r.name, exercises: r.exercises })} style={{ ...ghostBtn, flex: 1 }}>Programmer</button>}</div>
         </div>
       ))}
+      {onPlanned && onPlay && <WhenSheet s={when} onClose={() => setWhen(null)} onPlay={onPlay} onPlanned={onPlanned} toast={toast} />}
       <RoutineEditor open={!!edit} init={edit && edit !== 'new' ? edit : null} onClose={() => setEdit(null)} onSaved={setList} />
       {play && <Player s={play} prs={prs} kind="routine" onClose={() => setPlay(null)} onFinished={msg => { setPlay(null); toast(msg); onDone?.(); }} save={async (sets, durationMin, rpe, exs, rws, note) => {
         if (!formeToken()) return saveRoutineToSport(play, sets, durationMin, rpe, exs, rws, note);
@@ -758,7 +771,7 @@ function ResumeBanner({ toast, onDone }: { toast: (t: string) => void; onDone?: 
       </div>
       {play && <Player s={live.s} resume={live} kind={live.kind} onClose={() => { setPlay(false); setLive(readLive()); }} onFinished={msg => { setPlay(false); setLive(null); toast(msg); onDone?.(); }} save={async (sets, durationMin, rpe, exs, rws, note) => {
         if (live.kind === 'coach') {
-          const r = await apiFetch<{ prs: string[] }>('/api/sport/log', { method: 'POST', body: JSON.stringify({ date: live.s.date, type: live.s.type, ...(live.s.focus === 'zones' || live.s.label.startsWith('🏠') ? { label: live.s.label } : {}), sets, durationMin, rpe, ...logExtras(exs, rws, live.s.date), ...(note ? { note } : {}) }) });
+          const r = await apiFetch<{ prs: string[] }>('/api/sport/log', { method: 'POST', body: JSON.stringify({ date: live.s.date, type: live.s.type, ...(live.s.focus === 'zones' || swapOf(live.s) || live.s.label.startsWith('🏠') ? { label: live.s.label } : {}), sets, durationMin, rpe, ...logExtras(exs, rws, live.s.date), ...(note ? { note } : {}) }) });
           return `💪 Séance enregistrée${r.prs.length ? ` — 🏆 record : ${r.prs.join(', ')}` : ''} · Dzaryx est prévenu`;
         }
         if (!formeToken()) return saveRoutineToSport(live.s, sets, durationMin, rpe, exs, rws, note);
@@ -769,6 +782,8 @@ function ResumeBanner({ toast, onDone }: { toast: (t: string) => void; onDone?: 
   );
 }
 
+/** Séance que celle-ci remplace (choisie sur la carte du corps ou dictée à Dzaryx). */
+const swapOf = (s: SportSession | null | undefined) => (s as (SportSession & { swapped?: { label: string } | null }) | null | undefined)?.swapped ?? null;
 const exNames = (exs: PEx[]) => Object.fromEntries(exs.map(e => [e.id, e.name]));
 
 interface SessionReviewV { date: string; label: string; emoji: string; totals: { sets: number; volume: number; durationMin: number | null; rpe: number | null };
@@ -874,7 +889,7 @@ export function ReviewView({ r, startOpen = false }: { r: SessionReviewV; startO
 }
 
 /** 17/11 (Kouider : « ici je devrais pouvoir cliquer dessus et avoir les infos ») : détail d'une séance de l'historique. */
-function HistorySheet({ date, onClose }: { date: string | null; onClose: () => void }) {
+function HistorySheet({ date, onClose, onAgain }: { date: string | null; onClose: () => void; onAgain?: (w: WhenSession) => void }) {
   const [x, setX] = useState<{ session: { date: string; label: string; durationMin: number | null; rpe: number | null; note: string | null; exercises: Array<{ id: string; name: string; sets: Array<{ kg?: number; reps?: number }> }> } | null; review: SessionReviewV | null } | null>(null);
   useEffect(() => { setX(null); if (date) void apiFetch<NonNullable<typeof x>>(`/api/sport/session?date=${date}`).then(setX).catch(() => setX({ session: null, review: null })); }, [date]);
   const s = x?.session;
@@ -894,6 +909,7 @@ function HistorySheet({ date, onClose }: { date: string | null; onClose: () => v
           ))}
         </div>
         {s.note && <div style={{ fontSize: 13, color: F.muted, marginTop: 10 }}>📝 {s.note}</div>}
+        {onAgain && s.exercises.length > 0 && <button onClick={() => { const w = { label: s.label.slice(0, 40), exercises: s.exercises.slice(0, 12).map(e => { const n = e.sets.map(z => z.reps ?? 0).filter(Boolean); return { name: e.name, sets: Math.max(1, e.sets.length), reps: n.length ? String(Math.max(...n)) : '10-12', rest: 90 }; }) }; onClose(); onAgain(w); }} style={{ ...btn, width: '100%', marginTop: 14 }}>Refaire cette séance</button>}
       </>}
     </Sheet>
   );
@@ -929,20 +945,16 @@ export default function SportScreen({ toast, go, o }: { toast: (t: string) => vo
   const [agenda, setAgenda] = useState(false);
   // 03/12 « FORME pro » : l'écran faisait 14 000 px — 3 vues : la séance du jour d'abord, le corps, les stats
   const [view, setView] = useStored<'jour' | 'corps' | 'stats'>('forme:sport:view', 'jour', ['jour', 'corps', 'stats']);
+  const [again, setAgain] = useState<WhenSession | null>(null);
   const [histAll, setHistAll] = useState(false);
   // 24/11 Kouider : « tout doit être comme à la salle, exactement pareil, sauf une version pour la maison » → bouton Salle / Maison
   const [home, setHome] = useState<Record<string, boolean>>(() => { try { return JSON.parse(localStorage.getItem('forme:home-mode') ?? '{}') as Record<string, boolean>; } catch { return {}; } });
   const [hs, setHs] = useState<Record<string, SportSession | null>>({});
   const asked = useRef(new Set<string>());
-  // 17/11 : séance faite pour les muscles touchés sur la carte du corps → même lecteur, enregistrée avec son vrai nom
-  const startZone = async (z: ZoneSession) => {
-    const base = await routineSession({ id: 'zones', name: z.label, at: 0, exercises: z.exercises.map(e => ({ id: e.id, name: e.name, img: e.img, sets: e.sets, reps: e.reps, rest: e.rest })) });
-    const tips = Object.fromEntries(z.exercises.map(e => [e.id, e.tip]));
-    setPlay({ ...base, date: localDay(), type: z.type, label: z.label, emoji: '🎯', focus: 'zones', finisher: z.finisher, estMin: z.minutes,
-      exercises: base.exercises.map(e => ({ ...e, tip: tips[(e as PEx).libId ?? ''] ?? e.tip })) } as SportSession);
-  };
   const load = useCallback(() => apiFetch<SportOverview>('/api/sport').then(setD).catch(e => setErr(errText(e))), []);
   useEffect(() => { void load(); }, [load]);
+  // 15/12 : les photos des prochaines séances sont gardées dans le téléphone (sw.js) → elles s'affichent même sans réseau à la salle
+  useEffect(() => { if (!d) return; const t = setTimeout(() => { for (const u of new Set([d.today, d.next, ...(d.planned ?? [])].flatMap(x => x?.exercises.flatMap(e => e.demo) ?? []))) { const i = new Image(); i.src = u; } }, 2500); return () => clearTimeout(t); }, [d]);
   if (err) return <div style={{ padding: 18, color: F.red }}>❌ {err}</div>;
   if (!d) return <div style={{ display: 'flex', justifyContent: 'center', padding: 60 }}><Spinner /></div>;
   const today = d.week[0]?.date;
@@ -990,7 +1002,7 @@ export default function SportScreen({ toast, go, o }: { toast: (t: string) => vo
     <div style={{ padding: '0 14px' }}>
       <div style={{ fontSize: 13, color: F.muted, fontWeight: 500, margin: '2px 2px 0', textTransform: 'capitalize' }}>{dateLong}</div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', margin: '0 2px' }}>
-        <div style={{ fontSize: 28, fontWeight: 700, letterSpacing: '-0.02em', flex: 1 }}>Entraînement</div>
+        <div style={{ fontSize: 'clamp(17px, calc(14.5vw - 29px), 28px)', fontWeight: 700, letterSpacing: '-0.02em', flex: 1, minWidth: 0 }}>Entraînement</div>
         {go && <button onClick={() => { vibrate(8); go('scan'); }} aria-label="Scanner une machine" style={camBtn}>{CAM_SVG}</button>}
         <WeekGoal />
       </div>
@@ -1017,6 +1029,7 @@ export default function SportScreen({ toast, go, o }: { toast: (t: string) => vo
       {(homeDate || homeOn) && <div style={{ fontSize: 12.5, color: F.muted, margin: '10px 4px 0', display: 'flex', alignItems: 'center' }}><Ico e="🏠" />{homeDate ? 'Jour maison' : 'Version maison'}<Info text={homeDate ? 'Pas de salle ce jour-là : ta séance avec tes 2 haltères et ta planche à pompes. Lance « Renforcement musculaire » sur ta montre.' : 'Même séance que la salle, exercice par exercice, avec tes 2 haltères et ta planche à pompes. Lance « Renforcement musculaire » sur ta montre.'} /></div>}
       {s ? <SessionCard s={shown ?? s} kicker={homeDate ? `${homeDate === today ? "Aujourd'hui" : `${SHORT_DAYS[dayOf(homeDate)]} ${homeDate.slice(8)}`} · jour maison${statusOf(homeDate) === 'done' ? ' · faite ✓' : ''}` : isToday ? (doneToday ? 'Aujourd\'hui · faite ✓' : "Aujourd'hui") : `${pick ? '' : 'Prochaine · '}${SHORT_DAYS[dayOf(s.date)]} ${s.date.slice(8)} · ${new Date(s.start).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Brussels' })}`} onStart={() => { if (homeOn && !shown) return; setPlay(shown ?? s); }} onEx={setEx} start={homeDate ? (homeDate === today ? '🏠 Démarrer à la maison' : '🏠 Voir / faire à la maison') : homeOn && !shown ? 'Chargement de la version maison…' : homeOn ? (isToday ? '🏠 Démarrer à la maison' : '🏠 Voir / faire à la maison') : isToday ? 'Démarrer l\'entraînement' : 'Voir / faire cette séance'} />
         : homeDate ? <div style={{ ...card, marginTop: 14, display: 'flex', justifyContent: 'center' }}><Spinner /></div> : <div style={{ ...card, marginTop: 14 }}>Pas de séance prévue cette semaine. Dis à Dzaryx « cale mes séances » 💬</div>}
+      {s && !homeDate && swapOf(s) && <SwappedLine date={s.date} label={swapOf(s)!.label} done={statusOf(s.date) === 'done'} toast={toast} onD={x => { setD(x); setPick(s.date); }} />}
       {s && <>
         <H2 right={<span style={{ fontSize: 13, color: F.muted }}>{(shown ?? s).exercises.length}</span>}>{homeOn ? 'Exercices à la maison' : 'Exercices'}</H2>
         <div style={{ ...card, padding: '4px 14px' }}>{(shown ?? s).exercises.map((e, k, a) => <div key={e.id} style={{ borderBottom: k < a.length - 1 ? `1px solid ${F.line}` : 'none' }}><ExRow e={e} onClick={() => setEx(e)} /></div>)}</div>
@@ -1026,7 +1039,7 @@ export default function SportScreen({ toast, go, o }: { toast: (t: string) => vo
       {s && !homeDate && s.date <= (today ?? '') && <DoneToggle date={s.date} label={s.label} done={statusOf(s.date) === 'done'} live={statusOf(s.date) === 'en_cours'} toast={toast} onD={x => { setD(x); setPick(s.date); }} />}
       {s && !homeDate && s.date >= (today ?? '') && statusOf(s.date) !== 'done' && <SwapRow d={d} date={s.date} current={s.type} toast={toast} onD={x => { setD(x); setPick(s.date); }} />}
       <DidButton toast={toast} onDone={() => void load()} />
-      <Routines toast={toast} prs={prs} onDone={() => void load()} />
+      <Routines toast={toast} prs={prs} onDone={() => void load()} onPlanned={setD} onPlay={setPlay} />
       <button onClick={() => { vibrate(10); setAgenda(true); }} style={{ ...card, width: '100%', marginTop: 12, padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 12, cursor: 'pointer', color: F.ink, fontFamily: 'inherit', textAlign: 'start' }}>
         <span style={{ fontSize: 24 }}>📅</span>
         <span style={{ flex: 1 }}><span style={{ display: 'block', fontWeight: 700, fontSize: 15 }}>Agenda des séances</span><span style={{ display: 'block', fontSize: 12.5, color: F.muted, marginTop: 2 }}>Faites et à venir · charges, records à battre</span></span>
@@ -1037,13 +1050,7 @@ export default function SportScreen({ toast, go, o }: { toast: (t: string) => vo
       {view === 'corps' && <>
       <TodayForm />
       <H2>Ton corps — touche un muscle</H2>
-      <BodyZones rec={d.recovery} onStart={z => void startZone(z)} toast={toast} />
-      <div style={{ ...card, marginTop: 8, padding: '10px 12px' }}>
-        <div style={{ fontSize: 12.5, fontWeight: 600, color: F.muted, textAlign: 'center' }}>Récupération</div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, justifyContent: 'center', marginTop: 6 }}>
-          {d.recovery.map(r => <span key={r.muscle} style={{ fontSize: 12.5, fontWeight: 600, background: F.bg, borderRadius: 999, padding: '5px 10px', color: r.pct >= 100 ? F.green : r.pct >= 60 ? F.gold : F.red }}>{MUSCLE[r.muscle] ?? r.muscle} {r.pct >= 100 ? '✓' : `${r.pct}%`}</span>)}
-        </div>
-      </div>
+      <BodyZones key={bump} onPlay={setPlay} onPlanned={setD} toast={toast} />
       </>}
       {view === 'stats' && <>
       {o && <Dashboard o={o} weeks={d.stats.weeks} weekDone={strip.filter(w => w.status === 'done').length} weekGoal={o.profile?.sessionsPerWeek || strip.filter(w => w.type && !w.skip).length || 4} streak={d.stats.streak} />}
@@ -1068,10 +1075,11 @@ export default function SportScreen({ toast, go, o }: { toast: (t: string) => vo
       </>}
       <ExerciseSheet session={ex} onClose={() => setEx(null)} />
       {play && <Player s={play} prs={prs} onClose={() => setPlay(null)} onFinished={msg => { setPlay(null); toast(msg); void load(); setBump(b => b + 1); }} save={async (sets, durationMin, rpe, exs, rws, note) => {
-        const r = await apiFetch<{ prs: string[] }>('/api/sport/log', { method: 'POST', body: JSON.stringify({ date: play.focus === 'zones' ? play.date : d.week[0]?.date ?? play.date, type: play.type, ...(play.focus === 'zones' || play.label.startsWith('🏠') ? { label: play.label } : {}), sets, durationMin, rpe, ...logExtras(exs, rws, play.date), ...(note ? { note } : {}) }) });
+        const r = await apiFetch<{ prs: string[] }>('/api/sport/log', { method: 'POST', body: JSON.stringify({ date: play.focus === 'zones' ? play.date : d.week[0]?.date ?? play.date, type: play.type, ...(play.focus === 'zones' || swapOf(play) || play.label.startsWith('🏠') ? { label: play.label } : {}), sets, durationMin, rpe, ...logExtras(exs, rws, play.date), ...(note ? { note } : {}) }) });
         return `💪 Séance enregistrée${r.prs.length ? ` — 🏆 record : ${r.prs.join(', ')}` : ''} · Dzaryx est prévenu`;
       }} />}
-      <HistorySheet date={hist} onClose={() => setHist(null)} />
+      <HistorySheet date={hist} onClose={() => setHist(null)} onAgain={setAgain} />
+      <WhenSheet s={again} onClose={() => setAgain(null)} onPlay={setPlay} onPlanned={setD} toast={toast} />
       <AgendaSheet open={agenda} onClose={() => setAgenda(false)} />
     </div>
   );

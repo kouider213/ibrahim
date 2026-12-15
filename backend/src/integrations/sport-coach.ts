@@ -376,8 +376,13 @@ interface SportState {
   trainingSince?: string;
   form: Record<string, number>;                   // date → forme au réveil 1-5 (Kouider 21/10)
   goal?: WeekGoal;                                // objectif de la semaine (fixé au bilan du dimanche)
+  swapped?: Record<string, Swapped>;              // 15/12 : séance prévue remplacée par une autre (carte du corps, Telegram) — jamais une séance « ratée »
   undone?: Record<string, number>;                // 07/11 : date → décochée par Kouider dans FORME (« pas faite ») : ni GPS ni montre ne la recochent
 }
+/** 15/12 Kouider : « quand je choisis un truc ici il remplace la séance prévue, sans échec dessus ».
+ *  shift = la séance remplacée revient au prochain créneau ; skip = elle est passée cette fois. Dans les deux cas : jamais « ratée ». */
+export type SwapMode = 'shift' | 'skip';
+export interface Swapped { mode: SwapMode; label: string; type: SessionType; at: number; prev?: { override?: SessionType; custom?: unknown } }
 interface WeekGoal { week: string; kind: 'sessions' | 'lift'; target: number; ex?: string; text: string }
 
 const DEFAULT_STATE: SportState = { next: 0, plan: {}, overrides: {}, skips: {}, history: {}, arrived: {}, alerts: {}, form: {}, settings: { callBefore: true, gymCheck: true, playlist: true } };
@@ -400,7 +405,7 @@ async function saveState(s: SportState): Promise<void> {
     const min = addDays(localNow().date, -days);
     for (const k of Object.keys(r)) if (k < min) delete r[k];
   };
-  keep(s.plan, 7); keep(s.overrides, 7); keep(s.skips, 7); keep(s.arrived, 7); keep(s.alerts, 3); keep(s.form, 14); keep(s.history, 180); if (s.undone) keep(s.undone, 21);
+  keep(s.plan, 7); keep(s.overrides, 7); keep(s.skips, 7); keep(s.arrived, 7); keep(s.alerts, 3); keep(s.form, 14); keep(s.history, 180); if (s.swapped) keep(s.swapped, 21); if (s.undone) keep(s.undone, 21);
   await kvSet(STATE_KEY, JSON.stringify(s));
 }
 
@@ -658,6 +663,15 @@ async function bigSessionType(): Promise<SessionType | null> {
   return prio.length ? best : null;
 }
 
+/** La séance de ce jour fait-elle avancer la rotation ? `cur` = la séance qui venait normalement. */
+export function advancesRotation(st: { overrides: Record<string, SessionType>; swapped?: Record<string, Swapped> }, date: string, cur: SessionType): boolean {
+  const sw = st.swapped?.[date];
+  if (sw) return sw.mode === 'skip';
+  return !st.overrides[date] || st.overrides[date] === cur;
+}
+/** Nom réel de la séance d'un jour : celle qu'il a choisie / dictée, sinon celle du programme. */
+const dayLabel = (date: string, type: SessionType): string => customMap[date]?.label ?? SESSIONS[type].label;
+
 /** Donne une séance à chaque créneau sport des 7 prochains jours et l'écrit dans l'agenda (titre + détail). */
 export async function planSportWeek(write = true): Promise<{ slots: Array<PlanSlot & { date: string }>; note: string }> {
   const st = await getState();
@@ -681,7 +695,8 @@ export async function planSportWeek(write = true): Promise<{ slots: Array<PlanSl
     if ((await routinePausedReason(date).catch(() => null))) continue;
     const doneLog = log.find(l => l.date === date);
     const type: SessionType = doneLog?.type ?? st.overrides[date] ?? ROTATION[idx % ROTATION.length]!;
-    if (!doneLog && (!st.overrides[date] || st.overrides[date] === ROTATION[idx % ROTATION.length])) idx++;   // séance choisie = celle qui venait → la rotation avance
+    // 15/12 : séance faite ce matin mais pas encore clôturée (20h15) → elle compte déjà, sinon demain affichait la MÊME séance toute la journée
+    if (st.history[date] !== 'done' && st.history[date] !== 'missed' && advancesRotation(st, date, ROTATION[idx % ROTATION.length]!)) idx++;   // séance choisie = celle qui venait → la rotation avance
     const minutes = freeMinutes(e, evs);
     plan[date] = { type, eventId: e.id!, start: e.start.dateTime!, end: e.end.dateTime!, minutes, title: '' };
     fixed[date] = !!doneLog || !!st.overrides[date];
@@ -696,7 +711,7 @@ export async function planSportWeek(write = true): Promise<{ slots: Array<PlanSl
       // Kouider : « elle peut être les autres jours aussi, si je dois la faire 2× » → le samedi la prend toujours ; elle reste aussi
       // en semaine (2×/semaine) SAUF si la séance du samedi disparaîtrait de la semaine : alors on échange les deux jours.
       const displaced = plan[sat]!.type;
-      const elsewhere = Object.keys(plan).some(d => d !== sat && plan[d]!.type === displaced);
+      const elsewhere = Object.keys(plan).some(d => d !== sat && !st.swapped?.[d] && plan[d]!.type === displaced);   // 15/12 : sa séance à lui n'est pas celle du programme, même si elle occupe la même case
       const other = elsewhere ? undefined : Object.keys(plan).find(d => d !== sat && !fixed[d] && d >= today && plan[d]!.type === big);
       plan[sat]!.type = big;
       if (other) plan[other]!.type = displaced;
@@ -743,8 +758,8 @@ async function closePastDays(st: SportState): Promise<string[]> {
   for (const [date, p] of Object.entries(st.plan).sort()) {
     if (st.history[date] || date > today || Date.parse(p.end) > now) continue;
     if (st.skips[date]) st.history[date] = 'skip';
-    else if (!st.undone?.[date] && (log.some(l => l.date === date) || st.arrived[date])) { st.history[date] = 'done'; if (!st.overrides[date] || st.overrides[date] === ROTATION[st.next]) st.next = (st.next + 1) % ROTATION.length; }
-    else { st.history[date] = 'missed'; missed.push(`${SESSIONS[p.type].label} du ${date.slice(8)}/${date.slice(5, 7)}`); }
+    else if (!st.undone?.[date] && (log.some(l => l.date === date) || st.arrived[date])) { st.history[date] = 'done'; if (advancesRotation(st, date, ROTATION[st.next]!)) st.next = (st.next + 1) % ROTATION.length; }
+    else { st.history[date] = 'missed'; if (st.swapped?.[date]?.mode === 'skip') st.next = (st.next + 1) % ROTATION.length; missed.push(`${dayLabel(date, p.type)} du ${date.slice(8)}/${date.slice(5, 7)}`); }
   }
   return missed;
 }
@@ -781,7 +796,7 @@ export async function sendSportPlaylist(date = localNow().date): Promise<boolean
   const p = st.plan[date];
   if (!st.settings.playlist || st.skips[date] || !(await alertOnce(st, date, 'playlist'))) return false;
   const { sportPlaylistText } = await import('./presence.js');
-  await queueTelegramMessage(await sportPlaylistText(p?.type ?? 'push', p ? SESSIONS[p.type].label : undefined));
+  await queueTelegramMessage(await sportPlaylistText(p?.type ?? 'push', p ? dayLabel(date, p.type) : undefined));
   return true;
 }
 
@@ -791,7 +806,7 @@ export async function sportDepartureNotice(o: { start: number; leaveBy: number; 
   const date = localNow(o.start).date;
   if (st.skips[date] || !(await alertOnce(st, date, 'depart'))) return;
   const p = st.plan[date];
-  const label = p ? SESSIONS[p.type] : null;
+  const label = p ? { ...SESSIONS[p.type], label: dayLabel(date, p.type) } : null;
   const gym = await gymPoint();
   if (gym) await queueTelegramMessage(`🏋️ Salle — ${label?.label ?? 'sport'}\n${nav(gym)}`);
   if (p) await queueTelegramMessage(`🏋️ Aujourd'hui : ${sessionText(p.type, p.minutes, await readSportLog(), true, date)}`);
@@ -846,7 +861,7 @@ export async function jobSportWatch(): Promise<void> {
   if (!gym) return;
   const loc = await getLocation('kouider').catch(() => null);
   const fresh = loc && now - Date.parse(loc.updated_at) < 15 * 60_000 ? { lat: loc.lat, lng: loc.lng } : null;
-  const s = SESSIONS[p.type];
+  const s = { ...SESSIONS[p.type], label: dayLabel(date, p.type) };
 
   if (fresh && km(fresh, gym) < GYM_RADIUS_KM) {
     st.arrived[date] = now;
@@ -885,7 +900,7 @@ export async function sportToday(day?: string): Promise<{ date: string; slot: Pl
   const st = await getState();
   const date = day ?? localNow().date;   // 30/11 : le message du soir parlait de DEMAIN avec la séance d'AUJOURD'HUI
   const slot = st.plan[date] ?? null;
-  return { date, slot, label: slot ? SESSIONS[slot.type].label : null, arrived: !!st.arrived[date], skipped: !!st.skips[date] };
+  return { date, slot, label: slot ? dayLabel(date, slot.type) : null, arrived: !!st.arrived[date], skipped: !!st.skips[date] };
 }
 
 const CHAIN = /^(🚗 Trajet → salle|🏋️|🚗 Retour maison|🚿 Douche)/u;
@@ -913,7 +928,7 @@ export async function confirmGymArrival(at = Date.now()): Promise<{ text: string
     }
   }
   await saveState(st);
-  const s = p ? SESSIONS[p.type] : null;
+  const s = p ? { ...SESSIONS[p.type], label: dayLabel(date, p.type) } : null;
   const live = p ? await import('./gym-live.js').then(m => m.startLive(date, at)).catch(() => '') : '';
   const scale = await gymScaleLine(date).catch(() => '');
   const text = p && s
@@ -1099,11 +1114,11 @@ export async function sportOverview() {
   const mon = addDays(today, -((localNow().weekday + 6) % 7));
   const past = Array.from({ length: 7 }, (_, i) => addDays(mon, i)).filter(d => d < today).map(d => {
     const p = st.plan[d], t = p?.type ?? (log.find(l => l.date === d)?.type ?? null);
-    return { date: d, type: t, label: t ? SESSIONS[t].label : null, emoji: t ? SESSIONS[t].emoji : null, start: p?.start ?? null, end: p?.end ?? null, minutes: p?.minutes ?? null, skip: st.skips[d] ?? null, status: dayStatus(d) };
+    return { date: d, type: t, label: t ? dayLabel(d, t) : null, swapped: swapInfo(st, d), emoji: t ? SESSIONS[t].emoji : null, start: p?.start ?? null, end: p?.end ?? null, minutes: p?.minutes ?? null, skip: st.skips[d] ?? null, status: dayStatus(d) };
   });
   const week = Array.from({ length: 7 }, (_, i) => addDays(today, i)).map(d => {
     const p = st.plan[d];
-    return { date: d, type: p?.type ?? null, label: p ? SESSIONS[p.type].label : null, emoji: p ? SESSIONS[p.type].emoji : null,
+    return { date: d, type: p?.type ?? null, label: p ? dayLabel(d, p.type) : null, swapped: swapInfo(st, d), emoji: p ? customMap[d]?.emoji ?? SESSIONS[p.type].emoji : null,
       start: p?.start ?? null, end: p?.end ?? null, minutes: p?.minutes ?? null, skip: st.skips[d] ?? null,
       status: dayStatus(d) };
   });
@@ -1120,7 +1135,7 @@ export async function sportOverview() {
         : ex('cardio_fin_tapis', 'Cardio fin — Tapis incliné', 'cardio', 1, `${min} min`, 0, 'Pente 10-12 %, 5,5 km/h, sans te tenir aux barres. Allure où tu peux parler en phrases courtes (zone 2) : c\'est ce qui fait fondre le ventre.', ['Elliptique', 'Vélo']));
       fit.finisher = undefined;
     }
-    return { date, type: p.type, ...SESSIONS[p.type], ...(customMap[date] ? { label: customMap[date]!.label, focus: customMap[date]!.focus, custom: customMap[date]!.why } : {}), deload: fit.deload, low: fit.low, form: st.form[date] ?? null, exercises: fit.exercises.map(e => ({ ...e, suggestion: suggestFor(e, log, date), timed: isTimed(e), demo: demoFor(e), video: videoOf(e.name) })),
+    return { date, type: p.type, ...SESSIONS[p.type], ...(customMap[date] ? { label: customMap[date]!.label, focus: customMap[date]!.focus, custom: customMap[date]!.why, ...(customMap[date]!.warmup ? { warmup: customMap[date]!.warmup } : {}), ...(customMap[date]!.emoji ? { emoji: customMap[date]!.emoji } : {}) } : {}), swapped: swapInfo(st, date), deload: fit.deload, low: fit.low, form: st.form[date] ?? null, exercises: fit.exercises.map(e => ({ ...e, suggestion: suggestFor(e, log, date), timed: isTimed(e), demo: demoFor(e), video: videoOf(e.name) })),
       finisher: fit.finisher ?? null, estMin: fit.estMin, start: p.start, end: p.end, minutes: p.minutes, arrived: st.arrived[date] ?? null };
   };
   const nextDate = week.find(w => w.type && w.status !== 'done' && (w.date > today || Date.parse(w.end!) > Date.now()))?.date;
@@ -1213,7 +1228,7 @@ export async function sportAgenda(days = 60) {
     .map(([d]) => ({ date: d, status: 'missed', label: o.past?.find(p => p.date === d)?.label ?? 'Séance', exercises: [] }));
   const skipped = Object.entries(st.skips).filter(([d]) => d >= from && !doneDates.has(d)).map(([d, why]) => ({ date: d, status: 'skip', label: 'Pas de sport', reason: why, exercises: [] }));
   const upcoming = (o.planned ?? []).filter(p => p && p.date >= today && !doneDates.has(p.date)).map(p => ({
-    date: p!.date, status: p!.date === today ? 'today' : 'planned', type: p!.type, custom: !!customMap[p!.date], label: p!.label, emoji: p!.emoji, focus: p!.focus, start: p!.start, end: p!.end, estMin: p!.estMin,
+    date: p!.date, status: p!.date === today ? 'today' : 'planned', type: p!.type, custom: !!customMap[p!.date], swapped: p!.swapped, label: p!.label, emoji: p!.emoji, focus: p!.focus, start: p!.start, end: p!.end, estMin: p!.estMin,
     warmup: p!.warmup, finisher: p!.finisher, deload: p!.deload,
     exercises: p!.exercises.map(e => {
       const r = best.get(kx.key(e.name)) ?? best.get(kx.key(e.id));
@@ -1235,6 +1250,7 @@ export async function sportAgenda(days = 60) {
 export async function setSportOverride(date: string, type: SessionType | null): Promise<void> {
   const st = await getState();
   if (type) st.overrides[date] = type; else delete st.overrides[date];
+  if (st.swapped?.[date]) delete st.swapped[date];
   // 01/11 (Kouider : « lundi au lieu des épaules je fais les bras ») : une séance choisie remplace AUSSI une séance
   // dictée ce jour-là (plan_day), sinon l'ancien nom restait dans l'agenda ; et un jour annulé redevient un jour de sport.
   const unskip = !!(type && st.skips[date]);
@@ -1528,6 +1544,23 @@ export async function sportCoachTool(input: Record<string, unknown>, sessionId?:
     const keep = planned && type && planned !== type ? ` ${SESSIONS[planned].label} n'est pas perdue : elle reste pour ta prochaine séance.` : '';
     return `✅ ${fmt(date)} : noté que tu as fait ${type ? `${SESSIONS[type].emoji} ${label}` : `« ${label} »`} — journal du coach, app FORME${type ? ' et agenda' : ''} mis à jour.${keep}${!type ? ' (Pas une séance du programme : si c\'est « Bras », « Épaules »… redis-le avec ce nom.)' : ''}`;
   }
+  // 15/12 : même chose que la carte du corps de FORME, à la voix / par message
+  if (action === 'replace') {
+    const z = await import('./forme-zones.js');
+    const zones = z.zonesFromWords(String(input['type'] ?? input['label'] ?? ''));
+    if (!zones.length) return '❌ Dis-moi les muscles (ex. « biceps, triceps et dos ») : type = ces muscles.';
+    const w = await z.zoneWorkout('kouider', zones, Number(input['minutes']) || 60);
+    const r = await replaceDaySession(date, { label: w.label, exercises: w.exercises }, input['mode'] === 'skip' ? 'skip' : 'shift', 'demandée par toi à Dzaryx').catch(e => e instanceof Error ? e.message : String(e));
+    if (typeof r === 'string') { const l = await upcomingSlots(); return `❌ ${r}. Séances qu'il peut remplacer : ${l.map(x => `${fmt(x.date)} (${x.label})`).join(', ') || 'aucune cette semaine'}.`; }
+    return `✅ ${fmt(date)} : « ${w.label} » à la place de ${r.replaced}. Aucune séance ratée : ${r.mode === 'shift' ? `${r.replaced} revient au prochain créneau` : `${r.replaced} est passée cette fois`}. Agenda et FORME à jour.\n${w.exercises.map((e, k) => `${k + 1}. ${e.name} ${e.sets} × ${e.reps}${e.suggestion?.kg ? ` à ${e.suggestion.kg} kg` : ''}`).join('\n')}${w.notes.length ? `\n💡 ${w.notes.join(' ')}` : ''}\n(Pour annuler : « remets la séance prévue ».)`;
+  }
+  if (action === 'replace_undo') {
+    const st = await getState();
+    const d = st.swapped?.[date] ? date : input['date'] ? null : Object.keys(st.swapped ?? {}).filter(x => x >= localNow().date).sort()[0] ?? null;
+    const back = d ? await restoreDaySession(d) : null;
+    return back && d ? `✅ ${fmt(d)} : ${back} est remise (agenda et FORME à jour).` : `Aucune séance remplacée ${input['date'] ? `le ${fmt(date)}` : 'à venir'} : rien à remettre.`;
+  }
+  if (action === 'ready') { await loadProgram(); return (await import('./forme-zones.js')).zoneStatusText('kouider'); }
   if (action === 'skip') {
     const reason = String(input['reason'] ?? 'repos').slice(0, 60);
     const removed = await setSportSkip(date, reason);
@@ -1649,11 +1682,13 @@ export async function sportCoachTool(input: Record<string, unknown>, sessionId?:
     if (!tpl) return '❌ Aucune séance type dans sa routine.';
     const st = await getState();
     const type = st.plan[from]?.type ?? st.overrides[from] ?? null;
+    const movedCustom = customMap[from], movedSwap = st.swapped?.[from];   // 15/12 : une séance composée déplacée garde SES exercices
     await setSportSkip(from, `séance déplacée au ${fmt(to)}`);
     if (noWork) await import('./kouider-dossier.js').then(m => m.setDateOff(to, 'jour de travail enlevé par Kouider')).catch(() => {});
     const next = noWork ? '09:35 petit-déj en famille (jour de congé)' : (toPlan?.kind === 'sport' ? toPlan.next : tpl.next);
     const r = await setOneDay(to, { ...tpl, kind: 'sport', next }, noWork);
     if (type) await setSportOverride(to, type); else await planSportWeek(true);
+    if (movedCustom) await carryCustom(from, to, movedCustom, movedSwap);
     const slot = (await getState()).plan[to];
     if (!r.ok) return `⚠️ Séance enlevée le ${fmt(from)} et réveil du ${fmt(to)} recalé, MAIS l'agenda FIK ne répond pas : rien n'a changé dans l'agenda. Dis-lui-le franchement.`;
     return `✅ Séance déplacée : plus de sport le ${fmt(from)} (pas de réveil salle ce jour-là) → ${fmt(to)} : ${slot ? slot.title.replace(/ — .*/, '') : 'séance'} ${tpl.sport![0]}, réveil ${tpl.wake}, départ ${tpl.leave}.`
@@ -1830,9 +1865,102 @@ export async function editDaySession(date: string, o: { label?: string; warmup?:
 }
 /** Revenir à la séance normale du programme pour ce jour (annule la modification). */
 export async function resetDaySession(date: string): Promise<void> {
+  if ((await getState()).swapped?.[date]) { await restoreDaySession(date); return; }
   const all = JSON.parse((await kvGet(CUSTOM_KEY).catch(() => null)) ?? '{}') as Record<string, CustomSession>;
   if (all[date]) { delete all[date]; await kvSet(CUSTOM_KEY, JSON.stringify(all)); customMap = all; }
   await planSportWeek(true).catch(() => null);
+}
+
+// ── 15/12 (Kouider, carte du corps) : « quand je choisis un truc ici il remplace la séance prévue sans échec dessus, et il propose de
+// le programmer sur mes prochaines séances et remplace celle que je choisis ». Une seule porte pour l'app ET Telegram. ──────────────
+const swapInfo = (st: SportState, date: string) => { const w = st.swapped?.[date]; return w ? { label: w.label, mode: w.mode } : null; };
+/** Retient la séance remplacée (la 1re : remplacer deux fois garde toujours la vraie séance d'origine). */
+function markSwapped(st: SportState, date: string, mode: SwapMode): void {
+  const old = st.swapped?.[date], type = st.overrides[date] ?? st.plan[date]?.type ?? ROTATION[st.next]!;
+  (st.swapped ??= {})[date] = old ? { ...old, mode, at: Date.now() }
+    : { mode, label: dayLabel(date, type), type, at: Date.now(), prev: { ...(st.overrides[date] ? { override: st.overrides[date] } : {}), ...(customMap[date] ? { custom: customMap[date] } : {}) } };
+}
+async function writeCustom(date: string, c: CustomSession | null): Promise<void> {
+  const all = JSON.parse((await kvGet(CUSTOM_KEY)) ?? '{}') as Record<string, CustomSession>;
+  if (c) all[date] = c; else delete all[date];
+  await kvSet(CUSTOM_KEY, JSON.stringify(all)); customMap = all;
+}
+async function carryCustom(from: string, to: string, c: CustomSession, w?: Swapped): Promise<void> {
+  await writeCustom(from, null); await writeCustom(to, c);
+  const st = await getState();
+  if (st.swapped?.[from]) delete st.swapped[from];
+  if (w) (st.swapped ??= {})[to] = { ...w, prev: undefined };
+  await saveState(st);
+  await planSportWeek(true).catch(() => null);
+}
+/** Case du programme la plus proche de ces exercices (sert aux statistiques et à la récupération ; le nom affiché reste le sien). */
+export async function slotForExercises(list: ProgramExercise[]): Promise<SessionType> {
+  await loadProgram();
+  const want = new Map<string, number>();
+  for (const e of list) { const m = guessMuscle(e.name, e.muscle); want.set(m, (want.get(m) ?? 0) + (Number(e.sets) || 3)); }
+  let best = ROTATION[0]!, top = -1;
+  for (const t of ROTATION) {
+    const tot = SESSIONS[t].exercises.reduce((a, e) => a + e.sets, 0) || 1;
+    const sc = [...want].reduce((a, [m, n]) => a + n * SESSIONS[t].exercises.filter(e => e.muscle === m).reduce((b, e) => b + e.sets, 0) / tot, 0);
+    if (sc > top) { top = sc; best = t; }
+  }
+  return best;
+}
+export interface UpcomingSlot { date: string; type: SessionType; label: string; start: string; end: string; minutes: number; today: boolean; swapped: { label: string; mode: SwapMode } | null; exercises: string[] }
+/** Séances encore à faire (aujourd'hui compris), celles qu'il peut remplacer. */
+export async function upcomingSlots(): Promise<UpcomingSlot[]> {
+  let st = await getState();
+  if (!st.plannedAt || Date.now() - st.plannedAt > 30 * 60_000) { await planSportWeek(true).catch(() => null); st = await getState(); }
+  const today = localNow().date, log = await readSportLog();
+  return Object.keys(st.plan).sort().filter(d => d >= today && !st.skips[d] && !log.some(l => l.date === d)).map(d => {
+    const p = st.plan[d]!;
+    return { date: d, type: p.type, label: dayLabel(d, p.type), start: p.start, end: p.end, minutes: p.minutes, today: d === today, swapped: swapInfo(st, d), exercises: fitSession(p.type, p.minutes, d).exercises.filter(e => !e.optional).map(e => e.name) };
+  });
+}
+/** Remplace la séance prévue d'un jour par la sienne. Agenda, app, appel du matin et coach en direct suivent. */
+export async function replaceDaySession(date: string, p: { label: string; exercises: ProgramExercise[]; warmup?: string }, mode: SwapMode = 'shift', why = 'choisie par toi sur la carte du corps'): Promise<{ replaced: string; mode: SwapMode }> {
+  const exs = p.exercises.filter(e => e?.name).slice(0, 12);
+  if (!exs.length) throw new Error('Ajoute au moins un exercice');
+  const slot = (await upcomingSlots()).find(x => x.date === date);
+  if (!slot) throw new Error('Pas de séance à remplacer ce jour-là (déjà faite, annulée ou jour de repos)');
+  const type = await slotForExercises(exs);
+  const st = await getState();
+  markSwapped(st, date, mode);
+  const replaced = st.swapped![date]!.label;
+  st.overrides[date] = type;
+  if (st.history[date] === 'missed') delete st.history[date];
+  await saveState(st);
+  await setCustomSession(date, { label: p.label.slice(0, 40), emoji: '🎯', ...(p.warmup ? { warmup: p.warmup } : {}), exercises: exs }, `${why} — à la place de ${replaced}`, { exact: true });
+  return { replaced, mode };
+}
+/** « Remets la séance prévue » : le jour retrouve exactement ce qu'il y avait avant le remplacement. */
+export async function restoreDaySession(date: string): Promise<string | null> {
+  const st = await getState();
+  const w = st.swapped?.[date];
+  if (!w) return null;
+  delete st.swapped![date];
+  if (w.prev?.override) st.overrides[date] = w.prev.override; else delete st.overrides[date];
+  await saveState(st);
+  await writeCustom(date, (w.prev?.custom as CustomSession | undefined) ?? null);
+  await planSportWeek(true).catch(() => null);
+  return w.label;
+}
+/** Séance hors créneau (jour de repos, 2e séance) : mêmes exercices habillés (charges, photos), sans toucher au programme. */
+export async function looseSession(p: { label: string; exercises: ProgramExercise[] }) {
+  const date = localNow().date, type = await slotForExercises(p.exercises);
+  await getState();
+  const keep = addons; let sess: ReturnType<typeof toSession>;
+  try { addons = []; sess = toSession({ label: p.label, emoji: '🎯', exercises: p.exercises }, type); } finally { addons = keep; }
+  return { date, type, ...sess, deload: false, low: false, form: null, custom: 'choisie par toi sur la carte du corps', swapped: null, exercises: await decorateExercises(sess.exercises, date),
+    finisher: null, estMin: estMinutes(sess.exercises), start: new Date().toISOString(), end: new Date(Date.now() + 75 * 60_000).toISOString(), minutes: 75, arrived: null };
+}
+export const estMinutes = (l: Array<{ sets: number; reps: string; rest: number }>): number => Math.round(l.reduce((a, e) => a + exMinutes(e as Exercise), 0) + 8);
+/** Habille une liste d'exercices nommés (charge conseillée, dernière fois, photo) — aperçu avant de choisir. */
+export async function previewExercises(list: ProgramExercise[]) {
+  const t = await slotForExercises(list); await getState();
+  const keep = addons; let x: Exercise[];
+  try { addons = []; x = toSession({ label: 'x', exercises: list }, t).exercises; } finally { addons = keep; }
+  return decorateExercises(x, localNow().date);
 }
 
 // ── Séance dictée (28/10) : « vendredi 20 min tapis, puis dos + triceps de la vidéo, 20 min elliptique » ──────
@@ -1866,7 +1994,10 @@ export async function planCustomDay(o: { date: string; start?: string; label?: s
   const named = o.label ? ROTATION.find(t => slug(SESSIONS[t].label) === slug(o.label!)) : undefined;
   const type: SessionType = named ?? (!lifts.length ? 'cardio' : has('jambes') > lifts.length / 2 ? 'legs' : has('dos') && (has('pecs') || has('epaules')) ? 'upper'
     : has('dos') ? 'pull' : has('pecs') || has('epaules') ? 'push' : has('abdos') > lifts.length / 2 ? 'core' : 'upper');
-  const st2 = await getState(); st2.overrides[date] = type; await saveState(st2);
+  const st2 = await getState();
+  // 15/12 : séance dictée à la place de celle du programme → celle-ci revient au prochain créneau, jamais « ratée », et se remet en 1 phrase
+  if (!named && st2.plan[date]) markSwapped(st2, date, 'shift'); else if (st2.swapped?.[date]) delete st2.swapped[date];
+  st2.overrides[date] = type; await saveState(st2);
   const label = (o.label || (lifts.length ? [...new Set(ms.filter(m => m !== 'cardio'))].map(m => ({ pecs: 'Pecs', dos: 'Dos', epaules: 'Épaules', bras: 'Bras', jambes: 'Jambes', abdos: 'Abdos', cardio: 'Cardio' })[m]).join(' + ') : 'Cardio')).slice(0, 40);
   const p: ProgramSession = { label, emoji: '🎯', ...(blocks.some(b => b.when === 'avant') ? { warmup: `${blocks.filter(b => b.when === 'avant').map(b => `${b.min} min ${b.name}`).join(' + ')} (fait l'échauffement) + 1 série légère au 1er exercice` } : {}),
     exercises: [...blocks.filter(b => b.when === 'avant').map(cardioEx), ...lifts, ...blocks.filter(b => b.when === 'apres').map(cardioEx)] };
@@ -2026,11 +2157,11 @@ export async function setSessionDone(date: string, done: boolean): Promise<strin
     delete st.arrived[date];
     (st.undone ??= {})[date] = Date.now();
     // elle avait fait avancer la rotation → on recule : c'est elle qui revient au prochain créneau
-    if (wasDone && ROTATION[(st.next - 1 + L) % L] === type) st.next = (st.next - 1 + L) % L;
+    if (wasDone && st.swapped?.[date]?.mode !== 'shift' && (st.swapped?.[date] || ROTATION[(st.next - 1 + L) % L] === type)) st.next = (st.next - 1 + L) % L;
     if (date < today) st.history[date] = 'missed'; else delete st.history[date];
     await saveState(st);
     await planSportWeek(true).catch(() => null);
-    return `${SESSIONS[type].label} du ${date.slice(8)}/${date.slice(5, 7)} décochée : pas faite. Elle revient au prochain créneau.`;
+    return `${dayLabel(date, type)} du ${date.slice(8)}/${date.slice(5, 7)} décochée : pas faite. Elle revient au prochain créneau.`;
   }
   if (st.undone) delete st.undone[date];
   await saveState(st);
@@ -2047,13 +2178,13 @@ export async function setSessionDone(date: string, done: boolean): Promise<strin
   if (bk?.arrived) st2.arrived[date] = bk.arrived;
   const closed = date < today || (st2.plan[date] && Date.parse(st2.plan[date]!.end) <= Date.now());
   if (closed && st2.history[date] !== 'done') {
-    if (ROTATION[st2.next % L] === type) st2.next = (st2.next + 1) % L;
+    if (st2.swapped?.[date] ? st2.swapped[date]!.mode === 'skip' : ROTATION[st2.next % L] === type) st2.next = (st2.next + 1) % L;
     st2.history[date] = 'done';
   }
   await saveState(st2);
   await kvSet(BK, 'null').catch(() => {});
   await planSportWeek(true).catch(() => null);
-  return `✅ ${SESSIONS[type].label} du ${date.slice(8)}/${date.slice(5, 7)} cochée : faite.`;
+  return `✅ ${dayLabel(date, type)} du ${date.slice(8)}/${date.slice(5, 7)} cochée : faite.`;
 }
 
 /** 23/11 : séance prévue (ou qui aurait eu lieu) ce jour-là → type + nom du programme, pour la version maison. */

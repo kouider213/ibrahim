@@ -171,7 +171,7 @@ function DayCard({ d, open, onToggle, onEx, onFull }: { d: Day; open: boolean; o
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <span style={{ fontSize: 11, fontWeight: 680, color: '#fff', background: c, borderRadius: 999, padding: '3px 9px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{STATUS_TXT[d.status]}{d.status === 'done' ? ' ✓' : ''}</span>
           <span style={{ fontSize: 12.5, color: F.muted, textTransform: 'capitalize', flex: 1 }}>{longDay(d.date)}{time && d.status !== 'done' ? ` · ${time}` : ''}</span>
-          {d.custom && <span style={{ fontSize: 11, fontWeight: 700, color: F.accent }}>✏️ modifiée</span>}
+          {d.custom && <span style={{ fontSize: 11, fontWeight: 700, color: F.accent }}>{(d as { swapped?: { label: string } | null }).swapped ? `à la place de ${(d as { swapped?: { label: string } | null }).swapped!.label}` : '✏️ modifiée'}</span>}
           {rich && <span style={{ color: F.muted, fontSize: 14, transform: open && !future ? 'rotate(90deg)' : 'none', transition: 'transform .2s' }}>›</span>}
         </div>
         <div style={{ fontSize: 19, fontWeight: 680, letterSpacing: '-0.02em', marginTop: 8, lineHeight: 1.2 }}>{d.emoji ? `${d.emoji} ` : ''}{d.status === 'skip' ? `Pas de sport${d.reason ? ` · ${d.reason}` : ''}` : d.label}</div>
