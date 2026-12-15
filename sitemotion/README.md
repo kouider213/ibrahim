@@ -15,5 +15,8 @@ Un dossier par commerce (ignoré par git : photos et logos des autres).
 5. `cd backend && npx tsx --env-file ../.env scripts/agences-e2e.mts <dossier> <captures>` : droits d'accès, parcours complet, captures. Puis `python sheet.py <captures>` et regarder.
 6. `cd agences && npx vercel deploy --prod`.
 
+## Showroom 3D (facultatif, bloc `showroom` de site.json)
+`showroom/showroom.js` : tour de la voiture au défilement et au doigt, portière, vue de la banquette. Modèle `.glb` du modèle exact, licence libre avec crédit affiché, allégé par `showroom/prep.js`. Images d'attente `3d-pc.webp` et `3d-tel.webp` dans media. Traductions : `i18n.json` + `tr` de site.json. Essai sans carte graphique : lent, ne pas lancer deux rendus à la fois.
+
 ## Reste à faire
 WhatsApp de chaque agence, synchronisation Google dans les deux sens (aujourd'hui : calendrier à lire), contrats, paiements, employés. Accord du commerce avant d'ouvrir un site à son nom.
