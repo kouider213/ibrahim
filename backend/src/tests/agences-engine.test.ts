@@ -23,3 +23,4 @@ E.flush(); assert.equal(DB.ev.length, 3); JSON.stringify(DB); console.log('TOUT 
 const dates = (q: string) => { const X = engine(C as never, emptyState() as never, new Date('2026-12-15T12:00Z')) as any, c = X.newConv('x', ''); X.incoming(c, q); return `${c.g.a} ${c.g.b}`; };
 assert.equal(dates('la 308 libre ghodwa l 3 ayam ?'), '2026-12-16 2026-12-19'); assert.equal(dates('la 308 de vendredi à dimanche'), '2026-12-18 2026-12-20');
 assert.equal(dates('la 308 men 20 l 23'), '2026-12-20 2026-12-23'); assert.equal(dates('la 308 de dimanche à mardi'), '2026-12-20 2026-12-22'); console.log('DATES OK');
+assert.match(cl('vous êtes ouverts le dimanche soir ?'), /Ouvert 24/); console.log('HORAIRES OK');

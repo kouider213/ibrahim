@@ -70,7 +70,7 @@ export function engine(C, DB, now = new Date()) {
     if(c)G.car=c;if(d.length>1){G.a=d[0];G.b=d[1]}else if(d.length===1){if(G.ask==='end'&&G.a&&d[0]>G.a)G.b=d[0];else{G.a=d[0];G.b=null}}
     const price=/\b(prix|tarif|combien|chhal|ch7al|soma|coute|cher)\b/.test(n)||/شحال|السعر|بكم|كم/.test(s);
     if(price)return (PR(G.car)?{fr:`${car(G.car).name} : ${money(PR(G.car))} par jour.`,dz:`${car(G.car).name} : ${money(PR(G.car))} l nhar.`,ar:`${car(G.car).name}: ${money(PR(G.car))} في اليوم.`}[G.l]:T.price[G.l])+'\n'+next();if(/\b(caution|garantie|papiers?|permis|age|passeport|condition|assurance)\b/.test(n)||/ضمان|وثائق|شروط/.test(s)){unk=1;return T.cond[G.l]}
-    if(/\b(ou etes|adresse|situe|win|winkom|localisation|horaires?|ouvert)\b/.test(n)||/وين|أين|العنوان/.test(s))return C.address||C.hours?T.where[G.l]:(unk=1,T.idk[G.l]);
+    if(/\b(ou etes|adresse|situe|win|winkom|localisation|horaires?|ouverte?s?|ouvrez|fermez|fermee?s?)\b/.test(n)||/وين|أين|العنوان/.test(s))return C.address||C.hours?T.where[G.l]:(unk=1,T.idk[G.l]);
     if(c||d.length)return next();
     if(/\b(mariage|marie|3ers|3ars|cortege)\b/.test(n)||/عرس|زواج/.test(s))return T.wed[G.l];
     if(/\b(voitures|flotte|modeles?|quoi comme|wach kayn|kayn)\b/.test(n)||/سيارات/.test(s))return T.fleet[G.l];
