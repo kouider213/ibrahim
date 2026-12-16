@@ -8,7 +8,7 @@ const GOAL = 7.5;                         // ce dont un corps a besoin (h) — l
 /** 16/12 (Kouider : « je dors presque toujours après 23 h, je suis obligé d'aller à la salle le matin et d'être à la maison à 7 h 15 »).
  *  Sa semaine ne permet PAS 7 h 30 : l'objectif tenable = être au lit dès 23 h (environ 5 h 45 en semaine), + la nuit longue du dimanche. */
 const REAL_GOAL = 6.25;
-export const SLEEP_LIMITS = 'CONTRAINTES DE SOMMEIL (il n\'a pas le choix) : il s\'endort vers 23 h ou après, salle le matin à 6 h, à la maison à 7 h 15 en semaine. Ne lui propose JAMAIS de se coucher avant 23 h, de se lever plus tard ni de déplacer sa séance pour dormir. Les seuls leviers : au lit dès 23 h au lieu de 23 h 30, sieste de 20 min à la maison avant 16 h (jamais au travail), nuit longue le dimanche, plus de café après 14 h, téléphone posé à 22 h 45, séance plus légère après une nuit très courte.';
+export const SLEEP_LIMITS = 'CONTRAINTES DE SOMMEIL (il n\'a pas le choix) : il s\'endort vers 23 h ou après, salle le matin à 6 h, à la maison à 7 h 15 tous les jours de sport. Ne lui propose JAMAIS de se coucher avant 23 h, de se lever plus tard ni de déplacer sa séance pour dormir. Les seuls leviers : au lit dès 23 h au lieu de 23 h 30, sieste de 20 min à la maison avant 16 h (jamais au travail), nuit longue le dimanche, plus de café après 14 h, téléphone posé à 22 h 45, séance plus légère après une nuit très courte.';
 /** Le conseil après une nuit courte, le même partout. */
 export const SHORT_NIGHT_TIP = 'sieste de 20 min à la maison avant 16 h si tu peux, et ce soir au lit dès 23 h';
 const PLAN_K = 'sleep:plan';

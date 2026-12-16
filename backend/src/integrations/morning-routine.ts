@@ -426,15 +426,16 @@ export async function ensureRoutineStart(): Promise<void> {
   console.log(`[routine] séries après la pause : ${r}`);
 }
 
-const HOME715_FLAG = 'routine:home715:2026-12-16';
+const HOME715_FLAG = 'routine:home715:2026-12-16b';
 async function moveHomeTo715(): Promise<string> {
   const { date: today } = localNow();
   const read = () => listAgendaRange(new Date(localTs(today, '12:00')).toISOString(), new Date(localTs(addDays(today, 15), '00:00')).toISOString(), 250);
   const kind = (e: { summary?: string; start: { dateTime?: string }; end?: { dateTime?: string } }) => {
     if (!e.start.dateTime || !e.end?.dateTime) return null;
     const a = localNow(Date.parse(e.start.dateTime)), b = localNow(Date.parse(e.end.dateTime));
-    if (a.weekday === 6) return null;                                                        // samedi : 08:30, inchangé
-    return /^🏋️/u.test(e.summary ?? '') && b.hhmm === '07:05' ? 'sport' as const : /^🚗 Retour maison/u.test(e.summary ?? '') && a.hhmm === '07:05' && b.hhmm === '07:30' ? 'retour' as const : null;
+    const OLD = ['07:05', '08:05'];   // semaine (07:30 − 25) et samedi (08:30 − 25)
+    if (/^🏋️/u.test(e.summary ?? '') && a.hhmm < '06:40' && OLD.includes(b.hhmm)) return { k: 'sport' as const, shift: toMin('06:50') - toMin(b.hhmm) };
+    return /^🚗 Retour maison/u.test(e.summary ?? '') && OLD.includes(a.hhmm) ? { k: 'retour' as const, shift: toMin('06:50') - toMin(a.hhmm) } : null;
   };
   const evs = await read();
   if (!evs) return 'agenda FIK injoignable';
@@ -443,7 +444,7 @@ async function moveHomeTo715(): Promise<string> {
   for (const e of evs) {
     const k = kind(e); if (!k || !e.id || !e.recurringEventId || done.has(e.recurringEventId)) continue;
     done.add(e.recurringEventId);
-    if (await shiftAgendaSeries(e.id, k === 'retour' ? -15 : 0, -15, ['MO', 'TU', 'WE', 'TH', 'FR', 'SU']) === 'ok') series++;
+    if (await shiftAgendaSeries(e.id, k.k === 'retour' ? k.shift : 0, k.shift) === 'ok') series++;
   }
   // occurrences modifiées à part (nom de la séance…) : elles gardent leurs anciennes heures ; un retour ne revient pas un jour sans séance
   for (const e of await read() ?? []) {
@@ -452,7 +453,7 @@ async function moveHomeTo715(): Promise<string> {
     if (/^🚗 Retour maison/u.test(e.summary ?? '') && await isSportSkipped(day).catch(() => false)) { if (await deleteAgendaEvent(e.id).catch(() => false)) removed++; continue; }
     if (!k) continue;
     const iso = (t: string) => new Date(localTs(day, t)).toISOString();
-    if (await updateAgendaEvent(e.id, k === 'sport' ? { end: iso('06:50') } : { start: iso('06:50'), end: iso('07:15') })) single++;
+    if (await updateAgendaEvent(e.id, k.k === 'sport' ? { end: iso('06:50') } : { start: iso('06:50'), end: iso('07:15') })) single++;
   }
   return `${series} série(s), ${single} jour(s) à part, ${removed} retour(s) retiré(s)`;
 }
@@ -566,10 +567,9 @@ export async function syncRoutineCalendar(cfg?: RoutineConfig): Promise<string> 
   const after = (hhmm: string, min: number) => { const t = toMin(hhmm) + min; return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; };
   // 05/11 Kouider : « je veux être à la maison à 07:30 » → l'agenda disait séance 06:00-07:30 puis retour jusqu'à 09:15.
   // Fin de séance = heure de retour − route (20 min) − 5 min de marge ; le coach en direct (gym-live) recalcule avec le vrai trafic.
-  // Samedi : à la maison à 08:30 → la séance la plus longue (sport-coach y met la séance prioritaire).
   const ROAD_BACK = 20;
   c.days.forEach((p0, d) => {
-    const HOME_BY = d === 6 ? '08:30' : '07:15';   // 16/12 : 07:15 en semaine (avant 07:30)
+    const HOME_BY = '07:15';   // 16/12 : tous les jours de sport, samedi compris (avant 07:30 et 08:30)
     const p = p0.kind === 'sport' && p0.sport
       ? { ...p0, sport: [p0.sport[0], after(HOME_BY, -(ROAD_BACK + 5))] as [string, string], homeAt: HOME_BY } : { ...p0, homeAt: undefined as string | undefined };
     if (p.kind === 'sport' && p.sport) {
@@ -629,7 +629,7 @@ export async function setOneDay(date: string, plan: DayPlan, noWork: boolean): P
     if (await createAgendaEvent(title, `${date}T${a}:00`, `${date}T${b}:00`, desc, false, loc, { timeZone: TZ }).catch(() => null)) created.push(`${title} ${a}`);
   };
   if (plan.kind === 'sport' && plan.sport) {
-    const homeBy = localNow(localTs(date, '12:00')).weekday === 6 ? '08:30' : '07:15';
+    const homeBy = '07:15';
     const end = after(homeBy, -25);
     const sEnd = toMin(end) > toMin(plan.sport[0]) ? end : plan.sport[1];
     if (plan.leave) await mk('🚗 Trajet → salle de Wemmel', plan.leave, plan.sport[0], 'Temps de trajet maison → salle (Dzaryx te prévient si le trafic l\'allonge).');

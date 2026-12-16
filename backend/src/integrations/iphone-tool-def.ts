@@ -1,9 +1,9 @@
 // Définition de l'outil `iphone` SANS import (tools.ts la charge : éviter l'import circulaire via ai-util → claude-api → tools).
 export type PhoneDo =
-  | 'alarm' | 'timer' | 'focus' | 'silent' | 'torch' | 'wifi' | 'bluetooth' | 'cellular' | 'airplane' | 'low_power' | 'dark_mode'
+  | 'alarm' | 'alarm_off' | 'auto_alarm' | 'timer' | 'focus' | 'silent' | 'torch' | 'wifi' | 'bluetooth' | 'cellular' | 'airplane' | 'low_power' | 'dark_mode'
   | 'volume' | 'brightness' | 'reminder' | 'note' | 'say' | 'clipboard' | 'shazam' | 'media'
   | 'call' | 'sms' | 'navigate' | 'music' | 'app' | 'open' | 'status';
-export const PHONE_ACTIONS: PhoneDo[] = ['alarm', 'timer', 'focus', 'silent', 'torch', 'wifi', 'bluetooth', 'cellular', 'airplane', 'low_power', 'dark_mode',
+export const PHONE_ACTIONS: PhoneDo[] = ['alarm', 'alarm_off', 'auto_alarm', 'timer', 'focus', 'silent', 'torch', 'wifi', 'bluetooth', 'cellular', 'airplane', 'low_power', 'dark_mode',
   'volume', 'brightness', 'reminder', 'note', 'say', 'clipboard', 'shazam', 'media', 'call', 'sms', 'navigate', 'music', 'app', 'open', 'status'];
 // Applis ouvrables par leur lien (Raccourcis « Ouvrir les URL »)
 export const PHONE_APPS: Record<string, string> = {
@@ -17,7 +17,7 @@ export const PHONE_APPS: Record<string, string> = {
 export const IPHONE_TOOL = {
   name: 'iphone',
   description: 'Piloter l\'IPHONE de Kouider (comme Siri, en mieux) via son raccourci « Dzaryx Faire ». '
-    + 'alarm (« réveille-moi à 5h »), timer (minuteur), focus (Ne pas déranger), silent (mode silence), torch (lampe), wifi, bluetooth, cellular (données), airplane (mode avion), '
+    + 'auto_alarm = ses alarmes de réveil automatiques, créées chaque soir d\'après son agenda (« à quelle heure sonne mon réveil demain ? », « arrête / remets les alarmes automatiques » → on), alarm (« réveille-moi à 5h »), alarm_off (couper l\'alarme de Dzaryx), timer (minuteur), focus (Ne pas déranger), silent (mode silence), torch (lampe), wifi, bluetooth, cellular (données), airplane (mode avion), '
     + 'low_power (économie d\'énergie), dark_mode (mode sombre), volume, brightness (luminosité), reminder (app Rappels), note (app Notes), say (le téléphone DIT un texte à voix haute), '
     + 'clipboard (copier un texte), shazam (reconnaître la musique), media (play/pause/next/previous), call (appeler un numéro), sms (prépare le SMS, il appuie sur Envoyer), '
     + 'navigate (Waze vers une adresse), music (chercher un titre/artiste), app (ouvrir une appli : waze, instagram, tiktok, youtube, spotify, telegram, photos, notes, réglages…), open (lien), '

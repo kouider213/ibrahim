@@ -1142,6 +1142,7 @@ function SanteSiri() {
             <div style={{ fontSize: 12, marginTop: 6, display: 'grid', gap: 4 }}>
               <div>⭐ 🔗 <b>open</b> → <b>Ouvrir les URL</b> : « url » — sert pour appeler, SMS (pré-rempli, tu appuies sur Envoyer), Waze, Musique et ouvrir une appli</div>
               <div>⭐ ⏰ <b>alarm</b> → <b>Créer une alarme</b> : heure = « time », libellé = « label »</div>
+              <div>⭐ 🔕 <b>alarm_off</b> → coupe l'alarme <b>Dzaryx</b> quand tu es déjà réveillé : cherche « alarme » dans les actions, choisis celle qui <b>active ou désactive</b> une alarme, sur l'alarme nommée « Dzaryx »</div>
               <div>⭐ ⏱️ <b>timer</b> → <b>Démarrer le minuteur</b> : « minutes » minutes</div>
               <div>⭐ 🌙 <b>focus</b> → <b>Activer/désactiver Concentration</b> (Ne pas déranger) : <b>Si</b> « on » est 1 → Activer, sinon Désactiver</div>
               <div>⭐ 🔔 <b>reminder</b> → <b>Ajouter un rappel</b> : titre = « text », alerte = « when »</div>
