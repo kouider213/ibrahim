@@ -63,7 +63,7 @@ const MISSIONS = [
   'regarde un truc qui te fait rire aux larmes (un sketch, une vidéo)',
   'appelle un ami que tu n\'as pas eu depuis longtemps, juste pour prendre des nouvelles',
   'cuisine un plat avec ta femme ce soir',
-  'téléphone posé à 21h30, au lit à 22h15',
+  'téléphone posé à 22h45, au lit à 23h pile',
   'une douche qui finit par 30 secondes d\'eau froide',
   'sors prendre un café dehors avec ta femme ou ton fils',
   '10 minutes de rangement d\'un coin de la maison : un esprit clair commence par là',
@@ -642,7 +642,7 @@ export const IF_THEN: Record<string, string> = {
   manque: 'si mon corps réclame, alors je bois un grand verre d\'eau froide, je marche 10 minutes et j\'attends 20 minutes avant de décider',
   stress: 'si le stress monte, alors je fais 5 minutes de cohérence cardiaque (page Liberté → Calme) avant de toucher à la boîte',
   travail: 'si le travail me pèse, alors je sors 5 minutes prendre l\'air et j\'écris à Dzaryx ce qui me pèse',
-  fatigue: 'si j\'ai mal dormi, alors je prends à l\'heure, sieste de 20 minutes si je peux, et au lit 30 minutes plus tôt — pas de rattrapage',
+  fatigue: 'si j\'ai mal dormi, alors je prends à l\'heure, sieste de 20 minutes si je peux, et au lit à 23 h pile — pas de rattrapage',
   famille: 'si ça se tend à la maison, alors je sors marcher 10 minutes et j\'en parle calmement après',
   ennui: 'si je m\'ennuie, alors je fais ma mission du jour ou 20 pompes, et je sors avec mon fils',
   douleur: 'si j\'ai mal, alors je note la douleur sur 10 et j\'en parle à mon médecin, pas de demi en plus',
@@ -1892,7 +1892,7 @@ export async function jobLiberte(): Promise<void> {
     const avgRhr = past.length >= 5 ? past.reduce((a, x) => a + x.rhr!, 0) / past.length : 0;
     const why = t?.sleep_h && t.sleep_h < 5 ? `${String(t.sleep_h).replace('.', ',')} h de sommeil` : t?.rhr && avgRhr && t.rhr >= avgRhr + 8 ? `cœur au repos à ${t.rhr} (d'habitude ${Math.round(avgRhr)})` : '';
     if (why && !dnd && await once(`body:${today}`))
-      await queueTelegramMessage(`🩺 Ta montre dit : ${why}. C'est souvent le corps qui travaille pendant la baisse — normal, et ça passe. Aujourd'hui : séance légère ou marche, beaucoup d'eau, coucher tôt. Je te la cale plus légère si tu veux (dis « séance légère »).`);
+      await queueTelegramMessage(`🩺 Ta montre dit : ${why}. C'est souvent le corps qui travaille pendant la baisse — normal, et ça passe. Aujourd'hui : séance légère ou marche, beaucoup d'eau, au lit dès 23 h. Je te la cale plus légère si tu veux (dis « séance légère »).`);
   }
 
   // Jour de marche, 7h05 : proposer d'alléger la journée (journée dure = pas de business non urgent, appels gardés)
@@ -1913,7 +1913,7 @@ export async function jobLiberte(): Promise<void> {
 
   // Coucher protégé les jours durs (le sommeil est ce qui revient en dernier) : 21h50
   if (hardDay && hhmm >= '21:50' && hhmm < '22:30' && !dnd && await once(`bed:${today}`))
-    await queueTelegramMessage('😴 Ce soir on protège ta nuit : téléphone posé à 22h15, douche chaude, chambre fraîche et sombre. Si tu ne dors pas au bout de 20 min, lève-toi, lumière douce, reviens quand les yeux piquent. Une nuit agitée pendant la baisse, c\'est normal — ça revient.');
+    await queueTelegramMessage('😴 Ce soir on protège ta nuit : téléphone posé à 22h45, douche chaude, chambre fraîche et sombre. Si tu ne dors pas au bout de 20 min, lève-toi, lumière douce, reviens quand les yeux piquent. Une nuit agitée pendant la baisse, c\'est normal — ça revient.');
 
   // 01/12 : 10 jours après le zéro, le sommeil (ce qui revient en dernier)
   if (today === addDays(zeroDay(s), 10) && hhmm >= '19:00' && hhmm < '21:00' && !dnd && await once(`z10:${today}`))

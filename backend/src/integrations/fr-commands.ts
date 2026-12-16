@@ -342,7 +342,7 @@ async function sleep(raw: string): Promise<Direct | null> {
   const r = await executeTool('life_coach', { action: 'log', sleep_hours: hh }, SID);
   if (/❌/.test(r)) return { text: r, direct: true };
   const rest = t.replace(m[0], ' ').replace(/[^a-z ]/g, ' ').split(/\s+/).filter(x => x.length > 2).length;
-  const txt = `😴 Noté : ${String(hh).replace('.', ',')} h de sommeil cette nuit.${hh < 6.5 ? ' Nuit courte : couche-toi plus tôt ce soir, et vas-y doucement aujourd\'hui.' : ''}`;
+  const txt = `😴 Noté : ${String(hh).replace('.', ',')} h de sommeil cette nuit.${hh < 5.75 ? ' Nuit courte : sieste de 20 min à la maison avant 16 h si tu peux, et au lit dès 23 h ce soir.' : ''}`;
   return rest < 2 ? { text: txt, direct: true } : { text: `${txt} (résultat outil : ${r.slice(0, 300)})`, direct: false };
 }
 

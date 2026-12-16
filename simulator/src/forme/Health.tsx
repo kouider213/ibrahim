@@ -15,7 +15,7 @@ interface HealthData {
   ok: boolean; date: string; hhmm: string; score: number | null; partial: boolean; energy: number | null; from: string | null;
   decision: { title: string; text: string; tone: Tone }; parts: Array<{ id: string; label: string; pts: number; max: number; value: string; usual: string }>;
   series: Array<{ date: string; score: number }>; vitals: Vital[]; actions: Action[]; alerts: string[];
-  sleep: { last: number | null; src: string | null; avg7: number | null; debt: number; nights: number; short: number; bed: string | null; wake: string | null; adv: number } | null;
+  sleep: { last: number | null; src: string | null; avg7: number | null; debt: number; nights: number; short: number; bed: string | null; wake: string | null; hours?: number | null } | null;
   food: { p: number; goal: number; kcal: number; target: number; left: number } | null; session: { label: string; home: boolean; done: boolean } | null; load: string;
   sync: { at: number | null; coverage: Array<{ k: string; label: string; days: number }> };
 }
@@ -23,7 +23,7 @@ interface HealthData {
 const TONE: Record<Tone, string> = { good: F.green, ok: '#e9b949', warn: '#ff6b57', none: 'var(--f-muted)' };
 const ICON: Record<Vital['id'], string> = { sleep: 'moon', hrv: 'activity', rhr: 'heart', steps: 'route', active: 'flame' };
 const WHY: Record<Vital['id'], string> = {
-  sleep: 'Le sommeil est ce qui change le plus ta récupération, ta faim et ta force. Vise 7 h 30, à heure fixe.',
+  sleep: 'Le sommeil est ce qui change le plus ta récupération, ta faim et ta force. Avec ta salle du matin, le plus utile : être au lit dès 23 h, faire une sieste de 20 min après une nuit courte, et garder ta nuit longue du dimanche.',
   hrv: 'C\'est la petite variation de temps entre deux battements. Plus haut que ton habitude = corps reposé. Une seule mesure bouge beaucoup : on regarde la tendance sur 3 jours.',
   rhr: 'Ton pouls quand tu ne bouges pas. Plus bas = cœur en forme. S\'il monte plusieurs jours de suite : fatigue, stress ou début de maladie.',
   steps: 'Marcher brûle du gras sans fatiguer tes muscles. 8 000 pas par jour suffisent pour ta sèche.',
@@ -257,12 +257,12 @@ export default function HealthScreen({ toast, go }: { toast: (t: string) => void
           <div style={{ position: 'absolute', right: 0, bottom: 20 + 96 * 7.5 / 10 + 3, fontSize: 10.5, color: F.green, fontWeight: 600 }}>7 h 30</div>
           {nights.map((n, i) => (
             <div key={n.date} title={n.v ? hm(n.v) : 'pas reçue'} style={{ display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', alignItems: 'center', gap: 6 }}>
-              {n.v ? <motion.div initial={{ height: 0 }} animate={{ height: Math.min(96, n.v / 10 * 96) }} transition={{ duration: 0.6, delay: i * 0.04 }} style={{ width: '100%', maxWidth: 30, borderRadius: 8, background: n.v >= 7 ? F.violet : `color-mix(in srgb, ${F.violet} 55%, transparent)` }} /> : <div style={{ width: '100%', maxWidth: 30, height: 10, borderRadius: 5, border: `1.5px dashed ${F.line}`, boxSizing: 'border-box' }} />}
+              {n.v ? <motion.div initial={{ height: 0 }} animate={{ height: Math.min(96, n.v / 10 * 96) }} transition={{ duration: 0.6, delay: i * 0.04 }} style={{ width: '100%', maxWidth: 30, borderRadius: 8, background: n.v >= 6 ? F.violet : `color-mix(in srgb, ${F.violet} 55%, transparent)` }} /> : <div style={{ width: '100%', maxWidth: 30, height: 10, borderRadius: 5, border: `1.5px dashed ${F.line}`, boxSizing: 'border-box' }} />}
               <div style={{ fontSize: 11, height: 14, color: i === 6 ? F.ink : F.muted, fontWeight: i === 6 ? 650 : 500 }}>{dayL(n.date)}</div>
             </div>
           ))}
         </div>
-        {s?.bed && <div style={{ display: 'flex', alignItems: 'center', gap: 10, borderTop: `1px solid ${F.line}`, marginTop: 14, paddingTop: 13, fontSize: 14.5 }}><Icon name="bed" size={18} color={F.violet} /><span>Ce soir, au lit à <b style={{ fontWeight: 650 }}>{clock(s.bed)}</b> pour un réveil à {clock(s.wake!)}</span></div>}
+        {s?.bed && <div style={{ display: 'flex', alignItems: 'center', gap: 10, borderTop: `1px solid ${F.line}`, marginTop: 14, paddingTop: 13, fontSize: 14.5 }}><Icon name="bed" size={18} color={F.violet} /><span>Ce soir, au lit à <b style={{ fontWeight: 650 }}>{clock(s.bed)}</b> pour un réveil à {clock(s.wake!)}{s.hours != null ? `, environ ${hm(s.hours)} de sommeil` : ''}</span></div>}
       </div>
 
       {/* 5. Dzaryx */}

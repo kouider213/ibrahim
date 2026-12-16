@@ -4,20 +4,26 @@
 import { kvJson, kvPut, tg } from './ai-util.js';
 import { localNow } from './morning-routine.js';
 
-const GOAL = 7.5;                         // objectif de nuit (h)
+const GOAL = 7.5;                         // ce dont un corps a besoin (h) — la dette se compte là-dessus
+/** 16/12 (Kouider : « je dors presque toujours après 23 h, je suis obligé d'aller à la salle le matin et d'être à la maison à 7 h 15 »).
+ *  Sa semaine ne permet PAS 7 h 30 : l'objectif tenable = être au lit dès 23 h (environ 5 h 45 en semaine), + la nuit longue du dimanche. */
+const REAL_GOAL = 6.25;
+export const SLEEP_LIMITS = 'CONTRAINTES DE SOMMEIL (il n\'a pas le choix) : il s\'endort vers 23 h ou après, salle le matin à 6 h, à la maison à 7 h 15 en semaine. Ne lui propose JAMAIS de se coucher avant 23 h, de se lever plus tard ni de déplacer sa séance pour dormir. Les seuls leviers : au lit dès 23 h au lieu de 23 h 30, sieste de 20 min à la maison avant 16 h (jamais au travail), nuit longue le dimanche, plus de café après 14 h, téléphone posé à 22 h 45, séance plus légère après une nuit très courte.';
+/** Le conseil après une nuit courte, le même partout. */
+export const SHORT_NIGHT_TIP = 'sieste de 20 min à la maison avant 16 h si tu peux, et ce soir au lit dès 23 h';
 const PLAN_K = 'sleep:plan';
 
 interface Night { date: string; sleep_h?: number }
 interface Plan { level: number; since: string; startAvg: number | null; log: Array<{ date: string; level: number; avg: number | null; why: string }> }
 
 /** L'échelle : chaque semaine sans progrès = un levier de plus (on garde les précédents). */
-export const LEVERS: Array<{ title: string; rule: string; bedShift: number }> = [
-  { title: 'Base', rule: 'objectif 7 h 30, coucher calé sur le réveil du lendemain', bedShift: 0 },
-  { title: 'Coucher avancé de 30 min', rule: 'il se couche 30 min plus tôt que d\'habitude', bedShift: 30 },
-  { title: 'Écrans + café', rule: 'téléphone posé 45 min avant le coucher, plus de café/thé/boisson énergisante après 14h', bedShift: 30 },
-  { title: 'Sport plus tôt', rule: 'pas de séance intense après 19h (séance du soir = légère ou déplacée au matin)', bedShift: 30 },
-  { title: 'Business coupé le soir', rule: 'plus aucun sujet business non urgent après 20h30 : Dzaryx garde tout pour le lendemain matin, gros dossiers et appels importants le matin seulement', bedShift: 45 },
-  { title: 'Plan fort', rule: 'coucher avancé d\'1 h, sieste de 20 min max les jours off avant 15h ; si toujours sous 6 h de moyenne : en parler à son médecin', bedShift: 60 },
+export const LEVERS: Array<{ title: string; rule: string }> = [
+  { title: 'Base', rule: 'au lit dès 23 h les veilles de salle, nuit longue le dimanche' },
+  { title: 'Coucher régulier', rule: 'au lit à 23 h pile, téléphone posé à 22 h 45' },
+  { title: 'Écrans + café', rule: 'plus de café/thé/boisson énergisante après 14h, pas d\'écran dans le lit' },
+  { title: 'Sieste de récupération', rule: 'sieste de 20 min à la maison avant 16 h, après une nuit sous 6 h' },
+  { title: 'Business coupé le soir', rule: 'plus aucun sujet business non urgent après 20h30 : Dzaryx garde tout pour le lendemain matin, gros dossiers et appels importants le matin seulement' },
+  { title: 'Plan fort', rule: 'sieste + nuit longue du dimanche protégées ; si toujours sous 6 h de moyenne et fatigué la journée : en parler à son médecin' },
 ];
 
 const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
@@ -43,28 +49,20 @@ export async function sleepStats(date = localNow().date): Promise<{ last: number
   };
 }
 
-/** Minutes d'avance sur le coucher : levier en cours + rattrapage de la dette (max 30 min). */
-export async function bedtimeAdvance(): Promise<{ minutes: number; why: string }> {
-  const [plan, s] = await Promise.all([getPlan(), sleepStats()]);
-  const lever = LEVERS[Math.min(plan.level, LEVERS.length - 1)]!;
-  const debtMin = s.debt >= 3 ? 30 : s.debt >= 1.5 ? 15 : 0;
-  const minutes = Math.max(lever.bedShift, debtMin);
-  const why = [lever.bedShift ? `plan sommeil « ${lever.title} »` : '', debtMin ? `dette de ${fmt(s.debt)} cette semaine` : ''].filter(Boolean).join(' + ');
-  return { minutes, why };
-}
-
 /** Une ligne pour TOUS les cerveaux (conversation, coachs, mentor) : la nuit + ce que ça change aujourd'hui. */
 export async function sleepContextLine(): Promise<string> {
   const [s, plan] = await Promise.all([sleepStats(), getPlan()]);
   if (s.last == null && s.avg7 == null) return '';
   const lever = LEVERS[Math.min(plan.level, LEVERS.length - 1)]!;
-  const tired = (s.last != null && s.last < 6) || s.debt >= 4 || s.short >= 3;
+  // 16/12 : ses nuits normales font ~6 h → « fatigué » tous les jours ne voulait plus rien dire. Seulement une nuit vraiment plus courte que les siennes.
+  const tired = (s.last != null && s.last < 5.5) || (s.nights >= 3 && s.avg7 != null && s.avg7 < 5.6);
   const parts = [
     `😴 Sommeil : ${s.last != null ? `nuit ${fmt(s.last)}` : 'nuit pas reçue'}${s.avg7 != null ? ` · moyenne 7 j ${fmt(s.avg7)} (${s.nights} nuits)` : ''}${s.debt ? ` · dette ${fmt(s.debt)}` : ''}${s.trend ? ` · ${s.trend}` : ''}`,
     plan.level ? `plan sommeil niveau ${plan.level} « ${lever.title} » : ${lever.rule}` : '',
     tired
       ? 'FATIGUÉ → aujourd\'hui : décisions importantes, négociations et papiers LE MATIN, rien de lourd après 15h, sport allégé, patience (plus irritable, plus de faim/sucre) ; propose de prendre des tâches à ta charge'
       : s.last != null && s.last >= 7 ? 'bien reposé → bon jour pour les tâches difficiles et les gros appels' : '',
+    SLEEP_LIMITS,
   ].filter(Boolean);
   return parts.join(' · ');
 }
@@ -78,13 +76,13 @@ export async function weeklySleepReview(force = false): Promise<string> {
   const s = await sleepStats(date);
   if (s.nights < 4) return `pas assez de nuits (${s.nights}/7) — le raccourci doit envoyer chaque matin`;
   const daysOnLevel = Math.round((Date.parse(date) - Date.parse(plan.since)) / 86_400_000);
-  const ok = s.avg7! >= GOAL - 0.3 && s.short <= 1;
+  const ok = s.avg7! >= REAL_GOAL;
   const better = plan.startAvg != null && s.avg7! - plan.startAvg >= 0.4;
   let why: string, msg: string;
   if (ok) {
     why = 'objectif atteint';
-    if (plan.level > 0 && s.avg7! >= GOAL) { plan.level -= 1; why += ' → on relâche un levier'; }
-    msg = `Moyenne ${fmt(s.avg7!)} sur 7 nuits, ${s.short} nuit courte. Objectif tenu 💪${plan.level < (plan.log.at(-1)?.level ?? 0) ? ` On relâche un cran : niveau ${plan.level}.` : ' On garde exactement ce qui marche.'}`;
+    if (plan.level > 0 && s.avg7! >= REAL_GOAL + 0.25) { plan.level -= 1; why += ' → on relâche un levier'; }
+    msg = `Moyenne ${fmt(s.avg7!)} sur 7 nuits, ${s.short} nuit courte. Objectif tenable atteint (6 h 15 avec tes horaires) 💪${plan.level < (plan.log.at(-1)?.level ?? 0) ? ` On relâche un cran : niveau ${plan.level}.` : ' On garde exactement ce qui marche.'}`;
   } else if (better || daysOnLevel < 6) {
     why = better ? 'en progrès' : 'levier trop récent';
     msg = `Moyenne ${fmt(s.avg7!)} (${plan.startAvg != null ? `${s.avg7! >= plan.startAvg ? '+' : ''}${Math.round((s.avg7! - plan.startAvg) * 60)} min depuis le dernier changement` : 'première semaine'}). ${better ? 'Ça progresse : on garde le plan une semaine de plus.' : 'On laisse le plan agir encore un peu.'}`;
@@ -92,7 +90,7 @@ export async function weeklySleepReview(force = false): Promise<string> {
     plan.level += 1;
     const l = LEVERS[plan.level]!;
     why = `pas de progrès → niveau ${plan.level}`;
-    msg = `Moyenne ${fmt(s.avg7!)}, dette ${fmt(s.debt)}, ${s.short} nuit(s) sous 6 h : pas mieux qu'avant. Je change un truc à partir de ce soir 👉 « ${l.title} » : ${l.rule}.${l.bedShift ? ` Ton heure de coucher conseillée avance de ${l.bedShift} min.` : ''} Bilan dimanche prochain.`;
+    msg = `Moyenne ${fmt(s.avg7!)}, dette ${fmt(s.debt)}, ${s.short} nuit(s) sous 6 h : pas mieux qu'avant. Je change un truc à partir de ce soir 👉 « ${l.title} » : ${l.rule}. Bilan dimanche prochain.`;
   } else {
     why = 'échelle au max sans progrès';
     msg = `Moyenne ${fmt(s.avg7!)} malgré tout le plan. Là, il faut en parler à ton médecin (sommeil + traitement Liberté en cours). Je garde le plan fort en attendant.`;
@@ -111,12 +109,12 @@ export async function sleepTool(input: Record<string, unknown>): Promise<string>
   const action = String(input['action'] ?? 'etat');
   if (action === 'bilan') return weeklySleepReview(true);
   if (action === 'reset') { await kvPut(PLAN_K, { level: 0, since: localNow().date, startAvg: null, log: [] }); return 'Plan sommeil remis à zéro (niveau 0).'; }
-  const [plan, adv] = await Promise.all([getPlan(), bedtimeAdvance()]);
+  const plan = await getPlan();
   const nights = (await kvJson<Night[]>('health:daily', [])).filter(x => (x.sleep_h ?? 0) > 2).slice(-7).map(x => `${x.date.slice(8)}/${x.date.slice(5, 7)} ${fmt(x.sleep_h!)}`).join(' · ');
   return [
     await sleepContextLine() || 'Pas encore de nuit reçue.',
     nights ? `Nuits : ${nights}` : '',
-    `Plan : niveau ${plan.level}/${LEVERS.length - 1} « ${LEVERS[plan.level]!.title} » depuis le ${plan.since}${adv.minutes ? ` · coucher avancé de ${adv.minutes} min (${adv.why})` : ''}.`,
+    `Plan : niveau ${plan.level}/${LEVERS.length - 1} « ${LEVERS[plan.level]!.title} » depuis le ${plan.since}.`,
     `Échelle : ${LEVERS.slice(1).map((l, i) => `${i + 1}. ${l.title}`).join(' → ')}. Bilan chaque dimanche 20h : pas de progrès = un levier de plus.`,
   ].filter(Boolean).join('\n');
 }

@@ -1,3 +1,9 @@
+## 2026-12-16 (3) — sommeil et matin calés sur ses vraies contraintes (v394)
+- Coucher conseillé jamais avant 23 h (`minBed`), partout : message du soir, onglet Santé, agenda du coach, bilans. La durée de sommeil réelle est affichée. `SLEEP_LIMITS` est lu par tous les cerveaux.
+- Nuit courte : sieste de 20 min à la maison avant 16 h au lieu de « couche-toi plus tôt ». « Fatigué » et séance allégée : sous 5 h 30 (avant 6 h, soit presque toutes ses nuits).
+- Plan sommeil : objectif tenable 6 h 15 de moyenne, plus aucun coucher avancé.
+- À la maison à 07:15 en semaine (samedi 08:30) : fin de séance 06:50 dans l'agenda, séries décalées sans être recréées (`moveHomeTo715`).
+
 ## 2026-12-16 (2) — FORME : onglet Santé, et Dzaryx qui lit le même état de santé (v393)
 - Nouvel onglet **Santé** (Health.tsx, `GET /api/forme/health`, health-hub.ts) : score de récupération expliqué, décision du jour, 3 actions au maximum, mesures comparées à ses 28 derniers jours, sommeil, questions au coach, état de la montre.
 - **Un seul état partout** : `healthBrief()` alimente FORME, Telegram, les appels et le conseiller santé. Caches vidés dès que la montre envoie ou qu'il note quelque chose (`freshHealth`).

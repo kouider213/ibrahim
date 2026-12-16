@@ -7,7 +7,7 @@
 ---
 
 ## ⚡ Session 2026-12-16 — FORME : onglet Santé
-- App v393 + backend : état unique `healthToday()` / `healthBrief()` (health-hub.ts), lu par l'app et par tous les cerveaux.
+- App v394 (sommeil dès 23 h, maison à 07:15) + backend : état unique `healthToday()` / `healthBrief()` (health-hub.ts), lu par l'app et par tous les cerveaux.
 
 ## ⚡ Session 2026-12-15 — FORME : carte du corps qui remplace la séance prévue
 - App v392 + backend : voir CHANGELOG. État dans `kouider:sport:state`.swapped. Photos d'exercices : 784 revus.

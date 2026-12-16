@@ -62,9 +62,9 @@ export async function setHomeBy(date: string, hhmm: string | null): Promise<void
   const l = await getLive();
   if (l && l.date === date) { if (hhmm) l.homeBy = hhmm; else delete l.homeBy; await saveLive(l); }
 }
-/** 02/11 (Kouider : « il sait que je dois être à la maison à 7h30 ») : séance du MATIN (début avant 7h15) sans heure dite → 7h30 max. */
-export const DEFAULT_HOME_BY = '07:30';
-/** 05/11 Kouider : à la maison à 07:30 en semaine, 08:30 le samedi (grosse séance). */
+/** 02/11 (Kouider : « il sait que je dois être à la maison à 7h30 ») : séance du MATIN (début avant 7h15) sans heure dite → 7h15 max (7h30 jusqu'au 16/12). */
+export const DEFAULT_HOME_BY = '07:15';
+/** 05/11 Kouider : à la maison à 07:30 en semaine, 08:30 le samedi (grosse séance). 16/12 : 07:15 en semaine. */
 export const defaultHomeBy = (date: string): string => new Date(`${date}T12:00:00Z`).getUTCDay() === 6 ? '08:30' : DEFAULT_HOME_BY;
 export async function getHomeBy(date: string, startTs?: number): Promise<string | null> {
   let set: string | null = null;

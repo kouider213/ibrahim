@@ -134,8 +134,8 @@ export async function analyseVie() {
     add({ id: 'pesee', icon: '⚖️', cat: 'corps', si: 'Tu te pèses 3 matins par semaine', alors: 'Dzaryx calcule ta vraie date d\'arrivée et ajuste tes calories', effort: 1 });
   }
   if (cut?.protein?.goal) add({ id: 'prot', icon: '🥛', cat: 'corps', si: `Tu atteins ${Math.round(cut.protein.goal)} g de protéines chaque jour`, alors: 'tu perds du gras sans perdre tes charges (bras droit compris)', effort: 1 });
-  if (sl && sl.debt > 0) { const nights = Math.ceil(sl.debt / 0.5);
-    add({ id: 'dodo', icon: '😴', cat: 'sommeil', si: 'Tu te couches 30 min plus tôt (téléphone posé)', alors: `ta dette de ${fr1(sl.debt)} h est remboursée en ${nights} nuits`, gain: 'plus d\'énergie au travail et à la salle', effort: 2 }); }
+  if (sl && sl.debt > 0) { 
+    add({ id: 'dodo', icon: '😴', cat: 'sommeil', si: 'Tu es au lit à 23 h au lieu de 23 h 30 les veilles de salle', alors: '2 à 3 heures de sommeil en plus par semaine, sans toucher à ta salle', gain: 'plus d\'énergie au travail et à la salle', effort: 2 }); }
   add({ id: 'famille', icon: '👨‍👩‍👦', cat: 'famille', si: 'Tu bloques ton lundi pour ta femme et Ibrahim (aucun client, aucun snus)', alors: 'une vraie journée à trois chaque semaine = 52 souvenirs par an', gain: 'tu tiens le rythme sans t\'user', effort: 1 });
   if (need && i0 !== null) { const i5 = reach(-(avgMonth * 0.1));
     add({ id: 'piege', icon: '⚠️', cat: 'depart', si: 'Tu laisses filer 10 % de plus chaque mois en petites dépenses', alors: `départ en ${dateOf(i5)}`, auLieu: dd?.departLabel, gain: i5 !== null ? `${i5 - i0} mois perdus` : 'départ repoussé de plusieurs années', effort: 1 }); }

@@ -101,7 +101,7 @@ export function scoreDay(all: HDay[], i: number): { score: number; hAvg: number;
     const prev = before.filter(x => x.sleep_h && back(x) <= 2).map(x => x.sleep_h!);
     const v = prev.length ? d.sleep_h * 0.7 + prev.reduce((a, b) => a + b, 0) / prev.length * 0.3 : d.sleep_h;
     const pts = v >= 7.25 ? Math.min(14, 8 + (v - 7.25) * 6) : Math.max(-22, (v - 6.5) * 11);
-    s += pts; parts.push({ id: 'sleep', label: 'Sommeil', pts, max: 22, value: hhm(d.sleep_h), usual: '7 h 30 visées' });
+    s += pts; parts.push({ id: 'sleep', label: 'Sommeil', pts, max: 22, value: hhm(d.sleep_h), usual: '7 h 30 idéales' });
   }
   const y = before.find(x => back(x) === 1), act = before.filter(x => x.active_kcal && back(x) > 1).map(x => x.active_kcal!);
   if (y?.active_kcal && act.length >= 5) {
@@ -149,7 +149,7 @@ export async function readiness(): Promise<{ score: number; line: string; energy
   const load = today.reduce((a, w) => a + (w.load ?? w.min * 2), 0);
   const energy = Math.max(5, Math.min(100, Math.round(score - awake * 2.5 - load / 3)));
   const energyLine = `⚡ Énergie maintenant ${energy}/100 (récup ${score}${awake ? ` − ${Math.round(awake * 2.5)} de journée` : ''}${load ? ` − ${Math.round(load / 3)} de séance` : ''})`;
-  return { score, energy, energyLine, from: eff.from, parts: r.parts, partial: r.partial, line: `🔋 Récupération ${score}/100${base} — ${r.partial && score >= 67 ? 'bons signes, mais nuit inconnue : monte en charge au ressenti' : score >= 67 ? 'feu vert, journée pour pousser' : score >= 45 ? 'normal : charges habituelles' : 'corps fatigué : séance légère, technique, et coucher tôt'} (VFC ${d.hrv ?? '?'}${h ? ` / ${Math.round(h)} d'habitude` : ''}, cœur au repos ${d.rhr ?? '?'}${rr ? ` / ${Math.round(rr)}` : ''}${d.sleep_h ? `, sommeil ${d.sleep_h} h` : ', nuit pas reçue'}${src}).` };
+  return { score, energy, energyLine, from: eff.from, parts: r.parts, partial: r.partial, line: `🔋 Récupération ${score}/100${base} — ${r.partial && score >= 67 ? 'bons signes, mais nuit inconnue : monte en charge au ressenti' : score >= 67 ? 'feu vert, journée pour pousser' : score >= 45 ? 'normal : charges habituelles' : 'corps fatigué : séance légère, technique, et au lit dès 23 h'} (VFC ${d.hrv ?? '?'}${h ? ` / ${Math.round(h)} d'habitude` : ''}, cœur au repos ${d.rhr ?? '?'}${rr ? ` / ${Math.round(rr)}` : ''}${d.sleep_h ? `, sommeil ${d.sleep_h} h` : ', nuit pas reçue'}${src}).` };
 }
 
 /** Récupération jour par jour (courbe du dimanche, surentraînement, corrélations). */
