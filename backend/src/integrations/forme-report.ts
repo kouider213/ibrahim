@@ -203,7 +203,7 @@ function analyse(r: Omit<Report, 'strengths' | 'weaknesses' | 'actions' | 'coach
   if (t.sleepAvg) {
     const sN = one ? '' : r.days.filter(d => d.sleep_h).length < r.days.length ? ` (${r.days.filter(d => d.sleep_h).length} nuit${r.days.filter(d => d.sleep_h).length > 1 ? 's' : ''} mesurée${r.days.filter(d => d.sleep_h).length > 1 ? 's' : ''} sur ${r.days.length})` : '';
     if (t.sleepAvg >= 7) S.push(`Sommeil : ${fr(t.sleepAvg, 1)} h${one ? '' : ' en moyenne'}${sN} — c'est là que le muscle se construit.`);
-    else { W.push(`Sommeil court : ${fr(t.sleepAvg, 1)} h${one ? '' : ` en moyenne (dette ${fr(t.sleepDebt, 1)} h)`}${sN} pour 7 h 30 visées.`); A.push(`Sommeil : couche-toi 30 min plus tôt ${one ? 'ce soir' : 'la semaine prochaine'} (écran coupé 22 h 30) — +30 min par nuit = meilleure récup et moins de faim.`); }
+    else { W.push(`Sommeil court : ${fr(t.sleepAvg, 1)} h${one ? '' : ` en moyenne (dette ${fr(t.sleepDebt, 1)} h)`}${sN} (l'idéal : 7 h 30, difficile avec ta salle du matin).`); A.push(one ? 'Sommeil : au lit dès 23 h ce soir, et une sieste de 20 min à la maison si la nuit a été courte.' : 'Sommeil : au lit dès 23 h les veilles de salle, et garde ta nuit longue du dimanche.'); }
   } else if (!one && r.days.length >= 3) W.push('Sommeil pas mesuré la plupart des nuits : garde la montre ou dis « bonne nuit » / un message au réveil.');
   // Pas
   if (t.stepsAvg) {

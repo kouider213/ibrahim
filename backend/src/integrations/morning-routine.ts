@@ -1,7 +1,7 @@
 import { kvGet, kvGetStrict, kvSet } from './app-store.js';
 import { createAnthropic, QUALITY } from './anthropic-compat.js';
 import { kouiderDossierText, kouiderDossierTool } from './kouider-dossier.js';
-import { createAgendaEvent, deleteAgendaEvent, listAgendaRange, updateAgendaSeries, shiftAgendaSeries, restoreAgendaRange } from './google-calendar.js';
+import { createAgendaEvent, deleteAgendaEvent, listAgendaRange, updateAgendaEvent, updateAgendaSeries, shiftAgendaSeries, restoreAgendaRange } from './google-calendar.js';
 import { queueTelegramMessage } from '../notifications/tg-outbox.js';
 import { emitProactive } from '../notifications/mobile-push.js';
 import { callOwner, getPendingCall } from '../notifications/voice-call.js';
@@ -412,10 +412,49 @@ export async function ensureRoutineStart(): Promise<void> {
     const today = await addTodayPreWorkMeal().catch(e => String(e));
     console.log(`[routine] repas avant le travail : ${r} ; aujourd'hui : ${today}`);
   }
+  // 16/12 : « être à la maison à 7 h 15 » → fin de séance et retour avancés de 15 min, une fois, sans recréer les séries (séances annulées ou déplacées gardées)
+  if ((await kvGetStrict(HOME715_FLAG).catch(() => '1')) !== '1') {
+    await kvSet(HOME715_FLAG, '1', 90 * 86_400).catch(() => {});
+    const r = await moveHomeTo715().catch(e => `erreur : ${e instanceof Error ? e.message : String(e)}`);
+    if (/^(agenda|erreur)/.test(r)) await kvSet(HOME715_FLAG, '0', 90 * 86_400).catch(() => {});
+    await kvSet(`${HOME715_FLAG}:result`, r, 30 * 86_400).catch(() => {});
+    console.log(`[routine] maison à 07:15 : ${r}`);
+  }
   if ((await kvGetStrict(START_FLAG).catch(() => '1')) === '1') return;
   const r = await syncRoutineCalendar().catch(e => String(e));
   if (/^\d+\/\d+ séries/.test(r) && !r.startsWith('0/')) await kvSet(START_FLAG, '1');
   console.log(`[routine] séries après la pause : ${r}`);
+}
+
+const HOME715_FLAG = 'routine:home715:2026-12-16';
+async function moveHomeTo715(): Promise<string> {
+  const { date: today } = localNow();
+  const read = () => listAgendaRange(new Date(localTs(today, '12:00')).toISOString(), new Date(localTs(addDays(today, 15), '00:00')).toISOString(), 250);
+  const kind = (e: { summary?: string; start: { dateTime?: string }; end?: { dateTime?: string } }) => {
+    if (!e.start.dateTime || !e.end?.dateTime) return null;
+    const a = localNow(Date.parse(e.start.dateTime)), b = localNow(Date.parse(e.end.dateTime));
+    if (a.weekday === 6) return null;                                                        // samedi : 08:30, inchangé
+    return /^🏋️/u.test(e.summary ?? '') && b.hhmm === '07:05' ? 'sport' as const : /^🚗 Retour maison/u.test(e.summary ?? '') && a.hhmm === '07:05' && b.hhmm === '07:30' ? 'retour' as const : null;
+  };
+  const evs = await read();
+  if (!evs) return 'agenda FIK injoignable';
+  const { isSportSkipped } = await import('./sport-coach.js');
+  const done = new Set<string>(); let series = 0, single = 0, removed = 0;
+  for (const e of evs) {
+    const k = kind(e); if (!k || !e.id || !e.recurringEventId || done.has(e.recurringEventId)) continue;
+    done.add(e.recurringEventId);
+    if (await shiftAgendaSeries(e.id, k === 'retour' ? -15 : 0, -15, ['MO', 'TU', 'WE', 'TH', 'FR', 'SU']) === 'ok') series++;
+  }
+  // occurrences modifiées à part (nom de la séance…) : elles gardent leurs anciennes heures ; un retour ne revient pas un jour sans séance
+  for (const e of await read() ?? []) {
+    if (!e.id || !e.start.dateTime) continue;
+    const k = kind(e), day = localNow(Date.parse(e.start.dateTime)).date;
+    if (/^🚗 Retour maison/u.test(e.summary ?? '') && await isSportSkipped(day).catch(() => false)) { if (await deleteAgendaEvent(e.id).catch(() => false)) removed++; continue; }
+    if (!k) continue;
+    const iso = (t: string) => new Date(localTs(day, t)).toISOString();
+    if (await updateAgendaEvent(e.id, k === 'sport' ? { end: iso('06:50') } : { start: iso('06:50'), end: iso('07:15') })) single++;
+  }
+  return `${series} série(s), ${single} jour(s) à part, ${removed} retour(s) retiré(s)`;
 }
 
 const MEAL_FLAG = 'routine:resync:2026-12-01-repas';
@@ -526,11 +565,11 @@ export async function syncRoutineCalendar(cfg?: RoutineConfig): Promise<string> 
   };
   const after = (hhmm: string, min: number) => { const t = toMin(hhmm) + min; return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; };
   // 05/11 Kouider : « je veux être à la maison à 07:30 » → l'agenda disait séance 06:00-07:30 puis retour jusqu'à 09:15.
-  // Fin de séance = 07:30 − route (20 min) − 5 min de marge ; le coach en direct (gym-live) recalcule avec le vrai trafic.
+  // Fin de séance = heure de retour − route (20 min) − 5 min de marge ; le coach en direct (gym-live) recalcule avec le vrai trafic.
   // Samedi : à la maison à 08:30 → la séance la plus longue (sport-coach y met la séance prioritaire).
   const ROAD_BACK = 20;
   c.days.forEach((p0, d) => {
-    const HOME_BY = d === 6 ? '08:30' : '07:30';
+    const HOME_BY = d === 6 ? '08:30' : '07:15';   // 16/12 : 07:15 en semaine (avant 07:30)
     const p = p0.kind === 'sport' && p0.sport
       ? { ...p0, sport: [p0.sport[0], after(HOME_BY, -(ROAD_BACK + 5))] as [string, string], homeAt: HOME_BY } : { ...p0, homeAt: undefined as string | undefined };
     if (p.kind === 'sport' && p.sport) {
@@ -590,7 +629,7 @@ export async function setOneDay(date: string, plan: DayPlan, noWork: boolean): P
     if (await createAgendaEvent(title, `${date}T${a}:00`, `${date}T${b}:00`, desc, false, loc, { timeZone: TZ }).catch(() => null)) created.push(`${title} ${a}`);
   };
   if (plan.kind === 'sport' && plan.sport) {
-    const homeBy = localNow(localTs(date, '12:00')).weekday === 6 ? '08:30' : '07:30';
+    const homeBy = localNow(localTs(date, '12:00')).weekday === 6 ? '08:30' : '07:15';
     const end = after(homeBy, -25);
     const sEnd = toMin(end) > toMin(plan.sport[0]) ? end : plan.sport[1];
     if (plan.leave) await mk('🚗 Trajet → salle de Wemmel', plan.leave, plan.sport[0], 'Temps de trajet maison → salle (Dzaryx te prévient si le trafic l\'allonge).');

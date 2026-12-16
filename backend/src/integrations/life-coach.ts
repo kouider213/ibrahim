@@ -69,14 +69,14 @@ const PLAN_SYSTEM = `Tu es le coach de vie et coach sportif personnel de Kouider
 Réponds UNIQUEMENT avec un objet JSON valide (pas de texte autour, pas de \`\`\`), de cette forme :
 {"mental":{"time":"HH:MM","goal":"objectif du jour (≤ 70 caractères)","action":"petit geste concret pour le moral (≤ 160 caractères)"},
  "sleep":{"time":"HH:MM","why":"pourquoi cette heure (≤ 100 caractères)"}}
-Règles : AUCUN repas ni conseil nutrition (il n'en veut pas). Heures de Bruxelles, jamais pendant le sport ni pendant un RDV. Mental : objectif + geste (famille, gratitude, respiration, prière si c'est dans ses habitudes), placé le matin. Coucher selon le réveil du lendemain : d'habitude il dort vers 23:00 (Kouider 05/11) → 23:00 par défaut, plus tôt seulement après une nuit courte.
+Règles : AUCUN repas ni conseil nutrition (il n'en veut pas). Heures de Bruxelles, jamais pendant le sport ni pendant un RDV. Mental : objectif + geste (famille, gratitude, respiration, prière si c'est dans ses habitudes), placé le matin. Coucher selon le réveil du lendemain : d'habitude il dort vers 23:00 (Kouider 05/11) → 23:00, JAMAIS plus tôt, même après une nuit courte (16/12 : il n'a pas le choix).
 CONFIDENTIALITÉ : ces textes vont dans son agenda — n'y écris JAMAIS rien sur sa santé, ses traitements, son poids ou son moral (pas de « traitement », « appétit », « médicament », « moral bas »). Respecte TOUTES les règles de sécurité fournies. N'invente aucun rendez-vous.`;
 
 export interface CoachDay {
   date: string; mental: { time: string; goal: string; action: string }; sleep: { time: string; why: string };
   sport: string | null; eventIds: string[]; at: number;
 }
-const SHORT_NIGHT_H = 6;
+const SHORT_NIGHT_H = 5.75;
 
 /** Dernière nuit notée dans les 20 dernières heures (« j'ai dormi 4 h »), sinon null. */
 async function lastNightSleep(): Promise<number | null> {
@@ -99,7 +99,7 @@ export async function buildCoachDay(date: string, writeAgenda = true): Promise<C
     import('./sport-coach.js').then(m => m.sportSessionFor(date)).catch(() => null), getCoachDay(date), lastNightSleep()]);
   const physique = await import('./forme-cut.js').then(m => m.formeSnapshot()).catch(() => '');
   const tired = slept != null && slept < SHORT_NIGHT_H && date === localNow().date
-    ? `\n\nNUIT DERNIÈRE : seulement ${slept} h de sommeil → coucher ce soir 1 h à 1 h 30 plus tôt que d'habitude (jamais avant 20:30), raison douce dans « why ».` : '';
+    ? `\n\nNUIT DERNIÈRE : seulement ${slept} h de sommeil → coucher ce soir à 23:00 pile ; dans « why », propose une sieste de 20 min à la maison avant 16 h.` : '';
   const day = new Date(localTs(date, '12:00')).toLocaleDateString('fr-FR', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long' });
   const res = await createAnthropic().messages.create({
     model: 'claude-sonnet-5-5', max_tokens: 600, system: PLAN_SYSTEM,
@@ -110,7 +110,7 @@ export async function buildCoachDay(date: string, writeAgenda = true): Promise<C
   const out: CoachDay = {
     date,
     mental: { time: isHHMM(j.mental?.time) ? j.mental!.time : '09:30', goal: String(j.mental?.goal ?? '').slice(0, 90), action: String(j.mental?.action ?? '').slice(0, 200) },
-    sleep: { time: isHHMM(j.sleep?.time) ? j.sleep!.time : '23:00', why: String(j.sleep?.why ?? '').slice(0, 120) },
+    sleep: { time: isHHMM(j.sleep?.time) && j.sleep!.time >= '23:00' ? j.sleep!.time : '23:00', why: String(j.sleep?.why ?? '').slice(0, 120) },
     sport, eventIds: [], at: Date.now(),
   };
   if (writeAgenda) {
@@ -188,7 +188,7 @@ export async function lifeCoachTool(input: Record<string, unknown>, sessionId?: 
     let short = '';
     if (entry.sleep != null && entry.sleep < SHORT_NIGHT_H) {
       const day = await buildCoachDay(localNow().date).catch(() => null);
-      short = ` Courte nuit : coucher de ce soir ${day ? `avancé à ${day.sleep.time.replace(':', 'h')}${day.eventIds.length ? ' dans son agenda' : ' (agenda injoignable : pas écrit dedans)'} — dis-le-lui` : 'à avancer (plan indisponible)'}. Propose-lui ensuite, sans rien changer sans son oui : une séance plus légère demain (sport_coach) ou un réveil un peu plus tard (morning_routine).`;
+      short = ` Courte nuit : ce soir au lit ${day ? `à ${day.sleep.time.replace(':', 'h')}${day.eventIds.length ? ' dans son agenda' : ' (agenda injoignable : pas écrit dedans)'} — dis-le-lui` : 'à 23 h (plan indisponible)'}. Propose-lui : une sieste de 20 min à la maison avant 16 h, ou, avec son oui, une séance plus légère demain (sport_coach). Jamais un réveil plus tard ni un coucher avant 23 h.`;
     }
     return `✅ Noté${entry.mood != null ? ` — moral ${entry.mood}/10` : ''}${entry.weight != null ? ` — ${entry.weight} kg${trend}` : ''}${entry.sleep != null ? ` — ${entry.sleep} h de sommeil` : ''}.${entry.mood != null && entry.mood <= 3 ? ' Moral très bas : écoute-le vraiment, applique les règles de sécurité.' : ''}${short}`;
   }

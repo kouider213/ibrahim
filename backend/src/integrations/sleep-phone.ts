@@ -209,7 +209,7 @@ export async function sleepFromMessage(text: string): Promise<string | null> {
     await kvPut(BED_K, null, 1).catch(() => {});
     await import('./jarvis-hub.js').then(m => m.receiveHealth({ date, sleep_h, sleep_src: 'telephone' }));
     const bedTxt = `${String(H).padStart(2, '0')}:${String(M).padStart(2, '0')}`;
-    const tip = sleep_h < 6.5 ? ' Nuit courte : vas-y doucement aujourd\'hui et couche-toi plus tôt ce soir.' : sleep_h >= 7 ? ' Belle nuit 💪' : '';
+    const tip = sleep_h < 5.75 ? ' Nuit courte : sieste de 20 min à la maison avant 16 h si tu peux, et au lit dès 23 h ce soir.' : sleep_h >= 7 ? ' Belle nuit 💪' : '';
     return `✅ Noté : ${fmtH(mins / 60)} de sommeil (couché ${bedTxt} → réveil ${hm(wakeIso)}).${tip}`;
   }
   if (hhmm >= '04:30' && hhmm < '13:00') {

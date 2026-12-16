@@ -206,7 +206,7 @@ async function tomorrow(): Promise<string> {
   return [`🔮 Demain (${dayName(d)}) :`,
     same != null ? `• Tes ${WD[wdOf(d)]}s sont en moyenne à ${same}/10.` : '',
     `• ${off ? 'Jour de congé.' : 'Jour de travail.'}${sport ? ` Sport prévu : ${sport}.` : ' Pas de sport prévu.'}`,
-    lastSleep != null && lastSleep < 6.5 ? `• Dernière nuit courte (${lastSleep} h) : couche-toi tôt ce soir, c'est ce qui pèse le plus sur ton moral.` : '',
+    lastSleep != null && lastSleep < 5.75 ? `• Dernière nuit courte (${lastSleep} h) : sieste de 20 min à la maison et au lit dès 23 h, c'est ce qui pèse le plus sur ton moral.` : '',
     rec[0] ? `• Ce qui marche pour toi : ${rec[0]}.` : '',
     '• Garde un vrai moment avec ta femme ou Ibrahim : ce sont tes meilleurs jours.',
   ].filter(Boolean).join('\n');
