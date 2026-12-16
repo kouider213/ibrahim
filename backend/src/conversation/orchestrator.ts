@@ -582,7 +582,7 @@ INTERDIT : lui dire de rentrer chez lui ou de quitter le travail, proposer d'app
       import('../integrations/algerie-plan.js').then(m => m.algerieAdviceHint(userMessage)).catch(() => ''),
       // 15/11 « je n'arrive plus à baisser mes médicaments » → statut Liberté réel + prochaine baisse, à côté de sa phrase
       import('../integrations/liberte.js').then(m => m.liberteStruggleHint(userMessage)).catch(() => ''),
-      openQ ? import('../integrations/open-question.js').then(m => m.openQuestionHint(userMessage)).catch(() => '') : Promise.resolve(''),
+      import('../integrations/open-question.js').then(async m => m.clientPointHint(userMessage) || (openQ ? await m.openQuestionHint(userMessage) : '')).catch(() => ''),
     ]);
     if (week.acted) codeActions.push({ name: 'sport_coach', success: true, result: '✅ semaine prochaine replanifiée par le code' });
     // 15/11 : chiffres fournis par le code (statut Liberté, plan Algérie, dossier santé) = vérifiés → pas remplacés par « pas accès aux données »
@@ -707,7 +707,7 @@ INTERDIT : lui dire de rentrer chez lui ou de quitter le travail, proposer d'app
   // ── Raccourci ALARME iPhone (18/11) : « mets une alarme à 23h59 » ─────────────
   // Le cerveau de secours (Claude sans crédit, Gemini 503) avait créé un RAPPEL au lieu de l'alarme.
   // Ici le code met l'alarme dans la file du raccourci « Dzaryx Faire », quel que soit le modèle.
-  const ALARM_RE = /^\s*(?:(?:mets?|mettre|r[èe]gle|programme|cr[ée]e|ajoute|fais)(?:[- ]moi)?\s+(?:une\s+|l'|un\s+)?(?:alarme|r[ée]veil)|r[ée]veille[- ]moi)\s+(?:demain\s+)?(?:à|a|pour)\s+(\d{1,2})\s*(?:h|:)\s*(\d{2})?\s*(?:demain)?\s*[.!]?\s*$/i;
+  const ALARM_RE = /^\s*(?:(?:mets?|mettre|r[èe]gle|programme|cr[ée]e|ajoute|fais)(?:[- ]moi)?\s+(?:une\s+|l'|un\s+|mon\s+|mes\s+|des\s+|les\s+)?(?:alarme|r[ée]veil)s?|r[ée]veille[- ]moi)\s+(?:demain\s+(?:matin\s+)?)?(?:à|a|pour)\s+(\d{1,2})\s*(?:h|:)\s*(\d{2})?\s*(?:demain(?:\s+matin)?)?\s*[.!]?\s*$/i;
   const alarmM = !imageBase64 ? ALARM_RE.exec(ownWords) : null;
   if (alarmM) {
     try {
@@ -715,7 +715,7 @@ INTERDIT : lui dire de rentrer chez lui ou de quitter le travail, proposer d'app
       if (ia.phoneAllowed(sessionId)) {
         const r = await ia.queuePhoneAction({ action: 'alarm', time: `${alarmM[1]}:${alarmM[2] ?? '00'}` });
         if (typeof r !== 'string') {
-          const msg = `C'est fait ⏰ alarme à ${(r.time ?? '').replace(':', 'h')} sur ton iPhone — elle se crée dès que « Dzaryx faire » tourne.`;
+          const msg = `C'est fait ⏰ ${r.series ? `${r.series.split(', ').length} alarmes sur ton iPhone : ${r.series.replace(/:/g, 'h')}` : `alarme à ${(r.time ?? '').replace(':', 'h')} sur ton iPhone`}. ${r.series ? "Elles se créent" : "Elle se crée"} dès que tu fermes Telegram.`;
           console.log(`[orch:${requestId}] ALARM pre-route time=${r.time}`);
           _io?.emit(SOCKET_EVENTS.TEXT_COMPLETE, { sessionId, text: msg });
           saveConversationTurn(sessionId, 'assistant', msg).catch(() => {});

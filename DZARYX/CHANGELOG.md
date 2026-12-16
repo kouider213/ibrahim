@@ -1,3 +1,11 @@
+## 2026-12-16 (4) — réveil : 3 alarmes, et corrections après relecture de ses conversations (v396)
+- Alarme automatique chaque soir d'après l'agenda (auto-alarm.ts). Toute alarme part par 3, 5 min entre chaque (`alarmSeries`) : salle, travail, RDV, vol, et celles qu'il demande. `count=1` s'il en veut une seule. Une série incomplète est complétée au passage suivant du raccourci. Les coupures passent avant les créations.
+- Séance prévue ≠ séance faite : `sportStatusLine()` est la seule vérité pour les messages automatiques.
+- « Devenir riche vite » n'est plus lu comme « vitamine E » ; réponse argent avec la vraie marge FIK (`marginFact`).
+- WhatsApp : « que pour les plus de 35 ans ? » n'est plus pris pour son âge, la question reçoit une réponse ; discussions Meta AI ignorées.
+- Idées business : contact introuvable sur internet = retiré ; les voitures sont celles des propriétaires.
+- Entreprise nommée ou lien Google : recherche faite par le code avant de répondre. Rangement de mémoire : deux règles de sujets différents ne sont plus fusionnées. Message « trop peu mangé » : plus envoyé en double avec celui du coucher.
+
 ## 2026-12-16 (3) — sommeil et matin calés sur ses vraies contraintes (v394)
 - Coucher conseillé jamais avant 23 h (`minBed`), partout : message du soir, onglet Santé, agenda du coach, bilans. La durée de sommeil réelle est affichée. `SLEEP_LIMITS` est lu par tous les cerveaux.
 - Nuit courte : sieste de 20 min à la maison avant 16 h au lieu de « couche-toi plus tôt ». « Fatigué » et séance allégée : sous 5 h 30 (avant 6 h, soit presque toutes ses nuits).

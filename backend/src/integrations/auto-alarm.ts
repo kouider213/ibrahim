@@ -11,7 +11,10 @@ import { localNow, localTs } from './morning-routine.js';
 
 const STATE = 'iphone:auto-alarm', CFG = 'iphone:auto-alarm:cfg', MANUAL = 'iphone:manual-alarm';
 export interface AlarmPlan { time: string; why: string }
-export interface AlarmState { date: string; time: string; why: string; sentAt: number; offAt?: number }
+export interface AlarmState { date: string; time: string; why: string; sentAt: number; offAt?: number; n?: number }
+/** 16/12 (Kouider : « au moins 3, avec 5 min de décalage, pour être sûr que je suis réveillé ») : toute alarme part par 3. */
+export const SERIES = 3, STEP_MIN = 5;
+export const alarmSeries = (time: string, n = SERIES): string[] => Array.from({ length: n }, (_, i) => fromMin((toMin(time) + i * STEP_MIN) % 1440));
 interface Ev { summary?: string; start: { dateTime?: string }; transparency?: string }
 const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
@@ -89,9 +92,11 @@ export async function alarmsForPull(pending: string[]): Promise<{ items: AlarmIt
   const manual = await manualTonight();
   const want = manual ? null : await alarmFor(target);
   if (cur && cur.time !== want?.time) { off(cur); next = { ...cur, offAt: Date.now() }; }
-  if (want && cur?.time !== want.time && !(target === date && want.time <= hhmm)) {
-    if (!pending.includes(want.time)) out.push({ do: 'alarm', time: want.time, label: 'Dzaryx' });
-    next = { date: target, time: want.time, why: want.why, sentAt: Date.now() };
+  // même heure mais série incomplète (alarme seule envoyée avant les séries de 3) → seulement celles qui manquent
+  const have = want && cur?.time === want.time ? cur.n ?? 1 : 0;
+  if (want && have < SERIES && !(target === date && want.time <= hhmm)) {
+    for (const t of alarmSeries(want.time).slice(have)) if (!pending.includes(t)) out.push({ do: 'alarm', time: t, label: 'Dzaryx' });
+    next = { date: target, time: want.time, why: want.why, sentAt: Date.now(), n: SERIES };
   }
   return done();
 }
@@ -106,7 +111,7 @@ export async function jobAlarmReminder(): Promise<void> {
   const K = 'iphone:auto-alarm:told';
   if (await kvJson<string>(K, '') === target) return;
   await kvPut(K, target);
-  await tg(`⏰ Ton alarme de ${say(want.time)} (${want.why}) est prête. Ferme Telegram et elle se met toute seule.`);
+  await tg(`⏰ Tes ${SERIES} alarmes de demain (${alarmSeries(want.time).map(say).join(', ')} — ${want.why}) sont prêtes. Ferme Telegram et elles se mettent toutes seules.`);
 }
 
 /** « mes alarmes automatiques », « arrête les alarmes automatiques ». */
@@ -114,6 +119,6 @@ export async function autoAlarmTool(on: unknown): Promise<string> {
   if (on !== undefined) await kvPut(CFG, { on: !(on === false || /^(0|false|off|non)$/i.test(String(on))) });
   if (!await enabled()) return '⏰ Alarmes automatiques COUPÉES. Il peut les remettre quand il veut (« remets les alarmes automatiques »).';
   const target = nextNight(), st = await kvJson<AlarmState | null>(STATE, null), manual = await manualTonight(), want = manual ? null : await alarmFor(target);
-  return `⏰ Alarmes automatiques ACTIVES. Prochain réveil (${target}) : ${manual ? `celui qu'il a demandé, ${say(manual)}` : want ? `${say(want.time)} (${want.why})` : 'aucun, rien ne l\'oblige à se lever tôt'}. `
+  return `⏰ Alarmes automatiques ACTIVES. Prochain réveil (${target}) : ${manual ? `celui qu'il a demandé, ${say(manual)}` : want ? `${alarmSeries(want.time).map(say).join(', ')} (${want.why} — ${SERIES} alarmes, ${STEP_MIN} min entre chaque)` : 'aucun, rien ne l\'oblige à se lever tôt'}. `
     + (st?.date === target && !st.offAt ? 'Déjà envoyé à son iPhone.' : 'Pas encore sur son iPhone : il part à partir de 20 h, dès qu\'il ferme Telegram.');
 }

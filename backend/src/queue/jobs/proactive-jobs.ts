@@ -1506,6 +1506,8 @@ export async function jobLongIdleAlert(_job: Job): Promise<void> {
       `\n💡 _Vérifie l'état mécanique et envisage une promo ou une révision._`,
     ];
 
+    // 16/12 : presque toute la flotte « immobilisée » = locations pas saisies dans FIK (le propriétaire loue aussi de son côté), pas 16 pannes
+    if (idle.length >= cars.length * 0.7) { console.log(`[job:long-idle] ${idle.length}/${cars.length} sans location FIK → pas d'alerte`); return; }
     const idleMsg = stripTgMd(lines.join('\n'));
     emitProactive(`${idle.length} véhicule(s) immobilisé(s) 14+ jours : ${idle.map(c => c.name).join(', ')}`, 'alert', idleMsg);
     emitProactive(
@@ -1854,7 +1856,7 @@ export async function jobMaintenanceAlert(_job: Job): Promise<void> {
       }
     }
 
-    if (overdue.length === 0 && upcoming.length === 0 && unknown.length === 0) {
+    if (overdue.length === 0 && upcoming.length === 0) {   // 16/12 : « 16 voitures : aucune donnée » chaque lundi n'apprend rien (voitures des propriétaires)
       console.log('[job:maintenance] All vehicles up to date');
       return;
     }

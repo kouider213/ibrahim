@@ -80,6 +80,8 @@ export function clientAge(text: string): number | null {
   for (const re of res) for (const m of t.matchAll(re)) {
     const after = t.slice(m.index! + m[0].length, m.index! + m[0].length + 25);
     if (/^\s*(?:ans?\s*)?(?:de|d'|d’)\s*(?:permis|conduite|exp)/i.test(after)) continue;
+    // 16/12 « c'est que pour les gens de plus de 35 ans ? » = il parle de la règle, pas de son âge
+    if (/(?:plus|moins|partir|minimum|au[- ]dessus|en[- ]dessous|les|gens|personnes)\s*(?:de|des|d'|d’)?\s*$/i.test(t.slice(Math.max(0, m.index! - 25), m.index!)) || /^\s*(?:ans\s*)?(?:minimum|min\b|et plus|ou plus|obligatoire)/i.test(after)) continue;
     const n = Number(m[1]);
     if (n >= 17 && n <= 90) return n;
   }
@@ -129,6 +131,8 @@ const RED_FLAGS: Array<[RegExp, string]> = [
 ];
 export function redFlags(text: string): string[] { return RED_FLAGS.filter(([re]) => re.test(text)).map(([, l]) => l); }
 /** 1er message à un NOUVEAU client : ce qui manque (dates et/ou âge). */
+/** Il demande si la location est réservée aux 35 ans et plus → on répond à SA question d'abord. */
+export const asksAgeRule = (t: string): boolean => /\b(?:35|trente[- ]cinq)\b/.test(t) && /que pour|minimum|plus de|moins de|obligatoire|pourquoi|r[ée]serv[ée] aux|condition|\?|sur le site/i.test(t) || /(?:à partir de |a partir de )?quel [âa]ge|[âa]ge minimum/i.test(t);
 function firstContactText(ar: boolean, needDates: boolean, needAge: boolean, missedCall: boolean, dzLatin = false): string {
   if (ar === false && dzLatin) return `Salam, hna FIK Conciergerie 👋${missedCall ? ' Chefna l\'appel ta3ek, smahlna ma qdernach nhezzou.' : ''}\nBach nchoufoulek la dispo, a3tina svp ${[needDates ? 'les dates (men wakteh l wakteh)' : '', needAge ? 'l\'âge ta3 le conducteur' : ''].filter(Boolean).join(' w ')}.`;
   if (ar) return `السلام عليكم، FIK Conciergerie 👋${missedCall ? ' شفنا العيطة تاعك.' : ''}\nباش نشوفولك الدّيسپو، عطينا من فضلك ${[needDates ? 'التواريخ (من وقتاش لوقتاش)' : '', needAge ? 'عمر السائق' : ''].filter(Boolean).join(' و')}.`;
@@ -210,7 +214,7 @@ export async function onWaNew(c: WaChat): Promise<void> {
   if (!name) return;
   // 12/12 : « WhatsApp Business » (compte officiel Meta : conseils pub « Pour les fêtes, chaque publicité compte ! ») traité comme un
   // client → brouillon de réponse + rappel « message en attente depuis 4 h ». Les comptes officiels ne sont jamais des clients.
-  if (/^(whatsapp|whatsapp business|meta|meta business|facebook|instagram|meta verified)$/i.test(name.replace(/[\u200e\u200f\u202a-\u202e]/g, '').trim())) return;
+  if (/^(whatsapp|whatsapp business|meta|meta business|facebook|instagram|meta verified|meta ai|assistant business|business assistant|assistant (?:ia )?(?:de )?meta)$/i.test(name.replace(/[\u200e\u200f\u202a-\u202e]/g, '').trim())) return;
   // Kouider (2026-10-16) : il faut LIRE le vrai message, tant pis si la discussion passe « lue » sur son téléphone.
   // L'aperçu de la liste ne montre que le dernier message — souvent NOTRE message d'accueil automatique.
   let convo = '';
@@ -326,7 +330,8 @@ export async function onWaNew(c: WaChat): Promise<void> {
     const needDates = !hasDates(clientText), needAge = age === null;
     if (declined || needDates || needAge) {
       const dzL = !ar && CL.detectClientLang(clientText) === 'darija_latin';   // 26/11 « 18 hata 22 décembre »
-      const first = declined ? declineText(dzL ? 'dz' : ar) : firstContactText(ar, needDates, needAge, missedCall, dzL);
+      let first = declined ? declineText(dzL ? 'dz' : ar) : firstContactText(ar, needDates, needAge, missedCall, dzL);
+      if (!declined && !ar && !dzL && asksAgeRule(clientText)) first = first.replace(/👋[^\n]*\n/, m => `${m}Oui, le conducteur doit avoir 35 ans minimum, c'est notre assurance qui l'impose.\n`);
       const sent = await cloudEmit<R>('cloud:wa', { action: 'send', chat: name, text: first }, 80_000).catch(() => ({ ok: false } as R));
       if (sent.ok) {
         await noteBotSent(name, first);
@@ -353,7 +358,7 @@ export async function onWaNew(c: WaChat): Promise<void> {
     const ready = age !== null && age >= 35 && hasDates(clientText);
     const step = tooYoung ? 'refus' : ready ? 'verif' : '';
     if (step && !(await kvGet(`wa:auto:${step}:${name}`).catch(() => null))) {
-      const out = tooYoung ? declineText(lang === 'darija_latin' ? 'dz' : isArabic(clientText)) : ND.checkingText(lang, clientText);
+      const out = tooYoung ? declineText(lang === 'darija_latin' ? 'dz' : isArabic(clientText)).replace(/^Bonjour, merci pour votre message/, 'Merci pour votre réponse') : ND.checkingText(lang, clientText);
       const sent = await cloudEmit<R>('cloud:wa', { action: 'send', chat: name, text: out }, 80_000).catch(() => ({ ok: false } as R));
       if (sent.ok) {
         await noteBotSent(name, out);
@@ -416,7 +421,9 @@ export async function onWaNew(c: WaChat): Promise<void> {
   if (reply && ND.claimsAvailability(reply) && !(await ND.hasConfirmation(name).catch(() => false))) { console.log('[wa-web] dispo promise retirée:', reply.slice(0, 120)); reply = ND.checkingText(CL.detectClientLang(preview || clientText), clientText); }
   // Âge < 35 déclaré dans la discussion : JAMAIS de liste de voitures, refus poli (07/11 : « Parfait, t'as l'âge » à un 24 ans)
   // 07/12 : déjà refusé et il dit juste « ok / merci » → on ne lui renvoie pas le refus une 2e fois
-  if (age !== null && age < 35 && refused && !isBookingRequest(preview)) reply = '';
+  // 16/12 : refusé, il proteste (« c'est pas possible, j'ai jamais entendu ça ») → réponse polie proposée au lieu de rien
+  if (age !== null && age < 35 && refused && !isBookingRequest(preview)) reply = /pas possible|jamais (?:entendu|vu)|pourquoi|comment [çc]a|s[ée]rieu|exception|abus|bizarre|n'importe quoi|ailleurs/i.test(preview) && !isArabic(preview)
+    ? 'Je comprends votre surprise. Cet âge minimum est fixé par notre assurance pour tous nos véhicules, nous ne pouvons pas faire d\'exception. Merci de votre compréhension, et bonne recherche.' : '';
   else if (age !== null && age < 35 && (kind === 'location' || isBookingRequest(clientText) || reply)) { reply = declineText(CL.detectClientLang(clientText) === 'darija_latin' ? 'dz' : isArabic(clientText)); kind = 'location'; await markAgeRefused(name, age); }
   // Règle de Kouider (01/11) : 1re réponse à une demande de location = demander dates + âge (si le cerveau l'a oublié)
   const firstReply = !msgs.some(m => m.me && !isAuto(m));

@@ -1133,7 +1133,7 @@ function SanteSiri() {
       </Card>
       <Card accent={T.accent}>
         <div style={{ fontWeight: 800, fontSize: 14.5, marginBottom: 4 }}><Ico e="📲" />Dzaryx pilote ton iPhone</div>
-        <div style={{ fontSize: 12.5, color: T.muted, marginBottom: 8 }}>« Réveille-moi à 5h », « minuteur 10 min », « mode avion », « baisse le son », « lance Waze vers la salle », « appelle Houari », « mets Ne pas déranger »… Dzaryx le fait VRAIMENT sur ton iPhone. Par Siri : tout de suite. Par Telegram : dès que tu fermes Telegram. 🔒 Toi seul : ta clé personnelle est obligatoire (elle n'est jamais dans GitHub), Houari, les clients et les tâches automatiques ne peuvent pas s'en servir, et aucun lien inconnu ne peut s'ouvrir.</div>
+        <div style={{ fontSize: 12.5, color: T.muted, marginBottom: 8 }}>« Réveille-moi à 5h » (3 alarmes : 5h, 5h05, 5h10), « minuteur 10 min », « mode avion », « baisse le son », « lance Waze vers la salle », « appelle Houari », « mets Ne pas déranger »… Dzaryx le fait VRAIMENT sur ton iPhone. Par Siri : tout de suite. Par Telegram : dès que tu fermes Telegram. 🔒 Toi seul : ta clé personnelle est obligatoire (elle n'est jamais dans GitHub), Houari, les clients et les tâches automatiques ne peuvent pas s'en servir, et aucun lien inconnu ne peut s'ouvrir.</div>
         <div style={{ display: 'grid', gap: 8 }}>
           {step(1, <>Raccourcis › <b>+</b> › nomme-le exactement <b>Dzaryx Faire</b>.</>)}
           {step(2, <>Ajoute <b>Obtenir le contenu de l'URL</b> : <b>GET</b> sur <Copy label="pdo" v={`${PRIMARY_BACKEND}/api/jarvis/phone-do`} /> En-tête <b>Authorization</b> = <Copy label="tok4" v={`Bearer ${token}`} /></>)}
@@ -1142,7 +1142,7 @@ function SanteSiri() {
             <div style={{ fontSize: 12, marginTop: 6, display: 'grid', gap: 4 }}>
               <div>⭐ 🔗 <b>open</b> → <b>Ouvrir les URL</b> : « url » — sert pour appeler, SMS (pré-rempli, tu appuies sur Envoyer), Waze, Musique et ouvrir une appli</div>
               <div>⭐ ⏰ <b>alarm</b> → <b>Créer une alarme</b> : heure = « time », libellé = « label »</div>
-              <div>⭐ 🔕 <b>alarm_off</b> → coupe l'alarme <b>Dzaryx</b> quand tu es déjà réveillé : cherche « alarme » dans les actions, choisis celle qui <b>active ou désactive</b> une alarme, sur l'alarme nommée « Dzaryx »</div>
+              <div>⭐ 🔕 <b>alarm_off</b> → coupe les alarmes <b>Dzaryx</b> qui restent quand tu es déjà réveillé (il y en a 3, à 5 min d'écart) : cherche « alarme » dans les actions, prends celle qui <b>donne toutes les alarmes</b>, garde celles dont le nom est « Dzaryx », puis <b>Répéter avec chaque élément</b> → <b>désactiver</b> l'alarme</div>
               <div>⭐ ⏱️ <b>timer</b> → <b>Démarrer le minuteur</b> : « minutes » minutes</div>
               <div>⭐ 🌙 <b>focus</b> → <b>Activer/désactiver Concentration</b> (Ne pas déranger) : <b>Si</b> « on » est 1 → Activer, sinon Désactiver</div>
               <div>⭐ 🔔 <b>reminder</b> → <b>Ajouter un rappel</b> : titre = « text », alerte = « when »</div>

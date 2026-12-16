@@ -394,7 +394,9 @@ export async function flightSearchDone(task: string, full: string): Promise<{ no
     w.called = price!;
     if (!head) head = `🔥 BON PRIX : ${euro(price!)} — ${good}.\n`;
     const flights = text.split('\n').filter(l => /^\s*(🛫|🛬)/u.test(l)).map(l => l.replace(/^\s*\S+\s*/u, '').replace(/,? vol AH\S*/i, '').trim()).join('. ');
-    void callOwner(`Bonne nouvelle pour le billet Air Algérie : ${Math.round(price!)} euros au total avec les bagages, ${good}. ` +
+    // 16/12 : appel à 20 h 39 en plein temps famille → le message suffit, l'appel seulement hors bouclier
+    const family = await import('./conscience.js').then(m => m.shieldActive()).catch(() => false);
+    if (!family) void callOwner(`Bonne nouvelle pour le billet Air Algérie : ${Math.round(price!)} euros au total avec les bagages, ${good}. ` +
       `${flights ? flights + '. ' : ''}Je t'ai envoyé la fiche et le lien pour réserver sur Telegram. Tu veux que je continue à surveiller ?`)
       .catch(e => console.error('[flight-watch] appel:', e));
   }
