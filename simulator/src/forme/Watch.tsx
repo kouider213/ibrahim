@@ -10,8 +10,8 @@ import { Ico } from '../components/ui/Icon.tsx';
 interface HDay { date: string; sleep_h?: number; steps?: number; rhr?: number; hrv?: number; active_kcal?: number }
 interface WatchData { ok: boolean; last: HDay | null; days: HDay[]; usual: { rhr: number | null; hrv: number | null; steps: number | null; sleep_h: number | null }; readiness: { score: number; line: string; energy?: number; energyLine?: string; from?: string | null } | null; lastSync?: string | null; series: Array<{ date: string; score: number }> }
 
-const col = (s: number) => s >= 67 ? F.green : s >= 34 ? F.gold : F.red;
-const word = (s: number) => s >= 67 ? 'Feu vert' : s >= 34 ? 'Modéré' : 'Récupère';
+const col = (s: number) => s >= 67 ? F.green : s >= 45 ? F.gold : F.red;
+const word = (s: number) => s >= 67 ? 'Feu vert' : s >= 45 ? 'Modéré' : 'Récupère';
 
 function Spark({ pts }: { pts: number[] }) {
   if (pts.length < 2) return null;

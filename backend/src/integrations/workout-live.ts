@@ -65,21 +65,55 @@ export async function loadLine(): Promise<string> {
   return `📈 Charge 7 jours : ${Math.round(week)} — ${ratio.toFixed(2).replace('.', ',')} × ta moyenne ${ratio > 1.5 ? '⚠️ trop d\'un coup : risque de blessure, allège 2-3 jours' : ratio > 1.3 ? '🟠 grosse semaine, dors bien' : ratio < 0.8 ? '🔵 semaine légère : tu peux pousser' : '✅ zone idéale'}.`;
 }
 
-type HDay = { date: string; sleep_h?: number; rhr?: number; hrv?: number };
-/** Score de récupération 0-100 d'un jour (index i de health:daily) : VFC et cœur au repos vs les 14 jours d'avant, + sommeil s'il est connu. */
-export function scoreDay(all: HDay[], i: number): { score: number; hAvg: number; rAvg: number } | null {
+export type HDay = { date: string; sleep_h?: number; rhr?: number; hrv?: number; steps?: number; active_kcal?: number };
+export interface ScorePart { id: 'hrv' | 'rhr' | 'sleep' | 'load'; label: string; pts: number; max: number; value: string; usual: string }
+/** Score de récupération 0-100 d'un jour (index i de health:daily). Refait le 16/12 : l'ancien prenait UNE mesure de VFC brute
+ *  (±30 pts) → il pouvait sauter de 60 points d'un jour à l'autre, sans même connaître la nuit.
+ *  Maintenant, comme les applis sérieuses : VFC en logarithme et lissée sur 3 jours, comparée à SES 28 derniers jours et à
+ *  leur variation normale ; cœur au repos pareil ; sommeil (cette nuit surtout + les 2 d'avant) ; grosse journée de la veille.
+ *  Nuit inconnue = score partiel, jamais au-dessus de 75 (on ne dit pas « pousse » sans savoir s'il a dormi). */
+export function scoreDay(all: HDay[], i: number): { score: number; hAvg: number; rAvg: number; parts: ScorePart[]; partial: boolean } | null {
   const d = all[i];
   if (!d || (!d.hrv && !d.rhr && !d.sleep_h)) return null;
-  const prev = all.slice(Math.max(0, i - 14), i);
-  const avg = (k: 'rhr' | 'hrv') => { const v = prev.map(x => Number(x[k] ?? 0)).filter(x => x > 0); return v.length >= 3 ? v.reduce((a, b) => a + b, 0) / v.length : 0; };
-  const clamp = (x: number) => Math.max(-1, Math.min(1, x));
-  let s = 60;
-  const h = avg('hrv'), r = avg('rhr');
-  if (d.hrv && h) s += 30 * clamp((d.hrv / h - 1) / 0.25);
-  if (d.rhr && r) s -= 20 * clamp((d.rhr - r) / 6);
-  if (d.sleep_h) s += 8 * clamp((d.sleep_h - 7) / 1.5);
-  return { score: Math.max(0, Math.min(100, Math.round(s))), hAvg: h, rAvg: r };
+  const t0 = Date.parse(d.date);
+  const back = (x: HDay) => Math.round((t0 - Date.parse(x.date)) / 86_400_000);
+  const before = all.slice(0, i).filter(x => back(x) >= 1 && back(x) <= 28);
+  const clamp = (x: number, m: number) => Math.max(-m, Math.min(m, x));
+  const stats = (v: number[], floor: number) => { const m = v.reduce((a, b) => a + b, 0) / v.length; return { m, sd: Math.max(floor, Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / v.length)) }; };
+  // valeur lissée : aujourd'hui compte 3, hier 2, avant-hier 1
+  const smooth = (get: (x: HDay) => number | undefined) => { let s = 0, w = 0; for (const x of [...before, d]) { const k = 3 - back(x), v = get(x); if (k > 0 && v) { s += v * k; w += k; } } return w ? s / w : null; };
+  const parts: ScorePart[] = [];
+  const num = (n: number) => String(Math.round(n));
+  let s = 60, hAvg = 0, rAvg = 0;
+  const lnH = before.filter(x => x.hrv).map(x => Math.log(x.hrv!));
+  if (lnH.length >= 5) {
+    const { m, sd } = stats(lnH, 0.2); hAvg = Math.exp(m);
+    const v = d.hrv ? smooth(x => x.hrv ? Math.log(x.hrv) : undefined) : null;
+    if (v != null) { const pts = 12 * clamp((v - m) / sd, 1.5); s += pts; parts.push({ id: 'hrv', label: 'Variabilité du cœur', pts, max: 18, value: `${num(Math.exp(v))} ms`, usual: `${num(hAvg)} ms` }); }
+  }
+  const rh = before.filter(x => x.rhr).map(x => x.rhr!);
+  if (rh.length >= 5) {
+    const { m, sd } = stats(rh, 3); rAvg = m;
+    const v = d.rhr ? smooth(x => x.rhr) : null;
+    if (v != null) { const pts = -8 * clamp((v - m) / sd, 1.5); s += pts; parts.push({ id: 'rhr', label: 'Cœur au repos', pts, max: 12, value: `${num(v)} bpm`, usual: `${num(m)} bpm` }); }
+  }
+  if (d.sleep_h) {
+    const prev = before.filter(x => x.sleep_h && back(x) <= 2).map(x => x.sleep_h!);
+    const v = prev.length ? d.sleep_h * 0.7 + prev.reduce((a, b) => a + b, 0) / prev.length * 0.3 : d.sleep_h;
+    const pts = v >= 7.25 ? Math.min(14, 8 + (v - 7.25) * 6) : Math.max(-22, (v - 6.5) * 11);
+    s += pts; parts.push({ id: 'sleep', label: 'Sommeil', pts, max: 22, value: hhm(d.sleep_h), usual: '7 h 30 visées' });
+  }
+  const y = before.find(x => back(x) === 1), act = before.filter(x => x.active_kcal && back(x) > 1).map(x => x.active_kcal!);
+  if (y?.active_kcal && act.length >= 5) {
+    const { m, sd } = stats(act, 120); const z = clamp((y.active_kcal - m) / sd, 2);
+    const pts = z > 0.5 ? -5 * z : 0;
+    s += pts; parts.push({ id: 'load', label: 'Effort de la veille', pts, max: 10, value: `${num(y.active_kcal)} kcal`, usual: `${num(m)} kcal` });
+  }
+  const partial = !d.sleep_h;
+  const score = Math.max(1, Math.min(partial ? 75 : 100, Math.round(s)));
+  return { score, hAvg, rAvg, parts: parts.map(p => ({ ...p, pts: Math.round(p.pts) })), partial };
 }
+const hhm = (h: number) => { const m = Math.round(h * 60); return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`; };
 
 /** Jour « effectif » d'aujourd'hui (02/11, Kouider : « il note juste en attente de montre, il doit le donner à tout moment ») :
  *  le matin la montre n'a souvent envoyé que le sommeil → on prend la VFC / le cœur au repos les plus récents (≤ 3 jours)
@@ -87,17 +121,17 @@ export function scoreDay(all: HDay[], i: number): { score: number; hAvg: number;
 export function effectiveToday(all: HDay[]): { arr: HDay[]; day: HDay; from: string | null } | null {
   if (!all.length) return null;
   const today = localNow().date, last = all.at(-1)!;
-  if (last.hrv || last.rhr) return { arr: all, day: last, from: null };
+  if (last.date === today && (last.hrv || last.rhr)) return { arr: all, day: last, from: null };
   const k = all.map((d, i) => ({ d, i })).reverse().find(x => (x.d.hrv || x.d.rhr) && (Date.parse(today) - Date.parse(x.d.date)) <= 3 * 86_400_000);
-  const day: HDay = { date: last.date, hrv: k?.d.hrv, rhr: k?.d.rhr, sleep_h: last.sleep_h };   // pas / kcal d'hier JAMAIS recopiés sur aujourd'hui
+  const day: HDay = { date: today, hrv: k?.d.hrv, rhr: k?.d.rhr, sleep_h: last.date === today ? last.sleep_h : undefined };   // nuit, pas et kcal d'hier JAMAIS recopiés sur aujourd'hui
   if (!day.hrv && !day.rhr && !day.sleep_h) return null;
-  const arr = [...all.slice(0, k ? k.i : all.length - 1), day];
+  const arr = [...all.filter(x => x.date < today), day];   // 16/12 : la veille reste dans l'historique (effort d'hier, lissage)
   return { arr, day, from: k ? k.d.date : null };
 }
 
 /** Récupération du jour (façon Whoop / Athlytic) + ÉNERGIE EN DIRECT (façon Body Battery Garmin) :
  *  récup du matin − fatigue des heures éveillé − charge des séances du jour. Recalculée à chaque appel. */
-export async function readiness(): Promise<{ score: number; line: string; energy: number; energyLine: string; from: string | null } | null> {
+export async function readiness(): Promise<{ score: number; line: string; energy: number; energyLine: string; from: string | null; parts: ScorePart[]; partial: boolean } | null> {
   const all = await readJson<HDay[]>('health:daily', []);
   const eff = effectiveToday(all);
   if (!eff) return null;
@@ -105,7 +139,7 @@ export async function readiness(): Promise<{ score: number; line: string; energy
   if (!r) return null;
   const d = eff.day, { score, hAvg: h, rAvg: rr } = r;
   const base = !h && !rr ? ' (encore peu de jours pour comparer)' : '';
-  const src = eff.from ? ` — cœur/VFC du ${eff.from.slice(8)}/${eff.from.slice(5, 7)}, sommeil de cette nuit` : '';
+  const src = eff.from ? ` — cœur/VFC du ${eff.from.slice(8)}/${eff.from.slice(5, 7)}${d.sleep_h ? ', sommeil de cette nuit' : ''}` : '';
   // énergie maintenant : ~2,5 pts / h éveillé depuis le réveil (6h par défaut si inconnu), séances du jour = charge / 3
   const now = localNow(), hNow = Number(now.hhmm.slice(0, 2)) + Number(now.hhmm.slice(3)) / 60;
   const woke = await readJson<{ date?: string; hhmm?: string } | null>('kouider:woke', null);
@@ -115,7 +149,7 @@ export async function readiness(): Promise<{ score: number; line: string; energy
   const load = today.reduce((a, w) => a + (w.load ?? w.min * 2), 0);
   const energy = Math.max(5, Math.min(100, Math.round(score - awake * 2.5 - load / 3)));
   const energyLine = `⚡ Énergie maintenant ${energy}/100 (récup ${score}${awake ? ` − ${Math.round(awake * 2.5)} de journée` : ''}${load ? ` − ${Math.round(load / 3)} de séance` : ''})`;
-  return { score, energy, energyLine, from: eff.from, line: `🔋 Récupération ${score}/100${base} — ${score >= 67 ? 'feu vert, journée pour pousser' : score >= 34 ? 'normal : charges habituelles' : 'corps fatigué : séance légère, technique, et coucher tôt'} (VFC ${d.hrv ?? '?'}${h ? ` / ${Math.round(h)} d'habitude` : ''}, cœur au repos ${d.rhr ?? '?'}${rr ? ` / ${Math.round(rr)}` : ''}${d.sleep_h ? `, sommeil ${d.sleep_h} h` : ''}${src}).` };
+  return { score, energy, energyLine, from: eff.from, parts: r.parts, partial: r.partial, line: `🔋 Récupération ${score}/100${base} — ${r.partial && score >= 67 ? 'bons signes, mais nuit inconnue : monte en charge au ressenti' : score >= 67 ? 'feu vert, journée pour pousser' : score >= 45 ? 'normal : charges habituelles' : 'corps fatigué : séance légère, technique, et coucher tôt'} (VFC ${d.hrv ?? '?'}${h ? ` / ${Math.round(h)} d'habitude` : ''}, cœur au repos ${d.rhr ?? '?'}${rr ? ` / ${Math.round(rr)}` : ''}${d.sleep_h ? `, sommeil ${d.sleep_h} h` : ', nuit pas reçue'}${src}).` };
 }
 
 /** Récupération jour par jour (courbe du dimanche, surentraînement, corrélations). */

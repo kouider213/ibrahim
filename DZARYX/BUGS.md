@@ -7,6 +7,15 @@
 
 ## Bugs Ouverts 🔴
 
+### B075 — FORME croyait que la montre n'avait jamais envoyé ✅ FIXÉ (16/12)
+`health:lastsync` lu avec Number() alors qu'il est écrit en JSON → raccourci relancé pour rien. lastWatchSync().
+
+### B076 — Le matin, la nuit et le score d'hier passaient pour ceux d'aujourd'hui ✅ FIXÉ (16/12)
+effectiveToday() ne reprend plus que le cœur (≤ 3 jours), jamais la nuit, les pas ni les calories.
+
+### B077 — Mesure aberrante de la balance annoncée comme un progrès ✅ FIXÉ (16/12)
+compoTrend() écarte une variation impossible en si peu de temps.
+
 ### B074 — Séance de « demain » annulée le mauvais jour après minuit, agenda non confirmé ✅ FIXÉ (16/12)
 00h10 : « demain » = le surlendemain du coucher (jour sans séance), puis « rien à enlever (ou agenda injoignable) ». skipDate() + relecture de l'agenda (`sport-skip.ts`).
 

@@ -9,6 +9,7 @@ import { F, Title, card, btn, ghostBtn, input, Sheet, Spinner, Toast, Chip } fro
 import SportScreen, { ProgramSport } from './Sport.tsx';
 import BodyScreen from './Body.tsx';
 import ScanScreen from './Scan.tsx';
+import HealthScreen from './Health.tsx';
 import FoodScreen from './Food.tsx';
 import { LibraryScreen } from './Exercises.tsx';
 import RunScreen from './Run.tsx';
@@ -20,8 +21,9 @@ import { Ico } from '../components/ui/Icon.tsx';
 // FORME — l'app SPORT de Kouider (31/10 : refaite au style de l'appli « Library » de sa vidéo, nourriture retirée).
 // Marche seule (écran d'accueil : /ibrahim/forme/) ou dans l'app Dzaryx (page FORME, en iframe : même session).
 // Onglets : Séance (programme du jour) · Exercices (bibliothèque) · Scanner (photo d'une machine) · Progrès (poids, photos).
-type Tab = 'sport' | 'run' | 'cut' | 'food' | 'library' | 'scan' | 'body';
+type Tab = 'health' | 'sport' | 'run' | 'cut' | 'food' | 'library' | 'scan' | 'body';
 const TABS: Array<{ id: Tab; label: string; icon: (on: boolean) => JSX.Element }> = [
+  { id: 'health', label: 'Santé', icon: on => <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={on ? 2.4 : 1.9} strokeLinecap="round" strokeLinejoin="round"><path d="M12 20.2s-7.8-4.5-7.8-10.3A4.4 4.4 0 0 1 12 7.2a4.4 4.4 0 0 1 7.8 2.7c0 5.8-7.8 10.3-7.8 10.3z" /><path d="M4.6 12.6h4l1.6-2.8 2.4 4.8 1.5-2h5.2" /></svg> },
   { id: 'sport', label: 'Séance', icon: on => <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={on ? 2.4 : 1.9} strokeLinecap="round"><path d="M6.5 7v10M3.5 9.5v5M17.5 7v10M20.5 9.5v5M6.5 12h11" /></svg> },
   { id: 'cut', label: 'Sèche', icon: on => <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={on ? 2.4 : 1.9} strokeLinecap="round" strokeLinejoin="round"><path d="M12 3c2.5 3 5 5.6 5 9.2A5 5 0 0 1 7 12.2C7 9.8 8.4 8 9.6 6.6c.3 1.6 1 2.6 2 3 0-2.4.1-4.4.4-6.6z" /><path d="M10.2 16.2a2 2 0 0 0 3.6 0" /></svg> },
   { id: 'run', label: 'Course', icon: on => <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={on ? 2.4 : 1.9} strokeLinecap="round" strokeLinejoin="round"><circle cx="15" cy="4.5" r="2" /><path d="M9 21l2.5-5 3 2.5V22M6 12.5l3-3.5 4 1 2.5 3.5 3 .5M11.5 16l1.5-6" /></svg> },
@@ -230,7 +232,15 @@ function FormeApp() {
   const [authed, setAuthed] = useState(() => !!getDeviceToken() || !!formeToken());
   const [o, setO] = useState<Overview | null>(null);
   const [err, setErr] = useState('');
-  const [tab, setTab] = useState<Tab>(() => { try { const t = localStorage.getItem('forme:tab'); return isTab(t) ? t : 'sport'; } catch { return 'sport'; } });
+  const [tab, setTab] = useState<Tab>(() => {
+    // 16/12 : chez Kouider l'app s'ouvre sur Santé (comment je vais, quoi faire) ; un simple rechargement garde l'onglet en cours.
+    // Les notifications peuvent ouvrir un onglet précis (?tab=body).
+    const def: Tab = formeToken() ? 'sport' : 'health';
+    try {
+      const q = new URLSearchParams(location.search).get('tab'); if (isTab(q)) return q;
+      const t = (formeToken() ? localStorage : sessionStorage).getItem('forme:tab'); return isTab(t) ? t : def;
+    } catch { return def; }
+  });
   const [settings, setSettings] = useState(false);
   const [bulkLater, setBulkLater] = useState(() => { try { return sessionStorage.getItem('forme:bulk-later') === '1'; } catch { return false; } });
   const [toastText, setToastText] = useState<string | null>(null);
@@ -265,26 +275,26 @@ function FormeApp() {
   // objectif « muscle » sans questionnaire → il s'ouvre une fois (reste ouvert pour afficher le plan à la fin)
   const [bulkOpen, setBulkOpen] = useState(false);
   useEffect(() => { if (o?.profile.onboarded && o.uid !== 'kouider' && o.profile.goal === 'muscle' && !o.profile.bulk && !bulkLater) setBulkOpen(true); }, [o?.profile.onboarded, o?.profile.goal, o?.profile.bulk]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { try { localStorage.setItem('forme:tab', tab); } catch { /* */ } window.scrollTo({ top: 0 }); }, [tab]);
+  useEffect(() => { try { localStorage.setItem('forme:tab', tab); sessionStorage.setItem('forme:tab', tab); } catch { /* */ } window.scrollTo({ top: 0 }); }, [tab]);
   useEffect(() => { const f = () => { if (document.visibilityState === 'visible' && authed) void load(); }; document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f); }, [authed, load]);
   // Langue : celle du profil, mémorisée sur le téléphone AVANT d'appliquer (sinon arabe par défaut → profil français →
   // rechargement → arabe… = boucle infinie pour son ami, trouvée au test 01/11)
   useEffect(() => { const l = o?.profile.lang ?? savedLang() ?? (formeToken() ? 'ar' : 'fr'); if (o) { try { localStorage.setItem(LANG_K, l); } catch { /* */ } const t = formeToken(); if (t && o.uid !== 'kouider') keepInvite(t, l, o.uid); } applyLang(l); }, [o?.profile.lang]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Course = son ami (et sa femme) ; Sèche = Kouider (01/11) → un onglet mémorisé de l'autre profil bascule
-  useEffect(() => { if (o && o.uid === 'kouider' && tab === 'run') setTab('cut'); else if (o && o.uid !== 'kouider' && tab === 'cut') setTab('run'); }, [o?.uid, tab]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (o && o.uid === 'kouider' && tab === 'run') setTab('cut'); else if (o && o.uid !== 'kouider' && tab === 'cut') setTab('run'); else if (o && o.uid !== 'kouider' && tab === 'health') setTab('sport'); }, [o?.uid, tab]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!authed) return <Login onOk={() => setAuthed(true)} />;
   if (!o) return (
     <div style={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16, background: F.bg, padding: 24, textAlign: 'center' }}>
       {err ? <><div style={{ color: F.red, fontWeight: 700 }}>❌ {err}</div><button onClick={() => void load()} style={btn}>Réessayer</button></> : <><div style={{ width: 64, height: 64, borderRadius: 20, background: F.accent, color: '#fff', fontSize: 34, fontWeight: 680, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>F</div><Spinner /></>}
     </div>
   );
-  if (!o.profile.onboarded) return <Setup initial={o.profile} onDone={() => { void load(); setTab('sport'); }} />;
+  if (!o.profile.onboarded) return <Setup initial={o.profile} onDone={() => { void load(); setTab(o.uid === 'kouider' ? 'health' : 'sport'); }} />;
 
   return (
     <div style={{ minHeight: '100dvh', background: `radial-gradient(110% 380px at 50% -60px, color-mix(in srgb, #ff5a1f var(--f-glow-a), transparent), transparent 75%), radial-gradient(60% 260px at 100% 0, color-mix(in srgb, #ff2d6f calc(var(--f-glow-a) * 0.6), transparent), transparent 70%), ${F.bg}`, backgroundRepeat: 'no-repeat', paddingBottom: 'calc(110px + env(safe-area-inset-bottom))', fontFamily: F.sans, color: F.ink }}>
       {/* v4 (16/11) : en-tête en verre, logo FORME orange, barre du bas flottante (Nike Run Club / Strava / iOS 26) */}
-      <header style={{ position: 'sticky', top: 0, zIndex: 20, display: 'flex', alignItems: 'center', gap: 10, padding: 'calc(8px + env(safe-area-inset-top)) 16px 10px', background: 'color-mix(in srgb, var(--f-bg) 55%, transparent)', backdropFilter: 'blur(20px) saturate(160%)', WebkitBackdropFilter: 'blur(20px) saturate(160%)' }}>
+      <header style={{ position: 'sticky', top: 0, zIndex: 20, display: 'flex', alignItems: 'center', gap: 10, padding: 'calc(8px + env(safe-area-inset-top)) 16px 10px', background: 'color-mix(in srgb, var(--f-bg) 86%, transparent)', backdropFilter: 'blur(20px) saturate(160%)', WebkitBackdropFilter: 'blur(20px) saturate(160%)' }}>
         {embedded && <button onClick={() => window.parent.postMessage({ type: 'forme:exit' }, '*')} aria-label="Retour à Dzaryx" style={{ width: 38, height: 38, borderRadius: 13, border: `1px solid ${F.line}`, background: 'var(--f-card)', fontSize: 16, cursor: 'pointer', color: F.ink, padding: 0 }}>✕</button>}
         <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 9 }}>
           <span style={{ width: 30, height: 30, borderRadius: 10, background: 'linear-gradient(145deg, #ff7a1a, #ff2d55)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 8px 18px -8px #ff5a1f' }}>
@@ -292,7 +302,7 @@ function FormeApp() {
           </span>
           <span style={{ fontWeight: 680, fontSize: 19, letterSpacing: '-0.05em' }}>FORME</span>
         </div>
-        <button data-tour="profile" onClick={() => setSettings(true)} aria-label="Profil" style={{ width: 38, height: 38, borderRadius: 19, border: '1px solid rgba(255,255,255,0.18)', background: 'linear-gradient(145deg, #ff7a1a, #ff2d55)', color: '#fff', fontWeight: 700, fontSize: 15, cursor: 'pointer' }}>{(o.profile.name || 'K').slice(0, 1).toUpperCase()}</button>
+        <button data-tour="profile" onClick={() => setSettings(true)} aria-label="Profil" style={{ width: 38, height: 38, borderRadius: 19, border: '1px solid rgba(255,255,255,0.18)', background: 'linear-gradient(145deg, #ff7a1a, #ff2d55)', color: '#fff', fontWeight: 700, fontSize: 15, cursor: 'pointer', padding: 0 }}>{(o.profile.name || 'K').slice(0, 1).toUpperCase()}</button>
       </header>
       {!embedded && tab === 'sport' && notifState !== 'granted' && (notifState !== 'dismissed' || standalone) && (
         <div style={{ margin: '6px 14px 0', ...card, padding: '10px 12px', borderRadius: 16, display: 'flex', gap: 10, alignItems: 'center', background: F.dark, color: '#fff' }}>
@@ -304,18 +314,20 @@ function FormeApp() {
       )}
       <AnimatePresence mode="wait">
         <motion.main key={tab} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }}>
+          {tab === 'health' && o.uid === 'kouider' && <HealthScreen toast={toast} go={setTab} />}
           {tab === 'sport' && (o.uid === 'kouider' ? <SportScreen toast={toast} go={setTab} o={o} /> : <ProgramSport toast={toast} go={setTab} />)}
           {tab === 'cut' && <CutScreen toast={toast} />}
           {tab === 'run' && <RunScreen toast={toast} name={o.profile.name} />}
           {tab === 'food' && <FoodScreen toast={toast} o={o} onO={setO} />}
+          {tab === 'library' && o.uid === 'kouider' && <button onClick={() => setTab('sport')} style={{ border: 'none', background: 'none', color: F.accent, fontWeight: 600, fontSize: 15, padding: '4px 16px', cursor: 'pointer', fontFamily: F.sans }}>‹ Séance</button>}
           {tab === 'library' && <LibraryScreen onScan={() => setTab('scan')} />}
           {tab === 'scan' && <><button onClick={() => setTab('sport')} style={{ border: 'none', background: 'none', color: F.accent, fontWeight: 600, fontSize: 15, padding: '4px 16px', cursor: 'pointer', fontFamily: F.sans }}>‹ Retour</button><ScanScreen toast={toast} /></>}
           {tab === 'body' && <BodyScreen o={o} onO={setO} toast={toast} />}
         </motion.main>
       </AnimatePresence>
       <nav style={{ position: 'fixed', left: 12, right: 12, bottom: 'max(10px, env(safe-area-inset-bottom))', zIndex: 30, height: 66, borderRadius: 26, background: 'var(--f-dock)', backdropFilter: 'blur(28px) saturate(180%)', WebkitBackdropFilter: 'blur(28px) saturate(180%)', border: `1px solid ${F.line}`, boxShadow: '0 1px 0 rgba(255,255,255,0.08) inset, 0 20px 50px -14px rgba(0,0,0,0.55)', padding: '0 6px', display: 'flex', alignItems: 'center', maxWidth: 560, margin: '0 auto' }}>
-        {TABS.filter(t => t.id !== 'scan' && (o.uid === 'kouider' ? t.id !== 'run' : t.id !== 'cut')).map(t => {   // 04/12 : 5 onglets, le Scanner = bouton appareil photo
-          const on = tab === t.id;
+        {TABS.filter(t => t.id !== 'scan' && (o.uid === 'kouider' ? t.id !== 'run' && t.id !== 'library' : t.id !== 'cut' && t.id !== 'health')).map(t => {   // 5 onglets : le Scanner et (16/12, chez Kouider) les Exercices s'ouvrent depuis Séance
+          const on = tab === t.id || (t.id === 'sport' && o.uid === 'kouider' && (tab === 'library' || tab === 'scan'));
           return (
             <button key={t.id} data-tour={`nav-${t.id}`} onClick={() => { vibrate(8); setTab(t.id); }} style={{ flex: 1, height: 52, margin: '0 2px', borderRadius: 18, border: 'none', background: on ? 'linear-gradient(145deg, rgba(255,122,26,0.22), rgba(255,45,85,0.16))' : 'none', color: on ? F.accent : F.muted, padding: 0, cursor: 'pointer', fontFamily: F.sans, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
               <span style={{ transform: 'scale(0.9)', display: 'flex' }}>{t.icon(on)}</span>
