@@ -1,3 +1,6 @@
+## 2026-12-16 (5) — programme sport réordonné (données seulement, pas de code)
+- Zones prioritaires de Kouider en tête de chaque séance + un exercice de posture, pour qu'elles ne sautent plus quand le créneau est court.
+
 ## 2026-12-16 (4) — réveil : 3 alarmes, et corrections après relecture de ses conversations (v396)
 - Alarme automatique chaque soir d'après l'agenda (auto-alarm.ts). Toute alarme part par 3, 5 min entre chaque (`alarmSeries`) : salle, travail, RDV, vol, et celles qu'il demande. `count=1` s'il en veut une seule. Une série incomplète est complétée au passage suivant du raccourci. Les coupures passent avant les créations.
 - Séance prévue ≠ séance faite : `sportStatusLine()` est la seule vérité pour les messages automatiques.
