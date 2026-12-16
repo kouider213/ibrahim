@@ -11,8 +11,13 @@ const dayL = (d: string) => ['D', 'L', 'M', 'M', 'J', 'V', 'S'][new Date(`${d}T1
 const ease = [0.16, 0.84, 0.3, 1] as const;
 
 /** Mangé (bleu) vs brûlé (orange) par jour, déficit au-dessus. */
-export function EnergyChart({ days, title = 'Mangé vs brûlé' }: { days: FoodDay[]; title?: string }) {
-  const d7 = days.slice(-7);
+// 16/12 : la semaine arrivait du plus récent au plus ancien → graphiques à l'envers. Toujours du plus ancien à aujourd'hui.
+const chrono = (days: FoodDay[]) => [...days].sort((a, b) => a.date.localeCompare(b.date)).slice(-7);
+/** Un déficit au-delà de 1,6 × l'objectif n'est pas « encore mieux » : muscle et énergie en danger → orange, pas vert. */
+const toneOf = (real: number, goal: number, mode: FoodDay['mode']) => { const x = mode === 'deficit' ? real : -real; return x < goal * 0.9 ? F.red : x <= goal * 1.6 ? F.green : F.gold; };
+
+export function EnergyChart({ days, title = 'Mangé vs brûlé', scaleKcal }: { days: FoodDay[]; title?: string; scaleKcal?: number | null }) {
+  const d7 = chrono(days);
   if (!d7.some(d => d.meals > 0 || d.burn > 0)) return null;
   const W = 320, H = 170, top = 26, bottom = 22;
   const max = Math.max(...d7.flatMap(d => [d.eaten, d.burn]), 1) * 1.08;
@@ -25,14 +30,13 @@ export function EnergyChart({ days, title = 'Mangé vs brûlé' }: { days: FoodD
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
         <span style={{ fontWeight: 650, fontSize: 15 }}>{title}</span>
         <span style={{ fontSize: 12.5, color: F.muted }}>7 jours</span>
-        {avg != null && <span style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 700, color: avg >= 0 ? F.green : F.red, background: `${avg >= 0 ? F.green : F.red}1f`, padding: '3px 8px', borderRadius: 8 }}>{avg >= 0 ? `déficit moyen ${avg}` : `surplus moyen ${-avg}`} kcal</span>}
+        {avg != null && <span style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 700, color: toneOf(avg, logged[0]!.goal, logged[0]!.mode), background: `${toneOf(avg, logged[0]!.goal, logged[0]!.mode)}1f`, padding: '3px 8px', borderRadius: 8 }}>{avg >= 0 ? `déficit moyen ${avg}` : `surplus moyen ${-avg}`} kcal</span>}
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ display: 'block', overflow: 'visible', marginTop: 8 }}>
         {[0.25, 0.5, 0.75].map(f => <line key={f} x1={0} x2={W} y1={top + (H - top - bottom) * f} y2={top + (H - top - bottom) * f} stroke="var(--f-line)" strokeDasharray="2 4" />)}
         {d7.map((d, i) => {
           const cx = i * step + step / 2;
           const he = h(d.eaten), hb = h(d.burn);
-          const ok = d.mode === 'deficit' ? d.real >= d.goal : -d.real >= d.goal;
           return (
             <g key={d.date}>
               <motion.rect x={cx - bw - 1.5} width={bw} rx={bw / 2.4} fill="#ff7a1a" fillOpacity={0.85}
@@ -40,7 +44,7 @@ export function EnergyChart({ days, title = 'Mangé vs brûlé' }: { days: FoodD
               <motion.rect x={cx + 1.5} width={bw} rx={bw / 2.4} fill="#3d6bff"
                 initial={{ y: H - bottom, height: 0 }} animate={{ y: H - bottom - he, height: he }} transition={{ duration: 0.7, delay: i * 0.04 + 0.05, ease }} />
               {d.meals > 0 && <text x={cx} y={H - bottom - Math.max(he, hb) - 6} textAnchor="middle" fontSize={9.5} fontWeight={700} fontFamily={F.mono}
-                fill={d.today ? 'var(--f-muted)' : ok ? F.green : F.red}>{d.real >= 0 ? `−${d.real}` : `+${-d.real}`}</text>}
+                fill={d.today ? 'var(--f-muted)' : toneOf(d.real, d.goal, d.mode)}>{d.real >= 0 ? `−${d.real}` : `+${-d.real}`}</text>}
               <text x={cx} y={H - 6} textAnchor="middle" fontSize={11} fontWeight={d.today ? 700 : 500} fill={d.today ? F.accent : 'var(--f-muted)'} fontFamily={F.sans}>{dayL(d.date)}</text>
             </g>
           );
@@ -51,13 +55,16 @@ export function EnergyChart({ days, title = 'Mangé vs brûlé' }: { days: FoodD
         <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}><i style={{ width: 9, height: 9, borderRadius: 3, background: '#3d6bff' }} />Mangé</span>
         <span style={{ marginLeft: 'auto' }}>chiffre = déficit du jour</span>
       </div>
+      {avg != null && logged[0]!.mode === 'deficit' && avg > logged[0]!.goal * 1.6 && <div style={{ fontSize: 13, lineHeight: 1.45, color: F.muted, marginTop: 10, paddingTop: 10, borderTop: `1px solid ${F.line}` }}>
+        {scaleKcal ? <>C'est le calcul de ta montre, qui compte souvent trop. Ta balance, elle, montre environ <b style={{ color: F.ink, fontWeight: 600 }}>{scaleKcal} kcal par jour</b> : fie-toi à elle.</> : <>Plus que ton objectif de {logged[0]!.goal} kcal. Ne mange pas moins : complète d'abord tes protéines.</>}
+      </div>}
     </div>
   );
 }
 
 /** Protéines par jour vs objectif. */
 export function ProteinChart({ days }: { days: FoodDay[] }) {
-  const d7 = days.slice(-7);
+  const d7 = chrono(days);
   if (!d7.some(d => d.meals > 0)) return null;
   const goal = d7[d7.length - 1]?.proteinGoal || Math.max(...d7.map(d => d.proteinGoal), 1);
   const W = 320, H = 120, top = 14, bottom = 22;

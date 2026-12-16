@@ -31,15 +31,20 @@ export async function compoTrend(uid: Uid = 'kouider', days0?: Record<string, Da
   const days = days0 ?? await json<Record<string, Day>>(`${uid}:forme:days`, {});
   const dates = Object.keys(days).sort();
   const wAt = (d: string) => { const w = dates.filter(x => x <= d && days[x]!.weight).pop() ?? dates.find(x => days[x]!.weight); return w ? days[w]!.weight! : null; };
-  const points = dates.filter(d => days[d]!.compo?.fat).map(d => { const c = days[d]!.compo!, kg = wAt(d); return { date: d, ...c, kg, leanKg: kg ? r1(kg * (1 - c.fat / 100)) : null, fatKg: kg ? r1(kg * c.fat / 100) : null }; });
-  if (!points.length) return { points, last: null, line: '' };
+  const raw = dates.filter(d => days[d]!.compo?.fat).map(d => { const c = days[d]!.compo!, kg = wAt(d); return { date: d, ...c, kg, leanKg: kg ? r1(kg * (1 - c.fat / 100)) : null, fatKg: kg ? r1(kg * c.fat / 100) : null }; });
+  // 16/12 : une mesure aberrante de la balance faisait annoncer un faux progrès. Un corps ne perd pas plus de ~1 pt de gras par semaine : au-delà de 3,5 pts + 1 pt/semaine, la
+  // mesure est montrée à part (« à refaire ») et ne compte ni dans la courbe ni dans le verdict.
+  const points: typeof raw = [], suspect: typeof raw = [];
+  for (const p of raw) { const prev = points[points.length - 1]; (prev && Math.abs(p.fat - prev.fat) > 3.5 + dayDiff(prev.date, p.date) / 7 ? suspect : points).push(p); }
+  const off = suspect[suspect.length - 1] ?? null;
+  if (!points.length) return { points, last: null, line: '', suspect: off };
   const last = points[points.length - 1]!, ref = [...points].reverse().find(x => dayDiff(x.date, last.date) >= 6) ?? null;
   const dFat = ref ? r1(last.fat - ref.fat) : null, dLean = ref && last.leanKg != null && ref.leanKg != null ? r1(last.leanKg - ref.leanKg) : null;
   const verdict = dFat == null ? 'première mesure = point de départ' : dFat <= -0.5 && (dLean ?? 0) >= -0.5 ? 'le gras baisse sans perte de muscle : la sèche marche'
     : dFat <= -0.5 ? 'le gras baisse mais la masse maigre aussi : protéines hautes, charges lourdes, pas plus de déficit'
     : dFat >= 1 ? 'le gras remonte : regarde le déficit et les pesées de la semaine (ou mesure prise dans d\'autres conditions)' : 'stable (dans la marge d\'erreur de la balance)';
-  const line = `Composition (balance salle, ${last.date}) : gras ${last.fat} %${last.fatKg != null ? ` (≈ ${last.fatKg} kg)` : ''}${last.leanKg != null ? `, masse maigre ≈ ${last.leanKg} kg` : ''}${last.water ? `, eau ${last.water} %` : ''}${ref ? ` ; depuis le ${ref.date} : gras ${dFat! > 0 ? '+' : ''}${dFat} pt${dLean != null ? `, masse maigre ${dLean > 0 ? '+' : ''}${dLean} kg` : ''}` : ''} → ${verdict}. Abdos visibles vers 12-14 %.`;
-  return { points: points.slice(-26), last, ref: ref?.date ?? null, dFat, dLean, verdict, line };
+  const line = `Composition (balance salle, ${last.date}) : gras ${last.fat} %${last.fatKg != null ? ` (≈ ${last.fatKg} kg)` : ''}${last.leanKg != null ? `, masse maigre ≈ ${last.leanKg} kg` : ''}${last.water ? `, eau ${last.water} %` : ''}${ref ? ` ; depuis le ${ref.date} : gras ${dFat! > 0 ? '+' : ''}${dFat} pt${dLean != null ? `, masse maigre ${dLean > 0 ? '+' : ''}${dLean} kg` : ''}` : ''} → ${verdict}. Abdos visibles vers 12-14 %.${off && off.date > last.date ? ` ⚠️ La mesure du ${off.date} (${off.fat} % de gras, ${off.water ?? '?'} % d'eau) est IMPOSSIBLE en si peu de temps : erreur de la balance, ne la cite jamais comme un résultat.` : ''}`;
+  return { points: points.slice(-26), suspect: off && off.date > last.date ? off : null, last, ref: ref?.date ?? null, dFat, dLean, verdict, line };
 }
 interface Lift { name: string; now: number; before: number | null; pct: number | null; date: string; kg: number; reps: number }
 
@@ -228,7 +233,7 @@ export async function cutStatus(uid: Uid = 'kouider') {
   else if (weeksIn >= 12 || (dropping.length >= 2 && (ratePct ?? 0) > 0.7)) decision = { level: 'break', deficit: 0, text: weeksIn >= 12 ? `${weeksIn} semaines de sèche : fais 1 semaine de PAUSE DIÈTE au maintien (même sport, même protéines). Ton corps récupère, ta faim se calme, et la perte repart mieux après.` : `Ta force baisse sur ${dropping.length} exercices et tu perds vite : 1 semaine au maintien pour protéger ton muscle.` };
   else if (ratePct != null && ratePct > 1.1) decision = { level: 'up', deficit: Math.max(250, cfg.deficit - 150), text: `Tu perds ${frN(rateWeek)} kg/semaine (${frN(ratePct)} %) : trop vite, tu risques de perdre du muscle. On mange 150 kcal de plus par jour.` };
   else if (ratePct != null && ratePct < 0.25 && prevRate != null && prevRate < cur * 0.0025 && logged7 >= 5) decision = { level: 'down', deficit: Math.min(750, cfg.deficit + 100), text: `Ça stagne depuis 2 semaines (${frN(rateWeek ?? 0)} kg/sem) alors que tu notes bien : −100 kcal par jour OU +2 000 pas par jour (ton choix).` };
-  else if (dropping.length) decision = { level: 'ok', deficit: null, text: `Bonne vitesse, mais ${dropping[0]!.name} baisse (${dropping[0]!.pct} %) : garde les charges lourdes, 2 g de protéines/kg, dors 7 h+. On ne touche pas aux calories.` };
+  else if (dropping.length) decision = { level: 'ok', deficit: null, text: `Bonne vitesse, mais ${dropping[0]!.name} baisse (${String(dropping[0]!.pct).replace('.', ',').replace('-', '−')} %) : garde les charges lourdes, 2 g de protéines/kg, dors 7 h+. On ne touche pas aux calories.` };
   else decision = { level: 'ok', deficit: null, text: rateWeek != null ? `Parfait : ${frN(rateWeek)} kg/semaine (${frN(ratePct)} %), dans la zone 0,5-1 %. On ne change rien, continue.` : 'Continue comme ça cette semaine.' };
 
   return {
@@ -262,7 +267,7 @@ export async function formeSnapshot(): Promise<string> {
   const [c, sport, ready, sleep, ins, photos] = await Promise.all([
     cutStatus('kouider').catch(() => null),
     import('./sport-coach.js').then(async m => { const log = await m.readSportLog(); const done = log.find(l => l.date === today); const planned = await m.sportSessionFor(today).catch(() => null); return { done, planned }; }).catch(() => null),
-    import('./workout-live.js').then(m => m.readiness()).then(r => r?.line ?? '').catch(() => ''),
+    import('./health-hub.js').then(m => m.healthBrief()).then(t => t.replace(/\n/g, ' ')).catch(() => ''),   // 16/12 : le même état que l'onglet Santé
     import('./sleep-coach.js').then(m => m.sleepContextLine()).catch(() => ''),
     import('./forme-insights.js').then(m => m.formeInsights('kouider')).catch(() => null),
     import('./forme.js').then(m => m.readPhotos('kouider')).catch(() => []),

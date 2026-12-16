@@ -226,7 +226,7 @@ export default function BodyScreen({ o, onO, toast }: { o: Overview; onO: (o: Ov
       <Title a="Ton" b="évolution" />
       <div style={{ marginTop: -6, marginBottom: 12 }}><GoalsCard toast={toast} /></div>
       <div style={{ display: 'flex', gap: 8 }}>
-        <Stat v={`${cur}`} l="kg aujourd'hui" />
+        <Stat v={`${cur}`.replace('.', ',')} l="kg aujourd'hui" />
         <Stat v={`${cur - start > 0 ? '+' : ''}${(cur - start).toFixed(1).replace('.', ',')}`} l="kg depuis le début" color={cur <= start ? F.green : F.accent} />
         {o.profile.targetKg ? <Stat v={`${Math.max(0, cur - o.profile.targetKg).toFixed(1).replace('.', ',')}`} l={`kg avant ${o.profile.targetKg}`} color={F.accent} /> : <Stat v="—" l="objectif à régler (profil)" />}
       </div>

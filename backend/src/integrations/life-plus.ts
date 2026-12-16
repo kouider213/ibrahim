@@ -297,7 +297,7 @@ async function decide(text: string): Promise<string> {
   const now = localNow();
   const r = await import('./workout-live.js').then(m => m.readiness()).catch(() => null);
   const mood = await kvJson<{ at: number; stress: number; energy: number } | null>('mood:now', null);
-  const tired = (r && r.score < 34) || (mood && Date.now() - mood.at < 4 * 3600_000 && (mood.stress >= 7 || mood.energy <= 3)) || now.hhmm >= '22:00' || now.hhmm < '06:00';
+  const tired = (r && r.score < 45) || (mood && Date.now() - mood.at < 4 * 3600_000 && (mood.stress >= 7 || mood.energy <= 3)) || now.hhmm >= '22:00' || now.hhmm < '06:00';
   const advice = await research(`Kouider (loueur de voitures FIK à Oran / Bruxelles, entrepreneur, famille) envisage cette décision : « ${text} ». Fais le conseil avant décision : 1) les chiffres (coût, gain possible, délai pour rentrer dans ses frais — utilise ses vraies données si c'est lié à FIK : voitures, réservations, finances), 2) les 3 risques principaux, 3) pour / contre, 4) ce qu'il faudrait vérifier avant, 5) ton avis franc en une phrase. Court et concret.`, { rounds: 6, max: 1200 }).catch(() => '');
   const d: Decision = { id: Math.random().toString(36).slice(2, 7), at: Date.now(), text: text.slice(0, 300), advice: advice.slice(0, 1500), followAt: addDays(now.date, 30) };
   const list = await kvJson<Decision[]>(DEC_KEY, []);

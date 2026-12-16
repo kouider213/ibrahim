@@ -96,6 +96,7 @@ export async function receiveHealth(body: Record<string, unknown>): Promise<{ ok
   all.push(d);
   all.sort((a, b) => a.date.localeCompare(b.date));
   await kvPut('health:daily', all.slice(-120));
+  await import('./forme.js').then(m => m.freshHealth()).catch(() => {});   // 16/12 : Dzaryx et l'onglet Santé voient la montre tout de suite
   // 16/11 : envoi du matin SANS nuit (montre pas portée) → compte comme « levé », la nuit est estimée (coucher noté ou 23:00)
   if (!d.sleep_h && body['sleep_src'] === undefined && date === localNow().date) await import('./sleep-phone.js').then(m => m.wakeFromHealthSend()).catch(() => {});
   // 02/11 : 1er sommeil reçu ce matin = heure de réveil (le Raccourci part à l'arrêt de l'alarme) → « énergie en direct » de FORME
@@ -109,7 +110,9 @@ export async function receiveHealth(body: Record<string, unknown>): Promise<{ ok
   const hrv = avg('hrv');
   if (d.hrv && hrv && d.hrv < hrv * 0.75) notes.push(`📉 VFC basse (${d.hrv} contre ${Math.round(hrv)} d'habitude) : ton corps récupère mal${localNow().hhmm >= '18:00' ? ' → couche-toi tôt ce soir, séance de demain plus légère' : ', séance de sport légère aujourd\'hui'}.`);
   // Cœur fatigué → la séance du jour passe en version légère toute seule (s'il n'a pas déjà donné sa forme)
-  if (notes.some(n => n.startsWith('❤️') || n.startsWith('📉'))) {
+  // 16/12 : une VFC basse isolée (mesure très variable) allégeait la séance à tort → il faut aussi un score de récupération bas.
+  const rec = await import('./workout-live.js').then(m => m.scoreDay(all as never, all.length - 1)).catch(() => null);
+  if (notes.some(n => n.startsWith('❤️') || n.startsWith('📉')) && (!rec || rec.score < 45)) {
     // Envoi du soir (21h30, sans montre la nuit) → c'est la séance de DEMAIN qui s'allège
     const evening = localNow().hhmm >= '18:00';
     const target = evening ? new Date(Date.parse(`${date}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10) : date;

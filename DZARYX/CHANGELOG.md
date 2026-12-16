@@ -1,3 +1,11 @@
+## 2026-12-16 (2) — FORME : onglet Santé, et Dzaryx qui lit le même état de santé (v393)
+- Nouvel onglet **Santé** (Health.tsx, `GET /api/forme/health`, health-hub.ts) : score de récupération expliqué, décision du jour, 3 actions au maximum, mesures comparées à ses 28 derniers jours, sommeil, questions au coach, état de la montre.
+- **Un seul état partout** : `healthBrief()` alimente FORME, Telegram, les appels et le conseiller santé. Caches vidés dès que la montre envoie ou qu'il note quelque chose (`freshHealth`).
+- Score refait (`scoreDay`) : variabilité du cœur lissée sur 3 jours, cœur au repos, sommeil, effort de la veille. Nuit inconnue = score partiel, plafonné à 75. Seuil « corps fatigué » = 45 partout.
+- Coach FORME : voit montre, repas, séances et sèche. Une mesure isolée ne suffit plus à alléger la séance.
+- Balance : une mesure impossible est écartée de la courbe et du verdict (`suspect`).
+- La bibliothèque d'exercices s'ouvre depuis Séance. Bugs B075 à B077. Test : src/tests/readiness-score.test.ts.
+
 ## 2026-12-16 — annuler une séance : le bon jour, et l'agenda relu
 - « Annule ma séance de demain » écrit entre minuit et 4h = la séance du réveil (sauf « demain jeudi », « après-demain », ou s'il n'y a pas de séance ce jour-là). Dzaryx dit le jour compris. Pareil pour « déplace ma séance de demain ».
 - sport-skip.ts : après l'annulation, l'agenda est relu. Quatre réponses possibles et jamais deux à la fois : enlevé, rien ce jour-là, créneau encore là, agenda injoignable. Dans les deux derniers cas, nouvel essai à chaque passage (5 min).

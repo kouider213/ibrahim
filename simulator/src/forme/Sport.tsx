@@ -7,12 +7,11 @@ import { formeToken, errText, SHORT_DAYS, dayOf, vibrate, forme, compressImage, 
 import { F, card, btn, ghostBtn, input, Sheet, Spinner, Seg, useStored, Info, More } from './ui.tsx';
 import { ExerciseSheet, Anim, NoPhoto, LibraryPicker, loadLib, COACH_TO_GROUP } from './Exercises.tsx';
 import { backupsOf } from './backup.ts';
-import { TodayForm } from './Watch.tsx';
 import { WeekGoal } from './Insights.tsx';
 import { BodyZones } from './BodyZones.tsx';
 import { WhenSheet, SwappedLine, type WhenSession } from './When.tsx';
 import { AgendaSheet } from './Agenda.tsx';
-import { Ico } from '../components/ui/Icon.tsx';
+import { Ico, Icon } from '../components/ui/Icon.tsx';
 
 // Onglet SÉANCE — 31/10 refait façon applis pro de muscu (Hevy / Strong / Fitbod) : semaine en pastilles, carte du jour
 // avec les exercices en images, carte de récupération du corps, stats, records, historique ; mode séance en direct
@@ -1002,7 +1001,8 @@ export default function SportScreen({ toast, go, o }: { toast: (t: string) => vo
     <div style={{ padding: '0 14px' }}>
       <div style={{ fontSize: 13, color: F.muted, fontWeight: 500, margin: '2px 2px 0', textTransform: 'capitalize' }}>{dateLong}</div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', margin: '0 2px' }}>
-        <div style={{ fontSize: 'clamp(17px, calc(14.5vw - 29px), 28px)', fontWeight: 700, letterSpacing: '-0.02em', flex: 1, minWidth: 0 }}>Entraînement</div>
+        <div style={{ fontSize: 'clamp(17px, calc(14.5vw - 29px), 28px)', fontWeight: 700, letterSpacing: '-0.02em', flex: 1, minWidth: 0 }}>Séance</div>
+        {go && <button onClick={() => { vibrate(8); go('library'); }} aria-label="Tous les exercices" style={camBtn}><Icon name="list" size={19} /></button>}
         {go && <button onClick={() => { vibrate(8); go('scan'); }} aria-label="Scanner une machine" style={camBtn}>{CAM_SVG}</button>}
         <WeekGoal />
       </div>
@@ -1048,7 +1048,6 @@ export default function SportScreen({ toast, go, o }: { toast: (t: string) => vo
       </More>
       </>}
       {view === 'corps' && <>
-      <TodayForm />
       <H2>Ton corps — touche un muscle</H2>
       <BodyZones key={bump} onPlay={setPlay} onPlanned={setD} toast={toast} />
       </>}

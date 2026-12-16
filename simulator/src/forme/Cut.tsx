@@ -19,10 +19,12 @@ export interface Cut {
   decision: { text: string; deficit: number | null; level: 'ok' | 'up' | 'down' | 'wait' | 'break' };
   waist: Array<{ date: string; cm: number }>; protein: { goal: number; perKg: number };
   fat?: { pct: number; fatKg: number; leanKg: number; absKg: number; atFloorPct: number | null; absEta: string | null; neck: number } | null; neck?: number | null;
-  compo?: { points: Array<{ date: string; fat: number; muscle?: number; water?: number; leanKg: number | null; fatKg: number | null }>; last: { date: string; fat: number; muscle?: number; water?: number; leanKg: number | null; fatKg: number | null } | null; ref?: string | null; dFat?: number | null; dLean?: number | null; verdict?: string } | null;
+  compo?: { points: Array<{ date: string; fat: number; muscle?: number; water?: number; leanKg: number | null; fatKg: number | null }>; last: { date: string; fat: number; muscle?: number; water?: number; leanKg: number | null; fatKg: number | null } | null; ref?: string | null; dFat?: number | null; dLean?: number | null; verdict?: string; suspect?: { date: string; fat: number; water?: number } | null } | null;
 }
 const H2 = ({ children }: { children: string }) => <div style={{ fontSize: 19, fontWeight: 700, margin: '22px 2px 10px' }}>{children}</div>;
 const fmt = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-BE', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+/** 74.9 → « 74,9 » */
+const n1 = (n: number) => String(Math.round(n * 10) / 10).replace('.', ',');
 const dow = (d: string) => 'DLMMJVS'[new Date(`${d}T12:00:00Z`).getUTCDay()];
 
 export default function CutScreen({ toast }: { toast: (t: string) => void }) {
@@ -88,13 +90,13 @@ export default function CutScreen({ toast }: { toast: (t: string) => void }) {
       <div style={card}>
         <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}>
           {/* 02/11 : il se pèse 79,4 et voyait 80,1 (la tendance) en gros → le gros chiffre = SA pesée, la tendance en dessous */}
-          <div><div style={{ fontSize: 34, fontWeight: 680, letterSpacing: '-0.02em' }}>{w.last?.kg ?? w.current}<span style={{ fontSize: 16, color: F.muted }}> kg</span></div><div style={{ fontSize: 12, color: F.muted }}>{w.last ? <>pesée du {fmt(w.last.date)} · tendance {w.trend ?? w.current} kg<Info text="La tendance = une moyenne qui ignore l'eau du jour. Le chiffre de la balance saute de ±1 kg (eau, sel) : on suit la tendance. Pèse-toi le matin, à jeun, après les toilettes. La courbe complète est dans Progrès." /></> : 'tendance lissée'}</div></div>
+          <div><div style={{ fontSize: 34, fontWeight: 680, letterSpacing: '-0.02em' }}>{n1(w.last?.kg ?? w.current)}<span style={{ fontSize: 16, color: F.muted }}> kg</span></div><div style={{ fontSize: 12, color: F.muted }}>{w.last ? <>pesée du {fmt(w.last.date)} · tendance {n1(w.trend ?? w.current)} kg<Info text="La tendance = une moyenne qui ignore l'eau du jour. Le chiffre de la balance saute de ±1 kg (eau, sel) : on suit la tendance. Pèse-toi le matin, à jeun, après les toilettes. La courbe complète est dans Progrès." /></> : 'tendance lissée'}</div></div>
           <div style={{ marginLeft: 'auto', textAlign: 'right' }}>
             <div style={{ fontSize: 18, fontWeight: 700, color: rateColor }}>{w.rateWeek != null ? `${w.rateWeek > 0 ? '−' : '+'}${String(Math.abs(w.rateWeek)).replace('.', ',')} kg/sem` : '—'}</div>
-            <div style={{ fontSize: 12, color: F.muted }}>{w.ratePct != null ? `${w.ratePct} %/sem` : '5 pesées sur 7 j'}</div>
+            <div style={{ fontSize: 12, color: F.muted }}>{w.ratePct != null ? `${String(w.ratePct).replace('.', ',')} % par semaine` : '5 pesées sur 7 j'}</div>
           </div>
         </div>
-        {w.goalKg && <div style={{ marginTop: 6 }}><div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 5 }}><span>Objectif {w.goalKg} kg · encore {Math.max(0, Math.round(((w.last?.kg ?? w.current) - w.goalKg) * 10) / 10)} kg</span><b>{w.eta ? `vers le ${fmt(w.eta)}` : ''}</b></div><Bar value={Math.max(0, (w.points[0]?.trend ?? w.current) - w.current)} max={Math.max(0.1, (w.points[0]?.trend ?? w.current) - w.goalKg)} color={F.violet} track={F.bg2} /></div>}
+        {w.goalKg && <div style={{ marginTop: 6 }}><div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 5 }}><span>Objectif {w.goalKg} kg · encore {n1(Math.max(0, (w.last?.kg ?? w.current) - w.goalKg))} kg</span><b>{w.eta ? `vers le ${fmt(w.eta)}` : ''}</b></div><Bar value={Math.max(0, (w.points[0]?.trend ?? w.current) - w.current)} max={Math.max(0.1, (w.points[0]?.trend ?? w.current) - w.goalKg)} color={F.violet} track={F.bg2} /></div>}
         <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
           <input value={kg} onChange={e => setKg(e.target.value)} inputMode="decimal" placeholder={w.loggedToday ? 'Déjà pesé ✓ — retape pour corriger' : 'Poids ce matin (kg)'} style={{ ...input, flex: 1 }} />
           <button disabled={busy || !kg} onClick={() => void logW()} style={{ ...btn, padding: '12px 18px' }}>⚖️</button>
@@ -113,7 +115,7 @@ export default function CutScreen({ toast }: { toast: (t: string) => void }) {
 
       {/* 7 jours */}
       <H2>7 derniers jours</H2>
-      {fw && <EnergyChart days={fw} title="Ton déficit" />}
+      {fw && <EnergyChart days={fw} title="Ton déficit" scaleKcal={w.rateWeek != null && w.rateWeek > 0 ? Math.round(w.rateWeek * 1100 / 10) * 10 : null} />}
       <div style={{ ...card, display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 4, textAlign: 'center' }}>
         {c.week.map(d => <div key={d.date} style={{ display: 'grid', gap: 4, fontSize: 11.5 }}>
           <div style={{ color: F.muted, fontWeight: 600 }}>{dow(d.date)}</div>
@@ -128,8 +130,8 @@ export default function CutScreen({ toast }: { toast: (t: string) => void }) {
       <div style={card}>
         {c.lifts.length ? c.lifts.map(l => <div key={l.name} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: `1px solid ${F.line}` }}>
           <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 600, fontSize: 14.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.name}</div><div style={{ fontSize: 12, color: F.muted }}>{fmt(l.date)}{l.kg ? ` · max estimé ≈ ${Math.round(l.now)} kg` : ''}</div></div>
-          <div style={{ fontWeight: 680, whiteSpace: 'nowrap' }}>{l.kg ? <>{l.kg} kg <span style={{ color: F.muted, fontWeight: 600 }}>× {l.reps}</span></> : `${l.now} kg`}</div>
-          <div style={{ minWidth: 62, textAlign: 'right', fontSize: 13, fontWeight: 700, color: l.pct == null ? F.muted : l.pct <= -5 ? F.red : l.pct >= 0 ? F.green : F.gold }}>{l.pct == null ? 'nouveau' : `${l.pct > 0 ? '+' : ''}${l.pct} %`}</div>
+          <div style={{ fontWeight: 680, whiteSpace: 'nowrap' }}>{l.kg ? <>{String(l.kg).replace('.', ',')} kg <span style={{ color: F.muted, fontWeight: 600 }}>× {l.reps}</span></> : `${l.now} kg`}</div>
+          <div style={{ minWidth: 62, textAlign: 'right', fontSize: 13, fontWeight: 700, color: l.pct == null ? F.muted : l.pct <= -5 ? F.red : l.pct >= 0 ? F.green : F.gold }}>{l.pct == null ? 'nouveau' : `${l.pct > 0 ? '+' : l.pct < 0 ? '−' : ''}${String(Math.abs(l.pct)).replace('.', ',')} %`}</div>
         </div>) : <div style={{ fontSize: 14, color: F.muted }}>Note tes séries (kg × reps) pendant la séance : je surveille que tu ne perds pas de force.</div>}
         <div style={{ fontSize: 12, color: F.muted, marginTop: 8, display: 'flex', alignItems: 'center' }}>Meilleure série de la dernière séance<Info text="En sèche, garder ses charges = garder son muscle. Si un exercice baisse de plus de 5 % en 2 semaines, je te le dis et on ajuste." /></div>
       </div>
@@ -137,7 +139,7 @@ export default function CutScreen({ toast }: { toast: (t: string) => void }) {
       {/* Tour de taille */}
       <H2>Tour de taille</H2>
       <div style={card}>
-        {c.waist.length >= 2 ? <LineChart points={c.waist.map(x => ({ x: x.date, y: x.cm }))} unit="cm" color={F.green} /> : <div style={{ fontSize: 14, color: F.muted }}>{c.waist.length ? `${c.waist[0]!.cm} cm le ${fmt(c.waist[0]!.date)}.` : ''} Mesure-le 1 fois par semaine au nombril : c'est LE chiffre qui prouve que tu perds du gras et pas du muscle.</div>}
+        {c.waist.length >= 2 ? <LineChart points={c.waist.map(x => ({ x: x.date, y: x.cm }))} unit="cm" color={F.green} /> : <div style={{ fontSize: 14, color: F.muted }}>{c.waist.length ? `${c.waist[0]!.cm} cm le ${fmt(c.waist[0]!.date).replace(/\.$/, '')}.` : ''} Mesure-le 1 fois par semaine au nombril : c'est LE chiffre qui prouve que tu perds du gras et pas du muscle.</div>}
         <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
           <input value={cm} onChange={e => setCm(e.target.value)} inputMode="decimal" placeholder="Tour de taille (cm)" style={{ ...input, flex: 1 }} />
           <button disabled={busy || !cm} onClick={() => void logWaist()} style={{ ...btn, padding: '12px 18px' }}>📏</button>
@@ -158,7 +160,7 @@ export default function CutScreen({ toast }: { toast: (t: string) => void }) {
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: F.muted, marginTop: 4 }}><span>abdos visibles ≤ 12 %</span><span>20 %</span><span>50 %</span></div>
           <div style={{ fontSize: 14, lineHeight: 1.45, marginTop: 10 }}>
             {c.fat.pct <= 12 ? '🔥 Abdos visibles : tu y es. Maintenant on construit (pecs, bras) sans reprendre de gras.'
-              : c.fat.atFloorPct != null ? <><Ico e="🎯" />À <b>75 kg</b> (ton plancher) tu seras vers <b>{String(c.fat.atFloorPct).replace('.', ',')} %</b>. Pour descendre à 12 % sans passer sous 75 kg : <b>recomposition</b> — muscle en plus, gras en moins, à poids stable.</>
+              : c.fat.atFloorPct != null ? <><Ico e="🎯" />À <b>{w.goalKg} kg</b> (ton plancher) tu seras vers <b>{String(c.fat.atFloorPct).replace('.', ',')} %</b>. Pour descendre à 12 % sans passer sous {w.goalKg} kg : <b>recomposition</b> — muscle en plus, gras en moins, à poids stable.</>
               : <><Ico e="🎯" />Abdos visibles (~12 %) vers <b>{String(c.fat.absKg).replace('.', ',')} kg</b>{c.fat.absEta ? <> — à ton rythme, vers le <b>{fmt(c.fat.absEta)}</b></> : ''}, si tu gardes tes charges.</>}
           </div>
           <div style={{ fontSize: 11.5, color: F.muted, marginTop: 6, display: 'flex', alignItems: 'center' }}>Estimation ±3 %<Info text="Méthode US Navy (taille + cou + hauteur), précision ±3 %. Mesure la taille au nombril, le cou sous la pomme d'Adam." /></div>
@@ -172,6 +174,7 @@ export default function CutScreen({ toast }: { toast: (t: string) => void }) {
       {/* 23/11 : balance à impédance de la salle (capture envoyée à Dzaryx sur Telegram) */}
       <H2>Balance de la salle</H2>
       <div style={card}>
+        {c.compo?.suspect && <div style={{ display: 'flex', gap: 10, fontSize: 13.5, lineHeight: 1.45, marginBottom: 14, paddingBottom: 14, borderBottom: `1px solid ${F.line}` }}><Icon name="alert" size={18} color={F.gold} /><span>La mesure du {fmt(c.compo.suspect.date)} ({n1(c.compo.suspect.fat)} % de gras{c.compo.suspect.water ? `, ${n1(c.compo.suspect.water)} % d'eau` : ''}) est impossible en si peu de temps. Je ne la compte pas : refais-la à jeun, pieds secs.</span></div>}
         {c.compo?.last ? <>
           <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', alignItems: 'baseline' }}>
             <div><div style={{ fontSize: 30, fontWeight: 680 }}>{String(c.compo.last.fat).replace('.', ',')} <span style={{ fontSize: 15, color: F.muted }}>% gras</span></div>{c.compo.last.fatKg != null && <div style={{ fontSize: 12.5, color: F.muted }}>≈ {String(c.compo.last.fatKg).replace('.', ',')} kg de gras</div>}</div>

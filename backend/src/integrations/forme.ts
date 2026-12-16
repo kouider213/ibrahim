@@ -752,6 +752,20 @@ export async function askFormeCoach(question: string, uid: Uid = 'kouider', mode
   const p = await getFormeProfile(uid);
   let ctx = await formeText(uid);
   if (p.goal === 'muscle') { const bp = await import('./forme-food.js').then(m => m.bulkPlan(uid)).catch(() => null); if (bp) ctx += `\nPLAN PRISE DE MASSE : ${bp.kcal} kcal/jour (dépense ${bp.tdee} + ${bp.surplus}), protéines ${bp.prot} g, +${bp.kgWeek} kg/semaine visé, ${bp.weightKg} → ${bp.targetKg} kg.`; }
+  // 16/12 : pour Kouider, « Demande à Dzaryx » = son coach santé complet (montre, sommeil, séances, repas, sèche, dossier) — avant,
+  // il ne voyait pas la montre et refusait toute question de nourriture alors que le compteur Repas est dans l'app.
+  if (uid === 'kouider') {
+    const [live, snap, dossier] = await Promise.all([
+      import('./forme-brain.js').then(m => m.formeLiveContext()).catch(() => ''),
+      import('./forme-cut.js').then(m => m.formeSnapshot()).catch(() => ''),
+      import('./health-advisor.js').then(m => m.isHealthQuestion(question) ? m.healthDossier() : '').catch(() => ''),
+    ]);
+    const { FORME_STYLE } = await import('./forme-brain.js');
+    const r = await createAnthropic().messages.create({ model: 'claude-sonnet-5-5', max_tokens: 900,
+      system: `Tu es Dzaryx, le coach santé et sport personnel de Kouider, dans son app FORME. Tu as sous les yeux ses vraies données.\n${FORME_STYLE}\n- Réponds D'ABORD à sa question en une phrase, puis relie à SES chiffres (2 ou 3, pas plus), puis UNE action pour aujourd'hui.\n- Donnée « pas reçue » ou partielle : dis-le, ne la devine pas.\n- Nourriture : seulement des idées simples, halal, qui tiennent dans ses calories restantes ; jamais manger moins que sa cible ; une seule dose de whey à la fois ; après 21 h, on ne rattrape pas les protéines du jour, on prépare demain.\n- Donne l'heure exacte quand tu parles du coucher. Ton calme et juste : pas d'exagération (« détruit tes gains », « ton corps mange ton muscle »), une cause n'est dite certaine que si ses chiffres la montrent.\n- Son traitement est privé : tiens-en compte pour les interactions, mais écris seulement « ton traitement », jamais son nom ni sa dose.\n- Douleur, malaise, essoufflement, symptôme qui dure → médecin ; urgence → 112. Jamais de diagnostic.`,
+      messages: [{ role: 'user', content: `${[live, snap, dossier ? `DOSSIER SANTÉ :\n${dossier}` : '', ctx].filter(Boolean).join('\n\n')}\n\nQUESTION DE KOUIDER : ${question.slice(0, 800)}` }] }, QUALITY);
+    return textOf(r).trim();
+  }
   const res = await createAnthropic().messages.create({ model: 'claude-sonnet-5-5', max_tokens: 900,
     system: `Tu es le coach SPORT FORME de ${p.name || 'cette personne'} (musculation, cardio, technique, récupération, salle), qui vit à Bruxelles. ${p.goal === 'muscle' ? 'Son objectif : PRENDRE DU MUSCLE (prise de masse, surplus calorique) — tu peux conseiller sur l\'alimentation pour la prise de masse (assez de calories et de protéines, aliments halal simples), jamais de régime restrictif.' : 'Tu ne donnes AUCUN conseil de régime / recettes : si on t\'en demande, renvoie vers l\'onglet Repas (photo du plat).'}\nRéponds simplement, concret, chaleureux, ${mode ? '20' : '8'} lignes max. Questions médicales (dose, effets graves : douleur au ventre forte et persistante, vomissements répétés, malaise) → son médecin ou le 112 en urgence.${p.lang === 'ar' ? ' Réponds en arabe littéraire.' : ' Réponds en français.'}`,
     messages: [{ role: 'user', content: `${ctx}\n\nQUESTION : ${question.slice(0, 800)}` }] }, QUALITY);
@@ -838,6 +852,10 @@ export async function formeOverview(uid: Uid = 'kouider') {
   };
 }
 
+/** Vide les caches de l'état physique (nuit, poids, montre… viennent de changer). */
+export async function freshHealth(): Promise<void> {
+  await Promise.all([import('./health-hub.js').then(m => m.clearHealthCache()), import('./forme-cut.js').then(m => m.clearFormeSnapshot()), import('./forme-brain.js').then(m => m.clearFormeContext())]).catch(() => {});
+}
 export async function logForme(kind: string, b: Record<string, unknown>, date = localNow().date, uid: Uid = 'kouider'): Promise<FormeDay> {
   const n = (v: unknown) => { const x = Number(v); return Number.isFinite(x) ? x : 0; };
   let pmKept = false;
@@ -865,7 +883,7 @@ export async function logForme(kind: string, b: Record<string, unknown>, date = 
     else if (kind === 'injection' && uid !== 'ami' && !INJ_NOT_WEGOVY.test(String(b.dose ?? ''))) d.injection = { at: Date.now(), site: String(b.site ?? '').slice(0, 30), ...(b.dose ? { dose: String(b.dose).slice(0, 20) } : {}) };
     else if (kind === 'injection-del') delete d.injection;
     else if (kind === 'side') (d.sides ??= []).push({ what: String(b.what ?? '').slice(0, 40), level: Math.min(3, Math.max(1, n(b.level) || 1)), at: Date.now() });
-    else if (kind === 'sleep' && n(b.hours) > 0) d.sleep = Math.min(14, Math.round(n(b.hours) * 2) / 2);
+    else if (kind === 'sleep' && n(b.hours) > 0) d.sleep = Math.min(14, Math.round(n(b.hours) * 4) / 4);
     else if (kind === 'steps' && n(b.steps) >= 0) d.steps = Math.min(80000, Math.round(n(b.steps)));
     else if (kind === 'workout') d.workout = { session: n(b.session), label: String(b.label ?? '').slice(0, 40), sets: (Array.isArray(b.sets) ? b.sets as WorkoutLog['sets'] : []).slice(0, 80).map(s => ({ ex: String(s.ex), ...(n(s.kg) > 0 ? { kg: n(s.kg) } : {}), ...(n(s.reps) > 0 ? { reps: n(s.reps) } : {}) })), ...(n(b.durationMin) > 0 ? { durationMin: n(b.durationMin) } : {}), ...(n(b.rpe) > 0 ? { rpe: n(b.rpe) } : {}), at: Date.now() };
   });
@@ -888,6 +906,8 @@ export async function logForme(kind: string, b: Record<string, unknown>, date = 
     all.sort((a, z) => a.date.localeCompare(z.date));
     await kvSet('health:daily', JSON.stringify(all.slice(-120))).catch(() => {});
   }
+  // 16/12 : ce qu'il vient de noter est connu tout de suite par l'onglet Santé ET par Dzaryx (avant : jusqu'à 10 min de retard)
+  if (uid === 'kouider') await freshHealth();
   return d;
 }
 

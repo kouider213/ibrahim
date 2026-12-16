@@ -2,7 +2,6 @@
 // Avant : chaque message (repas, soir, bilan, avis de séance) avait son propre prompt, sans savoir ce qui se passait
 // dans la journée → conseils à côté (2e dîner alors qu'il avait mangé, séance alors que c'est jour maison…).
 // Maintenant : même style « coach pro » partout + le contexte RÉEL du jour, calculé par le code (jamais inventé).
-import { kvGet } from './app-store.js';
 import { localNow } from './morning-routine.js';
 
 /** Style commun à tous les messages du coach FORME (Telegram texte brut). */
@@ -17,6 +16,7 @@ export const FORME_STYLE = `STYLE COACH PRO (obligatoire) :
 
 let cache: { at: number; text: string } | null = null;
 
+export function clearFormeContext(): void { cache = null; }
 /** Ce que le coach doit savoir de SA journée (Kouider), en 4-8 lignes. Caché 10 min. */
 export async function formeLiveContext(): Promise<string> {
   if (cache && Date.now() - cache.at < 10 * 60_000) return cache.text;
@@ -34,12 +34,9 @@ export async function formeLiveContext(): Promise<string> {
   if (ready) bits.push(`État de ses muscles : ${ready.replace(/\n/g, ' ; ')}.`);
   const rules = await import('./sport-coach.js').then(m => m.readSportRules()).catch(() => []);
   if (rules.length) bits.push(`Ses règles sport (à respecter sans exception) : ${rules.map(r => r.text).join(' ; ')}.`);
-  try {
-    const h = JSON.parse((await kvGet('health:daily')) ?? '[]') as Array<{ date: string; sleep_h?: number; steps?: number }>;
-    const t = h.find(x => x.date === date);
-    if (t?.sleep_h) bits.push(`Nuit dernière : ${t.sleep_h} h de sommeil${t.sleep_h < 6.5 ? ' (court : récupération et faim plus difficiles)' : ''}.`);
-    if (t?.steps) bits.push(`Pas aujourd'hui : ${t.steps}.`);
-  } catch { /* */ }
+  // 16/12 : l'état de santé complet, le même que l'onglet Santé de FORME (avant : seulement la nuit et les pas)
+  const health = await import('./health-hub.js').then(m => m.healthBrief()).catch(() => '');
+  if (health) bits.push(health);
   const prof = await import('./forme.js').then(m => m.getFormeProfile('kouider')).catch(() => null);
   if (prof?.weightKg) bits.push(`Poids : ${prof.weightKg} kg${prof.targetKg ? `, objectif ${prof.targetKg} kg` : ''}.`);
   const prods = await import('./forme-food.js').then(m => m.myProducts('kouider')).catch(() => []);

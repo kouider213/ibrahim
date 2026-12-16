@@ -706,10 +706,10 @@ export async function morningSleepMessage(force = false): Promise<string | null>
   return `🌅 Ta nuit & ta journée\n${say}`;
 }
 
-/** Message du soir avant de dormir : bilan calories + coucher (heure selon le réveil de demain) + montre. */
-export async function eveningSleepMessage(): Promise<string | null> {
+/** Heure de coucher de ce soir pour 7 h 30 de sommeil (réveil de demain, séance annulée, dette de sommeil) — le message du soir
+ *  ET l'onglet Santé de FORME disent la même heure. null = pas de réveil fixé demain. */
+export async function bedtimeTonight(): Promise<{ wake: string | null; bed: string | null; adv: { minutes: number; why: string } }> {
   const { date, weekday } = localNow();
-  const b = await foodBudget('kouider', date);
   const cfg = await import('./morning-routine.js').then(m => m.getRoutineConfig()).catch(() => null);
   const tomorrow = cfg?.days[(weekday + 1) % 7];
   let wake = tomorrow?.kind !== 'none' ? tomorrow?.wake ?? null : null;   // 21/11 : dimanche « none » gardait réveil 05:00 → coucher conseillé trop tôt
@@ -719,7 +719,15 @@ export async function eveningSleepMessage(): Promise<string | null> {
   let bed = wake ? (() => { const [h, m] = wake.split(':').map(Number); const t = (h! * 60 + m! - 7.5 * 60 - 15 - adv.minutes + 1440) % 1440; return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; })() : null;
   // jamais une heure de coucher déjà passée : au plus tôt dans 30 min
   const nowMin = (() => { const [h, m] = localNow().hhmm.split(':').map(Number); return h! * 60 + m!; })();
-  if (bed) { const [bh, bm] = bed.split(':').map(Number); const bMin = bh! * 60 + bm!; if (bMin >= 12 * 60 && bMin < nowMin + 30) { const t = Math.min(nowMin + 30, 23 * 60 + 59); bed = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; } }
+  if (bed) { const [bh, bm] = bed.split(':').map(Number); const bMin = bh! * 60 + bm!; if (bMin >= 12 * 60 && bMin < nowMin + 30) { const t = Math.min(Math.ceil((nowMin + 30) / 5) * 5, 23 * 60 + 55); bed = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; } }
+  return { wake, bed, adv };
+}
+
+/** Message du soir avant de dormir : bilan calories + coucher (heure selon le réveil de demain) + montre. */
+export async function eveningSleepMessage(): Promise<string | null> {
+  const { date } = localNow();
+  const b = await foodBudget('kouider', date);
+  const { wake, bed, adv } = await bedtimeTonight();
   const all = await health();
   const last = all.find(x => x.date === date)?.sleep_h;
   const facts = [budgetFacts(b), wake ? `Réveil demain : ${wake} → pour 7 h 30 de sommeil il doit être au lit vers ${bed}${adv.minutes ? ` (avancé de ${adv.minutes} min : ${adv.why})` : ''}.` : '', last ? `Nuit dernière : ${last} h.` : '', await dayContext(addDays(date, 1)).then(x => x ? `DEMAIN — ${x}` : '')].filter(Boolean).join('\n');

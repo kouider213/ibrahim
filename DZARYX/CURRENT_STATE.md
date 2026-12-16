@@ -2,9 +2,12 @@
 
 > **CE FICHIER EST MIS À JOUR À CHAQUE FIN DE SESSION.**
 > Tout agent AI lit ce fichier EN PREMIER pour savoir où en est le projet.
-> Dernière mise à jour : **2026-12-15**.
+> Dernière mise à jour : **2026-12-16**.
 
 ---
+
+## ⚡ Session 2026-12-16 — FORME : onglet Santé
+- App v393 + backend : état unique `healthToday()` / `healthBrief()` (health-hub.ts), lu par l'app et par tous les cerveaux.
 
 ## ⚡ Session 2026-12-15 — FORME : carte du corps qui remplace la séance prévue
 - App v392 + backend : voir CHANGELOG. État dans `kouider:sport:state`.swapped. Photos d'exercices : 784 revus.

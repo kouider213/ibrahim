@@ -141,9 +141,7 @@ router.get('/food/week', async (req, res) => {
 // 02/11 : heure du dernier envoi de la montre (Raccourci « Dzaryx Santé ») → l'app le relance tout seul s'il est vieux
 router.get('/watch-sync', async (req, res) => {
   if (U(req) !== 'kouider') { res.json({ at: null }); return; }
-  const { kvGet } = await import('../../integrations/app-store.js');
-  const at = Number(await kvGet('health:lastsync').catch(() => null)) || null;
-  res.json({ at });
+  res.json({ at: await (await import('../../integrations/health-hub.js')).lastWatchSync() });
 });
 
 router.get('/food/burn', async (req, res) => {
@@ -229,6 +227,12 @@ router.get('/watch', async (req, res) => {
     res.json({ ok: true, last: eff ? { ...days[days.length - 1], ...eff.day } : days[days.length - 1] ?? null, lastSync: days[days.length - 1]?.date ?? null, at: Date.now(), days: days.slice(-14), usual: { rhr: avg('rhr'), hrv: avg('hrv'), steps: avg('steps'), sleep_h: avg('sleep_h') },
       readiness: await w.readiness().catch(() => null), series: (await w.readinessSeries().catch(() => [])).slice(-14) });
   } catch (err) { fail(res, err); }
+});
+
+// 🩺 SANTÉ (16/12) : l'état du jour complet (onglet Santé) — le même que lit Dzaryx sur Telegram et au téléphone
+router.get('/health', async (req, res) => {
+  if (U(req) !== 'kouider') { res.json({ ok: false }); return; }
+  try { res.json(await (await import('../../integrations/health-hub.js')).healthToday()); } catch (err) { fail(res, err); }
 });
 
 // 🏃 COURSE GPS (01/11, façon Strava) : sorties enregistrées au GPS, tout recalculé côté serveur
