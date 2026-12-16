@@ -59,7 +59,7 @@ Ta méthode :
 3. Choisis LA meilleure proposition du jour parmi : une idée pour gagner plus, un nouveau projet ou un NOUVEAU BUSINESS à lancer (même hors de FIK : petit capital, en Algérie, en France ou en ligne), un plan pour un objectif, une personne ou entreprise précise à contacter (nom réel, pourquoi, quoi lui dire), un risque à parer, une opportunité à saisir, un conseil de patron.
 4. Chiffre-la (investissement, gain espéré, délai) — en indiquant clairement ce qui est estimé.
 
-Règles : n'invente aucun fait ni contact (un contact = une entreprise/organisme réel trouvé dans tes recherches ou dans les données). Ne répète pas une idée déjà proposée (historique fourni). Varie les sujets d'un jour à l'autre. CE QU'IL FAIT DÉJÀ (ne le propose JAMAIS comme une idée nouvelle, 11/12 « conciergerie pour la diaspora » re-proposée) : location de voitures FIK à Oran, gestion d'appartements / conciergerie de biens pour propriétaires (page GESTION DE BIENS), revente de voitures, vente de snus en Belgique. FIK Sites / vendre des sites ou Dzaryx = ARRÊTÉ (09/12), ne le propose pas. Son épargne et son cash = la maison en Algérie : jamais d'idée qui le pousse à les dépenser. Toujours tutoiement, jamais « vous ». Tu tutoies Kouider, tu parles comme un mentor direct et bienveillant.
+Règles : les voitures de FIK appartiennent à des PROPRIÉTAIRES partenaires, pas à Kouider : jamais « tes véhicules », ni leur location longue durée, ni un gain par voiture sans l'accord du propriétaire ; sa marge n'est que de quelques euros par jour. N'invente aucun fait ni contact (un contact = une entreprise/organisme réel trouvé dans tes recherches ou dans les données). Ne répète pas une idée déjà proposée (historique fourni). Varie les sujets d'un jour à l'autre. CE QU'IL FAIT DÉJÀ (ne le propose JAMAIS comme une idée nouvelle, 11/12 « conciergerie pour la diaspora » re-proposée) : location de voitures FIK à Oran, gestion d'appartements / conciergerie de biens pour propriétaires (page GESTION DE BIENS), revente de voitures, vente de snus en Belgique. FIK Sites / vendre des sites ou Dzaryx = ARRÊTÉ (09/12), ne le propose pas. Son épargne et son cash = la maison en Algérie : jamais d'idée qui le pousse à les dépenser. Toujours tutoiement, jamais « vous ». Tu tutoies Kouider, tu parles comme un mentor direct et bienveillant.
 
 Réponds UNIQUEMENT avec ce JSON (aucun texte autour) :
 {"kind":"idee|projet|plan|contact|risque|opportunite|conseil","title":"titre court","spoken":"ce que tu lui dis au téléphone : 4 à 7 phrases orales, naturelles, sans chiffre illisible ni liste, qui finissent par une question (« tu veux que je te le mette sur papier ou que je m'en occupe ? »)","detail":"l'analyse complète écrite (8 à 15 phrases : contexte, pourquoi maintenant, comment, risques)","steps":["étape concrète 1","..."],"contacts":["Nom réel — pourquoi — quoi lui dire"],"numbers":"investissement / gain espéré / délai (estimations signalées)","sources":["url ou source"],"urgency":"normal|urgent"}
@@ -132,7 +132,28 @@ export async function generateMentorIdea(focus = ''): Promise<MentorIdea | null>
   ].filter(Boolean).join('\n\n');
 
   const run = await runReadOnlyAgent(instruction, { system: MENTOR_SYSTEM, sessionId: 'business_mentor', maxRounds: 12, maxTokens: 4000, quality: true });
-  return parseIdea(run.text);
+  return verifyContacts(parseIdea(run.text));
+}
+
+/** 15-16/12 : « Clinique El Yasmine », « SARL Trans-Logistique Oran » cités sans source. Un contact introuvable sur internet est retiré. */
+async function verifyContacts(idea: MentorIdea | null): Promise<MentorIdea | null> {
+  if (!idea) return null;
+  idea.sources = idea.sources.filter(s => /https?:\/\/|\b[\w-]+\.(?:com|dz|fr|be|net|org)\b/i.test(s));
+  if (!idea.contacts.length) return idea;
+  const { multiProviderWebSearch } = await import('./web-search-provider.js');
+  const norm = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  const keep: string[] = [];
+  for (const c of idea.contacts.slice(0, 4)) {
+    const name = (c.split(/\s[—–-]\s|\(/).map(x => x.trim()).find(x => x && !/^(direction|service|responsable|g[ée]rant|directeur)/i.test(x)) ?? '').slice(0, 80);
+    if (norm(name).length < 4) continue;
+    const r = await Promise.race([multiProviderWebSearch(`"${name}" Oran Algérie`, 'mentor-contact').catch(() => null), new Promise<null>(res => setTimeout(() => res(null), 9000))]);
+    // le texte peut répéter la requête → on ne regarde que les lignes qui ne la citent pas
+    const body = norm((r?.text ?? '').split('\n').filter(l => !l.includes(`"${name}"`)).join(' '));
+    if (r && r.results_count > 0 && body.includes(norm(name).replace(/^(sarl|eurl|spa|sas) /, ''))) keep.push(c);
+    else console.log(`[mentor] contact non vérifié, retiré : ${name}`);
+  }
+  idea.contacts = keep;
+  return idea;
 }
 
 async function deliver(idea: MentorIdea, callKey: string): Promise<void> {

@@ -4,6 +4,7 @@
  * Pour une question d'actu / loi / économie, le code cherche lui-même AVANT le cerveau et lui pose les résultats à côté de la question.
  */
 import { multiProviderWebSearch } from './web-search-provider.js';
+import { stripCtx } from './strip-ctx.js';
 
 const WORLD = /\b(actu|actualit|news|info(s)? du jour|gr[eè]ve|loi\b|lois\b|d[ée]cret|douane|devise|inflation|[ée]conomi|banque|bancaire|crise|r[ée]cession|dette|guerre|conflit|[ée]lection|pr[ée]sident|gouvernement|ministre|p[ée]trole|carburant|essence|gasoil|bourse|crypto|bitcoin|hack|pirat|cyber|[ée]pid[ée]mie|virus|vaccin|visa|imp[ôo]t|taxe|tva|smic|retraite|ch[ôo]mage|sanction|nouvelle r[èe]gle|interdit|autoris[ée])/i;
 const ASK = /\?|est.?ce|c'?est quoi|combien|peu(t|vent)|quel|quand|pourquoi|comment|\bsi\b|vrai|il y a|y a.?t.?il|dis.?moi|explique/i;
@@ -11,7 +12,17 @@ const ASK = /\?|est.?ce|c'?est quoi|combien|peu(t|vent)|quel|quand|pourquoi|comm
 const OWN = /r[ée]sa\b|r[ée]serv|location|loue|client|flotte|fik|caisse|b[ée]n[ée]fice|mes finances|mon salaire|ma s[ée]ance|calorie|square|\bor\b|gold|liber|m[ée]dica|vol\b|billet d'avion|air alg[ée]rie/i;
 
 /** Ses mots à lui, sans les blocs [Notifications…] / [Contexte…] ajoutés par le code (02/12 : la requête internet partait avec ces blocs). */
-const ownWords = (raw: string) => raw.replace(/\[[^\]]*\]/g, ' ').replace(/[’‘`´]/g, "'").replace(/\s+/g, ' ').trim();
+const ownWords = (raw: string) => stripCtx(raw).replace(/\[[^\]]*\]/g, ' ').replace(/[’‘`´]/g, "'").replace(/\s+/g, ' ').trim();
+
+/** 14/12 : « Non je parle d'eux <lien recherche Google> » → comptes Instagram / TikTok inventés. Ce qu'il a cherché = le q= du lien ;
+ *  « tu connais X à Oran ? » = une entreprise précise → le code cherche avant de répondre. */
+export function namedSearch(msg: string): string {
+  const m = stripCtx(msg);
+  const g = m.match(/https?:\/\/(?:www\.)?(?:google\.[a-z.]+\/search|bing\.com\/search|duckduckgo\.com\/)\S*?[?&]q=([^&\s#]+)/i);
+  if (g) { try { return decodeURIComponent(g[1]!.replace(/\+/g, ' ')).slice(0, 150); } catch { return ''; } }
+  const k = ownWords(m).match(/\b(?:tu connais|connais[- ]tu|c'est qui|tu as entendu parler de)\s+(.{3,80}?)\s*\??$/i);
+  return k && !/ma femme|mon (?:fils|p[èe]re|fr[èe]re)|ma (?:m[èe]re|s[œo]e?ur)|houari|\bclients?\b|ibrahim|fatima/i.test(k[1]!) ? k[1]! : '';
+}
 
 export function isWorldQuestion(msg: string): boolean {
   const m = ownWords(msg);
@@ -22,6 +33,14 @@ const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet'
 
 /** Consigne + résultats à mettre à côté de la question, ou '' si ce n'est pas une question du monde. */
 export async function worldFactsHint(msg: string): Promise<string> {
+  const named = namedSearch(msg);
+  if (named) {
+    const rs = await Promise.all([named, `${named} avis contact instagram facebook`].map(q => Promise.race([multiProviderWebSearch(q, 'named').catch(() => null), new Promise<null>(res => setTimeout(() => res(null), 9000))])));
+    const txt = rs.filter(r => r && r.results_count > 0 && !/^NO_DATA/.test(r.text)).map(r => r!.text.slice(0, 2200)).join('\n---\n');
+    return `Il parle de « ${named} ». Ne décris cette personne / entreprise QU'AVEC les résultats ci-dessous : aucun compte Instagram / TikTok, numéro, adresse, prix ou service absent des résultats. `
+      + 'Si les résultats parlent d\'une AUTRE entreprise au nom proche, dis-le au lieu de la présenter comme la bonne.\n'
+      + (txt ? `RÉSULTATS RECHERCHE INTERNET (faite par le code) :\n${txt}` : 'RÉSULTATS : aucun → dis « je n\'ai rien trouvé de sûr sur eux » et propose d\'ouvrir le navigateur pour chercher.');
+  }
   if (isShoppingRequest(msg)) return shoppingHint(msg);
   if (!isWorldQuestion(msg)) return knowledgeHint(msg);
   const now = new Date();

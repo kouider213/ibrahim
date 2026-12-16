@@ -20,12 +20,21 @@ const SERVICE_WARN_KM = 1000;
 
 const phoneKey = (p?: string | null) => { const d = (p ?? '').replace(/\D/g, ''); return d.length >= 8 ? d.slice(-9) : ''; };
 
+/** 16/12 : clients de test (« 1340101104104 »), numéro de FIK saisi à la place du client → pas de lien. */
+export function realPhone(d: string): boolean {
+  if (d.length < 9 || d.length > 14 || d.startsWith('0') || d.endsWith('466311469')) return false;
+  if (d.startsWith('213')) return /^213[5-7]\d{8}$/.test(d);
+  if (d.startsWith('33') || d.startsWith('32')) return d.length === 11 || (d.startsWith('32') && d.length === 10);
+  return d.startsWith('1') ? d.length === 11 : true;
+}
+
 /** Lien wa.me avec message pré-rempli (numéro local algérien 0X… → +213). '' si pas de numéro. */
 export function waLink(phone: string | null | undefined, text: string): string {
   let d = (phone ?? '').replace(/\D/g, '');
   if (d.startsWith('00')) d = d.slice(2);
+  else if (d.length === 10 && /^04[5-9]/.test(d)) d = `32${d.slice(1)}`;   // 16/12 : 0491… = mobile belge, pas algérien
   else if (d.length === 10 && d.startsWith('0')) d = `213${d.slice(1)}`;
-  if (d.length < 9) return '';
+  if (!realPhone(d)) return '';
   return `https://wa.me/${d}?text=${encodeURIComponent(text)}`;
 }
 
@@ -309,12 +318,12 @@ async function loyaltyNudges(ended: Array<{ client_name: string; client_phone: s
 
 // ── 6. Offre flash : voiture libre le week-end qui vient ─────────────────────
 
-type FlashCar = { id: string; name: string; category: string | null; resale_price: number | null; currency: string | null };
+type FlashCar = { id: string; name: string; category: string | null; base_price: number | null; resale_price: number | null; currency: string | null };
 
 function flashText(first: string, car: string, price: string, lang: string): string {
   if (lang === 'ar') return `مرحباً ${first}! 🚗 ${car} متاحة نهاية هذا الأسبوع عند Fik Conciergerie: عرض خاص -${FLASH_DISCOUNT}% → ${price} في اليوم. أجبنا للحجز. — Kouider`;
-  if (lang === 'en') return `Hello ${first}! 🚗 The ${car} is free this weekend at Fik Conciergerie: flash offer -${FLASH_DISCOUNT}% → ${price}/day. Reply to book it. — Kouider`;
-  return `Bonjour ${first} ! 🚗 La ${car} est libre ce week-end chez Fik Conciergerie : offre flash -${FLASH_DISCOUNT} % → ${price}/jour. Répondez à ce message pour la réserver. — Kouider`;
+  if (lang === 'en') return `Hello ${first}! 🚗 The ${car} this weekend at Fik Conciergerie: flash offer -${FLASH_DISCOUNT}% → ${price}/day. Reply to book it. — Kouider`;
+  return `Bonjour ${first} ! 🚗 La ${car} ce week-end chez Fik Conciergerie : offre flash -${FLASH_DISCOUNT} % → ${price}/jour. Répondez à ce message pour la réserver. — Kouider`;
 }
 
 /**
@@ -330,13 +339,15 @@ export async function flashOffers(maxPerCar = 4): Promise<{ text: string; count:
   const from = ymd(thu), to = ymd(new Date(thu.getTime() + 2 * 86_400_000));
 
   const [{ data: cars }, { data: busy }, { data: past }] = await Promise.all([
-    supabase.from('cars').select('id, name, category, resale_price, currency').eq('available', true),
+    supabase.from('cars').select('id, name, category, base_price, resale_price, currency').eq('available', true),
     supabase.from('bookings').select('car_id').in('status', ['PENDING', 'CONFIRMED', 'ACTIVE']).lte('start_date', to).gte('end_date', from),
     supabase.from('bookings').select('client_name, client_phone, client_lang, car_id, start_date, end_date, status').in('status', ['CONFIRMED', 'ACTIVE', 'COMPLETED']).order('start_date', { ascending: false }).limit(1000),
   ]);
   const taken = new Set(((busy ?? []) as { car_id: string }[]).map(b => b.car_id));
-  const free = ((cars ?? []) as FlashCar[]).filter(c => !taken.has(c.id) && c.resale_price);
-  if (!free.length) return { text: `Toutes les voitures sont louées du ${from} au ${to}. 👍`, count: 0 };
+  // 16/12 : −10 % mangeait toute la marge (4 € de remise pour quelques euros de marge) → seulement si le bénéfice reste ≥ 3 €/jour
+  const keepsMargin = (c: FlashCar) => !!c.resale_price && (!c.base_price || c.resale_price * (100 - FLASH_DISCOUNT) / 100 - c.base_price >= 3);
+  const free = ((cars ?? []) as FlashCar[]).filter(c => !taken.has(c.id) && c.resale_price).filter(keepsMargin);
+  if (!free.length) return { text: `Pas d'offre flash du ${from} au ${to} : soit les voitures sont louées, soit −${FLASH_DISCOUNT} % ne laisse plus assez de bénéfice.`, count: 0 };
 
   const catOf = new Map(((cars ?? []) as FlashCar[]).map(c => [c.id, (c.category ?? '').toLowerCase()]));
   const rows = (past ?? []) as Array<{ client_name: string; client_phone: string | null; client_lang: string | null; car_id: string; end_date: string; status: string }>;
@@ -352,25 +363,28 @@ export async function flashOffers(maxPerCar = 4): Promise<{ text: string; count:
       const pk = phoneKey(b.client_phone);
       if (!pk || used.has(pk) || upcoming.has(pk)) continue;
       if (b.car_id !== car.id && (!cat || catOf.get(b.car_id) !== cat)) continue;
-      const first = titleCase(b.client_name.split(/\s/)[0] ?? b.client_name);
+      const first = titleCase(b.client_name.trim());   // nom complet : « Delli Faycel » = nom de famille d'abord
       const link = waLink(b.client_phone, flashText(first, car.name, price, b.client_lang ?? 'fr'));
       if (!link) continue;
       used.add(pk);
       lines.push(`• ${b.client_name} 👉 ${link}`);
       if (lines.length >= maxPerCar) break;
     }
-    if (!lines.length) { blocks.push(`🚗 ${car.name} — libre, mais aucun ancien client de ce type de voiture à contacter.`); continue; }
+    if (!lines.length) continue;
     count += lines.length;
     blocks.push(`🚗 ${car.name} (${car.category ?? '—'}) → ${price}/jour au lieu de ${car.resale_price} :\n${lines.join('\n')}`);
   }
   return {
     count,
-    text: [`⚡ OFFRE FLASH — voitures libres du ${from} au ${to} (-${FLASH_DISCOUNT} %). Rien n'est envoyé : appuie sur un lien si tu es d'accord, WhatsApp s'ouvre avec le message.`, ...blocks].join('\n\n'),
+    text: [`⚡ OFFRE FLASH — voitures sans location FIK du ${from} au ${to} (-${FLASH_DISCOUNT} %). Rien n'est envoyé : appuie sur un lien si tu es d'accord, WhatsApp s'ouvre avec le message.`, ...blocks].join('\n\n'),
   };
 }
 
 /** Mercredi matin : offre flash du week-end prête, si au moins un client à contacter. */
 export async function jobFlashOffer(): Promise<string> {
+  // 16/12 : fêtes (15/12 → 10/01) et été = presque complet, pas de remise
+  const md = today().ymd.slice(5);
+  if (md >= '12-10' || md <= '01-10' || (md >= '06-25' && md <= '09-05')) return 'haute saison : pas de remise';
   const { text, count } = await flashOffers();
   if (!count) return `aucune offre (${text.slice(0, 80)})`;
   emitProactive(`⚡ Offre flash prête : ${count} ancien(s) client(s) pour les voitures libres ce week-end`, 'reminder', text, 'kouider', 'bookings');

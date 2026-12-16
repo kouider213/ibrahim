@@ -769,6 +769,7 @@ async function closePastDays(st: SportState): Promise<string[]> {
 export async function sportSessionFor(date: string): Promise<string | null> {
   const st = await getState();
   const p = st.plan[date];
+  if (!p && new Date(`${date}T12:00:00Z`).getUTCDay() === 4) return 'Jeudi : magasin, pas de séance à la salle.';   // 16/12 « pas de sport (fatigue) » un jour de travail
   if (!p) return st.skips[date] ? `Pas de sport ce jour-là (${st.skips[date]}).` : null;
   return `${hm(Date.parse(p.start))}–${hm(Date.parse(p.end))} · ${sessionText(p.type, p.minutes, await readSportLog(), false, date)}`;
 }
@@ -902,6 +903,21 @@ export async function sportToday(day?: string): Promise<{ date: string; slot: Pl
   const date = day ?? localNow().date;   // 30/11 : le message du soir parlait de DEMAIN avec la séance d'AUJOURD'HUI
   const slot = st.plan[date] ?? null;
   return { date, slot, label: slot ? dayLabel(date, slot.type) : null, arrived: !!st.arrived[date], skipped: !!st.skips[date] };
+}
+
+/** 16/12 : « ta séance est quasi finie, comment tu t'es senti ? » et « séance DOS faite à 6 h » alors qu'il n'y était pas allé.
+ *  Prévu ≠ fait : ce que Dzaryx a le droit d'affirmer sur la séance d'aujourd'hui. */
+export async function sportStatusLine(): Promise<string> {
+  const st = await getState(), { date } = localNow(), p = st.plan[date];
+  if (st.skips[date]) return 'SÉANCE DU JOUR : ANNULÉE. Ne parle d\'aucune séance aujourd\'hui.';
+  const review = await import('./sport-review.js').then(m => m.getReview(date)).catch(() => null);
+  const logged = (await readSportLog().catch(() => [])).some(l => l.date === date && l.sets.length > 0);
+  if (review || logged) return 'SÉANCE DU JOUR : FAITE (séries notées).';
+  if (!p) return 'SÉANCE DU JOUR : aucune prévue.';
+  const label = dayLabel(date, p.type), start = Date.parse(p.start), end = Date.parse(p.end);
+  if (st.arrived[date]) return `SÉANCE DU JOUR (${label}) : il est ARRIVÉ à la salle${Date.now() > end ? ', séance terminée (séries pas notées)' : ', en cours'}.`;
+  if (Date.now() < start + 10 * 60_000) return `SÉANCE DU JOUR (${label}) : prévue à ${hm(start)}, pas encore commencée.`;
+  return `SÉANCE DU JOUR (${label}) : prévue à ${hm(start)} mais PAS FAITE (aucune arrivée à la salle, aucune série notée). INTERDIT de dire qu'elle est faite, en cours ou finie, ou de demander comment elle s'est passée ; ne la lui reproche pas non plus.`;
 }
 
 const CHAIN = /^(🚗 Trajet → salle|🏋️|🚗 Retour maison|🚿 Douche)/u;

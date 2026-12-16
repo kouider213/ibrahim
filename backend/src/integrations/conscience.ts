@@ -465,6 +465,7 @@ export async function snapshot(): Promise<Record<string, unknown>> {
     date_du_jour: date, heure: localNow().hhmm, jour: ['dim', 'lun', 'mar', 'mer', 'jeu', 'ven', 'sam'][localNow().weekday],
     // 06/12 : samedi 21:30 « tu es encore affiché work depuis 9h43, tu rentres ? » alors qu'il était à la maison : le GPS
     // Telegram se tait quand il ne bouge pas, « work » de 11h47 restait affiché toute la journée. Position vieille = inconnue.
+    seance_du_jour: await import('./sport-coach.js').then(m => m.sportStatusLine()).catch(() => 'inconnue : n\'en parle pas'),
     lieu: !where ? 'inconnu' : gpsStale(gps.last?.t) && !(where.where === 'work' && await duringWork())
       ? `INCONNU — dernier point GPS il y a ${Math.round((Date.now() - (gps.last?.t ?? 0)) / 60_000)} min (${where.where}) ; il a pu bouger depuis : n'en déduis RIEN, ne lui demande jamais s'il rentre ou s'il est encore au travail`
       : `${where.where} depuis ${Math.round((Date.now() - where.since) / 60_000)} min`, vitesse_kmh: Math.round(gps.last?.kmh ?? 0),
@@ -545,6 +546,7 @@ export async function jobConscience(): Promise<string> {
     + `Goûts appris (type de conseil → score, négatif = il ignore, positif = il apprécie) : ${JSON.stringify(scores)}\n`
     + `Déjà ${todayN}/${MAX_PER_DAY} conseils aujourd'hui.${night ? ' C\'est la NUIT : seulement urgence 3.' : ''}${familyQuiet ? ' Temps en famille du soir : seulement urgence 3.' : ''}\n\n`
     + `Cherche UNE chose qui vaut VRAIMENT la peine d'être dite maintenant, en CROISANT les infos (ex. client qui atterrit + Houari loin ; rendez-vous dans 40 min + 35 min de route ; promesse due aujourd'hui ; décision qui attend depuis longtemps ; santé mauvaise + grosse journée ; il roule vers un lieu alors qu'un truc l'attend ailleurs). `
+    + `SPORT : seance_du_jour est la SEULE vérité. Une séance écrite dans l'agenda n'est pas une séance faite ; si elle est « PAS FAITE » ou « ANNULÉE », ne parle pas de sport.\n`
     + `TRAJETS : n'invente JAMAIS une durée de route ni une heure de départ. Utilise seulement le « trajet réel » écrit dans agenda_4h ; s'il n'y en a pas, ne dis pas quand partir. Un trajet de moins de 10 min ne mérite pas de message avant 15 min du RDV, et jamais d'appel. Les départs avec trafic ont déjà leur propre alerte : un RDV = au plus UN message de ta part.\n`
     + `Sa position (lieu) est la vérité : « work » = il est à son poste de travail, c'est normal, jamais un retard ; ne lui annonce pas un RDV ailleurs pendant qu'il y est sauf s'il est noté hors travail. `
     + `Les dates sont déjà écrites en relatif (aujourd'hui / hier / demain) : ne dis JAMAIS qu'une chose se passe aujourd'hui si elle est notée « hier ». Une location « EN COURS » est déjà partie : ne parle pas de son départ. Un message WhatsApp reçu hier n'est pas « nouveau ». Une location « TERMINÉE » : n'en parle plus. Ne relie JAMAIS un WhatsApp à un client si le nom ou le numéro ne correspond pas exactement (un +213 inconnu n'est pas un client en cours). `

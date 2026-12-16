@@ -1,4 +1,4 @@
-import { planAlarm } from '../integrations/auto-alarm.js';
+import { alarmSeries, planAlarm } from '../integrations/auto-alarm.js';
 let ok = 0; const eq = (n: string, a: unknown, b: unknown) => { if (a !== b) { console.error(`✗ ${n} : ${String(a)} ≠ ${String(b)}`); process.exitCode = 1; } else { ok++; console.log(`✓ ${n}`); } };
 const D = '2026-12-18', ev = (h: string, s: string, transparency?: string) => ({ summary: s, start: { dateTime: `${D}T${h}:00+01:00` }, ...(transparency ? { transparency } : {}) });
 const at = (ts: number) => { const d = new Date(ts + 3600_000).toISOString(); return { date: d.slice(0, 10), hhmm: d.slice(11, 16) }; };
@@ -18,5 +18,7 @@ eq('RDV médecin à 8 h, jour sans rien', t({ kind: 'none', events: [ev('08:00',
 eq('retour d\'un client : pas lui', t({ kind: 'none', events: [ev('08:00', '🔑 RDV client Ahmed')] }), null);
 eq('RDV plus tard que la salle', t({ events: [gym, ev('09:30', 'Dentiste')] }), '05:00');
 eq('vol à 7 h', t({ kind: 'none', events: [], flightAt: Date.parse(`${D}T07:00:00+01:00`) }), '03:15');
+eq('3 alarmes, 5 min entre chaque', alarmSeries('05:15').join(' '), '05:15 05:20 05:25');
+eq('passage de minuit', alarmSeries('23:55').join(' '), '23:55 00:00 00:05');
 console.log(`${ok} OK`);
 process.exit();

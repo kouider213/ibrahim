@@ -26,7 +26,7 @@ export const lastPhoneQueuedAt = (): number => lastQueued;   // une alarme deman
 // Ce que le raccourci reçoit (`do`) : call/sms/navigate/music/app deviennent `open` + url → un seul bloc côté iPhone.
 type ShortcutDo = Exclude<PhoneDo, 'call' | 'sms' | 'navigate' | 'music' | 'app' | 'auto_alarm'>;
 // Tous les champs en TEXTE : plus simple à brancher dans Raccourcis (« Obtenir la valeur du dictionnaire »).
-export interface PhoneItem { id: string; do: ShortcutDo; kind: PhoneDo; time?: string; label?: string; minutes?: string; on?: string; level?: string; text?: string; when?: string; url?: string; cmd?: string; at: number }
+export interface PhoneItem { id: string; do: ShortcutDo; kind: PhoneDo; time?: string; series?: string; label?: string; minutes?: string; on?: string; level?: string; text?: string; when?: string; url?: string; cmd?: string; at: number }
 
 // Sessions qui ne sont PAS Kouider en direct : Houari, clients/WhatsApp, jobs autonomes, bancs de test.
 const DENY_SESSION = /houari|^wa|whatsapp|client|guest|public|site|squad|mission|nightlist|night|factory|mentor|radar|opps|crisis|readonly|habits|projects|savings|total-recall|mode-oran|test|bench|replay|sandbox|cron|job|auto/i;
@@ -63,12 +63,18 @@ export async function queuePhoneAction(input: Record<string, unknown>): Promise<
   const label = String(input['label'] ?? '').trim().slice(0, 60);
   const text = String(input['text'] ?? '').trim().slice(0, 1000);
   const open = (url: string) => { item.do = 'open'; item.url = url; };
+  let more: string[] = [];
   switch (kind) {
     case 'alarm': {
       const t = parseClock(input['time'] ?? input['hour'], input['minute']);
       if (!t) return 'Heure manquante ou illisible (ex : "05:30").';
       item.time = t; item.label = label || 'Dzaryx';
-      await import('./auto-alarm.js').then(m => m.noteManualAlarm(t)).catch(() => {});
+      const aa = await import('./auto-alarm.js');
+      await aa.noteManualAlarm(t).catch(() => {});
+      // 16/12 : toute alarme part par 3 (5 min entre chaque), sauf s'il en demande une seule
+      const n = Math.round(Number(input['count'])) || aa.SERIES;
+      more = aa.alarmSeries(t, Math.max(1, Math.min(6, n)));
+      if (more.length > 1) item.series = more.join(', ');
       break;
     }
     case 'alarm_off': {
@@ -128,8 +134,8 @@ export async function queuePhoneAction(input: Record<string, unknown>): Promise<
       open(u.slice(0, 1000)); break;
     }
   }
-  const q = (await kvJson<PhoneItem[]>(QUEUE, [])).filter(x => Date.now() - x.at < MAX_AGE_MS);
-  q.push(item);
+  const q = (await kvJson<PhoneItem[]>(QUEUE, [])).filter(x => Date.now() - x.at < MAX_AGE_MS && !(x.kind === 'alarm' && more.includes(x.time ?? '')));
+  q.push(item, ...more.slice(1).map(time => ({ id: Math.random().toString(36).slice(2, 10), do: 'alarm' as ShortcutDo, kind: 'alarm' as PhoneDo, time, label: item.label, at: item.at })));
   await kvPut(QUEUE, q.slice(-20));
   lastQueued = Date.now();
   return item;
@@ -145,7 +151,8 @@ export async function popPhoneActions(): Promise<PhoneItem[]> {
     new Promise<never>((_, no) => setTimeout(() => no(new Error('trop long')), 8000)),
   ]).catch(e => { console.warn('[alarme auto]', e instanceof Error ? e.message : e); return null; });
   if (extra) await extra.save().catch(() => {});
-  for (const x of extra?.items ?? []) { q.push({ id: Math.random().toString(36).slice(2, 10), do: x.do, kind: x.do, time: x.time, label: x.label, at: Date.now() }); console.log(`[alarme auto] ${x.do} ${x.time}`); }
+  // les coupures d'abord : elles visent les alarmes « Dzaryx » et couperaient sinon celles qu'on vient de créer
+  for (const x of extra?.items ?? []) { const it: PhoneItem = { id: Math.random().toString(36).slice(2, 10), do: x.do, kind: x.do, time: x.time, label: x.label, at: Date.now() }; if (x.do === 'alarm_off') q.unshift(it); else q.push(it); console.log(`[alarme auto] ${x.do} ${x.time}`); }
   await kvPut(LAST_PULL, Date.now());
   return q;
 }
@@ -158,7 +165,7 @@ const ONOFF: Partial<Record<PhoneDo, string>> = { focus: 'Ne pas déranger', sil
 function describe(i: PhoneItem): string {
   if (ONOFF[i.kind]) return `${ONOFF[i.kind]} ${i.on === '1' ? 'activé' : 'coupé'}`;
   switch (i.kind) {
-    case 'alarm': return `alarme à ${(i.time ?? '').replace(':', 'h')}${i.label && i.label !== 'Dzaryx' ? ` (« ${i.label} »)` : ''}`;
+    case 'alarm': return `${i.series ? `${i.series.split(', ').length} alarmes : ${i.series.replace(/:/g, 'h')}` : `alarme à ${(i.time ?? '').replace(':', 'h')}`}${i.label && i.label !== 'Dzaryx' ? ` (« ${i.label} »)` : ''}`;
     case 'alarm_off': return `alarme Dzaryx${i.time ? ` de ${i.time.replace(':', 'h')}` : ''} coupée`;
     case 'timer': return `minuteur de ${i.minutes} min`;
     case 'volume': return `volume à ${i.level} %`;
@@ -215,5 +222,5 @@ export async function iphoneTool(input: Record<string, unknown>, sessionId?: str
   const what = describe(r);
   if (!lastPull) return `⏳ Mis en file : ${what}. ATTENTION : le raccourci « Dzaryx Faire » n'a encore jamais été lancé sur son iPhone — dis-lui de l'installer (app Dzaryx › JARVIS › Santé·Siri › « Dzaryx pilote ton iPhone »), sinon rien ne se fera.`;
   // Siri, app et Telegram partagent la session voice_kouider : on ne sait pas d'où il parle → phrase valable partout
-  return `✅ ${what} — ton iPhone le fait tout de suite si tu me parles par Siri, sinon dès qu'il quitte Telegram ou touche le lien sous ta réponse. Dis-le-lui en une phrase (« c'est fait, alarme à 5h »).`;
+  return `✅ ${what} — ton iPhone le fait tout de suite si tu me parles par Siri, sinon dès qu'il quitte Telegram ou touche le lien sous ta réponse. Dis-le-lui en une phrase (« c'est fait, alarmes à 5h, 5h05 et 5h10 »).`;
 }

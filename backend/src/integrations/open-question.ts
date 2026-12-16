@@ -4,18 +4,24 @@
 // Règle : une question qui demande de RÉFLÉCHIR (hypothèse, calcul, projection, conseil, explication, comparaison) ne passe
 // jamais par un raccourci à réponse figée → le cerveau répond librement, avec ses vrais chiffres posés à côté de la question.
 
+import { stripCtx } from './strip-ctx.js';
+
 /** Ses mots à lui (sans les consignes [entre crochets] ajoutées par Siri / l'appel / le code). */
-const own = (raw: string) => raw.replace(/\[[^\]]*\]/g, ' ').replace(/^\s*CONFIRM[ÉE] AU T[ÉE]L[ÉE]PHONE\s*:\s*/i, '').replace(/[’‘`´]/g, "'").trim();
+const own = (raw: string) => stripCtx(raw).replace(/\[[^\]]*\]/g, ' ').replace(/^\s*CONFIRM[ÉE] AU T[ÉE]L[ÉE]PHONE\s*:\s*/i, '').replace(/[’‘`´]/g, "'").trim();
 
 const HYPO = /\bsi\s+(?:je|j'|on|tu|il|elle|j)\b|\ben\s+(?:vendant|faisant|gardant|mettant|achetant|louant|travaillant|prenant|passant|augmentant|baissant)\b|\bimagine|\bsuppos|\badmettons|\bsimul|\bprojection|\bpr[ée]vision|\bsc[ée]nario|\bavec le prix que\b|\bau prix (?:que|de)\b|\bà ce rythme\b|\bça ferait\b|\bça donnerait\b|\bje gagnerais\b|\bj'aurais\b|\bje ferais\b|\bon gagnerait\b|\best-ce que (?:ça|c'est) (?:vaut|rentable)|\brentab|\bvaut le coup\b|\bcalcul|\bc'est quoi mon (?:b[ée]n[ée]fice|marge|gain)/i;
 const THINK = /\bpourquoi\b|\bexplique|\bconseil|\bcompare|\banalys|\bstrat[ée]gie|\bcomment (?:je |on |faire |augmenter|gagner|am[ée]liorer|r[ée]duire)|\bqu'est-ce que tu (?:penses|en penses|conseilles|ferais)|\btu en penses quoi\b|\bton avis\b|\bmeilleure? (?:fa[çc]on|option|id[ée]e)\b|\bque (?:dois|devrais)-je\b|\bje devrais\b|\bregarde (?:en|si|combien|ce que|comment)\b/i;
 const RATE = /\d[\d\s.,]*\s*(?:pi[eè]ces?|snus|€|euros?|clients?|locations?|jours?)?\s*(?:par|\/)\s*(?:semaine|sem|mois|jour|an|année)\b/i;
 
+/** 04/12 + 13/12 : « je veux devenir riche / avoir plusieurs millions » → réponse santé ou inventée. */
+const RICH = /\b(?:devenir|[êe]tre|finir) (?:tr[èe]s )?(?:riche|millionnaire|milliardaire)|\b(?:plusieurs|des|un|\d+) millions?\b.{0,30}(?:€|euros?|avoir|gagner)?|\bgagner (?:plus|beaucoup|vite)\b/i;
+export const isRichQuestion = (raw: string): boolean => { const m = own(raw); return m.length < 200 && RICH.test(m) && !/client|r[ée]serv|prix d|co[ûu]te|\bda\b|dinars?|maison|terrain|appart/i.test(m); };
+
 /** Vrai si la phrase demande une réflexion libre (pas un simple « note ça » ni « combien j'ai gagné hier »). */
 export function isOpenQuestion(raw: string): boolean {
   const m = own(raw);
   if (m.length < 12) return false;
-  return HYPO.test(m) || THINK.test(m) || (RATE.test(m) && /\?|combien|quoi|quel|regarde|calcul|b[ée]n[ée]f|marge|gagn/i.test(m));
+  return isRichQuestion(raw) || HYPO.test(m) || THINK.test(m) || (RATE.test(m) && /\?|combien|quoi|quel|regarde|calcul|b[ée]n[ée]f|marge|gagn/i.test(m));
 }
 
 const MONEYISH = /snus|pi[eè]ces?|argent|cash|b[ée]n[ée]f|marge|gagn|vend|prix|co[ûu]t|€|euros?|rentab|[ée]pargn|d[ée]part|maison|voiture|stock|commande|fournisseur/i;
@@ -48,16 +54,33 @@ async function fikFacts(): Promise<string> {
   } catch { return ''; }
 }
 
+/** 16/12 : « marge FIK moyenne ≈ 25 €/jour » inventée (vraie marge = prix client − prix propriétaire, quelques euros par jour). */
+async function marginFact(): Promise<string> {
+  try {
+    const { supabase } = await import('./supabase.js');
+    const { data } = await supabase.from('cars').select('name, base_price, resale_price').eq('available', true);
+    const m = ((data ?? []) as Array<{ name: string; base_price: number | null; resale_price: number | null }>).filter(c => c.base_price && c.resale_price).map(c => c.resale_price! - c.base_price!).filter(x => x > 0).sort((a, b) => a - b);
+    return m.length ? `VRAIE MARGE FIK PAR JOUR de location : de ${m[0]} à ${m[m.length - 1]} € selon la voiture (médiane ${m[Math.floor(m.length / 2)]} €). N'utilise JAMAIS une autre marge. Les voitures appartiennent à des propriétaires partenaires, pas à lui.` : '';
+  } catch { return ''; }
+}
+
+/** 16/12 (bouton « point complet » de la fiche client) : « dis-lui qu'une voiture l'attend », « offre Liberté »… */
+const CLIENT_POINT = /\b(?:point|bilan|r[ée]sum[ée]|fiche)\b.{0,20}\b(?:sur|de|du) (?:le |la |mon |ma )?client/i;
+export const clientPointHint = (raw: string): string => CLIENT_POINT.test(own(raw))
+  ? 'POINT CLIENT : seulement des faits trouvés par tes outils (locations, montants, dates, messages) ; ce qui n\'est pas trouvé = « pas noté ». Conseils : ne lui fais JAMAIS écrire au client qu\'une voiture est libre, « l\'attend » ou est réservée (Kouider doit vérifier à chaque fois : « donnez-moi vos dates, on vérifie et on revient vers vous ») ; aucune remise ni avantage qui n\'existe pas déjà ; n\'emploie pas le mot « Liberté » (nom d\'un programme privé).' : '';
+
 /** Consigne posée À CÔTÉ de sa question quand elle est ouverte. '' sinon. */
 export async function openQuestionHint(raw: string): Promise<string> {
   if (!isOpenQuestion(raw)) return '';
   const m = own(raw);
-  const facts = [MONEYISH.test(m) ? await moneyFacts() : '', FIKISH.test(m) ? await fikFacts() : ''].filter(Boolean).join('\n');
+  const rich = isRichQuestion(raw);
+  const facts = [rich || MONEYISH.test(m) ? await moneyFacts() : '', rich || FIKISH.test(m) ? await fikFacts() : '', rich || MONEYISH.test(m) || FIKISH.test(m) ? await marginFact() : ''].filter(Boolean).join('\n');
   return [
     'QUESTION OUVERTE de Kouider (sur n\'importe quel sujet : argent, FIK, santé, sport, famille, projets, culture…) : réponds comme ChatGPT / Gemini, librement et complètement, avec TOUT ce que tu sais de lui (dossier, mémoire, outils, recherche internet si besoin).',
     "- Fais le calcul ou le raisonnement demandé, étape par étape en 2-4 lignes, avec ses VRAIS chiffres ci-dessous ou tes outils ; pose clairement les hypothèses (ex. « 240 pièces/semaine × marge 3,10 € = … »).",
     '- Donne le résultat net (par semaine, par mois, par an si utile), puis une phrase d\'avis concret. Pas de texte tout fait, pas de « je n\'ai pas accès », pas de liste de ses gains notés s\'il ne la demande pas.',
     '- Si un chiffre manque vraiment, fais l\'hypothèse la plus probable, dis-la, et calcule quand même.',
+    rich ? '- IL VEUT DEVENIR RICHE : parle UNIQUEMENT d\'argent (aucun complément, aucune prise de sang, aucun sommeil). 1) Vérité en une phrase : pas de raccourci magique. 2) Où il en est avec ses chiffres réels ci-dessous. 3) Le levier n°1 chez lui aujourd\'hui et ce qu\'il rapporterait par mois (calcul montré). 4) Les 3 prochaines étapes de SON plan déjà décidé (dossier). 5) UNE action à faire aujourd\'hui en 20 min. Son épargne ne se touche pas ; aucun crédit, pari, crypto ou trading conseillé.' : '',
     facts ? `SES CHIFFRES RÉELS (serveur) :\n${facts}` : '',
   ].filter(Boolean).join('\n');
 }

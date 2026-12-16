@@ -670,11 +670,12 @@ async function dayContext(date: string): Promise<string> {
   if (sp?.label && !sp.skipped) bits.push(`Séance de sport prévue ${ce.toLowerCase()} : ${sp.label}.`);
   else bits.push(`PAS DE SPORT ${ce} (${sp?.skipped ? 'séance annulée par Kouider' : 'jour sans séance'}) : ne parle d'AUCUNE séance, salle ou entraînement ; au plus de la marche / bouger un peu.`);
   const { localTs } = await import('./morning-routine.js');
+  if (date === localNow().date) bits.push(await import('./sport-coach.js').then(m => m.sportStatusLine()).catch(() => ''));
   const ev = await import('./google-calendar.js').then(m => m.listAgendaRange(new Date(localTs(date, '00:00')).toISOString(), new Date(localTs(date, '23:59')).toISOString(), 15)).then(x => x ?? []).catch(() => []);
   if (ev.length) bits.push(`Agenda (FIK) : ${ev.slice(0, 8).map(e => `${e.start?.dateTime ? localNow(Date.parse(e.start.dateTime)).hhmm : ''} ${e.summary ?? ''}`.trim()).join(' ; ')}.`);
   const mood = await import('./life-coach.js').then(m => m.readLog()).then(l => l.slice(-3).map(x => JSON.stringify(x).slice(0, 160)).join(' | ')).catch(() => '');
   if (mood) bits.push(`Derniers points du coach de vie (moral, notes) : ${mood}`);
-  return bits.join('\n');
+  return bits.filter(Boolean).join('\n');
 }
 
 /** Message du réveil : la nuit (montre) → conseils sport / business / moral + budget calories du jour. */
@@ -734,7 +735,8 @@ export async function eveningSleepMessage(): Promise<string | null> {
   const all = await health();
   const last = all.find(x => x.date === date)?.sleep_h;
   const facts = [budgetFacts(b), wake ? `Réveil demain : ${wake} → au lit à ${bed}${hours != null ? ` = environ ${Math.floor(hours)} h ${String(Math.round(hours % 1 * 60)).padStart(2, '0')} de sommeil` : ''}. Il ne peut PAS se coucher avant 23 h ni se lever plus tard : ne le propose pas, ne lui reproche pas.` : '', last ? `Nuit dernière : ${last} h.` : '', await dayContext(addDays(date, 1)).then(x => x ? `DEMAIN — ${x}` : '')].filter(Boolean).join('\n');
-  const say = await coachSay(facts, `C'est le MESSAGE DU SOIR avant de dormir (5-7 lignes). 1) Bilan calories du jour (déficit tenu ? protéines ?) honnête et encourageant ; s'il reste de la place et qu'il a faim : une collation légère protéinée chiffrée ; s'il a dépassé : pas de drame, demain on reprend (pas de restriction). 2) L'heure où il doit être couché${bed ? ` (${bed})` : ''}, téléphone posé un quart d'heure avant. 3) Rappel : garde la montre au poignet pour la nuit (chargée ?), que je puisse te dire demain matin comment tu as dormi. 4) Une phrase pour le moral / la journée de demain.`, 500);
+  const low = b.meals.length > 0 && b.eaten.kcal < 1400 ? `JOURNÉE TROP BASSE (${b.eaten.kcal} kcal) : propose UNE seule collation avant de dormir, environ 300 kcal (1 dose de sa whey dans du lait + 1 fruit OU 2 œufs), sans alarme ni « mange maintenant » ; explique en une phrase que trop bas = grosse faim demain.\n` : '';
+  const say = await coachSay(low + facts, `C'est le MESSAGE DU SOIR avant de dormir (5-7 lignes). 1) Bilan calories du jour (déficit tenu ? protéines ?) honnête et encourageant ; s'il reste de la place et qu'il a faim : une collation légère protéinée chiffrée ; s'il a dépassé : pas de drame, demain on reprend (pas de restriction). 2) L'heure où il doit être couché${bed ? ` (${bed})` : ''}, téléphone posé un quart d'heure avant. 3) Rappel : garde la montre au poignet pour la nuit (chargée ?), que je puisse te dire demain matin comment tu as dormi. 4) Une phrase pour le moral / la journée de demain.`, 500);
   return say ? `🌙 Avant de dormir\n${say}` : null;
 }
 
@@ -804,9 +806,11 @@ export async function jobFoodCoach(): Promise<string> {
     return `🍲 Ce soir\n${await coachSay(budgetFacts(x), ask, 350)}`;
   })) sent.push('dîner');
   // 11/12 (analyse : jours à 680-780 kcal suivis de jours où il remange) : journée trop basse → collation protéinée AVANT de dormir.
-  if (at('20:30') && !at('22:00') && await once('low-day', date, async () => {
+  // 16/12 : parti à 20h30 alors que son dîner arrivait à la même minute (« seulement 536 kcal »), puis contredit à 21h par le message
+  // du coucher (1 dose / 2 doses) → seulement en secours si le message du coucher n'est pas parti.
+  if (at('21:45') && !at('22:30') && await once('low-day', date, async () => {
     const x = await b();
-    if (!x.meals.length || x.eaten.kcal >= 1400) return null;
+    if (!x.meals.length || x.eaten.kcal >= 1400 || await kvGet(SENT_K('evening', date))) return null;
     const whey = (await myProducts('kouider')).find(pr => pr.slot === 'whey' && pr.kind === 'food' && pr.p > 0);
     return `🛡️ Anti-rebond : seulement ${x.eaten.kcal} kcal aujourd'hui. Trop bas = grosse faim et sucre demain.\n`
       + `Avant de dormir : ${whey ? `1 dose de ${whey.brand} dans du lait` : 'un skyr 250 g'} + 1 fruit ou 2 œufs (≈ 300 kcal). Tu restes largement en déficit.`;
