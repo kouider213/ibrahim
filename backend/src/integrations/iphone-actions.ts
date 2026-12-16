@@ -24,7 +24,7 @@ let lastQueued = 0;
 export const lastPhoneQueuedAt = (): number => lastQueued;   // une alarme demandée hier soir et jamais récupérée ne doit pas sonner 2 jours après
 
 // Ce que le raccourci reçoit (`do`) : call/sms/navigate/music/app deviennent `open` + url → un seul bloc côté iPhone.
-type ShortcutDo = Exclude<PhoneDo, 'call' | 'sms' | 'navigate' | 'music' | 'app'>;
+type ShortcutDo = Exclude<PhoneDo, 'call' | 'sms' | 'navigate' | 'music' | 'app' | 'auto_alarm'>;
 // Tous les champs en TEXTE : plus simple à brancher dans Raccourcis (« Obtenir la valeur du dictionnaire »).
 export interface PhoneItem { id: string; do: ShortcutDo; kind: PhoneDo; time?: string; label?: string; minutes?: string; on?: string; level?: string; text?: string; when?: string; url?: string; cmd?: string; at: number }
 
@@ -67,7 +67,13 @@ export async function queuePhoneAction(input: Record<string, unknown>): Promise<
     case 'alarm': {
       const t = parseClock(input['time'] ?? input['hour'], input['minute']);
       if (!t) return 'Heure manquante ou illisible (ex : "05:30").';
-      item.time = t; item.label = label || 'Dzaryx'; break;
+      item.time = t; item.label = label || 'Dzaryx';
+      await import('./auto-alarm.js').then(m => m.noteManualAlarm(t)).catch(() => {});
+      break;
+    }
+    case 'alarm_off': {
+      const t = parseClock(input['time'] ?? input['hour'], input['minute']);
+      item.time = t ?? ''; item.label = label || 'Dzaryx'; break;
     }
     case 'timer': {
       const m = Number(input['minutes']);
@@ -114,6 +120,7 @@ export async function queuePhoneAction(input: Record<string, unknown>): Promise<
       if (!url) return `Appli inconnue « ${text} ». Connues : ${Object.keys(PHONE_APPS).join(', ')}.`;
       open(url); item.text = text; break;
     }
+    case 'auto_alarm': return 'auto_alarm = réglage des alarmes automatiques (outil iphone action=auto_alarm).';
     case 'status': return 'status = lecture de l\'état, rien à mettre en file (utilise l\'outil iphone action=status).';
     case 'open': {
       const u = String(input['url'] ?? '').trim();
@@ -132,6 +139,13 @@ export async function queuePhoneAction(input: Record<string, unknown>): Promise<
 export async function popPhoneActions(): Promise<PhoneItem[]> {
   const q = (await kvJson<PhoneItem[]>(QUEUE, [])).filter(x => Date.now() - x.at < MAX_AGE_MS);
   await kvPut(QUEUE, []);
+  // ⏰ 16/12 : l'alarme de demain (ou sa coupure) part avec, sans qu'il demande. 8 s maximum : son raccourci attend.
+  const extra = await Promise.race([
+    import('./auto-alarm.js').then(m => m.alarmsForPull(q.filter(x => x.kind === 'alarm').map(x => x.time ?? ''))),
+    new Promise<never>((_, no) => setTimeout(() => no(new Error('trop long')), 8000)),
+  ]).catch(e => { console.warn('[alarme auto]', e instanceof Error ? e.message : e); return null; });
+  if (extra) await extra.save().catch(() => {});
+  for (const x of extra?.items ?? []) { q.push({ id: Math.random().toString(36).slice(2, 10), do: x.do, kind: x.do, time: x.time, label: x.label, at: Date.now() }); console.log(`[alarme auto] ${x.do} ${x.time}`); }
   await kvPut(LAST_PULL, Date.now());
   return q;
 }
@@ -145,6 +159,7 @@ function describe(i: PhoneItem): string {
   if (ONOFF[i.kind]) return `${ONOFF[i.kind]} ${i.on === '1' ? 'activé' : 'coupé'}`;
   switch (i.kind) {
     case 'alarm': return `alarme à ${(i.time ?? '').replace(':', 'h')}${i.label && i.label !== 'Dzaryx' ? ` (« ${i.label} »)` : ''}`;
+    case 'alarm_off': return `alarme Dzaryx${i.time ? ` de ${i.time.replace(':', 'h')}` : ''} coupée`;
     case 'timer': return `minuteur de ${i.minutes} min`;
     case 'volume': return `volume à ${i.level} %`;
     case 'brightness': return `luminosité à ${i.level} %`;
@@ -193,6 +208,7 @@ export async function phoneStateText(): Promise<string> {
 export async function iphoneTool(input: Record<string, unknown>, sessionId?: string): Promise<string> {
   if (!phoneAllowed(sessionId)) return '❌ Réservé à Kouider en direct : son iPhone ne se pilote pas depuis cette conversation.';
   if (String(input['action'] ?? '').toLowerCase() === 'status') return phoneStateText();
+  if (String(input['action'] ?? '').toLowerCase() === 'auto_alarm') return import('./auto-alarm.js').then(m => m.autoAlarmTool(input['on']));
   const r = await queuePhoneAction(input);
   if (typeof r === 'string') return `❌ ${r}`;
   const lastPull = await kvJson<number>(LAST_PULL, 0);

@@ -703,7 +703,7 @@ export async function planSportWeek(write = true): Promise<{ slots: Array<PlanSl
     fixed[date] = !!doneLog || !!st.overrides[date];
     evOf[date] = e;
   }
-  // 05/11 Kouider : samedi = à la maison à 08:30 → la plus grosse séance, celle qu'il a le plus besoin de développer
+  // 05/11 Kouider : samedi = la séance prioritaire (même durée que les autres depuis le 16/12), celle qu'il a le plus besoin de développer
   // (ses priorités FORME, ex. dos > bras > pecs > abdos).
   const sat = Object.keys(plan).find(d => new Date(`${d}T12:00:00Z`).getUTCDay() === 6 && !fixed[d]);
   if (sat) {
