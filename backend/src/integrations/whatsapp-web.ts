@@ -87,7 +87,15 @@ export function clientAge(text: string): number | null {
   }
   return null;
 }
-const hasDates = (t: string) => /\b\d{1,2}\s*[\/.-]\s*\d{1,2}\b|\b\d{1,2}(er)?\s+(janv|f[ée]v|mars|avr|mai|juin|juil|ao[uû]|sept|oct|nov|d[ée]c)|\b(du|from)\b.{1,20}\b(au|to)\b|demain|aujourd|ce\s+(week|soir|samedi|dimanche|lundi|mardi|mercredi|jeudi|vendredi)|غدوة|اليوم/i.test(t);
+const AR_MONTH = '(?:جانفي|جا\\s?نفي|يناير|فيفري|فبراير|مارس|أ?افريل|أفريل|أبريل|ابريل|ماي|مايو|جوان|يونيو|جويلية|يوليو|أوت|اوت|أغسطس|سبتمبر|أكتوبر|اكتوبر|نوفمبر|ديسمبر|دیسمبر)';
+// 17/12 : « من 29 حتي 2 » / « 29ديسمبر حتي 2 جا نفى » pas reconnus → Dzaryx ne savait pas que le client avait donné ses dates
+const AR_DATES = new RegExp(`\\d{1,2}\\s*${AR_MONTH}|\\d{1,2}\\s*(?:حت[ىي]|إلى|الى|لـ?)\\s*\\d{1,2}`);
+const DZ_DATES = /\b\d{1,2}\s+(?:hata|hatta|hta|7ata|7atta|ila)\s+(?:l\s*)?\d{1,2}\b/i;
+export const hasDates = (raw: string): boolean => {
+  const t = raw.replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x6f0));
+  return /\b\d{1,2}\s*[\/.-]\s*\d{1,2}\b|\b\d{1,2}(er)?\s+(janv|f[ée]v|mars|avr|mai|juin|juil|ao[uû]|sept|oct|nov|d[ée]c)|\b(du|from)\b.{1,20}\b(au|to)\b|demain|aujourd|ce\s+(week|soir|samedi|dimanche|lundi|mardi|mercredi|jeudi|vendredi)|غدوة|اليوم/i.test(t)
+    || DZ_DATES.test(t) || AR_DATES.test(t.replace(/ى/g, 'ي'));
+};
 const MISSED_CALL_RE = /appel\s+(vocal|vid[ée]o)?\s*manqu|missed\s+(voice|video)?\s*call|مكالمة\s+فائتة/i;
 const isArabic = (t: string) => /[\u0600-\u06FF]/.test(t);
 export function declineText(ar: boolean | 'dz'): string {
@@ -208,7 +216,18 @@ export async function knownClientReason(chat: string, msgs: Array<{ me: boolean;
   return import('./client-memory.js').then(m => m.priorHumanContact('wa', chat, isBot)).catch(() => '');
 }
 
-export async function onWaNew(c: WaChat): Promise<void> {
+// 17/12 : message + appel manqué à 1 min d'écart → deux traitements en parallèle, chacun lit la discussion AVANT l'envoi de l'autre →
+// le même 1er message parti 2 fois. Une discussion = un seul traitement à la fois, dans l'ordre.
+const waQueue = new Map<string, Promise<void>>();
+export function onWaNew(c: WaChat): Promise<void> {
+  const k = String(c.name ?? '').toLowerCase();
+  const run = (waQueue.get(k) ?? Promise.resolve()).catch(() => {}).then(() => handleWaNew(c));
+  waQueue.set(k, run);
+  const clean = () => { if (waQueue.get(k) === run) waQueue.delete(k); };
+  run.then(clean, clean);
+  return run;
+}
+async function handleWaNew(c: WaChat): Promise<void> {
   const name = String(c.name ?? '').slice(0, 80);
   let preview = String(c.preview ?? '').slice(0, 600);
   if (!name) return;
@@ -317,7 +336,8 @@ export async function onWaNew(c: WaChat): Promise<void> {
   const unknownNumber = /^\+?[\d\s().-]{8,}$/.test(name);
   const neverAnswered = !msgs.some(m => m.me && !isAuto(m));
   // 07/12 : client CONNU (Kouider lui a déjà parlé, contact enregistré, déjà client) → JAMAIS de réponse seule, seulement une proposition
-  const knownWhy = await knownClientReason(name, msgs);
+  // 17/12 : base injoignable = on ne sait pas si Kouider lui a déjà parlé → jamais de réponse seule, proposition sur Telegram
+  const knownWhy = await knownClientReason(name, msgs) || ((await import('./db-breaker.js')).dbReachable() ? '' : 'mémoire indisponible');
   const known = knownWhy !== '';
   if (known) console.log(`[wa-web] ${name} : client connu (${knownWhy}) → proposition seulement, rien d'envoyé seul`);
   if (unknownNumber && neverAnswered && !known && !DELICATE_RE.test(preview) && !isComplaint(preview)

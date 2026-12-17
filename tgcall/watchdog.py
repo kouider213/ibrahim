@@ -54,6 +54,46 @@ def seen_from_outside(url: str) -> bool | None:
         return None
 
 
+def check_db() -> str | None:
+    """17/12 : la base Supabase a disparu 3 h et personne n'a prévenu (/health disait « ok »). None si elle répond."""
+    env = {}
+    for line in (HERE.parent / '.env').read_text(encoding='utf-8').splitlines():
+        k, _, v = line.partition('=')
+        env[k.strip()] = v.strip().strip('"\'')
+    url, key = env.get('SUPABASE_URL', '').rstrip('/'), env.get('SUPABASE_SERVICE_KEY', '')
+    if not url or not key:
+        return None
+    try:
+        req = urllib.request.Request(f'{url}/rest/v1/app_kv?select=key&limit=1', headers={'apikey': key, 'Authorization': f'Bearer {key}'})
+        with urllib.request.urlopen(req, timeout=15):
+            return None
+    except Exception as e:
+        return str(e)[:150]
+
+
+def watch_db(st: dict, now: float, stamp: str, dry: bool) -> dict:
+    """État à part (clé « db ») : message Telegram direct, sans le backend ; jamais d'appel."""
+    db = st.get('db') or {'fails': 0, 'since': None, 'alerted': None}
+    err = check_db()
+    if err is None:
+        if db.get('alerted'):
+            drop(f'{stamp}-db-ok.txt', f'✅ La base de données Dzaryx répond de nouveau (panne d\'environ {int((now - db["since"]) / 60)} min).', dry)
+        return {'fails': 0, 'since': None, 'alerted': None}
+    db['fails'] += 1
+    db['since'] = db['since'] or now
+    if db['fails'] >= FAILS_BEFORE_ALERT and (not db['alerted'] or now - db['alerted'] >= REMIND_S):
+        gone = 'Name or service not known' in err or 'No address' in err
+        drop(f'{stamp}-db.txt',
+             f'🚨 LA BASE DE DONNÉES DZARYX NE RÉPOND PLUS depuis {max(1, int((now - db["since"]) / 60))} min.\n'
+             + ('Son adresse n\'existe plus : projet en pause ou supprimé chez Supabase.\n' if gone else f'Erreur : {err}\n')
+             + 'Je n\'ai plus ma mémoire : réservations, app et rappels sont coupés. Regarde WhatsApp toi-même.\n\n'
+             '👉 supabase.com → ton projet : bouton « Restore » s\'il est en pause, et vérifie la facturation.', dry)
+        db['alerted'] = now
+    if dry:
+        print(f'[dry-run] base : {err}')
+    return db
+
+
 def drop(name: str, text: str, dry: bool) -> None:
     """Écrit d'abord ailleurs puis déplace : tgcall ne lit jamais un fichier à moitié écrit."""
     if dry:
@@ -75,12 +115,14 @@ def main() -> None:
     now = time.time()
     err = check(url)
     stamp = time.strftime('%Y%m%d-%H%M%S')
+    db = watch_db(st, now, stamp, dry)
+    st['db'] = db
 
     if err is None:
         if st.get('alerted_at'):
             mins = int((now - st['down_since']) / 60)
             drop(f'{stamp}-watchdog-ok.txt', f'✅ Le serveur Dzaryx répond de nouveau (panne d\'environ {mins} min).', dry)
-        st = {'fails': 0, 'down_since': None, 'alerted_at': None}
+        st = {'fails': 0, 'down_since': None, 'alerted_at': None, 'db': db}
     else:
         st['fails'] = st.get('fails', 0) + 1
         st['down_since'] = st.get('down_since') or now
