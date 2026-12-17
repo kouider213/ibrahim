@@ -112,7 +112,7 @@ export default function FoodScreen({ toast, o, onO }: { toast: (t: string) => vo
             <div><b>{nf(b.eaten.kcal)}</b> / {nf(b.target)} kcal mangées</div>
             <div style={{ opacity: 0.75 }}>{b.burnedNow != null ? <>🔥 Brûlé jusqu'ici : <b style={{ color: '#ffb38a' }}>{nf(b.burnedNow)}</b> kcal</> : <>🔥 Dépense du jour ≈ {nf(b.burn)} kcal</>}</div>
             <div style={{ opacity: 0.75 }}>{bulk ? `Surplus visé +${b.surplus} kcal (prise de masse)` : `🎯 Déficit visé : ${nf(b.deficit)} kcal (journée ≈ ${nf(b.burn)})`}</div>
-            <div style={{ marginTop: 6, fontSize: 12.5, fontWeight: 600, color: over || late ? (late ? '#ffd27a' : '#ff8a80') : dinnerDone ? '#8ff0b8' : near ? '#ffd27a' : '#8ff0b8' }}>{bulk ? (b.left <= 0 ? '✅ Objectif atteint : tu construis du muscle' : late ? `⚠️ Il te manque ${b.left} kcal ce soir — mange encore !` : `💪 Encore ${b.left} kcal à manger aujourd'hui`) : over ? '⚠️ Déficit dépassé' : dinnerDone ? '✅ Journée bouclée — pas besoin de manger plus' : near ? '⚠️ Bientôt la limite — garde de la place pour ce soir' : '✅ Tu es dans ton déficit'}</div>
+            <div style={{ marginTop: 6, fontSize: 12.5, fontWeight: 600, color: over || late ? (late ? '#ffd27a' : '#ff8a80') : dinnerDone ? '#8ff0b8' : near ? '#ffd27a' : '#8ff0b8' }}>{bulk ? (b.left <= 0 ? '✅ Objectif atteint : tu construis du muscle' : late ? `⚠️ Il te manque ${b.left} kcal ce soir — mange encore !` : `💪 Encore ${b.left} kcal à manger aujourd'hui`) : over ? '⚠️ Déficit dépassé' : dinnerDone ? '✅ Journée bouclée — pas besoin de manger plus' : near ? '⚠️ Bientôt la limite, garde de la place pour ce soir' : `Encore ${nf(b.left)} kcal pour aujourd'hui`}</div>
           </div>
         </div>
         <div style={{ display: 'flex', gap: 12, marginTop: 16 }}>
@@ -300,14 +300,14 @@ function DeficitCard({ b, me, onRefresh }: { b: FoodBudget; me: boolean; onRefre
           : cell(`Déficit à ${b.asOf ?? 'maintenant'}`, realNow >= 0 ? String(realNow) : `+${-realNow}`, realNow >= 0 ? F.green : F.red)}
       </div>
       {b.burnedNow != null && b.eaten.kcal === 0 && (b.asOf ?? '99') < '12:00' && <div style={{ fontSize: 12.5, color: F.muted, marginTop: 6 }}>Normal le matin : même en dormant ton corps brûle ≈ {Math.round(b.bmr / 24)} kcal/h depuis minuit. Ce chiffre n'est pas ton déficit du jour : celui qui compte, c'est ce soir.</div>}
-      <div style={{ marginTop: 10 }}><Bar value={Math.max(0, real)} max={Math.max(1, goal)} color={ok ? F.green : '#e8590c'} /></div>
+      {(evening || !ok) && <div style={{ marginTop: 10 }}><Bar value={Math.max(0, real)} max={Math.max(1, goal)} color={ok ? F.green : '#e8590c'} /></div>}
       <div style={{ fontSize: 13.5, fontWeight: 600, marginTop: 8, color: ok ? F.green : F.red }}>
         {b.burnedNow != null && (evening
           ? <div style={{ fontSize: 12.5, color: F.muted, fontWeight: 500, marginBottom: 2 }}>Objectif : au moins {goal} kcal de déficit. {real} − {goal} = {b.left > 0 ? `tu peux encore manger ${b.left} kcal (le même chiffre que « kcal restantes » en haut)` : b.left === 0 ? 'pile à l\'objectif' : `${-b.left} kcal de trop`}.</div>
-          : <div style={{ fontSize: 12.5, color: F.muted, fontWeight: 500, marginBottom: 2 }}>Ce soir si tu ne manges plus rien : {b.burn} brûlées − {b.eaten.kcal} mangées = {real >= 0 ? real : `+${-real}`} kcal de déficit (objectif {goal})</div>)}
-        {ok ? (b.left > 0 ? `✅ Objectif atteint. Si tu manges tes ${b.left} kcal restantes, ton déficit retombe à ${goal} kcal : c'est ton minimum, pile dans l'objectif.` : `✅ Déficit du jour : ${real} kcal (objectif ${goal})`) : real < 0 ? `⚠️ Tu as mangé ${-real} kcal de plus que ta dépense — il manque ${missing} kcal pour ton déficit` : `⚠️ Déficit ${real} / ${goal} kcal — il manque ${missing} kcal`}
+          : null)}
+        {ok && !evening && b.left > 0 ? <span style={{ color: F.ink, fontWeight: 550 }}>Tu peux encore manger <b>{b.left} kcal</b> et finir la journée à {goal} kcal de déficit, ton objectif.</span> : ok ? (b.left > 0 ? `✅ Objectif atteint, avec ${b.left} kcal de marge.` : `✅ Déficit du jour : ${real} kcal (objectif ${goal})`) : real < 0 ? `⚠️ Tu as mangé ${-real} kcal de plus que ta dépense — il manque ${missing} kcal pour ton déficit` : `⚠️ Déficit ${real} / ${goal} kcal — il manque ${missing} kcal`}
       </div>
-      <div style={{ fontSize: 12, color: F.muted, marginTop: 4 }}>{b.burnedNow != null ? `Jusqu'ici : ${b.burnedNow - (b.activeNow ?? 0)} kcal brûlées par ton corps seul depuis minuit (même en dormant) + ${b.activeNow ?? 0} d'activité (${b.nowSource === 'montre' ? 'montre ⌚' : 'estimée, la montre précise quand elle envoie'}). ` : ''}Journée : base {b.bmr} + activité {b.active} kcal — {measured ? 'mesurée par ta montre ⌚' : 'estimation : ta montre n\'a pas encore envoyé ta journée'}.</div>
+      <div style={{ fontSize: 12, color: F.muted, marginTop: 6, display: 'flex', alignItems: 'center' }}>{measured ? 'Mesuré par ta montre' : 'Estimé, ta montre n\'a pas encore tout envoyé'}<Info text={<>{b.burnedNow != null ? `Jusqu'ici : ${b.burnedNow - (b.activeNow ?? 0)} kcal brûlées par ton corps seul depuis minuit (même en dormant) + ${b.activeNow ?? 0} d'activité (${b.nowSource === 'montre' ? 'montre ⌚' : 'estimée, la montre précise quand elle envoie'}). ` : ''}Journée : base {b.bmr} + activité {b.active} kcal — {measured ? 'mesurée par ta montre ⌚' : 'estimation : ta montre n\'a pas encore envoyé ta journée'}.</>} /></div>
       {me && !measured && <a href={`shortcuts://run-shortcut?name=${encodeURIComponent('Dzaryx Santé')}`} style={{ ...ghostBtn, display: 'block', textAlign: 'center', textDecoration: 'none', marginTop: 10, color: F.ink }}><Ico e="⌚" />Mettre à jour avec ma montre</a>}
       {!ok && !plan && <button onClick={() => void showPlan()} disabled={busy} style={{ ...btn, width: '100%', marginTop: 10 }}>{busy ? '…' : '🏠 Exercices maison pour l\'atteindre'}</button>}
       {plan && (
@@ -331,6 +331,7 @@ function WeekHistory({ onOpen }: { onOpen: (m: MealLog) => void }) {
   const [meals, setMeals] = useState<MealLog[] | null>(null);
   useEffect(() => { forme.foodWeek().then(setW).catch(() => setW(null)); }, []);
   useEffect(() => { setMeals(null); if (day) forme.food(day).then(r => setMeals(r.budget.meals)).catch(() => setMeals([])); }, [day]);
+  const [all, setAll] = useState(false);
   if (!w) return null;
   const label = (d: string) => { const x = new Date(`${d}T12:00:00`); return `${DAYS_FR[x.getDay()]} ${x.getDate()}/${x.getMonth() + 1}`; };
   return (
@@ -340,7 +341,7 @@ function WeekHistory({ onOpen }: { onOpen: (m: MealLog) => void }) {
       <ProteinChart days={w.days} />
       <div style={{ ...card, padding: 14 }}>
         {w.avgReal != null && <div style={{ fontSize: 13.5, marginBottom: 10 }}>Moyenne sur {w.logged} jour{w.logged > 1 ? 's' : ''} noté{w.logged > 1 ? 's' : ''}{w.days.some(d => d.incomplete) ? ' (sans les jours incomplets)' : ''} : <b style={{ color: w.avgReal >= 0 ? F.green : F.red }}>{w.avgReal >= 0 ? `déficit ${w.avgReal}` : `surplus ${-w.avgReal}`} kcal/jour</b></div>}
-        {w.days.map(d => {
+        {(all ? w.days : w.days.filter(d => d.incomplete)).map(d => {
           const ok = d.mode === 'deficit' ? d.real >= d.goal : -d.real >= d.goal;
           return (
             <button key={d.date} onClick={() => d.meals && setDay(d.date)} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '9px 0', border: 'none', borderTop: `1px solid ${F.tile}`, background: 'none', fontFamily: 'inherit', color: F.ink, textAlign: 'left', cursor: d.meals ? 'pointer' : 'default' }}>
@@ -352,7 +353,8 @@ function WeekHistory({ onOpen }: { onOpen: (m: MealLog) => void }) {
             </button>
           );
         })}
-        <div style={{ fontSize: 11.5, color: F.muted, marginTop: 6 }}>Chiffre de droite : déficit (−) ou surplus (+) du jour. ⌚ = dépense mesurée par la montre, sinon estimée. Aujourd'hui = en cours.</div>
+        <button onClick={() => setAll(x => !x)} aria-expanded={all} style={{ ...ghostBtn, width: '100%', marginTop: 8 }}>{all ? 'Réduire' : 'Voir chaque jour'}</button>
+        {all && <div style={{ fontSize: 11.5, color: F.muted, marginTop: 6 }}>Chiffre de droite : déficit (−) ou surplus (+) du jour. ⌚ = dépense mesurée par la montre, sinon estimée. Aujourd'hui = en cours.</div>}
       </div>
       <Sheet open={!!day} onClose={() => setDay(null)} title={day ? `Repas du ${label(day)}` : ''}>
         {!meals ? <Spinner /> : !meals.length ? <div style={{ color: F.muted }}>Aucun repas.</div> : meals.map(m => (

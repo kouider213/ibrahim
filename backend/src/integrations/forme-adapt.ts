@@ -51,14 +51,16 @@ export async function goalStatus(): Promise<GoalStatus> {
     if (pc.status === 'retard') behind = true;
     if (pc.next) lines.push(`🏁 Prochaine étape : « ${pc.next.title} » le ${dm(pc.next.date)}${pc.next.projected != null ? (pc.next.projected <= (pc.next.target ?? 0) && !pc.next.late ? ' — à ce rythme tu y es avant la date ✅' : ` — prévu ${String(pc.next.projected).replace('.', ',')} kg pour ${pc.next.target} visés${pc.next.late ? ' ⚠️ en retard' : ' ✅'}`) : ''}.`);
     lines.push(`🏋️ Séances : ${pc.sessions14}/${pc.planned14} sur 14 jours.`);
-    if (pc.sessions14 < pc.planned14 * 0.75) ifBehind.push(`Le n°1 qui te freine : les séances manquées (${pc.sessions14}/${pc.planned14}). Même occupé, 3 séances courtes de 35-40 min valent mieux que 2 longues — je peux raccourcir ton programme.`);
+    if (pc.sessions14 < pc.planned14 * 0.75) ifBehind.push(`Séances : ${pc.sessions14} faites sur ${pc.planned14} en 14 jours. Semaine chargée ? Une séance de 35 min compte autant, je peux raccourcir ton programme.`);
   }
   if (behind && cut) {
     const st = cut;
     if (st.decision?.level === 'down' && st.decision.deficit != null) ifBehind.push(`Calories : passer ton déficit à ${st.decision.deficit} kcal/jour (limite sûre, sans perdre de muscle).`);
-    ifBehind.push('Pas : +2 000 pas par jour (15 min de marche après le repas) ≈ +0,1 kg/semaine sans fatigue en plus.');
+    // 17/12 : « +2 000 pas » alors qu'il en fait 17 000 par jour ne servait à rien → le vrai manque = les protéines
+    const wk = st.week.filter(d => d.logged), okP = wk.filter(d => d.proteinOk).length;
+    if (wk.length >= 3 && okP < wk.length * 0.6) ifBehind.push(`Protéines : objectif tenu ${okP} jour${okP > 1 ? 's' : ''} sur ${wk.length}. Une dose de whey de plus et un skyr chaque jour : c'est ce qui garde ton muscle pendant la sèche.`);
     ifBehind.push('Fin de séance : 10 min de marche inclinée (pente 10, 5 km/h) — brûle sans abîmer la récup.');
-    if ((cut.weight.toLose ?? 0) > 0) ifBehind.push('Sommeil ≥ 7 h : moins de faim le lendemain et plus de gras perdu à déficit égal.');
+    if ((cut.weight.toLose ?? 0) > 0) ifBehind.push('Sommeil : au lit à 23 h pile les veilles de salle, et une sieste de 20 min après une nuit courte. Moins de faim le lendemain.');
   }
   return { lines, ifBehind, behind, etaDate, weeksLeft, toLose };
 }

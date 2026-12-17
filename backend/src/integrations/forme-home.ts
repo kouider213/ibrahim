@@ -80,6 +80,8 @@ function homeOf(e: GymEx, g: HomeGear, used: Set<string>): HomeAppEx {
     ({ id: `home_${id}`, name, muscle, sets: e.sets, reps, rest: Math.min(e.rest, 90), tip, alt: [], kg: w, from: e.name });
   const pick = (...c: Array<() => HomeAppEx>) => { for (const f of c) { const x = f(); if (!used.has(x.id)) { used.add(x.id); return x; } } const x = c[c.length - 1]!(); return x; };
   // PECS
+  // 17/12 : décliné = BAS des pecs (sa zone n°1). Avant, « déVELOppé décliné » tombait dans la règle « vélo » → 2 × 20 min de marche !
+  if (/d[ée]clin/.test(n) && /(d[ée]velopp|press|[ée]cart)/.test(n)) return pick(() => mk('pompes_mains_surelevees', 'Pompes mains surélevées (bas des pecs)', 'max − 2', 'Mains sur le canapé, plus HAUTES que les pieds = bas des pecs. Descente 3 s.', null, 'pecs'), () => mk('dips_chaises', 'Dips entre 2 chaises, buste penché (bas des pecs)', '8-12', 'Chaises stables dos au mur, buste penché en avant, descends jusqu\'à 90° au coude.', null, 'pecs'));
   if (/inclin/.test(n) && /(d[ée]velopp|press)/.test(n)) return pick(() => mk('pompes_pieds_sureleves', 'Pompes pieds surélevés (haut des pecs)', 'max − 2', 'Pieds sur le canapé, mains plus BASSES que les pieds = haut des pecs. Descente 3 s.', null, 'pecs'));
   if (/(d[ée]velopp|press).*(couch|pec)|bench|pompes/.test(n) && !/[ée]paule|militaire/.test(n)) return pick(() => mk('pompes_planche_larges', `Pompes ${board} larges`, 'max − 2', 'Descente 3 s, 1 s en bas, remonte fort. Arrête 2 reps avant l\'échec.', null, 'pecs'), () => mk('pompes_mains_surelevees', 'Pompes mains surélevées (bas des pecs)', 'max − 2', 'Mains sur le canapé, plus HAUTES que les pieds = bas des pecs.', null, 'pecs'));
   if (/dips/.test(n)) return pick(() => mk('dips_chaises', 'Dips entre 2 chaises, buste penché (bas des pecs)', '8-12', 'Chaises stables dos au mur, buste penché en avant, descends jusqu\'à 90° au coude.', null, 'pecs'));
@@ -110,7 +112,7 @@ function homeOf(e: GymEx, g: HomeGear, used: Set<string>): HomeAppEx {
   if (/triceps|pushdown|corde/.test(n)) return pick(() => mk('pompes_serrees', `Pompes ${board} serrées (triceps)`, 'max − 2', 'Coudes collés au corps.', null, 'bras'), () => mk('kickback', `Kickback triceps (${kg} kg) — bras DROIT d'abord`, '12-15', 'Buste penché, coude collé au corps, tends le bras derrière.', kg, 'bras'), () => mk('ext_triceps_tete', `Extension triceps derrière la tête (${kg} kg)`, '12-15', 'Coudes serrés.', kg, 'bras'));
   if (/poignet|avant-bras|wrist|farmer|fermier/.test(n)) return pick(() => mk('curl_poignets', `Curl poignets assis (${kg} kg)`, '20', 'Avant-bras posés sur les cuisses, seuls les poignets bougent.', kg, 'bras'));
   // ABDOS / CARDIO
-  if (e.muscle === 'cardio' || /tapis|v[ée]lo|elliptique|rameur|marche|course/.test(n)) return pick(() => mk('marche_rapide', 'Marche rapide dehors (ou escaliers)', /\d+\s*min/.exec(e.reps)?.[0] ?? '20 min', 'Allure où tu peux parler mais pas chanter. Pas de jambes lourdes : juste marcher vite.', null, 'cardio'));
+  if (e.muscle === 'cardio' || /tapis|(^|[^a-zé])v[ée]lo([^a-z]|$)|elliptique|rameur|marche|course/.test(n)) return pick(() => mk('marche_rapide', 'Marche rapide dehors (ou escaliers)', /\d+\s*min/.exec(e.reps)?.[0] ?? '20 min', 'Allure où tu peux parler mais pas chanter. Pas de jambes lourdes : juste marcher vite.', null, 'cardio'));
   if (/b[ûu]cheron|rotation|woodchop|oblique/.test(n)) return pick(() => mk('bucheron', `Bûcheron debout (1 haltère ${kg} kg à 2 mains)`, e.reps, 'Rotation du buste, bras tendus, de la hanche vers l\'épaule opposée.', kg, 'abdos'));
   if (/relev[ée]|genou|leg raise|jambes/.test(n)) return pick(() => mk('releves_jambes', 'Relevés de jambes allongé', '12-15', 'Bas du dos collé au sol, descente lente sans toucher le sol.', null, 'abdos'));
   if (/gainage lat|side plank/.test(n)) return pick(() => mk('gainage_lateral', 'Gainage latéral', e.reps, 'Hanches hautes, corps aligné.', null, 'abdos'));
@@ -216,7 +218,7 @@ export async function homeSportSession(date?: string) {
   const sets = exercises.reduce((a, e) => a + e.sets, 0);
   const estMin = Math.round(5 + sets * 2.3 + (exercises.some(e => e.muscle === 'cardio' && e.id !== 'warmup_maison') ? 20 : 0));
   return { ...base, date: date ?? base.date, label: `🏠 ${base.label}`, emoji: '🏠', focus: `${base.focus} · à la maison`,
-    custom: hd ? `Jour maison : ${base.label} choisie pour ne pas refaire les muscles de la veille ni du lendemain (2 haltères de ${g.dumbbellKg} kg + planche à pompes)` : `Ta séance de salle traduite avec 2 haltères de ${g.dumbbellKg} kg + planche à pompes`,
+    custom: hd ? `Choisie pour reposer les muscles d'hier et de demain. Matériel : 2 haltères de ${g.dumbbellKg} kg et ta planche à pompes.` : `Ta séance de salle, version maison : 2 haltères de ${g.dumbbellKg} kg et ta planche à pompes.`,
     home: true, homeDay: !!hd, exercises, finisher: null, estMin, warmup: 'Échauffement maison 5 min' };
 }
 

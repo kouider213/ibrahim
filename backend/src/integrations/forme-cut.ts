@@ -14,6 +14,7 @@
 import { kvGet, kvSet } from './app-store.js';
 import { localNow } from './morning-routine.js';
 import { getFormeProfile, type Uid } from './forme.js';
+import { isIncompleteDay } from './session-target.js';
 
 const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const dayDiff = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000);
@@ -104,7 +105,7 @@ export async function cutStatus(uid: Uid = 'kouider') {
   // 10/11 : les 14 jours se lisaient l'un après l'autre (≈2 s avant chaque réponse du cerveau) → en parallèle, même ordre.
   const dates = Array.from({ length: 14 }, (_, k) => addDays(today, k - 13));
   const [cfg, ...budgets] = await Promise.all([cfgP, ...dates.map(d => f.foodBudget(uid, d))]);
-  dates.forEach((d, k) => { const b = budgets[k]!; hist.push({ date: d, eaten: b.eaten.kcal, p: b.eaten.p, burn: b.burn, target: b.target, pGoal: b.proteinGoal, complete: b.meals.length >= 2 }); });
+  dates.forEach((d, k) => { const b = budgets[k]!; hist.push({ date: d, eaten: b.eaten.kcal, p: b.eaten.p, burn: b.burn, target: b.target, pGoal: b.proteinGoal, complete: b.meals.length >= 2 && !isIncompleteDay(b.eaten.kcal, b.meals.length) }); });   // 17/12 : < 850 kcal = il manque un repas, ce jour ne compte pas
   const full = hist.filter(h => h.complete && h.date < today);
   const avgEaten = full.length ? Math.round(full.reduce((a, h) => a + h.eaten, 0) / full.length) : null;
   const avgBurnWatch = full.length ? Math.round(full.reduce((a, h) => a + h.burn, 0) / full.length) : null;
@@ -141,16 +142,22 @@ export async function cutStatus(uid: Uid = 'kouider') {
     [/^(barbell |dumbbell )?bicep?s? curls?$/i, 'Curl biceps'], [/^hammer curls?$/i, 'Curl marteau'], [/^triceps? push ?downs?( rope)?$/i, 'Extension triceps poulie'], [/^chest press$/i, 'Développé machine'],
     [/^(pec deck|butterfly|chest fly|dumbbell flyes?)$/i, 'Papillon'], [/^(rear delt fly|reverse fly(es)?)$/i, 'Oiseau'], [/^(barbell )?squat$/i, 'Squat'], [/^(barbell )?deadlift$/i, 'Soulevé de terre'], [/^pull ?ups?$/i, 'Tractions'], [/^face pulls?$/i, 'Face pull']];
   const pretty = (n: string) => { const t = n.replace(/~.*$/, '').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim(); const fr = EN_FR.find(([re]) => re.test(t))?.[1]; if (fr) return fr; return t.charAt(0).toUpperCase() + t.slice(1); };
+  // 17/12 : un exercice noté sous 2 noms = 1 seule ligne, sous le nom le plus récent (sinon fausse « baisse » de force)
+  const { exerciseGroup, exKeyer } = await import('./sport-coach.js');
+  const lastName = new Map<string, { date: string; name: string }>();
+  const keyOf = (name: string) => { const g = exerciseGroup(name); return g == null ? name : `grp${g}`; };
   const push = (raw: string, date: string, kg?: number, reps?: number) => {
     if (!kg || !reps || reps > 15 || kg < 5) return;
-    const name = pretty(raw);
+    const shownName = pretty(raw), name = keyOf(shownName);
+    if ((lastName.get(name)?.date ?? '') <= date) lastName.set(name, { date, name: shownName });
     const e1 = kg * (1 + reps / 30);
     const l = best.get(name) ?? []; const same = l.find(x => x.date === date);
     if (same) { if (e1 > same.e1) Object.assign(same, { e1, kg, reps }); } else l.push({ date, e1, kg, reps }); best.set(name, l);
   };
   if (uid === 'kouider') {
-    const log = await logP;
-    for (const s of log) for (const x of s.sets ?? []) push(x.ex, s.date, x.kg, x.reps);
+    // 17/12 : vrai nom de l'exercice, pas l'identifiant (« triceps_rope » est devenu « Extension derrière la tête », « push_rowing_machine » = Rowing machine)
+    const [log, kx] = await Promise.all([logP, exKeyer()]);
+    for (const s of log) for (const x of s.sets ?? []) push(kx.name(x.ex), s.date, x.kg, x.reps);
   }
   const exlog = await exlogP;
   // 03/12 : « Wide Grip Lat Pulldown baisse » dans le bilan → nom FRANÇAIS de la bibliothèque (même nom que le journal du coach)
@@ -158,9 +165,12 @@ export async function cutStatus(uid: Uid = 'kouider') {
   try { frNames = JSON.parse((await kvGet('sport:exlib:names:fr')) ?? '{}') as Record<string, string>; } catch { /* noms bruts */ }
   const frOf = (id: string, name?: string) => { const base = id.replace(/~.*$/, ''); return frNames[base] ?? (name && !/^[A-Z][\w-]*(_[\w-]+)+$/.test(name) ? name : null) ?? frNames[(name ?? '').replace(/ /g, '_')] ?? name ?? base.replace(/_/g, ' '); };
   for (const [id, l] of Object.entries(exlog)) for (const x of l) push(frOf(id, x.name), x.date, x.kg, x.reps);
-  const lifts: Lift[] = [...best.entries()].map(([name, l]) => {
+  const lifts: Lift[] = [...best.entries()].map(([key, l]) => {
+    const name = lastName.get(key)?.name ?? key;
     l.sort((a, b) => a.date.localeCompare(b.date));
-    const last = l[l.length - 1]!;
+    // 17/12 : meilleure série des 10 derniers jours d'entraînement de cet exercice → une seule séance plus légère n'est pas une « baisse de force »
+    const end = l[l.length - 1]!.date;
+    const last = l.filter(x => dayDiff(x.date, end) <= 10).reduce((a, b) => (b.e1 >= a.e1 ? b : a));
     const old = [...l].reverse().find(x => dayDiff(x.date, last.date) >= 14) ?? null;
     return { name, now: r1(last.e1), before: old ? r1(old.e1) : null, pct: old && Math.abs((last.e1 - old.e1) / old.e1) <= 0.4 ? Math.round((last.e1 - old.e1) / old.e1 * 1000) / 10 : null, date: last.date, kg: last.kg, reps: last.reps, n: l.length };
   }).filter(x => dayDiff(x.date, today) <= 35).sort((a, b) => (b as Lift & { n: number }).n - (a as Lift & { n: number }).n).slice(0, 6).map(({ name, now, before, pct, date, kg, reps }) => ({ name, now, before, pct, date, kg, reps }));
@@ -171,11 +181,16 @@ export async function cutStatus(uid: Uid = 'kouider') {
   const h = health.find(x => x.date === today);
   const t = hist[hist.length - 1]!;
   const trained = !!days[today]?.workout || (uid === 'kouider' && (await logP).some(s => s.date === today));
-  const parts = [
-    { k: 'Déficit', ok: t.eaten > 0 && t.eaten <= t.target + 50, pts: 30, hint: t.eaten ? `${t.eaten}/${t.target} kcal` : 'aucun repas noté' },
+  const evening = localNow().hhmm >= '20:00';
+  // 16/12 il se couche à 23 h et se lève à 5 h pour la salle → 7 h est impossible en semaine : 6 h la semaine, 7 h le dimanche
+  const sleepGoal = uid === 'kouider' && new Date(`${today}T12:00:00Z`).getUTCDay() !== 0 ? 6 : 7;
+  const hm = (x: number) => { const m = Math.round(x * 60); return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`; };
+  const parts: Array<{ k: string; ok: boolean; pending?: boolean; pts: number; hint: string }> = [
+    // 17/12 : « Déficit ✅ » à 9 h du matin après un petit-déj ne voulait rien dire → jugé le soir (20 h) seulement, « en cours » avant
+    { k: 'Déficit', ok: evening && t.complete && t.eaten <= t.target + 50, pending: !evening && t.eaten <= t.target + 50, pts: 30, hint: t.eaten ? `${t.eaten}/${t.target} kcal${evening ? '' : ', en cours'}` : 'aucun repas noté' },
     { k: 'Protéines', ok: t.p >= t.pGoal * 0.9, pts: 25, hint: `${t.p}/${t.pGoal} g` },
     { k: 'Muscu ou 8 000 pas', ok: trained || (h?.steps ?? 0) >= 8000, pts: 20, hint: trained ? 'séance faite' : `${h?.steps ?? 0} pas` },
-    { k: 'Sommeil 7 h', ok: (h?.sleep_h ?? 0) >= 7, pts: 15, hint: h?.sleep_h ? `${h.sleep_h} h` : 'pas reçu' },
+    { k: `Sommeil ${sleepGoal} h`, ok: (h?.sleep_h ?? 0) >= sleepGoal - 0.1, pts: 15, hint: h?.sleep_h ? hm(h.sleep_h) : 'pas reçu' },
     { k: 'Pesée', ok: !!days[today]?.weight, pts: 10, hint: days[today]?.weight ? `${days[today]!.weight} kg` : 'pas pesé ce matin' },
   ];
   const score = parts.reduce((a, x) => a + (x.ok ? x.pts : 0), 0);
@@ -233,7 +248,7 @@ export async function cutStatus(uid: Uid = 'kouider') {
   else if (weeksIn >= 12 || (dropping.length >= 2 && (ratePct ?? 0) > 0.7)) decision = { level: 'break', deficit: 0, text: weeksIn >= 12 ? `${weeksIn} semaines de sèche : fais 1 semaine de PAUSE DIÈTE au maintien (même sport, même protéines). Ton corps récupère, ta faim se calme, et la perte repart mieux après.` : `Ta force baisse sur ${dropping.length} exercices et tu perds vite : 1 semaine au maintien pour protéger ton muscle.` };
   else if (ratePct != null && ratePct > 1.1) decision = { level: 'up', deficit: Math.max(250, cfg.deficit - 150), text: `Tu perds ${frN(rateWeek)} kg/semaine (${frN(ratePct)} %) : trop vite, tu risques de perdre du muscle. On mange 150 kcal de plus par jour.` };
   else if (ratePct != null && ratePct < 0.25 && prevRate != null && prevRate < cur * 0.0025 && logged7 >= 5) decision = { level: 'down', deficit: Math.min(750, cfg.deficit + 100), text: `Ça stagne depuis 2 semaines (${frN(rateWeek ?? 0)} kg/sem) alors que tu notes bien : −100 kcal par jour OU +2 000 pas par jour (ton choix).` };
-  else if (dropping.length) decision = { level: 'ok', deficit: null, text: `Bonne vitesse, mais ${dropping[0]!.name} baisse (${String(dropping[0]!.pct).replace('.', ',').replace('-', '−')} %) : garde les charges lourdes, 2 g de protéines/kg, dors 7 h+. On ne touche pas aux calories.` };
+  else if (dropping.length) decision = { level: 'ok', deficit: null, text: `Bonne vitesse, mais ${dropping[0]!.name} baisse (${String(dropping[0]!.pct).replace('.', ',').replace('-', '−')} %) : garde les charges lourdes, 2 g de protéines/kg, dors le plus possible. On ne touche pas aux calories.` };
   else decision = { level: 'ok', deficit: null, text: rateWeek != null ? `Parfait : ${frN(rateWeek)} kg/semaine (${frN(ratePct)} %), dans la zone 0,5-1 %. On ne change rien, continue.` : 'Continue comme ça cette semaine.' };
 
   return {
