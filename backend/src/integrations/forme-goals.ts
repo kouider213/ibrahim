@@ -1,3 +1,4 @@
+import { SESSIONS_TARGET } from './session-target.js';
 import { kvSet } from './app-store.js';
 import { supabase } from './supabase.js';
 import { createAnthropic, QUALITY } from './anthropic-compat.js';
@@ -463,7 +464,7 @@ export async function pace(uid: Uid, s: GoalState, days?: Record<string, { worko
   const [tr, cut, prog] = await Promise.all([trained ? Promise.resolve(trained) : trainedDays(uid, d), cutP, progP]);
   const today = localNow().date;
   const sessions14 = [...tr].filter(k => k > addDays(today, -14)).length;
-  const planned14 = Math.max(1, (prog?.days.length ?? 4) * 2);
+  const planned14 = Math.max(1, Math.min(uid === 'kouider' ? SESSIONS_TARGET : 7, prog?.days.length ?? 4) * 2);   // 17/12 : 3 vraies séances/semaine, la 4e = bonus
   const rate = cut.weight.rateWeek;   // kg perdus / semaine (+ = perte), null = pas assez de pesées
   const cur = cut.weight.current;
   const next = s.plan?.milestones.find(m => !m.done && m.metric === 'poids' && m.value);

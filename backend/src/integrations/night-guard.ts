@@ -257,6 +257,8 @@ export async function jobClientWaitingReply(): Promise<string> {
     if (!msgs.length) continue;
     if (msgs[msgs.length - 1]!.me) continue;                                        // quelqu'un lui a répondu entre-temps
     // 07/12 Kouider : client avec qui on a déjà parlé → JAMAIS de réponse seule, juste un rappel (12h50 : propriétaire répondu seul)
+    // 17/12 : déjà refusé pour son âge (16/12 23h36 : l'assistant lui redemandait ses dates et son âge) → silence, rien à lui répondre
+    if (await import('./whatsapp-web.js').then(m => m.ageRefusal(w.chat)).catch(() => null)) { console.log(`[client-wait] ${w.chat} : déjà refusé (âge) → aucune réponse`); continue; }
     const known = await import('./whatsapp-web.js').then(m => m.knownClientReason(w.chat, msgs)).catch(() => 'inconnu (erreur)');
     if (known) {
       console.log(`[client-wait] ${w.chat} : client connu (${known}) → rappel seulement`);

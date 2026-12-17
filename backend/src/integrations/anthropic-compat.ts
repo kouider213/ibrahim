@@ -285,7 +285,7 @@ async function freeBrain(body: Body, quality = false, strongOnly = false, fast =
   // Tâche de fond simple sans outils (résumé, tri, classement) : Gemini « lite » d'abord → les gros Gemini gardent
   // leur quota du jour pour les conversations avec Kouider (29/10 : quota vide dès 8 h)
   const all = fallbackEndpoints();
-  const light = !deep && !hasImage && !((body.tools ?? []) as unknown[]).length;
+  const light = !deep && !fast && !hasImage && !((body.tools ?? []) as unknown[]).length;
   // 02/11 : photo envoyée MAINTENANT (repas FORME, inspection…) → seulement des cerveaux qui voient ; un cerveau aveugle
   // inventait le contenu (calories/protéines fausses). Images plus anciennes de l'historique : ordre vision d'abord seulement.
   const lastU = [...msgs].reverse().find(m => m.role === 'user');
@@ -294,14 +294,17 @@ async function freeBrain(body: Body, quality = false, strongOnly = false, fast =
   let eps = light ? [...all.filter(e => /lite/.test(e.model)), ...all.filter(e => !/lite/.test(e.model))]
     : imageNow && seeing.length ? seeing : visionFirst(all, hasImage);
   if (strongOnly) { eps = all.filter(e => e.key === 'gemini' && !/lite/.test(e.model)); if (!eps.length) return null; }
+  // 17/12 : modèle Gemini saturé (503) ou figé = ses autres clés sont sautées ce tour (avant : 5 clés × 30-60 s d'attente)
+  const stuck = new Set<string>();
   const race = await hedgedRace(eps, async (ep, signal) => {
+    if (ep.key === 'gemini' && stuck.has(ep.model)) throw new Error(`${ep.model} sauté (saturé ou figé)`);
     try {
       const oai = toOpenAI(body, ep.model, !!ep.vision, ep.toolMax ?? 120, deep);
       // Groq : 8 000 tokens/min → descriptions d'outils raccourcies (61 outils = 8 500 tokens : 2e tour toujours refusé)
       if (ep.key === 'groq') for (const t of (oai.tools ?? []) as Body[]) t.function.description = String(t.function.description ?? '').slice(0, 200);
       // NVIDIA / OpenRouter : descriptions plafonnées (descMax)
       if (ep.descMax) for (const t of (oai.tools ?? []) as Body[]) t.function.description = String(t.function.description ?? '').slice(0, ep.descMax);
-      const timeout = ep.key === 'groq' || ep.key === 'openai' ? 60_000 : ep.key === 'gemini' && !deep ? 30_000 : 60_000;
+      const timeout = ep.key === 'groq' || ep.key === 'openai' ? 60_000 : ep.key === 'gemini' && !deep ? (fast ? 15_000 : 30_000) : 60_000;
       const post = () => fetch(ep.url, { method: 'POST', headers: { 'content-type': 'application/json', Authorization: `Bearer ${ep.apiKey}` },
         body: wellFormedJson(oai), signal: AbortSignal.any([signal, AbortSignal.timeout(timeout)]) });
       let r = await post();
@@ -313,6 +316,7 @@ async function freeBrain(body: Body, quality = false, strongOnly = false, fast =
       // 23/10 : quota du jour (429), surcharge (503) → modèle sauté 15 min au lieu d'être réessayé à chaque tour
       if (!r.ok) {
         const detail = await r.text().catch(() => '');
+        if (r.status === 503) stuck.add(ep.model);
         if (ep.key !== 'groq' && ep.key !== 'openai' && [429, 503, 404, 410].includes(r.status)) markFailure(ep.qid ?? ep.model, r.status, detail);
         throw new Error(`${r.status} ${detail.replace(/\s+/g, ' ').slice(0, 200)}`);
       }
@@ -321,6 +325,7 @@ async function freeBrain(body: Body, quality = false, strongOnly = false, fast =
       return out;
     } catch (err) {
       if (!signal.aborted) {
+        if (err instanceof Error && err.name === 'TimeoutError') stuck.add(ep.model);
         if (ep.key !== 'groq' && ep.key !== 'openai' && !(err instanceof Error && /^\d{3} /.test(err.message))) markFailure(ep.qid ?? ep.model);   // figé (gemini-flash-latest ne répondait plus du tout le 23/10)
         console.warn(`[claude-secours] ${ep.key}/${ep.model}:`, err instanceof Error ? err.message : err);
       }

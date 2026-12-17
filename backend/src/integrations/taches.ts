@@ -273,13 +273,16 @@ export async function jobTaches(): Promise<string> {
   }
   // 3. 20h30 : ce qui reste
   const tomorrowMissing = L.movesLines(moves.filter(m => m.missing.length), addDays(dzToday, 1));
-  if (now.hhmm >= '20:30' && now.hhmm < '22:00' && !due.length && tomorrowMissing.length && await once(`soir:${now.date}`)) {
+  if (now.hhmm >= '20:30' && now.hhmm < '22:00' && !due.some(t => t.due === now.date && (t.moved ?? 0) < 2) && tomorrowMissing.length && await once(`soir:${now.date}`)) {
     await tg(`🌙 Demain côté clients, il manque encore :\n${tomorrowMissing.join('\n')}\n\nDis « le contrat de X est signé » pour cocher, ou coche dans l'app (Aujourd'hui › À faire).`);
     out.push('soir-clients');
   }
-  if (now.hhmm >= '20:30' && now.hhmm < '22:00' && due.length && await once(`soir:${now.date}`)) {
+  // 17/12 : les 3 mêmes tâches (lit, passeport, billet) revenaient tous les soirs. Le soir = seulement les tâches VRAIMENT prévues aujourd'hui ;
+  // celles en retard ou repoussées restent dans la liste du matin + la question « on la règle comment ? » (1×/semaine par tâche, plus bas).
+  const fresh = due.filter(t => t.due === now.date && (t.moved ?? 0) < 2);
+  if (now.hhmm >= '20:30' && now.hhmm < '22:00' && fresh.length && await once(`soir:${now.date}`)) {
     const doneToday = l.filter(t => t.done?.slice(0, 10) === now.date).length;
-    await sendList(`🌙 ${doneToday ? `${doneToday} tâche(s) faite(s) aujourd'hui 👏. ` : ''}Il reste :\n${await numbered(due)}${tomorrowMissing.length ? `\n\n🚗 Demain, il manque encore :\n${tomorrowMissing.join('\n')}` : ''}`, due, '« tâche 1 faite », « tâche 1 demain » ou « tâche 1 lundi ».');
+    await sendList(`🌙 ${doneToday ? `${doneToday} tâche(s) faite(s) aujourd'hui 👏. ` : ''}Il reste :\n${await numbered(fresh)}${tomorrowMissing.length ? `\n\n🚗 Demain, il manque encore :\n${tomorrowMissing.join('\n')}` : ''}`, fresh, '« tâche 1 faite », « tâche 1 demain » ou « tâche 1 lundi ».');
     out.push('soir');
   }
   // 4. Dimanche 19h : la semaine qui vient
@@ -338,10 +341,12 @@ export async function jobTaches(): Promise<string> {
     if (await once(`demandes:${t.id}`, 4 * 86_400)) { await tg(`🎁 Dans 2 jours tu pars (${t.title}). On t'a demandé :\n${t.requests.map(r => `• ${r}`).join('\n')}\n\nDis « c'est acheté pour Houari » pour cocher.`); out.push('demandes'); }
   }
   // 5. Repoussée 3 fois ou plus : on propose de la caler vraiment (1×/semaine par tâche)
-  for (const t of open.filter(x => (x.moved ?? 0) >= 3 && x.due === now.date)) {
-    if (now.hhmm >= '12:00' && await once(`repousse:${t.id}`, 7 * 86_400)) {
+  for (const t of open.filter(x => ((x.moved ?? 0) >= 3 && x.due === now.date) || (x.due && x.due <= addDays(now.date, -2)))) {
+    if (out.some(x => x.startsWith('repousse'))) break;   // une seule question par passage
+    if (now.hhmm >= '12:00' && !(await kvJson<string | null>(`perso:taches:sent:repousse-jour:${now.date}`, null)) && await once(`repousse:${t.id}`, 7 * 86_400)) {
       const { createDecision } = await import('./conscience.js');
-      await createDecision(`🔁 « ${t.text} » a été repoussée ${t.moved} fois. On la règle comment ?`, [
+      await kvPut(`perso:taches:sent:repousse-jour:${now.date}`, '1', 86_400);
+      await createDecision(`🔁 « ${t.text} » ${(t.moved ?? 0) >= 3 ? `a été repoussée ${t.moved} fois` : `attend depuis le ${t.due!.slice(8)}/${t.due!.slice(5, 7)}`}. On la règle comment ?`, [
         { label: '📌 Je la fais aujourd\'hui', tool: 'mes_taches', input: { action: 'move', id: t.id, due: 'aujourd\'hui', time: '18:00' } },
         { label: '📅 Samedi', tool: 'mes_taches', input: { action: 'move', id: t.id, due: 'samedi' } },
         { label: '🗑 Plus besoin', tool: 'mes_taches', input: { action: 'remove', id: t.id } },

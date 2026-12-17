@@ -1,3 +1,4 @@
+import { SESSIONS_TARGET, missIsBonus } from './session-target.js';
 import { stripCtx } from './strip-ctx.js';
 import { kvGet, kvSet } from './app-store.js';
 import { knownExerciseId, chosenPhoto, libraryPhoto, loadPhotoIndex } from './exercise-lib.js';
@@ -384,6 +385,7 @@ interface SportState {
  *  shift = la séance remplacée revient au prochain créneau ; skip = elle est passée cette fois. Dans les deux cas : jamais « ratée ». */
 export type SwapMode = 'shift' | 'skip';
 export interface Swapped { mode: SwapMode; label: string; type: SessionType; at: number; prev?: { override?: SessionType; custom?: unknown } }
+const goalText = (slots: number) => `${Math.min(SESSIONS_TARGET, slots)} séance${Math.min(SESSIONS_TARGET, slots) > 1 ? 's' : ''}${slots > SESSIONS_TARGET ? ' (une de plus = bonus)' : ''}`;
 interface WeekGoal { week: string; kind: 'sessions' | 'lift'; target: number; ex?: string; text: string }
 
 const DEFAULT_STATE: SportState = { next: 0, plan: {}, overrides: {}, skips: {}, history: {}, arrived: {}, alerts: {}, form: {}, settings: { callBefore: true, gymCheck: true, playlist: true } };
@@ -397,6 +399,8 @@ async function getState(): Promise<SportState> {
     formMap = s.form ?? {};
     customMap = JSON.parse((await kvGet(CUSTOM_KEY).catch(() => null)) ?? '{}') as Record<string, CustomSession>;
     try { exNamesMap = JSON.parse((await kvGet('kouider:sport:exnames')) ?? '{}') as Record<string, string>; } catch { /* garde */ }
+    // 17/12 : objectif de séances = 3 maximum (le reste = bonus), aussi pour la semaine déjà en cours (elle visait 5)
+    if (s.goal?.kind === 'sessions' && s.goal.target > SESSIONS_TARGET) s.goal = { ...s.goal, target: SESSIONS_TARGET, text: goalText(s.goal.target) };
     return { ...DEFAULT_STATE, ...s, settings: { ...DEFAULT_STATE.settings, ...s.settings } };
   }
   catch { return { ...DEFAULT_STATE }; }
@@ -760,9 +764,18 @@ async function closePastDays(st: SportState): Promise<string[]> {
     if (st.history[date] || date > today || Date.parse(p.end) > now) continue;
     if (st.skips[date]) st.history[date] = 'skip';
     else if (!st.undone?.[date] && (log.some(l => l.date === date) || st.arrived[date])) { st.history[date] = 'done'; if (advancesRotation(st, date, ROTATION[st.next]!)) st.next = (st.next + 1) % ROTATION.length; }
+    // 17/12 : les 3 séances de la semaine restent faites ou faisables → celle-ci était un bonus : reportée, pas « ratée »
+    else if (bonusDay(st, log, date)) st.history[date] = 'skip';
     else { st.history[date] = 'missed'; if (st.swapped?.[date]?.mode === 'skip') st.next = (st.next + 1) % ROTATION.length; missed.push(`${dayLabel(date, p.type)} du ${date.slice(8)}/${date.slice(5, 7)}`); }
   }
   return missed;
+}
+
+/** Les 3 séances de la semaine sont-elles faites / encore faisables sans celle de ce jour ? */
+function bonusDay(st: SportState, log: SessionLog[], date: string): boolean {
+  const mon = mondayOf(date), sun = addDays(mon, 6);
+  const later = Object.keys(st.plan).filter(d => d > date && d <= sun && !st.skips[d]).length;
+  return missIsBonus(doneDates(st, log, mon, sun).filter(d => d !== date).length, later);
 }
 
 /** Séance prévue un jour donné (texte complet) — pour le plan du coach et l'outil. */
@@ -884,12 +897,16 @@ export async function jobSportWatch(): Promise<void> {
     || await import('./gym-live.js').then(m => m.appProgress()).catch(() => null);
   if (doneToday) { st.arrived[date] = st.arrived[date] ?? now; await saveState(st); return; }
   if (fresh) {
+    // 17/12 : 3 séances déjà faites cette semaine = bonus → silence ; encore faisable plus tard → un message, pas d'appel
+    const wkLog = await readSportLog();
+    const bonus = bonusDay(st, wkLog, date);
+    if (bonus && doneDates(st, wkLog, mondayOf(date), addDays(mondayOf(date), 6)).length >= SESSIONS_TARGET) return;
     if (!(await alertOnce(st, date, 'forgot'))) return;
     const dist = km(fresh, gym);
     const t = await drive(fresh, gym);
     await queueTelegramMessage(`⏰ Ta séance ${s.label} a commencé à ${hm(start)} et tu n'es pas à la salle (tu es à ${dist.toFixed(1)} km${t ? `, ${t.min} min de route` : ''}).\nTu as oublié ? Itinéraire depuis où tu es :\n${nav(gym)}\nSi tu ne peux pas aujourd'hui, dis-moi « pas de sport aujourd'hui » : je décale la séance.`);
     emitProactive(`⏰ Tu as oublié le sport ? ${s.label} a commencé à ${hm(start)}`, 'reminder', undefined, 'kouider', 'sport');
-    if (!(await getPendingCall('kouider'))) {
+    if (!bonus && !(await getPendingCall('kouider'))) {
       await callOwner(`Kouider, c'est Dzaryx. Ta séance ${s.label.toLowerCase()} a commencé à ${sayTime(start)} et je vois que tu n'es pas à la salle, tu es à ${dist < 10 ? dist.toFixed(1).replace('.', ' virgule ') : Math.round(dist)} kilomètres${t ? `, soit ${t.min} minutes de route` : ''}. Tu as oublié le sport ? Je t'ai envoyé le lien Waze sur Telegram. Si tu ne peux pas aujourd'hui, dis-le-moi et je décale ta séance.`);
     }
   } else if (await alertOnce(st, date, 'nogps')) {
@@ -911,13 +928,14 @@ export async function sportStatusLine(): Promise<string> {
   const st = await getState(), { date } = localNow(), p = st.plan[date];
   if (st.skips[date]) return 'SÉANCE DU JOUR : ANNULÉE. Ne parle d\'aucune séance aujourd\'hui.';
   const review = await import('./sport-review.js').then(m => m.getReview(date)).catch(() => null);
-  const logged = (await readSportLog().catch(() => [])).some(l => l.date === date && l.sets.length > 0);
+  const allLog = await readSportLog().catch(() => [] as SessionLog[]);
+  const logged = allLog.some(l => l.date === date && l.sets.length > 0);
   if (review || logged) return 'SÉANCE DU JOUR : FAITE (séries notées).';
   if (!p) return 'SÉANCE DU JOUR : aucune prévue.';
   const label = dayLabel(date, p.type), start = Date.parse(p.start), end = Date.parse(p.end);
   if (st.arrived[date]) return `SÉANCE DU JOUR (${label}) : il est ARRIVÉ à la salle${Date.now() > end ? ', séance terminée (séries pas notées)' : ', en cours'}.`;
   if (Date.now() < start + 10 * 60_000) return `SÉANCE DU JOUR (${label}) : prévue à ${hm(start)}, pas encore commencée.`;
-  return `SÉANCE DU JOUR (${label}) : prévue à ${hm(start)} mais PAS FAITE (aucune arrivée à la salle, aucune série notée). INTERDIT de dire qu'elle est faite, en cours ou finie, ou de demander comment elle s'est passée ; ne la lui reproche pas non plus.`;
+  return `SÉANCE DU JOUR (${label}) : prévue à ${hm(start)} mais PAS FAITE (aucune arrivée à la salle, aucune série notée). ${bonusDay(st, allLog, date) ? 'Elle est en BONUS (objectif = 3 séances par semaine, encore tenable sans elle) : ce n\'est PAS une séance ratée. ' : ''}INTERDIT de dire qu'elle est faite, en cours ou finie, ou de demander comment elle s'est passée ; ne la lui reproche pas non plus.`;
 }
 
 const CHAIN = /^(🚗 Trajet → salle|🏋️|🚗 Retour maison|🚿 Douche)/u;
@@ -964,7 +982,7 @@ export async function jobSportPlan(): Promise<void> {
   if (deloadMsg) await queueTelegramMessage(deloadMsg);
   if (missed.length) {
     const next = r.slots.find(s => s.date > localNow().date);
-    await queueTelegramMessage(`🏋️ Séance ratée : ${missed.join(', ')}. Pas grave, on ne la saute pas : elle passe ${next ? `au prochain créneau (${new Date(next.start).toLocaleDateString('fr-FR', { timeZone: TZ, weekday: 'long' })} ${hm(Date.parse(next.start))})` : 'au prochain créneau'}. 💪`);
+    await queueTelegramMessage(`🏋️ Séance pas faite : ${missed.join(', ')}. Pas grave, elle n'est pas perdue : elle passe ${next ? `au prochain créneau (${new Date(next.start).toLocaleDateString('fr-FR', { timeZone: TZ, weekday: 'long' })} ${hm(Date.parse(next.start))})` : 'au prochain créneau'}. 💪`);
   }
   console.log(`[sport] plan : ${r.slots.length} séances, ${r.note}${missed.length ? `, ratées : ${missed.join(', ')}` : ''}`);
 }
@@ -1351,7 +1369,10 @@ export async function sportHistory(): Promise<{ history: Record<string, 'done' |
 /** 22/11 : jours réellement prévus (plan) ou en repos (skip) — pour les bilans FORME, au lieu des jours de repos fixes du profil. */
 export async function sportDayKinds(): Promise<{ planned: Set<string>; rest: Set<string> }> {
   const st = await getState();
-  return { planned: new Set(Object.keys(st.plan ?? {})), rest: new Set(Object.keys(st.skips ?? {})) };
+  // 17/12 : une séance bonus pas faite n'est pas un « jour d'entraînement » raté dans le bilan (note 0)
+  const log = await readSportLog(), today = localNow().date;
+  const bonus = Object.keys(st.plan ?? {}).filter(d => d <= today && st.history[d] !== 'done' && !st.arrived[d] && !log.some(l => l.date === d) && bonusDay(st, log, d));
+  return { planned: new Set(Object.keys(st.plan ?? {})), rest: new Set([...Object.keys(st.skips ?? {}), ...Object.keys(st.history).filter(d => st.history[d] === 'skip'), ...bonus]) };
 }
 export async function isSportSkipped(date: string): Promise<boolean> {
   return !!(await getState()).skips[date];
@@ -1435,7 +1456,7 @@ export async function sportWeeklyReport(send = false): Promise<string> {
   const from = mondayOf(today), to = addDays(from, 6);
   const done = doneDates(st, log, from, to);
   const missed = Object.entries(st.history).filter(([d, v]) => v === 'missed' && d >= from && d <= to).map(([d]) => d);
-  const planned = new Set([...done, ...missed, ...Object.keys(st.plan).filter(d => d >= from && d <= to && !st.skips[d])]).size;
+  const planned = Math.min(SESSIONS_TARGET, new Set([...done, ...missed, ...Object.keys(st.plan).filter(d => d >= from && d <= to && !st.skips[d])]).size);   // 17/12 : au-delà de 3 = bonus
   const week = log.filter(l => l.date >= from && l.date <= to), prevW = log.filter(l => l.date >= addDays(from, -7) && l.date < from);
   const vol = Math.round(week.reduce((a, l) => a + volumeOf(l), 0)), prevVol = Math.round(prevW.reduce((a, l) => a + volumeOf(l), 0));
   const prs: string[] = [];
@@ -1458,7 +1479,7 @@ export async function sportWeeklyReport(send = false): Promise<string> {
   const next = r.slots.filter(x => x.date > today);
   // Nouvel objectif : régularité d'abord ; si la semaine est pleine, une charge à battre
   const nextMon = addDays(from, 7);
-  let goal: WeekGoal = { week: nextMon, kind: 'sessions', target: Math.max(1, next.length), text: `${Math.max(1, next.length)} séance(s) sur ${Math.max(1, next.length)}` };
+  let goal: WeekGoal = { week: nextMon, kind: 'sessions', target: Math.min(SESSIONS_TARGET, Math.max(1, next.length)), text: goalText(Math.max(1, next.length)) };
   if (planned && done.length >= planned) {
     const nextTypes = new Set(next.map(x => x.type));
     const up = ALL_EXERCISES().map(e => ({ e, sug: suggestFor(e, log, nextMon) })).find(x => x.sug.up && x.sug.kg && [...nextTypes].some(t => SESSIONS[t].exercises.some(y => y.id === x.e.id)));
@@ -1470,7 +1491,7 @@ export async function sportWeeklyReport(send = false): Promise<string> {
   const weekScore = await import('./sport-review.js').then(m => m.weekScoreLine(from)).catch(() => '');   // 07/11 : note /10 de la semaine
   const text = [
     `📊 Bilan sport de la semaine`,
-    `✅ Séances : ${done.length}/${planned || done.length}${missed.length ? ` (ratée : ${missed.map(fmtD).join(', ')})` : ''}`,
+    `✅ Séances : ${done.length}/${planned || done.length}${done.length > SESSIONS_TARGET ? ` (dont ${done.length - SESSIONS_TARGET} bonus 🎁)` : ''}${missed.length ? ` (pas faite : ${missed.map(fmtD).join(', ')})` : ''}`,
     vol ? `🏋️ Volume soulevé : ${vol.toLocaleString('fr-FR')} kg${prevVol ? ` (${vol >= prevVol ? '+' : ''}${Math.round((vol - prevVol) / prevVol * 100)} % vs semaine d'avant)` : ''}` : '',
     prs.length ? `🏆 Records battus : ${prs.join(' · ')}` : '',
     goalLine,

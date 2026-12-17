@@ -62,3 +62,33 @@ export default function QuickProtein({ b, onBudget, toast }: { b: FoodBudget; on
     </div>
   );
 }
+
+/** 17/12 : 1 dose de whey en un seul geste, sur la page Aujourd'hui (75 g de protéines notés par jour pour 150 visés). */
+export function WheyButton({ toast }: { toast: (t: string) => void }) {
+  const [p, setP] = useState<Preset | null>(null);
+  const [b, setB] = useState<FoodBudget | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    get<{ presets: Preset[] }>('/api/forme/food/quick').then(d => setP(d.presets.find(x => x.id === 'my:whey') ?? d.presets.find(x => x.id === 'shake') ?? null)).catch(() => {});
+    get<{ budget: FoodBudget }>('/api/forme/food').then(d => setB(d.budget)).catch(() => {});
+  }, []);
+  if (!p || !b) return null;
+  const pct = Math.min(100, Math.round(b.eaten.p / Math.max(1, b.proteinGoal) * 100));
+  const add = async () => {
+    if (busy) return;
+    setBusy(true); vibrate(15);
+    try { const r = await postJson<{ budget: FoodBudget }>('/api/forme/food/quick', { preset: p.id }); setB(r.budget); vibrate(50); toast(`✅ 1 dose notée : +${p.p} g de protéines`); }
+    catch (e) { toast(errText(e)); } finally { setBusy(false); }
+  };
+  return (
+    <div style={{ ...card, marginTop: 14, display: 'flex', alignItems: 'center', gap: 12 }}>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontSize: 13, color: F.muted, fontWeight: 600 }}>Protéines du jour</div>
+        <div style={{ fontSize: 17, fontWeight: 700, marginTop: 2 }}>{b.eaten.p} <span style={{ fontSize: 13, color: F.muted, fontWeight: 600 }}>/ {b.proteinGoal} g</span></div>
+        <div style={{ height: 5, borderRadius: 3, background: F.bg2, marginTop: 7, overflow: 'hidden' }}><div style={{ width: `${pct}%`, height: '100%', borderRadius: 3, background: pct >= 100 ? F.green : '#7fb2ff' }} /></div>
+      </div>
+      <motion.button whileTap={{ scale: 0.95 }} onClick={() => void add()} disabled={busy}
+        style={{ border: 'none', borderRadius: 14, padding: '12px 14px', background: F.accent, color: '#fff', fontFamily: 'inherit', fontSize: 14, fontWeight: 700, lineHeight: 1.25, cursor: 'pointer', whiteSpace: 'nowrap' }}>{busy ? '…' : '+ 1 dose de whey'}</motion.button>
+    </div>
+  );
+}

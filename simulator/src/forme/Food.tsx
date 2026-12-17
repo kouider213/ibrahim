@@ -339,16 +339,16 @@ function WeekHistory({ onOpen }: { onOpen: (m: MealLog) => void }) {
       <EnergyChart days={w.days} />
       <ProteinChart days={w.days} />
       <div style={{ ...card, padding: 14 }}>
-        {w.avgReal != null && <div style={{ fontSize: 13.5, marginBottom: 10 }}>Moyenne sur {w.logged} jour{w.logged > 1 ? 's' : ''} noté{w.logged > 1 ? 's' : ''} : <b style={{ color: w.avgReal >= 0 ? F.green : F.red }}>{w.avgReal >= 0 ? `déficit ${w.avgReal}` : `surplus ${-w.avgReal}`} kcal/jour</b></div>}
+        {w.avgReal != null && <div style={{ fontSize: 13.5, marginBottom: 10 }}>Moyenne sur {w.logged} jour{w.logged > 1 ? 's' : ''} noté{w.logged > 1 ? 's' : ''}{w.days.some(d => d.incomplete) ? ' (sans les jours incomplets)' : ''} : <b style={{ color: w.avgReal >= 0 ? F.green : F.red }}>{w.avgReal >= 0 ? `déficit ${w.avgReal}` : `surplus ${-w.avgReal}`} kcal/jour</b></div>}
         {w.days.map(d => {
           const ok = d.mode === 'deficit' ? d.real >= d.goal : -d.real >= d.goal;
           return (
             <button key={d.date} onClick={() => d.meals && setDay(d.date)} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '9px 0', border: 'none', borderTop: `1px solid ${F.tile}`, background: 'none', fontFamily: 'inherit', color: F.ink, textAlign: 'left', cursor: d.meals ? 'pointer' : 'default' }}>
               <div style={{ width: 74, fontWeight: 650, fontSize: 14 }}>{d.today ? "Aujourd'hui" : label(d.date)}</div>
               {d.meals ? (
-                <div style={{ flex: 1, minWidth: 0, fontSize: 12.5, color: F.muted }}>mangé {d.eaten} · brûlé {d.burn}{d.measured ? ' ⌚' : ''}<br />protéines {d.p}/{d.proteinGoal} g · {d.meals} repas</div>
+                <div style={{ flex: 1, minWidth: 0, fontSize: 12.5, color: F.muted }}>mangé {d.eaten} · brûlé {d.burn}{d.measured ? ' ⌚' : ''}<br />protéines {d.p}/{d.proteinGoal} g · {d.meals} repas{d.incomplete && <span style={{ color: F.gold, fontWeight: 650 }}><br />Il manque un repas ? Touche pour voir</span>}</div>
               ) : <div style={{ flex: 1, fontSize: 12.5, color: F.muted }}>aucun repas noté</div>}
-              {d.meals > 0 && <div style={{ fontWeight: 680, fontSize: 15, whiteSpace: 'nowrap', color: d.today ? F.muted : ok ? F.green : F.red }}>{d.real >= 0 ? `−${d.real}` : `+${-d.real}`}</div>}
+              {d.meals > 0 && <div style={{ fontWeight: 680, fontSize: 15, whiteSpace: 'nowrap', color: d.today || d.incomplete ? F.muted : ok ? F.green : F.red }}>{d.incomplete ? '?' : d.real >= 0 ? `−${d.real}` : `+${-d.real}`}</div>}
             </button>
           );
         })}

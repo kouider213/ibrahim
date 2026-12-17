@@ -105,7 +105,7 @@ export async function jobMorningBriefing(_job: Job): Promise<void> {
     }
     lines.push(``);
   } else {
-    lines.push(`🚗 *Aucune voiture en location aujourd'hui*`);
+    lines.push(`🚗 *Aucune location FIK enregistrée aujourd'hui*`);
     lines.push(``);
   }
 

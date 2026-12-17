@@ -419,7 +419,7 @@ export async function runAgenticFallback(
       temperature: 0.5,
     };
     // 23/10 : un Gemini figé faisait attendre 45 s en plein appel ; Nemotron réfléchit avant de répondre → 45 s
-    const timeout = ep.key === 'gemini' ? (deep ? 40_000 : 20_000) : 45_000;
+    const timeout = ep.key === 'gemini' ? (deep ? 40_000 : 15_000) : 45_000;
     const post = () => axios.post(ep.url, body, { headers: { Authorization: `Bearer ${ep.apiKey}` }, timeout, signal });
     try {
       return (await post()).data;
@@ -453,6 +453,13 @@ export async function runAgenticFallback(
       overloaded.add(ep.model);
       GEMINI_KEYS.forEach((_, k) => { const q = k ? `${ep.model}#${k}` : ep.model; if (usable(q)) markQuotaExhausted(q, 5 * 60_000); });
       if (overloaded.size === 2) console.warn('[agentic-fallback] Gemini saturé (2 modèles en 503) → autres cerveaux directement');
+    }
+    // 17/12 (repas du 16/12 : 2 min 13) : un modèle Gemini figé (20 s sans réponse) était réessayé avec la clé suivante, encore 20 s…
+    // → figé = saturé pour ce tour, comme un 503 : on passe au modèle suivant, puis aux autres cerveaux.
+    if (ep.key === 'gemini' && st.code === 'ECONNABORTED' && !overloaded.has(ep.model)) {
+      overloaded.add(ep.model);
+      GEMINI_KEYS.forEach((_, k) => { const q = k ? `${ep.model}#${k}` : ep.model; if (usable(q)) markQuotaExhausted(q, 3 * 60_000); });
+      if (overloaded.size === 2) console.warn('[agentic-fallback] Gemini figé (2 modèles) → autres cerveaux directement');
     }
     const res = (err as { response?: { status?: number; data?: unknown } }).response;
     if (ep.key !== 'groq' && ep.key !== 'openai' && (code === 429 || code === 503 || code === 404 || code === 410 || st.code === 'ECONNABORTED')) markFailure(ep.qid ?? ep.model, code, JSON.stringify(res?.data ?? ''));

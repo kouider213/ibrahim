@@ -1234,7 +1234,8 @@ export async function jobFormeReminders(): Promise<string> {
     // 31/10 : plus de rappels repas / eau (FORME = sport seulement)
     const photos = await readPhotos(uid);
     const last = photos[photos.length - 1];
-    if (p.notif.photo && at('09:00') && (!last || (Date.parse(date) - Date.parse(last.date)) / 86_400_000 >= p.photoEveryDays) && await notify(uid, 'photo', '')) sent.push('photo');
+    // 17/12 : envoyée TOUS les matins dès que la photo avait du retard → 2 fois par semaine maximum (lundi et jeudi, ses jours off)
+    if (p.notif.photo && at('09:00') && [1, 4].includes(new Date(`${date}T12:00:00Z`).getUTCDay()) && (!last || (Date.parse(date) - Date.parse(last.date)) / 86_400_000 >= p.photoEveryDays) && await notify(uid, 'photo', '')) sent.push('photo');
     // Rappels perso (vitamine D, médicament…) : à l'heure dite, les jours choisis
     const wd = new Date(`${date}T12:00:00Z`).getUTCDay();
     for (const rm of p.reminders) if (rm.days.includes(wd) && at(rm.time) && hhmm < `${String(Math.min(23, Number(rm.time.slice(0, 2)) + 2)).padStart(2, '0')}${rm.time.slice(2)}` && await notify(uid, 'custom', rm.label, date, rm.id)) sent.push(rm.label);
@@ -1304,6 +1305,7 @@ export async function formeTool(input: Record<string, unknown>): Promise<string>
     if (!input.slot && !input.brand && !input.label) return (await f.myProducts('kouider')).map(x => `• ${x.slot} : ${x.brand} — ${x.dose} ${x.unit}${x.kind === 'food' ? ` = ${x.kcal} kcal · ${x.p} g P` : ' (complément)'}`).join('\n') || 'Aucun produit.';
     return await f.setMyProduct('kouider', { slot: input.slot as string | undefined, brand: input.brand as string | undefined, label: input.label as string | undefined, dose: Number(input.dose_g ?? input.dose) || undefined, unit: input.unit as string | undefined, kcal: input.kcal as number | undefined, p: input.p as number | undefined, c: input.c as number | undefined, f: input.f as number | undefined, kind: input.product_kind as 'food' | 'supp' | undefined, remove: !!input.remove });
   }
+  if (a === 'whey_dose') return await import('./forme-food.js').then(m => m.wheyDose('kouider', Number(input.n ?? 1)));   // 17/12 : bouton « 1 dose de whey »
   // 🍽️ Compteur calories (31/10)
   if (a.startsWith('food') || a.startsWith('meal')) {
     const f = await import('./forme-food.js');

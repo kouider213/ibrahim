@@ -2,7 +2,7 @@
  * Petits outils communs des modules « Jarvis 3 » (27/10/2026) : appel Claude, JSON, app_kv en JSON, Telegram (muet en
  * crash-test), agent de lecture avec le web, dernière photo envoyée par Kouider.
  */
-import { createAnthropic, CLAUDE_FAST, CLAUDE_MAIN, QUALITY } from './anthropic-compat.js';
+import { createAnthropic, CLAUDE_FAST, CLAUDE_MAIN, QUALITY, FAST } from './anthropic-compat.js';
 import { kvGet, kvSet } from './app-store.js';
 import { inSandbox } from './crash-test-sandbox.js';
 import { queueTelegramMessage } from '../notifications/tg-outbox.js';
@@ -14,14 +14,14 @@ export const WORK_FACT = 'FAIT FIXE SUR KOUIDER : au TRAVAIL il n\'a AUCUNE paus
 /** 30/11 « montre… que je puisse t 분석er ton sommeil » : un cerveau gratuit glisse du coréen / chinois au milieu du français. */
 export const FOREIGN_SCRIPT = /[\u1100-\u11FF\u3040-\u30FF\u3130-\u318F\u3400-\u4DBF\u4E00-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\u0400-\u04FF\u0E00-\u0E7F]/;
 export const stripForeignScript = (t: string) => t.replace(new RegExp(FOREIGN_SCRIPT.source, 'g'), '').replace(/[ \t]{2,}/g, ' ');
-export async function ai(prompt: string, opts: { system?: string; quality?: boolean; max?: number; images?: Array<{ base64: string; mime: string }>; emergency?: 'voix' | 'chat' } = {}): Promise<string> {
+export async function ai(prompt: string, opts: { system?: string; quality?: boolean; fast?: boolean; max?: number; images?: Array<{ base64: string; mime: string }>; emergency?: 'voix' | 'chat' } = {}): Promise<string> {
   const out = await aiInner(prompt, opts);
   if (!FOREIGN_SCRIPT.test(out) || FOREIGN_SCRIPT.test(prompt)) return out;
   console.warn('[ai] écriture étrangère dans la réponse → nouvel essai');
   const again = await aiInner(prompt, { ...opts, system: `${opts.system ? `${opts.system}\n\n` : ''}Écris UNIQUEMENT en français (ou en arabe si on te le demande) : aucun mot coréen, chinois, japonais ou russe.` }).catch(() => '');
   return stripForeignScript(again && !FOREIGN_SCRIPT.test(again) ? again : (again || out));
 }
-async function aiInner(prompt: string, opts: { system?: string; quality?: boolean; max?: number; images?: Array<{ base64: string; mime: string }>; emergency?: 'voix' | 'chat' } = {}): Promise<string> {
+async function aiInner(prompt: string, opts: { system?: string; quality?: boolean; fast?: boolean; max?: number; images?: Array<{ base64: string; mime: string }>; emergency?: 'voix' | 'chat' } = {}): Promise<string> {
   if (!opts.emergency) return aiOnce(prompt, opts);
   const first = await aiOnce(prompt, opts).catch(e => { console.warn('[ai] gratuit en échec :', e instanceof Error ? e.message.slice(0, 120) : e); return ''; });
   if (first) return first;
@@ -29,7 +29,7 @@ async function aiInner(prompt: string, opts: { system?: string; quality?: boolea
   return (await runClaudeEmergency(() => aiOnce(prompt, { ...opts, quality: false }), opts.emergency).catch(() => null)) ?? '';
 }
 
-async function aiOnce(prompt: string, opts: { system?: string; quality?: boolean; max?: number; images?: Array<{ base64: string; mime: string }> }): Promise<string> {
+async function aiOnce(prompt: string, opts: { system?: string; quality?: boolean; fast?: boolean; max?: number; images?: Array<{ base64: string; mime: string }> }): Promise<string> {
   // 07/11 Kouider : « je t'ai dit hier que je n'ai JAMAIS de pause au travail, et aujourd'hui il m'en reparle » → fait fixe ajouté
   // à tous les textes générés qui parlent de lui (coach, mentor, matin, missions…), pas seulement au cerveau principal.
   if (/kouider/i.test(prompt) || /kouider/i.test(opts.system ?? '')) opts = { ...opts, system: `${opts.system ? `${opts.system}\n\n` : ''}${WORK_FACT}\n${(await import('../conversation/family-guard.js')).HOME_FACT}` };
@@ -43,7 +43,7 @@ async function aiOnce(prompt: string, opts: { system?: string; quality?: boolean
   const r = await createAnthropic().messages.create({
     model: opts.quality ? CLAUDE_MAIN : CLAUDE_FAST, max_tokens: opts.max ?? 1200,
     ...(opts.system ? { system: opts.system } : {}), messages: [{ role: 'user', content }],
-  }, opts.quality ? QUALITY : undefined);
+  }, opts.quality ? QUALITY : opts.fast ? FAST : undefined);
   const fg = await import('../conversation/family-guard.js');
   return fg.scrubParentCalls(bw.scrubBanned(r.content.map(b => (b.type === 'text' ? b.text : '')).join('').trim(), banned));
 }
