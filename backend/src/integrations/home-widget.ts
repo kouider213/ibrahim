@@ -4,6 +4,7 @@
 // Tout passe par les MÊMES fonctions que l'app / Telegram (mon-argent, planning.quickBooking, taches) : rien de neuf à tenir à jour.
 // Aucun montant, nom de client ni prix dans ce fichier (repo public) : tout vient de app_kv / Supabase.
 import { kvJson, kvPut } from './ai-util.js';
+import { kvGetStrict } from './app-store.js';
 import { localNow } from './morning-routine.js';
 import { supabase } from './supabase.js';
 
@@ -49,11 +50,19 @@ async function demandes(): Promise<{ n: number; text: string }> {
   return { n, text: parts.join(' · ') };
 }
 
+/** Étape Oran : % du total déjà là (même calcul que « Mon argent »). Jamais bloquant pour le widget. */
+async function oranPct(): Promise<number | null> {
+  const d = await Promise.race([import('./mon-argent.js').then(m => m.departDetail()), new Promise<null>(r => setTimeout(() => r(null), 6000))]);
+  return d ? d.pct : null;
+}
+
 export async function homeWidgetData(): Promise<Record<string, unknown>> {
   const { date: today, hhmm } = localNow();
+  // 17/12 : base coupée → le widget affichait « 0 € » et « 0 demande » comme si c'était vrai. Erreur → l'iPhone garde les dernières vraies infos (« hors ligne »).
+  await kvGetStrict('perso:finances').catch(() => { throw new Error('Base Dzaryx injoignable'); });
   const ma = await import('./mon-argent.js');
   const sp = await import('./stock-produits.js');
-  const [day, fin, stock, so, cl, dem, taches, rtl] = await Promise.all([
+  const [day, fin, stock, so, cl, dem, taches, rtl, focus, oran] = await Promise.all([
     safe(ma.dayMoney(today), null),
     safe(kvJson<{ sideCash?: number }>('perso:finances', {}), {} as { sideCash?: number }),
     safe(ma.snusStock(), null),
@@ -62,6 +71,8 @@ export async function homeWidgetData(): Promise<Record<string, unknown>> {
     safe(demandes(), { n: 0, text: '—' }),
     safe(import('./taches.js').then(m => m.tachesToday()), [] as string[]),
     safe(kvJson<boolean>('car:widget:rtl', true), true),   // Scriptable en arabe chez lui → lignes miroir (comme le widget CarPlay)
+    safe(import('./home-next.js').then(m => m.homeNext()), null),   // 17/12 v6 : LA chose à faire maintenant
+    safe(oranPct(), null),
   ]);
   type Row = { id: string; label: string; stock: number | null; active: boolean; rupture?: boolean; daysLeft: number | null };
   const rows = ((so as { products?: Row[] } | null)?.products ?? []).filter(r => r.active && !r.rupture);
@@ -75,7 +86,7 @@ export async function homeWidgetData(): Promise<Record<string, unknown>> {
   const perDay = rows.reduce((s2, r) => s2 + ((r as Row & { perDay?: number }).perDay ?? 0), 0);
   const snusDays = stock && perDay > 0 ? Math.floor(stock.pieces / perDay) : null;
   return {
-    v: 5, at: hhmm, rtl, voice: 'Jarvis', spark, vsHier, snusDays,
+    v: 6, focus, oran, at: hhmm, rtl, voice: 'Jarvis', spark, vsHier, snusDays,
     tasks: taches.slice(0, 3).map(t => t.slice(0, 60)), tasksN: taches.length,   // 06/12 v5 : « À faire aujourd'hui » dans le grand widget
     money: eur(net), moneySub: cash !== null ? `cash ${eur(cash)}` : 'cash non noté',
     snus: stock ? `${stock.pieces} pièce${stock.pieces > 1 ? 's' : ''}` : 'à compter',
@@ -93,6 +104,7 @@ const num = (v: unknown) => { const n = Number(String(v ?? '').replace(',', '.')
 
 export async function homeWidgetAct(b: Record<string, unknown>): Promise<{ ok: boolean; message: string }> {
   const a = String(b['a'] ?? '');
+  if (a === 'next') return (await import('./home-next.js')).homeNextAct(b);
   const ma = await import('./mon-argent.js');
   if (a === 'snus') {
     const qty = Math.round(num(b['qty']));
