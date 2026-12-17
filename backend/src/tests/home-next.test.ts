@@ -1,6 +1,6 @@
 // 17/12 : le widget montre UNE chose à faire. Ordre et moments (travail, congé, nuit). Lancer : npx tsx --env-file=.env src/tests/home-next.test.ts
 import assert from 'node:assert/strict';
-import { decideNext, streakOf, type NextInput } from '../integrations/home-next.js';
+import { decideNext, startOf, streakOf, weekOf, type NextInput } from '../integrations/home-next.js';
 
 const ago = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
 const inbox = [
@@ -23,5 +23,12 @@ assert.deepEqual(ks({ mode: 'nuit' }), []);
 assert.ok(!ks({ skipped: ['action:2'] }).includes('action:2'));
 assert.equal(streakOf({ '2026-12-15': 1, '2026-12-16': 2 }, '2026-12-17'), 2);                      // aujourd'hui vide ne casse pas la série
 assert.equal(streakOf({ '2026-12-15': 1 }, '2026-12-17'), 0);
+assert.equal(startOf('Appeler le garage 0470 12 34 56').go?.url, 'tel:0470123456');
+assert.match(startOf('Cherche un lit pour enfant').go!.url, /q=lit%20pour%20enfant$/);
+assert.match(startOf('Cherche billet d’avion').go!.url, /travel\/flights/);
+assert.equal(startOf('Passeport : vérifier la date pour le vol du 06/03').go, undefined);
+assert.deepEqual(startOf('Ranger le garage'), {});
+assert.deepEqual(weekOf({ '2026-12-17': 2, '2026-12-11': 1, '2026-12-10': 4 }, '2026-12-17'), { week: 3, prev: null });
+assert.deepEqual(weekOf({ '2026-12-17': 2, '2026-12-10': 4, '2026-12-01': 1 }, '2026-12-17'), { week: 2, prev: 4 });
 console.log('✅ home-next');
 process.exit(0);

@@ -9,7 +9,7 @@ import type { InboxItem } from './inbox.js';
 import type { TacheView } from './taches.js';
 
 export type NextKind = 'client' | 'resa' | 'tache' | 'relance' | 'action';
-export interface NextItem { k: string; kind: NextKind; tag: string; title: string; why: string; btn: string; late: boolean }
+export interface NextItem { k: string; kind: NextKind; tag: string; title: string; why: string; btn: string; late: boolean; go?: { label: string; url: string }; tip?: string }
 export type Mode = 'libre' | 'travail' | 'conge' | 'nuit';
 export interface NextInput {
   inbox: InboxItem[]; late: TacheView[]; today: TacheView[];
@@ -25,6 +25,19 @@ const waited = (at: string) => { const h = Math.floor((Date.now() - Date.parse(a
 const PAPERS = /passeport|visa|carte d.identit|permis|renouvel|assurance|imp[oô]ts?|notaire|billet|\bvol\b/i;
 /** Le passeport d'abord : sans lui, le billet ne sert à rien. */
 const weight = (t: string) => /passeport|visa|carte d.identit/i.test(t) ? 2 : PAPERS.test(t) ? 1 : 0;
+
+/** Le plus dur est de commencer : lien direct + premier geste de 2 minutes, choisis par le code (jamais une info inventée). */
+export function startOf(text: string): { go?: { label: string; url: string }; tip?: string } {
+  const q = encodeURIComponent(text.replace(/\s*\(.*$/, '').replace(/^\s*(?:re)?(?:cherche[rz]?|trouve[rz]?|ach[eè]?te[rz]?|achter|commande[rz]?)\s+/i, '').replace(/^(?:un|une|des|du|le|la|les)\s+/i, '').slice(0, 80));
+  const tel = text.match(/(?:\+|00)\d[\d\s.]{8,16}\d|\b0\d(?:[\s.]?\d{2}){4}\b/)?.[0]?.replace(/[^\d+]/g, '');
+  if (tel) return { go: { label: `Appeler ${tel}`, url: `tel:${tel}` } };
+  if (/passeport|visa|carte d.identit|permis/i.test(text)) return { tip: "Premier geste : prends le document et regarde la date d'expiration." };
+  if (/billet|\bvols?\b/i.test(text)) return { go: { label: 'Voir les vols', url: 'https://www.google.com/travel/flights' }, tip: 'Premier geste : regarde les prix sur 2 dates.' };
+  if (/\b(?:pub|vid[ée]o|tiktok)\b/i.test(text)) return { go: { label: "Ouvrir l'app Dzaryx", url: 'https://kouider213.github.io/ibrahim/' } };
+  if (/ancien|client|message/i.test(text)) return { go: { label: 'Ouvrir WhatsApp', url: 'whatsapp://' }, tip: 'Premier geste : un seul message, à une seule personne.' };
+  if (/^\s*(?:re)?(?:cherche|trouve|ach[eè]?te|achter|commande)/i.test(text)) return { go: { label: 'Voir les prix', url: `https://www.google.com/search?tbm=shop&q=${q}` }, tip: 'Premier geste : choisis-en deux, pas plus.' };
+  return {};
+}
 
 /** Ordre : réservation et client qui attendent → papiers en retard → tâches en retard (la plus vieille) → tâches du jour → relances → actions du matin. */
 export function decideNext(i: NextInput): NextItem[] {
@@ -42,12 +55,12 @@ export function decideNext(i: NextInput): NextItem[] {
     for (const t of [...late, ...soon]) {
       const n = t.due ? Math.round((Date.parse(i.date) - Date.parse(t.due)) / 86_400_000) : 0;
       out.push({ k: `tache:${t.id}`, kind: 'tache', tag: t.cat === 'famille' ? 'FAMILLE' : 'À FAIRE', title: clip(t.text.replace(/\s*\([^)]{25,}\)\s*$/, ''), 90),
-        why: n > 0 ? `en retard de ${n} jour${n > 1 ? 's' : ''}` : t.time ? `aujourd'hui à ${t.time.replace(':', 'h')}` : "aujourd'hui", btn: 'Fait', late: n > 0 });
+        why: (t.moved ?? 0) >= 3 ? `repoussée ${t.moved} fois : 2 minutes ou supprime-la` : n > 0 ? `en retard de ${n} jour${n > 1 ? 's' : ''}` : t.time ? `aujourd'hui à ${t.time.replace(':', 'h')}` : "aujourd'hui", btn: startOf(t.text).go ? 'Commencer' : 'Ouvrir', late: n > 0 || (t.moved ?? 0) >= 3, ...startOf(t.text) });
     }
     // Congé = famille : pas de business à aller chercher
     if (i.mode === 'libre') {
       for (const it of i.inbox.filter(x => x.kind === 'rel')) out.push({ k: it.id, kind: 'relance', tag: 'RELANCE', title: `Relance ${clip(it.name.split(' — ')[0]!, 28)}`, why: clip(it.why || it.meta || 'message prêt', 70), btn: 'Voir', late: false });
-      i.actions.forEach((a, n) => { if (!a.done) out.push({ k: `action:${n + 1}`, kind: 'action', tag: 'BUSINESS', title: clip(a.text, 90), why: 'une de tes 3 actions du jour', btn: 'Fait', late: false }); });
+      i.actions.forEach((a, n) => { if (!a.done) out.push({ k: `action:${n + 1}`, kind: 'action', tag: 'BUSINESS', title: clip(a.text, 90), why: 'une de tes 3 actions du jour', btn: startOf(a.text).go ? 'Commencer' : 'Ouvrir', late: false, ...startOf(a.text) }); });
     }
   }
   return out.filter(x => !i.skipped.includes(x.k));
@@ -82,6 +95,13 @@ export function streakOf(log: Record<string, number>, today: string): number {
   return n;
 }
 
+/** Choses réglées sur 7 jours, et sur les 7 d'avant (null tant qu'il n'y a pas 2 semaines d'historique). */
+export function weekOf(log: Record<string, number>, today: string): { week: number; prev: number | null } {
+  const sum = (a: number) => Array.from({ length: 7 }, (_, i) => log[addDays(today, -(a + i))] ?? 0).reduce((x, y) => x + y, 0);
+  const first = Object.keys(log).sort()[0];
+  return { week: sum(0), prev: first && first <= addDays(today, -13) ? sum(7) : null };
+}
+
 const EMPTY: Record<Mode, { title: string; why: string }> = {
   libre: { title: 'Tout est réglé', why: 'Profite de Fatima et Ibrahim' },
   travail: { title: 'Aucun client n\'attend', why: 'Le reste à ta sortie du travail' },
@@ -92,7 +112,7 @@ const EMPTY: Record<Mode, { title: string; why: string }> = {
 export async function homeNext(): Promise<Record<string, unknown>> {
   const { date } = localNow();
   const [{ items, mode }, log] = await Promise.all([list(), kvJson<Record<string, number>>(LOG, {})]);
-  return { mode, next: items[0] ?? null, after: items.slice(1, 3), left: items.length, empty: EMPTY[mode], done: log[date] ?? 0, streak: streakOf(log, date) };
+  return { mode, next: items[0] ?? null, after: items.slice(1, 3), left: items.length, empty: EMPTY[mode], done: log[date] ?? 0, streak: streakOf(log, date), ...weekOf(log, date) };
 }
 
 /** `delta` : +1 chose réglée, −1 si annulée. */
