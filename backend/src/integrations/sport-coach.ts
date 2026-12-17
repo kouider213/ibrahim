@@ -812,25 +812,31 @@ async function alertOnce(st: SportState, date: string, kind: string): Promise<bo
 
 /** Playlist de la séance du jour, une seule fois par jour (départ de la maison, rappel de départ ou arrivée). */
 export async function sendSportPlaylist(date = localNow().date): Promise<boolean> {
+  const text = await playlistOnce(date);
+  if (text) await queueTelegramMessage(text);
+  return !!text;
+}
+async function playlistOnce(date: string): Promise<string> {
   const st = await getState();
   const p = st.plan[date];
-  if (!st.settings.playlist || st.skips[date] || !(await alertOnce(st, date, 'playlist'))) return false;
+  if (!st.settings.playlist || st.skips[date] || !(await alertOnce(st, date, 'playlist'))) return '';
   const { sportPlaylistText } = await import('./presence.js');
-  await queueTelegramMessage(await sportPlaylistText(p?.type ?? 'push', p ? dayLabel(date, p.type) : undefined));
-  return true;
+  return sportPlaylistText(p?.type ?? 'push', p ? dayLabel(date, p.type) : undefined);
 }
 
 /** Appelée par departures.ts au moment du message « pars à… » d'un créneau sport : séance + lien Waze + appel. */
-export async function sportDepartureNotice(o: { start: number; leaveBy: number; minutes: number; traffic: string }): Promise<void> {
+export async function sportDepartureNotice(o: { start: number; leaveBy: number; minutes: number; traffic: string; head: string }): Promise<void> {
   const st = await getState();
   const date = localNow(o.start).date;
-  if (st.skips[date] || !(await alertOnce(st, date, 'depart'))) return;
+  if (st.skips[date] || !(await alertOnce(st, date, 'depart'))) { await queueTelegramMessage(o.head); return; }
   const p = st.plan[date];
   const label = p ? { ...SESSIONS[p.type], label: dayLabel(date, p.type) } : null;
-  const gym = await gymPoint();
-  if (gym) await queueTelegramMessage(`🏋️ Salle — ${label?.label ?? 'sport'}\n${nav(gym)}`);
-  if (p) await queueTelegramMessage(`🏋️ Aujourd'hui : ${sessionText(p.type, p.minutes, await readSportLog(), true, date)}`);
-  await sendSportPlaylist(date).catch(() => null);
+  // 17/12 : 4 messages d'un coup à 05h30 (dont Waze 2 fois) → UN seul : départ + Waze, séance, musique
+  const session = p ? `🏋️ Aujourd'hui : ${sessionText(p.type, p.minutes, await readSportLog().catch(() => []), true, date)}` : '';
+  const music = await playlistOnce(date).catch(() => '');
+  const all = [o.head, session, music].filter(Boolean).join('\n\n');
+  if (all.length <= 3900) await queueTelegramMessage(all);
+  else { await queueTelegramMessage([o.head, session].filter(Boolean).join('\n\n').slice(0, 3900)); if (music) await queueTelegramMessage(music); }
   if (!st.settings.callBefore || await getPendingCall('kouider') || await routineCalledRecently(15)) return;
   await callOwner(`C'est l'heure du sport champion ! Aujourd'hui c'est ${label ? label.label.toLowerCase() : 'ta séance'}. Pars à ${sayTime(o.leaveBy)}, il y a ${o.minutes} minutes de route,${o.traffic.replace(/[🔴🟡🟢]/gu, '')}. Je t'ai envoyé le lien Waze de la salle et ta séance sur Telegram. Allez, on y va !`);
 }
@@ -1362,8 +1368,10 @@ async function nextPlannedLine(after: string): Promise<string> {
 async function skipText(date: string, reason: string, r: SkipResult, note = ''): Promise<string> {
   const day = new Date(localTs(date, '12:00')).toLocaleDateString('fr-FR', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long' });
   const empty = r.state === 'none' && !r.planned;
+  // 17/12 : « pas de message ni d'appel de réveil » promis la veille d'un jour de magasin, puis réveil à 05:17 → dit la vérité
+  const work = await import('./morning-routine.js').then(async m => { const p = await m.effectiveDay(await m.getRoutineConfig(), date); return p?.kind === 'work' ? p.wake ?? '' : ''; }).catch(() => '');
   const head = empty ? `ℹ️ Aucune séance n'était prévue le ${day} : rien à annuler (je note quand même pas de sport ce jour-là).`
-    : `✅ Séance du ${day} annulée (${reason})${r.planned ? ` : ${r.planned}` : ''}.${r.state === 'past' ? '' : ' Pas d\'appel de réveil ni d\'alerte de départ.'}`;
+    : `✅ Séance du ${day} annulée (${reason})${r.planned ? ` : ${r.planned}` : ''}.${r.state === 'past' ? '' : work ? ` Pas d'alerte de départ pour la salle. Je te réveille quand même à ${work} : tu travailles ce jour-là (dis « pas de réveil » si tu n'en veux pas).` : ' Pas d\'appel de réveil ni d\'alerte de départ.'}`;
   // rien ce jour-là : il pensait peut-être à une autre séance, y compris celle d'aujourd'hui
   // agenda illisible = planning pas recalculé : on n'annonce pas de suite
   const next = r.state === 'unreachable' ? '' : await nextPlannedLine(empty ? addDays(localNow().date, -1) : date);

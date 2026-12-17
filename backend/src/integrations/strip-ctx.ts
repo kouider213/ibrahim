@@ -17,3 +17,21 @@ export function stripCtx(raw: string): string {
   }
   return s.trim();
 }
+
+/** 17/12 : retire seulement le bloc « [Notifications AUTOMATIQUES… » (ce que Dzaryx a envoyé tout seul) et garde les autres
+ *  (message cité, photo…) : ses propres notifications ne doivent ni décider du sujet, ni de l'humeur, ni des données chargées. */
+export function stripNotifs(raw: string): string {
+  let s = String(raw ?? '').trimStart(), kept = '';
+  while (s.startsWith('[')) {
+    let depth = 0, i = 0;
+    for (; i < s.length; i++) {
+      if (s[i] === '[') depth++;
+      else if (s[i] === ']' && --depth === 0) break;
+    }
+    if (depth !== 0) break;
+    const block = s.slice(0, i + 1);
+    if (!/^\[Notifications AUTOMATIQUES/.test(block)) kept += `${block} `;
+    s = s.slice(i + 1).trimStart();
+  }
+  return (kept + s).trim();
+}

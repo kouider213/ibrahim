@@ -7,6 +7,9 @@
 
 ## Bugs Ouverts 🔴
 
+### B079 — Mots de Kouider remplacés avant le cerveau, humeur « en colère » à tort ✅ FIXÉ (17/12)
+SYNONYM_MAP / SHORT_EXPAND changeaient le sens ; detectMood() lisait aussi les notifications collées devant. normalizer.ts, context-builder.ts, strip-ctx.ts. Tests : engine-v2.test.ts, reveil-17-12.test.ts.
+
 ### B078 — Client refusé redevenu « nouveau » et priorité du Grand Coach ✅ FIXÉ (17/12)
 Son message après le refus créait une nouvelle demande ; à 23h36 l'assistant lui redemandait dates et âge. recordDemandeNow(), briefSignals(), jobClientWaitingReply().
 

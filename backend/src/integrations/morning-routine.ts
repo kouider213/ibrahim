@@ -229,6 +229,32 @@ export async function lastKouiderActivity(): Promise<number> {
   return Number((await kvGet(ACTIVE_KEY).catch(() => null)) ?? 0);
 }
 
+/** Le message du réveil d'aujourd'hui va-t-il encore partir ? (heure de réveil dans moins d'1 h ou à peine passée, pas encore envoyé) */
+export async function wakeMessageDue(): Promise<boolean> {
+  const cfg = await getRoutineConfig(), { date, hhmm } = localNow();
+  const plan = await effectiveDay(cfg, date);
+  if (!plan || plan.kind === 'none' || !plan.wake || await routinePausedReason(date, cfg)) return false;
+  if (plan.kind === 'sport' && await (await import('./sport-coach.js')).isSportSkipped(date).catch(() => false)) return false;
+  if (await (await import('../notifications/dnd.js')).dndAt(localTs(date, plan.wake)).catch(() => null)) return false;
+  if ((await getState(date)).sentAt) return false;
+  const left = toMin(plan.wake) - toMin(hhmm);
+  return left <= 60 && left >= -5;
+}
+
+/** « Oui je suis réveillé » (rien d'autre) en réponse au contrôle du réveil : 70 s d'attente le 17/12 à 05h18 → réponse du code. */
+export function justAwake(text: string): boolean {
+  const t = text.toLowerCase().replace(/’/g, "'").replace(/[^\p{L}' ]/gu, ' ').replace(/\s+/g, ' ').trim();
+  // « oui » tout seul n'est pas pris ici : il peut répondre à une réponse client proposée
+  return /^(?:(?:oui|ouais|ok|bonjour|salut|salam|c'est bon|dzaryx) )*(?:je suis|je sui|chui|chuis|j'suis|suis) (?:(?:bien|d[ée]j[àa]|bien d[ée]j[àa]) )?(?:r[ée]veill\p{L}*|debout|lev[ée]\p{L}*)(?: (?:c'est bon|merci|dzaryx|l[àa]))*$/u.test(t);
+}
+export async function awakeReply(): Promise<string> {
+  const { date, hhmm } = localNow();
+  const plan = await effectiveDay(await getRoutineConfig(), date);
+  if (!plan || plan.kind === 'none') return '💪 Bien levé ! Bonne journée.';
+  if (plan.kind === 'sport') return `💪 Bien levé ! Départ pour la salle à ${plan.leave}, séance à ${plan.sport?.[0]}. Ta forme de 1 à 5 ?`;
+  return plan.leave && hhmm < plan.leave ? `💪 Bien levé ! Départ à ${plan.leave}${plan.next ? ` — ${plan.next}` : ''}. Pense à manger avant de partir.` : '💪 Bien levé ! Bonne journée.';
+}
+
 /** Preuve qu'il est déjà debout depuis `from` : il a parlé à Dzaryx, a démarré la voiture (CarPlay) ou le GPS le voit hors de la maison. */
 async function alreadyUp(from: number): Promise<string | null> {
   if (await lastKouiderActivity() >= from) return 'il a parlé à Dzaryx';
@@ -337,13 +363,15 @@ async function sendWakeMessage(cfg: RoutineConfig, plan: DayPlan, date: string, 
     Promise.all([import('./workout-live.js').then(m => m.readiness()).then(r => r?.line ?? '').catch(() => ''), import('./forme-runs-pro.js').then(m => m.runRecentLine('kouider')).catch(() => '')]).then(x => x.filter(Boolean).join('\n')),
     test ? '' : import('./life-plus.js').then(async m => [await m.waterLine().catch(() => ''), await m.prayerLine().catch(() => '')].filter(Boolean).join('\n')).catch(() => ''),
     test ? '' : import('./conscience.js').then(m => m.energyToday()).then(e => e.line.includes('heures fortes') ? `${e.line}\n→ Dis « cale ma journée sur mon énergie » : je mets le difficile sur tes heures fortes (après ton oui).` : '').catch(() => '')]);
+  const sign = test ? null : await import('./sleep-phone.js').then(m => m.phoneWakeSign()).catch(() => null);
+  const call = Date.now() + cfg.callAfterMin * 60_000;
   const head = test
     ? `☀️ (Test) Message du matin de Dzaryx :`
     : up ? `☀️ Bonjour Kouider ! Je vois que tu es déjà debout (${up}) 💪 Pas d'appel de réveil aujourd'hui.`
     : plan.kind === 'sport'
-      ? `☀️ Bonjour Kouider, il est ${hm(Date.now())}. Tu es réveillé ? Touche ta forme de 1 à 5 sur les boutons (message du bot FIK) ou réponds-moi le chiffre (1 = crevé, 5 = au top) : j'adapte ta séance. Sinon je t'appelle dans ${cfg.callAfterMin} min.`
-      : `☀️ Bonjour Kouider, il est ${hm(Date.now())}. Tu es réveillé ? Réponds-moi (un mot suffit) — sinon je t'appelle dans ${cfg.callAfterMin} min.`;
-  const text = [head, '', motivation, '', planLine(plan, cfg.addresses), ready ? `\n${ready}` : '', energy ? `${energy}` : '', life ? `${life}` : '', liberte ? `\n${liberte}` : '', nudges ? `\n${nudges}` : ''].join('\n').trim();
+      ? `☀️ Bonjour Kouider, il est ${hm(Date.now())}. ${sign ? `Ton téléphone a bougé à ${sign.hhmm} : bien levé ?` : 'Tu es réveillé ?'} Touche ta forme de 1 à 5 sur les boutons (message du bot FIK) ou réponds-moi le chiffre (1 = crevé, 5 = au top) : j'adapte ta séance. Sinon je t'appelle dans ${cfg.callAfterMin} min.`
+      : `☀️ Bonjour Kouider, il est ${hm(Date.now())}. ${sign ? `Ton téléphone a bougé à ${sign.hhmm} : bien levé ?` : 'Tu es réveillé ?'} Un mot suffit — sinon je t'appelle à ${hm(call)}.`;
+  const text = [head, '', motivation, '', planLine(plan, cfg.addresses), sign?.line ? `\n${sign.line}` : '', ready ? `\n${ready}` : '', energy ? `${energy}` : '', life ? `${life}` : '', liberte ? `\n${liberte}` : '', nudges ? `\n${nudges}` : ''].join('\n').trim();
   await queueTelegramMessage(text);
   // 15/11 Kouider : boutons au lieu de taper le chiffre (bot des notifs FIK → site → Railway)
   if (!test && !up && plan.kind === 'sport') await import('./conscience.js').then(m => m.sendBotButtons('☀️ Ta forme ce matin ?', m.FORME_LABELS.map((l, i) => ({ text: `${i + 1} ${l}`, data: `dz:forme:${i + 1}` })))).catch(() => false);
