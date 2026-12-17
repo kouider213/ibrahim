@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { apiFetch } from '../services/api.ts';
-import { F, card, Sheet, Spinner } from './ui.tsx';
+import { F, card, Sheet, Spinner, cap } from './ui.tsx';
 import { errText, vibrate } from './api.ts';
 import { Anim, NoPhoto, ExerciseSheet, type SessionInfo } from './Exercises.tsx';
 import { SessionEditor } from './SessionEditor.tsx';
@@ -37,7 +37,7 @@ function MonthGrid({ days, today, onPick }: { days: Day[]; today: string; onPick
     <div style={{ ...card, padding: 12 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
         <button onClick={() => shift(-1)} style={navBtn} aria-label="Mois précédent">‹</button>
-        <div style={{ fontWeight: 700, textTransform: 'capitalize' }}>{first.toLocaleDateString('fr-BE', { month: 'long', year: 'numeric', timeZone: 'UTC' })}</div>
+        <div style={{ fontWeight: 700, display: 'inline-block' }}>{cap(first.toLocaleDateString('fr-BE', { month: 'long', year: 'numeric', timeZone: 'UTC' }))}</div>
         <button onClick={() => shift(1)} style={navBtn} aria-label="Mois suivant">›</button>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 4, textAlign: 'center' }}>
@@ -170,7 +170,7 @@ function DayCard({ d, open, onToggle, onEx, onFull }: { d: Day; open: boolean; o
         background: `linear-gradient(135deg, color-mix(in srgb, ${c} 16%, transparent), transparent 70%)` }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <span style={{ fontSize: 11, fontWeight: 680, color: '#fff', background: c, borderRadius: 999, padding: '3px 9px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{STATUS_TXT[d.status]}{d.status === 'done' ? ' ✓' : ''}</span>
-          <span style={{ fontSize: 12.5, color: F.muted, textTransform: 'capitalize', flex: 1 }}>{longDay(d.date)}{time && d.status !== 'done' ? ` · ${time}` : ''}</span>
+          <span style={{ fontSize: 12.5, color: F.muted, display: 'inline-block', flex: 1 }}>{cap(longDay(d.date))}{time && d.status !== 'done' ? ` · ${time}` : ''}</span>
           {d.custom && <span style={{ fontSize: 11, fontWeight: 700, color: F.accent }}>{(d as { swapped?: { label: string } | null }).swapped ? `à la place de ${(d as { swapped?: { label: string } | null }).swapped!.label}` : '✏️ modifiée'}</span>}
           {rich && <span style={{ color: F.muted, fontSize: 14, transform: open && !future ? 'rotate(90deg)' : 'none', transition: 'transform .2s' }}>›</span>}
         </div>

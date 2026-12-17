@@ -99,7 +99,7 @@ export function GoalToday({ g }: { g: GoalsView }) {
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 8 }}>
       {tiles.map(t => <div key={t.k} style={{ ...card, padding: 12, background: t.ok ? 'color-mix(in srgb, #1f9d5c 14%, var(--f-card))' : 'var(--f-card)', border: `1px solid ${t.ok ? 'rgba(31,157,92,0.25)' : F.line}` }}>
         <div style={{ fontSize: 22 }}>{t.ok ? '✅' : '⏳'}</div>
-        <div style={{ fontWeight: 680, fontSize: 14, marginTop: 4, textTransform: 'capitalize' }}>{t.k}</div>
+        <div style={{ fontWeight: 680, fontSize: 14, marginTop: 4 }}>{t.k}</div>
         <div style={{ fontSize: 12, color: F.muted, marginTop: 2, lineHeight: 1.35 }}>{t.ok ? 'Validé' : t.hint}</div>
       </div>)}
     </div>
@@ -149,7 +149,7 @@ export function GoalBody({ g, onEx, details }: { g: GoalsView; onEx: (id: string
             <div style={{ fontWeight: 680, fontSize: 15, paddingRight: 60 }}>{z.label}</div>
             <div style={{ fontSize: 12, color: F.muted, marginTop: 2 }}>{lvlWord(z.now)} · ~{z.weeks} sem.{d != null ? ` · ${d >= 0 ? '+' : ''}${d} depuis le dernier point` : ''}</div>
             {details && z.note && <div style={{ fontSize: 12.5, marginTop: 6, lineHeight: 1.35 }}>{z.note}</div>}
-            {ex && <div onClick={() => onEx(ex.id)} style={{ fontSize: 12, color: F.accent, fontWeight: 680, marginTop: 6, cursor: 'pointer' }}>▶ {ex.name}</div>}
+            {ex && <div onClick={() => onEx(ex.id)} style={{ fontSize: 12, color: F.accent, fontWeight: 680, marginTop: 6, cursor: 'pointer' }}>▶ {ex.fr ?? ex.name}</div>}
           </div>
         </motion.div>;
       })}
@@ -167,12 +167,12 @@ export function GoalWeight() {
     <H t="⚖️ Ton poids" />
     <div style={card}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-        <div><span style={{ fontSize: 28, fontWeight: 740 }}>{nowKg}</span> <span style={{ color: F.muted }}>kg</span></div>
-        <div style={{ fontSize: 13, fontWeight: 680, color: first - nowKg >= 0 ? F.green : F.red }}>{first - nowKg >= 0 ? '−' : '+'}{Math.abs(Math.round((first - nowKg) * 10) / 10)} kg</div>
+        <div><span style={{ fontSize: 28, fontWeight: 740 }}>{String(nowKg).replace('.', ',')}</span> <span style={{ color: F.muted }}>kg</span></div>
+        <div style={{ fontSize: 13, fontWeight: 680, color: first - nowKg >= 0 ? F.green : F.red }}>{first - nowKg >= 0 ? '−' : '+'}{String(Math.abs(Math.round((first - nowKg) * 10) / 10)).replace('.', ',')} kg</div>
       </div>
-      <LineChart points={w.points.map(x => ({ x: x.date, y: x.trend }))} goal={w.goalKg ?? undefined} color={F.violet} />
+      <LineChart points={w.points.map(x => ({ x: x.date, y: x.kg }))} goal={w.goalKg ?? undefined} color={F.violet} />
       {w.goalKg && <><Bar value={Math.max(0, first - nowKg)} max={Math.max(0.1, first - w.goalKg)} color={F.violet} track={F.bg2} h={8} />
-        <div style={{ fontSize: 12.5, color: F.muted, marginTop: 6 }}>Objectif {w.goalKg} kg{w.rateWeek != null ? ` · ${w.rateWeek} kg/semaine` : ''}{w.eta ? ` · atteint vers le ${fmt(w.eta)} à ce rythme` : ''}</div></>}
+        <div style={{ fontSize: 12.5, color: F.muted, marginTop: 6 }}>Objectif {w.goalKg} kg{w.rateWeek != null ? ` · ${w.rateWeek > 0 ? '−' : '+'}${String(Math.abs(w.rateWeek)).replace('.', ',')} kg/semaine` : ''}{w.eta ? ` · atteint vers le ${fmt(w.eta)} à ce rythme` : ''}</div></>}
     </div>
   </>;
 }
@@ -222,7 +222,7 @@ export function GoalExercises({ g, onEx, details }: { g: GoalsView; onEx: (id: s
           <div style={{ position: 'absolute', right: 6, bottom: 6, background: 'rgba(0,0,0,0.65)', color: '#fff', borderRadius: 999, padding: '3px 9px', fontSize: 11.5, fontWeight: 740 }}>{e.sets} × {e.reps}</div>
         </div>
         <div style={{ padding: '8px 10px 10px' }}>
-          <div style={{ fontWeight: 680, fontSize: 13.5, lineHeight: 1.25 }}>{e.name}</div>
+          <div style={{ fontWeight: 680, fontSize: 13.5, lineHeight: 1.25 }}>{e.fr ?? e.name}</div>
           {details && e.why && <div style={{ fontSize: 11.5, color: F.muted, marginTop: 3, lineHeight: 1.3 }}>{e.why}</div>}
         </div>
       </button>)}

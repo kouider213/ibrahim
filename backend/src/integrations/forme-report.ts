@@ -40,7 +40,7 @@ async function sources() {
     kvJson<HealthRow[]>('health:daily', []).catch(() => [] as HealthRow[]),
     readDays('kouider').catch(() => ({} as Record<string, FormeDay>)),
     getFormeProfile('kouider'),
-    import('./sport-coach.js').then(async m => ({ log: await m.readSportLog(), mus: await m.exerciseMuscles(), sess: m.SESSIONS })).catch(() => null),
+    import('./sport-coach.js').then(async m => ({ log: await m.readSportLog(), mus: await m.exerciseMuscles(), sess: m.SESSIONS, kx: await m.exKeyer(), fr: await (await import('./exercise-lib.js')).frenchExerciseName() })).catch(() => null),
   ]);
   const exlog = await kvJson<Record<string, Array<{ date: string; kg?: number; reps?: number }>>>('kouider:forme:exlog', {}).catch(() => ({}));
   const live = await import('./workout-live.js').then(m => m.readWorkouts()).catch(() => []);
@@ -61,7 +61,8 @@ function muscleOf(id: string, s: Src): string | undefined {
   if (/abs|crunch|gainage|plank|abdo|oblique|relev[ée] de jambes/.test(n)) return 'abdos';
   return undefined;
 }
-const exName = (id: string, s: Src) => s.sport?.mus[id]?.name ?? id.replace(/~.*$/, '').replace(/^[a-z]+_/, '').replace(/_/g, ' ');
+// 17/12 : « Incline Hammer Curls », « Leverage Iso Row » s'affichaient en anglais dans la fiche du jour → nom français de la bibliothèque
+const exName = (id: string, s: Src) => { const n = s.sport?.mus[id]?.name ?? s.sport?.kx.name(id) ?? id.replace(/~.*$/, '').replace(/^[a-z]+_/, '').replace(/_/g, ' '); return s.sport?.fr(n) ?? n; };
 
 async function dayStat(date: string, s: Src): Promise<DayStat> {
   const h = s.health.find(x => x.date === date);
@@ -506,7 +507,10 @@ export async function formeDayDetail(date: string) {
   const r = await buildReport('day', date, false);
   const saved = await kvJson<{ text: string } | null>(STORE('day', date), null).catch(() => null);
   const sets = (s.sport?.log.filter(x => x.date === date).flatMap(x => x.sets ?? []) ?? []).map(x => ({ ex: exName(x.ex, s), kg: x.kg, reps: x.reps }));
-  return { day: d, scores: r.scores, strengths: r.strengths, weaknesses: r.weaknesses, actions: r.actions, sets, report: saved?.text ?? null };
+  // même exercice, même nom partout dans la fiche (la série dit « Pull-over poulie haute », le record disait « Tirage bras tendus »)
+  const { exerciseGroup } = await import('./sport-coach.js');
+  const prs = d.prs.map(p => { const g = exerciseGroup(p.ex); return { ...p, ex: (g == null ? undefined : sets.find(x => exerciseGroup(x.ex) === g)?.ex) ?? p.ex }; });
+  return { day: { ...d, prs }, scores: r.scores, strengths: r.strengths, weaknesses: r.weaknesses, actions: r.actions, sets, report: saved?.text ?? null };
 }
 
 /** Outil / commande : « bilan du jour / de la semaine / du mois ». */

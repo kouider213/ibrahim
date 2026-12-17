@@ -189,7 +189,7 @@ export async function cutStatus(uid: Uid = 'kouider') {
     // 17/12 : « Déficit ✅ » à 9 h du matin après un petit-déj ne voulait rien dire → jugé le soir (20 h) seulement, « en cours » avant
     { k: 'Déficit', ok: evening && t.complete && t.eaten <= t.target + 50, pending: !evening && t.eaten <= t.target + 50, pts: 30, hint: t.eaten ? `${t.eaten}/${t.target} kcal${evening ? '' : ', en cours'}` : 'aucun repas noté' },
     { k: 'Protéines', ok: t.p >= t.pGoal * 0.9, pts: 25, hint: `${t.p}/${t.pGoal} g` },
-    { k: 'Muscu ou 8 000 pas', ok: trained || (h?.steps ?? 0) >= 8000, pts: 20, hint: trained ? 'séance faite' : `${h?.steps ?? 0} pas` },
+    { k: 'Muscu ou 8 000 pas', ok: trained || (h?.steps ?? 0) >= 8000, pts: 20, hint: trained ? 'séance faite' : `${(h?.steps ?? 0).toLocaleString('fr-FR')} pas` },
     { k: `Sommeil ${sleepGoal} h`, ok: (h?.sleep_h ?? 0) >= sleepGoal - 0.1, pts: 15, hint: h?.sleep_h ? hm(h.sleep_h) : 'pas reçu' },
     { k: 'Pesée', ok: !!days[today]?.weight, pts: 10, hint: days[today]?.weight ? `${days[today]!.weight} kg` : 'pas pesé ce matin' },
   ];

@@ -114,7 +114,7 @@ export function ExTile({ name, sub, img, favId, onClick, badge }: { name: string
     <motion.button whileTap={{ scale: 0.97 }} onClick={onClick} style={{ background: F.tile, borderRadius: 16, padding: 0, overflow: 'hidden', border: 'none', cursor: 'pointer', textAlign: 'start', fontFamily: 'inherit', color: F.ink, position: 'relative', display: 'flex', flexDirection: 'column' }}>
       <div style={{ position: 'absolute', top: 4, insetInlineStart: 4, zIndex: 2 }}>{favId ? <Bookmark on={favs.includes(favId)} onClick={() => toggle(favId)} /> : null}</div>
       {badge && <div style={{ position: 'absolute', top: 8, insetInlineEnd: 8, zIndex: 2, background: F.accent, color: '#fff', borderRadius: 999, fontSize: 10.5, fontWeight: 700, padding: '3px 7px' }}>{badge}</div>}
-      <div style={{ height: 132, padding: '14px 8px 0', display: 'flex', alignItems: 'center' }}>{img.length ? <Anim img={img} alt={name} h={118} /> : <div style={{ width: '100%', textAlign: 'center', fontSize: 40 }}>🏋️</div>}</div>
+      <div style={{ height: 132, width: '100%', boxSizing: 'border-box', padding: '14px 8px 0', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{img.length ? <Anim img={img} alt={name} h={118} /> : <div style={{ width: '100%', textAlign: 'center', fontSize: 40 }}>🏋️</div>}</div>
       <div style={{ padding: '8px 11px 12px' }}>
         <div style={{ fontWeight: 600, fontSize: 14, lineHeight: 1.22 }}>{name}</div>
         <div style={{ fontSize: 12, color: F.muted, marginTop: 3 }}>{sub}</div>
@@ -182,7 +182,7 @@ export function ExerciseSheet({ session, id, onClose, z = 65, action }: { sessio
           <div style={{ position: 'sticky', top: 0, zIndex: 3, background: 'color-mix(in srgb, var(--f-bg) 90%, transparent)', backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)', padding: 'calc(8px + env(safe-area-inset-top)) 12px 0' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <button onClick={onClose} aria-label="Retour" style={{ width: 40, height: 40, border: 'none', background: 'none', fontSize: 26, cursor: 'pointer', color: F.ink, lineHeight: 1 }}>‹</button>
-              <div style={{ flex: 1, textAlign: 'center', fontWeight: 600, fontSize: 16.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</div>
+              <div style={{ flex: 1, textAlign: 'center', fontWeight: 600, fontSize: title.length > 30 ? 14.5 : 16.5, lineHeight: 1.25, textWrap: 'balance' }}>{title}</div>
               <div style={{ width: 40 }} />
             </div>
             <div style={{ display: 'flex', gap: 22, padding: '6px 14px 0', borderBottom: `1px solid ${F.line}` }}>
@@ -220,7 +220,7 @@ export function ExerciseSheet({ session, id, onClose, z = 65, action }: { sessio
                 <div id="ex-how" style={{ fontSize: 18, fontWeight: 700, margin: '24px 0 12px' }}>Comment le faire</div>
                 {d.steps.map((t, i) => (
                   <div key={i} style={{ display: 'flex', gap: 12, marginBottom: 12 }}>
-                    <div style={{ width: 26, height: 26, borderRadius: 13, background: F.ink, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 12.5, flexShrink: 0 }}>{i + 1}</div>
+                    <div style={{ width: 26, height: 26, borderRadius: 13, background: F.ink, color: F.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 12.5, flexShrink: 0 }}>{i + 1}</div>
                     <div style={{ fontSize: 14.5, lineHeight: 1.45, paddingTop: 3 }}>{t}</div>
                   </div>
                 ))}

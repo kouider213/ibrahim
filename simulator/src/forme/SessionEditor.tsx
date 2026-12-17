@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { apiFetch } from '../services/api.ts';
-import { F, card, btn, ghostBtn, Sheet, Spinner, Toast } from './ui.tsx';
+import { F, card, btn, ghostBtn, Sheet, Spinner, Toast, cap } from './ui.tsx';
 import { errText, vibrate } from './api.ts';
 import { Anim, NoPhoto, ExerciseSheet, LibraryPicker, type SessionInfo } from './Exercises.tsx';
 import type { AgendaData, AgendaDay, PlanEx } from './Agenda.tsx';
@@ -135,7 +135,7 @@ export function SessionEditor({ day, onClose, onSaved }: { day: AgendaDay | null
       <div style={{ paddingTop: 4 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <span style={{ fontSize: 11.5, fontWeight: 680, color: '#fff', background: F.accent, borderRadius: 999, padding: '4px 10px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{day.status === 'today' ? "Aujourd'hui" : 'À venir'}</span>
-          <span style={{ fontSize: 14, color: F.muted, textTransform: 'capitalize' }}>{longDay(day.date)}{time ? ` · ${time}` : ''}</span>
+          <span style={{ fontSize: 14, color: F.muted, display: 'inline-block' }}>{cap(longDay(day.date))}{time ? ` · ${time}` : ''}</span>
         </div>
         <div style={{ fontSize: 27, fontWeight: 680, letterSpacing: '-0.03em', marginTop: 8, lineHeight: 1.15 }}>{day.emoji ? `${day.emoji} ` : ''}{day.label}</div>
       </div>

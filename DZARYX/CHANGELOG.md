@@ -1,3 +1,11 @@
+## 2026-12-17 (3) — FORME : affichage vérifié page par page (v399)
+42 écrans photographiés (pages, fenêtres, séance en direct), thèmes clair et sombre, largeurs 320 / 375 / 390.
+- Symboles sans icône = endroit vide : humeur après une course (3 boutons sur 5), ressenti de série, défis. ~45 icônes ajoutées.
+- Thème sombre : numéros des étapes blancs sur blanc, graphiques à fond blanc, étiquettes « objectif » illisibles.
+- Noms d'exercices en français partout (fiche du jour, objectifs, records).
+- Petits écrans : « Ta journée de sèche » coupée, dimanche hors de la ligne. Titres longs sur 2 lignes au lieu de « … ».
+- Fin de séance sans série : « Rien de validé » + retour, au lieu de « Bien joué ! ». Virgules, dates et nuit visée (6 h) pareilles partout.
+
 ## 2026-12-17 (2) — FORME : chiffres justes + page Progrès en 3 vues (v398)
 - Progrès : 9 écrans → 3 vues Objectif / Photos / Records, sans répéter Santé, Séance et Corps (les autres profils gardent la page entière).
 - Séance maison : « développé décliné » contenait « velo » → remplacé par 2 × 20 min de marche. Maintenant pompes mains surélevées / dips (bas des pecs).

@@ -32,7 +32,7 @@ type ZoneId = typeof GOAL_ZONES[number]['id'];
 const ZONE_IDS = GOAL_ZONES.map(z => z.id) as string[];
 
 export interface GoalZone { id: string; label: string; now: number | null; note: string; weeks: number }   // now = null : pas visible sur ses photos → pas de chiffre inventé
-export interface GoalEx { id: string; name: string; muscle: string; sets: number; reps: string; why: string; img: string }
+export interface GoalEx { id: string; name: string; muscle: string; sets: number; reps: string; why: string; img: string; fr?: string }
 export interface Milestone { week: number; date: string; title: string; check: string; done?: number; metric?: 'poids' | 'mensurations' | 'seances' | 'photo'; value?: number; auto?: boolean }
 export interface GoalPlan {
   at: number; photoId: string; photoDate: string; seen: string; visible: 'oui' | 'partiel' | 'non';
@@ -160,8 +160,10 @@ export async function goalsOverview(uid: Uid) {
   // Une photo plus récente que le plan → on propose de « faire le point »
   const recheck = !!(s.plan && latest && latest.id !== s.plan.photoId && latest.date > s.plan.photoDate);
   const nextMilestone = s.plan?.milestones.find(m => !m.done) ?? null;
+  const fr = await import('./exercise-lib.js').then(m => m.frenchExerciseName()).catch(() => (x: string) => x);
+  const plan = s.plan ? { ...s.plan, exercises: s.plan.exercises.map(e => ({ ...e, fr: fr(e.id) === e.id ? e.name : fr(e.id) })) } : s.plan;
   return {
-    zones: GOAL_ZONES, presets: CHALLENGE_PRESETS, state: { ...s, challenges: s.challenges.map(c => challengeView(c, days, exlog, trained)) }, pace: s.plan ? await pace(uid, s, days, trained).catch(() => null) : null,
+    zones: GOAL_ZONES, presets: CHALLENGE_PRESETS, state: { ...s, plan, challenges: s.challenges.map(c => challengeView(c, days, exlog, trained)) }, pace: s.plan ? await pace(uid, s, days, trained).catch(() => null) : null,
     planPhotoUrl: ph ? urls[ph.id] ?? null : null, latest: latest ? { id: latest.id, date: latest.date, url: urls[latest.id] ?? null } : null,
     visionUrl, recheck, nextMilestone, evolution,
   };
@@ -489,9 +491,9 @@ export async function pace(uid: Uid, s: GoalState, days?: Record<string, { worko
       const need = rate! > 0.05 ? (cur - next.value!) / rate! : Infinity;
       const diff = Math.round(wk - need);
       status = late ? 'retard' : diff >= 1 ? 'avance' : 'ok';
-      bits.push(late ? `À ce rythme (${rate} kg/sem.), tu serais à ${projected} kg le ${next.date.slice(8)}/${next.date.slice(5, 7)} au lieu de ${next.value} kg : la deadline « ${next.title} » ne sera pas tenue.`
-        : diff >= 1 ? `Tu perds ${rate} kg/sem. : tu atteins ${next.value} kg environ ${diff} semaine${diff > 1 ? 's' : ''} AVANT la deadline du ${next.date.slice(8)}/${next.date.slice(5, 7)}.`
-        : `Tu perds ${rate} kg/sem. : la deadline « ${next.title} » (${next.date.slice(8)}/${next.date.slice(5, 7)}) est tenue.`);
+      bits.push(late ? `À ce rythme (${String(rate).replace(".", ",")} kg/sem.), tu serais à ${String(projected).replace(".", ",")} kg le ${next.date.slice(8)}/${next.date.slice(5, 7)} au lieu de ${next.value} kg : la deadline « ${next.title} » ne sera pas tenue.`
+        : diff >= 1 ? `Tu perds ${String(rate).replace(".", ",")} kg/sem. : tu atteins ${next.value} kg environ ${diff} semaine${diff > 1 ? 's' : ''} AVANT la deadline du ${next.date.slice(8)}/${next.date.slice(5, 7)}.`
+        : `Tu perds ${String(rate).replace(".", ",")} kg/sem. : la deadline « ${next.title} » (${next.date.slice(8)}/${next.date.slice(5, 7)}) est tenue.`);
     }
   }
   if (rate == null) bits.push('Pas encore assez de pesées pour mesurer ta vitesse (pèse-toi chaque matin).');

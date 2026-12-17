@@ -91,10 +91,11 @@ function Big({ v }: { v: Vital }) {
         <span style={{ marginLeft: 'auto', color: F.muted, fontSize: 13 }}>{dateFr(cur.date)}</span>
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ display: 'block', touchAction: 'pan-y', marginTop: 8 }} onPointerDown={pick} onPointerMove={pick}>
-        {v.lo != null && v.hi != null && <><rect x={0} width={W} y={y(v.hi)} height={y(v.lo) - y(v.hi)} rx={6} fill="rgba(var(--f-ink-rgb),0.07)" /><text x={8} y={y(v.hi) + 14} fontSize={10.5} fill="var(--f-muted)">ta zone habituelle</text></>}
+        {v.lo != null && v.hi != null && <><rect x={0} width={W} y={y(v.hi)} height={y(v.lo) - y(v.hi)} rx={6} fill="rgba(var(--f-ink-rgb),0.07)" /></>}
         <path d={known.map((p, k) => `${k ? 'L' : 'M'}${x(p.i).toFixed(1)},${y(p.v).toFixed(1)}`).join('')} fill="none" stroke={F.accent} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
         <line x1={x(cur.i)} x2={x(cur.i)} y1={T} y2={H - B} stroke="var(--f-ink)" strokeOpacity={0.25} />
         {known.map(p => <circle key={p.i} cx={x(p.i)} cy={y(p.v)} r={p.i === cur.i ? 5.5 : 2.2} fill={F.accent} stroke={p.i === cur.i ? 'var(--f-bg)' : 'none'} strokeWidth={2.5} />)}
+        {v.lo != null && v.hi != null && <text x={W / 2} y={H - 6} fontSize={11} fill="var(--f-muted)" textAnchor="middle">bande grise = ton habitude</text>}
         <text x={L} y={H - 6} fontSize={11} fill="var(--f-muted)">{v.series[0]!.date.slice(8)}/{v.series[0]!.date.slice(5, 7)}</text>
         <text x={W - L} y={H - 6} fontSize={11} fill="var(--f-muted)" textAnchor="end">aujourd'hui</text>
       </svg>

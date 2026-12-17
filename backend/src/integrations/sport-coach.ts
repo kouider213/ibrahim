@@ -502,6 +502,8 @@ const SAME_EX: RegExp[] = [
   /^(?!.*(assist|band|elastique|serre|close|inverse)).*(^| )(tractions?|pull ?ups?|pullups)( |$)/,
   /^(?!.*(tete|derriere|overhead|haltere|dumbbell|barre|bar |1 bras|one arm|unilat|inverse|reverse)).*(extensions? (des )?triceps.*corde|triceps? push ?downs?.*rope)/,
   /^(?!.*(haltere|dumbbell|poulie|cable|t bar)).*(rowing machine|iso row|leverage iso row|row machine|tirage horizontal convergent)/,
+  // 17/12 : même exercice, deux noms (programme / bibliothèque)
+  /^(?!.*(haltere|dumbbell|barre|barbell|machine)).*(pull ?over (a la )?poulie|tirage bras tendus|straight arm pull ?down)/,
 ];
 const exLabel = (id: string) => exNamesMap[id.replace(/~.*$/, '')] ?? id.replace(/~.*$/, '').replace(/^(push|pull|legs|cardio|upper|core)_/, '').replace(/[_-]+/g, ' ');
 /** Clé commune aux différents noms d'un même exercice (null = pas de groupe connu). */

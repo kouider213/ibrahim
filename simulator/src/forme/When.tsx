@@ -3,7 +3,7 @@
 // Serveur : /api/forme/zones/slots · /api/sport/replace · /api/sport/restore.
 import { useEffect, useState } from 'react';
 import { apiFetch, type SportOverview, type SportSession } from '../services/api.ts';
-import { F, btn, ghostBtn, Sheet, Spinner } from './ui.tsx';
+import { F, btn, ghostBtn, Sheet, Spinner, cap } from './ui.tsx';
 import { postJson, errText, vibrate } from './api.ts';
 import { Ico } from '../components/ui/Icon.tsx';
 
@@ -50,7 +50,7 @@ export function WhenSheet({ s, onClose, onPlay, onPlanned, toast }: { s: WhenSes
   return (
     <Sheet open={!!s} onClose={onClose} z={72} title={<div style={{ fontSize: 20, fontWeight: 700, paddingTop: 6 }}>{done ? 'C\'est noté' : 'Quand tu la fais ?'}</div>}>
       {s && done && <>
-        <div style={{ fontSize: 16, fontWeight: 650, lineHeight: 1.4 }}><span style={{ textTransform: 'capitalize' }}>{long(done.date)}</span> : {s.label}</div>
+        <div style={{ fontSize: 16, fontWeight: 650, lineHeight: 1.4 }}><span style={{ display: 'inline-block' }}>{cap(long(done.date))}</span> : {s.label}</div>
         <div style={{ fontSize: 14, color: F.muted, marginTop: 8, lineHeight: 1.45 }}>À la place de <b style={{ color: F.ink }}>{done.replaced}</b>. {done.mode === 'shift' ? 'Elle revient à ta séance suivante.' : 'Elle est passée pour cette fois.'} Rien n'est compté comme raté. Ton agenda et Dzaryx sont à jour.</div>
         {isToday && done.session && <button onClick={() => { const x = done.session!; onClose(); onPlay(x); }} style={{ ...btn, width: '100%', marginTop: 16 }}>▶ Démarrer maintenant</button>}
         <button onClick={onClose} style={{ ...(isToday && done.session ? ghostBtn : btn), width: '100%', marginTop: 8 }}>Fermer</button>
@@ -64,7 +64,7 @@ export function WhenSheet({ s, onClose, onPlay, onPlanned, toast }: { s: WhenSes
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', gap: 8, marginTop: 12 }}>
             {d.slots.map(x => { const on = pick === x.date; return (
               <button key={x.date} onClick={() => { vibrate(8); setPick(x.date); setSee(false); }} aria-pressed={on} style={{ textAlign: 'start', border: on ? `2px solid ${F.accent}` : `1px solid ${F.line}`, margin: on ? 0 : 1, borderRadius: 16, padding: '12px 14px', background: 'var(--f-card)', color: F.ink, cursor: 'pointer', fontFamily: 'inherit' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 12.5, color: F.muted }}><span style={{ textTransform: 'capitalize' }}>{x.today ? "Aujourd'hui" : long(x.date)} · {hour(x.start)}</span>{x.best && <b style={{ color: F.green }}>Conseillé</b>}</div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 12.5, color: F.muted }}><span style={{ display: 'inline-block' }}>{x.today ? "Aujourd'hui" : cap(long(x.date))} · {hour(x.start)}</span>{x.best && <b style={{ color: F.green }}>Conseillé</b>}</div>
                 <div style={{ fontWeight: 700, fontSize: 15, marginTop: 3, lineHeight: 1.25 }}>{x.label}</div>
                 {x.swapped && <div style={{ fontSize: 12, color: F.muted, marginTop: 3 }}>Déjà changée (avant : {x.swapped.label})</div>}
                 {x.clash.length > 0 && <div style={{ fontSize: 12.5, color: F.gold, marginTop: 4 }}>{x.clash.slice(0, 3).join(', ')} : récupération courte</div>}

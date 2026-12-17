@@ -76,6 +76,9 @@ export function Chip({ on, children, onClick, color = F.accent }: { on?: boolean
   return <button onClick={onClick} style={{ flexShrink: 0, padding: '9px 14px', borderRadius: 12, border: `1px solid ${on ? 'transparent' : F.line}`, background: on ? (color === F.accent ? F.grad : color) : 'var(--f-card)', color: on ? '#fff' : F.ink, fontWeight: 600, fontSize: 13.5, letterSpacing: '-0.01em', fontFamily: F.sans, cursor: 'pointer', whiteSpace: 'nowrap', boxShadow: on ? '0 8px 18px -10px rgba(255,74,40,0.7)' : 'none' }}>{children}</button>;
 }
 
+/** « mardi 15 décembre » → « Mardi 15 décembre » (la 1re lettre seulement, pas chaque mot). */
+export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
 export function Sheet({ open, onClose, children, title, z = 50 }: { open: boolean; onClose: () => void; children: ReactNode; title?: ReactNode; z?: number }) {
   useEffect(() => {
     if (!open) return;
@@ -92,8 +95,8 @@ export function Sheet({ open, onClose, children, title, z = 50 }: { open: boolea
             onClick={e => e.stopPropagation()}
             style={{ width: '100%', maxWidth: 520, maxHeight: '92vh', overflowY: 'auto', background: F.bg, border: `1px solid ${F.line}`, borderBottom: 'none', borderRadius: '28px 28px 0 0', padding: '10px 18px calc(28px + env(safe-area-inset-bottom))', fontFamily: F.sans, color: F.ink, boxSizing: 'border-box' }}>
             <div style={{ width: 42, height: 5, borderRadius: 3, background: 'rgba(var(--f-ink-rgb),0.18)', margin: '0 auto 12px' }} />
-            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
-              <div style={{ flex: 1 }}>{typeof title === 'string' ? <Title a={title} size={24} /> : title}</div>
+            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10, marginBottom: 10 }}>
+              <div style={{ flex: 1, minWidth: 0 }}>{typeof title === 'string' ? <Title a={title} size={24} /> : title}</div>
               <button onClick={onClose} aria-label="Fermer" style={{ ...ghostBtn, width: 40, height: 40, padding: 0, borderRadius: 20, flexShrink: 0 }}>✕</button>
             </div>
             {children}

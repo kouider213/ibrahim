@@ -109,7 +109,7 @@ function Invite({ o, toast, who = 'femme' }: { o: Overview; toast: (t: string) =
   return (
     <div style={{ ...card, marginTop: 14 }}>
       <div style={{ fontWeight: 680 }}>{who === 'ami' ? '🤝 L\'appli de mon ami' : '👫 L\'appli de ma femme'}</div>
-      <div style={{ fontSize: 13, color: F.muted, margin: '4px 0 10px', lineHeight: 1.4 }}>{who === 'ami' ? 'Il a SA propre FORME : séances, exercices, scanner, photos, course GPS avec carte et records. Rien en commun avec la tienne : tu ne vois pas son suivi, il ne voit pas le tien, Dzaryx ne le lit pas.' : 'Elle a SA propre FORME (séances, exercices, scanner, photos, Wegovy, course GPS), en arabe littéraire ou en français. Vous ne voyez pas le suivi de l\'autre.'}{st?.active ? ' ✅ Accès actif.' : ''}</div>
+      <div style={{ fontSize: 13, color: F.muted, margin: '4px 0 10px', lineHeight: 1.4 }}>{who === 'ami' ? 'Il a SA propre FORME : séances, exercices, scanner, photos, course GPS avec carte et records. Rien en commun avec la tienne : tu ne vois pas son suivi, il ne voit pas le tien, Dzaryx ne le lit pas.' : 'Elle a SA propre FORME (séances, exercices, scanner, photos, Wegovy, course GPS), en arabe littéraire ou en français. Vous ne voyez pas le suivi de l\'autre.'}{st?.active ? <span style={{ display: 'block', marginTop: 4 }}>✅ Accès actif</span> : null}</div>
       <input value={name} onChange={e => setName(e.target.value)} placeholder="Son prénom" style={{ ...input, marginBottom: 8 }} />
       <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}><Chip on={lang === 'ar'} onClick={() => setLang('ar')}>العربية (principale)</Chip><Chip on={lang === 'fr'} onClick={() => setLang('fr')}>Français</Chip></div>
       <button disabled={busy || !name.trim()} onClick={create} style={{ ...btn, width: '100%', opacity: name.trim() ? 1 : 0.5 }}>{st?.active ? '🔗 Nouveau lien (coupe l\'ancien)' : '🔗 Créer et envoyer son lien'}</button>
@@ -150,7 +150,7 @@ function Settings({ o, open, onClose, onO, toast }: { o: Overview; open: boolean
       <div style={{ fontWeight: 680, margin: '16px 2px 8px' }}><Ico e="🌐" />Langue · اللغة</div>
       <div style={{ display: 'flex', gap: 6 }}><Chip on={p.lang === 'ar'} onClick={() => void save({ lang: 'ar' })}>العربية</Chip><Chip on={p.lang === 'fr'} onClick={() => void save({ lang: 'fr' })}>Français</Chip></div>
       {o.uid === 'femme' && <div style={{ ...card, padding: '4px 14px', marginTop: 12 }}><Toggle on={p.shareWithDzaryx} onChange={v => void save({ shareWithDzaryx: v })} label="Partager mon suivi avec Dzaryx (l'assistant de Kouider)" /><div style={{ fontSize: 12.5, color: F.muted, padding: '6px 0 10px' }}>Désactivé : ton suivi, tes photos et ton traitement restent rien qu'à toi.</div></div>}
-      {(p.goal === 'muscle' || o.uid !== 'kouider') && <button onClick={() => setQuiz(true)} style={{ ...ghostBtn, width: '100%', marginBottom: 6 }}><Ico e="💪" />Questionnaire prise de masse{o.profile.bulk ? ' (refaire)' : ''}</button>}
+      {(p.goal === 'muscle' || o.uid !== 'kouider') && <button onClick={() => setQuiz(true)} style={{ ...ghostBtn, width: '100%', margin: '14px 0 6px' }}><Ico e="💪" />Questionnaire prise de masse{o.profile.bulk ? ' (refaire)' : ''}</button>}
       <BulkQuiz open={quiz} onClose={() => setQuiz(false)} o={o} onO={onO} toast={toast} />
       {o.uid === 'kouider' && <><Invite o={o} toast={toast} /><Invite o={o} toast={toast} who="ami" /></>}
       <div style={{ fontWeight: 680, margin: '16px 2px 8px' }}><Ico e="🛌" />Jours de repos (pas de sport)</div>
