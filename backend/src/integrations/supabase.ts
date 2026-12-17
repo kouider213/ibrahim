@@ -1,10 +1,12 @@
 ﻿import { createClient } from '@supabase/supabase-js';
 import { env } from '../config/env.js';
+import { makeBreakerFetch } from './db-breaker.js';
 
 import { inAssociateContext, ASSOCIATE_DATED_TABLES, ASSOCIATE_BLOCKED_TABLES, assocSince } from '../auth/associate.js';
 
 const _rawSupabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY, {
   auth: { autoRefreshToken: false, persistSession: false },
+  global: { fetch: makeBreakerFetch() },
 });
 
 // 29/11 associé Karim : pendant SES requêtes (contexte AsyncLocalStorage, auth/associate.ts), les tables datées ne

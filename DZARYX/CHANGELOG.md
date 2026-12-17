@@ -1,3 +1,13 @@
+## 2026-12-17 (5) — Base Supabase injoignable : Kouider prévenu, plus de message en double
+Base disparue (nom DNS inexistant) depuis 11h05. Conséquences : alertes WhatsApp → Telegram perdues, 1er message client parti 2 fois, réponses > 3 min.
+- `tgcall/watchdog.py` surveille la base et prévient sur Telegram sans passer par le backend.
+- `cloudpc/whatsapp_web.py` : message client envoyé en direct sur Telegram pendant la panne.
+- `db-breaker.ts` : erreur immédiate au lieu de 7 s par lecture ; `/health` dit la vérité sur la base.
+- `app-store.ts` : clés WhatsApp / file Telegram gardées en mémoire pendant la panne.
+- `onWaNew` : une discussion = un seul traitement à la fois ; base en panne = jamais de réponse seule.
+- Dates en arabe et darija reconnues (« من 29 حتي 2 »).
+- Test : src/tests/base-en-panne.test.ts.
+
 ## 2026-12-17 (4) — Dzaryx comprend mieux et réveille mieux
 Trouvé dans les journaux du 15 au 17/12.
 - **Ses mots ne sont plus réécrits avant le cerveau** (`normalizer.ts`) : « ma montre » devenait « ma affiche », « mon bilan » « mon rapport financier », « balance » « envoie », « pièces » « documents ». Seules les vraies fautes sont corrigées.

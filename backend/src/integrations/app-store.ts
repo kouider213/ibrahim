@@ -55,8 +55,44 @@ export async function ensureAppStoreTables(): Promise<void> {
   }
 }
 
+// ── Secours en mémoire quand la base ne répond pas (17/12 : base tombée → les alertes Telegram des clients étaient perdues et
+// le même 1er message partait 2 fois). SEULEMENT ces clés : les autres kvSet continuent d'échouer, pour ne jamais réécrire par-dessus
+// les vraies données une valeur calculée à partir d'une lecture ratée (leçon du 21/11).
+const MEM_OK = /^(tg:outbox:kouider$|wa:(first|lastin|auto|handled|checked|refused|botsent):|wa:(pending|drafts)$)/;
+const MEM_KEEP = /^wa:(first|lastin|auto|handled|checked|refused):/;   // valeurs simples : recopiées dans la base à son retour
+const mem = new Map<string, { value: string; exp: number | null }>();
+let memTimer: NodeJS.Timeout | null = null;
+function memGet(key: string): string | null {
+  const e = mem.get(key);
+  if (!e) return null;
+  if (e.exp !== null && e.exp <= Date.now()) { mem.delete(key); return null; }
+  return e.value;
+}
+function memSet(key: string, value: string, exp: number | null): void {
+  mem.set(key, { value, exp });
+  memTimer ??= setInterval(() => { void memFlush(); }, 20_000);
+  memTimer.unref?.();
+}
+async function memFlush(): Promise<void> {
+  if (mem.size) {
+    const { error } = await supabase.from('app_kv').select('key').limit(1);
+    if (error) return;
+    for (const [key, e] of [...mem]) {
+      if (key.startsWith('tg:outbox:') && e.value !== '[]') continue;   // pas encore envoyé : reste lisible, effacé à l'envoi
+      if (MEM_KEEP.test(key) && memGet(key) !== null) {
+        const { error: err } = await supabase.from('app_kv').upsert({ key, value: e.value, expires_at: e.exp ? new Date(e.exp).toISOString() : null, updated_at: new Date().toISOString() });
+        if (err) return;
+      }
+      if (mem.get(key) === e) mem.delete(key);
+    }
+  }
+  if (!mem.size && memTimer) { clearInterval(memTimer); memTimer = null; }
+}
+
 // ── Clé/valeur (expiration optionnelle) ──
 export async function kvGet(key: string): Promise<string | null> {
+  const held = memGet(key);
+  if (held !== null) return held;
   const { data } = await supabase.from('app_kv').select('value, expires_at').eq('key', key).maybeSingle();
   const row = data as { value: string; expires_at: string | null } | null;
   if (!row || (row.expires_at && new Date(row.expires_at).getTime() < Date.now())) return null;
@@ -77,10 +113,13 @@ export async function kvGetStrict(key: string): Promise<string | null> {
 export async function kvSet(key: string, value: string, ttlSeconds?: number): Promise<void> {
   const expires_at = ttlSeconds ? new Date(Date.now() + ttlSeconds * 1000).toISOString() : null;
   const { error } = await supabase.from('app_kv').upsert({ key, value, expires_at, updated_at: new Date().toISOString() });
+  if (!error) mem.delete(key);
+  else if (MEM_OK.test(key)) { memSet(key, value, ttlSeconds ? Date.now() + ttlSeconds * 1000 : null); return; }
   if (error) throw new Error(`app_kv ${key}: ${error.message}`);
 }
 
 export async function kvDel(key: string): Promise<void> {
+  mem.delete(key);
   await supabase.from('app_kv').delete().eq('key', key);
 }
 

@@ -14,6 +14,7 @@ import re
 import logging
 import os
 import time
+import urllib.request
 from pathlib import Path
 
 from cdp import Page, cdp_json
@@ -987,6 +988,29 @@ async def action(d: dict) -> dict:
     return {'ok': False, 'error': f'action inconnue : {a}'}
 
 
+def _outage_notice(c: dict) -> None:
+    """17/12 : base en panne → le backend perdait l'alerte « nouveau message client ». Tant que la surveillance (tgcall/watchdog.py)
+    dit que la base est tombée et que le backend ne gère pas lui-même la panne (/health « supabase » vert), message Telegram direct."""
+    try:
+        tg = Path(__file__).resolve().parent.parent / 'tgcall'
+        if not (json.loads((tg / '.watchdog.json').read_text()).get('db') or {}).get('alerted'):
+            return
+        try:
+            base = os.environ.get('CLOUDPC_BACKEND', 'https://ibrahim-backend-production.up.railway.app')
+            with urllib.request.urlopen(f'{base}/health', timeout=10) as r:
+                if json.load(r)['apis']['supabase'] != '🟢':
+                    return
+        except Exception:
+            pass
+        name = f'{time.strftime("%Y%m%d-%H%M%S")}-wa{time.time_ns() % 1000000}'
+        tmp = tg / f'.{name}.tmp'
+        tmp.write_text(f"📲 WhatsApp — {c.get('name')}\n« {str(c.get('preview') or '')[:600]} »\n\n"
+                       "⚠️ Base en panne : je ne peux pas te préparer la réponse, regarde WhatsApp.", encoding='utf-8')
+        os.replace(tmp, tg / 'outbox' / f'{name}.txt')
+    except Exception as e:
+        log.warning('alerte de secours: %s', e)
+
+
 async def watch(emit) -> None:
     """Boucle : nouveaux messages non lus → emit('cloud:wa_new', {...}). Ne marque rien comme lu."""
     seen: dict[str, str] = {}
@@ -1036,6 +1060,7 @@ async def watch(emit) -> None:
                                  and not re.search(r"écrit|ecrit|typing|enregistre|recording|supprim|deleted", c['preview'], re.I))
                     if not first and ((c['unread'] and prev != sig) or quiet_new):
                         await emit('cloud:wa_new', c)
+                        await asyncio.to_thread(_outage_notice, c)
                     seen[key] = sig
                 if chats is not None:
                     first = False

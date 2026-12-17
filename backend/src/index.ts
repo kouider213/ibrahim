@@ -1,4 +1,5 @@
-﻿import express from 'express';
+﻿import { dbReachable } from './integrations/db-breaker.js';
+import express from 'express';
 import http from 'http';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -201,7 +202,7 @@ app.get('/health', (_req, res) => {
     apis: {
       anthropic:   hasClaude ? '🟢' : '🔴',
       elevenlabs:  !!process.env.ELEVENLABS_API_KEY ? '🟢' : '🔴',
-      supabase:    !!process.env.SUPABASE_URL        ? '🟢' : '🔴',
+      supabase:    !!process.env.SUPABASE_URL && dbReachable() ? '🟢' : '🔴',
       pexels:      !!process.env.PEXELS_API_KEY      ? '🟢' : '🔴',
       cloudinary:  !!process.env.CLOUDINARY_API_KEY  ? '🟢' : '🔴',
       'fal.ai':    !!falKey          ? '🟢' : '🔴',
