@@ -64,8 +64,9 @@ export async function worldFactsHint(msg: string): Promise<string> {
 // a eu une réponse de mémoire avec « Sources : Healthline, Journal of Nutrition » inventées. Maintenant toute question ouverte ou
 // de connaissance (santé, sport, nutrition, culture, technique, démarches, achats…) a une vraie recherche à côté de son dossier.
 const KNOW = /\bc'?est quoi\b|\bqu'est.?ce\b|\bpourquoi\b|\bcomment\b|\bexplique|\bquel(?:le)?s? (?:est|sont|serait)\b|\bdiff[ée]rence\b|\bcombien (?:co[ûu]te|de temps|de calories|de prot)|\bque (?:dois|devrais)-je\b|\bje dois faire quoi\b|\bje devrais\b|\bconseil|\banalys|\bmeilleur|\best.?ce (?:que|qu)\b|\bvaut.?il\b|\bc'est (?:bien|bon|mauvais|dangereux|normal)\b/i;
+// (17/12 : « ça va comment les résas ? » et « ma journée était comment ? » partaient encore sur internet)
 // sa vie privée et ses chiffres à lui → ses outils / sa base, jamais une requête internet
-const PRIVATE = /\bfik\b|r[ée]sa\b|r[ée]serv|\bclients?\b|flotte|caisse|b[ée]n[ée]fice|mes gains|mon argent|mes finances|mon salaire|\bsnus\b|\bstock\b|square|\bor\b|gold|liber|m[ée]dica|injection|\bdose|traitement|associ|mon fils|ma femme|agenda|rappel|rdv\b|rendez|note[rz]? |envoie|appelle|publie|\bvol\b|billet d'avion|air alg[ée]rie|mot de passe|mon code\b/i;
+const PRIVATE = /\bfik\b|r[ée]sas?\b|\b(?:du|mon) business\b|\bma (?:journ[ée]e|soir[ée]e)\b|r[ée]serv|\bclients?\b|flotte|caisse|b[ée]n[ée]fice|mes gains|mon argent|mes finances|mon salaire|\bsnus\b|\bstock\b|square|\bor\b|gold|liber|m[ée]dica|injection|\bdose|traitement|associ|mon fils|ma femme|agenda|rappel|rdv\b|rendez|note[rz]? |envoie|appelle|publie|\bvol\b|billet d'avion|air alg[ée]rie|mot de passe|mon code\b/i;
 let kDay = '', kCount = 0;
 const K_MAX = 25;   // Tavily gratuit = 1 000 / mois : 25 par jour pour ces questions, l'actu garde le reste
 
