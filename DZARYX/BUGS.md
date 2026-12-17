@@ -7,6 +7,12 @@
 
 ## Bugs Ouverts 🔴
 
+### B078 — Client refusé redevenu « nouveau » et priorité du Grand Coach ✅ FIXÉ (17/12)
+Son message après le refus créait une nouvelle demande ; à 23h36 l'assistant lui redemandait dates et âge. recordDemandeNow(), briefSignals(), jobClientWaitingReply().
+
+### B079 — Réponses de 1 à 3 min quand Gemini est saturé ✅ FIXÉ (17/12)
+Un modèle figé (20 s) était réessayé clé par clé. Figé = saturé pour ce tour.
+
 ### B075 — FORME croyait que la montre n'avait jamais envoyé ✅ FIXÉ (16/12)
 `health:lastsync` lu avec Number() alors qu'il est écrit en JSON → raccourci relancé pour rien. lastWatchSync().
 

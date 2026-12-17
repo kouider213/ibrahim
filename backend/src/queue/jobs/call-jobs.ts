@@ -56,7 +56,7 @@ export async function jobDailyRecapCall(): Promise<void> {
   if (!late.data?.length) return;
   const parts: string[] = ['Voici ton récap du jour.'];
   const nActive = actives.data?.length ?? 0;
-  parts.push(nActive ? `${plural(nActive, 'voiture')} en location aujourd'hui.` : `Aucune voiture en location aujourd'hui.`);
+  parts.push(nActive ? `${plural(nActive, 'voiture')} en location aujourd'hui.` : `Aucune location FIK enregistrée aujourd'hui.`);
   if (departs.data?.length)  parts.push(`Départs aujourd'hui : ${list(departs.data)}.`);
   if (returns.data?.length)  parts.push(`Retours aujourd'hui : ${list(returns.data)}.`);
   if (arrivals.data?.length) parts.push(`Demain arrivent : ${list(arrivals.data)}.`);

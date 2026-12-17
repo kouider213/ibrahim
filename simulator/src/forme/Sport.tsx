@@ -8,6 +8,7 @@ import { F, card, btn, ghostBtn, input, Sheet, Spinner, Seg, useStored, Info, Mo
 import { ExerciseSheet, Anim, NoPhoto, LibraryPicker, loadLib, COACH_TO_GROUP } from './Exercises.tsx';
 import { backupsOf } from './backup.ts';
 import { WeekGoal } from './Insights.tsx';
+import { WheyButton } from './Quick.tsx';
 import { BodyZones } from './BodyZones.tsx';
 import { WhenSheet, SwappedLine, type WhenSession } from './When.tsx';
 import { AgendaSheet } from './Agenda.tsx';
@@ -1023,6 +1024,7 @@ export default function SportScreen({ toast, go, o }: { toast: (t: string) => vo
       </div>
       <Seg value={view} onChange={setView} items={[['jour', "Aujourd'hui"], ['corps', 'Corps'], ['stats', 'Stats']]} />
       {view === 'jour' && <>
+      <WheyButton toast={toast} />
       <ResumeBanner toast={toast} onDone={() => { void load(); setBump(b => b + 1); }} />
       {doneToday && !pick && <div style={{ ...card, marginTop: 14, display: 'flex', alignItems: 'center', gap: 12 }}><div style={{ width: 40, height: 40, borderRadius: 20, background: F.green, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, fontWeight: 680 }}>✓</div><div><div style={{ fontWeight: 700 }}>Séance du jour faite{d.today?.label ? ` : ${d.today.label}` : ''}</div><div style={{ fontSize: 13, color: F.muted }}>Bravo. Récupère bien — voici la prochaine.</div></div></div>}
       {s && !homeDate && homeOn && salleMaison}

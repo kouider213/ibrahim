@@ -23,7 +23,7 @@ export function EnergyChart({ days, title = 'Mangé vs brûlé', scaleKcal }: { 
   const max = Math.max(...d7.flatMap(d => [d.eaten, d.burn]), 1) * 1.08;
   const step = W / d7.length, bw = step * 0.26;
   const h = (v: number) => (H - top - bottom) * (v / max);
-  const logged = d7.filter(d => d.meals > 0 && !d.today);
+  const logged = d7.filter(d => d.meals > 0 && !d.today && !d.incomplete);
   const avg = logged.length ? Math.round(logged.reduce((s, d) => s + d.real, 0) / logged.length) : null;
   return (
     <div style={{ ...card, marginBottom: 10 }}>
@@ -44,7 +44,7 @@ export function EnergyChart({ days, title = 'Mangé vs brûlé', scaleKcal }: { 
               <motion.rect x={cx + 1.5} width={bw} rx={bw / 2.4} fill="#3d6bff"
                 initial={{ y: H - bottom, height: 0 }} animate={{ y: H - bottom - he, height: he }} transition={{ duration: 0.7, delay: i * 0.04 + 0.05, ease }} />
               {d.meals > 0 && <text x={cx} y={H - bottom - Math.max(he, hb) - 6} textAnchor="middle" fontSize={9.5} fontWeight={700} fontFamily={F.mono}
-                fill={d.today ? 'var(--f-muted)' : toneOf(d.real, d.goal, d.mode)}>{d.real >= 0 ? `−${d.real}` : `+${-d.real}`}</text>}
+                fill={d.today || d.incomplete ? 'var(--f-muted)' : toneOf(d.real, d.goal, d.mode)}>{d.incomplete ? '?' : d.real >= 0 ? `−${d.real}` : `+${-d.real}`}</text>}
               <text x={cx} y={H - 6} textAnchor="middle" fontSize={11} fontWeight={d.today ? 700 : 500} fill={d.today ? F.accent : 'var(--f-muted)'} fontFamily={F.sans}>{dayL(d.date)}</text>
             </g>
           );

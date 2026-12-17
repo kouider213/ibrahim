@@ -1,3 +1,17 @@
+## 2026-12-17 — audit FORME + Dzaryx : 9 corrections (v397)
+**FORME**
+- Objectif = 3 séances par semaine (`session-target.ts`), au-delà = bonus : reportée, jamais « ratée », jamais d'appel. Bilan, objectif, note du jour et coach lisent la même règle.
+- Journée notée sous 850 kcal = incomplète : question « il manque un repas ? » le soir, « ? » dans l'app, exclue des moyennes.
+- Whey en 1 geste : boutons dans le message du soir (`whey_dose`) et sur la page Séance. Un seul message protéines par soir (il y en avait 3).
+- Photo de suivi : lundi et jeudi au maximum. Eau : silence tant qu'il n'a rien noté depuis 7 jours.
+
+**Dzaryx**
+- Client refusé (âge) qui réécrit : reste « refusé », jamais priorité du coach, jamais relancé par l'assistant « 1 h sans réponse ».
+- Infos non urgentes regroupées à 12h30 et 21h15 (digest.ts). Tâches du soir : seulement celles du jour ; les vieilles = une question par semaine.
+- « 16 voitures libres » → « aucune location FIK enregistrée » ; pas de voiture à pousser ni d'offre flash quand la dispo réelle est inconnue.
+- Vitesse : modèle Gemini figé ou saturé = toutes ses clés sautées pour ce tour ; repas écrit sans longue réflexion (46 s → ~10 s).
+- Test : src/tests/audit-17-12.test.ts.
+
 ## 2026-12-16 (5) — programme sport réordonné (données seulement, pas de code)
 - Zones prioritaires de Kouider en tête de chaque séance + un exercice de posture, pour qu'elles ne sautent plus quand le créneau est court.
 

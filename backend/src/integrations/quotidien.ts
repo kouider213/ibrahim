@@ -129,10 +129,13 @@ async function pluieCheck(date: string): Promise<boolean> {
 }
 
 // ── 4 voiture à pousser ─────────────────────────────────────────────────────
-async function voitureText(date: string): Promise<string | null> {
+async function voitureText(date: string, auto = false): Promise<string | null> {
   const sb = await import('./supabase.js');
   const free = await sb.getAvailableCars(date, date).catch(() => []);
   if (!free.length) return null;
+  // 17/12 : fêtes et été = presque tout est loué par les propriétaires → on ne « pousse » pas une voiture qu'on ne sait pas libre
+  const md = date.slice(5);
+  if (auto && (md >= '12-10' || md <= '01-10' || (md >= '06-25' && md <= '09-05'))) return null;
   const { data } = await sb.supabase.from('bookings').select('car_id,end_date,status').in('status', ['CONFIRMED', 'COMPLETED', 'ACTIVE']);
   const lastEnd: Record<string, string> = {};
   for (const b of (data ?? []) as Array<{ car_id: string; end_date: string }>) if (!lastEnd[b.car_id] || b.end_date > lastEnd[b.car_id]!) lastEnd[b.car_id] = b.end_date;
@@ -142,8 +145,8 @@ async function voitureText(date: string): Promise<string | null> {
   await kvSet('quotidien:voiture:recent', JSON.stringify([pick.id, ...recent].slice(0, 3)));
   const d = idle(pick.id);
   const box = pick.transmission ? ` · boîte ${pick.transmission}` : '';
-  const statut = `🚗 ${pick.name} disponible dès aujourd'hui !\n${pick.seats ? `${pick.seats} places${pick.fuel ? ` · ${pick.fuel}` : ''}${box}\n` : ''}${pick.resale_price ? `À partir de ${pick.resale_price} €/jour\n` : ''}Livraison possible (aéroport, hôtel). Réservation sur WhatsApp 📲`;
-  return `🚗 Voiture à pousser aujourd'hui : ${pick.name} — ${d >= 999 ? 'pas encore louée' : d === 0 ? 'libre depuis aujourd\'hui' : `libre depuis ${d} jour${d > 1 ? 's' : ''}`} (${free.length} voitures libres aujourd'hui).\n\n📲 Statut WhatsApp prêt (copie-colle avec la photo) :\n${statut}${pick.image_url ? `\n\n🖼️ Photo : ${pick.image_url}` : ''}`;
+  const statut = `🚗 ${pick.name} à Oran avec Fik Conciergerie\n${pick.seats ? `${pick.seats} places${pick.fuel ? ` · ${pick.fuel}` : ''}${box}\n` : ''}${pick.resale_price ? `À partir de ${pick.resale_price} €/jour\n` : ''}Livraison possible (aéroport, hôtel). Réservation sur WhatsApp 📲`;
+  return `🚗 Voiture à pousser aujourd'hui : ${pick.name} — ${d >= 999 ? 'aucune location FIK enregistrée' : d === 0 ? 'rendue aujourd\'hui' : `pas de location FIK depuis ${d} jour${d > 1 ? 's' : ''}`}. Vérifie avec le propriétaire qu'elle est libre avant de publier.\n\n📲 Statut WhatsApp prêt (copie-colle avec la photo) :\n${statut}${pick.image_url ? `\n\n🖼️ Photo : ${pick.image_url}` : ''}`;
 }
 
 // ── 7 charges à battre demain ───────────────────────────────────────────────
@@ -249,7 +252,7 @@ export async function jobQuotidien(): Promise<string> {
   if (quiet) return sent.join(', ') || 'silence';
   if (on('taux') && between('09:00', '10:00') && await once('taux', date, tauxText)) sent.push('taux');
   if (on('pluie') && between('07:00', '21:00') && await pluieCheck(date).catch(() => false)) sent.push('pluie');
-  if (on('voiture') && between('09:30', '10:30') && await once('voiture', date, () => voitureText(date))) sent.push('voiture');
+  if (on('voiture') && between('09:30', '10:30') && await once('voiture', date, () => voitureText(date, true))) sent.push('voiture');
   if (on('dos') && between('07:00', '20:00') && await dosCheck(date).catch(() => false)) sent.push('dos');
   if (on('ibrahim') && between('18:30', '19:30') && await once('ibrahim', date, async () => ibrahimText(date))) sent.push('ibrahim');
   if (on('montre') && between('19:30', '20:30') && await once('montre', date, async () => '⌚ Mets ta montre en charge maintenant (45 min) : batterie pleine pour mesurer ta nuit et ta récupération demain matin.')) sent.push('montre');
@@ -277,7 +280,7 @@ export async function quotidienTool(input: Record<string, unknown>): Promise<str
     if (o === 'sac') return (await sacText(date)) ?? 'Pas de sport demain : pas de message sac.';
     if (o === 'givre') return (await givreText(date)) ?? 'Pas de givre prévu au départ.';
     if (o === 'ibrahim') return ibrahimText(date);
-    if (o === 'voiture') return (await voitureText(date)) ?? 'Aucune voiture libre aujourd\'hui.';
+    if (o === 'voiture') return (await voitureText(date)) ?? 'Rien à pousser aujourd\'hui.';
     if (o === 'charges') return (await chargesText(date)) ?? 'Pas de séance demain (ou pas encore de charges notées).';
     if (o === 'taux') { const g = await import('./gold.js').then(m => m.goldMarket()).catch(() => null); return g ? `💱 1 € = ${Math.round(g.eurDzd)} DA au square.` : 'Taux indisponible.'; }
     return LABEL[o] ?? '❌ option inconnue';

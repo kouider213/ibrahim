@@ -13,11 +13,21 @@ export async function waterToday(): Promise<{ l: number; goal: number }> {
   return { l: (day?.water ?? 0) * 0.25, goal: (prof?.waterGoal ?? 8) * 0.25 };
 }
 
+/** Il a noté de l'eau dans les 7 derniers jours ? */
+export async function usesWater(): Promise<boolean> {
+  const days = await import('./forme.js').then(f => f.readDays('kouider')).catch(() => ({} as Record<string, { water?: number }>));
+  const min = localNow(Date.now() - 7 * 86_400_000).date;
+  return Object.entries(days).some(([d, v]) => d >= min && ((v as { water?: number }).water ?? 0) > 0);
+}
+
 /** true = on peut lui envoyer un rappel d'eau maintenant. Pose le verrou (1 rappel max par heure, tous envoyeurs confondus). */
 export async function waterNudgeOk(): Promise<boolean> {
   const now = Date.now();
   if (now - Number((await kvGet(NUDGE_K).catch(() => null)) ?? 0) < 60 * 60_000) return false;
   if (now - Number((await kvGet(LOG_K).catch(() => null)) ?? 0) < 60 * 60_000) return false;
+  // 17/12 : il n'a plus rien noté depuis le 02/12 et recevait quand même 2-3 rappels par jour → silence tant qu'il ne note pas d'eau.
+  // Il note un verre (« j'ai bu 1 L ») → les rappels reviennent tout seuls pour 7 jours.
+  if (!(await usesWater())) return false;
   const w = await waterToday().catch(() => null);
   if (w && w.l >= w.goal) return false;
   await kvSet(NUDGE_K, String(now), 86_400).catch(() => {});

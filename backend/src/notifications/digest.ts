@@ -17,7 +17,14 @@ const DROP: RegExp[] = [
 ];
 
 // Kouider 25/10 : « le message direct remet-les » → plus rien n'attend 12h30/19h, tout part tout de suite (seul l'inutile reste filtré).
-const DIGEST: RegExp[] = [];
+// 17/12 : « fait tout ça » (audit : ~29 messages/jour) → les infos NON URGENTES sont regroupées à 12h30 et 21h15. Jamais ici : clients,
+// alertes, rappels à l'heure, questions à boutons, repas, Liberté, réponses à ses demandes (bypass).
+const DIGEST: RegExp[] = [
+  /^📦 C'est le moment de recommander/, /^📡 Radar/, /^🚗 Voiture à pousser/, /^🚘 Bonnes affaires/, /^📈 (\*?Opportunité|Patterns)/, /^🗺️ Plan —/, /^💡 \d+ pistes/,
+  /^🌐 Site fik/i, /^🗳️ Tes votes/, /^🔮 Demain/, /^🌙 Ton plan pour demain/, /^💱 /,
+  /^🔧 (RAPPORT ENTRETIEN|Véhicules immobilisés)/, /^🚗 \d+ véhicule\(s\) sans location/, /^🕵️ VEILLE/, /^📅 Saisons/,
+  /^📊 \*?(Rapport hebdo|Bilan démarchage|RAPPORT MARKETING)/,
+];
 
 // 12/12 (« un seul message le matin ») : déjà dit dans le message de 7h30 (le coach donne les chiffres, le briefing dit « hier j'ai envoyé… »)
 // ou visible dans sa page → gardé dans l'historique de l'app, sans notification ni Telegram.
@@ -124,21 +131,28 @@ export async function addToDigest(text: string): Promise<void> {
   const items = JSON.parse((await kvGet(DIGEST_KEY).catch(() => null)) ?? '[]') as Item[];
   const head = text.trim().split('\n')[0]!.slice(0, 80);
   if (items.some(i => i.text.trim().split('\n')[0]!.slice(0, 80) === head)) return;
-  items.push({ at: Date.now(), text: text.trim().slice(0, 1500) });
+  items.push({ at: Date.now(), text: text.trim().slice(0, 2200) });
   await kvSet(DIGEST_KEY, JSON.stringify(items.slice(-MAX_ITEMS)), 2 * 86_400);
 }
 
-/** 12h30 / 19h : un seul message avec tout ce qui a été rangé. */
+/** 12h30 / 21h15 : un seul message avec tout ce qui a été rangé. */
 export async function jobDigest(): Promise<string> {
   // message du matin resté en attente (serveur redémarré pile à 7h30) → envoyé maintenant plutôt que perdu
   if (!inMorningWindow()) await jobMorningBundle().catch(() => '');
-  const items = JSON.parse((await kvGet(DIGEST_KEY).catch(() => null)) ?? '[]') as Item[];
-  if (!items.length) return 'rien à envoyer';
+  // plus de 12 h = périmé (« demain » rangé hier soir) → jeté
+  const items = (JSON.parse((await kvGet(DIGEST_KEY).catch(() => null)) ?? '[]') as Item[]).filter(i => Date.now() - i.at < 12 * 3600_000);
   await kvSet(DIGEST_KEY, '[]', 60);
+  if (!items.length) return 'rien à envoyer';
   const text = `📋 Le point (${items.length} info${items.length > 1 ? 's' : ''} rangée${items.length > 1 ? 's' : ''} pour ne pas te déranger)\n\n` +
     items.map(i => i.text).join('\n\n— — —\n\n');
   const { queueTelegramMessage } = await import('./tg-outbox.js');
-  await queueTelegramMessage(text.slice(0, 3900), undefined, 'kouider', undefined, true);
+  // Telegram coupe à 4000 caractères → en morceaux, sans couper une info au milieu
+  let chunk = '';
+  for (const part of text.split('\n\n— — —\n\n')) {
+    if (chunk && chunk.length + part.length > 3800) { await queueTelegramMessage(chunk, undefined, 'kouider', undefined, true); chunk = ''; }
+    chunk = chunk ? `${chunk}\n\n— — —\n\n${part}` : part;
+  }
+  if (chunk) await queueTelegramMessage(chunk.slice(0, 4000), undefined, 'kouider', undefined, true);
   const { emitProactive } = await import('./mobile-push.js');
   emitProactive(`📋 Le point : ${items.length} info${items.length > 1 ? 's' : ''}`, 'info', text, 'kouider', undefined, true);
   return `${items.length} info(s) envoyée(s)`;

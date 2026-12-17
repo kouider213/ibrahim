@@ -376,7 +376,7 @@ export async function flashOffers(maxPerCar = 4): Promise<{ text: string; count:
   }
   return {
     count,
-    text: [`⚡ OFFRE FLASH — voitures sans location FIK du ${from} au ${to} (-${FLASH_DISCOUNT} %). Rien n'est envoyé : appuie sur un lien si tu es d'accord, WhatsApp s'ouvre avec le message.`, ...blocks].join('\n\n'),
+    text: [`⚡ OFFRE FLASH — voitures sans location FIK du ${from} au ${to} (-${FLASH_DISCOUNT} %). Vérifie d'abord avec le propriétaire que la voiture est libre. Rien n'est envoyé : appuie sur un lien si tu es d'accord, WhatsApp s'ouvre avec le message.`, ...blocks].join('\n\n'),
   };
 }
 
@@ -385,8 +385,12 @@ export async function jobFlashOffer(): Promise<string> {
   // 16/12 : fêtes (15/12 → 10/01) et été = presque complet, pas de remise
   const md = today().ymd.slice(5);
   if (md >= '12-10' || md <= '01-10' || (md >= '06-25' && md <= '09-05')) return 'haute saison : pas de remise';
+  // 17/12 : aucune location enregistrée dans les 14 derniers jours = on ne SAIT pas ce qui est libre (les propriétaires louent aussi) → pas d'offre
+  const { count: known } = await supabase.from('bookings').select('id', { count: 'exact', head: true }).in('status', ['CONFIRMED', 'ACTIVE', 'COMPLETED'])
+    .gte('end_date', new Date(Date.now() - 14 * 86_400_000).toISOString().slice(0, 10)).lte('start_date', today().ymd);
+  if (!known) return 'aucune location enregistrée récemment : dispo réelle inconnue, pas d\'offre';
   const { text, count } = await flashOffers();
   if (!count) return `aucune offre (${text.slice(0, 80)})`;
-  emitProactive(`⚡ Offre flash prête : ${count} ancien(s) client(s) pour les voitures libres ce week-end`, 'reminder', text, 'kouider', 'bookings');
+  emitProactive(`⚡ Offre flash prête : ${count} ancien(s) client(s) à contacter pour ce week-end`, 'reminder', text, 'kouider', 'bookings');
   return `${count} message(s) prêts`;
 }

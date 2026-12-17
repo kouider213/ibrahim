@@ -57,7 +57,7 @@ function MonthGrid({ days, today, onPick }: { days: Day[]; today: string; onPick
         })}
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'center', marginTop: 10, fontSize: 11.5, color: F.muted }}>
-        <span><b style={{ color: F.green }}>●</b> faite</span><span><b style={{ color: F.accent }}>○</b> à venir</span><span><b style={{ color: F.red }}>○</b> ratée</span><span>· repos</span>
+        <span><b style={{ color: F.green }}>●</b> faite</span><span><b style={{ color: F.accent }}>○</b> à venir</span><span><b style={{ color: F.red }}>○</b> pas faite</span><span>· repos</span>
       </div>
     </div>
   );
@@ -157,7 +157,7 @@ function DoneCard({ d, onEx }: { d: Day; onEx: (e: DoneEx) => void }) {
 }
 
 const pill = (t: ReactNode) => <span style={{ fontSize: 12, fontWeight: 600, background: F.bg, borderRadius: 999, padding: '5px 10px', whiteSpace: 'nowrap' }}>{t}</span>;
-const STATUS_TXT: Record<Day['status'], string> = { today: "Aujourd'hui", planned: 'À venir', done: 'Faite', missed: 'Ratée', skip: 'Repos' };
+const STATUS_TXT: Record<Day['status'], string> = { today: "Aujourd'hui", planned: 'À venir', done: 'Faite', missed: 'Pas faite', skip: 'Repos' };
 
 /** Carte d'un jour : en-tête pro (statut, date, titre, chiffres), aperçu des exercices en photos ; touché = détail complet. */
 function DayCard({ d, open, onToggle, onEx, onFull }: { d: Day; open: boolean; onToggle: () => void; onEx: (e: SessionInfo) => void; onFull: () => void }) {

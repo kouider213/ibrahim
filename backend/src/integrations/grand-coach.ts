@@ -180,8 +180,12 @@ async function briefSignals(): Promise<{ signals: Signal[]; stats: string[] }> {
   const sig: Signal[] = [];
   // Demandes clients (WhatsApp + TikTok) encore ouvertes
   const dm = await import('./wa-demandes.js');
-  const open = (await Promise.all((['whatsapp', 'tiktok'] as const).map(async ch => (await dm.listWaDemandes(ch).catch(() => [])).map(d => ({ ...d, ch })))))
+  const all7 = (await Promise.all((['whatsapp', 'tiktok'] as const).map(async ch => (await dm.listWaDemandes(ch).catch(() => [])).map(d => ({ ...d, ch })))))
     .flat().filter(d => !dm.WA_CLOSED.has(d.status) && Date.now() - Date.parse(d.updated_at) < 7 * 86_400_000);
+  // 17/12 : un client refusé pour son âge n'est JAMAIS une priorité, même s'il réécrit
+  const { ageRefusal } = await import('./whatsapp-web.js');
+  const isRefused = await Promise.all(all7.map(d => ageRefusal(d.chat).catch(() => null)));
+  const open = all7.filter((_, i) => !isRefused[i]);
   const waiting = open.filter(d => d.status === 'nouveau' && hAgo(d.updated_at) >= 1).sort((a, b) => a.updated_at.localeCompare(b.updated_at));
   for (const d of waiting.slice(0, 2)) sig.push({ score: 100 - Math.min(20, hAgo(d.updated_at) / 6), prio: `Réponds à ${d.chat} (${d.ch === 'tiktok' ? 'TikTok' : 'WhatsApp'})`,
     why: `sa demande attend depuis ${hAgo(d.updated_at)} h ; un client sans réponse part chez un autre.`, action: `Réponds à ${d.chat} sur ${d.ch === 'tiktok' ? 'TikTok' : 'WhatsApp'} (demande ouverte depuis ${hAgo(d.updated_at)} h)` });

@@ -10,6 +10,7 @@
  * Estimations (une photo ne donne jamais le poids exact : ±15-20 %) → il peut corriger les grammes dans l'app.
  * VIE PRIVÉE : dépôt PUBLIC → tout dans app_kv, rien de perso ici. Jamais de conseil de dose d'un traitement.
  */
+import { isIncompleteDay } from './session-target.js';
 import { kvGet, kvSet } from './app-store.js';
 import { hasPillDemi } from './demi-guard.js';
 import { localNow } from './morning-routine.js';
@@ -365,14 +366,18 @@ async function knownMeal(uid: Uid, text: string): Promise<RawMeal | null> {
   return m ? { title: m.title, items: m.items.map(x => ({ ...x })), confidence: m.confidence } : null;
 }
 
+/** Repas écrit → aliments chiffrés. 17/12 : sans longue réflexion (46 s → quelques secondes, valeurs vérifiées sur ses vrais repas) */
+export async function parseMealText(text: string): Promise<RawMeal | null> {
+  const { ai, jsonOf } = await import('./ai-util.js');
+  return jsonOf<RawMeal>(await ai(`${VISION_PROMPT(text).replace('Regarde la photo et liste CHAQUE aliment visible.', `Voici ce qu'il a mangé (pas de photo) : « ${text} ». Liste chaque aliment, avec une portion normale si la quantité n'est pas dite.`)}`, { fast: true, max: 1400 }));
+}
+
 /** « J'ai mangé 2 œufs et une tartine » (tool / app) → même calcul, sans photo. */
 // 06/12 : appelé par le cerveau (coach:false) → pas de 2e appel IA pour le commentaire : le cerveau commente lui-même avec `ask`
 // (« 1 tartine au chocolat » en vocal = 32 s, dont 2 appels IA en série dans FORME).
 export async function logMealText(uid: Uid, text: string, slot?: MealSlot, date?: string, o: { coach?: boolean | 'later' } = {}): Promise<{ meal: MealLog; budget: Budget; message: string; ask?: string }> {
-  const { ai, jsonOf } = await import('./ai-util.js');
   const known = await knownMeal(uid, text);   // 12/12 : phrase déjà dite (« 1 tartine au chocolat ») → mêmes valeurs, sans IA
-  const raw = known ? '' : await ai(`${VISION_PROMPT(text).replace('Regarde la photo et liste CHAQUE aliment visible.', `Voici ce qu'il a mangé (pas de photo) : « ${text} ». Liste chaque aliment, avec une portion normale si la quantité n'est pas dite.`)}`, { quality: true, max: 1200 });
-  const j = known ?? jsonOf<RawMeal>(raw);
+  const j = known ?? await parseMealText(text);
   if (!j) throw new Error('Je n\'ai pas compris ce repas — redis-le avec les quantités.');
   // Même repas déjà noté il y a moins de 5 min (03/11 : « 250 g de skyr » noté 2× à 24 s d'écart — le cerveau a rappelé
   // meal_text) → on ne le compte pas une 2e fois
@@ -735,9 +740,13 @@ export async function eveningSleepMessage(): Promise<string | null> {
   const all = await health();
   const last = all.find(x => x.date === date)?.sleep_h;
   const facts = [budgetFacts(b), wake ? `Réveil demain : ${wake} → au lit à ${bed}${hours != null ? ` = environ ${Math.floor(hours)} h ${String(Math.round(hours % 1 * 60)).padStart(2, '0')} de sommeil` : ''}. Il ne peut PAS se coucher avant 23 h ni se lever plus tard : ne le propose pas, ne lui reproche pas.` : '', last ? `Nuit dernière : ${last} h.` : '', await dayContext(addDays(date, 1)).then(x => x ? `DEMAIN — ${x}` : '')].filter(Boolean).join('\n');
-  const low = b.meals.length > 0 && b.eaten.kcal < 1400 ? `JOURNÉE TROP BASSE (${b.eaten.kcal} kcal) : propose UNE seule collation avant de dormir, environ 300 kcal (1 dose de sa whey dans du lait + 1 fruit OU 2 œufs), sans alarme ni « mange maintenant » ; explique en une phrase que trop bas = grosse faim demain.\n` : '';
+  // 17/12 : 4 jours sur 14 sous 850 kcal = repas oubliés, pas un vrai jeûne → on demande, au lieu de féliciter le déficit
+  const missing = isIncompleteDay(b.eaten.kcal, b.meals.length);
+  const low = missing ? `JOURNÉE SANS DOUTE INCOMPLÈTE (${b.eaten.kcal} kcal notées, ${b.meals.map(m => SLOT_LABEL[m.slot] ?? m.slot).join(', ')}) : il a sûrement oublié de noter un repas. Ne félicite PAS le déficit, ne donne aucun conseil pour « manger plus » basé sur ce chiffre ; la question est déjà posée en dessous.\n`
+    : b.meals.length > 0 && b.eaten.kcal < 1400 ? `JOURNÉE TROP BASSE (${b.eaten.kcal} kcal) : propose UNE seule collation avant de dormir, environ 300 kcal (1 dose de sa whey dans du lait + 1 fruit OU 2 œufs), sans alarme ni « mange maintenant » ; explique en une phrase que trop bas = grosse faim demain.\n` : '';
   const say = await coachSay(low + facts, `C'est le MESSAGE DU SOIR avant de dormir (5-7 lignes). 1) Bilan calories du jour (déficit tenu ? protéines ?) honnête et encourageant ; s'il reste de la place et qu'il a faim : une collation légère protéinée chiffrée ; s'il a dépassé : pas de drame, demain on reprend (pas de restriction). 2) L'heure où il doit être couché${bed ? ` (${bed})` : ''}, téléphone posé un quart d'heure avant. 3) Rappel : garde la montre au poignet pour la nuit (chargée ?), que je puisse te dire demain matin comment tu as dormi. 4) Une phrase pour le moral / la journée de demain.`, 500);
-  return say ? `🌙 Avant de dormir\n${say}` : null;
+  const ask = missing ? `\n\n📝 Seulement ${b.eaten.kcal} kcal notées aujourd'hui : il manque un repas ? Réponds « j'ai mangé … » et je l'ajoute. Si c'est vraiment tout, prends une collation (œufs, skyr ou 1 dose de whey).` : '';
+  return say || ask ? `🌙 Avant de dormir${say ? `\n${say}` : ''}${ask}` : null;
 }
 
 // ── Les messages de la journée (Telegram), une fois chacun ─────────────────
@@ -748,6 +757,25 @@ async function once(what: string, date: string, fn: () => Promise<string | null>
   if (!msg) return false;
   await (await import('./ai-util.js')).tg(msg);
   return true;
+}
+
+/** 17/12 : message protéines avec boutons « j'ai pris 1 dose » (75 g notés par jour pour 150 visés). null = déjà envoyé avec les boutons. */
+async function askWhey(text: string, whey?: MyProduct): Promise<string | null> {
+  if (!whey) return text;
+  const { createDecision } = await import('./conscience.js');
+  const ok = await createDecision(text, [1, 2].map(n => ({ label: `🥤 ${n} dose${n > 1 ? 's' : ''} prise${n > 1 ? 's' : ''} (+${Math.round(n * whey.p)} g)`, tool: 'forme', input: { action: 'whey_dose', n } })))
+    .then(() => true).catch(() => false);
+  return ok ? null : text;
+}
+/** « 1 dose de whey » notée tout de suite, sans IA. */
+export async function wheyDose(uid: Uid, n = 1): Promise<string> {
+  const k = Math.min(3, Math.max(1, Math.round(n) || 1));
+  const w = (await myProducts(uid)).find(x => x.slot === 'whey' && x.kind === 'food' && x.p > 0) ?? { brand: 'Whey', dose: 30, unit: 'g', kcal: 120, p: 24, c: 3, f: 2 };
+  const title = `${w.brand} (${k} dose${k > 1 ? 's' : ''})`;
+  const twin = (await mealsOf(uid)).find(m => Date.now() - m.at < 60_000 && m.title === title.slice(0, 70));   // double appui
+  if (!twin) await storeMeal(uid, { title, items: [{ name: `${w.brand} (${k * w.dose} ${w.unit})`, grams: k * w.dose, kcal: k * w.kcal, p: k * w.p, c: k * w.c, f: k * w.f }], confidence: 'haute' }, { src: 'texte' });
+  const b = await foodBudget(uid);
+  return `✅ ${title} notée : +${Math.round(k * w.p)} g de protéines, ${Math.round(k * w.kcal)} kcal.\nAujourd'hui : ${b.eaten.p}/${b.proteinGoal} g de protéines, ${b.eaten.kcal}/${b.target} kcal.`;
 }
 
 /** Toutes les 15 min (5h-22h). Kouider seulement. */
@@ -787,11 +815,14 @@ export async function jobFoodCoach(): Promise<string> {
     if (x.eaten.p >= 100) return null;
     const whey = (await myProducts('kouider')).find(pr => pr.slot === 'whey' && pr.kind === 'food' && pr.p > 0);
     const miss = Math.max(0, x.proteinGoal - x.eaten.p);
+    // 17/12 : 3 messages de protéines le même soir (18h, 18h30, 20h) → un seul, avec le bouton whey
+    if (await kvGet(SENT_K('protein-evening', date))) return null;
+    await kvSet(SENT_K('protein-evening', date), '1', 2 * 86_400);
     const scoops = whey ? Math.min(2, Math.max(1, Math.round(Math.min(miss, 60) / whey.p))) : 0;
-    return `🥩 Protéines : ${x.eaten.p} g seulement aujourd'hui (objectif ${x.proteinGoal} g, il manque ${miss} g).\n`
+    return await askWhey(`🥩 Protéines : ${x.eaten.p} g seulement aujourd'hui (objectif ${x.proteinGoal} g, il manque ${miss} g).\n`
       + `Ce soir, mets une vraie portion de viande, poulet ou poisson (150-200 g = 35-45 g)`
       + (whey ? ` + ${scoops} dose${scoops > 1 ? 's' : ''} de ${whey.brand} (+${Math.round(scoops * whey.p)} g).` : ` + un skyr 250 g (+27 g).`)
-      + `\nC'est ce qui garde ton muscle et coupe l'envie de sucre le soir.`;
+      + `\nC'est ce qui garde ton muscle et coupe l'envie de sucre le soir.`, whey);
   })) sent.push('protéines 18h');
   if (at('18:30') && !at('20:00') && await once('dinner', date, async () => {
     const x = await b();
@@ -799,7 +830,12 @@ export async function jobFoodCoach(): Promise<string> {
     // prends de la protéine, combien de scoops ») : repas déjà pris ce soir (ou il y a < 2 h 30) → pas de 2e dîner, juste ce qui manque.
     const last = [...x.meals].sort((m1, m2) => m2.at - m1.at)[0];
     const justAte = !!last && (last.slot === 'soir' || Date.now() - last.at < 150 * 60_000) && localNow(last.at).hhmm >= '16:30';
-    if (justAte) return eveningTopUp(x);
+    if (justAte) {
+      const txt = await eveningTopUp(x);
+      if (!txt || await kvGet(SENT_K('protein-evening', date))) return null;
+      await kvSet(SENT_K('protein-evening', date), '1', 2 * 86_400);
+      return await askWhey(txt, (await myProducts('kouider')).find(pr => pr.slot === 'whey' && pr.kind === 'food' && pr.p > 0));
+    }
     const ask = x.left <= 150
       ? `Il a déjà presque tout mangé (${x.left} kcal restantes). En 3-4 phrases : pour rester en déficit ce soir, propose un dîner TRÈS léger et protéiné chiffré (ou dis honnêtement que manger un peu au-dessus n'est pas grave si la journée est dure), jamais sauter le dîner s'il a faim.`
       : `Dis-lui « pour ce soir il te reste ${x.left} kcal et ${x.proteinLeft} g de protéines » et propose 2 dîners halal précis chiffrés qui tiennent dedans (portion en grammes) ET qui apportent ces ${x.proteinLeft} g de protéines${x.proteinLeft > 45 ? ' (si un dîner n\'y arrive pas, ajoute « + 1 dose de whey »)' : ''}. 4 lignes max.`;
@@ -812,7 +848,7 @@ export async function jobFoodCoach(): Promise<string> {
     const x = await b();
     if (!x.meals.length || x.eaten.kcal >= 1400 || await kvGet(SENT_K('evening', date))) return null;
     const whey = (await myProducts('kouider')).find(pr => pr.slot === 'whey' && pr.kind === 'food' && pr.p > 0);
-    return `🛡️ Anti-rebond : seulement ${x.eaten.kcal} kcal aujourd'hui. Trop bas = grosse faim et sucre demain.\n`
+    return `🛡️ Seulement ${x.eaten.kcal} kcal notées aujourd'hui${isIncompleteDay(x.eaten.kcal, x.meals.length) ? ' : il manque un repas ? Dis « j\'ai mangé … » et je l\'ajoute' : ''}. Trop bas = grosse faim et sucre demain.\n`
       + `Avant de dormir : ${whey ? `1 dose de ${whey.brand} dans du lait` : 'un skyr 250 g'} + 1 fruit ou 2 œufs (≈ 300 kcal). Tu restes largement en déficit.`;
   })) sent.push('anti-rebond');
   // 21h : pas en déficit → exercices maison pour l'atteindre (avant le message du coucher)
@@ -844,15 +880,16 @@ export async function foodText(): Promise<string> {
 }
 
 /** 04/11 (Kouider : « il me dit que les trucs d'aujourd'hui, pas de la semaine et les jours passés ») : 7 derniers jours. */
-export interface FoodDay { date: string; eaten: number; p: number; proteinGoal: number; burn: number; real: number; goal: number; mode: 'deficit' | 'surplus'; measured: boolean; meals: number; today: boolean }
+export interface FoodDay { date: string; eaten: number; p: number; proteinGoal: number; burn: number; real: number; goal: number; mode: 'deficit' | 'surplus'; measured: boolean; meals: number; today: boolean; incomplete?: boolean }
 export async function foodWeek(uid: Uid = 'kouider', days = 7): Promise<{ days: FoodDay[]; avgReal: number | null; logged: number }> {
   const today = localNow().date;
   const list = await Promise.all(Array.from({ length: days }, (_, i) => addDays(today, -i)).map(async date => {
     const b = await foodBudget(uid, date);
     const burn = date === today ? (b.burnedNow ?? b.burn) : b.burn;
-    return { date, eaten: b.eaten.kcal, p: b.eaten.p, proteinGoal: b.proteinGoal, burn, real: burn - b.eaten.kcal, goal: b.mode === 'surplus' ? b.surplus : b.deficit, mode: b.mode, measured: b.activeSource === 'montre', meals: b.meals.length, today: date === today } satisfies FoodDay;
+    return { date, eaten: b.eaten.kcal, p: b.eaten.p, proteinGoal: b.proteinGoal, burn, real: burn - b.eaten.kcal, goal: b.mode === 'surplus' ? b.surplus : b.deficit, mode: b.mode, measured: b.activeSource === 'montre', meals: b.meals.length, today: date === today, ...(date !== today && isIncompleteDay(b.eaten.kcal, b.meals.length) ? { incomplete: true } : {}) } satisfies FoodDay;
   }));
   // moyenne seulement sur les jours finis où il a noté des repas (un jour sans repas noté = déficit faux)
-  const done = list.filter(d => !d.today && d.meals > 0);
+  // 17/12 : ni les jours où il manque sûrement un repas (< 850 kcal notées)
+  const done = list.filter(d => !d.today && d.meals > 0 && !d.incomplete);
   return { days: list, avgReal: done.length ? r0(done.reduce((a, d) => a + d.real, 0) / done.length) : null, logged: done.length };
 }

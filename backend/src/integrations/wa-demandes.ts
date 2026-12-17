@@ -64,7 +64,13 @@ async function recordDemandeNow(ch: Channel, chat: string, text: string, status:
   if (await isIgnoredChat(ch, chat)) return false;   // 08/12 : supprimé par Kouider → jamais repris
   const list = await all(ch);
   const now = extra.at || new Date().toISOString();
-  const i = list.findIndex(d => d.chat.toLowerCase() === chat.toLowerCase() && !WA_CLOSED.has(d.status) && (d.via ?? 'dm') === (extra.via ?? 'dm'));
+  let i = list.findIndex(d => d.chat.toLowerCase() === chat.toLowerCase() && !WA_CLOSED.has(d.status) && (d.via ?? 'dm') === (extra.via ?? 'dm'));
+  // 17/12 : refusé à 25 ans, il répond « mais c'est pas possible » → une NOUVELLE demande se créait et devenait la priorité du Grand Coach.
+  // Refusé = reste refusé (son message est ajouté à sa fiche), sauf s'il écrit un autre âge ≥ 35 : là c'est Kouider qui tranche (alerte).
+  if (i < 0 && status === 'nouveau' && (extra.via ?? 'dm') === 'dm') {
+    const r = list.findIndex(d => sameClient(d.chat, chat) && d.status === 'refusé' && Date.parse(now) - Date.parse(d.updated_at) < 60 * 86_400_000);
+    if (r >= 0 && !(await saysOldEnough(clean))) { i = r; status = 'refusé'; }
+  }
   if (i >= 0) {
     const d = list[i]!;
     if (d.text.endsWith(clean)) {   // même message signalé deux fois (seul le statut peut changer : « sans suite »)
@@ -107,6 +113,12 @@ export function deleteWaDemande(id: string, ch: Channel = 'whatsapp'): Promise<b
   await save(next, ch);
   return true;
   });
+}
+
+async function saysOldEnough(text: string): Promise<boolean> {
+  const wa = await import('./whatsapp-web.js');
+  const a = wa.birthDateAge(text) ?? wa.clientAge(text);
+  return a !== null && a >= 35;
 }
 
 /** Même client ? Nom de discussion identique, ou mêmes 9 derniers chiffres pour un numéro. */

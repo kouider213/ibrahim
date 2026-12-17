@@ -303,7 +303,7 @@ const JOBS = [
   },
   {
     name:  'digest-evening',
-    cron:  '0 19 * * *',            // 19h — le point du soir
+    cron:  '15 21 * * *',           // 21h15 — le point du soir (17/12 : après visites du site, votes, plan de demain → un seul message)
     tz:    'Europe/Brussels',
   },
   {

@@ -689,7 +689,9 @@ export async function captureWaRewrite(chat: string, reply: string): Promise<voi
 /** Pour le brief du matin : les messages WhatsApp qui attendent une réponse (brouillon prêt). */
 export async function waPendingDrafts(maxH = 24): Promise<Array<{ chat: string; preview: string; at: string }>> {
   // Brouillons de plus de 24 h = discussion déjà réglée sur son téléphone (« 11 clients attendent » faux, 28/10)
-  return Object.values(await drafts()).filter(d => Date.now() - Date.parse(d.at) < maxH * 3600_000).map(d => ({ chat: d.chat, preview: d.preview, at: d.at }));
+  const list = Object.values(await drafts()).filter(d => Date.now() - Date.parse(d.at) < maxH * 3600_000).map(d => ({ chat: d.chat, preview: d.preview, at: d.at }));
+  const no = await Promise.all(list.map(d => ageRefusal(d.chat)));   // 17/12 : refusé (âge) = n'attend plus rien de nous
+  return list.filter((_, i) => !no[i]);
 }
 
 /** Une autre question (assistant GPS) vient d'être répondue : le « oui » suivant ne doit pas envoyer un vieux brouillon. */
