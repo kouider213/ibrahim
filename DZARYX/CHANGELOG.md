@@ -1,3 +1,11 @@
+## 2026-12-17 (6) — Widget d'accueil v6 : une seule chose à faire maintenant
+Pas encore en ligne (attend le retour de la base).
+- `home-next.ts` : choisit LA prochaine chose (client qui attend → papiers en retard → tâches → relances → actions du matin). Au travail : clients seulement. Congé : pas de business à chercher. 22h30-5h : rien.
+- Widget moyen et grand : carte en haut avec le bouton qui règle la chose ; ensuite la suivante est proposée. Réponse client lue à l'écran, envoyée seulement sur « Envoyer ».
+- Compteur du jour et série, barre Oran (grand format), écran verrouillé.
+- Base coupée : le widget garde les dernières vraies infos au lieu d'afficher « 0 € ».
+- Test : src/tests/home-next.test.ts.
+
 ## 2026-12-17 (5) — Base Supabase injoignable : Kouider prévenu, plus de message en double
 Base disparue (nom DNS inexistant) depuis 11h05. Conséquences : alertes WhatsApp → Telegram perdues, 1er message client parti 2 fois, réponses > 3 min.
 - `tgcall/watchdog.py` surveille la base et prévient sur Telegram sans passer par le backend.

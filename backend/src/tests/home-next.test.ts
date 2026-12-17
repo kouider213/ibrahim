@@ -1,0 +1,27 @@
+// 17/12 : le widget montre UNE chose à faire. Ordre et moments (travail, congé, nuit). Lancer : npx tsx --env-file=.env src/tests/home-next.test.ts
+import assert from 'node:assert/strict';
+import { decideNext, streakOf, type NextInput } from '../integrations/home-next.js';
+
+const ago = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
+const inbox = [
+  { id: 'wa:a', kind: 'wa', channel: 'whatsapp', name: 'Client A', text: '', at: ago(5) },
+  { id: 'rel:b', kind: 'rel', channel: 'whatsapp', name: 'Client B — 3 j', text: '', why: 'a demandé un prix', at: ago(0) },
+] as unknown as NextInput['inbox'];
+const t = (id: string, text: string, due: string, time: string | null = null) => ({ id, text, due, time, cat: 'perso' });
+const base = {
+  inbox, late: [t('1', 'Acheter une lampe', '2026-12-01'), t('2', 'Réserver le billet', '2026-12-08'), t('3', 'Renouveler le passeport', '2026-12-10')],
+  today: [t('4', 'Appeler le garage', '2026-12-17', '18:00')], actions: [{ text: 'Action faite', done: true }, { text: 'Action restante' }],
+  skipped: [], mode: 'libre', date: '2026-12-17', hhmm: '10:00',
+} as unknown as NextInput;
+const ks = (o: Partial<NextInput>) => decideNext({ ...base, ...o }).map(x => x.k);
+
+assert.deepEqual(ks({}), ['wa:a', 'tache:3', 'tache:2', 'tache:1', 'rel:b', 'action:2']);          // tâche de 18h pas encore montrée
+assert.ok(ks({ hhmm: '17:30' }).includes('tache:4'));
+assert.deepEqual(ks({ mode: 'travail' }), ['wa:a']);                                               // aucune pause au travail
+assert.deepEqual(ks({ mode: 'conge' }), ['wa:a', 'tache:3', 'tache:2', 'tache:1']);                // congé : pas de business à chercher
+assert.deepEqual(ks({ mode: 'nuit' }), []);
+assert.ok(!ks({ skipped: ['action:2'] }).includes('action:2'));
+assert.equal(streakOf({ '2026-12-15': 1, '2026-12-16': 2 }, '2026-12-17'), 2);                      // aujourd'hui vide ne casse pas la série
+assert.equal(streakOf({ '2026-12-15': 1 }, '2026-12-17'), 0);
+console.log('✅ home-next');
+process.exit(0);
