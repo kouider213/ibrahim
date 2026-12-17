@@ -23,11 +23,11 @@ function Spark({ pts }: { pts: number[] }) {
 export function WatchGuide({ open, onClose }: { open: boolean; onClose: () => void }) {
   const step = (n: number, t: string, sub?: string) => (
     <div style={{ display: 'flex', gap: 12, marginBottom: 12 }}>
-      <div style={{ width: 26, height: 26, borderRadius: 13, background: F.ink, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 13, flexShrink: 0 }}>{n}</div>
+      <div style={{ width: 26, height: 26, borderRadius: 13, background: F.soft, color: F.accent, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 13, flexShrink: 0 }}>{n}</div>
       <div style={{ paddingTop: 3 }}><div style={{ fontSize: 14.5, fontWeight: 600, lineHeight: 1.35 }}>{t}</div>{sub && <div style={{ fontSize: 13, color: F.muted, marginTop: 2, lineHeight: 1.4 }}>{sub}</div>}</div>
     </div>
   );
-  const say = (t: string) => <div style={{ background: F.bg, borderRadius: 12, padding: '9px 12px', fontSize: 14, marginBottom: 6 }}>« {t} »</div>;
+  const say = (t: string) => <div style={{ background: F.tile, borderRadius: 12, padding: '9px 12px', fontSize: 14, marginBottom: 6 }}>« {t} »</div>;
   return (
     <Sheet open={open} onClose={onClose} title={<div style={{ fontSize: 20, fontWeight: 700, paddingTop: 6 }}><Ico e="⌚" />Dzaryx sur ta montre</div>}>
       <div style={{ fontSize: 14, color: F.muted, lineHeight: 1.45, marginBottom: 14 }}>Gratuit, sans appli à acheter : ta montre passe par ton iPhone, et Dzaryx a déjà accès à ses données (raccourci Santé du soir).</div>

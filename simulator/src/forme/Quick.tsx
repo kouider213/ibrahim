@@ -51,7 +51,7 @@ export default function QuickProtein({ b, onBudget, toast }: { b: FoodBudget; on
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 7 }}>
         {d.presets.map(p => p.supp
           ? chip(p.id, `${p.taken ? '✓ ' : ''}${p.label}`, p.taken ? 'prise aujourd\'hui' : `${p.dose} g · à prendre`, () => void supp(p), !!p.taken)
-          : chip(p.id, p.label, `+${p.p} g · ${p.kcal} kcal`, () => void add(p.id, { preset: p.id }, p.label), p.p >= 20))}
+          : chip(p.id, p.label, `+${String(p.p).replace('.', ',')} g · ${p.kcal} kcal`, () => void add(p.id, { preset: p.id }, p.label), p.p >= 20))}
       </div>
       {d.recent.length > 0 && <>
         <div style={{ fontSize: 12, color: F.muted, fontWeight: 600, margin: '12px 2px 7px' }}>REFAIRE UN REPAS RÉCENT</div>
@@ -77,7 +77,7 @@ export function WheyButton({ toast }: { toast: (t: string) => void }) {
   const add = async () => {
     if (busy) return;
     setBusy(true); vibrate(15);
-    try { const r = await postJson<{ budget: FoodBudget }>('/api/forme/food/quick', { preset: p.id }); setB(r.budget); vibrate(50); toast(`✅ 1 dose notée : +${p.p} g de protéines`); }
+    try { const r = await postJson<{ budget: FoodBudget }>('/api/forme/food/quick', { preset: p.id }); setB(r.budget); vibrate(50); toast(`✅ 1 dose notée : +${String(p.p).replace('.', ',')} g de protéines`); }
     catch (e) { toast(errText(e)); } finally { setBusy(false); }
   };
   return (

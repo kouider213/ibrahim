@@ -70,10 +70,10 @@ export default function CutScreen({ toast }: { toast: (t: string) => void }) {
       {/* Score du jour */}
       <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} style={{ ...darkCard, display: 'flex', gap: 16, alignItems: 'center' }}>
         {/* 04/12 « FORME pro » : plus de « 0 / 100 » au réveil (ressemblait à un échec) → objectifs remplis au fil de la journée */}
-        <Ring value={nOk} max={Math.max(1, c.parts.length)} size={112} stroke={11} color={sc}><div style={{ textAlign: 'center' }}><div style={{ fontSize: 30, fontWeight: 680 }}>{nOk}<span style={{ fontSize: 17, opacity: 0.6 }}>/{c.parts.length}</span></div><div style={{ fontSize: 11, opacity: 0.7 }}>objectifs</div></div></Ring>
+        <Ring value={nOk} max={Math.max(1, c.parts.length)} size={Math.min(112, Math.round(window.innerWidth * 0.28))} stroke={11} color={sc}><div style={{ textAlign: 'center' }}><div style={{ fontSize: 30, fontWeight: 680 }}>{nOk}<span style={{ fontSize: 17, opacity: 0.6 }}>/{c.parts.length}</span></div><div style={{ fontSize: 11, opacity: 0.7 }}>objectifs</div></div></Ring>
         <div style={{ flex: 1, minWidth: 0, display: 'grid', gap: 5 }}>
           <div style={{ fontWeight: 700, fontSize: 15 }}>Ta journée de sèche</div>
-          {c.parts.map(p => <div key={p.k} style={{ display: 'flex', gap: 7, fontSize: 12.5, alignItems: 'center' }}><span style={{ width: 15, height: 15, flexShrink: 0, display: 'flex' }}>{p.ok ? <Icon name="checkCircle" size={15} color="#34d399" /> : p.pending ? <Icon name="clock" size={15} color="rgba(255,255,255,0.6)" /> : <span style={{ width: 12, height: 12, margin: 1.5, boxSizing: 'border-box', borderRadius: 6, border: '1.5px solid rgba(255,255,255,0.3)' }} />}</span><span style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>{p.k}</span><span style={{ opacity: 0.65, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.hint}</span></div>)}
+          {c.parts.map(p => <div key={p.k} style={{ display: 'flex', gap: 7, fontSize: 12.5, lineHeight: 1.3, alignItems: 'flex-start' }}><span style={{ width: 15, height: 15, flexShrink: 0, display: 'flex' }}>{p.ok ? <Icon name="checkCircle" size={15} color="#34d399" /> : p.pending ? <Icon name="clock" size={15} color="rgba(255,255,255,0.6)" /> : <span style={{ width: 12, height: 12, margin: 1.5, boxSizing: 'border-box', borderRadius: 6, border: '1.5px solid rgba(255,255,255,0.3)' }} />}</span><span style={{ minWidth: 0 }}><span style={{ fontWeight: 600 }}>{p.k}</span> <span style={{ opacity: 0.65, whiteSpace: 'nowrap' }}>{p.hint}</span></span></div>)}
         </div>
       </motion.div>
 
@@ -88,10 +88,10 @@ export default function CutScreen({ toast }: { toast: (t: string) => void }) {
       {/* Poids tendance */}
       <H2>Poids</H2>
       <div style={card}>
-        <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', justifyContent: 'space-between' }}>
           {/* 02/11 : il se pèse 79,4 et voyait 80,1 (la tendance) en gros → le gros chiffre = SA pesée, la tendance en dessous */}
-          <div><div style={{ fontSize: 34, fontWeight: 680, letterSpacing: '-0.02em' }}>{n1(w.last?.kg ?? w.current)}<span style={{ fontSize: 16, color: F.muted }}> kg</span></div><div style={{ fontSize: 12, color: F.muted }}>{w.last ? <>pesée du {fmt(w.last.date)} · tendance {n1(w.trend ?? w.current)} kg<Info text="La tendance = une moyenne qui ignore l'eau du jour. Le chiffre de la balance saute de ±1 kg (eau, sel) : on suit la tendance. Pèse-toi le matin, à jeun, après les toilettes. La courbe complète est dans Progrès." /></> : 'tendance lissée'}</div></div>
-          <div style={{ marginLeft: 'auto', textAlign: 'right' }}>
+          <div><div style={{ fontSize: 34, fontWeight: 680, letterSpacing: '-0.02em' }}>{n1(w.last?.kg ?? w.current)}<span style={{ fontSize: 16, color: F.muted }}> kg</span></div><div style={{ fontSize: 12, color: F.muted }}>{w.last ? <>pesée du {fmt(w.last.date)}<br />tendance {n1(w.trend ?? w.current)} kg<Info text="La tendance = une moyenne qui ignore l'eau du jour. Le chiffre de la balance saute de ±1 kg (eau, sel) : on suit la tendance. Pèse-toi le matin, à jeun, après les toilettes. La courbe complète est dans Progrès." /></> : 'tendance lissée'}</div></div>
+          <div style={{ textAlign: 'right', flexShrink: 0, paddingTop: 12, whiteSpace: 'nowrap' }}>
             <div style={{ fontSize: 18, fontWeight: 700, color: rateColor }}>{w.rateWeek != null ? `${w.rateWeek > 0 ? '−' : '+'}${String(Math.abs(w.rateWeek)).replace('.', ',')} kg/sem` : '—'}</div>
             <div style={{ fontSize: 12, color: F.muted }}>{w.ratePct != null ? `${String(w.ratePct).replace('.', ',')} % par semaine` : '5 pesées sur 7 j'}</div>
           </div>
@@ -99,7 +99,7 @@ export default function CutScreen({ toast }: { toast: (t: string) => void }) {
         {w.goalKg && <div style={{ marginTop: 6 }}><div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 5 }}><span>Objectif {w.goalKg} kg · encore {n1(Math.max(0, (w.last?.kg ?? w.current) - w.goalKg))} kg</span><b>{w.eta ? `vers le ${fmt(w.eta)}` : ''}</b></div><Bar value={Math.max(0, (w.points[0]?.trend ?? w.current) - w.current)} max={Math.max(0.1, (w.points[0]?.trend ?? w.current) - w.goalKg)} color={F.violet} track={F.bg2} /></div>}
         <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
           <input value={kg} onChange={e => setKg(e.target.value)} inputMode="decimal" placeholder={w.loggedToday ? 'Déjà pesé ✓ — retape pour corriger' : 'Poids ce matin (kg)'} style={{ ...input, flex: 1 }} />
-          <button disabled={busy || !kg} onClick={() => void logW()} style={{ ...btn, padding: '12px 18px' }}>⚖️</button>
+          <button disabled={busy || !kg} onClick={() => void logW()} style={{ ...btn, padding: '12px 18px' }}>OK</button>
         </div>
         <WeighIns onChanged={() => load()} toast={toast} />
       </div>
@@ -129,7 +129,7 @@ export default function CutScreen({ toast }: { toast: (t: string) => void }) {
       <H2>Ta force pendant la sèche</H2>
       <div style={card}>
         {c.lifts.length ? c.lifts.map(l => <div key={l.name} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: `1px solid ${F.line}` }}>
-          <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 600, fontSize: 14.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.name}</div><div style={{ fontSize: 12, color: F.muted }}>{fmt(l.date)}{l.kg ? ` · max estimé ≈ ${Math.round(l.now)} kg` : ''}</div></div>
+          <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 600, fontSize: 14.5, lineHeight: 1.25 }}>{l.name}</div><div style={{ fontSize: 12, color: F.muted }}>{fmt(l.date)}{l.kg ? ` · max estimé ≈ ${Math.round(l.now)} kg` : ''}</div></div>
           <div style={{ fontWeight: 680, whiteSpace: 'nowrap' }}>{l.kg ? <>{String(l.kg).replace('.', ',')} kg <span style={{ color: F.muted, fontWeight: 600 }}>× {l.reps}</span></> : `${l.now} kg`}</div>
           <div style={{ minWidth: 62, textAlign: 'right', fontSize: 13, fontWeight: 700, color: l.pct == null ? F.muted : l.pct <= -5 ? F.red : l.pct >= 0 ? F.green : F.gold }}>{l.pct == null ? 'nouveau' : `${l.pct > 0 ? '+' : l.pct < 0 ? '−' : ''}${String(Math.abs(l.pct)).replace('.', ',')} %`}</div>
         </div>) : <div style={{ fontSize: 14, color: F.muted }}>Note tes séries (kg × reps) pendant la séance : je surveille que tu ne perds pas de force.</div>}

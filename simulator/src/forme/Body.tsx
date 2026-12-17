@@ -281,7 +281,7 @@ export default function BodyScreen({ o, onO, toast }: { o: Overview; onO: (o: Ov
           {(allPh ? o.photos : o.photos.slice(0, 6)).map(ph => (
             <button key={ph.id} onClick={() => void openPhoto(ph)} style={{ position: 'relative', padding: 0, border: 'none', borderRadius: 14, overflow: 'hidden', aspectRatio: '3/4', background: F.dark, cursor: 'pointer' }}>
               {ph.url && <img src={ph.url} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
-              <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '14px 6px 5px', background: 'linear-gradient(transparent, rgba(0,0,0,0.75))', color: '#fff', fontSize: 11, fontWeight: 680, textAlign: 'left' }}>{ph.date.slice(8)}/{ph.date.slice(5, 7)} · {ph.pose}{ph.weight ? ` · ${ph.weight} kg` : ''}</div>
+              <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '14px 6px 5px', background: 'linear-gradient(transparent, rgba(0,0,0,0.75))', color: '#fff', fontSize: 11, fontWeight: 680, textAlign: 'left' }}>{ph.date.slice(8)}/{ph.date.slice(5, 7)} · {ph.pose}{ph.weight ? <span style={{ display: 'block' }}>{String(ph.weight).replace('.', ',')} kg</span> : ''}</div>
               {ph.analysis && <div style={{ position: 'absolute', top: 5, right: 5, background: F.accent, color: '#fff', borderRadius: 8, padding: '2px 6px', fontSize: 10.5, fontWeight: 740 }}>⭕ {ph.analysis.score}</div>}
             </button>
           ))}
@@ -308,8 +308,8 @@ export default function BodyScreen({ o, onO, toast }: { o: Overview; onO: (o: Ov
       </Sheet>
       <Sheet open={mOpen} onClose={() => setMOpen(false)} title="Mensurations">
         <div style={{ fontSize: 13.5, color: F.muted, marginBottom: 10 }}>Mètre ruban, le matin, sans serrer. Taille = au niveau du nombril.</div>
-        {['taille', 'hanches', 'poitrine', 'bras', 'cuisse'].map(k => <label key={k} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}><span style={{ width: 80, fontWeight: 700, textTransform: 'capitalize' }}>{k}</span><input inputMode="decimal" placeholder="cm" value={m[k] ?? ''} onChange={e => setM({ ...m, [k]: e.target.value })} style={input} /></label>)}
-        <button onClick={async () => { onO(await forme.log('measures', { measures: Object.fromEntries(Object.entries(m).map(([k, v]) => [k, Number(v.replace(',', '.'))])) })); setM({}); setMOpen(false); toast('📏 Mensurations notées'); }} style={{ ...btn, width: '100%' }}>Enregistrer</button>
+        {['taille', 'hanches', 'poitrine', 'bras', 'cuisse'].map(k => <label key={k} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}><span style={{ width: 80, flexShrink: 0, fontWeight: 700, textTransform: 'capitalize' }}>{k}</span><input inputMode="decimal" placeholder="cm" value={m[k] ?? ''} onChange={e => setM({ ...m, [k]: e.target.value })} style={input} /></label>)}
+        <button onClick={async () => { onO(await forme.log('measures', { measures: Object.fromEntries(Object.entries(m).map(([k, v]) => [k, Number(v.replace(',', '.'))])) })); setM({}); setMOpen(false); toast('📏 Mensurations notées'); }} style={{ ...btn, width: '100%', marginTop: 8 }}>Enregistrer</button>
       </Sheet>
       <Sheet open={!!view} onClose={() => setView(null)} title={<Title a="Avant /" b="maintenant" size={24} />}>
         {view && <Compare photo={view.photo} before={(view.a.vs ? o.photos.find(x => x.id === view.a.vs) : null) ?? beforeOf(view.photo)} a={view.a} photos={o.photos} onPickBefore={pickBefore} picking={picking} onRetake={() => { setRetake({ id: view.photo.id, pose: view.photo.pose, vs: view.a.vs ?? '' }); setView(null); setCam(true); }} onReanalyze={async () => { setBusy(true); try { const r = await forme.analyze(view.photo.id); setView({ ...view, a: r.analysis }); onO(await forme.overview()); } catch (e) { toast(errText(e)); } finally { setBusy(false); } }} />}

@@ -68,12 +68,12 @@ export default function RecordsCard({ toast }: { toast: (t: string) => void }) {
                   <button onClick={() => setOpen(isOpen ? null : r.key)} style={{ width: '100%', background: 'none', border: 'none', padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 12, textAlign: 'left', color: F.ink, fontFamily: 'inherit', cursor: 'pointer' }}>
                     <span style={{ fontSize: 22 }}>{KINDS.find(k => k.id === r.kind)?.e}</span>
                     <span style={{ flex: 1, minWidth: 0 }}>
-                      <span style={{ display: 'block', fontWeight: 700, fontSize: 15, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name}</span>
+                      <span style={{ display: 'block', fontWeight: 700, fontSize: 15, lineHeight: 1.25 }}>{r.name}</span>
                       <span style={{ display: 'block', fontSize: 12.5, color: F.muted, marginTop: 2 }}>
-                        le {fr(r.best.date)}{r.best.source === 'noté' ? ' · noté ✍️' : ' · en séance'}{r.best.clean ? ' · propre ✨' : ''}{r.progression.length > 1 ? ` · battu ${r.progression.length - 1}×` : ''}
+                        {fr(r.best.date)}{r.best.source === 'noté' ? ' · noté ✍️' : ''}{r.best.clean ? ' · propre ✨' : ''}{r.progression.length > 1 ? ` · battu ${r.progression.length - 1}×` : ''}
                       </span>
                     </span>
-                    <span style={{ textAlign: 'right' }}>
+                    <span style={{ textAlign: 'right', whiteSpace: 'nowrap', flexShrink: 0 }}>
                       <span style={{ display: 'block', fontWeight: 680, fontSize: 17, color: F.gold }}>{fmt(r.kind, r.best)}</span>
                       {newRec && <span style={{ fontSize: 11, fontWeight: 700, color: F.green }}>🆕 record</span>}
                     </span>

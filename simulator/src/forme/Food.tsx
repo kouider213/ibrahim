@@ -172,7 +172,7 @@ export default function FoodScreen({ toast, o, onO }: { toast: (t: string) => vo
           {m.thumb ? <img src={m.thumb} alt="" style={{ width: 58, height: 58, borderRadius: 14, objectFit: 'cover', flexShrink: 0 }} /> : <div style={{ width: 58, height: 58, borderRadius: 14, background: F.tile, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 26, flexShrink: 0 }}>🍽️</div>}
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 12, color: F.muted }}>{SLOT[m.slot]} · {m.time}</div>
-            <div style={{ fontWeight: 650, fontSize: 15, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.title}</div>
+            <div style={{ fontWeight: 650, fontSize: 15, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', lineHeight: 1.25 }}>{m.title}</div>
             <div style={{ fontSize: 12.5, color: F.muted }}>P {m.p} g · G {m.c} g · L {m.f} g</div>
           </div>
           <div style={{ fontWeight: 680, fontSize: 17, whiteSpace: 'nowrap' }}>{m.kcal}<span style={{ fontSize: 11, color: F.muted, fontWeight: 500 }}> kcal</span></div>
@@ -223,20 +223,20 @@ function MealSheet({ meal, onClose, onBudget }: { meal: MealLog | null; onClose:
       {meal.thumb && <img src={meal.thumb} alt="" style={{ width: '100%', maxHeight: 200, objectFit: 'cover', borderRadius: 18, margin: '8px 0 12px' }} />}
       <div style={{ fontSize: 13, color: F.muted, marginBottom: 10 }}>{SLOT[meal.slot]} · {meal.time} · estimation {meal.confidence}{meal.note ? ` · « ${meal.note} »` : ''}</div>
       {items.map((x, i) => (
-        <div key={`${x._b.name}-${i}`} style={{ ...card, padding: 12, marginBottom: 8, display: 'flex', alignItems: 'center', gap: 10 }}>
-          <div style={{ flex: 1, minWidth: 0 }}>
+        <div key={`${x._b.name}-${i}`} style={{ ...card, padding: 12, marginBottom: 8, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 10 }}>
+          <div style={{ flex: '1 0 100%', minWidth: 0 }}>
             <div style={{ fontWeight: 600, fontSize: 14.5 }}>{x.name}</div>
             <div style={{ fontSize: 12.5, color: F.muted }}>{x.kcal} kcal · P {x.p} · G {x.c} · L {x.f}</div>
           </div>
-          <button onClick={() => setG(i, Math.max(0, x.grams - 10))} style={{ ...ghostBtn, width: 34, height: 34, padding: 0 }}>−</button>
+          <button onClick={() => setG(i, Math.max(0, x.grams - 10))} aria-label={`Moins de ${x.name}`} style={{ ...ghostBtn, width: 40, height: 36, padding: 0 }}>−</button>
           <input value={x.grams} inputMode="numeric" onChange={e => setG(i, Math.max(0, Number(e.target.value.replace(/\D/g, '')) || 0))} style={{ ...input, width: 62, padding: '7px 6px', textAlign: 'center', fontSize: 15 }} />
           <span style={{ fontSize: 12, color: F.muted }}>g</span>
-          <button onClick={() => setG(i, x.grams + 10)} style={{ ...ghostBtn, width: 34, height: 34, padding: 0 }}>+</button>
-          <button onClick={() => remove(i)} aria-label={`Retirer ${x.name}`} style={{ ...ghostBtn, width: 34, height: 34, padding: 0, color: F.red }}>✕</button>
+          <button onClick={() => setG(i, x.grams + 10)} aria-label={`Plus de ${x.name}`} style={{ ...ghostBtn, width: 40, height: 36, padding: 0 }}>+</button>
+          <button onClick={() => remove(i)} aria-label={`Retirer ${x.name}`} style={{ ...ghostBtn, width: 40, height: 36, padding: 0, color: F.red, marginLeft: 'auto', order: 0 }}>✕</button>
         </div>
       ))}
       <div style={{ fontWeight: 700, fontSize: 16, margin: '10px 2px' }}>Total : {tot} kcal</div>
-      <div style={{ fontSize: 12, color: F.muted, margin: '-4px 2px 10px' }}>Total = somme des lignes. ✕ retire un aliment, puis « Enregistrer ».</div>
+      <div style={{ fontSize: 12, color: F.muted, margin: '-4px 2px 10px' }}>La croix retire un aliment. Termine par « Enregistrer ».</div>
       {meal.coach && <div style={{ ...card, fontSize: 13.5, lineHeight: 1.5, whiteSpace: 'pre-wrap', marginBottom: 12 }}>{meal.coach}</div>}
       <button disabled={busy} onClick={() => void save()} style={{ ...btn, width: '100%' }}>{busy ? '…' : 'Enregistrer'}</button>
       <button disabled={busy} onClick={() => void again()} style={{ ...ghostBtn, width: '100%', marginTop: 8 }}><Ico e="🔁" />Je l'ai mangé encore une fois</button>

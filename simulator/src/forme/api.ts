@@ -224,7 +224,7 @@ export interface GoalPlanV {
   at: number; photoId: string; photoDate: string; seen: string; visible: 'oui' | 'partiel' | 'non'; summary: string; weeks: number; eta: string;
   zones: Array<{ id: string; label: string; now: number | null; note: string; weeks: number }>;
   weekly: { sessions: number; cardio: string; steps: number; protein: number };
-  exercises: Array<{ id: string; name: string; muscle: string; sets: number; reps: string; why: string; img: string }>;
+  exercises: Array<{ id: string; name: string; muscle: string; sets: number; reps: string; why: string; img: string; fr?: string }>;
   milestones: Array<{ week: number; date: string; title: string; check: string; done?: number; metric?: string; value?: number; auto?: boolean }>;
   measures: Array<{ what: string; now?: number; target: number; unit: string }>;
   focus?: { zones: string[]; why: string; split: string };

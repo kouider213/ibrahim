@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { forme, errText, vibrate, type Overview } from './api.ts';
-import { F, input, btn, ghostBtn } from './ui.tsx';
+import { F, input, btn, ghostBtn, cap } from './ui.tsx';
 
 // 17/11 Kouider : « je dois pouvoir remodifier le poids si je me suis trompé (76,9 au lieu de 76) »
 // → liste de ses dernières pesées : toucher une ligne = corriger le chiffre ou supprimer la pesée.
@@ -47,7 +47,7 @@ export default function WeighIns({ weights, onChanged, toast }: { weights?: Arra
           </div>
         ) : (
           <button key={w.date} onClick={() => { setEdit(w.date); setVal(String(w.kg).replace('.', ',')); }} style={{ display: 'flex', width: '100%', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0', background: 'none', border: 'none', borderTop: `1px solid ${F.line}`, color: F.ink, fontSize: 14.5, cursor: 'pointer', textAlign: 'left' }}>
-            <span style={{ textTransform: 'capitalize' }}>{fmt(w.date)}</span>
+            <span style={{ display: 'inline-block' }}>{cap(fmt(w.date))}</span>
             <span><b>{String(w.kg).replace('.', ',')} kg</b> <span style={{ color: F.muted, fontSize: 12 }}>✏️</span></span>
           </button>
         ))}

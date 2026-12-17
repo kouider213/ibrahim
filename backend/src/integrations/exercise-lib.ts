@@ -56,6 +56,15 @@ async function frNames(list: RawEx[]): Promise<Record<string, string>> {
 const item = (e: RawEx, fr: Record<string, string>): LibItem => ({ id: e.id, name: e.name, fr: FR_FIX[e.id] ?? fr[e.id] ?? e.name, p: e.primaryMuscles, s: e.secondaryMuscles,
   eq: e.equipment ?? 'none', level: e.level, cat: e.category, img: e.images.slice(0, 2).map(i => `${IMG_BASE}/${i}`) });
 
+/** Nom français d'un exercice à partir de son identifiant ou de son nom anglais (« Leverage Iso Row » → « Rowing machine »). Inconnu = rendu tel quel. */
+export async function frenchExerciseName(): Promise<(idOrName: string) => string> {
+  let map: Record<string, string> = {};
+  try { map = JSON.parse((await kvGet(NAMES_K)) ?? '{}') as Record<string, string>; } catch { /* noms bruts */ }
+  const flat = (t: string) => t.replace(/~.*$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '_');
+  const byFlat = new Map(Object.entries({ ...map, ...FR_FIX }).map(([k, v]) => [flat(k), v]));
+  return (x: string) => byFlat.get(flat(x)) ?? x;
+}
+
 export async function exerciseLibrary(): Promise<LibItem[]> {
   const list = await rawDb();
   const fr = await frNames(list);

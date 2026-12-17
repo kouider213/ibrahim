@@ -55,7 +55,7 @@ function ExRow({ e, onClick, sub }: { e: SportExercise; onClick: () => void; sub
       <div style={thumb}>{e.demo.length ? <Anim img={e.demo} alt={e.name} h={56} /> : <NoPhoto muscle={e.muscle} h={56} />}</div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.25 }}>{e.name}</div>
-        <div style={{ fontSize: 12.5, color: F.muted, marginTop: 2 }}>{sub ?? `${e.sets} série${Number(e.sets) > 1 ? 's' : ''} × ${e.reps}${e.suggestion.kg != null ? ` · ${e.suggestion.kg} kg${e.suggestion.up ? ' ↑' : ''}` : ''}`}</div>
+        <div style={{ fontSize: 12.5, color: F.muted, marginTop: 2 }}>{sub ?? `${e.sets} série${Number(e.sets) > 1 ? 's' : ''} × ${e.reps}${e.suggestion.kg != null ? ` · ${String(e.suggestion.kg).replace('.', ',')} kg${e.suggestion.up ? ' ↑' : ''}` : ''}`}</div>
       </div>
       <span style={{ color: '#b5b0c0', fontSize: 20 }}>›</span>
     </button>
@@ -202,7 +202,7 @@ function PlateCalc({ open, onClose, kg0 }: { open: boolean; onClose: () => void;
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <input inputMode="decimal" value={kg} onChange={e => setKg(e.target.value)} style={{ ...cellBig, flex: 1 }} /><span style={{ fontWeight: 600 }}>kg au total</span>
       </div>
-      <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>{[20, 15, 10, 0].map(b => <button key={b} onClick={() => setBar(b)} style={{ ...ghostBtn, padding: '8px 12px', background: bar === b ? F.ink : 'var(--f-card)', color: bar === b ? '#fff' : F.ink }}>{b ? `Barre ${b} kg` : 'Sans barre'}</button>)}</div>
+      <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>{[20, 15, 10, 0].map(b => <button key={b} onClick={() => setBar(b)} style={{ ...ghostBtn, padding: '8px 12px', background: bar === b ? F.ink : 'var(--f-card)', color: bar === b ? F.bg : F.ink }}>{b ? `Barre ${b} kg` : 'Sans barre'}</button>)}</div>
       <div style={{ ...card, marginTop: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 120, gap: 3 }}>
         <div style={{ width: 70, height: 10, background: '#b9b9c2', borderRadius: 3 }} />
         {out.map((p, i) => <div key={i} style={{ width: 13, height: p.h, background: p.c, borderRadius: 3, border: '1px solid rgba(0,0,0,0.15)' }} />)}
@@ -515,7 +515,7 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
       <div style={{ position: 'sticky', top: 0, zIndex: 3, background: 'color-mix(in srgb, var(--f-bg) 94%, transparent)', backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)', padding: 'calc(8px + env(safe-area-inset-top)) 14px 10px', display: 'flex', alignItems: 'center', gap: 10 }}>
         <button onClick={() => { if (finish) setFinish(false); else if (!allRows.some(r => r.done) || confirm('Abandonner la séance ? (rien n\'est enregistré)')) { clearLive(); void apiFetch('/api/sport/live-app', { method: 'POST', body: JSON.stringify({ abandon: true }) }).catch(() => {}); onClose(); } }} aria-label="Fermer" style={{ width: 36, height: 36, border: 'none', background: 'none', fontSize: 22, cursor: 'pointer', color: F.ink }}>{finish ? '‹' : '✕'}</button>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 15, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.label}</div>
+          <div style={{ fontSize: s.label.length > 20 ? 13.5 : 15, fontWeight: 700, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', lineHeight: 1.25 }}>{s.label}</div>
           <div style={{ fontSize: 12.5, color: F.muted, fontVariantNumeric: 'tabular-nums' }}>⏱ {fmtTime(elapsed)} · {doneSets.length}/{work.length} séries · {Math.round(volume)} kg{!online ? ' · 📴 hors ligne (tout est gardé)' : ''}</div>
         </div>
         {!finish && <button onClick={toggleVoice} aria-label="Coach vocal" style={{ width: 36, height: 36, borderRadius: 18, border: 'none', background: voice ? F.soft : F.bg2, cursor: 'pointer', fontSize: 16 }}>{voice ? '🔊' : '🔇'}</button>}
@@ -523,22 +523,25 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
       </div>
       {finish ? (
         <div style={{ padding: '20px 16px', textAlign: 'center' }}>
-          <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} style={{ fontSize: 64 }}>🏆</motion.div>
-          <div style={{ fontSize: 26, fontWeight: 700, marginTop: 6 }}>Bien joué !</div>
+          <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} style={{ fontSize: 64 }}>{doneSets.length || cardioDone.length ? '🏆' : '📋'}</motion.div>
+          <div style={{ fontSize: 26, fontWeight: 700, marginTop: 6 }}>{doneSets.length || cardioDone.length ? 'Bien joué !' : 'Rien de validé'}</div>
+          {!(doneSets.length || cardioDone.length) && <div style={{ fontSize: 14, color: F.muted, marginTop: 6, lineHeight: 1.45 }}>Reviens à ta séance et coche tes séries : elles seront gardées.</div>}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, marginTop: 18 }}>
             {[[fmtTime(elapsed), 'Durée'], [`${Math.round(volume)} kg`, 'Volume'], [String(doneSets.length), 'Séries']].map(([v, l]) => <div key={l} style={{ ...card, padding: 12 }}><div style={{ fontSize: 19, fontWeight: 700 }}>{v}</div><div style={{ fontSize: 12, color: F.muted }}>{l}</div></div>)}
           </div>
           {newPrs.length > 0 && <div style={{ ...card, marginTop: 10, background: 'color-mix(in srgb, #e09a12 14%, var(--f-card))', fontWeight: 600 }}><Ico e="🏆" />Record{newPrs.length > 1 ? 's' : ''} battu{newPrs.length > 1 ? 's' : ''} : {newPrs.join(', ')}</div>}
-          <div style={{ ...card, marginTop: 10, textAlign: 'start', padding: '4px 14px' }}>
+          {doneSets.length > 0 && <div style={{ ...card, marginTop: 10, textAlign: 'start', padding: '4px 14px' }}>
             {lifts.filter(e => (rows[e.id] ?? []).some(r => r.done && r.t !== 'w')).map((e, k, arr) => { const d = rows[e.id]!.filter(r => r.done && r.t !== 'w'); const top = d.reduce((a, r) => (Number(r.kg) || 0) > (Number(a.kg) || 0) ? r : a, d[0]!); return (
               <div key={e.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '10px 0', borderBottom: k < arr.length - 1 ? `1px solid ${F.line}` : 'none', fontSize: 14 }}><span style={{ fontWeight: 600 }}>{d.length} × {e.name}</span><span style={{ color: F.muted, whiteSpace: 'nowrap' }}>{top.kg ? `${top.kg} kg × ${top.reps}` : `${top.reps} reps`}</span></div>); })}
-          </div>
+          </div>}
           {cardioDone.length > 0 && <div style={{ ...card, marginTop: 10, textAlign: 'start', fontSize: 14, fontWeight: 600 }}>🏃 {cardioDone.join(' · ')}</div>}
+          {!(doneSets.length || cardioDone.length) ? <button onClick={() => setFinish(false)} style={{ ...btn, width: '100%', marginTop: 22 }}>Revenir à ma séance</button> : <>
           <div style={{ fontWeight: 600, marginTop: 22 }}>C'était dur comment ?</div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 6, marginTop: 10 }}>{[5, 6, 7, 8, 9].map(n => <button key={n} onClick={() => setRpe(n)} style={{ ...ghostBtn, borderRadius: 12, padding: '13px 0', background: rpe === n ? F.accent : 'var(--f-card)', color: rpe === n ? '#fff' : F.ink }}>{n}</button>)}</div>
           <div style={{ fontSize: 12.5, color: F.muted, marginTop: 6 }}>5 = facile · 9 = à fond</div>
           <button disabled={busy || !(doneSets.length || cardioDone.length)} onClick={save} style={{ ...btn, width: '100%', marginTop: 22, opacity: doneSets.length || cardioDone.length ? 1 : 0.5 }}>{busy ? 'Enregistrement…' : pendingSave ? '📴 En attente du réseau… (touche pour réessayer)' : doneSets.length || cardioDone.length ? 'Enregistrer ma séance' : 'Aucune série validée'}</button>
           {doneSets.length > 0 && <button onClick={() => void shareCard({ title: s.label, dur: fmtTime(elapsed), volume, sets: doneSets.length, prs: newPrs, lines: exs.filter(e => (rows[e.id] ?? []).some(r => r.done && r.t !== 'w')).map(e => { const d = rows[e.id]!.filter(r => r.done && r.t !== 'w'); const top = Math.max(...d.map(r => Number(r.kg.replace(',', '.')) || 0)); return `${d.length} × ${e.name}${top ? ` · ${top} kg` : ''}`; }) })} style={{ ...ghostBtn, width: '100%', marginTop: 10 }}><Ico e="📤" />Partager ma séance (image)</button>}
+          </>}
         </div>
       ) : <>
         <div style={{ display: 'flex', gap: 6, overflowX: 'auto', padding: '2px 14px 8px', scrollbarWidth: 'none' }}>
@@ -581,7 +584,7 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
                 {(ss[ex.id] && exs[i + 1]) ? <div style={{ fontSize: 13, fontWeight: 700, marginTop: 6, color: F.accent }}><Ico e="🔗" />Superset avec « {exs[i + 1]!.name} » : 1 série ici → direct l'autre, puis repos</div>
                   : (exs[i - 1] && ss[exs[i - 1]!.id]) ? <div style={{ fontSize: 13, fontWeight: 700, marginTop: 6, color: F.accent }}><Ico e="🔗" />Superset avec « {exs[i - 1]!.name} » : après ta série, repos puis retour dessus</div> : null}
                 {ex.tip && <div style={{ fontSize: 13.5, color: F.muted, marginTop: 6, lineHeight: 1.4 }}>💡 {ex.tip}</div>}
-                {ex.suggestion.up && <div style={{ fontSize: 13, fontWeight: 600, marginTop: 6, color: F.green }}>↑ On monte à {ex.suggestion.kg} kg aujourd'hui</div>}
+                {ex.suggestion.up && <div style={{ fontSize: 13, fontWeight: 600, marginTop: 6, color: F.green }}>↑ On monte à {String(ex.suggestion.kg).replace('.', ',')} kg aujourd'hui</div>}
                 {ex.suggestion.goal && <div style={{ fontSize: 13, fontWeight: 700, marginTop: 6, padding: '8px 10px', borderRadius: 10, background: 'color-mix(in srgb, #e09a12 14%, var(--f-card))', lineHeight: 1.35 }}><Ico e="🎯" />{ex.suggestion.goal}</div>}
                 {ex.optional && !sets.some(r => r.done) && <button onClick={skipOptional} style={{ ...tool, width: '100%', marginTop: 8, padding: 11, fontSize: 14, fontWeight: 700 }}>⏭ Pas aujourd'hui — passer cet exercice</button>}
                 {chal === ex.id && !ex.suggestion.goal && <div style={{ fontSize: 13, fontWeight: 700, marginTop: 6, padding: '8px 10px', borderRadius: 10, background: 'color-mix(in srgb, #e09a12 14%, var(--f-card))' }}><Ico e="🎯" />Défi du jour : fais mieux que la dernière fois ({ex.suggestion.last}) — 1 rep ou 1 kg de plus</div>}
@@ -624,7 +627,7 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
                   <div style={{ display: 'flex', gap: 6 }}>{FEEL.map(f => <button key={f.id} onClick={() => { vibrate(15); setFeel(x => ({ ...x, [ex.id]: f.id })); if (i < exs.length - 1) setTimeout(() => setI(i + 1), 500); }} style={{ ...tool, fontSize: 13.5, padding: 10, background: feel[ex.id] === f.id ? F.accent : F.bg, color: feel[ex.id] === f.id ? '#fff' : F.ink }}>{f.e} {f.l}</button>)}</div>
                 </div>}
                 <div style={{ fontSize: 11.5, color: F.muted, textAlign: 'center', marginTop: 6 }}>Touche le n° de série : T technique à perfectionner · W échauffement · D dégressive · F échec · touche PRÉCÉDENT pour corriger un ancien poids</div>
-                <input value={note} onChange={e => { setNote(e.target.value); try { localStorage.setItem(noteKey(ex), e.target.value); } catch { /* */ } }} placeholder="📝 Note (ex. siège cran 4, prise serrée…) — gardée pour la prochaine fois" style={{ ...input, marginTop: 10, fontSize: 14, padding: '10px 12px', background: F.bg, border: 'none' }} />
+                <input value={note} onChange={e => { setNote(e.target.value); try { localStorage.setItem(noteKey(ex), e.target.value); } catch { /* */ } }} placeholder="Ma note (ex. siège cran 4)" style={{ ...input, marginTop: 10, fontSize: 14, padding: '10px 12px', background: F.bg, border: 'none' }} />
               </div>)}
             </div>
             {plans.length > 0 && !sets.some(r => r.done) && <div style={{ ...card, marginTop: 12, padding: 12 }}>
@@ -827,7 +830,7 @@ export function ReviewView({ r, startOpen = false }: { r: SessionReviewV; startO
   const [open, setOpen] = useState(startOpen);
   const col = (n: number) => n >= 8 ? F.accent : n >= 6 ? '#e9a23b' : F.red;
   const note = (l: string, n: number | null) => n == null ? null : (
-    <div key={l} style={{ flex: '1 1 30%', minWidth: 86 }}><div style={{ fontSize: 12, color: F.muted }}>{l}</div>
+    <div key={l} style={{ flex: '1 1 40%', minWidth: 110 }}><div style={{ fontSize: 12, color: F.muted }}>{l}</div>
       <div style={{ height: 6, borderRadius: 3, background: F.line, marginTop: 4 }}><div style={{ width: `${n * 10}%`, height: '100%', borderRadius: 3, background: col(n) }} /></div>
       <div style={{ fontSize: 12.5, fontWeight: 700, marginTop: 2 }}>{n}/10</div></div>);
   const maxV = Math.max(1, ...r.exercises.map(e => Math.max(e.volume, e.prev?.volume ?? 0)));
@@ -984,20 +987,20 @@ export default function SportScreen({ toast, go, o }: { toast: (t: string) => vo
   </div>;
   return (
     <div style={{ padding: '0 14px' }}>
-      <div style={{ fontSize: 13, color: F.muted, fontWeight: 500, margin: '2px 2px 0', textTransform: 'capitalize' }}>{dateLong}</div>
+      <div style={{ fontSize: 13, color: F.muted, fontWeight: 500, margin: '2px 2px 0' }}>{dateLong.charAt(0).toUpperCase() + dateLong.slice(1)}</div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', margin: '0 2px' }}>
         <div style={{ fontSize: 'clamp(17px, calc(14.5vw - 29px), 28px)', fontWeight: 700, letterSpacing: '-0.02em', flex: 1, minWidth: 0 }}>Séance</div>
         {go && <button onClick={() => { vibrate(8); go('library'); }} aria-label="Tous les exercices" style={camBtn}><Icon name="list" size={19} /></button>}
         {go && <button onClick={() => { vibrate(8); go('scan'); }} aria-label="Scanner une machine" style={camBtn}>{CAM_SVG}</button>}
         <WeekGoal />
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 4, marginTop: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 4, marginTop: 12 }}>
         {strip.map(w => {
           const done = w.status === 'done', sel = s?.date === w.date, live = w.status === 'en_cours', missed = w.status === 'missed' && !stillOk;
           return (
             <button key={w.date} onClick={() => { vibrate(10); setPick(w.type || hDays[w.date] ? w.date : null); }} style={{ background: 'none', border: 'none', padding: 0, cursor: w.type || hDays[w.date] ? 'pointer' : 'default', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5, fontFamily: 'inherit' }}>
               <div style={{ fontSize: 11, fontWeight: 600, color: sel ? F.accent : F.muted }}>{SHORT_DAYS[dayOf(w.date)]!.slice(0, 1)}</div>
-              <div style={{ width: 38, height: 38, borderRadius: 19, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, fontWeight: 700,
+              <div style={{ width: '100%', maxWidth: 42, boxSizing: 'border-box', aspectRatio: '1', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, fontWeight: 700,
                 background: done ? F.accent : w.type && !w.skip ? 'var(--f-card)' : 'transparent', color: done ? '#fff' : missed ? F.red : F.ink,
                 border: sel ? `2.5px solid ${F.accent}` : live ? `2px dashed ${F.accent}` : w.type && !w.skip ? `1.5px solid ${missed ? F.red : F.line}` : `1.5px dashed ${F.line}` }}>
                 {done ? '✓' : hDays[w.date] ? '🏠' : w.skip ? '·' : Number(w.date.slice(8))}
@@ -1041,7 +1044,7 @@ export default function SportScreen({ toast, go, o }: { toast: (t: string) => vo
       {o && <Dashboard o={o} weeks={d.stats.weeks} weekDone={strip.filter(w => w.status === 'done').length} weekGoal={o.profile?.sessionsPerWeek || strip.filter(w => w.type && !w.skip).length || 4} streak={d.stats.streak} />}
       <ReviewCard dates={[...new Set([...(d.week[0]?.status === 'done' && today ? [today] : []), ...(d.recent ?? []).map(x => x.date)])].slice(0, 3)} bump={bump} />
       <H2>Statistiques</H2>
-      <div style={{ display: 'flex', gap: 8 }}>{statTile(d.stats.monthSessions, 'Séances ce mois')}{statTile(d.stats.total, 'Au total')}{statTile(weekVol ? `${Math.round(weekVol / 100) / 10} t` : '—', 'Volume semaine')}</div>
+      <div style={{ display: 'flex', gap: 8 }}>{statTile(d.stats.monthSessions, 'Séances ce mois')}{statTile(d.stats.total, 'Au total')}{statTile(weekVol ? `${String(Math.round(weekVol / 100) / 10).replace('.', ',')} t` : '—', 'Volume semaine')}</div>
       {d.stats.weeks.length > 1 && <div style={{ ...card, marginTop: 8 }}><div style={{ fontWeight: 600, fontSize: 14 }}>Séances par semaine</div><WeekBars weeks={d.stats.weeks} /></div>}
       {go && <button onClick={() => { vibrate(8); try { localStorage.setItem('forme:body:view', 'records'); } catch { /* */ } go('body'); }} style={{ ...card, width: '100%', marginTop: 10, padding: '13px 14px', display: 'flex', alignItems: 'center', gap: 12, cursor: 'pointer', color: F.ink, fontFamily: 'inherit', textAlign: 'start' }}>
         <Icon name="trophy" size={21} color={F.accent} />
@@ -1054,7 +1057,7 @@ export default function SportScreen({ toast, go, o }: { toast: (t: string) => vo
           {d.recent.slice(0, histAll ? 30 : 5).map(r => (
             <button key={`${r.date}-${r.type}`} onClick={() => setHist(r.date)} style={{ ...card, padding: 14, width: '100%', textAlign: 'start', cursor: 'pointer', color: F.ink, fontFamily: 'inherit' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}><div style={{ fontWeight: 700 }}>{r.label}</div><div style={{ fontSize: 12.5, color: F.muted }}>{new Date(`${r.date}T12:00:00Z`).toLocaleDateString('fr-BE', { weekday: 'short', day: 'numeric', month: 'short' })}</div></div>
-              <div style={{ display: 'flex', gap: 16, fontSize: 13, color: F.muted, marginTop: 6 }}>{r.durationMin ? <span>⏱ {r.durationMin} min</span> : null}<span>🏋️ {Math.round(r.volume)} kg</span><span>{r.sets} séries</span>{r.rpe ? <span>💥 {r.rpe}/10</span> : null}</div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 16px', whiteSpace: 'nowrap', fontSize: 13, color: F.muted, marginTop: 6 }}>{r.durationMin ? <span>⏱ {r.durationMin} min</span> : null}<span>🏋️ {Math.round(r.volume).toLocaleString('fr-FR')} kg</span><span>{r.sets} séries</span>{r.rpe ? <span>💥 {r.rpe}/10</span> : null}</div>
             <div style={{ fontSize: 12, color: F.accent, marginTop: 6, fontWeight: 600 }}>Voir le détail ›</div>
             </button>
           ))}
@@ -1090,7 +1093,7 @@ export function ProgramSport({ toast, go }: { toast: (t: string) => void; go?: (
     <div style={{ padding: '0 14px' }}>
       <div style={{ fontSize: 28, fontWeight: 700, letterSpacing: '-0.02em', margin: '2px 2px 0' }}>Entraînement</div>
       <div style={{ fontSize: 13.5, color: F.muted, margin: '2px 2px 0' }}>{d.total} séance(s) faites · {d.sessions.length} par semaine</div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 4, marginTop: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 4, marginTop: 12 }}>
         {d.week.map(w => (
           <div key={w.date} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5 }}>
             <div style={{ fontSize: 11, fontWeight: 600, color: F.muted }}>{SHORT_DAYS[dayOf(w.date)]!.slice(0, 1)}</div>

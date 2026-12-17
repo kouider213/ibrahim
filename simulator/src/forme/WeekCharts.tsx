@@ -2,7 +2,7 @@
 // Données déjà existantes : /api/forme/food/week (FoodDay), mensurations, records de /api/sport. Aucune donnée inventée.
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { F, card } from './ui.tsx';
+import { F, card, cap } from './ui.tsx';
 import { forme, type FoodDay } from './api.ts';
 import { apiFetch, type SportOverview } from '../services/api.ts';
 import { Icon } from '../components/ui/Icon.tsx';
@@ -119,7 +119,7 @@ export function MeasureLine({ points, label, color = '#22d3ee', unit = 'cm' }: {
   return (
     <div style={{ ...card, marginBottom: 10 }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-        <span style={{ fontWeight: 650, fontSize: 15, textTransform: 'capitalize' }}>{label}</span>
+        <span style={{ fontWeight: 650, fontSize: 15, display: 'inline-block' }}>{cap(label)}</span>
         <span style={{ fontSize: 22, fontWeight: 700, letterSpacing: '-0.03em', marginLeft: 6 }}>{String(pts[pts.length - 1]!.v).replace('.', ',')}<span style={{ fontSize: 12, color: F.muted }}> {unit}</span></span>
         <span style={{ marginLeft: 'auto', fontSize: 13, fontWeight: 700, color: diff <= 0 ? F.green : F.gold }}>{diff > 0 ? '+' : ''}{diff.toFixed(1).replace('.', ',')} {unit}</span>
       </div>

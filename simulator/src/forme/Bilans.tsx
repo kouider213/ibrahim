@@ -100,7 +100,7 @@ function ReportCharts({ r, kind }: { r: ReportData; kind: 'day' | 'week' | 'mont
       {kind === 'day' && ds.length > 1 && <div style={{ fontSize: 12.5, color: F.muted, margin: '14px 4px 0', fontWeight: 600 }}>Tes 7 derniers jours — pose le doigt sur un jour pour voir son chiffre.</div>}
       <ScoreStrip days={ds} />
       <DayBars title="👣 Pas" points={ds.map(d => ({ date: d.date, v: d.steps }))} unit="pas" goal={ds[0]?.stepsGoal} />
-      <DayBars title="😴 Sommeil" points={ds.map(d => ({ date: d.date, v: d.sleep_h }))} unit="h" goal={7} digits={1} color={F.violet} />
+      <DayBars title="😴 Sommeil" points={ds.map(d => ({ date: d.date, v: d.sleep_h }))} unit="h" goal={6} digits={1} color={F.violet} />
       <DayBars title="🏋️ Volume soulevé" points={ds.map(d => ({ date: d.date, v: d.volume, note: d.session }))} unit="kg" color="#6a4c93" />
       <DayBars title="🔥 Calories actives" points={ds.map(d => ({ date: d.date, v: d.activeKcal }))} unit="kcal" color="#f18f01" />
       {ds.some(d => d.eaten) && <DayBars title="🍽️ Mangé / brûlé" points={ds.map(d => ({ date: d.date, v: d.eaten, v2: d.eaten ? d.burned : undefined }))} unit="kcal" color={F.gold} color2="#b9c8f5" legend={['mangé', 'brûlé']} />}
@@ -237,11 +237,11 @@ export function DaySheet({ date, onClose }: { date: string | null; onClose: () =
         {date && date <= new Date().toLocaleDateString('sv-SE') && <DayEdit date={date} x={x} onSaved={() => load(true)} />}
         <div style={{ marginTop: 10, display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
           <Stat v={n(x.steps)} l={`pas (obj. ${n(x.stepsGoal)})`} color={x.steps && x.steps >= x.stepsGoal ? F.green : F.ink} />
-          <Stat v={x.sleep_h ? `${n(x.sleep_h, 1)} h` : '—'} l="sommeil" color={x.sleep_h && x.sleep_h >= 7 ? F.green : F.ink} />
+          <Stat v={x.sleep_h ? `${n(x.sleep_h, 1)} h` : '—'} l="sommeil" color={x.sleep_h && x.sleep_h >= 6 ? F.green : F.ink} />
           <Stat v={x.rhr ? `${x.rhr}` : '—'} l="cœur repos (bpm)" />
           <Stat v={x.hrv ? `${x.hrv}` : '—'} l="VFC (ms)" />
           <Stat v={n(x.activeKcal)} l="kcal actives" />
-          <Stat v={`${n(x.water * 0.25, 2)} L`} l={`eau (obj. ${n(x.waterGoal * 0.25, 2)} L)`} color={x.water >= x.waterGoal ? F.green : F.ink} />
+          {x.water > 0 && <Stat v={`${n(x.water * 0.25, 2)} L`} l={`eau (obj. ${n(x.waterGoal * 0.25, 2)} L)`} color={x.water >= x.waterGoal ? F.green : F.ink} />}
           {x.eaten !== undefined && <Stat v={n(x.eaten)} l="kcal mangées" />}
           {x.realDeficit !== undefined && <Stat v={n(x.realDeficit)} l={`déficit (obj. ${n(x.deficitGoal)})`} color={(x.realDeficit ?? 0) >= (x.deficitGoal ?? 0) - 30 ? F.green : F.red} />}
           {x.protein !== undefined && <Stat v={`${x.protein} g`} l={`protéines (obj. ${n(x.proteinGoal)})`} />}

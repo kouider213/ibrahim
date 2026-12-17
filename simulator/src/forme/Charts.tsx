@@ -22,12 +22,12 @@ export function Radar({ axes, size = 270 }: { axes: Array<{ label: string; v: nu
   return (
     <div>
       <svg viewBox={`-40 0 ${size + 80} ${size}`} style={{ width: '100%', maxWidth: 380, display: 'block', margin: '0 auto' }}>
-        {[25, 50, 75, 100].map(g => <polygon key={g} points={axes.map((_, i) => pt(i, g).map(x => x.toFixed(1)).join(',')).join(' ')} fill={g === 100 ? '#faf8fd' : 'none'} stroke={F.line} strokeWidth="1" />)}
+        {[25, 50, 75, 100].map(g => <polygon key={g} points={axes.map((_, i) => pt(i, g).map(x => x.toFixed(1)).join(',')).join(' ')} fill={g === 100 ? 'var(--f-bg2)' : 'none'} stroke={F.line} strokeWidth="1" />)}
         {axes.map((_, i) => { const [x, y] = pt(i, 100); return <line key={i} x1={c} y1={c} x2={x} y2={y} stroke={F.line} />; })}
         {hasPrev && <polygon points={poly(a => a.prev ?? 0)} fill="none" stroke={F.muted} strokeWidth="1.5" strokeDasharray="4 4" />}
         <motion.polygon points={poly(a => a.v)} fill={F.accent} fillOpacity="0.18" stroke={F.accent} strokeWidth="2.5" strokeLinejoin="round"
           initial={{ scale: 0.2, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: 0.6, ease: 'easeOut' }} style={{ transformOrigin: `${c}px ${c}px` }} />
-        {axes.map((a, i) => { const [x, y] = pt(i, a.v); return <circle key={i} cx={x} cy={y} r="4" fill="#fff" stroke={col(a.v)} strokeWidth="2.5" />; })}
+        {axes.map((a, i) => { const [x, y] = pt(i, a.v); return <circle key={i} cx={x} cy={y} r="4" fill="var(--f-card)" stroke={col(a.v)} strokeWidth="2.5" />; })}
         {axes.map((a, i) => {
           const a2 = -Math.PI / 2 + i * 2 * Math.PI / n; const x = c + (R + 30) * Math.cos(a2) * 1.08, y = c + (R + 26) * Math.sin(a2);
           return <g key={i}><text x={x} y={y - 3} fontSize="10.5" fontWeight="700" fill={F.ink} textAnchor="middle">{a.label}</text><text x={x} y={y + 10} fontSize="11.5" fontWeight="800" fill={col(a.v)} textAnchor="middle">{a.v}</text></g>;
@@ -84,7 +84,7 @@ export function DayBars({ title, points, unit, goal, color = F.accent, color2 = 
             </g>
           );
         })}
-        {goal != null && <text x={W - 2} y={Y(goal) - 4} fontSize="9.5" fill="#12703f" fontWeight="800" textAnchor="end" stroke="#fff" strokeWidth="3" paintOrder="stroke">objectif {fr(goal, digits)}</text>}
+        {goal != null && <text x={W - 2} y={Y(goal) - 4} fontSize="10.5" fill={F.green} fontWeight="700" textAnchor="end" stroke="var(--f-card)" strokeWidth="4" paintOrder="stroke">objectif {fr(goal, digits)}</text>}
       </svg>
       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, color: F.muted, padding: '2px 4px 0', gap: 8 }}>
         <span>{legend ? <><i style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 2, background: color, marginRight: 4 }} />{legend[0]} <i style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 2, background: color2, margin: '0 4px 0 8px' }} />{legend[1]}</> : s?.note ?? `maxi ${fr(Math.max(...have.map(p => p.v!)), digits)} ${unit}`}</span>
