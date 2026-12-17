@@ -38,6 +38,55 @@ export function checkingText(l: ClientLang, clientText = ''): string {
   }[l];
 }
 
+// ── 17/12 Kouider : « pour le moment on est au complet jusqu'à début janvier » → réponse PROPOSÉE à tous les clients dont la location
+// commence avant la fin de l'année. Sa confirmation d'une voiture (dispo:confirmed) passe avant. À partir du 01/01 : on vérifie, comme avant.
+const FULL = { from: '2026-12-17', to: '2026-12-31' };
+const MONTHS: Array<[RegExp, number]> = [[/^(d[ée]c|ديسمبر)/i, 12], [/^(jan|جانفي|جا\s?نفي|يناير)/i, 1], [/^(f[ée]v|feb|فيفري|فبراير)/i, 2], [/^(mars|march|مارس)/i, 3], [/^(nov|نوفمبر)/i, 11]];
+const MON = '(d[ée]c[a-zé]*|jan[a-z]*|f[ée]v[a-zé]*|feb[a-z]*|mars|march|nov[a-z]*|ديسمبر|جانفي|جا\\s?نفي|يناير|فيفري|فبراير|مارس|نوفمبر)';
+/** Jour de DÉBUT demandé (AAAA-MM-JJ), null si pas clair. « 18 au 22 décembre », « من 29 حتي 2 », « 29/12 ». */
+export function startDay(raw: string, now = new Date()): string | null {
+  const t = raw.replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x660)).replace(/ى/g, 'ي');
+  const iso = (d: number, m: number): string | null => {
+    if (d < 1 || d > 31 || m < 1 || m > 12) return null;
+    const y = now.getUTCFullYear() + (m < now.getUTCMonth() + 1 ? 1 : 0);
+    return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  };
+  const month = (w: string) => MONTHS.find(([re]) => re.test(w))?.[1] ?? 0;
+  const SEP = '\\s*(?:au|jusqu.?au|[àa]|-|to|until|hata|hatta|hta|7ata|ila|حتي|إلي|الي)\\s*(?:le\\s+|l\\s+)?';
+  const M = new RegExp(`(\\d{1,2})(?:er)?\\s*${MON}?${SEP}(\\d{1,2})(?:er)?(?!\\s*[/.]?\\d)\\s*${MON}?`, 'i').exec(t);
+  const S = /(?<!\d)(\d{1,2})\s*[\/.]\s*(\d{1,2})(?!\d)/.exec(t);
+  const One = new RegExp(`(\\d{1,2})(?:er)?\\s*${MON}`, 'i').exec(t);
+  if (S && Number(S[2]) <= 12 && (!M || S.index <= M.index)) return iso(Number(S[1]), Number(S[2]));
+  if (M) {
+    const a = Number(M[1]), b = Number(M[3]);
+    const m1 = M[2] ? month(M[2]) : 0, m2 = M[4] ? month(M[4]) : 0;
+    if (m1) return iso(a, m1);
+    if (m2) return iso(a, a <= b ? m2 : m2 === 1 ? 12 : m2 - 1);
+    if (One) return iso(Number(One[1]), month(One[2]!));            // « من 29 حتي 2 » puis « 29ديسمبر »
+    if (a > b && a >= now.getUTCDate()) return iso(a, now.getUTCMonth() + 1);
+    return null;
+  }
+  return One ? iso(Number(One[1]), month(One[2]!)) : null;
+}
+export function isFull(clientText: string, now = new Date()): boolean {
+  const d = startDay(clientText, now);
+  return !!d && d >= FULL.from && d <= FULL.to;
+}
+/** Complet sur ses dates, et Kouider n'a pas confirmé de voiture pour lui (ou en général). */
+export async function fullFor(chat: string, clientText: string): Promise<boolean> {
+  return isFull(clientText) && !(await hasConfirmation(chat).catch(() => false));
+}
+export const FULL_RE = /complet jusqu'[àa] d[ée]but janvier|complet hata l bdayet janvier|كومبلي حتى لبداية جانفي|محجوزة حتى بداية جانفي|fully booked until early January|رانا كومبلي/i;
+export function fullText(l: ClientLang): string {
+  return {
+    darija_latin: 'Salam, merci 3la le message 🙏 Malheureusement rana complet hata l bdayet janvier. Inchallah nesta9blouk f le prochain séjour ta3ek. FIK Conciergerie.',
+    darija_ar: 'السلام عليكم، شكرا على الرسالة 🙏 للأسف رانا كومبلي حتى لبداية جانفي. نتمناو نستقبلوكم في الإقامة الجاية تاعكم إن شاء الله. FIK Conciergerie.',
+    arabe: 'السلام عليكم، شكرا على رسالتكم 🙏 للأسف كل سياراتنا محجوزة حتى بداية جانفي. نتمنى أن نستقبلكم في إقامتكم القادمة إن شاء الله. FIK Conciergerie.',
+    fr: 'Bonjour, merci pour votre message 🙏 Malheureusement, nous sommes au complet jusqu\'à début janvier. Nous espérons pouvoir vous accueillir lors de votre prochain séjour. FIK Conciergerie.',
+    en: 'Hello, thank you for your message 🙏 Unfortunately we are fully booked until early January. We hope to welcome you on your next stay. FIK Conciergerie.',
+  }[l];
+}
+
 // ── 26/11 (suite) : quand KOUIDER confirme une dispo, Dzaryx peut la dire ─────────────────────────────────────
 // « si moi je lui dis cette voiture est dispo, Dzaryx le sait et répond avec ça ; si je confirme que j'ai des voitures,
 //   il demande au client s'il a des préférences ». Ses mots exacts sont gardés 72 h (kv dispo:confirmed).

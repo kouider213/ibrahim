@@ -22,6 +22,13 @@ assert.equal((await takeTelegramMessages('kouider')).length, 0, 'une seule fois'
 for (const s of ['من 29 حتي 2', '29ديسمبر حتي 2 جا نفى', 'من ٢٩ ديسمبر', '18 hata 22 décembre', 'du 7 au 15', '29/12']) assert.ok(hasDates(s), s);
 for (const s of ['راني باغي سيارة عاءلية 9مقاعد كراء 4 ايام', 'عمر ساءق 48سنة', 'bonjour']) assert.ok(!hasDates(s), s);
 assert.equal(clientAge('عمر ساءق 48سنة'), 48);
+const ND = await import('../integrations/no-dispo.js');
+const now = new Date('2026-12-17T14:00:00Z');
+for (const [x, d] of [['من 29 حتي 2\n29ديسمبر حتي 2 جا نفى', '2026-12-29'], ['من 29 حتي 2', '2026-12-29'], ['18 hata 22 décembre', '2026-12-18'], ['du 28 au 3 janvier', '2026-12-28'],
+  ['du 29/12 au 05/01', '2026-12-29'], ['du 5 au 12 janvier', '2027-01-05'], ['20 décembre svp', '2026-12-20'], ['du 10 au 20 février', '2027-02-10'], ['راني باغي سيارة 9مقاعد كراء 4 ايام', null], ['bonjour, 5 à 7 places', null], ["j'ai 48 ans", null]] as Array<[string, string | null]>)
+  assert.equal(ND.startDay(x, now), d, x);
+assert.ok(ND.isFull('du 28 au 3 janvier', now)); assert.ok(!ND.isFull('du 5 au 12 janvier', now));
+for (const l of ['fr', 'en', 'arabe', 'darija_ar', 'darija_latin'] as const) { assert.ok(ND.FULL_RE.test(ND.fullText(l)), l); assert.ok(!ND.claimsAvailability(ND.fullText(l)), l); }
 console.log('✅ base-en-panne OK');
 process.exit(0);
 }

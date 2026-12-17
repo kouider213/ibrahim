@@ -339,6 +339,9 @@ async function handleWaNew(c: WaChat): Promise<void> {
   // 17/12 : base injoignable = on ne sait pas si Kouider lui a déjà parlé → jamais de réponse seule, proposition sur Telegram
   const knownWhy = await knownClientReason(name, msgs) || ((await import('./db-breaker.js')).dbReachable() ? '' : 'mémoire indisponible');
   const known = knownWhy !== '';
+  // 17/12 : complet sur ses dates → pas de « on vérifie » ni de questions envoyés seuls : on PROPOSE « complet » à Kouider (une fois)
+  const full = !(age !== null && age < 35) && !msgs.some(m => m.me && ND.FULL_RE.test(m.text)) && await ND.fullFor(name, clientText)
+    && !(known && await import('./client-memory.js').then(m => m.hasUpcomingBooking('wa', name)).catch(() => true));
   if (known) console.log(`[wa-web] ${name} : client connu (${knownWhy}) → proposition seulement, rien d'envoyé seul`);
   if (unknownNumber && neverAnswered && !known && !DELICATE_RE.test(preview) && !isComplaint(preview)
       && (missedCall || isBookingRequest(clientText) || age !== null || /voiture|v[ée]hicule|louer|location|dispo|prix|tarif|kra|كراء|طوموبيل/i.test(clientText)
@@ -348,7 +351,7 @@ async function handleWaNew(c: WaChat): Promise<void> {
     const ar = isArabic(clientText);
     const declined = age !== null && age < 35;
     const needDates = !hasDates(clientText), needAge = age === null;
-    if (declined || needDates || needAge) {
+    if (declined || (!full && (needDates || needAge))) {
       const dzL = !ar && CL.detectClientLang(clientText) === 'darija_latin';   // 26/11 « 18 hata 22 décembre »
       let first = declined ? declineText(dzL ? 'dz' : ar) : firstContactText(ar, needDates, needAge, missedCall, dzL);
       if (!declined && !ar && !dzL && asksAgeRule(clientText)) first = first.replace(/👋[^\n]*\n/, m => `${m}Oui, le conducteur doit avoir 35 ans minimum, c'est notre assurance qui l'impose.\n`);
@@ -376,7 +379,7 @@ async function handleWaNew(c: WaChat): Promise<void> {
     const lang = CL.detectClientLang(clientText);
     const tooYoung = age !== null && age < 35 && !refused;   // 10/12 : déjà refusé → jamais un 2e refus automatique
     const ready = age !== null && age >= 35 && hasDates(clientText);
-    const step = tooYoung ? 'refus' : ready ? 'verif' : '';
+    const step = tooYoung ? 'refus' : ready && !full ? 'verif' : '';
     if (step && !(await kvGet(`wa:auto:${step}:${name}`).catch(() => null))) {
       const out = tooYoung ? declineText(lang === 'darija_latin' ? 'dz' : isArabic(clientText)).replace(/^Bonjour, merci pour votre message/, 'Merci pour votre réponse') : ND.checkingText(lang, clientText);
       const sent = await cloudEmit<R>('cloud:wa', { action: 'send', chat: name, text: out }, 80_000).catch(() => ({ ok: false } as R));
@@ -406,7 +409,7 @@ async function handleWaNew(c: WaChat): Promise<void> {
   const botSaid = ng ? await ng.nightAnswered(name).catch(() => [] as string[]) : [];
   const botKey = (t: string) => t.replace(/\s+/g, ' ').trim().slice(0, 40);
   const humanReplied = msgs.some(m => m.me && !isAuto(m) && !/^(Bonjour, ici FIK Conciergerie|السلام عليكم، FIK Conciergerie)/.test(m.text) && !botSaid.some(x => botKey(x) === botKey(m.text)));
-  if (fromClient.length && !DELICATE_RE.test(preview) && !isComplaint(preview) && unknownNumber && !humanReplied && !known && !(voiceCount && PARTNER_RE.test(clientText))) {
+  if (fromClient.length && !DELICATE_RE.test(preview) && !isComplaint(preview) && unknownNumber && !humanReplied && !known && !full && !(voiceCount && PARTNER_RE.test(clientText))) {
     const t = ng && await ng.nightGuardActive().catch(() => false) ? await ng.nightReply(name, preview, convo).catch(() => null) : null;
     if (t) {
       await queueTelegramMessage(t).catch(() => {});
@@ -417,7 +420,7 @@ async function handleWaNew(c: WaChat): Promise<void> {
   }
   // 11/11 : bouclier / nuit et pas de réponse seule (client connu…) → si personne ne lui répond en 1 h, l'assistant IA le fera
   // 07/12 : jamais pour un client connu (le 07/12 à 12h50 l'assistant a répondu seul à un propriétaire en pleine discussion)
-  if (fromClient.length && ng && !known && !DELICATE_RE.test(preview) && !isComplaint(preview) && await ng.nightGuardActive().catch(() => false))
+  if (fromClient.length && ng && !known && !full && !DELICATE_RE.test(preview) && !isComplaint(preview) && await ng.nightGuardActive().catch(() => false))
     await ng.noteClientWaiting(name, preview).catch(() => {});
   let summary = preview, reply = '', kind = 'autre', translation = '';
   // 06/12 Kouider : se rappeler de TOUT sur le client (anciens messages, locations, refus, prix déjà donnés, promesses)
@@ -445,9 +448,10 @@ async function handleWaNew(c: WaChat): Promise<void> {
   if (age !== null && age < 35 && refused && !isBookingRequest(preview)) reply = /pas possible|jamais (?:entendu|vu)|pourquoi|comment [çc]a|s[ée]rieu|exception|abus|bizarre|n'importe quoi|ailleurs/i.test(preview) && !isArabic(preview)
     ? 'Je comprends votre surprise. Cet âge minimum est fixé par notre assurance pour tous nos véhicules, nous ne pouvons pas faire d\'exception. Merci de votre compréhension, et bonne recherche.' : '';
   else if (age !== null && age < 35 && (kind === 'location' || isBookingRequest(clientText) || reply)) { reply = declineText(CL.detectClientLang(clientText) === 'darija_latin' ? 'dz' : isArabic(clientText)); kind = 'location'; await markAgeRefused(name, age); }
+  if (full && (kind === 'location' || kind === 'autre' || isBookingRequest(clientText)) && !isComplaint(preview) && !DELICATE_RE.test(preview)) { reply = ND.fullText(CL.detectClientLang(clientText)); kind = 'location'; }
   // Règle de Kouider (01/11) : 1re réponse à une demande de location = demander dates + âge (si le cerveau l'a oublié)
   const firstReply = !msgs.some(m => m.me && !isAuto(m));
-  if (reply && firstReply && !(age !== null && age < 35) && (kind === 'location' || isBookingRequest(preview)) && !/[âa]ge|عمر/i.test(reply)) {
+  if (reply && !full && firstReply && !(age !== null && age < 35) && (kind === 'location' || isBookingRequest(preview)) && !/[âa]ge|عمر/i.test(reply)) {
     reply += '\n' + CL.askDatesAge(CL.detectClientLang(preview || clientText));
   }
   // 08/12 Kouider : plus AUCUN paragraphe « terminer décembre » (il ne le voulait qu'une fois) → retiré si un cerveau le réécrit
@@ -469,7 +473,7 @@ async function handleWaNew(c: WaChat): Promise<void> {
     + (reply ? `\n\n✍️ Réponse proposée :\n${reply}\n${(await CL.frLines('', reply)).reply}\n${voiceCount ? `🎙️ Il t'a parlé en vocal : je te mets la réponse en vocal juste en dessous (ta voix, sinon une voix d'homme naturelle), écoute-la.\nRéponds « oui » pour lui envoyer CE vocal, « écrit » pour envoyer le texte à la place, « non » pour laisser, ou dis-moi quoi changer.` : `Réponds « oui » pour l'envoyer à ${name}, « vocal » pour la lui envoyer en vocal avec ta voix, « non » pour laisser, ou dis-moi quoi changer.`}` : '');
   // AUTONOMIE PROGRESSIVE : type activé par Kouider → envoyé seul (jamais dispo / réservation / paiement / plainte)
   const delicateNow = kind === 'plainte' || kind === 'urgence' || isComplaint(preview) || DELICATE_RE.test(preview) || flags.length > 0;
-  if (reply && !known && !delicateNow && !voiceCount && await import('./autonomy.js').then(m => m.canAutoSend(kind, reply)).catch(() => false)) {
+  if (reply && !full && !known && !delicateNow && !voiceCount && await import('./autonomy.js').then(m => m.canAutoSend(kind, reply)).catch(() => false)) {
     const sent = await cloudEmit<R>('cloud:wa', { action: 'send', chat: name, text: reply }, 80_000).catch(() => ({ ok: false } as R));
     if (sent.ok) {
       const d = await drafts(); delete d[name.toLowerCase()]; await kvSet(DRAFTS_KEY, JSON.stringify(d), 3 * 86_400);
