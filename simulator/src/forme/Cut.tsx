@@ -15,7 +15,7 @@ export interface Cut {
   adaptive: { tdee: number; vsWatch: number; days: number } | null; adaptiveWhy?: string; avgEaten: number | null; avgBurnWatch: number | null;
   week: Array<{ date: string; logged: boolean; deficitOk: boolean; proteinOk: boolean }>;
   lifts: Array<{ name: string; now: number; before: number | null; pct: number | null; date: string; kg?: number; reps?: number }>; dropping: string[];
-  score: number; parts: Array<{ k: string; ok: boolean; pts: number; hint: string }>;
+  score: number; parts: Array<{ k: string; ok: boolean; pending?: boolean; pts: number; hint: string }>;
   decision: { text: string; deficit: number | null; level: 'ok' | 'up' | 'down' | 'wait' | 'break' };
   waist: Array<{ date: string; cm: number }>; protein: { goal: number; perKg: number };
   fat?: { pct: number; fatKg: number; leanKg: number; absKg: number; atFloorPct: number | null; absEta: string | null; neck: number } | null; neck?: number | null;
@@ -65,7 +65,7 @@ export default function CutScreen({ toast }: { toast: (t: string) => void }) {
   return (
     <div style={{ padding: '0 14px', overflowX: 'hidden' }}>
       <div style={{ fontSize: 28, fontWeight: 700, letterSpacing: '-0.02em', padding: '4px 2px' }}>Sèche</div>
-      <div style={{ fontSize: 14, color: F.muted, margin: '0 2px 14px', lineHeight: 1.4, display: 'flex', alignItems: 'center', flexWrap: 'wrap' }}>Semaine {c.weeksIn + 1} · déficit {c.deficit} kcal · {c.protein.goal} g protéines<Info text={<>Perdre le gras, garder (et monter) le muscle. {c.protein.goal} g de protéines = {c.protein.perKg} g par kg.<br /><br /><b>Les 5 règles :</b> charges lourdes (baisse les séries si fatigué, jamais la charge) · {c.protein.goal} g de protéines sur 3-4 repas · 8 000 pas minimum · 7 h de sommeil · photo de chaque repas.</>} /></div>
+      <div style={{ fontSize: 14, color: F.muted, margin: '0 2px 14px', lineHeight: 1.4, display: 'flex', alignItems: 'center', flexWrap: 'wrap' }}>Semaine {c.weeksIn + 1} · déficit {c.deficit} kcal · {c.protein.goal} g protéines<Info text={<>Perdre le gras, garder (et monter) le muscle. {c.protein.goal} g de protéines = {c.protein.perKg} g par kg.<br /><br /><b>Les 5 règles :</b> charges lourdes (baisse les séries si fatigué, jamais la charge) · {c.protein.goal} g de protéines sur 3-4 repas · 8 000 pas minimum · au lit à 23 h · photo de chaque repas.</>} /></div>
 
       {/* Score du jour */}
       <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} style={{ ...darkCard, display: 'flex', gap: 16, alignItems: 'center' }}>
@@ -73,7 +73,7 @@ export default function CutScreen({ toast }: { toast: (t: string) => void }) {
         <Ring value={nOk} max={Math.max(1, c.parts.length)} size={112} stroke={11} color={sc}><div style={{ textAlign: 'center' }}><div style={{ fontSize: 30, fontWeight: 680 }}>{nOk}<span style={{ fontSize: 17, opacity: 0.6 }}>/{c.parts.length}</span></div><div style={{ fontSize: 11, opacity: 0.7 }}>objectifs</div></div></Ring>
         <div style={{ flex: 1, minWidth: 0, display: 'grid', gap: 5 }}>
           <div style={{ fontWeight: 700, fontSize: 15 }}>Ta journée de sèche</div>
-          {c.parts.map(p => <div key={p.k} style={{ display: 'flex', gap: 6, fontSize: 12.5, alignItems: 'baseline' }}><span>{p.ok ? '✅' : '⬜'}</span><span style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>{p.k}</span><span style={{ opacity: 0.65, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.hint}</span></div>)}
+          {c.parts.map(p => <div key={p.k} style={{ display: 'flex', gap: 7, fontSize: 12.5, alignItems: 'center' }}><span style={{ width: 15, height: 15, flexShrink: 0, display: 'flex' }}>{p.ok ? <Icon name="checkCircle" size={15} color="#34d399" /> : p.pending ? <Icon name="clock" size={15} color="rgba(255,255,255,0.6)" /> : <span style={{ width: 12, height: 12, margin: 1.5, boxSizing: 'border-box', borderRadius: 6, border: '1.5px solid rgba(255,255,255,0.3)' }} />}</span><span style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>{p.k}</span><span style={{ opacity: 0.65, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.hint}</span></div>)}
         </div>
       </motion.div>
 
@@ -110,7 +110,7 @@ export default function CutScreen({ toast }: { toast: (t: string) => void }) {
         {c.adaptive ? <>
           <div style={{ fontSize: 30, fontWeight: 680 }}>{c.adaptive.tdee} <span style={{ fontSize: 15, color: F.muted }}>kcal/jour</span></div>
           <div style={{ fontSize: 13.5, lineHeight: 1.45, marginTop: 4 }}>Calculée sur {c.adaptive.days} jours : ce que tu as VRAIMENT mangé ({c.avgEaten} kcal en moyenne) + ce que ton poids a vraiment fait. Ta montre dit {c.avgBurnWatch} kcal → elle {c.adaptive.vsWatch >= 0 ? 'sous-estime' : 'surestime'} de {Math.abs(c.adaptive.vsWatch)} kcal.</div>
-        </> : <div style={{ fontSize: 14, lineHeight: 1.45 }}><Ico e="🧮" />{c.adaptiveWhy ? <>{c.adaptiveWhy} </> : null}Après <b>10 jours de repas notés</b> + tes pesées, je calcule ta dépense RÉELLE (pas celle de la montre, qui se trompe souvent de 10-20 %) et j'ajuste ton objectif dessus. {c.avgBurnWatch ? `Pour l'instant : montre ≈ ${c.avgBurnWatch} kcal/jour.` : ''}</div>}
+        </> : <div style={{ fontSize: 14, lineHeight: 1.45 }}><Ico e="🧮" />{c.avgBurnWatch ? <>Ta montre dit <b>{c.avgBurnWatch} kcal par jour</b>. Je vérifie ce chiffre avec tes repas et ton poids : il faut 10 jours complets et 3 pesées.</> : 'Il faut 10 jours de repas notés et 3 pesées pour calculer ta vraie dépense.'}{c.adaptiveWhy ? <Info text={c.adaptiveWhy} /> : null}</div>}
       </div>
 
       {/* 7 jours */}
@@ -122,7 +122,7 @@ export default function CutScreen({ toast }: { toast: (t: string) => void }) {
           <div title="Déficit" style={{ height: 26, borderRadius: 8, background: !d.logged ? F.bg2 : d.deficitOk ? 'color-mix(in srgb, #1f9d5c 14%, var(--f-card))' : 'color-mix(in srgb, #e5322d 14%, var(--f-card))', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{!d.logged ? '·' : d.deficitOk ? <Icon name="flame" size={15} color="#1f9d5c" /> : <Icon name="x" size={14} color="#e5322d" />}</div>
           <div title="Protéines" style={{ height: 26, borderRadius: 8, background: !d.logged ? F.bg2 : d.proteinOk ? 'color-mix(in srgb, #1f63f0 14%, var(--f-card))' : 'color-mix(in srgb, #e09a12 14%, var(--f-card))', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{!d.logged ? '·' : d.proteinOk ? <Icon name="check" size={15} color="#1f63f0" stroke={2.4} /> : '—'}</div>
         </div>)}
-        <div style={{ gridColumn: '1 / -1', fontSize: 12, color: F.muted, marginTop: 4, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>Déficit · protéines<Info text="1re ligne : déficit tenu · 2e ligne : protéines ≥ 90 % · « · » = repas pas notés." /></div>
+        <div style={{ gridColumn: '1 / -1', fontSize: 12, color: F.muted, marginTop: 4, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>Déficit · protéines<Info text="1re ligne : déficit tenu · 2e ligne : protéines ≥ 90 % · « · » = repas pas notés ou journée incomplète." /></div>
       </div>
 
       {/* Force */}
@@ -133,7 +133,7 @@ export default function CutScreen({ toast }: { toast: (t: string) => void }) {
           <div style={{ fontWeight: 680, whiteSpace: 'nowrap' }}>{l.kg ? <>{String(l.kg).replace('.', ',')} kg <span style={{ color: F.muted, fontWeight: 600 }}>× {l.reps}</span></> : `${l.now} kg`}</div>
           <div style={{ minWidth: 62, textAlign: 'right', fontSize: 13, fontWeight: 700, color: l.pct == null ? F.muted : l.pct <= -5 ? F.red : l.pct >= 0 ? F.green : F.gold }}>{l.pct == null ? 'nouveau' : `${l.pct > 0 ? '+' : l.pct < 0 ? '−' : ''}${String(Math.abs(l.pct)).replace('.', ',')} %`}</div>
         </div>) : <div style={{ fontSize: 14, color: F.muted }}>Note tes séries (kg × reps) pendant la séance : je surveille que tu ne perds pas de force.</div>}
-        <div style={{ fontSize: 12, color: F.muted, marginTop: 8, display: 'flex', alignItems: 'center' }}>Meilleure série de la dernière séance<Info text="En sèche, garder ses charges = garder son muscle. Si un exercice baisse de plus de 5 % en 2 semaines, je te le dis et on ajuste." /></div>
+        <div style={{ fontSize: 12, color: F.muted, marginTop: 8, display: 'flex', alignItems: 'center' }}>Ta meilleure série récente<Info text="En sèche, garder ses charges = garder son muscle. Si un exercice baisse de plus de 5 % en 2 semaines, je te le dis et on ajuste." /></div>
       </div>
 
       {/* Tour de taille */}
@@ -142,7 +142,7 @@ export default function CutScreen({ toast }: { toast: (t: string) => void }) {
         {c.waist.length >= 2 ? <LineChart points={c.waist.map(x => ({ x: x.date, y: x.cm }))} unit="cm" color={F.green} /> : <div style={{ fontSize: 14, color: F.muted }}>{c.waist.length ? `${c.waist[0]!.cm} cm le ${fmt(c.waist[0]!.date).replace(/\.$/, '')}.` : ''} Mesure-le 1 fois par semaine au nombril : c'est LE chiffre qui prouve que tu perds du gras et pas du muscle.</div>}
         <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
           <input value={cm} onChange={e => setCm(e.target.value)} inputMode="decimal" placeholder="Tour de taille (cm)" style={{ ...input, flex: 1 }} />
-          <button disabled={busy || !cm} onClick={() => void logWaist()} style={{ ...btn, padding: '12px 18px' }}>📏</button>
+          <button disabled={busy || !cm} onClick={() => void logWaist()} style={{ ...btn, padding: '12px 18px' }}>OK</button>
         </div>
       </div>
 
@@ -167,7 +167,7 @@ export default function CutScreen({ toast }: { toast: (t: string) => void }) {
         </> : <div style={{ fontSize: 14, color: F.muted, lineHeight: 1.45 }}>{c.waist.length ? 'Il me manque ton tour de cou (sous la pomme d\'Adam) pour calculer ton % de gras et la date de tes abdos visibles.' : 'Note ton tour de taille ci-dessus et ton tour de cou ici : je calcule ton % de gras et quand tes abdos se verront.'}</div>}
         <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
           <input value={neck} onChange={e => setNeck(e.target.value)} inputMode="decimal" placeholder={c.neck ? `Tour de cou (dernier : ${c.neck} cm)` : 'Tour de cou (cm)'} style={{ ...input, flex: 1 }} />
-          <button disabled={busy || !neck} onClick={() => void logNeck()} style={{ ...btn, padding: '12px 18px' }}>📏</button>
+          <button disabled={busy || !neck} onClick={() => void logNeck()} style={{ ...btn, padding: '12px 18px' }}>OK</button>
         </div>
       </div>
 

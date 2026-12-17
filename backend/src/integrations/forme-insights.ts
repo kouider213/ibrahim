@@ -58,10 +58,10 @@ export async function formeInsights(uid: Uid) {
   const total = trained.size;
   const prs = Object.values(exlog).filter(l => l.length > 1).length;
   const badges = [
-    { e: '🚀', l: 'Première séance', ok: total >= 1 }, { e: '🔟', l: '10 séances', ok: total >= 10 }, { e: '💯', l: '50 séances', ok: total >= 50 },
-    { e: '🔥', l: '4 semaines tenues', ok: weekStreak >= 4 }, { e: '🏔️', l: '12 semaines tenues', ok: weekStreak >= 12 },
+    { e: '🚀', l: 'Première séance', ok: total >= 1 }, { e: '🏋️', l: '10 séances', ok: total >= 10 }, { e: '🏆', l: '50 séances', ok: total >= 50 },
+    { e: '🔥', l: '4 semaines tenues', ok: weekStreak >= 4 }, { e: '🥇', l: '12 semaines tenues', ok: weekStreak >= 12 },
     { e: '📸', l: 'Machine scannée', ok: (await json<unknown[]>(`${uid}:forme:machines`, [])).length > 0 }, { e: '📈', l: '5 exercices suivis', ok: prs >= 5 },
-    { e: '⚖️', l: 'Équilibré (6 muscles cette semaine)', ok: Object.values(sets).every(n => n > 0) },
+    { e: '⚖️', l: uid === 'kouider' ? 'Haut du corps complet (semaine)' : 'Équilibré (6 muscles cette semaine)', ok: Object.entries(sets).every(([m, n]) => n > 0 || (uid === 'kouider' && m === 'jambes')) },
   ];
   // Santé de la montre (Kouider)
   const health = uid === 'kouider' ? (await json<Array<{ date: string; steps?: number; rhr?: number; hrv?: number; sleep_h?: number }>>('health:daily', [])).slice(-30) : [];

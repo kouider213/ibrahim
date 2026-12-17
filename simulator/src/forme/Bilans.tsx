@@ -137,7 +137,7 @@ export function GoalCard({ toast }: { toast?: (t: string) => void }) {
       <div style={{ fontWeight: 700, fontSize: 15.5, marginBottom: 6 }}><Ico e="🎯" />Ton objectif</div>
       {g.lines.length ? g.lines.map((l, i) => <div key={i} style={{ fontSize: 13.5, lineHeight: 1.45, padding: '2px 0' }}>{l}</div>) : <div style={{ fontSize: 13.5, color: F.muted }}>Fixe ton poids visé dans Objectifs pour voir le temps qu'il te reste.</div>}
       {!!g.ifBehind.length && <List t="💡 Pour y arriver plus vite" items={g.ifBehind} color={F.accent} />}
-      <button onClick={adapt} disabled={!!busy} style={{ ...ghostBtn, width: '100%', marginTop: 12, fontWeight: 700, color: g.behind ? F.red : F.ink }}>{busy === 'adapt' ? 'Je regarde…' : '🔧 Adapter mon programme (agenda + FORME)'}</button>
+      <button onClick={adapt} disabled={!!busy} style={{ ...ghostBtn, width: '100%', marginTop: 12, fontWeight: 700, color: g.behind ? F.red : F.ink }}>{busy === 'adapt' ? 'Je regarde…' : '🔧 Adapter mon programme'}</button>
       <div style={{ fontSize: 12.5, color: F.muted, margin: '12px 0 6px' }}>Entraîner en priorité :</div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>{PRIO.map(([id, l]) => <button key={id} onClick={() => prio(id)} disabled={!!busy} style={{ ...ghostBtn, padding: '8px 12px', fontSize: 13 }}>{busy === id ? '…' : l}</button>)}</div>
       {msg && <div style={{ marginTop: 10, fontSize: 13, lineHeight: 1.45, whiteSpace: 'pre-wrap', background: F.bg, borderRadius: 12, padding: 10 }}>{msg}</div>}

@@ -48,12 +48,18 @@ const better = (kind: RecordKind, a: RecordPoint, b: RecordPoint | null, lower =
 
 /** Tous les records : séances + notés à la main, regroupés par exercice et type, avec leur progression. */
 export async function allRecords(): Promise<ExerciseRecord[]> {
-  const { readSportLog, exKeyer } = await import('./sport-coach.js');
-  const [log, manual, kx] = await Promise.all([readSportLog(), listManual(), exKeyer()]);
+  const { readSportLog, exKeyer, exerciseGroup } = await import('./sport-coach.js');
+  const [log, manual, kx0, frRaw] = await Promise.all([readSportLog(), listManual(), exKeyer(), kvGet('sport:exlib:names:fr').catch(() => null)]);
+  let fr: Record<string, string> = {};
+  try { fr = JSON.parse(frRaw ?? '{}') as Record<string, string>; } catch { /* noms bruts */ }
+  const kx = { name: (id: string) => { const n = kx0.name(id); return fr[n.replace(/ /g, '_')] ?? fr[n] ?? n; } };
+  // 17/12 : le même exercice sous 2 noms (« Seated Cable Rows » = « Tirage poulie basse assis ») = 1 seul record
+  const groupedKey = (name: string, kind: RecordKind) => { const g = exerciseGroup(name); return g == null ? `${recKey(name)}|${kind}` : `grp${g}|${kind}`; };
   const groups = new Map<string, { name: string; kind: RecordKind; points: RecordPoint[] }>();
   const add = (name: string, kind: RecordKind, p: RecordPoint) => {
-    const k = `${recKey(name)}|${kind}`;
+    const k = groupedKey(name, kind);
     const g = groups.get(k) ?? { name, kind, points: [] };
+    if (p.source === 'séance') g.name = name;   // le nom le plus récent (les anciens étaient parfois en anglais)
     g.points.push(p);
     groups.set(k, g);
   };
@@ -68,7 +74,7 @@ export async function allRecords(): Promise<ExerciseRecord[]> {
       const kind: RecordKind = s.kg && s.kg > 0 ? 'kg' : 'reps';
       if (kind === 'reps' && weighted.has(recKey(name)) && !BODYWEIGHT_RE.test(norm(name))) continue;
       const p: RecordPoint = kind === 'kg' ? { date: l.date, value: s.kg!, reps: s.reps, source: 'séance' } : { date: l.date, value: s.reps!, source: 'séance' };
-      const k = `${recKey(name)}|${kind}`;
+      const k = groupedKey(name, kind);
       if (better(kind, p, day.get(k)?.p ?? null, kind === 'kg' && isAssisted(name))) day.set(k, { name, kind, p });
     }
     for (const d of day.values()) add(d.name, d.kind, d.p);
@@ -83,7 +89,7 @@ export async function allRecords(): Promise<ExerciseRecord[]> {
     const lower = g.kind === 'kg' && isAssisted(g.name);
     for (const p of pts) if (better(g.kind, p, best, lower)) { best = p; progression.push(p); }
     // un nom « noté » plus parlant (« Tractions ») l'emporte sur l'identifiant de séance
-    const name = pts.find(p => p.source === 'noté') ? (manual.find(m => `${recKey(m.name)}|${m.kind}` === k)?.name ?? g.name) : g.name;
+    const name = pts.find(p => p.source === 'noté') ? (manual.find(m => groupedKey(m.name, m.kind) === k)?.name ?? g.name) : g.name;
     if (best) out.push({ key: k, name, kind: g.kind, best, progression, times: pts.length });
   }
   return out.sort((a, b) => b.best.date.localeCompare(a.best.date) || a.name.localeCompare(b.name));
@@ -96,7 +102,9 @@ export async function addManualRecord(r: { name: string; kind: RecordKind; value
   const value = Math.round(Number(r.value) * 100) / 100;
   if (!(value > 0) || value > 100_000) throw new Error('Valeur invalide');
   const date = r.date && /^\d{4}-\d{2}-\d{2}$/.test(r.date) && r.date <= algToday() ? r.date : algToday();
-  const before = (await allRecords()).find(x => x.key === `${recKey(name)}|${r.kind}`) ?? null;
+  const { exerciseGroup } = await import('./sport-coach.js');
+  const grp = exerciseGroup(name);
+  const before = (await allRecords()).find(x => x.key === (grp == null ? `${recKey(name)}|${r.kind}` : `grp${grp}|${r.kind}`)) ?? null;
   const rec: ManualRecord = { id: randomBytes(5).toString('hex'), name, kind: r.kind, value, ...(r.kind === 'kg' && r.reps ? { reps: Math.round(r.reps) } : {}), date, ...(r.clean ? { clean: true } : {}), ...(r.note ? { note: r.note.trim().slice(0, 120) } : {}), at: new Date().toISOString() };
   const list = await listManual();
   list.push(rec);
@@ -160,7 +168,9 @@ export async function mesRecords(input: Record<string, unknown>): Promise<string
   const all = await allRecords();
   if (a === 'exercice') {
     const k = recKey(String(input['name'] ?? ''));
-    const hits = all.filter(r => r.key.startsWith(`${k}|`) || r.key.includes(k));
+    const { exerciseGroup } = await import('./sport-coach.js');
+    const grp = exerciseGroup(String(input['name'] ?? ''));
+    const hits = all.filter(r => (grp != null && r.key.startsWith(`grp${grp}|`)) || r.key.includes(k) || recKey(r.name).includes(k));
     if (!hits.length) return `Aucun record pour « ${String(input['name'] ?? '')} ».`;
     return hits.map(r => `🏆 ${r.name} (${r.kind === 'kg' ? 'charge' : r.kind === 'reps' ? 'poids du corps' : r.kind === 'time' ? 'temps' : 'distance'}) : ${fmtPoint(r.kind, r.best)} le ${frDate(r.best.date)}\nProgression : ${r.progression.map(p => `${frDate(p.date)} ${fmtPoint(r.kind, p)}${p.source === 'noté' ? ' ✍️' : ''}`).join(' → ')}`).join('\n\n');
   }

@@ -114,6 +114,8 @@ function challengeView(c: Challenge, days: Record<string, { workout?: unknown; s
     // gainage (case à cocher) = un gainage noté ce jour-là ; record = meilleure série ; sinon total des répétitions du jour
     const per: Record<string, number> = {};
     for (const id of src.ids) for (const x of exlog[id] ?? []) if (x.date >= c.start) {
+      // 17/12 : 12 tractions ASSISTÉES (machine, 23 kg d'aide) passaient pour un record de 12 tractions (son vrai record : 5)
+      if (/traction/i.test(`${c.unit} ${c.title}`) && (/assist/i.test(`${id} ${(x as { name?: string }).name ?? ''}`) || (x.kg ?? 0) > 0)) continue;
       const r = c.kind === 'check' ? 1 : x.reps ?? 0;
       per[x.date] = c.kind === 'record' || c.kind === 'check' ? Math.max(per[x.date] ?? 0, r) : (per[x.date] ?? 0) + r;
     }
@@ -434,6 +436,11 @@ export async function clearGoalChat(uid: Uid): Promise<void> { const s = await r
 
 // ── SUIVI AUTOMATIQUE (Kouider 02/11) ───────────────────────────────────────
 /** Coche tout seul les jalons vérifiables (poids, mensurations, séances, photo). Renvoie true si quelque chose a changé. */
+/** 17/12 : « Passage sous les 75 kg » était réglé sur 74,5 → à 74,9 kg il restait « pas atteint ». Le titre fait foi. */
+const weightTarget = (m: { title: string; value?: number }): number | undefined => {
+  const t = /sous (?:les |la barre des )?(\d{2,3}(?:[.,]\d)?) ?kg/i.exec(m.title)?.[1];
+  return t ? Math.round((Number(t.replace(',', '.')) - 0.1) * 10) / 10 : m.value;
+};
 function autoMilestones(s: GoalState, days: Record<string, { weight?: number; measures?: object; workout?: unknown }>, trained: Set<string>): boolean {
   const p = s.plan!; const start = new Date(p.at).toISOString().slice(0, 10);
   const ws = Object.entries(days).filter(([, d]) => d.weight).sort(([a], [b]) => a.localeCompare(b));
@@ -443,7 +450,7 @@ function autoMilestones(s: GoalState, days: Record<string, { weight?: number; me
   let changed = false;
   for (const m of p.milestones) {
     if (m.done) continue;
-    const ok = m.metric === 'poids' ? !!(lastKg && m.value && lastKg <= m.value)
+    const ok = m.metric === 'poids' ? !!(lastKg && weightTarget(m) && lastKg <= weightTarget(m)!)
       : m.metric === 'mensurations' ? measured
       : m.metric === 'seances' ? !!(m.value && sessions >= m.value)
       : false;   // photo : cochée quand il fait le point (nouveau plan)
@@ -467,7 +474,8 @@ export async function pace(uid: Uid, s: GoalState, days?: Record<string, { worko
   const planned14 = Math.max(1, Math.min(uid === 'kouider' ? SESSIONS_TARGET : 7, prog?.days.length ?? 4) * 2);   // 17/12 : 3 vraies séances/semaine, la 4e = bonus
   const rate = cut.weight.rateWeek;   // kg perdus / semaine (+ = perte), null = pas assez de pesées
   const cur = cut.weight.current;
-  const next = s.plan?.milestones.find(m => !m.done && m.metric === 'poids' && m.value);
+  const nextM = s.plan?.milestones.find(m => !m.done && m.metric === 'poids' && m.value);
+  const next = nextM ? { ...nextM, value: weightTarget(nextM) } : undefined;
   let status: AutoLog['status'] = 'inconnu'; const bits: string[] = [];
   let nx: Pace['next'];
   if (next) {
@@ -487,7 +495,12 @@ export async function pace(uid: Uid, s: GoalState, days?: Record<string, { worko
     }
   }
   if (rate == null) bits.push('Pas encore assez de pesées pour mesurer ta vitesse (pèse-toi chaque matin).');
-  if (sessions14 < planned14 * 0.75) { bits.push(`Séances : ${sessions14}/${planned14} sur 14 jours — c'est ça qui retarde le plus.`); if (status !== 'inconnu') status = 'retard'; }
+  if (sessions14 < planned14 * 0.75) { 
+    // 17/12 : « ⚠️ En retard » s'affichait alors que son poids était EN AVANCE (4 séances sur 6) → retard seulement si le poids l'est aussi, ou s'il a raté la moitié des séances
+    const behind = status === 'retard' || sessions14 < planned14 * 0.5;
+    bits.push(behind ? `Séances : ${sessions14}/${planned14} sur 14 jours, c'est ça qui retarde le plus.` : `Séances : ${sessions14}/${planned14} sur 14 jours, vise ${SESSIONS_TARGET} par semaine pour garder ton muscle.`);
+    if (status !== 'inconnu') status = behind ? 'retard' : 'ok';
+  }
   else bits.push(`Séances : ${sessions14}/${planned14} sur 14 jours ✅`);
   return { status, text: bits.join(' '), rateWeek: rate, weightEta: cut.weight.eta, sessions14, planned14, ...(nx ? { next: nx } : {}) };
 }

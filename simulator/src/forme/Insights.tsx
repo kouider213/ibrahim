@@ -35,7 +35,9 @@ export function WeekGoal() {
   );
 }
 
-export default function Insights() {
+/** 17/12 : Progrès faisait 9 écrans et répétait les autres onglets. Chez Kouider (`part`) : bilans d'un côté, régularité + badges de l'autre ;
+ *  muscles → Séance › Corps, montre → Santé, semaine → Séance. Les autres profils n'ont pas ces onglets → ils gardent tout. */
+export default function Insights({ part, toast }: { part?: 'bilans' | 'regularite'; toast?: (t: string) => void }) {
   const d = useInsights();
   const [sel, setSel] = useState<string | null>(null);
   if (!d) return null;
@@ -46,10 +48,11 @@ export default function Insights() {
   const h = d.health;
   return (
     <div>
-      <H2>Mes bilans</H2>
-      <BilansCard />
-      <GoalCard />
+      {part !== 'regularite' && <>
+      {part === 'bilans' ? <><GoalCard toast={toast} /><H2>Mes bilans</H2><BilansCard toast={toast} /></> : <><H2>Mes bilans</H2><BilansCard toast={toast} /><GoalCard toast={toast} /></>}
+      </>}
       <DaySheet date={sel} onClose={() => setSel(null)} />
+      {!part && <>
       <H2>Cette semaine</H2>
       <div style={{ ...card, display: 'flex', alignItems: 'center', gap: 16 }}>
         <Ring value={d.week.done} max={d.week.target} size={86} stroke={9} color={d.week.done >= d.week.target ? F.green : F.accent} track={F.bg2}>
@@ -80,7 +83,9 @@ export default function Insights() {
         })}
         {!!d.estimated?.length && <div style={{ fontSize: 12, color: F.muted, marginTop: 6, lineHeight: 1.4 }}>≈ = séance faite sans séries notées : je compte les séries prévues. Note tes séries (ou « Ce que j'ai fait » sur l'onglet Séance) pour le chiffre exact.</div>}
       </div>
+      </>}
 
+      {part !== 'bilans' && <>
       <H2>Tes séances (5 dernières semaines)</H2>
       <div style={{ ...card }}>
         <div style={{ display: 'grid', gridTemplateColumns: '44px repeat(7, 1fr)', gap: 5, alignItems: 'center' }}>
@@ -109,8 +114,9 @@ export default function Insights() {
           </div>
         ))}
       </div>
+      </>}
 
-      {h.length > 1 && <>
+      {!part && h.length > 1 && <>
         <H2>Ta montre (30 jours)</H2>
         {h.some(x => x.hrv) && <div style={{ ...card, marginBottom: 8 }}><div style={{ fontWeight: 600, fontSize: 14 }}>VFC (ms) — plus haut = mieux récupéré</div><LineChart points={h.filter(x => x.hrv).map(x => ({ x: x.date, y: x.hrv! }))} color={F.green} unit="ms" h={120} /></div>}
         {h.some(x => x.rhr) && <div style={{ ...card, marginBottom: 8 }}><div style={{ fontWeight: 600, fontSize: 14 }}>Cœur au repos (bpm) — plus bas = mieux</div><LineChart points={h.filter(x => x.rhr).map(x => ({ x: x.date, y: x.rhr! }))} color={F.red} unit="bpm" h={120} /></div>}

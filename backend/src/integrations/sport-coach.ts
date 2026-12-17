@@ -500,9 +500,12 @@ const SAME_EX: RegExp[] = [
   // 08/12 : programme refait avec ses noms → les charges notées sous le nom anglais de la bibliothèque suivent
   /^(?!.*(haltere|dumbbell|machine|smith)).*(developpe.*decline|decline (barbell )?bench)/,
   /^(?!.*(assist|band|elastique|serre|close|inverse)).*(^| )(tractions?|pull ?ups?|pullups)( |$)/,
+  /^(?!.*(tete|derriere|overhead|haltere|dumbbell|barre|bar |1 bras|one arm|unilat|inverse|reverse)).*(extensions? (des )?triceps.*corde|triceps? push ?downs?.*rope)/,
   /^(?!.*(haltere|dumbbell|poulie|cable|t bar)).*(rowing machine|iso row|leverage iso row|row machine|tirage horizontal convergent)/,
 ];
 const exLabel = (id: string) => exNamesMap[id.replace(/~.*$/, '')] ?? id.replace(/~.*$/, '').replace(/^(push|pull|legs|cardio|upper|core)_/, '').replace(/[_-]+/g, ' ');
+/** Clé commune aux différents noms d'un même exercice (null = pas de groupe connu). */
+export const exerciseGroup = (n: string): number | null => { const x = norm(n).replace(/[_-]+/g, ' '); const i = SAME_EX.findIndex(r => r.test(x)); return i < 0 ? null : i; };
 export const sameExercise = (a: string, b: string) => { const x = norm(a).replace(/[_-]+/g, ' '), y = norm(b).replace(/[_-]+/g, ' '); return SAME_EX.some(r => r.test(x) && r.test(y)); };
 /** Poids du corps : pas de kg — la progression, c'est 1 rep propre de plus. */
 function bwSuggest(e: Exercise, log: SessionLog[]): Suggestion {
@@ -1190,7 +1193,9 @@ export async function sportOverview() {
   const month = today.slice(0, 7);
   const volume = (l: SessionLog) => l.sets.reduce((a, s) => a + (s.kg ?? 0) * (s.reps ?? 0), 0);
   const weeks = Array.from({ length: 8 }, (_, i) => {
-    const from = addDays(today, -7 * (8 - i) + 1), to = addDays(today, -7 * (7 - i));
+    // 17/12 : vraies semaines lundi → dimanche (avant : 7 jours glissants → « 2 » ici et « 1/3 » en haut de la même page)
+    const monday = addDays(today, -((new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7));
+    const from = addDays(monday, -7 * (7 - i)), to = addDays(from, 6);
     const ls = log.filter(l => l.date >= from && l.date <= to);
     return { from, sessions: ls.length, volume: Math.round(ls.reduce((a, l) => a + volume(l), 0)) };
   });
@@ -1200,7 +1205,7 @@ export async function sportOverview() {
   for (const l of [...log].sort((a, b) => a.date.localeCompare(b.date))) for (const z of l.sets) {
     if (z.kg == null) continue;
     const k = kx.key(z.ex), cur = bestBy.get(k);
-    if (!cur || z.kg > cur.kg || (z.kg === cur.kg && (z.reps ?? 0) > (cur.reps ?? 0))) bestBy.set(k, { ex: kx.name(z.ex), kg: z.kg, reps: z.reps ?? null, date: l.date });
+    if (cur && /assist/i.test(cur.ex) ? z.kg < cur.kg : !cur || z.kg > cur.kg || (z.kg === cur.kg && (z.reps ?? 0) > (cur.reps ?? 0))) bestBy.set(k, { ex: kx.name(z.ex), kg: z.kg, reps: z.reps ?? null, date: l.date });
   }
   const prs = [...bestBy.values()].sort((a, b) => b.date.localeCompare(a.date) || b.kg - a.kg).slice(0, 40);
   const cfg = await getRoutineConfig();

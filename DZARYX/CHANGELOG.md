@@ -1,3 +1,11 @@
+## 2026-12-17 (2) — FORME : chiffres justes + page Progrès en 3 vues (v398)
+- Progrès : 9 écrans → 3 vues Objectif / Photos / Records, sans répéter Santé, Séance et Corps (les autres profils gardent la page entière).
+- Séance maison : « développé décliné » contenait « velo » → remplacé par 2 × 20 min de marche. Maintenant pompes mains surélevées / dips (bas des pecs).
+- Sèche : déficit jugé le soir seulement (« en cours » avant 20 h) ; sommeil visé 6 h en semaine ; force = vrai nom de l'exercice et meilleure série sur 10 jours (fausse baisse de 11 %) ; journée incomplète non comptée.
+- Défi tractions : les tractions assistées ne comptent plus (12 → 5). Records : même exercice sous 2 noms = 1 ligne.
+- Objectif : plus « en retard » quand le poids est en avance ; « sous les 75 kg » validé à 74,9.
+- Semaines lundi → dimanche dans les stats ; jour raté gris tant que 3 séances restent possibles ; Repas raccourci.
+
 ## 2026-12-17 — audit FORME + Dzaryx : 9 corrections (v397)
 **FORME**
 - Objectif = 3 séances par semaine (`session-target.ts`), au-delà = bonus : reportée, jamais « ratée », jamais d'appel. Bilan, objectif, note du jour et coach lisent la même règle.

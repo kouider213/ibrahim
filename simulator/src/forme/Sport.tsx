@@ -38,7 +38,7 @@ export function beep() {
 export const CAM_SVG = <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.7l1.3-2h5l1.3 2h1.7A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z" /><circle cx="12" cy="12.5" r="3.3" /></svg>;
 export const camBtn: CSSProperties = { width: 40, height: 40, borderRadius: 20, border: `1px solid ${F.line}`, background: 'var(--f-card)', color: F.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0, marginInlineEnd: 8, flexShrink: 0 };
 /** Raccourcis vers le scanner et la bibliothèque. */
-function Shortcuts({ go }: { go?: (t: 'library' | 'scan') => void }) {
+function Shortcuts({ go }: { go?: (t: 'library' | 'scan' | 'body') => void }) {
   if (!go) return null;
   const b = (t: 'library' | 'scan', e: string, l: string, sub: string) => (
     <button onClick={() => go(t)} style={{ ...card, flex: 1, border: 'none', cursor: 'pointer', textAlign: 'start', fontFamily: 'inherit', color: F.ink, padding: 14 }}>
@@ -73,7 +73,7 @@ function SessionCard({ s, kicker, onStart, onEx, start }: { s: SportSession; kic
         <div style={{ display: 'flex', gap: 14, fontSize: 13, color: F.muted, marginTop: 6, flexWrap: 'wrap' }}>
           <span><Ico e="⏱" />~{s.estMin} min</span><span>🏋️ {s.exercises.length} exercices</span><span>🎯 {s.focus}</span>{deload && <span><Ico e="🪶" />semaine allégée</span>}
         </div>
-        {custom && !swapOf(s) && <div style={{ fontSize: 13, background: F.soft, color: F.accent, borderRadius: 12, padding: '8px 10px', marginTop: 10 }}>Sur mesure : {custom}</div>}
+        {custom && !swapOf(s) && <div style={{ fontSize: 13, background: F.soft, color: F.accent, borderRadius: 12, padding: '8px 10px', marginTop: 10 }}>{(s as { home?: boolean }).home ? custom : <>Sur mesure : {custom}</>}</div>}
       </div>
       <div style={{ display: 'flex', gap: 8, overflowX: 'auto', padding: '8px 16px 4px', scrollbarWidth: 'none' }}>
         {s.exercises.map(e => (
@@ -796,24 +796,6 @@ interface SessionReviewV { date: string; label: string; emoji: string; totals: {
 const fmtS = (sec: number) => sec >= 60 ? `${Math.floor(sec / 60)} min ${String(sec % 60).padStart(2, '0')}` : `${sec} s`;
 
 /** 17/11 (Kouider : « je n'ai pas accès à tout ») : TOUS ses records (programme + photo + liste), les plus récents en premier. */
-function RecordsCard({ prs }: { prs: Array<{ ex: string; kg: number; reps: number | null; date: string }> }) {
-  const [all, setAll] = useState(false);
-  const list = all ? prs : prs.slice(0, 6);
-  return <>
-    <H2>Records ({prs.length})</H2>
-    <div style={{ ...card, padding: '4px 14px' }}>
-      {list.map((p, k) => (
-        <div key={p.ex} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 0', borderBottom: k < list.length - 1 ? `1px solid ${F.line}` : 'none' }}>
-          <span style={{ fontSize: 18 }}>🏆</span>
-          <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 600, fontSize: 14.5 }}>{p.ex}</div><div style={{ fontSize: 12, color: F.muted }}>{p.date.slice(8)}/{p.date.slice(5, 7)}</div></div>
-          <div style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{p.kg} kg{p.reps ? <span style={{ color: F.muted, fontWeight: 500 }}> × {p.reps}</span> : null}</div>
-        </div>
-      ))}
-      {prs.length > 6 && <button onClick={() => setAll(v => !v)} style={{ border: 'none', background: 'none', color: F.accent, fontWeight: 600, fontSize: 14, padding: '12px 0', width: '100%', cursor: 'pointer', fontFamily: 'inherit' }}>{all ? 'Voir moins' : `Voir tous mes records (${prs.length})`}</button>}
-    </div>
-  </>;
-}
-
 /** 07/11 : bilan de la dernière séance (notes /10, avis, à améliorer, comparaison avec la dernière pareille). */
 function ReviewCard({ dates, bump }: { dates: string[]; bump: number }) {
   const [r, setR] = useState<SessionReviewV | null>(null);
@@ -934,7 +916,7 @@ function WeekBars({ weeks }: { weeks: Array<{ from: string; sessions: number; vo
 
 const statTile = (v: ReactNode, l: string) => <div style={{ ...card, padding: '12px 12px', flex: 1, minWidth: 0 }}><div style={{ fontSize: 21, fontWeight: 700, letterSpacing: '-0.02em' }}>{v}</div><div style={{ fontSize: 12, color: F.muted, marginTop: 2 }}>{l}</div></div>;
 
-export default function SportScreen({ toast, go, o }: { toast: (t: string) => void; go?: (t: 'library' | 'scan') => void; o?: Overview }) {
+export default function SportScreen({ toast, go, o }: { toast: (t: string) => void; go?: (t: 'library' | 'scan' | 'body') => void; o?: Overview }) {
   const [d, setD] = useState<SportOverview | null>(null);
   const [err, setErr] = useState('');
   const [play, setPlay] = useState<SportSession | null>(null);
@@ -990,6 +972,8 @@ export default function SportScreen({ toast, go, o }: { toast: (t: string) => vo
   // 07/11 : semaine lundi → dimanche (jours passés + à venir), chaque jour cochable « faite / pas faite »
   const strip = [...(d.past ?? []), ...d.week].slice(0, 7);
   const statusOf = (date: string) => strip.find(w => w.date === date)?.status ?? null;
+  // 17/12 : objectif 3 séances → un jour raté reste gris tant que les 3 sont encore faisables (le reste = bonus), rouge seulement si la semaine est perdue
+  const stillOk = strip.filter(w => w.status === 'done').length + strip.filter(w => w.type && !w.skip && w.date >= (today ?? '') && w.status !== 'done' && w.status !== 'missed').length >= 3;
   const weekVol = d.stats.weeks[d.stats.weeks.length - 1]?.volume ?? 0;
   const prs = Object.fromEntries(d.stats.prs.map(p => [norm(p.ex), p.kg]));
   const dateLong = new Date().toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -1009,7 +993,7 @@ export default function SportScreen({ toast, go, o }: { toast: (t: string) => vo
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 4, marginTop: 12 }}>
         {strip.map(w => {
-          const done = w.status === 'done', sel = s?.date === w.date, live = w.status === 'en_cours', missed = w.status === 'missed';
+          const done = w.status === 'done', sel = s?.date === w.date, live = w.status === 'en_cours', missed = w.status === 'missed' && !stillOk;
           return (
             <button key={w.date} onClick={() => { vibrate(10); setPick(w.type || hDays[w.date] ? w.date : null); }} style={{ background: 'none', border: 'none', padding: 0, cursor: w.type || hDays[w.date] ? 'pointer' : 'default', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5, fontFamily: 'inherit' }}>
               <div style={{ fontSize: 11, fontWeight: 600, color: sel ? F.accent : F.muted }}>{SHORT_DAYS[dayOf(w.date)]!.slice(0, 1)}</div>
@@ -1059,7 +1043,11 @@ export default function SportScreen({ toast, go, o }: { toast: (t: string) => vo
       <H2>Statistiques</H2>
       <div style={{ display: 'flex', gap: 8 }}>{statTile(d.stats.monthSessions, 'Séances ce mois')}{statTile(d.stats.total, 'Au total')}{statTile(weekVol ? `${Math.round(weekVol / 100) / 10} t` : '—', 'Volume semaine')}</div>
       {d.stats.weeks.length > 1 && <div style={{ ...card, marginTop: 8 }}><div style={{ fontWeight: 600, fontSize: 14 }}>Séances par semaine</div><WeekBars weeks={d.stats.weeks} /></div>}
-      {d.stats.prs.length > 0 && <RecordsCard prs={d.stats.prs} />}
+      {go && <button onClick={() => { vibrate(8); try { localStorage.setItem('forme:body:view', 'records'); } catch { /* */ } go('body'); }} style={{ ...card, width: '100%', marginTop: 10, padding: '13px 14px', display: 'flex', alignItems: 'center', gap: 12, cursor: 'pointer', color: F.ink, fontFamily: 'inherit', textAlign: 'start' }}>
+        <Icon name="trophy" size={21} color={F.accent} />
+        <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: 'block', fontWeight: 650, fontSize: 15 }}>Mes records</span>{d.stats.prs[0] && <span style={{ display: 'block', fontSize: 12.5, color: F.muted, marginTop: 2 }}>Dernier : {d.stats.prs[0].ex}, {String(d.stats.prs[0].kg).replace('.', ',')} kg</span>}</span>
+        <Icon name="chevronRight" size={17} color={F.muted} />
+      </button>}
       {d.recent?.length > 0 && <>
         <H2>Historique</H2>
         <div style={{ display: 'grid', gap: 8 }}>
@@ -1087,7 +1075,7 @@ export default function SportScreen({ toast, go, o }: { toast: (t: string) => vo
 }
 
 /** Séances de sa femme : son propre programme, même mode séance. */
-export function ProgramSport({ toast, go }: { toast: (t: string) => void; go?: (t: 'library' | 'scan') => void }) {
+export function ProgramSport({ toast, go }: { toast: (t: string) => void; go?: (t: 'library' | 'scan' | 'body') => void }) {
   const [d, setD] = useState<ProgramView | null>(null);
   const [err, setErr] = useState('');
   const [play, setPlay] = useState(false);

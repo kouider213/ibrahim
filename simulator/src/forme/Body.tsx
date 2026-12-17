@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { forme, errText, compressImage, type Overview, type Photo, type Analysis, vibrate } from './api.ts';
-import { F, Title, Section, card, darkCard, btn, darkBtn, ghostBtn, Sheet, Spinner, LineChart, Ring, Stat, input, Chip } from './ui.tsx';
+import { F, Title, Section, card, darkCard, btn, darkBtn, ghostBtn, Sheet, Spinner, LineChart, Ring, Stat, input, Chip, Seg, useStored, More } from './ui.tsx';
 import { beep } from './Sport.tsx';
 import Insights from './Insights.tsx';
 import { GoalsCard } from './Goals.tsx';
@@ -171,6 +171,11 @@ function Camera({ ghost, onShot, onClose }: { ghost: string | null; onShot: (dat
 }
 
 export default function BodyScreen({ o, onO, toast }: { o: Overview; onO: (o: Overview) => void; toast: (t: string) => void }) {
+  // 17/12 : 9 écrans à faire défiler → 3 vues (Objectif / Photos / Records). Les autres profils gardent la page entière.
+  const me = o.uid === 'kouider';
+  const [tab, setTab] = useStored<'objectif' | 'photos' | 'records'>('forme:body:view', 'objectif', ['objectif', 'photos', 'records']);
+  const show = (t: typeof tab) => !me || tab === t;
+  const [allPh, setAllPh] = useState(false);
   const [pose, setPose] = useState<Photo['pose']>('face');
   const [cam, setCam] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -224,29 +229,33 @@ export default function BodyScreen({ o, onO, toast }: { o: Overview; onO: (o: Ov
   return (
     <div style={{ padding: '6px 18px 0' }}>
       <Title a="Ton" b="évolution" />
-      <div style={{ marginTop: -6, marginBottom: 12 }}><GoalsCard toast={toast} /></div>
+      {me && <div style={{ marginTop: -4, marginBottom: 14 }}><Seg value={tab} onChange={setTab} items={[['objectif', 'Objectif'], ['photos', 'Photos'], ['records', 'Records']]} /></div>}
+      {show('objectif') && <>
+      <div style={{ marginTop: me ? 0 : -6, marginBottom: 12 }}><GoalsCard toast={toast} /></div>
       <div style={{ display: 'flex', gap: 8 }}>
         <Stat v={`${cur}`.replace('.', ',')} l="kg aujourd'hui" />
         <Stat v={`${cur - start > 0 ? '+' : ''}${(cur - start).toFixed(1).replace('.', ',')}`} l="kg depuis le début" color={cur <= start ? F.green : F.accent} />
         {o.profile.targetKg ? <Stat v={`${Math.max(0, cur - o.profile.targetKg).toFixed(1).replace('.', ',')}`} l={`kg avant ${o.profile.targetKg}`} color={F.accent} /> : <Stat v="—" l="objectif à régler (profil)" />}
       </div>
-      {o.eta && <div style={{ ...card, marginTop: 10, display: 'flex', gap: 12, alignItems: 'center' }}><span style={{ fontSize: 30 }}>🎯</span><div><b>{o.profile.targetKg} kg vers le {o.eta.slice(8)}/{o.eta.slice(5, 7)}/{o.eta.slice(0, 4)}</b><div style={{ fontSize: 13, color: F.muted }}>à ton rythme actuel ({String(o.weightRate).replace('.', ',')} kg/semaine) — continue comme ça</div></div></div>}
+      {o.eta && !me && <div style={{ ...card, marginTop: 10, display: 'flex', gap: 12, alignItems: 'center' }}><span style={{ fontSize: 30 }}>🎯</span><div><b>{o.profile.targetKg} kg vers le {o.eta.slice(8)}/{o.eta.slice(5, 7)}/{o.eta.slice(0, 4)}</b><div style={{ fontSize: 13, color: F.muted }}>à ton rythme actuel ({String(o.weightRate).replace('.', ',')} kg/semaine) — continue comme ça</div></div></div>}
       {o.tooFast && <div style={{ ...card, marginTop: 10, background: 'color-mix(in srgb, #e09a12 14%, var(--f-card))', fontSize: 13.5, lineHeight: 1.4 }}><Ico e="⚠️" />Tu perds {o.weightRate} kg/semaine : un peu vite. Pour garder ton muscle : atteins tes {o.targets.p} g de protéines chaque jour et ne saute pas la muscu. {o.uid !== 'ami' ? 'Parles-en à ton médecin au prochain contrôle.' : ''}</div>}
       <div style={{ ...card, marginTop: 12 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><div style={{ fontWeight: 680 }}><Ico e="⚖️" />Courbe de poids</div>{o.weightRate != null && <div style={{ fontSize: 12.5, color: F.muted, fontWeight: 700 }}>{o.weightRate > 0 ? '−' : '+'}{Math.abs(o.weightRate)} kg/sem.</div>}</div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><div style={{ fontWeight: 680 }}><Ico e="⚖️" />Courbe de poids</div>{o.weightRate != null && <div style={{ fontSize: 12.5, color: F.muted, fontWeight: 700 }}>{o.weightRate > 0 ? '−' : '+'}{String(Math.abs(o.weightRate)).replace('.', ',')} kg/sem.</div>}</div>
         <LineChart points={o.weights.slice(-30).map(w => ({ x: w.date, y: w.kg }))} goal={o.profile.targetKg} digits={1} forecast={o.eta ? { x: o.eta, y: o.profile.targetKg } : null} />
         <div style={{ display: 'flex', gap: 8 }}>
-          <input inputMode="decimal" value={kg} onChange={e => setKg(e.target.value)} placeholder="Poids du jour (kg) — retape pour corriger" style={input} />
+          <input inputMode="decimal" value={kg} onChange={e => setKg(e.target.value)} placeholder="Poids du jour (kg)" style={input} />
           <button onClick={logKg} style={{ ...btn, padding: '0 18px' }}>OK</button>
         </div>
         <WeighIns weights={o.weights} onChanged={onO} toast={toast} />
       </div>
 
-      <Insights />
-      {o.uid === 'kouider' && <RecordsCard toast={toast} />}
+      <Insights part={me ? 'bilans' : undefined} toast={toast} />
+      </>}
+      {me && tab === 'records' && <><RecordsCard toast={toast} /><Insights part="regularite" /></>}
+      {show('photos') && <>
       <Section a="Photos" b="de suivi" right={o.photoDue ? '📸 à faire' : undefined} />
       <div style={{ ...darkCard }}>
-        <div style={{ fontSize: 14.5, lineHeight: 1.45, color: 'rgba(255,255,255,0.8)' }}>Même endroit, même lumière, même heure. Ta photo d'avant s'affiche en transparence pour te placer pareil. L'IA entoure ce qui a changé et te dit quoi travailler.</div>
+        <div style={{ fontSize: 14.5, lineHeight: 1.45, color: 'rgba(255,255,255,0.8)' }}>Même endroit, même lumière. Ta photo d'avant s'affiche en transparence pour te placer pareil.</div>
         <div style={{ display: 'flex', gap: 6, marginTop: 12 }}>
           {POSES.map(p => <button key={p.id} onClick={() => setPose(p.id)} style={{ ...ghostBtn, flex: 1, background: pose === p.id ? F.accent : 'rgba(255,255,255,0.08)', color: '#fff', border: 'none' }}>{p.label}</button>)}
         </div>
@@ -255,6 +264,7 @@ export default function BodyScreen({ o, onO, toast }: { o: Overview; onO: (o: Ov
         <button disabled={busy} onClick={() => fromGallery(false)} style={{ ...ghostBtn, width: '100%', marginTop: 8, background: 'rgba(255,255,255,0.08)', color: '#fff', border: 'none' }}><Ico e="🖼️" />Choisir une photo {POSES.find(p => p.id === pose)!.label.toLowerCase()} dans ma galerie</button>
         <input ref={gal} type="file" accept="image/*" hidden onChange={async e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) await shot(await compressImage(f)); else setAdaptAfter(false); }} />
       </div>
+      <More label="Adapter ma séance à mes photos">
       <div style={{ ...card, marginTop: 12 }}>
         <div style={{ fontWeight: 680, fontSize: 16 }}><Ico e="🎯" />Ce que je veux perdre ou améliorer</div>
         <div style={{ fontSize: 13, color: F.muted, margin: '4px 0 10px', lineHeight: 1.4 }}>Avec tes photos analysées, le coach refait ta prochaine séance exercice par exercice (programme + agenda).</div>
@@ -265,9 +275,10 @@ export default function BodyScreen({ o, onO, toast }: { o: Overview; onO: (o: Ov
         <button disabled={adapting} onClick={adapt} style={{ ...btn, width: '100%', display: 'flex', justifyContent: 'center', gap: 10, alignItems: 'center' }}>{adapting ? <><Spinner size={18} color="#fff" /> Le coach prépare ta séance…</> : goal.trim() ? '🎯 Adapter ma séance de demain' : '🎯 Le coach choisit pour moi (sans photo)'}</button>
         <div style={{ fontSize: 12.5, color: F.muted, marginTop: 8, lineHeight: 1.4 }}>Sans rien écrire, le coach regarde tes photos et te dit lui-même quoi perdre. Tu peux aussi envoyer ta photo à Dzaryx sur Telegram : il répond avec ta photo entourée ⭕ et refait ta séance.</div>
       </div>
+      </More>
       {o.photos.length > 0 && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginTop: 12 }}>
-          {o.photos.map(ph => (
+          {(allPh ? o.photos : o.photos.slice(0, 6)).map(ph => (
             <button key={ph.id} onClick={() => void openPhoto(ph)} style={{ position: 'relative', padding: 0, border: 'none', borderRadius: 14, overflow: 'hidden', aspectRatio: '3/4', background: F.dark, cursor: 'pointer' }}>
               {ph.url && <img src={ph.url} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
               <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '14px 6px 5px', background: 'linear-gradient(transparent, rgba(0,0,0,0.75))', color: '#fff', fontSize: 11, fontWeight: 680, textAlign: 'left' }}>{ph.date.slice(8)}/{ph.date.slice(5, 7)} · {ph.pose}{ph.weight ? ` · ${ph.weight} kg` : ''}</div>
@@ -276,6 +287,7 @@ export default function BodyScreen({ o, onO, toast }: { o: Overview; onO: (o: Ov
           ))}
         </div>
       )}
+      {o.photos.length > 6 && <button onClick={() => setAllPh(x => !x)} style={{ ...ghostBtn, width: '100%', marginTop: 8 }}>{allPh ? 'Réduire' : `Voir toutes mes photos (${o.photos.length})`}</button>}
 
       <Section a="Mensurations" right="+ Noter" onRight={() => setMOpen(true)} />
       <MeasureLine label="Tour de taille" points={o.measures.filter(m => m['taille'] != null).map(m => ({ date: String(m['date']), v: Number(m['taille']) }))} />
@@ -288,6 +300,7 @@ export default function BodyScreen({ o, onO, toast }: { o: Overview; onO: (o: Ov
           });
         })() : <div style={{ color: F.muted, fontSize: 14 }}>Le tour de taille dit souvent mieux la vérité que la balance (le muscle pèse lourd). Note-le toutes les 2 semaines.</div>}
       </div>
+      </>}
 
       <Sheet open={!!adapted} onClose={() => setAdapted(null)} title={<Title a="Ta séance" b="sur mesure" size={24} />}>
         {adapted && <><div style={{ ...card, fontSize: 14.5, lineHeight: 1.55, whiteSpace: 'pre-wrap' }}>{adapted.text}</div>

@@ -38,7 +38,8 @@ function Bars({ pts, color, goal, unit, fmt = fmtK }: { pts: Pt[]; color: string
   const max = Math.max(goal ?? 0, ...vals, 1) * 1.12;
   const bw = (W / pts.length) * 0.56, step = W / pts.length;
   const y = (v: number) => top + (H - top - bottom) * (1 - v / max);
-  const known = pts.filter(p => p.v != null && p.v > 0);
+  // 17/12 : la journée / la semaine en cours ne compte pas dans la moyenne (elle la tirait vers le bas chaque matin)
+  const all = pts.filter(p => p.v != null && p.v > 0), past = all.filter(p => !p.today), known = past.length ? past : all;
   const avg = known.length ? known.reduce((s, p) => s + (p.v ?? 0), 0) / known.length : null;
   const gid = `g${color.replace('#', '')}`;
   return (
@@ -74,47 +75,6 @@ function Bars({ pts, color, goal, unit, fmt = fmtK }: { pts: Pt[]; color: string
   );
 }
 
-function WeightArea({ weights, target }: { weights: Array<{ date: string; kg: number }>; target?: number | null }) {
-  const pts = weights.slice(-45);
-  if (pts.length < 2) return null;
-  const W = 320, H = 130, pad = 14;
-  const ks = pts.map(p => p.kg);
-  const lo = Math.min(...ks, target ?? Infinity) - 0.6, hi = Math.max(...ks) + 0.6;
-  const t0 = new Date(pts[0]!.date).getTime(), t1 = new Date(pts[pts.length - 1]!.date).getTime() || t0 + 1;
-  const x = (d: string) => ((new Date(d).getTime() - t0) / Math.max(1, t1 - t0)) * W;
-  const y = (k: number) => pad + (H - pad * 2) * (1 - (k - lo) / (hi - lo));
-  const line = pts.map((p, i) => `${i ? 'L' : 'M'}${x(p.date).toFixed(1)},${y(p.kg).toFixed(1)}`).join(' ');
-  const area = `${line} L${W},${H} L0,${H} Z`;
-  const first = pts[0]!.kg, last = pts[pts.length - 1]!.kg, diff = last - first;
-  const days = Math.max(1, Math.round((t1 - t0) / 86400000));
-  return (
-    <div style={{ ...card, marginTop: 10 }}>
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-        <span style={{ fontWeight: 650, fontSize: 15 }}>Poids</span>
-        <span style={{ fontSize: 12.5, color: F.muted }}>{days} derniers jours</span>
-        <span style={{ marginLeft: 'auto', fontSize: 13, fontWeight: 700, color: diff <= 0 ? F.green : F.gold, fontVariantNumeric: 'tabular-nums' }}>{diff > 0 ? '+' : ''}{diff.toFixed(1).replace('.', ',')} kg</span>
-      </div>
-      <div style={{ fontSize: 30, fontWeight: 700, letterSpacing: '-0.04em', margin: '2px 0 4px', fontVariantNumeric: 'tabular-nums' }}>{last.toFixed(1).replace('.', ',')}<span style={{ fontSize: 15, color: F.muted, fontWeight: 600 }}> kg</span></div>
-      <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ display: 'block', overflow: 'visible' }}>
-        <defs>
-          <linearGradient id="fw-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ff5a1f" stopOpacity={0.45} /><stop offset="1" stopColor="#ff2d55" stopOpacity={0} /></linearGradient>
-          <linearGradient id="fw-line" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#ff9a3c" /><stop offset="1" stopColor="#ff2d55" /></linearGradient>
-        </defs>
-        {target != null && target >= lo && target <= hi && <>
-          <line x1={0} x2={W} y1={y(target)} y2={y(target)} stroke={F.green} strokeWidth={1.4} strokeDasharray="5 4" />
-          <text x={4} y={y(target) - 5} fontSize={10} fontWeight={700} fill={F.green} fontFamily={F.mono}>objectif {String(target).replace('.', ',')} kg</text>
-        </>}
-        <motion.path d={area} fill="url(#fw-area)" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.8 }} />
-        <motion.path d={line} fill="none" stroke="url(#fw-line)" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round"
-          initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.1, ease: 'easeOut' }} />
-        <circle cx={x(pts[pts.length - 1]!.date)} cy={y(last)} r={5} fill="#ff2d55" stroke="var(--f-bg)" strokeWidth={2.5} />
-      </svg>
-      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: F.muted, fontFamily: F.mono, marginTop: 4 }}>
-        <span>{pts[0]!.date.slice(8)}/{pts[0]!.date.slice(5, 7)}</span><span>min {Math.min(...ks).toFixed(1)} · max {Math.max(...ks).toFixed(1)}</span><span>{pts[pts.length - 1]!.date.slice(8)}/{pts[pts.length - 1]!.date.slice(5, 7)}</span>
-      </div>
-    </div>
-  );
-}
 
 function Legend({ color, label, value, sub }: { color: string; label: string; value: ReactNode; sub: string }) {
   return (
@@ -188,13 +148,12 @@ export default function Dashboard({ o, weeks, weekDone, weekGoal, streak }: {
           : <Empty />)}
         {active === 'steps' && <Bars color={cur.color} unit="pas / jour" goal={STEP_GOAL}
           pts={w7.map(d => ({ label: dayL(d.date), v: d.date === today ? (o.day?.steps ?? d.steps) : d.steps, today: d.date === today }))} />}
-        {active === 'sleep' && <Bars color={cur.color} unit="h / nuit" goal={7} fmt={n => n.toFixed(1).replace('.', ',')}
+        {active === 'sleep' && <Bars color={cur.color} unit="h / nuit" goal={6} fmt={n => n.toFixed(1).replace('.', ',')}
           pts={w7.map(d => ({ label: dayL(d.date), v: d.sleep, today: d.date === today }))} />}
         {active === 'kcal' && <Bars color={cur.color} unit="kcal mangées" goal={o.targets?.kcal || undefined}
           pts={w7.map(d => ({ label: dayL(d.date), v: d.kcal || null, today: d.date === today }))} />}
       </div>
 
-      <WeightArea weights={o.weights ?? []} target={o.profile?.targetKg} />
     </>
   );
 }
