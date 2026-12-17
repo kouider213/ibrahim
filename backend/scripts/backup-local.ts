@@ -4,7 +4,7 @@
  * Lancer : cd backend && npx tsx --env-file ../.env scripts/backup-local.ts
  * Restaurer : scripts/backup-restore.ts
  */
-import { mkdirSync, writeFileSync, readdirSync, unlinkSync, existsSync, statSync } from 'fs';
+import { mkdirSync, writeFileSync, readdirSync, unlinkSync, existsSync, statSync, renameSync } from 'fs';
 import { dirname, join } from 'path';
 import axios from 'axios';
 import { env } from '../src/config/env';
@@ -31,12 +31,12 @@ async function listAll(bucket: string, prefix = ''): Promise<Array<{ path: strin
   }
 }
 
-async function mirrorStorage(): Promise<{ files: number; fresh: number; failed: number }> {
+async function mirrorStorage(): Promise<{ files: number; fresh: number; failed: number; mb: number }> {
   const { data } = await axios.get(`${env.SUPABASE_URL}/storage/v1/bucket`, { headers: H, timeout: 20_000 });
-  let files = 0, fresh = 0, failed = 0;
+  let files = 0, fresh = 0, failed = 0, bytes = 0;
   for (const b of data as Array<{ name: string }>) {
     for (const f of await listAll(b.name)) {
-      files++;
+      files++; bytes += Math.max(0, f.size);
       const dest = join(ROOT, 'storage', b.name, f.path);
       if (existsSync(dest) && (f.size < 0 || statSync(dest).size === f.size)) continue;
       try {
@@ -51,7 +51,20 @@ async function mirrorStorage(): Promise<{ files: number; fresh: number; failed: 
       }
     }
   }
-  return { files, fresh, failed };
+  return { files, fresh, failed, mb: Math.round(bytes / 1e6) };
+}
+
+/** 17/12 : prévenu AVANT la limite gratuite Supabase (1 Go de fichiers, 500 Mo de base), message Telegram direct (tgcall/outbox). */
+export function quotaNotice(filesMb: number, gzMb: number): string | null {
+  const l: string[] = [];
+  if (filesMb >= 800) l.push(`• Photos et vidéos : ${filesMb} Mo sur 1000`);
+  if (gzMb >= 40) l.push(`• Base de données : elle approche des 500 Mo (sauvegarde de ${gzMb} Mo compressée)`);
+  return l.length ? `⚠️ Supabase : bientôt la limite gratuite\n${l.join('\n')}\n\nDemande à Claude de lancer le ménage (anciennes pubs, vieux journal).` : null;
+}
+function tellKouider(text: string): void {
+  const tg = join(import.meta.dirname ?? __dirname, '..', '..', 'tgcall'), name = `${new Date().toISOString().replace(/\D/g, '').slice(0, 14)}-quota.txt`;
+  writeFileSync(join(tg, `.${name}.tmp`), text);
+  renameSync(join(tg, `.${name}.tmp`), join(tg, 'outbox', name));
 }
 
 (async () => {
@@ -62,6 +75,8 @@ async function mirrorStorage(): Promise<{ files: number; fresh: number; failed: 
   writeFileSync(file, d.gz, { mode: 0o600 });
   for (const old of readdirSync(dir).filter(f => /^dzaryx-.*\.json\.gz$/.test(f)).sort().reverse().slice(KEEP)) unlinkSync(join(dir, old));
   const st = await mirrorStorage().catch(err => { console.warn('storage:', err instanceof Error ? err.message : err); return null; });
+  const q = quotaNotice(st?.mb ?? 0, Math.round(d.gz.length / 1e6));
+  if (q) try { tellKouider(q); } catch (e) { console.warn('alerte quota:', e); }
   await stampBackup('vps', d, `VPS ${file}${st ? ` + ${st.files} fichiers (${st.fresh} nouveaux${st.failed ? `, ${st.failed} en échec` : ''})` : ' (photos : échec)'}`);
   console.log(`${new Date().toISOString()} OK ${d.tables} tables, ${d.rows} lignes, ${Math.round(d.gz.length / 1024)} Ko → ${file}`
     + (d.failed.length ? ` | illisibles: ${d.failed.join(' ; ')}` : '') + (st ? ` | storage ${st.files} fichiers, ${st.fresh} nouveaux, ${st.failed} échecs` : ''));

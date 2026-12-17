@@ -7,6 +7,7 @@ Base disparue (nom DNS inexistant) depuis 11h05. Conséquences : alertes WhatsAp
 - `onWaNew` : une discussion = un seul traitement à la fois ; base en panne = jamais de réponse seule.
 - Dates en arabe et darija reconnues (« من 29 حتي 2 »).
 - « Complet jusqu'à début janvier » PROPOSÉ (jamais envoyé seul) aux clients WhatsApp/TikTok dont la location commence entre le 17 et le 31/12, dans leur langue ; sauf voiture confirmée par Kouider ou location déjà en cours/à venir (`no-dispo.ts` FULL).
+- Rester en gratuit : `scripts/menage-gratuit.ts` (pubs > 14 j retirées si copie VPS identique, vieux job_runs ; à lancer au retour de la base) et alerte Telegram à 800 Mo de fichiers dans `backup-local.ts`.
 - Test : src/tests/base-en-panne.test.ts.
 
 ## 2026-12-17 (4) — Dzaryx comprend mieux et réveille mieux
