@@ -92,6 +92,9 @@ Réponds UNIQUEMENT avec le texte de la réponse, rien d'autre.${extra ? `\n${ex
   let out = r.text.trim().replace(/^["«]\s*|\s*["»]$/g, '').slice(0, 700);
   if (out && it.text && !CL.replyMatches(it.text, out)) out = await CL.rewriteInLang(out, it.text).catch(() => out);   // 26/11 langue du client
   if (out && ND.claimsAvailability(out) && !(await ND.hasConfirmation(it.name).catch(() => false))) out = ND.checkingText(CL.detectClientLang(it.text || convo), `${it.text} ${convo.slice(-600)}`);   // 26/11 jamais de dispo promise
+  // 17/12 : complet jusqu'à début janvier (dates du client dans la discussion privée, pas encore dit)
+  if (it.kind === 'dm' && !extra && !ND.FULL_RE.test(convo) && !/\b(1[7-9]|2\d|3[0-4])\s*ans\b/i.test(it.text) && await ND.fullFor(it.name, it.text)
+    && !(await import('./client-memory.js').then(m => m.hasUpcomingBooking('tt', it.name)).catch(() => true))) return ND.fullText(CL.detectClientLang(it.text));
   // 29/11 Kouider : la 1re réponse à une demande de location (dates + âge) donne la fourchette 25-55 €/jour
   if (out && it.kind === 'dm' && !extra && /\b35\b/.test(out) && !/\b25\b/.test(out)) out = withPriceRange(out, CL.detectClientLang(it.text || convo));
   return out;

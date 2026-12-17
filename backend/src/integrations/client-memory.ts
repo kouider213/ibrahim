@@ -584,6 +584,15 @@ export async function memoireClientTool(input: Record<string, unknown>): Promise
   return '❌ action inconnue (fiche, messages, cherche, liste, note, refus, alerte, promesse_faite, doublons, fusionne, reviennent, oublie)';
 }
 
+/** 17/12 : une location en cours ou à venir → jamais « on est complet » à ce client. Base muette = on ne sait pas → vrai. */
+export async function hasUpcomingBooking(ch: Ch, chat: string): Promise<boolean> {
+  try {
+    if (!(await import('./db-breaker.js')).dbReachable()) return true;
+    const r = await resolve(ch, chat, false); if (!r) return false;
+    const today = new Date().toISOString().slice(0, 10);
+    return (await bookingsOf(r.c)).filter(REAL_BK).some(b => String(b.end_date ?? '').slice(0, 10) >= today);
+  } catch { return true; }
+}
 /**
  * 07/12 Kouider : « Dzaryx ne doit JAMAIS répondre seul à un client avec qui on a déjà parlé sans mon accord ».
  * Déjà parlé = la fiche garde une réponse de FIK qui n'est pas un message automatique de Dzaryx (isBot), ou une location.
