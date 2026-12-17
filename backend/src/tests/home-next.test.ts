@@ -30,5 +30,13 @@ assert.equal(startOf('Passeport : vérifier la date pour le vol du 06/03').go, u
 assert.deepEqual(startOf('Ranger le garage'), {});
 assert.deepEqual(weekOf({ '2026-12-17': 2, '2026-12-11': 1, '2026-12-10': 4 }, '2026-12-17'), { week: 3, prev: null });
 assert.deepEqual(weekOf({ '2026-12-17': 2, '2026-12-10': 4, '2026-12-01': 1 }, '2026-12-17'), { week: 2, prev: 4 });
+const road = { go: 'Partez maintenant · la salle', road: 'Route fluide vers la salle', late: '' };
+assert.equal(decideNext({ ...base, road })[0]!.title, 'Pars maintenant · la salle');
+assert.ok(!ks({ road: { ...road, go: "Départ dans l'heure · la salle" } }).some(k => k.startsWith('route:')));      // trop tôt : on ne le presse pas
+const moves = [{ id: 'm1', kind: 'arrivee' as const, client: 'Client C', car: 'Voiture', date: '2026-12-17', time: '18:05', missing: ['contrat'] }, { id: 'm2', kind: 'retour' as const, client: 'Client D', car: 'Voiture', date: '2026-12-18', time: null, missing: [] }];
+assert.deepEqual(ks({ moves, mode: 'travail' }), ['wa:a', 'arrivee:m1']);                           // seulement aujourd'hui
+assert.ok(!ks({ cash: 100, hhmm: '19:59' }).includes('caisse'));
+assert.ok(ks({ cash: 100, hhmm: '20:00' }).includes('caisse'));
+assert.ok(!ks({ cash: 100, hhmm: '21:00', cashChecked: true }).includes('caisse'));
 console.log('✅ home-next');
 process.exit(0);
