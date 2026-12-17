@@ -7,6 +7,7 @@ Trouvé dans les journaux du 15 au 17/12.
 - **Départ salle** : 4 messages → 1 (Waze, séance, musique).
 - **Cerveau figé** : le relais part sur un autre modèle, plus sur le même avec une autre clé (`relayOrder()`).
 - Fiche client : plus de conseil « dis-lui qu'une voiture l'attend ».
+- « Ça va comment les résas ? », « ma journée était comment ? » : plus de recherche internet sur ses questions privées (`world-facts.ts`).
 
 ## 2026-12-17 (3) — FORME : affichage vérifié page par page (v399)
 42 écrans photographiés (pages, fenêtres, séance en direct), thèmes clair et sombre, largeurs 320 / 375 / 390.

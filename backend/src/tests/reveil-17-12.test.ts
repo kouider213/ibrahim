@@ -2,6 +2,7 @@
 import { justAwake, awakeReply, wakeMessageDue } from '../integrations/morning-routine.js';
 import { stripCtx, stripNotifs } from '../integrations/strip-ctx.js';
 import { detectMood } from '../orchestrator/mood-detector.js';
+import { isKnowledgeQuestion } from '../integrations/world-facts.js';
 import { relayOrder, fallbackEndpoints } from '../integrations/agentic-fallback.js';
 let ko = 0; const t = (n: string, c: boolean, i: unknown = '') => { console.log(`${c ? '✅' : '❌'} ${n}`, c ? '' : i); if (!c) ko++; };
 async function main() {
@@ -13,6 +14,8 @@ async function main() {
   t('humeur = pas en colère', detectMood(stripCtx(notif), 11).mood !== 'angry', detectMood(stripCtx(notif), 11));
   t('relais = autre modèle', relayOrder([{ model: 'a' }, { model: 'a' }, { model: 'b' }, { model: 'b' }]).map(e => e.model).join('') === 'abab');
   t('relais 1 seul modèle', relayOrder([{ model: 'a' }, { model: 'a' }]).length === 2 && relayOrder([]).length === 0);
+  for (const q of ['ça va comment les résas ? c\'est quoi la suite', 'ma journée était comment ?', 'comment va mon business ce mois']) t(`pas d'internet : ${q}`, !isKnowledgeQuestion(q));
+  t('internet gardé', isKnowledgeQuestion('pourquoi mon poids stagne en ce moment ?'));
   console.log('cerveaux :', fallbackEndpoints().slice(0, 4).map(e => e.name).join(' → '));
   console.log('réponse réveil :', await awakeReply()); console.log('message réveil à venir :', await wakeMessageDue());
   console.log(ko ? `❌ ${ko} échec(s)` : '✅ tout passe'); process.exit(ko ? 1 : 0);
