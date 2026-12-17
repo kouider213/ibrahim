@@ -4,6 +4,8 @@
  * No external deps — pure string logic.
  */
 
+import { stripCtx } from '../integrations/strip-ctx.js';
+
 // ── Typo corrections (French / Darija / Business) ────────────────────────────
 
 const TYPO_MAP: Record<string, string> = {
@@ -14,7 +16,6 @@ const TYPO_MAP: Record<string, string> = {
   'passepoort':     'passeport',
   'passeprt':       'passeport',
   'permi':          'permis',
-  'permit':         'permis',
   'permiss':        'permis',
   'permist':        'permis',
   // Réservation
@@ -34,11 +35,9 @@ const TYPO_MAP: Record<string, string> = {
   'beringo':        'berlingo',
   'brlingo':        'berlingo',
   'jougger':        'jogger',
-  'jogger':         'jogger',
   'sandaro':        'sandero',
   'sanderos':       'sandero',
   'creeta':         'creta',
-  'duster':         'duster',
   'jumpee':         'jumpy',
   'jumpyy':         'jumpy',
   // Paiement
@@ -48,16 +47,6 @@ const TYPO_MAP: Record<string, string> = {
   // Client
   'cleint':         'client',
   'clinet':         'client',
-  // Envoyer
-  'envoi':          'envoie',
-  'envoyer':        'envoie',
-  'envois':         'envoie',
-  // Ouvrir
-  'ouvrir':         'ouvre',
-  'ouvres':         'ouvre',
-  // Lancer
-  'lancer':         'lance',
-  'lances':         'lance',
   // WhatsApp
   'whatsap':        'whatsapp',
   'watsapp':        'whatsapp',
@@ -66,9 +55,7 @@ const TYPO_MAP: Record<string, string> = {
   'stp':            's\'il te plaît',
   'svp':            's\'il vous plaît',
   'jsp':            'je sais pas',
-  'jc':             'je comprends pas',
   'bcp':            'beaucoup',
-  'pr':             'pour',
   'tt':             'tout',
   'mnt':            'maintenant',
   'dc':             'donc',
@@ -76,10 +63,7 @@ const TYPO_MAP: Record<string, string> = {
   'pcq':            'parce que',
   'tjrs':           'toujours',
   'qd':             'quand',
-  'ns':             'nous',
-  'vs':             'vous',
   'ke':             'que',
-  'ki':             'qui',
   'dac':            'd\'accord',
   'dak':            'd\'accord',
   'jpp':            'j\'en peux plus',
@@ -88,74 +72,23 @@ const TYPO_MAP: Record<string, string> = {
   'koi':            'quoi',
   'ouai':           'oui',
   'wai':            'oui',
-  'sah':            'oui vrai',
-  // Erreurs Whisper communes (accent algérien)
-  'réservations':   'réservation',
-  'disponibilités': 'disponibilité',
-  'voitures':       'voiture',
-  'clients':        'client',
-  'paiements':      'paiement',
-  // Darija phonetica fréquente
-  'ntiya':          'toi',
-  'ntia':           'toi',
-  'ana':            'moi',
-  'wesh':           'quoi',
-  'wach':           'est-ce que',
-  'baraka':         'assez',
-  'yallah':         'allez',
-  'inchallah':      'inch\'allah',
 };
 
 // ── Synonym expansion ─────────────────────────────────────────────────────────
 
+// 17/12 : table vidée de tout ce qui changeait le SENS de ses phrases avant le cerveau : « ma montre » → « ma affiche »,
+// « mon bilan » → « mon rapport financier », « la balance » → « la envoie », « 200 pièces » → « 200 documents »,
+// « ma carte » → « mon document », « j'ai pris la prise » → « indisponible », « clients » → « client ». Le cerveau comprend ses mots tels quels.
 const SYNONYM_MAP: Record<string, string> = {
-  // Document aliases
-  "papier":         "document",
-  "papiers":        "documents",
-  "pièce":          "document",
-  "pièces":         "documents",
-  "doc":            "document",
-  "docs":           "documents",
-  "carte":          "document",
-  "id":             "identité",
-  // Action aliases
-  "montre":         "affiche",
-  "montre-moi":     "affiche",
-  "vas-y":          "confirme",
-  "go":             "confirme",
-  "fais":           "exécute",
-  "balance":        "envoie",
-  "file":           "envoie",
-  // "mets" → "ouvre" retiré 18/11 : « mets une alarme » devenait « ouvre une alarme »
   "ouvre-le":       "ouvre",
   "lance-le":       "lance",
-  // Rapport aliases
-  "chiffres":       "rapport financier",
-  "bilan":          "rapport financier",
-  "stats":          "statistiques",
-  // Disponibilité
-  "libre":          "disponible",
-  "occupée":        "indisponible",
-  "prise":          "indisponible",
 };
 
 // ── Short-message expansion ───────────────────────────────────────────────────
 // Maps ultra-short messages to clearer intent when no pending action exists
 
+// 17/12 : « oui » → « oui, confirme » et « non » → « non, annule » retirés (« tu as mal au dos ? — non » devenait une annulation)
 const SHORT_EXPAND: Record<string, string> = {
-  'oui':        'oui, confirme',
-  'non':        'non, annule',
-  'ok':         'ok, continue',
-  'oki':        'ok, continue',
-  'd\'accord':  'ok, confirme',
-  'yep':        'oui, confirme',
-  'yup':        'oui, confirme',
-  'nan':        'non, annule',
-  'nope':       'non, annule',
-  'envoie':     'envoie le document',
-  'envoyer':    'envoie le document',
-  'affiche':    'affiche le résultat',
-  'montre':     'affiche le résultat',
   'le vrai':    'envoie l\'original',
   'l\'original':'envoie l\'original',
   'l\'original doc': 'envoie le document original',
@@ -166,23 +99,28 @@ const SHORT_EXPAND: Record<string, string> = {
 export interface NormalizedMessage {
   original:  string;
   normalized: string;
+  own:       string;   // ses mots seuls, sans les blocs de contexte
   corrections: string[];
   isShort:   boolean;
 }
 
 export function normalizeMessage(raw: string): NormalizedMessage {
   const original = raw;
-  let text = raw.trim();
+  // 17/12 : seulement SES mots — les blocs [Notifications…], [Contexte…] ajoutés devant restent intacts
+  // (« prise » y devenait « indisponible ») et ne font plus croire que le message est long.
+  const own = stripCtx(raw), whole = raw.trimEnd();
+  const prefix = own && whole.endsWith(own) ? whole.slice(0, whole.length - own.length) : '';
+  let text = prefix || !whole.startsWith('[') ? own : whole;
   const corrections: string[] = [];
 
   // 1. Normalize whitespace
-  text = text.replace(/\s+/g, ' ');
+  text = text.replace(/[^\S\n]+/g, ' ');
 
   // 2. Detect short message
   const isShort = text.split(/\s+/).length <= 3;
 
   // 3. Typo correction (word by word)
-  const words = text.split(/\s+/);
+  const words = text.split(/(\s+)/);   // séparateurs gardés : ses retours à la ligne restent
   const fixedWords = words.map(word => {
     const lower = word.toLowerCase().replace(/[.,!?;:]+$/, '');
     if (TYPO_MAP[lower]) {
@@ -191,7 +129,7 @@ export function normalizeMessage(raw: string): NormalizedMessage {
     }
     return word;
   });
-  text = fixedWords.join(' ');
+  text = fixedWords.join('');
 
   // 4. Synonym expansion (phrase-level, longest match first)
   const synonymEntries = Object.entries(SYNONYM_MAP).sort((a, b) => b[0].length - a[0].length);
@@ -210,7 +148,7 @@ export function normalizeMessage(raw: string): NormalizedMessage {
     text = SHORT_EXPAND[lowerText];
   }
 
-  return { original, normalized: text, corrections, isShort };
+  return { original, normalized: prefix + text, own: text, corrections, isShort };
 }
 
 function escapeRegex(s: string): string {

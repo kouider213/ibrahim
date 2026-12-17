@@ -44,7 +44,7 @@ export async function preprocessMessage(
   const normalized = normalizeMessage(rawMessage);
 
   // ── Step 2: Extract entities ─────────────────────────────────────────────
-  const entities = extractEntities(normalized.normalized, knownClientNames);
+  const entities = extractEntities(normalized.own, knownClientNames);
 
   // ── Step 3: Resolve pending action ───────────────────────────────────────
   const pendingAction = await getPendingAction(sessionId);
@@ -53,7 +53,7 @@ export async function preprocessMessage(
   let processedMessage = normalized.normalized;
 
   if (pendingAction) {
-    const reply = resolveReply(normalized.normalized);
+    const reply = resolveReply(normalized.own);
 
     if (reply === 'confirm' || reply === 'cancel') {
       // Clear the pending action — it's resolved

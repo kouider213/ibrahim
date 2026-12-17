@@ -7,6 +7,7 @@ import { formatPricingTable } from '../config/pricing.js';
 import type { Message } from '../integrations/claude-api.js';
 import { loadCompactionSummary } from './compaction.js';
 import { detectLanguage } from './language-detector.js';
+import { stripCtx, stripNotifs } from '../integrations/strip-ctx.js';
 import { buildMemoryContext, type MemoryContextResult } from './memory-selector.js';
 import { detectMood, saveMoodSession, type MoodResult } from '../orchestrator/mood-detector.js';
 import { getClientProfile } from '../orchestrator/client-intelligence.js';
@@ -125,28 +126,31 @@ export async function buildContext(
   actor:       OrgMember = DEFAULT_MEMBER,
   textOnly:    boolean = false,
 ): Promise<ConversationContext> {
-  const needsNews     = /actualit|news|journal|presse|info/i.test(userMessage);
-  const needsFinance  = /combien|gagn|b[eé]n[eé]fice|revenu|profit|finance|rapport|mois|argent|kouider|houari|part.*houari|part.*kouider|total|depuis.*janvier|d[eé]but.*ann[eé]e|cette.*ann[eé]e|bilan/i.test(userMessage);
-  const needsAnnualFinance = /depuis.*janvier|d[eé]but.*ann[eé]e|cette.*ann[eé]e|bilan.*ann[eé]e|ann[eé]e.*enti[eè]re|rapport.*ann[eé]e|ann[eé]e.*compl[eè]te/i.test(userMessage);
-  const needsCalendar = /agenda|calendrier|rendez|event|demain|cette semaine/i.test(userMessage);
-  const needsReminders = /rappel|alerte|urgent|priorit|demain|arrivée|retour|passeport|acompte|prépare/i.test(userMessage);
+  // 17/12 : 13 messages sur 15 étaient lus « en colère (5/5) », en darija et « urgents » à cause du texte de SES PROPRES notifications
+  // collées devant → humeur, langue et urgence sur ses mots seuls ; sujets et données sur le message sans les notifications.
+  const own = stripCtx(userMessage), ask = stripNotifs(userMessage) || userMessage;
+  const needsNews     = /actualit|news|journal|presse|info/i.test(ask);
+  const needsFinance  = /combien|gagn|b[eé]n[eé]fice|revenu|profit|finance|rapport|mois|argent|kouider|houari|part.*houari|part.*kouider|total|depuis.*janvier|d[eé]but.*ann[eé]e|cette.*ann[eé]e|bilan/i.test(ask);
+  const needsAnnualFinance = /depuis.*janvier|d[eé]but.*ann[eé]e|cette.*ann[eé]e|bilan.*ann[eé]e|ann[eé]e.*enti[eè]re|rapport.*ann[eé]e|ann[eé]e.*compl[eè]te/i.test(ask);
+  const needsCalendar = /agenda|calendrier|rendez|event|demain|cette semaine/i.test(ask);
+  const needsReminders = /rappel|alerte|urgent|priorit|demain|arrivée|retour|passeport|acompte|prépare/i.test(ask);
 
   // Détection client mentionné dans le message — large net pour injecter profil + cerveau
   const clientMentionMatch =
-    userMessage.match(/(?:client|résa(?:ervation)?|document|dossier|profil|infos?|préfère|loue|arrive|vient|paye)\s+(?:de\s+|sur\s+|pour\s+)?([A-ZÀ-ÿ][a-zà-ÿ]+(?:\s+[A-ZÀ-ÿ][a-zà-ÿ]+)?)/i)
-    ?? userMessage.match(/([A-ZÀ-ÿ][a-zà-ÿ]+(?:\s+[A-ZÀ-ÿ][a-zà-ÿ]+)?)\s+(?:réserve|loue|veut|demande|arrive|vient|prend|préfère)/i)
-    ?? userMessage.match(/(?:c'est qui|c est qui|qui est|profil de?)\s+([A-ZÀ-ÿ][a-zà-ÿ]+(?:\s+[A-ZÀ-ÿ][a-zà-ÿ]+)?)/i);
+    ask.match(/(?:client|résa(?:ervation)?|document|dossier|profil|infos?|préfère|loue|arrive|vient|paye)\s+(?:de\s+|sur\s+|pour\s+)?([A-ZÀ-ÿ][a-zà-ÿ]+(?:\s+[A-ZÀ-ÿ][a-zà-ÿ]+)?)/i)
+    ?? ask.match(/([A-ZÀ-ÿ][a-zà-ÿ]+(?:\s+[A-ZÀ-ÿ][a-zà-ÿ]+)?)\s+(?:réserve|loue|veut|demande|arrive|vient|prend|préfère)/i)
+    ?? ask.match(/(?:c'est qui|c est qui|qui est|profil de?)\s+([A-ZÀ-ÿ][a-zà-ÿ]+(?:\s+[A-ZÀ-ÿ][a-zà-ÿ]+)?)/i);
   const mentionedClient = clientMentionMatch?.[1] ?? null;
 
   const now = new Date();
 
   // Coding: deep history. Action intents: minimal history (3 msgs) to avoid echoing old confirmations. Default: 10.
-  const isCodingContext = /code|fichier|github|railway|deploy|typescript|modifier|écrire|programme|lire|debug|erreur|push|commit/i.test(userMessage);
-  const historyLimit = isCodingContext ? 20 : isActionIntent(userMessage) ? 3 : 10;
+  const isCodingContext = /code|fichier|github|railway|deploy|typescript|modifier|écrire|programme|lire|debug|erreur|push|commit/i.test(ask);
+  const historyLimit = isCodingContext ? 20 : isActionIntent(ask) ? 3 : 10;
 
   // ── Mode urgence ──────────────────────────────────────────────────────────
   const URGENCY_RE = /\burgence\b|ibrahim urgence|mode urgence|priorit[eé] max/i;
-  if (URGENCY_RE.test(userMessage)) {
+  if (URGENCY_RE.test(own)) {
     await redis.set('user:urgency_mode', '1', 'EX', 1800).catch(() => {}); // 30 min TTL
   }
   const inUrgencyMode = (await redis.get('user:urgency_mode').catch(() => null)) === '1';
@@ -158,7 +162,7 @@ export async function buildContext(
 
   const sixHoursAgo = new Date(now.getTime() - 6 * 60 * 60 * 1000).toISOString();
 
-  const needsEpisodes = /histoire|passé|récemment|dernière fois|avant|souvenir|rappelle|episode/i.test(userMessage);
+  const needsEpisodes = /histoire|passé|récemment|dernière fois|avant|souvenir|rappelle|episode/i.test(ask);
 
   // Inject reminders: always in morning (before noon Oran time), or when explicitly requested
   const oranHour = parseInt(
@@ -189,7 +193,7 @@ export async function buildContext(
     needsNews     ? getAlgeriaNews(4).catch(() => [])                                            : Promise.resolve([]),
     needsCalendar ? listUpcomingEvents(10).catch(() => [])                                       : Promise.resolve([]),
     needsFinance  ? getFinancialReport(now.getFullYear(), needsAnnualFinance ? undefined : now.getMonth() + 1).catch(() => null)  : Promise.resolve(null),
-    buildMemoryContext(userMessage, 300, actor.ownerKey === 'houari' ? 'houari' : 'kouider'),
+    buildMemoryContext(ask, 300, actor.ownerKey === 'houari' ? 'houari' : 'kouider'),
     getRecentUserMessages(40).catch(() => [] as string[]),
     loadCompactionSummary(sessionId).catch(() => null),
     mentionedClient ? getClientProfile(mentionedClient, actor.ownerKey).catch(() => null) : Promise.resolve(null),
@@ -220,10 +224,10 @@ export async function buildContext(
     new Intl.DateTimeFormat('fr-BE', { timeZone: 'Europe/Brussels', hour: 'numeric', hour12: false }).format(now),
     10,
   );
-  const mood = detectMood(userMessage, hourBruxelles, actor.displayName);
+  const mood = detectMood(own, hourBruxelles, actor.displayName);
   // Sauvegarder en background (non-bloquant)
   if (mood.mood !== 'normal') {
-    saveMoodSession(sessionId, mood, userMessage).catch(() => {});
+    saveMoodSession(sessionId, mood, own).catch(() => {});
   }
 
   const rulesText = rules.length > 0
@@ -458,7 +462,7 @@ ${financeReport.bookings.map((b: any) => `- ${b.client_name} | ${b.car_name} | $
   const jarvis4Text = isHouari ? '' : await import('../integrations/conscience.js').then(m => m.jarvis4Context()).catch(() => '');
   const pubText = isHouari ? '' : await import('../marketing/tiktok-pub.js').then(m => m.pubStatusContext()).catch(() => '');
 
-  let langDetection = detectLanguage(userMessage);
+  let langDetection = detectLanguage(own || ask);
   // Actor preferred language override
   if (actor.ownerKey === 'houari') {
     // Houari = MIROIR de langue : français→français, espagnol→espagnol,
@@ -481,7 +485,7 @@ ${financeReport.bookings.map((b: any) => `- ${b.client_name} | ${b.car_name} | $
     // Kouider = MIROIR de langue aussi : il peut parler darija/arabe, espagnol, anglais ou français.
     // Écriture arabe → darija oranaise. Darija en lettres latines / mélange → français (il parle surtout
     // français et le STT invente parfois de la darija sur du français → jamais de réponse en écriture arabe).
-    if (['darija', 'fr+darija'].includes(langDetection.lang) && !/[\u0600-\u06FF]/.test(userMessage)) {
+    if (['darija', 'fr+darija'].includes(langDetection.lang) && !/[\u0600-\u06FF]/.test(own)) {
       langDetection = {
         lang:       'fr',
         label:      'Français + touche darija latine (Kouider)',
@@ -497,7 +501,7 @@ ${financeReport.bookings.map((b: any) => `- ${b.client_name} | ${b.car_name} | $
       langDetection = { lang: 'es', label: 'Espagnol (Kouider)', systemHint: 'LANGUE: Kouider a écrit en espagnol → réponds en ESPAGNOL, naturel.' };
     } else if (langDetection.lang === 'en') {
       langDetection = { lang: 'en', label: 'Anglais (Kouider)', systemHint: 'LANGUE: Kouider a écrit en anglais → réponds en anglais.' };
-    } else if (langDetection.lang === 'unknown' || userMessage.trim().length < 6) {
+    } else if (langDetection.lang === 'unknown' || own.trim().length < 6) {
       langDetection = {
         lang:       'fr',
         label:      'Français (défaut Kouider)',
@@ -509,9 +513,9 @@ ${financeReport.bookings.map((b: any) => `- ${b.client_name} | ${b.car_name} | $
   // Sinon (français/espagnol/anglais) on ne charge PAS ce vocab → pas de fuite "Labas sahbi" en français.
   // Darija 100 % oranaise + connaissance d'Oran/Algérie (Kouider 2026-10-29) — voir config/oran-knowledge.ts.
   // 04/11 : question SUR la darija en français (« ça veut dire quoi rani mqalleq ? ») → le lexique aussi, sinon sens inventé
-  const asksDarija = /\b(darija|dz|alg[ée]rien|oranais|en arabe|veut dire|signifie|traduis|traduction)\b/i.test(userMessage);
+  const asksDarija = /\b(darija|dz|alg[ée]rien|oranais|en arabe|veut dire|signifie|traduis|traduction)\b/i.test(ask);
   const darijaGuide = (langDetection.lang === 'darija' || asksDarija ? `\n${ORAN_DARIJA_GUIDE}` : '')
-    + (langDetection.lang === 'darija' || ORAN_TOPIC_RE.test(userMessage) ? `\n${ORAN_KNOWLEDGE}` : '');
+    + (langDetection.lang === 'darija' || ORAN_TOPIC_RE.test(ask) ? `\n${ORAN_KNOWLEDGE}` : '');
 
   const actorPersonaText = isHouari
     ? `\n\nIDENTITÉ DZARYX — HOUARI:\nTu es le Dzaryx personnel de HOUARI — grand patron du DOUBA GROUPE.\nPROFIL HOUARI:\n• PDG / Grand patron — Douba Groupe (Oran, Algérie)\n• Secteurs: immobilier + location de voiture\n• Basé physiquement à ORAN, quartier HAY BADR (Cité Badr) — il gère les opérations terrain en direct\n• Coordonnées bureau: Hay Badr, Oran (Maps: 0xd7e89959facae1d:0x4be5a279c4105451)\n• Associé avec Kouider pour la partie location voiture (Fik Conciergerie)\nLANGUE — MIROIR DE HOUARI:\nAdapte ta langue à celle de Houari : s'il écrit en FRANÇAIS → réponds 100% en français (zéro mot de darija, pas de "labas/sahbi/khoya") ; en ESPAGNOL → réponds en espagnol ; en ARABE/darija → réponds en DARIJA 100% ORANAISE (dialecte d'Oran غران, JAMAIS marocain ni autre).${darijaGuide}\nFOCUS: priorité aux infos et réservations de Houari (rented_by="Houari"). Tu connais aussi les infos de Kouider et la vision globale Douba Groupe.\nRENTED_BY PAR DÉFAUT: quand Houari crée une réservation → rented_by="Houari" automatiquement.\nIMPORTANT: Houari est le PATRON. Traite-le avec respect — patron niveau PDG, pas simple employé. Connais ses deux activités (immo + location).\n${vipList}`
@@ -535,8 +539,8 @@ ${financeReport.bookings.map((b: any) => `- ${b.client_name} | ${b.car_name} | $
   // 04/11 (Kouider : « je veux / je souhaite » → exemples « la voiture prête à 9h », clients…) : question générale
   // (langue, culture, histoire, science…) sans aucun mot business → on n'envoie PAS les données FIK au cerveau
   const { factualQuestion } = await import('../integrations/anthropic-compat.js');
-  const generalQ = factualQuestion(userMessage)
-    && !/\b(fik|voitures?|v[ée]hicules?|clients?|r[ée]sa|r[ée]serv|locations?|lou[eé]|flotte|prix|tarif|houari|prospect|site|chiffre|argent|€|euros?|dinars?|caisse|cash|business|entreprise|boite|bo[iî]te|agence|clio|fiat|duster|jumpy|berlingo|jogger|dacia|renault|peugeot|garage|contrat|facture|paiement|agenda|rdv|rendez)/i.test(userMessage);
+  const generalQ = factualQuestion(ask)
+    && !/\b(fik|voitures?|v[ée]hicules?|clients?|r[ée]sa|r[ée]serv|locations?|lou[eé]|flotte|prix|tarif|houari|prospect|site|chiffre|argent|€|euros?|dinars?|caisse|cash|business|entreprise|boite|bo[iî]te|agence|clio|fiat|duster|jumpy|berlingo|jogger|dacia|renault|peugeot|garage|contrat|facture|paiement|agenda|rdv|rendez)/i.test(ask);
   const biz = (x: string) => (generalQ ? '' : x);
   // 29/11 équipe FIK : ce que Karim (associé) a fait + ses messages pour Kouider
   let teamText = '';
@@ -615,7 +619,7 @@ ${financeReport.bookings.map((b: any) => `- ${b.client_name} | ${b.car_name} | $
 
   const systemExtraTokenEst = Math.round(systemExtra.length / 4);
   console.log(
-    `[ctx:${sessionId.slice(0, 20)}] histLimit=${historyLimit} raw=${history.length} filtered=${filteredHistory.length} action=${isActionIntent(userMessage)} | systemExtra~${systemExtraTokenEst}tok | memory: source=${memResult.source} total=${memResult.totalFacts} selected=${memResult.selectedFacts} ~${memResult.tokenEstimate}tok`,
+    `[ctx:${sessionId.slice(0, 20)}] histLimit=${historyLimit} raw=${history.length} filtered=${filteredHistory.length} action=${isActionIntent(ask)} | systemExtra~${systemExtraTokenEst}tok | memory: source=${memResult.source} total=${memResult.totalFacts} selected=${memResult.selectedFacts} ~${memResult.tokenEstimate}tok`,
   );
 
   // SaaS tenants: override system prompt with their sector config

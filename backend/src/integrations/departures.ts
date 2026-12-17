@@ -135,10 +135,11 @@ export async function jobDepartureWatch(): Promise<void> {
     if (/^🏋️/u.test(title) && await isSportSkipped(localNow(start).date)) continue;   // « pas de sport aujourd'hui »
     if (!st.warnedAt && now >= leaveBy - 15 * 60_000) {
       const text = `🚗 ${name} à ${hm(start)} — pars à ${hm(leaveBy)}.\n⏱ ${t.min} min de route (${t.km} km),${traffic}.${fresh ? '' : ' (calculé depuis la maison)'}\n${maps}`;
-      await queueTelegramMessage(text);
+      const sport = /^🏋️/u.test(title);
+      if (!sport) await queueTelegramMessage(text);   // sport : un seul message avec la séance et la musique
       emitProactive(text.split('\n')[0]!, 'reminder', text);
       st = { ...st, warnedAt: now, warnMin: t.min, leaveBy, originAtWarn: origin };
-      if (/^🏋️/u.test(title)) await sportDepartureNotice({ start, leaveBy, minutes: t.min, traffic }).catch(err => console.error('[sport] départ:', err));
+      if (sport) await sportDepartureNotice({ start, leaveBy, minutes: t.min, traffic, head: text }).catch(async err => { console.error('[sport] départ:', err); await queueTelegramMessage(text); });
     } else if (st.warnedAt && !st.updated && st.warnMin && t.min - st.warnMin >= 8 && now < leaveBy) {
       const text = `⚠️ Le trafic a empiré pour ${name} : ${t.min} min maintenant (au lieu de ${st.warnMin}). Pars à ${hm(leaveBy)} au plus tard.\n${maps}`;
       await queueTelegramMessage(text);

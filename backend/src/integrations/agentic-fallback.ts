@@ -158,15 +158,24 @@ if (FREE_PROVIDERS.some(p => p.apiKey)) {
   setInterval(() => void refreshFreeModels(), 6 * 3600_000).unref();
 }
 
+/** 17/12 (« oui je suis réveillé » : 70 s) : quand le 1er Gemini traîne, le relais lançait le MÊME modèle figé avec une autre clé.
+ *  → le 2e de la liste est le premier AUTRE modèle ; le reste garde l'ordre de puissance. */
+export function relayOrder<E extends { model: string }>(eps: E[]): E[] {
+  const other = eps.findIndex(e => e.model !== eps[0]?.model);
+  return other > 1 ? [eps[0]!, eps[other]!, ...eps.filter((_, i) => i !== 0 && i !== other)] : eps;
+}
+
 export function fallbackEndpoints(): FallbackEndpoint[] {
   const list: FallbackEndpoint[] = [];
   // Classés par PUISSANCE, pas par fournisseur (29/10) : Gemini « lite » inventait des voitures et sautait les outils
   // finances quand les gros Gemini avaient épuisé leur quota du jour → Nemotron Ultra (NVIDIA/OpenRouter) passe avant.
   const gemini = (lite: boolean) => {
+    const eps: FallbackEndpoint[] = [];
     for (const model of GEMINI_MODELS) if (/lite/.test(model) === lite) GEMINI_KEYS.forEach((apiKey, k) => {
       const qid = k ? `${model}#${k}` : model;
-      if (usable(qid)) list.push({ key: 'gemini', name: `Gemini ${model}${k ? ` (clé ${k + 1})` : ''}`, url: GEMINI_URL, model, qid, apiKey, vision: true });
+      if (usable(qid)) eps.push({ key: 'gemini', name: `Gemini ${model}${k ? ` (clé ${k + 1})` : ''}`, url: GEMINI_URL, model, qid, apiKey, vision: true });
     });
+    list.push(...relayOrder(eps));
   };
   // 07/11 : tâche automatique → gros Gemini en DERNIER (son quota de 20/jour/modèle est gardé pour les messages de Kouider)
   const bgJob = backgroundJob();

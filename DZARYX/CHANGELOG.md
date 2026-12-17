@@ -1,3 +1,13 @@
+## 2026-12-17 (4) — Dzaryx comprend mieux et réveille mieux
+Trouvé dans les journaux du 15 au 17/12.
+- **Ses mots ne sont plus réécrits avant le cerveau** (`normalizer.ts`) : « ma montre » devenait « ma affiche », « mon bilan » « mon rapport financier », « balance » « envoie », « pièces » « documents ». Seules les vraies fautes sont corrigées.
+- **Humeur, langue, urgence** lues sur ses mots seuls : 13 messages sur 15 étaient jugés « en colère 5/5 » à cause du texte des notifications de Dzaryx (`stripNotifs()`, `context-builder.ts`).
+- **Réveil** : un seul message (avec la ligne sommeil) au lieu de deux ; « oui je suis réveillé » = réponse du code (70 s avant).
+- **Séance annulée un jour de travail** : il dit qu'il réveille quand même, au lieu de promettre le contraire.
+- **Départ salle** : 4 messages → 1 (Waze, séance, musique).
+- **Cerveau figé** : le relais part sur un autre modèle, plus sur le même avec une autre clé (`relayOrder()`).
+- Fiche client : plus de conseil « dis-lui qu'une voiture l'attend ».
+
 ## 2026-12-17 (3) — FORME : affichage vérifié page par page (v399)
 42 écrans photographiés (pages, fenêtres, séance en direct), thèmes clair et sombre, largeurs 320 / 375 / 390.
 - Symboles sans icône = endroit vide : humeur après une course (3 boutons sur 5), ressenti de série, défis. ~45 icônes ajoutées.

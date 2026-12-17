@@ -49,6 +49,21 @@ async function bedAtNow(): Promise<{ iso: string; floored: boolean; min: string 
 const hm = (iso: string) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' });
 const fmtH = (h: number) => `${Math.floor(h)} h ${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
 
+const WAKE_LINE_K = 'sleep:phone:wakeline';   // { date, at, line } → joint au message du réveil
+/** 17/12 : 05:01 « Réveil noté à 05:01 » puis 05:17 « Tu es réveillé ? sinon je t'appelle » → un seul message. Le message du réveil
+ *  part-il encore ce matin (heure prévue pas passée, pas déjà envoyé) ? */
+async function wakeMessageComing(): Promise<boolean> {
+  return import('./morning-routine.js').then(m => m.wakeMessageDue()).catch(() => false);
+}
+/** Téléphone : 1er signe du matin (alarme arrêtée…) + ligne sommeil à joindre au message du réveil. Pas une preuve qu'il est LEVÉ. */
+export async function phoneWakeSign(): Promise<{ hhmm: string; line: string } | null> {
+  const { date } = localNow();
+  const woke = await kvJson<{ date: string; at: string } | null>(WOKE_K, null);
+  if (woke?.date !== date || !woke.at) return null;
+  const l = await kvJson<{ date: string; line: string } | null>(WAKE_LINE_K, null);
+  return { hhmm: hm(woke.at), line: l?.date === date ? l.line : '' };
+}
+
 export async function phoneSleepMark(kindIn: string): Promise<{ ok: true; say: string }> {
   const { date, hhmm } = localNow();
   const nowIso = new Date().toISOString();
@@ -83,7 +98,8 @@ export async function phoneSleepMark(kindIn: string): Promise<{ ok: true; say: s
       const sleep_h = Math.round(h * 10) / 10;
       await import('./jarvis-hub.js').then(m => m.receiveHealth({ date, sleep_h, sleep_src: 'telephone' }));
       const msg = `☀️ Réveil noté à ${hm(nowIso)}. Pas de « bonne nuit » hier : je compte couché à ${hm(est.iso)} (${est.why}) → environ ${fmtH(h)} de sommeil. Si c'est faux, dis « couché à 23h30 ».`;
-      await tg(msg).catch(() => {});
+      if (!await wakeMessageComing()) await tg(msg).catch(() => {});
+      else await kvPut(WAKE_LINE_K, { date, at: nowIso, line: `😴 Coucher compté à ${hm(est.iso)} (${est.why}) → environ ${fmtH(h)}. Si c'est faux, dis « couché à 23h30 ».` }, 6 * 3600).catch(() => {});
       return { ok: true, say: msg };
     }
     const msg = `☀️ Réveil noté à ${hm(nowIso)}, mais je n'ai pas ton heure de coucher. Dis-moi « j'ai dormi 7 h » ou « couché à 23h30 » et je calcule.`;

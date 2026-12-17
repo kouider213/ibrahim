@@ -60,29 +60,20 @@ section('Typo correction');
 section('Short message expansion');
 
 {
-  const r = normalizeMessage("vas-y");
-  if (r.normalized.includes('confirme')) ok(`"vas-y" → contains confirme: "${r.normalized}"`);
-  else fail('vas-y expansion', r.normalized, 'contains confirme');
-}
-
-{
   const r = normalizeMessage("l'original");
   if (r.normalized.includes('original')) ok(`"l'original" preserved in: "${r.normalized}"`);
   else fail("l'original", r.normalized, 'contains original');
 }
 
-section('Synonym expansion');
+section('Ses mots restent ses mots (17/12)');
 
-{
-  const r = normalizeMessage("montre-moi le passeport");
-  if (r.normalized.includes('affiche')) ok(`montre-moi → affiche: "${r.normalized}"`);
-  else fail('montre-moi → affiche', r.normalized, 'contains affiche');
+for (const t of ['ma montre a compté 7 h', 'mon bilan du mois', 'je monte sur la balance', 'il reste 200 pièces', 'ma carte bancaire', 'fais la liste des clients', 'vas-y', 'non', 'oui', 'ligne 1\nligne 2']) {
+  const r = normalizeMessage(t);
+  if (r.normalized === t) ok(`inchangé : "${t.replace('\n', ' / ')}"`); else fail('inchangé', r.normalized, t);
 }
-
 {
-  const r = normalizeMessage("il a ses papiers ?");
-  if (r.normalized.includes('document')) ok(`papiers → documents: "${r.normalized}"`);
-  else fail('papiers → documents', r.normalized, 'contains document');
+  const r = normalizeMessage('[Notifications AUTOMATIQUES : « 2 prises, stp » [x]]\nle paseport');
+  if (r.normalized === '[Notifications AUTOMATIQUES : « 2 prises, stp » [x]]\nle passeport' && r.own === 'le passeport') ok('blocs intacts, faute corrigée'); else fail('blocs intacts', r.normalized, '');
 }
 
 section('No false positives');

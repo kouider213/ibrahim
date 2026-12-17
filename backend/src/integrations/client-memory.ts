@@ -555,7 +555,8 @@ export async function memoireClientTool(input: Record<string, unknown>): Promise
     if (c.msgs.some(m => m.at > c!.factsAt) && Date.now() - c.factsAt > 3600_000 && await refreshFacts(c).catch(() => false)) {
       const cc = c; await serial(async () => { const cur = await loadClient(cc.id); if (!cur) return; cur.facts = cc.facts; cur.factsAt = cc.factsAt; cur.names = cc.names; cur.name = cc.name; await saveClient(cur); });
     }
-    return clientCard(c, Number(input['messages'] ?? 15));
+    // 16/12 : conseil « dis-lui qu'une voiture l'attend » → contraire à sa règle (seul Houari sait ce qui est libre)
+    return `${await clientCard(c, Number(input['messages'] ?? 15))}\n\n[Si tu conseilles un message à ce client : ne promets JAMAIS une voiture (« une voiture t'attend », « on a », « disponible ») → demande ses dates, on vérifie et on revient vers lui.]`;
   }
   if (action === 'messages') return c.msgs.length ? `💬 ${c.name} — ${c.msgs.length} message(s) :\n${c.msgs.slice(-Number(input['messages'] ?? 40)).map(m => `${dfr(m.at)} ${m.ch === 'tt' ? '🎵' : m.ch === 'wa' ? '📲' : '🌐'} ${m.dir === 'in' ? 'Lui' : 'FIK'} : ${m.text.slice(0, 300)}`).join('\n')}` : `Aucun message gardé pour ${c.name}.`;
   if (action === 'promesse_faite') {
