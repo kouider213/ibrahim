@@ -686,6 +686,7 @@ server.listen(PORT, () => {
   if (process.env['JOBS_ENABLED'] === 'false') {
     console.warn('⚠️ JOBS_ENABLED=false — instance backup : scheduler/workers désactivés');
   } else {
+    void import('./integrations/rental-rules.js').then(m => m.loadRules(true));
     initScheduler();
     initReminderWorker();
     void autoBackfillClientIntel();

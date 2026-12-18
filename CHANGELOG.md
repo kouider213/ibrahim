@@ -1,3 +1,8 @@
+## 2026-12-18 — Conditions de location : un seul réglage partout (app v410)
+- rental-rules.ts : âge minimum + passeport gardé/rendu, règle générale et exception par voiture (site_settings.content.rules, lu aussi par le site). Textes clients, contrats, bons, signature, messages et cerveaux s'adaptent. Test rental-rules.test.ts.
+- Outil conditions_location (Kouider seulement) et PARC › Conditions de location + fiche voiture ; âge contrôlé par voiture à la réservation.
+- Bénéfices par location et RIB rangés à part, hors des réglages du site.
+
 ## 2026-12-18 — Documents privés, widgets et FORME plus pro (app v409)
 - Passeports, permis, contrats : dossiers privés, liens signés au moment de l'affichage (1 h ; 60 jours pour un devis, un bon ou une facture). private-files.ts, test private-files.test.ts.
 - Auto-test du matin : privacy-check.ts se met à la place d'un inconnu et prévient si quelque chose de privé devient lisible.

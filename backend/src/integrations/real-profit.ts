@@ -1,11 +1,12 @@
 /**
  * BÉNÉFICE RÉEL DE KOUIDER (13/11/2026) — la même source que le tableau de bord du site (fikconciergerie.com/admin) :
- * site_settings(id=1).content.profit = { rate, cutoff, items: { bookingId: { da? | eur?, collected? } } }.
+ * app_kv « site:profit » (18/12 : avant dans site_settings, lisible par n'importe qui) = { rate, cutoff, items: { bookingId: { da? | eur?, collected? } } }.
  *   - da / eur : bénéfice réel noté à la main (ex. 15 000 DA) ; sinon calcul auto (prix client − part propriétaire).
  *   - collected : déjà récupéré ; sinon tout ce qui commence avant `cutoff` (29/10/2026) est récupéré.
  * « Gagné depuis le début » = toutes les locations ; « À récupérer » repart à zéro à chaque « j'ai récupéré ».
  */
 import { supabase } from './supabase.js';
+import { kvGetStrict, kvSet } from './app-store.js';
 
 export interface ProfitItem { da?: number; eur?: number; collected?: boolean; dest?: Dest; destLabel?: string; moved?: boolean }
 /** 27/11 soir (Kouider : « parfois je vais les utiliser et parfois les économiser, ex. je les ai utilisés pour acheter de l'or ») */
@@ -17,17 +18,15 @@ const ACCEPTED = ['ACCEPTED', 'CONFIRMED', 'ACTIVE', 'COMPLETED'];
 let cache: { at: number; cfg: ProfitCfg } | null = null;
 export async function profitCfg(fresh = false): Promise<ProfitCfg> {
   if (!fresh && cache && Date.now() - cache.at < 60_000) return cache.cfg;
-  const { data } = await supabase.from('site_settings').select('content').eq('id', 1).single();
-  const p = (data?.content as { profit?: Partial<ProfitCfg> } | null)?.profit ?? {};
+  const raw = await kvGetStrict('site:profit');
+  const p = (raw ? JSON.parse(raw) : ((await supabase.from('site_settings').select('content').eq('id', 1).single()).data?.content as { profit?: Partial<ProfitCfg> } | null)?.profit ?? {}) as Partial<ProfitCfg>;
   const cfg: ProfitCfg = { rate: Number(p.rate) || DEFAULT.rate, cutoff: p.cutoff || DEFAULT.cutoff, items: p.items ?? {} };
   cache = { at: Date.now(), cfg };
   return cfg;
 }
 
 async function saveCfg(cfg: ProfitCfg): Promise<void> {
-  const { data } = await supabase.from('site_settings').select('content').eq('id', 1).single();
-  const { error } = await supabase.from('site_settings').update({ content: { ...((data?.content as object) ?? {}), profit: cfg } }).eq('id', 1);
-  if (error) throw new Error(error.message);
+  await kvSet('site:profit', JSON.stringify(cfg));
   cache = { at: Date.now(), cfg };
 }
 

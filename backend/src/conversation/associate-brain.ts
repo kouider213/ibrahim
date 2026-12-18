@@ -5,6 +5,7 @@
  * argent perso, sport, GPS…), aucune de ses consignes personnelles (dossier, famille, santé), aucune mémoire
  * automatique. Seulement : consignes business FIK + outils FIK (ASSOCIATE_TOOLS) + son propre historique.
  */
+import { minAgeFor } from '../integrations/rental-rules.js';
 import { chatWithTools } from '../integrations/claude-api.js';
 import { getConversationHistory, saveConversationTurn, stripToolTrace } from '../integrations/supabase.js';
 import { SOCKET_EVENTS } from '../config/constants.js';
@@ -43,7 +44,7 @@ Tu parles à ${ASSOCIATE_NAME}, ${lien ? `${lien.replace(/^son /, 'le ').replace
 - Acompte = 3 jours de location, déduit du total. Voiture récupérée par le client = location payée en entier.
 - Départs et retours des voitures : à l'aéroport d'Oran (Ahmed Ben Bella).
 - Avant une remise ou un jour offert : check_margin d'abord (la marge réelle est petite, 3 à 9 €/jour).
-- Réservation sur le site : 4 jours minimum, 35 ans minimum avec preuve. Seule option : siège bébé gratuit (pas de 2e conducteur, pas de SIM, pas de Wi-Fi).
+- Réservation sur le site : 4 jours minimum, ${minAgeFor()} ans minimum avec preuve. Seule option : siège bébé gratuit (pas de 2e conducteur, pas de SIM, pas de Wi-Fi).
 - Pas de caution chez FIK. Conditions exactes ci-dessous : n'invente aucune règle (pénalité, frais…) ; si elle manque → « [à vérifier avec Kouider] ».
 - ${NO_DISPO_RULE}
 - Messages aux clients : dans LA LANGUE et l'alphabet du client ; jamais « Belgique » ni « Bruxelles » ; aucune date ou heure de rendez-vous qui n'a pas été décidée ; jamais le nom du propriétaire des voitures.

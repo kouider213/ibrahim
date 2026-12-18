@@ -1,3 +1,4 @@
+import { ruleText } from '../../integrations/rental-rules.js';
 import { Router } from 'express';
 import { relinkText } from '../../integrations/private-files.js';
 import { readFileSync } from 'node:fs';
@@ -52,7 +53,7 @@ const CONDITIONS = [
 
 interface SigRow { id?: string; client_name?: string; status?: string; signature_url?: string; signed_at?: string; booking_id?: string; details?: Record<string, unknown>; }
 interface Contract {
-  row: SigRow; carName: string; start: string; end: string; total: number; currency: string;
+  row: SigRow; carId?: string; carName: string; start: string; end: string; total: number; currency: string;
   paid: number; nbDays: number; perDay: number; acompte: number; reste: number; cs: string; refNum: string;
   pickup: string; dropoff: string; legal?: string; coName?: string;
 }
@@ -72,14 +73,16 @@ async function loadContract(token: string): Promise<Contract | null> {
   let currency = String(d['currency'] ?? 'EUR');
   let paid = 0;
   let nbDays = 0;
+  let carId: string | undefined;
 
   if (row.booking_id) {
     const { data: bk } = await supabase
       .from('bookings')
-      .select('start_date, end_date, nb_days, final_price, paid_amount, payment_status, currency, cars(name)')
+      .select('car_id, start_date, end_date, nb_days, final_price, paid_amount, payment_status, currency, cars(name)')
       .eq('id', row.booking_id).maybeSingle();
     const b = bk as { start_date?: string; end_date?: string; nb_days?: number; final_price?: number; paid_amount?: number; payment_status?: string; currency?: string; cars?: { name?: string } } | null;
     if (b) {
+      carId = (b as { car_id?: string }).car_id;
       carName  = b.cars?.name ?? carName;
       start    = b.start_date ?? start;
       end      = b.end_date ?? end;
@@ -98,7 +101,7 @@ async function loadContract(token: string): Promise<Contract | null> {
   // 06/12 : fiche « Ma société » → raison sociale + numéros légaux sur le contrat signé
   const brand = await (await import('../../integrations/brand-info.js')).getBrandInfo().catch(() => null);
   const coName = brand?.registered ? brand.name : 'Fik Conciergerie';
-  return { row, carName, start, end, total, currency, paid, nbDays, perDay, acompte, reste, cs: cur(currency), refNum: (row.booking_id ?? token).slice(0, 8).toUpperCase(), pickup, dropoff, legal: brand?.legal ?? '', coName };
+  return { row, carId, carName, start, end, total, currency, paid, nbDays, perDay, acompte, reste, cs: cur(currency), refNum: (row.booking_id ?? token).slice(0, 8).toUpperCase(), pickup, dropoff, legal: brand?.legal ?? '', coName };
 }
 
 function detailRows(c: Contract): [string, string][] {
@@ -144,7 +147,7 @@ router.get('/:token', async (req, res) => {
   </div>
 
   <h2>Conditions de location</h2>
-  <ul class="cond">${CONDITIONS.map(x => `<li>${x}</li>`).join('')}</ul>
+  <ul class="cond">${CONDITIONS.map(x => `<li>${ruleText(x, c.carId)}</li>`).join('')}</ul>
 
   <label class="accept"><input type="checkbox" id="acc"/> <span>J'ai lu et j'accepte les conditions de location ci-dessus.</span></label>
 
@@ -204,7 +207,7 @@ router.get('/:token/contrat', async (req, res) => {
   <h2>Détails de la location</h2>
   <table>${rows.map(([l, v]) => `<tr><td class="l">${esc(l)}</td><td class="v">${esc(v)}</td></tr>`).join('')}</table>
   <h2>Conditions de location</h2>
-  <ol>${CONDITIONS.map(x => `<li>${x}</li>`).join('')}</ol>
+  <ol>${CONDITIONS.map(x => `<li>${ruleText(x, c.carId)}</li>`).join('')}</ol>
   ${signed ? `
   <h2>Validation du locataire</h2>
   <div class="valid">
@@ -311,7 +314,7 @@ router.get('/:token/pdf', async (req, res) => {
 
   // ── Conditions ──
   section('Conditions de location');
-  CONDITIONS.forEach((x, i) => {
+  CONDITIONS.map(x => ruleText(x, c.carId)).forEach((x, i) => {
     doc.fillColor('#333').font('Helvetica').fontSize(8.7).text(`${i + 1}.  ${x}`, M, y, { width: CW });
     y = doc.y + 3;
   });

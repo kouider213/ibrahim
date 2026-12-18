@@ -3,6 +3,7 @@
  * RÈGLE KOUIDER: uniquement Claude ou Groq. Gemini/OpenAI ne sont PLUS utilisés dans le routing.
  * Groq (rapide/simple + vision secours) → Claude (agentique/outils/vision principale).
  */
+import { ruleText } from './rental-rules.js';
 import { Dzaryx } from '../config/constants.js';
 import { CLAUDE_FAST, adaptRawRequest } from './anthropic-compat.js';
 import { groqSystemPrompt } from './compact-prompt.js';
@@ -89,7 +90,7 @@ export async function callGroqVision(
 
   const systemPrompt = skipBasePrompt
     ? (systemExtra ?? '')
-    : groqSystemPrompt(Dzaryx.SYSTEM_PROMPT as string, systemExtra ?? '', 4_000);
+    : groqSystemPrompt(ruleText(Dzaryx.SYSTEM_PROMPT as string), systemExtra ?? '', 4_000);
   const userContent: unknown[] = [];
   if (imageBase64) {
     userContent.push({ type: 'image_url', image_url: { url: `data:${imageMime};base64,${imageBase64}` } });
@@ -118,7 +119,7 @@ export async function callGroq(userMessage: string, systemExtra?: string): Promi
   if (!GROQ_KEY) throw new Error('GROQ_API_KEY not configured');
 
   // Groq free = 8 000 tokens/min : prompt complet → 413, on passe au prompt court
-  const systemPrompt = groqSystemPrompt(Dzaryx.SYSTEM_PROMPT as string, systemExtra ?? '');
+  const systemPrompt = groqSystemPrompt(ruleText(Dzaryx.SYSTEM_PROMPT as string), systemExtra ?? '');
   const { default: axios } = await import('axios');
   const { data } = await axios.post(
     'https://api.groq.com/openai/v1/chat/completions',
@@ -145,7 +146,7 @@ export async function callGemini(
 ): Promise<string> {
   if (!GEMINI_KEY) throw new Error('GEMINI_API_KEY not configured');
 
-  const systemPrompt = [Dzaryx.SYSTEM_PROMPT as string, systemExtra ?? ''].filter(Boolean).join('\n\n');
+  const systemPrompt = [ruleText(Dzaryx.SYSTEM_PROMPT as string), systemExtra ?? ''].filter(Boolean).join('\n\n');
 
   // Build parts — image MUST come before text for Gemini multimodal
   const parts: unknown[] = [];
@@ -199,7 +200,7 @@ export async function callOpenAI(
   if (!OPENAI_KEY) throw new Error('OPENAI_API_KEY not configured');
 
   const systemPrompt = [
-    Dzaryx.SYSTEM_PROMPT as string,
+    ruleText(Dzaryx.SYSTEM_PROMPT as string),
     systemExtra ?? '',
     '⚠️ Mode dégradé: certains outils ne sont pas disponibles dans cette réponse.',
   ].filter(Boolean).join('\n\n');
@@ -230,7 +231,7 @@ export async function callOpenAIVision(
 ): Promise<string> {
   if (!OPENAI_KEY) throw new Error('OPENAI_API_KEY not configured');
 
-  const systemPrompt = [Dzaryx.SYSTEM_PROMPT as string, systemExtra ?? ''].filter(Boolean).join('\n\n');
+  const systemPrompt = [ruleText(Dzaryx.SYSTEM_PROMPT as string), systemExtra ?? ''].filter(Boolean).join('\n\n');
 
   const userContent: unknown[] = [];
   if (imageBase64) {
@@ -270,7 +271,7 @@ export async function callClaudeVision(
 
   const systemPrompt = skipBasePrompt
     ? (systemExtra ?? '')
-    : [Dzaryx.SYSTEM_PROMPT as string, systemExtra ?? ''].filter(Boolean).join('\n\n');
+    : [ruleText(Dzaryx.SYSTEM_PROMPT as string), systemExtra ?? ''].filter(Boolean).join('\n\n');
   const SAFE_MIMES = new Set(['image/jpeg', 'image/png', 'image/gif', 'image/webp']);
   const safeMedia  = (SAFE_MIMES.has(imageMime) ? imageMime : 'image/jpeg') as
     'image/jpeg' | 'image/png' | 'image/gif' | 'image/webp';

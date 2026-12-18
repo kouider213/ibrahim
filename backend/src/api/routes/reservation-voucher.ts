@@ -1,5 +1,6 @@
 // Bon de réservation (confirmation de réservation véhicule + acompte).
 // Génère un PDF pro, l'uploade (bucket public), renvoie l'URL. Mirroir de quote.ts.
+import { carRuleId, ruleText } from '../../integrations/rental-rules.js';
 import { Router } from 'express';
 import PDFDocument from 'pdfkit';
 import { supabase } from '../../integrations/supabase.js';
@@ -134,9 +135,9 @@ export function buildVoucherPDF(d: VoucherData, ref: string, logo: Buffer | null
     // ── Mention légale ──
     y += 2;
     doc.font('Helvetica').fontSize(9).fillColor('#555').text(
-      'Ce bon confirme la réservation du véhicule ci-dessus avec l\'acompte indiqué. Le solde est réglé à la prise du véhicule. '
+      ruleText('Ce bon confirme la réservation du véhicule ci-dessus avec l\'acompte indiqué. Le solde est réglé à la prise du véhicule. '
       + 'Passeport et permis valides requis. Le passeport est conservé en lieu sûr pendant toute la durée de la location et restitué au retour du véhicule. '
-      + 'Sans caution. Acompte non remboursable en cas d\'annulation tardive (voir conditions).',
+      + 'Sans caution. Acompte non remboursable en cas d\'annulation tardive (voir conditions).', carRuleId(d.vehicle)),
       X, y, { width: W, align: 'left', lineGap: 2 });
 
     // ── Pied de page ──

@@ -149,6 +149,29 @@ router.get('/', requireMobileAuth, async (req, res) => {
   }
 });
 
+// 18/12 : conditions de location (âge, passeport) — un seul réglage pour le site, les messages et les documents
+router.get('/rules', requireMobileAuth, async (_req, res) => {
+  const { loadRules } = await import('../../integrations/rental-rules.js');
+  res.json({ rules: await loadRules(true) });
+});
+const rulesSchema = z.object({ car_id: z.string().optional(), min_age: z.number().int().min(18).max(80).nullable().optional(), passport: z.boolean().nullable().optional() });
+router.put('/rules', requireMobileAuth, async (req, res) => {
+  if (req.mobileActor?.id !== 'kouider') { res.status(403).json({ error: 'Réservé à Kouider' }); return; }
+  const p = rulesSchema.safeParse(req.body);
+  if (!p.success) { res.status(400).json({ error: 'L\'âge doit être entre 18 et 80 ans.' }); return; }
+  try {
+    const { setRules } = await import('../../integrations/rental-rules.js');
+    let car: { id: string; name: string } | undefined;
+    if (p.data.car_id) {
+      const { data } = await supabase.from('cars').select('id, name').eq('id', p.data.car_id).single();
+      if (!data) { res.status(404).json({ error: 'Véhicule introuvable' }); return; }
+      car = data as { id: string; name: string };
+    }
+    const { min_age, passport } = p.data;
+    res.json({ rules: await setRules({ ...(min_age !== undefined ? { min_age } : {}), ...(passport !== undefined ? { passport } : {}) }, car) });
+  } catch (err) { res.status(500).json({ error: err instanceof Error ? err.message : String(err) }); }
+});
+
 // GET /api/cars/:id — single car
 router.get('/:id', requireMobileAuth, async (req, res) => {
   const { id } = req.params as { id: string };
@@ -256,6 +279,7 @@ router.patch('/:id', requireMobileAuth, async (req, res) => {
     if ('base_price' in updates || 'resale_price' in updates || 'name' in updates) {
       void import('../../config/pricing.js').then(m => m.refreshPricing());
     }
+    if (typeof updates['name'] === 'string') void import('../../integrations/rental-rules.js').then(m => m.renameCarRule(id, updates['name'] as string)).catch(() => {});
     res.json({ car: data, message: 'Véhicule mis à jour' });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : String(err) });

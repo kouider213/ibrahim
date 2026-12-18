@@ -7,6 +7,7 @@
  * L'associé passe par le même code : le client Supabase filtre déjà ce qu'il a le droit de voir.
  * Réglages de chacun dans app_kv `options:<acteur>` : favoris + envoi automatique (éteint par défaut, rangé dans le message groupé).
  */
+import { minAgeFor, ruleText } from './rental-rules.js';
 import { supabase } from './supabase.js';
 import { kvJson, kvPut } from './ai-util.js';
 import { computeBookingFinancials, dueOf, acompteOf, rentalDays } from './finance.js';
@@ -286,7 +287,7 @@ const INCL: Record<Lang, string> = {
 };
 const PER: Record<Lang, string> = { fr: 'par jour', en: 'per day', ar: 'لليوم' };
 opt('Voitures', 'fiche_client', 'Fiche d\'une voiture à envoyer', 'Français, anglais ou arabe', async a => {
-  const c = await pickCar(a), l = lang(a); const t = `${c.name}\n${specs(c, l)}${c.resale_price != null ? `\n${eur(c.resale_price)} ${PER[l]}` : ''}\n\n${INCL[l]}`;
+  const c = await pickCar(a), l = lang(a); const t = `${c.name}\n${specs(c, l)}${c.resale_price != null ? `\n${eur(c.resale_price)} ${PER[l]}` : ''}\n\n${ruleText(INCL[l], c.id)}`;
   return { text: 'Fiche prête. Elle ne promet pas que la voiture est disponible.', message: t };
 }, [F.car, F.lang]);
 opt('Voitures', 'catalogue', 'Liste de toutes les voitures à envoyer', 'Avec les prix, dans la langue du client', async a => {
@@ -340,10 +341,10 @@ opt('Clients', 'papiers_expires', 'Passeports et permis expirés', 'Lus sur les 
   for (const d of docs) { const raw = d.extracted_data?.['date_expiration']; if (!raw) continue; const e = docDate(raw); if (!e) { bad++; continue; } if (e <= add(t, 180)) out.set(`${norm(d.client_name ?? '')}${d.type}${e}`, `${d.client_name ?? 'Client'}, ${/pass/i.test(d.type ?? '') ? 'passeport' : 'permis'} : ${e < t ? `⚠️ expiré le ${fr(e)}` : `expire le ${fr(e)}`}`); }
   return `${out.size ? ul([...out.values()]) : `Aucun document expiré ou qui expire dans les 6 mois, sur ${pl(docs.length, 'document')}.`}${bad ? `\n\n${pl(bad, 'date illisible', 'dates illisibles')} : à regarder toi-même.` : ''}`;
 });
-opt('Clients', 'controle_age', 'Contrôle des 35 ans', 'Conducteurs trop jeunes ou âge inconnu', async () => {
-  const t = todayDZ(), l = real(fik(await getBks())).filter(b => b.end_date.slice(0, 10) >= t), y = l.filter(b => b.client_age != null && b.client_age < 35), u = l.filter(b => b.client_age == null);
+opt('Clients', 'controle_age', 'Contrôle de l\'âge', 'Conducteurs trop jeunes ou âge inconnu', async () => {
+  const t = todayDZ(), l = real(fik(await getBks())).filter(b => b.end_date.slice(0, 10) >= t), y = l.filter(b => b.client_age != null && b.client_age < minAgeFor(b.car_id)), u = l.filter(b => b.client_age == null);
   if (!l.length) return 'Aucune location en cours ou à venir enregistrée.';
-  return [y.length && `⚠️ Moins de 35 ans :\n${ul(y.map(b => `${b.client_name}, ${b.client_age} ans, départ le ${fr(b.start_date)}`))}`, u.length && `Âge inconnu :\n${ul(u.map(b => `${b.client_name}, départ le ${fr(b.start_date)}`))}`].filter(Boolean).join('\n\n') || 'Tous les conducteurs ont 35 ans ou plus.';
+  return [y.length && `⚠️ Trop jeunes pour leur voiture :\n${ul(y.map(b => `${b.client_name}, ${b.client_age} ans, départ le ${fr(b.start_date)}`))}`, u.length && `Âge inconnu :\n${ul(u.map(b => `${b.client_name}, départ le ${fr(b.start_date)}`))}`].filter(Boolean).join('\n\n') || 'Tous les conducteurs ont l\'âge demandé pour leur voiture.';
 });
 opt('Clients', 'doublons_clients', 'Clients en double', 'Même téléphone, noms différents', async () => {
   const g = [...group((await getBks(true)).filter(b => phoneKey(b.client_phone)), b => phoneKey(b.client_phone)).values()].map(v => [...new Map(v.map(b => [norm(b.client_name), b.client_name])).values()]).filter(n => n.length > 1);

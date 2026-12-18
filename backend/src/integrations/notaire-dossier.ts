@@ -4,6 +4,7 @@
 // → Dossier écrit ICI (pas par une IA : rien d'inventé), rempli avec la fiche société en direct,
 //   sans chiffres, prénoms ni adresse (08/12), rendu en PDF soigné (renderLocalPdf : couverture + sommaire) et envoyé sur Telegram. Outil ma_societe action dossier_notaire.
 // Les règles algériennes sont des repères généraux, présentés comme « à confirmer avec le notaire ».
+import { minAgeFor, ruleText } from './rental-rules.js';
 import type { DocSpec, Block, Section } from './pro-doc.js';
 import type { Company } from './company.js';
 
@@ -48,7 +49,7 @@ export function buildNotaireSpec(c: Company, x: NotaireExtras = {}): DocSpec {
             { label: 'Ville d\'activité', value: 'Oran' },
             { label: 'Activité principale', value: 'Location' },
             { label: 'Durée minimum', value: '4 jours' },
-            { label: 'Âge minimum', value: '35 ans' },
+            { label: 'Âge minimum', value: `${minAgeFor()} ans` },
           ] },
           { type: 'h2', text: 'Fiche d\'identité' },
           { type: 'bullets', items: [
@@ -70,7 +71,7 @@ export function buildNotaireSpec(c: Company, x: NotaireExtras = {}): DocSpec {
           { type: 'h2', text: '1. Location de voitures sans chauffeur (activité principale)' },
           { type: 'bullets', items: [
             'Location à la journée par tranches de 24 heures : le jour du retour n\'est pas facturé.',
-            'Durée minimum 4 jours ; conducteur de 35 ans minimum (exigence de l\'assurance).',
+            ruleText('Durée minimum 4 jours ; conducteur de 35 ans minimum (exigence de l\'assurance).'),
             'Sans caution : passeport (ou carte d\'identité) et permis valides suffisent ; photo de la pièce d\'identité demandée à la réservation.',
             'Kilométrage illimité ; prix par jour affiché sur la fiche de chaque voiture, sans frais cachés.',
             'Seule option : siège bébé offert sur demande.',

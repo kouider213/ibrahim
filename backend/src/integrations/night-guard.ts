@@ -7,6 +7,7 @@
  * et une réponse qui parlerait quand même de dispo est remplacée par un message sûr. Au réveil : le récap de la nuit.
  * Réglages app_kv `nightguard:cfg` ; journal de la nuit `nightguard:log`.
  */
+import { loadRules, ruleText, rulesPrompt } from './rental-rules.js';
 import * as CL from './client-lang.js';
 import { kvGet, kvSet } from './app-store.js';
 import { supabase } from './supabase.js';
@@ -69,7 +70,7 @@ const between = (t: string, from: string, to: string) => { const a = t.indexOf(f
 export async function exactConditions(): Promise<string> {
   const info = await publicInfo().catch(() => '');
   const i = info.indexOf('CONDITIONS DE LOCATION'), j = info.indexOf('CONDITIONS ET FAQ DU SITE');
-  return (i >= 0 ? info.slice(i, j > i ? j : i + 3000) : info.slice(0, 3000)).trim();
+  return `${(i >= 0 ? info.slice(i, j > i ? j : i + 3000) : info.slice(0, 3000)).trim()}\n${rulesPrompt()}`;
 }
 
 export async function publicInfo(): Promise<string> {
@@ -83,7 +84,8 @@ export async function publicInfo(): Promise<string> {
   const a = WIDGET_BASE_PROMPT.indexOf('📍 ADRESSE'), z = WIDGET_BASE_PROMPT.indexOf('RÉSERVATION EN LIGNE');
   const widget = WIDGET_BASE_PROMPT.slice(a, z > a ? z : undefined).replace(/✅ Confirmation par WhatsApp sous 1h maximum\n?/, '');
   const gestion = await import('./gestion-biens.js').then(m => m.grilleText()).catch(() => '');
-  return `${widget}\n\n${gestion}\n\nCONDITIONS ET FAQ DU SITE (texte exact du site ${SITE}) :\n${site || '(site injoignable : utilise seulement la fiche ci-dessus)'}`;
+  await loadRules();
+  return `${ruleText(widget)}\n${rulesPrompt()}\n\n${gestion}\n\nCONDITIONS ET FAQ DU SITE (texte exact du site ${SITE}) :\n${ruleText(site.split('\n').filter(l => !/ : dès \d\d ans \(passeport/.test(l)).join('\n')) || '(site injoignable : utilise seulement la fiche ci-dessus)'}`;
 }
 
 const SYSTEM = (info: string, fleet: string, first: boolean) => `Tu es l'ASSISTANT IA de Kouider (FIK Conciergerie, Oran). Il est tard : Kouider dort, tu réponds à sa place sur WhatsApp.

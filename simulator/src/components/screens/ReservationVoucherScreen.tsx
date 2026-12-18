@@ -1,7 +1,7 @@
 import { errMsg } from '../../services/errors.ts';
 import { useState, useEffect, useRef, type CSSProperties, type RefObject, type ReactNode } from 'react';
 import html2canvas from 'html2canvas';
-import { business, api, type Car } from '../../services/api.ts';
+import { business, api, type Car, type RentalRules } from '../../services/api.ts';
 import { T, Screen, PageHeader, Field, inputStyle, Btn, Card, SectionTitle, Segmented, Chips, Row, Avatar, tone } from '../ui/Kit.tsx';
 import { Ico } from '../ui/Icon.tsx';
 
@@ -301,6 +301,9 @@ function VoucherCard(p: {
   vehicle: string; start: string; end: string; pickup: string; dropoff: string;
   total: number; deposit: number; reste: number | null; fmt: (n: number) => string;
 }) {
+  const [rules, setRules] = useState<RentalRules | null>(null);   // 18/12 : le bon suit les conditions en vigueur
+  useEffect(() => { business.carRules().then(r => setRules(r.rules)).catch(() => {}); }, []);
+  const keepPass = (rules && Object.values(rules.cars).find(c => c.name.trim().toLowerCase() === p.vehicle.trim().toLowerCase())?.passport) ?? rules?.passport ?? true;
   const GOLD = '#b86e00', INK = '#1a1a1a', SUB = '#9195a6', BOX = '#0c0e1a', GREEN = '#0a9a5e';
   const name = [p.firstName, p.lastName].filter(Boolean).join(' ') || '—';
   const date = new Date().toLocaleDateString('fr-FR');
@@ -359,7 +362,7 @@ function VoucherCard(p: {
 
         <div style={{ fontSize: 11.5, color: '#555', lineHeight: 1.5, marginTop: 4 }}>
           Ce bon confirme la réservation du véhicule ci-dessus avec l'acompte indiqué. Le solde est réglé à la prise du véhicule.
-          Passeport et permis valides requis. Le passeport est conservé en lieu sûr pendant toute la durée de la location et restitué au retour du véhicule. Sans caution.
+          Passeport et permis valides requis. {keepPass ? 'Le passeport est conservé en lieu sûr pendant toute la durée de la location et restitué au retour du véhicule.' : 'Le passeport est vérifié puis rendu tout de suite.'} Sans caution.
         </div>
         <div style={{ borderTop: '1px solid #e3e3ea', marginTop: 18, paddingTop: 10, fontSize: 11, color: SUB }}>
           <b style={{ color: '#ffffff' }}>FIK CONCIERGERIE</b> — Rue Derbouz Draoua Houari, Hay Badr, Oran 31300, Algérie · Merci de votre confiance

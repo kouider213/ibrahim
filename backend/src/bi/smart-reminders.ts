@@ -1,3 +1,4 @@
+import { minAgeFor } from '../integrations/rental-rules.js';
 import { supabase } from '../integrations/supabase.js';
 
 export interface SmartReminder {
@@ -89,7 +90,7 @@ export async function getSmartReminders(actor?: string): Promise<SmartReminder[]
     }
 
     // Age alert
-    if (b.client_age && b.client_age < 35) {
+    if (b.client_age && b.client_age < minAgeFor((b as { car_id?: string }).car_id)) {
       reminders.push({
         type:         'age_alert',
         priority:     'HIGH',
@@ -97,7 +98,7 @@ export async function getSmartReminders(actor?: string): Promise<SmartReminder[]
         client_phone: b.client_phone ?? null,
         car_name:     car,
         date:         b.start_date,
-        message:      `⚠️ ${b.client_name} a ${b.client_age} ans — politique Fik: refus <35 ans`,
+        message:      `⚠️ ${b.client_name} a ${b.client_age} ans — politique Fik: minimum ${minAgeFor((b as { car_id?: string }).car_id)} ans pour cette voiture`,
         action:       'Vérifier avec Houari avant confirmation',
       });
     }

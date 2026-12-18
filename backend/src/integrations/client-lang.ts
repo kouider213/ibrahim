@@ -2,6 +2,7 @@
 // en français. Règle : on répond TOUJOURS comme le client écrit — darija en lettres latines → darija en lettres latines,
 // lettres arabes → lettres arabes, français → français, anglais → anglais. Darija d'Oran, jamais marocaine.
 
+import { minAgeFor } from './rental-rules.js';
 export type ClientLang = 'darija_latin' | 'darija_ar' | 'arabe' | 'fr' | 'en';
 
 const strip = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -71,8 +72,8 @@ export function askDatesAge(l: ClientLang): string {
 
 const DARIJA_GUIDE = (l: ClientLang) => `Darija algérienne d'ORAN, jamais marocaine : INTERDIT « dial / dyal / dialna », « bghit », « wakha », « daba », « ghadi » ; on dit « ta3 / taa3 », « nheb », « saha / mlih », « dork », « rah / rani ». Les mots techniques restent en français comme à Oran (les dates, l'âge, le conducteur, le permis, l'assurance, l'aéroport, réserver). ` +
   (l === 'darija_latin'
-    ? `Exemples de bon style : « Saha, c'est noté men 18 hata 22 décembre 👍 Chhal 3andou l'âge le conducteur svp ? L'assurance taa3na tetlab 35 ans minimum. » · « Salam khouya, a3tini les dates w nchoufoulek wach kayen. » · « Ok, nrej3oulek tout de suite. » `
-    : `Exemple : « صحا، سجلنا من 18 حتى 22 ديسمبر 👍 قداش عمر السائق من فضلك؟ التأمين تاعنا يطلب 35 سنة على الأقل. » `);
+    ? `Exemples de bon style : « Saha, c'est noté men 18 hata 22 décembre 👍 Chhal 3andou l'âge le conducteur svp ? L'assurance taa3na tetlab ${minAgeFor()} ans minimum. » · « Salam khouya, a3tini les dates w nchoufoulek wach kayen. » · « Ok, nrej3oulek tout de suite. » `
+    : `Exemple : « صحا، سجلنا من 18 حتى 22 ديسمبر 👍 قداش عمر السائق من فضلك؟ التأمين تاعنا يطلب ${minAgeFor()} سنة على الأقل. » `);
 
 /** Réécrit une réponse proposée dans la langue / l'alphabet du client (même fond, rien d'ajouté). */
 export async function rewriteInLang(reply: string, clientText: string, force?: ClientLang): Promise<string> {

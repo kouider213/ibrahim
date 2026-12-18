@@ -132,6 +132,7 @@ export async function siteAdminTool(input: R): Promise<string> {
     const { data } = await supabase.from('site_conditions').select('id, section, text_fr, position').order('section').order('position');
     return ((data ?? []) as R[]).map(c => `[${c['section']}] ${String(c['text_fr']).slice(0, 200)} (id=${c['id']})`).join('\n') || 'Aucune condition.';
   }
+  if (action === 'conditions_add' && /[âa]ge minimum|passeport|\b\d{2}\s*ans\b/i.test(String(input['text'] ?? ''))) return '❌ L\'âge minimum et le passeport se changent avec l\'outil conditions_location (un seul réglage pour tout).';
   if (action === 'conditions_add') {
     const section = String(input['section'] ?? 'location').trim(), text = String(input['text'] ?? '').trim();
     if (!text) return '❌ text requis.';
