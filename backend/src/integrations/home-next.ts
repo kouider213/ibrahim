@@ -9,12 +9,13 @@ import { MISSING_MEAL_KCAL } from './session-target.js';
 import type { InboxItem } from './inbox.js';
 import type { TacheView } from './taches.js';
 
-export type NextKind = 'seance' | 'repas' | 'dodo' | 'route' | 'arrivee' | 'caisse' | 'client' | 'resa' | 'tache' | 'relance' | 'action';
+export type NextKind = 'seance' | 'repas' | 'dodo' | 'route' | 'arrivee' | 'caisse' | 'client' | 'resa' | 'tache' | 'relance' | 'affaire' | 'action';
 export interface NextItem { k: string; kind: NextKind; tag: string; title: string; why: string; btn: string; late: boolean; go?: { label: string; url: string }; tip?: string; name?: string; quote?: string; calm?: boolean }
 export type Mode = 'libre' | 'travail' | 'conge' | 'nuit';
 export interface NextInput {
   inbox: InboxItem[]; late: TacheView[]; today: TacheView[];
   actions: Array<{ text: string; done?: boolean }>; skipped: string[]; mode: Mode; date: string; hhmm: string;
+  flip?: { k: string; tag: string; title: string; why: string; url?: string } | null;   // achat-revente : sa voiture qui dort, sinon la meilleure affaire
   road?: { go: string; road: string; late: string; url?: string } | null;                  // quand partir (même calcul que CarPlay)
   moves?: Array<{ id: string; kind: 'arrivee' | 'retour'; client: string; car: string; date: string; time: string | null; missing: string[] }>;
   cash?: number | null; cashChecked?: boolean;
@@ -104,6 +105,7 @@ export function decideNext(i: NextInput): NextItem[] {
     // Congé = famille : pas de business à aller chercher
     if (i.mode === 'libre') {
       for (const it of i.inbox.filter(x => x.kind === 'rel')) out.push({ k: it.id, kind: 'relance', tag: 'RELANCE', title: `Relance ${clip(it.name.split(' — ')[0]!, 28)}`, why: clip(it.why || it.meta || 'message prêt', 70), btn: 'Voir', late: false });
+      if (i.flip) out.push({ k: i.flip.k, kind: 'affaire', tag: i.flip.tag, title: clip(i.flip.title, 60), why: i.flip.why, btn: 'Voir', late: false, go: i.flip.url ? { label: 'Voir l\'annonce', url: i.flip.url } : { label: 'Ouvrir l\'app', url: 'https://kouider213.github.io/ibrahim/' } });
       i.actions.forEach((a, n) => { if (!a.done) out.push({ k: `action:${n + 1}`, kind: 'action', tag: 'BUSINESS', title: clip(a.text, 90), why: 'une de tes 3 actions du jour', btn: startOf(a.text).go ? 'Commencer' : 'Ouvrir', late: false, ...startOf(a.text) }); });
     }
   }
@@ -166,15 +168,16 @@ async function list(): Promise<{ items: NextItem[]; mode: Mode }> {
     kvJson<string[]>(SKIP(date), []),
   ]);
   const night = mode === 'nuit';
-  const [sport, food, bed, road, cash, checked] = await Promise.all([
+  const [sport, food, bed, road, cash, checked, flip] = await Promise.all([
     night || mode === 'travail' ? null : sportNow(date).catch(() => null),
     night || hhmm < '20:30' ? null : import('./forme-food.js').then(m => m.mealsOf('kouider', date)).then(l => ({ kcal: l.reduce((a, x) => a + x.kcal, 0), meals: l.length })).catch(() => null),
     !night ? null : Promise.all([kvJson<{ at: string } | null>('sleep:phone:bed', null), nextWake(hhmm)]).then(([b, wake]) => ({ said: !!b && Math.abs(Date.now() - Date.parse(b.at)) < 12 * 3600_000, wake })).catch(() => null),
     Promise.race([roadNow(hhmm), new Promise<null>(r => setTimeout(() => r(null), 5000))]).catch(() => null),
     kvJson<{ sideCash?: number }>('perso:finances', {}).then(f => f.sideCash ?? null),
     kvJson<boolean>(CASH(date), false),
+    mode === 'libre' ? import('./flip.js').then(m => m.flipNext()).catch(() => null) : null,
   ]);
-  return { mode, items: decideNext({ sport, food, bed, road, cash, cashChecked: checked, moves: t.moves, inbox, late: t.late, today: t.today, actions: big?.items ?? [], skipped, mode, date, hhmm }) };
+  return { mode, items: decideNext({ flip, sport, food, bed, road, cash, cashChecked: checked, moves: t.moves, inbox, late: t.late, today: t.today, actions: big?.items ?? [], skipped, mode, date, hhmm }) };
 }
 
 /** Jours d'affilée avec au moins une chose réglée. Aujourd'hui encore vide ne casse pas la série. */
@@ -250,7 +253,8 @@ export async function homeNextAct(b: Record<string, unknown>): Promise<Res> {
     return { ok: !!message, message: message ?? 'Pas noté : ce n\'est pas encore l\'heure du coucher.', next: null };
   }
   if (k === 'caisse') return act === 'later' ? skip(k) : checkCash(b);
-  if (k.startsWith('route:') || k.startsWith('arrivee:')) return skip(k, act === 'done' ? 'C\'est vu.' : undefined);
+  if (k.startsWith('affaire:') && act === 'done') await (await import('./flip.js')).flipHide(k.slice(8));
+  if (k.startsWith('affaire:') || k.startsWith('auto:') || k.startsWith('route:') || k.startsWith('arrivee:')) return skip(k, act === 'done' ? 'C\'est vu.' : undefined);
   if (k.startsWith('action:')) {
     if (act === 'done') {
       const message = await (await import('./grand-coach.js')).grandCoachTool({ action: 'fait', n: +k.slice(7) });

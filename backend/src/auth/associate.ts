@@ -76,7 +76,7 @@ const ASSOCIATE_ROUTES = [
   '/api/fik-sites', '/api/client-sites', '/api/studio', '/api/social',
   '/api/quote', '/api/reservation-voucher', '/api/whatsapp', '/api/prospects',
   '/api/reviews', '/api/referrals', '/api/blog', '/api/blog-generate', '/api/newsletter',
-  '/api/inspections', '/api/packs', '/api/rates', '/api/options',
+  '/api/inspections', '/api/packs', '/api/rates', '/api/options', '/api/flip',
   '/api/immo',   // 29/11 (3) pages IMMOBILIER + VENTE AUTO (biens et voitures à vendre de FIK)
   '/api/finance/report', '/api/bi/revenue', '/api/bi/fleet',
   '/api/calendar/all', '/api/calendar/add',   // 29/11 (2) agenda FIK (privé de Kouider filtré dans calendar.ts)
@@ -136,7 +136,7 @@ export const ASSOCIATE_TOOLS = new Set<string>([
   'list_emails', 'read_email', 'read_email_thread', 'read_email_attachment', 'draft_email', 'send_email', 'manage_emails',
   'list_agenda_events', 'create_agenda_event', 'update_agenda_event', 'delete_agenda_event',
   // Équipe : messages + journal commun avec Kouider + partage 50/50 du bénéfice
-  'equipe_fik', 'partage_fik', 'partners', 'options_fik',
+  'equipe_fik', 'partage_fik', 'partners', 'options_fik', 'achat_revente',
   // Divers sans rien de privé
   'get_weather', 'get_weather_alerts', 'convert_currency', 'web_search', 'fetch_url', 'get_news',
 ]);

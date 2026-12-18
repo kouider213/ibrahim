@@ -1,3 +1,10 @@
+## 18/12/2026 — Achat-revente auto + appels Telegram qui ne plantent plus au décroché
+- Page ACHAT-REVENTE + outil `achat_revente` : 4 recherches par jour sur AutoScout24 et 2ememain (pages autorisées par leur robots.txt seulement), revente prudente calculée sur des annonces semblables (5 minimum, 10 pour une « bonne affaire »), annonce lue en entier, défauts signalés, prix maximum, messages au vendeur à copier (fr/nl).
+- Suivi d'une voiture : à voir, achetée, frais, en vente, vendue. Avec l'associé actif : qui a payé quoi, qui reprend quoi. Associé éteint = tout à Kouider.
+- Widget d'accueil : meilleure affaire, ou voiture qui dort, seulement quand il est libre. Alertes dans le message groupé.
+- Appels : ntgcalls 3.0.4 → 3.0.7 et py-tgcalls 3.0.1 (plantage au décroché) ; si un appel coupe quand même, le motif part par écrit au redémarrage.
+- Test : `flip.test.ts`.
+
 ## 18/12/2026 — Associé de retour + page OPTIONS (98 options)
 - Associé : de nouveau activable dans Réglages › Associé (accès FIK, 50/50 sur les affaires créées pendant qu'il est actif, messages d'équipe, visite guidée). Vie privée, argent perso et anciens chiffres toujours fermés.
 - Partenaires : nouveau réglage « l'associé voit et gère ses voitures, le bénéfice reste à moi » (éteint par défaut).

@@ -176,7 +176,28 @@ async def eye_loop(user_id: int) -> None:
         await asyncio.sleep(EYE_EVERY_S)
 
 
-active: dict[int, CallState] = {}
+# 18/12 15h45 : ntgcalls a planté pile au décroché (SIGSEGV) → appel perdu, aucun message. L'appel en cours est noté sur
+# disque ; s'il est encore là au démarrage, c'est que le programme est mort en plein appel → le motif part par écrit.
+CALL_MARK = HERE / 'cache' / 'appel-en-cours.json'
+CRASH_MAX_AGE_S = 30 * 60
+
+
+def mark_call(user_id: int, actor: str, greeting: str, outgoing: bool) -> None:
+    try:
+        CALL_MARK.parent.mkdir(exist_ok=True)
+        CALL_MARK.write_text(json.dumps({'uid': user_id, 'actor': actor, 'greeting': greeting, 'outgoing': outgoing, 'at': time.time()}))
+    except Exception as e:
+        log.warning('appel en cours non noté: %s', e)
+
+
+class ActiveCalls(dict):
+    """Appels en cours : en sortir (raccroché, manqué, erreur) efface aussi la note sur disque."""
+    def pop(self, *a):
+        CALL_MARK.unlink(missing_ok=True)
+        return super().pop(*a)
+
+
+active: dict[int, CallState] = ActiveCalls()
 last_call: dict[int, float] = {}   # user_id → monotonic du dernier appel (entrant ou sortant)
 call_ended: dict[int, float] = {}  # user_id → monotonic de la fin du dernier appel
 # Recomposer juste après un raccroché fait planter ntgcalls (SIGSEGV le 18/10 : 2e appel 3 s après le 1er).
@@ -622,6 +643,7 @@ async def start_call(actor: str, user_id: int) -> None:
         # answer = phrase d'accueil (motif de l'appel en attente, sinon "je t'écoute") + retire l'attente
         ans = await api('/api/call/answer', {}, actor)
         log.info('appel %s → %r', actor, ans.get('text'))
+        mark_call(user_id, actor, ans.get('text') or '', bool(ans.get('incoming')))
         await say(user_id, ans.get('audio'), first=True)
     except Exception as e:
         log.error('appel %s impossible: %s', actor, e)
@@ -841,6 +863,7 @@ async def start_realtime(actor: str, user_id: int) -> bool:
     greeting = ans.get('text') or 'Oui, je t\'écoute.'
     log.info('appel %s (temps réel) → %r', actor, greeting)
     st.greeting = greeting
+    mark_call(user_id, actor, greeting, st.outgoing)
     try:
         # Le visage animé de Dzaryx passe par la « caméra » (« visage off » sur Telegram pour revenir au son seul)
         rt.show_face = False   # visage retiré (Kouider 27/10 : « il va nous servir à rien »)
@@ -2074,6 +2097,25 @@ async def catch_up_missed() -> None:
             log.warning('rattrapage %s: %s', uid, e)
 
 
+async def crashed_call() -> None:
+    """Appel coupé par un plantage : ce que Dzaryx voulait dire part par écrit, une seule fois, sans rappeler."""
+    if not CALL_MARK.exists():
+        return
+    try:
+        m = json.loads(CALL_MARK.read_text())
+        CALL_MARK.unlink(missing_ok=True)   # effacé AVANT l'envoi : jamais deux fois
+        if time.time() - float(m['at']) > CRASH_MAX_AGE_S or m['uid'] not in peer_actor:
+            return
+        reason = strip_greeting(m.get('greeting') or '')
+        if m.get('outgoing') and reason:
+            await app.send_message(m['uid'], f"📞 Mon appel a coupé, c'était un bug de mon côté. Je voulais te dire :\n{reason}\n\nRéponds-moi ici ou rappelle-moi.")
+        else:
+            await app.send_message(m['uid'], "📞 L'appel a coupé, c'était un bug de mon côté. Tu peux me rappeler.")
+        log.warning('appel coupé par un plantage → message écrit envoyé')
+    except Exception as e:
+        log.error('appel coupé: %s', e)
+
+
 async def main() -> None:
     global http
     http = aiohttp.ClientSession()
@@ -2088,6 +2130,7 @@ async def main() -> None:
             log.info('%s = %s (id %s)', actor, u.first_name, u.id)
         except Exception as e:
             log.error('%s introuvable (%s): %s — il doit d\'abord écrire au compte Dzaryx', actor, ref, e)
+    await crashed_call()
     await ensure_fillers()
     if not ALARM_MP3.exists():
         try:

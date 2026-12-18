@@ -38,6 +38,7 @@ import BiensScreen from './screens/BiensScreen.tsx';
 import SocieteScreen from './screens/SocieteScreen.tsx';
 import GestionScreen from './screens/GestionScreen.tsx';
 import OptionsScreen from './screens/OptionsScreen.tsx';
+import FlipScreen from './screens/FlipScreen.tsx';
 import PaiementsScreen from './screens/PaiementsScreen.tsx';
 import StudioScreen from './screens/StudioScreen.tsx';
 import CarteScreen from './screens/CarteScreen.tsx';
@@ -63,7 +64,7 @@ export type Page =
   | 'voice' | 'text' | 'bookings' | 'planning' | 'fleet' | 'revenue'
   | 'clients' | 'documents' | 'calendar'
   | 'settings' | 'immo' | 'vente' | 'tiktok' | 'deals' | 'leads' | 'newsletter' | 'caisse' | 'reviews' | 'blog' | 'devis' | 'reponse'
-  | 'aujourdhui' | 'forecast' | 'reengage' | 'social' | 'search' | 'parrainage' | 'pricing' | 'opportunities' | 'voucher' | 'demarchage' | 'sites' | 'partners' | 'biens' | 'societe' | 'gestion' | 'paiements' | 'studio' | 'carte' | 'nexus' | 'globe' | 'camera' | 'route' | 'sport' | 'coach' | 'fennou' | 'liberte' | 'argent' | 'stocksnus' | 'analyse' | 'voyages' | 'jeux' | 'jarvis' | 'options' | 'plus';
+  | 'aujourdhui' | 'forecast' | 'reengage' | 'social' | 'search' | 'parrainage' | 'pricing' | 'opportunities' | 'voucher' | 'demarchage' | 'sites' | 'partners' | 'biens' | 'societe' | 'gestion' | 'paiements' | 'studio' | 'carte' | 'nexus' | 'globe' | 'camera' | 'route' | 'sport' | 'coach' | 'fennou' | 'liberte' | 'argent' | 'stocksnus' | 'analyse' | 'voyages' | 'jeux' | 'jarvis' | 'options' | 'flip' | 'plus';
 
 // Onglets du bas : pas de bouton retour
 const ROOT_PAGES: Page[] = ['voice', 'aujourdhui', 'text', 'leads', 'plus'];
@@ -72,7 +73,7 @@ type SimState = 'locked' | 'home' | 'login' | 'app';
 type Actor = 'kouider' | 'houari' | 'karim';
 
 // 29/11 : Karim (associé FIK) ne voit QUE ces pages — tout le reste est fermé, côté app ET côté serveur
-const KARIM_PAGES: Page[] = ['aujourdhui', 'voice', 'text', 'leads', 'fleet', 'immo', 'vente', 'revenue', 'clients', 'bookings', 'partners', 'sites', 'tiktok', 'devis', 'voucher', 'reponse', 'demarchage', 'reviews', 'reengage', 'parrainage', 'social', 'pricing', 'blog', 'newsletter', 'calendar', 'options', 'settings', 'plus'];
+const KARIM_PAGES: Page[] = ['aujourdhui', 'voice', 'text', 'leads', 'fleet', 'immo', 'vente', 'revenue', 'clients', 'bookings', 'partners', 'sites', 'tiktok', 'devis', 'voucher', 'reponse', 'demarchage', 'reviews', 'reengage', 'parrainage', 'social', 'pricing', 'blog', 'newsletter', 'calendar', 'options', 'flip', 'settings', 'plus'];
 
 
 const TABS: Array<{ id: Page; icon: string; label: string; kouiderOnly?: boolean; houariOnly?: boolean; group?: 'tool' }> = [
@@ -116,6 +117,7 @@ const TABS: Array<{ id: Page; icon: string; label: string; kouiderOnly?: boolean
   { id: 'immo',          icon: '🏠', label: 'IMMOBILIER', group: 'tool' },
   { id: 'gestion',       icon: '🗝️', label: 'GESTION DE BIENS', kouiderOnly: true, group: 'tool' },   // 04/12 : propriétaires qui nous confient leur bien
   { id: 'vente',         icon: '🏷️', label: 'VENTE AUTO', group: 'tool' },
+  { id: 'flip',          icon: '🚘', label: 'ACHAT-REVENTE', kouiderOnly: true, group: 'tool' },   // 18/12 : voitures pas chères à revendre (AutoScout24 + 2ememain)
   { id: 'opportunities', icon: '💡', label: 'OPPORTUNITÉS', kouiderOnly: true, group: 'tool' },
   { id: 'calendar',      icon: '📅', label: 'AGENDA',  group: 'tool' },
   { id: 'caisse',        icon: '🧾', label: 'CAISSE',  kouiderOnly: true, group: 'tool' },
@@ -381,7 +383,7 @@ export default function Phone() {
   const actor = loggedActor ?? 'kouider';
 
   const houariOnlyPages: Page[] = [];
-  const kouiderOnlyPages: Page[] = ['options', 'planning', 'argent', 'stocksnus', 'analyse', 'voyages', 'coach', 'jarvis', 'jeux', 'fennou', 'liberte', 'documents', 'demarchage', 'sites', 'partners', 'biens', 'societe', 'gestion', 'paiements', 'studio', 'tiktok', 'carte', 'camera', 'route'];
+  const kouiderOnlyPages: Page[] = ['options', 'flip', 'planning', 'argent', 'stocksnus', 'analyse', 'voyages', 'coach', 'jarvis', 'jeux', 'fennou', 'liberte', 'documents', 'demarchage', 'sites', 'partners', 'biens', 'societe', 'gestion', 'paiements', 'studio', 'tiktok', 'carte', 'camera', 'route'];
 
   const safePage: Page = (() => {
     if (actor === 'karim') return KARIM_PAGES.includes(page) ? page : 'voice';
@@ -425,6 +427,7 @@ export default function Phone() {
       case 'societe':       return <SocieteScreen />;
       case 'gestion':       return <GestionScreen />;
       case 'options':       return <OptionsScreen />;
+      case 'flip':          return <FlipScreen />;
       case 'paiements':     return <PaiementsScreen />;
       case 'studio':        return <StudioScreen />;
       case 'tiktok':        return <TiktokScreen />;
@@ -969,7 +972,8 @@ const TOOL_INFO: Partial<Record<Page, { name: string; hint: string; cat: string 
   clients:       { name: 'Clients',        hint: 'Fichier et historique', cat: 'Activité' },
   calendar:      { name: 'Agenda',         hint: 'Rendez-vous et locations', cat: 'Activité' },
   immo:          { name: 'Immobilier',     hint: 'Location et vente de biens', cat: 'Activité' },
-  vente:         { name: 'Vente auto',     hint: 'Achat-revente de voitures', cat: 'Activité' },
+  vente:         { name: 'Vente auto',     hint: 'Voitures à vendre sur le site', cat: 'Activité' },
+  flip:          { name: 'Achat-revente',  hint: 'Voitures pas chères à revendre', cat: 'Activité' },
   caisse:        { name: 'Caisse',         hint: 'Entrées et sorties', cat: 'Activité' },
   paiements:     { name: 'À payer',        hint: 'Abonnements de Dzaryx', cat: 'Activité' },
   documents:     { name: 'Documents',      hint: 'Pièces, contrats PDF', cat: 'Activité' },
@@ -1009,7 +1013,7 @@ const TOOL_INFO: Partial<Record<Page, { name: string; hint: string; cat: string 
 };
 const TOOL_CATS = ['Activité', 'Clients & ventes', 'Marketing', 'Pilotage', 'Perso & PC'];
 // 29/11 : ordre dans chaque thème (Kouider : location, immobilier, vente ensemble ; Équipe TikTok en haut du marketing)
-const TOOL_ORDER: Page[] = ['bookings', 'planning', 'fleet', 'immo', 'gestion', 'vente', 'revenue', 'clients', 'calendar', 'caisse', 'paiements', 'documents', 'options',
+const TOOL_ORDER: Page[] = ['bookings', 'planning', 'fleet', 'immo', 'gestion', 'vente', 'flip', 'revenue', 'clients', 'calendar', 'caisse', 'paiements', 'documents', 'options',
   'tiktok', 'studio', 'social', 'newsletter', 'blog'];
 const toolRank = (p: Page) => { const i = TOOL_ORDER.indexOf(p); return i < 0 ? 999 : i; };
 
@@ -1019,13 +1023,13 @@ const TOOL_ICON: Partial<Record<Page, IconName>> = {
   bookings: 'calendar', planning: 'calendar', fleet: 'car', revenue: 'coins', clients: 'users', calendar: 'calendar', immo: 'home', deals: 'repeat', vente: 'tag', tiktok: 'chart', caisse: 'receipt',
   paiements: 'card', documents: 'file', devis: 'calc', voucher: 'ticket', reponse: 'reply', reengage: 'refresh', parrainage: 'gift', reviews: 'star',
   demarchage: 'send', sites: 'globe', social: 'smartphone', newsletter: 'megaphone', blog: 'pen', studio: 'film', opportunities: 'bulb', forecast: 'trend',
-  pricing: 'tag', options: 'sparkles', partners: 'handshake', biens: 'key', societe: 'building', gestion: 'building', search: 'search', coach: 'trophy', sport: 'dumbbell', carte: 'pin', nexus: 'monitor', camera: 'eye', globe: 'globe',
+  pricing: 'tag', options: 'sparkles', flip: 'repeat', partners: 'handshake', biens: 'key', societe: 'building', gestion: 'building', search: 'search', coach: 'trophy', sport: 'dumbbell', carte: 'pin', nexus: 'monitor', camera: 'eye', globe: 'globe',
   settings: 'settings', jarvis: 'bot', fennou: 'paw', liberte: 'feather', argent: 'wallet', stocksnus: 'layers', analyse: 'compass', voyages: 'plane', route: 'route', jeux: 'gamepad',
 };
 // Couleurs d'icône propres à quelques outils (comme sur un écran d'accueil : chaque appli a sa couleur)
 const TOOL_HUE: Partial<Record<Page, [string, string]>> = {
   bookings: ['#3d6bff', '#1e40af'], planning: ['#f97316', '#9a3412'], fleet: ['#0ea5e9', '#1d4ed8'], revenue: ['#22c55e', '#047857'], clients: ['#6366f1', '#4338ca'], calendar: ['#ef4444', '#b91c1c'],
-  immo: ['#f97316', '#c2410c'], deals: ['#14b8a6', '#0f766e'], vente: ['#14b8a6', '#0f766e'], tiktok: ['#111827', '#ec4899'], caisse: ['#84cc16', '#4d7c0f'], paiements: ['#64748b', '#334155'], documents: ['#94a3b8', '#475569'],
+  immo: ['#f97316', '#c2410c'], deals: ['#14b8a6', '#0f766e'], vente: ['#14b8a6', '#0f766e'], flip: ['#f97316', '#7c2d12'], tiktok: ['#111827', '#ec4899'], caisse: ['#84cc16', '#4d7c0f'], paiements: ['#64748b', '#334155'], documents: ['#94a3b8', '#475569'],
   devis: ['#10b981', '#065f46'], voucher: ['#06b6d4', '#0e7490'], reponse: ['#22c55e', '#15803d'], reengage: ['#f59e0b', '#b45309'], parrainage: ['#ec4899', '#9d174d'],
   reviews: ['#facc15', '#ca8a04'], demarchage: ['#3b82f6', '#1e3a8a'], sites: ['#0ea5e9', '#0369a1'], social: ['#d946ef', '#86198f'], newsletter: ['#f43f5e', '#9f1239'],
   blog: ['#a855f7', '#6b21a8'], studio: ['#e11d48', '#4c0519'], opportunities: ['#fbbf24', '#b45309'], forecast: ['#22d3ee', '#0e7490'], pricing: ['#fb923c', '#c2410c'],
