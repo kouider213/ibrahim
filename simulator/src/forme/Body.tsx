@@ -37,7 +37,7 @@ function Framed({ url, zones, before, label }: { url: string | null; zones: Anal
   return (
     <div style={{ flex: 1, minWidth: 0 }}>
       <div style={{ position: 'relative', borderRadius: 18, overflow: 'hidden', background: F.dark }}>
-        {url ? <img src={url} alt={label} style={{ width: '100%', display: 'block' }} /> : <div style={{ aspectRatio: '3/4' }} />}
+        {url ? <img data-priv="" src={url} alt={label} style={{ width: '100%', display: 'block' }} /> : <div style={{ aspectRatio: '3/4' }} />}
         <Circles zones={zones} before={before} />
         <div style={{ position: 'absolute', left: 8, bottom: 8, background: before ? 'rgba(0,0,0,0.6)' : F.accent, color: '#fff', borderRadius: 999, padding: '4px 10px', fontSize: 11.5, fontWeight: 740, letterSpacing: '0.08em' }}>{label}</div>
       </div>
@@ -58,7 +58,7 @@ export function Compare({ photo, before, a, onReanalyze, onRetake, photos, onPic
           {others.map(p => {
             const on = before?.id === p.id;
             return <button key={p.id} disabled={picking} onClick={() => !on && onPickBefore(p.id)} style={{ position: 'relative', flexShrink: 0, width: 64, aspectRatio: '3/4', padding: 0, borderRadius: 10, overflow: 'hidden', border: on ? `3px solid ${F.accent}` : '3px solid transparent', background: F.dark, cursor: 'pointer', opacity: picking && !on ? 0.5 : 1 }}>
-              <img src={p.url!} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+              <img data-priv="" src={p.url!} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
               <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.65)', color: '#fff', fontSize: 11, fontWeight: 680, padding: '2px 0' }}>{p.date.slice(8)}/{p.date.slice(5, 7)} · {p.pose}</div>
             </button>;
           })}
@@ -75,10 +75,10 @@ export function Compare({ photo, before, a, onReanalyze, onRetake, photos, onPic
       ) : (
         <div style={{ position: 'relative', borderRadius: 18, overflow: 'hidden', touchAction: 'none' }}
           onPointerMove={e => { if (e.buttons || e.pointerType === 'touch') { const r = e.currentTarget.getBoundingClientRect(); setPos(Math.max(0, Math.min(100, (e.clientX - r.left) / r.width * 100))); } }}>
-          <img src={photo.url ?? ''} alt="" style={{ width: '100%', display: 'block' }} />
+          <img data-priv="" src={photo.url ?? ''} alt="" style={{ width: '100%', display: 'block' }} />
           <Circles zones={a.zones} />
           <div style={{ position: 'absolute', inset: 0, clipPath: `inset(0 ${100 - pos}% 0 0)` }}>
-            <img src={before.url ?? ''} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+            <img data-priv="" src={before.url ?? ''} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
           </div>
           <div style={{ position: 'absolute', top: 0, bottom: 0, left: `${pos}%`, width: 3, background: 'var(--f-card)', transform: 'translateX(-50%)', boxShadow: '0 0 8px rgba(0,0,0,0.4)' }}>
             <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%,-50%)', width: 36, height: 36, borderRadius: 18, background: 'var(--f-card)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 740 }}>⇆</div>
@@ -276,11 +276,12 @@ export default function BodyScreen({ o, onO, toast }: { o: Overview; onO: (o: Ov
         <div style={{ fontSize: 12.5, color: F.muted, marginTop: 8, lineHeight: 1.4 }}>Sans rien écrire, le coach regarde tes photos et te dit lui-même quoi perdre. Tu peux aussi envoyer ta photo à Dzaryx sur Telegram : il répond avec ta photo entourée ⭕ et refait ta séance.</div>
       </div>
       </More>
+      {o.photos.length > 0 && <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: F.muted, marginTop: 14 }}><Ico e="🔒" />Photos privées, floues par défaut. Touche une photo pour les voir.</div>}
       {o.photos.length > 0 && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginTop: 12 }}>
           {(allPh ? o.photos : o.photos.slice(0, 6)).map(ph => (
             <button key={ph.id} onClick={() => void openPhoto(ph)} style={{ position: 'relative', padding: 0, border: 'none', borderRadius: 14, overflow: 'hidden', aspectRatio: '3/4', background: F.dark, cursor: 'pointer' }}>
-              {ph.url && <img src={ph.url} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
+              {ph.url && <img data-priv="" src={ph.url} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
               <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '14px 6px 5px', background: 'linear-gradient(transparent, rgba(0,0,0,0.75))', color: '#fff', fontSize: 11, fontWeight: 680, textAlign: 'left' }}>{ph.date.slice(8)}/{ph.date.slice(5, 7)} · {ph.pose}{ph.weight ? <span style={{ display: 'block' }}>{String(ph.weight).replace('.', ',')} kg</span> : ''}</div>
               {ph.analysis && <div style={{ position: 'absolute', top: 5, right: 5, background: F.accent, color: '#fff', borderRadius: 8, padding: '2px 6px', fontSize: 11, fontWeight: 740 }}>⭕ {ph.analysis.score}</div>}
             </button>

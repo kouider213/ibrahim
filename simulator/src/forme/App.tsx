@@ -284,6 +284,19 @@ function FormeApp() {
 
   // Course = son ami (et sa femme) ; Sèche = Kouider (01/11) → un onglet mémorisé de l'autre profil bascule
   useEffect(() => { if (o && o.uid === 'kouider' && tab === 'run') setTab('cut'); else if (o && o.uid !== 'kouider' && tab === 'cut') setTab('run'); else if (o && o.uid !== 'kouider' && tab === 'health') setTab('sport'); }, [o?.uid, tab]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 18/12 (Kouider : « les photos restent privées ») : photos du corps floutées tant qu'il n'a pas touché, et refloutées dès qu'il quitte l'app
+  const [shown, setShown] = useState(false);
+  useEffect(() => { const f = () => { if (document.visibilityState !== 'visible') setShown(false); }; document.addEventListener('visibilitychange', f); window.addEventListener('pagehide', f); return () => { document.removeEventListener('visibilitychange', f); window.removeEventListener('pagehide', f); }; }, []);
+  useEffect(() => { setShown(false); }, [tab]);
+  useEffect(() => {
+    document.documentElement.toggleAttribute('data-priv-on', shown);
+    if (shown) return;
+    const f = (e: Event) => {   // 1er toucher sur une photo = la montrer, rien d'autre
+      const t = e.target as HTMLElement | null, box = t?.closest?.('button, div');
+      if (t?.matches?.('[data-priv]') || box?.querySelector(':scope > img[data-priv]')) { e.preventDefault(); e.stopPropagation(); setShown(true); }
+    };
+    document.addEventListener('click', f, true); return () => document.removeEventListener('click', f, true);
+  }, [shown]);
   if (!authed) return <Login onOk={() => setAuthed(true)} />;
   if (!o) return (
     <div style={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16, background: F.bg, padding: 24, textAlign: 'center' }}>

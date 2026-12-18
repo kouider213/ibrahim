@@ -1,3 +1,4 @@
+import { calm } from './ui.tsx';
 import { askText, askOk, tell } from '../components/ui/Dialog.tsx';
 import Dashboard from './Dashboard.tsx';
 import { DidButton } from './Did.tsx';
@@ -70,7 +71,7 @@ function SessionCard({ s, kicker, onStart, onEx, start }: { s: SportSession; kic
     <div style={{ ...card, padding: 0, overflow: 'hidden', marginTop: 14 }}>
       <div style={{ padding: '16px 16px 6px' }}>
         <div style={{ fontSize: 12, fontWeight: 600, color: F.accent, letterSpacing: '0.04em', textTransform: 'uppercase' }}>{kicker}</div>
-        <div style={{ fontSize: 24, fontWeight: 700, letterSpacing: '-0.02em', marginTop: 2 }}>{s.label}</div>
+        <div style={{ fontSize: 24, fontWeight: 700, letterSpacing: '-0.02em', marginTop: 2 }}>{calm(s.label)}</div>
         <div style={{ display: 'flex', gap: 14, fontSize: 13, color: F.muted, marginTop: 6, flexWrap: 'wrap' }}>
           <span><Ico e="⏱" />~{s.estMin} min</span><span>🏋️ {s.exercises.length} exercices</span><span>🎯 {s.focus}</span>{deload && <span><Ico e="🪶" />semaine allégée</span>}
         </div>

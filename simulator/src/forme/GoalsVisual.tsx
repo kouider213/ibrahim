@@ -62,7 +62,7 @@ export function GoalHero({ g, onVision, details }: { g: GoalsView; onVision: () 
     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', height: 250, position: 'relative' }}>
       {[{ u: g.latest?.url ?? g.planPhotoUrl, l: 'AUJOURD\'HUI' }, { u: vis, l: `ARRIVÉE · ${fmt(p.eta)}` }].map((x, i) => (
         <div key={i} style={{ position: 'relative', background: i ? 'linear-gradient(160deg,#2b2a55,#16152a)' : '#16152a' }}>
-          {x.u ? <img src={x.u} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+          {x.u ? <img data-priv="" src={x.u} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
             : <button onClick={i ? onVision : undefined} style={{ position: 'absolute', inset: 0, background: 'none', border: 'none', color: 'rgba(255,255,255,0.75)', fontSize: 13, padding: 12, cursor: i ? 'pointer' : 'default', fontFamily: F.sans }}>{i ? (s.vision?.status === 'running' ? '⏳ Image en création…' : '🔮 Touche pour voir\ntoi à l\'arrivée') : '📸 Pas de photo'}</button>}
           <div style={{ position: 'absolute', left: 8, top: 8, background: i ? F.accent : 'rgba(0,0,0,0.55)', color: '#fff', borderRadius: 999, padding: '4px 10px', fontSize: 11, fontWeight: 740, letterSpacing: '0.04em' }}>{x.l}</div>
         </div>
@@ -306,8 +306,8 @@ export function GoalEvolution({ g }: { g: GoalsView }) {
     {list.length >= 2 && before && after && before.id !== after.id ? <div ref={ref}
       onPointerDown={e => { (e.target as HTMLElement).setPointerCapture?.(e.pointerId); move(e.clientX); }} onPointerMove={e => { if (e.buttons) move(e.clientX); }}
       style={{ position: 'relative', aspectRatio: '3 / 4', borderRadius: 22, overflow: 'hidden', background: F.dark, touchAction: 'pan-y', userSelect: 'none', boxShadow: '0 12px 28px rgba(var(--f-shadow-rgb),0.25)' }}>
-      <img src={after.url} alt="" draggable={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
-      <img src={before.url} alt="" draggable={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', clipPath: `inset(0 ${100 - pos}% 0 0)` }} />
+      <img data-priv="" src={after.url} alt="" draggable={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+      <img data-priv="" src={before.url} alt="" draggable={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', clipPath: `inset(0 ${100 - pos}% 0 0)` }} />
       <div style={{ position: 'absolute', top: 0, bottom: 0, left: `${pos}%`, width: 3, background: 'var(--f-card)', transform: 'translateX(-50%)', boxShadow: '0 0 10px rgba(0,0,0,0.4)' }} />
       <div style={{ position: 'absolute', top: '50%', left: `${pos}%`, transform: 'translate(-50%,-50%)', width: 44, height: 44, borderRadius: 22, background: 'var(--f-card)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 740, color: F.ink, boxShadow: '0 4px 14px rgba(0,0,0,0.35)' }}>⇆</div>
       <div style={{ position: 'absolute', left: 10, top: 10, background: 'rgba(0,0,0,0.6)', color: '#fff', borderRadius: 999, padding: '4px 10px', fontSize: 11.5, fontWeight: 680 }}>{tag(before, 'AVANT')}</div>
@@ -316,13 +316,13 @@ export function GoalEvolution({ g }: { g: GoalsView }) {
         <span>⏱ {days} jours</span>{dKg != null && <span style={{ color: dKg <= 0 ? '#7ee2a8' : '#ffb4a8' }}>{dKg > 0 ? '+' : ''}{dKg} kg</span>}
       </div>
     </div> : after ? <div style={{ position: 'relative', aspectRatio: '3 / 4', borderRadius: 22, overflow: 'hidden' }}>
-      <img src={after.url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+      <img data-priv="" src={after.url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
       <div style={{ position: 'absolute', left: 10, top: 10, background: F.accent, color: '#fff', borderRadius: 999, padding: '4px 10px', fontSize: 11.5, fontWeight: 680 }}>{tag(after, 'DÉPART')}</div>
       <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '30px 14px 12px', background: 'linear-gradient(transparent, rgba(0,0,0,0.75))', color: '#fff', textAlign: 'center', fontWeight: 680, fontSize: 13 }}><Ico e="📸" />Prochaine photo dans la même pose → l'avant / après apparaît</div>
     </div> : null}
     {list.length > 1 && <div style={{ display: 'flex', gap: 8, overflowX: 'auto', padding: '10px 2px 2px' }}>
       {list.map(x => { const on = x.id === before?.id; const last = x.id === after?.id; return <button key={x.id} onClick={() => !last && setBeforeId(x.id)} style={{ position: 'relative', flexShrink: 0, width: 76, height: 100, padding: 0, borderRadius: 14, overflow: 'hidden', border: `3px solid ${on ? F.gold : last ? F.accent : 'transparent'}`, cursor: last ? 'default' : 'pointer', background: F.tile }}>
-        <img src={x.url} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+        <img data-priv="" src={x.url} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
         <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.6)', color: '#fff', fontSize: 11, fontWeight: 680, padding: '2px 0', textAlign: 'center' }}>{fmt(x.date)}{x.kg ? ` · ${x.kg}` : ''}</div>
       </button>; })}
     </div>}
