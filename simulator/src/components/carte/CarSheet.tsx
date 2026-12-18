@@ -1,6 +1,7 @@
 // Fiche voiture de la Carte live : tout voir et tout modifier en un toucher.
 // État (dispo / réparation / indispo + motif), location en cours (payé, prolonger, terminer),
 // km, vidange, papiers, notes, et rappels datés (« vidange à prévoir ») envoyés sur Telegram + app.
+import { askOk } from '../ui/Dialog.tsx';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { business, getOrCreateSessionId, type Booking, type Car, type CarReminder, type InspectionResult } from '../../services/api.ts';
 import { STATUS, ymd, fmtMoney, type MapCar, type Money } from './data.ts';
@@ -68,7 +69,7 @@ export default function CarSheet({ m, car, money, monthLabel, onClose, onChanged
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <span style={{ fontSize: 10, fontWeight: 800, color: '#fff', background: repair ? '#71717a' : STATUS[m.status].badge, borderRadius: 6, padding: '2px 7px' }}>{stateLabel.toUpperCase()}</span>
         <span style={{ fontSize: 14.5, fontWeight: 800, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.name}</span>
-        <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: 16, cursor: 'pointer', color: '#64748b' }}>✕</button>
+        <button aria-label="Fermer" onClick={onClose} style={{ background: 'none', border: 'none', fontSize: 16, cursor: 'pointer', color: '#64748b' }}>✕</button>
       </div>
 
       <div style={{ display: 'flex', gap: 4, margin: '9px 0 8px', background: '#f1f5f9', borderRadius: 10, padding: 3 }}>
@@ -146,7 +147,7 @@ function RentalActions({ b, busy, run }: { b: Booking; busy: boolean; run: (fn: 
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
         {b.payment_status !== 'PAID' && <Btn bg="#fef3c7" fg="#92400e" disabled={busy} onClick={() => void run(() => business.updateBooking(b.id, { payment_status: 'PAID', paid_amount: b.final_price ?? 0 }), 'Marquée payée')}>💰 Tout est payé</Btn>}
         <Btn bg="#e0e7ff" fg="#3730a3" disabled={busy} onClick={() => { setExt(ext ? null : b.end_date); setPrice(b.final_price != null ? String(b.final_price) : ''); }}>📆 Prolonger / changer</Btn>
-        <Btn bg="#fee2e2" fg="#b91c1c" disabled={busy} onClick={() => { if (window.confirm('Terminer la location maintenant ? La voiture revient au parking.')) void run(() => business.updateBooking(b.id, { status: 'COMPLETED', ...(b.end_date > today ? { end_date: today } : {}) }), 'Location terminée'); }}>🏁 Terminer</Btn>
+        <Btn bg="#fee2e2" fg="#b91c1c" disabled={busy} onClick={async () => { if ((await askOk('Terminer la location maintenant ? La voiture revient au parking.'))) void run(() => business.updateBooking(b.id, { status: 'COMPLETED', ...(b.end_date > today ? { end_date: today } : {}) }), 'Location terminée'); }}>🏁 Terminer</Btn>
       </div>
       {ext != null && (
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: 6, marginTop: 7, alignItems: 'end' }}>
@@ -230,7 +231,7 @@ function Reminders({ carId, list, busy, setList, run }: {
             <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0', borderTop: '1px solid #e2e8f0', fontSize: 12.5 }}>
               <span style={{ color: '#4f46e5', fontWeight: 700, whiteSpace: 'nowrap' }}>⏰ {new Date(r.remind_at).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
               <span style={{ flex: 1, minWidth: 0 }}>{r.message.replace(/^🚗 [^:]+: /, '')}</span>
-              <button disabled={busy} onClick={() => void run(async () => { await business.deleteCarReminder(carId, r.id); setList(list.filter(x => x.id !== r.id)); }, 'Rappel supprimé')} style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', fontSize: 14 }}>✕</button>
+              <button aria-label="Supprimer" disabled={busy} onClick={() => void run(async () => { await business.deleteCarReminder(carId, r.id); setList(list.filter(x => x.id !== r.id)); }, 'Rappel supprimé')} style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', fontSize: 14 }}>✕</button>
             </div>
           ))}
       </div>

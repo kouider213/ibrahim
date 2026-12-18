@@ -1,3 +1,4 @@
+import { errMsg } from '../../services/errors.ts';
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { apiFetch, playBase64Audio, isAudioPlaying, unlockAudio, stopAudio, getDeviceToken, PRIMARY_BACKEND } from '../../services/api.ts';
 import { T, tone, PageHeader, Segmented, Card, Btn, Badge, Empty, Field, Screen, inputStyle, SectionTitle } from '../ui/Kit.tsx';
@@ -27,10 +28,6 @@ const recMime = () => {
   const MR = (window as unknown as { MediaRecorder?: typeof MediaRecorder }).MediaRecorder;
   if (!MR) return '';
   return ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find(m => MR.isTypeSupported?.(m)) ?? '';
-};
-const errMsg = (e: unknown) => {
-  const m = e instanceof Error ? e.message : String(e);
-  try { return (JSON.parse(m.replace(/^API \d+: /, '')) as { error?: string }).error ?? m; } catch { return m; }
 };
 
 /** Micro découpé : un morceau part dès une pause (souffleur / entraînement) ou toutes les ~25 s (réunion). */
@@ -242,7 +239,7 @@ function LiveMode({ kind }: { kind: Kind }) {
           <div style={{ width: 12, height: 12, borderRadius: 6, background: ending ? T.warn : T.bad, boxShadow: `0 0 12px ${ending ? T.warn : T.bad}`, animation: ending ? undefined : 'pulse 1.4s infinite' }} />
           <div style={{ flex: 1 }}>
             <div style={{ fontWeight: 700 }}>{ending ? 'Je prépare le compte rendu…' : kind === 'souffleur' ? 'Je t\'écoute et je te souffle' : kind === 'reunion' ? 'Réunion en cours' : 'Entraînement en cours'}</div>
-            <div style={{ fontSize: 12, color: T.muted }}>{mins} min · {lines.length} passage(s){busy > 0 ? ' · analyse…' : ''}</div>
+            <div style={{ fontSize: 12, color: T.muted }}>{mins} min · {lines.length} passage{lines.length > 1 ? 's' : ''}{busy > 0 ? ' · analyse…' : ''}</div>
           </div>
           <Meter level={seg.level} color={color} />
         </div>
@@ -251,7 +248,7 @@ function LiveMode({ kind }: { kind: Kind }) {
         {!lines.length && <div style={{ color: T.faint, fontSize: 13, textAlign: 'center', padding: 18 }}>{kind === 'sparring' ? 'Réponds-lui…' : 'J\'attends que ça parle…'}</div>}
         {lines.map((l, i) => (
           <div key={i} style={{ alignSelf: l.me ? 'end' : 'start', maxWidth: '92%', background: l.who === 'Rôle' ? tone(T.warn, 0.12) : T.surface2, border: `1px solid ${T.line}`, borderRadius: 14, padding: '8px 11px' }}>
-            {l.who && <div style={{ fontSize: 10.5, color: T.faint, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em' }}>{l.who}</div>}
+            {l.who && <div style={{ fontSize: 11, color: T.faint, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em' }}>{l.who}</div>}
             <div style={{ fontSize: 14, lineHeight: 1.4 }} dir="auto">{l.text}</div>
             {l.fr && <div style={{ fontSize: 13, color: T.accent, marginTop: 4 }}>🇫🇷 {l.fr}</div>}
             {l.whisper && <div style={{ fontSize: 15, fontWeight: 700, color: T.warn, marginTop: 6 }}>🎧 {l.whisper}</div>}
@@ -475,13 +472,13 @@ function Hud() {
           return (
             <div key={`${l.title}-${i}`} style={{ position: 'absolute', left: `${l.x * 100}%`, top: `${l.y * 100}%`, width: `${l.w * 100}%`, height: `${l.h * 100}%`, border: `1.5px solid ${c}`, borderRadius: 6, boxShadow: `0 0 14px ${tone(c, 0.6)}, inset 0 0 10px ${tone(c, 0.25)}`, transition: 'all 400ms ease' }}>
               <div style={{ position: 'absolute', [below ? 'top' : 'bottom']: 'calc(100% + 4px)', left: -2, minWidth: 120, maxWidth: 230, background: 'rgba(var(--dz-surface-rgb),0.82)', border: `1px solid ${c}`, borderRadius: 8, padding: '4px 7px', backdropFilter: 'blur(4px)' }}>
-                <div style={{ fontFamily: 'Manrope, Inter, sans-serif', fontSize: 10.5, color: c, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase' }} dir="auto">{l.alert ? '⚠ ' : ''}{l.title}</div>
+                <div style={{ fontFamily: 'Manrope, Inter, sans-serif', fontSize: 11, color: c, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase' }} dir="auto">{l.alert ? '⚠ ' : ''}{l.title}</div>
                 {l.detail && <div style={{ fontSize: 11.5, color: 'var(--dz-text)', lineHeight: 1.3 }} dir="auto">{l.detail}</div>}
               </div>
             </div>
           );
         })}
-        <div style={{ position: 'absolute', left: 10, bottom: 8, right: 10, display: 'flex', justifyContent: 'space-between', fontFamily: 'Manrope, Inter, sans-serif', fontSize: 9.5, color: T.accent, letterSpacing: '0.14em', textShadow: `0 0 6px ${T.accent}` }}>
+        <div style={{ position: 'absolute', left: 10, bottom: 8, right: 10, display: 'flex', justifyContent: 'space-between', fontFamily: 'Manrope, Inter, sans-serif', fontSize: 11, color: T.accent, letterSpacing: '0.14em', textShadow: `0 0 6px ${T.accent}` }}>
           <span>DZARYX · HUD</span><span>{scene.toUpperCase().slice(0, 40)}</span>
         </div>
       </div>
@@ -542,13 +539,13 @@ function Escouade() {
           </Card>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
             {squad.agents.map((a, i) => (
-              <div key={i} onClick={() => setOpen(open === i ? null : i)} style={{ background: 'rgba(var(--dz-surface-rgb),0.9)', border: `1px solid ${tone(color(a.status), 0.6)}`, borderRadius: 12, padding: 10, boxShadow: a.status === 'working' ? `0 0 16px ${tone(T.accent, 0.3)}` : 'none', cursor: 'pointer', minWidth: 0 }}>
+              <div role="button" tabIndex={0} key={i} onClick={() => setOpen(open === i ? null : i)} style={{ background: 'rgba(var(--dz-surface-rgb),0.9)', border: `1px solid ${tone(color(a.status), 0.6)}`, borderRadius: 12, padding: 10, boxShadow: a.status === 'working' ? `0 0 16px ${tone(T.accent, 0.3)}` : 'none', cursor: 'pointer', minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
                   <span style={{ fontSize: 18 }}>{a.icon}</span>
                   <span style={{ fontWeight: 800, fontSize: 12.5, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.name}</span>
                   <span style={{ width: 8, height: 8, borderRadius: 4, background: color(a.status), animation: a.status === 'working' ? 'pulse 1s infinite' : undefined }} />
                 </div>
-                <div style={{ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 10.5, color: '#2f5bff', lineHeight: 1.45, minHeight: 60 }}>
+                <div style={{ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 11, color: '#2f5bff', lineHeight: 1.45, minHeight: 60 }}>
                   {a.steps.slice(-4).map((s, k) => <div key={k} style={{ opacity: 0.45 + (k + 1) / 7, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>› {s.text}</div>)}
                   {!a.steps.length && <div style={{ color: T.faint }}>› en attente…</div>}
                 </div>
@@ -661,7 +658,7 @@ const ST_COLOR: Record<string, string> = { libre: T.ok, louée: T.accent, retour
 function Tile({ label, value, sub, color = T.accent }: { label: string; value: string; sub?: string; color?: string }) {
   return (
     <div style={{ background: 'rgba(var(--dz-surface-rgb),0.9)', border: `1px solid ${tone(color, 0.5)}`, borderRadius: 14, padding: '10px 12px', boxShadow: `0 0 18px ${tone(color, 0.15)}`, minWidth: 0 }}>
-      <div style={{ fontFamily: 'Manrope, Inter, sans-serif', fontSize: 9.5, letterSpacing: '0.16em', color, textTransform: 'uppercase' }}>{label}</div>
+      <div style={{ fontFamily: 'Manrope, Inter, sans-serif', fontSize: 11, letterSpacing: '0.16em', color, textTransform: 'uppercase' }}>{label}</div>
       <div style={{ fontSize: 'clamp(20px, 3.2vw, 34px)', fontWeight: 800, marginTop: 4, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{value}</div>
       {sub && <div style={{ fontSize: 11.5, color: T.muted, marginTop: 2 }}>{sub}</div>}
     </div>
@@ -743,7 +740,7 @@ function Salle({ onAsk }: { onAsk: (p: string) => void }) {
             {cc.alerts.length > 0 && <div style={{ background: tone(T.bad, 0.15), border: `1px solid ${T.bad}`, borderRadius: 12, padding: 10, fontSize: 13 }}>⚠️ {cc.alerts.join(' · ')}</div>}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 8 }}>
               <div style={{ background: 'rgba(var(--dz-surface-rgb),0.9)', border: `1px solid ${T.line}`, borderRadius: 14, padding: 10 }}>
-                <div style={{ fontFamily: 'Manrope, Inter, sans-serif', fontSize: 9.5, letterSpacing: '0.16em', color: T.accent, marginBottom: 6 }}>FLOTTE</div>
+                <div style={{ fontFamily: 'Manrope, Inter, sans-serif', fontSize: 11, letterSpacing: '0.16em', color: T.accent, marginBottom: 6 }}>FLOTTE</div>
                 <div style={{ display: 'grid', gap: 4, maxHeight: 260, overflowY: 'auto' }}>
                   {cc.fleet.map(f => (
                     <div key={f.name} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 12.5 }}>
@@ -756,18 +753,18 @@ function Salle({ onAsk }: { onAsk: (p: string) => void }) {
               </div>
               <div style={{ display: 'grid', gap: 8, alignContent: 'start' }}>
                 <div style={{ background: 'rgba(var(--dz-surface-rgb),0.9)', border: `1px solid ${T.line}`, borderRadius: 14, padding: 10, fontSize: 12.5 }}>
-                  <div style={{ fontFamily: 'Manrope, Inter, sans-serif', fontSize: 9.5, letterSpacing: '0.16em', color: T.warn, marginBottom: 6 }}>AUJOURD'HUI</div>
+                  <div style={{ fontFamily: 'Manrope, Inter, sans-serif', fontSize: 11, letterSpacing: '0.16em', color: T.warn, marginBottom: 6 }}>AUJOURD'HUI</div>
                   {[...cc.departuresToday.map(d => `🚗 Départ : ${d}`), ...cc.returnsToday.map(r => `🏁 Retour : ${r}`)].map((l, i) => <div key={i}>{l}</div>)}
                   {!cc.departuresToday.length && !cc.returnsToday.length && <div style={{ color: T.faint }}>Ni départ ni retour.</div>}
                 </div>
                 <div style={{ background: 'rgba(var(--dz-surface-rgb),0.9)', border: `1px solid ${T.line}`, borderRadius: 14, padding: 10, fontSize: 12.5 }}>
-                  <div style={{ fontFamily: 'Manrope, Inter, sans-serif', fontSize: 9.5, letterSpacing: '0.16em', color: T.ok, marginBottom: 6 }}>WHATSAPP EN ATTENTE ({cc.whatsapp.length})</div>
-                  {cc.whatsapp.map((w, i) => <div key={i} onClick={() => onAsk(`Lis WhatsApp ${w.chat}`)} style={{ cursor: 'pointer', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} dir="auto">💬 {w.chat} : {w.preview.replace(/\s+/g, ' ')}</div>)}
+                  <div style={{ fontFamily: 'Manrope, Inter, sans-serif', fontSize: 11, letterSpacing: '0.16em', color: T.ok, marginBottom: 6 }}>WHATSAPP EN ATTENTE ({cc.whatsapp.length})</div>
+                  {cc.whatsapp.map((w, i) => <div role="button" tabIndex={0} key={i} onClick={() => onAsk(`Lis WhatsApp ${w.chat}`)} style={{ cursor: 'pointer', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} dir="auto">💬 {w.chat} : {w.preview.replace(/\s+/g, ' ')}</div>)}
                   {!cc.whatsapp.length && <div style={{ color: T.faint }}>Rien en attente.</div>}
                 </div>
                 {(cc.projects.length > 0 || cc.squad) && (
                   <div style={{ background: 'rgba(var(--dz-surface-rgb),0.9)', border: `1px solid ${T.line}`, borderRadius: 14, padding: 10, fontSize: 12.5 }}>
-                    <div style={{ fontFamily: 'Manrope, Inter, sans-serif', fontSize: 9.5, letterSpacing: '0.16em', color: T.violet, marginBottom: 6 }}>PROJETS & AGENTS</div>
+                    <div style={{ fontFamily: 'Manrope, Inter, sans-serif', fontSize: 11, letterSpacing: '0.16em', color: T.violet, marginBottom: 6 }}>PROJETS & AGENTS</div>
                     {cc.projects.map((p, i) => <div key={i}>🎼 {p.goal} — {p.done}/{p.total}{p.today ? ` · ${p.today}` : ''}</div>)}
                     {cc.squad && <div>🛰️ {cc.squad.goal} — {cc.squad.status}</div>}
                   </div>

@@ -1,3 +1,5 @@
+import { askOk } from '../ui/Dialog.tsx';
+import { errMsg as errText } from '../../services/errors.ts';
 import { useState, useEffect, useCallback } from 'react';
 import { business, type StudioOptions, type StudioPlan, type StudioJob, type StudioShot } from '../../services/api.ts';
 import { SkeletonCards } from '../ui/Premium.tsx';
@@ -17,10 +19,6 @@ import { Label } from '../ui/Icon.tsx';
 
 const LANGS: Record<string, string> = { fr: '🇫🇷 Français', darija: '🇩🇿 Darija', ar: 'العربية', en: '🇬🇧 English' };
 const RUNNING = ['queued', 'shots', 'audio', 'montage'];
-const errText = (e: unknown) => {
-  const m = e instanceof Error ? e.message : 'Erreur';
-  try { return (JSON.parse(m.replace(/^API \d+: /, '')) as { error?: string }).error ?? m; } catch { return m; }
-};
 
 function snap(durations: number[], d: number): number {
   return durations.reduce((best, v) => (Math.abs(v - d) < Math.abs(best - d) ? v : best), durations[0] ?? d);
@@ -114,7 +112,7 @@ export default function StudioScreen() {
 
   const render = async () => {
     if (!plan) return;
-    if ((model === 'veo31' || model === 'seedance2') && !window.confirm(`Lancer le rendu PAYANT avec ${m?.label ?? model} ?\nCoût estimé ≈ ${cost.toFixed(2)} $ sur ton crédit fal.ai.`)) return;
+    if ((model === 'veo31' || model === 'seedance2') && !(await askOk(`Lancer le rendu PAYANT avec ${m?.label ?? model} ?\nCoût estimé ≈ ${cost.toFixed(2).replace('.', ',')} $ sur ton crédit fal.ai.`))) return;
     setBusy(true);
     try {
       await business.studioRender(plan, { model, nativeAudio, voice, music: model === 'gratuit' ? false : music, subtitles });
@@ -262,7 +260,7 @@ export default function StudioScreen() {
                   </select>
                   {plan.shots.length > 1 && <button style={btn('rgba(224,48,79,0.15)', C.red)} onClick={() => setPlan({ ...plan, shots: plan.shots.filter((_, k) => k !== i) })}><Label>🗑</Label></button>}
                 </div>
-                <textarea style={{ ...input, fontSize: 12 }} rows={3} value={s.prompt} onChange={e => setShot(i, { prompt: e.target.value })} />
+                <textarea style={{ ...input, fontSize: 16 }} rows={3} value={s.prompt} onChange={e => setShot(i, { prompt: e.target.value })} />
                 {plan.image_url && (
                   <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: C.muted, marginTop: 6 }}>
                     <input type="checkbox" checked={!!s.use_image} onChange={e => setShot(i, { use_image: e.target.checked })} /> Partir de la photo
@@ -278,7 +276,7 @@ export default function StudioScreen() {
                   style={{ display: 'block', width: '100%', textAlign: 'left', background: model === md.id ? 'rgba(214,51,138,0.12)' : 'rgba(var(--dz-ink-rgb),0.027)',
                     border: `1px solid ${model === md.id ? C.accent : C.border}`, borderRadius: 10, padding: 10, marginBottom: 6, color: C.text, cursor: 'pointer', fontFamily: C.font }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 600, fontSize: 13 }}>
-                    <span>{model === md.id ? '◉' : '○'} {md.label}</span><span style={{ color: md.id === 'gratuit' ? C.green : C.gold }}>{md.id === 'gratuit' ? '0 €' : `≈ ${costOf(md.id).toFixed(2)} $`}</span>
+                    <span>{model === md.id ? '◉' : '○'} {md.label}</span><span style={{ color: md.id === 'gratuit' ? C.green : C.gold }}>{md.id === 'gratuit' ? '0 €' : `≈ ${costOf(md.id).toFixed(2).replace('.', ',')} $`}</span>
                   </div>
                   <div style={{ fontSize: 11.5, color: C.muted, marginTop: 2 }}>{md.note}</div>
                 </button>
@@ -290,7 +288,7 @@ export default function StudioScreen() {
                 {model !== 'gratuit' && <button style={chip(nativeAudio)} onClick={() => setNativeAudio(!nativeAudio)}><Ico e="🔊" />Son natif du modèle</button>}
               </div>
               <button style={{ ...btn(C.accent, '#f2f2f5'), width: '100%', marginTop: 12, opacity: busy ? 0.5 : 1 }} disabled={busy} onClick={() => void render()}>
-                <Label>{`🎬 Lancer le rendu · ${model === 'gratuit' ? '0 €' : `≈ ${cost.toFixed(2)} $`}`}</Label>
+                <Label>{`🎬 Lancer le rendu · ${model === 'gratuit' ? '0 €' : `≈ ${cost.toFixed(2).replace('.', ',')} $`}`}</Label>
               </button>
               <div style={{ fontSize: 11, color: C.muted, marginTop: 6, lineHeight: 1.4 }}>
                 {model === 'gratuit' ? 'Gratuit : une image IA par plan, animée au montage. Rendu ≈ 1 min par plan, la vidéo arrive ici et sur Telegram.' : 'Payant : le coût est prélevé sur ton crédit fal.ai (prix publics, peuvent bouger). Rendu : 5 à 15 min.'}

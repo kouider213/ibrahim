@@ -1,3 +1,4 @@
+import { errMsg } from '../../services/errors.ts';
 import { useEffect, useState } from 'react';
 import { apiFetch } from '../../services/api.ts';
 import { T, tone, Sheet, Field, Btn, inputStyle, money } from '../ui/Kit.tsx';
@@ -69,7 +70,7 @@ export function GainSheet({ cat: cat0, ref0, onClose, onSaved }: { cat: GainCat;
           .then(() => extra.push(p?.transaction === 'vente' ? 'bien « vendu » sur le site' : 'bien « loué » sur le site')).catch(() => extra.push('⚠️ site pas mis à jour'));
       }
       onSaved(`${r.message ?? 'Enregistré'}${extra.length ? ` · ${extra.join(' · ')}` : ''}`, r.overview);
-    } catch (e) { setErr(e instanceof Error ? e.message.replace(/^API \d+: /, '').replace(/^\{"error":"|"\}$/g, '') : 'Erreur'); }
+    } catch (e) { setErr(errMsg(e)); }
     finally { setBusy(false); }
   };
   const ok = cat === 'appartement' ? Number(f.client) > 0 && Number(f.owner || 0) <= Number(f.client) : Number(f.amount) > 0;

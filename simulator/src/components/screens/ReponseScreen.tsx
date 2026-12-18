@@ -1,3 +1,4 @@
+import { errMsg } from '../../services/errors.ts';
 import { useState } from 'react';
 import { business } from '../../services/api.ts';
 import { T, Screen, PageHeader, Segmented, Field, inputStyle, Btn, Card, SectionTitle } from '../ui/Kit.tsx';
@@ -28,7 +29,7 @@ export default function ReponseScreen() {
       const r = await business.whatsappDraft({ clientMessage: clientMsg, context, lang, tone });
       if (r.error || !r.reply) flash(r.error ? `❌ ${r.error.slice(0, 40)}` : '❌ Échec');
       else setReply(r.reply);
-    } catch (e) { flash(e instanceof Error ? e.message : 'Erreur'); }
+    } catch (e) { flash(errMsg(e)); }
     finally { setBusy(false); }
   };
 

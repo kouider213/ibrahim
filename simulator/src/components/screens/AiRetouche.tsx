@@ -1,3 +1,5 @@
+import { askOk } from '../ui/Dialog.tsx';
+import { errMsg } from '../../services/errors.ts';
 import { useState, useEffect } from 'react';
 import { business } from '../../services/api.ts';
 import { Label } from '../ui/Icon.tsx';
@@ -33,20 +35,20 @@ export default function AiRetouche({ say, onLaunched }: { say: (t: string) => vo
     }) : 0;
     setPct(0);
     try { const url = await uploadFile(f, setPct); setMedia({ url, type, local, seconds }); say(type === 'video' ? '🎥 Vidéo prête' : '📸 Photo prête'); }
-    catch (e) { say(`❌ ${e instanceof Error ? e.message : 'envoi impossible'}`); }
+    catch (e) { say(`❌ ${errMsg(e, 'envoi impossible')}`); }
     finally { setPct(null); }
   };
 
   const launch = async () => {
     if (!media || !prompt.trim()) return;
-    if (media.type === 'video' && usd > 0 && !window.confirm(`Retouche vidéo avec Kling : ≈ ${usd.toFixed(2)} $ sur ton crédit fal.ai. On lance ?`)) return;
+    if (media.type === 'video' && usd > 0 && !(await askOk(`Retouche vidéo avec Kling : ≈ ${usd.toFixed(2).replace('.', ',')} $ sur ton crédit fal.ai. On lance ?`))) return;
     setBusy(true);
     try {
       await business.studioAiEdit({ url: media.url, type: media.type, prompt: prompt.trim(), quality, seconds: media.seconds || undefined });
       say(media.type === 'video' ? '🪄 Retouche vidéo lancée (5 à 10 min) — elle arrive en bas et sur Telegram' : '🪄 Retouche lancée (≈ 1 min) — elle arrive en bas et sur Telegram');
       onLaunched();
     } catch (e) {
-      const m = e instanceof Error ? e.message : 'Erreur';
+      const m = errMsg(e);
       try { say(`❌ ${(JSON.parse(m.replace(/^API \d+: /, '')) as { error?: string }).error ?? m}`); } catch { say(`❌ ${m}`); }
     } finally { setBusy(false); }
   };
@@ -84,13 +86,13 @@ export default function AiRetouche({ say, onLaunched }: { say: (t: string) => vo
         <div style={{ fontSize: 12.5, color: C.gold, marginTop: 12, lineHeight: 1.45 }}>
           🎥 {Math.round(media.seconds)} s{media.seconds > 30 ? ' (seules les 30 premières secondes seront retouchées)' : ''} — {free
             ? <>plus de crédit fal.ai : retouche <b>GRATUITE</b> (Hugging Face, qualité plus basse, ≈ 2 min par tranche de 3 s). Ton son est gardé.</>
-            : <>Kling refait la vidéo par morceaux de 10 s avec la même voiture partout, et garde ton son. Coût ≈ <b>{usd.toFixed(2)} $</b> (si le crédit tombe à 0, ça continue gratuitement).</>}
+            : <>Kling refait la vidéo par morceaux de 10 s avec la même voiture partout, et garde ton son. Coût ≈ <b>{usd.toFixed(2).replace('.', ',')} $</b> (si le crédit tombe à 0, ça continue gratuitement).</>}
         </div>
       )}
 
       <button style={{ ...btn(C.accent, '#f2f2f5'), width: '100%', marginTop: 14, opacity: !media || !prompt.trim() || busy ? 0.5 : 1 }}
         disabled={!media || !prompt.trim() || busy} onClick={() => void launch()}>
-        {busy ? '⏳ Lancement…' : media?.type === 'video' ? (usd > 0 ? `🪄 Modifier ma vidéo (≈ ${usd.toFixed(2)} $)` : '🪄 Modifier ma vidéo (0 €)') : '🪄 Modifier ma photo'}
+        {busy ? '⏳ Lancement…' : media?.type === 'video' ? (usd > 0 ? `🪄 Modifier ma vidéo (≈ ${usd.toFixed(2).replace('.', ',')} $)` : '🪄 Modifier ma vidéo (0 €)') : '🪄 Modifier ma photo'}
       </button>
     </div>
   );

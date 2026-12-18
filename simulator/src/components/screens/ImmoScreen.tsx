@@ -1,3 +1,4 @@
+import { askOk } from '../ui/Dialog.tsx';
 import { useState, useEffect, useCallback } from 'react';
 import { apiFetch } from '../../services/api.ts';
 
@@ -253,7 +254,7 @@ export default function ImmoScreen() {
                       <input type="file" accept="image/*" multiple disabled={photoBusy === p.id} style={{ display: 'none' }} onChange={e => { if (e.target.files?.length) void addPropPhotos(p.id, e.target.files); e.currentTarget.value = ''; }} />
                     </label>
                     <button
-                      onClick={e => { e.stopPropagation(); if (confirm(`Supprimer ${propTitle(p)} ?`)) void deleteProp(p.id); }}
+                      onClick={async e => { e.stopPropagation(); if ((await askOk(`Supprimer ${propTitle(p)} ?`))) void deleteProp(p.id); }}
                       style={{ padding: '4px 10px', borderRadius: 6, cursor: 'pointer', fontFamily: 'Manrope, Inter, sans-serif', fontSize: 11.5, letterSpacing: '0.1em', background: 'rgba(224,48,79,0.1)', border: '1px solid #e0304f44', color: '#e0304f' }}
                     >
                       SUPPRIMER

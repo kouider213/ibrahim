@@ -1,5 +1,7 @@
 // Le bonhomme de Kouider sur la Carte live : il va là où son agenda l'emmène (aéroport, garage, banque…),
 // et sa fiche montre son agenda (= agenda FIK ; jamais son agenda perso) du jour et des 7 jours, avec ajout / modification / suppression.
+import { askOk } from '../ui/Dialog.tsx';
+import { errMsg } from '../../services/errors.ts';
 import { useState } from 'react';
 import { apiFetch } from '../../services/api.ts';
 import type { MeSpot, MeState } from './scene.ts';
@@ -85,10 +87,10 @@ export function MePanel({ data, state, demo, onClose, onAsk, onChanged }: {
         : await apiFetch<{ success: boolean }>('/api/calendar/add', { method: 'POST', body: JSON.stringify({ calendar: 'kouider', title: form.title.trim(), startDateTime: start, endDateTime: end, location: form.location.trim() || undefined }) });
       if (!r.success) throw new Error('Google a refusé');
       setForm(null); onChanged();
-    } catch (e) { setErr(`Pas enregistré : ${e instanceof Error ? e.message : 'erreur'}`); } finally { setBusy(false); }
+    } catch (e) { setErr(`Pas enregistré : ${errMsg(e)}`); } finally { setBusy(false); }
   };
   const del = async (e: MeEvent) => {
-    if (demo || !e.id || !window.confirm(`Supprimer « ${e.title} » de ton agenda ?`)) return;
+    if (demo || !e.id || !(await askOk(`Supprimer « ${e.title} » de ton agenda ?`))) return;
     setBusy(true);
     try { await apiFetch(`/api/calendar/agenda/${encodeURIComponent(e.id)}`, { method: 'DELETE' }); onChanged(); } catch { setErr('Suppression impossible'); } finally { setBusy(false); }
   };
@@ -107,7 +109,7 @@ export function MePanel({ data, state, demo, onClose, onAsk, onChanged }: {
         <div style={{ fontSize: 15, fontWeight: 800 }}>{state.name}</div>
         <div style={{ fontSize: 12, color: state.alert ? '#b91c1c' : '#475569', fontWeight: 600 }}>{state.bubble}</div>
       </div>
-      <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: 16, cursor: 'pointer', color: '#64748b' }}>✕</button>
+      <button aria-label="Fermer" onClick={onClose} style={{ background: 'none', border: 'none', fontSize: 16, cursor: 'pointer', color: '#64748b' }}>✕</button>
     </div>
 
     {data && !data.access.ok && <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 10, padding: '8px 10px', marginTop: 8, fontSize: 12, color: '#7f1d1d', lineHeight: 1.45 }}>

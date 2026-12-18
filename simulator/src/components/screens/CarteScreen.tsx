@@ -2,6 +2,7 @@
 // en ville, vente auto, port d'import, immobilier, packs séjour, aéroport, entreprises, FIK Sites.
 // Pas de GPS : la position est symbolique, le statut est réel. Plein écran + lien pour l'ouvrir sur le PC.
 // En démo (?demo=carte) : données fictives, rien n'est chargé du serveur → offre FIK à montrer aux prospects.
+import { askText } from '../ui/Dialog.tsx';
 import { useState, useEffect, useCallback, useMemo, useRef, type ReactNode, type CSSProperties } from 'react';
 import { apiFetch, business, type Car, type Booking, type SmartReminder, type TodayItem, type SaleVehicle, type SiteProperty } from '../../services/api.ts';
 import { STATUS, ZONE_INFO, ALL_ZONES, buildCars, demoWorld, norm, ymd, addDays, monthMoney, fmtMoney, moneyTag, type Status, type World, type ZoneId, type DemoKind, type Item, type Money } from '../carte/data.ts';
@@ -16,7 +17,7 @@ import ItemSheet, { type SheetKind, type Raw } from '../carte/ItemSheet.tsx';
 const C = {
   bg: '#09090d', surface: '#131319', border: 'rgba(200,190,255,0.16)',
   accent: '#9b8cff', gold: '#fbbf24', red: '#ef4444', orange: '#fb923c', text: '#f5f5f7', muted: '#a6a3b8',
-  font: '-apple-system, "Segoe UI", Roboto, sans-serif',
+  font: '"Geist", Inter, -apple-system, sans-serif',
 };
 const APP_URL = 'https://kouider213.github.io/ibrahim/';
 const FIK_WA = '32466311469';
@@ -316,7 +317,7 @@ export default function CarteScreen({ onAsk, onOpen, actor = 'kouider', startFul
   const shareLink = async (url: string, title: string) => {
     const nav = navigator as Navigator & { share?: (d: ShareData) => Promise<void> };
     try { await navigator.clipboard.writeText(url); say('Lien copié ✓'); }
-    catch { if (nav.share) await nav.share({ title, url }).catch(() => {}); else window.prompt('Copie ce lien :', url); }
+    catch { if (nav.share) await nav.share({ title, url }).catch(() => {}); else (await askText('Copie ce lien :', url)); }
   };
 
   const counts = useMemo(() => {
@@ -347,7 +348,7 @@ export default function CarteScreen({ onAsk, onOpen, actor = 'kouider', startFul
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <span style={{ fontSize: 10, fontWeight: 800, color: '#fff', background: STATUS[car.status].badge, borderRadius: 6, padding: '2px 7px' }}>{STATUS[car.status].label.toUpperCase()}</span>
           <span style={{ fontSize: 14.5, fontWeight: 800, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{car.name}</span>
-          <button onClick={() => choose(null)} style={{ background: 'none', border: 'none', fontSize: 16, cursor: 'pointer', color: 'var(--dz-muted)' }}>✕</button>
+          <button aria-label="Fermer" onClick={() => choose(null)} style={{ background: 'none', border: 'none', fontSize: 16, cursor: 'pointer', color: 'var(--dz-muted)' }}>✕</button>
         </div>
         {car.booking ? (
           <div style={{ fontSize: 12.5, marginTop: 6, color: 'var(--dz-text)' }}>
@@ -444,7 +445,7 @@ export default function CarteScreen({ onAsk, onOpen, actor = 'kouider', startFul
         </div>
       )}
 
-      {freshText && <div onClick={() => setFreshNote([])} style={{ background: 'linear-gradient(90deg,#f59e0b22,#ec489922)', border: '1px solid #ec489955', borderRadius: 12, padding: '8px 11px', fontSize: 12.5, marginBottom: 10, cursor: 'pointer' }}>
+      {freshText && <div role="button" tabIndex={0} onClick={() => setFreshNote([])} style={{ background: 'linear-gradient(90deg,#f59e0b22,#ec489922)', border: '1px solid #ec489955', borderRadius: 12, padding: '8px 11px', fontSize: 12.5, marginBottom: 10, cursor: 'pointer' }}>
         ✨ <b>Nouveau sur la carte</b> depuis ta dernière visite : {freshText}
       </div>}
 
@@ -478,7 +479,7 @@ export default function CarteScreen({ onAsk, onOpen, actor = 'kouider', startFul
           <Missions compact all={Q.all} done={Q.done} xp={Q.xp} streak={Q.streak} onGo={goQuest} onDone={q => Q.complete(q)} onUndo={Q.undo} />
         </div>}
         {/* Visite guidée : sous-titres */}
-        {tour && tour.steps[tour.i] && <div key={tour.i} onClick={stopTour} style={{ position: 'absolute', left: 10, right: 10, bottom: sBot(64), zIndex: 6, maxWidth: 520, margin: '0 auto', background: 'rgba(15,23,42,0.9)', color: '#fff', borderRadius: 16, padding: '12px 14px', fontFamily: C.font, fontSize: 15, fontWeight: 700, lineHeight: 1.4, boxShadow: '0 10px 30px rgba(0,0,0,.35)', animation: 'dz3T .35s ease-out', cursor: 'pointer' }}>
+        {tour && tour.steps[tour.i] && <div role="button" tabIndex={0} key={tour.i} onClick={stopTour} style={{ position: 'absolute', left: 10, right: 10, bottom: sBot(64), zIndex: 6, maxWidth: 520, margin: '0 auto', background: 'rgba(15,23,42,0.9)', color: '#fff', borderRadius: 16, padding: '12px 14px', fontFamily: C.font, fontSize: 15, fontWeight: 700, lineHeight: 1.4, boxShadow: '0 10px 30px rgba(0,0,0,.35)', animation: 'dz3T .35s ease-out', cursor: 'pointer' }}>
           <div style={{ fontSize: 10, letterSpacing: '0.16em', color: '#a5b4fc', fontWeight: 800, marginBottom: 3 }}>VISITE GUIDÉE · {tour.i + 1}/{tour.steps.length} · toucher pour arrêter</div>
           {tour.steps[tour.i]!.t}
         </div>}
@@ -490,7 +491,7 @@ export default function CarteScreen({ onAsk, onOpen, actor = 'kouider', startFul
             {(Object.keys(STATUS) as Status[]).map(k => <span key={k}><span style={{ display: 'inline-block', width: 7, height: 7, borderRadius: 4, background: STATUS[k].badge, marginRight: 4 }} />{counts[k]}</span>)}
           </div>
         </div>}
-        {day > 0 && <div onClick={() => setDay(0)} style={{ position: 'absolute', top: full ? 'calc(96px + env(safe-area-inset-top, 0px))' : 42, left: 8, zIndex: 3, background: '#4f46e5', color: '#fff', borderRadius: 12, padding: '6px 10px', fontSize: 12, fontWeight: 800, cursor: 'pointer', fontFamily: C.font, boxShadow: '0 3px 10px rgba(79,70,229,.4)' }}>
+        {day > 0 && <div role="button" tabIndex={0} onClick={() => setDay(0)} style={{ position: 'absolute', top: full ? 'calc(96px + env(safe-area-inset-top, 0px))' : 42, left: 8, zIndex: 3, background: '#4f46e5', color: '#fff', borderRadius: 12, padding: '6px 10px', fontSize: 12, fontWeight: 800, cursor: 'pointer', fontFamily: C.font, boxShadow: '0 3px 10px rgba(79,70,229,.4)' }}>
           🕒 {when.charAt(0).toUpperCase() + when.slice(1)} · revenir à aujourd'hui ✕
         </div>}
         {full && panel && !questsOpen && !tour && <div style={{ position: 'absolute', left: 8, right: 8, bottom: sBot(26), zIndex: 4, maxWidth: 460, margin: '0 auto' }}>{panel}</div>}
@@ -537,7 +538,7 @@ export default function CarteScreen({ onAsk, onOpen, actor = 'kouider', startFul
               style={{ background: `color-mix(in srgb, ${C.accent} 9%, transparent)`, border: `1px solid color-mix(in srgb, ${C.accent} 27%, transparent)`, borderRadius: 9, padding: '5px 10px', cursor: 'pointer', color: C.accent, fontWeight: 700, fontSize: 11.5 }}>Briefing du jour</button>
           </div>
           {reminders.length === 0 ? <div style={{ fontSize: 12, color: C.muted }}>Rien d'urgent sur le parc.</div> : reminders.slice(0, 4).map(r => (
-            <div key={r.id} onClick={() => { const m = world.cars.find(x => norm(x.name) === norm(r.car_name)); if (m) choose({ kind: 'car', id: m.id }); }}
+            <div role="button" tabIndex={0} key={r.id} onClick={() => { const m = world.cars.find(x => norm(x.name) === norm(r.car_name)); if (m) choose({ kind: 'car', id: m.id }); }}
               style={{ display: 'flex', gap: 8, alignItems: 'flex-start', padding: '7px 0', borderTop: `1px solid ${C.border}`, cursor: 'pointer' }}>
               <span style={{ width: 7, height: 7, borderRadius: 4, marginTop: 5, flexShrink: 0, background: r.priority === 'HIGH' ? C.red : r.priority === 'MEDIUM' ? C.orange : C.muted }} />
               <div style={{ fontSize: 12, lineHeight: 1.35 }}><b>{r.car_name}</b> · {r.client_name}<div style={{ color: C.muted }}>{r.message}</div></div>
@@ -603,7 +604,7 @@ function ZonePanel({ zone, world, demo, when, onClose, onOpen, onAsk, onCar, onA
     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
       <span style={{ fontSize: 14.5, fontWeight: 800, flex: 1 }}>{info.icon} {info.title}</span>
       <span style={{ fontSize: 11.5, color: 'var(--dz-muted)', fontWeight: 700 }}>{zoneCount(zone, world)}</span>
-      <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: 16, cursor: 'pointer', color: 'var(--dz-muted)' }}>✕</button>
+      <button aria-label="Fermer" onClick={onClose} style={{ background: 'none', border: 'none', fontSize: 16, cursor: 'pointer', color: 'var(--dz-muted)' }}>✕</button>
     </div>
     <div style={{ fontSize: 12, color: 'var(--dz-muted)', marginTop: 4 }}>{info.desc}</div>
     {list && list.length > 0 && <div style={{ marginTop: 7, maxHeight: 170, overflowY: 'auto' }}>
@@ -718,8 +719,8 @@ function MoneyCard({ money, cars, month, setMonth, on, toggle, onCar, onAsk }: {
     <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 14, padding: '12px 13px', marginBottom: 12 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
         <div style={{ fontSize: 13, fontWeight: 800, flex: 1 }}>💶 L'argent — {monthName(month)}</div>
-        <button onClick={() => setMonth(shiftMonth(month, -1))} style={mbtn}>‹</button>
-        <button onClick={() => setMonth(shiftMonth(month, 1))} style={mbtn}>›</button>
+        <button aria-label="Précédent" onClick={() => setMonth(shiftMonth(month, -1))} style={mbtn}>‹</button>
+        <button aria-label="Suivant" onClick={() => setMonth(shiftMonth(month, 1))} style={mbtn}>›</button>
         <button onClick={toggle} style={{ ...mbtn, width: 'auto', padding: '0 9px', background: on ? '#f59e0b' : 'transparent', color: on ? '#1c1917' : C.gold, borderColor: `color-mix(in srgb, ${C.gold} 40%, transparent)` }}>{on ? '✓ Sur la carte' : 'Sur la carte'}</button>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6 }}>
@@ -732,7 +733,7 @@ function MoneyCard({ money, cars, month, setMonth, on, toggle, onCar, onAsk }: {
       </div>}
       {top.length > 0 && <div style={{ marginTop: 9 }}>
         <div style={{ fontSize: 10.5, color: C.muted, fontWeight: 700, letterSpacing: '0.08em', marginBottom: 3 }}>CE QUI RAPPORTE</div>
-        {top.map(({ c, m }) => <div key={c.id} onClick={() => onCar(c.id)} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, padding: '4px 0', borderTop: `1px solid ${C.border}`, cursor: 'pointer' }}>
+        {top.map(({ c, m }) => <div role="button" tabIndex={0} key={c.id} onClick={() => onCar(c.id)} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, padding: '4px 0', borderTop: `1px solid ${C.border}`, cursor: 'pointer' }}>
           <b>{c.name}</b><span>{fmtMoney(m.ca)} · {m.days} j{m.due['€'] + m.due['DA'] ? <span style={{ color: C.orange }}> · reste {fmtMoney(m.due)}</span> : ''} ›</span>
         </div>)}
       </div>}

@@ -1,3 +1,5 @@
+import { askOk } from '../ui/Dialog.tsx';
+import { errMsg } from '../../services/errors.ts';
 import { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from '../../services/api.ts';
 import { T, tone, PageHeader, Screen, Btn, Sheet, Field, inputStyle, Badge, Empty, money, HeadBtn, Toggle } from '../ui/Kit.tsx';
@@ -44,7 +46,7 @@ export function ProdTag({ p, small }: { p: Pick<Prod, 'brand' | 'name' | 'points
   const c = p.color ?? T.accent, dark = lum(c) < 0.6;
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, flexShrink: 0 }}>
-      <span style={{ fontFamily: T.mono, fontSize: small ? 10 : 10.5, fontWeight: 700, letterSpacing: '0.06em', color: dark ? '#ffffff' : '#0b0b0c', background: c, boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.28)', padding: small ? '3px 6px' : '3px 7px', borderRadius: 6 }}>{p.brand}</span>
+      <span style={{ fontFamily: T.mono, fontSize: 11, fontWeight: 700, letterSpacing: '0.06em', color: dark ? '#ffffff' : '#0b0b0c', background: c, boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.28)', padding: small ? '3px 6px' : '3px 7px', borderRadius: 6 }}>{p.brand}</span>
       {p.points ? <><span className="dz-num" style={{ fontSize: small ? 13.5 : 15, fontWeight: 600, letterSpacing: '-0.02em', color: T.text }}>{p.points}</span><Points n={p.points} color={c} /></> : <span style={{ fontSize: small ? 13 : 15, fontWeight: 600, letterSpacing: '-0.015em', color: T.text, whiteSpace: 'nowrap' }}>{p.name}</span>}
     </span>
   );
@@ -66,12 +68,12 @@ export default function StockScreen() {
   const [prod, setProd] = useState<Prod | null>(null);
   const flash = (m: string) => { setToast(m); setTimeout(() => setToast(''), 2400); };
 
-  const load = useCallback(async () => { try { setO(await apiFetch<StockOv>('/api/mon-argent/stock')); setErr(''); } catch (e) { setErr(e instanceof Error ? e.message : 'Erreur'); } }, []);
+  const load = useCallback(async () => { try { setO(await apiFetch<StockOv>('/api/mon-argent/stock')); setErr(''); } catch (e) { setErr(errMsg(e)); } }, []);
   useEffect(() => { void load(); }, [load]);
   const post = async (path: string, body: unknown, ok: string) => {
     setBusy(true);
     try { setO(await apiFetch<StockOv>(path, { method: 'POST', body: JSON.stringify(body) })); setSheet(''); flash(ok); }
-    catch (e) { flash(e instanceof Error ? e.message : 'Erreur'); }
+    catch (e) { flash(errMsg(e)); }
     finally { setBusy(false); }
   };
   const onPhoto = async (f?: File | null) => {
@@ -81,7 +83,7 @@ export default function StockScreen() {
       const r = await apiFetch<{ d: string; lignes: Array<{ produit: string; qty: number; total: number }>; shipping: number; taxes: number; total: number }>('/api/mon-argent/stock/scan', { method: 'POST', body: JSON.stringify({ image, mime: 'image/jpeg' }) });
       setScan({ d: r.d, lignes: r.lignes.map(l => ({ produit: l.produit, qty: String(l.qty), total: String(l.total) })), shipping: String(r.shipping || ''), taxes: String(r.taxes || ''), total: String(r.total || ''), recu: false, pay: 'non' });
       setSheet('scan');
-    } catch (e) { flash(e instanceof Error ? e.message : 'Lecture impossible'); }
+    } catch (e) { flash(errMsg(e, 'Lecture impossible')); }
     finally { setScanning(false); }
   };
   const saveScan = async () => {
@@ -90,14 +92,14 @@ export default function StockScreen() {
       const r = await apiFetch<{ message: string; overview: StockOv }>('/api/mon-argent/stock/facture', { method: 'POST', body: JSON.stringify({ d: scan.d, recu: scan.recu, pay: scan.pay, shipping: Number(scan.shipping || 0), taxes: Number(scan.taxes || 0), total: Number(scan.total || 0),
         lignes: scan.lignes.filter(l => l.produit.trim() && Number(l.qty) > 0).map(l => ({ produit: l.produit, qty: Number(l.qty), total: Number(l.total || 0) })) }) });
       setO(r.overview); setSheet(''); setScan(null); flash(r.message.split('\n')[0]!.slice(0, 90));
-    } catch (e) { flash(e instanceof Error ? e.message : 'Erreur'); }
+    } catch (e) { flash(errMsg(e)); }
     finally { setBusy(false); }
   };
   const openRecv = (id: string) => { const x = o?.orders.find(y => y.id === id); if (!x) return; setRecv({ id, qty: Object.fromEntries(x.lines.map(l => [l.pid, String(l.qty)])) }); setSheet('recv'); };
   const preAct = async (path: string, body: unknown) => {
     setBusy(true);
     try { const r = await apiFetch<{ message: string; overview: StockOv }>(path, { method: 'POST', body: JSON.stringify(body) }); setO(r.overview); setSheet(''); flash(r.message.split('\n')[0]!.slice(0, 90)); }
-    catch (e) { flash(e instanceof Error ? e.message : 'Erreur'); }
+    catch (e) { flash(errMsg(e)); }
     finally { setBusy(false); }
   };
   const openPre = () => { setPre({ client: '', pid: (o?.products.find(p => p.active && ((p.stock ?? 0) > 0 || p.route > 0)) ?? o?.products[0])?.id ?? '', qty: '', amount: '', paye: false }); setSheet('preco'); };
@@ -187,7 +189,7 @@ export default function StockScreen() {
                 <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
                   {due > 0 && <Btn variant="ghost" disabled={busy} onClick={() => void preAct('/api/mon-argent/stock/preco/pay', { client: x.id })} style={{ flex: 1, padding: '7px 8px' }}>Payé {money(due)}</Btn>}
                   <Btn variant={x.inHand ? 'primary' : 'ghost'} disabled={busy} onClick={() => void preAct('/api/mon-argent/stock/preco/deliver', { client: x.id })} style={{ flex: 1, padding: '7px 8px' }}>Livré</Btn>
-                  <button aria-label="Annuler" onClick={() => { if (window.confirm(`Annuler la précommande de ${x.client} ?${x.paid ? `\nOK = annuler ET rembourser ${money(x.paid)} (retirés du cash).` : ''}`)) void preAct('/api/mon-argent/stock/preco/cancel', { client: x.id, rembourse: x.paid > 0 }); }}
+                  <button aria-label="Annuler" onClick={async () => { if ((await askOk(`Annuler la précommande de ${x.client} ?${x.paid ? `\nLes ${money(x.paid)} payés sont rendus et retirés du cash.` : ''}`))) void preAct('/api/mon-argent/stock/preco/cancel', { client: x.id, rembourse: x.paid > 0 }); }}
                     style={{ width: 34, borderRadius: 9, border: 'none', background: 'rgba(var(--dz-ink-rgb),0.06)', color: T.muted, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}><Icon name="trash" size={15} /></button>
                 </div>
               </div>); })}
@@ -216,13 +218,13 @@ export default function StockScreen() {
             {[{ l: 'Payé', v: o.value.cost, c: T.text }, { l: 'Une fois vendu', v: o.value.sale, c: T.text }, { l: 'Bénéfice', v: o.value.sale - o.value.cost, c: T.ok }].map(x => (
               <div key={x.l}><div style={{ fontSize: 11.5, color: T.muted }}>{x.l}</div><div className="dz-num" style={{ fontSize: 18, fontWeight: 600, letterSpacing: '-0.03em', color: x.c }}>{money(x.v)}</div></div>))}
           </div>
-          <div style={{ fontSize: 12, color: T.faint, marginTop: 8 }}>Stock en main au prix moyen de vente des 30 derniers jours ({o.avgSale.toFixed(2)} €/pc){o.value.route ? ` · hors ${o.value.route} pièces en route` : ''}.</div>
+          <div style={{ fontSize: 12, color: T.faint, marginTop: 8 }}>Stock en main au prix moyen de vente des 30 derniers jours ({o.avgSale.toFixed(2).replace('.', ',')} €/pc){o.value.route ? ` · hors ${o.value.route} pièces en route` : ''}.</div>
         </Panel>}
 
         {/* Écart du dernier comptage */}
         {o.ecart && o.ecart.lines.length > 0 && <Panel title="Écart au dernier comptage" right={<span style={{ fontSize: 12, color: T.muted }}>{dm(o.ecart.d)}</span>}>
           {o.ecart.lines.map(l => <div key={l.pid} className="dz-num" style={{ display: 'flex', fontSize: 13.5, padding: '3px 0' }}><span style={{ flex: 1 }}>{l.label}</span><span style={{ color: l.diff < 0 ? T.bad : T.ok, fontWeight: 600 }}>{l.diff > 0 ? '+' : ''}{l.diff}</span></div>)}
-          <div style={{ fontSize: 12, color: T.faint, marginTop: 8, lineHeight: 1.5 }}>{o.ecart.pieces < 0 ? `Il manquait ${-o.ecart.pieces} pièce(s) par rapport aux ventes notées (≈ ${money(-o.ecart.eur)}). Offertes, prises pour toi ou ventes oubliées : note-les avec +1.` : 'Plus de pièces que prévu : une arrivée ou un comptage précédent à revoir.'}</div>
+          <div style={{ fontSize: 12, color: T.faint, marginTop: 8, lineHeight: 1.5 }}>{o.ecart.pieces < 0 ? `Il manquait ${-o.ecart.pieces} pièce${o.ecart.pieces < -1 ? 's' : ''} par rapport aux ventes notées (≈ ${money(-o.ecart.eur)}). Offertes, prises pour toi ou ventes oubliées : note-les avec +1.` : 'Plus de pièces que prévu : une arrivée ou un comptage précédent à revoir.'}</div>
         </Panel>}
 
         {/* Modèles */}
@@ -245,7 +247,7 @@ export default function StockScreen() {
                   {p.route > 0 && <span style={{ color: T.accent }}>+{p.route} en route</span>}
                   {p.reserved > 0 && <span style={{ color: T.warn }}>{p.reserved} réservées</span>}
                   {p.daysLeft != null && <span>≈ {p.daysLeft} j restants</span>}
-                  <span style={{ marginLeft: 'auto', color: T.ok }}>+{p.marginPiece.toFixed(2)} €/pc</span>
+                  <span style={{ marginLeft: 'auto', color: T.ok }}>+{p.marginPiece.toFixed(2).replace('.', ',')} €/pc</span>
                 </div>
               </div>
             );
@@ -281,15 +283,15 @@ export default function StockScreen() {
                 <IconTile i="receipt" color={T.muted} size={34} />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 15, fontWeight: 560, letterSpacing: '-0.015em' }}>{dm(x.d)}</div>
-                  <div className="dz-num" style={{ fontSize: 12.5, color: T.muted, marginTop: 2 }}>{x.route ? <span style={{ color: T.accent }}>en route · </span> : null}{x.pieces ? `${x.pieces} pièces` : 'date seulement'}{po ? ` · ${po.costPiece.toFixed(2)} €/pc tout compris` : ''}</div>
+                  <div className="dz-num" style={{ fontSize: 12.5, color: T.muted, marginTop: 2 }}>{x.route ? <span style={{ color: T.accent }}>en route · </span> : null}{x.pieces ? `${x.pieces} pièces` : 'date seulement'}{po ? ` · ${po.costPiece.toFixed(2).replace('.', ',')} €/pc tout compris` : ''}</div>
                   {po && <div className="dz-num" style={{ fontSize: 12, color: T.ok, marginTop: 2 }}>≈ {money(po.revenue)} de ventes → +{money(po.profit)} de bénéfice</div>}
                 </div>
                 {x.total ? <span className="dz-num" style={{ fontSize: 15, fontWeight: 600 }}>{money(x.total)}</span> : null}
-                <button onClick={() => { if (window.confirm(`Supprimer la commande du ${dm(x.d)} ?`)) void post('/api/mon-argent/stock/order/delete', { id: x.id }, '🗑️ Commande supprimée'); }} aria-label="Supprimer"
+                <button onClick={async () => { if ((await askOk(`Supprimer la commande du ${dm(x.d)} ?`))) void post('/api/mon-argent/stock/order/delete', { id: x.id }, '🗑️ Commande supprimée'); }} aria-label="Supprimer"
                   style={{ width: 30, height: 30, borderRadius: 9, border: 'none', background: 'rgba(var(--dz-ink-rgb),0.06)', color: T.muted, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}><Icon name="trash" size={15} /></button>
               </div>
               {x.lines.length > 0 && <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 10, paddingLeft: 44 }}>{x.lines.map(l => { const p = byId(l.pid); return <span key={l.pid} className="dz-num" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, color: T.muted }}>{p ? <ProdTag p={p} small /> : l.pid} ×{l.qty}</span>; })}</div>}
-              {po && po.fees > 0 && <div className="dz-num" style={{ fontSize: 11.5, color: T.faint, marginTop: 6, paddingLeft: 44 }}>DHL + taxes {money(po.fees)} ({po.feePiece.toFixed(2)} €/pièce)</div>}
+              {po && po.fees > 0 && <div className="dz-num" style={{ fontSize: 11.5, color: T.faint, marginTop: 6, paddingLeft: 44 }}>DHL + taxes {money(po.fees)} ({po.feePiece.toFixed(2).replace('.', ',')} €/pièce)</div>}
             </div>); })}
         </List>
       </>}
@@ -390,7 +392,7 @@ export default function StockScreen() {
             <Item icon="layers" color={T.accent} title="En stock" value={prod.stock != null ? `${prod.stock} pcs` : 'pas compté'} valueSub={prod.daysLeft != null ? `≈ ${prod.daysLeft} jours` : undefined} />
             <Item icon="chart" color={T.ok} title="Vendu 30 jours" value={`${prod.sold30} pcs`} valueSub={money(prod.eur30)} />
             <Item icon="coins" color={T.ok} title="Bénéfice 30 jours" value={money(prod.profit30)} valueColor={T.ok} />
-            <Item icon="receipt" color={T.muted} title="Coût réel" sub="DHL + taxes compris" value={`${prod.realCost.toFixed(2)} €`} valueSub={`marge ${prod.marginPiece.toFixed(2)} €`} />
+            <Item icon="receipt" color={T.muted} title="Coût réel" sub="DHL + taxes compris" value={`${prod.realCost.toFixed(2).replace('.', ',')} €`} valueSub={`marge ${prod.marginPiece.toFixed(2).replace('.', ',')} €`} />
             {prod.lastBought ? <Item icon="calendar" color={T.muted} title="Dernier achat" value={dm(prod.lastBought)} /> : null}
           </List>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 16, padding: '4px 2px' }}>

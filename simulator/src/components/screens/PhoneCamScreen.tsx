@@ -1,4 +1,5 @@
 // Caméra du téléphone → Nexus : le PC voit en direct (widget sur l'écran Nexus), lit / analyse ce qu'on lui montre,
+import { errMsg } from '../../services/errors.ts';
 import { Icon } from '../ui/Icon.tsx';
 // et range les photos / vidéos dans Images/Dzaryx Caméra du PC. Les ordres vocaux donnés à Nexus (« prends-la en photo »,
 // « filme 10 secondes ») reviennent ici dans la réponse de /frame et sont exécutés en pleine qualité.
@@ -8,7 +9,7 @@ import { apiFetch, speakOnDevice } from '../../services/api.ts';
 const C = {
   bg: '#04070d', glass: 'rgba(8,20,32,0.72)', border: 'rgba(155,140,255,0.28)', cyan: '#9b8cff',
   text: '#e8fbff', muted: '#8fb3c0', red: '#ff4d6d', green: '#4ade80',
-  font: '-apple-system, "Segoe UI", Roboto, sans-serif',
+  font: '"Geist", Inter, -apple-system, sans-serif',
 };
 
 type Cmd = { id: string; cmd: 'photo' | 'video' | 'switch' | 'stop'; secs?: number; label?: string };
@@ -80,7 +81,7 @@ export default function PhoneCamScreen() {
         method: 'POST', body: JSON.stringify({ kind, data, mime, label }),
       });
       setMsg(r.ok ? `✓ Rangée sur le PC : ${String(r.path ?? '').split(/[\\/]/).slice(-2).join('/')}` : `❌ ${r.error}`);
-    } catch (e) { setMsg(`❌ ${e instanceof Error ? e.message : 'envoi impossible'}`); }
+    } catch (e) { setMsg(`❌ ${errMsg(e, 'envoi impossible')}`); }
   }
 
   async function photo(label = '') {
@@ -118,7 +119,7 @@ export default function PhoneCamScreen() {
       const text = r.text || r.error || 'Pas de réponse';
       setAnswer(text); speakOnDevice(text);
       if (label && r.ok) void photo(label);
-    } catch (e) { setAnswer(`❌ ${e instanceof Error ? e.message : 'Nexus injoignable'}`); }
+    } catch (e) { setAnswer(`❌ ${errMsg(e, 'Nexus injoignable')}`); }
     finally { setAsking(''); }
   }
 

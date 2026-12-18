@@ -296,11 +296,11 @@ export default function DealsScreen() {
               <Field label="Modèle" flex><input value={form.model} onChange={e => setForm(s => ({ ...s, model: e.target.value }))} placeholder="Clio 4" style={inp} /></Field>
             </div>
             <div style={{ display: 'flex', gap: 8 }}>
-              <Field label="Année" flex><input type="number" value={form.year} onChange={e => setForm(s => ({ ...s, year: e.target.value }))} style={inp} /></Field>
-              <Field label="Km" flex><input type="number" value={form.mileage} onChange={e => setForm(s => ({ ...s, mileage: e.target.value }))} style={inp} /></Field>
+              <Field label="Année" flex><input inputMode="decimal" type="number" value={form.year} onChange={e => setForm(s => ({ ...s, year: e.target.value }))} style={inp} /></Field>
+              <Field label="Km" flex><input inputMode="decimal" type="number" value={form.mileage} onChange={e => setForm(s => ({ ...s, mileage: e.target.value }))} style={inp} /></Field>
             </div>
             <div style={{ display: 'flex', gap: 8 }}>
-              <Field label="Prix" flex><input type="number" value={form.price} onChange={e => setForm(s => ({ ...s, price: e.target.value }))} style={inp} /></Field>
+              <Field label="Prix" flex><input inputMode="decimal" type="number" value={form.price} onChange={e => setForm(s => ({ ...s, price: e.target.value }))} style={inp} /></Field>
               <Field label="Devise"><select value={form.currency} onChange={e => setForm(s => ({ ...s, currency: e.target.value }))} style={{ ...inp, minWidth: 80 }}><option>DZD</option><option>EUR</option></select></Field>
             </div>
             <div style={{ display: 'flex', gap: 8 }}>
@@ -321,7 +321,7 @@ export default function DealsScreen() {
                     <div key={i} style={{ position: 'relative', width: 56, height: 56, borderRadius: 9, overflow: 'hidden', border: `1px solid ${C.border}` }}>
                       <img src={u} alt={`p${i}`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                       {i === 0 && <span style={{ position: 'absolute', bottom: 0, left: 0, right: 0, background: 'rgba(0,0,0,0.6)', color: C.goldSoft, fontSize: 12, textAlign: 'center' }}>Principale</span>}
-                      <button onClick={() => setPhotos(p => p.filter((_, j) => j !== i))} style={{ position: 'absolute', top: 2, right: 2, width: 16, height: 16, borderRadius: '50%', border: 'none', background: 'rgba(224,48,79,0.85)', color: '#fff', fontSize: 13.5, lineHeight: '14px', cursor: 'pointer', padding: 0 }}>✕</button>
+                      <button aria-label="Fermer" onClick={() => setPhotos(p => p.filter((_, j) => j !== i))} style={{ position: 'absolute', top: 2, right: 2, width: 16, height: 16, borderRadius: '50%', border: 'none', background: 'rgba(224,48,79,0.85)', color: '#fff', fontSize: 13.5, lineHeight: '14px', cursor: 'pointer', padding: 0 }}>✕</button>
                     </div>
                   ))}
                 </div>

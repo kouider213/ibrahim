@@ -1,3 +1,4 @@
+import { askOk } from '../ui/Dialog.tsx';
 import { useState, useEffect, useMemo } from 'react';
 import { business, type SaleVehicle, getAssoc } from '../../services/api.ts';
 import { SkeletonCards } from '../ui/Premium.tsx';
@@ -109,7 +110,7 @@ export default function VenteAutoScreen({ actor = 'kouider' }: { actor?: string 
   };
 
   const del = async (v: SaleVehicle) => {
-    if (!confirm(`Retirer « ${vName(v)} » du site et de la liste ?`)) return;
+    if (!(await askOk(`Retirer « ${vName(v)} » du site et de la liste ?`))) return;
     setBusy(v.id);
     try { await business.deleteVehicleSale(v.id); setItems(xs => xs.filter(x => x.id !== v.id)); say('🗑️ Retirée'); }
     catch { say('❌ Échec'); } finally { setBusy(null); }
@@ -155,7 +156,7 @@ export default function VenteAutoScreen({ actor = 'kouider' }: { actor?: string 
         <button onClick={() => set('featured', !f.featured)} style={{ ...inputStyle, display: 'flex', gap: 8, alignItems: 'center', cursor: 'pointer', marginBottom: 12 }}>{f.featured ? '⭐' : '☆'} Mettre en avant sur le site</button>
         {!edit.id && (
           <label style={{ display: 'block', textAlign: 'center', padding: 14, border: `1px dashed ${tone(T.accent, 0.5)}`, borderRadius: 14, color: T.accent, fontWeight: 700, cursor: 'pointer' }}>
-            📷 {edit.photos.length ? `${edit.photos.length} photo(s) — en ajouter` : 'Ajouter des photos (la 1re = principale)'}
+            📷 {edit.photos.length ? `${edit.photos.length} photo${edit.photos.length > 1 ? 's' : ''} — en ajouter` : 'Ajouter des photos (la 1re = principale)'}
             <input type="file" accept="image/*" multiple hidden onChange={async e => {
               const files = Array.from(e.target.files ?? []).slice(0, 15);
               const urls = await Promise.all(files.map(fl => new Promise<string>((res, rej) => { const r = new FileReader(); r.onloadend = () => res(r.result as string); r.onerror = rej; r.readAsDataURL(fl); })));
@@ -197,7 +198,7 @@ export default function VenteAutoScreen({ actor = 'kouider' }: { actor?: string 
             const marg = v.cost != null && v.price != null ? v.price - v.cost : null;
             return (
               <Card key={v.id} pad={0} accent={st.col} style={{ opacity: k === 'vendu' ? 0.75 : 1 }}>
-                <div onClick={() => setGallery({ id: v.id, name: vName(v) })} style={{ height: 150, position: 'relative', cursor: 'pointer', background: v.image_url ? `url(${v.image_url}) center 55%/cover` : `linear-gradient(135deg, ${tone(st.col, 0.18)}, transparent)`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 44 }}>
+                <div role="button" tabIndex={0} onClick={() => setGallery({ id: v.id, name: vName(v) })} style={{ height: 150, position: 'relative', cursor: 'pointer', background: v.image_url ? `url(${v.image_url}) center 55%/cover` : `linear-gradient(135deg, ${tone(st.col, 0.18)}, transparent)`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 44 }}>
                   {!v.image_url && '🚗'}
                   <div style={{ position: 'absolute', top: 10, left: 10, display: 'flex', gap: 6 }}><Badge color={st.col} solid>{st.label}</Badge>{v.featured && <Badge color={T.warn} solid>⭐ En avant</Badge>}</div>
                   {!hideShare && v.solo && <div style={{ position: 'absolute', top: 10, right: 10 }}><Badge color={T.warn} solid>👤 À toi seul</Badge></div>}

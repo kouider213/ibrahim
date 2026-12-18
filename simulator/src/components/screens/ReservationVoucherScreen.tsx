@@ -1,3 +1,4 @@
+import { errMsg } from '../../services/errors.ts';
 import { useState, useEffect, useRef, type CSSProperties, type RefObject, type ReactNode } from 'react';
 import html2canvas from 'html2canvas';
 import { business, api, type Car } from '../../services/api.ts';
@@ -19,7 +20,7 @@ function fileToRawBase64(file: File): Promise<string> {
 const C = {
   bg: 'var(--dz-bg)', surface: 'var(--dz-surface)', surface2: 'var(--dz-surface2)', border: 'rgba(var(--dz-ink-rgb),0.16)',
   accent: '#2f5bff', gold: '#b86e00', text: 'var(--dz-text)', muted: 'var(--dz-muted)', blue: '#2f5bff',
-  font: '-apple-system, "Segoe UI", Roboto, sans-serif',
+  font: '"Geist", Inter, -apple-system, sans-serif',
 };
 
 const PLACES = ['Aéroport d\'Oran', 'Agence Hay Badr (Oran)'];
@@ -135,7 +136,7 @@ export default function ReservationVoucherScreen() {
       // laisse le visuel se re-render avec le N°
       await new Promise<void>(r => requestAnimationFrame(() => requestAnimationFrame(() => r())));
       return out;
-    } catch (e) { flash(e instanceof Error ? e.message : 'Erreur'); return null; }
+    } catch (e) { flash(errMsg(e)); return null; }
   };
 
   const captureBlob = async (): Promise<Blob | null> => {

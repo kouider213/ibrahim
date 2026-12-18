@@ -39,20 +39,20 @@ export default function RemindersScreen({ actor = 'kouider' }: { actor?: string 
   };
 
   return (
-    <div style={{ height: '100%', display: 'flex', flexDirection: 'column', background: 'var(--dz-bg)', color: 'var(--dz-text)', fontFamily: 'Inter, sans-serif', position: 'relative', overflow: 'hidden' }}>
+    <div style={{ height: '100%', display: 'flex', flexDirection: 'column', background: 'var(--dz-bg)', color: 'var(--dz-text)', fontFamily: '"Geist", Inter, sans-serif', position: 'relative', overflow: 'hidden' }}>
       <Corner pos="tl" /><Corner pos="tr" /><Corner pos="bl" /><Corner pos="br" />
 
       {/* Header */}
       <div style={{ padding: '10px 14px 8px', borderBottom: '1px solid #2f5bff12', flexShrink: 0, background: 'rgba(var(--dz-surface-rgb),0.97)' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-          <div style={{ fontFamily: 'Inter, sans-serif', fontSize: 11, color: '#2f5bff', letterSpacing: '0.3em', fontWeight: 700, textShadow: '0 0 12px #2f5bff26' }}>
+          <div style={{ fontFamily: '"Geist", Inter, sans-serif', fontSize: 11, color: '#2f5bff', letterSpacing: '0.3em', fontWeight: 700, textShadow: '0 0 12px #2f5bff26' }}>
             RAPPELS
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
             {byPri.HIGH.length > 0 && (
               <div style={{
                 background: '#e0304f18', border: '1px solid #e0304f55', borderRadius: 10,
-                padding: '3px 8px', fontSize: 12, color: '#e0304f', fontFamily: 'Inter, sans-serif',
+                padding: '3px 8px', fontSize: 12, color: '#e0304f', fontFamily: '"Geist", Inter, sans-serif',
                 letterSpacing: '0.1em', animation: 'statusPulse 1.5s ease infinite',
               }}>
                 {byPri.HIGH.length} URGENT
@@ -71,7 +71,7 @@ export default function RemindersScreen({ actor = 'kouider' }: { actor?: string 
               flex: 1, background: PRI_BG[pri], borderRadius: 7, padding: '4px 6px',
               border: `1px solid ${PRI_COL[pri]}2a`, textAlign: 'center',
             }}>
-              <div style={{ fontFamily: 'Inter, sans-serif', fontSize: 13, color: PRI_COL[pri], textShadow: `0 0 8px ${PRI_COL[pri]}44` }}>
+              <div style={{ fontFamily: '"Geist", Inter, sans-serif', fontSize: 13, color: PRI_COL[pri], textShadow: `0 0 8px ${PRI_COL[pri]}44` }}>
                 {byPri[pri].length}
               </div>
               <div style={{ fontSize: 11.5, color: `${PRI_COL[pri]}66`, letterSpacing: '0.12em', marginTop: 1 }}>{PRI_LABEL[pri]}</div>
@@ -84,11 +84,11 @@ export default function RemindersScreen({ actor = 'kouider' }: { actor?: string 
       {/* Content */}
       <div style={{ flex: 1, overflowY: 'auto', padding: '6px 10px', display: 'flex', flexDirection: 'column', gap: 2 }}>
         {loading ? (
-          <div style={{ textAlign: 'center', padding: 30, fontSize: 13, color: '#2f5bff33', fontFamily: 'Inter, sans-serif', letterSpacing: '0.25em' }}>CHARGEMENT…</div>
+          <div style={{ textAlign: 'center', padding: 30, fontSize: 13, color: '#2f5bff33', fontFamily: '"Geist", Inter, sans-serif', letterSpacing: '0.25em' }}>CHARGEMENT…</div>
         ) : visible.length === 0 ? (
           <div style={{ textAlign: 'center', padding: 30, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
             <div style={{ fontSize: 28 }}>✅</div>
-            <div style={{ fontSize: 13.5, color: '#0a9a5e', fontFamily: 'Inter, sans-serif', letterSpacing: '0.2em' }}>
+            <div style={{ fontSize: 13.5, color: '#0a9a5e', fontFamily: '"Geist", Inter, sans-serif', letterSpacing: '0.2em' }}>
               AUCUN RAPPEL ACTIF
             </div>
           </div>
@@ -106,11 +106,11 @@ export default function RemindersScreen({ actor = 'kouider' }: { actor?: string 
                   padding: '6px 8px 4px',
                 }}>
                   <span>{PRI_ICON[pri]}</span>
-                  <span style={{ fontFamily: 'Inter, sans-serif', fontSize: 12, color: col, letterSpacing: '0.2em' }}>
+                  <span style={{ fontFamily: '"Geist", Inter, sans-serif', fontSize: 12, color: col, letterSpacing: '0.2em' }}>
                     {PRI_LABEL[pri]}
                   </span>
                   <div style={{ flex: 1, height: 1, background: `linear-gradient(90deg, color-mix(in srgb, ${col} 20%, transparent), transparent)` }} />
-                  <span style={{ fontFamily: 'Inter, sans-serif', fontSize: 12, color: `color-mix(in srgb, ${col} 33%, transparent)` }}>{items.length}</span>
+                  <span style={{ fontFamily: '"Geist", Inter, sans-serif', fontSize: 12, color: `color-mix(in srgb, ${col} 33%, transparent)` }}>{items.length}</span>
                 </div>
 
                 {/* Items */}
@@ -139,7 +139,7 @@ export default function RemindersScreen({ actor = 'kouider' }: { actor?: string 
                         {r.client_phone && (
                           <a href={`tel:${r.client_phone}`} style={{ fontSize: 15, textDecoration: 'none' }}>📞</a>
                         )}
-                        <button
+                        <button aria-label="Fermer"
                           onClick={() => void dismiss(r.id)}
                           style={{
                             background: 'none', border: `1px solid color-mix(in srgb, ${col} 13%, transparent)`,

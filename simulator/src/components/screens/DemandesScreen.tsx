@@ -1,3 +1,4 @@
+import { errMsg } from '../../services/errors.ts';
 import { useState, useEffect, useCallback } from 'react';
 import { BACKEND_URL, getToken } from '../../services/api.ts';
 import { SkeletonCards } from '../ui/Premium.tsx';
@@ -116,7 +117,7 @@ export default function DemandesScreen() {
     try {
       const r = await postJson<{ draft: string; last: string; missing?: boolean }>('/api/demandes/tt-draft', { chat: d.client_name, text: d.fields?.text || '' });
       setTtReply({ d, draft: r.draft, last: r.last, loading: false });
-    } catch (e) { setTtReply(null); showToast(e instanceof Error ? e.message : 'Erreur'); }
+    } catch (e) { setTtReply(null); showToast(errMsg(e)); }
   };
   const sendTtReply = async () => {
     if (!ttReply?.draft.trim()) return;
@@ -124,7 +125,7 @@ export default function DemandesScreen() {
     try {
       await postJson('/api/demandes/tt-reply', { chat: ttReply.d.client_name, text: ttReply.draft });
       showToast('Envoyé sur TikTok ✅'); setTtReply(null); await load();
-    } catch (e) { showToast(e instanceof Error ? e.message : 'Pas envoyé'); }
+    } catch (e) { showToast(errMsg(e, 'Pas envoyé')); }
     finally { setBusy(''); }
   };
   const showToast = (m: string) => { setToast(m); setTimeout(() => setToast(''), 2500); };
@@ -150,7 +151,7 @@ export default function DemandesScreen() {
       showToast(`Créé ✅ ${out.ref || ''}`);
       setShowNew(false); setForm(emptyForm);
       await load();
-    } catch (e) { showToast(e instanceof Error ? e.message : 'Erreur création'); }
+    } catch (e) { showToast(errMsg(e, 'Erreur création')); }
     finally { setBusy(''); }
   };
 
@@ -161,7 +162,7 @@ export default function DemandesScreen() {
       setDemandes(data.demandes || []);
       setError('');
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(errMsg(e));
     } finally { setLoading(false); }
   }, []);
 
@@ -211,7 +212,7 @@ export default function DemandesScreen() {
         setGain({ cat, ref: { src: d.source, id: rawId(d.id), title: [d.client_name, d.title].filter(Boolean).join(' · ').slice(0, 70), kind: d.kind, closed: true } });
       }
       await load();
-    } catch (e) { showToast(e instanceof Error ? e.message : 'Erreur'); }
+    } catch (e) { showToast(errMsg(e)); }
     finally { setBusy(''); }
   };
 
@@ -223,7 +224,7 @@ export default function DemandesScreen() {
       await postJson('/api/demandes/delete', { source: d.source, id: rawId(d.id) });
       showToast('Supprimé 🗑️');
       await load();
-    } catch (e) { showToast(e instanceof Error ? e.message : 'Erreur suppression'); }
+    } catch (e) { showToast(errMsg(e, 'Erreur suppression')); }
     finally { setBusy(''); }
   };
 
@@ -240,7 +241,7 @@ export default function DemandesScreen() {
         source: d.source, id: rawId(d.id), base64, fileName: file.name, mimeType: file.type,
       });
       showToast(`Photo ajoutée 📷 (${out.count})`);
-    } catch (e) { showToast(e instanceof Error ? e.message : 'Erreur photo'); }
+    } catch (e) { showToast(errMsg(e, 'Erreur photo')); }
     finally { setBusy(''); }
   };
 
@@ -300,15 +301,15 @@ export default function DemandesScreen() {
                 </div>
                 <div style={{ fontSize: 15.5, fontWeight: 560, color: T.text, lineHeight: 1.35, letterSpacing: '-0.01em', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{d.title}</div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 10 }}>
-                  <Avatar name={d.client_name || 'Client'} color={s.color} size={36} />
+                  <Avatar {...(/^\+?[\d\s.()-]+$/.test(d.client_name || 'C') ? { icon: '👤' } : { name: d.client_name || 'Client' })} color={s.color} size={36} />
                   <div style={{ minWidth: 0, flex: 1 }}>
                     <div style={{ fontSize: 14, fontWeight: 600, color: T.text }}>{d.client_name || 'Client'}</div>
-                    <div style={{ fontSize: 13, color: T.muted }}>{d.client_phone || 'pas de téléphone'}{d.meta ? ` · ${d.meta}` : ''}</div>
+                    <div style={{ fontSize: 13, color: T.muted }}>{[d.client_phone && d.client_phone.replace(/\D/g, '') === (d.client_name ?? '').replace(/\D/g, '') ? '' : d.client_phone || 'pas de téléphone', d.meta].filter(Boolean).join(' · ')}</div>
                   </div>
                 </div>
 
-                {(d.source === 'whatsapp' || d.source === 'tiktok') && d.fields?.text && d.fields.text.includes('\n') && (
-                  <div style={{ marginTop: 10, padding: '10px 12px', borderRadius: 12, background: 'rgba(var(--dz-ink-rgb),0.04)', fontSize: 13.5, color: T.muted, lineHeight: 1.4, whiteSpace: 'pre-wrap', maxHeight: 140, overflow: 'auto' }}>{d.fields.text}</div>
+                {(d.source === 'whatsapp' || d.source === 'tiktok') && d.fields?.text && d.fields.text.split('\n').some(l => l.trim() && l.trim() !== d.title.trim()) && (
+                  <div style={{ marginTop: 10, padding: '10px 12px', borderRadius: 12, background: 'rgba(var(--dz-ink-rgb),0.04)', fontSize: 13.5, color: T.muted, lineHeight: 1.4, whiteSpace: 'pre-wrap', maxHeight: 140, overflow: 'auto' }}>{d.fields.text.split('\n').filter((l, i, a) => a.indexOf(l) === i).join('\n')}</div>
                 )}
 
                 {/* Parcours d'étapes (dossier / import) */}
@@ -338,20 +339,20 @@ export default function DemandesScreen() {
                       ? <Btn color={s.color} disabled={!!busy} onClick={() => void act(d, next.key, `Étape → ${next.fr} ✅`)} style={{ flex: 2 }}>{isBusy ? '⏳' : '→'} {next.fr}</Btn>
                       : <div style={{ flex: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, fontWeight: 700, color: T.ok }}>✓ Terminé</div>}
                     <label style={{ ...btnStyle('ghost'), flex: 1, cursor: busy ? 'wait' : 'pointer' }}>
-                      📷 Photo
+                      <Ico e="📷" />Photo
                       <input type="file" accept="image/*" disabled={!!busy} style={{ display: 'none' }} onChange={e => { const f = e.target.files?.[0]; if (f) void addPhoto(d, f); e.currentTarget.value = ''; }} />
                     </label>
                   </div>
                 )}
-                <div style={{ display: 'flex', gap: 8 }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                   {d.client_phone && <Btn color="#25D366" onClick={() => waRelance(d)} style={{ flex: 1.2 }}><Ico e="💬" />{isStale(d) ? 'Relancer' : 'WhatsApp'}</Btn>}
                   {d.source === 'tiktok' && d.kind !== 'comment' && !isClosed(d) && <Btn color="#e8265e" disabled={!!busy} onClick={() => void openTtReply(d)} style={{ flex: 1.2 }}><Ico e="✍️" />Répondre</Btn>}
                   {d.source === 'tiktok' && <a href={d.fields?.video ? `https://www.tiktok.com/@fik_conciergerie/video/${d.fields.video}` : 'https://www.tiktok.com/messages'} target="_blank" rel="noopener noreferrer" style={{ ...btnStyle('ghost'), flex: 1.2, textDecoration: 'none' }}><Ico e="🎵" />Ouvrir TikTok</a>}
                   {(d.source === 'lead' || d.source === 'whatsapp' || d.source === 'tiktok') && d.status !== 'conclu' && <Btn color={T.ok} disabled={!!busy} onClick={() => void act(d, 'conclu', 'Demande marquée conclue ✅')} style={{ flex: 1 }}>✓ Conclu</Btn>}
-                  {(d.source === 'whatsapp' || d.source === 'tiktok') && !isClosed(d) && <Btn variant="ghost" disabled={!!busy} onClick={() => void act(d, 'perdu', 'Demande marquée perdue')} style={{ flex: 1 }}>✕ Perdu</Btn>}
                   {d.admin_path && <a href={`${SITE}${d.admin_path}`} target="_blank" rel="noopener noreferrer" style={{ ...btnStyle('ghost'), flex: 1, textDecoration: 'none' }}><Ico e="⚙️" />Gérer</a>}
                 </div>
                 <div style={{ display: 'flex', gap: 8 }}>
+                  {(d.source === 'whatsapp' || d.source === 'tiktok') && !isClosed(d) && <Btn variant="ghost" disabled={!!busy} onClick={() => void act(d, 'perdu', 'Demande marquée perdue')} style={{ flex: 1, minHeight: 40, fontSize: 13 }}>✕ Perdu</Btn>}
                   {flow && d.status !== 'CANCELLED' && <Btn variant="ghost" disabled={!!busy} onClick={() => void act(d, 'CANCELLED', 'Demande annulée')} style={{ flex: 1, minHeight: 40, fontSize: 13 }}>✕ Annuler</Btn>}
                   <Btn variant={confirmDel === d.id ? 'primary' : 'danger'} disabled={isBusy} onClick={() => void del(d)}
                     style={{ flex: 1, minHeight: 40, fontSize: 13, ...(confirmDel === d.id ? { background: T.bad, color: '#fff' } : {}) }}>{confirmDel === d.id ? '⚠️ Confirmer' : '🗑️ Supprimer'}</Btn>

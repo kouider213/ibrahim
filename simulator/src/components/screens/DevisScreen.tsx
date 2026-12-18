@@ -1,3 +1,4 @@
+import { errMsg } from '../../services/errors.ts';
 import { useState, useEffect } from 'react';
 import { business, type Car } from '../../services/api.ts';
 import { T, Screen, PageHeader, Sheet, Field, inputStyle, Btn, Card, SectionTitle, Segmented, Row, Avatar, tone } from '../ui/Kit.tsx';
@@ -112,7 +113,7 @@ export default function DevisScreen() {
       const out = await business.quotePdf({ client_name: name, lines: valid });
       window.open(out.url, '_blank');
       flash('📄 PDF généré'); loadHistory();
-    } catch (e) { flash(e instanceof Error ? e.message : 'Erreur PDF'); }
+    } catch (e) { flash(errMsg(e, 'Erreur PDF')); }
     finally { setPdfBusy(false); }
   };
 

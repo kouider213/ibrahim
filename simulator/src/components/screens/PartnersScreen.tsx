@@ -1,3 +1,6 @@
+import { errMsg as errText } from '../../services/errors.ts';
+import { askOk } from '../ui/Dialog.tsx';
+import { askChoice } from '../ui/Dialog.tsx';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { apiFetch, getAssoc } from '../../services/api.ts';
 import { Hero, StatCard, SkeletonCards, SearchPill } from '../ui/Premium.tsx';
@@ -28,7 +31,7 @@ interface Partner {
 const C = {
   bg: 'var(--dz-bg)', surface: 'var(--dz-surface)', surface2: 'var(--dz-surface2)', border: 'rgba(var(--dz-ink-rgb),0.16)',
   accent: '#2f5bff', gold: '#b86e00', green: '#0a9a5e', red: '#e0304f', text: 'var(--dz-text)', muted: 'var(--dz-muted)',
-  font: '-apple-system, "Segoe UI", Roboto, sans-serif',
+  font: '"Geist", Inter, -apple-system, sans-serif',
 };
 const TYPES: Array<{ id: OfferType; icon: string; label: string; unit: string }> = [
   { id: 'vehicle', icon: '🚗', label: 'Véhicule', unit: 'jour' },
@@ -45,10 +48,6 @@ const money = (n: number | null | undefined, cur: string) => (n == null || !Numb
 const btn = (bg: string, color: string) => ({ background: bg, color, border: 'none', borderRadius: 10, padding: '9px 12px', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', fontFamily: C.font } as const);
 const input = { width: '100%', boxSizing: 'border-box' as const, background: C.surface2, border: `1px solid ${C.border}`, borderRadius: 10, padding: '10px 12px', color: C.text, fontSize: 16, fontFamily: C.font, outline: 'none' };
 const label = { fontSize: 16, color: C.muted, fontWeight: 600, margin: '10px 0 4px', display: 'block' } as const;
-const errText = (e: unknown) => {
-  const m = e instanceof Error ? e.message : 'Erreur';
-  try { return (JSON.parse(m.replace(/^API \d+: /, '')) as { error?: string }).error ?? m; } catch { return m; }
-};
 const waLink = (n: string) => `https://wa.me/${n.replace(/\D/g, '')}`;
 
 /** Photo du téléphone → JPEG ≤ 1600 px (évite d'envoyer 5 Mo par photo). */
@@ -121,7 +120,7 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
     } catch (e) { say(`❌ ${errText(e)}`); } finally { setBusy(false); }
   };
   const removePartner = async (x: Partner) => {
-    if (!confirm(`Retirer ${x.name} de tes partenaires ? (ses voitures/biens restent sur le site)`)) return;
+    if (!(await askOk(`Retirer ${x.name} de tes partenaires ? (ses voitures/biens restent sur le site)`))) return;
     try { await apiFetch(`/api/partners/${x.id}`, { method: 'DELETE' }); setOpenId(null); say('🗑️ Retiré'); await load(); } catch (e) { say(`❌ ${errText(e)}`); }
   };
   const saveOffer = async () => {
@@ -149,8 +148,9 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
   const removeOffer = async (o: Offer) => {
     if (!p) return;
     const linked = o.car_id || o.property_id;
-    const alsoSite = linked ? confirm(`Retirer aussi « ${o.title} » du ${o.car_id ? 'PARC et du site' : 'site'} ?\nOK = oui, l'enlever partout · Annuler = la garder sur le site`) : false;
-    if (!linked && !confirm(`Retirer « ${o.title} » ?`)) return;
+    const alsoSite = linked ? await askChoice(`Retirer aussi « ${o.title} » du ${o.car_id ? 'PARC et du site' : 'site'} ?`, { ok: 'Enlever partout', no: 'Garder sur le site' }) : false;
+    if (alsoSite === null) return;
+    if (!linked && !(await askOk(`Retirer « ${o.title} » ?`))) return;
     try { await apiFetch(`/api/partners/${p.id}/offers/${o.id}${alsoSite ? '?remove_linked=1' : ''}`, { method: 'DELETE' }); say('🗑️ Offre retirée'); await load(); } catch (e) { say(`❌ ${errText(e)}`); }
   };
   const addPhotos = async (o: Offer, files: FileList | null) => {
@@ -305,7 +305,7 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
             {oForm.photos.map((ph, i) => (
               <div key={i} style={{ position: 'relative' }}>
                 <img src={ph} alt="" style={{ width: 70, height: 70, objectFit: 'cover', borderRadius: 10 }} />
-                <button onClick={() => setOForm(s => s && { ...s, photos: s.photos.filter((_, j) => j !== i) })} style={{ position: 'absolute', top: -6, right: -6, width: 22, height: 22, borderRadius: 11, border: 'none', background: C.red, color: 'var(--dz-text)', fontSize: 12, cursor: 'pointer' }}>×</button>
+                <button aria-label="Fermer" onClick={() => setOForm(s => s && { ...s, photos: s.photos.filter((_, j) => j !== i) })} style={{ position: 'absolute', top: -6, right: -6, width: 22, height: 22, borderRadius: 11, border: 'none', background: C.red, color: 'var(--dz-text)', fontSize: 12, cursor: 'pointer' }}>×</button>
               </div>
             ))}
             <label style={{ width: 70, height: 70, borderRadius: 10, border: `1px dashed ${C.border}`, display: 'flex', alignItems: 'center', justifyContent: 'center', color: C.muted, fontSize: 26, cursor: 'pointer' }}>

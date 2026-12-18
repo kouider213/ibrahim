@@ -1,3 +1,4 @@
+import { errMsg } from '../../services/errors.ts';
 import { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from '../../services/api.ts';
 import { T, PageHeader, Screen, SectionTitle, Badge, Empty, glass, HeadBtn } from '../ui/Kit.tsx';
@@ -28,7 +29,7 @@ export default function AnalyseScreen() {
 
   const load = useCallback(async (force = false) => {
     setLoading(true); setErr('');
-    try { setA(await apiFetch<Analyse>('/api/mon-argent/analyse')); } catch (e) { setErr((e as Error).message); }
+    try { setA(await apiFetch<Analyse>('/api/mon-argent/analyse')); } catch (e) { setErr(errMsg(e)); }
     finally { setLoading(false); }
     apiFetch<{ text: string }>(`/api/mon-argent/analyse/avis${force ? '?force=1' : ''}`).then(r => setAvis(r.text || '')).catch(() => setAvis(''));
   }, []);

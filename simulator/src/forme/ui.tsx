@@ -190,7 +190,7 @@ export function LineChart({ points, h = 150, color = F.accent, unit = 'kg', goal
       {tr && <div style={{ display: 'flex', gap: 14, justifyContent: 'center', fontSize: 11.5, color: F.muted, marginTop: 2 }}><span><span style={{ color }}>●</span> tes pesées</span><span><span style={{ color: F.green, fontWeight: 740 }}>━</span> tendance (vrai gras perdu)</span></div>}
       {stats && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6, margin: '6px 0 10px' }}>
         {([['Dernier', vals[last]!, color], ['Moyenne', avg, F.ink], ['Mini', lo, F.ink], ['Maxi', hi, F.ink]] as const).map(([l, v, c]) =>
-          <div key={l} style={{ background: F.bg, borderRadius: 10, padding: '6px 4px', textAlign: 'center' }}><div style={{ fontSize: 14.5, fontWeight: 680, color: c, letterSpacing: '-0.01em' }}>{fmtV(v)}</div><div style={{ fontSize: 10.5, color: F.muted, fontWeight: 600 }}>{l}</div></div>)}
+          <div key={l} style={{ background: F.bg, borderRadius: 10, padding: '6px 4px', textAlign: 'center' }}><div style={{ fontSize: 14.5, fontWeight: 680, color: c, letterSpacing: '-0.01em' }}>{fmtV(v)}</div><div style={{ fontSize: 11, color: F.muted, fontWeight: 600 }}>{l}</div></div>)}
       </div>}
     </div>
   );

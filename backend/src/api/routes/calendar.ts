@@ -127,7 +127,7 @@ router.get('/all', requireMobileAuth, async (req, res) => {
   const actor = (req.query['actor'] as string) === 'houari' ? 'houari' : 'kouider';
   try {
     const [fikRaw, kouiderRaw, houariRaw] = await Promise.all([
-      listUpcomingEvents(50),
+      listUpcomingEvents(500),     // 18/12 : 50 = l'agenda s'arrêtait au bout de 5 jours (le planning de vie remplit tout)
       Promise.resolve([]),          // agenda perso de Kouider : jamais lu (agenda FIK seulement)
       listHouariEvents(20),
     ]);
@@ -159,7 +159,9 @@ router.get('/all', requireMobileAuth, async (req, res) => {
         && !mentionsHiddenCar(`${e.summary ?? ''} ${e.description ?? ''}`)), actor: 'karim' });
       return;
     }
-    res.json({ events, actor });
+    // Son planning de vie (salle, trajets, repas…) est marqué : l'app ne le compte pas comme des rendez-vous
+    const { isKouiderRoutine } = await import('../../integrations/team-fik.js');
+    res.json({ events: events.map(e => isKouiderRoutine(e.summary ?? '') ? { ...e, routine: true } : e), actor });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
   }

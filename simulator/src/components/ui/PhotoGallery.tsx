@@ -1,6 +1,7 @@
 // Galerie photos d'une annonce (voiture du parc, bien immobilier, voiture à vendre) — même écran partout.
 // Voir en grand (glisser), ajouter plusieurs photos (publiées sur le site), choisir la photo principale,
 // supprimer, enregistrer sur le téléphone, tout envoyer sur Telegram.
+import { askOk } from './Dialog.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { business } from '../../services/api.ts';
@@ -70,7 +71,7 @@ export default function PhotoGallery({ kind, id, name, onClose, onChanged, fixed
   };
 
   const remove = async (url: string) => {
-    if (!confirm('Supprimer cette photo du site et de l\'app ?')) return;
+    if (!(await askOk('Supprimer cette photo du site et de l\'app ?'))) return;
     setBusy(url);
     try {
       if (kind === 'car') await business.carPhotoDelete(id, url);

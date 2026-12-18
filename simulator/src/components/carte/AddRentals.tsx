@@ -1,5 +1,6 @@
 // Faire entrer TOUTES les locations dans Dzaryx : une location en 20 s, ou import en vrac
 // (texte collé / photo du carnet → Dzaryx lit → Kouider vérifie → création). Euro par défaut, dinar possible.
+import { errMsg } from '../../services/errors.ts';
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { apiFetch, business, type Car } from '../../services/api.ts';
 import { ymd } from './data.ts';
@@ -15,11 +16,7 @@ const inp: CSSProperties = { width: '100%', boxSizing: 'border-box', background:
 const lbl: CSSProperties = { fontSize: 10.5, color: '#a6a3b8', fontWeight: 700, letterSpacing: '0.06em', marginBottom: 3, textTransform: 'uppercase' };
 
 // « API 400: {"error":"…"} » → juste le message lisible
-export const errMsg = (e: unknown) => {
-  const m = e instanceof Error ? e.message : String(e);
-  try { const j = JSON.parse(m.slice(m.indexOf('{'))) as { error?: string }; if (j.error) return j.error; } catch { /* texte brut */ }
-  return m.replace(/^API \d+: /, '') || 'Erreur';
-};
+export { errMsg };
 
 const empty = (): Row => ({ on: true, car_id: '', client_name: '', client_phone: '', start_date: ymd(new Date()), end_date: ymd(new Date()), price: '', currency: 'EUR', pay: 'unpaid', paid_amount: '', note: '' });
 
@@ -123,7 +120,7 @@ export default function AddRentals({ cars, actor, initialCar, onClose, onDone }:
       <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: 560, maxHeight: '92%', overflowY: 'auto', background: '#131319', color: '#f5f5f7', borderRadius: '18px 18px 0 0', padding: '14px 14px 26px', fontFamily: '-apple-system, "Segoe UI", Roboto, sans-serif' }}>
         <div style={{ display: 'flex', alignItems: 'center', marginBottom: 10 }}>
           <div style={{ fontSize: 17, fontWeight: 800, flex: 1 }}>Ajouter des locations</div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', color: '#a6a3b8', fontSize: 18, cursor: 'pointer' }}>✕</button>
+          <button aria-label="Fermer" onClick={onClose} style={{ background: 'none', border: 'none', color: '#a6a3b8', fontSize: 18, cursor: 'pointer' }}>✕</button>
         </div>
         <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
           {([['one', '⚡ Une location'], ['bulk', '📋 Plusieurs d\'un coup']] as const).map(([k, t]) => (

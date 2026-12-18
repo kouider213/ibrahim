@@ -1,3 +1,4 @@
+import { errMsg } from '../../services/errors.ts';
 import { useState, useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import PhotoGallery from '../ui/PhotoGallery.tsx';
 import { Hero, StatCard } from '../ui/Premium.tsx';
@@ -333,20 +334,20 @@ export default function ImmoProScreen({ actor = 'kouider' }: { actor?: string })
             </div>
             {form.transaction === 'location' && <Segmented items={[{ id: 'mois', label: 'Par mois' }, { id: 'jour', label: 'Par jour' }]} value={form.per} onChange={per => setForm(s => ({ ...s, per }))} />}
             <div style={{ display: 'flex', gap: 8 }}>
-              <Field label={form.transaction === 'location' ? (form.per === 'jour' ? 'Prix par jour' : 'Loyer par mois') : 'Prix'} flex><input type="number" value={form.price} onChange={e => setForm(s => ({ ...s, price: e.target.value }))} style={inp} /></Field>
+              <Field label={form.transaction === 'location' ? (form.per === 'jour' ? 'Prix par jour' : 'Loyer par mois') : 'Prix'} flex><input inputMode="decimal" type="number" value={form.price} onChange={e => setForm(s => ({ ...s, price: e.target.value }))} style={inp} /></Field>
               <Field label="Devise"><select value={form.currency} onChange={e => setForm(s => ({ ...s, currency: e.target.value }))} style={{ ...inp, minWidth: 80 }}><option>DZD</option><option>EUR</option></select></Field>
             </div>
             <div style={{ display: 'flex', gap: 8 }}>
               <Field label="Type" flex><select value={form.type} onChange={e => setForm(s => ({ ...s, type: e.target.value }))} style={inp}>{['appartement', 'villa', 'maison', 'studio', 'local', 'terrain', 'bureau'].map(o => <option key={o}>{o}</option>)}</select></Field>
-              <Field label="Surface (m²)" flex><input type="number" value={form.surface} onChange={e => setForm(s => ({ ...s, surface: e.target.value }))} style={inp} /></Field>
+              <Field label="Surface (m²)" flex><input inputMode="decimal" type="number" value={form.surface} onChange={e => setForm(s => ({ ...s, surface: e.target.value }))} style={inp} /></Field>
             </div>
             <div style={{ display: 'flex', gap: 8 }}>
-              <Field label="Pièces" flex><input type="number" value={form.rooms} onChange={e => setForm(s => ({ ...s, rooms: e.target.value }))} style={inp} /></Field>
-              <Field label="Chambres" flex><input type="number" value={form.bedrooms} onChange={e => setForm(s => ({ ...s, bedrooms: e.target.value }))} style={inp} /></Field>
+              <Field label="Pièces" flex><input inputMode="decimal" type="number" value={form.rooms} onChange={e => setForm(s => ({ ...s, rooms: e.target.value }))} style={inp} /></Field>
+              <Field label="Chambres" flex><input inputMode="decimal" type="number" value={form.bedrooms} onChange={e => setForm(s => ({ ...s, bedrooms: e.target.value }))} style={inp} /></Field>
             </div>
             <div style={{ display: 'flex', gap: 8 }}>
-              <Field label="SDB" flex><input type="number" value={form.bathrooms} onChange={e => setForm(s => ({ ...s, bathrooms: e.target.value }))} style={inp} /></Field>
-              <Field label="Étage" flex><input type="number" value={form.floor} onChange={e => setForm(s => ({ ...s, floor: e.target.value }))} style={inp} /></Field>
+              <Field label="SDB" flex><input inputMode="decimal" type="number" value={form.bathrooms} onChange={e => setForm(s => ({ ...s, bathrooms: e.target.value }))} style={inp} /></Field>
+              <Field label="Étage" flex><input inputMode="decimal" type="number" value={form.floor} onChange={e => setForm(s => ({ ...s, floor: e.target.value }))} style={inp} /></Field>
             </div>
 
             {/* Adresse exacte (autocomplétion Google) → carte sur l'annonce */}
@@ -362,8 +363,8 @@ export default function ImmoProScreen({ actor = 'kouider' }: { actor?: string })
                 ))}
               </div>
             </Field>
-            {form.owner && form.owner !== 'moi' && <Field label="Ma part (% du prix client)"><input type="number" value={form.pct} onChange={e => setForm(s => ({ ...s, pct: e.target.value }))} placeholder="20" style={inp} /></Field>}
-            {!form.owner && <Field label="Prix du propriétaire ou prix d'achat"><input type="number" value={form.cost} onChange={e => setForm(s => ({ ...s, cost: e.target.value }))} placeholder="ce que tu paies au proprio" style={inp} /></Field>}
+            {form.owner && form.owner !== 'moi' && <Field label="Ma part (% du prix client)"><input inputMode="decimal" type="number" value={form.pct} onChange={e => setForm(s => ({ ...s, pct: e.target.value }))} placeholder="20" style={inp} /></Field>}
+            {!form.owner && <Field label="Prix du propriétaire ou prix d'achat"><input inputMode="decimal" type="number" value={form.cost} onChange={e => setForm(s => ({ ...s, cost: e.target.value }))} placeholder="ce que tu paies au proprio" style={inp} /></Field>}
             {(() => { const pr = Number(form.price); if (!(pr > 0)) return null; const c = form.currency === 'DZD' ? 'DA' : '€', u = form.transaction === 'vente' ? '' : form.per === 'jour' ? ' / jour' : ' / mois';
               const pct = form.owner === 'moi' ? 100 : form.owner ? Number(form.pct) : null; const own = pct != null ? pr * (1 - pct / 100) : form.cost ? Number(form.cost) : null;
               if (own == null || !Number.isFinite(own)) return null; const pn = partners.find(x => x.id === form.owner)?.name;
@@ -385,7 +386,7 @@ export default function ImmoProScreen({ actor = 'kouider' }: { actor?: string })
                     <div key={i} style={{ position: 'relative', width: 56, height: 56, borderRadius: 9, overflow: 'hidden', border: `1px solid ${C.border}` }}>
                       <img src={u} alt={`p${i}`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                       {i === 0 && <span style={{ position: 'absolute', bottom: 0, left: 0, right: 0, background: 'rgba(0,0,0,0.6)', color: C.goldSoft, fontSize: 12, textAlign: 'center' }}>Principale</span>}
-                      <button onClick={() => setPhotos(p => p.filter((_, j) => j !== i))} style={{ position: 'absolute', top: 2, right: 2, width: 16, height: 16, borderRadius: '50%', border: 'none', background: 'rgba(224,48,79,0.85)', color: '#fff', fontSize: 13.5, lineHeight: '14px', cursor: 'pointer', padding: 0 }}>✕</button>
+                      <button aria-label="Fermer" onClick={() => setPhotos(p => p.filter((_, j) => j !== i))} style={{ position: 'absolute', top: 2, right: 2, width: 16, height: 16, borderRadius: '50%', border: 'none', background: 'rgba(224,48,79,0.85)', color: '#fff', fontSize: 13.5, lineHeight: '14px', cursor: 'pointer', padding: 0 }}>✕</button>
                     </div>
                   ))}
                 </div>
@@ -408,8 +409,8 @@ export default function ImmoProScreen({ actor = 'kouider' }: { actor?: string })
             <div style={{ fontSize: 18, fontWeight: 800, marginBottom: 4 }}>{propTitle(deal.p)} {deal.p.transaction === 'vente' ? 'vendu' : 'loué'}</div>
             <div style={{ fontSize: 13, color: C.muted, marginBottom: 14 }}>Bénéfice = prix client − prix proprio. Il est noté tout seul dans l'argent.</div>
             <div style={{ display: 'flex', gap: 8 }}>
-              <Field label="Prix payé par le client (€)" flex><input type="number" value={deal.client} onChange={e => setDeal(d => d && { ...d, client: e.target.value })} style={inp} /></Field>
-              <Field label="Prix proprio (€)" flex><input type="number" value={deal.owner} onChange={e => setDeal(d => d && { ...d, owner: e.target.value })} style={inp} /></Field>
+              <Field label="Prix payé par le client (€)" flex><input inputMode="decimal" type="number" value={deal.client} onChange={e => setDeal(d => d && { ...d, client: e.target.value })} style={inp} /></Field>
+              <Field label="Prix proprio (€)" flex><input inputMode="decimal" type="number" value={deal.owner} onChange={e => setDeal(d => d && { ...d, owner: e.target.value })} style={inp} /></Field>
             </div>
             {nOrNull(deal.client) != null && <div style={{ fontSize: 14, fontWeight: 700, color: C.green, margin: '4px 0 10px' }}>Bénéfice : {Math.round(((nOrNull(deal.client) ?? 0) - (nOrNull(deal.owner) ?? 0)) * 100) / 100} €{!deal.solo && !hideShare ? ` (moitié pour ${getAssoc().name})` : ''}</div>}
             {!hideShare && <div style={{ marginBottom: 12 }}><Segmented<'fik' | 'solo'> value={deal.solo ? 'solo' : 'fik'} onChange={x => setDeal(d => d && { ...d, solo: x === 'solo' })} items={[{ id: 'fik', label: `🤝 50/50 ${getAssoc().name}` }, { id: 'solo', label: '👤 Rien que pour moi' }]} /></div>}
@@ -429,8 +430,8 @@ export default function ImmoProScreen({ actor = 'kouider' }: { actor?: string })
               <div style={{ fontSize: 18, fontWeight: 800, marginBottom: 4 }}>{propTitle(p)} {isV ? 'vendu' : 'loué'}</div>
               <div style={{ fontSize: 13, color: C.muted, marginBottom: 14 }}>Bien de {link.partner.name}{link.pct != null ? ` · ta part ${link.pct} %` : ''}. Le bénéfice est calculé et noté dans Mon argent{cur === 'DA' ? ' (DA → € au square)' : ''} ; ce qui revient à {link.partner.name} va dans « à lui donner ».</div>
               <div style={{ display: 'flex', gap: 8 }}>
-                {!isV && <Field label={`Combien de ${unit}${/[sx]$/.test(unit) ? '' : 's'}`} flex><input type="number" value={sellDeal.qty} onChange={e => setSellDeal(d => d && { ...d, qty: e.target.value })} style={inp} /></Field>}
-                <Field label={`Total payé par le client (${cur})`} flex><input type="number" value={sellDeal.total} onChange={e => setSellDeal(d => d && { ...d, total: e.target.value })} placeholder={fmtN(client)} style={inp} /></Field>
+                {!isV && <Field label={`Combien de ${unit}${/[sx]$/.test(unit) ? '' : 's'}`} flex><input inputMode="decimal" type="number" value={sellDeal.qty} onChange={e => setSellDeal(d => d && { ...d, qty: e.target.value })} style={inp} /></Field>}
+                <Field label={`Total payé par le client (${cur})`} flex><input inputMode="decimal" type="number" value={sellDeal.total} onChange={e => setSellDeal(d => d && { ...d, total: e.target.value })} placeholder={fmtN(client)} style={inp} /></Field>
               </div>
               {Number.isFinite(gain) && client > 0 && <div style={{ fontSize: 14, fontWeight: 700, color: C.green, margin: '4px 0 12px' }}>Client {fmtN(client)} {cur} · {link.partner.name} {fmtN(client - gain)} {cur} · ton bénéfice {fmtN(gain)} {cur}</div>}
               <button disabled={busy === 'deal'} onClick={async () => {
@@ -439,7 +440,7 @@ export default function ImmoProScreen({ actor = 'kouider' }: { actor?: string })
                   const r = await apiFetch<{ text: string }>(`/api/partners/${link.partner.id}/offers/${link.offer.id}/sell`, { method: 'POST', body: JSON.stringify({ qty: isV ? 1 : q, ...(sellDeal.total.trim() ? { total: Number(sellDeal.total.replace(',', '.')) } : { total: client }) }) });
                   await business.updateProperty(p.id, { status: isV ? 'vendu' : 'loue' }).catch(() => {});
                   flash(r.text.split('\n').slice(-2).join(' · ')); setSellDeal(null); void load();
-                } catch (e) { flash(`❌ ${e instanceof Error ? e.message : 'Échec'}`); } finally { setBusy(null); }
+                } catch (e) { flash(`❌ ${errMsg(e, 'Échec')}`); } finally { setBusy(null); }
               }} style={{ width: '100%', padding: 13, borderRadius: 13, border: 'none', background: `linear-gradient(135deg, ${C.gold}, ${C.goldSoft})`, color: '#fff', fontFamily: C.font, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>{busy === 'deal' ? '…' : 'Confirmer'}</button>
             </div>
           </div>

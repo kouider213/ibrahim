@@ -59,7 +59,7 @@ export function Compare({ photo, before, a, onReanalyze, onRetake, photos, onPic
             const on = before?.id === p.id;
             return <button key={p.id} disabled={picking} onClick={() => !on && onPickBefore(p.id)} style={{ position: 'relative', flexShrink: 0, width: 64, aspectRatio: '3/4', padding: 0, borderRadius: 10, overflow: 'hidden', border: on ? `3px solid ${F.accent}` : '3px solid transparent', background: F.dark, cursor: 'pointer', opacity: picking && !on ? 0.5 : 1 }}>
               <img src={p.url!} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-              <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.65)', color: '#fff', fontSize: 9.5, fontWeight: 680, padding: '2px 0' }}>{p.date.slice(8)}/{p.date.slice(5, 7)} · {p.pose}</div>
+              <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.65)', color: '#fff', fontSize: 11, fontWeight: 680, padding: '2px 0' }}>{p.date.slice(8)}/{p.date.slice(5, 7)} · {p.pose}</div>
             </button>;
           })}
         </div>
@@ -154,7 +154,7 @@ function Camera({ ghost, onShot, onClose }: { ghost: string | null; onShot: (dat
           <g fill="none" stroke="#fff" strokeWidth="1.2" strokeDasharray="3 3"><circle cx="50" cy="16" r="10" /><path d="M30 34 Q50 28 70 34 L76 80 M30 34 L24 80 M36 34 L38 92 L36 150 M64 34 L62 92 L64 150 M38 92 L62 92" /></g>
         </svg>}
         {count != null && <motion.div key={count} initial={{ scale: 1.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 120, fontWeight: 740, textShadow: '0 4px 30px rgba(0,0,0,0.6)' }}>{count}</motion.div>}
-        <button onClick={onClose} style={{ position: 'absolute', top: 'calc(14px + env(safe-area-inset-top))', left: 14, ...ghostBtn, width: 42, height: 42, padding: 0, borderRadius: 21 }}>✕</button>
+        <button aria-label="Fermer" onClick={onClose} style={{ position: 'absolute', top: 'calc(14px + env(safe-area-inset-top))', left: 14, ...ghostBtn, width: 42, height: 42, padding: 0, borderRadius: 21 }}>✕</button>
         {ghost && <button onClick={() => setShowGhost(g => !g)} style={{ position: 'absolute', top: 'calc(14px + env(safe-area-inset-top))', right: 14, ...ghostBtn, padding: '8px 12px', fontSize: 12.5 }}>{showGhost ? 'Masquer' : 'Afficher'} l'ancienne</button>}
       </div>
       <div style={{ background: '#000', padding: '14px 18px calc(18px + env(safe-area-inset-bottom))', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
@@ -282,7 +282,7 @@ export default function BodyScreen({ o, onO, toast }: { o: Overview; onO: (o: Ov
             <button key={ph.id} onClick={() => void openPhoto(ph)} style={{ position: 'relative', padding: 0, border: 'none', borderRadius: 14, overflow: 'hidden', aspectRatio: '3/4', background: F.dark, cursor: 'pointer' }}>
               {ph.url && <img src={ph.url} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
               <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '14px 6px 5px', background: 'linear-gradient(transparent, rgba(0,0,0,0.75))', color: '#fff', fontSize: 11, fontWeight: 680, textAlign: 'left' }}>{ph.date.slice(8)}/{ph.date.slice(5, 7)} · {ph.pose}{ph.weight ? <span style={{ display: 'block' }}>{String(ph.weight).replace('.', ',')} kg</span> : ''}</div>
-              {ph.analysis && <div style={{ position: 'absolute', top: 5, right: 5, background: F.accent, color: '#fff', borderRadius: 8, padding: '2px 6px', fontSize: 10.5, fontWeight: 740 }}>⭕ {ph.analysis.score}</div>}
+              {ph.analysis && <div style={{ position: 'absolute', top: 5, right: 5, background: F.accent, color: '#fff', borderRadius: 8, padding: '2px 6px', fontSize: 11, fontWeight: 740 }}>⭕ {ph.analysis.score}</div>}
             </button>
           ))}
         </div>

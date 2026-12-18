@@ -111,7 +111,7 @@ export function ScoreStrip({ days }: { days: Array<{ date: string; score?: numbe
         {days.map(d => (
           <div key={d.date} style={{ textAlign: 'center' }}>
             <div style={{ height: dense ? 30 : 38, borderRadius: 10, background: typeof d.score === 'number' ? col(d.score) : F.bg2, color: typeof d.score === 'number' ? '#fff' : F.muted, fontWeight: 680, fontSize: dense ? 12.5 : 14, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{typeof d.score === 'number' ? d.score : '·'}</div>
-            <div style={{ fontSize: 10, color: F.muted, marginTop: 3, fontWeight: 600 }}>{dense ? d.date.slice(8) : wd(d.date)}</div>
+            <div style={{ fontSize: 11, color: F.muted, marginTop: 3, fontWeight: 600 }}>{dense ? d.date.slice(8) : wd(d.date)}</div>
           </div>
         ))}
       </div>

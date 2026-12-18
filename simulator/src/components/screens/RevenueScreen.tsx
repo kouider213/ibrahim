@@ -284,7 +284,7 @@ function LedgerCard({ ledger, fmt, onToggle }: { ledger: ProfitLedger; fmt: Fmt;
         {pending.length > 1 && <Btn onClick={() => void act('all', true)} disabled={!!busy} style={{ width: '100%', marginTop: 8 }}>{busy === 'all' ? '…' : `✓ J'ai tout récupéré (${fmt(ledger.toCollect)})`}</Btn>}
       </div> : <div style={{ marginTop: 12, fontSize: 13.5, color: T.ok }}><Ico e="✅" />Tout est récupéré.</div>}
       {done.length > 0 && <div style={{ marginTop: 10 }}>
-        <button onClick={() => setOpen(o => !o)} style={{ background: 'none', border: 'none', color: T.accent, fontSize: 13, fontWeight: 700, cursor: 'pointer', padding: 0, fontFamily: T.font }}>{open ? '▾' : '▸'} Déjà récupéré ({done.length} locations)</button>
+        <button onClick={() => setOpen(o => !o)} style={{ background: 'none', border: 'none', color: T.accent, fontSize: 13, fontWeight: 700, cursor: 'pointer', minHeight: 40, padding: 0, fontFamily: T.font }}>{open ? '▾' : '▸'} Déjà récupéré ({done.length} locations)</button>
         {open && <div style={{ marginTop: 4 }}>{done.map(r => line(r, true))}</div>}
       </div>}
     </Card>
@@ -470,7 +470,7 @@ function Evolution({ bookings, year, fmt }: { bookings: FinancialBooking[]; year
           <div key={m.i} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, height: '100%', justifyContent: 'flex-end' }}>
             <span style={{ fontSize: 11, fontWeight: 800, color: m.n ? T.text : T.faint }}>{m.n || ''}</span>
             <div title={fmt(m.ca)} style={{ width: '100%', height: `${Math.max(3, m.n / mx * 80)}%`, background: m.i === nowM ? T.accent : tone(T.accent, 0.45), borderRadius: 4 }} />
-            <span style={{ fontSize: 10.5, color: T.faint }}>{MOIS3[m.i]}</span>
+            <span style={{ fontSize: 11, color: T.faint }}>{MOIS3[m.i]}</span>
           </div>
         ))}
       </div>

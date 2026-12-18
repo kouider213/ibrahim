@@ -15,6 +15,7 @@ interface CalEvent {
   start: { dateTime?: string; date?: string };
   end:   { dateTime?: string; date?: string };
   source: Source;
+  routine?: boolean;   // planning de vie : affiché, jamais compté comme un rendez-vous
 }
 
 const SOURCE_COL: Record<Source, string> = { fik: T.accent, kouider: T.ok, houari: T.violet };
@@ -197,7 +198,7 @@ export default function CalendarScreen() {
   const shortD = (x: string) => parseYmd(x).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
   const pfx = `${year}-${String(month + 1).padStart(2, '0')}`;
   const countSt = (st: string) => bookings.filter(b => stKey(b.status) === st && (b.start_date.startsWith(pfx) || b.end_date.startsWith(pfx))).length;
-  const monthEvents = calEvents.filter(e => eventDate(e).startsWith(pfx)).length;
+  const monthEvents = calEvents.filter(e => !e.routine && eventDate(e).startsWith(pfx)).length;
   const monthBks = bookings
     .filter(b => stKey(b.status) !== 'REJECTED' && (b.start_date.slice(0, 7) === pfx || b.end_date.slice(0, 7) === pfx || (b.start_date <= `${pfx}-31` && b.end_date >= `${pfx}-01`)))
     .sort((a, b) => a.start_date.localeCompare(b.start_date));
@@ -210,7 +211,7 @@ export default function CalendarScreen() {
     return (
       <Item onClick={onClick}
         lead={<div style={{ width: 42, height: 46, borderRadius: 12, flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'var(--dz-track)', border: '1px solid var(--dz-card-line)' }}>
-          <span style={{ fontFamily: T.mono, fontSize: 9.5, letterSpacing: '0.06em', color: col, textTransform: 'uppercase' }}>{sd.toLocaleDateString('fr-FR', { month: 'short' }).replace('.', '')}</span>
+          <span style={{ fontFamily: T.mono, fontSize: 11, letterSpacing: '0.06em', color: col, textTransform: 'uppercase' }}>{sd.toLocaleDateString('fr-FR', { month: 'short' }).replace('.', '')}</span>
           <span className="dz-num" style={{ fontSize: 17, fontWeight: 650, letterSpacing: '-0.03em', lineHeight: 1.1 }}>{sd.getDate()}</span>
         </div>}
         title={b.client_name} sub={`${b.cars?.name ?? '—'} · ${shortD(b.start_date)} → ${shortD(b.end_date)}`}
@@ -338,7 +339,7 @@ export default function CalendarScreen() {
           {!addForm.allDay && (
             <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', gap: 10 }}>
               <Field label="Heure"><input type="time" value={addForm.time} onChange={e => setAddForm(f => ({ ...f, time: e.target.value }))} style={{ ...kitInput, colorScheme: 'dark' }} /></Field>
-              <Field label="Durée (heures)"><input type="number" min="0.5" max="24" step="0.5" value={addForm.duration} onChange={e => setAddForm(f => ({ ...f, duration: e.target.value }))} style={kitInput} /></Field>
+              <Field label="Durée (heures)"><input inputMode="decimal" type="number" min="0.5" max="24" step="0.5" value={addForm.duration} onChange={e => setAddForm(f => ({ ...f, duration: e.target.value }))} style={kitInput} /></Field>
             </div>
           )}
         </Sheet>

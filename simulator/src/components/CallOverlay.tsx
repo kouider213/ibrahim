@@ -49,7 +49,7 @@ export default function CallOverlay({ reason, onAnswer, onDecline }: Props) {
       position: 'absolute', inset: 0, zIndex: 300,
       background: 'radial-gradient(120% 90% at 100% 0%, rgba(34,211,238,0.42), transparent 52%), radial-gradient(110% 90% at 0% 100%, rgba(139,92,246,0.6), transparent 58%), linear-gradient(145deg, #2442ff 0%, #2a1878 100%)',
       display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'space-between',
-      padding: '72px 24px 64px', fontFamily: 'Inter, system-ui, sans-serif', color: '#fff',
+      padding: '72px 24px 64px', fontFamily: '"Geist", Inter, system-ui, sans-serif', color: '#fff',
     }}>
       <style>{`
         @keyframes dzRingPulse { 0% { transform: scale(1); opacity: .55 } 100% { transform: scale(1.9); opacity: 0 } }

@@ -6,7 +6,7 @@ import { business } from '../../services/api.ts';
 
 const C = {
   surface: 'var(--dz-surface)', inner: 'rgba(var(--dz-surface-rgb),0.6)', border: 'rgba(var(--dz-ink-rgb),0.16)', accent: '#2f5bff',
-  red: '#e0304f', gold: '#b86e00', text: 'var(--dz-text)', muted: 'var(--dz-muted)', font: '-apple-system, "Segoe UI", Roboto, sans-serif',
+  red: '#e0304f', gold: '#b86e00', text: 'var(--dz-text)', muted: 'var(--dz-muted)', font: '"Geist", Inter, -apple-system, sans-serif',
 };
 
 type Entry = { name: string; type: string; size?: number | null; modified?: string; path?: string };
@@ -23,7 +23,7 @@ const AGENTS: Array<[string, string, string]> = [
   ['Installer', 'installe ', 'Ex. : VLC'],
 ];
 
-const fmtSize = (n?: number | null) => n == null ? '' : n < 1024 ? `${n} o` : n < 1_048_576 ? `${Math.round(n / 1024)} Ko` : `${(n / 1_048_576).toFixed(1)} Mo`;
+const fmtSize = (n?: number | null) => n == null ? '' : n < 1024 ? `${n} o` : n < 1_048_576 ? `${Math.round(n / 1024)} Ko` : `${(n / 1_048_576).toFixed(1).replace('.', ',')} Mo`;
 const joinPath = (dir: string, name: string) => `${dir}${dir.includes('\\') ? '\\' : '/'}${name}`;
 const parent = (p: string) => { const i = Math.max(p.lastIndexOf('\\'), p.lastIndexOf('/')); return i > 2 ? p.slice(0, i) : p; };
 

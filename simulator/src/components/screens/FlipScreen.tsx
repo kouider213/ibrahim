@@ -1,3 +1,5 @@
+import { askOk } from '../ui/Dialog.tsx';
+import { errMsg as errText } from '../../services/errors.ts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { apiFetch } from '../../services/api.ts';
 import { T, tone, money, PageHeader, Screen, Btn, Sheet, Field, inputStyle, Empty, HeadBtn, Badge, Toggle } from '../ui/Kit.tsx';
@@ -22,11 +24,6 @@ const num = (s: string) => { const n = Number(s.replace(/\s|€/g, '').replace('
 const km = (n?: number | null) => (n ? `${n.toLocaleString('fr-FR')} km` : 'km ?');
 const site = (s: string) => (s === 'autoscout24' ? 'AutoScout24' : '2ememain');
 const ago = (iso: string) => { const h = (Date.now() - Date.parse(iso)) / 3600_000; return h < 1 ? 'il y a moins d\'une heure' : h < 24 ? `il y a ${Math.floor(h)} h` : `il y a ${Math.floor(h / 24)} j`; };
-const errText = (e: unknown) => {
-  const raw = e instanceof Error ? e.message : String(e);
-  try { const i = raw.indexOf('{'); if (i >= 0) return (JSON.parse(raw.slice(i)) as { error?: string }).error ?? raw; } catch { /* texte simple */ }
-  return raw || 'Ça n\'a pas marché, réessaie.';
-};
 const post = <X,>(p: string, b: unknown = {}) => apiFetch<X>(`/api/flip${p}`, { method: 'POST', body: JSON.stringify(b) });
 const Warn = ({ l, col = T.warn }: { l: string[]; col?: string }) => l.length ? <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 10 }}>{l.map(x => <div key={x} style={{ display: 'flex', gap: 8, fontSize: 13, lineHeight: 1.4, color: T.text }}><span style={{ color: col, flexShrink: 0, marginTop: 1 }}><Icon name="alert" size={15} /></span>{x}</div>)}</div> : null;
 
@@ -168,7 +165,7 @@ function DealSheet({ d, data, say, reload, onClose }: { d: Deal; data: Data; say
           ...(d.url ? [<Item key="u" icon="link" color="#0ea5e9" title="Voir l'annonce" onClick={() => window.open(d.url, '_blank', 'noopener')} chevron />] : []),
           ...(!done && data.associe && data.me === 'kouider' ? [<Item key="s" icon="handshake" color="#8b5cf6" title={d.solo ? 'À moi seul' : `Partagée avec ${A}`} sub="Touche pour changer" onClick={() => void act('solo', { solo: !d.solo })} />] : []),
           ...(d.etat === 'a_voir' ? [<Item key="l" icon="x" color="#94a3b8" title="Je la laisse" onClick={() => void act('laissee', {}, true)} />] : []),
-          ...(!done ? [<Item key="d" icon="trash" color={T.bad} title="Supprimer" onClick={() => { if (window.confirm(`Supprimer ${d.title} et ses montants ?`)) void act('supprimer', {}, true); }} />] : []),
+          ...(!done ? [<Item key="d" icon="trash" color={T.bad} title="Supprimer" onClick={async () => { if ((await askOk(`Supprimer ${d.title} et ses montants ?`))) void act('supprimer', {}, true); }} />] : []),
         ]}</List>
       </>}
     </Sheet>

@@ -39,7 +39,7 @@ function BodyLevelMap({ zones, h = 230 }: { zones: Array<{ id: string; label: st
         return <div key={`${z.id}-${n}`} style={{ position: 'absolute', inset: 0, background: lvlColor(z.now), WebkitMask: m, mask: m, opacity: 0.88 }} />; }))}
       {known.map(z => { const at = MAP_LABEL[z.id]?.[side]; if (!at) return null; const c = lvlColor(z.now);
         return <div key={`l-${z.id}`} style={{ position: 'absolute', left: `${at[0]}%`, top: `${at[1]}%`, transform: 'translate(-50%,-50%)', minWidth: 30, height: 30, borderRadius: 15, background: c, color: c === LV.mid ? '#17151c' : '#fff', border: '2px solid #fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 740, boxShadow: '0 3px 8px rgba(0,0,0,0.45)' }}>{z.now}</div>; })}
-      <div style={{ position: 'absolute', left: 0, right: 0, bottom: -18, textAlign: 'center', fontSize: 10.5, fontWeight: 680, color: 'rgba(255,255,255,0.55)' }}>{side === 'f' ? 'FACE' : 'DOS'}</div>
+      <div style={{ position: 'absolute', left: 0, right: 0, bottom: -18, textAlign: 'center', fontSize: 11, fontWeight: 680, color: 'rgba(255,255,255,0.55)' }}>{side === 'f' ? 'FACE' : 'DOS'}</div>
     </div>
   );
   return <div style={{ display: 'flex', justifyContent: 'center', gap: 24, direction: 'ltr', paddingBottom: 18 }}>{fig('f')}{fig('b')}</div>;
@@ -64,7 +64,7 @@ export function GoalHero({ g, onVision, details }: { g: GoalsView; onVision: () 
         <div key={i} style={{ position: 'relative', background: i ? 'linear-gradient(160deg,#2b2a55,#16152a)' : '#16152a' }}>
           {x.u ? <img src={x.u} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
             : <button onClick={i ? onVision : undefined} style={{ position: 'absolute', inset: 0, background: 'none', border: 'none', color: 'rgba(255,255,255,0.75)', fontSize: 13, padding: 12, cursor: i ? 'pointer' : 'default', fontFamily: F.sans }}>{i ? (s.vision?.status === 'running' ? '⏳ Image en création…' : '🔮 Touche pour voir\ntoi à l\'arrivée') : '📸 Pas de photo'}</button>}
-          <div style={{ position: 'absolute', left: 8, top: 8, background: i ? F.accent : 'rgba(0,0,0,0.55)', color: '#fff', borderRadius: 999, padding: '4px 10px', fontSize: 10.5, fontWeight: 740, letterSpacing: '0.04em' }}>{x.l}</div>
+          <div style={{ position: 'absolute', left: 8, top: 8, background: i ? F.accent : 'rgba(0,0,0,0.55)', color: '#fff', borderRadius: 999, padding: '4px 10px', fontSize: 11, fontWeight: 740, letterSpacing: '0.04em' }}>{x.l}</div>
         </div>
       ))}
       <div style={{ position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%,-50%)', width: 38, height: 38, borderRadius: 19, background: 'var(--f-card)', color: F.ink, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 740, boxShadow: '0 6px 18px rgba(0,0,0,0.35)' }}>→</div>
@@ -73,7 +73,7 @@ export function GoalHero({ g, onVision, details }: { g: GoalsView; onVision: () 
     <div style={{ display: 'flex', gap: 14, alignItems: 'center', padding: '4px 16px 16px' }}>
       <Ring value={journey} max={100} size={96} stroke={10} color="#7ee2a8">
         <div style={{ fontSize: 22, fontWeight: 740 }}>{journey}%</div>
-        <div style={{ fontSize: 9.5, color: 'rgba(255,255,255,0.6)', fontWeight: 700 }}>PARCOURS</div>
+        <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)', fontWeight: 700 }}>PARCOURS</div>
       </Ring>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 30, fontWeight: 740, lineHeight: 1 }}>J-{daysTo(p.eta)}</div>
@@ -149,7 +149,7 @@ export function GoalBody({ g, onEx, details }: { g: GoalsView; onEx: (id: string
             <div style={{ fontWeight: 680, fontSize: 15, paddingRight: 60 }}>{z.label}</div>
             <div style={{ fontSize: 12, color: F.muted, marginTop: 2 }}>{lvlWord(z.now)} · ~{z.weeks} sem.{d != null ? ` · ${d >= 0 ? '+' : ''}${d} depuis le dernier point` : ''}</div>
             {details && z.note && <div style={{ fontSize: 12.5, marginTop: 6, lineHeight: 1.35 }}>{z.note}</div>}
-            {ex && <div onClick={() => onEx(ex.id)} style={{ fontSize: 12, color: F.accent, fontWeight: 680, marginTop: 6, cursor: 'pointer' }}>▶ {ex.fr ?? ex.name}</div>}
+            {ex && <div role="button" tabIndex={0} onClick={() => onEx(ex.id)} style={{ fontSize: 12, color: F.accent, fontWeight: 680, marginTop: 6, cursor: 'pointer' }}>▶ {ex.fr ?? ex.name}</div>}
           </div>
         </motion.div>;
       })}
@@ -193,7 +193,7 @@ export function GoalJourney({ g, onToggle, details }: { g: GoalsView; onToggle: 
             {i < p.milestones.length - 1 && <div style={{ width: 3, flex: 1, minHeight: 26, background: m.done ? F.green : F.line, borderRadius: 2, margin: '2px 0' }} />}
           </div>
           <div style={{ flex: 1, paddingBottom: 14 }}>
-            {here && <div style={{ fontSize: 10.5, fontWeight: 740, color: F.accent, letterSpacing: '0.08em' }}><Ico e="📍" />TU ES ICI</div>}
+            {here && <div style={{ fontSize: 11, fontWeight: 740, color: F.accent, letterSpacing: '0.08em' }}><Ico e="📍" />TU ES ICI</div>}
             <div style={{ fontSize: 12, fontWeight: 680, color: late ? F.red : F.muted }}>{fmt(m.date)} · semaine {m.week}{late ? ' · en retard' : ''}</div>
             <div style={{ fontSize: 15, fontWeight: 680, textDecoration: m.done ? 'line-through' : 'none', color: m.done ? F.muted : F.ink }}>{m.title}</div>
             {details && m.check && !m.done && <div style={{ fontSize: 12.5, color: F.muted, marginTop: 2 }}>{m.check}</div>}
@@ -244,7 +244,7 @@ export function GoalTips({ g }: { g: GoalsView }) {
     <div style={{ display: 'flex', gap: 10, overflowX: 'auto', paddingBottom: 6, scrollSnapType: 'x mandatory' }}>
       {tips.map((x, i) => { const st = TIP_STYLE[i % TIP_STYLE.length]!; return <div key={i} style={{ minWidth: 240, maxWidth: 240, minHeight: 170, flexShrink: 0, scrollSnapAlign: 'start', background: st.bg, color: '#fff', borderRadius: 20, padding: 16, boxShadow: '0 10px 22px rgba(var(--f-shadow-rgb),0.18)' }}>
         <div style={{ fontSize: 34 }}>{st.icon}</div>
-        <div style={{ fontSize: 10.5, fontWeight: 740, letterSpacing: '0.1em', opacity: 0.8, marginTop: 6 }}>{x.k.toUpperCase()}</div>
+        <div style={{ fontSize: 11, fontWeight: 740, letterSpacing: '0.1em', opacity: 0.8, marginTop: 6 }}>{x.k.toUpperCase()}</div>
         <div style={{ fontSize: 14.5, fontWeight: 600, lineHeight: 1.4, marginTop: 4 }}>{x.t}</div>
       </div>; })}
     </div>
@@ -271,7 +271,7 @@ export function GoalBadges({ g }: { g: GoalsView }) {
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
       {B.map(b => <div key={b.t} style={{ ...card, padding: '12px 4px', textAlign: 'center', opacity: b.ok ? 1 : 0.45, filter: b.ok ? 'none' : 'grayscale(1)' }}>
         <div style={{ fontSize: 28 }}>{b.ok ? b.e : '🔒'}</div>
-        <div style={{ fontSize: 10.5, fontWeight: 680, marginTop: 4, lineHeight: 1.2 }}>{b.t}</div>
+        <div style={{ fontSize: 11, fontWeight: 680, marginTop: 4, lineHeight: 1.2 }}>{b.t}</div>
       </div>)}
     </div>
   </>;
@@ -323,7 +323,7 @@ export function GoalEvolution({ g }: { g: GoalsView }) {
     {list.length > 1 && <div style={{ display: 'flex', gap: 8, overflowX: 'auto', padding: '10px 2px 2px' }}>
       {list.map(x => { const on = x.id === before?.id; const last = x.id === after?.id; return <button key={x.id} onClick={() => !last && setBeforeId(x.id)} style={{ position: 'relative', flexShrink: 0, width: 76, height: 100, padding: 0, borderRadius: 14, overflow: 'hidden', border: `3px solid ${on ? F.gold : last ? F.accent : 'transparent'}`, cursor: last ? 'default' : 'pointer', background: F.tile }}>
         <img src={x.url} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-        <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.6)', color: '#fff', fontSize: 10, fontWeight: 680, padding: '2px 0', textAlign: 'center' }}>{fmt(x.date)}{x.kg ? ` · ${x.kg}` : ''}</div>
+        <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.6)', color: '#fff', fontSize: 11, fontWeight: 680, padding: '2px 0', textAlign: 'center' }}>{fmt(x.date)}{x.kg ? ` · ${x.kg}` : ''}</div>
       </button>; })}
     </div>}
   </>;

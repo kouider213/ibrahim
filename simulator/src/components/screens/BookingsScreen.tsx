@@ -1,3 +1,5 @@
+import { askOk, tell } from '../ui/Dialog.tsx';
+import { errMsg } from '../../services/errors.ts';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { openClient, ClientName } from '../ClientSheet.tsx';
 import { business, apiFetch, type Booking, type Car, type ClientOperation, type ClientDetail } from '../../services/api.ts';
@@ -130,9 +132,9 @@ export default function BookingsScreen({ onNavigateVoice: _, actor = 'kouider' }
         profit_kouider: opp ? (cpp - opp) * newNb : null,
       });
       const deltaMsg = delta > 0
-        ? `✅ Modifié — Client doit encore ${delta.toFixed(0)}€`
+        ? `✅ Modifié — Client doit encore ${delta.toFixed(0).replace('.', ',')}€`
         : delta < 0
-        ? `✅ Modifié — Rembourser ${Math.abs(delta).toFixed(0)}€ au client`
+        ? `✅ Modifié — Rembourser ${Math.abs(delta).toFixed(0).replace('.', ',')}€ au client`
         : '✅ Modifié — Aucun changement de montant';
       setEditMsg(deltaMsg);
       setTimeout(() => { setEditState(null); void load(); }, 2000);
@@ -147,8 +149,8 @@ export default function BookingsScreen({ onNavigateVoice: _, actor = 'kouider' }
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Supprimer cette réservation ?')) return;
-    await business.deleteBooking(id).catch(() => {});
+    if (!(await askOk('Supprimer cette réservation ?'))) return;
+    try { await business.deleteBooking(id); } catch (e) { void tell(`Pas supprimée.\n${errMsg(e)}`); return; }
     void load(search || undefined);
   };
 
@@ -286,7 +288,7 @@ export default function BookingsScreen({ onNavigateVoice: _, actor = 'kouider' }
                   right={<div style={{ textAlign: 'right' }}>
                     <div style={{ fontSize: 15, fontWeight: 800 }}>{op.amount != null ? money(Number(op.amount), op.currency || 'EUR') : '—'}</div>
                     {op.client_phone && <a href={`tel:${op.client_phone}`} style={{ fontSize: 13, color: T.accent, textDecoration: 'none', fontWeight: 600 }}><Ico e="📞" />Appeler</a>}
-                    <button onClick={() => void (async () => { if (!confirm(`Supprimer l'opération « ${op.client_name} » ?`)) return; await business.deleteOperation(op.id).catch(() => {}); void load(search || undefined); })()}
+                    <button onClick={() => void (async () => { if (!(await askOk(`Supprimer l'opération « ${op.client_name} » ?`))) return; try { await business.deleteOperation(op.id); } catch (e) { void tell(`Pas supprimée.\n${errMsg(e)}`); return; } void load(search || undefined); })()}
                       style={{ display: 'block', marginLeft: 'auto', marginTop: 4, background: 'none', border: 'none', color: T.bad, fontSize: 12.5, fontWeight: 700, cursor: 'pointer', padding: 0, fontFamily: T.font }}><Ico e="🗑️" />Supprimer</button>
                   </div>} />
               );
@@ -308,7 +310,7 @@ export default function BookingsScreen({ onNavigateVoice: _, actor = 'kouider' }
             const nb = b.nb_days ?? daysInclusive(b.start_date, b.end_date);
             return (
               <Card key={b.id} accent={stCol} pad={0}>
-                <div onClick={() => setExpanded(e => e === b.id ? null : b.id)} style={{ padding: '13px 14px 13px 16px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 12 }}>
+                <div role="button" tabIndex={0} onClick={() => setExpanded(e => e === b.id ? null : b.id)} style={{ padding: '13px 14px 13px 16px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 12 }}>
                   <Avatar name={b.client_name} color={own === 'H' ? T.violet : T.accent} size={42} />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 15.5, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><ClientName name={b.client_name} phone={b.client_phone} /></div>
@@ -413,10 +415,10 @@ function EditModal({ editState, setEditState, editMsg, saving, handleEdit }: Edi
       {newNb > 0 && (
         <div style={{ marginBottom: 12, padding: '12px 14px', borderRadius: 14, background: tone(dCol, 0.08), border: `1px solid ${tone(dCol, 0.32)}` }}>
           <div style={{ fontSize: 13, color: T.muted, marginBottom: 4 }}>
-            {daysDiff > 0 ? `+${daysDiff} j` : daysDiff < 0 ? `${daysDiff} j` : 'Même durée'} · {newNb} j au total · nouveau total {newTotal.toFixed(0)} € · déjà payé {paid} €
+            {daysDiff > 0 ? `+${daysDiff} j` : daysDiff < 0 ? `${daysDiff} j` : 'Même durée'} · {newNb} j au total · nouveau total {newTotal.toFixed(0).replace('.', ',')} € · déjà payé {paid} €
           </div>
           <div style={{ fontSize: 16, fontWeight: 800, color: dCol }}>
-            {delta > 0 ? `💳 Le client doit encore ${delta.toFixed(0)} €` : delta < 0 ? `↩ Rembourser ${Math.abs(delta).toFixed(0)} € au client` : '✅ Aucun ajustement'}
+            {delta > 0 ? `💳 Le client doit encore ${delta.toFixed(0).replace('.', ',')} €` : delta < 0 ? `↩ Rembourser ${Math.abs(delta).toFixed(0).replace('.', ',')} € au client` : '✅ Aucun ajustement'}
           </div>
         </div>
       )}
@@ -506,7 +508,7 @@ function GpsCalculator() {
         setResult(data);
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = errMsg(err);
       if (msg.includes('401') || msg.includes('403')) setApiError('Non autorisé — token invalide');
       else if (msg.includes('404')) setApiError('Endpoint introuvable — mets à jour le backend');
       else if (msg.includes('500')) setApiError('Erreur serveur — vérifie Railway logs');
@@ -587,7 +589,7 @@ function BookingFiche({ b, ccy, nb, margin, stLabel, stCol, payLbl, payCol, own,
       const r = await apiFetch<{ invoice: { no: string; url?: string; kind: string }; existing: boolean }>('/api/company/invoice', { method: 'POST', body: JSON.stringify({ bookingId: b.id }) });
       setInv({ msg: `${r.invoice.kind === 'facture' ? 'Facture' : 'Reçu'} ${r.invoice.no}${r.existing ? ' (déjà fait)' : ''}` });
       if (r.invoice.url) window.open(r.invoice.url, '_blank');
-    } catch (e) { setInv({ msg: e instanceof Error ? e.message : 'Erreur' }); }
+    } catch (e) { setInv({ msg: errMsg(e) }); }
   };
   const [detail, setDetail] = useState<ClientDetail | null>(null);
   useEffect(() => { if (b.client_phone) business.fetchClientDetail(b.client_phone).then(setDetail).catch(() => setDetail(null)); }, [b.client_phone]);

@@ -120,7 +120,7 @@ export default function ItemSheet({ kind, raw, onClose, onChanged, onAsk }: {
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <span style={{ fontSize: 10, fontWeight: 800, color: '#fff', background: '#14141b', borderRadius: 6, padding: '2px 7px', whiteSpace: 'nowrap' }}>{TITLE[kind].split(' ')[0]} {TITLE[kind].split(' ').slice(1).join(' ').toUpperCase()}</span>
         <span style={{ fontSize: 14.5, fontWeight: 800, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</span>
-        <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: 16, cursor: 'pointer', color: '#64748b' }}>✕</button>
+        <button aria-label="Fermer" onClick={onClose} style={{ background: 'none', border: 'none', fontSize: 16, cursor: 'pointer', color: '#64748b' }}>✕</button>
       </div>
 
       {/* Client (imports et demandes) */}

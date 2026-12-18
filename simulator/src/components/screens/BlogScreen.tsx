@@ -1,3 +1,4 @@
+import { errMsg } from '../../services/errors.ts';
 import { useState, useEffect, useCallback } from 'react';
 import { business, type BlogPost } from '../../services/api.ts';
 import { T, Screen, PageHeader, HeadBtn, Sheet, Field, inputStyle, Btn, Card, Badge, Empty, KpiGrid, Kpi, SectionTitle } from '../ui/Kit.tsx';
@@ -32,7 +33,7 @@ export default function BlogScreen() {
       const r = await business.blogGenerate(topic.trim());
       setTitle(r.article.title); setExcerpt(r.article.excerpt); setBody(r.article.body);
       flash('✅ Article rédigé — relis puis publie');
-    } catch (e) { flash(e instanceof Error ? e.message : 'Erreur IA'); }
+    } catch (e) { flash(errMsg(e, 'Erreur IA')); }
     finally { setBusy(''); }
   };
 
@@ -43,7 +44,7 @@ export default function BlogScreen() {
       const base64 = dataUrl.split(',')[1] || '';
       const out = await business.blogCover({ base64, fileName: file.name, mimeType: file.type });
       setCover(out.url); flash('✅ Affiche ajoutée');
-    } catch (e) { flash(e instanceof Error ? e.message : 'Erreur image'); }
+    } catch (e) { flash(errMsg(e, 'Erreur image')); }
     finally { setBusy(''); }
   };
 
@@ -53,7 +54,7 @@ export default function BlogScreen() {
     try {
       await business.blogCreate({ title: title.trim(), excerpt: excerpt.trim(), body: body.trim(), cover_url: cover || undefined, published: true });
       flash('✅ Publié sur le site'); setShow(false); setTopic(''); setTitle(''); setExcerpt(''); setBody(''); setCover(''); await load();
-    } catch (e) { flash(e instanceof Error ? e.message : 'Erreur'); }
+    } catch (e) { flash(errMsg(e)); }
     finally { setBusy(''); }
   };
 

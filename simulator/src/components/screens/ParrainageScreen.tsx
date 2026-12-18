@@ -1,3 +1,4 @@
+import { errMsg } from '../../services/errors.ts';
 import { useState, useEffect, useCallback } from 'react';
 import { business, type Referral } from '../../services/api.ts';
 import { T, Screen, PageHeader, HeadBtn, Sheet, Field, inputStyle, Btn, Card, Badge, Empty, KpiGrid, Kpi, SectionTitle, Segmented, Chips, Avatar, tone } from '../ui/Kit.tsx';
@@ -27,7 +28,7 @@ export default function ParrainageScreen() {
   const create = async () => {
     setBusy('add');
     try { await business.referralCreate({ referrer_name: name, referrer_phone: phone, reward }); flash('✅ Code créé'); setShow(false); setName(''); setPhone(''); await load(); }
-    catch (e) { flash(e instanceof Error ? e.message : 'Erreur'); } finally { setBusy(''); }
+    catch (e) { flash(errMsg(e)); } finally { setBusy(''); }
   };
   const bump = async (r: Referral, delta: number) => {
     setBusy(r.id);

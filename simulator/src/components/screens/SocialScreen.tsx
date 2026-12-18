@@ -1,3 +1,4 @@
+import { errMsg } from '../../services/errors.ts';
 import { useState } from 'react';
 import { business } from '../../services/api.ts';
 import { T, Screen, PageHeader, Segmented, Field, inputStyle, Btn, Card, SectionTitle } from '../ui/Kit.tsx';
@@ -23,7 +24,7 @@ export default function SocialScreen() {
       const r = await business.socialGenerate({ topic: topic.trim(), platform, lang });
       if (r.error || !r.caption) flash('❌ Échec génération');
       else { setCaption(r.caption); setHashtags(r.hashtags ?? ''); }
-    } catch (e) { flash(e instanceof Error ? e.message : 'Erreur'); }
+    } catch (e) { flash(errMsg(e)); }
     finally { setBusy(false); }
   };
   const copyAll = () => { navigator.clipboard?.writeText(`${caption}\n\n${hashtags}`).then(() => flash('Copié — colle dans Insta/TikTok')).catch(() => {}); };

@@ -8,7 +8,7 @@ import { Ico } from '../ui/Icon.tsx';
 const C = {
   bg: '#04070d', glass: 'rgba(8,20,32,0.72)', border: 'rgba(155,140,255,0.28)', cyan: '#9b8cff',
   text: '#e8fbff', muted: '#8fb3c0', red: '#ff4d6d', green: '#4ade80',
-  font: '-apple-system, "Segoe UI", Roboto, sans-serif',
+  font: '"Geist", Inter, -apple-system, sans-serif',
 };
 const EVERY_MS = 4000;
 

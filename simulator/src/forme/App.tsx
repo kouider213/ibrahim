@@ -1,3 +1,4 @@
+import { askOk } from '../components/ui/Dialog.tsx';
 import { useCallback, useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { apiFetch, getDeviceToken, setDeviceToken, loginDevice } from '../services/api.ts';
@@ -114,7 +115,7 @@ function Invite({ o, toast, who = 'femme' }: { o: Overview; toast: (t: string) =
       <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}><Chip on={lang === 'ar'} onClick={() => setLang('ar')}>العربية (principale)</Chip><Chip on={lang === 'fr'} onClick={() => setLang('fr')}>Français</Chip></div>
       <button disabled={busy || !name.trim()} onClick={create} style={{ ...btn, width: '100%', opacity: name.trim() ? 1 : 0.5 }}>{st?.active ? '🔗 Nouveau lien (coupe l\'ancien)' : '🔗 Créer et envoyer son lien'}</button>
       {link && <div style={{ fontSize: 12, wordBreak: 'break-all', color: F.muted, marginTop: 8 }}>{link}</div>}
-      {st?.active && <button onClick={async () => { if (!confirm('Couper son accès ?')) return; await forme.revoke(who); toast('Accès coupé'); }} style={{ ...ghostBtn, width: '100%', marginTop: 8 }}>Couper son accès</button>}
+      {st?.active && <button onClick={async () => { if (!(await askOk('Couper son accès ?'))) return; await forme.revoke(who); toast('Accès coupé'); }} style={{ ...ghostBtn, width: '100%', marginTop: 8 }}>Couper son accès</button>}
     </div>
   );
 }
@@ -177,7 +178,7 @@ function Settings({ o, open, onClose, onO, toast }: { o: Overview; open: boolean
       {o.uid === 'kouider' && <AutoSyncToggle Toggle={Toggle} />}
       {!embedded && <button onClick={async () => { try { toast(await enablePush()); } catch (e) { toast(errText(e)); } }} style={{ ...btn, width: '100%', marginTop: 12 }}><Ico e="🔔" />Activer les notifications sur ce téléphone</button>}
       <div style={{ fontSize: 12.5, color: F.muted, marginTop: 10, lineHeight: 1.45 }}>{embedded ? 'Dans Dzaryx, les rappels arrivent dans les notifications de Dzaryx. ' : ''}Pour avoir FORME comme une vraie app : ouvre kouider213.github.io/ibrahim/forme dans Safari → Partager → « Sur l'écran d'accueil ».</div>
-      <button onClick={() => { if (confirm('Refaire le questionnaire du début ?')) void save({ onboarded: false }); }} style={{ ...ghostBtn, width: '100%', marginTop: 12 }}>Refaire le questionnaire</button>
+      <button onClick={async () => { if ((await askOk('Refaire le questionnaire du début ?'))) void save({ onboarded: false }); }} style={{ ...ghostBtn, width: '100%', marginTop: 12 }}>Refaire le questionnaire</button>
     </Sheet>
   );
 }
@@ -331,7 +332,7 @@ function FormeApp() {
           return (
             <button key={t.id} data-tour={`nav-${t.id}`} onClick={() => { vibrate(8); setTab(t.id); }} style={{ flex: 1, height: 52, margin: '0 2px', borderRadius: 18, border: 'none', background: on ? 'linear-gradient(145deg, rgba(255,122,26,0.22), rgba(255,45,85,0.16))' : 'none', color: on ? F.accent : F.muted, padding: 0, cursor: 'pointer', fontFamily: F.sans, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
               <span style={{ transform: 'scale(0.9)', display: 'flex' }}>{t.icon(on)}</span>
-              <div style={{ fontSize: 10, fontWeight: on ? 650 : 500, letterSpacing: '-0.005em' }}>{t.label}</div>
+              <div style={{ fontSize: 11, fontWeight: on ? 650 : 500, letterSpacing: '-0.005em' }}>{t.label}</div>
             </button>
           );
         })}

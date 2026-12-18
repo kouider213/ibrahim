@@ -1,3 +1,4 @@
+import { errMsg } from '../../services/errors.ts';
 import { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from '../../services/api.ts';
 import { T, tone, PageHeader, Screen, Btn, Sheet, Field, inputStyle, Badge, Empty, money, HeadBtn } from '../ui/Kit.tsx';
@@ -44,7 +45,7 @@ export default function SocieteScreen() {
   const [inv, setInv] = useState<{ client: string; payment: string; nif: string } | null>(null);
 
   const load = useCallback(async () => {
-    try { setV(await apiFetch<View>('/api/company')); setErr(''); } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
+    try { setV(await apiFetch<View>('/api/company')); setErr(''); } catch (e) { setErr(errMsg(e)); }
   }, []);
   useEffect(() => { void load(); }, [load]);
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(''), 2600); };
@@ -55,7 +56,7 @@ export default function SocieteScreen() {
     try {
       const r = await apiFetch<View>('/api/company', { method: 'PUT', body: JSON.stringify(edit) });
       setV(r); setEdit(null); say('Enregistré — c\'est maintenant partout (site, devis, contrats, factures)');
-    } catch (e) { say(e instanceof Error ? e.message : 'Erreur'); } finally { setBusy(false); }
+    } catch (e) { say(errMsg(e)); } finally { setBusy(false); }
   };
   const makeInvoice = async () => {
     if (!inv?.client.trim()) return;
@@ -65,13 +66,13 @@ export default function SocieteScreen() {
       setInv(null); say(r.existing ? `Déjà faite : ${r.invoice.no}` : `${r.invoice.kind === 'facture' ? 'Facture' : 'Reçu'} ${r.invoice.no} créé`);
       if (r.invoice.url) window.open(r.invoice.url, '_blank');
       void load();
-    } catch (e) { say(e instanceof Error ? e.message : 'Erreur'); } finally { setBusy(false); }
+    } catch (e) { say(errMsg(e)); } finally { setBusy(false); }
   };
 
   const toggle = async (key: string) => {
     if (!v) return;
     const set = new Set(v.company.prep ?? []); if (set.has(key)) set.delete(key); else set.add(key);
-    try { setV(await apiFetch<View>('/api/company', { method: 'PUT', body: JSON.stringify({ prep: [...set] }) })); } catch (e) { say(e instanceof Error ? e.message : 'Erreur'); }
+    try { setV(await apiFetch<View>('/api/company', { method: 'PUT', body: JSON.stringify({ prep: [...set] }) })); } catch (e) { say(errMsg(e)); }
   };
   const c = v?.company;
   const registered = !!(c?.nif || c?.carteAE);

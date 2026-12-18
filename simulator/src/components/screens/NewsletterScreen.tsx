@@ -1,3 +1,4 @@
+import { errMsg } from '../../services/errors.ts';
 import { useState, useEffect } from 'react';
 import { business } from '../../services/api.ts';
 import { T, Screen, PageHeader, Field, inputStyle, Btn, Card, KpiGrid, Kpi, SectionTitle, tone } from '../ui/Kit.tsx';
@@ -28,7 +29,7 @@ export default function NewsletterScreen() {
       if (r.error) setResult(`❌ ${r.error}`);
       else if (test) setResult(`✅ Test envoyé à ${r.dest || testEmail}`);
       else setResult(`✅ Envoyé à ${r.sent ?? 0}/${r.total ?? 0} abonnés`);
-    } catch (e) { setResult(`❌ ${e instanceof Error ? e.message : 'Erreur'}`); }
+    } catch (e) { setResult(`❌ ${errMsg(e)}`); }
     finally { setBusy(''); setConfirmAll(false); }
   };
 

@@ -113,7 +113,7 @@ export function ExTile({ name, sub, img, favId, onClick, badge }: { name: string
   return (
     <motion.button whileTap={{ scale: 0.97 }} onClick={onClick} style={{ background: F.tile, borderRadius: 16, padding: 0, overflow: 'hidden', border: 'none', cursor: 'pointer', textAlign: 'start', fontFamily: 'inherit', color: F.ink, position: 'relative', display: 'flex', flexDirection: 'column' }}>
       <div style={{ position: 'absolute', top: 4, insetInlineStart: 4, zIndex: 2 }}>{favId ? <Bookmark on={favs.includes(favId)} onClick={() => toggle(favId)} /> : null}</div>
-      {badge && <div style={{ position: 'absolute', top: 8, insetInlineEnd: 8, zIndex: 2, background: F.accent, color: '#fff', borderRadius: 999, fontSize: 10.5, fontWeight: 700, padding: '3px 7px' }}>{badge}</div>}
+      {badge && <div style={{ position: 'absolute', top: 8, insetInlineEnd: 8, zIndex: 2, background: F.accent, color: '#fff', borderRadius: 999, fontSize: 11, fontWeight: 700, padding: '3px 7px' }}>{badge}</div>}
       <div style={{ height: 132, width: '100%', boxSizing: 'border-box', padding: '14px 8px 0', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{img.length ? <Anim img={img} alt={name} h={118} /> : <div style={{ width: '100%', textAlign: 'center', fontSize: 40 }}>🏋️</div>}</div>
       <div style={{ padding: '8px 11px 12px' }}>
         <div style={{ fontWeight: 600, fontSize: 14, lineHeight: 1.22 }}>{name}</div>
@@ -199,7 +199,7 @@ export function ExerciseSheet({ session, id, onClose, z = 65, action }: { sessio
               {session?.name && !action && <button onClick={() => setPhotoPick(true)} style={{ display: 'block', margin: '0 auto 6px', border: 'none', background: 'none', color: F.muted, fontSize: 13, fontWeight: 600, padding: '6px 10px', cursor: 'pointer', fontFamily: 'inherit' }}>Mauvaise photo ? <span style={{ color: F.accent }}>Changer la photo</span></button>}
               <div style={{ display: 'flex', gap: 8, overflowX: 'auto', padding: '6px 0 4px' }}>
                 {key && <button onClick={() => toggleFav(key)} style={pill}><svg width="15" height="15" viewBox="0 0 24 24" fill={favs.includes(key) ? F.accent : 'none'} stroke={favs.includes(key) ? F.accent : F.ink} strokeWidth="2"><path d="M6 3h12v18l-6-4.5L6 21z" /></svg>{favs.includes(key) ? 'Favori' : 'Favoris'}</button>}
-                <a href={video} target="_blank" rel="noreferrer" style={pill}><span style={{ background: '#ff0000', color: '#fff', borderRadius: 4, fontSize: 9, padding: '2px 4px' }}>▶</span>YouTube</a>
+                <a href={video} target="_blank" rel="noreferrer" style={pill}><span style={{ background: '#ff0000', color: '#fff', borderRadius: 4, fontSize: 11, padding: '2px 4px' }}>▶</span>YouTube</a>
                 <button onClick={() => void share()} style={pill}><Ico e="↗" />Partager</button>
                 <button onClick={() => document.getElementById('ex-how')?.scrollIntoView({ behavior: 'smooth' })} style={pill}><Ico e="💡" />Comment faire</button>
               </div>
@@ -355,7 +355,7 @@ export function LibraryScreen({ onScan }: { onScan?: () => void } = {}) {
         {GROUPS.map(g => (
           <button key={g.id} onClick={() => { vibrate(8); setGroup(group === g.id ? null : g.id); }} style={{ flexShrink: 0, width: 62, padding: '5px 0 4px', borderRadius: 12, border: group === g.id ? `2px solid ${F.ink}` : '2px solid transparent', background: group === g.id ? 'var(--f-card)' : 'transparent', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', fontFamily: 'inherit' }}>
             <Figure side={g.side} p={g.m} h={52} />
-            <div style={{ fontSize: 10.5, fontWeight: 600, color: group === g.id ? F.ink : F.muted, marginTop: 2 }}>{g.label}</div>
+            <div style={{ fontSize: 11, fontWeight: 600, color: group === g.id ? F.ink : F.muted, marginTop: 2 }}>{g.label}</div>
           </button>
         ))}
       </div>

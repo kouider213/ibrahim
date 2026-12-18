@@ -74,7 +74,7 @@ export function TodayForm() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
           <Ring value={r?.score ?? 0} max={100} size={92} stroke={10} color={col(r?.score ?? 0)} track={F.bg2}>
             <div style={{ fontSize: 24, fontWeight: 700, lineHeight: 1 }}>{r ? r.score : '—'}</div>
-            <div style={{ fontSize: 10, color: F.muted, fontWeight: 600 }}>RÉCUP</div>
+            <div style={{ fontSize: 11, color: F.muted, fontWeight: 600 }}>RÉCUP</div>
           </Ring>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 12, fontWeight: 600, color: F.muted }}>FORME DU JOUR</div>

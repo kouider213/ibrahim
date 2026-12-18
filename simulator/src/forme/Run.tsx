@@ -1,3 +1,4 @@
+import { askOk } from '../components/ui/Dialog.tsx';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import L from 'leaflet';
@@ -342,7 +343,7 @@ function RunDetailSheet({ id, onClose, onChanged, onGhost, toast, name, shoes, o
         </div>
         <button onClick={async () => { try { const g = await forme.gpx(r.id); const blob = new Blob([g.gpx], { type: 'application/gpx+xml' }); const file = new File([blob], g.name, { type: 'application/gpx+xml' });
           if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: g.name }); else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = g.name; a.click(); } } catch (e) { if (!/abort/i.test(String(e))) toast(errText(e)); } }} style={ghostBtn}><Ico e="📁" />Exporter en GPX (Strava, Garmin, Komoot…)</button>
-        <button onClick={async () => { if (!confirm('Supprimer cette sortie ?')) return; try { await forme.delRun(r.id); onChanged(); onClose(); toast('Sortie supprimée'); } catch (e) { toast(errText(e)); } }} style={{ ...ghostBtn, color: F.red }}>Supprimer la sortie</button>
+        <button onClick={async () => { if (!(await askOk('Supprimer cette sortie ?'))) return; try { await forme.delRun(r.id); onChanged(); onClose(); toast('Sortie supprimée'); } catch (e) { toast(errText(e)); } }} style={{ ...ghostBtn, color: F.red }}>Supprimer la sortie</button>
       </div>}
     </Sheet>
   );
@@ -578,10 +579,10 @@ function Recorder({ type, cfg, ghost, goal, resume, workout, onDone, onCancel, t
           <button onClick={() => paused ? resumeRun() : pause()} disabled={count > 0} style={{ flex: 1, height: 66, borderRadius: 33, border: 'none', background: paused ? F.green : 'var(--f-card)', color: paused ? '#fff' : F.ink, fontWeight: 680, fontSize: 18, cursor: 'pointer' }}>{paused ? '▶ Reprendre' : '❚❚ Pause'}</button>
           <button onPointerDown={() => setHold(10)} onPointerUp={() => setHold(0)} onPointerLeave={() => setHold(0)} disabled={count > 0}
             style={{ position: 'relative', width: 62, height: 62, borderRadius: 31, border: 'none', background: F.red, color: '#fff', fontWeight: 680, fontSize: 12, cursor: 'pointer', overflow: 'hidden', touchAction: 'none' }}>
-            <span style={{ position: 'absolute', left: 0, bottom: 0, right: 0, height: `${hold}%`, background: 'rgba(0,0,0,0.3)' }} /><span style={{ position: 'relative' }}>FIN<br /><span style={{ fontSize: 9, opacity: 0.8 }}>maintenir</span></span>
+            <span style={{ position: 'absolute', left: 0, bottom: 0, right: 0, height: `${hold}%`, background: 'rgba(0,0,0,0.3)' }} /><span style={{ position: 'relative' }}>FIN<br /><span style={{ fontSize: 11, opacity: 0.8 }}>maintenir</span></span>
           </button>
         </div>
-        {d < 30 && count <= 0 && <button onClick={() => { if (confirm('Annuler cette sortie ?')) { writeLive(null); onCancel(); } }} style={{ ...ghostBtn, width: '100%', marginTop: 10, background: 'transparent', color: 'rgba(255,255,255,0.6)', border: '1px solid rgba(255,255,255,0.15)' }}>Annuler</button>}
+        {d < 30 && count <= 0 && <button onClick={async () => { if ((await askOk('Annuler cette sortie ?'))) { writeLive(null); onCancel(); } }} style={{ ...ghostBtn, width: '100%', marginTop: 10, background: 'transparent', color: 'rgba(255,255,255,0.6)', border: '1px solid rgba(255,255,255,0.15)' }}>Annuler</button>}
       </div>
       <AnimatePresence>{count > 0 && <motion.div key={count} initial={{ scale: 1.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.6, opacity: 0 }} style={{ position: 'fixed', inset: 0, zIndex: 900, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(13,12,18,0.82)', fontSize: 150, fontWeight: 740 }}>{count}</motion.div>}</AnimatePresence>
       {pocket && <div onDoubleClick={() => setPocket(false)} onClick={e => { if (e.detail >= 2) setPocket(false); }} style={{ position: 'fixed', inset: 0, zIndex: 950, background: '#000', color: '#555', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, userSelect: 'none' }}>
@@ -618,7 +619,7 @@ function FinishSheet({ live, onSaved, onDiscard, toast, shoes }: { live: Live | 
         {live.type !== 'bike' && active.length > 0 && <><div style={{ fontWeight: 700, margin: '12px 2px 8px' }}><Ico e="👟" />Chaussures</div><div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{active.map(x => <Chip key={x.id} on={shoe === x.id} onClick={() => setShoe(shoe === x.id ? '' : x.id)}>{x.name}</Chip>)}</div></>}
         {live.workout && <div style={{ fontSize: 13, color: F.green, fontWeight: 700, marginTop: 12 }}><Ico e="📋" />Séance du plan « {live.workout.title} » : elle sera cochée.</div>}
         <button disabled={busy} onClick={() => void save()} style={{ ...btn, width: '100%', marginTop: 16 }}>{busy ? 'Enregistrement…' : '💾 Enregistrer la sortie'}</button>
-        <button onClick={() => { if (confirm('Supprimer cette sortie sans l\'enregistrer ?')) { writeLive(null); onDiscard(); } }} style={{ ...ghostBtn, width: '100%', marginTop: 8, color: F.red }}>Ne pas enregistrer</button>
+        <button onClick={async () => { if ((await askOk('Supprimer cette sortie sans l\'enregistrer ?'))) { writeLive(null); onDiscard(); } }} style={{ ...ghostBtn, width: '100%', marginTop: 8, color: F.red }}>Ne pas enregistrer</button>
       </>}
     </Sheet>
   );
@@ -668,9 +669,9 @@ function WeekBars({ weeks }: { weeks: RunStats['weeks'] }) {
     <div style={{ display: 'flex', alignItems: 'flex-end', gap: 5, height: 110 }}>
       {weeks.map((w, i) => (
         <div key={w.week} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, height: '100%', justifyContent: 'flex-end' }}>
-          {w.km > 0 && <div style={{ fontSize: 9.5, fontWeight: 700, color: i === weeks.length - 1 ? F.accent : F.muted }}>{Math.round(w.km)}</div>}
+          {w.km > 0 && <div style={{ fontSize: 11, fontWeight: 700, color: i === weeks.length - 1 ? F.accent : F.muted }}>{Math.round(w.km)}</div>}
           <motion.div initial={{ height: 0 }} animate={{ height: `${Math.max(w.km ? 6 : 2, w.km / max * 80)}%` }} transition={{ duration: 0.6, delay: i * 0.03 }} style={{ width: '100%', borderRadius: 5, background: i === weeks.length - 1 ? F.accent : w.km ? '#9db8f5' : F.bg2 }} />
-          <div style={{ fontSize: 9, color: F.muted }}>{w.week.slice(8)}/{w.week.slice(5, 7)}</div>
+          <div style={{ fontSize: 11, color: F.muted }}>{w.week.slice(8)}/{w.week.slice(5, 7)}</div>
         </div>
       ))}
     </div>
@@ -731,7 +732,7 @@ export default function RunScreen({ toast, name = '' }: { toast: (t: string) => 
       <div style={{ background: `linear-gradient(160deg, ${F.dark2}, ${F.dark})`, color: '#fff', borderRadius: 26, padding: 18, boxShadow: '0 14px 30px rgba(var(--f-shadow-rgb),0.25)' }}>
         <div style={{ display: 'flex', gap: 6, marginBottom: 14 }}>{TYPES.map(t => <button key={t.id} onClick={() => { setType(t.id); vibrate(8); }} style={{ flex: 1, padding: '10px 0', borderRadius: 14, border: 'none', background: type === t.id ? 'var(--f-card)' : 'rgba(255,255,255,0.08)', color: type === t.id ? F.ink : '#fff', fontWeight: 700, fontSize: 12.5, cursor: 'pointer', fontFamily: F.sans }}><div style={{ fontSize: 20 }}>{t.e}</div>{t.l}</button>)}</div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-          {wk && <Ring value={wk.km} max={wk.goalKm || 1} size={104} stroke={10} color="#5b8cff"><div style={{ fontSize: 22, fontWeight: 680 }}>{String(wk.km).replace('.', ',')}</div><div style={{ fontSize: 10.5, opacity: 0.6, fontWeight: 600 }}>/ {wk.goalKm} km</div></Ring>}
+          {wk && <Ring value={wk.km} max={wk.goalKm || 1} size={104} stroke={10} color="#5b8cff"><div style={{ fontSize: 22, fontWeight: 680 }}>{String(wk.km).replace('.', ',')}</div><div style={{ fontSize: 11, opacity: 0.6, fontWeight: 600 }}>/ {wk.goalKm} km</div></Ring>}
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 13, opacity: 0.6, fontWeight: 600 }}>Cette semaine</div>
             <div style={{ fontSize: 15, fontWeight: 700, marginTop: 2 }}>{wk ? `${wk.n} sortie${wk.n > 1 ? 's' : ''} · ${fmtDurLong(wk.sec)} · ${wk.elev} m D+` : '…'}</div>
@@ -781,8 +782,8 @@ export default function RunScreen({ toast, name = '' }: { toast: (t: string) => 
             <div key={t.id} style={{ marginTop: 8 }}>
               <div style={{ fontSize: 12, fontWeight: 700, color: F.muted, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 4 }}>{t.e} {t.l}</div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))', gap: 6 }}>
-                {s.records.filter(r => r.type === t.id).map(r => <button key={r.label} onClick={() => setOpenId(r.runId)} style={{ background: F.bg, border: 'none', borderRadius: 12, padding: '8px 10px', textAlign: 'start', cursor: 'pointer', fontFamily: F.sans, color: F.ink }}><div style={{ fontSize: 11.5, color: F.muted, fontWeight: 700 }}>{r.label}</div><div style={{ fontWeight: 680, fontVariantNumeric: 'tabular-nums' }}>{fmtDur(r.sec)}</div><div style={{ fontSize: 10.5, color: F.muted }}>{fmtPace(r.sec / (r.m / 1000))}/km</div></button>)}
-                {s.longest.filter(r => r.type === t.id).map(r => <button key="long" onClick={() => setOpenId(r.runId)} style={{ background: F.bg, border: 'none', borderRadius: 12, padding: '8px 10px', textAlign: 'start', cursor: 'pointer', fontFamily: F.sans, color: F.ink }}><div style={{ fontSize: 11.5, color: F.muted, fontWeight: 700 }}>Plus longue</div><div style={{ fontWeight: 680 }}>{String(r.km).replace('.', ',')} km</div><div style={{ fontSize: 10.5, color: F.muted }}>{fmtDate(r.date)}</div></button>)}
+                {s.records.filter(r => r.type === t.id).map(r => <button key={r.label} onClick={() => setOpenId(r.runId)} style={{ background: F.bg, border: 'none', borderRadius: 12, padding: '8px 10px', textAlign: 'start', cursor: 'pointer', fontFamily: F.sans, color: F.ink }}><div style={{ fontSize: 11.5, color: F.muted, fontWeight: 700 }}>{r.label}</div><div style={{ fontWeight: 680, fontVariantNumeric: 'tabular-nums' }}>{fmtDur(r.sec)}</div><div style={{ fontSize: 11, color: F.muted }}>{fmtPace(r.sec / (r.m / 1000))}/km</div></button>)}
+                {s.longest.filter(r => r.type === t.id).map(r => <button key="long" onClick={() => setOpenId(r.runId)} style={{ background: F.bg, border: 'none', borderRadius: 12, padding: '8px 10px', textAlign: 'start', cursor: 'pointer', fontFamily: F.sans, color: F.ink }}><div style={{ fontSize: 11.5, color: F.muted, fontWeight: 700 }}>Plus longue</div><div style={{ fontWeight: 680 }}>{String(r.km).replace('.', ',')} km</div><div style={{ fontSize: 11, color: F.muted }}>{fmtDate(r.date)}</div></button>)}
               </div>
             </div>
           ))}

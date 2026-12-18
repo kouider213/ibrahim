@@ -1,3 +1,4 @@
+import { errMsg } from '../../services/errors.ts';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { business, type EditOptions, type EditTimelineText } from '../../services/api.ts';
 import { Ic } from '../ui/Pro.tsx';
@@ -111,7 +112,7 @@ export default function MontageEditor({ onExported, say }: { onExported: () => v
       setSel(s => s ?? clip.id);
       uploadFile(file, p => patch(clip.id, { progress: p }))
         .then(url => patch(clip.id, { url, progress: 100 }))
-        .catch(e => { patch(clip.id, { failed: true }); say(`❌ ${file.name} : ${e instanceof Error ? e.message : e}`); });
+        .catch(e => { patch(clip.id, { failed: true }); say(`❌ ${file.name} : ${errMsg(e)}`); });
     }
   };
   const addMusic = (files: FileList | null) => {
@@ -120,7 +121,7 @@ export default function MontageEditor({ onExported, say }: { onExported: () => v
     setMusic({ name: f.name, url: null, progress: 0 });
     uploadFile(f, p => setMusic(m => m && { ...m, progress: p }))
       .then(url => setMusic(m => m && { ...m, url, progress: 100 }))
-      .catch(e => { setMusic(null); say(`❌ musique : ${e instanceof Error ? e.message : e}`); });
+      .catch(e => { setMusic(null); say(`❌ musique : ${errMsg(e)}`); });
   };
 
   // ── Lecture de l'aperçu (plan par plan, coupes et vitesse respectées) ──
@@ -192,7 +193,7 @@ export default function MontageEditor({ onExported, say }: { onExported: () => v
       });
       say('🎬 Export lancé : la vidéo arrive dans « Mes vidéos » et sur Telegram.');
       onExported();
-    } catch (e) { say(`❌ ${e instanceof Error ? e.message : e}`); }
+    } catch (e) { say(`❌ ${errMsg(e)}`); }
     finally { setBusy(false); }
   };
   const exportAuto = async () => {
@@ -204,7 +205,7 @@ export default function MontageEditor({ onExported, say }: { onExported: () => v
         musicUrl: music?.url ?? null, musicVolume: musicVol, cutSilences: true, voiceover: true });
       say('🪄 Dzaryx monte ta vidéo : elle arrive dans « Mes vidéos » et sur Telegram.');
       onExported();
-    } catch (e) { say(`❌ ${e instanceof Error ? e.message : e}`); }
+    } catch (e) { say(`❌ ${errMsg(e)}`); }
     finally { setBusy(false); }
   };
 
@@ -243,7 +244,7 @@ export default function MontageEditor({ onExported, say }: { onExported: () => v
           )}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8 }}>
-          <button style={{ ...btn(C.accent, '#f2f2f5'), padding: '8px 14px' }} onClick={togglePlay} disabled={!clips.length}>{playing ? <Icon name="pause" size={16} stroke={2.2} /> : <Icon name="play" size={16} stroke={2.2} />}</button>
+          <button style={{ ...btn(C.accent, '#f2f2f5'), padding: '8px 14px' }} aria-label={playing ? 'Pause' : 'Lecture'} onClick={togglePlay} disabled={!clips.length}>{playing ? <Icon name="pause" size={16} stroke={2.2} /> : <Icon name="play" size={16} stroke={2.2} />}</button>
           <div style={{ flex: 1, height: 4, background: 'rgba(var(--dz-ink-rgb),0.075)', borderRadius: 2 }}>
             <div style={{ width: `${total ? Math.min(100, (time / total) * 100) : 0}%`, height: '100%', background: C.accent, borderRadius: 2 }} />
           </div>
@@ -260,8 +261,8 @@ export default function MontageEditor({ onExported, say }: { onExported: () => v
             {c.type === 'image'
               ? <img src={c.local} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
               : <video src={`${c.local}#t=${c.start.toFixed(1)}`} muted playsInline preload="metadata" style={{ width: '100%', height: '100%', objectFit: 'cover', pointerEvents: 'none' }} />}
-            <span style={{ position: 'absolute', left: 3, bottom: 2, fontSize: 9.5, color: 'var(--dz-text)', textShadow: '0 1px 2px #000', fontWeight: 700 }}>
-              {i + 1} · {outDur(c).toFixed(1)}s{c.speed !== 1 ? ` ×${c.speed}` : ''}
+            <span style={{ position: 'absolute', left: 3, bottom: 2, fontSize: 11, color: 'var(--dz-text)', textShadow: '0 1px 2px #000', fontWeight: 700 }}>
+              {i + 1} · {outDur(c).toFixed(1).replace('.', ',')}s{c.speed !== 1 ? ` ×${c.speed}` : ''}
             </span>
             {!c.url && !c.failed && <span style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.55)', color: C.gold, fontSize: 11, fontWeight: 600, display: 'grid', placeItems: 'center' }}>{c.progress}%</span>}
             {c.failed && <span style={{ position: 'absolute', inset: 0, background: 'rgba(var(--dz-surface-rgb),0.6)', color: 'var(--dz-text)', fontSize: 11, display: 'grid', placeItems: 'center' }}><Label>❌</Label></span>}

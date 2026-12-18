@@ -83,9 +83,9 @@ function DidSheet({ open, onClose, toast, onDone }: { open: boolean; onClose: ()
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr 1fr', gap: 8, marginTop: 8, alignItems: 'center' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <button onClick={() => set(i, { sets: Math.max(1, x.sets - 1) })} style={{ ...ghostBtn, width: 34, height: 34, padding: 0 }}>−</button>
+                  <button aria-label="Retirer" onClick={() => set(i, { sets: Math.max(1, x.sets - 1) })} style={{ ...ghostBtn, width: 34, height: 34, padding: 0 }}>−</button>
                   <div style={{ minWidth: 52, textAlign: 'center', fontWeight: 700, fontSize: 14 }}>{x.sets} série{x.sets > 1 ? 's' : ''}</div>
-                  <button onClick={() => set(i, { sets: Math.min(10, x.sets + 1) })} style={{ ...ghostBtn, width: 34, height: 34, padding: 0 }}>+</button>
+                  <button aria-label="Ajouter" onClick={() => set(i, { sets: Math.min(10, x.sets + 1) })} style={{ ...ghostBtn, width: 34, height: 34, padding: 0 }}>+</button>
                 </div>
                 <input value={x.kg} onChange={e => set(i, { kg: e.target.value })} inputMode="decimal" placeholder="kg" style={{ ...input, padding: '9px 10px' }} />
                 <input value={x.reps} onChange={e => set(i, { reps: e.target.value })} inputMode="numeric" placeholder="reps" style={{ ...input, padding: '9px 10px' }} />

@@ -1,3 +1,4 @@
+import { errMsg } from '../../services/errors.ts';
 import { useEffect, useState } from 'react';
 import { business } from '../../services/api.ts';
 import { uploadFile } from './MontageEditor.tsx';
@@ -41,7 +42,7 @@ export default function MyPub({ say }: { say: (t: string) => void }) {
       }
       setAnswer(out.join('\n\n')); say(`🎬 ${files.length > 1 ? `${files.length} pubs programmées` : 'Pub programmée'}`);
       void loadPlan();
-    } catch (e) { say(`❌ ${e instanceof Error ? e.message : 'envoi raté'}`); }
+    } catch (e) { say(`❌ ${errMsg(e, 'envoi raté')}`); }
     finally { setPct(null); setBusy(''); setStep(''); }
   };
   const when = (iso: string) => new Date(iso).toLocaleString('fr-FR', { timeZone: 'Europe/Brussels', weekday: 'long', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -49,7 +50,7 @@ export default function MyPub({ say }: { say: (t: string) => void }) {
   const act = async (action: 'pub_ideas' | 'pub_mg' | 'pub_skip') => {
     setBusy(action); setAnswer('');
     try { const r = await business.studioPubAction(action, idea); setAnswer(r.text); }
-    catch (e) { say(`❌ ${e instanceof Error ? e.message : 'erreur'}`); }
+    catch (e) { say(`❌ ${errMsg(e)}`); }
     finally { setBusy(''); }
   };
 
@@ -69,7 +70,7 @@ export default function MyPub({ say }: { say: (t: string) => void }) {
       <div style={title}><Label>{`📅 Mes pubs prévues${plan ? ` (${plan.planned.length})` : ''}`}</Label></div>
       {!plan ? <div style={sub}>Chargement…</div> : !plan.planned.length ? <div style={sub}>Aucune pub programmée.</div> : plan.planned.map(p => (
         <div key={p.id + p.at} style={{ borderTop: `1px solid ${C.border}`, padding: '9px 0' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, cursor: 'pointer' }} onClick={() => setOpen(open === p.id ? '' : p.id)}>
+          <div role="button" tabIndex={0} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, cursor: 'pointer' }} onClick={() => setOpen(open === p.id ? '' : p.id)}>
             <div style={{ fontSize: 14, fontWeight: 600, color: C.text }}>« {p.title} »</div>
             <div style={{ fontSize: 12, color: p.mode === 'publish' ? C.accent : C.muted, whiteSpace: 'nowrap' }}><Label>{p.mode === 'publish' ? '⏰ programmée' : '❔ à choisir'}</Label></div>
           </div>

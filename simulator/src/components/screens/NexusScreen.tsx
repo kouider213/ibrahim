@@ -1,3 +1,5 @@
+import { askOk } from '../ui/Dialog.tsx';
+import { errMsg } from '../../services/errors.ts';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Label } from '../ui/Icon.tsx';
 import { api, business } from '../../services/api.ts';
@@ -12,7 +14,7 @@ import NexusTools from './NexusTools.tsx';
 const C = {
   bg: 'var(--dz-bg)', surface: 'var(--dz-surface)', border: 'rgba(var(--dz-ink-rgb),0.16)',
   accent: '#2f5bff', red: '#e0304f', amber: '#b86e00', text: 'var(--dz-text)', muted: 'var(--dz-muted)',
-  font: '-apple-system, "Segoe UI", Roboto, sans-serif',
+  font: '"Geist", Inter, -apple-system, sans-serif',
 };
 
 type Frame = { src: string; at: string };
@@ -221,7 +223,7 @@ export default function NexusScreen() {
         const r = await api.chat(`Sur mon PC cloud (navigateur du serveur, que je regarde en direct) : ${c}`, 'cloudpc_app', undefined, undefined, true);
         setMsgs(m => [...m, { who: 'nexus' as const, text: (r.text ?? 'Dzaryx s\'en occupe.').replace(/\*\*/g, '') }].slice(-12));
         after();
-      } catch (e) { setMsgs(m => [...m, { who: 'nexus' as const, text: `Erreur : ${e instanceof Error ? e.message : e}` }]); }
+      } catch (e) { setMsgs(m => [...m, { who: 'nexus' as const, text: `Erreur : ${errMsg(e)}` }]); }
       finally { setBusy(''); }
       return;
     }
@@ -230,13 +232,13 @@ export default function NexusScreen() {
       const text = r.text ?? r.error ?? 'Pas de réponse.';
       if (!confirmed && text.startsWith('Pas encore fait')) {
         setBusy('');
-        if (window.confirm(`Confirmer sur le PC : « ${c} » ?`)) { void say(c, true); return; }
+        if ((await askOk(`Confirmer sur le PC : « ${c} » ?`))) { void say(c, true); return; }
         setMsgs(m => [...m, { who: 'nexus' as const, text: 'Annulé.' }]);
         return;
       }
       setMsgs(m => [...m, { who: 'nexus' as const, text }].slice(-12));
       after();
-    } catch (e) { setMsgs(m => [...m, { who: 'nexus' as const, text: `Erreur : ${e instanceof Error ? e.message : e}` }]); }
+    } catch (e) { setMsgs(m => [...m, { who: 'nexus' as const, text: `Erreur : ${errMsg(e)}` }]); }
     finally { setBusy(''); }
   };
 
@@ -278,7 +280,7 @@ export default function NexusScreen() {
     setUrl(''); setTimeout(() => { void grab(); }, 1500);
   };
   const restartChrome = async () => {
-    if (!window.confirm('Relancer Chrome sur le PC cloud ? (tes connexions sont gardées)')) return;
+    if (!(await askOk('Relancer Chrome sur le PC cloud ? (tes connexions sont gardées)'))) return;
     setBusy('restart');
     try {
       const r = await business.cloudRestartBrowser();
@@ -314,7 +316,7 @@ export default function NexusScreen() {
     } finally { setBusy(''); }
   };
   const fileAction = async (f: CloudFile, act: 'phone' | 'telegram' | 'open' | 'delete') => {
-    if (act === 'delete' && !window.confirm(`Supprimer ${f.name} du PC cloud ?`)) return;
+    if (act === 'delete' && !(await askOk(`Supprimer ${f.name} du PC cloud ?`))) return;
     if (act === 'phone') {
       const w = window.open('', '_blank');        // ouvert tout de suite (sinon bloqué après l'attente)
       const r = await business.cloud<{ ok: boolean; url?: string; error?: string }>('file-link', { name: f.name });
@@ -355,13 +357,13 @@ export default function NexusScreen() {
   // ── Entretien ─────────────────────────────────────────────────────────────
   const maint = async (kind: 'wake' | 'update' | 'restart') => {
     if (busy) return;
-    if (kind === 'update' && !window.confirm('Mettre à jour Nexus maintenant ? (quelques minutes, puis il redémarre)')) return;
+    if (kind === 'update' && !(await askOk('Mettre à jour Nexus maintenant ? (quelques minutes, puis il redémarre)'))) return;
     setBusy(kind);
     try {
       const r = kind === 'wake' ? await business.nexusWakePc() : kind === 'update' ? await business.nexusUpdate() : await business.nexusRestart();
       setMsgs(m => [...m, { who: 'nexus' as const, text: (r.text ?? r.error ?? 'Fait.').replace(/\*\*/g, '') }].slice(-12));
       setTimeout(() => { void refreshStatus(); }, kind === 'wake' ? 8000 : 4000);
-    } catch (e) { flash(e instanceof Error ? e.message : 'Erreur'); }
+    } catch (e) { flash(errMsg(e)); }
     finally { setBusy(''); }
   };
 
@@ -599,7 +601,7 @@ export default function NexusScreen() {
 
 // ── Petits composants ─────────────────────────────────────────────────────────
 
-const fmtSize = (b: number) => (b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} Ko` : `${(b / 1048576).toFixed(1)} Mo`);
+const fmtSize = (b: number) => (b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} Ko` : `${(b / 1048576).toFixed(1).replace('.', ',')} Mo`);
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 const blobToB64 = (b: Blob) => new Promise<string>((res, rej) => {
   const r = new FileReader();

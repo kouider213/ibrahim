@@ -255,7 +255,7 @@ export default function HealthScreen({ toast, go }: { toast: (t: string) => void
         </div>
         <div style={{ position: 'relative', display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 8, marginTop: 18, height: 116 }}>
           <div style={{ position: 'absolute', left: 0, right: 0, bottom: 20 + 96 * 7.5 / 10, borderTop: `1.5px dashed color-mix(in srgb, ${F.green} 65%, transparent)` }} />
-          <div style={{ position: 'absolute', right: 0, bottom: 20 + 96 * 7.5 / 10 + 3, fontSize: 10.5, color: F.green, fontWeight: 600 }}>7 h 30</div>
+          <div style={{ position: 'absolute', right: 0, bottom: 20 + 96 * 7.5 / 10 + 3, fontSize: 11, color: F.green, fontWeight: 600 }}>7 h 30</div>
           {nights.map((n, i) => (
             <div key={n.date} title={n.v ? hm(n.v) : 'pas reçue'} style={{ display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', alignItems: 'center', gap: 6 }}>
               {n.v ? <motion.div initial={{ height: 0 }} animate={{ height: Math.min(96, n.v / 10 * 96) }} transition={{ duration: 0.6, delay: i * 0.04 }} style={{ width: '100%', maxWidth: 30, borderRadius: 8, background: n.v >= 6 ? F.violet : `color-mix(in srgb, ${F.violet} 55%, transparent)` }} /> : <div style={{ width: '100%', maxWidth: 30, height: 10, borderRadius: 5, border: `1.5px dashed ${F.line}`, boxSizing: 'border-box' }} />}

@@ -1,8 +1,10 @@
 import AppShell from './components/Phone.tsx';
 import VoiceScreen from './components/screens/VoiceScreen.tsx';
 import { setSimActor } from './services/api.ts';
-import CarteScreen from './components/screens/CarteScreen.tsx';
+import { lazy, Suspense } from 'react';
 import type { DemoKind } from './components/carte/data.ts';
+
+const CarteScreen = lazy(() => import('./components/screens/CarteScreen.tsx'));
 
 export default function App() {
   // Mode OVERLAY (fenêtre flottante par-dessus les autres apps) : on n'affiche QUE
@@ -19,7 +21,7 @@ export default function App() {
     return (
       <div style={{ position: 'fixed', inset: 0, background: 'var(--dz-bg)', overflow: 'hidden' }}>
         <div style={{ maxWidth: 1100, margin: '0 auto', height: '100%' }}>
-          <CarteScreen demo={{ kind, brand }} onAsk={() => {}} onOpen={() => {}} />
+          <Suspense fallback={null}><CarteScreen demo={{ kind, brand }} onAsk={() => {}} onOpen={() => {}} /></Suspense>
         </div>
       </div>
     );
