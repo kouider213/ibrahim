@@ -12,7 +12,7 @@ import { assocActive, runAsAssociate } from '../auth/associate.js';
 import { assocConfigReady } from '../auth/associate-config.js';
 import { isPersonal, isPrivate, seenByAssociate } from './team-fik.js';
 
-export const KINDS = { demandes: 'Demandes clients', locations: 'Locations et paiements', agenda: 'Agenda et tâches', pubs: 'Pubs TikTok et avis', affaires: 'Achat-revente et démarchage', equipe: 'Messages de Kouider', resume: 'Résumé matin et soir' } as const;
+export const KINDS = { demandes: 'Demandes clients', locations: 'Locations et paiements', agenda: 'Agenda et tâches', pubs: 'Pubs TikTok et avis', affaires: 'Achat-revente et démarchage', equipe: 'Messages de Kouider', rappels: 'Mes rappels', resume: 'Résumé matin et soir' } as const;
 export type Kind = keyof typeof KINDS;
 export interface Notif { id: string; at: string; kind: Kind; title: string; body: string; page: string; read?: boolean }
 interface State { at: number; ready: string[]; seen: Record<string, string>; said: Record<string, number> }
@@ -47,6 +47,7 @@ export const markNotifsRead = (id?: string): Promise<void> => serial(async () =>
 /** Rien de privé ne sort, même si une source se trompait. Un message d'équipe écrit par Kouider pour lui passe tel quel (sauf snus). */
 const clean = (n: Pick<Notif, 'kind' | 'title' | 'body'>): boolean => {
   const t = `${n.title} ${n.body}`;
+  if (n.kind === 'rappels') return true;   // ses propres mots
   return n.kind === 'equipe' ? !isPrivate(t) : n.kind === 'demandes' ? !isPrivate(t) && !mentionsHiddenCar(t) : !isPersonal(t) && !mentionsHiddenCar(t);
 };
 type New = Omit<Notif, 'id' | 'at'>;
@@ -207,8 +208,10 @@ const clock = (now = Date.now()) => ({ date: new Date(now).toLocaleDateString('e
 async function tickNow(): Promise<string> {
   await assocConfigReady; if (!assocActive()) return 'associé éteint';
   const now = Date.now(), { date, hm } = clock(now);
-  if (hm < '07:00' || hm >= '23:00') return 'nuit : tout sort au matin';
   await associateFilterReady();
+  const mine = await (await import('./assoc-own.js')).dueReminders(now).catch(() => [] as string[]);
+  if (mine.length) await deliver(mine.map(t => ({ kind: 'rappels' as const, title: 'Rappel', body: t, page: 'notifs' })));
+  if (hm < '07:00' || hm >= '23:00') return 'nuit : tout sort au matin';   // sauf ses rappels, ci-dessus
   let st = await kvJson<State | null>(K.state, null);
   if (!st || now - st.at > 24 * H) st = { at: now, ready: [], seen: {}, said: {} };   // 1re fois, ou associé resté éteint : on repart de maintenant
   const snap = await runAsAssociate(() => read()), newcomer = !!snap.demandes && !st.ready.includes('demandes');

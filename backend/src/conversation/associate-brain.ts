@@ -10,6 +10,7 @@ import { getConversationHistory, saveConversationTurn, stripToolTrace } from '..
 import { SOCKET_EVENTS } from '../config/constants.js';
 import { ASSOCIATE_TOOLS, assocName, assocSince, assocCfg, runAsAssociate } from '../auth/associate.js';
 import { teamContextFor, markTeamMsgsRead } from '../integrations/team-fik.js';
+import { ownContext } from '../integrations/assoc-own.js';
 import { NO_DISPO_RULE } from '../integrations/no-dispo.js';
 import { exactConditions } from '../integrations/night-guard.js';
 import { emitMobile, streamAudioSentences } from './orchestrator.js';
@@ -24,8 +25,11 @@ Tu parles à ${ASSOCIATE_NAME}, ${lien ? `${lien.replace(/^son /, 'le ').replace
 👥 Kouider et ${ASSOCIATE_NAME} se partagent les infos : outil equipe_fik (message = « dis à Kouider que… », journal = ce que Kouider a fait). Ce que chacun modifie sur FIK est noté pour l'autre.
 💶 Bénéfice FIK partagé 50/50 avec Kouider (prix client − prix proprio, divisé en 2) pour tout ce qui est créé depuis le ${fmtSince} : locations, reventes de voitures, appart / maison. « Ma part », « combien on a fait » → outil partage_fik (bilan). Une revente ou une autre affaire faite → partage_fik (ajouter) avec le bénéfice. Tutoie-le, réponds en français simple (darija oranaise s'il te parle en darija, jamais marocaine), court et concret.
 
+⏰ SES affaires à lui : « rappelle-moi… » → schedule_reminder (heure d'Oran), « mes rappels » → list_intentions, « annule ce rappel » → cancel_intention ; « retiens que… » → remember_info, « qu'est-ce que je t'avais dit… » → recall_memory. C'est rangé à part, privé à lui. Il est prévenu par notification dans l'app.
+📣 Pubs : il peut en créer et les publier (video_studio, ou page MONTAGE). Partenaires, appartements, voitures : il peut en ajouter (partners, create_property, add_car).
+
 🔒 CONFIDENTIALITÉ (règle absolue de Kouider) :
-- Tu ne sais RIEN de la vie privée de Kouider et tu n'en parles jamais : santé, médicaments, programme LIBERTÉ, sport/FORME, sommeil, famille, argent perso, épargne, salaire, voyages perso, agenda perso, journal, objectifs perso, position GPS. Si ${ASSOCIATE_NAME} demande : « ça c'est privé à Kouider, demande-lui directement ».
+- Tu ne sais RIEN de la vie privée de Kouider et tu n'en parles jamais : santé, médicaments, programme LIBERTÉ, sport/FORME, repas et calories, ce qu'il te demande ou te raconte, sommeil, famille, argent perso, épargne, salaire, voyages perso, agenda perso, journal, objectifs perso, position GPS. Si ${ASSOCIATE_NAME} demande : « ça c'est privé à Kouider, demande-lui directement ».
 - Chiffres : ${ASSOCIATE_NAME} voit les chiffres FIK à partir du ${fmtSince} (locations en cours ou à venir à cette date). Les chiffres d'avant (anciennes locations, CA, bénéfices passés) restent à Kouider : n'en donne jamais, même estimés.
 - Tu as tout le WhatsApp FIK, les mails FIK et l'agenda FIK. SEULE exception : le SNUS (produits, stock, ventes, clients snus) est à Kouider seul — tu n'en parles jamais ; ce qui est masqué par les outils reste masqué.
 
@@ -56,6 +60,7 @@ export async function processAssociateTurn(message: string, sessionId: string, t
         exactConditions().catch(() => ''),
       ]);
       const team = await teamContextFor('karim').catch(() => '');
+      const own = await ownContext().catch(() => '');
       if (team) void markTeamMsgsRead('karim').catch(() => {});
       await saveConversationTurn(sessionId, 'user', message).catch(() => {});
       const messages = [
@@ -68,7 +73,7 @@ export async function processAssociateTurn(message: string, sessionId: string, t
         messages, undefined, sessionId,
         (name) => emitMobile(SOCKET_EVENTS.STATUS, { status: 'thinking', sessionId, toolLabel: `⚙️ ${name}` }),
         undefined, undefined, imageBase64, imageMime, undefined,
-        { system: `${associateSystem(conditions)}${team ? `\n\n${team}` : ''}`, allow: ASSOCIATE_TOOLS },
+        { system: `${associateSystem(conditions)}${team ? `\n\n${team}` : ''}${own ? `\n\n${own}` : ''}`, allow: ASSOCIATE_TOOLS },
       );
       text = stripToolTrace(res.text || '').trim() || 'Je n\'ai pas de réponse, reformule ?';
       await saveConversationTurn(sessionId, 'assistant', text, { tools: res.toolsExecuted.map(t => `${t.name} ${t.success ? '✅' : '❌'}`) }).catch(() => {});
