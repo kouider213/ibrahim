@@ -1,3 +1,8 @@
+## 2026-12-18 — Achat-revente : analyse complète d'une annonce (app v411)
+- flip-read.ts lit toute la page (fiche, texte, photos sur demande) ; chaque défaut cité doit exister dans l'annonce ou venir d'une photo. flip-cost.ts : trajet, plaque, assurance pendant l'attente, papiers, réserve, réparations (fourchettes), délai de vente.
+- Prix de vente conseillé, bénéfice net avant impôts, pire cas, prix d'achat maximum, verdict. Alerte zone basse émission, questions au vendeur.
+- Lien d'annonce collé dans Telegram ou dans l'app → analyse directe. Voitures suivies : baisse de prix ou annonce retirée. Réglages assurance et lieu de garage. Test flip.test.ts.
+
 ## 2026-12-18 — Rappel quotidien créatine + protéine
 - supp-reminder.ts : un message par jour, 20 min avant de partir à la salle (jours de sport) ou au travail (autres jours), avec boutons qui notent la prise dans FORME. Arrêt : forme action supp_reminder. Test supp-reminder.test.ts.
 

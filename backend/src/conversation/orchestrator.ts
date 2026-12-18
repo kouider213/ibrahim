@@ -350,6 +350,17 @@ async function processMessageInner(
     }
     pre.unshift(`DÉJÀ FAIT PAR LE CODE (ne rappelle PAS esprit noter) : ${done}\nDis-le en une demi-phrase puis réponds chaleureusement à ce qu'il raconte (court, une question au plus).`);
   }
+  // 18/12 : lien d'annonce AutoScout24 / 2ememain collé → lecture complète par le code (défauts, frais, prix conseillé, bénéfice final)
+  if (actorUserId === 'kouider' && !sandbox) {
+    const url = (await import('../integrations/flip.js')).adLink(stripCtx(userMessage));
+    if (url) {
+      const text = await (await import('../integrations/flip.js')).flipTool({ action: 'analyser', url });
+      _io?.emit(SOCKET_EVENTS.TEXT_COMPLETE, { sessionId, text });
+      saveConversationTurn(sessionId, 'assistant', text).catch(() => {});
+      _io?.emit(SOCKET_EVENTS.STATUS, { status: 'idle', sessionId });
+      return { text, status: 'done' };
+    }
+  }
   // PRIX D'UNE VOITURE (05/11 banc) : « la Clio 4 diesel on la loue combien ? » → « pas accès aux données » → lu dans la flotte
   if (actorUserId === 'kouider' && !sandbox && !openQ) {
     const cp = await import('../integrations/car-price-direct.js');

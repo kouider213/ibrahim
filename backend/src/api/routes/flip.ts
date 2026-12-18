@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { requireMobileAuth } from '../middleware/auth.js';
-import { FlipError, flipAct, flipAdd, flipHide, flipScan, flipScanning, flipView, setFlipCfg } from '../../integrations/flip.js';
+import { FlipError, flipAct, flipAdd, flipAnalyse, flipHide, flipScan, flipScanning, flipShow, flipView, setFlipCfg } from '../../integrations/flip.js';
 
 // Page ACHAT-REVENTE (18/12) : Kouider + son associé (qui ne voit que les voitures partagées).
 const router = Router();
@@ -17,6 +17,8 @@ const on = (f: H) => async (req: import('express').Request, res: import('express
 };
 router.get('/', on(() => flipView()));
 router.post('/scan', on(async () => { const already = flipScanning(); if (!already) void flipScan().catch(e => console.error('[flip] recherche', e)); return { scanning: true, already }; }));
+// Lecture à fond : 20 à 60 s. Pas fini en 20 s → l'app redemande, la même analyse continue
+router.post('/analyse', on(async b => { const r = await Promise.race([flipAnalyse(b), new Promise<null>(x => setTimeout(() => x(null), 20_000))]); return r ? { offer: await flipShow(r) } : { pending: true }; }));
 router.post('/hide', on(async b => { await flipHide(String(b['id'] ?? '')); return { ok: true }; }));
 router.post('/cfg', on(async b => ({ cfg: await setFlipCfg(b) })));
 router.post('/deals', on(b => flipAdd(b)));

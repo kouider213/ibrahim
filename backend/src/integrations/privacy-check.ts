@@ -18,6 +18,7 @@ async function siteKey(): Promise<string | null> {
   }
   return null;
 }
+const PRIVATE_COLUMNS: Array<[string, string]> = [['cars', 'base_price'], ['cars', 'houari_base_price'], ['cars', 'maintenance_note']];
 export async function privacyCheck(): Promise<{ ok: boolean; info: string }> {
   const { data: buckets, error } = await supabase.storage.listBuckets(); if (error) return { ok: false, info: `dossiers illisibles : ${error.message}` };
   const bad = (buckets ?? []).filter(b => b.public && PRIVATE_BUCKETS.includes(b.name)).map(b => `dossier ${b.name}`);
@@ -33,5 +34,8 @@ export async function privacyCheck(): Promise<{ ok: boolean; info: string }> {
     const r = await get(`${base}/rest/v1/${t}?select=*&limit=1`, head, 'HEAD').catch(() => null);
     if (r?.ok && Number(r.headers.get('content-range')?.split('/')[1] ?? 0) > 0) bad.push(t);
   }));
-  return bad.length ? { ok: false, info: `${bad.length} endroit(s) lisible(s) par un inconnu` } : { ok: true, info: `${tables.length} tables et ${PRIVATE_BUCKETS.length} dossiers : un inconnu ne lit que le site` };
+  // Colonnes internes d'une table publique : une lecture réussie = encore ouverte
+  let todo = 0;   // dit dans le bilan, sans alerte : la fermeture se fait à la main dans Supabase
+  for (const [t, c] of PRIVATE_COLUMNS) { const r = await get(`${base}/rest/v1/${t}?select=${c}&limit=1`, head, 'HEAD').catch(() => null); if (r?.ok) todo++; }
+  return bad.length ? { ok: false, info: `${bad.length} endroit(s) lisible(s) par un inconnu` } : { ok: true, info: `${tables.length} tables et ${PRIVATE_BUCKETS.length} dossiers : un inconnu ne lit que le site${todo ? ` (${todo} colonne(s) interne(s) à fermer)` : ''}` };
 }
