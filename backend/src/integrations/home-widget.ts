@@ -86,7 +86,7 @@ export async function homeWidgetData(): Promise<Record<string, unknown>> {
   const perDay = rows.reduce((s2, r) => s2 + ((r as Row & { perDay?: number }).perDay ?? 0), 0);
   const snusDays = stock && perDay > 0 ? Math.floor(stock.pieces / perDay) : null;
   return {
-    v: 6, focus, oran, at: hhmm, rtl, voice: 'Jarvis', spark, vsHier, snusDays,
+    v: 7, focus, oran, at: hhmm, rtl, voice: 'Jarvis', spark, vsHier, snusDays,
     tasks: taches.slice(0, 3).map(t => t.slice(0, 60)), tasksN: taches.length,   // 06/12 v5 : « À faire aujourd'hui » dans le grand widget
     money: eur(net), moneySub: cash !== null ? `cash ${eur(cash)}` : 'cash non noté',
     snus: stock ? `${stock.pieces} pièce${stock.pieces > 1 ? 's' : ''}` : 'à compter',
@@ -102,16 +102,54 @@ export async function homeWidgetData(): Promise<Record<string, unknown>> {
 
 const num = (v: unknown) => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
 
-export async function homeWidgetAct(b: Record<string, unknown>): Promise<{ ok: boolean; message: string }> {
-  const a = String(b['a'] ?? '');
+type ActRes = { ok: boolean; message: string; [x: string]: unknown };
+/** Quand il a touché le bouton (une action gardée hors ligne arrive plus tard, parfois le lendemain). */
+const opDay = (b: Record<string, unknown>): string => {
+  const at = Number(b['at']);
+  return localNow(at > Date.now() - 7 * 86_400_000 && at <= Date.now() ? at : Date.now()).date;
+};
+const running = new Map<string, Promise<ActRes>>();
+
+/** 18/12 : base coupée → RIEN n'est fait et l'iPhone garde l'action (`retry`) ; il la renvoie au retour (`late`). `op` = un numéro par
+ *  geste : renvoyé 2 fois (réponse perdue en route), il n'est compté qu'une fois. */
+export async function homeWidgetAct(b: Record<string, unknown>): Promise<ActRes> {
+  const op = /^[\w-]{8,64}$/.test(String(b['op'] ?? '')) ? String(b['op']) : '';
+  const K = `widget:op:${op}`;
+  let prev: string | null;
+  try { prev = await kvGetStrict(op ? K : 'perso:finances'); } catch { return { ok: false, retry: true, message: 'Base Dzaryx injoignable' }; }
+  if (!op) return runAct(b);
+  if (prev) return JSON.parse(prev) as ActRes;
+  const cur = running.get(op);
+  if (cur) return cur;
+  const job = (async () => {
+    let r: ActRes;
+    try { r = await runAct(b); }
+    catch (e) {
+      if (/^app_kv /.test((e as Error).message)) { console.warn('[home-widget]', (e as Error).message); e = new Error("La base a coupé pendant l'action. Regarde « Aujourd'hui » avant de la refaire."); }
+      if (!b['late']) throw e;
+      r = { ok: false, message: (e as Error).message || 'Erreur' };
+    }
+    await kvPut(K, r, 8 * 86_400).catch(e => console.warn('[home-widget] op', (e as Error).message));
+    if (b['late'] && !r.ok) {
+      const what = [b['text'], b['qty'] && `${String(b['qty'])} pièce(s)`, b['amount'] && `${String(b['amount'])} €`, b['label'], b['why']].filter(Boolean).join(' · ');
+      await (await import('./ai-util.js')).tg(`📱 Gardé hors ligne sur ton widget, mais PAS enregistré : ${what || String(b['a'])}\n${r.message}`).catch(() => {});
+    }
+    return r;
+  })();
+  running.set(op, job);
+  try { return await job; } finally { running.delete(op); }
+}
+
+async function runAct(b: Record<string, unknown>): Promise<ActRes> {
+  const a = String(b['a'] ?? ''), day = opDay(b);
   if (a === 'next') return (await import('./home-next.js')).homeNextAct(b);
   const ma = await import('./mon-argent.js');
   if (a === 'snus') {
     const qty = Math.round(num(b['qty']));
     const total = b['total'] != null && b['total'] !== '' ? num(b['total']) : null;
-    const msg = await ma.monArgentAdd({ cat: 'snus', qty, tarif: 'lot', ...(total ? { total } : {}), ...(b['pid'] ? { pid: String(b['pid']) } : {}) });
-    const [st, day] = await Promise.all([safe(ma.snusStock(), null), safe(ma.dayMoney(), null)]);
-    return { ok: true, message: `${msg[0]!.toUpperCase()}${msg.slice(1)}.${day ? `\nAujourd'hui : ${eur(day.net)}` : ''}${st ? `\nStock : ≈ ${st.pieces} pièces` : ''}` };
+    const msg = await ma.monArgentAdd({ cat: 'snus', qty, tarif: 'lot', date: day, ...(total ? { total } : {}), ...(b['pid'] ? { pid: String(b['pid']) } : {}) });
+    const [st, dm] = await Promise.all([safe(ma.snusStock(), null), safe(ma.dayMoney(), null)]);
+    return { ok: true, message: `${msg[0]!.toUpperCase()}${msg.slice(1)}.${dm ? `\nAujourd'hui : ${eur(dm.net)}` : ''}${st ? `\nStock : ≈ ${st.pieces} pièces` : ''}` };
   }
   if (a === 'resa') {
     const text = String(b['text'] ?? '').trim().slice(0, 300);
@@ -125,17 +163,19 @@ export async function homeWidgetAct(b: Record<string, unknown>): Promise<{ ok: b
     const why = String(b['why'] ?? '').trim().slice(0, 60);
     await ma.moveCash(amount, 0, undefined, 'none');
     const f = await kvJson<{ sideCash?: number }>('perso:finances', {});
-    await (await import('./argent-direct.js')).logCash({ d: localNow().date, delta: amount, cash: f.sideCash ?? 0, why: why || 'ajout (widget)', kind: 'ajout' });
+    await (await import('./argent-direct.js')).logCash({ d: day, delta: amount, cash: f.sideCash ?? 0, why: why || 'ajout (widget)', kind: 'ajout' });
     return { ok: true, message: `+${eur(amount)} dans le cash${why ? ` (${why})` : ''}.\nCash : ${eur(f.sideCash ?? 0)}` };
   }
   if (a === 'depense') {
-    const msg = await ma.monArgentExpense(String(b['cat'] ?? ''), num(b['amount']), true, String(b['label'] ?? '').trim() || undefined);
+    const msg = await ma.monArgentExpense(String(b['cat'] ?? ''), num(b['amount']), true, String(b['label'] ?? '').trim() || undefined, day);
     const f = await kvJson<{ sideCash?: number }>('perso:finances', {});
     return { ok: true, message: `${msg}.\nCash : ${eur(f.sideCash ?? 0)}` };
   }
   if (a === 'tache') {
     const m = await import('./taches.js');
-    const due = String(b['due'] ?? '').trim();
+    // « demain » tapé hier et envoyé aujourd'hui = aujourd'hui
+    const raw = String(b['due'] ?? '').trim(), nextDay = new Date(Date.parse(`${day}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+    const due = day !== localNow().date && (!raw || /^demain$/i.test(raw)) ? (/demain/i.test(raw || String(b['text'] ?? '')) ? nextDay : raw) : raw;
     const r = await m.tacheAdd({ text: String(b['text'] ?? ''), due: due || undefined, time: b['time'], source: 'app' });
     if ('dup' in r) return { ok: true, message: `Déjà notée : ${r.dup.text}` };
     const when = r.due ? (r.due === localNow().date ? "aujourd'hui" : dayWord(r.due, localNow().date)) : 'sans date';
