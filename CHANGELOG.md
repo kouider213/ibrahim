@@ -1,3 +1,9 @@
+## 2026-12-18 — Documents privés, widgets et FORME plus pro (app v409)
+- Passeports, permis, contrats : dossiers privés, liens signés au moment de l'affichage (1 h ; 60 jours pour un devis, un bon ou une facture). private-files.ts, test private-files.test.ts.
+- Auto-test du matin : privacy-check.ts se met à la place d'un inconnu et prévient si quelque chose de privé devient lisible.
+- FORME : photos du corps floues par défaut, refloutées en quittant l'app ; plus d'envoi aux générateurs d'images publics ; « objectif atteint » n'apparaît plus sans repas noté ; pas non reçus ≠ 0 pas.
+- CarPlay v8 : fond calme, textes blancs. Accueil : numéro de client raccourci, argent sur 7 jours quand la journée est à 0 €.
+
 ## 2026-12-18 — L'associé ne sait jamais ce qui est caché (app v408)
 - Aucun texte, refus, notification, visite guidée, option ou champ de l'API ne dit qu'une chose est cachée, fermée, réservée ou partagée. Phrases neutres (associate.ts : neutralize, neutralJson, neutralTool).
 - Les outils et options des parties fermées sont absents de son Dzaryx et de sa page OPTIONS, comme s'ils n'existaient pas.

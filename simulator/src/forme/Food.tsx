@@ -277,6 +277,7 @@ function DeficitCard({ b, me, onRefresh }: { b: FoodBudget; me: boolean; onRefre
   // ET « ✅ Objectif atteint » (jugé sur la journée : 577). Le soir, les grands chiffres = la JOURNÉE, comme le verdict.
   const evening = b.burnedNow != null && (b.asOf ?? '00:00') >= '18:00';
   const measured = b.activeSource === 'montre';
+  const none = b.eaten.kcal === 0;   // 18/12 : rien de noté ≠ objectif atteint (la carte félicitait une journée sans repas)
   useEffect(() => {   // retour du Raccourci Santé → on recharge
     const f = () => { if (document.visibilityState === 'visible') onRefresh(); };
     document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f);
@@ -297,16 +298,16 @@ function DeficitCard({ b, me, onRefresh }: { b: FoodBudget; me: boolean; onRefre
         {cell('Mangé', String(b.eaten.kcal))}
         <div style={{ color: F.muted, fontWeight: 700 }}>=</div>
         {evening
-          ? cell('Déficit du jour', real >= 0 ? String(real) : `+${-real}`, ok ? F.green : F.red)
+          ? none ? cell('Déficit du jour', '—') : cell('Déficit du jour', real >= 0 ? String(real) : `+${-real}`, ok ? F.green : F.red)
           : cell(`Déficit à ${b.asOf ?? 'maintenant'}`, realNow >= 0 ? String(realNow) : `+${-realNow}`, realNow >= 0 ? F.green : F.red)}
       </div>
       {b.burnedNow != null && b.eaten.kcal === 0 && (b.asOf ?? '99') < '12:00' && <div style={{ fontSize: 12.5, color: F.muted, marginTop: 6 }}>Normal le matin : même en dormant ton corps brûle ≈ {Math.round(b.bmr / 24)} kcal/h depuis minuit. Ce chiffre n'est pas ton déficit du jour : celui qui compte, c'est ce soir.</div>}
-      {(evening || !ok) && <div style={{ marginTop: 10 }}><Bar value={Math.max(0, real)} max={Math.max(1, goal)} color={ok ? F.green : '#e8590c'} /></div>}
-      <div style={{ fontSize: 13.5, fontWeight: 600, marginTop: 8, color: ok ? F.green : F.red }}>
-        {b.burnedNow != null && (evening
+      {(evening || !ok) && !none && <div style={{ marginTop: 10 }}><Bar value={Math.max(0, real)} max={Math.max(1, goal)} color={ok ? F.green : '#e8590c'} /></div>}
+      <div style={{ fontSize: 13.5, fontWeight: 600, marginTop: 8, color: none && evening ? F.ink : ok ? F.green : F.red }}>
+        {b.burnedNow != null && (evening && !none
           ? <div style={{ fontSize: 12.5, color: F.muted, fontWeight: 500, marginBottom: 2 }}>Objectif : au moins {goal} kcal de déficit. {real} − {goal} = {b.left > 0 ? `tu peux encore manger ${b.left} kcal (le même chiffre que « kcal restantes » en haut)` : b.left === 0 ? 'pile à l\'objectif' : `${-b.left} kcal de trop`}.</div>
           : null)}
-        {ok && !evening && b.left > 0 ? <span style={{ color: F.ink, fontWeight: 550 }}>Tu peux encore manger <b>{b.left} kcal</b> et finir la journée à {goal} kcal de déficit, ton objectif.</span> : ok ? (b.left > 0 ? `✅ Objectif atteint, avec ${b.left} kcal de marge.` : `✅ Déficit du jour : ${real} kcal (objectif ${goal})`) : real < 0 ? `⚠️ Tu as mangé ${-real} kcal de plus que ta dépense — il manque ${missing} kcal pour ton déficit` : `⚠️ Déficit ${real} / ${goal} kcal — il manque ${missing} kcal`}
+        {none && evening ? 'Aucun repas noté. Note ce que tu as mangé aujourd\'hui pour voir ton vrai déficit.' : ok && !evening && b.left > 0 ? <span style={{ color: F.ink, fontWeight: 550 }}>Tu peux encore manger <b>{b.left} kcal</b> et finir la journée à {goal} kcal de déficit, ton objectif.</span> : ok ? (b.left > 0 ? `✅ Objectif atteint, avec ${b.left} kcal de marge.` : `✅ Déficit du jour : ${real} kcal (objectif ${goal})`) : real < 0 ? `⚠️ Tu as mangé ${-real} kcal de plus que ta dépense — il manque ${missing} kcal pour ton déficit` : `⚠️ Déficit ${real} / ${goal} kcal — il manque ${missing} kcal`}
       </div>
       <div style={{ fontSize: 12, color: F.muted, marginTop: 6, display: 'flex', alignItems: 'center' }}>{measured ? 'Mesuré par ta montre' : 'Estimé, ta montre n\'a pas encore tout envoyé'}<Info text={<>{b.burnedNow != null ? `Jusqu'ici : ${b.burnedNow - (b.activeNow ?? 0)} kcal brûlées par ton corps seul depuis minuit (même en dormant) + ${b.activeNow ?? 0} d'activité (${b.nowSource === 'montre' ? 'montre ⌚' : 'estimée, la montre précise quand elle envoie'}). ` : ''}Journée : base {b.bmr} + activité {b.active} kcal — {measured ? 'mesurée par ta montre ⌚' : 'estimation : ta montre n\'a pas encore envoyé ta journée'}.</>} /></div>
       {me && !measured && <a href={`shortcuts://run-shortcut?name=${encodeURIComponent('Dzaryx Santé')}`} style={{ ...ghostBtn, display: 'block', textAlign: 'center', textDecoration: 'none', marginTop: 10, color: F.ink }}><Ico e="⌚" />Mettre à jour avec ma montre</a>}

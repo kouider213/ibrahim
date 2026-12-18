@@ -17,6 +17,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..900&family=Geist+Mono:wght@400..600&family=Inter+Tight:wght@400;500;600;700;800;900&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
   <title>Forme</title>
   <style>
+    img[data-priv]{filter:blur(22px) saturate(.6);transform:scale(1.08);transition:filter .25s}
+    html[data-priv-on] img[data-priv]{filter:none;transform:none}
     /* v4 « Signature » (16/11/2026) : FORME = orange énergie (Nike Run Club / Strava), noir OLED en sombre, verre fumé */
     :root { --f-bg:#f5f4f2; --f-bg2:#ecebe8; --f-card:#ffffff; --f-tile:#efeeeb; --f-ink:#0d0b0a; --f-muted:#6f6a66; --f-line:rgba(13,11,10,0.08); --f-soft:#ffe9dd; --f-dark:#0d0b0a; --f-dark2:#2a211c; --f-ink-rgb:13,11,10; --f-shadow-rgb:13,11,10; --f-blend: multiply; --f-dock: rgba(255,255,255,0.9); --f-glow-a: 14%; color-scheme: light; }
     :root[data-theme="dark"] { --f-bg:#000000; --f-bg2:#0b0a0a; --f-card:#121011; --f-tile:#1c191a; --f-ink:#f8f6f4; --f-muted:#a19b97; --f-line:rgba(255,255,255,0.085); --f-soft:rgba(255,90,31,0.16); --f-dark:#1a1615; --f-dark2:#2e2522; --f-ink-rgb:248,246,244; --f-shadow-rgb:0,0,0; --f-blend: normal; --f-dock: rgba(22,19,19,0.92); --f-glow-a: 28%; color-scheme: dark; }

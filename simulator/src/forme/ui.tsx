@@ -77,6 +77,8 @@ export function Chip({ on, children, onClick, color = F.accent }: { on?: boolean
 }
 
 /** « mardi 15 décembre » → « Mardi 15 décembre » (la 1re lettre seulement, pas chaque mot). */
+/** « DOS B · MILIEU DU DOS » → « Dos B · Milieu du dos » (un titre tout en majuscules crie) */
+export const calm = (s: string) => /[a-zà-ÿ]/.test(s) ? s : s.toLowerCase().replace(/(^[^a-zà-ÿ]*|· )([a-zà-ÿ])/g, (_, a: string, b: string) => a + b.toUpperCase()).replace(/ ([a-z])(?= |$)/g, (m, l: string) => (l === 'a' || l === 'y' ? m : ` ${l.toUpperCase()}`));
 export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export function Sheet({ open, onClose, children, title, z = 50 }: { open: boolean; onClose: () => void; children: ReactNode; title?: ReactNode; z?: number }) {

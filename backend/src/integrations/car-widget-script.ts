@@ -1,6 +1,6 @@
 // 🚗 Rendu du widget CarPlay (Scriptable), téléchargé à chaque rafraîchissement par le petit script collé une fois sur l'iPhone.
 // Modifier ici = le widget de Kouider change tout seul (pas de nouveau copier-coller). Pas de ` ni de ${ dans le code.
-export const CAR_WIDGET_RENDER = String.raw`// DZARYX · rendu du widget CarPlay v7 « un seul grand message, lisible en conduisant » (servi par le backend : le script collé dans Scriptable le télécharge à chaque fois)
+export const CAR_WIDGET_RENDER = String.raw`// DZARYX · rendu du widget CarPlay v8 « un seul grand message, lisible en conduisant » (servi par le backend : le script collé dans Scriptable le télécharge à chaque fois)
 // Aucun chiffre (Kouider 03/11) : le vrai ciel sur la photo, soleil/lune réels, mode du moment, tout en mots.
 const PHOTO_V = 4;
 let RED = new Color("#ff2b3a"); const GOLD = new Color("#f7c548"), WHITE = Color.white();
@@ -117,7 +117,6 @@ if (data.fx.snow) { for (let i = 0; i < (small ? 50 : 110); i++) dot(rnd() * W, 
 
 // ── 2. Arc du soleil / de la lune (position réelle) ──
 function sky(cx, cy, r) {
-  for (let a = 180; a <= 360; a += 6) { const rad = a * Math.PI / 180; dot(cx + r * Math.cos(rad), cy + r * Math.sin(rad), 2.2, new Color("#ffffff", 0.5)); }
   const pos = data.sunPos != null ? data.sunPos : data.moonPos;
   if (pos == null) return;
   const rad = (180 + 180 * Math.min(1, Math.max(0, pos))) * Math.PI / 180, x = cx + r * Math.cos(rad), y = cy + r * Math.sin(rad);
@@ -144,10 +143,6 @@ function hud(x, y, s) {
   c.addPath(p); c.setStrokeColor(RED); c.setLineWidth((s * 0.075) * K); c.strokePath();
   td("D", x, y + s * 0.2, s, s * 0.62, FF("heavy", s * 0.48), GOLD, "center");
   arc(cx, cy, s * 0.66, rot, rot + 95, RED, 3);
-  arc(cx, cy, s * 0.66, rot + 150, rot + 205, new Color(ACC, 0.5), 3);
-  arc(cx, cy, s * 0.78, -rot * 1.5, -rot * 1.5 + 60, GOLD, 2);
-  arc(cx, cy, s * 0.78, -rot * 1.5 + 180, -rot * 1.5 + 215, new Color("#f7c548", 0.5), 2);
-  for (let k = 0; k < 12; k++) { const a = (k * 30 + rot / 4) * Math.PI / 180; dot(cx + s * 0.88 * Math.cos(a), cy + s * 0.88 * Math.sin(a), k % 3 ? 1.2 : 2.4, new Color("#ffffff", k % 3 ? 0.35 : 0.8)); }
 }
 // Ligne de scan en bas : le point avance avec la journée (aucun chiffre)
 function scan(y) {
@@ -158,18 +153,7 @@ function scan(y) {
   dot(x, y + 1, 5, GOLD);
 }
 
-// ── 04/11 « encore plus futuriste » : cadre de visée HUD aux 4 coins, lignes de balayage, graduations ──
-function scifi() {
-  for (let y = 0; y < H; y += 6) { c.setFillColor(new Color("#000000", 0.05)); c.fillRect(R(0, y, W, 2)); }
-  const m = 14, L = small ? 34 : 52, th = 3;
-  c.setFillColor(new Color(ACC, 0.85));
-  [[m, m, 1, 1], [W - m, m, -1, 1], [m, H - m - 12, 1, -1], [W - m, H - m - 12, -1, -1]].forEach(([x, y, dx, dy]) => {
-    c.fillRect(R(dx > 0 ? x : x - L, dy > 0 ? y : y - th, L, th));
-    c.fillRect(R(dx > 0 ? x : x - th, dy > 0 ? y : y - L, th, L));
-  });
-  if (!small) for (let k = 0; k < 24; k++) { const x = W * 0.42 + k * 16; c.setFillColor(new Color("#ffffff", k % 4 ? 0.18 : 0.45)); c.fillRect(R(x, 22, 2, k % 4 ? 8 : 16)); }
-}
-scifi();
+// 18/12 « plus pro » : fond calme, plus de cadre ni de graduations, le regard va droit au grand message
 const rainTwice = data.alert && /Pluie/.test(data.alert) && /pluie/i.test(data.weather || "");
 const alertOn = data.alert && !rainTwice;
 const weather = ((data.weatherE || "") + "  " + (data.weather || "")).trim();
@@ -208,14 +192,13 @@ function ribbon(x, y, w, h) {
   B.forEach(b => { const s = X(M(b.s)), e = X(M(b.e)); round(s, y, Math.max(h, e - s), h, new Color(DAYC[b.kind] || "#f7c548", M(b.e) <= nm ? 0.35 : 0.95)); });
   if (nm >= 300) { const cx = X(nm), cy = y + h / 2; for (let i = 4; i >= 1; i--) dot(cx, cy, h * 0.6 + i * 5, new Color("#ffffff", 0.07)); dot(cx, cy, h * 0.85, new Color("#ffffff")); dot(cx, cy, h * 0.45, new Color(HL.col)); }
 }
-const HC = new Color(HL.col), SC = HL.src === "greeting" ? SOFT : HC;   // au calme : précision en blanc, le rouge se lisait mal sur la voiture
+const HC = new Color(HL.col), SC = new Color("#ffffff", 0.9);   // la couleur dit l'urgence (barre), le texte reste blanc : lisible d'un coup d'œil
 
 if (small) {
-  c.setFillColor(new Color("#000000", 0.42)); c.fillRect(R(0, 0, W, H)); fade(H * 0.1, 0.85);
-  sky(W - 140, 170, 96);
+  c.setFillColor(new Color("#000000", 0.62)); c.fillRect(R(0, 0, W, H)); fade(H * 0.1, 0.85);
   hud(34, 34, 60);
-  t(weather, 34, 124, 400, 40, FF("semibold", 30), SOFT);
-  const n = linesOf(HL.big, 68, W - 68), y = 178;
+  t(weather, 112, 46, W - 130, 40, FF("semibold", 30), SOFT);
+  const n = linesOf(HL.big, 68, W - 68), y = 146;
   c.setFillColor(HC); c.fillRect(R(0, y + 8, 10, n * 80 - 8));
   t(HL.big, 34, y, W - 60, n * 82, FF("heavy", 68), WHITE);
   t(HL.sub, 34, y + n * 82 + 4, W - 60, n > 1 ? 46 : 88, FF("semibold", 36), SC);
@@ -223,7 +206,7 @@ if (small) {
   t(data.nextTitle, 34, 462, W - 60, 56, FF("bold", 42), WHITE);
   ribbon(34, 546, W - 68, 18);
 } else if (large) {
-  fade(H * 0.22, 1.0); c.setFillColor(new Color("#000000", 0.35)); c.fillRect(R(0, 0, W, 150));
+  fade(H * 0.12, 1.0); c.setFillColor(new Color("#000000", 0.42)); c.fillRect(R(0, 0, W, H));
   sky(W - 230, 320, 180);
   hud(44, 40, 84);
   t(cut(data.modeLabel)[0] || "JARVIS", 160, 46, 800, 44, FF("heavy", 36), WHITE);
@@ -238,7 +221,7 @@ if (small) {
   if (HL.sub !== data.jarvis) t(jarvis, 52, 1046, W - 100, 92, FF("italic", 36), SOFT);
   ribbon(52, 1184, W - 104, 26);
 } else {
-  shade(0, W * 0.85, 0.88); fade(H * 0.62, 0.6);
+  shade(0, W * 0.9, 0.96); fade(H * 0.58, 0.7);
   sky(W - 230, 260, 170);
   hud(48, 36, 72);
   t(cut(data.modeLabel)[0] || "JARVIS", 152, 40, 620, 38, FF("heavy", 30), WHITE);
