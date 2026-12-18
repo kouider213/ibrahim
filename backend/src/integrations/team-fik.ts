@@ -50,14 +50,14 @@ export const seenByAssociate = (e: { summary?: string | null; description?: stri
 export const isKouiderRoutine = (s: string) => ROUTINE_RE.test(s) || /^\s*(🍳|🍽️|🥜|🍲|🧠|😴|🏋️|🚿|⏰|🟢)/u.test(s);
 
 /** Outils dont le résultat est filtré pour Karim. */
-const READ_FILTERED = new Set(['whatsapp_web', 'list_emails', 'read_email', 'read_email_thread', 'read_email_attachment', 'list_agenda_events']);
+const READ_FILTERED = new Set(['whatsapp_web', 'list_emails', 'read_email', 'read_email_thread', 'read_email_attachment', 'list_agenda_events', 'memoire_client']);
 
 /** Résultat d'outil tel que Karim a le droit de le voir. */
 export function filterForAssociate(name: string, input: Record<string, unknown>, result: string): string {
   if (!READ_FILTERED.has(name) || !result) return result;
   const action = String(input['action'] ?? '');
   // Une discussion / un mail entier qui parle de snus ou de vie privée → fermé en entier
-  const whole = (name === 'whatsapp_web' && ['read', 'look', 'voice'].includes(action))
+  const whole = (name === 'whatsapp_web' && ['read', 'look', 'voice'].includes(action)) || (name === 'memoire_client' && !['liste', 'cherche'].includes(action || 'fiche'))
     || name === 'read_email' || name === 'read_email_thread' || name === 'read_email_attachment';
   const mail = /email/.test(name);
   if (whole) {
@@ -90,6 +90,8 @@ const WRITE_RE = /^(create|update|delete|cancel|record|add|mark|set|approve|send
 
 export function isTeamWrite(name: string, input: Record<string, unknown>): boolean {
   const a = String(input['action'] ?? '');
+  if (name === 'planning') return /ajouter|retirer/.test(a);
+  if (name === 'offre_gestion') return /enregistrer|modifier|save|update/.test(a);
   if (name === 'whatsapp_web') return ['send', 'send_voice', 'send_file', 'save_client'].includes(a);
   if (name === 'partners' || name === 'site_admin' || name === 'video_studio') return /^(add|create|update|delete|remove|set|publish|accept|refuse|confirm)/.test(a);
   return WRITE_RE.test(name);

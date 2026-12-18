@@ -3,6 +3,8 @@
 - Page NOTIFICATIONS (associé) : activation en un geste, historique, choix de ce qui sonne. 1er passage : les dernières demandes y sont déjà.
 - Ouvert à l'associé : MONTAGE (créer et publier une pub, sans jamais dépenser le crédit payant, sans voir les montages perso), PLANNING, GESTION DE BIENS.
 - Ses affaires à lui (`assoc-own.ts`) : rappels et notes rangés à part, jamais mélangés à ceux de Kouider. Outils FIK qui manquaient ouverts (dépenses voitures, anomalies, gestion de biens, démarchage…).
+- Mémoire client commune (`memoire_client`), sauf fiches privées.
+- Kouider est prévenu sur Telegram de chaque action FIK de l'associé (`assoc-audit.ts`, groupée par 90 s). Ses rappels, notes et questions à lui ne sont pas transmis.
 - Demandes : « Répondre » envoie avec le WhatsApp de FIK, sans quitter l'app.
 - Sécurité : un téléphone ne reçoit que les notifications du compte connecté ; plus rien après déconnexion à distance ; une discussion non visible ne peut être ni lue ni envoyée.
 - Test : `associe-prive.test.ts`.

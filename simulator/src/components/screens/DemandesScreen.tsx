@@ -1,6 +1,6 @@
 import { errMsg } from '../../services/errors.ts';
 import { useState, useEffect, useCallback } from 'react';
-import { BACKEND_URL, getToken } from '../../services/api.ts';
+import { BACKEND_URL, getToken, getSimActor } from '../../services/api.ts';
 import { SkeletonCards } from '../ui/Premium.tsx';
 import { T, Screen, PageHeader, HeadBtn, Chips, Segmented, Card, Badge, Avatar, Btn, btnStyle, Empty, Sheet, Field, inputStyle } from '../ui/Kit.tsx';
 import { Ico } from '../ui/Icon.tsx';
@@ -114,6 +114,11 @@ export default function DemandesScreen() {
   const [ttReply, setTtReply] = useState<{ d: Demande; draft: string; last: string; loading: boolean } | null>(null);
   const openTtReply = async (d: Demande) => {
     setTtReply({ d, draft: '', last: '', loading: true });
+    if (d.source === 'whatsapp') {   // 18/12 : répondre avec le WhatsApp de FIK, sans quitter l'app
+      try { const r = await postJson<{ draft: string; last: string }>('/api/demandes/wa-draft', { chat: d.client_name }); setTtReply({ d, draft: r.draft, last: (d.fields?.text || r.last).split('\n').pop() || '', loading: false }); }
+      catch (e) { setTtReply(null); showToast(errMsg(e)); }
+      return;
+    }
     try {
       const r = await postJson<{ draft: string; last: string; missing?: boolean }>('/api/demandes/tt-draft', { chat: d.client_name, text: d.fields?.text || '' });
       setTtReply({ d, draft: r.draft, last: r.last, loading: false });
@@ -123,8 +128,9 @@ export default function DemandesScreen() {
     if (!ttReply?.draft.trim()) return;
     setBusy('tt');
     try {
-      await postJson('/api/demandes/tt-reply', { chat: ttReply.d.client_name, text: ttReply.draft });
-      showToast('Envoyé sur TikTok ✅'); setTtReply(null); await load();
+      const wa = ttReply.d.source === 'whatsapp';
+      await postJson(wa ? '/api/demandes/wa-reply' : '/api/demandes/tt-reply', { chat: ttReply.d.client_name, text: ttReply.draft });
+      showToast(wa ? 'Envoyé sur WhatsApp ✅' : 'Envoyé sur TikTok ✅'); setTtReply(null); await load();
     } catch (e) { showToast(errMsg(e, 'Pas envoyé')); }
     finally { setBusy(''); }
   };
@@ -345,7 +351,8 @@ export default function DemandesScreen() {
                   </div>
                 )}
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                  {d.client_phone && <Btn color="#25D366" onClick={() => waRelance(d)} style={{ flex: 1.2 }}><Ico e="💬" />{isStale(d) ? 'Relancer' : 'WhatsApp'}</Btn>}
+                  {d.source === 'whatsapp' && !isClosed(d) && <Btn color="#25D366" disabled={!!busy} onClick={() => void openTtReply(d)} style={{ flex: 1.2 }}><Ico e="✍️" />Répondre</Btn>}
+                  {d.client_phone && !(d.source === 'whatsapp' && getSimActor() === 'karim') && <Btn {...(d.source === 'whatsapp' && !isClosed(d) ? { variant: 'ghost' as const } : { color: '#25D366' })} onClick={() => waRelance(d)} style={{ flex: 1.2 }}><Ico e="💬" />{isStale(d) ? 'Relancer' : 'WhatsApp'}</Btn>}
                   {d.source === 'tiktok' && d.kind !== 'comment' && !isClosed(d) && <Btn color="#e8265e" disabled={!!busy} onClick={() => void openTtReply(d)} style={{ flex: 1.2 }}><Ico e="✍️" />Répondre</Btn>}
                   {d.source === 'tiktok' && <a href={d.fields?.video ? `https://www.tiktok.com/@fik_conciergerie/video/${d.fields.video}` : 'https://www.tiktok.com/messages'} target="_blank" rel="noopener noreferrer" style={{ ...btnStyle('ghost'), flex: 1.2, textDecoration: 'none' }}><Ico e="🎵" />Ouvrir TikTok</a>}
                   {(d.source === 'lead' || d.source === 'whatsapp' || d.source === 'tiktok') && d.status !== 'conclu' && <Btn color={T.ok} disabled={!!busy} onClick={() => void act(d, 'conclu', 'Demande marquée conclue ✅')} style={{ flex: 1 }}>✓ Conclu</Btn>}
@@ -364,12 +371,12 @@ export default function DemandesScreen() {
       </div>
 
       {ttReply && (
-        <Sheet title={`Répondre à ${ttReply.d.client_name || 'client'}`} subtitle="Message privé TikTok — envoyé par le PC cloud" onClose={() => setTtReply(null)}
+        <Sheet title={`Répondre à ${ttReply.d.client_name || 'client'}`} subtitle={ttReply.d.source === 'whatsapp' ? 'Envoyé avec le WhatsApp de FIK' : 'Message privé TikTok — envoyé par le PC cloud'} onClose={() => setTtReply(null)}
           footer={<>
             <Btn variant="ghost" onClick={() => setTtReply(null)} style={{ flex: 1 }}>Annuler</Btn>
-            <Btn color="#e8265e" disabled={ttReply.loading || !ttReply.draft.trim() || busy === 'tt'} onClick={() => void sendTtReply()} style={{ flex: 2 }}>{busy === 'tt' ? '⏳ Envoi…' : '🎵 Envoyer sur TikTok'}</Btn>
+            <Btn color={ttReply.d.source === 'whatsapp' ? '#25D366' : '#e8265e'} disabled={ttReply.loading || !ttReply.draft.trim() || busy === 'tt'} onClick={() => void sendTtReply()} style={{ flex: 2 }}>{busy === 'tt' ? '⏳ Envoi…' : ttReply.d.source === 'whatsapp' ? 'Envoyer sur WhatsApp' : '🎵 Envoyer sur TikTok'}</Btn>
           </>}>
-          {ttReply.loading ? <div style={{ padding: 16, color: T.muted }}>Je lis la discussion sur TikTok…</div> : <>
+          {ttReply.loading ? <div style={{ padding: 16, color: T.muted }}>{ttReply.d.source === 'whatsapp' ? 'Je regarde la discussion…' : 'Je lis la discussion sur TikTok…'}</div> : <>
             {ttReply.last && <div style={{ fontSize: 13.5, color: T.muted, marginBottom: 10 }}>Dernier message : « {ttReply.last} »</div>}
             <textarea value={ttReply.draft} onChange={e => setTtReply(r => r && { ...r, draft: e.target.value })} rows={6}
               placeholder="Ta réponse…" style={{ ...inputStyle, width: '100%', resize: 'vertical', fontSize: 15, lineHeight: 1.4 }} />

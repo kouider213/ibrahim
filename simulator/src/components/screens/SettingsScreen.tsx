@@ -172,7 +172,7 @@ export default function SettingsScreen() {
         </div>
 
 
-        {actor !== 'karim' && <NotifPrefs />}
+        {actor !== 'karim' ? <NotifPrefs /> : <Group title="Notifications"><Item icon="bell" hue="#3d6bff" title="Mes notifications" sub="Les activer, choisir lesquelles, revoir les dernières" onClick={() => window.dispatchEvent(new CustomEvent('dz:go', { detail: 'notifs' }))} /></Group>}
 
         {(actor === 'karim' || assoc.active) && <Group title="Aide">
           <Item icon="bulb" hue="#8b5cf6" title={actor === 'karim' ? 'Revoir la visite guidée' : `Visite guidée (celle de ${assoc.name})`} sub="Chaque bouton de l'app expliqué, étape par étape" onClick={() => window.dispatchEvent(new Event('dz:tour'))} />

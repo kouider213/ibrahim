@@ -467,7 +467,7 @@ export default function TextScreen({ onNavigateVoice, actor = 'kouider' }: Props
             Dzaryx
           </span>
           <span style={{ fontFamily: '"Geist", Inter, sans-serif', fontSize: 11, fontWeight: 400, color: `color-mix(in srgb, ${actorCol} 53%, transparent)`, letterSpacing: '0.02em' }}>
-            {actor === 'kouider' ? 'Ton assistant' : 'Partenaire'}
+            {actor === 'houari' ? 'Partenaire' : 'Ton assistant'}
           </span>
         </div>
 

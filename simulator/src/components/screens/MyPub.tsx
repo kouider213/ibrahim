@@ -1,6 +1,7 @@
 import { errMsg } from '../../services/errors.ts';
 import { useEffect, useState } from 'react';
 import { business } from '../../services/api.ts';
+import { getSimActor } from '../../services/api.ts';
 import { uploadFile } from './MontageEditor.tsx';
 import { C, card, btn as baseBtn, ghost, title, sub } from '../ui/studioStyle.ts';
 import { Label } from '../ui/Icon.tsx';
@@ -88,7 +89,7 @@ export default function MyPub({ say }: { say: (t: string) => void }) {
 
     <div style={card}>
       <div style={title}><Label>✨ Pub animée par Dzaryx</Label></div>
-      <div style={sub}>Même style que « Tout Oran » : voix naturelle, textes animés, vraies voitures, vidéo du site. 0 €, prête en 10 à 15 min sur Telegram (avec et sans musique).</div>
+      <div style={sub}>Même style que « Tout Oran » : voix naturelle, textes animés, vraies voitures, vidéo du site. 0 €, prête en 10 à 15 min {getSimActor() === 'karim' ? '(tu reçois une notification)' : 'sur Telegram (avec et sans musique)'}.</div>
       <input value={idea} onChange={e => setIdea(e.target.value)} placeholder="Ton idée (facultatif) : ex. les packs pour l'été"
         style={{ width: '100%', boxSizing: 'border-box', padding: '10px 11px', borderRadius: 10, border: `1px solid ${C.border}`, background: 'transparent', color: C.text, fontSize: 14, marginBottom: 8, fontFamily: C.font }} />
       <div style={{ display: 'grid', gap: 7 }}>

@@ -142,6 +142,7 @@ export const ASSOCIATE_TOOLS = new Set<string>([
   // Équipe : messages + journal commun avec Kouider + partage 50/50 du bénéfice
   'equipe_fik', 'partage_fik', 'partners', 'options_fik', 'achat_revente',
   // 18/12 Kouider : « tout ce que je peux faire avec Dzaryx il doit pouvoir le faire, sauf mes trucs privés »
+  'memoire_client', 'get_finance_dashboard', 'lecons_vente',   // même mémoire client que Kouider (fiches privées / snus fermées dans team-fik.ts)
   'delete_booking', 'get_revenue_report', 'check_anomalies', 'record_expense', 'get_expenses', 'get_client_profile',
   'planning', 'hors_dispo', 'offre_gestion', 'prospect_autopilot', 'get_football',
   // Ses affaires à LUI (assoc-own.ts : rangées à part, jamais la mémoire ni les rappels de Kouider)
