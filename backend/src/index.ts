@@ -1,4 +1,5 @@
 ﻿import { dbReachable } from './integrations/db-breaker.js';
+import { relink } from './integrations/private-files.js';
 import express from 'express';
 import http from 'http';
 import cors from 'cors';
@@ -175,6 +176,14 @@ app.use(requestLogger);
 
 // 29/11 associé Karim : tout est fermé par défaut, seules les routes FIK listées dans auth/associate.ts sont ouvertes,
 // et chaque requête tourne dans « son » contexte (anciens chiffres filtrés dans Supabase).
+// 18/12 : documents privés → chaque lien sort signé (1 h pour un passeport), et seulement vers une app connectée
+app.use((req, res, next) => {
+  const tok = extractBearerToken(req), who = tok ? identifyMobileActor(tok) : null;
+  if (!who || (who.id === ASSOCIATE_ID && !/^\/api\/(bookings|clients|documents|quote|reservation-voucher|company)\b/.test(req.originalUrl || req.url))) { next(); return; }
+  const json = res.json.bind(res);
+  res.json = (b: unknown) => { void relink(b).catch(() => b).then(x => { if (!res.headersSent) json(x); }); return res; };
+  next();
+});
 app.use((req, res, next) => {
   const tok = extractBearerToken(req);
   const who = tok ? identifyMobileActor(tok) : null;

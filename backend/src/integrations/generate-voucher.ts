@@ -1,4 +1,5 @@
 ﻿import PDFDocument from 'pdfkit';
+import { relinkText } from './private-files.js';
 import Anthropic from '@anthropic-ai/sdk';
 import { supabase } from './supabase.js';
 import { createAnthropic } from './anthropic-compat.js';
@@ -78,9 +79,9 @@ export async function generateReservationVoucher(
   // Fallback OCR : si pas de données JSON mais on a l'URL de la photo → re-OCR à la volée
   if (Object.keys(passportInfo).length === 0 && foundDocUrl) {
     try {
-      console.log('[voucher] OCR fallback on:', foundDocUrl);
+      console.log('[voucher] OCR fallback');
       const axios = (await import('axios')).default;
-      const { data: imgData } = await axios.get(foundDocUrl, {
+      const { data: imgData } = await axios.get(await relinkText(foundDocUrl), {
         responseType: 'arraybuffer',
         timeout: 15_000,
         headers: { 'User-Agent': 'Dzaryx-AI/1.0' },
@@ -104,7 +105,7 @@ export async function generateReservationVoucher(
       const match = raw.match(/\{[\s\S]*\}/);
       if (match) {
         passportInfo = JSON.parse(match[0]) as Record<string, string>;
-        console.log('[voucher] OCR fallback success:', JSON.stringify(passportInfo));
+        console.log('[voucher] OCR fallback OK');
 
         // Mettre à jour les notes en DB pour éviter de re-OCR à chaque fois
         const filename = String(foundDocUrl).split('/').pop() ?? '';
@@ -126,7 +127,7 @@ export async function generateReservationVoucher(
   const safeName    = String(booking['client_name'] ?? 'client').replace(/[^a-zA-Z0-9]/g, '_');
   const storagePath = `vouchers/BON_${safeName}_${String(booking['start_date'] ?? '')}.pdf`;
 
-  await supabase.storage.createBucket('client-documents', { public: true }).catch(() => {});
+  await supabase.storage.createBucket('client-documents', { public: false }).catch(() => {});
   await supabase.storage.from('client-documents').upload(storagePath, pdfBuffer, {
     contentType: 'application/pdf',
     upsert: true,

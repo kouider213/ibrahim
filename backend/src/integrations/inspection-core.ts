@@ -61,7 +61,7 @@ async function uploadToSupabase(base64: string, mime: string, folder: string): P
     const { supabase } = await import('./supabase.js');
     if (!bucketReady) {
       const { data } = await supabase.storage.getBucket('media');
-      if (!data) await supabase.storage.createBucket('media', { public: true });
+      if (!data) await supabase.storage.createBucket('media', { public: false });
       bucketReady = true;
     }
     const raw = base64.replace(/^data:[^,]+,/, '');

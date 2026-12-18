@@ -166,7 +166,7 @@ router.post('/pdf', requireMobileAuth, async (req, res) => {
     const logo = await fetchLogoBuffer();
     const buffer = await buildVoucherPDF(data, ref, logo, await getBrandInfo());
     const path = `vouchers/${ref}.pdf`;
-    await supabase.storage.createBucket('client-documents', { public: true }).catch(() => {});
+    await supabase.storage.createBucket('client-documents', { public: false }).catch(() => {});
     const up = await supabase.storage.from('client-documents').upload(path, buffer, { contentType: 'application/pdf', upsert: true });
     if (up.error) throw new Error(up.error.message);
     const { data: pub } = supabase.storage.from('client-documents').getPublicUrl(path);

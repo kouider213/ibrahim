@@ -14,7 +14,7 @@ import { chartPngUrl, cleanChart, type ChartSpec } from './chart-image.js';
 // en arrière-plan et le lien est envoyé sur Telegram + dans l'app (un appel téléphonique n'attend que 90 s).
 
 export const LOGO_URL = process.env['BRAND_LOGO_URL']
-  ?? 'https://febrrgqpyqqrewcohomx.supabase.co/storage/v1/object/public/client-documents/branding/fik-logo.jpg';
+  ?? 'https://febrrgqpyqqrewcohomx.supabase.co/storage/v1/object/public/fik-sites/branding/fik-logo.jpg';
 
 export type Block =
   | { type: 'p'; text: string }

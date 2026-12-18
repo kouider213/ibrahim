@@ -652,7 +652,7 @@ export async function generatePdfReceipt(bookingId: string): Promise<{ url: stri
   const storagePath = `receipts/${bookingId}.pdf`;
   const BUCKET = 'client-documents';
 
-  await supabase.storage.createBucket(BUCKET, { public: true }).catch(() => {});
+  await supabase.storage.createBucket(BUCKET, { public: false }).catch(() => {});
   await supabase.storage.from(BUCKET).upload(storagePath, pdfBuffer, {
     contentType: 'application/pdf',
     upsert: true,
