@@ -5,6 +5,7 @@
  * Signature: DZX-FK-OAN-2024-K7X9M2Q1
  */
 import { businessMentorTool } from './business-mentor.js';
+import { OWN_TOOLS, ownTool } from './assoc-own.js';
 import { ASSOCIATE_TOOLS, ASSOCIATE_WA_ACTIONS, ASSOCIATE_REFUSAL, isAssociateSession, inAssociateContext, runAsAssociate } from '../auth/associate.js';
 import { filterForAssociate, associateSendBlocked, isTeamWrite, logTeamAction, equipeFik, isFikEvent } from './team-fik.js';
 
@@ -290,7 +291,9 @@ export async function executeTool(
   const t0     = Date.now();
   const sid    = sessionId ?? 'unknown';
   const asKarim = inAssociateContext();
-  let result   = name === 'equipe_fik' ? await equipeFik(input, asKarim ? 'karim' : 'kouider') : await _dispatch(name, input, sessionId);
+  let result   = name === 'equipe_fik' ? await equipeFik(input, asKarim ? 'karim' : 'kouider')
+    : asKarim && OWN_TOOLS.has(name) ? await ownTool(name, input)   // 18/12 : ses rappels et ses notes à lui, jamais ceux de Kouider
+    : await _dispatch(name, input, sessionId);
   sandboxRecord(name, input, result);
   // 29/11 équipe FIK : Karim ne voit ni snus ni vie privée ; chaque modification business est notée pour l'autre associé
   if (asKarim) result = filterForAssociate(name, input, result);

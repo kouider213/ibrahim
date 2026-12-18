@@ -15,7 +15,7 @@ globalThis.fetch = (async (u: Parameters<typeof fetch>[0], i?: RequestInit) => {
   if (!/supabase\.co/.test(url)) throw new Error('réseau coupé dans ce test');
   if (m !== 'GET' && m !== 'HEAD') { writes.push(url); if (/app_kv/.test(url) && i?.body) for (const r of [JSON.parse(String(i.body))].flat() as Array<{ key: string; value: string }>) kv[r.key] = r.value; return J([]); }
   const k = url.match(/app_kv.*key=eq\.([^&]+)/)?.[1];
-  if (k && /^(perso:|fik:team|assoc:notifs|mobile:)/.test(k)) { const v = kv[k]; const one = /vnd\.pgrst\.object/.test(String(new Headers(i?.headers).get('accept'))); return J(one ? (v ? { key: k, value: v } : null) : v ? [{ key: k, value: v }] : []); }
+  if (k && /^(perso:|fik:team|assoc:notifs|assoc:own|mobile:)/.test(k)) { const v = kv[k]; const one = /vnd\.pgrst\.object/.test(String(new Headers(i?.headers).get('accept'))); return J(one ? (v ? { key: k, value: v } : null) : v ? [{ key: k, value: v }] : []); }
   return real(u, i);
 }) as typeof fetch;
 async function main() {
@@ -57,7 +57,7 @@ async function main() {
   assert.ok(F.associateSendBlocked('manage_emails', { action: 'trash', query: 'x' }));
   // Outils et pages
   const { executeTool } = await import('../integrations/tool-executor.js');
-  for (const n of ['mes_taches', 'taches', 'schedule_reminder', 'recall_memory', 'kouider_dossier', 'life_coach', 'travel', 'get_my_location', 'morning_routine', 'mon_argent', 'supabase_execute', 'list_calendar_events', 'iphone', 'gps_assistant', 'forme', 'liberte', 'vie'])
+  for (const n of ['mes_taches', 'taches', 'kouider_dossier', 'life_coach', 'travel', 'get_my_location', 'morning_routine', 'mon_argent', 'supabase_execute', 'list_calendar_events', 'iphone', 'gps_assistant', 'forme', 'liberte', 'vie'])
     assert.match(await executeTool(n, {}, 'voice_karim'), /réservé à Kouider/, n);
   for (const n of ['update_agenda_event', 'delete_agenda_event']) assert.doesNotMatch(await executeTool(n, { google_event_id: 'abcdef123' }, 'voice_karim'), /✅/, n);
   for (const p of ['mon-argent', 'inbox', 'coach', 'liberte', 'forme', 'sport', 'kid', 'biens', 'company', 'notifications', 'location', 'insights/me', 'insights/relances', 'calendar/me', 'calendar/events', 'calendar/agenda/x', 'jarvis/home-widget', 'nexus/data', 'scheduler', 'cash', 'finance/ledger', 'finance/dashboard', 'billing', 'call', 'documents', 'auth/access'])
@@ -85,6 +85,15 @@ async function main() {
   const { jobForAssociate } = await import('../marketing/video-studio.js');
   assert.ok(jobForAssociate({ planId: 'pub', actor: 'kouider', title: 'Tout Oran' }) && jobForAssociate({ planId: 'montage', actor: 'karim', title: 'x' }) && !jobForAssociate({ planId: 'montage', actor: 'kouider', title: 'x' }) && !jobForAssociate({ planId: 'ai-edit', actor: 'kouider', title: 'x' }));
   for (const p of ['planning/telegram', 'push-token', 'push-token/test', 'push-token/prefs', 'notifications/proactive/recent']) assert.equal(associateRouteAllowed(`/api/${p}`), false, p);
+  // Ses affaires à lui : à part, l'un ne voit pas l'autre
+  const K = 'voice_karim'; kv['assoc:own'] = '{}';
+  assert.match(await executeTool('remember_info', { content: 'Le garage ferme à 17h' }, K), /Retenu/);
+  assert.match(await executeTool('recall_memory', { query: 'garage' }, K), /17h/);
+  assert.match(await executeTool('schedule_reminder', { message: 'Appeler le garage', delay_minutes: 1 }, K), /✅ Rappel noté/);
+  assert.match(await executeTool('list_intentions', {}, K), /Appeler le garage/);
+  assert.ok(!writes.some(w => /dzaryx_memory|reminders|memory_facts/i.test(w)), 'rien dans la mémoire ni les rappels de Kouider');
+  const O = await import('../integrations/assoc-own.js');
+  assert.deepEqual(await O.dueReminders(), []); assert.deepEqual(await O.dueReminders(Date.now() + 120_000), ['Appeler le garage']); assert.deepEqual(await O.dueReminders(Date.now() + 120_000), []);
   // Éteint → plus aucune tâche partagée
   _setAssocCfg({ ...assocCfg(), active: false }); assert.equal(await N.notifyAssociate({ kind: 'equipe', title: 'a', body: 'b', page: 'text' }), false); assert.equal(await N.jobAssocNotifs(), 'associé éteint'); assert.equal((await C.tachesFik()).today.length, 0);
   console.log('✅ associé : vie privée fermée, tâches FIK seulement'); process.exit(0);

@@ -576,7 +576,7 @@ const JOBS = [
     cron:  '0 19 * * 0',            // dimanche — GPS de vie
     tz:    'Europe/Brussels',
   },
-  { name: 'assoc-notifs',      cron: '*/3 7-22 * * *',    tz: 'Africa/Algiers' },   // 18/12 : notifications de l'associé dans son app (rien si éteint)
+  { name: 'assoc-notifs',      cron: '*/3 * * * *',       tz: 'Africa/Algiers' },   // 18/12 : notifications de l'associé dans son app (rien si éteint)
   // 01/12 : PLANNING haute saison (planning.ts)
   { name: 'planning-oubliees', cron: '0 21 * * *',        tz: 'Europe/Brussels' },   // réservations confirmées sur WhatsApp/TikTok mais pas enregistrées → Oui/Non
   { name: 'planning-semaine',  cron: '40 18 * * 0',       tz: 'Europe/Brussels' },   // dimanche : arrivées/retours de la semaine à l'aéroport d'Oran

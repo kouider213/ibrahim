@@ -94,7 +94,9 @@ export async function getExpenses(input: Record<string, unknown>): Promise<strin
   };
 
   const carFilter = String(input['car_name'] ?? '').trim().toLowerCase();
-  const list = carFilter ? entries.filter(e => carOf(e)?.toLowerCase().includes(carFilter)) : entries;
+  const { inAssociateContext } = await import('../auth/associate.js');
+  const mine = inAssociateContext() ? entries.filter(e => carOf(e)) : entries;   // 18/12 : l'associé voit les dépenses des voitures FIK, pas les autres
+  const list = carFilter ? mine.filter(e => carOf(e)?.toLowerCase().includes(carFilter)) : mine;
 
   const lines: string[] = [`🧾 Dépenses ${ym}${carFilter ? ` — ${input['car_name']}` : ''} : ${list.length} ligne(s)`];
   if (!list.length) lines.push('Aucune dépense enregistrée sur cette période.');

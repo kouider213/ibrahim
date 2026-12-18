@@ -2,6 +2,7 @@
 - Nouveau service `assoc-notifs.ts` : toutes les 3 min (et tout de suite à chaque message client), il relit DANS LE CONTEXTE DE L'ASSOCIÉ ce que ses pages montrent et le prévient de ce qui a changé (demandes site / WhatsApp / TikTok, client qui attend depuis 1 h, locations, paiements, agenda, tâches FIK, avis, pubs, vidéos prêtes, achat-revente, démarchage, messages d'équipe, résumé 8 h et 19 h). Jamais de copie d'un message de Kouider.
 - Page NOTIFICATIONS (associé) : activation en un geste, historique, choix de ce qui sonne. 1er passage : les dernières demandes y sont déjà.
 - Ouvert à l'associé : MONTAGE (créer et publier une pub, sans jamais dépenser le crédit payant, sans voir les montages perso), PLANNING, GESTION DE BIENS.
+- Ses affaires à lui (`assoc-own.ts`) : rappels et notes rangés à part, jamais mélangés à ceux de Kouider. Outils FIK qui manquaient ouverts (dépenses voitures, anomalies, gestion de biens, démarchage…).
 - Demandes : « Répondre » envoie avec le WhatsApp de FIK, sans quitter l'app.
 - Sécurité : un téléphone ne reçoit que les notifications du compte connecté ; plus rien après déconnexion à distance ; une discussion non visible ne peut être ni lue ni envoyée.
 - Test : `associe-prive.test.ts`.
