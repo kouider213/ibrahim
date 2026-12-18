@@ -1,6 +1,6 @@
 // 18/12 : la journée du widget (ruban + ce qui vient). Lancer : npx tsx --env-file=../.env src/tests/home-day.test.ts
 import assert from 'node:assert/strict';
-import { buildDay, eventLabel, skyIcon, workStart, type DayInput } from '../integrations/home-day.js';
+import { buildDay, eventLabel, skyIcon, tomorrowLine, workStart, type DayInput } from '../integrations/home-day.js';
 import { localTs } from '../integrations/morning-routine.js';
 
 const date = '2026-12-18', at = (h: string) => localTs(date, h);
@@ -23,5 +23,10 @@ for (const s of ['🕊️ Liberté — étape', 'Santé : complément', '🎯 Ob
 for (const s of ['Médecin', '🩺 Dr Martin', 'Santé : prise de sang']) assert.equal(eventLabel(s), 'Rendez-vous', s);
 assert.equal(eventLabel('📞 Garage Renault — devis'), 'Garage Renault');
 assert.equal(skyIcon(61, false), 'cloud.rain.fill'); assert.equal(skyIcon(0, true), 'moon.stars.fill');
+// Heure de départ : avant le travail, et jamais une fois passée
+assert.deepEqual(labels({ now: at('09:00'), leave: { at: at('11:35'), to: 'le travail' } }).slice(0, 2), ['11:35 Pars · le travail', '12:00 Travail']);
+assert.ok(!labels({ leave: { at: at('11:35'), to: 'le travail' } }).some(x => /Pars/.test(x)));
+assert.equal(tomorrowLine({ wake: '05:00', sport: '06:00', work: '12:00', events: [{ h: '10:30', label: 'Garage' }] }), 'réveil 05h00 · séance 06h00 · Garage 10h30 · travail 12h00');
+assert.equal(tomorrowLine({ wake: null, sport: null, work: null, events: [] }), '');
 console.log('✅ home-day');
 process.exit(0);

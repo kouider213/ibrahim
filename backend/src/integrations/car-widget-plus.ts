@@ -10,6 +10,7 @@
  */
 import { kvJson, kvPut } from './ai-util.js';
 import { localNow } from './morning-routine.js';
+import { MEDICAL } from './home-day.js';   // 18/12 : « Médecin » s'affichait devant les passagers
 
 type LatLng = { lat: number; lng: number };
 const ROUTINE = /^(🟢|🏠|🚿|⏰|🍽️|😴|🕌|🧘|📚)/u;
@@ -54,7 +55,7 @@ export async function routineWork(now: number): Promise<{ start: number; pos: La
   return pos ? { start, pos } : null;
 }
 
-export interface CarRoad { go: string; road: string; late: string }
+export interface CarRoad { go: string; road: string; late: string; leaveAt?: number; to?: string }   // leaveAt / to : widget d'accueil seulement (CarPlay = sans chiffre)
 /** 1 + 2 + 4 : quand partir, trafic, retard prédit — tout en mots. */
 export async function carRoad(here: LatLng, fresh: boolean, homeward: boolean): Promise<CarRoad> {
   const out: CarRoad = { go: '', road: '', late: '' };
@@ -76,10 +77,11 @@ export async function carRoad(here: LatLng, fresh: boolean, homeward: boolean): 
       const t = await cachedDrive(origin, dest);
       if (t) {
         const raw = (ev.summary ?? 'RDV').replace(/^[^\p{L}\d]+/u, '').split(' — ')[0]!.trim();
-        const name = PRIVATE.test(raw) ? 'votre rendez-vous' : isSport(ev) ? 'la salle' : /^belgique$/i.test(raw) || /wemmel/i.test(ev.location ?? '') ? 'le travail' : raw.slice(0, 28);
+        const name = PRIVATE.test(raw) || MEDICAL.test(raw) ? 'votre rendez-vous' : isSport(ev) ? 'la salle' : /^belgique$/i.test(raw) || /wemmel/i.test(ev.location ?? '') ? 'le travail' : raw.slice(0, 28);
         const start = Date.parse(ev.start.dateTime!);
         const leaveIn = (start - (t.min + 5) * 60_000 - now) / 60_000;
         const lateBy = (now + (t.min + 3) * 60_000 - start) / 60_000;
+        out.leaveAt = start - (t.min + 5) * 60_000; out.to = name;
         if (lateBy >= 5 && fresh) out.late = `Retard probable · ${name} · je vous propose de prévenir`;
         out.go = leaveIn <= 3 ? `Partez maintenant · ${name}` : leaveIn <= 20 ? `Départ dans un quart d'heure · ${name}` : leaveIn <= 45 ? `Départ dans la demi-heure · ${name}` : leaveIn <= 90 ? `Départ dans l'heure · ${name}` : '';
         out.road = trafficWords(t, `vers ${name}`);
@@ -102,6 +104,7 @@ export async function carRoad(here: LatLng, fresh: boolean, homeward: boolean): 
       if (t) {
         const leaveIn = (work.start - (t.min + 5) * 60_000 - now) / 60_000;
         const lateBy = (now + (t.min + 3) * 60_000 - work.start) / 60_000;
+        out.leaveAt = work.start - (t.min + 5) * 60_000; out.to = 'le travail';
         if (lateBy >= 5 && fresh) out.late = 'Retard probable · le travail · je vous propose de prévenir';
         out.go = leaveIn <= 3 ? 'Partez maintenant · le travail' : leaveIn <= 20 ? "Départ dans un quart d'heure · le travail" : leaveIn <= 45 ? 'Départ dans la demi-heure · le travail' : leaveIn <= 90 ? "Départ dans l'heure · le travail" : 'Travail plus tard · vous avez le temps';
         out.road = trafficWords(t, 'vers le travail');
@@ -124,9 +127,10 @@ export async function nextAgenda(): Promise<{ title: string; at: string } | null
   const tomorrow = new Date(Date.parse(`${date}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
   const { listAgendaRange } = await import('./google-calendar.js');
   const evs = await listAgendaRange(new Date().toISOString(), `${tomorrow}T23:00:00+01:00`, 15).catch(() => null);
-  const e = (evs ?? []).find(x => x.transparency !== 'transparent' && x.start?.dateTime && !ROUTINE.test(x.summary ?? '') && !PRIVATE.test(x.summary ?? '') && !/^(libre|au lit|dodo|sommeil|r[ée]veil|salle|sport)\b/i.test((x.summary ?? '').replace(/^[^\p{L}]+/u, '')));
+  const e = (evs ?? []).find(x => x.transparency !== 'transparent' && x.start?.dateTime && !ROUTINE.test(x.summary ?? '') && (MEDICAL.test(x.summary ?? '') || !PRIVATE.test(x.summary ?? '')) && !/^(libre|au lit|dodo|sommeil|r[ée]veil|salle|sport)\b/i.test((x.summary ?? '').replace(/^[^\p{L}]+/u, '')));
   if (!e) return null;
   const at = new Date(e.start!.dateTime!).toLocaleString('sv-SE', { timeZone: 'Europe/Brussels' }).replace(' ', 'T').slice(0, 16);
+  if (MEDICAL.test(e.summary ?? '')) return { title: 'Rendez-vous', at };
   return { title: (e.summary ?? '').replace(/^[^\p{L}\d]+/u, '').split(' — ')[0]!.trim().slice(0, 40), at };
 }
 
@@ -159,7 +163,7 @@ export async function arrivalSpeech(pos: LatLng | null): Promise<string> {
   const tomorrow = new Date(Date.parse(`${date}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
   const { listAgendaRange } = await import('./google-calendar.js');
   const evs = await listAgendaRange(`${tomorrow}T04:00:00+01:00`, `${tomorrow}T23:00:00+01:00`, 20).catch(() => null);
-  const items = (evs ?? []).filter(e => e.transparency !== 'transparent' && !ROUTINE.test(e.summary ?? '') && !PRIVATE.test(e.summary ?? ''))
+  const items = (evs ?? []).filter(e => e.transparency !== 'transparent' && !ROUTINE.test(e.summary ?? '') && !PRIVATE.test(e.summary ?? '') && !MEDICAL.test(e.summary ?? ''))
     .slice(0, 2).map(e => (e.summary ?? '').replace(/^[^\p{L}\d]+/u, '').split(' — ')[0]!.trim()).filter(Boolean);
   const fik = await import('./jarvis4.js').then(m => m.carWidgetData()).catch(() => null) as { nextTitle?: string; nextWhen?: string } | null;
   const evening = hhmm >= '17:00';
