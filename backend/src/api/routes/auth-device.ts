@@ -83,7 +83,7 @@ router.post('/login', async (req, res) => {
 // GET /api/auth/me → { actor }
 router.get('/me', requireMobileAuth, (req, res) => {
   const c = assocCfg();   // 30/11 : nom de l'associé + actif (l'app affiche son nom, cache le 50/50 s'il est inactif)
-  res.json({ actor: req.mobileActor?.id, legacy: legacyMobileAllowed(), associate: { name: c.name, login: c.login, active: c.active, since: c.since, open: getScope().open } });
+  res.json({ actor: req.mobileActor?.id, legacy: legacyMobileAllowed(), associate: { name: c.name, login: c.login, active: c.active, since: c.since, ...(req.mobileActor?.id === 'karim' ? { menu: getScope().open } : {}) } });
 });
 
 // 18/12 soir : ce que l'associé voit (assoc-access.ts). GET = état ; POST { section, open } | { kind, id, mode: 'voir'|'50'|null } | { remove } | { closeAll: true }

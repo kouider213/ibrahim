@@ -98,8 +98,11 @@ export async function refreshAssoc(): Promise<void> {
   if (!t) return;
   try {
     const r = await fetch(`${BACKEND_URL}/api/auth/me`, { headers: { Authorization: `Bearer ${t}` } });
-    const d = await r.json() as { associate?: AssocInfo };
-    if (d.associate) setAssoc(d.associate);
+    const d = await r.json() as { associate?: AssocInfo & { menu?: string[] } };
+    if (!d.associate) return;
+    const { menu, ...a } = d.associate;
+    if (menu && menu.slice().sort().join() !== (_assoc.open ?? []).slice().sort().join()) for (const k of Object.keys(localStorage)) if (k.startsWith('dz:cache:')) localStorage.removeItem(k);   // menu changé : rien d'ancien ne reste sur le téléphone
+    setAssoc({ ...a, ...(menu ? { open: menu } : {}) });
   } catch { /* réseau */ }
 }
 export function getToken() { return getDeviceToken(); }

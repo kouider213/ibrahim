@@ -12,7 +12,7 @@ export function errMsg(e: unknown, fallback = 'Ça n\'a pas marché. Réessaie.'
   if (status === 429) return 'Trop de demandes d\'un coup. Attends une minute puis réessaie.';
   if (status === 401) return 'Ta connexion a expiré. Reconnecte-toi.';
   if (m && m.length < 400 && !TECH.test(m) && m !== 'Erreur') return m;   // phrase écrite pour lui par le serveur
-  if (status === 403) return 'Cette partie est réservée à Kouider.';
+  if (status === 403) return 'Cette page n\'est pas disponible ici.';
   if (status === 404) return 'Introuvable : c\'est peut-être déjà supprimé.';
   if (status === 413) return 'Fichier trop lourd. Envoie-en un plus petit.';
   if (status >= 500) return 'Le serveur a eu un souci. Réessaie dans un instant.';

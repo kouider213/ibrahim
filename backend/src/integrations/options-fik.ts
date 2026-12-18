@@ -12,6 +12,7 @@ import { kvJson, kvPut } from './ai-util.js';
 import { computeBookingFinancials, dueOf, acompteOf, rentalDays } from './finance.js';
 import { periodShare } from './phase5-finance.js';
 import { inAssociateContext, assocCfg } from '../auth/associate.js';
+import { sectionOpen, type SectionId } from '../auth/assoc-scope.js';
 import { isPrivate } from './team-fik.js';
 import { isDemoName, isFakePhone } from './relance-clients.js';
 import { registerMore } from './options-fik-2.js';
@@ -535,10 +536,16 @@ registerMore(KIT);
 // ── Accès ───────────────────────────────────────────────────────────────────
 export const OPTIONS: readonly Option[] = O;
 const byId = new Map(O.map(o => [o.id, o]));
-export const publicList = () => O.map(({ run: _r, ...o }) => o);
+/** L'associé ne voit que les options utiles pour lui : jamais celles qui parlent du partage, ni d'une partie fermée (elles répondraient « 0 »). */
+const KOUIDER_ONLY = /^(assoc_|ctl_partage$|part_dependance$|voitures_sans_proprio$|repartir_taches$|bilan_controles$)/;
+const CAT_SECTION: Partial<Record<Cat, SectionId>> = { 'Site et avis': 'site', Prospects: 'demarchage' };
+const ID_SECTION: Record<string, SectionId> = { journal_equipe: 'journal' };
+const visible = (o: Option): boolean => { if (!inAssociateContext()) return true; const s = ID_SECTION[o.id] ?? CAT_SECTION[o.cat]; return !KOUIDER_ONLY.test(o.id) && (!s || sectionOpen(s)); };
+export const visibleCats = () => CATS.filter(c => O.some(o => o.cat === c && visible(o)));
+export const publicList = () => O.filter(visible).map(({ run: _r, ...o }) => o);
 
 export async function runOption(id: string, args: Args = {}): Promise<OptionResult & { id: string; title: string }> {
-  const o = byId.get(id); if (!o) throw new OptionError('Option inconnue.');
+  const o = byId.get(id); if (!o || !visible(o)) throw new OptionError('Option inconnue.');
   const r = await o.run(args);
   return { id, title: o.title, ...(typeof r === 'string' ? { text: r } : r) };
 }
@@ -559,7 +566,7 @@ export async function setPref(w: Who, id: string, ch: { fav?: boolean; auto?: Fr
   const p = await getPrefs(w);
   if (ch.fav !== undefined) p.fav = ch.fav ? [...new Set([...p.fav, id])] : p.fav.filter(x => x !== id);
   if (ch.auto !== undefined) {
-    if (ch.auto && w === 'karim') throw new OptionError('L\'envoi automatique va sur le Telegram de Kouider : réservé à Kouider.');
+    if (ch.auto && w === 'karim') throw new OptionError('L\'envoi automatique n\'est pas possible ici.');
     if (ch.auto && !o.auto) throw new OptionError('Cette option a besoin d\'un choix (client, voiture…) : elle ne peut pas partir toute seule.');
     if (ch.auto) p.auto[id] = ch.auto; else delete p.auto[id];
   }
@@ -577,7 +584,7 @@ export async function jobOptionsAuto(): Promise<string> {
 // ── Outil de Dzaryx ─────────────────────────────────────────────────────────
 export function searchOptions(q: string, max = 8): Option[] {
   const w = norm(q).split(' ').filter(x => x.length > 2).map(x => x.replace(/[sx]$/, ''));
-  return O.map(o => { const t = norm(`${o.title} ${o.id.replace(/_/g, ' ')}`), h = norm(`${o.hint} ${o.cat}`); return { o, s: sum(w, x => (t.includes(x) ? 2 : 0) + (h.includes(x) ? 1 : 0)) }; }).filter(x => x.s > 0).sort((a, b) => b.s - a.s).slice(0, max).map(x => x.o);
+  return O.filter(visible).map(o => { const t = norm(`${o.title} ${o.id.replace(/_/g, ' ')}`), h = norm(`${o.hint} ${o.cat}`); return { o, s: sum(w, x => (t.includes(x) ? 2 : 0) + (h.includes(x) ? 1 : 0)) }; }).filter(x => x.s > 0).sort((a, b) => b.s - a.s).slice(0, max).map(x => x.o);
 }
 export async function optionsFik(input: Args): Promise<string> {
   const who: Who = inAssociateContext() ? 'karim' : 'kouider', id = String(input['id'] ?? '');
@@ -587,7 +594,7 @@ export async function optionsFik(input: Args): Promise<string> {
       case 'favori': await setPref(who, id, { fav: true }); return `✅ « ${byId.get(id)!.title} » est dans tes favoris.`;
       case 'auto': { const f = input['frequence'] === 'lundi' ? 'lundi' : input['frequence'] === 'non' ? null : 'jour'; await setPref(who, id, { auto: f }); return f ? `✅ « ${byId.get(id)!.title} » arrivera ${f === 'jour' ? 'chaque jour' : 'chaque lundi'} dans le message groupé de 12h30.` : `✅ « ${byId.get(id)!.title} » ne partira plus toute seule.`; }
       case 'chercher': { const l = searchOptions(String(input['texte'] ?? '')); return l.length ? l.map(o => `${o.id} : ${o.title} (${o.hint})${o.fields ? ` — champs : ${o.fields.map(f => f.k).join(', ')}` : ''}`).join('\n') : 'Aucune option ne correspond.'; }
-      default: return `${O.length} options (page OPTIONS de l'app) :\n${CATS.map(c => `${c} : ${O.filter(o => o.cat === c).map(o => o.title).join(' ; ')}`).join('\n')}`;
+      default: return `${publicList().length} options (page OPTIONS de l'app) :\n${visibleCats().map(c => `${c} : ${O.filter(o => o.cat === c && visible(o)).map(o => o.title).join(' ; ')}`).join('\n')}`;
     }
   } catch (e) { if (e instanceof OptionError) return e.message; throw e; }
 }

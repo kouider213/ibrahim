@@ -117,7 +117,7 @@ function scopeQuery(q: Filterable, table: string): Filterable {
 function scopedFrom(table: string) {
   const qb = _rawSupabase.from(table);
   if (!inAssociateContext()) return qb;
-  if (ASSOCIATE_BLOCKED_TABLES.has(table)) throw new Error('🔒 Données réservées à Kouider');
+  if (ASSOCIATE_BLOCKED_TABLES.has(table)) throw new Error('Je ne peux pas faire ça ici.');
   if (OPEN_TABLES.has(table)) return qb;
   return new Proxy(qb, {
     get(target, prop, recv) {

@@ -6,7 +6,7 @@
 import type { Kit, Field } from './options-fik.js';
 import { supabase } from './supabase.js';
 import { inAssociateContext, assocName, assocActive } from '../auth/associate.js';
-import { getScope, sectionLabel, SECTIONS, idsOf, itemMode } from '../auth/assoc-scope.js';
+import { getScope, SECTIONS, idsOf, itemMode } from '../auth/assoc-scope.js';
 
 interface Prop { id: string; title: string | null; name: string | null; type: string | null; transaction: string | null; status: string | null; price: number | null; price_type: string | null; currency: string | null; city: string | null; district: string | null; surface: number | null; bedrooms: number | null; description: string | null; image_url: string | null }
 interface Sale { id: string; brand: string | null; model: string | null; year: number | null; mileage: number | null; price: number | null; currency: string | null; status: string | null; description: string | null; image_url: string | null; created_at: string | null }
@@ -30,11 +30,9 @@ export function registerMore(K: Kit): void {
 
   // ── ÉQUIPE : ce que l'associé voit, et le 50/50 ───────────────────────────
   opt('Équipe', 'assoc_voit', 'Ce que mon associé voit en ce moment', 'Voitures, clients et rubriques ouverts', async () => {
-    if (inAssociateContext()) return 'Tu vois ce que tu ajoutes toi-même et ce que Kouider partage avec toi.';
     return (await import('./assoc-access.js')).accessText();
   });
   opt('Équipe', 'assoc_rubriques', 'Rubriques ouvertes ou fermées', 'Pour ne rien laisser ouvert sans le vouloir', async () => {
-    if (inAssociateContext()) return getScope().open.length ? `Ouvertes pour toi :\n${ul(getScope().open.map(sectionLabel))}` : 'Aucune rubrique entière n\'est ouverte pour toi.';
     if (!assocActive()) return NEEDS;
     return ul(SECTIONS.map(s => `${s.label} : ${getScope().open.includes(s.id) ? '✅ ouvert' : '🔒 fermé'}`));
   });
@@ -87,7 +85,7 @@ export function registerMore(K: Kit): void {
 
   // ── PARTENAIRES ───────────────────────────────────────────────────────────
   const NOPART = 'Aucun partenaire enregistré pour ce calcul.';
-  opt('Partenaires', 'part_liste', 'Mes partenaires en un coup d\'œil', 'Offres, téléphone et partage', async () => { const l = await partners(); return l.length ? ul(l.map(p => `${p.name} : ${pl(p.offers.length, 'offre')}, ${p.phone || p.whatsapp ? 'téléphone noté' : 'téléphone manquant'}, ${p.share_karim === true ? 'partagé 50/50' : p.show_karim ? 'visible, pas partagé' : 'à toi seul'}`)) : NOPART; });
+  opt('Partenaires', 'part_liste', 'Mes partenaires en un coup d\'œil', 'Offres, téléphone et partage', async () => { const l = await partners(); return l.length ? ul(l.map(p => `${p.name} : ${pl(p.offers.length, 'offre')}, ${p.phone || p.whatsapp ? 'téléphone noté' : 'téléphone manquant'}${inAssociateContext() ? '' : `, ${p.share_karim === true ? 'partagé 50/50' : p.show_karim ? 'visible, pas partagé' : 'à toi seul'}`}`)) : NOPART; });
   opt('Partenaires', 'part_incomplets', 'Fiches partenaires à compléter', 'Téléphone, ville, paiement, contrat', async () => {
     const l = (await partners()).map(p => ({ n: p.name, m: [!p.phone && !p.whatsapp && 'téléphone', !p.city && 'ville', !p.payment_terms && 'façon de payer', !p.contract && 'contrat', !p.offers.length && 'offres'].filter(Boolean) })).filter(x => x.m.length);
     return l.length ? ul(l.map(x => `${x.n} : il manque ${x.m.join(', ')}`)) : 'Toutes les fiches partenaires enregistrées sont complètes.';

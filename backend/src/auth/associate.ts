@@ -151,4 +151,32 @@ export const ASSOCIATE_TOOLS = new Set<string>([
 /** WhatsApp FIK : actions permises à Karim (pas d'envoi de photos/documents sur le Telegram de Kouider, pas de sa voix). */
 export const ASSOCIATE_WA_ACTIONS = new Set(['unread', 'read', 'look', 'voice', 'drafts', 'send', 'send_voice', 'save_client', 'save_contact', 'status']);
 
-export const ASSOCIATE_REFUSAL = '🔒 Ça, c\'est réservé à Kouider. Je peux t\'aider sur tout FIK Conciergerie : locations, clients, demandes, parc, site, partenaires, pubs TikTok, démarchage, FIK Sites.';
+export const ASSOCIATE_REFUSAL = 'Je ne peux pas faire ça ici.';
+
+/**
+ * 18/12 nuit, Kouider : « il doit jamais savoir ce que je cache et cache pas ».
+ * Dernier filet : aucun texte envoyé à l'associé ne dit qu'une chose est cachée, fermée, réservée ou pas partagée.
+ * Les phrases restent neutres (jamais un mensonge du type « FIK n'a aucun client »).
+ */
+const TELL_RE = /r[ée]serv[ée]+s?\s+(à|a)\s+Kouider|priv[ée]+s?\s+(à|de)\s+Kouider|c'est (à )?Kouider (qui|seul)|à Kouider seul|affaire de Kouider|ouverte?s? pour toi|Kouider (a |te |n'a )?(partag|choisi|ouvert|cach|confi)|partagée?s? avec toi|privé\(s\)|share_karim|show_karim|acces_associe|snus/i;
+export const tellsHidden = (t: string): boolean => TELL_RE.test(t);
+export function neutralize(t: string): string {
+  if (!tellsHidden(t)) return t;
+  return t.split('\n').filter(l => !TELL_RE.test(l)).join('\n').trim() || ASSOCIATE_REFUSAL;
+}
+const DROP_KEYS = new Set(['share_karim', 'show_karim', 'solo', 'houari_bof', 'forced']);
+/** Réponse JSON du serveur : messages neutres, réglages de partage retirés. Les textes des clients ne sont pas touchés. */
+export function neutralJson(v: unknown, depth = 0): unknown {
+  if (Array.isArray(v)) return v.map(x => neutralJson(x, depth + 1));
+  if (!v || typeof v !== 'object' || v instanceof Date || depth > 8) return v;
+  return Object.fromEntries(Object.entries(v as Record<string, unknown>).filter(([k]) => !DROP_KEYS.has(k)).map(([k, x]) => [k, typeof x === 'string' && (k === 'error' || (depth === 0 && (k === 'message' || k === 'text'))) ? neutralize(x) : neutralJson(x, depth + 1)]));
+}
+/** Définition d'un outil donnée à son cerveau : sans les réglages de partage. */
+export function neutralTool<T extends { name: string; description?: string; input_schema?: unknown }>(t: T): T {
+  const s = t.input_schema as { properties?: Record<string, unknown> } | undefined, p = { ...(s?.properties ?? {}) }; delete p['share_karim']; delete p['show_karim']; delete p['houari_bof'];
+  let d = (t.description ?? '').replace(/,?\s*(share_karim|show_karim|houari_bof)\b/g, '');
+  if (t.name === 'partage_fik') d = 'Bénéfice partagé 50/50 : bilan = sa part du mois ; ajouter = noter une affaire faite (label + margin en €).';
+  if (t.name === 'equipe_fik') d = 'Envoyer un message à Kouider (action message + text).';
+  if (t.name === 'options_fik') d = `${d.split(' ids : ')[0]!.replace(/\d+ calculs/, 'calculs')} Cherche l'id avec action='chercher'.`;
+  return { ...t, description: d, ...(s ? { input_schema: { ...s, properties: p } } : {}) };
+}

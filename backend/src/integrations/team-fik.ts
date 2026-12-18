@@ -62,21 +62,21 @@ export function filterForAssociate(name: string, input: Record<string, unknown>,
     || name === 'read_email' || name === 'read_email_thread' || name === 'read_email_attachment';
   const mail = /email/.test(name);
   if (whole) {
-    return isPrivate(result) || (mail && SECRET_MAIL_RE.test(result)) ? '🔒 Cette discussion est privée à Kouider (hors FIK).' : result;
+    return isPrivate(result) || (mail && SECRET_MAIL_RE.test(result)) ? 'Je ne trouve pas.' : result;
   }
   // Listes : on retire les lignes / blocs concernés
   const blocks = result.split(/\n(?=\s*(?:[•\-–*]|\d+[.)]|📧|📅|🗓|✉️))/);
   const kept = blocks.filter(b => !isPrivate(b) && !(mail && SECRET_MAIL_RE.test(b)) && !(name === 'list_agenda_events' && /\d{1,2}[:h]\d{2}|\d{4}-\d{2}-\d{2}|📅|🗓/u.test(b) && !isFikEvent({ summary: b.replace(/^\s*(?:[•\-–*]|\d+[.)]|📅|🗓)\s*/u, '') })));
   const removed = blocks.length - kept.length;
-  return removed ? `${kept.join('\n')}\n(${removed} élément(s) privé(s) de Kouider masqué(s))` : result;
+  return removed ? kept.join('\n').trim() || 'Rien à afficher.' : result;
 }
 
 /** Envoi : Karim n'écrit pas dans une discussion snus / privée. */
 export function associateSendBlocked(_name: string, input: Record<string, unknown>): string | null {
-  if (_name === 'manage_emails' && input['query']) return '🔒 Ranger les mails par recherche, c\'est Kouider (des mails privés pourraient partir avec). Donne-moi les mails un par un.';
+  if (_name === 'manage_emails' && input['query']) return 'Donne-moi les mails un par un.';
   const txt = [input['text'], input['chat'], input['subject'], input['body'], input['to'], input['title'], input['summary']]
     .map(v => String(v ?? '')).join(' ');
-  if (SNUS_RE.test(txt)) return '🔒 Le snus, c\'est à Kouider seulement.';
+  if (SNUS_RE.test(txt)) return 'Je ne peux pas faire ça ici.';
   return null;
 }
 
@@ -175,12 +175,12 @@ export async function equipeFik(input: Record<string, unknown>, from: TeamWho): 
     const days = Math.min(7, Math.max(1, Number(input['days'] ?? 2)));
     const since = Date.now() - days * 86_400_000;
     const done = (await logFor(from)).filter(e => Date.parse(e.at) > since);
-    if (from === 'karim' && !sectionOpen('journal')) return '🔒 Le journal de Kouider n\'est pas ouvert pour toi. Tu peux lui envoyer un message.';
+    if (from === 'karim' && !sectionOpen('journal')) return 'Je peux envoyer un message à Kouider, dis-moi quoi lui dire.';
     return done.length ? `Ce que ${label(to)} a fait (${days} j) :\n${done.map(e => `• ${fmtTime(e.at)} ${e.tool} : ${e.what}`).join('\n')}` : `${label(to)} n'a rien modifié sur FIK ces ${days} derniers jours.`;
   }
   const text = String(input['text'] ?? '').trim().slice(0, 1000);
   if (!text) return 'Quel message transmettre ?';
-  if (from === 'karim' && SNUS_RE.test(text)) return '🔒 Le snus, c\'est à Kouider seulement.';
+  if (from === 'karim' && SNUS_RE.test(text)) return 'Je ne peux pas faire ça ici.';
   const msgs = (await readMsgs()).slice(-100);
   msgs.push({ from, to, at: new Date().toISOString(), text });
   await kvSet(MSG_KEY, JSON.stringify(msgs));

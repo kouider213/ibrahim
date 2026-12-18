@@ -54,7 +54,7 @@ async function main() {
   // ── 1. Toutes ses pages ──
   const { requireMobileAuth } = await import('../api/middleware/auth.js'); const app = express(); app.use(express.json());
   app.use((req, res, next) => { (req as unknown as { mobileActor: object }).mobileActor = { id: 'karim', name: 'Associé', ownerKey: 'karim' };
-    if (!A.associateRouteAllowed(req.originalUrl)) { res.status(403).json({ error: 'fermé' }); return; } A.runAsAssociate(async () => { next(); }); });
+    if (!A.associateRouteAllowed(req.originalUrl)) { res.status(403).json({ error: 'Page indisponible.' }); return; } const json = res.json.bind(res); res.json = (b: unknown) => json(A.neutralJson(b)); A.runAsAssociate(async () => { next(); }); });
   type Layer = { handle: unknown; route?: { stack: Layer[] } };
   const strip = (r: { stack: Layer[] }) => { r.stack = r.stack.filter(l => l.handle !== requireMobileAuth); for (const l of r.stack) if (l.route) l.route.stack = l.route.stack.filter(x => x.handle !== requireMobileAuth); };
   for (const [pre, file] of Object.entries({ demandes: 'demandes', bookings: 'bookings', cars: 'cars', clients: 'clients', partners: 'partners', planning: 'planning', insights: 'insights', gestion: 'gestion', studio: 'studio', immo: 'immo', flip: 'flip', finance: 'finance', taches: 'taches', options: 'options', bi: 'bi', calendar: 'calendar', quote: 'quote', 'reservation-voucher': 'reservation-voucher', reviews: 'reviews', referrals: 'referrals', packs: 'packs', prospects: 'prospects', newsletter: 'newsletter', blog: 'blog', 'fik-sites': 'fik-sites', inspections: 'inspections', 'assoc-notifs': 'assoc-notifs' })) {
@@ -67,7 +67,8 @@ async function main() {
   const PAGES = ['demandes', 'bookings', `bookings/${bk['id']}`, `bookings/${bk['id']}/payments`, 'bookings/cars', `bookings/availability?start=${next}&end=${next2}`, `bookings/availability?car_id=${car}&start_date=${next}&end_date=${next2}`, 'cars', `cars/${car}`, `cars/${car}/photos`, `cars/${car}/reminders`,
     'clients', 'clients/leads', 'clients/operations', 'clients/deals', `clients/${encodeURIComponent(bk['client_phone'] ?? 'x')}`, 'partners', 'partners/debts', 'planning', `planning/libres?from=${next}&to=${next2}`, `planning/libres?start=${next}&end=${next2}`, 'planning/proprio', 'insights/today', 'insights/forecast', 'insights/reengage', 'gestion',
     'studio/planned', 'studio/tiktok', 'studio/jobs', 'studio/options', 'studio/edit/options', 'immo/properties', 'immo/vehicles-for-sale', 'flip', 'finance/report', 'taches', 'options', 'bi/revenue', 'bi/fleet', 'calendar/all', 'quote/list', 'reservation-voucher/list', 'reviews', 'referrals', 'packs', 'prospects', 'newsletter', 'blog', 'fik-sites', 'inspections/vehicle', 'inspections/property'];
-  const sweep = async () => { const bad: string[] = []; for (const p of PAGES) { const r = await get(p), l = leak(p.startsWith('clients/') || p.startsWith('bookings/') || p.startsWith('cars/') ? r.t.replaceAll(car, '').replaceAll(bk['id']!, '').replaceAll(bk['client_phone'] ?? '~', '') : r.t).filter(x => !(p === 'flip' && /^(i10|sandero)$/.test(x))); /* son propre numéro demandé ; modèles cherchés sur internet */ if (l.length) bad.push(`${p} (${r.s}) : ${l.length} fuite(s) ${process.env['SHOW'] ? l.slice(0, 4).join(' | ') : ''}`); if (r.s >= 500 && !/réseau coupé/.test(r.t)) bad.push(`${p} : erreur ${r.t.slice(0, 120)}`); } return bad; };
+  const tell = (y: string, x = y.replace(/🔒 INDISPONIBLE/g, '')) => A.tellsHidden(x) || /caché|cachée|🔒|masqué|pas ouvert|à toi seul|share_karim/i.test(x);
+  const sweep = async () => { const bad: string[] = []; for (const p of PAGES) { const r = await get(p), l = leak(p.startsWith('clients/') || p.startsWith('bookings/') || p.startsWith('cars/') ? r.t.replaceAll(car, '').replaceAll(bk['id']!, '').replaceAll(bk['client_phone'] ?? '~', '') : r.t).filter(x => !(p === 'flip' && /^(i10|sandero)$/.test(x))); /* son propre numéro demandé ; modèles cherchés sur internet */ if (tell(r.t)) bad.push(`${p} laisse deviner : ${r.t.match(/.{0,60}(Kouider|caché|🔒|masqué|snus).{0,60}/i)?.[0]}`); if (l.length) bad.push(`${p} (${r.s}) : ${l.length} fuite(s) ${process.env['SHOW'] ? l.slice(0, 4).join(' | ') : ''}`); if (r.s >= 500 && !/réseau coupé/.test(r.t)) bad.push(`${p} : erreur ${r.t.slice(0, 120)}`); } return bad; };
   const pagesBad = await sweep(); assert.equal(pagesBad.length, 0, `pages fermées par défaut :\n${pagesBad.join('\n')}`);
 
   // ── 2. Tous ses outils et toutes les options ──
@@ -79,14 +80,21 @@ async function main() {
   await pool([...A.ASSOCIATE_TOOLS].filter(n => !skip.test(n)), async n => {
     for (const i of [{}, { action: 'liste' }, { action: 'bilan' }, { action: 'list' }, inp]) {
       const out = await Promise.race([executeTool(n, { ...i }, K).then(String, e => String(e)), new Promise<string>(r => setTimeout(() => r('lent'), 15_000))]);
+      if (tell(out)) bad.push(`${n} laisse deviner : ${out.slice(0, 200)}`);
       const l = leak(out).filter(x => !(i === inp && [...echo].some(e => e.includes(x)))); if (l.length) bad.push(`${n} ${JSON.stringify(i).slice(0, 30)} : ${l.length} ${process.env['SHOW'] ? `${l.slice(0, 4).join(' | ')} ← ${out.slice(0, 160)}` : ''}`);
     }
   });
   const O = await import('../integrations/options-fik.js');
-  await pool([...O.OPTIONS], async o => { const r = await A.runAsAssociate(() => O.runOption(o.id, {})).catch(e => String(e)), l = leak(JSON.stringify(r)); if (l.length) bad.push(`option ${o.id} : ${process.env['SHOW'] ? l.slice(0, 4).join(' | ') : l.length}`); });
+  await pool([...O.OPTIONS], async o => { const r = await A.runAsAssociate(() => O.runOption(o.id, {})).catch(e => String(e)), l = leak(JSON.stringify(r)); if (tell(JSON.stringify(r))) bad.push(`option ${o.id} laisse deviner : ${JSON.stringify(r).slice(0, 200)}`); if (l.length) bad.push(`option ${o.id} : ${process.env['SHOW'] ? l.slice(0, 4).join(' | ') : l.length}`); });
   assert.equal(bad.length, 0, `outils fermés par défaut :\n${bad.join('\n')}`);
   const { teamContextFor } = await import('../integrations/team-fik.js'); kv['fik:team_log'] = JSON.stringify([{ who: 'kouider', at: new Date().toISOString(), tool: 'x', what: 'Client Test → réservation' }]);
   assert.ok(!/Client Test/.test(await teamContextFor('karim')), 'journal de Kouider fermé');
+
+  // Jamais un mot sur ce qui est caché : outils fermés absents de son cerveau, options du partage absentes de sa page
+  const optIds = await A.runAsAssociate(async () => O.publicList().map(o => o.id)); assert.ok(optIds.length > 100 && !optIds.some(i => /^(assoc_|ctl_partage|pro_|prospects_|site_)/.test(i)));
+  assert.ok(O.publicList().length === O.OPTIONS.length, 'Kouider voit toutes les options');
+  const { Dzaryx_TOOLS } = await import('../integrations/tools.js'); const defs = JSON.stringify(Dzaryx_TOOLS.filter(t => A.ASSOCIATE_TOOLS.has(t.name) && !S.toolSectionClosed(t.name)).map(t => A.neutralTool(t as { name: string }))); assert.ok(!/share_karim|acces_associe|assoc_voit|houari_bof/.test(defs), 'réglages de partage dans ses outils');
+  assert.deepEqual(A.neutralJson({ error: 'Réservé à Kouider', items: [{ name: 'x', solo: true, share_karim: false }] }), { error: 'Je ne peux pas faire ça ici.', items: [{ name: 'x' }] });
 
   // ── 3. Les conflits de dates restent vus, sans nommer personne ──
   const past = (await supabase.from('bookings').select('car_id,start_date,end_date,status').in('status', ['CONFIRMED', 'ACTIVE']).limit(1)).data?.[0] as { car_id: string; start_date: string; end_date: string } | undefined;
@@ -111,7 +119,7 @@ async function main() {
   if (w) { await X.shareItem('demande', w.id, 'voir'); const seen = await A.runAsAssociate(() => collectDemandes()); assert.ok(seen.some(d => d.id === w.id)); assert.ok(seen.length < dem.length); await X.shareItem('demande', w.id, null); assert.equal((await A.runAsAssociate(() => collectDemandes())).length, 0); }
   await X.openSection('demandes', true); assert.ok((await A.runAsAssociate(() => collectDemandes())).every(d => String(d.created_at) >= since || d.source === 'booking'), 'demandes d’avant cachées'); await X.closeAll();
   await assert.rejects(A.runAsAssociate(() => X.openSection('parc', true)), /Kouider/); await assert.rejects(A.runAsAssociate(() => X.shareItem('voiture', car, '50')), /Kouider/);
-  assert.match(await executeTool('acces_associe', { action: 'ouvrir', rubrique: 'parc' }, K), /Kouider/); assert.equal(A.associateRouteAllowed('/api/auth/assoc-scope'), false);
+  assert.match(await executeTool('acces_associe', { action: 'ouvrir', rubrique: 'parc' }, K), /^Je ne peux pas faire ça ici\.$/); assert.equal(A.associateRouteAllowed('/api/auth/assoc-scope'), false);
   assert.ok(S.itemMode('properties', ins.id), 'tout refermer garde ce qui est à lui');
 
   // ── 6. 50/50 : rien par défaut ──
