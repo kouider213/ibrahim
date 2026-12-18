@@ -332,7 +332,7 @@ export default function BookingsScreen({ onNavigateVoice: _, actor = 'kouider' }
 
       {/* Nouvelle réservation */}
       {showCreate && (
-        <Sheet title="Nouvelle réservation" subtitle={isHouari ? 'Tu es le propriétaire : le CA est ta marge.' : 'Prix proprio = ce que tu paies à Houari'} onClose={closeCreate}
+        <Sheet title="Nouvelle réservation" subtitle={isHouari ? 'Tu es le propriétaire : le CA est ta marge.' : 'Prix proprio = ce que tu paies au propriétaire'} onClose={closeCreate}
           footer={<>
             <Btn variant="ghost" onClick={closeCreate} style={{ flex: 1 }}>Annuler</Btn>
             <Btn variant="primary" onClick={() => void handleCreate()} style={{ flex: 2 }}>Enregistrer{createNb && createCpp ? ` · ${money(createCpp * createNb, form.currency)}` : ''}</Btn>
