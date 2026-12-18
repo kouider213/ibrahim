@@ -1305,6 +1305,7 @@ export async function formeTool(input: Record<string, unknown>): Promise<string>
     if (!input.slot && !input.brand && !input.label) return (await f.myProducts('kouider')).map(x => `• ${x.slot} : ${x.brand} — ${x.dose} ${x.unit}${x.kind === 'food' ? ` = ${x.kcal} kcal · ${x.p} g P` : ' (complément)'}`).join('\n') || 'Aucun produit.';
     return await f.setMyProduct('kouider', { slot: input.slot as string | undefined, brand: input.brand as string | undefined, label: input.label as string | undefined, dose: Number(input.dose_g ?? input.dose) || undefined, unit: input.unit as string | undefined, kcal: input.kcal as number | undefined, p: input.p as number | undefined, c: input.c as number | undefined, f: input.f as number | undefined, kind: input.product_kind as 'food' | 'supp' | undefined, remove: !!input.remove });
   }
+  if (a === 'supp_reminder') return await import('./supp-reminder.js').then(m => m.suppReminderTool(input.on));   // 18/12
   if (a === 'whey_dose') return await import('./forme-food.js').then(m => m.wheyDose('kouider', Number(input.n ?? 1)));   // 17/12 : bouton « 1 dose de whey »
   // 🍽️ Compteur calories (31/10)
   if (a.startsWith('food') || a.startsWith('meal')) {
