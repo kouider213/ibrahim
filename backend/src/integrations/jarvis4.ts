@@ -385,6 +385,8 @@ export async function carWidgetData(): Promise<Record<string, unknown>> {
     plus.clientWaiting().catch(() => ''),
     plus.nextAgenda().catch(() => null),
   ]);
+  // 18/12 : le ruban de sa journée (formes seulement, aucun nom : les passagers le voient)
+  const ribbon = await Promise.race([import('./home-day.js').then(m => m.homeDay()), new Promise<null>(r => setTimeout(() => r(null), 6000))]).catch(() => null);
   const prayers = prayerData?.timings ?? null;
   const hijri = prayerData?.date?.hijri;
   const ramadan = hijri?.month?.number === 9;
@@ -447,7 +449,7 @@ export async function carWidgetData(): Promise<Record<string, unknown>> {
   // Scriptable en arabe chez Kouider (04/11) → mise en page miroir ; « car:widget:rtl » = false s'il repasse en français
   const rtl = await kvJson<boolean>('car:widget:rtl', true);
   return {
-    v: 5, rtl, eid, ramadan, friday: wdNow === 5, fennecs, tomorrow: tomorrowMorning ? `Demain matin : ${tomorrowMorning}` : '',
+    v: 7, day: ribbon ? { blocks: ribbon.blocks.map(b => ({ s: b.s, e: b.e, kind: b.kind })) } : null, rtl, eid, ramadan, friday: wdNow === 5, fennecs, tomorrow: tomorrowMorning ? `Demain matin : ${tomorrowMorning}` : '',
     at: hhmm, phase, sunPos, moonPos, mode, modeLabel, greeting, fx,
     alert: meteo ? (t! <= 3 ? '❄️ Risque de verglas' : meteo.rain ? '🌧️ Pluie, prudence' : meteo.wind >= 50 ? '💨 Vent fort' : '') : '',
     weatherE: phase === 'nuit' && meteo && meteo.code <= 1 ? '🌙' : phase === 'nuit' && meteo && meteo.code <= 3 ? '☁️' : meteo?.e ?? '', weather: [feel, (meteo?.label ?? '').toLowerCase()].filter(Boolean).join(' · '),

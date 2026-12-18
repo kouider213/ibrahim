@@ -5,6 +5,11 @@ Pas encore en ligne (attend le retour de la base).
 - Les boutons s'ouvrent avec les infos déjà sur l'iPhone (moins de 30 min) au lieu d'attendre le serveur.
 - `app-store.ts` : après une lecture en erreur, une clé perso / kouider / widget n'est plus réécrite (avant : journal d'argent remplacé par une seule ligne possible si la base clignotait).
 
+## 18/12/2026 — Widget CarPlay v7 + widget d'accueil v10
+- CarPlay : UN seul grand message (retard, départ, verglas, trafic, client, prière), la suite en bas, ruban de la journée sans heure ni nom.
+- Accueil : heure de départ avec le trafic (« Pars · le travail »), demain en une ligne quand il y a de la place, prochain moment aussi en moyen format et écran verrouillé.
+- Vie privée : un rendez-vous médical s'affiche « Rendez-vous » sur CarPlay (avant : le titre en clair).
+
 ## 18/12/2026 — Widget d'accueil v9 : toute la journée en un coup d'œil
 - Ruban de la journée (séance, travail, rendez-vous, prières, maintenant) et compte à rebours vivant vers le prochain moment, même hors ligne.
 - Toucher le ruban = la journée en clair. Météo et prochaine prière en haut.

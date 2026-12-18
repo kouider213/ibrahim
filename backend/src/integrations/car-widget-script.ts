@@ -1,6 +1,6 @@
 // 🚗 Rendu du widget CarPlay (Scriptable), téléchargé à chaque rafraîchissement par le petit script collé une fois sur l'iPhone.
 // Modifier ici = le widget de Kouider change tout seul (pas de nouveau copier-coller). Pas de ` ni de ${ dans le code.
-export const CAR_WIDGET_RENDER = String.raw`// DZARYX · rendu du widget CarPlay v6 « Jarvis HUD + route + scan » (servi par le backend : le script collé dans Scriptable le télécharge à chaque fois)
+export const CAR_WIDGET_RENDER = String.raw`// DZARYX · rendu du widget CarPlay v7 « un seul grand message, lisible en conduisant » (servi par le backend : le script collé dans Scriptable le télécharge à chaque fois)
 // Aucun chiffre (Kouider 03/11) : le vrai ciel sur la photo, soleil/lune réels, mode du moment, tout en mots.
 const PHOTO_V = 4;
 let RED = new Color("#ff2b3a"); const GOLD = new Color("#f7c548"), WHITE = Color.white();
@@ -149,10 +149,6 @@ function hud(x, y, s) {
   arc(cx, cy, s * 0.78, -rot * 1.5 + 180, -rot * 1.5 + 215, new Color("#f7c548", 0.5), 2);
   for (let k = 0; k < 12; k++) { const a = (k * 30 + rot / 4) * Math.PI / 180; dot(cx + s * 0.88 * Math.cos(a), cy + s * 0.88 * Math.sin(a), k % 3 ? 1.2 : 2.4, new Color("#ffffff", k % 3 ? 0.35 : 0.8)); }
 }
-function bar(x, y, w) {
-  c.setFillColor(new Color(ACC, 0.25)); c.fillRect(R(x - 3, y - 3, w + 6, 12));
-  c.setFillColor(RED); c.fillRect(R(x, y, w, 6));
-}
 // Ligne de scan en bas : le point avance avec la journée (aucun chiffre)
 function scan(y) {
   c.setFillColor(new Color("#ffffff", 0.14)); c.fillRect(R(0, y, W, 2));
@@ -174,78 +170,87 @@ function scifi() {
   if (!small) for (let k = 0; k < 24; k++) { const x = W * 0.42 + k * 16; c.setFillColor(new Color("#ffffff", k % 4 ? 0.18 : 0.45)); c.fillRect(R(x, 22, 2, k % 4 ? 8 : 16)); }
 }
 scifi();
-// Ligne d'état « scan » en mots (✓ / ⚠), jamais de chiffre
-const chargedRoad = /charg|Un peu/.test(data.road || "");
-const scanLine = "◆ SCAN · MÉTÉO " + (data.alert ? "⚠" : "✓") + " · ROUTE " + (chargedRoad ? "⚠" : "✓") + " · AGENDA " + (data.late || /^Partez/.test(data.go || "") ? "⚠" : "✓") + " · CLIENTS " + (data.waiting ? "⚠" : "✓");
-
 const rainTwice = data.alert && /Pluie/.test(data.alert) && /pluie/i.test(data.weather || "");
 const alertOn = data.alert && !rainTwice;
-const info = alertOn ? data.alert : data.late ? "⏰ " + data.late : data.go ? "🧭 " + data.go : data.fennecs ? "🇩🇿 " + data.fennecs : data.prayer ? (/Iftar|Shour/.test(data.prayer) ? "🌙 " : "🕌 ") + data.prayer : data.tomorrow ? "🌅 " + data.tomorrow : "";
-const infoColor = alertOn || data.late || /^Partez/.test(data.go || "") ? new Color("#ff2b3a") : GOLD;
-const busyRoad = !!(data.late || data.go);
-const line2 = busyRoad ? (data.road ? "🛣️ " + data.road : data.waiting ? "💬 " + data.waiting : "") : data.waiting ? "💬 " + data.waiting : data.road ? "🛣️ " + data.road : "";
-const extra = [line2, data.road && line2.indexOf(data.road) < 0 ? "🛣️ " + data.road : "", data.waiting && line2.indexOf(data.waiting) < 0 ? "💬 " + data.waiting : "", data.fennecs && info.indexOf(data.fennecs) < 0 ? "🇩🇿 " + data.fennecs : "", data.prayer && info.indexOf(data.prayer) < 0 ? "🕌 " + data.prayer : "", data.tomorrow && info.indexOf(data.tomorrow) < 0 ? "🌅 " + data.tomorrow : ""].filter(Boolean);
 const weather = ((data.weatherE || "") + "  " + (data.weather || "")).trim();
 const jarvis = data.jarvis ? "« " + data.jarvis + " »" : "";
 
+// 18/12 : au volant on lit UNE chose. Le plus important en très grand, une précision dessous, la suite en bas.
+const cut = s => String(s || "").split(" · ");
+function headline() {
+  const road = data.road || "", go = cut(data.go), hot = "#ff4b57";
+  if (data.late) return { big: "Retard probable", sub: "Dites-le-moi, je préviens", col: hot, src: "late" };
+  if (/^Partez/.test(data.go || "")) return { big: "Partez maintenant", sub: road || (go[1] ? "Vers " + go[1] : ""), col: hot, src: "go" };
+  if (alertOn) return { big: data.alert.replace(/^[^A-Za-zÀ-ÿ]+/, ""), sub: /verglas/i.test(data.alert) ? "Douceur sur les freins" : "Gardez vos distances", col: hot, src: "alert" };
+  if (/^Départ|^Séance|^Cap/.test(data.go || "")) return { big: go[0], sub: road || (go[1] ? "Vers " + go[1] : ""), col: "#f7c548", src: "go" };
+  if (/charg/.test(road)) return { big: "Trafic chargé", sub: cut(road)[0].replace(/^Trafic chargé\s*/, "").replace(/^v/, "V"), col: "#f7a531", src: "road" };
+  if (data.waiting) return { big: data.waiting.replace(" votre réponse", ""), sub: "Touchez, et répondez à la voix", col: "#f7c548", src: "waiting" };
+  if (data.prayer) return { big: data.prayer, sub: road || weather, col: "#21c47b", src: "prayer" };
+  if (data.fennecs) return { big: data.fennecs, sub: road || "", col: "#21c47b", src: "fennecs" };
+  return { big: (data.greeting || "Bonjour, Monsieur.").replace(/\.$/, ""), sub: road || data.jarvis || "", col: ACC, src: "greeting" };
+}
+const HL = headline();
+// Ce qui reste, sans répéter le grand message
+const rest = [HL.src !== "waiting" && data.waiting ? "💬 " + data.waiting : "", HL.sub !== data.road && HL.src !== "road" && data.road ? "🛣️ " + data.road : "", HL.src !== "prayer" && data.prayer ? "🕌 " + data.prayer : "", HL.src !== "fennecs" && data.fennecs ? "🇩🇿 " + data.fennecs : "", data.tomorrow ? "🌅 " + data.tomorrow : ""].filter(Boolean);
+const nextTag = ("Ensuite" + (data.nextWhen ? " · " + data.nextWhen : "")).toUpperCase();
+// Nombre de lignes du grand message : la précision se pose juste dessous
+const linesOf = (s, n, w) => Math.min(2, Math.max(1, Math.ceil(String(s).length * n * 0.52 / w)));
+function shade(x0, x1, a) { const n = 36; for (let i = 0; i < n; i++) { c.setFillColor(new Color("#000000", a * (1 - i / n))); c.fillRect(R(x0 + i * (x1 - x0) / n, 0, (x1 - x0) / n + 1, H)); } }
+function fade(y0, a) { const n = 36; for (let i = 0; i < n; i++) { c.setFillColor(new Color("#000000", a * i / n)); c.fillRect(R(0, y0 + i * (H - y0) / n, W, (H - y0) / n + 1)); } }
+function round(x, y, w, h, col) { const p = new Path(); p.addRoundedRect(R(x, y, w, h), h * K / 2, h * K / 2); c.addPath(p); c.setFillColor(col); c.fillPath(); }
+// Ruban de la journée : sport vert, travail bleu, rendez-vous or, point blanc = maintenant. Des formes, jamais d'heure ni de nom.
+const DAYC = { sport: "#34d27b", work: "#7f9bd1", rdv: "#f7c548" };
+function ribbon(x, y, w, h) {
+  const B = data.day && data.day.blocks; if (!B) { scan(H - 10); return; }
+  const X = m => x + Math.max(0, Math.min(1, (m - 300) / 1140)) * w, M = s => { const p = String(s).split(":"); return Number(p[0]) * 60 + Number(p[1] || 0); };
+  const nm = now.getHours() * 60 + now.getMinutes();
+  round(x, y, w, h, new Color("#ffffff", 0.18));
+  B.forEach(b => { const s = X(M(b.s)), e = X(M(b.e)); round(s, y, Math.max(h, e - s), h, new Color(DAYC[b.kind] || "#f7c548", M(b.e) <= nm ? 0.35 : 0.95)); });
+  if (nm >= 300) { const cx = X(nm), cy = y + h / 2; for (let i = 4; i >= 1; i--) dot(cx, cy, h * 0.6 + i * 5, new Color("#ffffff", 0.07)); dot(cx, cy, h * 0.85, new Color("#ffffff")); dot(cx, cy, h * 0.45, new Color(HL.col)); }
+}
+const HC = new Color(HL.col), SC = HL.src === "greeting" ? SOFT : HC;   // au calme : précision en blanc, le rouge se lisait mal sur la voiture
+
 if (small) {
-  // Petit format : voile sombre sous le texte (la photo carrée est chargée partout)
-  const n = 30;
-  for (let i = 0; i < n; i++) { c.setFillColor(new Color("#000000", 0.8 * i / n)); c.fillRect(R(0, H * 0.25 + i * H * 0.75 / n, W, H * 0.75 / n + 1)); }
-  c.setFillColor(new Color("#000000", 0.35)); c.fillRect(R(0, 0, W, 120));
-  sky(W - 150, 190, 110);
-  hud(30, 30, 64);
-  t(data.modeLabel ? data.modeLabel.split(" · ")[0] : "DZARYX", 112, 50, 330, 30, FF("heavy", 22), GOLD);
-  t(data.greeting || "Bonjour, Monsieur.", 34, 214, W - 68, 56, FF("heavy", 40), WHITE);
-  t(weather, 34, 268, W - 68, 36, FF("medium", 26), SOFT);
-  t(info, 34, 304, W - 68, 34, FF("bold", 24), infoColor);
-  t(line2, 34, 334, W - 68, 28, FF("semibold", 20), SOFT);
-  bar(34, 362, 74);
-  t(data.nextTitle, 34, 382, W - 68, 46, FF("bold", 34), WHITE);
-  t(data.nextWhen, 34, 428, W - 68, 36, FF("semibold", 27), GOLD);
-  t(jarvis, 34, 476, W - 68, 92, FF("italic", 24), SOFT);
-  scan(H - 10);
+  c.setFillColor(new Color("#000000", 0.42)); c.fillRect(R(0, 0, W, H)); fade(H * 0.1, 0.85);
+  sky(W - 140, 170, 96);
+  hud(34, 34, 60);
+  t(weather, 34, 124, 400, 40, FF("semibold", 30), SOFT);
+  const n = linesOf(HL.big, 68, W - 68), y = 178;
+  c.setFillColor(HC); c.fillRect(R(0, y + 8, 10, n * 80 - 8));
+  t(HL.big, 34, y, W - 60, n * 82, FF("heavy", 68), WHITE);
+  t(HL.sub, 34, y + n * 82 + 4, W - 60, n > 1 ? 46 : 88, FF("semibold", 36), SC);
+  t(nextTag, 34, 428, W - 60, 34, FF("heavy", 25), GOLD);
+  t(data.nextTitle, 34, 462, W - 60, 56, FF("bold", 42), WHITE);
+  ribbon(34, 546, W - 68, 18);
 } else if (large) {
-  // Grand format : photo en haut, tableau de bord Jarvis en bas
-  const n = 34;
-  for (let i = 0; i < n; i++) { c.setFillColor(new Color("#000000", 0.92 * i / n)); c.fillRect(R(0, H * 0.32 + i * H * 0.4 / n, W, H * 0.4 / n + 1)); }
-  c.setFillColor(new Color("#000000", 0.92)); c.fillRect(R(0, H * 0.72, W, H * 0.28));
-  c.setFillColor(new Color("#000000", 0.35)); c.fillRect(R(0, 0, W, 150));
-  sky(W - 230, 330, 180);
+  fade(H * 0.22, 1.0); c.setFillColor(new Color("#000000", 0.35)); c.fillRect(R(0, 0, W, 150));
+  sky(W - 230, 320, 180);
   hud(44, 40, 84);
-  t("DZARYX", 156, 44, 500, 50, FF("heavy", 44), WHITE);
-  t(data.modeLabel || "JARVIS · EN LIGNE", 158, 96, 900, 30, FF("semibold", 23), GOLD);
-  t(data.greeting || "Bonjour, Monsieur.", 50, 520, W - 100, 80, FF("heavy", 64), WHITE);
-  t(weather, 52, 600, W - 100, 46, FF("medium", 36), SOFT);
-  t(info, 52, 650, W - 100, 42, FF("bold", 30), infoColor);
-  extra.slice(0, 3).forEach((e, i) => t(e, 52, 696 + i * 36, W - 100, 34, FF("semibold", 26), SOFT));
-  bar(52, 806, 120);
-  t(data.nextLabel || "PROCHAIN · FIK", 52, 828, 500, 32, FF("heavy", 24), GOLD);
-  t(data.nextTitle, 52, 860, W - 100, 56, FF("bold", 46), WHITE);
-  t(data.nextWhen, 52, 916, W - 100, 44, FF("semibold", 34), GOLD);
-  c.setFillColor(new Color("#ffffff", 0.12)); c.fillRect(R(52, 990, W - 104, 2));
-  t(jarvis, 52, 1012, W - 104, 150, FF("italic", 34), SOFT);
-  t(scanLine, 52, 1180, W - 104, 34, FF("semibold", 22), new Color(ACC, 0.95));
-  scan(H - 12);
+  t(cut(data.modeLabel)[0] || "JARVIS", 160, 46, 800, 44, FF("heavy", 36), WHITE);
+  t(weather, 160, 92, 800, 42, FF("semibold", 32), GOLD);
+  const n = linesOf(HL.big, 108, W - 100), y = 470;
+  c.setFillColor(HC); c.fillRect(R(0, y + 12, 16, n * 128 - 16));
+  t(HL.big, 52, y, W - 90, n * 130, FF("heavy", 108), WHITE);
+  t(HL.sub, 52, y + n * 130 + 6, W - 90, 66, FF("semibold", 52), SC);
+  rest.slice(0, n > 1 ? 1 : 2).forEach((e, i) => t(e, 52, y + n * 130 + 84 + i * 52, W - 90, 48, FF("medium", 38), SOFT));
+  t(nextTag, 52, 908, W - 100, 42, FF("heavy", 32), GOLD);
+  t(data.nextTitle, 52, 950, W - 100, 76, FF("bold", 60), WHITE);
+  if (HL.sub !== data.jarvis) t(jarvis, 52, 1046, W - 100, 92, FF("italic", 36), SOFT);
+  ribbon(52, 1184, W - 104, 26);
 } else {
-  // 03/12 lisibilité : voile sombre de gauche à droite derrière le texte (la photo restait trop claire sous les lignes)
-  const nv = 32;
-  for (let i = 0; i < nv; i++) { c.setFillColor(new Color("#000000", 0.62 * (1 - i / nv))); c.fillRect(R(i * W * 0.7 / nv, 0, W * 0.7 / nv + 1, H)); }
-  sky(W - 250, 270, 190);
-  hud(46, 40, 76);
-  t("DZARYX", 150, 46, 420, 46, FF("heavy", 40), WHITE);
-  t(data.modeLabel || "JARVIS · EN LIGNE", 152, 94, 640, 28, FF("semibold", 20), GOLD);
-  t(data.greeting || "Bonjour, Monsieur.", 46, 150, 760, 70, FF("heavy", 56), WHITE);
-  t(weather, 48, 220, 700, 42, FF("medium", 32), SOFT);
-  t(info, 48, 258, 760, 34, FF("bold", 26), infoColor);
-  t(line2, 48, 291, 760, 32, FF("semibold", 23), SOFT);
-  bar(48, 330, 110);
-  t(data.nextLabel || "PROCHAIN · FIK", 48, 346, 400, 30, FF("heavy", 22), GOLD);
-  t(data.nextTitle, 48, 374, 640, 52, FF("bold", 40), WHITE);
-  t(data.nextWhen, 48, 424, 640, 40, FF("semibold", 30), GOLD);
-  t(jarvis, 48, 474, 760, 72, FF("italic", 27), SOFT);
-  t(scanLine, 48, 550, 900, 26, FF("semibold", 18), new Color(ACC, 0.95));
-  scan(H - 10);
+  shade(0, W * 0.85, 0.88); fade(H * 0.62, 0.6);
+  sky(W - 230, 260, 170);
+  hud(48, 36, 72);
+  t(cut(data.modeLabel)[0] || "JARVIS", 152, 40, 620, 38, FF("heavy", 30), WHITE);
+  t(weather, 152, 78, 620, 36, FF("semibold", 28), GOLD);
+  const n = linesOf(HL.big, 88, 860), y = n > 1 ? 136 : 160;
+  c.setFillColor(HC); c.fillRect(R(0, y + 10, 14, n * 104 - 12));
+  t(HL.big, 48, y, 880, n * 106, FF("heavy", 88), WHITE);
+  t(HL.sub, 48, y + n * 106 + 2, 880, n > 1 ? 54 : 56, FF("semibold", 42), SC);
+  if (n === 1 && rest[0]) t(rest[0], 48, 336, 880, 44, FF("medium", 34), SOFT);
+  t(nextTag, 48, 414, 1100, 38, FF("heavy", 28), GOLD);
+  t(data.nextTitle, 48, 452, 1150, 64, FF("bold", 50), WHITE);
+  ribbon(48, 544, W - 96, 20);
 }
 
 const w = new ListWidget();

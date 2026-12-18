@@ -3,12 +3,13 @@
 // Aucune donnée nouvelle à tenir à jour : routine, séance, agenda FIK, tâches à heure fixe, arrivées clients, prières, météo.
 import { localNow, localTs } from './morning-routine.js';
 
-export type DayKind = 'sport' | 'work' | 'rdv' | 'tache' | 'client' | 'reveil';
+export type DayKind = 'sport' | 'work' | 'rdv' | 'tache' | 'client' | 'reveil' | 'route';
 export interface DayBlock { s: string; e: string; kind: DayKind; label: string }
 export interface DayInput {
   date: string; now: number; work: { s: string; e: string } | null; sport: { s: string; e: string } | null;
   events: Array<{ s: number; e: number; label: string }>;
   points: Array<{ time: string; label: string; kind: 'tache' | 'client' }>; wake: number | null; prayers: Record<string, string>;
+  leave?: { at: number; to: string } | null;
 }
 export interface DayView { blocks: DayBlock[]; next: Array<{ at: number; hhmm: string; label: string; kind: DayKind }>; prayers: Array<{ n: string; hhmm: string; at: number }> }
 
@@ -16,7 +17,7 @@ const ROUTINE = /^(🟢|🏠|🚿|⏰|🍽️|😴|🕌|🧘|📚|🚗)/u;
 const PRIVATE = /libert[ée]|m[ée]dic|pharma|traitement|dose|sevrage|sant[ée]|vitalit|🕊️|objectif perso|appel perso|rdv perso/i;
 const KNOWN = /^🏋|\bs[ée]ance\b|\bsalle\b|\bhaut [a-c]\b|\bbas [a-c]\b|\bpecs\b|\bcardio\b|basic.?fit|^\P{L}*(?:belgique|travail|magasin|libre|au lit|dodo|sommeil|r[ée]veil|sport)\b/iu;   // déjà montrés par la routine
 /** Rendez-vous médical : l'heure compte, la raison ne regarde personne. */
-const MEDICAL = /m[ée]decin|docteur|\bdr\b|h[oô]pital|clinique|prise de sang|dentiste|\bkin[ée]|psy|radio(?:logie|graphie)|\bIRM\b/i;
+export const MEDICAL = /m[ée]decin|docteur|\bdr\b|h[oô]pital|clinique|prise de sang|dentiste|\bkin[ée]|psy|radio(?:logie|graphie)|\bIRM\b/i;
 /** Seulement ce qui peut s'afficher sur un écran d'accueil ; null = on ne montre pas. */
 export function eventLabel(summary: string): string | null {
   if (summary && !ROUTINE.test(summary) && MEDICAL.test(summary)) return 'Rendez-vous';
@@ -43,6 +44,7 @@ export function buildDay(i: DayInput): DayView {
     if (b.e > i.now && b.kind !== 'rdv') next.push({ at: b.e, hhmm: hm(b.e), label: b.kind === 'work' ? 'Fin du travail' : 'Fin de séance', kind: b.kind });
   }
   for (const p of i.points) if (/^\d{2}:\d{2}$/.test(p.time) && at(p.time) > i.now) next.push({ at: at(p.time), hhmm: p.time, label: p.label, kind: p.kind });
+  if (i.leave && i.leave.at > i.now) next.push({ at: i.leave.at, hhmm: hm(i.leave.at), label: `Pars · ${i.leave.to}`, kind: 'route' });
   if (i.wake && i.wake > i.now) next.push({ at: i.wake, hhmm: hm(i.wake), label: 'Réveil', kind: 'reveil' });
   const NAMES: Record<string, string> = { Dohr: 'Dohr', Asr: 'Asr', Maghreb: 'Maghreb', Icha: 'Icha', Fajr: 'Fajr' };
   return {
@@ -77,27 +79,43 @@ async function weather(hhmm: string): Promise<{ temp: number; icon: string; labe
   return meteo.v;
 }
 
-export async function homeDay(): Promise<DayView & { meteo: { temp: number; icon: string; label: string } | null }> {
+/** Demain en une ligne : « réveil 05h00 · séance 06h00 · travail 12h00 ». Vide = rien de prévu à heure fixe. */
+export function tomorrowLine(i: { wake: string | null; sport: string | null; work: string | null; events: Array<{ h: string; label: string }> }): string {
+  const h = (s: string) => s.replace(':', 'h');
+  const l = [...(i.sport ? [{ h: i.sport, t: 'séance' }] : []), ...(i.work ? [{ h: i.work, t: 'travail' }] : []), ...i.events.map(e => ({ h: e.h, t: e.label }))].sort((a, b) => a.h.localeCompare(b.h));
+  return [...(i.wake ? [`réveil ${h(i.wake)}`] : []), ...l.map(x => `${x.t} ${h(x.h)}`)].slice(0, 4).join(' · ');
+}
+
+export async function homeDay(): Promise<DayView & { meteo: { temp: number; icon: string; label: string } | null; tomorrow: string }> {
   const now = Date.now(), { date, hhmm, weekday } = localNow(now);
   const [kd, mr, sc, hn] = await Promise.all([import('./kouider-dossier.js'), import('./morning-routine.js'), import('./sport-coach.js'), import('./home-next.js')]);
-  const [cfg, hard, dateOff, from, end, oran, sport, log, evs, t, wake, prayers, sky] = await Promise.all([
+  const tmr = new Date(Date.parse(`${date}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  const [cfg, hard, dateOff, from, end, oran, sport, log, evs, t, wake, prayers, sky, road, off1, sport1] = await Promise.all([
     mr.getRoutineConfig(), kd.isHardDay(), kd.isDateOff(), kd.dayOffFrom(), kd.workEndToday(), import('./gps-life.js').then(m => m.oranActive()),
     sc.sportToday(date).catch(() => null), sc.readSportLog().catch(() => []),
-    soon(import('./google-calendar.js').then(m => m.listAgendaRange(new Date(localTs(date, '00:00')).toISOString(), new Date(localTs(date, '23:59')).toISOString(), 30)), 5000),
+    soon(import('./google-calendar.js').then(m => m.listAgendaRange(new Date(localTs(date, '00:00')).toISOString(), new Date(localTs(tmr, '23:59')).toISOString(), 50)), 5000),
     import('./taches.js').then(m => m.tachesList()).catch(() => null), hn.nextWake(hhmm).catch(() => null),
     soon(prayersOf(date), 4000), soon(weather(hhmm), 5000),
+    soon(hn.roadNow(hhmm), 5000), Promise.all([kd.isHardDay(1), kd.isDateOff(1)]).then(x => x.some(Boolean)), sc.sportToday(tmr).catch(() => null),
   ]);
   const paused = !cfg.enabled || (!!cfg.pausedUntil && cfg.pausedUntil >= date) || !!oran;
   const s = paused || hard || dateOff ? null : workStart(cfg.days[weekday]?.next ?? ''), e = end ?? from;
   const done = log.some(l => l.date === date);
-  const wakeDay = hhmm < '04:00' ? date : new Date(Date.parse(`${date}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  const wakeDay = hhmm < '04:00' ? date : tmr, plan1 = cfg.days[(weekday + 1) % 7];
+  const evsOk = (evs ?? []).flatMap(x => { const label = x.transparency !== 'transparent' && x.start.dateTime && x.end.dateTime ? eventLabel(x.summary ?? '') : null; return label ? [{ s: Date.parse(x.start.dateTime!), e: Date.parse(x.end.dateTime!), label }] : []; });
+  const tomorrow = paused ? '' : tomorrowLine({
+    wake: plan1 && plan1.kind !== 'none' ? plan1.wake ?? null : null, work: off1 ? null : workStart(plan1?.next ?? ''),
+    sport: sport1?.slot && !sport1.skipped ? localNow(Date.parse(sport1.slot.start)).hhmm : null,
+    events: evsOk.filter(x => localNow(x.s).date === tmr && x.e - x.s <= 12 * 3600_000).map(x => ({ h: localNow(x.s).hhmm, label: x.label })),
+  });
   const day = buildDay({
+    leave: road?.leaveAt && road.to ? { at: road.leaveAt, to: road.to } : null,
     date, now, work: s && e ? { s, e } : null,
     sport: sport?.slot && !sport.skipped && !done ? { s: localNow(Date.parse(sport.slot.start)).hhmm, e: localNow(Date.parse(sport.slot.end)).hhmm } : null,
-    events: (evs ?? []).flatMap(x => { const label = x.transparency !== 'transparent' && x.start.dateTime && x.end.dateTime ? eventLabel(x.summary ?? '') : null; return label ? [{ s: Date.parse(x.start.dateTime!), e: Date.parse(x.end.dateTime!), label }] : []; }),
+    events: evsOk,
     points: [...(t?.today ?? []).flatMap(x => x.time && (MEDICAL.test(x.text) || !PRIVATE.test(x.text)) ? [{ time: x.time, label: MEDICAL.test(x.text) ? 'Rendez-vous' : x.text.slice(0, 30), kind: 'tache' as const }] : []),
       ...(t?.moves ?? []).flatMap(m => m.date === date && m.time ? [{ time: m.time, label: `${m.client.split(/\s+/)[0]} ${m.kind === 'arrivee' ? 'arrive' : 'rend la voiture'}`, kind: 'client' as const }] : [])],
     wake: wake && !paused ? localTs(wakeDay, wake) : null, prayers: prayers ?? {},
   });
-  return { ...day, meteo: sky };
+  return { ...day, meteo: sky, tomorrow };
 }

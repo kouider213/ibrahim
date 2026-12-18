@@ -127,7 +127,14 @@ export async function nextWake(hhmm: string): Promise<string | null> {
 }
 
 /** Même calcul que le widget CarPlay ; l'adresse part dans le lien Waze, jamais à l'écran. */
-async function roadNow(hhmm: string): Promise<NonNullable<NextInput['road']> | null> {
+let roadMemo: { at: number; p: Promise<Road | null> } | null = null;
+type Road = NonNullable<NextInput['road']> & { leaveAt?: number; to?: string };
+/** Demandé par la carte ET par le ruban au même moment : un seul calcul par minute. */
+export function roadNow(hhmm: string): Promise<Road | null> {
+  if (!roadMemo || Date.now() - roadMemo.at > 60_000) { const p = roadCalc(hhmm); roadMemo = { at: Date.now(), p }; p.catch(() => { roadMemo = null; }); }
+  return roadMemo.p;
+}
+async function roadCalc(hhmm: string): Promise<Road | null> {
   if (hhmm < '05:00' || hhmm >= '22:30') return null;
   const loc = await import('./location.js').then(m => m.getLocation('kouider')).catch(() => null);
   const cfg = await import('./morning-routine.js').then(m => m.getRoutineConfig());
