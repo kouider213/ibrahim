@@ -15,7 +15,7 @@ globalThis.fetch = (async (u: Parameters<typeof fetch>[0], i?: RequestInit) => {
   if (!/supabase\.co/.test(url)) throw new Error('réseau coupé dans ce test');
   if (m !== 'GET' && m !== 'HEAD') { writes.push(url); if (/app_kv/.test(url) && i?.body) for (const r of [JSON.parse(String(i.body))].flat() as Array<{ key: string; value: string }>) kv[r.key] = r.value; return J([]); }
   const k = url.match(/app_kv.*key=eq\.([^&]+)/)?.[1];
-  if (k && /^(perso:|fik:team)/.test(k)) { const v = kv[k]; const one = /vnd\.pgrst\.object/.test(String(new Headers(i?.headers).get('accept'))); return J(one ? (v ? { key: k, value: v } : null) : v ? [{ key: k, value: v }] : []); }
+  if (k && /^(perso:|fik:team|assoc:notifs|mobile:)/.test(k)) { const v = kv[k]; const one = /vnd\.pgrst\.object/.test(String(new Headers(i?.headers).get('accept'))); return J(one ? (v ? { key: k, value: v } : null) : v ? [{ key: k, value: v }] : []); }
   return real(u, i);
 }) as typeof fetch;
 async function main() {
@@ -60,10 +60,33 @@ async function main() {
   for (const n of ['mes_taches', 'taches', 'schedule_reminder', 'recall_memory', 'kouider_dossier', 'life_coach', 'travel', 'get_my_location', 'morning_routine', 'mon_argent', 'supabase_execute', 'list_calendar_events', 'iphone', 'gps_assistant', 'forme', 'liberte', 'vie'])
     assert.match(await executeTool(n, {}, 'voice_karim'), /réservé à Kouider/, n);
   for (const n of ['update_agenda_event', 'delete_agenda_event']) assert.doesNotMatch(await executeTool(n, { google_event_id: 'abcdef123' }, 'voice_karim'), /✅/, n);
-  for (const p of ['mon-argent', 'inbox', 'coach', 'liberte', 'forme', 'sport', 'kid', 'biens', 'company', 'planning', 'notifications', 'location', 'insights/me', 'insights/relances', 'calendar/me', 'calendar/events', 'calendar/agenda/x', 'jarvis/home-widget', 'nexus/data', 'scheduler', 'cash', 'finance/ledger', 'finance/dashboard', 'billing', 'call', 'documents', 'auth/access'])
+  for (const p of ['mon-argent', 'inbox', 'coach', 'liberte', 'forme', 'sport', 'kid', 'biens', 'company', 'notifications', 'location', 'insights/me', 'insights/relances', 'calendar/me', 'calendar/events', 'calendar/agenda/x', 'jarvis/home-widget', 'nexus/data', 'scheduler', 'cash', 'finance/ledger', 'finance/dashboard', 'billing', 'call', 'documents', 'auth/access'])
     assert.equal(associateRouteAllowed(`/api/${p}`), false, p);
+  // Ses notifications (18/12) : calculées sur ses pages, filtrées, jamais deux fois, éteint = rien
+  const N = await import('../integrations/assoc-notifs.js'); const now = Date.now(), st = { at: now, ready: [] as string[], seen: {}, said: {} }, iso = (h: number) => new Date(now + h * 3600_000).toISOString();
+  const B = { id: 'b1', client_name: 'Client Test', status: 'PENDING', start_date: today, end_date: iso(72).slice(0, 10), paid: 0, due: 300, payment: '', created_at: iso(-1), car: 'Clio 5' };
+  const D = { id: 'd1', source: 'whatsapp', title: 'x', client_name: 'Client Test', status: 'nouveau', created_at: iso(-0.1), fields: { text: 'Bonjour\nune Clio en janvier ?' } };
+  const E = { id: 'e1', summary: 'RDV client', start: iso(48), allDay: false }, F0 = { demandes: [D], bookings: [B], events: [E], tasks: [], deals: [], prospects: [], reviews: [], siteMsgs: [], planned: [], posted: [] };
+  assert.equal(N.diff(F0, st, now, today, '10:00').length, 0, 'premier passage : silence');
+  assert.equal(N.diff(F0, st, now, today, '10:00').length, 0, 'rien de neuf : silence');
+  const out = N.diff({ ...F0, demandes: [{ ...D, created_at: iso(-0.01) }, { ...D, id: 'd2', source: 'tiktok' }], bookings: [{ ...B, status: 'CONFIRMED' }], events: [{ ...E, start: iso(0.9) }],
+    deals: [{ id: 'f1', title: 'Fiesta', etat: 'achetee', at: iso(0) }], planned: [{ id: 'p', title: 'Pub', at: iso(5) }], tasks: [{ id: 't', text: 'Appeler le client', due: today, time: '10:00', created: today }] }, st, now, today, '10:05');
+  assert.deepEqual(out.map(n => n.page).sort(), ['aujourdhui', 'bookings', 'calendar', 'flip', 'leads', 'leads', 'tiktok']);
+  assert.match(out.find(n => n.page === 'bookings')!.title, /confirmée/); assert.match(out.find(n => n.page === 'leads')!.body, /Clio en janvier/);
+  const paid = N.diff({ bookings: [{ ...B, status: 'CONFIRMED', paid: 100, due: 200 }] }, st, now, today, '10:10'); assert.match(paid[0]!.body, /100.€ reçus, reste 200/);
+  const dg = N.digest({ bookings: [{ ...B, status: 'CONFIRMED' }] }, today, 'matin')!; assert.match(dg.body, /1 départ : Client Test/); assert.equal(N.digest({}, today, 'soir'), null);
+  kv['assoc:notifs'] = '[]';
+  assert.equal(await N.notifyAssociate({ kind: 'agenda', title: 'Dentiste', body: 'à 15h', page: 'calendar' }), false);
+  assert.equal(await N.notifyAssociate({ kind: 'demandes', title: 'Stock snus', body: 'x', page: 'leads' }), false);
+  assert.equal(await N.notifyAssociate({ kind: 'equipe', title: 'Message de Kouider', body: 'Appelle le client de la Clio', page: 'text' }), true);
+  assert.equal(JSON.parse(kv['assoc:notifs']!).length, 1);
+  for (const p of ['assoc-notifs', 'assoc-notifs/read', 'push-token/web', 'push-token/vapid-public-key']) assert.equal(associateRouteAllowed(`/api/${p}`), true, p);
+  for (const p of ['planning', 'gestion', 'studio/jobs', 'immo', 'partners']) assert.equal(associateRouteAllowed(`/api/${p}`), true, p);
+  const { jobForAssociate } = await import('../marketing/video-studio.js');
+  assert.ok(jobForAssociate({ planId: 'pub', actor: 'kouider', title: 'Tout Oran' }) && jobForAssociate({ planId: 'montage', actor: 'karim', title: 'x' }) && !jobForAssociate({ planId: 'montage', actor: 'kouider', title: 'x' }) && !jobForAssociate({ planId: 'ai-edit', actor: 'kouider', title: 'x' }));
+  for (const p of ['planning/telegram', 'push-token', 'push-token/test', 'push-token/prefs', 'notifications/proactive/recent']) assert.equal(associateRouteAllowed(`/api/${p}`), false, p);
   // Éteint → plus aucune tâche partagée
-  _setAssocCfg({ ...assocCfg(), active: false }); assert.equal((await C.tachesFik()).today.length, 0);
+  _setAssocCfg({ ...assocCfg(), active: false }); assert.equal(await N.notifyAssociate({ kind: 'equipe', title: 'a', body: 'b', page: 'text' }), false); assert.equal(await N.jobAssocNotifs(), 'associé éteint'); assert.equal((await C.tachesFik()).today.length, 0);
   console.log('✅ associé : vie privée fermée, tâches FIK seulement'); process.exit(0);
 }
 main().catch(e => { console.error('❌', e); process.exit(1); });

@@ -52,6 +52,7 @@ async function logSent(text: string): Promise<void> {
 }
 
 export async function queueTelegramMessage(text: string, image?: string, actor = 'kouider', file?: TgOutMessage['file'], bypassDigest = false, passShield = false): Promise<void> {
+  if (actor === 'karim') actor = 'kouider';   // 18/12 : pub / montage lancé par l'associé → copie pour Kouider ; l'associé, lui, est prévenu dans l'app
   if (actor === 'kouider') {   // 21/11 : surnoms interdits (« mon rebeu ») retirés de tout ce qui part
     const bw = await import('../conversation/banned-words.js');
     text = bw.scrubBanned(text, await bw.loadBanned().catch(() => []));

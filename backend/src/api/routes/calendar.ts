@@ -152,11 +152,9 @@ router.get('/all', requireMobileAuth, async (req, res) => {
     // 29/11 : Karim (associé) → agenda FIK seulement, sans la vie privée de Kouider
     const { inAssociateContext } = await import('../../auth/associate.js');
     if (inAssociateContext()) {
-      const { isFikEvent } = await import('../../integrations/team-fik.js');
-      const { mentionsHiddenCar } = await import('../../integrations/supabase.js');
+      const { seenByAssociate } = await import('../../integrations/team-fik.js');
       // Les copies Google des réservations sont retirées : ses locations viennent déjà de la base (filtrées pour lui)
-      res.json({ events: events.filter(e => e.source === 'fik' && isFikEvent(e) && !/booking id/i.test(e.description ?? '')
-        && !mentionsHiddenCar(`${e.summary ?? ''} ${e.description ?? ''}`)), actor: 'karim' });
+      res.json({ events: events.filter(e => e.source === 'fik' && seenByAssociate(e)), actor: 'karim' });
       return;
     }
     // Son planning de vie (salle, trajets, repas…) est marqué : l'app ne le compte pas comme des rendez-vous

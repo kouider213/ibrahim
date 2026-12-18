@@ -13,7 +13,7 @@ export function initMobilePush(io: Namespace): void {
 }
 
 export type ProactiveType = 'morning' | 'alert' | 'reminder' | 'info';
-export type ProactiveActor = 'kouider' | 'houari' | 'all';
+export type ProactiveActor = 'kouider' | 'houari' | 'karim' | 'all';   // 'all' = Kouider + Houari, jamais l'associé
 
 const PUSH_TOKEN_KEY    = 'mobile:expo_push_token';
 const PUSH_TOKEN_PREFIX = 'mobile:expo_push_token:';

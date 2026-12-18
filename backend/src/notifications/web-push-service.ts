@@ -25,7 +25,12 @@ export function getVapidPublicKey(): string {
   return env.VAPID_PUBLIC_KEY ?? '';
 }
 
+const ACTORS = ['kouider', 'houari', 'karim'];
+/** Associé déconnecté ou bloqué : son téléphone ne reçoit plus rien. */
+export const dropWebSub = (actorId: string): Promise<unknown> => kvDel(`${WEB_SUB_PREFIX}${actorId}`);
 export async function storeWebSub(sub: webpush.PushSubscription, actorId = 'kouider'): Promise<void> {
+  // 18/12 : un téléphone = un compte. S'il change de compte, l'ancien n'y envoie plus rien (sinon les notifs privées de Kouider y arriveraient)
+  for (const a of ACTORS) if (a !== actorId && (await getWebSub(a))?.endpoint === sub.endpoint) await dropWebSub(a);
   await kvSet(`${WEB_SUB_PREFIX}${actorId}`, JSON.stringify(sub));
   console.log(`[web-push] Subscription stored for ${actorId}: ${sub.endpoint.slice(0, 60)}…`);
 }
@@ -64,8 +69,7 @@ export async function sendWebPush(
     // 410 Gone = subscription expired/unregistered → clean up
     const status = (err as { statusCode?: number }).statusCode;
     if (status === 410 || status === 404) {
-      const actors = ['kouider', 'houari'];
-      for (const actor of actors) {
+      for (const actor of ACTORS) {
         const stored = await getWebSub(actor);
         if (stored?.endpoint === sub.endpoint) {
           await kvDel(`${WEB_SUB_PREFIX}${actor}`);

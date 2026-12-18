@@ -82,10 +82,13 @@ const ASSOCIATE_ROUTES = [
   '/api/calendar/all', '/api/calendar/add',   // 29/11 (2) agenda FIK (privé de Kouider filtré dans calendar.ts)
   '/api/insights/today', '/api/insights/reengage', '/api/insights/forecast',   // (6) pages RELANCE + PRIX : réservations filtrées
   '/api/taches',   // 18/12 : SEULEMENT les tâches FIK de Kouider (routes/taches.ts), lire + cocher
+  '/api/assoc-notifs', '/api/push-token/web', '/api/push-token/vapid-public-key',   // 18/12 : ses notifications à lui
+  '/api/planning', '/api/gestion',   // 18/12 : « qu'il gère FIK comme si c'était moi »
   '/health',   // 29/11 (5) sa page Aujourd'hui : départs / retours / à encaisser (réservations déjà filtrées pour lui)
 ];
 // Sous-routes fermées même dans un préfixe ouvert
 const ASSOCIATE_DENIED = [
+  '/api/planning/telegram', '/api/planning/oubliees',   // résultats envoyés au Telegram de Kouider
   '/api/clients/intelligence', '/api/clients/backfill',
   '/api/auth/access',           // 29/11 : gestion de l'accès de Karim = Kouider seulement
   '/api/auth/devices',          // il voit ses appareils via /me seulement (la liste ne montre de toute façon que les siens)

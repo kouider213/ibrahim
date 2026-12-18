@@ -889,6 +889,26 @@ export function autoSaveClientAfterBooking(phone: string, name: string | undefin
 }
 
 /** Outil whatsapp_web (Kouider uniquement). */
+/** 18/12 : brouillon déjà prêt pour cette discussion (page Demandes). */
+export async function waDraftFor(chat: string): Promise<{ draft: string; last: string }> {
+  const d = (await drafts())[chat.toLowerCase()];
+  return { draft: d?.draft ?? '', last: d?.preview ?? '' };
+}
+/** 18/12 : réponse écrite et relue par une personne dans l'app → envoyée telle quelle (toujours en texte, jamais la voix de Kouider). */
+export async function sendWaText(chat: string, text: string): Promise<{ ok: boolean; error?: string }> {
+  if (!isCloudPcOnline()) return { ok: false, error: 'le PC cloud ne répond pas' };
+  const r = await cloudEmit<R>('cloud:wa', { action: 'send', chat, text }, 80_000).catch(e => ({ ok: false, error: e instanceof Error ? e.message : String(e) } as R));
+  if (!r.ok) return { ok: false, error: r.error };
+  const p = JSON.parse((await kvGet(PENDING_KEY).catch(() => null)) || 'null') as { chat?: string } | null;
+  if (p?.chat?.toLowerCase() === chat.toLowerCase()) await kvSet(PENDING_KEY, '', 60);   // un « oui » de Kouider plus tard n'envoie pas une 2e réponse
+  const d = await drafts(); delete d[chat.toLowerCase()]; await kvSet(DRAFTS_KEY, JSON.stringify(d), 3 * 86_400);
+  await kvSet(`wa:handled:${chat.toLowerCase()}`, String(Date.now()), 86_400);
+  void import('./foresight.js').then(m => m.logWa(chat, 'out', text)).catch(() => {});
+  void import('./night-guard.js').then(m => m.clearClientWaiting(chat)).catch(() => {});
+  noteWaSent(); await markDemande(chat, 'contacté', ['nouveau']).catch(() => {});
+  return { ok: true };
+}
+
 export async function whatsappWebTool(input: Record<string, unknown>, sessionId?: string): Promise<string> {
   if (/houari/i.test(sessionId ?? '')) return '❌ Réservé à Kouider.';
   if (!isCloudPcOnline()) return '❌ Le PC cloud ne répond pas : WhatsApp n\'est pas joignable pour le moment.';

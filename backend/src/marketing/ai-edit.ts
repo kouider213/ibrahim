@@ -86,7 +86,8 @@ export async function editImageUrl(imageUrl: string, promptEn: string, quality: 
 export async function startAiEdit(req: AiEditRequest, actor = 'kouider'): Promise<StudioJob> {
   if (!/^https?:\/\//.test(req.url ?? '')) throw new Error('Envoie d\'abord ta photo ou ta vidéo.');
   if (!req.prompt?.trim()) throw new Error('Dis ce qu\'il faut changer (ex. « remplace la voiture par une Ferrari Purosangue »).');
-  const quality = req.quality === 'max' ? 'max' : 'gratuit';
+  if (actor === 'karim' && req.type === 'video' && !(await falEmptyNow())) throw new Error('La retouche de vidéo est payante : demande à Kouider. Les photos sont gratuites.');
+  const quality = req.quality === 'max' && actor !== 'karim' ? 'max' : 'gratuit';
   const noCredit = await falEmptyNow();
   const now = new Date().toISOString();
   const job: StudioJob = {

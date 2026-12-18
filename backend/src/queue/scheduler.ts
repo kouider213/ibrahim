@@ -576,6 +576,7 @@ const JOBS = [
     cron:  '0 19 * * 0',            // dimanche — GPS de vie
     tz:    'Europe/Brussels',
   },
+  { name: 'assoc-notifs',      cron: '*/3 7-22 * * *',    tz: 'Africa/Algiers' },   // 18/12 : notifications de l'associé dans son app (rien si éteint)
   // 01/12 : PLANNING haute saison (planning.ts)
   { name: 'planning-oubliees', cron: '0 21 * * *',        tz: 'Europe/Brussels' },   // réservations confirmées sur WhatsApp/TikTok mais pas enregistrées → Oui/Non
   { name: 'planning-semaine',  cron: '40 18 * * 0',       tz: 'Europe/Brussels' },   // dimanche : arrivées/retours de la semaine à l'aéroport d'Oran
@@ -1029,6 +1030,7 @@ const handlers: Record<string, (job: Job) => Promise<void>> = {
   'tomorrow-sim':              async () => { console.log(`[tomorrow-sim] ${await (await import('../integrations/foresight.js')).jobTomorrowSim()}`); },
   'promises':                  async () => { console.log(`[promises] ${await (await import('../integrations/foresight.js')).jobPromises()}`); },
   'life-gps':                  async () => { console.log(`[life-gps] ${await (await import('../integrations/foresight.js')).jobLifeGps()}`); },
+  'assoc-notifs':              async () => { const r = await (await import('../integrations/assoc-notifs.js')).jobAssocNotifs(); if (!/^0 |éteint/.test(r)) console.log(`[assoc-notifs] ${r}`); },
   'planning-oubliees':         async () => { console.log(`[planning-oubliees] ${await (await import('../integrations/planning.js')).jobForgotten()}`); },
   'planning-semaine':          async () => { console.log(`[planning-semaine] ${await (await import('../integrations/planning.js')).jobWeekArrivals()}`); },
   'planning-doubles':          async () => { console.log(`[planning-doubles] ${await (await import('../integrations/planning.js')).jobConflicts()}`); },

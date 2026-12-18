@@ -140,6 +140,7 @@ export async function revokeAllDevices(actor: DeviceActor, exceptToken?: string)
   const keep = exceptToken ? sha256(exceptToken) : '';
   let n = 0;
   for (const [h, d] of devices) if (d.actor === actor && h !== keep && !d.label.startsWith('service:')) { devices.delete(h); n++; }
+  if (actor === 'karim' && !exceptToken) await import('../notifications/web-push-service.js').then(m => m.dropWebSub('karim')).catch(() => {});
   if (n) { await saveDevices(); if (actor === 'karim') kickActor(actor); }
   return n;
 }

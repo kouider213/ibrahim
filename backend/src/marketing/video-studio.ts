@@ -670,9 +670,13 @@ export async function getStudioJob(id: string): Promise<StudioJob | null> {
   } catch { return null; }
 }
 
+export const jobForAssociate = (j: Pick<StudioJob, 'planId' | 'actor' | 'title'>): boolean => (j.planId === 'pub' || j.actor === 'karim') && !/snus|velo\b/i.test(j.title);
 export async function listStudioJobs(): Promise<{ jobs: StudioJob[]; spentUsd: number }> {
   const ids = JSON.parse((await kvGet(JOBS_INDEX).catch(() => null)) ?? '[]') as string[];
   const jobs = (await Promise.all(ids.map(getStudioJob))).filter((j): j is StudioJob => !!j);
+  // 18/12 : l'associé voit les pubs FIK et ses propres montages, jamais les montages / retouches de Kouider (peuvent être perso)
+  const { inAssociateContext } = await import('../auth/associate.js');
+  if (inAssociateContext()) return { jobs: jobs.filter(jobForAssociate), spentUsd: 0 };
   return { jobs, spentUsd: Number((await kvGet(SPENT_KEY).catch(() => null)) ?? 0) };
 }
 
@@ -724,6 +728,7 @@ export async function launchJob(job: StudioJob, work: () => Promise<void>): Prom
 }
 
 export async function startStudioRender(plan: StudioPlan, opts: RenderOptions, actor = 'kouider', approval?: StudioJob['approval']): Promise<StudioJob> {
+  if (actor === 'karim') opts = { ...opts, model: FREE_MODEL, nativeAudio: false };   // 18/12 : l'associé ne dépense jamais le crédit de Kouider
   if (!isFree(opts.model) && !env.FAL_KEY) throw new Error('FAL_KEY absente dans Railway — impossible de générer.');
   if (!STUDIO_MODELS[opts.model]) throw new Error(`modèle inconnu : ${opts.model}`);
   if (running.size >= 2) throw new Error('Déjà 2 vidéos en cours de rendu — attends qu\'une se termine.');
@@ -898,6 +903,7 @@ async function fleetPhoto(carName: string): Promise<{ name: string; url: string 
 }
 
 export async function videoStudioTool(input: Record<string, unknown>, actor = 'kouider'): Promise<string> {
+  if ((await import('../auth/associate.js')).inAssociateContext()) actor = 'karim';
   const action = String(input['action'] ?? 'plan');
   if (action === 'rushes' || action === 'rush_delete') {   // 25/11 vraies vidéos des voitures pour les pubs
     const m = await import('./car-rushes.js');
