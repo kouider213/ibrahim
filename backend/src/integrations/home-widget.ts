@@ -62,7 +62,7 @@ export async function homeWidgetData(): Promise<Record<string, unknown>> {
   await kvGetStrict('perso:finances').catch(() => { throw new Error('Base Dzaryx injoignable'); });
   const ma = await import('./mon-argent.js');
   const sp = await import('./stock-produits.js');
-  const [day, fin, stock, so, cl, dem, taches, rtl, focus, oran] = await Promise.all([
+  const [day, fin, stock, so, cl, dem, taches, rtl, focus, oran, plan] = await Promise.all([
     safe(ma.dayMoney(today), null),
     safe(kvJson<{ sideCash?: number }>('perso:finances', {}), {} as { sideCash?: number }),
     safe(ma.snusStock(), null),
@@ -73,6 +73,7 @@ export async function homeWidgetData(): Promise<Record<string, unknown>> {
     safe(kvJson<boolean>('car:widget:rtl', true), true),   // Scriptable en arabe chez lui → lignes miroir (comme le widget CarPlay)
     safe(import('./home-next.js').then(m => m.homeNext()), null),   // 17/12 v6 : LA chose à faire maintenant
     safe(oranPct(), null),
+    safe(import('./home-day.js').then(m => m.homeDay()), null),   // 18/12 v9 : sa journée en ruban + ce qui vient
   ]);
   type Row = { id: string; label: string; stock: number | null; active: boolean; rupture?: boolean; daysLeft: number | null };
   const rows = ((so as { products?: Row[] } | null)?.products ?? []).filter(r => r.active && !r.rupture);
@@ -86,7 +87,7 @@ export async function homeWidgetData(): Promise<Record<string, unknown>> {
   const perDay = rows.reduce((s2, r) => s2 + ((r as Row & { perDay?: number }).perDay ?? 0), 0);
   const snusDays = stock && perDay > 0 ? Math.floor(stock.pieces / perDay) : null;
   return {
-    v: 8, focus, oran, at: hhmm, rtl, voice: 'Jarvis', spark, vsHier, snusDays,
+    v: 9, focus, day: plan, oran, at: hhmm, rtl, voice: 'Jarvis', spark, vsHier, snusDays,
     tasks: taches.slice(0, 3).map(t => t.slice(0, 60)), tasksN: taches.length,   // 06/12 v5 : « À faire aujourd'hui » dans le grand widget
     money: eur(net), moneySub: cash !== null ? `cash ${eur(cash)}` : 'cash non noté',
     snus: stock ? `${stock.pieces} pièce${stock.pieces > 1 ? 's' : ''}` : 'à compter',

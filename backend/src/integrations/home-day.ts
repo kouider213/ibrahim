@@ -1,0 +1,103 @@
+// 🕰 18/12 Kouider : « il doit être indispensable à la vie, et un affichage incroyable ». Le haut du widget dit QUOI faire ; ceci dit OÙ il en est
+// dans sa journée : un ruban (sport, travail, rendez-vous, maintenant) et ce qui vient, avec l'heure exacte (le compte à rebours tourne sur l'iPhone).
+// Aucune donnée nouvelle à tenir à jour : routine, séance, agenda FIK, tâches à heure fixe, arrivées clients, prières, météo.
+import { localNow, localTs } from './morning-routine.js';
+
+export type DayKind = 'sport' | 'work' | 'rdv' | 'tache' | 'client' | 'reveil';
+export interface DayBlock { s: string; e: string; kind: DayKind; label: string }
+export interface DayInput {
+  date: string; now: number; work: { s: string; e: string } | null; sport: { s: string; e: string } | null;
+  events: Array<{ s: number; e: number; label: string }>;
+  points: Array<{ time: string; label: string; kind: 'tache' | 'client' }>; wake: number | null; prayers: Record<string, string>;
+}
+export interface DayView { blocks: DayBlock[]; next: Array<{ at: number; hhmm: string; label: string; kind: DayKind }>; prayers: Array<{ n: string; hhmm: string; at: number }> }
+
+const ROUTINE = /^(🟢|🏠|🚿|⏰|🍽️|😴|🕌|🧘|📚|🚗)/u;
+const PRIVATE = /libert[ée]|m[ée]dic|pharma|traitement|dose|sevrage|sant[ée]|vitalit|🕊️|objectif perso|appel perso|rdv perso/i;
+const KNOWN = /^🏋|\bs[ée]ance\b|\bsalle\b|\bhaut [a-c]\b|\bbas [a-c]\b|\bpecs\b|\bcardio\b|basic.?fit|^\P{L}*(?:belgique|travail|magasin|libre|au lit|dodo|sommeil|r[ée]veil|sport)\b/iu;   // déjà montrés par la routine
+/** Rendez-vous médical : l'heure compte, la raison ne regarde personne. */
+const MEDICAL = /m[ée]decin|docteur|\bdr\b|h[oô]pital|clinique|prise de sang|dentiste|\bkin[ée]|psy|radio(?:logie|graphie)|\bIRM\b/i;
+/** Seulement ce qui peut s'afficher sur un écran d'accueil ; null = on ne montre pas. */
+export function eventLabel(summary: string): string | null {
+  if (summary && !ROUTINE.test(summary) && MEDICAL.test(summary)) return 'Rendez-vous';
+  if (!summary || ROUTINE.test(summary) || PRIVATE.test(summary) || KNOWN.test(summary)) return null;
+  return summary.replace(/^[^\p{L}\d]+/u, '').split(' — ')[0]!.trim().slice(0, 30) || null;
+}
+/** « 10:00 Agence FIK, 12:00 travail » → 12:00. */
+export const workStart = (next: string): string | null => {
+  for (const p of next.split(',')) { const m = p.match(/(\d{2}:\d{2})\s*(.*)/); if (m && /travail|magasin|ouverture/i.test(m[2]!) && !/agence|cong[ée]/i.test(m[2]!)) return m[1]!; }
+  return null;
+};
+
+export function buildDay(i: DayInput): DayView {
+  const at = (h: string) => localTs(i.date, h), hm = (t: number) => localNow(t).hhmm;
+  const spans: Array<{ s: number; e: number; kind: DayKind; label: string }> = [];
+  if (i.sport) spans.push({ s: at(i.sport.s), e: at(i.sport.e), kind: 'sport', label: 'Séance' });
+  if (i.work && i.work.e > i.work.s) spans.push({ s: at(i.work.s), e: at(i.work.e), kind: 'work', label: 'Travail' });
+  const end = at('23:59');
+  for (const ev of i.events) if (ev.e > ev.s && ev.e - ev.s <= 12 * 3600_000 && ev.e > at('00:00') && ev.s < end) spans.push({ s: Math.max(ev.s, at('00:00')), e: Math.min(ev.e, end), kind: 'rdv', label: ev.label });
+  spans.sort((a, b) => a.s - b.s);
+  const next: DayView['next'] = [];
+  for (const b of spans) {
+    if (b.s > i.now) next.push({ at: b.s, hhmm: hm(b.s), label: b.label, kind: b.kind });
+    if (b.e > i.now && b.kind !== 'rdv') next.push({ at: b.e, hhmm: hm(b.e), label: b.kind === 'work' ? 'Fin du travail' : 'Fin de séance', kind: b.kind });
+  }
+  for (const p of i.points) if (/^\d{2}:\d{2}$/.test(p.time) && at(p.time) > i.now) next.push({ at: at(p.time), hhmm: p.time, label: p.label, kind: p.kind });
+  if (i.wake && i.wake > i.now) next.push({ at: i.wake, hhmm: hm(i.wake), label: 'Réveil', kind: 'reveil' });
+  const NAMES: Record<string, string> = { Dohr: 'Dohr', Asr: 'Asr', Maghreb: 'Maghreb', Icha: 'Icha', Fajr: 'Fajr' };
+  return {
+    blocks: spans.map(b => ({ s: hm(b.s), e: hm(b.e), kind: b.kind, label: b.label })),
+    next: next.sort((a, b) => a.at - b.at).slice(0, 8),
+    prayers: Object.entries(i.prayers).filter(([n, h]) => NAMES[n] && /^\d{2}:\d{2}$/.test(h)).map(([n, h]) => ({ n: NAMES[n]!, hhmm: h, at: at(h) })),
+  };
+}
+
+// Heures de prière et météo : mêmes chiffres pour tout le monde → gardés en mémoire, pas redemandés à chaque rafraîchissement
+let pray: { date: string; v: Record<string, string> } | null = null;
+let meteo: { at: number; v: { temp: number; icon: string; label: string } } | null = null;
+const soon = <T>(p: Promise<T>, ms: number): Promise<T | null> => Promise.race([p, new Promise<null>(r => setTimeout(() => r(null), ms))]).catch(() => null);
+
+async function prayersOf(date: string): Promise<Record<string, string>> {
+  if (pray?.date === date) return pray.v;
+  const line = await (await import('./life-plus.js')).prayerLine(date);   // '' si coupé dans ses réglages
+  const v = Object.fromEntries([...line.matchAll(/(\p{L}+) (\d{2}:\d{2})/gu)].map(m => [m[1]!, m[2]!]));
+  if (Object.keys(v).length) pray = { date, v };
+  return v;
+}
+export const skyIcon = (code: number, night: boolean): string => code === 0 ? (night ? 'moon.stars.fill' : 'sun.max.fill') : code <= 2 ? (night ? 'cloud.moon.fill' : 'cloud.sun.fill') : code === 3 ? 'cloud.fill'
+  : code <= 48 ? 'cloud.fog.fill' : code <= 57 ? 'cloud.drizzle.fill' : code <= 67 ? 'cloud.rain.fill' : code <= 77 ? 'cloud.snow.fill' : code <= 82 ? 'cloud.rain.fill' : code <= 86 ? 'cloud.snow.fill' : 'cloud.bolt.rain.fill';
+async function weather(hhmm: string): Promise<{ temp: number; icon: string; label: string } | null> {
+  if (meteo && Date.now() - meteo.at < 30 * 60_000) return meteo.v;
+  const loc = await (await import('./location.js')).getLocation('kouider');
+  let pos = loc && Date.now() - Date.parse(loc.updated_at) < 3 * 3600_000 ? { lat: loc.lat, lng: loc.lng } : null;
+  if (!pos) { const cfg = await (await import('./morning-routine.js')).getRoutineConfig(); pos = cfg.addresses.home ? await (await import('./departures.js')).geocode(cfg.addresses.home) : null; }
+  const w = pos && await (await import('./forme-runs-pro.js')).weatherAt(pos.lat, pos.lng, Date.now());
+  if (!w) return null;
+  meteo = { at: Date.now(), v: { temp: w.temp, icon: skyIcon(w.code, hhmm < '07:30' || hhmm >= '18:00'), label: w.label } };
+  return meteo.v;
+}
+
+export async function homeDay(): Promise<DayView & { meteo: { temp: number; icon: string; label: string } | null }> {
+  const now = Date.now(), { date, hhmm, weekday } = localNow(now);
+  const [kd, mr, sc, hn] = await Promise.all([import('./kouider-dossier.js'), import('./morning-routine.js'), import('./sport-coach.js'), import('./home-next.js')]);
+  const [cfg, hard, dateOff, from, end, oran, sport, log, evs, t, wake, prayers, sky] = await Promise.all([
+    mr.getRoutineConfig(), kd.isHardDay(), kd.isDateOff(), kd.dayOffFrom(), kd.workEndToday(), import('./gps-life.js').then(m => m.oranActive()),
+    sc.sportToday(date).catch(() => null), sc.readSportLog().catch(() => []),
+    soon(import('./google-calendar.js').then(m => m.listAgendaRange(new Date(localTs(date, '00:00')).toISOString(), new Date(localTs(date, '23:59')).toISOString(), 30)), 5000),
+    import('./taches.js').then(m => m.tachesList()).catch(() => null), hn.nextWake(hhmm).catch(() => null),
+    soon(prayersOf(date), 4000), soon(weather(hhmm), 5000),
+  ]);
+  const paused = !cfg.enabled || (!!cfg.pausedUntil && cfg.pausedUntil >= date) || !!oran;
+  const s = paused || hard || dateOff ? null : workStart(cfg.days[weekday]?.next ?? ''), e = end ?? from;
+  const done = log.some(l => l.date === date);
+  const wakeDay = hhmm < '04:00' ? date : new Date(Date.parse(`${date}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  const day = buildDay({
+    date, now, work: s && e ? { s, e } : null,
+    sport: sport?.slot && !sport.skipped && !done ? { s: localNow(Date.parse(sport.slot.start)).hhmm, e: localNow(Date.parse(sport.slot.end)).hhmm } : null,
+    events: (evs ?? []).flatMap(x => { const label = x.transparency !== 'transparent' && x.start.dateTime && x.end.dateTime ? eventLabel(x.summary ?? '') : null; return label ? [{ s: Date.parse(x.start.dateTime!), e: Date.parse(x.end.dateTime!), label }] : []; }),
+    points: [...(t?.today ?? []).flatMap(x => x.time && (MEDICAL.test(x.text) || !PRIVATE.test(x.text)) ? [{ time: x.time, label: MEDICAL.test(x.text) ? 'Rendez-vous' : x.text.slice(0, 30), kind: 'tache' as const }] : []),
+      ...(t?.moves ?? []).flatMap(m => m.date === date && m.time ? [{ time: m.time, label: `${m.client.split(/\s+/)[0]} ${m.kind === 'arrivee' ? 'arrive' : 'rend la voiture'}`, kind: 'client' as const }] : [])],
+    wake: wake && !paused ? localTs(wakeDay, wake) : null, prayers: prayers ?? {},
+  });
+  return { ...day, meteo: sky };
+}
