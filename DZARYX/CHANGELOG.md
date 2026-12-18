@@ -1,3 +1,10 @@
+## 18/12/2026 — Associé de retour + page OPTIONS (98 options)
+- Associé : de nouveau activable dans Réglages › Associé (accès FIK, 50/50 sur les affaires créées pendant qu'il est actif, messages d'équipe, visite guidée). Vie privée, argent perso et anciens chiffres toujours fermés.
+- Partenaires : nouveau réglage « l'associé voit et gère ses voitures, le bénéfice reste à moi » (éteint par défaut).
+- Page OPTIONS + outil unique `options_fik` : argent, voitures, clients, messages prêts (fr/en/ar), terrain, site et avis, publicité, prospects, équipe, contrôles, calendrier. Lecture seule, calculé sur les vraies données, jamais de disponibilité promise.
+- Favoris + envoi automatique au choix (chaque jour / lundi), rangé dans le message groupé de 12h30. Éteint par défaut.
+- Test : `options-fik.test.ts` (chaque option, 3 langues, vue associé, aucune écriture).
+
 ## 2026-12-18 — Widget v7 : toute la journée, et rien ne se perd hors ligne
 Pas encore en ligne (attend le retour de la base).
 - Séance du jour (créneau de salle, ou jour maison dès 16 h), repas oublié dès 20h30 (noté en une phrase), « Bonne nuit » dès 23 h (coucher noté + silence jusqu'au réveil).

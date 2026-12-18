@@ -11,7 +11,7 @@ router.use(requireMobileAuth, (req, res, next) => {
   next();
 });
 const isKarim = (req: import('express').Request) => req.mobileActor?.id === 'karim';
-const hideShare = <T extends { share_karim?: boolean }>(p: T): T => { const { share_karim: _s, ...rest } = p; return rest as T; };
+const hideShare = <T extends { share_karim?: boolean; show_karim?: boolean }>(p: T): T => { const { share_karim: _s, show_karim: _v, ...rest } = p; return rest as T; };
 const fail = (res: import('express').Response, err: unknown, code = 500) =>
   res.status(code).json({ error: err instanceof Error ? err.message : String(err) });
 const body = (req: import('express').Request) => (req.body ?? {}) as Record<string, unknown>;

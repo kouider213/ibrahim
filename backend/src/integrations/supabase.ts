@@ -23,8 +23,9 @@ async function refreshHiddenCars(): Promise<void> {
   try {
     const { data } = await _rawSupabase.from('app_kv').select('value').eq('key', 'partners:v1').maybeSingle();
     const raw = (data as { value?: unknown } | null)?.value;
-    const list = (typeof raw === 'string' ? JSON.parse(raw) : raw ?? []) as Array<{ share_karim?: boolean; offers?: Array<{ car_id?: string | null }> }>;
-    hiddenCars = list.filter(p => p.share_karim === false).flatMap(p => (p.offers ?? []).map(o => o.car_id)).filter((x): x is string => !!x && /^[\w-]+$/.test(x));
+    const list = (typeof raw === 'string' ? JSON.parse(raw) : raw ?? []) as Array<{ share_karim?: boolean; show_karim?: boolean; offers?: Array<{ car_id?: string | null }> }>;
+    // 18/12 : show_karim = l'associé voit et gère ces voitures, mais le bénéfice reste à Kouider
+    hiddenCars = list.filter(p => p.share_karim === false && p.show_karim !== true).flatMap(p => (p.offers ?? []).map(o => o.car_id)).filter((x): x is string => !!x && /^[\w-]+$/.test(x));
     if (hiddenCars.length) {
       const { data: cars } = await _rawSupabase.from('cars').select('name').in('id', hiddenCars);
       hiddenCarNames = ((cars ?? []) as Array<{ name: string }>).map(c => String(c.name ?? '').trim()).filter(n => n.length >= 3);

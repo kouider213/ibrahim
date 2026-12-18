@@ -101,6 +101,7 @@ import biensRoutes from './api/routes/biens.js';
 import companyRoutes from './api/routes/company.js';
 import gestionRoutes from './api/routes/gestion.js';
 import planningRoutes from './api/routes/planning.js';
+import optionsRoutes from './api/routes/options.js';
 import inboxRoutes from './api/routes/inbox.js';
 import tachesRoutes from './api/routes/taches.js';
 import vitaliteRoutes from './api/routes/vitalite.js';
@@ -445,6 +446,7 @@ app.use('/api/mon-argent', apiLimiter, monArgentRoutes);
 app.use('/api/gestion', apiLimiter, gestionRoutes);   // page GESTION DE BIENS (04/12)
 app.use('/api/company', apiLimiter, companyRoutes);   // 06/12 page MA SOCIÉTÉ (Kouider)
 app.use('/api/biens', apiLimiter, biensRoutes);   // page MES BIENS (Kouider, privé)   // page MON ARGENT (Kouider, privé)
+app.use('/api/options', apiLimiter, optionsRoutes);   // page OPTIONS (Kouider + associé)
 app.use('/api/planning', apiLimiter, planningRoutes);   // page PLANNING haute saison (Kouider)
 app.use('/api/inbox',      apiLimiter, inboxRoutes);         // 27/11 boîte de réception (page Aujourd'hui)
 app.use('/api/taches',     apiLimiter, tachesRoutes);        // 27/11 mes tâches (page Aujourd'hui)

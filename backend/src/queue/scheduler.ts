@@ -687,6 +687,11 @@ const JOBS = [
     tz:    'Europe/Brussels',
   },
   {
+    name:  'options-auto',
+    cron:  '20 12 * * *',           // options réglées en automatique → rangées dans le message groupé de 12h30
+    tz:    'Europe/Brussels',
+  },
+  {
     name:  'quotidien',
     cron:  '*/15 4-22 * * *',       // LE QUOTIDIEN : sac, givre, pluie, courses, Ibrahim, dos, poubelles, montre, caisse, taux (quotidien.ts)
     tz:    'Europe/Brussels',
@@ -1049,6 +1054,7 @@ const handlers: Record<string, (job: Job) => Promise<void>> = {
   'forme-report-week':       async () => { await (await import('../integrations/forme-report.js')).jobFormeWeekReport(); },
   'forme-report-month':      async () => { await (await import('../integrations/forme-report.js')).jobFormeMonthReport(); },
   'sleep-weekly':            async () => { console.log(`[sleep-weekly] ${await (await import('../integrations/sleep-coach.js')).weeklySleepReview()}`); },
+  'options-auto':            async () => { console.log(`[options-auto] ${await (await import('../integrations/options-fik.js')).jobOptionsAuto()}`); },
   'quotidien':               async () => { console.log(`[quotidien] ${await (await import('../integrations/quotidien.js')).jobQuotidien()}`); },
   'forme-food':              async () => { console.log(`[forme-food] ${await (await import('../integrations/forme-food.js')).jobFoodCoach()}`); },
   'kouider-dossier':         async () => { console.log(`[kouider-dossier] ${await jobKouiderDossier()}`); },
