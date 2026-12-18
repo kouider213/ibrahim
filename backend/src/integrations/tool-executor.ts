@@ -4,6 +4,7 @@
  * PROPRIETARY — ALL RIGHTS RESERVED — UNAUTHORIZED USE PROHIBITED
  * Signature: DZX-FK-OAN-2024-K7X9M2Q1
  */
+import { relink, relinkText } from './private-files.js';
 import { businessMentorTool } from './business-mentor.js';
 import { OWN_TOOLS, ownTool } from './assoc-own.js';
 import { toolSectionClosed } from '../auth/assoc-scope.js';
@@ -288,6 +289,7 @@ export async function executeTool(
   if (name === 'dispo_confirmee' && sessionId) input = { ...input, _sid: sessionId };   // 29/11 : vérifie ses vrais mots
   input = aliasToolInput(name, input);              // 05/11 : noms de champs inventés par le cerveau (booking_id, total_price…)
   input = await bookingByClient(name, input);        // 05/11 : « fais le contrat de Halfi » → il demandait l'ID de la résa
+  if (!inAssociateContext()) input = await relink(input);   // 18/12 : un ancien lien de document reste utilisable
   const simulated = sandboxIntercept(name, input);   // crash-test : rien de réel ne part
   if (simulated !== null) return simulated;
   const t0     = Date.now();
@@ -296,6 +298,7 @@ export async function executeTool(
   let result   = name === 'equipe_fik' ? await equipeFik(input, asKarim ? 'karim' : 'kouider')
     : asKarim && OWN_TOOLS.has(name) ? await ownTool(name, input)   // 18/12 : ses rappels et ses notes à lui, jamais ceux de Kouider
     : await _dispatch(name, input, sessionId);
+  if (typeof result === 'string') result = await relinkText(result);   // documents privés : lien signé, jamais public
   sandboxRecord(name, input, result);
   // 29/11 équipe FIK : Karim ne voit ni snus ni vie privée ; chaque modification business est notée pour l'autre associé
   if (asKarim) result = neutralize(filterForAssociate(name, input, result));
@@ -1341,7 +1344,7 @@ export async function scanIdentity(
     const ext  = isPdf ? 'pdf' : mimeHint.includes('png') ? 'png' : 'jpg';
     const path = `ids/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
     storagePath = path; // storage_path est NOT NULL en base
-    await supabase.storage.createBucket('client-documents', { public: true }).catch(() => {});
+    await supabase.storage.createBucket('client-documents', { public: false }).catch(() => {});
     const { error: upErr } = await supabase.storage.from('client-documents').upload(path, buffer, { contentType: mimeHint || 'image/jpeg', upsert: false });
     if (upErr) { console.warn('[scanIdentity] upload photo échoué:', upErr.message); storagePath = ''; }
     else fileUrl = supabase.storage.from('client-documents').getPublicUrl(path).data?.publicUrl ?? '';

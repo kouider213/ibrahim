@@ -1,4 +1,5 @@
 ﻿import crypto from 'crypto';
+import { seal, openToken } from './private-files.js';
 import axios from 'axios';
 import { supabase } from './supabase.js';
 import { env } from '../config/env.js';
@@ -73,7 +74,7 @@ async function getOAuthToken(): Promise<string | null> {
     .from('google_oauth_tokens').select('access_token, refresh_token, expires_at')
     .eq('email', CALENDAR_ID).single();
   if (!data) return null;
-  const token = data as OAuthToken;
+  const token = openToken(data as OAuthToken);
   if (Date.now() < new Date(token.expires_at).getTime() - 60_000) return token.access_token;
   try {
     const { data: r } = await axios.post(GOOGLE_TOKEN_URL, new URLSearchParams({
@@ -82,8 +83,8 @@ async function getOAuthToken(): Promise<string | null> {
       client_secret: env.GOOGLE_CLIENT_SECRET ?? '',
     }).toString(), { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
     await supabase.from('google_oauth_tokens').upsert({
-      email: CALENDAR_ID, access_token: r.access_token as string,
-      refresh_token: token.refresh_token, token_type: 'Bearer',
+      email: CALENDAR_ID, access_token: seal(r.access_token as string),
+      refresh_token: seal(token.refresh_token), token_type: 'Bearer',
       expires_at: new Date(Date.now() + (r.expires_in as number) * 1000).toISOString(),
       updated_at: new Date().toISOString(),
     }, { onConflict: 'email' });
@@ -429,8 +430,8 @@ export async function exchangeCodeForTokens(code: string): Promise<boolean> {
       redirect_uri:  env.GOOGLE_REDIRECT_URI  ?? 'https://ibrahim-backend-production.up.railway.app/api/calendar/callback',
     }).toString(), { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
     await supabase.from('google_oauth_tokens').upsert({
-      email: CALENDAR_ID, access_token: data.access_token as string,
-      refresh_token: data.refresh_token as string, token_type: 'Bearer',
+      email: CALENDAR_ID, access_token: seal(data.access_token as string),
+      refresh_token: seal(data.refresh_token as string), token_type: 'Bearer',
       expires_at: new Date(Date.now() + (data.expires_in as number) * 1000).toISOString(),
       scope: data.scope as string, updated_at: new Date().toISOString(),
     }, { onConflict: 'email' });

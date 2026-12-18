@@ -23,7 +23,7 @@ export async function generateRentalContract(
   const safeName    = String(booking['client_name'] ?? 'client').replace(/[^a-zA-Z0-9]/g, '_');
   const storagePath = `contracts/CTR_${safeName}_${String(booking['start_date'] ?? '')}.pdf`;
 
-  await supabase.storage.createBucket('client-documents', { public: true }).catch(() => {});
+  await supabase.storage.createBucket('client-documents', { public: false }).catch(() => {});
   await supabase.storage.from('client-documents').upload(storagePath, pdfBuffer, {
     contentType: 'application/pdf',
     upsert: true,

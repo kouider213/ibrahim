@@ -1,6 +1,7 @@
 // Google Search Console (Kouider 24/10 : « fikconciergerie.com » ne sortait dans aucune recherche) : combien de fois le site
 // apparaît sur Google, sur quelles recherches, à quelle place. Lecture seule (webmasters.readonly), connexion une seule fois
 // par le lien /api/calendar/gsc-connect, avec le compte Google qui a validé le site dans Search Console.
+import { seal, openToken } from './private-files.js';
 import axios from 'axios';
 import { supabase } from './supabase.js';
 import { env } from '../config/env.js';
@@ -28,7 +29,7 @@ export async function exchangeGscCode(code: string): Promise<boolean> {
       client_secret: env.GOOGLE_CLIENT_SECRET ?? '', redirect_uri: REDIRECT_URI(),
     }).toString(), { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
     await supabase.from('google_oauth_tokens').upsert({
-      email: GSC_STATE, access_token: data.access_token as string, refresh_token: data.refresh_token as string, token_type: 'Bearer',
+      email: GSC_STATE, access_token: seal(data.access_token as string), refresh_token: seal(data.refresh_token as string), token_type: 'Bearer',
       expires_at: new Date(Date.now() + (data.expires_in as number) * 1000).toISOString(),
       scope: data.scope as string, updated_at: new Date().toISOString(),
     }, { onConflict: 'email' });
@@ -42,14 +43,14 @@ export async function exchangeGscCode(code: string): Promise<boolean> {
 async function token(): Promise<string | null> {
   const { data } = await supabase.from('google_oauth_tokens').select('access_token, refresh_token, expires_at').eq('email', GSC_STATE).maybeSingle();
   if (!data) return null;
-  const t = data as { access_token: string; refresh_token: string; expires_at: string };
+  const t = openToken(data as { access_token: string; refresh_token: string; expires_at: string });
   if (Date.now() < new Date(t.expires_at).getTime() - 60_000) return t.access_token;
   try {
     const { data: r } = await axios.post(TOKEN_URL, new URLSearchParams({
       grant_type: 'refresh_token', refresh_token: t.refresh_token, client_id: env.GOOGLE_CLIENT_ID ?? '', client_secret: env.GOOGLE_CLIENT_SECRET ?? '',
     }).toString(), { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
     await supabase.from('google_oauth_tokens').update({
-      access_token: r.access_token as string, expires_at: new Date(Date.now() + (r.expires_in as number) * 1000).toISOString(), updated_at: new Date().toISOString(),
+      access_token: seal(r.access_token as string), refresh_token: seal(t.refresh_token), expires_at: new Date(Date.now() + (r.expires_in as number) * 1000).toISOString(), updated_at: new Date().toISOString(),
     }).eq('email', GSC_STATE);
     return r.access_token as string;
   } catch (err) {

@@ -128,6 +128,8 @@ export async function runSelfTest(): Promise<SelfTestReport> {
     return { ok: true, info: `Claude OK (${claude.ms} ms), secours : ${backups.join(', ') || 'aucun'}` };
   }, 60_000));
 
+  checks.push(await timed('Vie privée (verrous)', async () => (await import('./privacy-check.js')).privacyCheck(), 60_000));
+
   for (const [label, tool, input] of readTools()) {
     checks.push(await timed(label, async () => {
       const out = await executeTool(tool, input, SID);
@@ -252,6 +254,7 @@ export function remedy(name: string, info: string): string {
   if (/Appels d'hier/.test(name)) return 'si mes appels sont muets, ferme l\'app Dzaryx sur l\'iPhone avant de décrocher (elle garde le micro), puis rappelle-moi';
   if (/Démarchage/.test(name)) return 'dis-moi « relance le démarchage »';
   if (/Tâches automatiques/.test(name)) return 'souvent un redémarrage de Railway au mauvais moment : elles repartent seules le lendemain. Si la même revient 3 jours de suite, vérifie le paiement Railway (page À PAYER)';
+  if (/Vie privée/.test(name)) return 'colle dans Supabase (SQL Editor) le verrou que Claude Code t\'a préparé';
   if (/PC cloud/.test(name)) return VPS_REBOOT;
   if (/Réservations|Parc|Disponibilités|Impayés|Retards|Dépenses|Papiers|Entretien|finances|Missions|Prospects|Mémoire/.test(name)) return 'c\'est lié à la base : relance « auto-test » dans 10 min ; si ça reste rouge, regarde supabase.com (quota / paiement)';
   if (/Agenda/i.test(name)) return 'dis-moi « reconnecte mon agenda »';

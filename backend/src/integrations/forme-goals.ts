@@ -280,8 +280,6 @@ ${wantBy ? `\nIL/ELLE VEUT DÉJÀ VOIR DES RÉSULTATS D'ICI LE ${wantBy} : mets 
 }
 
 // ── « Toi à l'arrivée » : image générée à partir de sa photo (gratuit, Hugging Face) ────
-const HF_KONTEXT = 'https://black-forest-labs-flux-1-kontext-dev.hf.space/gradio_api';
-const HF_QWEN = 'https://multimodalart-qwen-image-edit-fast.hf.space/gradio_api';
 const ZONE_EN: Record<ZoneId, string> = {
   pecs: 'a fuller, well-defined muscular chest', bras: 'bigger, defined arms with visible biceps and triceps', abdos: 'a flat lean stomach with visible abs, slimmer waist',
   epaules: 'broader rounded shoulders', dos: 'a wider V-shaped back', jambes: 'stronger defined legs', posture: 'an upright confident posture', force: 'an athletic strong build',
@@ -304,7 +302,6 @@ export async function startVision(uid: Uid): Promise<Vision> {
     try {
       const { data } = await supabase.storage.from(BUCKET).createSignedUrl(ph.path, 1800);
       if (!data?.signedUrl) throw new Error('photo illisible');
-      const { hfGradio, hfFail } = await import('../marketing/video-studio.js');
       let url: string | undefined;
       // 1) fal.ai (Nano Banana, ~0,04 $) — Kouider 02/11 : OK pour cette image ; plus de crédit → gratuits
       const vs = await import('../marketing/video-studio.js');
@@ -318,13 +315,8 @@ export async function startVision(uid: Uid): Promise<Vision> {
           if (/crédit|balance|exhausted|locked|402|403/i.test(String(e))) await vs.markFalEmpty().catch(() => {});
         }
       }
-      // 2) sinon 2 générateurs gratuits l'un après l'autre (FLUX Kontext, puis Qwen Image Edit)
-      const file = { path: data.signedUrl, meta: { _type: 'gradio.FileData' } };
-      if (!url) for (const [base, args] of [[HF_KONTEXT, [file, prompt, 0, true, 2.5, 28]], [HF_QWEN, [file, prompt, 0, true, 1.0, 8, false]]] as const) {
-        try { const r = await hfGradio(base, 'infer', [...args], 300_000); url = (r[0] as { url?: string } | undefined)?.url; if (url) break; }
-        catch (e) { await hfFail(e); }
-      }
-      if (!url) throw new Error('fal.ai sans crédit et générateurs gratuits saturés en ce moment : réessaie dans quelques heures (bouton ci-dessous).');
+      // 18/12 Kouider : « que personne sache les voir » → une photo du corps ne part plus vers les générateurs publics gratuits
+      if (!url) throw new Error('Image impossible pour le moment : pour garder tes photos privées, je n\'utilise plus les générateurs gratuits publics, et le service payant n\'a plus de crédit.');
       const img = await fetch(url, { signal: AbortSignal.timeout(60_000) });
       if (!img.ok) throw new Error(`téléchargement image ${img.status}`);
       const path = `${uid}/vision-${Date.now().toString(36)}.jpg`;

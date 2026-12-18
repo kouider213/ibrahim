@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { relinkText } from '../../integrations/private-files.js';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { supabase } from '../../integrations/supabase.js';
@@ -15,7 +16,7 @@ async function getLogo(): Promise<Buffer | null> {
   }
   const { default: axios } = await import('axios');
   for (const u of ['https://autolux-location.vercel.app/logo.png', 'https://fikconciergerie.com/logo.png']) {
-    try { const r = await axios.get(u, { responseType: 'arraybuffer', timeout: 10_000 }); LOGO_CACHE = Buffer.from(r.data as ArrayBuffer); return LOGO_CACHE; } catch { /* essai suivant */ }
+    try { const r = await axios.get(await relinkText(u), { responseType: 'arraybuffer', timeout: 10_000 }); LOGO_CACHE = Buffer.from(r.data as ArrayBuffer); return LOGO_CACHE; } catch { /* essai suivant */ }
   }
   LOGO_CACHE = null;
   return LOGO_CACHE;
@@ -168,8 +169,8 @@ router.get('/:token/contrat', async (req, res) => {
   const c = await loadContract(token);
   if (!c) { res.status(404).send('<h2>Lien invalide.</h2>'); return; }
   const d = c.row.details ?? {};
-  const passUrl = String(d['passport_url'] ?? '');
-  const permUrl = String(d['permit_url'] ?? '');
+  const passUrl = await relinkText(String(d['passport_url'] ?? ''));
+  const permUrl = await relinkText(String(d['permit_url'] ?? ''));
   const signed  = c.row.status === 'signed';
 
   const rows = [['Locataire', c.row.client_name ?? '—'], ...detailRows(c)];
@@ -353,7 +354,7 @@ router.post('/:token', async (req, res) => {
   if (row.status === 'signed') { res.json({ ok: true, already: true }); return; }
 
   try {
-    await supabase.storage.createBucket('client-documents', { public: true }).catch(() => {});
+    await supabase.storage.createBucket('client-documents', { public: false }).catch(() => {});
     const up = async (kind: string, dataUrl: string): Promise<string | null> => {
       const b64 = dataUrl.split('base64,')[1] ?? '';
       const buf = Buffer.from(b64, 'base64');

@@ -36,7 +36,7 @@ export async function makeInvoice(o: InvoiceInput): Promise<{ rec: InvoiceRec; b
   const buffer = await renderInvoicePdf({ b, c, brand, kind, no, today, car, payment, cur, ttc, ht, tva, rate, days, clientNif: o.clientNif, clientAddress: o.clientAddress });
 
   const path = `invoices/${no}.pdf`;
-  await supabase.storage.createBucket('client-documents', { public: true }).catch(() => {});
+  await supabase.storage.createBucket('client-documents', { public: false }).catch(() => {});
   const up = await supabase.storage.from('client-documents').upload(path, buffer, { contentType: 'application/pdf', upsert: true });
   let url: string | undefined;
   if (!up.error) {

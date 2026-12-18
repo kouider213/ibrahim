@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { seal, openToken } from './private-files.js';
 import { supabase } from './supabase.js';
 import { env } from '../config/env.js';
 import { kvGet, kvSet } from './app-store.js';
@@ -62,8 +63,8 @@ export async function exchangeGmailCode(code: string): Promise<string | null> {
     const address = String(profile.emailAddress);
 
     await supabase.from('google_oauth_tokens').upsert({
-      email: tokenKey(address), access_token: data.access_token as string,
-      refresh_token: data.refresh_token as string, token_type: 'Bearer',
+      email: tokenKey(address), access_token: seal(data.access_token as string),
+      refresh_token: seal(data.refresh_token as string), token_type: 'Bearer',
       expires_at: new Date(Date.now() + (data.expires_in as number) * 1000).toISOString(),
       scope: data.scope as string, updated_at: new Date().toISOString(),
     }, { onConflict: 'email' });
@@ -79,7 +80,7 @@ async function getGmailToken(address: string): Promise<string | null> {
     .from('google_oauth_tokens').select('access_token, refresh_token, expires_at')
     .eq('email', tokenKey(address)).maybeSingle();
   if (!data) return null;
-  const token = data as { access_token: string; refresh_token: string; expires_at: string };
+  const token = openToken(data as { access_token: string; refresh_token: string; expires_at: string });
   if (Date.now() < new Date(token.expires_at).getTime() - 60_000) return token.access_token;
   try {
     const { data: r } = await axios.post(GOOGLE_TOKEN_URL, new URLSearchParams({
@@ -87,7 +88,7 @@ async function getGmailToken(address: string): Promise<string | null> {
       client_id: env.GOOGLE_CLIENT_ID ?? '', client_secret: env.GOOGLE_CLIENT_SECRET ?? '',
     }).toString(), { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
     await supabase.from('google_oauth_tokens').update({
-      access_token: r.access_token as string,
+      access_token: seal(r.access_token as string), refresh_token: seal(token.refresh_token),
       expires_at: new Date(Date.now() + (r.expires_in as number) * 1000).toISOString(),
       updated_at: new Date().toISOString(),
     }).eq('email', tokenKey(address));

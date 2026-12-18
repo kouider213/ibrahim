@@ -112,7 +112,7 @@ router.post('/pdf', requireMobileAuth, async (req, res) => {
     const ref = await (await import('../../integrations/company.js')).nextQuoteNo().catch(() => 'DEV-' + Date.now().toString(36).toUpperCase().slice(-6));
     const buffer = await buildQuotePDF(client_name || 'Client', valid, ref, await getBrandInfo(), await fetchLogoBuffer());
     const path = `quotes/${ref}.pdf`;
-    await supabase.storage.createBucket('client-documents', { public: true }).catch(() => {});
+    await supabase.storage.createBucket('client-documents', { public: false }).catch(() => {});
     const up = await supabase.storage.from('client-documents').upload(path, buffer, { contentType: 'application/pdf', upsert: true });
     if (up.error) throw new Error(up.error.message);
     const { data } = supabase.storage.from('client-documents').getPublicUrl(path);
