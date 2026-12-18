@@ -71,6 +71,7 @@ export async function jobDepartureWatch(): Promise<void> {
   const night = hour < 4 || hour >= 23;
   if (!night) await ensureRoutineStart().catch(() => {});
   await import('./auto-alarm.js').then(m => m.jobAlarmReminder()).catch(e => console.warn('[alarme auto]', e instanceof Error ? e.message : e));
+  await import('./supp-reminder.js').then(m => m.jobSuppReminder()).catch(e => console.warn('[rappel créatine]', e instanceof Error ? e.message : e));
   const now = Date.now();
   const evs = await listAgendaRange(new Date(now).toISOString(), new Date(now + 4 * 3600_000).toISOString(), 30);
   if (!evs?.length) return;

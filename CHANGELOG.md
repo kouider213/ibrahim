@@ -1,3 +1,6 @@
+## 2026-12-18 — Rappel quotidien créatine + protéine
+- supp-reminder.ts : un message par jour, 20 min avant de partir à la salle (jours de sport) ou au travail (autres jours), avec boutons qui notent la prise dans FORME. Arrêt : forme action supp_reminder. Test supp-reminder.test.ts.
+
 ## 2026-12-18 — Conditions de location : un seul réglage partout (app v410)
 - rental-rules.ts : âge minimum + passeport gardé/rendu, règle générale et exception par voiture (site_settings.content.rules, lu aussi par le site). Textes clients, contrats, bons, signature, messages et cerveaux s'adaptent. Test rental-rules.test.ts.
 - Outil conditions_location (Kouider seulement) et PARC › Conditions de location + fiche voiture ; âge contrôlé par voiture à la réservation.
