@@ -19,6 +19,7 @@ const SNUS_RE = /\b(snus|velo|pablo|zyn|killa|siberia|pouch(es)?|sachets? (de )?
 /** Vie privée de Kouider (agenda / mails). */
 const PRIVATE_RE = /(m[ée]decin|docteur|prise de sang|analyse(s)? (de )?sang|ordonnance|pharmacie|lib[eé]rt[eé]|sevrage|m[ée]dicament|psy|kin[ée]|salle de sport|s[ée]ance (de )?sport|🏋|🏠 maison|temps famille|ibrahim|anniversaire de ma femme|perso\b)/i;
 
+export const isSnus = (s: string) => SNUS_RE.test(s);
 export const isPrivate = (s: string) => SNUS_RE.test(s) || PRIVATE_RE.test(s);
 /** 29/11 (6) : le planning de vie que Dzaryx pose dans l'agenda FIK (salle, trajets, douche, travail en Belgique, coucher,
  *  créneaux « Libre — RDV possibles », bloc « Agence FIK — business Algérie ») + tout lieu en Belgique → jamais pour Karim. */
