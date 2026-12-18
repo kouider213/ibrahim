@@ -66,7 +66,7 @@ export async function shareItem(kind: Kind, q: string, mode: 'voir' | '50' | nul
     const prop = t.keys[0]?.match(/^(properties|vehicles_for_sale):(.+)$/);
     if (prop) { const { kvSet } = await import('./app-store.js'); const c = JSON.parse((await kvGet('immo:costs')) ?? '{}') as Record<string, Row>, k = `${prop[1] === 'properties' ? 'p' : 'v'}:${prop[2]}`; c[k] = { ...(c[k] ?? {}), solo: mode !== '50' }; await kvSet('immo:costs', JSON.stringify(c)); }
   }
-  if (mode) void import('./assoc-notifs.js').then(m => m.notifyAssociate({ kind: 'equipe', title: 'Kouider a partagé avec toi', body: t.label, page: { client: 'leads', demande: 'leads', location: 'bookings', voiture: 'fleet', bien: 'immo', voiture_a_vendre: 'vente', partenaire: 'partners' }[kind] })).catch(() => {});
+  if (mode) void import('./assoc-notifs.js').then(m => m.notifyAssociate({ kind: 'equipe', title: { client: 'Client à suivre', demande: 'Demande à suivre', location: 'Location à suivre', voiture: 'Voiture ajoutée', bien: 'Bien ajouté', voiture_a_vendre: 'Voiture à vendre ajoutée', partenaire: 'Partenaire ajouté' }[kind], body: t.label, page: { client: 'leads', demande: 'leads', location: 'bookings', voiture: 'fleet', bien: 'immo', voiture_a_vendre: 'vente', partenaire: 'partners' }[kind] })).catch(() => {});
   return { label: t.label, message: mode === '50' ? `${t.label} : ${who} le voit, et le bénéfice est partagé 50/50.` : mode === 'voir' ? `${t.label} : ${who} le voit, le bénéfice reste à toi.` : `${t.label} : ${who} ne le voit plus, et rien n'est partagé.` };
 }
 /** Réglage actuel d'une chose (bouton « Associé » sur une fiche). */

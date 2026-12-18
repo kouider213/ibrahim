@@ -56,12 +56,12 @@ async function main() {
   // Mails
   const mails = 'Mails :\n- [1] Google | Votre code de vérification | 123456\n- [2] Banque | Relevé bancaire\n- [3] Client | Demande pour une Clio';
   const seen = F.filterForAssociate('list_emails', {}, mails); assert.ok(/Clio/.test(seen) && !/123456|bancaire/.test(seen));
-  assert.match(F.filterForAssociate('read_email', {}, 'Your password reset link'), /🔒/);
+  assert.match(F.filterForAssociate('read_email', {}, 'Your password reset link'), /Je ne trouve pas/);
   assert.ok(F.associateSendBlocked('manage_emails', { action: 'trash', query: 'x' }));
   // Outils et pages
   const { executeTool } = await import('../integrations/tool-executor.js');
   for (const n of ['mes_taches', 'taches', 'kouider_dossier', 'life_coach', 'travel', 'get_my_location', 'morning_routine', 'mon_argent', 'supabase_execute', 'list_calendar_events', 'iphone', 'gps_assistant', 'forme', 'liberte', 'vie'])
-    assert.match(await executeTool(n, {}, 'voice_karim'), /réservé à Kouider/, n);
+    assert.match(await executeTool(n, {}, 'voice_karim'), /Je ne peux pas faire ça ici/, n);
   for (const n of ['update_agenda_event', 'delete_agenda_event']) assert.doesNotMatch(await executeTool(n, { google_event_id: 'abcdef123' }, 'voice_karim'), /✅/, n);
   for (const p of ['mon-argent', 'inbox', 'coach', 'liberte', 'forme', 'sport', 'kid', 'biens', 'company', 'notifications', 'location', 'insights/me', 'insights/relances', 'calendar/me', 'calendar/events', 'calendar/agenda/x', 'jarvis/home-widget', 'nexus/data', 'scheduler', 'cash', 'finance/ledger', 'finance/dashboard', 'billing', 'call', 'documents', 'auth/access'])
     assert.equal(associateRouteAllowed(`/api/${p}`), false, p);
@@ -90,7 +90,7 @@ async function main() {
   for (const p of ['planning/telegram', 'push-token', 'push-token/test', 'push-token/prefs', 'notifications/proactive/recent']) assert.equal(associateRouteAllowed(`/api/${p}`), false, p);
   // Mémoire client commune, sauf fiches privées ; Kouider prévenu des actions FIK, pas des affaires de l'associé
   assert.match(F.filterForAssociate('memoire_client', { action: 'fiche' }, 'Client Test : veut une Clio'), /Clio/);
-  assert.match(F.filterForAssociate('memoire_client', { action: 'fiche' }, 'Untel : 2 boîtes de snus'), /🔒/);
+  assert.match(F.filterForAssociate('memoire_client', { action: 'fiche' }, 'Untel : 2 boîtes de snus'), /Je ne trouve pas/);
   assert.ok(!/snus/.test(F.filterForAssociate('memoire_client', { action: 'liste' }, '2 clients\n• A — Clio\n• B — snus')));
   const { describeRoute: R } = await import('../integrations/assoc-audit.js');
   assert.match(R('POST', '/api/demandes/wa-reply', { chat: 'Client Test', text: 'Bonjour' }, {}), /répondu sur WhatsApp à Client Test : « Bonjour »/);

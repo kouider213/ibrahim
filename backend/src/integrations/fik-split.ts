@@ -163,9 +163,10 @@ export async function partageFik(input: Record<string, unknown>): Promise<string
     const margin = Number(input['margin']);
     const label = String(input['label'] ?? '').trim();
     if (!(margin > 0) || !label) return 'Il me faut le bénéfice (prix client − prix proprio) et ce que c\'est.';
-    if (who === 'karim' && input['houari_bof']) return 'Les affaires avec Houari, c\'est Kouider qui les note.';
+    if (who === 'karim' && input['houari_bof']) return 'Je ne peux pas noter cette affaire ici.';
     const cat = ['vente-voiture', 'appartement', 'autre'].includes(String(input['cat'])) ? String(input['cat']) : 'autre';
     const d = await addSplitDeal({ who, cat, label, margin, houari_bof: who === 'karim' ? false : input['houari_bof'] !== false });
+    if (d.houari_bof && who === 'karim') return `✅ Noté : ${label}.`;
     return d.houari_bof
       ? `✅ Noté : ${label} — ${eur(d.margin)} (à toi seul, pas de partage${assocCfg().active ? ` avec ${assocName()}` : ' : pas d\'associé actif'}).`
       : `✅ Noté : ${label} — bénéfice ${eur(d.margin)} → ${eur(d.kouider)} pour Kouider, ${eur(d.karim)} pour ${assocName()}.`;

@@ -1,3 +1,4 @@
+import { inAssociateContext } from '../auth/associate.js';
 import { splitApplies, splitMargin, viewerShare, carOwners } from './fik-split.js';
 import { assocName } from '../auth/associate.js';
 import { supabase } from './supabase.js';
@@ -294,7 +295,7 @@ export async function getFinancialReport(year: number, month?: number): Promise<
     const calc   = computeBookingFinancials({
       ...b,
       solo:                 !b.car_id || !sharedCar(b.car_id),
-      forced:               bookingMode(b.id) === '50',
+      forced:               ['mine', '50'].includes(bookingMode(b.id) ?? ''),   // choisi par Kouider, ou amené par l'associé
       client_price_per_day: b.client_price_per_day ?? null,
       owner_price_per_day:  b.owner_price_per_day  ?? null,
       discount_applied:     b.discount_applied      ?? null,
@@ -328,7 +329,7 @@ export async function getFinancialReport(year: number, month?: number): Promise<
       data_complete:        calc.data_complete,
       currency:             (b.currency ?? 'EUR').toUpperCase(),
     };
-  });
+  }).filter(b => !inAssociateContext() || b.split);   // l'associé : seulement les bénéfices où il a une part
 
   // Séparation par devise : les totaux EUR (historique) excluent les locations DZD,
   // pour ne RIEN changer aux chiffres existants. Le DZD est compté à part.

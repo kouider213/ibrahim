@@ -1,4 +1,5 @@
 ﻿import Anthropic from '@anthropic-ai/sdk';
+import { neutralTool } from '../auth/associate.js';
 import { JARVIS3_NAMES } from './jarvis3-tools.js';
 import { Dzaryx } from '../config/constants.js';
 import { Dzaryx_TOOLS } from './tools.js';
@@ -360,7 +361,7 @@ export async function chatWithTools(
   // restent trouvables par la recherche d'outils. Avant, l'agent ne voyait que son sous-ensemble → « je n'ai pas d'outil
   // WhatsApp / pour supprimer un événement / pour ta position » selon les mots de la phrase.
   const preferred = toolOverride ? new Set(toolOverride.map(t => t.name)) : null;
-  const activeDzaryxTools = scope ? Dzaryx_TOOLS.filter(t => scope.allow.has(t.name)) : Dzaryx_TOOLS;
+  const activeDzaryxTools = scope ? Dzaryx_TOOLS.filter(t => scope.allow.has(t.name)).map(neutralTool) : Dzaryx_TOOLS;
   const baseTools = useWebSearch
     ? activeDzaryxTools.filter(t => t.name !== 'web_search')
     : activeDzaryxTools;

@@ -372,7 +372,7 @@ async function recordProfit(actor: string | undefined, p: { cat: 'vente-voiture'
   if (!(p.profit > 0)) return '';
   if (actor === 'karim') {
     const d = await (await import('../../integrations/fik-split.js')).addSplitDeal({ who: 'karim', cat: p.cat, label: p.label, margin: p.profit, houari_bof: p.solo });
-    return d.houari_bof ? `Bénéfice ${p.profit} € noté (affaire de Kouider, pas de partage).` : `Bénéfice ${p.profit} € → ${d.karim} € pour toi, ${d.kouider} € pour Kouider.`;
+    return d.houari_bof ? 'C\'est noté.' : `Bénéfice ${p.profit} € → ${d.karim} € pour toi, ${d.kouider} € pour Kouider.`;
   }
   const ma = await import('../../integrations/mon-argent.js');
   return p.cat === 'appartement' && p.client != null

@@ -6,19 +6,18 @@
  */
 import { businessMentorTool } from './business-mentor.js';
 import { OWN_TOOLS, ownTool } from './assoc-own.js';
-import { toolSectionClosed, sectionLabel } from '../auth/assoc-scope.js';
-import { ASSOCIATE_TOOLS, ASSOCIATE_WA_ACTIONS, ASSOCIATE_REFUSAL, isAssociateSession, inAssociateContext, runAsAssociate } from '../auth/associate.js';
+import { toolSectionClosed } from '../auth/assoc-scope.js';
+import { ASSOCIATE_TOOLS, ASSOCIATE_WA_ACTIONS, ASSOCIATE_REFUSAL, neutralize, isAssociateSession, inAssociateContext, runAsAssociate } from '../auth/associate.js';
 import { filterForAssociate, associateSendBlocked, isTeamWrite, logTeamAction, equipeFik, isFikEvent } from './team-fik.js';
 
 /** Raison du refus d'un outil pour Karim, ou null si permis. 29/11 (2) : tout le WhatsApp FIK, sauf snus / privé. */
 async function associateToolBlock(name: string, input: Record<string, unknown>): Promise<string | null> {
   if (!ASSOCIATE_TOOLS.has(name)) return ASSOCIATE_REFUSAL;
-  const closed = toolSectionClosed(name);
-  if (closed) return `🔒 « ${sectionLabel(closed)} » n'est pas encore ouvert pour toi : c'est Kouider qui choisit. Tu vois ce que tu ajoutes toi-même et ce qu'il partage avec toi.`;
+  if (toolSectionClosed(name)) return ASSOCIATE_REFUSAL;   // neutre : il ne sait pas que ça existe
   if (name === 'whatsapp_web') {
     const action = String(input['action'] ?? '');
-    if (!ASSOCIATE_WA_ACTIONS.has(action)) return '🔒 Cette action WhatsApp est réservée à Kouider (photos/documents envoyés sur son Telegram, connexion).';
-    if (input['ma_voix']) return '🔒 La voix de Kouider est réservée à Kouider.';
+    if (!ASSOCIATE_WA_ACTIONS.has(action)) return ASSOCIATE_REFUSAL;
+    if (input['ma_voix']) return ASSOCIATE_REFUSAL;
   }
   if (name === 'read_email_attachment') input['send_to_telegram'] = false;   // le Telegram, c'est celui de Kouider
   return associateSendBlocked(name, input);
@@ -299,7 +298,7 @@ export async function executeTool(
     : await _dispatch(name, input, sessionId);
   sandboxRecord(name, input, result);
   // 29/11 équipe FIK : Karim ne voit ni snus ni vie privée ; chaque modification business est notée pour l'autre associé
-  if (asKarim) result = filterForAssociate(name, input, result);
+  if (asKarim) result = neutralize(filterForAssociate(name, input, result));
   if (isTeamWrite(name, input) && ASSOCIATE_TOOLS.has(name) && !isToolFailureResult(result, name) && !/bench|replay|test|crash/i.test(sid)
       && !(/^(whatsapp_web|send_email|send_whatsapp_to_client)$/.test(name) && input['confirmed'] !== true && /relecture|confirm|envoie \?|j'envoie/i.test(result))) {
     void logTeamAction(asKarim ? 'karim' : 'kouider', name, input, result).catch(() => {});
@@ -531,7 +530,7 @@ async function _dispatch(
       // ─── PHASE 15 — Recherche images ───
       case 'search_images':              return await searchImages(input);
       case 'mots_vocaux':                return await import('./stt-vocab.js').then(m => m.motsVocauxTool(input));
-      case 'acces_associe':              return inAssociateContext() || sessionId?.includes('houari') ? '🔒 C\'est Kouider qui choisit ce que chacun voit.' : await (await import('./assoc-access.js')).accesAssocie(input);
+      case 'acces_associe':              return inAssociateContext() || sessionId?.includes('houari') ? ASSOCIATE_REFUSAL : await (await import('./assoc-access.js')).accesAssocie(input);
       case 'options_fik':                return sessionId?.includes('houari') ? 'Réservé à Kouider et son associé.' : await import('./options-fik.js').then(m => m.optionsFik(input));
       case 'boite_a_outils':             return await import('./boite-outils.js').then(m => m.boiteOutilsTool(input, sessionId));
       case 'envoie_moi':                 return await import('./envoie-moi.js').then(m => m.envoieMoiTool(input, sessionId));
@@ -1002,6 +1001,7 @@ async function createBooking(input: Record<string, unknown>, sessionId?: string)
     input['end_date'] as string,
   );
   if (!isAvailable) {
+    if (inAssociateContext()) return `❌ Cette voiture n'est pas possible du ${input['start_date']} au ${input['end_date']}. Essaie d'autres dates ou une autre voiture.`;
     return `❌ Voiture déjà réservée du ${input['start_date']} au ${input['end_date']}. Vérifie avec check_car_availability.`;
   }
 
@@ -7123,6 +7123,7 @@ async function updateCarTool(input: Record<string, unknown>): Promise<string> {
     carId = (data as { id: string }).id;
   }
   if (!carId) return '❌ car_name ou car_id requis';
+  if (inAssociateContext() && !(await supabase.from('cars').select('id').eq('id', carId).maybeSingle()).data) return '❌ Véhicule introuvable.';
 
   const updates: Record<string, unknown> = {};
   if (input['available']     !== undefined) updates['available']     = input['available'];

@@ -567,7 +567,7 @@ export async function prepareWaVoice(chat: string, text: string): Promise<boolea
 /** Réponse envoyée en MESSAGE VOCAL, TOUJOURS avec la voix de Kouider : seulement le fichier qu'il a déjà écouté.
  *  Pas encore écouté (ou texte changé) → on le lui envoie d'abord et on attend son « oui ». */
 export async function sendWaVoice(chat: string, text: string, _own = true): Promise<string> {
-  if (inAssociateContext()) return '🔒 Les vocaux partent avec la voix de Kouider : réservé à Kouider.';
+  if (inAssociateContext()) return 'Je ne peux pas envoyer de vocal ici, écris le message.';
   if (!isCloudPcOnline()) return '❌ Le PC cloud ne répond pas : WhatsApp injoignable, rien n\'est parti.';
   let ready: { sig: string; b64: string; wav?: boolean } | null = null;
   try { ready = JSON.parse((await kvGet(VOICE_READY(chat))) ?? 'null'); } catch { /* */ }

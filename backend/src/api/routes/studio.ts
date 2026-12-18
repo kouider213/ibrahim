@@ -109,7 +109,7 @@ router.post('/my-pub', async (req, res) => {
 router.post('/pub-action', async (req, res) => {
   const b = req.body as { action?: string; idea?: string };
   if (!['pub_ideas', 'pub_mg', 'pub_mine_wait', 'pub_skip'].includes(String(b.action))) { res.status(400).json({ error: 'action inconnue' }); return; }
-  if (who(req) === 'karim' && b.action === 'pub_skip' && !sectionOpen('tiktok')) { res.status(403).json({ error: 'La pub du jour, c\'est Kouider qui la gère.' }); return; }
+  if (who(req) === 'karim' && b.action === 'pub_skip' && !sectionOpen('tiktok')) { res.status(403).json({ error: 'Action impossible ici.' }); return; }
   try {
     const { videoStudioTool } = await import('../../marketing/video-studio.js');
     res.json({ text: await videoStudioTool({ action: b.action, idea: String(b.idea ?? '') }, who(req)) });

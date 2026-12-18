@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { requireMobileAuth } from '../middleware/auth.js';
-import { CATS, OptionError, publicList, optionChoices, getPrefs, setPref, runOption, type Who } from '../../integrations/options-fik.js';
+import { visibleCats, OptionError, publicList, optionChoices, getPrefs, setPref, runOption, type Who } from '../../integrations/options-fik.js';
 
 // Page OPTIONS (18/12) : Kouider + son associé (filtré par le contexte associé). Lecture seule, sauf favoris / envoi automatique.
 const router = Router();
@@ -14,7 +14,7 @@ const fail = (res: import('express').Response, e: unknown) => {
   console.error('[options]', e instanceof Error ? e.message : e);
   res.status(500).json({ error: 'Cette option n\'a pas pu se terminer. Réessaie dans un instant.' });
 };
-router.get('/', async (req, res) => { try { const [prefs, choices] = await Promise.all([getPrefs(who(req)), optionChoices()]); res.json({ cats: CATS, options: publicList(), prefs, choices, canAuto: who(req) === 'kouider' }); } catch (e) { fail(res, e); } });
+router.get('/', async (req, res) => { try { const [prefs, choices] = await Promise.all([getPrefs(who(req)), optionChoices()]); res.json({ cats: visibleCats(), options: publicList(), prefs, choices, canAuto: who(req) === 'kouider' }); } catch (e) { fail(res, e); } });
 router.post('/run', async (req, res) => { try { const b = (req.body ?? {}) as { id?: unknown; args?: unknown }; res.json(await runOption(String(b.id ?? ''), b.args && typeof b.args === 'object' ? b.args as Record<string, unknown> : {})); } catch (e) { fail(res, e); } });
 router.post('/prefs', async (req, res) => {
   try {

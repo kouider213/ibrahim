@@ -229,7 +229,7 @@ export async function flipAct(id: string, act: string, b: Record<string, unknown
       case 'a_voir': if (d.achat != null) throw new FlipError('Elle est déjà achetée.'); d.etat = 'a_voir'; return `${d.title} à voir.`;
       case 'check': { const c = String(b['check'] ?? ''); if (!CHECKS.some(x => x.id === c)) throw new FlipError('Contrôle inconnu.'); d.checks = d.checks?.includes(c) ? d.checks.filter(x => x !== c) : [...(d.checks ?? []), c]; return 'Noté.'; }
       case 'note': d.note = String(b['note'] ?? '').trim().slice(0, 400); return 'Note gardée.';
-      case 'solo': if (who === 'karim') throw new FlipError('C\'est Kouider qui choisit.'); if (!assocActive()) throw new FlipError('Aucun associé actif : cette voiture est déjà à toi seul.'); d.solo = b['solo'] === true; return d.solo ? 'À toi seul.' : `Partagée avec ${assocName()}.`;
+      case 'solo': if (who === 'karim') throw new FlipError('Action impossible ici.'); if (!assocActive()) throw new FlipError('Aucun associé actif : cette voiture est déjà à toi seul.'); d.solo = b['solo'] === true; return d.solo ? 'À toi seul.' : `Partagée avec ${assocName()}.`;
       case 'vendue': return sell(d, money(b['vendu'], 'Prix de vente', 1), who);
       default: throw new FlipError('Action inconnue.');
     }

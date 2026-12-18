@@ -1,3 +1,9 @@
+## 2026-12-18 — L'associé ne sait jamais ce qui est caché (app v408)
+- Aucun texte, refus, notification, visite guidée, option ou champ de l'API ne dit qu'une chose est cachée, fermée, réservée ou partagée. Phrases neutres (associate.ts : neutralize, neutralJson, neutralTool).
+- Les outils et options des parties fermées sont absents de son Dzaryx et de sa page OPTIONS, comme s'ils n'existaient pas.
+- Chiffres : il ne reçoit que les bénéfices où il a une part. Une location qu'il a apportée compte en 50/50.
+- Test : associe-rien.test.ts cherche aussi les mots qui trahissent, sur toutes ses pages, tous ses outils et toutes les options.
+
 ## 2026-12-18 — 100 nouvelles options FIK (198 en tout, app v407)
 - options-fik-2.ts : 94 options (association 50/50, partenaires, argent, voitures, clients, terrain, immobilier, site, pub, prospects, contrôles, calendrier) + 6 messages clients en 3 langues. Lecture seule.
 
