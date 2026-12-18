@@ -121,7 +121,7 @@ export async function currentMode(hhmm = localNow().hhmm): Promise<Mode> {
 }
 
 /** Heure de réveil de sa routine : ce matin s'il est passé minuit, sinon demain. */
-async function nextWake(hhmm: string): Promise<string | null> {
+export async function nextWake(hhmm: string): Promise<string | null> {
   const d = (await (await import('./morning-routine.js')).getRoutineConfig()).days[(localNow().weekday + (hhmm < '04:00' ? 0 : 1)) % 7];
   return d && d.kind !== 'none' ? d.wake ?? null : null;
 }

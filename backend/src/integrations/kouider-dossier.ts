@@ -76,7 +76,7 @@ export async function setDateOff(date: string, why: string | null): Promise<void
 export async function getDateOff(date: string): Promise<string | null> {
   return (await kvGet(DATE_OFF_KEY(date)).catch(() => null)) || null;
 }
-async function isDateOff(offsetDays = 0): Promise<boolean> {
+export async function isDateOff(offsetDays = 0): Promise<boolean> {
   return !!(await kvGet(DATE_OFF_KEY(brusselsDate(offsetDays))).catch(() => null));
 }
 export async function isDayOff(offsetDays = 0): Promise<boolean> {
