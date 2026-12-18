@@ -67,7 +67,7 @@ const thumbBox: CSSProperties = { width: 68, height: 68, borderRadius: 16, backg
 const Thumb = ({ e, size = 68 }: { e: { name: string; demo?: string[]; muscle?: string }; size?: number }) => (
   <div style={{ ...thumbBox, width: size, height: size }}>{e.demo?.length ? <Anim img={e.demo} alt={e.name} h={size - 8} /> : <NoPhoto muscle={e.muscle} h={size - 10} />}</div>
 );
-const th: CSSProperties = { fontSize: 10.5, fontWeight: 700, color: F.muted, textTransform: 'uppercase', letterSpacing: '0.05em', padding: '0 0 4px' };
+const th: CSSProperties = { fontSize: 11, fontWeight: 700, color: F.muted, textTransform: 'uppercase', letterSpacing: '0.05em', padding: '0 0 4px' };
 const td: CSSProperties = { fontSize: 13.5, fontWeight: 600, padding: '5px 0', borderTop: `1px solid ${F.line}`, fontVariantNumeric: 'tabular-nums' };
 
 /** Une ligne d'exercice : photo animée (le mouvement) + nom + tableau des séries. Toucher = fiche complète de l'exercice. */

@@ -1,3 +1,4 @@
+import { errMsg } from '../../services/errors.ts';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { apiFetch } from '../../services/api.ts';
 import { T, tone, PageHeader, Screen, SectionTitle, Btn, Sheet, Field, inputStyle, Badge, Empty, Card, Kpi, KpiGrid, money, HeadBtn } from '../ui/Kit.tsx';
@@ -41,14 +42,14 @@ export default function PlanningScreen() {
 
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(''), 3500); };
   const load = useCallback(() => {
-    apiFetch<Planning>('/api/planning').then(x => { setP(x); setErr(''); }).catch(e => setErr(e instanceof Error ? e.message : String(e)));
+    apiFetch<Planning>('/api/planning').then(x => { setP(x); setErr(''); }).catch(e => setErr(errMsg(e)));
   }, []);
   useEffect(() => { load(); }, [load]);
 
   const post = async (path: string, body: object, label: string) => {
     setBusy(label);
     try { const r = await apiFetch<{ message?: string }>(path, { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } }); say(r.message?.split('\n')[0] ?? 'Fait'); load(); }
-    catch (e) { say(e instanceof Error ? e.message : String(e)); }
+    catch (e) { say(errMsg(e)); }
     finally { setBusy(''); }
   };
 
@@ -82,7 +83,7 @@ export default function PlanningScreen() {
       {(p.conflicts.length > 0 || p.heavyDays.length > 0 || p.turnarounds.length > 0 || p.incomplete.length > 0) && <>
         <SectionTitle>À surveiller</SectionTitle>
         {p.conflicts.map((c, i) => <Card key={`c${i}`} accent={T.bad} style={{ marginBottom: 8 }}>🚨 <b>{c.car}</b> réservée deux fois : {c.a} et {c.b} ({dm(c.from)} → {dm(c.to)})</Card>)}
-        {p.heavyDays.map(h => <Card key={`h${h.d}`} accent={T.warn} style={{ marginBottom: 8 }}>🧳 <b>{dm(h.d)}</b> : {h.arrivals.length} arrivée(s), {h.returns.length} retour(s) à l'aéroport → prévois de l'aide</Card>)}
+        {p.heavyDays.map(h => <Card key={`h${h.d}`} accent={T.warn} style={{ marginBottom: 8 }}>🧳 <b>{dm(h.d)}</b> : {h.arrivals.length} arrivée{h.arrivals.length > 1 ? 's' : ''}, {h.returns.length} retour{h.returns.length > 1 ? 's' : ''} à l'aéroport → prévois de l'aide</Card>)}
         {p.turnarounds.map((t, i) => <Card key={`t${i}`} style={{ marginBottom: 8 }}>⚡ <b>{dm(t.d)}</b> · {t.car} : rendue par {t.out}, reprise par {t.in} le même jour</Card>)}
         {p.incomplete.map(x => <Card key={`i${x.id}`} style={{ marginBottom: 8 }}>✏️ <b>{x.client}</b> ({x.car}, {dm(x.start)}) : manque {x.missing.join(', ')}</Card>)}
       </>}
@@ -94,15 +95,15 @@ export default function PlanningScreen() {
           <div style={{ display: 'flex', position: 'sticky', top: 0, background: T.surface, zIndex: 2 }}>
             <div style={{ width: NAME_W, flexShrink: 0, position: 'sticky', left: 0, background: T.surface, zIndex: 3 }} />
             {p.days.map(d => (
-              <div key={d} style={{ width: CELL, flexShrink: 0, textAlign: 'center', fontSize: 10, color: d.slice(8) === '01' ? T.text : T.muted, borderLeft: d.slice(8) === '01' ? `2px solid ${T.lineStrong}` : undefined, padding: '4px 0' }}>
+              <div key={d} style={{ width: CELL, flexShrink: 0, textAlign: 'center', fontSize: 11, color: d.slice(8) === '01' ? T.text : T.muted, borderLeft: d.slice(8) === '01' ? `2px solid ${T.lineStrong}` : undefined, padding: '4px 0' }}>
                 <div>{wd(d)}</div><b style={{ fontSize: 11 }}>{Number(d.slice(8))}</b>
               </div>
             ))}
           </div>
           {/* remplissage du jour */}
           <div style={{ display: 'flex', borderTop: `1px solid ${T.line}` }}>
-            <div style={{ width: NAME_W, flexShrink: 0, fontSize: 10.5, color: T.muted, padding: '4px 8px', position: 'sticky', left: 0, background: T.surface, zIndex: 1 }}>Rempli</div>
-            {p.fill.map(f => <div key={f.d} title={`${f.busy}/${f.cars}`} style={{ width: CELL, flexShrink: 0, textAlign: 'center', fontSize: 9.5, fontWeight: 700, padding: '4px 0', color: f.pct >= 100 ? '#fff' : T.text, background: f.pct >= 100 ? T.bad : tone(T.accent, Math.min(0.6, f.pct / 160)) }}>{f.pct}</div>)}
+            <div style={{ width: NAME_W, flexShrink: 0, fontSize: 11, color: T.muted, padding: '4px 8px', position: 'sticky', left: 0, background: T.surface, zIndex: 1 }}>Rempli</div>
+            {p.fill.map(f => <div key={f.d} title={`${f.busy}/${f.cars}`} style={{ width: CELL, flexShrink: 0, textAlign: 'center', fontSize: 11, fontWeight: 700, padding: '4px 0', color: f.pct >= 100 ? '#fff' : T.text, background: f.pct >= 100 ? T.bad : tone(T.accent, Math.min(0.6, f.pct / 160)) }}>{f.pct}</div>)}
           </div>
           {p.rows.map(r => {
             const off = r.car.available === false;
@@ -117,7 +118,7 @@ export default function PlanningScreen() {
                   return (
                     <button key={s.id} onClick={() => setSel({ seg: s, car: r.car.name })} title={`${s.client} ${dm(s.start)} → ${dm(s.end)}`}
                       style={{ position: 'absolute', left: NAME_W + a * CELL + 1, width: (endIdx - a) * CELL - 2, top: 5, height: 24, borderRadius: 7, border: s.conflict ? `2px solid ${T.bad}` : 'none', cursor: 'pointer',
-                        background: s.hors ? `repeating-linear-gradient(45deg, ${tone(color, 0.35)} 0 6px, ${tone(color, 0.15)} 6px 12px)` : tone(color, 0.85), color: '#fff', fontSize: 10.5, fontWeight: 700, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis', padding: '0 6px', textAlign: 'left' }}>
+                        background: s.hors ? `repeating-linear-gradient(45deg, ${tone(color, 0.35)} 0 6px, ${tone(color, 0.15)} 6px 12px)` : tone(color, 0.85), color: '#fff', fontSize: 11, fontWeight: 700, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis', padding: '0 6px', textAlign: 'left' }}>
                       {s.hors ? 'hors dispo' : s.client.split(' ')[0]}
                     </button>
                   );
@@ -144,7 +145,7 @@ export default function PlanningScreen() {
         <Btn style={{ marginTop: 8, width: '100%' }} disabled={!free.from || !free.to || free.to <= free.from || busy === 'free'} onClick={async () => {
           setBusy('free');
           try { const r = await apiFetch<{ cars: Array<{ name: string; price: number | null; margin: number }> }>(`/api/planning/libres?from=${free.from}&to=${free.to}`); setFree(f => ({ ...f, cars: r.cars })); }
-          catch (e) { say(e instanceof Error ? e.message : String(e)); } finally { setBusy(''); }
+          catch (e) { say(errMsg(e)); } finally { setBusy(''); }
         }}>Chercher</Btn>
         {free.cars && <div style={{ marginTop: 10 }}>
           <div style={{ fontSize: 11.5, color: T.muted, marginBottom: 6 }}>Pour toi seulement : ne l'annonce pas au client avant d'avoir vérifié.</div>

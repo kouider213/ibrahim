@@ -195,7 +195,7 @@ export const forme = {
   push: (sub: PushSubscriptionJSON) => post<{ ok: boolean }>('/api/forme/push', sub),
 };
 
-export const errText = (e: unknown) => { const m = e instanceof Error ? e.message : 'Erreur'; try { return (JSON.parse(m.replace(/^API \d+: /, '')) as { error?: string }).error ?? m; } catch { return m; } };
+export { errMsg as errText } from '../services/errors.ts';
 
 /** Photo → JPEG compressé (≤ maxPx) en data URL, pour l'envoi au serveur. */
 export async function compressImage(file: Blob, maxPx = 1280, quality = 0.82): Promise<string> {

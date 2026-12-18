@@ -7,7 +7,7 @@ import { business } from '../../services/api.ts';
 const C = {
   surface: 'var(--dz-surface)', border: 'rgba(var(--dz-ink-rgb),0.16)', accent: '#2f5bff', blue: '#e0304f',
   green: '#0a9a5e', red: '#e0304f', amber: '#b86e00', text: 'var(--dz-text)', muted: 'var(--dz-muted)',
-  font: '-apple-system, "Segoe UI", Roboto, sans-serif',
+  font: '"Geist", Inter, -apple-system, sans-serif',
 };
 
 type Sys = { cpu_percent?: number; ram_percent?: number; disk_percent?: number; disk_free_gb?: number; uptime_s?: number };

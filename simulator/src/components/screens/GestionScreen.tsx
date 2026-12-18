@@ -1,3 +1,5 @@
+import { askOk } from '../ui/Dialog';
+import { errMsg } from '../../services/errors.ts';
 import { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from '../../services/api.ts';
 import { T, PageHeader, Screen, Btn, Sheet, Field, inputStyle, Badge, Empty, HeadBtn, waLink } from '../ui/Kit.tsx';
@@ -45,7 +47,7 @@ export default function GestionScreen() {
 
   const load = useCallback(async () => {
     try { const r = await apiFetch<{ grille: Grille; prospects: Prospect[] }>('/api/gestion'); setG(r.grille); setPs(r.prospects); setErr(''); }
-    catch (e) { setErr(e instanceof Error ? e.message : 'Erreur'); }
+    catch (e) { setErr(errMsg(e)); }
   }, []);
   useEffect(() => { void load(); }, [load]);
 
@@ -74,7 +76,7 @@ export default function GestionScreen() {
         longueGestion: edit.longueGestion, meuble: edit.meuble, note: edit.note, inclus: (edit.inclus || '').split('\n') };
       const r = await apiFetch<{ grille: Grille }>('/api/gestion/grille', { method: 'PUT', body: JSON.stringify(body) });
       setG(r.grille); setEdit(null); flash('✅ Grille enregistrée — Dzaryx l\'utilise tout de suite');
-    } catch (e) { flash(e instanceof Error ? e.message : 'Erreur'); } finally { setBusy(false); }
+    } catch (e) { flash(errMsg(e)); } finally { setBusy(false); }
   };
   const resetGrille = async () => {
     setBusy(true);
@@ -84,7 +86,7 @@ export default function GestionScreen() {
   const patchP = async (body: Record<string, unknown>, done = '✅ Enregistré') => {
     setBusy(true);
     try { const r = await apiFetch<{ prospects: Prospect[] }>('/api/gestion/prospects', { method: 'POST', body: JSON.stringify(body) }); setPs(r.prospects); flash(done); return r.prospects; }
-    catch (e) { flash(e instanceof Error ? e.message : 'Erreur'); return null; } finally { setBusy(false); }
+    catch (e) { flash(errMsg(e)); return null; } finally { setBusy(false); }
   };
 
   if (err) return <Screen header={<PageHeader eyebrow="FIK" title="Gestion de biens" />}><Empty icon="⚠️" title="Chargement impossible" text={err} action={<Btn onClick={load}>Réessayer</Btn>} /></Screen>;
@@ -182,7 +184,7 @@ export default function GestionScreen() {
         <Sheet title={open.chat} subtitle={`Depuis le ${day(open.at)} · ${open.source}`} onClose={() => setOpen(null)}
           footer={<div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             {waLink(open.chat) && <Btn variant="primary" onClick={() => window.open(waLink(open.chat, msg) ?? '', '_blank')}>Ouvrir WhatsApp + message</Btn>}
-            <Btn variant="danger" onClick={async () => { if (await patchP({ chat: open.chat, remove: true }, 'Supprimé')) setOpen(null); }} disabled={busy}>Supprimer</Btn>
+            <Btn variant="danger" onClick={async () => { if ((await askOk(`Supprimer ${open.chat} de la liste ?`)) && await patchP({ chat: open.chat, remove: true }, 'Supprimé')) setOpen(null); }} disabled={busy}>Supprimer</Btn>
           </div>}>
           <div style={{ fontSize: 14, lineHeight: 1.5, whiteSpace: 'pre-wrap', marginBottom: 12 }}>« {open.text} »</div>
           <Field label="Où on en est">

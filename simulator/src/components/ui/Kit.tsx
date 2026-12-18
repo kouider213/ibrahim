@@ -41,7 +41,7 @@ const KIT_CSS = `
 @keyframes dzSheet{from{transform:translateY(105%)}to{transform:none}}
 @keyframes dzSpin{to{transform:rotate(360deg)}}
 .dz-kpi{container-type:inline-size}
-@container (max-width:96px){.dz-kpi-in{padding:11px 9px 12px!important}.dz-kpi-dot{display:none!important}.dz-kpi-lb{font-size:10.5px!important;letter-spacing:-0.02em!important}}
+@container (max-width:96px){.dz-kpi-in{padding:11px 9px 12px!important}.dz-kpi-dot{display:none!important}.dz-kpi-lb{font-size:11px!important;letter-spacing:-0.02em!important}}
 @keyframes dzPulse{0%,100%{box-shadow:0 0 0 0 var(--dzp)}50%{box-shadow:0 0 0 6px transparent}}
 @keyframes dzBlink{0%,100%{opacity:1}50%{opacity:.35}}
 button{-webkit-tap-highlight-color:transparent;transition:transform .16s cubic-bezier(.3,.7,.4,1),background .2s,border-color .2s,box-shadow .2s,color .2s,opacity .2s}
@@ -62,6 +62,8 @@ input[type=range]{accent-color:#3d6bff}
 `;
 if (typeof document !== 'undefined' && !document.getElementById('dz-kit-css')) {
   const st = document.createElement('style'); st.id = 'dz-kit-css'; st.textContent = KIT_CSS; document.head.appendChild(st);
+  // 18/12 : toute zone cliquable répond aussi au clavier (Entrée / Espace)
+  document.addEventListener('keydown', e => { const t = e.target as HTMLElement; if ((e.key === 'Enter' || e.key === ' ') && t?.getAttribute?.('role') === 'button' && t.tagName !== 'BUTTON') { e.preventDefault(); t.click(); } });
 }
 
 /** Fond de carte commun : verre fumé + liseré lumineux en haut (sombre), blanc + filet (clair). `accent` = halo de couleur en coin. */
@@ -150,7 +152,7 @@ export function Segmented<K extends string>({ items, value, onChange }: { items:
             display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '0 6px',
           }}>
             <Label size={15}>{it.label}</Label>
-            {it.count != null && <span className="dz-num" style={{ fontFamily: T.mono, fontSize: 10.5, fontWeight: 600, padding: '2px 6px', borderRadius: 6, background: on ? T.ink : 'rgba(var(--dz-ink-rgb),0.08)', color: on ? T.onInk : T.muted }}>{it.count}</span>}
+            {it.count != null && <span className="dz-num" style={{ fontFamily: T.mono, fontSize: 11, fontWeight: 600, padding: '2px 6px', borderRadius: 6, background: on ? T.ink : 'rgba(var(--dz-ink-rgb),0.08)', color: on ? T.onInk : T.muted }}>{it.count}</span>}
           </button>
         );
       })}
@@ -238,10 +240,10 @@ export function ActionBtn({ icon, label, onClick, color = T.accent, busy }: { ic
 }
 
 /** Interrupteur. */
-export function Toggle({ on, onChange, busy, colorOn = T.ok, colorOff = T.bad }: { on: boolean; onChange: () => void; busy?: boolean; colorOn?: string; colorOff?: string }) {
+export function Toggle({ on, onChange, busy, label, colorOn = T.ok, colorOff = T.bad }: { on: boolean; onChange: () => void; busy?: boolean; label?: string; colorOn?: string; colorOff?: string }) {
   const c = on ? colorOn : colorOff;
   return (
-    <button onClick={onChange} disabled={busy} aria-pressed={on} style={{
+    <button onClick={onChange} disabled={busy} role="switch" aria-checked={on} aria-label={label ?? (on ? 'Activé' : 'Désactivé')} style={{
       width: 52, height: 31, borderRadius: 99, border: 'none', position: 'relative', cursor: busy ? 'wait' : 'pointer',
       background: on ? c : (colorOff === T.bad ? tone(c, 0.3) : 'rgba(var(--dz-ink-rgb),0.16)'), transition: 'background .25s', flexShrink: 0, opacity: busy ? 0.6 : 1,
       boxShadow: on ? `0 0 16px -2px ${tone(c, 0.6)}` : 'none',
@@ -254,6 +256,13 @@ export function Toggle({ on, onChange, busy, colorOn = T.ok, colorOff = T.bad }:
 /** Feuille modale (glisse depuis le bas). Toujours rendue dans <body> : jamais cachée sous la barre du bas
  *  (16/11 : sur LIBERTÉ le bouton « Noter » restait sous la barre et Kouider ne pouvait pas valider). */
 export function Sheet({ title, subtitle, onClose, children, footer, accent: _accent = T.accent, z = 60 }: { title: ReactNode; subtitle?: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; accent?: string; z?: number; fixed?: boolean }) {
+  // 18/12 : on ferme aussi en tirant l'en-tête vers le bas, comme une vraie app iPhone
+  const box = useRef<HTMLDivElement>(null), y0 = useRef<number | null>(null);
+  const drag = {
+    onTouchStart: (e: React.TouchEvent) => { y0.current = e.touches[0]!.clientY; },
+    onTouchMove: (e: React.TouchEvent) => { if (y0.current == null || !box.current) return; const d = Math.max(0, e.touches[0]!.clientY - y0.current); box.current.style.transition = 'none'; box.current.style.transform = `translateY(${d}px)`; },
+    onTouchEnd: (e: React.TouchEvent) => { if (y0.current == null || !box.current) return; const d = e.changedTouches[0]!.clientY - y0.current; y0.current = null; if (d > 90) { onClose(); return; } box.current.style.transition = 'transform .2s'; box.current.style.transform = ''; },
+  };
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', k);
@@ -261,8 +270,8 @@ export function Sheet({ title, subtitle, onClose, children, footer, accent: _acc
   }, [onClose]);
   const node = (
     <div onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 1000 + z, background: 'rgba(0,0,0,0.55)', backdropFilter: 'blur(10px) saturate(140%)', WebkitBackdropFilter: 'blur(10px) saturate(140%)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', fontFamily: T.font, color: T.text, animation: 'dzFade .2s ease both' }}>
-      <div className="dz-sheet" onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: 560, maxHeight: '90dvh', display: 'flex', flexDirection: 'column', background: 'var(--dz-sheet)', borderRadius: '28px 28px 0 0', border: '1px solid var(--dz-card-line)', borderBottom: 'none', boxShadow: '0 -30px 80px -20px rgba(0,0,0,0.6)', animation: 'dzSheet .42s cubic-bezier(.16,.9,.3,1) both' }}>
-        <div style={{ padding: '10px 20px 12px', flexShrink: 0 }}>
+      <div ref={box} className="dz-sheet" role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : undefined} onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: 560, maxHeight: '90dvh', display: 'flex', flexDirection: 'column', background: 'var(--dz-sheet)', borderRadius: '28px 28px 0 0', border: '1px solid var(--dz-card-line)', borderBottom: 'none', boxShadow: '0 -30px 80px -20px rgba(0,0,0,0.6)', animation: 'dzSheet .42s cubic-bezier(.16,.9,.3,1) both' }}>
+        <div {...drag} style={{ padding: '10px 20px 12px', flexShrink: 0, touchAction: 'none' }}>
           <div style={{ width: 36, height: 5, borderRadius: 3, background: 'rgba(var(--dz-ink-rgb),0.2)', margin: '0 auto 16px' }} />
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
             <div style={{ flex: 1, minWidth: 0 }}>
@@ -303,7 +312,7 @@ export function Empty({ icon = '✨', title, text, action }: { icon?: string; ti
   return (
     <div style={{ textAlign: 'center', padding: '40px 22px', borderRadius: T.radius, ...glass(), borderStyle: 'dashed' }}>
       <div style={{ width: 56, height: 56, margin: '0 auto 16px', borderRadius: 18, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 26, color: T.muted, background: 'var(--dz-track)', border: '1px solid var(--dz-card-line)' }}>
-        {ic.icon ? <Icon name={ic.icon} size={24} /> : icon}
+        {ic.icon ? <Icon name={ic.icon} size={24} /> : ic.had ? <Icon name="sparkles" size={24} /> : icon}
       </div>
       <div style={{ fontFamily: T.display, fontSize: 17, fontWeight: 650, color: T.text, letterSpacing: '-0.03em' }}>{title}</div>
       {text && <div style={{ fontSize: 13.5, color: T.muted, marginTop: 6, lineHeight: 1.5 }}>{text}</div>}
@@ -317,7 +326,7 @@ export function Toast({ text }: { text: string }) {
   if (!text) return null;
   const bad = text.startsWith('❌');
   const node = (
-    <div style={{ position: 'fixed', top: 'calc(env(safe-area-inset-top, 0px) + 12px)', left: 16, right: 16, zIndex: 2000, padding: '13px 16px', borderRadius: 16, fontFamily: T.font, fontSize: 14, fontWeight: 600, color: bad ? '#fff' : T.onInk, background: bad ? '#d92d20' : T.ink, boxShadow: '0 20px 40px -14px rgba(0,0,0,0.6)', animation: 'dzIn .3s ease both', display: 'flex', alignItems: 'center', gap: 9 }}>
+    <div role={bad ? 'alert' : 'status'} style={{ position: 'fixed', top: 'calc(env(safe-area-inset-top, 0px) + 12px)', left: 16, right: 16, zIndex: 2000, padding: '13px 16px', borderRadius: 16, fontFamily: T.font, fontSize: 14, fontWeight: 600, color: bad ? '#fff' : T.onInk, background: bad ? '#d92d20' : T.ink, boxShadow: '0 20px 40px -14px rgba(0,0,0,0.6)', animation: 'dzIn .3s ease both', display: 'flex', alignItems: 'center', gap: 9 }}>
       <Label size={17} gap={9}>{text}</Label>
     </div>
   );
@@ -349,7 +358,7 @@ export function Screen({ header, children, toast, pad = true }: { header?: React
 /** Carte de contenu. `accent` = halo de couleur en coin + liseré teinté. */
 export function Card({ children, accent, onClick, style, pad = 16 }: { children: ReactNode; accent?: string; onClick?: () => void; style?: CSSProperties; pad?: number }) {
   return (
-    <div onClick={onClick} role={onClick ? 'button' : undefined} className={onClick ? 'dz-press' : undefined} style={{
+    <div onClick={onClick} role={onClick ? 'button' : undefined} tabIndex={onClick ? 0 : undefined} className={onClick ? 'dz-press' : undefined} style={{
       position: 'relative', ...glass(accent),
       borderRadius: T.radius, padding: pad, overflow: 'hidden', cursor: onClick ? 'pointer' : undefined, ...style,
     }}>
@@ -364,7 +373,7 @@ export function Avatar({ name, icon, color = T.accent, size = 42 }: { name?: str
   const ini = icon ?? (name ?? '?').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]?.toUpperCase()).join('');
   return (
     <div style={{ width: size, height: size, borderRadius: size * 0.34, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
-      background: `linear-gradient(145deg, ${tone(color, 0.28)}, ${tone(color, 0.1)})`, border: `1px solid ${tone(color, 0.25)}`, color, fontFamily: T.display, fontSize: icon ? size * 0.46 : size * 0.36, fontWeight: 650, letterSpacing: '-0.03em' }}>
+      background: `linear-gradient(145deg, ${tone(color, 0.28)}, ${tone(color, 0.1)})`, border: `1px solid ${tone(color, 0.25)}`, color, fontFamily: T.display, fontSize: icon ? size * 0.46 : Math.max(11, size * 0.36), fontWeight: 650, letterSpacing: '-0.03em' }}>
       {ic?.icon ? <Icon name={ic.icon} size={size * 0.48} /> : ini}
     </div>
   );

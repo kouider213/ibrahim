@@ -1,3 +1,13 @@
+## 18/12/2026 — Grand passage « plus pro » sur ce qui existe (app v403)
+- Démarrage : chaque page est un fichier à part (fichier principal 1,6 Mo → 0,72 Mo), les autres se chargent ensuite au calme.
+- `PageGuard` : une page qui plante affiche un message avec Retour / Réessayer au lieu d'un écran noir.
+- `Dialog` (askOk, askChoice, askText, tell) remplace les fenêtres grises de Safari : ne plus jamais utiliser confirm / prompt / alert.
+- `errMsg` : erreurs en français clair partout, plus de « API 500 ». Une suppression ratée est toujours signalée.
+- Agenda : 50 → 500 événements lus (il s'arrêtait au bout de quelques jours) et le planning de vie n'est plus compté comme des rendez-vous.
+- Demandes : numéro et message plus écrits deux fois, boutons entiers. Confirmation ajoutée avant de retirer un propriétaire.
+- Textes ≥ 11 px, boutons plus grands au doigt, champs à 16 px (pas de zoom iPhone), nom des boutons pour la lecture d'écran, clavier à chiffres pour les montants, panneaux fermables en tirant vers le bas, virgules françaises, une seule police.
+- Trop de lectures d'un coup (429) : l'app attend et réessaie une fois.
+
 ## 18/12/2026 — Associé : vie privée fermée, tâches FIK seulement (app v402)
 - L'associé voit et coche seulement les tâches rangées « FIK » et vraiment FIK ; les autres n'existent pas pour lui. Sur ces tâches, Kouider lit « … la voit aussi ».
 - Agenda : filtre plus strict (mots de la vie perso), et l'associé ne peut plus modifier, supprimer ni lister un RDV privé par un numéro inventé.

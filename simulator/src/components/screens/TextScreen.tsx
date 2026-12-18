@@ -463,10 +463,10 @@ export default function TextScreen({ onNavigateVoice, actor = 'kouider' }: Props
             background: wsConn ? '#0a9a5e' : '#e0304f',
             boxShadow: `0 0 8px ${wsConn ? '#0a9a5e' : '#e0304f'}`,
           }} />
-          <span style={{ fontFamily: 'Inter', fontSize: 16, fontWeight: 500, color: 'var(--dz-muted)', letterSpacing: '0.01em' }}>
+          <span style={{ fontFamily: '"Geist", Inter, sans-serif', fontSize: 16, fontWeight: 500, color: 'var(--dz-muted)', letterSpacing: '0.01em' }}>
             Dzaryx
           </span>
-          <span style={{ fontFamily: 'Inter', fontSize: 11, fontWeight: 400, color: `color-mix(in srgb, ${actorCol} 53%, transparent)`, letterSpacing: '0.02em' }}>
+          <span style={{ fontFamily: '"Geist", Inter, sans-serif', fontSize: 11, fontWeight: 400, color: `color-mix(in srgb, ${actorCol} 53%, transparent)`, letterSpacing: '0.02em' }}>
             {actor === 'kouider' ? 'Ton assistant' : 'Partenaire'}
           </span>
         </div>
@@ -503,7 +503,7 @@ export default function TextScreen({ onNavigateVoice, actor = 'kouider' }: Props
           <input
             autoFocus value={search} onChange={e => setSearch(e.target.value)}
             placeholder="Rechercher dans la conversation…"
-            style={{ width: '100%', background: 'rgba(var(--dz-ink-rgb),0.045)', border: '1px solid rgba(var(--dz-ink-rgb),0.14)', borderRadius: 12, padding: '9px 13px', color: 'var(--dz-text)', fontFamily: 'Inter', fontSize: 16, outline: 'none' }}
+            style={{ width: '100%', background: 'rgba(var(--dz-ink-rgb),0.045)', border: '1px solid rgba(var(--dz-ink-rgb),0.14)', borderRadius: 12, padding: '9px 13px', color: 'var(--dz-text)', fontFamily: '"Geist", Inter, sans-serif', fontSize: 16, outline: 'none' }}
           />
         </div>
       )}
@@ -534,7 +534,7 @@ export default function TextScreen({ onNavigateVoice, actor = 'kouider' }: Props
           />
         ))}
         {search.trim() && !msgs.some(m => m.text.toLowerCase().includes(search.trim().toLowerCase())) && (
-          <div style={{ textAlign: 'center', color: 'rgba(var(--dz-ink-rgb),0.4)', fontFamily: 'Inter', fontSize: 13, padding: 20 }}>Aucun résultat</div>
+          <div style={{ textAlign: 'center', color: 'rgba(var(--dz-ink-rgb),0.4)', fontFamily: '"Geist", Inter, sans-serif', fontSize: 13, padding: 20 }}>Aucun résultat</div>
         )}
         {streaming && streamingMsgId.current && (
           <TypingIndicator actorCol={actorCol} />
@@ -559,7 +559,7 @@ export default function TextScreen({ onNavigateVoice, actor = 'kouider' }: Props
                 </button>
               </div>
             ))}
-            <span style={{ fontFamily: 'Inter', fontSize: 11, color: 'var(--dz-muted)' }}>
+            <span style={{ fontFamily: '"Geist", Inter, sans-serif', fontSize: 11, color: 'var(--dz-muted)' }}>
               {selectedImages.length} photo{selectedImages.length > 1 ? 's' : ''} — dis "enregistre pour le [voiture]" pour les ranger
             </span>
           </div>
@@ -612,7 +612,7 @@ export default function TextScreen({ onNavigateVoice, actor = 'kouider' }: Props
             style={{
               flex: 1, background: 'transparent', border: 'none',
               padding: '8px 0', color: 'var(--dz-text, rgb(12,14,26))', caretColor: 'var(--dz-text, rgb(12,14,26))',
-              fontFamily: 'Inter', fontSize: 16, fontWeight: 400,
+              fontFamily: '"Geist", Inter, sans-serif', fontSize: 16, fontWeight: 400,
               resize: 'none', outline: 'none', lineHeight: 1.5, maxHeight: 100, overflowY: 'auto',
             }}
           />
@@ -732,7 +732,7 @@ function parseMessage(text: string): { displayText: string; media: MediaItem[] }
 function RichText({ text, color }: { text: string; color: string }) {
   const parts = text.split(URL_RE);
   return (
-    <p style={{ fontFamily: 'Inter', fontSize: 14, fontWeight: 300, lineHeight: 1.65, margin: 0, color, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+    <p style={{ fontFamily: '"Geist", Inter, sans-serif', fontSize: 14, fontWeight: 300, lineHeight: 1.65, margin: 0, color, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
       {parts.map((part, i) => {
         if (!URL_IS.test(part)) return part;
         const isDoc = DOC_EXT.test(part);
@@ -747,7 +747,7 @@ function RichText({ text, color }: { text: string; color: string }) {
                 display: 'inline-flex', alignItems: 'center', gap: 6,
                 background: 'rgba(184,110,0,0.12)', border: '1px solid rgba(184,110,0,0.35)',
                 borderRadius: 8, padding: '5px 10px', textDecoration: 'none',
-                color: '#b86e00', fontFamily: 'Inter', fontSize: 11, fontWeight: 600,
+                color: '#b86e00', fontFamily: '"Geist", Inter, sans-serif', fontSize: 11, fontWeight: 600,
                 marginTop: 4, wordBreak: 'break-all',
               }}>
               {icon} {fname} ⬇
@@ -795,7 +795,7 @@ function Chart({ spec }: { spec: ChartSpec }) {
   const card = (children: React.ReactNode) => (
     <div ref={cardRef} style={{ background: 'rgba(var(--dz-ink-rgb),0.03)', border: '1px solid rgba(var(--dz-ink-rgb),0.1)', borderRadius: 14, padding: '14px 14px 12px', margin: '8px 0', position: 'relative' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, gap: 8 }}>
-        {spec.title ? <div style={{ fontFamily: 'Inter', fontSize: 13, fontWeight: 600, color: 'var(--dz-text)' }}>{spec.title}</div> : <span />}
+        {spec.title ? <div style={{ fontFamily: '"Geist", Inter, sans-serif', fontSize: 13, fontWeight: 600, color: 'var(--dz-text)' }}>{spec.title}</div> : <span />}
         <button onClick={saveChart} title="Télécharger le graphique" data-html2canvas-ignore="true"
           style={{ background: 'rgba(var(--dz-ink-rgb),0.045)', border: '1px solid rgba(var(--dz-ink-rgb),0.14)', borderRadius: 10, padding: '4px 8px', cursor: 'pointer', color: 'var(--dz-muted)', fontSize: 13, flexShrink: 0 }}>
           ⤓
@@ -826,8 +826,8 @@ function Chart({ spec }: { spec: ChartSpec }) {
           {data.map((d, i) => (
             <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 5 }}>
               <span style={{ width: 10, height: 10, borderRadius: 3, background: CHART_COLORS[i % CHART_COLORS.length], flexShrink: 0 }} />
-              <span style={{ fontFamily: 'Inter', fontSize: 12, color: 'var(--dz-muted)', flex: 1 }}>{d.label}</span>
-              <span style={{ fontFamily: 'Inter', fontSize: 12, color: 'var(--dz-text)', fontWeight: 600 }}>{fmt(d.value)}</span>
+              <span style={{ fontFamily: '"Geist", Inter, sans-serif', fontSize: 12, color: 'var(--dz-muted)', flex: 1 }}>{d.label}</span>
+              <span style={{ fontFamily: '"Geist", Inter, sans-serif', fontSize: 12, color: 'var(--dz-text)', fontWeight: 600 }}>{fmt(d.value)}</span>
             </div>
           ))}
         </div>
@@ -842,8 +842,8 @@ function Chart({ spec }: { spec: ChartSpec }) {
       {data.map((d, i) => (
         <div key={i}>
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3 }}>
-            <span style={{ fontFamily: 'Inter', fontSize: 12, color: 'var(--dz-muted)' }}>{d.label}</span>
-            <span style={{ fontFamily: 'Inter', fontSize: 12, color: 'var(--dz-text)', fontWeight: 600 }}>{fmt(d.value)}</span>
+            <span style={{ fontFamily: '"Geist", Inter, sans-serif', fontSize: 12, color: 'var(--dz-muted)' }}>{d.label}</span>
+            <span style={{ fontFamily: '"Geist", Inter, sans-serif', fontSize: 12, color: 'var(--dz-text)', fontWeight: 600 }}>{fmt(d.value)}</span>
           </div>
           <div style={{ height: 9, background: 'rgba(var(--dz-ink-rgb),0.053)', borderRadius: 5, overflow: 'hidden' }}>
             <div style={{ height: '100%', width: `${Math.max(2, (d.value / max) * 100)}%`, background: CHART_COLORS[i % CHART_COLORS.length], borderRadius: 5, transition: 'width 0.5s ease' }} />
@@ -941,7 +941,7 @@ function MessageBubble({ msg, actorCol, onRegenerate, onEdit }: { msg: Message; 
               onClick={e => { e.stopPropagation(); downloadFile(lightbox); }}
               style={{
                 background: '#2f5bff22', border: '1px solid #2f5bff66', borderRadius: 10,
-                color: '#2f5bff', fontFamily: 'Inter', fontSize: 12, fontWeight: 600,
+                color: '#2f5bff', fontFamily: '"Geist", Inter, sans-serif', fontSize: 12, fontWeight: 600,
                 padding: '8px 20px', cursor: 'pointer',
               }}
             ><Ico e="⬇" />Enregistrer</button>
@@ -949,7 +949,7 @@ function MessageBubble({ msg, actorCol, onRegenerate, onEdit }: { msg: Message; 
               onClick={() => setLightbox(null)}
               style={{
                 background: '#e0304f22', border: '1px solid #e0304f66', borderRadius: 10,
-                color: '#e0304f', fontFamily: 'Inter', fontSize: 12, fontWeight: 600,
+                color: '#e0304f', fontFamily: '"Geist", Inter, sans-serif', fontSize: 12, fontWeight: 600,
                 padding: '8px 20px', cursor: 'pointer',
               }}
             >✕ Fermer</button>
@@ -1002,7 +1002,7 @@ function MessageBubble({ msg, actorCol, onRegenerate, onEdit }: { msg: Message; 
                       style={{
                         position: 'absolute', bottom: 6, right: 6,
                         background: 'rgba(0,0,0,0.65)', border: '1px solid rgba(var(--dz-ink-rgb),0.16)',
-                        borderRadius: 8, color: '#fff', fontFamily: 'Inter', fontSize: 13.5,
+                        borderRadius: 8, color: '#fff', fontFamily: '"Geist", Inter, sans-serif', fontSize: 13.5,
                         padding: '4px 10px', cursor: 'pointer',
                       }}
                     ><Ico e="⬇" />Enregistrer</button>
@@ -1029,8 +1029,8 @@ function MessageBubble({ msg, actorCol, onRegenerate, onEdit }: { msg: Message; 
                     >
                       <span style={{ fontSize: 22 }}>{icon}</span>
                       <div>
-                        <div style={{ fontFamily: 'Inter', fontSize: 11, fontWeight: 600, color: '#2f5bff' }}>{filename}</div>
-                        <div style={{ fontFamily: 'Inter', fontSize: 13, color: 'rgba(47,91,255,0.55)', marginTop: 2 }}>
+                        <div style={{ fontFamily: '"Geist", Inter, sans-serif', fontSize: 11, fontWeight: 600, color: '#2f5bff' }}>{filename}</div>
+                        <div style={{ fontFamily: '"Geist", Inter, sans-serif', fontSize: 13, color: 'rgba(47,91,255,0.55)', marginTop: 2 }}>
                           Appuyer pour télécharger
                         </div>
                       </div>
@@ -1042,7 +1042,7 @@ function MessageBubble({ msg, actorCol, onRegenerate, onEdit }: { msg: Message; 
             </>
           )}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 8, gap: 8 }}>
-            <span style={{ fontFamily: 'Inter', fontSize: 13, fontWeight: 400, color: isUser ? 'rgba(255,255,255,0.5)' : 'var(--dz-faint)' }}>{msg.ts}</span>
+            <span style={{ fontFamily: '"Geist", Inter, sans-serif', fontSize: 13, fontWeight: 400, color: isUser ? 'rgba(255,255,255,0.5)' : 'var(--dz-faint)' }}>{msg.ts}</span>
             <div style={{ display: 'flex', gap: 6 }}>
             {isUser && onEdit && (
               <button
@@ -1051,8 +1051,8 @@ function MessageBubble({ msg, actorCol, onRegenerate, onEdit }: { msg: Message; 
                 style={{
                   display: 'flex', alignItems: 'center', gap: 6,
                   background: 'rgba(255,255,255,0.14)', border: 'none',
-                  borderRadius: 14, padding: '5px 12px', cursor: 'pointer',
-                  color: 'rgba(255,255,255,0.85)', fontFamily: 'Inter', fontSize: 12, fontWeight: 600,
+                  borderRadius: 14, minHeight: 34, padding: '5px 12px', cursor: 'pointer',
+                  color: 'rgba(255,255,255,0.85)', fontFamily: '"Geist", Inter, sans-serif', fontSize: 12, fontWeight: 600,
                 }}
               >
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
@@ -1066,8 +1066,8 @@ function MessageBubble({ msg, actorCol, onRegenerate, onEdit }: { msg: Message; 
                 style={{
                   display: 'flex', alignItems: 'center', gap: 6,
                   background: 'rgba(var(--dz-ink-rgb),0.045)', border: '1px solid rgba(var(--dz-ink-rgb),0.14)',
-                  borderRadius: 14, padding: '5px 12px', cursor: 'pointer',
-                  color: 'var(--dz-muted)', fontFamily: 'Inter', fontSize: 12, fontWeight: 500,
+                  borderRadius: 14, minHeight: 34, padding: '5px 12px', cursor: 'pointer',
+                  color: 'var(--dz-muted)', fontFamily: '"Geist", Inter, sans-serif', fontSize: 12, fontWeight: 500,
                 }}
               >
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
@@ -1081,9 +1081,9 @@ function MessageBubble({ msg, actorCol, onRegenerate, onEdit }: { msg: Message; 
                   display: 'flex', alignItems: 'center', gap: 6,
                   background: copied ? `color-mix(in srgb, ${actorCol} 13%, transparent)` : 'rgba(var(--dz-ink-rgb),0.045)',
                   border: `1px solid ${copied ? actorCol : 'rgba(var(--dz-ink-rgb),0.14)'}`,
-                  borderRadius: 14, padding: '5px 12px', cursor: 'pointer',
+                  borderRadius: 14, minHeight: 34, padding: '5px 12px', cursor: 'pointer',
                   color: copied ? actorCol : 'rgb(91,95,114)',
-                  fontFamily: 'Inter', fontSize: 12, fontWeight: 500, transition: 'all 0.2s',
+                  fontFamily: '"Geist", Inter, sans-serif', fontSize: 12, fontWeight: 500, transition: 'all 0.2s',
                 }}
               >
                 {copied ? (

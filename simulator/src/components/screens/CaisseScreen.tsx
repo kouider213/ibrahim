@@ -1,3 +1,4 @@
+import { errMsg } from '../../services/errors.ts';
 import { useState, useEffect, useCallback } from 'react';
 import { business, type CashEntry } from '../../services/api.ts';
 import { T, Screen, PageHeader, HeadBtn, Sheet, Field, inputStyle, Btn, Card, Badge, Empty, KpiGrid, Kpi, SectionTitle, Segmented, Chips, Avatar, tone } from '../ui/Kit.tsx';
@@ -36,7 +37,7 @@ export default function CaisseScreen() {
     try {
       await business.cashAdd({ kind: f.kind, category: f.category, label: f.label, amount, currency: f.currency });
       flash('✅ Mouvement ajouté'); setShow(false); setF(empty); await load();
-    } catch (e) { flash(e instanceof Error ? e.message : 'Erreur'); }
+    } catch (e) { flash(errMsg(e)); }
     finally { setBusy(''); }
   };
 

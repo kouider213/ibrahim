@@ -1,3 +1,4 @@
+import { askOk } from '../components/ui/Dialog.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { forme, errText, compressImage, vibrate, type MachineScan, type MachineEx } from './api.ts';
@@ -104,7 +105,7 @@ export default function ScanScreen({ toast }: { toast: (t: string) => void }) {
                 <div style={{ fontWeight: 600, fontSize: 15 }}>{h.machine}</div>
                 <div style={{ fontSize: 12.5, color: F.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{h.exercises.length} exercices · {h.exercises.map(e => e.name).join(' · ')}</div>
               </div>
-              <button aria-label="Supprimer" onClick={async e => { e.stopPropagation(); if (!confirm(`Retirer « ${h.machine} » ?`)) return; try { setHist((await forme.delMachine(h.id)).machines); if (scan?.id === h.id) setScan(null); } catch (x) { toast(errText(x)); } }} style={{ background: 'none', border: 'none', color: F.muted, fontSize: 16, cursor: 'pointer', padding: 8 }}>✕</button>
+              <button aria-label="Supprimer" onClick={async e => { e.stopPropagation(); if (!(await askOk(`Retirer « ${h.machine} » ?`))) return; try { setHist((await forme.delMachine(h.id)).machines); if (scan?.id === h.id) setScan(null); } catch (x) { toast(errText(x)); } }} style={{ background: 'none', border: 'none', color: F.muted, fontSize: 16, cursor: 'pointer', padding: 8 }}>✕</button>
             </div>
           ))}
         </div>

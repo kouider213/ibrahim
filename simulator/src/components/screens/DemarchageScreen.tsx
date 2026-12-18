@@ -1,3 +1,5 @@
+import { askText, askOk } from '../ui/Dialog.tsx';
+import { errMsg } from '../../services/errors.ts';
 import { useState, useEffect, useCallback } from 'react';
 import { business, type ProspectRow, type ProspectsOverview } from '../../services/api.ts';
 import { Hero, StatCard, SkeletonCards, SearchPill } from '../ui/Premium.tsx';
@@ -6,7 +8,7 @@ import { Ico, Label } from '../ui/Icon.tsx';
 const C = {
   bg: 'var(--dz-bg)', surface: 'var(--dz-surface)', border: 'rgba(var(--dz-ink-rgb),0.16)',
   accent: '#2f5bff', gold: '#b86e00', blue: '#2f5bff', wa: '#25d366', red: '#e0304f', text: 'var(--dz-text)', muted: 'var(--dz-muted)',
-  font: '-apple-system, "Segoe UI", Roboto, sans-serif',
+  font: '"Geist", Inter, -apple-system, sans-serif',
 };
 
 const SEGMENT: Record<string, string> = {
@@ -49,7 +51,7 @@ function openDevis(p: ProspectRow, onOpen?: (page: string) => void) {
   } catch { /* stockage indisponible : la page Devis s'ouvre vide */ }
   onOpen?.('devis');
 }
-const btn = (bg: string, color: string) => ({ background: bg, color, border: 'none', borderRadius: 9, padding: '8px 12px', fontSize: 12, fontWeight: 700, cursor: 'pointer' } as const);
+const btn = (bg: string, color: string) => ({ background: bg, color, border: 'none', borderRadius: 9, minHeight: 38, padding: '8px 12px', fontSize: 13, fontWeight: 600, cursor: 'pointer' } as const);
 
 export default function DemarchageScreen({ onOpen }: { onOpen?: (page: string) => void }) {
   const [data, setData] = useState<ProspectsOverview | null>(null);
@@ -68,7 +70,7 @@ export default function DemarchageScreen({ onOpen }: { onOpen?: (page: string) =
 
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(''), 3500); };
   const act = async (fn: () => Promise<unknown>, ok: string) => {
-    try { await fn(); say(ok); await load(); } catch (e) { say(`❌ ${e instanceof Error ? e.message : 'Erreur'}`); }
+    try { await fn(); say(ok); await load(); } catch (e) { say(`❌ ${errMsg(e)}`); }
   };
 
   const rows = data?.prospects ?? [];
@@ -125,16 +127,16 @@ export default function DemarchageScreen({ onOpen }: { onOpen?: (page: string) =
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <div style={{ flex: 1 }}>
                 <div style={{ fontSize: 14, fontWeight: 700 }}><Label size={16}>{ap.enabled ? '✅ Démarchage auto actif' : '⏸️ Démarchage auto en pause'}</Label></div>
-                <div style={{ fontSize: 11.5, color: C.muted, marginTop: 2 }}>Chaque jour à 10h (Oran) · {ap.per_day} mail(s)/jour{(data.mode ?? 'sites') !== 'sites' ? ' + 1 grand compte' : ''}</div>
+                <div style={{ fontSize: 11.5, color: C.muted, marginTop: 2 }}>Chaque jour à 10h (Oran) · {ap.per_day} mail{ap.per_day > 1 ? 's' : ''} par jour{(data.mode ?? 'sites') !== 'sites' ? ' + 1 grand compte' : ''}</div>
               </div>
               <button onClick={() => act(() => business.prospectsAutopilot({ enabled: !ap.enabled }), ap.enabled ? 'Démarchage mis en pause' : 'Démarchage réactivé')}
                 style={btn(ap.enabled ? 'rgba(224,48,79,0.15)' : 'rgba(47,91,255,0.18)', ap.enabled ? C.red : C.accent)}>{ap.enabled ? 'Pause' : 'Activer'}</button>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 11 }}>
               <span style={{ fontSize: 12, color: C.muted }}>Mails par jour</span>
-              <button disabled={ap.per_day <= 1} onClick={() => act(() => business.prospectsAutopilot({ per_day: ap.per_day - 1 }), `${ap.per_day - 1} mails/jour`)} style={btn('rgba(var(--dz-ink-rgb),0.054)', C.text)}>−</button>
+              <button aria-label="Retirer" disabled={ap.per_day <= 1} onClick={() => act(() => business.prospectsAutopilot({ per_day: ap.per_day - 1 }), `${ap.per_day - 1} mails/jour`)} style={btn('rgba(var(--dz-ink-rgb),0.054)', C.text)}>−</button>
               <span style={{ fontSize: 15, fontWeight: 800, minWidth: 20, textAlign: 'center' }}>{ap.per_day}</span>
-              <button disabled={ap.per_day >= 15} onClick={() => act(() => business.prospectsAutopilot({ per_day: ap.per_day + 1 }), `${ap.per_day + 1} mails/jour`)} style={btn('rgba(var(--dz-ink-rgb),0.054)', C.text)}>+</button>
+              <button aria-label="Ajouter" disabled={ap.per_day >= 15} onClick={() => act(() => business.prospectsAutopilot({ per_day: ap.per_day + 1 }), `${ap.per_day + 1} mails/jour`)} style={btn('rgba(var(--dz-ink-rgb),0.054)', C.text)}>+</button>
               <div style={{ flex: 1 }} />
               <button onClick={() => act(() => business.prospectsRun(), '🚀 Lancé — récap en notification dans quelques minutes')} style={btn(C.accent, '#ffffff')}><Ico e="🚀" />Lancer maintenant</button>
             </div>
@@ -156,9 +158,9 @@ export default function DemarchageScreen({ onOpen }: { onOpen?: (page: string) =
             {(data.mode ?? 'sites') !== 'conciergerie' && (
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginTop: 8 }}>
                 <div style={{ flex: 1, fontSize: 11.5, lineHeight: 1.45 }}><Ico e="📍" />{(data.cities ?? []).join(' · ')}</div>
-                <button onClick={() => {
-                  const v = window.prompt('Villes à démarcher, séparées par des virgules (ex : Liège Belgique, Lyon France, Oran Algérie)',
-                    (data.cities ?? []).map(c => c.replace(', ', ' ')).join(', '));
+                <button onClick={async () => {
+                  const v = (await askText('Villes à démarcher, séparées par des virgules (ex : Liège Belgique, Lyon France, Oran Algérie)',
+                    (data.cities ?? []).map(c => c.replace(', ', ' ')).join(', ')));
                   if (v === null) return;
                   const list = v.split(/[,;\n]/).map(x => x.trim()).filter(Boolean);
                   if (list.length) act(() => business.prospectsAutopilot({ cities: list }), `${list.length} ville(s) enregistrée(s)`);
@@ -236,7 +238,7 @@ export default function DemarchageScreen({ onOpen }: { onOpen?: (page: string) =
                 <div style={{ fontSize: 11.5, color: C.muted, marginBottom: 7 }}>{r.phone}</div>
                 <div style={{ fontSize: 12.5, lineHeight: 1.45, whiteSpace: 'pre-wrap', background: 'rgba(var(--dz-ink-rgb),0.03)', borderRadius: 9, padding: 9, marginBottom: 9 }}>{r.whatsapp_message}</div>
                 <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
-                  {r.status !== 'a_contacter' && <button onClick={() => { if (window.confirm(`Envoyer ce message WhatsApp à ${r.company} (+${r.whatsapp_number}) ?`)) act(() => business.prospectWhatsappSend(r.id), `💬 Envoyé à ${r.company}`); }}
+                  {r.status !== 'a_contacter' && <button onClick={async () => { if ((await askOk(`Envoyer ce message WhatsApp à ${r.company} (+${r.whatsapp_number}) ?`))) act(() => business.prospectWhatsappSend(r.id), `💬 Envoyé à ${r.company}`); }}
                     style={btn(C.wa, '#ffffff')}><Ico e="📤" />Envoyer</button>}
                   <button onClick={() => window.open(`https://wa.me/${r.whatsapp_number}?text=${encodeURIComponent(r.whatsapp_message ?? '')}`, '_blank')} style={btn('rgba(10,154,94,0.2)', C.wa)}>Ouvrir WhatsApp</button>
                   <button onClick={() => act(() => business.prospectWhatsappSent(r.id, true), `Noté : message envoyé à ${r.company}`)} style={btn('rgba(47,91,255,0.18)', C.accent)}>✓ Envoyé</button>

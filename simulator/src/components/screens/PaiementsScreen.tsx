@@ -1,3 +1,5 @@
+import { askText, tell, askOk } from '../ui/Dialog.tsx';
+import { errMsg as errText } from '../../services/errors.ts';
 import { useState, useEffect, useCallback } from 'react';
 import { business, type BillingRow, type BillingOverview } from '../../services/api.ts';
 import { Hero, StatCard, SkeletonCards } from '../ui/Premium.tsx';
@@ -10,9 +12,9 @@ import { T, Toggle } from '../ui/Kit.tsx';
 const C = {
   surface: 'var(--dz-surface)', border: 'rgba(var(--dz-ink-rgb),0.16)',
   accent: '#2f5bff', gold: '#b86e00', red: '#e0304f', text: 'var(--dz-text)', muted: 'var(--dz-muted)',
-  font: '-apple-system, "Segoe UI", Roboto, sans-serif',
+  font: '"Geist", Inter, -apple-system, sans-serif',
 };
-const btn = (bg: string, color: string) => ({ background: bg, color, border: 'none', borderRadius: 9, padding: '8px 11px', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: C.font } as const);
+const btn = (bg: string, color: string) => ({ background: bg, color, border: 'none', borderRadius: 9, minHeight: 38, padding: '8px 11px', fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: C.font } as const);
 /** Étiquette : ce qu'il faut VRAIMENT payer (Railway) vs facultatif ; gratuits indispensables à garder gratuits */
 const badge = (r: BillingRow) => r.mandatory ? { label: 'OBLIGATOIRE', color: C.red }
   : r.kind === 'gratuit' ? (r.level === 'vital' ? { label: 'GRATUIT · INDISPENSABLE', color: C.accent } : { label: 'GRATUIT', color: C.accent })
@@ -20,10 +22,6 @@ const badge = (r: BillingRow) => r.mandatory ? { label: 'OBLIGATOIRE', color: C.
 const STATE: Record<string, { icon: string; color: string }> = {
   ok: { icon: '🟢', color: C.accent }, soon: { icon: '🟠', color: C.gold }, late: { icon: '🔴', color: C.red },
   out: { icon: '🔴', color: C.red }, unknown: { icon: '⚪', color: C.muted },
-};
-const errText = (e: unknown) => {
-  const m = e instanceof Error ? e.message : 'Erreur';
-  try { return (JSON.parse(m.replace(/^API \d+: /, '')) as { error?: string }).error ?? m; } catch { return m; }
 };
 /** « 9/11/2026 », « 09-11-2026 » ou « 2026-11-09 » → AAAA-MM-JJ */
 function parseDate(v: string): string | null {
@@ -65,7 +63,7 @@ export default function PaiementsScreen() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 7, marginBottom: 14 }}>
             <StatCard icon="⚠️" value={String(urgent.length)} label="À REGARDER" color={urgent.length ? C.red : C.accent} />
             <StatCard icon="❔" value={String(unknown.length)} label="DATE À REMPLIR" color={C.gold} />
-            <StatCard icon="🧠" value={data?.claudeSpent7d != null ? `${data.claudeSpent7d.toFixed(1)} $` : '—'} label="CLAUDE 7 JOURS" color="#2f5bff" />
+            <StatCard icon="🧠" value={data?.claudeSpent7d != null ? `${data.claudeSpent7d.toFixed(1).replace('.', ',')} $` : '—'} label="CLAUDE 7 JOURS" color="#2f5bff" />
           </div>
 
           <div style={{ background: 'rgba(224,48,79,0.08)', border: '1px solid rgba(224,48,79,0.35)', borderRadius: 14, padding: 12, marginBottom: 10, fontSize: 12.5, lineHeight: 1.5 }}>
@@ -104,27 +102,27 @@ export default function PaiementsScreen() {
 function Card({ r, open, onToggle, act }: { r: BillingRow; open: boolean; onToggle: () => void; act: (fn: () => Promise<{ message?: string }>) => Promise<void> }) {
   const st = STATE[r.state] ?? STATE['unknown']!;
   const lv = badge(r);
-  const setDate = () => {
-    const v = window.prompt(`Prochain paiement de ${r.name} (JJ/MM/AAAA)`, r.due ? r.due.split('-').reverse().join('/') : '');
+  const setDate = async () => {
+    const v = (await askText(`Prochain paiement de ${r.name} (JJ/MM/AAAA)`, r.due ? r.due.split('-').reverse().join('/') : ''));
     if (v === null) return;
     const d = v.trim() ? parseDate(v) : '';
-    if (d === null) { window.alert('Date non comprise. Exemple : 09/11/2026'); return; }
+    if (d === null) { void tell('Date non comprise. Exemple : 09/11/2026'); return; }
     void act(() => business.billingUpdate(r.id, { due: d }));
   };
-  const setAmount = () => {
-    const v = window.prompt(`Montant réel de ${r.name} (ex. 6 € / mois)`, r.amount ?? '');
+  const setAmount = async () => {
+    const v = (await askText(`Montant réel de ${r.name} (ex. 6 € / mois)`, r.amount ?? ''));
     if (v !== null) void act(() => business.billingUpdate(r.id, { amount: v }));
   };
-  const setBalance = () => {
-    const v = window.prompt(`Crédit restant sur ${r.name} en $ (ex. après une recharge de 50 $ : 50)`);
+  const setBalance = async () => {
+    const v = (await askText(`Crédit restant sur ${r.name} en $ (ex. après une recharge de 50 $ : 50)`, '', { kind: 'amount' }));
     if (v === null) return;
     const n = Number(v.replace(',', '.').replace(/[^\d.]/g, ''));
-    if (!(n >= 0)) { window.alert('Montant non compris'); return; }
+    if (!(n >= 0)) { void tell('Montant non compris'); return; }
     void act(() => business.billingUpdate(r.id, { balance: n }));
   };
   return (
     <div style={{ background: C.surface, border: `1px solid ${r.state === 'late' || r.state === 'out' ? 'rgba(224,48,79,0.5)' : C.border}`, borderRadius: 13, padding: 12, marginBottom: 8 }}>
-      <div onClick={onToggle} style={{ cursor: 'pointer' }}>
+      <div role="button" tabIndex={0} onClick={onToggle} style={{ cursor: 'pointer' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <span style={{ width: 9, height: 9, borderRadius: '50%', background: st.color, boxShadow: `0 0 8px ${st.color}`, flexShrink: 0 }} />
           <span style={{ fontSize: 14, fontWeight: 700, flex: 1 }}>{r.name}</span>
@@ -140,7 +138,7 @@ function Card({ r, open, onToggle, act }: { r: BillingRow; open: boolean; onTogg
           {r.note && <div style={{ color: C.muted }}>📝 {r.note}</div>}
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 9 }}>
             {r.payUrl && <button onClick={() => window.open(r.payUrl, '_blank')} style={btn('rgba(184,110,0,0.18)', C.gold)}><Ico e="💳" />Payer</button>}
-            {r.kind !== 'gratuit' && r.kind !== 'credits' && r.id !== 'railway' && r.id !== 'domain' && <button onClick={() => { if (window.confirm(`${r.name} payé ? (l'échéance passe au ${r.period === 'an' ? 'an' : 'mois'} suivant)`)) void act(() => business.billingUpdate(r.id, { paid: true })); }} style={btn('rgba(47,91,255,0.18)', C.accent)}>✓ Payé</button>}
+            {r.kind !== 'gratuit' && r.kind !== 'credits' && r.id !== 'railway' && r.id !== 'domain' && <button onClick={async () => { if ((await askOk(`${r.name} payé ? (l'échéance passe au ${r.period === 'an' ? 'an' : 'mois'} suivant)`))) void act(() => business.billingUpdate(r.id, { paid: true })); }} style={btn('rgba(47,91,255,0.18)', C.accent)}>✓ Payé</button>}
             {r.kind === 'credits' && <button onClick={setBalance} style={btn('rgba(47,91,255,0.18)', C.accent)}><Ico e="💰" />J'ai rechargé</button>}
             {r.kind !== 'gratuit' && !((r.id === 'railway' || r.id === 'domain') && r.live) && <button onClick={setDate} style={btn('rgba(var(--dz-ink-rgb),0.054)', C.text)}><Ico e="📅" />Date</button>}
             {r.kind !== 'gratuit' && <button onClick={setAmount} style={btn('rgba(var(--dz-ink-rgb),0.054)', C.text)}>Montant</button>}

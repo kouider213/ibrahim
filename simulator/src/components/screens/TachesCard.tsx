@@ -1,6 +1,7 @@
 // 27/11 — MES TÂCHES sur la page Aujourd'hui : ce que Kouider a demandé à Dzaryx de lui rappeler
 // (« lundi appeler le médecin pour ma femme »). Cocher = fait, Demain, autre jour, supprimer, ajouter.
 // Les mêmes tâches arrivent en message à 8h, à l'heure dite et à 20h30 si pas faites. Compte Kouider seulement (403 → caché).
+import { errMsg } from '../../services/errors.ts';
 import { useCallback, useEffect, useState } from 'react';
 import { apiFetch, getAssoc } from '../../services/api.ts';
 import { T, tone, glass, Badge, SectionTitle, inputStyle, waLink } from '../ui/Kit.tsx';
@@ -35,7 +36,7 @@ function MoveRow({ m, onTick }: { m: Move; onTick: (id: string, label: string, d
   const c = m.kind === 'arrivee' ? '#3d6bff' : '#8b5cf6';
   return (
     <div style={{ borderTop: '1px solid var(--dz-card-line)', padding: '10px 0' }}>
-      <div onClick={() => setOpen(o => !o)} style={{ display: 'flex', alignItems: 'center', gap: 11, cursor: 'pointer' }}>
+      <div role="button" tabIndex={0} onClick={() => setOpen(o => !o)} style={{ display: 'flex', alignItems: 'center', gap: 11, cursor: 'pointer' }}>
         <span style={{ width: 30, height: 30, borderRadius: 10, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: tone(c, 0.12), fontSize: 15 }}>{m.kind === 'arrivee' ? '🛬' : '🔑'}</span>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 15, fontWeight: 600, color: T.text, lineHeight: 1.3 }}>{m.kind === 'arrivee' ? 'Arrivée' : 'Retour'} {m.client} <span style={{ color: T.muted, fontWeight: 500 }}>· {m.car}</span></div>
@@ -82,7 +83,7 @@ function Row({ t, onAct }: { t: Task; onAct: (id: string, action: string, extra?
   return (
     <div style={{ borderTop: '1px solid var(--dz-card-line)', padding: '10px 0' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
-        <button aria-label={done ? 'Remettre à faire' : 'Fait'} onClick={() => onAct(t.id, done ? 'undo' : 'done')} style={{ width: 28, height: 28, flexShrink: 0, borderRadius: 99, cursor: 'pointer',
+        <button aria-label={done ? 'Remettre à faire' : 'Fait'} onClick={() => onAct(t.id, done ? 'undo' : 'done')} style={{ width: 34, height: 34, flexShrink: 0, borderRadius: 99, cursor: 'pointer',
           border: `2px solid ${done ? T.ok : color}`, background: done ? T.ok : 'transparent', color: '#fff', fontSize: 15, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{done ? '✓' : ''}</button>
         <div onClick={() => !done && setOpen(o => !o)} style={{ flex: 1, minWidth: 0, cursor: done ? 'default' : 'pointer' }}>
           <div style={{ fontSize: 15, fontWeight: 600, color: done ? T.faint : T.text, textDecoration: done ? 'line-through' : 'none', lineHeight: 1.3 }}>{CAT[t.cat] ?? '📝'} {t.text}</div>
@@ -130,20 +131,20 @@ export function TachesCard({ tick }: { tick?: number }) {
     try {
       const r = await apiFetch<{ ok: boolean; message: string }>('/api/taches/act', { method: 'POST', body: JSON.stringify({ id, action, ...extra }) });
       setToast(r.message); await load();
-    } catch (e) { setToast(`❌ ${(e as Error).message}`); }
+    } catch (e) { setToast(`❌ ${errMsg(e)}`); }
   };
   const add = async () => {
     if (!text.trim()) return;
     try {
       const r = await apiFetch<{ ok: boolean; dup?: boolean; task: Task }>('/api/taches', { method: 'POST', body: JSON.stringify({ text, due: lieu && due === "aujourd'hui" ? null : due || null, time: time || null, lieu: lieu || '' }) });
       setToast(r.dup ? 'Déjà notée' : '📝 Notée — je te la rappelle'); setText(''); setTime(''); setLieu(''); setAdding(false); await load();
-    } catch (e) { setToast(`❌ ${(e as Error).message}`); }
+    } catch (e) { setToast(`❌ ${errMsg(e)}`); }
   };
 
   const tickItem = async (id: string, label: string, done: boolean) => {
     try { navigator.vibrate?.(10); } catch { /* iPhone */ }
     try { const r = await apiFetch<{ ok: boolean; message: string }>('/api/taches/check', { method: 'POST', body: JSON.stringify({ id, label, done }) }); setToast(r.message); await load(); }
-    catch (e) { setToast(`❌ ${(e as Error).message}`); }
+    catch (e) { setToast(`❌ ${errMsg(e)}`); }
   };
   if (hidden) return null;
   const now = [...(data?.late ?? []), ...(data?.today ?? [])];
@@ -238,7 +239,7 @@ export function TachesFikCard({ tick }: { tick?: number }) {
       <div style={{ ...glass(T.accent), borderRadius: 24, padding: '6px 16px 12px', border: '1px solid var(--dz-card-line)', boxShadow: T.shadow }}>
         {list.map((t, i) => (
           <button key={t.id} onClick={() => void toggle(t)} aria-label={`${t.done ? 'Remettre à faire' : 'Fait'} : ${t.text}`} style={{ display: 'flex', width: '100%', alignItems: 'center', gap: 11, padding: '10px 0', background: 'none', border: 'none', borderTop: i ? '1px solid var(--dz-card-line)' : 'none', textAlign: 'left', cursor: 'pointer', fontFamily: T.font }}>
-            <span style={{ width: 28, height: 28, flexShrink: 0, borderRadius: 99, border: `2px solid ${t.done ? T.ok : T.accent}`, background: t.done ? T.ok : 'transparent', color: '#fff', fontSize: 15, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{t.done ? '✓' : ''}</span>
+            <span style={{ width: 34, height: 34, flexShrink: 0, borderRadius: 99, border: `2px solid ${t.done ? T.ok : T.accent}`, background: t.done ? T.ok : 'transparent', color: '#fff', fontSize: 15, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{t.done ? '✓' : ''}</span>
             <span style={{ flex: 1, minWidth: 0 }}>
               <span style={{ display: 'block', fontSize: 15, fontWeight: 600, lineHeight: 1.3, color: t.done ? T.faint : T.text, textDecoration: t.done ? 'line-through' : 'none' }}>{t.text}</span>
               <span style={{ display: 'block', fontSize: 12, marginTop: 2, color: t.late && !t.done ? T.bad : T.muted }}>{t.done ? 'fait' : t.label}{t.time ? ` · ${t.time.replace(':', 'h')}` : ''}</span>

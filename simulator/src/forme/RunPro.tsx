@@ -1,3 +1,4 @@
+import { askOk } from '../components/ui/Dialog.tsx';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { motion } from 'framer-motion';
 import L from 'leaflet';
@@ -29,7 +30,7 @@ export function FitnessCard({ f }: { f: Fitness | null }) {
     <div style={{ ...card, marginTop: 10 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
         <div style={{ width: 74, height: 74, borderRadius: 37, background: 'linear-gradient(135deg,#ff5a1f,#e5322d)', color: '#fff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-          <div style={{ fontSize: 24, fontWeight: 680, lineHeight: 1 }}>{String(f.vdot).replace('.', ',')}</div><div style={{ fontSize: 9.5, fontWeight: 700, opacity: 0.85 }}>VO2max</div>
+          <div style={{ fontSize: 24, fontWeight: 680, lineHeight: 1 }}>{String(f.vdot).replace('.', ',')}</div><div style={{ fontSize: 11, fontWeight: 700, opacity: 0.85 }}>VO2max</div>
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontWeight: 700 }}><Ico e="🫀" />Ma forme</div>
@@ -38,7 +39,7 @@ export function FitnessCard({ f }: { f: Fitness | null }) {
       </div>
       <div style={{ fontSize: 12, fontWeight: 700, color: F.muted, textTransform: 'uppercase', letterSpacing: '0.06em', margin: '14px 0 6px' }}>Si tu courais aujourd'hui</div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
-        {f.predictions.map(p => <div key={p.label} style={{ background: F.bg, borderRadius: 12, padding: '8px 6px', textAlign: 'center' }}><div style={{ fontSize: 11, color: F.muted, fontWeight: 700 }}>{p.label}</div><div style={{ fontWeight: 680, fontSize: 14.5, fontVariantNumeric: 'tabular-nums' }}>{fmtDur(p.sec)}</div><div style={{ fontSize: 10, color: F.muted }}>{fmtPace(p.sec / (p.m / 1000))}/km</div></div>)}
+        {f.predictions.map(p => <div key={p.label} style={{ background: F.bg, borderRadius: 12, padding: '8px 6px', textAlign: 'center' }}><div style={{ fontSize: 11, color: F.muted, fontWeight: 700 }}>{p.label}</div><div style={{ fontWeight: 680, fontSize: 14.5, fontVariantNumeric: 'tabular-nums' }}>{fmtDur(p.sec)}</div><div style={{ fontSize: 11, color: F.muted }}>{fmtPace(p.sec / (p.m / 1000))}/km</div></div>)}
       </div>
       <div style={{ fontSize: 12, fontWeight: 700, color: F.muted, textTransform: 'uppercase', letterSpacing: '0.06em', margin: '14px 0 6px' }}>Tes allures d'entraînement</div>
       {([['Facile / footing', P.easy, F.green, 'on peut parler'], ['Marathon', P.marathon, '#1f63f0', 'longues sorties rythmées'], ['Seuil / tempo', P.threshold, F.gold, '20-40 min « confortablement dur »'], ['Fractionné', P.interval, F.red, '3-5 min vite'], ['Vitesse', P.rep, '#7b5cf0', '200-400 m']] as const).map(([l, v, c, sub]) => (
@@ -99,7 +100,7 @@ export function ChallengesCard({ c }: { c: Challenges }) {
       {row('🏃', 'Parcourir', c.km, 'km')}{row('⛰️', 'Grimper', c.elev, 'm')}{row('📅', 'Bouger', c.days, 'jours')}
       <div style={{ fontWeight: 700, margin: '16px 0 8px' }}><Ico e="🏅" />Badges <span style={{ color: 'var(--f-muted)', fontWeight: 600 }}>{c.badges.filter(b => b.ok).length}/{c.badges.length}</span></div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
-        {c.badges.map(b => <div key={b.id} style={{ textAlign: 'center', padding: '8px 2px', borderRadius: 12, background: b.ok ? 'color-mix(in srgb, #e09a12 14%, var(--f-card))' : F.bg, opacity: b.ok ? 1 : 0.45, filter: b.ok ? 'none' : 'grayscale(1)' }}><div style={{ fontSize: 24 }}>{b.e}</div><div style={{ fontSize: 10, fontWeight: 700, lineHeight: 1.2, marginTop: 2 }}>{b.l}</div></div>)}
+        {c.badges.map(b => <div key={b.id} style={{ textAlign: 'center', padding: '8px 2px', borderRadius: 12, background: b.ok ? 'color-mix(in srgb, #e09a12 14%, var(--f-card))' : F.bg, opacity: b.ok ? 1 : 0.45, filter: b.ok ? 'none' : 'grayscale(1)' }}><div style={{ fontSize: 24 }}>{b.e}</div><div style={{ fontSize: 11, fontWeight: 700, lineHeight: 1.2, marginTop: 2 }}>{b.l}</div></div>)}
       </div>
     </div>
   );
@@ -151,7 +152,7 @@ export function PlanCard({ plan, onPlan, onStart, toast }: { plan: PlanView | nu
             </div>)}
           </div>
         ))}
-        {plan && <button onClick={async () => { if (!confirm('Arrêter ce plan ?')) return; await forme.delPlan(); onPlan(null); setAll(false); }} style={{ ...ghostBtn, width: '100%', color: F.red }}>Arrêter le plan</button>}
+        {plan && <button onClick={async () => { if (!(await askOk('Arrêter ce plan ?'))) return; await forme.delPlan(); onPlan(null); setAll(false); }} style={{ ...ghostBtn, width: '100%', color: F.red }}>Arrêter le plan</button>}
       </Sheet>
     </>
   );
@@ -190,7 +191,7 @@ export function ShoesSection({ shoes, onShoes, toast }: { shoes: Shoe[]; onShoes
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><div style={{ flex: 1, fontWeight: 700 }}>{s.name}{s.retired ? ' (retraite)' : ''}</div><div style={{ fontSize: 13, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{String(s.km).replace('.', ',')} / {s.maxKm} km</div></div>
           <div style={{ height: 7, borderRadius: 4, background: F.bg2, overflow: 'hidden', margin: '6px 0' }}><div style={{ width: `${s.pct}%`, height: '100%', background: s.pct >= 90 ? F.red : s.pct >= 70 ? F.gold : F.green }} /></div>
           {s.pct >= 90 && !s.retired && <div style={{ fontSize: 12, color: F.red, fontWeight: 600 }}>Usées : pense à les changer (risque de blessure).</div>}
-          <div style={{ display: 'flex', gap: 6 }}><button onClick={() => void act({ action: 'retire', id: s.id })} style={{ ...ghostBtn, padding: '6px 10px', fontSize: 12.5 }}>{s.retired ? 'Réactiver' : 'Mettre à la retraite'}</button><button onClick={() => { if (confirm('Supprimer ?')) void act({ action: 'delete', id: s.id }); }} style={{ ...ghostBtn, padding: '6px 10px', fontSize: 12.5, color: F.red }}>Supprimer</button></div>
+          <div style={{ display: 'flex', gap: 6 }}><button onClick={() => void act({ action: 'retire', id: s.id })} style={{ ...ghostBtn, padding: '6px 10px', fontSize: 12.5 }}>{s.retired ? 'Réactiver' : 'Mettre à la retraite'}</button><button onClick={async () => { if ((await askOk('Supprimer ?'))) void act({ action: 'delete', id: s.id }); }} style={{ ...ghostBtn, padding: '6px 10px', fontSize: 12.5, color: F.red }}>Supprimer</button></div>
         </div>)}
         <div style={{ display: 'flex', gap: 8, padding: '10px 0' }}><input value={name} onChange={e => setName(e.target.value)} placeholder="Ex. Nike Pegasus 41" style={{ ...input, padding: '10px 12px' }} /><button disabled={!name.trim()} onClick={() => { void act({ action: 'add', name, maxKm: 700 }); setName(''); }} style={{ ...btn, padding: '10px 16px' }}>Ajouter</button></div>
       </div>

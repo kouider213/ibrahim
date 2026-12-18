@@ -6,7 +6,7 @@ import { btnStyle } from '../ui/Kit.tsx';
 // 24/11 : onglet 📈 TikTok de la page MONTAGE — l'équipe TikTok de FIK (vraies stats du compte + tendances + savoir de Dzaryx).
 const C = {
   surface: 'var(--dz-surface)', border: 'rgba(var(--dz-ink-rgb),0.16)', text: 'var(--dz-text)', muted: 'var(--dz-muted)',
-  pink: '#e8265e', green: '#1fa855', red: '#e0304f', font: '-apple-system, "Segoe UI", Roboto, sans-serif',
+  pink: '#e8265e', green: '#1fa855', red: '#e0304f', font: '"Geist", Inter, -apple-system, sans-serif',
 };
 const card = { background: C.surface, border: `1px solid ${C.border}`, borderRadius: 14, padding: 12, marginBottom: 10 } as const;
 const btn = (bg: string, color: string) => ({ background: bg, color, border: 'none', borderRadius: 10, padding: '10px 13px', fontSize: 13, fontWeight: 800, cursor: 'pointer', fontFamily: C.font } as const);
@@ -57,7 +57,7 @@ export default function TiktokTeam({ say }: { say: (t: string) => void }) {
             <div style={{ display: 'flex', alignItems: 'flex-end', gap: 2, height: 44 }}>
               {g.hours.map((v, i) => <div key={i} title={`${i}h`} style={{ flex: 1, height: `${Math.max(6, v / max * 100)}%`, background: v === max ? C.pink : 'rgba(232,38,94,0.35)', borderRadius: 2 }} />)}
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10.5, color: C.muted }}><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>23h</span></div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: C.muted }}><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>23h</span></div>
           </div>
         )}
         {g.audience && <div style={{ fontSize: 12, color: C.muted, marginTop: 8, lineHeight: 1.45 }}>{g.audience}</div>}
@@ -77,14 +77,14 @@ export default function TiktokTeam({ say }: { say: (t: string) => void }) {
               </div>
               <div style={{ width: 62, flexShrink: 0, textAlign: 'center' }}>
                 <div style={{ fontSize: 15, fontWeight: 800, color: r.planned ? '#22a06b' : C.pink }}>{r.planned?.time ?? r.posted?.time ?? r.prime}</div>
-                {!r.planned && !r.posted && <div style={{ fontSize: 10.5, color: C.muted }}>ou {r.second}</div>}
+                {!r.planned && !r.posted && <div style={{ fontSize: 11, color: C.muted }}>ou {r.second}</div>}
               </div>
               <div style={{ flex: 1, minWidth: 0, fontSize: 12.5, color: r.planned || r.posted || r.idea ? C.text : C.muted }}>
                 {r.planned ? <><div style={{ fontSize: 11, fontWeight: 700, color: '#22a06b' }}>🎬 PROGRAMMÉE · Dzaryx la publie</div>« {r.planned.title} »</>
                   : r.posted ? <><div style={{ fontSize: 11, fontWeight: 700, color: C.muted }}>✅ PUBLIÉE</div>« {r.posted.title} »</>
                   : r.idea ? <><div style={{ fontSize: 11, color: C.muted }}>💡 idée (rien de prévu)</div>{r.idea.title}</> : 'Repos'}
               </div>
-              {r.idea && !r.planned && !r.posted && <button style={{ ...btn('rgba(232,38,94,0.12)', C.pink), padding: '6px 9px', fontSize: 12 }} disabled={!!busy}
+              {r.idea && !r.planned && !r.posted && <button aria-label="Créer cette vidéo" style={{ ...btn('rgba(232,38,94,0.12)', C.pink), minWidth: 38, minHeight: 38, padding: '6px 9px', fontSize: 12 }} disabled={!!busy}
                 onClick={() => void create(`w${n}`, `${r.idea!.title}. Hook : « ${r.idea!.hook} ». Format : ${r.idea!.format}. ${r.idea!.why}. À poster ${r.label} vers ${r.prime}.`)}>🎬</button>}
             </div>
           ))}
@@ -146,7 +146,7 @@ export default function TiktokTeam({ say }: { say: (t: string) => void }) {
           {a.client_questions.map((q, n) => (
             <div key={n} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '5px 0' }}>
               <div style={{ flex: 1, fontSize: 12.5, color: C.text }}>{q}</div>
-              <button style={{ ...btn('rgba(232,38,94,0.12)', C.pink), padding: '6px 9px', fontSize: 12 }} disabled={!!busy}
+              <button aria-label="Créer cette vidéo" style={{ ...btn('rgba(232,38,94,0.12)', C.pink), minWidth: 38, minHeight: 38, padding: '6px 9px', fontSize: 12 }} disabled={!!busy}
                 onClick={() => void create(`q${n}`, `Vidéo-réponse à une vraie question de client : « ${q} ». Réponds avec nos conditions exactes, hook = la question.`)}>🎬</button>
             </div>
           ))}

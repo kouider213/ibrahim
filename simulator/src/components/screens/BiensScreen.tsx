@@ -1,3 +1,5 @@
+import { askOk } from '../ui/Dialog.tsx';
+import { errMsg } from '../../services/errors.ts';
 import { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from '../../services/api.ts';
 import { T, tone, PageHeader, Screen, Btn, Sheet, Field, inputStyle, Badge, Empty, money, HeadBtn } from '../ui/Kit.tsx';
@@ -37,7 +39,7 @@ export default function BiensScreen() {
   const flash = (m: string) => { setToast(m); setTimeout(() => setToast(''), 2600); };
   const set = (k: string, v: string) => setF(x => ({ ...x, [k]: v }));
 
-  const load = useCallback(async () => { try { setO(await apiFetch<Ov>('/api/biens')); setErr(''); } catch (e) { setErr(e instanceof Error ? e.message : 'Erreur'); } }, []);
+  const load = useCallback(async () => { try { setO(await apiFetch<Ov>('/api/biens')); setErr(''); } catch (e) { setErr(errMsg(e)); } }, []);
   useEffect(() => { void load(); }, [load]);
   // garde la fiche ouverte à jour après une action
   useEffect(() => { if (open && o) setOpen(o.assets.find(a => a.key === open.key) ?? null); }, [o]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -45,7 +47,7 @@ export default function BiensScreen() {
   const act = async (body: Record<string, unknown>) => {
     setBusy(true);
     try { const r = await apiFetch<Ov>('/api/biens/action', { method: 'POST', body: JSON.stringify(body) }); setO(r); setSheet(''); flash((r.text ?? '✅ Fait').split('\n')[0]!.slice(0, 120)); }
-    catch (e) { flash(e instanceof Error ? e.message : 'Erreur'); }
+    catch (e) { flash(errMsg(e)); }
     finally { setBusy(false); }
   };
   const openSheet = (k: typeof sheet, init: Record<string, string> = {}) => { setF(init); setSheet(k); };
@@ -114,13 +116,13 @@ export default function BiensScreen() {
           <List title="Documents">
             {open.docs.length ? open.docs.map(d => <Item key={d.id} icon="file" color={d.daysLeft != null && d.daysLeft <= 30 ? T.bad : T.accent} title={d.name}
               sub={d.expiry ? `Expire le ${dm(d.expiry)} · ${left(d.daysLeft)}` : d.note || 'sans date'}
-              right={d.id.startsWith('papier:') ? undefined : <DelBtn onClick={() => { if (window.confirm(`Effacer « ${d.name} » ?`)) void act({ action: 'document_effacer', id: d.id }); }} />} />)
+              right={d.id.startsWith('papier:') ? undefined : <DelBtn onClick={async () => { if ((await askOk(`Effacer « ${d.name} » ?`))) void act({ action: 'document_effacer', id: d.id }); }} />} />)
               : <div style={{ padding: 14, fontSize: 13, color: T.muted }}>Carte grise, assurance, contrat… avec la date d'expiration : je te préviens avant.</div>}
           </List>
 
           <List title="Dépenses">
             {open.costs.length ? open.costs.map(c => <Item key={c.id} icon="receipt" color={T.warn} title={c.label} sub={`${dm(c.date)} · ${c.cat}${c.source === 'caisse' ? ' · caisse' : ''}`} value={money(c.eur)}
-              right={c.source === 'bien' ? <DelBtn onClick={() => { if (window.confirm(`Effacer « ${c.label} » ?`)) void act({ action: 'depense_effacer', id: c.id }); }} /> : undefined} />)
+              right={c.source === 'bien' ? <DelBtn onClick={async () => { if ((await askOk(`Effacer « ${c.label} » ?`))) void act({ action: 'depense_effacer', id: c.id }); }} /> : undefined} />)
               : <div style={{ padding: 14, fontSize: 13, color: T.muted }}>{open.owner.kind === 'partenaire' ? 'Voiture d\'un partenaire : ses frais sont pour lui. Note une dépense seulement si c\'est toi qui l\'as payée.' : 'Assurance, entretien, réparations… elles sont retirées de ton bénéfice.'}</div>}
           </List>
 

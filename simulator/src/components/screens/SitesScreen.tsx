@@ -1,3 +1,4 @@
+import { errMsg as errText } from '../../services/errors.ts';
 import { useState, useEffect, useCallback } from 'react';
 import { business, type ClientSiteRow, type SitesOverview, type SiteMessage, type SiteTarifs, type SitePack } from '../../services/api.ts';
 import { Hero, StatCard, SkeletonCards, SearchPill } from '../ui/Premium.tsx';
@@ -9,10 +10,10 @@ import { Ico, Label } from '../ui/Icon.tsx';
 const C = {
   bg: 'var(--dz-bg)', surface: 'var(--dz-surface)', border: 'rgba(var(--dz-ink-rgb),0.16)',
   accent: '#2f5bff', gold: '#b86e00', blue: '#2f5bff', red: '#e0304f', text: 'var(--dz-text)', muted: 'var(--dz-muted)',
-  font: '-apple-system, "Segoe UI", Roboto, sans-serif',
+  font: '"Geist", Inter, -apple-system, sans-serif',
 };
-const btn = (bg: string, color: string) => ({ background: bg, color, border: 'none', borderRadius: 9, padding: '8px 12px', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: C.font } as const);
-const input = { width: '100%', boxSizing: 'border-box', background: 'var(--dz-surface)', color: C.text, border: `1px solid ${C.border}`, borderRadius: 9, padding: '9px 10px', fontSize: 13, fontFamily: C.font } as const;
+const btn = (bg: string, color: string) => ({ background: bg, color, border: 'none', borderRadius: 9, minHeight: 38, padding: '8px 12px', fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: C.font } as const);
+const input = { width: '100%', boxSizing: 'border-box', background: 'var(--dz-surface)', color: C.text, border: `1px solid ${C.border}`, borderRadius: 9, minHeight: 46, padding: '9px 12px', fontSize: 16, fontFamily: C.font } as const;
 const KIND: Record<string, string> = {
   restaurant: '🍽️ Restaurant', cafe: '☕ Café', bar: '🍸 Bar', coiffure: '💇 Coiffure', beaute: '💅 Beauté', garage: '🔧 Garage',
   vente_auto: '🚗 Vente auto', boutique: '🛍️ Boutique', librairie: '📚 Librairie', tabac: '🚬 Tabac', hotel: '🏨 Hôtel', sante: '🩺 Santé', autre: '🏪 Commerce',
@@ -26,10 +27,6 @@ const packPrice = (p: SitePack) => p.once != null
   ? `${money(p.once, p.currency)} une fois + ${money(p.renewal ?? 0, p.currency)}/an`
   : `${money(p.monthly ?? 0, p.currency)}/mois · ${money(p.yearly ?? 0, p.currency)}/an`;
 const PERIOD = { mois: 'au mois', an: 'à l\'année', unique: 'achat unique' } as const;
-const errText = (e: unknown) => {
-  const m = e instanceof Error ? e.message : 'Erreur';
-  try { return (JSON.parse(m.replace(/^API \d+: /, '')) as { error?: string }).error ?? m; } catch { return m; }
-};
 
 export default function SitesScreen() {
   const [data, setData] = useState<SitesOverview | null>(null);

@@ -1,3 +1,4 @@
+import { askOk, tell } from '../components/ui/Dialog.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { forme, postJson, errText, compressImage, vibrate, type FoodBudget, type FoodCfg, type MealLog, type FoodPart, type FoodDay } from './api.ts';
@@ -209,14 +210,14 @@ function MealSheet({ meal, onClose, onBudget }: { meal: MealLog | null; onClose:
   const save = async (del = false) => {
     // les aliments à 0 g (ex. « Mayonnaise 0 g ») sont retirés ; plus rien dans l'assiette = on supprime le repas
     const keep = items.filter(x => x.grams > 0).map(({ _b, ...x }) => x);
-    if (!del && !keep.length) { if (!confirm('Plus aucun aliment : supprimer ce repas ?')) return; del = true; }
+    if (!del && !keep.length) { if (!(await askOk('Plus aucun aliment : supprimer ce repas ?'))) return; del = true; }
     setBusy(true);
-    try { onBudget((await forme.foodEdit({ date: meal.date, id: meal.id, ...(del ? { del: true } : { items: keep }) })).budget); } catch (e) { alert(errText(e)); } finally { setBusy(false); }
+    try { onBudget((await forme.foodEdit({ date: meal.date, id: meal.id, ...(del ? { del: true } : { items: keep }) })).budget); } catch (e) { void tell(errText(e)); } finally { setBusy(false); }
   };
   // 12/12 (Kouider : « exactement le même, je l'ai mangé 2× ») : recopié à l'heure d'aujourd'hui, sans photo ni IA
   const again = async () => {
     setBusy(true);
-    try { onBudget((await postJson<{ budget: FoodBudget }>('/api/forme/food/quick', { from: { date: meal.date, id: meal.id } })).budget); } catch (e) { alert(errText(e)); } finally { setBusy(false); }
+    try { onBudget((await postJson<{ budget: FoodBudget }>('/api/forme/food/quick', { from: { date: meal.date, id: meal.id } })).budget); } catch (e) { void tell(errText(e)); } finally { setBusy(false); }
   };
   return (
     <Sheet open={!!meal} onClose={onClose} title={meal.title}>
@@ -240,7 +241,7 @@ function MealSheet({ meal, onClose, onBudget }: { meal: MealLog | null; onClose:
       {meal.coach && <div style={{ ...card, fontSize: 13.5, lineHeight: 1.5, whiteSpace: 'pre-wrap', marginBottom: 12 }}>{meal.coach}</div>}
       <button disabled={busy} onClick={() => void save()} style={{ ...btn, width: '100%' }}>{busy ? '…' : 'Enregistrer'}</button>
       <button disabled={busy} onClick={() => void again()} style={{ ...ghostBtn, width: '100%', marginTop: 8 }}><Ico e="🔁" />Je l'ai mangé encore une fois</button>
-      <button disabled={busy} onClick={() => { if (confirm('Supprimer ce repas ?')) void save(true); }} style={{ ...ghostBtn, width: '100%', marginTop: 8, color: F.red }}>Supprimer ce repas</button>
+      <button disabled={busy} onClick={async () => { if ((await askOk('Supprimer ce repas ?'))) void save(true); }} style={{ ...ghostBtn, width: '100%', marginTop: 8, color: F.red }}>Supprimer ce repas</button>
     </Sheet>
   );
 }

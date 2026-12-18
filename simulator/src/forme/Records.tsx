@@ -2,6 +2,7 @@
 // Kouider : « je dois pouvoir noter des records personnels, ex. 2 tractions au poids du corps, et en faire plus tard plusieurs
 // et parfaitement ; il doit me noter tous les records que je fais dans les séances aussi ».
 // Données : GET/POST/DELETE /api/sport/records (backend forme-records.ts) — records des séances calculés + notés à la main.
+import { askOk } from '../components/ui/Dialog.tsx';
 import { useEffect, useMemo, useState } from 'react';
 import { get, postJson, del, errText, vibrate } from './api.ts';
 import { F, Section, card, btn, ghostBtn, Sheet, Spinner, input, Chip } from './ui.tsx';
@@ -45,7 +46,7 @@ export default function RecordsCard({ toast }: { toast: (t: string) => void }) {
   }, [recs, all, q]);
 
   const remove = async (id: string) => {
-    if (!window.confirm('Effacer ce record noté ?')) return;
+    if (!(await askOk('Effacer ce record noté ?'))) return;
     try { const r = await del<{ records: Rec[] }>(`/api/sport/records/${id}`); setRecs(r.records); toast('🗑️ Record effacé'); } catch (e) { toast(errText(e)); }
   };
 

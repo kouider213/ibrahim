@@ -1,3 +1,4 @@
+import { errMsg as errText } from '../../services/errors.ts';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { apiFetch } from '../../services/api.ts';
 import { T, PageHeader, Screen, Btn, Sheet, Field, inputStyle, Empty, HeadBtn, waLink } from '../ui/Kit.tsx';
@@ -22,11 +23,6 @@ const CAT: Record<string, { icon: IconName; col: string }> = {
   'Équipe': { icon: 'handshake', col: '#8b5cf6' }, 'Contrôles': { icon: 'shield', col: '#f59e0b' }, 'Calendrier': { icon: 'calendar', col: '#ef4444' },
 };
 const norm = (x: string) => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-const errText = (e: unknown) => {
-  const raw = e instanceof Error ? e.message : String(e);
-  try { const i = raw.indexOf('{'); if (i >= 0) return (JSON.parse(raw.slice(i)) as { error?: string }).error ?? raw; } catch { /* texte simple */ }
-  return raw || 'Ça n\'a pas marché, réessaie.';
-};
 
 /** Résultat lisible : titres, puces et numéros alignés. */
 function Lines({ text }: { text: string }) {

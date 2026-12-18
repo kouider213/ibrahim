@@ -41,7 +41,7 @@ export function Panel({ title, right, children, pad = 16, style, onClick }: { ti
 
 /** Lien d'action texte (« Tout voir », « + Ajouter »). */
 export function LinkBtn({ children, onClick, color = T.text }: { children: ReactNode; onClick: () => void; color?: string }) {
-  return <button onClick={e => { e.stopPropagation(); onClick(); }} style={{ background: 'none', border: 'none', padding: '4px 0', color, fontFamily: T.font, fontSize: 13, fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4, letterSpacing: '-0.01em' }}>{children}</button>;
+  return <button onClick={e => { e.stopPropagation(); onClick(); }} style={{ background: 'none', border: 'none', minHeight: 36, padding: '4px 0', color, fontFamily: T.font, fontSize: 13, fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4, letterSpacing: '-0.01em' }}>{children}</button>;
 }
 
 /** Liste groupée (iOS) : lignes séparées par un filet, dans une seule surface. */
@@ -131,7 +131,7 @@ export function Bars({ cols, height = 120, colors = {}, color = T.accent, showVa
         <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'flex-end', gap: cols.length > 14 ? 3 : 8 }}>
           {cols.map(c => (
             <div key={c.key} style={{ flex: 1, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', alignItems: 'center', minWidth: 0 }}>
-              {showValues && <span className="dz-num" style={{ fontSize: 10.5, fontWeight: 600, color: c.hi ? T.text : T.muted, marginBottom: 4, whiteSpace: 'nowrap' }}>{c.value ? fmt(c.value) : ''}</span>}
+              {showValues && <span className="dz-num" style={{ fontSize: 11, fontWeight: 600, color: c.hi ? T.text : T.muted, marginBottom: 4, whiteSpace: 'nowrap' }}>{c.value ? fmt(c.value) : ''}</span>}
               <div title={`${c.label ?? c.key} : ${fmt(c.value)}`} style={{ width: '100%', maxWidth: 34, height: `${Math.max(c.value ? 3 : 1.5, c.value / mx * (showValues ? 84 : 100))}%`, borderRadius: cols.length > 14 ? 3 : 7, overflow: 'hidden', display: 'flex', flexDirection: 'column-reverse',
                 background: c.value ? (c.parts?.length ? 'transparent' : c.hi === false ? tone(color, 0.35) : color) : 'var(--dz-line)', opacity: c.hi === false && c.parts?.length ? 0.55 : 1 }}>
                 {c.value > 0 && c.parts?.map(p => <div key={p.id} style={{ flex: p.amount, background: colors[p.id] ?? color }} />)}

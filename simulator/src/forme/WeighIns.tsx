@@ -1,3 +1,4 @@
+import { askOk } from '../components/ui/Dialog.tsx';
 import { useEffect, useState } from 'react';
 import { forme, errText, vibrate, type Overview } from './api.ts';
 import { F, input, btn, ghostBtn, cap } from './ui.tsx';
@@ -21,7 +22,7 @@ export default function WeighIns({ weights, onChanged, toast }: { weights?: Arra
     setBusy(true); try { await done(await forme.log('weight', { kg: v, date }), `⚖️ Pesée du ${fmt(date)} corrigée : ${String(v).replace('.', ',')} kg`); } catch (e) { toast(errText(e)); } finally { setBusy(false); }
   };
   const del = async (date: string) => {
-    if (!confirm(`Supprimer la pesée du ${fmt(date)} ?`)) return;
+    if (!(await askOk(`Supprimer la pesée du ${fmt(date)} ?`))) return;
     setBusy(true); try { await done(await forme.log('weight-del', { date }), `🗑️ Pesée du ${fmt(date)} supprimée`); } catch (e) { toast(errText(e)); } finally { setBusy(false); }
   };
 

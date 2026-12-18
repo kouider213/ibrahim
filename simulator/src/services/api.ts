@@ -255,6 +255,8 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}, _atte
   if ([502, 503, 504].includes(res.status) && _attempt < _BACKENDS.length - 1 && await switchIfNextAlive()) {
     return apiFetch<T>(path, options, _attempt + 1);
   }
+  // 18/12 : trop de lectures d'un coup → on attend un peu et on réessaie une fois, sans rien afficher
+  if (res.status === 429 && isGet && _attempt < 5) { await new Promise(r => setTimeout(r, Math.min(8, Number(res.headers.get('Retry-After')) || 4) * 1000)); return apiFetch<T>(path, options, 5); }
   if (!res.ok) {
     if (res.status === 401 || res.status === 403) signalAuthExpired();
     // 27/11 (Kouider : « personne ne doit le voir à part moi ») : un accès REFUSÉ ne ressert jamais la copie gardée

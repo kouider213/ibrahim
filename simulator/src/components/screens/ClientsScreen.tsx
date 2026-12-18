@@ -1,3 +1,5 @@
+import { askOk } from '../ui/Dialog.tsx';
+import { errMsg } from '../../services/errors.ts';
 import { useState, useEffect } from 'react';
 import { openClient, ClientName } from '../ClientSheet.tsx';
 import { business, type ClientSummary, type ClientIntelligence, type ClientOperation, type ClientType, type ClientDetail, type ClientBookingHistory, type Car } from '../../services/api.ts';
@@ -135,7 +137,7 @@ export default function ClientsScreen() {
 
   // Supprimer une pièce (passeport/permis ajouté par erreur) du dossier client.
   const handleDeleteDoc = async (c: ClientSummary, docId: string) => {
-    if (!window.confirm('Supprimer cette pièce du dossier ?')) return;
+    if (!(await askOk('Supprimer cette pièce du dossier ?'))) return;
     try {
       await business.deleteClientDocument(docId);
       setToast('🗑️ Pièce supprimée');
@@ -275,7 +277,7 @@ export default function ClientsScreen() {
       setToast('✅ Réservation créée'); setNewBk(null); setNewGlobal(false);
       if (client.phone) { const d = await business.fetchClientDetail(client.phone); setDetails(m => new Map(m).set(client.phone!, d)); }
       void load(); // rafraîchit liste + intel (nouveau client/CA reflétés)
-    } catch (e) { setToast(`❌ ${e instanceof Error ? e.message : 'Erreur création résa'}`); }
+    } catch (e) { setToast(`❌ ${errMsg(e, 'Erreur création résa')}`); }
     finally { setSaving(false); setTimeout(() => setToast(null), 5000); }
   };
 
@@ -339,7 +341,7 @@ export default function ClientsScreen() {
             <div style={{ marginTop: 16 }}>
               <div style={{ fontSize: 12.5, fontWeight: 600, color: T.muted, marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}><Icon name="trophy" size={14} color={T.warn} />Meilleurs clients{vipCount ? ` · ${vipCount} VIP` : ''}</div>
               {top.map((c, i) => (
-                <button key={c.name} onClick={() => { setSearch(c.name); setSeg('all'); }} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', background: 'none', border: 'none', padding: '5px 0', cursor: 'pointer', color: T.text, fontFamily: T.font, textAlign: 'left' }}>
+                <button key={c.name} onClick={() => { setSearch(c.name); setSeg('all'); }} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', background: 'none', border: 'none', minHeight: 34, padding: '5px 0', cursor: 'pointer', color: T.text, fontFamily: T.font, textAlign: 'left' }}>
                   <span style={{ width: 92, fontSize: 12.5, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', flexShrink: 0 }}>{c.name}</span>
                   <span style={{ flex: 1, height: 10, borderRadius: 6, background: 'var(--dz-line)', overflow: 'hidden' }}>
                     <span style={{ display: 'block', height: '100%', width: `${Math.max(6, (c.totalSpent / topMax) * 100)}%`, borderRadius: 6, background: i === 0 ? T.accent : tone(T.accent, 0.55 - i * 0.07), transition: 'width .8s cubic-bezier(.16,.84,.3,1)' }} />

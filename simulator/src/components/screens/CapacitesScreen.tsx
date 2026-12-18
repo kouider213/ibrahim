@@ -315,7 +315,7 @@ export default function CapacitesScreen() {
               {open && (
                 <div style={{ padding: '0 14px 14px' }}>
                   <div style={{ fontSize: 13.5, color: T.muted, lineHeight: 1.55, marginBottom: 10 }}>{agent.desc}</div>
-                  <div style={{ fontFamily: T.mono, fontSize: 10.5, letterSpacing: '0.12em', color: agent.col, marginBottom: 6 }}>DIS PAR EXEMPLE</div>
+                  <div style={{ fontFamily: T.mono, fontSize: 11, letterSpacing: '0.12em', color: agent.col, marginBottom: 6 }}>DIS PAR EXEMPLE</div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                     {agent.examples.map((ex, i) => (
                       <div key={i} style={{ fontSize: 13.5, padding: '8px 11px', borderRadius: 12, background: tone(agent.col, 0.08), border: `1px solid ${tone(agent.col, 0.16)}`, lineHeight: 1.4 }}>« {ex} »</div>
@@ -331,7 +331,7 @@ export default function CapacitesScreen() {
       {tab === 'proactif' && <>
         {intro('Ce que Dzaryx fait de lui-même, sans que tu demandes.')}
         <div style={{ ...glass(), borderRadius: 18, padding: '14px 16px' }}>
-          <div style={{ fontFamily: T.mono, fontSize: 10.5, letterSpacing: '0.12em', color: T.muted, marginBottom: 10 }}>TA JOURNÉE TYPE</div>
+          <div style={{ fontFamily: T.mono, fontSize: 11, letterSpacing: '0.12em', color: T.muted, marginBottom: 10 }}>TA JOURNÉE TYPE</div>
           {[
             { time: '07:00', label: 'Briefing du matin', col: '#f59e0b' },
             { time: '08:15', label: 'Alertes impayés', col: '#f04438' },

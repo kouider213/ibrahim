@@ -1,6 +1,8 @@
 // 27/11 — BOÎTE DE RÉCEPTION de la page Aujourd'hui : WhatsApp, TikTok, relances, réservations et demandes du site,
 // avec les boutons directement sur la carte (envoyer, accepter, refuser, réécrire, traduire, vocal, plus tard, conclu…).
 // Rien ne part chez un client sans SON appui sur « Envoyer » (5 s pour annuler).
+import { askOk } from '../ui/Dialog.tsx';
+import { errMsg } from '../../services/errors.ts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../../services/api.ts';
 import { openClient } from '../ClientSheet.tsx';
@@ -67,7 +69,7 @@ function Card({ it, onGone, onToast }: { it: Item; onGone: (id: string) => void;
       if (r.message) onToast(r.message);
       if (r.gone) { vibrate(r.ok ? 30 : 0); onGone(it.id); }
       return r;
-    } catch (e) { onToast(e instanceof Error ? e.message : 'Erreur'); return null; }
+    } catch (e) { onToast(errMsg(e)); return null; }
     finally { setBusy(''); }
   }, [it.id, draft, onGone, onToast]);
 
@@ -123,14 +125,14 @@ function Card({ it, onGone, onToast }: { it: Item; onGone: (id: string) => void;
       {it.kind === 'booking' ? (
         <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
           <Btn variant="primary" disabled={!!busy} onClick={() => void act('accept')} style={{ flex: 1 }}><Ico e="✅" />{b('accept') ? '…' : 'Accepter'}</Btn>
-          <Btn variant="danger" disabled={!!busy} onClick={() => { if (confirm(`Refuser la réservation de ${it.name} ?`)) void act('refuse'); }} style={{ flex: 1 }}>{b('refuse') ? '…' : 'Refuser'}</Btn>
+          <Btn variant="danger" disabled={!!busy} onClick={async () => { if ((await askOk(`Refuser la réservation de ${it.name} ?`))) void act('refuse'); }} style={{ flex: 1 }}>{b('refuse') ? '…' : 'Refuser'}</Btn>
         </div>
       ) : (
         <>
           {/* Réponse (modifiable) */}
           {(draft || has('draft')) && (
             draft ? <>
-              <textarea value={draft} onChange={e => setDraft(e.target.value)} rows={Math.min(8, Math.max(3, Math.ceil(draft.length / 42)))} style={{ ...inputStyle, marginTop: 10, width: '100%', boxSizing: 'border-box', fontSize: 14, lineHeight: 1.4, resize: 'vertical', borderColor: tone(ch.color, 0.45) }} />
+              <textarea value={draft} onChange={e => setDraft(e.target.value)} rows={Math.min(8, Math.max(3, Math.ceil(draft.length / 42)))} style={{ ...inputStyle, marginTop: 10, width: '100%', boxSizing: 'border-box', fontSize: 16, lineHeight: 1.4, resize: 'vertical', borderColor: tone(ch.color, 0.45) }} />
               {tr?.reply && <div style={{ fontSize: 12.5, color: T.muted, marginTop: 4 }}>🇫🇷 {tr.reply.replace(/^🇫🇷\s*(Traduction\s*:?\s*)?/i, '')}</div>}
             </> : <Btn variant="soft" disabled={!!busy} onClick={() => void act('draft')} style={{ width: '100%', marginTop: 10 }}>{b('draft') ? 'Je lis la discussion et je prépare…' : '✍️ Préparer la réponse'}</Btn>
           )}

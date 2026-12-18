@@ -1,3 +1,4 @@
+import { askText, askOk, tell } from '../components/ui/Dialog.tsx';
 import Dashboard from './Dashboard.tsx';
 import { DidButton } from './Did.tsx';
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
@@ -337,7 +338,7 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
     if (!ex) return;
     const m = /à ([\d.,]+) kg \((\d\d)\/(\d\d)\)/.exec(ex.suggestion.last ?? '');
     if (!m) return;
-    const v = prompt(`Le ${m[2]}/${m[3]}, j'ai noté ${m[1]} kg sur « ${ex.name} ».\nSi c'est faux, écris le vrai poids (kg) :`, '');
+    const v = (await askText(`Le ${m[2]}/${m[3]}, j'ai noté ${m[1]} kg sur « ${ex.name} ».\nSi c'est faux, écris le vrai poids (kg) :`, ''));
     const kg = Number((v ?? '').replace(',', '.'));
     if (!(kg > 0) || kg === Number(m[1].replace(',', '.'))) return;
     const base = { ex: ex.id, ...(libIdOf(ex) ? { libId: libIdOf(ex)! } : {}), kg };
@@ -345,7 +346,7 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
       let r = await forme.fixPrev({ ...base, day: `${m[2]}/${m[3]}` });
       if (!r.fixed) { setFlash('Je n\'ai pas retrouvé cette séance'); setTimeout(() => setFlash(null), 3000); return; }
       const fr = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`;
-      if (r.higher.length && confirm(`Corrigé : ${kg} kg le ${m[2]}/${m[3]}.\n\nIl reste aussi ${r.higher.map(h => `${h.kg} kg le ${fr(h.date)}`).join(', ')}.\nC'est faux aussi ? OK = je les mets à ${kg} kg.`)) {
+      if (r.higher.length && (await askOk(`Corrigé : ${kg} kg le ${m[2]}/${m[3]}.\n\nIl reste aussi ${r.higher.map(h => `${h.kg} kg le ${fr(h.date)}`).join(', ')}.\nC'est faux aussi ?`, { ok: `Mettre à ${kg} kg`, no: 'Les garder' }))) {
         for (const h of r.higher) r = await forme.fixPrev({ ...base, date: h.date });
       }
       const old = String(ex.suggestion.kg ?? '');
@@ -401,9 +402,9 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
     setI(exs.length); setScanOpen(false);
   };
   // 07/11 Kouider : « je dois pouvoir supprimer les autres si je ne les ai pas faits »
-  const removeEx = () => {
+  const removeEx = async () => {
     if (!ex) return;
-    if ((rows[ex.id] ?? []).some(r => r.done) && !confirm(`Retirer « ${ex.name} » ? Ses séries validées ne seront pas enregistrées.`)) return;
+    if ((rows[ex.id] ?? []).some(r => r.done) && !(await askOk(`Retirer « ${ex.name} » ? Ses séries validées ne seront pas enregistrées.`))) return;
     vibrate(20); setRest(null);
     setExs(e => e.filter(y => y.id !== ex.id)); setRows(r => { const n = { ...r }; delete n[ex.id]; return n; });
     setI(j => Math.max(0, Math.min(j, exs.length - 2)));
@@ -501,7 +502,7 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
     } catch (e) {
       // Pas de réseau : rien n'est perdu (séance gardée sur le téléphone), envoi automatique au retour du réseau
       if (!navigator.onLine || /fetch|network|r[ée]seau|load failed|timeout|abort/i.test(String((e as Error)?.message ?? e))) { setPendingSave(true); setFlash('📴 Pas de réseau : séance gardée, je l\'envoie dès que le réseau revient'); setTimeout(() => setFlash(null), 4000); }
-      else alert(errText(e));
+      else void tell(errText(e));
     } finally { setBusy(false); }
   };
   useEffect(() => { if (online && pendingSave && !busy) void save(); }, [online, pendingSave]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -513,7 +514,7 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 60, background: F.bg, overflowY: 'auto', fontFamily: F.sans, color: F.ink, paddingBottom: 'calc(110px + env(safe-area-inset-bottom))' }}>
       <div style={{ position: 'sticky', top: 0, zIndex: 3, background: 'color-mix(in srgb, var(--f-bg) 94%, transparent)', backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)', padding: 'calc(8px + env(safe-area-inset-top)) 14px 10px', display: 'flex', alignItems: 'center', gap: 10 }}>
-        <button onClick={() => { if (finish) setFinish(false); else if (!allRows.some(r => r.done) || confirm('Abandonner la séance ? (rien n\'est enregistré)')) { clearLive(); void apiFetch('/api/sport/live-app', { method: 'POST', body: JSON.stringify({ abandon: true }) }).catch(() => {}); onClose(); } }} aria-label="Fermer" style={{ width: 36, height: 36, border: 'none', background: 'none', fontSize: 22, cursor: 'pointer', color: F.ink }}>{finish ? '‹' : '✕'}</button>
+        <button onClick={async () => { if (finish) setFinish(false); else if (!allRows.some(r => r.done) || (await askOk('Abandonner la séance ? (rien n\'est enregistré)'))) { clearLive(); void apiFetch('/api/sport/live-app', { method: 'POST', body: JSON.stringify({ abandon: true }) }).catch(() => {}); onClose(); } }} aria-label="Fermer" style={{ width: 36, height: 36, border: 'none', background: 'none', fontSize: 22, cursor: 'pointer', color: F.ink }}>{finish ? '‹' : '✕'}</button>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: s.label.length > 20 ? 13.5 : 15, fontWeight: 700, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', lineHeight: 1.25 }}>{s.label}</div>
           <div style={{ fontSize: 12.5, color: F.muted, fontVariantNumeric: 'tabular-nums' }}>⏱ {fmtTime(elapsed)} · {doneSets.length}/{work.length} séries · {Math.round(volume)} kg{!online ? ' · 📴 hors ligne (tout est gardé)' : ''}</div>
@@ -620,7 +621,7 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
                   </div>); })}
                 <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
                   <button onClick={() => setRows(rr => { const l = rr[ex.id]!; const last = [...l].reverse().find(x => x.t !== 'w'); return { ...rr, [ex.id]: [...l, { kg: last?.kg ?? '', reps: last?.reps ?? '', done: false, t: 'n' }] }; })} style={{ ...tool, fontSize: 14, padding: 10 }}>+ Ajouter une série</button>
-                  {sets.length > 1 && <button onClick={() => setRows(rr => ({ ...rr, [ex.id]: rr[ex.id]!.slice(0, -1) }))} style={{ ...tool, flex: '0 0 auto', padding: '10px 14px', fontSize: 14 }}>−</button>}
+                  {sets.length > 1 && <button aria-label="Retirer" onClick={() => setRows(rr => ({ ...rr, [ex.id]: rr[ex.id]!.slice(0, -1) }))} style={{ ...tool, flex: '0 0 auto', padding: '10px 14px', fontSize: 14 }}>−</button>}
                 </div>
                 {sets.length > 0 && sets.filter(r => r.t !== 'w').every(r => r.done) && <div style={{ marginTop: 10 }}>
                   <div style={{ fontSize: 12.5, fontWeight: 600, color: F.muted, textAlign: 'center', marginBottom: 6 }}>Ton ressenti ? (la charge s'adapte la prochaine fois)</div>
@@ -686,7 +687,7 @@ function RoutineEditor({ open, init, onClose, onSaved }: { open: boolean; init: 
             <button onClick={() => mv(k, -1)} style={{ border: 'none', background: 'none', cursor: 'pointer', color: F.muted }}>▲</button>
             <button onClick={() => mv(k, 1)} style={{ border: 'none', background: 'none', cursor: 'pointer', color: F.muted }}>▼</button>
           </div>
-          <button onClick={() => setExs(l => l.filter((_, j) => j !== k))} style={{ border: 'none', background: 'none', cursor: 'pointer', color: F.red, fontSize: 16 }}>✕</button>
+          <button aria-label="Fermer" onClick={() => setExs(l => l.filter((_, j) => j !== k))} style={{ border: 'none', background: 'none', cursor: 'pointer', color: F.red, fontSize: 16 }}>✕</button>
         </div>
       ))}
       <button onClick={() => setPick(true)} style={{ ...ghostBtn, width: '100%', borderStyle: 'dashed' }}>＋ Ajouter des exercices</button>
@@ -740,7 +741,7 @@ function Routines({ toast, prs, onDone, onPlanned, onPlay }: { onPlanned?: (o: S
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 700, fontSize: 16 }}>{r.name}</div><div style={{ fontSize: 12.5, color: F.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.exercises.map(e => e.name).join(', ')}</div></div>
             <button onClick={() => setEdit(r)} aria-label="Modifier" style={{ border: 'none', background: F.bg, borderRadius: 10, width: 34, height: 34, cursor: 'pointer' }}>✎</button>
-            <button onClick={async () => { if (confirm(`Supprimer « ${r.name} » ?`)) setList((await forme.delRoutine(r.id)).routines); }} aria-label="Supprimer" style={{ border: 'none', background: F.bg, borderRadius: 10, width: 34, height: 34, cursor: 'pointer', color: F.red }}>✕</button>
+            <button onClick={async () => { if ((await askOk(`Supprimer « ${r.name} » ?`))) setList((await forme.delRoutine(r.id)).routines); }} aria-label="Supprimer" style={{ border: 'none', background: F.bg, borderRadius: 10, width: 34, height: 34, cursor: 'pointer', color: F.red }}>✕</button>
           </div>
           <div style={{ display: 'flex', gap: 6, overflowX: 'auto', margin: '10px 0', scrollbarWidth: 'none' }}>{r.exercises.map((e, k) => <div key={k} style={{ ...thumb, width: 54, height: 54 }}>{e.img.length ? <Anim img={e.img} alt="" h={46} /> : '🏋️'}</div>)}</div>
           <div style={{ display: 'flex', gap: 8 }}><button onClick={() => void go(r)} style={{ ...btn, flex: 1, padding: '11px 16px', fontSize: 14.5 }}>{busy === r.id ? '…' : '▶ Démarrer'}</button>
@@ -770,7 +771,7 @@ function ResumeBanner({ toast, onDone }: { toast: (t: string) => void; onDone?: 
         <span style={{ fontSize: 24 }}>⏱</span>
         <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 700 }}>Séance en cours : {live.s.label}</div><div style={{ fontSize: 12.5, opacity: 0.7 }}>{done} série{done > 1 ? 's' : ''} déjà validée{done > 1 ? 's' : ''}</div></div>
         <button onClick={() => setPlay(true)} style={{ ...btn, padding: '10px 14px', fontSize: 14 }}>Reprendre</button>
-        <button onClick={() => { if (confirm('Abandonner cette séance ?')) { try { localStorage.removeItem(LIVE_K); } catch { /* */ } setLive(null); } }} aria-label="Abandonner" style={{ border: 'none', background: 'none', color: '#fff', opacity: 0.6, fontSize: 18, cursor: 'pointer' }}>✕</button>
+        <button onClick={async () => { if ((await askOk('Abandonner cette séance ?'))) { try { localStorage.removeItem(LIVE_K); } catch { /* */ } setLive(null); } }} aria-label="Abandonner" style={{ border: 'none', background: 'none', color: '#fff', opacity: 0.6, fontSize: 18, cursor: 'pointer' }}>✕</button>
       </div>
       {play && <Player s={live.s} resume={live} kind={live.kind} onClose={() => { setPlay(false); setLive(readLive()); }} onFinished={msg => { setPlay(false); setLive(null); toast(msg); onDone?.(); }} save={async (sets, durationMin, rpe, exs, rws, note) => {
         if (live.kind === 'coach') {
@@ -910,7 +911,7 @@ function WeekBars({ weeks }: { weeks: Array<{ from: string; sessions: number; vo
         <div key={x.from} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
           <div style={{ fontSize: 11, fontWeight: 600, color: F.muted }}>{x.sessions || ''}</div>
           <motion.div initial={{ height: 0 }} animate={{ height: `${Math.max(4, (x.sessions / max) * 70)}px` }} transition={{ delay: i * 0.04 }} style={{ width: '100%', borderRadius: 6, background: i === w.length - 1 ? F.accent : F.accent2, opacity: i === w.length - 1 ? 1 : 0.45 }} />
-          <div style={{ fontSize: 10, color: F.muted }}>{x.from.slice(8)}/{x.from.slice(5, 7)}</div>
+          <div style={{ fontSize: 11, color: F.muted }}>{x.from.slice(8)}/{x.from.slice(5, 7)}</div>
         </div>
       ))}
     </div>
@@ -1092,7 +1093,7 @@ export function ProgramSport({ toast, go }: { toast: (t: string) => void; go?: (
   return (
     <div style={{ padding: '0 14px' }}>
       <div style={{ fontSize: 28, fontWeight: 700, letterSpacing: '-0.02em', margin: '2px 2px 0' }}>Entraînement</div>
-      <div style={{ fontSize: 13.5, color: F.muted, margin: '2px 2px 0' }}>{d.total} séance(s) faites · {d.sessions.length} par semaine</div>
+      <div style={{ fontSize: 13.5, color: F.muted, margin: '2px 2px 0' }}>{d.total} séance{d.total > 1 ? 's' : ''} faite{d.total > 1 ? 's' : ''} · {d.sessions.length} par semaine</div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 4, marginTop: 12 }}>
         {d.week.map(w => (
           <div key={w.date} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5 }}>
@@ -1111,7 +1112,7 @@ export function ProgramSport({ toast, go }: { toast: (t: string) => void; go?: (
       <Shortcuts go={go} />
       <H2>Toutes les séances</H2>
       <div style={{ ...card, padding: '4px 14px' }}>{d.sessions.map((x, i) => <div key={i} style={{ padding: '11px 0', borderBottom: i < d.sessions.length - 1 ? `1px solid ${F.line}` : 'none', fontSize: 14.5 }}>{x.emoji} <b>{x.label}</b> <span style={{ color: F.muted }}>· {x.focus}</span></div>)}</div>
-      <button disabled={busy} onClick={async () => { if (!confirm('Refaire un nouveau programme ?')) return; setBusy(true); try { setD(await forme.newProgram()); } catch (e) { toast(errText(e)); } finally { setBusy(false); } }} style={{ ...ghostBtn, width: '100%', marginTop: 12, display: 'flex', justifyContent: 'center', gap: 8 }}>{busy ? <><Spinner size={16} /> …</> : '🔄 Nouveau programme'}</button>
+      <button disabled={busy} onClick={async () => { if (!(await askOk('Refaire un nouveau programme ?'))) return; setBusy(true); try { setD(await forme.newProgram()); } catch (e) { toast(errText(e)); } finally { setBusy(false); } }} style={{ ...ghostBtn, width: '100%', marginTop: 12, display: 'flex', justifyContent: 'center', gap: 8 }}>{busy ? <><Spinner size={16} /> …</> : '🔄 Nouveau programme'}</button>
       <ExerciseSheet session={ex} onClose={() => setEx(null)} />
       {play && s && <Player s={s as unknown as SportSession} kind="routine" onClose={() => setPlay(false)} onFinished={msg => { setPlay(false); toast(msg); void load(); }} save={async (sets, durationMin, rpe) => {
         await forme.log('workout', { session: s.index, label: s.label, sets, durationMin, rpe });

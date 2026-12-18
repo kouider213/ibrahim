@@ -79,7 +79,7 @@ function DayCard({ d, evs, tasks, moves }: { d: Today | null; evs: CalEv[]; task
           return (
             <div key={x.k}>
               {i === nowIdx && i > 0 && <NowLine />}
-              {x.time === null && (i === 0 || slots[i - 1].time !== null) && <div style={{ fontFamily: T.mono, fontSize: 10.5, letterSpacing: '0.08em', textTransform: 'uppercase', color: T.faint, padding: '8px 0 2px', borderTop: i ? `1px solid ${T.line}` : 'none' }}>Dans la journée</div>}
+              {x.time === null && (i === 0 || slots[i - 1].time !== null) && <div style={{ fontFamily: T.mono, fontSize: 11, letterSpacing: '0.08em', textTransform: 'uppercase', color: T.faint, padding: '8px 0 2px', borderTop: i ? `1px solid ${T.line}` : 'none' }}>Dans la journée</div>}
               <div className={x.to ? 'dz-press' : undefined} role={x.to ? 'button' : undefined} onClick={x.to} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 0', cursor: x.to ? 'pointer' : 'default', opacity: past && !late ? 0.5 : 1 }}>
                 {x.time !== null && <span style={{ fontFamily: T.mono, fontSize: 13, fontWeight: 600, color: x.color, minWidth: 48 }}>{x.time}</span>}
                 <span style={{ width: 30, height: 30, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', color: x.color, background: tone(x.color, 0.14), flexShrink: 0 }}><Icon name={x.icon} size={15} stroke={2} /></span>
@@ -187,7 +187,7 @@ export default function CommandCenterScreen({ actor = 'kouider' }: { actor?: str
                     <div key={x.l} onClick={e => { e.stopPropagation(); go(x.to); }} style={{ minWidth: 0 }}>
                       <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.55)', fontWeight: 600 }}>{x.l}</div>
                       <div style={{ fontFamily: T.display, fontSize: 17, fontWeight: 800, color: x.c, marginTop: 3, letterSpacing: '-0.02em', whiteSpace: 'nowrap' }}><CountUp value={x.v} /></div>
-                      <div style={{ fontSize: 10.5, color: 'rgba(255,255,255,0.5)', marginTop: 2, lineHeight: 1.25 }}>{x.sub}</div>
+                      <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)', marginTop: 2, lineHeight: 1.25 }}>{x.sub}</div>
                     </div>
                   ))}
                 </div>

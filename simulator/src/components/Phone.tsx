@@ -1,64 +1,67 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { Suspense, useState, useEffect, useRef, useCallback } from 'react';
 import DzaryxIcon from './ui/DzaryxLogo.tsx';
 import { Icon, type IconName } from './ui/Icon.tsx';
 import VoiceScreen, { prepareCallAudio } from './screens/VoiceScreen.tsx';
 import CallOverlay from './CallOverlay.tsx';
 import TextScreen from './screens/TextScreen.tsx';
-import BookingsScreen from './screens/BookingsScreen.tsx';
-import FleetScreen from './screens/FleetScreen.tsx';
-import RevenueScreen from './screens/RevenueScreen.tsx';
-import ClientsScreen from './screens/ClientsScreen.tsx';
-import DocumentsScreen from './screens/DocumentsScreen.tsx';
-import SettingsScreen from './screens/SettingsScreen.tsx';
-import CalendarScreen from './screens/CalendarScreen.tsx';
-import ImmoProScreen from './screens/ImmoProScreen.tsx';
-import TiktokScreen from './screens/TiktokScreen.tsx';   // 29/11 : sorti de MONTAGE
-import VenteAutoScreen from './screens/VenteAutoScreen.tsx';   // 29/11 : remplace ACHAT (DealsScreen, doublons)
-import OpportunitiesScreen from './screens/OpportunitiesScreen.tsx';
-import ReservationVoucherScreen from './screens/ReservationVoucherScreen.tsx';
-import DemandesScreen from './screens/DemandesScreen.tsx';
 import { AppTour, KARIM_TOUR } from './AppTour.tsx';
-import NewsletterScreen from './screens/NewsletterScreen.tsx';
-import CaisseScreen from './screens/CaisseScreen.tsx';
-import ReviewsScreen from './screens/ReviewsScreen.tsx';
-import BlogScreen from './screens/BlogScreen.tsx';
-import DevisScreen from './screens/DevisScreen.tsx';
-import ReponseScreen from './screens/ReponseScreen.tsx';
 import CommandCenterScreen from './screens/CommandCenterScreen.tsx';
-import ForecastScreen from './screens/ForecastScreen.tsx';
-import ReengageScreen from './screens/ReengageScreen.tsx';
-import SocialScreen from './screens/SocialScreen.tsx';
-import SearchScreen from './screens/SearchScreen.tsx';
-import ParrainageScreen from './screens/ParrainageScreen.tsx';
-import PricingScreen from './screens/PricingScreen.tsx';
-import DemarchageScreen from './screens/DemarchageScreen.tsx';
-import SitesScreen from './screens/SitesScreen.tsx';
-import PartnersScreen from './screens/PartnersScreen.tsx';
-import BiensScreen from './screens/BiensScreen.tsx';
-import SocieteScreen from './screens/SocieteScreen.tsx';
-import GestionScreen from './screens/GestionScreen.tsx';
-import OptionsScreen from './screens/OptionsScreen.tsx';
-import FlipScreen from './screens/FlipScreen.tsx';
-import PaiementsScreen from './screens/PaiementsScreen.tsx';
-import StudioScreen from './screens/StudioScreen.tsx';
-import CarteScreen from './screens/CarteScreen.tsx';
-import NexusScreen from './screens/NexusScreen.tsx';
-import PhoneCamScreen from './screens/PhoneCamScreen.tsx';
-import RouteScreen from './screens/RouteScreen.tsx';
-import GlobeScreen from './screens/GlobeScreen.tsx';
-import FormeScreen from './screens/FormeScreen.tsx';
-import FennouScreen from './screens/FennouScreen.tsx';
-import LiberteScreen from './screens/LiberteScreen.tsx';
-import MonArgentScreen from './screens/MonArgentScreen.tsx';
-import StockScreen from './screens/StockScreen.tsx';
-import PlanningScreen from './screens/PlanningScreen.tsx';
-import AnalyseScreen from './screens/AnalyseScreen.tsx';
-import VoyagesScreen from './screens/VoyagesScreen.tsx';
-import JarvisScreen from './screens/JarvisScreen.tsx';
-import CoachScreen from './screens/CoachScreen.tsx';
-import JeuxScreen from './screens/JeuxScreen.tsx';
 import ClientSheet, { type ClientRef } from './ClientSheet.tsx';
-import { setSimActor, resumeWebPush, business, callApi, loginDevice, logoutDevice, setDeviceToken, getDeviceToken, refreshAssoc } from '../services/api.ts';
+import { setSimActor, resumeWebPush, business, callApi, loginDevice, logoutDevice, setDeviceToken, getDeviceToken, refreshAssoc, getAssoc } from '../services/api.ts';
+import { page, preloadPages, PageGuard, PageSkeleton } from './ui/PageGuard.tsx';
+
+// 18/12 : une page = un fichier chargé à la demande (avant : 1,6 Mo d'un coup au démarrage)
+const BookingsScreen = page(() => import('./screens/BookingsScreen.tsx'));
+const FleetScreen = page(() => import('./screens/FleetScreen.tsx'));
+const RevenueScreen = page(() => import('./screens/RevenueScreen.tsx'));
+const ClientsScreen = page(() => import('./screens/ClientsScreen.tsx'));
+const DocumentsScreen = page(() => import('./screens/DocumentsScreen.tsx'));
+const SettingsScreen = page(() => import('./screens/SettingsScreen.tsx'));
+const CalendarScreen = page(() => import('./screens/CalendarScreen.tsx'));
+const ImmoProScreen = page(() => import('./screens/ImmoProScreen.tsx'));
+const TiktokScreen = page(() => import('./screens/TiktokScreen.tsx'));
+const VenteAutoScreen = page(() => import('./screens/VenteAutoScreen.tsx'));
+const OpportunitiesScreen = page(() => import('./screens/OpportunitiesScreen.tsx'));
+const ReservationVoucherScreen = page(() => import('./screens/ReservationVoucherScreen.tsx'));
+const DemandesScreen = page(() => import('./screens/DemandesScreen.tsx'));
+const NewsletterScreen = page(() => import('./screens/NewsletterScreen.tsx'));
+const CaisseScreen = page(() => import('./screens/CaisseScreen.tsx'));
+const ReviewsScreen = page(() => import('./screens/ReviewsScreen.tsx'));
+const BlogScreen = page(() => import('./screens/BlogScreen.tsx'));
+const DevisScreen = page(() => import('./screens/DevisScreen.tsx'));
+const ReponseScreen = page(() => import('./screens/ReponseScreen.tsx'));
+const ForecastScreen = page(() => import('./screens/ForecastScreen.tsx'));
+const ReengageScreen = page(() => import('./screens/ReengageScreen.tsx'));
+const SocialScreen = page(() => import('./screens/SocialScreen.tsx'));
+const SearchScreen = page(() => import('./screens/SearchScreen.tsx'));
+const ParrainageScreen = page(() => import('./screens/ParrainageScreen.tsx'));
+const PricingScreen = page(() => import('./screens/PricingScreen.tsx'));
+const DemarchageScreen = page(() => import('./screens/DemarchageScreen.tsx'));
+const SitesScreen = page(() => import('./screens/SitesScreen.tsx'));
+const PartnersScreen = page(() => import('./screens/PartnersScreen.tsx'));
+const BiensScreen = page(() => import('./screens/BiensScreen.tsx'));
+const SocieteScreen = page(() => import('./screens/SocieteScreen.tsx'));
+const GestionScreen = page(() => import('./screens/GestionScreen.tsx'));
+const OptionsScreen = page(() => import('./screens/OptionsScreen.tsx'));
+const FlipScreen = page(() => import('./screens/FlipScreen.tsx'));
+const PaiementsScreen = page(() => import('./screens/PaiementsScreen.tsx'));
+const StudioScreen = page(() => import('./screens/StudioScreen.tsx'));
+const CarteScreen = page(() => import('./screens/CarteScreen.tsx'));
+const NexusScreen = page(() => import('./screens/NexusScreen.tsx'));
+const PhoneCamScreen = page(() => import('./screens/PhoneCamScreen.tsx'));
+const RouteScreen = page(() => import('./screens/RouteScreen.tsx'));
+const GlobeScreen = page(() => import('./screens/GlobeScreen.tsx'));
+const FormeScreen = page(() => import('./screens/FormeScreen.tsx'));
+const FennouScreen = page(() => import('./screens/FennouScreen.tsx'));
+const LiberteScreen = page(() => import('./screens/LiberteScreen.tsx'));
+const MonArgentScreen = page(() => import('./screens/MonArgentScreen.tsx'));
+const StockScreen = page(() => import('./screens/StockScreen.tsx'));
+const PlanningScreen = page(() => import('./screens/PlanningScreen.tsx'));
+const AnalyseScreen = page(() => import('./screens/AnalyseScreen.tsx'));
+const VoyagesScreen = page(() => import('./screens/VoyagesScreen.tsx'));
+const JarvisScreen = page(() => import('./screens/JarvisScreen.tsx'));
+const CoachScreen = page(() => import('./screens/CoachScreen.tsx'));
+const JeuxScreen = page(() => import('./screens/JeuxScreen.tsx'));
 
 export type Page =
   | 'voice' | 'text' | 'bookings' | 'planning' | 'fleet' | 'revenue'
@@ -394,6 +397,8 @@ export default function Phone() {
 
   const exitFennou = useCallback(() => setPage('plus'), []);
 
+  useEffect(() => (simState === 'app' ? preloadPages() : undefined), [simState]);
+
   const renderScreen = () => {
     switch (safePage) {
       case 'voice':         return <VoiceScreen onNavigateText={() => setPage('text')} onWsStatus={setWsOk} actor={actor}
@@ -496,7 +501,7 @@ export default function Phone() {
             onBack={!ROOT_PAGES.includes(safePage) && histRef.current.length ? () => window.history.back() : undefined} />
           <OfflineBanner />
           <div data-tour="page" style={{ flex: 1, overflow: 'hidden', position: 'relative', paddingBottom: DOCK_PAD.includes(safePage) ? 'calc(84px + env(safe-area-inset-bottom, 0px))' : 0 }}>
-            {renderScreen()}
+            <PageGuard id={safePage} onHome={() => setPage(actor === 'houari' ? 'voice' : safePage === 'aujourdhui' ? 'plus' : 'aujourdhui')}><Suspense fallback={<PageSkeleton />}>{renderScreen()}</Suspense></PageGuard>
           </div>
           <NavBar page={safePage} onPage={setPage} actor={loggedActor ?? 'kouider'} />
           {clientRef && <ClientSheet client={clientRef} onClose={() => setClientRef(null)} actor={loggedActor ?? 'kouider'} />}
@@ -514,7 +519,7 @@ export default function Phone() {
           animation: 'fadeIn 0.3s ease',
         }}>
           <DzaryxIcon size={64} glow />
-          <div style={{ fontFamily: 'Inter, sans-serif', fontSize: 14, fontWeight: 600, color: 'var(--dz-muted)' }}>
+          <div style={{ fontFamily: '"Geist", Inter, sans-serif', fontSize: 14, fontWeight: 600, color: 'var(--dz-muted)' }}>
             Déconnexion…
           </div>
         </div>
@@ -541,17 +546,17 @@ export default function Phone() {
               : '🔔'}
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontFamily: 'Inter, sans-serif', fontSize: 12, fontWeight: 700, color: '#2f5bff', marginBottom: 2 }}>
+            <div style={{ fontFamily: '"Geist", Inter, sans-serif', fontSize: 12, fontWeight: 700, color: '#2f5bff', marginBottom: 2 }}>
               Dzaryx
             </div>
-            <div style={{ fontFamily: 'Inter, system-ui, sans-serif', fontSize: 14.5, fontWeight: 600, color: 'var(--dz-text)', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>
+            <div style={{ fontFamily: '"Geist", Inter, system-ui, sans-serif', fontSize: 14.5, fontWeight: 600, color: 'var(--dz-text)', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>
               {notif.text.replace(/^[^\s]+\s/, '').slice(0, 60)}
             </div>
           </div>
           {notif.deepLink && (
             <button
               onClick={() => { setPage(notif.deepLink!); setNotif(null); }}
-              style={{ background: 'var(--dz-ink)', border: 'none', borderRadius: 99, padding: '0 16px', minHeight: 40, cursor: 'pointer', fontFamily: 'Inter, sans-serif', fontSize: 13.5, fontWeight: 700, color: 'var(--dz-on-ink)', flexShrink: 0 }}
+              style={{ background: 'var(--dz-ink)', border: 'none', borderRadius: 99, padding: '0 16px', minHeight: 40, cursor: 'pointer', fontFamily: '"Geist", Inter, sans-serif', fontSize: 13.5, fontWeight: 700, color: 'var(--dz-on-ink)', flexShrink: 0 }}
             >
               Voir
             </button>
@@ -573,7 +578,7 @@ export default function Phone() {
 
 function LockScreen({ onUnlock }: { onUnlock: () => void }) {
   return (
-    <div
+    <div role="button" tabIndex={0}
       onClick={onUnlock}
       style={{
         flex: 1,
@@ -794,7 +799,7 @@ function LoginScreen({
             style={{
               marginTop: 4, minHeight: 54, border: 'none', borderRadius: 99,
               background: 'var(--dz-ink)', opacity: ready ? 1 : 0.35,
-              fontFamily: 'Inter, sans-serif', fontSize: 16, fontWeight: 700, color: 'var(--dz-on-ink)',
+              fontFamily: '"Geist", Inter, sans-serif', fontSize: 16, fontWeight: 700, color: 'var(--dz-on-ink)',
               cursor: ready ? 'pointer' : 'default',
               boxShadow: ready ? '0 14px 28px -14px rgba(var(--dz-ink-rgb),0.6)' : 'none',
             }}
@@ -833,7 +838,7 @@ function OfflineBanner() {
   }, []);
   if (!offline) return null;
   return (
-    <div style={{ background: 'rgba(184,110,0,0.16)', borderBottom: '1px solid rgba(184,110,0,0.3)', color: '#b86e00', fontSize: 11, fontWeight: 700, fontFamily: 'Inter, sans-serif', textAlign: 'center', padding: '5px 8px', flexShrink: 0 }}>
+    <div style={{ background: 'rgba(184,110,0,0.16)', borderBottom: '1px solid rgba(184,110,0,0.3)', color: '#b86e00', fontSize: 11, fontWeight: 700, fontFamily: '"Geist", Inter, sans-serif', textAlign: 'center', padding: '5px 8px', flexShrink: 0 }}>
       ⚠️ Hors ligne — données de la dernière synchro
     </div>
   );
@@ -864,7 +869,7 @@ function StatusBar({ wsOk, page, actorCol: _actorCol, actorInit, onLogout, onBac
             <DzaryxIcon size={34} />
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               <span style={{ fontFamily: '"Geist", Inter, sans-serif', fontSize: 17, fontWeight: 650, letterSpacing: '-0.04em', lineHeight: 1, color: 'var(--dz-text)' }}>Dzaryx</span>
-              <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontFamily: '"Geist Mono", monospace', fontSize: 10, fontWeight: 500, letterSpacing: '0.08em', textTransform: 'uppercase', lineHeight: 1, color: wsOk ? '#12b76a' : 'var(--dz-faint)' }}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontFamily: '"Geist Mono", monospace', fontSize: 11, fontWeight: 500, letterSpacing: '0.08em', textTransform: 'uppercase', lineHeight: 1, color: wsOk ? '#12b76a' : 'var(--dz-faint)' }}>
                 <span style={{ width: 6, height: 6, borderRadius: '50%', background: wsOk ? '#12b76a' : '#f59e0b', boxShadow: wsOk ? '0 0 8px #12b76a' : 'none', animation: wsOk ? undefined : 'dzBlink 1.2s infinite' }} />
                 {wsOk ? 'En ligne' : 'Connexion'}
               </span>
@@ -880,9 +885,9 @@ function StatusBar({ wsOk, page, actorCol: _actorCol, actorInit, onLogout, onBac
         <>
           <div onClick={() => setShowMenu(false)} style={{ position: 'fixed', inset: 0, zIndex: 98 }} />
           <div style={{ position: 'absolute', top: '100%', right: 14, zIndex: 99, background: 'var(--dz-surface2)', border: '1px solid var(--dz-card-line)', borderRadius: 18, overflow: 'hidden', boxShadow: '0 24px 50px -18px rgba(0,0,0,0.55)', minWidth: 220 }}>
-            <div style={{ padding: '14px 16px 12px', fontFamily: '"Geist Mono", monospace', fontSize: 10.5, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--dz-faint)' }}>
+            <div style={{ padding: '14px 16px 12px', fontFamily: '"Geist Mono", monospace', fontSize: 11, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--dz-faint)' }}>
               Connecté en tant que
-              <div style={{ fontFamily: '"Geist", Inter, sans-serif', fontSize: 16, fontWeight: 650, letterSpacing: '-0.03em', textTransform: 'none', color: 'var(--dz-text)', marginTop: 4 }}>{actorInit === 'K' ? 'Kouider' : 'Houari'}</div>
+              <div style={{ fontFamily: '"Geist", Inter, sans-serif', fontSize: 16, fontWeight: 650, letterSpacing: '-0.03em', textTransform: 'none', color: 'var(--dz-text)', marginTop: 4 }}>{actorInit === 'K' ? 'Kouider' : actorInit === 'H' ? 'Houari' : getAssoc().name}</div>
             </div>
             <button onClick={() => { setShowMenu(false); onLogout(); }} style={{ width: '100%', padding: '13px 16px', background: 'none', border: 'none', borderTop: '1px solid var(--dz-line)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10, fontFamily: '"Geist", Inter, sans-serif', fontSize: 14, fontWeight: 600, color: '#f04438', textAlign: 'left' }}>
               <Icon name="power" size={17} /> Se déconnecter
@@ -928,7 +933,7 @@ function NavBar({ page, onPage, actor }: { page: Page; onPage: (p: Page) => void
       color: active ? 'var(--dz-text)' : 'var(--dz-faint)',
     }}>
       <Icon name={NAV_ICON[id] ?? 'grid'} size={21} stroke={active ? 2.1 : 1.8} />
-      <span style={{ fontFamily: '"Geist", Inter, sans-serif', fontSize: 10, fontWeight: active ? 650 : 500, letterSpacing: '-0.005em' }}>{label}</span>
+      <span style={{ fontFamily: '"Geist", Inter, sans-serif', fontSize: 11, fontWeight: active ? 650 : 500, letterSpacing: '-0.005em' }}>{label}</span>
     </button>
   );
   const voiceActive = page === 'voice';
@@ -1073,7 +1078,7 @@ function ToolsGrid({ onOpen, actor }: { onOpen: (p: Page) => void; actor: string
       <span style={{ fontSize: 11.5, fontWeight: 500, color: ink, letterSpacing: '-0.01em', lineHeight: 1.2, textAlign: 'center', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', padding: '0 2px' }}>{info(t).name}</span>
     </button>
   );
-  const mono: React.CSSProperties = { fontFamily: '"Geist Mono", monospace', fontSize: 10.5, fontWeight: 500, letterSpacing: '0.09em', textTransform: 'uppercase' };
+  const mono: React.CSSProperties = { fontFamily: '"Geist Mono", monospace', fontSize: 11, fontWeight: 500, letterSpacing: '0.09em', textTransform: 'uppercase' };
   return (
     <div className="dz-scroll" style={{ height: '100%', overflowY: 'auto', color: ink, fontFamily: '"Geist", Inter, -apple-system, sans-serif', padding: '6px 16px 130px' }}>
       <div style={{ padding: '4px 4px 0' }}>
@@ -1120,7 +1125,7 @@ function Onboarding({ onDone }: { onDone: () => void }) {
   const s = slides[step];
   const last = step === slides.length - 1;
   return (
-    <div style={{ position: 'absolute', inset: 0, zIndex: 40, background: 'var(--dz-bg)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '32px 28px', textAlign: 'center', fontFamily: 'Inter, sans-serif' }}>
+    <div style={{ position: 'absolute', inset: 0, zIndex: 40, background: 'var(--dz-bg)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '32px 28px', textAlign: 'center', fontFamily: '"Geist", Inter, sans-serif' }}>
       <div style={{ marginBottom: 28 }}><DzaryxIcon size={84} glow /></div>
       <div style={{ width: 76, height: 76, borderRadius: '50%', background: 'var(--dz-surface)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 36, marginBottom: 18, boxShadow: '0 10px 28px -16px rgba(var(--dz-shadow-rgb),0.3)' }}>{s.icon}</div>
       <div style={{ fontFamily: 'Manrope, Inter, sans-serif', fontSize: 26, fontWeight: 800, color: 'var(--dz-text)', marginBottom: 12, letterSpacing: '-0.035em' }}>{s.title}</div>

@@ -1,3 +1,5 @@
+import { askOk } from '../ui/Dialog.tsx';
+import { errMsg } from '../../services/errors.ts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../../services/api.ts';
 import { T, tone, PageHeader, Screen, Btn, Sheet, Field, inputStyle, Empty, money, CountUp, HeadBtn, Segmented, Toggle } from '../ui/Kit.tsx';
@@ -102,7 +104,7 @@ export default function MonArgentScreen() {
   const setFF = (k: keyof typeof f, v: string) => setF(s => ({ ...s, [k]: v }));
 
   const load = useCallback(async () => {
-    try { setO(await apiFetch<MonArgent>('/api/mon-argent')); setErr(''); } catch (e) { setErr(e instanceof Error ? e.message : 'Erreur'); }
+    try { setO(await apiFetch<MonArgent>('/api/mon-argent')); setErr(''); } catch (e) { setErr(errMsg(e)); }
   }, []);
   useEffect(() => { void load(); }, [load]);
 
@@ -111,7 +113,7 @@ export default function MonArgentScreen() {
     // 29/11 « j'arrive pas à valider 10 pièces » : une requête bloquée laissait tous les boutons gelés (busy) → coupée à 25 s
     const ctrl = new AbortController(); const tm = setTimeout(() => ctrl.abort(), 25_000);
     try { const r = await apiFetch<{ message?: string; overview?: MonArgent; answer?: string }>(path, { method: 'POST', body: JSON.stringify(body), signal: ctrl.signal }); if (r.overview) setO(r.overview); ok(r); }
-    catch (e) { flash(ctrl.signal.aborted ? '⚠️ Pas de réponse du serveur : vérifie l\'historique avant de réessayer' : e instanceof Error ? e.message.replace(/^API \d+: /, '') : 'Erreur'); }
+    catch (e) { flash(ctrl.signal.aborted ? '⚠️ Pas de réponse du serveur : vérifie l\'historique avant de réessayer' : errMsg(e)); }
     finally { clearTimeout(tm); setBusy(false); }
   };
   // 09/12 : « pour qui ? » (fichier clients) et vente À CRÉDIT (stock sorti, argent quand il paie → ardoise)
@@ -127,7 +129,7 @@ export default function MonArgentScreen() {
       setBusy(true);
       void apiFetch<{ message: string; overview: StockOv }>('/api/mon-argent/stock/credit', { method: 'POST', body: JSON.stringify({ client: name, pid, qty: body.qty, amount }) })
         .then(async r => { setStock(r.overview); await load(); done(); setWho(''); setCredit(false); flash(r.message.split('\n')[0]!.slice(0, 90)); })
-        .catch(e => flash(e instanceof Error ? e.message.replace(/^API \d+: /, '') : 'Erreur')).finally(() => setBusy(false));
+        .catch(e => flash(errMsg(e))).finally(() => setBusy(false));
       return;
     }
     const hier = forDay === 'hier';
@@ -217,7 +219,7 @@ export default function MonArgentScreen() {
               </div>
               {x?.dayGoal && <Ring pct={x.dayGoal.done / Math.max(1, x.dayGoal.target) * 100} size={70} color={T.ok}>
                 <span className="dz-num" style={{ fontSize: 15, fontWeight: 650, letterSpacing: '-0.03em' }}>{x.dayGoal.done}</span>
-                <span style={{ fontSize: 10, color: T.muted }}>/ {x.dayGoal.target} pcs</span>
+                <span style={{ fontSize: 11, color: T.muted }}>/ {x.dayGoal.target} pcs</span>
               </Ring>}
             </div>
             {dd.lines.length > 0 ? <div style={{ marginTop: 14 }}>
@@ -227,9 +229,9 @@ export default function MonArgentScreen() {
                   <span style={{ width: 7, height: 7, borderRadius: 4, background: l.amount < 0 ? T.bad : T.ok, flexShrink: 0 }} />
                   <span style={{ flex: 1, fontSize: 14, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.label}</span>
                   <span className="dz-num" style={{ fontSize: 14, fontWeight: 600, color: l.amount < 0 ? T.bad : T.text }}>{l.amount < 0 ? '−' : '+'}{fm(Math.abs(l.amount))}</span>
-                  {l.kind === 'vente' && <button onClick={() => { if (window.confirm(`Mettre cette vente (${l.time ?? ''} ${fm(Math.abs(l.amount))}) sur HIER ? Le cash ne change pas.`)) void post('/api/mon-argent/move-day', { key: l.key, date: yesterday }, r => flash(`📅 ${r.message ?? 'Déplacée sur hier'}`)); }}
+                  {l.kind === 'vente' && <button onClick={async () => { if ((await askOk(`Mettre cette vente (${l.time ?? ''} ${fm(Math.abs(l.amount))}) sur HIER ? Le cash ne change pas.`))) void post('/api/mon-argent/move-day', { key: l.key, date: yesterday }, r => flash(`📅 ${r.message ?? 'Déplacée sur hier'}`)); }}
                     aria-label="Mettre sur hier" style={{ ...iconBtn, width: 'auto', padding: '0 8px', fontSize: 11.5, fontWeight: 600, fontFamily: T.font }}>→ hier</button>}
-                  <button onClick={() => { if (window.confirm(`Supprimer cette ligne (${l.time ?? ''} ${fm(Math.abs(l.amount))}) ?`)) void post('/api/mon-argent/undo', { key: l.key }, () => flash('🗑️ Ligne supprimée')); }}
+                  <button onClick={async () => { if ((await askOk(`Supprimer cette ligne (${l.time ?? ''} ${fm(Math.abs(l.amount))}) ?`))) void post('/api/mon-argent/undo', { key: l.key }, () => flash('🗑️ Ligne supprimée')); }}
                     aria-label="Supprimer" style={iconBtn}><Icon name="x" size={14} stroke={2.2} /></button>
                 </div>
               ))}
@@ -323,8 +325,8 @@ export default function MonArgentScreen() {
 
           {o.snus.marginPiece != null && <StatStrip items={[
             { label: 'Ce mois', value: `${o.snus.month} pcs`, sub: fm(o.snus.monthEur) },
-            { label: 'Prix moyen', value: `${o.snus.avgUnit?.toFixed(2) ?? '—'} €`, sub: o.snus.costPiece != null ? `coût ${o.snus.costPiece.toFixed(2)} €` : undefined },
-            { label: 'Marge', value: `${o.snus.marginPiece.toFixed(2)} €`, sub: 'par pièce', color: T.ok },
+            { label: 'Prix moyen', value: `${o.snus.avgUnit?.toFixed(2).replace('.', ',') ?? '—'} €`, sub: o.snus.costPiece != null ? `coût ${o.snus.costPiece.toFixed(2).replace('.', ',')} €` : undefined },
+            { label: 'Marge', value: `${o.snus.marginPiece.toFixed(2).replace('.', ',')} €`, sub: 'par pièce', color: T.ok },
           ]} />}
 
           <List title="Autres revenus">
@@ -403,7 +405,7 @@ export default function MonArgentScreen() {
                     title={r.qty ? `${SRC_NAME[r.cat] ?? r.label} · ${r.qty} × ${r.unit} €` : r.label}
                     sub={`${r.time ?? ''}${r.via === 'telegram' ? `${r.time ? ' · ' : ''}via Telegram` : ''}`}
                     value={`${r.amount < 0 ? '−' : '+'}${fm(Math.abs(r.amount))}`} valueColor={r.amount < 0 ? T.bad : undefined}
-                    right={<button onClick={() => { if (window.confirm(`Supprimer cette vente (${fm(r.amount)}, ${dm(r.d)}) ?`)) void post('/api/mon-argent/undo', { key: r.key }, () => flash('🗑️ Vente supprimée')); }} aria-label="Supprimer" style={iconBtn}><Icon name="trash" size={15} /></button>} />
+                    right={<button onClick={async () => { if ((await askOk(`Supprimer cette vente (${fm(r.amount)}, ${dm(r.d)}) ?`))) void post('/api/mon-argent/undo', { key: r.key }, () => flash('🗑️ Vente supprimée')); }} aria-label="Supprimer" style={iconBtn}><Icon name="trash" size={15} /></button>} />
                 ))}
               </List>
             ))}
@@ -419,7 +421,7 @@ export default function MonArgentScreen() {
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <button onClick={() => setGG('pieces', String(Math.max(1, n - 1)))} style={stepBtn}><Icon name="minus" size={18} /></button>
               <input inputMode="numeric" value={g.pieces} onChange={e => setGG('pieces', e.target.value.replace(/\D/g, ''))} style={{ ...inputStyle, textAlign: 'center', fontSize: 20, fontWeight: 600 }} />
-              <button onClick={() => setGG('pieces', String(n + 1))} style={stepBtn}><Icon name="plus" size={18} /></button>
+              <button aria-label="Ajouter" onClick={() => setGG('pieces', String(n + 1))} style={stepBtn}><Icon name="plus" size={18} /></button>
             </div>
           </Field>
           <Field label="Prix total payé par le client (€)" hint={ok ? `soit ${(t / n).toFixed(2).replace('.', ',')} € la pièce` : undefined}>
@@ -452,7 +454,7 @@ export default function MonArgentScreen() {
       {sheet === 'arrivage' && (
         <Sheet title="📦 Arrivage de snus" subtitle="Ce que tu viens de recevoir et ce que tu as payé" onClose={() => setSheet('')} footer={<Btn variant="primary" disabled={busy} onClick={() => void post('/api/mon-argent/arrivage', { pieces: Number(g.pieces), cost: Number(g.cost), cash: g.cash }, r => { setSheet(''); flash(`✅ ${r.message}`); })} style={{ width: '100%' }}>Enregistrer</Btn>}>
           <Field label="Pièces reçues"><input inputMode="numeric" value={g.pieces} onChange={e => setGG('pieces', e.target.value.replace(/\D/g, ''))} style={inputStyle} /></Field>
-          <Field label="Prix payé (€)" hint={Number(g.pieces) > 0 && Number(g.cost) > 0 ? `${(Number(g.cost) / Number(g.pieces)).toFixed(2)} € la pièce` : undefined}><input inputMode="decimal" value={g.cost} onChange={e => setGG('cost', e.target.value.replace(',', '.'))} style={inputStyle} /></Field>
+          <Field label="Prix payé (€)" hint={Number(g.pieces) > 0 && Number(g.cost) > 0 ? `${(Number(g.cost) / Number(g.pieces)).toFixed(2).replace('.', ',')} € la pièce` : undefined}><input inputMode="decimal" value={g.cost} onChange={e => setGG('cost', e.target.value.replace(',', '.'))} style={inputStyle} /></Field>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '4px 2px' }}><span style={{ flex: 1, fontSize: 14.5, fontWeight: 500 }}>Payé avec le cash<div style={{ fontSize: 12.5, color: T.muted, fontWeight: 400 }}>Le cash baisse</div></span><Toggle on={g.cash} onChange={() => setGG('cash', !g.cash)} colorOff={T.faint} /></div>
         </Sheet>
       )}
@@ -489,7 +491,7 @@ export default function MonArgentScreen() {
           {(o?.incomes?.recurrents.length ?? 0) > 0 && <div style={{ marginTop: 16 }}>
             <div style={subLabel}>Ajoutés chaque mois</div>
             <List>{o!.incomes!.recurrents.map(r => <Item key={r.id} icon="repeat" color={T.ok} title={r.label} sub={`le ${r.day} de chaque mois · ${r.to === 'cash' ? 'cash' : 'compte'}`} value={`+${fm(r.amount)}`}
-              right={<button aria-label="Arrêter" onClick={() => { if (window.confirm(`Arrêter « ${r.label} » chaque mois ?`)) void post('/api/mon-argent/recurrent/delete', { id: r.id }, x => flash(`✅ ${x.message}`)); }} style={iconBtn}><Icon name="x" size={14} stroke={2.2} /></button>} />)}</List>
+              right={<button aria-label="Arrêter" onClick={async () => { if ((await askOk(`Arrêter « ${r.label} » chaque mois ?`))) void post('/api/mon-argent/recurrent/delete', { id: r.id }, x => flash(`✅ ${x.message}`)); }} style={iconBtn}><Icon name="x" size={14} stroke={2.2} /></button>} />)}</List>
           </div>}
           {(o?.incomes?.entrees.length ?? 0) > 0 && <div style={{ marginTop: 16 }}>
             <div style={subLabel}>Derniers ajouts · touche une ligne pour la modifier ou la supprimer</div>
@@ -501,7 +503,7 @@ export default function MonArgentScreen() {
       {ed && (
         <Sheet z={70} title="✏️ Modifier l'ajout" subtitle="Change le montant ou l'endroit (compte ↔ cash) : tes soldes sont corrigés tout seuls" onClose={() => setEd(null)}
           footer={<div style={{ display: 'flex', gap: 8, width: '100%' }}>
-            <Btn disabled={busy} onClick={() => { if (window.confirm('Supprimer cet ajout ?')) void post('/api/mon-argent/entree/delete', { at: ed.at }, r => { setEd(null); flash(`✅ ${r.message}`); }); }} style={{ flex: 1, color: T.bad }}>Supprimer</Btn>
+            <Btn disabled={busy} onClick={async () => { if ((await askOk('Supprimer cet ajout ?'))) void post('/api/mon-argent/entree/delete', { at: ed.at }, r => { setEd(null); flash(`✅ ${r.message}`); }); }} style={{ flex: 1, color: T.bad }}>Supprimer</Btn>
             <Btn variant="primary" disabled={busy || !(Number(ed.amount) > 0)} onClick={() => void post('/api/mon-argent/entree/edit', { at: ed.at, amount: Number(ed.amount), to: ed.to, label: ed.label }, r => { setEd(null); flash(`✅ ${r.message}`); })} style={{ flex: 2 }}>Enregistrer</Btn>
           </div>}>
           <div style={{ marginBottom: 14 }}><Segmented value={ed.to} onChange={v => setEd(s => s && { ...s, to: v })} items={[{ id: 'compte', label: '🏦 Sur le compte' }, { id: 'cash', label: '💵 En cash' }]} /></div>

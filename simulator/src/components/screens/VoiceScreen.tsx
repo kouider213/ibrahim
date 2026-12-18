@@ -1346,7 +1346,7 @@ export default function VoiceScreen({ onNavigateText, onWsStatus, compact = fals
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
           <span style={{ width: 7, height: 7, borderRadius: '50%', background: col }} />
-          <span style={{ fontFamily: 'Inter, sans-serif', fontSize: 13, fontWeight: 700, color: 'var(--dz-muted)' }}>
+          <span style={{ fontFamily: '"Geist", Inter, sans-serif', fontSize: 13, fontWeight: 700, color: 'var(--dz-muted)' }}>
             {STATE_TAG[status]}
           </span>
         </div>
@@ -1564,7 +1564,7 @@ export default function VoiceScreen({ onNavigateText, onWsStatus, compact = fals
           <div style={{ fontFamily: 'Inter', fontSize: 15, color: 'var(--dz-muted)', marginTop: 10, textAlign: 'center', lineHeight: 1.45, maxWidth: 280 }}>
             Touche le micro : il écoute, comprend et s'occupe de tout.
           </div>
-          <div style={{ marginTop: 28, padding: '15px 30px', borderRadius: 99, background: 'var(--dz-ink)', color: 'var(--dz-on-ink)', fontFamily: 'Inter, sans-serif', fontSize: 15.5, fontWeight: 700, boxShadow: '0 14px 30px -14px rgba(var(--dz-shadow-rgb),0.6)' }}>
+          <div style={{ marginTop: 28, padding: '15px 30px', borderRadius: 99, background: 'var(--dz-ink)', color: 'var(--dz-on-ink)', fontFamily: '"Geist", Inter, sans-serif', fontSize: 15.5, fontWeight: 700, boxShadow: '0 14px 30px -14px rgba(var(--dz-shadow-rgb),0.6)' }}>
             Activer le micro
           </div>
         </div>

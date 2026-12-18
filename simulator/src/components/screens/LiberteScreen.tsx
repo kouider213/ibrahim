@@ -1,3 +1,5 @@
+import { askText, askOk } from '../ui/Dialog.tsx';
+import { errMsg } from '../../services/errors.ts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../../services/api.ts';
 import { T, tone, PageHeader, Screen, Card, SectionTitle, Btn, Sheet, Field, inputStyle, Kpi, KpiGrid, Badge } from '../ui/Kit.tsx';
@@ -71,7 +73,7 @@ export default function LiberteScreen() {
   const [causeDay, setCauseDay] = useState('');
 
   const load = useCallback(async () => {
-    try { setO(await apiFetch<Overview>('/api/liberte')); setErr(''); } catch (e) { setErr(e instanceof Error ? e.message : 'Erreur'); }
+    try { setO(await apiFetch<Overview>('/api/liberte')); setErr(''); } catch (e) { setErr(errMsg(e)); }
   }, []);
   useEffect(() => { void load(); const t = setInterval(load, 60_000); return () => clearInterval(t); }, [load]);
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(''), 3800); };
@@ -83,7 +85,7 @@ export default function LiberteScreen() {
       if (r.overview) setO(r.overview);
       say(r.message.startsWith('❌') || r.message.startsWith('⚠️') || r.message.startsWith('🚨') ? r.message.split('\n')[0]!.slice(0, 160) : ok ?? '✅ Noté');
       return r;
-    } catch (e) { say(`❌ ${e instanceof Error ? e.message : 'Erreur'}`); return null; }
+    } catch (e) { say(`❌ ${errMsg(e)}`); return null; }
     finally { setBusy(false); }
   };
 
@@ -123,10 +125,10 @@ export default function LiberteScreen() {
           <style>{'.lib-grid button{white-space:normal;padding:0 8px;line-height:1.2;width:100%;min-width:0}'}</style>
           <Btn variant="primary" color={DOVE} disabled={busy} onClick={() => setSheet('take')}><Ico e="💊" />J'ai pris…</Btn>
           <Btn variant="danger" onClick={() => setSheet('sos')}><Ico e="🔥" />J'ai une envie</Btn>
-          <Btn variant="ghost" onClick={() => setSheet('sym')}><Ico e="🤒" />Mon état du jour</Btn>
+          <Btn variant="ghost" onClick={() => setSheet('sym')}><Ico e="🤒" />Mon état</Btn>
           <Btn variant="ghost" onClick={() => setSheet('why')}><Ico e="❤️" />Mes raisons</Btn>
           <Btn variant="ghost" onClick={() => setSheet('calm')}><Ico e="🌬️" />Calme 5 min</Btn>
-          <Btn variant="ghost" onClick={() => { const v = prompt('Ta victoire du jour (même petite) ?'); if (v?.trim()) void act({ action: 'victoire', text: v.trim() }, '🏆 Victoire gardée'); }}><Ico e="🏆" />Une victoire</Btn>
+          <Btn variant="ghost" onClick={async () => { const v = (await askText('Ta victoire du jour (même petite) ?')); if (v?.trim()) void act({ action: 'victoire', text: v.trim() }, '🏆 Victoire gardée'); }}><Ico e="🏆" />Une victoire</Btn>
         </div>
       </Card>
 
@@ -184,7 +186,7 @@ export default function LiberteScreen() {
         <Card accent={T.violet} style={{ marginBottom: 12 }}>
           <div style={{ fontWeight: 700, marginBottom: 8 }}><Ico e="🎒" />Préparer le jour zéro · {o.prep.filter(p => p.done).length}/{o.prep.length}</div>
           {o.prep.map(p => (
-            <div key={p.key} onClick={() => { if (!busy) void act({ action: 'prep', key: p.key, undo: p.done }, p.done ? 'Décoché' : '✅ Coché'); }} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '7px 0', cursor: 'pointer', borderTop: `1px solid ${T.line}` }}>
+            <div role="button" tabIndex={0} key={p.key} onClick={() => { if (!busy) void act({ action: 'prep', key: p.key, undo: p.done }, p.done ? 'Décoché' : '✅ Coché'); }} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '7px 0', cursor: 'pointer', borderTop: `1px solid ${T.line}` }}>
               <span style={{ fontSize: 16 }}>{p.done ? '✅' : '⬜'}</span>
               <span style={{ fontSize: 13.5, lineHeight: 1.4, color: p.done ? T.muted : T.text, textDecoration: p.done ? 'line-through' : 'none' }}>{p.label}</span>
             </div>
@@ -247,7 +249,7 @@ export default function LiberteScreen() {
       </Card>
 
       {/* Le chemin */}
-      <SectionTitle right={<button onClick={() => setSheet('plan')} style={{ background: 'none', border: 'none', color: T.accent, fontSize: 13, cursor: 'pointer' }}>Détails</button>}>Le chemin</SectionTitle>
+      <SectionTitle right={<button onClick={() => setSheet('plan')} style={{ background: 'none', border: 'none', color: T.accent, fontSize: 13, minHeight: 36, cursor: 'pointer' }}>Détails</button>}>Le chemin</SectionTitle>
       <Card style={{ marginBottom: 12 }}>
         <div style={{ height: 8, borderRadius: 4, background: 'rgba(var(--dz-ink-rgb),0.045)', overflow: 'hidden' }}>
           <div style={{ width: `${pct}%`, height: '100%', background: `linear-gradient(90deg, ${DOVE}, ${T.ok})` }} />
@@ -315,7 +317,7 @@ export default function LiberteScreen() {
       <SosCard sos={o.sos} />
 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
-        {!s.finishedAt && o.allowed === 0 && <Btn color={T.ok} onClick={() => { if (confirm('Tu confirmes : c\'est bon, tu as arrêté complètement ?')) void act({ action: 'finish', confirm: true }, '🕊️ Bravo. Dzaryx reste en vigilance.'); }}><Ico e="🏁" />C'est bon, j'ai arrêté</Btn>}
+        {!s.finishedAt && o.allowed === 0 && <Btn color={T.ok} onClick={async () => { if ((await askOk('Tu confirmes : c\'est bon, tu as arrêté complètement ?'))) void act({ action: 'finish', confirm: true }, '🕊️ Bravo. Dzaryx reste en vigilance.'); }}><Ico e="🏁" />C'est bon, j'ai arrêté</Btn>}
         <Btn onClick={() => setSheet('plan')}><Ico e="⚙️" />Heures de prise</Btn>
         <Btn onClick={() => setSheet('doc')}><Ico e="🩺" />Médecin</Btn>
       </div>
@@ -355,7 +357,7 @@ function Stairs({ steps, today }: { steps: Step[]; today: string }) {
         const past = (steps[i + 1]?.from ?? '9999') <= today;
         return (
           <div key={st.from} title={`${fmt(st.from)} : ${st.max}`} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', height: '100%' }}>
-            <div style={{ fontSize: 10, color: cur ? DOVE : T.faint, marginBottom: 2 }}>{st.max || '🕊'}</div>
+            <div style={{ fontSize: 11, color: cur ? DOVE : T.faint, marginBottom: 2 }}>{st.max || '🕊'}</div>
             <div style={{ width: '100%', height: `${Math.max(6, (st.max / top) * 52)}px`, borderRadius: 4, background: cur ? DOVE : past ? tone(T.ok, 0.5) : 'rgba(var(--dz-ink-rgb),0.06)', boxShadow: cur ? `0 0 12px ${tone(DOVE, 0.6)}` : undefined }} />
           </div>
         );
@@ -665,9 +667,9 @@ function WhyCard({ ins, today, onTell }: { ins: NonNullable<Overview['insight']>
           const low = d.taken <= d.allowed - 2;
           return (
             <div key={d.date} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, height: '100%', justifyContent: 'flex-end' }}>
-              <div style={{ fontSize: 10, color: T.muted }}>{d.causes[0] ? CAUSE_EMOJI[d.causes[0]] ?? '•' : String(d.taken).replace('.', ',')}</div>
+              <div style={{ fontSize: 11, color: T.muted }}>{d.causes[0] ? CAUSE_EMOJI[d.causes[0]] ?? '•' : String(d.taken).replace('.', ',')}</div>
               <div title={`${d.taken} / ${d.allowed}`} style={{ width: '75%', height: `${(d.taken / max) * 70}%`, minHeight: 3, borderRadius: 3, background: d.high ? T.bad : low ? T.warn : T.ok }} />
-              <div style={{ fontSize: 9.5, color: T.faint }}>{d.date.slice(8)}</div>
+              <div style={{ fontSize: 11, color: T.faint }}>{d.date.slice(8)}</div>
             </div>
           );
         })}
@@ -721,7 +723,7 @@ function Moments({ m }: { m?: NonNullable<Overview['insight']>['moments'] }) {
   const days = m.rows[0]?.days ?? 0;
   if (days < 4) return (
     <div style={{ marginTop: 10, padding: '8px 10px', borderRadius: 10, background: 'rgba(var(--dz-ink-rgb),0.04)', fontSize: 13, lineHeight: 1.5 }}>
-      <b>⏰ À quel moment tu prends le plus ?</b> Pas encore visible : {days} journée(s) où je connais l'heure de chaque prise (il en faut 4). Note ta journée <b>par moment</b> (💊 → Total → ⏰ Par moment), ou dis à Dzaryx « réveil 3, midi 2, soir 3 ».
+      <b>⏰ À quel moment tu prends le plus ?</b> Pas encore visible : {days} journée{days > 1 ? 's' : ''} où je connais l'heure de chaque prise (il en faut 4). Note ta journée <b>par moment</b> (💊 → Total → ⏰ Par moment), ou dis à Dzaryx « réveil 3, midi 2, soir 3 ».
     </div>
   );
   const max = Math.max(1, ...m.rows.map(r => Math.max(r.avg, r.plan)));

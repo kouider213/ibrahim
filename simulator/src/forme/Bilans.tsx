@@ -1,3 +1,4 @@
+import { errMsg } from '../services/errors.ts';
 import { useEffect, useState } from 'react';
 import { get, postJson } from './api.ts';
 import { F, card, ghostBtn, btn, input, Sheet, Spinner, Stat, LineChart } from './ui.tsx';
@@ -185,7 +186,7 @@ function DayEdit({ date, x, onSaved }: { date: string; x: DayData['day']; onSave
   const run = async (k: string, fn: () => Promise<unknown>, ok: string) => {
     setBusy(k); setMsg('');
     try { const r = await fn() as { message?: string; msg?: string } | undefined; setMsg(r?.msg ?? (k === 'meal' && r?.message ? r.message.split('\n')[0]! : ok)); setF(v => ({ ...v, [k]: '' })); onSaved(); }
-    catch (e) { setMsg(`❌ ${e instanceof Error ? e.message : String(e)}`); } finally { setBusy(null); }
+    catch (e) { setMsg(`❌ ${errMsg(e)}`); } finally { setBusy(null); }
   };
   const num = (v: string) => Number(v.replace(',', '.'));
   const row = (k: 'sleep' | 'steps' | 'weight', label: string, ph: string, go: () => Promise<unknown>, ok: string, valid: boolean) => (
@@ -203,9 +204,9 @@ function DayEdit({ date, x, onSaved }: { date: string; x: DayData['day']; onSave
       <div style={{ display: 'grid', gridTemplateColumns: '96px 1fr', gap: 8, alignItems: 'center', marginTop: 10 }}>
         <div style={{ fontSize: 14, fontWeight: 600 }}><Ico e="💧" />Eau</div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <button disabled={!!busy || glasses <= 0} onClick={() => void run('water', () => postJson('/api/forme/log', { kind: 'water-set', glasses: glasses - 1, date }), '💧 Eau corrigée')} style={{ ...ghostBtn, padding: '8px 14px' }}>−</button>
+          <button aria-label="Retirer" disabled={!!busy || glasses <= 0} onClick={() => void run('water', () => postJson('/api/forme/log', { kind: 'water-set', glasses: glasses - 1, date }), '💧 Eau corrigée')} style={{ ...ghostBtn, padding: '8px 14px' }}>−</button>
           <div style={{ flex: 1, textAlign: 'center', fontWeight: 700 }}>{busy === 'water' ? '…' : `${glasses} verre${glasses > 1 ? 's' : ''} · ${(glasses * 0.25).toLocaleString('fr-FR')} L`}</div>
-          <button disabled={!!busy} onClick={() => void run('water', () => postJson('/api/forme/log', { kind: 'water-set', glasses: glasses + 1, date }), '💧 Verre ajouté')} style={{ ...ghostBtn, padding: '8px 14px' }}>+</button>
+          <button aria-label="Ajouter" disabled={!!busy} onClick={() => void run('water', () => postJson('/api/forme/log', { kind: 'water-set', glasses: glasses + 1, date }), '💧 Verre ajouté')} style={{ ...ghostBtn, padding: '8px 14px' }}>+</button>
         </div>
       </div>
       {row('sleep', '😴 Sommeil', x.sleep_h ? `${x.sleep_h} h` : 'heures (ex. 7,5)', () => postJson('/api/forme/log', { kind: 'sleep', hours: num(f.sleep), date }), '😴 Sommeil noté', num(f.sleep) > 0 && num(f.sleep) <= 14)}

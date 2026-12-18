@@ -1,3 +1,4 @@
+import { errMsg } from '../../services/errors.ts';
 import { useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { api, business, getOrCreateSessionId, type ClientDocument } from '../../services/api.ts';
@@ -187,7 +188,7 @@ function ContractGenerator() {
       const r = await api.chat(ask, getOrCreateSessionId(), undefined, undefined, true);
       setResult(r.text?.trim() || '✅ Demande envoyée à Dzaryx.');
     } catch (e) {
-      setResult(`❌ Dzaryx n'a pas pu générer le contrat : ${e instanceof Error ? e.message : e}`);
+      setResult(`❌ Dzaryx n'a pas pu générer le contrat : ${errMsg(e)}`);
     } finally { setGen(false); }
   };
 

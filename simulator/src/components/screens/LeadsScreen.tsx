@@ -114,7 +114,7 @@ export default function LeadsScreen() {
             <input value={f.criteria} onChange={e => setF(s => ({ ...s, criteria: e.target.value }))} placeholder="Cherche quoi ? (ex: F4 Bir El Djir, 2 ch)" style={inp} />
             <div style={{ display: 'flex', gap: 8 }}>
               <input value={f.city} onChange={e => setF(s => ({ ...s, city: e.target.value }))} placeholder="Ville" style={inp} />
-              <input value={f.budget_max} onChange={e => setF(s => ({ ...s, budget_max: e.target.value }))} type="number" placeholder="Budget max" style={inp} />
+              <input inputMode="decimal" value={f.budget_max} onChange={e => setF(s => ({ ...s, budget_max: e.target.value }))} type="number" placeholder="Budget max" style={inp} />
               <select value={f.currency} onChange={e => setF(s => ({ ...s, currency: e.target.value }))} style={{ ...inp, flex: '0 0 78px' }}><option>DZD</option><option>EUR</option></select>
             </div>
             <button onClick={() => void add()} disabled={busy === 'add'} style={{ padding: 13, borderRadius: 13, border: 'none', background: `linear-gradient(135deg, ${C.accent}, ${C.accentSoft})`, color: '#ffffff', fontFamily: C.font, fontSize: 14, fontWeight: 700, cursor: 'pointer', opacity: busy === 'add' ? 0.5 : 1 }}>{busy === 'add' ? '…' : 'Enregistrer la demande'}</button>

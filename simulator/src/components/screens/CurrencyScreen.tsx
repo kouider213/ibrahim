@@ -171,7 +171,7 @@ export default function CurrencyScreen({ actor }: { actor: string }) {
               rate={parallel.eur_to_dzd}
               color="#e0304f"
               badge="PARALLÈLE"
-              example={`1 000 DZD = ${(1000 / parallel.eur_to_dzd).toFixed(2)} EUR`}
+              example={`1 000 DZD = ${(1000 / parallel.eur_to_dzd).toFixed(2).replace('.', ',')} EUR`}
               note={`${parallelSource || parallel.source} · ${fmtDate(parallel.updated_at)}`}
             />
             {parallel.usd_to_dzd != null && (
@@ -180,7 +180,7 @@ export default function CurrencyScreen({ actor }: { actor: string }) {
               rate={parallel.usd_to_dzd}
               color="#c2570c"
               badge="PARALLÈLE"
-              example={`1 000 DZD = ${(1000 / parallel.usd_to_dzd).toFixed(2)} USD`}
+              example={`1 000 DZD = ${(1000 / parallel.usd_to_dzd).toFixed(2).replace('.', ',')} USD`}
             />
             )}
             {rates && (
@@ -240,7 +240,7 @@ export default function CurrencyScreen({ actor }: { actor: string }) {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               <div>
                 <label style={{ fontSize: 12, color: '#e0304f66', letterSpacing: '0.15em', display: 'block', marginBottom: 3 }}>1 EUR = ? DZD</label>
-                <input
+                <input inputMode="decimal"
                   value={inputEur}
                   onChange={e => setInputEur(e.target.value)}
                   placeholder="ex: 240"
@@ -250,7 +250,7 @@ export default function CurrencyScreen({ actor }: { actor: string }) {
               </div>
               <div>
                 <label style={{ fontSize: 12, color: '#e0304f66', letterSpacing: '0.15em', display: 'block', marginBottom: 3 }}>1 USD = ? DZD (optionnel)</label>
-                <input
+                <input inputMode="decimal"
                   value={inputUsd}
                   onChange={e => setInputUsd(e.target.value)}
                   placeholder="ex: 222"
@@ -387,7 +387,7 @@ function QuickConverter({ rates, parallel }: { rates: Rates | null; parallel: Pa
   return (
     <div style={{ background: 'rgba(184,110,0,0.05)', border: '1px solid #b86e0022', borderRadius: 12, padding: '12px 14px' }}>
       <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
-        <input
+        <input inputMode="decimal"
           value={amount}
           onChange={e => setAmount(e.target.value)}
           placeholder="Montant"

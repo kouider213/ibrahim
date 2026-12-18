@@ -1,3 +1,5 @@
+import { askOk } from '../ui/Dialog.tsx';
+import { askChoice } from '../ui/Dialog.tsx';
 import { useState, useEffect } from 'react';
 import { T, PageHeader, glass, tone, Toggle, inputStyle, btnStyle, Sheet } from '../ui/Kit.tsx';
 import { getThemeMode, setThemeMode, type ThemeMode } from '../../services/theme.ts';
@@ -218,7 +220,7 @@ export default function SettingsScreen() {
         <div style={{ textAlign: 'center', padding: '4px 0 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
           <div style={{ width: 34, height: 34, borderRadius: 11, background: T.grad, opacity: 0.9 }} />
           <div style={{ fontSize: 13, fontWeight: 600, color: T.muted }}>Dzaryx {version}</div>
-          <div style={{ fontFamily: T.mono, fontSize: 10.5, color: T.faint, letterSpacing: '0.12em' }}>FIK CONCIERGERIE · ORAN</div>
+          <div style={{ fontFamily: T.mono, fontSize: 11, color: T.faint, letterSpacing: '0.12em' }}>FIK CONCIERGERIE · ORAN</div>
         </div>
       </div>
       </div>
@@ -316,7 +318,7 @@ function NotifPrefs() {
         ? <Item icon="checkCircle" hue="#12b76a" title="Activées sur ce téléphone" />
         : <Item icon="bell" hue="#3d6bff" title={busy ? 'Activation…' : 'Activer les notifications'} sub="Pour recevoir alertes et rappels" onClick={() => void enableNotifs()} />}
       {TYPES.map(t => (
-        <Item key={t.k} icon={t.icon} hue={t.hue} title={t.label} sub={t.sub} right={<Toggle on={!!prefs[t.k]} onChange={() => toggle(t.k)} colorOn={T.ok} colorOff="#64748b" />} />
+        <Item key={t.k} icon={t.icon} hue={t.hue} title={t.label} sub={t.sub} right={<Toggle label={t.label} on={!!prefs[t.k]} onChange={() => toggle(t.k)} colorOn={T.ok} colorOff="#64748b" />} />
       ))}
     </Group>
   );
@@ -343,7 +345,7 @@ function SecurityPanel({ open, onToggle, devOpen, onDevToggle }: { open: boolean
     setBusy(false);
     if (r.ok) {
       setCur(''); setNext('');
-      setMsg({ ok: true, text: `Mot de passe changé${r.loggedOut ? ` · ${r.loggedOut} autre(s) appareil(s) déconnecté(s)` : ''}.` });
+      setMsg({ ok: true, text: `Mot de passe changé${r.loggedOut ? ` · ${r.loggedOut} ${r.loggedOut > 1 ? 'autres appareils déconnectés' : 'autre appareil déconnecté'}` : ''}.` });
     } else setMsg({ ok: false, text: r.error ?? 'Échec' });
   };
 
@@ -442,7 +444,7 @@ function AssociateAccess() {
   const toggle = async () => {
     if (!st) return;
     if (st.active) {
-      if (!window.confirm(`Désactiver ${st.name} comme associé ?\n\n• il est déconnecté tout de suite et ne peut plus se connecter\n• plus de 50/50 sur les nouvelles affaires (ce qui a été fait pendant qu’il était associé reste partagé)\n• plus de messages d’équipe`)) return;
+      if (!(await askOk(`Désactiver ${st.name} comme associé ?\n\n• il est déconnecté tout de suite et ne peut plus se connecter\n• plus de 50/50 sur les nouvelles affaires (ce qui a été fait pendant qu’il était associé reste partagé)\n• plus de messages d’équipe`))) return;
       await post('toggle', { action: 'config', active: false });
     } else setAskOn(true);
   };
@@ -457,7 +459,9 @@ function AssociateAccess() {
     if (!name) return;
     let newPerson = false;
     if (name !== st.name) {
-      newPerson = window.confirm(`« ${name} », c’est une AUTRE personne que ${st.name} ?\n\nOK = autre personne : ${st.name} est déconnecté, son mot de passe effacé, et ${name} ne verra rien des échanges de ${st.name}.\nAnnuler = juste corriger l’orthographe du nom.`);
+      const other = await askChoice(`« ${name} », c’est une AUTRE personne que ${st.name} ?\n\nAutre personne : ${st.name} est déconnecté, son mot de passe effacé, et ${name} ne verra rien de ses échanges.\nMême personne : on corrige seulement l’orthographe du nom.`, { ok: 'Autre personne', no: 'Même personne', danger: false });
+      if (other === null) return;
+      newPerson = other;
     }
     const r = await post('name', { action: 'config', name, lien: edit.lien, newPerson });
     if (r) setEdit(null);
@@ -465,8 +469,8 @@ function AssociateAccess() {
 
   const shareWithPassword = async () => {
     if (!st) return;
-    if (!st.active && !window.confirm(`${st.name} n’est pas encore associé. Partager l’app l’active comme associé à partir d’aujourd’hui (accès + 50/50). Continuer ?`)) return;
-    if (st.hasPassword && !window.confirm(`Créer un nouveau mot de passe pour ${st.name} ? L’ancien ne marchera plus et ses appareils seront déconnectés.`)) return;
+    if (!st.active && !(await askOk(`${st.name} n’est pas encore associé. Partager l’app l’active comme associé à partir d’aujourd’hui (accès + 50/50). Continuer ?`))) return;
+    if (st.hasPassword && !(await askOk(`Créer un nouveau mot de passe pour ${st.name} ? L’ancien ne marchera plus et ses appareils seront déconnectés.`))) return;
     const r = await post('new_password', { action: 'new_password' });
     if (!r?.password) return;
     setPw(r.password);

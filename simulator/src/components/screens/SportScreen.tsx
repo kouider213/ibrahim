@@ -1,3 +1,5 @@
+import { errMsg as errText } from '../../services/errors.ts';
+import { tell, askOk } from '../ui/Dialog.tsx';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { business, type SportOverview, type SportSession, type SportExercise, type SportType } from '../../services/api.ts';
 import { Hero, StatCard, SkeletonCards } from '../ui/Premium.tsx';
@@ -10,7 +12,7 @@ import { Ico } from '../ui/Icon.tsx';
 
 const C = {
   surface: 'var(--dz-surface)', border: 'rgba(var(--dz-ink-rgb),0.16)', accent: '#e0304f', cyan: '#2f5bff', gold: '#b86e00', green: '#0a9a5e',
-  text: 'var(--dz-text)', muted: 'var(--dz-muted)', font: '-apple-system, "Segoe UI", Roboto, sans-serif',
+  text: 'var(--dz-text)', muted: 'var(--dz-muted)', font: '"Geist", Inter, -apple-system, sans-serif',
 };
 const card = { background: C.surface, border: `1px solid ${C.border}`, borderRadius: 16, padding: 14, marginBottom: 12 } as const;
 const btn = (bg: string, color = '#09090d') => ({ background: bg, color, border: 'none', borderRadius: 12, padding: '11px 14px', fontSize: 13, fontWeight: 800, cursor: 'pointer', fontFamily: C.font } as const);
@@ -19,7 +21,6 @@ const section = (t: string) => <div style={{ display: 'flex', alignItems: 'cente
 const MUSCLE: Record<string, string> = { pecs: 'Pecs', dos: 'Dos', epaules: 'Épaules', bras: 'Bras', jambes: 'Jambes', abdos: 'Abdos', cardio: 'Cardio' };
 const hm = (iso: string) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Brussels' }).replace(':', 'h');
 const dayName = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', '');
-const errText = (e: unknown) => { const m = e instanceof Error ? e.message : 'Erreur'; try { return (JSON.parse(m.replace(/^API \d+: /, '')) as { error?: string }).error ?? m; } catch { return m; } };
 const topReps = (r: string) => Number(r.match(/(\d+)(?!.*\d)/)?.[1] ?? 10);
 const timedSec = (r: string) => { const m = r.match(/(\d+)\s*(s|min)\b/); return m ? Number(m[1]) * (m[2] === 'min' ? 60 : 1) : 0; };
 
@@ -76,7 +77,7 @@ export default function SportScreen({ embedded = false, onLive }: { embedded?: b
   return (
     <div style={{ height: '100%', overflowY: 'auto', background: embedded ? 'transparent' : 'radial-gradient(120% 60% at 50% 0%, #ffffff 0%, #f2f2f5 55%)', color: C.text, fontFamily: C.font, paddingBottom: 30, paddingTop: embedded ? 12 : 0 }}>
       {!embedded && <Hero eyebrow="Coach sportif · Dzaryx" title="SPORT" accent={C.accent}
-        subtitle={data ? `🔥 ${data.stats.streak} séance(s) d'affilée · ${data.stats.monthSessions} ce mois` : 'Ton programme calé sur ton agenda'} />}
+        subtitle={data ? `🔥 ${data.stats.streak} séance${data.stats.streak > 1 ? 's' : ''} d'affilée · ${data.stats.monthSessions} ce mois` : 'Ton programme calé sur ton agenda'} />}
       <div style={{ padding: '0 14px' }}>
         {err && <div style={{ ...card, color: '#e0304f' }}>❌ {err}</div>}
         {!data && !err && <SkeletonCards count={4} height={90} />}
@@ -94,7 +95,7 @@ export default function SportScreen({ embedded = false, onLive }: { embedded?: b
                 {s.arrived && <span style={{ ...pill, color: C.green }}><Ico e="✅" />arrivé à {hm(new Date(s.arrived).toISOString())}</span>}
               </div>
               <div style={{ fontSize: 12.5, color: C.muted, lineHeight: 1.7 }}>
-                {s.exercises.map(e => <div key={e.id} onClick={() => setDemo(e)} style={{ cursor: 'pointer' }}>{e.demo.length ? '🎬' : '•'} {e.name} <b style={{ color: C.text }}>{e.sets}×{e.reps}</b>{e.suggestion.kg != null && <span style={{ color: e.suggestion.up ? C.green : C.cyan }}> · {e.suggestion.kg} kg{e.suggestion.up ? ' ⬆️' : ''}</span>}</div>)}
+                {s.exercises.map(e => <div role="button" tabIndex={0} key={e.id} onClick={() => setDemo(e)} style={{ cursor: 'pointer' }}>{e.demo.length ? '🎬' : '•'} {e.name} <b style={{ color: C.text }}>{e.sets}×{e.reps}</b>{e.suggestion.kg != null && <span style={{ color: e.suggestion.up ? C.green : C.cyan }}> · {e.suggestion.kg} kg{e.suggestion.up ? ' ⬆️' : ''}</span>}</div>)}
                 {s.finisher && <div>🏁 {s.finisher}</div>}
                 <div style={{ fontSize: 13.5, marginTop: 4 }}><Ico e="👆" />Touche un exercice pour voir la démo et la vidéo</div>
               </div>
@@ -255,7 +256,7 @@ function VolumeBars({ weeks }: { weeks: SportOverview['stats']['weeks'] }) {
   return (
     <div style={{ display: 'flex', alignItems: 'flex-end', gap: 6, height: 90 }}>
       {weeks.map((w, i) => (
-        <div key={w.from} title={`Semaine du ${w.from.slice(8)}/${w.from.slice(5, 7)} : ${w.volume} kg · ${w.sessions} séance(s)`} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, height: '100%', justifyContent: 'flex-end' }}>
+        <div key={w.from} title={`Semaine du ${w.from.slice(8)}/${w.from.slice(5, 7)} : ${w.volume} kg · ${w.sessions} séance${w.sessions > 1 ? 's' : ''}`} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, height: '100%', justifyContent: 'flex-end' }}>
           <div style={{ width: '70%', height: `${Math.max(2, w.volume / max * 70)}px`, background: i === weeks.length - 1 ? C.accent : '#9195a6', borderRadius: '4px 4px 0 0' }} />
           <span style={{ fontSize: 13, color: C.muted }}>{i === weeks.length - 1 ? 'cette' : `S-${weeks.length - 1 - i}`}</span>
         </div>
@@ -320,7 +321,7 @@ function LiveWorkout({ s, live, onChange, onQuit, onDone }: { s: SportSession; l
       const r = await business.sportLog({ date: live.date, type: live.type, sets: payload, durationMin: Math.round(elapsed / 60), rpe });
       speak(r.prs.length ? `Nouveau record ! ${r.prs[0]}. Bravo !` : 'Séance enregistrée. Bravo champion !');
       onDone(`${r.levelUp ? `🎉 NIVEAU ${r.level} ! ` : ''}+${r.gained} pts 🎮 — ${r.prs.length ? `🏆 Record : ${r.prs.join(', ')}` : 'séance enregistrée, bravo !'}`);
-    } catch (err) { alert(errText(err)); setSaving(false); }
+    } catch (err) { void tell(errText(err)); setSaving(false); }
   };
 
   const volume = s.exercises.reduce((a, x) => a + (live.sets[x.id] ?? []).filter(st => st.done).reduce((b, st) => b + (st.kg ?? 0) * st.reps, 0), 0);
@@ -340,7 +341,7 @@ function LiveWorkout({ s, live, onChange, onQuit, onDone }: { s: SportSession; l
   return (
     <div style={{ height: '100%', overflowY: 'auto', background: 'radial-gradient(120% 50% at 50% 0%, var(--dz-surface) 0%, var(--dz-bg) 60%)', color: C.text, fontFamily: C.font, padding: '14px 14px 30px' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <button style={{ ...ghost, padding: '7px 11px', fontSize: 12 }} onClick={() => { if (confirm('Quitter la séance sans l\'enregistrer ?')) onQuit(); }}>✕</button>
+        <button aria-label="Fermer" style={{ ...ghost, padding: '7px 11px', fontSize: 12 }} onClick={async () => { if ((await askOk('Quitter la séance sans l\'enregistrer ?'))) onQuit(); }}>✕</button>
         <div style={{ textAlign: 'center' }}>
           <div style={{ fontFamily: 'Manrope, Inter, sans-serif', fontSize: 13.5, letterSpacing: '0.2em', color: C.accent }}>{s.emoji} {s.label}</div>
           <div style={{ fontSize: 22, fontWeight: 900, fontVariantNumeric: 'tabular-nums' }}>{mmss(elapsed)}</div>
@@ -439,13 +440,13 @@ function Stepper({ value, unit, step, onChange }: { value: number | null; unit: 
   const b = { width: 30, height: 36, border: 'none', borderRadius: 9, background: 'rgba(var(--dz-ink-rgb),0.06)', color: C.text, fontSize: 17, fontWeight: 800, cursor: 'pointer' } as const;
   return (
     <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 4 }}>
-      <button style={b} onClick={() => onChange(Math.max(0, Math.round(((value ?? 0) - step) * 10) / 10))}>−</button>
+      <button aria-label="Retirer" style={b} onClick={() => onChange(Math.max(0, Math.round(((value ?? 0) - step) * 10) / 10))}>−</button>
       <div style={{ flex: 1, textAlign: 'center' }}>
         <input inputMode="decimal" value={value ?? ''} placeholder="—" onChange={ev => { const v = parseFloat(ev.target.value.replace(',', '.')); onChange(Number.isFinite(v) ? v : null); }}
           style={{ width: '100%', background: 'transparent', border: 'none', color: C.text, fontSize: 17, fontWeight: 900, textAlign: 'center', fontFamily: C.font, outline: 'none' }} />
         <div style={{ fontSize: 16, color: C.muted, marginTop: -2 }}>{unit}</div>
       </div>
-      <button style={b} onClick={() => onChange(Math.round(((value ?? 0) + step) * 10) / 10)}>+</button>
+      <button aria-label="Ajouter" style={b} onClick={() => onChange(Math.round(((value ?? 0) + step) * 10) / 10)}>+</button>
     </div>
   );
 }

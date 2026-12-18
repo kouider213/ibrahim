@@ -1,3 +1,5 @@
+import { askOk } from '../ui/Dialog.tsx';
+import { errMsg } from '../../services/errors.ts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../../services/api.ts';
 import { T, PageHeader, Screen, SectionTitle, Badge, Empty, glass, HeadBtn, Btn, Sheet, Field, inputStyle, money } from '../ui/Kit.tsx';
@@ -49,7 +51,7 @@ export default function VoyagesScreen() {
     try {
       const r = await post<{ voyage: Voyage }>('/api/mon-argent/voyages', { request: form.request, days: Number(form.days) || 30, budget: Number(form.last) || undefined });
       setAsk(false); setForm({ request: '', days: '30', last: '' }); setList(l => [r.voyage, ...(l ?? [])]); flash('⏳ Je prépare ton voyage (3 à 5 min), le PDF arrivera aussi sur Telegram');
-    } catch (e) { flash(`⚠️ ${(e as Error).message.replace(/^API \d+: /, '')}`); }
+    } catch (e) { flash(`⚠️ ${errMsg(e).replace(/^API \d+: /, '')}`); }
   };
   const tick = async (id: string, kind: string, i: number, value: string) => {
     try { const r = await post<{ voyage: Voyage }>('/api/mon-argent/voyages/tick', { id, kind, i, value }); setList(l => (l ?? []).map(v => (v.id === id ? r.voyage : v))); } catch { /* */ }
@@ -59,14 +61,14 @@ export default function VoyagesScreen() {
       const r = await post<{ ok: boolean; name?: string; base64?: string }>('/api/mon-argent/voyages/pdf', { id: v.id, telegram });
       if (telegram) { flash('📄 PDF envoyé sur Telegram'); return; }
       if (r.base64) { const a = document.createElement('a'); a.href = `data:application/pdf;base64,${r.base64}`; a.download = r.name ?? 'voyage.pdf'; a.click(); }
-    } catch (e) { flash(`⚠️ ${(e as Error).message}`); }
+    } catch (e) { flash(`⚠️ ${errMsg(e)}`); }
   };
   const act = async (path: string, body: Record<string, unknown>, ok: string) => {
     setBusy(true);
     try { const r = await post<{ voyage?: Voyage; added?: number }>(`/api/mon-argent/voyages/${path}`, body); if (r.voyage) setList(l => (l ?? []).map(x => (x.id === r.voyage!.id ? r.voyage! : x))); flash(ok.replace('{n}', String(r.added ?? ''))); return r; }
-    catch (e) { flash(`⚠️ ${(e as Error).message.replace(/^API \d+: /, '')}`); return null; } finally { setBusy(false); }
+    catch (e) { flash(`⚠️ ${errMsg(e).replace(/^API \d+: /, '')}`); return null; } finally { setBusy(false); }
   };
-  const del = async (v: Voyage) => { if (!window.confirm(`Supprimer « ${v.title} » ?`)) return; await post('/api/mon-argent/voyages/delete', { id: v.id }).catch(() => {}); setOpen(null); void load(); };
+  const del = async (v: Voyage) => { if (!(await askOk(`Supprimer « ${v.title} » ?`))) return; try { await apiFetch('/api/mon-argent/voyages/delete', { method: 'POST', body: JSON.stringify({ id: v.id }) }); } catch (e) { flash(`⚠️ Pas supprimé. ${errMsg(e)}`); return; } setOpen(null); void load(); };
 
   const v = list?.find(x => x.id === open) ?? null;
   return (
@@ -172,7 +174,7 @@ export default function VoyagesScreen() {
               {[...(v.spent ?? [])].reverse().map(x => (
                 <div key={x.id} style={{ display: 'flex', gap: 8, padding: '8px 0', borderBottom: `1px solid ${T.line}`, fontSize: 13.5 }}>
                   <span style={{ color: T.faint, width: 44 }}>{x.d.slice(8, 10)}/{x.d.slice(5, 7)}</span><span style={{ flex: 1 }}>{x.label}</span><b>{money(x.amount)}</b>
-                  <button onClick={() => void act('spend', { id: v.id, remove: x.id }, 'Supprimée')} style={{ border: 'none', background: 'transparent', color: T.faint, cursor: 'pointer' }}>✕</button>
+                  <button aria-label="Supprimer" onClick={() => void act('spend', { id: v.id, remove: x.id }, 'Supprimée')} style={{ border: 'none', background: 'transparent', color: T.faint, cursor: 'pointer' }}>✕</button>
                 </div>))}
               <div style={{ fontSize: 12, color: T.faint, marginTop: 10 }}>Sur Telegram : « voyage -60 essence ».</div>
             </>;

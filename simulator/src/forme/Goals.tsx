@@ -1,3 +1,4 @@
+import { askOk } from '../components/ui/Dialog.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { forme, errText, vibrate, type GoalsView, type GoalChallenge } from './api.ts';
 import { F, card, darkCard, btn, darkBtn, ghostBtn, input, Sheet, Spinner, Bar, Chip, Kicker } from './ui.tsx';
@@ -80,7 +81,7 @@ function Goals({ g, setG, toast }: { g: GoalsView; setG: (g: GoalsView) => void;
       <div style={{ fontWeight: 680, margin: '14px 0 6px' }}><Ico e="📅" />Je veux voir des résultats d'ici le</div>
       <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
         <input type="date" value={wantBy} min={new Date().toISOString().slice(0, 10)} onChange={e => setWantBy(e.target.value)} style={{ ...input, flex: 1 }} />
-        {wantBy && <button onClick={() => setWantBy('')} style={{ ...ghostBtn, padding: '10px 12px' }}>✕</button>}
+        {wantBy && <button aria-label="Fermer" onClick={() => setWantBy('')} style={{ ...ghostBtn, padding: '10px 12px' }}>✕</button>}
       </div>
       <div style={{ fontSize: 12.5, color: F.muted, marginTop: 4 }}>Facultatif. Le coach met une deadline à cette date et te dit franchement ce qui sera visible.</div>
       <div style={{ fontSize: 12.5, color: F.muted, margin: '8px 0 10px' }}><Ico e="📸" />Le plan part de ta dernière photo{g.latest ? ` (${fmt(g.latest.date)})` : ' — prends-en une de face dans Photos de suivi'}. Torse nu ou t-shirt moulant = analyse juste.</div>
@@ -172,7 +173,7 @@ function ChallengeRow({ c, setG, toast }: { c: GoalChallenge; setG: (g: GoalsVie
         <div style={{ fontWeight: 680, fontSize: 14.5 }}>{c.title}</div>
         <div style={{ fontSize: 12, color: c.late ? F.red : F.muted }}>{c.finished ? `Terminé le ${fmt(c.end)}` : `Jour ${c.dayNo}/${c.days} · fin ${fmt(c.end)}`} · {c.label}{c.late ? ' · à rattraper' : ''}</div>
       </div>
-      <button onClick={() => { if (confirm(`Supprimer « ${c.title} » ?`)) void act({ action: 'delete', id: c.id }); }} style={{ background: 'none', border: 'none', color: F.muted, fontSize: 16, cursor: 'pointer' }}>✕</button>
+      <button aria-label="Supprimer" onClick={async () => { if ((await askOk(`Supprimer « ${c.title} » ?`))) void act({ action: 'delete', id: c.id }); }} style={{ background: 'none', border: 'none', color: F.muted, fontSize: 16, cursor: 'pointer' }}>✕</button>
     </div>
     <div style={{ margin: '8px 0' }}><Bar value={c.progress} max={1} h={8} color={color} track={F.tile} /></div>
     {c.autoFill && !c.finished && <div style={{ fontSize: 11.5, color: F.green, marginBottom: 4 }}><Ico e="🤖" />Rempli tout seul avec {c.autoFill}{c.auto ? '' : ' (tu peux aussi ajouter à la main)'}</div>}

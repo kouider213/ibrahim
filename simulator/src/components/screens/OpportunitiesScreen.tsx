@@ -151,7 +151,7 @@ export default function OpportunitiesScreen({ onAsk }: { onAsk?: (prompt: string
                 <OppIcon e={m.icon} size={17} />
                 <span style={{ fontSize: 14.5, fontWeight: 700, flex: 1 }}>{o.title}</span>
                 <button onClick={(e) => { e.stopPropagation(); toggleFav(o); }} title={isFav(o) ? 'Retirer des favoris' : 'Ajouter aux favoris'}
-                  style={{ border: 'none', background: 'transparent', cursor: 'pointer', fontSize: 17, padding: 0, lineHeight: 1, color: isFav(o) ? C.gold : C.muted }}>{isFav(o) ? '★' : '☆'}</button>
+                  style={{ border: 'none', background: 'transparent', cursor: 'pointer', fontSize: 19, width: 40, height: 40, margin: -10, padding: 0, lineHeight: 1, color: isFav(o) ? C.gold : C.muted }}>{isFav(o) ? '★' : '☆'}</button>
                 <span style={{ fontSize: 13, fontWeight: 700, color: uc, background: `color-mix(in srgb, ${uc} 12%, transparent)`, padding: '3px 8px', borderRadius: 20 }}>{URG_LABEL[o.urgency]}</span>
               </div>
               <div style={{ fontSize: 12.5, color: C.muted, lineHeight: 1.45, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{o.detail}</div>

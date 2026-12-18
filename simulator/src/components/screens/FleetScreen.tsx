@@ -168,7 +168,7 @@ export default function FleetScreen({ actor = 'kouider' }: { actor?: string }) {
                     {!car.available && <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.25)', backdropFilter: 'grayscale(0.7)', pointerEvents: 'none' }} />}
                     <div style={{ position: 'absolute', top: 12, left: 12 }}><Badge color={stCol} solid>{stLbl}</Badge></div>
                     <div onClick={e => e.stopPropagation()} style={{ position: 'absolute', top: 10, right: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <Toggle on={car.available} busy={toggling === car.id} onChange={() => void toggle(car)} />
+                      <Toggle label={`${car.name} disponible`} on={car.available} busy={toggling === car.id} onChange={() => void toggle(car)} />
                     </div>
                     <div style={{ position: 'absolute', left: 14, right: 14, bottom: 10, textShadow: '0 1px 8px rgba(0,0,0,0.55)' }}>
                       <div style={{ fontSize: 21, fontWeight: 800, letterSpacing: '-0.02em', color: '#ffffff', fontFamily: T.display, lineHeight: 1.15 }}>{car.name}</div>

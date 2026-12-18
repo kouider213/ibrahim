@@ -1,3 +1,4 @@
+import { askText, askOk } from '../ui/Dialog.tsx';
 import { useEffect, useState } from 'react';
 import { apiFetch } from '../../services/api.ts';
 import { T, tone, money, inputStyle } from '../ui/Kit.tsx';
@@ -43,17 +44,17 @@ export function MonArgentMini() {
     catch { setMsg('Erreur, réessaie'); }
     finally { setBusy(false); }
   };
-  const take = () => { const v = window.prompt('Combien tu as pris sur l\'argent d\'aujourd\'hui (€) ?', ''); const n = Number(String(v ?? '').replace(',', '.')); if (n > 0) void post('/api/mon-argent/prise', { amount: n }, 'Noté'); };
-  const undoLast = () => { if (last && window.confirm(`Annuler « ${last.label} » (${last.time ?? ''}, ${money(Math.abs(last.amount))}) ?`)) void post('/api/mon-argent/undo', { key: last.key }, 'Annulé'); };
+  const take = async () => { const v = (await askText('Combien tu as pris sur l\'argent d\'aujourd\'hui (€) ?', '', { kind: 'amount', ok: 'Noter' })); const n = Number(String(v ?? '').replace(',', '.')); if (n > 0) void post('/api/mon-argent/prise', { amount: n }, 'Noté'); };
+  const undoLast = async () => { if (last && (await askOk(`Annuler « ${last.label} » (${last.time ?? ''}, ${money(Math.abs(last.amount))}) ?`))) void post('/api/mon-argent/undo', { key: last.key }, 'Annulé'); };
   // 12/12 : la dernière vente était d'hier (oubliée, notée ce matin) → 1 tap pour la mettre sur hier, cash inchangé
-  const toYesterday = () => {
+  const toYesterday = async () => {
     if (!last || last.kind !== 'vente') return;
     const t = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Brussels' }).format(new Date()); const d = new Date(`${t}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - 1);
-    if (window.confirm(`Mettre « ${last.label} » (${money(Math.abs(last.amount))}) sur HIER ?`)) void post('/api/mon-argent/move-day', { key: last.key, date: d.toISOString().slice(0, 10) }, 'Mis sur hier');
+    if ((await askOk(`Mettre « ${last.label} » (${money(Math.abs(last.amount))}) sur HIER ?`))) void post('/api/mon-argent/move-day', { key: last.key, date: d.toISOString().slice(0, 10) }, 'Mis sur hier');
   };
   const stockLow = (o.extras?.stock?.pieces ?? 99) <= 30;
   const tileBtn = (on?: boolean) => ({ flex: 1, minWidth: 0, minHeight: 48, borderRadius: 14, border: `1px solid ${on ? 'transparent' : 'var(--dz-card-line)'}`, background: on ? T.ok : 'var(--dz-track)', color: on ? '#fff' : T.text, fontSize: 15, fontWeight: 600, fontFamily: T.font, cursor: 'pointer', letterSpacing: '-0.02em' } as const);
-  const linkS = { background: 'none', border: 'none', padding: 0, fontFamily: T.font, fontSize: 13, fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 5 } as const;
+  const linkS = { background: 'none', border: 'none', padding: '0 4px', minHeight: 40, fontFamily: T.font, fontSize: 13, fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 5 } as const;
   const freeN = Number(free?.qty), freeT = Number(free?.total), freeOk = freeN >= 1 && freeT > 0;
   return (
     <div style={{ background: 'var(--dz-card)', border: '1px solid var(--dz-card-line)', borderRadius: 22, padding: 16, marginBottom: 18, position: 'relative', overflow: 'hidden' }}>
