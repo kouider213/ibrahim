@@ -335,7 +335,9 @@ async function fennecsToday(date: string): Promise<string> {
   fennecsCache = { at: Date.now(), date, v };
   return v;
 }
-export async function carWidgetData(): Promise<Record<string, unknown>> {
+/** Une seule lecture par clé pendant l'affichage (comme le widget d'accueil). */
+export const carWidgetData = async (): Promise<Record<string, unknown>> => (await import('./app-store.js')).withKvSnapshot(carData);
+async function carData(): Promise<Record<string, unknown>> {
   const { date, hhmm } = localNow();
   const loc = await import('./location.js').then(m => m.getLocation('kouider')).catch(() => null);
   const here = loc && Date.now() - Date.parse(loc.updated_at) < 12 * 3600_000 ? { lat: loc.lat, lng: loc.lng } : { lat: 50.85, lng: 4.35 };

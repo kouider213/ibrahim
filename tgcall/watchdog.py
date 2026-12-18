@@ -8,6 +8,8 @@ Test sans rien envoyer : watchdog.py --dry-run [--url URL]
 """
 import json
 import os
+import re
+import subprocess
 import sys
 import time
 import urllib.request
@@ -94,6 +96,72 @@ def watch_db(st: dict, now: float, stamp: str, dry: bool) -> dict:
     return db
 
 
+TG_LOG = Path('/root/.pm2/logs/dzaryx-tg-error.log')
+TG_ERR = re.compile(r'^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d),\d+ \[tg\] (.*)$')
+
+
+def tg_stuck(text: str, now: float) -> int:
+    """18/12 : le module Telegram bouclait sur « socket.send() raised exception » (connexion morte) en se croyant connecté, donc
+    plus AUCUNE alerte n'arrivait. Nombre de minutes de blocage, 0 = tout va bien. Une seule ligne normale depuis = pas bloqué."""
+    first = last = None
+    for line in reversed(text.splitlines()):
+        m = TG_ERR.match(line)
+        if not m:
+            continue
+        if 'socket.send() raised' not in m[2] and 'Connection lost' not in m[2]:
+            break
+        t = time.mktime(time.strptime(m[1], '%Y-%m-%d %H:%M:%S'))
+        if first is not None and first - t > 60:
+            break                                            # vieille série, pas la même coupure
+        last = last or t
+        first = t
+    if last is None or now - last > 45 or last - first < 180:
+        return 0
+    return int((now - first) / 60)
+
+
+def in_call() -> bool | None:
+    """Appel Telegram en cours ? None si la base ne répond pas."""
+    env = {}
+    for line in (HERE.parent / '.env').read_text(encoding='utf-8').splitlines():
+        k, _, v = line.partition('=')
+        env[k.strip()] = v.strip().strip('"\'')
+    url, key = env.get('SUPABASE_URL', '').rstrip('/'), env.get('SUPABASE_SERVICE_KEY', '')
+    try:
+        req = urllib.request.Request(f'{url}/rest/v1/app_kv?select=value,expires_at&key=eq.tgcall:live', headers={'apikey': key, 'Authorization': f'Bearer {key}'})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            rows = json.load(r)
+        return bool(rows and rows[0]['value'] and time.time() * 1000 - float(rows[0]['value']) < 15 * 60_000)
+    except Exception:
+        return None
+
+
+def watch_tg(st: dict, now: float, stamp: str, dry: bool) -> dict:
+    """Relance le module bloqué : jamais pendant un appel, 10 min entre deux essais, 3 fois au plus en 6 h."""
+    tg = st.get('tg') or {'restarts': []}
+    tg['restarts'] = [t for t in tg['restarts'] if now - t < 6 * 3600]
+    try:
+        with TG_LOG.open('rb') as f:
+            f.seek(max(0, TG_LOG.stat().st_size - 20_000))
+            mins = tg_stuck(f.read().decode('utf-8', 'ignore'), now)
+    except OSError:
+        return tg
+    if not mins or len(tg['restarts']) >= 3 or (tg['restarts'] and now - tg['restarts'][-1] < 600):
+        return tg
+    call = in_call()
+    if call or (call is None and mins < 10):                 # base muette : on attend 10 min, par prudence
+        return tg
+    if dry:
+        print(f'[dry-run] module Telegram bloqué depuis {mins} min → relance')
+        return tg
+    tg['restarts'].append(now)
+    env = {**os.environ, 'HOME': '/root', 'PATH': '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'}
+    r = subprocess.run(['/usr/bin/pm2', 'restart', 'dzaryx-tg'], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=50)
+    print(f'{stamp} module Telegram bloqué depuis {mins} min → relancé (code {r.returncode})', flush=True)
+    drop(f'{stamp}-tg.txt', f'🩺 Ma connexion Telegram était bloquée depuis {mins} min : je me suis relancé tout seul. Ce qui attendait arrive maintenant.', dry)
+    return tg
+
+
 def drop(name: str, text: str, dry: bool) -> None:
     """Écrit d'abord ailleurs puis déplace : tgcall ne lit jamais un fichier à moitié écrit."""
     if dry:
@@ -113,8 +181,15 @@ def main() -> None:
     except Exception:
         st = {'fails': 0, 'down_since': None, 'alerted_at': None}
     now = time.time()
-    err = check(url)
     stamp = time.strftime('%Y%m%d-%H%M%S')
+    try:
+        st['tg'] = tg = watch_tg(st, now, stamp, dry)          # en premier : c'est lui qui porte toutes les autres alertes
+    except Exception as e:
+        print(f'{stamp} surveillance Telegram : {e}', flush=True)
+        tg = st.get('tg')
+    if not dry and tg:
+        STATE.write_text(json.dumps(st))                      # relance notée tout de suite : jamais deux d'affilée
+    err = check(url)
     db = watch_db(st, now, stamp, dry)
     st['db'] = db
 
@@ -122,7 +197,7 @@ def main() -> None:
         if st.get('alerted_at'):
             mins = int((now - st['down_since']) / 60)
             drop(f'{stamp}-watchdog-ok.txt', f'✅ Le serveur Dzaryx répond de nouveau (panne d\'environ {mins} min).', dry)
-        st = {'fails': 0, 'down_since': None, 'alerted_at': None, 'db': db}
+        st = {'fails': 0, 'down_since': None, 'alerted_at': None, 'db': db, 'tg': tg}
     else:
         st['fails'] = st.get('fails', 0) + 1
         st['down_since'] = st.get('down_since') or now

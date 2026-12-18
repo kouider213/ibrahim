@@ -1975,6 +1975,9 @@ async def alarm_call(uid: int, text: str) -> None:
             pass
 
 
+outbox_tries: dict[str, int] = {}
+
+
 async def outbox_loop() -> None:
     """Toutes les 3 s : envoie à Kouider, dans l'ordre des noms, les fichiers tgcall/outbox/*.txt
     (avec la photo <même nom>.jpg si elle existe), puis les supprime. Un fichier *.call (texte à dire,
@@ -2013,12 +2016,19 @@ async def outbox_loop() -> None:
                 log.info('outbox → kouider : %s', txt.name)
                 await asyncio.sleep(1.5)
             except Exception as e:
+                # 18/12 : un envoi raté supprimait le message (alerte de panne perdue) → gardé et renvoyé.
+                # Coupure réseau : tant qu'elle dure ; autre erreur (fichier illisible…) : 5 essais puis abandon.
+                net = isinstance(e, (OSError, asyncio.TimeoutError))
+                outbox_tries[txt.name] = outbox_tries.get(txt.name, 0) + (0 if net else 1)
                 log.error('outbox %s: %s', txt.name, e)
-            finally:
-                txt.unlink(missing_ok=True)
-                img.unlink(missing_ok=True)
-                for doc in docs:
-                    doc.unlink(missing_ok=True)
+                if outbox_tries[txt.name] < 5:
+                    await asyncio.sleep(10)
+                    continue
+            outbox_tries.pop(txt.name, None)
+            txt.unlink(missing_ok=True)
+            img.unlink(missing_ok=True)
+            for doc in docs:
+                doc.unlink(missing_ok=True)
 
 
 async def _video_meta(path) -> dict:

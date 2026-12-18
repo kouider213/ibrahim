@@ -5,6 +5,12 @@ Pas encore en ligne (attend le retour de la base).
 - Les boutons s'ouvrent avec les infos déjà sur l'iPhone (moins de 30 min) au lieu d'attendre le serveur.
 - `app-store.ts` : après une lecture en erreur, une clé perso / kouider / widget n'est plus réécrite (avant : journal d'argent remplacé par une seule ligne possible si la base clignotait).
 
+## 18/12/2026 — Pannes : plus d'alerte perdue, plus de compteur remis à zéro
+- Module Telegram bloqué (connexion morte) : relancé tout seul après 3 min, jamais pendant un appel ; un message dont l'envoi échoue est gardé et renvoyé.
+- Base coupée : une valeur illisible n'est plus prise pour « vide ». Les ajouts s'ajoutent à la vraie valeur, le reste ne l'écrase jamais (copie `conflit:<clé>` 14 j).
+- Erreurs 502/503/52x de la base comptées comme une panne : réponses rapides au lieu d'attendre.
+- Widgets : chaque donnée lue une seule fois par affichage (149 → 81 requêtes).
+
 ## 18/12/2026 — Widget CarPlay v7 + widget d'accueil v10
 - CarPlay : UN seul grand message (retard, départ, verglas, trafic, client, prière), la suite en bas, ruban de la journée sans heure ni nom.
 - Accueil : heure de départ avec le trafic (« Pars · le travail »), demain en une ligne quand il y a de la place, prochain moment aussi en moyen format et écran verrouillé.
