@@ -470,3 +470,6 @@ Belgique ou Algérie : seuils inventés au lieu de son plan ; douleur au flanc :
 
 ### B056 — Veille actu : événement déjà passé envoyé comme risque (brouillard 18-19/11 reçu le 22/11) ✅ FIXÉ
 Filtre date ≤ 3 j + date obligatoire + pastEvent() sur les dates citées (voir CHANGELOG 22/11).
+
+### B080 — Panne de base 17-18/12 : compteurs remis à zéro, module Telegram muet ✅ FIXÉ
+Cause : KvRedis gardait « absent » après une lecture en erreur puis réécrivait par-dessus la vraie valeur ; pyrogram bouclait sur « socket.send() raised exception » en se croyant connecté ; outbox supprimait un message non envoyé. Fix : reconcile() (kv-redis.ts), watch_tg() (watchdog.py), outbox_loop (dzaryx_tg.py), 52x dans db-breaker.ts. Test : kv-redis-panne.test.ts.

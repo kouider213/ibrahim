@@ -4,7 +4,7 @@
 // Tout passe par les MÊMES fonctions que l'app / Telegram (mon-argent, planning.quickBooking, taches) : rien de neuf à tenir à jour.
 // Aucun montant, nom de client ni prix dans ce fichier (repo public) : tout vient de app_kv / Supabase.
 import { kvJson, kvPut } from './ai-util.js';
-import { kvGetStrict } from './app-store.js';
+import { kvGetStrict, withKvSnapshot } from './app-store.js';
 import { localNow } from './morning-routine.js';
 import { supabase } from './supabase.js';
 
@@ -56,7 +56,8 @@ async function oranPct(): Promise<number | null> {
   return d ? d.pct : null;
 }
 
-export async function homeWidgetData(): Promise<Record<string, unknown>> {
+export const homeWidgetData = (): Promise<Record<string, unknown>> => withKvSnapshot(widgetData);
+async function widgetData(): Promise<Record<string, unknown>> {
   const { date: today, hhmm } = localNow();
   // 17/12 : base coupée → le widget affichait « 0 € » et « 0 demande » comme si c'était vrai. Erreur → l'iPhone garde les dernières vraies infos (« hors ligne »).
   await kvGetStrict('perso:finances').catch(() => { throw new Error('Base Dzaryx injoignable'); });

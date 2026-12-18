@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import axios from 'axios';
 import { supabase } from './supabase.js';
 import { env } from '../config/env.js';
@@ -94,7 +95,22 @@ async function memFlush(): Promise<void> {
 // passait pour « vide ». Après une lecture en erreur, ces clés refusent d'être écrites tant qu'elles n'ont pas été relues.
 const PRECIOUS = /^(perso|kouider|widget):/;
 const unread = new Map<string, number>();
+// 18/12 : un affichage du widget relisait 16 fois la même clé (173 requêtes). Dans withKvSnapshot, une clé n'est lue qu'une fois ;
+// la moindre écriture de cette clé (d'où qu'elle vienne) annule la copie, et rien n'est gardé plus de 10 s.
+const snap = new AsyncLocalStorage<{ until: number; m: Map<string, { v: number; p: Promise<string | null> }> }>();
+const wrote = new Map<string, number>();
+const touch = (key: string) => { wrote.set(key, (wrote.get(key) ?? 0) + 1); };
+export const withKvSnapshot = <T>(fn: () => Promise<T>): Promise<T> => snap.run({ until: Date.now() + 10_000, m: new Map() }, fn);
 export async function kvGet(key: string): Promise<string | null> {
+  const s = snap.getStore();
+  if (!s || Date.now() > s.until) return readKv(key);
+  const v = wrote.get(key) ?? 0, c = s.m.get(key);
+  if (c && c.v === v) return c.p;
+  const p = readKv(key);
+  s.m.set(key, { v, p });
+  return p;
+}
+async function readKv(key: string): Promise<string | null> {
   const held = memGet(key);
   if (held !== null) return held;
   const { data, error } = await supabase.from('app_kv').select('value, expires_at').eq('key', key).maybeSingle();
@@ -118,7 +134,9 @@ export async function kvGetStrict(key: string): Promise<string | null> {
 export async function kvSet(key: string, value: string, ttlSeconds?: number): Promise<void> {
   if (Date.now() - (unread.get(key) ?? 0) < 2 * 60_000) throw new Error(`app_kv ${key}: lecture en erreur juste avant, rien écrit pour ne pas effacer les vraies données`);
   const expires_at = ttlSeconds ? new Date(Date.now() + ttlSeconds * 1000).toISOString() : null;
+  touch(key);
   const { error } = await supabase.from('app_kv').upsert({ key, value, expires_at, updated_at: new Date().toISOString() });
+  touch(key);
   if (!error) mem.delete(key);
   else if (MEM_OK.test(key)) { memSet(key, value, ttlSeconds ? Date.now() + ttlSeconds * 1000 : null); return; }
   if (error) throw new Error(`app_kv ${key}: ${error.message}`);
@@ -126,7 +144,9 @@ export async function kvSet(key: string, value: string, ttlSeconds?: number): Pr
 
 export async function kvDel(key: string): Promise<void> {
   mem.delete(key);
+  touch(key);
   await supabase.from('app_kv').delete().eq('key', key);
+  touch(key);
 }
 
 /**
