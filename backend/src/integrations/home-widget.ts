@@ -86,7 +86,7 @@ export async function homeWidgetData(): Promise<Record<string, unknown>> {
   const perDay = rows.reduce((s2, r) => s2 + ((r as Row & { perDay?: number }).perDay ?? 0), 0);
   const snusDays = stock && perDay > 0 ? Math.floor(stock.pieces / perDay) : null;
   return {
-    v: 7, focus, oran, at: hhmm, rtl, voice: 'Jarvis', spark, vsHier, snusDays,
+    v: 8, focus, oran, at: hhmm, rtl, voice: 'Jarvis', spark, vsHier, snusDays,
     tasks: taches.slice(0, 3).map(t => t.slice(0, 60)), tasksN: taches.length,   // 06/12 v5 : « À faire aujourd'hui » dans le grand widget
     money: eur(net), moneySub: cash !== null ? `cash ${eur(cash)}` : 'cash non noté',
     snus: stock ? `${stock.pieces} pièce${stock.pieces > 1 ? 's' : ''}` : 'à compter',

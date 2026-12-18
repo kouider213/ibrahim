@@ -10,7 +10,7 @@ import type { InboxItem } from './inbox.js';
 import type { TacheView } from './taches.js';
 
 export type NextKind = 'seance' | 'repas' | 'dodo' | 'route' | 'arrivee' | 'caisse' | 'client' | 'resa' | 'tache' | 'relance' | 'action';
-export interface NextItem { k: string; kind: NextKind; tag: string; title: string; why: string; btn: string; late: boolean; go?: { label: string; url: string }; tip?: string }
+export interface NextItem { k: string; kind: NextKind; tag: string; title: string; why: string; btn: string; late: boolean; go?: { label: string; url: string }; tip?: string; name?: string; quote?: string; calm?: boolean }
 export type Mode = 'libre' | 'travail' | 'conge' | 'nuit';
 export interface NextInput {
   inbox: InboxItem[]; late: TacheView[]; today: TacheView[];
@@ -29,6 +29,17 @@ const SKIP = (d: string) => `widget:next:skip:${d}`;
 const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const clip = (s: string, n: number) => { const t = s.replace(/\s+/g, ' ').trim(); return t.length <= n ? t : `${t.slice(0, n - 1).replace(/\s+\S*$/, '')}…`; };
 const waited = (at: string) => { const h = Math.floor((Date.now() - Date.parse(at)) / 3600_000); return h < 1 ? "vient d'écrire" : h < 24 ? `attend depuis ${h} h` : `attend depuis ${Math.floor(h / 24)} j`; };
+/** 18/12 sa capture : « Réponds à +212 6… » ne dit pas ce que veut le client → ses derniers mots + le drapeau de son numéro. */
+const FLAG: Array<[RegExp, string]> = [[/^(?:\+|00)33/, '🇫🇷'], [/^(?:\+|00)213/, '🇩🇿'], [/^(?:\+|00)212/, '🇲🇦'], [/^(?:\+|00)216/, '🇹🇳'], [/^(?:\+|00)32/, '🇧🇪'], [/^(?:\+|00)34/, '🇪🇸'], [/^(?:\+|00)44/, '🇬🇧'], [/^(?:\+|00)49/, '🇩🇪'], [/^(?:\+|00)39/, '🇮🇹'], [/^(?:\+|00)41/, '🇨🇭'], [/^(?:\+|00)31/, '🇳🇱']];
+export const withFlag = (name: string): string => { const d = name.replace(/[^\d+]/g, ''), f = /^[+\d\s().-]{8,}$/.test(name) ? FLAG.find(([r]) => r.test(d))?.[1] : ''; return f ? `${f} ${name.trim()}` : name; };
+export const quoteOf = (text: string, his = true): string | undefined => { const t = clip((text ?? '').replace(/\b\d{4}-(\d\d)-(\d\d)\b/g, '$2/$1'), 110); return t ? (his ? `« ${t} »` : t) : undefined; };
+/** Rien ne presse : il a juste dit merci, ou la date de départ de sa demande du site est déjà passée. Reste visible, mais après les vrais clients. */
+export function calmWhy(text: string, site: boolean, today: string): string {
+  const t = (text ?? '').toLowerCase().replace(/[’']/g, ' ').replace(/[^\p{L}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+  if (/merci|thank|شكرا/.test(t) && /^(?:(?:ok(?:ay)?|oui|d accord|dac|dacc|tr[eè]s bien|parfait|super|merci|beaucoup|bien|[aà] vous|[aà] toi|bonne (?:journ[ée]e|soir[ée]e)|khoya|khouya|fr[eè]re|thanks?|thank you|شكرا|خويا|بزاف)(?:\s|$))+$/u.test(t)) return 'a juste dit merci';
+  const start = site ? text.match(/\b\d{4}-\d\d-\d\d\b/)?.[0] : undefined;
+  return start && start < today ? 'sa date de départ est passée' : '';
+}
 /** Un papier ou un billet en retard bloque tout un voyage : avant les autres tâches. */
 const PAPERS = /passeport|visa|carte d.identit|permis|renouvel|assurance|imp[oô]ts?|notaire|billet|\bvol\b/i;
 /** Le passeport d'abord : sans lui, le billet ne sert à rien. */
@@ -62,11 +73,17 @@ export function decideNext(i: NextInput): NextItem[] {
   const sp = i.sport, seance = (why: string): NextItem => ({ k: 'seance', kind: 'seance', tag: 'SÉANCE', title: clip(sp!.label, 60), why, btn: 'Commencer', late: false, go: { label: 'Ouvrir FORME', url: 'https://kouider213.github.io/ibrahim/' } });
   // À la salle : sa séance d'abord, le temps du créneau
   if (sp?.start && sp.end && i.mode !== 'travail' && i.hhmm >= sp.start && i.hhmm < sp.end) out.push(seance(`jusqu'à ${sp.end.replace(':', 'h')}`));
+  const calm: NextItem[] = [];
   for (const it of i.inbox.filter(x => x.kind !== 'rel' && x.kind !== 'ttc')) {
     const where = it.channel === 'tiktok' ? 'TikTok' : it.channel === 'site' ? 'Site' : 'WhatsApp';
     if (it.kind === 'booking') out.push({ k: it.id, kind: 'resa', tag: 'RÉSERVATION', title: `Accepte ou refuse ${clip(it.name, 24)}`, why: clip(it.text, 70), btn: 'Décider', late: true });
-    else out.push({ k: it.id, kind: 'client', tag: `CLIENT · ${where.toUpperCase()}`, title: `Réponds à ${clip(it.name, 26)}`, why: waited(it.at), btn: 'Répondre', late: Date.now() - Date.parse(it.at) > 3600_000 });
+    else {
+      const soft = calmWhy(it.text, it.channel === 'site', i.date), name = withFlag(clip(it.name, 26));
+      (soft ? calm : out).push({ k: it.id, kind: 'client', tag: `CLIENT · ${where.toUpperCase()}`, title: `Réponds à ${name}`, why: soft || waited(it.at), btn: 'Répondre',
+        late: !soft && Date.now() - Date.parse(it.at) > 3600_000, name, quote: quoteOf(it.text, it.channel !== 'site'), ...(soft ? { calm: true } : {}) });
+    }
   }
+  out.push(...calm);
   for (const m of (i.moves ?? []).filter(x => x.date === i.date)) out.push({ k: `arrivee:${m.id}`, kind: 'arrivee', tag: m.kind === 'arrivee' ? 'ARRIVÉE CLIENT' : 'RETOUR VOITURE',
     title: clip(`${m.client} · ${m.car}`, 60), why: [m.time ? `aujourd'hui à ${m.time.replace(':', 'h')}` : "aujourd'hui", m.missing.length ? `manque : ${clip(m.missing.join(', '), 40)}` : 'tout est prêt'].join(' · '), btn: 'Vérifier', late: m.missing.length > 0 });
   // La caisse, une fois par soir : l'argent qui part sans être noté se voit tout de suite, pas à la fin du mois
@@ -177,7 +194,7 @@ const EMPTY: Record<Mode, { title: string; why: string }> = {
 export async function homeNext(): Promise<Record<string, unknown>> {
   const { date } = localNow();
   const [{ items, mode }, log] = await Promise.all([list(), kvJson<Record<string, number>>(LOG, {})]);
-  return { mode, next: items[0] ?? null, after: items.slice(1, 3), left: items.length, empty: EMPTY[mode], done: log[date] ?? 0, streak: streakOf(log, date), ...weekOf(log, date) };
+  return { mode, next: items[0] ?? null, after: items.slice(1, 3), left: items.length, waiting: items.filter(x => (x.kind === 'client' && !x.calm) || x.kind === 'resa').length, empty: EMPTY[mode], done: log[date] ?? 0, streak: streakOf(log, date), ...weekOf(log, date) };
 }
 
 /** `delta` : +1 chose réglée, −1 si annulée. */

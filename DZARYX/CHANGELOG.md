@@ -5,6 +5,12 @@ Pas encore en ligne (attend le retour de la base).
 - Les boutons s'ouvrent avec les infos déjà sur l'iPhone (moins de 30 min) au lieu d'attendre le serveur.
 - `app-store.ts` : après une lecture en erreur, une clé perso / kouider / widget n'est plus réécrite (avant : journal d'argent remplacé par une seule ligne possible si la base clignotait).
 
+## 18/12/2026 — Widget d'accueil v8 : ce que veut le client
+- Le widget montre les derniers mots du client (et le drapeau de son numéro), sur la carte principale et dans « Ensuite ».
+- « Merci » seul, ou demande du site dont la date de départ est passée : affiché après les vrais clients, plus en rouge.
+- Case « À répondre » quand aucune réservation n'est prévue ; total des 7 jours quand l'argent du jour n'a pas bougé.
+- Textes un peu plus grands, barre Oran plus longue, place vide utilisée.
+
 ## 2026-12-17 (6) — Widget d'accueil v6 : une seule chose à faire maintenant
 Pas encore en ligne (attend le retour de la base).
 - `home-next.ts` : choisit LA prochaine chose (client qui attend → papiers en retard → tâches → relances → actions du matin). Au travail : clients seulement. Congé : pas de business à chercher. 22h30-5h : rien.
