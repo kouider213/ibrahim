@@ -8,7 +8,7 @@ import { T, tone, Screen, PageHeader, HeadBtn, SectionTitle, Row, Avatar, Badge,
 import { Icon, Ico } from '../ui/Icon.tsx';
 import MeCard from './MeCard.tsx';
 import { InboxCard } from './InboxCard.tsx';
-import { TachesCard } from './TachesCard.tsx';
+import { TachesCard, TachesFikCard } from './TachesCard.tsx';
 import { PubsPrevuesCard } from './PubsPrevuesCard.tsx';
 
 const go = (p: string) => window.dispatchEvent(new CustomEvent('dz:go', { detail: p }));
@@ -229,7 +229,7 @@ export default function CommandCenterScreen({ actor = 'kouider' }: { actor?: str
           )}
 
           {/* 27/11 Mes tâches : ce que je lui ai demandé de me rappeler (médecin, banque…) — cocher, demain, autre jour */}
-          {!isK && <TachesCard tick={tick} />}
+          {isK ? <TachesFikCard tick={tick} /> : <TachesCard tick={tick} />}
 
           {/* 02/12 : pubs TikTok programmées (avant : seulement dans MONTAGE › Ma pub) */}
           {!isK && <PubsPrevuesCard tick={tick} />}

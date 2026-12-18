@@ -81,6 +81,7 @@ const ASSOCIATE_ROUTES = [
   '/api/finance/report', '/api/bi/revenue', '/api/bi/fleet',
   '/api/calendar/all', '/api/calendar/add',   // 29/11 (2) agenda FIK (privé de Kouider filtré dans calendar.ts)
   '/api/insights/today', '/api/insights/reengage', '/api/insights/forecast',   // (6) pages RELANCE + PRIX : réservations filtrées
+  '/api/taches',   // 18/12 : SEULEMENT les tâches FIK de Kouider (routes/taches.ts), lire + cocher
   '/health',   // 29/11 (5) sa page Aujourd'hui : départs / retours / à encaisser (réservations déjà filtrées pour lui)
 ];
 // Sous-routes fermées même dans un préfixe ouvert

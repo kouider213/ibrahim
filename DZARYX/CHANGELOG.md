@@ -1,3 +1,10 @@
+## 18/12/2026 — Associé : vie privée fermée, tâches FIK seulement (app v402)
+- L'associé voit et coche seulement les tâches rangées « FIK » et vraiment FIK ; les autres n'existent pas pour lui. Sur ces tâches, Kouider lit « … la voit aussi ».
+- Agenda : filtre plus strict (mots de la vie perso), et l'associé ne peut plus modifier, supprimer ni lister un RDV privé par un numéro inventé.
+- Journal d'équipe : un RDV ou un mail privé n'y est plus noté, et tout est re-contrôlé à la lecture.
+- Mails : codes de connexion, mots de passe, banque et salaire masqués ; pas de rangement par recherche.
+- Test : `associe-prive.test.ts`.
+
 ## 18/12/2026 — Achat-revente auto + appels Telegram qui ne plantent plus au décroché
 - Page ACHAT-REVENTE + outil `achat_revente` : 4 recherches par jour sur AutoScout24 et 2ememain (pages autorisées par leur robots.txt seulement), revente prudente calculée sur des annonces semblables (5 minimum, 10 pour une « bonne affaire »), annonce lue en entier, défauts signalés, prix maximum, messages au vendeur à copier (fr/nl).
 - Suivi d'une voiture : à voir, achetée, frais, en vente, vendue. Avec l'associé actif : qui a payé quoi, qui reprend quoi. Associé éteint = tout à Kouider.

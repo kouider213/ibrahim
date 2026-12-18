@@ -1,10 +1,20 @@
 import { Router } from 'express';
 import { requireMobileAuth } from '../middleware/auth.js';
-import { tachesList, tacheAdd, tacheAct } from '../../integrations/taches.js';
+import { tachesList, tacheAdd, tacheAct, tachesFik, tacheFikAct } from '../../integrations/taches.js';
+import { ASSOCIATE_ID } from '../../auth/associate.js';
 
 // 27/11 : MES TÂCHES (page Aujourd'hui) — compte Kouider seulement.
 const router = Router();
+// 18/12 : l'associé ne voit que les tâches FIK (jamais les privées) et peut seulement les cocher / décocher.
 router.use(requireMobileAuth, (req, res, next) => {
+  if (req.mobileActor?.id === ASSOCIATE_ID) {
+    const b = (req.body ?? {}) as Record<string, unknown>, fail = (e: unknown) => { res.status(500).json({ ok: false, message: (e as Error).message }); };
+    if (req.method === 'GET' && req.path === '/') { tachesFik().then(r => res.json(r)).catch(fail); return; }
+    if (req.method === 'POST' && req.path === '/act' && (b['action'] === 'done' || b['action'] === 'undo')) {
+      tacheFikAct(String(b['id'] ?? ''), b['action']).then(r => res.status(r.ok ? 200 : 404).json(r)).catch(fail); return;
+    }
+    res.status(403).json({ error: 'Réservé à Kouider', scope: 'associate' }); return;
+  }
   if (req.mobileActor?.id !== 'kouider') { res.status(403).json({ error: 'Réservé à Kouider' }); return; }
   next();
 });

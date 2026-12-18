@@ -6,7 +6,7 @@
  */
 import { businessMentorTool } from './business-mentor.js';
 import { ASSOCIATE_TOOLS, ASSOCIATE_WA_ACTIONS, ASSOCIATE_REFUSAL, isAssociateSession, inAssociateContext, runAsAssociate } from '../auth/associate.js';
-import { filterForAssociate, associateSendBlocked, isTeamWrite, logTeamAction, equipeFik } from './team-fik.js';
+import { filterForAssociate, associateSendBlocked, isTeamWrite, logTeamAction, equipeFik, isFikEvent } from './team-fik.js';
 
 /** Raison du refus d'un outil pour Karim, ou null si permis. 29/11 (2) : tout le WhatsApp FIK, sauf snus / privé. */
 async function associateToolBlock(name: string, input: Record<string, unknown>): Promise<string | null> {
@@ -27,7 +27,7 @@ import { lifeCoachTool } from './life-coach.js';
 import { familyCareTool } from './family-care.js';
 import { papaTimeTool } from './papa-time.js';
 import { formeTool } from './forme.js';
-import { supabase } from './supabase.js';
+import { supabase, mentionsHiddenCar } from './supabase.js';
 import { sandboxIntercept, sandboxRecord } from './crash-test-sandbox.js';
 import { convertCurrency, weatherAlerts, footballScores } from './jarvis-tools.js';
 import { createGoogleDoc, createGoogleSheet, sendDocPdf } from './google-docs.js';
@@ -2565,10 +2565,22 @@ async function createAgendaEventTool(input: Record<string, unknown>): Promise<st
 async function resolveAgendaId(raw: string, allowLast = true): Promise<{ id: string } | { error: string }> {
   const id = raw.trim();
   const fake = !id || /last|dernier|created|event_?id|^id$|[<>{}\s]/i.test(id);
-  if (!fake) return { id };
+  if (!fake) return await agendaIdAllowed(id) ? { id } : AGENDA_HIDDEN;
   const last = await redis.get('agenda:last_created').catch(() => null);
-  if (allowLast && last && /last|dernier|created/i.test(id)) return { id: last };
+  if (allowLast && last && /last|dernier|created/i.test(id)) return await agendaIdAllowed(last) ? { id: last } : AGENDA_HIDDEN;
   return { error: `❌ « ${id} » n'est pas un vrai id d'événement. Voici les RDV avec leurs id, reprends le bon :\n${await listAgendaEventsTool({ days: 30 })}` };
+}
+
+// 18/12 : l'associé ne voit, ne modifie et ne supprime que les RDV qui parlent de FIK (jamais la vie de Kouider).
+const AGENDA_HIDDEN = { error: '❌ Événement introuvable dans l\'agenda FIK — revérifie avec list_agenda_events.' };
+const agendaVisible = (e: { summary?: string; description?: string; location?: string }): boolean =>
+  isFikEvent(e) && !mentionsHiddenCar(`${e.summary ?? ''} ${e.description ?? ''}`);
+async function agendaIdAllowed(id: string): Promise<boolean> {
+  if (!inAssociateContext()) return true;
+  const now = Date.now();
+  const l = await listAgendaRange(new Date(now - 30 * 86_400_000).toISOString(), new Date(now + 365 * 86_400_000).toISOString(), 2500);
+  const e = (l ?? []).find(x => x.id === id);
+  return !!e && agendaVisible(e);
 }
 
 async function listAgendaEventsTool(input: Record<string, unknown>): Promise<string> {
@@ -2577,7 +2589,8 @@ async function listAgendaEventsTool(input: Record<string, unknown>): Promise<str
   const days = Math.min(120, Math.max(1, Number(input['days'] ?? (date ? 1 : 14))));
   const start = date ? new Date(`${date}T00:00:00+01:00`) : new Date(new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Algiers' }) + 'T00:00:00+01:00');
   const end = new Date(start.getTime() + days * 86_400_000);
-  const events = await listAgendaRange(start.toISOString(), end.toISOString(), Number(input['max_results'] ?? 50));
+  const raw = await listAgendaRange(start.toISOString(), end.toISOString(), inAssociateContext() ? 1000 : Number(input['max_results'] ?? 50));
+  const events = raw && inAssociateContext() ? raw.filter(agendaVisible) : raw;
   if (events === null) {
     const acc = await agendaAccess();
     return `❌ Je n'arrive pas à lire l'agenda FIK (${acc.calendar}) : ${acc.reason}. Ne dis pas que l'agenda est vide, n'écris AUCUN horaire ou RDV comme s'il venait de l'agenda : commence ta réponse par « ⚠️ Je n'ai pas pu lire ton agenda » puis donne seulement ce que tu sais d'ailleurs (routine, locations), en disant d'où ça vient.`;
