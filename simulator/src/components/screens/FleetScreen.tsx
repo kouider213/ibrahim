@@ -648,7 +648,7 @@ function CarEditModal({ car, isHouari, onClose, onSaved }: {
       </>}
     >
       {!isHouari && (
-        <Field label={`Prix payé à Houari / jour (${cur})`}>
+        <Field label={`Prix payé au propriétaire / jour (${cur})`}>
           <input value={owner} onChange={e => setOwner(e.target.value)} type="number" inputMode="decimal" placeholder="ex. 16" style={inputStyle} />
         </Field>
       )}

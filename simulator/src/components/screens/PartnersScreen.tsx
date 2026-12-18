@@ -191,8 +191,8 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
             </label>
             <div style={{ fontSize: 13, color: C.muted, lineHeight: 1.4 }}>Touche pour mettre sa photo,<br />pour reconnaître qui est qui.</div>
           </div>
-          {field('name', 'Nom *', 'Houari Douba')}
-          {field('nickname', 'Surnom / comment tu l\'appelles', 'Houari le proprio, Houari bof…')}
+          {field('name', 'Nom *', 'Ex : Samir Auto')}
+          {field('nickname', 'Surnom / comment tu l\'appelles', 'Ex : Samir le proprio')}
           {!hideShare && <Toggle on={f.share_karim !== 'false'} onClick={() => setPForm(x => x && { ...x, f: { ...x.f, share_karim: x.f.share_karim === 'false' ? 'true' : 'false' } })}
             text={f.share_karim !== 'false' ? `🤝 Bénéfice partagé 50/50 avec ${getAssoc().name}` : `👤 Bénéfice à moi seul (pas de partage avec ${getAssoc().name})`} />}
           {!hideShare && f.share_karim === 'false' && <Toggle on={f.show_karim === 'true'} onClick={() => setPForm(x => x && { ...x, f: { ...x.f, show_karim: x.f.show_karim === 'true' ? 'false' : 'true' } })}
