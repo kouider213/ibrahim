@@ -14,6 +14,7 @@ import { periodShare } from './phase5-finance.js';
 import { inAssociateContext, assocCfg } from '../auth/associate.js';
 import { isPrivate } from './team-fik.js';
 import { isDemoName, isFakePhone } from './relance-clients.js';
+import { registerMore } from './options-fik-2.js';
 import { MESSAGES, type Lang, type MsgCtx } from './options-messages.js';
 
 // ── Types ───────────────────────────────────────────────────────────────────
@@ -22,7 +23,7 @@ export interface Field { k: string; label: string; type: FieldType; def?: string
 export interface OptionResult { text: string; message?: string; phone?: string }
 export interface Option { id: string; cat: Cat; title: string; hint: string; fields?: Field[]; auto?: boolean; run: (a: Args) => Promise<OptionResult | string> }
 type Args = Record<string, unknown>;
-export const CATS = ['Argent', 'Voitures', 'Clients', 'Messages prêts', 'Terrain', 'Site et avis', 'Publicité', 'Prospects', 'Équipe', 'Contrôles', 'Calendrier'] as const;
+export const CATS = ['Argent', 'Voitures', 'Clients', 'Messages prêts', 'Partenaires', 'Immobilier', 'Terrain', 'Site et avis', 'Publicité', 'Prospects', 'Équipe', 'Contrôles', 'Calendrier'] as const;
 export type Cat = typeof CATS[number];
 
 interface Car { id: string; name: string; base_price: number | null; resale_price: number | null; category: string | null; seats: number | null; fuel: string | null; transmission: string | null;
@@ -386,7 +387,7 @@ opt('Messages prêts', 'msg_fete', 'Souhaiter une fête', 'Aïd, Ramadan, Yennay
 }, [{ k: 'fete', label: 'Fête (Aïd, Ramadan, Yennayer, nouvelle année)', type: 'texte', def: 'Aïd' }, F.lang]);
 
 // ── TERRAIN ─────────────────────────────────────────────────────────────────
-const check = (id: string, title: string, hint: string, l: string[]) => opt('Terrain', id, title, hint, async () => ({ text: 'Liste prête, à cocher ou à envoyer à la personne sur place.', message: `${title}\n\n${l.map(x => `☐ ${x}`).join('\n')}` }), undefined, false);
+const check = (id: string, title: string, hint: string, l: string[], cat: Cat = 'Terrain') => opt(cat, id, title, hint, async () => ({ text: 'Liste prête, à cocher ou à envoyer à la personne sur place.', message: `${title}\n\n${l.map(x => `☐ ${x}`).join('\n')}` }), undefined, false);
 check('check_depart', 'Liste avant de remettre une voiture', '12 points, rien d\'oublié', ['Voiture lavée dedans et dehors', 'Niveau de carburant noté et pris en photo', 'Compteur pris en photo', 'Pression et état des pneus', 'Roue de secours, cric, clé', 'Feux, clignotants, essuie-glaces', 'Climatisation et chauffage testés', 'Papiers de la voiture dans la boîte à gants', 'Passeport et permis du client vérifiés (35 ans minimum)', 'Contrat signé', 'Solde encaissé', 'Date, heure et lieu du retour confirmés avec le client']);
 check('check_retour', 'Liste au retour d\'une voiture', 'Avant de rendre le passeport', ['Tour complet de la voiture avec les photos du départ', 'Carburant comparé au départ', 'Compteur pris en photo', 'Intérieur : sièges, tapis, coffre', 'Objets oubliés : boîte à gants, portières, sous les sièges', 'Voyants du tableau de bord', 'Clés et papiers récupérés', 'Passeport rendu au client', 'Avis Google demandé', 'Prochain passage demandé au client']);
 check('check_photos', 'Les photos à prendre au départ', 'Pour éviter toute dispute', ['Avant', 'Arrière', 'Côté gauche', 'Côté droit', 'Les 4 angles (4 photos)', 'Chaque rayure existante, de près', 'Les 4 jantes', 'Pare-brise', 'Compteur et carburant allumés', 'Sièges avant', 'Sièges arrière', 'Coffre ouvert avec la roue de secours']);
@@ -525,6 +526,11 @@ opt('Calendrier', 'prochains_pics', 'Prochaines périodes fortes', 'Vacances et 
 opt('Calendrier', 'remplissage_pics', 'Remplissage des prochaines périodes fortes', 'Selon les locations enregistrées', async () => { const { occupancy } = await import('./seasons.js'), l = (await seasons(240)).filter(s => s.kind === 'diaspora').slice(0, 6), r = await Promise.all(l.map(async s => ({ s, o: await occupancy(s.start < todayDZ() ? todayDZ() : s.start, s.end) }))); return r.length ? `${ul(r.map(x => `${x.s.name} : ${pct(x.o.pct)} du parc`))}\n\nUne location pas encore saisie n'est pas comptée.` : 'Aucune période connue.'; });
 opt('Calendrier', 'quand_preparer', 'Quand commencer la pub des prochaines fêtes', '6 semaines avant, jour précis', async () => { const t = todayDZ(), l = (await seasons(300)).filter(s => s.kind === 'diaspora' || s.name.startsWith('Aïd')).filter(s => s.start > t); return ul(l.map(s => { const d = add(s.start, -42); return `${s.name} (${fr(s.start)}) : ${d <= t ? 'commence maintenant' : `commence le ${fr(d)}`}`; })) || 'Rien à préparer.'; });
 opt('Calendrier', 'jours_feries', 'Prochains jours fériés en Algérie', 'Dates religieuses à un jour près', async () => { const l = (await seasons(365)).filter(s => s.kind !== 'diaspora' && s.name !== 'Ramadan').map(s => { const m = s.note.match(/le (\d{4}-\d{2}-\d{2})/); return { n: s.name, d: m?.[1] ?? s.start, r: s.kind === 'fete' }; }).concat([{ n: 'Nouvel an', d: `${Number(todayDZ().slice(0, 4)) + 1}-01-01`, r: false }, ...[0, 1].map(i => ({ n: 'Fête du Travail', d: `${Number(todayDZ().slice(0, 4)) + i}-05-01`, r: false }))]).filter(x => x.d >= todayDZ() && x.d <= add(todayDZ(), 365)).sort((a, b) => a.d.localeCompare(b.d)); return ul(l.map(x => `${day(x.d)} ${x.d.slice(0, 4)} : ${x.n}${x.r ? ' (à un jour près)' : ''}`)); });
+
+// ── Suite (options-fik-2.ts) ────────────────────────────────────────────────
+const KIT = { opt, check, F, num, date, month, read, getCars, getBks, pickCar, pickBooking, fik, fin, margin, days, sum, carMargin, group, counts, clientKey, eur, da, pct, pl, ul, rank, fr, day, monthName, add, gap, norm, todayDZ, views, demandes, isNew, NO_BK, OptionError, dueOf };
+export type Kit = typeof KIT;
+registerMore(KIT);
 
 // ── Accès ───────────────────────────────────────────────────────────────────
 export const OPTIONS: readonly Option[] = O;

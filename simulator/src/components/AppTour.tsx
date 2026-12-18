@@ -46,7 +46,7 @@ export const KARIM_TOUR: TourStep[] = [
   tool('newsletter', 'Newsletter', 'Un mail envoyé aux abonnés du site.'),
   tool('blog', 'Blog', 'Les articles du site fikconciergerie.com.'),
   tool('pricing', 'Prix conseillés', 'Les prix conseillés selon la demande et la saison.'),
-  tool('options', 'Options', 'Près de 100 calculs, contrôles et messages prêts : remise maximum, voiture pour un client, message d\'arrivée… Touche une option, elle répond tout de suite.'),
+  tool('options', 'Options', 'Près de 200 calculs, contrôles et messages prêts : remise maximum, voiture pour un client, message d\'arrivée… Touche une option, elle répond tout de suite.'),
   tool('partners', 'Partenaires', 'Les propriétaires des voitures et nos partenaires. Tu peux en ajouter un nouveau.'),
   tool('settings', 'Réglages', 'Les notifications et la sécurité de ton compte. C\'est aussi ici que tu peux revoir cette visite.'),
   { page: 'plus', target: '[aria-label="Mon compte"]', title: 'Ton compte', text: 'Le rond en haut à droite : touche-le pour te déconnecter. Sur une page, la flèche en haut à gauche te ramène en arrière.' },

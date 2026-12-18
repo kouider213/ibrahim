@@ -16,13 +16,14 @@ const { Dzaryx_TOOLS } = await import('../integrations/tools.js');
 await assocConfigReady; await associateFilterReady();
 const show = process.argv.includes('--texte'); let ok = 0, ko = 0;
 const t = async (n: string, f: () => unknown) => { try { await f(); ok++; } catch (e) { ko++; console.log('❌', n, '→', (e as Error).message); } };
-const ch = await optionChoices(), args = { voiture: ch.cars[0], voiture2: ch.cars[1], client: ch.clients[0]?.id, objectif: 1000, achat: 6000, personnes: 7, cout: 8000, taux: 280 };
+const ch = await optionChoices(), args = { voiture: ch.cars[0], voiture2: ch.cars[1], client: ch.clients[0]?.id, objectif: 1000, achat: 6000, personnes: 7, cout: 8000, taux: 280, frais: 100, prix: 30, prix2: 25, jours2: 14, surface: 80, part: 20, nom: 'Appartement F3', lieu: 'Canastel' };
+const own = (id: string): object => ({ simuler_partage: { client: 10000, part: 50 }, remise_pourcent: { taux: 10 }, mensualites: { taux: 5 }, assoc_achat_deux: { cout: 3000, prix: 7000 }, immo_gestion: { prix: 500 } } as Record<string, object>)[id] ?? {};
 const BAD = /undefined|NaN|null|\[object|Infinity|-0 €/;
-await t('au moins 70 options', () => assert.ok(OPTIONS.length >= 70, String(OPTIONS.length)));
+await t('au moins 198 options', () => assert.ok(OPTIONS.length >= 198, String(OPTIONS.length)));
 await t('ids uniques', () => assert.equal(new Set(OPTIONS.map(o => o.id)).size, OPTIONS.length));
 await t('catégories toutes remplies', () => assert.ok(CATS.every(c => OPTIONS.some(o => o.cat === c))));
 await Promise.all(OPTIONS.map(o => t(o.id, async () => {
-  const r = await runOption(o.id, { ...args, ...(o.id === 'simuler_partage' ? { client: 10000 } : {}) }), all = `${r.text}\n${r.message ?? ''}`;
+  const r = await runOption(o.id, { ...args, ...own(o.id) }), all = `${r.text}\n${r.message ?? ''}`;
   if (show) console.log(`\n### ${o.id} — ${o.title}\n${r.text}${r.message ? `\n--- message\n${r.message}` : ''}`);
   assert.ok(r.text.length > 5, 'vide'); assert.ok(!BAD.test(all), `valeur cassée : ${all.match(BAD)?.[0]}`);
   if (r.message && !o.id.startsWith('check_') && o.id !== 'passation') assert.ok(!claimsAvailability(r.message), 'promet une disponibilité');
@@ -47,7 +48,7 @@ await t('associé : page options ouverte, privé fermé', () => { assert.ok(asso
 const priv = (await supabase.from('bookings').select('client_name,end_date')).data as Array<{ client_name: string; end_date: string }>;
 const old = [...new Set(priv.filter(b => b.end_date < today).map(b => b.client_name))];
 await Promise.all(OPTIONS.map(o => t(`associé ${o.id}`, () => runAsAssociate(async () => {
-  const r = await runOption(o.id, { ...args, ...(o.id === 'simuler_partage' ? { client: 10000 } : {}) }).catch(e => ({ text: (e as Error).message, message: '' })), all = `${r.text}\n${r.message ?? ''}`;
+  const r = await runOption(o.id, { ...args, ...own(o.id) }).catch(e => ({ text: (e as Error).message, message: '' })), all = `${r.text}\n${r.message ?? ''}`;
   assert.ok(!BAD.test(all), `valeur cassée : ${all.slice(0, 80)}`); for (const n of old) assert.ok(!all.includes(n), `montre un ancien client (${o.id})`);
   assert.ok(!/snus|velo\b|liberté/i.test(all), 'mot privé');
 }))));
