@@ -197,7 +197,8 @@ export interface Wait { id: string; name: string; phone?: string; from: string; 
 const WAIT_KEY = 'planning:attente';
 export async function listWait(): Promise<Wait[]> {
   const t = algiersToday();
-  return (await kvJson<Wait[]>(WAIT_KEY, [])).filter(w => w.to > t);
+  const { inAssociateContext } = await import('../auth/associate.js'), { isPersonal } = await import('./team-fik.js'), { mentionsHiddenCar } = await import('./supabase.js');
+  return (await kvJson<Wait[]>(WAIT_KEY, [])).filter(w => w.to > t && (!inAssociateContext() || (!isPersonal(JSON.stringify(w)) && !mentionsHiddenCar(JSON.stringify(w)))));
 }
 async function saveWait(l: Wait[]): Promise<void> { await kvPut(WAIT_KEY, l.slice(-100)); }
 

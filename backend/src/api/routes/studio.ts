@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { requireMobileAuth } from '../middleware/auth.js';
 import { supabase } from '../../integrations/supabase.js';
-import { bestModel,
+import { bestModel, jobForAssociate,
   STUDIO_MODELS, STUDIO_CAMERAS, STUDIO_TEMPLATES, STUDIO_LANGS, estimateCost, createStudioPlan, manualPlan,
   startStudioRender, listStudioJobs, getStudioJob, type StudioPlan, type ModelId, type RenderOptions,
 } from '../../marketing/video-studio.js';
@@ -10,29 +10,29 @@ import { EDIT_FORMATS, EDIT_LOOKS, EDIT_CAPTIONS, startEdit, uploadUrl, type Edi
 
 // Page « STUDIO VIDÉO » de l'app (Kouider) : vidéos IA réalistes (Kling 3, Veo 3.1, Seedance 2) montées en 9:16.
 const router = Router();
-// 29/11 (6) Kouider : Karim a la page TIKTOK (stats, idées de pub, réunion) mais PAS le studio vidéo IA payant.
-const KARIM_STUDIO = new Set(['/tiktok', '/pub-tiktok', '/tiktok-meeting']);
+// 18/12 Kouider : « qu'il puisse créer une pub… gérer FIK comme si c'était moi » → page entière ouverte à l'associé.
+// Seules limites : jamais le crédit vidéo payant, et pas les montages perso de Kouider (video-studio.ts, jobForAssociate).
 router.use(requireMobileAuth, (req, res, next) => {
-  const ok = req.mobileActor?.id === 'kouider' || (req.mobileActor?.id === 'karim' && KARIM_STUDIO.has(req.path.replace(/\/+$/, '')));
-  if (!ok) { res.status(403).json({ error: 'Réservé à Kouider' }); return; }
+  if (!['kouider', 'karim'].includes(req.mobileActor?.id ?? '')) { res.status(403).json({ error: 'Réservé à Kouider et son associé' }); return; }
   next();
 });
+const who = (req: import('express').Request) => (req.mobileActor?.id === 'karim' ? 'karim' : 'kouider');
 const fail = (res: import('express').Response, err: unknown, code = 500) =>
   res.status(code).json({ error: err instanceof Error ? err.message : String(err) });
 
 // GET /api/studio/options — modèles + prix, caméras, modèles de vidéo, langues, photos de la flotte
-router.get('/options', async (_req, res) => {
+router.get('/options', async (req, res) => {
   try {
     const { data } = await supabase.from('cars').select('id, name, image_url').not('image_url', 'is', null).order('name');
     const { spentUsd } = await listStudioJobs();
     res.json({
-      models: Object.entries(STUDIO_MODELS).map(([id, m]) => ({ id, label: m.label, perSec: m.perSec, perSecAudio: m.perSecAudio, durations: m.durations, note: m.note })),
+      models: Object.entries(STUDIO_MODELS).filter(([id]) => who(req) === 'kouider' || id === 'gratuit').map(([id, m]) => ({ id, label: m.label, perSec: m.perSec, perSecAudio: m.perSecAudio, durations: m.durations, note: m.note })),
       cameras: Object.entries(STUDIO_CAMERAS).map(([id, c]) => ({ id, label: c.label })),
       templates: Object.entries(STUDIO_TEMPLATES).map(([id, t]) => ({ id, label: t.label })),
       langs: Object.keys(STUDIO_LANGS),
       cars: (data ?? []) as Array<{ id: string; name: string; image_url: string }>,
       spentUsd,
-      defaultModel: await bestModel(),
+      defaultModel: who(req) === 'karim' ? 'gratuit' : await bestModel(),
     });
   } catch (err) { fail(res, err); }
 });
@@ -65,7 +65,7 @@ router.post('/render', async (req, res) => {
       duration: Math.min(10, Math.max(3, Math.round(Number(s.duration) || 5))), use_image: !!s.use_image,
     })).filter(s => s.prompt),
   };
-  try { res.json({ job: await startStudioRender(plan, opts, 'kouider'), estimateUsd: estimateCost(plan.shots, opts) }); }
+  try { res.json({ job: await startStudioRender(plan, opts, who(req)), estimateUsd: estimateCost(plan.shots, opts) }); }
   catch (err) { fail(res, err, 400); }
 });
 
@@ -84,7 +84,7 @@ router.post('/upload-url', async (req, res) => {
 
 // POST /api/studio/edit EditRequest — media[] (auto) ou timeline[] (éditeur)
 router.post('/edit', async (req, res) => {
-  try { res.json({ job: await startEdit(req.body as EditRequest, 'kouider') }); } catch (err) { fail(res, err, 400); }
+  try { res.json({ job: await startEdit(req.body as EditRequest, who(req)) }); } catch (err) { fail(res, err, 400); }
 });
 
 // 25/11 POST /api/studio/rush { text, url, frames? } — vraie vidéo d'une voiture (Telegram « pub Clio ») → bibliothèque des pubs
@@ -110,7 +110,7 @@ router.post('/pub-action', async (req, res) => {
   if (!['pub_ideas', 'pub_mg', 'pub_mine_wait', 'pub_skip'].includes(String(b.action))) { res.status(400).json({ error: 'action inconnue' }); return; }
   try {
     const { videoStudioTool } = await import('../../marketing/video-studio.js');
-    res.json({ text: await videoStudioTool({ action: b.action, idea: String(b.idea ?? '') }, 'kouider') });
+    res.json({ text: await videoStudioTool({ action: b.action, idea: String(b.idea ?? '') }, who(req)) });
   } catch (err) { fail(res, err); }
 });
 // POST /api/studio/my-pub/waiting — Dzaryx attend-il sa pub (« je t'envoie ma pub ») ? → la prochaine vidéo Telegram = sa pub
@@ -135,7 +135,7 @@ router.post('/ai-edit/estimate', async (req, res) => {
   res.json({ usd: estimateAiEdit(b.type === 'video' ? 'video' : 'image', Number(b.seconds) || 10, b.quality === 'max' ? 'max' : 'gratuit', free), free });
 });
 router.post('/ai-edit', async (req, res) => {
-  try { res.json({ job: await startAiEdit(req.body as AiEditRequest, 'kouider') }); } catch (err) { fail(res, err, 400); }
+  try { res.json({ job: await startAiEdit(req.body as AiEditRequest, who(req)) }); } catch (err) { fail(res, err, 400); }
 });
 
 // 24/11 : onglet 📈 TikTok de la page MONTAGE — chiffres + idées de l'équipe TikTok (tiktok-growth.ts)
@@ -169,8 +169,8 @@ router.get('/tiktok', async (_req, res) => {
 // Créer une pub depuis une idée de l'équipe (plan ≈ 1 min → la pub arrive sur Telegram + ici, avec les boutons de publication)
 router.post('/pub-tiktok', async (req, res) => {
   const idea = String((req.body ?? {}).idea ?? '').slice(0, 800);
-  res.json({ message: req.mobileActor?.id === 'karim' ? '🎬 Pub lancée : prête dans 5 à 12 min. Kouider la reçoit sur Telegram et choisit de la publier.' : '🎬 Pub lancée : prête dans 5 à 12 min sur Telegram et ici, avec le choix de la publier sur TikTok.' });
-  void import('../../marketing/pub-mg.js').then(m => m.makePub({ idea }, 'kouider'))
+  res.json({ message: req.mobileActor?.id === 'karim' ? '🎬 Pub lancée : prête dans 5 à 12 min. tu auras une notification, puis tu la publies depuis Montage.' : '🎬 Pub lancée : prête dans 5 à 12 min sur Telegram et ici, avec le choix de la publier sur TikTok.' });
+  void import('../../marketing/pub-mg.js').then(m => m.makePub({ idea }, who(req)))
     .catch(e => console.warn('[studio] pub-tiktok', e instanceof Error ? e.message : e));
 });
 // Réunion d'équipe tout de suite (relit TikTok ≈ 2 min) → Telegram
@@ -184,7 +184,7 @@ router.post('/publish-tiktok', async (req, res) => {
   const b = (req.body ?? {}) as { job_id?: string; at?: string; decline?: boolean };
   const m = await import('../../marketing/tiktok-pub.js');
   if (b.at || b.decline) { try { res.json({ message: await m.publishPubTool(b) }); } catch (err) { fail(res, err); } return; }
-  res.json({ message: '⏳ Publication sur TikTok en cours (1 à 5 min) : je te confirme sur Telegram.' });
+  res.json({ message: `⏳ Publication sur TikTok en cours (1 à 5 min) : ${who(req) === 'karim' ? 'tu auras une notification.' : 'je te confirme sur Telegram.'}` });
   void m.publishPubTool(b).then(r => import('../../notifications/tg-outbox.js').then(t => t.queueTelegramMessage(r, undefined, 'kouider', undefined, true)))
     .catch(e => console.warn('[studio] publish-tiktok', e instanceof Error ? e.message : e));
 });
@@ -196,7 +196,7 @@ router.get('/jobs', async (_req, res) => {
 router.get('/jobs/:id', async (req, res) => {
   try {
     const job = await getStudioJob(String(req.params['id']));
-    if (!job) { res.status(404).json({ error: 'Rendu introuvable' }); return; }
+    if (!job || (who(req) === 'karim' && !jobForAssociate(job))) { res.status(404).json({ error: 'Rendu introuvable' }); return; }
     res.json(job);
   } catch (err) { fail(res, err); }
 });

@@ -44,6 +44,9 @@ export function isFikEvent(e: { summary?: string | null; description?: string | 
   if (isPersonal(all) || isKouiderRoutine(e.summary ?? '') || isKouiderRoutine(e.location ?? '')) return false;
   return FIK_EVENT_RE.test(all);
 }
+/** Un événement de l'agenda que l'associé a le droit de voir (copies Google des réservations retirées : elles viennent de la base). */
+export const seenByAssociate = (e: { summary?: string | null; description?: string | null; location?: string | null }): boolean =>
+  isFikEvent(e) && !/booking id/i.test(e.description ?? '') && !mentionsHiddenCar(`${e.summary ?? ''} ${e.description ?? ''}`);
 export const isKouiderRoutine = (s: string) => ROUTINE_RE.test(s) || /^\s*(🍳|🍽️|🥜|🍲|🧠|😴|🏋️|🚿|⏰|🟢)/u.test(s);
 
 /** Outils dont le résultat est filtré pour Karim. */
@@ -183,6 +186,7 @@ export async function equipeFik(input: Record<string, unknown>, from: TeamWho): 
   } else {
     const { emitToSession } = await import('../conversation/orchestrator.js');
     emitToSession('voice_karim', `📩 Message de Kouider : ${text}`);
+    void import('./assoc-notifs.js').then(m => m.notifyAssociate({ kind: 'equipe', title: 'Message de Kouider', body: text, page: 'text' })).catch(() => {});   // 18/12 : sonne aussi app fermée
   }
   return `✅ Message transmis à ${label(to)}${to === 'kouider' ? ' (Telegram)' : ' (il le verra dans son app et Dzaryx le lui redira)'}.`;
 }

@@ -1,3 +1,11 @@
+## 18/12/2026 — L'associé gère FIK depuis l'app, avec ses notifications (app v404)
+- Nouveau service `assoc-notifs.ts` : toutes les 3 min (et tout de suite à chaque message client), il relit DANS LE CONTEXTE DE L'ASSOCIÉ ce que ses pages montrent et le prévient de ce qui a changé (demandes site / WhatsApp / TikTok, client qui attend depuis 1 h, locations, paiements, agenda, tâches FIK, avis, pubs, vidéos prêtes, achat-revente, démarchage, messages d'équipe, résumé 8 h et 19 h). Jamais de copie d'un message de Kouider.
+- Page NOTIFICATIONS (associé) : activation en un geste, historique, choix de ce qui sonne. 1er passage : les dernières demandes y sont déjà.
+- Ouvert à l'associé : MONTAGE (créer et publier une pub, sans jamais dépenser le crédit payant, sans voir les montages perso), PLANNING, GESTION DE BIENS.
+- Demandes : « Répondre » envoie avec le WhatsApp de FIK, sans quitter l'app.
+- Sécurité : un téléphone ne reçoit que les notifications du compte connecté ; plus rien après déconnexion à distance ; une discussion non visible ne peut être ni lue ni envoyée.
+- Test : `associe-prive.test.ts`.
+
 ## 18/12/2026 — Grand passage « plus pro » sur ce qui existe (app v403)
 - Démarrage : chaque page est un fichier à part (fichier principal 1,6 Mo → 0,72 Mo), les autres se chargent ensuite au calme.
 - `PageGuard` : une page qui plante affiche un message avec Retour / Réessayer au lieu d'un écran noir.

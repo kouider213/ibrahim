@@ -56,6 +56,7 @@ router.post('/notify', async (req, res) => {
       emitProactive(msg, 'info', msg, 'kouider');
     }
 
+    void import('../../integrations/assoc-notifs.js').then(m => m.assocSoon()).catch(() => {});
     res.json({ ok: true });
   } catch (err) {
     console.error('[fik-site-webhook] Error:', err);

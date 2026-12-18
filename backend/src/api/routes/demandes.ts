@@ -3,6 +3,7 @@
 import { Router } from 'express';
 import { supabase } from '../../integrations/supabase.js';
 import { requireMobileAuth } from '../middleware/auth.js';
+import { inAssociateContext } from '../../auth/associate.js';
 import { listWaDemandes, updateWaDemande, deleteWaDemande, archiveStale, demandeTitle as waTitle } from '../../integrations/wa-demandes.js';
 
 const router = Router();
@@ -15,7 +16,8 @@ type Demande = {
   fields?: Record<string, unknown>; // champs bruts éditables (fiche de la Carte live)
 };
 
-router.get('/', requireMobileAuth, async (_req, res) => {
+/** Toutes les demandes, telles que la personne connectée les voit (contexte associé = filtré). */
+export async function collectDemandes(): Promise<Demande[]> {
   const out: Demande[] = [];
   await archiveStale(30).catch(() => 0);   // 24/11 : WhatsApp / TikTok sans nouvelles depuis 30 j → « sans suite »
 
@@ -96,7 +98,11 @@ router.get('/', requireMobileAuth, async (_req, res) => {
   ]);
 
   out.sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
+  return out;
+}
 
+router.get('/', requireMobileAuth, async (_req, res) => {
+  const out = await collectDemandes();
   const counts = {
     total: out.length,
     lead: out.filter(d => d.source === 'lead').length,
@@ -110,10 +116,40 @@ router.get('/', requireMobileAuth, async (_req, res) => {
   res.json({ demandes: out, counts });
 });
 
+/** 18/12 : l'associé ne peut lire / écrire que dans une discussion qu'il voit dans ses Demandes (les autres n'existent pas pour lui). */
+async function chatHidden(ch: 'whatsapp' | 'tiktok', chat: string): Promise<boolean> {
+  return inAssociateContext() && !(await listWaDemandes(ch)).some(d => d.chat === chat);
+}
+router.use(requireMobileAuth, async (req, res, next) => {
+  const b = (req.body ?? {}) as { source?: string; id?: string };
+  if (inAssociateContext() && req.method === 'POST' && (b.source === 'whatsapp' || b.source === 'tiktok') && !(await listWaDemandes(b.source)).some(d => d.id === b.id)) { res.status(404).json({ error: 'Demande introuvable' }); return; }
+  next();
+});
+// 18/12 : répondre avec le WhatsApp de FIK depuis l'app (l'associé n'a pas ce numéro sur son téléphone)
+router.post('/wa-draft', async (req, res) => {
+  const chat = String(req.body?.chat ?? '');
+  if (!chat || await chatHidden('whatsapp', chat)) { res.status(404).json({ error: 'Discussion introuvable' }); return; }
+  try { res.json(await (await import('../../integrations/whatsapp-web.js')).waDraftFor(chat)); }
+  catch (e) { res.status(500).json({ error: (e as Error).message }); }
+});
+router.post('/wa-reply', async (req, res) => {
+  const chat = String(req.body?.chat ?? ''), text = String(req.body?.text ?? '').trim().slice(0, 2000);
+  if (!chat || !text) { res.status(400).json({ error: 'Écris ta réponse' }); return; }
+  if (await chatHidden('whatsapp', chat)) { res.status(404).json({ error: 'Discussion introuvable' }); return; }
+  const { associateSendBlocked, logTeamAction } = await import('../../integrations/team-fik.js');
+  const no = inAssociateContext() ? associateSendBlocked('whatsapp_web', { chat, text }) : null;
+  if (no) { res.status(403).json({ error: no }); return; }
+  const r = await (await import('../../integrations/whatsapp-web.js')).sendWaText(chat, text);
+  if (!r.ok) { res.status(502).json({ error: `Pas envoyé : ${r.error ?? 'WhatsApp ne répond pas'}` }); return; }
+  void logTeamAction(inAssociateContext() ? 'karim' : 'kouider', 'whatsapp_web', { chat, text }, 'envoyé').catch(() => {});
+  res.json({ ok: true });
+});
+
 // 26/11 : répondre à un message privé TikTok depuis l'app (brouillon lu dans la vraie discussion, puis envoi par le PC cloud)
 router.post('/tt-draft', requireMobileAuth, async (req, res) => {
   const chat = String(req.body?.chat ?? ''); const text = String(req.body?.text ?? '');
   if (!chat) { res.status(400).json({ error: 'chat requis' }); return; }
+  if (await chatHidden('tiktok', chat)) { res.status(404).json({ error: 'Discussion introuvable' }); return; }
   try {
     const { draftFor } = await import('../../integrations/tiktok-web.js');
     res.json(await draftFor(chat, text.split('\n').pop() || text));
@@ -122,6 +158,7 @@ router.post('/tt-draft', requireMobileAuth, async (req, res) => {
 router.post('/tt-reply', requireMobileAuth, async (req, res) => {
   const chat = String(req.body?.chat ?? ''); const text = String(req.body?.text ?? '').trim();
   if (!chat || !text) { res.status(400).json({ error: 'chat + texte requis' }); return; }
+  if (await chatHidden('tiktok', chat)) { res.status(404).json({ error: 'Discussion introuvable' }); return; }
   const { sendTtReply } = await import('../../integrations/tiktok-web.js');
   const r = await sendTtReply(chat, text);
   if (!r.ok) { res.status(502).json({ error: r.error || 'pas envoyé' }); return; }

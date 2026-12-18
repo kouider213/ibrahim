@@ -55,7 +55,7 @@ export function recordDemande(ch: Channel, chat: string, text: string, status = 
   extra: { via?: WaDemande['via']; video?: string; at?: string } = {}): Promise<boolean> {
   // 26/11 : « de la part de X » → X devient client prioritaire (priority-referral)
   void import('./priority-referral.js').then(m => m.detectReferral(chat, text)).catch(() => {});
-  return serial(() => recordDemandeNow(ch, chat, text, status, extra));
+  return serial(() => recordDemandeNow(ch, chat, text, status, extra)).then(ok => { if (ok) void import('./assoc-notifs.js').then(m => m.assocSoon()).catch(() => {}); return ok; });
 }
 
 async function recordDemandeNow(ch: Channel, chat: string, text: string, status: string,

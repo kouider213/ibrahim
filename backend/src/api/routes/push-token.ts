@@ -38,7 +38,7 @@ router.post('/web', requireMobileAuth, async (req, res) => {
   const actorId = req.mobileActor?.ownerKey ?? 'kouider';
   // Derive actor from sessionId header if provided (single-token deployment)
   const sessionId = req.headers['x-session-id'] as string | undefined;
-  const resolvedActor = actorId !== 'houari' && sessionId?.toLowerCase().includes('houari')
+  const resolvedActor = actorId === 'kouider' && sessionId?.toLowerCase().includes('houari')
     ? 'houari'
     : actorId;
   await storeWebSub(sub, resolvedActor);

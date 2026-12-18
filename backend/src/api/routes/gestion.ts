@@ -5,7 +5,7 @@ import * as G from '../../integrations/gestion-biens.js';
 // Page « GESTION DE BIENS » de l'app (04/12) : grille propriétaires, simulateur, message prêt, propriétaires intéressés. Kouider seulement.
 const router = Router();
 router.use(requireMobileAuth, (req, res, next) => {
-  if (req.mobileActor?.id !== 'kouider') { res.status(403).json({ error: 'Réservé à Kouider' }); return; }
+  if (!['kouider', 'karim'].includes(req.mobileActor?.id ?? '')) { res.status(403).json({ error: 'Réservé à Kouider et son associé' }); return; }   // 18/12 : ouvert à l'associé
   next();
 });
 const fail = (res: import('express').Response, err: unknown) => res.status(400).json({ error: err instanceof Error ? err.message : String(err) });
