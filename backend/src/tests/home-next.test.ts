@@ -1,6 +1,6 @@
 // 17/12 : le widget montre UNE chose à faire. Ordre et moments (travail, congé, nuit). Lancer : npx tsx --env-file=.env src/tests/home-next.test.ts
 import assert from 'node:assert/strict';
-import { decideNext, startOf, streakOf, weekOf, type NextInput } from '../integrations/home-next.js';
+import { calmWhy, decideNext, startOf, quoteOf, streakOf, weekOf, withFlag, type NextInput } from '../integrations/home-next.js';
 
 const ago = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
 const inbox = [
@@ -51,5 +51,20 @@ assert.deepEqual(ks({ mode: 'nuit', hhmm: '22:45', bed }), []);                 
 assert.deepEqual(ks({ mode: 'nuit', hhmm: '23:00', bed }), ['dodo']);
 assert.deepEqual(ks({ mode: 'nuit', hhmm: '00:30', bed }), ['dodo']);
 assert.deepEqual(ks({ mode: 'nuit', hhmm: '23:30', bed: { ...bed, said: true } }), []);
+// 18/12 : ce que veut le client, et le pays de son numéro
+assert.equal(withFlag('+212 612-000000'), '🇲🇦 +212 612-000000');
+assert.equal(withFlag('0033 6 00 00 00 00'), '🇫🇷 0033 6 00 00 00 00');
+for (const n of ['Client A', '0600000000', 'Client +33']) assert.equal(withFlag(n), n);
+assert.equal(quoteOf('  Salam\n une voiture ? '), '« Salam une voiture ? »');
+assert.equal(quoteOf(''), undefined);
+assert.ok(quoteOf('mot '.repeat(80))!.length < 116);
+assert.equal(decideNext({ ...base, inbox: [{ ...inbox[0]!, text: 'Une voiture du 20 au 27 ?' }] })[0]!.quote, '« Une voiture du 20 au 27 ? »');
+// « merci » ou date passée : après les vrais clients. Une vraie question n'est JAMAIS mise de côté.
+for (const m of ['D’accord merci', 'Merci beaucoup !', 'ok merci khoya', 'شكرا خويا']) assert.ok(calmWhy(m, false, '2026-12-18'), m);
+for (const m of ['Ok', 'Oui', 'Merci, et pour le prix ?', 'merci de me répondre', 'D’accord merci je prends la Clio', '']) assert.equal(calmWhy(m, false, '2026-12-18'), '', m);
+assert.ok(calmWhy('Clio · 2026-12-17 → 2026-12-21', true, '2026-12-18'));
+assert.equal(calmWhy('Clio · 2026-12-18 → 2026-12-21', true, '2026-12-18'), '');
+assert.equal(quoteOf('Clio · 2026-12-17 → 2026-12-21', false), 'Clio · 17/12 → 21/12');
+assert.deepEqual(ks({ mode: 'travail', inbox: [{ ...inbox[0]!, id: 'wa:m', text: 'ok merci' }, { ...inbox[0]!, text: 'Une voiture ?' }] }), ['wa:a', 'wa:m']);
 console.log('✅ home-next');
 process.exit(0);
