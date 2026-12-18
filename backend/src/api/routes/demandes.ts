@@ -3,7 +3,8 @@
 import { Router } from 'express';
 import { supabase } from '../../integrations/supabase.js';
 import { requireMobileAuth } from '../middleware/auth.js';
-import { inAssociateContext } from '../../auth/associate.js';
+import { inAssociateContext, assocSince } from '../../auth/associate.js';
+import { sectionOpen } from '../../auth/assoc-scope.js';
 import { listWaDemandes, updateWaDemande, deleteWaDemande, archiveStale, demandeTitle as waTitle } from '../../integrations/wa-demandes.js';
 
 const router = Router();
@@ -21,14 +22,23 @@ export async function collectDemandes(): Promise<Demande[]> {
   const out: Demande[] = [];
   await archiveStale(30).catch(() => 0);   // 24/11 : WhatsApp / TikTok sans nouvelles depuis 30 j → « sans suite »
 
+  // 18/12 soir : l'associé voit aussi une demande du site (depuis son arrivée) qui parle d'une voiture à lui ou vient d'un client à lui
+  const asso = inAssociateContext();
+  type LeadQ = PromiseLike<{ data: Array<Record<string, any>> | null }>;
+  const own = async (_table: string, text: (r: Record<string, any>) => string, q: (from: typeof supabase) => LeadQ): Promise<Array<Record<string, any>>> => {
+    const mine = (await q(supabase)).data ?? []; if (!asso || sectionOpen('demandes')) return mine;
+    const ids = new Set(mine.map(r => r['id'])), since = assocSince(), S = await import('../../integrations/supabase.js');
+    const all = (await S.outsideAssociate(() => q(supabase))).data ?? [];
+    return [...mine, ...all.filter(r => !ids.has(r['id']) && String(r['created_at'] ?? '') >= since && (S.visiblePhone(r['client_phone']) || S.mentionsVisibleCar(text(r))))];
+  };
   const safe = async (fn: () => Promise<void>) => { try { await fn(); } catch (e) { console.warn('[demandes]', (e as Error).message); } };
 
   await Promise.all([
     safe(async () => {
-      const { data } = await supabase.from('client_leads')
+      const data = await own('client_leads', r => `${r['criteria'] ?? ''} ${r['category'] ?? ''}`, db => db.from('client_leads')
         .select('id, client_name, client_phone, client_email, category, criteria, budget_max, currency, status, lang, created_at')
-        .order('created_at', { ascending: false }).limit(120);
-      for (const l of data ?? []) out.push({
+        .order('created_at', { ascending: false }).limit(120) as unknown as LeadQ);
+      for (const l of data) out.push({
         id: 'lead-' + l.id, source: 'lead', title: l.criteria || l.category || 'Lead',
         client_name: l.client_name, client_phone: l.client_phone, client_email: l.client_email,
         status: l.status, lang: l.lang, created_at: l.created_at,
@@ -37,10 +47,10 @@ export async function collectDemandes(): Promise<Demande[]> {
       });
     }),
     safe(async () => {
-      const { data } = await supabase.from('dossiers')
+      const data = await own('dossiers', r => String(r['subject'] ?? ''), db => db.from('dossiers')
         .select('id, ref, kind, status, client_name, client_phone, client_email, subject, budget, currency, lang, created_at')
-        .order('created_at', { ascending: false }).limit(120);
-      for (const d of data ?? []) out.push({
+        .order('created_at', { ascending: false }).limit(120) as unknown as LeadQ);
+      for (const d of data) out.push({
         id: 'dossier-' + d.id, source: 'dossier', ref: d.ref, title: d.subject || d.kind, kind: d.kind,
         client_name: d.client_name, client_phone: d.client_phone, client_email: d.client_email,
         status: d.status, lang: d.lang, created_at: d.created_at,
@@ -49,10 +59,10 @@ export async function collectDemandes(): Promise<Demande[]> {
       });
     }),
     safe(async () => {
-      const { data } = await supabase.from('import_orders')
+      const data = await own('import_orders', _r => '', db => db.from('import_orders')
         .select('id, order_ref, status, client_name, client_phone, client_email, vehicle_brand, vehicle_model, vehicle_year, budget, currency, country_origin, notes_admin, lang, created_at')
-        .order('created_at', { ascending: false }).limit(120);
-      for (const o of data ?? []) out.push({
+        .order('created_at', { ascending: false }).limit(120) as unknown as LeadQ);
+      for (const o of data) out.push({
         id: 'import-' + o.id, source: 'import', ref: o.order_ref,
         title: [o.vehicle_brand, o.vehicle_model, o.vehicle_year].filter(Boolean).join(' ') || 'Importation',
         client_name: o.client_name, client_phone: o.client_phone, client_email: o.client_email,

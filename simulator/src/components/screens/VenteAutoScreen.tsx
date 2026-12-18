@@ -1,3 +1,4 @@
+import { AssocBtn } from '../AssocShare.tsx';
 import { askOk } from '../ui/Dialog.tsx';
 import { useState, useEffect, useMemo } from 'react';
 import { business, type SaleVehicle, getAssoc } from '../../services/api.ts';
@@ -19,11 +20,11 @@ const num = (s: string) => (s.trim() === '' ? null : Number(s.replace(/\s/g, '')
 const daysSince = (iso?: string | null) => (iso ? Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000)) : null);
 
 type Form = { brand: string; model: string; year: string; mileage: string; price: string; currency: 'DZD' | 'EUR'; fuel: string; transmission: string; city: string; condition: string; description: string; cost: string; solo: boolean; featured: boolean };
-const EMPTY: Form = { brand: '', model: '', year: '', mileage: '', price: '', currency: 'DZD', fuel: '', transmission: '', city: 'Oran', condition: '', description: '', cost: '', solo: false, featured: false };
+const EMPTY: Form = { brand: '', model: '', year: '', mileage: '', price: '', currency: 'DZD', fuel: '', transmission: '', city: 'Oran', condition: '', description: '', cost: '', solo: true, featured: false };
 const toForm = (v: SaleVehicle): Form => ({
   brand: v.brand ?? '', model: v.model ?? '', year: v.year ? String(v.year) : '', mileage: v.mileage ? String(v.mileage) : '', price: v.price != null ? String(v.price) : '',
   currency: v.currency === 'EUR' ? 'EUR' : 'DZD', fuel: v.fuel ?? '', transmission: v.transmission ?? '', city: v.city ?? 'Oran', condition: v.condition ?? '',
-  description: v.description ?? '', cost: v.cost != null ? String(v.cost) : '', solo: !!v.solo, featured: !!v.featured,
+  description: v.description ?? '', cost: v.cost != null ? String(v.cost) : '', solo: v.solo !== false, featured: !!v.featured,
 });
 
 export default function VenteAutoScreen({ actor = 'kouider' }: { actor?: string }) {
@@ -147,7 +148,7 @@ export default function VenteAutoScreen({ actor = 'kouider' }: { actor?: string 
         {!hideShare && (
           <button onClick={() => set('solo', !f.solo)} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', marginBottom: 14, background: tone(f.solo ? T.warn : T.ok, 0.1), border: `1px solid ${tone(f.solo ? T.warn : T.ok, 0.35)}`, borderRadius: 14, padding: '11px 12px', color: T.text, fontFamily: T.font, fontSize: 14, textAlign: 'left', cursor: 'pointer' }}>
             <span style={{ fontSize: 20 }}>{f.solo ? '👤' : '🤝'}</span>
-            <span>{f.solo ? <><b>Rien que pour moi</b> : pas de partage avec {getAssoc().name}</> : <><b>Partagé</b> : bénéfice 50/50 avec {getAssoc().name}</>}<br /><span style={{ fontSize: 12, color: T.muted }}>Touche pour changer</span></span>
+            <span>{f.solo ? <><b>Rien que pour moi</b> : {getAssoc().name} ne la voit pas</> : <><b>Partagé</b> : {getAssoc().name} la voit, bénéfice 50/50</>}<br /><span style={{ fontSize: 12, color: T.muted }}>Touche pour changer</span></span>
           </button>
         )}
         <Field label="Ville"><input value={f.city} onChange={e => set('city', e.target.value)} style={inputStyle} /></Field>
@@ -180,7 +181,7 @@ export default function VenteAutoScreen({ actor = 'kouider' }: { actor?: string 
         <Kpi value={stock.marg ? money(stock.marg) : '—'} label="Bénéfice prévu" color={T.warn} sub="sur les voitures en €" />
       </KpiGrid>
 
-      <button onClick={() => setDirect({ label: '', client: '', cost: '', solo: false })} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, padding: '12px 14px', borderRadius: 16, border: `1px solid ${tone(T.violet, 0.35)}`, background: tone(T.violet, 0.08), color: T.text, fontFamily: T.font, fontSize: 14.5, fontWeight: 600, cursor: 'pointer', textAlign: 'left' }}>
+      <button onClick={() => setDirect({ label: '', client: '', cost: '', solo: true })} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, padding: '12px 14px', borderRadius: 16, border: `1px solid ${tone(T.violet, 0.35)}`, background: tone(T.violet, 0.08), color: T.text, fontFamily: T.font, fontSize: 14.5, fontWeight: 600, cursor: 'pointer', textAlign: 'left' }}>
         <span style={{ fontSize: 22 }}>🤝</span><span>Noter une affaire d'achat-revente<br /><span style={{ fontSize: 12.5, color: T.muted, fontWeight: 500 }}>Un client cherche une voiture à 10 000 €, tu la trouves à 8 000 € → 2 000 € de bénéfice</span></span>
       </button>
       <input value={q} onChange={e => setQ(e.target.value)} placeholder="Chercher (marque, modèle, année…)" style={{ ...inputStyle, marginBottom: 12 }} />
@@ -216,12 +217,13 @@ export default function VenteAutoScreen({ actor = 'kouider' }: { actor?: string 
                     : marg != null && <div style={{ fontSize: 13.5, marginTop: 6, color: marg > 0 ? T.ok : T.bad, fontWeight: 600 }}>Bénéfice prévu : {money(marg, cur(v))}</div>}
                   {d != null && d > 45 && k === 'disponible' && <div style={{ fontSize: 12.5, marginTop: 6, color: T.warn }}>💡 En vente depuis plus de 45 jours : baisse le prix ou refais les photos.</div>}
                   <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
-                    {k !== 'vendu' && <ActionBtn icon="✅" label="Vendue" color={T.violet} onClick={() => setSold({ v, price: v.price != null ? String(v.price) : '', cost: v.cost != null ? String(v.cost) : '', profit: v.currency === 'EUR' && marg != null ? String(marg) : '', solo: !!v.solo })} />}
+                    {k !== 'vendu' && <ActionBtn icon="✅" label="Vendue" color={T.violet} onClick={() => setSold({ v, price: v.price != null ? String(v.price) : '', cost: v.cost != null ? String(v.cost) : '', profit: v.currency === 'EUR' && marg != null ? String(marg) : '', solo: v.solo !== false })} />}
                     {k === 'disponible' && <ActionBtn icon="⏳" label="Réservée" color={T.warn} busy={busy === v.id} onClick={() => void setStatus(v, 'reserve')} />}
                     {k !== 'disponible' && <ActionBtn icon="↩️" label="Remettre" color={T.ok} busy={busy === v.id} onClick={() => void setStatus(v, 'disponible')} />}
                     <ActionBtn icon="✏️" label="Modifier" onClick={() => setEdit({ id: v.id, f: toForm(v), photos: [] })} />
                     <ActionBtn icon="🖼️" label="Photos" color={T.ok} onClick={() => setGallery({ id: v.id, name: vName(v) })} />
                     <ActionBtn icon="💬" label="Partager" color={T.ok} onClick={() => share(v)} />
+                    <AssocBtn kind="voiture_a_vendre" id={v.id} onDone={load} />
                     <ActionBtn icon="🗑️" label="Retirer" color={T.bad} busy={busy === v.id} onClick={() => void del(v)} />
                   </div>
                 </div>

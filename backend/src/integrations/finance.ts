@@ -30,6 +30,7 @@ export interface FinancialBooking {
   fik_margin?:           number | null;
   karim_share?:          number | null;
   split?:                boolean;
+  forced?:               boolean;            // location mise en 50/50 par Kouider
   solo?:                 boolean;            // voiture d'un partenaire « à moi seul » (Houari Douba)
   owner_name?:           string | null;      // 29/11 (3) : propriétaire de la voiture (partenaire), pas forcément Houari
 }
@@ -158,6 +159,7 @@ export function computeBookingFinancials(b: {
   notes?:               string | null;
   created_at?:          string | null;
   solo?:                boolean;
+  forced?:              boolean;            // location mise en 50/50 par Kouider
 }): {
   nb_days:              number;
   client_price_per_day: number | null;
@@ -221,7 +223,7 @@ export function computeBookingFinancials(b: {
   const data_complete = client_price_per_day != null && owner_price_per_day != null;
 
   // 29/11 : marge partagée 50/50 avec Karim pour ce qui est créé depuis le 29/11 (hors Houari bof) — fik-split.ts
-  const split = splitApplies({ created_at: b.created_at, notes: b.notes, rented_by: rentedBy, solo: b.solo });
+  const split = splitApplies({ created_at: b.created_at, notes: b.notes, rented_by: rentedBy, solo: b.solo, forced: b.forced });
   const karim_share = splitMargin(fik_margin, split).karim;
   const kouider_profit = viewerShare(fik_margin, split);
 
@@ -285,12 +287,14 @@ export async function getFinancialReport(year: number, month?: number): Promise<
   const manualById = new Map<string, number>();
   if (rp && pcfg) for (const b of raw) { const m = rp.manualProfitEur(pcfg, b.id); if (m != null) manualById.set(b.id, m); }
   const owners = await carOwners();   // 29/11 : propriétaire de chaque voiture ; « à moi seul » (Houari Douba) → pas de partage Karim
-  const soloCars = new Set([...owners].filter(([, o]) => !o.share_karim).map(([id]) => id));
+  const { itemMode } = await import('../auth/assoc-scope.js'), { bookingMode } = await import('./supabase.js');
+  const sharedCar = (id: string) => owners.get(id)?.share_karim === true || ['mine', '50'].includes(itemMode('cars', id) ?? '');   // 18/12 soir : rien n'est partagé par défaut
   const result: FinancialBooking[] = raw.map(b => {
     const carObj = Array.isArray(b.cars) ? b.cars[0] : b.cars;
     const calc   = computeBookingFinancials({
       ...b,
-      solo:                 !!b.car_id && soloCars.has(b.car_id),
+      solo:                 !b.car_id || !sharedCar(b.car_id),
+      forced:               bookingMode(b.id) === '50',
       client_price_per_day: b.client_price_per_day ?? null,
       owner_price_per_day:  b.owner_price_per_day  ?? null,
       discount_applied:     b.discount_applied      ?? null,
@@ -317,7 +321,7 @@ export async function getFinancialReport(year: number, month?: number): Promise<
       fik_margin:           manualById.get(b.id) ?? calc.fik_margin,
       karim_share:          manualById.has(b.id) ? splitMargin(manualById.get(b.id)!, calc.split).karim : calc.karim_share,
       split:                calc.split,
-      solo:                 !!b.car_id && soloCars.has(b.car_id),
+      solo:                 !calc.split,
       owner_name:           (b.car_id && owners.get(b.car_id)?.name) || null,
       discount_applied:     calc.discount_applied,
       price_source:         calc.price_source,

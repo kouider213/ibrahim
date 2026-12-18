@@ -4,6 +4,7 @@
 //   une page à la fois avec une pause. Site qui refuse = on s'arrête et on le dit, jamais de contournement.
 // - Rien n'est acheté, réservé ni envoyé à un vendeur. Aucun nom ni numéro de vendeur gardé.
 // - Nouvelles affaires rangées dans le message groupé (digest), jamais un message de plus.
+import { sectionOpen } from '../auth/assoc-scope.js';
 import { kvJson, kvPut } from './ai-util.js';
 import { assocActive, assocName, inAssociateContext } from '../auth/associate.js';
 import { CHECKS, DEFAULT_CFG, cautions, cleanKm, dealMath, estimate, firstOffer, redFlags, sameModel, sellerMessages, slug, type Ad, type Comp, type Est, type Etat, type FlipCfg, type FlipDeal, type Who } from './flip-core.js';
@@ -157,6 +158,7 @@ export async function flipView() {
   const [cfg, s, hide, deals] = await Promise.all([flipCfg(), kvJson<Store | null>(K.ads, null), kvJson<string[]>(K.hide, []), flipDeals()]);
   const h = new Set(hide), taken = new Set(deals.map(d => d.url).filter(Boolean));
   const offers = (s?.offers ?? []).filter(o => !h.has(o.id) && !taken.has(o.url)).map(o => ({ ...o, good: isGood(o, cfg), offer: firstOffer(o.price, o.est.max), messages: sellerMessages(`${o.model} ${o.year ?? ''}`.trim(), o.price, firstOffer(o.price, o.est.max)) }));
+  if (inAssociateContext() && !sectionOpen('vente')) return { cfg, at: null, looked: 0, notes: [], scanning: false, offers: [], deals, checks: CHECKS, me: me(), associe: assocName(), total: totals(deals) };   // les annonces cherchées par Kouider : fermées
   return { cfg, at: s?.at ?? null, looked: s?.looked ?? 0, notes: s?.notes ?? [], scanning: flipScanning(), offers, deals, checks: CHECKS, me: me(), associe: assocActive() ? assocName() : null, total: totals(deals) };
 }
 export async function flipHide(id: string): Promise<void> {
@@ -199,7 +201,7 @@ export async function flipAdd(b: Record<string, unknown>): Promise<{ message: st
     if (url && l.some(x => x.url === url)) throw new FlipError('Cette voiture est déjà dans ta liste.');
     const who = me(), dem = o?.price ?? (b['demande'] != null && b['demande'] !== '' ? money(b['demande'], 'Prix demandé', 1) : undefined);
     // Associé pas activé par Kouider = voiture à lui seul, même s'il l'active plus tard
-    const d: FlipDeal = { id: uid(), at: new Date().toISOString(), by: who, title, etat: 'a_voir', solo: !assocActive() || (who === 'kouider' && b['solo'] === true), frais: [], ...(url ? { url } : {}),
+    const d: FlipDeal = { id: uid(), at: new Date().toISOString(), by: who, title, etat: 'a_voir', solo: !assocActive() || (who === 'kouider' && b['solo'] !== false), frais: [], ...(url ? { url } : {}),
       year: o?.year ?? (Number(b['year']) || null), km: o?.km ?? (Number(b['km']) || null), ...(dem != null ? { demande: dem } : {}) };
     l.push(d); await kvPut(K.deals, l.slice(-300)); return { message: `${title} est dans tes voitures à voir.`, deal: view(d) };
   });

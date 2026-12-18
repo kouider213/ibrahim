@@ -229,6 +229,7 @@ export default function CommandCenterScreen({ actor = 'kouider' }: { actor?: str
           )}
 
           {/* 27/11 Mes tâches : ce que je lui ai demandé de me rappeler (médecin, banque…) — cocher, demain, autre jour */}
+          {isK && !getAssoc().open?.length && <div style={{ fontSize: 13.5, color: 'var(--dz-muted)', lineHeight: 1.45, margin: '0 4px 14px' }}>Tu vois ici ce que tu ajoutes et ce que Kouider partage avec toi. Ajoute un partenaire, une voiture ou un bien : ses demandes et ses chiffres arriveront ici.</div>}
           {isK ? <TachesFikCard tick={tick} /> : <TachesCard tick={tick} />}
 
           {/* 02/12 : pubs TikTok programmées (avant : seulement dans MONTAGE › Ma pub) */}

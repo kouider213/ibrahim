@@ -9,6 +9,7 @@
 import { kvJson, kvPut } from './ai-util.js';
 import { supabase, associateFilterReady, mentionsHiddenCar } from './supabase.js';
 import { assocActive, runAsAssociate } from '../auth/associate.js';
+import { sectionOpen } from '../auth/assoc-scope.js';
 import { assocConfigReady } from '../auth/associate-config.js';
 import { isPersonal, isPrivate, seenByAssociate } from './team-fik.js';
 
@@ -187,8 +188,8 @@ async function read(): Promise<Snap> {
       .map(b => { const total = Number(b['final_price'] ?? 0), full = /^paid$/i.test(String(b['payment_status'] ?? '')), paid = full ? total : Number(b['paid_amount'] ?? 0);
         return { id: String(b['id']), client_name: String(b['client_name'] ?? 'Client'), status: String(b['status'] ?? '').toUpperCase(), start_date: String(b['start_date']), end_date: String(b['end_date']), paid, due: full ? 0 : Math.max(0, total - paid), payment: String(b['payment_status'] ?? ''), created_at: String(b['created_at']), car: b.cars?.name ?? 'Voiture' }; })),
     safe('reviews', () => rows<NonNullable<Snap['reviews']>[number]>(supabase.from('reviews').select('id, client_name, rating, comment, created_at').gte('created_at', weekAgo).limit(50))),
-    safe('tasks', async () => { const t = await (await import('./taches.js')).tachesFik(); return [...t.late, ...t.today, ...t.upcoming, ...t.nodate, ...t.done] as unknown as NonNullable<Snap['tasks']>; }),
-    Date.now() - calAt < 10 * 60_000 ? Promise.resolve(calCache) : safe('events', async () => {
+    !sectionOpen('taches') ? Promise.resolve(undefined) : safe('tasks', async () => { const t = await (await import('./taches.js')).tachesFik(); return [...t.late, ...t.today, ...t.upcoming, ...t.nodate, ...t.done] as unknown as NonNullable<Snap['tasks']>; }),
+    !sectionOpen('agenda') ? Promise.resolve(undefined) : Date.now() - calAt < 10 * 60_000 ? Promise.resolve(calCache) : safe('events', async () => {
       const end = Date.now() + 14 * 24 * H, l = await (await import('./google-calendar.js')).listUpcomingEvents(500);
       calCache = l.filter(e => e.id && seenByAssociate(e)).map(e => ({ id: String(e.id), summary: String(e.summary ?? ''), start: String(e.start?.dateTime ?? `${(e.start as { date?: string } | undefined)?.date}T08:00:00+01:00`), allDay: !e.start?.dateTime })).filter(e => Date.parse(e.start) < end);
       calAt = l.length ? Date.now() : 0; return l.length ? calCache : undefined;   // agenda vide = lecture ratée, jamais « tout est nouveau » ensuite
@@ -197,8 +198,9 @@ async function read(): Promise<Snap> {
     safe('jobs', async () => (await (await import('../marketing/video-studio.js')).listStudioJobs()).jobs),
     safe('deals', async () => (await (await import('./flip.js')).flipDeals()).map(d => ({ id: d.id, title: d.title, etat: d.etat, at: d.at }))),
     safe('prospects', () => rows<NonNullable<Snap['prospects']>[number]>(supabase.from('prospects').select('id, company, status, replied_at').gte('replied_at', weekAgo).limit(50))),
-    safe('demos', () => kvJson<NonNullable<Snap['demos']>>('demo:sites', [])),
+    safe('demos', async () => !sectionOpen('sites') ? [] : kvJson<NonNullable<Snap['demos']>>('demo:sites', [])),
     safe('siteMsgs', async () => {
+      if (!sectionOpen('sites')) return [];
       const sites = await kvJson<Array<{ id: string; name: string }>>('fik:sites', []), { listMessages } = await import('./client-sites.js');
       return (await Promise.all(sites.map(async x => (await listMessages(x.id)).slice(0, 10).map(m => ({ id: m.id, site: x.name, name: m.name, at: m.at }))))).flat();
     }),

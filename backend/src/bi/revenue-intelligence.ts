@@ -82,8 +82,8 @@ function proratedCA(b: {
 
 export async function getRevenueSummary(): Promise<RevenueSummary> {
   // 29/11 : l'associé a ses chiffres filtrés (depuis son entrée) → clé de cache séparée, jamais celle de Kouider
-  const { inAssociateContext } = await import('../auth/associate.js');
-  const CACHE_KEY = `bi:revenue:${inAssociateContext() ? 'karim:' : ''}${new Date().toISOString().slice(0, 13)}`;
+  const { inAssociateContext } = await import('../auth/associate.js'), { scopeStamp } = await import('../auth/assoc-scope.js');
+  const CACHE_KEY = `bi:revenue:${inAssociateContext() ? `karim:${scopeStamp()}:` : ''}${new Date().toISOString().slice(0, 13)}`;
   const cached = await redis.get(CACHE_KEY);
   if (cached) return JSON.parse(cached) as RevenueSummary;
 

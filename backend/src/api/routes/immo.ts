@@ -4,6 +4,9 @@ import { supabase } from '../../integrations/supabase.js';
 import { requireMobileAuth } from '../middleware/auth.js';
 import { env } from '../../config/env.js';
 import { kvGet, kvSet } from '../../integrations/app-store.js';
+import { inAssociateContext } from '../../auth/associate.js';
+import { itemMode, itemKey } from '../../auth/assoc-scope.js';
+import { editScope } from '../../integrations/supabase.js';
 
 cloudinary.config({
   cloud_name: env.CLOUDINARY_CLOUD_NAME ?? '',
@@ -59,7 +62,7 @@ router.get('/properties', requireMobileAuth, async (_req, res) => {
       .order('created_at', { ascending: false });
     if (error) throw error;
     const costs = await loadCosts();
-    res.json({ properties: (data ?? []).map(p => ({ ...p, ...(costs[`p:${p.id}`] ?? {}) })) });
+    res.json({ properties: (data ?? []).map(p => ({ ...p, ...(costs[`p:${p.id}`] ?? {}), solo: !['mine', '50'].includes(itemMode('properties', p.id) ?? '') })) });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
   }
@@ -219,7 +222,7 @@ router.get('/vehicles-for-sale', requireMobileAuth, async (_req, res) => {
       .order('created_at', { ascending: false });
     if (error) throw error;
     const costs = await loadCosts();
-    res.json({ vehicles: (data ?? []).map(v => ({ ...v, ...(costs[`v:${v.id}`] ?? {}) })) });
+    res.json({ vehicles: (data ?? []).map(v => ({ ...v, ...(costs[`v:${v.id}`] ?? {}), solo: !['mine', '50'].includes(itemMode('vehicles_for_sale', v.id) ?? '') })) });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
   }
@@ -343,8 +346,13 @@ router.patch('/costs/:kind(v|p)/:id', requireMobileAuth, async (req, res) => {
   const b = (req.body ?? {}) as Record<string, unknown>;
   const c: Cost = {};
   if ('cost' in b) c.cost = numOrNull(b['cost']);
-  if ('solo' in b && req.mobileActor?.id !== 'karim') c.solo = b['solo'] === true;   // seul Kouider choisit « à moi seul »
-  try { res.json({ cost: await patchCost(`${req.params['kind']}:${req.params['id']}`, c) }); }
+  if ('solo' in b && req.mobileActor?.id !== 'karim') c.solo = b['solo'] !== false;   // seul Kouider choisit « à moi seul » (par défaut)
+  try {
+    const table = req.params['kind'] === 'v' ? 'vehicles_for_sale' : 'properties', id = String(req.params['id']);
+    if (inAssociateContext() && !(await supabase.from(table).select('id').eq('id', id).maybeSingle()).data) { res.status(404).json({ error: 'Introuvable' }); return; }
+    if (c.solo != null && (c.solo ? itemMode(table, id) === '50' : itemMode(table, id) !== 'mine')) await editScope(s => { if (c.solo) delete s.items[itemKey(table, id)]; else s.items[itemKey(table, id)] = { m: '50', at: new Date().toISOString() }; });   // partagé = l'associé le voit
+    res.json({ cost: await patchCost(`${req.params['kind']}:${req.params['id']}`, c) });
+  }
   catch (err) { res.status(500).json({ error: err instanceof Error ? err.message : String(err) }); }
 });
 
@@ -381,7 +389,7 @@ router.post('/vehicles-for-sale/:id/sold', requireMobileAuth, async (req, res) =
     if (error) throw error;
     const profit = Math.round((numOrNull(b['profit_eur']) ?? 0) * 100) / 100;
     // Karim ne choisit pas : le réglage posé par Kouider sur la voiture s'applique
-    const solo = req.mobileActor?.id === 'karim' ? !!(await loadCosts())[`v:${id}`]?.solo : b['solo'] === true;
+    const solo = req.mobileActor?.id === 'karim' ? !['mine', '50'].includes(itemMode('vehicles_for_sale', id) ?? '') : b['solo'] !== false;
     const label = `${v.brand} ${v.model}${v.year ? ` ${v.year}` : ''} vendue`.slice(0, 60);
     await patchCost(`v:${id}`, { cost: numOrNull(b['cost']), sold_price: numOrNull(b['sold_price']), profit, solo, done_at: new Date().toISOString() });
     const msg = await recordProfit(req.mobileActor?.id, { cat: 'vente-voiture', label, profit, solo, ref: { src: 'import', id, title: label } });
@@ -400,7 +408,7 @@ router.post('/properties/:id/deal', requireMobileAuth, async (req, res) => {
     const { data: p, error } = await supabase.from('properties').update({ status, updated_at: new Date().toISOString() }).eq('id', id).select('id, title, name, type').single();
     if (error) throw error;
     const title = String(p.title || p.name || 'Bien');
-    const solo = req.mobileActor?.id === 'karim' ? !!(await loadCosts())[`p:${id}`]?.solo : b['solo'] === true;
+    const solo = req.mobileActor?.id === 'karim' ? !['mine', '50'].includes(itemMode('properties', id) ?? '') : b['solo'] !== false;
     const profit = Math.round((client - owner) * 100) / 100;
     await patchCost(`p:${id}`, { cost: owner, sold_price: client, profit, solo, done_at: new Date().toISOString() });
     const kind = ['appartement', 'maison', 'villa', 'studio'].includes(String(p.type)) ? String(p.type) : 'appartement';
@@ -419,7 +427,7 @@ router.post('/direct-deal', requireMobileAuth, async (req, res) => {
   if (!label || client == null || client <= 0 || cost < 0 || cost > client) { res.status(400).json({ error: 'Ce que c\'est, prix client et prix d\'achat (en €), client ≥ achat' }); return; }
   try {
     const profit = Math.round((client - cost) * 100) / 100;
-    const solo = req.mobileActor?.id === 'karim' ? false : b['solo'] === true;
+    const solo = req.mobileActor?.id === 'karim' ? false : b['solo'] !== false;
     const msg = await recordProfit(req.mobileActor?.id, cat === 'appartement'
       ? { cat, label, profit, solo, client, owner: cost, kind: 'appartement' }
       : { cat, label, profit, solo });

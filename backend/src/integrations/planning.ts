@@ -165,8 +165,10 @@ export async function buildPlanning(from?: string, to?: string): Promise<Plannin
 // ── 18 : voitures libres sur des dates (pour Kouider) ──────────────────────────
 export async function freeCars(start: string, end: string): Promise<Array<{ car: PCar; margin: number }>> {
   const { cars, books } = await loadData(start, end);
-  const hors = await listHorsDispo();
+  const hors = await listHorsDispo(), { inAssociateContext } = await import('../auth/associate.js');
+  const busy = inAssociateContext() ? await (await import('./supabase.js')).busyCarIdsAll(start, end) : new Set<string>();
   return cars
+    .filter(c => !busy.has(c.id))
     .filter(c => c.available !== false)
     .filter(c => !books.some(b => b.car_id === c.id && overlaps({ start: d10(b.start_date), end: d10(b.end_date) }, { start, end })))
     .filter(c => !hors.some(h => h.car_id === c.id && overlaps({ start: h.from, end: h.to }, { start, end })))

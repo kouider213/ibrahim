@@ -13,6 +13,7 @@
 import { kvGet, kvSet } from './app-store.js';
 import { assocName, assocActive } from '../auth/associate.js';
 import { mentionsHiddenCar } from './supabase.js';
+import { sectionOpen } from '../auth/assoc-scope.js';
 
 // ── 1. Filtre privé ───────────────────────────────────────────────────────────────────────────────────────────
 /** Snus (produits et marques vendus par Kouider) — jamais visible pour Karim. */
@@ -46,7 +47,7 @@ export function isFikEvent(e: { summary?: string | null; description?: string | 
 }
 /** Un événement de l'agenda que l'associé a le droit de voir (copies Google des réservations retirées : elles viennent de la base). */
 export const seenByAssociate = (e: { summary?: string | null; description?: string | null; location?: string | null }): boolean =>
-  isFikEvent(e) && !/booking id/i.test(e.description ?? '') && !mentionsHiddenCar(`${e.summary ?? ''} ${e.description ?? ''}`);
+  sectionOpen('agenda') && isFikEvent(e) && !/booking id/i.test(e.description ?? '') && !mentionsHiddenCar(`${e.summary ?? ''} ${e.description ?? ''}`);
 export const isKouiderRoutine = (s: string) => ROUTINE_RE.test(s) || /^\s*(🍳|🍽️|🥜|🍲|🧠|😴|🏋️|🚿|⏰|🟢)/u.test(s);
 
 /** Outils dont le résultat est filtré pour Karim. */
@@ -119,7 +120,7 @@ export async function logTeamAction(who: TeamWho, name: string, input: Record<st
 }
 
 /** Ce que `forWho` peut lire du journal : pour l'associé, re-contrôlé à la lecture (privé, voitures cachées). */
-const logFor = async (forWho: TeamWho): Promise<TeamEntry[]> => (await readLog()).filter(e => e.who === other(forWho) && (forWho !== 'karim' || (!isPersonal(e.what) && !mentionsHiddenCar(e.what))));
+const logFor = async (forWho: TeamWho): Promise<TeamEntry[]> => (await readLog()).filter(e => e.who === other(forWho) && (forWho !== 'karim' || (sectionOpen('journal') && !isPersonal(e.what) && !mentionsHiddenCar(e.what))));
 
 const fmtTime = (iso: string) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Africa/Algiers', weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 const other = (w: TeamWho): TeamWho => (w === 'kouider' ? 'karim' : 'kouider');
@@ -174,6 +175,7 @@ export async function equipeFik(input: Record<string, unknown>, from: TeamWho): 
     const days = Math.min(7, Math.max(1, Number(input['days'] ?? 2)));
     const since = Date.now() - days * 86_400_000;
     const done = (await logFor(from)).filter(e => Date.parse(e.at) > since);
+    if (from === 'karim' && !sectionOpen('journal')) return '🔒 Le journal de Kouider n\'est pas ouvert pour toi. Tu peux lui envoyer un message.';
     return done.length ? `Ce que ${label(to)} a fait (${days} j) :\n${done.map(e => `• ${fmtTime(e.at)} ${e.tool} : ${e.what}`).join('\n')}` : `${label(to)} n'a rien modifié sur FIK ces ${days} derniers jours.`;
   }
   const text = String(input['text'] ?? '').trim().slice(0, 1000);

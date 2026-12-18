@@ -15,7 +15,7 @@ globalThis.fetch = (async (u: Parameters<typeof fetch>[0], i?: RequestInit) => {
   if (!/supabase\.co/.test(url)) throw new Error('réseau coupé dans ce test');
   if (m !== 'GET' && m !== 'HEAD') { writes.push(url); if (/app_kv/.test(url) && i?.body) for (const r of [JSON.parse(String(i.body))].flat() as Array<{ key: string; value: string }>) kv[r.key] = r.value; return J([]); }
   const k = url.match(/app_kv.*key=eq\.([^&]+)/)?.[1];
-  if (k && /^(perso:|fik:team|assoc:notifs|assoc:own|mobile:)/.test(k)) { const v = kv[k]; const one = /vnd\.pgrst\.object/.test(String(new Headers(i?.headers).get('accept'))); return J(one ? (v ? { key: k, value: v } : null) : v ? [{ key: k, value: v }] : []); }
+  if (k && /^(perso:|fik:team|assoc:notifs|assoc:own|assoc:scope|mobile:)/.test(k)) { const v = kv[k]; const one = /vnd\.pgrst\.object/.test(String(new Headers(i?.headers).get('accept'))); return J(one ? (v ? { key: k, value: v } : null) : v ? [{ key: k, value: v }] : []); }
   return real(u, i);
 }) as typeof fetch;
 async function main() {
@@ -24,6 +24,9 @@ async function main() {
   const F = await import('../integrations/team-fik.js'), C = await import('../integrations/taches.js');
   const { associateFilterReady } = await import('../integrations/supabase.js'); await associateFilterReady();
   _setAssocCfg({ ...assocCfg(), active: true, name: 'Associé', since: today });
+  // Les filtres « vie privée » sont testés avec TOUTES les rubriques ouvertes (tout fermé par défaut : associe-rien.test.ts)
+  const SC = await import('../auth/assoc-scope.js'); SC.setScope({ open: SC.SECTIONS.map(x => x.id), items: {} });
+  kv['assoc:scope'] = JSON.stringify(SC.getScope());
   // Agenda : privé caché, FIK visible
   for (const s of ['Dentiste', 'Visite chez tonton', 'Achat cadeau pour hayati', 'Vol Lille Oran', 'Vente de la voiture de ma femme', '🍽️ Manger avant le travail', 'Objectif perso — étape 3', 'Rendez-vous banque', 'Vacances en famille', 'Paiement du loyer', 'RDV visa'])
     assert.equal(F.isFikEvent({ summary: s }), false, `visible à tort : ${s}`);

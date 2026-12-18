@@ -1020,6 +1020,10 @@ export async function plannedPubsText(): Promise<string> {
 /** 01/12 : pour l'app (MONTAGE › Ma pub) : pubs programmées + publiées ces 7 jours, avec vidéo et légende. */
 export async function plannedPubsList(): Promise<{ planned: Array<{ id: string; at: string; title: string; mode: string; url?: string; caption?: string }>; posted: Array<{ id?: string; title?: string; at: string }> }> {
   const { getStudioJob } = await import('./video-studio.js');
+  if ((await import('../auth/associate.js')).inAssociateContext() && !(await import('../auth/assoc-scope.js')).sectionOpen('tiktok')) {   // l'associé : seulement ses pubs à lui
+    const { listStudioJobs } = await import('./video-studio.js'), mine = new Map((await listStudioJobs()).jobs.map(j => [j.id, j]));
+    return { planned: (await pubSlots()).filter(x => mine.has(x.jobId) && Date.parse(x.at) > Date.now()).map(x => ({ id: x.jobId, at: x.at, title: x.title, mode: x.mode, url: mine.get(x.jobId)?.url })), posted: (await postedPubIds()).filter(p => p.id && mine.has(p.id)) };
+  }
   const l = (await pubSlots()).filter(x => Date.parse(x.at) > Date.now()).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   const planned = await Promise.all(l.map(async x => { const j = await getStudioJob(x.jobId).catch(() => null); return { id: x.jobId, at: x.at, title: x.title, mode: x.mode, url: j?.url, caption: j?.caption }; }));
   const posted = (await postedPubIds()).filter(p => Date.now() - Date.parse(p.at) < 7 * 86_400_000).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));

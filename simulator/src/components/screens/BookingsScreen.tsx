@@ -1,3 +1,4 @@
+import { AssocBtn } from '../AssocShare.tsx';
 import { askOk, tell } from '../ui/Dialog.tsx';
 import { errMsg } from '../../services/errors.ts';
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -673,6 +674,7 @@ function BookingFiche({ b, ccy, nb, margin, stLabel, stCol, payLbl, payCol, own,
         <ActionBtn icon="✏️" label="Modifier" color={T.warn} onClick={onEdit} />
         {b.client_phone && <ActionBtn icon="📞" label="Appeler" onClick={() => { window.location.href = `tel:${b.client_phone}`; }} />}
         {waLink(b.client_phone) && <ActionBtn icon="💬" label="WhatsApp" color="#25D366" onClick={() => window.open(waLink(b.client_phone)!, '_blank')} />}
+        <AssocBtn kind="location" id={b.id} />
         <ActionBtn icon="🗑️" label="Supprimer" color={T.bad} onClick={onDelete} />
       </div>
     </div>

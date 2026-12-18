@@ -3,7 +3,7 @@
  *
  * Kouider : « tout ce que Karim va faire, son bénéfice va être 50/50 avec moi : prix payé par le client − prix proprio
  * = bénéfice, et le bénéfice est partagé en 2. Pour les reventes de voitures et autre aussi. » Réponses du 29/11 :
- *   - TOUT FIK (locations, reventes, appart / maison, autres affaires), peu importe qui s'en occupe ;
+ *   - 18/12 soir : SEULEMENT ce que Kouider a mis en 50/50 (partenaire, voiture, bien, client) ou ce que l'associé a apporté. Le reste = 100 % Kouider ;
  *   - seulement ce qui est CRÉÉ à partir du 29/11 (les réservations d'avant restent à Kouider à 100 %) ;
  *   - pas de dépenses FIK à retirer : la marge entière est partagée ;
  *   - SAUF les affaires avec Houari bof (le beau-frère) : pas de 50/50 avec Karim (mot « houari bof » dans les notes,
@@ -25,8 +25,9 @@ const algDate = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { tim
 const r2 = (x: number) => Math.round(x * 100) / 100;
 
 /** La marge de cette affaire est-elle partagée avec Karim ? */
-export function splitApplies(b: { created_at?: string | null; notes?: string | null; rented_by?: string | null; houari_bof?: boolean | null; solo?: boolean | null }): boolean {
+export function splitApplies(b: { created_at?: string | null; notes?: string | null; rented_by?: string | null; houari_bof?: boolean | null; solo?: boolean | null; forced?: boolean | null }): boolean {
   if (!b.created_at) return false;
+  if (b.forced) return b.rented_by !== 'Houari' && !!assocPeriodAt(algDate(b.created_at));   // client ou location mis en 50/50 par Kouider : son choix passe avant tout
   if (b.solo) return false;                              // voiture / affaire d'un partenaire « à moi seul » (Houari Douba)                       // date inconnue → règle d'avant (100 % Kouider)
   if (b.rented_by === 'Houari') return false;            // location directe du propriétaire : pas de marge FIK
   const period = assocPeriodAt(algDate(b.created_at));
@@ -58,7 +59,7 @@ export async function carOwners(): Promise<Map<string, { name: string; share_kar
   const out = new Map<string, { name: string; share_karim: boolean }>();
   try {
     const list = JSON.parse((await kvGet('partners:v1')) ?? '[]') as Array<{ name: string; share_karim?: boolean; offers?: Array<{ car_id?: string | null }> }>;
-    for (const p of list) for (const o of p.offers ?? []) if (o.car_id) out.set(o.car_id, { name: p.name, share_karim: p.share_karim !== false });
+    for (const p of list) for (const o of p.offers ?? []) if (o.car_id) out.set(o.car_id, { name: p.name, share_karim: p.share_karim === true });
   } catch { /* pas de partenaires */ }
   return out;
 }
@@ -75,7 +76,7 @@ export async function houariCarIds(): Promise<Set<string> | null> {
 export async function soloCarIds(): Promise<Set<string>> {
   try {
     const list = JSON.parse((await kvGet('partners:v1')) ?? '[]') as Array<{ share_karim?: boolean; offers?: Array<{ car_id?: string | null }> }>;
-    return new Set(list.filter(p => p.share_karim === false).flatMap(p => (p.offers ?? []).map(o => o.car_id).filter((x): x is string => !!x)));
+    return new Set(list.filter(p => p.share_karim !== true).flatMap(p => (p.offers ?? []).map(o => o.car_id).filter((x): x is string => !!x)));
   } catch { return new Set(); }
 }
 
@@ -150,7 +151,7 @@ export const partageFikTool = {
       cat:        { type: 'string', enum: ['vente-voiture', 'appartement', 'autre'] },
       label:      { type: 'string', description: 'ajouter : ce que c\'est (« Clio vendue à Ahmed »)' },
       margin:     { type: 'number', description: 'ajouter : bénéfice en € (prix client − prix proprio)' },
-      houari_bof: { type: 'boolean', description: 'ajouter : true = affaire avec Houari bof ou Houari Douba → pas de partage' },
+      houari_bof: { type: 'boolean', description: 'ajouter (Kouider) : false SEULEMENT si Kouider dit clairement que cette affaire est partagée 50/50 avec son associé. Sinon ne mets rien = à Kouider seul' },
     },
     required: ['action'],
   },
@@ -164,7 +165,7 @@ export async function partageFik(input: Record<string, unknown>): Promise<string
     if (!(margin > 0) || !label) return 'Il me faut le bénéfice (prix client − prix proprio) et ce que c\'est.';
     if (who === 'karim' && input['houari_bof']) return 'Les affaires avec Houari, c\'est Kouider qui les note.';
     const cat = ['vente-voiture', 'appartement', 'autre'].includes(String(input['cat'])) ? String(input['cat']) : 'autre';
-    const d = await addSplitDeal({ who, cat, label, margin, houari_bof: input['houari_bof'] === true });
+    const d = await addSplitDeal({ who, cat, label, margin, houari_bof: who === 'karim' ? false : input['houari_bof'] !== false });
     return d.houari_bof
       ? `✅ Noté : ${label} — ${eur(d.margin)} (à toi seul, pas de partage${assocCfg().active ? ` avec ${assocName()}` : ' : pas d\'associé actif'}).`
       : `✅ Noté : ${label} — bénéfice ${eur(d.margin)} → ${eur(d.kouider)} pour Kouider, ${eur(d.karim)} pour ${assocName()}.`;

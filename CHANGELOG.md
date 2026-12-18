@@ -1,3 +1,10 @@
+## 2026-12-18 — L'associé ne voit rien par défaut (app v406)
+- Règle : il voit ce qu'il ajoute et ce que Kouider partage (chose par chose, partenaire 50/50 ou « il voit », ou rubrique ouverte). Jamais rien d'avant son arrivée.
+- auth/assoc-scope.ts (règles), supabase.ts (toutes les tables fermées sauf liste, ajout = « à lui »), assoc-access.ts + outil acces_associe (Kouider seulement), GET/POST /api/auth/assoc-scope.
+- 50/50 : plus jamais automatique sur ce que Kouider apporte ; seulement s'il le choisit ou si l'associé l'a apporté.
+- Une voiture déjà réservée reste bloquée pour l'associé, sans dire par qui.
+- Test : associe-rien.test.ts (toutes ses pages + tous ses outils, vraies données, aucune écriture).
+
 ## 2026-11-06 — Pub TikTok : une vraie équipe
 - Producteur (données) : voitures sans réservation à 3 semaines / moins vues en pub, moment de l’année (Noël diaspora, Ramadan≈, été/mariages…), historique pub:history (20 dernières).
 - Stratège : 8 angles (storytelling, POV diaspora, convoi, 3 moments, Oran by night, devine la voiture, road trip, luxe), jamais un des 3 derniers sauf si demandé.

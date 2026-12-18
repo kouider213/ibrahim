@@ -173,7 +173,7 @@ function DealSheet({ d, data, say, reload, onClose }: { d: Deal; data: Data; say
 }
 
 function AddSheet({ associe, me, onClose, onDone }: { associe: string | null; me: Who; onClose: () => void; onDone: (id: string, m: string) => Promise<void> }) {
-  const [v, setV] = useState({ title: '', demande: '', url: '' }), [solo, setSolo] = useState(false), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
+  const [v, setV] = useState({ title: '', demande: '', url: '' }), [solo, setSolo] = useState(true), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
   const save = async () => { setBusy(true); setErr(''); try { const r = await post<{ message: string; deal: Deal }>('/deals', { ...v, solo }); await onDone(r.deal.id, r.message); } catch (e) { setErr(errText(e)); setBusy(false); } };
   return <Sheet title="Ajouter une voiture" subtitle="Trouvée ailleurs, ou par quelqu'un" onClose={onClose} footer={<Btn variant="primary" disabled={busy || !v.title.trim()} onClick={() => void save()} style={{ flex: 1 }}>{busy ? 'J\'enregistre…' : 'Ajouter'}</Btn>}>
     {err && <Panel><div role="alert" style={{ color: T.bad, fontSize: 14 }}>{err}</div></Panel>}

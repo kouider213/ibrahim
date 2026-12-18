@@ -3,8 +3,9 @@ import { askChoice } from '../ui/Dialog.tsx';
 import { useState, useEffect } from 'react';
 import { T, PageHeader, glass, tone, Toggle, inputStyle, btnStyle, Sheet } from '../ui/Kit.tsx';
 import { getThemeMode, setThemeMode, type ThemeMode } from '../../services/theme.ts';
-import { business, setSimActor, getSimActor, registerWebPush, notifStatus, changePassword, apiFetch, setAssoc } from '../../services/api.ts';
+import { business, setSimActor, getSimActor, registerWebPush, notifStatus, changePassword, apiFetch, setAssoc, getAssoc } from '../../services/api.ts';
 import { useAssoc } from '../useAssoc.ts';
+import { AssocScope } from '../AssocShare.tsx';
 import CapacitesScreen from './CapacitesScreen.tsx';
 import { Icon } from '../ui/Icon.tsx';
 
@@ -427,7 +428,7 @@ function AssociateAccess() {
   const [since, setSince] = useState(todayIso());
   const [askOn, setAskOn] = useState(false);
 
-  const keep = (r: AssocState) => { setSt(r); setAssoc({ name: r.name, login: r.user, active: r.active, since: r.since }); };
+  const keep = (r: AssocState) => { setSt(r); setAssoc({ ...getAssoc(), name: r.name, login: r.user, active: r.active, since: r.since }); };
   useEffect(() => { apiFetch<AssocState>('/api/auth/access').then(keep).catch(() => setMsg({ ok: false, text: 'Impossible de lire le réglage de l’associé.' })); }, []);
 
   const post = async (busyKey: string, body: Record<string, unknown>): Promise<AssocState | null> => {
@@ -444,7 +445,7 @@ function AssociateAccess() {
   const toggle = async () => {
     if (!st) return;
     if (st.active) {
-      if (!(await askOk(`Désactiver ${st.name} comme associé ?\n\n• il est déconnecté tout de suite et ne peut plus se connecter\n• plus de 50/50 sur les nouvelles affaires (ce qui a été fait pendant qu’il était associé reste partagé)\n• plus de messages d’équipe`))) return;
+      if (!(await askOk(`Désactiver ${st.name} comme associé ?\n\n• il est déconnecté tout de suite et ne peut plus se connecter\n• plus de 50/50 sur les nouvelles affaires (ce qui a déjà été partagé le reste)\n• plus de messages d’équipe`))) return;
       await post('toggle', { action: 'config', active: false });
     } else setAskOn(true);
   };
@@ -493,7 +494,7 @@ function AssociateAccess() {
 
   return (
     <Group title="Associé" foot={st?.active
-      ? `Actif : ${st.name} se connecte, voit FIK depuis le ${frDate(st.since ?? todayIso())}, et le bénéfice des affaires créées pendant qu’il est associé est partagé 50/50. Jamais le snus, ta santé, ton argent ni ta vie privée.`
+      ? `Actif : ${st.name} se connecte, et ne voit que ce qu’il ajoute ou ce que tu partages avec lui, depuis le ${frDate(st.since ?? todayIso())}. 50/50 seulement là où tu le choisis. Jamais tes anciens chiffres, le snus, ta santé, ton argent ni ta vie privée.`
       : 'Inactif : personne d’autre que toi. Active-le quand tu es décidé : accès à l’app, 50/50 et messages d’équipe s’allument ensemble.'}>
       <Item icon="users" hue={st?.active ? '#12b76a' : '#94a3b8'} title={st ? `${st.name} · associé` : 'Associé'} sub={status}
         right={st ? (busy === 'toggle' ? <Spin /> : <Toggle on={st.active} onChange={() => void toggle()} colorOn={T.ok} colorOff="#94a3b8" />) : <Spin />} />
@@ -501,13 +502,14 @@ function AssociateAccess() {
         <div style={{ padding: '10px 14px 14px', display: 'flex', flexDirection: 'column', gap: 8, borderTop: '1px solid var(--dz-line)' }}>
           <div style={{ fontSize: 14 }}>Activer <b>{st.name}</b> comme associé : accès à l’app, 50/50 et messages d’équipe. À partir du :</div>
           <input type="date" value={since} onChange={e => setSince(e.target.value)} style={inputStyle} />
-          <div style={{ fontSize: 12, color: T.muted }}>Il verra les chiffres FIK et partagera le bénéfice seulement à partir de ce jour.</div>
+          <div style={{ fontSize: 12, color: T.muted }}>Il ne voit rien au départ : seulement ce qu’il ajoute et ce que tu partages avec lui.</div>
           <div style={{ display: 'flex', gap: 8 }}>
             <button onClick={() => setAskOn(false)} style={{ ...btnStyle('ghost'), flex: 1, minHeight: 46 }}>Annuler</button>
             <button onClick={() => void activate()} style={{ ...btnStyle('primary'), flex: 2, minHeight: 46 }}>Activer {st.name}</button>
           </div>
         </div>
       )}
+      {st?.active && <AssocScope />}
       <Item icon="edit" hue="#0ea5e9" title="Nom de l’associé" sub={st ? `${st.name}${st.lien ? ` (${st.lien})` : ''} · identifiant « ${st.user} »` : '…'}
         onClick={st ? () => setEdit(e => e ? null : { name: st.name, lien: st.lien }) : undefined} right={busy === 'name' ? <Spin /> : <Chev open={!!edit} />} />
       {edit && (

@@ -7,13 +7,13 @@
  * Principe : TOUT EST FERMÉ PAR DÉFAUT pour Karim, on n'ouvre que ce qui est listé ici.
  *   - routes de l'API : liste blanche (ASSOCIATE_ROUTES) — une nouvelle page privée reste fermée sans rien faire ;
  *   - outils du cerveau : liste blanche (ASSOCIATE_TOOLS), vérifiée dans executeTool (verrou central) ;
- *   - anciens chiffres : pendant une requête de Karim, toute lecture/modification de `bookings` ne voit que les
- *     locations qui finissent à partir de la date d'entrée (ASSOCIATE_SINCE) — appliqué au client Supabase lui-même
- *     (supabase.ts), donc valable pour toutes les routes et tous les outils sans les réécrire un par un ;
+ *   - données : pendant une requête de Karim, chaque table ne montre que ce qui est à lui, partagé ou ouvert par Kouider
+ *     (assoc-scope.ts), jamais rien d'avant son arrivée — appliqué au client Supabase lui-même (supabase.ts) ;
  *   - temps réel : ses appareils ne rejoignent que la salle `actor:karim` (pas `actor:all`), et les réponses du
  *     cerveau à Kouider ne lui sont jamais diffusées (scopedMobileNs dans index.ts).
  */
 import { AsyncLocalStorage } from 'async_hooks';
+import { routeSectionClosed } from './assoc-scope.js';
 
 /** Identifiant technique de la place « associé » (ne change jamais, même si l'associé change de nom). */
 export const ASSOCIATE_ID = 'karim' as const;
@@ -48,18 +48,14 @@ const store = new AsyncLocalStorage<{ actor: typeof ASSOCIATE_ID }>();
 export function inAssociateContext(): boolean { return store.getStore()?.actor === ASSOCIATE_ID; }
 export function runAsAssociate<T>(fn: () => T): T { return store.run({ actor: ASSOCIATE_ID }, fn); }
 
+/** Sort du contexte associé (lecture interne refiltrée ensuite, écriture d'un réglage). */
+export function leaveAssociate<T>(fn: () => T): T { return store.exit(fn); }
+
 /** Sessions de chat de Karim (l'app crée voice_<acteur>). */
 export function isAssociateSession(sessionId?: string | null): boolean {
   return !!sessionId && /^(voice|mobile)_karim($|_)/i.test(sessionId);
 }
 
-// ── Tables filtrées par date (anciens chiffres) ──────────────────────────────────────────────────────────────
-/** table → colonne de date : seules les lignes à partir de ASSOCIATE_SINCE sont visibles / modifiables. */
-export const ASSOCIATE_DATED_TABLES: Record<string, string> = {
-  bookings:     'end_date',     // locations en cours ou à venir au 29/11 : oui ; terminées avant : non
-  client_deals: 'created_at',   // opérations clients (immo, ventes…)
-  expenses:     'created_at',
-};
 /** Tables jamais lisibles par Karim (même si un outil autorisé y touchait par un chemin détourné). */
 export const ASSOCIATE_BLOCKED_TABLES = new Set([
   'client_intelligence',   // totaux dépensés par client depuis toujours
@@ -91,13 +87,14 @@ const ASSOCIATE_DENIED = [
   '/api/planning/telegram', '/api/planning/oubliees',   // résultats envoyés au Telegram de Kouider
   '/api/clients/intelligence', '/api/clients/backfill',
   '/api/auth/access',           // 29/11 : gestion de l'accès de Karim = Kouider seulement
+  '/api/auth/assoc-scope',      // 18/12 : ce qu'il voit = Kouider seulement
   '/api/auth/devices',          // il voit ses appareils via /me seulement (la liste ne montre de toute façon que les siens)
 ];
 
 export function associateRouteAllowed(path: string): boolean {
   const p = path.split('?')[0].replace(/\/+$/, '') || '/';
   const under = (pre: string) => p === pre.replace(/\/$/, '') || p.startsWith(pre.endsWith('/') ? pre : `${pre}/`);
-  if (ASSOCIATE_DENIED.some(under)) return false;
+  if (ASSOCIATE_DENIED.some(under) || routeSectionClosed(p)) return false;   // rubrique pas ouverte par Kouider (assoc-scope.ts)
   return ASSOCIATE_ROUTES.some(under);
 }
 

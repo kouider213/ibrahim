@@ -2,7 +2,8 @@
 // Une fiche par discussion WhatsApp tant qu'elle est ouverte ; un nouveau message du même client met la fiche à jour.
 // Stockage : app_kv (clé wa:demandes ; tt:demandes pour TikTok, 24/11), pas de table Supabase à créer.
 import { kvGet, kvSet } from './app-store.js';
-import { inAssociateContext } from '../auth/associate.js';
+import { inAssociateContext, assocSince } from '../auth/associate.js';
+import { itemMode, chatId, sectionOpen } from '../auth/assoc-scope.js';
 
 export interface WaDemande {
   id: string; chat: string; phone?: string; text: string; status: string;
@@ -92,12 +93,13 @@ async function recordDemandeNow(ch: Channel, chat: string, text: string, status:
   return true;
 }
 
-/** 18/12 : l'associé ne voit jamais une demande qui parle des ventes privées de Kouider (même filtre que ses WhatsApp / mails). */
+/** L'associé ne voit que les clients confiés par Kouider (ou tout, depuis son arrivée, si la rubrique est ouverte), jamais ses ventes privées. */
 export async function listWaDemandes(ch: Channel = 'whatsapp'): Promise<WaDemande[]> {
   const list = await all(ch);
   if (!inAssociateContext()) return list;
-  const { isPrivate } = await import('./team-fik.js');
-  return list.filter(d => !isPrivate(`${d.chat} ${d.text}`));
+  const { isPrivate } = await import('./team-fik.js'), { visiblePhone } = await import('./supabase.js');
+  const every = sectionOpen('demandes') || sectionOpen('whatsapp'), since = assocSince();
+  return list.filter(d => (itemMode('chat', chatId(ch, d.chat)) || visiblePhone(d.phone) || (every && d.updated_at >= since)) && !isPrivate(`${d.chat} ${d.text}`));
 }
 
 export function updateWaDemande(id: string, status: string, ch: Channel = 'whatsapp'): Promise<boolean> {

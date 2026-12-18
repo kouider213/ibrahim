@@ -111,6 +111,7 @@ async function sharedCheck(): Promise<(t: Tache) => boolean> {
   const [{ assocActive }, { isFikTask }, { associateFilterReady }] = await Promise.all([import('../auth/associate.js'), import('./team-fik.js'), import('./supabase.js')]);
   if (!assocActive()) return () => false;
   await associateFilterReady();
+  if (!(await import('../auth/assoc-scope.js')).sectionOpen('taches')) return () => false;   // rubrique pas ouverte par Kouider
   return isFikTask;
 }
 /** Vue de l'associé (18/12) : tâches FIK seulement, sans rappels, promesses, voyages, lieu ni nombre de tâches cachées. */
