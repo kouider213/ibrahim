@@ -1,3 +1,10 @@
+## 2026-12-18 — Widget v7 : toute la journée, et rien ne se perd hors ligne
+Pas encore en ligne (attend le retour de la base).
+- Séance du jour (créneau de salle, ou jour maison dès 16 h), repas oublié dès 20h30 (noté en une phrase), « Bonne nuit » dès 23 h (coucher noté + silence jusqu'au réveil).
+- Sans réseau ou base coupée : vente, résa, cash, dépense, tâche, repas, message et « fait » restent sur l'iPhone, partent au retour avec leur vraie date ; un numéro par geste empêche les doubles ; un refus est signalé sur Telegram. Jamais gardé : un message à un client.
+- Les boutons s'ouvrent avec les infos déjà sur l'iPhone (moins de 30 min) au lieu d'attendre le serveur.
+- `app-store.ts` : après une lecture en erreur, une clé perso / kouider / widget n'est plus réécrite (avant : journal d'argent remplacé par une seule ligne possible si la base clignotait).
+
 ## 2026-12-17 (6) — Widget d'accueil v6 : une seule chose à faire maintenant
 Pas encore en ligne (attend le retour de la base).
 - `home-next.ts` : choisit LA prochaine chose (client qui attend → papiers en retard → tâches → relances → actions du matin). Au travail : clients seulement. Congé : pas de business à chercher. 22h30-5h : rien.

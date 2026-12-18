@@ -5,10 +5,11 @@
 // Un message part chez un client SEULEMENT quand il l'a lu sur son écran et appuyé sur « Envoyer » (inboxAct).
 import { kvJson, kvPut, tg } from './ai-util.js';
 import { localNow } from './morning-routine.js';
+import { MISSING_MEAL_KCAL } from './session-target.js';
 import type { InboxItem } from './inbox.js';
 import type { TacheView } from './taches.js';
 
-export type NextKind = 'route' | 'arrivee' | 'caisse' | 'client' | 'resa' | 'tache' | 'relance' | 'action';
+export type NextKind = 'seance' | 'repas' | 'dodo' | 'route' | 'arrivee' | 'caisse' | 'client' | 'resa' | 'tache' | 'relance' | 'action';
 export interface NextItem { k: string; kind: NextKind; tag: string; title: string; why: string; btn: string; late: boolean; go?: { label: string; url: string }; tip?: string }
 export type Mode = 'libre' | 'travail' | 'conge' | 'nuit';
 export interface NextInput {
@@ -17,6 +18,9 @@ export interface NextInput {
   road?: { go: string; road: string; late: string; url?: string } | null;                  // quand partir (même calcul que CarPlay)
   moves?: Array<{ id: string; kind: 'arrivee' | 'retour'; client: string; car: string; date: string; time: string | null; missing: string[] }>;
   cash?: number | null; cashChecked?: boolean;
+  sport?: { label: string; start: string | null; end: string | null } | null;   // séance du jour encore à faire ; start null = jour maison
+  food?: { kcal: number; meals: number } | null;
+  bed?: { said: boolean; wake: string | null } | null;
 }
 
 const LOG = 'widget:next:log';
@@ -45,12 +49,19 @@ export function startOf(text: string): { go?: { label: string; url: string }; ti
 
 /** Ordre : réservation et client qui attendent → papiers en retard → tâches en retard (la plus vieille) → tâches du jour → relances → actions du matin. */
 export function decideNext(i: NextInput): NextItem[] {
-  if (i.mode === 'nuit') return [];
+  if (i.mode === 'nuit') {
+    // Jamais avant 23 h (il ne peut pas dormir plus tôt). Un geste : coucher noté + silence jusqu'au réveil.
+    const late = i.hhmm >= '23:00' || i.hhmm < '04:00';
+    return late && i.bed && !i.bed.said && !i.skipped.includes('dodo') ? [{ k: 'dodo', kind: 'dodo', tag: 'NUIT', title: 'Pose ton téléphone', why: i.bed.wake ? `réveil à ${i.bed.wake.replace(':', 'h')}` : 'pas de réveil demain', btn: 'Bonne nuit', late: false }] : [];
+  }
   const out: NextItem[] = [];
   // Partir à l'heure passe avant tout (seulement quand c'est dans moins de 20 min)
   const go = i.road?.go.match(/^(Partez maintenant|Départ dans un quart d'heure) · (.+)$/);
   if (go) out.push({ k: `route:${go[2]}`, kind: 'route', tag: 'ROUTE', title: `${go[1] === 'Partez maintenant' ? 'Pars maintenant' : 'Pars dans un quart d\'heure'} · ${go[2]}`,
     why: i.road!.late ? 'retard probable' : i.road!.road || 'à l\'heure si tu pars à temps', btn: 'Y aller', late: !!i.road!.late || go[1] === 'Partez maintenant', go: { label: 'Ouvrir Waze', url: i.road!.url ?? 'https://waze.com/ul' } });
+  const sp = i.sport, seance = (why: string): NextItem => ({ k: 'seance', kind: 'seance', tag: 'SÉANCE', title: clip(sp!.label, 60), why, btn: 'Commencer', late: false, go: { label: 'Ouvrir FORME', url: 'https://kouider213.github.io/ibrahim/' } });
+  // À la salle : sa séance d'abord, le temps du créneau
+  if (sp?.start && sp.end && i.mode !== 'travail' && i.hhmm >= sp.start && i.hhmm < sp.end) out.push(seance(`jusqu'à ${sp.end.replace(':', 'h')}`));
   for (const it of i.inbox.filter(x => x.kind !== 'rel' && x.kind !== 'ttc')) {
     const where = it.channel === 'tiktok' ? 'TikTok' : it.channel === 'site' ? 'Site' : 'WhatsApp';
     if (it.kind === 'booking') out.push({ k: it.id, kind: 'resa', tag: 'RÉSERVATION', title: `Accepte ou refuse ${clip(it.name, 24)}`, why: clip(it.text, 70), btn: 'Décider', late: true });
@@ -60,6 +71,9 @@ export function decideNext(i: NextInput): NextItem[] {
     title: clip(`${m.client} · ${m.car}`, 60), why: [m.time ? `aujourd'hui à ${m.time.replace(':', 'h')}` : "aujourd'hui", m.missing.length ? `manque : ${clip(m.missing.join(', '), 40)}` : 'tout est prêt'].join(' · '), btn: 'Vérifier', late: m.missing.length > 0 });
   // La caisse, une fois par soir : l'argent qui part sans être noté se voit tout de suite, pas à la fin du mois
   if (i.cash != null && !i.cashChecked && i.hhmm >= '20:00') out.push({ k: 'caisse', kind: 'caisse', tag: 'CAISSE', title: 'Compte ton cash, 20 secondes', why: `noté : ${Math.round(i.cash)} €`, btn: 'Vérifier', late: false });
+  // Journée mal notée = bilans faux : un repas oublié s'ajoute en une phrase, le soir
+  if (i.mode !== 'travail' && i.food && i.hhmm >= '20:30' && i.food.kcal < MISSING_MEAL_KCAL) out.push({ k: 'repas', kind: 'repas', tag: 'REPAS', title: i.food.meals ? 'Il manque un repas ?' : "Qu'est-ce que tu as mangé ?",
+    why: i.food.meals ? `${i.food.meals} noté${i.food.meals > 1 ? 's' : ''} aujourd'hui` : 'rien de noté aujourd\'hui', btn: 'Noter', late: false });
   // Au travail il n'a aucune pause : seulement ce qui fait perdre un client
   if (i.mode !== 'travail') {
     const late = [...i.late].sort((a, b) => weight(b.text) - weight(a.text) || (a.due ?? '').localeCompare(b.due ?? ''));
@@ -69,6 +83,7 @@ export function decideNext(i: NextInput): NextItem[] {
       out.push({ k: `tache:${t.id}`, kind: 'tache', tag: t.cat === 'famille' ? 'FAMILLE' : 'À FAIRE', title: clip(t.text.replace(/\s*\([^)]{25,}\)\s*$/, ''), 90),
         why: (t.moved ?? 0) >= 3 ? `repoussée ${t.moved} fois : 2 minutes ou supprime-la` : n > 0 ? `en retard de ${n} jour${n > 1 ? 's' : ''}` : t.time ? `aujourd'hui à ${t.time.replace(':', 'h')}` : "aujourd'hui", btn: startOf(t.text).go ? 'Commencer' : 'Ouvrir', late: n > 0 || (t.moved ?? 0) >= 3, ...startOf(t.text) });
     }
+    if (sp && !sp.start && i.hhmm >= '16:00') out.push(seance('à la maison, quand tu veux ce soir'));
     // Congé = famille : pas de business à aller chercher
     if (i.mode === 'libre') {
       for (const it of i.inbox.filter(x => x.kind === 'rel')) out.push({ k: it.id, kind: 'relance', tag: 'RELANCE', title: `Relance ${clip(it.name.split(' — ')[0]!, 28)}`, why: clip(it.why || it.meta || 'message prêt', 70), btn: 'Voir', late: false });
@@ -88,6 +103,12 @@ export async function currentMode(hhmm = localNow().hhmm): Promise<Mode> {
   return (await d.dayOffFrom()) || hhmm >= '12:00' ? 'travail' : 'libre';
 }
 
+/** Heure de réveil de sa routine : ce matin s'il est passé minuit, sinon demain. */
+async function nextWake(hhmm: string): Promise<string | null> {
+  const d = (await (await import('./morning-routine.js')).getRoutineConfig()).days[(localNow().weekday + (hhmm < '04:00' ? 0 : 1)) % 7];
+  return d && d.kind !== 'none' ? d.wake ?? null : null;
+}
+
 /** Même calcul que le widget CarPlay ; l'adresse part dans le lien Waze, jamais à l'écran. */
 async function roadNow(hhmm: string): Promise<NonNullable<NextInput['road']> | null> {
   if (hhmm < '05:00' || hhmm >= '22:30') return null;
@@ -101,6 +122,16 @@ async function roadNow(hhmm: string): Promise<NonNullable<NextInput['road']> | n
   return { ...r, url: addr ? `https://waze.com/ul?q=${encodeURIComponent(addr)}&navigate=yes` : 'https://waze.com/ul' };
 }
 
+/** Séance du jour encore à faire : le créneau de salle, sinon le jour maison. Faite, passée ou annulée → rien (jamais de reproche). */
+async function sportNow(date: string): Promise<NextInput['sport']> {
+  const sc = await import('./sport-coach.js');
+  const [t, info, log] = await Promise.all([sc.sportToday(date), sc.dayInfo(date), sc.readSportLog()]);
+  if (log.some(l => l.date === date) || t.skipped) return null;
+  if (t.slot && !info.missed) return { label: t.label ?? t.slot.title, start: localNow(Date.parse(t.slot.start)).hhmm, end: localNow(Date.parse(t.slot.end)).hhmm };
+  const h = await (await import('./forme-home.js')).homeDayPlan(date);
+  return h ? { label: h.label, start: null, end: null } : null;
+}
+
 async function list(): Promise<{ items: NextItem[]; mode: Mode }> {
   const { date, hhmm } = localNow();
   const mode = await currentMode(hhmm);
@@ -110,12 +141,16 @@ async function list(): Promise<{ items: NextItem[]; mode: Mode }> {
     import('./grand-coach.js').then(m => m.big3Fresh()).catch(() => null),
     kvJson<string[]>(SKIP(date), []),
   ]);
-  const [road, cash, checked] = await Promise.all([
+  const night = mode === 'nuit';
+  const [sport, food, bed, road, cash, checked] = await Promise.all([
+    night || mode === 'travail' ? null : sportNow(date).catch(() => null),
+    night || hhmm < '20:30' ? null : import('./forme-food.js').then(m => m.mealsOf('kouider', date)).then(l => ({ kcal: l.reduce((a, x) => a + x.kcal, 0), meals: l.length })).catch(() => null),
+    !night ? null : Promise.all([kvJson<{ at: string } | null>('sleep:phone:bed', null), nextWake(hhmm)]).then(([b, wake]) => ({ said: !!b && Math.abs(Date.now() - Date.parse(b.at)) < 12 * 3600_000, wake })).catch(() => null),
     Promise.race([roadNow(hhmm), new Promise<null>(r => setTimeout(() => r(null), 5000))]).catch(() => null),
     kvJson<{ sideCash?: number }>('perso:finances', {}).then(f => f.sideCash ?? null),
     kvJson<boolean>(CASH(date), false),
   ]);
-  return { mode, items: decideNext({ road, cash, cashChecked: checked, moves: t.moves, inbox, late: t.late, today: t.today, actions: big?.items ?? [], skipped, mode, date, hhmm }) };
+  return { mode, items: decideNext({ sport, food, bed, road, cash, cashChecked: checked, moves: t.moves, inbox, late: t.late, today: t.today, actions: big?.items ?? [], skipped, mode, date, hhmm }) };
 }
 
 /** Jours d'affilée avec au moins une chose réglée. Aujourd'hui encore vide ne casse pas la série. */
@@ -159,7 +194,7 @@ const withNext = async (r: Res): Promise<Res> => ({ ...r, next: (await list()).i
 
 export async function homeNextAct(b: Record<string, unknown>): Promise<Res> {
   const k = String(b['k'] ?? ''), act = String(b['do'] ?? '');
-  if (act === 'ask' || act === 'help') return askDzaryx(String(b['text'] ?? ''), act === 'help');
+  if (act === 'ask' || act === 'help') return askDzaryx(String(b['text'] ?? ''), act === 'help', b['late'] ? Number(b['at']) : 0);
   if (!k) return { ok: false, message: 'Rien à faire.' };
   if (k.startsWith('tache:')) {
     const map = { done: 'done', undo: 'undo', later: 'tomorrow', hour: 'hour', remove: 'remove' } as const;
@@ -168,6 +203,27 @@ export async function homeNextAct(b: Record<string, unknown>): Promise<Res> {
     const r = await (await import('./taches.js')).tacheAct(k.slice(6), a);
     if (r.ok && (a === 'done' || a === 'undo')) await count(a === 'done' ? 1 : -1);
     return withNext({ ok: r.ok, message: r.message });
+  }
+  if (k === 'seance') {
+    if (act !== 'done') return skip(k);
+    const message = await (await import('./sport-coach.js')).setSessionDone(localNow().date, true);
+    const ok = message.startsWith('✅');
+    if (ok) await count(1);
+    return withNext({ ok, message });
+  }
+  if (k === 'repas') {
+    if (act !== 'log') return skip(k);
+    const text = String(b['text'] ?? '').trim().slice(0, 400);
+    if (!text) return { ok: false, message: 'Écris ce que tu as mangé.' };
+    const at = Number(b['at']), day = localNow(at > Date.now() - 7 * 86_400_000 && at <= Date.now() ? at : Date.now()).date;
+    const r = await (await import('./forme-food.js')).logMealText('kouider', text, undefined, day === localNow().date ? undefined : day, { coach: false });
+    await count(1);
+    return withNext({ ok: true, message: r.message });
+  }
+  if (k === 'dodo') {
+    if (act !== 'done') return skip(k);
+    const message = await (await import('./sleep-phone.js')).sleepFromMessage('bonne nuit');
+    return { ok: !!message, message: message ?? 'Pas noté : ce n\'est pas encore l\'heure du coucher.', next: null };
   }
   if (k === 'caisse') return act === 'later' ? skip(k) : checkCash(b);
   if (k.startsWith('route:') || k.startsWith('arrivee:')) return skip(k, act === 'done' ? 'C\'est vu.' : undefined);
@@ -226,16 +282,22 @@ async function checkCash(b: Record<string, unknown>): Promise<Res> {
 }
 
 /** Il écrit n'importe quoi depuis le widget → le MÊME cerveau que Telegram, avec tous ses outils. Trop long → la réponse arrive sur Telegram. */
-export async function askDzaryx(text: string, help = false): Promise<Res> {
+export async function askDzaryx(text: string, help = false, lateAt = 0): Promise<Res> {
   const t = text.trim().slice(0, 1500);
   if (!t) return { ok: false, message: 'Écris ta demande.' };
-  const ctx = `[WIDGET IPHONE : Kouider t'écrit depuis son écran d'accueil. Réponds en 6 lignes maximum, sans tableau ni titre. ${help ? 'Il veut avancer sur cette tâche : fais toi-même ce que tes outils permettent, puis donne UN seul prochain geste. ' : ''}Rien ne part chez un client sans son oui.]`;
+  const ctx = `[WIDGET IPHONE : Kouider t'écrit depuis son écran d'accueil. Réponds en 6 lignes maximum, sans tableau ni titre. ${help ? 'Il veut avancer sur cette tâche : fais toi-même ce que tes outils permettent, puis donne UN seul prochain geste. ' : ''}${lateAt ? `Message écrit le ${localNow(lateAt).date} à ${localNow(lateAt).hhmm}, envoyé seulement maintenant (pas de réseau) : compte les jours et les heures depuis ce moment-là. ` : ''}Rien ne part chez un client sans son oui.]`;
   const { runInChannel } = await import('./turn-channel.js');
   const job = runInChannel('siri', async () => {
     const { processMessage } = await import('../conversation/orchestrator.js');
     const { stripToolTrace } = await import('./supabase.js');
     return stripToolTrace((await processMessage(`${ctx}\n${help ? `Aide-moi à faire ça maintenant : ${t}` : t}`, 'voice_kouider', true)).text ?? '').replace(/PHONE_URL:\s*\S+/gi, '').replace(/\*\*/g, '').trim();
   });
+  // Gardé hors ligne puis envoyé par le widget : personne n'attend devant l'écran → la réponse va sur Telegram
+  if (lateAt) {
+    void job.then(x => tg(`📱 Tu m'avais écrit hors ligne : « ${t.slice(0, 80)} »\n\n${x || 'Je n\'ai pas réussi à y répondre, redis-le-moi.'}`))
+      .catch(e => { console.warn('[home-next] message hors ligne', e); return tg(`📱 Ton message hors ligne « ${t.slice(0, 200)} » n'a pas pu être traité. Redis-le-moi.`); }).catch(() => {});
+    return { ok: true, message: 'Reçu. La réponse arrive sur Telegram.' };
+  }
   const out = await Promise.race([job, new Promise<null>(r => setTimeout(() => r(null), 70_000))]);
   if (out === null) {
     void job.then(async x => { if (x) await tg(`📱 Ta demande du widget « ${t.slice(0, 80)} » :\n\n${x}`); }).catch(e => console.warn('[home-next] réponse tardive', e));

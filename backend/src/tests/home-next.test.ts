@@ -38,5 +38,18 @@ assert.deepEqual(ks({ moves, mode: 'travail' }), ['wa:a', 'arrivee:m1']);       
 assert.ok(!ks({ cash: 100, hhmm: '19:59' }).includes('caisse'));
 assert.ok(ks({ cash: 100, hhmm: '20:00' }).includes('caisse'));
 assert.ok(!ks({ cash: 100, hhmm: '21:00', cashChecked: true }).includes('caisse'));
+// 18/12 : séance, repas, coucher
+const salle = { label: 'Haut A', start: '06:00', end: '07:00' }, maison = { label: 'Haut B', start: null, end: null };
+assert.equal(ks({ sport: salle, hhmm: '06:10' })[0], 'seance');
+for (const h of ['05:30', '07:00', '18:00']) assert.ok(!ks({ sport: salle, hhmm: h }).includes('seance'), h);   // créneau passé : pas de reproche
+assert.ok(!ks({ sport: salle, hhmm: '06:10', mode: 'travail' }).includes('seance'));
+assert.ok(ks({ sport: maison, hhmm: '17:00' }).includes('seance') && !ks({ sport: maison, hhmm: '10:00' }).includes('seance'));
+assert.ok(ks({ food: { kcal: 300, meals: 1 }, hhmm: '20:30' }).includes('repas'));
+assert.ok(!ks({ food: { kcal: 300, meals: 1 }, hhmm: '20:29' }).includes('repas') && !ks({ food: { kcal: 1500, meals: 3 }, hhmm: '21:00' }).includes('repas'));
+const bed = { said: false, wake: '05:00' };
+assert.deepEqual(ks({ mode: 'nuit', hhmm: '22:45', bed }), []);                                     // jamais avant 23 h
+assert.deepEqual(ks({ mode: 'nuit', hhmm: '23:00', bed }), ['dodo']);
+assert.deepEqual(ks({ mode: 'nuit', hhmm: '00:30', bed }), ['dodo']);
+assert.deepEqual(ks({ mode: 'nuit', hhmm: '23:30', bed: { ...bed, said: true } }), []);
 console.log('✅ home-next');
 process.exit(0);

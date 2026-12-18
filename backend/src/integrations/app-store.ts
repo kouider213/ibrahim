@@ -90,10 +90,15 @@ async function memFlush(): Promise<void> {
 }
 
 // ── Clé/valeur (expiration optionnelle) ──
+// 18/12 : lecture ratée puis écriture réussie (base qui clignote) = le journal d'argent remplacé par une seule ligne, car « erreur »
+// passait pour « vide ». Après une lecture en erreur, ces clés refusent d'être écrites tant qu'elles n'ont pas été relues.
+const PRECIOUS = /^(perso|kouider|widget):/;
+const unread = new Map<string, number>();
 export async function kvGet(key: string): Promise<string | null> {
   const held = memGet(key);
   if (held !== null) return held;
-  const { data } = await supabase.from('app_kv').select('value, expires_at').eq('key', key).maybeSingle();
+  const { data, error } = await supabase.from('app_kv').select('value, expires_at').eq('key', key).maybeSingle();
+  if (PRECIOUS.test(key)) { if (error) unread.set(key, Date.now()); else unread.delete(key); }
   const row = data as { value: string; expires_at: string | null } | null;
   if (!row || (row.expires_at && new Date(row.expires_at).getTime() < Date.now())) return null;
   return row.value;
@@ -111,6 +116,7 @@ export async function kvGetStrict(key: string): Promise<string | null> {
 }
 
 export async function kvSet(key: string, value: string, ttlSeconds?: number): Promise<void> {
+  if (Date.now() - (unread.get(key) ?? 0) < 2 * 60_000) throw new Error(`app_kv ${key}: lecture en erreur juste avant, rien écrit pour ne pas effacer les vraies données`);
   const expires_at = ttlSeconds ? new Date(Date.now() + ttlSeconds * 1000).toISOString() : null;
   const { error } = await supabase.from('app_kv').upsert({ key, value, expires_at, updated_at: new Date().toISOString() });
   if (!error) mem.delete(key);

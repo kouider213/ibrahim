@@ -663,11 +663,11 @@ export async function moveCash(delta: number, savingsDelta = 0, why?: string, ki
 }
 
 /** Dépense rapide (catégorie) ; payée en cash → le cash baisse. Le plan de départ l'utilise. */
-export async function monArgentExpense(cat: string, amount: number, cash: boolean, label?: string): Promise<string> {
+export async function monArgentExpense(cat: string, amount: number, cash: boolean, label?: string, date?: string): Promise<string> {
   if (!DEP_CATS.some(c => c.id === cat)) throw new Error('Catégorie inconnue');
   if (!(amount > 0 && amount <= 100_000)) throw new Error('Montant invalide');
   const l = await kvJson<Entry[]>(J, []);
-  l.push({ d: localNow().date, t: 'depense', cat, amount: r2(amount), mode: cash ? 'cash' : 'carte', note: 'app', at: Date.now(), ...(label ? { label: String(label).slice(0, 60) } : {}) });
+  l.push({ d: /^\d{4}-\d{2}-\d{2}$/.test(date ?? '') ? date! : localNow().date, t: 'depense', cat, amount: r2(amount), mode: cash ? 'cash' : 'carte', note: 'app', at: Date.now(), ...(label ? { label: String(label).slice(0, 60) } : {}) });
   await kvPut(J, l);
   if (cash) await moveCash(-amount, 0, DEP_CATS.find(c => c.id === cat)!.label + (label ? ` : ${String(label).slice(0, 40)}` : ''), 'depense');
   return `−${eur(amount)} ${DEP_CATS.find(c => c.id === cat)!.label}${cash ? ' (cash)' : ''}`;
