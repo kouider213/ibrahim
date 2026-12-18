@@ -75,14 +75,15 @@ const dayLabel = (due: string | null, now = localNow()) => {
 const line = (t: Tache, n?: number) => `${n != null ? `${n}. ` : '• '}${CAT[t.cat]} ${t.text}${t.time ? ` à ${t.time.replace(':', 'h')}` : ''}`;
 
 // ── Lecture ──────────────────────────────────────────────────────────────────
-export interface TacheView extends Tache { label: string; late: boolean; today: boolean }
+export interface TacheView extends Tache { label: string; late: boolean; today: boolean; shared?: boolean }
 export async function tachesList(): Promise<{ today: TacheView[]; late: TacheView[]; upcoming: TacheView[]; nodate: TacheView[]; done: TacheView[];
   promises: Array<{ id: string; text: string; due: string }>; reminders: Array<{ id: string; text: string; at: string }>; stats: { doneWeek: number; open: number };
   here: 'algerie' | 'belgique'; promos: Array<{ id: string; title: string; what: string; bookBy?: string | null; why: string; url?: string | null }>; ailleurs: TacheView[]; moves: import('./taches-lies.js').ClientMove[]; trips: import('./taches-lies.js').MyTrip[] }> {
   const now = localNow();
   const L = await import('./taches-lies.js');
   const [l, here, moves, trips] = await Promise.all([all(), L.currentPlace(), L.clientMoves(3).catch(() => []), L.myTrips(10).catch(() => [])]);
-  const v = (t: Tache): TacheView => ({ ...t, label: dayLabel(t.due, now), late: !!t.due && t.due < now.date, today: t.due === now.date });
+  const shared = await sharedCheck();   // 18/12 : « Karim la voit » écrit sur la tâche
+  const v = (t: Tache): TacheView => ({ ...view(t, now), shared: shared(t) });
   const sorted = l.filter(t => !t.done).sort((a, b) => (a.due ?? '9999').localeCompare(b.due ?? '9999') || (a.time ?? '99').localeCompare(b.time ?? '99'));
   const open = sorted.filter(t => !t.lieu || t.lieu === here);   // une tâche « en Algérie » ne sort que quand il y est
   const promises = await import('./foresight.js').then(async () => (await kvJson<Array<{ id: string; to: string; what: string; due: string; done?: boolean }>>('promises', []))
@@ -103,6 +104,31 @@ export async function tachesList(): Promise<{ today: TacheView[]; late: TacheVie
     ailleurs: sorted.filter(t => t.lieu && t.lieu !== here).map(v),
     stats: { doneWeek: l.filter(t => t.done && Date.now() - Date.parse(t.done) < 7 * 86_400_000).length, open: open.length },
   };
+}
+
+const view = (t: Tache, now: ReturnType<typeof localNow>): TacheView => ({ ...t, label: dayLabel(t.due, now), late: !!t.due && t.due < now.date, today: t.due === now.date });
+async function sharedCheck(): Promise<(t: Tache) => boolean> {
+  const [{ assocActive }, { isFikTask }, { associateFilterReady }] = await Promise.all([import('../auth/associate.js'), import('./team-fik.js'), import('./supabase.js')]);
+  if (!assocActive()) return () => false;
+  await associateFilterReady();
+  return isFikTask;
+}
+/** Vue de l'associé (18/12) : tâches FIK seulement, sans rappels, promesses, voyages, lieu ni nombre de tâches cachées. */
+export async function tachesFik(): Promise<Pick<Awaited<ReturnType<typeof tachesList>>, 'today' | 'late' | 'upcoming' | 'nodate' | 'done'>> {
+  const now = localNow(), ok = await sharedCheck();
+  const l = (await all()).filter(ok).sort((a, b) => (a.due ?? '9999').localeCompare(b.due ?? '9999') || (a.time ?? '99').localeCompare(b.time ?? '99'));
+  const pub = (t: Tache): TacheView => { const x = view(t, now); return { id: x.id, text: x.text, due: x.due, time: x.time, cat: x.cat, created: x.created, source: x.source, done: x.done, repeat: x.repeat, label: x.label, late: x.late, today: x.today }; };
+  const open = l.filter(t => !t.done);
+  return { today: open.filter(t => t.due === now.date).map(pub), late: open.filter(t => t.due && t.due < now.date).map(pub), upcoming: open.filter(t => t.due && t.due > now.date).map(pub),
+    nodate: open.filter(t => !t.due).map(pub), done: l.filter(t => t.done && t.done.slice(0, 10) >= addDays(now.date, -1)).map(pub) };
+}
+/** Cocher / décocher par l'associé : id exact d'une tâche FIK, sinon « introuvable » (comme si elle n'existait pas). */
+export async function tacheFikAct(id: string, action: 'done' | 'undo'): Promise<{ ok: boolean; message: string }> {
+  const ok = await sharedCheck(), t = (await all()).find(x => x.id === id);
+  if (!t || !ok(t)) return { ok: false, message: 'Tâche introuvable.' };
+  const r = await tacheAct(t.id, action);
+  if (r.ok) await (await import('./team-fik.js')).logTeamAction('karim', 'tache_fik', { text: t.text }, action === 'done' ? 'fait' : 'remise à faire').catch(() => {});
+  return { ok: r.ok, message: r.message };
 }
 
 // ── Écriture ─────────────────────────────────────────────────────────────────

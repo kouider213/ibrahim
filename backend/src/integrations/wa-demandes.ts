@@ -96,8 +96,8 @@ async function recordDemandeNow(ch: Channel, chat: string, text: string, status:
 export async function listWaDemandes(ch: Channel = 'whatsapp'): Promise<WaDemande[]> {
   const list = await all(ch);
   if (!inAssociateContext()) return list;
-  const { isSnus } = await import('./team-fik.js');
-  return list.filter(d => !isSnus(`${d.chat} ${d.text}`));
+  const { isPrivate } = await import('./team-fik.js');
+  return list.filter(d => !isPrivate(`${d.chat} ${d.text}`));
 }
 
 export function updateWaDemande(id: string, status: string, ch: Channel = 'whatsapp'): Promise<boolean> {

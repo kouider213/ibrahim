@@ -12,6 +12,7 @@
  */
 import { kvGet, kvSet } from './app-store.js';
 import { assocName, assocActive } from '../auth/associate.js';
+import { mentionsHiddenCar } from './supabase.js';
 
 // ── 1. Filtre privé ───────────────────────────────────────────────────────────────────────────────────────────
 /** Snus (produits et marques vendus par Kouider) — jamais visible pour Karim. */
@@ -27,9 +28,20 @@ const ROUTINE_RE = /(belgi|bruxelles|brussel|jette|laeken|wemmel|— travail|\bt
 /** 29/11 (7) Kouider : l'agenda de Karim = SEULEMENT le travail FIK (locations, remise / retour de voiture, RDV client,
  *  demandes, livraisons, devis, visites…). Liste blanche : un événement qui ne parle pas clairement de FIK est caché. */
 const FIK_EVENT_RE = /(r[ée]servation fik|booking id|\bclient|location|lou[ée]|remise|r[ée]cup[ée]r|restitution|\bretour (de |du |v[ée]hicule|voiture)|v[ée]hicule|voiture|a[ée]roport|livraison|d[ée]part client|arriv[ée]e client|devis|contrat|caution|[ée]tat des lieux|demande|r[ée]sa\b|visite|appartement|\bappart|maison [àa] vendre|terrain|vente|achat|prospect|partenaire|fik sites|site client|signature|paiement|acompte)/i;
+/** 18/12 Kouider : « regarde que Karim a pas accès à des trucs privés et à mes tâches du jour, sauf si c'est pour FIK ».
+ *  Mots de la vie perso : le texte est caché, sauf s'il parle clairement d'un client / d'une location FIK (FIK_STRONG_RE). */
+const LIFE_RE = /\b(dentiste|h[ôo]pital|clinique|vaccin|opticien|femme|[ée]pouse|hayati|maman|papa|m[èe]re|p[èe]re|parents?|fils|fille|enfants?|fr[èe]re|s(?:œ|oe)ur|tonton|tante|cousine?s?|beau[- ]?(?:p[èe]re|fr[èe]re)|belle[- ]?(?:m[èe]re|s(?:œ|oe)ur|famille)|famille|[ée]cole|cr[èe]che|cadeau|anniversaire|mariage|restaurant|resto|vacances|billets?|vol|passeport|visa|carte d.identit[ée]|mairie|commune|banque|imp[ôo]ts?|salaire|fiche de paie|cong[ée]s?|mutuelle|cpas|loyer|courses|coiffeur|mosqu[ée]e|pri[èe]re|ramadan|a[ïi]d|objectif|[ée]pargne|cr[ée]dit|dette|meubles?|lit|ma (?:voiture|maison|clio)|mon (?:appart\w*|permis)|chez moi)(?![\p{L}])/iu;
+const FIK_STRONG_RE = /(\bclient|\blocations?\b|\blou[ée]e?s?\b|r[ée]servation|\br[ée]sa\b|booking id|remise (?:de |du |des )?(?:la |v[ée]hicule|voiture|cl[ée])|restitution|devis|caution|[ée]tat des lieux|prospect|partenaire|\bfik\b|fikconciergerie|acompte|tiktok)/i;
+export const isPersonal = (s: string): boolean => isPrivate(s) || (LIFE_RE.test(s) && !FIK_STRONG_RE.test(s));
+/** Une tâche de Kouider que l'associé a le droit de voir : rangée « FIK », vraiment FIK, rien de perso, pas une voiture cachée. */
+export const isFikTask = (t: { text: string; cat: string; who?: string | null }): boolean =>
+  t.cat === 'fik' && isFikEvent({ summary: t.text, description: t.who ?? '' }) && !mentionsHiddenCar(t.text);
+/** Codes, mots de passe, alertes de connexion, banque, salaire : jamais dans les mails montrés à l'associé. */
+const SECRET_MAIL_RE = /(code (?:de |d.)?(?:v[ée]rification|s[ée]curit[ée]|connexion|confirmation|acc[èe]s|validation)|verification code|security code|one[- ]time|\botp\b|\b2fa\b|mot de passe|password|passcode|alerte de s[ée]curit[ée]|security alert|nouvelle connexion|new (?:sign|log)[- ]?in|api key|cl[ée] api|relev[ée] (?:de compte|bancaire)|fiche de paie|salaire|mutuelle|imp[ôo]ts?\b)/i;
+
 export function isFikEvent(e: { summary?: string | null; description?: string | null; location?: string | null }): boolean {
   const all = `${e.summary ?? ''} ${e.description ?? ''} ${e.location ?? ''}`;
-  if (isPrivate(all) || isKouiderRoutine(e.summary ?? '') || isKouiderRoutine(e.location ?? '')) return false;
+  if (isPersonal(all) || isKouiderRoutine(e.summary ?? '') || isKouiderRoutine(e.location ?? '')) return false;
   return FIK_EVENT_RE.test(all);
 }
 export const isKouiderRoutine = (s: string) => ROUTINE_RE.test(s) || /^\s*(🍳|🍽️|🥜|🍲|🧠|😴|🏋️|🚿|⏰|🟢)/u.test(s);
@@ -44,18 +56,20 @@ export function filterForAssociate(name: string, input: Record<string, unknown>,
   // Une discussion / un mail entier qui parle de snus ou de vie privée → fermé en entier
   const whole = (name === 'whatsapp_web' && ['read', 'look', 'voice'].includes(action))
     || name === 'read_email' || name === 'read_email_thread' || name === 'read_email_attachment';
+  const mail = /email/.test(name);
   if (whole) {
-    return isPrivate(result) ? '🔒 Cette discussion est privée à Kouider (hors FIK).' : result;
+    return isPrivate(result) || (mail && SECRET_MAIL_RE.test(result)) ? '🔒 Cette discussion est privée à Kouider (hors FIK).' : result;
   }
   // Listes : on retire les lignes / blocs concernés
   const blocks = result.split(/\n(?=\s*(?:[•\-–*]|\d+[.)]|📧|📅|🗓|✉️))/);
-  const kept = blocks.filter(b => !isPrivate(b) && !(name === 'list_agenda_events' && /\d{1,2}[:h]\d{2}|\d{4}-\d{2}-\d{2}|📅|🗓/u.test(b) && !isFikEvent({ summary: b.replace(/^\s*(?:[•\-–*]|\d+[.)]|📅|🗓)\s*/u, '') })));
+  const kept = blocks.filter(b => !isPrivate(b) && !(mail && SECRET_MAIL_RE.test(b)) && !(name === 'list_agenda_events' && /\d{1,2}[:h]\d{2}|\d{4}-\d{2}-\d{2}|📅|🗓/u.test(b) && !isFikEvent({ summary: b.replace(/^\s*(?:[•\-–*]|\d+[.)]|📅|🗓)\s*/u, '') })));
   const removed = blocks.length - kept.length;
   return removed ? `${kept.join('\n')}\n(${removed} élément(s) privé(s) de Kouider masqué(s))` : result;
 }
 
 /** Envoi : Karim n'écrit pas dans une discussion snus / privée. */
 export function associateSendBlocked(_name: string, input: Record<string, unknown>): string | null {
+  if (_name === 'manage_emails' && input['query']) return '🔒 Ranger les mails par recherche, c\'est Kouider (des mails privés pourraient partir avec). Donne-moi les mails un par un.';
   const txt = [input['text'], input['chat'], input['subject'], input['body'], input['to'], input['title'], input['summary']]
     .map(v => String(v ?? '')).join(' ');
   if (SNUS_RE.test(txt)) return '🔒 Le snus, c\'est à Kouider seulement.';
@@ -90,12 +104,17 @@ async function readLog(): Promise<TeamEntry[]> {
 }
 
 export async function logTeamAction(who: TeamWho, name: string, input: Record<string, unknown>, result: string): Promise<void> {
-  if (isPrivate(JSON.stringify(input))) return;           // jamais de snus / privé dans le journal commun
+  // jamais de snus / privé dans le journal commun ; un RDV n'y va que s'il parle clairement de FIK (18/12)
+  if (isPersonal(JSON.stringify(input)) || isPersonal(result.slice(0, 400))) return;
+  if (/agenda_event/.test(name) && !isFikEvent({ summary: String(input['title'] ?? ''), description: String(input['description'] ?? ''), location: String(input['location'] ?? '') })) return;
   const log = await readLog();
   const cutoff = Date.now() - 7 * 86_400_000;
   const next = [...log.filter(e => Date.parse(e.at) > cutoff), { who, at: new Date().toISOString(), tool: name, what: describe(name, input, result) }].slice(-200);
   await kvSet(LOG_KEY, JSON.stringify(next));
 }
+
+/** Ce que `forWho` peut lire du journal : pour l'associé, re-contrôlé à la lecture (privé, voitures cachées). */
+const logFor = async (forWho: TeamWho): Promise<TeamEntry[]> => (await readLog()).filter(e => e.who === other(forWho) && (forWho !== 'karim' || (!isPersonal(e.what) && !mentionsHiddenCar(e.what))));
 
 const fmtTime = (iso: string) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Africa/Algiers', weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 const other = (w: TeamWho): TeamWho => (w === 'kouider' ? 'karim' : 'kouider');
@@ -105,11 +124,13 @@ const label = (w: TeamWho) => (w === 'kouider' ? 'Kouider' : assocName());
 export async function teamContextFor(forWho: TeamWho, hours = 48): Promise<string> {
   if (!assocActive()) return '';   // 30/11 : pas d'associé actif → pas d'équipe
   const since = Date.now() - hours * 3_600_000;
-  const done = (await readLog()).filter(e => e.who === other(forWho) && Date.parse(e.at) > since).slice(-15);
+  const done = (await logFor(forWho)).filter(e => Date.parse(e.at) > since).slice(-15);
+  const tasks = forWho === 'karim' ? await import('./taches.js').then(m => m.tachesFik()).then(t => [...t.late, ...t.today, ...t.upcoming, ...t.nodate].slice(0, 12)).catch(() => []) : [];
   const msgs = (await readMsgs()).filter(m => m.to === forWho && !m.read);
-  if (!done.length && !msgs.length) return '';
+  if (!done.length && !msgs.length && !tasks.length) return '';
   const lines: string[] = [`👥 ÉQUIPE FIK — ${label(other(forWho))} (associé) :`];
   if (msgs.length) lines.push(`Messages de ${label(other(forWho))} pour toi (transmets-les au début de ta réponse) :`, ...msgs.map(m => `• ${fmtTime(m.at)} : « ${m.text} »`));
+  if (tasks.length) lines.push('Tâches FIK de Kouider (ses tâches privées ne sont pas ici et tu n\'en parles pas) :', ...tasks.map(t => `• ${t.text} — ${t.label}`));
   if (done.length) lines.push(`Ce que ${label(other(forWho))} a fait sur FIK (${hours} h) :`, ...done.map(e => `• ${fmtTime(e.at)} ${e.tool} : ${e.what}`));
   lines.push('Tiens-en compte (ne refais pas ce qui est déjà fait, ne contredis pas une réponse déjà envoyée à un client).');
   return lines.join('\n');
@@ -147,7 +168,7 @@ export async function equipeFik(input: Record<string, unknown>, from: TeamWho): 
   if (input['action'] === 'journal') {
     const days = Math.min(7, Math.max(1, Number(input['days'] ?? 2)));
     const since = Date.now() - days * 86_400_000;
-    const done = (await readLog()).filter(e => e.who === to && Date.parse(e.at) > since);
+    const done = (await logFor(from)).filter(e => Date.parse(e.at) > since);
     return done.length ? `Ce que ${label(to)} a fait (${days} j) :\n${done.map(e => `• ${fmtTime(e.at)} ${e.tool} : ${e.what}`).join('\n')}` : `${label(to)} n'a rien modifié sur FIK ces ${days} derniers jours.`;
   }
   const text = String(input['text'] ?? '').trim().slice(0, 1000);

@@ -2,11 +2,11 @@
 // (« lundi appeler le médecin pour ma femme »). Cocher = fait, Demain, autre jour, supprimer, ajouter.
 // Les mêmes tâches arrivent en message à 8h, à l'heure dite et à 20h30 si pas faites. Compte Kouider seulement (403 → caché).
 import { useCallback, useEffect, useState } from 'react';
-import { apiFetch } from '../../services/api.ts';
+import { apiFetch, getAssoc } from '../../services/api.ts';
 import { T, tone, glass, Badge, SectionTitle, inputStyle, waLink } from '../ui/Kit.tsx';
 import { Ico } from '../ui/Icon.tsx';
 
-type Task = { id: string; text: string; due: string | null; time?: string | null; cat: string; who?: string | null; repeat?: string | null; done?: string | null; label: string; late: boolean; today: boolean; lieu?: string | null };
+type Task = { id: string; text: string; due: string | null; time?: string | null; cat: string; who?: string | null; repeat?: string | null; done?: string | null; label: string; late: boolean; today: boolean; lieu?: string | null; shared?: boolean };
 type Flag = { icon: string; text: string; tone: 'bad' | 'warn' | 'ok' | 'info' };
 type Move = { id: string; kind: 'arrivee' | 'retour'; client: string; car: string; date: string; time: string | null; label: string; missing: string[]; checklist: Array<{ label: string; done: boolean }>; phone: string | null; flags: Flag[]; validated: boolean };
 type Trip = { id: string; title: string; date: string; time: string; inDays: number; to: string; missing: string[]; checklist: Array<{ label: string; done: boolean }>; requests: string[] };
@@ -89,6 +89,7 @@ function Row({ t, onAct }: { t: Task; onAct: (id: string, action: string, extra?
           <div style={{ fontSize: 12, color, marginTop: 2, fontWeight: 600 }}>
             {done ? 'fait' : t.label}{t.time ? ` · ${t.time.replace(':', 'h')}` : ''}{t.who ? ` · pour ${t.who}` : ''}{t.repeat ? ` · chaque ${t.repeat}` : ''}
           </div>
+          {t.shared && !done && <div style={{ fontSize: 11.5, color: T.muted, marginTop: 2 }}>👥 {getAssoc().name} la voit aussi</div>}
         </div>
         {!done && !t.today && !t.late ? null : !done && <Pill onClick={() => onAct(t.id, 'tomorrow')}>Demain</Pill>}
       </div>
@@ -217,4 +218,33 @@ export function TachesCard({ tick }: { tick?: number }) {
       {toast && <div style={{ position: 'fixed', left: '50%', bottom: 96, transform: 'translateX(-50%)', background: 'rgba(20,20,28,0.92)', color: '#fff', padding: '10px 16px', borderRadius: 14, fontSize: 13.5, fontWeight: 600, zIndex: 80, maxWidth: '86vw', textAlign: 'center' }}>{toast}</div>}
     </div>
   );
+}
+
+/** 18/12 — carte de l'associé : SEULEMENT les tâches FIK de Kouider (filtrées par le serveur), à cocher. Rien à afficher → pas de carte. */
+export function TachesFikCard({ tick }: { tick?: number }) {
+  const [data, setData] = useState<Pick<Data, 'today' | 'late' | 'upcoming' | 'nodate' | 'done'> | null>(null);
+  const [err, setErr] = useState('');
+  const load = useCallback(() => apiFetch<NonNullable<typeof data>>('/api/taches').then(setData).catch(() => setData(null)), []);
+  useEffect(() => { void load(); }, [load, tick]);
+  const list = data ? [...data.late, ...data.today, ...data.upcoming, ...data.nodate, ...data.done] : [];
+  if (!list.length) return null;
+  const toggle = async (t: Task) => {
+    try { await apiFetch('/api/taches/act', { method: 'POST', body: JSON.stringify({ id: t.id, action: t.done ? 'undo' : 'done' }) }); setErr(''); await load(); }
+    catch { setErr('Pas enregistré, réessaie.'); }
+  };
+  return (
+    <div style={{ marginBottom: 18 }}>
+      <SectionTitle right={<Badge color={T.accent}>{list.filter(t => !t.done).length}</Badge>}><Ico e="📝" />Tâches FIK</SectionTitle>
+      <div style={{ ...glass(T.accent), borderRadius: 24, padding: '6px 16px 12px', border: '1px solid var(--dz-card-line)', boxShadow: T.shadow }}>
+        {list.map((t, i) => (
+          <button key={t.id} onClick={() => void toggle(t)} aria-label={`${t.done ? 'Remettre à faire' : 'Fait'} : ${t.text}`} style={{ display: 'flex', width: '100%', alignItems: 'center', gap: 11, padding: '10px 0', background: 'none', border: 'none', borderTop: i ? '1px solid var(--dz-card-line)' : 'none', textAlign: 'left', cursor: 'pointer', fontFamily: T.font }}>
+            <span style={{ width: 28, height: 28, flexShrink: 0, borderRadius: 99, border: `2px solid ${t.done ? T.ok : T.accent}`, background: t.done ? T.ok : 'transparent', color: '#fff', fontSize: 15, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{t.done ? '✓' : ''}</span>
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span style={{ display: 'block', fontSize: 15, fontWeight: 600, lineHeight: 1.3, color: t.done ? T.faint : T.text, textDecoration: t.done ? 'line-through' : 'none' }}>{t.text}</span>
+              <span style={{ display: 'block', fontSize: 12, marginTop: 2, color: t.late && !t.done ? T.bad : T.muted }}>{t.done ? 'fait' : t.label}{t.time ? ` · ${t.time.replace(':', 'h')}` : ''}</span>
+            </span>
+          </button>))}
+        {err && <div role="status" style={{ fontSize: 13, color: T.bad, paddingTop: 6 }}>{err}</div>}
+      </div>
+    </div>);
 }
