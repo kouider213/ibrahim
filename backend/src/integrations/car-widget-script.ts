@@ -187,7 +187,7 @@ function headline() {
   if (data.waiting) return { big: data.waiting.replace(" votre réponse", ""), sub: "Touchez, et répondez à la voix", col: "#f7c548", src: "waiting" };
   if (data.prayer) return { big: data.prayer, sub: road || weather, col: "#21c47b", src: "prayer" };
   if (data.fennecs) return { big: data.fennecs, sub: road || "", col: "#21c47b", src: "fennecs" };
-  return { big: (data.greeting || "Bonjour, Monsieur.").replace(/\.$/, ""), sub: road || data.jarvis || "", col: ACC, src: "greeting" };
+  return { big: (data.greeting || "Bonjour, Monsieur.").replace(/,? ?Monsieur\.?$/, ""), sub: road || data.jarvis || "", col: ACC, src: "greeting" };
 }
 const HL = headline();
 // Ce qui reste, sans répéter le grand message

@@ -10,7 +10,7 @@
  */
 import { kvJson, kvPut } from './ai-util.js';
 import { localNow } from './morning-routine.js';
-import { MEDICAL } from './home-day.js';   // 18/12 : « Médecin » s'affichait devant les passagers
+import { MEDICAL, eventLabel } from './home-day.js';   // 18/12 : « Médecin » s'affichait devant les passagers
 
 type LatLng = { lat: number; lng: number };
 const ROUTINE = /^(🟢|🏠|🚿|⏰|🍽️|😴|🕌|🧘|📚)/u;
@@ -121,17 +121,24 @@ export async function carRoad(here: LatLng, fresh: boolean, homeward: boolean): 
 }
 
 /** 3 : un client attend une réponse WhatsApp (sans nom, sans texte). */
+/** 18/12 : « Ensuite · ce midi : Belgique » à 15h27 = son travail, déjà commencé. Seulement ce qui COMMENCE après maintenant ; le travail est dans le ruban. */
+export function pickAgenda<T extends { summary?: string | null; transparency?: string | null; start?: { dateTime?: string | null } | null }>(evs: T[], now: number): { title: string; e: T } | null {
+  for (const e of [...evs].sort((a, b) => Date.parse(a.start?.dateTime ?? '') - Date.parse(b.start?.dateTime ?? ''))) {
+    if (e.transparency === 'transparent' || !e.start?.dateTime || Date.parse(e.start.dateTime) <= now) continue;
+    const s = e.summary ?? '';
+    const title = SPORT.test(s) && !PRIVATE.test(s) && !ROUTINE.test(s) ? 'Séance' : eventLabel(s);
+    if (title) return { title, e };
+  }
+  return null;
+}
 /** 03/12 : prochain VRAI rendez-vous de l'agenda (reste d'aujourd'hui + demain), sans routines ni privé — pour « Prochain » du widget. */
 export async function nextAgenda(): Promise<{ title: string; at: string } | null> {
   const { date } = localNow();
   const tomorrow = new Date(Date.parse(`${date}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
   const { listAgendaRange } = await import('./google-calendar.js');
-  const evs = await listAgendaRange(new Date().toISOString(), `${tomorrow}T23:00:00+01:00`, 15).catch(() => null);
-  const e = (evs ?? []).find(x => x.transparency !== 'transparent' && x.start?.dateTime && !ROUTINE.test(x.summary ?? '') && (MEDICAL.test(x.summary ?? '') || !PRIVATE.test(x.summary ?? '')) && !/^(libre|au lit|dodo|sommeil|r[ée]veil|salle|sport)\b/i.test((x.summary ?? '').replace(/^[^\p{L}]+/u, '')));
-  if (!e) return null;
-  const at = new Date(e.start!.dateTime!).toLocaleString('sv-SE', { timeZone: 'Europe/Brussels' }).replace(' ', 'T').slice(0, 16);
-  if (MEDICAL.test(e.summary ?? '')) return { title: 'Rendez-vous', at };
-  return { title: (e.summary ?? '').replace(/^[^\p{L}\d]+/u, '').split(' — ')[0]!.trim().slice(0, 40), at };
+  const evs = await listAgendaRange(new Date().toISOString(), `${tomorrow}T23:00:00+01:00`, 40).catch(() => null);
+  const p = pickAgenda(evs ?? [], Date.now());
+  return p && { title: p.title, at: new Date(p.e.start!.dateTime!).toLocaleString('sv-SE', { timeZone: 'Europe/Brussels' }).replace(' ', 'T').slice(0, 16) };
 }
 
 export async function clientWaiting(): Promise<string> {
@@ -164,14 +171,14 @@ export async function arrivalSpeech(pos: LatLng | null): Promise<string> {
   const { listAgendaRange } = await import('./google-calendar.js');
   const evs = await listAgendaRange(`${tomorrow}T04:00:00+01:00`, `${tomorrow}T23:00:00+01:00`, 20).catch(() => null);
   const items = (evs ?? []).filter(e => e.transparency !== 'transparent' && !ROUTINE.test(e.summary ?? '') && !PRIVATE.test(e.summary ?? '') && !MEDICAL.test(e.summary ?? ''))
-    .slice(0, 2).map(e => (e.summary ?? '').replace(/^[^\p{L}\d]+/u, '').split(' — ')[0]!.trim()).filter(Boolean);
-  const fik = await import('./jarvis4.js').then(m => m.carWidgetData()).catch(() => null) as { nextTitle?: string; nextWhen?: string } | null;
+    .slice(0, 2).map(e => (e.summary ?? '').replace(/^[^\p{L}\d]+/u, '').split(' — ')[0]!.trim()).map(x => (/^belgique$/i.test(x) ? 'le travail' : x)).filter(Boolean);
+  const fik = await import('./jarvis4.js').then(m => m.carWidgetData()).catch(() => null) as { nextLabel?: string; nextTitle?: string; nextWhen?: string } | null;
   const evening = hhmm >= '17:00';
   const parts = [
     evening ? 'Bienvenue à la maison, Monsieur.' : 'Bienvenue à la maison, Monsieur. Petite pause méritée.',
     evening ? 'La journée est terminée. Vous avez tenu, et chaque jour comme celui-ci vous rapproche d\'Oran.' : '',
     items.length ? `Demain, il vous attend : ${items.join(', puis ')}.` : evening ? 'Demain, rien de lourd à l\'agenda.' : '',
-    fik?.nextTitle && fik.nextTitle !== 'Flotte au calme' ? `Côté FIK, prochain mouvement : ${fik.nextTitle}, ${fik.nextWhen}.` : '',
+    fik?.nextTitle && fik.nextLabel === 'PROCHAIN · FIK' ? `Côté FIK, prochain mouvement : ${fik.nextTitle}, ${fik.nextWhen}.` : '',
     evening ? 'Maintenant, la mission, c\'est votre famille. Je garde la boutique.' : 'Je garde la boutique.',
   ];
   return parts.filter(Boolean).join(' ');

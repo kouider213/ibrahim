@@ -5,6 +5,11 @@ Pas encore en ligne (attend le retour de la base).
 - Les boutons s'ouvrent avec les infos déjà sur l'iPhone (moins de 30 min) au lieu d'attendre le serveur.
 - `app-store.ts` : après une lecture en erreur, une clé perso / kouider / widget n'est plus réécrite (avant : journal d'argent remplacé par une seule ligne possible si la base clignotait).
 
+## 18/12/2026 — Widget CarPlay : fini « Rentrez en héros » en plein travail
+- Mode « retour » seulement à partir de 30 min avant la fin du travail (avant : dès qu'il était près du magasin après 11 h).
+- « Ensuite » : seulement ce qui commence après maintenant, jamais « Belgique » ; sinon la suite de sa journée (séance, travail, fin du travail).
+- Salutation sur une ligne ; discours d'arrivée : « prochain mouvement FIK » = vraies locations seulement. Test : car-widget.test.ts.
+
 ## 18/12/2026 — Pannes : plus d'alerte perdue, plus de compteur remis à zéro
 - Module Telegram bloqué (connexion morte) : relancé tout seul après 3 min, jamais pendant un appel ; un message dont l'envoi échoue est gardé et renvoyé.
 - Base coupée : une valeur illisible n'est plus prise pour « vide ». Les ajouts s'ajoutent à la vraie valeur, le reste ne l'écrase jamais (copie `conflit:<clé>` 14 j).

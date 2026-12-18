@@ -30,6 +30,21 @@ export const workStart = (next: string): string | null => {
   return null;
 };
 
+/** Ses heures de travail aujourd'hui ; null = congé, pause ou Oran. */
+export async function workToday(): Promise<{ s: string; e: string } | null> {
+  const { date, weekday } = localNow();
+  const [kd, mr] = await Promise.all([import('./kouider-dossier.js'), import('./morning-routine.js')]);
+  const [cfg, hard, dateOff, from, end, oran] = await Promise.all([mr.getRoutineConfig(), kd.isHardDay(), kd.isDateOff(), kd.dayOffFrom(), kd.workEndToday(), import('./gps-life.js').then(m => m.oranActive())]);
+  if (!cfg.enabled || (cfg.pausedUntil && cfg.pausedUntil >= date) || oran || hard || dateOff) return null;
+  const s = workStart(cfg.days[weekday]?.next ?? ''), e = end ?? from;
+  return s && e && e > s ? { s, e } : null;
+}
+/** Journée de travail pas finie (avant ou pendant, jusqu'à 30 min de la fin) : il ne « rentre » pas, même à côté du magasin. */
+export const workNotDone = (w: { s: string; e: string } | null, hhmm: string): boolean => {
+  const min = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
+  return !!w && min(hhmm) < min(w.e) - 30;
+};
+
 export function buildDay(i: DayInput): DayView {
   const at = (h: string) => localTs(i.date, h), hm = (t: number) => localNow(t).hhmm;
   const spans: Array<{ s: number; e: number; kind: DayKind; label: string }> = [];

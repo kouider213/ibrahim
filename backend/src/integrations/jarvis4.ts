@@ -363,7 +363,8 @@ async function carData(): Promise<Record<string, unknown>> {
   const nowMs = Date.now();
   const H = Number(hhmm.slice(0, 2)), M = Number(hhmm.slice(3, 5)), minNow = H * 60 + M;
   const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
-  const [sun, homeward, prayerData, daysOff, fennecs] = await Promise.all([
+  const hd = await import('./home-day.js');
+  const [sun, nearBack, prayerData, daysOff, fennecs, work] = await Promise.all([
     fetch(`https://api.open-meteo.com/v1/forecast?latitude=${here.lat.toFixed(3)}&longitude=${here.lng.toFixed(3)}&daily=sunrise,sunset&hourly=weather_code,temperature_2m&forecast_days=2&timezone=auto`, { signal: AbortSignal.timeout(5000) })
       .then(r => r.json() as Promise<{ daily?: { sunrise?: string[]; sunset?: string[] }; hourly?: { time: string[]; weather_code: number[]; temperature_2m: number[] } }>)
       .then(j => {
@@ -379,7 +380,10 @@ async function carData(): Promise<Record<string, unknown>> {
     // 05/11 : congé selon l'HEURE (jeudi dès 13h, dimanche dès 18h) + soirée libre après 20h les autres jours
     import('./kouider-dossier.js').then(m => Promise.all([m.isDayOff(), m.isAfterWork()])).then(([off, evening]) => ({ off, evening })).catch(() => ({ off: false, evening: false })),
     fennecsToday(date),
+    hd.workToday().catch(() => null),
   ]);
+  // 18/12 : à 15h27, au travail, il lisait « Rentrez en héros » (isHomeward = près du magasin après 11 h)
+  const homeward = nearBack && !hd.workNotDone(work, hhmm);
   // 04/11 : quand partir / trafic / retard prédit / client qui attend — en mots (car-widget-plus.ts)
   const plus = await import('./car-widget-plus.js');
   const [roadI, waiting, agendaNext] = await Promise.all([
@@ -388,7 +392,7 @@ async function carData(): Promise<Record<string, unknown>> {
     plus.nextAgenda().catch(() => null),
   ]);
   // 18/12 : le ruban de sa journée (formes seulement, aucun nom : les passagers le voient)
-  const ribbon = await Promise.race([import('./home-day.js').then(m => m.homeDay()), new Promise<null>(r => setTimeout(() => r(null), 6000))]).catch(() => null);
+  const ribbon = await Promise.race([hd.homeDay(), new Promise<null>(r => setTimeout(() => r(null), 6000))]).catch(() => null);
   const prayers = prayerData?.timings ?? null;
   const hijri = prayerData?.date?.hijri;
   const ramadan = hijri?.month?.number === 9;
@@ -457,9 +461,11 @@ async function carData(): Promise<Record<string, unknown>> {
     weatherE: phase === 'nuit' && meteo && meteo.code <= 1 ? '🌙' : phase === 'nuit' && meteo && meteo.code <= 3 ? '☁️' : meteo?.e ?? '', weather: [feel, (meteo?.label ?? '').toLowerCase()].filter(Boolean).join(' · '),
     // 03/12 : « Flotte au calme · rien de prévu » alors qu'il avait « Pub TikTok » ce soir → le plus proche entre location et agenda
     ...(() => {
-      const useAgenda = agendaNext && (!m || agendaNext.at < (m.at.length < 16 ? `${m.at}T09:00` : m.at));
+      const useAgenda = agendaNext && (agendaNext.at.slice(0, 10) === date || !ribbon?.next.some(n => n.kind === 'sport' || n.kind === 'work')) && (!m || agendaNext.at < (m.at.length < 16 ? `${m.at}T09:00` : m.at));
       if (useAgenda) return { nextLabel: 'PROCHAIN · AGENDA', nextTitle: agendaNext!.title, nextWhen: whenWords(agendaNext!.at) };
-      if (m) return { nextLabel: 'PROCHAIN · FIK', nextTitle: `${m.k} ${carName(m.car)}`, nextWhen: whenWords(m.at) };
+      if (m && (m.at.slice(0, 10) === date || !ribbon?.next.some(n => n.kind === 'sport' || n.kind === 'work'))) return { nextLabel: 'PROCHAIN · FIK', nextTitle: `${m.k} ${carName(m.car)}`, nextWhen: whenWords(m.at) };
+      const own = ribbon?.next.find(n => n.kind === 'sport' || n.kind === 'work');   // rien d'autre : la suite de SA journée
+      if (own) return { nextLabel: 'PROCHAIN', nextTitle: own.label, nextWhen: whenWords(`${date}T${own.hhmm}`) };
       return { nextLabel: 'PROCHAIN', nextTitle: 'Rien d\'urgent', nextWhen: mode === 'retour' || mode === 'repos' || mode === 'nuit' ? 'la soirée est à vous' : 'je surveille FIK pour vous' };
     })(),
     prayer, jarvis,
