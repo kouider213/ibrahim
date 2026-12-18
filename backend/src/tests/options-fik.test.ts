@@ -42,6 +42,7 @@ await t('outils équipe + options visibles', () => assert.ok(['options_fik', 'eq
 const today = new Date().toISOString().slice(0, 10), before = assocCfg();
 _setAssocCfg({ ...before, active: true, since: today, periods: [{ name: 'Karim', from: today, to: null }] });
 await t('associé activable', () => assert.equal(assocCfg().active, true));
+await t('associé : demandes privées masquées', async () => { const { isSnus } = await import('../integrations/team-fik.js'); const { listWaDemandes } = await import('../integrations/wa-demandes.js'); assert.ok(isSnus('salut tu as du velo ?') && !isSnus('bonjour, une Clio 7 jours')); for (const ch of ['whatsapp', 'tiktok'] as const) { const tout = await listWaDemandes(ch), lui = await runAsAssociate(() => listWaDemandes(ch)); assert.equal(lui.length, tout.filter(d => !isSnus(`${d.chat} ${d.text}`)).length); } });
 await t('associé : page options ouverte, privé fermé', () => { assert.ok(associateRouteAllowed('/api/options/run')); for (const p of ['/api/mon-argent', '/api/liberte', '/api/forme', '/api/taches', '/api/stock', '/api/societe', '/api/planning', '/api/auth/access', '/api/optionsX']) assert.ok(!associateRouteAllowed(p), p); });
 const priv = (await supabase.from('bookings').select('client_name,end_date')).data as Array<{ client_name: string; end_date: string }>;
 const old = [...new Set(priv.filter(b => b.end_date < today).map(b => b.client_name))];
