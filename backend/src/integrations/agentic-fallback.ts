@@ -12,6 +12,7 @@
  *      (les noms changent tous les mois), sautés 15 min sur quota/panne
  *   4. OpenAI gpt-4o (payant — dernier recours si crédits restants)
  */
+import { ruleText } from './rental-rules.js';
 import { backgroundJob } from './bg-context.js';
 import { cleanModelText } from '../utils/clean-text.js';
 import axios from 'axios';
@@ -397,7 +398,7 @@ export async function runAgenticFallback(
   const handoff = await buildHandoffNote(messages).catch(() => '');
   const handoffMsg: OAIMessage[] = handoff ? [{ role: 'system', content: handoff }] : [];
   const fullHistory: OAIMessage[] = [
-    { role: 'system', content: [Dzaryx.SYSTEM_PROMPT as string, systemExtra ?? ''].filter(Boolean).join('\n\n') },
+    { role: 'system', content: [ruleText(Dzaryx.SYSTEM_PROMPT as string), systemExtra ?? ''].filter(Boolean).join('\n\n') },
     ...handoffMsg,
     ...flat,
   ];

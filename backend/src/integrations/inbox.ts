@@ -4,6 +4,7 @@
 // relances du matin, réservations du site en attente, demandes du site. Chaque carte a ses boutons (envoyer, accepter, refuser,
 // réécrire, traduire, vocal, plus tard, conclu / perdu…). Tout ce qui part chez un client part SEULEMENT sur son appui « Envoyer ».
 // État (plus tard, rangé, notes, stats du jour) : app_kv inbox:state.
+import { minAgeAny, minAgeFor } from './rental-rules.js';
 import { kvJson, kvPut, ai } from './ai-util.js';
 import { supabase } from './supabase.js';
 import * as CL from './client-lang.js';
@@ -63,7 +64,7 @@ async function flagsFor(name: string, text: string, at: string): Promise<{ flags
   let bonus = 0;
   const wa = await import('./whatsapp-web.js');
   const age = wa.clientAge(text) ?? wa.birthDateAge(text);
-  if (age !== null && age < 35) { flags.push({ icon: '🔞', label: `${age} ans (< 35)`, tone: 'bad' }); bonus -= 20; }
+  if (age !== null && age < minAgeAny()) { flags.push({ icon: '🔞', label: `${age} ans (< ${minAgeAny()})`, tone: 'bad' }); bonus -= 20; }
   else if (age !== null) flags.push({ icon: '✅', label: `${age} ans`, tone: 'ok' });
   for (const f of wa.redFlags(text)) { flags.push({ icon: '🚩', label: f, tone: 'bad' }); bonus += 30; }
   const prio = await import('./priority-referral.js').then(m => m.findPriority(name)).catch(() => null);
@@ -201,13 +202,13 @@ async function freshDraft(it: InboxItem, how = ''): Promise<string> {
   if (it.kind === 'ttc') return (await import('./tiktok-web.js')).ttDraft({ kind: 'comment', name: it.name, text: it.text });
   const wa = await import('./whatsapp-web.js');
   const age = wa.clientAge(it.text);
-  if (age !== null && age < 35) return wa.declineText(CL.detectClientLang(it.text) === 'darija_latin' ? 'dz' : /[؀-ۿ]/.test(it.text));
+  if (age !== null && age < minAgeAny()) return wa.declineText(CL.detectClientLang(it.text) === 'darija_latin' ? 'dz' : /[؀-ۿ]/.test(it.text));
   const convo = await convoOf(it);
   const cond = await import('./night-guard.js').then(m => m.exactConditions()).catch(() => '');
   const prio = await import('./priority-referral.js').then(m => m.findPriority(it.name).then(p => p ? m.priorityRule(p) : '')).catch(() => '');
   const system = `Tu prépares la réponse ${it.kind === 'lead' ? 'WhatsApp à une demande reçue sur le site' : 'WhatsApp'} de FIK Conciergerie (location de voitures à Oran, départ et retour à l'aéroport d'Oran). Kouider la relira avant envoi.
 Court (1 à 3 phrases), chaleureux, ne redemande jamais ce que le client a déjà donné. ${CL.langRule(it.text)}
-Demande de location sans dates ou sans âge du conducteur → demande-les (35 ans minimum). Pas de prix inventé.
+Demande de location sans dates ou sans âge du conducteur → demande-les (${minAgeFor()} ans minimum). Pas de prix inventé.
 CONDITIONS EXACTES (n'en cite aucune autre, il n'y a AUCUNE caution) :
 ${cond}${prio}
 ${await ND.noDispoRule(it.chat ?? it.name)}

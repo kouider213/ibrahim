@@ -1,6 +1,6 @@
 import { AssocBtn } from '../AssocShare.tsx';
 import { useState, useEffect, useRef, type CSSProperties } from 'react';
-import { apiFetch, business, getOrCreateSessionId, type Car, type FleetIntel, type SiteProperty, type SaleVehicle, type InspectionResult, type DamageBox } from '../../services/api.ts';
+import { apiFetch, business, getOrCreateSessionId, type Car, type RentalRules, type FleetIntel, type SiteProperty, type SaleVehicle, type InspectionResult, type DamageBox } from '../../services/api.ts';
 import { SkeletonCards } from '../ui/Premium.tsx';
 import { T, tone, PageHeader, Segmented, Chips, Kpi, Badge, Btn, ActionBtn, Toggle, Sheet, Field, inputStyle, Empty, Toast, SectionTitle, HeadBtn } from '../ui/Kit.tsx';
 import PhotoGallery, { type GalleryKind } from '../ui/PhotoGallery.tsx';
@@ -33,6 +33,9 @@ export default function FleetScreen({ actor = 'kouider' }: { actor?: string }) {
   const [editCar, setEditCar] = useState<Car | null>(null);
   const [formCar, setFormCar] = useState<Car | 'new' | null>(null);   // fiche complète (ajout / modification)
   const [bookCar, setBookCar] = useState<Car | null>(null);
+  const [rules, setRules] = useState<RentalRules | null>(null);
+  const [rulesOpen, setRulesOpen] = useState(false);
+  useEffect(() => { if (actor === 'kouider') business.carRules().then(r => setRules(r.rules)).catch(() => {}); }, [actor]);
   const [detail, setDetail] = useState<Car | null>(null);
   const [gallery, setGallery] = useState<{ kind: GalleryKind; id: string; name: string } | null>(null);
   const [counts, setCounts] = useState<{ immo?: number; vente?: number }>({});
@@ -125,6 +128,13 @@ export default function FleetScreen({ actor = 'kouider' }: { actor?: string }) {
           </button>
         )}
         {videoInsp && <Sheet title="État des lieux en vidéo" onClose={() => setVideoInsp(false)}><VideoInspection /></Sheet>}
+        {actor === 'kouider' && rules && (
+          <button onClick={() => setRulesOpen(true)} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, padding: '12px 14px', borderRadius: 16, border: '1px solid var(--dz-card-line)', background: 'var(--dz-card-bg)', color: T.text, fontFamily: T.font, fontSize: 14.5, fontWeight: 650, textAlign: 'left', cursor: 'pointer' }}>
+            <span style={{ width: 38, height: 38, borderRadius: 12, background: 'rgba(var(--dz-ink-rgb),0.06)', display: 'grid', placeItems: 'center', flexShrink: 0 }}><Icon name="shield" size={19} /></span>
+            <span style={{ minWidth: 0 }}>Conditions de location<br /><span style={{ fontSize: 12.5, fontWeight: 500, color: T.muted }}>Dès {rules.min_age} ans · passeport {rules.passport ? 'gardé' : 'rendu'}{Object.keys(rules.cars).length ? ` · ${Object.keys(rules.cars).length} exception${Object.keys(rules.cars).length > 1 ? 's' : ''}` : ''}</span></span>
+          </button>
+        )}
+        {rulesOpen && rules && <RulesSheet rules={rules} onClose={() => setRulesOpen(false)} onSaved={r => { setRules(r); setRulesOpen(false); setMsg('✅ Conditions changées partout'); }} />}
         {/* Chiffres clés */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 10, marginBottom: 14 }}>
           <Kpi value={<>{availCount}<span style={{ fontSize: 15, color: T.faint, fontWeight: 600 }}> / {cars.length}</span></>} label="Disponibles" color={T.ok} sub={rentedCount || unavailCount ? [rentedCount ? `${rentedCount} en location` : '', unavailCount - rentedCount > 0 ? `${unavailCount - rentedCount} à l'arrêt` : ''].filter(Boolean).join(' · ') : 'Tout le parc est libre'} />
@@ -249,10 +259,11 @@ export default function FleetScreen({ actor = 'kouider' }: { actor?: string }) {
         <CarFormModal
           car={formCar === 'new' ? null : (cars.find(c => c.id === formCar.id) ?? formCar)}
           onClose={() => setFormCar(null)}
-          onSaved={(saved, isNew) => {
+          onSaved={(saved, isNew, note) => {
+            if (actor === 'kouider') business.carRules().then(r => setRules(r.rules)).catch(() => {});
             setFormCar(null);
             setCars(cs => isNew ? [...cs, saved] : cs.map(c => c.id === saved.id ? saved : c));
-            if (isNew) { setMsg(`✅ ${saved.name} ajoutée au site — ajoute les photos`, 3500); setGallery({ kind: 'car', id: saved.id, name: saved.name }); }
+            if (isNew) { setMsg(note ?? `✅ ${saved.name} ajoutée au site — ajoute les photos`, note ? 8000 : 3500); setGallery({ kind: 'car', id: saved.id, name: saved.name }); }
             else setMsg('✅ Fiche mise à jour partout (site, Dzaryx)');
           }}
         />
@@ -682,7 +693,35 @@ function Pills({ items, value, onChange }: { items: [string, string][]; value: s
     </div>
   );
 }
-function CarFormModal({ car, onClose, onSaved }: { car: Car | null; onClose: () => void; onSaved: (c: Car, isNew: boolean) => void }) {
+const AGES: [string, string][] = [['21', '21 ans'], ['23', '23 ans'], ['25', '25 ans'], ['28', '28 ans'], ['30', '30 ans'], ['35', '35 ans']];
+function RulesSheet({ rules, onClose, onSaved }: { rules: RentalRules; onClose: () => void; onSaved: (r: RentalRules) => void }) {
+  const [age, setAge] = useState(String(rules.min_age));
+  const [pass, setPass] = useState(rules.passport ? 'oui' : 'non');
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState('');
+  const ex = Object.entries(rules.cars);
+  const n = Number(age), ok = n >= 18 && n <= 80;
+  const save = async () => {
+    if (!ok) { setErr('L\'âge doit être entre 18 et 80 ans.'); return; }
+    setSaving(true); setErr('');
+    try { onSaved((await business.setCarRules({ min_age: n, passport: pass === 'oui' })).rules); } catch { setErr('Échec de l\'enregistrement. Réessaie.'); setSaving(false); }
+  };
+  return (
+    <Sheet title="Conditions de location" subtitle="Changé ici = changé partout : site, réponses aux clients, contrats" onClose={onClose}
+      footer={<><Btn variant="ghost" onClick={onClose} style={{ flex: 1 }}>Annuler</Btn><Btn variant="primary" onClick={() => void save()} disabled={saving} style={{ flex: 2 }}>{saving ? 'Enregistrement…' : 'Changer partout'}</Btn></>}>
+      <Field label="Âge minimum, toutes les voitures"><Pills items={AGES} value={age} onChange={setAge} />
+        <input value={age} onChange={e => setAge(e.target.value.replace(/\D/g, '').slice(0, 2))} inputMode="numeric" aria-label="Autre âge" style={{ ...inputStyle, marginTop: 8 }} /></Field>
+      <Field label="Passeport du client"><Pills items={[['oui', 'On le garde'], ['non', 'On le rend']]} value={pass} onChange={setPass} /></Field>
+      {ok && n < 35 && <div style={{ fontSize: 13, lineHeight: 1.45, color: T.warn, marginBottom: 12 }}>Vérifie que l'assurance de chaque voiture accepte un conducteur de {n} ans.</div>}
+      <Field label="Exceptions par voiture">
+        {ex.length ? ex.map(([id, c]) => <InfoRow key={id} label={c.name} value={`${c.min_age ?? rules.min_age} ans · passeport ${(c.passport ?? rules.passport) ? 'gardé' : 'rendu'}`} />)
+          : <div style={{ fontSize: 13, color: T.muted, lineHeight: 1.45 }}>Aucune. Pour une de tes voitures, ouvre-la et appuie sur Modifier.</div>}
+      </Field>
+      {err && <div style={{ fontSize: 13.5, fontWeight: 600, color: T.bad, textAlign: 'center' }}>{err}</div>}
+    </Sheet>
+  );
+}
+function CarFormModal({ car, onClose, onSaved }: { car: Car | null; onClose: () => void; onSaved: (c: Car, isNew: boolean, note?: string) => void }) {
   const isNew = !car;
   const [name, setName] = useState(car?.name ?? '');
   const [category, setCategory] = useState(car?.category ?? 'citadine');
@@ -710,6 +749,16 @@ function CarFormModal({ car, onClose, onSaved }: { car: Car | null; onClose: () 
       else if (car && car.base_price === 0) setWho('moi');
     }).catch(() => {});
   }, [car]);
+  // 18/12 : exception aux conditions pour cette voiture (âge, passeport)
+  const [gen, setGen] = useState<RentalRules | null>(null);
+  const [ageR, setAgeR] = useState('');   // '' = comme les autres
+  const [passR, setPassR] = useState('');
+  useEffect(() => { business.carRules().then(r => { setGen(r.rules); const x = car ? r.rules.cars[car.id] : undefined; setAgeR(x?.min_age != null ? String(x.min_age) : ''); setPassR(x?.passport == null ? '' : x.passport ? 'oui' : 'non'); }).catch(() => {}); }, [car]);
+  const syncRules = async (id: string) => {
+    const x = gen?.cars[id]; if (!gen) return;
+    if (ageR === (x?.min_age != null ? String(x.min_age) : '') && passR === (x?.passport == null ? '' : x.passport ? 'oui' : 'non')) return;
+    await business.setCarRules({ car_id: id, min_age: ageR ? Number(ageR) : null, passport: passR ? passR === 'oui' : null });
+  };
   const c = client ? Number(client) : null;
   const o = who === 'moi' ? 0 : mode === 'pct' && c != null && pct !== '' ? Math.round(c * (1 - Number(pct) / 100) * 100) / 100 : owner ? Number(owner) : null;
   const marge = o != null && c != null ? c - o : null;
@@ -747,11 +796,14 @@ function CarFormModal({ car, onClose, onSaved }: { car: Car | null; onClose: () 
         delete payload.currency;   // le serveur force EUR à la création
         const r = await business.createCar(payload);
         await syncWho(r.car.id).catch(() => {});
-        onSaved(r.car, true);
+        // La voiture est déjà créée : un échec ici ne doit pas la faire créer deux fois
+        const rulesOk = await syncRules(r.car.id).then(() => true).catch(() => false);
+        onSaved(r.car, true, rulesOk ? undefined : '⚠️ Voiture ajoutée, mais ses conditions (âge, passeport) ne sont pas enregistrées : rouvre sa fiche.');
       } else {
         if (!desc.trim()) delete payload.description;
         const r = await business.updateCar(car.id, payload);
         await syncWho(car.id).catch(() => {});
+        await syncRules(car.id);
         onSaved(r.car ?? { ...car, ...payload } as Car, false);
       }
     } catch { setErr('Échec de l\'enregistrement. Réessaie.'); setSaving(false); }
@@ -794,6 +846,8 @@ function CarFormModal({ car, onClose, onSaved }: { car: Car | null; onClose: () 
           <span style={{ fontSize: 20, fontWeight: 800, color: marge > 0 ? T.ok : T.bad }}>{marge > 0 ? '+' : ''}{fmt(marge)} €/j</span>
         </div>
       )}
+      {gen && <Field label="Âge minimum pour cette voiture" hint={ageR && Number(ageR) < 35 ? 'Vérifie que son assurance accepte cet âge.' : undefined}><Pills items={[['', `Comme les autres (${gen.min_age} ans)`], ...AGES.filter(a => a[0] !== String(gen.min_age) || a[0] === ageR), ...(ageR && !AGES.some(a => a[0] === ageR) ? [[ageR, `${ageR} ans`] as [string, string]] : [])]} value={ageR} onChange={setAgeR} /></Field>}
+      {gen && <Field label="Passeport du client"><Pills items={[['', `Comme les autres (${gen.passport ? 'gardé' : 'rendu'})`], ['oui', 'On le garde'], ['non', 'On le rend']]} value={passR} onChange={setPassR} /></Field>}
       <Field label="Description (affichée sur le site, traduite en anglais/arabe)" hint={isNew && !desc ? 'Laisse vide : Dzaryx en écrit une automatiquement.' : undefined}>
         <textarea value={desc} onChange={e => setDesc(e.target.value)} rows={6} placeholder="Quelques lignes sur la voiture…" style={{ ...inputStyle, height: 'auto', minHeight: 130, resize: 'vertical', lineHeight: 1.45, paddingTop: 10 }} />
       </Field>

@@ -1,6 +1,7 @@
 // 24/11 Kouider : « les demandes WhatsApp vont dans les DEMANDES aussi » (avant : seulement celles du site).
 // Une fiche par discussion WhatsApp tant qu'elle est ouverte ; un nouveau message du même client met la fiche à jour.
 // Stockage : app_kv (clé wa:demandes ; tt:demandes pour TikTok, 24/11), pas de table Supabase à créer.
+import { minAgeAny } from './rental-rules.js';
 import { kvGet, kvSet } from './app-store.js';
 import { inAssociateContext, assocSince } from '../auth/associate.js';
 import { itemMode, chatId, sectionOpen } from '../auth/assoc-scope.js';
@@ -127,7 +128,7 @@ export function deleteWaDemande(id: string, ch: Channel = 'whatsapp'): Promise<b
 async function saysOldEnough(text: string): Promise<boolean> {
   const wa = await import('./whatsapp-web.js');
   const a = wa.birthDateAge(text) ?? wa.clientAge(text);
-  return a !== null && a >= 35;
+  return a !== null && a >= minAgeAny();
 }
 
 /** Même client ? Nom de discussion identique, ou mêmes 9 derniers chiffres pour un numéro. */

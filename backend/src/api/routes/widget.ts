@@ -1,4 +1,5 @@
 ﻿import { Router } from 'express';
+import { ruleText, rulesPrompt } from '../../integrations/rental-rules.js';
 import { env } from '../../config/env.js';
 import { supabase } from '../../integrations/supabase.js';
 import { callGroq, isGroqAvailable } from '../../integrations/llm-router.js';
@@ -199,7 +200,7 @@ router.post('/chat', async (req, res) => {
 
   try {
     const fleetContext = await getLiveFleetContext();
-    const systemPrompt = WIDGET_BASE_PROMPT + fleetContext;
+    const systemPrompt = `${ruleText(WIDGET_BASE_PROMPT)}\n${rulesPrompt()}\n${fleetContext}`;
     const lastUserMsg  = message.trim().slice(0, 500);
 
     let text = '';

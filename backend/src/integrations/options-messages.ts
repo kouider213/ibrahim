@@ -1,6 +1,7 @@
 // Messages clients prêts à envoyer (page OPTIONS, 18/12). Jamais envoyés tout seuls : Kouider copie ou ouvre WhatsApp.
 // Uniquement les conditions exactes de FIK (35 ans, aucune caution, acompte 3 jours déduit, km illimité, aéroport d'Oran gratuit),
 // et jamais « la voiture est disponible » (règle no-dispo).
+import { ruleText } from './rental-rules.js';
 export type Lang = 'fr' | 'en' | 'ar';
 export interface MsgCtx { name: string; car: string; start: string; end: string; acompte: string; solde: string; jours: number; review: string }
 export interface MsgDef { id: string; title: string; hint: string; client: boolean; text: Record<Lang, (c: MsgCtx) => string> }
@@ -9,7 +10,7 @@ const hi = { fr: (c: MsgCtx) => `Bonjour${c.name ? ` ${c.name}` : ''},`, en: (c:
 const by = { fr: '\n\nFIK Conciergerie, Oran', en: '\n\nFIK Conciergerie, Oran', ar: '\n\nFIK Conciergerie، وهران' };
 const m = (id: string, title: string, hint: string, client: boolean, fr: (c: MsgCtx) => string, en: (c: MsgCtx) => string, ar: (c: MsgCtx) => string): MsgDef => ({
   id, title, hint, client,
-  text: { fr: c => `${hi.fr(c)}\n\n${fr(c)}${by.fr}`, en: c => `${hi.en(c)}\n\n${en(c)}${by.en}`, ar: c => `${hi.ar(c)}\n\n${ar(c)}${by.ar}` },
+  text: { fr: c => ruleText(`${hi.fr(c)}\n\n${fr(c)}${by.fr}`), en: c => ruleText(`${hi.en(c)}\n\n${en(c)}${by.en}`), ar: c => ruleText(`${hi.ar(c)}\n\n${ar(c)}${by.ar}`) },
 });
 
 export const MESSAGES: MsgDef[] = [
@@ -53,7 +54,7 @@ export const MESSAGES: MsgDef[] = [
     () => 'Pas de souci pour le retard de votre vol, cela arrive. Envoyez-nous la nouvelle heure d\'arrivée et prévenez-nous à l\'atterrissage.',
     () => 'No problem about your flight delay, it happens. Send us the new arrival time and message us when you land.',
     () => 'لا مشكلة في تأخر الرحلة. أرسل لنا ساعة الوصول الجديدة وراسلنا عند الهبوط.'),
-  m('msg_age', 'Refuser poliment (moins de 35 ans)', 'La vraie raison : les assurances', false,
+  m('msg_age', 'Refuser poliment (conducteur trop jeune)', 'La vraie raison : les assurances', false,
     () => 'Merci pour votre demande. Nos assurances exigent un conducteur d\'au moins 35 ans, nous ne pouvons donc pas vous louer de voiture. Si une personne de 35 ans ou plus conduit et signe le contrat, nous pouvons étudier la demande à son nom.',
     () => 'Thank you for your request. Our insurance requires a driver aged 35 or over, so we cannot rent you a car. If someone aged 35 or over drives and signs the contract, we can look at the request in their name.',
     () => 'شكرًا على طلبك. التأمين يشترط أن يكون عمر السائق 35 سنة على الأقل، لذلك لا يمكننا الكراء لك. إذا كان شخص عمره 35 سنة أو أكثر هو من يسوق ويوقع العقد، يمكننا دراسة الطلب باسمه.'),

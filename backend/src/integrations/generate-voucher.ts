@@ -1,4 +1,5 @@
 ﻿import PDFDocument from 'pdfkit';
+import { ruleText } from './rental-rules.js';
 import { relinkText } from './private-files.js';
 import Anthropic from '@anthropic-ai/sdk';
 import { supabase } from './supabase.js';
@@ -240,7 +241,7 @@ function buildPDF(booking: Record<string, unknown>, passport: Record<string, str
     sectionTitle(doc, 'CONDITIONS DE LOCATION');
     doc.font('Helvetica').fontSize(9).fillColor('#444444')
       .text('1. Le vehicule doit etre restitue avec le meme niveau de carburant qu\'a la prise en charge.')
-      .text('2. Le passeport du locataire est conserve par l\'agence pendant toute la duree de la location.')
+      .text(ruleText('2. Le passeport du locataire est conserve par l\'agence pendant toute la duree de la location.', String((booking as Record<string, unknown>)['car_id'] ?? '')))
       .text('3. Tout depassement de la date de retour sera facture au tarif journalier en vigueur.')
       .text("4. L'agence decline toute responsabilite en cas d'infraction commise pendant la location.")
       .text('5. En cas de panne ou accident, contacter immediatement l\'agence.');

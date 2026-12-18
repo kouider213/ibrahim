@@ -1,3 +1,4 @@
+import { applyRules, minAgeAny } from '../integrations/rental-rules.js';
 import { chat } from '../integrations/claude-api.js';
 import { detectLanguage, isBookingRequest, isComplaint } from '../integrations/whatsapp.js';
 import type { Lang } from '../integrations/whatsapp.js';
@@ -32,11 +33,11 @@ const DECLINE_MESSAGES: Record<Lang, string> = {
 };
 
 export function shouldDeclineAge(age: number | undefined): boolean {
-  return typeof age === 'number' && age < 35;
+  return typeof age === 'number' && age < minAgeAny();
 }
 
 export function getDeclineMessage(lang: Lang = 'fr'): string {
-  return DECLINE_MESSAGES[lang] ?? DECLINE_MESSAGES['fr'];
+  return applyRules(DECLINE_MESSAGES[lang] ?? DECLINE_MESSAGES['fr'], minAgeAny(), true);
 }
 
 export async function extractClientInfo(text: string): Promise<ExtractedClientInfo> {

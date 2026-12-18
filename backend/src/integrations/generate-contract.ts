@@ -1,3 +1,4 @@
+import { ruleText } from './rental-rules.js';
 import PDFDocument from 'pdfkit';
 import { supabase } from './supabase.js';
 import { rentalDays } from './finance.js';
@@ -133,7 +134,7 @@ function buildContractPDF(booking: Record<string, unknown>, contractNumber: stri
     ];
 
     for (const clause of cg) {
-      doc.text(clause, 55, doc.y, { width: 490 });
+      doc.text(ruleText(clause, String(booking['car_id'] ?? '')), 55, doc.y, { width: 490 });
       doc.moveDown(0.3);
     }
 

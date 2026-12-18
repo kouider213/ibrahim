@@ -3,7 +3,7 @@
 // UNE seule fiche société, rangée dans site_settings.content.company (le site la lit aussi) → brand-info (PDF), site, factures.
 // Règles algériennes codées comme RÉGLAGES (statut, taux de TVA) et pas en dur : à valider avec un comptable.
 import { supabase } from './supabase.js';
-import { kvGet, kvSet } from './app-store.js';
+import { kvGet, kvGetStrict, kvSet } from './app-store.js';
 import { localNow } from './morning-routine.js';
 
 export type CompanyStatus = 'aucun' | 'auto_entrepreneur' | 'personne_physique' | 'eurl' | 'sarl' | 'snc' | 'spa';
@@ -38,13 +38,15 @@ const FIELD_LABEL: Record<string, string> = {
   emailPro: 'email pro', dateCreation: 'date de création', prep: 'étapes',
 };
 
+async function bankInfo(): Promise<Pick<Company, 'rib' | 'banque'>> { const r = await kvGetStrict('company:bank'); return r ? JSON.parse(r) as Pick<Company, 'rib' | 'banque'> : {}; }
+
 let cache: { at: number; c: Company } | null = null;
 export async function getCompany(): Promise<Company> {
   if (cache && Date.now() - cache.at < 5 * 60_000) return cache.c;
   const { data } = await supabase.from('site_settings').select('content').eq('id', 1).single();
   const content = (data?.content ?? {}) as { company?: Company; rc?: string; nif?: string };
   // Anciennes cases RC / NIF de l'admin du site : reprises si la fiche est vide
-  const c: Company = { status: 'aucun', ...(content.company ?? {}) };
+  const c: Company = { status: 'aucun', ...(content.company ?? {}), ...(await bankInfo()) };
   if (!c.rc && content.rc?.trim()) c.rc = content.rc.trim();
   if (!c.nif && content.nif?.trim()) c.nif = content.nif.trim();
   cache = { at: Date.now(), c };
@@ -88,7 +90,7 @@ export function checkCompany(c: Company): string[] {
 export async function setCompany(patch: Partial<Company>): Promise<{ company: Company; warnings: string[] }> {
   const { data } = await supabase.from('site_settings').select('content').eq('id', 1).single();
   const content = { ...((data?.content ?? {}) as Record<string, unknown>) };
-  const cur: Company = { status: 'aucun', ...((content['company'] ?? {}) as Partial<Company>) };
+  const cur: Company = { status: 'aucun', ...((content['company'] ?? {}) as Partial<Company>), ...(await bankInfo()) };
   const next: Company = { ...cur };
   for (const [k, v] of Object.entries(patch)) {
     if (!(k in FIELD_LABEL)) continue;
@@ -100,7 +102,10 @@ export async function setCompany(patch: Partial<Company>): Promise<{ company: Co
   }
   if (next.status === 'auto_entrepreneur') next.tva = 0;
   next.updatedAt = new Date().toISOString();
-  content['company'] = next;
+  // 18/12 : RIB et banque à part — site_settings est lu par tous les visiteurs du site
+  const { rib, banque, ...open } = next;
+  if (rib !== cur.rib || banque !== cur.banque) await kvSet('company:bank', JSON.stringify({ rib, banque }));
+  content['company'] = open;
   // Les cases RC / NIF de l'admin du site restent synchronisées (pied de page du site, mentions légales)
   content['rc'] = next.rc ?? ''; content['nif'] = next.nif ?? '';
   const { error } = await supabase.from('site_settings').update({ content }).eq('id', 1);

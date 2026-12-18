@@ -22,6 +22,9 @@ export async function privacyCheck(): Promise<{ ok: boolean; info: string }> {
   const { data: buckets, error } = await supabase.storage.listBuckets(); if (error) return { ok: false, info: `dossiers illisibles : ${error.message}` };
   const bad = (buckets ?? []).filter(b => b.public && PRIVATE_BUCKETS.includes(b.name)).map(b => `dossier ${b.name}`);
   const key = await siteKey(); if (!key) return { ok: !bad.length, info: bad.length ? `à fermer : ${bad.join(', ')}` : 'dossiers privés OK (clé du site non trouvée, tables non testées)' };
+  const { data: st } = await supabase.from('site_settings').select('content').eq('id', 1).single();
+  const pub = (st?.content ?? {}) as { profit?: unknown; company?: { rib?: string } };
+  if (pub.profit || pub.company?.rib) bad.push('réglages du site (bénéfices ou RIB)');
   const base = env.SUPABASE_URL, k = env.SUPABASE_SERVICE_KEY;
   const api = await (await get(`${base}/rest/v1/`, { apikey: k, Authorization: `Bearer ${k}` })).json() as { paths?: Record<string, unknown> };
   const tables = Object.keys(api.paths ?? {}).filter(p => p !== '/' && !p.startsWith('/rpc/')).map(p => p.slice(1));

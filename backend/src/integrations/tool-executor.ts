@@ -4,6 +4,7 @@
  * PROPRIETARY — ALL RIGHTS RESERVED — UNAUTHORIZED USE PROHIBITED
  * Signature: DZX-FK-OAN-2024-K7X9M2Q1
  */
+import { ageNote, carsForAge, loadRules, minAgeAny, minAgeFor, onlySomeCars, ruleText } from './rental-rules.js';
 import { relink, relinkText } from './private-files.js';
 import { businessMentorTool } from './business-mentor.js';
 import { OWN_TOOLS, ownTool } from './assoc-own.js';
@@ -436,8 +437,8 @@ async function _dispatch(
         // Client refusé pour l'âge (< 35) sur ce numéro → bloqué, sauf accord EXPLICITE de Kouider (07/11, anti-contournement)
         if (input['client_phone'] && input['refus_age_leve'] !== true) {
           const ref = await import('./whatsapp-web.js').then(m => m.ageRefusal(String(input['client_phone']))).catch(() => null);
-          if (ref) return `❌ Réservation BLOQUÉE : ce numéro (${ref.chat}) a dit avoir ${ref.age} ans sur WhatsApp et a été refusé (assurance 35 ans). `
-            + 'Risque qu\'il loue avec les papiers d\'un proche. Dis-le à Kouider. Seulement s\'il confirme clairement que le VRAI conducteur a 35 ans+ et viendra lui-même → relance create_booking avec refus_age_leve:true.';
+          if (ref) return `❌ Réservation BLOQUÉE : ce numéro (${ref.chat}) a dit avoir ${ref.age} ans sur WhatsApp et a été refusé (minimum ${minAgeAny()} ans). `
+            + `Risque qu'il loue avec les papiers d'un proche. Dis-le à Kouider. Seulement s'il confirme clairement que le VRAI conducteur a ${minAgeAny()} ans+ et viendra lui-même → relance create_booking avec refus_age_leve:true.`;
         }
         const risk = await clientRisk(String(input['client_name'] ?? ''), input['client_phone'] as string | undefined).catch(() => null);
         const res = await createBooking(input, sessionId);
@@ -992,6 +993,11 @@ async function createBooking(input: Record<string, unknown>, sessionId?: string)
     carId = carMatch.id;
   }
   if (!carId) return '❌ car_id ou car_name manquant — spécifie la voiture';
+  // 18/12 : âge minimum de CETTE voiture (règle générale ou exception du PARC)
+  const ageIn = Number(input['client_age']) || null;
+  await loadRules();
+  if (ageIn && ageIn < minAgeFor(carId) && input['refus_age_leve'] !== true)
+    return `❌ Réservation pas créée : ${ageIn} ans, il faut ${minAgeFor(carId)} ans pour cette voiture.${onlySomeCars(ageIn) ? ` Possible à son âge : ${carsForAge(ageIn).map(c => c.name).join(', ')}.` : ''} Seulement si Kouider confirme clairement quand même → relance avec refus_age_leve:true.`;
 
   const VALID_STATUSES = ['CONFIRMED', 'PENDING', 'ACTIVE', 'COMPLETED', 'REJECTED'];
   const status = (input['status'] as string) ?? 'CONFIRMED';
@@ -1308,7 +1314,6 @@ function yearsSince(d: Date | null): number | null {
   return a;
 }
 
-const MIN_AGE = 35;  // assurance Fik Conciergerie
 
 /**
  * Scan d'une pièce (passeport/permis) → extraction + âge + contrôle assurance + validité.
@@ -1410,9 +1415,9 @@ export async function scanIdentity(
     }
   }
 
-  const ageLine = age == null ? '• Âge: illisible ⚠️ (vérifie manuellement le minimum 35 ans)'
-    : age >= MIN_AGE ? `• Âge: ${age} ans ✅ (assurance OK, min ${MIN_AGE})`
-    : `• Âge: ${age} ans ⛔ REFUS — sous le minimum assurance (${MIN_AGE} ans). NE PAS louer.`;
+  const ageLine = age == null ? `• Âge: illisible ⚠️ (vérifie manuellement le minimum ${minAgeAny()} ans)`
+    : age >= minAgeAny() ? `• Âge: ${age} ans ${onlySomeCars(age) ? ageNote(age) : `✅ (assurance OK, min ${minAgeFor()})`}`
+    : `• Âge: ${age} ans ⛔ REFUS — sous le minimum assurance (${minAgeAny()} ans). NE PAS louer.`;
   const expLine = expired == null ? '' : expired
     ? `\n• ${isPermis ? 'Permis' : 'Document'} EXPIRÉ (${data['date_expiration']}) ⛔`
     : `\n• Valide jusqu'au ${data['date_expiration']} ✅`;
@@ -1428,8 +1433,8 @@ export async function scanIdentity(
   if (opts.clientPhone) {
     const wa = await import('./whatsapp-web.js');
     const ref = await wa.ageRefusal(opts.clientPhone).catch(() => null);
-    if (ref && (age == null || age >= MIN_AGE)) fraudLine += `\n• ⚠️ ARNAQUE POSSIBLE : ce numéro a dit avoir ${ref.age} ans (refusé). Ces papiers sont sûrement ceux d'un proche : ne loue qu'au conducteur, présent avec SES papiers.`;
-    if (age != null && age < MIN_AGE) await wa.markAgeRefused(opts.clientPhone, age).catch(() => {});
+    if (ref && (age == null || age >= minAgeAny())) fraudLine += `\n• ⚠️ ARNAQUE POSSIBLE : ce numéro a dit avoir ${ref.age} ans (refusé). Ces papiers sont sûrement ceux d'un proche : ne loue qu'au conducteur, présent avec SES papiers.`;
+    if (age != null && age < minAgeAny()) await wa.markAgeRefused(opts.clientPhone, age).catch(() => {});
   }
 
   return [
@@ -1440,7 +1445,7 @@ export async function scanIdentity(
     savedToFile ? `📁 Enregistré dans le dossier de ${nom} (DOCS).` : '',
     linkedToBooking ? `🔗 Passeport rattaché à la réservation de ${nom}.` : '',
     ``,
-    age != null && age < MIN_AGE
+    age != null && age < minAgeAny()
       ? `⛔ Client trop jeune pour l'assurance — je ne crée pas de réservation.`
       : linkedToBooking
         ? `✅ Passeport enregistré sur la réservation existante de ${nom}. Rien d'autre à faire.`
@@ -3310,7 +3315,7 @@ async function generateContractTool(input: Record<string, unknown>, _sessionId?:
     `💶 Total:      ${total}€${paid > 0 ? ` | Acompte: ${paid}€ | Reste: ${reste}€` : ''}`,
     `🔢 Contrat:    ${contractNumber}`,
     `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`,
-    `📋 Conditions: passeport conservé pendant location`,
+    ruleText('📋 Conditions: passeport conservé pendant location', String((bk as Record<string, unknown>)['car_id'] ?? '')),
     `📍 FIK Conciergerie Oran — AutoLux Location`,
   ].join('\n');
 
