@@ -82,6 +82,7 @@ export interface Snap {
   jobs?: Array<{ id: string; title: string; status: string; updatedAt: string }>;
   deals?: Array<{ id: string; title: string; etat: string; at: string }>;
   prospects?: Array<{ id: string; company: string; status: string; replied_at: string }>;
+  demos?: Array<{ slug: string; name: string; createdAt: string }>;
   siteMsgs?: Array<{ id: string; site: string; name: string; at: string }>;
 }
 const SRC: Record<string, string> = { whatsapp: 'WhatsApp', tiktok: 'TikTok', booking: 'Réservation site', lead: 'Demande site', dossier: 'Dossier', import: 'Importation' };
@@ -141,6 +142,7 @@ export function diff(snap: Snap, st: State, now: number, date: string, hm: strin
     return c ? { kind: 'affaires', title: c === 'new' ? 'Nouvelle voiture à suivre' : `Voiture ${ETAT[d.etat] ?? 'mise à jour'}`, body: d.title, page: 'flip' } : null;
   });
   run('prospects', snap.prospects, p => (changed(`s:${p.id}`, p.replied_at) && recent(p.replied_at, 48) ? { kind: 'affaires', title: `${p.company} a répondu`, body: p.status === 'interesse' ? 'Intéressé : réponse à valider.' : p.status === 'refus' ? 'Pas intéressé.' : 'Réponse à lire.', page: 'demarchage' } : null));
+  run('demos', snap.demos, d => (changed(`x:${d.slug}`, '1') && recent(d.createdAt, 24) ? { kind: 'affaires', title: 'Démo de site prête', body: `${d.name} : le lien est dans Sites clients`, page: 'sites' } : null));
   run('siteMsgs', snap.siteMsgs, m => (changed(`m:${m.id}`, '1') && recent(m.at, 48) ? { kind: 'affaires', title: `Message sur le site ${m.site}`, body: `De ${m.name}`, page: 'sites' } : null));
   return out;
 }
@@ -178,7 +180,7 @@ async function read(): Promise<Snap> {
   const safe = async <T>(name: string, f: () => Promise<T>): Promise<T | undefined> => { try { return await f(); } catch (e) { console.warn(`[assoc-notifs] ${name}:`, e instanceof Error ? e.message : e); return undefined; } };
   const rows = async <T>(q: PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<T[]> => { const { data, error } = await q; if (error) throw new Error(error.message); return (data ?? []) as T[]; };
   const weekAgo = new Date(Date.now() - 7 * 24 * H).toISOString();
-  const [demandes, bookings, reviews, tasks, events, pubs, jobs, deals, prospects, siteMsgs] = await Promise.all([
+  const [demandes, bookings, reviews, tasks, events, pubs, jobs, deals, prospects, demos, siteMsgs] = await Promise.all([
     safe('demandes', async () => (await import('../api/routes/demandes.js')).collectDemandes()),
     safe('bookings', async () => (await rows<Record<string, unknown> & { cars?: { name?: string } }>(supabase.from('bookings')
       .select('id, client_name, status, start_date, end_date, final_price, paid_amount, payment_status, created_at, cars(name)').order('start_date', { ascending: false }).limit(150)))
@@ -195,12 +197,13 @@ async function read(): Promise<Snap> {
     safe('jobs', async () => (await (await import('../marketing/video-studio.js')).listStudioJobs()).jobs),
     safe('deals', async () => (await (await import('./flip.js')).flipDeals()).map(d => ({ id: d.id, title: d.title, etat: d.etat, at: d.at }))),
     safe('prospects', () => rows<NonNullable<Snap['prospects']>[number]>(supabase.from('prospects').select('id, company, status, replied_at').gte('replied_at', weekAgo).limit(50))),
+    safe('demos', () => kvJson<NonNullable<Snap['demos']>>('demo:sites', [])),
     safe('siteMsgs', async () => {
       const sites = await kvJson<Array<{ id: string; name: string }>>('fik:sites', []), { listMessages } = await import('./client-sites.js');
       return (await Promise.all(sites.map(async x => (await listMessages(x.id)).slice(0, 10).map(m => ({ id: m.id, site: x.name, name: m.name, at: m.at }))))).flat();
     }),
   ]);
-  return { demandes, bookings, reviews, tasks, events, jobs, deals, prospects, siteMsgs,
+  return { demandes, bookings, reviews, tasks, events, jobs, deals, prospects, demos, siteMsgs,
     planned: pubs?.planned.map(p => ({ id: p.id, title: p.title, at: p.at })), posted: pubs?.posted.map(p => ({ key: p.id ?? `${p.at}`, title: p.title ?? 'Pub FIK', at: p.at })) };
 }
 

@@ -60,13 +60,14 @@ const PlanningScreen = page(() => import('./screens/PlanningScreen.tsx'));
 const AnalyseScreen = page(() => import('./screens/AnalyseScreen.tsx'));
 const VoyagesScreen = page(() => import('./screens/VoyagesScreen.tsx'));
 const JarvisScreen = page(() => import('./screens/JarvisScreen.tsx'));
+const AssocNotifsScreen = page(() => import('./screens/AssocNotifsScreen.tsx'));
 const CoachScreen = page(() => import('./screens/CoachScreen.tsx'));
 const JeuxScreen = page(() => import('./screens/JeuxScreen.tsx'));
 
 export type Page =
   | 'voice' | 'text' | 'bookings' | 'planning' | 'fleet' | 'revenue'
   | 'clients' | 'documents' | 'calendar'
-  | 'settings' | 'immo' | 'vente' | 'tiktok' | 'deals' | 'leads' | 'newsletter' | 'caisse' | 'reviews' | 'blog' | 'devis' | 'reponse'
+  | 'notifs' | 'settings' | 'immo' | 'vente' | 'tiktok' | 'deals' | 'leads' | 'newsletter' | 'caisse' | 'reviews' | 'blog' | 'devis' | 'reponse'
   | 'aujourdhui' | 'forecast' | 'reengage' | 'social' | 'search' | 'parrainage' | 'pricing' | 'opportunities' | 'voucher' | 'demarchage' | 'sites' | 'partners' | 'biens' | 'societe' | 'gestion' | 'paiements' | 'studio' | 'carte' | 'nexus' | 'globe' | 'camera' | 'route' | 'sport' | 'coach' | 'fennou' | 'liberte' | 'argent' | 'stocksnus' | 'analyse' | 'voyages' | 'jeux' | 'jarvis' | 'options' | 'flip' | 'plus';
 
 // Onglets du bas : pas de bouton retour
@@ -76,7 +77,7 @@ type SimState = 'locked' | 'home' | 'login' | 'app';
 type Actor = 'kouider' | 'houari' | 'karim';
 
 // 29/11 : Karim (associé FIK) ne voit QUE ces pages — tout le reste est fermé, côté app ET côté serveur
-const KARIM_PAGES: Page[] = ['aujourdhui', 'voice', 'text', 'leads', 'fleet', 'immo', 'vente', 'revenue', 'clients', 'bookings', 'partners', 'sites', 'tiktok', 'devis', 'voucher', 'reponse', 'demarchage', 'reviews', 'reengage', 'parrainage', 'social', 'pricing', 'blog', 'newsletter', 'calendar', 'options', 'flip', 'settings', 'plus'];
+const KARIM_PAGES: Page[] = ['notifs', 'studio', 'planning', 'gestion', 'aujourdhui', 'voice', 'text', 'leads', 'fleet', 'immo', 'vente', 'revenue', 'clients', 'bookings', 'partners', 'sites', 'tiktok', 'devis', 'voucher', 'reponse', 'demarchage', 'reviews', 'reengage', 'parrainage', 'social', 'pricing', 'blog', 'newsletter', 'calendar', 'options', 'flip', 'settings', 'plus'];
 
 
 const TABS: Array<{ id: Page; icon: string; label: string; kouiderOnly?: boolean; houariOnly?: boolean; group?: 'tool' }> = [
@@ -109,6 +110,7 @@ const TABS: Array<{ id: Page; icon: string; label: string; kouiderOnly?: boolean
   { id: 'societe',       icon: '🏢', label: 'MA SOCIÉTÉ', kouiderOnly: true, group: 'tool' },
   { id: 'sites',         icon: '🌐', label: 'SITES CLIENTS', kouiderOnly: true, group: 'tool' },
   { id: 'studio',        icon: '🎬', label: 'MONTAGE', kouiderOnly: true, group: 'tool' },
+  { id: 'notifs',        icon: '🔔', label: 'NOTIFICATIONS', kouiderOnly: true, group: 'tool' },   // 18/12 : associé seulement (Kouider a Telegram)
   { id: 'tiktok',        icon: '📈', label: 'ÉQUIPE TIKTOK', kouiderOnly: true, group: 'tool' },
   { id: 'paiements',     icon: '💳', label: 'À PAYER', kouiderOnly: true, group: 'tool' },
   { id: 'devis',         icon: '🧮', label: 'DEVIS',   kouiderOnly: true, group: 'tool' },
@@ -207,7 +209,8 @@ export default function Phone() {
   const session = getSavedSession();
   const [simState, setSimState]         = useState<SimState>(session ? 'app' : 'login');
   const [powering, setPowering]         = useState(false);
-  const [loggedActor, setLoggedActor]   = useState<Actor | null>(session?.actor ?? null);
+  // Le bon compte avant le 1er affichage : une page ouverte depuis une notification lisait le chat de l'autre compte (refusé)
+  const [loggedActor, setLoggedActor]   = useState<Actor | null>(() => { if (session?.actor) setSimActor(session.actor); return session?.actor ?? null; });
   // 29/11 : lien partagé à Karim = …/ibrahim/?u=karim → identifiant déjà rempli
   const [loginUser, setLoginUser]       = useState(() => { try { return (new URLSearchParams(window.location.search).get('u') ?? '').replace(/[^a-z0-9]/gi, '').slice(0, 20); } catch { return ''; } });
   const [loginPass, setLoginPass]       = useState('');
@@ -218,8 +221,8 @@ export default function Phone() {
   useEffect(() => {
     if (loggedActor) {
       setSimActor(loggedActor);
-      if (loggedActor === 'karim') return;   // 29/11 associé : ni notifs de Kouider, ni sa position partagée
-      void resumeWebPush(); // silencieux : re-souscrit si déjà autorisé (jamais de prompt hors gesture)
+      void resumeWebPush(); // silencieux : re-souscrit si déjà autorisé (jamais de prompt hors gesture). L'associé reçoit SES notifications FIK (18/12), jamais celles de Kouider
+      if (loggedActor === 'karim') return;   // 29/11 : sa position n'est pas partagée
       // Détection GPS AUTO au démarrage de l'app (silencieux) : rafraîchit la position
       // si la permission est déjà accordée → le fuseau/les trajets suivent où tu es.
       if (navigator.geolocation) {
@@ -356,7 +359,7 @@ export default function Phone() {
       setLoginPass('');
       setSimState('app');
       setPage(who === 'karim' ? 'aujourdhui' : 'voice');
-      if (who !== 'karim') void resumeWebPush(); // silencieux ; le prompt se fait via le bouton Réglages (geste iOS)
+      void resumeWebPush(); // silencieux ; le prompt se fait via le bouton Réglages (geste iOS)
     } catch (e) {
       setLoginErr(e instanceof Error ? e.message : 'Connexion impossible');
       setTimeout(() => setLoginErr(''), /suspendu|Trop/.test(String((e as Error)?.message)) ? 9000 : 4000);
@@ -386,7 +389,7 @@ export default function Phone() {
   const actor = loggedActor ?? 'kouider';
 
   const houariOnlyPages: Page[] = [];
-  const kouiderOnlyPages: Page[] = ['options', 'flip', 'planning', 'argent', 'stocksnus', 'analyse', 'voyages', 'coach', 'jarvis', 'jeux', 'fennou', 'liberte', 'documents', 'demarchage', 'sites', 'partners', 'biens', 'societe', 'gestion', 'paiements', 'studio', 'tiktok', 'carte', 'camera', 'route'];
+  const kouiderOnlyPages: Page[] = ['notifs', 'options', 'flip', 'planning', 'argent', 'stocksnus', 'analyse', 'voyages', 'coach', 'jarvis', 'jeux', 'fennou', 'liberte', 'documents', 'demarchage', 'sites', 'partners', 'biens', 'societe', 'gestion', 'paiements', 'studio', 'tiktok', 'carte', 'camera', 'route'];
 
   const safePage: Page = (() => {
     if (actor === 'karim') return KARIM_PAGES.includes(page) ? page : 'voice';
@@ -435,6 +438,7 @@ export default function Phone() {
       case 'flip':          return <FlipScreen />;
       case 'paiements':     return <PaiementsScreen />;
       case 'studio':        return <StudioScreen />;
+      case 'notifs':        return <AssocNotifsScreen onOpen={p => setPage(resolveDeepLink(p))} />;
       case 'tiktok':        return <TiktokScreen />;
       case 'camera':        return <PhoneCamScreen />;
       case 'route':         return <RouteScreen />;
@@ -990,6 +994,7 @@ const TOOL_INFO: Partial<Record<Page, { name: string; hint: string; cat: string 
   reviews:       { name: 'Avis',           hint: 'Avis du site', cat: 'Clients & ventes' },
   demarchage:    { name: 'Démarchage',     hint: 'Prospection auto', cat: 'Clients & ventes' },
   sites:         { name: 'Sites clients',  hint: 'FIK Sites', cat: 'Clients & ventes' },
+  notifs:        { name: 'Notifications',  hint: 'Tout ce qui est arrivé chez FIK', cat: 'Activité' },
   tiktok:        { name: 'Équipe TikTok',  hint: 'Vraies stats, tendances, idées de pubs', cat: 'Marketing' },
   social:        { name: 'Réseaux sociaux', hint: 'Posts prêts', cat: 'Marketing' },
   newsletter:    { name: 'Newsletter',     hint: 'Mail aux abonnés', cat: 'Marketing' },
@@ -1025,7 +1030,7 @@ const toolRank = (p: Page) => { const i = TOOL_ORDER.indexOf(p); return i < 0 ? 
 // Une teinte par thème : on repère les outils d'un coup d'œil
 const CAT_COL: Record<string, string> = { 'Activité': '#3d6bff', 'Clients & ventes': '#12b76a', 'Marketing': '#ec4899', 'Pilotage': '#f59e0b', 'Perso & PC': '#8b5cf6' };
 const TOOL_ICON: Partial<Record<Page, IconName>> = {
-  bookings: 'calendar', planning: 'calendar', fleet: 'car', revenue: 'coins', clients: 'users', calendar: 'calendar', immo: 'home', deals: 'repeat', vente: 'tag', tiktok: 'chart', caisse: 'receipt',
+  bookings: 'calendar', planning: 'calendar', fleet: 'car', revenue: 'coins', clients: 'users', calendar: 'calendar', immo: 'home', deals: 'repeat', vente: 'tag', notifs: 'bell', tiktok: 'chart', caisse: 'receipt',
   paiements: 'card', documents: 'file', devis: 'calc', voucher: 'ticket', reponse: 'reply', reengage: 'refresh', parrainage: 'gift', reviews: 'star',
   demarchage: 'send', sites: 'globe', social: 'smartphone', newsletter: 'megaphone', blog: 'pen', studio: 'film', opportunities: 'bulb', forecast: 'trend',
   pricing: 'tag', options: 'sparkles', flip: 'repeat', partners: 'handshake', biens: 'key', societe: 'building', gestion: 'building', search: 'search', coach: 'trophy', sport: 'dumbbell', carte: 'pin', nexus: 'monitor', camera: 'eye', globe: 'globe',
@@ -1034,7 +1039,7 @@ const TOOL_ICON: Partial<Record<Page, IconName>> = {
 // Couleurs d'icône propres à quelques outils (comme sur un écran d'accueil : chaque appli a sa couleur)
 const TOOL_HUE: Partial<Record<Page, [string, string]>> = {
   bookings: ['#3d6bff', '#1e40af'], planning: ['#f97316', '#9a3412'], fleet: ['#0ea5e9', '#1d4ed8'], revenue: ['#22c55e', '#047857'], clients: ['#6366f1', '#4338ca'], calendar: ['#ef4444', '#b91c1c'],
-  immo: ['#f97316', '#c2410c'], deals: ['#14b8a6', '#0f766e'], vente: ['#14b8a6', '#0f766e'], flip: ['#f97316', '#7c2d12'], tiktok: ['#111827', '#ec4899'], caisse: ['#84cc16', '#4d7c0f'], paiements: ['#64748b', '#334155'], documents: ['#94a3b8', '#475569'],
+  immo: ['#f97316', '#c2410c'], deals: ['#14b8a6', '#0f766e'], vente: ['#14b8a6', '#0f766e'], flip: ['#f97316', '#7c2d12'], notifs: ['#3d6bff', '#1e3a8a'], tiktok: ['#111827', '#ec4899'], caisse: ['#84cc16', '#4d7c0f'], paiements: ['#64748b', '#334155'], documents: ['#94a3b8', '#475569'],
   devis: ['#10b981', '#065f46'], voucher: ['#06b6d4', '#0e7490'], reponse: ['#22c55e', '#15803d'], reengage: ['#f59e0b', '#b45309'], parrainage: ['#ec4899', '#9d174d'],
   reviews: ['#facc15', '#ca8a04'], demarchage: ['#3b82f6', '#1e3a8a'], sites: ['#0ea5e9', '#0369a1'], social: ['#d946ef', '#86198f'], newsletter: ['#f43f5e', '#9f1239'],
   blog: ['#a855f7', '#6b21a8'], studio: ['#e11d48', '#4c0519'], opportunities: ['#fbbf24', '#b45309'], forecast: ['#22d3ee', '#0e7490'], pricing: ['#fb923c', '#c2410c'],
@@ -1059,7 +1064,7 @@ function ToolsGrid({ onOpen, actor }: { onOpen: (p: Page) => void; actor: string
   const primary = (PRIMARY[actor] ?? PRIMARY.kouider)!;
   const visible = TABS.filter(t =>
     !primary.includes(t.id) &&
-    (actor !== 'karim' || KARIM_PAGES.includes(t.id)) &&
+    (actor === 'karim' ? KARIM_PAGES.includes(t.id) : t.id !== 'notifs') &&
     (!t.kouiderOnly || actor === 'kouider' || actor === 'karim') &&
     (!t.houariOnly  || actor === 'houari')
   );

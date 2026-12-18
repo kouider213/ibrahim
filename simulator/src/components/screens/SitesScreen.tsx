@@ -1,3 +1,4 @@
+import { getSimActor } from '../../services/api.ts';
 import { errMsg as errText } from '../../services/errors.ts';
 import { useState, useEffect, useCallback } from 'react';
 import { business, type ClientSiteRow, type SitesOverview, type SiteMessage, type SiteTarifs, type SitePack } from '../../services/api.ts';
@@ -79,7 +80,7 @@ export default function SitesScreen() {
         {data.tarifs && <TarifsSection t={data.tarifs} onEdit={changes => run(() => business.sitesTarifs(changes), '✅ Tarifs mis à jour')} />}
 
         {/* Nouvelle démo */}
-        <Section title="➕ Nouvelle démo de site" hint="Colle le lien Google Maps du commerce (bouton « Partager »), ou son nom + sa ville. Le lien arrive sur Telegram en 1 à 2 minutes.">
+        <Section title="➕ Nouvelle démo de site" hint={`Colle le lien Google Maps du commerce (bouton « Partager »), ou son nom + sa ville. ${getSimActor() === 'karim' ? 'Tu es prévenu quand le lien est prêt' : 'Le lien arrive sur Telegram'} en 1 à 2 minutes.`}>
           <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 13, padding: 12 }}>
             <input value={link} onChange={e => setLink(e.target.value)} placeholder="https://maps.app.goo.gl/…  ou  Garage Atlas Oran" style={input} />
             <input value={notes} onChange={e => setNotes(e.target.value)} placeholder="Précisions (facultatif) : couleurs, ce qu'il faut mettre en avant…" style={{ ...input, marginTop: 7 }} />

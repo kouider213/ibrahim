@@ -1,6 +1,6 @@
 import { errMsg } from '../../services/errors.ts';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { apiFetch } from '../../services/api.ts';
+import { apiFetch, getSimActor } from '../../services/api.ts';
 import { T, tone, PageHeader, Screen, SectionTitle, Btn, Sheet, Field, inputStyle, Badge, Empty, Card, Kpi, KpiGrid, money, HeadBtn } from '../ui/Kit.tsx';
 import { SkeletonCards } from '../ui/Premium.tsx';
 
@@ -168,9 +168,9 @@ export default function PlanningScreen() {
       {/* 1 + 14 + 20 : actions */}
       <SectionTitle>Actions</SectionTitle>
       <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'minmax(0, 1fr)' }}>
-        <Btn disabled={!!busy} onClick={() => post('/api/planning/oubliees', {}, 'oub')}>{busy === 'oub' ? 'Je lis tes discussions…' : '📝 Réservations oubliées ?'}</Btn>
+        {getSimActor() !== 'karim' && <Btn disabled={!!busy} onClick={() => post('/api/planning/oubliees', {}, 'oub')}>{busy === 'oub' ? 'Je lis tes discussions…' : '📝 Réservations oubliées ?'}</Btn>}
         <Btn disabled={!!busy} onClick={async () => { try { setOwner((await apiFetch<{ text: string }>('/api/planning/proprio')).text); } catch (e) { say(String(e)); } }}>📋 Planning propriétaires</Btn>
-        <Btn disabled={!!busy} onClick={() => post('/api/planning/telegram', {}, 'tg')}>✈️ Résumé sur Telegram</Btn>
+        {getSimActor() !== 'karim' && <Btn disabled={!!busy} onClick={() => post('/api/planning/telegram', {}, 'tg')}>✈️ Résumé sur Telegram</Btn>}
       </div>
 
       {/* Fiche d'une location */}

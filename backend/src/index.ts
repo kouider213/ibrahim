@@ -187,7 +187,16 @@ app.use((req, res, next) => {
     return;
   }
   // 29/11 (7) : liste des voitures cachées chargée avant toute requête de Karim
-  void import('./integrations/supabase.js').then(m => m.associateFilterReady()).catch(() => {}).finally(() => runAsAssociate(() => next()));
+  void import('./integrations/supabase.js').then(m => m.associateFilterReady()).catch(() => {}).finally(() => {
+    // 18/12 : une action réussie de l'associé → Kouider prévenu sur Telegram (assoc-audit.ts)
+    if (req.method !== 'GET') {
+      let reply: unknown; const json = res.json.bind(res);
+      res.json = (b: unknown) => { reply = b; return json(b); };
+      const url = req.originalUrl || req.url, body: unknown = req.body;
+      res.on('finish', () => { if (res.statusCode < 300) void import('./integrations/assoc-audit.js').then(m => m.audit(m.describeRoute(req.method, url, body, reply))).catch(() => {}); });
+    }
+    runAsAssociate(() => next());
+  });
   });
 });
 

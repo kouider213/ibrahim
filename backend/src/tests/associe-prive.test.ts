@@ -85,6 +85,16 @@ async function main() {
   const { jobForAssociate } = await import('../marketing/video-studio.js');
   assert.ok(jobForAssociate({ planId: 'pub', actor: 'kouider', title: 'Tout Oran' }) && jobForAssociate({ planId: 'montage', actor: 'karim', title: 'x' }) && !jobForAssociate({ planId: 'montage', actor: 'kouider', title: 'x' }) && !jobForAssociate({ planId: 'ai-edit', actor: 'kouider', title: 'x' }));
   for (const p of ['planning/telegram', 'push-token', 'push-token/test', 'push-token/prefs', 'notifications/proactive/recent']) assert.equal(associateRouteAllowed(`/api/${p}`), false, p);
+  // Mémoire client commune, sauf fiches privées ; Kouider prévenu des actions FIK, pas des affaires de l'associé
+  assert.match(F.filterForAssociate('memoire_client', { action: 'fiche' }, 'Client Test : veut une Clio'), /Clio/);
+  assert.match(F.filterForAssociate('memoire_client', { action: 'fiche' }, 'Untel : 2 boîtes de snus'), /🔒/);
+  assert.ok(!/snus/.test(F.filterForAssociate('memoire_client', { action: 'liste' }, '2 clients\n• A — Clio\n• B — snus')));
+  const { describeRoute: R } = await import('../integrations/assoc-audit.js');
+  assert.match(R('POST', '/api/demandes/wa-reply', { chat: 'Client Test', text: 'Bonjour' }, {}), /répondu sur WhatsApp à Client Test : « Bonjour »/);
+  assert.equal(R('POST', '/api/partners', { name: 'Garage' }, {}), 'a ajouté un partenaire : Garage');
+  assert.equal(R('PATCH', '/api/bookings/x/status', { status: 'CONFIRMED' }, { booking: { client_name: 'Client Test' } }), 'a mis une location en « CONFIRMED » (Client Test)');
+  for (const u of ['chat', 'assoc-notifs/read', 'push-token/web', 'demandes/wa-draft', 'options/run', 'tts']) assert.equal(R('POST', `/api/${u}`, { name: 'x' }, {}), '', u);
+  assert.equal(R('GET', '/api/partners', {}, {}), '');
   // Ses affaires à lui : à part, l'un ne voit pas l'autre
   const K = 'voice_karim'; kv['assoc:own'] = '{}';
   assert.match(await executeTool('remember_info', { content: 'Le garage ferme à 17h' }, K), /Retenu/);

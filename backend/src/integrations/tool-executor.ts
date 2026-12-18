@@ -300,6 +300,7 @@ export async function executeTool(
   if (isTeamWrite(name, input) && ASSOCIATE_TOOLS.has(name) && !isToolFailureResult(result, name) && !/bench|replay|test|crash/i.test(sid)
       && !(/^(whatsapp_web|send_email|send_whatsapp_to_client)$/.test(name) && input['confirmed'] !== true && /relecture|confirm|envoie \?|j'envoie/i.test(result))) {
     void logTeamAction(asKarim ? 'karim' : 'kouider', name, input, result).catch(() => {});
+    if (asKarim) void import('./assoc-audit.js').then(m => m.auditTool(name, input, result)).catch(() => {});   // 18/12 : Kouider est prévenu
   }
   const ms     = Date.now() - t0;
   // Laptop (Nexus) éteint mais PC cloud en ligne → Dzaryx propose le PC cloud au lieu de bloquer
