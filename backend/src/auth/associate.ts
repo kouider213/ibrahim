@@ -30,8 +30,8 @@ export interface AssocConfig { active: boolean; name: string; login: string; lie
 export const DEFAULT_ASSOC: AssocConfig = { active: false, name: 'Karim', login: 'karim', lien: 'son frère', since: null, periods: [] };
 let cfg: AssocConfig = { ...DEFAULT_ASSOC };
 export const assocCfg = (): AssocConfig => cfg;
-// 03/12 Kouider : « je vais continuer à travailler seul » → plus d'associé : jamais actif (pas de connexion, pas de 50/50, pas d'équipe).
-export const SOLO = true;
+// 03/12 Kouider seul → SOLO = true. 18/12 Kouider : « le truc avec Karim, relance-le, mets-le en place » → de nouveau activable (Réglages › Associé).
+export const SOLO: boolean = false;
 export function _setAssocCfg(c: AssocConfig): void { cfg = SOLO ? { ...c, active: false } : c; }
 export const assocName = (): string => cfg.name || 'l\'associé';
 export const assocActive = (): boolean => cfg.active;
@@ -76,7 +76,7 @@ const ASSOCIATE_ROUTES = [
   '/api/fik-sites', '/api/client-sites', '/api/studio', '/api/social',
   '/api/quote', '/api/reservation-voucher', '/api/whatsapp', '/api/prospects',
   '/api/reviews', '/api/referrals', '/api/blog', '/api/blog-generate', '/api/newsletter',
-  '/api/inspections', '/api/packs', '/api/rates',
+  '/api/inspections', '/api/packs', '/api/rates', '/api/options',
   '/api/immo',   // 29/11 (3) pages IMMOBILIER + VENTE AUTO (biens et voitures à vendre de FIK)
   '/api/finance/report', '/api/bi/revenue', '/api/bi/fleet',
   '/api/calendar/all', '/api/calendar/add',   // 29/11 (2) agenda FIK (privé de Kouider filtré dans calendar.ts)
@@ -136,7 +136,7 @@ export const ASSOCIATE_TOOLS = new Set<string>([
   'list_emails', 'read_email', 'read_email_thread', 'read_email_attachment', 'draft_email', 'send_email', 'manage_emails',
   'list_agenda_events', 'create_agenda_event', 'update_agenda_event', 'delete_agenda_event',
   // Équipe : messages + journal commun avec Kouider + partage 50/50 du bénéfice
-  'equipe_fik', 'partage_fik', 'partners',
+  'equipe_fik', 'partage_fik', 'partners', 'options_fik',
   // Divers sans rien de privé
   'get_weather', 'get_weather_alerts', 'convert_currency', 'web_search', 'fetch_url', 'get_news',
 ]);

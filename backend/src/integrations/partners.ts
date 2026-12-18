@@ -48,7 +48,7 @@ export interface Partner {
   commission_pct?: number | null;      // si le partenaire travaille à la commission
   deposit?: string; contract?: string; since?: string; rating?: number | null; notes?: string;
   // 29/11 : photo pour le reconnaître, surnom (« Houari Douba » ≠ « Houari bof »), bénéfice partagé avec Karim ou non
-  photo?: string; nickname?: string; share_karim?: boolean;
+  photo?: string; nickname?: string; share_karim?: boolean; show_karim?: boolean;
   offers: Offer[]; created_at: string; updated_at: string;
 }
 export type PartnerView = Partner & { stats: { offers: number; byType: Partial<Record<OfferType, number>>; avgMarginPct: number | null; bilan?: ReturnType<typeof partnerBilan> } };
@@ -69,7 +69,7 @@ async function load(): Promise<Partner[]> {
 }
 async function save(list: Partner[]): Promise<void> { await kvSet(KEY, JSON.stringify(list)); void refreshAssociateHiddenCars(); }
 /** 29/11 (4) Kouider « tout cacher » : un partenaire qu'il ne partage pas avec Karim (share_karim=false) est invisible pour Karim. */
-const hiddenForKarim = (p: Partner | undefined | null): boolean => !!p && p.share_karim === false && inAssociateContext();
+const hiddenForKarim = (p: Partner | undefined | null): boolean => !!p && p.share_karim === false && p.show_karim !== true && inAssociateContext();
 
 export function findPartner(list: Partner[], q: string): Partner | null {
   const n = norm(q);
@@ -151,6 +151,7 @@ function partnerFields(b: Record<string, unknown>): Partial<Partner> {
   }
   if ('commission_pct' in b) f.commission_pct = num(b['commission_pct']);
   if ('share_karim' in b) f.share_karim = b['share_karim'] !== false && b['share_karim'] !== 'false';
+  if ('show_karim' in b) f.show_karim = b['show_karim'] === true || b['show_karim'] === 'true';
   if (b['remove_photo'] === true) f.photo = '';
   if ('rating' in b) { const r = num(b['rating']); f.rating = r == null ? null : Math.max(1, Math.min(5, Math.round(r))); }
   return f;
@@ -160,7 +161,7 @@ export async function upsertPartner(b: Record<string, unknown>, id?: string, ext
   const list = await load();
   const fields = partnerFields(b);
   // 29/11 (3) : seul Kouider choisit « partagé avec Karim / à moi seul ». Ce que Karim crée est toujours partagé.
-  if (actor === 'karim' || inAssociateContext()) { delete fields.share_karim; if (!id) fields.share_karim = true; }
+  if (actor === 'karim' || inAssociateContext()) { delete fields.share_karim; delete fields.show_karim; if (!id) fields.share_karim = true; }
   // photo de la personne : base64 (app) ou photo envoyée dans le chat
   const ph = extraPhoto ?? (b['photo'] ? (await uploadPhotos([b['photo']], 'partners/faces'))[0] : undefined);
   if (ph) fields.photo = ph;

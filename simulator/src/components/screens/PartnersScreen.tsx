@@ -21,7 +21,7 @@ type Debt = { partner: string; id: string; EUR: number; DZD: number; sales: numb
 interface Partner {
   id: string; name: string; role?: string; status: string; phone?: string; whatsapp?: string; email?: string; city?: string; address?: string;
   payment_terms?: string; commission_pct?: number | null; deposit?: string; contract?: string; since?: string; rating?: number | null; notes?: string;
-  photo?: string; nickname?: string; share_karim?: boolean;
+  photo?: string; nickname?: string; share_karim?: boolean; show_karim?: boolean;
   offers: Offer[]; stats: { offers: number; byType: Partial<Record<OfferType, number>>; avgMarginPct: number | null; bilan?: Bilan };
 }
 
@@ -64,7 +64,7 @@ async function compress(file: File): Promise<string> {
   } finally { URL.revokeObjectURL(url); }
 }
 
-type PartnerForm = Partial<Record<'name' | 'role' | 'status' | 'phone' | 'whatsapp' | 'email' | 'city' | 'address' | 'payment_terms' | 'commission_pct' | 'deposit' | 'contract' | 'since' | 'rating' | 'notes' | 'nickname' | 'photo' | 'share_karim', string>>;
+type PartnerForm = Partial<Record<'name' | 'role' | 'status' | 'phone' | 'whatsapp' | 'email' | 'city' | 'address' | 'payment_terms' | 'commission_pct' | 'deposit' | 'contract' | 'since' | 'rating' | 'notes' | 'nickname' | 'photo' | 'share_karim' | 'show_karim', string>>;
 type OfferForm = { type: OfferType; title: string; description: string; owner_price: string; client_price: string; unit: string; currency: 'EUR' | 'DZD';
   capacity: string; location: string; conditions: string; available: boolean; add_to_fleet: boolean; publish_site: boolean; category: string; fuel: string; transmission: string;
   // 04/12 : « mon % sur le prix client » (prix partenaire calculé seul), prix fixe partenaire, ou « c'est à moi » (100 %)
@@ -115,7 +115,7 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
     if (!pForm.f.name?.trim()) { say('❌ Le nom est obligatoire'); return; }
     setBusy(true);
     try {
-      const body = { ...pForm.f, share_karim: pForm.f.share_karim !== 'false', commission_pct: pForm.f.commission_pct ? Number(pForm.f.commission_pct) : null, rating: pForm.f.rating ? Number(pForm.f.rating) : null };
+      const body = { ...pForm.f, share_karim: pForm.f.share_karim !== 'false', show_karim: pForm.f.show_karim === 'true', commission_pct: pForm.f.commission_pct ? Number(pForm.f.commission_pct) : null, rating: pForm.f.rating ? Number(pForm.f.rating) : null };
       const r = await apiFetch<{ partner: Partner }>(pForm.id ? `/api/partners/${pForm.id}` : '/api/partners', { method: pForm.id ? 'PATCH' : 'POST', body: JSON.stringify(body) });
       say('✅ Partenaire enregistré'); setPForm(null); await load(); setOpenId(r.partner.id);
     } catch (e) { say(`❌ ${errText(e)}`); } finally { setBusy(false); }
@@ -195,6 +195,8 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
           {field('nickname', 'Surnom / comment tu l\'appelles', 'Houari le proprio, Houari bof…')}
           {!hideShare && <Toggle on={f.share_karim !== 'false'} onClick={() => setPForm(x => x && { ...x, f: { ...x.f, share_karim: x.f.share_karim === 'false' ? 'true' : 'false' } })}
             text={f.share_karim !== 'false' ? `🤝 Bénéfice partagé 50/50 avec ${getAssoc().name}` : `👤 Bénéfice à moi seul (pas de partage avec ${getAssoc().name})`} />}
+          {!hideShare && f.share_karim === 'false' && <Toggle on={f.show_karim === 'true'} onClick={() => setPForm(x => x && { ...x, f: { ...x.f, show_karim: x.f.show_karim === 'true' ? 'false' : 'true' } })}
+            text={f.show_karim === 'true' ? `👁️ ${getAssoc().name} voit et gère ses voitures (le bénéfice reste à moi)` : `🔒 ${getAssoc().name} ne voit pas ses voitures ni leurs locations`} />}
           {field('role', 'Ce qu\'il fait', 'Loueur de voitures, agent immobilier, excursions…')}
           <span style={label}>Statut</span>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
