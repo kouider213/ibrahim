@@ -8,6 +8,7 @@
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
+import { sectionOpen } from '../auth/assoc-scope.js';
 import axios from 'axios';
 import { spawn } from 'child_process';
 import * as fs from 'fs/promises';
@@ -670,7 +671,7 @@ export async function getStudioJob(id: string): Promise<StudioJob | null> {
   } catch { return null; }
 }
 
-export const jobForAssociate = (j: Pick<StudioJob, 'planId' | 'actor' | 'title'>): boolean => (j.planId === 'pub' || j.actor === 'karim') && !/snus|velo\b/i.test(j.title);
+export const jobForAssociate = (j: Pick<StudioJob, 'planId' | 'actor' | 'title'>): boolean => ((j.planId === 'pub' && sectionOpen('tiktok')) || j.actor === 'karim') && !/snus|velo\b/i.test(j.title);
 export async function listStudioJobs(): Promise<{ jobs: StudioJob[]; spentUsd: number }> {
   const ids = JSON.parse((await kvGet(JOBS_INDEX).catch(() => null)) ?? '[]') as string[];
   const jobs = (await Promise.all(ids.map(getStudioJob))).filter((j): j is StudioJob => !!j);

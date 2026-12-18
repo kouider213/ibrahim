@@ -1,3 +1,4 @@
+import { AssocBtn } from '../AssocShare.tsx';
 import { errMsg } from '../../services/errors.ts';
 import { useState, useEffect, useCallback } from 'react';
 import { BACKEND_URL, getToken, getSimActor } from '../../services/api.ts';
@@ -358,6 +359,7 @@ export default function DemandesScreen() {
                   {(d.source === 'lead' || d.source === 'whatsapp' || d.source === 'tiktok') && d.status !== 'conclu' && <Btn color={T.ok} disabled={!!busy} onClick={() => void act(d, 'conclu', 'Demande marquée conclue ✅')} style={{ flex: 1 }}>✓ Conclu</Btn>}
                   {d.admin_path && <a href={`${SITE}${d.admin_path}`} target="_blank" rel="noopener noreferrer" style={{ ...btnStyle('ghost'), flex: 1, textDecoration: 'none' }}><Ico e="⚙️" />Gérer</a>}
                 </div>
+                <AssocBtn kind="demande" id={d.id} wide />
                 <div style={{ display: 'flex', gap: 8 }}>
                   {(d.source === 'whatsapp' || d.source === 'tiktok') && !isClosed(d) && <Btn variant="ghost" disabled={!!busy} onClick={() => void act(d, 'perdu', 'Demande marquée perdue')} style={{ flex: 1, minHeight: 40, fontSize: 13 }}>✕ Perdu</Btn>}
                   {flow && d.status !== 'CANCELLED' && <Btn variant="ghost" disabled={!!busy} onClick={() => void act(d, 'CANCELLED', 'Demande annulée')} style={{ flex: 1, minHeight: 40, fontSize: 13 }}>✕ Annuler</Btn>}

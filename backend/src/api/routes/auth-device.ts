@@ -1,3 +1,5 @@
+import { accessState as assocScopeState, itemState, shareItem, openSection, closeAll, unshareKey, AccessError, type Kind as AccessKind } from '../../integrations/assoc-access.js';
+import { getScope } from '../../auth/assoc-scope.js';
 import { Router } from 'express';
 import { randomInt } from 'crypto';
 import { extractBearerToken } from '../../auth/tokens.js';
@@ -81,7 +83,24 @@ router.post('/login', async (req, res) => {
 // GET /api/auth/me → { actor }
 router.get('/me', requireMobileAuth, (req, res) => {
   const c = assocCfg();   // 30/11 : nom de l'associé + actif (l'app affiche son nom, cache le 50/50 s'il est inactif)
-  res.json({ actor: req.mobileActor?.id, legacy: legacyMobileAllowed(), associate: { name: c.name, login: c.login, active: c.active, since: c.since } });
+  res.json({ actor: req.mobileActor?.id, legacy: legacyMobileAllowed(), associate: { name: c.name, login: c.login, active: c.active, since: c.since, open: getScope().open } });
+});
+
+// 18/12 soir : ce que l'associé voit (assoc-access.ts). GET = état ; POST { section, open } | { kind, id, mode: 'voir'|'50'|null } | { remove } | { closeAll: true }
+const scopeFail = (res: import('express').Response, err: unknown) => { res.status(err instanceof AccessError ? 400 : 500).json({ error: err instanceof Error ? err.message : String(err) }); };
+router.get('/assoc-scope', requireMobileAuth, async (req, res) => {
+  if (!kouiderOnly(req)) { res.status(403).json({ error: 'Réservé à Kouider' }); return; }
+  try { res.json(req.query['kind'] ? await itemState(String(req.query['kind']) as AccessKind, String(req.query['id'] ?? '')) : await assocScopeState()); } catch (err) { scopeFail(res, err); }
+});
+router.post('/assoc-scope', requireMobileAuth, async (req, res) => {
+  if (!kouiderOnly(req)) { res.status(403).json({ error: 'Réservé à Kouider' }); return; }
+  const b = (req.body ?? {}) as Record<string, unknown>;
+  try {
+    const mode = b['mode'] === '50' ? '50' as const : b['mode'] === 'voir' ? 'voir' as const : null;
+    const message = b['closeAll'] === true ? await closeAll() : b['remove'] ? await unshareKey(String(b['remove'])) : b['section'] ? await openSection(String(b['section']), b['open'] === true)
+      : (await shareItem(String(b['kind']) as AccessKind, String(b['id'] ?? ''), mode)).message;
+    res.json({ message, state: await assocScopeState() });
+  } catch (err) { scopeFail(res, err); }
 });
 
 // POST /api/auth/password { current, next, logoutOthers? } — changer son mot de passe

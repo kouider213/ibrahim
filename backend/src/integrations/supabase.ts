@@ -2,66 +2,140 @@
 import { env } from '../config/env.js';
 import { makeBreakerFetch } from './db-breaker.js';
 
-import { inAssociateContext, ASSOCIATE_DATED_TABLES, ASSOCIATE_BLOCKED_TABLES, assocSince } from '../auth/associate.js';
+import { randomUUID } from 'crypto';
+import { inAssociateContext, leaveAssociate, ASSOCIATE_BLOCKED_TABLES, assocSince } from '../auth/associate.js';
+import { setScope, getScope, sectionOpen, idsOf, itemMode, itemKey, phoneKey, type Mode, type Scope, type SectionId } from '../auth/assoc-scope.js';
 
 const _rawSupabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY, {
   auth: { autoRefreshToken: false, persistSession: false },
   global: { fetch: makeBreakerFetch() },
 });
 
-// 29/11 associé Karim : pendant SES requêtes (contexte AsyncLocalStorage, auth/associate.ts), les tables datées ne
-// montrent / ne modifient que les lignes depuis sa date d'entrée, et les tables privées sont refusées. Hors de son
-// contexte (Kouider, tâches de fond) : client Supabase strictement inchangé.
-// 29/11 (4) Kouider « tout cacher » : les voitures des partenaires qu'il ne partage pas avec Karim (share_karim=false,
-// aujourd'hui Houari Douba) et leurs locations sont invisibles pour Karim. Liste gardée en cache (relue toutes les 60 s).
-let hiddenCars: string[] = [];
-let hiddenCarNames: string[] = [];
+// Associé : pendant SES requêtes (contexte AsyncLocalStorage, auth/associate.ts), chaque table ne montre et ne modifie que ce
+// qui est à lui, partagé avec lui ou ouvert par Kouider (auth/assoc-scope.ts) ; tout le reste n'existe pas pour lui.
+// Table inconnue = fermée. Hors de son contexte (Kouider, tâches de fond) : client Supabase strictement inchangé.
 const normTxt = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-/** Un texte (événement d'agenda…) qui cite une voiture cachée à Karim. */
-export const mentionsHiddenCar = (text: string): boolean => { const t = normTxt(text); return hiddenCarNames.some(n => t.includes(normTxt(n))); };
+type PartnerLite = { share_karim?: boolean; show_karim?: boolean; offers?: Array<{ car_id?: string | null }> };
+const vis = { cars: new Set<string>(), carNames: [] as string[], hiddenNames: [] as string[], bookings: new Set<string>(), derived: new Map<string, Mode>(), phones: new Set<string>() };
+export const visibleCarIds = (): Set<string> => vis.cars;
+/** Téléphone d'un client dont il voit une location (ou que Kouider lui a confié). */
+export const visiblePhone = (p?: string | null): boolean => { const k = phoneKey(p); return !!k && (vis.phones.has(k) || !!itemMode('client', k)); };
+/** Réglage d'une location confiée (directement, ou parce que son client est confié). */
+export const bookingMode = (id?: string | null): Mode | null => (id ? itemMode('bookings', id) ?? vis.derived.get(id) ?? null : null);
+/** Un texte (événement d'agenda…) qui cite une voiture cachée à l'associé. */
+export const mentionsHiddenCar = (text: string): boolean => { const t = normTxt(text); return vis.hiddenNames.some(n => t.includes(normTxt(n))); };
+/** Un texte du site qui cite une voiture à lui, et aucune voiture cachée. */
+export const mentionsVisibleCar = (text: string): boolean => { const t = normTxt(text); return vis.carNames.some(n => t.includes(normTxt(n))) && !mentionsHiddenCar(text); };
+const okId = (x: unknown): x is string => typeof x === 'string' && /^[\w-]+$/.test(x);
+
 async function refreshHiddenCars(): Promise<void> {
   try {
-    const { data } = await _rawSupabase.from('app_kv').select('value').eq('key', 'partners:v1').maybeSingle();
-    const raw = (data as { value?: unknown } | null)?.value;
-    const list = (typeof raw === 'string' ? JSON.parse(raw) : raw ?? []) as Array<{ share_karim?: boolean; show_karim?: boolean; offers?: Array<{ car_id?: string | null }> }>;
-    // 18/12 : show_karim = l'associé voit et gère ces voitures, mais le bénéfice reste à Kouider
-    hiddenCars = list.filter(p => p.share_karim === false && p.show_karim !== true).flatMap(p => (p.offers ?? []).map(o => o.car_id)).filter((x): x is string => !!x && /^[\w-]+$/.test(x));
-    if (hiddenCars.length) {
-      const { data: cars } = await _rawSupabase.from('cars').select('name').in('id', hiddenCars);
-      hiddenCarNames = ((cars ?? []) as Array<{ name: string }>).map(c => String(c.name ?? '').trim()).filter(n => n.length >= 3);
-    } else hiddenCarNames = [];
-  } catch { /* on garde la dernière liste */ }
+    const { data, error } = await _rawSupabase.from('app_kv').select('key,value').in('key', ['partners:v1', 'assoc:scope']);
+    if (error) throw new Error(error.message);
+    const kv = (k: string): unknown => { const v = (data as Array<{ key: string; value: unknown }>).find(r => r.key === k)?.value; return typeof v === 'string' ? JSON.parse(v || 'null') : v ?? null; };
+    setScope(kv('assoc:scope') as Partial<Scope> | null);
+    const partners = (kv('partners:v1') ?? []) as PartnerLite[];
+    const cars = new Set([...partners.filter(p => p.share_karim === true || p.show_karim === true).flatMap(p => (p.offers ?? []).map(o => o.car_id)), ...idsOf('cars')].filter(okId));
+    const [c, b] = await Promise.all([_rawSupabase.from('cars').select('id,name'), _rawSupabase.from('bookings').select('id,car_id,client_phone,created_at').gte('created_at', assocSince()).limit(2000)]);
+    if (c.error || b.error) throw new Error((c.error ?? b.error)!.message);
+    const all = ((c.data ?? []) as Array<{ id: string; name: string }>).map(x => ({ id: x.id, name: String(x.name ?? '').trim() })).filter(x => x.name.length >= 3);
+    const bookings = new Set(idsOf('bookings')), derived = new Map<string, Mode>(), phones = new Set<string>();
+    for (const r of (b.data ?? []) as Array<{ id: string; car_id: string | null; client_phone: string | null }>) {
+      const m = itemMode('client', phoneKey(r.client_phone)); if (m && phoneKey(r.client_phone)) derived.set(r.id, m);
+      if (m || sectionOpen('locations') || (r.car_id && cars.has(r.car_id))) bookings.add(r.id);
+      if (bookings.has(r.id) && phoneKey(r.client_phone)) phones.add(phoneKey(r.client_phone));
+    }
+    const seen = (id: string) => cars.has(id) || sectionOpen('parc');
+    Object.assign(vis, { cars, bookings, derived, phones, carNames: all.filter(x => seen(x.id)).map(x => x.name), hiddenNames: all.filter(x => !seen(x.id)).map(x => x.name) });
+  } catch (e) { console.warn('[associate] portée:', e instanceof Error ? e.message : e); /* on garde la dernière (au démarrage : tout fermé) */ }
 }
 const hiddenReady = refreshHiddenCars();
-/** Les requêtes de Karim attendent la 1re lecture de la liste (sinon, juste après un redémarrage, tout serait visible). */
+/** Les requêtes de l'associé attendent la 1re lecture. */
 export const associateFilterReady = (): Promise<void> => hiddenReady;
 setInterval(() => { void refreshHiddenCars(); }, 60_000).unref();
 export const refreshAssociateHiddenCars = refreshHiddenCars;
-const HIDDEN_CAR_COL: Record<string, string> = { cars: 'id', bookings: 'car_id', car_photos: 'car_id' };
 
-type Filterable = { gte: (c: string, x: string) => Filterable; or: (f: string) => Filterable; not: (c: string, op: string, v: string) => Filterable };
+/** Modifie la portée (une écriture après l'autre, sur la dernière version en base) puis la relit. */
+let scopeChain: Promise<unknown> = Promise.resolve();
+export function editScope(f: (s: Scope) => void): Promise<Scope> {
+  const run = async () => {
+    const { data, error } = await _rawSupabase.from('app_kv').select('value').eq('key', 'assoc:scope').maybeSingle();
+    if (error) throw new Error(error.message);
+    const v = (data as { value?: unknown } | null)?.value, cur = ((typeof v === 'string' ? JSON.parse(v || 'null') : v) ?? {}) as Partial<Scope>;
+    const next: Scope = { open: [...(cur.open ?? [])], items: { ...(cur.items ?? {}) } }; f(next);
+    const w = await _rawSupabase.from('app_kv').upsert({ key: 'assoc:scope', value: JSON.stringify(next), updated_at: new Date().toISOString() }, { onConflict: 'key' });
+    if (w.error) throw new Error(w.error.message);
+    setScope(next); await refreshHiddenCars(); return next;
+  };
+  const p = scopeChain.then(run, run); scopeChain = p.catch(() => {}); return p;
+}
+/** Ce qu'il vient d'ajouter est à lui : visible tout de suite (mémoire), puis gardé en base. */
+export function claimForAssociate(table: string, ids: Array<string | number>): void {
+  const at = new Date().toISOString(), s = getScope();
+  for (const id of ids) { s.items[itemKey(table, id)] ??= { m: 'mine', at }; if (table === 'cars') vis.cars.add(String(id)); if (table === 'bookings') vis.bookings.add(String(id)); }
+  void editScope(x => { for (const id of ids) x.items[itemKey(table, id)] ??= { m: 'mine', at }; }).catch(e => console.error('[associate] à lui:', e instanceof Error ? e.message : e));
+}
+
+/** Lecture hors de sa portée, par le code seulement : l'appelant DOIT refiltrer avant de répondre. */
+export const outsideAssociate = <T>(f: () => PromiseLike<T>): Promise<T> => leaveAssociate(async () => await f());
+/** Tables sans donnée de Kouider à cacher (réglages publics du site, clé/valeur lue par le code, ses propres conversations). */
+const OPEN_TABLES = new Set(['app_kv', 'conversations', 'site_settings', 'site_faq', 'site_conditions', 'legal_pages', 'job_runs', 'organizations', 'organization_members', 'google_oauth_tokens']);
+/** Table fille → colonne + table mère. */
+const CHILD: Record<string, [string, string]> = {
+  car_photos: ['car_id', 'cars'], property_photos: ['property_id', 'properties'], property_states: ['property_id', 'properties'], vehicle_sale_photos: ['vehicle_id', 'vehicles_for_sale'],
+  payments: ['booking_id', 'bookings'], payment_logs: ['booking_id', 'bookings'], payment_links: ['booking_id', 'bookings'], contracts: ['booking_id', 'bookings'], contract_signatures: ['booking_id', 'bookings'],
+  invoices: ['booking_id', 'bookings'], vehicle_states: ['booking_id', 'bookings'], calendar_events: ['booking_id', 'bookings'],
+};
+const TABLE_SECTION: Record<string, SectionId> = {
+  cars: 'parc', properties: 'immobilier', vehicles_for_sale: 'vente', client_leads: 'demandes', dossiers: 'demandes', import_orders: 'demandes', wa_booking_requests: 'demandes',
+  prospects: 'demarchage', prospect_autopilot: 'demarchage', reviews: 'site', referrals: 'site', packs: 'site', pack_photos: 'site', blog_posts: 'site', newsletter_subscribers: 'site', page_views: 'site', car_views: 'site',
+  client_documents: 'clients', client_deals: 'argent', expenses: 'argent', cash_entries: 'argent', quotes: 'locations', reservation_vouchers: 'locations', relance_logs: 'whatsapp', whatsapp_messages: 'whatsapp', videos: 'tiktok', media: 'tiktok',
+};
+/** Même rubrique ouverte : rien d'avant son arrivée (chiffres, demandes, pièces des clients). */
+const DATED = new Set(['client_leads', 'dossiers', 'import_orders', 'wa_booking_requests', 'client_documents', 'client_deals', 'expenses', 'cash_entries', 'quotes', 'reservation_vouchers', 'relance_logs', 'whatsapp_messages', 'page_views', 'car_views']);
+const NUMERIC_ID = new Set(['client_deals', 'blog_posts']);
+
+type Filterable = { gte: (c: string, x: string) => Filterable; or: (f: string) => Filterable; in: (c: string, v: readonly unknown[]) => Filterable };
+const inl = (l: Iterable<string>) => `(${[...l].filter(okId).join(',')})`;
+function scopeQuery(q: Filterable, table: string): Filterable {
+  const since = assocSince(), sec = TABLE_SECTION[table];
+  if (table === 'bookings') {
+    const ids = inl([...idsOf('bookings'), ...vis.derived.keys()]);
+    return q.or(sectionOpen('locations') ? `id.in.${ids},created_at.gte.${since}` : `id.in.${ids},and(car_id.in.${inl(vis.cars)},created_at.gte.${since})`);
+  }
+  const child = CHILD[table];
+  if (child) {
+    if (child[1] === 'cars') return sectionOpen('parc') ? q : q.in(child[0], [...vis.cars]);
+    if (child[1] === 'bookings') return q.in(child[0], [...vis.bookings]);
+    return sectionOpen(TABLE_SECTION[child[1]]!) ? q : q.in(child[0], idsOf(child[1]));
+  }
+  if (sec && sectionOpen(sec)) return DATED.has(table) ? q.or(`id.in.${inl(idsOf(table))},created_at.gte.${since}`) : q;
+  if (table === 'cars') return q.in('id', [...vis.cars]);
+  if (table === 'client_documents') return q.or(`id.in.${inl(idsOf(table))},booking_id.in.${inl(vis.bookings)}`);
+  return q.in('id', idsOf(table));
+}
 function scopedFrom(table: string) {
   const qb = _rawSupabase.from(table);
   if (!inAssociateContext()) return qb;
   if (ASSOCIATE_BLOCKED_TABLES.has(table)) throw new Error('🔒 Données réservées à Kouider');
-  const col = ASSOCIATE_DATED_TABLES[table];
-  const carCol = HIDDEN_CAR_COL[table];
-  if (!col && !carCol) return qb;
+  if (OPEN_TABLES.has(table)) return qb;
   return new Proxy(qb, {
     get(target, prop, recv) {
       const v = Reflect.get(target, prop, recv);
-      if ((prop === 'select' || prop === 'update' || prop === 'delete') && typeof v === 'function') {
-        return (...args: unknown[]) => {
-          let q = (v as (...a: unknown[]) => Filterable).apply(target, args);
-          if (col) q = q.gte(col, assocSince());
-          if (carCol && hiddenCars.length) {
-            const ids = `(${hiddenCars.join(',')})`;
-            q = carCol === 'id' ? q.not('id', 'in', ids) : q.or(`${carCol}.is.null,${carCol}.not.in.${ids}`);
-          }
-          return q;
-        };
-      }
-      return typeof v === 'function' ? v.bind(target) : v;
+      if (typeof v !== 'function') return v;
+      if (prop === 'select' || prop === 'update' || prop === 'delete') return (...args: unknown[]) => scopeQuery((v as (...a: unknown[]) => Filterable).apply(target, args), table);
+      if ((prop === 'insert' || prop === 'upsert') && !CHILD[table]) return (rows: unknown, ...rest: unknown[]) => {
+        const list = (Array.isArray(rows) ? rows : [rows]) as Array<Record<string, unknown>>;
+        if (NUMERIC_ID.has(table)) {   // identifiant donné par la base : relu juste après
+          const t0 = new Date(Date.now() - 1000).toISOString();
+          setTimeout(() => { void _rawSupabase.from(table).select('id').gte('created_at', t0).limit(list.length).order('id', { ascending: false }).then(r => claimForAssociate(table, ((r.data ?? []) as Array<{ id: number }>).map(x => x.id))); }, 1500);
+          return (v as (...a: unknown[]) => unknown).call(target, rows, ...rest);
+        }
+        const withId = list.map(r => (r['id'] ? r : { ...r, id: randomUUID() }));
+        claimForAssociate(table, withId.filter((_r, i) => !list[i]!['id']).map(r => String(r['id'])));   // une ligne qui existe déjà ne devient pas la sienne
+        return (v as (...a: unknown[]) => unknown).call(target, Array.isArray(rows) ? withId : withId[0], ...rest);
+      };
+      return v.bind(target);
     },
   });
 }
@@ -73,6 +147,13 @@ export const supabase = new Proxy(_rawSupabase, {
     return typeof v === 'function' ? v.bind(target) : v;
   },
 }) as typeof _rawSupabase;
+
+/** Voitures prises sur ces dates, sans dire par qui (l'associé ne voit pas toutes les locations). */
+export async function busyCarIdsAll(start: string, end: string): Promise<Set<string>> {
+  const { data, error } = await _rawSupabase.from('bookings').select('car_id').in('status', ['PENDING', 'CONFIRMED', 'ACCEPTED', 'ACTIVE']).lt('start_date', end).gt('end_date', start);
+  if (error) throw new Error(error.message);
+  return new Set(((data ?? []) as Array<{ car_id: string | null }>).map(r => r.car_id).filter((x): x is string => !!x));
+}
 
 // ── Fik Conciergerie real table types ─────────────────────────
 
@@ -309,7 +390,7 @@ export async function checkCarAvailability(
   endDate: string,
   excludeBookingId?: string,
 ): Promise<boolean> {
-  let query = supabase
+  let query = _rawSupabase   // toutes les locations, même celles que l'associé ne voit pas : jamais deux clients sur la même voiture
     .from('bookings')
     .select('id', { count: 'exact', head: true })
     .eq('car_id', carId)

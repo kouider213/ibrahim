@@ -11,6 +11,7 @@ import { supabase, refreshAssociateHiddenCars } from './supabase.js';
 import { env } from '../config/env.js';
 import { redis } from '../queue/queue.js';
 import { inAssociateContext, assocName, assocActive } from '../auth/associate.js';
+import { sectionOpen } from '../auth/assoc-scope.js';
 
 cloudinary.config({
   cloud_name: env.CLOUDINARY_CLOUD_NAME ?? '',
@@ -69,7 +70,7 @@ async function load(): Promise<Partner[]> {
 }
 async function save(list: Partner[]): Promise<void> { await kvSet(KEY, JSON.stringify(list)); void refreshAssociateHiddenCars(); }
 /** 29/11 (4) Kouider « tout cacher » : un partenaire qu'il ne partage pas avec Karim (share_karim=false) est invisible pour Karim. */
-const hiddenForKarim = (p: Partner | undefined | null): boolean => !!p && p.share_karim === false && p.show_karim !== true && inAssociateContext();
+const hiddenForKarim = (p: Partner | undefined | null): boolean => !!p && p.share_karim !== true && p.show_karim !== true && !sectionOpen('partenaires') && inAssociateContext();
 
 export function findPartner(list: Partner[], q: string): Partner | null {
   const n = norm(q);
@@ -135,7 +136,7 @@ export async function listPartners(): Promise<PartnerView[]> {
     const margins = offers.filter(o => o.client_price && o.owner_price != null).map(o => (o.client_price! - o.owner_price!) / o.client_price! * 100);
     const byType: Partial<Record<OfferType, number>> = {};
     for (const o of offers) byType[o.type] = (byType[o.type] ?? 0) + 1;
-    return { ...p, offers, stats: { offers: offers.length, byType, avgMarginPct: margins.length ? Math.round(margins.reduce((a, b) => a + b, 0) / margins.length) : null, bilan: partnerBilan(p) } };
+    return { ...p, offers, stats: { offers: offers.length, byType, avgMarginPct: margins.length ? Math.round(margins.reduce((a, b) => a + b, 0) / margins.length) : null, bilan: inAssociateContext() ? undefined : partnerBilan(p) } };
   });
 }
 
@@ -150,7 +151,7 @@ function partnerFields(b: Record<string, unknown>): Partial<Partner> {
     if (k in b) f[k] = str(b[k]) ?? '';
   }
   if ('commission_pct' in b) f.commission_pct = num(b['commission_pct']);
-  if ('share_karim' in b) f.share_karim = b['share_karim'] !== false && b['share_karim'] !== 'false';
+  if ('share_karim' in b) f.share_karim = b['share_karim'] === true || b['share_karim'] === 'true';
   if ('show_karim' in b) f.show_karim = b['show_karim'] === true || b['show_karim'] === 'true';
   if (b['remove_photo'] === true) f.photo = '';
   if ('rating' in b) { const r = num(b['rating']); f.rating = r == null ? null : Math.max(1, Math.min(5, Math.round(r))); }
@@ -162,6 +163,7 @@ export async function upsertPartner(b: Record<string, unknown>, id?: string, ext
   const fields = partnerFields(b);
   // 29/11 (3) : seul Kouider choisit « partagé avec Karim / à moi seul ». Ce que Karim crée est toujours partagé.
   if (actor === 'karim' || inAssociateContext()) { delete fields.share_karim; delete fields.show_karim; if (!id) fields.share_karim = true; }
+  else if (!id) fields.share_karim ??= false;   // 18/12 soir : un partenaire trouvé par Kouider est à lui seul et caché, sauf s'il choisit 50/50
   // photo de la personne : base64 (app) ou photo envoyée dans le chat
   const ph = extraPhoto ?? (b['photo'] ? (await uploadPhotos([b['photo']], 'partners/faces'))[0] : undefined);
   if (ph) fields.photo = ph;
@@ -478,7 +480,7 @@ function partnerText(p: PartnerView): string {
   const info = [p.role, p.city, p.phone && `📞 ${p.phone}`, p.whatsapp && `WhatsApp ${p.whatsapp}`, p.email, p.payment_terms && `Paiement : ${p.payment_terms}`,
     p.commission_pct != null && `Commission ${p.commission_pct} %`, p.deposit && `Caution : ${p.deposit}`, p.contract && `Contrat : ${p.contract}`, p.since && `Depuis ${p.since}`,
     p.rating && `${'★'.repeat(p.rating)}`].filter(Boolean).join(' · ');
-  const extra = [p.nickname && `Surnom : ${p.nickname}`, inAssociateContext() || !assocActive() ? '' : p.share_karim === false ? `Bénéfice : à Kouider seul (pas de partage avec ${assocName()})` : `Bénéfice : partagé 50/50 avec ${assocName()}`, p.photo && 'photo enregistrée'].filter(Boolean).join(' · ');
+  const extra = [p.nickname && `Surnom : ${p.nickname}`, inAssociateContext() || !assocActive() ? '' : p.share_karim !== true ? `Bénéfice : à Kouider seul (pas de partage avec ${assocName()})` : `Bénéfice : partagé 50/50 avec ${assocName()}`, p.photo && 'photo enregistrée'].filter(Boolean).join(' · ');
   return `🤝 ${p.name} (${p.status})\n${extra}${info ? `\n${info}` : ''}${p.notes ? `\nNotes : ${p.notes}` : ''}\n${p.offers.length ? p.offers.map(offerLine).join('\n') : 'Aucune offre enregistrée.'}${p.stats.avgMarginPct != null ? `\nMarge moyenne : ${p.stats.avgMarginPct} %` : ''}`;
 }
 

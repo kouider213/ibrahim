@@ -6,12 +6,15 @@
  */
 import { businessMentorTool } from './business-mentor.js';
 import { OWN_TOOLS, ownTool } from './assoc-own.js';
+import { toolSectionClosed, sectionLabel } from '../auth/assoc-scope.js';
 import { ASSOCIATE_TOOLS, ASSOCIATE_WA_ACTIONS, ASSOCIATE_REFUSAL, isAssociateSession, inAssociateContext, runAsAssociate } from '../auth/associate.js';
 import { filterForAssociate, associateSendBlocked, isTeamWrite, logTeamAction, equipeFik, isFikEvent } from './team-fik.js';
 
 /** Raison du refus d'un outil pour Karim, ou null si permis. 29/11 (2) : tout le WhatsApp FIK, sauf snus / privé. */
 async function associateToolBlock(name: string, input: Record<string, unknown>): Promise<string | null> {
   if (!ASSOCIATE_TOOLS.has(name)) return ASSOCIATE_REFUSAL;
+  const closed = toolSectionClosed(name);
+  if (closed) return `🔒 « ${sectionLabel(closed)} » n'est pas encore ouvert pour toi : c'est Kouider qui choisit. Tu vois ce que tu ajoutes toi-même et ce qu'il partage avec toi.`;
   if (name === 'whatsapp_web') {
     const action = String(input['action'] ?? '');
     if (!ASSOCIATE_WA_ACTIONS.has(action)) return '🔒 Cette action WhatsApp est réservée à Kouider (photos/documents envoyés sur son Telegram, connexion).';
@@ -528,6 +531,7 @@ async function _dispatch(
       // ─── PHASE 15 — Recherche images ───
       case 'search_images':              return await searchImages(input);
       case 'mots_vocaux':                return await import('./stt-vocab.js').then(m => m.motsVocauxTool(input));
+      case 'acces_associe':              return inAssociateContext() || sessionId?.includes('houari') ? '🔒 C\'est Kouider qui choisit ce que chacun voit.' : await (await import('./assoc-access.js')).accesAssocie(input);
       case 'options_fik':                return sessionId?.includes('houari') ? 'Réservé à Kouider et son associé.' : await import('./options-fik.js').then(m => m.optionsFik(input));
       case 'boite_a_outils':             return await import('./boite-outils.js').then(m => m.boiteOutilsTool(input, sessionId));
       case 'envoie_moi':                 return await import('./envoie-moi.js').then(m => m.envoieMoiTool(input, sessionId));
@@ -1914,7 +1918,7 @@ async function checkCarAvailability(input: Record<string, unknown>): Promise<str
   const { data: overlapping } = await overlappingQuery;
   type OverlapRow = { car_id: string; rented_by?: string; client_name?: string; start_date?: string; end_date?: string };
   const overlapRows = (overlapping ?? []) as OverlapRow[];
-  const busyCarIds = new Set(overlapRows.map(b => b.car_id));
+  const busyCarIds = new Set([...overlapRows.map(b => b.car_id), ...(inAssociateContext() ? await (await import('./supabase.js')).busyCarIdsAll(startDate, endDate) : [])]);
 
   let carsQuery = supabase.from('cars').select('id, name, base_price, resale_price, houari_resale_price, category').eq('available', true);
   if (carId) carsQuery = carsQuery.eq('id', carId);

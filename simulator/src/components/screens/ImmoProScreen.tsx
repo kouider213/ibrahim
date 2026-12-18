@@ -1,3 +1,4 @@
+import { AssocBtn } from '../AssocShare.tsx';
 import { errMsg } from '../../services/errors.ts';
 import { useState, useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import PhotoGallery from '../ui/PhotoGallery.tsx';
@@ -64,7 +65,7 @@ const linkOf = (ps: PLite[], propId: string): Link | null => {
 const EMPTY: AddForm = {
   title: '', transaction: 'location', type: 'appartement', price: '', per: 'mois', currency: 'DZD',
   city: 'Oran', district: '', address: '', surface: '', rooms: '', bedrooms: '', bathrooms: '', floor: '',
-  description: '', cost: '', solo: false, owner: '', pct: '',
+  description: '', cost: '', solo: true, owner: '', pct: '',
 };
 const SITE_IMMO = 'https://fikconciergerie.com/immo';
 const toForm = (p: SiteProperty): AddForm => ({
@@ -293,10 +294,11 @@ export default function ImmoProScreen({ actor = 'kouider' }: { actor?: string })
               )}
               <div style={{ display: 'flex', gap: 1, borderTop: `1px solid ${C.border}`, flexWrap: 'wrap' }}>
                 {statusKey(p) === 'disponible'
-                  ? <ActBtn label={isVente ? '✅ Vendu' : '✅ Loué'} onClick={() => { const lk = linkOf(partners, p.id); if (lk) setSellDeal({ p, link: lk, qty: '1', total: '' }); else setDeal({ p, client: p.price != null && p.currency === 'EUR' ? String(p.price) : '', owner: p.cost != null && p.currency === 'EUR' ? String(p.cost) : '', solo: !!p.solo }); }} disabled={busy === p.id} />
+                  ? <ActBtn label={isVente ? '✅ Vendu' : '✅ Loué'} onClick={() => { const lk = linkOf(partners, p.id); if (lk) setSellDeal({ p, link: lk, qty: '1', total: '' }); else setDeal({ p, client: p.price != null && p.currency === 'EUR' ? String(p.price) : '', owner: p.cost != null && p.currency === 'EUR' ? String(p.cost) : '', solo: p.solo !== false }); }} disabled={busy === p.id} />
                   : <ActBtn label="↩️ Libre" onClick={() => void setFree(p)} disabled={busy === p.id} />}
                 <ActBtn label="✏️ Modifier" onClick={() => openEdit(p)} />
                 <ActBtn label="💬 Partager" onClick={() => share(p)} />
+                <AssocBtn kind="bien" id={p.id} onDone={load} plain />
                 <ActBtn label="📷 Photos" onClick={() => openManager(p)} disabled={busy === p.id} accent />
                 <ActBtn label="État lieux" onClick={() => setInspect(propTitle(p))} />
                 <ActBtn label={confirmDel === p.id ? 'Confirmer ?' : 'Suppr.'} onClick={() => { if (confirmDel === p.id) { void del(p); setConfirmDel(null); } else { setConfirmDel(p.id); setTimeout(() => setConfirmDel(c => c === p.id ? null : c), 3000); } }} disabled={busy === p.id} danger />
@@ -373,7 +375,7 @@ export default function ImmoProScreen({ actor = 'kouider' }: { actor?: string })
               </div>; })()}
             {!hideShare && (
               <button onClick={() => setForm(s => ({ ...s, solo: !s.solo }))} style={{ width: '100%', marginBottom: 10, padding: '11px 12px', borderRadius: 12, border: `1px solid ${C.border}`, background: C.surface2, color: C.text, fontFamily: C.font, fontSize: 13.5, textAlign: 'left', cursor: 'pointer' }}>
-                {form.solo ? `👤 Rien que pour moi : pas de partage avec ${getAssoc().name}` : `🤝 Partagé : bénéfice 50/50 avec ${getAssoc().name}`} <span style={{ color: C.muted, fontSize: 12 }}>(toucher pour changer)</span>
+                {form.solo ? `👤 Rien que pour moi : ${getAssoc().name} ne le voit pas` : `🤝 Partagé : ${getAssoc().name} le voit, bénéfice 50/50`} <span style={{ color: C.muted, fontSize: 12 }}>(toucher pour changer)</span>
               </button>
             )}
             <Field label="Description"><textarea value={form.description} onChange={e => setForm(s => ({ ...s, description: e.target.value }))} placeholder="Détails du bien…" rows={3} style={{ ...inp, resize: 'vertical' }} /></Field>

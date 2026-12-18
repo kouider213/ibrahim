@@ -114,7 +114,7 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
     if (!pForm.f.name?.trim()) { say('❌ Le nom est obligatoire'); return; }
     setBusy(true);
     try {
-      const body = { ...pForm.f, share_karim: pForm.f.share_karim !== 'false', show_karim: pForm.f.show_karim === 'true', commission_pct: pForm.f.commission_pct ? Number(pForm.f.commission_pct) : null, rating: pForm.f.rating ? Number(pForm.f.rating) : null };
+      const body = { ...pForm.f, share_karim: pForm.f.share_karim === 'true', show_karim: pForm.f.show_karim === 'true', commission_pct: pForm.f.commission_pct ? Number(pForm.f.commission_pct) : null, rating: pForm.f.rating ? Number(pForm.f.rating) : null };
       const r = await apiFetch<{ partner: Partner }>(pForm.id ? `/api/partners/${pForm.id}` : '/api/partners', { method: pForm.id ? 'PATCH' : 'POST', body: JSON.stringify(body) });
       say('✅ Partenaire enregistré'); setPForm(null); await load(); setOpenId(r.partner.id);
     } catch (e) { say(`❌ ${errText(e)}`); } finally { setBusy(false); }
@@ -193,9 +193,9 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
           </div>
           {field('name', 'Nom *', 'Ex : Samir Auto')}
           {field('nickname', 'Surnom / comment tu l\'appelles', 'Ex : Samir le proprio')}
-          {!hideShare && <Toggle on={f.share_karim !== 'false'} onClick={() => setPForm(x => x && { ...x, f: { ...x.f, share_karim: x.f.share_karim === 'false' ? 'true' : 'false' } })}
-            text={f.share_karim !== 'false' ? `🤝 Bénéfice partagé 50/50 avec ${getAssoc().name}` : `👤 Bénéfice à moi seul (pas de partage avec ${getAssoc().name})`} />}
-          {!hideShare && f.share_karim === 'false' && <Toggle on={f.show_karim === 'true'} onClick={() => setPForm(x => x && { ...x, f: { ...x.f, show_karim: x.f.show_karim === 'true' ? 'false' : 'true' } })}
+          {!hideShare && <Toggle on={f.share_karim === 'true'} onClick={() => setPForm(x => x && { ...x, f: { ...x.f, share_karim: x.f.share_karim === 'true' ? 'false' : 'true' } })}
+            text={f.share_karim === 'true' ? `🤝 ${getAssoc().name} le voit, bénéfice partagé 50/50` : `👤 Bénéfice à moi seul (pas de partage avec ${getAssoc().name})`} />}
+          {!hideShare && f.share_karim !== 'true' && <Toggle on={f.show_karim === 'true'} onClick={() => setPForm(x => x && { ...x, f: { ...x.f, show_karim: x.f.show_karim === 'true' ? 'false' : 'true' } })}
             text={f.show_karim === 'true' ? `👁️ ${getAssoc().name} voit et gère ses voitures (le bénéfice reste à moi)` : `🔒 ${getAssoc().name} ne voit pas ses voitures ni leurs locations`} />}
           {field('role', 'Ce qu\'il fait', 'Loueur de voitures, agent immobilier, excursions…')}
           <span style={label}>Statut</span>
@@ -337,7 +337,7 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
               <div style={{ fontSize: 21, fontWeight: 800 }}>{p.name} {p.rating ? <span style={{ color: C.gold, fontSize: 14 }}>{'★'.repeat(p.rating)}</span> : null}</div>
               {p.nickname && <div style={{ fontSize: 13.5, fontWeight: 600 }}>« {p.nickname} »</div>}
               <div style={{ color: C.muted, fontSize: 13 }}>{p.role || '—'} · <span style={{ color: STATUS_COL[p.status] ?? C.muted }}>{p.status}</span></div>
-              {!hideShare && <div style={{ marginTop: 5 }}><Badge text={p.share_karim === false ? '👤 Bénéfice à toi seul' : `🤝 50/50 avec ${getAssoc().name}`} color={p.share_karim === false ? C.gold : C.green} /></div>}
+              {!hideShare && <div style={{ marginTop: 5 }}><Badge text={p.share_karim === true ? `🤝 50/50 avec ${getAssoc().name}` : p.show_karim ? `👁️ ${getAssoc().name} le voit, bénéfice à toi` : `🔒 À toi seul, ${getAssoc().name} ne le voit pas`} color={p.share_karim === true ? C.green : C.gold} /></div>}
             </div>
           </div>
           <div style={{ display: 'flex', gap: 6, marginTop: 12, flexWrap: 'wrap' }}>

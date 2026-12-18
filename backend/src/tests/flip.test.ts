@@ -48,7 +48,7 @@ assert.equal((await runAsAssociate(() => f.flipDeals())).length, 0); await asser
 await assert.rejects(runAsAssociate(() => f.setFlipCfg({ budget: 1 })), /Kouider/);
 
 // Associé actif : chacun reprend ce qu'il a mis + la moitié du bénéfice
-const b = (await f.flipAdd({ title: 'Kia Picanto 2012' })).deal; assert.equal(b.shared, true);
+const b = (await f.flipAdd({ title: 'Kia Picanto 2012', solo: false })).deal; assert.equal(b.shared, true);   // 18/12 soir : partagée seulement si Kouider le choisit
 await f.flipAct(b.id, 'achetee', { achat: 2000, karim: 800 }); await runAsAssociate(() => f.flipAct(b.id, 'frais', { eur: 100, label: 'Pneus' }));
 const sold = await f.flipAct(b.id, 'vendue', { vendu: 2900 }); v = sold.deal!; assert.equal(v.math.gain, 800); assert.deepEqual(v.math.parts, { kouider: 400, karim: 400 }); assert.deepEqual(v.math.rendre, { kouider: 1600, karim: 1300 }); assert.equal(v.math.rendre!.kouider + v.math.rendre!.karim, 2900);
 const journal = () => JSON.parse(mem.get('perso:journal') ?? '[]') as Array<{ amount: number }>, splits = () => JSON.parse(mem.get('fik:split_deals') ?? '[]') as Array<{ karim: number }>;

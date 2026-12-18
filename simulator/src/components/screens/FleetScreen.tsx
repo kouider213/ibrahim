@@ -1,3 +1,4 @@
+import { AssocBtn } from '../AssocShare.tsx';
 import { useState, useEffect, useRef, type CSSProperties } from 'react';
 import { apiFetch, business, getOrCreateSessionId, type Car, type FleetIntel, type SiteProperty, type SaleVehicle, type InspectionResult, type DamageBox } from '../../services/api.ts';
 import { SkeletonCards } from '../ui/Premium.tsx';
@@ -202,6 +203,7 @@ export default function FleetScreen({ actor = 'kouider' }: { actor?: string }) {
                     <ActionBtn icon="✏️" label={isHouari ? 'Prix' : 'Modifier'} color={T.accent} onClick={() => isHouari ? setEditCar(car) : setFormCar(car)} />
                     <ActionBtn icon="🖼️" label="Photos" color={T.ok} onClick={() => setGallery({ kind: 'car', id: car.id, name: car.name })} />
                     <ActionBtn icon="📷" label="État" color={T.warn} onClick={() => setInspect({ kind: 'vehicle', name: car.name })} />
+                    {!isHouari && <AssocBtn kind="voiture" id={car.id} />}
                   </div>
                 </div>
               );

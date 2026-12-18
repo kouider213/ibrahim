@@ -9,6 +9,7 @@ import { IPHONE_TOOL } from './iphone-tool-def.js';
 import { JARVIS4_TOOLS } from './jarvis4-tools.js';
 import { equipeFikTool } from './team-fik.js';
 import { partageFikTool } from './fik-split.js';
+import { accesAssocieTool } from './acces-associe-def.js';
 import { optionsFikTool } from './options-tool-def.js';
 
 // 🧹 02/11 (Kouider « oui cache les ») : outils morts cachés au cerveau — le code reste (tool-executor), on peut les
@@ -3464,6 +3465,7 @@ Ne dis "appel programmé" que si le résultat commence par ✅.`,
   },
   ...JARVIS3_TOOLS,
   ...JARVIS4_TOOLS,
+  accesAssocieTool,   // 18/12 soir : ce que l'associé a le droit de voir
   optionsFikTool,  // 18/12 page OPTIONS
   equipeFikTool,   // 29/11 Kouider ↔ Karim — réactivé le 18/12
   partageFikTool,  // 29/11 50/50 — caché depuis le 03/12

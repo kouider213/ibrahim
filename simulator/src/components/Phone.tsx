@@ -8,6 +8,7 @@ import { AppTour, KARIM_TOUR } from './AppTour.tsx';
 import CommandCenterScreen from './screens/CommandCenterScreen.tsx';
 import ClientSheet, { type ClientRef } from './ClientSheet.tsx';
 import { setSimActor, resumeWebPush, business, callApi, loginDevice, logoutDevice, setDeviceToken, getDeviceToken, refreshAssoc, getAssoc } from '../services/api.ts';
+import { useAssoc } from './useAssoc.ts';
 import { page, preloadPages, PageGuard, PageSkeleton } from './ui/PageGuard.tsx';
 
 // 18/12 : une page = un fichier chargé à la demande (avant : 1,6 Mo d'un coup au démarrage)
@@ -77,7 +78,10 @@ type SimState = 'locked' | 'home' | 'login' | 'app';
 type Actor = 'kouider' | 'houari' | 'karim';
 
 // 29/11 : Karim (associé FIK) ne voit QUE ces pages — tout le reste est fermé, côté app ET côté serveur
-const KARIM_PAGES: Page[] = ['notifs', 'studio', 'planning', 'gestion', 'aujourdhui', 'voice', 'text', 'leads', 'fleet', 'immo', 'vente', 'revenue', 'clients', 'bookings', 'partners', 'sites', 'tiktok', 'devis', 'voucher', 'reponse', 'demarchage', 'reviews', 'reengage', 'parrainage', 'social', 'pricing', 'blog', 'newsletter', 'calendar', 'options', 'flip', 'settings', 'plus'];
+const KARIM_ALL: Page[] = ['notifs', 'studio', 'planning', 'gestion', 'aujourdhui', 'voice', 'text', 'leads', 'fleet', 'immo', 'vente', 'revenue', 'clients', 'bookings', 'partners', 'sites', 'tiktok', 'devis', 'voucher', 'reponse', 'demarchage', 'reviews', 'reengage', 'parrainage', 'social', 'pricing', 'blog', 'newsletter', 'calendar', 'options', 'flip', 'settings', 'plus'];
+// 18/12 soir : page cachée tant que Kouider n'a pas ouvert la rubrique (le serveur est fermé aussi)
+const PAGE_SECTION: Partial<Record<Page, string>> = { calendar: 'agenda', reviews: 'site', parrainage: 'site', newsletter: 'site', blog: 'site', reengage: 'locations', demarchage: 'demarchage', sites: 'sites', tiktok: 'tiktok', social: 'tiktok', gestion: 'gestion', pricing: 'parc' };
+const karimSees = (p: Page): boolean => KARIM_ALL.includes(p) && (!PAGE_SECTION[p] || !!getAssoc().open?.includes(PAGE_SECTION[p]!));
 
 
 const TABS: Array<{ id: Page; icon: string; label: string; kouiderOnly?: boolean; houariOnly?: boolean; group?: 'tool' }> = [
@@ -380,7 +384,17 @@ export default function Phone() {
     return () => window.removeEventListener('dz:auth-expired', onExpired);
   }, []);
 
-  useEffect(() => { if (simState === 'app') void refreshAssoc(); }, [simState]);   // 30/11 : nom + état de l'associé
+  useAssoc();   // les pages de l'associé apparaissent dès que Kouider ouvre une rubrique
+  useEffect(() => {
+    if (simState !== 'app') return;
+    void refreshAssoc();
+    const on = () => { if (document.visibilityState === 'visible') void refreshAssoc(); };
+    document.addEventListener('visibilitychange', on); return () => document.removeEventListener('visibilitychange', on);
+  }, [simState]);
+  useEffect(() => {   // 18/12 soir : ce qu'il avait gardé en mémoire avant la nouvelle règle est effacé de son téléphone
+    if (loggedActor !== 'karim') return;
+    try { if (localStorage.getItem('dz:scope') === '1') return; for (const k of Object.keys(localStorage)) if (k.startsWith('dz:cache:') || k === 'dz:tour:karim') localStorage.removeItem(k); localStorage.setItem('dz:scope', '1'); } catch { /* */ }
+  }, [loggedActor]);   // 30/11 : nom + état de l'associé
 
   useEffect(() => {   // 1er lancement de Karim : visite guidée de toute l'app
     if (simState !== 'app' || loggedActor !== 'karim') return;
@@ -392,7 +406,7 @@ export default function Phone() {
   const kouiderOnlyPages: Page[] = ['notifs', 'options', 'flip', 'planning', 'argent', 'stocksnus', 'analyse', 'voyages', 'coach', 'jarvis', 'jeux', 'fennou', 'liberte', 'documents', 'demarchage', 'sites', 'partners', 'biens', 'societe', 'gestion', 'paiements', 'studio', 'tiktok', 'carte', 'camera', 'route'];
 
   const safePage: Page = (() => {
-    if (actor === 'karim') return KARIM_PAGES.includes(page) ? page : 'voice';
+    if (actor === 'karim') return karimSees(page) ? page : 'voice';
     if (actor === 'houari' && kouiderOnlyPages.includes(page)) return 'voice';
     if (actor === 'kouider' && houariOnlyPages.includes(page)) return 'voice';
     return page;
@@ -509,7 +523,7 @@ export default function Phone() {
           </div>
           <NavBar page={safePage} onPage={setPage} actor={loggedActor ?? 'kouider'} />
           {clientRef && <ClientSheet client={clientRef} onClose={() => setClientRef(null)} actor={loggedActor ?? 'kouider'} />}
-          {showTour && <AppTour steps={KARIM_TOUR} onPage={p => setPage(p as Page)} onDone={() => { try { localStorage.setItem(`dz:tour:${loggedActor ?? 'kouider'}`, '1'); localStorage.setItem('dz:onboarded', '1'); } catch { /* ignore */ } setShowTour(false); setShowOnboard(false); setPage('aujourdhui'); }} />}
+          {showTour && <AppTour steps={KARIM_TOUR.filter(s => !s.page || karimSees(s.page as Page))} onPage={p => setPage(p as Page)} onDone={() => { try { localStorage.setItem(`dz:tour:${loggedActor ?? 'kouider'}`, '1'); localStorage.setItem('dz:onboarded', '1'); } catch { /* ignore */ } setShowTour(false); setShowOnboard(false); setPage('aujourdhui'); }} />}
           {showOnboard && !showTour && loggedActor !== 'karim' && <Onboarding onDone={() => { try { localStorage.setItem('dz:onboarded', '1'); } catch { /* ignore */ } setShowOnboard(false); }} />}
         </>
       )}
@@ -1064,7 +1078,7 @@ function ToolsGrid({ onOpen, actor }: { onOpen: (p: Page) => void; actor: string
   const primary = (PRIMARY[actor] ?? PRIMARY.kouider)!;
   const visible = TABS.filter(t =>
     !primary.includes(t.id) &&
-    (actor === 'karim' ? KARIM_PAGES.includes(t.id) : t.id !== 'notifs') &&
+    (actor === 'karim' ? karimSees(t.id) : t.id !== 'notifs') &&
     (!t.kouiderOnly || actor === 'kouider' || actor === 'karim') &&
     (!t.houariOnly  || actor === 'houari')
   );
