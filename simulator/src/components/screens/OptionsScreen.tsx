@@ -19,6 +19,7 @@ interface Result { title: string; text: string; message?: string; phone?: string
 
 const CAT: Record<string, { icon: IconName; col: string }> = {
   'Argent': { icon: 'coins', col: '#12b76a' }, 'Voitures': { icon: 'car', col: '#3d6bff' }, 'Clients': { icon: 'users', col: '#6366f1' }, 'Messages prêts': { icon: 'chat', col: '#22c55e' },
+  'Partenaires': { icon: 'handshake', col: '#0d9488' }, 'Immobilier': { icon: 'home', col: '#a855f7' },
   'Terrain': { icon: 'key', col: '#f97316' }, 'Site et avis': { icon: 'globe', col: '#0ea5e9' }, 'Publicité': { icon: 'megaphone', col: '#ec4899' }, 'Prospects': { icon: 'send', col: '#14b8a6' },
   'Équipe': { icon: 'handshake', col: '#8b5cf6' }, 'Contrôles': { icon: 'shield', col: '#f59e0b' }, 'Calendrier': { icon: 'calendar', col: '#ef4444' },
 };

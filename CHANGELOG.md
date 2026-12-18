@@ -1,3 +1,6 @@
+## 2026-12-18 — 100 nouvelles options FIK (198 en tout, app v407)
+- options-fik-2.ts : 94 options (association 50/50, partenaires, argent, voitures, clients, terrain, immobilier, site, pub, prospects, contrôles, calendrier) + 6 messages clients en 3 langues. Lecture seule.
+
 ## 2026-12-18 — L'associé ne voit rien par défaut (app v406)
 - Règle : il voit ce qu'il ajoute et ce que Kouider partage (chose par chose, partenaire 50/50 ou « il voit », ou rubrique ouverte). Jamais rien d'avant son arrivée.
 - auth/assoc-scope.ts (règles), supabase.ts (toutes les tables fermées sauf liste, ajout = « à lui »), assoc-access.ts + outil acces_associe (Kouider seulement), GET/POST /api/auth/assoc-scope.
