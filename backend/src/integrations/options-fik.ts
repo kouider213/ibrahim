@@ -8,6 +8,7 @@
  * Réglages de chacun dans app_kv `options:<acteur>` : favoris + envoi automatique (éteint par défaut, rangé dans le message groupé).
  */
 import { minAgeFor, ruleText } from './rental-rules.js';
+import { agencyOf, carPlace, isHidden, openAgencies } from './agencies-core.js';
 import { supabase } from './supabase.js';
 import { kvJson, kvPut } from './ai-util.js';
 import { computeBookingFinancials, dueOf, acompteOf, rentalDays } from './finance.js';
@@ -291,8 +292,8 @@ opt('Voitures', 'fiche_client', 'Fiche d\'une voiture à envoyer', 'Français, a
   return { text: 'Fiche prête. Elle ne promet pas que la voiture est disponible.', message: t };
 }, [F.car, F.lang]);
 opt('Voitures', 'catalogue', 'Liste de toutes les voitures à envoyer', 'Avec les prix, dans la langue du client', async a => {
-  const l = lang(a), c = (await getCars()).filter(x => x.resale_price != null && x.available !== false).sort((x, y) => x.resale_price! - y.resale_price!);
-  return { text: `${pl(c.length, 'voiture')}, de la moins chère à la plus chère.`, message: `${{ fr: 'Nos voitures à Oran', en: 'Our cars in Oran', ar: 'سياراتنا في وهران' }[l]}\n\n${c.map(x => `• ${x.name} (${specs(x, l)}) : ${eur(x.resale_price!)} ${PER[l]}`).join('\n')}\n\n${INCL[l]}` };
+  const l = lang(a), c = (await getCars()).filter(x => x.resale_price != null && x.available !== false && !isHidden(x.id)).sort((x, y) => x.resale_price! - y.resale_price!);
+  return { text: `${pl(c.length, 'voiture')}, de la moins chère à la plus chère.`, message: `${(openAgencies().length ? { fr: 'Nos voitures', en: 'Our cars', ar: 'سياراتنا' } : { fr: 'Nos voitures à Oran', en: 'Our cars in Oran', ar: 'سياراتنا في وهران' })[l]}\n\n${c.map(x => `• ${x.name}${agencyOf(x.id) ? `, ${agencyOf(x.id)![l === 'fr' ? 'city' : l === 'en' ? 'city_en' : 'city_ar']}` : ''} (${specs(x, l)}) : ${eur(x.resale_price!)} ${PER[l]}`).join('\n')}\n\n${INCL[l]}` };
 }, [F.lang]);
 opt('Voitures', 'papiers', 'Papiers des voitures', 'Assurance, contrôle technique, vignette', async () => {
   const t = todayDZ(), c = await getCars(), P = [['assurance', 'insurance_expiry'], ['contrôle technique', 'technical_expiry'], ['vignette', 'vignette_expiry']] as const;
@@ -368,7 +369,7 @@ for (const m of MESSAGES) {
     if (m.client) {
       const { b, car } = await pickBooking(a); l = lang(a, b);
       const cur = (b.currency ?? 'EUR') === 'DZD' ? da : eur, t = todayDZ();
-      c = { name: (b.client_name.trim().split(/\s+/)[0] ?? ''), car, start: fr(b.start_date), end: fr(b.end_date), acompte: cur(acompteOf(b)), solde: cur(dueOf(b)), jours: days(b), review: REVIEW };
+      c = { name: (b.client_name.trim().split(/\s+/)[0] ?? ''), car, start: fr(b.start_date), end: fr(b.end_date), acompte: cur(acompteOf(b)), solde: cur(dueOf(b)), jours: days(b), review: REVIEW, ...(b.car_id ? { carId: b.car_id } : {}) };
       phone = b.client_phone && phoneKey(b.client_phone) && !isFakePhone(b.client_phone) ? b.client_phone : undefined;
       if (m.id === 'msg_solde' && dueOf(b) <= 0) return `${b.client_name} n'a plus rien à payer : pas de message à envoyer.`;
       if (m.id === 'msg_acompte' && (b.final_price == null || dueOf(b) <= 0)) return b.final_price == null ? `Il manque le prix de la location de ${b.client_name}.` : `${b.client_name} a déjà tout payé : pas d'acompte à demander.`;
@@ -448,13 +449,13 @@ opt('Site et avis', 'avis_negatifs', 'Avis à 3 étoiles ou moins', 'Pour répon
 // ── PUBLICITÉ ───────────────────────────────────────────────────────────────
 const tagName = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]/g, '');
 opt('Publicité', 'pub_legende', 'Légende TikTok prête', 'Texte + mots-clés d\'une voiture', async a => {
-  const c = await pickCar(a); return { text: 'Légende prête à coller.', message: `${c.name} à Oran${c.resale_price != null ? `, ${eur(c.resale_price)} par jour` : ''} 🚗\n${specs(c, 'fr')}. Aucune caution, kilométrage illimité, remise à l'aéroport.\nEnvoie tes dates en message.\n\n#oran #locationvoitureoran #algerie #diaspora #${tagName(c.name).toLowerCase()} #fikconciergerie` };
+  const c = await pickCar(a); return { text: 'Légende prête à coller.', message: `${c.name} ${carPlace('à Oran', c.id)}${c.resale_price != null ? `, ${eur(c.resale_price)} par jour` : ''} 🚗\n${specs(c, 'fr')}. Aucune caution, kilométrage illimité, remise à l'aéroport.\nEnvoie tes dates en message.\n\n${agencyOf(c.id) ? `#${tagName(agencyOf(c.id)!.city).toLowerCase()} #locationvoiture` : '#oran #locationvoitureoran #algerie'} #diaspora #${tagName(c.name).toLowerCase()} #fikconciergerie` };
 }, [F.car]);
 opt('Publicité', 'pub_accroches', '8 premières phrases pour une vidéo', 'Les 2 secondes qui décident', async a => {
   const c = await pickCar(a), p = c.resale_price != null ? eur(c.resale_price) : 'ce prix';
-  return { text: 'Dis-en une face caméra, dès la première seconde.', message: rank([`Tu atterris à Oran et ta voiture t'attend à l'aéroport : ${c.name}.`, 'Louer une voiture à Oran sans caution, oui, c\'est possible.', `${p} par jour à Oran : voilà ce que tu as.`, 'Ne loue pas de voiture à Oran avant d\'avoir posé cette question : « il y a une caution ? »', `${c.seats ?? 5} places pour la famille : ${c.name}, regarde.`, 'Kilométrage illimité : Oran, Tlemcen, Alger, tu vas où tu veux.', 'Tu viens de France pour les vacances ? Regarde ça avant de réserver.', `${c.name} : trois choses à vérifier avant de louer.`]) };
+  return { text: 'Dis-en une face caméra, dès la première seconde.', message: carPlace(rank([`Tu atterris à Oran et ta voiture t'attend à l'aéroport : ${c.name}.`, 'Louer une voiture à Oran sans caution, oui, c\'est possible.', `${p} par jour à Oran : voilà ce que tu as.`, 'Ne loue pas de voiture à Oran avant d\'avoir posé cette question : « il y a une caution ? »', `${c.seats ?? 5} places pour la famille : ${c.name}, regarde.`, agencyOf(c.id) ? 'Kilométrage illimité : tu vas où tu veux.' : 'Kilométrage illimité : Oran, Tlemcen, Alger, tu vas où tu veux.', 'Tu viens de France pour les vacances ? Regarde ça avant de réserver.', `${c.name} : trois choses à vérifier avant de louer.`]), c.id) };
 }, [F.car]);
-opt('Publicité', 'pub_statut', 'Statut WhatsApp prêt', 'Court, pour toute ta liste de contacts', async a => { const c = await pickCar(a); return { text: 'Statut prêt, à poser sur une vraie photo.', message: `${c.name} à Oran${c.resale_price != null ? `, ${eur(c.resale_price)} par jour` : ''}.\n${specs(c, 'fr')}, sans caution.\nEnvoie-moi tes dates, je vérifie.` }; }, [F.car]);
+opt('Publicité', 'pub_statut', 'Statut WhatsApp prêt', 'Court, pour toute ta liste de contacts', async a => { const c = await pickCar(a); return { text: 'Statut prêt, à poser sur une vraie photo.', message: `${c.name} ${carPlace('à Oran', c.id)}${c.resale_price != null ? `, ${eur(c.resale_price)} par jour` : ''}.\n${specs(c, 'fr')}, sans caution.\nEnvoie-moi tes dates, je vérifie.` }; }, [F.car]);
 opt('Publicité', 'pub_semaine', 'Quelle voiture montrer chaque jour', '7 jours, selon visites et bénéfice', async () => {
   const [v, c] = await Promise.all([views(30), getCars()]), r = carViews(v, c).map(x => ({ c: x.c, n: x.n, s: (carMargin(x.c) ?? 0) * (1 + x.n) })).sort((a, b) => b.s - a.s).slice(0, 7), t = todayDZ();
   return r.length ? `${r.map((x, i) => `• ${day(add(t, i + 1))} : ${x.c.name} (${eur(carMargin(x.c) ?? 0)} par jour, ${pl(x.n, 'visite')})`).join('\n')}\n\nOrdre = bénéfice par jour × intérêt des visiteurs sur 30 jours.` : 'Aucune voiture.';

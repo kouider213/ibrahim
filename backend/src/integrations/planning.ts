@@ -17,6 +17,7 @@
 //
 // Règles : 1 jour = 24 h, le jour du retour ne compte jamais (rentalDays) ; jamais de dispo annoncée au client sans son oui
 // (no-dispo-clients) → tout passe par des boutons qu'il touche ; locations au départ/retour de l'aéroport d'Oran.
+import { agencyOf, openAgencies } from './agencies-core.js';
 import { supabase } from './supabase.js';
 import { kvJson, kvPut, tg, ai, uid, jsonOf } from './ai-util.js';
 import { computeBookingFinancials, paidOf, acompteOf, rentalDays } from './finance.js';
@@ -384,7 +385,7 @@ export async function weekText(start = algiersToday(), n = 7): Promise<string> {
   const end = addDays(start, n);
   const p = await buildPlanning(start, end);
   const { books, cars } = await loadData(start, end);
-  const name = (id: string) => cars.find(c => c.id === id)?.name ?? '?';
+  const name = (id: string) => `${cars.find(c => c.id === id)?.name ?? '?'}${agencyOf(id) ? ` (${agencyOf(id)!.city})` : ''}`;
   const lines: string[] = [];
   for (let d = start; d < end; d = addDays(d, 1)) {
     const arr = books.filter(b => d10(b.start_date) === d);
@@ -402,7 +403,7 @@ export async function weekText(start = algiersToday(), n = 7): Promise<string> {
   if (!lines.length) return `🗓️ Semaine du ${dm(start)} : aucune arrivée ni retour enregistré.\n⚠️ Si tu as des clients cette semaine, ils ne sont pas dans Dzaryx : écris-les en une ligne (« Duster 18-25/12 Samir 0661… 35 € »).`;
   const heavy = p.heavyDays.map(h => `${wd(h.d)} ${dm(h.d)} (${h.arrivals.length + h.returns.length} passages)`);
   const inc = p.incomplete.filter(i => i.start < end);
-  return `🗓️ Arrivées et retours de la semaine (aéroport d'Oran)${lines.join('\n')}`
+  return `🗓️ Arrivées et retours de la semaine${openAgencies().length ? '' : ' (aéroport d\'Oran)'}${lines.join('\n')}`
     + (heavy.length ? `\n\n🧳 Jours chargés : ${heavy.join(', ')} → prévois de l'aide.` : '')
     + (p.conflicts.length ? `\n\n🚨 Doubles réservations : ${p.conflicts.map(c => `${c.car} (${c.a} / ${c.b})`).join(' ; ')}` : '')
     + (inc.length ? `\n\n✏️ À compléter : ${inc.map(i => `${i.client} (${i.missing.join(', ')})`).join(' ; ')}` : '');

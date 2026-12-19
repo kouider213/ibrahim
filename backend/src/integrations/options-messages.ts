@@ -3,14 +3,14 @@
 // et jamais « la voiture est disponible » (règle no-dispo).
 import { ruleText } from './rental-rules.js';
 export type Lang = 'fr' | 'en' | 'ar';
-export interface MsgCtx { name: string; car: string; start: string; end: string; acompte: string; solde: string; jours: number; review: string }
+export interface MsgCtx { name: string; car: string; start: string; end: string; acompte: string; solde: string; jours: number; review: string; carId?: string }
 export interface MsgDef { id: string; title: string; hint: string; client: boolean; text: Record<Lang, (c: MsgCtx) => string> }
 
 const hi = { fr: (c: MsgCtx) => `Bonjour${c.name ? ` ${c.name}` : ''},`, en: (c: MsgCtx) => `Hello${c.name ? ` ${c.name}` : ''},`, ar: (c: MsgCtx) => `السلام عليكم${c.name ? ` ${c.name}` : ''}،` };
 const by = { fr: '\n\nFIK Conciergerie, Oran', en: '\n\nFIK Conciergerie, Oran', ar: '\n\nFIK Conciergerie، وهران' };
 const m = (id: string, title: string, hint: string, client: boolean, fr: (c: MsgCtx) => string, en: (c: MsgCtx) => string, ar: (c: MsgCtx) => string): MsgDef => ({
   id, title, hint, client,
-  text: { fr: c => ruleText(`${hi.fr(c)}\n\n${fr(c)}${by.fr}`), en: c => ruleText(`${hi.en(c)}\n\n${en(c)}${by.en}`), ar: c => ruleText(`${hi.ar(c)}\n\n${ar(c)}${by.ar}`) },
+  text: { fr: c => ruleText(`${hi.fr(c)}\n\n${fr(c)}${by.fr}`, c.carId), en: c => ruleText(`${hi.en(c)}\n\n${en(c)}${by.en}`, c.carId), ar: c => ruleText(`${hi.ar(c)}\n\n${ar(c)}${by.ar}`, c.carId) },
 });
 
 export const MESSAGES: MsgDef[] = [

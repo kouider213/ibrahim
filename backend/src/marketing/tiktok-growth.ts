@@ -4,6 +4,7 @@
 //    ce que les gens tapent pour nous trouver ;
 //  - l'inspiration : vidéos tendance « Véhicules » (France = 46 % de notre public, + monde) — on reprend les MÉCANIQUES, jamais la vidéo.
 // → brief de chaque pub (tiktok-pub.ts teamBrief), meilleurs créneaux (bestPostSlots), réunion d'équipe du dimanche sur Telegram.
+import { isOran } from '../integrations/agencies-core.js';
 import { kvGet, kvSet } from '../integrations/app-store.js';
 import { askJson } from '../integrations/pro-doc.js';
 import { queueTelegramMessage } from '../notifications/tg-outbox.js';
@@ -83,7 +84,8 @@ export async function fikKnowledge(): Promise<string> {
   } catch { /* site injoignable */ }
   try {
     const { supabase } = await import('../integrations/supabase.js');
-    const { data: cars } = await supabase.from('cars').select('name, category, seats, transmission').eq('available', true);
+    const { data: rawCars } = await supabase.from('cars').select('id, name, category, seats, transmission').eq('available', true);
+    const cars = (rawCars ?? []).filter(c => isOran((c as { id?: string }).id));
     if (cars?.length) parts.push(`FLOTTE DISPONIBLE (${cars.length}) : ${(cars as Array<{ name: string; category?: string; seats?: number; transmission?: string }>).map(c => `${c.name}${c.category ? ` [${c.category}]` : ''}${c.seats && c.seats >= 7 ? ` ${c.seats} places` : ''}${/auto/i.test(c.transmission ?? '') ? ' auto' : ''}`).join(', ')}`);
     const since = new Date(Date.now() - 180 * 86_400_000).toISOString().slice(0, 10);
     const { data: bk } = await supabase.from('bookings').select('start_date, end_date, cars(name)').gte('start_date', since).in('status', ['CONFIRMED', 'COMPLETED', 'ACTIVE', 'ACCEPTED']);

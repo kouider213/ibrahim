@@ -1,4 +1,5 @@
 import { ruleText } from './rental-rules.js';
+import { carPlace } from './agencies-core.js';
 import PDFDocument from 'pdfkit';
 import { supabase } from './supabase.js';
 import { rentalDays } from './finance.js';
@@ -73,7 +74,7 @@ function buildContractPDF(booking: Record<string, unknown>, contractNumber: stri
     doc.font('Helvetica-Bold').fontSize(20).fillColor('#111111')
       .text('FIK CONCIERGERIE', { align: 'center' });
     doc.font('Helvetica').fontSize(9).fillColor('#888888')
-      .text('AutoLux Location — Oran, Algérie', { align: 'center' });
+      .text(carPlace('AutoLux Location — Oran, Algérie', String(booking['car_id'] ?? '')), { align: 'center' });
     doc.moveDown(0.3);
     hr(doc, 2, '#111111');
     doc.font('Helvetica-Bold').fontSize(14).fillColor('#111111')
@@ -89,7 +90,7 @@ function buildContractPDF(booking: Record<string, unknown>, contractNumber: stri
     // ── PARTIES ──────────────────────────────────────────────────
     sectionTitle(doc, 'PARTIES AU CONTRAT');
     // 06/12 : fiche « Ma société » → raison sociale + numéros légaux dès qu'ils existent
-    rowBold(doc, 'Bailleur', brand.registered ? `${brand.name} — ${brand.address}` : 'Fik Conciergerie — AutoLux Location, Oran');
+    rowBold(doc, 'Bailleur', brand.registered ? `${brand.name} — ${brand.address}` : carPlace('Fik Conciergerie — AutoLux Location, Oran', String(booking['car_id'] ?? '')));
     if (brand.legal) rowBold(doc, 'Identifiants', brand.legal);
     row(doc, 'Représenté par', 'La direction');
     doc.moveDown(0.5);

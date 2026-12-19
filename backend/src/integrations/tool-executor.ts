@@ -3316,7 +3316,7 @@ async function generateContractTool(input: Record<string, unknown>, _sessionId?:
     `🔢 Contrat:    ${contractNumber}`,
     `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`,
     ruleText('📋 Conditions: passeport conservé pendant location', String((bk as Record<string, unknown>)['car_id'] ?? '')),
-    `📍 FIK Conciergerie Oran — AutoLux Location`,
+    ruleText('📍 FIK Conciergerie Oran — AutoLux Location', String((bk as Record<string, unknown>)['car_id'] ?? '')),
   ].join('\n');
 
   // Generate PDF and serve directly from backend (Content-Type: application/pdf)

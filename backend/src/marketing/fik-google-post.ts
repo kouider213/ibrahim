@@ -1,6 +1,7 @@
 // 26/11 Kouider « rajoute-les tous » : chaque semaine, la mise à jour de la fiche Google Maps de FIK (comme le pack visibilité
 // de FIK Sites, mais pour FIK). Une fiche active (posts récents + photos) remonte dans « location voiture Oran aéroport ».
 // Dzaryx n'a pas accès à la fiche : il envoie sur Telegram le texte prêt à coller + la vraie photo de la voiture du jour.
+import { isOran } from '../integrations/agencies-core.js';
 import type Anthropic from '@anthropic-ai/sdk';
 import { createAnthropic, QUALITY } from '../integrations/anthropic-compat.js';
 import { supabase } from '../integrations/supabase.js';
@@ -12,8 +13,8 @@ type Memo = { car: string; theme: string; at: string };
 
 export async function fikGooglePost(send = true): Promise<string> {
   const history = JSON.parse((await kvGet(HIST).catch(() => null)) ?? '[]') as Memo[];
-  const { data } = await supabase.from('cars').select('name, category, seats, fuel, transmission, resale_price, currency, image_url').not('image_url', 'is', null);
-  const cars = ((data ?? []) as Array<{ name: string; category: string | null; seats: number | null; fuel: string | null; transmission: string | null; resale_price: number | null; currency: string | null; image_url: string }>);
+  const { data } = await supabase.from('cars').select('id, name, category, seats, fuel, transmission, resale_price, currency, image_url').not('image_url', 'is', null);
+  const cars = ((data ?? []) as Array<{ id: string; name: string; category: string | null; seats: number | null; fuel: string | null; transmission: string | null; resale_price: number | null; currency: string | null; image_url: string }>).filter(c => isOran(c.id));
   if (!cars.length) return '❌ Aucune voiture avec photo.';
   const recent = history.slice(0, Math.min(history.length, Math.max(0, cars.length - 1))).map(h => h.car);
   const car = cars.find(c => !recent.includes(c.name)) ?? cars[0]!;

@@ -1,3 +1,11 @@
+## 19/12/2026 — Agences : prêt pour d'autres villes et d'autres pays (app v414)
+- Nouvelle page AGENCES et outil Telegram `agences` : préparer une ville en privé, lui donner ses voitures, l'ouvrir quand tout est vérifié. 65 villes d'Algérie et d'Espagne déjà remplies, les autres s'ajoutent à la main (8 pays).
+- Ville en préparation = invisible partout. Ouverture refusée tant qu'il manque une info, une voiture ou une vérification. Voiture louée = impossible de la changer de ville.
+- Une fois ouverte, tout suit la ville de la voiture : contrat, bon, messages, rappels, vols, agenda, site, e-mails, WhatsApp, Google. Oran seul = textes inchangés au caractère près.
+- Site : choix de la ville, page par ville, espagnol (proposé dès qu'une ville d'Espagne est ouverte).
+- Réglage privé `agencies:v1` (app_kv) ; public `site_settings.content.agencies` (villes ouvertes seulement).
+- Fichiers : `agencies-core.ts` (même code que `lib/agencies.js` du site), `agencies.ts`, `AgencesScreen.tsx`. Test : `agencies.test.ts`.
+
 ## 19/12/2026 — Achat-revente : chercher une voiture précise pour un client, avec son prix (app v413)
 - Bug : « cherche une Audi A3 2017 » relançait la recherche générale (petites voitures, budget 4 000 €) et promettait un message Telegram qui n'arrivait jamais.
 - Nouveau : une voiture précise (modèle, année, km, carburant, boîte) sur AutoScout24 et 2ememain, avec le prix maximum du client (« 12k »). Dzaryx dit ce que Kouider peut payer au maximum et ce qu'il lui reste, frais enlevés.

@@ -1,3 +1,4 @@
+import { isOran } from '../integrations/agencies-core.js';
 import { stripCtx } from '../integrations/strip-ctx.js';
 /**
  * tiktok-pub.ts — PUB TIKTOK COMPLÈTE, prête à poster (06/11, demande de Kouider)
@@ -96,9 +97,9 @@ export function bestPostSlots(now = new Date(), minLeadMin = 40, days = 4, max =
 // ─── Réalisateur ──────────────────────────────────────────────
 
 export async function fleet(): Promise<Car[]> {
-  const { data } = await supabase.from('cars').select('name, image_url, category, available').eq('available', true);
-  return ((data ?? []) as Array<{ name: string; image_url: string | null; category: string | null }>)
-    .filter(c => c.image_url).map(c => ({ name: c.name, url: c.image_url!, category: c.category ?? '' }));
+  const { data } = await supabase.from('cars').select('id, name, image_url, category, available').eq('available', true);
+  return ((data ?? []) as Array<{ id: string; name: string; image_url: string | null; category: string | null }>)
+    .filter(c => c.image_url && isOran(c.id)).map(c => ({ name: c.name, url: c.image_url!, category: c.category ?? '' }));
 }
 
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();

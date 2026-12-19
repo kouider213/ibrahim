@@ -1,5 +1,6 @@
 ﻿import PDFDocument from 'pdfkit';
 import { ruleText } from './rental-rules.js';
+import { carPlace } from './agencies-core.js';
 import { relinkText } from './private-files.js';
 import Anthropic from '@anthropic-ai/sdk';
 import { supabase } from './supabase.js';
@@ -169,7 +170,7 @@ function buildPDF(booking: Record<string, unknown>, passport: Record<string, str
       .text('FIK CONCIERGERIE', { align: 'center' });
     doc
       .font('Helvetica').fontSize(10).fillColor('#888888')
-      .text('AutoLux Location — Oran, Algerie', { align: 'center' });
+      .text(carPlace('AutoLux Location — Oran, Algerie', String((booking as Record<string, unknown>)['car_id'] ?? '')), { align: 'center' });
 
     doc.moveDown(0.4);
     hr(doc, 2, '#111111');
@@ -250,7 +251,7 @@ function buildPDF(booking: Record<string, unknown>, passport: Record<string, str
 
     // ── PIED DE PAGE ─────────────────────────────────────────────
     doc.font('Helvetica').fontSize(7).fillColor('#cccccc')
-      .text(`${brand.registered ? brand.name : 'Fik Conciergerie — AutoLux Location Oran'} — Ref: ${refNo}${brand.legal ? ` — ${brand.legal}` : ''}`, 50, 770, {
+      .text(`${brand.registered ? brand.name : carPlace('Fik Conciergerie — AutoLux Location Oran', String((booking as Record<string, unknown>)['car_id'] ?? ''))} — Ref: ${refNo}${brand.legal ? ` — ${brand.legal}` : ''}`, 50, 770, {
         align: 'center', width: 495,
       });
 

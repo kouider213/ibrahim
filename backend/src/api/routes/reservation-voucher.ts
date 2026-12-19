@@ -1,6 +1,7 @@
 // Bon de réservation (confirmation de réservation véhicule + acompte).
 // Génère un PDF pro, l'uploade (bucket public), renvoie l'URL. Mirroir de quote.ts.
 import { carRuleId, ruleText } from '../../integrations/rental-rules.js';
+import { carPlace } from '../../integrations/agencies-core.js';
 import { Router } from 'express';
 import PDFDocument from 'pdfkit';
 import { supabase } from '../../integrations/supabase.js';
@@ -78,7 +79,7 @@ export function buildVoucherPDF(d: VoucherData, ref: string, logo: Buffer | null
     const tx = logo ? X + 70 : X;
     doc.font('Helvetica-Bold').fontSize(19).fillColor(INK).text('FIK CONCIERGERIE', tx, headY + 4);
     doc.font('Helvetica').fontSize(8.5).fillColor(SUB)
-      .text('Conciergerie premium · Location · Vente · Immobilier · Import — Oran, Algérie', tx, headY + 28, { width: R - tx });
+      .text(carPlace('Conciergerie premium · Location · Vente · Immobilier · Import — Oran, Algérie', carRuleId(d.vehicle)), tx, headY + 28, { width: R - tx });
     doc.font('Helvetica').fontSize(8.5).fillColor(SUB)
       .text(`WhatsApp ${brand.whatsapp}   ·   fikconciergerie.com`, tx, headY + 41, { width: R - tx });
 
