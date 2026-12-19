@@ -16,7 +16,7 @@ export function LinkSheet({ analyse, onClose, onDone }: { analyse: (b: { url: st
 type Tab = 'resume' | 'calcul' | 'nego' | 'fiche';
 export default function OfferSheet({ o: first, say, analyse, onClose, onHide, onFollow }: { o: Offer; say: (t: string) => void; analyse: (b: { id: string; order?: string }) => Promise<Offer>; onClose: () => void; onHide: () => void; onFollow: () => void }) {
   const [o, setO] = useState(first), [m, setM] = useState(0), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [pic, setPic] = useState(0), [tab, setTab] = useState<Tab>('resume');
-  const deep = async () => { if (busy) return; setBusy(true); setErr(''); try { setO({ ...await analyse({ id: o.id, order: o.order }), ...(o.order ? { order: o.order } : {}) }); setM(0); } catch (e) { setErr(errText(e)); } finally { setBusy(false); } };
+  const deep = async () => { if (busy) return; setBusy(true); setErr(''); try { setO({ ...await analyse({ id: o.id, order: o.order }), ...(o.order ? { order: o.order, kit: o.kit } : {}) }); setM(0); } catch (e) { setErr(errText(e)); } finally { setBusy(false); } };
   const e = o.est, a = o.ana, r = o.rep, f = o.fiche, full = r?.by === 'ia' && r.photos > 0, col = VC[o.verdict.k], on = days(f?.since), pics = f?.photos?.length ? f.photos : o.img ? [o.img] : [], msg = o.messages[m] ?? o.messages[0]!;
   const share = async () => { const t = `${o.model} ${o.year ?? ''}, ${km(o.km)}, ${money(o.price)}${e ? `. Bénéfice estimé ${signed(e.profit)}, ne pas payer plus de ${money(e.max)}` : ''}\n${o.url}`; if (navigator.share) { try { await navigator.share({ text: t }); } catch { /* fermé */ } } else void copyText(t, say, 'Résumé copié'); };
   const info: Array<[string, string | undefined | false]> = [['Première mise en circulation', f?.firstReg], ['Moteur', [f?.cc, f?.hp && `${f.hp} ch`].filter(Boolean).join(', ') || undefined], ['Boîte', f?.boite], ['Norme', f?.euro], ['Propriétaires avant', f?.owners ? String(f.owners) : undefined], ['Carnet complet', f?.carnet && 'annoncé'], ['Dernier entretien', f?.entretien], ['Distribution faite', f?.courroie], ['Accident', f?.accident === 'non' ? 'aucun, selon l\'annonce' : f?.accident === 'repare' ? 'réparé' : undefined], ['Garantie', f?.garantie], ['Couleur', f?.couleur], ['En ligne depuis', on != null && (on ? `${on} jours` : 'aujourd\'hui')], ['Vues et favoris', f?.views || f?.saves ? `${f?.views ?? '?'} vues, ${f?.saves ?? 0} favoris` : undefined], ['Meilleure offre publique', f?.offre ? `${money(f.offre)}${f.nOffres && f.nOffres > 1 ? ` (${f.nOffres} offres)` : ''}` : undefined], ['Contrôle technique', r?.ct]];
@@ -27,7 +27,7 @@ export default function OfferSheet({ o: first, say, analyse, onClose, onHide, on
       <Panel style={{ borderColor: tone(col, 0.45) }}><div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
         <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 18, fontWeight: 700, color: col, lineHeight: 1.25 }}>{o.verdict.titre}</div><div style={{ fontSize: 14.5, lineHeight: 1.45, marginTop: 4, overflowWrap: 'anywhere' }}>{o.verdict.why}</div></div>
         {a && <Ring pct={a.score} size={62} stroke={6} color={scoreCol(a.score)}><span className="dz-num" style={{ fontSize: 18, fontWeight: 700 }}>{a.score}</span><span style={{ fontSize: 10, color: T.muted, marginTop: -2 }}>sur 100</span></Ring>}</div></Panel>
-      <Seg<Tab> items={[['resume', 'Résumé'], ['calcul', 'Calcul'], ['nego', 'Négocier'], ['fiche', 'Fiche']]} value={tab} onChange={setTab} />
+      <Seg<Tab> items={[['resume', 'Résumé'], ['calcul', 'Calcul'], ['nego', o.kit ? 'Client' : 'Négocier'], ['fiche', 'Fiche']]} value={tab} onChange={setTab} />
       <ErrBox t={err} />
 
       {tab === 'resume' && <>
@@ -58,6 +58,11 @@ export default function OfferSheet({ o: first, say, analyse, onClose, onHide, on
       </> : <Panel><div style={{ fontSize: 14.5, lineHeight: 1.5 }}>Moins de 5 voitures semblables en vente : je préfère ne pas inventer un prix.</div></Panel>)}
 
       {tab === 'nego' && <>
+        {o.kit && <Panel title="Avec ton client">
+          <Line strong l="Acompte à demander" v={money(o.kit.acompte)} why={o.kit.perte ? `S'il se désiste, tu perdrais environ ${money(o.kit.perte)} en la revendant vite.` : 'Avant d\'acheter la voiture, jamais après.'} />
+          <Sep><div style={{ fontSize: 14.5, lineHeight: 1.5, userSelect: 'text', whiteSpace: 'pre-line', overflowWrap: 'anywhere', paddingTop: 8 }}>{o.kit.msg}</div></Sep>
+          <Btn variant="primary" onClick={() => void copyText(o.kit!.msg, say, 'Message pour ton client copié')} style={{ width: '100%', marginTop: 12 }}>Copier pour mon client</Btn>
+          <Small>Ni le lien, ni la ville, ni ton prix d'achat n'y sont.</Small></Panel>}
         {!!a?.offres.length && <Panel title="Tes offres, dans l'ordre">{a.offres.map((x, i) => <div key={x.label} style={{ display: 'flex', gap: 12, padding: '9px 0', borderTop: i ? '1px solid var(--dz-line)' : undefined }}><span className="dz-num" style={{ width: 26, height: 26, borderRadius: 13, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 700, background: T.ink, color: T.onInk }}>{i + 1}</span><div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 14.5, fontWeight: 600 }}>{x.label}</div><div style={{ fontSize: 13, color: T.muted, lineHeight: 1.4 }}>{x.dire}</div></div><div className="dz-num" style={{ fontSize: 17, fontWeight: 700, whiteSpace: 'nowrap' }}>{money(x.eur)}</div></div>)}
           {e && a.offres[0]!.eur < o.price && <Small>Si la première passe, il te reste ≈ {signed(e.profit + o.price - a.offres[0]!.eur)}.</Small>}</Panel>}
         {!!a?.args.length && <Panel title="Tes arguments"><Bullets l={a.args.map(x => x[0]!.toUpperCase() + x.slice(1))} icon="bolt" col={T.accent} /></Panel>}

@@ -488,6 +488,8 @@ export function dossierText(o: Offer, cfg: FlipCfg): string {
 }
 export async function jobFlip(): Promise<string> {
   const cfg = await flipCfg(); if (!cfg.alerts) return 'éteint';
+  const forClients = await (await import('./flip-order.js')).ordersAuto().catch(e => { console.warn('[flip] clients', (e as Error).message); return null; });
+  if (forClients) await (await import('../notifications/digest.js')).addToDigest(forClients);
   const s = await flipScan(), seen = new Set(await kvJson<string[]>(K.seen, [])), hide = new Set(await kvJson<string[]>(K.hide, []));
   // Voitures suivies : baisse de prix ou annonce retirée, dites une fois (Kouider seul reçoit ce message)
   const moved = (await raw()).filter(d => d.etat === 'a_voir' && ((d.changeLe === day() && d.avant && d.demande && d.demande < d.avant) || d.partie === day()) && !seen.has(`m:${d.id}:${d.partie ?? d.demande}`));

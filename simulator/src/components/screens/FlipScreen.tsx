@@ -89,7 +89,7 @@ export default function FlipScreen() {
       {comparing && chosen.length > 1 && <CompareSheet l={chosen} onClose={() => setComparing(false)} onOpen={o => { setComparing(false); setPick(null); setOffer(o); }} />}
       {offer && d && <OfferSheet key={offer.id} o={offer} say={say} analyse={analyse} onClose={() => setOffer(null)} onHide={() => void hide(offer)} onFollow={() => void follow(offer)} />}
       {deal && d && <DealSheet key={deal.id} d={deal} data={d} say={say} reload={load} onClose={() => setDealId(null)} />}
-      {cmd && d && <ClientSheet c={cmd === 'new' ? null : cmd} cfg={d.cfg} onClose={() => setCmd(null)} onDone={async () => { setCmd(null); await load(); say('Je cherche, environ 1 minute'); }} />}
+      {cmd && d && <ClientSheet c={cmd === 'new' ? null : cmd} cfg={d.cfg} mine={d.me === 'kouider'} onClose={() => setCmd(null)} onDone={async () => { setCmd(null); await load(); say('Je cherche, environ 1 minute'); }} />}
       {linking && <LinkSheet analyse={analyse} onClose={() => setLinking(false)} onDone={o => { setLinking(false); setOffer(o); }} />}
       {cfgOpen && d && <CfgSheet cfg={d.cfg} onClose={() => setCfgOpen(false)} onSaved={async () => { setCfgOpen(false); await load(); say('Réglages gardés. Relance la recherche pour les utiliser.'); }} />}
       {adding && d && <AddSheet associe={d.associe} me={d.me} onClose={() => setAdding(false)} onDone={async (id, m) => { setAdding(false); await load(); setDealId(id); say(m); }} />}

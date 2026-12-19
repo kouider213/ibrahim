@@ -5,6 +5,7 @@ process.env['FLIP_TEST'] = '1';
 const mem = new Map<string, string>(), asked: string[] = [], real = globalThis.fetch;
 const asAd = (id: string, price: number, km: number, y = 2017, model = 'A3', desc = '1.4 TFSI') => ({ id, url: `/fr/offres/${id}`, price: { priceRaw: price }, vehicle: { make: 'Audi', model, modelGroup: model, modelVersionInput: desc, fuel: 'Essence' }, tracking: { firstRegistration: `05-${y}`, mileage: km }, location: { city: 'Bruxelles' }, seller: { type: 'PrivateSeller' } });
 const LIST = [asAd('bon', 9000, 120_000), asAd('juste', 11_300, 100_000), asAd('cher', 13_900, 90_000), asAd('vieux', 8000, 120_000, 2015), asAd('autre', 8000, 90_000, 2017, 'A4'), asAd('casse', 7500, 100_000, 2017, 'A3', 'moteur HS')];
+let mute = false;
 const html = (p: unknown) => `<script id="__NEXT_DATA__" type="application/json">${JSON.stringify({ props: { pageProps: p } })}</script>`;
 globalThis.fetch = (async (u: Parameters<typeof fetch>[0], i?: RequestInit) => {
   const url = String(u instanceof Request ? u.url : u), m = (i?.method ?? 'GET').toUpperCase(), js = (x: unknown, s = 200) => new Response(JSON.stringify(x), { status: s, headers: { 'content-type': 'application/json' } });
@@ -15,7 +16,7 @@ globalThis.fetch = (async (u: Parameters<typeof fetch>[0], i?: RequestInit) => {
     }
     return js([], m === 'GET' ? 200 : 201);
   }
-  if (/autoscout24|2ememain/.test(url)) { asked.push(url); if (process.env['LIVE']) return real(u, i);
+  if (/autoscout24|2ememain/.test(url)) { asked.push(url); if (mute) return new Response('', { status: 500 }); if (process.env['LIVE']) return real(u, i);
     if (/\/lst\//.test(url)) return new Response(html({ listings: LIST })); if (/\/l\/autos/.test(url)) return new Response(html({ searchRequestAndResponse: { listings: [] } }));
     return new Response(html({ listingDetails: { id: 'x', description: 'Voiture en bon état, entretien suivi chez Audi, carnet complet.', vehicle: { transmissionType: 'Manuelle' }, seller: { isDealer: false } } })); }
   if (/telegram/.test(url)) throw new Error('Telegram appelé pendant un test');
@@ -46,6 +47,15 @@ async function main() {
   await f.flipTool({ action: 'client', prix_client: 12_000, benefice_min: 1500 }); const bon2 = (await f.flipView()).clients[0]!.offers.find(o => o.id === 'as:bon')!; assert.equal(bon.est!.max - bon2.est!.max, 1050);
   // Le client paie 12 000 €, mais pas une voiture qui en vaut 7 000 ou qui a 280 000 km
   const est = (marche: number | null) => ({ ...bon.est!, marche }); assert.match(core.clientDoubt(est(7000), 90_000)!, /7 000 €/); assert.match(core.clientDoubt(est(null), 280_000)!, /200 000 km/); assert.equal(core.clientDoubt(est(11_500), 90_000), null);
+  // Message au client : jamais le prix d'achat, le lien ni la ville ; acompte = ce qu'il risque
+  const kit = O.clientKit(bon)!; assert.match(kit.msg, /Prix : 12 000 €/); assert.doesNotMatch(kit.msg, /9 000|http|Bruxelles|bénéfice/); assert.ok(kit.acompte >= 500 && kit.acompte <= 4800);
+  assert.equal(O.clientKit({ ...bon, price: 10_500, est: { ...bon.est!, marche: 10_000, frais: 500, rep: { min: 0, max: 0, mid: 0 } } })!.acompte, 1800);
+  // Passage automatique : rien de neuf = silence ; nouvelle voiture = dite une fois ; baisse de prix = dite ; sites muets = liste gardée
+  await f.flipTool({ action: 'client', prix_client: 12_000, benefice_min: 450, nom: 'Sami' }); assert.equal(await O.ordersAuto(), null);
+  LIST.push(asAd('neuf', 9500, 110_000)); const n1 = await O.ordersAuto(); assert.match(n1!, /offres\/neuf/); assert.match(n1!, /Sami/); assert.doesNotMatch(n1!, /offres\/bon/); assert.equal(await O.ordersAuto(), null);
+  LIST.find(x => x.id === 'neuf')!.price.priceRaw = 9000; assert.match((await O.ordersAuto())!, /Prix baissé/);
+  const nb = (await f.flipView()).clients[0]!.offers.length; mute = true; assert.equal(await O.ordersAuto(), null); mute = false; assert.equal((await f.flipView()).clients[0]!.offers.length, nb);
+  await f.flipTool({ action: 'client', suivi: false }); LIST.push(asAd('neuf2', 9100, 111_000)); assert.equal(await O.ordersAuto(), null);
   // Analyse à fond et suivi : le prix du client est gardé
   const an = await f.flipAnalyse({ id: 'as:bon', order: c.id }); assert.equal(an.est!.client, 12_000); assert.match(f.dossierText(an, v.cfg), /Ton client paie : 12 000 €/);
   const d = await f.flipAdd({ offer: 'as:bon', order: c.id }); assert.equal(d.deal.plan!.resale, 12_000);
