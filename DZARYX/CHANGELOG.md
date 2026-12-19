@@ -1,3 +1,7 @@
+## 19/12/2026 — Serveur : plus de demandes refusées, journaux sans clé
+- Un appareil connecté a sa propre limite de demandes (avant : Telegram, PC cloud et app partageaient la même, 78 refus relevés).
+- Une erreur réseau n'écrit plus ni clé ni jeton dans les journaux. Google Agenda : un 2e essai si Google ne répond pas. Test : `rate-limit.test.ts`.
+
 ## 19/12/2026 — v416 : chaque ville a ses voitures, ses biens, ses partenaires et ses objectifs
 - Page AGENCES : toucher une ville (Oran compris) montre ses voitures, partenaires, biens, autos à vendre, services, locations et bénéfice du mois.
 - Plusieurs partenaires par ville : en créer un, ou ranger un partenaire existant. Un partenaire qui a une voiture dans une autre ville compte dans les deux.

@@ -53,17 +53,18 @@ async function getServiceAccountToken(): Promise<string | null> {
   if (cachedSAToken && Date.now() < cachedSAToken.expiresAt - 60_000) return cachedSAToken.value;
   const sa = getServiceAccount();
   if (!sa) return null;
-  try {
+  for (let i = 0; i < 2; i++) try {   // 19/12 : Google muet une seconde = agenda vide pour Dzaryx ; on réessaie une fois
     const { data } = await axios.post(GOOGLE_TOKEN_URL, new URLSearchParams({
       grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
       assertion:  buildJwt(sa),
-    }).toString(), { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+    }).toString(), { headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, timeout: 10_000 });
     cachedSAToken = { value: data.access_token as string, expiresAt: Date.now() + (data.expires_in as number) * 1000 };
     return cachedSAToken.value;
   } catch (err) {
-    console.error('[google-calendar] SA token failed:', err);
-    return null;
+    console.error(`[google-calendar] jeton refusé ou Google muet (essai ${i + 1}) :`, err instanceof Error ? err.message : err);
+    if (axios.isAxiosError(err) && err.response && err.response.status < 500) break;   // clé refusée : réessayer ne sert à rien
   }
+  return null;
 }
 
 // ── OAuth fallback ────────────────────────────────────────────

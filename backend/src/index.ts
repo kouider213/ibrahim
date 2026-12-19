@@ -127,6 +127,8 @@ import { initPcRelay, registerPcAgent, unregisterPcAgent } from './actions/handl
 import { initNexusRelay, initLauncherRelay } from './actions/handlers/nexus-relay.js';
 import { initCloudPcRelay } from './actions/handlers/cloudpc-relay.js';
 import { reportIncident } from './notifications/incident-call.js';
+import { makeRateLimiter } from './utils/rate-limit.js';
+import './utils/quiet-axios.js';
 
 // ── Garde-fou global : le backend ne doit JAMAIS mourir ───────
 // Cause historique du crash loop (502) : Upstash Redis quota explosé →
@@ -146,22 +148,6 @@ process.on('unhandledRejection', (reason) => {
 });
 
 // ── Simple in-memory rate limiter ─────────────────────────────
-function makeRateLimiter(maxReqs: number, windowMs: number) {
-  const hits = new Map<string, { count: number; reset: number }>();
-  return function rateLimiter(req: express.Request, res: express.Response, next: express.NextFunction) {
-    const key = (req.headers['x-forwarded-for'] as string ?? req.ip ?? 'unknown').split(',')[0].trim();
-    const now = Date.now();
-    let entry = hits.get(key);
-    if (!entry || now > entry.reset) { entry = { count: 0, reset: now + windowMs }; hits.set(key, entry); }
-    entry.count++;
-    if (entry.count > maxReqs) {
-      res.setHeader('Retry-After', String(Math.ceil((entry.reset - now) / 1000)));
-      res.status(429).json({ error: 'Too many requests' });
-      return;
-    }
-    next();
-  };
-}
 const apiLimiter  = makeRateLimiter(120, 60_000); // 120 req/min general
 const chatLimiter = makeRateLimiter(20,  60_000); // 20  req/min on /api/chat
 
