@@ -7,6 +7,7 @@ import { Segmented, btnStyle } from '../ui/Kit.tsx';
 import { business, getOrCreateSessionId, type SiteProperty, getAssoc, apiFetch } from '../../services/api.ts';
 import { InspectionModal } from './FleetScreen.tsx';
 import { Ico, Label } from '../ui/Icon.tsx';
+import { CityPicks } from '../ui/CityPicks.tsx';
 
 // ── Palette sombre premium (cartes sur obsidian + accent bleu) ──
 const C = {
@@ -334,6 +335,7 @@ export default function ImmoProScreen({ actor = 'kouider' }: { actor?: string })
               <Field label="Ville" flex><input value={form.city} onChange={e => setForm(s => ({ ...s, city: e.target.value }))} style={inp} /></Field>
               <Field label="Quartier" flex><input value={form.district} onChange={e => setForm(s => ({ ...s, district: e.target.value }))} style={inp} /></Field>
             </div>
+            <CityPicks actor={actor} value={form.city} onPick={city => setForm(s => ({ ...s, city }))} />
             {form.transaction === 'location' && <Segmented items={[{ id: 'mois', label: 'Par mois' }, { id: 'jour', label: 'Par jour' }]} value={form.per} onChange={per => setForm(s => ({ ...s, per }))} />}
             <div style={{ display: 'flex', gap: 8 }}>
               <Field label={form.transaction === 'location' ? (form.per === 'jour' ? 'Prix par jour' : 'Loyer par mois') : 'Prix'} flex><input inputMode="decimal" type="number" value={form.price} onChange={e => setForm(s => ({ ...s, price: e.target.value }))} style={inp} /></Field>

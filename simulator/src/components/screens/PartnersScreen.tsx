@@ -6,6 +6,8 @@ import { apiFetch, getAssoc } from '../../services/api.ts';
 import { Hero, StatCard, SkeletonCards, SearchPill } from '../ui/Premium.tsx';
 import { btnStyle } from '../ui/Kit.tsx';
 import { Ico, Label } from '../ui/Icon.tsx';
+import { Pill } from '../ui/Pro.tsx';
+import { CityPicks } from '../ui/CityPicks.tsx';
 
 // « PARTENAIRES » : Houari, Karim… et tout ce qu'ils proposent (véhicules, immobilier, services, activités),
 // avec photos, prix payé au partenaire, prix client et marge. Un véhicule « dans le PARC » se met à jour partout.
@@ -70,6 +72,7 @@ type OfferForm = { type: OfferType; title: string; description: string; owner_pr
   mode: 'pct' | 'marge' | 'moi'; pct: string };
 const EMPTY_OFFER: OfferForm = { type: 'vehicle', title: '', description: '', owner_price: '', client_price: '', unit: 'jour', currency: 'EUR', capacity: '', location: '', conditions: '', available: true, add_to_fleet: true, publish_site: false, category: 'citadine', fuel: '', transmission: '', mode: 'pct', pct: '' };
 const nz = (v: string) => Number(v.replace(',', '.').replace(/\s/g, ''));
+const townOf = (p: Partner) => { const c = p.city?.trim() || 'Oran'; return c[0]!.toUpperCase() + c.slice(1); };
 const offerMode = (o: Offer, p: Partner): Pick<OfferForm, 'mode' | 'pct'> => {
   const pct = o.commission_pct ?? (o.pct_from_partner ? p.commission_pct ?? null : null);
   return pct === 100 ? { mode: 'moi', pct: '100' } : pct != null ? { mode: 'pct', pct: String(pct) } : { mode: 'marge', pct: '' };
@@ -81,7 +84,9 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
   const hideShare = isKarim || !getAssoc().active;   // 30/11 : associé inactif → aucun choix de partage 50/50 // 29/11 : Karim ajoute des partenaires (toujours partagés) mais ne voit pas le réglage de partage
   const [list, setList] = useState<Partner[] | null>(null);
   const [q, setQ] = useState('');
-  const [openId, setOpenId] = useState<string | null>(null);
+  // 19/12 : ouvert depuis une ville (page AGENCES) → directement sur la fiche du partenaire
+  const [openId, setOpenId] = useState<string | null>(() => { const id = sessionStorage.getItem('dz:partner'); sessionStorage.removeItem('dz:partner'); return id; });
+  const [town, setTown] = useState('');
   const [filter, setFilter] = useState<OfferType | 'all'>('all');
   const [toast, setToast] = useState('');
   const [busy, setBusy] = useState(false);
@@ -101,8 +106,9 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
   const p = list?.find(x => x.id === openId) ?? null;
   const shown = useMemo(() => {
     const n = q.trim().toLowerCase();
-    return (list ?? []).filter(x => !n || [x.name, x.role, x.city, ...x.offers.map(o => o.title)].some(v => v?.toLowerCase().includes(n)));
-  }, [list, q]);
+    return (list ?? []).filter(x => (!town || townOf(x) === town) && (!n || [x.name, x.role, x.city, ...x.offers.map(o => o.title)].some(v => v?.toLowerCase().includes(n))));
+  }, [list, q, town]);
+  const towns = useMemo(() => [...new Set((list ?? []).map(townOf))].sort(), [list]);
   const totals = useMemo(() => {
     const offers = (list ?? []).flatMap(x => x.offers);
     const m = offers.filter(o => o.client_price && o.owner_price != null).map(o => (o.client_price! - o.owner_price!) / o.client_price! * 100);
@@ -211,6 +217,7 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
             {field('city', 'Ville', 'Oran')}
             {field('since', 'Partenaire depuis', '2026')}
           </div>
+          <CityPicks actor={actor} value={f.city ?? ''} onPick={c => setPForm(x => x && { ...x, f: { ...x.f, city: c } })} />
           {field('address', 'Adresse')}
           {field('payment_terms', 'Comment il est payé', 'Cash à la fin de chaque location, virement…')}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
@@ -296,7 +303,7 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
               <div><span style={label}>Carburant</span><select value={f.fuel} onChange={e => set('fuel', e.target.value)} style={input}><option value="">—</option>{['essence', 'diesel', 'hybride', 'électrique'].map(c => <option key={c}>{c}</option>)}</select></div>
               <div><span style={label}>Boîte</span><select value={f.transmission} onChange={e => set('transmission', e.target.value)} style={input}><option value="">—</option><option>manuelle</option><option>automatique</option></select></div>
             </div>
-            <Toggle on={f.add_to_fleet} onClick={() => set('add_to_fleet', !f.add_to_fleet)} text="Ajouter au PARC et sur le site (louable tout de suite)" />
+            <Toggle on={f.add_to_fleet} onClick={() => set('add_to_fleet', !f.add_to_fleet)} text={townOf(p) === 'Oran' ? 'Ajouter au PARC et sur le site (louable tout de suite)' : `Ajouter au PARC, pour ${townOf(p)} (sur le site quand la ville est ouverte)`} />
           </>}
           {!oForm.id && f.type === 'property' && <Toggle on={f.publish_site} onClick={() => set('publish_site', !f.publish_site)} text="Publier sur le site (page Immobilier, au prix client)" />}
           <Toggle on={f.available} onClick={() => set('available', !f.available)} text="Disponible" />
@@ -468,7 +475,8 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
           {debts.map(d => <button key={d.id} onClick={() => setOpenId(d.id)} style={{ display: 'block', background: 'none', border: 'none', padding: 0, color: C.text, fontFamily: C.font, fontSize: 13, cursor: 'pointer', textAlign: 'left' }}>• {d.partner} : <b>{[d.EUR ? money(d.EUR, 'EUR') : '', d.DZD ? money(d.DZD, 'DZD') : ''].filter(Boolean).join(' + ')}</b> ({d.sales} vente{d.sales > 1 ? 's' : ''})</button>)}
         </div>}
         <div style={{ margin: '12px 0' }}><SearchPill value={q} onChange={setQ} placeholder="Chercher un partenaire ou une offre…" /></div>
-        <button onClick={() => setPForm({ f: { status: 'actif', city: 'Oran' } })} style={{ ...btnStyle('primary'), width: '100%', minHeight: 50, fontSize: 15, marginBottom: 12 }}>＋ Nouveau partenaire</button>
+        {towns.length > 1 && <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 12 }}><Pill on={!town} onClick={() => setTown('')}>Toutes les villes</Pill>{towns.map(t => <Pill key={t} on={town === t} onClick={() => setTown(t)}>{t}</Pill>)}</div>}
+        <button onClick={() => setPForm({ f: { status: 'actif', city: town || 'Oran' } })} style={{ ...btnStyle('primary'), width: '100%', minHeight: 50, fontSize: 15, marginBottom: 12 }}>＋ Nouveau partenaire</button>
         {list === null ? <SkeletonCards count={3} height={86} /> : shown.map(x => (
           <button key={x.id} onClick={() => setOpenId(x.id)} style={{ display: 'flex', gap: 12, alignItems: 'center', width: '100%', textAlign: 'left', background: C.surface, border: `1px solid ${C.border}`, borderRadius: 14, padding: 12, marginBottom: 10, cursor: 'pointer', color: C.text, fontFamily: C.font }}>
             <Avatar name={x.name} photo={x.photo || x.offers.find(o => o.photos.length)?.photos[0]} round={!!x.photo} />

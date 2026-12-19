@@ -7,6 +7,7 @@ import { Icon } from '../ui/Icon.tsx';
 import { SearchPill, SkeletonCards } from '../ui/Premium.tsx';
 import { askChoice, askOk } from '../ui/Dialog.tsx';
 import { CondSheet, type CondTarget } from './CondSheet.tsx';
+import { CityContent, GoalsSheet, PartnerSheet } from './AgencyCity.tsx';
 
 // AGENCES (19/12, Kouider : « on va se développer de partout, il faut déjà tout préparer »).
 // Une ville se prépare ici en privé : infos, voitures, vérifications. Les clients ne la voient qu'une fois ouverte.
@@ -24,6 +25,8 @@ export default function AgencesScreen() {
   const [adding, setAdding] = useState(false), [q, setQ] = useState(''), [country, setCountry] = useState('DZ');
   const [sel, setSel] = useState<string | null>(null), [edit, setEdit] = useState<Form | null>(null), [pick, setPick] = useState(false);
   const [cond, setCond] = useState<CondTarget | null>(null);
+  const [sub, setSub] = useState<'goals' | 'partners' | null>(null);   // feuille ouverte par-dessus une ville
+  const [loose, setLoose] = useState<{ kind: 'partner' | 'property' | 'sale'; id: string; name: string; city: string } | null>(null);
 
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(''), 3500); };
   const load = useCallback(() => { agencies.view().then(x => { setV(x); setErr(''); }).catch(e => setErr(errMsg(e))); }, []);
@@ -39,6 +42,12 @@ export default function AgencesScreen() {
   if (!v) return <Screen header={header}><SkeletonCards /></Screen>;
 
   const a = v.list.find(x => x.id === sel) ?? null, done = a ? a.steps.filter(s => s.ok).length : 0, ready = !!a && done === a.steps.length;
+  const isOran = sel === 'oran', here = sel ? v.content?.cities[sel] ?? null : null, townName = isOran ? 'Oran' : a?.city ?? '';
+  const inTown = sel ? v.cars.filter(c => c.agency === sel).map(c => c.name) : [];
+  const unsorted = v.content ? [...v.content.loose.partners.map(p => ({ kind: 'partner' as const, id: p.id, name: p.name, city: p.city })), ...v.content.loose.properties.map(p => ({ kind: 'property' as const, id: p.id, name: p.title, city: p.city })), ...v.content.loose.sales.map(p => ({ kind: 'sale' as const, id: p.id, name: p.title, city: p.city }))] : [];
+  const summary = (id: string) => { const c = v.content?.cities[id]; return c ? [many(c.partners.length, 'partenaire'), c.properties.length && many(c.properties.length, 'bien')].filter(Boolean).join(' · ') : ''; };
+  const cityBlock = here ? <CityContent c={here} cars={inTown} onCars={a ? () => setPick(true) : undefined} onGoals={() => setSub('goals')} onPartners={() => setSub('partners')} />
+    : <Empty icon="⚠️" title="Contenu de la ville indisponible" text="Réessaie dans un instant." action={<Btn onClick={load}>Réessayer</Btn>} />;
   const found = v.presets.filter(p => p.country === country && (!q.trim() || norm(p.city).includes(norm(q.trim()))));
   const exact = v.presets.some(p => p.country === country && norm(p.city) === norm(q.trim())) || v.list.some(x => norm(x.city) === norm(q.trim()));
   const add = async (city: string) => {
@@ -83,22 +92,23 @@ export default function AgencesScreen() {
   return (
     <Screen header={header} toast={toast}>
       <List title="Mes villes">
-        <Item icon="pin" color={T.ok} title="Oran" sub={`Agence principale · ${many(v.oran.cars, 'voiture')} · ${many(v.oran.bookings, 'location')}`} right={<Badge color={T.ok}>Ouverte</Badge>} />
+        <Item icon="pin" color={T.ok} title="Oran" sub={['Agence principale', many(v.oran.cars, 'voiture'), many(v.oran.bookings, 'location'), summary('oran')].filter(Boolean).join(' · ')} onClick={() => setSel('oran')} chevron right={<Badge color={T.ok}>Ouverte</Badge>} />
         {v.list.map(x => {
           const ok = x.steps.filter(s => s.ok).length;
           return <Item key={x.id} icon="pin" color={x.open ? T.ok : T.warn} title={x.city} onClick={() => setSel(x.id)} chevron
-            sub={`${x.country_name} · ${x.open ? `${many(x.cars.length, 'voiture')} · ${many(x.bookings, 'location')}` : `${ok} sur ${x.steps.length} prêts`}`}
+            sub={`${x.country_name} · ${x.open ? `${many(x.cars.length, 'voiture')} · ${many(x.bookings, 'location')}` : `${ok} sur ${x.steps.length} prêts · ${many(x.cars.length, 'voiture')}`}${summary(x.id) ? ` · ${summary(x.id)}` : ''}`}
             right={<Badge color={x.open ? T.ok : T.warn}>{x.open ? 'Ouverte' : 'En préparation'}</Badge>} />;
         })}
       </List>
       <Btn variant="primary" onClick={() => setAdding(true)} style={{ width: '100%', marginBottom: 14 }}><Icon name="plus" size={17} /> Ajouter une ville</Btn>
+      {unsorted.length > 0 && <List title="À ranger dans une ville">{unsorted.map(u => <Item key={u.kind + u.id} icon={u.kind === 'partner' ? 'handshake' : u.kind === 'property' ? 'home' : 'tag'} color={T.warn} title={u.name} sub={`« ${u.city} » n'est pas dans tes villes`} onClick={() => setLoose(u)} chevron />)}</List>}
       <List title="Conditions de location">
         <Item icon="file" color={T.accent} title="Algérie" sub={v.oran.lines.slice(0, 3).join(' ')} onClick={() => setCond(general())} chevron />
         {abroad.map(c => <Item key={c.id} icon="file" color={T.accent} title={c.name} sub={c.lines.slice(0, 3).join(' ')} onClick={() => setCond(countryCond(c))} chevron />)}
       </List>
       <Panel title="Comment ça marche">
         <div style={{ fontSize: 14, lineHeight: 1.55, color: T.muted }}>
-          Tant que tu n'ouvres pas une ville, rien ne change : ni sur le site, ni dans les réponses aux clients, et ses voitures restent louées à Oran. Une fois ouverte, son adresse, ses numéros, ses conditions et son contrat suivent partout.
+          Chaque ville a ses voitures, ses biens, ses partenaires et ses objectifs. Touche une ville pour les voir. Tant que tu n'ouvres pas une ville, rien ne change : ni sur le site, ni dans les réponses aux clients, et ses voitures restent louées à Oran. Une fois ouverte, son adresse, ses numéros, ses conditions et son contrat suivent partout.
         </div>
       </Panel>
 
@@ -113,11 +123,25 @@ export default function AgencesScreen() {
         </Sheet>
       )}
 
-      {a && !edit && !pick && !cond && (
+      {loose && (
+        <Sheet title={loose.name} subtitle="Dans quelle ville ?" onClose={() => setLoose(null)}>
+          <List>{[{ id: 'oran', city: 'Oran' }, ...v.list].map(x => <Item key={x.id} icon="pin" color={T.accent} title={x.city} onClick={async () => { if (!busy && await run(() => agencies.assign(loose.kind, loose.id, x.id), `${loose.name} : ${x.city}`)) setLoose(null); }} chevron />)}</List>
+        </Sheet>
+      )}
+
+      {isOran && !sub && <Sheet title="Oran" subtitle="Agence principale, ouverte aux clients" onClose={() => setSel(null)}>{cityBlock}</Sheet>}
+
+      {sel && here && sub === 'goals' && <GoalsSheet title={de(townName)} c={here} busy={busy} onClose={() => setSub(null)} onSave={async b => { if (await run(() => agencies.goals(sel, b), 'Objectifs enregistrés')) setSub(null); }} />}
+      {sel && sub === 'partners' && <PartnerSheet id={sel} city={de(townName)} v={v} busy={busy} onClose={() => setSub(null)}
+        onCreate={async p => { if (await run(() => agencies.newPartner({ ...p, city: townName }), `${p.name.trim()} ajouté : ${townName}`)) setSub(null); }}
+        onMove={(pid, name, to) => void run(() => agencies.assign('partner', pid, to), `${name} : ${cityOf(to)}`)} />}
+
+      {a && !edit && !pick && !cond && !sub && (
         <Sheet title={a.city} subtitle={`${a.country_name} · ${a.open ? 'ouverte aux clients' : 'en préparation, invisible pour les clients'}`} onClose={() => setSel(null)}
           footer={a.open
             ? <Btn variant="danger" disabled={busy} style={{ flex: 1 }} onClick={async () => { if (await askOk(`Fermer ${a.city} ? Les clients ne verront plus cette ville ni ses voitures.`, { ok: 'Fermer la ville', danger: true })) await run(() => agencies.close(a.id), `${a.city} est fermée`); }}>Fermer aux clients</Btn>
             : <Btn variant="primary" disabled={busy || !ready} style={{ flex: 1 }} onClick={async () => { if (await askOk(`Ouvrir ${a.city} ? La ville et ses voitures deviennent visibles sur le site et dans les réponses aux clients.`, { ok: 'Ouvrir la ville' })) await run(() => agencies.open(a.id), `${a.city} est ouverte`); }}>{ready ? 'Ouvrir aux clients' : `Encore ${many(a.steps.length - done, 'point')} à régler`}</Btn>}>
+          {a.open && cityBlock}
           <List title={`Pour ouvrir · ${done} sur ${a.steps.length}`}>
             {a.steps.map(s => {
               const act = s.kind === 'info' ? () => setEdit(toForm(a)) : s.kind === 'cars' ? () => setPick(true) : undefined;
@@ -136,6 +160,7 @@ export default function AgencesScreen() {
             <Item icon="file" color={T.accent} title="Conditions de location" sub={a.lines.join(' ')} onClick={() => setCond(cityCond(a))} chevron />
             <Item icon="car" color={T.accent} title="Voitures" sub={a.cars.length ? v.cars.filter(c => a.cars.includes(c.id)).map(c => c.name).join(', ') : 'Aucune pour l\'instant'} onClick={() => setPick(true)} chevron />
           </List>
+          {!a.open && cityBlock}
           {!a.open && <Btn variant="ghost" disabled={busy} style={{ width: '100%', color: T.bad }} onClick={async () => { if (await askOk(`Supprimer ${a.city} de la liste ?`, { ok: 'Supprimer', danger: true }) && await run(() => agencies.del(a.id), `${a.city} supprimée`)) setSel(null); }}>Supprimer cette ville</Btn>}
         </Sheet>
       )}

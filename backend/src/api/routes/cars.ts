@@ -196,6 +196,7 @@ const carCreateSchema = z.object({
   transmission: z.string().optional(),
   image_url:    z.string().url().optional(),
   houari_base_price: z.number().min(0).nullable().optional(),
+  agency:       z.string().max(50).optional(),   // 19/12 : ville de la voiture (page AGENCES), absente = Oran
 });
 
 // POST /api/cars/describe — description prête à coller (bouton « ✨ Écrire pour moi » de l'app)
@@ -213,13 +214,16 @@ router.post('/', requireMobileAuth, async (req, res) => {
     return;
   }
   try {
+    const { agency, ...car } = parsed.data, ag = agency && agency !== 'oran' && req.mobileActor?.id === 'kouider' ? await import('../../integrations/agencies.js') : null;
+    if (ag && !(await ag.agencyExists(agency!))) { res.status(400).json({ error: 'Cette ville n\'est pas dans la page AGENCES.' }); return; }
     const { data, error } = await supabase
       .from('cars')
       // Location = toujours en euros (sinon le site affiche « 25 DA ») + description auto si vide
-      .insert({ ...parsed.data, currency: 'EUR', description: parsed.data.description?.trim() || carDescription(parsed.data), created_at: new Date().toISOString() })
+      .insert({ ...car, ...(ag ? { available: false } : {}), currency: 'EUR', description: car.description?.trim() || carDescription(car), created_at: new Date().toISOString() })
       .select()
       .single();
     if (error) throw new Error(error.message);
+    if (ag) { const at = await ag.carToCity(String(data.id), agency!, car.available); data.available = car.available; res.json({ car: data, message: `Véhicule ajouté, pour ${at.city}` }); return; }
     res.json({ car: data, message: 'Véhicule ajouté' });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : String(err) });

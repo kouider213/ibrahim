@@ -5,6 +5,7 @@ import { business, type SaleVehicle, getAssoc } from '../../services/api.ts';
 import { SkeletonCards } from '../ui/Premium.tsx';
 import { T, tone, PageHeader, Chips, Kpi, KpiGrid, Badge, Btn, ActionBtn, Sheet, Field, inputStyle, Empty, Screen, Card, HeadBtn, Segmented, money } from '../ui/Kit.tsx';
 import PhotoGallery from '../ui/PhotoGallery.tsx';
+import { CityPicks } from '../ui/CityPicks.tsx';
 
 // 29/11 : VENTE AUTO = page à part (avant : onglet du PARC + doublon dans ACHAT). Voitures à vendre sur
 // fikconciergerie.com/vente-voitures. « Vendue » note le bénéfice (Mon argent + partage Karim, sauf affaire avec Houari).
@@ -151,7 +152,7 @@ export default function VenteAutoScreen({ actor = 'kouider' }: { actor?: string 
             <span>{f.solo ? <><b>Rien que pour moi</b> : {getAssoc().name} ne la voit pas</> : <><b>Partagé</b> : {getAssoc().name} la voit, bénéfice 50/50</>}<br /><span style={{ fontSize: 12, color: T.muted }}>Touche pour changer</span></span>
           </button>
         )}
-        <Field label="Ville"><input value={f.city} onChange={e => set('city', e.target.value)} style={inputStyle} /></Field>
+        <Field label="Ville"><input value={f.city} onChange={e => set('city', e.target.value)} style={inputStyle} /><CityPicks actor={actor} value={f.city} onPick={c => set('city', c)} /></Field>
         <Field label="État" hint="ex. très bon état, carnet d'entretien, 1re main"><input value={f.condition} onChange={e => set('condition', e.target.value)} style={inputStyle} /></Field>
         <Field label="Description pour le site"><textarea value={f.description} onChange={e => set('description', e.target.value)} rows={4} style={{ ...inputStyle, resize: 'vertical' }} /></Field>
         <button onClick={() => set('featured', !f.featured)} style={{ ...inputStyle, display: 'flex', gap: 8, alignItems: 'center', cursor: 'pointer', marginBottom: 12 }}>{f.featured ? '⭐' : '☆'} Mettre en avant sur le site</button>

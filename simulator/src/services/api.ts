@@ -1597,7 +1597,15 @@ export interface Agency {
   min_age: number | null; passport: boolean | null; open: boolean; manager: string; manager_phone: string; notes: string; cars: string[]; bookings: number;
   steps: Array<{ id: string; label: string; ok: boolean; kind: 'info' | 'cars' | 'check' }>;
 }
+export interface CityThing { id: string; title: string; sub: string; price: number | null; currency: string; image_url: string | null; city: string }
+export interface CityPartner { id: string; name: string; role: string; status: string; photo: string | null; city: string; home: boolean; offers: string }
+/** Ce qu'une ville a en propre, et ses objectifs (privé). */
+export interface CityAssets {
+  partners: CityPartner[]; properties: CityThing[]; sales: CityThing[]; services: CityThing[]; month: { rentals: number; profit: number; profit_da: number };
+  goals: Array<{ key: string; label: string; unit: string; month: boolean; target: number | null; now: number }>;
+}
 export interface AgenciesView {
+  content: { cities: Record<string, CityAssets>; loose: { partners: CityPartner[]; properties: CityThing[]; sales: CityThing[] } } | null;
   oran: { cars: number; bookings: number; min_age: number; passport: boolean; cond: Partial<RentCond>; lines: string[] }; origin: RentCond; list: Agency[];
   cars: Array<{ id: string; name: string; image_url: string | null; agency: string; hidden: boolean; ready: boolean }>;
   presets: Array<{ id: string; city: string; country: string; airport: string }>; countries: Array<{ id: string; name: string; prefix: string; rule: AgencyRule | null; lines: string[] }>;
@@ -1608,6 +1616,10 @@ export const agencies = {
   add: (city: string, country: string) => ag('', 'POST', { city, country }),
   edit: (id: string, b: Record<string, unknown>) => ag(`/${encodeURIComponent(id)}`, 'PUT', b),
   car: (car_id: string, agency: string, hide?: boolean) => ag('/cars', 'POST', { car_id, agency, ...(hide === undefined ? {} : { hide }) }),
+  goals: (id: string, b: Record<string, unknown>) => ag(`/${encodeURIComponent(id)}/goals`, 'PUT', b),
+  /** Ranger un partenaire, un bien ou une auto à vendre dans une ville. */
+  assign: (kind: 'partner' | 'property' | 'sale', id: string, city: string) => ag('/assign', 'POST', { kind, id, city }),
+  newPartner: async (b: { name: string; role: string; phone: string; city: string }) => { await apiFetch('/api/partners', { method: 'POST', body: JSON.stringify(b) }); return ag(''); },
   /** Conditions générales : Oran et toute l'Algérie. */
   conditions: (b: Record<string, unknown>) => ag('/conditions', 'PUT', b),
   country: (id: string, b: Record<string, unknown>) => ag(`/country/${encodeURIComponent(id)}`, 'PUT', b),

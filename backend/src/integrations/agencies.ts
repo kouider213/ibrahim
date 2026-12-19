@@ -10,6 +10,8 @@ import { kvGetStrict, kvSet } from './app-store.js';
 import { COUNTRIES, ORAN, ORIGIN, PRESETS, aCity, ageOk, cleanAgency, cleanCond, condLines, deCity, emailOk, phoneDigits, phoneShow, setAgencyState, slug, type Agency, type Cond, type CondPatch } from './agencies-core.js';
 import { condInput, condOf, loadRules, mergeCond, minAgeFor, passportFor, rules, setRules } from './rental-rules.js';
 
+import { GOALS, cityContent, cityOf, cleanGoals, setCity, type CityContent, type GoalKey, type Goals } from './agency-assets.js';
+
 export class AgencyError extends Error {}
 export const CHECKS = {
   promises: 'Les conditions de cette ville sont relues : caution, acompte, durée, kilomètres, aéroport, assurance',
@@ -21,7 +23,9 @@ export const CHECKS = {
 export type Check = keyof typeof CHECKS;
 export interface Draft extends Agency { open: boolean; manager: string; manager_phone: string; notes: string; checks: Partial<Record<Check, boolean>>; created: string }
 export interface CountryRule { min_age: number | null; passport: boolean | null; cond: CondPatch }
-interface Store { list: Draft[]; cars: Record<string, string>; hide: string[]; countries: Record<string, CountryRule> }
+interface Store { list: Draft[]; cars: Record<string, string>; hide: string[]; countries: Record<string, CountryRule>;
+  goals: Record<string, Goals>;      // objectifs par ville (« oran » compris)
+  since: Record<string, string> }    // voiture → jour où elle a commencé à louer dans sa ville (avant : ses locations comptent pour Oran)
 const KEY = 'agencies:v1';
 
 function cleanStore(raw: unknown): Store {
@@ -34,8 +38,11 @@ function cleanStore(raw: unknown): Store {
   const ids = new Set(list.map(a => a.id));
   const cars = Object.fromEntries(Object.entries(r.cars ?? {}).filter(([, v]) => ids.has(v)));
   const countries = Object.fromEntries(Object.entries(r.countries ?? {}).filter(([k]) => COUNTRIES[k] && k !== 'DZ').map(([k, v]) => [k, { min_age: ageOk(v?.min_age), passport: typeof v?.passport === 'boolean' ? v.passport : null, cond: cleanCond(v?.cond) }]));
-  return { list, cars, hide: (Array.isArray(r.hide) ? r.hide.map(String) : []).filter(c => cars[c] && !list.find(a => a.id === cars[c])!.open), countries };
+  return { list, cars, hide: (Array.isArray(r.hide) ? r.hide.map(String) : []).filter(c => cars[c] && !list.find(a => a.id === cars[c])!.open), countries,
+    goals: Object.fromEntries(Object.entries(r.goals ?? {}).filter(([k]) => k === ORAN || ids.has(k)).map(([k, v]) => [k, cleanGoals(v)])),
+    since: Object.fromEntries(Object.entries(r.since ?? {}).filter(([c, d]) => cars[c] && /^\d{4}-\d{2}-\d{2}$/.test(String(d)))) };
 }
+const today = () => new Date(Date.now() + 3600_000).toISOString().slice(0, 10);
 // Base injoignable → erreur, jamais une liste vide (sinon la sauvegarde suivante effacerait tout)
 const read = async (): Promise<Store> => { const v = await kvGetStrict(KEY); return cleanStore(v ? JSON.parse(v) : null); };
 let chain: Promise<unknown> = Promise.resolve();
@@ -95,16 +102,18 @@ const inherited = (s: Store, a: Agency) => { const x = resolved(s, { ...a, min_a
 const ruleLines = (a: Agency): string[] => { const r = rules(); return [`Conducteur de ${a.min_age ?? minAgeFor(null, r)} ans minimum.`, a.passport ?? passportFor(null, r) ? 'Passeport gardé pendant la location.' : 'Passeport vérifié puis rendu.', ...condLines(condOf(a, r))]; };
 export async function agenciesView() {
   const [s, cars, books, r] = await Promise.all([read(), getCars(), liveBookings(), loadRules(true)]);
-  const n = (ids: Set<string>) => books.filter(b => ids.has(b.car_id)).length;
+  const openIds = new Set(s.list.filter(a => a.open).map(a => a.id)), n = (id: string) => books.filter(b => { const c = s.cars[b.car_id]; return (c && openIds.has(c) ? c : ORAN) === id; }).length;
+  // Contenu illisible = la page marche quand même, et le dit
+  const content: CityContent | null = await cityContent({ list: s.list, cars: s.cars, since: s.since, goals: s.goals, carIds: cars.map(c => c.id) }).catch(e => { console.error('[agences] contenu des villes:', e instanceof Error ? e.message : e); return null; });
   const mine = (id: string) => cars.filter(c => (s.cars[c.id] ?? ORAN) === id);
   return {
-    oran: { cars: mine(ORAN).length, bookings: n(new Set(mine(ORAN).map(c => c.id))), min_age: r.min_age, passport: r.passport, cond: r.cond ?? {}, lines: condLines(condOf(null, r)) },
-    list: s.list.map(a => ({ ...a, country_name: COUNTRIES[a.country]!.name.fr, steps: steps(a, mine(a.id)), cars: mine(a.id).map(c => c.id), bookings: n(new Set(mine(a.id).map(c => c.id))),
+    oran: { cars: mine(ORAN).length, bookings: n(ORAN), min_age: r.min_age, passport: r.passport, cond: r.cond ?? {}, lines: condLines(condOf(null, r)) },
+    list: s.list.map(a => ({ ...a, country_name: COUNTRIES[a.country]!.name.fr, steps: steps(a, mine(a.id)), cars: mine(a.id).map(c => c.id), bookings: n(a.id),
       whatsapp: phoneShow(a.whatsapp), phone: phoneShow(a.phone), base: inherited(s, a), lines: ruleLines(resolved(s, a)) })),
     cars: cars.map(c => ({ id: c.id, name: c.name, image_url: c.image_url, agency: s.cars[c.id] ?? ORAN, hidden: s.hide.includes(c.id), ready: !!c.image_url && Number(c.resale_price) > 0 })),
     presets: PRESETS.filter(p => !s.list.some(a => a.id === p.id)).map(p => ({ id: p.id, city: p.city, country: p.country, airport: p.airport })),
     countries: Object.entries(COUNTRIES).map(([id, c]) => ({ id, name: c.name.fr, prefix: c.prefix, rule: s.countries[id] ?? null, lines: id === 'DZ' ? [] : ruleLines({ ...resolved(s, { ...PRESETS[0]!, country: id, cond: {}, min_age: null, passport: null }), country: id }) })),
-    origin: ORIGIN,
+    origin: ORIGIN, content,
   };
 }
 const must = (s: Store, id: string): Draft => { const a = s.list.find(x => x.id === id); if (!a) throw new AgencyError('Cette ville n\'existe pas.'); return a; };
@@ -183,7 +192,7 @@ export const agencyOpen = (id: string): Promise<Draft> => change(async s => {
   // Ses voitures étaient encore louées à Oran : un client déjà réservé ne doit pas voir son contrat changer de ville
   const ids = new Set(Object.entries(s.cars).filter(([, v]) => v === id).map(([c]) => c)), busy = new Set((await liveBookings()).map(b => b.car_id).filter(c => ids.has(c)));
   if (busy.size) { const n = (await getCars()).filter(c => busy.has(c.id)).map(c => c.name); throw new AgencyError(`Location en cours ou à venir à Oran : ${n.join(', ')}. Ouvre la ville après, ou remets cette voiture à Oran.`); }
-  a.open = true; s.hide = s.hide.filter(c => !ids.has(c)); return a;
+  a.open = true; s.hide = s.hide.filter(c => !ids.has(c)); for (const c of ids) s.since[c] ??= today(); return a;
 });
 const noClients = async (s: Store, id: string, what: string) => {
   const mine = new Set(Object.entries(s.cars).filter(([, v]) => v === id).map(([c]) => c)), n = (await liveBookings()).filter(b => mine.has(b.car_id)).length;
@@ -197,7 +206,7 @@ export const agencyDel = (id: string): Promise<{ ok: true }> => change(async s =
   for (const c of Object.keys(s.cars)) if (!real.has(c)) { delete s.cars[c]; s.hide = s.hide.filter(x => x !== c); }   // voiture supprimée du parc
   if (a.open) throw new AgencyError('Ferme d\'abord la ville aux clients.');
   if (Object.values(s.cars).includes(id)) throw new AgencyError('Remets d\'abord ses voitures à Oran ou dans une autre ville.');
-  s.list = s.list.filter(x => x !== a); return { ok: true };
+  s.list = s.list.filter(x => x !== a); delete s.goals[id]; return { ok: true };
 });
 /** Donner une voiture à une ville (« oran » = retour à Oran). Refusé si un client l'a réservée : son contrat changerait de ville. */
 /** hide (ville en préparation) : true = cachée du site, false = reste louée à Oran en attendant. Sans précision : rien ne change pour les clients. */
@@ -208,22 +217,75 @@ export const agencyCar = (carId: string, id: string, hide?: boolean): Promise<{ 
   if (from === id) { setHide(); return { car: car.name, city: to?.city ?? 'Oran' }; }
   if ((to?.open || left?.open) && (await liveBookings()).some(b => b.car_id === carId)) throw new AgencyError(`La ${car.name} a une location en cours ou à venir : change-la de ville après.`);
   if (to) s.cars[carId] = to.id; else delete s.cars[carId];
+  if (to?.open) s.since[carId] = today(); else delete s.since[carId];
   setHide();
   if (left?.open && !steps(left, (await getCars()).filter(c => s.cars[c.id] === from)).find(x => x.id === 'cars')!.ok) throw new AgencyError(`C'est la dernière voiture ${deCity(left.city)}, qui est ouverte aux clients : ferme la ville d'abord.`);
   return { car: car.name, city: to?.city ?? 'Oran' };
 });
 
+/** Voiture qu'on vient de créer POUR une ville : rangée là-bas, et cachée tant que la ville n'est pas ouverte. Jamais louée à Oran par erreur. */
+export const agencyNewCar = (carId: string, id: string): Promise<{ city: string; open: boolean }> => change(s => {
+  const a = must(s, id); s.cars[carId] = a.id; if (a.open) s.since[carId] = today(); else s.hide.push(carId);
+  return { city: a.city, open: a.open };
+});
+/** Crée la ligne « cars » indisponible, la range, puis la rend disponible : à aucun moment un client ne la voit à Oran. */
+export async function carToCity(carId: string, id: string, available: boolean): Promise<{ city: string; open: boolean }> {
+  try {
+    const r = await agencyNewCar(carId, id);
+    if (available) { const { error } = await supabase.from('cars').update({ available: true }).eq('id', carId); if (error) throw new Error(error.message); }
+    return r;
+  } catch (e) { await supabase.from('cars').delete().eq('id', carId); throw e; }   // rien à moitié : il peut recommencer
+}
+/** Ville d'un texte (« Alger centre » → alger). null = pas dans la liste. */
+export const cityIdOf = async (text?: string | null): Promise<string | null> => cityOf(text, (await read()).list);
+export const agencyExists = async (id: string): Promise<boolean> => id === ORAN || (await read()).list.some(a => a.id === id);
+
+/** Objectifs d'une ville. Champ vide ou 0 = objectif retiré. */
+export const agencyGoals = (id: string, b: Record<string, unknown>): Promise<Goals> => change(s => {
+  if (id !== ORAN) must(s, id);
+  const g: Goals = { ...s.goals[id] };
+  for (const k of Object.keys(GOALS) as GoalKey[]) if (k in b) {
+    const raw = String(b[k] ?? '').replace(/\s/g, '').replace(',', '.'), n = Number(raw);
+    if (raw && !(n >= 0 && n <= 1_000_000)) throw new AgencyError(`Objectif pas bon : « ${String(b[k])} ». Écris un nombre.`);
+    if (Math.round(n) > 0) g[k] = Math.round(n); else delete g[k];
+  }
+  if (Object.keys(g).length) s.goals[id] = g; else delete s.goals[id];
+  return g;
+});
+export async function agencyAssign(b: Record<string, unknown>): Promise<void> {
+  const id = String(b['city'] ?? ''), city = id === ORAN ? 'Oran' : must(await read(), id).city;
+  if (!(await setCity(String(b['kind'] ?? ''), String(b['id'] ?? ''), city))) throw new AgencyError('Fiche introuvable.');
+}
+
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+/** Tout ce qu'une ville a, pour les réponses de Dzaryx. */
+function inside(v: Awaited<ReturnType<typeof agenciesView>>, id: string, full = false): string {
+  const c = v.content?.cities[id]; if (!c) return '\n  Contenu de la ville illisible pour le moment : ne rien inventer.';
+  const names = (l: string[]) => l.length ? `${l.length}${full ? ` (${l.slice(0, 25).join(', ')}${l.length > 25 ? '…' : ''})` : ''}` : 'aucun';
+  const goals = c.goals.filter(g => g.target);
+  return `\n  Partenaires : ${names(c.partners.map(p => `${p.name}${p.status === 'actif' ? '' : `, ${p.status}`}`))}. Biens : ${names(c.properties.map(p => p.title))}. Autos à vendre : ${names(c.sales.map(p => p.title))}. Services et activités : ${names(c.services.map(p => p.title))}.`
+    + (full ? `\n  Voitures : ${v.cars.filter(x => x.agency === id).map(x => x.name).join(', ') || 'aucune'}.\n  Ce mois-ci : ${c.month.rentals} location(s), ${c.month.profit} € de bénéfice${c.month.profit_da ? ` + ${c.month.profit_da} DA` : ''}.` : '')
+    + (goals.length ? `\n  Objectifs : ${goals.map(g => `${g.label.toLowerCase()}${g.month ? ' ce mois-ci' : ''} ${g.now} sur ${g.target}${g.unit ? ` ${g.unit}` : ''}`).join(' ; ')}.` : full ? '\n  Aucun objectif fixé.' : '');
+}
 function describe(v: Awaited<ReturnType<typeof agenciesView>>): string {
-  return `Oran (principale, ouverte) : ${v.oran.cars} voitures, ${v.oran.bookings} locations en cours ou à venir.`
-    + v.list.map(a => { const miss = a.steps.filter(s => !s.ok); return `\n${a.city}, ${a.country_name} : ${a.open ? 'OUVERTE aux clients' : 'en préparation, invisible pour les clients'}, ${a.cars.length} voiture(s)${a.open ? `, ${a.bookings} location(s)` : ''}.\n  Conditions : ${a.lines.join(' ')}${miss.length ? `\n  Il manque : ${miss.map(m => m.label).join(' ; ')}.` : a.open ? '' : '\n  Tout est prêt : il peut l\'ouvrir.'}`; }).join('')
-    + (v.list.length ? '' : `\nAucune autre ville pour l'instant. ${v.presets.length} villes d'Algérie et d'Espagne sont prêtes à ajouter.`);
+  return `Oran (principale, ouverte) : ${v.oran.cars} voitures, ${v.oran.bookings} locations en cours ou à venir.${inside(v, ORAN)}`
+    + v.list.map(a => { const miss = a.steps.filter(s => !s.ok); return `\n${a.city}, ${a.country_name} : ${a.open ? 'OUVERTE aux clients' : 'en préparation, invisible pour les clients'}, ${a.cars.length} voiture(s)${a.open ? `, ${a.bookings} location(s)` : ''}.\n  Conditions : ${a.lines.join(' ')}${miss.length ? `\n  Il manque : ${miss.map(m => m.label).join(' ; ')}.` : a.open ? '' : '\n  Tout est prêt : il peut l\'ouvrir.'}${inside(v, a.id)}`; }).join('')
+    + (v.list.length ? '' : `\nAucune autre ville pour l'instant. ${v.presets.length} villes d'Algérie et d'Espagne sont prêtes à ajouter.`)
+    + (v.content?.loose.partners.length ? `\nPartenaires dont la ville n'est pas dans AGENCES : ${v.content.loose.partners.map(p => `${p.name} (${p.city})`).join(', ')}.` : '');
 }
 /** Outil agences (Kouider seulement). */
 export async function agencesTool(input: Record<string, unknown>): Promise<string> {
   const act = String(input['action'] ?? 'voir'), v = await agenciesView(), want = norm(String(input['ville'] ?? '')), a = v.list.find(x => norm(x.city) === want || x.id === slug(want));
   try {
-    if (act === 'voir') return describe(v);
+    const id = a?.id ?? (want === 'oran' ? ORAN : null);
+    if (act === 'voir') return id ? `${a ? `${a.city}, ${a.country_name} : ${a.open ? 'OUVERTE aux clients' : 'en préparation, invisible pour les clients'}.` : 'Oran (principale, ouverte).'}${inside(v, id, true)}${a ? `\n  Conditions : ${a.lines.join(' ')}` : ''}` : want ? `❌ Ville introuvable. Dans la liste : ${['Oran', ...v.list.map(x => x.city)].join(', ')}.` : describe(v);
+    if (act === 'objectif') {
+      if (!id) return `❌ Pour quelle ville ? Dans la liste : ${['Oran', ...v.list.map(x => x.city)].join(', ')}.`;
+      const F: Record<string, GoalKey> = { objectif_voitures: 'cars', objectif_partenaires: 'partners', objectif_biens: 'properties', objectif_locations_mois: 'rentals', objectif_benefice_mois: 'profit' };
+      const b = Object.fromEntries(Object.entries(F).filter(([k]) => input[k] != null).map(([k, g]) => [g, input[k]]));
+      if (!Object.keys(b).length) return '❌ Quel objectif ? Nombre de voitures, de partenaires, de biens, de locations par mois, ou bénéfice par mois en euros.';
+      await agencyGoals(id, b); return `✅ Objectifs ${deCity(a?.city ?? 'Oran')} enregistrés.${inside(await agenciesView(), id)}`;
+    }
     if (act === 'ajouter') { const d = await agencyAdd({ city: input['ville'], country: Object.entries(COUNTRIES).find(([k, c]) => [k, c.name.fr].map(norm).includes(norm(String(input['pays'] ?? ''))))?.[0] }); return `✅ ${d.city} ajoutée, en préparation (invisible pour les clients). ${d.airport ? `Aéroport proposé : ${d.airport}${d.iata ? ` (${d.iata})` : ''}, à vérifier. ` : ''}Il manque : ${steps(d, []).filter(s => !s.ok).map(s => s.label).join(' ; ')}.`; }
     if (act === 'voiture') {
       const q = norm(String(input['voiture'] ?? '')), m = v.cars.filter(c => q && (norm(c.name) === q || norm(c.name).includes(q))), pick = m.length === 1 ? m[0] : m.find(c => norm(c.name) === q);

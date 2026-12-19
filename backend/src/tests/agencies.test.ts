@@ -104,6 +104,33 @@ async function main() {
   failWrite = 'site_settings'; await bad(A.agencyClose('barcelone'), /panne/); failWrite = ''; assert.equal((await A.agenciesView()).list.find(a => a.id === 'barcelone')!.open, true, 'panne = retour en arrière');
   await A.agencyClose('barcelone'); assert.deepEqual(content()['agencies'], { list: [], cars: {}, hidden: ['c2'] }, 'ville refermée : ses voitures ne reviennent pas seules à Oran'); await A.agencyCar('c2', 'oran'); await A.agencyDel('barcelone'); await A.agencyDel('alger'); assert.equal(content()['agencies'], undefined); assert.deepEqual(msgs('c2'), before);
   assert.match(await A.agencesTool({ action: 'ajouter', ville: 'Alicante' }), /en préparation/); assert.match(await A.agencesTool({ action: 'voiture', ville: 'Alicante', voiture: 'ibiza' }), /reste louée à Oran/); assert.match(await A.agencesTool({ action: 'modifier', ville: 'alicante', caution: 200, km_par_jour: 150 }), /Caution de 200 €.*150 km/); assert.match(await A.agencesTool({ action: 'conditions_pays', pays: 'Espagne', caution: 250 }), /Caution de 250 €/); await A.agencyCar('c2', 'oran'); assert.match(await A.agencesTool({ action: 'ouvrir', ville: 'alicante' }), /confirmation/); assert.match(await A.agencesTool({ action: 'voir' }), /Alicante.*en préparation/);
+  // 6 bis. chaque ville a ses voitures, partenaires (plusieurs), biens, services et objectifs
+  const AS = await import('../integrations/agency-assets.js'), P = await import('../integrations/partners.js');
+  const L = PRESETS.filter(p => ['alger', 'barcelone', 'alicante'].includes(p.id));
+  for (const [t, id] of [['', 'oran'], ['Oran', 'oran'], ['Hay Badr, Oran', 'oran'], ['ALGER centre', 'alger'], ['Algiers', 'alger'], ['الجزائر', null], ['Barcelona', 'barcelone'], ['وهران', 'oran'], ['Tlemcen', null], ['Algérie', null]] as const) assert.equal(AS.cityOf(t, L), id, t);
+  const of = (o: object) => ({ id: 'o', type: 'service', title: 'x', photos: [], owner_price: 1, client_price: 2, unit: 'jour', currency: 'EUR', available: true, ...o });
+  const pt = (id: string, name: string, city: string, offers: object[] = [], status = 'actif') => ({ id, name, city, status, offers: offers.map(of), created_at: '', updated_at: '' });
+  await A.agencyAdd({ city: 'Alger' }); for (const c of ['c1', 'c2', 'c3']) if ((await A.agenciesView()).cars.find(x => x.id === c)?.agency !== 'oran') await A.agencyCar(c, 'oran');
+  db['app_kv'] = db['app_kv']!.filter(r => r['key'] !== 'partners:v1');
+  db['app_kv'].push({ key: 'partners:v1', value: JSON.stringify([pt('p1', 'Oranais Test', '', [{ type: 'vehicle', car_id: 'c1' }]), pt('p2', 'Algérois Un', 'Alger', [{ type: 'activity', title: 'Balade test' }]), pt('p3', 'Algérois Deux', 'alger', [], 'en pause'), pt('p4', 'Ailleurs Test', 'Tlemcen')]) });
+  db['car_photos'] = []; db['properties'] = [{ id: 'b1', title: 'Villa test', city: 'Alger', status: 'disponible', price: 9, currency: 'DZD' }, { id: 'b2', title: 'Vendue', city: 'Alger', status: 'vendu' }]; db['vehicles_for_sale'] = [{ id: 'v1', brand: 'Seat', model: 'Test', city: null, status: 'disponible' }];
+  db['bookings'] = [];
+  let C = (await A.agenciesView()).content!; assert.ok(C, 'contenu lu');
+  assert.deepEqual(C.cities['alger']!.partners.map(p => p.name), ['Algérois Un', 'Algérois Deux']); assert.deepEqual(C.cities['oran']!.partners.map(p => p.name), ['Oranais Test']); assert.deepEqual(C.loose.partners.map(p => p.name), ['Ailleurs Test']);
+  assert.deepEqual(C.cities['alger']!.properties.map(p => p.title), ['Villa test']); assert.deepEqual(C.cities['alger']!.services.map(p => p.title), ['Balade test']); assert.equal(C.cities['oran']!.sales.length, 1);
+  // objectifs : séparés par ville, faux nombre refusé, vide = retiré
+  await A.agencyGoals('alger', { partners: 4, profit: '1 500', cars: 2 }); await A.agencyGoals('oran', { cars: 20 }); await bad(A.agencyGoals('alger', { cars: 'plein' }), /nombre/); await bad(A.agencyGoals('paris', { cars: 1 }), /existe pas/);
+  C = (await A.agenciesView()).content!; const g = (id: string, k: string) => C.cities[id]!.goals.find(x => x.key === k)!;
+  assert.deepEqual([g('alger', 'partners').now, g('alger', 'partners').target, g('alger', 'profit').target, g('oran', 'cars').target, g('oran', 'partners').target], [1, 4, 1500, 20, null]);
+  await A.agencyGoals('alger', { cars: '' }); C = (await A.agenciesView()).content!; assert.equal(g('alger', 'cars').target, null); assert.equal(g('alger', 'partners').target, 4);
+  // ranger une fiche ; une voiture créée pour une ville fermée n'est jamais louée à Oran
+  await A.agencyAssign({ kind: 'partner', id: 'p4', city: 'alger' }); assert.equal((await A.agenciesView()).content!.cities['alger']!.partners.length, 3); await bad(A.agencyAssign({ kind: 'partner', id: 'p4', city: 'nulle' }), /existe pas/);
+  db['cars']!.push({ id: 'c9', name: 'Neuve Test', image_url: 'x', resale_price: 30, available: false }); assert.deepEqual(await A.carToCity('c9', 'alger', true), { city: 'Alger', open: false }); assert.ok(isHidden('c9') && !isOran('c9')); assert.equal(db['cars']!.find(c => c['id'] === 'c9')!['available'], true);
+  // rien de privé ne sort ; l'outil dit tout
+  assert.doesNotMatch(JSON.stringify(content()), /Algérois|partners|goals|1500|since/);
+  assert.match(await A.agencesTool({ action: 'voir', ville: 'alger' }), /Algérois Un, Algérois Deux, en pause[\s\S]*Villa test[\s\S]*Neuve Test[\s\S]*partenaires actifs 2 sur 4/); assert.match(await A.agencesTool({ action: 'objectif', ville: 'Oran', objectif_locations_mois: 12 }), /locations ce mois-ci 0 sur 12/); assert.match(await A.agencesTool({ action: 'voir', ville: 'Tlemcen' }), /introuvable/);
+  await bad(P.addOffer('p1', { type: 'vehicle', title: 'X', add_to_fleet: true, currency: 'DZD' }), /euros/);
+  await A.agencyCar('c9', 'oran'); await A.agencyDel('alger'); assert.equal((await A.agenciesView()).content!.loose.partners.length, 3, 'ville supprimée : ses partenaires ne disparaissent pas');
   // 7. contenu cassé → Oran, jamais d'erreur
   for (const x of [null, 'x', { list: 'x' }, { list: [{ id: '../x', city: 'a' }], cars: { c1: 'zzz' } }]) assert.deepEqual(cleanState(x).cars, {});
   setAgencyState(null);

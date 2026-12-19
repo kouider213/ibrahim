@@ -10,6 +10,7 @@ import { VEHICLE_PRICING } from '../config/pricing.js';
 export interface FinancialBooking {
   id:                    string;
   client_name:           string;
+  car_id?:               string | null;
   car_name:              string;
   start_date:            string;
   end_date:              string;
@@ -304,6 +305,7 @@ export async function getFinancialReport(year: number, month?: number): Promise<
     return {
       id:                   b.id,
       client_name:          b.client_name,
+      car_id:               b.car_id ?? null,
       car_name:             carObj?.name ?? 'Inconnu',
       start_date:           b.start_date,
       end_date:             b.end_date,
