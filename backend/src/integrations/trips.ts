@@ -1,3 +1,4 @@
+import { tzOfCar } from './agencies-core.js';
 import { randomUUID } from 'node:crypto';
 import { kvGet, kvSet } from './app-store.js';
 import { supabase } from './supabase.js';
@@ -203,9 +204,9 @@ export function bookingTimes(notes: string | null | undefined): { start?: string
 async function syncClientChecklists(): Promise<void> {
   const today = localNow(Date.now(), 'Africa/Algiers').date;
   const plus = (n: number) => new Date(Date.parse(`${today}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
-  type B = { id: string; client_name: string; start_date: string; end_date: string; status: string; amount_remaining: number | null;
+  type B = { id: string; car_id?: string | null; client_name: string; start_date: string; end_date: string; status: string; amount_remaining: number | null;
     payment_status: string | null; client_passport: string | null; review_request_sent_at: string | null; notes?: string | null; cars?: { name?: string } | null };
-  const cols = 'id, client_name, start_date, end_date, status, amount_remaining, payment_status, client_passport, review_request_sent_at, notes, cars(name)';
+  const cols = 'id, car_id, client_name, start_date, end_date, status, amount_remaining, payment_status, client_passport, review_request_sent_at, notes, cars(name)';
   const [{ data: starts }, { data: ends }] = await Promise.all([
     supabase.from('bookings').select(cols).gte('start_date', today).lte('start_date', plus(REMIND_FROM_DAYS)).in('status', ['PENDING', 'CONFIRMED']),
     supabase.from('bookings').select(cols).gte('end_date', today).lte('end_date', plus(3)).in('status', ['PENDING', 'CONFIRMED', 'ACTIVE']),
@@ -222,20 +223,20 @@ async function syncClientChecklists(): Promise<void> {
     const id = `${kind === 'booking-start' ? 'bs' : 'be'}-${b.id}`;
     let t = list.find(x => x.id === id);
     const date = kind === 'booking-start' ? b.start_date : b.end_date;
-    const bt = bookingTimes(b.notes);
+    const bt = bookingTimes(b.notes), tz = tzOfCar(b.car_id);   // heure de la ville de la voiture
     const at = (kind === 'booking-start' ? bt.start : bt.end) ?? '10:00';
     if (!t) {
       const tpl = kind === 'booking-start' ? CLIENT_START : CLIENT_END;
       t = {
         id, who: 'client', kind, bookingId: b.id, clientName: b.client_name,
         title: `${kind === 'booking-start' ? 'Arrivée' : 'Retour'} de ${b.client_name} (${b.cars?.name ?? 'voiture'})`,
-        departAt: localTs(date, at, 'Africa/Algiers'), tz: 'Africa/Algiers',
+        departAt: localTs(date, at, tz), tz,
         checklist: tpl.map(([label, auto]) => ({ label, done: false, ...(auto ? { auto } : {}) })),
         validated: false, calendarIds: [], createdAt: new Date().toISOString(), source: 'réservation',
       };
       list.push(t);
     }
-    t.departAt = localTs(date, at, 'Africa/Algiers');
+    t.departAt = localTs(date, at, tz); t.tz = tz;
     t.title = `${kind === 'booking-start' ? 'Arrivée' : 'Retour'} de ${b.client_name} (${b.cars?.name ?? 'voiture'})`;   // voiture changée sur la réservation
     const now = new Date().toISOString();
     for (const i of t.checklist) {

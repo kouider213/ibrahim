@@ -1,6 +1,6 @@
 import { AssocBtn } from '../AssocShare.tsx';
 import { useState, useEffect, useRef, type CSSProperties } from 'react';
-import { apiFetch, business, getOrCreateSessionId, type Car, type RentalRules, type FleetIntel, type SiteProperty, type SaleVehicle, type InspectionResult, type DamageBox } from '../../services/api.ts';
+import { agencies, apiFetch, business, getOrCreateSessionId, type Car, type RentalRules, type FleetIntel, type SiteProperty, type SaleVehicle, type InspectionResult, type DamageBox } from '../../services/api.ts';
 import { SkeletonCards } from '../ui/Premium.tsx';
 import { T, tone, PageHeader, Segmented, Chips, Kpi, Badge, Btn, ActionBtn, Toggle, Sheet, Field, inputStyle, Empty, Toast, SectionTitle, HeadBtn } from '../ui/Kit.tsx';
 import PhotoGallery, { type GalleryKind } from '../ui/PhotoGallery.tsx';
@@ -35,6 +35,9 @@ export default function FleetScreen({ actor = 'kouider' }: { actor?: string }) {
   const [bookCar, setBookCar] = useState<Car | null>(null);
   const [rules, setRules] = useState<RentalRules | null>(null);
   const [rulesOpen, setRulesOpen] = useState(false);
+  // 19/12 : ville de chaque voiture, affichée seulement s'il y a une autre ville qu'Oran
+  const [towns, setTowns] = useState<Record<string, string>>({});
+  useEffect(() => { if (actor === 'kouider') agencies.view().then(v => setTowns(v.list.length ? Object.fromEntries(v.cars.map(c => [c.id, v.list.find(a => a.id === c.agency)?.city ?? 'Oran'])) : {})).catch(() => {}); }, [actor]);
   useEffect(() => { if (actor === 'kouider') business.carRules().then(r => setRules(r.rules)).catch(() => {}); }, [actor]);
   const [detail, setDetail] = useState<Car | null>(null);
   const [gallery, setGallery] = useState<{ kind: GalleryKind; id: string; name: string } | null>(null);
@@ -182,7 +185,7 @@ export default function FleetScreen({ actor = 'kouider' }: { actor?: string }) {
                       <Toggle label={`${car.name} disponible`} on={car.available} busy={toggling === car.id} onChange={() => void toggle(car)} />
                     </div>
                     <div style={{ position: 'absolute', left: 14, right: 14, bottom: 10, textShadow: '0 1px 8px rgba(0,0,0,0.55)' }}>
-                      <div style={{ fontSize: 21, fontWeight: 800, letterSpacing: '-0.02em', color: '#ffffff', fontFamily: T.display, lineHeight: 1.15 }}>{car.name}</div>
+                      <div style={{ fontSize: 21, fontWeight: 800, letterSpacing: '-0.02em', color: '#ffffff', fontFamily: T.display, lineHeight: 1.15 }}>{car.name}{towns[car.id] && <span style={{ fontSize: 13, fontWeight: 600, letterSpacing: 0, marginLeft: 8, opacity: 0.85 }}>{towns[car.id]}</span>}</div>
                       <div style={{ fontSize: 12.5, color: 'rgba(255,255,255,0.8)', marginTop: 2, display: 'flex', alignItems: 'center', gap: 8 }}><span style={{ textTransform: 'capitalize' }}>{[car.category, car.fuel].filter(Boolean).join(' · ') || 'Standard'}</span><span style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 700, color: '#ffffff' }}>Voir la fiche ›</span></div>
                     </div>
                   </div>

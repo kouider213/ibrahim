@@ -5,12 +5,14 @@
  */
 import { supabase } from './supabase.js';
 import { kvSet } from './app-store.js';
+import { agenciesPrompt, agencyOf, carPlace, deCity, openAgencies, setAgencyState } from './agencies-core.js';
 
 export interface CarRule { name: string; min_age?: number; passport?: boolean }
 export interface RentalRules { min_age: number; passport: boolean; cars: Record<string, CarRule> }
 export const DEFAULT_RULES: RentalRules = { min_age: 35, passport: true, cars: {} };
 type Lang = 'fr' | 'en' | 'ar';
 
+let names = new Map<string, string>();   // nom des voitures, seulement quand plusieurs villes sont ouvertes
 let cur: RentalRules = DEFAULT_RULES, at = 0, busy: Promise<RentalRules> | null = null;
 const ageOk = (v: unknown): number | undefined => { const n = Math.round(Number(v)); return v != null && v !== '' && n >= 18 && n <= 80 ? n : undefined; };
 
@@ -30,7 +32,11 @@ export async function loadRules(force = false): Promise<RentalRules> {
   return busy ??= (async () => {
     try {
       const { data, error } = await supabase.from('site_settings').select('content').eq('id', 1).single();
-      if (!error) cur = cleanRules((data?.content as { rules?: unknown } | null)?.rules);
+      if (!error) {
+        cur = cleanRules((data?.content as { rules?: unknown } | null)?.rules);
+        setAgencyState((data?.content as { agencies?: unknown } | null)?.agencies);   // 19/12 : villes ouvertes
+        if (openAgencies().length) { const { data: l } = await supabase.from('cars').select('id, name'); if (l) names = new Map((l as Array<{ id: string; name: string }>).map(c => [c.id, c.name])); }
+      }
       at = Date.now();
     } catch { at = Date.now(); } finally { busy = null; }
     return cur;
@@ -41,14 +47,15 @@ export function rules(): RentalRules { if (Date.now() - at >= 60_000) void loadR
 /** Tests seulement. */
 export function useRulesForTest(r: RentalRules): void { cur = r; at = Date.now() + 3600_000; }
 
-export const minAgeFor = (carId?: string | null, r = rules()): number => (carId ? r.cars[carId]?.min_age : undefined) ?? r.min_age;
-export const passportFor = (carId?: string | null, r = rules()): boolean => (carId ? r.cars[carId]?.passport : undefined) ?? r.passport;
+export const minAgeFor = (carId?: string | null, r = rules()): number => (carId ? r.cars[carId]?.min_age ?? agencyOf(carId)?.min_age : undefined) ?? r.min_age;
+export const passportFor = (carId?: string | null, r = rules()): boolean => (carId ? r.cars[carId]?.passport ?? agencyOf(carId)?.passport : undefined) ?? r.passport;
 /** Voiture connue seulement par son nom (bon écrit à la main). */
-export const carRuleId = (name?: string | null, r = rules()): string | undefined => Object.entries(r.cars).find(([, c]) => c.name && c.name.trim().toLowerCase() === String(name ?? '').trim().toLowerCase())?.[0];
+export const carRuleId = (name?: string | null, r = rules()): string | undefined => Object.entries(r.cars).find(([, c]) => c.name && c.name.trim().toLowerCase() === String(name ?? '').trim().toLowerCase())?.[0]
+  ?? [...names].find(([, n]) => n.trim().toLowerCase() === String(name ?? '').trim().toLowerCase())?.[0];
 /** L'âge le plus bas accepté, toutes voitures confondues : en dessous, c'est non pour tout. */
-export const minAgeAny = (r = rules()): number => Math.min(r.min_age, ...Object.values(r.cars).map(c => c.min_age ?? r.min_age));
+export const minAgeAny = (r = rules()): number => Math.min(r.min_age, ...Object.values(r.cars).map(c => c.min_age ?? r.min_age), ...openAgencies().map(a => a.min_age ?? r.min_age));
 /** Trop jeune pour la règle générale, mais pas pour ces voitures-là. */
-export const carsForAge = (age: number, r = rules()): CarRule[] => Object.values(r.cars).filter(c => (c.min_age ?? r.min_age) <= age);
+export const carsForAge = (age: number, r = rules()): CarRule[] => [...Object.values(r.cars), ...openAgencies().filter(a => a.min_age != null).map(a => ({ name: `les voitures ${deCity(a.city)}`, min_age: a.min_age!, ...(a.passport != null ? { passport: a.passport } : {}) }))].filter(c => (c.min_age ?? r.min_age) <= age);
 export const onlySomeCars = (age: number | null | undefined, r = rules()): boolean => age != null && age < r.min_age && age >= minAgeAny(r);
 
 /** Adapte un texte écrit avec la règle d'origine (35 ans, passeport conservé). Règle d'origine = texte inchangé. */
@@ -64,7 +71,7 @@ export function applyRules(s: string, age: number, passport: boolean): string {
     .replace(/يُ?حفظ (?:ال)?جواز[^.؛\n]*/g, 'يُرجع الجواز مباشرة بعد التحقق منه');
   return t;
 }
-export const ruleText = (s: string, carId?: string | null): string => applyRules(s, minAgeFor(carId), passportFor(carId));
+export const ruleText = (s: string, carId?: string | null): string => carPlace(applyRules(s, minAgeFor(carId), passportFor(carId)), carId);
 
 /** « Clio 4 dès 25 ans (passeport conservé) » — vide s'il n'y a pas d'exception. */
 export function exceptionsText(lang: Lang = 'fr', r = rules()): string {
@@ -80,7 +87,8 @@ export function exceptionsText(lang: Lang = 'fr', r = rules()): string {
 export function rulesPrompt(): string {
   const r = rules(), x = exceptionsText('fr', r);
   return `RÈGLE EN VIGUEUR (elle passe avant tout autre texte) : âge minimum ${r.min_age} ans ; passeport ${r.passport ? 'conservé pendant la location' : 'vérifié puis rendu tout de suite'}.`
-    + (x ? `\nEXCEPTIONS PAR VOITURE : ${x}. Un conducteur de ${minAgeAny(r)} à ${r.min_age - 1} ans n'est PAS refusé : il peut louer seulement ces voitures-là (sans jamais promettre qu'elles sont libres). En dessous de ${minAgeAny(r)} ans : refus poli.` : '');
+    + (x ? `\nEXCEPTIONS PAR VOITURE : ${x}. Un conducteur de ${minAgeAny(r)} à ${r.min_age - 1} ans n'est PAS refusé : il peut louer seulement ces voitures-là (sans jamais promettre qu'elles sont libres). En dessous de ${minAgeAny(r)} ans : refus poli.` : '')
+    + agenciesPrompt(r, id => names.get(id) ?? '');
 }
 /** Pour Kouider : ce que cet âge permet. Vide si la règle générale suffit. */
 export const ageNote = (age: number | null | undefined): string => onlySomeCars(age)

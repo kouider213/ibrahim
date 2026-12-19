@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { kvGet, kvSet } from './app-store.js';
 import { supabase } from './supabase.js';
 import { readTrips, writeTrips, guessTz, type Trip } from './trips.js';
+import { agencyOf, carPlace, openAgencies, tzOfCar } from './agencies-core.js';
 import { updateAgendaEvent } from './google-calendar.js';
 import { geocode, drive } from './departures.js';
 import { getRoutineConfig, lastKouiderActivity, localNow, localTs, hm, TZ } from './morning-routine.js';
@@ -517,8 +518,11 @@ const ymdOf = (date: string, dd: string, mm: string) => {
   return ymd;
 };
 
-export function clientFlightsFromNotes(b: { id: string; client_name?: string | null; start_date: string; end_date: string; notes?: string | null }): Trip[] {
+export function clientFlightsFromNotes(b: { id: string; car_id?: string | null; client_name?: string | null; start_date: string; end_date: string; notes?: string | null }): Trip[] {
   const notes = b.notes ?? '', name = b.client_name ?? 'Client', out: Trip[] = [];
+  // 19/12 : voiture d'une autre ville → on regarde SON aéroport (Oran et l'Algérie sinon)
+  const ag = agencyOf(b.car_id), home = ag ? ag.airport || ag.city : 'Oran';
+  const isHome = (code?: string, nm?: string) => ag ? (!!ag.iata && code?.toUpperCase() === ag.iata) || [ag.city, ag.city_en, ag.city_es, home].some(c => norm(place(code, nm)).includes(norm(c))) || (ag.country === 'DZ' && isDZ(place(code, nm))) : isDZ(place(code, nm));
   const segs = [...notes.matchAll(/([^|:\n→]*?)\(([A-Z]{3})\)\s*→\s*([^,(\n]*?)\(([A-Z]{3})\),\s*d[ée]part\s+(\d{1,2})\/(\d{1,2})\s+(\d{1,2}):(\d{2})(?:,\s*arriv[ée]e\s+(\d{1,2})\/(\d{1,2})\s+(\d{1,2}):(\d{2}))?/g)]
     .map(m => ({ fromCode: m[2]!, toCode: m[4]!, fromName: m[1]!.replace(/^.*?(retour\s+)?(air alg[eé]rie|transavia|vueling|ryanair|easyjet|volotea|air france|asl|tassili)\s*/i, ''), toName: m[3]!,
       dep: { d: m[5]!, mo: m[6]!, h: m[7]!, mi: m[8]! }, arr: m[9] ? { d: m[9]!, mo: m[10]!, h: m[11]!, mi: m[12]! } : null }));
@@ -528,9 +532,9 @@ export function clientFlightsFromNotes(b: { id: string; client_name?: string | n
   // Aller : arrivée du client à Oran (jour du début de location)
   const fn = notes.match(/\bvol\s+([A-Z0-9]{2})\s?-?(\d{2,4})\b/i);
   const arrH = notes.match(/prise[^\n]*?arriv[ée]e\s+(?:[àa]\s+)?(\d{1,2})\s*[:h]\s*(\d{2})/i);
-  const go = segs.find(sg => isDZ(place(sg.toCode, sg.toName)));
+  const go = segs.find(sg => isHome(sg.toCode, sg.toName));
   if (fn || go) {
-    const to = go ? place(go.toCode, go.toName) : 'Oran', tzTo = guessTz(to);
+    const to = go ? place(go.toCode, go.toName) : home, tzTo = ag ? tzOfCar(b.car_id) : guessTz(to);
     const from = go ? place(go.fromCode, go.fromName) : '';
     const arriveAt = go?.arr ? localTs(ymdOf(b.start_date, go.arr.d, go.arr.mo), `${go.arr.h.padStart(2, '0')}:${go.arr.mi}`, tzTo)
       : arrH ? localTs(b.start_date, `${arrH[1]!.padStart(2, '0')}:${arrH[2]}`, tzTo) : undefined;
@@ -539,11 +543,11 @@ export function clientFlightsFromNotes(b: { id: string; client_name?: string | n
     out.push(mk(`bk-${b.id}-in`, fn ? `${fn[1]}${fn[2]}`.toUpperCase() : undefined, from || '?', to, departAt, arriveAt, guessTz(from || to), 'Arrivée'));
   }
   // Retour : départ du client depuis l'Algérie
-  const back = segs.find(sg => isDZ(place(sg.fromCode, sg.fromName)));
+  const back = segs.find(sg => sg !== go && isHome(sg.fromCode, sg.fromName));
   const backH = notes.match(/avant son vol du\s+(\d{1,2})\/(\d{1,2})\s+(?:[àa]\s+)?(\d{1,2})\s*[:h]\s*(\d{2})/i);
   const bfn = notes.match(/vol retour\s+([A-Z0-9]{2})\s?-?(\d{2,4})\b/i);
   if (back || backH) {
-    const from = back ? place(back.fromCode, back.fromName) : 'Oran', to = back ? place(back.toCode, back.toName) : '?';
+    const from = back ? place(back.fromCode, back.fromName) : home, to = back ? place(back.toCode, back.toName) : '?';
     const d = back ? back.dep : { d: backH![1]!, mo: backH![2]!, h: backH![3]!, mi: backH![4]! };
     const departAt = localTs(ymdOf(b.start_date, d.d, d.mo), `${d.h.padStart(2, '0')}:${d.mi}`, guessTz(from));
     const arriveAt = back?.arr ? localTs(ymdOf(b.start_date, back.arr.d, back.arr.mo), `${back.arr.h.padStart(2, '0')}:${back.arr.mi}`, guessTz(to)) : undefined;
@@ -554,7 +558,7 @@ export function clientFlightsFromNotes(b: { id: string; client_name?: string | n
 
 async function clientBookingFlights(): Promise<Trip[]> {
   const today = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10), soon = new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10);
-  const { data } = await supabase.from('bookings').select('id, client_name, start_date, end_date, status, notes')
+  const { data } = await supabase.from('bookings').select('id, car_id, client_name, start_date, end_date, status, notes')
     .gte('end_date', today).lte('start_date', soon).not('status', 'in', '(CANCELLED,REFUSED,REJECTED)');
   return ((data ?? []) as any[]).flatMap(b => clientFlightsFromNotes(b));
 }
@@ -667,20 +671,22 @@ export const _internals = { radar, webStatus, callsigns, eveBriefing };   // tes
 /** 26/11 Kouider : vol d'un CLIENT qui arrive à Oran en retard → message WhatsApp prêt pour le rassurer (« la voiture vous attend »).
  *  Rien ne part sans son « oui » (ou le lien 1 clic). Une fois par palier de 30 min de retard. */
 async function clientDelayNotice(t: Trip, d: number, arr: string): Promise<void> {
-  if (!/oran|\bORN\b|ahmed ben bella/i.test(`${t.to ?? ''}`) || !t.bookingId) return;
+  if (!t.bookingId || (!openAgencies().length && !/oran|\bORN\b|ahmed ben bella/i.test(`${t.to ?? ''}`))) return;
   const k = `flight:clientmsg:${t.id}:${Math.round(d / 30)}`;
   if (await kvGet(k).catch(() => null)) return;
   await kvSet(k, '1', 3 * 86_400);
-  const { data } = await supabase.from('bookings').select('client_name, client_phone, client_lang').eq('id', t.bookingId).maybeSingle();
-  const b = data as { client_name?: string; client_phone?: string | null; client_lang?: string | null } | null;
+  const { data } = await supabase.from('bookings').select('car_id, client_name, client_phone, client_lang').eq('id', t.bookingId).maybeSingle();
+  const b = data as { car_id?: string; client_name?: string; client_phone?: string | null; client_lang?: string | null } | null;
   const { waLink } = await import('../notifications/client-care.js');
   const first = (b?.client_name ?? t.clientName ?? '').split(/\s/)[0] ?? '';
   const lang = b?.client_lang ?? 'fr';
-  const text = lang === 'ar'
+  const ag = agencyOf(b?.car_id);
+  if (!ag && !/oran|\bORN\b|ahmed ben bella/i.test(`${t.to ?? ''}`)) return;
+  const text = carPlace(lang === 'ar'
     ? `السلام عليكم ${first}، شفنا بلي الطيارة تاعك فيها تأخير${arr ? ` (الوصول حوالي ${arr})` : ''}. ما تقلقش، الطوموبيل راهي تستناك في مطار وهران 👍 FIK Conciergerie`
     : lang === 'en'
     ? `Hello ${first}, we saw your flight is delayed${arr ? ` (arrival around ${arr})` : ''}. No worries, your car will be waiting for you at Oran airport 👍 FIK Conciergerie`
-    : `Bonjour ${first}, on a vu que votre vol a du retard${arr ? ` (arrivée vers ${arr})` : ''}. Pas d'inquiétude, votre voiture vous attend à l'aéroport d'Oran 👍 FIK Conciergerie`;
+    : `Bonjour ${first}, on a vu que votre vol a du retard${arr ? ` (arrivée vers ${arr})` : ''}. Pas d'inquiétude, votre voiture vous attend à l'aéroport d'Oran 👍 FIK Conciergerie`, b?.car_id);
   const link = waLink(b?.client_phone, text);
   if (!link) { await queueTelegramMessage(`✈️ Vol de ${t.clientName ?? 'ton client'} en retard de ${d} min : pas de numéro dans la réservation pour le prévenir.`).catch(() => {}); return; }
   const num = `+${new URL(link).pathname.slice(1)}`;

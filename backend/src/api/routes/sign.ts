@@ -1,4 +1,5 @@
 import { ruleText } from '../../integrations/rental-rules.js';
+import { carPlace } from '../../integrations/agencies-core.js';
 import { Router } from 'express';
 import { relinkText } from '../../integrations/private-files.js';
 import { readFileSync } from 'node:fs';
@@ -96,7 +97,7 @@ async function loadContract(token: string): Promise<Contract | null> {
   const perDay  = nbDays > 0 && total > 0 ? Math.round(total / nbDays) : 0;
   const acompte = paid > 0 ? paid : (perDay > 0 ? perDay * 3 : 0);
   const reste   = Math.max(0, total - acompte);
-  const pickup  = String(d['pickup_location'] ?? '').trim() || DEFAULT_PLACE;
+  const pickup  = String(d['pickup_location'] ?? '').trim() || carPlace(DEFAULT_PLACE, carId);
   const dropoff = String(d['return_location'] ?? '').trim() || pickup;
   // 06/12 : fiche « Ma société » → raison sociale + numéros légaux sur le contrat signé
   const brand = await (await import('../../integrations/brand-info.js')).getBrandInfo().catch(() => null);
@@ -139,7 +140,7 @@ router.get('/:token', async (req, res) => {
 
   const body = `
   <h1>Contrat de location</h1>
-  <div class="sub">Fik Conciergerie — Oran, Algérie · Contrat n° ${c.refNum}</div>
+  <div class="sub">${carPlace('Fik Conciergerie — Oran, Algérie', c.carId)} · Contrat n° ${c.refNum}</div>
 
   <div class="box">
     <div class="row"><span>Locataire</span><b>${esc(c.row.client_name) || '—'}</b></div>
@@ -201,7 +202,7 @@ router.get('/:token/contrat', async (req, res) => {
   @media print{.print{display:none}}
 </style></head><body><div class="wrap">
   <div class="head">
-    <div><h1>Contrat de <span class="b">location</span></h1><div style="font-size:12px;color:#666">Fik Conciergerie — Oran, Algérie</div></div>
+    <div><h1>Contrat de <span class="b">location</span></h1><div style="font-size:12px;color:#666">${carPlace('Fik Conciergerie — Oran, Algérie', c.carId)}</div></div>
     <div class="ref">Contrat n°<br/><b>${esc(c.refNum)}</b></div>
   </div>
   <h2>Détails de la location</h2>
@@ -220,7 +221,7 @@ router.get('/:token/contrat', async (req, res) => {
     </div>
   </div>` : `
   <div class="sign"><div class="lbl">Signature / validation du locataire</div><div class="line"></div></div>`}
-  <div class="foot">${esc(c.coName ?? 'Fik Conciergerie')} — Oran, Algérie${c.legal ? ` · ${esc(c.legal)}` : ''} · Document généré automatiquement</div>
+  <div class="foot">${esc(c.coName ?? 'Fik Conciergerie')} — ${carPlace('Oran, Algérie', c.carId)}${c.legal ? ` · ${esc(c.legal)}` : ''} · Document généré automatiquement</div>
 </div>
 <a class="print" href="/sign/${esc(token)}/pdf" style="text-decoration:none;left:16px;right:auto">⬇️ Télécharger PDF</a>
 <button class="print" onclick="window.print()">🖨️ Imprimer</button>
@@ -271,7 +272,7 @@ router.get('/:token/pdf', async (req, res) => {
   let hx = M;
   if (logoImg) { try { doc.image(logoImg, M, 30, { fit: [48, 48] }); hx = M + 58; } catch { /* logo illisible */ } }
   doc.fillColor(DARK).font('Helvetica-Bold').fontSize(21).text('FIK CONCIERGERIE', hx, 40);
-  doc.fillColor(GREY).font('Helvetica').fontSize(9).text('Location de véhicules — Oran, Algérie', hx, 66);
+  doc.fillColor(GREY).font('Helvetica').fontSize(9).text(carPlace('Location de véhicules — Oran, Algérie', c.carId), hx, 66);
   doc.roundedRect(410, 38, 135, 42, 6).fillAndStroke(SOFT, LINE);
   doc.fillColor(GREY).font('Helvetica').fontSize(7).text('CONTRAT N°', 422, 46);
   doc.fillColor(GOLD).font('Helvetica-Bold').fontSize(15).text(c.refNum, 422, 56);
@@ -338,7 +339,7 @@ router.get('/:token/pdf', async (req, res) => {
   }
 
   // ── Pied de page ──
-  doc.fillColor(GREY).font('Helvetica').fontSize(7.5).text(`${c.coName ?? 'Fik Conciergerie'} — Hay Badr, Oran, Algérie${c.legal ? ` — ${c.legal}` : ''} — Document généré automatiquement et horodaté.`, M, Math.max(y + 10, 800), { width: CW, align: 'center' });
+  doc.fillColor(GREY).font('Helvetica').fontSize(7.5).text(`${c.coName ?? 'Fik Conciergerie'} — ${carPlace('Hay Badr, Oran, Algérie', c.carId)}${c.legal ? ` — ${c.legal}` : ''} — Document généré automatiquement et horodaté.`, M, Math.max(y + 10, 800), { width: CW, align: 'center' });
 
   doc.end();
 });

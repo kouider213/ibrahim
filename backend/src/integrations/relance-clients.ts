@@ -9,6 +9,7 @@
  * Chaque client n'est proposé qu'une fois par 21 jours (relance:done:<clé>). Données : app_kv relance:queue.
  */
 import { minAgeAny, minAgeFor } from './rental-rules.js';
+import { agencyOf, carPlace, isHidden } from './agencies-core.js';
 import * as CL from './client-lang.js';
 import { supabase } from './supabase.js';
 import { ai, jsonOf, kvJson, kvPut, tg } from './ai-util.js';
@@ -76,8 +77,8 @@ export async function prolongations(today: string): Promise<Relance[]> {
     const en = b['client_lang'] === 'en';
     const until = nextStart ? (en ? ` until ${fr(nextStart)}` : ` jusqu'au ${fr(nextStart)}`) : '';
     const draft = en
-      ? `Hello ${first(String(b['client_name']))}, I hope everything is going well with the ${carName} 🙂 Your return is planned on ${fr(end)}. If you'd like to enjoy a few more days in Oran, the car is still free${until}${ppd ? ` at the same rate (${ppd} ${cur}/day)` : ''}. Just tell me until when 👍`
-      : `Bonjour ${first(String(b['client_name']))}, j'espère que tout se passe bien avec la ${carName} 🙂 Votre retour est prévu le ${fr(end)}. Si vous voulez profiter de quelques jours de plus à Oran, la voiture est encore libre${until}${ppd ? `, au même tarif (${ppd} ${cur}/jour)` : ''}. Dites-moi simplement jusqu'à quand 👍`;
+      ? `Hello ${first(String(b['client_name']))}, I hope everything is going well with the ${carName} 🙂 Your return is planned on ${fr(end)}. If you'd like to enjoy a few more days ${carPlace('in Oran', String(b['car_id']))}, the car is still free${until}${ppd ? ` at the same rate (${ppd} ${cur}/day)` : ''}. Just tell me until when 👍`
+      : `Bonjour ${first(String(b['client_name']))}, j'espère que tout se passe bien avec la ${carName} 🙂 Votre retour est prévu le ${fr(end)}. Si vous voulez profiter de quelques jours de plus ${carPlace('à Oran', String(b['car_id']))}, la voiture est encore libre${until}${ppd ? `, au même tarif (${ppd} ${cur}/jour)` : ''}. Dites-moi simplement jusqu'à quand 👍`;
     out.push({ key: `prolong:${b['id']}`, kind: 'prolong', chat: phone ?? String(b['client_phone'] ?? ''), ask: !phone,
       label: `${b['client_name']} — prolongation`, why: `Rend la ${carName} le ${fr(end)} ; la voiture est libre après${nextStart ? ` (prochaine location le ${fr(nextStart)})` : ''}.`, draft });
   }
@@ -108,6 +109,7 @@ export async function paniers(today: string): Promise<Relance[]> {
         const { data: car } = await supabase.from('cars').select('category').eq('id', info.car_id).maybeSingle();
         const { data: same } = await supabase.from('cars').select('id, name').eq('available', true).eq('category', (car as { category?: string } | null)?.category ?? '').neq('id', info.car_id).limit(6);
         for (const c of (same ?? []) as Array<{ id: string; name: string }>) {
+          if (isHidden(c.id) || agencyOf(c.id)?.id !== agencyOf(info.car_id)?.id) continue;   // même ville seulement
           const { data: cl } = await supabase.from('bookings').select('id').eq('car_id', c.id).in('status', LIVE).lte('start_date', info.end).gte('end_date', info.start).limit(1);
           if (!cl?.length) { alt = c.name; break; }
         }

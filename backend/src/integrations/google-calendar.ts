@@ -1,4 +1,5 @@
-﻿import crypto from 'crypto';
+﻿import { agencyOf, openAgencies, tzOfCar } from './agencies-core.js';
+import crypto from 'crypto';
 import { seal, openToken } from './private-files.js';
 import axios from 'axios';
 import { supabase } from './supabase.js';
@@ -135,15 +136,29 @@ export async function listUpcomingEvents(maxResults = 20): Promise<CalendarEvent
   return res?.items ?? [];
 }
 
+/** 19/12 : heure et ville de la location, d'après la voiture. Une seule agence (Oran) → aucune lecture en plus. */
+async function bookingPlace(bookingId?: string | null): Promise<{ tz: string; city: string }> {
+  if (!bookingId || !openAgencies().length) return { tz: 'Africa/Algiers', city: '' };
+  const { data } = await supabase.from('bookings').select('car_id').eq('id', bookingId).maybeSingle();
+  const car = (data as { car_id?: string } | null)?.car_id;
+  return { tz: tzOfCar(car), city: agencyOf(car)?.city ?? '' };
+}
+async function eventPlace(eventId: string): Promise<{ tz: string; city: string }> {
+  if (!openAgencies().length) return bookingPlace();
+  const { data } = await supabase.from('calendar_events').select('booking_id').eq('google_event_id', eventId).maybeSingle();
+  return bookingPlace((data as { booking_id?: string } | null)?.booking_id);
+}
+
 export async function createCalendarEvent(
   bookingId: string, clientName: string, carName: string,
   startDate: string, endDate: string, notes?: string,
 ): Promise<string | null> {
+  const { tz, city } = await bookingPlace(bookingId);
   const event: CalendarEvent = {
-    summary:     `🚗 ${clientName} — ${carName}`,
+    summary:     `🚗 ${clientName} — ${carName}${city ? ` (${city})` : ''}`,
     description: `Réservation Fik Conciergerie\nClient: ${clientName}\nVéhicule: ${carName}${notes ? `\nNotes: ${notes}` : ''}\nBooking ID: ${bookingId}`,
-    start: { dateTime: `${startDate}T09:00:00`, timeZone: 'Africa/Algiers' },
-    end:   { dateTime: `${endDate}T18:00:00`,   timeZone: 'Africa/Algiers' },
+    start: { dateTime: `${startDate}T09:00:00`, timeZone: tz },
+    end:   { dateTime: `${endDate}T18:00:00`,   timeZone: tz },
     colorId: '2',
   };
   const created = await calendarRequest<{ id: string }>(
@@ -166,8 +181,9 @@ export async function updateCalendarEvent(
   const patch: Partial<CalendarEvent> = {};
   if (updates.summary)     patch.summary = updates.summary;
   if (updates.description) patch.description = updates.description;
-  if (updates.startDate)   patch.start = { dateTime: `${updates.startDate}T09:00:00`, timeZone: 'Africa/Algiers' };
-  if (updates.endDate)     patch.end   = { dateTime: `${updates.endDate}T18:00:00`,   timeZone: 'Africa/Algiers' };
+  const { tz } = await eventPlace(googleEventId);
+  if (updates.startDate)   patch.start = { dateTime: `${updates.startDate}T09:00:00`, timeZone: tz };
+  if (updates.endDate)     patch.end   = { dateTime: `${updates.endDate}T18:00:00`,   timeZone: tz };
   const res = await calendarRequest('PATCH', `/calendars/${encodeURIComponent(CALENDAR_ID)}/events/${googleEventId}`, patch);
   if (res) await supabase.from('calendar_events').update({ status: 'synced', updated_at: new Date().toISOString() }).eq('google_event_id', googleEventId);
   return !!res;
@@ -264,16 +280,16 @@ export async function listAgendaRange(fromIso: string, toIso: string, max = 50):
 
 // Modifier un RDV : titre, horaires (avec l'heure), lieu, notes — seuls les champs donnés changent
 export async function updateAgendaEvent(googleEventId: string, u: Partial<{ title: string; start: string; end: string; description: string; location: string; allDay: boolean }>): Promise<boolean> {
-  const patch: Record<string, unknown> = {};
+  const patch: Record<string, unknown> = {}, { tz } = u.start || u.end ? await eventPlace(googleEventId) : { tz: 'Africa/Algiers' };
   if (u.title) patch['summary'] = neutralAgendaTitle(u.title);
   if (u.description !== undefined) patch['description'] = u.description;
   if (u.location !== undefined) patch['location'] = u.location;
-  const when = (v: string, dflt: string) => u.allDay ? { date: v.slice(0, 10) } : { dateTime: v.includes('T') ? v : `${v}T${dflt}`, timeZone: 'Africa/Algiers' };
+  const when = (v: string, dflt: string) => u.allDay ? { date: v.slice(0, 10) } : { dateTime: v.includes('T') ? v : `${v}T${dflt}`, timeZone: tz };
   if (u.start) patch['start'] = when(u.start, '09:00:00');
   if (u.end) patch['end'] = when(u.end, '10:00:00');
   if (u.start && !u.end && !u.allDay && u.start.includes('T')) {        // même durée par défaut : +1 h
     const e = new Date(new Date(`${u.start}Z`).getTime() + 3600_000).toISOString().slice(0, 19);
-    patch['end'] = { dateTime: e, timeZone: 'Africa/Algiers' };
+    patch['end'] = { dateTime: e, timeZone: tz };
   }
   const r = await calendarRequest('PATCH', fikPath(`/events/${encodeURIComponent(googleEventId)}`), patch);
   return r !== null;

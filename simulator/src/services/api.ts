@@ -1586,3 +1586,25 @@ export interface TiktokGrowth {
   analysis: { summary?: string; winning_patterns?: string[]; avoid?: string[]; hooks_bank?: string[]; formats?: string[]; keywords?: string[]; hashtags?: string[];
     ideas?: Array<{ title: string; hook: string; format: string; why: string }>; selling_points?: string[]; client_questions?: string[]; creators?: Array<{ handle: string; why: string }> };
 }
+
+// ── AGENCES (19/12) : les villes où on loue. Chaque action renvoie la vue à jour. Compte Kouider seulement.
+export interface Agency {
+  id: string; country: string; country_name: string; city: string; city_ar: string; city_en: string; city_es: string; airport: string; address: string; maps_url: string; whatsapp: string; court: string;
+  min_age: number | null; passport: boolean | null; open: boolean; manager: string; manager_phone: string; notes: string; cars: string[]; bookings: number;
+  steps: Array<{ id: string; label: string; ok: boolean; kind: 'info' | 'cars' | 'check' }>;
+}
+export interface AgenciesView {
+  oran: { cars: number; bookings: number }; list: Agency[];
+  cars: Array<{ id: string; name: string; image_url: string | null; agency: string; ready: boolean }>;
+  presets: Array<{ id: string; city: string; country: string; airport: string }>; countries: Array<{ id: string; name: string; prefix: string }>;
+}
+const ag = (path: string, method = 'GET', body?: object) => apiFetch<AgenciesView>(`/api/agencies${path}`, { method, ...(body ? { body: JSON.stringify(body) } : {}) });
+export const agencies = {
+  view: () => ag(''),
+  add: (city: string, country: string) => ag('', 'POST', { city, country }),
+  edit: (id: string, b: Record<string, unknown>) => ag(`/${encodeURIComponent(id)}`, 'PUT', b),
+  car: (car_id: string, agency: string) => ag('/cars', 'POST', { car_id, agency }),
+  open: (id: string) => ag(`/${encodeURIComponent(id)}/open`, 'POST'),
+  close: (id: string) => ag(`/${encodeURIComponent(id)}/close`, 'POST'),
+  del: (id: string) => ag(`/${encodeURIComponent(id)}`, 'DELETE'),
+};

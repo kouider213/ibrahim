@@ -1,4 +1,5 @@
 ﻿import { Router } from 'express';
+import { agencyOf, isHidden } from '../../integrations/agencies-core.js';
 import { ruleText, rulesPrompt } from '../../integrations/rental-rules.js';
 import { env } from '../../config/env.js';
 import { supabase } from '../../integrations/supabase.js';
@@ -140,7 +141,7 @@ async function getLiveFleetContext(): Promise<string> {
       if (!bookedMap.has(h.car_id)) bookedMap.set(h.car_id, []);
       bookedMap.get(h.car_id)!.push({ start: h.from, end: h.to });
     }
-    const fleetLines = (cars ?? []).map((c: Record<string, unknown>) => {
+    const fleetLines = (cars ?? []).filter((c: Record<string, unknown>) => !isHidden(c.id as string)).map((c: Record<string, unknown>) => {
       const ranges = bookedMap.get(c.id as string) || [];
       const isBookedToday = ranges.some(r => r.start <= today && r.end >= today);
       const unavailable = isBookedToday || !c.available;
@@ -155,7 +156,7 @@ async function getLiveFleetContext(): Promise<string> {
         if (end) status += ` jusqu'au ${end.end}`;
       }
 
-      return `• ${c.name} | ${c.category} | ${c.seats}p | ${c.fuel} | ${c.resale_price}€/j | ${status}`;
+      return `• ${c.name} | ${c.category} | ${c.seats}p | ${c.fuel} | ${c.resale_price}€/j | ${status}${agencyOf(c.id as string) ? ` | à ${agencyOf(c.id as string)!.city}` : ''}`;
     });
 
     const ctx = [

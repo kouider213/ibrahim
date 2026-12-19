@@ -12,6 +12,7 @@
  *  - HUMEUR EN DIRECT : ses derniers messages (mots, rythme, heure) → stressé/crevé → il propose de prendre le relais.
  *  - ÉNERGIE PRÉVUE : ses heures fortes / faibles (sommeil, montre, activité, humeur) → les choses dures au bon moment.
  */
+import { carPlace } from './agencies-core.js';
 import { getLocation } from './location.js';
 import { kvJson, kvPut, tg, ai, uid } from './ai-util.js';
 import { jsonOf } from './media-util.js';
@@ -429,7 +430,7 @@ export async function snapshot(): Promise<Record<string, unknown>> {
   const tomorrow = localNow(Date.now() + 86_400_000).date;
   const [agenda, books, drafts, promises, where, trips, oran, sent, decisions, crisis] = await Promise.all([
     import('./google-calendar.js').then(m => m.listAgendaRange(now.toISOString(), in4h.toISOString())).catch(() => null),
-    supabase.from('bookings').select('id, client_name, start_date, end_date, status, cars(name)').or(`start_date.gte.${date},end_date.gte.${date}`).lte('start_date', `${tomorrow}T23:59`).limit(15).then(r => r.data ?? []),
+    supabase.from('bookings').select('id, car_id, client_name, start_date, end_date, status, cars(name)').or(`start_date.gte.${date},end_date.gte.${date}`).lte('start_date', `${tomorrow}T23:59`).limit(15).then(r => r.data ?? []),
     import('./whatsapp-web.js').then(m => m.waPendingDrafts(12)).catch(() => []),   // 30/10 : brouillon de la veille annoncé comme « nouveau message »
     import('./foresight.js').then(m => m.promisesDue()).catch(() => []),
     kvJson<{ where: string; since: number } | null>('conscience:where', null),
@@ -493,7 +494,7 @@ export async function snapshot(): Promise<Record<string, unknown>> {
       const done = /COMPLET|DONE|TERMIN|RETURN/i.test(String(b['status'])) || (en.slice(0, 10) === date && retEnd > 0 && Date.now() - retEnd > 2 * 3600_000);
       const state = done ? 'TERMINÉE (voiture déjà rendue, plus rien à faire, n\'en parle pas)' : st.slice(0, 10) < date ? (en.slice(0, 10) > date ? 'EN COURS (déjà partie, rien à faire au départ)' : en.slice(0, 10) === date ? 'RETOUR AUJOURD\'HUI' : 'finie') : st.slice(0, 10) === date ? 'DÉPART AUJOURD\'HUI' : 'départ demain';
       // 20/11 Kouider : « Belarbi ramène la Clio à 10h chez toi (Rue du Laekenveld) » = faux → les voitures partent et reviennent TOUJOURS à l'aéroport d'Oran
-      return `${(b['cars'] as { name?: string } | null)?.name ?? ''} ${b['client_name']} : départ ${rel(st)} → retour ${rel(en)} @aéroport d'Oran (Ahmed Ben Bella) — ${state}`;
+      return `${(b['cars'] as { name?: string } | null)?.name ?? ''} ${b['client_name']} : départ ${rel(st)} → retour ${rel(en)} @${carPlace('aéroport d\'Oran (Ahmed Ben Bella)', String(b['car_id'] ?? ''))} — ${state}`;
     }),
     vols_24h: trips.filter(t => t.departAt > Date.now() && t.departAt - Date.now() < 86_400_000).map(t => `${t.who} ${t.title} ${rel(new Date(t.departAt).toISOString())}`),
     whatsapp_en_attente: (drafts as Array<{ chat: string; at: string }>).map(d => `${d.chat} (message reçu ${rel(d.at)})`).slice(0, 6),

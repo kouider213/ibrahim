@@ -7,6 +7,7 @@
  * et une réponse qui parlerait quand même de dispo est remplacée par un message sûr. Au réveil : le récap de la nuit.
  * Réglages app_kv `nightguard:cfg` ; journal de la nuit `nightguard:log`.
  */
+import { agencyOf, isHidden } from './agencies-core.js';
 import { loadRules, ruleText, rulesPrompt } from './rental-rules.js';
 import * as CL from './client-lang.js';
 import { kvGet, kvSet } from './app-store.js';
@@ -54,9 +55,9 @@ async function log(): Promise<Entry[]> {
 
 /** Flotte SANS disponibilité : nom, catégorie, places, carburant, boîte, prix client/jour. */
 async function fleetNoAvailability(): Promise<string> {
-  const { data } = await supabase.from('cars').select('name, category, seats, fuel, transmission, resale_price, currency').order('resale_price');
-  return ((data ?? []) as Array<Record<string, unknown>>)
-    .map(c => `• ${c['name']} — ${c['category'] ?? ''}, ${c['seats'] ?? '?'} places, ${c['fuel'] ?? ''}${c['transmission'] ? `, ${c['transmission']}` : ''} — ${c['resale_price']} ${c['currency'] === 'DZD' ? 'DA' : '€'}/jour`)
+  const { data } = await supabase.from('cars').select('id, name, category, seats, fuel, transmission, resale_price, currency').order('resale_price');
+  return ((data ?? []) as Array<Record<string, unknown>>).filter(c => !isHidden(String(c['id'])))
+    .map(c => `• ${c['name']} — ${c['category'] ?? ''}, ${c['seats'] ?? '?'} places, ${c['fuel'] ?? ''}${c['transmission'] ? `, ${c['transmission']}` : ''} — ${c['resale_price']} ${c['currency'] === 'DZD' ? 'DA' : '€'}/jour${agencyOf(String(c['id'])) ? ` — à ${agencyOf(String(c['id']))!.city}` : ''}`)
     .join('\n');
 }
 
