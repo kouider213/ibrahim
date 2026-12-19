@@ -7,10 +7,11 @@
  * L'associé passe par le même code : le client Supabase filtre déjà ce qu'il a le droit de voir.
  * Réglages de chacun dans app_kv `options:<acteur>` : favoris + envoi automatique (éteint par défaut, rangé dans le message groupé).
  */
-import { minAgeFor, ruleText } from './rental-rules.js';
+import { condFor, minAgeFor, ruleText } from './rental-rules.js';
 import { agencyOf, carPlace, isHidden, openAgencies } from './agencies-core.js';
 import { supabase } from './supabase.js';
 import { kvJson, kvPut } from './ai-util.js';
+import { daysTxt } from './agencies-core.js';
 import { computeBookingFinancials, dueOf, acompteOf, rentalDays } from './finance.js';
 import { periodShare } from './phase5-finance.js';
 import { inAssociateContext, assocCfg } from '../auth/associate.js';
@@ -154,10 +155,10 @@ opt('Argent', 'remise_max', 'Quelle remise je peux accepter', 'Avant de dire oui
 }, [F.car, F.n('jours', 'Nombre de jours', 7), F.n('minimum', 'Bénéfice minimum par jour (€)', 3)]);
 opt('Argent', 'simuler_location', 'Simuler une location', 'Total client, acompte, propriétaire, bénéfice', async a => {
   const c = await pickCar(a), d = num(a, 'jours', 7, 'Nombre de jours', 1, 365), p = num(a, 'prix', c.resale_price, 'Prix par jour', 1, 5000);
-  const total = p * d, own = c.base_price != null ? c.base_price * d : null;
-  return `${c.name}, ${pl(d, 'jour')} à ${eur(p)} par jour\n\n• Le client paie : ${eur(total)}\n• Acompte (3 jours) : ${eur(Math.min(total, p * 3))}\n• Solde à la remise : ${eur(Math.max(0, total - p * 3))}`
+  const total = p * d, own = c.base_price != null ? c.base_price * d : null, k = condFor(c.id);
+  return `${c.name}, ${pl(d, 'jour')} à ${eur(p)} par jour\n\n• Le client paie : ${eur(total)}\n• Acompte (${daysTxt(k.advance)}) : ${eur(Math.min(total, p * k.advance))}\n• Solde à la remise : ${eur(Math.max(0, total - p * k.advance))}`
     + (own != null ? `\n• Part du propriétaire : ${eur(own)}\n• Bénéfice FIK : ${eur(total - own)}${total <= own ? ' ⚠️ tu ne gagnes rien à ce prix' : ''}` : '\n• Prix propriétaire inconnu : bénéfice impossible à calculer')
-    + (d < 4 ? '\n\nAttention : le site demande 4 jours minimum.' : '');
+    + (d < k.min_days ? `\n\nAttention : le site demande ${daysTxt(k.min_days)} minimum.` : '');
 }, [F.car, F.n('jours', 'Nombre de jours', 7), F.n('prix', 'Prix par jour (vide = prix affiché)', undefined, true)]);
 opt('Argent', 'classement_marge', 'Voitures qui rapportent le plus par jour', 'Classement de tout le parc', async () => {
   const l = (await getCars()).map(c => ({ c, m: carMargin(c) })).filter((x): x is { c: Car; m: number } => x.m != null).sort((a, b) => b.m - a.m);

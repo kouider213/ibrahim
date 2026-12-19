@@ -59,11 +59,34 @@ async function main() {
   await A.agencyAdd({ city: 'Barcelone' }); await A.agencyAdd({ city: 'alger' }); await bad(A.agencyAdd({ city: 'Barcelone' }), /déjà/);
   assert.equal(content()['agencies'], undefined, 'rien de public tant que rien n\'est ouvert');
   await A.agencyCar('c2', 'barcelone');
-  assert.deepEqual(content()['agencies'], { list: [], cars: {}, hidden: ['c2'] }); assert.ok(isHidden('c2')); assert.equal(agencyOf('c2'), null); assert.ok(isOran('c1')); assert.ok(!isOran('c2'));
+  // une ville en préparation n'a AUCUN effet : rien de public, la voiture reste louée à Oran, conditions comprises
+  await A.agencyEdit('barcelone', { cond: { deposit: 500, min_days: 2 }, min_age: 22 }); await A.countryEdit('ES', { cond: { km_day: 100 }, min_age: 25 });
+  assert.equal(content()['agencies'], undefined); assert.ok(!isHidden('c2')); assert.ok(isOran('c2')); assert.equal(agencyOf('c2'), null); assert.equal(R.minAgeFor('c2'), 35); assert.equal(R.rulesPrompt().includes('Barcelone'), false);
+  for (const t of [...TXT, WIDGET_BASE_PROMPT]) assert.equal(R.ruleText(t, 'c2'), t); assert.deepEqual(msgs('c2'), before);
+  await A.countryEdit('ES', { cond: { km_day: null }, min_age: null }); await A.agencyEdit('barcelone', { cond: { deposit: '', min_days: null }, min_age: null });
+  // cachée exprès, puis remise
+  await A.agencyCar('c2', 'barcelone', true); assert.deepEqual(content()['agencies'], { list: [], cars: {}, hidden: ['c2'] }); assert.ok(isHidden('c2')); assert.ok(!isOran('c2')); assert.equal((await A.agenciesView()).cars.find(c => c.id === 'c2')!.hidden, true);
+  await A.agencyCar('c2', 'barcelone', false); assert.equal(content()['agencies'], undefined); assert.ok(!isHidden('c2'));
   await bad(A.agencyOpen('barcelone'), /Adresse.*Personne.*Tribunal.*assurance.*contrat.*société/i);
   await bad(A.agencyEdit('barcelone', { maps_url: 'javascript:x' }), /https/); await bad(A.agencyEdit('barcelone', { min_age: 12 }), /18 et 80/);
   await A.agencyEdit('barcelone', { address: 'Calle Ejemplo 1, 08001 Barcelona', manager: 'Privé Test', manager_phone: '+34 600 000 000', court: 'los juzgados de Barcelona', min_age: 28, notes: 'secret', checks: { promises: true, conditions: true, insurance: true, contract: true } });
-  await bad(A.agencyOpen('barcelone'), /société/); await A.agencyEdit('barcelone', { checks: { company: true } }); await A.agencyOpen('barcelone');
+  await bad(A.agencyOpen('barcelone'), /société/); await A.agencyEdit('barcelone', { checks: { company: true } });
+  db['bookings'] = [{ car_id: 'c2' }]; await bad(A.agencyOpen('barcelone'), /Oran : Ibiza Test/); db['bookings'] = [];
+  await A.agencyOpen('barcelone');
+  // numéros : indicatif ajouté, faux numéro refusé, e-mail vérifié, et tout suit dans les textes
+  await bad(A.agencyEdit('barcelone', { whatsapp: '12' }), /numéro/); await bad(A.agencyEdit('barcelone', { manager_phone: 'x' }), /numéro/); await bad(A.agencyEdit('barcelone', { email: 'bob' }), /e-mail/);
+  const w = await A.agencyEdit('barcelone', { whatsapp: '612 345 678', phone: '+34 931 00 00 00', email: 'bcn@example.com' }); assert.equal(w.whatsapp, '34612345678'); assert.equal(w.phone, '34931000000');
+  assert.match(R.ruleText('WhatsApp +32 466 31 14 69, https://wa.me/32466311469', 'c2'), /\+34 612 34 56 78, https:\/\/wa\.me\/34612345678/); assert.equal(R.ruleText('WhatsApp +32466311469', 'c1'), 'WhatsApp +32466311469');
+  // conditions : ville > pays > origine ; l'Espagne ne suit jamais Oran
+  await A.countryEdit('ES', { cond: { deposit: 300, km_day: 200, advance: 2 } }); assert.equal(R.condFor('c2').deposit, 300); assert.equal(R.condFor('c1').deposit, 0);
+  await A.agencyEdit('barcelone', { cond: { deposit: 450, note: 'Carte au nom du conducteur' } }); assert.deepEqual([R.condFor('c2').deposit, R.condFor('c2').km_day], [450, 200]);
+  assert.match(R.rulesPrompt(), /Caution de 450 €[\s\S]*200 km[\s\S]*Carte au nom/); assert.match(R.ruleText('Sans caution', 'c2'), /Caution de 450 €/); assert.equal(R.ruleText('Sans caution', 'c1'), 'Sans caution');
+  await A.generalEdit({ cond: { deposit: 100 } }); assert.equal(R.condFor('c1').deposit, 100); assert.equal(R.condFor('c2').deposit, 450); await A.agencyEdit('barcelone', { cond: { deposit: null } }); await A.countryEdit('ES', { cond: { deposit: null } }); assert.equal(R.condFor('c2').deposit, 0, 'l\'Espagne ne suit pas Oran');
+  assert.equal(content()['agencies'].list[0].id, 'barcelone'); await A.generalEdit({ cond: { deposit: null } }); assert.equal(content()['rules'].cond, undefined);
+  await bad(A.agencyEdit('barcelone', { cond: { deposit: 'beaucoup' } }), /caution/i); await bad(A.countryEdit('DZ', {}), /Algérie/); await bad(A.generalEdit({ cond: { min_days: 0 } }), /durée/i);
+  await A.countryEdit('ES', { cond: { km_day: null, advance: null } }); await A.agencyEdit('barcelone', { cond: { note: '' } }); assert.ok(R.condFor('c2').km_day === 0);
+  // deux monnaies jamais mélangées
+  await A.countryEdit('ES', { cond: { deposit: 400 } }); await bad(A.agencyEdit('barcelone', { cond: { cur: 'DZD', deposit: null } }), /dinars[\s\S]*la caution/); await A.countryEdit('ES', { cond: { deposit: null } });
   const pub = JSON.stringify(content()['agencies']); assert.doesNotMatch(pub, /Privé Test|600 000|secret|alger|checks/, 'le privé reste privé'); assert.equal(content()['autre'], 'à garder'); assert.equal(content()['agencies'].cars.c2, 'barcelone');
   // 4. conditions et messages de la ville
   assert.equal(R.minAgeFor('c2'), 28); assert.equal(R.passportFor('c2'), false); assert.equal(R.minAgeFor('c1'), 35); assert.equal(R.minAgeAny(), 28); assert.match(R.ageNote(30), /voitures de Barcelone/);
@@ -79,8 +102,8 @@ async function main() {
   db['bookings'] = [{ car_id: 'c2' }]; await bad(A.agencyClose('barcelone'), /location/); await bad(A.agencyCar('c2', 'oran'), /location/); db['bookings'] = [];
   await bad(A.agencyEdit('barcelone', { address: '' }), /ouverte/); await bad(A.agencyCar('c2', 'oran'), /dernière voiture/); await bad(A.agencyDel('barcelone'), /Ferme/);
   failWrite = 'site_settings'; await bad(A.agencyClose('barcelone'), /panne/); failWrite = ''; assert.equal((await A.agenciesView()).list.find(a => a.id === 'barcelone')!.open, true, 'panne = retour en arrière');
-  await A.agencyClose('barcelone'); await A.agencyCar('c2', 'oran'); await A.agencyDel('barcelone'); await A.agencyDel('alger'); assert.equal(content()['agencies'], undefined); assert.deepEqual(msgs('c2'), before);
-  assert.match(await A.agencesTool({ action: 'ajouter', ville: 'Alicante' }), /en préparation/); assert.match(await A.agencesTool({ action: 'ouvrir', ville: 'alicante' }), /confirmation/); assert.match(await A.agencesTool({ action: 'voir' }), /Alicante.*invisible/);
+  await A.agencyClose('barcelone'); assert.deepEqual(content()['agencies'], { list: [], cars: {}, hidden: ['c2'] }, 'ville refermée : ses voitures ne reviennent pas seules à Oran'); await A.agencyCar('c2', 'oran'); await A.agencyDel('barcelone'); await A.agencyDel('alger'); assert.equal(content()['agencies'], undefined); assert.deepEqual(msgs('c2'), before);
+  assert.match(await A.agencesTool({ action: 'ajouter', ville: 'Alicante' }), /en préparation/); assert.match(await A.agencesTool({ action: 'voiture', ville: 'Alicante', voiture: 'ibiza' }), /reste louée à Oran/); assert.match(await A.agencesTool({ action: 'modifier', ville: 'alicante', caution: 200, km_par_jour: 150 }), /Caution de 200 €.*150 km/); assert.match(await A.agencesTool({ action: 'conditions_pays', pays: 'Espagne', caution: 250 }), /Caution de 250 €/); await A.agencyCar('c2', 'oran'); assert.match(await A.agencesTool({ action: 'ouvrir', ville: 'alicante' }), /confirmation/); assert.match(await A.agencesTool({ action: 'voir' }), /Alicante.*en préparation/);
   // 7. contenu cassé → Oran, jamais d'erreur
   for (const x of [null, 'x', { list: 'x' }, { list: [{ id: '../x', city: 'a' }], cars: { c1: 'zzz' } }]) assert.deepEqual(cleanState(x).cars, {});
   setAgencyState(null);

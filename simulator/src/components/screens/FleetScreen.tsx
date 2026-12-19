@@ -37,7 +37,7 @@ export default function FleetScreen({ actor = 'kouider' }: { actor?: string }) {
   const [rulesOpen, setRulesOpen] = useState(false);
   // 19/12 : ville de chaque voiture, affichée seulement s'il y a une autre ville qu'Oran
   const [towns, setTowns] = useState<Record<string, string>>({});
-  useEffect(() => { if (actor === 'kouider') agencies.view().then(v => setTowns(v.list.length ? Object.fromEntries(v.cars.map(c => [c.id, v.list.find(a => a.id === c.agency)?.city ?? 'Oran'])) : {})).catch(() => {}); }, [actor]);
+  useEffect(() => { if (actor === 'kouider') agencies.view().then(v => setTowns(v.list.length ? Object.fromEntries(v.cars.map(c => { const a = v.list.find(x => x.id === c.agency); return [c.id, !a ? 'Oran' : a.open ? a.city : `${c.hidden ? 'cachée, ' : ''}prévue pour ${a.city}`]; })) : {})).catch(() => {}); }, [actor]);
   useEffect(() => { if (actor === 'kouider') business.carRules().then(r => setRules(r.rules)).catch(() => {}); }, [actor]);
   const [detail, setDetail] = useState<Car | null>(null);
   const [gallery, setGallery] = useState<{ kind: GalleryKind; id: string; name: string } | null>(null);
@@ -715,6 +715,7 @@ function RulesSheet({ rules, onClose, onSaved }: { rules: RentalRules; onClose: 
       <Field label="Âge minimum, toutes les voitures"><Pills items={AGES} value={age} onChange={setAge} />
         <input value={age} onChange={e => setAge(e.target.value.replace(/\D/g, '').slice(0, 2))} inputMode="numeric" aria-label="Autre âge" style={{ ...inputStyle, marginTop: 8 }} /></Field>
       <Field label="Passeport du client"><Pills items={[['oui', 'On le garde'], ['non', 'On le rend']]} value={pass} onChange={setPass} /></Field>
+      <div style={{ fontSize: 13, lineHeight: 1.45, color: T.muted, marginBottom: 12 }}>Caution, acompte, durée, kilomètres et assurance se règlent dans AGENCES.</div>
       {ok && n < 35 && <div style={{ fontSize: 13, lineHeight: 1.45, color: T.warn, marginBottom: 12 }}>Vérifie que l'assurance de chaque voiture accepte un conducteur de {n} ans.</div>}
       <Field label="Exceptions par voiture">
         {ex.length ? ex.map(([id, c]) => <InfoRow key={id} label={c.name} value={`${c.min_age ?? rules.min_age} ans · passeport ${(c.passport ?? rules.passport) ? 'gardé' : 'rendu'}`} />)

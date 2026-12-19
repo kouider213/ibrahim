@@ -7,6 +7,8 @@
  *   → confirmed (create booking + calendar)
  */
 
+import { condFor } from '../integrations/rental-rules.js';
+import { daysTxt } from '../integrations/agencies-core.js';
 import { redis } from '../queue/queue.js';
 import { supabase } from '../integrations/supabase.js';
 import { sendWhatsApp, type Lang } from '../integrations/whatsapp.js';
@@ -149,16 +151,16 @@ function ackPendingApproval(lang: Lang): string {
 export function buildPaymentMessage(fields: BookingFields, dailyRate: number, bankAccount: string, lang: Lang): string {
   if (!fields.start_date || !fields.end_date) return '';
   const days    = Math.max(1, Math.ceil((new Date(fields.end_date).getTime() - new Date(fields.start_date).getTime()) / 86400000));
-  const deposit = dailyRate * 3;
+  const k = condFor(), deposit = dailyRate * Math.min(k.advance, days);
   const total   = dailyRate * days;
 
   if (lang === 'ar') {
-    return `✅ تم قبول طلب حجزك!\n\n🚗 ${fields.vehicle_wanted ?? 'Véhicule'}\n📅 من ${fields.start_date} إلى ${fields.end_date} (${days} يوم)\n\n💰 المبلغ الكلي: ${total} DZD\n💳 العربون (3 أيام): ${deposit} DZD\n\nالرجاء تحويل العربون إلى الحساب:\n🏦 ${bankAccount}\n📝 الإشارة: service rendu\n\nبعد التحويل، أرسل لنا صورة الإيصال. شكراً! 🙏`;
+    return `✅ تم قبول طلب حجزك!\n\n🚗 ${fields.vehicle_wanted ?? 'Véhicule'}\n📅 من ${fields.start_date} إلى ${fields.end_date} (${days} يوم)\n\n💰 المبلغ الكلي: ${total} DZD\n💳 العربون (${daysTxt(k.advance, 'ar')}): ${deposit} DZD\n\nالرجاء تحويل العربون إلى الحساب:\n🏦 ${bankAccount}\n📝 الإشارة: service rendu\n\nبعد التحويل، أرسل لنا صورة الإيصال. شكراً! 🙏`;
   }
   if (lang === 'en') {
-    return `✅ Your booking request has been accepted!\n\n🚗 ${fields.vehicle_wanted ?? 'Vehicle'}\n📅 From ${fields.start_date} to ${fields.end_date} (${days} days)\n\n💰 Total: ${total} DZD\n💳 Deposit (3 days): ${deposit} DZD\n\nPlease transfer the deposit to:\n🏦 ${bankAccount}\n📝 Reference: service rendu\n\nAfter transfer, please send us a photo of the receipt. Thank you! 🙏`;
+    return `✅ Your booking request has been accepted!\n\n🚗 ${fields.vehicle_wanted ?? 'Vehicle'}\n📅 From ${fields.start_date} to ${fields.end_date} (${days} days)\n\n💰 Total: ${total} DZD\n💳 Deposit (${daysTxt(k.advance, 'en')}): ${deposit} DZD\n\nPlease transfer the deposit to:\n🏦 ${bankAccount}\n📝 Reference: service rendu\n\nAfter transfer, please send us a photo of the receipt. Thank you! 🙏`;
   }
-  return `✅ Votre demande de réservation a été acceptée !\n\n🚗 ${fields.vehicle_wanted ?? 'Véhicule'}\n📅 Du ${fields.start_date} au ${fields.end_date} (${days} jours)\n\n💰 Total : ${total} DZD\n💳 Acompte (3 jours) : ${deposit} DZD\n\nMerci d'effectuer le virement sur :\n🏦 ${bankAccount}\n📝 Communication : service rendu\n\nAprès le virement, envoyez-nous une photo du reçu. Merci ! 🙏`;
+  return `✅ Votre demande de réservation a été acceptée !\n\n🚗 ${fields.vehicle_wanted ?? 'Véhicule'}\n📅 Du ${fields.start_date} au ${fields.end_date} (${days} jours)\n\n💰 Total : ${total} DZD\n💳 Acompte (${daysTxt(k.advance)}) : ${deposit} DZD\n\nMerci d'effectuer le virement sur :\n🏦 ${bankAccount}\n📝 Communication : service rendu\n\nAprès le virement, envoyez-nous une photo du reçu. Merci ! 🙏`;
 }
 
 function buildDocsRequest(lang: Lang): string {
@@ -395,7 +397,7 @@ export async function sendPaymentInstructions(
     await supabase.from('wa_booking_requests').update({
       status:        'payment_requested',
       daily_rate:    dailyRate,
-      deposit_amount: dailyRate * 3,
+      deposit_amount: dailyRate * condFor().advance,
     }).eq('id', requestId);
 
     const sess = await getSession(r.phone);

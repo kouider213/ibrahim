@@ -10,7 +10,7 @@
  *  - usine_business : « lance un business de … » → l'escouade fait l'étude (marché, concurrents, chiffres, offre,
  *    plan de lancement) et l'atelier construit la page de présentation du business.
  */
-import { minAgeFor } from './rental-rules.js';
+import { ruleText, waShow } from './rental-rules.js';
 import { ai, jsonOf, kvJson, kvPut, tg, uid } from './ai-util.js';
 import { supabase } from './supabase.js';
 
@@ -34,7 +34,7 @@ export async function buildAd(): Promise<Ad | null> {
   const pick = free.slice(0, 8);
   const o = jsonOf<{ fr?: string; ar?: string }>(await ai(`Écris l'annonce du jour de FIK Conciergerie (location de voitures à Oran) pour les groupes Facebook d'Oran et Ouedkniss.
 Voitures à mettre en avant (prix client par jour) : ${pick.map(c => `${c.name} ${c.price} €/j${c.seats ? ` ${c.seats} places` : ''}`).join(', ')}.
-Arguments VRAIS : sans caution, kilométrage illimité, assurance incluse, toute l'Algérie, livraison gratuite à l'aéroport d'Oran, 7j/7, réservation WhatsApp +32 466 31 14 69, site fikconciergerie.com.
+Arguments VRAIS : ${ruleText("sans caution, kilométrage illimité, assurance incluse, toute l'Algérie, livraison gratuite à l'aéroport d'Oran, 7j/7, réservation WhatsApp +32 466 31 14 69, site fikconciergerie.com")}.
 N'écris PAS « disponible aujourd'hui » ni de dates (Kouider confirme les dispos lui-même) : écris « réservez vos dates ».
 Accrocheur, emojis, 6-10 lignes. Version française ET version arabe/darija algérienne. Réponds UNIQUEMENT : {"fr":"","ar":""}`, { quality: true, max: 1200 })) ?? {};
   if (!o.fr) return null;
@@ -90,7 +90,7 @@ export async function buildPage(ask: string, kind = 'outil'): Promise<Build> {
   const html = await ai(`Construis ${kind === 'business' ? 'la page de présentation (landing page) de ce business' : 'cet outil / cette page web'} pour Kouider (FIK Conciergerie, Oran) :
 « ${ask} »
 ⛔ Discrétion clients : la page est vue par des clients d'Oran → n'écris JAMAIS Bruxelles, Belgique, Belgium ni d'où vient la marchandise / où vit Kouider (dis « importé d'Europe » au besoin). Aucune date de RDV inventée.
-Si la page parle de FIK, utilise UNIQUEMENT ces vraies règles (n'invente aucun frais ni service) : sans caution ; acompte = 3 jours de location, déduit du total ; livraison GRATUITE à l'aéroport d'Oran (Es-Sénia) seulement, sinon retrait à l'agence Hay Badr ; kilométrage illimité ; assurance incluse ; toute l'Algérie ; ${minAgeFor()} ans minimum ; passeport + permis ; WhatsApp +32 466 31 14 69 ; site fikconciergerie.com. 1 jour de location = un bloc de 24 h.
+Si la page parle de FIK, utilise UNIQUEMENT ces vraies règles (n'invente aucun frais ni service) : ${ruleText("sans caution ; acompte = 3 jours de location, déduit du total ; livraison GRATUITE à l'aéroport d'Oran (Es-Sénia) seulement, sinon retrait à l'agence Hay Badr ; kilométrage illimité ; assurance incluse ; toute l'Algérie ; 35 ans minimum ; passeport + permis ; WhatsApp +32 466 31 14 69")} ; site fikconciergerie.com. 1 jour de location = un bloc de 24 h.
 Contraintes : UN SEUL fichier HTML complet (CSS et JavaScript dedans, aucun serveur, aucune clé d'API). Si des données doivent être gardées, utilise localStorage (avec try/catch). Mobile d'abord (iPhone), beau, moderne, thème sombre bleu néon façon Dzaryx, en français. Fonctionnel pour de vrai, pas une maquette. Pas de librairie externe sauf si indispensable (alors cdnjs.cloudflare.com avec une version exacte).
 Réponds UNIQUEMENT avec le code HTML, en commençant par <!doctype html>.`, { quality: true, max: 12000 });
   const code = html.slice(html.indexOf('<!doctype') >= 0 ? html.indexOf('<!doctype') : html.toLowerCase().indexOf('<!doctype'), html.toLowerCase().lastIndexOf('</html>') + 7);
@@ -139,7 +139,7 @@ export async function businessFactoryTool(input: Record<string, unknown>): Promi
   const { startSquad } = await import('./squad.js');
   const s = await startSquad(`USINE À BUSINESS — étude complète pour lancer : « ${idea} » (Kouider, Oran / Bruxelles, petit budget). Il faut : le marché et la demande réelle, les concurrents et leurs prix, les chiffres (investissement de départ, coûts mensuels, prix, marge, point mort en clients par mois), l'offre irrésistible, le plan de lancement en 30 jours avec un premier test pas cher.`,
     final => callBackStudy(idea, final));
-  void buildPage(`Landing page pour lancer le business « ${idea} » à Oran : promesse claire, offre, prix de lancement, avantages, FAQ, bouton WhatsApp +32 466 31 14 69, formulaire de liste d'attente (localStorage).`, 'business')
+  void buildPage(`Landing page pour lancer le business « ${idea} » à Oran : promesse claire, offre, prix de lancement, avantages, FAQ, bouton WhatsApp ${waShow()}, formulaire de liste d'attente (localStorage).`, 'business')
     .then(b => tg(`🏭 Usine à business — la page de « ${idea} » est en ligne : ${b.url}`)).catch(() => {});
   return `🏭 Usine à business lancée pour « ${idea} » :\n• l'escouade fait l'étude (marché, concurrents, chiffres, offre, plan 30 jours) — visible en direct dans JARVIS › Escouade (id ${s.id}) ;\n• l'atelier construit la page de présentation.\nTout arrive sur Telegram dans quelques minutes.`;
 }

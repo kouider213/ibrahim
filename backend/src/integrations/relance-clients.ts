@@ -8,7 +8,7 @@
  *  4. TikTok (26/11) : message privé sans réponse depuis > 24 h, ou FIK a répondu en dernier il y a 1 à 7 jours (envoi sur TikTok).
  * Chaque client n'est proposé qu'une fois par 21 jours (relance:done:<clé>). Données : app_kv relance:queue.
  */
-import { minAgeAny, minAgeFor } from './rental-rules.js';
+import { minAgeAny, minAgeFor, ruleText } from './rental-rules.js';
 import { agencyOf, carPlace, isHidden } from './agencies-core.js';
 import * as CL from './client-lang.js';
 import { supabase } from './supabase.js';
@@ -266,7 +266,7 @@ async function ttWinback(today: string): Promise<Relance[]> {
     const answered = msgs.some(m => m.me);
     const convo = msgs.map(m => `${m.me ? 'FIK' : d.chat} : ${m.text.replace(/\s+/g, ' ').slice(0, 400)}`).join('\n');
     const extra = `CONTEXTE : MESSAGE DE REPRISE, pas une réponse normale. Ce client nous a écrit il y a longtemps (${fmt(d.updated_at.slice(0, 10))})${answered ? '' : ' et n\'a JAMAIS reçu de réponse : commence par t\'excuser simplement du retard (une demi-phrase, sans te justifier)'}. Ses dates d'alors sont passées : ne les reprends pas. `
-      + `Annonce que FIK prépare ${wave.name.toLowerCase()} (du ${fmt(wave.from)} au ${fmt(wave.to)}) et demande s'il vient à Oran : ses dates + l'âge du conducteur. Rappelle UN seul avantage vrai qui répond à sa demande d'alors (ex. sans caution, livraison gratuite à l'aéroport d'Oran, boîte auto si il en demandait une — seulement si c'est dans les conditions). 2-3 phrases maximum. Ne cite AUCUN modèle de voiture (Kouider vérifie le parc et les disponibilités).`;
+      + `Annonce que FIK prépare ${wave.name.toLowerCase()} (du ${fmt(wave.from)} au ${fmt(wave.to)}) et demande s'il vient à Oran : ses dates + l'âge du conducteur. Rappelle UN seul avantage vrai qui répond à sa demande d'alors (ex. ${ruleText('sans caution, livraison gratuite à l\'aéroport d\'Oran')}, boîte auto si il en demandait une — seulement si c'est dans les conditions). 2-3 phrases maximum. Ne cite AUCUN modèle de voiture (Kouider vérifie le parc et les disponibilités).`;
     const draft = await tt.ttDraft({ kind: 'dm', name: d.chat, text: d.text }, convo, extra).catch(() => '');
     if (!draft) continue;
     out.push({ key, kind: 'tt', chat: d.chat, label: `${d.chat} (TikTok) — ancien contact du ${fmt(d.updated_at.slice(0, 10))}${answered ? '' : ', jamais répondu'}`,

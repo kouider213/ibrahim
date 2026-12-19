@@ -1,3 +1,4 @@
+import { ruleText } from '../../integrations/rental-rules.js';
 // Génération d'articles de blog SEO pour le site Fik Conciergerie.
 // Réutilise les providers LLM (Groq gratuit → OpenAI) déjà configurés.
 // POST /api/blog-generate { topic: string, lang?: 'fr' }
@@ -22,7 +23,7 @@ function parseObj(out: string): Article | null {
 
 async function generate(topic: string): Promise<{ ok: boolean; article?: Article; error?: string }> {
   const sys =
-    `Tu es rédacteur SEO pour "Fik Conciergerie", une agence à Oran (Algérie) : location de voitures sans caution, ` +
+    `Tu es rédacteur SEO pour "Fik Conciergerie", une agence à Oran (Algérie) : location de voitures ${ruleText('sans caution').replace(/^caution/, 'avec caution')}, ` +
     `vente de véhicules, immobilier et packs séjour, au service de la diaspora algérienne. ` +
     `Rédige un article de blog en FRANÇAIS, ton professionnel et chaleureux, utile et concret (pas de blabla). ` +
     `Structure le corps en HTML simple : <h2>, <p>, <ul><li>. 500-700 mots. ` +

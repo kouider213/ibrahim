@@ -1,3 +1,4 @@
+import { ruleText } from '../../integrations/rental-rules.js';
 // Machine à contenu social : génère captions TikTok/Instagram/Facebook + hashtags (Groq gratuit).
 import { Router } from 'express';
 import { requireMobileAuth } from '../middleware/auth.js';
@@ -12,7 +13,7 @@ router.post('/generate', requireMobileAuth, async (req, res) => {
   const plat = platform || 'Instagram';
   const langName = lang === 'ar' ? 'arabe darija oranaise' : lang === 'en' ? 'English' : 'français';
   const sys =
-    `Tu es community manager pour "Fik Conciergerie" (Oran) : location voitures sans caution, vente, immobilier, ` +
+    `Tu es community manager pour "Fik Conciergerie" (Oran) : location voitures ${ruleText('sans caution').replace(/^caution/, 'avec caution')}, vente, immobilier, ` +
     `packs séjour, pour la diaspora algérienne. Crée une publication ${plat} en ${langName}, accrocheuse, emojis, ` +
     `appel à l'action (réserver sur WhatsApp / site). Puis 12-15 hashtags pertinents (Oran, Algérie, diaspora, location voiture…). ` +
     `Réponds en JSON: {"caption":"...", "hashtags":"#... #..."}`;

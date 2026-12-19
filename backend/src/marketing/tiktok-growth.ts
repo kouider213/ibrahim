@@ -4,6 +4,7 @@
 //    ce que les gens tapent pour nous trouver ;
 //  - l'inspiration : vidéos tendance « Véhicules » (France = 46 % de notre public, + monde) — on reprend les MÉCANIQUES, jamais la vidéo.
 // → brief de chaque pub (tiktok-pub.ts teamBrief), meilleurs créneaux (bestPostSlots), réunion d'équipe du dimanche sur Telegram.
+import { ruleText } from '../integrations/rental-rules.js';
 import { isOran } from '../integrations/agencies-core.js';
 import { kvGet, kvSet } from '../integrations/app-store.js';
 import { askJson } from '../integrations/pro-doc.js';
@@ -117,7 +118,7 @@ export async function fikKnowledge(): Promise<string> {
       .filter(t => t.length >= 12 && !/^\[/.test(t) && /\?|combien|prix|dispo|caution|aéroport|aeroport|âge|age|papier|passeport|permis|kilom|assurance|livr|wach|chhal|شحال/i.test(t));
     if (qs.length) parts.push(`CE QUE LES CLIENTS DEMANDENT VRAIMENT (WhatsApp + TikTok, ${qs.length} messages) :\n${[...new Set(qs)].slice(-40).map(q => `- ${q.slice(0, 160)}`).join('\n')}`);
   } catch { /* */ }
-  parts.push('OÙ : agence à Hay Badr (Oran), livraison gratuite UNIQUEMENT à l\'aéroport Ahmed Ben Bella (Es-Sénia). Contact : WhatsApp +32 466 31 14 69. Clients : surtout la diaspora algérienne en France qui atterrit à Oran ; aussi logement possible (à voir sur WhatsApp).');
+  parts.push(ruleText('OÙ : agence à Hay Badr (Oran), livraison gratuite UNIQUEMENT à l\'aéroport Ahmed Ben Bella (Es-Sénia). Contact : WhatsApp +32 466 31 14 69. Clients : surtout la diaspora algérienne en France qui atterrit à Oran ; aussi logement possible (à voir sur WhatsApp).'));
   return parts.join('\n\n');
 }
 

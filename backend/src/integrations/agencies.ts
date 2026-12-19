@@ -1,15 +1,18 @@
 /**
  * AGENCES FIK, LE RÉGLAGE (19/12/2026) : préparer une ville en privé, lui donner ses voitures, puis l'ouvrir aux clients.
  * Privé (app_kv « agencies:v1 ») : tout. Public (site_settings.content.agencies) : seulement les agences ouvertes.
- * Une ville en préparation n'apparaît nulle part côté client, et ses voitures sont cachées du site.
+ * Une ville en préparation n'a AUCUN effet : rien de public, et ses voitures restent louées à Oran. On peut cacher une voiture exprès
+ * (déjà partie là-bas, par exemple). À l'ouverture, les voitures de la ville passent d'Oran à la ville.
+ * Conditions : celles de la ville, sinon celles de son pays, sinon les conditions générales (Algérie) ou d'origine (autre pays).
  */
 import { supabase } from './supabase.js';
 import { kvGetStrict, kvSet } from './app-store.js';
-import { COUNTRIES, ORAN, PRESETS, aCity, cleanAgency, deCity, setAgencyState, slug, type Agency } from './agencies-core.js';
+import { COUNTRIES, ORAN, ORIGIN, PRESETS, aCity, ageOk, cleanAgency, cleanCond, condLines, deCity, emailOk, phoneDigits, phoneShow, setAgencyState, slug, type Agency, type Cond, type CondPatch } from './agencies-core.js';
+import { condInput, condOf, loadRules, mergeCond, minAgeFor, passportFor, rules, setRules } from './rental-rules.js';
 
 export class AgencyError extends Error {}
 export const CHECKS = {
-  promises: 'Nos promesses tiennent aussi là-bas : sans caution, kilométrage illimité, assurance comprise, livraison gratuite à l\'aéroport, acompte de 3 jours, 4 jours minimum',
+  promises: 'Les conditions de cette ville sont relues : caution, acompte, durée, kilomètres, aéroport, assurance',
   conditions: 'L\'âge minimum et la règle du passeport sont vérifiés pour cette ville',
   insurance: 'L\'assurance des voitures couvre la location dans ce pays',
   contract: 'Le contrat de location est validé par un professionnel du pays',
@@ -17,7 +20,8 @@ export const CHECKS = {
 } as const;
 export type Check = keyof typeof CHECKS;
 export interface Draft extends Agency { open: boolean; manager: string; manager_phone: string; notes: string; checks: Partial<Record<Check, boolean>>; created: string }
-interface Store { list: Draft[]; cars: Record<string, string> }
+export interface CountryRule { min_age: number | null; passport: boolean | null; cond: CondPatch }
+interface Store { list: Draft[]; cars: Record<string, string>; hide: string[]; countries: Record<string, CountryRule> }
 const KEY = 'agencies:v1';
 
 function cleanStore(raw: unknown): Store {
@@ -28,7 +32,9 @@ function cleanStore(raw: unknown): Store {
       checks: Object.fromEntries(Object.keys(CHECKS).filter(k => d.checks?.[k as Check] === true).map(k => [k, true])), created: String(d.created ?? '') }] : [];
   });
   const ids = new Set(list.map(a => a.id));
-  return { list, cars: Object.fromEntries(Object.entries(r.cars ?? {}).filter(([, v]) => ids.has(v))) };
+  const cars = Object.fromEntries(Object.entries(r.cars ?? {}).filter(([, v]) => ids.has(v)));
+  const countries = Object.fromEntries(Object.entries(r.countries ?? {}).filter(([k]) => COUNTRIES[k] && k !== 'DZ').map(([k, v]) => [k, { min_age: ageOk(v?.min_age), passport: typeof v?.passport === 'boolean' ? v.passport : null, cond: cleanCond(v?.cond) }]));
+  return { list, cars, hide: (Array.isArray(r.hide) ? r.hide.map(String) : []).filter(c => cars[c] && !list.find(a => a.id === cars[c])!.open), countries };
 }
 // Base injoignable → erreur, jamais une liste vide (sinon la sauvegarde suivante effacerait tout)
 const read = async (): Promise<Store> => { const v = await kvGetStrict(KEY); return cleanStore(v ? JSON.parse(v) : null); };
@@ -39,10 +45,15 @@ function change<R>(f: (s: Store) => R | Promise<R>): Promise<R> {
   chain = run.catch(() => {});
   return run;
 }
-/** Ce que le site et les clients ont le droit de voir. */
-export function publicPart(s: Store): { list: Agency[]; cars: Record<string, string>; hidden: string[] } {
+/** Agence avec les conditions de son pays. Autre pays que l'Algérie : âge et passeport toujours écrits, pour ne jamais suivre Oran par surprise. */
+export function resolved(s: Pick<Store, 'countries'>, a: Agency): Agency {
+  const c = s.countries[a.country], dz = a.country === 'DZ';
+  return { ...cleanAgency(a)!, min_age: a.min_age ?? c?.min_age ?? (dz ? null : 35), passport: a.passport ?? c?.passport ?? (dz ? null : false), cond: { ...c?.cond, ...a.cond } };
+}
+/** Ce que le site et les clients ont le droit de voir. Rien d'ouvert et rien de caché exprès = rien du tout. */
+export function publicPart(s: Pick<Store, 'list' | 'cars' | 'hide' | 'countries'>): { list: Agency[]; cars: Record<string, string>; hidden: string[] } {
   const open = s.list.filter(a => a.open), ids = new Set(open.map(a => a.id));
-  return { list: open.map(a => cleanAgency(a)!), cars: Object.fromEntries(Object.entries(s.cars).filter(([, v]) => ids.has(v))), hidden: Object.entries(s.cars).filter(([, v]) => !ids.has(v)).map(([c]) => c) };
+  return { list: open.map(a => resolved(s, a)), cars: Object.fromEntries(Object.entries(s.cars).filter(([, v]) => ids.has(v))), hidden: s.hide.filter(c => s.cars[c] && !ids.has(s.cars[c]!)) };
 }
 async function publish(s: Store): Promise<void> {
   const pub = publicPart(s), { data, error: e1 } = await supabase.from('site_settings').select('content').eq('id', 1).single();
@@ -78,16 +89,22 @@ export function steps(a: Draft, cars: Car[]): Step[] {
     ...checks.map(k => ({ id: k, label: CHECKS[k], ok: a.checks[k] === true, kind: 'check' as const })),
   ];
 }
+/** Ce que la ville aurait si elle ne réglait rien elle-même (montré en gris dans la page). */
+const inherited = (s: Store, a: Agency) => { const x = resolved(s, { ...a, min_age: null, passport: null, cond: {} }), r = rules(); return { min_age: x.min_age ?? r.min_age, passport: x.passport ?? r.passport, cond: condOf(x, r) }; };
+/** Toutes les règles d'une ville, en français clair. */
+const ruleLines = (a: Agency): string[] => { const r = rules(); return [`Conducteur de ${a.min_age ?? minAgeFor(null, r)} ans minimum.`, a.passport ?? passportFor(null, r) ? 'Passeport gardé pendant la location.' : 'Passeport vérifié puis rendu.', ...condLines(condOf(a, r))]; };
 export async function agenciesView() {
-  const [s, cars, books] = await Promise.all([read(), getCars(), liveBookings()]);
+  const [s, cars, books, r] = await Promise.all([read(), getCars(), liveBookings(), loadRules(true)]);
   const n = (ids: Set<string>) => books.filter(b => ids.has(b.car_id)).length;
   const mine = (id: string) => cars.filter(c => (s.cars[c.id] ?? ORAN) === id);
   return {
-    oran: { cars: mine(ORAN).length, bookings: n(new Set(mine(ORAN).map(c => c.id))) },
-    list: s.list.map(a => ({ ...a, country_name: COUNTRIES[a.country]!.name.fr, steps: steps(a, mine(a.id)), cars: mine(a.id).map(c => c.id), bookings: n(new Set(mine(a.id).map(c => c.id))) })),
-    cars: cars.map(c => ({ id: c.id, name: c.name, image_url: c.image_url, agency: s.cars[c.id] ?? ORAN, ready: !!c.image_url && Number(c.resale_price) > 0 })),
+    oran: { cars: mine(ORAN).length, bookings: n(new Set(mine(ORAN).map(c => c.id))), min_age: r.min_age, passport: r.passport, cond: r.cond ?? {}, lines: condLines(condOf(null, r)) },
+    list: s.list.map(a => ({ ...a, country_name: COUNTRIES[a.country]!.name.fr, steps: steps(a, mine(a.id)), cars: mine(a.id).map(c => c.id), bookings: n(new Set(mine(a.id).map(c => c.id))),
+      whatsapp: phoneShow(a.whatsapp), phone: phoneShow(a.phone), base: inherited(s, a), lines: ruleLines(resolved(s, a)) })),
+    cars: cars.map(c => ({ id: c.id, name: c.name, image_url: c.image_url, agency: s.cars[c.id] ?? ORAN, hidden: s.hide.includes(c.id), ready: !!c.image_url && Number(c.resale_price) > 0 })),
     presets: PRESETS.filter(p => !s.list.some(a => a.id === p.id)).map(p => ({ id: p.id, city: p.city, country: p.country, airport: p.airport })),
-    countries: Object.entries(COUNTRIES).map(([id, c]) => ({ id, name: c.name.fr, prefix: c.prefix })),
+    countries: Object.entries(COUNTRIES).map(([id, c]) => ({ id, name: c.name.fr, prefix: c.prefix, rule: s.countries[id] ?? null, lines: id === 'DZ' ? [] : ruleLines({ ...resolved(s, { ...PRESETS[0]!, country: id, cond: {}, min_age: null, passport: null }), country: id }) })),
+    origin: ORIGIN,
   };
 }
 const must = (s: Store, id: string): Draft => { const a = s.list.find(x => x.id === id); if (!a) throw new AgencyError('Cette ville n\'existe pas.'); return a; };
@@ -99,10 +116,40 @@ export const agencyAdd = (b: Record<string, unknown>): Promise<Draft> => change(
   if (s.list.some(a => a.id === id)) throw new AgencyError(`${city} est déjà dans ta liste.`);
   const p = PRESETS.find(x => x.id === id && (!country || x.country === country));
   if (!p && !COUNTRIES[country]) throw new AgencyError(`Dans quel pays est ${city} ? Pays prêts : ${Object.values(COUNTRIES).map(c => c.name.fr).join(', ')}.`);
-  const a: Draft = { ...(p ?? cleanAgency({ id, city, country, passport: country === 'DZ' ? null : false })!), open: false, manager: '', manager_phone: '', notes: '', checks: {}, created: new Date().toISOString() };
+  const a: Draft = { ...(p ?? cleanAgency({ id, city, country })!), open: false, manager: '', manager_phone: '', notes: '', checks: {}, created: new Date().toISOString() };
   s.list.push(a); return a;
 });
-const FIELDS = ['city', 'city_ar', 'city_en', 'city_es', 'airport', 'airport_ar', 'airport_en', 'airport_es', 'iata', 'address', 'maps_url', 'whatsapp', 'court', 'manager', 'manager_phone', 'notes'] as const;
+const patchCond = (old: CondPatch, p: Record<string, unknown>): CondPatch => { try { return mergeCond(old, p); } catch (e) { throw new AgencyError(e instanceof Error ? e.message : String(e)); } };
+/** Deux monnaies mélangées : un montant repris de la règle du dessus (300 €) ne doit jamais devenir 300 DA. */
+const CASH = { deposit: 'la caution', km_extra: 'le prix du kilomètre en plus', airport_fee: 'le prix de l\'aéroport' } as const;
+const sameCur = (city: string, own: CondPatch, base: Cond): void => {
+  if (!own.cur || own.cur === base.cur) return;
+  const miss = (Object.keys(CASH) as Array<keyof typeof CASH>).filter(k => own[k] === undefined && base[k] > 0).map(k => CASH[k]);
+  if (miss.length) throw new AgencyError(`${city} est réglée en ${own.cur === 'DZD' ? 'dinars' : 'euros'}, mais ces montants viennent d'une règle en ${base.cur === 'DZD' ? 'dinars' : 'euros'} : ${miss.join(', ')}. Écris-les aussi pour ${city}.`);
+};
+/** Conditions de tout un pays : ses villes les suivent, sauf ce qu'une ville règle elle-même. L'Algérie suit les conditions générales. */
+export const countryEdit = (id: string, b: Record<string, unknown>): Promise<CountryRule> => change(s => {
+  if (!COUNTRIES[id]) throw new AgencyError('Pays inconnu.');
+  if (id === 'DZ') throw new AgencyError('L\'Algérie suit tes conditions générales : change-les dans Oran.');
+  const c: CountryRule = s.countries[id] ?? { min_age: null, passport: null, cond: {} };
+  if ('min_age' in b) { const n = b['min_age']; if (n != null && n !== '' && ageOk(n) === null) throw new AgencyError('L\'âge doit être entre 18 et 80 ans.'); c.min_age = ageOk(n); }
+  if (b['passport'] === null || typeof b['passport'] === 'boolean') c.passport = b['passport'];
+  if (b['cond'] && typeof b['cond'] === 'object') c.cond = patchCond(c.cond, b['cond'] as Record<string, unknown>);
+  if (c.min_age === null && c.passport === null && !Object.keys(c.cond).length) delete s.countries[id]; else s.countries[id] = c;
+  for (const a of s.list) if (a.country === id) sameCur(a.city, a.cond, inherited(s, a).cond);
+  return c;
+});
+/** Conditions générales (Oran et toute l'Algérie) : effet immédiat partout. */
+export async function generalEdit(b: Record<string, unknown>): Promise<void> {
+  const n = b['min_age']; if (n != null && n !== '' && ageOk(n) === null) throw new AgencyError('L\'âge doit être entre 18 et 80 ans.');
+  const cond = b['cond'] && typeof b['cond'] === 'object' ? b['cond'] as Record<string, unknown> : null;
+  if (cond) {   // vérifie avant d'écrire
+    const next = { ...ORIGIN, ...patchCond((await loadRules(true)).cond ?? {}, cond) };
+    for (const a of (await read()).list) if (a.country === 'DZ') sameCur(a.city, a.cond, next);
+  }
+  await setRules({ ...('min_age' in b ? { min_age: ageOk(n) } : {}), ...(b['passport'] === null || typeof b['passport'] === 'boolean' ? { passport: b['passport'] } : {}), ...(cond ? { cond } : {}) });
+}
+const FIELDS = ['city', 'city_ar', 'city_en', 'city_es', 'airport', 'airport_ar', 'airport_en', 'airport_es', 'iata', 'address', 'maps_url', 'whatsapp', 'phone', 'email', 'court', 'manager', 'manager_phone', 'notes'] as const;
 export const agencyEdit = (id: string, b: Record<string, unknown>): Promise<Draft> => change(async s => {
   const a = must(s, id), before = a.country;
   for (const f of FIELDS) if (typeof b[f] === 'string') (a as unknown as Record<string, unknown>)[f] = b[f];
@@ -111,10 +158,17 @@ export const agencyEdit = (id: string, b: Record<string, unknown>): Promise<Draf
     Object.assign(a, { airport_ar: (same ? k?.city_ar : k?.airport_ar) ?? b['airport'], airport_en: (same ? k?.city_en : k?.airport_en) ?? b['airport'], airport_es: (same ? k?.city_es : k?.airport_es) ?? b['airport'], ...(k && typeof b['iata'] !== 'string' ? { iata: k.iata } : {}) });
   }
   if (typeof b['maps_url'] === 'string' && b['maps_url'].trim() && !/^https:\/\//.test(b['maps_url'].trim())) throw new AgencyError('Le lien Google Maps doit commencer par https://');
+  // Un numéro mal tapé est refusé, jamais effacé en silence ; l'indicatif du pays est ajouté tout seul
+  for (const f of ['whatsapp', 'phone', 'manager_phone'] as const) if (typeof b[f] === 'string') {
+    const d = phoneDigits(b[f], a.country); if (d === null) throw new AgencyError(`Ce numéro n'est pas bon : « ${String(b[f]).trim()} ». Écris-le en entier, avec l'indicatif (+${COUNTRIES[a.country]!.prefix} …).`);
+    a[f] = f === 'manager_phone' ? phoneShow(d) : d;
+  }
+  if (typeof b['email'] === 'string' && b['email'].trim() && !emailOk(b['email'].trim())) throw new AgencyError('Cette adresse e-mail n\'est pas bonne.');
+  if (b['cond'] && typeof b['cond'] === 'object') { a.cond = patchCond(a.cond, b['cond'] as Record<string, unknown>); sameCur(a.city, a.cond, inherited(s, a).cond); }
   if ('min_age' in b) { const n = b['min_age']; if (n != null && n !== '' && !(Number(n) >= 18 && Number(n) <= 80)) throw new AgencyError('L\'âge doit être entre 18 et 80 ans.'); a.min_age = n == null || n === '' ? null : Math.round(Number(n)); }
   if (b['passport'] === null || typeof b['passport'] === 'boolean') a.passport = b['passport'];
   if (b['checks'] && typeof b['checks'] === 'object') for (const k of Object.keys(CHECKS) as Check[]) { const v = (b['checks'] as Record<string, unknown>)[k]; if (typeof v === 'boolean') a.checks[k] = v; }
-  const i = s.list.indexOf(a), clean = cleanStore({ list: [a], cars: {} }).list[0];
+  const i = s.list.indexOf(a), clean = cleanStore({ list: [a] }).list[0];
   if (!clean) throw new AgencyError('Le nom de la ville ne peut pas être vide.');
   s.list[i] = { ...clean, country: before };
   if (clean.open) {   // une ville ouverte ne doit jamais perdre une info obligatoire
@@ -126,28 +180,35 @@ export const agencyEdit = (id: string, b: Record<string, unknown>): Promise<Draf
 export const agencyOpen = (id: string): Promise<Draft> => change(async s => {
   const a = must(s, id), miss = steps(a, (await getCars()).filter(c => s.cars[c.id] === id)).filter(x => !x.ok);
   if (miss.length) throw new AgencyError(`Pas encore prête. Il manque : ${miss.map(m => m.label).join(' ; ')}.`);
-  a.open = true; return a;
+  // Ses voitures étaient encore louées à Oran : un client déjà réservé ne doit pas voir son contrat changer de ville
+  const ids = new Set(Object.entries(s.cars).filter(([, v]) => v === id).map(([c]) => c)), busy = new Set((await liveBookings()).map(b => b.car_id).filter(c => ids.has(c)));
+  if (busy.size) { const n = (await getCars()).filter(c => busy.has(c.id)).map(c => c.name); throw new AgencyError(`Location en cours ou à venir à Oran : ${n.join(', ')}. Ouvre la ville après, ou remets cette voiture à Oran.`); }
+  a.open = true; s.hide = s.hide.filter(c => !ids.has(c)); return a;
 });
 const noClients = async (s: Store, id: string, what: string) => {
   const mine = new Set(Object.entries(s.cars).filter(([, v]) => v === id).map(([c]) => c)), n = (await liveBookings()).filter(b => mine.has(b.car_id)).length;
   if (n) throw new AgencyError(`${n} location${n > 1 ? 's' : ''} en cours ou à venir dans cette ville : ${what} après.`);
 };
-export const agencyClose = (id: string): Promise<Draft> => change(async s => { const a = must(s, id); await noClients(s, id, 'ferme-la'); a.open = false; return a; });
+export const agencyClose = (id: string): Promise<Draft> => change(async s => { const a = must(s, id); await noClients(s, id, 'ferme-la'); a.open = false;
+  // Ses voitures sont là-bas : elles ne reviennent pas toutes seules sur le site d'Oran
+  s.hide = [...new Set([...s.hide, ...Object.keys(s.cars).filter(c => s.cars[c] === id)])]; return a; });
 export const agencyDel = (id: string): Promise<{ ok: true }> => change(async s => {
   const a = must(s, id), real = new Set((await getCars()).map(c => c.id));
-  for (const c of Object.keys(s.cars)) if (!real.has(c)) delete s.cars[c];   // voiture supprimée du parc
+  for (const c of Object.keys(s.cars)) if (!real.has(c)) { delete s.cars[c]; s.hide = s.hide.filter(x => x !== c); }   // voiture supprimée du parc
   if (a.open) throw new AgencyError('Ferme d\'abord la ville aux clients.');
   if (Object.values(s.cars).includes(id)) throw new AgencyError('Remets d\'abord ses voitures à Oran ou dans une autre ville.');
   s.list = s.list.filter(x => x !== a); return { ok: true };
 });
 /** Donner une voiture à une ville (« oran » = retour à Oran). Refusé si un client l'a réservée : son contrat changerait de ville. */
-export const agencyCar = (carId: string, id: string): Promise<{ car: string; city: string }> => change(async s => {
+/** hide (ville en préparation) : true = cachée du site, false = reste louée à Oran en attendant. Sans précision : rien ne change pour les clients. */
+export const agencyCar = (carId: string, id: string, hide?: boolean): Promise<{ car: string; city: string }> => change(async s => {
   const car = (await getCars()).find(c => c.id === carId); if (!car) throw new AgencyError('Voiture introuvable.');
   const to = id === ORAN ? null : must(s, id), from = s.cars[carId] ?? ORAN;
-  if (from === id) return { car: car.name, city: to?.city ?? 'Oran' };
-  if ((await liveBookings()).some(b => b.car_id === carId)) throw new AgencyError(`La ${car.name} a une location en cours ou à venir : change-la de ville après.`);
-  const left = s.list.find(a => a.id === from);
+  const left = s.list.find(a => a.id === from), setHide = () => { if (hide === undefined && from === id) return; s.hide = s.hide.filter(c => c !== carId); if (hide && to && !to.open) s.hide.push(carId); };
+  if (from === id) { setHide(); return { car: car.name, city: to?.city ?? 'Oran' }; }
+  if ((to?.open || left?.open) && (await liveBookings()).some(b => b.car_id === carId)) throw new AgencyError(`La ${car.name} a une location en cours ou à venir : change-la de ville après.`);
   if (to) s.cars[carId] = to.id; else delete s.cars[carId];
+  setHide();
   if (left?.open && !steps(left, (await getCars()).filter(c => s.cars[c.id] === from)).find(x => x.id === 'cars')!.ok) throw new AgencyError(`C'est la dernière voiture ${deCity(left.city)}, qui est ouverte aux clients : ferme la ville d'abord.`);
   return { car: car.name, city: to?.city ?? 'Oran' };
 });
@@ -155,7 +216,7 @@ export const agencyCar = (carId: string, id: string): Promise<{ car: string; cit
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 function describe(v: Awaited<ReturnType<typeof agenciesView>>): string {
   return `Oran (principale, ouverte) : ${v.oran.cars} voitures, ${v.oran.bookings} locations en cours ou à venir.`
-    + v.list.map(a => { const miss = a.steps.filter(s => !s.ok); return `\n${a.city}, ${a.country_name} : ${a.open ? 'OUVERTE aux clients' : 'en préparation, invisible pour les clients'}, ${a.cars.length} voiture(s), ${a.bookings} location(s).${miss.length ? `\n  Il manque : ${miss.map(m => m.label).join(' ; ')}.` : a.open ? '' : '\n  Tout est prêt : il peut l\'ouvrir.'}`; }).join('')
+    + v.list.map(a => { const miss = a.steps.filter(s => !s.ok); return `\n${a.city}, ${a.country_name} : ${a.open ? 'OUVERTE aux clients' : 'en préparation, invisible pour les clients'}, ${a.cars.length} voiture(s)${a.open ? `, ${a.bookings} location(s)` : ''}.\n  Conditions : ${a.lines.join(' ')}${miss.length ? `\n  Il manque : ${miss.map(m => m.label).join(' ; ')}.` : a.open ? '' : '\n  Tout est prêt : il peut l\'ouvrir.'}`; }).join('')
     + (v.list.length ? '' : `\nAucune autre ville pour l'instant. ${v.presets.length} villes d'Algérie et d'Espagne sont prêtes à ajouter.`);
 }
 /** Outil agences (Kouider seulement). */
@@ -168,15 +229,24 @@ export async function agencesTool(input: Record<string, unknown>): Promise<strin
       const q = norm(String(input['voiture'] ?? '')), m = v.cars.filter(c => q && (norm(c.name) === q || norm(c.name).includes(q))), pick = m.length === 1 ? m[0] : m.find(c => norm(c.name) === q);
       if (!pick) return m.length ? `❌ Plusieurs voitures : ${m.map(c => c.name).join(', ')}. Laquelle ?` : '❌ Voiture introuvable.';
       if (!a && want !== 'oran') return '❌ Cette ville n\'est pas dans la liste : ajoute-la d\'abord.';
-      const r = await agencyCar(pick.id, a?.id ?? ORAN); return `✅ ${r.car} est maintenant ${aCity(r.city)}.${a && !a.open ? ' Elle est cachée du site tant que la ville n\'est pas ouverte.' : ''}`;
+      const hide = typeof input['cacher'] === 'boolean' ? input['cacher'] : undefined, r = await agencyCar(pick.id, a?.id ?? ORAN, hide);
+      return !a || a.open ? `✅ ${r.car} est maintenant ${aCity(r.city)}.` : `✅ ${r.car} est prévue pour ${r.city}. ${hide ? 'Elle est cachée du site.' : 'Elle reste louée à Oran jusqu\'à l\'ouverture de la ville (il peut aussi la cacher du site).'}`;
+    }
+    const cond = condInput(input);
+    if (act === 'conditions_pays') {
+      const k = Object.entries(COUNTRIES).find(([c, x]) => [c, x.name.fr].map(norm).includes(norm(String(input['pays'] ?? ''))))?.[0]; if (!k) return '❌ Quel pays ?';
+      const b = { ...(input['age_minimum'] != null ? { min_age: input['age_minimum'] } : {}), ...(typeof input['passeport_garde'] === 'boolean' ? { passport: input['passeport_garde'] } : {}), ...(Object.keys(cond).length ? { cond } : {}) };
+      if (Object.keys(b).length) await countryEdit(k, b); const c = (await agenciesView()).countries.find(x => x.id === k)!;
+      return k === 'DZ' ? 'L\'Algérie suit les conditions générales (outil conditions_location).' : `${Object.keys(b).length ? '✅ ' : ''}Conditions ${COUNTRIES[k]!.de}, suivies par ses villes : ${c.lines.join(' ')}`;
     }
     if (!a) return `❌ Ville introuvable. Dans la liste : ${['Oran', ...v.list.map(x => x.city)].join(', ')}.`;
     if (act === 'modifier') {
       const p: Record<string, unknown> = {}; const put = (k: string, f: string) => { if (input[k] != null && input[k] !== '') p[f] = input[k]; };
-      put('adresse', 'address'); put('maps', 'maps_url'); put('whatsapp', 'whatsapp'); put('aeroport', 'airport'); put('responsable', 'manager'); put('tel_responsable', 'manager_phone'); put('tribunal', 'court'); put('note', 'notes'); put('age_minimum', 'min_age');
+      put('adresse', 'address'); put('maps', 'maps_url'); put('whatsapp', 'whatsapp'); put('telephone', 'phone'); put('email', 'email'); put('aeroport', 'airport'); put('responsable', 'manager'); put('tel_responsable', 'manager_phone'); put('tribunal', 'court'); put('note', 'notes'); put('age_minimum', 'min_age');
       if (typeof input['passeport_garde'] === 'boolean') p['passport'] = input['passeport_garde'];
       const ok = String(input['confirme'] ?? '').split(/[,; ]+/).filter(k => k in CHECKS); if (ok.length) p['checks'] = Object.fromEntries(ok.map(k => [k, true]));
-      if (!Object.keys(p).length) return '❌ Rien à changer : dis-moi quoi (adresse, WhatsApp, aéroport, responsable, âge minimum, passeport…).';
+      if (Object.keys(cond).length) p['cond'] = cond;
+      if (!Object.keys(p).length) return '❌ Rien à changer : dis-moi quoi (adresse, WhatsApp, téléphone, aéroport, responsable, âge minimum, passeport, caution, acompte, durée, kilomètres…).';
       await agencyEdit(a.id, p); return `✅ ${a.city} mise à jour.\n${describe(await agenciesView())}`;
     }
     if (act === 'ouvrir') { if (input['confirm'] !== true) return `Demande-lui confirmation : ouvrir ${a.city} la montre à tous les clients (site, réponses, Google). Puis rappelle avec confirm=true.`; await agencyOpen(a.id); return `✅ ${a.city} est ouverte : elle apparaît sur le site (quelques minutes) et dans les réponses aux clients.`; }

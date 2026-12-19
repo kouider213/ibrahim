@@ -2,6 +2,7 @@ import { inAssociateContext } from '../auth/associate.js';
 import { splitApplies, splitMargin, viewerShare, carOwners } from './fik-split.js';
 import { assocName } from '../auth/associate.js';
 import { supabase } from './supabase.js';
+import { condFor } from './rental-rules.js';
 import { VEHICLE_PRICING } from '../config/pricing.js';
 
 // ── Interfaces ────────────────────────────────────────────────────────────────
@@ -111,11 +112,11 @@ export function paidOf(b: PayLike): number {
 export function dueOf(b: PayLike): number {
   return Math.max(0, (Number(b.final_price) || 0) - paidOf(b));
 }
-/** Acompte demandé pour confirmer = 3 jours au prix client (jamais plus que le total). */
-export function acompteOf(b: { final_price?: number | null; client_price_per_day?: number | null; nb_days?: number | null }): number {
+/** Acompte demandé pour confirmer = 3 jours au prix client (ou la règle de la ville), jamais plus que le total. */
+export function acompteOf(b: { car_id?: string | null; final_price?: number | null; client_price_per_day?: number | null; nb_days?: number | null }): number {
   const fp = Number(b.final_price) || 0;
   const ppd = Number(b.client_price_per_day) || (Number(b.nb_days) > 0 ? fp / Number(b.nb_days) : 0);
-  return Math.round(Math.min(fp, ppd * 3) * 100) / 100;
+  return Math.round(Math.min(fp, ppd * condFor(b.car_id).advance) * 100) / 100;
 }
 
 /** Réparation auto (toutes les 15 min) : voiture récupérée → PAID ; PAID → paid_amount = prix total + amount_remaining = 0 ; sinon amount_remaining

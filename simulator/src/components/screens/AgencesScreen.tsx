@@ -5,7 +5,8 @@ import { T, PageHeader, Screen, Btn, Sheet, Field, inputStyle, Empty, HeadBtn, T
 import { Panel, List, Item, Pill } from '../ui/Pro.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { SearchPill, SkeletonCards } from '../ui/Premium.tsx';
-import { askOk } from '../ui/Dialog.tsx';
+import { askChoice, askOk } from '../ui/Dialog.tsx';
+import { CondSheet, type CondTarget } from './CondSheet.tsx';
 
 // AGENCES (19/12, Kouider : « on va se développer de partout, il faut déjà tout préparer »).
 // Une ville se prépare ici en privé : infos, voitures, vérifications. Les clients ne la voient qu'une fois ouverte.
@@ -14,14 +15,15 @@ const norm = (x: string) => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u
 const de = (c: string) => (/^le /i.test(c) ? `du ${c.slice(3)}` : /^[aeiouyhàâéèêîïôùû]/i.test(c) ? `d'${c}` : `de ${c}`);
 const many = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
 type Form = Record<string, string>;
-const FIELDS = ['address', 'maps_url', 'airport', 'whatsapp', 'manager', 'manager_phone', 'court', 'city', 'city_es', 'city_en', 'city_ar', 'notes'] as const;
-const toForm = (a: Agency): Form => ({ ...Object.fromEntries(FIELDS.map(k => [k, String(a[k] ?? '')])), min_age: a.min_age == null ? '' : String(a.min_age), passport: a.passport == null ? '' : a.passport ? 'oui' : 'non' });
+const FIELDS = ['address', 'maps_url', 'airport', 'whatsapp', 'phone', 'email', 'manager', 'manager_phone', 'court', 'city', 'city_es', 'city_en', 'city_ar', 'notes'] as const;
+const toForm = (a: Agency): Form => ({ ...Object.fromEntries(FIELDS.map(k => [k, String(a[k] ?? '')])) });
 
 export default function AgencesScreen() {
   const [v, setV] = useState<AgenciesView | null>(null);
   const [err, setErr] = useState(''), [toast, setToast] = useState(''), [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false), [q, setQ] = useState(''), [country, setCountry] = useState('DZ');
   const [sel, setSel] = useState<string | null>(null), [edit, setEdit] = useState<Form | null>(null), [pick, setPick] = useState(false);
+  const [cond, setCond] = useState<CondTarget | null>(null);
 
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(''), 3500); };
   const load = useCallback(() => { agencies.view().then(x => { setV(x); setErr(''); }).catch(e => setErr(errMsg(e))); }, []);
@@ -48,17 +50,35 @@ export default function AgencesScreen() {
   const cityOf = (id: string) => (id === 'oran' ? 'Oran' : v.list.find(x => x.id === id)?.city ?? 'Oran');
   const move = async (car: AgenciesView['cars'][number], to: string) => {
     const target = v.list.find(x => x.id === to);
-    if (target && !target.open && !(await askOk(`${car.name} : elle disparaît du site tant que ${target.city} n'est pas ouverte aux clients.`, { ok: `Mettre à ${target.city}` }))) return;
-    await run(() => agencies.car(car.id, to), `${car.name} : ${cityOf(to)}`);
+    let hide: boolean | undefined;
+    if (target && !target.open) {   // ville en préparation : rien ne bouge pour les clients, sauf s'il choisit de cacher la voiture
+      const stay = await askChoice(`${car.name}, en attendant l'ouverture ${de(target.city)} ?`, { ok: 'La laisser louée à Oran', no: 'La cacher du site' });
+      if (stay === null) return;
+      hide = !stay;
+    }
+    await run(() => agencies.car(car.id, to, hide), target && !target.open ? `${car.name} : prévue pour ${target.city}${hide ? ', cachée du site' : ', toujours louée à Oran'}` : `${car.name} : ${cityOf(to)}`);
   };
+  const general = (): CondTarget => ({
+    title: 'Conditions générales', subtitle: 'Oran et toutes tes villes d\'Algérie', from: 'Règle d\'origine',
+    min_age: v.oran.min_age === 35 ? null : v.oran.min_age, passport: v.oran.passport ? null : false, cond: v.oran.cond, base: { min_age: 35, passport: true, cond: v.origin },
+    save: async b => (await askOk('Changer ces conditions ? Le site, les réponses aux clients et les prochains contrats suivent tout de suite.', { ok: 'Changer partout' })) && run(() => agencies.conditions(b), 'Conditions changées partout'),
+  });
+  const countryCond = (c: AgenciesView['countries'][number]): CondTarget => ({
+    title: `Conditions · ${c.name}`, subtitle: 'Pour toutes tes villes de ce pays', from: 'Règle de départ', min_age: c.rule?.min_age ?? null, passport: c.rule?.passport ?? null, cond: c.rule?.cond ?? {},
+    base: { min_age: 35, passport: false, cond: v.origin }, save: b => run(() => agencies.country(c.id, b), `Conditions enregistrées : ${c.name}`),
+  });
+  const cityCond = (x: Agency): CondTarget => ({
+    title: `Conditions ${de(x.city)}`, subtitle: x.open ? 'Ville ouverte : les clients voient le changement tout de suite' : 'Sans effet tant que la ville n\'est pas ouverte',
+    from: x.country === 'DZ' ? 'Règle générale' : 'Règle du pays', min_age: x.min_age, passport: x.passport, cond: x.cond, base: x.base, save: b => run(() => agencies.edit(x.id, b), 'Conditions enregistrées'),
+  });
+  const abroad = v.countries.filter(c => c.id !== 'DZ' && (c.rule || v.list.some(x => x.country === c.id)));
   const save = async () => {
     if (!a || !edit) return;
     const b: Record<string, unknown> = Object.fromEntries(FIELDS.filter(k => edit[k] !== String(a[k] ?? '')).map(k => [k, edit[k]]));
-    if (edit.min_age !== (a.min_age == null ? '' : String(a.min_age))) b.min_age = edit.min_age || null;
-    b.passport = edit.passport === '' ? null : edit.passport === 'oui';
+    if (!Object.keys(b).length) { setEdit(null); return; }
     if (await run(() => agencies.edit(a.id, b), 'Enregistré')) setEdit(null);
   };
-  const input = (k: string, ph = '', mode?: 'tel' | 'numeric' | 'url') => <input value={edit?.[k] ?? ''} inputMode={mode} placeholder={ph} onChange={e => setEdit(f => ({ ...f, [k]: e.target.value }))} style={inputStyle} />;
+  const input = (k: string, ph = '', mode?: 'tel' | 'email' | 'url') => <input value={edit?.[k] ?? ''} inputMode={mode} placeholder={ph} onChange={e => setEdit(f => ({ ...f, [k]: e.target.value }))} style={inputStyle} />;
 
   return (
     <Screen header={header} toast={toast}>
@@ -72,9 +92,13 @@ export default function AgencesScreen() {
         })}
       </List>
       <Btn variant="primary" onClick={() => setAdding(true)} style={{ width: '100%', marginBottom: 14 }}><Icon name="plus" size={17} /> Ajouter une ville</Btn>
+      <List title="Conditions de location">
+        <Item icon="file" color={T.accent} title="Algérie" sub={v.oran.lines.slice(0, 3).join(' ')} onClick={() => setCond(general())} chevron />
+        {abroad.map(c => <Item key={c.id} icon="file" color={T.accent} title={c.name} sub={c.lines.slice(0, 3).join(' ')} onClick={() => setCond(countryCond(c))} chevron />)}
+      </List>
       <Panel title="Comment ça marche">
         <div style={{ fontSize: 14, lineHeight: 1.55, color: T.muted }}>
-          Une ville en préparation reste privée : ni le site, ni les réponses aux clients, ni Google n'en parlent. Une fois ouverte, ses voitures, son adresse, son aéroport et son contrat suivent partout.
+          Tant que tu n'ouvres pas une ville, rien ne change : ni sur le site, ni dans les réponses aux clients, et ses voitures restent louées à Oran. Une fois ouverte, son adresse, ses numéros, ses conditions et son contrat suivent partout.
         </div>
       </Panel>
 
@@ -89,7 +113,7 @@ export default function AgencesScreen() {
         </Sheet>
       )}
 
-      {a && !edit && !pick && (
+      {a && !edit && !pick && !cond && (
         <Sheet title={a.city} subtitle={`${a.country_name} · ${a.open ? 'ouverte aux clients' : 'en préparation, invisible pour les clients'}`} onClose={() => setSel(null)}
           footer={a.open
             ? <Btn variant="danger" disabled={busy} style={{ flex: 1 }} onClick={async () => { if (await askOk(`Fermer ${a.city} ? Les clients ne verront plus cette ville ni ses voitures.`, { ok: 'Fermer la ville', danger: true })) await run(() => agencies.close(a.id), `${a.city} est fermée`); }}>Fermer aux clients</Btn>
@@ -109,6 +133,7 @@ export default function AgencesScreen() {
           {a.country !== 'DZ' && <div style={{ fontSize: 13, lineHeight: 1.5, color: T.muted, margin: '0 4px 14px' }}>Assurance, société, contrat et passeport : à faire valider par un professionnel du pays. Ne coche qu'après sa réponse.</div>}
           <List title="Réglages">
             <Item icon="edit" color={T.accent} title="Infos de l'agence" sub={a.address || 'Adresse, aéroport, WhatsApp, responsable'} onClick={() => setEdit(toForm(a))} chevron />
+            <Item icon="file" color={T.accent} title="Conditions de location" sub={a.lines.join(' ')} onClick={() => setCond(cityCond(a))} chevron />
             <Item icon="car" color={T.accent} title="Voitures" sub={a.cars.length ? v.cars.filter(c => a.cars.includes(c.id)).map(c => c.name).join(', ') : 'Aucune pour l\'instant'} onClick={() => setPick(true)} chevron />
           </List>
           {!a.open && <Btn variant="ghost" disabled={busy} style={{ width: '100%', color: T.bad }} onClick={async () => { if (await askOk(`Supprimer ${a.city} de la liste ?`, { ok: 'Supprimer', danger: true }) && await run(() => agencies.del(a.id), `${a.city} supprimée`)) setSel(null); }}>Supprimer cette ville</Btn>}
@@ -121,11 +146,10 @@ export default function AgencesScreen() {
           <Field label="Lien Google Maps">{input('maps_url', 'https://maps.app.goo.gl/…', 'url')}</Field>
           <Field label="Aéroport où on livre" hint="Proposition de départ : vérifie que c'est le bon">{input('airport', 'Alger')}</Field>
           <Field label="WhatsApp de cette ville" hint="Vide = ton numéro FIK habituel">{input('whatsapp', `${v.countries.find(c => c.id === a.country)?.prefix ?? ''} …`, 'tel')}</Field>
+          <Field label="Téléphone de cette ville" hint="Affiché aux clients. Vide = pas de téléphone, seulement WhatsApp">{input('phone', '', 'tel')}</Field>
+          <Field label="E-mail de cette ville" hint="Vide = ton adresse FIK habituelle">{input('email', '', 'email')}</Field>
           <Field label="Responsable sur place" hint="Privé : jamais montré aux clients">{input('manager', 'Prénom et nom')}</Field>
           <Field label="Téléphone du responsable">{input('manager_phone', '', 'tel')}</Field>
-          <Field label="Âge minimum du conducteur" hint="Vide = ta règle générale">{input('min_age', 'Règle générale', 'numeric')}</Field>
-          <div style={{ fontSize: 12.5, fontWeight: 600, color: T.muted, marginBottom: 7 }}>Passeport du client</div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>{([['', 'Règle générale'], ['oui', 'Gardé pendant la location'], ['non', 'Vérifié puis rendu']] as const).map(([k, l]) => <Pill key={k} on={edit.passport === k} onClick={() => setEdit(f => ({ ...f, passport: k }))}>{l}</Pill>)}</div>
           {a.country !== 'DZ' && <Field label="Tribunal compétent" hint="Donné par ton professionnel, écrit dans le contrat">{input('court', `les tribunaux ${de(a.city)}`)}</Field>}
           <Field label="Nom de la ville en français">{input('city')}</Field>
           <Field label="En arabe">{input('city_ar')}</Field>
@@ -135,11 +159,13 @@ export default function AgencesScreen() {
         </Sheet>
       )}
 
+      {cond && <CondSheet t={cond} busy={busy} onClose={() => setCond(null)} />}
+
       {a && pick && (
         <Sheet title={`Voitures ${de(a.city)}`} subtitle="Une voiture est dans une seule ville. Coche celles qui sont là-bas." onClose={() => setPick(false)}>
           {v.cars.length ? <List>{v.cars.map(c => {
             const here = c.agency === a.id;
-            return <Item key={c.id} title={c.name} sub={`${here ? a.city : `Actuellement : ${cityOf(c.agency)}`}${c.ready ? '' : ' · photo ou prix manquant'}`}
+            return <Item key={c.id} title={c.name} sub={`${here ? (a.open ? a.city : c.hidden ? 'Cachée du site' : `Louée à Oran jusqu'à l'ouverture`) : `Actuellement : ${cityOf(c.agency)}`}${c.ready ? '' : ' · photo ou prix manquant'}`}
               lead={<div style={{ width: 52, height: 38, borderRadius: 10, overflow: 'hidden', flexShrink: 0, background: 'var(--dz-track)' }}>{c.image_url && <img src={c.image_url} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}</div>}
               right={<Toggle on={here} colorOff={T.muted} busy={busy} label={`${c.name} à ${a.city}`} onChange={() => void move(c, here ? 'oran' : a.id)} />} />;
           })}</List> : <Empty icon="🚗" title="Aucune voiture" text="Ajoute d'abord une voiture dans PARC." />}

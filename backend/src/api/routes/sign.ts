@@ -1,4 +1,5 @@
-import { ruleText } from '../../integrations/rental-rules.js';
+import { condFor, ruleText } from '../../integrations/rental-rules.js';
+import { condLines, daysTxt, extraLines } from '../../integrations/agencies-core.js';
 import { carPlace } from '../../integrations/agencies-core.js';
 import { Router } from 'express';
 import { relinkText } from '../../integrations/private-files.js';
@@ -52,6 +53,12 @@ const CONDITIONS = [
   'Le véhicule ne peut être ni sous-loué, ni conduit par une personne non déclarée au contrat.',
 ];
 
+/** Conditions du contrat. Contrat signé = celles acceptées ce jour-là, même si elles changent ensuite. */
+const condList = (c: { carId?: string; row: SigRow }): string[] => {
+  const kept = c.row.status === 'signed' ? c.row.details?.['conditions'] : null;
+  return Array.isArray(kept) && kept.length ? kept.map(String) : condNow(c.carId);
+};
+const condNow = (carId?: string): string[] => [...CONDITIONS.map(x => ruleText(x, carId)), ...(condFor(carId).airport_fee ? [condLines(condFor(carId))[4]!] : []), ...extraLines(condFor(carId))];
 interface SigRow { id?: string; client_name?: string; status?: string; signature_url?: string; signed_at?: string; booking_id?: string; details?: Record<string, unknown>; }
 interface Contract {
   row: SigRow; carId?: string; carName: string; start: string; end: string; total: number; currency: string;
@@ -95,7 +102,7 @@ async function loadContract(token: string): Promise<Contract | null> {
   }
   if (!nbDays && start && end) nbDays = rentalDays(start, end);
   const perDay  = nbDays > 0 && total > 0 ? Math.round(total / nbDays) : 0;
-  const acompte = paid > 0 ? paid : (perDay > 0 ? perDay * 3 : 0);
+  const acompte = paid > 0 ? paid : (perDay > 0 ? Math.min(total, perDay * condFor(carId).advance) : 0);
   const reste   = Math.max(0, total - acompte);
   const pickup  = String(d['pickup_location'] ?? '').trim() || carPlace(DEFAULT_PLACE, carId);
   const dropoff = String(d['return_location'] ?? '').trim() || pickup;
@@ -114,7 +121,7 @@ function detailRows(c: Contract): [string, string][] {
     ['Lieu de restitution', c.dropoff],
     c.perDay ? ['Tarif / jour', `${c.perDay.toLocaleString('fr-FR')} ${c.cs}`] : null,
     c.total ? ['Total location', `${c.total.toLocaleString('fr-FR')} ${c.cs}`] : null,
-    c.acompte ? ['Acompte (3 j)', `${c.acompte.toLocaleString('fr-FR')} ${c.cs}`] : null,
+    c.acompte ? [c.paid > 0 ? 'Acompte versé' : `Acompte (${condFor(c.carId).advance} j)`, `${c.acompte.toLocaleString('fr-FR')} ${c.cs}`] : null,
     (c.total && c.acompte) ? ['Reste à régler', `${c.reste.toLocaleString('fr-FR')} ${c.cs}`] : null,
   ].filter(Boolean) as [string, string][];
 }
@@ -148,7 +155,7 @@ router.get('/:token', async (req, res) => {
   </div>
 
   <h2>Conditions de location</h2>
-  <ul class="cond">${CONDITIONS.map(x => `<li>${ruleText(x, c.carId)}</li>`).join('')}</ul>
+  <ul class="cond">${condList(c).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
 
   <label class="accept"><input type="checkbox" id="acc"/> <span>J'ai lu et j'accepte les conditions de location ci-dessus.</span></label>
 
@@ -208,7 +215,7 @@ router.get('/:token/contrat', async (req, res) => {
   <h2>Détails de la location</h2>
   <table>${rows.map(([l, v]) => `<tr><td class="l">${esc(l)}</td><td class="v">${esc(v)}</td></tr>`).join('')}</table>
   <h2>Conditions de location</h2>
-  <ol>${CONDITIONS.map(x => `<li>${ruleText(x, c.carId)}</li>`).join('')}</ol>
+  <ol>${condList(c).map(x => `<li>${esc(x)}</li>`).join('')}</ol>
   ${signed ? `
   <h2>Validation du locataire</h2>
   <div class="valid">
@@ -301,7 +308,7 @@ router.get('/:token/pdf', async (req, res) => {
   const rowsT: Array<[string, string, boolean]> = [];
   if (c.perDay) rowsT.push(['Tarif / jour', `${c.perDay.toLocaleString('fr-FR')} ${c.cs}`, false]);
   if (c.total) rowsT.push(['Total location', `${c.total.toLocaleString('fr-FR')} ${c.cs}`, false]);
-  if (c.acompte) rowsT.push(['Acompte (3 jours, déduit)', `${c.acompte.toLocaleString('fr-FR')} ${c.cs}`, false]);
+  if (c.acompte) rowsT.push([c.paid > 0 ? 'Acompte versé (déduit)' : `Acompte (${daysTxt(condFor(c.carId).advance)}, déduit)`, `${c.acompte.toLocaleString('fr-FR')} ${c.cs}`, false]);
   rowsT.push(['Reste à régler', `${c.reste.toLocaleString('fr-FR')} ${c.cs}`, true]);
   const boxH = rowsT.length * 18 + 14;
   doc.roundedRect(M, y, CW, boxH, 6).fillAndStroke(SOFT, LINE);
@@ -315,7 +322,7 @@ router.get('/:token/pdf', async (req, res) => {
 
   // ── Conditions ──
   section('Conditions de location');
-  CONDITIONS.map(x => ruleText(x, c.carId)).forEach((x, i) => {
+  condList(c).forEach((x, i) => {
     doc.fillColor('#333').font('Helvetica').fontSize(8.7).text(`${i + 1}.  ${x}`, M, y, { width: CW });
     y = doc.y + 3;
   });
@@ -368,7 +375,7 @@ router.post('/:token', async (req, res) => {
     };
     const passport_url = await up('passport', body.passport);
     const permit_url   = await up('permit', body.permit);
-    const details = { ...(row.details ?? {}), passport_url, permit_url, validated_by: 'documents' };
+    const details = { ...(row.details ?? {}), passport_url, permit_url, validated_by: 'documents', conditions: condNow((await loadContract(token))?.carId) };
     await supabase.from('contract_signatures')
       .update({ status: 'signed', signed_at: new Date().toISOString(), details })
       .eq('id', row.id);
