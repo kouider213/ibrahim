@@ -215,8 +215,8 @@ function analyse(r: Omit<Report, 'strengths' | 'weaknesses' | 'actions' | 'coach
   }
   // Cœur / récupération
   if (sc.recuperation !== undefined) {
-    if (sc.recuperation >= 80) S.push(`Récupération bonne (cœur au repos ${t.rhrAvg || '—'} bpm, VFC ${t.hrvAvg || '—'} ms).`);
-    else if (sc.recuperation < 65) { W.push(`Récupération basse : cœur au repos ${t.rhrAvg || '—'} bpm, VFC ${t.hrvAvg || '—'} ms (moins bien que ta moyenne).`); A.push(`Récup : ${one ? 'demain' : 'les 2 prochains jours'} séance plus légère (-20 % de charge ou moins de séries), eau + sommeil.`); }
+    if (sc.recuperation >= 80) S.push(`Récupération bonne (${heart(t)}).`);
+    else if (sc.recuperation < 65) { W.push(`Récupération basse : ${heart(t)} (moins bien que ta moyenne).`); A.push(`Récup : ${one ? 'demain' : 'les 2 prochains jours'} séance plus légère (-20 % de charge ou moins de séries), eau + sommeil.`); }
   }
   // Séances
   if (one) {
@@ -230,8 +230,8 @@ function analyse(r: Omit<Report, 'strengths' | 'weaknesses' | 'actions' | 'coach
     if (t.sessions >= t.sessionsTarget && t.sessionsTarget) S.push(`Régularité : ${t.sessions} séance${t.sessions > 1 ? 's' : ''} sur ${t.sessionsTarget} prévue${t.sessionsTarget > 1 ? 's' : ''}${partial ? ' à ce jour' : ''}.`);
     else if (t.sessionsTarget) { W.push(`Séances : ${t.sessions} sur ${t.sessionsTarget} prévues.`); A.push(`Séances : bloque tes ${t.sessionsTarget} créneaux dans l'agenda dès dimanche soir, sac prêt la veille.`); }
     if (!partial && r.prev && t.volume && r.prev.volume) (t.volume >= r.prev.volume ? S : W).push(`Volume soulevé : ${fr(t.volume)} kg${arrow(t.volume, r.prev.volume)} vs ${r.kind === 'week' ? 'semaine' : 'mois'} d'avant.`);
-    const zero = ['pecs', 'dos', 'epaules', 'bras', 'jambes'].filter(m => !t.muscleSets[m]);
-    const low = Object.entries(t.muscleSets).filter(([m, n]) => n < (r.kind === 'week' ? 10 : 40) && MUSCLE_FR[m]).map(([m]) => m);
+    const zero = ['pecs', 'dos', 'epaules', 'bras', 'jambes'].filter(m => !t.muscleSets[m] && !(noLegs && m === 'jambes'));
+    const low = Object.entries(t.muscleSets).filter(([m, n]) => n < (r.kind === 'week' ? 10 : 40) && MUSCLE_FR[m] && !(noLegs && m === 'jambes')).map(([m]) => m);
     if (zero.length && partial) { if (r.kind === 'week' && t.sessions) A.push(`Reste à travailler cette semaine : ${zero.map(m => MUSCLE_FR[m]).join(', ')}.`); }
     else if (zero.length) { W.push(`Muscles pas travaillés : ${zero.map(m => MUSCLE_FR[m]).join(', ')}.`); A.push(`Ajoute ${zero.map(m => MUSCLE_FR[m]).join(', ')} : 2 exercices × 3 séries chacun dans tes prochaines séances.`); }
     else if (low.length && r.kind === 'week') A.push(`Pour grossir : vise 10 à 20 séries par semaine sur ${low.map(m => MUSCLE_FR[m]).join(', ')} (tu es en dessous).`);
@@ -284,7 +284,11 @@ export async function reportSeries(kind: Kind, end = localNow().date) {
   });
 }
 
+let noLegs = false;   // sa règle « plus de jambes », relue à chaque bilan
+/** Seulement les mesures qui existent (plus de « cœur au repos — bpm »). */
+export const heart = (t: { rhrAvg?: number | null; hrvAvg?: number | null }): string => [t.rhrAvg ? `cœur au repos ${t.rhrAvg} bpm` : '', t.hrvAvg ? `VFC ${t.hrvAvg} ms` : ''].filter(Boolean).join(', ') || 'mesure de la montre';
 export async function buildReport(kind: Kind, end = localNow().date, withCoach = true): Promise<Report> {
+  noLegs = await import('./sport-coach.js').then(m => m.legsExcluded()).catch(() => false);
   const s = await sources();
   restDays = s.profile.restDays?.length ? s.profile.restDays : [1, 4]; await loadDayKinds();
   const sessTarget = s.profile.sessionsPerWeek || 4;

@@ -20,7 +20,7 @@ const fmtD = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-FR
 
 // « adapte la semaine prochaine / mes séances à partir de lundi », « mauvaise semaine, je me suis pas beaucoup entraîné »
 const ADAPT = /\b(adapt\w*|ajust\w*|refai\w*|reorganis\w*|organis\w*|prepar\w*|planifi\w*|recal\w*|change\w*)\b[^.!?]{0,70}\b(semaine prochaine|prochaines? seances?|seances? (de|du) (la semaine prochaine|lundi)|a partir de lundi|des lundi)\b|\b(semaine prochaine|a partir de lundi|des lundi)\b[^.!?]{0,50}\b(adapt\w*|ajust\w*|seances?|sport|programme|entrainements?)\b/;
-const BAD = /\b(mauvaise|sale|grosse|dure|pourrie|compliquee|difficile|nulle) semaine\b|\bsemaine (de merde|pourrie|difficile|compliquee|ratee|nulle|chargee)\b|\bpas (beaucoup|trop|assez|bcp|vraiment) (ete |)(m'?|me )?entrain\w*|\b(rate|loupe|manque|saute)\w* (mes |des |plusieurs |pas mal de |beaucoup de |toutes mes )?(seances?|entrainements?|jours de sport)\b|\bpas pu (aller a la salle|m'?entrain\w*|faire (mon|du) sport)\b/;
+const BAD = /\b(mauvaise|sale|grosse|dure|pourrie|compliquee|difficile|nulle) semaine\b|\bsemaine (de merde|pourrie|difficile|compliquee|ratee|nulle|chargee)\b|\bpas (beaucoup|trop|assez|bcp|vraiment) (ete |)(m'?|me )?entrain\w*|\bcette semaine\b[^.!?]{0,30}\bpas (ete |pu )?(aller )?(m'? ?|me )?(entrain\w*|a la salle|au sport)|\b(rate|loupe|manque|saute)\w* (mes |des |plusieurs |pas mal de |beaucoup de |toutes mes )?(seances?|entrainements?|jours de sport)\b|\bpas pu (aller a la salle|m'?entrain\w*|faire (mon|du) sport)\b/;
 const SPORTY = /\b(sport|seances?|salle|entrain\w*|muscu|programme)\b/;
 
 export function isWeekTalk(msg: string): boolean {
@@ -94,6 +94,11 @@ async function adaptNextWeek(msg: string): Promise<{ text: string; done: number;
 }
 
 /** Consigne (+ action faite) à poser à côté du message — '' si le message ne parle ni de sa semaine ni de son travail. */
+/** Raison donnée après « car / parce que », sans la suite de la phrase. */
+export function weekWhy(msg: string): string {
+  const m = /\b(?:car|parce qu[e'’]|puisque|vu qu[e'’]|à cause d[e'’u])\s*(.{4,80}?)(?=\s+et\s+(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|demain|la semaine)|[.!?,;\n]|$)/i.exec(stripCtx(msg));
+  return m?.[1]?.trim() ?? '';
+}
 export async function weekCoachHint(msg: string, o: { sandbox?: boolean } = {}): Promise<{ hint: string; acted: boolean }> {
   const week = isWeekTalk(msg), work = isWorkTalk(msg);
   if (!week && !work) return { hint: '', acted: false };
@@ -109,6 +114,9 @@ export async function weekCoachHint(msg: string, o: { sandbox?: boolean } = {}):
 
   let acted = false;
   if (week) {
+    const why = weekWhy(msg);
+    const ok = why && !o.sandbox && /\bcette semaine\b/.test(norm(msg)) ? await import('./sport-coach.js').then(m => m.excuseMissed(from, today, why)).catch(() => [] as string[]) : [];
+    if (ok.length) parts.push(`DÉJÀ NOTÉ PAR LE CODE : séances de cette semaine pas faites (${ok.map(fmtD).join(', ')}) = « ${why} ». S'il dit aussi qu'un jour à venir est impossible (« lundi je peux pas »), appelle sport_coach skip pour CE jour avec SA raison exacte. Ce ne sont plus des séances ratées : aucun reproche. Si la raison concerne un proche, demande de ses nouvelles ; lui n'est PAS malade.`);
     const r = o.sandbox ? { text: '(banc : semaine non replanifiée)', done: 0, planned: 0 } : await adaptNextWeek(msg).catch(e => ({ text: `❌ Semaine prochaine pas replanifiée : ${e instanceof Error ? e.message : e}`, done: 0, planned: 0 }));
     acted = !/^❌/.test(r.text) && !o.sandbox;
     parts.push(`DÉJÀ FAIT PAR LE CODE pour ce message (n'appelle PAS sport_coach / forme pour replanifier la semaine, c'est fait) :\n${r.text}`,

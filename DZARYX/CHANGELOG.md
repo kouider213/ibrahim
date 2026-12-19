@@ -1,3 +1,9 @@
+## 19/12/2026 — Photos du site réparées, sécurité, finitions
+- **Photos de voitures absentes du site** : Supabase avait coupé son redimensionnement (erreur 403). Le site redimensionne lui-même (`/photo/<largeur>/…`, `pages/api/photo.js`), repli sur l'original. 65 Ko → 16 Ko par photo.
+- Site : Next.js 14.0.0 → 14.2.35 (failles connues corrigées) et dépendances à jour sans rupture. Reste à prévoir : Next 16 et jsPDF 4 (changements majeurs).
+- Téléphone : boutons de langue plus grands, plus de zoom forcé à la saisie sur iPhone, bouton WhatsApp nommé pour les lecteurs d'écran. Titres Google raccourcis.
+- Dzaryx : « résa » et « retard » reconnus comme des questions sur l'activité : un chiffre inventé est bloqué.
+
 ## 19/12/2026 — v415 : conditions par ville et par pays, aucun effet avant l'ouverture
 
 **Règle : tant que Kouider n'ouvre pas une ville, rien ne change nulle part.** Priorité des conditions : ville > pays > générales (l'Algérie suit les générales, un autre pays jamais). Conditions d'origine = textes identiques au caractère près (34 pages sur 34 comparées à la version en ligne).
@@ -49,6 +55,13 @@ Tests : `agencies`, `conditions`, `rental-rules`, `options-fik` (590 contrôles)
 - App : bouton « Chercher pour un client ». Chacun ne voit que ses propres recherches (l'associé ne voit pas les clients de Kouider).
 - « Un souci constant du détail » n'est plus lu comme une panne.
 - Fichiers : `flip-order.ts`, `ClientSearch.tsx`. Test : `flip-order.test.ts`.
+
+## 19/12/2026 — Suivi personnel et coach : ce qui est dit est vraiment noté
+- Réponse à un rappel notée par le code ; une confirmation sans action réelle est bloquée, une vraie n'est plus coupée.
+- Une entrée de suivi doit venir de ses mots.
+- Pause du réveil : mauvaise année corrigée, un seul jour futur possible.
+- Séances non faites avec une raison : plus comptées comme ratées. Bilans : muscles exclus par ses règles ignorés, mesures absentes masquées.
+- Point du jour : jamais deux fois le même client.
 
 ## 19/12/2026 — Achat-revente version pro (app v412)
 Défauts trouvés sur de vraies annonces et corrigés :

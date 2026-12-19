@@ -892,6 +892,8 @@ export async function frCommand(raw: string, sessionId = 'telegram_kouider'): Pr
   // « SÉANCE EN COURS … Santé » + « réponse WhatsApp … send » restaient et déclenchaient privacy(). Tous les blocs [..] de tête sont retirés (stripCtx).
   const msg = stripCtx(raw);
   if (!msg) return null;
+  // Réponse à un rappel de suivi → notée par le code
+  if (!/houari|karim|assoc/i.test(SID)) { const inj = await (await import('./forme.js')).injectionSaid(msg, raw).catch(() => null); if (inj) return { text: inj, direct: true }; }
   // 13/11 : « mauvaise semaine, adapte la semaine prochaine » → coach de semaine dans l'orchestrateur (action + conseils), pas une commande courte
   if ((await import('./coach-week.js')).isWeekTalk(msg)) return null;
   // 01/12 : saisie rapide « Duster 18-25/12 Samir 0661… 35 € » → réservation créée (planning.ts)

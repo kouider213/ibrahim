@@ -7,6 +7,9 @@
 
 ## Bugs Ouverts 🔴
 
+### B080 — Photos de voitures absentes du site ✅ FIXÉ (19/12)
+Supabase `render/image` renvoyait 403 « feature not enabled ». Le site redimensionne lui-même, repli sur l'original. `pages/api/photo.js`, `lib/img.js`.
+
 ### B079 — Mots de Kouider remplacés avant le cerveau, humeur « en colère » à tort ✅ FIXÉ (17/12)
 SYNONYM_MAP / SHORT_EXPAND changeaient le sens ; detectMood() lisait aussi les notifications collées devant. normalizer.ts, context-builder.ts, strip-ctx.ts. Tests : engine-v2.test.ts, reveil-17-12.test.ts.
 

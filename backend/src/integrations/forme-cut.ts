@@ -288,7 +288,8 @@ export async function formeSnapshot(): Promise<string> {
     import('./forme.js').then(m => m.readPhotos('kouider')).catch(() => []),
   ]);
   const lastPh = [...photos].reverse().find(p => p.analysis && p.analysis.visible !== 'non');
-  const notTrained = ins ? Object.entries(ins.sets).filter(([, n]) => n === 0).map(([m]) => m) : [];
+  const noLegs = await import('./sport-coach.js').then(m => m.legsExcluded()).catch(() => false);
+  const notTrained = ins ? Object.entries(ins.sets).filter(([m, n]) => n === 0 && !(noLegs && /jambes/i.test(m))).map(([m]) => m) : [];
   const bits = [
     sport?.done ? `Sport aujourd'hui : FAIT (${sport.done.note?.startsWith('Fait en vrai') ? sport.done.note.split('·')[0]!.replace('Fait en vrai : ', '') : await import('./sport-coach.js').then(m => m.sessionLabel(sport.done!)).catch(() => 'séance')}${sport.done.durationMin ? `, ${sport.done.durationMin} min` : ''})` : sport?.planned ? `Sport aujourd'hui : prévu, pas encore fait (${String(sport.planned).split('\n')[0]!.slice(0, 80)})` : 'Pas de sport prévu aujourd\'hui',
     ins ? `semaine ${ins.week.done}/${ins.week.target} séances${notTrained.length ? `, muscles pas travaillés en 7 j : ${notTrained.join(', ')}` : ''}` : '',

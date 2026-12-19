@@ -191,6 +191,7 @@ export async function processMessage(
   imageMime   = 'image/jpeg',
   actor:        OrgMember = DEFAULT_MEMBER,
 ): Promise<OrchestratorResponse> {
+  await import('../integrations/turn-channel.js').then(async t => t.setTurnSaid((await import('../integrations/strip-ctx.js')).stripCtx(userMessage))).catch(() => {});
   const res = await processMessageInner(userMessage, sessionId, textOnly, imageBase64, imageMime, actor);
   // 14/11 panier de compléments : liens accueil/Google → vraies pages produit (le code répare, le cerveau n'avait que l'accueil)
   try {
@@ -991,7 +992,7 @@ INTERDIT : lui dire de rentrer chez lui ou de quitter le travail, proposer d'app
         const em = await compat.runClaudeEmergency(() => chatWithTools(ctx.messages, agentSystemExtra, sessionId, onToolStart, onToolDone, onTextChunk, imageBase64, imageMime, agentRoute.agentTools), 'faible').catch(e => { console.error('[claude-emergency] faible — échec :', e instanceof Error ? e.message : e); return null; });
         if (em?.text) {
           console.warn(`[claude-emergency] faible : gros Gemini épuisés → réponse Claude Haiku session=${sessionId}`);
-          const emText = oranize(localizeGuardMessage(phantomGuard(guardResponse(em.text, userMessage, requestId), [...(em.toolsExecuted ?? []), ...codeActions], userMessage, requestId), null, guardLang), actor);
+          const emText = oranize(localizeGuardMessage(phantomGuard(guardResponse(em.text, userMessage, requestId, em.toolsExecuted), [...(em.toolsExecuted ?? []), ...codeActions], userMessage, requestId), null, guardLang), actor);
           _io?.emit(SOCKET_EVENTS.TEXT_COMPLETE, { sessionId, text: emText });
           saveConversationTurn(sessionId, 'assistant', emText, { tools: (em.toolsExecuted ?? []).map((t: { name: string; success: boolean }) => `${t.name} ${t.success ? '✅' : '❌'}`) }).catch(() => {});
           _io?.emit(SOCKET_EVENTS.STATUS, { status: 'idle', sessionId });
@@ -1034,14 +1035,14 @@ INTERDIT : lui dire de rentrer chez lui ou de quitter le travail, proposer d'app
         redis.incr(`provider:calls:${today}:agentic-${agRes.provider}`).catch(() => {});
         redis.incr(`provider:fallback:${today}:agentic-${agRes.provider}:success`).catch(() => {});
         console.warn(`[MOBILE_RUNTIME] channel=${source_channel} session=${sessionId} provider=agentic-${agRes.provider} fast_path=false fallback=true router_used=true legacy=false`);
-        let agGuarded = guardResponse(agRes.text, userMessage, requestId);
+        let agGuarded = guardResponse(agRes.text, userMessage, requestId, agRes.toolsExecuted);
         let agPhantom = phantomGuard(agGuarded, [...agRes.toolsExecuted, ...codeActions], userMessage, requestId);
         // 21/11 : « Plus jamais tu m'appelle mon rebeu » → « j'ai annulé ton appel » inventé → message mort « ⚠️ Je n'ai pas
         // exécuté cette action ». Comme le cerveau principal : 1 relance qui relit SON message et agit vraiment ou répond simplement.
         if (agPhantom === PHANTOM_REFUSAL) {
           const again = await runAg(`${agentSystemExtra ?? ''}\n\n[OBLIGATOIRE À CE TOUR : ton brouillon affirmait une action faite SANS outil. Relis SON DERNIER message mot à mot : « ${userMessage.slice(-300)} ». Comprends-le comme un humain (sens le plus naturel ; « m'appelle X » peut vouloir dire « me nommer X »). Ne traite pas les sujets des messages précédents. Si une action est demandée, appelle l'outil qui la fait ; sinon réponds simplement, sans prétendre avoir fait quoi que ce soit. Si c'est vraiment ambigu, pose UNE question courte.]`, [...skip]).catch(() => null);
           if (again?.text) {
-            const g = guardResponse(again.text, userMessage, requestId);
+            const g = guardResponse(again.text, userMessage, requestId, again.toolsExecuted);
             const p = phantomGuard(g, [...again.toolsExecuted, ...codeActions], userMessage, requestId);
             if (p !== PHANTOM_REFUSAL) { agRes = again; agGuarded = g; agPhantom = p; console.log(`[orch:${requestId}] agentic phantom retry SUCCESS`); }
           }
@@ -1117,7 +1118,7 @@ INTERDIT : lui dire de rentrer chez lui ou de quitter le travail, proposer d'app
       const compat = await import('../integrations/anthropic-compat.js');
       const em = await compat.runClaudeEmergency(() => chatWithTools(ctx.messages, agentSystemExtra, sessionId, onToolStart, onToolDone, onTextChunk, imageBase64, imageMime, agentRoute.agentTools)).catch(e => { console.error('[claude-emergency] échec :', e instanceof Error ? e.message : e); return null; });
       if (em?.text) {
-        const emText = oranize(localizeGuardMessage(phantomGuard(guardResponse(em.text, userMessage, requestId), [...(em.toolsExecuted ?? []), ...codeActions], userMessage, requestId), null, guardLang), actor);
+        const emText = oranize(localizeGuardMessage(phantomGuard(guardResponse(em.text, userMessage, requestId, em.toolsExecuted), [...(em.toolsExecuted ?? []), ...codeActions], userMessage, requestId), null, guardLang), actor);
         _io?.emit(SOCKET_EVENTS.TEXT_COMPLETE, { sessionId, text: emText });
         saveConversationTurn(sessionId, 'assistant', emText, { tools: (em.toolsExecuted ?? []).map((t: { name: string; success: boolean }) => `${t.name} ${t.success ? '✅' : '❌'}`) }).catch(() => {});
         _io?.emit(SOCKET_EVENTS.STATUS, { status: 'idle', sessionId });
@@ -1140,7 +1141,7 @@ INTERDIT : lui dire de rentrer chez lui ou de quitter le travail, proposer d'app
 
   // ── Pipeline de garde réutilisable (appel principal + retry) ──────────────
   const runGuards = (resp: typeof response) => {
-    const g1 = guardResponse(resp.text, userMessage, requestId);
+    const g1 = guardResponse(resp.text, userMessage, requestId, resp.toolsExecuted);
     const g2 = applyScopeGuard(g1, userMessage, requestId);
     const g3 = phantomGuard(g2, [...resp.toolsExecuted, ...codeActions], userMessage, requestId);
     // Quand le context-builder a pré-injecté de VRAIES données (finance / flotte / résas),

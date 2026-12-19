@@ -981,11 +981,21 @@ async function undoOverrun(s: LibState, date: string): Promise<string> {
   return `↩️ Dépassement du ${fmtDate(date)} effacé${days ? ` et palier remis à sa date (prochaine baisse le ${fmtDate(s.steps.find(st => st.from > date)?.from ?? date)})` : ''}. `;
 }
 
+/** Une entrée n'est notée que si elle vient vraiment de ses mots. */
+export function medEntryOk(action: string, input: Record<string, unknown>, said?: string): boolean {
+  const INJ = /inject|piq[ûu]re|\b(ventre|cuisse|bras)\s+(gauche|droite?)\b/i, own = `${String(input['note'] ?? '')} ${said ?? ''}`;
+  if (action === 'prise') return !INJ.test(own) || looksLikeMedText(said ?? '');
+  if (action !== 'symptomes') return true;
+  const has = (Array.isArray(input['symptoms']) && input['symptoms'].length > 0) || String(input['note'] ?? '').trim() !== '';
+  return has || (input['score'] != null && (said === undefined || /\d|\bz[ée]ro\b|\b(un|deux|trois|quatre|cinq|six|sept|huit|neuf|dix)\b/i.test(said)));
+}
 export async function liberteTool(input: Record<string, unknown>, sessionId?: string): Promise<string> {
   if (/houari/i.test(sessionId ?? '')) return '❌ Réservé à Kouider.';
   const action = String(input['action'] ?? 'status');
   let s = await getLib();
   const { date: today, hhmm } = localNow();
+  const said = (await import('./turn-channel.js')).turnSaid();
+  if (!medEntryOk(action, input, said)) return '❌ RIEN noté ici : son message ne parle pas de ça. Une injection → outil forme (action log, kind injection, site, date). Ne dis pas « noté » sans cet outil.';
 
   if (action === 'start') {
     if (s?.active && !s.finishedAt && input['restart'] !== true) return `Programme déjà en cours :\n${statusText(await libOverview())}\n(restart:true pour le recommencer.)`;
