@@ -1,5 +1,6 @@
 ﻿import PDFDocument from 'pdfkit';
-import { ruleText } from './rental-rules.js';
+import { condFor, ruleText, waShow } from './rental-rules.js';
+import { condLines } from './agencies-core.js';
 import { carPlace } from './agencies-core.js';
 import { relinkText } from './private-files.js';
 import Anthropic from '@anthropic-ai/sdk';
@@ -162,6 +163,7 @@ function buildPDF(booking: Record<string, unknown>, passport: Record<string, str
     const paid    = Number(booking['paid_amount']   ?? 0);
     const daily   = days > 0 ? Math.round(total / days) : total;
     const refNo   = `BK-${new Date().getFullYear()}-${String(booking['id'] ?? '').slice(-6).toUpperCase()}`;
+    const carId = String((booking as Record<string, unknown>)['car_id'] ?? ''), cur = (booking as Record<string, unknown>)['currency'] === 'DZD' ? 'DA' : 'EUR';
     const emitted = new Date().toLocaleDateString('fr-FR');
 
     // ── EN-TÊTE ──────────────────────────────────────────────────
@@ -214,9 +216,9 @@ function buildPDF(booking: Record<string, unknown>, passport: Record<string, str
 
     // ── TARIF ────────────────────────────────────────────────────
     sectionTitle(doc, 'TARIFICATION');
-    row(doc, 'Prix par jour',   `${daily} EUR`);
-    rowBold(doc, 'TOTAL',       `${total} EUR`);
-    rowBold(doc, 'Caution versee', paid > 0 ? `${paid} EUR` : 'Aucune');
+    row(doc, 'Prix par jour',   `${daily} ${cur}`);
+    rowBold(doc, 'TOTAL',       `${total} ${cur}`);
+    rowBold(doc, 'Acompte verse', paid > 0 ? `${paid} ${cur}` : 'Aucun');
 
     doc.moveDown(0.6);
 
@@ -225,15 +227,15 @@ function buildPDF(booking: Record<string, unknown>, passport: Record<string, str
     if (paid > 0 && reste > 0) {
       doc.font('Helvetica').fontSize(10).fillColor('#222222')
         .text(
-          `Un montant de ${paid} EUR a ete verse a titre de caution afin de reserver le vehicule. Le reste de ${reste} EUR est a regler a la restitution des cles.`,
+          `Un acompte de ${paid} ${cur} a ete verse pour reserver le vehicule. Le reste de ${reste} ${cur} est a regler a la remise des cles.`,
           55, doc.y, { width: 490 },
         );
-    } else if (paid >= total) {
+    } else if (total > 0 && paid >= total) {
       doc.font('Helvetica').fontSize(10).fillColor('#222222')
         .text('Le montant total a ete regle integralement.', 55, doc.y, { width: 490 });
     } else {
       doc.font('Helvetica').fontSize(10).fillColor('#222222')
-        .text(`Le montant total de ${total} EUR est a regler a la restitution des cles.`, 55, doc.y, { width: 490 });
+        .text(`Le montant total de ${total} ${cur} est a regler a la remise des cles.`, 55, doc.y, { width: 490 });
     }
 
     doc.moveDown(1);
@@ -245,7 +247,8 @@ function buildPDF(booking: Record<string, unknown>, passport: Record<string, str
       .text(ruleText('2. Le passeport du locataire est conserve par l\'agence pendant toute la duree de la location.', String((booking as Record<string, unknown>)['car_id'] ?? '')))
       .text('3. Tout depassement de la date de retour sera facture au tarif journalier en vigueur.')
       .text("4. L'agence decline toute responsabilite en cas d'infraction commise pendant la location.")
-      .text('5. En cas de panne ou accident, contacter immediatement l\'agence.');
+      .text(`5. En cas de panne ou accident, contacter immediatement l'agence : WhatsApp ${waShow(carId)}.`)
+      .text(condLines(condFor(carId)).map((l, i) => `${i + 6}. ${l}`).join('\n'));
 
     doc.moveDown(1.5);
 

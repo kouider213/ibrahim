@@ -1,3 +1,36 @@
+## 19/12/2026 — v415 : conditions par ville et par pays, aucun effet avant l'ouverture
+
+**Règle : tant que Kouider n'ouvre pas une ville, rien ne change nulle part.** Priorité des conditions : ville > pays > générales (l'Algérie suit les générales, un autre pays jamais). Conditions d'origine = textes identiques au caractère près (34 pages sur 34 comparées à la version en ligne).
+
+**Aucun effet avant l'ouverture**
+1. Ville en préparation : rien de publié. 2. Ses voitures restent louées à Oran. 3. Choix « la laisser louée » ou « la cacher du site ». 4. État « cachée » visible dans la ville. 5. PARC : « prévue pour X » au lieu de la ville. 6. Espagnol absent du menu sans ville d'Espagne ouverte. 7. `?lang=es` et langue mémorisée sans effet avant. 8. Voiture déjà réservée à Oran : assignable en préparation. 9. Ouverture refusée si ses voitures ont des locations à Oran. 10. Fermeture : ses voitures ne reviennent pas seules à Oran.
+
+**Conditions réglables**
+11. Caution. 12. Acompte en jours. 13. Durée minimum. 14. Kilomètres par jour. 15. Prix du kilomètre en plus. 16. Prix de l'aéroport. 17. Assurance. 18. Années de permis. 19. Monnaie. 20. Condition libre en français. 21. En arabe, anglais, espagnol. 22. Niveau général. 23. Niveau pays. 24. Niveau ville. 25. Champ vide = règle du dessus, montrée en gris. 26. Valeur impossible refusée avec son nom. 27. Euros et dinars jamais mélangés. 28. Confirmation avant de changer les conditions générales. 29. Retour à l'origine en vidant un champ.
+
+**Numéros et adresses**
+30. WhatsApp par ville vérifié. 31. Téléphone par ville. 32. E-mail par ville vérifié. 33. Indicatif ajouté tout seul. 34. Numéro faux refusé, jamais effacé en silence. 35. Numéros affichés lisiblement. 36. Numéro principal changé sur le site : messages, contrats et bons suivent. 37. Drapeau algérien seulement sur un numéro algérien. 38. Le téléphone d'Oran n'apparaît plus dans une autre ville. 39. Fiche Google : numéro et e-mail lus dans les réglages.
+
+**Site**
+40. Accueil. 41. Liste des voitures. 42. Fiche voiture. 43. Page d'une ville. 44. Question « toutes les conditions » sur la page d'une ville. 45. Page Conditions : choix de la ville. 46. Page Conditions : liste de la ville. 47. FAQ. 48. FAQ lue par Google. 49. Conditions générales de vente. 50. À propos. 51. Contact. 52. Investir. 53. Packs. 54. Pages Google (location, aéroport, conciergerie). 55. Titres et résumés Google. 56. Résumés de partage WhatsApp et Facebook. 57. Fiche pour les IA (llms.txt). 58. Contexte du robot du site. 59. Toutes les pages reçoivent les réglages dès le premier affichage. 60. Base muette : derniers réglages connus gardés. 61. Contrat PDF du site.
+
+**Réservation**
+62. Durée minimum de la ville. 63. Durée vérifiée aussi par le serveur. 64. Prix de l'aéroport ajouté au total. 65. Conditions lues avant d'envoyer. 66. Récapitulatif à jour. 67. Refus du serveur expliqué au client. 68. Prix enregistré jamais sous le prix affiché. 69. Monnaie enregistrée. 70. Textes de durée en 4 langues, accords compris.
+
+**Messages au client**
+71. E-mails de location en espagnol. 72. Rappel de la veille dans la langue du client (il partait toujours en français). 73. Rappel de la veille avec la ville de la voiture. 74. Confirmation WhatsApp : acompte de la ville. 75. Caution annoncée dans la confirmation. 76. Conditions en plus annoncées. 77. Confirmation en espagnol. 78. Refus en espagnol. 79. Acompte jamais supérieur au total.
+
+**Contrats et bons**
+80. Clause « Conditions particulières ». 81. Conditions figées à la signature. 82. Monnaie de la réservation. 83. « Acompte versé » au lieu de « Caution versée ». 84. WhatsApp de la ville. 85. Adresse et téléphone de la ville sur le bon. 86. Conditions listées sur le bon.
+
+**Dzaryx**
+87. Réponses WhatsApp. 88. Réponses TikTok. 89. Pubs et idées TikTok. 90. Widget du site. 91. Articles du blog. 92. Relances clients. 93. Calcul de l'acompte. 94. Options FIK. 95. Outil : conditions par pays. 96. Outil : conditions générales complètes. 97. Les conditions de chaque ville connues par tous les cerveaux. 98. Vérification d'ouverture reformulée.
+
+**App**
+99. AGENCES : liste des conditions par pays. 100. Fiche unique de conditions. 101. Téléphone et e-mail dans les infos. 102. PARC renvoie vers AGENCES pour les autres conditions.
+
+Tests : `agencies`, `conditions`, `rental-rules`, `options-fik` (590 contrôles), réservation complète à Oran et Barcelone, 4 PDF.
+
 ## 19/12/2026 — Agences : prêt pour d'autres villes et d'autres pays (app v414)
 - Nouvelle page AGENCES et outil Telegram `agences` : préparer une ville en privé, lui donner ses voitures, l'ouvrir quand tout est vérifié. 65 villes d'Algérie et d'Espagne déjà remplies, les autres s'ajoutent à la main (8 pays).
 - Ville en préparation = invisible partout. Ouverture refusée tant qu'il manque une info, une voiture ou une vérification. Voiture louée = impossible de la changer de ville.

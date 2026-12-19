@@ -8,7 +8,7 @@
 export interface Agency {
   id: string; country: string; city: string; city_ar: string; city_en: string; city_es: string;
   airport: string; airport_ar: string; airport_en: string; airport_es: string; iata: string;
-  address: string; maps_url: string; whatsapp: string; court: string; min_age: number | null; passport: boolean | null;
+  address: string; maps_url: string; whatsapp: string; phone: string; email: string; court: string; min_age: number | null; passport: boolean | null; cond: CondPatch;
 }
 interface Names { fr: string; ar: string; en: string; es: string }
 export interface Country { name: Names; en: string; de: string; the: string; tz: string; prefix: string; reg: string }
@@ -63,6 +63,156 @@ export function placeText(s: string, a?: Agency | null): string {
   return t;
 }
 
+// ── CONDITIONS QUI CHANGENT SELON LA VILLE (19/12) : caution, acompte, durée, kilomètres, aéroport, assurance, permis ──
+// Les textes restent écrits avec les conditions d'origine ; condText() les adapte. Conditions d'origine = texte inchangé, au caractère près.
+export type Insurance = 'full' | 'basic' | 'none';
+export interface Cond { deposit: number; advance: number; min_days: number; km_day: number; km_extra: number; airport_fee: number; insurance: Insurance; licence_years: number; cur: 'EUR' | 'DZD'; note: string; note_ar: string; note_en: string; note_es: string }
+export type CondPatch = Partial<Cond>;
+type L = 'fr' | 'ar' | 'en' | 'es';
+export const ORIGIN: Cond = { deposit: 0, advance: 3, min_days: 4, km_day: 0, km_extra: 0, airport_fee: 0, insurance: 'full', licence_years: 0, cur: 'EUR', note: '', note_ar: '', note_en: '', note_es: '' };
+const LIMITS: Record<string, [number, number, boolean]> = { deposit: [0, 1_000_000, false], advance: [0, 30, true], min_days: [1, 60, true], km_day: [0, 2000, true], km_extra: [0, 1000, false], airport_fee: [0, 100_000, false], licence_years: [0, 20, true] };
+/** Ne garde que les conditions valables et vraiment réglées (le reste suit la règle du dessus). */
+export function cleanCond(x: unknown): CondPatch {
+  const r = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>, o: Record<string, unknown> = {};
+  for (const [k, [min, max, int]] of Object.entries(LIMITS)) { const v = r[k]; if (v == null || v === '' || typeof v === 'boolean') continue; const n = Number(v); if (Number.isFinite(n) && n >= min && n <= max) o[k] = int ? Math.round(n) : Math.round(n * 100) / 100; }
+  if (['full', 'basic', 'none'].includes(String(r['insurance']))) o['insurance'] = r['insurance'];
+  if (r['cur'] === 'EUR' || r['cur'] === 'DZD') o['cur'] = r['cur'];
+  for (const k of ['note', 'note_ar', 'note_en', 'note_es']) { const v = String(r[k] ?? '').replace(/[\u0000-\u0008]/g, '').trim().slice(0, 400); if (v) o[k] = v; }
+  return o as CondPatch;
+}
+export const condIsOrigin = (c: Cond): boolean => (Object.keys(ORIGIN) as Array<keyof Cond>).every(k => k === 'cur' || c[k] === ORIGIN[k]);
+const numTxt = (n: number, l: L) => { const [a, b] = String(n).split('.'); return a!.replace(/\B(?=(\d{3})+(?!\d))/g, l === 'en' ? ',' : l === 'es' ? '.' : ' ') + (b ? (l === 'en' ? '.' : ',') + b.padEnd(2, '0') : ''); };
+export const money = (n: number, cur: string, l: L = 'fr'): string => { const v = numTxt(n, l); return cur === 'DZD' ? (l === 'ar' ? `${v} دج` : `${v} DA`) : l === 'en' ? `€${v}` : l === 'ar' ? `${v} يورو` : `${v} €`; };
+export const daysTxt = (n: number, l: L = 'fr'): string => l === 'fr' ? `${n} jour${n > 1 ? 's' : ''}` : l === 'en' ? `${n} day${n > 1 ? 's' : ''}` : l === 'es' ? `${n} día${n > 1 ? 's' : ''}` : n === 1 ? 'يوم واحد' : n === 2 ? 'يومين' : n <= 10 ? `${n} أيام` : `${n} يوماً`;
+const up = (s: string) => s.replace(/^./, x => x.toUpperCase());
+/** Les conditions d'une ville, en lignes claires (page conditions, page de la ville, cerveaux, contrat). */
+export function condLines(c: Cond, l: L = 'fr'): string[] {
+  const m = (n: number) => money(n, c.cur, l), d = daysTxt(c.advance, l), k = c.km_day, x = c.km_extra;
+  const T: Record<L, string[]> = {
+    fr: [c.deposit ? `Caution de ${m(c.deposit)}, rendue au retour du véhicule.` : 'Aucune caution demandée.', c.advance ? `Acompte de ${d} de location pour confirmer, déduit du total.` : 'Aucun acompte demandé.', `Durée minimum : ${daysTxt(c.min_days, l)}.`,
+      k ? `${numTxt(k, l)} km par jour inclus${x ? `, puis ${m(x)} par kilomètre en plus` : ''}.` : 'Kilométrage illimité.', c.airport_fee ? `Remise ou retour à l'aéroport : ${m(c.airport_fee)} par trajet.` : 'Remise et retour à l\'aéroport offerts.',
+      { full: 'Assurance tous risques incluse.', basic: 'Assurance au tiers incluse.', none: 'Assurance en supplément.' }[c.insurance]],
+    en: [c.deposit ? `Security deposit of ${m(c.deposit)}, refunded when the car is returned.` : 'No security deposit.', c.advance ? `Advance payment of ${d} of rental to confirm, deducted from the total.` : 'No advance payment.', `Minimum rental: ${daysTxt(c.min_days, l)}.`,
+      k ? `${numTxt(k, l)} km per day included${x ? `, then ${m(x)} per extra kilometre` : ''}.` : 'Unlimited mileage.', c.airport_fee ? `Airport pick-up or return: ${m(c.airport_fee)} per trip.` : 'Free airport pick-up and return.',
+      { full: 'Comprehensive insurance included.', basic: 'Third-party insurance included.', none: 'Insurance at extra cost.' }[c.insurance]],
+    es: [c.deposit ? `Fianza de ${m(c.deposit)}, devuelta al entregar el vehículo.` : 'Sin fianza.', c.advance ? `Anticipo de ${d} de alquiler para confirmar, descontado del total.` : 'Sin anticipo.', `Duración mínima: ${daysTxt(c.min_days, l)}.`,
+      k ? `${numTxt(k, l)} km al día incluidos${x ? `, después ${m(x)} por kilómetro adicional` : ''}.` : 'Kilometraje ilimitado.', c.airport_fee ? `Entrega o devolución en el aeropuerto: ${m(c.airport_fee)} por trayecto.` : 'Entrega y devolución en el aeropuerto gratis.',
+      { full: 'Seguro a todo riesgo incluido.', basic: 'Seguro a terceros incluido.', none: 'Seguro con suplemento.' }[c.insurance]],
+    ar: [c.deposit ? `كفالة ${m(c.deposit)} تُرجع عند إعادة السيارة.` : 'بدون كفالة.', c.advance ? `تسبيق ${d} كراء للتأكيد، يُخصم من المجموع.` : 'بدون تسبيق.', `أقل مدة للكراء: ${daysTxt(c.min_days, l)}.`,
+      k ? `${k} كم في اليوم مشمولة${x ? `، ثم ${m(x)} لكل كيلومتر إضافي` : ''}.` : 'كيلومتراج غير محدود.', c.airport_fee ? `التسليم أو الإرجاع في المطار: ${m(c.airport_fee)} لكل مرة.` : 'التسليم والإرجاع في المطار مجاناً.',
+      { full: 'تأمين شامل مشمول.', basic: 'تأمين ضد الغير مشمول.', none: 'التأمين بمبلغ إضافي.' }[c.insurance]],
+  };
+  return [...T[l], ...extraLines(c, l)];
+}
+/** Conditions en plus (aucun texte d'origine n'en parle) : à ajouter aux listes et au contrat. [] à l'origine. */
+export function extraLines(c: Cond, l: L = 'fr'): string[] {
+  const y = c.licence_years, note = (l === 'fr' ? c.note : c[`note_${l}`]) || c.note;
+  return [...(y ? [{ fr: `Permis de conduire obtenu depuis au moins ${y} an${y > 1 ? 's' : ''}.`, en: `Driving licence held for at least ${y} year${y > 1 ? 's' : ''}.`, es: `Carné de conducir con al menos ${y} año${y > 1 ? 's' : ''} de antigüedad.`, ar: `رخصة سياقة منذ ${y === 1 ? 'سنة' : y === 2 ? 'سنتين' : y <= 10 ? `${y} سنوات` : `${y} سنة`} على الأقل.` }[l]] : []),
+    ...(note ? [/[.!?؟]$/.test(note) ? note : `${note}.`] : [])];
+}
+const SPLIT = /((?:[.!?؟;؛]+(?=\s|$)|[\n•·|]|\s[—–]\s)\s*)/;
+/** Remplace phrase par phrase : f renvoie la phrase changée, null = phrase enlevée. */
+function bySentence(t: string, f: (s: string) => string | null): string {
+  const p = t.split(SPLIT); let out = '';
+  for (let i = 0; i < p.length; i += 2) { const s = p[i]!, r = s.trim() ? f(s) : s; if (r === null) { out = out.replace(/\s[—–]\s*$/, p[i + 1]?.trim() || ''); if (p[i + 1]?.includes('\n') && !out.endsWith('\n')) out += '\n'; continue; } out += r + (p[i + 1] ?? ''); }
+  return out;
+}
+/** Oui ↔ non au début d'une réponse quand la condition s'inverse (« Non, le kilométrage est illimité » → « Oui, … »). */
+const FLIP: Record<string, string> = { non: 'Oui', NON: 'OUI', Non: 'Oui', Oui: 'Non', OUI: 'NON', No: 'Yes', Yes: 'No', 'لا': 'نعم', 'نعم': 'لا', 'Sí': 'No' };
+const FLIPRE = /(^|→\s*|»\s*)(NON|Non|OUI|Oui|No|Yes|Sí|لا|نعم)(?=\s*[,.،:—])/;
+export const condText = (s: string, c?: Cond | null): string => !c || !s || condIsOrigin(c) ? s : s.split('\n').map(l => condLine(l, c)).join('\n');   // ligne par ligne : une question et sa réponse restent ensemble
+function condLine(s: string, c: Cond): string {
+  if (!s.trim() || /^\s*هل[^؟]*؟\s*$/.test(s)) return s;
+  const isEs = /[¿¡ñ]|\b(?:alquiler|fianza|coche|anticipo|kilometraje|seguro|días|entrega|años|pasaporte|aeropuerto)\b/i.test(s);
+  const flip = (x: string) => x.replace(FLIPRE, (_m, a: string, w: string) => a + (w === 'No' && isEs ? 'Sí' : FLIP[w] ?? w));
+  let t = s;
+  if (c.deposit > 0) {
+    const M = (l: L) => money(c.deposit, c.cur, l);
+    const full: Record<L, string> = { fr: `caution de ${M('fr')}, rendue au retour`, en: `security deposit of ${M('en')}, refunded on return`, es: `fianza de ${M('es')}, devuelta al final`, ar: `كفالة ${M('ar')} تُرجع عند إعادة السيارة` };
+    const short: Record<L, string> = { fr: `caution de ${M('fr')}`, en: `${M('en')} security deposit`, es: `fianza de ${M('es')}`, ar: `كفالة ${M('ar')}` };
+    const hasNo = /\b(?:sans|aucune?|z[ée]ro|pas de|ni)\b[^.\n]{0,25}\b(?:caution|d[ée]p[ôo]t|garantie)\b|aucun argent bloqu|aucune somme bloqu|\bno[- ](?:security )?deposit|\bwithout (?:a |any )?(?:security )?deposit|zero deposit|no money blocked|\bsin (?:ninguna )?fianza|ning[uú]n(?:a)? (?:fianza|dep[óo]sito|dinero bloqueado)|cero dep[óo]sito|no pedimos[^.]*fianza|no hay fianza|بدون (?:أي )?(?:كفالة|ضمان)|لا (?:نطلب )?(?:أي )?(?:كفالة|وديعة|ضمان)|لا تُ?حجز أي كفالة|لا (?:توجد|كاين) كفالة|ما ?كانش كفالة|صفر (?:كفالة|ضمان)|لا يوجد ضمان|لا مبلغ محجوز|بلا (?:كفالة|ضمان)/i;
+    if (hasNo.test(t)) {
+      let said = false;
+      t = flip(t);
+      t = bySentence(t, x => {
+        if (/(?:contrairement|la (?:plupart|majorit[ée]) des (?:agences|loueurs)|unlike most|a diferencia|خلافاً|على عكس)/i.test(x)) return said ? null : (said = true, up(full[/[\u0600-\u06ff]/.test(x) ? 'ar' : /unlike/i.test(x) ? 'en' : /diferencia/i.test(x) ? 'es' : 'fr']));
+        if (!hasNo.test(x)) return x;
+        let y = x
+          .replace(/\b[Aa]ucune caution(?=\s+n['’])/g, '\u0003').replace(/(\b[Aa]ucune caution|\b[Pp]as de caution|\b[Ss]ans (?:aucune )?caution|\b[Zz]éro caution)(?:\s+(?:exig[ée]e|demand[ée]e|requise|bloqu[ée]e(?: sur votre (?:compte|carte))?|à verser|à bloquer))?/g, (_m, w: string, i: number) => { const cap = /^[A-Z]/.test(w), head = i === 0 || /[,:(]\s*$/.test(x.slice(0, i)); return /sans/i.test(w) && !head ? `avec une ${short.fr}` : /pas|aucune|z/i.test(w) && !head && /\bn['’e]/.test(x.slice(0, i)) ? '\u0003' : cap ? up(short.fr) : short.fr; })
+          .replace(/\b([Nn])o[- ]deposit (car rentals?|rentals?)/g, (_m: string, _n: string, w: string) => `${w} with a ${short.en}`)
+          .replace(/\bwith no deposit/g, `with a ${short.en}`).replace(/(\b[Nn]o (?:security )?deposit|\b[Ww]ithout (?:a |any )?(?:security )?deposit)(?:\s+(?:required|asked|needed|blocked))?/g, (_m, _w: string, i: number) => i === 0 || /[,:(]\s*$/.test(x.slice(0, i)) ? short.en : /\b(?:for|ask|is|there)\s*$/.test(x.slice(0, i)) ? '\u0003' : `with a ${short.en}`)
+          .replace(/(\b[Ss]in (?:ninguna )?fianza)/g, (_m: string, _a: string, i: number) => i === 0 ? up(short.es) : /[,:(]\s*$/.test(x.slice(0, i)) ? short.es : `con ${short.es}`)
+          .replace(/بدون (?:أي )?(?:كفالة|ضمان)/g, (_w: string, i: number) => i === 0 || /[،:(]\s*$/.test(x.slice(0, i)) ? short.ar : `ب${short.ar}`);
+        if (!/\u0003/.test(y) && !hasNo.test(y)) { if (y !== x && y.trim().length <= short.fr.length + 12 && said) return null; said = true; return y; }
+        if (said) return null;
+        said = true; const l: L = /[\u0600-\u06ff]/.test(x) ? 'ar' : isEs ? 'es' : /\b(?:the|deposit|we|your|no money)\b/i.test(x) ? 'en' : 'fr', lead = x.match(/^\s*(?:[-✅❓•]\s*|(?:❓[^→]*→\s*)?(?:OUI|NON|Oui|Non|Yes|No|Sí|نعم|لا)[,،:]\s*)/)?.[0] ?? '';
+        y = lead + (lead.trim().endsWith(',') || lead.trim().endsWith('،') ? full[l] : up(full[l])); return y;
+      });
+    }
+  }
+  if (c.km_day > 0) {
+    const n = c.km_day, F: Record<L, string> = { fr: `${numTxt(n, 'fr')} km par jour inclus`, en: `${numTxt(n, 'en')} km per day included`, es: `${numTxt(n, 'es')} km al día incluidos`, ar: `${n} كم في اليوم مشمولة` };
+    const unl = /(?:kilom[ée]trages?|\bkm)\s+(?:est\s+)?illimit|illimit[ée][^.\n]{0,20}kilom|pas de limite de kilom|unlimited (?:mileage|km)|mileage is unlimited|kilometraje (?:es )?ilimitado|km ilimitados|(?:كيلومتراج|كيلومترات|المسافة|الكيلومتراج|الكيلومترات)[^.،\n]{0,12}غير محدودة?/i;
+    if (unl.test(t)) {
+      t = flip(t).replace(/\s*[—–-]\s*pas de limite de kilom[èe]tres(?:,\s*aucun suppl[ée]ment(?: kilom[ée]trique)?)?/gi, '').replace(/(kilom[ée]trages? (?:est )?(?:illimit[ée]s?)),?\s*aucun suppl[ée]ment(?: kilom[ée]trique)?/gi, '$1')
+        .replace(/kilom[ée]trage est illimit[ée]/gi, () => `kilométrage est limité à ${numTxt(n, 'fr')} km par jour`).replace(/kilom[ée]trages? illimit[ée]s?(?: (?:compris|inclus))?|\bkm illimit[ée]s?/gi, () => F.fr)
+        .replace(/mileage is unlimited/gi, `mileage is limited to ${n} km per day`).replace(/unlimited (?:mileage|km)(?: included)?/gi, F.en)
+        .replace(/kilometraje es ilimitado/gi, `kilometraje está limitado a ${n} km al día`).replace(/kilometraje ilimitado(?: incluido)?|km ilimitados/gi, F.es)
+        .replace(/(المسافة|الكيلومتراج|الكيلومترات) غير محدودة?/g, `$1 محدودة بـ ${n} كم في اليوم`).replace(/(?:كيلومتراج|كيلومترات) غير محدودة?/g, F.ar);
+    }
+  }
+  if (c.advance !== 3) {
+    const n = c.advance, adv = /acompte|avance|\bd[ée]duit|deposit|advance|anticipo|señal|تسبيق|تسبقة|عربون/i;
+    const none: Record<L, string> = { fr: 'Aucun acompte demandé', en: 'No advance payment', es: 'Sin anticipo', ar: 'بدون تسبيق' };
+    const three = /(?<![\d.,])3(?=[\s-]*(?:j\b|jours?|rental days?|days?|day\b|d[íi]as?|أيام))/;
+    if (adv.test(t) && three.test(t)) {
+      if (!n) t = flip(t);
+      t = bySentence(t, x => !adv.test(t) || !three.test(x) || (!adv.test(x) && !/location|rental|كراء|alquiler/i.test(x)) ? x
+        : !n ? `${x.match(/^\s*(?:[-✅•]\s*|(?:❓[^→]*→\s*)?(?:OUI|NON|Oui|Non|Yes|No)[,:]\s*)?/)?.[0] ?? ''}${none[/[\u0600-\u06ff]/.test(x) ? 'ar' : isEs ? 'es' : /rental|day/i.test(x) ? 'en' : 'fr']}`
+          : x.replace(/(?<![\d.,])3 أيام/g, daysTxt(n, 'ar')).replace(/(?<![\d.,])3-day/g, `${n}-day`).replace(/(?<![\d.,])3(\s*)(jours?|rental days?|days?|d[íi]as?)/g, (_m, sp: string, w: string) => `${n}${sp}${w.replace(/s$/, '')}${n > 1 ? 's' : ''}`).replace(/(?<![\d.,])3(?= ?j\b)/g, String(n)));
+    }
+    if (!n) t = t.replace(/^Acompte (?:requis|n[ée]cessaire|obligatoire)$/i, none.fr).replace(/^Anticipo necesario$/i, none.es).replace(/^Deposit required$/i, none.en);
+  }
+  if (c.min_days !== 4) {
+    const n = c.min_days, min = /minim|partir de|at least|from|desde|أقل|الأدنى|ابتداء|على الأقل/i;
+    t = bySentence(t, x => !min.test(x) ? x : x.replace(/(?<![\d.,])4 أيام/g, daysTxt(n, 'ar')).replace(/(?<![\d.,])4 (jours?|days?|d[íi]as?)/g, (_m, w: string) => `${n} ${w.replace(/s$/, '')}${n > 1 ? 's' : ''}`));
+  }
+  if (c.airport_fee > 0) {
+    const f = (l: L) => money(c.airport_fee, c.cur, l), site = /a[ée]roport|livraison|airport|aeropuerto|entrega|مطار|توصيل/i;
+    t = bySentence(t, x => !site.test(x) ? x : (/si[èe]ge|rehausseur|baby seat|silla|مقعد/i.test(x) ? x : x.replace(/\((?:gratuite?|offerte?)\)/gi, `(${f('fr')} par trajet)`))
+     .replace(/\b(livraison|remise)( est)? (?:gratuite|offerte)/gi, (_m, w: string, e = '') => `${w}${e} payante (${f('fr')} par trajet)`).replace(/(a[ée]roport d['’]Oran) offerte?/gi, `$1 (${f('fr')} par trajet)`).replace(/(livraison[^.\n]{0,60}?)\b(?:gratuite|offerte)\b/gi, `$1payante (${f('fr')} par trajet)`)
+      .replace(/\bfree(?= (?:airport )?(?:delivery|pick-?up|handover))/gi, w => `${w[0] === 'F' ? 'Paid' : 'paid'} (${f('en')} per trip)`).replace(/(delivery|airport)([^.\n]{0,20}?) (?:is |for )free/gi, `$1$2 costs ${f('en')} per trip`)
+      .replace(/(entrega)( es)? (?:gratis|gratuita)/gi, `$1$2 de pago (${f('es')} por trayecto)`).replace(/(aeropuerto[^.\n]{0,30}?) gratis/gi, `$1: ${f('es')} por trayecto`)
+      .replace(/(التوصيل|التسليم) مجاني?اً?/g, `$1 بـ ${f('ar')} لكل مرة`).replace(/\(?(?:ال)?مجان(?:ي|اً|ا)\)?/g, `(${f('ar')} لكل مرة)`));
+  }
+  if (c.insurance !== 'full') {
+    const b = c.insurance === 'basic';
+    t = t.replace(/assurance tous risques( incluse| comprise)?/gi, (m, i = '') => `${m[0]}ssurance ${b ? `au tiers${i}` : 'en supplément'}`).replace(/\btous risques\b/gi, b ? 'au tiers' : 'assurance en supplément')
+      .replace(/\b(comprehensive) insurance( included)?/gi, (m, _w, i = '') => b ? `${m[0] === 'C' ? 'T' : 't'}hird-party insurance${i}` : `${m[0] === 'C' ? 'I' : 'i'}nsurance at extra cost`).replace(/\bfully insured\b/gi, b ? 'Third-party insured' : 'Insurance at extra cost')
+      .replace(/seguro a todo riesgo( incluido)?/gi, (m, i = '') => `${m[0]}eguro ${b ? `a terceros${i}` : 'con suplemento'}`).replace(/\ba todo riesgo\b/gi, b ? 'a terceros' : 'con suplemento').replace(/تأمين شامل(?: مشمول)?/g, b ? 'تأمين ضد الغير مشمول' : 'التأمين بمبلغ إضافي');
+    if (!b) t = t.replace(/(assurance)( est)? (?:incluse|comprise)(?: dans le prix(?: de location)?)?(?:\s*[,—–-]+\s*(?:pas de|aucun) suppl[ée]ment(?: assurance)?)?/gi, '$1$2 en supplément').replace(/insurance (?:is )?included/gi, m => `${m[0]}nsurance at extra cost`).replace(/seguro incluido/gi, m => `${m[0]}eguro con suplemento`).replace(/(?:ال)?تأمين (?:ال)?مشمولا?/g, 'التأمين بمبلغ إضافي');
+  }
+  return t.replace(/[\u0003]/g, '').replace(/ {2,}/g, m => (s.includes(m) ? m : ' '));
+}
+/** Numéro de téléphone saisi comme il vient → chiffres internationaux (« 0551 23 45 67 » à Alger → 213551234567). '' = vide, null = pas un vrai numéro. */
+const NATIONAL: Record<string, [number, number]> = { DZ: [8, 9], ES: [9, 9], FR: [9, 9], PT: [9, 9], IT: [8, 11], TN: [8, 8], MA: [9, 9], TR: [10, 10] };
+export function phoneDigits(raw: unknown, country: string): string | null {
+  const s = String(raw ?? '').trim(); if (!s) return '';
+  if (/[a-z\u0600-\u065f\u066e-\u06ef]/i.test(s)) return null;
+  const intl = /^\s*(?:\+|00)/.test(s), d = s.replace(/\(0\)/g, '').replace(/\D/g, '').replace(/^00/, ''), p = COUNTRIES[country]?.prefix ?? '213', [min, max] = NATIONAL[country] ?? [7, 12];
+  const good = (x: string) => { const c = Object.entries(COUNTRIES).find(([, v]) => x.startsWith(v.prefix)); if (!c) return x.length >= 9 && x.length <= 15; const n = x.length - c[1].prefix.length, [a, b] = NATIONAL[c[0]]!; return n >= a && n <= b; };
+  if (intl) return good(d) ? d : null;
+  const loc = country === 'IT' ? d : d.replace(/^0/, '');
+  if (loc.length >= min && loc.length <= max && (d.startsWith('0') || !d.startsWith(p) || loc.length < p.length + min)) return p + loc;
+  return d.length >= 10 && !d.startsWith('0') && good(d) ? d : null;
+}
+/** 213551234567 → +213 551 23 45 67 */
+export function phoneShow(d: string): string {
+  const p = [...Object.values(COUNTRIES).map(c => c.prefix), '32', '44', '49', '41', '1'].sort((a, b) => b.length - a.length).find(x => d.startsWith(x)); if (!d) return ''; if (!p) return `+${d}`;
+  const n = d.slice(p.length); return `+${p} ${n.length === 9 && (p === '33') ? n.replace(/^(\d)(\d\d)(\d\d)(\d\d)(\d\d)$/, '$1 $2 $3 $4 $5') : n.length === 8 ? n.replace(/(\d\d)(?=\d)/g, '$1 ') : n.replace(/^(\d{3})(?=\d)/, '$1 ').replace(/(\d\d)(?=(\d\d)+$)/g, '$1 ').replace(/\s+/g, ' ')}`;
+}
+export const emailOk = (s: string): boolean => /^[^\s@<>"']+@[^\s@<>"']+\.[a-z]{2,}$/i.test(s);
+
 // ── Agences ouvertes, en mémoire (relues avec les conditions de location, rental-rules.ts) ──
 export interface AgencyState { list: Agency[]; cars: Record<string, string>; hidden: string[] }
 export const EMPTY: AgencyState = { list: [], cars: {}, hidden: [] };
@@ -76,8 +226,8 @@ export function cleanAgency(x: unknown): Agency | null {
   const url = str(r['maps_url'], 400);
   return { id, country, city, city_ar: str(r['city_ar'], 60) || city, city_en: str(r['city_en'], 60) || city, city_es: str(r['city_es'], 60) || city,
     airport: str(r['airport'], 60), airport_ar: str(r['airport_ar'], 60), airport_en: str(r['airport_en'], 60), airport_es: str(r['airport_es'], 60), iata: /^[A-Z]{3}$/.test(str(r['iata'])) ? str(r['iata']) : '',
-    address: str(r['address'], 200), maps_url: /^https:\/\//.test(url) ? url : '', whatsapp: str(r['whatsapp'], 24).replace(/\D/g, ''), court: str(r['court'], 160),
-    min_age: ageOk(r['min_age']), passport: typeof r['passport'] === 'boolean' ? r['passport'] : null };
+    address: str(r['address'], 200), maps_url: /^https:\/\//.test(url) ? url : '', whatsapp: phoneDigits(str(r['whatsapp'], 30), country) ?? '', phone: phoneDigits(str(r['phone'], 30), country) ?? '', email: emailOk(str(r['email'], 120)) ? str(r['email'], 120) : '', court: str(r['court'], 160),
+    min_age: ageOk(r['min_age']), passport: typeof r['passport'] === 'boolean' ? r['passport'] : null, cond: cleanCond(r['cond']) };
 }
 export function cleanState(raw: unknown): AgencyState {
   const r = (raw && typeof raw === 'object' ? raw : {}) as { list?: unknown; cars?: unknown; hidden?: unknown };
@@ -103,11 +253,11 @@ export const agencyIn = (text: string): Agency | null => {
   return cur.list.find(a => [a.city, a.city_en, a.city_es].some(c => t.includes(` ${n(c).replace(/[^a-z0-9]+/g, ' ')} `)) || text.includes(a.city_ar)) ?? null;
 };
 /** Bloc pour les cerveaux qui répondent aux clients. '' tant qu'il n'y a qu'Oran. */
-export function agenciesPrompt(base: { min_age: number; passport: boolean }, nameOf: (id: string) => string = () => ''): string {
+export function agenciesPrompt(base: { min_age: number; passport: boolean }, nameOf: (id: string) => string = () => '', condOf: (a: Agency) => Cond = a => ({ ...ORIGIN, ...a.cond })): string {
   if (!cur.list.length) return '';
   return `\nNOS AGENCES (les textes ci-dessus décrivent ORAN ; pour un client qui parle d'une autre ville, remplace par CES infos) :\n${cur.list.map(a => {
     const cars = Object.entries(cur.cars).filter(([, v]) => v === a.id).map(([c]) => nameOf(c)).filter(Boolean), c = COUNTRIES[a.country]!;
-    return `• ${a.city} (${c.name.fr}) : agence ${a.address}${a.maps_url ? ` (${a.maps_url})` : ''} ; livraison gratuite à l'aéroport ${deCity(a.airport || a.city)}${a.whatsapp ? ` ; WhatsApp +${a.whatsapp}` : ''} ; âge minimum ${a.min_age ?? base.min_age} ans ; passeport ${a.passport ?? base.passport ? 'conservé pendant la location' : 'vérifié puis rendu tout de suite'}${cars.length ? ` ; voitures de cette agence : ${cars.join(', ')}` : ''}.`;
+    return `• ${a.city} (${c.name.fr}) : agence ${a.address}${a.maps_url ? ` (${a.maps_url})` : ''} ; aéroport ${deCity(a.airport || a.city)}${a.whatsapp ? ` ; WhatsApp ${phoneShow(a.whatsapp)}` : ''}${a.phone ? ` ; téléphone ${phoneShow(a.phone)}` : ''}${a.email ? ` ; e-mail ${a.email}` : ''} ; âge minimum ${a.min_age ?? base.min_age} ans ; passeport ${a.passport ?? base.passport ? 'conservé pendant la location' : 'vérifié puis rendu tout de suite'}${cars.length ? ` ; voitures de cette agence : ${cars.join(', ')}` : ''}. Conditions de cette ville : ${condLines(condOf(a)).join(' ')}`;
   }).join('\n')}\nUne voiture se prend et se rend dans SA ville. Ville du client pas claire → demande-lui quelle ville. Ville sans agence → dis gentiment qu'on n'y loue pas encore, n'en promets pas l'ouverture.`;
 }
 
@@ -134,6 +284,6 @@ export const slug = (s: string): string => s.normalize('NFD').replace(/[\u0300-\
 const OTHER_AIR: Record<string, P> = { Oran: ['Oran', 'وهران', 'Oran', 'Orán', 'ORN'], 'Mécheria': ['Mécheria', 'المشرية', 'Mecheria', 'Mecheria', 'MZW'] };
 const preset = (country: string, l: P[]) => l.map((p): Agency => {
   const air = p[5] ? (l.find(x => x[0] === p[5]) ?? OTHER_AIR[p[5]]!) : p;
-  return { id: slug(p[0]), country, city: p[0], city_ar: p[1], city_en: p[2], city_es: p[3], airport: air[0], airport_ar: air[1], airport_en: air[2], airport_es: air[3], iata: p[4], address: '', maps_url: '', whatsapp: '', court: '', min_age: null, passport: country === 'DZ' ? null : false };
+  return { id: slug(p[0]), country, city: p[0], city_ar: p[1], city_en: p[2], city_es: p[3], airport: air[0], airport_ar: air[1], airport_en: air[2], airport_es: air[3], iata: p[4], address: '', maps_url: '', whatsapp: '', phone: '', email: '', court: '', min_age: null, passport: null, cond: {} };
 });
 export const PRESETS: Agency[] = [...preset('DZ', DZ), ...preset('ES', ES)];

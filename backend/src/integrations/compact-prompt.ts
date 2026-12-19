@@ -1,3 +1,4 @@
+import { ruleText } from './rental-rules.js';
 /**
  * Prompt court pour Groq (free tier = 8 000 tokens/minute, le SYSTEM_PROMPT
  * complet en fait déjà ~9 000 → 413 « Request too large »).
@@ -28,5 +29,5 @@ export function groqSystemPrompt(fullPrompt: string, systemExtra = '', budgetTok
   const extraBudget = Math.max(0, budgetTokens * 3.2 - COMPACT_SYSTEM_PROMPT.length - 60);
   const extra = systemExtra.length > extraBudget ? systemExtra.slice(0, extraBudget) + '…' : systemExtra;
   const today = new Date().toLocaleDateString('fr-FR', { timeZone: 'Africa/Algiers', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-  return [COMPACT_SYSTEM_PROMPT, `Aujourd'hui : ${today}.`, extra].filter(Boolean).join('\n\n');
+  return [ruleText(COMPACT_SYSTEM_PROMPT), `Aujourd'hui : ${today}.`, extra].filter(Boolean).join('\n\n');
 }

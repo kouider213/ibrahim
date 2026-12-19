@@ -1588,22 +1588,29 @@ export interface TiktokGrowth {
 }
 
 // ── AGENCES (19/12) : les villes où on loue. Chaque action renvoie la vue à jour. Compte Kouider seulement.
+/** Conditions d'une location (caution, acompte…). Champ absent = la règle du dessus (pays, puis conditions générales). */
+export interface RentCond { deposit: number; advance: number; min_days: number; km_day: number; km_extra: number; airport_fee: number; insurance: 'full' | 'basic' | 'none'; licence_years: number; cur: 'EUR' | 'DZD'; note: string; note_ar: string; note_en: string; note_es: string }
+export interface AgencyRule { min_age: number | null; passport: boolean | null; cond: Partial<RentCond> }
 export interface Agency {
-  id: string; country: string; country_name: string; city: string; city_ar: string; city_en: string; city_es: string; airport: string; address: string; maps_url: string; whatsapp: string; court: string;
+  id: string; country: string; country_name: string; city: string; city_ar: string; city_en: string; city_es: string; airport: string; address: string; maps_url: string; whatsapp: string; phone: string; email: string; court: string;
+  cond: Partial<RentCond>; base: { min_age: number; passport: boolean; cond: RentCond }; lines: string[];
   min_age: number | null; passport: boolean | null; open: boolean; manager: string; manager_phone: string; notes: string; cars: string[]; bookings: number;
   steps: Array<{ id: string; label: string; ok: boolean; kind: 'info' | 'cars' | 'check' }>;
 }
 export interface AgenciesView {
-  oran: { cars: number; bookings: number }; list: Agency[];
-  cars: Array<{ id: string; name: string; image_url: string | null; agency: string; ready: boolean }>;
-  presets: Array<{ id: string; city: string; country: string; airport: string }>; countries: Array<{ id: string; name: string; prefix: string }>;
+  oran: { cars: number; bookings: number; min_age: number; passport: boolean; cond: Partial<RentCond>; lines: string[] }; origin: RentCond; list: Agency[];
+  cars: Array<{ id: string; name: string; image_url: string | null; agency: string; hidden: boolean; ready: boolean }>;
+  presets: Array<{ id: string; city: string; country: string; airport: string }>; countries: Array<{ id: string; name: string; prefix: string; rule: AgencyRule | null; lines: string[] }>;
 }
 const ag = (path: string, method = 'GET', body?: object) => apiFetch<AgenciesView>(`/api/agencies${path}`, { method, ...(body ? { body: JSON.stringify(body) } : {}) });
 export const agencies = {
   view: () => ag(''),
   add: (city: string, country: string) => ag('', 'POST', { city, country }),
   edit: (id: string, b: Record<string, unknown>) => ag(`/${encodeURIComponent(id)}`, 'PUT', b),
-  car: (car_id: string, agency: string) => ag('/cars', 'POST', { car_id, agency }),
+  car: (car_id: string, agency: string, hide?: boolean) => ag('/cars', 'POST', { car_id, agency, ...(hide === undefined ? {} : { hide }) }),
+  /** Conditions générales : Oran et toute l'Algérie. */
+  conditions: (b: Record<string, unknown>) => ag('/conditions', 'PUT', b),
+  country: (id: string, b: Record<string, unknown>) => ag(`/country/${encodeURIComponent(id)}`, 'PUT', b),
   open: (id: string) => ag(`/${encodeURIComponent(id)}/open`, 'POST'),
   close: (id: string) => ag(`/${encodeURIComponent(id)}/close`, 'POST'),
   del: (id: string) => ag(`/${encodeURIComponent(id)}`, 'DELETE'),

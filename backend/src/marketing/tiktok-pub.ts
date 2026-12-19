@@ -1,3 +1,4 @@
+import { waShow } from '../integrations/rental-rules.js';
 import { isOran } from '../integrations/agencies-core.js';
 import { stripCtx } from '../integrations/strip-ctx.js';
 /**
@@ -837,9 +838,9 @@ export async function resendLatestPub(maxAgeH = 72): Promise<string | null> {
   const caption = `${base}${bio}`.trim();
   const at = new Date(job.updatedAt).toLocaleTimeString('fr-FR', { timeZone: 'Europe/Brussels', hour: '2-digit', minute: '2-digit' });
   await queueTelegramMessage(`🎬 Ta pub TikTok « ${job.title} » (prête à ${at}) — à partager telle quelle`, undefined, 'kouider', { url: job.url!, name: 'pub-tiktok-fik.mp4' });
-  await queueTelegramMessage(['✍️ Légende à copier-coller :', '', caption, '', '📞 Numéro FIK à mettre en bio : +32 466 31 14 69 (WhatsApp)'].join('\n'));
+  await queueTelegramMessage(['✍️ Légende à copier-coller :', '', caption, '', `📞 Numéro FIK à mettre en bio : ${waShow()} (WhatsApp)`].join('\n'));
   return `📲 Je te renvoie ta dernière pub TikTok « ${job.title} » (prête à ${at}) + la légende à coller, juste ici sur Telegram.\n` +
-    `TikTok → + → Importer → choisis la vidéo → colle la légende → Publier. Numéro en bio : +32 466 31 14 69.`;
+    `TikTok → + → Importer → choisis la vidéo → colle la légende → Publier. Numéro en bio : ${waShow()}.`;
 }
 
 /** 📲 06/11 « Je partager la pub TikTok » voulait dire « J'AI partagé la pub » (info, pas une demande) → on note la pub comme
@@ -861,7 +862,7 @@ export async function markPubPosted(): Promise<string> {
   await kvSet('pub:posted', JSON.stringify(list.slice(0, 100)), 365 * 86_400).catch(() => {});   // 01/12 : gardé 1 an (anti-doublon)
   const name = job && !already ? ` « ${job.title} »` : '';
   return `🔥 Bien joué ! C'est noté : ta pub${name} est en ligne sur TikTok.\n` +
-    `👉 La 1re heure compte le plus : réponds vite aux commentaires et épingle celui avec le numéro (+32 466 31 14 69).\n` +
+    `👉 La 1re heure compte le plus : réponds vite aux commentaires et épingle celui avec le numéro (${waShow()}).\n` +
     `Demain envoie-moi une capture des vues, je te dirai ce qui marche.`;
 }
 

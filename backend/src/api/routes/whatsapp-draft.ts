@@ -1,3 +1,4 @@
+import { ruleText } from '../../integrations/rental-rules.js';
 // Assistant WhatsApp rédactionnel : Dzaryx rédige une réponse client dans sa langue.
 // LLM gratuit (Groq → OpenAI fallback). POST /api/whatsapp/draft
 import { Router } from 'express';
@@ -16,7 +17,7 @@ const LANG_NAME: Record<string, string> = {
 async function draft(clientMsg: string, context: string, lang: string, tone: string): Promise<{ ok: boolean; reply?: string; error?: string }> {
   const langName = LANG_NAME[lang] ?? LANG_NAME.fr;
   const sys =
-    `Tu es l'assistant de "Fik Conciergerie" (Oran, Algérie) : location de voitures sans caution, vente véhicules, ` +
+    `Tu es l'assistant de "Fik Conciergerie" (Oran, Algérie) : location de voitures ${ruleText('sans caution').replace(/^caution/, 'avec caution')}, vente véhicules, ` +
     `immobilier, packs séjour, au service de la diaspora algérienne. ` +
     `Rédige UNE réponse WhatsApp à envoyer au client, en ${langName}. ` +
     `Ton ${tone || 'professionnel et chaleureux'}, concis (style WhatsApp, 2-5 phrases), poli, orienté solution. ` +

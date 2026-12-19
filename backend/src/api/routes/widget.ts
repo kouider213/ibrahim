@@ -1,6 +1,6 @@
 ﻿import { Router } from 'express';
 import { agencyOf, isHidden } from '../../integrations/agencies-core.js';
-import { ruleText, rulesPrompt } from '../../integrations/rental-rules.js';
+import { ruleText, rulesPrompt, waFor } from '../../integrations/rental-rules.js';
 import { env } from '../../config/env.js';
 import { supabase } from '../../integrations/supabase.js';
 import { callGroq, isGroqAvailable } from '../../integrations/llm-router.js';
@@ -250,7 +250,7 @@ function buildWidgetScript(backendUrl: string): string {
   window.__IbrahimWidget = true;
 
   var BACKEND = '${backendUrl}';
-  var WA_URL  = 'https://wa.me/32466311469';
+  var WA_URL  = 'https://wa.me/${waFor()}';
   var history = [];
   var isOpen  = false;
 
