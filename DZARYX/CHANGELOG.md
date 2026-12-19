@@ -1,3 +1,18 @@
+## 19/12/2026 — Achat-revente version pro (app v412)
+Défauts trouvés sur de vraies annonces et corrigés :
+- Annonces 2ememain lues en entier (avant : coupées vers 150 caractères, un moteur qui tremble pouvait passer pour une bonne affaire).
+- Garages 2ememain reconnus (avant : tous comptés comme particuliers, ce qui gonflait le prix de revente).
+- Frais cachés du vendeur comptés (contrôle technique, pack de livraison), voitures à l'étranger repérées, « témoin moteur », « ne fonctionne plus » et utilitaires détectés, annonce vide ou contradictoire jamais « Va la voir ».
+- Distance retrouvée par le nom de la ville (avant : absente sur 33 annonces sur 60).
+Nouveau :
+- Note sur 100 et pourquoi, trois scénarios, argent à sortir, offres dans l'ordre, messages FR/NL, points faibles connus, itinéraire, partage, comparateur, tri, recherche, « nouvelles ».
+- Onglets Estimer (n'importe quelle voiture) et Marché (modèles qui rapportent, délais, bilan des ventes).
+- Voitures suivies : visite dans l'agenda, 17 contrôles sur place, défaut trouvé = prix maximum recalculé, contrôle du Car-Pass par texte collé, étapes, offres reçues, baisses conseillées, prévu contre réel, annonce de revente FR/NL, contrat PDF, registre Excel.
+- Réglages : sans diesel, particuliers, automatique, autorisées à Bruxelles, distance, impôts, alerte immédiate.
+- Outil Telegram `achat_revente` : cote, marche, visite, defaut, offre, carpass, annonce, contrat, registre, bilan.
+- Car-Pass : le site interdit les robots, donc jamais ouvert automatiquement. Dzaryx n'écrit jamais au vendeur.
+- Fichiers : `flip-signals.ts`, `flip-docs.ts`, `components/flip/*`. Test : `flip-pro.test.ts`.
+
 ## 18/12/2026 — L'associé gère FIK depuis l'app, avec ses notifications (app v404)
 - Nouveau service `assoc-notifs.ts` : toutes les 3 min (et tout de suite à chaque message client), il relit DANS LE CONTEXTE DE L'ASSOCIÉ ce que ses pages montrent et le prévient de ce qui a changé (demandes site / WhatsApp / TikTok, client qui attend depuis 1 h, locations, paiements, agenda, tâches FIK, avis, pubs, vidéos prêtes, achat-revente, démarchage, messages d'équipe, résumé 8 h et 19 h). Jamais de copie d'un message de Kouider.
 - Page NOTIFICATIONS (associé) : activation en un geste, historique, choix de ce qui sonne. 1er passage : les dernières demandes y sont déjà.

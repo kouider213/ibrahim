@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import { requireMobileAuth } from '../middleware/auth.js';
-import { FlipError, flipAct, flipAdd, flipAnalyse, flipHide, flipScan, flipScanning, flipShow, flipView, setFlipCfg } from '../../integrations/flip.js';
+import { FlipError, flipAct, flipAdd, flipAnalyse, flipCote, flipDeal, flipDeals, flipHide, flipScan, flipScanning, flipShow, flipUnhide, flipView, setFlipCfg } from '../../integrations/flip.js';
+import { contractPdf, registerXlsx, saleAd } from '../../integrations/flip-docs.js';
+import { assocActive, assocName } from '../../auth/associate.js';
 
 // Page ACHAT-REVENTE (18/12) : Kouider + son associé (qui ne voit que les voitures partagées).
 const router = Router();
@@ -20,6 +22,12 @@ router.post('/scan', on(async () => { const already = flipScanning(); if (!alrea
 // Lecture à fond : 20 à 60 s. Pas fini en 20 s → l'app redemande, la même analyse continue
 router.post('/analyse', on(async b => { const r = await Promise.race([flipAnalyse(b), new Promise<null>(x => setTimeout(() => x(null), 20_000))]); return r ? { offer: await flipShow(r) } : { pending: true }; }));
 router.post('/hide', on(async b => { await flipHide(String(b['id'] ?? '')); return { ok: true }; }));
+router.post('/unhide', on(() => flipUnhide()));
+router.post('/cote', on(b => flipCote(b)));
+// Documents : annonce prête, contrat PDF (rien n'est gardé), registre Excel
+router.post('/registre', on(async () => registerXlsx(await flipDeals(), assocActive() ? assocName() : null)));
+router.post('/deals/:id/annonce', on(async (_b, p) => saleAd(await flipDeal(p['id']!))));
+router.post('/deals/:id/contrat', on(async (b, p) => contractPdf(await flipDeal(p['id']!), b)));
 router.post('/cfg', on(async b => ({ cfg: await setFlipCfg(b) })));
 router.post('/deals', on(b => flipAdd(b)));
 router.post('/deals/:id/:act', on((b, p) => flipAct(p['id']!, p['act']!, b)));

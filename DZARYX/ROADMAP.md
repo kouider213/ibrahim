@@ -5,6 +5,9 @@
 
 ---
 
+
+> ✅ 19/12/2026 — Achat-revente version pro (app v412)
+
 ## Santé connectée à Dzaryx (✅ 16/12/2026)
 - ✅ Onglet Santé de FORME, score expliqué, même état lu par Dzaryx partout
 

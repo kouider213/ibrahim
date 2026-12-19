@@ -2,9 +2,12 @@
 
 > **CE FICHIER EST MIS À JOUR À CHAQUE FIN DE SESSION.**
 > Tout agent AI lit ce fichier EN PREMIER pour savoir où en est le projet.
-> Dernière mise à jour : **2026-12-17**.
+> Dernière mise à jour : **2026-12-19**.
 
 ---
+
+## ⚡ Session 2026-12-19 — Achat-revente version pro
+- App v412 + backend : voir CHANGELOG. Les anciennes annonces sont relues en entier à la recherche suivante.
 
 ## ⚡ Session 2026-12-17 — audit FORME + Dzaryx
 - App v397 + backend : 3 séances + bonus, repas oubliés, whey en 1 geste, messages groupés (12h30 / 21h15), clients refusés, vitesse. Voir CHANGELOG.
