@@ -26,7 +26,7 @@ export const KARIM_TOUR: TourStep[] = [
   tool('fleet', 'Parc location', 'Les voitures à louer : photos, prix par jour, description. Touche une voiture pour la modifier, ou ajoute-en une.'),
   tool('immo', 'Immobilier', 'Les appartements et maisons, en location ou à vendre. Tu peux en ajouter un, avec ses photos.'),
   tool('vente', 'Vente auto', 'Les voitures à vendre sur le site FIK : prix d\'achat, prix de vente et bénéfice.'),
-  tool('flip', 'Achat-revente', 'Les voitures pas chères trouvées sur AutoScout24 et 2ememain, avec le vrai bénéfice une fois les frais et réparations payés, le prix de vente conseillé, et celles achetées à deux : ce que chacun a payé et ce que chacun reprend.'),
+  tool('flip', 'Achat-revente', 'Les voitures pas chères trouvées sur AutoScout24 et 2ememain, notées sur 100, avec le vrai bénéfice une fois tout payé, les offres à faire au vendeur, l\'estimation de n\'importe quelle voiture, les contrôles sur place, le contrat et l\'annonce prêts, et celles achetées à deux.'),
   tool('revenue', 'CA & marge', 'Le chiffre d\'affaires et la marge et l\'argent encore à récupérer.'),
   tool('clients', 'Clients', 'Les clients : téléphone, locations, notes.'),
   tool('calendar', 'Agenda', 'Les rendez-vous FIK : remises de clés, retours de voitures, rendez-vous clients.'),
