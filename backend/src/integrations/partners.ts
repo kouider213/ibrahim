@@ -267,17 +267,22 @@ export async function addOffer(partnerId: string, b: Record<string, unknown>, ex
   };
   applyPct(offer, p);
   let linked: string | undefined;
+  // 19/12 : chaque ville a ses voitures. Partenaire d'Alger = voiture d'Alger, jamais mise en location à Oran par erreur.
+  const ag = type === 'vehicle' || type === 'property' ? await import('./agencies.js') : null, town = ag ? await ag.cityIdOf(p.city) : null, away = town && town !== 'oran' ? town : null;
   if (type === 'vehicle' && (b['add_to_fleet'] === true || b['add_to_fleet'] === 'true')) {
+    if (offer.currency === 'DZD') throw new Error('Le parc est en euros : donne les prix de cette voiture en euros.');
+    if (town === null) throw new Error(`${p.city} n'est pas encore dans la page AGENCES : ajoute cette ville, ou écris « Oran » sur sa fiche si la voiture se loue à Oran.`);
     const { data, error } = await supabase.from('cars').insert({
-      name: offer.title, category: str(b['category'], 30) ?? 'citadine', available: offer.available,
+      name: offer.title, category: str(b['category'], 30) ?? 'citadine', available: away ? false : offer.available,
       base_price: offer.owner_price ?? 0, resale_price: offer.client_price ?? 0, description: offer.description || (await import('./car-describe.js')).carDescription({ name: offer.title, category: str(b['category'], 30) ?? 'citadine', fuel: str(b['fuel'], 20), transmission: str(b['transmission'], 20), seats: num(b['seats']) ?? offer.capacity ?? 5 }), currency: 'EUR',
       seats: num(b['seats']) ?? offer.capacity ?? 5, fuel: str(b['fuel'], 20) ?? null, transmission: str(b['transmission'], 20) ?? null,
       image_url: photos[0] ?? null, created_at: now(),
     }).select('id').single();
     if (error) throw new Error(`Ajout au parc impossible : ${error.message}`);
     offer.car_id = (data as { id: string }).id;
+    const at = away ? await ag!.carToCity(offer.car_id, away, offer.available) : null;
     if (photos.length) await supabase.from('car_photos').insert(photos.map((url, i) => ({ car_id: offer.car_id, url, position: i })));
-    linked = 'ajoutée au PARC et au site';
+    linked = !at || at.open || inAssociateContext() ? 'ajoutée au PARC et au site' : `ajoutée au PARC, pour ${at.city}, cachée du site jusqu'à l'ouverture de la ville`;
   }
   if (type === 'property' && b['property_id']) {   // 04/12 : bien DÉJÀ sur la page IMMOBILIER → rattaché à ce partenaire
     offer.property_id = String(b['property_id']).slice(0, 60);
@@ -286,7 +291,7 @@ export async function addOffer(partnerId: string, b: Record<string, unknown>, ex
     const { data, error } = await supabase.from('properties').insert({
       title: offer.title, name: offer.title, type: str(b['property_type'], 30) ?? 'appartement', transaction: 'location', status: 'disponible',
       price: offer.client_price, price_type: offer.unit === 'mois' ? 'mois' : offer.unit, currency: offer.currency,
-      city: str(b['city'], 60) ?? 'Oran', district: offer.location ?? null, description: offer.description ?? null,
+      city: str(b['city'], 60) ?? str(p.city, 60) ?? 'Oran', district: offer.location ?? null, description: offer.description ?? null,
       conditions: offer.conditions ?? null, image_url: photos[0] ?? null, notes: `Partenaire : ${p.name}`,
       monthly_rent: offer.unit === 'mois' ? offer.client_price : null,
     }).select('id').single();

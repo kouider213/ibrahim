@@ -6,6 +6,7 @@ import { T, tone, PageHeader, Segmented, Chips, Kpi, Badge, Btn, ActionBtn, Togg
 import PhotoGallery, { type GalleryKind } from '../ui/PhotoGallery.tsx';
 import { Ico, Icon } from '../ui/Icon.tsx';
 import { VideoInspection } from './JarvisScreen.tsx';   // 29/11 : sorti de JARVIS
+import { useTowns } from '../ui/CityPicks.tsx';
 
 type ParcTab = 'cars' | 'immo' | 'vente';
 type CarFilter = 'all' | 'on' | 'off';
@@ -37,7 +38,7 @@ export default function FleetScreen({ actor = 'kouider' }: { actor?: string }) {
   const [rulesOpen, setRulesOpen] = useState(false);
   // 19/12 : ville de chaque voiture, affichée seulement s'il y a une autre ville qu'Oran
   const [towns, setTowns] = useState<Record<string, string>>({});
-  useEffect(() => { if (actor === 'kouider') agencies.view().then(v => setTowns(v.list.length ? Object.fromEntries(v.cars.map(c => { const a = v.list.find(x => x.id === c.agency); return [c.id, !a ? 'Oran' : a.open ? a.city : `${c.hidden ? 'cachée, ' : ''}prévue pour ${a.city}`]; })) : {})).catch(() => {}); }, [actor]);
+  useEffect(() => { if (actor === 'kouider') agencies.view().then(v => setTowns(v.list.length ? Object.fromEntries(v.cars.map(c => { const a = v.list.find(x => x.id === c.agency); return [c.id, !a ? 'Oran' : a.open ? a.city : `${c.hidden ? 'cachée, ' : ''}prévue pour ${a.city}`]; })) : {})).catch(() => {}); }, [actor, cars.length]);
   useEffect(() => { if (actor === 'kouider') business.carRules().then(r => setRules(r.rules)).catch(() => {}); }, [actor]);
   const [detail, setDetail] = useState<Car | null>(null);
   const [gallery, setGallery] = useState<{ kind: GalleryKind; id: string; name: string } | null>(null);
@@ -260,6 +261,7 @@ export default function FleetScreen({ actor = 'kouider' }: { actor?: string }) {
 
       {formCar && (
         <CarFormModal
+          actor={actor}
           car={formCar === 'new' ? null : (cars.find(c => c.id === formCar.id) ?? formCar)}
           onClose={() => setFormCar(null)}
           onSaved={(saved, isNew, note) => {
@@ -725,7 +727,7 @@ function RulesSheet({ rules, onClose, onSaved }: { rules: RentalRules; onClose: 
     </Sheet>
   );
 }
-function CarFormModal({ car, onClose, onSaved }: { car: Car | null; onClose: () => void; onSaved: (c: Car, isNew: boolean, note?: string) => void }) {
+function CarFormModal({ car, actor, onClose, onSaved }: { car: Car | null; actor: string; onClose: () => void; onSaved: (c: Car, isNew: boolean, note?: string) => void }) {
   const isNew = !car;
   const [name, setName] = useState(car?.name ?? '');
   const [category, setCategory] = useState(car?.category ?? 'citadine');
@@ -744,6 +746,7 @@ function CarFormModal({ car, onClose, onSaved }: { car: Car | null; onClose: () 
   const [who, setWho] = useState<string>('');            // '' = pas précisé, 'moi', ou id partenaire
   const [mode, setMode] = useState<'fixe' | 'pct'>('fixe');
   const [pct, setPct] = useState('');
+  const cities = useTowns(isNew ? actor : ''), [town, setTown] = useState('oran'), away = cities.find(x => x.id === town && x.id !== 'oran');   // 19/12 : ville de la nouvelle voiture
   const link = car ? partners.flatMap(x => x.offers.filter(of => of.car_id === car.id).map(of => ({ p: x, of })))[0] : undefined;
   useEffect(() => {
     apiFetch<{ partners: PL[] }>('/api/partners').then(r => {
@@ -798,6 +801,7 @@ function CarFormModal({ car, onClose, onSaved }: { car: Car | null; onClose: () 
     try {
       if (isNew) {
         delete payload.currency;   // le serveur force EUR à la création
+        if (away) payload.agency = away.id;
         const r = await business.createCar(payload);
         await syncWho(r.car.id).catch(() => {});
         // La voiture est déjà créée : un échec ici ne doit pas la faire créer deux fois
@@ -816,16 +820,17 @@ function CarFormModal({ car, onClose, onSaved }: { car: Car | null; onClose: () 
   return (
     <Sheet
       title={isNew ? 'Ajouter une voiture' : `Modifier · ${car.name}`}
-      subtitle={isNew ? 'Elle apparaît tout de suite sur le site. Les photos juste après.' : 'Changé ici = changé partout : site, Dzaryx'}
+      subtitle={isNew ? (away && !away.open ? `Cachée du site jusqu'à l'ouverture de ${away.city}. Les photos juste après.` : 'Elle apparaît tout de suite sur le site. Les photos juste après.') : 'Changé ici = changé partout : site, Dzaryx'}
       onClose={onClose}
       footer={<>
         <Btn variant="ghost" onClick={onClose} style={{ flex: 1 }}>Annuler</Btn>
-        <Btn variant="primary" onClick={() => void save()} disabled={saving} style={{ flex: 2 }}>{saving ? 'Enregistrement…' : isNew ? 'Ajouter au site' : 'Enregistrer'}</Btn>
+        <Btn variant="primary" onClick={() => void save()} disabled={saving} style={{ flex: 2 }}>{saving ? 'Enregistrement…' : isNew ? (away && !away.open ? 'Ajouter au parc' : 'Ajouter au site') : 'Enregistrer'}</Btn>
       </>}
     >
       <Field label="Nom de la voiture">
         <input value={name} onChange={e => setName(e.target.value)} placeholder="ex. Clio 5 essence" style={inputStyle} />
       </Field>
+      {cities.length > 0 && <Field label="Ville"><Pills items={cities.map(x => [x.id, x.city] as [string, string])} value={town} onChange={setTown} /></Field>}
       <Field label="Catégorie"><Pills items={CATS} value={category} onChange={setCategory} /></Field>
       <Field label="Carburant"><Pills items={[['essence', 'Essence'], ['diesel', 'Diesel'], ['hybride', 'Hybride']]} value={fuel} onChange={setFuel} /></Field>
       <Field label="Boîte"><Pills items={[['manuelle', 'Manuelle'], ['automatique', 'Automatique']]} value={box} onChange={setBox} /></Field>

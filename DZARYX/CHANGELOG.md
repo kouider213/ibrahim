@@ -1,3 +1,11 @@
+## 19/12/2026 — v416 : chaque ville a ses voitures, ses biens, ses partenaires et ses objectifs
+- Page AGENCES : toucher une ville (Oran compris) montre ses voitures, partenaires, biens, autos à vendre, services, locations et bénéfice du mois.
+- Plusieurs partenaires par ville : en créer un, ou ranger un partenaire existant. Un partenaire qui a une voiture dans une autre ville compte dans les deux.
+- Objectifs par ville (voitures, partenaires, biens, locations, bénéfice), avec l'avancement réel. Bénéfice : même règle que la page Revenus.
+- **Piège corrigé** : une voiture ajoutée chez un partenaire d'une autre ville partait en location à Oran. Elle va dans sa ville, cachée du site jusqu'à l'ouverture.
+- Ville au choix dans PARC, IMMOBILIER, VENTE AUTO et PARTENAIRES. Une fiche dont la ville n'est pas dans AGENCES apparaît dans « À ranger ».
+- Dzaryx : outil `agences`, « voir » une ville et « objectif ». Tout est privé, rien de nouveau sur le site. Test : `agencies.test.ts` partie 6 bis.
+
 ## 19/12/2026 — Photos du site réparées, sécurité, finitions
 - **Photos de voitures absentes du site** : Supabase avait coupé son redimensionnement (erreur 403). Le site redimensionne lui-même (`/photo/<largeur>/…`, `pages/api/photo.js`), repli sur l'original. 65 Ko → 16 Ko par photo.
 - Site : Next.js 14.0.0 → 14.2.35 (failles connues corrigées) et dépendances à jour sans rupture. Reste à prévoir : Next 16 et jsPDF 4 (changements majeurs).
