@@ -12,16 +12,16 @@ import { REPAIRS, costLines, lezBanned, roadKm, sumCosts, type Fiche, type Repor
 import { priceSteps, proView, readCarPass, strengths, weakPoints } from './flip-signals.js';
 import { ficheAS, ficheEM, readReport } from './flip-read.js';
 
-const K = { cfg: 'flip:cfg', ads: 'flip:ads', cmp: 'flip:cmp', seen: 'flip:seen', hide: 'flip:hide', deals: 'flip:deals', top: 'flip:top', links: 'flip:links', sold: 'flip:sold' };
+const K = { cfg: 'flip:cfg', ads: 'flip:ads', cmp: 'flip:cmp', seen: 'flip:seen', hide: 'flip:hide', deals: 'flip:deals', top: 'flip:top', links: 'flip:links', sold: 'flip:sold', cmd: 'flip:cmd' };
 const AS = 'https://www.autoscout24.be', EM = 'https://www.2ememain.be';
 const PAUSE = 1300, CMP_DAYS = 4, MAX_CMP = 90, MAX_READ = 30, MAX_AI = 3, MAX_CHECK = 10;   // 3 lectures par le cerveau et par passage, sans photos : le quota gratuit sert d'abord à Kouider. Le reste : mots-clés, puis à fond à l'ouverture
 export class FlipError extends Error {}
-export interface Offer extends Omit<Ad, 'text'> { est: Est | null; flags: string[]; care: string[]; seenAt: string; checked: boolean; fiche?: Fiche; rep?: Report; was?: number; link?: boolean; aussi?: string; hist?: Array<{ d: string; p: number }> }   // aussi = la même voiture sur l'autre site ; was = prix d'avant s'il a baissé
+export interface Offer extends Omit<Ad, 'text'> { est: Est | null; flags: string[]; care: string[]; seenAt: string; checked: boolean; fiche?: Fiche; rep?: Report; was?: number; link?: boolean; aussi?: string; hist?: Array<{ d: string; p: number }>; client?: number; gain?: number }   // client = prix payé par son client, gain = bénéfice voulu pour lui ; aussi = la même voiture sur l'autre site ; was = prix d'avant s'il a baissé
 interface Store { at: string; offers: Offer[]; looked: number; notes: string[] }
-const eur = (n: number) => `${Math.round(n).toLocaleString('fr-FR').replace(/\s/g, ' ')} €`;
-const kms = (n: number | null | undefined) => (n ? `${n.toLocaleString('fr-FR').replace(/\s/g, ' ')} km` : 'km inconnus');
+export const eur = (n: number) => `${Math.round(n).toLocaleString('fr-FR').replace(/\s/g, ' ')} €`;
+export const kms = (n: number | null | undefined) => (n ? `${n.toLocaleString('fr-FR').replace(/\s/g, ' ')} km` : 'km inconnus');
 const clamp = (v: unknown, lo: number, hi: number, fb: number) => { const n = Number(v); return v != null && v !== '' && Number.isFinite(n) ? Math.min(hi, Math.max(lo, Math.round(n))) : fb; };
-const me = (): Who => (inAssociateContext() ? 'karim' : 'kouider');
+export const me = (): Who => (inAssociateContext() ? 'karim' : 'kouider');
 
 export async function flipCfg(): Promise<FlipCfg> { return { ...DEFAULT_CFG, ...(await kvJson<Partial<FlipCfg>>(K.cfg, {})) }; }
 export async function setFlipCfg(b: Record<string, unknown>): Promise<FlipCfg> {
@@ -40,8 +40,8 @@ export async function setFlipCfg(b: Record<string, unknown>): Promise<FlipCfg> {
 }
 
 // ── Lecture des pages ────────────────────────────────────────────────────────
-class Blocked extends Error {}
-async function page(url: string): Promise<string | null> {
+export class Blocked extends Error {}
+export async function page(url: string): Promise<string | null> {
   const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0', 'Accept-Language': 'fr-BE,fr;q=0.9' }, signal: AbortSignal.timeout(25_000) });
   if (r.status === 404 || r.status === 410) return null;
   if ([401, 403, 429].includes(r.status)) throw new Blocked(`refus ${r.status}`);
@@ -49,7 +49,7 @@ async function page(url: string): Promise<string | null> {
   return r.text();
 }
 type J = Record<string, any>;
-const nextData = (h: string | null): J | null => { const m = h?.match(/__NEXT_DATA__"[^>]*>(.*?)<\/script>/s); if (!m) return null; try { return (JSON.parse(m[1]!) as J)['props']?.['pageProps'] ?? null; } catch { return null; } };
+export const nextData = (h: string | null): J | null => { const m = h?.match(/__NEXT_DATA__"[^>]*>(.*?)<\/script>/s); if (!m) return null; try { return (JSON.parse(m[1]!) as J)['props']?.['pageProps'] ?? null; } catch { return null; } };
 
 export function parseAS(p: J | null, model: string): Ad[] {
   return ((p?.['listings'] ?? []) as J[]).flatMap(x => {
@@ -74,7 +74,7 @@ export function parseEM(p: J | null, model: string): Ad[] {
 }
 const emConfig = (h: string): J | null => { const i = h.indexOf('window.__CONFIG__ = '); if (i < 0) return null; const t = h.slice(i + 20), e = t.search(/;?\s*(?:<\/script>|;window\.|\n\s*window\.)/); try { return (JSON.parse(t.slice(0, e).replace(/;\s*$/, '')) as J)['listing'] ?? null; } catch { return null; } };
 /** Toute la page de l'annonce, pas seulement la liste. null = annonce retirée. */
-async function readAd(site: Ad['site'], url: string): Promise<{ fiche: Fiche; d: J } | null> {
+export async function readAd(site: Ad['site'], url: string): Promise<{ fiche: Fiche; d: J } | null> {
   const h = await page(url);
   if (!h) return null;
   if (site === 'autoscout24') { const d = nextData(h)?.['listingDetails'] as J | undefined; return d ? { fiche: ficheAS(d), d } : null; }
@@ -88,7 +88,7 @@ const priceOf = (site: Ad['site'], d: J): number => (site === 'autoscout24' ? Nu
 interface Own { own: number | null; ratio: number | null; parti: (model: string) => number | null }
 interface Gone { id: string; model: string; year: number | null; km: number | null; price: number; jours: number; d: string }
 /** Ses vraies ventes (dès 3) : durée, et prix obtenu par rapport au prix prévu. Plus les annonces du marché qui ont disparu (dès 4 du même modèle). */
-async function ownStats(): Promise<Own> {
+export async function ownStats(): Promise<Own> {
   const [all, gone] = await Promise.all([raw(), kvJson<Gone[]>(K.sold, [])]), l = all.filter(d => d.etat === 'vendue' && d.achatLe && d.venduLe), dd = l.map(d => Math.max(1, Math.round((Date.parse(d.venduLe!) - Date.parse(d.achatLe!)) / 86_400_000))), q = l.filter(d => d.plan?.resale && d.vendu).map(d => d.vendu! / d.plan!.resale);
   return { own: dd.length >= 3 ? Math.round(dd.reduce((a, b) => a + b, 0) / dd.length) : null, ratio: q.length >= 3 ? Math.min(1.08, Math.max(0.8, median(q))) : null,
     parti: m => { const j = gone.filter(g => g.model === m && g.jours > 0).map(g => g.jours); return j.length >= 4 ? Math.round(median(j)) : null; } };
@@ -97,9 +97,9 @@ async function ownStats(): Promise<Own> {
 const fits = (a: Omit<Ad, 'text'>, c: FlipCfg, f?: Fiche) => a.price <= c.budget && (a.year ?? 9999) >= c.yearMin && (a.km ?? 0) <= c.kmMax && !(c.essence && /dies/i.test(a.fuel)) && !(c.particulier && (f?.pro ?? a.pro) === true) && !(c.auto && gear(f?.boite ?? a.boite) !== 'a')
   && !(c.lez && lezBanned(a, f?.euro, f?.lez) === true) && !(c.distMax && (roadKm(f, a.city) ?? 0) > c.distMax);
 /** Fiche gardée en base : le texte y reste (il sert à revérifier les défauts), le reste est raccourci. */
-const slim = (f: Fiche): Fiche => { const { equip, ...r } = f; return { ...r, text: f.text.slice(0, 4000), photos: f.photos.slice(0, 8), ...(equip ? { equip: equip.slice(0, 14) } : {}) }; };
-const judge = (a: Ad, comps: Comp[], cfg: FlipCfg, own: Own, fiche?: Fiche, rep?: Report) => {
-  const est = estimate(a, comps, cfg, { ...(fiche ? { fiche } : {}), repairs: rep?.repairs ?? [], own: own.own, ratio: own.ratio, parti: own.parti(a.model) }), flags = redFlags(`${a.title} . ${fiche?.text ?? a.text ?? ''}`);
+export const slim = (f: Fiche): Fiche => { const { equip, ...r } = f; return { ...r, text: f.text.slice(0, 4000), photos: f.photos.slice(0, 8), ...(equip ? { equip: equip.slice(0, 14) } : {}) }; };
+export const judge = (a: Ad, comps: Comp[], cfg: FlipCfg, own: Own, fiche?: Fiche, rep?: Report, client?: number) => {
+  const est = estimate(a, comps, cfg, { ...(fiche ? { fiche } : {}), repairs: rep?.repairs ?? [], own: own.own, ratio: own.ratio, parti: own.parti(a.model), ...(client ? { client } : {}) }), flags = redFlags(`${a.title} . ${fiche?.text ?? a.text ?? ''}`);
   if (fiche?.accident === 'oui' && !flags.includes('accidentée')) flags.push('accidentée');
   if (fiche?.roule === false && !flags.includes('ne roule pas')) flags.push('ne roule pas');
   return { est, flags, care: cautions(a, est, fiche?.text, fiche) };
@@ -209,7 +209,10 @@ async function watchFollowed(get: <T>(s: Ad['site'], f: () => Promise<T>) => Pro
   if (up.size) await lock(async () => { const all = await raw(); for (const d of all) { const u = up.get(d.id); if (u && d.etat === 'a_voir') Object.assign(d, u); } await kvPut(K.deals, all); });
 }
 
-const verdictOf = (o: Offer, cfg: Pick<FlipCfg, 'minProfit'>) => (o.care.some(c => /ne dit rien/.test(c)) && o.est && o.est.profit >= cfg.minProfit && !o.flags.length ? { k: 'verifier' as const, titre: 'Intéressante, à vérifier', why: 'L\'annonce ne dit rien sur son état.' } : verdict(o, o.est, o.flags, o.checked && o.fiche?.v === 2, cfg.minProfit, o.fiche, o.rep?.repairs));
+/** Voiture cherchée pour un client : son bénéfice voulu à lui, pas le réglage général. */
+const cfgFor = <C extends Pick<FlipCfg, 'minProfit'>>(o: Offer, c: C): C => (o.gain != null ? { ...c, minProfit: o.gain } : c);
+const verdictOf = (o: Offer, c0: Pick<FlipCfg, 'minProfit'>) => { const cfg = cfgFor(o, c0); return verdictIn(o, cfg); };
+const verdictIn = (o: Offer, cfg: Pick<FlipCfg, 'minProfit'>) => (o.care.some(c => /ne dit rien/.test(c)) && o.est && o.est.profit >= cfg.minProfit && !o.flags.length ? { k: 'verifier' as const, titre: 'Intéressante, à vérifier', why: 'L\'annonce ne dit rien sur son état.' } : verdict(o, o.est, o.flags, o.checked && o.fiche?.v === 2, cfg.minProfit, o.fiche, o.rep?.repairs));
 /** Bonne affaire = bénéfice FINAL voulu atteint (frais et réparations enlevés), 10 annonces comparées, annonce lue, aucun gros défaut, vrai prix et kilométrage affichés. */
 export const isGood = (o: Offer, cfg: Pick<FlipCfg, 'minProfit'>) => verdictOf(o, cfg).k === 'oui';
 async function saveTop(s: Store, cfg: FlipCfg): Promise<void> {
@@ -217,8 +220,9 @@ async function saveTop(s: Store, cfg: FlipCfg): Promise<void> {
   await kvPut(K.top, o ? { id: o.id, title: `${o.model} ${o.year}`, price: o.price, profit: o.est!.profit, url: o.url, at: s.at } : null, 2 * 86_400);
 }
 
-const pro = (o: Offer, cfg: FlipCfg) => proView(o, o.est, { minProfit: cfg.minProfit, impot: cfg.impot, ...(o.fiche ? { fiche: o.fiche } : {}), ...(o.rep ? { rep: o.rep } : {}), flags: o.flags, care: o.care, checked: o.checked && o.fiche?.v === 2, frais: j => sumCosts(costLines(cfg, j, o.fiche, o.rep?.repairs, o.city)) });
-const show = (o: Offer, cfg: FlipCfg) => {
+const pro = (o: Offer, c0: FlipCfg) => { const cfg = cfgFor(o, c0); return proIn(o, cfg); };
+const proIn = (o: Offer, cfg: FlipCfg) => proView(o, o.est, { minProfit: cfg.minProfit, impot: cfg.impot, ...(o.fiche ? { fiche: o.fiche } : {}), ...(o.rep ? { rep: o.rep } : {}), flags: o.flags, care: o.care, checked: o.checked && o.fiche?.v === 2, frais: j => sumCosts(costLines(cfg, j, o.fiche, o.rep?.repairs, o.city)) });
+export const show = (o: Offer, cfg: FlipCfg) => {
   const p = pro(o, cfg), first = p?.offres[0]?.eur ?? (o.est ? firstOffer(o.price, o.est.max) : 0), plus = o.rep?.plus?.length ? o.rep.plus : strengths(o, o.fiche);
   return { ...o, ...(o.fiche ? { fiche: { ...o.fiche, text: '' } } : {}), verdict: verdictOf(o, cfg), good: isGood(o, cfg), offer: first, ana: p, atouts: plus, dist: roadKm(o.fiche, o.city), neuf: Date.now() - Date.parse(o.seenAt) < 86_400_000,
     messages: sellerMessages(`${o.model} ${o.year ?? ''}`.trim(), o.price, first, o.rep?.questions?.length ? o.rep.questions : p?.faibles.length ? ['Le Car-Pass et le contrôle technique pour la vente sont-ils prêts ?', 'La distribution a-t-elle été faite, à combien de km ?', 'Y a-t-il un voyant allumé ou une réparation à prévoir ?', 'Pourquoi la vendez-vous ?'] : [], o.rep?.repairs.map(r => r.label)) };
@@ -238,7 +242,8 @@ export async function flipView() {
   const h = new Set(hide), taken = new Set(deals.map(d => d.url).filter(Boolean));
   const offers = (s?.offers ?? []).filter(o => o.est?.couts && !h.has(o.id) && !taken.has(o.url) && fits(o, cfg, o.fiche)).map(o => show(o, cfg));
   const links = (await kvJson<Offer[]>(linksKey(), [])).filter(o => !taken.has(o.url)).map(o => show(o, cfg));
-  const plus = { etapes: ETAPES, pieces: Object.entries(REPAIRS).filter(([k]) => k !== 'autre' && k !== 'accident').map(([id, c]) => ({ id, label: c[0], min: c[1], max: c[2] })), bilan: bilan(deals), caches: hide.length };
+  const { orderView } = await import('./flip-order.js'), clients = await orderView(cfg, taken);
+  const plus = { clients, etapes: ETAPES, pieces: Object.entries(REPAIRS).filter(([k]) => k !== 'autre' && k !== 'accident').map(([id, c]) => ({ id, label: c[0], min: c[1], max: c[2] })), bilan: bilan(deals), caches: hide.length };
   if (inAssociateContext() && !sectionOpen('vente')) return { ...plus, caches: 0, marche: [], cfg, at: null, looked: 0, notes: [], scanning: false, offers: [], links, deals, checks: CHECKS, me: me(), associe: assocName(), total: totals(deals) };   // les annonces cherchées par Kouider : fermées
   return { ...plus, marche: await market(s, cfg), cfg, at: s?.at ?? null, looked: s?.looked ?? 0, notes: s?.notes ?? [], scanning: flipScanning(), offers, links, deals, checks: CHECKS, me: me(), associe: assocActive() ? assocName() : null, total: totals(deals) };
 }
@@ -251,7 +256,7 @@ export function adLink(msg: string): string | null {
   return /\b(ajoute|achet[ée]e?|vendu|suis|garde|enl[eè]ve|supprime|[ée]cris|message|n[ée]gocie)/i.test(rest) && !/analys|vaut|bonne affaire/i.test(rest) ? null : u;
 }
 /** Annonces semblables d'un modèle, aux 3 années autour : les mêmes pages que la recherche, gardées 4 jours. */
-async function compsFor(a: Pick<Ad, 'model' | 'year'>): Promise<Comp[]> {
+export async function compsFor(a: Pick<Ad, 'model' | 'year'>): Promise<Comp[]> {
   if (a.model.split(' ').length < 2 || !a.year) return [];
   const cache = await kvJson<Record<string, { at: number; l: Comp[] }>>(K.cmp, {}), comps: Comp[] = [], [br, ...mo] = a.model.split(' '); let fresh = false;
   const add = (l: Ad[]) => l.filter(x => !!x.year && !x.start && !redFlags(x.text ?? x.title).length).map((x): Comp => ({ id: x.id, p: x.price, y: x.year!, km: x.km, f: x.fuel, priv: x.priv, ...(gear(x.boite) ? { b: gear(x.boite)! } : {}) }));
@@ -276,13 +281,15 @@ export async function flipCote(b: Record<string, unknown>) {
 const doing = new Map<string, Promise<Offer>>();
 /** Analyse à fond (texte + photos). Une seule à la fois par annonce ; le résultat est gardé. */
 export function flipAnalyse(b: Record<string, unknown>): Promise<Offer> {
-  const key = `${me()}|${String(b['id'] ?? b['url'] ?? '')}`, cur = doing.get(key); if (cur) return cur;
+  const key = `${me()}|${String(b['id'] ?? b['url'] ?? '')}|${b['order'] ?? ''}|${b['client'] ?? ''}|${b['gain'] ?? ''}`, cur = doing.get(key); if (cur) return cur;
   const p = analyse(b).finally(() => setTimeout(() => doing.delete(key), 60_000)); p.catch(() => doing.delete(key)); doing.set(key, p); return p;
 }
 async function analyse(b: Record<string, unknown>): Promise<Offer> {
   const cfg = await flipCfg(), own = await ownStats(), links = await kvJson<Offer[]>(linksKey(), []), canList = !inAssociateContext() || sectionOpen('vente');
   const store = canList ? await kvJson<Store | null>(K.ads, null) : null;
-  const known = b['id'] ? [...(store?.offers ?? []), ...links].find(o => o.id === b['id']) : undefined;
+  const ord = await import('./flip-order.js'), fromOrder = b['id'] ? await ord.orderOffer(String(b['id']), b['order'] ? String(b['order']) : undefined) : undefined;
+  const known = b['id'] ? [...(fromOrder && (b['order'] || ![...(store?.offers ?? []), ...links].some(o => o.id === b['id'])) ? [fromOrder] : []), ...(store?.offers ?? []), ...links].find(o => o.id === b['id']) : undefined;
+  const client = ord.euros(b['client']) ?? known?.client, gain = ord.euros(b['gain']) ?? known?.gain, cfgA = gain != null ? { ...cfg, minProfit: gain } : cfg;
   const raw0 = known?.url ?? String(b['url'] ?? '').match(/https?:\/\/\S+/)?.[0]?.replace(/^http:/, 'https:') ?? '', m = raw0.match(URL_OK);
   if (!m) throw new FlipError('Colle le lien d\'une annonce AutoScout24 ou 2ememain.');
   const site: Ad['site'] = m[1] ? 'autoscout24' : '2ememain', url = m[0];
@@ -306,9 +313,10 @@ async function analyse(b: Record<string, unknown>): Promise<Offer> {
   const [rep, comps] = await Promise.all([known?.rep?.by === 'ia' && known.rep.photos && known.fiche?.v === 2 ? known.rep : readReport(a, fiche, 4), job]);
   if (fiche.pro !== undefined) { a.pro = fiche.pro; a.priv = !fiche.pro; } if (fiche.boite) a.boite = fiche.boite;
   if (known) { const p = priceOf(site, d); if (p && p !== known.price) { if (p < known.price) known.was = known.price; known.hist = [...(known.hist ?? [{ d: known.seenAt.slice(0, 10), p: known.price }]), { d: day(), p }].slice(-8); a.price = p; } }
-  const j = judge(a, comps, cfg, own, fiche, rep), { text: _t, ...rest } = a;
+  const j = judge(a, comps, cfgA, own, fiche, rep, client), { text: _t, ...rest } = a;
   if (!a.price) j.care.unshift('Pas de prix affiché : demande-le, puis refais le calcul');
-  const o: Offer = { ...rest, ...j, seenAt: known?.seenAt ?? new Date().toISOString(), checked: true, fiche: slim(fiche), rep, ...(known?.was ? { was: known.was } : {}), ...(known?.hist ? { hist: known.hist } : {}), ...(known && !known.link ? {} : { link: true }) };
+  const o: Offer = { ...rest, ...j, seenAt: known?.seenAt ?? new Date().toISOString(), checked: true, fiche: slim(fiche), rep, ...(known?.was ? { was: known.was } : {}), ...(known?.hist ? { hist: known.hist } : {}), ...(client ? { client } : {}), ...(gain != null ? { gain } : {}), ...(known && !known.link ? {} : { link: true }) };
+  if (fromOrder && known === fromOrder) { await ord.saveOrderOffer(o, b['order'] ? String(b['order']) : undefined); return o; }
   // On relit avant d'écrire : une recherche a pu finir pendant l'analyse
   if (known && !known.link) { const s = await kvJson<Store | null>(K.ads, null), i = s?.offers.findIndex(x => x.id === o.id) ?? -1; if (s && i >= 0) { s.offers[i] = o; await kvPut(K.ads, s, 14 * 86_400); await saveTop(s, cfg); } }
   else await kvPut(linksKey(), [o, ...(await kvJson<Offer[]>(linksKey(), [])).filter(x => x.id !== o.id)].slice(0, 15), 60 * 86_400);
@@ -371,7 +379,7 @@ const infosOf = (o: Offer): NonNullable<FlipDeal['infos']> => { const f = o.fich
   return Object.fromEntries(Object.entries({ carburant: o.fuel, boite: f?.boite, ch: f?.hp, euro: f?.euro, couleur: f?.couleur, portes: f?.portes, plus: strengths(o, f), fait: o.rep?.done, equip: f?.equip?.slice(0, 14), faibles: weakPoints(o, f), img: o.img, maps: m, ct: o.rep?.ct }).filter(([, v]) => v !== undefined && v !== '')) as NonNullable<FlipDeal['infos']>; };
 export async function flipAdd(b: Record<string, unknown>): Promise<{ message: string; deal: View }> {
   return lock(async () => {
-    const o = b['offer'] ? [...(await kvJson<Offer[]>(linksKey(), [])), ...(inAssociateContext() && !sectionOpen('vente') ? [] : (await kvJson<Store | null>(K.ads, null))?.offers ?? [])].find(x => x.id === b['offer']) : undefined;
+    const o = b['offer'] ? [...(b['order'] ? [await (await import('./flip-order.js')).orderOffer(String(b['offer']), String(b['order']))].filter((x): x is Offer => !!x) : []), ...(await kvJson<Offer[]>(linksKey(), [])), ...(inAssociateContext() && !sectionOpen('vente') ? [] : (await kvJson<Store | null>(K.ads, null))?.offers ?? [])].find(x => x.id === b['offer']) : undefined;
     const title = (o ? `${o.model} ${o.year ?? ''}` : String(b['title'] ?? '')).trim().slice(0, 60);
     if (!title) throw new FlipError('Quelle voiture ? Écris la marque et le modèle.');
     const l = await raw(), url = o?.url ?? (/^https:\/\//.test(String(b['url'] ?? '')) ? String(b['url']).slice(0, 300) : undefined);
@@ -460,13 +468,13 @@ async function sell(d: FlipDeal, p: number, who: Who): Promise<string> {
 
 // ── Horloge, widget, outil ───────────────────────────────────────────────────
 const head = (o: Offer) => `${o.model} ${o.year ?? ''} · ${kms(o.km)} · ${o.price ? eur(o.price) : 'prix non dit'}${o.was ? ` (avant ${eur(o.was)})` : ''} (${o.site === 'autoscout24' ? 'AutoScout24' : '2ememain'}, ${o.city || 'ville ?'})`;
-const line = (o: Offer) => `${head(o)}${o.est ? `\n  À afficher ${eur(o.est.affiche)}, à vendre ≈ ${eur(o.est.resale)} en ${o.est.delai.jours} jours environ (${o.est.n} annonces comparées)\n  Frais ${eur(o.est.frais)}${o.est.rep.mid ? `, réparations ≈ ${eur(o.est.rep.mid)}` : ''} → bénéfice final ≈ ${eur(o.est.profit)}. Ne paie pas plus de ${eur(o.est.max)}` : ''}${[...o.flags, ...(o.rep?.repairs.map(r => r.label) ?? []), ...o.care].length ? `\n  ⚠️ ${[...o.flags, ...(o.rep?.repairs.map(r => r.label) ?? []), ...o.care].slice(0, 4).join(' ; ')}` : ''}\n  ${o.url}`;
+export const line = (o: Offer) => `${head(o)}${o.est ? `\n  ${o.est.client ? `Ton client paie ${eur(o.est.client)}${o.est.marche ? ` (prix du marché ≈ ${eur(o.est.marche)})` : ''}` : `À afficher ${eur(o.est.affiche)}, à vendre ≈ ${eur(o.est.resale)} en ${o.est.delai.jours} jours environ (${o.est.n} annonces comparées)`}\n  Frais ${eur(o.est.frais)}${o.est.rep.mid ? `, réparations ≈ ${eur(o.est.rep.mid)}` : ''} → bénéfice final ≈ ${eur(o.est.profit)}. Ne paie pas plus de ${eur(o.est.max)}` : ''}${[...o.flags, ...(o.rep?.repairs.map(r => r.label) ?? []), ...o.care].length ? `\n  ⚠️ ${[...o.flags, ...(o.rep?.repairs.map(r => r.label) ?? []), ...o.care].slice(0, 4).join(' ; ')}` : ''}\n  ${o.url}`;
 /** L'analyse complète, en texte (Telegram, voix). */
 export function dossierText(o: Offer, cfg: FlipCfg): string {
   const v = verdictOf(o, cfg), e = o.est, r = o.rep, f = o.fiche, p = pro(o, cfg), L: string[] = [`🚘 ${head(o)}`, `➡️ ${v.titre}. ${v.why}`, ...(p ? [`Note ${p.score}/100, estimation ${p.confiance}${p.pourquoi.length ? ` (${p.pourquoi.join(', ')})` : ''}`] : [])];
   if (r?.resume) L.push('', r.resume);
-  if (e) L.push('', '💶 Le calcul', `• Vente prudente : ${eur(e.resale)} (${e.n} annonces semblables, la plupart entre ${eur(e.bas)} et ${eur(e.haut)}${e.median ? `, AutoScout24 dit ${eur(e.median)}` : ''})`, `• Prix demandé : −${eur(o.price)}`, ...e.couts.map(c => `• ${c.label} : −${eur(c.eur)}${c.why ? ` (${c.why})` : ''}`), ...(e.rep.mid ? [`• Réparations : −${eur(e.rep.mid)} (entre ${eur(e.rep.min)} et ${eur(e.rep.max)})`] : []),
-    `= Bénéfice final ≈ ${eur(e.profit)} avant impôts, en ${e.delai.jours} jours environ. Si tout va mal : ${eur(e.pire)}`, '', `🏷️ Prix conseillé : affiche ${eur(e.affiche)}, accepte jusqu'à ${eur(e.resale)}, ${eur(e.rapide)} pour vendre vite`, `🤝 Ne paie pas plus de ${eur(e.max)}. À ${eur(p!.zero)} tu ne gagnes plus rien`, `💼 À sortir en tout : ${eur(p!.cash)}, pour ${p!.rendement} % de gain${p!.net != null ? `. Après ${cfg.impot} % d'impôts : ${eur(p!.net)}` : ''}`,
+  if (e) L.push('', '💶 Le calcul', e.client ? `• Ton client paie : ${eur(e.client)}${e.marche ? ` (sans lui, elle se revendrait ≈ ${eur(e.marche)})` : ''}` : `• Vente prudente : ${eur(e.resale)} (${e.n} annonces semblables, la plupart entre ${eur(e.bas)} et ${eur(e.haut)}${e.median ? `, AutoScout24 dit ${eur(e.median)}` : ''})`, `• Prix demandé : −${eur(o.price)}`, ...e.couts.map(c => `• ${c.label} : −${eur(c.eur)}${c.why ? ` (${c.why})` : ''}`), ...(e.rep.mid ? [`• Réparations : −${eur(e.rep.mid)} (entre ${eur(e.rep.min)} et ${eur(e.rep.max)})`] : []),
+    `= Bénéfice final ≈ ${eur(e.profit)} avant impôts, en ${e.delai.jours} jours environ. Si tout va mal : ${eur(e.pire)}`, '', ...(e.client ? [] : [`🏷️ Prix conseillé : affiche ${eur(e.affiche)}, accepte jusqu'à ${eur(e.resale)}, ${eur(e.rapide)} pour vendre vite`]), `🤝 Ne paie pas plus de ${eur(e.max)}. À ${eur(p!.zero)} tu ne gagnes plus rien`, `💼 À sortir en tout : ${eur(p!.cash)}, pour ${p!.rendement} % de gain${p!.net != null ? `. Après ${cfg.impot} % d'impôts : ${eur(p!.net)}` : ''}`,
     ...(p!.offres.length ? ['', '🗣️ Pour négocier', ...p!.offres.map(x => `• ${x.label} : ${eur(x.eur)}. ${x.dire}`)] : []), ...(p!.args.length ? [`Arguments : ${p!.args.join(' ; ')}`] : []));
   const bad = [...o.flags.map(x => `• ${x}`), ...(r?.repairs.map(x => `• ${x.label} : ${x.min} à ${x.max} € (${x.src === 'photo' ? 'vu sur une photo, à confirmer' : 'écrit'} : « ${x.quote} »)`) ?? [])];
   L.push('', '🔧 Défauts', ...(bad.length ? bad : ['• Aucun défaut écrit dans l\'annonce. Ça ne veut pas dire qu\'il n\'y en a pas']));
@@ -518,16 +526,18 @@ export async function flipTool(i: Record<string, unknown>): Promise<string> {
     const r = open.length ? open : d; if (!r.length) throw new FlipError(`Je ne trouve pas cette voiture. Tes voitures : ${l.map(x => x.title).join(', ') || 'aucune'}.`); if (r.length > 1) throw new FlipError(`Laquelle ? ${r.map(x => `${x.title} (${x.id})`).join(', ')}`); return r[0]!; };
   try {
     switch (i['action']) {
-      case 'chercher': case 'affaires': {
-        if (i['action'] === 'chercher') { const r = await Promise.race([flipScan(), new Promise<null>(x => setTimeout(() => x(null), 45_000))]); if (!r) return 'La recherche est lancée, elle prend 2 à 4 minutes. Le résultat sera dans l\'app, page Achat-revente. Dernier passage terminé :\n' + await flipTool({ action: 'affaires' }); }
+      case 'chercher': case 'affaires': case 'client': {
+        // Une voiture précise (« cherche une Audi A3 2017 ») ou un prix de client : recherche sur mesure, jamais le passage général
+        if (i['action'] === 'client' || i['prix_client'] || (i['action'] === 'chercher' && i['voiture'])) return await (await import('./flip-order.js')).orderTool(i);
+        if (i['action'] === 'chercher') { const r = await Promise.race([flipScan(), new Promise<null>(x => setTimeout(() => x(null), 45_000))]); if (!r) return 'La recherche est lancée, elle prend 2 à 4 minutes. Le résultat sera dans l\'app, page Achat-revente (pas de message Telegram : ne le promets pas). Dernier passage terminé :\n' + await flipTool({ action: 'affaires' }); }
         const v = await flipView(), good = v.offers.filter(o => o.good), l = (good.length ? good : v.offers).slice(0, 5);
         if (!v.at) return 'Aucune recherche encore terminée.';
         return `${v.looked} annonces regardées (${new Date(v.at).toLocaleString('fr-FR', { timeZone: 'Europe/Brussels', dateStyle: 'short', timeStyle: 'short' })}), budget ${eur(v.cfg.budget)}.${v.notes.length ? ` ${v.notes.join(' ')}` : ''}\n${good.length ? `${good.length} bonne(s) affaire(s) :` : l.length ? 'Aucune vraie bonne affaire. Les moins mauvaises, à vérifier :' : 'Rien d\'intéressant en ce moment.'}\n${l.map(o => `• ${line(o)}`).join('\n')}`;
       }
       case 'analyser': {
-        const q = String(i['voiture'] ?? ''), v = i['url'] ? null : await flipView(), hit = v ? [...v.links, ...v.offers].find(o => o.id === q || slug(`${o.model} ${o.year}`).includes(slug(q))) : null;
+        const q = String(i['voiture'] ?? ''), v = i['url'] ? null : await flipView(), hit = v ? [...v.clients.flatMap(c => c.offers), ...v.links, ...v.offers].find(o => o.id === q || slug(`${o.model} ${o.year}`).includes(slug(q))) : null;
         if (!i['url'] && !hit) return 'Envoie-moi le lien de l\'annonce AutoScout24 ou 2ememain, et je l\'analyse en entier.';
-        return dossierText(await flipAnalyse(i['url'] ? { url: i['url'] } : { id: hit!.id }), await flipCfg());
+        return dossierText(await flipAnalyse({ ...(i['url'] ? { url: i['url'] } : { id: hit!.id, order: v!.clients.find(c => c.offers.some(o => o === hit))?.id }), client: i['prix_client'], gain: i['benefice_min'] }), await flipCfg());
       }
       case 'cote': { const c = await flipCote({ model: i['voiture'], year: i['annee'], km: i['km'], price: i['montant'] }), e = c.est;
         return `${c.model} ${c.year}${c.km ? `, ${kms(c.km)}` : ''} : à vendre ≈ ${eur(e.resale)} (affiche ${eur(e.affiche)}, ${eur(e.rapide)} pour vendre vite), en ${e.delai.jours} jours environ. ${e.n} voitures semblables, la plupart entre ${eur(e.bas)} et ${eur(e.haut)}.\nPour la revendre, ne paie pas plus de ${eur(e.max)} (sans réparation).${c.price ? ` À ${eur(c.price)} : bénéfice ≈ ${eur(e.profit)}.` : ''}${c.faibles.length ? `\nÀ vérifier : ${c.faibles.join(' ; ')}` : ''}\nEstimation sur des prix demandés.`; }

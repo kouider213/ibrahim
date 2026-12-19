@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { requireMobileAuth } from '../middleware/auth.js';
 import { FlipError, flipAct, flipAdd, flipAnalyse, flipCote, flipDeal, flipDeals, flipHide, flipScan, flipScanning, flipShow, flipUnhide, flipView, setFlipCfg } from '../../integrations/flip.js';
+import { orderDel, orderHide, orderStart } from '../../integrations/flip-order.js';
 import { contractPdf, registerXlsx, saleAd } from '../../integrations/flip-docs.js';
 import { assocActive, assocName } from '../../auth/associate.js';
 
@@ -21,7 +22,10 @@ router.get('/', on(() => flipView()));
 router.post('/scan', on(async () => { const already = flipScanning(); if (!already) void flipScan().catch(e => console.error('[flip] recherche', e)); return { scanning: true, already }; }));
 // Lecture à fond : 20 à 60 s. Pas fini en 20 s → l'app redemande, la même analyse continue
 router.post('/analyse', on(async b => { const r = await Promise.race([flipAnalyse(b), new Promise<null>(x => setTimeout(() => x(null), 20_000))]); return r ? { offer: await flipShow(r) } : { pending: true }; }));
-router.post('/hide', on(async b => { await flipHide(String(b['id'] ?? '')); return { ok: true }; }));
+// Recherche pour un client : part en fond, la page redemande l'état
+router.post('/client', on(async b => { const { order, done } = await orderStart(b); done.catch(e => console.error('[flip] client', e instanceof Error ? e.message : e)); return { id: order.id }; }));
+router.post('/client/:id/supprimer', on(async (_b, p) => { await orderDel(p['id']!); return { ok: true }; }));
+router.post('/hide', on(async b => { if (b['order']) { await orderHide(String(b['order']), String(b['id'] ?? '')); return { ok: true }; } await flipHide(String(b['id'] ?? '')); return { ok: true }; }));
 router.post('/unhide', on(() => flipUnhide()));
 router.post('/cote', on(b => flipCote(b)));
 // Documents : annonce prête, contrat PDF (rien n'est gardé), registre Excel
