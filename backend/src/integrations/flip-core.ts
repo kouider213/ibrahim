@@ -13,7 +13,7 @@ export interface Ad {
 }
 export interface Comp { p: number; y: number; km: number | null; f: string; priv: boolean; id: string; b?: 'a' | 'm' }   // b = boîte automatique ou manuelle
 /** resale = prix de vente prudent (ce qu'il peut vraiment toucher). profit = bénéfice FINAL : tous les frais et les réparations enlevés, avant impôts. */
-export interface Est { resale: number; n: number; sure: boolean; frais: number; profit: number; max: number; affiche: number; rapide: number; bas: number; haut: number; couts: Cost[]; rep: { min: number; max: number; mid: number }; delai: Delay; pire: number; median?: number }
+export interface Est { resale: number; n: number; sure: boolean; frais: number; profit: number; max: number; affiche: number; rapide: number; bas: number; haut: number; couts: Cost[]; rep: { min: number; max: number; mid: number }; delai: Delay; pire: number; median?: number; client?: number; marche?: number | null }   // client = prix que SON client paie (alors resale = ce prix) ; marche = ce qu'elle vaudrait sans lui
 export interface FlipCfg { budget: number; kmMax: number; yearMin: number; frais: number; minProfit: number; alerts: boolean; models: string[]; garde: 'rue' | 'prive'; assurance: number;
   essence: boolean; particulier: boolean; auto: boolean; lez: boolean; distMax: number; impot: number; vite: boolean }   // 19/12 : filtres (distMax 0 = partout), impôt en % (0 = pas compté), vite = alerte immédiate pour une affaire rare
 export const DEFAULT_CFG: FlipCfg = {
@@ -83,8 +83,14 @@ export function kmSlope(c: Comp[]): number {
 }
 const pct = (l: number[], q: number) => { const s = [...l].sort((a, b) => a - b); return s[Math.round((s.length - 1) * q)] ?? 0; };
 type EstAd = Pick<Ad, 'id' | 'year' | 'km' | 'fuel' | 'price' | 'boite'> & { city?: string };
-export function estimate(ad: EstAd, all: Comp[], cfg: Pick<FlipCfg, 'frais' | 'minProfit' | 'garde' | 'assurance'>, x: { fiche?: Fiche; repairs?: Repair[]; own?: number | null; parti?: number | null; ratio?: number | null } = {}): Est | null {
+export function estimate(ad: EstAd, all: Comp[], cfg: Pick<FlipCfg, 'frais' | 'minProfit' | 'garde' | 'assurance'>, x: { fiche?: Fiche; repairs?: Repair[]; own?: number | null; parti?: number | null; ratio?: number | null; client?: number } = {}): Est | null {
   const found = comparables(ad, all);
+  // Un client a déjà donné son prix : la revente est connue, pas besoin d'annonces semblables pour la chiffrer
+  if (x.client) {
+    const { client, ...y } = x, m = estimate(ad, all, cfg, y), reps = x.repairs ?? [], rp = sumRepairs(reps), jours = 10 + (reps.length ? 6 : 0), cl = costLines(cfg, jours, x.fiche, reps, ad.city), f = sumCosts(cl);
+    return { resale: client, affiche: client, rapide: client, client, marche: m?.resale ?? null, n: found.length, sure: true, frais: f, couts: cl, rep: rp, delai: { jours, why: ['ton client attend déjà', ...(reps.length ? ['temps des réparations'] : [])] }, profit: client - ad.price - f - rp.mid,
+      max: Math.max(0, r50(client - f - rp.mid - cfg.minProfit)), bas: m?.bas ?? client, haut: m?.haut ?? client, pire: client - ad.price - sumCosts(costLines(cfg, 30, x.fiche, reps, ad.city)) - rp.max, ...(m?.median ? { median: m.median } : {}) };
+  }
   if (found.length < 5) return null;
   // Chaque annonce est ramenée au kilométrage de celle-ci (± 15 % au plus)
   const k = ad.km ? kmSlope(found) : 0, c = found.map(y => ({ ...y, p: y.km && ad.km ? Math.max(y.p * 0.85, Math.min(y.p * 1.15, y.p + k * (ad.km - y.km))) : y.p }));
@@ -99,6 +105,14 @@ export function estimate(ad: EstAd, all: Comp[], cfg: Pick<FlipCfg, 'frais' | 'm
     affiche: Math.max(resale, r50(ask * 1.03)), rapide, bas: r50(pct(c.map(y => y.p), 0.25)), haut: r50(pct(c.map(y => y.p), 0.75)), pire: rapide - ad.price - slow - rep.max, ...(med ? { median: med } : {}) };
 }
 
+/** Prix du marché, pour repérer une annonce trop belle : le prix du client ne dit rien de la valeur de la voiture. */
+const refOf = (e: Est) => (e.client ? e.marche ?? 0 : e.resale);
+/** Le client paie « jusqu'à » son prix : pas pour n'importe quelle voiture. */
+export function clientDoubt(e: Est, km: number | null): string | null {
+  if (!e.client) return null;
+  if (e.marche && e.marche < e.client * 0.8) return `Elle vaut plutôt ${e.marche.toLocaleString('fr-FR').replace(/\s/g, ' ')} € sur le marché, loin du prix de ton client`;
+  return (km ?? 0) > 200_000 ? 'Plus de 200 000 km' : null;
+}
 /** L'avis en une phrase. Jamais « oui » si l'annonce n'a pas été lue, si un gros défaut est écrit ou si les chiffres sont fragiles. */
 export function verdict(a: Ad, e: Est | null, flags: string[], checked: boolean, minProfit: number, fiche?: Fiche, repairs: Repair[] = []): Verdict {
   const eur = (n: number) => `${Math.round(n).toLocaleString('fr-FR').replace(/\s/g, ' ')} €`;
@@ -108,8 +122,9 @@ export function verdict(a: Ad, e: Est | null, flags: string[], checked: boolean,
   const scam = scamSigns(`${a.title}\n${fiche?.text ?? ''}`); if (scam.length) return { k: 'non', titre: 'Signe d\'arnaque', why: `${scam[0]}.` };
   if (!e) return { k: 'verifier', titre: 'Pas assez d\'annonces pour la chiffrer', why: 'Moins de 5 voitures semblables en vente : je préfère ne pas inventer un prix.' };
   if (lezBanned(a, fiche?.euro, fiche?.lez)) return { k: e.profit >= minProfit * 1.5 ? 'verifier' : 'non', titre: 'Interdite à Bruxelles', why: 'Elle ne peut plus rouler dans la zone de basses émissions : à revendre ailleurs, et plus lentement.' };
-  if (e.profit >= minProfit && a.price < e.resale * 0.5) return { k: 'verifier', titre: 'Trop belle pour être vraie', why: 'Moins de la moitié de son prix : gros défaut ou arnaque possible.' };
+  if (e.profit >= minProfit && a.price < refOf(e) * 0.5) return { k: 'verifier', titre: 'Trop belle pour être vraie', why: 'Moins de la moitié de son prix : gros défaut ou arnaque possible.' };
   if (e.profit >= minProfit && (!checked || !e.sure || !a.km || a.start)) return { k: 'verifier', titre: 'Intéressante, à vérifier', why: a.start ? 'Le prix affiché est un prix de départ.' : !a.km ? 'Le kilométrage manque.' : !checked ? 'L\'annonce n\'a pas encore été lue en entier.' : `Seulement ${e.n} voitures semblables pour comparer.` };
+  if (e.client && e.profit >= minProfit && clientDoubt(e, a.km)) return { k: 'verifier', titre: 'Ton client peut refuser', why: `${clientDoubt(e, a.km)}. Montre-lui l'annonce avant d'acheter.` };
   const souci = troubles(fiche?.text ?? '')[0] ?? repairs.find(r => ['symptome', 'voyant_moteur', 'demarrage'].includes(r.id))?.quote, loin = foreign(fiche), doute = contradictions(a, fiche?.text ?? '')[0];
   if (e.profit >= minProfit && doute) return { k: 'verifier', titre: 'Annonce pas claire', why: `${doute}.` };
   if (e.profit >= minProfit && souci) return { k: 'verifier', titre: 'Un souci est annoncé', why: `« ${souci} » : fais-le chiffrer par un garage avant d'acheter.` };
@@ -122,8 +137,8 @@ export function verdict(a: Ad, e: Est | null, flags: string[], checked: boolean,
 /** Ce qu'il faut regarder sur cette annonce-là, en mots simples. */
 export function cautions(ad: Ad, e: Est | null, read?: string, fiche?: Fiche): string[] {
   const out: string[] = [], y = new Date().getFullYear();
-  if (e && ad.price < e.resale * 0.5) out.push('Prix trop bas : gros défaut ou arnaque possible. Ne paie rien avant de l\'avoir vue');
-  else if (e && ad.price < e.resale * 0.65) out.push('Prix nettement sous le marché : demande pourquoi, et vérifie tout avant de payer');
+  if (e && ad.price < refOf(e) * 0.5) out.push('Prix trop bas : gros défaut ou arnaque possible. Ne paie rien avant de l\'avoir vue');
+  else if (e && ad.price < refOf(e) * 0.65) out.push('Prix nettement sous le marché : demande pourquoi, et vérifie tout avant de payer');
   out.push(...scamSigns(read ?? ''), ...contradictions(ad, read ?? ''));
   const loin = foreign(fiche); if (loin) out.push(`Voiture ${loin} : certificat de conformité et contrôle complet à prévoir, et pas toujours de Car-Pass`);
   for (const x of troubles(read ?? '')) out.push(`Le vendeur écrit : « ${x} »`);

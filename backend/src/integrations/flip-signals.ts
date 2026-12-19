@@ -28,7 +28,7 @@ export function hiddenFees(text: string): Extra[] {
 const NOT = /\b(?:aucune?s?|sans|jamais|pas (?:de|d)|rien|zero|0|geen|zonder|nooit|niets?)\b/;
 /** Une phrase qui parle d'un souci, même flou. Sert de filet : elle empêche un « va la voir » trop rapide. */
 export function troubles(text: string): string[] {
-  return phrases(text).filter(s => { const t = norm(s);
+  return phrases(text).filter(s => { const t = norm(s).replace(/\bsouci (?:\w+ )?(?:du|de la|de) (?:detail|qualite|transparence|satisfaction|perfection)\b/g, ' ');   // « un souci constant du détail » = une phrase de pub
     return /\b(?:problemes?|soucis?|pannes?|defauts?|defectueu\w*|a revoir|a reparer|a controler|il faut (?:controler|verifier|changer|remplacer)|vibrations?|tremble\w*|claquements?|fumee|cale\b|a-coups?|bricoleu\w*|mecanicien|probleem|problemen|gebrek\w*|mankement\w*|kapot|stuk\b|defect|trilt|trilling\w*|nakijken|te herstellen|knutselaar\w*|(?:temoin|voyant)(?: \w+)? moteur|motorlampje|ne (?:fonctionne|marche|demarre|ferme|s ouvre) (?:pas|plus)|werkt niet)\b/.test(t) && !NOT.test(t) && !/mecanicien (?:a|depuis|agree)|controle[e]? (?:par|chez)|verifiee? par/.test(t); }).map(s => clip(s)).slice(0, 3);
 }
 

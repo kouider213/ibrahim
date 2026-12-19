@@ -1,3 +1,12 @@
+## 19/12/2026 — Achat-revente : chercher une voiture précise pour un client, avec son prix (app v413)
+- Bug : « cherche une Audi A3 2017 » relançait la recherche générale (petites voitures, budget 4 000 €) et promettait un message Telegram qui n'arrivait jamais.
+- Nouveau : une voiture précise (modèle, année, km, carburant, boîte) sur AutoScout24 et 2ememain, avec le prix maximum du client (« 12k »). Dzaryx dit ce que Kouider peut payer au maximum et ce qu'il lui reste, frais enlevés.
+- Le prix du marché est montré à côté : si la voiture vaut bien moins que le prix du client, ou dépasse 200 000 km, « Ton client peut refuser ».
+- Prix du client donné après coup = la dernière recherche est refaite avec. Plus de 45 s → le résultat part vraiment sur Telegram.
+- App : bouton « Chercher pour un client ». Chacun ne voit que ses propres recherches (l'associé ne voit pas les clients de Kouider).
+- « Un souci constant du détail » n'est plus lu comme une panne.
+- Fichiers : `flip-order.ts`, `ClientSearch.tsx`. Test : `flip-order.test.ts`.
+
 ## 19/12/2026 — Achat-revente version pro (app v412)
 Défauts trouvés sur de vraies annonces et corrigés :
 - Annonces 2ememain lues en entier (avant : coupées vers 150 caractères, un moteur qui tremble pouvait passer pour une bonne affaire).

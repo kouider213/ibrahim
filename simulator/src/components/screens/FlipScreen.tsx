@@ -6,8 +6,9 @@ import { Panel, List, Item, Pill, Tabs, StatStrip } from '../ui/Pro.tsx';
 import { SkeletonCards, SearchPill } from '../ui/Premium.tsx';
 import OfferSheet, { CompareSheet, LinkSheet } from '../flip/OfferSheet.tsx';
 import DealSheet from '../flip/DealSheet.tsx';
+import { ClientPanel, ClientSheet } from '../flip/ClientSearch.tsx';
 import { Estimer, Marche } from '../flip/Outils.tsx';
-import { ETAT, ErrBox, Small, VC, Warn, ago, km, num, post, saveFile, scoreCol, signed, site, type Cfg, type Data, type Deal, type Etat, type Offer, type Who } from '../flip/shared.tsx';
+import { ETAT, ErrBox, Small, VC, Warn, ago, km, num, post, saveFile, scoreCol, signed, site, type Cfg, type Client, type Data, type Deal, type Etat, type Offer, type Who } from '../flip/shared.tsx';
 
 // ACHAT-REVENTE (18/12, Kouider : « que Dzaryx cherche sur AutoScout et 2ememain des voitures pas chères et les revendre, avec Karim » ;
 // 19/12 : « boost au maximum, le plus pro possible »). Quatre vues : à saisir, ses voitures, estimer, marché. Fiches dans components/flip/.
@@ -17,29 +18,31 @@ const SORTS: Array<[Sort, string, (o: Offer) => number]> = [['note', 'Meilleure 
 
 export default function FlipScreen() {
   const [d, setD] = useState<Data | null>(null), [err, setErr] = useState(''), [tab, setTab] = useState<Tab>('affaires'), [all, setAll] = useState(false), [toast, setToast] = useState('');
-  const [offer, setOffer] = useState<Offer | null>(null), [dealId, setDealId] = useState<string | null>(null), [cfgOpen, setCfgOpen] = useState(false), [adding, setAdding] = useState(false), [linking, setLinking] = useState(false);
+  const [offer, setOffer] = useState<Offer | null>(null), [dealId, setDealId] = useState<string | null>(null), [cfgOpen, setCfgOpen] = useState(false), [adding, setAdding] = useState(false), [linking, setLinking] = useState(false), [cmd, setCmd] = useState<Client | 'new' | null>(null);
   const [sort, setSort] = useState<Sort>('note'), [q, setQ] = useState(''), [fresh, setFresh] = useState(false), [pick, setPick] = useState<string[] | null>(null), [comparing, setComparing] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const say = useCallback((t: string) => { if (timer.current) clearTimeout(timer.current); setToast(t); timer.current = setTimeout(() => setToast(''), 3200); }, []);
   const load = useCallback(async () => { try { setD(await apiFetch<Data>('/api/flip')); setErr(''); } catch (e) { setErr(errText(e)); } }, []);
   useEffect(() => { void load(); return () => { if (timer.current) clearTimeout(timer.current); }; }, [load]);
+  const busyScan = !!d?.scanning || !!d?.clients?.some(c => c.scanning);
   // Recherche en cours : on regarde toutes les 8 s si elle est finie
-  useEffect(() => { if (!d?.scanning) return; const t = setInterval(() => void load(), 8000); return () => clearInterval(t); }, [d?.scanning, load]);
+  useEffect(() => { if (!busyScan) return; const t = setInterval(() => void load(), 8000); return () => clearInterval(t); }, [busyScan, load]);
 
   const scan = async () => { try { await post('/scan'); setD(x => x && { ...x, scanning: true }); } catch (e) { say(`❌ ${errText(e)}`); } };
-  const hide = async (o: Offer) => { try { await post('/hide', { id: o.id }); setD(x => x && { ...x, offers: x.offers.filter(y => y.id !== o.id), links: x.links.filter(y => y.id !== o.id), caches: x.caches + (o.link ? 0 : 1) }); setOffer(null); say('Retirée de la liste'); } catch (e) { say(`❌ ${errText(e)}`); } };
+  const hide = async (o: Offer) => { try { await post('/hide', { id: o.id, order: o.order }); if (o.order) { setOffer(null); await load(); say('Retirée de la liste'); return; } setD(x => x && { ...x, offers: x.offers.filter(y => y.id !== o.id), links: x.links.filter(y => y.id !== o.id), caches: x.caches + (o.link ? 0 : 1) }); setOffer(null); say('Retirée de la liste'); } catch (e) { say(`❌ ${errText(e)}`); } };
+  const drop = async (c: Client) => { try { await post(`/client/${c.id}/supprimer`); await load(); say('Recherche effacée'); } catch (e) { say(`❌ ${errText(e)}`); } };
   const unhide = async () => { try { const r = await post<{ message: string }>('/unhide'); await load(); say(r.message); } catch (e) { say(`❌ ${errText(e)}`); } };
-  const follow = async (o: Offer) => { try { const r = await post<{ message: string; deal: Deal }>('/deals', { offer: o.id }); setOffer(null); await load(); setTab('voitures'); setDealId(r.deal.id); say(r.message); } catch (e) { say(`❌ ${errText(e)}`); } };
+  const follow = async (o: Offer) => { try { const r = await post<{ message: string; deal: Deal }>('/deals', { offer: o.id, order: o.order }); setOffer(null); await load(); setTab('voitures'); setDealId(r.deal.id); say(r.message); } catch (e) { say(`❌ ${errText(e)}`); } };
   const registre = async () => { try { const r = await post<{ name: string; base64: string }>('/registre'); await saveFile(r.name, r.base64, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); } catch (e) { say(`❌ ${errText(e)}`); } };
   // L'analyse à fond prend 20 à 60 s : le serveur répond « en cours », on redemande
-  const analyse = useCallback(async (b: { id?: string; url?: string }): Promise<Offer> => {
+  const analyse = useCallback(async (b: { id?: string; url?: string; order?: string }): Promise<Offer> => {
     for (let i = 0; i < 8; i++) { const r = await post<{ offer?: Offer; pending?: boolean }>('/analyse', b); if (r.offer) { void load(); return r.offer; } }
     throw new Error('C\'est trop long cette fois. Réessaie dans une minute.');
   }, [load]);
 
   const list = useMemo(() => { const by = SORTS.find(s => s[0] === sort)![2], w = q.trim().toLowerCase().split(/\s+/).filter(Boolean); return [...(d?.offers ?? [])].filter(o => (!fresh || o.neuf) && w.every(x => `${o.model} ${o.title} ${o.year} ${o.city} ${o.fuel}`.toLowerCase().includes(x))).sort((a, b) => by(a) - by(b)); }, [d, sort, q, fresh]);
   const good = list.filter(o => o.good), nego = list.filter(o => !o.good && o.verdict.k !== 'non'), rest = list.filter(o => o.verdict.k === 'non');
-  const deal = d?.deals.find(x => x.id === dealId) ?? null, nNew = d?.offers.filter(o => o.neuf).length ?? 0, known = [...(d?.offers ?? []), ...(d?.links ?? [])], chosen = (pick ?? []).map(id => known.find(o => o.id === id)).filter((o): o is Offer => !!o);
+  const deal = d?.deals.find(x => x.id === dealId) ?? null, nNew = d?.offers.filter(o => o.neuf).length ?? 0, known = [...(d?.offers ?? []), ...(d?.links ?? []), ...(d?.clients ?? []).flatMap(c => c.offers)], chosen = (pick ?? []).map(id => known.find(o => o.id === id)).filter((o): o is Offer => !!o);
   const tap = (o: Offer) => { if (!pick) { setOffer(o); return; } if (!pick.includes(o.id) && pick.length >= 3) { say('Trois voitures au maximum'); return; } setPick(pick.includes(o.id) ? pick.filter(x => x !== o.id) : [...pick, o.id]); };
   const row = (o: Offer) => { const on = pick?.includes(o.id);
     return <Item key={o.id} onClick={() => tap(o)} icon="car" color="#f97316"
@@ -60,6 +63,7 @@ export default function FlipScreen() {
         {d.notes.length > 0 && <Panel><Warn l={d.notes} /></Panel>}
         <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}><Btn variant="primary" onClick={() => setLinking(true)} style={{ flex: 1.6 }}>Analyser un lien</Btn>{d.offers.length > 1 && <Btn onClick={() => setPick(p => (p ? null : []))} style={{ flex: 1 }}>{pick ? 'Annuler' : 'Comparer'}</Btn>}</div>
         {pick && <Panel><div style={{ fontSize: 14.5, lineHeight: 1.45, marginBottom: chosen.length ? 10 : 0 }}>{chosen.length ? chosen.map(o => `${o.model} ${o.year ?? ''}`).join(', ') : 'Touche 2 ou 3 voitures dans la liste.'}</div>{chosen.length > 0 && <Btn variant="primary" disabled={chosen.length < 2} onClick={() => setComparing(true)} style={{ width: '100%' }}>{chosen.length < 2 ? 'Encore une' : `Comparer les ${chosen.length}`}</Btn>}</Panel>}
+        <ClientPanel l={d.clients ?? []} row={row} onNew={() => setCmd('new')} onEdit={setCmd} onDelete={c => void drop(c)} />
         {d.links.length > 0 && <List title="Tes annonces analysées">{d.links.slice(0, 5).map(row)}</List>}
         {d.offers.length > 1 && <>
           {d.offers.length > 8 && <SearchPill value={q} onChange={setQ} placeholder="Modèle, année, ville" />}
@@ -85,6 +89,7 @@ export default function FlipScreen() {
       {comparing && chosen.length > 1 && <CompareSheet l={chosen} onClose={() => setComparing(false)} onOpen={o => { setComparing(false); setPick(null); setOffer(o); }} />}
       {offer && d && <OfferSheet key={offer.id} o={offer} say={say} analyse={analyse} onClose={() => setOffer(null)} onHide={() => void hide(offer)} onFollow={() => void follow(offer)} />}
       {deal && d && <DealSheet key={deal.id} d={deal} data={d} say={say} reload={load} onClose={() => setDealId(null)} />}
+      {cmd && d && <ClientSheet c={cmd === 'new' ? null : cmd} cfg={d.cfg} onClose={() => setCmd(null)} onDone={async () => { setCmd(null); await load(); say('Je cherche, environ 1 minute'); }} />}
       {linking && <LinkSheet analyse={analyse} onClose={() => setLinking(false)} onDone={o => { setLinking(false); setOffer(o); }} />}
       {cfgOpen && d && <CfgSheet cfg={d.cfg} onClose={() => setCfgOpen(false)} onSaved={async () => { setCfgOpen(false); await load(); say('Réglages gardés. Relance la recherche pour les utiliser.'); }} />}
       {adding && d && <AddSheet associe={d.associe} me={d.me} onClose={() => setAdding(false)} onDone={async (id, m) => { setAdding(false); await load(); setDealId(id); say(m); }} />}
