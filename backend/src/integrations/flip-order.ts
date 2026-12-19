@@ -9,7 +9,10 @@ import { Blocked, FlipError, compsFor, eur, flipCfg, judge, kms, line, me, nextD
 import { readReport } from './flip-read.js';
 
 const PAUSE = 1300, MAX_READ = 14, MAX_AI = 2, KEEP = 25, TTL = 60 * 86_400;
-export interface Order { id: string; at: string; model: string; year: number | null; yearMin: number | null; kmMax: number | null; fuel: string; auto: boolean; client: number | null; gain: number | null; doneAt?: string; looked: number; notes: string[]; offers: Offer[]; hide?: string[] }
+export interface Order { id: string; at: string; model: string; year: number | null; yearMin: number | null; kmMax: number | null; fuel: string; auto: boolean; client: number | null; gain: number | null; doneAt?: string; looked: number; notes: string[]; offers: Offer[]; hide?: string[]; nom?: string; vus?: string[]; suivi?: boolean }   // nom = repère pour lui (prénom du client) ; vus = annonces déjà dites ; suivi = recherche refaite 4 fois par jour
+/** Après 30 jours sans y toucher, la recherche automatique s'arrête. */
+const ACTIVE = 30 * 86_400_000, AUTO_MAX = 3;
+export const followed = (c: Order) => !!c.client && c.suivi !== false && Date.now() - Date.parse(c.at) < ACTIVE;
 
 /** « 12k », « 12 000 € », 12000 → 12000. Vide ou illisible → undefined. */
 export function euros(v: unknown): number | undefined {
@@ -38,7 +41,16 @@ export const saveOrderOffer = (o: Offer, order?: string): Promise<void> => chang
 export const orderDel = (id: string): Promise<void> => change(l => { const i = l.findIndex(o => o.id === id); if (i >= 0) l.splice(i, 1); });
 export const orderHide = (order: string, id: string): Promise<void> => change(l => { const c = l.find(o => o.id === order); if (c) { c.hide = [...(c.hide ?? []), id].slice(-100); c.offers = c.offers.filter(o => o.id !== id); } });
 export async function orderView(cfg: FlipCfg, taken: Set<string | undefined>) {
-  return (await all()).map(c => ({ ...c, scanning: running.has(c.id), offers: c.offers.filter(o => !taken.has(o.url)).map(o => ({ ...show(o, cfg), order: c.id })) }));
+  return (await all()).map(c => ({ ...c, scanning: running.has(c.id), offers: c.offers.filter(o => !taken.has(o.url)).map(o => ({ ...show(o, cfg), order: c.id, kit: clientKit(o) })), relance: followed(c) && !inAssociateContext() && cfg.alerts }));
+}
+export interface Kit { acompte: number; perte: number | null; msg: string }
+/** Acompte conseillé = ce qu'il perdrait si le client se désiste et qu'il faut la revendre vite. Message au client : jamais le prix d'achat, le lien ni la ville. */
+export function clientKit(o: Offer): Kit | null {
+  const e = o.est; if (!e?.client) return null;
+  const perte = e.marche ? Math.max(0, Math.round(o.price + e.frais + e.rep.mid - e.marche * 0.92)) : null, acompte = Math.min(Math.round(e.client * 0.4 / 100) * 100, Math.max(500, Math.ceil((perte ?? e.client * 0.15) / 100) * 100)), f = o.fiche;
+  const l = [f?.firstReg ? `Première mise en circulation : ${f.firstReg}` : '', o.km ? `Kilomètres : ${kms(o.km)}` : '', o.fuel ? `Carburant : ${o.fuel.toLowerCase()}` : '', f?.boite ? `Boîte : ${f.boite.toLowerCase()}` : '', f?.hp ? `Puissance : ${f.hp} ch` : '', f?.couleur ? `Couleur : ${f.couleur.toLowerCase()}` : '', f?.equip?.length ? `Équipement : ${f.equip.slice(0, 5).join(', ')}` : ''].filter(Boolean);
+  const def = o.rep?.repairs.map(r => r.label) ?? [];
+  return { acompte, perte, msg: ['Bonjour,', '', `J'ai repéré une voiture qui correspond à votre demande : ${o.model} ${o.year ?? ''}`.trim() + '.', '', ...l.map(x => `- ${x}`), ...(def.length ? ['', `À savoir : ${def.join(', ').toLowerCase()}.`] : []), '', `Prix : ${eur(e.client)}.`, 'Ces informations viennent de l\'annonce, je les vérifie sur place avant de confirmer.', '', `Si elle vous intéresse, je vous demande un acompte de ${eur(acompte)} pour avancer.`].join('\n') };
 }
 
 /** Crée la demande (ou complète la même voiture), puis cherche en fond. */
@@ -53,12 +65,32 @@ export async function orderStart(b: Record<string, unknown>): Promise<{ order: O
   for (const y of [year, yearMin]) if (y && (y < 1990 || y > now + 1)) throw new FlipError('Cette année n\'est pas bonne. Écris par exemple 2017.');
   const same = last ?? prev.find(o => slug(o.model) === slug(model) && o.year === year), fuel = /dies/i.test(d) ? 'diesel' : /hybr/i.test(d) ? 'hybride' : /essen/i.test(d) ? 'essence' : typeof b['auto'] === 'boolean' ? '' : same?.fuel ?? '';   // « auto » envoyé = formulaire de l'app, complet : un choix vidé est vraiment vidé
   const cur = same && running.get(same.id); if (cur) await cur.catch(() => {});   // prix donné pendant la recherche : on attend, puis on refait avec lui
-  const order: Order = { id: same?.id ?? `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, at: new Date().toISOString(), model, year, yearMin: year ? null : yearMin, kmMax: km || (typeof b['auto'] === 'boolean' ? null : same?.kmMax) || null, fuel, auto: typeof b['auto'] === 'boolean' ? b['auto'] : /automat/i.test(d) || !!same?.auto,
-    client: client ?? same?.client ?? null, gain: gain ?? same?.gain ?? null, looked: 0, notes: [], offers: [], ...(same?.hide ? { hide: same.hide } : {}) };
+  const keep = !!same && (client ?? same.client) === same.client && (gain ?? same.gain) === same.gain, nom = typeof b['nom'] === 'string' ? b['nom'].replace(/\s+/g, ' ').trim().slice(0, 40) : same?.nom;
+  const order: Order = { ...(nom ? { nom } : {}), ...(typeof b['suivi'] === 'boolean' ? { suivi: b['suivi'] } : same?.suivi === false ? { suivi: false } : {}), ...(same?.vus ? { vus: same.vus } : {}), id: same?.id ?? `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, at: new Date().toISOString(), model, year, yearMin: year ? null : yearMin, kmMax: km || (typeof b['auto'] === 'boolean' ? null : same?.kmMax) || null, fuel, auto: typeof b['auto'] === 'boolean' ? b['auto'] : /automat/i.test(d) || !!same?.auto,
+    client: client ?? same?.client ?? null, gain: gain ?? same?.gain ?? null, looked: 0, notes: [], offers: keep ? same.offers : [], ...(same?.hide ? { hide: same.hide } : {}) };
   await change(l => { const i = l.findIndex(o => o.id === order.id); if (i >= 0) l.splice(i, 1); l.unshift(order); });
-  const done = search(order, cfg).then(async r => { await change(l => { const i = l.findIndex(o => o.id === r.id); if (i >= 0) l[i] = { ...r, ...(l[i]!.hide ? { hide: l[i]!.hide } : {}) }; }); return r; }).finally(() => running.delete(order.id));
-  running.set(order.id, done); done.catch(() => {});
-  return { order, done };
+  return { order, done: launch(order, cfg) };
+}
+function launch(order: Order, cfg: FlipCfg, auto = false): Promise<Order> {
+  const done = search(order, cfg).then(async r => {
+    if (!auto) r.vus = [...new Set([...(r.vus ?? []), ...r.offers.map(seenKey)])].slice(-300);   // montrées tout de suite : pas redites plus tard
+    // Écrit pendant la recherche (annonce cachée, recherche effacée) : on garde ce qu'il vient de faire
+    await change(l => { const i = l.findIndex(o => o.id === r.id); if (i >= 0) { const h = l[i]!.hide; l[i] = { ...r, ...(h ? { hide: h, offers: r.offers.filter(o => !h.includes(o.id)) } : {}) }; } }); return r;
+  }).finally(() => running.delete(order.id));
+  running.set(order.id, done); done.catch(() => {}); return done;
+}
+const seenKey = (o: Offer) => `${o.id}:${o.price}`;
+/** Passage automatique (4 fois par jour) : ses clients en attente. Renvoie le texte des nouveautés, dites une seule fois. */
+export async function ordersAuto(): Promise<string | null> {
+  const cfg = await flipCfg(), out: string[] = [];
+  for (const c of (await all()).filter(x => followed(x) && !running.has(x.id)).slice(0, AUTO_MAX)) {
+    const r = await launch(c, cfg, true).catch(() => null); if (!r) continue;
+    const vus = new Set(r.vus ?? []), fresh = r.offers.map(o => show(o, cfg)).filter(o => o.verdict.k !== 'non' && o.est && o.est.profit >= (r.gain ?? cfg.minProfit) && !clientDoubt(o.est, o.km) && !vus.has(seenKey(o))).slice(0, 3);
+    if (!fresh.length) continue;
+    out.push(`${title(r)}${r.nom ? ` (${r.nom})` : ''}, client à ${eur(r.client!)} :\n${fresh.map(o => `• ${o.was ? 'Prix baissé. ' : ''}${line(o)}`).join('\n')}`);
+    await change(l => { const x = l.find(o => o.id === r.id); if (x) x.vus = [...new Set([...(x.vus ?? []), ...fresh.map(seenKey)])].slice(-300); });
+  }
+  return out.length ? `🔎 Nouveau pour tes clients, ${out.map(x => x.split(',')[0]).join(', ')} (${new Date().toLocaleTimeString('fr-FR', { timeZone: 'Europe/Brussels', hour: '2-digit', minute: '2-digit' })})\n${out.join('\n')}` : null;
 }
 
 async function search(c: Order, cfg0: FlipCfg): Promise<Order> {
@@ -78,7 +110,8 @@ async function search(c: Order, cfg0: FlipCfg): Promise<Order> {
     (async () => { for (const p of ['', 'p/2/']) { const h = await get('2ememain', () => page(`https://www.2ememain.be/l/autos/q/${q}/${p}`)); if (h) { pages++; ads.push(...parseEM(nextData(h), c.model)); } } })(),
   ]);
   const uniq = [...new Map(ads.map(a => [a.id, a])).values()].filter(a => (c.year ? a.year === c.year : a.year != null && a.year >= (c.yearMin ?? 0)) && a.price >= 500), hide = new Set(c.hide ?? []);
-  if (!pages && !notes.length) notes.push('Les deux sites n\'ont pas répondu. Relance dans quelques minutes.');
+  if (!pages) return { ...c, notes: notes.length ? notes : ['Les deux sites n\'ont pas répondu. Relance dans quelques minutes.'], doneAt: new Date().toISOString() };   // rien lu : les annonces d'avant restent
+  const before = new Map(c.offers.map(o => [o.id, o]));
   const fits = (a: Ad) => !hide.has(a.id) && (!c.kmMax || (a.km ?? 0) <= c.kmMax) && (!c.fuel || (c.fuel === 'diesel' ? /dies/i : c.fuel === 'hybride' ? /hybr|elec.*ess/i : /ess|benz/i).test(a.fuel) && !(c.fuel === 'essence' && /elec|hybr/i.test(a.fuel))) && !(c.auto && gear(a.boite) === 'm') && (!top || a.price <= top);
   const cand = uniq.filter(a => fits(a) && !redFlags(a.text ?? a.title).length), cmp = new Map<number, Awaited<ReturnType<typeof compsFor>>>();
   for (const y of new Set(cand.map(a => a.year!).sort((a, b) => cand.filter(x => x.year === b).length - cand.filter(x => x.year === a).length).slice(0, c.year ? 1 : 60))) { if (cmp.size >= 4) break; cmp.set(y, down.has('autoscout24') ? [] : await compsFor({ model: c.model, year: y })); }
@@ -96,7 +129,7 @@ async function search(c: Order, cfg0: FlipCfg): Promise<Order> {
         r = judge(a, comps(a), cfg, own, fiche, undefined, c.client ?? undefined);
         if (!r.flags.length) { rep = await readReport(a, fiche, 0, deep++ < MAX_AI ? 'recherche' : 'simple'); r = judge(a, comps(a), cfg, own, fiche, rep, c.client ?? undefined); } }
     }
-    const { text: _t, ...rest } = a, o: Offer = { ...rest, ...r, seenAt: new Date().toISOString(), checked, ...(fiche ? { fiche: slim(fiche) } : {}), ...(rep ? { rep } : {}), ...(c.client ? { client: c.client } : {}), gain: cfg.minProfit };
+    const { text: _t, ...rest } = a, old = before.get(a.id), o: Offer = { ...rest, ...r, ...(old && old.price > a.price ? { was: old.price } : old?.was && old.was > a.price ? { was: old.was } : {}), seenAt: old?.seenAt ?? new Date().toISOString(), checked, ...(fiche ? { fiche: slim(fiche) } : {}), ...(rep ? { rep } : {}), ...(c.client ? { client: c.client } : {}), gain: cfg.minProfit };
     offers.push(o); if (a.km) dup.set(k, o); if (offers.length >= KEEP) break;
   }
   return { ...c, offers: offers.sort((x, y) => Number(!!x.est && !!clientDoubt(x.est, x.km)) - Number(!!y.est && !!clientDoubt(y.est, y.km)) || score(y) - score(x)), looked: uniq.length, notes, doneAt: new Date().toISOString() };
@@ -111,7 +144,8 @@ export function orderText(c: Order, cfg: FlipCfg): string {
   if (good.length) L.push('', `✅ À aller voir (${good.length}) :`, ...good.slice(0, 4).map(o => `• ${line(o)}`));
   if (mid.length && good.length < 4) L.push('', '🤝 À négocier ou à vérifier :', ...mid.slice(0, good.length ? 2 : 4).map(o => `• ${o.verdict.titre}. ${line(o)}`));
   if (!good.length && !mid.length) L.push('', l.length ? `Aucune ne te laisse ${eur(gain)}. Les plus proches :` : c.client ? 'Aucune annonce à ce prix en ce moment.' : 'Aucune annonce trouvée. Vérifie la marque, le modèle et l\'année.', ...l.slice(0, 3).map(o => `• ${o.verdict.titre}. ${line(o)}`));
-  L.push('', c.client ? 'Va voir la voiture avant de payer, et demande un acompte au client avant de l\'acheter. Tout est dans l\'app, page Achat-revente.' : '❓ Combien ton client te paie au maximum ? Dis-le-moi et je calcule ce que tu peux payer. Pour l\'instant je compte sur le prix du marché.');
+  const top1 = good[0] ?? mid[0], kit = top1 && clientKit(top1); if (kit) L.push('', `🔐 Acompte à demander au client avant d'acheter la première : ${eur(kit.acompte)}.${kit.perte ? ` S'il se désiste, tu perdrais environ ${eur(kit.perte)} en la revendant vite.` : ''}`);
+  L.push('', c.client ? `Va voir la voiture avant de payer. Le message prêt pour ton client est dans l'app, page Achat-revente.${followed(c) && cfg.alerts && !inAssociateContext() ? ' Je refais cette recherche 4 fois par jour et je te dis les nouvelles.' : ''}` : '❓ Combien ton client te paie au maximum ? Dis-le-moi et je calcule ce que tu peux payer. Pour l\'instant je compte sur le prix du marché.');
   return L.join('\n');
 }
 
