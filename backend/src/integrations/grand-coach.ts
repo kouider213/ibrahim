@@ -135,9 +135,9 @@ async function makeBig3(): Promise<Big3> {
   if (left) list = [left.text, ...list.filter(t => t !== left.text)].slice(0, 3);
   // 12/12 : « tourne une vidéo Fiat 500 X » + « prépare une pub Fiat 500 X » = la même action 2 fois → une seule, complétée par une autre vraie action
   const { sameTopic } = await import('./topic-guard.js');
-  const kept: string[] = [];
+  const kept: string[] = [], who = (t: string) => /^Réponds à (.+?)(?= sur |\s*[:,(])/i.exec(t)?.[1]?.trim().toLowerCase();   // jamais deux fois le même client
   for (const t of [...list, 'Réponds aux demandes clients encore ouvertes (WhatsApp / TikTok)', 'Demande à Houari une photo ou une courte vidéo récente d\'une voiture pour tes prochaines pubs'])
-    if (kept.length < 3 && !kept.some(k => k === t || (!/^Réponds à /.test(t) && sameTopic(k, t, 2)))) kept.push(t);
+    if (kept.length < 3 && !kept.some(k => k === t || (!!who(t) && who(k) === who(t)) || (!/^Réponds à /.test(t) && sameTopic(k, t, 2)))) kept.push(t);
   list = kept;
   const b: Big3 = { date, items: list.map(text => (left && text === left.text ? { text, carried: (left.carried ?? 0) + 1 } : { text })) };
   await kvPut(K.big3(date), b, 3 * 86_400);

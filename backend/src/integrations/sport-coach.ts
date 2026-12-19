@@ -298,6 +298,9 @@ export interface SportRule { text: string; at: string }
 export async function readSportRules(): Promise<SportRule[]> {
   try { const r = JSON.parse((await kvGet(RULES_KEY)) ?? '[]') as SportRule[]; return Array.isArray(r) ? r.filter(x => x?.text) : []; } catch { return []; }
 }
+/** Un muscle exclu par ses règles l'est aussi dans les bilans et l'adaptation. */
+export const rulesNoLegs = (rules: SportRule[]): boolean => rules.some(r => /\b(plus|pas|jamais|aucune?)\b[^.:]{0,15}\bjambes?\b/i.test(r.text));
+export const legsExcluded = (): Promise<boolean> => readSportRules().then(rulesNoLegs);
 // 22/11 Kouider : « les élévations latérales à 8 kg on m'a dit c'est trop, je veux diminuer » → une règle « <exercice> : maximum N kg »
 // plafonne la charge proposée (app, coach live, objectifs de la semaine). Il la change / l'enlève lui-même via les règles sport.
 export interface KgCap { words: string[]; kg: number; text: string }
@@ -1454,6 +1457,13 @@ export async function weekAttendance(from: string, to: string): Promise<{ done: 
     missed: Object.entries(st.history).filter(([d, v]) => v === 'missed' && d >= from && d <= to).map(([d]) => d),
     skipped: Object.entries(st.skips).filter(([d]) => d >= from && d <= to),
   };
+}
+/** Séances non faites avec une raison donnée : annulées, plus « ratées ». */
+export async function excuseMissed(from: string, to: string, why: string): Promise<string[]> {
+  const st = await getState(), d = Object.keys(st.history).filter(x => st.history[x] === 'missed' && x >= from && x <= to).sort();
+  for (const x of d) { st.history[x] = 'skip'; st.skips[x] = why.slice(0, 60); }
+  if (d.length) await saveState(st);
+  return d;
 }
 /** Reprise en douceur après une semaine coupée : les premiers jours en mode allégé (moins de séries, charges −10 %). */
 export async function setReprise(start: string, end: string, why: string): Promise<boolean> {

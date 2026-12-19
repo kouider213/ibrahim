@@ -91,7 +91,7 @@ const FAST_PATH_FORBIDDEN_PATTERNS: RegExp[] = [
   /chiffre\s+d['']affaires\s+(de|est)\s+[\d,]/i,
 ];
 
-const BUSINESS_Q = /r[ée]serv|client|voitures?|flotte|\bfik\b|location|lou[ée]e?s?\b|gagn|revenus?|chiffre d.affaires|\bca\b|b[ée]n[ée]f|profit|cash|caisse|[ée]pargne|pay[ée]|impay|factur|acompte|caution|houari|combien (?:j|on|tu|il|elle)|mon argent|mes (?:finances|comptes|sous)|salaire|snus|d[ée]penses?|dispo|clio|fiat|jumpy|berlingo|sandero|duster|creta|jogger|alpine|i10|prospect|sites? client|devis|contrat|\bmon\b|\bma\b|\bmes\b|\bj.ai\b|\bon a\b/i;
+const BUSINESS_Q = /r[ée]serv|\br[ée]sas?\b|\bretards?\b|client|voitures?|flotte|\bfik\b|location|lou[ée]e?s?\b|gagn|revenus?|chiffre d.affaires|\bca\b|b[ée]n[ée]f|profit|cash|caisse|[ée]pargne|pay[ée]|impay|factur|acompte|caution|houari|combien (?:j|on|tu|il|elle)|mon argent|mes (?:finances|comptes|sous)|salaire|snus|d[ée]penses?|dispo|clio|fiat|jumpy|berlingo|sandero|duster|creta|jogger|alpine|i10|prospect|sites? client|devis|contrat|\bmon\b|\bma\b|\bmes\b|\bj.ai\b|\bon a\b/i;
 
 export const FAST_PATH_REFUSAL = '⚠️ Je n\'ai pas accès aux données en temps réel pour cette question. Pose-la moi directement et je consulterai la base de données pour te donner une réponse précise.';
 

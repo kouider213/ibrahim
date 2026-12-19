@@ -105,7 +105,10 @@ export function phantomGuard(
     return `${text.trim()}\n\n⚠️ Attention : la modification dans l'agenda FIK n'a PAS marché (${(lastAgendaW.result ?? 'erreur').replace(/^\s*❌\s*/, '').slice(0, 160)}). Vérifie dans l'agenda ou redis-le-moi.`;
   }
   // Y a-t-il une affirmation d'action dans la réponse ?
-  const hasActionClaim = PHANTOM_ACTION_PATTERNS.some(p => p.test(text));
+  // Une entrée de ce type ne peut être confirmée que par l'outil `forme`
+  const injClaim = /\b(not[ée]e?|enregistr[ée]e?)(?![a-zà-ÿ])[^.!?\n]{0,70}\b(injection|piq[ûu]re)\b|\b(injection|piq[ûu]re)\b[^.!?\n]{0,50}\b(not[ée]e|enregistr[ée]e)\b/i.test(text)
+    && !/\b(pas|jamais)\s+(?:encore\s+)?(not|enregistr)/i.test(text) && !toolsExecuted.some(t => t.success && t.name === 'forme');
+  const hasActionClaim = injClaim || PHANTOM_ACTION_PATTERNS.some(p => p.test(text));
   if (!hasActionClaim) return text;
 
   // Y a-t-il au moins un outil write qui a réussi ?
@@ -116,7 +119,7 @@ export function phantomGuard(
     (WRITE_TOOLS.has(t.name) && (t.name !== 'whatsapp_web' || /^\s*✅ Envoyé/.test(t.result ?? '')))
     || ACTION_TOOLS.has(t.name)
     || /^\s*(✅|📄|🗑️|⏳ Dossier)/.test(t.result ?? '')));
-  if (hasSuccessfulWriteTool) return text;
+  if (hasSuccessfulWriteTool && !injClaim) return text;
 
   // 01/12 (30/11 18h22, vidéo « c'est qui celui-là qui veut collaborer ? ») : list_emails + read_email puis
   // « c'est un mail de démarchage que nous avons envoyé… » = il DÉCRIT un mail lu, il ne prétend pas agir → réponse bloquée 2×.
@@ -271,8 +274,11 @@ export function guardResponse(
   text:        string,
   userMessage: string,
   requestId:   string,
+  tools?:      Array<{ success: boolean }>,
 ): string {
   if (isNewInstruction(userMessage)) return text;
+  // Un outil a vraiment tourné = vraie confirmation, on ne la coupe pas
+  if (tools?.some(t => t.success)) return text;
 
   const paragraphs = text.split(/\n{2,}/);
   if (paragraphs.length <= 1) return text;

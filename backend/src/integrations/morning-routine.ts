@@ -57,6 +57,7 @@ export function preWorkMeal(p?: DayPlan): [string, string] | null {
 export interface RoutineConfig {
   enabled: boolean;
   pausedUntil: string | null;    // YYYY-MM-DD inclus
+  pausedFrom?: string;           // 19/12 : « lundi je peux pas » = lundi seulement, pas dès aujourd'hui
   pauseReason?: string;
   addresses: { home: string; work: string; gym: string };
   days: DayPlan[];               // 0 = dimanche … 6 = samedi
@@ -214,7 +215,7 @@ export async function effectiveDay(cfg: RoutineConfig, date: string): Promise<Da
 export async function routinePausedReason(date: string, cfg?: RoutineConfig): Promise<string | null> {
   const c = cfg ?? await getRoutineConfig();
   if (!c.enabled) return 'routine coupée';
-  if (c.pausedUntil && date <= c.pausedUntil) return `en pause jusqu'au ${c.pausedUntil}${c.pauseReason ? ` (${c.pauseReason})` : ''}`;
+  if (c.pausedUntil && date <= c.pausedUntil && date >= (c.pausedFrom ?? '')) return `en pause jusqu'au ${c.pausedUntil}${c.pauseReason ? ` (${c.pauseReason})` : ''}`;
   const { restDayReason } = await import('../notifications/rest-day.js');
   const rest = await restDayReason(date).catch(() => null);
   if (rest) return `jour de repos (${rest})`;
@@ -725,6 +726,17 @@ function describe(c: RoutineConfig): string {
   ].join('\n');
 }
 
+/** Fin de pause donnée par le cerveau : une année passée est corrigée, une date déjà passée est refusée (null). */
+export function pauseUntil(raw: unknown, today: string): string | null {
+  const s = String(raw ?? ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
+  if (s >= today) return s;
+  const y = Number(today.slice(0, 4)); return [y, y + 1].map(n => `${n}${s.slice(4)}`).find(d => d >= today && Date.parse(d) - Date.parse(today) < 62 * 86_400_000) ?? null;
+}
+/** Début de la pause : celui donné, ou le jour même s'il n'a parlé que d'un jour futur (« lundi je peux pas », sans « jusqu'à »). */
+export function pauseFrom(raw: unknown, until: string, today: string, said: string): string | undefined {
+  const f = pauseUntil(raw, today); if (f) return f <= until && f > today ? f : undefined;
+  return until > today && /\b(demain|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\b/i.test(said) && !/jusqu|d'ici|vacances|semaine prochaine/i.test(said) ? until : undefined;
+}
 export async function morningRoutineTool(input: Record<string, unknown>, sessionId?: string): Promise<string> {
   if (/houari/i.test(sessionId ?? '')) return '❌ Réservé à Kouider.';
   const action = String(input['action'] ?? 'status');
@@ -732,10 +744,11 @@ export async function morningRoutineTool(input: Record<string, unknown>, session
   const { date } = localNow();
 
   if (action === 'pause') {
-    const until = /^\d{4}-\d{2}-\d{2}$/.test(String(input['until'] ?? '')) ? String(input['until'])
-      : addDays(date, Math.max(1, Number(input['days'] ?? 1)) - 1);
-    await saveConfig({ ...c, pausedUntil: until, pauseReason: String(input['reason'] ?? '').slice(0, 80) || undefined });
-    return `⏸️ Routine du matin en pause jusqu'au ${until} inclus : pas de message de réveil, pas d'appel, pas d'alerte de départ pour la salle ou le travail. Elle reprend toute seule le lendemain. Repose-toi bien !`;
+    // 19/12 : « lundi je peux pas » → until 2025-12-21 (mauvaise année) = aucune pause, réveil à 5 h quand même
+    const until = pauseUntil(input['until'], date) ?? addDays(date, Math.max(1, Number(input['days'] ?? 1)) - 1);
+    const from = pauseFrom(input['from'], until, date, (await import('./turn-channel.js')).turnSaid() ?? '');
+    await saveConfig({ ...c, pausedUntil: until, pausedFrom: from, pauseReason: String(input['reason'] ?? '').slice(0, 80) || undefined });
+    return `⏸️ Routine du matin en pause ${from === until ? `le ${until} seulement` : from ? `du ${from} au ${until} inclus` : `jusqu'au ${until} inclus`} : pas de message de réveil, pas d'appel, pas d'alerte de départ pour la salle ou le travail. Elle reprend toute seule le lendemain. Repose-toi bien !`;
   }
   // 11/11 : « cette semaine je travaille pas, enlève tous les trucs du travail » → le cerveau avait mis TOUTE la routine en pause
   // jusqu'au 17 (plus de réveil ni de séance, même celle déplacée à jeudi). Pas de travail = congé jour par jour, sport gardé.
@@ -745,7 +758,7 @@ export async function morningRoutineTool(input: Record<string, unknown>, session
       : input['days'] ? addDays(from, Math.max(1, Number(input['days'])) - 1) : from;
     if (until < from || until > addDays(from, 30)) return '❌ Période invalide (from / until en AAAA-MM-JJ, 31 jours max).';
     const { setDateOff } = await import('./kouider-dossier.js');
-    if (action === 'pause' && c.pausedUntil) await saveConfig({ ...c, pausedUntil: null, pauseReason: undefined });
+    if (action === 'pause' && c.pausedUntil) await saveConfig({ ...c, pausedUntil: null, pausedFrom: undefined, pauseReason: undefined });
     const out: string[] = []; let agendaKo = false;
     const dp = await datePlans();   // séance déjà déplacée à ce jour-là (move_day) → gardée
     for (let d = from; d <= until; d = addDays(d, 1)) {
@@ -792,7 +805,7 @@ export async function morningRoutineTool(input: Record<string, unknown>, session
         : restored.length ? `Agenda : ${restored.length} créneau(x) de travail remis.` : ''].filter(Boolean).join('\n');
   }
   if (action === 'resume' || action === 'on') {
-    await saveConfig({ ...c, enabled: true, pausedUntil: null, pauseReason: undefined });
+    await saveConfig({ ...c, enabled: true, pausedUntil: null, pausedFrom: undefined, pauseReason: undefined });
     return '▶️ Routine du matin réactivée — je te réveille demain à l\'heure prévue.';
   }
   if (action === 'off') {

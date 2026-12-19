@@ -1244,6 +1244,37 @@ export async function jobFormeReminders(): Promise<string> {
   return out.join(' · ') || 'rien';
 }
 
+const otherSide = (s: string) => /gauche/.test(s) ? s.replace('gauche', s.startsWith('cuisse') ? 'droite' : 'droit') : s.replace(/droite?/, 'gauche');
+/** Lit une réponse à un rappel. ctx = blocs [..] devant son message (dernières notifications), pending = un rappel attend sa réponse. */
+export function parseInjection(msg: string, ctx: string, pending: boolean): { site: string; yesterday: boolean } | null {
+  const t = msg.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’`]/g, "'").trim();
+  if (!t || t.length > 120 || /\?/.test(t)) return null;
+  const m = /\b(ventre|cuisse|bras)\s+(?:a\s+)?(gauche|droite?)\b/.exec(t), site = m ? `${m[1]} ${m[2]!.startsWith('g') ? 'gauche' : m[1] === 'cuisse' ? 'droite' : 'droit'}` : '';
+  const inj = /\b(injection|piqure|pique)\b/.test(t), asked = /injection|ventre gauche\/droit/i.test(ctx), yesterday = /\bhier\b/.test(t);
+  if (/\b(pas|jamais|plus|oubli\w*|demain|vais|dois|faut|rappelle|quand|mal|douleur)\b/.test(t) || /\bdemis?\b|comprim/.test(t)) return null;
+  const done = /\b(fait|faite|faites|c'est bon|notee?)\b/.test(t);
+  if (inj && (done || site)) return { site, yesterday };
+  if (!asked && !pending) return null;
+  if (site && t.replace(m![0], '').replace(/\b(a|au|sur|dans|le|la|cote|oui|faite?|fait|je|l'ai|c'est|elle|est|hier|soir|du)\b|[^a-z]/g, '') === '') return { site, yesterday };
+  // Simple « oui » : seulement si c'est bien la question posée juste avant
+  if (asked && /n'est pas not[ée]e/i.test(ctx) && /^(oui|ouais|ok|yes)?[ ,]*(elle est|c'est|je l'ai|je l ai)?[ ,]*(faite?|bon)?\b[ !.]*(hier( soir)?)?[ !.]*$/.test(t) && (done || (ctx.match(/\?/g) ?? []).length === 1)) return { site: '', yesterday: true };
+  return null;
+}
+/** Réponse à un rappel → notée par le code, jamais seulement « dite » notée. */
+export async function injectionSaid(msg: string, raw: string): Promise<string | null> {
+  if (msg.length > 120) return null;
+  const { date, hhmm } = localNow(), yest = addDays(date, -1), days = await readDays('kouider');
+  const askedOn = (await kvGet(SENT_K('kouider', 'inj', date))) ? date : (await kvGet(SENT_K('kouider', 'inj', yest))) ? yest : null;
+  const open = !!askedOn && !days[askedOn]?.injection?.site && !(askedOn === yest && days[date]?.injection?.site);   // pas notée, ou notée sans endroit
+  const p = parseInjection(msg, raw.slice(0, Math.max(0, raw.length - msg.length)), open);
+  if (!p) return null;
+  const prof = await getFormeProfile('kouider'); if (!prof.wegovy.on) return null;
+  const day = p.yesterday || hhmm < '04:00' ? yest : askedOn && open ? askedOn : date, had = days[day]?.injection;
+  if (had && (!p.site || had.site === p.site)) return `Déjà notée : injection du ${ddmm(day)}${had.site ? `, ${had.site}` : ''}. Rien ajouté.`;
+  await logForme('injection', { site: p.site, ...(prof.wegovy.dose ? { dose: prof.wegovy.dose } : {}) }, day);
+  return p.site ? `✅ Injection notée : ${p.site}, le ${ddmm(day)}. La prochaine est dans 7 jours.` : `✅ Injection du ${ddmm(day)} notée. C'était où ? Ventre, cuisse ou bras, et quel côté.`;
+}
+
 async function askInjection(p: FormeProfile, site: string, date: string, late = false): Promise<void> {
   const { createDecision } = await import('./conscience.js');
   const h = await injectionHunger('kouider').catch(() => null);
@@ -1252,6 +1283,7 @@ async function askInjection(p: FormeProfile, site: string, date: string, late = 
     : `💉 Wegovy ce soir. Site conseillé : ${site}.${p.wegovy.dose ? ` Dose : ${p.wegovy.dose}.` : ''}\nUn clic une fois faite : je vois ensuite quels jours ta faim revient.${h?.hungry.length ? `\n(${h.line})` : ''}`;
   await createDecision(title, [
     { label: `✅ Faite (${site})`, tool: 'forme', input: { action: 'log', kind: 'injection', site, ...(p.wegovy.dose ? { dose: p.wegovy.dose } : {}), ...(late ? { date } : {}) } },
+    { label: `✅ Faite (${otherSide(site)})`, tool: 'forme', input: { action: 'log', kind: 'injection', site: otherSide(site), ...(p.wegovy.dose ? { dose: p.wegovy.dose } : {}), ...(late ? { date } : {}) } },
     { label: '📍 Faite, autre endroit', say: 'Dis-moi où (ventre gauche/droit, cuisse, bras) et je la note.' },
     { label: '⏭️ Pas cette semaine', say: 'D\'accord, rien de noté. Si ton médecin a changé le jour ou la dose, dis-le-moi.' },
   ]);

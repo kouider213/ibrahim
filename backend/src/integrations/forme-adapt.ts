@@ -77,7 +77,8 @@ export async function neglectedMuscles(days = 10): Promise<string[]> {
     const hit = new Set<string>([...(sc.SESSIONS[s.type]?.muscles ?? []), ...(s.sets ?? []).map(x => mus[x.ex]?.muscle).filter((x): x is string => !!x)]);
     for (const m of hit) if (!last[m] || last[m]! < s.date) last[m] = s.date;
   }
-  return MAIN_MUSCLES.filter(m => !last[m]);
+  const noLegs = await sc.legsExcluded().catch(() => false);
+  return MAIN_MUSCLES.filter(m => !last[m] && !(noLegs && m === 'jambes'));
 }
 
 /** « entraîne le dos en priorité » : priorité FORME en tête + programme de la semaine refait (agenda + FORME). */

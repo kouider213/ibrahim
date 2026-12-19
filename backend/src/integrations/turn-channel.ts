@@ -4,11 +4,15 @@
 import { AsyncLocalStorage } from 'async_hooks';
 
 export type TurnChannel = 'telegram' | 'call' | 'siri' | 'app';
-interface TurnStore { ch: TurnChannel; media: string[] }
+interface TurnStore { ch: TurnChannel; media: string[]; said?: string }
 const als = new AsyncLocalStorage<TurnStore>();
 
 export function runInChannel<T>(ch: TurnChannel, fn: () => T): T { return als.run({ ch, media: [] }, fn); }
 export const turnChannel = (): TurnChannel | undefined => als.getStore()?.ch;
+
+/** 19/12 : SES mots de ce tour (sans les blocs de contexte) — un outil santé vérifie que ce qu'il note vient vraiment de lui. */
+export function setTurnSaid(text: string): void { const st = als.getStore(); if (st) st.said = text; }
+export const turnSaid = (): string | undefined => als.getStore()?.said;
 
 /** Lignes média (« 📹 url ») à garantir dans la réponse du chat de l'app. */
 export function addTurnMedia(lines: string[]): void { als.getStore()?.media.push(...lines); }
