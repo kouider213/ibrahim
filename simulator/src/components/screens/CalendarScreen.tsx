@@ -163,13 +163,15 @@ export default function CalendarScreen() {
       let endDateTime: string;
       if (addForm.allDay) {
         startDateTime = addForm.date;
-        endDateTime   = addForm.date;
+        const next = parseYmd(addForm.date); next.setDate(next.getDate() + 1);
+        endDateTime   = isoDate(next);   // Google : fin d'une journée entière = le lendemain
       } else {
         startDateTime = `${addForm.date}T${addForm.time}:00`;
-        const endMs   = new Date(startDateTime).getTime() + parseFloat(addForm.duration) * 3600_000;
-        endDateTime   = new Date(endMs).toISOString().slice(0, 16);
+        // 20/12 : la fin partait en heure de Londres (RDV de 9 h à 9 h) → même calcul que le début, en heure écrite
+        const endMs   = Date.parse(`${startDateTime}Z`) + (parseFloat(addForm.duration.replace(',', '.')) || 1) * 3600_000;
+        endDateTime   = new Date(endMs).toISOString().slice(0, 19);
       }
-      await apiFetch('/api/calendar/add', {
+      const r = await apiFetch<{ success: boolean }>('/api/calendar/add', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -180,6 +182,7 @@ export default function CalendarScreen() {
           allDay: addForm.allDay,
         }),
       });
+      if (!r.success) throw new Error('Google n\'a pas enregistré l\'événement');
       setShowAdd(false);
       setAddForm({ title: '', date: '', time: '09:00', duration: '1', calendar: actor === 'houari' ? 'houari' : actor === 'karim' ? 'fik' : 'kouider', allDay: false });
       showToast('✅ Événement ajouté');

@@ -56,7 +56,8 @@ function DayCard({ d, evs, tasks, moves }: { d: Today | null; evs: CalEv[]; task
     ...tasks.filter(x => !x.done).map(x => ({ k: `t${x.id}`, time: x.time ?? null, icon: 'check', color: T.warn, title: x.text, sub: 'tâche', task: true })),
     ...(d?.toCollect ?? []).map(x => ({ k: `c${x.id}`, time: null, icon: 'wallet', color: T.warn, title: `Encaisser ${money(x.due)} · ${x.client}`, sub: x.car, phone: x.phone, to: () => openClient({ name: x.client, phone: x.phone }) })),
   ].sort((a, b) => (a.time ?? '99').localeCompare(b.time ?? '99'));
-  if (!slots.length) return (
+  // Départs et retours pas chargés → ne jamais écrire « Journée libre » (le message « toucher pour réessayer » est déjà au-dessus)
+  if (!slots.length) return !d ? null : (
     <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '14px 16px', borderRadius: 18, border: `1px dashed ${T.lineStrong}`, color: T.muted, fontSize: 14, marginBottom: 18 }}>
       <Icon name="sparkles" size={20} /> Journée libre : aucun RDV, aucun départ ni retour, rien à encaisser.
     </div>);

@@ -7,6 +7,8 @@ import { updateClientIntelFromBooking } from '../../orchestrator/client-intellig
 import { rentalDays } from '../../integrations/finance.js';
 
 const router = Router();
+/** « 000000 » ou vide n'est pas un numéro : ces clients sont rangés par e-mail ou par nom, jamais ensemble. */
+const realPhone = (p: string | null): string => (p && !/^\D*0*\D*$/.test(p) ? p : '');
 
 // GET /api/clients — list clients filtered by actor (rented_by)
 router.get('/', requireMobileAuth, async (req, res) => {
@@ -35,7 +37,7 @@ router.get('/', requireMobileAuth, async (req, res) => {
       status: string; final_price: number; created_at: string;
       start_date: string | null; end_date: string | null; cars?: { name?: string } | null;
     }>) {
-      const key = b.client_phone ?? b.client_email ?? b.client_name;
+      const key = realPhone(b.client_phone) || b.client_email || b.client_name;
       const existing = clientMap.get(key);
       if (existing) {
         existing.bookingCount++;
@@ -73,7 +75,7 @@ router.get('/', requireMobileAuth, async (req, res) => {
     }>) {
       const t = dealTypeMap[d.deal_type];
       if (!t) continue;
-      const key = d.client_phone ?? d.client_name;
+      const key = realPhone(d.client_phone) || d.client_name;
       const existing = clientMap.get(key)
         ?? Array.from(clientMap.values()).find(c => c.name === d.client_name);
       if (existing) {

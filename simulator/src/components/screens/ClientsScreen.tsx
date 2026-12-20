@@ -234,7 +234,7 @@ export default function ClientsScreen() {
       await business.updateBooking(bkId, payload);
       setToast('✅ Réservation mise à jour'); setBkEdit(null);
       if (c.phone) { const d = await business.fetchClientDetail(c.phone); setDetails(m => new Map(m).set(c.phone!, d)); }
-    } catch { setToast('❌ Erreur mise à jour résa'); }
+    } catch (e) { setToast(`❌ ${errMsg(e, 'Réservation pas modifiée. Réessaie.')}`); }
     finally { setSaving(false); setTimeout(() => setToast(null), 4000); }
   };
 
@@ -262,7 +262,7 @@ export default function ClientsScreen() {
       const payload: Record<string, unknown> = {
         car_id:               v.car_id,
         client_name:          client.name,
-        client_phone:         client.phone || '0000000000',
+        client_phone:         client.phone || null,
         start_date:           v.start_date,
         end_date:             v.end_date,
         final_price:          total,

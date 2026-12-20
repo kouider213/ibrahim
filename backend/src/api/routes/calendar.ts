@@ -1,4 +1,6 @@
 import { Router } from 'express';
+import { randomUUID } from 'node:crypto';
+import { kvGet, kvSet, kvDel } from '../../integrations/app-store.js';
 import {
   getAuthUrl, exchangeCodeForTokens, listUpcomingEvents,
   createCalendarEvent, syncPendingBookings,
@@ -11,10 +13,14 @@ import { getGscAuthUrl, exchangeGscCode, GSC_STATE } from '../../integrations/se
 import { getDaysOff } from '../../integrations/kouider-dossier.js';
 
 const router = Router();
+const CAL_STATE = 'oauth:calendar:state';
 
 // GET /api/calendar/auth — returns Google OAuth2 URL
-router.get('/auth', requireMobileAuth, (_req, res) => {
-  res.json({ url: getAuthUrl() });
+router.get('/auth', requireMobileAuth, async (_req, res) => {
+  // 20/12 : lien à usage unique (15 min) → personne d'autre ne peut brancher SON agenda à la place de celui de FIK
+  const state = `cal_${randomUUID()}`;
+  await kvSet(CAL_STATE, state, 900);
+  res.json({ url: getAuthUrl(state) });
 });
 
 // GET /api/calendar/gmail-connect — redirige vers le consentement Google pour fikconciergerie@gmail.com
@@ -51,6 +57,8 @@ router.get('/callback', async (req, res) => {
     }
     return;
   }
+  if (!state || state !== await kvGet(CAL_STATE).catch(() => null)) { res.status(400).send('Lien expiré : recommence la connexion depuis l\'app.'); return; }
+  await kvDel(CAL_STATE).catch(() => {});
   const ok = await exchangeCodeForTokens(code);
   if (ok) {
     res.send('<html><body><h2>✅ Google Calendar connecté pour fikconciergerie@gmail.com !</h2><p>Vous pouvez fermer cette page.</p></body></html>');
@@ -184,11 +192,10 @@ router.post('/add', requireMobileAuth, async (req, res) => {
   }
   try {
     let eventId: string | null = null;
-    if (calendar === 'fik') {
-      eventId = await createCalendarEvent(`add_${Date.now()}`, title, '', startDateTime.slice(0,10), endDateTime.slice(0,10), description);
-    } else if (calendar === 'kouider') {
+    // 20/12 : un RDV ajouté dans « FIK » devenait une fausse location « 🚗 … » de 9 h à 18 h, sans son heure → vrai RDV
+    if (calendar === 'fik' || calendar === 'kouider') {
       const x = req.body as { location?: string; recurrence?: string[]; transparent?: boolean; timeZone?: string };
-      eventId = await createAgendaEvent(title, startDateTime, endDateTime, description, allDay, x.location, { recurrence: x.recurrence, transparent: x.transparent, timeZone: x.timeZone }); // « mon agenda » = agenda FIK
+      eventId = await createAgendaEvent(title, startDateTime, endDateTime, description ?? (calendar === 'fik' ? 'RDV FIK' : undefined), allDay, x.location, { recurrence: x.recurrence, transparent: x.transparent, timeZone: x.timeZone }); // « mon agenda » = agenda FIK
     } else {
       eventId = await createHouariCalendarEvent(title, startDateTime, endDateTime, description, allDay);
     }

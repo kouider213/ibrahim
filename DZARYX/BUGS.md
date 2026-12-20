@@ -7,6 +7,9 @@
 
 ## Bugs Ouverts 🔴
 
+### B084 — Prix d'une réservation changé en corrigeant un nom, un jour de trop depuis PARC ✅ FIXÉ (20/12)
+Total recalculé à chaque modification ; jour du retour facturé dans le calendrier du PARC. `editMoney()`, `nights()`.
+
 ### B083 — Cerveau gratuit en panne rappelé à chaque message ✅ FIXÉ (20/12)
 Panne NVIDIA annoncée en 400 (« DEGRADED ») : jamais mise en pause, essais gratuits OpenRouter épuisés dès 7 h 33. Corrigé par `isOutage()`.
 

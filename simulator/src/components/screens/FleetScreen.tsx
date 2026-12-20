@@ -7,6 +7,7 @@ import PhotoGallery, { type GalleryKind } from '../ui/PhotoGallery.tsx';
 import { Ico, Icon } from '../ui/Icon.tsx';
 import { VideoInspection } from './JarvisScreen.tsx';   // 29/11 : sorti de JARVIS
 import { useTowns } from '../ui/CityPicks.tsx';
+import { errMsg } from '../../services/errors.ts';
 
 type ParcTab = 'cars' | 'immo' | 'vente';
 type CarFilter = 'all' | 'on' | 'off';
@@ -504,12 +505,12 @@ function BookingCalendarModal({ car, isHouari, onClose, onCreated }: {
     if (!list.length) { setErr('Ajoute au moins un client + dates'); setTimeout(() => setErr(''), 2000); return; }
     const ppd = price ? Number(price) : (defPrice ?? 0);
     setSaving(true);
-    let ok = 0;
+    let ok = 0; const left: BkEntry[] = [], why: string[] = [];
     for (const e of list) {
-      const nb = Math.max(1, eachDay(e.start, e.end).length);
+      const nb = nights(e.start, e.end);
       try {
         await business.createBooking({
-          client_name: e.client, client_phone: (e.phone && e.phone.replace(/\D/g, '').length >= 6) ? e.phone : '000000',
+          client_name: e.client, client_phone: e.phone || null,
           car_id: car.id, start_date: e.start, end_date: e.end, nb_days: nb,
           client_price_per_day: ppd || null,
           owner_price_per_day: ownerPrice,
@@ -519,10 +520,14 @@ function BookingCalendarModal({ car, isHouari, onClose, onCreated }: {
           initial_status: 'CONFIRMED',
         });
         ok++;
-      } catch { /* skip */ }
+      } catch (x) { left.push(e); why.push(`${e.client} : ${errMsg(x)}`); }
     }
     setSaving(false);
-    onCreated(ok);
+    if (!left.length) { onCreated(ok); return; }
+    // 20/12 : un client refusé par le serveur disparaissait sans un mot → il reste dans la liste, avec la raison
+    setEntries(left); setClient(''); setPhone(''); setSelStart(null); setSelEnd(null);
+    setBooked(b => new Set([...b, ...list.filter(e => !left.includes(e)).flatMap(e => eachDay(e.start, e.end))]));
+    setErr(`${ok ? `✅ ${ok} créée${ok > 1 ? 's' : ''}. ` : ''}❌ Pas créée : ${why.join(' · ')}`);
   };
 
   const totalClients = entries.length + (client.trim() && selStart && selEnd ? 1 : 0);
@@ -533,7 +538,7 @@ function BookingCalendarModal({ car, isHouari, onClose, onCreated }: {
   const todayIso = `${_t.getFullYear()}-${String(_t.getMonth() + 1).padStart(2, '0')}-${String(_t.getDate()).padStart(2, '0')}`;
   const MONTHS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
 
-  const nbSel = selStart && selEnd ? eachDay(selStart, selEnd).length : 0;
+  const nbSel = selStart && selEnd ? nights(selStart, selEnd) : 0;
   const ppdNum = price ? Number(price) : (defPrice ?? 0);
   return (
     <Sheet
@@ -616,6 +621,8 @@ function BookingCalendarModal({ car, isHouari, onClose, onCreated }: {
 
 // liste des jours (ISO local) entre start et end inclus.
 // Format LOCAL (pas toISOString = UTC, qui décale d'un jour en UTC+1).
+/** Jours FACTURÉS = tranches de 24 h (03/11 → 07/11 = 4), comme le serveur. `eachDay` compte aussi le jour du retour (calendrier). */
+const nights = (start: string, end: string) => Math.max(1, eachDay(start, end).length - 1);
 function eachDay(start: string, end: string): string[] {
   const out: string[] = [];
   const s = new Date(start.slice(0, 10) + 'T00:00:00'); const e = new Date(end.slice(0, 10) + 'T00:00:00');
