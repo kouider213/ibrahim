@@ -132,7 +132,9 @@ interface FreeProvider { key: 'cerebras' | 'nvidia' | 'openrouter' | 'mistral'; 
 const FREE_PROVIDERS: FreeProvider[] = [
   // 29/10 : sur le compte de Kouider seul nemotron-3-ultra répond (Kimi/Mistral = 404, GLM/DeepSeek figés)
   { key: 'nvidia',     name: 'NVIDIA',     apiKey: NVIDIA_KEY,     base: 'https://integrate.api.nvidia.com/v1',
-    prefs: [/^nvidia\/nemotron-3-ultra/, /^moonshotai\/kimi-k2/, /^z-ai\/glm-5/, /^deepseek-ai\/deepseek-v4/], fallback: 'nvidia/nemotron-3-ultra-550b-a55b', toolMax: 60, descMax: 500 },
+    // 20/12 : Ultra en panne (DEGRADED) et GLM 5.3 figé (50 s) = plus aucun NVIDIA. Essais réels : Super VL 20/21 en 1 à 11 s (1 calcul d'argent faux
+    // → les questions importantes attendent toujours un gros cerveau), Qwen 4 en réserve ; Kimi K3.1, GLM 5.3, Step 5, MiniMax figés.
+    prefs: [/^nvidia\/nemotron-3-ultra/, /^nvidia\/nemotron-3\.5-super-vl/, /^qwen\/qwen4-35b/], fallback: 'nvidia/nemotron-3-ultra-550b-a55b', toolMax: 60, descMax: 500 },
   { key: 'mistral',    name: 'Mistral',    apiKey: MISTRAL_KEY,    base: 'https://api.mistral.ai/v1',
     prefs: [/^mistral-large-latest$/, /^mistral-medium-latest$/, /^magistral-medium-latest$/], fallback: 'mistral-large-latest', toolMax: 80, descMax: 600 },
   { key: 'cerebras',   name: 'Cerebras',   apiKey: CEREBRAS_KEY,   base: 'https://api.cerebras.ai/v1',
@@ -143,6 +145,14 @@ const FREE_PROVIDERS: FreeProvider[] = [
 ];
 const freeModels = new Map<string, string[]>();   // fournisseur → 2 meilleurs modèles du moment
 
+/** Les 2 meilleurs modèles d'un fournisseur parmi ceux que son compte propose, dans l'ordre des préférences. */
+export function pickModels(key: string, ids: string[]): string[] {
+  const picked = (FREE_PROVIDERS.find(p => p.key === key)?.prefs ?? []).map(re => ids.find(id => re.test(id))).filter((id): id is string => !!id);
+  return [...new Set(picked)].slice(0, 2);
+}
+// 20/12 : Qwen 3.8 = un 2e quota gratuit chez Groq, 0,2 à 0,5 s
+const GROQ_MODELS = ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b'];
+
 async function refreshFreeModels(): Promise<void> {
   for (const p of FREE_PROVIDERS) {
     if (!p.apiKey) continue;
@@ -152,8 +162,8 @@ async function refreshFreeModels(): Promise<void> {
       // OpenRouter : seulement les modèles gratuits qui savent appeler des outils
       if (p.key === 'openrouter') rows = rows.filter(m => m.id.endsWith(':free') && (m.supported_parameters ?? []).includes('tools'));
       const ids = rows.map(m => m.id);
-      const picked = p.prefs.map(re => ids.find(id => re.test(id))).filter((id): id is string => !!id);
-      if (picked.length) freeModels.set(p.key, [...new Set(picked)].slice(0, 2));
+      const picked = pickModels(p.key, ids);
+      if (picked.length) freeModels.set(p.key, picked);
       console.log(`[agentic-fallback] ${p.name} : ${freeModels.get(p.key)?.join(', ') ?? 'aucun modèle reconnu'}`);
     } catch (e) {
       console.warn(`[agentic-fallback] ${p.name} liste des modèles :`, e instanceof Error ? e.message : e);
@@ -195,7 +205,7 @@ export function fallbackEndpoints(): FallbackEndpoint[] {
   }
   gemini(true);
   if (bgJob) gemini(false);
-  if (GROQ_KEY)   list.push({ key: 'groq',   name: 'Groq GPT-OSS 120B', url: 'https://api.groq.com/openai/v1/chat/completions', model: 'openai/gpt-oss-120b', apiKey: GROQ_KEY, compact: true });
+  if (GROQ_KEY) for (const model of GROQ_MODELS) list.push({ key: 'groq', name: `Groq ${model}`, url: 'https://api.groq.com/openai/v1/chat/completions', model, apiKey: GROQ_KEY, compact: true });
   // OpenAI = payant → jamais en mode gratuit (Dzaryx à 0 €, 29/10)
   if (OPENAI_KEY && !freeModeOn()) list.push({ key: 'openai', name: 'OpenAI GPT-4o',     url: 'https://api.openai.com/v1/chat/completions',     model: 'gpt-4o',              apiKey: OPENAI_KEY, vision: true });
   return list;
@@ -292,7 +302,7 @@ export function freeBrainStatus(): Array<{ provider: string; on: boolean; models
   return [
     { provider: GEMINI_KEYS.length > 1 ? `gemini ×${GEMINI_KEYS.length} clés` : 'gemini', on: GEMINI_KEYS.length > 0, models: GEMINI_MODELS.filter(usable) },
     ...FREE_PROVIDERS.map(p => ({ provider: p.key, on: !!p.apiKey, models: p.apiKey ? (freeModels.get(p.key) ?? [p.fallback]).filter(m => usable(`${p.key}:${m}`)) : [] })),
-    { provider: 'groq', on: !!GROQ_KEY, models: GROQ_KEY ? ['openai/gpt-oss-120b'] : [] },
+    { provider: 'groq', on: !!GROQ_KEY, models: GROQ_KEY ? GROQ_MODELS : [] },
   ];
 }
 

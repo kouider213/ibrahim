@@ -1,3 +1,10 @@
+## 20/12/2026 — Deux cerveaux gratuits de plus quand Gemini est saturé (serveur)
+- 25 modèles gratuits récents essayés avec les comptes existants. **NVIDIA ne répondait plus du tout** : le 1er modèle est en panne chez eux, le 2e (GLM 5.3) reste figé.
+- Ajoutés : **Nemotron 3.5 Super** (20 bonnes réponses sur 21, 1 à 11 s) et **Qwen 3.8** chez Groq (moins de 1 s, quota séparé).
+- L'erreur de Nemotron était un calcul d'argent : les questions importantes attendent toujours un gros cerveau.
+- **Halal** : la règle n'était écrite que dans FORME ; sur une question de cuisine, un cerveau a proposé du jambon et du vin. Elle est maintenant donnée à tous les cerveaux.
+- « Une idée d'activité, il pleut » ne reçoit plus seulement la météo.
+
 ## 20/12/2026 — Messages jamais perdus pour un emoji, fiche client pendant une saturation (serveur)
 - **Base** (`db-breaker.ts`) : un emoji coupé en deux faisait refuser tout l'enregistrement (« Empty or invalid json »). Nettoyé pour toutes les écritures.
 - **« Fais le point sur le client X »** quand les cerveaux sont saturés : la fiche réelle part tout de suite, l'analyse suit.
