@@ -1,3 +1,4 @@
+import { ymdBxl } from '../../services/today.ts';
 import { askOk } from '../ui/Dialog.tsx';
 import { errMsg } from '../../services/errors.ts';
 import { useCallback, useEffect, useState } from 'react';
@@ -105,7 +106,7 @@ export default function StockScreen() {
   const openPre = () => { setPre({ client: '', pid: (o?.products.find(p => p.active && ((p.stock ?? 0) > 0 || p.route > 0)) ?? o?.products[0])?.id ?? '', qty: '', amount: '', paye: false }); setSheet('preco'); };
   const copyCart = () => { if (!o) return; const t = o.reorder.cart.map(c => `${c.label} × ${c.qty}`).join('\n'); void navigator.clipboard?.writeText(t).then(() => flash('📋 Liste copiée — colle-la chez le fournisseur'), () => flash('Copie impossible')); };
   const openCount = () => { setCounts(Object.fromEntries((o?.products ?? []).map(p => [p.id, p.stock != null ? String(p.stock) : '']))); setSheet('count'); };
-  const openOrder = () => { setOrd({ d: new Date().toISOString().slice(0, 10), lines: Object.fromEntries((o?.products ?? []).map(p => [p.id, { qty: '', unit: String(p.cost) }])), shipping: '', taxes: '', total: '' }); setSheet('order'); };
+  const openOrder = () => { setOrd({ d: ymdBxl(), lines: Object.fromEntries((o?.products ?? []).map(p => [p.id, { qty: '', unit: String(p.cost) }])), shipping: '', taxes: '', total: '' }); setSheet('order'); };
   const prods = o?.products ?? [];
   const byId = (id?: string) => prods.find(p => p.id === id);
   const maxWd = Math.max(1, ...(o?.weekdays.map(w => w.pieces) ?? [1]));

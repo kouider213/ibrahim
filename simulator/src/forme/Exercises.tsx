@@ -1,3 +1,4 @@
+import { ymdBxl } from '../services/today.ts';
 import { askOk, tell } from '../components/ui/Dialog.tsx';
 import { RecordsStrip } from './WeekCharts.tsx';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
@@ -267,7 +268,7 @@ function HistoryTab({ id, prog }: { id: string; prog: boolean }) {
     const days = [...byDate].map(([date, l]) => ({ x: date, y: Math.max(...l.map(s => s.kg ?? 0)) })).filter(p => p.y > 0).reverse();
     const best = sets.reduce<ExSet | null>((a, s) => (s.kg ?? 0) > (a?.kg ?? 0) ? s : a, null);
     const bestE = Math.round(Math.max(0, ...sets.map(e1rm)));
-    const vol = sets.filter(s => s.date >= new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10)).reduce((a, s) => a + (s.kg ?? 0) * (s.reps ?? 0), 0);
+    const vol = sets.filter(s => s.date >= ymdBxl(Date.now() - 30 * 86_400_000)).reduce((a, s) => a + (s.kg ?? 0) * (s.reps ?? 0), 0);
     return (
       <div style={{ paddingTop: 16 }}>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>

@@ -681,5 +681,7 @@ server.listen(PORT, () => {
     void autoBackfillClientIntel();
     void initFikRealtimeListener();
     startMailDnsSync();
+    // Recherche de voiture promise avant un redémarrage → reprise (attend que l'ancienne version soit arrêtée)
+    setTimeout(() => { void import('./integrations/flip-order.js').then(m => m.resumeDue()).then(n => { if (n) console.log(`[flip] ${n} recherche(s) reprise(s)`); }).catch(e => console.warn('[flip] reprise', (e as Error).message)); }, 6 * 60_000);
   }
 });

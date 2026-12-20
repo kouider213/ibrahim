@@ -40,6 +40,11 @@ const CHECKS: Check[] = [
     },
   },
   {
+    id: 'telegram-host', label: 'Le vrai cerveau de Dzaryx sur Telegram', need: 2,
+    how: 'Telegram parle au serveur de secours : je réponds, mais avec une ancienne version. Tu n\'as rien à régler toi-même : demande à Claude Code de « remettre Telegram sur Railway ».',
+    test: async () => ({ ok: (await kvGet('tgcall:host')) !== 'secours' }),
+  },
+  {
     id: 'gmail', label: 'Tes mails (Gmail / contact@)', every: 2 * 3600_000, need: 1,
     how: 'Dis « reconnecte mes mails » ou ouvre le lien d\'autorisation Google que je t\'envoie.',
     test: async () => {

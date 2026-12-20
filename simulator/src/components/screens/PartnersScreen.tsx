@@ -1,3 +1,4 @@
+import { ymdBxl } from '../../services/today.ts';
 import { errMsg as errText } from '../../services/errors.ts';
 import { askOk } from '../ui/Dialog.tsx';
 import { askChoice } from '../ui/Dialog.tsx';
@@ -416,7 +417,7 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
                   <div style={{ color: C.muted, fontSize: 11.5, marginTop: 6 }}>par {o.unit}{o.capacity ? ` · ${o.capacity} ${o.type === 'vehicle' ? 'places' : 'pers.'}` : ''}{o.location ? ` · ${o.location}` : ''}{o.conditions ? ` · ${o.conditions}` : ''}</div>
                   <div style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
                     <button onClick={() => setOForm({ id: o.id, photos: [], f: { ...EMPTY_OFFER, type: o.type, title: o.title, description: o.description ?? '', owner_price: o.owner_price != null ? String(o.owner_price) : '', client_price: o.client_price != null ? String(o.client_price) : '', unit: o.unit, currency: o.currency, capacity: o.capacity != null ? String(o.capacity) : '', location: o.location ?? '', conditions: o.conditions ?? '', available: o.available, ...offerMode(o, p) } })} style={btn(C.surface2, C.accent)}><Ico e="✏️" />Modifier</button>
-                    {!isKarim && <button onClick={() => setSell({ o, qty: '1', total: '', date: new Date().toISOString().slice(0, 10) })} style={btn(`color-mix(in srgb, ${C.green} 14%, transparent)`, C.green)}>💰 Vendre</button>}
+                    {!isKarim && <button onClick={() => setSell({ o, qty: '1', total: '', date: ymdBxl() })} style={btn(`color-mix(in srgb, ${C.green} 14%, transparent)`, C.green)}>💰 Vendre</button>}
                     <label style={{ ...btn(C.surface2, C.text), display: 'inline-block' }}><Ico e="📷" />Photos<input type="file" accept="image/*" multiple hidden onChange={e => void addPhotos(o, e.target.files)} /></label>
                     <button onClick={() => void removeOffer(o)} style={btn(C.surface2, C.red)}>🗑️</button>
                   </div>

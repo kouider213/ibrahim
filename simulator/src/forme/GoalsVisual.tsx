@@ -1,3 +1,4 @@
+import { ymdBxl } from '../services/today.ts';
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { get, type GoalsView } from './api.ts';
@@ -19,7 +20,7 @@ import { Ico } from '../components/ui/Icon.tsx';
 // Rien n'est inventé : pas de photo = cadre vide, zone pas visible = « ? », pas de pesée = pas de courbe.
 
 const fmt = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-BE', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => ymdBxl();
 const daysTo = (d: string) => Math.max(0, Math.round((Date.parse(`${d}T12:00:00Z`) - Date.now()) / 86_400_000));
 // 02/11 Kouider : « je vois pas bien les couleurs → chiffres + bleu, jaune, rouge » : rouge = à construire, jaune = en route, bleu = solide
 const LV = { low: '#e5322d', mid: '#f5c400', high: '#1f63f0' } as const;

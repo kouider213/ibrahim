@@ -1,3 +1,4 @@
+import { ymdBxl } from '../services/today.ts';
 import { useEffect, useRef, useState } from 'react';
 import { forme, errText, compressImage, vibrate, type LibItem } from './api.ts';
 import { F, card, btn, ghostBtn, input, Sheet, Spinner, Img } from './ui.tsx';
@@ -8,8 +9,8 @@ import { Ico } from '../components/ui/Icon.tsx';
 // des exercices → il les choisit EN IMAGES (bibliothèque) ou prend la MACHINE en photo. Séries/kg facultatifs.
 // POST /api/forme/did → historique de chaque exercice + séance du jour corrigée partout (journal, FORME, agenda, Dzaryx).
 interface Row { id: string; name: string; img: string[]; p: string[]; sets: number; kg: string; reps: string }
-const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
-const yesterday = () => new Date(Date.now() - 86_400_000 - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+const today = () => ymdBxl();
+const yesterday = () => ymdBxl(Date.now() - 86_400_000);
 
 export function DidButton({ toast, onDone }: { toast: (t: string) => void; onDone?: () => void }) {
   const [open, setOpen] = useState(false);

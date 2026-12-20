@@ -275,12 +275,30 @@ export function orderText(c: Order, cfg: FlipCfg): string {
   return L.join('\n');
 }
 
+/** 20/12 : réponse promise sur Telegram, pas encore envoyée. Un redémarrage du serveur pendant les 2-3 minutes la perdait sans un mot. */
+const DUE = `${K}:promis`;
+type Due = { id: string; at: string };
+const due = (f: (l: Due[]) => Due[]) => kvJson<Due[]>(DUE, []).then(l => kvPut(DUE, f(l).slice(-10), 86_400)).catch(e => console.warn('[flip] promis', (e as Error).message));
+async function answer(order: Order, done: Promise<Order>, cfg: FlipCfg): Promise<void> {
+  const { tg } = await import('./ai-util.js');
+  const text = await done.then(x => orderText(x, cfg), () => `❌ La recherche ${title(order)} n'a pas marché. Redemande-la-moi dans quelques minutes.`);
+  await tg(text); console.log(`[flip] résultat envoyé : ${title(order)}`);
+  await due(l => l.filter(x => x.id !== order.id));
+}
+/** Au démarrage : les recherches promises et restées sans réponse (5 min à 6 h) repartent et il reçoit le résultat. */
+export async function resumeDue(): Promise<number> {
+  const age = (d: Due) => Date.now() - Date.parse(d.at), l = (await kvJson<Due[]>(DUE, [])).filter(d => age(d) > 5 * 60_000 && age(d) < 6 * 3_600_000); if (!l.length) return 0;
+  const cfg = await flipCfg(), mine = await all('kouider'); let n = 0;
+  for (const d of l) { const o = mine.find(x => x.id === d.id); if (!o) { await due(x => x.filter(y => y.id !== d.id)); continue; } if (running.has(o.id)) continue; n++; await answer(o, launch(o, cfg), cfg).catch(e => console.warn('[flip] reprise', (e as Error).message)); }
+  return n;
+}
+
 export async function orderTool(i: Record<string, unknown>): Promise<string> {
   const { order, done } = await orderStart(i), cfg = await flipCfg(), r = await Promise.race([done, new Promise<null>(x => setTimeout(() => x(null), 8_000))]);
   if (r) return orderText(r, cfg);
   if (inAssociateContext()) return `Je cherche ${title(order)}. Le résultat arrive dans l'app, page Achat-revente, dans 2 à 3 minutes.`;
-  const { tg } = await import('./ai-util.js');
-  done.then(async x => { await tg(orderText(x, cfg)); console.log(`[flip] résultat envoyé : ${title(order)}`); }, () => tg(`❌ La recherche ${title(order)} n'a pas marché. Redemande-la-moi dans quelques minutes.`)).catch(() => {});
+  await due(l => [...l.filter(x => x.id !== order.id), { id: order.id, at: new Date().toISOString() }]);
+  void answer(order, done, cfg).catch(e => console.warn('[flip] réponse', (e as Error).message));
   const m = critOf(order).must; return `Je cherche ${title(order)}${m.length ? ` avec ${m.map(x => optLabel(x).toLowerCase()).join(', ')}` : ''}${order.client ? `, client à ${eur(order.client)} maximum` : ''}. Le résultat arrive sur Telegram dans 2 à 3 minutes.${order.client ? '' : ' Demande-lui aussi combien son client paie au maximum.'}`;
 }
 export { askOptions };

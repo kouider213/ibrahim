@@ -1,3 +1,4 @@
+import { ymdBxl } from '../services/today.ts';
 // 30/11 — MES RECORDS (FORME › Progrès, Kouider).
 // Kouider : « je dois pouvoir noter des records personnels, ex. 2 tractions au poids du corps, et en faire plus tard plusieurs
 // et parfaitement ; il doit me noter tous les records que je fais dans les séances aussi ».
@@ -65,7 +66,7 @@ export default function RecordsCard({ toast }: { toast: (t: string) => void }) {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {shown.map(r => {
               const isOpen = open === r.key;
-              const newRec = r.best.date >= new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10) && r.progression.length > 1;
+              const newRec = r.best.date >= ymdBxl(Date.now() - 7 * 86_400_000) && r.progression.length > 1;
               return (
                 <div key={r.key} style={{ border: `1px solid ${F.line}`, borderRadius: 16, overflow: 'hidden' }}>
                   <button onClick={() => setOpen(isOpen ? null : r.key)} style={{ width: '100%', background: 'none', border: 'none', padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 12, textAlign: 'left', color: F.ink, fontFamily: 'inherit', cursor: 'pointer' }}>
