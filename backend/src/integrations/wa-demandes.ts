@@ -18,8 +18,22 @@ const KEYS: Record<Channel, string> = { whatsapp: 'wa:demandes', tiktok: 'tt:dem
 const MAX = 200;
 export const WA_CLOSED = new Set(['conclu', 'perdu', 'refusé', 'sans suite']);
 
+const DAYS60 = 60 * 86_400_000;
+/** 20/12 : un client refusé qui réécrit = UNE fiche (5 personnes comptaient pour 11 refus). La plus récente garde tout ; les autres statuts ne bougent pas. */
+export function mergeRefused(list: WaDemande[]): WaDemande[] {
+  const out: WaDemande[] = [];
+  for (const d of [...list].sort((a, b) => a.created_at.localeCompare(b.created_at))) {
+    const k = d.status === 'refusé' && (d.via ?? 'dm') === 'dm' ? out.find(x => x.status === 'refusé' && (x.via ?? 'dm') === 'dm' && sameClient(x.chat, d.chat) && Date.parse(d.created_at) - Date.parse(x.updated_at) < DAYS60) : undefined;
+    if (!k) { out.push({ ...d }); continue; }
+    if (!k.text.includes(d.text)) { k.text = `${k.text}\n${d.text}`.slice(-800); k.count += d.count; }
+    if (d.updated_at > k.updated_at) k.updated_at = d.updated_at;
+    if ((d.replied_at ?? '') > (k.replied_at ?? '')) k.replied_at = d.replied_at;
+  }
+  return out.sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+}
+
 async function all(ch: Channel = 'whatsapp'): Promise<WaDemande[]> {
-  try { const r = await kvGet(KEYS[ch]); return r ? JSON.parse(r) as WaDemande[] : []; } catch { return []; }
+  try { const r = await kvGet(KEYS[ch]); return r ? mergeRefused(JSON.parse(r) as WaDemande[]) : []; } catch { return []; }
 }
 async function save(list: WaDemande[], ch: Channel = 'whatsapp'): Promise<void> {
   await kvSet(KEYS[ch], JSON.stringify(list.slice(0, MAX)));
@@ -70,9 +84,9 @@ async function recordDemandeNow(ch: Channel, chat: string, text: string, status:
   let i = list.findIndex(d => d.chat.toLowerCase() === chat.toLowerCase() && !WA_CLOSED.has(d.status) && (d.via ?? 'dm') === (extra.via ?? 'dm'));
   // 17/12 : refusé à 25 ans, il répond « mais c'est pas possible » → une NOUVELLE demande se créait et devenait la priorité du Grand Coach.
   // Refusé = reste refusé (son message est ajouté à sa fiche), sauf s'il écrit un autre âge ≥ 35 : là c'est Kouider qui tranche (alerte).
-  if (i < 0 && status === 'nouveau' && (extra.via ?? 'dm') === 'dm') {
-    const r = list.findIndex(d => sameClient(d.chat, chat) && d.status === 'refusé' && Date.parse(now) - Date.parse(d.updated_at) < 60 * 86_400_000);
-    if (r >= 0 && !(await saysOldEnough(clean))) { i = r; status = 'refusé'; }
+  if (i < 0 && (status === 'nouveau' || status === 'refusé') && (extra.via ?? 'dm') === 'dm') {
+    const r = list.findIndex(d => sameClient(d.chat, chat) && d.status === 'refusé' && Date.parse(now) - Date.parse(d.updated_at) < DAYS60);
+    if (r >= 0 && (status === 'refusé' || !(await saysOldEnough(clean)))) { i = r; status = 'refusé'; }
   }
   if (i >= 0) {
     const d = list[i]!;
