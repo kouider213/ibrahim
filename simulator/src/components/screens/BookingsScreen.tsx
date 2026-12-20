@@ -16,6 +16,17 @@ function daysInclusive(start: string, end: string): number {
   return Math.max(1, Math.round((new Date(end).getTime() - new Date(start).getTime()) / 86400000));
 }
 
+/** 20/12 : corriger un nom ou un numéro ne touche plus au prix. Un total négocié (ou un jour ajouté à la main) était recalculé
+ *  en prix/jour × jours. L'argent ne bouge que si les dates ou le prix/jour changent. */
+function editMoney(b: Booking, s: { start_date: string; end_date: string; client_ppd: string }): { changed: boolean; nb: number; cpp: number; total: number } {
+  const dates = s.start_date.slice(0, 10) !== b.start_date.slice(0, 10) || s.end_date.slice(0, 10) !== b.end_date.slice(0, 10);
+  const typed = parseFloat(s.client_ppd.replace(',', '.')), old = b.client_price_per_day ?? 0, price = typed > 0 && typed !== old;
+  const cpp = price ? typed : old, ok = new Date(s.end_date) > new Date(s.start_date);
+  const nb = ok && (dates || !b.nb_days) ? daysInclusive(s.start_date, s.end_date) : b.nb_days ?? 0;
+  if (!dates && !price) return { changed: false, nb, cpp, total: b.final_price ?? cpp * nb };
+  return { changed: true, nb, cpp, total: Math.round(cpp * nb * 100) / 100 };
+}
+
 const OP_META: Record<string, { label: string; icon: string; col: string }> = {
   location_voiture:   { label: 'LOCATION VOITURE', icon: '🚗', col: '#2f5bff' },
   commande_vehicule:  { label: 'COMMANDE VÉHICULE', icon: '📦', col: '#b86e00' },
@@ -90,7 +101,7 @@ export default function BookingsScreen({ onNavigateVoice: _, actor = 'kouider' }
     const e = new Date(form.end_date).getTime();
     const conflict = bookings.some(b =>
       b.cars && (b as unknown as { car_id?: string }).car_id === form.car_id &&
-      b.status !== 'cancelled' &&
+      !/^(cancelled|rejected)$/i.test(b.status ?? '') &&
       new Date(b.start_date).getTime() <= e && new Date(b.end_date).getTime() >= s
     );
     setDispo(conflict ? 'taken' : 'ok');
@@ -110,36 +121,36 @@ export default function BookingsScreen({ onNavigateVoice: _, actor = 'kouider' }
 
   const handleEdit = async () => {
     if (!editState) return;
-    const { booking, start_date, end_date, client_ppd, client_name, client_phone } = editState;
+    const { booking, start_date, end_date, client_name, client_phone } = editState;
+    if (!client_name.trim()) { setEditMsg('❌ Il manque le nom du client'); return; }
     if (!start_date || !end_date || new Date(end_date) <= new Date(start_date)) {
       setEditMsg('❌ Dates invalides'); return;
     }
     setSaving(true);
-    const newNb  = daysInclusive(start_date, end_date);
-    const cpp    = parseFloat(client_ppd) || (booking.client_price_per_day ?? 0);
+    const { changed, nb: newNb, cpp, total: newTotal } = editMoney(booking, editState);
     const opp    = booking.owner_price_per_day ?? 0;
-    const newTotal = cpp * newNb;
     const paid     = booking.paid_amount ?? 0;
     const delta    = newTotal - paid;
     try {
       await business.updateBooking(booking.id, {
         client_name: client_name.trim(),
         client_phone: client_phone.trim() || null,
-        start_date, end_date,
-        nb_days: newNb,
-        client_price_per_day: cpp,
-        owner_price_per_day: opp,
-        final_price: newTotal,
-        profit_kouider: opp ? (cpp - opp) * newNb : null,
+        ...(changed ? {
+          start_date, end_date,
+          nb_days: newNb,
+          client_price_per_day: cpp,
+          final_price: newTotal,
+          profit_kouider: opp ? Math.round((cpp - opp) * newNb * 100) / 100 : null,
+        } : {}),
       });
-      const deltaMsg = delta > 0
+      const deltaMsg = !changed ? '✅ Modifié — prix et dates inchangés' : delta > 0
         ? `✅ Modifié — Client doit encore ${delta.toFixed(0).replace('.', ',')}€`
         : delta < 0
         ? `✅ Modifié — Rembourser ${Math.abs(delta).toFixed(0).replace('.', ',')}€ au client`
         : '✅ Modifié — Aucun changement de montant';
       setEditMsg(deltaMsg);
       setTimeout(() => { setEditState(null); void load(); }, 2000);
-    } catch (e) { setEditMsg(`❌ ${e}`); }
+    } catch (e) { setEditMsg(`❌ ${errMsg(e)}`); }
     finally { setSaving(false); }
   };
 
@@ -171,6 +182,8 @@ export default function BookingsScreen({ onNavigateVoice: _, actor = 'kouider' }
       setMsg(`❌ Prix client ${cpp} ${form.currency} < prix proprio ${opp} ${form.currency}. Tu ne peux pas louer sous le prix du propriétaire.`);
       setTimeout(() => setMsg(''), 4000); return;
     }
+    if (saving) return;
+    setSaving(true);
     try {
       await business.createBooking({
         client_name: form.client_name.trim(),
@@ -179,9 +192,8 @@ export default function BookingsScreen({ onNavigateVoice: _, actor = 'kouider' }
         start_date: form.start_date, end_date: form.end_date,
         client_price_per_day: cpp || null,
         owner_price_per_day: opp || null,
-        final_price: cpp * nb, nb_days: nb,
-        profit_kouider: opp ? (cpp - opp) * nb : null,
-        payment_status: 'UNPAID', status: 'confirmed',
+        final_price: Math.round(cpp * nb * 100) / 100,
+        payment_status: 'UNPAID', initial_status: 'CONFIRMED',   // avant : « status » ignoré par le serveur → créée « En attente »
         rented_by: isHouari ? 'Houari' : 'Kouider',
         currency: form.currency,
       });
@@ -190,8 +202,9 @@ export default function BookingsScreen({ onNavigateVoice: _, actor = 'kouider' }
       setForm({ client_name: '', client_phone: '', car_id: '', start_date: '', end_date: '', client_ppd: '', currency: isHouari ? 'DZD' : 'EUR' });
       setOwnerPpd(null); setDispo(null);
       void load();
-    } catch (e) { setMsg(`❌ ${e}`); }
-    setTimeout(() => setMsg(''), 3000);
+    } catch (e) { setMsg(`❌ ${errMsg(e)}`); }
+    finally { setSaving(false); }
+    setTimeout(() => setMsg(''), 5000);
   };
 
   const bkgCcy   = (b: Booking) => (b as unknown as { currency?: string }).currency ?? 'EUR';
@@ -336,7 +349,7 @@ export default function BookingsScreen({ onNavigateVoice: _, actor = 'kouider' }
         <Sheet title="Nouvelle réservation" subtitle={isHouari ? 'Tu es le propriétaire : le CA est ta marge.' : 'Prix proprio = ce que tu paies au propriétaire'} onClose={closeCreate}
           footer={<>
             <Btn variant="ghost" onClick={closeCreate} style={{ flex: 1 }}>Annuler</Btn>
-            <Btn variant="primary" onClick={() => void handleCreate()} style={{ flex: 2 }}>Enregistrer{createNb && createCpp ? ` · ${money(createCpp * createNb, form.currency)}` : ''}</Btn>
+            <Btn variant="primary" onClick={() => void handleCreate()} disabled={saving} style={{ flex: 2 }}>{saving ? 'Enregistrement…' : 'Enregistrer'}{createNb && createCpp ? ` · ${money(createCpp * createNb, form.currency)}` : ''}</Btn>
           </>}>
           {msg && <div style={{ marginBottom: 12, padding: '10px 12px', borderRadius: 12, fontSize: 14, fontWeight: 600, background: tone(msg.startsWith('✅') ? T.ok : T.bad, 0.12), color: msg.startsWith('✅') ? T.ok : T.bad }}>{msg}</div>}
           <div style={{ marginBottom: 14 }}>
@@ -388,11 +401,7 @@ interface EditModalProps {
 
 function EditModal({ editState, setEditState, editMsg, saving, handleEdit }: EditModalProps) {
   const b = editState.booking;
-  const newNb = editState.start_date && editState.end_date && new Date(editState.end_date) > new Date(editState.start_date)
-    ? daysInclusive(editState.start_date, editState.end_date)
-    : (b.nb_days ?? 0);
-  const cpp      = parseFloat(editState.client_ppd) || (b.client_price_per_day ?? 0);
-  const newTotal = cpp * newNb;
+  const { changed, nb: newNb, total: newTotal } = editMoney(b, editState);
   const paid     = b.paid_amount ?? 0;
   const delta    = newTotal - paid;
   const origNb   = b.nb_days ?? 0;
@@ -416,7 +425,7 @@ function EditModal({ editState, setEditState, editMsg, saving, handleEdit }: Edi
       {newNb > 0 && (
         <div style={{ marginBottom: 12, padding: '12px 14px', borderRadius: 14, background: tone(dCol, 0.08), border: `1px solid ${tone(dCol, 0.32)}` }}>
           <div style={{ fontSize: 13, color: T.muted, marginBottom: 4 }}>
-            {daysDiff > 0 ? `+${daysDiff} j` : daysDiff < 0 ? `${daysDiff} j` : 'Même durée'} · {newNb} j au total · nouveau total {newTotal.toFixed(0).replace('.', ',')} € · déjà payé {paid} €
+            {daysDiff > 0 ? `+${daysDiff} j` : daysDiff < 0 ? `${daysDiff} j` : 'Même durée'} · {newNb} j au total · {changed ? 'nouveau total' : 'total inchangé'} {newTotal.toFixed(0).replace('.', ',')} € · déjà payé {paid} €
           </div>
           <div style={{ fontSize: 16, fontWeight: 800, color: dCol }}>
             {delta > 0 ? `💳 Le client doit encore ${delta.toFixed(0).replace('.', ',')} €` : delta < 0 ? `↩ Rembourser ${Math.abs(delta).toFixed(0).replace('.', ',')} € au client` : '✅ Aucun ajustement'}

@@ -429,11 +429,11 @@ export async function deleteHouariCalendarEvent(googleEventId: string): Promise<
 
 // ── OAuth (kept for backward compat) ──────────────────────────
 
-export function getAuthUrl(): string {
+export function getAuthUrl(state: string): string {
   const params = new URLSearchParams({
     client_id: env.GOOGLE_CLIENT_ID ?? '', response_type: 'code',
     redirect_uri: env.GOOGLE_REDIRECT_URI ?? 'https://ibrahim-backend-production.up.railway.app/api/calendar/callback',
-    scope: CALENDAR_SCOPE, access_type: 'offline', prompt: 'consent', login_hint: CALENDAR_ID,
+    scope: CALENDAR_SCOPE, access_type: 'offline', prompt: 'consent', login_hint: CALENDAR_ID, state,
   });
   return `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
 }

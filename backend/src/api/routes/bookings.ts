@@ -45,12 +45,15 @@ router.get('/availability', requireMobileAuth, async (req, res) => {
   }
 });
 
+/** 20/12 : pas de numéro (ou « 000000 ») → vide, jamais un faux numéro : tous ces clients se mélangeaient dans CLIENTS. */
+const phoneOr = (v: unknown): string => { const t = String(v ?? '').trim(), d = t.replace(/\D/g, ''); return d.length >= 6 && !/^0+$/.test(d) ? t : ''; };
+
 // POST /api/bookings — create a new booking (with anti-doublon)
 const bookingSchema = z.object({
   car_id:               z.string().uuid(),
   client_name:          z.string().min(1),
   client_email:         z.string().email().optional().or(z.literal('')),
-  client_phone:         z.string().min(6),
+  client_phone:         z.string().nullish().transform(phoneOr),
   client_age:           z.number().int().min(18).max(99).optional(),
   start_date:           z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   end_date:             z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -58,8 +61,8 @@ const bookingSchema = z.object({
   notes:                z.string().optional(),
   syncCalendar:         z.boolean().optional().default(true),
   rented_by:            z.enum(['Kouider', 'Houari']).optional(),
-  client_price_per_day: z.number().min(0).optional(),
-  owner_price_per_day:  z.number().min(0).optional(),
+  client_price_per_day: z.number().min(0).nullish(),
+  owner_price_per_day:  z.number().min(0).nullish(),
   payment_status:       z.enum(['UNPAID', 'PENDING', 'PARTIAL', 'PAID']).optional(),
   paid_amount:          z.number().min(0).optional(),
   initial_status:       z.enum(['PENDING', 'CONFIRMED', 'COMPLETED']).optional(),
@@ -80,7 +83,7 @@ router.post('/import/parse', requireMobileAuth, async (req, res) => {
 router.post('/', requireMobileAuth, async (req, res) => {
   const parsed = bookingSchema.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: 'Invalid request', details: parsed.error.errors });
+    res.status(400).json({ error: 'Réservation incomplète : vérifie le nom, la voiture, les dates et le prix.', details: parsed.error.errors });
     return;
   }
 
@@ -155,6 +158,7 @@ router.patch('/:id', requireMobileAuth, async (req, res) => {
   // Sanitize: never allow changing id or created_at
   const { id: _id, created_at: _ca, ...safeUpdates } = updates as Record<string, unknown>;
   safeUpdates['updated_at'] = new Date().toISOString();
+  if ('client_phone' in safeUpdates) safeUpdates['client_phone'] = phoneOr(safeUpdates['client_phone']);
   // 15/11 : passée « Payé » sans montant → payé en entier (sinon « reste à encaisser » fantôme)
   if (String(safeUpdates['payment_status'] ?? '').toUpperCase() === 'PAID' && safeUpdates['paid_amount'] === undefined) {
     const { data: cur } = await supabase.from('bookings').select('final_price').eq('id', id).single();
@@ -208,7 +212,9 @@ router.patch('/:id', requireMobileAuth, async (req, res) => {
 
     // If marking as PAID, auto-insert payment record (non-blocking)
     if (safeUpdates['payment_status'] === 'PAID') {
-      const paidAmt = Number(safeUpdates['paid_amount'] ?? (data as { final_price?: number })?.final_price ?? 0);
+      // Seulement ce qui manque : modifier 2 fois une résa payée notait 2 fois le paiement entier
+      const { data: had } = await supabase.from('payments').select('amount').eq('booking_id', id);
+      const paidAmt = Number(safeUpdates['paid_amount'] ?? (data as { final_price?: number })?.final_price ?? 0) - (had ?? []).reduce((s: number, p: { amount: number }) => s + Number(p.amount || 0), 0);
       if (paidAmt > 0) {
         supabase.from('payments').insert({
           booking_id: id,

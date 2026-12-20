@@ -1,3 +1,13 @@
+## 20/12/2026 — App + FORME : argent juste, rien de perdu, pannes dites (app v419)
+- **Modifier une réservation** : corriger un nom ou un numéro ne touche plus au prix. Avant, un total négocié était recalculé (`BookingsScreen.tsx`, `editMoney`).
+- **Créer une réservation** : marche sans téléphone, directement « Confirmée », un seul envoi même en appuyant deux fois. Un refus du serveur donne la raison.
+- **PARC, réserver depuis le calendrier** : un jour facturé en trop (03→07 = 5 jours au lieu de 4). Une réservation refusée reste dans la liste, avec la raison.
+- **Agenda** : un RDV de 9 h finissait à 9 h (heure de Londres). Un RDV ajouté dans « FIK » garde son heure et n'est plus une fausse location « 🚗 ».
+- **Panne de chargement** : bandeau « Une partie de la page n'a pas chargé. Réessayer ». Fini les faux « Journée libre », « Tout est fait » et 0 €.
+- Clients sans numéro : plus mélangés dans CLIENTS (plus de « 000000 »). Réservation payée modifiée deux fois : plus de double paiement noté.
+- Sécurité : pages de test du serveur fermées au public ; lien de connexion Google à usage unique.
+- **FORME** : séance jamais en double ni perdue (renvoi automatique, 7 jours), bon jour après minuit, pesée corrigée pour de vrai, virgule acceptée, « Réessayer » partout. Test : `once.test.ts`.
+
 ## 20/12/2026 — Telegram : vols réparés, dates de janvier, plus de texte technique
 - **Recherche de vol réparée** (`nexus/modules/browser_agent.py`) : en panne depuis le 18/12, l'onglet WhatsApp du PC cloud devenait la page de travail. Titre lisible au lieu des consignes internes (`jobTitle`).
 - **Dates au changement d'année** : « le 28 », « le 28 décembre », « 28/12-4/01 » écrits fin décembre ou début janvier tombent dans la bonne année (ventes, saisie rapide, voitures du propriétaire).

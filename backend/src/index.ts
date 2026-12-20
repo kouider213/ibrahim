@@ -1,3 +1,4 @@
+import { requireMobileAuth } from './api/middleware/auth.js';
 ﻿import { dbReachable } from './integrations/db-breaker.js';
 import { relink } from './integrations/private-files.js';
 import express from 'express';
@@ -279,7 +280,7 @@ app.post('/api/marketing/video', apiLimiter, async (req: express.Request, res: e
 });
 
 // ── /test_fal — test fal.ai connectivity ─────────────────────
-app.get('/test_fal', async (_req, res) => {
+app.get('/test_fal', requireMobileAuth, async (_req, res) => {
   const falKey = process.env.FAL_KEY || process.env.FAL_API_KEY;
   if (!falKey) {
     res.status(400).json({ ok: false, error: 'FAL_KEY manquant ou invalide. Ajoute FAL_KEY dans Railway.' });
@@ -291,14 +292,14 @@ app.get('/test_fal', async (_req, res) => {
       headers: { Authorization: `Key ${falKey}` },
       timeout: 5_000,
     }).catch(() => null); // just check auth header accepted
-    res.json({ ok: true, message: 'FAL_KEY présent et valide.', key_prefix: falKey.slice(0, 8) + '...' });
+    res.json({ ok: true, message: 'FAL_KEY présent et valide.' });
   } catch (err) {
     res.status(500).json({ ok: false, error: err instanceof Error ? err.message : String(err) });
   }
 });
 
 // ── /test_replicate — test Replicate connectivity ─────────────
-app.get('/test_replicate', async (_req, res) => {
+app.get('/test_replicate', requireMobileAuth, async (_req, res) => {
   const token = process.env.REPLICATE_API_TOKEN;
   if (!token) {
     res.status(400).json({ ok: false, error: 'REPLICATE_API_TOKEN manquant. Ajoute REPLICATE_API_TOKEN dans Railway.' });
@@ -319,7 +320,7 @@ app.get('/test_replicate', async (_req, res) => {
 });
 
 // ── /debug_llm — LLM provider presence check (no keys exposed) ──────────────
-app.get('/debug_llm', (_req, res) => {
+app.get('/debug_llm', requireMobileAuth, (_req, res) => {
   const groqKey    = process.env['GROQ_API_KEY']    ?? '';
   const geminiKey  = process.env['GEMINI_API_KEY']  ?? '';
   const openaiKey  = process.env['OPENAI_API_KEY']  ?? '';
@@ -342,7 +343,7 @@ app.get('/debug_llm', (_req, res) => {
 });
 
 // ── /test_ai — diagnostic complet ────────────────────────────
-app.get('/test_ai', async (_req, res) => {
+app.get('/test_ai', requireMobileAuth, async (_req, res) => {
   const falKey    = process.env.FAL_KEY || process.env.FAL_API_KEY;
   const replToken = process.env.REPLICATE_API_TOKEN;
   res.json({

@@ -195,6 +195,7 @@ export default function Phone() {
     return () => { window.removeEventListener('popstate', onPop); window.removeEventListener('dz:client', onClient as EventListener); window.removeEventListener('dz:go', onGo as EventListener); };
   }, [goBack, setPage]);
   const [clientRef, setClientRef] = useState<ClientRef | null>(null);
+  const [reloads, setReloads] = useState(0);   // « Réessayer » : la page se recharge en entier
   const [showOnboard, setShowOnboard] = useState<boolean>(() => { try { return !localStorage.getItem('dz:onboarded'); } catch { return false; } });
   // 29/11 visite guidée (1er lancement de Karim, ?tour=1, ou « Revoir la visite » dans Réglages)
   const [showTour, setShowTour] = useState<boolean>(() => { try { return new URLSearchParams(window.location.search).get('tour') === '1'; } catch { return false; } });
@@ -521,8 +522,9 @@ export default function Phone() {
           <StatusBar wsOk={wsOk} page={safePage} actorCol={actorCol} actorInit={actorInit} onLogout={logout}
             onBack={!ROOT_PAGES.includes(safePage) && histRef.current.length ? () => window.history.back() : undefined} />
           <OfflineBanner />
+          <LoadFailBanner page={safePage} onRetry={() => setReloads(n => n + 1)} />
           <div data-tour="page" style={{ flex: 1, overflow: 'hidden', position: 'relative', paddingBottom: DOCK_PAD.includes(safePage) ? 'calc(84px + env(safe-area-inset-bottom, 0px))' : 0 }}>
-            <PageGuard id={safePage} onHome={() => setPage(actor === 'houari' ? 'voice' : safePage === 'aujourdhui' ? 'plus' : 'aujourdhui')}><Suspense fallback={<PageSkeleton />}>{renderScreen()}</Suspense></PageGuard>
+            <PageGuard id={safePage} onHome={() => setPage(actor === 'houari' ? 'voice' : safePage === 'aujourdhui' ? 'plus' : 'aujourdhui')}><Suspense key={reloads} fallback={<PageSkeleton />}>{renderScreen()}</Suspense></PageGuard>
           </div>
           <NavBar page={safePage} onPage={setPage} actor={loggedActor ?? 'kouider'} />
           {clientRef && <ClientSheet client={clientRef} onClose={() => setClientRef(null)} actor={loggedActor ?? 'kouider'} />}
@@ -842,6 +844,23 @@ const loginInputStyle: React.CSSProperties = {
 };
 
 // ─── Offline Banner ───────────────────────────────────────────────────────────
+/** Une info de la page n'a pas chargé : on prévient (les zéros et listes vides peuvent être faux) et on propose de réessayer. */
+function LoadFailBanner({ page: id, onRetry }: { page: string; onRetry: () => void }) {
+  const [bad, setBad] = useState(false);
+  const at = useRef(Date.now());
+  useEffect(() => { at.current = Date.now(); setBad(false); }, [id]);
+  // Seulement au chargement de la page : un rafraîchissement raté en arrière-plan ne dérange pas
+  useEffect(() => { const f = () => { if (id !== 'voice' && Date.now() - at.current < 45_000) setBad(true); }; window.addEventListener('dz:load-fail', f); return () => window.removeEventListener('dz:load-fail', f); }, [id]);
+  if (!bad) return null;
+  return (
+    <div role="alert" style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, padding: '4px 8px 4px 14px', background: 'rgba(184,110,0,0.16)', borderBottom: '1px solid rgba(184,110,0,0.3)', color: 'var(--dz-text, inherit)', fontFamily: '"Geist", Inter, sans-serif', fontSize: 13, lineHeight: 1.35 }}>
+      <span style={{ flex: 1, minWidth: 0 }}>Une partie de la page n'a pas chargé.</span>
+      <button onClick={() => { at.current = Date.now(); setBad(false); onRetry(); }} style={{ minHeight: 40, padding: '0 12px', border: 'none', background: 'none', color: '#b86e00', fontWeight: 700, fontSize: 13.5, fontFamily: 'inherit', cursor: 'pointer' }}>Réessayer</button>
+      <button onClick={() => setBad(false)} aria-label="Fermer" style={{ width: 40, height: 40, border: 'none', background: 'none', color: 'inherit', opacity: 0.6, fontSize: 15, cursor: 'pointer' }}>✕</button>
+    </div>
+  );
+}
+
 function OfflineBanner() {
   const [offline, setOff] = useState(typeof navigator !== 'undefined' ? !navigator.onLine : false);
   useEffect(() => {

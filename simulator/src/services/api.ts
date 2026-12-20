@@ -184,6 +184,10 @@ export function setOffline(on: boolean) {
   try { window.dispatchEvent(new CustomEvent('dz:offline', { detail: on })); } catch { /* SSR */ }
 }
 
+/** 20/12 : une lecture a échoué sans copie gardée → l'app le dit (avant : « 0 € », « Aucune réservation », « Journée libre »). */
+function signalLoadFail() {
+  try { window.dispatchEvent(new CustomEvent('dz:load-fail')); } catch { /* SSR */ }
+}
 
 // ── Coach sportif (page SPORT) ──
 export type SportType = 'push' | 'pull' | 'legs' | 'cardio' | 'upper' | 'core';
@@ -249,6 +253,7 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}, _atte
     if (isGet) {
       const cached = readOfflineCache<T>(path);
       if (cached) { setOffline(true); return cached.data; }
+      if (!options.signal) signalLoadFail();
     }
     throw netErr;
   } finally {
@@ -264,6 +269,7 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}, _atte
     if (res.status === 401 || res.status === 403) signalAuthExpired();
     // 27/11 (Kouider : « personne ne doit le voir à part moi ») : un accès REFUSÉ ne ressert jamais la copie gardée
     if (isGet && res.status !== 401 && res.status !== 403) { const cached = readOfflineCache<T>(path); if (cached) { setOffline(true); return cached.data; } }
+    if (isGet && (res.status >= 500 || res.status === 429)) signalLoadFail();
     throw new Error(`API ${res.status}: ${await res.text()}`);
   }
   const data = (await res.json()) as T;

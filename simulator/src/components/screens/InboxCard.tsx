@@ -210,13 +210,14 @@ export function InboxCard({ tick }: { tick: number }) {
   const [filter, setFilter] = useState<'' | 'whatsapp' | 'tiktok' | 'site'>('');
   const [toast, setToast] = useState('');
   const lastCount = useRef(-1);
+  const [bad, setBad] = useState(false);
 
   const load = useCallback(() => {
     apiFetch<{ items: Item[]; stats: Stats }>('/api/inbox').then(r => {
       if (lastCount.current >= 0 && r.items.length > lastCount.current) vibrate([40, 60, 40]);   // nouveau message arrivé pendant que la page est ouverte
       lastCount.current = r.items.length;
-      setItems(r.items); setStats(r.stats);
-    }).catch(() => setItems(x => x ?? []));
+      setItems(r.items); setStats(r.stats); setBad(false);
+    }).catch((e: unknown) => { if (!/^API 403/.test(String((e as Error)?.message ?? e))) setBad(true); });
   }, []);
   useEffect(() => { load(); }, [load, tick]);
   // La page reste ouverte → remise à jour toute seule chaque minute
@@ -225,7 +226,12 @@ export function InboxCard({ tick }: { tick: number }) {
   const onToast = useCallback((m: string) => { setToast(m); setTimeout(() => setToast(''), 3200); }, []);
   const onGone = useCallback((id: string) => { setItems(x => (x ?? []).filter(i => i.id !== id)); lastCount.current = Math.max(0, lastCount.current - 1); setTimeout(load, 1500); }, [load]);
 
-  if (items === null) return null;   // pas Kouider (403) ou en chargement : rien
+  // 20/12 : serveur en panne → « Tout est fait » s'affichait alors que des clients attendaient peut-être
+  if (items === null) return !bad ? null : (
+    <div style={{ marginBottom: 18 }}>
+      <SectionTitle><Ico e="📥" />À traiter</SectionTitle>
+      <div className="dz-press" role="button" onClick={load} style={{ cursor: 'pointer', padding: '14px 16px', borderRadius: 18, border: `1px dashed ${T.lineStrong}`, color: T.muted, fontSize: 14 }}>Messages des clients pas chargés. <b>Toucher pour réessayer</b></div>
+    </div>);   // pas Kouider (403) ou en chargement : rien
   const shown = items.filter(i => !filter || i.channel === filter);
   const count = (c: Item['channel']) => items.filter(i => i.channel === c).length;
   const avg = stats && stats.waitN ? Math.round(stats.waitMin / stats.waitN) : null;
