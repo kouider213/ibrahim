@@ -13,7 +13,9 @@ import { callOwner, getPendingCall } from '../notifications/voice-call.js';
 // Pause (vacances, repos) : outil morning_routine, ou automatique pendant un voyage enregistré (trips.ts).
 // Les trajets (salle, travail, aéroport) et le trafic sont suivis par departures.ts à partir de l'agenda FIK.
 
-export const TZ = 'Europe/Brussels';
+/** Fuseau de l'endroit où est Kouider (mode Algérie → Africa/Algiers : 1 h de moins que Bruxelles l'été). Liaison vivante : les imports suivent. */
+export let TZ = 'Europe/Brussels';
+export const setLocalTz = (tz: 'Europe/Brussels' | 'Africa/Algiers'): void => { TZ = tz; };
 const CONFIG_KEY = 'routine:config';
 const HISTORY_KEY = 'routine:history';
 const ACTIVE_KEY = 'kouider:last_active';
@@ -219,6 +221,8 @@ export async function routinePausedReason(date: string, cfg?: RoutineConfig): Pr
   const { restDayReason } = await import('../notifications/rest-day.js');
   const rest = await restDayReason(date).catch(() => null);
   if (rest) return `jour de repos (${rest})`;
+  // 20/12 : arrivé en Algérie sans voyage noté → le réveil de 5h et la salle de Belgique continuaient
+  if (await import('./algeria-mode.js').then(m => m.algeriaCovers(date)).catch(() => false)) return 'en Algérie (mode Algérie)';
   const { kouiderAwayOn } = await import('./trips.js');
   const away = await kouiderAwayOn(date).catch(() => null);
   return away ? `en voyage (${away})` : null;

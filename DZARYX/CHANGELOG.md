@@ -1,3 +1,11 @@
+## 20/12/2026 — Mode Algérie : la Belgique en pause, des partenaires et des idées sur place (app v424)
+- **Allumage** (`algeria-mode.ts`) : tout seul à l'arrivée, éteint au retour, ou à la main (page MODE ALGÉRIE, « coupe le mode Algérie »). Éteint à la main = éteint pour tout le séjour.
+- **En pause** : réveil, librairie, salle, sac, givre, caisse et événements belges de la page Aujourd'hui. Rien n'est supprimé de l'agenda.
+- **Partenaires** (`algeria-partners.ts`) : résidences, loueurs, agences, hôtels et salles des fêtes d'Oran, notés sur 100 par le code d'après les vrais avis Google. Un par jour le matin (pas le vendredi), et un message s'il s'arrête à moins de 400 m. Dzaryx ne contacte personne.
+- **Idées pour FIK** : une par jour, d'après ses vraies données. Dans le message du matin, la carte « Maintenant » et le widget.
+- Outil `mode_algerie`, route `/api/algerie`, Kouider seul.
+- Bugs : sans voyage noté, le réveil de 5h et le travail belges continuaient en Algérie ; l'été, l'heure de Dzaryx restait celle de Bruxelles à Oran (1 h d'écart) ; il proposait de vendre des sites web aux commerces d'Oran.
+
 ## 20/12/2026 — Page « Aujourd'hui » refaite : une seule chose à faire en haut (app v423)
 - **Maintenant** (`FocusCard.tsx`, `GET /api/jarvis/home-now`) : la même chose à faire que le widget, avec les boutons qui la règlent et « Annuler » pour une tâche. Un client s'ouvre dans « À traiter », rien ne part de cette carte. Kouider seul.
 - **Ta journée** : le ruban du widget (travail, séance, rendez-vous, heure actuelle, prière, météo).

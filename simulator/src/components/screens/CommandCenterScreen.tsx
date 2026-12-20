@@ -47,6 +47,8 @@ type TkMove = { id: string; kind: 'arrivee' | 'retour'; client: string; time: st
 type Slot = { k: string; task?: boolean; time: string | null; icon: string; color: string; title: string; sub?: string; phone?: string | null; to?: () => void };
 const nowHM = () => new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 /** Créneaux de routine de l'agenda : ni des rendez-vous, ni à afficher comme tels. */
+/** Mode Algérie : sa vie en Belgique reste dans l'agenda mais ne s'affiche plus ici (même liste que BELGIAN_EVENT côté serveur). */
+const BELGIAN = /\b(travail|librairie|basic[- ]?fit|salle de sport|s[ée]ance|r[ée]veil|avant le travail|trajet|poubelles?|colruyt|lidl|aldi|delhaize)\b/i;
 const FILLER = /libre\b|au lit|coucher|temps famille/i;
 
 /** 27/11 soir (« améliore la page Aujourd'hui ») : TOUTE la journée dans l'ordre des heures — RDV agenda FIK, départs, retours,
@@ -123,7 +125,7 @@ export default function CommandCenterScreen({ actor = 'kouider' }: { actor?: str
   const [bks, setBks] = useState<Booking[]>([]);
   const [evs, setEvs] = useState<CalEv[] | null>(null);   // null = pas chargé : ne jamais dire « aucun rendez-vous »
   const [full, setFull] = useState<MonArgent | null>(null);
-  const [now, setNow] = useState<{ focus: Focus; day: Day | null } | null>(null);
+  const [now, setNow] = useState<{ focus: Focus; day: Day | null; algeria?: boolean } | null>(null);
   const [nowBad, setNowBad] = useState(false);
   const [hide, setHide] = useState(() => localStorage.getItem('dz:argent:hide') === '1');
   const [tick, setTick] = useState(0);
@@ -131,7 +133,7 @@ export default function CommandCenterScreen({ actor = 'kouider' }: { actor?: str
 
   const loadNow = useCallback(async () => {
     await Promise.all([
-      apiFetch<{ focus: Focus; day: Day | null }>('/api/jarvis/home-now').then(r => { setNow(r); setNowBad(false); }).catch(() => setNowBad(true)),
+      apiFetch<{ focus: Focus; day: Day | null; algeria?: boolean }>('/api/jarvis/home-now').then(r => { setNow(r); setNowBad(false); }).catch(() => setNowBad(true)),
       apiFetch<{ today: TkTask[]; late: TkTask[]; moves: TkMove[] }>('/api/taches').then(r => setTk({ today: r.today ?? [], late: r.late ?? [], moves: r.moves ?? [] })).catch(() => {}),
     ]);
   }, []);
@@ -172,7 +174,7 @@ export default function CommandCenterScreen({ actor = 'kouider' }: { actor?: str
   const moves = d ? d.departures.length + d.returns.length : 0;
   const openTasks = tk.today.filter(x => !x.done).length, lateTasks = tk.late.length;
   // 06/12 : « 7 RDV » comptait les créneaux « Libre — RDV possibles », « Au lit », « temps famille » → seulement les vrais RDV
-  const realEvs = (evs ?? []).filter(e => !FILLER.test(e.summary ?? '')).length;
+  const realEvs = (evs ?? []).filter(e => !FILLER.test(e.summary ?? '') && !(now?.algeria && BELGIAN.test(e.summary ?? ''))).length;
   // 20/12 : « Journée calme : rien de prévu » s'affichait un jour de travail avec 2 tâches en retard
   const hm = nowHM(), work = now?.day?.blocks.find(b => b.kind === 'work' && b.e > hm);
   const s = (n: number) => (n > 1 ? 's' : '');
@@ -200,6 +202,13 @@ export default function CommandCenterScreen({ actor = 'kouider' }: { actor?: str
             <Ico e="📡" /> Départs et retours pas chargés — <b>toucher pour réessayer</b></div>}
           {/* 20/12 : LA chose à faire (même moteur que le widget), puis l'argent, puis la journée */}
           {!isK && <FocusCard f={now?.focus ?? null} bad={nowBad} onRetry={() => void loadNow()} hide={hide} cash={full?.balances.cash ?? null} />}
+
+          {!isK && now?.algeria && (
+            <div className="dz-press" role="button" tabIndex={0} onClick={() => go('algerie')} style={{ ...glass(T.ok), borderRadius: 18, padding: '12px 14px', marginBottom: 14, display: 'flex', alignItems: 'center', gap: 12, cursor: 'pointer' }}>
+              <IconTile i="flag" color={T.ok} size={36} />
+              <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 15, fontWeight: 600 }}>Mode Algérie</div><div style={{ fontSize: 12.5, color: T.muted, marginTop: 1 }}>Partenaires à voir et idées pour FIK</div></div>
+              <Icon name="chevronRight" size={16} color={T.muted} />
+            </div>)}
 
           {/* 27/11 soir : TOUT son cash (en main + chez Houari), chaque morceau nommé — privé (Kouider seulement), sinon l'ancienne carte */}
           {!isK && ma && (() => {
@@ -249,7 +258,7 @@ export default function CommandCenterScreen({ actor = 'kouider' }: { actor?: str
 
           </>}
 
-          <DayCard d={d} evs={evs} tasks={tk.today} moves={tk.moves} day={isK ? null : now?.day} dayBad={!isK && nowBad} hide={!isK && hide} />
+          <DayCard d={d} evs={now?.algeria ? evs && evs.filter(e => !BELGIAN.test(e.summary ?? '')) : evs} tasks={tk.today} moves={tk.moves} day={isK ? null : now?.day} dayBad={!isK && nowBad} hide={!isK && hide} />
 
           {/* 27/11 À traiter : WhatsApp, TikTok, relances, réservations — avec les boutons (envoyer, dispo, complet, réécrire…) */}
           {!isK && <InboxCard tick={tick} />}

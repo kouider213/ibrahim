@@ -264,7 +264,7 @@ async function makeBrief(force = false): Promise<Brief> {
   const used = await kvJson<string[]>(K.used, []);
   const sage = sageOfDay(date, used);
   const from = await offFrom();
-  const when = from ? `il travaille à la librairie jusqu'à ${from}` : (await isAfterWorkEnd()) ?? 'il travaille à la librairie la journée (aucune pause au travail) : actions à faire avant ou après le travail';
+  const when = await import('./algeria-mode.js').then(m => m.algState()).catch(() => null) ? 'il est en Algérie, à Oran : pas de travail à la librairie, il peut aller sur place' : from ? `il travaille à la librairie jusqu'à ${from}` : (await isAfterWorkEnd()) ?? 'il travaille à la librairie la journée (aucune pause au travail) : actions à faire avant ou après le travail';
   type Out = { actions?: string[]; lecon?: string };
   const { jsonOf } = await import('./media-util.js');
   const o = jsonOf<Out>(await ai(`Signaux RÉELS de FIK aujourd'hui, du plus important au moins important :\n${signals.slice(0, 6).map((x, k) => `${k + 1}. ${x.prio} — ${x.why} (action possible : ${x.action})`).join('\n')}\n\n`

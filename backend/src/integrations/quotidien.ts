@@ -244,7 +244,9 @@ export async function jobQuotidien(): Promise<string> {
   const { dndAllowsMessage } = await import('../notifications/dnd.js');
   const quiet = !(await dndAllowsMessage().catch(() => true));
   const { date, hhmm } = localNow();
-  const on = (o: Opt) => !c.off.includes(o);
+  // 20/12 : en Algérie, seulement ce qui a du sens là-bas (pas de givre, de sac de salle, de caisse ni de charges de Belgique)
+  const dz = await import('./algeria-mode.js').then(m => m.algState()).catch(() => null);
+  const on = (o: Opt) => !c.off.includes(o) && (!dz || ['taux', 'pluie', 'voiture', 'ibrahim', 'montre'].includes(o));
   const between = (a: string, b: string) => hhmm >= a && hhmm < b;
   const sent: string[] = [];
   // givre : avant le réveil, même en « ne pas déranger » de la nuit (c'est pour le matin)

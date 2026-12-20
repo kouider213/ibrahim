@@ -117,7 +117,8 @@ export async function homeDay(): Promise<DayView & { meteo: { temp: number; icon
   const s = paused || hard || dateOff ? null : workStart(cfg.days[weekday]?.next ?? ''), e = end ?? from;
   const done = log.some(l => l.date === date);
   const wakeDay = hhmm < '04:00' ? date : tmr, plan1 = cfg.days[(weekday + 1) % 7];
-  const evsOk = (evs ?? []).flatMap(x => { const label = x.transparency !== 'transparent' && x.start.dateTime && x.end.dateTime ? eventLabel(x.summary ?? '') : null; return label ? [{ s: Date.parse(x.start.dateTime!), e: Date.parse(x.end.dateTime!), label }] : []; });
+  const { BELGIAN_EVENT } = await import('./algeria-mode.js');
+  const evsOk = (evs ?? []).filter(x => !oran || !BELGIAN_EVENT.test(x.summary ?? '')).flatMap(x => { const label = x.transparency !== 'transparent' && x.start.dateTime && x.end.dateTime ? eventLabel(x.summary ?? '') : null; return label ? [{ s: Date.parse(x.start.dateTime!), e: Date.parse(x.end.dateTime!), label }] : []; });
   const tomorrow = paused ? '' : tomorrowLine({
     wake: plan1 && plan1.kind !== 'none' ? plan1.wake ?? null : null, work: off1 ? null : workStart(plan1?.next ?? ''),
     sport: sport1?.slot && !sport1.skipped ? localNow(Date.parse(sport1.slot.start)).hhmm : null,
@@ -126,7 +127,7 @@ export async function homeDay(): Promise<DayView & { meteo: { temp: number; icon
   const day = buildDay({
     leave: road?.leaveAt && road.to ? { at: road.leaveAt, to: road.to } : null,
     date, now, work: s && e ? { s, e } : null,
-    sport: sport?.slot && !sport.skipped && !done ? { s: localNow(Date.parse(sport.slot.start)).hhmm, e: localNow(Date.parse(sport.slot.end)).hhmm } : null,
+    sport: sport?.slot && !sport.skipped && !done && !oran ? { s: localNow(Date.parse(sport.slot.start)).hhmm, e: localNow(Date.parse(sport.slot.end)).hhmm } : null,
     events: evsOk,
     points: [...(t?.today ?? []).flatMap(x => x.time && (MEDICAL.test(x.text) || !PRIVATE.test(x.text)) ? [{ time: x.time, label: MEDICAL.test(x.text) ? 'Rendez-vous' : x.text.slice(0, 30), kind: 'tache' as const }] : []),
       ...(t?.moves ?? []).flatMap(m => m.date === date && m.time ? [{ time: m.time, label: `${m.client.split(/\s+/)[0]} ${m.kind === 'arrivee' ? 'arrive' : 'rend la voiture'}`, kind: 'client' as const }] : [])],

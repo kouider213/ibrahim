@@ -19,6 +19,7 @@ export interface NextInput {
   road?: { go: string; road: string; late: string; url?: string } | null;                  // quand partir (même calcul que CarPlay)
   moves?: Array<{ id: string; kind: 'arrivee' | 'retour'; client: string; car: string; date: string; time: string | null; missing: string[] }>;
   cash?: number | null; cashChecked?: boolean;
+  dz?: Array<{ k: string; tag: string; title: string; why: string }>;   // mode Algérie : partenaire et idée du jour
   sport?: { label: string; start: string | null; end: string | null } | null;   // séance du jour encore à faire ; start null = jour maison
   food?: { kcal: number; meals: number } | null;
   bed?: { said: boolean; wake: string | null } | null;
@@ -104,6 +105,7 @@ export function decideNext(i: NextInput): NextItem[] {
     if (sp && !sp.start && i.hhmm >= '16:00') out.push(seance('à la maison, quand tu veux ce soir'));
     // Congé = famille : pas de business à aller chercher
     if (i.mode === 'libre') {
+      for (const x of i.dz ?? []) out.push({ k: x.k, kind: 'affaire', tag: x.tag, title: clip(x.title, 70), why: clip(x.why, 70), btn: 'Voir', late: false, go: { label: 'Ouvrir l\'app', url: 'https://kouider213.github.io/ibrahim/' } });
       for (const it of i.inbox.filter(x => x.kind === 'rel')) out.push({ k: it.id, kind: 'relance', tag: 'RELANCE', title: `Relance ${clip(it.name.split(' — ')[0]!, 28)}`, why: clip(it.why || it.meta || 'message prêt', 70), btn: 'Voir', late: false });
       if (i.flip) out.push({ k: i.flip.k, kind: 'affaire', tag: i.flip.tag, title: clip(i.flip.title, 60), why: i.flip.why, btn: 'Voir', late: false, go: i.flip.url ? { label: 'Voir l\'annonce', url: i.flip.url } : { label: 'Ouvrir l\'app', url: 'https://kouider213.github.io/ibrahim/' } });
       i.actions.forEach((a, n) => { if (!a.done) out.push({ k: `action:${n + 1}`, kind: 'action', tag: 'BUSINESS', title: clip(a.text, 90), why: 'une de tes 3 actions du jour', btn: startOf(a.text).go ? 'Commencer' : 'Ouvrir', late: false, ...startOf(a.text) }); });
@@ -116,6 +118,7 @@ const addHour = (hhmm: string) => `${String(Math.min(23, +hhmm.slice(0, 2) + 1))
 export async function currentMode(hhmm = localNow().hhmm): Promise<Mode> {
   if (hhmm >= '22:30' || hhmm < '05:00') return 'nuit';
   const d = await import('./kouider-dossier.js');
+  if (await import('./algeria-mode.js').then(m => m.algState()).catch(() => null)) return (await d.isHardDay()) ? 'conge' : 'libre';   // en Algérie : pas de librairie
   if (await d.isDayOff()) return 'conge';
   if (await d.isAfterWork()) return 'libre';
   // Jours de magasin le matin (congé à partir d'une heure) : au travail jusque-là. Les autres jours : libre avant midi.
@@ -124,6 +127,7 @@ export async function currentMode(hhmm = localNow().hhmm): Promise<Mode> {
 
 /** Heure de réveil de sa routine : ce matin s'il est passé minuit, sinon demain. */
 export async function nextWake(hhmm: string): Promise<string | null> {
+  if (await import('./algeria-mode.js').then(m => m.algState()).catch(() => null)) return null;   // pas de réveil belge
   const d = (await (await import('./morning-routine.js')).getRoutineConfig()).days[(localNow().weekday + (hhmm < '04:00' ? 0 : 1)) % 7];
   return d && d.kind !== 'none' ? d.wake ?? null : null;
 }
@@ -150,6 +154,7 @@ async function roadCalc(hhmm: string): Promise<Road | null> {
 
 /** Séance du jour encore à faire : le créneau de salle, sinon le jour maison. Faite, passée ou annulée → rien (jamais de reproche). */
 async function sportNow(date: string): Promise<NextInput['sport']> {
+  if (await import('./algeria-mode.js').then(m => m.algState()).catch(() => null)) return null;   // sa salle est en Belgique
   const sc = await import('./sport-coach.js');
   const [t, info, log] = await Promise.all([sc.sportToday(date), sc.dayInfo(date), sc.readSportLog()]);
   if (log.some(l => l.date === date) || t.skipped) return null;
@@ -168,7 +173,7 @@ async function list(): Promise<{ items: NextItem[]; mode: Mode }> {
     kvJson<string[]>(SKIP(date), []),
   ]);
   const night = mode === 'nuit';
-  const [sport, food, bed, road, cash, checked, flip] = await Promise.all([
+  const [sport, food, bed, road, cash, checked, flip, dz] = await Promise.all([
     night || mode === 'travail' ? null : sportNow(date).catch(() => null),
     night || hhmm < '20:30' ? null : import('./forme-food.js').then(m => m.mealsOf('kouider', date)).then(l => ({ kcal: l.reduce((a, x) => a + x.kcal, 0), meals: l.length })).catch(() => null),
     !night ? null : Promise.all([kvJson<{ at: string } | null>('sleep:phone:bed', null), nextWake(hhmm)]).then(([b, wake]) => ({ said: !!b && Math.abs(Date.now() - Date.parse(b.at)) < 12 * 3600_000, wake })).catch(() => null),
@@ -176,8 +181,9 @@ async function list(): Promise<{ items: NextItem[]; mode: Mode }> {
     kvJson<{ sideCash?: number }>('perso:finances', {}).then(f => f.sideCash ?? null),
     kvJson<boolean>(CASH(date), false),
     mode === 'libre' ? import('./flip.js').then(m => m.flipNext()).catch(() => null) : null,
+    mode === 'libre' ? import('./algeria-partners.js').then(m => m.algeriaNext()).catch(() => []) : [],
   ]);
-  return { mode, items: decideNext({ flip, sport, food, bed, road, cash, cashChecked: checked, moves: t.moves, inbox, late: t.late, today: t.today, actions: big?.items ?? [], skipped, mode, date, hhmm }) };
+  return { mode, items: decideNext({ flip, dz, sport, food, bed, road, cash, cashChecked: checked, moves: t.moves, inbox, late: t.late, today: t.today, actions: big?.items ?? [], skipped, mode, date, hhmm }) };
 }
 
 /** Jours d'affilée avec au moins une chose réglée. Aujourd'hui encore vide ne casse pas la série. */
@@ -254,7 +260,8 @@ export async function homeNextAct(b: Record<string, unknown>): Promise<Res> {
   }
   if (k === 'caisse') return act === 'later' ? skip(k) : checkCash(b);
   if (k.startsWith('affaire:') && act === 'done') await (await import('./flip.js')).flipHide(k.slice(8));
-  if (k.startsWith('affaire:') || k.startsWith('auto:') || k.startsWith('route:') || k.startsWith('arrivee:')) return skip(k, act === 'done' ? 'C\'est vu.' : undefined);
+  if (k.startsWith('dz:i:') && act === 'done') { const { message } = await (await import('./algeria-partners.js')).algeriaAct({ action: 'idee_fait', id: k.slice(5) }); await count(1); return withNext({ ok: true, message }); }
+  if (k.startsWith('dz:') || k.startsWith('affaire:') || k.startsWith('auto:') || k.startsWith('route:') || k.startsWith('arrivee:')) return skip(k, act === 'done' ? 'C\'est vu.' : undefined);
   if (k.startsWith('action:')) {
     if (act === 'done') {
       const message = await (await import('./grand-coach.js')).grandCoachTool({ action: 'fait', n: +k.slice(7) });

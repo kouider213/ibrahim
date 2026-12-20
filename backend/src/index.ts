@@ -106,6 +106,7 @@ import gestionRoutes from './api/routes/gestion.js';
 import planningRoutes from './api/routes/planning.js';
 import optionsRoutes from './api/routes/options.js';
 import flipRoutes from './api/routes/flip.js';
+import algerieRoutes from './api/routes/algerie.js';
 import agenciesRoutes from './api/routes/agencies.js';
 import inboxRoutes from './api/routes/inbox.js';
 import tachesRoutes from './api/routes/taches.js';
@@ -458,6 +459,7 @@ app.use('/api/company', apiLimiter, companyRoutes);   // 06/12 page MA SOCIÉTÉ
 app.use('/api/biens', apiLimiter, biensRoutes);   // page MES BIENS (Kouider, privé)   // page MON ARGENT (Kouider, privé)
 app.use('/api/agencies', apiLimiter, agenciesRoutes);   // page AGENCES (Kouider seulement)
 app.use('/api/flip', apiLimiter, flipRoutes);         // page ACHAT-REVENTE (Kouider + associé)
+app.use('/api/algerie', apiLimiter, algerieRoutes);   // MODE ALGÉRIE (Kouider seul)
 app.use('/api/options', apiLimiter, optionsRoutes);   // page OPTIONS (Kouider + associé)
 app.use('/api/planning', apiLimiter, planningRoutes);   // page PLANNING haute saison (Kouider)
 app.use('/api/inbox',      apiLimiter, inboxRoutes);         // 27/11 boîte de réception (page Aujourd'hui)
@@ -681,6 +683,7 @@ server.listen(PORT, () => {
     void autoBackfillClientIntel();
     void initFikRealtimeListener();
     startMailDnsSync();
+    void import('./integrations/algeria-mode.js').then(m => m.initAlgeria()).catch(e => console.warn('[algerie] démarrage', (e as Error).message));
     // Recherche de voiture promise avant un redémarrage → reprise (attend que l'ancienne version soit arrêtée)
     setTimeout(() => { void import('./integrations/flip-order.js').then(m => m.resumeDue()).then(n => { if (n) console.log(`[flip] ${n} recherche(s) reprise(s)`); }).catch(e => console.warn('[flip] reprise', (e as Error).message)); }, 6 * 60_000);
   }

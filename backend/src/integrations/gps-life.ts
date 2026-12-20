@@ -139,7 +139,9 @@ async function handle(p: Pt): Promise<void> {
     && (st.prospectsDay !== date || (st.prospectsN ?? 0) < 2)) {
     if (st.prospectsDay !== date) { st.prospectsDay = date; st.prospectsN = 0; }
     st.prospectsN = (st.prospectsN ?? 0) + 1;
-    void prospectsAround(p).catch(() => {});
+    // 20/12 : en Algérie, un vrai partenaire pour FIK à côté (la vente de sites n'est plus proposée là-bas)
+    if (inAlgeria(p)) void import('./algeria-partners.js').then(m => m.partnerNearby(p)).catch(e => console.warn('[algerie] à côté', (e as Error).message));
+    else void prospectsAround(p).catch(() => {});
   }
 
   st.last = { ...p, kmh };
@@ -219,17 +221,18 @@ async function angel(st: GpsState, p: Pt, here: Known | undefined, stayMin: numb
 export async function oranActive(): Promise<{ since: number } | null> { return kvJson<{ since: number } | null>(ORAN, null); }
 
 async function oranSwitch(p: Pt): Promise<void> {
-  const on = await oranActive();
-  if (inAlgeria(p) && !on) {
-    await kvPut(ORAN, { since: p.t });
-    const plan = await research(`Kouider vient d'arriver en Algérie (position ${p.lat.toFixed(3)},${p.lng.toFixed(3)}). Prépare son « mode Oran » en 8 lignes max : réservations FIK en cours et à venir pendant son séjour, voitures libres, ce que Houari doit savoir, 2 choses utiles à faire sur place pour le business, le taux de l'euro au square. Pas de blabla.`, { rounds: 5, sessionId: 'mode-oran' }).catch(() => '');
-    await tg(`🇩🇿 Bienvenue en Algérie ! Mode Oran activé : je te parle en heure d'Oran, prix en dinars d'abord, Houari est prévenu.\n\n${plan}\n\nDis-moi les visites famille que tu veux faire, je te les cale dans les trous de l'agenda.`);
+  const { algeriaGps } = await import('./algeria-mode.js');
+  const step = await algeriaGps(inAlgeria(p), p.t);
+  if (step === 'on') {
+    const { algCfg } = await import('./algeria-mode.js'), AP = await import('./algeria-partners.js'), cfg = await algCfg();
+    if (cfg.partners) await AP.ensureList();
+    const plan = await research(`Kouider vient d'arriver en Algérie (position ${p.lat.toFixed(3)},${p.lng.toFixed(3)}). En 5 lignes max : réservations FIK en cours et à venir pendant son séjour, voitures libres, le taux de l'euro au square. Pas de blabla.`, { rounds: 5, sessionId: 'mode-oran' }).catch(() => '');
+    const fort = cfg.partners ? (await AP.partnerList().catch(() => [])).filter(x => x.verdict === 'fort').slice(0, 3) : [];
+    await tg(`🇩🇿 Bienvenue en Algérie ! Le mode Algérie est allumé.\n\nEn pause jusqu'à ton retour : le réveil, la librairie, la salle et les rappels de Belgique. Rien n'est supprimé.${plan ? `\n\n${plan}` : ''}`
+      + `${fort.length ? `\n\n🤝 À aller voir, vrai potentiel :\n${fort.map(x => `• ${x.name} (${x.label.toLowerCase()}, ${x.why[0]})`).join('\n')}` : ''}\n\nChaque matin je te propose un partenaire et une chose utile pour FIK. Pour l'éteindre : « coupe le mode Algérie », ou la page MODE ALGÉRIE de l'app.`);
     const { queueTelegramMessage } = await import('../notifications/tg-outbox.js');
     await queueTelegramMessage('🇩🇿 Kouider est arrivé en Algérie. Il est joignable sur place : prépare-lui l\'état des voitures et ce qui est en cours.', undefined, 'houari').catch(() => {});
-  } else if (on && !inAlgeria(p) && p.t - on.since > 3600_000) {
-    await kvPut(ORAN, null);
-    await tg('✈️ Tu as quitté l\'Algérie : mode Oran désactivé, je repasse à l\'heure de Bruxelles et aux euros. Bon retour !');
-  }
+  } else if (step === 'off') await tg('✈️ Tu as quitté l\'Algérie : mode Algérie éteint. Ton réveil, ton travail et tes séances de Belgique reprennent. Bon retour !');
 }
 
 // ── Check-list au départ ─────────────────────────────────────────────────────
