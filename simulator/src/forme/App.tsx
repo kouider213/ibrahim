@@ -126,13 +126,14 @@ function Settings({ o, open, onClose, onO, toast }: { o: Overview; open: boolean
   const [theme, setTheme] = useState<ThemeMode>(getThemeMode());
   useEffect(() => { if (open) setP(o.profile); }, [open, o.profile]);
   const save = async (patch: Partial<Profile>) => {
-    const next = { ...p, ...patch }; setP(next);
-    try { await forme.profile(patch); onO(await forme.overview()); } catch (e) { toast(errText(e)); }
+    const was = p; setP({ ...p, ...patch });
+    try { await forme.profile(patch); } catch (e) { setP(was); toast(errText(e)); return; }   // pas enregistré → l'interrupteur revient
+    try { onO(await forme.overview()); } catch { /* réglage enregistré, l'écran suivra */ }
   };
   const Toggle = ({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) => (
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 0', borderBottom: `1px solid ${F.line}` }}>
       <span style={{ fontWeight: 600, fontSize: 14.5 }}>{label}</span>
-      <button onClick={() => onChange(!on)} style={{ width: 50, height: 30, borderRadius: 15, border: 'none', background: on ? F.green : F.bg2, position: 'relative', cursor: 'pointer' }}><span style={{ position: 'absolute', top: 3, left: on ? 23 : 3, width: 24, height: 24, borderRadius: 12, background: 'var(--f-card)', transition: 'left .2s', boxShadow: '0 2px 5px rgba(0,0,0,0.2)' }} /></button>
+      <button role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)} style={{ width: 50, height: 30, borderRadius: 15, border: 'none', background: on ? F.green : F.bg2, position: 'relative', cursor: 'pointer' }}><span style={{ position: 'absolute', top: 3, left: on ? 23 : 3, width: 24, height: 24, borderRadius: 12, background: 'var(--f-card)', transition: 'left .2s', boxShadow: '0 2px 5px rgba(0,0,0,0.2)' }} /></button>
     </div>
   );
   const num = (label: string, k: 'weightKg' | 'targetKg' | 'age' | 'heightCm' | 'photoEveryDays' | 'sessionsPerWeek') => (
@@ -245,6 +246,8 @@ function FormeApp() {
   const [settings, setSettings] = useState(false);
   const [bulkLater, setBulkLater] = useState(() => { try { return sessionStorage.getItem('forme:bulk-later') === '1'; } catch { return false; } });
   const [toastText, setToastText] = useState<string | null>(null);
+  const [offline, setOffline] = useState(() => navigator.onLine === false);
+  useEffect(() => { const f = (e: Event) => setOffline(!!(e as CustomEvent<boolean>).detail), on = () => setOffline(false), off = () => setOffline(true); window.addEventListener('dz:offline', f); window.addEventListener('online', on); window.addEventListener('offline', off); return () => { window.removeEventListener('dz:offline', f); window.removeEventListener('online', on); window.removeEventListener('offline', off); }; }, []);
   const standalone = (() => { try { return matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true; } catch { return false; } })();
   const [notifState, setNotifState] = useState<string>(() => { try { if (localStorage.getItem('forme:notif-dismissed')) return 'dismissed'; } catch { /* */ } return typeof Notification !== 'undefined' ? Notification.permission : 'default'; });
   const toast = useCallback((t: string) => { setToastText(t); setTimeout(() => setToastText(x => x === t ? null : x), 2600); }, []);
@@ -318,6 +321,7 @@ function FormeApp() {
         </div>
         <button data-tour="profile" onClick={() => setSettings(true)} aria-label="Profil" style={{ width: 38, height: 38, borderRadius: 19, border: '1px solid rgba(255,255,255,0.18)', background: 'linear-gradient(145deg, #ff7a1a, #ff2d55)', color: '#fff', fontWeight: 700, fontSize: 15, cursor: 'pointer', padding: 0 }}>{(o.profile.name || 'K').slice(0, 1).toUpperCase()}</button>
       </header>
+      {offline && <div role="status" style={{ margin: '4px 14px 0', padding: '8px 12px', borderRadius: 12, fontSize: 13, fontWeight: 600, textAlign: 'center', background: 'color-mix(in srgb, #f59e0b 16%, var(--f-card))', color: F.ink }}>Hors ligne : dernières données connues</div>}
       {!embedded && tab === 'sport' && notifState !== 'granted' && (notifState !== 'dismissed' || standalone) && (
         <div style={{ margin: '6px 14px 0', ...card, padding: '10px 12px', borderRadius: 16, display: 'flex', gap: 10, alignItems: 'center', background: F.dark, color: '#fff' }}>
           <span style={{ fontSize: 18 }}>🔔</span>

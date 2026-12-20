@@ -1,4 +1,4 @@
-import { calm } from './ui.tsx';
+import { Retry, calm } from './ui.tsx';
 import { askText, askOk, tell } from '../components/ui/Dialog.tsx';
 import Dashboard from './Dashboard.tsx';
 import { DidButton } from './Did.tsx';
@@ -107,7 +107,13 @@ const restsOf = (exs: PEx[], rows: Record<string, SetRow[]>): Record<string, num
 }).filter(([, v]) => (v as number[]).length));
 const logExtras = (exs: PEx[], rows: Record<string, SetRow[]>, date: string) => ({ names: exNames(exs), planned: exs.filter(e => !e.optional || (rows[e.id] ?? []).some(r => r.done)).length, rests: restsOf(exs, rows), challenge: challengeOf(exs, date) ?? undefined });
 type PEx = SportExercise & { libId?: string | null };
-type SaveFn = (sets: Array<{ ex: string; kg?: number; reps?: number }>, durationMin: number, rpe: number, exs: PEx[], rows: Record<string, SetRow[]>, note: string) => Promise<string>;
+type SaveFn = (sets: Array<{ ex: string; kg?: number; reps?: number }>, durationMin: number, rpe: number, exs: PEx[], rows: Record<string, SetRow[]>, note: string, m: SaveMeta) => Promise<string>;
+/** 20/12 : jour où la séance a COMMENCÉ (heure belge) et numéro d'envoi : renvoyée après une coupure, elle n'est jamais notée 2 fois. */
+type SaveMeta = { sid: string; date: string };
+const bxlDay = (t = Date.now()) => new Date(t).toLocaleDateString('sv-SE', { timeZone: 'Europe/Brussels' });
+const isNet = (e: unknown) => !navigator.onLine || /^API 5\d\d|fetch|network|r[ée]seau|load failed|timeout|abort/i.test(String((e as Error)?.message ?? e));
+// Un envoi bloqué (sous-sol de la salle) ne doit pas laisser « Enregistrement… » à l'infini
+const postSport = (b: Record<string, unknown>) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 30_000); return apiFetch<{ prs: string[] }>('/api/sport/log', { method: 'POST', body: JSON.stringify(b), signal: c.signal }).finally(() => clearTimeout(t)); };
 const T_NEXT: Record<SetT, SetT> = { n: 't', t: 'w', w: 'd', d: 'f', f: 'n' };
 const T_LOOK: Record<Exclude<SetT, 'n'>, { l: string; c: string; name: string }> = { w: { l: 'W', c: '#e08a00', name: 'Échauffement' }, d: { l: 'D', c: '#7b5cf0', name: 'Dégressive' }, f: { l: 'F', c: '#e5322d', name: 'Échec' }, t: { l: 'T', c: '#0e9fb8', name: 'Technique à perfectionner' } };
 // 04/12 Kouider : haltères Basic-Fit de 2 en 2 (12, 14, 16 kg) → jamais 13 kg proposé (même règle que le serveur)
@@ -256,8 +262,10 @@ const fromLib = (x: LibItem, k: number): PEx => ({ id: `${x.id}~${Date.now().toS
 // Séance en cours gardée sur le téléphone (Hevy) : appel, écran verrouillé, appli fermée → on la reprend telle quelle.
 export const LIVE_K = 'forme:live';
 const WARM_K = 'forme:warmMin';
-export interface LiveState { kind: 'coach' | 'routine'; s: SportSession; exs: PEx[]; rows: Record<string, SetRow[]>; i: number; start: number; feel: Record<string, Feel>; at: number; ss?: Record<string, boolean>; wu?: number }
-export function readLive(): LiveState | null { try { const v = JSON.parse(localStorage.getItem(LIVE_K) ?? 'null') as LiveState | null; return v && Date.now() - v.at < 8 * 3600_000 ? v : null; } catch { return null; } }
+export interface LiveState { kind: 'coach' | 'routine'; s: SportSession; exs: PEx[]; rows: Record<string, SetRow[]>; i: number; start: number; feel: Record<string, Feel>; at: number; ss?: Record<string, boolean>; wu?: number; end?: number; rpe?: number; pending?: boolean }
+export function readLive(): LiveState | null { try { const v = JSON.parse(localStorage.getItem(LIVE_K) ?? 'null') as LiveState | null; 
+  // 20/12 : une séance avec des séries cochées ou en attente d'envoi ne disparaît plus au bout de 8 h
+  return v && (Date.now() - v.at < 8 * 3600_000 || ((v.pending || Object.values(v.rows).flat().some(r => r.done)) && Date.now() - v.at < 7 * 86_400_000)) ? v : null; } catch { return null; } }
 const clearLive = () => { try { localStorage.removeItem(LIVE_K); } catch { /* */ } };
 const noteKey = (e: PEx) => `forme:exnote:${libIdOf(e) ?? norm(e.name)}`;
 
@@ -270,8 +278,9 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
   const [how, setHow] = useState(false);
   const [rows, setRows] = useState<Record<string, SetRow[]>>(() => resume?.rows ?? Object.fromEntries(startExs().map(e => [e.id, mkRows(e)])));
   const [rest, setRest] = useState<{ n: number; key: number } | null>(null);
-  const [finish, setFinish] = useState(false);
-  const [rpe, setRpe] = useState(7);
+  const [finish, setFinish] = useState(!!resume?.pending);
+  const [endAt, setEndAt] = useState<number | null>(resume?.pending ? resume.end ?? null : null);   // durée figée dès « Terminer »
+  const [rpe, setRpe] = useState(resume?.rpe ?? 7);
   const [busy, setBusy] = useState(false);
   const [picker, setPicker] = useState<'add' | 'swap' | null>(null);
   const [cardioPick, setCardioPick] = useState(false);
@@ -284,7 +293,8 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
   const [ss, setSs] = useState<Record<string, boolean>>(resume?.ss ?? {});
   // 13/11 : HORS LIGNE (sous-sol de la salle) — tout reste sur le téléphone, l'envoi repart tout seul quand le réseau revient
   const [online, setOnline] = useState(() => typeof navigator === 'undefined' ? true : navigator.onLine !== false);
-  const [pendingSave, setPendingSave] = useState(false);
+  const [pendingSave, setPendingSave] = useState(!!resume?.pending);
+  const saving = useRef(false), saved = useRef(false);
   useEffect(() => { const on = () => setOnline(true), off = () => setOnline(false); window.addEventListener('online', on); window.addEventListener('offline', off); return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); }; }, []);
   const [voice, setVoice] = useState(() => { try { return localStorage.getItem(VOICE_K) !== '0'; } catch { return true; } });
   const toggleVoice = () => { const v = !voice; setVoice(v); try { localStorage.setItem(VOICE_K, v ? '1' : '0'); } catch { /* */ } if (v) speak('Coach vocal activé'); else speechSynthesis.cancel(); };
@@ -292,7 +302,9 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
   const [warmDone, setWarmDone] = useState<number>(resume?.wu ?? 0);
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
-  useEffect(() => { if (Object.values(rows).flat().some(r => r.done) || exs.filter(e => !isWarmEx(e)).length !== s.exercises.length || exs.filter(e => !isWarmEx(e)).some((e, j) => e.id !== s.exercises[j]?.id)) { try { localStorage.setItem(LIVE_K, JSON.stringify({ kind, s, exs, rows, i, start: start.current, feel, at: Date.now(), ss, wu: warmDone } satisfies LiveState)); } catch { /* */ } } }, [rows, exs, i, feel, ss, warmDone]); // eslint-disable-line react-hooks/exhaustive-deps
+  const openFinish = () => { const last = Math.max(0, ...Object.values(rows).flat().map(r => r.at ?? 0)), t = Date.now(); setEndAt(last && t - last > 2 * 3600_000 ? last + 60_000 : t); setFinish(true); };
+  const backToSession = () => { setFinish(false); setEndAt(null); setPendingSave(false); };
+  useEffect(() => { if (saved.current) return; if (pendingSave || Object.values(rows).flat().some(r => r.done) || exs.filter(e => !isWarmEx(e)).length !== s.exercises.length || exs.filter(e => !isWarmEx(e)).some((e, j) => e.id !== s.exercises[j]?.id)) { try { localStorage.setItem(LIVE_K, JSON.stringify({ kind, s, exs, rows, i, start: start.current, feel, at: Date.now(), ss, wu: warmDone, rpe, ...(endAt ? { end: endAt } : {}), ...(pendingSave ? { pending: true } : {}) } satisfies LiveState)); } catch { /* */ } } }, [rows, exs, i, feel, ss, warmDone, rpe, endAt, pendingSave]); // eslint-disable-line react-hooks/exhaustive-deps
   const [note, setNote] = useState('');
   // 15/12 : l'écran reste allumé pendant la séance (avant, il s'éteignait entre deux séries)
   useEffect(() => {
@@ -416,7 +428,7 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
     vibrate(15); setRest(null);
     const lastOne = i >= exs.length - 1;
     setExs(e => e.filter(y => y.id !== ex.id)); setRows(r => { const n = { ...r }; delete n[ex.id]; return n; });
-    if (lastOne) { setI(Math.max(0, exs.length - 2)); setFinish(true); }
+    if (lastOne) { setI(Math.max(0, exs.length - 2)); openFinish(); }
   };
   const swapCardio = (m: typeof CARDIO_MACHINES[number]) => {
     setCardioPick(false); if (!ex) return; vibrate(15);
@@ -468,7 +480,7 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
   const cardioDone = exs.filter(e => isCardioEx(e) && !isWarmEx(e) && rows[e.id]?.[0]?.done).map(e => `${e.name} ${Number(rows[e.id]![0]!.reps) || cardioMin(e)} min`);
   const doneSets = work.filter(r => r.done);
   const volume = lifts.reduce((a, e) => a + (rows[e.id] ?? []).filter(r => r.done && r.t !== 'w').reduce((b, r) => b + (Number(r.kg.replace(',', '.')) || 0) * (Number(r.reps) || 0), 0), 0);
-  const elapsed = Math.round((now - start.current) / 1000);
+  const elapsed = Math.max(0, Math.round(((endAt ?? now) - start.current) / 1000));
   // 07/11 : l'app dit au coach où il en est (exercice actuel, ce qui reste, ajouts compris) → plus de « exercice suivant » ni de
   // « muscu terminée » au chrono pendant qu'il est encore sur un exercice ; « terminée » seulement quand il appuie sur Terminer ici.
   const progKey = `${exs.map(e => e.id).join('|')}#${i}#${doneSets.length}#${work.length}#${warm ? 'w' : ''}`;
@@ -484,44 +496,54 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
   progRef.current = () => { if (finish) return; const left = exs.filter(e => isCardioEx(e) ? !rows[e.id]?.[0]?.done : (rows[e.id] ?? []).some(r => !r.done && r.t !== 'w')).map(e => e.name); void apiFetch('/api/sport/live-app', { method: 'POST', body: JSON.stringify({ current: warm ? (exs.find(isWarmEx)?.name ?? 'Échauffement (tapis)') : ex?.name ?? null, left, done: doneSets.length, total: work.length }) }).catch(() => {}); };
   useEffect(() => { const t = setInterval(() => progRef.current(), 8 * 60_000); return () => clearInterval(t); }, []);   // signe de vie (la note expire après 60 min sans nouvelles)
   const save = async () => {
-    setBusy(true);
+    if (saving.current || saved.current) return;
+    saving.current = true; setBusy(true);
     try {
+      const meta: SaveMeta = { sid: String(start.current), date: bxlDay(start.current) };
       // 🎯 « À perfectionner » sans série marquée T → les séries les plus lourdes (au-dessus du poids propre) sont à perfectionner
       const techRows = (e: PEx) => { const d = (rows[e.id] ?? []).filter(r => r.done && r.t !== 'w'); if (d.some(r => r.t === 't') || feel[e.id] !== 'tech') return new Set(d.filter(r => r.t === 't')); const kgs = d.map(r => Number(r.kg.replace(',', '.')) || 0); const hi = Math.max(0, ...kgs); return new Set(d.filter((_, j) => kgs[j] === hi)); };
       const tech = new Map(lifts.map(e => [e.id, techRows(e)]));
       const out = lifts.flatMap(e => (rows[e.id] ?? []).filter(r => r.done && r.t !== 'w').map(r => ({ ex: e.id, kg: Number(r.kg.replace(',', '.')) || undefined, reps: Number(r.reps) || undefined, ...(tech.get(e.id)?.has(r) ? { tech: true } : {}) })));
       const fb = exs.filter(e => feel[e.id]).map(e => `${e.name} : ${FEEL.find(f => f.id === feel[e.id])!.l.toLowerCase()}`);
       const notes = [warmDone ? `Échauffement — ${(exs.find(isWarmEx)?.name.replace(/^Échauffement — /, '') ?? 'tapis').toLowerCase()} ${warmDone} min` : '', cardioDone.length ? `Cardio — ${cardioDone.join(' ; ')}` : '', fb.length ? `Ressenti — ${fb.join(' ; ')}` : ''].filter(Boolean).join(' · ');
-      const msg = await saveFn(out, Math.round(elapsed / 60), rpe, lifts, rows, notes);
+      const msg = await saveFn(out, Math.round(elapsed / 60), rpe, lifts, rows, notes, meta);
       // Historique de chaque exercice de la bibliothèque (fiche → Historique / Progrès)
       const lib = lifts.flatMap(e => { const id = libIdOf(e); return id ? (rows[e.id] ?? []).filter(r => r.done && r.t !== 'w').map(r => ({ id, kg: Number(r.kg.replace(',', '.')) || undefined, reps: Number(r.reps) || undefined, ...(feel[e.id] ? { fb: feel[e.id] } : {}), ...(tech.get(e.id)?.has(r) ? { tech: true } : {}) })) : []; });
-      if (lib.length) await forme.exBatch(lib).catch(() => {});
-      clearLive();
+      if (lib.length) await forme.exBatch(lib, meta).catch(e => { if (isNet(e)) throw e; });   // coupé ici : tout repart, rien en double
+      saved.current = true; clearLive();
       void apiFetch('/api/sport/live-app', { method: 'POST', body: JSON.stringify({ current: null, left: [], done: doneSets.length, total: work.length, finished: true }) }).catch(() => {});
       setPendingSave(false);
       onFinished(newPrs.length ? `${msg} · 🏆 ${newPrs.join(', ')}` : msg);
     } catch (e) {
       // Pas de réseau : rien n'est perdu (séance gardée sur le téléphone), envoi automatique au retour du réseau
-      if (!navigator.onLine || /fetch|network|r[ée]seau|load failed|timeout|abort/i.test(String((e as Error)?.message ?? e))) { setPendingSave(true); setFlash('📴 Pas de réseau : séance gardée, je l\'envoie dès que le réseau revient'); setTimeout(() => setFlash(null), 4000); }
-      else void tell(errText(e));
-    } finally { setBusy(false); }
+      if (isNet(e)) setPendingSave(true);
+      else { setPendingSave(false); void tell(errText(e)); }
+    } finally { saving.current = false; setBusy(false); }
   };
-  useEffect(() => { if (online && pendingSave && !busy) void save(); }, [online, pendingSave]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Réessaie toutes les 20 s, au retour du réseau et au retour sur l'app, tant que ce n'est pas parti
+  const saveRef = useRef(save); saveRef.current = save;
+  useEffect(() => {
+    if (!pendingSave) return;
+    const go = () => { if (navigator.onLine !== false && document.visibilityState === 'visible') void saveRef.current(); };
+    const first = resume?.pending ? setTimeout(go, 300) : undefined, t = setInterval(go, 20_000);
+    window.addEventListener('online', go); document.addEventListener('visibilitychange', go);
+    return () => { clearTimeout(first); clearInterval(t); window.removeEventListener('online', go); document.removeEventListener('visibilitychange', go); };
+  }, [pendingSave]); // eslint-disable-line react-hooks/exhaustive-deps
   const cell: CSSProperties = { background: F.bg, border: 'none', borderRadius: 9, padding: '9px 4px', fontSize: 16, fontWeight: 600, width: '100%', boxSizing: 'border-box', fontFamily: F.sans, textAlign: 'center', color: F.ink };
-  const cols = '34px 1fr 64px 56px 42px';
+  const cols = '40px minmax(0, 1fr) 58px 52px 44px';
   const bw = !!ex && isBw(ex.name, libIdOf(ex) ?? ex.id);
-  const tool: CSSProperties = { flex: 1, border: 'none', background: F.bg, borderRadius: 10, padding: '9px 4px', fontWeight: 600, fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit', color: F.ink, whiteSpace: 'nowrap' };
+  const tool: CSSProperties = { flex: 1, border: 'none', background: F.bg, borderRadius: 10, padding: '9px 4px', fontWeight: 600, fontSize: 12.5, minHeight: 40, cursor: 'pointer', fontFamily: 'inherit', color: F.ink, whiteSpace: 'nowrap' };
   let nNum = 0;
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 60, background: F.bg, overflowY: 'auto', fontFamily: F.sans, color: F.ink, paddingBottom: 'calc(110px + env(safe-area-inset-bottom))' }}>
       <div style={{ position: 'sticky', top: 0, zIndex: 3, background: 'color-mix(in srgb, var(--f-bg) 94%, transparent)', backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)', padding: 'calc(8px + env(safe-area-inset-top)) 14px 10px', display: 'flex', alignItems: 'center', gap: 10 }}>
-        <button onClick={async () => { if (finish) setFinish(false); else if (!allRows.some(r => r.done) || (await askOk('Abandonner la séance ? (rien n\'est enregistré)'))) { clearLive(); void apiFetch('/api/sport/live-app', { method: 'POST', body: JSON.stringify({ abandon: true }) }).catch(() => {}); onClose(); } }} aria-label="Fermer" style={{ width: 36, height: 36, border: 'none', background: 'none', fontSize: 22, cursor: 'pointer', color: F.ink }}>{finish ? '‹' : '✕'}</button>
+        <button onClick={async () => { if (finish) backToSession(); else if (!allRows.some(r => r.done) || (await askOk('Abandonner la séance ? (rien n\'est enregistré)'))) { clearLive(); void apiFetch('/api/sport/live-app', { method: 'POST', body: JSON.stringify({ abandon: true }) }).catch(() => {}); onClose(); } }} aria-label={finish ? 'Revenir à la séance' : 'Fermer'} style={{ width: 40, height: 40, border: 'none', background: 'none', fontSize: 22, cursor: 'pointer', color: F.ink }}>{finish ? '‹' : '✕'}</button>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: s.label.length > 20 ? 13.5 : 15, fontWeight: 700, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', lineHeight: 1.25 }}>{s.label}</div>
           <div style={{ fontSize: 12.5, color: F.muted, fontVariantNumeric: 'tabular-nums' }}>⏱ {fmtTime(elapsed)} · {doneSets.length}/{work.length} séries · {Math.round(volume)} kg{!online ? ' · 📴 hors ligne (tout est gardé)' : ''}</div>
         </div>
-        {!finish && <button onClick={toggleVoice} aria-label="Coach vocal" style={{ width: 36, height: 36, borderRadius: 18, border: 'none', background: voice ? F.soft : F.bg2, cursor: 'pointer', fontSize: 16 }}>{voice ? '🔊' : '🔇'}</button>}
-        {!finish && <button onClick={() => { setRest(null); setFinish(true); speak('Séance terminée. Bravo !'); }} style={{ ...btn, padding: '9px 16px', fontSize: 14, boxShadow: 'none' }}>Terminer</button>}
+        {!finish && <button onClick={toggleVoice} aria-label="Coach vocal" aria-pressed={voice} style={{ width: 40, height: 40, borderRadius: 20, border: 'none', background: voice ? F.soft : F.bg2, cursor: 'pointer', fontSize: 16 }}>{voice ? '🔊' : '🔇'}</button>}
+        {!finish && <button onClick={() => { setRest(null); openFinish(); speak('Séance terminée. Bravo !'); }} style={{ ...btn, minHeight: 40, padding: '9px 16px', fontSize: 14, boxShadow: 'none' }}>Terminer</button>}
       </div>
       {finish ? (
         <div style={{ padding: '20px 16px', textAlign: 'center' }}>
@@ -533,15 +555,16 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
           </div>
           {newPrs.length > 0 && <div style={{ ...card, marginTop: 10, background: 'color-mix(in srgb, #e09a12 14%, var(--f-card))', fontWeight: 600 }}><Ico e="🏆" />Record{newPrs.length > 1 ? 's' : ''} battu{newPrs.length > 1 ? 's' : ''} : {newPrs.join(', ')}</div>}
           {doneSets.length > 0 && <div style={{ ...card, marginTop: 10, textAlign: 'start', padding: '4px 14px' }}>
-            {lifts.filter(e => (rows[e.id] ?? []).some(r => r.done && r.t !== 'w')).map((e, k, arr) => { const d = rows[e.id]!.filter(r => r.done && r.t !== 'w'); const top = d.reduce((a, r) => (Number(r.kg) || 0) > (Number(a.kg) || 0) ? r : a, d[0]!); return (
+            {lifts.filter(e => (rows[e.id] ?? []).some(r => r.done && r.t !== 'w')).map((e, k, arr) => { const d = rows[e.id]!.filter(r => r.done && r.t !== 'w'); const top = d.reduce((a, r) => (Number(r.kg.replace(',', '.')) || 0) > (Number(a.kg.replace(',', '.')) || 0) ? r : a, d[0]!); return (
               <div key={e.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '10px 0', borderBottom: k < arr.length - 1 ? `1px solid ${F.line}` : 'none', fontSize: 14 }}><span style={{ fontWeight: 600 }}>{d.length} × {e.name}</span><span style={{ color: F.muted, whiteSpace: 'nowrap' }}>{top.kg ? `${top.kg} kg × ${top.reps}` : `${top.reps} reps`}</span></div>); })}
           </div>}
           {cardioDone.length > 0 && <div style={{ ...card, marginTop: 10, textAlign: 'start', fontSize: 14, fontWeight: 600 }}>🏃 {cardioDone.join(' · ')}</div>}
-          {!(doneSets.length || cardioDone.length) ? <button onClick={() => setFinish(false)} style={{ ...btn, width: '100%', marginTop: 22 }}>Revenir à ma séance</button> : <>
+          {!(doneSets.length || cardioDone.length) ? <button onClick={backToSession} style={{ ...btn, width: '100%', marginTop: 22 }}>Revenir à ma séance</button> : <>
           <div style={{ fontWeight: 600, marginTop: 22 }}>C'était dur comment ?</div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 6, marginTop: 10 }}>{[5, 6, 7, 8, 9].map(n => <button key={n} onClick={() => setRpe(n)} style={{ ...ghostBtn, borderRadius: 12, padding: '13px 0', background: rpe === n ? F.accent : 'var(--f-card)', color: rpe === n ? '#fff' : F.ink }}>{n}</button>)}</div>
           <div style={{ fontSize: 12.5, color: F.muted, marginTop: 6 }}>5 = facile · 9 = à fond</div>
           <button disabled={busy || !(doneSets.length || cardioDone.length)} onClick={save} style={{ ...btn, width: '100%', marginTop: 22, opacity: doneSets.length || cardioDone.length ? 1 : 0.5 }}>{busy ? 'Enregistrement…' : pendingSave ? '📴 En attente du réseau… (touche pour réessayer)' : doneSets.length || cardioDone.length ? 'Enregistrer ma séance' : 'Aucune série validée'}</button>
+          {pendingSave && <div role="status" style={{ fontSize: 13, color: F.muted, marginTop: 8, lineHeight: 1.45 }}>Séance gardée sur ton téléphone. J'essaie de l'envoyer toutes les 20 secondes, et quand tu rouvres FORME.</div>}
           {doneSets.length > 0 && <button onClick={() => void shareCard({ title: s.label, dur: fmtTime(elapsed), volume, sets: doneSets.length, prs: newPrs, lines: exs.filter(e => (rows[e.id] ?? []).some(r => r.done && r.t !== 'w')).map(e => { const d = rows[e.id]!.filter(r => r.done && r.t !== 'w'); const top = Math.max(...d.map(r => Number(r.kg.replace(',', '.')) || 0)); return `${d.length} × ${e.name}${top ? ` · ${top} kg` : ''}`; }) })} style={{ ...ghostBtn, width: '100%', marginTop: 10 }}><Ico e="📤" />Partager ma séance (image)</button>}
           </>}
         </div>
@@ -581,7 +604,7 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
                     <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: '-0.01em', marginTop: 2 }}>{ex.name}</div>
                     {ex.optional && <div style={{ display: 'inline-block', fontSize: 12, fontWeight: 700, marginTop: 4, padding: '3px 8px', borderRadius: 8, background: F.soft, color: F.accent }}>➕ Optionnel — tu choisis</div>}
                   </div>
-                  <button onClick={() => setHow(true)} aria-label="Comment faire" style={{ width: 34, height: 34, borderRadius: 17, border: `1px solid ${F.line}`, background: 'var(--f-card)', cursor: 'pointer', fontWeight: 700, color: F.accent, flexShrink: 0 }}>i</button>
+                  <button onClick={() => setHow(true)} aria-label="Comment faire" style={{ width: 40, height: 40, borderRadius: 20, border: `1px solid ${F.line}`, background: 'var(--f-card)', cursor: 'pointer', fontWeight: 700, color: F.accent, flexShrink: 0 }}>i</button>
                 </div>
                 {(ss[ex.id] && exs[i + 1]) ? <div style={{ fontSize: 13, fontWeight: 700, marginTop: 6, color: F.accent }}><Ico e="🔗" />Superset avec « {exs[i + 1]!.name} » : 1 série ici → direct l'autre, puis repos</div>
                   : (exs[i - 1] && ss[exs[i - 1]!.id]) ? <div style={{ fontSize: 13, fontWeight: 700, marginTop: 6, color: F.accent }}><Ico e="🔗" />Superset avec « {exs[i - 1]!.name} » : après ta série, repos puis retour dessus</div> : null}
@@ -613,12 +636,12 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
                 <div style={{ display: 'grid', gridTemplateColumns: cols, gap: 6, fontSize: 11, fontWeight: 600, color: F.muted, padding: '6px 4px', textAlign: 'center' }}><div>SÉRIE</div><div>PRÉCÉDENT</div><div>KG</div><div>{ex.timed ? 'SEC' : 'REPS'}</div><div>✓</div></div>
                 {sets.map((r, k) => { const look = r.t !== 'n' ? T_LOOK[r.t] : null; if (r.t === 'n' || r.t === 't') nNum++; const num = nNum; return (
                   <div key={k} style={{ display: 'grid', gridTemplateColumns: cols, gap: 6, alignItems: 'center', padding: '4px', borderRadius: 10, background: r.done ? 'color-mix(in srgb, #1f9d5c 14%, var(--f-card))' : 'transparent', transition: 'background .2s' }}>
-                    <button onClick={() => upd(k, { t: T_NEXT[r.t] })} title={look?.name ?? 'Série normale — touche pour changer le type'} style={{ fontWeight: 700, textAlign: 'center', border: 'none', background: 'none', cursor: 'pointer', fontSize: 15, color: look?.c ?? F.ink, fontFamily: 'inherit' }}>{look?.l ?? num}</button>
+                    <button onClick={() => upd(k, { t: T_NEXT[r.t] })} title={look?.name ?? 'Série normale — touche pour changer le type'} style={{ minHeight: 44, padding: 0, fontWeight: 700, textAlign: 'center', border: 'none', background: 'none', cursor: 'pointer', fontSize: 15, color: look?.c ?? F.ink, fontFamily: 'inherit' }}>{look?.l ?? num}</button>
                     <button onClick={() => void fixPrev()} disabled={r.t === 'w' || !ex.suggestion.last} title="Touche pour corriger ce poids s'il est faux" style={{ fontSize: 13, color: F.muted, textAlign: 'center', border: 'none', background: 'none', padding: '6px 0', cursor: 'pointer', fontFamily: 'inherit', textDecoration: r.t !== 'w' && ex.suggestion.last ? 'underline dotted' : 'none', textUnderlineOffset: 3 }}>{r.t === 'w' ? '—' : prevOf(ex.suggestion, num - 1)}</button>
                     {bw ? <div title="Poids du corps" style={{ fontSize: 12, fontWeight: 700, color: F.muted, textAlign: 'center' }}>PDC</div>
                       : <input inputMode="decimal" value={r.kg} onChange={e => upd(k, { kg: e.target.value })} placeholder="—" style={{ ...cell, background: r.done ? 'transparent' : F.bg }} />}
                     <input inputMode="numeric" value={r.reps} onChange={e => upd(k, { reps: e.target.value })} placeholder="—" style={{ ...cell, background: r.done ? 'transparent' : F.bg }} />
-                    <button onClick={() => r.done ? upd(k, { done: false }) : validate(k)} aria-label="Série faite" style={{ width: 38, height: 36, borderRadius: 10, border: 'none', background: r.done ? F.green : F.bg2, color: r.done ? '#fff' : F.muted, fontSize: 17, fontWeight: 700, cursor: 'pointer' }}>✓</button>
+                    <button onClick={() => r.done ? upd(k, { done: false }) : validate(k)} aria-label={`Série ${k + 1} faite`} aria-pressed={r.done} style={{ width: 44, height: 44, borderRadius: 10, border: 'none', background: r.done ? F.green : F.bg2, color: r.done ? '#fff' : F.muted, fontSize: 17, fontWeight: 700, cursor: 'pointer' }}>✓</button>
                   </div>); })}
                 <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
                   <button onClick={() => setRows(rr => { const l = rr[ex.id]!; const last = [...l].reverse().find(x => x.t !== 'w'); return { ...rr, [ex.id]: [...l, { kg: last?.kg ?? '', reps: last?.reps ?? '', done: false, t: 'n' }] }; })} style={{ ...tool, fontSize: 14, padding: 10 }}>+ Ajouter une série</button>
@@ -714,11 +737,9 @@ async function routineSession(r: Routine | null): Promise<SportSession> {
     }) } as unknown as SportSession;
 }
 
-const localDay = () => new Date().toLocaleDateString('sv-SE');
 /** 17/11 : routines et séance libre de Kouider → son vrai journal de sport (bilan /10, records, historique), plus seulement FORME. */
-async function saveRoutineToSport(s: SportSession, sets: Array<{ ex: string; kg?: number; reps?: number }>, durationMin: number, rpe: number, exs: PEx[], rws: Record<string, SetRow[]>, note: string): Promise<string> {
-  const date = localDay();
-  const r = await apiFetch<{ prs: string[] }>('/api/sport/log', { method: 'POST', body: JSON.stringify({ date, type: s.type, label: s.label, sets, durationMin, rpe, ...logExtras(exs, rws, date), ...(note ? { note } : {}) }) });
+async function saveRoutineToSport(s: SportSession, sets: Array<{ ex: string; kg?: number; reps?: number }>, durationMin: number, rpe: number, exs: PEx[], rws: Record<string, SetRow[]>, note: string, m: SaveMeta): Promise<string> {
+  const r = await postSport({ ...m, type: s.type, label: s.label, sets, durationMin, rpe, ...logExtras(exs, rws, m.date), ...(note ? { note } : {}) });
   return `💪 ${s.label} enregistrée${r.prs.length ? ` — 🏆 record : ${r.prs.join(', ')}` : ''} · bilan dans 1 min`;
 }
 
@@ -728,7 +749,9 @@ function Routines({ toast, prs, onDone, onPlanned, onPlay }: { onPlanned?: (o: S
   const [play, setPlay] = useState<SportSession | null>(null);
   const [when, setWhen] = useState<WhenSession | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  useEffect(() => { forme.routines().then(r => setList(r.routines)).catch(() => setList([])); }, []);
+  const [bad, setBad] = useState(false);
+  const loadR = () => { setBad(false); forme.routines().then(r => setList(r.routines)).catch(() => setBad(true)); };
+  useEffect(loadR, []);
   const go = async (r: Routine | null) => { setBusy(r?.id ?? 'free'); try { setPlay(await routineSession(r)); } finally { setBusy(null); } };
   return (
     <>
@@ -737,6 +760,7 @@ function Routines({ toast, prs, onDone, onPlanned, onPlay }: { onPlanned?: (o: S
         <div style={{ width: 44, height: 44, borderRadius: 22, background: F.soft, color: F.accent, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20 }}>{busy === 'free' ? <Spinner size={18} /> : '＋'}</div>
         <div style={{ flex: 1 }}><div style={{ fontWeight: 700 }}>Séance libre</div><div style={{ fontSize: 12.5, color: F.muted }}>Commence vide, ajoute tes exercices au fur et à mesure</div></div>
       </button>
+      {bad && <Retry text="Tes routines n'ont pas pu être chargées." onRetry={loadR} />}
       {list?.map(r => (
         <div key={r.id} style={{ ...card, marginTop: 8 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -751,9 +775,9 @@ function Routines({ toast, prs, onDone, onPlanned, onPlay }: { onPlanned?: (o: S
       ))}
       {onPlanned && onPlay && <WhenSheet s={when} onClose={() => setWhen(null)} onPlay={onPlay} onPlanned={onPlanned} toast={toast} />}
       <RoutineEditor open={!!edit} init={edit && edit !== 'new' ? edit : null} onClose={() => setEdit(null)} onSaved={setList} />
-      {play && <Player s={play} prs={prs} kind="routine" onClose={() => setPlay(null)} onFinished={msg => { setPlay(null); toast(msg); onDone?.(); }} save={async (sets, durationMin, rpe, exs, rws, note) => {
-        if (!formeToken()) return saveRoutineToSport(play, sets, durationMin, rpe, exs, rws, note);
-        await forme.log('workout', { session: 0, label: play.label, sets, durationMin, rpe });
+      {play && <Player s={play} prs={prs} kind="routine" onClose={() => setPlay(null)} onFinished={msg => { setPlay(null); toast(msg); onDone?.(); }} save={async (sets, durationMin, rpe, exs, rws, note, m) => {
+        if (!formeToken()) return saveRoutineToSport(play, sets, durationMin, rpe, exs, rws, note, m);
+        await forme.log('workout', { date: m.date, session: 0, label: play.label, sets, durationMin, rpe });
         return `💪 ${play.label} enregistrée`;
       }} />}
     </>
@@ -763,24 +787,25 @@ function Routines({ toast, prs, onDone, onPlanned, onPlay }: { onPlanned?: (o: S
 /** Séance interrompue (appel, appli fermée…) → bandeau « Reprendre ». */
 function ResumeBanner({ toast, onDone }: { toast: (t: string) => void; onDone?: () => void }) {
   const [live, setLive] = useState<LiveState | null>(() => readLive());
-  const [play, setPlay] = useState(false);
+  // Séance finie mais jamais partie (réseau coupé) → on la renvoie dès que FORME s'ouvre
+  const [play, setPlay] = useState(() => !!live?.pending && navigator.onLine !== false);
   if (!live) return null;
   const done = Object.values(live.rows).flat().filter(r => r.done).length;
   return (
     <>
       <div style={{ ...card, marginTop: 14, background: F.dark, color: '#fff', display: 'flex', alignItems: 'center', gap: 12 }}>
         <span style={{ fontSize: 24 }}>⏱</span>
-        <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 700 }}>Séance en cours : {live.s.label}</div><div style={{ fontSize: 12.5, opacity: 0.7 }}>{done} série{done > 1 ? 's' : ''} déjà validée{done > 1 ? 's' : ''}</div></div>
-        <button onClick={() => setPlay(true)} style={{ ...btn, padding: '10px 14px', fontSize: 14 }}>Reprendre</button>
-        <button onClick={async () => { if ((await askOk('Abandonner cette séance ?'))) { try { localStorage.removeItem(LIVE_K); } catch { /* */ } setLive(null); } }} aria-label="Abandonner" style={{ border: 'none', background: 'none', color: '#fff', opacity: 0.6, fontSize: 18, cursor: 'pointer' }}>✕</button>
+        <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 700 }}>{live.pending ? 'Séance à envoyer' : 'Séance en cours'} : {live.s.label}</div><div style={{ fontSize: 12.5, opacity: 0.7 }}>{done} série{done > 1 ? 's' : ''} déjà validée{done > 1 ? 's' : ''}</div></div>
+        <button onClick={() => setPlay(true)} style={{ ...btn, padding: '10px 14px', fontSize: 14 }}>{live.pending ? 'Envoyer' : 'Reprendre'}</button>
+        <button onClick={async () => { if ((await askOk('Abandonner cette séance ?'))) { try { localStorage.removeItem(LIVE_K); } catch { /* */ } setLive(null); } }} aria-label="Abandonner" style={{ border: 'none', background: 'none', color: '#fff', opacity: 0.6, fontSize: 18, cursor: 'pointer', width: 40, height: 40, padding: 0, flexShrink: 0 }}>✕</button>
       </div>
-      {play && <Player s={live.s} resume={live} kind={live.kind} onClose={() => { setPlay(false); setLive(readLive()); }} onFinished={msg => { setPlay(false); setLive(null); toast(msg); onDone?.(); }} save={async (sets, durationMin, rpe, exs, rws, note) => {
+      {play && <Player s={live.s} resume={live} kind={live.kind} onClose={() => { setPlay(false); setLive(readLive()); }} onFinished={msg => { setPlay(false); setLive(null); toast(msg); onDone?.(); }} save={async (sets, durationMin, rpe, exs, rws, note, m) => {
         if (live.kind === 'coach') {
-          const r = await apiFetch<{ prs: string[] }>('/api/sport/log', { method: 'POST', body: JSON.stringify({ date: live.s.date, type: live.s.type, ...(live.s.focus === 'zones' || swapOf(live.s) || live.s.label.startsWith('🏠') ? { label: live.s.label } : {}), sets, durationMin, rpe, ...logExtras(exs, rws, live.s.date), ...(note ? { note } : {}) }) });
+          const r = await postSport({ ...m, type: live.s.type, ...(live.s.focus === 'zones' || swapOf(live.s) || live.s.label.startsWith('🏠') ? { label: live.s.label } : {}), sets, durationMin, rpe, ...logExtras(exs, rws, live.s.date), ...(note ? { note } : {}) });
           return `💪 Séance enregistrée${r.prs.length ? ` — 🏆 record : ${r.prs.join(', ')}` : ''} · Dzaryx est prévenu`;
         }
-        if (!formeToken()) return saveRoutineToSport(live.s, sets, durationMin, rpe, exs, rws, note);
-        await forme.log('workout', { session: (live.s as unknown as { index?: number }).index ?? 0, label: live.s.label, sets, durationMin, rpe });
+        if (!formeToken()) return saveRoutineToSport(live.s, sets, durationMin, rpe, exs, rws, note, m);
+        await forme.log('workout', { date: m.date, session: (live.s as unknown as { index?: number }).index ?? 0, label: live.s.label, sets, durationMin, rpe });
         return `💪 ${live.s.label} enregistrée`;
       }} />}
     </>
@@ -878,11 +903,14 @@ export function ReviewView({ r, startOpen = false }: { r: SessionReviewV; startO
 /** 17/11 (Kouider : « ici je devrais pouvoir cliquer dessus et avoir les infos ») : détail d'une séance de l'historique. */
 function HistorySheet({ date, onClose, onAgain }: { date: string | null; onClose: () => void; onAgain?: (w: WhenSession) => void }) {
   const [x, setX] = useState<{ session: { date: string; label: string; durationMin: number | null; rpe: number | null; note: string | null; exercises: Array<{ id: string; name: string; sets: Array<{ kg?: number; reps?: number }> }> } | null; review: SessionReviewV | null } | null>(null);
-  useEffect(() => { setX(null); if (date) void apiFetch<NonNullable<typeof x>>(`/api/sport/session?date=${date}`).then(setX).catch(() => setX({ session: null, review: null })); }, [date]);
+  const [bad, setBad] = useState(false);
+  const loadX = () => { setX(null); setBad(false); if (date) void apiFetch<NonNullable<typeof x>>(`/api/sport/session?date=${date}`).then(setX).catch(() => setBad(true)); };
+  useEffect(loadX, [date]); // eslint-disable-line react-hooks/exhaustive-deps
   const s = x?.session;
   return (
     <Sheet open={!!date} onClose={onClose} z={60} title={<div style={{ fontSize: 20, fontWeight: 700, paddingTop: 6 }}>{s ? s.label : 'Séance'}{date ? <span style={{ fontWeight: 500, fontSize: 14, color: F.muted }}> · {new Date(`${date}T12:00:00Z`).toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'long' })}</span> : null}</div>}>
-      {!x && <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, padding: 30 }}><Spinner /><div style={{ fontSize: 12.5, color: F.muted }}>Je prépare le bilan…</div></div>}
+      {bad && <Retry onRetry={loadX} />}
+      {!x && !bad && <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, padding: 30 }}><Spinner /><div style={{ fontSize: 12.5, color: F.muted }}>Je prépare le bilan…</div></div>}
       {x && !s && <div style={{ color: F.muted, padding: 20, textAlign: 'center' }}>Rien de noté ce jour-là.</div>}
       {x?.review && <ReviewView r={x.review} startOpen />}
       {s && <>
@@ -938,11 +966,17 @@ export default function SportScreen({ toast, go, o }: { toast: (t: string) => vo
   const [home, setHome] = useState<Record<string, boolean>>(() => { try { return JSON.parse(localStorage.getItem('forme:home-mode') ?? '{}') as Record<string, boolean>; } catch { return {}; } });
   const [hs, setHs] = useState<Record<string, SportSession | null>>({});
   const asked = useRef(new Set<string>());
-  const load = useCallback(() => apiFetch<SportOverview>('/api/sport').then(setD).catch(e => setErr(errText(e))), []);
+  const load = useCallback(() => apiFetch<SportOverview>('/api/sport').then(x => { setD(x); setErr(''); }).catch(e => setErr(errText(e))), []);
   useEffect(() => { void load(); }, [load]);
+  // 20/12 : FORME laissée ouverte la nuit → au retour, la séance d'AUJOURD'HUI (avant : celle d'hier restait affichée)
+  useEffect(() => {
+    let day = bxlDay();
+    const f = () => { if (document.visibilityState !== 'visible') return; const n = bxlDay(); if (n !== day) { day = n; setPick(null); } void load(); };
+    document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f);
+  }, [load]);
   // 15/12 : les photos des prochaines séances sont gardées dans le téléphone (sw.js) → elles s'affichent même sans réseau à la salle
   useEffect(() => { if (!d) return; const t = setTimeout(() => { for (const u of new Set([d.today, d.next, ...(d.planned ?? [])].flatMap(x => x?.exercises.flatMap(e => e.demo) ?? []))) { const i = new Image(); i.src = u; } }, 2500); return () => clearTimeout(t); }, [d]);
-  if (err) return <div style={{ padding: 18, color: F.red }}>❌ {err}</div>;
+  if (err && !d) return <div style={{ padding: 14 }}><ResumeBanner toast={toast} onDone={() => void load()} /><Retry text={err} onRetry={() => { setErr(''); void load(); }} /></div>;
   if (!d) return <div style={{ display: 'flex', justifyContent: 'center', padding: 60 }}><Spinner /></div>;
   const today = d.week[0]?.date;
   const picked = pick ? (d.planned ?? []).find(x => x.date === pick) ?? (pick === d.today?.date ? d.today : pick === d.next?.date ? d.next : null) : null;
@@ -1068,8 +1102,8 @@ export default function SportScreen({ toast, go, o }: { toast: (t: string) => vo
       </>}
       </>}
       <ExerciseSheet session={ex} onClose={() => setEx(null)} />
-      {play && <Player s={play} prs={prs} onClose={() => setPlay(null)} onFinished={msg => { setPlay(null); toast(msg); void load(); setBump(b => b + 1); }} save={async (sets, durationMin, rpe, exs, rws, note) => {
-        const r = await apiFetch<{ prs: string[] }>('/api/sport/log', { method: 'POST', body: JSON.stringify({ date: play.focus === 'zones' ? play.date : d.week[0]?.date ?? play.date, type: play.type, ...(play.focus === 'zones' || swapOf(play) || play.label.startsWith('🏠') ? { label: play.label } : {}), sets, durationMin, rpe, ...logExtras(exs, rws, play.date), ...(note ? { note } : {}) }) });
+      {play && <Player s={play} prs={prs} onClose={() => setPlay(null)} onFinished={msg => { setPlay(null); toast(msg); void load(); setBump(b => b + 1); }} save={async (sets, durationMin, rpe, exs, rws, note, m) => {
+        const r = await postSport({ ...m, type: play.type, ...(play.focus === 'zones' || swapOf(play) || play.label.startsWith('🏠') ? { label: play.label } : {}), sets, durationMin, rpe, ...logExtras(exs, rws, play.date), ...(note ? { note } : {}) });
         return `💪 Séance enregistrée${r.prs.length ? ` — 🏆 record : ${r.prs.join(', ')}` : ''} · Dzaryx est prévenu`;
       }} />}
       <HistorySheet date={hist} onClose={() => setHist(null)} onAgain={setAgain} />
@@ -1086,9 +1120,9 @@ export function ProgramSport({ toast, go }: { toast: (t: string) => void; go?: (
   const [play, setPlay] = useState(false);
   const [busy, setBusy] = useState(false);
   const [ex, setEx] = useState<SportExercise | null>(null);
-  const load = useCallback(() => forme.program().then(setD).catch(e => setErr(errText(e))), []);
+  const load = useCallback(() => forme.program().then(x => { setD(x); setErr(''); }).catch(e => setErr(errText(e))), []);
   useEffect(() => { void load(); }, [load]);
-  if (err) return <div style={{ padding: 18, color: F.red }}>❌ {err}</div>;
+  if (err && !d) return <Retry text={err} onRetry={() => { setErr(''); void load(); }} />;
   if (!d || !Array.isArray(d.week)) return <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, padding: 60, color: F.muted }}><Spinner />Préparation de ton programme…</div>;
   const s = d.session;
   return (
@@ -1115,8 +1149,8 @@ export function ProgramSport({ toast, go }: { toast: (t: string) => void; go?: (
       <div style={{ ...card, padding: '4px 14px' }}>{d.sessions.map((x, i) => <div key={i} style={{ padding: '11px 0', borderBottom: i < d.sessions.length - 1 ? `1px solid ${F.line}` : 'none', fontSize: 14.5 }}>{x.emoji} <b>{x.label}</b> <span style={{ color: F.muted }}>· {x.focus}</span></div>)}</div>
       <button disabled={busy} onClick={async () => { if (!(await askOk('Refaire un nouveau programme ?'))) return; setBusy(true); try { setD(await forme.newProgram()); } catch (e) { toast(errText(e)); } finally { setBusy(false); } }} style={{ ...ghostBtn, width: '100%', marginTop: 12, display: 'flex', justifyContent: 'center', gap: 8 }}>{busy ? <><Spinner size={16} /> …</> : '🔄 Nouveau programme'}</button>
       <ExerciseSheet session={ex} onClose={() => setEx(null)} />
-      {play && s && <Player s={s as unknown as SportSession} kind="routine" onClose={() => setPlay(false)} onFinished={msg => { setPlay(false); toast(msg); void load(); }} save={async (sets, durationMin, rpe) => {
-        await forme.log('workout', { session: s.index, label: s.label, sets, durationMin, rpe });
+      {play && s && <Player s={s as unknown as SportSession} kind="routine" onClose={() => setPlay(false)} onFinished={msg => { setPlay(false); toast(msg); void load(); }} save={async (sets, durationMin, rpe, _e, _r, _n, m) => {
+        await forme.log('workout', { date: m.date, session: s.index, label: s.label, sets, durationMin, rpe });
         return '💪 Séance enregistrée';
       }} />}
     </div>

@@ -198,13 +198,21 @@ export function LineChart({ points, h = 150, color = F.accent, unit = 'kg', goal
   );
 }
 
+/** Chargement raté : on le dit, avec un bouton (jamais « rien de noté » ni un chargement sans fin). */
+export const Retry = ({ onRetry, text = 'Impossible de charger pour le moment.' }: { onRetry: () => void; text?: string }) => (
+  <div role="alert" style={{ padding: '22px 12px', textAlign: 'center', display: 'grid', gap: 12, justifyItems: 'center' }}>
+    <div style={{ fontSize: 14, color: F.muted, lineHeight: 1.45 }}>{text}</div>
+    <button onClick={onRetry} style={{ ...ghostBtn, minHeight: 44 }}>Réessayer</button>
+  </div>
+);
+
 /** 03/12 « FORME pro » : sélecteur segmenté façon iOS (sous-onglets d'un écran), choix gardé par clé. */
 export function Seg<T extends string>({ value, onChange, items, sticky = true }: { value: T; onChange: (v: T) => void; items: Array<[T, string]>; sticky?: boolean }) {
   return (
     <div style={{ position: sticky ? 'sticky' : 'static', top: 'calc(env(safe-area-inset-top) + 66px)', zIndex: 19, margin: '12px 0 2px', padding: 3, borderRadius: 14, display: 'grid', gridTemplateColumns: `repeat(${items.length}, 1fr)`, gap: 2, background: 'color-mix(in srgb, var(--f-bg2) 92%, transparent)', backdropFilter: 'blur(18px) saturate(1.6)', WebkitBackdropFilter: 'blur(18px) saturate(1.6)', border: `1px solid ${F.line}` }}>
       {items.map(([v, l]) => {
         const on = v === value;
-        return <button key={v} onClick={() => { try { navigator.vibrate?.(6); } catch { /* */ } onChange(v); }} style={{ border: 'none', borderRadius: 11, padding: '8px 0', fontSize: 13.5, fontWeight: on ? 640 : 540, letterSpacing: '-0.01em', cursor: 'pointer', fontFamily: F.sans, background: on ? 'var(--f-card)' : 'transparent', color: on ? F.ink : F.muted, boxShadow: on ? '0 1px 0 rgba(255,255,255,0.06) inset, 0 4px 12px -6px rgba(var(--f-shadow-rgb),0.6)' : 'none', transition: 'background .18s, color .18s' }}>{l}</button>;
+        return <button key={v} onClick={() => { try { navigator.vibrate?.(6); } catch { /* */ } onChange(v); }} aria-pressed={on} style={{ border: 'none', borderRadius: 11, minHeight: 40, padding: '8px 0', fontSize: 13.5, fontWeight: on ? 640 : 540, letterSpacing: '-0.01em', cursor: 'pointer', fontFamily: F.sans, background: on ? 'var(--f-card)' : 'transparent', color: on ? F.ink : F.muted, boxShadow: on ? '0 1px 0 rgba(255,255,255,0.06) inset, 0 4px 12px -6px rgba(var(--f-shadow-rgb),0.6)' : 'none', transition: 'background .18s, color .18s' }}>{l}</button>;
       })}
     </div>
   );

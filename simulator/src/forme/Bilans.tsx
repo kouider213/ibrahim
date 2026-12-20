@@ -1,7 +1,7 @@
 import { errMsg } from '../services/errors.ts';
 import { useEffect, useState } from 'react';
 import { get, postJson } from './api.ts';
-import { F, card, ghostBtn, btn, input, Sheet, Spinner, Stat, LineChart } from './ui.tsx';
+import { Retry, F, card, ghostBtn, btn, input, Sheet, Spinner, Stat, LineChart } from './ui.tsx';
 import { Radar, DayBars, ScoreStrip } from './Charts.tsx';
 import { Ico } from '../components/ui/Icon.tsx';
 
@@ -151,7 +151,9 @@ export function BilansCard({ toast }: { toast?: (t: string) => void }) {
   const [kind, setKind] = useState<'day' | 'week' | 'month' | null>(null);
   const [r, setR] = useState<ReportData | null>(null);
   const [sending, setSending] = useState(false);
-  useEffect(() => { if (!kind) return; setR(null); get<ReportData>(`/api/forme/report?kind=${kind}`).then(setR).catch(() => toast?.('Bilan indisponible pour le moment')); }, [kind]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [bad, setBad] = useState(false);
+  const loadR = () => { if (!kind) return; setR(null); setBad(false); get<ReportData>(`/api/forme/report?kind=${kind}`).then(setR).catch(() => setBad(true)); };
+  useEffect(loadR, [kind]); // eslint-disable-line react-hooks/exhaustive-deps
   const send = async () => { if (!kind) return; setSending(true); try { await get(`/api/forme/report?kind=${kind}&send=1`); toast?.('📄 PDF envoyé sur Telegram'); } catch { toast?.('Envoi impossible, réessaie'); } setSending(false); };
   return (
     <>
@@ -160,7 +162,7 @@ export function BilansCard({ toast }: { toast?: (t: string) => void }) {
         {(['day', 'week', 'month'] as const).map(k => <button key={k} onClick={() => setKind(k)} style={{ ...ghostBtn, flex: 1 }}>{k === 'day' ? "Aujourd'hui" : k === 'week' ? 'Semaine' : 'Mois'}</button>)}
       </div>
       <Sheet open={!!kind} onClose={() => setKind(null)} title={r?.title ?? 'Bilan'}>
-        {!r ? <div style={{ padding: 30, display: 'flex', justifyContent: 'center' }}><Spinner /></div> : <div style={{ paddingTop: 6 }}>
+        {bad ? <Retry onRetry={loadR} /> : !r ? <div style={{ padding: 30, display: 'flex', justifyContent: 'center' }}><Spinner /></div> : <div style={{ paddingTop: 6 }}>
           <div style={{ ...card }}><ScoreBars s={r.scores} prev={r.prevScores} /></div>
           {kind && <Versus r={r} kind={kind} />}
           {kind && <ReportCharts r={r} kind={kind} />}
@@ -211,7 +213,7 @@ function DayEdit({ date, x, onSaved }: { date: string; x: DayData['day']; onSave
       </div>
       {row('sleep', '😴 Sommeil', x.sleep_h ? `${x.sleep_h} h` : 'heures (ex. 7,5)', () => postJson('/api/forme/log', { kind: 'sleep', hours: num(f.sleep), date }), '😴 Sommeil noté', num(f.sleep) > 0 && num(f.sleep) <= 14)}
       {row('steps', '👣 Pas', x.steps ? String(x.steps) : 'ex. 9000', () => postJson('/api/forme/log', { kind: 'steps', steps: Math.round(num(f.steps)), date }), '👣 Pas notés', num(f.steps) >= 0 && f.steps.trim() !== '')}
-      {row('weight', '⚖️ Poids', x.weight ? `${x.weight} kg` : 'kg', () => postJson('/api/forme/log', { kind: 'weight', kg: num(f.weight), date }), '⚖️ Pesée notée', num(f.weight) > 30 && num(f.weight) < 250)}
+      {row('weight', '⚖️ Poids', x.weight ? `${x.weight} kg` : 'kg', () => postJson('/api/forme/log', { kind: 'weight', kg: num(f.weight), date, force: true }), '⚖️ Pesée notée', num(f.weight) > 30 && num(f.weight) < 250)}
       <div style={{ fontSize: 14, fontWeight: 600, marginTop: 12 }}><Ico e="🍽️" />Repas oublié</div>
       <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
         <input value={f.meal} onChange={e => setF(v => ({ ...v, meal: e.target.value }))} placeholder="ex. 200 g de riz + 150 g de poulet" style={{ ...input, padding: '9px 10px', fontSize: 15 }} />

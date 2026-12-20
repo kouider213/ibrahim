@@ -1,3 +1,4 @@
+import { askOk, tell } from '../components/ui/Dialog.tsx';
 import { RecordsStrip } from './WeekCharts.tsx';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
@@ -300,7 +301,7 @@ function HistoryTab({ id, prog }: { id: string; prog: boolean }) {
               <div key={s.at} style={{ display: 'flex', alignItems: 'center', padding: '10px 0', borderBottom: i < l.length - 1 ? `1px solid ${F.line}` : 'none' }}>
                 <div style={{ width: 28, color: F.muted, fontWeight: 600 }}>{i + 1}</div>
                 <div style={{ flex: 1, fontWeight: 600 }}>{s.kg ? `${s.kg} kg` : '—'} × {s.reps ?? '—'}</div>
-                <button onClick={async () => setSets((await forme.exDel(id, s.at)).sets)} aria-label="Supprimer" style={{ background: 'none', border: 'none', color: F.muted, fontSize: 16, cursor: 'pointer' }}>✕</button>
+                <button onClick={async () => { if (!(await askOk('Supprimer cette série ?'))) return; try { setSets((await forme.exDel(id, s.at)).sets); } catch (e) { void tell(errText(e)); } }} aria-label="Supprimer cette série" style={{ background: 'none', border: 'none', color: F.muted, fontSize: 16, cursor: 'pointer', width: 40, height: 40, padding: 0 }}>✕</button>
               </div>
             ))}
           </div>

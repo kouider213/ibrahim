@@ -5,7 +5,7 @@
 import { askOk } from '../components/ui/Dialog.tsx';
 import { useEffect, useMemo, useState } from 'react';
 import { get, postJson, del, errText, vibrate } from './api.ts';
-import { F, Section, card, btn, ghostBtn, Sheet, Spinner, input, Chip } from './ui.tsx';
+import { Retry, F, Section, card, btn, ghostBtn, Sheet, Spinner, input, Chip } from './ui.tsx';
 import { Ico } from '../components/ui/Icon.tsx';
 
 type Kind = 'reps' | 'kg' | 'time' | 'distance';
@@ -38,7 +38,9 @@ export default function RecordsCard({ toast }: { toast: (t: string) => void }) {
   const [all, setAll] = useState(false);
   const [q, setQ] = useState('');
 
-  useEffect(() => { get<{ records: Rec[] }>('/api/sport/records').then(r => setRecs(r.records)).catch(() => setRecs([])); }, []);
+  const [bad, setBad] = useState(false);
+  const loadR = () => { setBad(false); get<{ records: Rec[] }>('/api/sport/records').then(r => setRecs(r.records)).catch(() => setBad(true)); };
+  useEffect(loadR, []);
 
   const shown = useMemo(() => {
     const l = (recs ?? []).filter(r => !q.trim() || r.name.toLowerCase().includes(q.trim().toLowerCase()));
@@ -57,7 +59,7 @@ export default function RecordsCard({ toast }: { toast: (t: string) => void }) {
         <div style={{ fontSize: 13, color: F.muted, lineHeight: 1.4, marginBottom: 10 }}>
           Tes records des séances sont notés tout seuls 🏆. Note aussi ce que tu fais ailleurs (tractions, pompes, gainage…) : à chaque fois que tu fais mieux, la progression s’affiche.
         </div>
-        {recs == null ? <div style={{ display: 'flex', justifyContent: 'center', padding: 12 }}><Spinner /></div> : <>
+        {bad && recs == null ? <Retry onRetry={loadR} /> : recs == null ? <div style={{ display: 'flex', justifyContent: 'center', padding: 12 }}><Spinner /></div> : <>
           {recs.length > 6 && <input value={q} onChange={e => setQ(e.target.value)} placeholder="Chercher un exercice" style={{ ...input, marginBottom: 10 }} />}
           {!recs.length && <div style={{ fontSize: 14, padding: '6px 0' }}>Aucun record pour l’instant.</div>}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

@@ -19,7 +19,7 @@ export default function WeighIns({ weights, onChanged, toast }: { weights?: Arra
   const done = async (o: Overview, msg: string) => { setList(o.weights); setEdit(null); vibrate(40); toast(msg); await onChanged(o); };
   const save = async (date: string) => {
     const v = Number(val.replace(',', '.')); if (!(v > 30 && v < 250)) return toast('Poids invalide');
-    setBusy(true); try { await done(await forme.log('weight', { kg: v, date }), `⚖️ Pesée du ${fmt(date)} corrigée : ${String(v).replace('.', ',')} kg`); } catch (e) { toast(errText(e)); } finally { setBusy(false); }
+    setBusy(true); try { await done(await forme.log('weight', { kg: v, date, force: true }), `⚖️ Pesée du ${fmt(date)} corrigée : ${String(v).replace('.', ',')} kg`); } catch (e) { toast(errText(e)); } finally { setBusy(false); }
   };
   const del = async (date: string) => {
     if (!(await askOk(`Supprimer la pesée du ${fmt(date)} ?`))) return;

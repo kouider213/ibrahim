@@ -1,7 +1,7 @@
 import { askOk } from '../components/ui/Dialog.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { forme, errText, vibrate, type GoalsView, type GoalChallenge } from './api.ts';
-import { F, card, darkCard, btn, darkBtn, ghostBtn, input, Sheet, Spinner, Bar, Chip, Kicker } from './ui.tsx';
+import { Retry, F, card, darkCard, btn, darkBtn, ghostBtn, input, Sheet, Spinner, Bar, Chip, Kicker } from './ui.tsx';
 import { GoalEvolution, GoalHero, GoalToday, GoalBody, GoalWeight, GoalJourney, GoalExercises, GoalTips, GoalBadges, GoalExSheet } from './GoalsVisual.tsx';
 import { Ico } from '../components/ui/Icon.tsx';
 
@@ -15,7 +15,9 @@ const weeksLeft = (eta: string) => Math.max(0, Math.round((Date.parse(`${eta}T12
 export function GoalsCard({ toast }: { toast: (t: string) => void }) {
   const [g, setG] = useState<GoalsView | null>(null);
   const [open, setOpen] = useState(false);
-  useEffect(() => { forme.goals().then(setG).catch(() => {}); }, [open]);
+  const [bad, setBad] = useState(false);
+  const loadG = () => { setBad(false); forme.goals().then(setG).catch(() => setBad(true)); };
+  useEffect(loadG, [open]);
   const p = g?.state.plan;
   const active = g?.state.challenges.filter(c => !c.finished) ?? [];
   return <>
@@ -32,10 +34,10 @@ export function GoalsCard({ toast }: { toast: (t: string) => void }) {
         {g?.pace && g.pace.status !== 'inconnu' && <div style={{ fontSize: 13, marginTop: 10, fontWeight: 700, color: g.pace.status === 'retard' ? '#ff8a80' : g.pace.status === 'avance' ? '#7ee2a8' : '#fff' }}>{g.pace.status === 'retard' ? '⚠️ En retard' : g.pace.status === 'avance' ? '🚀 En avance' : '✅ Dans les temps'}</div>}
         {g?.nextMilestone && <div style={{ fontSize: 13, marginTop: 10, color: 'rgba(255,255,255,0.8)' }}>{g.nextMilestone.date < new Date().toISOString().slice(0, 10) ? <><Ico e="⚠️" />En retard (prévu le {fmt(g.nextMilestone.date)}) : {g.nextMilestone.title}</> : <><Ico e="⏳" />Prochaine étape le {fmt(g.nextMilestone.date)} : {g.nextMilestone.title}</>}</div>}
         {active.length > 0 && <div style={{ fontSize: 13, marginTop: 4, color: 'rgba(255,255,255,0.8)' }}>🏆 {active.length} défi{active.length > 1 ? 's' : ''} en cours</div>}
-      </> : <div style={{ fontSize: 15, lineHeight: 1.4, marginTop: 6, color: 'rgba(255,255,255,0.85)' }}>Pecs, bras, ventre plat avec abdos… Dis ce que tu veux : le coach lit ta dernière photo, te dit où tu en es, quoi faire, en combien de temps, et te montre à quoi tu ressembleras.</div>}
+      </> : !g ? <div style={{ fontSize: 14, lineHeight: 1.4, marginTop: 6, color: 'rgba(255,255,255,0.75)' }}>{bad ? 'Impossible de charger pour le moment.' : 'Chargement…'}</div> : <div style={{ fontSize: 15, lineHeight: 1.4, marginTop: 6, color: 'rgba(255,255,255,0.85)' }}>Pecs, bras, ventre plat avec abdos… Dis ce que tu veux : le coach lit ta dernière photo, te dit où tu en es, quoi faire, en combien de temps, et te montre à quoi tu ressembleras.</div>}
     </button>
     <Sheet open={open} onClose={() => setOpen(false)} title="🎯 Mes objectifs">
-      {g ? <Goals g={g} setG={setG} toast={toast} /> : <div style={{ padding: 30, textAlign: 'center' }}><Spinner /></div>}
+      {g ? <Goals g={g} setG={setG} toast={toast} /> : bad ? <Retry onRetry={loadG} /> : <div style={{ padding: 30, textAlign: 'center' }}><Spinner /></div>}
     </Sheet>
   </>;
 }
