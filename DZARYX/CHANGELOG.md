@@ -1,3 +1,10 @@
+## 20/12/2026 — Page « Aujourd'hui » refaite : une seule chose à faire en haut (app v423)
+- **Maintenant** (`FocusCard.tsx`, `GET /api/jarvis/home-now`) : la même chose à faire que le widget, avec les boutons qui la règlent et « Annuler » pour une tâche. Un client s'ouvre dans « À traiter », rien ne part de cette carte. Kouider seul.
+- **Ta journée** : le ruban du widget (travail, séance, rendez-vous, heure actuelle, prière, météo).
+- **Argent** : carte plus petite, œil pour cacher les montants, ventes juste dessous. Une vente notée met le total à jour tout de suite.
+- **Raccourcis** : un seul bloc de 8 au lieu de deux styles différents.
+- Bugs : « Journée calme : rien de prévu » un jour de travail avec des tâches en retard ; heure des rendez-vous 1 h trop tôt l'été en Europe ; tâche cochée qui restait dans « Ta journée » ; « Chargement… » sans fin et « aucun rendez-vous » quand le serveur ne répond pas ; dates « 2026-12-17 » dans les demandes.
+
 ## 20/12/2026 — Achat-revente : nouveau design, boîte contradictoire repérée (app v422)
 - **Boîte de vitesses** (`boxClash`, `flip-core.ts`) : « AUTOMAAT » dans le titre et « Transmissie: Manueel » dans le texte passait en « Va la voir », note 91. C'est maintenant « Annonce pas claire ». Une note verte est réservée aux voitures à aller voir.
 - **À saisir** : la meilleure voiture en grand, filtre « Dans mon capital », « Il te manque… » dès l'ouverture.

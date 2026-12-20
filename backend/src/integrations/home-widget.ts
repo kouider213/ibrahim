@@ -56,6 +56,13 @@ async function oranPct(): Promise<number | null> {
   return d ? d.pct : null;
 }
 
+/** 20/12 page « Aujourd'hui » de l'app : la même chose à faire et le même ruban que le widget, sans le reste. Base coupée → erreur, jamais « Tout est réglé ». */
+export const homeNow = (): Promise<Record<string, unknown>> => withKvSnapshot(async () => {
+  await kvGetStrict('perso:finances').catch(() => { throw new Error('Base Dzaryx injoignable'); });
+  const [focus, day] = await Promise.all([import('./home-next.js').then(m => m.homeNext()), safe(import('./home-day.js').then(m => m.homeDay()), null)]);
+  return { focus, day };
+});
+
 export const homeWidgetData = (): Promise<Record<string, unknown>> => withKvSnapshot(widgetData);
 async function widgetData(): Promise<Record<string, unknown>> {
   const { date: today, hhmm } = localNow();

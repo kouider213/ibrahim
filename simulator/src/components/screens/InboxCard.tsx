@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../../services/api.ts';
 import { openClient } from '../ClientSheet.tsx';
 import { T, tone, glass, Badge, SectionTitle, Btn, inputStyle, waLink } from '../ui/Kit.tsx';
-import { Ico } from '../ui/Icon.tsx';
+import { Ico, Icon } from '../ui/Icon.tsx';
 
 type Flag = { icon: string; label: string; tone: 'bad' | 'warn' | 'ok' | 'info' };
 type Item = {
@@ -23,6 +23,8 @@ const CH: Record<Item['channel'], { icon: string; color: string; label: string }
   tiktok: { icon: '🎵', color: '#ff2e63', label: 'TikTok' },
   site: { icon: '🌐', color: T.accent, label: 'Site' },
 };
+/** « 2026-12-17 → 2026-12-21 » → « 17/12 → 21/12 ». */
+const frDates = (s: string) => s.replace(/\b\d{4}-(\d\d)-(\d\d)\b/g, '$2/$1');
 const FLAG_C = { bad: T.bad, warn: T.warn, ok: T.ok, info: T.accent } as const;
 const ago = (iso: string) => {
   const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60_000));
@@ -111,7 +113,7 @@ function Card({ it, onGone, onToast }: { it: Item; onGone: (id: string) => void;
 
       {/* Message du client */}
       <div role="button" onClick={() => setExpanded(x => !x)} style={{ marginTop: 10, padding: '9px 12px', borderRadius: '4px 14px 14px 14px', background: 'rgba(var(--dz-ink-rgb),0.05)', fontSize: 14, lineHeight: 1.4, whiteSpace: 'pre-wrap', cursor: 'pointer',
-        ...(expanded ? {} : { display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical' as const, overflow: 'hidden' }) }}>{it.kind === 'rel' ? `🔁 ${it.text}` : it.text}</div>
+        ...(expanded ? {} : { display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical' as const, overflow: 'hidden' }) }}>{it.kind === 'rel' && <Ico e="🔁" />}{frDates(it.text)}</div>
       {tr?.client && <div style={{ fontSize: 12.5, color: T.muted, marginTop: 5 }}>🇫🇷 {tr.client.replace(/^🇫🇷\s*(Traduction\s*:?\s*)?/i, '')}</div>}
       {it.note && <div style={{ fontSize: 12.5, color: T.warn, marginTop: 6 }}>📝 {it.note}</div>}
 
@@ -145,7 +147,7 @@ function Card({ it, onGone, onToast }: { it: Item; onGone: (id: string) => void;
             </div>
           ) : (
             <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
-              {sendable && !it.ask && <Btn variant="primary" color={ch.color} disabled={!!busy || !draft} onClick={() => startSend()} style={{ flex: 2, minWidth: 120 }}><Ico e="➤" />{b('send') ? 'Envoi…' : 'Envoyer'}</Btn>}
+              {sendable && draft && !it.ask && <Btn variant="primary" color={ch.color} disabled={!!busy || !draft} onClick={() => startSend()} style={{ flex: 2, minWidth: 120 }}><Ico e="➤" />{b('send') ? 'Envoi…' : 'Envoyer'}</Btn>}
               {sendable && it.ask && nums.map(n => <Btn key={n} variant="primary" disabled={!!busy || !draft} onClick={() => startSend({ to: n })} style={{ flex: 1 }}>{n.startsWith('+33') ? '🇫🇷' : '🇩🇿'} {n.slice(0, 4)}</Btn>)}
               {it.kind === 'ttc' && draft && <Btn variant="primary" color={ch.color} onClick={() => void copy()} style={{ flex: 2 }}>📋 Copier la réponse</Btn>}
               {has('accept') && <Btn variant="soft" color={T.ok} disabled={!!busy} onClick={() => setOpen(o => o === 'accept' ? '' : 'accept')} style={{ flex: 1 }}>✅ Dispo</Btn>}
@@ -220,11 +222,14 @@ export function InboxCard({ tick }: { tick: number }) {
     }).catch((e: unknown) => { if (!/^API 403/.test(String((e as Error)?.message ?? e))) setBad(true); });
   }, []);
   useEffect(() => { load(); }, [load, tick]);
+  // « Répondre » sur la carte « Maintenant » → ce client passe en premier ici
+  const [top, setTop] = useState('');
+  useEffect(() => { const on = (e: Event) => { setFilter(''); setTop(String((e as CustomEvent).detail)); }; window.addEventListener('dz:inbox:show', on); return () => window.removeEventListener('dz:inbox:show', on); }, []);
   // La page reste ouverte → remise à jour toute seule chaque minute
   useEffect(() => { const t = setInterval(() => { if (document.visibilityState === 'visible') load(); }, 60_000); return () => clearInterval(t); }, [load]);
 
   const onToast = useCallback((m: string) => { setToast(m); setTimeout(() => setToast(''), 3200); }, []);
-  const onGone = useCallback((id: string) => { setItems(x => (x ?? []).filter(i => i.id !== id)); lastCount.current = Math.max(0, lastCount.current - 1); setTimeout(load, 1500); }, [load]);
+  const onGone = useCallback((id: string) => { setItems(x => (x ?? []).filter(i => i.id !== id)); lastCount.current = Math.max(0, lastCount.current - 1); setTimeout(load, 1500); window.dispatchEvent(new Event('dz:today:changed')); }, [load]);
 
   // 20/12 : serveur en panne → « Tout est fait » s'affichait alors que des clients attendaient peut-être
   if (items === null) return !bad ? null : (
@@ -232,26 +237,26 @@ export function InboxCard({ tick }: { tick: number }) {
       <SectionTitle><Ico e="📥" />À traiter</SectionTitle>
       <div className="dz-press" role="button" onClick={load} style={{ cursor: 'pointer', padding: '14px 16px', borderRadius: 18, border: `1px dashed ${T.lineStrong}`, color: T.muted, fontSize: 14 }}>Messages des clients pas chargés. <b>Toucher pour réessayer</b></div>
     </div>);   // pas Kouider (403) ou en chargement : rien
-  const shown = items.filter(i => !filter || i.channel === filter);
+  const shown = items.filter(i => !filter || i.channel === filter).sort((a, b) => Number(b.id === top) - Number(a.id === top));
   const count = (c: Item['channel']) => items.filter(i => i.channel === c).length;
   const avg = stats && stats.waitN ? Math.round(stats.waitMin / stats.waitN) : null;
 
   return (
-    <div style={{ marginBottom: 18 }}>
+    <div id="a-traiter" style={{ marginBottom: 18, scrollMarginTop: 16 }}>
       <SectionTitle right={<Badge color={items.length ? T.accent2 : T.ok}>{items.length ? `${items.length} à traiter` : 'Tout est fait'}</Badge>}><Ico e="📥" />À traiter</SectionTitle>
 
       {/* Compteurs du jour */}
       {stats && (stats.sent > 0 || items.length > 0) && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', fontSize: 12, color: T.muted, margin: '-4px 2px 8px' }}>
-        {stats.sent > 0 && <span>✅ {stats.sent} réponse{stats.sent > 1 ? 's' : ''} envoyée{stats.sent > 1 ? 's' : ''} aujourd'hui</span>}
-        {avg != null && <span>· ⏱ {avg < 60 ? `${avg} min` : `${Math.round(avg / 60)} h`} en moyenne</span>}
+        {stats.sent > 0 && <span><Ico e="✅" />{stats.sent} réponse{stats.sent > 1 ? 's' : ''} envoyée{stats.sent > 1 ? 's' : ''} aujourd'hui</span>}
+        {avg != null && <span>· réponse en {avg < 60 ? `${avg} min` : `${Math.round(avg / 60)} h`} en moyenne</span>}
         {stats.accepted > 0 && <span>· {stats.accepted} acceptée{stats.accepted > 1 ? 's' : ''}</span>}
-        {stats.snoozed > 0 && <span>· ⏰ {stats.snoozed} pour plus tard</span>}
-        {stats.oldestH >= 2 && <span style={{ color: T.warn }}>· le plus ancien attend depuis {stats.oldestH} h</span>}
+        {stats.snoozed > 0 && <span>· {stats.snoozed} pour plus tard</span>}
+        {stats.oldestH >= 2 && <span style={{ color: T.warn }}>le plus ancien attend depuis {stats.oldestH >= 48 ? `${Math.floor(stats.oldestH / 24)} jours` : `${stats.oldestH} h`}</span>}
       </div>}
 
       {items.length === 0 ? (
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '14px 16px', borderRadius: 18, border: `1px dashed ${T.lineStrong}`, color: T.muted, fontSize: 14 }}>
-          <span style={{ fontSize: 22 }}>✨</span> Aucun client n'attend de réponse. Les nouveaux messages WhatsApp et TikTok arrivent ici tout seuls.
+          <span style={{ color: T.ok, display: 'flex' }}><Icon name="checkCircle" size={19} /></span> Aucun client n'attend de réponse.
         </div>
       ) : (
         <>

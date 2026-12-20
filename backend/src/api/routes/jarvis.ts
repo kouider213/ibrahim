@@ -254,6 +254,9 @@ router.get('/widget', async (_req, res) => {
 router.get('/home-widget', async (_req, res) => {
   try { res.json(await import('../../integrations/home-widget.js').then(m => m.homeWidgetData())); } catch (e) { fail(res, e); }
 });
+router.get('/home-now', async (_req, res) => {
+  try { res.json(await import('../../integrations/home-widget.js').then(m => m.homeNow())); } catch (e) { fail(res, e); }
+});
 router.post('/home-widget/act', async (req, res) => {
   try { res.json(await import('../../integrations/home-widget.js').then(m => m.homeWidgetAct((req.body ?? {}) as Record<string, unknown>))); }
   catch (e) { res.status(200).json({ error: (e as Error).message || 'Erreur' }); }
