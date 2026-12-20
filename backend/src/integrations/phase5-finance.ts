@@ -10,7 +10,8 @@
 
 import { supabase } from './supabase.js';
 import { getPricingForVehicle } from '../config/pricing.js';
-import { rentalDays, offeredDays, paidOf } from './finance.js';
+import { rentalDays, offeredDays, paidOf, dueOf } from './finance.js';
+import { carPlace, money } from './agencies-core.js';
 
 // ── Calcul financier normalisé — SANS fallback catalogue ─────────────────────
 // Règle stricte :
@@ -340,23 +341,18 @@ export async function getUnpaidBookings(): Promise<string> {
     `📲 *Relances WhatsApp prêtes (clic = message pré-rempli en darija):*\n${drafts.join('\n')}`;
 }
 
-// Message de relance WhatsApp
-export function generateRelanceMessage(
-  clientName: string,
-  amount: number,
-  carName: string,
-  attempt: 1 | 2
-): string {
-  if (attempt === 1) {
-    return `Bonjour ${clientName} 👋\n\nNous vous rappelons que le paiement de ${amount}€ pour la location de votre ${carName} est en attente.\n\nMerci de régulariser votre situation dès que possible.\n\n📞 AutoLux Oran — Fik Conciergerie`;
-  } else {
-    return `Bonjour ${clientName},\n\nMalgré notre premier rappel, le paiement de ${amount}€ pour la location de votre ${carName} reste impayé.\n\nNous vous demandons de régulariser cette situation dans les plus brefs délais pour éviter toute complication.\n\n📞 AutoLux Oran — Fik Conciergerie`;
-  }
-}
-
 // ─────────────────────────────────────────────
 // 4. GÉNÉRATION REÇU SIMPLE (texte formaté)
 // ─────────────────────────────────────────────
+
+/** Ce qu'un reçu affiche, texte ou PDF : 20/12, un seul calcul (argent vraiment reçu, bonne monnaie, bonne ville, jours de 24 h). */
+export function receiptData(b: Record<string, any>) {
+  const cur = b['currency'] === 'DZD' ? 'DZD' : 'EUR', total = Number(b['final_price']) || 0, paid = paidOf(b), due = dueOf(b);
+  const days = rentalDays(b['start_date'], b['end_date'], b['nb_days']), m = (n: number) => money(Math.round(n * 100) / 100, cur);
+  return { ref: String(b['id']).split('-')[0]!.toUpperCase(), date: new Date().toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris' }), car: b['cars']?.name ?? 'Véhicule', days,
+    daily: m(total / days), total: m(total), paid: m(paid), due: m(due), status: total <= 0 ? 'prix à compléter' : due <= 0 ? 'payé en entier' : paid > 0 ? 'acompte reçu, solde à payer' : 'à payer',
+    place: carPlace('Oran, Algérie', b['car_id']) };
+}
 
 export async function generateReceipt(bookingId: string): Promise<string> {
   const { data: b, error } = await supabase
@@ -367,47 +363,23 @@ export async function generateReceipt(bookingId: string): Promise<string> {
 
   if (error || !b) return `Réservation introuvable: ${error?.message}`;
 
-  const booking  = b as any;
-  const carName  = booking.cars?.name ?? 'Véhicule';
-  const startDt  = new Date(booking.start_date);
-  const endDt    = new Date(booking.end_date);
-  const nbDays   = Math.max(1, Math.ceil((endDt.getTime() - startDt.getTime()) / 86_400_000));
-  const daily    = Math.round(booking.final_price / nbDays);
-  const acompte  = booking.acompte_amount ?? 0;
-  const solde    = (booking.final_price ?? 0) - acompte;
-  const dateStr  = new Date().toLocaleDateString('fr-FR');
-  const refNum   = booking.id.split('-')[0].toUpperCase();
+  const r = receiptData(b as Record<string, any>), x = b as any;
+  return `🧾 REÇU — FIK CONCIERGERIE
+Réf. ${r.ref} · ${r.date}
 
-  const receipt = `
-╔══════════════════════════════════════╗
-║        AUTOLUX ORAN — REÇU           ║
-║        Fik Conciergerie              ║
-╠══════════════════════════════════════╣
-  Réf: #${refNum}
-  Date: ${dateStr}
-──────────────────────────────────────
-  CLIENT
-  Nom: ${booking.client_name}
-  Tél: ${booking.client_phone ?? 'N/A'}
-──────────────────────────────────────
-  LOCATION
-  Véhicule: ${carName}
-  Du: ${booking.start_date}
-  Au: ${booking.end_date}
-  Durée: ${nbDays} jour(s)
-  Prix/jour: ${daily}€
-──────────────────────────────────────
-  PAIEMENT
-  Total: ${booking.final_price}€
-  Acompte versé: ${acompte}€
-  Solde à payer: ${solde}€
-  Statut: ${booking.payment_status ?? 'PENDING'}
-╚══════════════════════════════════════╝
-  Merci pour votre confiance!
-  📍 Oran, Algérie
-`.trim();
+Client : ${x.client_name}${x.client_phone ? `\nTéléphone : ${x.client_phone}` : ''}
 
-  return receipt;
+Voiture : ${r.car}
+Du ${x.start_date} au ${x.end_date} (${r.days} jour${r.days > 1 ? 's' : ''})
+Prix par jour : ${r.daily}
+
+Total : ${r.total}
+Reçu : ${r.paid}
+Reste à payer : ${r.due}
+Statut : ${r.status}
+
+Merci pour votre confiance.
+📍 FIK Conciergerie, ${r.place}`;
 }
 
 // ─────────────────────────────────────────────
@@ -576,14 +548,7 @@ export async function generatePdfReceipt(bookingId: string): Promise<{ url: stri
 
   if (error || !b) throw new Error(`Réservation introuvable: ${error?.message}`);
 
-  const booking  = b as any;
-  const carName  = booking.cars?.name ?? 'Véhicule';
-  const nbDays   = rentalDays(booking.start_date, booking.end_date, booking.nb_days);   // tranches de 24 h
-  const daily    = Math.round((booking.final_price ?? 0) / nbDays);
-  const acompte  = booking.acompte_amount ?? 0;
-  const solde    = (booking.final_price ?? 0) - acompte;
-  const refNum   = booking.id.split('-')[0].toUpperCase();
-  const dateStr  = new Date().toLocaleDateString('fr-FR');
+  const booking = b as any, r = receiptData(b as Record<string, any>);
 
   // Génération PDF avec pdfkit
   const PDFDocument = (await import('pdfkit')).default;
@@ -595,15 +560,15 @@ export async function generatePdfReceipt(bookingId: string): Promise<{ url: stri
     doc.on('error', reject);
 
     // En-tête
-    doc.fontSize(22).font('Helvetica-Bold').text('AUTOLUX ORAN', { align: 'center' });
-    doc.fontSize(12).font('Helvetica').text('Fik Conciergerie — Location de véhicules', { align: 'center' });
+    doc.fontSize(22).font('Helvetica-Bold').text('FIK CONCIERGERIE', { align: 'center' });
+    doc.fontSize(12).font('Helvetica').text(`Location de véhicules — ${r.place}`, { align: 'center' });
     doc.moveDown(0.5);
     doc.moveTo(50, doc.y).lineTo(545, doc.y).stroke();
     doc.moveDown(0.5);
 
     // Référence et date
-    doc.fontSize(11).font('Helvetica-Bold').text(`FACTURE / REÇU  #${refNum}`, { continued: true });
-    doc.font('Helvetica').text(`     Date: ${dateStr}`, { align: 'right' });
+    doc.fontSize(11).font('Helvetica-Bold').text(`REÇU N° ${r.ref}`, { continued: true });
+    doc.font('Helvetica').text(`     Date : ${r.date}`, { align: 'right' });
     doc.moveDown(1);
 
     // Client
@@ -612,8 +577,7 @@ export async function generatePdfReceipt(bookingId: string): Promise<{ url: stri
     doc.moveDown(0.3);
     doc.fontSize(11).font('Helvetica')
       .text(`Nom:       ${booking.client_name}`)
-      .text(`Téléphone: ${booking.client_phone ?? 'N/A'}`)
-      .text(`Âge:       ${booking.client_age ?? 'N/A'}`);
+      .text(`Téléphone: ${booking.client_phone ?? 'non renseigné'}`);
     doc.moveDown(1);
 
     // Location
@@ -621,11 +585,11 @@ export async function generatePdfReceipt(bookingId: string): Promise<{ url: stri
     doc.moveTo(50, doc.y).lineTo(545, doc.y).stroke();
     doc.moveDown(0.3);
     doc.fontSize(11).font('Helvetica')
-      .text(`Véhicule:    ${carName}`)
+      .text(`Véhicule:    ${r.car}`)
       .text(`Début:       ${booking.start_date}`)
       .text(`Fin:         ${booking.end_date}`)
-      .text(`Durée:       ${nbDays} jour(s)`)
-      .text(`Prix/jour:   ${daily} €`);
+      .text(`Durée:       ${r.days} jour${r.days > 1 ? 's' : ''}`)
+      .text(`Prix/jour:   ${r.daily}`);
     doc.moveDown(1);
 
     // Paiement
@@ -633,17 +597,17 @@ export async function generatePdfReceipt(bookingId: string): Promise<{ url: stri
     doc.moveTo(50, doc.y).lineTo(545, doc.y).stroke();
     doc.moveDown(0.3);
     doc.fontSize(11).font('Helvetica')
-      .text(`Total:          ${booking.final_price ?? 0} €`)
-      .text(`Acompte versé:  ${acompte} €`)
-      .text(`Solde restant:  ${solde} €`)
-      .text(`Statut:         ${booking.payment_status ?? 'PENDING'}`);
+      .text(`Total:          ${r.total}`)
+      .text(`Reçu:           ${r.paid}`)
+      .text(`Reste à payer:  ${r.due}`)
+      .text(`Statut:         ${r.status}`);
     doc.moveDown(1.5);
 
     // Pied de page
     doc.moveTo(50, doc.y).lineTo(545, doc.y).stroke();
     doc.moveDown(0.5);
     doc.fontSize(10).font('Helvetica').fillColor('gray')
-      .text('Merci pour votre confiance — AutoLux Oran, Algérie', { align: 'center' });
+      .text(`Merci pour votre confiance — FIK Conciergerie, ${r.place}`, { align: 'center' });
 
     doc.end();
   });
@@ -664,7 +628,7 @@ export async function generatePdfReceipt(bookingId: string): Promise<{ url: stri
   // Sauvegarder l'URL dans la réservation
   await supabase.from('bookings').update({ pdf_url: url }).eq('id', bookingId);
 
-  const text = `✅ Facture PDF générée pour ${booking.client_name}\n🔗 ${url}`;
+  const text = `✅ Reçu PDF prêt pour ${booking.client_name}\n🔗 ${url}`;
   return { url, text };
 }
 

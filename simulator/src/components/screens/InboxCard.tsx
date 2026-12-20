@@ -29,7 +29,7 @@ const ago = (iso: string) => {
   return m < 1 ? "à l'instant" : m < 60 ? `il y a ${m} min` : m < 1440 ? `il y a ${Math.floor(m / 60)} h` : `il y a ${Math.floor(m / 1440)} j`;
 };
 const LOST = ['Prix', 'Trop jeune', 'Dates complètes', 'Plus de réponse', 'Parti ailleurs', 'Autre'];
-const REWRITES: Array<[string, string]> = [['court', '✂️ Plus court'], ['chaleureux', '🤝 Chaleureux'], ['pro', '👔 Pro'], ['darija', '🇩🇿 Darija'], ['fr', '🇫🇷 Français'], ['en', '🇬🇧 English'], ['arabe', 'ع عربي'], ['datesage', '📆 + dates & âge'], ['aeroport', '✈️ + aéroport']];
+const REWRITES: Array<[string, string]> = [['court', '✂️ Plus court'], ['chaleureux', '🤝 Chaleureux'], ['pro', '👔 Pro'], ['darija', '🇩🇿 Darija'], ['fr', '🇫🇷 Français'], ['en', '🇬🇧 English'], ['es', '🇪🇸 Español'], ['arabe', 'ع عربي'], ['datesage', '📆 + dates & âge'], ['aeroport', '✈️ + aéroport']];
 const QUICK: Array<[string, string]> = [['verif', '🔎 On vérifie'], ['datesage', '📆 Dates + âge ?'], ['complet', '⛔ Complet'], ['rappel', '📞 Je t\'appelle'], ['merci', '🙏 Merci']];
 const vibrate = (ms: number | number[]) => { try { navigator.vibrate?.(ms); } catch { /* iPhone : rien */ } };
 

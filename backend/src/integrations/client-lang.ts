@@ -3,7 +3,7 @@
 // lettres arabes → lettres arabes, français → français, anglais → anglais. Darija d'Oran, jamais marocaine.
 
 import { minAgeFor } from './rental-rules.js';
-export type ClientLang = 'darija_latin' | 'darija_ar' | 'arabe' | 'fr' | 'en';
+export type ClientLang = 'darija_latin' | 'darija_ar' | 'arabe' | 'fr' | 'en' | 'es';
 
 const strip = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 // mots darija courants écrits en lettres latines (arabizi)
@@ -12,6 +12,8 @@ const DIGIT_WORD = /\b[a-z]+[2379][a-z]+\b|\b[2379](?!eme\b|er\b|e\b)[a-z]{3,}\b
 const ARABIC = /[؀-ۿ]/;
 const DARIJA_AR = /(واش|راني|كاين|بزاف|نحب|شحال|قداش|حتى|ديالي|تاعي|تاع|غدوة|ضرك|دروك|بلاك|مازال|نكري|طوموبيل|كيفاش|وقتاش|خويا|صحا|يعطيك)/;
 const ENGLISH = /\b(hello|hi|please|price|available|how much|car|rent|rental|days?|thanks|thank you|airport|i want|i need|book|booking)\b/;
+// 20/12 : futurs clients d'Espagne. Seulement des mots qui n'existent ni en français ni en darija latine.
+const SPANISH = /\b(hola|buenos|buenas|gracias|coches?|alquil\w+|quiero|quisiera|necesito|precios?|cuanto|cuesta|disponibles? para|dias?|desde|hasta|aeropuerto|tengo|anos|por favor|recoger|devolver|tienen|teneis|fechas?|edad|puede|puedo|nuestro|seguro|lamentablemente|mensaje|semana|manana|enero|febrero|marzo|julio|agosto|septiembre|octubre|noviembre|diciembre)\b/;
 const FRENCH = /\b(bonjour|bonsoir|salut|je|vous|voiture|prix|disponible|merci|location|jours?|svp|s'il|combien|est-ce|pour|avec|aeroport)\b/;
 
 /** Langue du client d'après SES messages (le plus récent compte le plus). */
@@ -26,6 +28,8 @@ export function detectClientLang(clientText: string): ClientLang {
   const dz = (t.match(new RegExp(DARIJA_LATIN.source, 'g')) ?? []).length + (DIGIT_WORD.test(t) ? 1 : 0);
   const fr = (t.match(new RegExp(FRENCH.source, 'g')) ?? []).length;
   const en = (t.match(new RegExp(ENGLISH.source, 'g')) ?? []).length;
+  const es = (t.match(new RegExp(SPANISH.source, 'g')) ?? []).length;
+  if (es > 0 && es > dz && es > fr && es >= en) return 'es';
   if (dz > 0 && dz >= fr) return 'darija_latin';
   if (en > fr && en > 0) return 'en';
   return 'fr';
@@ -38,6 +42,7 @@ export function langLabel(l: ClientLang): string {
     arabe: 'arabe',
     fr: 'français',
     en: 'anglais',
+    es: 'espagnol (d\'Espagne, vouvoiement « usted »)',
   }[l];
 }
 
@@ -54,9 +59,7 @@ export function replyMatches(clientText: string, reply: string): boolean {
   const got = detectClientLang(reply);
   if (want === got) return true;
   if (want === 'darija_ar' || want === 'arabe') return ARABIC.test(reply);
-  if (want === 'darija_latin') return got === 'darija_latin';
-  if (want === 'fr') return got === 'fr';
-  return got === 'en';
+  return false;
 }
 
 /** Phrase « dates + âge » dans la langue du client (règle du 01/11). */
@@ -67,6 +70,7 @@ export function askDatesAge(l: ClientLang): string {
     arabe: 'للتحقق، من فضلك أرسل لنا التواريخ (البداية والنهاية) وعمر السائق.',
     fr: 'Pour vérifier, pouvez-vous m\'indiquer vos dates (début et fin) et l\'âge du conducteur ?',
     en: 'To check, could you send us your dates (start and end) and the driver\'s age?',
+    es: 'Para comprobarlo, ¿puede indicarnos sus fechas (inicio y fin) y la edad del conductor?',
   }[l];
 }
 
@@ -102,6 +106,7 @@ export function askedLang(message: string, clientText: string): ClientLang | nul
   if (/\ben arabe\b/.test(m)) return 'arabe';
   if (/\ben (francais|fr)\b/.test(m)) return 'fr';
   if (/\ben anglais\b/.test(m)) return 'en';
+  if (/\ben espagnol\b/.test(m)) return 'es';
   return null;
 }
 
@@ -115,7 +120,7 @@ export async function frTranslations(client: string, reply = ''): Promise<{ clie
   const r = await runReadOnlyAgent(
     `${needC ? `MESSAGE DU CLIENT :\n${client.slice(0, 1200)}\n\n` : ''}${needR ? `RÉPONSE PROPOSÉE :\n${reply.slice(0, 1200)}` : ''}`,
     { sessionId: 'client_lang_fr', maxRounds: 1, maxTokens: 600,
-      system: 'Traduis fidèlement en français simple (darija algérienne, arabe ou anglais → français). Ne réponds pas au message, traduis seulement. Réponds UNIQUEMENT en JSON : {"client":"traduction du message du client ou vide","reply":"traduction de la réponse proposée ou vide"}' });
+      system: 'Traduis fidèlement en français simple (darija algérienne, arabe, anglais ou espagnol → français). Ne réponds pas au message, traduis seulement. Réponds UNIQUEMENT en JSON : {"client":"traduction du message du client ou vide","reply":"traduction de la réponse proposée ou vide"}' });
   try {
     const t = String(r.text ?? ''); const o = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)) as { client?: string; reply?: string };
     return { client: needC ? String(o.client ?? '').trim() : '', reply: needR ? String(o.reply ?? '').trim() : '' };

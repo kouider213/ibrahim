@@ -77,7 +77,7 @@ const isAuto = (m: WaMsg) => m.me && AUTO_GREETING.test(m.text);
 export function clientAge(text: string): number | null {
   // 07/12 : chiffres arabes (« عمري ٢٤ سنة ») ramenés en 0-9
   const t = text.toLowerCase().replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x6f0));
-  const res = [/(?:j'?\s*ai|j’ai|[âa]ge\s*:?|عمري|3mri|omri)\s*(\d{2})(?!\d)/gi, /\b(\d{2})\s*(?:ans|سنة)/gi];
+  const res = [/(?:j'?\s*ai|j’ai|[âa]ge\s*:?|عمري|3mri|omri|edad\s*:?)\s*(\d{2})(?!\d)/gi, /\b(\d{2})\s*(?:ans|a[ñn]os|سنة)/gi];
   for (const re of res) for (const m of t.matchAll(re)) {
     const after = t.slice(m.index! + m[0].length, m.index! + m[0].length + 25);
     if (/^\s*(?:ans?\s*)?(?:de|d'|d’)\s*(?:permis|conduite|exp)/i.test(after)) continue;
@@ -94,13 +94,18 @@ const AR_DATES = new RegExp(`\\d{1,2}\\s*${AR_MONTH}|\\d{1,2}\\s*(?:حت[ىي]|�
 const DZ_DATES = /\b\d{1,2}\s+(?:hata|hatta|hta|7ata|7atta|ila)\s+(?:l\s*)?\d{1,2}\b/i;
 export const hasDates = (raw: string): boolean => {
   const t = raw.replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x6f0));
-  return /\b\d{1,2}\s*[\/.-]\s*\d{1,2}\b|\b\d{1,2}(er)?\s+(janv|f[ée]v|mars|avr|mai|juin|juil|ao[uû]|sept|oct|nov|d[ée]c)|\b(du|from)\b.{1,20}\b(au|to)\b|demain|aujourd|ce\s+(week|soir|samedi|dimanche|lundi|mardi|mercredi|jeudi|vendredi)|غدوة|اليوم/i.test(t)
+  return /\b\d{1,2}\s*[\/.-]\s*\d{1,2}\b|\b\d{1,2}(er)?\s+(janv|f[ée]v|mars|avr|mai|juin|juil|ao[uû]|sept|oct|nov|d[ée]c)|\b(du|from|del|desde)\b.{1,24}\b(au|to|al|hasta)\b|\b\d{1,2}\s+de\s+(ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)|demain|aujourd|ce\s+(week|soir|samedi|dimanche|lundi|mardi|mercredi|jeudi|vendredi)|غدوة|اليوم/i.test(t)
     || DZ_DATES.test(t) || AR_DATES.test(t.replace(/ى/g, 'ي'));
 };
 const MISSED_CALL_RE = /appel\s+(vocal|vid[ée]o)?\s*manqu|missed\s+(voice|video)?\s*call|مكالمة\s+فائتة/i;
 const isArabic = (t: string) => /[\u0600-\u06FF]/.test(t);
-export function declineText(ar: boolean | 'dz'): string { return applyRules(declineBase(ar), minAgeAny(), true); }
-function declineBase(ar: boolean | 'dz'): string {
+/** Langue d'un texte tout prêt : arabe (true), darija latine, anglais, espagnol, sinon français (false). */
+type Ready = boolean | 'dz' | 'en' | 'es';
+export const readyLang = (t: string): Ready => { const l = CL.detectClientLang(t); return l === 'darija_latin' ? 'dz' : l === 'en' || l === 'es' ? l : isArabic(t); };
+export function declineText(ar: Ready): string { return applyRules(declineBase(ar), minAgeAny(), true); }
+function declineBase(ar: Ready): string {
+  if (ar === 'en') return 'Hello, thank you for your message 🙏\nUnfortunately our insurance requires a minimum age of 35 to rent. Sorry for the inconvenience, and have a safe trip.';
+  if (ar === 'es') return 'Hola, gracias por su mensaje 🙏\nLamentablemente nuestro seguro exige una edad mínima de 35 años para alquilar. Disculpe las molestias y buen viaje.';
   if (ar === 'dz') return 'Merci 3la le message 🙏 Smahlna, l\'assurance ta3na tetlab 35 ans minimum bach nkriw. Smahlna 3la le dérangement, w triq salama.';
   return ar ? 'شكراً على رسالتك 🙏\nللأسف التأمين تاعنا يفرض عمر 35 سنة على الأقل للكراء. سمحلنا على الإزعاج، ونتمناولك طريق سالمة.'
     : 'Bonjour, merci pour votre message 🙏\nMalheureusement notre assurance impose un âge minimum de 35 ans pour la location. Désolé pour la gêne, et bonne route à vous.';
@@ -146,8 +151,11 @@ export function redFlags(text: string): string[] { return RED_FLAGS.filter(([re]
 /** 1er message à un NOUVEAU client : ce qui manque (dates et/ou âge). */
 /** Il demande si la location est réservée aux 35 ans et plus → on répond à SA question d'abord. */
 export const asksAgeRule = (t: string): boolean => new RegExp(`\\b(?:35|trente[- ]cinq|${minAgeFor()})\\b`).test(t) && /que pour|minimum|plus de|moins de|obligatoire|pourquoi|r[ée]serv[ée] aux|condition|\?|sur le site/i.test(t) || /(?:à partir de |a partir de )?quel [âa]ge|[âa]ge minimum/i.test(t);
-function firstContactText(ar: boolean, needDates: boolean, needAge: boolean, missedCall: boolean, dzLatin = false): string {
-  if (ar === false && dzLatin) return `Salam, hna FIK Conciergerie 👋${missedCall ? ' Chefna l\'appel ta3ek, smahlna ma qdernach nhezzou.' : ''}\nBach nchoufoulek la dispo, a3tina svp ${[needDates ? 'les dates (men wakteh l wakteh)' : '', needAge ? 'l\'âge ta3 le conducteur' : ''].filter(Boolean).join(' w ')}.`;
+export function firstContactText(ar: Ready, needDates: boolean, needAge: boolean, missedCall: boolean): string {
+  const list = (dates: string, age: string, and: string) => [needDates ? dates : '', needAge ? age : ''].filter(Boolean).join(and);
+  if (ar === 'en') return `Hello, this is FIK Conciergerie 👋${missedCall ? ' We saw your call, sorry we could not answer.' : ''}\nTo check availability, could you send us ${list('your dates (first and last day)', 'the driver\'s age', ' and ')}?`;
+  if (ar === 'es') return `Hola, somos FIK Conciergerie 👋${missedCall ? ' Hemos visto su llamada, sentimos no haber podido contestar.' : ''}\nPara comprobar la disponibilidad, ¿puede indicarnos ${list('sus fechas (primer y último día)', 'la edad del conductor', ' y ')}?`;
+  if (ar === 'dz') return `Salam, hna FIK Conciergerie 👋${missedCall ? ' Chefna l\'appel ta3ek, smahlna ma qdernach nhezzou.' : ''}\nBach nchoufoulek la dispo, a3tina svp ${[needDates ? 'les dates (men wakteh l wakteh)' : '', needAge ? 'l\'âge ta3 le conducteur' : ''].filter(Boolean).join(' w ')}.`;
   if (ar) return `السلام عليكم، FIK Conciergerie 👋${missedCall ? ' شفنا العيطة تاعك.' : ''}\nباش نشوفولك الدّيسپو، عطينا من فضلك ${[needDates ? 'التواريخ (من وقتاش لوقتاش)' : '', needAge ? 'عمر السائق' : ''].filter(Boolean).join(' و')}.`;
   const what = [needDates ? 'vos dates (jour de début et jour de fin)' : '', needAge ? 'l\'âge du conducteur' : ''].filter(Boolean).join(' et ');
   return `Bonjour, ici FIK Conciergerie 👋${missedCall ? ' Nous avons vu votre appel, désolé de ne pas avoir pu décrocher.' : ''}\nPour vérifier les disponibilités, pouvez-vous m'indiquer ${what} ?`;
@@ -353,13 +361,12 @@ async function handleWaNew(c: WaChat): Promise<void> {
           || (clientText.length <= 40 && /^(bonjour|bonsoir|salam|slt|salut|hello|cc|coucou|السلام)/i.test(clientText.trim())))
           && !/site\s*(web|internet)|sitek|fik\s*sites/i.test(clientText) && !PARTNER_RE.test(clientText)
       && isCloudPcOnline() && !(await kvGet(`wa:first:${name}`).catch(() => null))) {
-    const ar = isArabic(clientText);
+    const ready = readyLang(clientText);
     const declined = age !== null && age < minAgeAny();
     const needDates = !hasDates(clientText), needAge = age === null;
     if (declined || (!full && (needDates || needAge))) {
-      const dzL = !ar && CL.detectClientLang(clientText) === 'darija_latin';   // 26/11 « 18 hata 22 décembre »
-      let first = declined ? declineText(dzL ? 'dz' : ar) : firstContactText(ar, needDates, needAge, missedCall, dzL);
-      if (!declined && !ar && !dzL && asksAgeRule(clientText)) first = first.replace(/👋[^\n]*\n/, m => `${m}Oui, le conducteur doit avoir ${minAgeFor()} ans minimum, c'est notre assurance qui l'impose.${minAgeAny() < minAgeFor() ? ` Certaines voitures sont possibles dès ${minAgeAny()} ans.` : ''}\n`);
+      let first = declined ? declineText(ready) : firstContactText(ready, needDates, needAge, missedCall);   // 26/11 « 18 hata 22 décembre », 20/12 anglais + espagnol
+      if (!declined && ready === false && asksAgeRule(clientText)) first = first.replace(/👋[^\n]*\n/, m => `${m}Oui, le conducteur doit avoir ${minAgeFor()} ans minimum, c'est notre assurance qui l'impose.${minAgeAny() < minAgeFor() ? ` Certaines voitures sont possibles dès ${minAgeAny()} ans.` : ''}\n`);
       const sent = await cloudEmit<R>('cloud:wa', { action: 'send', chat: name, text: first }, 80_000).catch(() => ({ ok: false } as R));
       if (sent.ok) {
         await noteBotSent(name, first);
@@ -386,7 +393,7 @@ async function handleWaNew(c: WaChat): Promise<void> {
     const ready = age !== null && age >= minAgeAny() && hasDates(clientText);
     const step = tooYoung ? 'refus' : ready && !full ? 'verif' : '';
     if (step && !(await kvGet(`wa:auto:${step}:${name}`).catch(() => null))) {
-      const out = tooYoung ? declineText(lang === 'darija_latin' ? 'dz' : isArabic(clientText)).replace(/^Bonjour, merci pour votre message/, 'Merci pour votre réponse') : ND.checkingText(lang, clientText);
+      const out = tooYoung ? declineText(readyLang(clientText)).replace(/^Bonjour, merci pour votre message/, 'Merci pour votre réponse') : ND.checkingText(lang, clientText);
       const sent = await cloudEmit<R>('cloud:wa', { action: 'send', chat: name, text: out }, 80_000).catch(() => ({ ok: false } as R));
       if (sent.ok) {
         await noteBotSent(name, out);
@@ -452,11 +459,11 @@ async function handleWaNew(c: WaChat): Promise<void> {
   // 16/12 : refusé, il proteste (« c'est pas possible, j'ai jamais entendu ça ») → réponse polie proposée au lieu de rien
   if (age !== null && age < minAgeAny() && refused && !isBookingRequest(preview)) reply = /pas possible|jamais (?:entendu|vu)|pourquoi|comment [çc]a|s[ée]rieu|exception|abus|bizarre|n'importe quoi|ailleurs/i.test(preview) && !isArabic(preview)
     ? 'Je comprends votre surprise. Cet âge minimum est fixé par notre assurance pour tous nos véhicules, nous ne pouvons pas faire d\'exception. Merci de votre compréhension, et bonne recherche.' : '';
-  else if (age !== null && age < minAgeAny() && (kind === 'location' || isBookingRequest(clientText) || reply)) { reply = declineText(CL.detectClientLang(clientText) === 'darija_latin' ? 'dz' : isArabic(clientText)); kind = 'location'; await markAgeRefused(name, age); }
+  else if (age !== null && age < minAgeAny() && (kind === 'location' || isBookingRequest(clientText) || reply)) { reply = declineText(readyLang(clientText)); kind = 'location'; await markAgeRefused(name, age); }
   if (full && (kind === 'location' || kind === 'autre' || isBookingRequest(clientText)) && !isComplaint(preview) && !DELICATE_RE.test(preview)) { reply = ND.fullText(CL.detectClientLang(clientText)); kind = 'location'; }
   // Règle de Kouider (01/11) : 1re réponse à une demande de location = demander dates + âge (si le cerveau l'a oublié)
   const firstReply = !msgs.some(m => m.me && !isAuto(m));
-  if (reply && !full && firstReply && !(age !== null && age < minAgeAny()) && (kind === 'location' || isBookingRequest(preview)) && !/[âa]ge|عمر/i.test(reply)) {
+  if (reply && !full && firstReply && !(age !== null && age < minAgeAny()) && (kind === 'location' || isBookingRequest(preview)) && !/(?<![a-zà-ÿ])[âa]ge\b|\bedad\b|عمر/i.test(reply)) {
     reply += '\n' + CL.askDatesAge(CL.detectClientLang(preview || clientText));
   }
   // 08/12 Kouider : plus AUCUN paragraphe « terminer décembre » (il ne le voulait qu'une fois) → retiré si un cerveau le réécrit

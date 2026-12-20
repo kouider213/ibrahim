@@ -5,7 +5,7 @@
  * argent perso, sport, GPS…), aucune de ses consignes personnelles (dossier, famille, santé), aucune mémoire
  * automatique. Seulement : consignes business FIK + outils FIK (ASSOCIATE_TOOLS) + son propre historique.
  */
-import { minAgeFor } from '../integrations/rental-rules.js';
+import { minAgeFor, ruleText } from '../integrations/rental-rules.js';
 import { chatWithTools } from '../integrations/claude-api.js';
 import { getConversationHistory, saveConversationTurn, stripToolTrace } from '../integrations/supabase.js';
 import { SOCKET_EVENTS } from '../config/constants.js';
@@ -78,7 +78,7 @@ export async function processAssociateTurn(message: string, sessionId: string, t
         messages, undefined, sessionId,
         (name) => emitMobile(SOCKET_EVENTS.STATUS, { status: 'thinking', sessionId, toolLabel: `⚙️ ${name}` }),
         undefined, undefined, imageBase64, imageMime, undefined,
-        { system: `${associateSystem(conditions)}${team ? `\n\n${team}` : ''}${own ? `\n\n${own}` : ''}`, allow: new Set([...ASSOCIATE_TOOLS].filter(n => !toolSectionClosed(n))) },
+        { system: `${ruleText(associateSystem(conditions))}${team ? `\n\n${team}` : ''}${own ? `\n\n${own}` : ''}`, allow: new Set([...ASSOCIATE_TOOLS].filter(n => !toolSectionClosed(n))) },
       );
       text = neutralize(stripToolTrace(res.text || '').trim()) || 'Je n\'ai pas de réponse, reformule ?';
       await saveConversationTurn(sessionId, 'assistant', text, { tools: res.toolsExecuted.map(t => `${t.name} ${t.success ? '✅' : '❌'}`) }).catch(() => {});

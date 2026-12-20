@@ -107,11 +107,12 @@ const PRICE_LINE: Record<string, string> = {
   darija_ar: 'الأسعار من 25 € حتى 55 € لليوم، على حساب الطوموبيل.',
   arabe: 'الأسعار من 25 € إلى 55 € لليوم حسب السيارة.',
   en: 'Our prices range from 25 € to 55 € per day depending on the car.',
+  es: 'Nuestros precios van de 25 € a 55 € al día según el coche.',
 };
 /** Ajoute la fourchette de prix juste avant « Pour réserver … WhatsApp » (sinon à la fin). */
 export function withPriceRange(draft: string, lang: string): string {
   const line = PRICE_LINE[lang] ?? PRICE_LINE.fr!;
-  const i = draft.search(/(pour réserver|to book|للحجز|contacte|whatsapp)/i);
+  const i = draft.search(/(pour réserver|to book|para reservar|للحجز|contacte|whatsapp)/i);
   return i > 0 ? `${draft.slice(0, i).trimEnd()} ${line} ${draft.slice(i)}` : `${draft.trimEnd()} ${line}`;
 }
 
@@ -268,7 +269,7 @@ export async function handleTtYesNo(message: string): Promise<{ reply?: string; 
   if (!yes && !no) {
     // « change … / ajoute … / plutôt … » (ou consigne courte) → réécrite ici, toujours en attente de son oui
     // 26/11 « écris-la en darija / en arabe » → réécriture guidée (darija d'Oran)
-    const want = /darija|derja|arabe|fran[cç]ais|anglais/i.test(m) ? CL.askedLang(m, '') : null;
+    const want = /darija|derja|arabe|fran[cç]ais|anglais|espagnol/i.test(m) ? CL.askedLang(m, '') : null;
     if (want) {
       const nd = await CL.rewriteInLang(p.draft, '', want).catch(() => p.draft);
       if (nd !== p.draft) {
