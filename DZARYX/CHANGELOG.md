@@ -1,3 +1,10 @@
+## 20/12/2026 — Tour de la voiture, négociation, comparaison et achats (v427)
+- **Tour de la voiture** (`car-tour.ts`) : photos ou vidéo avec le mot « tour » sur Telegram. Défauts visibles et coût, compteur comparé à l'annonce, voyants, zones oubliées, nouveau prix maximum. Deux lectures séparées doivent être d'accord, sinon « à regarder de près ».
+- **« Il dit 2300 »** (`flip-talk.ts`) : la réponse à donner, en français et en néerlandais. Jamais au-dessus du prix maximum.
+- **« Laquelle je prends ? »** : les voitures à voir, classées par bénéfice prévu et doutes.
+- **Mes achats** (`achats.ts`, privé) : photo d'un ticket, jours pour renvoyer, garantie, message pour le magasin, prix surveillé sur demande. Rappels dans le message du matin.
+- **L'oreille mécano apprend** : quand Kouider donne la vraie cause, les mesures du bruit sont gardées pour le prochain entraînement.
+
 ## 20/12/2026 — L'oreille mécano et l'aide pendant une visite (app v426)
 - **Bruit de moteur** (`car-sound.ts`) : vidéo ou vocal avec le mot « bruit » sur Telegram, ou bouton « Écoute le moteur » (ACHAT-REVENTE, fiche voiture, Sur place). Réponse écrite : cause possible, coût, test à faire, nouveau prix maximum, trois offres.
 - Testées à l'aveugle sur de vrais sons, les IA générales se trompaient plus d'une fois sur deux. Ici, un petit modèle entraîné sur 2 400 sons (81 % au ralenti, 83 % au démarrage, environ 2 sur 3 sur une origine de son jamais entendue). Seul, il dit « peut-être ». Les freins ne sont pas jugés au son (65 %). Le modèle est rangé hors du dépôt.
