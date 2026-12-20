@@ -166,7 +166,7 @@ export async function callGemini(
   }
 
   const { default: axios } = await import('axios');
-  const GEMINI_MODELS = ['gemini-3.5-flash', 'gemini-flash-latest', 'gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.1-flash-lite'];
+  const GEMINI_MODELS = ['gemini-3.6-flash', 'gemini-helium', 'gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.1-flash-lite'];
   let lastErr = '';
   for (const model of GEMINI_MODELS) {
     try {
@@ -338,7 +338,7 @@ export async function readDocVision(prompt: string, base64: string, mime = 'imag
     const { default: axios } = await import('axios');
     const body = { contents: [{ role: 'user', parts: [{ inline_data: { mime_type: isPdf ? 'application/pdf' : mime, data: base64 } }, { text: prompt }] }] };
     let last = '';
-    for (const model of ['gemini-3.5-flash', 'gemini-flash-latest', 'gemini-3.5-flash-lite', 'gemini-flash-lite-latest']) {
+    for (const model of ['gemini-3.6-flash', 'gemini-helium', 'gemini-3.5-flash-lite', 'gemini-flash-lite-latest']) {
       try {
         const { data } = await axios.post(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_KEY}`, body, { timeout: 60_000 });
         const t = ((data.candidates?.[0]?.content?.parts ?? []) as Array<{ text?: string }>).map(p => p.text ?? '').join('');

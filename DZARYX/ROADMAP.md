@@ -6,6 +6,8 @@
 ---
 
 
+> ✅ 20/12/2026 — Veille hebdo : Gemini Live 1 en appel, Gemini Helium, dates justes, messages Telegram jamais perdus
+
 > ✅ 19/12/2026 — Achat-revente version pro (app v412)
 
 ## Santé connectée à Dzaryx (✅ 16/12/2026)

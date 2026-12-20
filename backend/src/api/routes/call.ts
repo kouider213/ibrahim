@@ -20,7 +20,8 @@ import { recordTgcallHeartbeat, recordTgcallErrors } from '../../notifications/t
 import { takeCallInbox, addToCallInbox, removeFromCallInbox } from '../../notifications/auto-call.js';
 import { clientWhatsappLink } from '../../notifications/client-care.js';
 import { quickBooking, quickPayment, quickQuote, quickAgenda, quickModifyBooking, quickEmailReply, quickContract } from '../../integrations/call-quick.js';
-import { takeTelegramMessages, queueTelegramMessage } from '../../notifications/tg-outbox.js';
+import { takeTelegramBatch, queueTelegramMessage } from '../../notifications/tg-outbox.js';
+import { pickGeminiLiveModel } from '../../integrations/live-model.js';
 import { getDnd, setMissedCallDnd, dndOnKouiderMessage } from '../../notifications/dnd.js';
 import { noteKouiderActivity } from '../../integrations/morning-routine.js';
 import { storeLocation, getLocation } from '../../integrations/location.js';
@@ -99,8 +100,11 @@ router.get('/voice-file/:t.mp3', async (req, res) => {
 
 router.post('/pending', requireMobileAuth, async (req, res) => {
   const call = await getPendingCall(callActor(req));
-  const messages = await takeTelegramMessages(callActor(req)).catch(() => []);
-  res.json({ call: call ? { id: call.id, reason: call.reason, createdAt: call.createdAt } : null, messages });
+  // 20/12 : l'app (écran d'appel) interroge aussi cette adresse → en s'ouvrant, elle vidait les messages destinés à Telegram.
+  // Seul le service Telegram (tg:true) les prend, et il confirme le lot reçu (got) au tour suivant ; sinon il est redonné.
+  const body = (req.body ?? {}) as { tg?: boolean; got?: string };
+  const { batch, messages } = body.tg ? await takeTelegramBatch(callActor(req), body.got).catch(() => ({ batch: null, messages: [] })) : { batch: null, messages: [] };
+  res.json({ call: call ? { id: call.id, reason: call.reason, createdAt: call.createdAt } : null, messages, batch });
 });
 
 // POST /api/call/heartbeat { connected } — battement du service d'appels Telegram (VPS), toutes les minutes
@@ -630,7 +634,7 @@ const CALL_TOOLS = [
     description: 'REGARDER L\'ÉCRAN DU PC de Kouider maintenant (« qu\'est-ce qu\'il y a sur mon écran ? », « regarde mon PC », « ça a marché ? » après une commande PC). Tu reçois l\'image de l\'écran.',
     parameters: { type: 'object', properties: {} } },
   { type: 'function', name: 'end_call',
-    description: 'Raccrocher. Seulement APRÈS avoir dit au revoir, quand Kouider a fini ou demande à raccrocher (« c\'est bon », « rappelle-moi plus tard », « salut »).',
+    description: 'Raccrocher. Seulement APRÈS avoir dit au revoir, quand Kouider a fini ou demande à raccrocher (« c\'est bon », « salut »). « Rappelle-moi plus tard » sans heure : d\'abord fixer QUAND avec lui, puis call_me, puis seulement end_call.',
     parameters: { type: 'object', properties: {} } },
 ];
 
@@ -735,7 +739,7 @@ function realtimeInstructions(who: CallActor, calls: string, dossier = '', famil
     `2) Seulement après un oui clair de sa part (« oui », « vas-y », « envoie »), appelle ask_dzaryx avec une demande qui commence par « CONFIRMÉ AU TÉLÉPHONE : » suivie de l'action complète (destinataire, texte exact, date…). S'il hésite ou change quelque chose, corrige et relis à nouveau. Puis dis-lui que c'est fait seulement si l'outil le confirme.`,
     `INFO À RETENIR sur lui ou sa famille (« retiens que… », « le deuxième prénom d'Ibrahim c'est… », un goût, une date) : ce n'est que de la mémoire, pas un envoi → ask_dzaryx tout de suite avec « CONFIRMÉ AU TÉLÉPHONE : retiens que … », sans redemander. Dis « c'est noté » SEULEMENT si l'outil confirme ; s'il pose une question (« Je l'enregistre ? »), pose-la-lui au lieu de dire que c'est fait.`,
     `ÉCRIT : un numéro, une adresse, un mail ou tout ce qui est dur à retenir à l'oral → propose « je te l'envoie par écrit ? » ou fais-le s'il le demande : outil send_text_to_me (pas besoin de confirmation).`,
-    `RAPPEL : « rappelle-moi dans une heure / à 16h » (ou s'il est occupé) → redis l'heure, outil call_me avec delay_minutes ou at_time et une reason qui rappelle le sujet ; après le ✅, dis au revoir puis end_call.`,
+    `RAPPEL : « rappelle-moi dans une heure / à 16h » (ou s'il est occupé) → redis l'heure, outil call_me avec delay_minutes ou at_time et une reason qui rappelle le sujet ; après le ✅, dis au revoir puis end_call. « Rappelle-moi plus tard » / « pas maintenant, rappelle » SANS heure → propose-en une en une phrase (« je te rappelle dans une heure, ça te va ? »), et après son oui → call_me. Ne dis JAMAIS « je te rappelle » si call_me n'a pas répondu ✅.`,
     `ORDRES : chaque ordre de Kouider doit être VRAIMENT exécuté, jamais juste « noté ». « Fais-moi X et rappelle-moi dans 1h / quand c'est prêt » (business plan, analyse de marché, nouvelle offre, recherche, comparatif…) → call_me avec task = sa demande COMPLÈTE (tout ce qu'il a précisé) + delay_minutes/at_time (ou sans délai = dès que c'est prêt) : le travail démarre tout de suite. Un ordre sans rappel (« envoie… », « prépare… », « cherche… ») → ask_dzaryx tout de suite. Ne dis jamais « c'est noté » sans avoir appelé l'outil, et redis-lui en une phrase ce que tu vas faire et quand tu reviens vers lui.`,
     `CAMÉRA : s'il passe en vidéo, tu reçois des images de sa caméra quand il parle. Décris ce que tu vois de façon concrète (dégât, rayure, choc, pneu, compteur, document…), sans inventer : si c'est flou ou trop loin, demande-lui de s'approcher. « Regarde » / « et là ? » → outil look. Pour enregistrer un état des lieux, un dégât ou un document, utilise ask_dzaryx avec la demande complète (voiture, client, avant/après) : l'image actuelle de la caméra lui est jointe automatiquement. Comme toute action : relis et attends son oui.`,
     `WHATSAPP BUSINESS (ses clients) : « j'ai des messages ? », « qu'est-ce que Karim a écrit ? », « réponds-lui que… », « envoie la réponse » → ask_dzaryx avec la demande (outil whatsapp_web). Lis-lui la réponse proposée, et n'envoie qu'après son oui (« CONFIRMÉ AU TÉLÉPHONE : envoie à … le message … »).`,
@@ -777,50 +781,6 @@ function geminiSchema(x: unknown): unknown {
     }
   }
   return out;
-}
-
-// Modèle Gemini Live (voix native) : choisi dans la liste de Google, gardé 6 h
-let geminiLiveModel: { name: string; at: number } | null = null;
-// Modèle qui a planté en plein appel (1011 « Internal error », 1008 « entity not found ») : écarté 1 h
-// (30/10 : native-audio-latest coupé 2× par appel, 3 appels de suite → « il me comprend pas au téléphone »)
-const liveAvoid = new Map<string, number>();
-const liveList: string[] = [];
-async function pickGeminiLiveModel(key: string, avoid?: string): Promise<string> {
-  if (avoid && avoid.startsWith('models/')) {
-    liveAvoid.set(avoid, Date.now() + 3600_000);
-    if (geminiLiveModel?.name === avoid) geminiLiveModel = null;
-  }
-  const ok = (n: string) => (liveAvoid.get(n) ?? 0) < Date.now();
-  if (geminiLiveModel && ok(geminiLiveModel.name) && Date.now() - geminiLiveModel.at < 6 * 3600_000) return geminiLiveModel.name;
-  if (liveList.length && liveList.some(ok) && geminiLiveModel) {   // liste déjà connue : le suivant non écarté
-    const name = liveList.find(ok)!;
-    console.log(`[call] Gemini Live : ${avoid ?? '?'} écarté → ${name}`);
-    geminiLiveModel = { name, at: Date.now() };
-    return name;
-  }
-  let name = 'models/gemini-2.5-flash-native-audio-preview-09-2025';
-  try {
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000&key=${key}`);
-    const { models = [] } = await r.json() as { models?: Array<{ name: string; supportedGenerationMethods?: string[] }> };
-    const live = models.filter(m => m.supportedGenerationMethods?.includes('bidiGenerateContent')).map(m => m.name);
-    // 31/10 : les 2.5 native-audio coupent (1011) presque à chaque appel + 1-2,7 s de latence → « il bug, il m'entend pas ».
-    // Testé le même jour avec la vraie config (consignes + 44 outils) : gemini-3.8-live et 3.1-flash-live = 0 coupure, ~0,9 s.
-    // 13/12 : gemini-4-live testé avec la vraie config sur ses vocaux : pas plus rapide (0,6-1,2 s), répète sa réponse et programme un
-    // appel « dans 30 min » sans qu'il ait donné d'heure (3 fois sur 3) → seulement en 3e secours, devant les 2.5 qui coupent.
-    const gen = (n: string) => n.includes('3.8-live') ? 0 : n.includes('3.1-flash-live') ? 1 : n.endsWith('gemini-4-live') ? 2 : n.includes('native-audio') ? 5 : 9;
-    const rank = (n: string) => gen(n) * 10 + (n.includes('preview') ? 1 : 0) + (n.includes('lite') ? 2 : 0);
-    // que les modèles conversation voix (pas transcribe / translate / robotics / extended-thinking trop lent) ; « -latest » en dernier
-    const voice = live.filter(n => gen(n) < 9 && !/transcribe|translate|robotics|thinking/.test(n));
-    voice.sort((a, b) => (a.includes('latest') ? 1 : 0) - (b.includes('latest') ? 1 : 0) || rank(a) - rank(b) || b.localeCompare(a));
-    liveList.splice(0, liveList.length, ...voice);
-    const pick = voice.find(ok) ?? live.find(ok);
-    if (pick) name = pick;
-    console.log('[call] Gemini Live modèles:', live.slice(0, 6).join(', '));
-  } catch (err) {
-    console.warn('[call] liste modèles Gemini:', err instanceof Error ? err.message : String(err));
-  }
-  geminiLiveModel = { name, at: Date.now() };
-  return name;
 }
 
 // 29/11 : Dzaryx appelle « réponse WhatsApp préparée, je te la lis ? » mais la session vocale n'avait PAS le texte :
@@ -894,8 +854,9 @@ router.post('/realtime', requireCallerAuth, async (req, res) => {
 router.post('/realtime-gemini', requireCallerAuth, async (req, res) => {
   if (!env.GEMINI_API_KEY) { res.status(503).json({ error: 'GEMINI_API_KEY absente' }); return; }
   const who = callActor(req);
-  const pcMode = (req.body as { mode?: string } | undefined)?.mode === 'pc' && who === 'kouider';
-  if (who === 'kouider' && !pcMode) void dndOnKouiderMessage().catch(() => null);   // on se parle : fin du silence « jusqu'à sa réponse »
+  const mode = (req.body as { mode?: string } | undefined)?.mode;
+  const pcMode = mode === 'pc' && who === 'kouider';
+  if (who === 'kouider' && !pcMode && mode !== 'read') void dndOnKouiderMessage().catch(() => null);   // on se parle : fin du silence « jusqu'à sa réponse »
   try {
     const [calls, dossier, family] = await Promise.all([
       callMemoryText(who),
@@ -907,7 +868,7 @@ router.post('/realtime-gemini', requireCallerAuth, async (req, res) => {
       name: t['name'], description: String(t['description'] ?? '').slice(0, 1000), parameters: geminiSchema(t['parameters'] ?? { type: 'object', properties: {} }),
     }));
     const vocabulary = await import('../../integrations/stt-vocab.js').then(m => m.sttVocab()).catch(() => [] as string[]);   // noms propres mieux entendus (13/12)
-    res.json({ provider: 'gemini', key: env.GEMINI_API_KEY, vocabulary, model: await pickGeminiLiveModel(env.GEMINI_API_KEY, (req.body as { avoid?: string } | undefined)?.avoid),
+    res.json({ provider: 'gemini', key: env.GEMINI_API_KEY, vocabulary, model: await pickGeminiLiveModel(env.GEMINI_API_KEY, (req.body as { avoid?: string } | undefined)?.avoid, !mode),
       voice: 'Charon', instructions: pcMode ? pcInstructions(base) : base, tools,
       guestInstructions: who === 'kouider' && !pcMode ? guestInstructions(family) : undefined });
   } catch (err) {

@@ -234,7 +234,7 @@ async function transcribeWithGemini(audio: string, mimeType: string): Promise<st
   const key = env.GEMINI_API_KEY;
   if (!key) throw new Error('GEMINI_API_KEY not configured');
   const mime = mimeType.includes('m4a') ? 'audio/mp4' : mimeType;
-  for (const model of ['gemini-3.5-flash', 'gemini-flash-latest']) {
+  for (const model of ['gemini-3.6-flash', 'gemini-helium']) {
     const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

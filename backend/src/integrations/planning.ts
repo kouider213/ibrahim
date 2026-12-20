@@ -505,6 +505,8 @@ export async function planningTool(input: Record<string, unknown>): Promise<stri
     case 'libres': {
       const s = day('from'), e = day('to');
       if (!s || !e) return '❌ Donne les dates (from, to).';
+      const past = (await import('./date-note.js')).pastRange(s, e);   // 20/12
+      if (past) return past;
       const l = await freeCars(s, e);
       const n = rentalDays(s, e);
       return l.length ? `🔓 Libres du ${dm(s)} au ${dm(e)} (${n} j), les plus rentables d'abord — POUR TOI, ne pas l'annoncer au client sans ton oui :\n${l.map(x => `• ${x.car.name} : ${x.car.resale_price ?? '?'} €/j client, ~${x.margin * n} € de bénéfice`).join('\n')}` : `❌ Aucune voiture libre du ${dm(s)} au ${dm(e)}.`;

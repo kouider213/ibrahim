@@ -7,6 +7,12 @@
 
 ## Bugs Ouverts 🔴
 
+### B082 — Messages Telegram perdus (coupure, redéploiement, app ouverte) ✅ FIXÉ (20/12)
+La file était vidée avant la livraison, l'envoi n'était tenté qu'une fois, et l'app appelait la même adresse. Lots avec accusé + disque. tg-outbox.ts, call.ts, tgcall/dzaryx_tg.py. Test : tg-batch.test.ts.
+
+### B081 — « Dispo du 15 au 20 ? » cherchée sur des dates passées, réponse « oui, libre » ✅ FIXÉ (20/12)
+Date du jour noyée dans les consignes. date-note.ts (note collée à la question + refus des dates passées). Test : date-note.test.ts.
+
 ### B080 — Photos de voitures absentes du site ✅ FIXÉ (19/12)
 Supabase `render/image` renvoyait 403 « feature not enabled ». Le site redimensionne lui-même, repli sur l'original. `pages/api/photo.js`, `lib/img.js`.
 

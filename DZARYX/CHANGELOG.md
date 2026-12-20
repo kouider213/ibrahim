@@ -1,3 +1,11 @@
+## 20/12/2026 — Veille hebdo : appels plus vifs, cerveau plus récent, dates justes, messages jamais perdus
+- **Appels : Gemini Live 1** (sorti le 16/12, gratuit) passe en premier (`integrations/live-model.ts`). Même config, 48 outils : 1er mot 0,8 s au lieu de 2,2 s quand il doit vérifier, vraie darija, 0 coupure. Refus ou quota épuisé → Gemini 3.8 Live tout de suite. La lecture de textes et le PC restent sur 3.8.
+- « Rappelle-moi plus tard » sans heure : il propose une heure, programme le rappel, puis raccroche (avant : il raccrochait ou promettait sans rien programmer).
+- **Cerveau : Gemini Helium** (sorti le 18/12, gratuit) en premier, 3.8 Flash ajouté, 3.5 Flash retiré (redirigé par Google vers 3.6). Neon et Carbon payants, Hydrogen figé : écartés.
+- **Dates** (`integrations/date-note.ts`) : « dispo du 15 au 20 ? » était cherché en avril ou en janvier passé, réponse « oui, libre » fausse. La date du jour et ses dates calculées sont collées à sa question ; une dispo sur des dates passées est refusée par l'outil. Banc : 4/7 → 7/7 (Helium), 2/8 → 4/4 (3 Flash).
+- **Messages Telegram avec accusé de réception** : lot gardé jusqu'à confirmation, écrit sur le disque du VPS, renvoyé après une coupure ou un redémarrage, jamais en double. Ouvrir l'app ne vide plus la file de Telegram. Créer un vocal ne met plus fin à « ne me dérange pas ».
+- Tests : `tg-batch.test.ts`, `date-note.test.ts`.
+
 ## 19/12/2026 — Serveur : plus de demandes refusées, journaux sans clé
 - Un appareil connecté a sa propre limite de demandes (avant : Telegram, PC cloud et app partageaient la même, 78 refus relevés).
 - Une erreur réseau n'écrit plus ni clé ni jeton dans les journaux. Google Agenda : un 2e essai si Google ne répond pas. Test : `rate-limit.test.ts`.
