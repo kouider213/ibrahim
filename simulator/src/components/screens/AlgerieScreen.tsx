@@ -1,7 +1,7 @@
 // 20/12 — MODE ALGÉRIE (Kouider seul) : l'interrupteur, les partenaires à aller voir à Oran et ce qui fait avancer FIK sur place.
 // Les notes viennent du serveur (algeria-partners.ts), calculées sur les vrais avis Google. Rien n'est envoyé à personne d'ici.
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { apiFetch } from '../../services/api.ts';
+import { apiFetch, business } from '../../services/api.ts';
 import { errMsg } from '../../services/errors.ts';
 import { T, tone, Btn, PageHeader, Screen, Sheet, Toggle, HeadBtn } from '../ui/Kit.tsx';
 import { Item, List, Panel, Tabs, IconTile } from '../ui/Pro.tsx';
@@ -9,13 +9,18 @@ import { Icon } from '../ui/Icon.tsx';
 import { SkeletonCards } from '../ui/Premium.tsx';
 
 interface Partner { id: string; cat: string; label: string; name: string; addr: string; lat: number; lng: number; rating: number; n: number; phone: string; site: string; score: number; verdict: 'fort' | 'a_voir'; why: string[]; risk: string[]; gain: string; pitch: string; km: number | null }
-interface Idea { id: string; title: string; why: string; min: number; page?: string }
+interface Idea { id: string; title: string; why: string; min: number; page?: string; near?: boolean }
 type Opt = 'auto' | 'partners' | 'ideas';
-interface View { on: boolean; here: boolean | null; back: string | null; offStay: boolean; cfg: Record<Opt, boolean>; scannedAt: number | null; scanning: boolean; partners: Partner[]; ideas: Idea[] }
+interface View { on: boolean; here: boolean | null; back: string | null; offStay: boolean; cfg: Record<Opt, boolean>; place: { city: string; at: number } | null; scannedCity: string | null; far: boolean; scannedAt: number | null; scanning: boolean; partners: Partner[]; ideas: Idea[] }
 const ICON: Record<string, string> = { residence: 'key', loueur: 'car', voyage: 'plane', immo: 'home', hotel: 'bed', salle: 'heart' };
 const IDEA: Record<string, string> = { avis: 'star', taches: 'check', recup: 'coins', discussion: 'handshake', film: 'film', saison: 'calendar', proprio: 'key', prix: 'tag', aeroport: 'plane', etat: 'camera', societe: 'building' };
 const go = (p: string) => window.dispatchEvent(new CustomEvent('dz:go', { detail: p }));
 const A = T.ok;
+/** Envoie la position du téléphone (il la demande si besoin). false = refusée ou introuvable. */
+const sendPos = () => new Promise<boolean>(ok => {
+  if (!navigator.geolocation) return ok(false);
+  navigator.geolocation.getCurrentPosition(p => { business.shareLocation(p.coords.latitude, p.coords.longitude).then(() => ok(true), () => ok(false)); }, () => ok(false), { timeout: 10_000, maximumAge: 60_000, enableHighAccuracy: true });
+});
 
 export default function AlgerieScreen() {
   const [v, setV] = useState<View | null>(null);
@@ -33,7 +38,9 @@ export default function AlgerieScreen() {
     catch (e) { say(errMsg(e)); }
     finally { setBusy(''); }
   };
-  const header = <PageHeader eyebrow="FIK à Oran" title="Mode Algérie" subtitle="Ta vie en Belgique se met en pause, FIK avance sur place." right={<HeadBtn icon="↻" label="Actualiser" onClick={() => void load()} />} />;
+  const locate = async () => { setBusy('pos'); const ok = await sendPos(); await load(); setBusy(''); say(ok ? 'Position à jour' : 'Position introuvable. Autorise la localisation pour l\'app dans les réglages du téléphone.'); };
+  const search = async () => { setBusy('chercher'); await sendPos(); await act('chercher'); };   // cherche là où il est maintenant
+  const header = <PageHeader eyebrow="FIK sur place" title="Mode Algérie" subtitle="Ta vie en Belgique se met en pause, FIK avance sur place." right={<HeadBtn icon="↻" label="Actualiser" onClick={() => void (busy ? undefined : locate())} />} />;
   if (!v) return <Screen header={header}>{bad ? <Panel onClick={() => void load()}><span style={{ fontSize: 14, color: T.muted }}>Page pas chargée. <b style={{ color: T.text }}>Toucher pour réessayer</b></span></Panel> : <SkeletonCards count={3} />}</Screen>;
 
   const fort = v.partners.filter(p => p.verdict === 'fort').length;
@@ -62,12 +69,14 @@ export default function AlgerieScreen() {
       <Tabs<'partners' | 'ideas'> value={tab} onChange={setTab} items={[{ id: 'partners', label: 'Partenaires', count: v.partners.length }, { id: 'ideas', label: 'Idées pour FIK', count: v.ideas.length }]} />
 
       <div style={{ height: 10 }} />
+      <Item icon="pin" color={v.place ? A : T.muted} title={v.place ? `Autour de toi${v.place.city ? ` : ${v.place.city}` : ''}` : v.here === false ? 'Autour d\'Oran' : 'Position inconnue : autour d\'Oran'}
+        sub={v.place ? `Position de ${new Date(v.place.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}${v.far ? '. Tu as changé de ville : relance la recherche.' : ''}` : v.here === false ? 'Sur place, je partirai de ta position' : 'Touche pour utiliser ta position'} right={busy === 'pos' ? <span style={{ fontSize: 12.5, color: T.muted }}>Je cherche…</span> : undefined} onClick={busy ? undefined : () => void locate()} />
       {tab === 'partners' && <>
         {v.partners.length > 0 && <div style={{ fontSize: 13, color: T.muted, margin: '2px 4px 10px', lineHeight: 1.45 }}>{fort ? `${fort} avec un vrai potentiel : beaucoup d'avis, bien notés, faciles à joindre.` : 'Aucun vrai potentiel pour le moment, seulement des adresses à vérifier.'}</div>}
-        {v.partners.length > 0 && <List>{v.partners.map(p => <Item key={p.id} icon={ICON[p.cat]} color={p.verdict === 'fort' ? A : T.muted} title={p.name} sub={`${p.label} · ${p.why[0] ?? p.risk[0] ?? ''}${p.km != null ? ` · ${String(p.km).replace('.', ',')} km` : ''}`} value={p.score} valueSub={p.verdict === 'fort' ? 'fort' : 'à voir'} valueColor={p.verdict === 'fort' ? A : T.text} onClick={() => setOpen(p)} />)}</List>}
-        {!v.partners.length && <Panel><div style={{ fontSize: 14.5, lineHeight: 1.5, color: T.muted }}>Je cherche à Oran les résidences, loueurs, agences, hôtels et salles des fêtes, et je garde seulement ceux qui ont de vrais clients et une bonne note.</div></Panel>}
-        <Btn variant={v.partners.length ? 'soft' : 'primary'} disabled={!!busy || v.scanning} onClick={() => void act('chercher')} style={{ width: '100%' }}>{busy === 'chercher' || v.scanning ? 'Je cherche, environ 30 secondes…' : v.partners.length ? 'Chercher à nouveau' : 'Chercher des partenaires'}</Btn>
-        {v.scannedAt && <div style={{ fontSize: 12, color: T.faint, textAlign: 'center', margin: '8px 0 18px' }}>Dernière recherche le {new Date(v.scannedAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}</div>}
+        {v.partners.length > 0 && <List>{v.partners.map(p => <Item key={p.id} icon={ICON[p.cat]} color={p.verdict === 'fort' ? A : T.muted} title={p.name} sub={`${p.km != null ? `${String(p.km).replace('.', ',')} km · ` : ''}${p.label} · ${p.why[0] ?? p.risk[0] ?? ''}`} value={p.score} valueSub={p.verdict === 'fort' ? 'fort' : 'à voir'} valueColor={p.verdict === 'fort' ? A : T.text} onClick={() => setOpen(p)} />)}</List>}
+        {!v.partners.length && <Panel><div style={{ fontSize: 14.5, lineHeight: 1.5, color: T.muted }}>Je cherche autour de toi les résidences, loueurs, agences, hôtels et salles des fêtes, et je garde seulement ceux qui ont de vrais clients et une bonne note.</div></Panel>}
+        <Btn variant={v.partners.length ? 'soft' : 'primary'} disabled={!!busy || v.scanning} onClick={() => void search()} style={{ width: '100%' }}>{busy === 'chercher' || v.scanning ? 'Je cherche, environ 30 secondes…' : v.partners.length ? 'Chercher à nouveau' : 'Chercher des partenaires'}</Btn>
+        {v.scannedAt && <div style={{ fontSize: 12, color: T.faint, textAlign: 'center', margin: '8px 0 18px' }}>Dernière recherche{v.scannedCity ? ` à ${v.scannedCity}` : ''} le {new Date(v.scannedAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}</div>}
       </>}
 
       {tab === 'ideas' && (v.ideas.length ? v.ideas.map(i => (
@@ -77,7 +86,7 @@ export default function AlgerieScreen() {
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 15.5, fontWeight: 620, letterSpacing: '-0.015em', lineHeight: 1.3 }}>{i.title}</div>
               <div style={{ fontSize: 13.5, color: T.muted, marginTop: 4, lineHeight: 1.45 }}>{i.why}</div>
-              <div style={{ fontSize: 12.5, color: T.faint, marginTop: 4 }}>{i.min} minutes</div>
+              <div style={{ fontSize: 12.5, color: T.faint, marginTop: 4 }}>{i.near ? 'Tout près de toi · ' : ''}{i.min} minutes</div>
             </div>
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>

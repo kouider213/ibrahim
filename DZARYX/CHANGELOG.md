@@ -1,3 +1,9 @@
+## 20/12/2026 — Mode Algérie : tout part de sa position (app v425)
+- Partenaires cherchés et classés **autour de lui**, avec la distance. Nouvelle ville (plus de 25 km) : la recherche se refait seule, les anciennes adresses restent. Depuis la Belgique : Oran.
+- Idées selon l'endroit : près de l'aéroport, celles qui s'y font passent devant ; un partenaire en discussion tout près aussi.
+- Page : ligne « Autour de toi », et « Chercher » prend d'abord la position du téléphone.
+- Bugs : ouvrir l'app en Algérie n'allumait pas le mode (seule la position en direct de Telegram le faisait) ; seuls ses 2 premiers arrêts du jour étaient regardés.
+
 ## 20/12/2026 — Mode Algérie : la Belgique en pause, des partenaires et des idées sur place (app v424)
 - **Allumage** (`algeria-mode.ts`) : tout seul à l'arrivée, éteint au retour, ou à la main (page MODE ALGÉRIE, « coupe le mode Algérie »). Éteint à la main = éteint pour tout le séjour.
 - **En pause** : réveil, librairie, salle, sac, givre, caisse et événements belges de la page Aujourd'hui. Rien n'est supprimé de l'agenda.
