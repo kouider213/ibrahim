@@ -689,7 +689,7 @@ const JOBS = [
   },
   {
     name:  'flip',
-    cron:  '5 8,12,16,20 * * *',    // voitures à revendre sur AutoScout24 + 2ememain → message groupé, page ACHAT-REVENTE, widget
+    cron:  '5,35 8-21 * * *',       // voitures à revendre + voitures pour ses clients : nouveautés 2 fois par heure, tout relire à 8, 12, 16, 20 h → message direct
     tz:    'Europe/Brussels',
   },
   {

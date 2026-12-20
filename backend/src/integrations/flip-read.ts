@@ -13,31 +13,31 @@ const clean = <T extends object>(o: T): T => Object.fromEntries(Object.entries(o
 
 export function ficheAS(d: J): Fiche {
   const v = d['vehicle'] ?? {}, dmg = v['rawData']?.['condition']?.['damage'] ?? {}, p = d['prices']?.['public'] ?? {};
-  const eq = Object.values((v['equipment'] ?? {}) as Record<string, unknown>).filter(Array.isArray).flatMap(l => (l as J[]).map(x => String(x['id']))).slice(0, 40);
+  const eq = Object.values((v['equipment'] ?? {}) as Record<string, unknown>).filter(Array.isArray).flatMap(l => (l as J[]).map(x => String(x['id']))).slice(0, 70);
   const im = (d['images'] ?? []) as unknown[];
-  return clean<Fiche>({ text: strip(String(d['description'] ?? '')), photos: im.map(String).filter(u => /^https:\/\/prod\.pictures\.autoscout24\.net\//.test(u)).slice(0, 12).map(u => u.replace(/\/\d+x\d+\.\w+$/, '/800x600.jpg')),
+  return clean<Fiche>({ text: strip(String(d['description'] ?? '')), photos: im.map(String).filter(u => /^https:\/\/prod\.pictures\.autoscout24\.net\//.test(u)).slice(0, 30).map(u => u.replace(/\/\d+x\d+\.\w+$/, '/800x600.jpg')),
     lat: d['location']?.['latitude'] ?? undefined, lon: d['location']?.['longitude'] ?? undefined, city: d['location']?.['city'], kw: num(v['rawPowerInKw']), hp: num(v['rawPowerInHp']), boite: v['transmissionType'] ?? undefined,
     euro: v['environmentEuDirective']?.['formatted'] ?? undefined, owners: num(v['noOfPreviousOwners']), carnet: v['hasFullServiceHistory'] === true || undefined, entretien: v['lastTechnicalServiceDate'] ?? undefined,
     carpass: /^https:\/\/(?:\w+\.)*car-pass\.be\//.test(String(v['carpassMileageUrl'] ?? '')) ? v['carpassMileageUrl'] : undefined, median: num(p['median']), since: d['createdTimestampWithOffset'] ?? undefined,
     views: num(d['statistics']?.['interaction']), saves: num(d['statistics']?.['favorites']), accident: dmg['isCurrentlyDamaged'] ? 'oui' : dmg['hasRepairedDamages'] ? 'repare' : dmg['accidentFree'] ? 'non' : undefined,
     roule: dmg['isRoadworthy'] === false ? false : undefined, garantie: d['warrantyExists'] ? 'garantie annoncée' : undefined, equip: eq.length ? eq : undefined, firstReg: v['firstRegistrationDate'] ?? undefined, couleur: v['bodyColor'] ?? undefined, portes: num(v['numberOfDoors']),
-    v: 2, pays: d['location']?.['countryCode'] ?? undefined, pro: typeof d['seller']?.['isDealer'] === 'boolean' ? d['seller']['isDealer'] : undefined, courroie: v['lastBeltServiceDate'] ?? undefined, cc: v['displacementInCCM'] ?? undefined });
+    v: 2, pays: d['location']?.['countryCode'] ?? undefined, pro: typeof d['seller']?.['isDealer'] === 'boolean' ? d['seller']['isDealer'] : undefined, courroie: v['lastBeltServiceDate'] ?? undefined, cc: v['displacementInCCM'] ?? undefined, garn: v['upholstery'] ?? undefined, caisse: v['bodyType'] ?? undefined, places: num(v['numberOfSeats']), inter: v['upholsteryColor'] ?? undefined });
 }
 export function ficheEM(l: J, desc: string): Fiche {
   const groups = ((l['carAttributes']?.['groupedWithIcons'] ?? []) as J[]).flatMap(g => (g['attributes'] ?? []) as J[]), a = (...k: string[]) => groups.find(x => k.includes(String(x['key'])))?.['value'];
   const loc = l['seller']?.['location'] ?? {}, im = (l['gallery']?.['imageUrls'] ?? []) as string[], opts = groups.find(x => x['key'] === 'options')?.['values'] as string[] | undefined;
   // Offres publiques : montants seulement, jamais le nom. Une offre ridicule (2 € pour 2 700 €) ne compte pas.
   const ask = Number(l['priceInfo']?.['priceCents']) / 100, bids = ((l['bidsInfo']?.['bids'] ?? []) as J[]).map(b => Number(b['value']) / 100).filter(n => n > 100 && (!(ask > 0) || (n > ask * 0.3 && n < ask * 2))), marks = (l['automotiveTrustIndicators']?.['qualityMarks'] ?? []) as J[];
-  return clean<Fiche>({ text: strip(desc), photos: im.map(u => (u.startsWith('//') ? `https:${u}` : u).replace(/\$_#/, '$_84')).filter(u => /^https:\/\/images\.(?:2dehands|2ememain)\.(?:com|be)\//.test(u)).slice(0, 12),
+  return clean<Fiche>({ text: strip(desc), photos: im.map(u => (u.startsWith('//') ? `https:${u}` : u).replace(/\$_#/, '$_84')).filter(u => /^https:\/\/images\.(?:2dehands|2ememain)\.(?:com|be)\//.test(u)).slice(0, 30),
     lat: loc['latitude'] ?? undefined, lon: loc['longitude'] ?? undefined, city: loc['cityName'], kw: num(a('powerInKiloWatt', 'enginePowerKW', 'powerKW')), hp: num(a('enginePower', 'power')) ?? (num(a('powerInKiloWatt')) ? Math.round(num(a('powerInKiloWatt'))! * 1.36) : undefined), boite: a('transmission') ?? undefined, euro: a('euronormBE', 'euroNorm', 'emissionClass', 'euro') ? String(a('euronormBE', 'euroNorm', 'emissionClass', 'euro')) : undefined,
     carpass: /^https:\/\/(?:\w+\.)*car-pass\.be\//.test(String(l['carDetails']?.['carPassUrl'] ?? '')) ? l['carDetails']['carPassUrl'] : undefined, since: l['stats']?.['since'] ?? undefined, views: num(l['stats']?.['viewCount']), saves: num(l['stats']?.['favoritedCount']),
-    equip: opts?.length ? opts.slice(0, 40) : undefined, couleur: a('color', 'bodyColor', 'exteriorColor') ?? undefined, reserve: l['isReserved'] === true || undefined,
+    equip: opts?.length ? opts.slice(0, 70) : undefined, couleur: a('color', 'bodyColor', 'exteriorColor') ?? undefined, reserve: l['isReserved'] === true || undefined,
     v: 2, pays: loc['countryAbbreviation'] ?? ({ 'pays-bas': 'NL', nederland: 'NL', france: 'FR', allemagne: 'DE', luxembourg: 'LU' } as Record<string, string>)[String(loc['countryName'] ?? '').toLowerCase()] ?? (loc['isAbroad'] === true ? '??' : undefined), pro: l['seller']?.['sellerType'] ? l['seller']['sellerType'] === 'TRADER' : undefined, cc: a('cylinderCapacity') ? `${a('cylinderCapacity')} L` : undefined, carnet: /carnet|concessionnaire|onderhoudsboek/i.test(String(a('serviceHistory') ?? '')) || undefined,
-    lez: marks.some(q => q['type'] === 'ACCESS_TO_ALL_ENVIRONMENTAL_ZONES') || undefined, offre: bids.length ? Math.max(...bids) : undefined, nOffres: bids.length || undefined });
+    garn: a('upholstery') ?? undefined, caisse: a('body') ?? undefined, places: num(a('numberOfSeatsBE', 'numberOfSeats')), inter: a('interiorcolor', 'interiorColor') ?? undefined, lez: marks.some(q => q['type'] === 'ACCESS_TO_ALL_ENVIRONMENTAL_ZONES') || undefined, offre: bids.length ? Math.max(...bids) : undefined, nOffres: bids.length || undefined });
 }
 
 export const isPhotoHost = (u: string) => /^https:\/\/(?:prod\.pictures\.autoscout24\.net|images\.(?:2dehands|2ememain)\.(?:com|be))\//.test(u);
-async function photo(u: string): Promise<{ base64: string; mime: string } | null> {
+export async function photo(u: string): Promise<{ base64: string; mime: string } | null> {
   try {
     if (!isPhotoHost(u)) return null;
     const r = await fetch(u, { signal: AbortSignal.timeout(12_000) }); if (!r.ok) return null;

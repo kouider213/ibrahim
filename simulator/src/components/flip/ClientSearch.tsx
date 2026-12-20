@@ -1,47 +1,40 @@
 import { useState, type ReactNode } from 'react';
-import { errMsg as errText } from '../../services/errors.ts';
-import { T, money, Btn, Sheet, Field, Toggle, inputStyle } from '../ui/Kit.tsx';
+import { T, money, Btn } from '../ui/Kit.tsx';
 import { askOk } from '../ui/Dialog.tsx';
-import { Panel, List, Item, Pill } from '../ui/Pro.tsx';
-import { ErrBox, Small, Warn, ago, km, num, post, type Cfg, type Client, type Offer } from './shared.tsx';
+import { Panel, List, Pill } from '../ui/Pro.tsx';
+import { Small, Warn, ago, cap, type Client, type Offer } from './shared.tsx';
 
-// UNE VOITURE POUR UN CLIENT (19/12, Kouider : « je dois pouvoir lui donner le prix que le client va me payer »).
-const title = (c: Client) => [`${c.model}${c.year ? ` ${c.year}` : ''}`, c.fuel, c.auto ? 'automatique' : '', c.kmMax ? `${km(c.kmMax)} maximum` : ''].filter(Boolean).join(', ');
-
-export function ClientPanel({ l, row, onNew, onEdit, onDelete }: { l: Client[]; row: (o: Offer) => ReactNode; onNew: () => void; onEdit: (c: Client) => void; onDelete: (c: Client) => void }) {
+// SES CLIENTS QUI CHERCHENT UNE VOITURE (19/12 ; 20/12 : options, presque ça, ce qui bloque, budget conseillé).
+const Chip = ({ children, strong }: { children: ReactNode; strong?: boolean }) => <span style={{ padding: '4px 9px', borderRadius: 8, fontSize: 12, fontWeight: 600, color: strong ? T.text : T.muted, background: 'rgba(var(--dz-ink-rgb),0.07)' }}>{children}</span>;
+export function ClientPanel({ l, row, label, onNew, onEdit, onDelete }: { l: Client[]; row: (o: Offer) => ReactNode; label: (id: string) => string; onNew: () => void; onEdit: (c: Client) => void; onDelete: (c: Client) => void }) {
   const [open, setOpen] = useState<string | null>(null), [all, setAll] = useState(false), cur = l.find(c => c.id === open) ?? l[0];
-  const shown = cur?.offers.filter(o => o.verdict.k !== 'non') ?? [], list = shown.length ? shown : cur?.offers.slice(0, 3) ?? [], max = (cur?.offers ?? []).filter(o => o.est?.client).map(o => o.est!.max), lo = Math.min(...max), hi = Math.max(...max);
+  const ok = cur?.offers.filter(o => !o.presque && o.verdict.k !== 'non') ?? [], presque = cur?.offers.filter(o => o.presque && o.verdict.k !== 'non') ?? [], rest = cur?.offers.filter(o => o.verdict.k === 'non') ?? [];
+  const max = (cur?.offers ?? []).filter(o => o.est?.client && o.verdict.k !== 'non').map(o => o.est!.max), lo = Math.min(...max), hi = Math.max(...max), b = cur?.bilan, k = cur?.crit;
+  const chips = k ? [...k.couleurs.map(cap), ...k.inter.map(x => `intérieur ${x}`), k.hp ? `${k.hp} ch minimum` : '', k.places ? `${k.places} places` : '', k.euro ? `Euro ${k.euro}` : '', k.owners ? `${k.owners} propriétaire${k.owners > 1 ? 's' : ''} max` : '', k.vendeur === 'P' ? 'particulier' : k.vendeur === 'D' ? 'garage' : '', k.dist ? `${k.dist} km max` : '', ...k.aussi.map(x => `ou ${x}`), k.sans ? `sans ${k.sans}` : ''].filter(Boolean) : [];
   return <>
-    <Btn onClick={onNew} style={{ width: '100%', marginBottom: 12 }}>Chercher pour un client</Btn>
+    <Btn variant="primary" onClick={onNew} style={{ width: '100%', marginBottom: 14 }}>Chercher pour un client</Btn>
+    {!l.length && <Panel><div style={{ fontSize: 16, fontWeight: 650 }}>Un client veut une voiture précise ?</div><div style={{ fontSize: 14.5, color: T.muted, lineHeight: 1.5, marginTop: 6 }}>Choisis le modèle, la boîte, le toit ouvrant, le cuir, la couleur… et le prix qu'il paie. Je cherche sur les deux sites et je te dis ce que tu peux payer.</div></Panel>}
     {l.length > 1 && <div className="dz-scroll" style={{ display: 'flex', gap: 8, margin: '0 -20px 12px', padding: '0 20px', overflowX: 'auto' }}>{l.map(c => <Pill key={c.id} on={c.id === cur?.id} onClick={() => { setOpen(c.id); setAll(false); }}>{c.nom ? `${c.nom}, ` : ''}{c.model} {c.year ?? ''}</Pill>)}</div>}
-    {cur && <>
-      <Panel title={cur.nom ? `${cur.nom} · ${title(cur)}` : title(cur)}>
-        <div style={{ fontSize: 16, fontWeight: 650, lineHeight: 1.4 }}>{cur.client ? `${cur.nom || 'Ton client'} paie ${money(cur.client)} maximum` : 'Combien ton client te paie ?'}</div>
-        {max.length > 0 && <div style={{ fontSize: 14.5, lineHeight: 1.45, marginTop: 4, color: T.ok }}>Ne paie pas plus de {lo === hi ? money(hi) : `${money(lo)} à ${money(hi)} selon la voiture`}</div>}
-        <Small>{cur.scanning ? 'Je cherche sur les deux sites, environ 1 minute.' : cur.doneAt ? `${cur.looked} annonce${cur.looked > 1 ? 's' : ''} de ce modèle regardée${cur.looked > 1 ? 's' : ''} ${ago(cur.doneAt)}.${cur.relance ? ' Je recommence 4 fois par jour et je te dis les nouvelles.' : ''}${cur.client ? '' : ' En attendant son prix, je compte sur le prix du marché.'}` : 'Recherche interrompue : relance-la.'}</Small>
+    {cur && k && <>
+      <Panel>
+        <div style={{ fontSize: 19, fontWeight: 680, letterSpacing: '-0.025em', lineHeight: 1.25 }}>{cur.nom ? `${cur.nom} : ` : ''}{cur.titre}</div>
+        {(k.must.length > 0 || k.plus.length > 0 || chips.length > 0) && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>{k.must.map(x => <Chip key={x} strong>{label(x)}</Chip>)}{k.plus.map(x => <Chip key={x}>{label(x)}, en plus</Chip>)}{chips.map(x => <Chip key={x}>{x}</Chip>)}</div>}
+        {k.note && <Small>{k.note}</Small>}
+        <div className="dz-num" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, margin: '14px 0 2px' }}>{([['Il paie au plus', cur.client ? money(cur.client) : 'À demander', T.text], ['Toi, paie au plus', max.length ? money(hi) : '—', max.length ? T.ok : T.text]] as const).map(([t, v, col]) => <div key={t} style={{ padding: '11px 13px', borderRadius: 14, background: 'rgba(var(--dz-ink-rgb),0.05)' }}><div style={{ fontSize: 12.5, color: T.muted }}>{t}</div><div style={{ fontSize: 22, fontWeight: 720, letterSpacing: '-0.035em', color: col, whiteSpace: 'nowrap', marginTop: 2 }}>{v}</div></div>)}</div>
+        {b && !cur.scanning && <div style={{ fontSize: 14.5, lineHeight: 1.45, marginTop: 10 }}>{b.total.toLocaleString('fr-FR')} annonces vues, <b>{ok.length} à regarder</b>.{max.length > 0 && lo !== hi ? ` Ton maximum va de ${money(lo)} à ${money(hi)} selon la voiture.` : ''}</div>}
+        <Small>{cur.scanning ? 'Je cherche sur les deux sites, 1 à 3 minutes.' : cur.doneAt ? `Dernière recherche ${ago(cur.doneAt)}.${cur.relance ? ' Je recommence toutes les 30 minutes en journée et je t\'écris dès qu\'une colle.' : ''}` : 'Recherche interrompue : relance-la.'}</Small>
         {cur.notes.length > 0 && <div style={{ marginTop: 8 }}><Warn l={cur.notes} /></div>}
-        <div style={{ display: 'flex', gap: 8, marginTop: 12 }}><Btn variant="primary" disabled={cur.scanning} onClick={() => onEdit(cur)} style={{ flex: 1.6 }}>{cur.client ? 'Modifier ou relancer' : 'Donner son prix'}</Btn><Btn disabled={cur.scanning} onClick={() => void askOk(`Effacer la recherche ${title(cur)} ?`).then(ok => { if (ok) onDelete(cur); })} style={{ flex: 1 }}>Effacer</Btn></div>
+        <div style={{ display: 'flex', gap: 8, marginTop: 12 }}><Btn disabled={cur.scanning} onClick={() => onEdit(cur)} style={{ flex: 1.6 }}>{cur.client ? 'Modifier ou relancer' : 'Donner son prix'}</Btn><Btn variant="ghost" disabled={cur.scanning} onClick={() => void askOk(`Effacer la recherche ${cur.titre} ?`).then(y => { if (y) onDelete(cur); })} style={{ flex: 1 }}>Effacer</Btn></div>
       </Panel>
-      {list.length > 0 && <List title={shown.length ? `Pour ce client (${shown.length})` : 'Les plus proches, mais pas assez de bénéfice'}>{(all ? list : list.slice(0, 6)).map(row)}</List>}
-      {list.length > 6 && <Btn onClick={() => setAll(x => !x)} style={{ width: '100%', marginBottom: 12 }}>{all ? 'Voir moins' : `Voir les ${list.length}`}</Btn>}
-      {!list.length && cur.doneAt && !cur.scanning && <Panel><div style={{ fontSize: 14.5, lineHeight: 1.45 }}>Aucune annonce {cur.client ? 'à ce prix' : 'trouvée'} en ce moment.</div></Panel>}
+      {!cur.scanning && b && (b.conseil || (ok.length < 4 && b.seul.length > 0)) && <Panel title="Pour avoir plus de choix">
+        {b.conseil && cur.client && <div style={{ fontSize: 14.5, lineHeight: 1.5 }}>Son prix est serré. À <b>{money(b.conseil)}</b>, tu aurais plusieurs voitures et ton bénéfice.</div>}
+        {ok.length < 4 && b.seul.map(x => <div key={x.k} className="dz-num" style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 14.5, padding: '7px 0' }}><span>{x.k}</span><span style={{ color: T.muted, whiteSpace: 'nowrap' }}>{x.n} de plus sans ça</span></div>)}</Panel>}
+      {ok.length > 0 && <List title={`Pour ce client (${ok.length})`}>{(all ? ok : ok.slice(0, 8)).map(row)}</List>}
+      {ok.length > 8 && <Btn onClick={() => setAll(x => !x)} style={{ width: '100%', marginBottom: 12 }}>{all ? 'Voir moins' : `Voir les ${ok.length}`}</Btn>}
+      {presque.length > 0 && <List title={`Presque ça, une seule différence (${presque.length})`}>{(all ? presque : presque.slice(0, 4)).map(row)}</List>}
+      {!ok.length && !presque.length && rest.length > 0 && <List title="Les plus proches, mais pas assez de bénéfice">{rest.slice(0, 3).map(row)}</List>}
+      {!cur.offers.length && cur.doneAt && !cur.scanning && <Panel><div style={{ fontSize: 14.5, lineHeight: 1.45 }}>Aucune annonce avec tous ces critères en ce moment.</div></Panel>}
+      {cur.refus.length > 0 && <Small>Ton client a refusé : {cur.refus.map(x => `${x.why.toLowerCase()} (${x.n})`).join(', ')}.</Small>}
     </>}
   </>;
-}
-
-export function ClientSheet({ c, cfg, mine, onClose, onDone }: { c: Client | null; cfg: Cfg; mine: boolean; onClose: () => void; onDone: () => Promise<void> }) {
-  const [v, setV] = useState({ nom: c?.nom ?? '', model: c?.model ?? '', year: c?.year ? String(c.year) : '', km: c?.kmMax ? String(c.kmMax) : '', client: c?.client ? String(c.client) : '', gain: String(c?.gain ?? cfg.minProfit) }), [fuel, setFuel] = useState(c?.fuel ?? ''), [auto, setAuto] = useState(c?.auto ?? false), [suivi, setSuivi] = useState(c?.suivi !== false), [busy, setBusy] = useState(false), [err, setErr] = useState('');
-  // Même lecture que Dzaryx : « 12k » = 12 000
-  const price = (s: string) => { const k = s.replace(/\s/g, '').match(/^(\d+(?:[.,]\d+)?)k$/i); return k ? Math.round(Number(k[1]!.replace(',', '.')) * 1000) : num(s); };
-  const run = async () => { if (busy) return; setBusy(true); setErr(''); try { await post('/client', { model: v.model, year: num(v.year) ?? undefined, km: num(v.km) ?? undefined, client: price(v.client) ?? undefined, gain: price(v.gain) ?? undefined, fuel, auto, nom: v.nom, suivi }); await onDone(); } catch (e) { setErr(errText(e)); setBusy(false); } };
-  const f = (k: keyof typeof v, label: string, ph: string, hint?: string, text = false) => <Field label={label} hint={hint}><input value={v[k]} onChange={e => setV({ ...v, [k]: e.target.value })} placeholder={ph} inputMode={text ? undefined : 'numeric'} style={inputStyle} /></Field>;
-  return <Sheet title="Chercher pour un client" subtitle="Une voiture précise, au prix qu'il paie" onClose={onClose} footer={<Btn variant="primary" disabled={busy || !v.model.trim()} onClick={() => void run()} style={{ flex: 1 }}>{busy ? 'Je lance…' : 'Chercher'}</Btn>}>
-    <ErrBox t={err} />
-    {f('model', 'Marque et modèle', 'Audi A3', undefined, true)}
-    {f('client', 'Ton client paie au maximum (€)', '12 000', 'Je calcule ce que tu peux payer, frais et bénéfice enlevés.', true)}
-    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>{f('year', 'Année', '2017')}{f('km', 'Km maximum', 'facultatif')}</div>
-    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>{f('gain', 'Ton bénéfice (€)', '450')}{f('nom', 'Nom du client', 'facultatif', undefined, true)}</div>
-    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{['essence', 'diesel', 'hybride'].map(x => <Pill key={x} on={fuel === x} onClick={() => setFuel(fuel === x ? '' : x)}>{x[0]!.toUpperCase() + x.slice(1)}</Pill>)}<Pill on={auto} onClick={() => setAuto(x => !x)}>Automatique</Pill></div>
-    {mine && <List style={{ marginTop: 14 }}><Item icon="bell" color="#f97316" title="Continuer à chercher" sub="4 fois par jour pendant 30 jours, nouvelles voitures dans le message groupé" right={<Toggle on={suivi} onChange={() => setSuivi(x => !x)} />} /></List>}
-  </Sheet>;
 }

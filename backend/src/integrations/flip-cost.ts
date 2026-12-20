@@ -1,7 +1,7 @@
 // ACHAT-REVENTE (18/12 soir, Kouider : « de vraies analyses : prix de vente conseillé, vrai bénéfice, temps, déplacement, assurance en
 // attendant, papiers, défauts et combien ça va me coûter »). Calculs purs, sans réseau (testés par flip.test.ts).
 // Montants belges 2026 relevés le 18/12/2026 : contrôle occasion + Car-Pass ≈ 91 € (Touring), plaque 30 € (DIV), taxe de mise en circulation
-// Bruxelles ≈ 80 € minimum (voiture de plus de 9 ans), RC 300-550 €/an, plateau ≈ 100 € pour 10 km et 300 € pour 50 km.
+// Bruxelles : vrai barème par puissance et par âge (20/12/2026, avant : 80 € pour toutes), RC 300-550 €/an, plateau ≈ 100 € pour 10 km et 300 € pour 50 km.
 // Réparations = fourchettes INDICATIVES d'un garage indépendant, toujours montrées comme telles : un devis décide.
 import type { Ad, FlipCfg } from './flip-core.js';
 import { foreign, hiddenFees } from './flip-signals.js';
@@ -13,7 +13,7 @@ export interface Fiche {
   text: string; photos: string[]; lat?: number; lon?: number; city?: string; kw?: number; hp?: number; boite?: string; euro?: string; owners?: number;
   carnet?: boolean; entretien?: string; carpass?: string; median?: number; since?: string; views?: number; saves?: number; accident?: 'non' | 'repare' | 'oui';
   roule?: boolean; garantie?: string; equip?: string[]; firstReg?: string; couleur?: string; portes?: number; reserve?: boolean;
-  v?: 2; pays?: string; pro?: boolean; offre?: number; nOffres?: number; lez?: boolean; courroie?: string; cc?: string;   // 19/12 : v2 = texte entier ; offre = meilleure offre publique (jamais le nom)
+  v?: 2; pays?: string; pro?: boolean; offre?: number; nOffres?: number; lez?: boolean; courroie?: string; cc?: string; garn?: string; caisse?: string; places?: number; inter?: string;   // 19/12 : v2 = texte entier ; offre = meilleure offre publique (jamais le nom)
 }
 export interface Repair { id: string; label: string; min: number; max: number; quote: string; src: 'texte' | 'photo'; grave: boolean }
 export interface Report { repairs: Repair[]; plus: string[]; done: string[]; questions: string[]; ct?: string; resume?: string; by: 'ia' | 'simple'; photos: number; at: string }
@@ -102,15 +102,28 @@ export function saleDelay(a: Pick<Ad, 'fuel' | 'year' | 'km'>, n: number, f: Fic
   return { jours: Math.round(Math.min(90, Math.max(10, j))), why };
 }
 
+/** Taxe de mise en circulation à Bruxelles, particuliers, 01/07/2026 → 30/06/2027 (Moniteur Automobile, tarifs officiels). Minimum 78,88 €.
+ *  Avant le 20/12 : 80 € pour toutes les voitures ; une 100 kW de 5 ans coûte en réalité 317 €. */
+const TMC: Array<[number, number]> = [[70, 78.88], [85, 157.76], [100, 634.89], [110, 1112.01], [120, 1589.14], [155, 3178.28], [Infinity, 6357.85]];
+export function tmc(kw?: number, year?: number | null, fuel = '', firstReg?: string, now = new Date()): { eur: number; sure: boolean } {
+  if (/^\s*(?:elec\w*|élec\w*)\s*$/i.test(fuel)) return { eur: 79, sure: true };
+  const m = firstReg?.match(/(\d{1,2})[/-](\d{4})/), age = m ? now.getFullYear() - Number(m[2]) + (now.getMonth() + 1 - Number(m[1])) / 12 : year ? now.getFullYear() - year : 10;
+  const pct = age < 1 ? 1 : age >= 9 ? 0.1 : 1 - Math.floor(age) / 10;
+  return { eur: Math.round(Math.max(78.88, TMC.find(x => (kw ?? 0) <= x[0])![1] * pct)), sure: !!kw };
+}
+/** TVA sur la marge (21/121 de vente − achat) : due seulement par un vendeur inscrit. */
+export const tvaMarge = (vente: number, achat: number): number => Math.max(0, Math.round((vente - achat) * 21 / 121));
+
 export interface Cost { k: string; label: string; eur: number; why?: string }
 /** Tous les frais entre l'achat et la vente, hors réparations. */
-export function costLines(cfg: Pick<FlipCfg, 'frais' | 'garde' | 'assurance'>, jours: number, f?: Fiche, repairs: Repair[] = [], city?: string): Cost[] {
+export function costLines(cfg: Pick<FlipCfg, 'frais' | 'garde' | 'assurance'>, jours: number, f?: Fiche, repairs: Repair[] = [], city?: string, a?: { year: number | null; fuel?: string }): Cost[] {
   const km = roadKm(f, city), d = km ?? 40, tow = cfg.garde === 'prive' || f?.roule === false || repairs.some(r => r.grave), l: Cost[] = [];
   l.push(tow ? { k: 'trajet', label: 'Transport sur plateau', eur: Math.round((100 + Math.max(0, d - 10) * 5) / 10) * 10, why: `${km == null ? 'distance inconnue, compté' : 'environ'} ${d} km` }
     : { k: 'trajet', label: 'Aller la chercher', eur: Math.round((15 + d * 0.15) / 5) * 5, why: `train + essence, ${km == null ? 'distance inconnue, compté' : 'environ'} ${d} km` });
   if (cfg.garde === 'rue') {
-    l.push({ k: 'plaque', label: 'Plaque et taxe de mise en circulation', eur: 110, why: '30 € + environ 80 € à Bruxelles' });
-    l.push({ k: 'assurance', label: 'Assurance et taxe de roulage', eur: Math.round((cfg.assurance + 10) * Math.max(1, jours / 30)), why: `environ ${jours} jours` });
+    const t = tmc(f?.kw, a?.year, a?.fuel, f?.firstReg), big = Number(f?.cc?.replace(/\s/g, '').replace(',', '.').match(/[\d.]+/)?.[0] ?? 0), L = big > 50 ? big / 1000 : big;
+    l.push({ k: 'plaque', label: 'Plaque et taxe de mise en circulation', eur: 30 + t.eur, why: t.sure ? `30 € + ${t.eur} € à Bruxelles pour ${f!.kw} kW et son âge` : `30 € + ${t.eur} € à Bruxelles, puissance inconnue : minimum compté` });
+    l.push({ k: 'assurance', label: 'Assurance et taxe de roulage', eur: Math.round((cfg.assurance + (L > 1.35 ? 25 : 15)) * Math.max(1, jours / 30)), why: `environ ${jours} jours, montant indicatif` });
   }
   l.push({ k: 'papiers', label: 'Contrôle technique et Car-Pass pour la vente', eur: 91 });
   l.push({ k: 'prepa', label: 'Nettoyage, photos et annonce', eur: 60 });

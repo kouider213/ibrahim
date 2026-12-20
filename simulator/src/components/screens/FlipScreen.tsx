@@ -6,13 +6,15 @@ import { Panel, List, Item, Pill, Tabs, StatStrip } from '../ui/Pro.tsx';
 import { SkeletonCards, SearchPill } from '../ui/Premium.tsx';
 import OfferSheet, { CompareSheet, LinkSheet } from '../flip/OfferSheet.tsx';
 import DealSheet from '../flip/DealSheet.tsx';
-import { ClientPanel, ClientSheet } from '../flip/ClientSearch.tsx';
+import { ClientPanel } from '../flip/ClientSearch.tsx';
+import ClientForm from '../flip/ClientForm.tsx';
+import OfferCard from '../flip/OfferCard.tsx';
 import { Estimer, Marche } from '../flip/Outils.tsx';
-import { ETAT, ErrBox, Small, VC, Warn, ago, km, num, post, saveFile, scoreCol, signed, site, type Cfg, type Client, type Data, type Deal, type Etat, type Offer, type Who } from '../flip/shared.tsx';
+import { ETAT, ErrBox, Small, Warn, ago, num, optName, post, saveFile, signed, type Cfg, type Client, type Data, type Deal, type Etat, type Offer, type Who } from '../flip/shared.tsx';
 
 // ACHAT-REVENTE (18/12, Kouider : « que Dzaryx cherche sur AutoScout et 2ememain des voitures pas chères et les revendre, avec Karim » ;
 // 19/12 : « boost au maximum, le plus pro possible »). Quatre vues : à saisir, ses voitures, estimer, marché. Fiches dans components/flip/.
-type Tab = 'affaires' | 'voitures' | 'estimer' | 'marche';
+type Tab = 'affaires' | 'clients' | 'voitures' | 'estimer' | 'marche';
 type Sort = 'note' | 'gain' | 'vite' | 'prix' | 'pres';
 const SORTS: Array<[Sort, string, (o: Offer) => number]> = [['note', 'Meilleure note', o => -(o.ana?.score ?? 0)], ['gain', 'Plus gros bénéfice', o => -(o.est?.profit ?? -9999)], ['vite', 'Plus vite vendue', o => o.est?.delai.jours ?? 99], ['prix', 'Moins chère', o => o.price], ['pres', 'Plus proche', o => o.dist ?? 9999]];
 
@@ -44,18 +46,14 @@ export default function FlipScreen() {
   const good = list.filter(o => o.good), nego = list.filter(o => !o.good && o.verdict.k !== 'non'), rest = list.filter(o => o.verdict.k === 'non');
   const deal = d?.deals.find(x => x.id === dealId) ?? null, nNew = d?.offers.filter(o => o.neuf).length ?? 0, known = [...(d?.offers ?? []), ...(d?.links ?? []), ...(d?.clients ?? []).flatMap(c => c.offers)], chosen = (pick ?? []).map(id => known.find(o => o.id === id)).filter((o): o is Offer => !!o);
   const tap = (o: Offer) => { if (!pick) { setOffer(o); return; } if (!pick.includes(o.id) && pick.length >= 3) { say('Trois voitures au maximum'); return; } setPick(pick.includes(o.id) ? pick.filter(x => x !== o.id) : [...pick, o.id]); };
-  const row = (o: Offer) => { const on = pick?.includes(o.id);
-    return <Item key={o.id} onClick={() => tap(o)} icon="car" color="#f97316"
-      lead={<span style={{ position: 'relative', width: 76, height: 58, flexShrink: 0 }}>{o.img ? <img src={o.img} alt="" loading="lazy" referrerPolicy="no-referrer" style={{ width: 76, height: 58, borderRadius: 12, objectFit: 'cover', background: 'var(--dz-line)', display: 'block', outline: on ? `3px solid ${T.accent}` : 'none' }} /> : <span style={{ display: 'block', width: 76, height: 58, borderRadius: 12, background: 'var(--dz-line)' }} />}
-        {o.ana && <span className="dz-num" aria-label={`Note ${o.ana.score} sur 100`} style={{ position: 'absolute', left: 4, bottom: 4, minWidth: 24, padding: '1px 6px', borderRadius: 8, background: scoreCol(o.ana.score), color: '#fff', fontSize: 12, fontWeight: 700, textAlign: 'center' }}>{o.ana.score}</span>}</span>}
-      title={`${o.model || o.title} ${o.year ?? ''}`} sub={<>{o.price ? money(o.price) : 'prix non dit'}{o.start ? ' (départ)' : ''}{o.was ? <span style={{ color: T.ok }}> au lieu de {money(o.was)}</span> : null} · {km(o.km)}<br />{o.neuf && nNew < (d?.offers.length ?? 0) && <span style={{ color: T.accent, fontWeight: 600 }}>Nouvelle · </span>}{o.verdict.k === 'oui' ? `${o.city || site(o.site)}${o.dist != null ? `, ${o.dist} km` : ''}` : <span style={{ color: VC[o.verdict.k] }}>{o.verdict.titre}</span>}</>}
-      value={o.est ? signed(o.est.profit) : '—'} valueColor={o.good ? T.ok : T.muted} valueSub="net" />; };
+  const label = useCallback((id: string) => optName(d?.catalogue, id), [d]), many = nNew < (d?.offers.length ?? 0);
+  const row = (o: Offer) => <OfferCard key={`${o.order ?? ''}${o.id}`} o={o} on={pick?.includes(o.id)} fresh={o.neuf && (many || !!o.order) && !o.link} label={label} onClick={() => tap(o)} />;
 
   return (
     <Screen toast={toast} header={<>
-      <PageHeader eyebrow="AutoScout24 et 2ememain" title="Achat-revente" compact subtitle={d ? (d.scanning ? 'Recherche en cours, 2 à 6 minutes' : d.at ? `${d.looked.toLocaleString('fr-FR')} annonces regardées ${ago(d.at)}` : 'Aucune recherche encore faite') : 'Voitures pas chères à revendre'}
+      <PageHeader eyebrow="AutoScout24 et 2ememain" title="Achat-revente" compact subtitle={d ? (d.scanning ? 'Recherche en cours, 6 à 10 minutes' : d.at ? `Dernier passage ${ago(d.at)}, ${d.looked.toLocaleString('fr-FR')} annonces` : 'Aucune recherche encore faite') : 'Voitures pas chères à revendre'}
         right={<div style={{ display: 'flex', gap: 8 }}>{d?.me === 'kouider' && <HeadBtn icon="⚙️" label="Réglages de la recherche" onClick={() => setCfgOpen(true)} />}<HeadBtn icon="↻" label="Relancer la recherche" busy={!!d?.scanning} onClick={() => { if (!d?.scanning) void scan(); }} /></div>} />
-      {d && <Tabs<Tab> items={[{ id: 'affaires', label: 'À saisir', count: d.offers.filter(o => o.good).length }, { id: 'voitures', label: d.associe ? 'Nos voitures' : 'Mes voitures', count: d.deals.filter(x => x.etat !== 'laissee').length }, { id: 'estimer', label: 'Estimer' }, { id: 'marche', label: 'Marché' }]} value={tab} onChange={setTab} />}
+      {d && <Tabs<Tab> items={[{ id: 'affaires', label: 'À saisir', count: d.offers.filter(o => o.good).length }, { id: 'clients', label: 'Clients', count: d.clients?.length ?? 0 }, { id: 'voitures', label: d.associe ? 'Nos voitures' : 'Mes voitures', count: d.deals.filter(x => x.etat !== 'laissee').length }, { id: 'estimer', label: 'Estimer' }, { id: 'marche', label: 'Marché' }]} value={tab} onChange={setTab} />}
     </>}>
       {err && !d ? <Empty icon="⚠️" title="Page indisponible" text={err} action={<Btn onClick={() => void load()}>Réessayer</Btn>} /> : !d ? <SkeletonCards count={6} height={78} /> : <>
       <ErrBox t={err} />
@@ -63,19 +61,19 @@ export default function FlipScreen() {
         {d.notes.length > 0 && <Panel><Warn l={d.notes} /></Panel>}
         <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}><Btn variant="primary" onClick={() => setLinking(true)} style={{ flex: 1.6 }}>Analyser un lien</Btn>{d.offers.length > 1 && <Btn onClick={() => setPick(p => (p ? null : []))} style={{ flex: 1 }}>{pick ? 'Annuler' : 'Comparer'}</Btn>}</div>
         {pick && <Panel><div style={{ fontSize: 14.5, lineHeight: 1.45, marginBottom: chosen.length ? 10 : 0 }}>{chosen.length ? chosen.map(o => `${o.model} ${o.year ?? ''}`).join(', ') : 'Touche 2 ou 3 voitures dans la liste.'}</div>{chosen.length > 0 && <Btn variant="primary" disabled={chosen.length < 2} onClick={() => setComparing(true)} style={{ width: '100%' }}>{chosen.length < 2 ? 'Encore une' : `Comparer les ${chosen.length}`}</Btn>}</Panel>}
-        <ClientPanel l={d.clients ?? []} row={row} onNew={() => setCmd('new')} onEdit={setCmd} onDelete={c => void drop(c)} />
         {d.links.length > 0 && <List title="Tes annonces analysées">{d.links.slice(0, 5).map(row)}</List>}
         {d.offers.length > 1 && <>
           {d.offers.length > 8 && <SearchPill value={q} onChange={setQ} placeholder="Modèle, année, ville" />}
           <div className="dz-scroll" style={{ display: 'flex', gap: 8, margin: '10px -20px 12px', padding: '0 20px', overflowX: 'auto' }}>{nNew > 0 && nNew < d.offers.length && <Pill on={fresh} onClick={() => setFresh(x => !x)}>Nouvelles ({nNew})</Pill>}{SORTS.map(([k, l]) => <Pill key={k} on={sort === k} onClick={() => setSort(k)}>{l}</Pill>)}</div></>}
         {good.length ? <List title={`À aller voir (${good.length})`}>{good.map(row)}</List>
           : q || fresh ? (!nego.length && !rest.length ? <Empty icon="🔎" title="Rien avec ce filtre" action={<Btn onClick={() => { setQ(''); setFresh(false); }}>Tout afficher</Btn>} /> : null)
-          : <Empty icon="🚘" title={d.scanning ? 'Je cherche…' : 'Pas de vraie bonne affaire'} text={d.scanning ? 'Je compare les prix des deux sites et je lis les annonces. Tu peux quitter la page.' : `Rien ne te laisse ${money(d.cfg.minProfit)} une fois tous les frais enlevés. Je regarde 4 fois par jour.`} action={!d.scanning && !d.at ? <Btn variant="primary" onClick={() => void scan()}>Chercher maintenant</Btn> : undefined} />}
+          : <Empty icon="🚘" title={d.scanning ? 'Je cherche…' : 'Pas de vraie bonne affaire'} text={d.scanning ? 'Je compare les prix des deux sites et je lis les annonces. Tu peux quitter la page.' : `Rien ne te laisse ${money(d.cfg.minProfit)} une fois tous les frais enlevés. Je regarde les nouveautés toutes les heures en journée.`} action={!d.scanning && !d.at ? <Btn variant="primary" onClick={() => void scan()}>Chercher maintenant</Btn> : undefined} />}
         {nego.length > 0 && <List title={`À négocier ou à vérifier (${nego.length})`}>{(all || q ? nego : nego.slice(0, 8)).map(row)}</List>}
         {(all || q) && rest.length > 0 && <List title={`À laisser (${rest.length})`}>{rest.map(row)}</List>}
         {!q && (nego.length > 8 || rest.length > 0) && <Btn onClick={() => setAll(x => !x)} style={{ width: '100%', marginBottom: 12 }}>{all ? 'Voir moins' : 'Voir toutes les annonces'}</Btn>}
-        {d.offers.length > 0 && <Small>Le chiffre sur la photo est la note sur 100. Le montant « net » est ce qu'il te reste une fois le transport, la plaque, l'assurance, le contrôle technique et les réparations payés, avant impôts. C'est une estimation : va voir la voiture avant de payer.</Small>}
-      </> : tab === 'voitures' ? <>
+        {d.offers.length > 0 && <Small>En gros, le prix du vendeur. Sur la photo, la note sur 100. « Pour toi » : ce qu'il te reste une fois le transport, la plaque, l'assurance, le contrôle technique et les réparations payés, avant impôts. C'est une estimation : va voir la voiture avant de payer.</Small>}
+      </> : tab === 'clients' ? <ClientPanel l={d.clients ?? []} row={row} label={label} onNew={() => setCmd('new')} onEdit={setCmd} onDelete={c => void drop(c)} />
+      : tab === 'voitures' ? <>
         <StatStrip items={[{ label: 'Bénéfice', value: money(d.total.gain), sub: `${d.total.vendues} vendue${d.total.vendues > 1 ? 's' : ''}`, color: d.total.gain > 0 ? T.ok : undefined }, { label: 'Argent bloqué', value: money(d.total.bloque) }, { label: 'Durée moyenne', value: d.total.jours != null ? `${d.total.jours} j` : '—' }]} />
         {(['en_vente', 'achetee', 'a_voir', 'vendue', 'laissee'] as Etat[]).map(e => { const l = d.deals.filter(x => x.etat === e); return l.length ? <List key={e} title={ETAT[e].label}>{l.map(x => { const g = x.math.gain ?? x.math.prevu;
           return <Item key={x.id} icon="car" color={ETAT[e].col} title={x.title} onClick={() => setDealId(x.id)} sub={[x.visite && e === 'a_voir' ? `visite ${new Date(`${x.visite.d}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })} à ${x.visite.h.replace(':', 'h')}` : '', x.conseil ? `baisse conseillée : ${money(x.conseil.prix)}` : x.achat != null ? `coût ${money(x.math.cout)}` : x.partie ? 'annonce retirée' : x.avant && x.demande && x.demande < x.avant ? `baissée à ${money(x.demande)}` : x.demande != null ? `demandée ${money(x.demande)}` : 'prix à noter', x.math.jours != null ? `${x.math.jours} j` : '', x.shared ? `avec ${d.associe}` : ''].filter(Boolean).join(' · ')}
@@ -87,9 +85,9 @@ export default function FlipScreen() {
       </> : tab === 'estimer' ? <Estimer cfg={d.cfg} associe={d.associe} /> : <Marche d={d} onModel={m => { setQ(m); setFresh(false); setTab('affaires'); }} onUnhide={() => void unhide()} />}</>}
 
       {comparing && chosen.length > 1 && <CompareSheet l={chosen} onClose={() => setComparing(false)} onOpen={o => { setComparing(false); setPick(null); setOffer(o); }} />}
-      {offer && d && <OfferSheet key={offer.id} o={offer} say={say} analyse={analyse} onClose={() => setOffer(null)} onHide={() => void hide(offer)} onFollow={() => void follow(offer)} />}
+      {offer && d && <OfferSheet key={offer.id} o={offer} nom={d.me === 'karim' ? 'Kouider' : d.associe ?? 'Karim'} label={label} onStatut={load} say={say} analyse={analyse} onClose={() => setOffer(null)} onHide={() => void hide(offer)} onFollow={() => void follow(offer)} />}
       {deal && d && <DealSheet key={deal.id} d={deal} data={d} say={say} reload={load} onClose={() => setDealId(null)} />}
-      {cmd && d && <ClientSheet c={cmd === 'new' ? null : cmd} cfg={d.cfg} mine={d.me === 'kouider'} onClose={() => setCmd(null)} onDone={async () => { setCmd(null); await load(); say('Je cherche, environ 1 minute'); }} />}
+      {cmd && d && <ClientForm c={cmd === 'new' ? null : cmd} cfg={d.cfg} cat={d.catalogue} mine={d.me === 'kouider'} onClose={() => setCmd(null)} onDone={async () => { setCmd(null); await load(); setTab('clients'); say('Je cherche, 1 à 3 minutes'); }} />}
       {linking && <LinkSheet analyse={analyse} onClose={() => setLinking(false)} onDone={o => { setLinking(false); setOffer(o); }} />}
       {cfgOpen && d && <CfgSheet cfg={d.cfg} onClose={() => setCfgOpen(false)} onSaved={async () => { setCfgOpen(false); await load(); say('Réglages gardés. Relance la recherche pour les utiliser.'); }} />}
       {adding && d && <AddSheet associe={d.associe} me={d.me} onClose={() => setAdding(false)} onDone={async (id, m) => { setAdding(false); await load(); setDealId(id); say(m); }} />}
@@ -113,7 +111,7 @@ function AddSheet({ associe, me, onClose, onDone }: { associe: string | null; me
 function CfgSheet({ cfg, onClose, onSaved }: { cfg: Cfg; onClose: () => void; onSaved: () => Promise<void> }) {
   const [c, setC] = useState(cfg), [add, setAdd] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
   const [n, setN] = useState<Record<string, string>>({ budget: String(cfg.budget), minProfit: String(cfg.minProfit), frais: String(cfg.frais), kmMax: String(cfg.kmMax), yearMin: String(cfg.yearMin), assurance: String(cfg.assurance), distMax: cfg.distMax ? String(cfg.distMax) : '', impot: cfg.impot ? String(cfg.impot) : '' });
-  const save = async () => { const models = add.trim() ? [...c.models, add.trim()] : c.models; setBusy(true); setErr(''); try { await post('/cfg', { ...Object.fromEntries(Object.entries(n).map(([k, x]) => [k, num(x)])), distMax: num(n['distMax'] ?? '') ?? 0, impot: num(n['impot'] ?? '') ?? 0, alerts: c.alerts, vite: c.vite, essence: c.essence, particulier: c.particulier, auto: c.auto, lez: c.lez, garde: c.garde, models }); await onSaved(); } catch (e) { setErr(errText(e)); setBusy(false); } };
+  const save = async () => { const models = add.trim() ? [...c.models, add.trim()] : c.models; setBusy(true); setErr(''); try { await post('/cfg', { ...Object.fromEntries(Object.entries(n).map(([k, x]) => [k, num(x)])), distMax: num(n['distMax'] ?? '') ?? 0, impot: num(n['impot'] ?? '') ?? 0, alerts: c.alerts, notif: c.notif, inscrit: c.inscrit, essence: c.essence, particulier: c.particulier, auto: c.auto, lez: c.lez, garde: c.garde, models }); await onSaved(); } catch (e) { setErr(errText(e)); setBusy(false); } };
   const f = (k: string, label: string, hint?: string) => <Field label={label} hint={hint}><input value={n[k]} onChange={e => setN({ ...n, [k]: e.target.value })} inputMode="numeric" style={inputStyle} /></Field>;
   return <Sheet title="Ce que je cherche" onClose={onClose} footer={<Btn variant="primary" disabled={busy} onClick={() => void save()} style={{ flex: 1 }}>{busy ? 'J\'enregistre…' : 'Enregistrer'}</Btn>}>
     <ErrBox t={err} />
@@ -127,7 +125,8 @@ function CfgSheet({ cfg, onClose, onSaved }: { cfg: Cfg; onClose: () => void; on
     <div style={{ fontSize: 12.5, fontWeight: 600, color: T.muted, marginBottom: 8 }}>Modèles (touche pour enlever)</div>
     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>{c.models.map(m => <Pill key={m} on onClick={() => setC({ ...c, models: c.models.filter(x => x !== m) })}>{m} ×</Pill>)}</div>
     <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}><input value={add} onChange={e => setAdd(e.target.value)} placeholder="Marque et modèle" style={{ ...inputStyle, flex: 1, minWidth: 0 }} /><Btn disabled={!add.trim()} onClick={() => { setC({ ...c, models: [...c.models, add.trim()] }); setAdd(''); }}>Ajouter</Btn></div>
-    <List><Item icon="bell" color="#f97316" title="Chercher tout seul" sub={<>4 fois par jour. Les nouvelles affaires vont dans le message groupé.</>} right={<Toggle on={c.alerts} onChange={() => setC({ ...c, alerts: !c.alerts })} />} />
-      <Item icon="bolt" color="#f97316" title="M'alerter tout de suite" sub={<>Seulement pour une perle rare : au moins {money((num(n['minProfit'] ?? '') ?? c.minProfit) * 2)} net.</>} right={<Toggle on={c.vite} onChange={() => setC({ ...c, vite: !c.vite })} />} /></List>
+    <List><Item icon="bell" color="#f97316" title="Chercher tout seul" sub="Nouveautés toutes les heures de 8 h à 21 h, tout relire 4 fois par jour." right={<Toggle on={c.alerts} onChange={() => setC({ ...c, alerts: !c.alerts })} />} />
+      <Item icon="file" color="#12b76a" title="Inscrit comme vendeur" sub="Je compte aussi la TVA sur ta marge." right={<Toggle on={c.inscrit} onChange={() => setC({ ...c, inscrit: !c.inscrit })} />} /></List>
+    {c.alerts && <><div style={{ fontSize: 12.5, fontWeight: 600, color: T.muted, margin: '14px 0 8px' }}>M'envoyer un message sur Telegram pour</div><div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{([['belles', 'Les belles affaires'], ['tout', 'Aussi celles à négocier'], ['groupe', 'Rien tout de suite, message groupé']] as const).map(([k, l]) => <Pill key={k} on={c.notif === k} onClick={() => setC({ ...c, notif: k })}>{l}</Pill>)}</div></>}
   </Sheet>;
 }
