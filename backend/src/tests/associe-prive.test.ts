@@ -60,7 +60,7 @@ async function main() {
   assert.ok(F.associateSendBlocked('manage_emails', { action: 'trash', query: 'x' }));
   // Outils et pages
   const { executeTool } = await import('../integrations/tool-executor.js');
-  for (const n of ['mes_taches', 'taches', 'kouider_dossier', 'life_coach', 'travel', 'get_my_location', 'morning_routine', 'mon_argent', 'supabase_execute', 'list_calendar_events', 'iphone', 'gps_assistant', 'forme', 'liberte', 'vie'])
+  for (const n of ['mes_achats', 'mes_taches', 'taches', 'kouider_dossier', 'life_coach', 'travel', 'get_my_location', 'morning_routine', 'mon_argent', 'supabase_execute', 'list_calendar_events', 'iphone', 'gps_assistant', 'forme', 'liberte', 'vie'])
     assert.match(await executeTool(n, {}, 'voice_karim'), /Je ne peux pas faire ça ici/, n);
   for (const n of ['update_agenda_event', 'delete_agenda_event']) assert.doesNotMatch(await executeTool(n, { google_event_id: 'abcdef123' }, 'voice_karim'), /✅/, n);
   for (const p of ['mon-argent', 'inbox', 'coach', 'liberte', 'forme', 'sport', 'kid', 'biens', 'company', 'notifications', 'location', 'insights/me', 'insights/relances', 'calendar/me', 'calendar/events', 'calendar/agenda/x', 'jarvis/home-widget', 'nexus/data', 'scheduler', 'cash', 'finance/ledger', 'finance/dashboard', 'billing', 'call', 'documents', 'auth/access'])

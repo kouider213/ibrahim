@@ -1515,6 +1515,24 @@ def sound_audio(path: str) -> str | None:
             os.unlink(out)
 
 
+# « tour », « regarde la carrosserie », « elle a des défauts ? » avec des photos ou une vidéo → défauts et coût (pas l'état des lieux d'une location)
+TOUR_CMD = re.compile(r"^\W*(?:le |fais le |fais )?tour(?: (?:de la voiture|complet|du vendeur))?\W*$|\b(?:regarde|v[ée]rifie|analyse|contr[ôo]le|inspecte)\b.{0,25}\b(?:carrosserie|d[ée]fauts?|la voiture|cette voiture)\b|\bd[ée]fauts?\b.{0,30}\?", re.I)
+NOT_TOUR = re.compile(r'[ée]tat des lieux|d[ée]part|retour|location|client', re.I)
+
+
+async def car_tour(msg: Message, actor: str, images: list[str], text: str) -> bool:
+    if actor != speaker.OWNER or not images or not TOUR_CMD.search(text) or NOT_TOUR.search(text):
+        return False
+    try:
+        out = await api('/api/jarvis/car-tour', {'images': [{'base64': x, 'mime': 'image/jpeg'} for x in images[:10]], 'text': text}, actor, 150)
+        for part in split_text(str(out.get('text') or '')):
+            await msg.reply_text(part)
+    except Exception as e:
+        log.warning('tour voiture: %s', e)
+        await msg.reply_text('❌ Je n\'ai pas réussi à lire ces images. Renvoie-les dans une minute.')
+    return True
+
+
 async def car_sound(msg: Message, actor: str, audio: str | None, text: str, frames: list[str] | None = None, auto: bool = False) -> bool:
     """Toujours par ÉCRIT : il est à côté du vendeur. False = pas un bruit de voiture, la suite normale continue."""
     if not audio or actor != speaker.OWNER:
@@ -1817,6 +1835,8 @@ async def on_message(_, msg: Message) -> None:
                         return
                 finally:
                     os.unlink(path)
+                if caption and not mine and await car_tour(msg, actor, frames[::max(1, -(-len(frames) // 10))], caption):
+                    return
                 if caption and SOUND_CMD.search(caption) and await car_sound(msg, actor, son, caption, frames):
                     return
                 seen = await api('/api/jarvis/video-read', {'frames': [{'base64': f, 'mime': 'image/jpeg'} for f in frames], 'caption': caption,
@@ -1925,6 +1945,8 @@ async def on_message(_, msg: Message) -> None:
                 if len(imgs) > 1:
                     payload = {'images': [{'b64': x['b64']} for x in imgs[:10]]}
                     log.info('album de %d photos → une seule demande', len(imgs))
+            if caption and await car_tour(msg, actor, [x['b64'] for x in payload.get('images', [])] or [b64], caption):
+                return
             out = await api('/api/call/turn', {'message': f'{seen}\n{caption}'.strip() if seen else caption,
                                                **payload,
                                                'textOnly': True, 'channel': 'message'}, actor, 180)

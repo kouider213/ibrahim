@@ -120,6 +120,13 @@ router.post('/traduire', requireOwner, async (req, res) => {
   try { const T = await import('../../integrations/seller-talk.js'); res.json(await T.translateTurn({ audio, text, lang: T.langOf(String(lang ?? '')) })); } catch (e) { fail(res, e); }
 });
 
+// Tour de la voiture chez le vendeur : photos ou images de la vidéo → défauts, coût, compteur
+router.post('/car-tour', requireOwner, async (req, res) => {
+  const { images, text } = req.body as { images?: Array<{ base64: string; mime?: string }>; text?: string };
+  if (!images?.length) { res.status(400).json({ error: 'images requises' }); return; }
+  try { res.json(await (await import('../../integrations/car-tour.js')).carTour({ images: images.slice(0, 10).map(f => ({ base64: f.base64, mime: f.mime ?? 'image/jpeg' })), text: String(text ?? '').slice(0, 600) })); } catch (e) { fail(res, e); }
+});
+
 // L'oreille mécano (20/12) : bruit de moteur envoyé sur Telegram → cause possible, coût, prix à proposer. handled=false → Telegram continue comme avant
 router.post('/car-sound', requireOwner, async (req, res) => {
   const { audio, text, frames, auto } = req.body as { audio?: string; text?: string; frames?: Array<{ base64: string; mime?: string }>; auto?: boolean };

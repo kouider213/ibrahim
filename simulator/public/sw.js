@@ -1,4 +1,4 @@
-const CACHE = 'dzaryx-v426';
+const CACHE = 'dzaryx-v427';
 // 15/12 : photos des exercices gardées d'une version à l'autre (la salle est en sous-sol, souvent sans réseau)
 const PHOTOS = 'forme-photos-1', PHOTOS_MAX = 500;
 const isExPhoto = u => u.hostname === 'raw.githubusercontent.com' && u.pathname.includes('/free-exercise-db/');

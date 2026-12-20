@@ -17,9 +17,10 @@ export interface Ear { v: number; ctx: Record<Quand, { cls: string[]; m: number[
 export interface Heard { fam: Fam | 'normal' | null; p: number; second: Fam | null; etrange: boolean; moteur: number; s: number }
 export interface Son { at: string; quand: Quand; s: number; niveau: Niveau; fam: Fam | null; pieces: string[]; voyants?: string[] }
 export type Niveau = 'probable' | 'possible' | 'rien' | 'doute';
-const eur = (n: number) => `${Math.round(n).toLocaleString('fr-FR').replace(/\s/g, '\u00a0')}\u00a0€`;
-const mid = (id: string) => { const c = REPAIRS[id]!; return Math.round((c[1] + c[2]) / 20) * 10; }, f50 = (n: number) => Math.max(0, Math.floor(n / 50) * 50);
+export const eur = (n: number) => `${Math.round(n).toLocaleString('fr-FR').replace(/\s/g, '\u00a0')}\u00a0€`;
+export const mid = (id: string) => { const c = REPAIRS[id]!; return Math.round((c[1] + c[2]) / 20) * 10; }, f50 = (n: number) => Math.max(0, Math.floor(n / 50) * 50);
 
+const meanFeat = (x: Float32Array): number[] => { const l = slices(x).slice(0, 24).map(s => features(s)); return l[0]!.map((_, i) => Math.round(l.reduce((a, f) => a + f[i]!, 0) / l.length * 1e4) / 1e4); };
 /** N'importe quel fichier (vocal, vidéo, enregistrement de l'iPhone) → son brut. Passe par un fichier : le mp4 de l'iPhone ne se lit pas en continu. */
 export async function decode(base64: string): Promise<Float32Array> {
   const d = mkdtempSync(join(tmpdir(), 'son-'));
@@ -127,11 +128,16 @@ export function quoteText(text: string): string {
 
 // ── Entrée unique (Telegram, app) ────────────────────────────────────────────
 const LAST = 'bruit:last';
-export const lastSound = () => kvJson<{ at: number; car: string | null; title: string; resume: string; pieces: string[] } | null>(LAST, null);
+export const lastSound = () => kvJson<{ at: number; car: string | null; title: string; resume: string; pieces: string[]; f?: number[] } | null>(LAST, null);
+/** Cause trouvée en vrai : le son et sa vraie panne sont gardés pour le prochain entraînement de l'oreille (les mesures seulement, pas l'enregistrement). */
+export async function learnSound(piece: string): Promise<boolean> {
+  const s = await lastSound(); if (!s?.f?.length) return false;
+  const l = (await kvJson<Array<{ at: number; piece: string; f: number[] }>>('oreille:appris', [])).filter(x => x.at !== s.at); await kvPut('oreille:appris', [...l, { at: s.at, piece, f: s.f }].slice(-200)); return true;
+}
 let earMem: Ear | null = null;
 const loadEar = async () => (earMem ??= await kvJson<Ear | null>('oreille:v1', null));
 /** Voiture concernée : celle qu'il nomme, sinon la visite du moment, sinon la seule à voir. */
-async function carFor(id: string | undefined, text: string) {
+export async function carFor(id: string | undefined, text: string) {
   const F = await import('./flip.js'), l = (await F.flipDeals()).filter(d => d.etat !== 'vendue' && d.etat !== 'laissee'); if (id) return l.find(d => d.id === id) ?? null;
   const n = norm(text), named = l.filter(d => norm(d.title).split(' ').some(w => w.length > 3 && !/^\d+$/.test(w) && n.includes(w))); if (named.length === 1) return named[0]!;
   const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Brussels' }), v = l.filter(d => d.etat === 'a_voir' && d.visite?.d === day); if (v.length) return near(v);
@@ -163,7 +169,7 @@ export async function carSound(b: { audio: string; text?: string; quand?: Quand;
   const son: Son = { at: new Date().toISOString(), quand, s: h?.s ?? 0, niveau: d.niveau, fam: d.fams[0] ?? null, pieces, ...(seen.voyants.length ? { voyants: seen.voyants } : {}) };
   if (car) await (await import('./flip.js')).flipSon(car.id, son).catch(e => console.warn('[bruit]', (e as Error).message));
   const { inAssociateContext } = await import('../auth/associate.js');
-  if (!inAssociateContext()) await kvPut(LAST, { at: Date.now(), car: car?.id ?? null, title: car?.title ?? 'voiture non précisée', resume: d.niveau === 'rien' ? 'rien d\'anormal' : d.fams.map(f => FAMS[f].label).join(' ou ') || 'pas sûr', pieces }, 7 * 86_400);
+  if (!inAssociateContext()) await kvPut(LAST, { at: Date.now(), car: car?.id ?? null, title: car?.title ?? 'voiture non précisée', resume: d.niveau === 'rien' ? 'rien d\'anormal' : d.fams.map(f => FAMS[f].label).join(' ou ') || 'pas sûr', pieces, f: meanFeat(x) }, 7 * 86_400);
   console.log(`[bruit] ${quand} ${h?.s ?? 0}s → ${h?.fam} ${h?.p.toFixed(2)}${h?.etrange ? ' (inconnu)' : ''} moteur=${h?.moteur.toFixed(2)} dit=${dit} → ${d.niveau} ${d.fams.join(',')}`);
   return { handled: true, text: out, son };
 }

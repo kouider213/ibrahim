@@ -393,12 +393,13 @@ export async function morningTasks(): Promise<string | null> {
   const moves = L.movesLines(await L.clientMoves(3).catch(() => []), localNow(Date.now(), 'Africa/Algiers').date);
   const trips = (await L.myTrips(3).catch(() => [] as Awaited<ReturnType<typeof L.myTrips>>)).filter(t => t.inDays <= 1);
   await kvPut(`perso:taches:sent:matin:${now.date}`, '1', 86_400);
-  if (!due.length && !moves.length && !trips.length) return null;
+  const achats = await import('./achats.js').then(m => m.achatsMorning()).catch(() => null);
+  if (!due.length && !moves.length && !trips.length && !achats) return null;
   if (due.length) await kvPut(LAST, due.map(t => t.id), 3 * 86_400);
   return [
     due.length ? `📝 Aujourd'hui tu dois :\n${due.map((t, i) => `${line(t, i + 1)}${t.due! < now.date ? ' ⚠️ en retard' : ''}${t.who ? ` (pour ${t.who})` : ''}`).join('\n')}\n« tâche 1 faite » ou « tâche 1 demain ».` : '',
     ...trips.map(t => `✈️ ${t.title} ${t.inDays === 0 ? "aujourd'hui" : 'demain'} à ${t.time.replace(':', 'h')}`),
-    moves.length ? `🚗 Clients aujourd'hui :\n${moves.join('\n')}` : '',
+    moves.length ? `🚗 Clients aujourd'hui :\n${moves.join('\n')}` : '', achats ?? '',
   ].filter(Boolean).join('\n\n');
 }
 

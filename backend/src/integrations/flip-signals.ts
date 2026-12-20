@@ -7,7 +7,7 @@ import type { Ad, Est } from './flip-core.js';
 
 export const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, ' ').replace(/[ \t\u00a0\u202f]+/g, ' ');
 const eur = (n: number) => `${Math.round(n).toLocaleString('fr-FR').replace(/\s/g, ' ')} €`;
-const r50 = (n: number) => Math.floor(n / 50) * 50;
+export const r50 = (n: number) => Math.floor(n / 50) * 50;
 const clip = (s: string, n = 110) => s.replace(/\s+/g, ' ').trim().slice(0, n);
 /** Phrases du texte d'origine, pour citer sans déformer. */
 const phrases = (t: string) => t.split(/[!?\n;•✅✔]+|\.(?=\s|$)/).map(x => x.trim()).filter(x => x.length > 3);
