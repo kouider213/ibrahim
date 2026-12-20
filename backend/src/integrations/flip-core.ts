@@ -61,11 +61,15 @@ export const cleanKm = (km: unknown, year: number | null): number | null => { co
 
 const fuelKey = (f: string) => { const x = norm(f); return /hybr/.test(x) ? 'h' : /dies/.test(x) ? 'd' : /ess|benz|petrol/.test(x) ? 'b' : /elec/.test(x) ? 'e' : ''; };
 export const gear = (b?: string): 'a' | 'm' | undefined => (!b ? undefined : /auto/i.test(b) ? 'a' : /manu/i.test(b) ? 'm' : undefined);
-const BOX_M = /boite (?:de vitesses? )?(?:manuelle?|mecanique)|(?:vitesses?|transmission) manuelles?|handgeschakeld|manuele (?:versnellingsbak|transmissie|bak)|schaltgetriebe|manual gearbox/, BOX_A = /boite (?:de vitesses? )?(?:semi.?)?auto|transmission auto|\bs.?tronic\b|\bdsg\b|tiptronic|steptronic|powershift|\bcvt\b|\bedc\b|\beat ?[68]\b|\bautomaat\b|automatische (?:versnellingsbak|transmissie)|automatikgetriebe/;
+const BOX_M = /(?:transmissie|versnellingsbak|versnelling|schakeling|transmission|boite(?: de vitesses?)?)\s*[:=-]\s*(?:manueel|manuele|manuelle?|handmatig|handgeschakeld)|manueel geschakeld|boite (?:de vitesses? )?(?:manuelle?|mecanique)|(?:vitesses?|transmission) manuelles?|handgeschakeld|manuele (?:versnellingsbak|transmissie|bak)|schaltgetriebe|manual gearbox/, BOX_A = /(?:transmissie|versnellingsbak|versnelling|schakeling|transmission|boite(?: de vitesses?)?)\s*[:=-]\s*(?:automa|semi)|boite (?:de vitesses? )?(?:semi.?)?auto|transmission auto|\bs.?tronic\b|\bdsg\b|tiptronic|steptronic|powershift|\bcvt\b|\bedc\b|\beat ?[68]\b|\bautomaat\b|automatische (?:versnellingsbak|transmissie)|automatikgetriebe/;
 /** La boîte, sans deviner (20/12 : une manuelle proposée pour une automatique) : la case du vendeur et son texte doivent dire pareil, sinon « ? ». */
 export function boxOf(a: { title: string; text?: string; boite?: string }, f?: { boite?: string; text?: string }): 'a' | 'm' | '?' {
   const b = gear(f?.boite ?? a.boite), t = norm(`${a.title} ${f?.text ?? a.text ?? ''}`), m = BOX_M.test(t), u = BOX_A.test(t), dit = m && !u ? 'm' : u && !m ? 'a' : undefined;
-  return b ? (dit && dit !== b ? '?' : b) : dit ?? '?';
+  return m && u ? '?' : b ? (dit && dit !== b ? '?' : b) : dit ?? '?';
+}
+/** « AUTOMAAT » dans le titre, « Transmissie: Manueel » dans le texte (Suzuki Swift du 20/12, notée 91) : la boîte change le prix, il faut demander. */
+export function boxClash(a: { title: string; text?: string; boite?: string }, f?: { boite?: string; text?: string }): string | null {
+  const t = norm(`${a.title} ${f?.text ?? a.text ?? ''}`); return boxOf(a, f) === '?' && (BOX_M.test(t) || BOX_A.test(t)) ? 'L\'annonce dit boîte automatique et boîte manuelle : demande laquelle avant d\'y aller' : null;
 }
 /** Annonces vraiment comparables : même année à 1 an près, même carburant, ± 60 000 km, sans défaut annoncé. */
 export function comparables(ad: Pick<Ad, 'id' | 'year' | 'km' | 'fuel' | 'price' | 'boite'>, comps: Comp[]): Comp[] {
@@ -135,7 +139,7 @@ export function verdict(a: Ad, e: Est | null, flags: string[], checked: boolean,
   if (e.profit >= minProfit && (!checked || !e.sure || !a.km || a.start)) return { k: 'verifier', titre: 'Intéressante, à vérifier', why: a.start ? 'Le prix affiché est un prix de départ.' : !a.km ? 'Le kilométrage manque.' : !checked ? 'L\'annonce n\'a pas encore été lue en entier.' : `Seulement ${e.n} voitures semblables pour comparer.` };
   if (e.client && e.profit >= minProfit && clientDoubt(e, a.km)) return { k: 'verifier', titre: 'Ton client peut refuser', why: `${clientDoubt(e, a.km)}. Montre-lui l'annonce avant d'acheter.` };
   if (!e.client && e.marge && e.profit >= minProfit && e.marge.lo < 0) return { k: 'verifier', titre: 'Bénéfice fragile', why: `Le prix du marché se devine à ${Math.round(e.err! * 100)} % près : tu peux gagner ${eur(e.marge.hi)} comme perdre ${eur(-e.marge.lo)}. Négocie d'abord.` };
-  const souci = troubles(fiche?.text ?? '')[0] ?? repairs.find(r => ['symptome', 'voyant_moteur', 'demarrage'].includes(r.id))?.quote, loin = foreign(fiche), doute = contradictions(a, fiche?.text ?? '')[0];
+  const souci = troubles(fiche?.text ?? '')[0] ?? repairs.find(r => ['symptome', 'voyant_moteur', 'demarrage'].includes(r.id))?.quote, loin = foreign(fiche), doute = boxClash(a, fiche) ?? contradictions(a, fiche?.text ?? '')[0];
   if (e.profit >= minProfit && doute) return { k: 'verifier', titre: 'Annonce pas claire', why: `${doute}.` };
   if (e.profit >= minProfit && souci) return { k: 'verifier', titre: 'Un souci est annoncé', why: `« ${souci} » : fais-le chiffrer par un garage avant d'acheter.` };
   if (e.profit >= minProfit && loin) return { k: 'verifier', titre: `Voiture ${loin}`, why: 'Papiers belges à refaire avant de la vendre : compte plus de temps.' };
@@ -149,7 +153,8 @@ export function cautions(ad: Ad, e: Est | null, read?: string, fiche?: Fiche): s
   const out: string[] = [], y = new Date().getFullYear();
   if (e && ad.price < refOf(e) * 0.5) out.push('Prix trop bas : gros défaut ou arnaque possible. Ne paie rien avant de l\'avoir vue');
   else if (e && ad.price < refOf(e) * 0.65) out.push('Prix nettement sous le marché : demande pourquoi, et vérifie tout avant de payer');
-  out.push(...scamSigns(read ?? ''), ...contradictions(ad, read ?? ''));
+  const clash = read != null ? boxClash(ad, { ...(fiche?.boite ? { boite: fiche.boite } : {}), text: read }) : null;
+  out.push(...scamSigns(read ?? ''), ...(clash ? [clash] : []), ...contradictions(ad, read ?? ''));
   const loin = foreign(fiche); if (loin) out.push(`Voiture ${loin} : certificat de conformité et contrôle complet à prévoir, et pas toujours de Car-Pass`);
   for (const x of troubles(read ?? '')) out.push(`Le vendeur écrit : « ${x} »`);
   if (ad.start) out.push('Prix de départ : demande le vrai prix');

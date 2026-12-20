@@ -69,6 +69,9 @@ async function main() {
   // Option écrite par lui : trouvée mot à mot, jamais « non » par silence
   assert.equal(has('x:Pack Black', 'avec pack-black et GPS'), 'oui'); assert.equal(has('x:Pack Black', 'sans pack black'), 'non'); assert.equal(has('x:Pack Black', 'x', Array.from({ length: 12 }, (_, i) => `Option ${i}`)), '?'); assert.equal(H.optLabel('x:Pack Black'), 'Pack Black'); assert.ok(!H.isFree('x:<b>'));
   // Boîte : la case ET le texte ; « Android Auto » ou « clim automatique » ne sont pas une boîte automatique
+  { const { boxClash: bc } = await import('../integrations/flip-core.js');   // vraies phrases du 20/12
+    assert.ok(bc({ title: 'SUZUKI SWIFT 1.4 BENZINE, AUTOMAAT, AIRCO', boite: 'Automatique' }, { text: '• Brandstof: Benzine\n• Transmissie: Manueel\n• Airco' })); assert.ok(bc({ title: 'Polo', boite: 'Automatique' }, { text: 'Boîte de vitesses : manuelle' }));
+    for (const [title, boite, text] of [['Polo', 'Boîte manuelle', 'Air conditionné automatique, 5 portes'], ['Yaris automaat', 'Automatique', 'Transmissie: automaat'], ['Clio', 'Boîte manuelle', 'Transmissie: manueel'], ['Aygo', '', 'Belle voiture']] as const) assert.equal(bc({ title, ...(boite ? { boite } : {}) }, { text }), null, title); }
   const { boxOf } = await import('../integrations/flip-core.js'), bx = (title: string, boite?: string, text = '') => boxOf({ title, text, ...(boite ? { boite } : {}) });
   assert.deepEqual([bx('A3 Android Auto', 'Boîte manuelle'), bx('A3 Android Auto, climatisation automatique'), bx('A3 S tronic'), bx('A3', 'Boîte automatique', 'boîte manuelle 6 vitesses'), bx('A3', 'Boîte automatique'), bx('A3', 'Automaat'), bx('A3 handgeschakeld')], ['m', '?', 'a', '?', 'a', 'a', 'm']);
   // Une phrase remplit tout

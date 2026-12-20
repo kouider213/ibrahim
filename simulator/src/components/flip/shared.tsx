@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { apiFetch } from '../../services/api.ts';
 import { T, money } from '../ui/Kit.tsx';
 import { Icon } from '../ui/Icon.tsx';
+import { IconTile } from '../ui/Pro.tsx';
 
 // ACHAT-REVENTE : types et petites pièces communes. Tous les chiffres viennent du serveur (/api/flip).
 export type Who = 'kouider' | 'karim';
@@ -66,6 +67,10 @@ export function Seg<K extends string>({ items, value, onChange }: { items: Array
 }
 export const Tick = ({ on, label }: { on: boolean; label: string }) => <span aria-label={on ? label : `${label} : pas encore`} style={{ width: 24, height: 24, borderRadius: 12, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', border: `1.5px solid ${on ? T.ok : T.faint}`, background: on ? T.ok : 'transparent', color: '#fff' }}>{on && <Icon name="check" size={14} />}</span>;
 export const scoreCol = (s: number) => (s >= 65 ? T.ok : s >= 40 ? T.warn : T.bad);
+/** « Boîte manuelle », « manuelle », « Automatique » → un seul mot, écrit pareil partout. */
+export const boite = (b?: string) => (!b ? '' : /auto/i.test(b) ? 'Automatique' : /manu/i.test(b) ? 'Manuelle' : b.replace(/^Boîte /i, ''));
+/** Photo d'une voiture suivie, sinon une voiture dessinée. */
+export const Thumb = ({ img, col, size = 52 }: { img?: string; col: string; size?: number }) => img ? <img src={img} alt="" loading="lazy" referrerPolicy="no-referrer" style={{ width: size * 1.25, height: size, borderRadius: 12, objectFit: 'cover', flexShrink: 0, background: 'var(--dz-line)' }} /> : <IconTile i="car" color={col} size={36} />;
 export const signed = (n: number) => `${n < 0 ? '− ' : ''}${money(Math.abs(n))}`;
 
 /** Nom d'une option ; « x: » = écrite par lui. */
@@ -78,4 +83,12 @@ export function HasChips({ has, label, max = 99 }: { has?: Record<string, Has>; 
   const l = Object.entries(has ?? {}); if (!l.length) return null;
   return <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>{l.slice(0, max).map(([k, v]) => { const c = v === 'oui' ? T.ok : v === 'non' ? T.bad : T.muted;
     return <span key={k} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '3px 8px', borderRadius: 8, fontSize: 11.5, fontWeight: 600, color: v === '?' ? T.muted : c, background: 'rgba(var(--dz-ink-rgb),0.06)' }}><Icon name={v === 'oui' ? 'check' : v === 'non' ? 'x' : 'info'} size={11} stroke={2.6} />{label(k)}{v === '?' ? ' : à demander' : ''}</span>; })}{l.length > max && <span style={{ fontSize: 11.5, color: T.muted, padding: '3px 2px' }}>+{l.length - max}</span>}</div>;
+}
+
+/** Où en est la voiture : à voir → achetée → en vente → vendue. */
+export function Stages({ at, jours }: { at: Etat; jours: number | null }) {
+  const l: Etat[] = ['a_voir', 'achetee', 'en_vente', 'vendue'], i = l.indexOf(at);
+  return <div role="img" aria-label={`Étape : ${ETAT[at].label}`} style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, marginBottom: 14 }}>{l.map((e, n) => <div key={e} style={{ minWidth: 0 }}>
+    <div style={{ height: 5, borderRadius: 5, background: n <= i ? ETAT[at].col : 'rgba(var(--dz-ink-rgb),0.09)' }} />
+    <div className="dz-num" style={{ fontSize: 12, fontWeight: n === i ? 680 : 500, color: n === i ? T.text : T.muted, marginTop: 6, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ETAT[e].label}{n === i && jours ? ` · ${jours} j` : ''}</div></div>)}</div>;
 }

@@ -7,7 +7,7 @@
 ---
 
 ## ⚡ Session 2026-12-20 — grande relecture (Telegram, FORME, app, site)
-- App v421 + backend + site : voir CHANGELOG. Plus rien en attente.
+- App v422 + backend + site : voir CHANGELOG. Plus rien en attente.
 - Achat-revente : onglet « Capital » (voitures → FIK Conciergerie), Kouider seul. Il doit encore dire avec combien il commence.
 
 ## ⚡ Session 2026-12-20 — veille hebdo
