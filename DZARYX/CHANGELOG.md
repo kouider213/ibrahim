@@ -1,3 +1,10 @@
+## 20/12/2026 — Podcast, lien TikTok, document traduit, vraie recherche internet, phrases sport (serveur)
+- **Podcast à deux voix** (`podcast.ts`) : « fais-moi un podcast sur… », un lien, un PDF ou « fais-en un podcast » → vocal Telegram de 3 à 5 minutes. Faits pris dans les pages lues seulement ; un sujet privé n'est jamais cherché sur internet.
+- **Lien TikTok** (`tiktok-read.ts`) : la vidéo publique est regardée (image et son), avec ses vrais chiffres et ce qu'on peut reprendre pour une pub. « j'ai partagé ma pub » + lien : rien ne change.
+- **« Traduis »** avec une photo, un PDF ou un Word (`doc-translate.ts`) : tout le document, pas un résumé. Le code signale les nombres absents de la traduction. Long : PDF.
+- **Recherche internet** (`web-search-provider.ts`) : la recherche gratuite renvoyait le menu de Yahoo comme résultat, et une page anti-robot comptait comme réussie. Vrais résultats Yahoo, Google Actualités et Wikipédia.
+- **Sport** (`fr-commands.ts`) : « Anulle ma séance », « je peut pas m'entraîner demain », « combien de séances cette semaine », « mon record au… » : réponse du code, même cerveaux saturés. « Je suis pas bien » n'envoie plus de séance maison.
+
 ## 20/12/2026 — Vidéos YouTube, réponses sans IA chez le vendeur, bilan de l'année (serveur)
 - **Lien YouTube** (`youtube-read.ts`) : la vidéo est regardée pour de vrai (image et son), avec les minutes. Avant, seul le texte de la page était lu.
 - **Chez le vendeur** (`direct-visite.ts`) : « il dit 2300 », « je suis devant la voiture », « laquelle je prends ? » reçoivent la réponse du code, même quand les cerveaux gratuits sont saturés. Sans voiture à voir, rien ne change.

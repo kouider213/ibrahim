@@ -2219,7 +2219,7 @@ export function parseSportCancel(raw: string): { date: string; reason: string } 
   const dw = ds[0]?.[1];
   if (!dw) return null;
   const date = /aujourd|ce matin/.test(dw) ? localNow().date : parseDate(dw);
-  const reason = /malade/.test(s) ? 'malade' : /fatigu|creve/.test(s) ? 'fatigué' : notGone ? 'pas allé' : /regl|occup|truc|chose|rdv|rendez|boulot|travail/.test(s) ? 'empêché' : 'repos demandé';
+  const reason = /malade|grippe|fievre|\bpas (?:tres |trop )?bien\b/.test(s) ? 'malade' : /fatigu|creve/.test(s) ? 'fatigué' : notGone ? 'pas allé' : /regl|occup|truc|chose|rdv|rendez|boulot|travail/.test(s) ? 'empêché' : 'repos demandé';
   return { date, reason };
 }
 export async function runSportCancel(c: { date: string; reason: string }, raw = ''): Promise<{ date: string; text: string }> {
