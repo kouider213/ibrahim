@@ -223,6 +223,7 @@ router.post('/', requireMobileAuth, async (req, res) => {
       .select()
       .single();
     if (error) throw new Error(error.message);
+    void import('../../config/pricing.js').then(m => m.refreshPricing()).catch(() => {});   // 20/12 : Dzaryx connaît la nouvelle voiture tout de suite (avant : au prochain rafraîchissement)
     if (ag) { const at = await ag.carToCity(String(data.id), agency!, car.available); data.available = car.available; res.json({ car: data, message: `Véhicule ajouté, pour ${at.city}` }); return; }
     res.json({ car: data, message: 'Véhicule ajouté' });
   } catch (err) {
@@ -285,6 +286,36 @@ router.patch('/:id', requireMobileAuth, async (req, res) => {
     }
     if (typeof updates['name'] === 'string') void import('../../integrations/rental-rules.js').then(m => m.renameCarRule(id, updates['name'] as string)).catch(() => {});
     res.json({ car: data, message: 'Véhicule mis à jour' });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
+  }
+});
+
+// DELETE /api/cars/:id — 20/12 (Kouider : « supprimer une voiture du parc, pour sûr de partout »).
+// Sans historique : effacée partout (site, PARC, conditions, ville, partenaire, photos, rappels, vues).
+// Avec des locations ou de l'argent noté : jamais effacée (les comptes seraient faux) → 409, l'app propose de la retirer du site.
+router.delete('/:id', requireMobileAuth, async (req, res) => {
+  if (req.mobileActor?.id !== 'kouider') { res.status(403).json({ error: 'Je ne peux pas faire ça ici.' }); return; }
+  const { id } = req.params as { id: string };
+  try {
+    const { data: car, error: e0 } = await supabase.from('cars').select('id, name').eq('id', id).maybeSingle();
+    if (e0) throw new Error(e0.message);
+    if (!car) { res.status(404).json({ error: 'Voiture introuvable' }); return; }
+    const count = async (t: string) => { const r = await supabase.from(t).select('id', { count: 'exact', head: true }).eq('car_id', id); if (r.error) throw new Error(r.error.message); return r.count ?? 0; };
+    const [nb, nc] = [await count('bookings'), await count('cash_entries')];
+    if (nb || nc) { res.status(409).json({ error: `${car.name} a un historique (${[nb && `${nb} location${nb > 1 ? 's' : ''}`, nc && `${nc} entrée${nc > 1 ? 's' : ''} d'argent`].filter(Boolean).join(', ')}) : la supprimer fausserait tes comptes. Retire-la plutôt du site.`, history: true }); return; }
+    const done: string[] = [];
+    // d'abord tout ce qui la montre ailleurs, ensuite la ligne elle-même (un échec au milieu ne laisse jamais une fiche orpheline sur le site)
+    const ag = await import('../../integrations/agencies.js'); await ag.agencyForgetCar(id); done.push('ville');
+    await (await import('../../integrations/rental-rules.js')).forgetCarRule(id); done.push('conditions');
+    const gone = await (await import('../../integrations/partners.js')).forgetCar(id); if (gone.length) done.push(`offre chez ${gone.join(', ')}`);
+    for (const t of ['car_photos', 'car_views']) { const { error } = await supabase.from(t).delete().eq('car_id', id); if (error) console.warn('[cars] suppression', t, error.message); }
+    await supabase.from('reminders').delete().like('dedup_key', `car:${id}:%`).eq('status', 'PENDING');
+    const { error } = await supabase.from('cars').delete().eq('id', id);
+    if (error) throw new Error(error.message);
+    void import('../../config/pricing.js').then(m => m.refreshPricing()).catch(() => {});
+    void import('../../integrations/rental-rules.js').then(m => m.syncPartnerRules()).catch(() => {});
+    res.json({ ok: true, message: `${car.name} supprimée partout : site, PARC, Dzaryx${done.length ? ` (${done.join(', ')})` : ''}.` });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
   }

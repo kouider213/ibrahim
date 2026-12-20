@@ -72,6 +72,13 @@ async function load(): Promise<Partner[]> {
   try { return JSON.parse((await kvGet(KEY)) ?? '[]') as Partner[]; } catch { return []; }
 }
 async function save(list: Partner[]): Promise<void> { await kvSet(KEY, JSON.stringify(list)); void refreshAssociateHiddenCars(); void import('./rental-rules.js').then(m => m.syncPartnerRules()).catch(() => {}); }   // 20/12 : conditions de leurs voitures → site
+/** 20/12 : voiture supprimée du parc → l'offre « véhicule » qui la représentait chez son partenaire disparaît aussi. */
+export async function forgetCar(carId: string): Promise<string[]> {
+  const list = await load(), gone: string[] = [];
+  for (const p of list) { const n = p.offers.length; p.offers = p.offers.filter(o => o.car_id !== carId); if (p.offers.length !== n) { gone.push(p.name); p.updated_at = now(); } }
+  if (gone.length) await save(list);
+  return gone;
+}
 /** 29/11 (4) Kouider « tout cacher » : un partenaire qu'il ne partage pas avec Karim (share_karim=false) est invisible pour Karim. */
 const hiddenForKarim = (p: Partner | undefined | null): boolean => !!p && p.share_karim !== true && p.show_karim !== true && !sectionOpen('partenaires') && inAssociateContext();
 

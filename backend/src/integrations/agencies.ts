@@ -228,6 +228,8 @@ export const agencyNewCar = (carId: string, id: string): Promise<{ city: string;
   const a = must(s, id); s.cars[carId] = a.id; if (a.open) s.since[carId] = today(); else s.hide.push(carId);
   return { city: a.city, open: a.open };
 });
+/** 20/12 : voiture supprimée du parc → elle sort aussi de sa ville (et du site). */
+export const agencyForgetCar = (carId: string): Promise<void> => change(s => { delete s.cars[carId]; delete s.since[carId]; s.hide = s.hide.filter(c => c !== carId); });
 /** Crée la ligne « cars » indisponible, la range, puis la rend disponible : à aucun moment un client ne la voit à Oran. */
 export async function carToCity(carId: string, id: string, available: boolean): Promise<{ city: string; open: boolean }> {
   try {

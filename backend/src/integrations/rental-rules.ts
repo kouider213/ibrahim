@@ -162,6 +162,11 @@ export async function setRules(patch: RulesPatch, car?: { id: string; name: stri
   return save(cleanRules(r));
 }
 /** Voiture renommée → le nom suit dans les conditions. */
+/** 20/12 : voiture supprimée → son exception d'âge / passeport disparaît du site et des réponses. */
+export async function forgetCarRule(id: string): Promise<void> {
+  const r = await loadRules(true);
+  if (r.cars[id]) { const cars = { ...r.cars }; delete cars[id]; await save({ ...r, cars }); }
+}
 export async function renameCarRule(id: string, name: string): Promise<void> {
   const r = await loadRules(true);
   if (r.cars[id] && r.cars[id]!.name !== name) await save({ ...r, cars: { ...r.cars, [id]: { ...r.cars[id]!, name } } });
