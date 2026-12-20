@@ -171,7 +171,7 @@ export function StatStrip({ items }: { items: Array<{ label: string; value: Reac
       {items.map((s, i) => (
         <div key={s.label} onClick={s.onClick} className={s.onClick ? 'dz-press' : undefined} style={{ padding: '14px 12px', borderLeft: i ? '1px solid var(--dz-line)' : 'none', minWidth: 0, cursor: s.onClick ? 'pointer' : undefined }}>
           <div style={{ fontSize: 11.5, color: T.muted, fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.label}</div>
-          <div className="dz-num" style={{ fontFamily: T.display, fontSize: 21, fontWeight: 600, letterSpacing: '-0.04em', color: s.color ?? T.text, marginTop: 6, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><CountUp value={s.value} /></div>
+          <div className="dz-num" style={{ fontFamily: T.display, fontSize: items.length > 2 ? 'clamp(15.5px, 5.1vw, 21px)' : 21, fontWeight: 600, letterSpacing: '-0.04em', color: s.color ?? T.text, marginTop: 6, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><CountUp value={s.value} /></div>
           {s.sub != null && <div style={{ fontSize: 11.5, color: T.muted, marginTop: 3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.sub}</div>}
         </div>
       ))}

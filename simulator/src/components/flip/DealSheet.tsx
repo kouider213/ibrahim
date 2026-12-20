@@ -4,7 +4,7 @@ import { errMsg as errText } from '../../services/errors.ts';
 import { T, money, Btn, Sheet, Field, inputStyle, Badge } from '../ui/Kit.tsx';
 import { Panel, List, Item, Pill, StatStrip } from '../ui/Pro.tsx';
 import { Icon } from '../ui/Icon.tsx';
-import { Bullets, ETAT, ErrBox, Line, Seg, Sep, Small, Tick, Warn, copyText, dmy, go, num, post, saveFile, signed, type Data, type Deal, type Who } from './shared.tsx';
+import { Bullets, ETAT, ErrBox, Line, Seg, Sep, Small, Stages, Tick, Warn, copyText, dmy, go, num, post, saveFile, signed, type Data, type Deal, type Who } from './shared.tsx';
 
 type Form = 'achetee' | 'frais' | 'en_vente' | 'vendue' | 'visite' | 'offre' | 'modifier' | 'carpass' | 'note' | 'contrat';
 type Tab = 'suivi' | 'controle' | 'argent' | 'vendre';
@@ -15,7 +15,7 @@ const today = () => new Date().toLocaleDateString('en-CA');
 export default function DealSheet({ d, data, say, reload, onClose }: { d: Deal; data: Data; say: (t: string) => void; reload: () => Promise<void>; onClose: () => void }) {
   const left = d.etat === 'a_voir' || d.etat === 'laissee', done = d.etat === 'vendue';
   const [form, setForm] = useState<Form | null>(null), [v, setV] = useState<Record<string, string>>({}), [par, setPar] = useState<Who>(data.me), [busy, setBusy] = useState(false), [err, setErr] = useState('');
-  const [tab, setTab] = useState<Tab>(left ? 'suivi' : 'argent'), [ad, setAd] = useState<Annonce | null>(null), [lang, setLang] = useState<'fr' | 'nl'>('fr'), [type, setType] = useState<'achat' | 'vente'>(left || d.etat === 'achetee' ? 'achat' : 'vente'), [more, setMore] = useState(false);
+  const [tab, setTab] = useState<Tab>(left ? 'suivi' : 'argent'), [ad, setAd] = useState<Annonce | null>(null), [lang, setLang] = useState<'fr' | 'nl'>('fr'), [type, setType] = useState<'achat' | 'vente'>(left || d.etat === 'achetee' ? 'achat' : 'vente'), [more, setMore] = useState(false), [plus, setPlus] = useState(false);
   const act = async (a: string, b: unknown = {}, o: { close?: boolean; quiet?: boolean } = {}) => {
     if (busy) return; setBusy(true); setErr('');
     try { const r = await post<{ message: string }>(`/deals/${d.id}/${a}`, b); setForm(null); setV({}); if (o.close) onClose(); await reload(); if (!o.quiet) say(r.message); if (a === 'achetee' || a === 'vendue') setTab('argent'); if (a === 'en_vente') setTab('vendre'); } catch (e) { setErr(errText(e)); } finally { setBusy(false); }
@@ -56,6 +56,8 @@ export default function DealSheet({ d, data, say, reload, onClose }: { d: Deal; 
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}><Pill on={v['paiement'] !== 'cash'} onClick={() => setV(s => ({ ...s, paiement: 'virement' }))}>Virement instantané</Pill><Pill on={v['paiement'] === 'cash'} onClick={() => setV(s => ({ ...s, paiement: 'cash' }))}>Espèces</Pill></div><Small>Ce qui est vide reste à remplir au stylo. Les noms ne sont pas gardés. C'est un modèle simple, pas un avis juridique.</Small></>}
 
       {!form && <>
+        {d.infos?.img && <img src={d.infos.img} alt={d.title} referrerPolicy="no-referrer" style={{ width: '100%', height: 168, objectFit: 'cover', borderRadius: 18, display: 'block', marginBottom: 12, background: 'var(--dz-line)' }} />}
+        {d.etat !== 'laissee' && <Stages at={d.etat} jours={m.jours} />}
         <Seg<Tab> items={tabs} value={cur} onChange={setTab} />
         {left && cur === 'suivi' && <>
           {d.partie && d.etat === 'a_voir' && <Panel><Warn l={['L\'annonce a disparu : la voiture est sans doute vendue.']} /></Panel>}
@@ -97,17 +99,20 @@ export default function DealSheet({ d, data, say, reload, onClose }: { d: Deal; 
           ...(wait ? [<Item key="w" icon="shield" color="#f59e0b" title={`Ajouter l'assurance : ${money(wait)}`} sub={`${m.jours} jours d'attente, pas encore comptés`} onClick={() => void act('frais', { eur: wait, label: `Assurance et taxe (${m.jours} j)`, par: data.me })} chevron />] : []),
           ...(!done ? [<Item key="cp" icon="scan" color="#12b76a" title={d.carpass ? 'Recontrôler le Car-Pass' : 'Contrôler le Car-Pass'} sub="Colle le texte : compteur reculé, trous, accident" onClick={() => open('carpass')} chevron />] : []),
           <Item key="ct" icon="file" color="#8b5cf6" title="Contrat en PDF" sub="Achat ou vente, prêt à signer" onClick={() => open('contrat')} chevron />,
-          ...(!done && !left ? [<Item key="a" icon="edit" color="#3d6bff" title="Corriger l'achat" onClick={() => open('achetee')} chevron />] : []),
+          ...(d.infos?.maps && left ? [<Item key="m" icon="route" color="#3d6bff" title="Itinéraire" onClick={() => go(d.infos!.maps!)} chevron />] : []),
           ...(d.etat === 'en_vente' ? [<Item key="p" icon="tag" color="#f97316" title="Changer le prix affiché" onClick={() => open('en_vente')} chevron />] : d.etat === 'achetee' ? [<Item key="v" icon="check" color="#12b76a" title="Déjà vendue" onClick={() => open('vendue')} chevron />] : []),
+          ...(d.etat === 'laissee' ? [<Item key="r" icon="undo" color="#3d6bff" title="La remettre à voir" onClick={() => void act('a_voir')} />] : []),
+          ...(d.url ? [<Item key="u" icon="link" color="#0ea5e9" title="Voir l'annonce" onClick={() => go(d.url!)} chevron />] : []),
+          ...(d.etat === 'a_voir' ? [<Item key="l" icon="x" color="#94a3b8" title="Je la laisse" onClick={() => void act('laissee', {}, { close: true })} />] : []),
+          <Item key="plus" icon="more" color="#94a3b8" title={plus ? 'Moins d\'options' : 'Plus d\'options'} sub={plus ? undefined : 'Corriger, note, supprimer'} onClick={() => setPlus(x => !x)} />,
+        ]}</List>
+        {plus && <List>{[
+          ...(!done && !left ? [<Item key="a" icon="edit" color="#3d6bff" title="Corriger l'achat" onClick={() => open('achetee')} chevron />] : []),
           ...(!done ? [<Item key="e" icon="car" color="#64748b" title="Corriger la fiche" sub="Modèle, année, kilomètres" onClick={() => open('modifier')} chevron />] : []),
           ...(!d.note ? [<Item key="n" icon="pen" color="#94a3b8" title="Ajouter une note" onClick={() => open('note')} chevron />] : []),
-          ...(d.infos?.maps && left ? [<Item key="m" icon="route" color="#3d6bff" title="Itinéraire" onClick={() => go(d.infos!.maps!)} chevron />] : []),
-          ...(d.url ? [<Item key="u" icon="link" color="#0ea5e9" title="Voir l'annonce" onClick={() => go(d.url!)} chevron />] : []),
           ...(!done && data.associe && data.me === 'kouider' ? [<Item key="s" icon="handshake" color="#8b5cf6" title={d.solo ? 'À moi seul' : `Partagée avec ${A}`} sub="Touche pour changer" onClick={() => void act('solo', { solo: !d.solo })} />] : []),
-          ...(d.etat === 'laissee' ? [<Item key="r" icon="undo" color="#3d6bff" title="La remettre à voir" onClick={() => void act('a_voir')} />] : []),
-          ...(d.etat === 'a_voir' ? [<Item key="l" icon="x" color="#94a3b8" title="Je la laisse" onClick={() => void act('laissee', {}, { close: true })} />] : []),
           ...(!done ? [<Item key="d" icon="trash" color={T.bad} title="Supprimer" onClick={async () => { if (await askOk(`Supprimer ${d.title} et ses montants ?`)) void act('supprimer', {}, { close: true }); }} />] : []),
-        ]}</List>
+        ]}</List>}
       </>}
     </Sheet>
   );

@@ -1,3 +1,11 @@
+## 20/12/2026 — Achat-revente : nouveau design, boîte contradictoire repérée (app v422)
+- **Boîte de vitesses** (`boxClash`, `flip-core.ts`) : « AUTOMAAT » dans le titre et « Transmissie: Manueel » dans le texte passait en « Va la voir », note 91. C'est maintenant « Annonce pas claire ». Une note verte est réservée aux voitures à aller voir.
+- **À saisir** : la meilleure voiture en grand, filtre « Dans mon capital », « Il te manque… » dès l'ouverture.
+- **Fiche d'annonce** : photos à faire glisser, bouton principal « Je la suis » (« Envoyer » pour un client).
+- **Mes voitures** : photos, étapes visibles, actions rares rangées dans « Plus d'options ».
+- **Marché** : les modèles classés par bénéfice, avec une barre. Séparé entre « À aller voir » et « À surveiller ».
+- Petits écrans : les chiffres en bande ne sont plus coupés (`StatStrip`, toutes les pages).
+
 ## 20/12/2026 — Achat-revente : « Capital », des voitures jusqu'à FIK Conciergerie (app v421)
 - **Onglet Capital** (`flip-capital.ts`, `CapitalPanel.tsx`) : argent disponible, argent dans les voitures, gains, objectif FIK, 5 étapes et la prochaine chose à faire. Les achats et les ventes le font bouger tout seuls.
 - Impôts et TVA mis de côté selon ses réglages. Ventes restantes calculées sur son minimum, puis sur sa vraie moyenne après 3 ventes.
