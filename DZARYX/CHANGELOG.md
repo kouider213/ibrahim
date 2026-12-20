@@ -1,3 +1,12 @@
+## 20/12/2026 — Livre « Partis de rien » dans Dzaryx (serveur) + AGENCES, PARC, Karim par ville, âge libre, conditions par partenaire et par offre (app v428)
+- **Livre** (`livre.ts`) : 20 parcours + 2 bonus, PDF + un vocal par chapitre. Contenu privé dans le bucket Supabase « livre », jamais dans le dépôt. « je me suis arrêté page 50, le prochain chapitre », « le chapitre suivant », « le chapitre sur Rockefeller », « où j'en suis dans le livre », « envoie-moi le livre en PDF » → réponse du code ; une question sur un parcours → le cerveau reçoit le chapitre.
+- **Âge minimum** : boutons dès 18 ans + case libre (18 à 80) dans PARC (toutes les voitures et chaque voiture) et dans les conditions des villes/pays. Avant, la fiche d'une voiture ne proposait que 21 ans et plus.
+- **AGENCES** : interrupteur ouvrir/fermer sur chaque ville (ouvrir seulement si tout est prêt, sinon la liste de ce qui manque), chiffres en haut (villes ouvertes, en préparation, voitures).
+- **Karim ville par ville** (seulement si l'associé est activé) : « ne voit rien / voit et gère / 50-50 » pour tous les partenaires d'une ville, réglage visible sur la liste ; un partenaire ajouté depuis une ville suit ce réglage.
+- **PARC** : une voiture déjà au parc peut changer de ville depuis sa fiche (avant : seulement à la création).
+- **Conditions par partenaire et par offre** (`partner-cond.ts`) : chaque partenaire a ses conditions par type (véhicules, immobilier, activités comme le jet-ski, services, autre) et chaque offre peut avoir les siennes (âge dès 18, passeport, caution, acompte, durée, km, assurance, note). Ordre : exception PARC > offre > partenaire > ville > générales. Les voitures des partenaires suivent partout (réponses, contrats, `minAgeAny`, « à lui proposer » quand un client est trop jeune pour les autres) ; le site les lit dans `site_settings.content.partner_rules` (écrit à chaque enregistrement, seulement si ça change) ; un bien immobilier publié reçoit le texte de ses conditions. Tests `partner-cond.test.ts`, `livre.test.ts`.
+- **Livre** : « une leçon du livre », « une leçon de Rockefeller », « mon défi du livre ».
+
 ## 20/12/2026 — Deux cerveaux gratuits de plus quand Gemini est saturé (serveur)
 - 25 modèles gratuits récents essayés avec les comptes existants. **NVIDIA ne répondait plus du tout** : le 1er modèle est en panne chez eux, le 2e (GLM 5.3) reste figé.
 - Ajoutés : **Nemotron 3.5 Super** (20 bonnes réponses sur 21, 1 à 11 s) et **Qwen 3.8** chez Groq (moins de 1 s, quota séparé).

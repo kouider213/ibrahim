@@ -24,7 +24,7 @@ export function cityOf(text: string | null | undefined, list: Array<Pick<Agency,
     ?? names.map(([n, id]) => ({ id, at: ` ${t} `.indexOf(` ${n} `), len: n.length })).filter(x => x.at >= 0).sort((a, b) => a.at - b.at || b.len - a.len)[0]?.id ?? null;
 }
 
-export interface CityPartner { id: string; name: string; role: string; status: string; photo: string | null; city: string; home: boolean; offers: string }
+export interface CityPartner { id: string; name: string; role: string; status: string; photo: string | null; city: string; home: boolean; offers: string; karim: '50' | 'voir' | null }   // karim : page Kouider seulement (route /api/agencies)
 export interface CityThing { id: string; title: string; sub: string; price: number | null; currency: string; image_url: string | null; city: string }
 export interface CityAssets {
   partners: CityPartner[]; properties: CityThing[]; sales: CityThing[]; services: CityThing[];
@@ -52,7 +52,7 @@ export async function cityContent(s: In): Promise<CityContent> {
   for (const p of partners) {
     const home = cityOf(p.city, s.list), kinds: Partial<Record<OfferType, number>> = {};
     for (const o of p.offers) kinds[o.type] = (kinds[o.type] ?? 0) + 1;
-    const card: CityPartner = { id: p.id, name: p.name, role: p.role ?? '', status: p.status, photo: p.photo || null, city: p.city ?? '', home: true,
+    const card: CityPartner = { id: p.id, name: p.name, role: p.role ?? '', status: p.status, photo: p.photo || null, city: p.city ?? '', home: true, karim: p.share_karim === true ? '50' : p.show_karim === true ? 'voir' : null,
       offers: Object.entries(kinds).map(([t, n]) => `${n} ${OFFER_LABEL[t as OfferType].toLowerCase()}${n > 1 && t !== 'property' ? 's' : ''}`).join(', ') };
     if (home) cities[home]!.partners.push(card); else loose.partners.push(card);
     // Un partenaire qui a aussi une voiture dans une autre ville compte dans les deux

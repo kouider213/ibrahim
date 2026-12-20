@@ -1,13 +1,13 @@
 import { errMsg } from '../../services/errors.ts';
 import { useCallback, useEffect, useState } from 'react';
-import { agencies, type Agency, type AgenciesView } from '../../services/api.ts';
+import { agencies, apiFetch, getAssoc, type Agency, type AgenciesView } from '../../services/api.ts';
 import { T, PageHeader, Screen, Btn, Sheet, Field, inputStyle, Empty, HeadBtn, Toggle, Badge } from '../ui/Kit.tsx';
-import { Panel, List, Item, Pill } from '../ui/Pro.tsx';
+import { Panel, List, Item, Pill, StatStrip } from '../ui/Pro.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { SearchPill, SkeletonCards } from '../ui/Premium.tsx';
 import { askChoice, askOk } from '../ui/Dialog.tsx';
 import { CondSheet, type CondTarget } from './CondSheet.tsx';
-import { CityContent, GoalsSheet, PartnerSheet } from './AgencyCity.tsx';
+import { CityContent, GoalsSheet, PartnerSheet, karimOf, karimLabel, type KarimMode } from './AgencyCity.tsx';
 
 // AGENCES (19/12, Kouider : « on va se développer de partout, il faut déjà tout préparer »).
 // Une ville se prépare ici en privé : infos, voitures, vérifications. Les clients ne la voient qu'une fois ouverte.
@@ -45,8 +45,28 @@ export default function AgencesScreen() {
   const isOran = sel === 'oran', here = sel ? v.content?.cities[sel] ?? null : null, townName = isOran ? 'Oran' : a?.city ?? '';
   const inTown = sel ? v.cars.filter(c => c.agency === sel).map(c => c.name) : [];
   const unsorted = v.content ? [...v.content.loose.partners.map(p => ({ kind: 'partner' as const, id: p.id, name: p.name, city: p.city })), ...v.content.loose.properties.map(p => ({ kind: 'property' as const, id: p.id, name: p.title, city: p.city })), ...v.content.loose.sales.map(p => ({ kind: 'sale' as const, id: p.id, name: p.title, city: p.city }))] : [];
-  const summary = (id: string) => { const c = v.content?.cities[id]; return c ? [many(c.partners.length, 'partenaire'), c.properties.length && many(c.properties.length, 'bien')].filter(Boolean).join(' · ') : ''; };
-  const cityBlock = here ? <CityContent c={here} cars={inTown} onCars={a ? () => setPick(true) : undefined} onGoals={() => setSub('goals')} onPartners={() => setSub('partners')} />
+  const summary = (id: string) => { const c = v.content?.cities[id]; return c ? [many(c.partners.length, 'partenaire'), c.properties.length && many(c.properties.length, 'bien'), getAssoc().active && karimLabel(karimOf(c), getAssoc().name || 'Karim')].filter(Boolean).join(' · ') : ''; };
+  /** 20/12 : ouvrir ou fermer une ville d'un seul geste, depuis la liste. Ouvrir demande que tout soit prêt. */
+  const flip = async (x: Agency) => {
+    if (x.open) { if (await askOk(`Fermer ${x.city} ? Les clients ne verront plus cette ville ni ses voitures. Tout reste enregistré : tu pourras la rouvrir.`, { ok: 'Fermer la ville', danger: true })) await run(() => agencies.close(x.id), `${x.city} est fermée aux clients`); return; }
+    const left = x.steps.filter(st => !st.ok);
+    if (left.length) { if (await askOk(`${x.city} n'est pas encore prête. Il reste : ${left.map(st => st.label.replace(/\.$/, '')).join(' ; ')}.`, { ok: 'Voir ce qu\'il manque' })) setSel(x.id); return; }
+    if (await askOk(`Ouvrir ${x.city} ? La ville et ses voitures deviennent visibles sur le site et dans les réponses aux clients, avec ses conditions.`, { ok: 'Ouvrir la ville' })) await run(() => agencies.open(x.id), `${x.city} est ouverte aux clients`);
+  };
+  const openN = v.list.filter(x => x.open).length + 1, prepN = v.list.length + 1 - openN, carsN = v.oran.cars + v.list.reduce((n, x) => n + x.cars.length, 0);
+  // 20/12 : Karim ville par ville (seulement si l'associé est activé par Kouider) = le réglage de chaque partenaire de la ville
+  const assoc = getAssoc(), kName = assoc.name || 'Karim';
+  const setKarim = async (m: KarimMode) => {
+    if (!sel || !here) return;
+    const l = here.partners.filter(p => p.home), town = townName;
+    const msg = m === '50' ? `${kName} verra les partenaires ${de(town)}, leurs voitures et leurs locations, et le bénéfice sera partagé 50/50 sur les prochaines affaires. Continuer ?`
+      : m === 'voir' ? `${kName} verra et gérera les partenaires ${de(town)} et leurs voitures. Le bénéfice reste à toi. Continuer ?`
+      : `${kName} ne verra plus rien ${de(town)} : ni partenaires, ni voitures, ni locations. Continuer ?`;
+    if (!(await askOk(msg, { ok: 'Oui, pour toute la ville' }))) return;
+    await run(async () => { for (const p of l) await apiFetch(`/api/partners/${p.id}`, { method: 'PATCH', body: JSON.stringify({ share_karim: m === '50', show_karim: m === 'voir' }) }); return agencies.view(); },
+      `${town} : ${karimLabel(m, kName)}`);
+  };
+  const cityBlock = here ? <CityContent c={here} cars={inTown} onCars={a ? () => setPick(true) : undefined} onGoals={() => setSub('goals')} onPartners={() => setSub('partners')} karim={assoc.active ? { name: kName, busy, set: m => void setKarim(m) } : undefined} />
     : <Empty icon="⚠️" title="Contenu de la ville indisponible" text="Réessaie dans un instant." action={<Btn onClick={load}>Réessayer</Btn>} />;
   const found = v.presets.filter(p => p.country === country && (!q.trim() || norm(p.city).includes(norm(q.trim()))));
   const exact = v.presets.some(p => p.country === country && norm(p.city) === norm(q.trim())) || v.list.some(x => norm(x.city) === norm(q.trim()));
@@ -91,13 +111,15 @@ export default function AgencesScreen() {
 
   return (
     <Screen header={header} toast={toast}>
+      <StatStrip items={[{ label: 'Ouvertes', value: openN, sub: openN > 1 ? 'villes' : 'ville' }, { label: 'En préparation', value: prepN, sub: 'invisibles' }, { label: 'Voitures', value: carsN, sub: 'toutes villes' }]} />
+      <div style={{ height: 14 }} />
       <List title="Mes villes">
         <Item icon="pin" color={T.ok} title="Oran" sub={['Agence principale', many(v.oran.cars, 'voiture'), many(v.oran.bookings, 'location'), summary('oran')].filter(Boolean).join(' · ')} onClick={() => setSel('oran')} chevron right={<Badge color={T.ok}>Ouverte</Badge>} />
         {v.list.map(x => {
           const ok = x.steps.filter(s => s.ok).length;
           return <Item key={x.id} icon="pin" color={x.open ? T.ok : T.warn} title={x.city} onClick={() => setSel(x.id)} chevron
             sub={`${x.country_name} · ${x.open ? `${many(x.cars.length, 'voiture')} · ${many(x.bookings, 'location')}` : `${ok} sur ${x.steps.length} prêts · ${many(x.cars.length, 'voiture')}`}${summary(x.id) ? ` · ${summary(x.id)}` : ''}`}
-            right={<Badge color={x.open ? T.ok : T.warn}>{x.open ? 'Ouverte' : 'En préparation'}</Badge>} />;
+            right={<div onClick={e => e.stopPropagation()} style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Badge color={x.open ? T.ok : T.warn}>{x.open ? 'Ouverte' : 'En préparation'}</Badge><Toggle on={x.open} colorOff={T.muted} busy={busy} label={`${x.city} ouverte aux clients`} onChange={() => void flip(x)} /></div>} />;
         })}
       </List>
       <Btn variant="primary" onClick={() => setAdding(true)} style={{ width: '100%', marginBottom: 14 }}><Icon name="plus" size={17} /> Ajouter une ville</Btn>
@@ -133,7 +155,8 @@ export default function AgencesScreen() {
 
       {sel && here && sub === 'goals' && <GoalsSheet title={de(townName)} c={here} busy={busy} onClose={() => setSub(null)} onSave={async b => { if (await run(() => agencies.goals(sel, b), 'Objectifs enregistrés')) setSub(null); }} />}
       {sel && sub === 'partners' && <PartnerSheet id={sel} city={de(townName)} v={v} busy={busy} onClose={() => setSub(null)}
-        onCreate={async p => { if (await run(() => agencies.newPartner({ ...p, city: townName }), `${p.name.trim()} ajouté : ${townName}`)) setSub(null); }}
+        karimName={assoc.active ? kName : undefined}
+        onCreate={async p => { const { karim, ...rest } = p; if (await run(() => agencies.newPartner({ ...rest, city: townName, ...(assoc.active ? { share_karim: karim === '50', show_karim: karim === 'voir' } : {}) }), `${p.name.trim()} ajouté : ${townName}`)) setSub(null); }}
         onMove={(pid, name, to) => void run(() => agencies.assign('partner', pid, to), `${name} : ${cityOf(to)}`)} />}
 
       {a && !edit && !pick && !cond && !sub && (

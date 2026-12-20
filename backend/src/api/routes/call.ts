@@ -352,6 +352,11 @@ router.post('/turn', requireCallerAuth, async (req, res) => {
       const pod = image ? null : await import('../../integrations/podcast.js').then(m => m.podcastTurn(message)).catch(() => null);
       if (pod) { res.json({ text: pod, audio: null }); return; }
     }
+    // 20/12 : livre « Partis de rien » — « je me suis arrêté page 50 », « le chapitre suivant », « le chapitre sur Rockefeller » → vocal Telegram
+    if (who === 'kouider' && !image && message) {
+      const lv = await import('../../integrations/livre.js').then(m => m.livreTurn(message)).catch(e => { console.warn('[livre]', e); return null; });
+      if (lv) { await Promise.all([saveConversationTurn('voice_kouider', 'user', message), saveConversationTurn('voice_kouider', 'assistant', lv)]).catch(() => {}); res.json({ text: lv, audio: null }); return; }
+    }
     // 20/12 : négociation devant le vendeur = réponse du code, même si les cerveaux gratuits sont saturés ; lien YouTube = vidéo regardée
     let ytNote = '';
     if (who === 'kouider' && channel === 'message' && !image && message) {
@@ -386,7 +391,8 @@ router.post('/turn', requireCallerAuth, async (req, res) => {
       ? `[Ses mots exacts au téléphone : « ${heard} ». La demande ci-dessous est une reformulation de la voix : si elle s'en écarte, ce sont ses mots qui comptent, et si c'est incompréhensible demande-lui de répéter.]\n` : '';
     const notifNote = who === 'kouider' && channel === 'message' && !image && typeof message === 'string'
       ? await import('../../notifications/tg-outbox.js').then(m => m.recentNotifNote(message)).catch(() => '') : '';
-    const said = `${ytNote}${notifNote}${heardNote}${dndNote ? `${dndNote}\n` : ''}${wakeNote ? `${wakeNote}\n` : ''}${gymNote ? `${gymNote}\n` : ''}${gps?.note ? `${gps.note}\n` : ''}${wa?.note ? `${wa.note}\n` : ''}${(message?.trim() || 'Voici une photo.').slice(0, 2000)}`;
+    const livreNote = who === 'kouider' && !image && message ? await import('../../integrations/livre.js').then(m => m.livreNote(message)).catch(() => '') : '';
+    const said = `${ytNote}${livreNote}${notifNote}${heardNote}${dndNote ? `${dndNote}\n` : ''}${wakeNote ? `${wakeNote}\n` : ''}${gymNote ? `${gymNote}\n` : ''}${gps?.note ? `${gps.note}\n` : ''}${wa?.note ? `${wa.note}\n` : ''}${(message?.trim() || 'Voici une photo.').slice(0, 2000)}`;
     // Message Telegram écrit (texte/photo) : pas de consigne « appel en cours »
     // Photo écrite (capture d'un billet, d'un document…) : boucle complète avec outils, pas la vision rapide de l'appel vidéo
     // Photo de Kouider : gardée 30 min pour l'outil forme (body_photo) s'il s'agit de son corps

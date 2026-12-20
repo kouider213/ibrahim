@@ -271,7 +271,7 @@ export default function FleetScreen({ actor = 'kouider' }: { actor?: string }) {
             setFormCar(null);
             setCars(cs => isNew ? [...cs, saved] : cs.map(c => c.id === saved.id ? saved : c));
             if (isNew) { setMsg(note ?? `✅ ${saved.name} ajoutée au site — ajoute les photos`, note ? 8000 : 3500); setGallery({ kind: 'car', id: saved.id, name: saved.name }); }
-            else setMsg('✅ Fiche mise à jour partout (site, Dzaryx)');
+            else setMsg(note ?? '✅ Fiche mise à jour partout (site, Dzaryx)', note ? 6000 : 3500);
           }}
         />
       )}
@@ -706,7 +706,18 @@ function Pills({ items, value, onChange }: { items: [string, string][]; value: s
     </div>
   );
 }
-const AGES: [string, string][] = [['21', '21 ans'], ['23', '23 ans'], ['25', '25 ans'], ['28', '28 ans'], ['30', '30 ans'], ['35', '35 ans']];
+// 20/12 (Kouider : « je dois pouvoir noter moi l'âge, pas seulement ce qu'il me propose, si je peux 18 je le ferai ») : de 18 ans, + case libre partout
+const AGES: [string, string][] = [['18', '18 ans'], ['19', '19 ans'], ['20', '20 ans'], ['21', '21 ans'], ['23', '23 ans'], ['25', '25 ans'], ['28', '28 ans'], ['30', '30 ans'], ['35', '35 ans']];
+const ageBad = (v: string) => v !== '' && !(Number(v) >= 18 && Number(v) <= 80);
+/** Âge : boutons rapides + n'importe quel âge de 18 à 80 écrit à la main. */
+function AgeField({ value, onChange, inherit }: { value: string; onChange: (v: string) => void; inherit?: string }) {
+  const items: [string, string][] = [...(inherit ? [['', inherit] as [string, string]] : []), ...AGES, ...(value && !AGES.some(a => a[0] === value) ? [[value, `${value} ans`] as [string, string]] : [])];
+  return <>
+    <Pills items={items} value={value} onChange={onChange} />
+    <input value={value} onChange={e => onChange(e.target.value.replace(/\D/g, '').slice(0, 2))} inputMode="numeric" placeholder="Ou écris l'âge : 18 à 80" aria-label="Autre âge" style={{ ...inputStyle, marginTop: 8, ...(ageBad(value) ? { borderColor: T.bad } : {}) }} />
+    {ageBad(value) && <div style={{ fontSize: 12.5, color: T.bad, marginTop: 6 }}>L'âge doit être entre 18 et 80 ans.</div>}
+  </>;
+}
 function RulesSheet({ rules, onClose, onSaved }: { rules: RentalRules; onClose: () => void; onSaved: (r: RentalRules) => void }) {
   const [age, setAge] = useState(String(rules.min_age));
   const [pass, setPass] = useState(rules.passport ? 'oui' : 'non');
@@ -722,8 +733,7 @@ function RulesSheet({ rules, onClose, onSaved }: { rules: RentalRules; onClose: 
   return (
     <Sheet title="Conditions de location" subtitle="Changé ici = changé partout : site, réponses aux clients, contrats" onClose={onClose}
       footer={<><Btn variant="ghost" onClick={onClose} style={{ flex: 1 }}>Annuler</Btn><Btn variant="primary" onClick={() => void save()} disabled={saving} style={{ flex: 2 }}>{saving ? 'Enregistrement…' : 'Changer partout'}</Btn></>}>
-      <Field label="Âge minimum, toutes les voitures"><Pills items={AGES} value={age} onChange={setAge} />
-        <input value={age} onChange={e => setAge(e.target.value.replace(/\D/g, '').slice(0, 2))} inputMode="numeric" aria-label="Autre âge" style={{ ...inputStyle, marginTop: 8 }} /></Field>
+      <Field label="Âge minimum, toutes les voitures"><AgeField value={age} onChange={setAge} /></Field>
       <Field label="Passeport du client"><Pills items={[['oui', 'On le garde'], ['non', 'On le rend']]} value={pass} onChange={setPass} /></Field>
       <div style={{ fontSize: 13, lineHeight: 1.45, color: T.muted, marginBottom: 12 }}>Caution, acompte, durée, kilomètres et assurance se règlent dans AGENCES.</div>
       {ok && n < 35 && <div style={{ fontSize: 13, lineHeight: 1.45, color: T.warn, marginBottom: 12 }}>Vérifie que l'assurance de chaque voiture accepte un conducteur de {n} ans.</div>}
@@ -754,7 +764,10 @@ function CarFormModal({ car, actor, onClose, onSaved }: { car: Car | null; actor
   const [who, setWho] = useState<string>('');            // '' = pas précisé, 'moi', ou id partenaire
   const [mode, setMode] = useState<'fixe' | 'pct'>('fixe');
   const [pct, setPct] = useState('');
-  const cities = useTowns(isNew ? actor : ''), [town, setTown] = useState('oran'), away = cities.find(x => x.id === town && x.id !== 'oran');   // 19/12 : ville de la nouvelle voiture
+  const cities = useTowns(actor), [town, setTown] = useState('oran'), away = cities.find(x => x.id === town && x.id !== 'oran');   // 19/12 : ville de la nouvelle voiture
+  // 20/12 : une voiture déjà au parc peut aussi changer de ville ici
+  const [town0, setTown0] = useState('oran');
+  useEffect(() => { if (car && cities.length) agencies.view().then(v => { const t = v.cars.find(x => x.id === car.id)?.agency ?? 'oran'; setTown(t); setTown0(t); }).catch(() => {}); }, [car, cities.length]);
   const link = car ? partners.flatMap(x => x.offers.filter(of => of.car_id === car.id).map(of => ({ p: x, of })))[0] : undefined;
   useEffect(() => {
     apiFetch<{ partners: PL[] }>('/api/partners').then(r => {
@@ -801,6 +814,7 @@ function CarFormModal({ car, actor, onClose, onSaved }: { car: Car | null; actor
   const save = async () => {
     if (!name.trim()) { setErr('Le nom est obligatoire.'); return; }
     if (c == null || c <= 0) { setErr('Mets le prix client par jour (en €).'); return; }
+    if (ageBad(ageR)) { setErr('L\'âge doit être entre 18 et 80 ans.'); return; }
     setSaving(true); setErr('');
     const payload: Record<string, unknown> = {
       name: name.trim(), category, fuel, transmission: box, seats: Number(seats) || 5,
@@ -820,7 +834,9 @@ function CarFormModal({ car, actor, onClose, onSaved }: { car: Car | null; actor
         const r = await business.updateCar(car.id, payload);
         await syncWho(car.id).catch(() => {});
         await syncRules(car.id);
-        onSaved(r.car ?? { ...car, ...payload } as Car, false);
+        let note: string | undefined;
+        if (town !== town0) await agencies.car(car.id, town).then(() => { note = away && !away.open ? `${car.name} : prévue pour ${away.city}, toujours louée à Oran jusqu'à l'ouverture` : `${car.name} : ${cities.find(x => x.id === town)?.city ?? 'Oran'}`; }).catch(() => { note = '⚠️ Voiture enregistrée, mais la ville n\'a pas changé : réessaie depuis AGENCES.'; });
+        onSaved(r.car ?? { ...car, ...payload } as Car, false, note);
       }
     } catch { setErr('Échec de l\'enregistrement. Réessaie.'); setSaving(false); }
   };
@@ -838,7 +854,7 @@ function CarFormModal({ car, actor, onClose, onSaved }: { car: Car | null; actor
       <Field label="Nom de la voiture">
         <input value={name} onChange={e => setName(e.target.value)} placeholder="ex. Clio 5 essence" style={inputStyle} />
       </Field>
-      {cities.length > 0 && <Field label="Ville"><Pills items={cities.map(x => [x.id, x.city] as [string, string])} value={town} onChange={setTown} /></Field>}
+      {cities.length > 0 && <Field label="Ville" hint={away && !away.open ? `${away.city} n'est pas encore ouverte : la voiture reste louée à Oran jusqu'à l'ouverture.` : undefined}><Pills items={cities.map(x => [x.id, `${x.city}${x.open ? '' : ' · en préparation'}`] as [string, string])} value={town} onChange={setTown} /></Field>}
       <Field label="Catégorie"><Pills items={CATS} value={category} onChange={setCategory} /></Field>
       <Field label="Carburant"><Pills items={[['essence', 'Essence'], ['diesel', 'Diesel'], ['hybride', 'Hybride']]} value={fuel} onChange={setFuel} /></Field>
       <Field label="Boîte"><Pills items={[['manuelle', 'Manuelle'], ['automatique', 'Automatique']]} value={box} onChange={setBox} /></Field>
@@ -863,7 +879,7 @@ function CarFormModal({ car, actor, onClose, onSaved }: { car: Car | null; actor
           <span style={{ fontSize: 20, fontWeight: 800, color: marge > 0 ? T.ok : T.bad }}>{marge > 0 ? '+' : ''}{fmt(marge)} €/j</span>
         </div>
       )}
-      {gen && <Field label="Âge minimum pour cette voiture" hint={ageR && Number(ageR) < 35 ? 'Vérifie que son assurance accepte cet âge.' : undefined}><Pills items={[['', `Comme les autres (${gen.min_age} ans)`], ...AGES.filter(a => a[0] !== String(gen.min_age) || a[0] === ageR), ...(ageR && !AGES.some(a => a[0] === ageR) ? [[ageR, `${ageR} ans`] as [string, string]] : [])]} value={ageR} onChange={setAgeR} /></Field>}
+      {gen && <Field label="Âge minimum pour cette voiture" hint={ageR && Number(ageR) < 35 ? 'Vérifie que son assurance accepte cet âge.' : undefined}><AgeField value={ageR} onChange={setAgeR} inherit={`Comme les autres (${gen.min_age} ans)`} /></Field>}
       {gen && <Field label="Passeport du client"><Pills items={[['', `Comme les autres (${gen.passport ? 'gardé' : 'rendu'})`], ['oui', 'On le garde'], ['non', 'On le rend']]} value={passR} onChange={setPassR} /></Field>}
       <Field label="Description (affichée sur le site, traduite en anglais/arabe)" hint={isNew && !desc ? 'Laisse vide : Dzaryx en écrit une automatiquement.' : undefined}>
         <textarea value={desc} onChange={e => setDesc(e.target.value)} rows={6} placeholder="Quelques lignes sur la voiture…" style={{ ...inputStyle, height: 'auto', minHeight: 130, resize: 'vertical', lineHeight: 1.45, paddingTop: 10 }} />

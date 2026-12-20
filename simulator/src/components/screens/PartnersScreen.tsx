@@ -9,6 +9,7 @@ import { btnStyle } from '../ui/Kit.tsx';
 import { Ico, Label } from '../ui/Icon.tsx';
 import { Pill } from '../ui/Pro.tsx';
 import { CityPicks } from '../ui/CityPicks.tsx';
+import { CondEditor, TypeCondEditor, condForm, typeForms, fromF, ageBad, condShort, type OfferCond, type TypeConds, type Kind } from './PartnerCond.tsx';
 
 // « PARTENAIRES » : Houari, Karim… et tout ce qu'ils proposent (véhicules, immobilier, services, activités),
 // avec photos, prix payé au partenaire, prix client et marge. Un véhicule « dans le PARC » se met à jour partout.
@@ -18,7 +19,7 @@ interface Offer {
   id: string; type: OfferType; title: string; description?: string; photos: string[];
   owner_price: number | null; client_price: number | null; unit: string; currency: 'EUR' | 'DZD';
   capacity?: number | null; location?: string; conditions?: string; available: boolean;
-  car_id?: string | null; property_id?: string | null;
+  car_id?: string | null; property_id?: string | null; cond?: OfferCond | null;
   commission_pct?: number | null; pct_from_partner?: boolean;
   sales?: Array<{ id: string; d: string; qty: number; client: number; owner: number; kouider: number; currency: 'EUR' | 'DZD'; eur: number; paid?: boolean }>;
 }
@@ -27,7 +28,7 @@ type Debt = { partner: string; id: string; EUR: number; DZD: number; sales: numb
 interface Partner {
   id: string; name: string; role?: string; status: string; phone?: string; whatsapp?: string; email?: string; city?: string; address?: string;
   payment_terms?: string; commission_pct?: number | null; deposit?: string; contract?: string; since?: string; rating?: number | null; notes?: string;
-  photo?: string; nickname?: string; share_karim?: boolean; show_karim?: boolean;
+  photo?: string; nickname?: string; share_karim?: boolean; show_karim?: boolean; cond?: TypeConds;
   offers: Offer[]; stats: { offers: number; byType: Partial<Record<OfferType, number>>; avgMarginPct: number | null; bilan?: Bilan };
 }
 
@@ -91,8 +92,8 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
   const [filter, setFilter] = useState<OfferType | 'all'>('all');
   const [toast, setToast] = useState('');
   const [busy, setBusy] = useState(false);
-  const [pForm, setPForm] = useState<{ id?: string; f: PartnerForm } | null>(null);
-  const [oForm, setOForm] = useState<{ id?: string; f: OfferForm; photos: string[] } | null>(null);
+  const [pForm, setPForm] = useState<{ id?: string; f: PartnerForm; cond?: Record<Kind, Record<string, string>> } | null>(null);
+  const [oForm, setOForm] = useState<{ id?: string; f: OfferForm; photos: string[]; cond?: Record<string, string> } | null>(null);
   const [zoom, setZoom] = useState<string | null>(null);
   const [sell, setSell] = useState<{ o: Offer; qty: string; total: string; date: string } | null>(null);
   const [debts, setDebts] = useState<Debt[]>([]);
@@ -119,9 +120,10 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
   const savePartner = async () => {
     if (!pForm) return;
     if (!pForm.f.name?.trim()) { say('❌ Le nom est obligatoire'); return; }
+    const pc = pForm.cond ?? typeForms(); if (Object.values(pc).some(ageBad)) { say('❌ L\'âge doit être entre 18 et 80 ans'); return; }
     setBusy(true);
     try {
-      const body = { ...pForm.f, share_karim: pForm.f.share_karim === 'true', show_karim: pForm.f.show_karim === 'true', commission_pct: pForm.f.commission_pct ? Number(pForm.f.commission_pct) : null, rating: pForm.f.rating ? Number(pForm.f.rating) : null };
+      const body = { ...pForm.f, share_karim: pForm.f.share_karim === 'true', show_karim: pForm.f.show_karim === 'true', commission_pct: pForm.f.commission_pct ? Number(pForm.f.commission_pct) : null, rating: pForm.f.rating ? Number(pForm.f.rating) : null, cond: Object.fromEntries(Object.entries(pc).map(([k, v]) => [k, fromF(v)])) };
       const r = await apiFetch<{ partner: Partner }>(pForm.id ? `/api/partners/${pForm.id}` : '/api/partners', { method: pForm.id ? 'PATCH' : 'POST', body: JSON.stringify(body) });
       say('✅ Partenaire enregistré'); setPForm(null); await load(); setOpenId(r.partner.id);
     } catch (e) { say(`❌ ${errText(e)}`); } finally { setBusy(false); }
@@ -134,10 +136,11 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
     if (!p || !oForm) return;
     const f = oForm.f;
     if (!f.title.trim()) { say('❌ Donne un nom à l\'offre'); return; }
+    const oc = oForm.cond ?? condForm(); if (ageBad(oc)) { say('❌ L\'âge doit être entre 18 et 80 ans'); return; }
     setBusy(true);
     try {
       const body = {
-        type: f.type, title: f.title, description: f.description, unit: f.unit, currency: f.currency, location: f.location, conditions: f.conditions, available: f.available,
+        type: f.type, title: f.title, description: f.description, unit: f.unit, currency: f.currency, location: f.location, conditions: f.conditions, available: f.available, cond: Object.keys(fromF(oc)).length ? fromF(oc) : null,
         client_price: f.client_price === '' ? null : nz(f.client_price),
         // % : on n'envoie pas de prix partenaire, le serveur le calcule ; même % que la fiche partenaire (nouvelle offre) → elle le suit
         ...(f.mode === 'marge' ? { owner_price: f.owner_price === '' ? null : nz(f.owner_price), ...(oForm.id ? { commission_pct: null } : {}) }
@@ -230,7 +233,9 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
           <div style={{ display: 'flex', gap: 4 }}>
             {[1, 2, 3, 4, 5].map(n => <button key={n} onClick={() => setPForm(x => x && { ...x, f: { ...x.f, rating: String(n) } })} style={{ ...btn('transparent', Number(f.rating ?? 0) >= n ? C.gold : C.muted), fontSize: 22, padding: '2px 4px' }}>★</button>)}
           </div>
-          <span style={label}>Notes (ce qu'il propose, ses conditions, ce qu'il faut savoir…)</span>
+          <span style={label}>Conditions de ce partenaire</span>
+          <TypeCondEditor value={pForm.cond ?? typeForms()} onChange={c => setPForm(x => x && { ...x, cond: c })} kinds={(pForm.id ? [...new Set(list?.find(x => x.id === pForm.id)?.offers.map(o => o.type) ?? [])] : []) as Kind[]} />
+          <span style={label}>Notes (ce qu'il propose, ce qu'il faut savoir…)</span>
           <textarea value={f.notes ?? ''} onChange={set('notes')} rows={4} style={{ ...input, resize: 'vertical' }} />
           <button onClick={() => void savePartner()} disabled={busy} style={{ ...btn(C.accent, '#ffffff'), width: '100%', marginTop: 16, padding: 13, fontSize: 14 }}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>
         </div>
@@ -296,7 +301,10 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
             <div><span style={label}>{f.type === 'vehicle' ? 'Places' : 'Capacité (pers.)'}</span><input value={f.capacity} onChange={e => set('capacity', e.target.value)} inputMode="numeric" style={input} /></div>
             <div><span style={label}>Lieu</span><input value={f.location} onChange={e => set('location', e.target.value)} placeholder="Oran, Aïn Turck…" style={input} /></div>
           </div>
-          <span style={label}>Conditions (caution, durée min., horaires, ce qui est inclus…)</span>
+          <span style={label}>Conditions de cette offre</span>
+          <div style={{ fontSize: 12.5, color: C.muted, lineHeight: 1.45, margin: '2px 0 8px' }}>Vide = conditions de {p?.name ?? 'ce partenaire'} pour ce type{condShort(p?.cond?.[f.type as Kind], f.type as Kind) ? ` (${condShort(p?.cond?.[f.type as Kind], f.type as Kind)})` : ', sinon celles de la ville'}.</div>
+          <CondEditor kind={f.type as Kind} value={oForm.cond ?? condForm()} onChange={c => setOForm(x => x && { ...x, cond: c })} inherit={p?.cond?.[f.type as Kind]} from="Partenaire" />
+          <span style={label}>Précisions (horaires, ce qui est inclus…)</span>
           <input value={f.conditions} onChange={e => set('conditions', e.target.value)} style={input} />
           {!oForm.id && f.type === 'vehicle' && <>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
@@ -351,7 +359,7 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
           <div style={{ display: 'flex', gap: 6, marginTop: 12, flexWrap: 'wrap' }}>
             {p.phone && <a href={`tel:${p.phone}`} style={{ ...btn(C.surface2, C.text), textDecoration: 'none' }}><Ico e="📞" />Appeler</a>}
             {(p.whatsapp || p.phone) && <a href={waLink(p.whatsapp || p.phone!)} target="_blank" rel="noreferrer" style={{ ...btn('#0a9a5e22', '#25D366'), textDecoration: 'none' }}>WhatsApp</a>}
-            <button onClick={() => setPForm({ id: p.id, f: Object.fromEntries(Object.entries(p).filter(([, v]) => typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean').map(([k, v]) => [k, String(v)])) as PartnerForm })} style={btn(C.surface2, C.accent)}><Ico e="✏️" />Modifier</button>
+            <button onClick={() => setPForm({ id: p.id, f: Object.fromEntries(Object.entries(p).filter(([, v]) => typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean').map(([k, v]) => [k, String(v)])) as PartnerForm, cond: typeForms(p.cond) })} style={btn(C.surface2, C.accent)}><Ico e="✏️" />Modifier</button>
             {!isKarim && <button onClick={() => void removePartner(p)} style={btn(C.surface2, C.red)}>🗑️</button>}
           </div>
           {(infos.some(([, v]) => v) || p.notes) && (
@@ -415,8 +423,9 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
                   </div>
                   {(o.sales?.length ?? 0) > 0 && <div style={{ fontSize: 12, marginTop: 6, color: C.green, fontWeight: 700 }}>{o.sales!.length} vente{o.sales!.length > 1 ? 's' : ''} · ton bénéfice {money(o.sales!.reduce((a, x) => a + x.kouider, 0), o.currency)}</div>}
                   <div style={{ color: C.muted, fontSize: 11.5, marginTop: 6 }}>par {o.unit}{o.capacity ? ` · ${o.capacity} ${o.type === 'vehicle' ? 'places' : 'pers.'}` : ''}{o.location ? ` · ${o.location}` : ''}{o.conditions ? ` · ${o.conditions}` : ''}</div>
+                  {condShort({ ...p.cond?.[o.type as Kind], ...(o.cond ?? {}) }, o.type as Kind) && <div style={{ color: C.gold, fontSize: 11.5, marginTop: 4 }}>📋 {condShort({ ...p.cond?.[o.type as Kind], ...(o.cond ?? {}) }, o.type as Kind)}</div>}
                   <div style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
-                    <button onClick={() => setOForm({ id: o.id, photos: [], f: { ...EMPTY_OFFER, type: o.type, title: o.title, description: o.description ?? '', owner_price: o.owner_price != null ? String(o.owner_price) : '', client_price: o.client_price != null ? String(o.client_price) : '', unit: o.unit, currency: o.currency, capacity: o.capacity != null ? String(o.capacity) : '', location: o.location ?? '', conditions: o.conditions ?? '', available: o.available, ...offerMode(o, p) } })} style={btn(C.surface2, C.accent)}><Ico e="✏️" />Modifier</button>
+                    <button onClick={() => setOForm({ id: o.id, photos: [], f: { ...EMPTY_OFFER, type: o.type, title: o.title, description: o.description ?? '', owner_price: o.owner_price != null ? String(o.owner_price) : '', client_price: o.client_price != null ? String(o.client_price) : '', unit: o.unit, currency: o.currency, capacity: o.capacity != null ? String(o.capacity) : '', location: o.location ?? '', conditions: o.conditions ?? '', available: o.available, ...offerMode(o, p) }, cond: condForm(o.cond) })} style={btn(C.surface2, C.accent)}><Ico e="✏️" />Modifier</button>
                     {!isKarim && <button onClick={() => setSell({ o, qty: '1', total: '', date: ymdBxl() })} style={btn(`color-mix(in srgb, ${C.green} 14%, transparent)`, C.green)}>💰 Vendre</button>}
                     <label style={{ ...btn(C.surface2, C.text), display: 'inline-block' }}><Ico e="📷" />Photos<input type="file" accept="image/*" multiple hidden onChange={e => void addPhotos(o, e.target.files)} /></label>
                     <button onClick={() => void removeOffer(o)} style={btn(C.surface2, C.red)}>🗑️</button>
