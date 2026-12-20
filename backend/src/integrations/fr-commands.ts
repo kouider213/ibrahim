@@ -372,6 +372,7 @@ async function weather(raw: string): Promise<Direct | null> {
   const t = strip(raw);
   if (raw.length > 160 || !/\b(quel temps|la meteo|meteo|il va pleuvoir|il pleut|il fait (froid|chaud|beau)|temperature|il va faire)\b/.test(t)) return null;
   if (/\b(business|resa|reservations?|clients?|ventes?|chiffres?|marche|moral|humeur|ambiance)\b/.test(t)) return null;   // « la météo du business » ≠ la météo
+  if (/\b(idees?|activites?|quoi faire|on fait quoi|sortie|propose|conseille)\b/.test(t)) return null;   // 20/12 : « une idée d'activité avec Ibrahim, il pleut » → le cerveau, pas la météo seule
   const w = parseWhen(raw);
   const today = localNow().date;
   const day = w.date ?? today;
