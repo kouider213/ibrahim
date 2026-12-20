@@ -50,7 +50,9 @@ def load_env(path: Path) -> None:
         line = line.strip()
         if line and not line.startswith('#') and '=' in line:
             k, v = line.split('=', 1)
-            os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+            # 20/12 : ce fichier passe AVANT l'environnement de pm2. Un redémarrage lancé depuis le projet avait laissé
+            # BACKEND_URL=localhost → messages et appels sur la copie de travail du VPS (mails illisibles) pendant 11 h.
+            os.environ[k.strip()] = v.strip().strip('"').strip("'")
 
 
 load_env(HERE / '.env')
@@ -632,11 +634,22 @@ async def on_end(_, update: StreamEnded) -> None:
         st.speaking_until = min(st.speaking_until, time.monotonic() + 0.3)
 
 
+async def hung_up_early(actor: str, user_id: int, st: CallState, ans: dict) -> bool:
+    """Il a raccroché pendant que la voix se préparait : surtout ne pas composer. 20/12 12h11 : Dzaryx le rappelait au moment
+    où il rappelait lui-même → « occupé », et il devait s'y reprendre à deux fois."""
+    if active.get(user_id) is st:
+        return False
+    log.info('%s a raccroché avant la réponse → je ne compose pas', actor)
+    if ans.get('incoming'):                # le motif en attente vient d'être retiré du serveur : il le reçoit par écrit
+        await missed_call(actor, user_id, ans.get('text') or '', None, why='muet')
+    return True
+
+
 async def start_call(actor: str, user_id: int) -> None:
     if user_id in active:
         return
     last_call[user_id] = time.monotonic()
-    active[user_id] = CallState(actor)
+    st = active[user_id] = CallState(actor)
     asyncio.create_task(tg_live(True))
     if REALTIME and not CLAUDE_CALLS.exists() and await start_realtime(actor, user_id):
         return
@@ -645,13 +658,19 @@ async def start_call(actor: str, user_id: int) -> None:
         # answer = phrase d'accueil (motif de l'appel en attente, sinon "je t'écoute") + retire l'attente
         ans = await api('/api/call/answer', {}, actor)
         log.info('appel %s → %r', actor, ans.get('text'))
+        if await hung_up_early(actor, user_id, st, ans):
+            return
         mark_call(user_id, actor, ans.get('text') or '', bool(ans.get('incoming')))
         await say(user_id, ans.get('audio'), first=True)
     except Exception as e:
         log.error('appel %s impossible: %s', actor, e)
-        active.pop(user_id, None)
+        mine = active.get(user_id) is st      # sinon un autre appel a déjà commencé : on n'y touche pas
+        if mine:
+            active.pop(user_id, None)
         if ans and ans.get('incoming'):
             await missed_call(actor, user_id, ans.get('text') or '', e)
+        if not mine:
+            return
         try:
             await calls.leave_call(user_id)
         except Exception:
@@ -857,7 +876,10 @@ async def start_realtime(actor: str, user_id: int) -> bool:
     except Exception as e:
         log.error('voix temps réel indisponible (%s) → ancienne voix', e)
         await rt.close()
-        return False
+        return active.get(user_id) is not st      # raccroché entre-temps : rien à basculer sur l'ancienne voix
+    if await hung_up_early(actor, user_id, st, ans):
+        await rt.close()
+        return True
     st.rt = rt
     rt.on_stall = lambda why: switch_to_claude(user_id, rt, why)
     rt.send_text = lambda text: app.send_message(user_id, text[:4000])
@@ -892,9 +914,13 @@ async def start_realtime(actor: str, user_id: int) -> bool:
     except Exception as e:
         log.error('appel %s impossible: %s', actor, e)
         await rt.close()
-        active.pop(user_id, None)
+        mine = active.get(user_id) is st
+        if mine:
+            active.pop(user_id, None)
         if st.outgoing:
             await missed_call(actor, user_id, greeting, e)
+        if not mine:                              # un nouvel appel est déjà en ligne : ne pas le couper
+            return True
         try:
             await calls.leave_call(user_id)
         except Exception:
