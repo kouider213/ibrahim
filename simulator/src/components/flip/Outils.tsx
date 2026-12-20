@@ -13,7 +13,7 @@ export function Estimer({ cfg, associe }: { cfg: Cfg; associe: string | null }) 
   return <>
     <Panel title="Combien elle vaut ?">
       {f('model', 'Marque et modèle', 'Toyota Yaris', true)}<datalist id="flip-models">{cfg.models.map(m => <option key={m} value={m} />)}</datalist>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 10 }}>{f('year', 'Année', '2012')}{f('km', 'Kilomètres', '140 000')}{f('price', 'Prix demandé', 'facultatif')}</div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 10 }}>{f('year', 'Année', '2012')}{f('km', 'Km', '140000')}{f('price', 'Prix (€)', '')}</div>
       <div style={{ display: 'flex', gap: 8, marginBottom: 14, flexWrap: 'wrap' }}>{['Essence', 'Diesel', 'Hybride'].map(x => <Pill key={x} on={fuel === x} onClick={() => setFuel(x)}>{x}</Pill>)}</div>
       <Btn variant="primary" disabled={busy || !v.model.trim() || !v.year.trim()} onClick={() => void run()} style={{ width: '100%' }}>{busy ? 'Je compare les annonces…' : 'Estimer'}</Btn>
     </Panel>

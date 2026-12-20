@@ -1,4 +1,4 @@
-import { stripCtx } from './strip-ctx.js';
+import { isCarCapital, stripCtx } from './strip-ctx.js';
 /**
  * IL VOIT L'AVENIR (Jarvis 4, 28/10/2026)
  *  - SIMULATION DE DEMAIN (21h) : agenda + routine + séance + locations + vols + prières + trajets + énergie → les
@@ -245,9 +245,9 @@ export function parseLifeGoalCommand(raw: string): LifeGoalCommand | null {
     return Number.isFinite(v) ? v : null;
   };
   const question = /\?\s*$|combien|o[ùu] j.en suis|bilan|point sur/i.test(msg);
-  if (!question && /[ée]parg|de c[ôo]t[ée]/i.test(msg) && !/heure|minute|\bmin\b|\bkm\b|calorie|\bkg\b/i.test(msg)) {
+  if (!question && !isCarCapital(msg) && /[ée]parg|de c[ôo]t[ée]/i.test(msg) && !/heure|minute|\bmin\b|\bkm\b|calorie|\bkg\b/i.test(msg)) {
     const v = num(/(\d{1,3}(?:[\s.\u202f]\d{3})+|\d+(?:[.,]\d+)?)\s*(k\b)?/i);
-    if (v !== null && v >= 10 && v <= 10_000_000) return { kind: 'epargne', value: Math.round(v), add: /\b(mis|remis|rajout|ajout|ajoute|plus)\b|\+/i.test(msg) };
+    if (v !== null && v >= 10 && v <= 10_000_000) return { kind: 'epargne', value: Math.round(v), add: /\b(mis|mets?|mettre|remis|remets?|rajout|ajout|ajoute|plus)\b|\+/i.test(msg) };
   }
   if (!question && /je p[eè]se|\bpoids\b|pes[ée]e?\b/i.test(msg)) {
     const v = num(/(\d{2,3}(?:[.,]\d{1,2})?)\s*()(?:kg|kilos?)?/i);

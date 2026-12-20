@@ -9,12 +9,13 @@ import DealSheet from '../flip/DealSheet.tsx';
 import { ClientPanel } from '../flip/ClientSearch.tsx';
 import ClientForm from '../flip/ClientForm.tsx';
 import OfferCard from '../flip/OfferCard.tsx';
+import CapitalPanel from '../flip/CapitalPanel.tsx';
 import { Estimer, Marche } from '../flip/Outils.tsx';
 import { ETAT, ErrBox, Small, Warn, ago, num, optName, post, saveFile, signed, type Cfg, type Client, type Data, type Deal, type Etat, type Offer, type Who } from '../flip/shared.tsx';
 
 // ACHAT-REVENTE (18/12, Kouider : « que Dzaryx cherche sur AutoScout et 2ememain des voitures pas chères et les revendre, avec Karim » ;
 // 19/12 : « boost au maximum, le plus pro possible »). Quatre vues : à saisir, ses voitures, estimer, marché. Fiches dans components/flip/.
-type Tab = 'affaires' | 'clients' | 'voitures' | 'estimer' | 'marche';
+type Tab = 'capital' | 'affaires' | 'clients' | 'voitures' | 'estimer' | 'marche';
 type Sort = 'note' | 'gain' | 'vite' | 'prix' | 'pres';
 const SORTS: Array<[Sort, string, (o: Offer) => number]> = [['note', 'Meilleure note', o => -(o.ana?.score ?? 0)], ['gain', 'Plus gros bénéfice', o => -(o.est?.profit ?? -9999)], ['vite', 'Plus vite vendue', o => o.est?.delai.jours ?? 99], ['prix', 'Moins chère', o => o.price], ['pres', 'Plus proche', o => o.dist ?? 9999]];
 
@@ -53,11 +54,12 @@ export default function FlipScreen() {
     <Screen toast={toast} header={<>
       <PageHeader eyebrow="AutoScout24 et 2ememain" title="Achat-revente" compact subtitle={d ? (d.scanning ? 'Recherche en cours, 6 à 10 minutes' : d.at ? `Dernier passage ${ago(d.at)}, ${d.looked.toLocaleString('fr-FR')} annonces` : 'Aucune recherche encore faite') : 'Voitures pas chères à revendre'}
         right={<div style={{ display: 'flex', gap: 8 }}>{d?.me === 'kouider' && <HeadBtn icon="⚙️" label="Réglages de la recherche" onClick={() => setCfgOpen(true)} />}<HeadBtn icon="↻" label="Relancer la recherche" busy={!!d?.scanning} onClick={() => { if (!d?.scanning) void scan(); }} /></div>} />
-      {d && <Tabs<Tab> items={[{ id: 'affaires', label: 'À saisir', count: d.offers.filter(o => o.good).length }, { id: 'clients', label: 'Clients', count: d.clients?.length ?? 0 }, { id: 'voitures', label: d.associe ? 'Nos voitures' : 'Mes voitures', count: d.deals.filter(x => x.etat !== 'laissee').length }, { id: 'estimer', label: 'Estimer' }, { id: 'marche', label: 'Marché' }]} value={tab} onChange={setTab} />}
+      {d && <Tabs<Tab> items={[{ id: 'affaires', label: 'À saisir', count: d.offers.filter(o => o.good).length }, { id: 'clients', label: 'Clients', count: d.clients?.length ?? 0 }, { id: 'voitures', label: d.associe ? 'Nos voitures' : 'Mes voitures', count: d.deals.filter(x => x.etat !== 'laissee').length }, ...(d.me === 'kouider' ? [{ id: 'capital' as const, label: 'Capital' }] : []), { id: 'estimer', label: 'Estimer' }, { id: 'marche', label: 'Marché' }]} value={tab} onChange={setTab} />}
     </>}>
       {err && !d ? <Empty icon="⚠️" title="Page indisponible" text={err} action={<Btn onClick={() => void load()}>Réessayer</Btn>} /> : !d ? <SkeletonCards count={6} height={78} /> : <>
       <ErrBox t={err} />
-      {tab === 'affaires' ? <>
+      {tab === 'capital' ? <CapitalPanel d={d} say={say} reload={load} onSearch={() => setTab('affaires')} />
+      : tab === 'affaires' ? <>
         {d.notes.length > 0 && <Panel><Warn l={d.notes} /></Panel>}
         <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}><Btn variant="primary" onClick={() => setLinking(true)} style={{ flex: 1.6 }}>Analyser un lien</Btn>{d.offers.length > 1 && <Btn onClick={() => setPick(p => (p ? null : []))} style={{ flex: 1 }}>{pick ? 'Annuler' : 'Comparer'}</Btn>}</div>
         {pick && <Panel><div style={{ fontSize: 14.5, lineHeight: 1.45, marginBottom: chosen.length ? 10 : 0 }}>{chosen.length ? chosen.map(o => `${o.model} ${o.year ?? ''}`).join(', ') : 'Touche 2 ou 3 voitures dans la liste.'}</div>{chosen.length > 0 && <Btn variant="primary" disabled={chosen.length < 2} onClick={() => setComparing(true)} style={{ width: '100%' }}>{chosen.length < 2 ? 'Encore une' : `Comparer les ${chosen.length}`}</Btn>}</Panel>}
@@ -74,7 +76,7 @@ export default function FlipScreen() {
         {d.offers.length > 0 && <Small>En gros, le prix du vendeur. Sur la photo, la note sur 100. « Pour toi » : ce qu'il te reste une fois le transport, la plaque, l'assurance, le contrôle technique et les réparations payés, avant impôts. C'est une estimation : va voir la voiture avant de payer.</Small>}
       </> : tab === 'clients' ? <ClientPanel l={d.clients ?? []} row={row} label={label} onNew={() => setCmd('new')} onEdit={setCmd} onDelete={c => void drop(c)} />
       : tab === 'voitures' ? <>
-        <StatStrip items={[{ label: 'Bénéfice', value: money(d.total.gain), sub: `${d.total.vendues} vendue${d.total.vendues > 1 ? 's' : ''}`, color: d.total.gain > 0 ? T.ok : undefined }, { label: 'Argent bloqué', value: money(d.total.bloque) }, { label: 'Durée moyenne', value: d.total.jours != null ? `${d.total.jours} j` : '—' }]} />
+        <StatStrip items={[{ label: 'Bénéfice', value: money(d.total.gain), sub: `${d.total.vendues} vendue${d.total.vendues > 1 ? 's' : ''}`, color: d.total.gain > 0 ? T.ok : undefined }, { label: 'Bloqué', value: money(d.total.bloque) }, { label: 'Durée', value: d.total.jours != null ? `${d.total.jours} j` : '—' }]} />
         {(['en_vente', 'achetee', 'a_voir', 'vendue', 'laissee'] as Etat[]).map(e => { const l = d.deals.filter(x => x.etat === e); return l.length ? <List key={e} title={ETAT[e].label}>{l.map(x => { const g = x.math.gain ?? x.math.prevu;
           return <Item key={x.id} icon="car" color={ETAT[e].col} title={x.title} onClick={() => setDealId(x.id)} sub={[x.visite && e === 'a_voir' ? `visite ${new Date(`${x.visite.d}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })} à ${x.visite.h.replace(':', 'h')}` : '', x.conseil ? `baisse conseillée : ${money(x.conseil.prix)}` : x.achat != null ? `coût ${money(x.math.cout)}` : x.partie ? 'annonce retirée' : x.avant && x.demande && x.demande < x.avant ? `baissée à ${money(x.demande)}` : x.demande != null ? `demandée ${money(x.demande)}` : 'prix à noter', x.math.jours != null ? `${x.math.jours} j` : '', x.shared ? `avec ${d.associe}` : ''].filter(Boolean).join(' · ')}
             value={g != null ? signed(g) : x.max != null && e === 'a_voir' ? money(x.max) : undefined} valueSub={g != null ? (x.math.gain != null ? (g < 0 ? 'perte' : 'bénéfice') : 'prévu') : x.max != null && e === 'a_voir' ? 'maximum' : undefined} valueColor={g != null ? (g > 0 ? T.ok : T.bad) : undefined} chevron />; })}</List> : null; })}
@@ -85,7 +87,7 @@ export default function FlipScreen() {
       </> : tab === 'estimer' ? <Estimer cfg={d.cfg} associe={d.associe} /> : <Marche d={d} onModel={m => { setQ(m); setFresh(false); setTab('affaires'); }} onUnhide={() => void unhide()} />}</>}
 
       {comparing && chosen.length > 1 && <CompareSheet l={chosen} onClose={() => setComparing(false)} onOpen={o => { setComparing(false); setPick(null); setOffer(o); }} />}
-      {offer && d && <OfferSheet key={offer.id} o={offer} nom={d.me === 'karim' ? 'Kouider' : d.associe ?? 'Karim'} label={label} onStatut={load} say={say} analyse={analyse} onClose={() => setOffer(null)} onHide={() => void hide(offer)} onFollow={() => void follow(offer)} />}
+      {offer && d && <OfferSheet key={offer.id} dispo={d.capital?.on ? d.capital.dispo : undefined} o={offer} nom={d.me === 'karim' ? 'Kouider' : d.associe ?? 'Karim'} label={label} onStatut={load} say={say} analyse={analyse} onClose={() => setOffer(null)} onHide={() => void hide(offer)} onFollow={() => void follow(offer)} />}
       {deal && d && <DealSheet key={deal.id} d={deal} data={d} say={say} reload={load} onClose={() => setDealId(null)} />}
       {cmd && d && <ClientForm c={cmd === 'new' ? null : cmd} cfg={d.cfg} cat={d.catalogue} mine={d.me === 'kouider'} onClose={() => setCmd(null)} onDone={async () => { setCmd(null); await load(); setTab('clients'); say('Je cherche, 1 à 3 minutes'); }} />}
       {linking && <LinkSheet analyse={analyse} onClose={() => setLinking(false)} onDone={o => { setLinking(false); setOffer(o); }} />}

@@ -7,6 +7,9 @@
 
 ## Bugs Ouverts 🔴
 
+### B085 — « je mets 200 € de côté » remplaçait toute l'épargne ✅ FIXÉ (20/12)
+« mets » n'était pas compris comme un ajout (`foresight.ts`). L'argent des voitures est aussi séparé (`isCarCapital`).
+
 ### B084 — Prix d'une réservation changé en corrigeant un nom, un jour de trop depuis PARC ✅ FIXÉ (20/12)
 Total recalculé à chaque modification ; jour du retour facturé dans le calendrier du PARC. `editMoney()`, `nights()`.
 

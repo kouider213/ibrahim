@@ -1,4 +1,4 @@
-import { stripCtx } from './strip-ctx.js';
+import { isCarCapital, stripCtx } from './strip-ctx.js';
 // ARGENT EN DIRECT (02/11/2026, Kouider : « Dzaryx invente des chiffres ; je lui dis ce que je gagne, il doit l'enregistrer,
 // savoir ce que j'ai gagné hier / aujourd'hui, quel jour je gagne le plus, et donner les VRAIS chiffres : salaire, capital 15k,
 // cash… »). Constat : « hier je fais 300 € avec le snus, je suis à 2 400 € en cash » → le cerveau a répondu « ✅ Noté » SANS
@@ -132,6 +132,7 @@ function parseCashOut(msg: string, today: string): MoneyCommand['out'] | null {
 export function parseMoneyCommand(raw: string): MoneyCommand | null {
   let msg = raw;
   msg = stripCtx(msg);
+  if (isCarCapital(msg)) return null;   // son capital achat-revente : outil capital_voitures
   msg = msg.replace(/^CONFIRM[ÉE] AU T[ÉE]L[ÉE]PHONE\s*:\s*/i, '').trim();
   msg = msg.replace(/[’‘`´]/g, "'").replace(/\bsnu\b/gi, 'snus');
   // 06/11 fautes SMS : « cmb jai gagné ojd »
