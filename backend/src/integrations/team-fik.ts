@@ -11,7 +11,7 @@
  *  3. Messages entre associés : outil equipe_fik (« dis à Karim que… » / « préviens Kouider que… »).
  */
 import { kvGet, kvSet } from './app-store.js';
-import { assocName, assocActive } from '../auth/associate.js';
+import { assocName, assocInFik } from '../auth/associate.js';
 import { mentionsHiddenCar } from './supabase.js';
 import { sectionOpen } from '../auth/assoc-scope.js';
 
@@ -128,7 +128,7 @@ const label = (w: TeamWho) => (w === 'kouider' ? 'Kouider' : assocName());
 
 /** Bloc de contexte pour le cerveau de `forWho` : ce que l'autre associé a fait + ses messages non lus. */
 export async function teamContextFor(forWho: TeamWho, hours = 48): Promise<string> {
-  if (!assocActive()) return '';   // 30/11 : pas d'associé actif → pas d'équipe
+  if (!assocInFik()) return '';   // 30/11 : pas d'associé actif → pas d'équipe
   const since = Date.now() - hours * 3_600_000;
   const done = (await logFor(forWho)).filter(e => Date.parse(e.at) > since).slice(-15);
   const tasks = forWho === 'karim' ? await import('./taches.js').then(m => m.tachesFik()).then(t => [...t.late, ...t.today, ...t.upcoming, ...t.nodate].slice(0, 12)).catch(() => []) : [];
@@ -170,7 +170,7 @@ export const equipeFikTool = {
 
 export async function equipeFik(input: Record<string, unknown>, from: TeamWho): Promise<string> {
   const to = other(from);
-  if (!assocActive()) return 'Aucun associé actif pour l\'instant : active-le dans Réglages › Associé de l\'app.';
+  if (!assocInFik()) return 'Aucun associé actif pour l\'instant : active-le dans Réglages › Associé de l\'app.';
   if (input['action'] === 'journal') {
     const days = Math.min(7, Math.max(1, Number(input['days'] ?? 2)));
     const since = Date.now() - days * 86_400_000;

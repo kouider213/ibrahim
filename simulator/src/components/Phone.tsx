@@ -83,7 +83,7 @@ type Actor = 'kouider' | 'houari' | 'karim';
 const KARIM_ALL: Page[] = ['notifs', 'studio', 'planning', 'gestion', 'aujourdhui', 'voice', 'text', 'leads', 'fleet', 'immo', 'vente', 'revenue', 'clients', 'bookings', 'partners', 'sites', 'tiktok', 'devis', 'voucher', 'reponse', 'demarchage', 'reviews', 'reengage', 'parrainage', 'social', 'pricing', 'blog', 'newsletter', 'calendar', 'options', 'flip', 'settings', 'plus'];
 // 18/12 soir : page cachée tant que Kouider n'a pas ouvert la rubrique (le serveur est fermé aussi)
 const PAGE_SECTION: Partial<Record<Page, string>> = { calendar: 'agenda', reviews: 'site', parrainage: 'site', newsletter: 'site', blog: 'site', reengage: 'locations', demarchage: 'demarchage', sites: 'sites', tiktok: 'tiktok', social: 'tiktok', gestion: 'gestion', pricing: 'parc' };
-const karimSees = (p: Page): boolean => KARIM_ALL.includes(p) && (!PAGE_SECTION[p] || !!getAssoc().open?.includes(PAGE_SECTION[p]!));
+const karimSees = (p: Page): boolean => getAssoc().lite ? p === 'voice' || p === 'text' : KARIM_ALL.includes(p) && (!PAGE_SECTION[p] || !!getAssoc().open?.includes(PAGE_SECTION[p]!));
 
 
 const TABS: Array<{ id: Page; icon: string; label: string; kouiderOnly?: boolean; houariOnly?: boolean; group?: 'tool' }> = [

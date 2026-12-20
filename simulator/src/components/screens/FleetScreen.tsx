@@ -769,7 +769,12 @@ function CarFormModal({ car, actor, onClose, onSaved, onDeleted }: { car: Car | 
   const cities = useTowns(actor), [town, setTown] = useState('oran'), away = cities.find(x => x.id === town && x.id !== 'oran');   // 19/12 : ville de la nouvelle voiture
   // 20/12 : une voiture déjà au parc peut aussi changer de ville ici
   const [town0, setTown0] = useState('oran');
-  useEffect(() => { if (car && cities.length) agencies.view().then(v => { const t = v.cars.find(x => x.id === car.id)?.agency ?? 'oran'; setTown(t); setTown0(t); }).catch(() => {}); }, [car, cities.length]);
+  // 20/12 : partenaires proposés = ceux de la ville choisie (et ceux dont la ville n'est pas encore dans AGENCES)
+  const [byTown, setByTown] = useState<{ m: Record<string, string[]>; loose: string[] } | null>(null);
+  useEffect(() => { if (cities.length) agencies.view().then(v => {
+    if (car) { const t = v.cars.find(x => x.id === car.id)?.agency ?? 'oran'; setTown(t); setTown0(t); }
+    if (v.content) setByTown({ m: Object.fromEntries(Object.entries(v.content.cities).map(([id, c]) => [id, c.partners.map(x => x.id)])), loose: v.content.loose.partners.map(x => x.id) });
+  }).catch(() => {}); }, [car, cities.length]);
   const link = car ? partners.flatMap(x => x.offers.filter(of => of.car_id === car.id).map(of => ({ p: x, of })))[0] : undefined;
   useEffect(() => {
     apiFetch<{ partners: PL[] }>('/api/partners').then(r => {
@@ -789,6 +794,9 @@ function CarFormModal({ car, actor, onClose, onSaved, onDeleted }: { car: Car | 
     if (ageR === (x?.min_age != null ? String(x.min_age) : '') && passR === (x?.passport == null ? '' : x.passport ? 'oui' : 'non')) return;
     await business.setCarRules({ car_id: id, min_age: ageR ? Number(ageR) : null, passport: passR ? passR === 'oui' : null });
   };
+  const inTown = (id: string) => !byTown || id === link?.p.id || byTown.loose.includes(id) || (byTown.m[town] ?? []).includes(id);
+  const shownPartners = partners.filter(x => inTown(x.id));
+  useEffect(() => { if (who && who !== 'moi' && !inTown(who)) setWho(''); }, [town, byTown]);   // ville changée : le partenaire d'une autre ville n'est plus choisi
   const c = client ? Number(client) : null;
   const o = who === 'moi' ? 0 : mode === 'pct' && c != null && pct !== '' ? Math.round(c * (1 - Number(pct) / 100) * 100) / 100 : owner ? Number(owner) : null;
   const marge = o != null && c != null ? c - o : null;
@@ -872,13 +880,14 @@ function CarFormModal({ car, actor, onClose, onSaved, onDeleted }: { car: Car | 
       <Field label="Nom de la voiture">
         <input value={name} onChange={e => setName(e.target.value)} placeholder="ex. Clio 5 essence" style={inputStyle} />
       </Field>
+      {cities.length === 0 && actor === 'kouider' && <Field label="Ville" hint="Une seule ville pour l’instant. Ajoute une ville dans AGENCES pour pouvoir choisir ici."><Pills items={[['oran', 'Oran']]} value="oran" onChange={() => {}} /></Field>}
       {cities.length > 0 && <Field label="Ville" hint={away && !away.open ? `${away.city} n'est pas encore ouverte : la voiture reste louée à Oran jusqu'à l'ouverture.` : undefined}><Pills items={cities.map(x => [x.id, `${x.city}${x.open ? '' : ' · en préparation'}`] as [string, string])} value={town} onChange={setTown} /></Field>}
       <Field label="Catégorie"><Pills items={CATS} value={category} onChange={setCategory} /></Field>
       <Field label="Carburant"><Pills items={[['essence', 'Essence'], ['diesel', 'Diesel'], ['hybride', 'Hybride']]} value={fuel} onChange={setFuel} /></Field>
       <Field label="Boîte"><Pills items={[['manuelle', 'Manuelle'], ['automatique', 'Automatique']]} value={box} onChange={setBox} /></Field>
       <Field label="Places"><Pills items={[['4', '4'], ['5', '5'], ['7', '7'], ['9', '9']]} value={seats} onChange={setSeats} /></Field>
-      <Field label="À qui est la voiture ?">
-        <Pills items={[...partners.map(x => [x.id, x.name] as [string, string]), ['moi', 'À moi']]} value={who} onChange={v => { setWho(v); const pp = partners.find(x => x.id === v); if (pp?.commission_pct != null && !link) { setMode('pct'); setPct(String(pp.commission_pct)); } }} />
+      <Field label="À qui est la voiture ?" hint={cities.length && byTown && shownPartners.length < partners.length ? `Partenaires de ${cities.find(x => x.id === town)?.city ?? 'cette ville'} seulement.${shownPartners.length ? '' : ' Aucun pour l’instant : ajoute-le dans PARTENAIRES avec cette ville.'}` : undefined}>
+        <Pills items={[...shownPartners.map(x => [x.id, x.name] as [string, string]), ['moi', 'À moi']]} value={who} onChange={v => { setWho(v); const pp = partners.find(x => x.id === v); if (pp?.commission_pct != null && !link) { setMode('pct'); setPct(String(pp.commission_pct)); } }} />
       </Field>
       {who !== 'moi' && <Field label="Comment tu gagnes ?"><Pills items={[['fixe', 'Prix fixe au proprio'], ['pct', 'Mon % du prix client']]} value={mode} onChange={v => setMode(v as 'fixe' | 'pct')} /></Field>}
       <div style={{ display: 'grid', gridTemplateColumns: who === 'moi' ? '1fr' : '1fr 1fr', gap: 10 }}>

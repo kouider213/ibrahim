@@ -4,7 +4,7 @@ import { FlipError, flipAct, flipAdd, flipAnalyse, flipCote, flipDeal, flipDeals
 import { orderDel, orderHide, orderStart, orderStatut, readWish } from '../../integrations/flip-order.js';
 import { contractPdf, registerXlsx, saleAd } from '../../integrations/flip-docs.js';
 import { capitalAct } from '../../integrations/flip-capital.js';
-import { assocActive, assocName, inAssociateContext } from '../../auth/associate.js';
+import { assocInFik, assocName, inAssociateContext } from '../../auth/associate.js';
 
 // Page ACHAT-REVENTE (18/12) : Kouider + son associé (qui ne voit que les voitures partagées).
 const router = Router();
@@ -36,7 +36,7 @@ router.post('/photo', on(b => flipPhoto(b['u'])));
 router.post('/unhide', on(() => flipUnhide()));
 router.post('/cote', on(b => flipCote(b)));
 // Documents : annonce prête, contrat PDF (rien n'est gardé), registre Excel
-router.post('/registre', on(async () => registerXlsx(await flipDeals(), assocActive() ? assocName() : null)));
+router.post('/registre', on(async () => registerXlsx(await flipDeals(), assocInFik() ? assocName() : null)));
 router.post('/deals/:id/annonce', on(async (_b, p) => saleAd(await flipDeal(p['id']!))));
 router.post('/deals/:id/contrat', on(async (b, p) => contractPdf(await flipDeal(p['id']!), b)));
 router.post('/cfg', on(async b => ({ cfg: await setFlipCfg(b) })));

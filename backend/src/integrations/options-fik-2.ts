@@ -7,7 +7,7 @@ import { condFor, ruleText } from './rental-rules.js';
 import { carPlace } from './agencies-core.js';
 import type { Kit, Field } from './options-fik.js';
 import { supabase } from './supabase.js';
-import { inAssociateContext, assocName, assocActive } from '../auth/associate.js';
+import { inAssociateContext, assocName, assocInFik } from '../auth/associate.js';
 import { getScope, SECTIONS, idsOf, itemMode } from '../auth/assoc-scope.js';
 
 interface Prop { id: string; title: string | null; name: string | null; type: string | null; transaction: string | null; status: string | null; price: number | null; price_type: string | null; currency: string | null; city: string | null; district: string | null; surface: number | null; bedrooms: number | null; description: string | null; image_url: string | null }
@@ -35,7 +35,7 @@ export function registerMore(K: Kit): void {
     return (await import('./assoc-access.js')).accessText();
   });
   opt('Équipe', 'assoc_rubriques', 'Rubriques ouvertes ou fermées', 'Pour ne rien laisser ouvert sans le vouloir', async () => {
-    if (!assocActive()) return NEEDS;
+    if (!assocInFik()) return NEEDS;
     return ul(SECTIONS.map(s => `${s.label} : ${getScope().open.includes(s.id) ? '✅ ouvert' : '🔒 fermé'}`));
   });
   opt('Équipe', 'assoc_apports', 'Ce que l\'associé a apporté', 'Biens, voitures et clients ajoutés par lui', async () => {

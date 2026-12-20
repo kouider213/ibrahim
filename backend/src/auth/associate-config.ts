@@ -30,6 +30,7 @@ function clean(raw: Partial<AssocConfig>): AssocConfig {
     lien: String(raw.lien ?? '').trim().slice(0, 40),
     since: typeof raw.since === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.since) ? raw.since : null,
     periods: Array.isArray(raw.periods) ? raw.periods.filter(p => p && /^\d{4}-\d{2}-\d{2}$/.test(String(p.from))) : [],
+    ...(raw.fik_off === true ? { fik_off: true } : {}),
   };
 }
 
@@ -67,7 +68,7 @@ async function archivePerson(): Promise<void> {
   await kvSet('auth:pw:karim', '');
 }
 
-export interface AssocUpdate { active?: boolean; name?: string; lien?: string; since?: string; newPerson?: boolean }
+export interface AssocUpdate { active?: boolean; name?: string; lien?: string; since?: string; newPerson?: boolean; fik_off?: boolean }
 
 /** Applique un changement et renvoie la nouvelle config + ce qui a été fait. */
 export async function updateAssocConfig(u: AssocUpdate): Promise<{ cfg: AssocConfig; loggedOut: number; notes: string[] }> {
@@ -117,6 +118,10 @@ export async function updateAssocConfig(u: AssocUpdate): Promise<{ cfg: AssocCon
     if (open) open.from = u.since;
   }
 
+  if (typeof u.fik_off === 'boolean' && u.fik_off !== (cur.fik_off === true)) {
+    if (u.fik_off) next.fik_off = true; else delete next.fik_off;
+    notes.push(u.fik_off ? `FIK fermé pour ${next.name} : il ne voit et ne fait plus rien sur FIK, aucun 50/50. Son compte reste ouvert.` : `FIK rouvert pour ${next.name} : il voit de nouveau ce que tu lui partages.`);
+  }
   const saved = clean(next);
   await kvSet(KEY, JSON.stringify(saved));
   _setAssocCfg(saved);

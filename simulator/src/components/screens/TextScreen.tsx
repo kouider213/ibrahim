@@ -21,7 +21,7 @@ interface Message {
 }
 
 const ACTOR_GREETING: Record<'kouider' | 'houari' | 'karim', string> = {
-  get karim() { return `Salut ${getAssoc().name} ! Je suis Dzaryx, l'assistant de FIK Conciergerie. Locations, clients, demandes, site, pubs… dis-moi ce que tu veux faire.`; },
+  get karim() { return getAssoc().lite ? `Salut ${getAssoc().name} ! Je suis Dzaryx. Rappels, notes, météo, recherches… dis-moi ce que tu veux faire.` : `Salut ${getAssoc().name} ! Je suis Dzaryx, l'assistant de FIK Conciergerie. Locations, clients, demandes, site, pubs… dis-moi ce que tu veux faire.`; },
   kouider: 'Bonjour Kouider. Je suis Dzaryx, ton assistant personnel Fik Conciergerie. Comment puis-je t\'aider ?',
   houari:  'Labès Houari. Ana Dzaryx, mساعدك الشخصي Fik Conciergerie. Waش nقدر nعاونك ?',
 };

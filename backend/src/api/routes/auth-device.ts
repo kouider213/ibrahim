@@ -83,7 +83,9 @@ router.post('/login', async (req, res) => {
 // GET /api/auth/me → { actor }
 router.get('/me', requireMobileAuth, (req, res) => {
   const c = assocCfg();   // 30/11 : nom de l'associé + actif (l'app affiche son nom, cache le 50/50 s'il est inactif)
-  res.json({ actor: req.mobileActor?.id, legacy: legacyMobileAllowed(), associate: { name: c.name, login: c.login, active: c.active, since: c.since, ...(req.mobileActor?.id === 'karim' ? { menu: getScope().open } : {}) } });
+  res.json({ actor: req.mobileActor?.id, legacy: legacyMobileAllowed(), associate: req.mobileActor?.id === 'karim'
+    ? { name: c.name, login: c.login, active: c.active, since: c.since, menu: c.fik_off ? [] : getScope().open, ...(c.fik_off ? { lite: true } : {}) }   // 20/12 : réglage « FIK à moi seul » = discussion seule
+    : { name: c.name, login: c.login, active: c.active && !c.fik_off, since: c.since, ...(c.fik_off ? { fik_off: true } : {}) } });   // Kouider : pas de boutons de partage avec ce réglage
 });
 
 // 18/12 soir : ce que l'associé voit (assoc-access.ts). GET = état ; POST { section, open } | { kind, id, mode: 'voir'|'50'|null } | { remove } | { closeAll: true }
@@ -136,7 +138,7 @@ async function accessState() {
   const devs = listDevices('karim').filter(d => !d.label.startsWith('service:'))
     .map(d => ({ id: d.h.slice(0, 10), label: d.label, created: d.created, last: d.last ?? null }));
   const c = assocCfg();
-  return { appUrl: APP_URL, user: c.login, name: c.name, lien: c.lien, active: c.active, since: c.since, periods: c.periods, blocked: isBlocked('karim'), hasPassword: await hasPassword('karim'), devices: devs };
+  return { appUrl: APP_URL, user: c.login, name: c.name, lien: c.lien, active: c.active, fik_off: c.fik_off === true, since: c.since, periods: c.periods, blocked: isBlocked('karim'), hasPassword: await hasPassword('karim'), devices: devs };
 }
 
 // Mot de passe facile à dicter / taper sur iPhone : fik-1234-5678
