@@ -2,7 +2,7 @@ import { askOk, tell } from '../components/ui/Dialog.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { forme, postJson, errText, compressImage, vibrate, type FoodBudget, type FoodCfg, type MealLog, type FoodPart, type FoodDay } from './api.ts';
-import { F, card, darkCard, btn, ghostBtn, input, Ring, Bar, Sheet, Spinner, Info } from './ui.tsx';
+import { Retry, F, card, darkCard, btn, ghostBtn, input, Ring, Bar, Sheet, Spinner, Info } from './ui.tsx';
 import { BulkCard, BulkQuiz } from './Bulk.tsx';
 import type { Overview } from './api.ts';
 import { Ico } from '../components/ui/Icon.tsx';
@@ -32,7 +32,7 @@ export default function FoodScreen({ toast, o, onO }: { toast: (t: string) => vo
   const [write, setWrite] = useState(false);   // 04/12 : champ « écrire » ouvert par ✏️
   const [settings, setSettings] = useState(false);
   const [err, setErr] = useState('');
-  const load = () => forme.food().then(r => { setB(r.budget); setCfg(r.cfg); }).catch(e => setErr(errText(e)));
+  const load = () => forme.food().then(r => { setB(r.budget); setCfg(r.cfg); setErr(''); }).catch(e => setErr(errText(e)));
   useEffect(() => { void load(); }, [o.profile.goal, o.profile.bulk?.at]); // eslint-disable-line react-hooks/exhaustive-deps
   // 02/11 : brûlé en direct → recalculé toutes les minutes et à chaque retour sur l'appli
   useEffect(() => { const t = setInterval(() => void load(), 60_000); const f = () => void load(); window.addEventListener('focus', f); return () => { clearInterval(t); window.removeEventListener('focus', f); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -55,7 +55,7 @@ export default function FoodScreen({ toast, o, onO }: { toast: (t: string) => vo
     try { const r = await forme.foodText(text.trim()); setB(r.budget); setLast({ meal: r.meal, message: r.message }); setText(''); setNote(''); setWrite(false); } catch (e) { setErr(errText(e)); } finally { setBusy(false); }
   };
 
-  if (!b) return <div style={{ padding: 40, display: 'flex', justifyContent: 'center' }}>{err ? <div style={{ color: F.red }}>{err}</div> : <Spinner />}</div>;
+  if (!b) return <div style={{ padding: 40, display: 'flex', justifyContent: 'center' }}>{err ? <Retry text={err} onRetry={() => { setErr(''); void load(); }} /> : <Spinner />}</div>;
   const bulk = b.mode === 'surplus';
   // Prise de masse : dépasser = objectif atteint (vert) ; le soir, trop peu mangé = alerte
   const over = !bulk && b.left < 0, near = !bulk && !over && b.pct >= 75;

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { forme, errText, compressImage, type Overview, type Photo, type Analysis, vibrate } from './api.ts';
+import { weighMsg, forme, errText, compressImage, type Overview, type Photo, type Analysis, vibrate } from './api.ts';
 import { F, Title, Section, card, darkCard, btn, darkBtn, ghostBtn, Sheet, Spinner, LineChart, Ring, Stat, input, Chip, Seg, useStored, More } from './ui.tsx';
 import { beep } from './Sport.tsx';
 import Insights from './Insights.tsx';
@@ -224,7 +224,7 @@ export default function BodyScreen({ o, onO, toast }: { o: Overview; onO: (o: Ov
       setAdaptAfter(false);
     } catch (e) { toast(errText(e)); } finally { setBusy(false); }
   };
-  const logKg = async () => { const v = Number(kg.replace(',', '.')); if (!(v > 30)) return; onO(await forme.log('weight', { kg: v })); setKg(''); toast('⚖️ Poids noté'); };
+  const logKg = async () => { const v = Number(kg.replace(',', '.')); if (!(v > 30 && v < 250)) return toast('Poids invalide'); if (busy) return; setBusy(true); try { const x = await forme.log('weight', { kg: v }); onO(x); setKg(''); toast(weighMsg(x, v)); } catch (e) { toast(errText(e)); } finally { setBusy(false); } };
 
   return (
     <div style={{ padding: '6px 18px 0' }}>
@@ -310,7 +310,7 @@ export default function BodyScreen({ o, onO, toast }: { o: Overview; onO: (o: Ov
       <Sheet open={mOpen} onClose={() => setMOpen(false)} title="Mensurations">
         <div style={{ fontSize: 13.5, color: F.muted, marginBottom: 10 }}>Mètre ruban, le matin, sans serrer. Taille = au niveau du nombril.</div>
         {['taille', 'hanches', 'poitrine', 'bras', 'cuisse'].map(k => <label key={k} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}><span style={{ width: 80, flexShrink: 0, fontWeight: 700, textTransform: 'capitalize' }}>{k}</span><input inputMode="decimal" placeholder="cm" value={m[k] ?? ''} onChange={e => setM({ ...m, [k]: e.target.value })} style={input} /></label>)}
-        <button onClick={async () => { onO(await forme.log('measures', { measures: Object.fromEntries(Object.entries(m).map(([k, v]) => [k, Number(v.replace(',', '.'))])) })); setM({}); setMOpen(false); toast('📏 Mensurations notées'); }} style={{ ...btn, width: '100%', marginTop: 8 }}>Enregistrer</button>
+        <button disabled={busy || !Object.values(m).some(v => Number(v.replace(',', '.')) > 10)} onClick={async () => { setBusy(true); try { onO(await forme.log('measures', { measures: Object.fromEntries(Object.entries(m).map(([k, v]) => [k, Number(v.replace(',', '.'))])) })); setM({}); setMOpen(false); toast('📏 Mensurations notées'); } catch (e) { toast(errText(e)); } finally { setBusy(false); } }} style={{ ...btn, width: '100%', marginTop: 8, opacity: busy || !Object.values(m).some(v => Number(v.replace(',', '.')) > 10) ? 0.5 : 1 }}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>
       </Sheet>
       <Sheet open={!!view} onClose={() => setView(null)} title={<Title a="Avant /" b="maintenant" size={24} />}>
         {view && <Compare photo={view.photo} before={(view.a.vs ? o.photos.find(x => x.id === view.a.vs) : null) ?? beforeOf(view.photo)} a={view.a} photos={o.photos} onPickBefore={pickBefore} picking={picking} onRetake={() => { setRetake({ id: view.photo.id, pose: view.photo.pose, vs: view.a.vs ?? '' }); setView(null); setCam(true); }} onReanalyze={async () => { setBusy(true); try { const r = await forme.analyze(view.photo.id); setView({ ...view, a: r.analysis }); onO(await forme.overview()); } catch (e) { toast(errText(e)); } finally { setBusy(false); } }} />}

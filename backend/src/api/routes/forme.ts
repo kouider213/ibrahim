@@ -7,6 +7,7 @@ import {
   type FormeProfile, type BodyPhoto, type Uid,
   scanMachine, scanByRid, machineHistory, deleteMachine, exFavs, toggleExFav, exHistory, addExSet, delExSet, addExSets, exLast, routines, saveRoutine, deleteRoutine, type RoutineEx,
 } from '../../integrations/forme.js';
+import { once, sidOf } from '../../integrations/once.js';
 import type { PushSubscription } from 'web-push';
 import { exerciseLibrary, exerciseDetail, matchExercise, setPhotoChoice } from '../../integrations/exercise-lib.js';
 import { gamesBoard, submitScore, roomAction, roomPeek, getIsland, islandAction } from '../../integrations/couple-games.js';
@@ -95,7 +96,9 @@ router.post('/exlog', async (req, res) => {
 // Fin de séance : toutes les séries → historique des exercices ; dernières séries de plusieurs exercices (colonne « Précédent »)
 router.post('/exlog-batch', async (req, res) => {
   const sets = Array.isArray((req.body as { sets?: unknown }).sets) ? (req.body as { sets: Array<{ id: string; kg?: number; reps?: number; fb?: 'easy' | 'ok' | 'hard' | 'tech'; tech?: boolean }> }).sets : [];
-  try { res.json({ n: await addExSets(U(req), sets.map(x => ({ id: String(x.id ?? '').slice(0, 100), kg: Number(x.kg) || undefined, reps: Number(x.reps) || undefined, fb: x.fb, tech: x.tech === true }))) }); } catch (err) { fail(res, err); }
+  const { sid: s0, date } = req.body as { sid?: string; date?: string }, sid = sidOf(s0), uid = U(req);
+  const add = async () => ({ n: await addExSets(uid, sets.map(x => ({ id: String(x.id ?? '').slice(0, 100), kg: Number(x.kg) || undefined, reps: Number(x.reps) || undefined, fb: x.fb, tech: x.tech === true })), typeof date === 'string' && date <= new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Brussels' }) ? date : undefined) });
+  try { res.json(sid ? (await once(`exlog:${uid}:${sid}`, add)).r : await add()); } catch (err) { fail(res, err); }
 });
 // POST /api/forme/fix-prev { ex, libId?, kg, day?: 'jj/mm', date? } — 10/11 : corriger un ancien poids mal noté (colonne PRÉCÉDENT)
 router.post('/fix-prev', async (req, res) => {

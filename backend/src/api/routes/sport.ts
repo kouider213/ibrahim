@@ -4,6 +4,7 @@ import {
   sportOverview, logSportSession, setSessionDone, setSportOverride, setSportSkip, setSportSettings, planSportWeek, ROTATION, SESSIONS,
   type SessionType, type SetLog,
 } from '../../integrations/sport-coach.js';
+import { once, sidOf } from '../../integrations/once.js';
 import { localNow } from '../../integrations/morning-routine.js';
 import { queueTelegramMessage } from '../../notifications/tg-outbox.js';
 import { computeGame } from '../../integrations/coach-game.js';
@@ -61,21 +62,25 @@ router.get('/home', async (req, res) => {
 
 // POST /api/sport/log { date?, type, sets: [{ ex, kg?, reps? }], durationMin?, rpe?, note? } — fin de séance
 router.post('/log', async (req, res) => {
-  const b = req.body as { date?: string; type?: string; label?: string; sets?: SetLog[]; durationMin?: number; rpe?: number; note?: string; names?: Record<string, string>; planned?: number; rests?: Record<string, number[]>; challenge?: string };
+  const b = req.body as { date?: string; type?: string; label?: string; sets?: SetLog[]; durationMin?: number; rpe?: number; note?: string; names?: Record<string, string>; planned?: number; rests?: Record<string, number[]>; challenge?: string; sid?: string };
   // 15/12 : une séance « épaules » ou « abdos » de la carte du corps portait un type absent de SON programme → refusée, rien n'était enregistré
   if (!isType(b.type)) b.type = await import('../../integrations/sport-coach.js').then(m => m.slotForExercises((b.sets ?? []).filter(s => typeof s?.ex === 'string').map(s => ({ name: String(b.names?.[s.ex] ?? s.ex), sets: 1 })))).catch(() => ROTATION[0]!);
   if (!isType(b.type)) { fail(res, 'type de séance invalide', 400); return; }
   try {
-    const date = isDate(b.date) ? b.date : localNow().date;
+    // 20/12 : une séance n'est jamais notée dans le futur (reprise d'une séance prévue mardi, faite dimanche)
+    const date = isDate(b.date) && b.date <= localNow().date ? b.date : localNow().date;
     const sets = (b.sets ?? []).filter(s => typeof s?.ex === 'string').slice(0, 80)
       .map(s => ({ ex: s.ex, ...(Number(s.kg) > 0 ? { kg: Math.round(Number(s.kg) * 10) / 10 } : {}), ...(Number(s.reps) > 0 ? { reps: Math.round(Number(s.reps)) } : {}), ...(s.tech === true ? { tech: true } : {}) }));
     const before = await computeGame().catch(() => null);
     const names0 = b.names && typeof b.names === 'object' ? Object.fromEntries(Object.entries(b.names).slice(0, 60).map(([k, v]) => [String(k).slice(0, 80), String(v).slice(0, 60)])) : undefined;
-    const r = await logSportSession({ date, type: b.type, sets, ...(names0 ? { names: names0 } : {}), ...(typeof b.label === 'string' && b.label.trim() ? { label: b.label.trim().slice(0, 60) } : {}),
+    const type = b.type, sid = sidOf(b.sid);
+    const log = () => logSportSession({ date, type, sets, ...(names0 ? { names: names0 } : {}), ...(typeof b.label === 'string' && b.label.trim() ? { label: b.label.trim().slice(0, 60) } : {}),
       ...(Number(b.durationMin) > 0 ? { durationMin: Math.round(Number(b.durationMin)) } : {}),
       ...(Number(b.rpe) > 0 ? { rpe: Math.min(10, Math.round(Number(b.rpe))) } : {}),
       ...(b.note ? { note: String(b.note).slice(0, 700) } : {}) });
-    const s = SESSIONS[b.type];
+    const { r, dup } = sid ? await once(`sport:${sid}`, log) : { r: await log(), dup: false };
+    if (dup) { res.json({ ok: true, ...r, gained: 0, level: null, levelUp: false }); return; }   // déjà notée : ni séries en double, ni 2e bilan
+    const s = SESSIONS[type];
     const after = await computeGame().catch(() => null);
     const gained = before && after ? after.total - before.total : 0;
     const levelUp = before && after && after.level > before.level ? `\n🎉 NIVEAU ${after.level} — ${after.title} !` : '';

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { forme, errText, compressImage, vibrate, type LibItem } from './api.ts';
 import { F, card, btn, ghostBtn, input, Sheet, Spinner, Img } from './ui.tsx';
 import { LibraryPicker, loadLib, MUSCLE_FR } from './Exercises.tsx';
@@ -27,6 +27,7 @@ function DidSheet({ open, onClose, toast, onDone }: { open: boolean; onClose: ()
   const [rows, setRows] = useState<Row[]>([]);
   const [pick, setPick] = useState(false);
   const [date, setDate] = useState(today());
+  useEffect(() => { if (open) setDate(today()); }, [open]);   // rouverte le lendemain : « Aujourd'hui », pas hier
   const [busy, setBusy] = useState('');
   const [done, setDone] = useState('');
   const cam = useRef<HTMLInputElement>(null);

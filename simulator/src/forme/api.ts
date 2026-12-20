@@ -142,7 +142,7 @@ export const forme = {
   routines: () => call<{ routines: Routine[] }>('/api/forme/routines'),
   saveRoutine: (r: { id?: string; name: string; exercises: RoutineEx[] }) => post<{ routines: Routine[] }>('/api/forme/routines', r),
   delRoutine: (id: string) => call<{ routines: Routine[] }>(`/api/forme/routines/${encodeURIComponent(id)}`, { method: 'DELETE' }),
-  exBatch: (sets: Array<{ id: string; kg?: number; reps?: number; fb?: 'easy' | 'ok' | 'hard' | 'tech'; tech?: boolean }>) => post<{ n: number }>('/api/forme/exlog-batch', { sets }),
+  exBatch: (sets: Array<{ id: string; kg?: number; reps?: number; fb?: 'easy' | 'ok' | 'hard' | 'tech'; tech?: boolean }>, meta: { sid?: string; date?: string } = {}) => post<{ n: number }>('/api/forme/exlog-batch', { sets, ...meta }),
   fixPrev: (b: { ex: string; libId?: string; kg: number; day?: string; date?: string }) => post<{ fixed: number; date: string | null; best: number; higher: Array<{ date: string; kg: number }> }>('/api/forme/fix-prev', b),
   exLast: (ids: string[]) => call<{ last: Record<string, ExSet[]> }>(`/api/forme/exlast?ids=${encodeURIComponent(ids.join(','))}`),
   machine: scanMachinePhoto,
@@ -196,6 +196,12 @@ export const forme = {
 };
 
 export { errMsg as errText } from '../services/errors.ts';
+
+/** Message après une pesée : l'après-midi, celle du matin reste la référence (le serveur garde l'autre à part) → le dire. */
+export const weighMsg = (o: Overview, v: number): string => {
+  const kg = o.weights.find(w => w.date === new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Brussels' }))?.kg;
+  return kg === undefined || Math.abs(kg - v) < 0.06 ? '⚖️ Pesée notée' : '⚖️ Notée à part : celle de ce matin reste la référence';
+};
 
 /** Photo → JPEG compressé (≤ maxPx) en data URL, pour l'envoi au serveur. */
 export async function compressImage(file: Blob, maxPx = 1280, quality = 0.82): Promise<string> {

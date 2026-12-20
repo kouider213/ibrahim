@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { get, forme, errText, vibrate } from './api.ts';
-import { F, card, darkCard, btn, ghostBtn, input, Ring, Bar, LineChart, Spinner, Info } from './ui.tsx';
+import { weighMsg, get, forme, errText, vibrate } from './api.ts';
+import { Retry, F, card, darkCard, btn, ghostBtn, input, Ring, Bar, LineChart, Spinner, Info } from './ui.tsx';
 import { Ico, Icon } from '../components/ui/Icon.tsx';
 import WeighIns from './WeighIns.tsx';
 import { EnergyChart, useFoodWeek } from './WeekCharts.tsx';
@@ -35,12 +35,12 @@ export default function CutScreen({ toast }: { toast: (t: string) => void }) {
   const [cm, setCm] = useState('');
   const [neck, setNeck] = useState('');
   const [busy, setBusy] = useState(false);
-  const load = () => get<Cut>('/api/forme/cut').then(setC).catch(e => setErr(errText(e)));
+  const load = () => get<Cut>('/api/forme/cut').then(x => { setC(x); setErr(''); }).catch(e => setErr(errText(e)));
   useEffect(() => { void load(); }, []);
 
   const logW = async () => {
     const v = Number(kg.replace(',', '.')); if (!(v > 30 && v < 250)) return toast('Poids invalide');
-    setBusy(true); try { await forme.log('weight', { kg: v }); setKg(''); vibrate(40); toast('⚖️ Pesée notée'); await load(); } catch (e) { toast(errText(e)); } finally { setBusy(false); }
+    setBusy(true); try { const o = await forme.log('weight', { kg: v }); setKg(''); vibrate(40); toast(weighMsg(o, v)); await load(); } catch (e) { toast(errText(e)); } finally { setBusy(false); }
   };
   const logWaist = async () => {
     const v = Number(cm.replace(',', '.')); if (!(v > 40 && v < 200)) return toast('Tour de taille invalide');
@@ -55,7 +55,7 @@ export default function CutScreen({ toast }: { toast: (t: string) => void }) {
     try { await forme.cutApply(d); toast(d ? `✅ Nouveau déficit : ${d} kcal/jour` : '✅ Semaine au maintien'); await load(); } catch (e) { toast(errText(e)); } finally { setBusy(false); }
   };
 
-  if (!c) return <div style={{ padding: 40, display: 'flex', justifyContent: 'center' }}>{err ? <div style={{ color: F.red }}>{err}</div> : <Spinner />}</div>;
+  if (!c) return <div style={{ padding: 40, display: 'flex', justifyContent: 'center' }}>{err ? <Retry text={err} onRetry={() => { setErr(''); void load(); }} /> : <Spinner />}</div>;
   const w = c.weight;
   const nOk = c.parts.filter(p => p.ok).length;
   const sc = nOk === 0 ? 'rgba(255,255,255,0.35)' : c.score >= 80 ? F.green : c.score >= 55 ? F.gold : F.accent;
