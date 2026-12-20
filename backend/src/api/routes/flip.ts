@@ -4,7 +4,7 @@ import { FlipError, flipAct, flipAdd, flipAnalyse, flipCote, flipDeal, flipDeals
 import { orderDel, orderHide, orderStart, orderStatut, readWish } from '../../integrations/flip-order.js';
 import { contractPdf, registerXlsx, saleAd } from '../../integrations/flip-docs.js';
 import { capitalAct } from '../../integrations/flip-capital.js';
-import { assocActive, assocName } from '../../auth/associate.js';
+import { assocActive, assocName, inAssociateContext } from '../../auth/associate.js';
 
 // Page ACHAT-REVENTE (18/12) : Kouider + son associé (qui ne voit que les voitures partagées).
 const router = Router();
@@ -43,5 +43,12 @@ router.post('/cfg', on(async b => ({ cfg: await setFlipCfg(b) })));
 // Son capital : Kouider seul (l'associé reçoit la même réponse que pour une adresse inconnue)
 router.post('/capital', (req, res, next) => { if (req.mobileActor?.id !== 'kouider') { res.status(404).json({ error: 'Not found' }); return; } next(); }, on(b => capitalAct(b)));
 router.post('/deals', on(b => flipAdd(b)));
+// Bruit enregistré dans l'app : le résultat part aussi sur Telegram, il est devant le vendeur (l'associé le lit dans l'app)
+router.post('/deals/:id/bruit', on(async (b, p) => {
+  const d = await flipDeal(p['id']!), audio = String(b['audio'] ?? ''); if (audio.length < 2000) throw new FlipError('Je n\'ai pas reçu de son. Autorise le micro, puis recommence.');
+  const r = await (await import('../../integrations/car-sound.js')).carSound({ audio, deal: d.id, quand: b['quand'] === 'demarrage' ? 'demarrage' : 'ralenti' });
+  if (!inAssociateContext() && r.son) await (await import('../../notifications/tg-outbox.js')).queueTelegramMessage(r.text, undefined, 'kouider', undefined, true);
+  return { text: r.text, ok: !!r.son };
+}));
 router.post('/deals/:id/:act', on((b, p) => flipAct(p['id']!, p['act']!, b)));
 export default router;

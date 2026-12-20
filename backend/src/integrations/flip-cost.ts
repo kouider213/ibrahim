@@ -27,6 +27,7 @@ export const REPAIRS: Record<string, Cat> = {
   echappement: ['Échappement', 150, 450, /echappement|uitlaat|pot d echappement/], freins: ['Freins', 150, 400, /freins?|plaquettes|disques|remmen|remblokken/],
   pneus: ['Pneus', 180, 360, /pneus?|banden/], amortisseurs: ['Amortisseurs', 300, 650, /amortisseurs?|schokdempers/], triangles: ['Train avant (triangles, rotules)', 180, 450, /triangles?|rotules?|silent ?blocs?|draagarm/],
   roulement: ['Roulement de roue', 130, 300, /roulements?|wiellager/], direction: ['Direction assistée', 300, 900, /direction assistee|cremaillere|stuurbekrachtiging/],
+  allumage: ['Bougies ou bobine d\'allumage', 80, 300, /bougies?|bobines? d ?allumage|bobine\b|bougie/], accessoires: ['Courroie d\'accessoires ou galet', 80, 250, /courroie d ?accessoires?|courroie d ?alternateur|galet|multiriem/],
   batterie: ['Batterie', 80, 160, /batterie|accu\b|batterij/], demarreur: ['Démarreur', 180, 420, /demarreur|startmotor/], alternateur: ['Alternateur', 220, 500, /alternateur|dynamo/],
   clim: ['Climatisation', 90, 600, /clim(?:atisation)?\b|airco/], pare_brise: ['Pare-brise', 100, 450, /pare.?brise|voorruit/], phare: ['Phare ou rétroviseur', 70, 280, /phares?|retroviseurs?|koplamp|spiegel/],
   carrosserie: ['Carrosserie (bosse, griffes, peinture)', 150, 600, /carrosserie|griffes?|rayures?|bosses?|pare.?chocs?|portiere|krassen|deuk(?:en|je)?|bumper|lakschade/],

@@ -1,3 +1,11 @@
+## 20/12/2026 — L'oreille mécano et l'aide pendant une visite (app v426)
+- **Bruit de moteur** (`car-sound.ts`) : vidéo ou vocal avec le mot « bruit » sur Telegram, ou bouton « Écoute le moteur » (ACHAT-REVENTE, fiche voiture, Sur place). Réponse écrite : cause possible, coût, test à faire, nouveau prix maximum, trois offres.
+- Testées à l'aveugle sur de vrais sons, les IA générales se trompaient plus d'une fois sur deux. Ici, un petit modèle entraîné sur 2 400 sons (81 % au ralenti, 83 % au démarrage, environ 2 sur 3 sur une origine de son jamais entendue). Seul, il dit « peut-être ». Les freins ne sont pas jugés au son (65 %). Le modèle est rangé hors du dépôt.
+- Le prix maximum enregistré ne change que quand Kouider dit quelle pièce (« note la courroie »).
+- **Pense-bête de visite** : envoyé une fois dans l'heure avant une visite notée, ou sur « je suis devant la voiture ».
+- **Voyants** et **devis de garage** : sens, coût, trop cher ou pas, ligne par ligne.
+- **Traducteur de visite** (`seller-talk.ts`) : « traducteur » sur Telegram, puis des vocaux.
+
 ## 20/12/2026 — Mode Algérie : tout part de sa position (app v425)
 - Partenaires cherchés et classés **autour de lui**, avec la distance. Nouvelle ville (plus de 25 km) : la recherche se refait seule, les anciennes adresses restent. Depuis la Belgique : Oran.
 - Idées selon l'endroit : près de l'aéroport, celles qui s'y font passent devant ; un partenaire en discussion tout près aussi.
