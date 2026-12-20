@@ -8,7 +8,7 @@
  */
 import { kvJson, kvPut } from './ai-util.js';
 import { supabase, associateFilterReady, mentionsHiddenCar } from './supabase.js';
-import { assocActive, runAsAssociate } from '../auth/associate.js';
+import { assocInFik, assocFikOff, runAsAssociate } from '../auth/associate.js';
 import { sectionOpen } from '../auth/assoc-scope.js';
 import { assocConfigReady } from '../auth/associate-config.js';
 import { isPersonal, isPrivate, seenByAssociate } from './team-fik.js';
@@ -67,7 +67,7 @@ async function deliver(list: New[]): Promise<number> {
 }
 /** Envoi direct (message de Kouider, bouton « essayer »). */
 export async function notifyAssociate(n: New): Promise<boolean> {
-  await assocConfigReady; if (!assocActive()) return false;
+  await assocConfigReady; if (!assocInFik() || assocFikOff()) return false;   // 20/12 : FIK fermé pour lui
   await associateFilterReady();
   return serial(async () => (await deliver([n])) > 0);
 }
@@ -211,7 +211,7 @@ async function read(): Promise<Snap> {
 
 const clock = (now = Date.now()) => ({ date: new Date(now).toLocaleDateString('en-CA', { timeZone: 'Africa/Algiers' }), hm: new Date(now).toLocaleTimeString('fr-FR', { timeZone: 'Africa/Algiers', hour: '2-digit', minute: '2-digit' }) });
 async function tickNow(): Promise<string> {
-  await assocConfigReady; if (!assocActive()) return 'associé éteint';
+  await assocConfigReady; if (!assocInFik()) return 'associé éteint';
   const now = Date.now(), { date, hm } = clock(now);
   await associateFilterReady();
   const mine = await (await import('./assoc-own.js')).dueReminders(now).catch(() => [] as string[]);
@@ -237,7 +237,7 @@ export const jobAssocNotifs = (): Promise<string> => serial(tickNow);
 /** Quelque chose vient d'arriver (message client, réservation) : on regarde dans 4 s au lieu d'attendre le prochain passage. */
 let soon: NodeJS.Timeout | null = null;
 export function assocSoon(): void {
-  if (soon || !assocActive()) return;
+  if (soon || !assocInFik()) return;
   soon = setTimeout(() => { soon = null; void jobAssocNotifs().catch(e => console.error('[assoc-notifs]', e instanceof Error ? e.message : e)); }, 4000);
   soon.unref?.();
 }

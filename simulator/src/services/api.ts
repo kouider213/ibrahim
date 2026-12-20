@@ -85,7 +85,7 @@ export const setSimActor = (a: SimActor) => { _actor = a; };
 export const getSimActor = () => _actor;
 
 // 30/11 : associé FIK activable + renommable (Réglages › Associé). Nom et état lus sur /api/auth/me.
-type AssocInfo = { name: string; login: string; active: boolean; since: string | null; open?: string[] };   // open : rubriques ouvertes par Kouider à son associé
+type AssocInfo = { name: string; login: string; active: boolean; since: string | null; open?: string[]; fik_off?: boolean; lite?: boolean };   // 20/12 : fik_off (Kouider) / lite (Karim, FIK fermé pour lui)   // open : rubriques ouvertes par Kouider à son associé
 let _assoc: AssocInfo = (() => { try { return JSON.parse(localStorage.getItem('dz:assoc') ?? '') as AssocInfo; } catch { return { name: 'Karim', login: 'karim', active: false, since: null }; } })();
 export const getAssoc = (): AssocInfo => _assoc;
 export const getAssocName = (): string => _assoc.name || 'l’associé';

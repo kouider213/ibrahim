@@ -108,8 +108,8 @@ export async function tachesList(): Promise<{ today: TacheView[]; late: TacheVie
 
 const view = (t: Tache, now: ReturnType<typeof localNow>): TacheView => ({ ...t, label: dayLabel(t.due, now), late: !!t.due && t.due < now.date, today: t.due === now.date });
 async function sharedCheck(): Promise<(t: Tache) => boolean> {
-  const [{ assocActive }, { isFikTask }, { associateFilterReady }] = await Promise.all([import('../auth/associate.js'), import('./team-fik.js'), import('./supabase.js')]);
-  if (!assocActive()) return () => false;
+  const [{ assocInFik }, { isFikTask }, { associateFilterReady }] = await Promise.all([import('../auth/associate.js'), import('./team-fik.js'), import('./supabase.js')]);
+  if (!assocInFik()) return () => false;
   await associateFilterReady();
   if (!(await import('../auth/assoc-scope.js')).sectionOpen('taches')) return () => false;   // rubrique pas ouverte par Kouider
   return isFikTask;

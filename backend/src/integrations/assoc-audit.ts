@@ -3,13 +3,13 @@
  * Seulement les actions FIK (réponse à un client, réservation, voiture, partenaire, pub…). Jamais ses rappels, ses notes ni ses questions à Dzaryx : c'est à lui.
  * Rien n'est affiché dans l'app de l'associé, mais on ne lui ment pas : sa fiche dit que chaque action FIK est notée pour les deux.
  */
-import { assocActive, assocName } from '../auth/associate.js';
+import { assocInFik, assocName } from '../auth/associate.js';
 import { isPrivate } from './team-fik.js';
 
 const buf: string[] = []; let timer: NodeJS.Timeout | null = null;
 const cut = (s: string, n: number) => { const t = s.replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
 async function flush(): Promise<void> {
-  timer = null; const l = buf.splice(0); if (!l.length || !assocActive()) return;
+  timer = null; const l = buf.splice(0); if (!l.length || !assocInFik()) return;
   const { queueTelegramMessage } = await import('../notifications/tg-outbox.js');
   await queueTelegramMessage(`👥 ${assocName()} vient de faire sur FIK :\n${l.slice(0, 15).map(x => `• ${x}`).join('\n')}${l.length > 15 ? `\n… et ${l.length - 15} autre(s)` : ''}`, undefined, 'kouider', undefined, true);
 }

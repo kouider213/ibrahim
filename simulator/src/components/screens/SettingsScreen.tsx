@@ -391,7 +391,7 @@ function SecurityPanel({ open, onToggle, devOpen, onDevToggle }: { open: boolean
 // ── 29/11 → 30/11 : Réglages › Associé — un bouton actif / inactif, son nom, partager l'app ──
 // Kouider : « quand je l'active tout est actif pour lui, sinon non ; je dois pouvoir changer de nom ».
 type Period = { name: string; from: string; to: string | null };
-type AssocState = { appUrl: string; user: string; name: string; lien: string; active: boolean; since: string | null; periods: Period[]; blocked: boolean; hasPassword: boolean; devices: Array<{ id: string; label: string; created: string; last: string | null }>; password?: string; loggedOut?: number; notes?: string[] };
+type AssocState = { appUrl: string; user: string; name: string; lien: string; active: boolean; fik_off?: boolean; since: string | null; periods: Period[]; blocked: boolean; hasPassword: boolean; devices: Array<{ id: string; label: string; created: string; last: string | null }>; password?: string; loggedOut?: number; notes?: string[] };
 const getAssocLabel = () => { try { return (JSON.parse(localStorage.getItem('dz:assoc') ?? '{}') as { name?: string }).name || 'Associé'; } catch { return 'Associé'; } };
 const frDate = (d: string) => d.split('-').reverse().join('/');
 const todayIso = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Algiers' });
@@ -428,7 +428,7 @@ function AssociateAccess() {
   const [since, setSince] = useState(todayIso());
   const [askOn, setAskOn] = useState(false);
 
-  const keep = (r: AssocState) => { setSt(r); setAssoc({ ...getAssoc(), name: r.name, login: r.user, active: r.active, since: r.since }); };
+  const keep = (r: AssocState) => { setSt(r); setAssoc({ ...getAssoc(), name: r.name, login: r.user, active: r.active && !r.fik_off, since: r.since, fik_off: r.fik_off }); };
   useEffect(() => { apiFetch<AssocState>('/api/auth/access').then(keep).catch(() => setMsg({ ok: false, text: 'Impossible de lire le réglage de l’associé.' })); }, []);
 
   const post = async (busyKey: string, body: Record<string, unknown>): Promise<AssocState | null> => {
@@ -498,6 +498,12 @@ function AssociateAccess() {
       : 'Inactif : personne d’autre que toi. Active-le quand tu es décidé : accès à l’app, 50/50 et messages d’équipe s’allument ensemble.'}>
       <Item icon="users" hue={st?.active ? '#12b76a' : '#94a3b8'} title={st ? `${st.name} · associé` : 'Associé'} sub={status}
         right={st ? (busy === 'toggle' ? <Spin /> : <Toggle on={st.active} onChange={() => void toggle()} colorOn={T.ok} colorOff="#94a3b8" />) : <Spin />} />
+      {st?.active && <Item icon="lock" hue={st.fik_off ? '#2f5bff' : '#94a3b8'} title="FIK à moi seul"
+        sub={st.fik_off ? `${st.name} ne voit et ne fait plus rien sur FIK, aucun 50/50. Son compte reste ouvert.` : `${st.name} voit ce que tu lui partages.`}
+        right={busy === 'fikoff' ? <Spin /> : <Toggle on={!!st.fik_off} onChange={() => void (async () => {
+          if (!st.fik_off && !(await askOk(`FIK à toi seul ?\n\n• ${st.name} ne voit plus aucune page FIK : seulement discuter avec Dzaryx, ses rappels et ses notes\n• aucun 50/50, aucun partage, aucune notification FIK\n• son compte reste ouvert`, { ok: 'FIK à moi seul' }))) return;
+          await post('fikoff', { action: 'config', fik_off: !st.fik_off });
+        })()} colorOn="#2f5bff" colorOff="#94a3b8" />} />}
       {askOn && st && (
         <div style={{ padding: '10px 14px 14px', display: 'flex', flexDirection: 'column', gap: 8, borderTop: '1px solid var(--dz-line)' }}>
           <div style={{ fontSize: 14 }}>Activer <b>{st.name}</b> comme associé : accès à l’app, 50/50 et messages d’équipe. À partir du :</div>

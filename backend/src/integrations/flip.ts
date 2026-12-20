@@ -7,7 +7,7 @@
 //   passage complet 4 fois par jour, nouveautés toutes les heures, message direct avec photo et prix demandé. Recherche : flip-search.ts.
 import { sectionOpen } from '../auth/assoc-scope.js';
 import { kvJson, kvPut } from './ai-util.js';
-import { assocActive, assocName, inAssociateContext } from '../auth/associate.js';
+import { assocInFik, assocName, inAssociateContext } from '../auth/associate.js';
 import { boxOf, CHECKS, DEFAULT_CFG, ETAPES, cautions, cleanKm, dealMath, estimate, firstOffer, median, redFlags, sellerMessages, slug, verdict, type Ad, type Comp, type Est, type Etat, type FlipCfg, type FlipDeal, type Who } from './flip-core.js';
 import { REPAIRS, costLines, lezBanned, roadKm, sumCosts, type Fiche, type Report } from './flip-cost.js';
 import { offers, priceSteps, proView, readCarPass, strengths, weakPoints } from './flip-signals.js';
@@ -208,7 +208,7 @@ export async function flipView() {
   const cfgVu = inAssociateContext() ? { ...cfg, budget: DEFAULT_CFG.budget } : cfg, C = inAssociateContext() ? null : await import('./flip-capital.js');
   const cap = C ? await C.capitalView(deals).then(c => ({ capital: c.on ? { ...c, suivant: C.suivant(c) } : c })).catch(e => { console.error('[flip] capital', e instanceof Error ? e.message : e); return {}; }) : {};   // panne : rien, jamais un faux 0 €
   if (inAssociateContext() && !sectionOpen('vente')) return { ...plus, caches: 0, marche: [], cfg: cfgVu, at: null, looked: 0, notes: [], scanning: false, offers: [], links, deals, checks: CHECKS, me: me(), associe: assocName(), total: totals(deals) };   // les annonces cherchées par Kouider : fermées
-  return { ...plus, ...cap, marche: await market(s, cfg), cfg: cfgVu, at: s?.at ?? null, plein: s?.plein ?? null, journal: s?.journal ?? [], looked: s?.looked ?? 0, notes: s?.notes ?? [], scanning: flipScanning(), offers, links, deals, checks: CHECKS, me: me(), associe: assocActive() ? assocName() : null, total: totals(deals) };
+  return { ...plus, ...cap, marche: await market(s, cfg), cfg: cfgVu, at: s?.at ?? null, plein: s?.plein ?? null, journal: s?.journal ?? [], looked: s?.looked ?? 0, notes: s?.notes ?? [], scanning: flipScanning(), offers, links, deals, checks: CHECKS, me: me(), associe: assocInFik() ? assocName() : null, total: totals(deals) };
 }
 // ── Analyse complète d'une annonce (bouton, lien collé, Telegram) ────────────
 const URL_OK = /^https:\/\/(?:www\.)?(?:(autoscout24\.(?:be|fr|de|nl|it|lu|com))|(2ememain\.be|2dehands\.be))\/[^\s?#]+/i;
@@ -316,7 +316,7 @@ export async function flipUnhide(): Promise<{ message: string }> { const n = (aw
 // ── Ses voitures ─────────────────────────────────────────────────────────────
 interface Suite { max: number | null; trouveEur: number; paliers: ReturnType<typeof priceSteps>; conseil: { prix: number; jours: number } | null }
 export type View = FlipDeal & { shared: boolean; math: ReturnType<typeof dealMath> } & Suite;
-const shared = (d: FlipDeal) => !d.solo && assocActive();
+const shared = (d: FlipDeal) => !d.solo && assocInFik();
 const mid = (id: string) => { const c = REPAIRS[id]; return c ? Math.round((c[1] + c[2]) / 20) * 10 : 0; };
 /** Défauts trouvés sur place → prix maximum recalculé. Voiture qui ne part pas → baisse conseillée, jamais faite toute seule. */
 function suite(d: FlipDeal, cout: number): Suite {
@@ -364,7 +364,7 @@ export async function flipAdd(b: Record<string, unknown>): Promise<{ message: st
     if (url && l.some(x => x.url === url)) throw new FlipError('Cette voiture est déjà dans ta liste.');
     const who = me(), dem = o?.price ?? (b['demande'] != null && b['demande'] !== '' ? money(b['demande'], 'Prix demandé', 1) : undefined);
     // Associé pas activé par Kouider = voiture à lui seul, même s'il l'active plus tard
-    const d: FlipDeal = { id: uid(), at: new Date().toISOString(), by: who, title, etat: 'a_voir', solo: !assocActive() || (who === 'kouider' && b['solo'] !== false), frais: [], ...(url ? { url } : {}),
+    const d: FlipDeal = { id: uid(), at: new Date().toISOString(), by: who, title, etat: 'a_voir', solo: !assocInFik() || (who === 'kouider' && b['solo'] !== false), frais: [], ...(url ? { url } : {}),
       year: o?.year ?? (Number(b['year']) || null), km: o?.km ?? (Number(b['km']) || null), ...(dem != null ? { demande: dem } : {}),
       ...(o?.est ? { plan: { affiche: o.est.affiche, resale: o.est.resale, rapide: o.est.rapide, frais: o.est.frais, rep: o.est.rep.mid, profit: o.est.profit, jours: o.est.delai.jours, max: o.est.max } } : {}),
       ...(o ? { infos: infosOf(o) } : {}) };
@@ -377,7 +377,7 @@ async function agenda(d: FlipDeal, D: string, h: string): Promise<string | null>
   if (process.env['FLIP_TEST']) return 'test';
   const g = await import('./google-calendar.js'), end = `${String((Number(h.slice(0, 2)) + 1) % 24).padStart(2, '0')}${h.slice(2)}`, D2 = h >= '23:00' ? new Date(Date.parse(D) + 86_400_000).toISOString().slice(0, 10) : D;
   if (d.visite?.ev) await g.deleteAgendaEvent(d.visite.ev).catch(() => {});
-  return g.createAgendaEvent(d.solo && assocActive() ? '🚘 RDV perso' : `🚘 Voir ${d.title}`, `${D}T${h}:00`, `${D2}T${end}:00`, d.solo && assocActive() ? undefined : d.url, false, undefined, { timeZone: 'Europe/Brussels' }).catch(() => null);
+  return g.createAgendaEvent(d.solo && assocInFik() ? '🚘 RDV perso' : `🚘 Voir ${d.title}`, `${D}T${h}:00`, `${D2}T${end}:00`, d.solo && assocInFik() ? undefined : d.url, false, undefined, { timeZone: 'Europe/Brussels' }).catch(() => null);
 }
 /** Une voiture à lui, pour ses documents (annonce, contrat). L'associé n'ouvre que les voitures partagées. */
 export async function flipDeal(id: string): Promise<View> { const d = (await flipDeals()).find(x => x.id === id); if (!d) throw new FlipError('Voiture introuvable.'); return d; }
@@ -424,7 +424,7 @@ export async function flipAct(id: string, act: string, b: Record<string, unknown
       }
       case 'visite_retirer': if (d.visite?.ev && who === 'kouider' && !process.env['FLIP_TEST']) await (await import('./google-calendar.js')).deleteAgendaEvent(d.visite.ev).catch(() => {}); delete d.visite; return 'Visite annulée.';
       case 'note': d.note = String(b['note'] ?? '').trim().slice(0, 400); return 'Note gardée.';
-      case 'solo': if (who === 'karim') throw new FlipError('Action impossible ici.'); if (!assocActive()) throw new FlipError('Aucun associé actif : cette voiture est déjà à toi seul.'); d.solo = b['solo'] === true; return d.solo ? 'À toi seul.' : `Partagée avec ${assocName()}.`;
+      case 'solo': if (who === 'karim') throw new FlipError('Action impossible ici.'); if (!assocInFik()) throw new FlipError('Aucun associé actif : cette voiture est déjà à toi seul.'); d.solo = b['solo'] === true; return d.solo ? 'À toi seul.' : `Partagée avec ${assocName()}.`;
       case 'vendue': return sell(d, money(b['vendu'], 'Prix de vente', 1), who);
       default: throw new FlipError('Action inconnue.');
     }

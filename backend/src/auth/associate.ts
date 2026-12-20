@@ -26,7 +26,7 @@ export const ASSOCIATE_ID = 'karim' as const;
 //     pour les affaires créées pendant une période active (periods).
 // Config gardée dans app_kv `assoc:config` (chargée par associate-config.ts ; ici seulement le cache synchrone).
 export interface AssocPeriod { name: string; from: string; to: string | null }
-export interface AssocConfig { active: boolean; name: string; login: string; lien: string; since: string | null; periods: AssocPeriod[] }
+export interface AssocConfig { active: boolean; name: string; login: string; lien: string; since: string | null; periods: AssocPeriod[]; fik_off?: boolean }
 export const DEFAULT_ASSOC: AssocConfig = { active: false, name: 'Karim', login: 'karim', lien: 'son frère', since: null, periods: [] };
 let cfg: AssocConfig = { ...DEFAULT_ASSOC };
 export const assocCfg = (): AssocConfig => cfg;
@@ -35,11 +35,20 @@ export const SOLO: boolean = false;
 export function _setAssocCfg(c: AssocConfig): void { cfg = SOLO ? { ...c, active: false } : c; }
 export const assocName = (): string => cfg.name || 'l\'associé';
 export const assocActive = (): boolean => cfg.active;
+/** 20/12 : réglage « FIK à moi seul » (Réglages › Associé). fik_off = le compte associé reste, sans page, route, outil ni notification FIK,
+ *  et aucun 50/50. */
+export const assocFikOff = (): boolean => cfg.fik_off === true;
+/** Associé actif ET dans FIK : 50/50, équipe, partage, tâches communes. Kouider seul sinon. */
+export const assocInFik = (): boolean => cfg.active && cfg.fik_off !== true;
+/** Ce qui reste à Karim quand FIK est fermé pour lui : discuter, ses rappels et notes à lui, météo, recherche. */
+const FIK_OFF_ROUTES = ['/api/auth/', '/api/chat', '/api/tts', '/api/transcribe', '/api/translate', '/api/vision', '/api/weather', '/api/push-token/web', '/api/push-token/vapid-public-key'];
+export const FIK_OFF_TOOLS = new Set(['schedule_reminder', 'list_intentions', 'cancel_intention', 'remember_info', 'recall_memory', 'forget_memory_fact', 'get_weather', 'get_weather_alerts', 'convert_currency', 'web_search', 'fetch_url', 'get_news', 'get_football']);
 export const algToday = (): string => new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Algiers' });
 /** Date d'entrée de l'associé : il ne voit aucune location terminée avant ce jour. */
 export const assocSince = (): string => cfg.since ?? algToday();
 /** Période active qui contient ce jour (YYYY-MM-DD), ou null. */
 export function assocPeriodAt(day: string): AssocPeriod | null {
+  if (cfg.fik_off === true) return null;   // 20/12 : FIK 100 % Kouider
   return cfg.periods.find(p => p.from <= day && (p.to == null || day <= p.to)) ?? null;
 }
 
@@ -94,6 +103,7 @@ const ASSOCIATE_DENIED = [
 export function associateRouteAllowed(path: string): boolean {
   const p = path.split('?')[0].replace(/\/+$/, '') || '/';
   const under = (pre: string) => p === pre.replace(/\/$/, '') || p.startsWith(pre.endsWith('/') ? pre : `${pre}/`);
+  if (cfg.fik_off === true) return FIK_OFF_ROUTES.some(under) && !ASSOCIATE_DENIED.some(under);   // 20/12 : FIK fermé pour lui
   if (ASSOCIATE_DENIED.some(under) || routeSectionClosed(p)) return false;   // rubrique pas ouverte par Kouider (assoc-scope.ts)
   return ASSOCIATE_ROUTES.some(under);
 }

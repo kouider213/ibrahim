@@ -9,6 +9,10 @@
 
 
 
+
+## 2026-12-20 — Réglage « FIK à moi seul » ; ville + partenaires de la ville à l'ajout d'une voiture (app v431)
+- `assoc:config.fik_off` (Réglages › Associé › « FIK à moi seul ») : le compte associé reste, avec seulement discuter / ses rappels / ses notes / météo / recherche (`FIK_OFF_ROUTES`, `FIK_OFF_TOOLS`), cerveau neutre `fikOffSystem()` sans FIK, aucune notification FIK, `assocPeriodAt` → null (aucun 50/50), `assocInFik()` remplace `assocActive()` dans flip, tâches, équipe, partenaires, options, audit. App : associé → pages Parler/Écrire seules (`lite`), Kouider → plus aucun bouton de partage (active=false côté app). Test `fik-sans-karim.test.ts`.
+- PARC › Ajouter une voiture : la ville est toujours affichée (Oran seule → renvoi vers AGENCES) et « À qui est la voiture ? » ne propose que les partenaires de la ville choisie (+ ceux dont la ville n'est pas encore dans AGENCES) ; ville changée → partenaire d'une autre ville retiré.
 ## 2026-12-20 — Une seule suppression de voiture partout (app v430)
 - `car-delete.ts` `deleteCarEverywhere()` : utilisée par l'app (PARC), l'outil `delete_car` de Dzaryx et « retirer l'offre + du site » chez un partenaire. Avant, l'outil et l'offre effaçaient seulement la fiche : la ville, les conditions, les photos et les rappels restaient, et une voiture déjà louée pouvait être effacée (comptes faux).
 - Voiture avec un historique via une offre partenaire : l'offre part, la voiture reste, message clair dans l'app et dans Dzaryx.

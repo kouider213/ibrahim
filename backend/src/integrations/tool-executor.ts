@@ -9,13 +9,14 @@ import { relink, relinkText } from './private-files.js';
 import { businessMentorTool } from './business-mentor.js';
 import { OWN_TOOLS, ownTool } from './assoc-own.js';
 import { toolSectionClosed } from '../auth/assoc-scope.js';
-import { ASSOCIATE_TOOLS, ASSOCIATE_WA_ACTIONS, ASSOCIATE_REFUSAL, neutralize, isAssociateSession, inAssociateContext, runAsAssociate } from '../auth/associate.js';
+import { ASSOCIATE_TOOLS, ASSOCIATE_WA_ACTIONS, ASSOCIATE_REFUSAL, assocFikOff, FIK_OFF_TOOLS, neutralize, isAssociateSession, inAssociateContext, runAsAssociate } from '../auth/associate.js';
 import { filterForAssociate, associateSendBlocked, isTeamWrite, logTeamAction, equipeFik, isFikEvent } from './team-fik.js';
 
 /** Raison du refus d'un outil pour Karim, ou null si permis. 29/11 (2) : tout le WhatsApp FIK, sauf snus / privé. */
 async function associateToolBlock(name: string, input: Record<string, unknown>): Promise<string | null> {
   if (!ASSOCIATE_TOOLS.has(name)) return ASSOCIATE_REFUSAL;
   if (toolSectionClosed(name)) return ASSOCIATE_REFUSAL;   // neutre : il ne sait pas que ça existe
+  if (inAssociateContext() && assocFikOff() && !FIK_OFF_TOOLS.has(name)) return ASSOCIATE_REFUSAL;   // 20/12 : FIK fermé pour lui
   if (name === 'whatsapp_web') {
     const action = String(input['action'] ?? '');
     if (!ASSOCIATE_WA_ACTIONS.has(action)) return ASSOCIATE_REFUSAL;
