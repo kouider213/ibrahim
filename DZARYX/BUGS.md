@@ -7,6 +7,9 @@
 
 ## Bugs Ouverts 🔴
 
+### B083 — Cerveau gratuit en panne rappelé à chaque message ✅ FIXÉ (20/12)
+Panne NVIDIA annoncée en 400 (« DEGRADED ») : jamais mise en pause, essais gratuits OpenRouter épuisés dès 7 h 33. Corrigé par `isOutage()`.
+
 ### B082 — Messages Telegram perdus (coupure, redéploiement, app ouverte) ✅ FIXÉ (20/12)
 La file était vidée avant la livraison, l'envoi n'était tenté qu'une fois, et l'app appelait la même adresse. Lots avec accusé + disque. tg-outbox.ts, call.ts, tgcall/dzaryx_tg.py. Test : tg-batch.test.ts.
 
