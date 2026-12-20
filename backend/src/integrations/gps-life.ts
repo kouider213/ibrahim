@@ -24,7 +24,7 @@ interface GpsState {
   nightSaid?: string;                // date de la nuit déjà vérifiée
   wasHome?: boolean; homeSince?: number; checklistDate?: string;
   prospectsDay?: string; prospectsN?: number;
-  dejaFor?: number;                  // arrêt (stay.t) déjà vérifié pour le déjà-vu
+  dejaFor?: number; dzFor?: number;                  // arrêt (stay.t) déjà vérifié pour le déjà-vu
 }
 const STATE = 'gps:state', TRACK = 'gps:track', VISITS = 'gps:visits', PARKING = 'gps:parking', ORAN = 'mode:oran', ANGEL_CFG = 'angel:cfg';
 const STAY_M = 0.15;
@@ -133,15 +133,18 @@ async function handle(p: Pt): Promise<void> {
   // ── Mode Oran ──
   await oranSwitch(p);
 
-  // ── Prospects autour (arrêt de 5-6 min, France / Algérie, heures ouvrées) ──
+  // ── Prospects autour (arrêt de 5-6 min, France, heures ouvrées) ──
   const { date, hhmm } = localNow();
-  if (!here && stayMin >= 5 && stayMin < 6.5 && hhmm >= '09:30' && hhmm <= '19:00' && (inAlgeria(p) || inFrance(p))
+  // 20/12 : en Algérie, les partenaires de FIK autour de lui, à CHAQUE arrêt (la limite de messages est dans partnerNearby)
+  if (!here && stayMin >= 4 && st.dzFor !== st.stay.t && hhmm >= '09:30' && hhmm <= '19:00' && inAlgeria(p)) {
+    st.dzFor = st.stay.t;
+    void import('./algeria-partners.js').then(m => m.partnerNearby(p)).catch(e => console.warn('[algerie] à côté', (e as Error).message));
+  }
+  if (!here && stayMin >= 5 && stayMin < 6.5 && hhmm >= '09:30' && hhmm <= '19:00' && inFrance(p)
     && (st.prospectsDay !== date || (st.prospectsN ?? 0) < 2)) {
     if (st.prospectsDay !== date) { st.prospectsDay = date; st.prospectsN = 0; }
     st.prospectsN = (st.prospectsN ?? 0) + 1;
-    // 20/12 : en Algérie, un vrai partenaire pour FIK à côté (la vente de sites n'est plus proposée là-bas)
-    if (inAlgeria(p)) void import('./algeria-partners.js').then(m => m.partnerNearby(p)).catch(e => console.warn('[algerie] à côté', (e as Error).message));
-    else void prospectsAround(p).catch(() => {});
+    void prospectsAround(p).catch(() => {});
   }
 
   st.last = { ...p, kmh };
@@ -220,7 +223,7 @@ async function angel(st: GpsState, p: Pt, here: Known | undefined, stayMin: numb
 // ── Mode Oran ────────────────────────────────────────────────────────────────
 export async function oranActive(): Promise<{ since: number } | null> { return kvJson<{ since: number } | null>(ORAN, null); }
 
-async function oranSwitch(p: Pt): Promise<void> {
+export async function oranSwitch(p: Pt): Promise<void> {
   const { algeriaGps } = await import('./algeria-mode.js');
   const step = await algeriaGps(inAlgeria(p), p.t);
   if (step === 'on') {

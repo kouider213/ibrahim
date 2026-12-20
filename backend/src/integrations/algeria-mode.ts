@@ -22,7 +22,10 @@ export function gpsStep(here: boolean, s: AlgState | null, c: AlgCfg, at: number
   if (c.offStay) return 'reset';
   return s && s.seen !== false && at - s.since > 3600_000 ? 'off' : null;   // allumé depuis la Belgique pour préparer : reste allumé jusqu'au voyage
 }
-export async function algeriaGps(here: boolean, at: number): Promise<'on' | 'off' | null> {
+/** Telegram en direct et l'app peuvent envoyer la position en même temps : une à la fois, sinon deux messages de bienvenue. */
+let turn: Promise<unknown> = Promise.resolve();
+export function algeriaGps(here: boolean, at: number): Promise<'on' | 'off' | null> { const r = turn.then(() => gps(here, at)); turn = r.catch(() => null); return r; }
+async function gps(here: boolean, at: number): Promise<'on' | 'off' | null> {
   const s = await algState(), c = await algCfg(), step = gpsStep(here, s, c, at);
   if (step === 'on') { await kvPut(ON, { since: at, by: 'gps', seen: true } satisfies AlgState); applyTz(true); return 'on'; }
   if (step === 'off') { await kvPut(ON, null); applyTz(false); return 'off'; }
@@ -41,10 +44,10 @@ export async function setAlgeria(on: boolean, inDz: boolean): Promise<void> {
 export async function setAlgOption(k: 'auto' | 'partners' | 'ideas', v: boolean): Promise<void> { await kvPut(CFG, { ...(await algCfg()), [k]: v }); }
 
 /** Est-il vraiment en Algérie d'après son téléphone (position de moins de 12 h) ? null = on ne sait pas. */
-export async function inAlgeriaNow(): Promise<{ here: boolean; lat: number; lng: number } | null> {
+export async function inAlgeriaNow(): Promise<{ here: boolean; lat: number; lng: number; city: string; at: number } | null> {
   const l = await import('./location.js').then(m => m.getLocation('kouider')).catch(() => null);
   if (!l || Date.now() - Date.parse(l.updated_at) > 12 * 3600_000) return null;
-  return { here: l.lat >= 18 && l.lat <= 37.5 && l.lng >= -9 && l.lng <= 12, lat: l.lat, lng: l.lng };
+  return { here: l.lat >= 18 && l.lat <= 37.5 && l.lng >= -9 && l.lng <= 12, lat: l.lat, lng: l.lng, city: l.city ?? '', at: Date.parse(l.updated_at) };
 }
 /** Date de retour si un voyage est noté. */
 export async function algReturn(date = localNow().date): Promise<string | null> {

@@ -14,6 +14,8 @@ router.post('/', requireMobileAuth, async (req, res) => {
   const actorId = req.mobileActor!.id;
   try {
     const loc = await storeLocation(actorId, lat, lng);
+    // 20/12 : ouvrir l'app en Algérie suffit à allumer le mode (avant : seulement la position en direct de Telegram)
+    if (actorId === 'kouider') void import('../../integrations/gps-life.js').then(m => m.oranSwitch({ lat, lng, t: Date.now() })).catch(e => console.warn('[algerie] position app', (e as Error).message));
     res.json({ ok: true, location: loc });
   } catch (err) {
     res.status(500).json({ ok: false, error: err instanceof Error ? err.message : String(err) });

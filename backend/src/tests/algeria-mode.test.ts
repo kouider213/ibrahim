@@ -1,7 +1,7 @@
 // Mode Algérie (20/12) : allumage, extinction à la main, ce qui s'arrête côté Belgique, note des partenaires, idées. Aucune vraie base.
 import assert from 'node:assert/strict';
 import { gpsStep, BELGIAN_EVENT } from '../integrations/algeria-mode.js';
-import { buildIdeas, ideaOpen, km, mixCats, potential, type Pot } from '../integrations/algeria-partners.js';
+import { buildIdeas, byPlace, ideaOpen, ideasHere, km, mixCats, needScan, potential, type Pot } from '../integrations/algeria-partners.js';
 import * as MR from '../integrations/morning-routine.js';
 import { decideNext } from '../integrations/home-next.js';
 
@@ -31,9 +31,17 @@ assert.ok(P({ n: 12, need: 16 }) === null || P({ n: 12, need: 16 })!.verdict ===
 assert.ok(Math.abs(km({ lat: 35.6971, lng: -0.6308 }, { lat: 35.6239, lng: -0.6212 }) - 8.2) < 0.4, 'centre d\'Oran → aéroport');
 
 assert.deepEqual(mixCats([['a', 'loueur', 95], ['b', 'loueur', 94], ['c', 'salle', 80]].map(([id, cat, score]) => ({ id, cat, score }) as unknown as Pot)).map(p => p.id), ['a', 'c', 'b']);
-const f = { recup: 0, late: [], talk: [], moves: [], tasks: [], societe: false };
+const f = { recup: 0, talk: [], moves: [], tasks: [], societe: false };
 assert.equal(buildIdeas(f)[0]!.id, 'film'); assert.equal(buildIdeas({ ...f, recup: 127, moves: ['Test'] })[0]!.id, 'avis'); assert.ok(!buildIdeas(f).some(i => i.id === 'recup')); assert.ok(!buildIdeas({ ...f, societe: true }).some(i => i.id === 'societe'));
 const i = { id: 'film', again: 7 }; assert.ok(ideaOpen(i, {}, '2027-03-07')); assert.ok(!ideaOpen(i, { film: { s: 'fait', at: '2027-03-05' } }, '2027-03-07')); assert.ok(ideaOpen(i, { film: { s: 'fait', at: '2027-02-27' } }, '2027-03-07')); assert.ok(!ideaOpen(i, { film: { s: 'non', at: '2027-02-27' } }, '2027-03-07'));
+
+// Autour de lui
+const O = { lat: 35.6971, lng: -0.6308 }, MOSTA = { lat: 35.9312, lng: 0.0892 }, AERO = { lat: 35.6245, lng: -0.62 };
+const pt = (id: string, cat: string, score: number, at: { lat: number; lng: number }) => ({ id, cat, score, ...at }) as unknown as Pot;
+const L = [pt('loin', 'hotel', 99, O), pt('pres', 'hotel', 80, MOSTA), pt('pres2', 'salle', 78, MOSTA)];
+assert.deepEqual(byPlace(L, MOSTA).map(p => p.id), ['pres', 'pres2', 'loin'], 'à Mostaganem, Mostaganem d\'abord'); assert.equal(byPlace(L, MOSTA)[0]!.score, 80, 'la note affichée ne change pas'); assert.equal(byPlace(L, null)[0]!.km, null);
+const now = Date.parse('2027-03-07'); assert.ok(needScan({ at: now, c: O }, MOSTA, [O], now), 'nouvelle ville'); assert.ok(!needScan({ at: now, c: O }, AERO, [O], now)); assert.ok(!needScan({ at: now, c: O }, null, [O], now)); assert.ok(needScan({ at: 0 }, null, [], now)); assert.ok(!needScan({ at: now, c: O }, MOSTA, Array(6).fill(MOSTA), now), 'déjà cherché là-bas');
+assert.equal(ideasHere(buildIdeas({ ...f, recup: 127 }), AERO)[0]!.id, 'aeroport'); assert.equal(ideasHere(buildIdeas({ ...f, recup: 127 }), O)[0]!.id, 'recup');
 
 const dz = [{ k: 'dz:p:x', tag: 'PARTENAIRE', title: 'Va voir Test', why: 'Hôtel' }], base = { inbox: [], late: [], today: [], actions: [], skipped: [], date: '2027-03-07', hhmm: '10:00', dz };
 assert.equal(decideNext({ ...base, mode: 'libre' })[0]!.k, 'dz:p:x'); assert.equal(decideNext({ ...base, mode: 'conge' }).length, 0, 'journée dure : pas de business'); assert.equal(decideNext({ ...base, mode: 'libre', skipped: ['dz:p:x'] }).length, 0);
