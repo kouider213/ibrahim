@@ -313,13 +313,15 @@ Tu le connais par cœur (dossier ci-dessous). Écris EXACTEMENT 4 lignes, chacun
 💪 Santé : un conseil concret pour aujourd'hui (sport, sommeil, récupération, mobilité du dos… — jamais de nutrition)
 🧠 Mental : un conseil de gagnant (discipline, focus, résilience, confiance…)
 ✨ Citation : une vraie citation qui accroche, avec son auteur (pas inventée)
-Ne répète JAMAIS une citation ou un conseil déjà utilisé (liste fournie). N'invente aucun chiffre, prospect, client ni règle de l'entreprise : le conseil business reste une action générale ou s'appuie sur le dossier. Pas de titre, pas d'intro, pas de conclusion.`;
+Ne répète JAMAIS une citation ou un conseil déjà utilisé (liste fournie). Ne nomme une séance, un exercice, des séries ou un muscle QUE s'ils sont écrits dans « Séance prévue ». N'invente aucun chiffre, prospect, client ni règle de l'entreprise : le conseil business reste une action générale ou s'appuie sur le dossier. Pas de titre, pas d'intro, pas de conclusion.`;
 
 export async function motivationLines(cfg: RoutineConfig, plan: DayPlan, date: string): Promise<string> {
   let history: string[] = [];
   try { history = JSON.parse((await kvGet(HISTORY_KEY)) ?? '[]') as string[]; } catch { /* vide */ }
   try {
     const dossier = await kouiderDossierText().catch(() => '');
+    // 20/12 : « Séance DOS B… tempo 3-0-1 » annoncé un jour de DOS A (il devinait) → la vraie séance est donnée
+    const seance = plan.kind === 'sport' ? await import('./sport-coach.js').then(m => m.sportSessionFor(date)).catch(() => null) : null;
     // 04/11 soir : cerveaux gratuits tous saturés → secours Claude Haiku (quota 'voix'), sinon les 5 lignes de secours
     const ask = (model: string) => createAnthropic().messages.create({
       model, max_tokens: 700, system: WAKE_SYSTEM,
@@ -327,6 +329,7 @@ export async function motivationLines(cfg: RoutineConfig, plan: DayPlan, date: s
         dossier,
         `Famille : ${cfg.family}.`,
         `Aujourd'hui : ${DAY_NAMES[localNow(localTs(date, '12:00')).weekday]} ${date}. Programme : ${plan.kind === 'sport' ? `sport ${plan.sport?.join('–')}` : 'pas de sport, il ouvre le magasin tôt'} ; ensuite ${plan.next ?? 'travail'}.`,
+        seance ? `Séance prévue : ${seance.slice(0, 500)}` : '',
         history.length ? `DÉJÀ UTILISÉ (ne pas répéter) :\n${history.slice(-20).join('\n')}` : '',
       ].filter(Boolean).join('\n\n') }],
     }, QUALITY);

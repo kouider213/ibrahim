@@ -276,11 +276,11 @@ export function orderText(c: Order, cfg: FlipCfg): string {
 }
 
 export async function orderTool(i: Record<string, unknown>): Promise<string> {
-  const { order, done } = await orderStart(i), cfg = await flipCfg(), r = await Promise.race([done, new Promise<null>(x => setTimeout(() => x(null), 45_000))]);
+  const { order, done } = await orderStart(i), cfg = await flipCfg(), r = await Promise.race([done, new Promise<null>(x => setTimeout(() => x(null), 8_000))]);
   if (r) return orderText(r, cfg);
   if (inAssociateContext()) return `Je cherche ${title(order)}. Le résultat arrive dans l'app, page Achat-revente, dans 2 à 3 minutes.`;
   const { tg } = await import('./ai-util.js');
-  done.then(x => tg(orderText(x, cfg)), () => tg(`❌ La recherche ${title(order)} n'a pas marché. Redemande-la-moi dans quelques minutes.`)).catch(() => {});
+  done.then(async x => { await tg(orderText(x, cfg)); console.log(`[flip] résultat envoyé : ${title(order)}`); }, () => tg(`❌ La recherche ${title(order)} n'a pas marché. Redemande-la-moi dans quelques minutes.`)).catch(() => {});
   const m = critOf(order).must; return `Je cherche ${title(order)}${m.length ? ` avec ${m.map(x => optLabel(x).toLowerCase()).join(', ')}` : ''}${order.client ? `, client à ${eur(order.client)} maximum` : ''}. Le résultat arrive sur Telegram dans 2 à 3 minutes.${order.client ? '' : ' Demande-lui aussi combien son client paie au maximum.'}`;
 }
 export { askOptions };

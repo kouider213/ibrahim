@@ -94,7 +94,7 @@ export interface Promise_ { id: string; to: string; what: string; due: string; s
 export async function jobPromises(): Promise<string> {
   const since = Number(await kvJson<number>('promises:scan', Date.now() - 24 * 3600_000));
   const { data } = await supabase.from('conversations').select('content, created_at').eq('session_id', 'voice_kouider').eq('role', 'user').gte('created_at', new Date(since).toISOString()).order('created_at').limit(200);
-  const turns = ((data ?? []) as Array<{ content: string; created_at: string }>).map(t => `[Kouider à Dzaryx ${t.created_at.slice(0, 16)}] ${String(t.content).replace(/^\[[^\]]{20,}\]\s*/s, '').slice(0, 300)}`);
+  const turns = ((data ?? []) as Array<{ content: string; created_at: string }>).map(t => `[Kouider à Dzaryx ${t.created_at.slice(0, 16)}] ${stripCtx(String(t.content)).slice(0, 300)}`);
   const wa = (await kvJson<WaLog[]>('wa:convlog', [])).filter(x => x.at > since && x.dir === 'out').map(x => `[WhatsApp envoyé à ${x.chat} ${new Date(x.at).toISOString().slice(0, 16)}] ${x.text}`);
   await kvPut('promises:scan', Date.now());
   if (!turns.length && !wa.length) return 'rien';

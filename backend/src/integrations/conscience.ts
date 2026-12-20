@@ -1,3 +1,4 @@
+import { stripCtx } from './strip-ctx.js';
 /**
  * LA CONSCIENCE (Jarvis 4, 28/10/2026) — un seul cerveau qui, toutes les 10 min, regarde TOUT en même temps (lieu,
  * route, agenda, réservations, vols, WhatsApp en attente, promesses, santé, humeur, énergie, modes) et ne parle que si
@@ -305,7 +306,7 @@ interface MoodNow { at: number; stress: number; energy: number; why: string; off
 async function moodNowTick(): Promise<MoodNow | null> {
   const since = new Date(Date.now() - 90 * 60_000).toISOString();
   const { data } = await supabase.from('conversations').select('content, created_at').eq('session_id', 'voice_kouider').eq('role', 'user').gte('created_at', since).order('created_at').limit(30);
-  const turns = typedByHim((data ?? []) as Array<{ content: string; created_at: string }>).map(t => `${localNow(Date.parse(t.created_at)).hhmm} ${String(t.content).replace(/^\[[^\]]{20,}\]\s*/s, '').slice(0, 300)}`);
+  const turns = typedByHim((data ?? []) as Array<{ content: string; created_at: string }>).map(t => `${localNow(Date.parse(t.created_at)).hhmm} ${stripCtx(String(t.content)).slice(0, 300)}`);
   // 19/11 : il dit « non ça va » / « je suis pas stressé » → plus un mot sur son humeur aujourd'hui (mood-guard.ts)
   const mg = await import('./mood-guard.js');
   if (turns.some(t => mg.MOOD_DENY_RE.test(t))) await mg.denyMoodToday().catch(() => {});
@@ -506,7 +507,7 @@ export async function snapshot(): Promise<Record<string, unknown>> {
     // Liberté (son médicament) a son propre suivi : la Conscience n'en voit rien et n'en parle jamais (03/11)
     decisions_en_attente: decisions.filter(d => !/^(🕊️|📝|🌙)/u.test(d.title)).map(d => d.title.slice(0, 80)),
     salle_de_crise: crisis ? `${crisis.title} — ${crisis.steps.filter(s => !s.done).length} étape(s) restante(s)` : null,
-    kouider_a_dit_2h: typedByHim((said ?? []) as Array<{ content: string; created_at: string }>).filter(t => !MED_RE.test(String(t.content))).map(t => `${localNow(Date.parse(t.created_at)).hhmm} ${String(t.content).replace(/^\[[^\]]{20,}\]\s*/s, '').slice(0, 200)}`),
+    kouider_a_dit_2h: typedByHim((said ?? []) as Array<{ content: string; created_at: string }>).filter(t => !MED_RE.test(String(t.content))).map(t => `${localNow(Date.parse(t.created_at)).hhmm} ${stripCtx(String(t.content)).slice(0, 200)}`),
     deja_envoye_3h: sent.filter(s => Date.now() - s.at < 3 * 3600_000).map(s => s.text.slice(0, 140)),
     // Sujets qu'il a laissés sans réponse : ne pas les relancer (« 3 refus clients » répété 5× en 24 h, 30/10)
     ignores_24h: (await kvJson<Nudge[]>(LOG, [])).filter(n => n.reacted === false && Date.now() - n.at < 86_400_000).map(n => n.text.slice(0, 120)),
@@ -525,7 +526,9 @@ export async function jobConscience(): Promise<string> {
   const where = (await kvJson<{ where: string } | null>('conscience:where', null))?.where ?? '';
   await shieldTick(where).catch(e => console.error('[conscience] shield', e));
   await moodNowTick().catch(() => null);
-  const night = hhmm < '06:00' || hhmm >= '22:45';
+  // 20/12 : « annule tout » à 05:10 puis des boutons business à 06:00 → séance annulée = il se repose jusqu'à 08:00
+  const resting = hhmm < '08:00' && await import('./sport-coach.js').then(m => m.isSportSkipped(date)).catch(() => false);
+  const night = hhmm < '06:00' || hhmm >= '22:45' || resting;
   const snap = await snapshot();
   // 27/11 « Dzaryx a pas beaucoup parlé aujourd'hui » : le bouclier (levé dès qu'il ne travaillait pas) bloquait tout conseil
   // de 9h à 22h30. Seul le temps famille du SOIR (bouclier en mode silence) réserve la parole aux urgences.

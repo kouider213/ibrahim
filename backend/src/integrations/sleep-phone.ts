@@ -92,11 +92,11 @@ export async function phoneSleepMark(kindIn: string): Promise<{ ok: true; say: s
     const est = await estimateBed(date).catch(() => null);
     const days0 = await kvJson<Array<{ date: string; sleep_h?: number; sleep_src?: string }>>('health:daily', []);
     const t0 = days0.find(x => x.date === date);
-    if (t0?.sleep_h && t0.sleep_src !== 'telephone') return { ok: true, say: `Bonjour ☀️ La montre a déjà compté ta nuit : ${fmtH(t0.sleep_h)}.` };
+    if (t0?.sleep_h && !['telephone', 'estime'].includes(t0.sleep_src ?? '')) return { ok: true, say: `Bonjour ☀️ La montre a déjà compté ta nuit : ${fmtH(t0.sleep_h)}.` };
     const h = est ? (Date.now() - Date.parse(est.iso)) / 3_600_000 - FALL_ASLEEP_MIN / 60 : 0;
     if (est && h >= 2 && h <= 12) {
       const sleep_h = Math.round(h * 10) / 10;
-      await import('./jarvis-hub.js').then(m => m.receiveHealth({ date, sleep_h, sleep_src: 'telephone' }));
+      await import('./jarvis-hub.js').then(m => m.receiveHealth({ date, sleep_h, sleep_src: 'estime' }));   // 20/12 : heure supposée, jamais « excellente nuit »
       const msg = `☀️ Réveil noté à ${hm(nowIso)}. Pas de « bonne nuit » hier : je compte couché à ${hm(est.iso)} (${est.why}) → environ ${fmtH(h)} de sommeil. Si c'est faux, dis « couché à 23h30 ».`;
       if (!await wakeMessageComing()) await tg(msg).catch(() => {});
       else await kvPut(WAKE_LINE_K, { date, at: nowIso, line: `😴 Coucher compté à ${hm(est.iso)} (${est.why}) → environ ${fmtH(h)}. Si c'est faux, dis « couché à 23h30 ».` }, 6 * 3600).catch(() => {});
@@ -113,7 +113,7 @@ export async function phoneSleepMark(kindIn: string): Promise<{ ok: true; say: s
   // La montre a déjà donné une vraie nuit ce matin → on ne la remplace pas
   const days = await kvJson<Array<{ date: string; sleep_h?: number; sleep_src?: string }>>('health:daily', []);
   const today = days.find(x => x.date === date);
-  if (today?.sleep_h && today.sleep_src !== 'telephone') return { ok: true, say: `Bonjour ☀️ La montre a déjà compté ta nuit : ${fmtH(today.sleep_h)}.` };
+  if (today?.sleep_h && !['telephone', 'estime'].includes(today.sleep_src ?? '')) return { ok: true, say: `Bonjour ☀️ La montre a déjà compté ta nuit : ${fmtH(today.sleep_h)}.` };
 
   await import('./jarvis-hub.js').then(m => m.receiveHealth({ date, sleep_h, sleep_src: 'telephone' }));
   return { ok: true, say: `Bonjour ☀️ Couché à ${hm(bed.at)}, levé à ${hm(nowIso)} → environ ${fmtH(sleep)} de sommeil (estimé sans montre).` };

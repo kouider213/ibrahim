@@ -73,6 +73,12 @@ export async function nextJobForWorker(): Promise<BrowserJob | null> {
   return { ...j, status: was };
 }
 
+/** Titre lisible d'une tâche : jamais la consigne interne complète (18/12 : 3 000 caractères de consignes envoyés à Kouider). */
+export function jobTitle(task: string): string {
+  const trip = task.startsWith('RECHERCHE DE VOL') ? /^Vol : (.+?)\. Passagers/m.exec(task)?.[1] : undefined;
+  return trip ? `Recherche de vol : ${trip}`.slice(0, 140) : task.split('\n')[0]!.slice(0, 120);
+}
+
 /** Worker : mise à jour (question → attente de Kouider, ou résultat final). */
 export async function updateJobFromWorker(id: string, upd: { status: 'waiting' | 'done' | 'error'; text: string }): Promise<{ ok: boolean; notify: boolean; text: string }> {
   const list = await load();
@@ -87,12 +93,12 @@ export async function updateJobFromWorker(id: string, upd: { status: 'waiting' |
   if (upd.status === 'waiting') {
     j.question = upd.text;
     emitProactive(`🌐 Le navigateur a besoin de toi`, 'alert',
-      `🌐 Navigateur — « ${j.task} »\n\n${upd.text}\n\n(capture d'écran sur Telegram) Réponds-moi : « continue », « le code est … », « clique sur … » ou « annule ».\n` +
+      `🌐 Navigateur — « ${jobTitle(j.task)} »\n\n${upd.text}\n\n(capture d'écran sur Telegram) Réponds-moi : « continue », « le code est … », « clique sur … » ou « annule ».\n` +
       'Ou fais-le toi-même : touche « Regarder » → MON PC → PC cloud (même navigateur), puis dis-moi « continue ».', j.owner, 'nexus-cloud');
   } else {
     j.result = upd.text;
-    if (notify) emitProactive(`🌐 ${upd.status === 'done' ? 'Terminé' : 'Erreur'} : ${j.task.slice(0, 60)}`, upd.status === 'done' ? 'info' : 'alert',
-      `🌐 Navigateur — « ${j.task.split('\n')[0]} »\n\n${text}`, j.owner, 'nexus-cloud');
+    if (notify) emitProactive(`🌐 ${upd.status === 'done' ? 'Terminé' : 'Erreur'} : ${jobTitle(j.task).slice(0, 60)}`, upd.status === 'done' ? 'info' : 'alert',
+      `🌐 Navigateur — « ${jobTitle(j.task)} »\n\n${text}`, j.owner, 'nexus-cloud');
   }
   await save(list);
   return { ok: true, notify, text };
@@ -105,7 +111,7 @@ export async function jobBrowserWatch(): Promise<void> {
   for (const j of list) {
     if (j.status === 'running' && Date.now() - Date.parse(j.updated_at) > 20 * 60_000) {
       j.status = 'error'; j.result = 'Le navigateur du serveur ne répond plus (service arrêté ?).'; touch(j); changed = true;
-      emitProactive('🌐 Navigateur bloqué', 'alert', `🌐 « ${j.task} » : le navigateur du serveur ne répond plus. Réessaie plus tard.`, j.owner);
+      emitProactive('🌐 Navigateur bloqué', 'alert', `🌐 « ${jobTitle(j.task)} » : le navigateur du serveur ne répond plus. Réessaie plus tard.`, j.owner);
     }
     if (j.status === 'waiting' && Date.now() - Date.parse(j.updated_at) > 24 * 3_600_000) { j.status = 'cancelled'; touch(j); changed = true; }
   }

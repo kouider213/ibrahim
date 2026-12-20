@@ -656,10 +656,9 @@ async function piliersDetail(): Promise<Record<string, Pilier>> {
   const famDays = esprit.filter(d => (d.famille ?? []).length).length;
   const kid = await import('./ai-util.js').then(m => m.kvJson<Array<{ date: string; minutes: number }>>('kouider:kid:log', [])).catch(() => []);
   const kidMin = kid.filter(k => k.date > from && k.date <= today).reduce((a, k) => a + (k.minutes || 0), 0);
-  const famMoments = esprit.flatMap(d => d.famille ?? []).slice(-2);
   const famille: Pilier = esprit.length || kidMin || count('pere')
     ? { score: c(famDays / 5 * 8 + Math.min(2, kidMin / 60) + Math.min(2, count('pere') * 0.5)),
-        info: `${famDays} jour(s) avec un vrai moment en famille${kidMin ? ` · ${kidMin} min avec Ibrahim` : ''}${famMoments.length ? ` (ex. ${famMoments.join(' ; ').slice(0, 120)})` : ''}` }
+        info: `${famDays} jour(s) avec un vrai moment en famille${kidMin ? ` · ${kidMin} min avec Ibrahim` : ''}` }
     : { score: null, info: 'pas de donnée' };
 
   // 28/11 Kouider : « pas de truc sur les amis, que la famille et l'argent, pas le temps de faire des amis » → pilier Amis retiré

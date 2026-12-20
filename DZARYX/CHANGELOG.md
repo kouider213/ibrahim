@@ -1,3 +1,11 @@
+## 20/12/2026 — Telegram : vols réparés, dates de janvier, plus de texte technique
+- **Recherche de vol réparée** (`nexus/modules/browser_agent.py`) : en panne depuis le 18/12, l'onglet WhatsApp du PC cloud devenait la page de travail. Titre lisible au lieu des consignes internes (`jobTitle`).
+- **Dates au changement d'année** : « le 28 », « le 28 décembre », « 28/12-4/01 » écrits fin décembre ou début janvier tombent dans la bonne année (ventes, saisie rapide, voitures du propriétaire).
+- **Règles apprises** : seulement depuis ses mots à lui, jamais depuis le contexte collé devant (`stripCtx`). Pareil pour le journal, l'humeur et les promesses.
+- Réveil : la vraie séance du jour est donnée (avant : devinée). Coucher supposé jamais présenté comme une nuit mesurée. Un seul coucher le soir, durée calculée par le code.
+- « Annule tout » le matin → silence jusqu'à 8 h. Pannes de cerveau : une phrase simple, seulement si c'est utile. Mise à jour des profils : plus de message à 3 h.
+- Recherche de voiture : « c'est lancé » au bout de 8 s au lieu de 45 s.
+
 ## 20/12/2026 — Achat-revente : recherche client façon AutoScout, photos et résumé à envoyer, vrai prix du marché (app v418)
 - **Corrigé : une manuelle proposée pour une A3 demandée automatique.** L'ancienne page n'avait pas de case « boîte ». Maintenant boîte et carburant sont en haut du formulaire ; une manuelle est toujours écartée, une annonce muette ou contradictoire va dans « presque ça » (`boxOf`).
 - **Recherche client** (`flip/ClientForm.tsx`, `flip-options.ts`, `flip-search.ts`) : 101 options (obligatoire / en plus) et **option libre** écrite par lui, puissance, norme Euro, carrosserie, couleurs, intérieur, portes, places, vendeur, propriétaires, distance, âge de l'annonce, finition, mots refusés, autres modèles. Une phrase remplit les cases. Option absente de l'annonce = « à demander », jamais inventée.

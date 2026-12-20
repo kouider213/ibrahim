@@ -197,7 +197,10 @@ class BrowserAgent:
         return self._page
 
     def _on_new_page(self, page) -> None:
-        # Un lien qui ouvre un nouvel onglet : on suit l'onglet
+        # Un lien qui ouvre un nouvel onglet : on suit l'onglet. Chrome partagé du PC cloud (20/12) : seulement s'il vient de NOTRE
+        # page, sinon l'onglet WhatsApp rouvert par cloudpc devenait la page de travail (recherches de vol mortes depuis le 18/12).
+        if self._cdp is not None and page.opener() != self._page:
+            return
         self._page = page
         self._watch_downloads(page)
 
