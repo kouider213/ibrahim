@@ -893,10 +893,17 @@ export function dateDiffText(raw: string, today = localNow().date): string | nul
 }
 /** 01/12 (29/11 Siri : « combien de jours avant mon prochain changement de palier ? » → « mercredi 4 décembre » inventé sans outil,
  *  2 min après « prochaine baisse mardi 1er » par l'outil) → date réelle du plan Liberté, calculée par le code. */
+/** 20/12 : « c'est quand je passe à 0,5 » → le palier demandé. null = autre sujet. */
+export function palierAsk(raw: string): number | null {
+  const t = strip(raw).replace(/(\d),(\d)/g, '$1.$2'); if (t.length > 80 || /\b(kg|kilos?|euros?|seances?|reps?|km|litres?)\b|€/.test(t)) return null;
+  const m = /\bquand\b[^.!]{0,25}\bje passe(?:rai)? (?:a|au)\s+(\d+(?:\.\d+)?|un|zero)(?:\s+demis?)?(?:\s+par jour)?[\s?!]*$/.exec(t);
+  return m ? ({ un: 1, zero: 0 } as Record<string, number>)[m[1]!] ?? Number(m[1]) : null;
+}
 async function liberteNext(raw: string): Promise<Direct | null> {
   let own = raw, prev = ''; while (own !== prev) { prev = own; own = own.replace(/\[[^\[\]]*\]/g, ' '); }
   const t = strip(own);
-  if (t.length > 160 || !/\b(palier|prochaine baisse|baisse|jour zero|zero)\b/.test(t) || !/\b(quand|combien|date|prochain|prochaine|c'est quand|dans)\b/.test(t)) return null;
+  const cible = palierAsk(own);
+  if (cible == null && (t.length > 160 || !/\b(palier|prochaine baisse|baisse|jour zero|zero)\b/.test(t) || !/\b(quand|combien|date|prochain|prochaine|c'est quand|dans)\b/.test(t))) return null;
   if (/\b(prix|tarif|loyer|voiture|location|client|kg|poids|calorie|kcal|stock|vente|euro|€)\b/.test(t)) return null;
   const { libOverview } = await import('./liberte.js');
   const o = await libOverview().catch(() => null);
@@ -904,6 +911,8 @@ async function liberteNext(raw: string): Promise<Direct | null> {
   const today = localNow().date;
   const days = (d: string) => Math.round((Date.parse(d) - Date.parse(today)) / 86_400_000);
   const half = (n: number) => `${n} demi${n > 1 ? 's' : ''}`;
+  const voulu = cible == null ? null : o.state.steps.find(s => s.max === cible && s.from > today);
+  if (voulu) { const j = days(voulu.from); return { text: `🕊️ Tu passes à ${half(voulu.max)} par jour le ${frDate(voulu.from)} (${j === 1 ? 'demain' : `dans ${j} jours`}).`, direct: true }; }
   if (!o.nextDrop) return { text: `🕊️ Tu es déjà au palier zéro depuis le ${frDate(o.zero)}.`, direct: true };
   const n = days(o.nextDrop.from), z = days(o.zero);
   const when = n <= 0 ? "aujourd'hui" : n === 1 ? 'demain' : `dans ${n} jours`;

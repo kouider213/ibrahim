@@ -37,6 +37,18 @@ export async function saveInflight(): Promise<void> {
   console.log(`[brain-retry] arrêt du serveur : ${INFLIGHT.size} question(s) en cours gardée(s) pour après le redémarrage`);
 }
 
+/** 20/12 : « fais-moi le point sur le client X » pendant une saturation → sa fiche réelle tout de suite, le conseil viendra après. */
+export function clientCite(raw: string): string | null {
+  const t = stripCtx(raw); if (t.length > 400 || !/\b(?:point|fiche|r[ée]sum[ée]|historique|infos?|locations?)\b/i.test(t)) return null;
+  return /\bclient(?:e)?\s+(\p{Lu}[\p{L}'-]+(?:\s+\p{Lu}[\p{L}'-]+){0,2})/u.exec(t)?.[1] ?? (/\bclient/i.test(t) ? /\+?\d[\d .]{8,16}\d/.exec(t)?.[0].replace(/[ .]/g, '') ?? null : null);
+}
+async function enAttendant(sessionId: string, message: string): Promise<string> {
+  const who = /houari|karim|assoc/i.test(sessionId) ? null : clientCite(message); if (!who) return '';
+  const { memoireClientTool } = await import('./client-memory.js');
+  const f = await Promise.race([memoireClientTool({ action: 'fiche', client: who, messages: 5 }), new Promise<string>(r => setTimeout(r, 12_000, ''))]).catch(() => '');
+  return f && !/^(?:❌|Je n'ai aucune trace)/.test(f) ? `\n\nEn attendant, voici ce que j'ai de sûr :\n${f.replace(/\n*\[Si tu conseilles[\s\S]*$/, '').slice(0, 2800)}` : '';
+}
+
 /** Appelé quand plus aucun cerveau ne répond. Renvoie le texte à donner à Kouider tout de suite. */
 export async function keepForLater(sessionId: string, message: string, since: number): Promise<string> {
   const { redis } = await import('../queue/queue.js');
@@ -49,7 +61,7 @@ export async function keepForLater(sessionId: string, message: string, since: nu
   const q = (await readQ()).filter(x => Date.now() - x.at < 6 * 3600_000);
   if (!q.some(x => x.sessionId === sessionId && x.message === message.slice(0, 2000))) q.push({ sessionId, message: message.slice(0, 2000), at: Date.now(), tries: 0 });   // rejouée par le job : on garde son compteur d'essais
   await kvSet(KEY, JSON.stringify(q.slice(-10)));
-  return '⏳ Mes cerveaux gratuits sont saturés là, mais j\'ai gardé ta question : je te réponds ici sur Telegram dès qu\'un cerveau revient (en général moins de 15 min). Pas besoin de la renvoyer.';
+  return '⏳ Mes cerveaux gratuits sont saturés là, mais j\'ai gardé ta question : je te réponds ici sur Telegram dès qu\'un cerveau revient (en général moins de 15 min). Pas besoin de la renvoyer.' + await enAttendant(sessionId, message);
 }
 
 /** 07/11 (Kouider « oui ») : question IMPORTANTE, gros Gemini épuisés ET plus de place Claude → on ne laisse pas les petits
@@ -64,7 +76,7 @@ export async function keepImportant(sessionId: string, message: string, since: n
   if (!q.some(x => x.sessionId === sessionId && x.message === msg)) q.push({ sessionId, message: msg, at: Date.now(), tries: 0, waitBig: true });
   await kvSet(KEY, JSON.stringify(q.slice(-10)));
   console.warn(`[brain-retry] question importante gardée : gros Gemini épuisés + plus de place Claude → pas de réponse devinée session=${sessionId}`);
-  return '⏳ Mes gros cerveaux gratuits sont saturés là, et je ne veux pas te répondre au hasard sur une question importante. Je l\'ai gardée : je te réponds ici sur Telegram dès que le bon cerveau revient. Pas besoin de la renvoyer.';
+  return '⏳ Mes gros cerveaux gratuits sont saturés là, et je ne veux pas te répondre au hasard sur une question importante. Je l\'ai gardée : je te réponds ici sur Telegram dès que le bon cerveau revient. Pas besoin de la renvoyer.' + await enAttendant(sessionId, message);
 }
 
 /** Job toutes les 5 min : rejoue la plus ancienne question gardée. */
