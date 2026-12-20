@@ -32,7 +32,8 @@ function buttons(n: Next, cash: () => void, meal: () => void): B[] {
     case 'dodo': return [{ l: 'Bonne nuit', icon: 'moon', do: 'done' }, { l: 'Pas encore', do: 'later' }];
     case 'route': return [...(link ? [link] : []), { l: 'C\'est vu', do: 'done' }];
     case 'arrivee': return [{ l: 'Vérifier', icon: 'check', run: () => show('a-faire') }, { l: 'C\'est vu', do: 'done' }];
-    case 'affaire': return [link ?? { l: 'Voir', icon: 'arrowRight', run: () => go('flip') }, { l: 'Pas aujourd\'hui', do: 'later' }];
+    case 'affaire': if (n.k.startsWith('dz:')) return [{ l: 'Voir', icon: 'arrowRight', run: () => go('algerie') }, ...(n.k.startsWith('dz:i:') ? [{ l: 'Fait', do: 'done' }] : []), { l: 'Pas aujourd\'hui', do: 'later' }];   // mode Algérie
+      return [link ?? { l: 'Voir', icon: 'arrowRight', run: () => go('flip') }, { l: 'Pas aujourd\'hui', do: 'later' }];
     default: return link ? [link] : [];
   }
 }

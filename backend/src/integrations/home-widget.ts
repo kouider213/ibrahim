@@ -60,7 +60,8 @@ async function oranPct(): Promise<number | null> {
 export const homeNow = (): Promise<Record<string, unknown>> => withKvSnapshot(async () => {
   await kvGetStrict('perso:finances').catch(() => { throw new Error('Base Dzaryx injoignable'); });
   const [focus, day] = await Promise.all([import('./home-next.js').then(m => m.homeNext()), safe(import('./home-day.js').then(m => m.homeDay()), null)]);
-  return { focus, day };
+  const algeria = !!(await safe(import('./algeria-mode.js').then(m => m.algState()), null));
+  return { focus, day, algeria };
 });
 
 export const homeWidgetData = (): Promise<Record<string, unknown>> => withKvSnapshot(widgetData);

@@ -47,7 +47,7 @@ export default function MeCard() {
   const rows = me.week.filter(r => r.now != null || r.prev != null);
   return (
     <div style={{ marginBottom: 18 }}>
-      <SectionTitle>Toi aujourd'hui</SectionTitle>
+      {tiles.length > 0 && <SectionTitle>Toi aujourd'hui</SectionTitle>}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 8 }}>
         {tiles.map((t, ti) => (
           <button key={t.k} onClick={() => go(t.page)} className="dz-press" style={{ ...glass(t.c), borderRadius: 18, padding: '12px 13px', textAlign: 'left', color: T.text, fontFamily: T.font, cursor: 'pointer', minWidth: 0, ...(tiles.length % 2 && ti === tiles.length - 1 ? { gridColumn: '1 / -1' } : {}) }}>

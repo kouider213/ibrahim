@@ -77,7 +77,8 @@ export async function getDateOff(date: string): Promise<string | null> {
   return (await kvGet(DATE_OFF_KEY(date)).catch(() => null)) || null;
 }
 export async function isDateOff(offsetDays = 0): Promise<boolean> {
-  return !!(await kvGet(DATE_OFF_KEY(brusselsDate(offsetDays))).catch(() => null));
+  // 20/12 : en mode Algérie, la librairie n'existe pas (le travail reste en Belgique)
+  return !!(await kvGet(DATE_OFF_KEY(brusselsDate(offsetDays))).catch(() => null)) || import('./algeria-mode.js').then(m => m.algeriaCovers(brusselsDate(offsetDays))).catch(() => false);
 }
 export async function isDayOff(offsetDays = 0): Promise<boolean> {
   if (await isHardDay(offsetDays)) return true;
@@ -151,7 +152,8 @@ export async function weekScheduleText(): Promise<string> {
     const wd = brusselsWeekday(i), from = await dayOffFrom(i), end = await workEndToday(i);
     out.push([wd, `${names[wd]} : ${off.includes(wd) ? (from ? `travaille le matin, libre dès ${from}` : 'CONGÉ, il ne travaille pas') : `travaille (librairie, de 12h${end ? ` à ${end.replace(':', 'h')}` : ''}), libre avant`}`]);
   }
-  return `Sa semaine (il est salarié en Belgique, FIK se fait sur son temps libre) — ${out.sort((a, b) => ((a[0] + 6) % 7) - ((b[0] + 6) % 7)).map(x => x[1]).join(' ; ')}. Les jours de travail, il MANGE À LA MAISON juste avant de partir (travail à 12h → repas 11h00-11h40, départ 11h40 ; à 13h → 12h00-12h40) : aucune pause au travail, ne mets rien d'autre sur ce créneau.`;
+  const dz = await import('./algeria-mode.js').then(m => m.algState()).catch(() => null);
+  return `${dz ? 'EN CE MOMENT IL EST EN ALGÉRIE (Oran) : il ne travaille pas à la librairie et ne va pas à la salle pendant ce séjour. La semaine qui suit reprendra à son retour en Belgique. ' : ''}Sa semaine (il est salarié en Belgique, FIK se fait sur son temps libre) — ${out.sort((a, b) => ((a[0] + 6) % 7) - ((b[0] + 6) % 7)).map(x => x[1]).join(' ; ')}. Les jours de travail, il MANGE À LA MAISON juste avant de partir (travail à 12h → repas 11h00-11h40, départ 11h40 ; à 13h → 12h00-12h40) : aucune pause au travail, ne mets rien d'autre sur ce créneau.`;
 }
 
 /** Soirée libre MAINTENANT : un jour travaillé (mar/mer/ven/sam) après sa fin de travail (20h). */

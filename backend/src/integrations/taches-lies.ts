@@ -30,7 +30,7 @@ export function dayLabel(date: string, today = localNow().date): string {
 
 /** Où est Kouider : GPS en Algérie (mode Oran) ou voyage en cours vers l'Algérie → 'algerie', sinon 'belgique'. */
 export async function currentPlace(): Promise<Lieu> {
-  try { if (await (await import('./gps-life.js')).oranActive()) return 'algerie'; } catch { /* */ }
+  try { const m = await import('./algeria-mode.js'); if (await m.algState()) return 'algerie'; if ((await m.algCfg()).offStay) return 'belgique'; } catch { /* */ }   // éteint à la main : il veut sa vie de Belgique
   try { const away = await (await import('./trips.js')).kouiderAwayOn(localNow().date); if (away && DZ.test(away)) return 'algerie'; } catch { /* */ }
   return 'belgique';
 }
