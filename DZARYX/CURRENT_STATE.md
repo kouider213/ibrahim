@@ -8,6 +8,7 @@
 
 ## ⚡ Session 2026-12-20 — grande relecture (Telegram, FORME, app, site)
 - App v427 + backend (vidéos YouTube, réponses directes chez le vendeur, bilan de l'année) + site : voir CHANGELOG. Plus rien en attente.
+- Soir : podcast, lien TikTok, document traduit, recherche internet réparée, phrases sport (serveur seulement).
 - Achat-revente : onglet « Capital » (voitures → FIK Conciergerie), Kouider seul. Il doit encore dire avec combien il commence.
 
 ## ⚡ Session 2026-12-20 — veille hebdo

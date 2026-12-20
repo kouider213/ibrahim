@@ -345,6 +345,13 @@ router.post('/turn', requireCallerAuth, async (req, res) => {
     const wa = !gps && who === 'kouider' && channel === 'message' && !image && message
       ? await import('../../integrations/whatsapp-web.js').then(m => m.handleWaYesNo(message)).catch(() => null) : null;
     if (wa?.reply) { res.json({ text: wa.reply, audio: null }); return; }
+    // 20/12 : « traduis » avec une photo, un PDF ou un Word → le document entier ; « fais-moi un podcast sur… » → vocal à deux voix
+    if (who === 'kouider' && channel === 'message' && message) {
+      const dt = await import('../../integrations/doc-translate.js').then(m => m.docTranslateTurn(message, album.length ? album.map(a => ({ base64: a.b64, mime: 'image/jpeg' })) : image ? [{ base64: image, mime: imageMime ?? 'image/jpeg' }] : [])).catch(e => { console.warn('[traduction]', e); return null; });
+      if (dt) { res.json({ text: dt, audio: null }); return; }
+      const pod = image ? null : await import('../../integrations/podcast.js').then(m => m.podcastTurn(message)).catch(() => null);
+      if (pod) { res.json({ text: pod, audio: null }); return; }
+    }
     // 20/12 : négociation devant le vendeur = réponse du code, même si les cerveaux gratuits sont saturés ; lien YouTube = vidéo regardée
     let ytNote = '';
     if (who === 'kouider' && channel === 'message' && !image && message) {
@@ -352,6 +359,12 @@ router.post('/turn', requireCallerAuth, async (req, res) => {
       // gardé dans la conversation : « et à la minute 3 ? » juste après doit avoir un sens
       const garde = (t: string) => Promise.all([saveConversationTurn('voice_kouider', 'user', message), saveConversationTurn('voice_kouider', 'assistant', t)]).catch(() => {});
       if (direct) { await garde(direct); res.json({ text: direct, audio: null }); return; }
+      const K = await import('../../integrations/tiktok-read.js'), tk = K.asksTiktok(message);
+      if (tk) {
+        const t = await K.readTiktok(tk.url, tk.q).catch(() => null);
+        if (t) { await garde(t); res.json({ text: t, audio: null }); return; }
+        ytNote = '[La vidéo TikTok n\'a pas pu être regardée (privée, supprimée, diaporama ou service saturé) : dis-le simplement, n\'invente pas son contenu.]\n';
+      }
       const Y = await import('../../integrations/youtube-read.js'), v = Y.asksVideo(message);
       if (v) {
         const t = await Y.readYoutube(v.id, v.q, v.court).catch(() => null);

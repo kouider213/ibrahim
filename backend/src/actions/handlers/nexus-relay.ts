@@ -1043,7 +1043,7 @@ export function takeTmpFile(id: string): { buf: Buffer; name: string } | null {
 // 08/11 23h30 : un PDF gardé pendant « ne pas déranger » est parti après la fin du silence → lien expiré (404), jamais reçu.
 // Le message attendu peut rester gardé des heures : le fichier vit 26 h (40 fichiers max en mémoire).
 const TMP_TTL = 26 * 3600_000;
-export async function queueTelegramFile(base64: string, filename: string, caption: string): Promise<void> {
+export async function queueTelegramFile(base64: string, filename: string, caption: string, voice = false): Promise<void> {
   const { randomBytes } = await import('crypto');
   for (const [k, v] of _tmpFiles) if (Date.now() - v.at > TMP_TTL) _tmpFiles.delete(k);
   while (_tmpFiles.size >= 40) _tmpFiles.delete(_tmpFiles.keys().next().value!);
@@ -1053,7 +1053,7 @@ export async function queueTelegramFile(base64: string, filename: string, captio
   await (await import('../../integrations/sent-docs.js')).saveSentDoc(id, _tmpFiles.get(id)!.buf, filename, caption).catch(e => console.warn('[docs] non gardé :', e));
   const api = process.env['PUBLIC_API_URL'] ?? 'https://ibrahim-backend-production.up.railway.app';
   const { queueTelegramMessage } = await import('../../notifications/tg-outbox.js');
-  await queueTelegramMessage(caption, undefined, 'kouider', { url: `${api}/api/nexus/tmpfile/${id}`, name: filename });
+  await queueTelegramMessage(caption, undefined, 'kouider', { url: `${api}/api/nexus/tmpfile/${id}`, name: filename, ...(voice ? { voice: true } : {}) });
 }
 
 async function _sendTelegramDocument(base64: string, filename: string, caption: string): Promise<void> {

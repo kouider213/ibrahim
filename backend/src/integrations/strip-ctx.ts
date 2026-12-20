@@ -18,6 +18,12 @@ export function stripCtx(raw: string): string {
   return s.trim();
 }
 
+/** 20/12 : document Telegram → sa légende et le texte du document, séparés (sans légende, le début du document passait pour sa demande). null = pas un document. */
+export function docParts(raw: string): { legende: string; texte: string } | null {
+  const m = /\[Document (?:PDF )?re[çc]u sur Telegram[^\n]*\]\n([\s\S]*?)\n\n([\s\S]*)$/.exec(String(raw ?? ''));
+  return m ? { legende: m[1]!.trim(), texte: m[2]!.trim() } : null;
+}
+
 /** 17/12 : retire seulement le bloc « [Notifications AUTOMATIQUES… » (ce que Dzaryx a envoyé tout seul) et garde les autres
  *  (message cité, photo…) : ses propres notifications ne doivent ni décider du sujet, ni de l'humeur, ni des données chargées. */
 export function stripNotifs(raw: string): string {

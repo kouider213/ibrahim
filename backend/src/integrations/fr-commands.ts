@@ -21,7 +21,7 @@ const SMS: Array<[RegExp, string]> = [
   [/\b(?:jsui|jsuis|chui|chuis|jss|jsu|j suis|je sui|jui)\b/g, 'je suis'], [/^(?:g|jai|j ai|jé|je)\s+(?=(?:bu|pris|pri|mang|fait|fini|termin|eu|rat|oubli|envie|mal|besoin)\w*)/, "j'ai "],
   [/\bjai\b/g, "j'ai"], [/\b(?:ojd|auj|aujourdhui|aujourdui|aujordhui|ajd|aujaurdhui|aujourd hui)\b/g, "aujourd'hui"],
   [/\b(?:mtn|maintenan|mintenant)\b/g, 'maintenant'], [/\b(?:demin|demai|dmain|deman|demian|2main)\b/g, 'demain'], [/\b(?:stp|stpl|svp|sil te plait)\b/g, "s'il te plait"],
-  [/\bpr\b/g, 'pour'], [/\b(?:vai|vé|ve)\b(?=\s+(?:pas|aller|faire|dormir|a\b|au\b))/g, 'vais'], [/\bannul\b/g, 'annule'], [/\bbcp\b/g, 'beaucoup'], [/\b(?:tkt|tqt)\b/g, "t'inquiete"], [/\bseanse|seence|scéance|sceance\b/g, 'seance'],
+  [/\bpr\b/g, 'pour'], [/\b(?:vai|vé|ve)\b(?=\s+(?:pas|aller|faire|dormir|a\b|au\b))/g, 'vais'], [/\b(?:annul|anul+e?[rz]?|annulle[rz]?)\b/g, 'annule'], [/\bbcp\b/g, 'beaucoup'], [/\b(?:tkt|tqt)\b/g, "t'inquiete"], [/\bseanse|seence|scéance|sceance\b/g, 'seance'],
   [/\b(?:a la|à la) sale\b/g, 'a la salle'], [/\b(?:temp|tant|tems)\b(?=\s+(?:il fait|qu'il fait|a|à|pour|demain))/g, 'temps'], [/\b(?:rapel|rappel|rapelle|rapell)\s*(?:moi|moa)\b/g, 'rappelle-moi'],
   [/\bd'?o\b(?=\s*$)/g, "d'eau"], [/\b(?:deau)\b/g, "d'eau"], [/\bfatiguer?\b|\bfatigé\b/g, 'fatigue'],
 ];
@@ -662,23 +662,51 @@ async function workBack(raw: string): Promise<Direct | null> {
 function addDaysStr(d: string, n: number): string { const x = new Date(`${d}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }
 function nextWeekday(wd: number): string { const { date } = localNow(); const cur = new Date(`${date}T12:00:00Z`).getUTCDay(); return addDaysStr(date, ((wd - cur + 7) % 7) || 7); }
 
-async function sportSkip(raw: string): Promise<Direct | null> {
-  const t = strip(raw);
+/** 20/12 : lecture seule de la phrase (contrôle de nuit : « Anulle ma séance », « pas bien je saute la séance », « je peut pas m'entraîner demain décale » ratés).
+ *  day null = annulation claire sans jour → celle d'aujourd'hui s'il y en a une, sinon on demande. */
+export function sportSkipAsk(raw: string): { day: string | null; reason: string } | null {
+  const t = strip(raw).replace(/\bpeut pas\b/g, 'peux pas');
   if (t.length > 200 || /\?\s*$/.test(t)) return null;
   const DAY = "(aujourd'hui|ce soir|ce matin|demain|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)";
-  const m = t.match(new RegExp(`\\b(?:(?:je )?(?:vais|irai|peux|pourrai|veux|ferai|fais)\\s+pas\\s+(?:aller\\s+)?(?:a la salle|au sport|a la muscu|a la gym|de sport|de salle|la seance)|pas de (?:sport|salle|seance|muscu)|(?:je )?(?:saute|zappe|annule|sauterai|decale pas|supprime) (?:la salle|le sport|la seance|ma seance))\\b[^.!]{0,25}?\\b${DAY}\\b`))
-    ?? t.match(new RegExp(`\\b${DAY}\\b[^.!]{0,25}?\\b(?:(?:je )?(?:vais|irai|peux|fais|ferai)\\s+pas\\s+(?:aller\\s+)?(?:a la salle|au sport|a la muscu|a la gym|de sport|la seance)|pas de (?:sport|salle|seance|muscu))\\b`));
-  if (!m) return null;
-  const day = m[1] ?? 'demain';
-  const date = /aujourd|ce soir|ce matin/.test(day) ? localNow().date : day;   // sport_coach comprend demain / lundi…
+  const ACT = "(?:(?:je )?(?:vais|irai|peux|pourrai|veux|ferai|fais)\\s+pas\\s+(?:aller\\s+)?(?:a la salle|au sport|a la muscu|a la gym|de sport|de salle|la seance|m'?\\s?entrainer)|pas de (?:sport|salle|seance|muscu)|(?:je )?(?:saute|zappe|annule|sauterai|decale pas|supprime) (?:la salle|le sport|la seance|ma seance))";
+  const m = t.match(new RegExp(`\\b${ACT}\\b[^.!]{0,25}?\\b${DAY}\\b`)) ?? t.match(new RegExp(`\\b${DAY}\\b[^.!]{0,25}?\\b${ACT}\\b`));
+  const seul = !m && t.length < 60 && !new RegExp(`\\b${DAY}\\b|semaine|mois|rappel|alarme|reveil`).test(t) && /^(?:non )?(?:j'annule|annule|je saute|saute|je zappe)\b[^.!]{0,12}\b(?:(?:ma|la) seance|le sport|la salle|pas de (?:sport|salle|seance))\b/.test(t);
+  if (!m && !seul) return null;
   const rdv = /\b(rdv|rendez[- ]?vous|convocation|consultation)\b/.test(t);
-  const reason = /crev|fatigu|epuis|naze|mort/.test(t) ? 'fatigue' : /malade|grippe|fievre|mal (au|a la|au dos)|douleur|bless/.test(t) ? 'malade / douleur' : rdv ? 'rendez-vous' : /travail|boulot|taf/.test(t) ? 'travail' : 'repos';
+  const reason = /crev|fatigu|epuis|naze|mort/.test(t) ? 'fatigue' : /malade|grippe|fievre|mal (au|a la|au dos)|douleur|bless|\bpas (?:tres |trop )?bien\b/.test(t) ? 'malade / douleur' : rdv ? 'rendez-vous' : /travail|boulot|taf/.test(t) ? 'travail' : 'repos';
+  return { day: m ? m[1] ?? 'demain' : null, reason };
+}
+async function sportSkip(raw: string): Promise<Direct | null> {
+  const ask = sportSkipAsk(raw); if (!ask) return null;
+  const t = strip(raw), reason = ask.reason;
+  if (!ask.day) {
+    const sc0 = await import('./sport-coach.js'), auj = localNow().date, i = (await sc0.dayInfos([auj]))[auj];
+    if (!i?.planned || i.logged) return { text: 'Quelle séance j\'annule ? Aucune n\'est prévue aujourd\'hui. Dis-moi le jour (« annule ma séance de mardi »).', direct: true };
+  }
+  const day = ask.day ?? "aujourd'hui";
+  const date = /aujourd|ce soir|ce matin/.test(day) ? localNow().date : day;   // sport_coach comprend demain / lundi…
   const { sportCoachTool, skipDate } = await import('./sport-coach.js');
   const ymd = (await skipDate(date, t)).date;   // AVANT l'annulation (« demain » dit à 00h10 = aujourd'hui tant que la séance est là)
   const r = await sportCoachTool({ action: 'skip', date, reason, said: t });
   // 30/11 « annule ma séance de demain car j'ai un rdv à l'ONE » → le RDV n'est plus perdu : heure demandée (écrit / vocal / photo) ou mis dans l'agenda
   const rdvTxt = !/^❌/.test(r) ? await import('./coeur-humain.js').then(c => c.rdvFromCancel(raw, ymd)).catch(() => '') : '';
   return { text: `${reason === 'fatigue' ? '🛌 Repose-toi bien, la récup fait partie du programme.\n' : ''}${r}${rdvTxt ? (rdvTxt.startsWith('\n') ? rdvTxt : `\n\n${rdvTxt}`) : ''}`, direct: true };
+}
+
+/** 20/12 : « combien de séances j'ai fait cette semaine », « mon record au développé couché » → chiffres de FORME, sans attendre un cerveau. */
+export function sportAsk(raw: string): { semaine: 0 | -1 } | { record: string } | null {
+  const t = strip(raw).replace(/[\s?!.]+$/, ''); if (t.length > 110) return null;
+  if (/^(?:dis[- ]moi )?(?:j'ai fait )?combien (?:de|d') ?(?:seances?|entrainements?)(?: de (?:sport|muscu|salle))?\b/.test(t) && /\b(?:fait|faites|faite)\b/.test(t) && /\bsemaine\b/.test(t) && !/prochaine|par semaine|depuis/.test(t)) return { semaine: /derniere|passee/.test(t) ? -1 : 0 };
+  const r = /^(?:(?:c'est )?(?:quel(?:le)? est|quoi|donne[- ]moi|dis[- ]moi|rappelle[- ]moi)\s+)?mon (?:record|max|meilleur)(?: perso(?:nnel)?)? (?:au|aux|en|a la|a l'|de|du|sur le|sur la)\s*([a-z' -]{3,40})$/.exec(t);
+  return r && !/\b(?:fik|ventes?|clients?|locations?|argent|abonnes|vues)\b/.test(r[1]!) ? { record: r[1]!.trim() } : null;
+}
+async function sportFacts(raw: string): Promise<Direct | null> {
+  const a = sportAsk(raw); if (!a || /houari|karim|assoc/i.test(SID)) return null;
+  if ('record' in a) { const r = await (await import('./forme-records.js')).mesRecords({ action: 'exercice', name: a.record }); return /^Aucun record/.test(r) ? null : { text: r, direct: true }; }
+  const auj = localNow().date, lundi = addDays(auj, -((wdOf(auj) + 6) % 7) + a.semaine * 7), fin = a.semaine ? addDays(lundi, 6) : auj;
+  const { weekAttendance, dayInfos } = await import('./sport-coach.js'), w = await weekAttendance(lundi, fin), n = w.done.length, i = a.semaine ? null : (await dayInfos([auj]))[auj];
+  return { text: [`💪 ${n ? `${n} séance${n > 1 ? 's' : ''} faite${n > 1 ? 's' : ''}` : 'Aucune séance faite'} ${a.semaine ? 'la semaine dernière' : 'cette semaine'}${n ? ` : ${w.done.map(frDate).join(', ')}` : ''}.`,
+    w.skipped.length ? `Annulée${w.skipped.length > 1 ? 's' : ''} : ${w.skipped.map(([d, y]) => `${frDate(d)} (${y})`).join(', ')}.` : '', w.missed.length ? `Pas faite${w.missed.length > 1 ? 's' : ''} : ${w.missed.map(frDate).join(', ')}.` : '', i?.planned && !i.logged && !w.done.includes(auj) ? 'Il reste celle d\'aujourd\'hui.' : ''].filter(Boolean).join('\n'), direct: true };
 }
 
 /** 🌐 « combien de visites sur le site hier ? » (04/11 banc : il répondait les visites des prospects) → vrai trafic du jour, tri robots/nous */
@@ -898,7 +926,7 @@ export async function frCommand(raw: string, sessionId = 'telegram_kouider'): Pr
   if ((await import('./coach-week.js')).isWeekTalk(msg)) return null;
   // 01/12 : saisie rapide « Duster 18-25/12 Samir 0661… 35 € » → réservation créée (planning.ts)
   if (!/houari|karim|assoc/i.test(SID)) { const qb = await (await import('./planning.js')).quickBooking(msg, SID).catch(() => null); if (qb) return { text: qb, direct: true }; }
-  for (const f of [dateDiff, liberteNext, sharePub, pubTiktok, craving, noSales, carKm, formeBilan, formeProgram, workBack, sportMoveDay, sportSkip, water, rentalCount, rentalTotal, mindWeek, privacy, reminder, rdv, agendaAnything, present, dnd, dispoAt, sleep, couple, weather, islamicDates, flight, salary, financePlans, fikRevenue, siteVisits, bodyEta, skipJudge, toolIntent, businessAdvice]) {
+  for (const f of [dateDiff, liberteNext, sharePub, pubTiktok, craving, noSales, carKm, formeBilan, formeProgram, workBack, sportMoveDay, sportSkip, sportFacts, water, rentalCount, rentalTotal, mindWeek, privacy, reminder, rdv, agendaAnything, present, dnd, dispoAt, sleep, couple, weather, islamicDates, flight, salary, financePlans, fikRevenue, siteVisits, bodyEta, skipJudge, toolIntent, businessAdvice]) {
     const r = await f(msg).catch(e => ({ text: `❌ ${e instanceof Error ? e.message : e}`, direct: true }));
     if (r) return r;
   }

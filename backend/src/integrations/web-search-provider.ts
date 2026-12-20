@@ -182,60 +182,37 @@ async function searchWithSearxNG(query: string): Promise<WebSearchResult | null>
 // r.jina.ai renders pages server-side — it can fetch DDG/Yahoo results
 // where direct scraping gets blocked.
 
+/** 20/12 : le code gardait les 20 premières lignes de la page Yahoo = son MENU, et une page anti-robot comptait comme résultat.
+ *  Ici : seulement les vrais liens de résultats (titre, adresse, extrait), hors pages de Yahoo. */
+export function parseYahoo(md: string): Array<{ title: string; url: string; snippet: string }> {
+  const body = md.split(/^## Search Results\s*$/m)[1] ?? ''; if (/temporary problems searching/i.test(body.slice(0, 400))) return [];
+  const out: Array<{ title: string; url: string; snippet: string }> = [], re = /###? ([^\]\n]{4,200})\]\((https?:\/\/[^)\s]+)\)([\s\S]*?)(?=\n\s*\d+\.\s{2,}|\n\*\s|$)/g;
+  for (const m of body.matchAll(re)) {
+    let url = m[2]!; const ru = /\/RU=([^/]+)\//.exec(url); if (ru) { try { url = decodeURIComponent(ru[1]!); } catch { continue; } }
+    if (/^https?:\/\/(?:[\w-]+\.)*yahoo\.com|bing\.com\/aclick/i.test(url) || out.some(o => o.url === url)) continue;
+    out.push({ title: m[1]!.replace(/\*\*/g, '').trim(), url, snippet: m[3]!.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\*\*/g, '').replace(/\s+/g, ' ').trim().slice(0, 350) });
+  }
+  return out.slice(0, 8);
+}
+const unx = (t: string) => t.replace(/<!\[CDATA\[|\]\]>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, '&').trim();
+export function parseNews(xml: string): Array<{ title: string; date: string; source: string }> {
+  return [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].slice(0, 6).map(m => { const g = (t: string) => unx(new RegExp(`<${t}[^>]*>([\\s\\S]*?)</${t}>`).exec(m[1]!)?.[1] ?? ''), source = g('source'), d = new Date(g('pubDate'));
+    return { title: g('title').replace(source ? ` - ${source}` : /$^/, ''), date: isNaN(+d) ? '' : d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Brussels' }), source }; }).filter(x => x.title);
+}
 async function searchWithJinaProxy(query: string): Promise<WebSearchResult | null> {
-  const t0 = Date.now();
-  const jinaHeaders: Record<string, string> = { 'Accept': 'text/plain', 'X-Retain-Images': 'none' };
-  if (env.JINA_API_KEY) jinaHeaders['Authorization'] = `Bearer ${env.JINA_API_KEY}`;
-
-  const jinaFetch = async (url: string): Promise<string> => {
-    try {
-      const { data } = await axios.get(`https://r.jina.ai/${encodeURIComponent(url)}`, {
-        headers: jinaHeaders,
-        timeout: 18_000,
-      });
-      return typeof data === 'string' ? data : '';
-    } catch {
-      return '';
-    }
-  };
-
-  // Try DuckDuckGo Lite (lighter page, less bot-detection) and Yahoo
-  const ddgLiteUrl = `https://lite.duckduckgo.com/lite/?q=${encodeURIComponent(query)}&kl=fr-fr`;
-  const yahooUrl   = `https://search.yahoo.com/search?p=${encodeURIComponent(query)}&vl=lang_fr`;
-
-  const [ddgText, yahooText] = await Promise.all([
-    jinaFetch(ddgLiteUrl),
-    jinaFetch(yahooUrl),
-  ]);
-
-  // Parse DDG Lite — plain text links + snippets
-  const ddgLines = ddgText.split('\n')
-    .filter(l => l.trim().length > 20 && !l.match(/^(DuckDuckGo|Privacy|Settings|Next|Prev)/i))
-    .slice(0, 25);
-
-  // Parse Yahoo — extract titles and snippets
-  const yahooLines = yahooText.split('\n')
-    .filter(l => l.trim().length > 15 && !l.match(/^(Yahoo|Sign in|Mail|News|Sports|Finance)/i))
-    .slice(0, 20);
-
-  const combined = [
-    ddgLines.length > 3  ? `🔍 DuckDuckGo — "${query}":\n${ddgLines.join('\n')}` : '',
-    yahooLines.length > 3 ? `🔍 Yahoo — "${query}":\n${yahooLines.join('\n')}`    : '',
+  const t0 = Date.now(), q = encodeURIComponent(query), h: Record<string, string> = { Accept: 'text/plain', 'X-Retain-Images': 'none', ...(env.JINA_API_KEY ? { Authorization: `Bearer ${env.JINA_API_KEY}` } : {}) };
+  const get = async (url: string, ms: number, headers?: Record<string, string>): Promise<string> => { try { const { data } = await axios.get(url, { timeout: ms, responseType: 'text', ...(headers ? { headers } : {}) }); return String(data ?? ''); } catch { return ''; } };
+  const yahoo = async () => { for (const base of ['https://search.yahoo.com/search?p=', 'https://search.yahoo.com/search?ei=UTF-8&p=']) { const r = parseYahoo(await get(`https://r.jina.ai/${encodeURIComponent(base + q)}`, 7_000, h)); if (r.length) return r; if (Date.now() - t0 > 3_500) break; } return []; };
+  const wiki = async () => { try { const p = Object.values((JSON.parse(await get(`https://fr.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${q}&gsrlimit=1&prop=extracts&exintro=1&explaintext=1&format=json`, 6_000, { 'User-Agent': 'Mozilla/5.0 (compatible; assistant/1.0)' })) as { query?: { pages?: Record<string, { title: string; extract?: string }> } }).query?.pages ?? {})[0];
+    const n = (x: string) => x.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(); return p?.extract && n(p.title).split(/[^a-z0-9]+/).some(w => w.length > 3 && n(query).includes(w)) ? p : null; } catch { return null; } };
+  const [y, n, w] = await Promise.all([yahoo(), get(`https://news.google.com/rss/search?q=${q}&hl=fr&gl=FR&ceid=FR:fr`, 6_000).then(parseNews), wiki()]);
+  const text = [
+    y.length ? `🔍 Web — "${query}":\n${y.map(r => `• ${r.title}\n  ${r.url}${r.snippet ? `\n  ${r.snippet}` : ''}`).join('\n')}` : '',
+    n.length ? `📰 Actualités (titres seulement, du plus proche de la recherche) :\n${n.map(r => `• ${r.title} (${[r.source, r.date].filter(Boolean).join(', ')})`).join('\n')}` : '',
+    w ? `📘 Wikipédia, « ${w.title} » : ${w.extract!.slice(0, 900)}` : '',
   ].filter(Boolean).join('\n\n');
-
-  if (combined.length < 80) return null;
-  // Pages de blocage anti-bot / erreur → pas des résultats (sinon le LLM reçoit du vide « réussi »)
-  if (/bots use DuckDuckGo|complete the following challenge|temporary problems searching/i.test(combined)
-      && !/https?:\/\/(?!([a-z]+\.)?(duckduckgo|yahoo|bing)\.com)/i.test(combined.replace(/https?:\/\/r\.search\.yahoo\.com\S*/g, ''))) return null;
-
-  return {
-    text:               combined.slice(0, 4000),
-    source:             'jina_proxy',
-    confidence:         'medium',
-    results_count:      ddgLines.length + yahooLines.length,
-    duration_ms:        Date.now() - t0,
-    attempted_providers: [],
-  };
+  if (text.length < 80) return null;
+  return { text: text.slice(0, 4000), source: 'jina_proxy', confidence: 'medium', results_count: y.length + n.length + (w ? 1 : 0), duration_ms: Date.now() - t0, attempted_providers: [] };
 }
 
 // ── Provider 4: DuckDuckGo HTML scraping ─────────────────────────────────────
