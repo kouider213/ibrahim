@@ -1,3 +1,10 @@
+## 20/12/2026 — Site FIK : réservation jamais en double ni perdue en silence (925cec8, dépôt autolux-location)
+- **Réservation** : deux appuis rapides = une seule demande. Si rien n'est parti, le client le voit et garde son formulaire (avant : « Demande envoyée »). Titre « Demande envoyée » au lieu de « Réservation confirmée ».
+- **Données des clients** (`my-bookings.js`) : passeport, date de naissance, email et téléphone ne sont plus renvoyés ; numéro de réservation complet exigé (8 caractères) ; 15 recherches max par 10 min.
+- « Être rappelé » et « Suivi » : une panne est dite. Avis « vérifié » seulement si la location a eu lieu.
+- Google : adresse de l'accueil corrigée (`/index`), pages introuvables en 404, fiche d'un véhicule vendu réparée (erreur 500). Titres traduits (en, ar, es).
+- Blog : photos légères, sous-titres propres. Durée minimum de 4 jours écrite dans les conditions et les CGV.
+
 ## 20/12/2026 — App + FORME : argent juste, rien de perdu, pannes dites (app v419)
 - **Modifier une réservation** : corriger un nom ou un numéro ne touche plus au prix. Avant, un total négocié était recalculé (`BookingsScreen.tsx`, `editMoney`).
 - **Créer une réservation** : marche sans téléphone, directement « Confirmée », un seul envoi même en appuyant deux fois. Un refus du serveur donne la raison.
