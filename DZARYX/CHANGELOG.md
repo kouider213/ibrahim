@@ -8,6 +8,10 @@
 - **Livre** : « une leçon du livre », « une leçon de Rockefeller », « mon défi du livre ».
 
 
+
+## 2026-12-20 — Une seule suppression de voiture partout (app v430)
+- `car-delete.ts` `deleteCarEverywhere()` : utilisée par l'app (PARC), l'outil `delete_car` de Dzaryx et « retirer l'offre + du site » chez un partenaire. Avant, l'outil et l'offre effaçaient seulement la fiche : la ville, les conditions, les photos et les rappels restaient, et une voiture déjà louée pouvait être effacée (comptes faux).
+- Voiture avec un historique via une offre partenaire : l'offre part, la voiture reste, message clair dans l'app et dans Dzaryx.
 ## 2026-12-20 — Supprimer une voiture du PARC partout (app v429)
 - **PARC** : bouton « 🗑 Supprimer cette voiture » en bas de la fiche (Kouider seul, confirmation). `DELETE /api/cars/:id` l'efface du site, de Dzaryx (prix), de sa ville (AGENCES), de ses conditions (âge/passeport), de l'offre chez son partenaire, avec photos, vues et rappels en attente. Une voiture avec des locations ou de l'argent noté n'est jamais effacée (comptes faux) : l'app propose de la retirer du site.
 - Ajout d'une voiture : la grille de Dzaryx est relue tout de suite.

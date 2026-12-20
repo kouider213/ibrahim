@@ -298,24 +298,10 @@ router.delete('/:id', requireMobileAuth, async (req, res) => {
   if (req.mobileActor?.id !== 'kouider') { res.status(403).json({ error: 'Je ne peux pas faire ça ici.' }); return; }
   const { id } = req.params as { id: string };
   try {
-    const { data: car, error: e0 } = await supabase.from('cars').select('id, name').eq('id', id).maybeSingle();
-    if (e0) throw new Error(e0.message);
-    if (!car) { res.status(404).json({ error: 'Voiture introuvable' }); return; }
-    const count = async (t: string) => { const r = await supabase.from(t).select('id', { count: 'exact', head: true }).eq('car_id', id); if (r.error) throw new Error(r.error.message); return r.count ?? 0; };
-    const [nb, nc] = [await count('bookings'), await count('cash_entries')];
-    if (nb || nc) { res.status(409).json({ error: `${car.name} a un historique (${[nb && `${nb} location${nb > 1 ? 's' : ''}`, nc && `${nc} entrée${nc > 1 ? 's' : ''} d'argent`].filter(Boolean).join(', ')}) : la supprimer fausserait tes comptes. Retire-la plutôt du site.`, history: true }); return; }
-    const done: string[] = [];
-    // d'abord tout ce qui la montre ailleurs, ensuite la ligne elle-même (un échec au milieu ne laisse jamais une fiche orpheline sur le site)
-    const ag = await import('../../integrations/agencies.js'); await ag.agencyForgetCar(id); done.push('ville');
-    await (await import('../../integrations/rental-rules.js')).forgetCarRule(id); done.push('conditions');
-    const gone = await (await import('../../integrations/partners.js')).forgetCar(id); if (gone.length) done.push(`offre chez ${gone.join(', ')}`);
-    for (const t of ['car_photos', 'car_views']) { const { error } = await supabase.from(t).delete().eq('car_id', id); if (error) console.warn('[cars] suppression', t, error.message); }
-    await supabase.from('reminders').delete().like('dedup_key', `car:${id}:%`).eq('status', 'PENDING');
-    const { error } = await supabase.from('cars').delete().eq('id', id);
-    if (error) throw new Error(error.message);
-    void import('../../config/pricing.js').then(m => m.refreshPricing()).catch(() => {});
-    void import('../../integrations/rental-rules.js').then(m => m.syncPartnerRules()).catch(() => {});
-    res.json({ ok: true, message: `${car.name} supprimée partout : site, PARC, Dzaryx${done.length ? ` (${done.join(', ')})` : ''}.` });
+    const r = await (await import('../../integrations/car-delete.js')).deleteCarEverywhere(id);
+    if (!r.ok && 'missing' in r) { res.status(404).json({ error: 'Voiture introuvable' }); return; }
+    if (!r.ok) { res.status(409).json({ error: `${r.name} a un historique (${r.history}) : la supprimer fausserait tes comptes. Retire-la plutôt du site.`, history: true }); return; }
+    res.json({ ok: true, message: `${r.name} supprimée partout : site, PARC, Dzaryx (${r.done.join(', ')}).` });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
   }

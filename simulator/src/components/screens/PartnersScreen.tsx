@@ -161,7 +161,7 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
     const alsoSite = linked ? await askChoice(`Retirer aussi « ${o.title} » du ${o.car_id ? 'PARC et du site' : 'site'} ?`, { ok: 'Enlever partout', no: 'Garder sur le site' }) : false;
     if (alsoSite === null) return;
     if (!linked && !(await askOk(`Retirer « ${o.title} » ?`))) return;
-    try { await apiFetch(`/api/partners/${p.id}/offers/${o.id}${alsoSite ? '?remove_linked=1' : ''}`, { method: 'DELETE' }); say('🗑️ Offre retirée'); await load(); } catch (e) { say(`❌ ${errText(e)}`); }
+    try { const r = await apiFetch<{ note?: string }>(`/api/partners/${p.id}/offers/${o.id}${alsoSite ? '?remove_linked=1' : ''}`, { method: 'DELETE' }); say(r.note ? `⚠️ ${r.note}` : '🗑️ Offre retirée'); await load(); } catch (e) { say(`❌ ${errText(e)}`); }
   };
   const addPhotos = async (o: Offer, files: FileList | null) => {
     if (!p || !files?.length) return;
