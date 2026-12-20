@@ -1,3 +1,6 @@
+## 20/12/2026 — Un client refusé = une seule fiche
+- Un deuxième refus au même client créait une fiche de plus : 5 personnes comptaient pour 11 refus dans DEMANDES et les bilans. Regroupé (anciens doublons compris). Test : `demandes-doublons.test.ts`.
+
 ## 20/12/2026 — Villes et pays : ce qui restait figé sur Oran (app v417)
 - **Espagnol dans WhatsApp, TikTok et l'app** : un client qui écrit en espagnol reçoit sa réponse en espagnol (avant : français). Âge et dates en espagnol compris, bouton « Español ». Refus et premier message aussi en anglais.
 - **Réponses de l'app, assistant de l'associé** : suivent la caution, l'âge et la ville réglés (avant : « aucune caution » et Oran écrits en dur).
