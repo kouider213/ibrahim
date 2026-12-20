@@ -35,6 +35,7 @@ export function checkingText(l: ClientLang, clientText = ''): string {
     arabe: `شكرا، تم التسجيل 👍 ${busy ? 'هذه الفترة مطلوبة جدا، ' : ''}سنتحقق من التوفر في تواريخك ونعود إليك في أقرب وقت.`,
     fr: `C'est noté, merci 👍 ${busy ? 'C\'est une période très demandée, ' : ''}nous vérifions la disponibilité pour vos dates et revenons vers vous très vite.`,
     en: `Noted, thank you 👍 ${busy ? 'It\'s a very busy period, ' : ''}we're checking availability for your dates and will get back to you very soon.`,
+    es: `Anotado, gracias 👍 ${busy ? 'Es un periodo con mucha demanda, ' : ''}comprobamos la disponibilidad para sus fechas y le respondemos muy pronto.`,
   }[l];
 }
 
@@ -76,7 +77,7 @@ export function isFull(clientText: string, now = new Date()): boolean {
 export async function fullFor(chat: string, clientText: string): Promise<boolean> {
   return isFull(clientText) && !(await hasConfirmation(chat).catch(() => false));
 }
-export const FULL_RE = /complet jusqu'[àa] d[ée]but janvier|complet hata l bdayet janvier|كومبلي حتى لبداية جانفي|محجوزة حتى بداية جانفي|fully booked until early January|رانا كومبلي/i;
+export const FULL_RE = /complet jusqu'[àa] d[ée]but janvier|complet hata l bdayet janvier|كومبلي حتى لبداية جانفي|محجوزة حتى بداية جانفي|fully booked until early January|completos hasta principios de enero|رانا كومبلي/i;
 export function fullText(l: ClientLang): string {
   return {
     darija_latin: 'Salam, merci 3la le message 🙏 Malheureusement rana complet hata l bdayet janvier. Inchallah nesta9blouk f le prochain séjour ta3ek. FIK Conciergerie.',
@@ -84,6 +85,7 @@ export function fullText(l: ClientLang): string {
     arabe: 'السلام عليكم، شكرا على رسالتكم 🙏 للأسف كل سياراتنا محجوزة حتى بداية جانفي. نتمنى أن نستقبلكم في إقامتكم القادمة إن شاء الله. FIK Conciergerie.',
     fr: 'Bonjour, merci pour votre message 🙏 Malheureusement, nous sommes au complet jusqu\'à début janvier. Nous espérons pouvoir vous accueillir lors de votre prochain séjour. FIK Conciergerie.',
     en: 'Hello, thank you for your message 🙏 Unfortunately we are fully booked until early January. We hope to welcome you on your next stay. FIK Conciergerie.',
+    es: 'Hola, gracias por su mensaje 🙏 Lamentablemente estamos completos hasta principios de enero. Esperamos poder atenderle en su próxima estancia. FIK Conciergerie.',
   }[l];
 }
 

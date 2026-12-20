@@ -93,13 +93,13 @@ export async function generateAutoResponse(booking: {
 Client: ${booking.client_name}
 Véhicule: ${booking.car_name}
 Dates: ${booking.start_date} → ${booking.end_date}
-Montant: ${booking.final_price.toLocaleString('fr-DZ')} DZD
+Montant: ${booking.final_price.toLocaleString('fr-FR')} €
 Langue: ${lang === 'ar' ? 'arabe' : 'français'}
 
 Message court, professionnel, avec emoji. Maximum 5 lignes.`;
 
   const response = await chat([{ role: 'user', content: prompt }], undefined).catch(() => null);
-  return response?.text ?? `Bonjour ${booking.client_name} 🎉\nVotre réservation ${booking.car_name} est confirmée du ${booking.start_date} au ${booking.end_date}.\nMontant: ${booking.final_price.toLocaleString('fr-DZ')} DZD\n📞 Fik Conciergerie Oran`;
+  return response?.text ?? `Bonjour ${booking.client_name} 🎉\nVotre réservation ${booking.car_name} est confirmée du ${booking.start_date} au ${booking.end_date}.\nMontant: ${booking.final_price.toLocaleString('fr-FR')} €\n📞 Fik Conciergerie Oran`;
 }
 
 export async function analyzeWhatsAppMessage(text: string, clientAge?: number): Promise<WhatsAppIntelligence> {

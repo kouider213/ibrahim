@@ -1,3 +1,9 @@
+## 20/12/2026 — Villes et pays : ce qui restait figé sur Oran (app v417)
+- **Espagnol dans WhatsApp, TikTok et l'app** : un client qui écrit en espagnol reçoit sa réponse en espagnol (avant : français). Âge et dates en espagnol compris, bouton « Español ». Refus et premier message aussi en anglais.
+- **Réponses de l'app, assistant de l'associé** : suivent la caution, l'âge et la ville réglés (avant : « aucune caution » et Oran écrits en dur).
+- **Rappels de solde et reçus** : bonne ville, bonne monnaie. Reçus au nom de FIK (avant : « AutoLux Oran »), argent vraiment reçu, jours de 24 h, statut en français.
+- Réservation par commande : montant en euros (avant : « DZD »). Alerte de livraison : seulement les voitures d'Oran. Vieux messages « AutoLux » inutilisés retirés. Test : `futur-villes.test.ts`.
+
 ## 20/12/2026 — Cerveaux gratuits : une panne annoncée n'est plus réessayée à chaque message
 - NVIDIA annonce sa panne avec un code 400 : le modèle est maintenant mis en pause 15 min, comme pour un 503. Avant, OpenRouter (même modèle) y perdait ses essais gratuits du jour. Test : `provider-outage.test.ts`.
 

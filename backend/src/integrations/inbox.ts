@@ -4,7 +4,8 @@
 // relances du matin, réservations du site en attente, demandes du site. Chaque carte a ses boutons (envoyer, accepter, refuser,
 // réécrire, traduire, vocal, plus tard, conclu / perdu…). Tout ce qui part chez un client part SEULEMENT sur son appui « Envoyer ».
 // État (plus tard, rangé, notes, stats du jour) : app_kv inbox:state.
-import { minAgeAny, minAgeFor } from './rental-rules.js';
+import { condFor, minAgeAny, minAgeFor } from './rental-rules.js';
+import { agencyIn, openAgencies, placeText } from './agencies-core.js';
 import { kvJson, kvPut, ai } from './ai-util.js';
 import { supabase } from './supabase.js';
 import * as CL from './client-lang.js';
@@ -202,14 +203,14 @@ async function freshDraft(it: InboxItem, how = ''): Promise<string> {
   if (it.kind === 'ttc') return (await import('./tiktok-web.js')).ttDraft({ kind: 'comment', name: it.name, text: it.text });
   const wa = await import('./whatsapp-web.js');
   const age = wa.clientAge(it.text);
-  if (age !== null && age < minAgeAny()) return wa.declineText(CL.detectClientLang(it.text) === 'darija_latin' ? 'dz' : /[؀-ۿ]/.test(it.text));
+  if (age !== null && age < minAgeAny()) return wa.declineText(wa.readyLang(it.text));
   const convo = await convoOf(it);
   const cond = await import('./night-guard.js').then(m => m.exactConditions()).catch(() => '');
   const prio = await import('./priority-referral.js').then(m => m.findPriority(it.name).then(p => p ? m.priorityRule(p) : '')).catch(() => '');
-  const system = `Tu prépares la réponse ${it.kind === 'lead' ? 'WhatsApp à une demande reçue sur le site' : 'WhatsApp'} de FIK Conciergerie (location de voitures à Oran, départ et retour à l'aéroport d'Oran). Kouider la relira avant envoi.
+  const system = `Tu prépares la réponse ${it.kind === 'lead' ? 'WhatsApp à une demande reçue sur le site' : 'WhatsApp'} de FIK Conciergerie (location de voitures${openAgencies().length ? ' dans plusieurs villes : celle du client décide de l\'aéroport et des conditions' : ' à Oran, départ et retour à l\'aéroport d\'Oran'}). Kouider la relira avant envoi.
 Court (1 à 3 phrases), chaleureux, ne redemande jamais ce que le client a déjà donné. ${CL.langRule(it.text)}
 Demande de location sans dates ou sans âge du conducteur → demande-les (${minAgeFor()} ans minimum). Pas de prix inventé.
-CONDITIONS EXACTES (n'en cite aucune autre, il n'y a AUCUNE caution) :
+CONDITIONS EXACTES (n'en cite aucune autre${condFor().deposit ? '' : ', il n\'y a AUCUNE caution'}) :
 ${cond}${prio}
 ${await ND.noDispoRule(it.chat ?? it.name)}
 Ne cite jamais Houari ni la Belgique. Réponds UNIQUEMENT avec le texte du message.${how ? `\nCONSIGNE DE KOUIDER : ${how}` : ''}`;
@@ -219,7 +220,7 @@ Ne cite jamais Houari ni la Belgique. Réponds UNIQUEMENT avec le texte du messa
   return polish(r.text, it.text, it.chat ?? it.name);
 }
 
-const LANGS: Record<string, CL.ClientLang> = { darija: 'darija_latin', darija_ar: 'darija_ar', fr: 'fr', en: 'en', arabe: 'arabe' };
+const LANGS: Record<string, CL.ClientLang> = { darija: 'darija_latin', darija_ar: 'darija_ar', fr: 'fr', en: 'en', es: 'es', arabe: 'arabe' };
 const STYLE: Record<string, string> = {
   court: 'Raccourcis-le au maximum (1 phrase), même sens.',
   chaleureux: 'Rends-le plus chaleureux et accueillant (un emoji au plus), même sens.',
@@ -234,9 +235,10 @@ async function rewrite(it: InboxItem, draft: string, how: string): Promise<strin
     const out = await CL.rewriteInLang(draft, it.text, LANGS[how]);
     return ND.claimsAvailability(out) && !(await ND.hasConfirmation(it.chat ?? it.name).catch(() => false)) ? CL.rewriteInLang(ND.checkingText('fr', it.text), it.text, LANGS[how]) : out;
   }
-  const consigne = STYLE[how] ?? how;
+  const ag = how === 'aeroport' ? agencyIn(`${it.text} ${draft}`) : null;   // ville citée par le client ; sinon Oran
+  const consigne = ag ? placeText(STYLE[how]!, ag) : STYLE[how] ?? how;
   const out = await ai(`Message du client : « ${it.text.slice(0, 600)} »\nRéponse actuelle : « ${draft} »\nConsigne : ${consigne}\nRéécris la réponse.`,
-    { system: `Tu réécris une réponse de FIK Conciergerie (location de voitures à Oran) à un client. ${CL.langRule(it.text)} Ne promets jamais une voiture disponible sauf si la réponse actuelle le dit déjà. N'invente aucun prix ni condition. Réponds UNIQUEMENT avec le nouveau texte.`, max: 400 });
+    { system: `Tu réécris une réponse de FIK Conciergerie (location de voitures) à un client. ${CL.langRule(it.text)} Ne promets jamais une voiture disponible sauf si la réponse actuelle le dit déjà. N'invente aucun prix ni condition. Réponds UNIQUEMENT avec le nouveau texte.`, max: 400 });
   return polish(out, it.text, it.chat ?? it.name);
 }
 
@@ -245,9 +247,9 @@ function quickText(tpl: string, it: InboxItem): string {
   if (tpl === 'verif') return ND.checkingText(l, it.text);
   if (tpl === 'datesage') return CL.askDatesAge(l);
   const T: Record<string, Partial<Record<CL.ClientLang, string>>> = {
-    merci: { fr: 'Merci beaucoup, à très bientôt 🙏', darija_latin: 'Saha khouya, merci bezaf 🙏', darija_ar: 'صحا خويا، يعطيك الصحة 🙏', arabe: 'شكرا جزيلا، إلى اللقاء 🙏', en: 'Thank you so much, see you soon 🙏' },
-    rappel: { fr: 'Bonjour, je vous appelle dans quelques minutes 👍', darija_latin: 'Salam, n3ayetlek men ba3d chwiya 👍', darija_ar: 'السلام، نعيطلك من بعد شوية 👍', arabe: 'مرحبا، سأتصل بك بعد قليل 👍', en: "Hello, I'll call you in a few minutes 👍" },
-    complet: { fr: 'Désolé, nous sommes complets sur ces dates. Voulez-vous que je regarde d\'autres dates proches ?', darija_latin: 'Smahli, c\'est complet f had les dates. T7eb nchoflek dates okhrin ?', darija_ar: 'سمحلي، كومبلي في هاد التواريخ. تحب نشوفلك تواريخ أخرى؟', arabe: 'نعتذر، كل السيارات محجوزة في هذه التواريخ. هل تريد أن أبحث عن تواريخ أخرى قريبة؟', en: "Sorry, we're fully booked on those dates. Shall I check other dates nearby?" },
+    merci: { fr: 'Merci beaucoup, à très bientôt 🙏', darija_latin: 'Saha khouya, merci bezaf 🙏', darija_ar: 'صحا خويا، يعطيك الصحة 🙏', arabe: 'شكرا جزيلا، إلى اللقاء 🙏', en: 'Thank you so much, see you soon 🙏', es: 'Muchas gracias, hasta pronto 🙏' },
+    rappel: { fr: 'Bonjour, je vous appelle dans quelques minutes 👍', darija_latin: 'Salam, n3ayetlek men ba3d chwiya 👍', darija_ar: 'السلام، نعيطلك من بعد شوية 👍', arabe: 'مرحبا، سأتصل بك بعد قليل 👍', en: "Hello, I'll call you in a few minutes 👍", es: 'Hola, le llamo en unos minutos 👍' },
+    complet: { fr: 'Désolé, nous sommes complets sur ces dates. Voulez-vous que je regarde d\'autres dates proches ?', darija_latin: 'Smahli, c\'est complet f had les dates. T7eb nchoflek dates okhrin ?', darija_ar: 'سمحلي، كومبلي في هاد التواريخ. تحب نشوفلك تواريخ أخرى؟', arabe: 'نعتذر، كل السيارات محجوزة في هذه التواريخ. هل تريد أن أبحث عن تواريخ أخرى قريبة؟', en: "Sorry, we're fully booked on those dates. Shall I check other dates nearby?", es: 'Lo sentimos, estamos completos en esas fechas. ¿Quiere que mire otras fechas cercanas?' },
   };
   return T[tpl]?.[l] ?? T[tpl]?.['fr'] ?? '';
 }

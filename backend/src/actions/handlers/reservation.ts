@@ -98,8 +98,8 @@ async function createReservation(params: Record<string, unknown>): Promise<Actio
   if (error) return { success: false, error: error.message, message: `Erreur création réservation: ${error.message}` };
 
   const msg = isVip
-    ? `✅ Réservation créée pour ${data.client_name} (CLIENT VIP — remise ${discountPct}% appliquée). Total: ${Math.round(totalAmount).toLocaleString('fr-DZ')} DZD pour ${days} jours.`
-    : `✅ Réservation créée pour ${data.client_name}. Total: ${Math.round(totalAmount).toLocaleString('fr-DZ')} DZD pour ${days} jours.`;
+    ? `✅ Réservation créée pour ${data.client_name} (CLIENT VIP — remise ${discountPct}% appliquée). Total: ${Math.round(totalAmount).toLocaleString('fr-FR')} € pour ${days} jours.`
+    : `✅ Réservation créée pour ${data.client_name}. Total: ${Math.round(totalAmount).toLocaleString('fr-FR')} € pour ${days} jours.`;
 
   return { success: true, data: reservation, message: msg };
 }

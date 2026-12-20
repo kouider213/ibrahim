@@ -15,6 +15,7 @@ import { supabase } from '../../integrations/supabase.js';
 
 import { getFinancialReport } from '../../integrations/finance.js';
 import { listUpcomingEvents } from '../../integrations/google-calendar.js';
+import { carPlace, isOran, money } from '../../integrations/agencies-core.js';
 import { getOranWeather } from '../../integrations/web-search.js';
 import { chat } from '../../integrations/claude-api.js';
 import axios from 'axios';
@@ -504,7 +505,7 @@ export async function jobUnpaidReminder(_job: Job): Promise<void> {
   // Cas 1 — Solde dû: client a la voiture (start_date passé, ACTIVE/COMPLETED, encore dû)
   const { data: activeUnpaid } = await supabase
     .from('bookings')
-    .select('id, client_name, client_phone, final_price, paid_amount, payment_status, created_at, start_date, end_date, cars(name)')
+    .select('id, client_name, client_phone, final_price, paid_amount, payment_status, created_at, start_date, end_date, car_id, currency, cars(name)')
     .in('payment_status', ['UNPAID', 'PENDING', 'PARTIAL'])
     .in('status', ['ACTIVE', 'COMPLETED'])
     .lte('start_date', today)
@@ -556,8 +557,8 @@ export async function jobUnpaidReminder(_job: Job): Promise<void> {
 
     if (!attempt1Log) {
       // Première alerte solde (J+0 à J+1 après remise clés)
-      const waMsg = generateSoldeMessage(clientName, remaining, carName, 1, daysWithCar);
-      const tgMsg = buildTelegramSolde(clientName, clientPhone, carName, remaining, total, paid, 1, daysWithCar, startDate);
+      const waMsg = generateSoldeMessage(clientName, remaining, carName, 1, daysWithCar, booking.car_id, booking.currency);
+      const tgMsg = buildTelegramSolde(clientName, clientPhone, carName, remaining, total, paid, 1, daysWithCar, startDate, waMsg);
       emitProactive(`💰 Solde impayé — ${clientName} — ${remaining}€ (${carName})`, 'alert', stripTgMd(tgMsg), 'kouider', 'bookings');
       await supabase.from('relance_logs').insert({
         booking_id: bookingId, client_name: clientName, client_phone: clientPhone,
@@ -570,8 +571,8 @@ export async function jobUnpaidReminder(_job: Job): Promise<void> {
     } else if (attempt1Log && !attempt2Log) {
       const hoursSince1 = (now.getTime() - new Date(attempt1Log.sent_at).getTime()) / 3_600_000;
       if (hoursSince1 >= 24) {
-        const waMsg = generateSoldeMessage(clientName, remaining, carName, 2, daysWithCar);
-        const tgMsg = buildTelegramSolde(clientName, clientPhone, carName, remaining, total, paid, 2, daysWithCar, startDate);
+        const waMsg = generateSoldeMessage(clientName, remaining, carName, 2, daysWithCar, booking.car_id, booking.currency);
+        const tgMsg = buildTelegramSolde(clientName, clientPhone, carName, remaining, total, paid, 2, daysWithCar, startDate, waMsg);
         emitProactive(`🔔 Relance 2 — ${clientName} — ${remaining}€ toujours dû (${carName})`, 'alert', stripTgMd(tgMsg));
         emitProactive(
           `⚠️ Solde impayé — ${clientName} — ${carName} — ${remaining}€ (2ème rappel)`,
@@ -654,17 +655,20 @@ export async function jobUnpaidReminder(_job: Job): Promise<void> {
   }
 }
 
-function generateSoldeMessage(
+export function generateSoldeMessage(
   clientName: string,
   remaining: number,
   carName: string,
   attempt: 1 | 2,
   daysWithCar: number,
+  carId?: string | null,
+  currency?: string | null,
 ): string {
+  const due = money(remaining, currency === 'DZD' ? 'DZD' : 'EUR'), sign = carPlace('Fik Conciergerie Oran', carId);
   if (attempt === 1) {
-    return `Bonjour ${clientName} 👋\n\nNous espérons que vous profitez bien du *${carName}*.\n\nLe solde restant de *${remaining}€* est à régler dès que possible.\n\nMerci de votre confiance 🙏\n\n📞 Fik Conciergerie Oran`;
+    return `Bonjour ${clientName} 👋\n\nNous espérons que vous profitez bien du *${carName}*.\n\nLe solde restant de *${due}* est à régler dès que possible.\n\nMerci de votre confiance 🙏\n\n📞 ${sign}`;
   } else {
-    return `Bonjour ${clientName},\n\nNous vous rappelons que le solde de *${remaining}€* pour le *${carName}* (${daysWithCar}j de location) n'a pas encore été réglé.\n\nMerci de régulariser rapidement.\n\n📞 Fik Conciergerie Oran`;
+    return `Bonjour ${clientName},\n\nNous vous rappelons que le solde de *${due}* pour le *${carName}* (${daysWithCar}j de location) n'a pas encore été réglé.\n\nMerci de régulariser rapidement.\n\n📞 ${sign}`;
   }
 }
 
@@ -678,10 +682,10 @@ function buildTelegramSolde(
   attempt: 1 | 2,
   daysWithCar: number,
   startDate: string,
+  waMsg: string,
 ): string {
   const emoji   = attempt === 1 ? '🟡' : '🔴';
   const label   = attempt === 1 ? 'Solde à encaisser' : '⚠️ Rappel solde — 2ème';
-  const waMsg   = generateSoldeMessage(clientName, remaining, carName, attempt, daysWithCar);
 
   return [
     `${emoji} *${label}*`,
@@ -1533,7 +1537,7 @@ export async function jobDeliveryDepartureAlert(_job: Job): Promise<void> {
 
     const { data: bookings } = await supabase
       .from('bookings')
-      .select('id, client_name, start_date')
+      .select('id, client_name, start_date, car_id')
       .in('status', ['CONFIRMED', 'ACTIVE'])
       .gte('start_date', today)
       .lte('start_date', `${today}T23:59:59.999Z`);
@@ -1549,7 +1553,8 @@ export async function jobDeliveryDepartureAlert(_job: Job): Promise<void> {
 
     const { getTravelTime } = await import('../../integrations/maps.js');
 
-    for (const booking of bookings as Array<{ id: string; client_name: string; start_date: string }>) {
+    for (const booking of bookings as Array<{ id: string; client_name: string; start_date: string; car_id: string | null }>) {
+      if (!isOran(booking.car_id)) continue;   // 20/12 : cette alerte ne sert que s'il est à Oran ; ailleurs, c'est la personne sur place
       const alertKey = `delivery-depart-alert:${booking.id}:${today}`;
       const alreadySent = await kv.get(alertKey);
       if (alreadySent) continue;
