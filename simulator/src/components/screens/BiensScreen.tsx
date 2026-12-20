@@ -1,3 +1,4 @@
+import { ymdBxl } from '../../services/today.ts';
 import { askOk } from '../ui/Dialog.tsx';
 import { errMsg } from '../../services/errors.ts';
 import { useCallback, useEffect, useState } from 'react';
@@ -23,7 +24,7 @@ const OWN_LABEL: Record<OwnerKind, string> = { partenaire: 'Partenaire', moi: '�
 const TYPE_ICON = { voiture: 'car', immo: 'home', autre: 'key' } as const;
 const dm = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const left = (n: number | null) => n == null ? '' : n < 0 ? `expiré depuis ${-n} j` : n === 0 ? "expire aujourd'hui" : `dans ${n} j`;
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => ymdBxl();
 const COST_CATS = ['assurance', 'entretien', 'reparation', 'papiers', 'impots', 'charges', 'achat', 'autre'];
 const DOC_SUGG = ['Carte grise', 'Assurance', 'Contrôle technique', 'Vignette', 'Acte de propriété', 'Contrat', 'Facture d\'achat'];
 

@@ -1,3 +1,4 @@
+import { ymdBxl } from '../services/today.ts';
 import { askOk } from '../components/ui/Dialog.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { forme, errText, vibrate, type GoalsView, type GoalChallenge } from './api.ts';
@@ -32,7 +33,7 @@ export function GoalsCard({ toast }: { toast: (t: string) => void }) {
           {p.zones.slice(0, 4).map(z => <div key={z.id}><div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, marginBottom: 3 }}><span>{g!.state.priority.includes(z.id) || p.focus?.zones.includes(z.id) ? '⭐ ' : ''}{z.label}</span><b>{z.now == null ? '?' : `${z.now}/100`}</b></div><Bar value={z.now ?? 0} max={100} color={(z.now ?? 0) >= 70 ? '#1f63f0' : (z.now ?? 0) >= 40 ? '#f5c400' : '#e5322d'} /></div>)}
         </div>
         {g?.pace && g.pace.status !== 'inconnu' && <div style={{ fontSize: 13, marginTop: 10, fontWeight: 700, color: g.pace.status === 'retard' ? '#ff8a80' : g.pace.status === 'avance' ? '#7ee2a8' : '#fff' }}>{g.pace.status === 'retard' ? '⚠️ En retard' : g.pace.status === 'avance' ? '🚀 En avance' : '✅ Dans les temps'}</div>}
-        {g?.nextMilestone && <div style={{ fontSize: 13, marginTop: 10, color: 'rgba(255,255,255,0.8)' }}>{g.nextMilestone.date < new Date().toISOString().slice(0, 10) ? <><Ico e="⚠️" />En retard (prévu le {fmt(g.nextMilestone.date)}) : {g.nextMilestone.title}</> : <><Ico e="⏳" />Prochaine étape le {fmt(g.nextMilestone.date)} : {g.nextMilestone.title}</>}</div>}
+        {g?.nextMilestone && <div style={{ fontSize: 13, marginTop: 10, color: 'rgba(255,255,255,0.8)' }}>{g.nextMilestone.date < ymdBxl() ? <><Ico e="⚠️" />En retard (prévu le {fmt(g.nextMilestone.date)}) : {g.nextMilestone.title}</> : <><Ico e="⏳" />Prochaine étape le {fmt(g.nextMilestone.date)} : {g.nextMilestone.title}</>}</div>}
         {active.length > 0 && <div style={{ fontSize: 13, marginTop: 4, color: 'rgba(255,255,255,0.8)' }}>🏆 {active.length} défi{active.length > 1 ? 's' : ''} en cours</div>}
       </> : !g ? <div style={{ fontSize: 14, lineHeight: 1.4, marginTop: 6, color: 'rgba(255,255,255,0.75)' }}>{bad ? 'Impossible de charger pour le moment.' : 'Chargement…'}</div> : <div style={{ fontSize: 15, lineHeight: 1.4, marginTop: 6, color: 'rgba(255,255,255,0.85)' }}>Pecs, bras, ventre plat avec abdos… Dis ce que tu veux : le coach lit ta dernière photo, te dit où tu en es, quoi faire, en combien de temps, et te montre à quoi tu ressembleras.</div>}
     </button>
@@ -82,7 +83,7 @@ function Goals({ g, setG, toast }: { g: GoalsView; setG: (g: GoalsView) => void;
       <textarea value={note} onChange={e => setNote(e.target.value)} rows={3} placeholder="Ex. je veux des pecs bien dessinés et un ventre plat avec les abdos pour l'été, sans perdre mes bras" style={{ ...input, resize: 'vertical', fontSize: 15 }} />
       <div style={{ fontWeight: 680, margin: '14px 0 6px' }}><Ico e="📅" />Je veux voir des résultats d'ici le</div>
       <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-        <input type="date" value={wantBy} min={new Date().toISOString().slice(0, 10)} onChange={e => setWantBy(e.target.value)} style={{ ...input, flex: 1 }} />
+        <input type="date" value={wantBy} min={ymdBxl()} onChange={e => setWantBy(e.target.value)} style={{ ...input, flex: 1 }} />
         {wantBy && <button aria-label="Fermer" onClick={() => setWantBy('')} style={{ ...ghostBtn, padding: '10px 12px' }}>✕</button>}
       </div>
       <div style={{ fontSize: 12.5, color: F.muted, marginTop: 4 }}>Facultatif. Le coach met une deadline à cette date et te dit franchement ce qui sera visible.</div>

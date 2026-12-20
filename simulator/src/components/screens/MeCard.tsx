@@ -1,3 +1,4 @@
+import { ymdBxl } from '../../services/today.ts';
 // 16/11 : page Aujourd'hui — « Toi » (séance, protéines, Liberté, RDV médecin, nuit) + « Ta semaine » (7 j vs 7 j d'avant)
 // + rappel de la prochaine vague diaspora (voitures libres → campagne dans Saison diaspora).
 import { useEffect, useState } from 'react';
@@ -24,7 +25,7 @@ const ICON: Record<string, string> = { poids: 'scale', seances: 'dumbbell', somm
 
 function fmtDay(d: string) {
   const dt = new Date(d.slice(0, 10) + 'T12:00:00');
-  const left = Math.round((dt.getTime() - new Date(new Date().toISOString().slice(0, 10) + 'T12:00:00').getTime()) / 86_400_000);
+  const left = Math.round((dt.getTime() - new Date(ymdBxl() + 'T12:00:00').getTime()) / 86_400_000);
   return dt.toLocaleDateString('fr-BE', { weekday: 'short', day: 'numeric', month: 'short' }) + (left === 0 ? " · aujourd'hui" : left === 1 ? ' · demain' : left > 1 ? ` · dans ${left} j` : '');
 }
 

@@ -1,3 +1,4 @@
+import { ymdBxl } from '../../services/today.ts';
 import { AssocBtn } from '../AssocShare.tsx';
 import { useState, useEffect, useRef, type CSSProperties } from 'react';
 import { agencies, apiFetch, business, getOrCreateSessionId, type Car, type RentalRules, type FleetIntel, type SiteProperty, type SaleVehicle, type InspectionResult, type DamageBox } from '../../services/api.ts';
@@ -325,7 +326,7 @@ function CarDetailSheet({ car, isHouari, stat, busy, onClose, onToggle, onBook, 
   useEffect(() => {
     business.carPhotos(car.id).then(r => { if (r.photos.length) setPhotos(r.photos.map(p => p.url)); }).catch(() => {});
     business.fetchBookings().then(r => {
-      const today = new Date().toISOString().slice(0, 10);
+      const today = ymdBxl();
       setBookings((r.bookings ?? []).filter(b => (b as unknown as { car_id?: string }).car_id === car.id
         && !['cancelled', 'rejected', 'CANCELLED', 'REJECTED'].includes(b.status) && (b.end_date ?? '').slice(0, 10) >= today)
         .sort((a, b) => a.start_date.localeCompare(b.start_date)).slice(0, 5)
@@ -340,7 +341,7 @@ function CarDetailSheet({ car, isHouari, stat, busy, onClose, onToggle, onBook, 
   const repair = !car.available && (car.maintenance_note ?? '').startsWith('🔧');
   const stCol = car.available ? T.ok : repair ? T.warn : T.bad;
   const kmLeft = car.next_service_km != null && car.current_km != null ? car.next_service_km - car.current_km : null;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = ymdBxl();
 
   return (
     <Sheet

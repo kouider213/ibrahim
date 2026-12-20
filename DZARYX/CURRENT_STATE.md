@@ -7,7 +7,7 @@
 ---
 
 ## ⚡ Session 2026-12-20 — grande relecture (Telegram, FORME, app, site)
-- App v419, backend f9cfeef8, site 925cec8 : voir CHANGELOG. Reste : délai de réponse affiché sur le site (« 1 h » ou « 24 h »), à décider par Kouider.
+- App v420 + backend + site : voir CHANGELOG. Plus rien en attente.
 
 ## ⚡ Session 2026-12-20 — veille hebdo
 - Backend + tgcall (pas l'app) : appels sur Gemini Live 1, cerveau Helium, dates calculées par le code, messages Telegram avec accusé. Voir CHANGELOG.

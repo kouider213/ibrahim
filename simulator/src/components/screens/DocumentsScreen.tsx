@@ -51,7 +51,7 @@ export default function DocumentsScreen() {
       const r = await api.scan(b64, file.type);
       setScanProgress(100);
       setScanResult(r.description ?? 'Scan terminé');
-    } catch (e) { setScanResult(`❌ Erreur scan : ${e}`); }
+    } catch (e) { setScanResult(`❌ Photo pas lue : ${errMsg(e)}`); }
     finally { clearInterval(prog); setScanning(false); }
   };
 

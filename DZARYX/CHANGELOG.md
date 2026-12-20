@@ -1,3 +1,10 @@
+## 20/12/2026 — Finitions : recherche de voiture jamais perdue, alerte mauvais serveur, jour juste après minuit (app v420)
+- **Recherche de voiture** (`flip-order.ts`, `resumeDue`) : un redémarrage du serveur pendant les 2-3 minutes perdait la réponse promise. Elle repart toute seule.
+- **Telegram branché sur le serveur de secours** : alerte en 30 min au plus (`tgcall:host`, `connections-watch.ts`). Le 20/12, ça avait duré 11 h sans rien dire.
+- **Jour de Bruxelles partout** (`services/today.ts`) : entre minuit et 1 h, plusieurs pages étaient encore à la veille.
+- Règles apprises : 7 règles inutiles et 1 procédure retirées avec son accord (sauvegarde hors dépôt).
+- **Site** : réponse « sous 1 h » partout (avant : 24 h sur le suivi). La page location disait « une seule journée possible » : 4 jours minimum.
+
 ## 20/12/2026 — Site FIK : réservation jamais en double ni perdue en silence (925cec8, dépôt autolux-location)
 - **Réservation** : deux appuis rapides = une seule demande. Si rien n'est parti, le client le voit et garde son formulaire (avant : « Demande envoyée »). Titre « Demande envoyée » au lieu de « Réservation confirmée ».
 - **Données des clients** (`my-bookings.js`) : passeport, date de naissance, email et téléphone ne sont plus renvoyés ; numéro de réservation complet exigé (8 caractères) ; 15 recherches max par 10 min.

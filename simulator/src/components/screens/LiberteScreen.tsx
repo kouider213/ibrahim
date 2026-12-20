@@ -1,3 +1,4 @@
+import { ymdBxl } from '../../services/today.ts';
 import { askText, askOk } from '../ui/Dialog.tsx';
 import { errMsg } from '../../services/errors.ts';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -59,7 +60,7 @@ function fmtRdv(d?: string): string {
   const [day, time] = d.split('T');
   const dt = new Date(day + 'T12:00:00');
   if (isNaN(dt.getTime())) return d;
-  const left = Math.round((dt.getTime() - new Date(new Date().toISOString().slice(0, 10) + 'T12:00:00').getTime()) / 86400000);
+  const left = Math.round((dt.getTime() - new Date(ymdBxl() + 'T12:00:00').getTime()) / 86400000);
   const txt = dt.toLocaleDateString('fr-BE', { weekday: 'short', day: 'numeric', month: 'short' }) + (time ? ` à ${time.slice(0, 5)}` : '');
   return txt + (left === 0 ? " (aujourd'hui)" : left === 1 ? ' (demain)' : left > 1 && left < 15 ? ` (dans ${left} j)` : '');
 }

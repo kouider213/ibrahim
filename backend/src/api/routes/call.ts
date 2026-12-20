@@ -111,6 +111,8 @@ router.post('/pending', requireMobileAuth, async (req, res) => {
 router.post('/heartbeat', requireMobileAuth, async (req, res) => {
   const body = req.body as { connected?: boolean; errors?: unknown; inCall?: boolean };
   if (body.inCall === false) await kvSet(TG_LIVE_KEY, '', 1).catch(() => {});
+  // 20/12 : Telegram a parlé 11 h au serveur de secours sans alerte → on note QUI reçoit (connections-watch prévient)
+  await kvSet('tgcall:host', process.env['RAILWAY_ENVIRONMENT'] ? 'railway' : 'secours', 1800).catch(() => {});
   await recordTgcallHeartbeat(body.connected !== false)
     .catch(err => console.error('[call] heartbeat:', err instanceof Error ? err.message : err));
   if (Array.isArray(body.errors)) {

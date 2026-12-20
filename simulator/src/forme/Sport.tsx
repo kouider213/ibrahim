@@ -1,3 +1,4 @@
+import { ymdBxl } from '../services/today.ts';
 import { Retry, calm } from './ui.tsx';
 import { askText, askOk, tell } from '../components/ui/Dialog.tsx';
 import Dashboard from './Dashboard.tsx';
@@ -726,7 +727,7 @@ function RoutineEditor({ open, init, onClose, onSaved }: { open: boolean; init: 
 async function routineSession(r: Routine | null): Promise<SportSession> {
   const exs = r?.exercises ?? [];
   const last: Record<string, ExSet[]> = exs.length ? (await forme.exLast(exs.map(e => e.id)).catch(() => ({ last: {} as Record<string, ExSet[]> }))).last : {};
-  const today = new Date().toISOString().slice(0, 10);
+  const today = ymdBxl();
   return { date: today, type: 'push', label: r?.name ?? 'Séance libre', emoji: '⭐', focus: '', muscles: [], warmup: '', finisher: null, estMin: exs.length * 8, start: new Date().toISOString(), end: '', minutes: 0, arrived: null,
     exercises: exs.map((e, k) => {
       const l = (last[e.id] ?? []).filter(x => (x.kg || x.reps) && !x.tech); const top = l.reduce((a, x) => Math.max(a, x.kg ?? 0), 0);

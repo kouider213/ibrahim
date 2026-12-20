@@ -1,3 +1,4 @@
+import { ymdBxl } from '../services/today.ts';
 import { useEffect, useState } from 'react';
 import { get } from './api.ts';
 import { F, card, btn, Sheet, Ring } from './ui.tsx';
@@ -60,7 +61,7 @@ export function TodayForm() {
   if (!d?.ok) return null;
   const r = d.readiness, l = d.last;
   const sync = d.lastSync ?? l?.date ?? null;
-  const ago = sync ? Math.round((Date.parse(new Date().toISOString().slice(0, 10)) - Date.parse(sync)) / 86_400_000) : null;
+  const ago = sync ? Math.round((Date.parse(ymdBxl()) - Date.parse(sync)) / 86_400_000) : null;
   const mini = (v: string, lab: string, sub?: string, c?: string) => (
     <div style={{ background: F.bg, borderRadius: 14, padding: '10px 10px', minWidth: 0 }}>
       <div style={{ fontSize: 17, fontWeight: 700, color: c ?? F.ink }}>{v}</div>
