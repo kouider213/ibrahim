@@ -49,8 +49,8 @@ async function turnsOf(date: string): Promise<string[]> {
   const { data } = await supabase.from('conversations').select('content, created_at').eq('session_id', 'voice_kouider').eq('role', 'user')
     .gte('created_at', from).lte('created_at', to).order('created_at').limit(300);
   return ((data ?? []) as Array<{ content: string; created_at: string }>)
-    .filter(t => localNow(Date.parse(t.created_at)).date === date)
-    .map(t => `${localNow(Date.parse(t.created_at)).hhmm} ${String(t.content).replace(/^\[[^\]]{20,}\]\s*/s, '').replace(/\n\n\[Consigne[\s\S]*$/, '').slice(0, 280)}`);
+    .filter(t => localNow(Date.parse(t.created_at)).date === date && stripCtx(String(t.content)))
+    .map(t => `${localNow(Date.parse(t.created_at)).hhmm} ${stripCtx(String(t.content)).replace(/\n\n\[Consigne[\s\S]*$/, '').slice(0, 280)}`);
 }
 
 /** Tout ce que Dzaryx sait d'une journée : messages, humeur, montre, sport, congé. */
@@ -114,7 +114,6 @@ export async function writeJournal(date = localNow().date): Promise<EspritDay | 
     declencheurs: (o.declencheurs ?? []).filter(Boolean).slice(0, 3), gratitude: o.gratitude || undefined, resume: o.resume || undefined,
     sommeil: f.health?.sleep_h, pas: f.health?.steps, off: f.off,
   };
-  if (!day.famille.length) day.famille = f.turns.filter(t => FAMILY_RE.test(t)).slice(0, 2).map(t => t.slice(6, 120));
   day.score = dayScore(day);
   await saveDay(day);
   return day;

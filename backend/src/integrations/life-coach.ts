@@ -113,6 +113,14 @@ export async function buildCoachDay(date: string, writeAgenda = true): Promise<C
     sleep: { time: isHHMM(j.sleep?.time) && j.sleep!.time >= '23:00' ? j.sleep!.time : '23:00', why: String(j.sleep?.why ?? '').slice(0, 120) },
     sport, eventIds: [], at: Date.now(),
   };
+  // 20/12 : l'IA écrivait « Réveil 05:30, 5h30 de sommeil » alors que le réveil est à 05:00 → calculé par le code
+  const next = new Date(Date.parse(`${date}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  const wake = await import('./morning-routine.js').then(async m => {
+    const p = await m.effectiveDay(await m.getRoutineConfig(), next);
+    return p?.kind === 'sport' && await import('./sport-coach.js').then(s => s.isSportSkipped(next)) ? null : p?.wake ?? null;
+  }).catch(() => null);
+  const min = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)), h = wake && isHHMM(wake) ? (min(wake) - min(out.sleep.time) + 1440) % 1440 : 0;
+  out.sleep.why = `${h ? `Réveil ${wake} demain : ${Math.floor(h / 60)} h${h % 60 ? ` ${String(h % 60).padStart(2, '0')}` : ''} au lit maximum.` : 'Pour être en forme demain.'}${tired ? ' Sieste de 20 min à la maison avant 16 h si tu peux.' : ''}`;
   if (writeAgenda) {
     // Mental / coucher (et anciens repas) déjà posés ce jour-là (ids connus OU retrouvés par le titre, si un essai a été coupé) → effacés
     const ids = new Set(old?.eventIds ?? []);

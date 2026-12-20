@@ -1,3 +1,4 @@
+import { stripCtx } from './strip-ctx.js';
 import { randomUUID } from 'node:crypto';
 /**
  * JARVIS 4 (28/10/2026) — ce que l'iPhone envoie et les outils « Iron Man » qui restent :
@@ -611,6 +612,6 @@ export async function rehearsalTool(input: Record<string, unknown>): Promise<str
   if (!r) return 'Aucune répétition en cours.';
   await kvPut('rehearsal', null);
   const { data } = await supabase.from('conversations').select('role, content, created_at').eq('session_id', 'voice_kouider').gte('created_at', new Date(r.at).toISOString()).order('created_at').limit(80);
-  const convo = ((data ?? []) as Array<{ role: string; content: string }>).map(m => `${m.role === 'user' ? 'Kouider' : r.role} : ${String(m.content).replace(/^\[[^\]]{20,}\]\s*/s, '').slice(0, 400)}`).join('\n');
+  const convo = ((data ?? []) as Array<{ role: string; content: string }>).map(m => `${m.role === 'user' ? 'Kouider' : r.role} : ${stripCtx(String(m.content)).slice(0, 400)}`).join('\n');
   return ai(`Répétition d'un appel difficile. Kouider s'entraînait face à ${r.role} ; son objectif : ${r.goal}.\n${convo.slice(-9000)}\n\nDonne : une note /10, ce qu'il a bien fait (2 points), où il a cédé ou s'est mal exprimé (2-3 points), et 3 PHRASES EXACTES à dire à la place. Court, direct, bienveillant.`, { quality: true, max: 800 }).then(t => `🎭 Fin de la répétition.\n${t}`);
 }

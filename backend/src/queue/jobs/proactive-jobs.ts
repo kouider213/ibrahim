@@ -1448,11 +1448,8 @@ export async function jobClientBrainUpdate(_job: Job): Promise<void> {
     console.log('[job:client-brain-update] Démarrage analyse patterns clients...');
     const kouiderCount = await analyzeAllClients('kouider');
     const houariCount  = await analyzeAllClients('houari');
-    const total = kouiderCount + houariCount;
-
-    const msg = `🧠 Cerveau Dzaryx mis à jour — ${total} profil(s) client analysés et enrichis avec insights IA.`;
-    emitProactive(msg, 'info', `🧠 *Mise à jour cerveau Dzaryx*\n\n${total} profil(s) client analysés.\n${kouiderCount} pour Kouider — ${houariCount} pour Houari.\n\nDzaryx connaît maintenant mieux chaque client (voitures préférées, mois typiques, fiabilité paiement).`, 'kouider');
-    console.log(`[job:client-brain-update] ✅ ${total} profils mis à jour`);
+    // 20/12 : message technique reçu à 3 h du matin → journal seulement
+    console.log(`[job:client-brain-update] ✅ ${kouiderCount + houariCount} profils mis à jour`);
   } catch (err) {
     console.error('[job:client-brain-update] ❌', err instanceof Error ? err.message : String(err));
   }
@@ -2114,13 +2111,13 @@ export async function jobFallbackWatch(_job: Job): Promise<void> {
   console.log(`[job:fallback-watch] ${Object.entries(probes).map(([k, p]) => `${k}=${p.state}`).join(' ')}`);
   if (down.length === 0) return;
 
-  const lines = ['⚠️ *Dzaryx — un fournisseur IA ne répond plus*'];
-  for (const [k, p] of down) {
-    const credit = /credit|balance|billing|quota/i.test(p.error ?? '');
-    lines.push(`• ${NAMES[k] ?? k} (${p.model}) : ${credit ? 'crédit épuisé' : 'en panne'} — ${(p.error ?? '').slice(0, 120)}`);
-  }
+  // 20/12 : il recevait le nom du modèle et l'erreur brute alors qu'un secours gratuit marchait → une phrase simple, seulement si c'est utile
   const freeOk = probes['groq']?.state === 'ok' || probes['gemini']?.state === 'ok';
-  lines.push(freeOk ? '\nLes secours gratuits marchent encore.' : '\nAttention : plus aucun secours gratuit ne répond.');
-  const spoken = `Alerte : ${down.map(([k]) => NAMES[k] ?? k).join(', ')} ne répond plus.`;
-  emitProactive(spoken, 'alert', stripTgMd(lines.join('\n')), 'kouider');
+  const credit = down.filter(([, p]) => /credit|balance|billing/i.test(p.error ?? '')).map(([k]) => NAMES[k] ?? k);
+  console.warn(`[job:fallback-watch] en panne : ${down.map(([k, p]) => `${k} (${p.model}) ${(p.error ?? '').slice(0, 120)}`).join(' | ')}`);
+  if (freeOk && !credit.length) return;
+  const msg = credit.length && freeOk
+    ? `⚠️ Plus de crédit chez ${credit.join(' et ')}. Je continue avec mes cerveaux gratuits.`
+    : '⚠️ Mes cerveaux gratuits ne répondent plus pour l\'instant. Mes réponses peuvent être plus lentes ou manquer. Je revérifie demain matin.';
+  emitProactive(msg, 'alert', msg, 'kouider');
 }

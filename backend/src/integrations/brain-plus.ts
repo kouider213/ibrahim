@@ -1,3 +1,4 @@
+import { stripCtx } from './strip-ctx.js';
 /**
  * CERVEAU + (27/10/2026) :
  *  - projet : projets en pilote automatique — un objectif + une date → plan en étapes datées ; chaque matin il relance
@@ -19,7 +20,7 @@ import { supabase } from './supabase.js';
 async function kouiderTurns(fromIso: string, toIso = new Date().toISOString(), limit = 400): Promise<Array<{ content: string; created_at: string }>> {
   const { data } = await supabase.from('conversations').select('content, created_at').eq('session_id', 'voice_kouider').eq('role', 'user')
     .gte('created_at', fromIso).lte('created_at', toIso).order('created_at').limit(limit);
-  return ((data ?? []) as Array<{ content: string; created_at: string }>).map(r => ({ ...r, content: String(r.content).replace(/^\[[^\]]{20,}\]\s*/s, '').slice(0, 400) }));
+  return ((data ?? []) as Array<{ content: string; created_at: string }>).map(r => ({ ...r, content: stripCtx(String(r.content)).slice(0, 400) }));
 }
 
 // ── Projets en pilote automatique ────────────────────────────────────────────

@@ -257,6 +257,12 @@ export function parseQuick(raw: string, today = algiersToday()): Quick | null {
   const iso = (y: number, mo: number, d: number) => `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
   let start = iso(y0, m1, Number(m[1])), end = iso(y0, m2, Number(m[3]));
   if (start < addDays(today, -60)) { start = iso(y0 + 1, m1, Number(m[1])); end = iso(y0 + 1, m2, Number(m[3])); }
+  // Début janvier, « 28/12-4/01 » sans année = les vacances en cours, pas dans un an. Une année écrite gagne toujours.
+  else if (start > addDays(today, 305)) { start = iso(y0 - 1, m1, Number(m[1])); end = iso(y0 - 1, m2, Number(m[3])); }
+  const yr = (t?: string) => (t ? (t.length === 2 ? 2000 + Number(t) : Number(t)) : 0);
+  const ys = yr(m[0].match(/^(?:du )?\d{1,2}[/.]\d{1,2}[/.](\d{4}|\d{2})(?!\d)/)?.[1]), ye = yr(m[0].match(/\d{1,2}[/.]\d{1,2}[/.](\d{4}|\d{2})$/)?.[1]);
+  if (ys) { start = iso(ys, m1, Number(m[1])); end = iso(ye || ys, m2, Number(m[3])); }
+  else if (ye) { end = iso(ye, m2, Number(m[3])); start = iso(ye, m1, Number(m[1])); if (start >= end) start = iso(ye - 1, m1, Number(m[1])); }
   if (end <= start) end = iso(Number(end.slice(0, 4)) + 1, m2, Number(m[3]));
   if (!parseDay(start) || !parseDay(end) || end <= start) return null;
   const before = s.slice(0, norm.indexOf(m[0])).trim();

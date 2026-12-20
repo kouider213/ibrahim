@@ -41,6 +41,7 @@ export function parseDay(raw: string, today = new Date().toISOString().slice(0, 
     y = +today.slice(0, 4);
     const cand = `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
     if (Date.parse(cand) < Date.parse(today) - 60 * 86_400_000) y++;
+    else if (Date.parse(cand) > Date.parse(today) + 305 * 86_400_000) y--;   // début janvier : « 28/12 » = il y a quelques jours
   }
   return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 }

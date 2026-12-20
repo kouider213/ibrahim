@@ -1,3 +1,4 @@
+import { stripCtx } from '../integrations/strip-ctx.js';
 import Anthropic from '@anthropic-ai/sdk';
 import { getConversationHistory } from '../integrations/supabase.js';
 import { getLearnedRules, saveLearnedRule, type SaveRuleParams } from '../integrations/learned-rules.js';
@@ -68,8 +69,11 @@ export async function reviewConversation(sessionId: string, actorKey: string): P
   if ((await kvGet('selflearn:off').catch(() => null)) === '1') return [];
   const lastKey = `selflearn:last:${sessionId}`;
   const since = Number((await kvGet(lastKey).catch(() => null)) ?? 0);
+  // 20/12 : ses mots SEULS. Les blocs [Contexte…] collés devant étaient pris pour des consignes de Kouider (4 fausses règles le 19/12).
   const turns = (await getConversationHistory(sessionId, 40))
-    .filter((t: { created_at: string }) => new Date(t.created_at).getTime() > since);
+    .filter((t: { created_at: string }) => new Date(t.created_at).getTime() > since)
+    .map((t: { role: string; content: string; created_at: string }) => (t.role === 'user' ? { ...t, content: stripCtx(String(t.content)) } : t))
+    .filter((t: { content: string }) => String(t.content).trim());
   if (turns.filter((t: { role: string }) => t.role === 'user').length < MIN_TURNS) return [];
   if (process.env['SELF_LEARN_DRY'] !== '1') await kvSet(lastKey, String(Date.now()), 30 * 86_400);
 

@@ -186,8 +186,6 @@ async function triggerFamilyTime(
   }
 
   const members = Array.isArray(profile.family_members) ? profile.family_members as string[] : [];
-  const sleepH  = profile.sleep_time.slice(0, 5); // "23:30"
-  const windDown = profile.wind_down_minutes;
 
   const dayNames: Record<number, string> = { 0: 'dimanche', 1: 'lundi', 2: 'mardi', 3: 'mercredi', 4: 'jeudi', 5: 'vendredi', 6: 'samedi' };
   const p = demo ? '🧪 [DEMO] ' : '';
@@ -198,7 +196,6 @@ async function triggerFamilyTime(
       ? `Profite avec ${members.slice(0, 3).join(', ')} 💙`
       : `Profite de ta soirée — tu mérites de te reposer. 💙`,
     ``,
-    `🌙 Coucher prévu : ${sleepH} (déconnecte ~${windDown}min avant)`,
     `📵 Dzaryx gère Fik Conciergerie cette nuit. 🛡️`,
   ];
 

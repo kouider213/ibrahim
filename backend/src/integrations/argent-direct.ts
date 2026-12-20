@@ -62,14 +62,26 @@ function parseNum(s: string): number | null {
 }
 
 /** Jour visé : « hier », « avant-hier », « mardi », « le 30 », sinon aujourd'hui. */
-function dayOf(msg: string, today: string): string | null {
+export function dayOf(msg: string, today: string): string | null {
   if (/avant[- ]hier/i.test(msg)) return addDays(today, -2);
   if (/\bhier\b/i.test(msg)) return addDays(today, -1);
   if (/aujourd|ce soir|ce matin|\bce jour\b/i.test(msg)) return today;
   const w = msg.toLowerCase().match(/\b(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\b/);
   if (w) { const t = DAYS.indexOf(w[1]!); let d = today; for (let i = 0; i < 7 && wd(d) !== t; i++) d = addDays(d, -1); return d; }
-  const n = msg.match(/\b(?:le|du)\s+(\d{1,2})(?:\/(\d{1,2}))?\b/);
-  if (n) { const day = Number(n[1]), mo = n[2] ? Number(n[2]) : Number(today.slice(5, 7)); if (day >= 1 && day <= 31 && mo >= 1 && mo <= 12) { let y = Number(today.slice(0, 4)); const d = `${y}-${String(mo).padStart(2, '0')}-${String(day).padStart(2, '0')}`; if (d > today) y--; return `${y}-${d.slice(5)}`; } }
+  // 20/12 : « le 28 » dit un 20 décembre partait en décembre de l'année d'AVANT, et « le 28 décembre » ignorait le mois.
+  const n = msg.match(/\b(?:le|du)\s+(\d{1,2})(?:er)?(?!\d)(?:\/(\d{1,2})\b|\s+(janv|f[ée]vr|mars\b|avr|mai\b|juin|juil|ao[uû]t|sept|oct|nov|d[ée]c)[\p{L}.]*)?/iu);
+  if (n) {
+    const day = Number(n[1]), MO = ['janv', 'fevr', 'mars', 'avr', 'mai', 'juin', 'juil', 'aout', 'sept', 'oct', 'nov', 'dec'];
+    const said = n[2] ? Number(n[2]) : n[3] ? MO.indexOf(n[3].toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')) + 1 : 0;
+    let y = Number(today.slice(0, 4)), mo = said || Number(today.slice(5, 7));
+    if (day < 1 || day > 31 || mo < 1 || mo > 12) return null;
+    // Une vente est toujours passée : mois dit → année d'avant si c'est à venir ; sans mois → le dernier mois qui a eu ce jour
+    for (let i = 0; i < 12; i++) {
+      const d = `${y}-${String(mo).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      if (d <= today && day <= new Date(Date.UTC(y, mo, 0)).getUTCDate()) return d;
+      if (said) y--; else if (--mo < 1) { mo = 12; y--; }
+    }
+  }
   return null;
 }
 
