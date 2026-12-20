@@ -8,7 +8,8 @@ import PhotoGallery, { type GalleryKind } from '../ui/PhotoGallery.tsx';
 import { Ico, Icon } from '../ui/Icon.tsx';
 import { VideoInspection } from './JarvisScreen.tsx';   // 29/11 : sorti de JARVIS
 import { useTowns } from '../ui/CityPicks.tsx';
-import { errMsg } from '../../services/errors.ts';
+import { errMsg, errStatus } from '../../services/errors.ts';
+import { askOk } from '../ui/Dialog.tsx';
 
 type ParcTab = 'cars' | 'immo' | 'vente';
 type CarFilter = 'all' | 'on' | 'off';
@@ -266,6 +267,7 @@ export default function FleetScreen({ actor = 'kouider' }: { actor?: string }) {
           actor={actor}
           car={formCar === 'new' ? null : (cars.find(c => c.id === formCar.id) ?? formCar)}
           onClose={() => setFormCar(null)}
+          onDeleted={(id, m) => { setFormCar(null); setDetail(null); setCars(cs => cs.filter(c => c.id !== id)); setMsg(m, 6000); }}
           onSaved={(saved, isNew, note) => {
             if (actor === 'kouider') business.carRules().then(r => setRules(r.rules)).catch(() => {});
             setFormCar(null);
@@ -745,7 +747,7 @@ function RulesSheet({ rules, onClose, onSaved }: { rules: RentalRules; onClose: 
     </Sheet>
   );
 }
-function CarFormModal({ car, actor, onClose, onSaved }: { car: Car | null; actor: string; onClose: () => void; onSaved: (c: Car, isNew: boolean, note?: string) => void }) {
+function CarFormModal({ car, actor, onClose, onSaved, onDeleted }: { car: Car | null; actor: string; onClose: () => void; onSaved: (c: Car, isNew: boolean, note?: string) => void; onDeleted?: (id: string, msg: string) => void }) {
   const isNew = !car;
   const [name, setName] = useState(car?.name ?? '');
   const [category, setCategory] = useState(car?.category ?? 'citadine');
@@ -841,6 +843,22 @@ function CarFormModal({ car, actor, onClose, onSaved }: { car: Car | null; actor
     } catch { setErr('Échec de l\'enregistrement. Réessaie.'); setSaving(false); }
   };
 
+  // 20/12 : suppression = partout (site, PARC, Dzaryx, ville, partenaire, photos, rappels). Voiture avec un historique : le serveur refuse → on propose de la retirer du site.
+  const remove = async () => {
+    if (!car || !onDeleted) return;
+    if (!(await askOk(`Supprimer ${car.name} partout ? Elle disparaît du site, du PARC, de Dzaryx, de sa ville, de chez son partenaire, avec ses photos. Ça ne se défait pas.`, { danger: true, ok: 'Supprimer partout' }))) return;
+    setSaving(true); setErr('');
+    try {
+      const r = await apiFetch<{ message: string }>(`/api/cars/${encodeURIComponent(car.id)}`, { method: 'DELETE' });
+      onDeleted(car.id, `✅ ${r.message}`);
+    } catch (e) {
+      setSaving(false);
+      if (errStatus(e) === 409 && car.available && await askOk(`${errMsg(e)}\n\nLa retirer du site maintenant ? Ses locations et ses comptes restent.`, { ok: 'Retirer du site' })) {
+        try { const u = await business.updateCar(car.id, { available: false }); onSaved(u.car ?? { ...car, available: false }, false, `✅ ${car.name} retirée du site (son historique reste)`); } catch (e2) { setErr(errMsg(e2)); }
+      } else setErr(errMsg(e));
+    }
+  };
+
   return (
     <Sheet
       title={isNew ? 'Ajouter une voiture' : `Modifier · ${car.name}`}
@@ -886,6 +904,7 @@ function CarFormModal({ car, actor, onClose, onSaved }: { car: Car | null; actor
       </Field>
       <Btn variant="soft" onClick={() => void write()} disabled={writing} style={{ width: '100%' }}>{writing ? 'J\'écris…' : '✨ Écrire la description pour moi'}</Btn>
       {err && <div style={{ fontSize: 13.5, fontWeight: 600, color: T.bad, textAlign: 'center', marginTop: 10 }}>{err}</div>}
+      {!isNew && actor === 'kouider' && onDeleted && <Btn variant="ghost" onClick={() => void remove()} disabled={saving} style={{ width: '100%', marginTop: 18, color: T.bad }}>🗑 Supprimer cette voiture</Btn>}
     </Sheet>
   );
 }

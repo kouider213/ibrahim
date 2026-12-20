@@ -7,6 +7,10 @@
 - **Conditions par partenaire et par offre** (`partner-cond.ts`) : chaque partenaire a ses conditions par type (véhicules, immobilier, activités comme le jet-ski, services, autre) et chaque offre peut avoir les siennes (âge dès 18, passeport, caution, acompte, durée, km, assurance, note). Ordre : exception PARC > offre > partenaire > ville > générales. Les voitures des partenaires suivent partout (réponses, contrats, `minAgeAny`, « à lui proposer » quand un client est trop jeune pour les autres) ; le site les lit dans `site_settings.content.partner_rules` (écrit à chaque enregistrement, seulement si ça change) ; un bien immobilier publié reçoit le texte de ses conditions. Tests `partner-cond.test.ts`, `livre.test.ts`.
 - **Livre** : « une leçon du livre », « une leçon de Rockefeller », « mon défi du livre ».
 
+
+## 2026-12-20 — Supprimer une voiture du PARC partout (app v429)
+- **PARC** : bouton « 🗑 Supprimer cette voiture » en bas de la fiche (Kouider seul, confirmation). `DELETE /api/cars/:id` l'efface du site, de Dzaryx (prix), de sa ville (AGENCES), de ses conditions (âge/passeport), de l'offre chez son partenaire, avec photos, vues et rappels en attente. Une voiture avec des locations ou de l'argent noté n'est jamais effacée (comptes faux) : l'app propose de la retirer du site.
+- Ajout d'une voiture : la grille de Dzaryx est relue tout de suite.
 ## 20/12/2026 — Deux cerveaux gratuits de plus quand Gemini est saturé (serveur)
 - 25 modèles gratuits récents essayés avec les comptes existants. **NVIDIA ne répondait plus du tout** : le 1er modèle est en panne chez eux, le 2e (GLM 5.3) reste figé.
 - Ajoutés : **Nemotron 3.5 Super** (20 bonnes réponses sur 21, 1 à 11 s) et **Qwen 3.8** chez Groq (moins de 1 s, quota séparé).
