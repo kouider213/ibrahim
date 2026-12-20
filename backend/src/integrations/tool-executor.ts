@@ -1915,6 +1915,8 @@ async function checkCarAvailability(input: Record<string, unknown>): Promise<str
   const carId     = input['car_id']     as string | undefined;
 
   if (!startDate || !endDate) return '❌ start_date et end_date sont requis';
+  const past = (await import('./date-note.js')).pastRange(startDate, endDate);   // 20/12 : « oui, libre » sur des dates passées
+  if (past) return past;
 
   const overlappingQuery = supabase
     .from('bookings')

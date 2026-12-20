@@ -70,7 +70,7 @@ async function translateTexts(texts: string[], target: string): Promise<TransRes
   if (GEMINI_KEY) {
     const { default: axios } = await import('axios');
     const prompt = `Translate each item of this JSON array into ${lang}. Keep proper nouns, prices, numbers, URLs unchanged. Return ONLY a JSON array of strings, same length and order.\n${JSON.stringify(texts)}`;
-    for (const model of ['gemini-3.5-flash', 'gemini-3.1-flash-lite']) {
+    for (const model of ['gemini-3.6-flash', 'gemini-helium', 'gemini-3.1-flash-lite']) {
       try {
         const { data } = await axios.post(
           `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_KEY}`,

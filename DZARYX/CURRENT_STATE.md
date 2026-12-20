@@ -2,9 +2,12 @@
 
 > **CE FICHIER EST MIS À JOUR À CHAQUE FIN DE SESSION.**
 > Tout agent AI lit ce fichier EN PREMIER pour savoir où en est le projet.
-> Dernière mise à jour : **2026-12-19**.
+> Dernière mise à jour : **2026-12-20**.
 
 ---
+
+## ⚡ Session 2026-12-20 — veille hebdo
+- Backend + tgcall (pas l'app) : appels sur Gemini Live 1, cerveau Helium, dates calculées par le code, messages Telegram avec accusé. Voir CHANGELOG.
 
 ## ⚡ Session 2026-12-19 — Achat-revente version pro
 - App v412 + backend : voir CHANGELOG. Les anciennes annonces sont relues en entier à la recherche suivante.

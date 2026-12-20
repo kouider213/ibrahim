@@ -21,7 +21,9 @@ import subprocess
 import tempfile
 import time
 import wave
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import aiohttp
 from pyrogram import Client, enums, filters as pfilters, raw
@@ -1008,63 +1010,124 @@ async def mute_guard(actor: str, user_id: int, rt: RealtimeCall, greeting: str, 
 
 
 async def send_outbox_message(uid: int, m: dict) -> None:
+    # 04/11 : messages automatiques (soirée à deux…) arrivaient avec « ### » et « * » bruts → même nettoyage que les réponses
+    text = tg_format(m.get('text') or '')[:4000]
+    if m.get('album'):     # photos d'une voiture / d'un bien : album(s) de 10 max, légende sur la 1re
+        from pyrogram.types import InputMediaPhoto
+        urls = [x['url'] for x in m['album'] if x.get('url')]
+        for i in range(0, len(urls), 10):
+            chunk = urls[i:i + 10]
+            media = [InputMediaPhoto(u, caption=(text[:1000] if i == 0 and j == 0 else '')) for j, u in enumerate(chunk)]
+            try:
+                if len(media) == 1:
+                    await app.send_photo(uid, chunk[0], caption=(text[:1000] if i == 0 else None) or None)
+                else:
+                    await app.send_media_group(uid, media)
+            except Exception as e:   # lien refusé par Telegram : on envoie au moins les liens
+                log.warning('album → Telegram: %s', e)
+                await app.send_message(uid, (text + '\n' if i == 0 and text else '') + '\n'.join(chunk), disable_web_page_preview=True)
+    elif m.get('file'):      # pièce jointe d'un mail… : lien temporaire du backend → document Telegram
+        async with aiohttp.ClientSession() as http:
+            async with http.get(m['file']['url'], timeout=aiohttp.ClientTimeout(total=300)) as r:   # APK ~40 Mo
+                r.raise_for_status()
+                doc = io.BytesIO(await r.read())
+        doc.name = (m['file'].get('name') or 'fichier')[:120]
+        sent = False
+        if m['file'].get('voice'):   # 06/12 : vocal du matin / du coach = VRAI message vocal (OGG Opus), pas un fichier
+            ogg = tempfile.mktemp(prefix='dzv_', suffix='.ogg')
+            try:
+                await asyncio.to_thread(subprocess.run, ['ffmpeg', '-y', '-loglevel', 'error', '-i', '-', '-ac', '1', '-c:a', 'libopus', '-b:a', '48k', ogg],
+                                        input=doc.getvalue(), check=True, timeout=60)
+                await app.send_voice(uid, ogg, caption=text[:1000] or None)
+                sent = True
+            except Exception as e:
+                log.warning('vocal → fichier audio : %s', e)
+            finally:
+                try:
+                    os.unlink(ogg)
+                except OSError:
+                    pass
+        if not sent:
+            doc.seek(0)
+            await app.send_document(uid, doc, caption=text[:1000] or None)
+    elif m.get('location'):  # point GPS épinglé (salle de sport…) : s'ouvre dans Maps / Waze
+        loc = m['location']
+        await app.send_venue(uid, float(loc['lat']), float(loc['lng']), (loc.get('title') or 'Lieu')[:100],
+                             (loc.get('address') or '')[:200])
+    elif m.get('image'):
+        photo = io.BytesIO(base64.b64decode(m['image'])); photo.name = 'pc.jpg'
+        await app.send_photo(uid, photo, caption=text[:1000] or None)
+    elif text:
+        for t, u in MD_IMAGE.findall(text):
+            try:
+                await app.send_photo(uid, u, caption=t[:1000] or None)
+            except Exception as e:
+                log.warning('image → Telegram: %s', e)
+        await send_text_safe(uid, MD_IMAGE.sub('', text).strip() or '📷')
+
+
+# 20/12 (veille hebdo, idée OpenClaw) : un message du backend était pris puis envoyé UNE fois ; « Connection lost » (17-18/12) ou un
+# redémarrage du service = message perdu. Le lot est d'abord écrit sur le disque, confirmé au backend (got), puis renvoyé jusqu'à réussite.
+SPOOL = HERE / 'spool'
+SPOOL_MAX_S = 4 * 3600      # au-delà l'info est périmée (même règle que les messages gardés pendant « ne me dérange pas »)
+SPOOL_RETRY_S = 10
+got_batch: dict[str, str] = {}    # actor → dernier lot reçu (confirmé au backend au tour suivant)
+
+
+def spool_seen() -> list[str]:
     try:
-        # 04/11 : messages automatiques (soirée à deux…) arrivaient avec « ### » et « * » bruts → même nettoyage que les réponses
-        text = tg_format(m.get('text') or '')[:4000]
-        if m.get('album'):     # photos d'une voiture / d'un bien : album(s) de 10 max, légende sur la 1re
-            from pyrogram.types import InputMediaPhoto
-            urls = [x['url'] for x in m['album'] if x.get('url')]
-            for i in range(0, len(urls), 10):
-                chunk = urls[i:i + 10]
-                media = [InputMediaPhoto(u, caption=(text[:1000] if i == 0 and j == 0 else '')) for j, u in enumerate(chunk)]
-                try:
-                    if len(media) == 1:
-                        await app.send_photo(uid, chunk[0], caption=(text[:1000] if i == 0 else None) or None)
-                    else:
-                        await app.send_media_group(uid, media)
-                except Exception as e:   # lien refusé par Telegram : on envoie au moins les liens
-                    log.warning('album → Telegram: %s', e)
-                    await app.send_message(uid, (text + '\n' if i == 0 and text else '') + '\n'.join(chunk), disable_web_page_preview=True)
-        elif m.get('file'):      # pièce jointe d'un mail… : lien temporaire du backend → document Telegram
-            async with aiohttp.ClientSession() as http:
-                async with http.get(m['file']['url'], timeout=aiohttp.ClientTimeout(total=300)) as r:   # APK ~40 Mo
-                    r.raise_for_status()
-                    doc = io.BytesIO(await r.read())
-            doc.name = (m['file'].get('name') or 'fichier')[:120]
-            sent = False
-            if m['file'].get('voice'):   # 06/12 : vocal du matin / du coach = VRAI message vocal (OGG Opus), pas un fichier
-                ogg = tempfile.mktemp(prefix='dzv_', suffix='.ogg')
-                try:
-                    await asyncio.to_thread(subprocess.run, ['ffmpeg', '-y', '-loglevel', 'error', '-i', '-', '-ac', '1', '-c:a', 'libopus', '-b:a', '48k', ogg],
-                                            input=doc.getvalue(), check=True, timeout=60)
-                    await app.send_voice(uid, ogg, caption=text[:1000] or None)
-                    sent = True
-                except Exception as e:
-                    log.warning('vocal → fichier audio : %s', e)
-                finally:
-                    try:
-                        os.unlink(ogg)
-                    except OSError:
-                        pass
-            if not sent:
-                doc.seek(0)
-                await app.send_document(uid, doc, caption=text[:1000] or None)
-        elif m.get('location'):  # point GPS épinglé (salle de sport…) : s'ouvre dans Maps / Waze
-            loc = m['location']
-            await app.send_venue(uid, float(loc['lat']), float(loc['lng']), (loc.get('title') or 'Lieu')[:100],
-                                 (loc.get('address') or '')[:200])
-        elif m.get('image'):
-            photo = io.BytesIO(base64.b64decode(m['image'])); photo.name = 'pc.jpg'
-            await app.send_photo(uid, photo, caption=text[:1000] or None)
-        elif text:
-            for t, u in MD_IMAGE.findall(text):
-                try:
-                    await app.send_photo(uid, u, caption=t[:1000] or None)
-                except Exception as e:
-                    log.warning('image → Telegram: %s', e)
-            await send_text_safe(uid, MD_IMAGE.sub('', text).strip() or '📷')
+        return json.loads((SPOOL / 'seen.json').read_text())
+    except Exception:
+        return []
+
+
+def spool_batch(actor: str, uid: int, batch: str, messages: list[dict]) -> list[Path]:
+    """Écrit le lot sur le disque ; lot déjà reçu (confirmation perdue) → rien."""
+    seen = spool_seen()
+    if batch in seen:
+        return []
+    SPOOL.mkdir(mode=0o700, exist_ok=True)
+    files = []
+    for i, m in enumerate(messages):
+        f = SPOOL / f'{batch}-{i:02d}.msg'
+        f.write_text(json.dumps({'uid': uid, 'at': time.time(), 'm': m}))
+        files.append(f)
+    (SPOOL / 'seen.json').write_text(json.dumps((seen + [batch])[-50:]))
+    return files
+
+
+async def deliver_spooled(f: Path) -> None:
+    """Coupure réseau : réessaie tant que l'info est fraîche ; autre erreur (lien mort…) : 3 essais. Jamais 2 fois après réussite."""
+    try:
+        d = json.loads(f.read_text())
     except Exception as e:
-        log.error('message backend → Telegram: %s', e)
+        log.error('message gardé illisible %s: %s', f.name, e)
+        f.unlink(missing_ok=True)
+        return
+    tries = 0
+    while True:
+        late = time.time() - d['at']
+        if late > SPOOL_MAX_S:
+            log.error('message backend abandonné après %.0f h sans réseau', late / 3600)
+            break
+        m = d['m']
+        if late > 600 and m.get('text'):
+            m = {**m, 'text': f"⏱ Message de {datetime.fromtimestamp(d['at'], ZoneInfo('Europe/Brussels')):%Hh%M} (Telegram était coupé)\n\n{m['text']}"}
+        try:
+            await send_outbox_message(d['uid'], m)
+            break
+        except Exception as e:
+            tries += 0 if isinstance(e, (OSError, asyncio.TimeoutError)) else 1
+            log.error('message backend → Telegram: %s%s', e, '' if tries >= 3 else ' → nouvel essai')
+            if tries >= 3:
+                if m.get('text') and (m.get('file') or m.get('image') or m.get('album')):   # pièce jointe impossible : au moins le texte
+                    try:
+                        await send_text_safe(d['uid'], tg_format(m['text'])[:4000])
+                    except Exception:
+                        pass
+                break
+        await asyncio.sleep(SPOOL_RETRY_S)
+    f.unlink(missing_ok=True)
 
 
 def split_text(text: str, limit: int = 4000) -> list[str]:
@@ -1171,12 +1234,17 @@ async def reply_out(msg: Message, out: dict) -> None:
 
 
 async def poll_pending() -> None:
+    for f in sorted(SPOOL.glob('*.msg')):      # messages pas encore partis avant un redémarrage du service
+        asyncio.create_task(deliver_spooled(f))
     while True:
         for actor, uid in actor_peer.items():
             try:
-                res = await api('/api/call/pending', {}, actor, 15)
-                for m in res.get('messages') or []:      # résultats arrivés après coup (mise à jour Nexus, écran du PC…), même en plein appel
-                    asyncio.create_task(send_outbox_message(uid, m))
+                res = await api('/api/call/pending', {'tg': True, 'got': got_batch.get(actor)}, actor, 15)
+                if res.get('messages'):      # résultats arrivés après coup (mise à jour Nexus, écran du PC…), même en plein appel
+                    batch = res.get('batch') or f'sans-{time.time_ns()}'
+                    for f in spool_batch(actor, uid, batch, res['messages']):
+                        asyncio.create_task(deliver_spooled(f))
+                    got_batch[actor] = batch
                 # déjà en ligne avec lui : on ne recompose pas après, Dzaryx le dit dans l'appel en cours (Kouider 20/10)
                 if res.get('call') and uid in active and res['call'].get('id') not in merging:
                     merging.add(res['call']['id'])

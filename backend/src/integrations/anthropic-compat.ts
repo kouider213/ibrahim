@@ -230,9 +230,9 @@ function toOpenAI(body: Body, model: string, vision = false, maxTools = 120, dee
     .map(t => ({ type: 'function', function: { name: t.name, description: (t.description ?? '').slice(0, 1024), parameters: t.input_schema } }));
   // Gemini 3 : réflexion « minimal » (2 s au lieu de 10 s ; avec « low » la réflexion mangeait max_tokens → réponse coupée, 29/10).
   // Tâche importante (QUALITY) ou demande de fond : « medium » avec 8 000 tokens de marge, pour la qualité Claude.
-  // gemini-flash-latest refuse « minimal » (400 à chaque appel, 29/10) → « low » avec plus de marge
+  // Modèles qui refusent « minimal » (400 à chaque appel, 29/10) → « low » avec plus de marge
   const gemini = /^gemini/.test(model);
-  const noMinimal = /^gemini-flash-latest$/.test(model);
+  const noMinimal = /^gemini-(flash-latest|3\.8-flash)$/.test(model);   // = NO_MINIMAL (agentic-fallback, importé en différé)
   return { model, messages: msgs, max_tokens: deep ? 8192 : Math.min(Math.max(Number(body.max_tokens) || 1024, gemini ? (noMinimal ? 4096 : 1024) : 0), 8000),
     ...(gemini ? { reasoning_effort: deep ? 'medium' : noMinimal ? 'low' : 'minimal' } : {}), ...(tools.length ? { tools } : {}) };
 }

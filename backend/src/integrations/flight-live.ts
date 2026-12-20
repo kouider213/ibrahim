@@ -187,7 +187,7 @@ async function geminiStatus(t: Trip): Promise<WebStatus | null> {
 Sources : site de l'aéroport de départ, de la compagnie, FlightAware, Flightradar24, FlightStats.
 Réponds UNIQUEMENT en JSON : {"found": bool, "sched": "HH:MM", "est": "HH:MM heure de départ estimée ou réelle", "est_arr": "HH:MM", "delay_min": nombre, "cancelled": bool, "terminal": "", "gate": "", "status": "à l'heure | retardé | embarquement | parti | atterri | annulé", "callsign": "indicatif OACI radio si connu (ex. RYR53HB)", "registration": "immatriculation de l'avion si connue (ex. 7T-VJK)", "source": "site"}
 Si tu ne trouves pas d'info fiable pour CE vol à CETTE date : {"found": false}. N'invente rien.`;
-  for (const k of [...new Set(keys)].slice(0, 3)) for (const model of ['gemini-3.5-flash', 'gemini-flash-latest']) {
+  for (const k of [...new Set(keys)].slice(0, 3)) for (const model of ['gemini-3.6-flash', 'gemini-helium']) {
     try {
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${k}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(40_000),

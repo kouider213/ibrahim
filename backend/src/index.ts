@@ -337,7 +337,7 @@ app.get('/debug_llm', (_req, res) => {
     railwayEnvironment: process.env['RAILWAY_ENVIRONMENT'],
     railwayService:     process.env['RAILWAY_SERVICE_NAME'],
     groqModel:          'qwen/qwen3.8-27b',
-    geminiModels:       ['gemini-3.5-flash', 'gemini-3.1-flash-lite', 'gemini-flash-latest'],
+    geminiModels:       ['gemini-helium', 'gemini-3.6-flash', 'gemini-3.8-flash'],
   });
 });
 

@@ -223,7 +223,13 @@ class RealtimeCall:
                 await asyncio.sleep(6)
                 res = await self.api('/api/call/realtime-gemini', {}, self.actor, 25)
             self.live_model = res.get('model', '')
-            self.ws = await GeminiLiveWS.connect(self.http, res)
+            try:
+                self.ws = await GeminiLiveWS.connect(self.http, res)
+            except Exception as e1:   # 20/12 : gemini-live-1 refusé (quota gratuit du jour, modèle retiré) → l'autre voix Gemini tout de suite
+                log.warning('%s refusé (%s) → autre modèle', self.live_model, str(e1)[:160])
+                res = await self.api('/api/call/realtime-gemini', {'avoid': self.live_model}, self.actor, 20)
+                self.live_model = res.get('model', '')
+                self.ws = await GeminiLiveWS.connect(self.http, res)
             await self.ws.receive(timeout=8)   # session.created
             self.provider = 'gemini'
             gemini_ok()
@@ -950,7 +956,7 @@ async def speak(http: aiohttp.ClientSession, api: ApiFn, text: str, actor: str, 
 
 
 async def speak_gemini(http: aiohttp.ClientSession, api: ApiFn, text: str, actor: str) -> bytes:
-    res = await api('/api/call/realtime-gemini', {}, actor, 20)
+    res = await api('/api/call/realtime-gemini', {'mode': 'read'}, actor, 20)   # lecture de texte : pas le modèle des appels, et ne coupe pas « ne me dérange pas »
     res = {**res, 'tools': [], 'instructions': 'Tu es une voix de lecture. Lis le texte fourni EXACTEMENT, mot pour mot, '
            'en français, ton naturel et chaleureux, sans rien ajouter ni commenter.'}
     ws = await GeminiLiveWS.connect(http, res)

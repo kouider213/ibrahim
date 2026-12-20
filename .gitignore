@@ -8,3 +8,4 @@ mobile/.env.local
 **/*.pyc
 nexus/.deps_ok
 tgcall/voice-samples/
+tgcall/spool/

@@ -1,7 +1,7 @@
 // Messages écrits envoyés à Kouider depuis le compte Telegram de Dzaryx.
 // Le service tgcall (VPS) les récupère à chaque /api/call/pending (toutes les quelques secondes) et les envoie.
 // Sert aux résultats qui arrivent après coup : mise à jour de Nexus, capture d'écran du PC demandée en appel…
-import { kvGet, kvSet } from '../integrations/app-store.js';
+import { kvDel, kvGet, kvGetStrict, kvSet } from '../integrations/app-store.js';
 import { dndAllowsMessage, getDnd } from './dnd.js';
 
 export interface TgOutMessage { text: string; image?: string; file?: { url: string; name: string; voice?: boolean }; album?: { url: string }[]; location?: { lat: number; lng: number; title: string; address: string } }   // image = JPEG en base64 ; file = lien que tgcall télécharge et envoie en document
@@ -121,6 +121,34 @@ export async function takeTelegramMessages(actor: string): Promise<TgOutMessage[
   // la liste brute reste le secours si l'IA ne répond pas.
   const clear = texts.length >= 2 ? await clearRecap(parts.join('\n\n')).catch(() => null) : null;
   return [...(clear ? [{ text: clear }] : parts.map(text => ({ text }))), ...media, ...list];
+}
+
+// 20/12 (veille hebdo, idée OpenClaw « un rappel survit à un redémarrage pendant l'envoi ») : la file était vidée AVANT la livraison.
+// Réponse perdue en route (délai dépassé, redéploiement Railway) = messages perdus sans trace. Maintenant le lot donné reste
+// « en vol » (mémoire + app_kv) jusqu'à ce que le service Telegram confirme l'avoir reçu ; sinon il est redonné tel quel.
+interface Batch { id: string; messages: TgOutMessage[] }
+const flightKey = (actor: string) => `tg:outbox:enroute:${actor}`;
+const flight = new Map<string, Batch | null>();   // absent = pas encore relu depuis le démarrage (une seule lecture de la base)
+export function forgetFlight(): void { flight.clear(); }   // tests : simule un redémarrage
+
+export async function takeTelegramBatch(actor: string, got?: string): Promise<{ batch: string | null; messages: TgOutMessage[] }> {
+  let cur = flight.get(actor) ?? null;
+  if (!flight.has(actor)) {
+    try { cur = JSON.parse((await kvGetStrict(flightKey(actor))) || 'null') as Batch | null; flight.set(actor, cur); }
+    catch { cur = null; }   // base injoignable : on relira au prochain tour, les nouveaux messages partent quand même
+  }
+  if (cur && got === cur.id) {
+    flight.set(actor, null);
+    await kvDel(flightKey(actor)).catch(() => {});   // raté : le service Telegram reconnaît le lot déjà reçu
+    cur = null;
+  }
+  if (cur) return { batch: cur.id, messages: cur.messages };
+  const messages = await takeTelegramMessages(actor);
+  if (!messages.length) return { batch: null, messages };
+  const next: Batch = { id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`, messages };
+  flight.set(actor, next);
+  await kvSet(flightKey(actor), JSON.stringify(next), 4 * 3600).catch(() => {});
+  return { batch: next.id, messages };
 }
 
 async function clearRecap(raw: string): Promise<string | null> {

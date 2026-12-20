@@ -70,8 +70,11 @@ interface FallbackEndpoint {
 }
 
 const GEMINI_URL    = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
+// 20/12 (veille hebdo) : gemini-helium (sorti le 18/12, gratuit) en 1er et gemini-3.8-flash ajouté = 2 quotas gratuits de plus par clé.
+// gemini-3.5-flash retiré : Google l'envoie désormais sur 3.6-flash (déjà dans la liste). Testés le même jour : neon et carbon = pas d'offre
+// gratuite, hydrogen figé (40 s).
 // gemini-flash-latest en dernier : le 23/10 il restait figé sans répondre (30 s+) pendant que les « lite » répondaient
-const GEMINI_MODELS = ['gemini-3.5-flash', 'gemini-3-flash-preview', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.1-flash-lite', 'gemini-flash-latest'];
+const GEMINI_MODELS = ['gemini-helium', 'gemini-3.6-flash', 'gemini-3.8-flash', 'gemini-3-flash-preview', 'gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.1-flash-lite', 'gemini-flash-latest'];
 
 // Modèle à quota épuisé (429), surchargé (503) ou figé → sauté 15 min au lieu d'être réessayé à chaque message
 const quotaUntil = new Map<string, number>();
@@ -111,8 +114,8 @@ export function markFailure(qid: string, status?: number, detail?: string): void
   }
   markQuotaExhausted(qid, Math.min(Math.max(ms, 15 * 60_000), 24 * 3600_000));
 }
-/** Gemini : « minimal » = rapide, mais gemini-flash-latest le refuse (400 « Thinking level MINIMAL is not supported »). */
-const NO_MINIMAL = /^gemini-flash-latest$/;
+/** Gemini : « minimal » = rapide, mais gemini-flash-latest et 3.8-flash le refusent (400 « Thinking level MINIMAL is not supported »). */
+const NO_MINIMAL = /^gemini-(flash-latest|3\.8-flash)$/;
 export const geminiEffort = (model: string, deep: boolean) => deep ? 'medium' : NO_MINIMAL.test(model) ? 'low' : 'minimal';
 const usable = (model: string) => (quotaUntil.get(model) ?? 0) < Date.now();
 /** Un « gros » Gemini (pas lite) est encore disponible. false = il ne reste que les petits cerveaux gratuits (05/11). */
@@ -394,6 +397,10 @@ export async function runAgenticFallback(
   };
   const fullTools    = toOpenAITools(pickFallbackTools(tools, pickText, 120));
   // Note de passation : le secours sait où on en est (objectif, déjà fait, ce qui attend un oui)
+  // 20/12 : date du jour + ses dates calculées, collées à sa question (dates passées cherchées 6 fois sur 8, voir date-note.ts)
+  const { dateNote } = await import('./date-note.js');
+  const lastUser = flat.map(m => m.role).lastIndexOf('user');
+  if (lastUser >= 0) flat[lastUser] = { ...flat[lastUser]!, content: `${lastUserText}\n\n${dateNote(ownWords(lastUserText))}` };
   const { buildHandoffNote } = await import('./brain-handoff.js');
   const handoff = await buildHandoffNote(messages).catch(() => '');
   const handoffMsg: OAIMessage[] = handoff ? [{ role: 'system', content: handoff }] : [];
@@ -454,7 +461,8 @@ export async function runAgenticFallback(
   // 5 clés × 4 modèles Gemini (1-3 min) avant NVIDIA, et Telegram abandonnait. Un modèle en 503 = toutes ses clés sautées
   // ce tour (+5 min) ; 2 modèles Gemini en 503 = tout Gemini sauté ce tour → on passe direct aux autres cerveaux.
   const overloaded = new Set<string>();
-  const geminiSkipped = (ep: FallbackEndpoint) => ep.key === 'gemini' && (overloaded.has(ep.model) || overloaded.size >= 2);
+  // 20/12 : helium, tout neuf, répond souvent « saturé » en 0,5 s → il ne compte pas dans les 2 (sinon 3.8 et 3-preview jamais essayés)
+  const geminiSkipped = (ep: FallbackEndpoint) => ep.key === 'gemini' && (overloaded.has(ep.model) || [...overloaded].filter(m => m !== 'gemini-helium').length >= 2);
   const noteFailure = (ep: FallbackEndpoint, err: unknown) => {
     // quota (429), surcharge (503) ou figé (timeout) → ce modèle est sauté 15 min au lieu de refaire attendre
     const st = (err as { response?: { status?: number }; code?: string });

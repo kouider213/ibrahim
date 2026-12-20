@@ -24,7 +24,7 @@ export async function gemini(prompt: string, jpg: string): Promise<string> {
   const body = { contents: [{ role: 'user', parts: [{ inline_data: { mime_type: 'image/jpeg', data: jpg } }, { text: prompt }] }],
     generationConfig: { responseMimeType: 'application/json', temperature: 0.2, maxOutputTokens: 500 } };
   let last = '';
-  for (const model of ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.5-flash', 'gemini-flash-latest']) {
+  for (const model of ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-helium', 'gemini-3.6-flash']) {
     try {
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`,
         { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(20_000) });
