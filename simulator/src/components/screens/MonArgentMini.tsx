@@ -1,5 +1,5 @@
 import { askText, askOk } from '../ui/Dialog.tsx';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { apiFetch } from '../../services/api.ts';
 import { T, tone, money, inputStyle } from '../ui/Kit.tsx';
 import { Icon } from '../ui/Icon.tsx';
@@ -10,14 +10,13 @@ import { addSnus, snusPrice, CASH_SHORTCUTS, DEP_ICON, type MonArgent } from './
 // Privée : si le serveur refuse (autre compte que Kouider), la carte ne s'affiche pas.
 const go = (p: string) => window.dispatchEvent(new CustomEvent('dz:go', { detail: p }));
 
-export function MonArgentMini() {
-  const [o, setO] = useState<MonArgent | null>(null);
+/** 20/12 : mêmes chiffres que la carte du haut (un seul appel) ; une vente notée ici met le total à jour tout de suite. */
+export function MonArgentMini({ o, setO }: { o: MonArgent | null; setO: (v: MonArgent) => void }) {
   const [qty, setQty] = useState(0);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [out, setOut] = useState<{ cat: string; amount: string } | null>(null);   // 30/11 « j'ai pris du cash »
   const [free, setFree] = useState<{ qty: string; total: string } | null>(null);   // 02/12 prix libre (ce que le client paie vraiment)
-  useEffect(() => { apiFetch<MonArgent>('/api/mon-argent').then(setO).catch(() => setO(null)); }, []);
   if (!o) return null;
   const hide = localStorage.getItem('dz:argent:hide') === '1';
   const fm = (n: number) => (hide ? '•••• €' : money(n));
@@ -54,16 +53,16 @@ export function MonArgentMini() {
   };
   const stockLow = (o.extras?.stock?.pieces ?? 99) <= 30;
   const tileBtn = (on?: boolean) => ({ flex: 1, minWidth: 0, minHeight: 48, borderRadius: 14, border: `1px solid ${on ? 'transparent' : 'var(--dz-card-line)'}`, background: on ? T.ok : 'var(--dz-track)', color: on ? '#fff' : T.text, fontSize: 15, fontWeight: 600, fontFamily: T.font, cursor: 'pointer', letterSpacing: '-0.02em' } as const);
-  const linkS = { background: 'none', border: 'none', padding: '0 4px', minHeight: 40, fontFamily: T.font, fontSize: 13, fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 5 } as const;
+  const linkS = { background: 'none', border: 'none', padding: '0 2px', minHeight: 40, fontFamily: T.font, fontSize: 12.5, whiteSpace: 'nowrap', fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 5 } as const;
   const freeN = Number(free?.qty), freeT = Number(free?.total), freeOk = freeN >= 1 && freeT > 0;
   return (
     <div style={{ background: 'var(--dz-card)', border: '1px solid var(--dz-card-line)', borderRadius: 22, padding: 16, marginBottom: 18, position: 'relative', overflow: 'hidden' }}>
       <div style={{ position: 'absolute', top: -60, right: -40, width: 160, height: 160, borderRadius: '50%', background: tone(T.ok, 0.14), filter: 'blur(40px)', pointerEvents: 'none' }} />
       <div className="dz-press" role="button" onClick={() => go('argent')} style={{ position: 'relative', display: 'flex', alignItems: 'flex-start', cursor: 'pointer' }}>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontFamily: T.mono, fontSize: 11, letterSpacing: '0.08em', textTransform: 'uppercase', color: T.muted }}>Mon argent · aujourd'hui</div>
+          <div style={{ fontFamily: T.mono, fontSize: 11, letterSpacing: '0.08em', textTransform: 'uppercase', color: T.muted }}>Ventes d'aujourd'hui</div>
           <div className="dz-num" style={{ fontFamily: T.display, fontSize: 32, fontWeight: 600, letterSpacing: '-0.05em', marginTop: 8, lineHeight: 1 }}>{fm(net)}</div>
-          <div style={{ fontSize: 12.5, color: T.muted, marginTop: 7 }}>{day?.pris ? <>ventes {fm(day.ventes)} · pris <span style={{ color: T.bad }}>{fm(day.pris)}</span></> : 'ventes du jour'}{last?.time ? ` · ${last.time}` : ''}</div>
+          <div style={{ fontSize: 12.5, color: T.muted, marginTop: 7 }}>{day?.pris ? <>ventes {fm(day.ventes)} · pris <span style={{ color: T.bad }}>{fm(day.pris)}</span></> : last?.time ? `dernière ligne à ${last.time.replace(':', 'h')}` : 'rien noté pour le moment'}{day?.pris && last?.time ? ` · ${last.time.replace(':', 'h')}` : ''}</div>
         </div>
         <div style={{ textAlign: 'right', flexShrink: 0, marginLeft: 10 }}>
           <div className="dz-num" style={{ fontSize: 13, color: T.muted }}><b style={{ color: T.text, fontWeight: 600 }}>{o.snus.today}</b> pièces</div>

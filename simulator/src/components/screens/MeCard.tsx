@@ -49,8 +49,8 @@ export default function MeCard() {
     <div style={{ marginBottom: 18 }}>
       <SectionTitle>Toi aujourd'hui</SectionTitle>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 8 }}>
-        {tiles.map(t => (
-          <button key={t.k} onClick={() => go(t.page)} className="dz-press" style={{ ...glass(t.c), borderRadius: 18, padding: '12px 13px', textAlign: 'left', color: T.text, fontFamily: T.font, cursor: 'pointer', minWidth: 0 }}>
+        {tiles.map((t, ti) => (
+          <button key={t.k} onClick={() => go(t.page)} className="dz-press" style={{ ...glass(t.c), borderRadius: 18, padding: '12px 13px', textAlign: 'left', color: T.text, fontFamily: T.font, cursor: 'pointer', minWidth: 0, ...(tiles.length % 2 && ti === tiles.length - 1 ? { gridColumn: '1 / -1' } : {}) }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 7, color: t.c }}><Icon name={t.icon} size={16} stroke={2} />{t.ok && <span style={{ marginLeft: 'auto', color: T.ok }}><Icon name="check" size={15} stroke={2.6} /></span>}</div>
             <div style={{ fontSize: 15.5, fontWeight: 700, marginTop: 8, letterSpacing: '-0.015em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.top}</div>
             <div style={{ fontSize: 12, color: T.muted, marginTop: 2 }}>{t.sub}</div>
@@ -89,7 +89,7 @@ export default function MeCard() {
               </div>
             );
           })}
-          {me.ca && <div style={{ fontSize: 12.5, color: T.muted, marginTop: 6 }}>CA de {me.ca.month} : <b style={{ color: T.text }}>{me.ca.gross} €</b></div>}
+          {me.ca && <div style={{ fontSize: 12.5, color: T.muted, marginTop: 6 }}>CA de {/^\d\d\/\d{4}$/.test(me.ca.month) ? new Date(+me.ca.month.slice(3), +me.ca.month.slice(0, 2) - 1, 1).toLocaleDateString('fr-FR', { month: 'long' }) : me.ca.month} : <b style={{ color: T.text }}>{localStorage.getItem('dz:argent:hide') === '1' ? '••••' : me.ca.gross} €</b></div>}
         </div>
       )}
 

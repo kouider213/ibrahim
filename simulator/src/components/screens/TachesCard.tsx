@@ -5,7 +5,7 @@ import { errMsg } from '../../services/errors.ts';
 import { useCallback, useEffect, useState } from 'react';
 import { apiFetch, getAssoc } from '../../services/api.ts';
 import { T, tone, glass, Badge, SectionTitle, inputStyle, waLink } from '../ui/Kit.tsx';
-import { Ico } from '../ui/Icon.tsx';
+import { Ico, Icon } from '../ui/Icon.tsx';
 
 type Task = { id: string; text: string; due: string | null; time?: string | null; cat: string; who?: string | null; repeat?: string | null; done?: string | null; label: string; late: boolean; today: boolean; lieu?: string | null; shared?: boolean };
 type Flag = { icon: string; text: string; tone: 'bad' | 'warn' | 'ok' | 'info' };
@@ -13,7 +13,7 @@ type Move = { id: string; kind: 'arrivee' | 'retour'; client: string; car: strin
 type Trip = { id: string; title: string; date: string; time: string; inDays: number; to: string; missing: string[]; checklist: Array<{ label: string; done: boolean }>; requests: string[] };
 const TONE = { bad: T.bad, warn: T.warn, ok: T.ok, info: T.accent } as const;
 type Data = { today: Task[]; late: Task[]; upcoming: Task[]; nodate: Task[]; done: Task[]; promises: Array<{ id: string; text: string; due: string }>; reminders: Array<{ id: string; text: string; at: string }>; stats: { doneWeek: number; open: number }; here: 'algerie' | 'belgique'; promos?: Array<{ id: string; title: string; what: string; bookBy?: string | null; why: string; url?: string | null }>; ailleurs: Task[]; moves: Move[]; trips: Trip[] };
-const CAT: Record<string, string> = { famille: '👨‍👩‍👦', sante: '🩺', fik: '🚗', admin: '📄', maison: '🏠', perso: '📝' };
+const CAT: Record<string, [string, string]> = { famille: ['users', 'famille'], sante: ['stethoscope', 'santé'], fik: ['car', 'FIK'], admin: ['file', 'papiers'], maison: ['home', 'maison'] };
 const DAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 const nextDays = () => { const d = new Date().getDay(); return [2, 3, 4, 5, 6].map(n => DAYS[(d + n) % 7]!); };
 const hhmm = (iso: string) => { const d = new Date(iso); return `${DAYS[d.getDay()]!.slice(0, 3)}. ${String(d.getHours()).padStart(2, '0')}h${String(d.getMinutes()).padStart(2, '0')}`; };
@@ -37,14 +37,14 @@ function MoveRow({ m, onTick }: { m: Move; onTick: (id: string, label: string, d
   return (
     <div style={{ borderTop: '1px solid var(--dz-card-line)', padding: '10px 0' }}>
       <div role="button" tabIndex={0} onClick={() => setOpen(o => !o)} style={{ display: 'flex', alignItems: 'center', gap: 11, cursor: 'pointer' }}>
-        <span style={{ width: 30, height: 30, borderRadius: 10, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: tone(c, 0.12), fontSize: 15 }}>{m.kind === 'arrivee' ? '🛬' : '🔑'}</span>
+        <span style={{ width: 30, height: 30, borderRadius: 10, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: tone(c, 0.12), color: c }}><Icon name={m.kind === 'arrivee' ? 'plane' : 'key'} size={15} stroke={2} /></span>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 15, fontWeight: 600, color: T.text, lineHeight: 1.3 }}>{m.kind === 'arrivee' ? 'Arrivée' : 'Retour'} {m.client} <span style={{ color: T.muted, fontWeight: 500 }}>· {m.car}</span></div>
           <div style={{ fontSize: 12, fontWeight: 600, marginTop: 2, color: m.validated ? T.ok : m.label === "aujourd'hui" ? T.accent : T.muted }}>
-            {m.label}{m.time ? ` · ${m.time.replace(':', 'h')}` : ''} · {m.validated ? '✅ prêt' : `${m.missing.length} à faire`}
+            {m.label}{m.time ? ` · ${m.time.replace(':', 'h')}` : ''} · {m.validated ? 'prêt' : `${m.missing.length} à faire`}
           </div>
         </div>
-        <span style={{ color: T.faint, fontSize: 13 }}>{open ? '▴' : '▾'}</span>
+        <span style={{ color: T.faint, display: 'flex', transform: open ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }}><Icon name="chevronDown" size={16} /></span>
       </div>
       {m.flags.length > 0 && <div style={{ display: 'flex', flexDirection: 'column', gap: 3, marginTop: 6, paddingLeft: 41 }}>
         {m.flags.map(f => <div key={f.text} style={{ fontSize: 12, fontWeight: 600, color: TONE[f.tone] }}>{f.icon} {f.text}</div>)}
@@ -65,13 +65,13 @@ function TripBox({ t, onTick }: { t: Trip; onTick: (id: string, label: string, d
   return (
     <div style={{ borderRadius: 18, padding: '12px 14px', margin: '10px 0 4px', background: `radial-gradient(120% 120% at 100% 0%, ${tone('#22d3ee', 0.18)}, transparent 60%), ${tone('#3d6bff', 0.08)}`, border: `1px solid ${tone('#3d6bff', 0.25)}` }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <span style={{ fontSize: 18 }}>✈️</span>
+        <span style={{ color: '#3d6bff', display: 'flex' }}><Icon name="plane" size={18} /></span>
         <div style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 700, color: T.text }}>{t.title}</div>
         <Badge color={t.inDays <= 1 ? T.bad : '#3d6bff'}>{t.inDays === 0 ? "aujourd'hui" : t.inDays === 1 ? 'demain' : `J-${t.inDays}`}</Badge>
       </div>
       <div style={{ fontSize: 12.5, color: T.muted, marginTop: 3 }}>Départ {t.time.replace(':', 'h')} · check-list {done}/{t.checklist.length}</div>
       <Check items={t.checklist} onTick={(l, d) => onTick(t.id, l, d)} />
-      {t.requests.length > 0 && <div style={{ fontSize: 12, color: T.muted, marginTop: 8 }}>🎁 Demandes : {t.requests.join(' · ')}</div>}
+      {t.requests.length > 0 && <div style={{ fontSize: 12, color: T.muted, marginTop: 8 }}>Demandes : {t.requests.join(' · ')}</div>}
     </div>
   );
 }
@@ -86,8 +86,9 @@ function Row({ t, onAct }: { t: Task; onAct: (id: string, action: string, extra?
         <button aria-label={done ? 'Remettre à faire' : 'Fait'} onClick={() => onAct(t.id, done ? 'undo' : 'done')} style={{ width: 34, height: 34, flexShrink: 0, borderRadius: 99, cursor: 'pointer',
           border: `2px solid ${done ? T.ok : color}`, background: done ? T.ok : 'transparent', color: '#fff', fontSize: 15, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{done ? '✓' : ''}</button>
         <div onClick={() => !done && setOpen(o => !o)} style={{ flex: 1, minWidth: 0, cursor: done ? 'default' : 'pointer' }}>
-          <div style={{ fontSize: 15, fontWeight: 600, color: done ? T.faint : T.text, textDecoration: done ? 'line-through' : 'none', lineHeight: 1.3 }}>{CAT[t.cat] ?? '📝'} {t.text}</div>
-          <div style={{ fontSize: 12, color, marginTop: 2, fontWeight: 600 }}>
+          <div style={{ fontSize: 15, fontWeight: 600, color: done ? T.faint : T.text, textDecoration: done ? 'line-through' : 'none', lineHeight: 1.3, ...(open || done ? {} : { display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' as const, overflow: 'hidden' }) }}>{t.text}</div>
+          <div style={{ fontSize: 12, color, marginTop: 3, fontWeight: 600 }}>
+            {!done && CAT[t.cat] && <span style={{ color: T.muted, marginRight: 6 }}><span style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: 4 }}><Icon name={CAT[t.cat]![0]} size={12} stroke={2} /></span>{CAT[t.cat]![1]} ·</span>}
             {done ? 'fait' : t.label}{t.time ? ` · ${t.time.replace(':', 'h')}` : ''}{t.who ? ` · pour ${t.who}` : ''}{t.repeat ? ` · chaque ${t.repeat}` : ''}
           </div>
           {t.shared && !done && <div style={{ fontSize: 11.5, color: T.muted, marginTop: 2 }}>👥 {getAssoc().name} la voit aussi</div>}
@@ -110,6 +111,7 @@ function Row({ t, onAct }: { t: Task; onAct: (id: string, action: string, extra?
 export function TachesCard({ tick }: { tick?: number }) {
   const [data, setData] = useState<Data | null>(null);
   const [hidden, setHidden] = useState(false);
+  const [bad, setBad] = useState(false);   // 20/12 : serveur en panne → « Chargement… » restait affiché pour toujours
   const [adding, setAdding] = useState(false);
   const [text, setText] = useState('');
   const [due, setDue] = useState<string>("aujourd'hui");
@@ -120,8 +122,8 @@ export function TachesCard({ tick }: { tick?: number }) {
   const [toast, setToast] = useState('');
 
   const load = useCallback(async () => {
-    try { setData(await apiFetch<Data>('/api/taches')); }
-    catch (e) { if (/403|Réservé/.test(String(e))) setHidden(true); }
+    try { setData(await apiFetch<Data>('/api/taches')); setBad(false); }
+    catch (e) { if (/403|Réservé/.test(String(e))) setHidden(true); else setBad(true); }
   }, []);
   useEffect(() => { void load(); }, [load, tick]);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 2600); return () => clearTimeout(t); }, [toast]);
@@ -130,14 +132,14 @@ export function TachesCard({ tick }: { tick?: number }) {
     try { navigator.vibrate?.(action === 'done' ? [12, 40, 12] : 10); } catch { /* iPhone */ }
     try {
       const r = await apiFetch<{ ok: boolean; message: string }>('/api/taches/act', { method: 'POST', body: JSON.stringify({ id, action, ...extra }) });
-      setToast(r.message); await load();
+      setToast(r.message); window.dispatchEvent(new Event('dz:today:changed')); await load();
     } catch (e) { setToast(`❌ ${errMsg(e)}`); }
   };
   const add = async () => {
     if (!text.trim()) return;
     try {
       const r = await apiFetch<{ ok: boolean; dup?: boolean; task: Task }>('/api/taches', { method: 'POST', body: JSON.stringify({ text, due: lieu && due === "aujourd'hui" ? null : due || null, time: time || null, lieu: lieu || '' }) });
-      setToast(r.dup ? 'Déjà notée' : '📝 Notée — je te la rappelle'); setText(''); setTime(''); setLieu(''); setAdding(false); await load();
+      setToast(r.dup ? 'Déjà notée' : 'Notée, je te la rappelle'); window.dispatchEvent(new Event('dz:today:changed')); setText(''); setTime(''); setLieu(''); setAdding(false); await load();
     } catch (e) { setToast(`❌ ${errMsg(e)}`); }
   };
 
@@ -154,20 +156,20 @@ export function TachesCard({ tick }: { tick?: number }) {
   const shownLater = more ? later : later.slice(0, 3);
 
   return (
-    <div style={{ marginBottom: 18 }}>
+    <div id="a-faire" style={{ marginBottom: 18, scrollMarginTop: 16 }}>
       <SectionTitle right={<span style={{ display: 'flex', gap: 6 }}>
         {(data?.late.length ?? 0) > 0 && <Badge color={T.bad}>{data!.late.length} en retard</Badge>}
         {data?.here === 'algerie' && <Badge color={T.ok}>🇩🇿 En Algérie</Badge>}
-        <Badge color={T.accent}>{now.length} aujourd'hui</Badge>
+        {(data?.today.length ?? 0) > 0 && <Badge color={T.accent}>{data!.today.length} aujourd'hui</Badge>}
       </span>}><Ico e="📝" />À faire</SectionTitle>
       <div style={{ ...glass(T.accent), borderRadius: 24, padding: '6px 16px 12px', border: '1px solid var(--dz-card-line)', boxShadow: T.shadow }}>
-        {!data && <div style={{ padding: '14px 0', color: T.muted, fontSize: 13 }}>Chargement…</div>}
+        {!data && <div role={bad ? 'button' : undefined} onClick={bad ? () => void load() : undefined} style={{ padding: '14px 0', color: T.muted, fontSize: 13.5 }}>{bad ? <>Tâches pas chargées. <b>Toucher pour réessayer</b></> : 'Chargement…'}</div>}
         {data?.trips.map(t => <TripBox key={t.id} t={t} onTick={tickItem} />)}
         {data?.promos?.map(p => (
           <a key={p.id} href={p.url ?? undefined} target="_blank" rel="noreferrer" style={{ display: 'block', textDecoration: 'none', borderRadius: 16, padding: '10px 13px', margin: '10px 0 2px', background: tone('#e11d48', 0.07), border: `1px solid ${tone('#e11d48', 0.25)}` }}>
-            <div style={{ fontSize: 14, fontWeight: 700, color: T.text }}>✈️ Promo Air Algérie · {p.title}</div>
+            <div style={{ fontSize: 14, fontWeight: 700, color: T.text }}>Promo Air Algérie · {p.title}</div>
             <div style={{ fontSize: 12.5, color: T.muted, marginTop: 2 }}>{p.what}{p.bookBy ? ` · réserver avant le ${p.bookBy.slice(8, 10)}/${p.bookBy.slice(5, 7)}` : ''}</div>
-            <div style={{ fontSize: 12, color: '#e11d48', fontWeight: 600, marginTop: 3 }}>👉 {p.why}</div>
+            <div style={{ fontSize: 12, color: '#e11d48', fontWeight: 600, marginTop: 3 }}>{p.why}</div>
           </a>
         ))}
         {data && !now.length && !later.length && !doneToday.length && !data.moves.length && (

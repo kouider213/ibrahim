@@ -10,6 +10,8 @@ import MeCard from './MeCard.tsx';
 import { InboxCard } from './InboxCard.tsx';
 import { TachesCard, TachesFikCard } from './TachesCard.tsx';
 import { PubsPrevuesCard } from './PubsPrevuesCard.tsx';
+import { FocusCard, DayRibbon, type Focus, type Day } from './FocusCard.tsx';
+import { IconTile } from '../ui/Pro.tsx';
 
 const go = (p: string) => window.dispatchEvent(new CustomEvent('dz:go', { detail: p }));
 const ymd = (d = new Date()) => d.toLocaleDateString('sv-SE', { timeZone: 'Africa/Algiers' });
@@ -36,17 +38,21 @@ function WaBtn({ phone }: { phone: string | null }) {
 }
 
 type CalEv = { id?: string; summary: string; location?: string; source: string; start: { dateTime?: string; date?: string } };
-const evDay = (e: CalEv) => e.start.dateTime ? new Date(e.start.dateTime).toLocaleDateString('sv-SE', { timeZone: 'Africa/Algiers' }) : (e.start.date ?? '');
-const evTime = (e: CalEv) => e.start.dateTime ? new Date(e.start.dateTime).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Algiers' }) : 'Journée';
+// 20/12 : heure du TÉLÉPHONE. Avec l'heure d'Alger, l'été en Europe chaque rendez-vous était affiché 1 h trop tôt.
+const evDay = (e: CalEv) => e.start.dateTime ? new Date(e.start.dateTime).toLocaleDateString('sv-SE') : (e.start.date ?? '');
+const evTime = (e: CalEv) => e.start.dateTime ? new Date(e.start.dateTime).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : 'Journée';
 
 type TkTask = { id: string; text: string; time?: string | null; done?: string | null };
 type TkMove = { id: string; kind: 'arrivee' | 'retour'; client: string; time: string | null; date: string };
 type Slot = { k: string; task?: boolean; time: string | null; icon: string; color: string; title: string; sub?: string; phone?: string | null; to?: () => void };
-const nowHM = () => new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Algiers' });
+const nowHM = () => new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+/** Créneaux de routine de l'agenda : ni des rendez-vous, ni à afficher comme tels. */
+const FILLER = /libre\b|au lit|coucher|temps famille/i;
 
 /** 27/11 soir (« améliore la page Aujourd'hui ») : TOUTE la journée dans l'ordre des heures — RDV agenda FIK, départs, retours,
  *  tâches à heure fixe, argent à encaisser — avec un repère « maintenant ». Avant, départs/retours/agenda étaient tout en bas. */
-function DayCard({ d, evs, tasks, moves }: { d: Today | null; evs: CalEv[]; tasks: TkTask[]; moves: TkMove[] }) {
+function DayCard({ d, evs: all, tasks, moves, day, dayBad, hide }: { d: Today | null; evs: CalEv[] | null; tasks: TkTask[]; moves: TkMove[]; day?: Day | null; dayBad?: boolean; hide?: boolean }) {
+  const evs = (all ?? []).filter(e => !FILLER.test(e.summary ?? ''));
   const t = ymd();
   const mvTime = (client: string, kind: TkMove['kind']) => moves.find(m => m.kind === kind && m.date?.slice(0, 10) === t && m.client === client)?.time ?? null;
   const slots: Slot[] = [
@@ -54,12 +60,12 @@ function DayCard({ d, evs, tasks, moves }: { d: Today | null; evs: CalEv[]; task
     ...(d?.departures ?? []).map(x => ({ k: `d${x.id}`, time: mvTime(x.client, 'arrivee'), icon: 'car', color: T.accent, title: `Départ · ${x.client}`, sub: x.car, phone: x.phone, to: () => openClient({ name: x.client, phone: x.phone }) })),
     ...(d?.returns ?? []).map(x => ({ k: `r${x.id}`, time: mvTime(x.client, 'retour'), icon: 'car', color: T.ok, title: `Retour · ${x.client}`, sub: x.car, phone: x.phone, to: () => openClient({ name: x.client, phone: x.phone }) })),
     ...tasks.filter(x => !x.done).map(x => ({ k: `t${x.id}`, time: x.time ?? null, icon: 'check', color: T.warn, title: x.text, sub: 'tâche', task: true })),
-    ...(d?.toCollect ?? []).map(x => ({ k: `c${x.id}`, time: null, icon: 'wallet', color: T.warn, title: `Encaisser ${money(x.due)} · ${x.client}`, sub: x.car, phone: x.phone, to: () => openClient({ name: x.client, phone: x.phone }) })),
+    ...(d?.toCollect ?? []).map(x => ({ k: `c${x.id}`, time: null, icon: 'wallet', color: T.warn, title: `Encaisser ${hide ? '•••• €' : money(x.due)} · ${x.client}`, sub: x.car, phone: x.phone, to: () => openClient({ name: x.client, phone: x.phone }) })),
   ].sort((a, b) => (a.time ?? '99').localeCompare(b.time ?? '99'));
   // Départs et retours pas chargés → ne jamais écrire « Journée libre » (le message « toucher pour réessayer » est déjà au-dessus)
-  if (!slots.length) return !d ? null : (
+  if (!slots.length && !day) return !d || !all || dayBad ? null : (
     <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '14px 16px', borderRadius: 18, border: `1px dashed ${T.lineStrong}`, color: T.muted, fontSize: 14, marginBottom: 18 }}>
-      <Icon name="sparkles" size={20} /> Journée libre : aucun RDV, aucun départ ni retour, rien à encaisser.
+      <Icon name="calendar" size={20} /> Aucun rendez-vous, aucun départ ni retour, rien à encaisser.
     </div>);
   const now = nowHM();
   const nowAt = slots.findIndex(x => x.time && x.time > now);
@@ -73,8 +79,10 @@ function DayCard({ d, evs, tasks, moves }: { d: Today | null; evs: CalEv[]; task
     </div>);
   return (
     <div style={{ marginBottom: 18 }}>
-      <SectionTitle right={<Badge color={T.accent}>{slots.length}</Badge>}><Ico e="📅" />Ta journée</SectionTitle>
-      <div style={{ ...glass(T.accent), borderRadius: 20, padding: '8px 14px' }}>
+      <SectionTitle right={day?.meteo ? <span className="dz-num" style={{ fontSize: 13, color: T.muted }}>{day.meteo.temp}° · {day.meteo.label.toLowerCase()}</span> : undefined}><Ico e="📅" />Ta journée</SectionTitle>
+      <div style={{ ...glass(), borderRadius: 20, padding: '8px 14px' }}>
+        {day && <DayRibbon day={day} now={now} />}
+        {!slots.length && <div style={{ borderTop: '1px solid var(--dz-line)', padding: '11px 0 6px', fontSize: 13.5, color: T.muted }}>{!all ? 'Agenda pas chargé pour le moment.' : d ? 'Aucun rendez-vous, aucun départ ni retour, rien à encaisser.' : 'Départs et retours pas chargés pour le moment.'}</div>}
         {slots.map((x, i) => {
           const past = !!x.time && x.time <= now, late = past && x.task;
           return (
@@ -111,11 +119,22 @@ export default function CommandCenterScreen({ actor = 'kouider' }: { actor?: str
   // de suite, et l'ancienne carte seulement si le serveur refuse (autre compte).
   const [ma, setMaState] = useState<MonArgent | null>(() => { try { return JSON.parse(localStorage.getItem('dz:ma:last') ?? 'null') as MonArgent | null; } catch { return null; } });
   const [maDenied, setMaDenied] = useState(false);
-  const setMa = (v: MonArgent) => { setMaState(v); setMaDenied(false); try { localStorage.setItem('dz:ma:last', JSON.stringify({ balances: v.balances, today: v.today })); } catch { /* plein */ } };
+  const setMa = (v: MonArgent) => { setMaState(v); setFull(v); setMaDenied(false); try { localStorage.setItem('dz:ma:last', JSON.stringify({ balances: v.balances, today: v.today })); } catch { /* plein */ } };
   const [bks, setBks] = useState<Booking[]>([]);
-  const [evs, setEvs] = useState<CalEv[]>([]);
+  const [evs, setEvs] = useState<CalEv[] | null>(null);   // null = pas chargé : ne jamais dire « aucun rendez-vous »
+  const [full, setFull] = useState<MonArgent | null>(null);
+  const [now, setNow] = useState<{ focus: Focus; day: Day | null } | null>(null);
+  const [nowBad, setNowBad] = useState(false);
+  const [hide, setHide] = useState(() => localStorage.getItem('dz:argent:hide') === '1');
   const [tick, setTick] = useState(0);
-  const [tk, setTk] = useState<{ today: TkTask[]; moves: TkMove[] }>({ today: [], moves: [] });
+  const [tk, setTk] = useState<{ today: TkTask[]; late: TkTask[]; moves: TkMove[] }>({ today: [], late: [], moves: [] });
+
+  const loadNow = useCallback(async () => {
+    await Promise.all([
+      apiFetch<{ focus: Focus; day: Day | null }>('/api/jarvis/home-now').then(r => { setNow(r); setNowBad(false); }).catch(() => setNowBad(true)),
+      apiFetch<{ today: TkTask[]; late: TkTask[]; moves: TkMove[] }>('/api/taches').then(r => setTk({ today: r.today ?? [], late: r.late ?? [], moves: r.moves ?? [] })).catch(() => {}),
+    ]);
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -127,12 +146,19 @@ export default function CommandCenterScreen({ actor = 'kouider' }: { actor?: str
     }
     business.fetchBookings().then(r => setBks(r.bookings ?? [])).catch(() => {});
     apiFetch<{ events: CalEv[] }>('/api/calendar/all?actor=kouider').then(r => { const t = ymd(); setEvs((r.events ?? []).filter(e => e.source === 'fik' && evDay(e) === t)); }).catch(() => {});
-    if (!isK) apiFetch<{ today: TkTask[]; moves: TkMove[] }>('/api/taches').then(r => setTk({ today: r.today ?? [], moves: r.moves ?? [] })).catch(() => {});
+    if (!isK) void loadNow();
     setTick(x => x + 1);
     try { setD(await business.insightsToday()); } catch { setD(null); }
     finally { setLoading(false); }
-  }, [isK]);
+  }, [isK, loadNow]);
   useEffect(() => { void load(); }, [load]);
+  // 20/12 : une tâche cochée ou un client traité plus bas → « Maintenant » et « Ta journée » suivent ; réglé depuis « Maintenant » → les cartes suivent
+  useEffect(() => {
+    if (isK) return;
+    const changed = () => void loadNow(), refresh = () => { void loadNow(); setTick(x => x + 1); apiFetch<MonArgent>('/api/mon-argent').then(setMa).catch(() => {}); };
+    window.addEventListener('dz:today:changed', changed); window.addEventListener('dz:today:refresh', refresh);
+    return () => { window.removeEventListener('dz:today:changed', changed); window.removeEventListener('dz:today:refresh', refresh); };
+  }, [isK, loadNow]);
   // Retour dans l'app (ou sur l'onglet) → la page se remet à jour toute seule (max 1 fois / 2 min)
   useEffect(() => {
     let last = Date.now();
@@ -144,12 +170,15 @@ export default function CommandCenterScreen({ actor = 'kouider' }: { actor?: str
 
   const due = d ? d.toCollect.reduce((s, x) => s + x.due, 0) : 0;
   const moves = d ? d.departures.length + d.returns.length : 0;
-  const openTasks = tk.today.filter(x => !x.done).length;
+  const openTasks = tk.today.filter(x => !x.done).length, lateTasks = tk.late.length;
   // 06/12 : « 7 RDV » comptait les créneaux « Libre — RDV possibles », « Au lit », « temps famille » → seulement les vrais RDV
-  const realEvs = evs.filter(e => !/libre\b|au lit|coucher|temps famille/i.test(e.summary ?? '')).length;
-  // 27/11 : le résumé du haut dit tout en une ligne (voitures, RDV, tâches, argent)
-  const summary = [moves ? `${moves} voiture${moves > 1 ? 's' : ''} qui bouge${moves > 1 ? 'nt' : ''}` : '', realEvs ? `${realEvs} RDV` : '', openTasks ? `${openTasks} tâche${openTasks > 1 ? 's' : ''}` : '', due ? `${money(due)} à encaisser` : '']
-    .filter(Boolean).join(' · ') || (d ? 'Journée calme : rien de prévu.' : 'Voitures indisponibles pour le moment.');
+  const realEvs = (evs ?? []).filter(e => !FILLER.test(e.summary ?? '')).length;
+  // 20/12 : « Journée calme : rien de prévu » s'affichait un jour de travail avec 2 tâches en retard
+  const hm = nowHM(), work = now?.day?.blocks.find(b => b.kind === 'work' && b.e > hm);
+  const s = (n: number) => (n > 1 ? 's' : '');
+  const summary = [work ? (work.s <= hm ? `Travail jusqu'à ${work.e.replace(':', 'h')}` : `Travail à ${work.s.replace(':', 'h')}`) : '', moves ? `${moves} voiture${s(moves)} qui bouge${moves > 1 ? 'nt' : ''}` : '', realEvs ? `${realEvs} RDV` : '',
+    openTasks ? `${openTasks} tâche${s(openTasks)}` : '', lateTasks ? `${lateTasks} en retard` : '', due ? `${hide ? '••••' : money(due)} à encaisser` : '']
+    .filter(Boolean).join(' · ') || (d && evs ? 'Rien de prévu aujourd\'hui.' : 'Une partie de ta journée n\'est pas chargée.');
 
   // En ce moment : voitures dehors (sans celles qui partent / rentrent aujourd'hui : elles sont déjà plus bas) + arrivées 7 j
   const t = ymd();
@@ -169,34 +198,37 @@ export default function CommandCenterScreen({ actor = 'kouider' }: { actor?: str
           {/* 27/11 : si /api/insights/today tombe, le reste de la page (argent, messages, tâches) s'affiche quand même */}
           {!d && !loading && <div className="dz-press" role="button" onClick={() => void load()} style={{ cursor: 'pointer', marginBottom: 14, padding: '10px 14px', borderRadius: 14, background: tone(T.warn, 0.1), border: `1px solid ${tone(T.warn, 0.35)}`, fontSize: 13.5, color: T.text }}>
             <Ico e="📡" /> Départs et retours pas chargés — <b>toucher pour réessayer</b></div>}
+          {/* 20/12 : LA chose à faire (même moteur que le widget), puis l'argent, puis la journée */}
+          {!isK && <FocusCard f={now?.focus ?? null} bad={nowBad} onRetry={() => void loadNow()} hide={hide} cash={full?.balances.cash ?? null} />}
+
           {/* 27/11 soir : TOUT son cash (en main + chez Houari), chaque morceau nommé — privé (Kouider seulement), sinon l'ancienne carte */}
           {!isK && ma && (() => {
-            const hide = localStorage.getItem('dz:argent:hide') === '1', fm = (n: number) => (hide ? '•••• €' : money(n));
-            const rec = ma.balances.aRecuperer ?? ledger?.toCollect ?? 0, day = ma.today.day;
-            const rows = [{ l: 'Cash en main', v: fm(ma.balances.cash), sub: day && day.net ? `dont ${fm(day.net)} aujourd'hui` : 'snus, ventes…', to: 'argent', c: '#ffffff' },
-              { l: 'Chez Houari', v: fm(rec), sub: 'locations FIK à récupérer', to: 'revenue', c: '#ffd78a' },
-              { l: 'Aujourd\'hui', v: fm(day?.net ?? 0), sub: day?.last ? `dernière ligne ${day.last}` : 'rien noté', to: 'argent', c: '#5fe0a8' }];
+            const fm = (n: number) => (hide ? '•••• €' : money(n)), rec = ma.balances.aRecuperer ?? ledger?.toCollect ?? 0;
+            const rows = [{ l: 'En main', v: fm(ma.balances.cash), to: 'argent' }, { l: 'Chez Houari', v: fm(rec), to: 'revenue' }];
+            const eye = () => setHide(h => { try { localStorage.setItem('dz:argent:hide', h ? '0' : '1'); } catch { /* plein */ } return !h; });
             return (
-              <div className="dz-press" onClick={() => go('argent')} role="button" style={{ position: 'relative', overflow: 'hidden', borderRadius: 28, padding: '20px 20px 18px', marginBottom: 18, cursor: 'pointer',
-                background: 'radial-gradient(120% 90% at 100% 0%, rgba(34,211,238,0.42), transparent 52%), radial-gradient(110% 90% at 0% 100%, rgba(139,92,246,0.6), transparent 58%), linear-gradient(145deg, #2442ff 0%, #2a1878 100%)', boxShadow: '0 24px 44px -24px rgba(var(--dz-shadow-rgb),0.7)' }}>
-                <div style={{ position: 'absolute', top: -70, right: -50, width: 220, height: 220, borderRadius: '50%', border: '1px solid rgba(255,255,255,0.09)', pointerEvents: 'none' }} />
-                <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 8, fontFamily: T.mono, fontSize: 11, letterSpacing: '0.09em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.75)', fontWeight: 500 }}>Tout mon cash <span style={{ marginLeft: 'auto', fontSize: 12.5, fontWeight: 700, color: '#ffffff', background: 'rgba(255,255,255,0.14)', padding: '6px 12px', borderRadius: 99 }}>Détails ›</span></div>
-                <div style={{ position: 'relative', fontFamily: T.display, fontSize: 52, fontWeight: 600, letterSpacing: '-0.055em', lineHeight: 1, color: '#ffffff', fontVariantNumeric: 'tabular-nums', marginTop: 10 }}><CountUp value={fm(ma.balances.cash + rec)} /></div>
-                <div style={{ position: 'relative', fontSize: 13, color: 'rgba(255,255,255,0.6)', marginTop: 6 }}>cash en main + chez Houari{ledger && !hide ? ` · ${Math.round((ma.balances.cash + rec) * ledger.rate).toLocaleString('fr-FR')} DA` : ''}</div>
-                <div style={{ position: 'relative', display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 8, marginTop: 18, paddingTop: 14, borderTop: '1px solid rgba(255,255,255,0.12)' }}>
+              <div className="dz-press" onClick={() => go('argent')} role="button" tabIndex={0} aria-label="Mon argent, voir le détail" style={{ position: 'relative', overflow: 'hidden', borderRadius: 24, padding: '16px 18px', marginBottom: 14, cursor: 'pointer',
+                background: 'radial-gradient(120% 90% at 100% 0%, rgba(34,211,238,0.34), transparent 52%), radial-gradient(110% 90% at 0% 100%, rgba(139,92,246,0.5), transparent 58%), linear-gradient(145deg, #2442ff 0%, #2a1878 100%)', boxShadow: '0 20px 38px -24px rgba(var(--dz-shadow-rgb),0.7)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'rgba(255,255,255,0.8)' }}>
+                  <span style={{ flex: 1, fontSize: 13.5, fontWeight: 560 }}>Tout mon cash</span>
+                  <button onClick={e => { e.stopPropagation(); eye(); }} aria-label={hide ? 'Montrer les montants' : 'Cacher les montants'} aria-pressed={hide} style={{ width: 44, height: 44, margin: '-10px -10px -10px 0', border: 'none', background: 'none', color: hide ? '#fff' : 'rgba(255,255,255,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><Icon name={hide ? 'lock' : 'eye'} size={19} /></button>
+                </div>
+                <div className="dz-num" style={{ fontFamily: T.display, fontSize: 40, fontWeight: 620, letterSpacing: '-0.05em', lineHeight: 1.05, color: '#ffffff', marginTop: 4 }}><CountUp value={fm(ma.balances.cash + rec)} /></div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 8, marginTop: 14 }}>
                   {rows.map(x => (
-                    <div key={x.l} onClick={e => { e.stopPropagation(); go(x.to); }} style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.55)', fontWeight: 600 }}>{x.l}</div>
-                      <div style={{ fontFamily: T.display, fontSize: 17, fontWeight: 800, color: x.c, marginTop: 3, letterSpacing: '-0.02em', whiteSpace: 'nowrap' }}><CountUp value={x.v} /></div>
-                      <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)', marginTop: 2, lineHeight: 1.25 }}>{x.sub}</div>
+                    <div key={x.l} role="button" tabIndex={0} onClick={e => { e.stopPropagation(); go(x.to); }} style={{ minWidth: 0, padding: '9px 12px', borderRadius: 14, background: 'rgba(8,10,40,0.28)' }}>
+                      <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.72)' }}>{x.l}</div>
+                      <div className="dz-num" style={{ fontSize: 16.5, fontWeight: 650, color: '#fff', marginTop: 2, letterSpacing: '-0.02em', whiteSpace: 'nowrap' }}><CountUp value={x.v} /></div>
                     </div>
                   ))}
                 </div>
-                <div style={{ position: 'relative', fontSize: 12, color: 'rgba(255,255,255,0.6)', marginTop: 12 }}>FIK : CA ce mois {monthCA != null ? fm(monthCA) : '—'} · gagné en tout {ledger ? fm(ledger.total) : '—'} · déjà récupéré {ledger ? fm(ledger.collected) : '—'}</div>
+                {(monthCA != null || ledger) && <div className="dz-num" style={{ fontSize: 12, color: 'rgba(255,255,255,0.72)', marginTop: 11, lineHeight: 1.4 }}>FIK{monthCA != null ? ` · CA du mois ${fm(monthCA)}` : ''}{ledger ? ` · gagné en tout ${fm(ledger.total)}` : ''}</div>}
               </div>);
           })()}
+          {/* 27/11 Mon argent (privé, 403 pour un autre compte → caché) : snus +1 sans chercher la page */}
+          {!isK && <MonArgentMini o={full} setO={setMa} />}
           {/* Carte argent (façon carte bancaire, à l'encre) : ce que je dois récupérer + CA du mois — pour les autres comptes */}
-          {!isK && !ma && !maDenied && <div style={{ height: 250, borderRadius: 28, marginBottom: 18, background: 'linear-gradient(145deg, #2442ff 0%, #2a1878 100%)', opacity: 0.55 }} />}
+          {!isK && !ma && !maDenied && <div style={{ height: 170, borderRadius: 24, marginBottom: 14, background: 'linear-gradient(145deg, #2442ff 0%, #2a1878 100%)', opacity: loading ? 0.55 : 0.85, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 14 }}>{loading ? '' : 'Ton cash n\'est pas chargé pour le moment.'}</div>}
           {!isK && !ma && maDenied && <>
           <div className="dz-press" onClick={() => go('revenue')} role="button" style={{ position: 'relative', overflow: 'hidden', borderRadius: 28, padding: '20px 20px 18px', marginBottom: 18, cursor: 'pointer',
             background: 'radial-gradient(120% 90% at 100% 0%, rgba(34,211,238,0.42), transparent 52%), radial-gradient(110% 90% at 0% 100%, rgba(139,92,246,0.6), transparent 58%), linear-gradient(145deg, #2442ff 0%, #2a1878 100%)', boxShadow: '0 24px 44px -24px rgba(var(--dz-shadow-rgb),0.7)' }}>
@@ -217,14 +249,14 @@ export default function CommandCenterScreen({ actor = 'kouider' }: { actor?: str
 
           </>}
 
-          <DayCard d={d} evs={evs} tasks={tk.today} moves={tk.moves} />
+          <DayCard d={d} evs={evs} tasks={tk.today} moves={tk.moves} day={isK ? null : now?.day} dayBad={!isK && nowBad} hide={!isK && hide} />
 
           {/* 27/11 À traiter : WhatsApp, TikTok, relances, réservations — avec les boutons (envoyer, dispo, complet, réécrire…) */}
           {!isK && <InboxCard tick={tick} />}
           {isK && (
             <div className="dz-press" role="button" onClick={() => go('leads')} style={{ cursor: 'pointer', marginBottom: 18, padding: '14px 16px', borderRadius: 18, background: 'var(--dz-card)', border: '1px solid var(--dz-card-line)', display: 'flex', alignItems: 'center', gap: 12, color: T.text }}>
-              <span style={{ fontSize: 22 }}>📥</span>
-              <div style={{ flex: 1 }}><div style={{ fontWeight: 800, fontSize: 15 }}>Demandes clients</div><div style={{ fontSize: 13, color: T.muted }}>{d && d.newDemands ? `${d.newDemands} nouvelle${d.newDemands > 1 ? 's' : ''} depuis hier` : 'WhatsApp, TikTok, site'}</div></div>
+              <IconTile i="inbox" size={38} />
+              <div style={{ flex: 1 }}><div style={{ fontWeight: 600, fontSize: 15 }}>Demandes clients</div><div style={{ fontSize: 13, color: T.muted }}>{d && d.newDemands ? `${d.newDemands} nouvelle${d.newDemands > 1 ? 's' : ''} depuis hier` : 'WhatsApp, TikTok, site'}</div></div>
               <span style={{ color: T.muted, fontWeight: 700 }}>›</span>
             </div>
           )}
@@ -235,30 +267,6 @@ export default function CommandCenterScreen({ actor = 'kouider' }: { actor?: str
 
           {/* 02/12 : pubs TikTok programmées (avant : seulement dans MONTAGE › Ma pub) */}
           {!isK && <PubsPrevuesCard tick={tick} />}
-
-          {/* 27/11 Mon argent (privé, 403 pour un autre compte → caché) : snus +1 sans chercher la page */}
-          {!isK && <MonArgentMini />}
-
-          {/* 27/11 : ses pages perso à un geste (Kouider : « je veux une page où je vois mon stock de snus », analyse, voyages) */}
-          {!isK && ma && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 8, marginBottom: 18 }}>
-            {([['📦', 'Stock snus', 'stocksnus', '#14b8a6'], ['🧭', 'Mon analyse', 'analyse', '#3d6bff'], ['🧳', 'Mes voyages', 'voyages', '#f59e0b']] as const).map(([i, l, p, c]) => (
-              <button key={p} onClick={() => go(p)} className="dz-press" style={{ border: '1px solid var(--dz-card-line)', background: 'var(--dz-card)', borderRadius: 18, padding: '12px 6px', cursor: 'pointer', fontFamily: T.font, color: T.text, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, boxShadow: `${T.shadow}, 0 10px 24px -16px ${c}` }}>
-                <span style={{ fontSize: 22 }}>{i}</span><span style={{ fontSize: 12.5, fontWeight: 700 }}>{l}</span>
-                {p === 'stocksnus' && ma.extras?.stock && (() => { const pcs = ma.extras!.stock!.pieces, days = ma.snus?.perDay ? Math.floor(pcs / ma.snus.perDay) : null;
-                  return <span style={{ fontSize: 11, fontWeight: 700, color: days !== null && days < 7 ? T.bad : T.muted }}>{pcs} pcs{days !== null ? ` · ≈ ${days} j` : ''}</span>; })()}
-              </button>
-            ))}
-          </div>}
-
-          {/* Raccourcis : ronds blancs, libellé dessous */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', gap: 6, marginBottom: 22 }}>
-            {([{ i: 'calendar', l: 'Locations', p: 'bookings', c: '#3d6bff' }, { i: 'users', l: 'Clients', p: 'clients', c: '#8b5cf6' }, { i: 'car', l: 'Parc', p: 'fleet', c: '#22d3ee' }, { i: 'calc', l: 'Devis', p: 'devis', c: '#12b76a' }] as const).map(x => (
-              <button key={x.p} onClick={() => go(x.p)} style={{ background: 'transparent', border: 'none', padding: 0, cursor: 'pointer', fontFamily: T.font, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, color: T.text }}>
-                <span style={{ width: 58, height: 58, borderRadius: 19, display: 'flex', alignItems: 'center', justifyContent: 'center', color: x.c, background: 'var(--dz-card)', border: '1px solid var(--dz-card-line)', boxShadow: `${T.shadow}, 0 10px 24px -14px ${x.c}` }}><Icon name={x.i} size={24} /></span>
-                <span style={{ fontSize: 12.5, fontWeight: 600, letterSpacing: '-0.01em' }}>{x.l}</span>
-              </button>
-            ))}
-          </div>
 
           {/* En ce moment : voitures dehors + arrivées des 7 prochains jours */}
 
@@ -301,8 +309,20 @@ export default function CommandCenterScreen({ actor = 'kouider' }: { actor?: str
 
           {!isK && <MeCard key={tick} />}
 
+          {/* 20/12 : un seul bloc de raccourcis (avant : 3 tuiles + 4 ronds de styles différents). Karim garde ses 4 pages. */}
+          <SectionTitle>Raccourcis</SectionTitle>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', rowGap: 14, columnGap: 4, marginBottom: 22 }}>
+            {([['calendar', 'Locations', 'bookings'], ['users', 'Clients', 'clients'], ['car', 'Parc', 'fleet'], ['calc', 'Devis', 'devis'],
+              ...(!isK && ma ? [['layers', 'Stock', 'stocksnus'], ['tag', 'Achat-revente', 'flip'], ['compass', 'Mon analyse', 'analyse'], ['plane', 'Voyages', 'voyages']] : [])] as Array<[string, string, string]>).map(([i, l, p]) => (
+              <button key={p} onClick={() => go(p)} className="dz-press" style={{ background: 'none', border: 'none', padding: '2px 0', cursor: 'pointer', fontFamily: T.font, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 7, color: T.text, minWidth: 0 }}>
+                <span style={{ width: 52, height: 52, borderRadius: 17, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--dz-card)', border: '1px solid var(--dz-card-line)' }}><Icon name={i} size={22} /></span>
+                <span style={{ fontSize: 12, fontWeight: 560, color: T.muted, textAlign: 'center', lineHeight: 1.2 }}>{l}</span>
+              </button>
+            ))}
+          </div>
+
           {/* 27/11 : agenda, départs, retours, à encaisser → carte « Ta journée » en haut ; résas à confirmer → « À traiter » */}
-          {d && d.pendingBookings > 0 && (
+          {isK && d && d.pendingBookings > 0 && (
             <div className="dz-press" role="button" onClick={() => go('leads')} style={{ cursor: 'pointer', marginBottom: 18, padding: '12px 14px', borderRadius: 14, background: tone(T.warn, 0.1), border: `1px solid ${tone(T.warn, 0.35)}`, fontSize: 14, color: T.text, lineHeight: 1.4 }}>
               <Ico e="⏳" /> <b>{d.pendingBookings} réservation{d.pendingBookings > 1 ? 's' : ''}</b> en attente de confirmation — <b>ouvrir Demandes ›</b>
             </div>
