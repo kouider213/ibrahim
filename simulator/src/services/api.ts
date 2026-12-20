@@ -1604,7 +1604,7 @@ export interface Agency {
   steps: Array<{ id: string; label: string; ok: boolean; kind: 'info' | 'cars' | 'check' }>;
 }
 export interface CityThing { id: string; title: string; sub: string; price: number | null; currency: string; image_url: string | null; city: string }
-export interface CityPartner { id: string; name: string; role: string; status: string; photo: string | null; city: string; home: boolean; offers: string }
+export interface CityPartner { id: string; name: string; role: string; status: string; photo: string | null; city: string; home: boolean; offers: string; karim?: '50' | 'voir' | null }
 /** Ce qu'une ville a en propre, et ses objectifs (privé). */
 export interface CityAssets {
   partners: CityPartner[]; properties: CityThing[]; sales: CityThing[]; services: CityThing[]; month: { rentals: number; profit: number; profit_da: number };
@@ -1625,7 +1625,7 @@ export const agencies = {
   goals: (id: string, b: Record<string, unknown>) => ag(`/${encodeURIComponent(id)}/goals`, 'PUT', b),
   /** Ranger un partenaire, un bien ou une auto à vendre dans une ville. */
   assign: (kind: 'partner' | 'property' | 'sale', id: string, city: string) => ag('/assign', 'POST', { kind, id, city }),
-  newPartner: async (b: { name: string; role: string; phone: string; city: string }) => { await apiFetch('/api/partners', { method: 'POST', body: JSON.stringify(b) }); return ag(''); },
+  newPartner: async (b: { name: string; role: string; phone: string; city: string; share_karim?: boolean; show_karim?: boolean }) => { await apiFetch('/api/partners', { method: 'POST', body: JSON.stringify(b) }); return ag(''); },
   /** Conditions générales : Oran et toute l'Algérie. */
   conditions: (b: Record<string, unknown>) => ag('/conditions', 'PUT', b),
   country: (id: string, b: Record<string, unknown>) => ag(`/country/${encodeURIComponent(id)}`, 'PUT', b),

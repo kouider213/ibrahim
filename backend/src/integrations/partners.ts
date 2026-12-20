@@ -19,6 +19,7 @@ cloudinary.config({
   api_secret: env.CLOUDINARY_API_SECRET ?? '',
 });
 
+import { cleanOfferCond, cleanTypeConds, condSummary, effectiveCond, type OfferCond, type TypeConds } from './partner-cond.js';
 export const OFFER_TYPES = ['vehicle', 'property', 'service', 'activity', 'other'] as const;
 export type OfferType = typeof OFFER_TYPES[number];
 export const OFFER_LABEL: Record<OfferType, string> = { vehicle: 'Véhicule', property: 'Immobilier', service: 'Service', activity: 'Activité', other: 'Autre' };
@@ -32,6 +33,7 @@ export interface Offer {
   currency: 'EUR' | 'DZD';
   capacity?: number | null;            // places, personnes, chambres…
   location?: string; conditions?: string; available: boolean;
+  cond?: OfferCond | null;             // 20/12 : conditions propres à cette offre (passent avant celles du partenaire)
   car_id?: string | null; property_id?: string | null;
   // 04/12 (Kouider : « il doit faire le calcul seul de mon pourcentage sur le prix que le client paye ») :
   // commission_pct = SA part en % du prix client → prix partenaire calculé tout seul (et poussé au PARC pour une voiture).
@@ -50,6 +52,7 @@ export interface Partner {
   deposit?: string; contract?: string; since?: string; rating?: number | null; notes?: string;
   // 29/11 : photo pour le reconnaître, surnom (« Houari Douba » ≠ « Houari bof »), bénéfice partagé avec Karim ou non
   photo?: string; nickname?: string; share_karim?: boolean; show_karim?: boolean;
+  cond?: TypeConds;                    // 20/12 : conditions du partenaire par type d'offre (véhicule, immobilier, activité…)
   offers: Offer[]; created_at: string; updated_at: string;
 }
 export type PartnerView = Partner & { stats: { offers: number; byType: Partial<Record<OfferType, number>>; avgMarginPct: number | null; bilan?: ReturnType<typeof partnerBilan> } };
@@ -68,7 +71,7 @@ const str = (v: unknown, max = 2000) => (v == null ? undefined : String(v).trim(
 async function load(): Promise<Partner[]> {
   try { return JSON.parse((await kvGet(KEY)) ?? '[]') as Partner[]; } catch { return []; }
 }
-async function save(list: Partner[]): Promise<void> { await kvSet(KEY, JSON.stringify(list)); void refreshAssociateHiddenCars(); }
+async function save(list: Partner[]): Promise<void> { await kvSet(KEY, JSON.stringify(list)); void refreshAssociateHiddenCars(); void import('./rental-rules.js').then(m => m.syncPartnerRules()).catch(() => {}); }   // 20/12 : conditions de leurs voitures → site
 /** 29/11 (4) Kouider « tout cacher » : un partenaire qu'il ne partage pas avec Karim (share_karim=false) est invisible pour Karim. */
 const hiddenForKarim = (p: Partner | undefined | null): boolean => !!p && p.share_karim !== true && p.show_karim !== true && !sectionOpen('partenaires') && inAssociateContext();
 
@@ -153,6 +156,7 @@ function partnerFields(b: Record<string, unknown>): Partial<Partner> {
   if ('commission_pct' in b) f.commission_pct = num(b['commission_pct']);
   if ('share_karim' in b) f.share_karim = b['share_karim'] === true || b['share_karim'] === 'true';
   if ('show_karim' in b) f.show_karim = b['show_karim'] === true || b['show_karim'] === 'true';
+  if ('cond' in b) f.cond = cleanTypeConds(b['cond']);
   if (b['remove_photo'] === true) f.photo = '';
   if ('rating' in b) { const r = num(b['rating']); f.rating = r == null ? null : Math.max(1, Math.min(5, Math.round(r))); }
   return f;
@@ -184,6 +188,10 @@ export async function upsertPartner(b: Record<string, unknown>, id?: string, ext
       void import('../config/pricing.js').then(m => m.refreshPricing()).catch(() => {});
     }
     await save(list);
+    if ('cond' in fields) {   // 20/12 : ses biens sur le site et les règles de ses voitures suivent tout de suite
+      for (const o of p.offers.filter(x => x.property_id)) await supabase.from('properties').update({ conditions: offerCondText(p, o) || null }).eq('id', o.property_id!);
+      await import('./rental-rules.js').then(m => m.syncPartnerRules()).catch(e => console.warn('[partenaires] conditions du site', e));
+    }
     return p;
   }
   if (!fields.name) throw new Error('Le nom du partenaire est obligatoire');
@@ -211,6 +219,7 @@ function offerFields(b: Record<string, unknown>): Partial<Offer> {
   if (b['currency'] === 'DZD' || b['currency'] === 'EUR') f.currency = b['currency'];
   if ('available' in b) f.available = b['available'] !== false && b['available'] !== 'false';
   if ('commission_pct' in b) { const c = num(b['commission_pct']); f.commission_pct = c == null ? null : Math.max(0, Math.min(100, c)); }
+  if ('cond' in b) f.cond = cleanOfferCond(b['cond']);
   return f;
 }
 
@@ -261,7 +270,7 @@ export async function addOffer(partnerId: string, b: Record<string, unknown>, ex
   const photos = [...extraPhotos, ...(await uploadPhotos(b['photos'], `partners/${p.id}/${id}`))];
   const offer: Offer = {
     id, type, title: f.title, description: f.description, photos, owner_price: f.owner_price ?? null, client_price: f.client_price ?? null,
-    unit: f.unit ?? DEFAULT_UNIT[type], currency: f.currency ?? 'EUR', capacity: f.capacity ?? null, location: f.location, conditions: f.conditions,
+    unit: f.unit ?? DEFAULT_UNIT[type], currency: f.currency ?? 'EUR', capacity: f.capacity ?? null, location: f.location, conditions: f.conditions, ...(f.cond ? { cond: f.cond } : {}),
     available: f.available ?? true, car_id: null, property_id: null, created_at: now(), updated_at: now(),
     ...(f.commission_pct != null ? { commission_pct: f.commission_pct } : f.owner_price == null && p.commission_pct != null ? { pct_from_partner: true } : {}),
   };
@@ -292,7 +301,7 @@ export async function addOffer(partnerId: string, b: Record<string, unknown>, ex
       title: offer.title, name: offer.title, type: str(b['property_type'], 30) ?? 'appartement', transaction: 'location', status: 'disponible',
       price: offer.client_price, price_type: offer.unit === 'mois' ? 'mois' : offer.unit, currency: offer.currency,
       city: str(b['city'], 60) ?? str(p.city, 60) ?? 'Oran', district: offer.location ?? null, description: offer.description ?? null,
-      conditions: offer.conditions ?? null, image_url: photos[0] ?? null, notes: `Partenaire : ${p.name}`,
+      conditions: offerCondText(p, offer) || null, image_url: photos[0] ?? null, notes: `Partenaire : ${p.name}`,
       monthly_rent: offer.unit === 'mois' ? offer.client_price : null,
     }).select('id').single();
     if (error) throw new Error(`Publication immobilier impossible : ${error.message}`);
@@ -350,10 +359,12 @@ export async function updateOffer(partnerId: string, offerId: string, b: Record<
     if (f.client_price !== undefined) upd['price'] = f.client_price;
     if (f.title) { upd['title'] = f.title; upd['name'] = f.title; }
     if (f.available !== undefined) upd['status'] = f.available ? 'disponible' : 'loué';
+    if (f.cond !== undefined || f.conditions !== undefined) upd['conditions'] = offerCondText(p, o) || null;
     if (Object.keys(upd).length) await supabase.from('properties').update(upd).eq('id', o.property_id);
   }
   p.updated_at = now();
   await save(list);
+  if (f.cond !== undefined && o.car_id) await import('./rental-rules.js').then(m => m.syncPartnerRules()).catch(e => console.warn('[partenaires] conditions du site', e));
   return o;
 }
 
@@ -476,17 +487,20 @@ export function partnerBilan(p: Partner): { sales: number; byCur: Record<string,
 
 // ── Outil Dzaryx « partners » ───────────────────────────────────────────────
 const money = (n: number | null | undefined, cur = 'EUR') => (n == null ? '?' : `${Math.round(n * 10) / 10} ${cur === 'DZD' ? 'DA' : '€'}`);
-export function offerLine(o: Offer): string {
+/** Texte des conditions d'une offre pour la fiche publique (bien immobilier) : conditions réglées + texte libre. */
+export const offerCondText = (p: Partner, o: Offer): string => [condSummary(effectiveCond(p, o), o.type, o.currency).join(', '), o.conditions].filter(x => x?.trim()).join('. ');
+export function offerLine(o: Offer, p?: Partner): string {
+  const cl = p ? condSummary(effectiveCond(p, o), o.type, o.currency) : [];
   const m = o.client_price != null && o.owner_price != null ? o.client_price - o.owner_price : null;
   const pct = o.commission_pct ?? null;
-  return `• [${OFFER_LABEL[o.type]}] ${o.title}${pct === 100 ? ' (à toi)' : pct != null || o.pct_from_partner ? ` (ta part ${pct ?? 'du partenaire'} %)` : ''}${o.available ? '' : ' (indisponible)'} — partenaire ${money(o.owner_price, o.currency)} · client ${money(o.client_price, o.currency)} /${o.unit}${m != null ? ` · marge ${money(m, o.currency)}${o.client_price ? ` (${Math.round(m / o.client_price * 100)} %)` : ''}` : ''}${o.capacity ? ` · ${o.capacity} pers./places` : ''}${o.location ? ` · ${o.location}` : ''}${o.photos.length ? ` · ${o.photos.length} photo(s)` : ''}${o.car_id ? ' · dans le PARC' : ''}${o.property_id ? ' · sur le site' : ''}`;
+  return `• [${OFFER_LABEL[o.type]}] ${o.title}${pct === 100 ? ' (à toi)' : pct != null || o.pct_from_partner ? ` (ta part ${pct ?? 'du partenaire'} %)` : ''}${o.available ? '' : ' (indisponible)'} — partenaire ${money(o.owner_price, o.currency)} · client ${money(o.client_price, o.currency)} /${o.unit}${m != null ? ` · marge ${money(m, o.currency)}${o.client_price ? ` (${Math.round(m / o.client_price * 100)} %)` : ''}` : ''}${o.capacity ? ` · ${o.capacity} pers./places` : ''}${o.location ? ` · ${o.location}` : ''}${o.photos.length ? ` · ${o.photos.length} photo(s)` : ''}${o.car_id ? ' · dans le PARC' : ''}${o.property_id ? ' · sur le site' : ''}${cl.length ? ` · conditions : ${cl.join(', ')}` : ''}`;
 }
 function partnerText(p: PartnerView): string {
   const info = [p.role, p.city, p.phone && `📞 ${p.phone}`, p.whatsapp && `WhatsApp ${p.whatsapp}`, p.email, p.payment_terms && `Paiement : ${p.payment_terms}`,
     p.commission_pct != null && `Commission ${p.commission_pct} %`, p.deposit && `Caution : ${p.deposit}`, p.contract && `Contrat : ${p.contract}`, p.since && `Depuis ${p.since}`,
     p.rating && `${'★'.repeat(p.rating)}`].filter(Boolean).join(' · ');
   const extra = [p.nickname && `Surnom : ${p.nickname}`, inAssociateContext() || !assocActive() ? '' : p.share_karim !== true ? `Bénéfice : à Kouider seul (pas de partage avec ${assocName()})` : `Bénéfice : partagé 50/50 avec ${assocName()}`, p.photo && 'photo enregistrée'].filter(Boolean).join(' · ');
-  return `🤝 ${p.name} (${p.status})\n${extra}${info ? `\n${info}` : ''}${p.notes ? `\nNotes : ${p.notes}` : ''}\n${p.offers.length ? p.offers.map(offerLine).join('\n') : 'Aucune offre enregistrée.'}${p.stats.avgMarginPct != null ? `\nMarge moyenne : ${p.stats.avgMarginPct} %` : ''}`;
+  return `🤝 ${p.name} (${p.status})\n${extra}${info ? `\n${info}` : ''}${p.notes ? `\nNotes : ${p.notes}` : ''}\n${p.offers.length ? p.offers.map(o => offerLine(o, p)).join('\n') : 'Aucune offre enregistrée.'}${p.stats.avgMarginPct != null ? `\nMarge moyenne : ${p.stats.avgMarginPct} %` : ''}`;
 }
 
 export async function partnersTool(input: Record<string, unknown>, sessionId?: string): Promise<string> {
@@ -568,7 +582,7 @@ export async function partnersTool(input: Record<string, unknown>, sessionId?: s
       case 'search': {
         const q = norm(String(input['query'] ?? ''));
         const type = input['type'] as OfferType | undefined;
-        const hits = list.flatMap(x => x.offers.filter(o => (!type || o.type === type) && (!q || norm(`${o.title} ${o.description ?? ''} ${o.location ?? ''}`).includes(q))).map(o => `${offerLine(o)} — chez ${x.name}${x.phone ? ` (${x.phone})` : ''}`));
+        const hits = list.flatMap(x => x.offers.filter(o => (!type || o.type === type) && (!q || norm(`${o.title} ${o.description ?? ''} ${o.location ?? ''}`).includes(q))).map(o => `${offerLine(o, x)} — chez ${x.name}${x.phone ? ` (${x.phone})` : ''}`));
         return hits.length ? hits.slice(0, 40).join('\n') : 'Aucune offre trouvée chez les partenaires.';
       }
       default: return `❌ action inconnue : ${action}`;
