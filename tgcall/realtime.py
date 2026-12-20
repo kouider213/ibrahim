@@ -65,6 +65,8 @@ LIMIT_RE = re.compile(r'quota|exhaust|resource|429|rate.?limit|limit', re.I)
 # Le cerveau met du temps (secours gratuit sans Claude : jusqu'à 48 s le 23/10, Kouider a raccroché dans le silence)
 # → Dzaryx dit « je vérifie » après WAIT_S, puis « encore quelques secondes ». Phrases générées une fois, gardées sur disque.
 WAIT_LINES = [(7, 'Attends, je vérifie ça.'), (22, 'Je cherche encore, quelques secondes.')]
+PROMISE_WAIT_S = 3.5
+PROMISE_RE = re.compile(r"\bje (?:te )?(?:regarde|v[ée]rifie|cherche|reviens|check)\b|\bje (?:termine|finis|continue) (?:de|[àa]) (?:v[ée]rifier|regarder|chercher)|\bdeux secondes\b|\balors,? voyons\b", re.I)
 WAIT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cache', 'wait')
 wait_pcm: dict[str, bytes] = {}
 
@@ -187,6 +189,7 @@ class RealtimeCall:
         self.loud_s = 0.0                 # secondes de sa voix depuis la dernière réaction de Dzaryx
         self.last_loud = 0.0
         self.tools_running = 0
+        self.nudged = -1                  # phrase de Kouider pour laquelle une promesse vide a déjà été relancée
 
     # ── Connexion ────────────────────────────────────────────────────────────
     async def _connect_openai(self) -> dict:
@@ -496,6 +499,9 @@ class RealtimeCall:
         return f'✅ Voix de {name.capitalize()} retenue : la prochaine fois tu la reconnaîtras. Continue la conversation.'
 
     async def verify_code(self, code: str) -> str:
+        if not self.guarded or self.who == 'kouider':   # 20/12 : « coucou Dzaryx » entendu « code 9 » → « ne donne aucune information »
+            return ('Aucun code à vérifier : c\'est bien Kouider, tu peux tout lui dire. Tu as sûrement mal entendu sa phrase : '
+                    'ne parle pas de code, réponds normalement ou demande-lui de répéter.')
         if not speaker.has_passcode():
             return 'Aucun code secret n\'a été défini : reste discret (Kouider peut en créer un sur Telegram : « code secret … »).'
         if not speaker.check_passcode(code):
@@ -720,6 +726,8 @@ class RealtimeCall:
                 log.info('Dzaryx: %r', said[:200])
                 if said:
                     self.lines.append({'role': 'dzaryx', 'text': said})
+                    if PROMISE_RE.search(said) and not said.endswith('?'):
+                        asyncio.create_task(self._keep_promise(len(self.lines)))
             elif t == 'response.function_call_arguments.done':
                 self._reacted()
                 asyncio.create_task(self._tool(ev))
@@ -727,6 +735,24 @@ class RealtimeCall:
                 self._stall('muette après relance')
             elif t == 'error':
                 log.error('realtime: %s', ev.get('error'))
+
+    async def _keep_promise(self, at: int) -> None:
+        """« Je vérifie et je reviens vers toi » sans aucun outil lancé, puis le vide (20/12 : 16 s de silence) → on le relance.
+        Une seule fois par phrase de Kouider."""
+        quiet = 0.0
+        while quiet < PROMISE_WAIT_S:
+            await asyncio.sleep(0.25)
+            if self.closed or self.hanging or len(self.lines) != at or self.tools_running:
+                return                     # il a parlé, un outil tourne ou la suite est venue
+            quiet = 0.0 if self.responding or self.out else quiet + 0.25
+        turn = sum(l['role'] == 'user' for l in self.lines)
+        if self.nudged == turn or time.monotonic() - self.last_loud < 1.5:
+            return
+        self.nudged = turn
+        log.warning('promesse sans outil (%r) → relance', self.lines[-1]['text'][:80])
+        await self._send({'type': 'response.create', 'response': {'instructions':
+            'Tu as dit que tu vérifiais, mais aucun outil ne tourne et il attend. Lance l\'outil maintenant ; si tu as déjà '
+            'essayé sans succès, dis-lui franchement en une phrase que tu n\'y arrives pas et propose autre chose.'}})
 
     def _same_ask(self, request: str):
         """La même demande est déjà partie il y a moins de 2 min → sa réponse (future), sinon None."""
@@ -866,6 +892,10 @@ class RealtimeCall:
                 slow = name in ('whatsapp_send', 'send_contract')
                 out = await self.api('/api/call/tool', {'name': name, 'input': args}, self.actor, 90 if slow else 30)
                 result = out.get('text') or 'Rien trouvé.'
+                if result.startswith('Erreur outil'):
+                    log.warning('%s en panne : %s', name, result[:200])
+                    result = ('PAS RÉUSSI (souci technique). Dis-lui en une phrase simple que tu n\'y arrives pas pour le moment, '
+                              'sans détail technique, sans dire que tu continues à chercher, puis propose autre chose.')
             except asyncio.TimeoutError:
                 result = ("Pas de confirmation à temps : NE DIS PAS que c'est envoyé ni que ça a échoué. Dis-lui que tu vérifies "
                           "et que tu lui confirmes sur Telegram.") if name in ('whatsapp_send', 'send_contract') else \
