@@ -35,3 +35,6 @@ export function stripNotifs(raw: string): string {
   }
   return (kept + s).trim();
 }
+
+/** Argent des voitures à revendre (flip-capital.ts) : ni son épargne, ni sa caisse. « je mets 200 € de côté pour les voitures » remplaçait l'épargne (20/12). */
+export const isCarCapital = (s: string): boolean => /(?:capital|de c[ôo]t[ée]|mets|mis|ajoute)\b.{0,40}(?:voitures?\b|achat.{0,3}revente)|(?:voitures?\b|achat.{0,3}revente).{0,40}(?:capital|de c[ôo]t[ée])/i.test(s) && /capital|de c[ôo]t[ée]|achat.{0,3}revente/i.test(s);

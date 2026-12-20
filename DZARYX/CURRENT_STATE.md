@@ -7,7 +7,8 @@
 ---
 
 ## ⚡ Session 2026-12-20 — grande relecture (Telegram, FORME, app, site)
-- App v420 + backend + site : voir CHANGELOG. Plus rien en attente.
+- App v421 + backend + site : voir CHANGELOG. Plus rien en attente.
+- Achat-revente : onglet « Capital » (voitures → FIK Conciergerie), Kouider seul. Il doit encore dire avec combien il commence.
 
 ## ⚡ Session 2026-12-20 — veille hebdo
 - Backend + tgcall (pas l'app) : appels sur Gemini Live 1, cerveau Helium, dates calculées par le code, messages Telegram avec accusé. Voir CHANGELOG.

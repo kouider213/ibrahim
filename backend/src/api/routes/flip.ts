@@ -3,6 +3,7 @@ import { requireMobileAuth } from '../middleware/auth.js';
 import { FlipError, flipAct, flipAdd, flipAnalyse, flipCote, flipDeal, flipDeals, flipHide, flipPartage, flipPhoto, flipScan, flipScanning, flipShow, flipUnhide, flipView, setFlipCfg } from '../../integrations/flip.js';
 import { orderDel, orderHide, orderStart, orderStatut, readWish } from '../../integrations/flip-order.js';
 import { contractPdf, registerXlsx, saleAd } from '../../integrations/flip-docs.js';
+import { capitalAct } from '../../integrations/flip-capital.js';
 import { assocActive, assocName } from '../../auth/associate.js';
 
 // Page ACHAT-REVENTE (18/12) : Kouider + son associé (qui ne voit que les voitures partagées).
@@ -39,6 +40,8 @@ router.post('/registre', on(async () => registerXlsx(await flipDeals(), assocAct
 router.post('/deals/:id/annonce', on(async (_b, p) => saleAd(await flipDeal(p['id']!))));
 router.post('/deals/:id/contrat', on(async (b, p) => contractPdf(await flipDeal(p['id']!), b)));
 router.post('/cfg', on(async b => ({ cfg: await setFlipCfg(b) })));
+// Son capital : Kouider seul (l'associé reçoit la même réponse que pour une adresse inconnue)
+router.post('/capital', (req, res, next) => { if (req.mobileActor?.id !== 'kouider') { res.status(404).json({ error: 'Not found' }); return; } next(); }, on(b => capitalAct(b)));
 router.post('/deals', on(b => flipAdd(b)));
 router.post('/deals/:id/:act', on((b, p) => flipAct(p['id']!, p['act']!, b)));
 export default router;

@@ -1,3 +1,10 @@
+## 20/12/2026 — Achat-revente : « Capital », des voitures jusqu'à FIK Conciergerie (app v421)
+- **Onglet Capital** (`flip-capital.ts`, `CapitalPanel.tsx`) : argent disponible, argent dans les voitures, gains, objectif FIK, 5 étapes et la prochaine chose à faire. Les achats et les ventes le font bouger tout seuls.
+- Impôts et TVA mis de côté selon ses réglages. Ventes restantes calculées sur son minimum, puis sur sa vraie moyenne après 3 ventes.
+- Prix maximum de la prochaine voiture, recherche limitée en un bouton, et « Il te manque… » dans la fiche d'une annonce.
+- Outil `capital_voitures` (Telegram, voix). Kouider seul : rien n'arrive à l'associé, ni par la route, ni par l'outil, ni par le budget de recherche.
+- **Épargne écrasée** : « je mets 200 € de côté » remplaçait le total de l'épargne par 200 €. C'est maintenant un ajout, et l'argent des voitures n'y touche plus.
+
 ## 20/12/2026 — Finitions : recherche de voiture jamais perdue, alerte mauvais serveur, jour juste après minuit (app v420)
 - **Recherche de voiture** (`flip-order.ts`, `resumeDue`) : un redémarrage du serveur pendant les 2-3 minutes perdait la réponse promise. Elle repart toute seule.
 - **Telegram branché sur le serveur de secours** : alerte en 30 min au plus (`tgcall:host`, `connections-watch.ts`). Le 20/12, ça avait duré 11 h sans rien dire.
