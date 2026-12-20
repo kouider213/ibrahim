@@ -1,3 +1,10 @@
+## 20/12/2026 — Vidéos YouTube, réponses sans IA chez le vendeur, bilan de l'année (serveur)
+- **Lien YouTube** (`youtube-read.ts`) : la vidéo est regardée pour de vrai (image et son), avec les minutes. Avant, seul le texte de la page était lu.
+- **Chez le vendeur** (`direct-visite.ts`) : « il dit 2300 », « je suis devant la voiture », « laquelle je prends ? » reçoivent la réponse du code, même quand les cerveaux gratuits sont saturés. Sans voiture à voir, rien ne change.
+- **Garantie** : au banc d'essai, une date d'achat et une facture avaient été inventées. Le code met maintenant le vrai achat à côté de la question, ou interdit de donner une date.
+- **Bilan de l'année** (`annee.ts`) : « mon bilan de l'année », et tout seul le 31 décembre à 18 h. Chiffres réels, avec la date du premier relevé.
+- **Pas ajouté** : correction de la technique par vidéo à la salle. Testée sur de vraies vidéos, elle disait « amplitude complète » devant des demi-répétitions et voyait des dos arrondis partout.
+
 ## 20/12/2026 — Tour de la voiture, négociation, comparaison et achats (v427)
 - **Tour de la voiture** (`car-tour.ts`) : photos ou vidéo avec le mot « tour » sur Telegram. Défauts visibles et coût, compteur comparé à l'annonce, voyants, zones oubliées, nouveau prix maximum. Deux lectures séparées doivent être d'accord, sinon « à regarder de près ».
 - **« Il dit 2300 »** (`flip-talk.ts`) : la réponse à donner, en français et en néerlandais. Jamais au-dessus du prix maximum.

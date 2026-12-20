@@ -583,7 +583,7 @@ INTERDIT : lui dire de rentrer chez lui ou de quitter le travail, proposer d'app
   if (extraNotes) ctx.systemExtra = `${extraNotes}\n\n${ctx.systemExtra ?? ''}`.trim();
   if (pre.length) ctx.systemExtra = `${pre.join('\n\n')}\n\n${ctx.systemExtra ?? ''}`.trim();
   if (actorUserId === 'kouider' && !(sessionId.startsWith('voice_') && !textOnly)) {
-    const [rich, health, world, week, alg, lib, open] = await Promise.all([   // 02/12 : ordre = ordre des promesses (world et health étaient inversés)
+    const [rich, health, world, week, alg, lib, open, garantie] = await Promise.all([   // 02/12 : ordre = ordre des promesses (world et health étaient inversés)
       import('../integrations/rich-answer.js').then(m => m.richAnswerHint(userMessage)).catch(() => ''),
       // 11/11 « quelle protéine / créatine prendre, quel complément pour moi » → tout son dossier santé à côté de la question
       import('../integrations/health-advisor.js').then(m => m.healthAdvisorHint(userMessage)).catch(() => ''),
@@ -595,13 +595,14 @@ INTERDIT : lui dire de rentrer chez lui ou de quitter le travail, proposer d'app
       // 15/11 « je n'arrive plus à baisser mes médicaments » → statut Liberté réel + prochaine baisse, à côté de sa phrase
       import('../integrations/liberte.js').then(m => m.liberteStruggleHint(userMessage)).catch(() => ''),
       import('../integrations/open-question.js').then(async m => m.clientPointHint(userMessage) || (openQ ? await m.openQuestionHint(userMessage) : '')).catch(() => ''),
+      import('../integrations/achats.js').then(m => m.garantieHint(userMessage)).catch(() => ''),   // 20/12 date de garantie inventée
     ]);
     if (week.acted) codeActions.push({ name: 'sport_coach', success: true, result: '✅ semaine prochaine replanifiée par le code' });
     // 15/11 : chiffres fournis par le code (statut Liberté, plan Algérie, dossier santé) = vérifiés → pas remplacés par « pas accès aux données »
     // 02/12 : question ouverte (hypothèse, calcul, conseil) = un raisonnement, pas une donnée inventée → pas remplacé par « pas accès aux données »
     worldChecked = /RÉSULTATS RECHERCHE INTERNET/.test(world) || !!lib || !!alg || !!health || !!open;
     const last = ctx.messages[ctx.messages.length - 1];
-    const hint = [codeHint, open, week.hint, lib, alg, world, health, rich].filter(Boolean).join('\n\n');
+    const hint = [codeHint, garantie, open, week.hint, lib, alg, world, health, rich].filter(Boolean).join('\n\n');
     if (hint && last && last.role === 'user' && typeof last.content === 'string') last.content = `${last.content}\n\n[Consigne pour ta réponse, pas un message de Kouider :\n${hint}]`;
   }
   if (v2ContextAddition) {
