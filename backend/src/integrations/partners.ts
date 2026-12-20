@@ -376,16 +376,21 @@ export async function updateOffer(partnerId: string, offerId: string, b: Record<
 }
 
 /** Retire l'offre du partenaire. La voiture/le bien lié reste sur le site sauf remove_linked=true. */
-export async function deleteOffer(partnerId: string, offerId: string, removeLinked = false): Promise<void> {
+export async function deleteOffer(partnerId: string, offerId: string, removeLinked = false): Promise<string | undefined> {
   const list = await load();
   const p = list.find(x => x.id === partnerId);
   const o = p?.offers.find(x => x.id === offerId);
   if (!p || !o || hiddenForKarim(p)) throw new Error('Offre introuvable');
-  if (removeLinked && o.car_id) await supabase.from('cars').delete().eq('id', o.car_id);
+  let note: string | undefined;
+  if (removeLinked && o.car_id) {   // 20/12 : nettoyage complet, et jamais une voiture qui a des locations / de l'argent noté
+    const r = await (await import('./car-delete.js')).deleteCarEverywhere(o.car_id, { keepPartnerOffer: true });
+    if (!r.ok && !('missing' in r)) note = `${r.name} a un historique (${r.history}) : offre retirée, mais la voiture reste dans le PARC (comptes justes). Retire-la du site si besoin.`;
+  }
   if (removeLinked && o.property_id) await supabase.from('properties').delete().eq('id', o.property_id);
   p.offers = p.offers.filter(x => x.id !== offerId);
   p.updated_at = now();
   await save(list);
+  return note;
 }
 
 /** Rattache des voitures existantes du PARC à un partenaire (ex. les 15 voitures de Houari). */
@@ -556,8 +561,8 @@ export async function partnersTool(input: Record<string, unknown>, sessionId?: s
         const o = findOffer(needP(), String(input['offer'] ?? input['title'] ?? ''));
         if (!o) return `❌ Offre introuvable chez ${p!.name}.`;
         if (input['confirm'] !== true) return `⚠️ Retirer « ${o.title} » de chez ${p!.name}${o.car_id || o.property_id ? (input['remove_linked'] === true ? ' ET du site' : ' (elle reste sur le site)') : ''} ? Rappelle avec confirm=true après le oui de Kouider.`;
-        await deleteOffer(p!.id, o.id, input['remove_linked'] === true);
-        return `🗑️ « ${o.title} » retiré de chez ${p!.name}.`;
+        const note = await deleteOffer(p!.id, o.id, input['remove_linked'] === true);
+        return `🗑️ « ${o.title} » retiré de chez ${p!.name}.${note ? `\n⚠️ ${note}` : ''}`;
       }
       case 'link_cars': {
         const names = Array.isArray(input['cars']) ? (input['cars'] as unknown[]).map(String) : [];

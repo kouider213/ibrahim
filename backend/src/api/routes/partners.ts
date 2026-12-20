@@ -43,7 +43,7 @@ router.patch('/:id/offers/:oid', async (req, res) => {
 });
 // DELETE /api/partners/:id/offers/:oid?remove_linked=1
 router.delete('/:id/offers/:oid', async (req, res) => {
-  try { await deleteOffer(req.params['id']!, req.params['oid']!, req.query['remove_linked'] === '1'); res.json({ ok: true }); } catch (err) { fail(res, err); }
+  try { const note = await deleteOffer(req.params['id']!, req.params['oid']!, req.query['remove_linked'] === '1'); res.json({ ok: true, ...(note ? { note } : {}) }); } catch (err) { fail(res, err); }
 });
 // 04/12 : vente notée sur une offre { qty, total?, date? } → part partenaire + bénéfice de Kouider (Mon argent)
 router.post('/:id/offers/:oid/sell', async (req, res) => {

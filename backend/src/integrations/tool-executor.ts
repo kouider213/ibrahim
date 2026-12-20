@@ -7456,9 +7456,13 @@ async function deleteCarTool(input: Record<string, unknown>): Promise<string> {
     return `⚠️ Impossible de supprimer ${carName || carId} — il a ${active.length} réservation(s) active(s). Annule d'abord les réservations ou marque-le indisponible.`;
   }
 
-  const { error } = await supabase.from('cars').delete().eq('id', carId);
-  if (error) return `❌ Erreur suppression: ${error.message}`;
-  return `🗑️ Véhicule ${carName || carId} supprimé de la flotte et du site Fik Conciergerie.`;
+  // 20/12 : même suppression que l'app (ville, conditions, partenaire, photos, rappels), jamais avec un historique
+  try {
+    const r = await (await import('./car-delete.js')).deleteCarEverywhere(carId);
+    if (!r.ok && 'missing' in r) return `❌ Véhicule ${carName || carId} introuvable`;
+    if (!r.ok) return `⚠️ ${r.name} a un historique (${r.history}) : je ne la supprime pas, les comptes seraient faux. Propose à Kouider de la retirer du site (indisponible).`;
+    return `🗑️ ${r.name} supprimée partout : site, PARC, Dzaryx (${r.done.join(', ')}).`;
+  } catch (e) { return `❌ Erreur suppression: ${e instanceof Error ? e.message : String(e)}`; }
 }
 
 // ─── INSPECTION VÉHICULE ────────────────────────────────────────────────────
