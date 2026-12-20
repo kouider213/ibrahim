@@ -1,1 +1,0 @@
-import{s as o}from"./api-hwi1e9vV.js";import{B as t}from"./api-oM8uB2gk.js";function l(){const e=`/ibrahim/globe.html?api=${encodeURIComponent(t)}`;return o.jsx("iframe",{src:e,title:"Globe",allow:"autoplay; fullscreen",style:{width:"100%",height:"100%",border:0,display:"block",background:"#02050d"}})}export{l as default};
