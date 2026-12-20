@@ -345,6 +345,20 @@ router.post('/turn', requireCallerAuth, async (req, res) => {
     const wa = !gps && who === 'kouider' && channel === 'message' && !image && message
       ? await import('../../integrations/whatsapp-web.js').then(m => m.handleWaYesNo(message)).catch(() => null) : null;
     if (wa?.reply) { res.json({ text: wa.reply, audio: null }); return; }
+    // 20/12 : négociation devant le vendeur = réponse du code, même si les cerveaux gratuits sont saturés ; lien YouTube = vidéo regardée
+    let ytNote = '';
+    if (who === 'kouider' && channel === 'message' && !image && message) {
+      const direct = await import('../../integrations/direct-visite.js').then(m => m.visiteDirect(message)).catch(() => null);
+      // gardé dans la conversation : « et à la minute 3 ? » juste après doit avoir un sens
+      const garde = (t: string) => Promise.all([saveConversationTurn('voice_kouider', 'user', message), saveConversationTurn('voice_kouider', 'assistant', t)]).catch(() => {});
+      if (direct) { await garde(direct); res.json({ text: direct, audio: null }); return; }
+      const Y = await import('../../integrations/youtube-read.js'), v = Y.asksVideo(message);
+      if (v) {
+        const t = await Y.readYoutube(v.id, v.q, v.court).catch(() => null);
+        if (t) { await garde(t); res.json({ text: `🎬 ${t}`, audio: null }); return; }
+        ytNote = '[La vidéo YouTube n\'a pas pu être regardée (privée, trop longue ou service saturé) : dis-le simplement, n\'invente pas son contenu.]\n';
+      }
+    }
     // Séance en cours à la salle : chaque « 60 kg 12 » est noté et commenté par le coach en direct
     const gymNote = who === 'kouider' ? await import('../../integrations/gym-live.js').then(m => m.liveNote()).catch(() => null) : null;
     // 08/11 : la voix temps réel reformule (« Fournis le montant total des gains… ») → ses VRAIS mots passent d'abord au code argent (lecture seule)
@@ -359,7 +373,7 @@ router.post('/turn', requireCallerAuth, async (req, res) => {
       ? `[Ses mots exacts au téléphone : « ${heard} ». La demande ci-dessous est une reformulation de la voix : si elle s'en écarte, ce sont ses mots qui comptent, et si c'est incompréhensible demande-lui de répéter.]\n` : '';
     const notifNote = who === 'kouider' && channel === 'message' && !image && typeof message === 'string'
       ? await import('../../notifications/tg-outbox.js').then(m => m.recentNotifNote(message)).catch(() => '') : '';
-    const said = `${notifNote}${heardNote}${dndNote ? `${dndNote}\n` : ''}${wakeNote ? `${wakeNote}\n` : ''}${gymNote ? `${gymNote}\n` : ''}${gps?.note ? `${gps.note}\n` : ''}${wa?.note ? `${wa.note}\n` : ''}${(message?.trim() || 'Voici une photo.').slice(0, 2000)}`;
+    const said = `${ytNote}${notifNote}${heardNote}${dndNote ? `${dndNote}\n` : ''}${wakeNote ? `${wakeNote}\n` : ''}${gymNote ? `${gymNote}\n` : ''}${gps?.note ? `${gps.note}\n` : ''}${wa?.note ? `${wa.note}\n` : ''}${(message?.trim() || 'Voici une photo.').slice(0, 2000)}`;
     // Message Telegram écrit (texte/photo) : pas de consigne « appel en cours »
     // Photo écrite (capture d'un billet, d'un document…) : boucle complète avec outils, pas la vision rapide de l'appel vidéo
     // Photo de Kouider : gardée 30 min pour l'outil forme (body_photo) s'il s'agit de son corps

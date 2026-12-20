@@ -276,6 +276,7 @@ export async function weekPlanText(): Promise<string> {
 /** Outil ma_semaine. */
 export async function semaineTool(input: Record<string, unknown>): Promise<string> {
   const a = String(input['action'] ?? 'voir');
+  if (a === 'annee') return (await import('./annee.js')).monAnnee(Number(input['an']) || undefined);
   if (a === 'refaire') { cache = null; return buildWeekPlan(true); }
   if (a === 'point') return (await midWeek(false)) || 'Pas encore de programme cette semaine : dis « refais mon programme de la semaine ».';
   const plan = await kvJson<WeekPlan | null>(PLAN_KEY(mondayOf(localNow().date)), null);

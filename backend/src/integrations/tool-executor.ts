@@ -2167,6 +2167,8 @@ async function webSearch(input: Record<string, unknown>): Promise<string> {
 async function fetchUrl(input: Record<string, unknown>): Promise<string> {
   const url = input['url'] as string;
   if (!url) return 'URL requise';
+  const Y = await import('./youtube-read.js'), yt = Y.youtubeId(url);   // 20/12 : une vidéo YouTube est regardée, pas sa page
+  if (yt) return (await Y.readYoutube(yt, '', /\/shorts\//i.test(url))) ?? 'Vidéo pas lue (privée, trop longue ou service saturé). Dis-le, n\'invente pas son contenu.';
   try {
     const encoded = encodeURIComponent(url);
     const { data } = await axios.get(`https://r.jina.ai/${encoded}`, {

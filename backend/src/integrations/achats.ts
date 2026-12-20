@@ -43,3 +43,10 @@ export async function achatsTool(i: Record<string, unknown>): Promise<string> {
     default: return l.length ? `🧾 Tes achats\n${[...l].sort((a, b) => b.d.localeCompare(a.d)).slice(0, 15).map(line).join('\n')}` : 'Aucun achat noté. Envoie la photo d\'un ticket ou d\'une facture avec « garde ce ticket ».';
   }
 }
+/** « ma machine est en panne, elle est encore sous garantie ? » : le code met le vrai achat à côté de la question (au banc, le cerveau avait inventé la date et la facture). */
+export async function garantieHint(raw: string): Promise<string> {
+  const t = norm((await import('./strip-ctx.js')).stripCtx(raw)); if (t.length > 300 || !/garanti/.test(t) || /client|location|caution|voiture|yaris|clio|garage/.test(t) || /\b(?:garde|note|ajoute|enregistre)\b/.test(t)) return '';
+  const vide = /^(?:est|elle|sont|encore|sous|garanti\w*|panne|marche|plus|toujours|quand|finit|fini|mon|mes|dans|avec|pour|que|les|des|une|jusqu\w*|combien|temps|reste|acheter?|achete|casse|cassee?)$/, q = t.replace(/[^\w ]/g, ' ').split(' ').filter(w => w.length > 2 && !vide.test(w)).join(' ');
+  const l = await kvJson<Achat[]>(KEY, []), hit = q ? l.filter(a => q.split(' ').some(w => norm(a.what).split(/[^\w]+/).includes(w))) : [];
+  return hit.length ? `GARANTIE, lu par le code dans SES achats :\n${hit.slice(0, 3).map(line).join('\n')}\nRéponds avec ces dates exactes.` : `GARANTIE : rien de tel dans ses achats notés${l.length ? ` (${l.slice(-12).map(a => a.what).join(', ')})` : ''}. INTERDIT de donner une date d'achat, une durée restante ou « encore sous garantie » sauf si un outil te montre la facture de CET objet maintenant ; dans ce cas, cite-la. Sinon dis que tu n'as pas l'achat, rappelle qu'en Belgique un appareil neuf a 2 ans de garantie légale, et demande la photo de la facture. Ne dis pas qu'un rappel est mis sans l'avoir créé.`;
+}
