@@ -273,7 +273,7 @@ export function factualQuestion(text: string): boolean {
 }
 
 async function freeBrain(body: Body, quality = false, strongOnly = false, fast = false): Promise<Response | null> {
-  const { fallbackEndpoints, pickFallbackTools: pick, markFailure, hedgedRace, visionFirst, needsDeepThought, textToolCalls: ttc } = await import('./agentic-fallback.js');
+  const { fallbackEndpoints, pickFallbackTools: pick, markFailure, isOutage, hedgedRace, visionFirst, needsDeepThought, textToolCalls: ttc } = await import('./agentic-fallback.js');
   pickFallbackTools = pick;
   textToolCalls = ttc;
   const msgs = (body.messages ?? []) as Array<{ role: string; content: unknown }>;
@@ -317,7 +317,7 @@ async function freeBrain(body: Body, quality = false, strongOnly = false, fast =
       if (!r.ok) {
         const detail = await r.text().catch(() => '');
         if (r.status === 503) stuck.add(ep.model);
-        if (ep.key !== 'groq' && ep.key !== 'openai' && [429, 503, 404, 410].includes(r.status)) markFailure(ep.qid ?? ep.model, r.status, detail);
+        if (ep.key !== 'groq' && ep.key !== 'openai' && isOutage(r.status, detail)) markFailure(ep.qid ?? ep.model, r.status, detail);
         throw new Error(`${r.status} ${detail.replace(/\s+/g, ' ').slice(0, 200)}`);
       }
       const out = toAnthropic(await r.json() as Body, ep.model, new Set(((oai.tools ?? []) as Body[]).map(t => String(t.function.name))));

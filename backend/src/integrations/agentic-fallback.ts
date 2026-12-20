@@ -99,6 +99,9 @@ import('./app-store.js').then(m => m.kvGet(QUOTA_KV)).then(v => {
     if (typeof t === 'number' && t > now && t > (quotaUntil.get(k) ?? 0)) quotaUntil.set(k, t);
   }
 }).catch(() => {});
+/** Panne qui dure = modèle mis en pause. 20/12 : NVIDIA annonce la sienne en 400 (« DEGRADED function cannot be invoked »), jamais mis en pause
+ *  avant → réessayé à chaque message, et les essais gratuits du jour d'OpenRouter (même modèle derrière) vidés dès 7 h 33. Un 400 normal reste réessayé. */
+export const isOutage = (status: number, detail = '') => [429, 503, 404, 410].includes(status) || (status === 400 && /DEGRADED function/i.test(detail));
 /** Modèle absent du compte (404) ou retiré (410) : sauté 24 h au lieu de coûter un appel à chaque message (Kimi, 29/10). */
 // 29/10 : quota gratuit Gemini = 20 requêtes/jour/modèle, Google dit quand il revient (« Please retry in 20h3m43s »).
 // Avant : sauté 15 min puis réessayé à chaque message toute la journée (une requête perdue par message).
@@ -480,7 +483,7 @@ export async function runAgenticFallback(
       if (overloaded.size === 2) console.warn('[agentic-fallback] Gemini figé (2 modèles) → autres cerveaux directement');
     }
     const res = (err as { response?: { status?: number; data?: unknown } }).response;
-    if (ep.key !== 'groq' && ep.key !== 'openai' && (code === 429 || code === 503 || code === 404 || code === 410 || st.code === 'ECONNABORTED')) markFailure(ep.qid ?? ep.model, code, JSON.stringify(res?.data ?? ''));
+    if (ep.key !== 'groq' && ep.key !== 'openai' && (isOutage(code ?? 0, JSON.stringify(res?.data ?? '')) || st.code === 'ECONNABORTED')) markFailure(ep.qid ?? ep.model, code, JSON.stringify(res?.data ?? ''));
     console.warn(`[agentic-fallback] ${ep.key}/${ep.model} FAILED status=${res?.status ?? 'network'} body=${JSON.stringify(res?.data ?? {}).slice(0, 200)} msg="${err instanceof Error ? err.message.slice(0, 120) : String(err)}" → provider suivant`);
   };
 

@@ -1,3 +1,6 @@
+## 20/12/2026 — Cerveaux gratuits : une panne annoncée n'est plus réessayée à chaque message
+- NVIDIA annonce sa panne avec un code 400 : le modèle est maintenant mis en pause 15 min, comme pour un 503. Avant, OpenRouter (même modèle) y perdait ses essais gratuits du jour. Test : `provider-outage.test.ts`.
+
 ## 20/12/2026 — Veille hebdo : appels plus vifs, cerveau plus récent, dates justes, messages jamais perdus
 - **Appels : Gemini Live 1** (sorti le 16/12, gratuit) passe en premier (`integrations/live-model.ts`). Même config, 48 outils : 1er mot 0,8 s au lieu de 2,2 s quand il doit vérifier, vraie darija, 0 coupure. Refus ou quota épuisé → Gemini 3.8 Live tout de suite. La lecture de textes et le PC restent sur 3.8.
 - « Rappelle-moi plus tard » sans heure : il propose une heure, programme le rappel, puis raccroche (avant : il raccrochait ou promettait sans rien programmer).
