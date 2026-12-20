@@ -13,8 +13,13 @@ function failed(): void {
 
 export const dbReachable = (): boolean => fails < FAILS;
 
+/** 20/12 : un emoji coupé en deux (texte raccourci) → « Empty or invalid json », et tout l'enregistrement était perdu (son message de 18h17).
+ *  Dans un corps JSON, une moitié d'emoji est toujours écrite \\udXXX (une paire entière reste en clair) ; un \\\\ud… dans un JSON imbriqué est valide, on n'y touche pas. */
+export const cleanBody = (b: string): string => !/\\u(?:d[89a-f]|0000)/i.test(b) ? b : b.replace(/(?<!\\)((?:\\\\)*)\\u(?:d[89a-f][0-9a-f]{2}|0000)/gi, '$1');
+
 export function makeBreakerFetch(base: typeof fetch = (...a) => fetch(...a)): typeof fetch {
   return async (input, init) => {
+    if (typeof init?.body === 'string') init = { ...init, body: cleanBody(init.body) };
     if (fails >= FAILS) {
       // statut 500 : supabase-js ne réessaie pas et renvoie { error }, comme pour une vraie panne
       if (Date.now() < openUntil) return new Response(JSON.stringify({ message: 'TypeError: fetch failed (base injoignable)', code: 'DB_DOWN' }), { status: 500, headers: { 'content-type': 'application/json' } });

@@ -3,13 +3,19 @@ import assert from 'node:assert/strict';
 import { asksTiktok, parseTiktok } from '../integrations/tiktok-read.js';
 import { asksTranslate, chunks, lostNumbers, docTranslateTurn } from '../integrations/doc-translate.js';
 import { asksPodcast, parseScript } from '../integrations/podcast.js';
-import { sportAsk, sportSkipAsk } from '../integrations/fr-commands.js';
+import { cleanBody } from '../integrations/db-breaker.js';
+import { clientCite } from '../integrations/brain-retry.js';
+import { palierAsk, sportAsk, sportSkipAsk } from '../integrations/fr-commands.js';
 import { parseNews, parseYahoo } from '../integrations/web-search-provider.js';
 (async () => {
 assert.deepEqual(sportSkipAsk("Anulle ma séance d’aujourd’hui"), { day: "aujourd'hui", reason: 'repos' }); assert.deepEqual(sportSkipAsk('Anulle tout pas de sport ⚽️'), { day: null, reason: 'repos' });
 assert.deepEqual(sportSkipAsk("Je suis pas bien aujourd'hui je saute la séance"), { day: "aujourd'hui", reason: 'malade / douleur' }); assert.equal(sportSkipAsk("Je peut pas m'entraîner demain décale la séance")?.day, 'demain'); assert.equal(sportSkipAsk('annule ma séance de mardi')?.day, 'mardi');
 for (const t of ['pas de sport', 'annule mon rappel sport', "j'ai annulé ma séance hier ?", 'annule la réservation de Samir', 'Cette semaine je pas été m’entraîner car Ibrahim était malade et lundi je peut pas aussi', "j'annule la location de demain"]) assert.equal(sportSkipAsk(t), null, t);
 assert.deepEqual(sportAsk("Combien de séances j'ai fait cette semaine"), { semaine: 0 }); assert.deepEqual(sportAsk('Quel est mon record au développé couché ?'), { record: 'developpe couche' }); assert.equal(sportAsk('combien de séances par semaine je dois faire'), null); assert.equal(sportAsk('mon record de ventes fik en un mois avec houari'), null);
+assert.equal(palierAsk("C'est quand je passe à 0,5 demi"), 0.5); assert.equal(palierAsk('quand je passe à zéro ?'), 0); assert.equal(palierAsk('quand je passe à 75 kg'), null); assert.equal(palierAsk('quand je passe à la salle'), null);
+assert.equal(clientCite('Fais-moi le point complet sur le client Test Karim (+33600000000) : ses locations'), 'Test Karim'); assert.equal(clientCite('un client me demande une info sur la Clio'), null); assert.equal(clientCite('le point sur le client +33 6 00 00 00 00'), '+33600000000');
+const entier = (x: string) => !/\p{Surrogate}/u.test(x);
+for (const v of ['ok 🎵', 'coupé 🎵'.slice(0, 7), 'é\\ud83d tapé', JSON.stringify({ a: '🎵'.slice(0, 1) }), 'a\u0000b']) { const c = cleanBody(JSON.stringify({ v })); assert.ok(entier((JSON.parse(c) as { v: string }).v)); if (entier(v) && !v.includes('\u0000')) assert.equal((JSON.parse(c) as { v: string }).v, v); }
 const L = 'https://www.tiktok.com/@x/video/123';
 assert.equal(asksTiktok(L)?.url, L); assert.equal(asksTiktok('https://vm.tiktok.com/ZMabc/ tu en penses quoi ?')?.q, 'tu en penses quoi ?');
 for (const t of [`j'ai partagé une pub ${L}`, `publie ça ${L}`, `c'est ma pub ${L}`, 'https://tiktok.com.evil.com/@x/video/1', 'regarde mes stats tiktok']) assert.equal(asksTiktok(t), null, t);

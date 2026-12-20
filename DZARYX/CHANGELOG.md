@@ -1,3 +1,8 @@
+## 20/12/2026 — Messages jamais perdus pour un emoji, fiche client pendant une saturation (serveur)
+- **Base** (`db-breaker.ts`) : un emoji coupé en deux faisait refuser tout l'enregistrement (« Empty or invalid json »). Nettoyé pour toutes les écritures.
+- **« Fais le point sur le client X »** quand les cerveaux sont saturés : la fiche réelle part tout de suite, l'analyse suit.
+- **Liberté** : « c'est quand je passe à… » reçoit la date du palier demandé.
+
 ## 20/12/2026 — Podcast, lien TikTok, document traduit, vraie recherche internet, phrases sport (serveur)
 - **Podcast à deux voix** (`podcast.ts`) : « fais-moi un podcast sur… », un lien, un PDF ou « fais-en un podcast » → vocal Telegram de 3 à 5 minutes. Faits pris dans les pages lues seulement ; un sujet privé n'est jamais cherché sur internet.
 - **Lien TikTok** (`tiktok-read.ts`) : la vidéo publique est regardée (image et son), avec ses vrais chiffres et ce qu'on peut reprendre pour une pub. « j'ai partagé ma pub » + lien : rien ne change.
