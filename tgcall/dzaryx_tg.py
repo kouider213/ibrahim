@@ -1494,6 +1494,45 @@ def video_audio(path: str) -> str | None:
             os.unlink(out)
 
 
+# 20/12 : « c'est quoi ce bruit », « écoute le moteur », ou juste « bruit » avec la vidéo / le vocal → l'oreille mécano
+SOUND_CMD = re.compile(r"\b(?:[ée]coute|analyse|diagnosti\w+|reconnais|c['’ ]?est quoi|quelle? (?:panne|est)|dis[- ]moi|d['’ ]?o[uù] vient)\b.{0,40}\b(?:bruit|son|moteur|panne|claquement|sifflement)"
+                       r"|^\W*(?:le |un )?(?:bruit|son)(?: (?:du |de |de la )?(?:moteur|voiture|capot|frein\w*|d[ée]marrage))?\W*$|\b(?:bruit|moteur)\b.{0,30}\b(?:c['’ ]?est quoi|quelle panne|normal)\b", re.I)
+# « traducteur », « traducteur anglais » : pendant 45 min, chaque VOCAL est traduit (les messages écrits restent pour Dzaryx). « stop traducteur » = fini
+TRAD_CMD = re.compile(r'^\W*(?:mode |active (?:le )?)?traducteur(?: (?:en )?(\w+))?\W*$', re.I)
+TRAD_STOP = re.compile(r'^\W*(?:stop|arr[êe]te|fin|coupe|[ée]teins)(?: (?:le|du))? ?(?:mode )?traducteur\W*$|^\W*traducteur (?:off|stop|fini)\W*$', re.I)
+trad_until: dict[int, tuple[float, str]] = {}
+last_sound: dict[int, tuple[float, str]] = {}   # dernier vocal sans paroles : « c'est quoi ce bruit ? » peut arriver juste après
+
+
+def sound_audio(path: str) -> str | None:
+    """Son pour l'oreille mécano : 60 s, sans l'écraser comme pour une voix."""
+    out = tempfile.mktemp(prefix='dzson_', suffix='.mp3')
+    try:
+        r = subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', path, '-vn', '-ac', '1', '-ar', '32000', '-b:a', '128k', '-t', '60', out], capture_output=True, timeout=60)
+        return base64.b64encode(Path(out).read_bytes()).decode() if r.returncode == 0 and os.path.exists(out) and os.path.getsize(out) > 4000 else None
+    finally:
+        if os.path.exists(out):
+            os.unlink(out)
+
+
+async def car_sound(msg: Message, actor: str, audio: str | None, text: str, frames: list[str] | None = None, auto: bool = False) -> bool:
+    """Toujours par ÉCRIT : il est à côté du vendeur. False = pas un bruit de voiture, la suite normale continue."""
+    if not audio or actor != speaker.OWNER:
+        return False
+    try:
+        out = await api('/api/jarvis/car-sound', {'audio': audio, 'text': text, 'auto': auto, 'frames': [{'base64': f, 'mime': 'image/jpeg'} for f in (frames or [])[:6]]}, actor, 90)
+    except Exception as e:
+        log.warning('bruit: %s', e)
+        if not auto:
+            await msg.reply_text('❌ Je n\'ai pas réussi à écouter ce bruit. Renvoie-le dans une minute.')
+        return not auto
+    if not out.get('handled'):
+        return False
+    for part in split_text(str(out.get('text') or '')):
+        await msg.reply_text(part)
+    return True
+
+
 def video_frames(path: str, n: int = 12) -> list[str]:
     """État des lieux vidéo : n images réparties sur toute la vidéo (1280 px), en base64 JPEG."""
     out = tempfile.mkdtemp(prefix='dzvid_')
@@ -1669,11 +1708,31 @@ async def on_message(_, msg: Message) -> None:
                 except Exception as e:
                     log.warning('voix du vocal: %s', e)
                 await push_voice_sample(path)   # « TA VOIX » : Dzaryx apprend à parler avec sa voix
+            son = await asyncio.to_thread(sound_audio, path) if actor == speaker.OWNER else None
             os.unlink(path)
+            trad = trad_until.get(uid)
+            if trad and trad[0] > time.monotonic() and actor == speaker.OWNER:
+                trad_until[uid] = (time.monotonic() + 2700, trad[1])
+                out = await api('/api/jarvis/traduire', {'audio': b64, 'lang': trad[1]}, actor, 60)
+                await msg.reply_text(str(out.get('text') or 'Je n\'ai pas réussi à traduire, renvoie le vocal.'))
+                if out.get('audio'):
+                    mp3 = save_mp3(out['audio'])
+                    ogg = mp3[:-4] + '.ogg'
+                    await asyncio.to_thread(subprocess.run, ['ffmpeg', '-y', '-loglevel', 'error', '-i', mp3, '-c:a', 'libopus', '-b:a', '48k', ogg], check=True)
+                    await msg.reply_voice(ogg)
+                    os.unlink(mp3); os.unlink(ogg)
+                return
             tr = await api('/api/transcribe', {'audio': b64, 'mimeType': 'audio/ogg'}, actor, 40)
             text = (tr.get('text') or '').strip()
+            said = ' '.join(x for x in (msg.caption or '', text) if x)
+            if SOUND_CMD.search(said) and await car_sound(msg, actor, son, said):
+                return
             if not text:
-                await msg.reply_text("Je n'ai pas bien entendu, tu peux répéter ?")
+                if await car_sound(msg, actor, son, '', auto=True):
+                    return
+                if son:
+                    last_sound[uid] = (time.monotonic(), son)
+                await msg.reply_text("Je n'ai pas bien entendu, tu peux répéter ? Si c'est un bruit de voiture, écris juste « bruit ».")
                 return
             await app.send_chat_action(uid, enums.ChatAction.RECORD_AUDIO)
             # 30/11 18h43 : « Pod9 » (mot mal transcrit) → le cerveau a inventé « Pod9 = Claude/Anthropic » + vieilles infos.
@@ -1714,6 +1773,7 @@ async def on_message(_, msg: Message) -> None:
                 try:
                     frames = await asyncio.to_thread(video_frames, path, 16)
                     audio = await asyncio.to_thread(video_audio, path)
+                    son = await asyncio.to_thread(sound_audio, path)
                     if caption_wait is not None:
                         try:
                             caption = await asyncio.wait_for(asyncio.shield(caption_wait), max(0.5, VIDEO_TEXT_WAIT_S - (time.monotonic() - t_vid)))
@@ -1757,8 +1817,15 @@ async def on_message(_, msg: Message) -> None:
                         return
                 finally:
                     os.unlink(path)
+                if caption and SOUND_CMD.search(caption) and await car_sound(msg, actor, son, caption, frames):
+                    return
                 seen = await api('/api/jarvis/video-read', {'frames': [{'base64': f, 'mime': 'image/jpeg'} for f in frames], 'caption': caption,
                                                             **({'audio': audio, 'audioMime': 'audio/mpeg'} if audio else {})}, actor, 240)
+                # Il le demande à voix haute dans la vidéo, ou vidéo de voiture sans un mot pendant une visite
+                said = str(seen.get('speech') or '')
+                if seen.get('kind') == 'car' and not EDL_CMD.search(caption) and (SOUND_CMD.search(said) or not caption) \
+                        and await car_sound(msg, actor, son, f'{caption} {said}'.strip(), frames, auto=not SOUND_CMD.search(said)):
+                    return
                 if seen.get('kind') == 'car' and (not caption or EDL_CMD.search(caption)):
                     await msg.reply_text('🎥 État des lieux vidéo : je regarde la voiture sous tous les angles et le tableau de bord (1 min environ)…')
                     out = await api('/api/jarvis/inspection-frames', {'frames': [{'base64': f, 'mime': 'image/jpeg'} for f in frames[:14]],
@@ -1889,6 +1956,13 @@ async def on_message(_, msg: Message) -> None:
                                         '(réponse ~2-3 s, utilise ton crédit Claude). « appels claude off » pour revenir à la voix gratuite.'
                                    if on else '⚡ Appels sur la voix gratuite (Gemini), avec bascule automatique sur Claude si elle bloque. '
                                               '« appels claude on » pour tout passer sur Claude.')
+        elif msg.text and actor == speaker.OWNER and TRAD_STOP.match(msg.text):
+            trad_until.pop(uid, None)
+            await msg.reply_text('Traducteur arrêté.')
+        elif msg.text and actor == speaker.OWNER and TRAD_CMD.match(msg.text):
+            trad_until[uid] = (time.monotonic() + 2700, TRAD_CMD.match(msg.text).group(1) or 'néerlandais')
+            await msg.reply_text(f'🌍 Traducteur prêt ({trad_until[uid][1]}). Envoie un vocal quand tu parles, un autre quand il parle. '
+                                 'Tes messages écrits restent entre nous. Pour finir : « stop traducteur ».')
         elif msg.text and VOICE_CMD.match(msg.text.strip()):
             await voice_command(msg, actor, VOICE_CMD.match(msg.text.strip()).group(1))
         elif msg.text:
@@ -1896,6 +1970,11 @@ async def on_message(_, msg: Message) -> None:
             if waiting is not None and not waiting.done():   # légende de la photo qui vient d'arriver : partira avec elle
                 waiting.set_result(msg.text)
                 return
+            kept = last_sound.get(uid)
+            if kept and time.monotonic() - kept[0] < 600 and SOUND_CMD.search(msg.text):
+                last_sound.pop(uid, None)
+                if await car_sound(msg, actor, kept[1], msg.text):
+                    return
             key = (uid, norm_text(msg.text))
             started = running_texts.get(key)
             if key[1] and started is not None and time.monotonic() - started < DUP_WINDOW_S:

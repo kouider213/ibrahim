@@ -183,6 +183,7 @@ export interface FlipDeal {
   avant?: number; changeLe?: string; partie?: string;   // annonce suivie : ancien prix, jour du changement, jour où elle a disparu
   plan?: { affiche: number; resale: number; rapide: number; frais: number; rep: number; profit: number; jours: number; max: number };   // ce que l'analyse prévoyait
   visite?: { d: string; h: string; ev?: string; ville?: string }; trouve?: string[]; etapes?: string[]; offres?: Array<{ id: string; eur: number; d: string }>; baisses?: Array<{ d: string; p: number }>;
+  sons?: import('./car-sound.js').Son[];   // bruits écoutés sur place
   carpass?: CarPass; infos?: { carburant?: string; boite?: string; ch?: number; euro?: string; couleur?: string; portes?: number; plus?: string[]; fait?: string[]; equip?: string[]; faibles?: string[]; img?: string; maps?: string; ct?: string };
 }
 export interface Check { id: string; label: string; g: string }

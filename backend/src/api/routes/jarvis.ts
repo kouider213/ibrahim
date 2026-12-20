@@ -113,6 +113,20 @@ router.post('/video-read', async (req, res) => {
   } catch (e) { fail(res, e); }
 });
 
+// Traducteur de visite : un vocal → la phrase dans l'autre langue
+router.post('/traduire', requireOwner, async (req, res) => {
+  const { audio, text, lang } = req.body as { audio?: string; text?: string; lang?: string };
+  if (!audio && !text) { res.status(400).json({ error: 'audio ou text requis' }); return; }
+  try { const T = await import('../../integrations/seller-talk.js'); res.json(await T.translateTurn({ audio, text, lang: T.langOf(String(lang ?? '')) })); } catch (e) { fail(res, e); }
+});
+
+// L'oreille mécano (20/12) : bruit de moteur envoyé sur Telegram → cause possible, coût, prix à proposer. handled=false → Telegram continue comme avant
+router.post('/car-sound', requireOwner, async (req, res) => {
+  const { audio, text, frames, auto } = req.body as { audio?: string; text?: string; frames?: Array<{ base64: string; mime?: string }>; auto?: boolean };
+  if (!audio) { res.status(400).json({ error: 'audio requis' }); return; }
+  try { res.json(await (await import('../../integrations/car-sound.js')).carSound({ audio, text: String(text ?? '').slice(0, 600), auto: auto === true, frames: (frames ?? []).slice(0, 6).map(f => ({ base64: f.base64, mime: f.mime ?? 'image/jpeg' })) })); } catch (e) { fail(res, e); }
+});
+
 // HUD Iron Man : une image de la caméra → étiquettes posées sur l'image
 router.post('/hud', async (req, res) => {
   const { image, mime } = req.body as { image?: string; mime?: string };

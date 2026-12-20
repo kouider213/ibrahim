@@ -4,6 +4,7 @@ import { errMsg as errText } from '../../services/errors.ts';
 import { T, money, Btn, Sheet, Field, inputStyle, Badge } from '../ui/Kit.tsx';
 import { Panel, List, Item, Pill, StatStrip } from '../ui/Pro.tsx';
 import { Icon } from '../ui/Icon.tsx';
+import SoundPanel from './SoundPanel.tsx';
 import { Bullets, ETAT, ErrBox, Line, Seg, Sep, Small, Stages, Tick, Warn, copyText, dmy, go, num, post, saveFile, signed, type Data, type Deal, type Who } from './shared.tsx';
 
 type Form = 'achetee' | 'frais' | 'en_vente' | 'vendue' | 'visite' | 'offre' | 'modifier' | 'carpass' | 'note' | 'contrat';
@@ -67,6 +68,7 @@ export default function DealSheet({ d, data, say, reload, onClose }: { d: Deal; 
           {!!d.infos?.faibles?.length && <Panel title="Points faibles connus"><Bullets l={d.infos.faibles} icon="search" col={T.warn} /></Panel>}
         </>}
         {cur === 'controle' && <>
+          <SoundPanel d={d} data={data} reload={reload} />
           <Panel title="J'ai trouvé un défaut" right={d.trouveEur > 0 ? <span className="dz-num" style={{ fontSize: 14, fontWeight: 650, color: T.bad }}>− {money(d.trouveEur)}</span> : undefined}>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{(more ? data.pieces : data.pieces.filter(p => ['pneus', 'freins', 'embrayage', 'distribution', 'carrosserie', 'rouille', 'voyant_moteur', 'fuite_huile', 'clim'].includes(p.id) || d.trouve?.includes(p.id))).map(p => <Pill key={p.id} on={!!d.trouve?.includes(p.id)} onClick={() => void act('defaut', { piece: p.id })}>{p.label}</Pill>)}<Pill on={false} onClick={() => setMore(x => !x)}>{more ? 'Moins' : 'Autres…'}</Pill></div>
             {d.max != null ? <Sep><Line strong l="Ne paie plus que" v={money(d.max)} col={d.max <= 0 ? T.bad : undefined} /><Small>Le prix maximum baisse du coût moyen de chaque réparation. Montre les défauts au vendeur avant de faire ton offre.</Small></Sep> : <Small>Analyse l'annonce avec son lien pour avoir aussi un prix maximum.</Small>}

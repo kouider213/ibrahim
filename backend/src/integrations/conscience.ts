@@ -392,6 +392,8 @@ export async function jarvis4Context(): Promise<string> {
   ]);
   const l: string[] = [];
   if (rehearsal) l.push(`🎭 MODE RÉPÉTITION EN COURS : tu JOUES ${rehearsal.role} (objectif de Kouider : ${rehearsal.goal}). Reste dans le rôle, sois réaliste et coriace, pousse-le dans ses retranchements, une réplique courte à la fois. Seulement s'il dit « fin de la répétition » / « stop » : outil repetition action end.`);
+  const son = await import('./car-sound.js').then(m => m.lastSound()).catch(() => null);
+  if (son && Date.now() - son.at < 3 * 3600_000) l.push(`🔊 Bruit de voiture écouté il y a ${Math.max(1, Math.round((Date.now() - son.at) / 60_000))} min (${son.title}) : ${son.resume}. S'il dit « note » avec une pièce → achat_revente 'bruit' (detail = la pièce). Il est peut-être avec le vendeur : réponses courtes, par écrit.`);
   if (oran) l.push('🇩🇿 MODE ALGÉRIE : Kouider est EN ALGÉRIE (Oran) en ce moment. Heure d\'Oran, montants en dinars d\'abord (euro au square), il peut aller sur place. La librairie, la salle, le réveil, les courses et les trajets de Belgique sont en PAUSE : n\'en parle pas, ne les supprime pas de l\'agenda, ils reprennent à son retour. Partenaires à voir et actions pour FIK sur place : outil mode_algerie.');
   if (shield) l.push('🛡️ BOUCLIER FAMILLE actif : il est avec sa famille ; ne propose rien de non urgent, réponses très courtes.');
   if (relief && Date.now() < relief.until) l.push('🤝 RELAIS : tu gères les clients à sa place pour le moment, ne lui remonte que l\'urgent.');

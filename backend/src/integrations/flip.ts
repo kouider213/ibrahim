@@ -10,7 +10,7 @@ import { kvJson, kvPut } from './ai-util.js';
 import { assocActive, assocName, inAssociateContext } from '../auth/associate.js';
 import { boxOf, CHECKS, DEFAULT_CFG, ETAPES, cautions, cleanKm, dealMath, estimate, firstOffer, median, redFlags, sellerMessages, slug, verdict, type Ad, type Comp, type Est, type Etat, type FlipCfg, type FlipDeal, type Who } from './flip-core.js';
 import { REPAIRS, costLines, lezBanned, roadKm, sumCosts, type Fiche, type Report } from './flip-cost.js';
-import { priceSteps, proView, readCarPass, strengths, weakPoints } from './flip-signals.js';
+import { offers, priceSteps, proView, readCarPass, strengths, weakPoints } from './flip-signals.js';
 import { ficheAS, ficheEM, photo, readReport } from './flip-read.js';
 import { OPTIONS, PACKS, askOptions, optLabel } from './flip-options.js';
 import { BODIES, COLORS, INTER, Blocked, asList, compsAll, compsAt, compsFor, emList, gate, keepComps, loadBlock, nextData, page, saveComps, staleBlocks, type Gate } from './flip-search.js';
@@ -430,6 +430,24 @@ export async function flipAct(id: string, act: string, b: Record<string, unknown
     }
   });
 }
+/** Bruit écouté : gardé sur la fiche (5 derniers). Le prix maximum ne bouge que quand IL dit quelle pièce. */
+export const flipSon = (id: string, s: NonNullable<FlipDeal['sons']>[number]): Promise<unknown> => edit(id, d => { d.sons = [...(d.sons ?? []), s].slice(-5); return 'Noté.'; });
+/** Le pense-bête à lire devant la voiture : prix, offres, points faibles, contrôles qui restent. */
+export function visitText(d: View): string {
+  const args = [...(d.trouve ?? []).map(x => REPAIRS[x]?.[0].toLowerCase() ?? ''), ...(d.infos?.ct && /pas|non|sans|expir/i.test(d.infos.ct) ? ['pas de contrôle technique'] : [])].filter(Boolean), o = d.max && d.max >= 200 ? offers(d.demande ?? d.max, d.max, args) : [], todo = ['froid', 'huile', 'carpass', 'vin', 'ct', 'essai', 'embrayage', 'fuites'].filter(c => !d.checks?.includes(c)).slice(0, 6).map(c => CHECKS.find(x => x.id === c)!.label);
+  return [`🚘 ${d.title}${d.visite ? `, visite à ${d.visite.h.replace(':', 'h')}` : ''}${d.km ? `\n${kms(d.km)}` : ''}`,
+    d.max != null ? `🎯 Ne paie pas plus de ${eur(d.max)}${d.demande != null ? `. Il demande ${eur(d.demande)}` : ''}.` : '🎯 Pas de prix maximum : envoie-moi le lien de l\'annonce et je le calcule.',
+    o.length ? `🤝 Propose ${o.map(x => eur(x.eur)).join(', puis ')}. Au-dessus, tu pars.` : '', d.infos?.faibles?.length ? `🔎 Sur ce modèle :\n${d.infos.faibles.slice(0, 3).map(x => `• ${x}`).join('\n')}` : '',
+    todo.length ? `✅ À contrôler :\n${todo.map(x => `• ${x}`).join('\n')}` : '', '🔊 Un bruit ? Envoie-moi une vidéo du moteur qui tourne, capot ouvert, avec le mot « bruit ». Je te réponds par écrit, sans parler.', '🧾 Voyant allumé ou devis de garage : envoie la photo.', '🌍 Vendeur flamand ? Écris « traducteur », puis envoie des vocaux.'].filter(Boolean).join('\n\n').slice(0, 3800);
+}
+/** Visite notée dans l'heure qui vient : le pense-bête part une seule fois. */
+async function visitAhead(): Promise<void> {
+  const h = new Date().toLocaleTimeString('fr-FR', { timeZone: 'Europe/Brussels', hour: '2-digit', minute: '2-digit' }), m = (x: string) => Number(x.slice(0, 2)) * 60 + Number(x.slice(3, 5)), seen = await kvJson<string[]>(K.seen, []);
+  for (const d of (await flipDeals()).filter(x => x.etat === 'a_voir' && x.visite?.d === day() && m(x.visite.h) - m(h) > 0 && m(x.visite.h) - m(h) <= 75)) {
+    const key = `v:${d.id}:${d.visite!.d}:${d.visite!.h}`; if (seen.includes(key)) continue;
+    await kvPut(K.seen, [...seen, key].slice(-700)); await (await import('../notifications/tg-outbox.js')).queueTelegramMessage(visitText(d), undefined, 'kouider', undefined, true);
+  }
+}
 /** Vente : le bénéfice part là où va déjà « Vente auto » (Mon argent de Kouider + partage si associé actif). Jamais deux fois : l'état « vendue » bloque. */
 async function sell(d: FlipDeal, p: number, who: Who): Promise<string> {
   if (d.achat == null) throw new FlipError('Note d\'abord le prix que tu as payé.');
@@ -484,6 +502,7 @@ async function tell(o: Offer, cfg: FlipCfg, pour?: string): Promise<void> {
 }
 /** 2 fois par heure en journée : nouveautés (toutes les heures pour la revente, toutes les 30 minutes pour les clients), tout relire à 8, 12, 16 et 20 h. */
 export async function jobFlip(force?: 'complet' | 'clients'): Promise<string> {
+  await visitAhead().catch(e => console.warn('[flip] visite', (e as Error).message));
   const cfg = await flipCfg(); if (!cfg.alerts) return 'éteint';
   const now = new Date().toLocaleTimeString('fr-FR', { timeZone: 'Europe/Brussels', hour: '2-digit', minute: '2-digit' }), [hh, mm] = now.split(':').map(Number) as [number, number], plein = force ? force === 'complet' : mm < 30 && hh % 4 === 0, revente = force ? force === 'complet' : mm < 30;
   const O = await import('./flip-order.js'), digest = async (t: string) => (await import('../notifications/digest.js')).addToDigest(t), direct = cfg.notif !== 'groupe' && !quiet();
@@ -550,6 +569,12 @@ export async function flipTool(i: Record<string, unknown>): Promise<string> {
       case 'visite': { const m = String(i['quand'] ?? '').match(/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})/); if (!m) return 'Quel jour et à quelle heure ?'; return (await flipAct((await find()).id, 'visite', { d: m[1], h: m[2] })).message; }
       case 'defaut': { const q = slug(String(i['detail'] ?? '')), hit = Object.entries(REPAIRS).find(([k, c]) => k !== 'autre' && (slug(c[0]).includes(q) || q.includes(slug(k)) || c[3].test(q.replace(/-/g, ' ')))); if (!q || !hit) return 'Quel défaut ? Par exemple : pneus, embrayage, freins, rouille.';
         const d = await find(); if (d.trouve?.includes(hit[0])) return `${hit[1][0]} est déjà noté${d.max != null ? `. Ne paie pas plus de ${eur(d.max)}` : ''}.`; return (await flipAct(d.id, 'defaut', { piece: hit[0] })).message; }
+      case 'sur_place': { const l = (await flipDeals()).filter(x => x.etat === 'a_voir'), v = i['voiture'] ? await find() : l.find(x => x.visite?.d === day()) ?? (l.length === 1 ? l[0] : undefined); return v ? visitText(v as View) : `Quelle voiture ? ${l.map(x => x.title).join(', ') || 'Aucune à voir pour le moment : envoie-moi le lien de l\'annonce.'}`; }
+      case 'bruit': { const S = await import('./car-sound.js'), s = inAssociateContext() ? null : await S.lastSound(), q = String(i['detail'] ?? '').trim(); if (!s || Date.now() - s.at > 2 * 86_400_000) return 'Aucun son écouté récemment. Envoie une vidéo ou un vocal du moteur avec le mot « bruit ».';
+        if (!q) return `Dernier bruit écouté (${s.title}) : ${s.resume}. Causes possibles : ${s.pieces.map(p => REPAIRS[p]?.[0]).join(', ') || 'aucune'}.`; if (!s.car && !i['voiture']) return 'Sur quelle voiture ?'; return flipTool({ action: 'defaut', voiture: i['voiture'] || s.car, detail: q }); }
+      case 'voyant': { const S = await import('./car-sound.js'), k = S.voyantOf(String(i['detail'] ?? '')), v = k ? S.VOYANTS[k]! : null; if (!v) return 'Quel voyant ? Dis sa couleur et son dessin, ou envoie une photo du tableau de bord.';
+        return `${v.stop ? '⛔' : '🟠'} ${v.label} : ${v.dire}${v.piece ? `\n💶 Réparation possible : ${REPAIRS[v.piece]![1]} à ${eur(REPAIRS[v.piece]![2])}.` : ''}${v.stop ? '\nN\'achète pas tant que la cause n\'est pas trouvée.' : ''}`; }
+      case 'devis': return (await import('./car-sound.js')).quoteText(String(i['detail'] ?? '').slice(0, 2000));
       case 'offre': return (await flipAct((await find()).id, 'offre', { eur: i['montant'] })).message;
       case 'carpass': { const d = await find(), r = await flipAct(d.id, 'carpass', { texte: i['detail'] }), c = r.deal!.carpass!; return [`${c.titre}.`, ...c.alertes.map(x => `⚠️ ${x}`), ...c.lignes].join('\n'); }
       case 'annonce': { const a = (await import('./flip-docs.js')).saleAd(await find()); return `${a.titre}\n\n${a.fr}\n\n— Néerlandais —\n${a.nl}${a.manque.length ? `\n\nÀ compléter avant de publier : ${a.manque.join(', ')}.` : ''}`; }
