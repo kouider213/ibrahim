@@ -3,21 +3,29 @@
 // - 4 passages par jour : pages publiques des deux sites, uniquement celles que leur robots.txt autorise (jamais /lrp/api/search ni /lst?…),
 //   une page à la fois avec une pause. Site qui refuse = on s'arrête et on le dit, jamais de contournement.
 // - Rien n'est acheté, réservé ni envoyé à un vendeur. Aucun nom ni numéro de vendeur gardé.
-// - Nouvelles affaires rangées dans le message groupé (digest), jamais un message de plus.
+// - 20/12 (Kouider : « que Dzaryx m'envoie des messages quand il tombe sur une belle affaire », « je vois toujours les mêmes véhicules ») :
+//   passage complet 4 fois par jour, nouveautés toutes les heures, message direct avec photo et prix demandé. Recherche : flip-search.ts.
 import { sectionOpen } from '../auth/assoc-scope.js';
 import { kvJson, kvPut } from './ai-util.js';
 import { assocActive, assocName, inAssociateContext } from '../auth/associate.js';
-import { CHECKS, DEFAULT_CFG, ETAPES, cautions, cleanKm, dealMath, estimate, firstOffer, gear, median, redFlags, sameModel, sellerMessages, slug, verdict, type Ad, type Comp, type Est, type Etat, type FlipCfg, type FlipDeal, type Who } from './flip-core.js';
+import { boxOf, CHECKS, DEFAULT_CFG, ETAPES, cautions, cleanKm, dealMath, estimate, firstOffer, median, redFlags, sellerMessages, slug, verdict, type Ad, type Comp, type Est, type Etat, type FlipCfg, type FlipDeal, type Who } from './flip-core.js';
 import { REPAIRS, costLines, lezBanned, roadKm, sumCosts, type Fiche, type Report } from './flip-cost.js';
 import { priceSteps, proView, readCarPass, strengths, weakPoints } from './flip-signals.js';
-import { ficheAS, ficheEM, readReport } from './flip-read.js';
+import { ficheAS, ficheEM, photo, readReport } from './flip-read.js';
+import { OPTIONS, PACKS, askOptions, optLabel } from './flip-options.js';
+import { BODIES, COLORS, INTER, Blocked, asList, compsAll, compsAt, compsFor, emList, gate, keepComps, loadBlock, nextData, page, saveComps, staleBlocks, type Gate } from './flip-search.js';
 
-const K = { cfg: 'flip:cfg', ads: 'flip:ads', cmp: 'flip:cmp', seen: 'flip:seen', hide: 'flip:hide', deals: 'flip:deals', top: 'flip:top', links: 'flip:links', sold: 'flip:sold', cmd: 'flip:cmd' };
-const AS = 'https://www.autoscout24.be', EM = 'https://www.2ememain.be';
-const PAUSE = 1300, CMP_DAYS = 4, MAX_CMP = 90, MAX_READ = 30, MAX_AI = 3, MAX_CHECK = 10;   // 3 lectures par le cerveau et par passage, sans photos : le quota gratuit sert d'abord à Kouider. Le reste : mots-clés, puis à fond à l'ouverture
+const K = { cfg: 'flip:cfg', ads: 'flip:ads', seen: 'flip:seen', hide: 'flip:hide', deals: 'flip:deals', top: 'flip:top', links: 'flip:links', sold: 'flip:sold', cmd: 'flip:cmd' };
+const MAX_READ = 80, READ_VITE = 25, MAX_AI = 3, MAX_CHECK = 10;   // 3 lectures par le cerveau et par passage, sans photos : le quota gratuit sert d'abord à Kouider. Le reste : mots-clés, puis à fond à l'ouverture
 export class FlipError extends Error {}
-export interface Offer extends Omit<Ad, 'text'> { est: Est | null; flags: string[]; care: string[]; seenAt: string; checked: boolean; fiche?: Fiche; rep?: Report; was?: number; link?: boolean; aussi?: string; hist?: Array<{ d: string; p: number }>; client?: number; gain?: number }   // client = prix payé par son client, gain = bénéfice voulu pour lui ; aussi = la même voiture sur l'autre site ; was = prix d'avant s'il a baissé
-interface Store { at: string; offers: Offer[]; looked: number; notes: string[] }
+export interface Offer extends Omit<Ad, 'text'> { est: Est | null; flags: string[]; care: string[]; seenAt: string; checked: boolean; fiche?: Fiche; rep?: Report; was?: number; link?: boolean; aussi?: string; hist?: Array<{ d: string; p: number }>; has?: Record<string, 'oui' | 'non' | '?'>; match?: number; presque?: string; demander?: string[]; client?: number; gain?: number }   // client = prix payé par son client, gain = bénéfice voulu pour lui ; aussi = la même voiture sur l'autre site ; was = prix d'avant s'il a baissé
+export interface Passage { at: string; quoi: 'complet' | 'nouveautés'; vues: number; neuves: number; bonnes: number; s: number }
+interface Store { at: string; offers: Offer[]; looked: number; notes: string[]; plein?: string; journal?: Passage[] }   // plein = dernier passage complet ; journal = ce que Dzaryx a fait, passage par passage
+// Gardé 2 minutes en mémoire : la page redemande l'état toutes les 8 secondes pendant une recherche
+let adsMem: { at: number; s: Store | null } | null = null;
+const readStore = async (): Promise<Store | null> => { if (adsMem && Date.now() - adsMem.at < 120_000) return adsMem.s; const s = await kvJson<Store | null>(K.ads, null); adsMem = { at: Date.now(), s }; return s; };
+const writeStore = async (s: Store): Promise<void> => { adsMem = { at: Date.now(), s }; await kvPut(K.ads, s, 14 * 86_400); };
+export const _resetFlip = (): void => { adsMem = null; };
 export const eur = (n: number) => `${Math.round(n).toLocaleString('fr-FR').replace(/\s/g, ' ')} €`;
 export const kms = (n: number | null | undefined) => (n ? `${n.toLocaleString('fr-FR').replace(/\s/g, ' ')} km` : 'km inconnus');
 const clamp = (v: unknown, lo: number, hi: number, fb: number) => { const n = Number(v); return v != null && v !== '' && Number.isFinite(n) ? Math.min(hi, Math.max(lo, Math.round(n))) : fb; };
@@ -34,44 +42,13 @@ export async function setFlipCfg(b: Record<string, unknown>): Promise<FlipCfg> {
   if (models.length > 20) throw new FlipError('20 modèles au maximum, sinon la recherche devient trop longue.');
   const n: FlipCfg = { budget: clamp(b['budget'], 500, 50_000, c.budget), kmMax: clamp(b['kmMax'], 20_000, 400_000, c.kmMax), yearMin: clamp(b['yearMin'], 1995, new Date().getFullYear(), c.yearMin),
     frais: clamp(b['frais'], 0, 10_000, c.frais), minProfit: clamp(b['minProfit'], 0, 20_000, c.minProfit), alerts: typeof b['alerts'] === 'boolean' ? b['alerts'] : c.alerts, models,
-    ...Object.fromEntries((['essence', 'particulier', 'auto', 'lez', 'vite'] as const).map(k => [k, typeof b[k] === 'boolean' ? b[k] as boolean : c[k]])) as Pick<FlipCfg, 'essence' | 'particulier' | 'auto' | 'lez' | 'vite'>,
+    ...Object.fromEntries((['essence', 'particulier', 'auto', 'lez', 'vite', 'inscrit'] as const).map(k => [k, typeof b[k] === 'boolean' ? b[k] as boolean : c[k]])) as Pick<FlipCfg, 'essence' | 'particulier' | 'auto' | 'lez' | 'vite' | 'inscrit'>, notif: (['belles', 'tout', 'groupe'] as const).find(x => x === b['notif']) ?? c.notif,
     distMax: clamp(b['distMax'], 0, 1000, c.distMax), impot: clamp(b['impot'], 0, 60, c.impot), garde: b['garde'] === 'rue' || b['garde'] === 'prive' ? b['garde'] : c.garde, assurance: clamp(b['assurance'], 0, 500, c.assurance) };
   await kvPut(K.cfg, n); return n;
 }
 
-// ── Lecture des pages ────────────────────────────────────────────────────────
-export class Blocked extends Error {}
-export async function page(url: string): Promise<string | null> {
-  const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0', 'Accept-Language': 'fr-BE,fr;q=0.9' }, signal: AbortSignal.timeout(25_000) });
-  if (r.status === 404 || r.status === 410) return null;
-  if ([401, 403, 429].includes(r.status)) throw new Blocked(`refus ${r.status}`);
-  if (!r.ok) throw new Error(`HTTP ${r.status}`);
-  return r.text();
-}
+// ── Lecture d'une annonce (les listes : flip-search.ts) ─────────────────────
 type J = Record<string, any>;
-export const nextData = (h: string | null): J | null => { const m = h?.match(/__NEXT_DATA__"[^>]*>(.*?)<\/script>/s); if (!m) return null; try { return (JSON.parse(m[1]!) as J)['props']?.['pageProps'] ?? null; } catch { return null; } };
-
-export function parseAS(p: J | null, model: string): Ad[] {
-  return ((p?.['listings'] ?? []) as J[]).flatMap(x => {
-    const v = x['vehicle'] ?? {}, t = x['tracking'] ?? {}, price = Number(x['price']?.['priceRaw'] ?? t['price']), year = Number(String(t['firstRegistration'] ?? '').slice(-4)) || null;
-    if (!x['url'] || !(price > 0) || v['isCurrentlyDamaged']) return [];
-    const title = `${v['make'] ?? ''} ${v['model'] ?? ''} ${v['modelVersionInput'] ?? ''}`.replace(/\s+/g, ' ').trim();
-    if (!sameModel(model, title, String(v['modelGroup'] ?? v['model'] ?? ''))) return [];
-    return [{ id: `as:${x['id']}`, site: 'autoscout24' as const, url: `${AS}${x['url']}`, model, title: title.slice(0, 90), price, year, km: cleanKm(t['mileage'], year), fuel: String(v['fuel'] ?? ''),
-      city: String(x['location']?.['city'] ?? ''), priv: x['seller']?.['type'] === 'PrivateSeller', pro: x['seller']?.['type'] !== 'PrivateSeller', ...(v['transmission'] ? { boite: String(v['transmission']) } : {}), ...(x['images']?.[0] ? { img: String(x['images'][0]) } : {}), text: title }];
-  });
-}
-export function parseEM(p: J | null, model: string): Ad[] {
-  return ((p?.['searchRequestAndResponse']?.['listings'] ?? []) as J[]).flatMap(x => {
-    const a = (k: string) => (x['attributes'] as J[] | undefined)?.find(y => y['key'] === k)?.['value'] as string | undefined;
-    const pi = x['priceInfo'] ?? {}, price = Number(pi['priceCents']) / 100, year = Number(a('constructionYear')) || null, title = String(x['title'] ?? '').replace(/\s+/g, ' ').trim();
-    if (!['FIXED', 'MIN_BID'].includes(pi['priceType']) || !(price > 0) || !x['vipUrl'] || !sameModel(model, title, a('model'))) return [];
-    const img = x['imageUrls']?.[0] as string | undefined, adv = ((x['extendedAttributes'] ?? []) as J[]).find(y => y['key'] === 'advertiser')?.['value'] as string | undefined;   // 19/12 : avant, les garages étaient tous pris pour des particuliers
-    return [{ id: `em:${x['itemId']}`, site: '2ememain' as const, url: `${EM}${x['vipUrl']}`, model, title: title.slice(0, 90), price, year, km: cleanKm(a('mileage'), year), fuel: a('fuel') ?? '',
-      city: String(x['location']?.['cityName'] ?? ''), priv: adv === 'Particulier', ...(adv ? { pro: adv === 'Entreprise' } : {}), ...(a('transmission') ? { boite: a('transmission')! } : {}), ...(img ? { img: img.startsWith('//') ? `https:${img}` : img } : {}), ...(pi['priceType'] === 'MIN_BID' ? { start: true } : {}),
-      ...(a('carPassUrl') ? { carpass: a('carPassUrl') } : {}), text: `${title} ${x['categorySpecificDescription'] ?? x['description'] ?? ''}` }];
-  });
-}
 const emConfig = (h: string): J | null => { const i = h.indexOf('window.__CONFIG__ = '); if (i < 0) return null; const t = h.slice(i + 20), e = t.search(/;?\s*(?:<\/script>|;window\.|\n\s*window\.)/); try { return (JSON.parse(t.slice(0, e).replace(/;\s*$/, '')) as J)['listing'] ?? null; } catch { return null; } };
 /** Toute la page de l'annonce, pas seulement la liste. null = annonce retirée. */
 export async function readAd(site: Ad['site'], url: string): Promise<{ fiche: Fiche; d: J } | null> {
@@ -94,10 +71,10 @@ export async function ownStats(): Promise<Own> {
     parti: m => { const j = gone.filter(g => g.model === m && g.jours > 0).map(g => g.jours); return j.length >= 4 ? Math.round(median(j)) : null; } };
 }
 /** Ses filtres. Ce qu'on ne sait pas encore (distance, vendeur) ne fait pas disparaître une annonce. */
-const fits = (a: Omit<Ad, 'text'>, c: FlipCfg, f?: Fiche) => a.price <= c.budget && (a.year ?? 9999) >= c.yearMin && (a.km ?? 0) <= c.kmMax && !(c.essence && /dies/i.test(a.fuel)) && !(c.particulier && (f?.pro ?? a.pro) === true) && !(c.auto && gear(f?.boite ?? a.boite) !== 'a')
+const fits = (a: Omit<Ad, 'text'>, c: FlipCfg, f?: Fiche) => a.price <= c.budget && (a.year ?? 9999) >= c.yearMin && (a.km ?? 0) <= c.kmMax && !(c.essence && /dies/i.test(a.fuel)) && !(c.particulier && (f?.pro ?? a.pro) === true) && !(c.auto && boxOf(a, f) !== 'a')
   && !(c.lez && lezBanned(a, f?.euro, f?.lez) === true) && !(c.distMax && (roadKm(f, a.city) ?? 0) > c.distMax);
 /** Fiche gardée en base : le texte y reste (il sert à revérifier les défauts), le reste est raccourci. */
-export const slim = (f: Fiche): Fiche => { const { equip, ...r } = f; return { ...r, text: f.text.slice(0, 4000), photos: f.photos.slice(0, 8), ...(equip ? { equip: equip.slice(0, 14) } : {}) }; };
+export const slim = (f: Fiche): Fiche => { const { equip, ...r } = f; return { ...r, text: f.text.slice(0, 4000), photos: f.photos.slice(0, 12), ...(equip ? { equip: equip.slice(0, 45) } : {}) }; };
 export const judge = (a: Ad, comps: Comp[], cfg: FlipCfg, own: Own, fiche?: Fiche, rep?: Report, client?: number) => {
   const est = estimate(a, comps, cfg, { ...(fiche ? { fiche } : {}), repairs: rep?.repairs ?? [], own: own.own, ratio: own.ratio, parti: own.parti(a.model), ...(client ? { client } : {}) }), flags = redFlags(`${a.title} . ${fiche?.text ?? a.text ?? ''}`);
   if (fiche?.accident === 'oui' && !flags.includes('accidentée')) flags.push('accidentée');
@@ -107,97 +84,77 @@ export const judge = (a: Ad, comps: Comp[], cfg: FlipCfg, own: Own, fiche?: Fich
 
 let running: Promise<Store> | null = null;
 export const flipScanning = () => !!running;
-/** Une seule recherche à la fois, même si l'app, Telegram et l'horloge la demandent ensemble. */
-export function flipScan(): Promise<Store> { running ??= scan().finally(() => { running = null; }); return running; }
+/** Une seule recherche à la fois, même si l'app, Telegram et l'horloge la demandent ensemble. vite = seulement les annonces toutes fraîches. */
+export function flipScan(vite = false): Promise<Store> { running ??= scan(vite).finally(() => { running = null; }); return running; }
 
-async function scan(): Promise<Store> {
-  const cfg = await flipCfg(), own = await ownStats(), notes: string[] = [], ads: Ad[] = [], down = new Set<Site>();
-  type Site = Ad['site'];
-  const name: Record<Site, string> = { autoscout24: 'AutoScout24', '2ememain': '2ememain' };
-  const last: Record<string, number> = {};
-  /** Une page à la fois par site, avec une pause ; un refus coupe ce site jusqu'au prochain passage. */
-  const get = async <T>(site: Site, f: () => Promise<T>): Promise<T | null> => {
-    if (down.has(site)) return null;
-    const w = (last[site] ?? 0) + PAUSE - Date.now(); if (w > 0) await new Promise(r => setTimeout(r, w));
-    last[site] = Date.now();
-    try { return await f(); } catch (e) {
-      if (e instanceof Blocked) { down.add(site); notes.push(`${name[site]} a refusé la recherche cette fois-ci.`); } else console.warn(`[flip] ${site}`, (e as Error).message);
-      return null;
-    }
-  };
-  const path = (m: string) => { const [b, ...r] = m.split(' '); return `${AS}/fr/lst/${slug(b!)}/${slug(r.join(' '))}`; };
-  const found = new Map<string, number>();
+async function scan(vite: boolean): Promise<Store> {
+  const t0 = Date.now(), cfg = await flipCfg(), own = await ownStats(), notes: string[] = [], ads: Ad[] = [], g = gate(notes), old = await readStore(), found = new Map<string, number>();
+  if (vite && !old?.plein) vite = false;   // jamais de passage complet encore : on commence par là
+  const add = async (m: string, l: Ad[]) => { ads.push(...l); found.set(m, (found.get(m) ?? 0) + l.length); await keepComps(m, l); };
+  const q = { price: cfg.budget, y1: cfg.yearMin, km: cfg.kmMax, ...(cfg.auto ? { boite: 'a' as const } : {}), ...(cfg.particulier ? { seller: 'P' as const } : {}) };
   await Promise.all([
-    (async () => { for (const m of cfg.models) { const l = parseAS(nextData(await get('autoscout24', () => page(`${path(m)}/pr_${cfg.budget}`))), m); ads.push(...l); found.set(m, (found.get(m) ?? 0) + l.length); } })(),
-    (async () => { for (const m of cfg.models) for (const p of ['', 'p/2/']) { const l = parseEM(nextData(await get('2ememain', () => page(`${EM}/l/autos/q/${encodeURIComponent(m.toLowerCase()).replace(/%20/g, '+')}/${p}`))), m); ads.push(...l); found.set(m, (found.get(m) ?? 0) + l.length); } })(),
+    (async () => { for (const m of cfg.models) for (let p = 1; p <= (vite ? 1 : 3); p++) { const r = await asList(g, m, { ...q, page: p }); if (!r) break; await add(m, r.l); if (!r.more) break; } })(),
+    (async () => { for (const m of cfg.models) for (let p = 1; p <= (vite ? 1 : 3); p++) { const r = await emList(g, m, { page: p }); if (!r) break; await add(m, r.l); if (!r.more) break; } })(),
   ]);
-  if (!ads.length) { const old = await kvJson<Store | null>(K.ads, null); const s = { at: new Date().toISOString(), looked: 0, offers: old?.offers ?? [], notes: notes.length ? notes : ['Les deux sites n\'ont rien renvoyé. Les affaires affichées datent du passage d\'avant.'] }; await kvPut(K.ads, s, 14 * 86_400); return s; }
-  if (!down.size) for (const [m, n] of found) if (!n) notes.push(`Rien trouvé pour « ${m} » : vérifie l'orthographe dans les réglages.`);
+  if (!ads.length) { const s: Store = { ...old, at: new Date().toISOString(), looked: 0, offers: old?.offers ?? [], notes: notes.length ? notes : ['Les deux sites n\'ont rien renvoyé. Les affaires affichées datent du passage d\'avant.'] }; await writeStore(s); return s; }
+  if (!g.down.size && !vite) for (const [m, n] of found) if (!n) notes.push(`Rien trouvé pour « ${m} » : vérifie l'orthographe dans les réglages.`);
 
-  // Prix du marché : annonces 2ememain à prix fixe du passage + page AutoScout24 de la même année (gardée 4 jours)
-  const cache = await kvJson<Record<string, { at: number; l: Comp[] }>>(K.cmp, {});
-  const okComp = (a: Ad) => !!a.year && !a.start && !redFlags(a.text ?? a.title).length;
-  const toComp = (a: Ad): Comp => ({ id: a.id, p: a.price, y: a.year!, km: a.km, f: a.fuel, priv: a.priv, ...(gear(a.boite) ? { b: gear(a.boite)! } : {}) });
-  const live = new Map<string, Comp[]>();
-  for (const a of ads) if (a.site === '2ememain' && okComp(a)) live.set(a.model, [...(live.get(a.model) ?? []), toComp(a)]);
-  const uniq = [...new Map(ads.map(a => [a.id, a])).values()];
-  const cand = uniq.filter(a => a.price >= 500 && a.year && fits(a, cfg) && !redFlags(a.text ?? a.title).length);
+  const uniq = [...new Map(ads.map(a => [a.id, a])).values()], prev = new Map((old?.offers ?? []).map(o => [o.id, o]));
+  const cand = uniq.filter(a => a.price >= 500 && a.year && fits(a, cfg) && !redFlags(a.text ?? a.title).length && !(vite && prev.get(a.id)?.price === a.price));
+  // Prix du marché : toutes les annonces du modèle par tranche de 3 ans, relues tous les 4 jours
   const need = new Map<string, number>();
-  for (const a of cand) for (const y of [a.year! - 1, a.year!, a.year! + 1]) { const k = `${a.model}|${y}`; need.set(k, (need.get(k) ?? 0) + (y === a.year ? 2 : 1)); }
-  const stale = [...need].filter(([k]) => Date.now() - (cache[k]?.at ?? 0) > CMP_DAYS * 86_400_000).sort((a, b) => b[1] - a[1]).slice(0, MAX_CMP);
-  for (const [k] of stale) {
-    const [m, y] = k.split('|') as [string, string], h = await get('autoscout24', () => page(`${path(m)}/re_${y}`));
-    if (h) cache[k] = { at: Date.now(), l: parseAS(nextData(h), m).filter(okComp).map(toComp) };
-  }
-  for (const k of Object.keys(cache)) if (Date.now() - cache[k]!.at > 14 * 86_400_000) delete cache[k];
-  await kvPut(K.cmp, cache);
-  const compsOf = (a: Ad) => [...[a.year! - 1, a.year!, a.year! + 1].flatMap(y => cache[`${a.model}|${y}`]?.l ?? []), ...(live.get(a.model) ?? [])];
+  for (const a of cand) for (const b of await staleBlocks(a.model, a.year!)) need.set(`${a.model}|${b}`, (need.get(`${a.model}|${b}`) ?? 0) + 1);
+  for (const [k] of [...need].sort((a, b) => b[1] - a[1]).slice(0, vite ? 4 : old?.plein ? 30 : 100)) { const [m, b] = k.split('|') as [string, string]; await loadBlock(g, m, Number(b)); }
+  await saveComps();
+  const comps = new Map<string, Comp[]>(), compsOf = (a: { model: string; year: number | null }) => comps.get(`${a.model}|${a.year}`) ?? [], known = async (l: Array<{ model: string; year: number | null }>) => { for (const a of l) { const k = `${a.model}|${a.year}`; if (!comps.has(k)) comps.set(k, await compsAt(a.model, a.year)); } };
+  await known(cand); await known([...prev.values()]);
 
-  const prev = new Map(((await kvJson<Store | null>(K.ads, null))?.offers ?? []).map(o => [o.id, o]));
   const dup = new Map<string, Offer | null>(), offers: Offer[] = [];
   const ranked = cand.map(a => ({ a, e: estimate(a, compsOf(a), cfg, { own: own.own, ratio: own.ratio, parti: own.parti(a.model) }) })).filter((x): x is { a: Ad; e: Est } => !!x.e && x.e.profit > -300 && !(x.a.start && x.a.price < x.e.resale * 0.5)).sort((x, y) => y.e.profit - x.e.profit);
   let read = 0, deep = 0;
   for (const { a, e } of ranked) {
     const k = `${a.model}|${a.year}|${a.km}|${a.price}`; if (a.km && dup.has(k)) { const o = dup.get(k); if (o && o.site !== a.site) o.aussi = a.url; continue; } dup.set(k, null);
-    const old = prev.get(a.id), same = old?.checked && old.price === a.price;
-    const v2 = old?.fiche?.v === 2; let fiche = v2 ? old!.fiche : undefined, rep = v2 ? old!.rep : undefined, checked = v2 && !!old!.checked;   // lue avant le 19/12 = texte peut-être coupé : on relit. prix changé : même voiture, on garde la lecture et on recalcule
+    const was = prev.get(a.id), same = was?.checked && was.price === a.price;
+    const v2 = was?.fiche?.v === 2; let fiche = v2 ? was!.fiche : undefined, rep = v2 ? was!.rep : undefined, checked = v2 && !!was!.checked;   // lue avant le 19/12 = texte peut-être coupé : on relit. prix changé : même voiture, on garde la lecture et on recalcule
     // Lue si elle peut devenir une affaire, au besoin en négociant (fiche et défauts ne sont que dans la page)
-    if ((!checked || !fiche) && e.max >= a.price * 0.85 && read < MAX_READ && !down.has(a.site)) {
-      read++; const t = await get(a.site, async () => ({ t: await readAd(a.site, a.url) }));
+    if ((!checked || !fiche) && e.max >= a.price * 0.85 && read < (vite ? READ_VITE : MAX_READ) && !g.down.has(a.site)) {
+      read++; const t = await g.get(a.site, async () => ({ t: await readAd(a.site, a.url) }));
       if (t) { if (t.t === null) continue; fiche = t.t.fiche; checked = true; }
     }
     if (fiche?.pro !== undefined) { a.pro = fiche.pro; a.priv = !fiche.pro; } if (fiche?.boite) a.boite = fiche.boite;
     if (!fits(a, cfg, fiche)) continue;
     let r = judge(a, compsOf(a), cfg, own, fiche, rep);
     if (fiche && rep?.by !== 'ia' && !r.flags.length && r.est && r.est.max >= a.price * 0.85) {
-      rep = await readReport(a, fiche, 0, deep++ < MAX_AI ? 'recherche' : 'simple');
+      rep = await readReport(a, fiche, 0, deep++ < (vite ? 1 : MAX_AI) ? 'recherche' : 'simple');
       r = judge(a, compsOf(a), cfg, own, fiche, rep);
     }
-    const { text: _t, ...rest } = a;
-    const hist = old && old.price !== a.price ? [...(old.hist ?? [{ d: old.seenAt.slice(0, 10), p: old.price }]), { d: day(), p: a.price }].slice(-8) : old?.hist;
-    const o: Offer = { ...rest, ...r, ...(hist ? { hist } : {}), seenAt: old?.seenAt ?? new Date().toISOString(), checked, ...(fiche ? { fiche: slim(fiche) } : {}), ...(rep ? { rep } : {}), ...(old && !same && old.price > a.price ? { was: old.price } : old?.was && old.was > a.price ? { was: old.was } : {}) };
+    const { text: _t, opts: _o, ...rest } = a;
+    const hist = was && was.price !== a.price ? [...(was.hist ?? [{ d: was.seenAt.slice(0, 10), p: was.price }]), { d: day(), p: a.price }].slice(-8) : was?.hist;
+    const o: Offer = { ...rest, ...r, ...(hist ? { hist } : {}), seenAt: was?.seenAt ?? new Date().toISOString(), checked, ...(fiche ? { fiche: slim(fiche) } : {}), ...(rep ? { rep } : {}), ...(was && !same && was.price > a.price ? { was: was.price } : was?.was && was.was > a.price ? { was: was.was } : {}) };
     offers.push(o); dup.set(k, o);
-    if (offers.length >= 60) break;
+    if (offers.length >= 70) break;
   }
+  const here = new Set(uniq.map(a => a.id)), mine = new Set(offers.map(o => o.id)), gone: Gone[] = [];
+  if (vite) for (const o of prev.values()) { if (!mine.has(o.id)) offers.push(o); }   // passage rapide : le reste de la liste ne bouge pas
   // Annonces lues au passage d'avant et plus dans les listes : toujours en ligne → on la garde ; retirée → on note en combien de jours elle est partie
-  const here = new Set(uniq.map(a => a.id)), gone: Gone[] = [];
-  for (const o of [...prev.values()].filter(x => x.checked && x.fiche?.v === 2 && !here.has(x.id) && !x.flags.length && x.year && fits(x, cfg, x.fiche)).sort((x, y) => (y.est?.profit ?? 0) - (x.est?.profit ?? 0)).slice(0, MAX_CHECK)) {
-    const t = await get(o.site, async () => ({ t: await readAd(o.site, o.url) })); if (!t) continue;
+  else for (const o of [...prev.values()].filter(x => x.checked && x.fiche?.v === 2 && !here.has(x.id) && !x.flags.length && x.year && fits(x, cfg, x.fiche)).sort((x, y) => (y.est?.profit ?? 0) - (x.est?.profit ?? 0)).slice(0, MAX_CHECK)) {
+    const t = await g.get(o.site, async () => ({ t: await readAd(o.site, o.url) })); if (!t) continue;
     if (!t.t) { if (o.fiche!.since) gone.push({ id: o.id, model: o.model, year: o.year, km: o.km, price: o.price, jours: Math.max(0, Math.round((Date.now() - Date.parse(o.fiche!.since)) / 86_400_000)), d: day() }); continue; }
     const p = priceOf(o.site, t.t.d), a: Ad = { ...o, price: p || o.price }, r = judge({ ...a, text: a.title }, compsOf(a), cfg, own, t.t.fiche, o.rep);
     if (fits(a, cfg, t.t.fiche)) offers.push({ ...o, price: a.price, ...r, fiche: slim(t.t.fiche), ...(a.price < o.price ? { was: o.price, hist: [...(o.hist ?? [{ d: o.seenAt.slice(0, 10), p: o.price }]), { d: day(), p: a.price }].slice(-8) } : {}) });
   }
-  if (gone.length) { const l = await kvJson<Gone[]>(K.sold, []), ids = new Set(l.map(g => g.id)); await kvPut(K.sold, [...l, ...gone.filter(g => !ids.has(g.id))].slice(-400)); }
-  offers.sort((x, y) => (y.est?.profit ?? -9999) - (x.est?.profit ?? -9999));
-  await watchFollowed(get);
-  const s: Store = { at: new Date().toISOString(), looked: uniq.length, offers, notes };
-  await kvPut(K.ads, s, 14 * 86_400);
+  if (gone.length) { const l = await kvJson<Gone[]>(K.sold, []), ids = new Set(l.map(x => x.id)); await kvPut(K.sold, [...l, ...gone.filter(x => !ids.has(x.id))].slice(-400)); }
+  offers.sort((x, y) => (y.est?.profit ?? -9999) - (x.est?.profit ?? -9999)); offers.splice(90);
+  if (!vite) await watchFollowed(g.get);
+  const at = new Date().toISOString(), neuves = offers.filter(o => !prev.has(o.id)).length;
+  const s: Store = { at, looked: uniq.length, offers, notes, plein: vite ? old!.plein! : at, journal: [{ at, quoi: vite ? 'nouveautés' as const : 'complet' as const, vues: uniq.length, neuves, bonnes: offers.filter(o => isGood(o, cfg)).length, s: Math.round((Date.now() - t0) / 1000) }, ...(old?.journal ?? [])].slice(0, 30) };
+  await writeStore(s);
   await saveTop(s, cfg);
   return s;
 }
 
 /** Les voitures « à voir » : le prix a baissé ? l'annonce a disparu ? (8 au maximum par passage) */
-async function watchFollowed(get: <T>(s: Ad['site'], f: () => Promise<T>) => Promise<T | null>): Promise<void> {
+async function watchFollowed(get: Gate['get']): Promise<void> {
   const l = (await raw()).filter(d => d.etat === 'a_voir' && d.url && URL_OK.test(d.url) && !d.partie).slice(-8), up = new Map<string, Partial<FlipDeal>>();
   for (const d of l) {
     const site: Ad['site'] = /autoscout24/i.test(d.url!) ? 'autoscout24' : '2ememain', r = await get(site, async () => ({ x: await readAd(site, d.url!) }));
@@ -221,31 +178,34 @@ async function saveTop(s: Store, cfg: FlipCfg): Promise<void> {
 }
 
 const pro = (o: Offer, c0: FlipCfg) => { const cfg = cfgFor(o, c0); return proIn(o, cfg); };
-const proIn = (o: Offer, cfg: FlipCfg) => proView(o, o.est, { minProfit: cfg.minProfit, impot: cfg.impot, ...(o.fiche ? { fiche: o.fiche } : {}), ...(o.rep ? { rep: o.rep } : {}), flags: o.flags, care: o.care, checked: o.checked && o.fiche?.v === 2, frais: j => sumCosts(costLines(cfg, j, o.fiche, o.rep?.repairs, o.city)) });
+const proIn = (o: Offer, cfg: FlipCfg) => proView(o, o.est, { minProfit: cfg.minProfit, impot: cfg.impot, ...(o.fiche ? { fiche: o.fiche } : {}), ...(o.rep ? { rep: o.rep } : {}), flags: o.flags, care: o.care, checked: o.checked && o.fiche?.v === 2, frais: j => sumCosts(costLines(cfg, j, o.fiche, o.rep?.repairs, o.city, o)) + (cfg.inscrit ? o.est?.tva ?? 0 : 0) });
 export const show = (o: Offer, cfg: FlipCfg) => {
   const p = pro(o, cfg), first = p?.offres[0]?.eur ?? (o.est ? firstOffer(o.price, o.est.max) : 0), plus = o.rep?.plus?.length ? o.rep.plus : strengths(o, o.fiche);
-  return { ...o, ...(o.fiche ? { fiche: { ...o.fiche, text: '' } } : {}), verdict: verdictOf(o, cfg), good: isGood(o, cfg), offer: first, ana: p, atouts: plus, dist: roadKm(o.fiche, o.city), neuf: Date.now() - Date.parse(o.seenAt) < 86_400_000,
-    messages: sellerMessages(`${o.model} ${o.year ?? ''}`.trim(), o.price, first, o.rep?.questions?.length ? o.rep.questions : p?.faibles.length ? ['Le Car-Pass et le contrôle technique pour la vente sont-ils prêts ?', 'La distribution a-t-elle été faite, à combien de km ?', 'Y a-t-il un voyant allumé ou une réparation à prévoir ?', 'Pourquoi la vendez-vous ?'] : [], o.rep?.repairs.map(r => r.label)) };
+  const need = o.demander?.length ? [askOptions(o.demander)] : [];
+  return { ...o, ...(o.fiche ? { fiche: { ...o.fiche, text: '' } } : {}), maj: o.hist?.at(-1)?.d ?? null, publiee: o.fiche?.since ?? o.jour ?? null, verdict: verdictOf(o, cfg), good: isGood(o, cfg), offer: first, ana: p, atouts: plus, dist: roadKm(o.fiche, o.city), neuf: Date.now() - Date.parse(o.seenAt) < 86_400_000,
+    messages: sellerMessages(`${o.model} ${o.year ?? ''}`.trim(), o.price, first, o.rep?.questions?.length ? [...need, ...o.rep.questions] : need.length ? [...need, 'Le Car-Pass et le contrôle technique pour la vente sont-ils prêts ?', 'Y a-t-il une réparation à prévoir ?'] : p?.faibles.length ? ['Le Car-Pass et le contrôle technique pour la vente sont-ils prêts ?', 'La distribution a-t-elle été faite, à combien de km ?', 'Y a-t-il un voyant allumé ou une réparation à prévoir ?', 'Pourquoi la vendez-vous ?'] : [], o.rep?.repairs.map(r => r.label)) };
 };
 /** Ce que le marché dit, modèle par modèle : d'après les annonces lues, pas des ventes. */
 async function market(s: Store | null, cfg: FlipCfg) {
-  const [cmp, gone] = await Promise.all([kvJson<Record<string, { l: Comp[] }>>(K.cmp, {}), kvJson<Gone[]>(K.sold, [])]), old = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10);
-  return cfg.models.map(m => { const c = Object.entries(cmp).filter(([k]) => k.startsWith(`${m}|`)).flatMap(([, v]) => v.l), o = (s?.offers ?? []).filter(x => x.model === m && x.est && !x.flags.length), g = gone.filter(x => x.model === m && x.d >= old), ok = o.filter(x => isGood(x, cfg));
-    return { model: m, annonces: c.length, prix: c.length >= 5 ? Math.round(median(c.map(x => x.p)) / 50) * 50 : null, offres: o.length, bonnes: ok.length, gain: o.length ? Math.round(median(o.slice().sort((x, y) => y.est!.profit - x.est!.profit).slice(0, 3).map(x => x.est!.profit))) : null, parties: g.length, jours: g.length >= 3 ? Math.round(median(g.map(x => x.jours))) : null };
+  const gone = await kvJson<Gone[]>(K.sold, []), old = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10), all = await Promise.all(cfg.models.map(m => compsAll(m)));
+  return cfg.models.map((m, i) => { const c = all[i]!, pr = c.filter(x => x.priv), o = (s?.offers ?? []).filter(x => x.model === m && x.est && !x.flags.length), g = gone.filter(x => x.model === m && x.d >= old), ok = o.filter(x => isGood(x, cfg));
+    return { model: m, annonces: c.length, prix: pr.length >= 5 ? Math.round(median(pr.map(x => x.p)) / 50) * 50 : null, garage: c.length - pr.length >= 5 ? Math.round(median(c.filter(x => !x.priv).map(x => x.p)) / 50) * 50 : null, offres: o.length, bonnes: ok.length, gain: o.length ? Math.round(median(o.slice().sort((x, y) => y.est!.profit - x.est!.profit).slice(0, 3).map(x => x.est!.profit))) : null, parties: g.length, jours: g.length >= 3 ? Math.round(median(g.map(x => x.jours))) : null };
   }).sort((a, b) => b.bonnes - a.bonnes || (b.gain ?? -9999) - (a.gain ?? -9999));
 }
 /** Chacun ses annonces collées : l'un ne voit jamais celles de l'autre. */
 const linksKey = () => `${K.links}:${me()}`;
 
+/** Ce qu'on peut demander pour un client : options, couleurs, carrosseries. */
+const catalogue = () => ({ options: OPTIONS.map(({ id, g, label }) => ({ id, g, label })), packs: PACKS, couleurs: Object.keys(COLORS), inter: Object.keys(INTER), carros: Object.entries(BODIES).map(([id, b]) => ({ id, label: b.label })) });
 export async function flipView() {
-  const [cfg, s, hide, deals] = await Promise.all([flipCfg(), kvJson<Store | null>(K.ads, null), kvJson<string[]>(K.hide, []), flipDeals()]);
+  const [cfg, s, hide, deals] = await Promise.all([flipCfg(), readStore(), kvJson<string[]>(K.hide, []), flipDeals()]);
   const h = new Set(hide), taken = new Set(deals.map(d => d.url).filter(Boolean));
   const offers = (s?.offers ?? []).filter(o => o.est?.couts && !h.has(o.id) && !taken.has(o.url) && fits(o, cfg, o.fiche)).map(o => show(o, cfg));
   const links = (await kvJson<Offer[]>(linksKey(), [])).filter(o => !taken.has(o.url)).map(o => show(o, cfg));
   const { orderView } = await import('./flip-order.js'), clients = await orderView(cfg, taken);
-  const plus = { clients, etapes: ETAPES, pieces: Object.entries(REPAIRS).filter(([k]) => k !== 'autre' && k !== 'accident').map(([id, c]) => ({ id, label: c[0], min: c[1], max: c[2] })), bilan: bilan(deals), caches: hide.length };
+  const plus = { clients, etapes: ETAPES, pieces: Object.entries(REPAIRS).filter(([k]) => k !== 'autre' && k !== 'accident').map(([id, c]) => ({ id, label: c[0], min: c[1], max: c[2] })), bilan: bilan(deals), caches: hide.length, catalogue: catalogue() };
   if (inAssociateContext() && !sectionOpen('vente')) return { ...plus, caches: 0, marche: [], cfg, at: null, looked: 0, notes: [], scanning: false, offers: [], links, deals, checks: CHECKS, me: me(), associe: assocName(), total: totals(deals) };   // les annonces cherchées par Kouider : fermées
-  return { ...plus, marche: await market(s, cfg), cfg, at: s?.at ?? null, looked: s?.looked ?? 0, notes: s?.notes ?? [], scanning: flipScanning(), offers, links, deals, checks: CHECKS, me: me(), associe: assocActive() ? assocName() : null, total: totals(deals) };
+  return { ...plus, marche: await market(s, cfg), cfg, at: s?.at ?? null, plein: s?.plein ?? null, journal: s?.journal ?? [], looked: s?.looked ?? 0, notes: s?.notes ?? [], scanning: flipScanning(), offers, links, deals, checks: CHECKS, me: me(), associe: assocActive() ? assocName() : null, total: totals(deals) };
 }
 // ── Analyse complète d'une annonce (bouton, lien collé, Telegram) ────────────
 const URL_OK = /^https:\/\/(?:www\.)?(?:(autoscout24\.(?:be|fr|de|nl|it|lu|com))|(2ememain\.be|2dehands\.be))\/[^\s?#]+/i;
@@ -255,27 +215,13 @@ export function adLink(msg: string): string | null {
   if (!u || !URL_OK.test(u.replace(/^http:/, 'https:')) || !/\/(?:offres|aanbod|angebote|offers|annunci|v)\//.test(u) || rest.length > 160) return null;
   return /\b(ajoute|achet[ée]e?|vendu|suis|garde|enl[eè]ve|supprime|[ée]cris|message|n[ée]gocie)/i.test(rest) && !/analys|vaut|bonne affaire/i.test(rest) ? null : u;
 }
-/** Annonces semblables d'un modèle, aux 3 années autour : les mêmes pages que la recherche, gardées 4 jours. */
-export async function compsFor(a: Pick<Ad, 'model' | 'year'>): Promise<Comp[]> {
-  if (a.model.split(' ').length < 2 || !a.year) return [];
-  const cache = await kvJson<Record<string, { at: number; l: Comp[] }>>(K.cmp, {}), comps: Comp[] = [], [br, ...mo] = a.model.split(' '); let fresh = false;
-  const add = (l: Ad[]) => l.filter(x => !!x.year && !x.start && !redFlags(x.text ?? x.title).length).map((x): Comp => ({ id: x.id, p: x.price, y: x.year!, km: x.km, f: x.fuel, priv: x.priv, ...(gear(x.boite) ? { b: gear(x.boite)! } : {}) }));
-  for (const y of [a.year - 1, a.year, a.year + 1]) {
-    const k = `${a.model}|${y}`;
-    if (!cache[k] || Date.now() - cache[k]!.at > CMP_DAYS * 86_400_000) { const h = await page(`${AS}/fr/lst/${slug(br!)}/${slug(mo.join(' '))}/re_${y}`).catch(() => null); if (h) { cache[k] = { at: Date.now(), l: add(parseAS(nextData(h), a.model)) }; fresh = true; } await new Promise(z => setTimeout(z, PAUSE)); }
-    comps.push(...(cache[k]?.l ?? []));
-  }
-  const e = await page(`${EM}/l/autos/q/${encodeURIComponent(a.model.toLowerCase()).replace(/%20/g, '+')}/`).catch(() => null); if (e) comps.push(...add(parseEM(nextData(e), a.model)));
-  if (fresh) await kvPut(K.cmp, cache);
-  return comps;
-}
 /** « Combien vaut une Yaris 2012, 140 000 km ? » : sans annonce ni lien. */
 export async function flipCote(b: Record<string, unknown>) {
   const cfg = await flipCfg(), model = String(b['model'] ?? '').replace(/\s+/g, ' ').trim().slice(0, 40), year = Number(b['year']) || 0, km = b['km'] ? Number(String(b['km']).replace(/\D/g, '')) || null : null, price = b['price'] ? money(b['price'], 'Prix demandé', 1) : 0;
   if (model.split(' ').length < 2) throw new FlipError('Écris la marque et le modèle, par exemple « Toyota Yaris ».');
   if (year < 1990 || year > new Date().getFullYear()) throw new FlipError('Écris l\'année de la voiture, par exemple 2012.');
   const own = await ownStats(), a = { id: 'cote', model: cfg.models.find(m => slug(m) === slug(model)) ?? model, year, km, fuel: String(b['fuel'] ?? ''), price, title: model }, est = estimate(a, await compsFor(a), cfg, { own: own.own, ratio: own.ratio, parti: own.parti(a.model) });
-  if (!est) throw new FlipError('Moins de 5 voitures semblables en vente : je préfère ne pas inventer un prix. Vérifie l\'orthographe du modèle.');
+  if (!est) throw new FlipError('Trop peu de voitures semblables en vente : je préfère ne pas inventer un prix. Vérifie l\'orthographe du modèle.');
   return { model: a.model, year, km, price: price || null, est, faibles: weakPoints(a) };
 }
 const doing = new Map<string, Promise<Offer>>();
@@ -286,7 +232,7 @@ export function flipAnalyse(b: Record<string, unknown>): Promise<Offer> {
 }
 async function analyse(b: Record<string, unknown>): Promise<Offer> {
   const cfg = await flipCfg(), own = await ownStats(), links = await kvJson<Offer[]>(linksKey(), []), canList = !inAssociateContext() || sectionOpen('vente');
-  const store = canList ? await kvJson<Store | null>(K.ads, null) : null;
+  const store = canList ? await readStore() : null;
   const ord = await import('./flip-order.js'), fromOrder = b['id'] ? await ord.orderOffer(String(b['id']), b['order'] ? String(b['order']) : undefined) : undefined;
   const known = b['id'] ? [...(fromOrder && (b['order'] || ![...(store?.offers ?? []), ...links].some(o => o.id === b['id'])) ? [fromOrder] : []), ...(store?.offers ?? []), ...links].find(o => o.id === b['id']) : undefined;
   const client = ord.euros(b['client']) ?? known?.client, gain = ord.euros(b['gain']) ?? known?.gain, cfgA = gain != null ? { ...cfg, minProfit: gain } : cfg;
@@ -318,22 +264,51 @@ async function analyse(b: Record<string, unknown>): Promise<Offer> {
   const o: Offer = { ...rest, ...j, seenAt: known?.seenAt ?? new Date().toISOString(), checked: true, fiche: slim(fiche), rep, ...(known?.was ? { was: known.was } : {}), ...(known?.hist ? { hist: known.hist } : {}), ...(client ? { client } : {}), ...(gain != null ? { gain } : {}), ...(known && !known.link ? {} : { link: true }) };
   if (fromOrder && known === fromOrder) { await ord.saveOrderOffer(o, b['order'] ? String(b['order']) : undefined); return o; }
   // On relit avant d'écrire : une recherche a pu finir pendant l'analyse
-  if (known && !known.link) { const s = await kvJson<Store | null>(K.ads, null), i = s?.offers.findIndex(x => x.id === o.id) ?? -1; if (s && i >= 0) { s.offers[i] = o; await kvPut(K.ads, s, 14 * 86_400); await saveTop(s, cfg); } }
+  if (known && !known.link) { const s = await readStore(), i = s?.offers.findIndex(x => x.id === o.id) ?? -1; if (s && i >= 0) { s.offers[i] = o; await writeStore(s); await saveTop(s, cfg); } }
   else await kvPut(linksKey(), [o, ...(await kvJson<Offer[]>(linksKey(), [])).filter(x => x.id !== o.id)].slice(0, 15), 60 * 86_400);
   return o;
 }
 export const flipShow = async (o: Offer) => show(o, await flipCfg());
 
+/** Grande taille : les petites des listes sont floues une fois envoyées. */
+const big = (u: string) => u.replace(/\/\d+x\d+\.\w+$/, '/1280x960.jpg').replace(/\$_\d+/, '$_86');
+export interface Partage { photos: string[]; client: string | null; associe: string; partie: boolean }
+/** 20/12 (Kouider : « les photos que je peux télécharger pour envoyer au client, et tout le résumé à Karim ») : deux textes bien séparés.
+ *  Client = jamais le lien, la ville ni le prix d'achat. Associé = tout. Les photos sont relues sur l'annonce ; si elle a disparu, celles gardées. */
+export async function flipPartage(b: Record<string, unknown>): Promise<Partage> {
+  const cfg = await flipCfg(), id = String(b['id'] ?? ''), order = b['order'] ? String(b['order']) : undefined, O = await import('./flip-order.js');
+  const o = (order ? await O.orderOffer(id, order) : undefined) ?? [...(await kvJson<Offer[]>(linksKey(), [])), ...(inAssociateContext() && !sectionOpen('vente') ? [] : (await readStore())?.offers ?? [])].find(x => x.id === id) ?? await O.orderOffer(id);
+  if (!o) throw new FlipError('Cette voiture n\'est plus dans la liste.');
+  let live: Awaited<ReturnType<typeof readAd>> | undefined; try { live = await readAd(o.site, o.url); } catch { live = undefined; }
+  const l = live?.fiche.photos.length ? live.fiche.photos : o.fiche?.photos.length ? o.fiche.photos : o.img ? [o.img] : [], c = order ? (await O.orderOf(order)) : undefined;
+  return { photos: [...new Set(l.map(big))], client: O.clientKit(o, c, ventePour(o))?.msg ?? null, associe: assocText(o, cfg), partie: live === null };
+}
+/** Sans client précis : le prix à lui annoncer est le prix de vente conseillé. */
+const ventePour = (o: Offer) => o.est?.affiche;
+/** Une photo, demandée par l'app : le téléphone ne peut pas l'enregistrer lui-même depuis ces sites. */
+export async function flipPhoto(u: unknown): Promise<{ base64: string; mime: string }> {
+  const p = await photo(String(u ?? '')); if (!p || !/^image\//.test(p.mime)) throw new FlipError('Cette photo ne répond pas.'); return p;
+}
+/** Tout, pour son associé : les chiffres, les options, les défauts et le lien. */
+export function assocText(o: Offer, cfg: FlipCfg): string {
+  const e = o.est, f = o.fiche, v = verdictOf(o, cfg), h = Object.entries(o.has ?? {}), sure = [...new Set([...h.filter(([, x]) => x === 'oui').map(([k]) => optLabel(k)), ...(f?.equip ?? [])])], bad = [...o.flags, ...(o.rep?.repairs.map(r => `${r.label} (${r.min} à ${r.max} €)`) ?? [])], d = roadKm(f, o.city);
+  const L = [`🚘 ${o.model} ${o.year ?? ''}`.trim(), ...(o.title && o.title !== o.model ? [o.title] : []), '', `💶 Le vendeur demande ${ask(o)}${o.was ? ` (avant ${eur(o.was)})` : ''}`,
+    ...(e ? [`🎯 Ne pas payer plus de ${eur(e.max)}`, e.client ? `👤 Le client paie ${eur(e.client)}${e.marche ? ` (prix du marché ≈ ${eur(e.marche)})` : ''}` : `🏷️ Se revend ≈ ${eur(e.resale)}, à afficher ${eur(e.affiche)}`, `🧾 Frais ≈ ${eur(e.frais)} : ${e.couts.map(x => `${x.label[0]!.toLowerCase()}${x.label.slice(1)} ${eur(x.eur)}`).join(', ')}`, ...(e.rep.mid ? [`🔧 Réparations ≈ ${eur(e.rep.mid)}`] : []), `✅ Bénéfice estimé ≈ ${eur(e.profit)} au prix demandé, avant impôts`, `⚠️ ${e.client ? 'Si le client se désiste' : 'Si tout va mal'} : ${eur(e.pire)}`] : ['Pas assez de voitures semblables pour la chiffrer.']), `➡️ ${v.titre}. ${v.why}`, '',
+    `• ${[kms(o.km), o.fuel, f?.boite ?? o.boite, f?.hp ? `${f.hp} ch` : '', f?.euro].filter(Boolean).join(' · ')}`, ...([f?.couleur, f?.garn, f?.portes ? `${f.portes} portes` : '', f?.places ? `${f.places} places` : ''].some(Boolean) ? [`• ${[f?.couleur, f?.garn, f?.portes ? `${f.portes} portes` : '', f?.places ? `${f.places} places` : ''].filter(Boolean).join(' · ')}`] : []),
+    ...(f?.firstReg ? [`• Première mise en circulation : ${f.firstReg}`] : []), ...(f?.owners ? [`• Propriétaires avant : ${f.owners}`] : []), `• ${o.site === 'autoscout24' ? 'AutoScout24' : '2ememain'}, ${o.city || 'ville non dite'}${d != null ? ` (${d} km)` : ''}${o.pro ? ', garage' : o.priv ? ', particulier' : ''}`, ...(sure.length ? ['', `Options : ${sure.slice(0, 25).join(', ')}`] : []), ...(o.demander?.length ? [`À demander : ${o.demander.map(optLabel).join(', ')}`] : []),
+    ...(bad.length ? ['', `Défauts : ${bad.join(', ')}`] : o.checked ? ['', 'Aucun défaut écrit dans l\'annonce, à vérifier sur place'] : []), ...(o.care.length ? [`À surveiller : ${o.care.slice(0, 4).join(' ; ')}`] : []), '', o.url, ...(f?.carpass ? [`Car-Pass : ${f.carpass}`] : [])];
+  return L.join('\n');
+}
 export async function flipHide(id: string): Promise<void> {
   const mine = await kvJson<Offer[]>(linksKey(), []);
   if (mine.some(x => x.id === id)) { await kvPut(linksKey(), mine.filter(x => x.id !== id), 60 * 86_400); return; }
   const l = await kvJson<string[]>(K.hide, []);
   await kvPut(K.hide, [...new Set([...l, id])].slice(-400));
-  const s = await kvJson<Store | null>(K.ads, null); if (s) await saveTop(s, await flipCfg());
+  const s = await readStore(); if (s) await saveTop(s, await flipCfg());
 }
 
 /** Les annonces écartées reviennent. */
-export async function flipUnhide(): Promise<{ message: string }> { const n = (await kvJson<string[]>(K.hide, [])).length; await kvPut(K.hide, []); const s = await kvJson<Store | null>(K.ads, null); if (s) await saveTop(s, await flipCfg()); return { message: n ? 'Les annonces cachées sont de retour.' : 'Aucune annonce cachée.' }; }
+export async function flipUnhide(): Promise<{ message: string }> { const n = (await kvJson<string[]>(K.hide, [])).length; await kvPut(K.hide, []); const s = await readStore(); if (s) await saveTop(s, await flipCfg()); return { message: n ? 'Les annonces cachées sont de retour.' : 'Aucune annonce cachée.' }; }
 
 // ── Ses voitures ─────────────────────────────────────────────────────────────
 interface Suite { max: number | null; trouveEur: number; paliers: ReturnType<typeof priceSteps>; conseil: { prix: number; jours: number } | null }
@@ -379,7 +354,7 @@ const infosOf = (o: Offer): NonNullable<FlipDeal['infos']> => { const f = o.fich
   return Object.fromEntries(Object.entries({ carburant: o.fuel, boite: f?.boite, ch: f?.hp, euro: f?.euro, couleur: f?.couleur, portes: f?.portes, plus: strengths(o, f), fait: o.rep?.done, equip: f?.equip?.slice(0, 14), faibles: weakPoints(o, f), img: o.img, maps: m, ct: o.rep?.ct }).filter(([, v]) => v !== undefined && v !== '')) as NonNullable<FlipDeal['infos']>; };
 export async function flipAdd(b: Record<string, unknown>): Promise<{ message: string; deal: View }> {
   return lock(async () => {
-    const o = b['offer'] ? [...(b['order'] ? [await (await import('./flip-order.js')).orderOffer(String(b['offer']), String(b['order']))].filter((x): x is Offer => !!x) : []), ...(await kvJson<Offer[]>(linksKey(), [])), ...(inAssociateContext() && !sectionOpen('vente') ? [] : (await kvJson<Store | null>(K.ads, null))?.offers ?? [])].find(x => x.id === b['offer']) : undefined;
+    const o = b['offer'] ? [...(b['order'] ? [await (await import('./flip-order.js')).orderOffer(String(b['offer']), String(b['order']))].filter((x): x is Offer => !!x) : []), ...(await kvJson<Offer[]>(linksKey(), [])), ...(inAssociateContext() && !sectionOpen('vente') ? [] : (await readStore())?.offers ?? [])].find(x => x.id === b['offer']) : undefined;
     const title = (o ? `${o.model} ${o.year ?? ''}` : String(b['title'] ?? '')).trim().slice(0, 60);
     if (!title) throw new FlipError('Quelle voiture ? Écris la marque et le modèle.');
     const l = await raw(), url = o?.url ?? (/^https:\/\//.test(String(b['url'] ?? '')) ? String(b['url']).slice(0, 300) : undefined);
@@ -467,14 +442,17 @@ async function sell(d: FlipDeal, p: number, who: Who): Promise<string> {
 }
 
 // ── Horloge, widget, outil ───────────────────────────────────────────────────
-const head = (o: Offer) => `${o.model} ${o.year ?? ''} · ${kms(o.km)} · ${o.price ? eur(o.price) : 'prix non dit'}${o.was ? ` (avant ${eur(o.was)})` : ''} (${o.site === 'autoscout24' ? 'AutoScout24' : '2ememain'}, ${o.city || 'ville ?'})`;
-export const line = (o: Offer) => `${head(o)}${o.est ? `\n  ${o.est.client ? `Ton client paie ${eur(o.est.client)}${o.est.marche ? ` (prix du marché ≈ ${eur(o.est.marche)})` : ''}` : `À afficher ${eur(o.est.affiche)}, à vendre ≈ ${eur(o.est.resale)} en ${o.est.delai.jours} jours environ (${o.est.n} annonces comparées)`}\n  Frais ${eur(o.est.frais)}${o.est.rep.mid ? `, réparations ≈ ${eur(o.est.rep.mid)}` : ''} → bénéfice final ≈ ${eur(o.est.profit)}. Ne paie pas plus de ${eur(o.est.max)}` : ''}${[...o.flags, ...(o.rep?.repairs.map(r => r.label) ?? []), ...o.care].length ? `\n  ⚠️ ${[...o.flags, ...(o.rep?.repairs.map(r => r.label) ?? []), ...o.care].slice(0, 4).join(' ; ')}` : ''}\n  ${o.url}`;
+const ask = (o: Offer) => (o.price ? `${o.start ? 'à partir de ' : ''}${eur(o.price)}` : 'prix non dit');
+const where = (o: Offer) => { const d = roadKm(o.fiche, o.city); return `${o.site === 'autoscout24' ? 'AutoScout24' : '2ememain'}, ${o.city || 'ville ?'}${d != null ? ` (${d} km)` : ''}`; };
+const head = (o: Offer) => `${o.model} ${o.year ?? ''} · le vendeur demande ${ask(o)}${o.was ? ` (avant ${eur(o.was)})` : ''} · ${kms(o.km)} · ${where(o)}`;
+const span = (e: Est) => (e.marge ? `, entre ${eur(e.marge.lo)} et ${eur(e.marge.hi)}` : '');
+export const line = (o: Offer) => `${head(o)}${o.est ? `\n  ${o.est.client ? `Ton client paie ${eur(o.est.client)}${o.est.marche ? ` (prix du marché ≈ ${eur(o.est.marche)})` : ''}` : `À afficher ${eur(o.est.affiche)}, à vendre ≈ ${eur(o.est.resale)} en ${o.est.delai.jours} jours environ (${o.est.n} annonces comparées)`}\n  Frais ${eur(o.est.frais)}${o.est.rep.mid ? `, réparations ≈ ${eur(o.est.rep.mid)}` : ''} → bénéfice final ≈ ${eur(o.est.profit)}${span(o.est)}. Ne paie pas plus de ${eur(o.est.max)}` : ''}${[...o.flags, ...(o.rep?.repairs.map(r => r.label) ?? []), ...o.care].length ? `\n  ⚠️ ${[...o.flags, ...(o.rep?.repairs.map(r => r.label) ?? []), ...o.care].slice(0, 4).join(' ; ')}` : ''}\n  ${o.url}`;
 /** L'analyse complète, en texte (Telegram, voix). */
 export function dossierText(o: Offer, cfg: FlipCfg): string {
   const v = verdictOf(o, cfg), e = o.est, r = o.rep, f = o.fiche, p = pro(o, cfg), L: string[] = [`🚘 ${head(o)}`, `➡️ ${v.titre}. ${v.why}`, ...(p ? [`Note ${p.score}/100, estimation ${p.confiance}${p.pourquoi.length ? ` (${p.pourquoi.join(', ')})` : ''}`] : [])];
   if (r?.resume) L.push('', r.resume);
   if (e) L.push('', '💶 Le calcul', e.client ? `• Ton client paie : ${eur(e.client)}${e.marche ? ` (sans lui, elle se revendrait ≈ ${eur(e.marche)})` : ''}` : `• Vente prudente : ${eur(e.resale)} (${e.n} annonces semblables, la plupart entre ${eur(e.bas)} et ${eur(e.haut)}${e.median ? `, AutoScout24 dit ${eur(e.median)}` : ''})`, `• Prix demandé : −${eur(o.price)}`, ...e.couts.map(c => `• ${c.label} : −${eur(c.eur)}${c.why ? ` (${c.why})` : ''}`), ...(e.rep.mid ? [`• Réparations : −${eur(e.rep.mid)} (entre ${eur(e.rep.min)} et ${eur(e.rep.max)})`] : []),
-    `= Bénéfice final ≈ ${eur(e.profit)} avant impôts, en ${e.delai.jours} jours environ. Si tout va mal : ${eur(e.pire)}`, '', ...(e.client ? [] : [`🏷️ Prix conseillé : affiche ${eur(e.affiche)}, accepte jusqu'à ${eur(e.resale)}, ${eur(e.rapide)} pour vendre vite`]), `🤝 Ne paie pas plus de ${eur(e.max)}. À ${eur(p!.zero)} tu ne gagnes plus rien`, `💼 À sortir en tout : ${eur(p!.cash)}, pour ${p!.rendement} % de gain${p!.net != null ? `. Après ${cfg.impot} % d'impôts : ${eur(p!.net)}` : ''}`,
+    `= Bénéfice final ≈ ${eur(e.profit)} avant impôts${span(e)}, en ${e.delai.jours} jours environ. Si tout va mal : ${eur(e.pire)}`, '', ...(e.client ? [] : [`🏷️ Prix conseillé : affiche ${eur(e.affiche)}, accepte jusqu'à ${eur(e.resale)}, ${eur(e.rapide)} pour vendre vite`]), ...(e.moins != null && !e.client ? [`📊 Moins chère que ${e.moins} % des voitures semblables. Un garage en demanderait ≈ ${eur(e.garage!)}. Le prix du marché se devine à ${Math.round(e.err! * 100)} % près`] : []), ...(e.tva && e.net != null && e.net !== e.profit ? [`🧾 Si tu es inscrit comme vendeur : TVA sur la marge ${eur(e.tva)}, il te reste ${eur(e.net)}`] : []), `🤝 Ne paie pas plus de ${eur(e.max)}. À ${eur(p!.zero)} tu ne gagnes plus rien`, `💼 À sortir en tout : ${eur(p!.cash)}, pour ${p!.rendement} % de gain${p!.net != null ? `. Après ${cfg.impot} % d'impôts : ${eur(p!.net)}` : ''}`,
     ...(p!.offres.length ? ['', '🗣️ Pour négocier', ...p!.offres.map(x => `• ${x.label} : ${eur(x.eur)}. ${x.dire}`)] : []), ...(p!.args.length ? [`Arguments : ${p!.args.join(' ; ')}`] : []));
   const bad = [...o.flags.map(x => `• ${x}`), ...(r?.repairs.map(x => `• ${x.label} : ${x.min} à ${x.max} € (${x.src === 'photo' ? 'vu sur une photo, à confirmer' : 'écrit'} : « ${x.quote} »)`) ?? [])];
   L.push('', '🔧 Défauts', ...(bad.length ? bad : ['• Aucun défaut écrit dans l\'annonce. Ça ne veut pas dire qu\'il n\'y en a pas']));
@@ -486,29 +464,49 @@ export function dossierText(o: Offer, cfg: FlipCfg): string {
   if (f?.carpass) L.push('', `Car-Pass : ${f.carpass}`);
   return `${L.join('\n')}\n${o.url}`;
 }
-export async function jobFlip(): Promise<string> {
+const quiet = () => { const h = new Date().toLocaleTimeString('fr-FR', { timeZone: 'Europe/Brussels', hour: '2-digit', minute: '2-digit' }); return h < '07:55' || h >= '22:00'; };
+/** Le message d'une belle affaire : le prix demandé d'abord, puis ce qu'il gagne. Court : Telegram coupe la légende d'une photo à 1 000 caractères. */
+export function alertText(o: Offer, cfg: FlipCfg, pour?: string): string {
+  const e = o.est!, f = o.fiche, h = Object.entries(o.has ?? {}), v = verdictOf(o, cfg), warn = [...(o.rep?.repairs.map(r => r.label) ?? []), ...o.care].slice(0, 2).map(x => x.slice(0, 110));
+  return [`${o.was ? '📉 Prix baissé' : '🔥 Belle affaire'}${pour ? ` pour ${pour}` : ''} : ${o.model} ${o.year ?? ''}`.trim(), '',
+    `💶 Le vendeur demande ${ask(o)}${o.was ? ` (avant ${eur(o.was)})` : ''}`, `🎯 Paie ${eur(Math.min(e.max, o.price))} maximum`, e.client ? `✅ Ton client paie ${eur(e.client)} : il te reste ≈ ${eur(e.profit)}` : `✅ Il te reste ≈ ${eur(e.profit)}${e.marge ? ` (entre ${eur(e.marge.lo)} et ${eur(e.marge.hi)})` : ''}`,
+    e.client ? '' : `📊 Se revend ≈ ${eur(e.resale)}${e.moins != null ? `, moins chère que ${e.moins} % des semblables` : ''}`, `🛣️ ${[kms(o.km), o.fuel, f?.boite ?? o.boite, f?.hp ? `${f.hp} ch` : ''].filter(Boolean).join(' · ')}`, `📍 ${where(o)}${o.pro ? ', garage' : o.priv ? ', particulier' : ''}`,
+    ...(h.length ? [h.map(([k, x]) => `${x === 'oui' ? '✅' : x === 'non' ? '❌' : '❓'} ${optLabel(k)}`).join('  ')] : []), ...(v.k === 'negocier' ? [`🤝 ${v.titre}`] : []), ...warn.map(x => `⚠️ ${x}`), '', o.url].filter((x, i, l) => x !== '' || l[i - 1] !== '').join('\n').slice(0, 990);
+}
+/** Message direct sur Telegram, avec la photo, plus une notification dans l'app qui ouvre la page. */
+async function tell(o: Offer, cfg: FlipCfg, pour?: string): Promise<void> {
+  const t = alertText(o, cfg, pour), u = o.fiche?.photos[0] ?? o.img, pic = u ? await photo(u).catch(() => null) : null;
+  await (await import('../notifications/tg-outbox.js')).queueTelegramMessage(t, pic?.base64, 'kouider', undefined, true);
+  (await import('../notifications/mobile-push.js')).emitProactive(`${o.was ? 'Prix baissé' : 'Belle affaire'}${pour ? ` pour ${pour}` : ''} : ${o.model} ${o.year ?? ''} à ${eur(o.price)}, ≈ ${eur(o.est!.profit)} pour toi`, 'alert', t, 'kouider', 'flip', true);
+}
+/** 2 fois par heure en journée : nouveautés (toutes les heures pour la revente, toutes les 30 minutes pour les clients), tout relire à 8, 12, 16 et 20 h. */
+export async function jobFlip(force?: 'complet' | 'clients'): Promise<string> {
   const cfg = await flipCfg(); if (!cfg.alerts) return 'éteint';
-  const forClients = await (await import('./flip-order.js')).ordersAuto().catch(e => { console.warn('[flip] clients', (e as Error).message); return null; });
-  if (forClients) await (await import('../notifications/digest.js')).addToDigest(forClients);
-  const s = await flipScan(), seen = new Set(await kvJson<string[]>(K.seen, [])), hide = new Set(await kvJson<string[]>(K.hide, []));
+  const now = new Date().toLocaleTimeString('fr-FR', { timeZone: 'Europe/Brussels', hour: '2-digit', minute: '2-digit' }), [hh, mm] = now.split(':').map(Number) as [number, number], plein = force ? force === 'complet' : mm < 30 && hh % 4 === 0, revente = force ? force === 'complet' : mm < 30;
+  const O = await import('./flip-order.js'), digest = async (t: string) => (await import('../notifications/digest.js')).addToDigest(t), direct = cfg.notif !== 'groupe' && !quiet();
+  const news = await O.ordersAuto(plein).catch(e => { console.warn('[flip] clients', (e as Error).message); return []; });
+  for (const n of news) {
+    if (direct) for (const o of n.offers) await tell(o, { ...cfg, minProfit: n.c.gain ?? cfg.minProfit }, n.c.nom ?? 'ton client');
+    else await digest(`🔎 Nouveau pour tes clients : ${O.title(n.c)}${n.c.nom ? ` (${n.c.nom})` : ''} (${now})\n${n.offers.map(o => `• ${o.was ? 'Prix baissé. ' : ''}${line(o)}`).join('\n')}`);
+  }
+  const said = news.reduce((s, n) => s + n.offers.length, 0); if (!revente) return `clients : ${said} dite(s)`;
+  const s = await flipScan(!plein), seen = new Set(await kvJson<string[]>(K.seen, [])), hide = new Set(await kvJson<string[]>(K.hide, []));
   // Voitures suivies : baisse de prix ou annonce retirée, dites une fois (Kouider seul reçoit ce message)
   const moved = (await raw()).filter(d => d.etat === 'a_voir' && ((d.changeLe === day() && d.avant && d.demande && d.demande < d.avant) || d.partie === day()) && !seen.has(`m:${d.id}:${d.partie ?? d.demande}`));
   if (moved.length) {
-    await (await import('../notifications/digest.js')).addToDigest(`🚘 Voitures que tu suis :\n${moved.map(d => (d.partie ? `• ${d.title} : annonce retirée, sans doute vendue` : `• ${d.title} : baissée de ${eur(d.avant!)} à ${eur(d.demande!)}\n  ${d.url}`)).join('\n')}`);
-    moved.forEach(d => seen.add(`m:${d.id}:${d.partie ?? d.demande}`)); await kvPut(K.seen, [...seen].slice(-500));
+    const t = `🚘 Voitures que tu suis :\n${moved.map(d => (d.partie ? `• ${d.title} : annonce retirée, sans doute vendue` : `• ${d.title} : baissée de ${eur(d.avant!)} à ${eur(d.demande!)}\n  ${d.url}`)).join('\n')}`;
+    if (direct) await (await import('../notifications/tg-outbox.js')).queueTelegramMessage(t, undefined, 'kouider', undefined, true); else await digest(t);
+    moved.forEach(d => seen.add(`m:${d.id}:${d.partie ?? d.demande}`)); await kvPut(K.seen, [...seen].slice(-700));
   }
-  // Réglage « alerte immédiate », éteint par défaut : seulement la perle rare, une par passage
-  const rare = cfg.vite ? s.offers.find(o => isGood(o, cfg) && !seen.has(o.id) && !hide.has(o.id) && o.est!.profit >= cfg.minProfit * 2 && (pro(o, cfg)?.score ?? 0) >= 75) : undefined;
-  if (rare) { const { tg } = await import('./ai-util.js'); await tg(`🚘 Belle affaire, va vite :\n• ${line(rare)}\nEstimation sur des prix demandés : va la voir avant de payer.`); seen.add(rare.id); await kvPut(K.seen, [...seen].slice(-500)); }
-  // Bonne affaire déjà vue dont le prix baisse : dite une fois par prix
-  const lower = s.offers.filter(o => isGood(o, cfg) && seen.has(o.id) && !hide.has(o.id) && o.was && o.hist?.at(-1)?.d === day() && !seen.has(`p:${o.id}:${o.price}`)).slice(0, 2);
-  if (lower.length) { await (await import('../notifications/digest.js')).addToDigest(`🚘 Prix en baisse : ${lower.map(o => `${o.model} ${o.year ?? ''}, ${eur(o.was!)} → ${eur(o.price)}`).join(' ; ')}\n${lower.map(o => o.url).join('\n')}`); lower.forEach(o => seen.add(`p:${o.id}:${o.price}`)); await kvPut(K.seen, [...seen].slice(-500)); }
-  const fresh = s.offers.filter(o => isGood(o, cfg) && !seen.has(o.id) && !hide.has(o.id)).slice(0, 3);
+  // Belle affaire = avis « va la voir ». Réglage « aussi à négocier » : celles qui le deviennent en payant un peu moins.
+  const nice = (o: Offer) => isGood(o, cfg) || (cfg.notif === 'tout' && verdictOf(o, cfg).k === 'negocier'), score = (o: Offer) => pro(o, cfg)?.score ?? 0;
+  const fresh = s.offers.filter(o => nice(o) && !hide.has(o.id) && (!seen.has(o.id) || (!!o.was && o.hist?.at(-1)?.d === day() && !seen.has(`p:${o.id}:${o.price}`)))).sort((a, b) => score(b) - score(a)).slice(0, 3);
   if (fresh.length) {
-    await (await import('../notifications/digest.js')).addToDigest(`🚘 Voitures à revendre : ${fresh.map(o => `${o.model} ${eur(o.price)}`).join(', ')}\n${fresh.map(o => `• ${line(o)}`).join('\n')}\nEstimation sur des prix demandés : va la voir avant de payer.`);
-    await kvPut(K.seen, [...seen, ...fresh.map(o => o.id)].slice(-500));
+    if (direct) for (const o of fresh) await tell(seen.has(o.id) ? o : { ...o, was: undefined } as Offer, cfg);
+    else await digest(`🚘 Voitures à revendre : ${fresh.map(o => `${o.model} ${eur(o.price)}`).join(', ')}\n${fresh.map(o => `• ${line(o)}`).join('\n')}\nEstimation sur des prix demandés : va la voir avant de payer.`);
+    fresh.forEach(o => { seen.add(o.id); seen.add(`p:${o.id}:${o.price}`); }); await kvPut(K.seen, [...seen].slice(-700));
   }
-  return `${s.looked} annonces, ${s.offers.filter(o => isGood(o, cfg)).length} bonne(s), ${fresh.length} nouvelle(s)${s.notes.length ? ` — ${s.notes.join(' ')}` : ''}`;
+  return `${plein ? 'complet' : 'nouveautés'} : ${s.looked} annonces, ${s.offers.filter(o => isGood(o, cfg)).length} bonne(s), ${fresh.length} dite(s), ${said} pour des clients${s.notes.length ? ` — ${s.notes.join(' ')}` : ''}`;
 }
 /** Widget d'accueil : une seule chose. D'abord une voiture à lui qui dort, sinon la meilleure affaire du moment. */
 export async function flipNext(): Promise<{ k: string; tag: string; title: string; why: string; url?: string } | null> {
@@ -531,7 +529,7 @@ export async function flipTool(i: Record<string, unknown>): Promise<string> {
       case 'chercher': case 'affaires': case 'client': {
         // Une voiture précise (« cherche une Audi A3 2017 ») ou un prix de client : recherche sur mesure, jamais le passage général
         if (i['action'] === 'client' || i['prix_client'] || (i['action'] === 'chercher' && i['voiture'])) return await (await import('./flip-order.js')).orderTool(i);
-        if (i['action'] === 'chercher') { const r = await Promise.race([flipScan(), new Promise<null>(x => setTimeout(() => x(null), 45_000))]); if (!r) return 'La recherche est lancée, elle prend 2 à 4 minutes. Le résultat sera dans l\'app, page Achat-revente (pas de message Telegram : ne le promets pas). Dernier passage terminé :\n' + await flipTool({ action: 'affaires' }); }
+        if (i['action'] === 'chercher') { const r = await Promise.race([flipScan(), new Promise<null>(x => setTimeout(() => x(null), 45_000))]); if (!r) return 'La recherche est lancée, elle prend 6 à 10 minutes. Le résultat sera dans l\'app, page Achat-revente ; une belle affaire nouvelle arrive aussi sur Telegram. Dernier passage terminé :\n' + await flipTool({ action: 'affaires' }); }
         const v = await flipView(), good = v.offers.filter(o => o.good), l = (good.length ? good : v.offers).slice(0, 5);
         if (!v.at) return 'Aucune recherche encore terminée.';
         return `${v.looked} annonces regardées (${new Date(v.at).toLocaleString('fr-FR', { timeZone: 'Europe/Brussels', dateStyle: 'short', timeStyle: 'short' })}), budget ${eur(v.cfg.budget)}.${v.notes.length ? ` ${v.notes.join(' ')}` : ''}\n${good.length ? `${good.length} bonne(s) affaire(s) :` : l.length ? 'Aucune vraie bonne affaire. Les moins mauvaises, à vérifier :' : 'Rien d\'intéressant en ce moment.'}\n${l.map(o => `• ${line(o)}`).join('\n')}`;
@@ -562,8 +560,8 @@ export async function flipTool(i: Record<string, unknown>): Promise<string> {
       case 'en_vente': return (await flipAct((await find()).id, 'en_vente', { prix: i['montant'] })).message;
       case 'vendue': return (await flipAct((await find()).id, 'vendue', { vendu: i['montant'] })).message;
       case 'laissee': return (await flipAct((await find()).id, 'laissee', {})).message;
-      case 'reglages': { const c = await flipCfg(), add = String(i['modele_plus'] ?? '').trim(), del = slug(String(i['modele_moins'] ?? '')); const n = await setFlipCfg({ budget: i['budget'], kmMax: i['km_max'], yearMin: i['annee_min'], frais: i['frais'], minProfit: i['benefice_min'], alerts: i['alertes'], vite: i['alerte_immediate'], essence: i['essence_seulement'], particulier: i['particuliers_seulement'], auto: i['automatique_seulement'], lez: i['autorisee_bruxelles'], distMax: i['distance_max'], impot: i['impot'], assurance: i['assurance'], garde: i['garde'], models: [...c.models.filter(m => !del || slug(m) !== del), ...(add ? [add] : [])] });
-        return `Recherche : budget ${eur(n.budget)}, ${kms(n.kmMax)} maximum, à partir de ${n.yearMin}, réserve pour imprévus ${eur(n.frais)}, assurance ${eur(n.assurance)} par mois, voiture gardée ${n.garde === 'rue' ? 'dans la rue (plaque et assurance comptées)' : 'sur un terrain privé (plateau compté, pas d\'assurance)'}, bénéfice final voulu ${eur(n.minProfit)}${[n.essence ? 'sans diesel' : '', n.particulier ? 'particuliers seulement' : '', n.auto ? 'boîte automatique seulement' : '', n.lez ? 'autorisées à Bruxelles seulement' : '', n.distMax ? `à ${n.distMax} km au plus` : '', n.impot ? `${n.impot} % d'impôts comptés` : ''].filter(Boolean).map(x => `, ${x}`).join('')}, alertes ${n.alerts ? 'allumées' : 'éteintes'}. Modèles : ${n.models.join(', ')}.`; }
+      case 'reglages': { const c = await flipCfg(), add = String(i['modele_plus'] ?? '').trim(), del = slug(String(i['modele_moins'] ?? '')); const n = await setFlipCfg({ budget: i['budget'], kmMax: i['km_max'], yearMin: i['annee_min'], frais: i['frais'], minProfit: i['benefice_min'], alerts: i['alertes'], notif: i['notifications'], inscrit: i['inscrit'], essence: i['essence_seulement'], particulier: i['particuliers_seulement'], auto: i['automatique_seulement'], lez: i['autorisee_bruxelles'], distMax: i['distance_max'], impot: i['impot'], assurance: i['assurance'], garde: i['garde'], models: [...c.models.filter(m => !del || slug(m) !== del), ...(add ? [add] : [])] });
+        return `Recherche : budget ${eur(n.budget)}, ${kms(n.kmMax)} maximum, à partir de ${n.yearMin}, réserve pour imprévus ${eur(n.frais)}, assurance ${eur(n.assurance)} par mois, voiture gardée ${n.garde === 'rue' ? 'dans la rue (plaque et assurance comptées)' : 'sur un terrain privé (plateau compté, pas d\'assurance)'}, bénéfice final voulu ${eur(n.minProfit)}${[n.essence ? 'sans diesel' : '', n.particulier ? 'particuliers seulement' : '', n.auto ? 'boîte automatique seulement' : '', n.lez ? 'autorisées à Bruxelles seulement' : '', n.distMax ? `à ${n.distMax} km au plus` : '', n.impot ? `${n.impot} % d'impôts comptés` : ''].filter(Boolean).map(x => `, ${x}`).join('')}, recherche automatique ${n.alerts ? `allumée, ${n.notif === 'groupe' ? 'affaires rangées dans le message groupé' : n.notif === 'tout' ? 'message direct pour les belles affaires et celles à négocier' : 'message direct pour chaque belle affaire'}` : 'éteinte'}. Modèles : ${n.models.join(', ')}.`; }
       default: return 'Action inconnue.';
     }
   } catch (e) { if (e instanceof FlipError) return `❌ ${e.message}`; throw e; }

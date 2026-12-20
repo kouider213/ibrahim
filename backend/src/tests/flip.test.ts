@@ -28,7 +28,7 @@ assert.equal(c.cleanKm('145', 2007), null); assert.equal(c.cleanKm('95000', 2007
 const comp = (i: number, o: Partial<import('../integrations/flip-core.js').Comp> = {}) => ({ id: `c${i}`, p: 4000 + i * 10, y: 2012, km: 100_000 + i, f: 'Essence', priv: true, ...o });
 const ad = { id: 'a', year: 2012, km: 110_000, fuel: 'Essence', price: 2500 }, cfg = c.DEFAULT_CFG;
 assert.equal(c.estimate(ad, [1, 2, 3, 4].map(i => comp(i)), cfg), null);
-const e = c.estimate(ad, Array.from({ length: 11 }, (_, i) => comp(i)), cfg)!; assert.equal(e.resale, 3800); assert.equal(e.profit, 3800 - 2500 - e.frais); assert.equal(e.frais, e.couts.reduce((x, y) => x + y.eur, 0)); assert.ok(e.max + 450 + e.frais <= 3800 && e.max > 2500); assert.ok(e.sure);
+const e = c.estimate(ad, Array.from({ length: 16 }, (_, i) => comp(i)), cfg)!; assert.ok(e.resale >= 3650 && e.resale <= 3900, String(e.resale)); assert.equal(e.profit, e.resale - 2500 - e.frais); assert.equal(e.frais, e.couts.reduce((x, y) => x + y.eur, 0)); assert.ok(e.max + 450 + e.frais <= e.resale && e.max > 2500); assert.ok(e.sure);
 assert.ok(e.affiche > e.resale && e.rapide < e.resale && e.pire < e.profit);
 // Frais, réparations, délai
 const k = await import('../integrations/flip-cost.js'), ids = (t: string) => k.simpleRepairs(t).map(r => r.id).sort().join(',');
@@ -39,20 +39,20 @@ assert.equal(ids('Embrayage à refaire. Pneus neufs'), 'embrayage'); assert.equa
 for (const t of ['Embrayage neuf, freins remplacés', 'Rien à prévoir sur les freins', 'Jamais accidentée, aucune rouille', 'Distribution faite à 90 000 km', 'geen roest, banden nieuw']) assert.equal(ids(t), '', t);
 const txt = 'Belle Yaris. Koppeling slipt, te vervangen.';
 assert.equal(k.checkRepairs([{ id: 'embrayage', phrase: 'Koppeling slipt' }, { id: 'turbo', phrase: 'turbo mort' }, { id: 'inconnu', phrase: 'Belle Yaris' }], txt, 'texte').length, 1);   // phrase inventée ou pièce inconnue = jetée
-const er = c.estimate(ad, Array.from({ length: 11 }, (_, i) => comp(i)), cfg, { repairs: k.checkRepairs([{ id: 'embrayage', phrase: 'Koppeling slipt' }], txt, 'texte') })!;
+const er = c.estimate(ad, Array.from({ length: 16 }, (_, i) => comp(i)), cfg, { repairs: k.checkRepairs([{ id: 'embrayage', phrase: 'Koppeling slipt' }], txt, 'texte') })!;
 assert.equal(er.rep.mid, 800); assert.ok(er.profit <= e.profit - 800 && er.max <= e.max - 800 && er.pire < e.pire - 1000); assert.ok(er.delai.jours > e.delai.jours);
-assert.ok(c.estimate(ad, Array.from({ length: 11 }, (_, i) => comp(i)), cfg, { fiche: { text: '', photos: [], median: 3000 } })!.resale <= 2850);
+assert.ok(c.estimate(ad, Array.from({ length: 16 }, (_, i) => comp(i)), cfg, { fiche: { text: '', photos: [], median: 3000 } })!.resale <= 2850);
 assert.equal(k.lezBanned({ fuel: 'Diesel', year: 2012 }), true); assert.equal(k.lezBanned({ fuel: 'Diesel', year: 2018 }), false); assert.equal(k.lezBanned({ fuel: 'Diesel', year: 2015 }), null); assert.equal(k.lezBanned({ fuel: 'Diesel', year: 2014 }, 'Euro 6'), false); assert.equal(k.lezBanned({ fuel: 'Essence', year: 2008 }), false);
 // Avis : jamais « oui » sans lecture, avec gros défaut ou prix douteux
-const A = { ...ad, site: '2ememain' as const, url: '', model: 'Toyota Yaris', title: 'Toyota Yaris', city: '', priv: true, price: 2300 }, E = c.estimate(A, Array.from({ length: 11 }, (_, i) => comp(i)), cfg)!;
-assert.equal(c.verdict(A, E, [], true, 450).k, 'oui'); assert.equal(c.verdict(A, E, [], false, 450).k, 'verifier'); assert.equal(c.verdict(A, E, ['accidentée'], true, 450).k, 'non'); assert.equal(c.verdict({ ...A, price: 1500 }, c.estimate({ ...A, price: 1500 }, Array.from({ length: 11 }, (_, i) => comp(i)), cfg)!, [], true, 450).k, 'verifier');
-assert.equal(c.verdict({ ...A, price: 2900 }, c.estimate({ ...A, price: 2900 }, Array.from({ length: 11 }, (_, i) => comp(i)), cfg)!, [], true, 450).k, 'negocier'); assert.equal(c.verdict(A, null, [], true, 450).k, 'verifier');
+const A = { ...ad, site: '2ememain' as const, url: '', model: 'Toyota Yaris', title: 'Toyota Yaris', city: '', priv: true, price: 2300 }, E = c.estimate(A, Array.from({ length: 16 }, (_, i) => comp(i)), cfg)!;
+assert.equal(c.verdict(A, E, [], true, 450).k, 'oui'); assert.equal(c.verdict(A, E, [], false, 450).k, 'verifier'); assert.equal(c.verdict(A, E, ['accidentée'], true, 450).k, 'non'); assert.equal(c.verdict({ ...A, price: 1500 }, c.estimate({ ...A, price: 1500 }, Array.from({ length: 16 }, (_, i) => comp(i)), cfg)!, [], true, 450).k, 'verifier');
+assert.equal(c.verdict({ ...A, price: 2900 }, c.estimate({ ...A, price: 2900 }, Array.from({ length: 16 }, (_, i) => comp(i)), cfg)!, [], true, 450).k, 'negocier'); assert.equal(c.verdict(A, null, [], true, 450).k, 'verifier');
 assert.equal(c.kmSlope(Array.from({ length: 12 }, (_, i) => comp(i, { km: 60_000 + i * 10_000, p: 5000 - i * 200 }))), -0.02);
 // Lien collé
 assert.ok(f.adLink('https://www.2ememain.be/v/autos/kia/m2470058555-kia-picanto elle vaut le coup ?')); assert.ok(f.adLink('https://www.autoscout24.be/fr/offres/toyota-yaris-x'));
 assert.equal(f.adLink('ajoute-la https://www.2ememain.be/v/autos/kia/m1-x'), null); assert.equal(f.adLink('https://evil.be/v/autoscout24.be/offres/x'), null); assert.equal(f.adLink('https://www.autoscout24.be/fr/lst/toyota'), null);
 await assert.rejects(f.flipAnalyse({ url: 'https://exemple.be/v/1' }), /AutoScout24 ou 2ememain/); await assert.rejects(f.flipAnalyse({ url: 'https://www.2ememain.be/v/autos/x/m1-y' }), /ouvrir cette annonce/);
-assert.ok(c.estimate(ad, Array.from({ length: 11 }, (_, i) => comp(i, { priv: false })), cfg)!.resale < e.resale);
+assert.ok(c.estimate(ad, Array.from({ length: 16 }, (_, i) => comp(i, { priv: false })), cfg)!.resale < e.resale);
 assert.equal(c.comparables(ad, [comp(1), comp(2, { p: 4010, km: 100_001 }), comp(3, { y: 2016 }), comp(4, { f: 'Diesel' }), comp(5, { km: 250_000 })]).length, 1);
 assert.ok(c.firstOffer(2500, e.max) < 2500); assert.ok(c.firstOffer(2500, 1800) <= 1800);
 
@@ -86,7 +86,7 @@ assert.equal(f.totals(await f.flipDeals()).vendues, 3);
 await Promise.all([1, 2, 3].map(i => f.flipAdd({ title: `Test ${i}` }))); assert.equal((await f.flipDeals()).length, 6);
 // Réglages + site coupé : jamais de faux résultat
 await assert.rejects(f.setFlipCfg({ models: ['Yaris'] }), /marque et le modèle/); assert.equal((await f.setFlipCfg({ budget: 3000 })).budget, 3000); assert.equal((await f.flipCfg()).kmMax, 180_000);
-await f.setFlipCfg({ models: ['Toyota Yaris'] }); mem.set('flip:ads', JSON.stringify({ at: 'x', offers: [{ id: 'old' }], looked: 1, notes: [] })); const s = await f.flipScan(); assert.equal(s.offers.length, 1); assert.match(s.notes[0]!, /rien renvoyé/);
+await f.setFlipCfg({ models: ['Toyota Yaris'] }); mem.set('flip:ads', JSON.stringify({ at: 'x', offers: [{ id: 'old' }], looked: 1, notes: [] })); f._resetFlip(); const s = await f.flipScan(); assert.equal(s.offers.length, 1); assert.match(s.notes[0]!, /rien renvoyé/);
 assert.match(await f.flipTool({ action: 'vendue', voiture: 'inexistante', montant: 1 }), /^❌/);
 assert.ok(associateRouteAllowed('/api/flip/deals')); assert.ok(ASSOCIATE_TOOLS.has('achat_revente'));
 // Widget : en dernier, jamais au travail ni en congé

@@ -1,3 +1,12 @@
+## 20/12/2026 — Achat-revente : recherche client façon AutoScout, photos et résumé à envoyer, vrai prix du marché (app v418)
+- **Corrigé : une manuelle proposée pour une A3 demandée automatique.** L'ancienne page n'avait pas de case « boîte ». Maintenant boîte et carburant sont en haut du formulaire ; une manuelle est toujours écartée, une annonce muette ou contradictoire va dans « presque ça » (`boxOf`).
+- **Recherche client** (`flip/ClientForm.tsx`, `flip-options.ts`, `flip-search.ts`) : 101 options (obligatoire / en plus) et **option libre** écrite par lui, puissance, norme Euro, carrosserie, couleurs, intérieur, portes, places, vendeur, propriétaires, distance, âge de l'annonce, finition, mots refusés, autres modèles. Une phrase remplit les cases. Option absente de l'annonce = « à demander », jamais inventée.
+- **Envoyer** (`flip/ShareSheet.tsx`, `POST /api/flip/partage` et `/photo`) : photos à choisir et télécharger ; texte client (sans lien, ville ni prix d'achat) ; résumé complet pour l'associé.
+- **Prix du vendeur en gros** partout, avec le maximum à payer. Réponse du client (envoyée, plaît, visite, refusée + raison), « presque ça », ce qui bloque, budget conseillé.
+- **Recherches** : clients toutes les 30 min, nouveautés toutes les heures, 8 h-21 h, tout relire 4 fois par jour. Message Telegram direct pour une belle affaire (réglable).
+- **Prix du marché recalculé** (`flip-market.ts`) : vérifié sur 1 974 annonces de particuliers, erreur médiane 13 %, écart médian −1,5 %. Fourchette et voitures comparées visibles. « Si ton client se désiste » compte une revente rapide.
+- Jusqu'à 80 annonces lues en entier par passage complet (avant : 30).
+
 ## 20/12/2026 — Un client refusé = une seule fiche
 - Un deuxième refus au même client créait une fiche de plus : 5 personnes comptaient pour 11 refus dans DEMANDES et les bilans. Regroupé (anciens doublons compris). Test : `demandes-doublons.test.ts`.
 

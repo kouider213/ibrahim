@@ -1,23 +1,25 @@
 // ACHAT-REVENTE AUTO (18/12/2026) — calculs purs, sans réseau ni base (testés par src/tests/flip.test.ts).
 // Règle : un bénéfice affiché = prix de revente PRUDENT (annonces comparables réelles, moins la négociation) − prix demandé − frais.
-// Moins de 5 annonces comparables = pas d'estimation, jamais un chiffre inventé.
+// Moins de 8 annonces du modèle, ou moins de 4 semblables = pas d'estimation, jamais un chiffre inventé.
 
 import { contradictions, foreign, scamSigns, troubles, type CarPass } from './flip-signals.js';
-import { costLines, lezBanned, saleDelay, sumCosts, sumRepairs, type Cost, type Delay, type Fiche, type Repair, type Verdict } from './flip-cost.js';
+import { marketPrice } from './flip-market.js';
+import { costLines, lezBanned, tvaMarge, saleDelay, sumCosts, sumRepairs, type Cost, type Delay, type Fiche, type Repair, type Verdict } from './flip-cost.js';
 
 export type Site = 'autoscout24' | '2ememain';
 export interface Ad {
   id: string; site: Site; url: string; model: string; title: string; price: number; year: number | null; km: number | null;
   fuel: string; city: string; priv: boolean; img?: string; start?: boolean;   // start = « offre à partir de » : prix de départ, pas le vrai prix
-  text?: string; carpass?: string; boite?: string; pro?: boolean;   // pro = garage (absent : pas dit)
+  text?: string; carpass?: string; boite?: string; opts?: string[]; caisse?: string; jour?: string; avis?: number; pro?: boolean;   // pro = garage (absent : pas dit)
 }
-export interface Comp { p: number; y: number; km: number | null; f: string; priv: boolean; id: string; b?: 'a' | 'm' }   // b = boîte automatique ou manuelle
+export interface Comp { p: number; y: number; km: number | null; f: string; priv: boolean; id: string; b?: 'a' | 'm'; u?: string }   // b = boîte automatique ou manuelle
 /** resale = prix de vente prudent (ce qu'il peut vraiment toucher). profit = bénéfice FINAL : tous les frais et les réparations enlevés, avant impôts. */
-export interface Est { resale: number; n: number; sure: boolean; frais: number; profit: number; max: number; affiche: number; rapide: number; bas: number; haut: number; couts: Cost[]; rep: { min: number; max: number; mid: number }; delai: Delay; pire: number; median?: number; client?: number; marche?: number | null }   // client = prix que SON client paie (alors resale = ce prix) ; marche = ce qu'elle vaudrait sans lui
+export interface Est { resale: number; n: number; sure: boolean; frais: number; profit: number; max: number; affiche: number; rapide: number; bas: number; haut: number; couts: Cost[]; rep: { min: number; max: number; mid: number }; delai: Delay; pire: number; median?: number; client?: number; marche?: number | null;
+  marge?: { lo: number; hi: number }; err?: number; garage?: number; moins?: number; tva?: number; net?: number; ref?: Array<{ p: number; y: number; km: number | null; priv: boolean; u?: string }> }   // marge = bénéfice si le prix du marché est plus bas / plus haut de err % ; moins = % des semblables plus chères ; tva, net = s'il est inscrit comme vendeur ; ref = les voitures comparées ; client = prix que SON client paie (alors resale = ce prix) ; marche = ce qu'elle vaudrait sans lui
 export interface FlipCfg { budget: number; kmMax: number; yearMin: number; frais: number; minProfit: number; alerts: boolean; models: string[]; garde: 'rue' | 'prive'; assurance: number;
-  essence: boolean; particulier: boolean; auto: boolean; lez: boolean; distMax: number; impot: number; vite: boolean }   // 19/12 : filtres (distMax 0 = partout), impôt en % (0 = pas compté), vite = alerte immédiate pour une affaire rare
+  essence: boolean; particulier: boolean; auto: boolean; lez: boolean; distMax: number; impot: number; vite: boolean; notif: 'belles' | 'tout' | 'groupe'; inscrit: boolean }   // 19/12 : filtres (distMax 0 = partout), impôt en % (0 = pas compté), vite = alerte immédiate pour une affaire rare
 export const DEFAULT_CFG: FlipCfg = {
-  budget: 4000, kmMax: 180_000, yearMin: 2008, frais: 150, minProfit: 450, alerts: true, garde: 'rue', assurance: 45, essence: false, particulier: false, auto: false, lez: false, distMax: 0, impot: 0, vite: false,   // frais = réserve pour imprévus ; assurance = € par mois
+  budget: 4000, kmMax: 180_000, yearMin: 2008, frais: 150, minProfit: 450, alerts: true, garde: 'rue', assurance: 45, essence: false, particulier: false, auto: false, lez: false, distMax: 0, impot: 0, vite: false, notif: 'belles', inscrit: false,   // frais = réserve pour imprévus ; assurance = € par mois
   models: ['Toyota Yaris', 'Toyota Aygo', 'Volkswagen Polo', 'Renault Clio', 'Dacia Sandero', 'Peugeot 207', 'Peugeot 208', 'Hyundai i10', 'Kia Picanto', 'Ford Fiesta', 'Opel Corsa', 'Citroen C3', 'Suzuki Swift', 'Nissan Micra', 'Fiat Panda', 'Seat Ibiza', 'Skoda Fabia', 'Honda Jazz'],
 };
 
@@ -46,11 +48,11 @@ export function redFlags(raw: string): string[] {
 }
 
 /** Même modèle ? Le site met aussi des annonces sponsorisées d'autres modèles. */
-export function sameModel(model: string, title: string, attr?: string): boolean {
+export function sameModel(model: string, title: string, attr?: string, allow = ''): boolean {
   const want = norm(model).split(' ').slice(1).join(' ');
   if (!want) return false;
   // Autre voiture malgré le même nom : C3 Picasso, C3 Pluriel, Polo Cross, Yaris Verso…
-  const other = /\b(picasso|pluriel|aircross|cross|verso|break|sw|st|rs|gti|opc|cupra|vrs|cc|cabrio\w*|decapotable|grandtour|tourer|van|utilitaire|lichte ?vracht|societe)\b/; if (other.test(norm(title)) && !other.test(want)) return false;
+  const other = /\b(picasso|pluriel|aircross|cross|verso|break|sw|st|rs|gti|opc|cupra|vrs|cc|cabrio\w*|decapotable|grandtour|tourer|van|utilitaire|lichte ?vracht|societe)\b/; if (other.test(norm(title)) && !other.test(`${want} ${norm(allow)}`)) return false;
   if (attr) { const a = norm(attr); if (a === want) return true; if (a && a !== 'autre' && !a.startsWith(`${want} `)) return false; if (a) return true; }
   return new RegExp(`(^|[^a-z0-9])${want.replace(/[^a-z0-9]+/g, '[^a-z0-9]?')}([^a-z0-9]|$)`).test(norm(title));
 }
@@ -59,6 +61,12 @@ export const cleanKm = (km: unknown, year: number | null): number | null => { co
 
 const fuelKey = (f: string) => { const x = norm(f); return /hybr/.test(x) ? 'h' : /dies/.test(x) ? 'd' : /ess|benz|petrol/.test(x) ? 'b' : /elec/.test(x) ? 'e' : ''; };
 export const gear = (b?: string): 'a' | 'm' | undefined => (!b ? undefined : /auto/i.test(b) ? 'a' : /manu/i.test(b) ? 'm' : undefined);
+const BOX_M = /boite (?:de vitesses? )?(?:manuelle?|mecanique)|(?:vitesses?|transmission) manuelles?|handgeschakeld|manuele (?:versnellingsbak|transmissie|bak)|schaltgetriebe|manual gearbox/, BOX_A = /boite (?:de vitesses? )?(?:semi.?)?auto|transmission auto|\bs.?tronic\b|\bdsg\b|tiptronic|steptronic|powershift|\bcvt\b|\bedc\b|\beat ?[68]\b|\bautomaat\b|automatische (?:versnellingsbak|transmissie)|automatikgetriebe/;
+/** La boîte, sans deviner (20/12 : une manuelle proposée pour une automatique) : la case du vendeur et son texte doivent dire pareil, sinon « ? ». */
+export function boxOf(a: { title: string; text?: string; boite?: string }, f?: { boite?: string; text?: string }): 'a' | 'm' | '?' {
+  const b = gear(f?.boite ?? a.boite), t = norm(`${a.title} ${f?.text ?? a.text ?? ''}`), m = BOX_M.test(t), u = BOX_A.test(t), dit = m && !u ? 'm' : u && !m ? 'a' : undefined;
+  return b ? (dit && dit !== b ? '?' : b) : dit ?? '?';
+}
 /** Annonces vraiment comparables : même année à 1 an près, même carburant, ± 60 000 km, sans défaut annoncé. */
 export function comparables(ad: Pick<Ad, 'id' | 'year' | 'km' | 'fuel' | 'price' | 'boite'>, comps: Comp[]): Comp[] {
   if (!ad.year) return [];
@@ -81,28 +89,29 @@ export function kmSlope(c: Comp[]): number {
   for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) { const d = l[i]!.km! - l[j]!.km!; if (Math.abs(d) >= 8000) s.push((l[i]!.p - l[j]!.p) / d); }
   return s.length < 10 ? 0 : Math.max(-0.04, Math.min(0, median(s)));
 }
-const pct = (l: number[], q: number) => { const s = [...l].sort((a, b) => a - b); return s[Math.round((s.length - 1) * q)] ?? 0; };
 type EstAd = Pick<Ad, 'id' | 'year' | 'km' | 'fuel' | 'price' | 'boite'> & { city?: string };
-export function estimate(ad: EstAd, all: Comp[], cfg: Pick<FlipCfg, 'frais' | 'minProfit' | 'garde' | 'assurance'>, x: { fiche?: Fiche; repairs?: Repair[]; own?: number | null; parti?: number | null; ratio?: number | null; client?: number } = {}): Est | null {
-  const found = comparables(ad, all);
+export function estimate(ad: EstAd, all: Comp[], cfg: Pick<FlipCfg, 'frais' | 'minProfit' | 'garde' | 'assurance'> & { inscrit?: boolean }, x: { fiche?: Fiche; repairs?: Repair[]; own?: number | null; parti?: number | null; ratio?: number | null; client?: number } = {}): Est | null {
+  const found = comparables(ad, all), withTva = (l: Cost[], t: number): Cost[] => (cfg.inscrit && t ? [...l, { k: 'tva', label: 'TVA sur ta marge', eur: t, why: '21/121 de la vente moins l\'achat' }] : l);
+  // Inscrit : chaque euro payé en moins à l'achat augmente aussi la TVA → le prix maximum se calcule sur la marge avec TVA
+  const maxPrice = (vente: number, frais: number, rep: number): number => { const f = cfg.inscrit ? frais - tvaMarge(vente, ad.price) : frais, k = cfg.inscrit ? 100 / 121 : 1; return Math.max(0, r50(vente - (f + rep + cfg.minProfit) / k)); };
   // Un client a déjà donné son prix : la revente est connue, pas besoin d'annonces semblables pour la chiffrer
   if (x.client) {
-    const { client, ...y } = x, m = estimate(ad, all, cfg, y), reps = x.repairs ?? [], rp = sumRepairs(reps), jours = 10 + (reps.length ? 6 : 0), cl = costLines(cfg, jours, x.fiche, reps, ad.city), f = sumCosts(cl);
-    return { resale: client, affiche: client, rapide: client, client, marche: m?.resale ?? null, n: found.length, sure: true, frais: f, couts: cl, rep: rp, delai: { jours, why: ['ton client attend déjà', ...(reps.length ? ['temps des réparations'] : [])] }, profit: client - ad.price - f - rp.mid,
-      max: Math.max(0, r50(client - f - rp.mid - cfg.minProfit)), bas: m?.bas ?? client, haut: m?.haut ?? client, pire: client - ad.price - sumCosts(costLines(cfg, 30, x.fiche, reps, ad.city)) - rp.max, ...(m?.median ? { median: m.median } : {}) };
+    const { client, ...y } = x, m = estimate(ad, all, cfg, y), reps = x.repairs ?? [], rp = sumRepairs(reps), jours = 10 + (reps.length ? 6 : 0), tva = tvaMarge(client, ad.price), cl = withTva(costLines(cfg, jours, x.fiche, reps, ad.city, ad), tva), f = sumCosts(cl), gain = client - ad.price - f - rp.mid;
+    return { resale: client, affiche: client, rapide: client, client, marche: m?.resale ?? null, n: found.length, sure: true, frais: f, couts: cl, rep: rp, delai: { jours, why: ['ton client attend déjà', ...(reps.length ? ['temps des réparations'] : [])] }, profit: gain, tva, net: cfg.inscrit ? gain : gain - tva, ...(m ? { err: m.err!, garage: m.garage!, moins: m.moins!, ref: m.ref! } : {}),
+      max: maxPrice(client, f, rp.mid), bas: m?.bas ?? client, haut: m?.haut ?? client, // Le pire : il se désiste et il faut la revendre vite, au prix du marché
+      pire: Math.min(client, m?.rapide ?? client) - ad.price - sumCosts(withTva(costLines(cfg, 40, x.fiche, reps, ad.city, ad), tva)) - rp.max, ...(m?.median ? { median: m.median } : {}) };
   }
-  if (found.length < 5) return null;
-  // Chaque annonce est ramenée au kilométrage de celle-ci (± 15 % au plus)
-  const k = ad.km ? kmSlope(found) : 0, c = found.map(y => ({ ...y, p: y.km && ad.km ? Math.max(y.p * 0.85, Math.min(y.p * 1.15, y.p + k * (ad.km - y.km))) : y.p }));
-  // Il revend en particulier : prix des particuliers si on en a assez, sinon prix de tous −10 % (un garage vend plus cher, avec garantie).
-  const priv = c.filter(y => y.priv);
-  let ask = priv.length >= 5 ? median(priv.map(y => y.p)) : Math.min(median(c.map(y => y.p)) * 0.9, priv.length >= 3 ? median(priv.map(y => y.p)) : Infinity);
-  const med = x.fiche?.median; if (med && med > 300) ask = Math.min(ask, med);   // prix moyen affiché par AutoScout24 : jamais au-dessus
+  if (!ad.year) return null;
+  const box = gear(ad.boite), m = marketPrice({ id: ad.id, year: ad.year, km: ad.km, fuel: ad.fuel, ...(box ? { b: box } : {}) }, all.filter(y => !(y.p === ad.price && y.km === ad.km && y.y === ad.year)));
+  if (!m || found.length < 4) return null;   // trop peu de voitures semblables : jamais un chiffre inventé
+  // Il revend en particulier : prix d'un particulier, jamais celui d'un garage (plus cher, avec garantie)
+  let ask = m.prix; const med = x.fiche?.median; if (med && med > 300) ask = Math.min(ask, med);   // prix moyen affiché par AutoScout24 : jamais au-dessus
   const resale = r50(ask * 0.95 * (x.ratio ?? 1));   // l'acheteur négocie ; ratio = ce que ses vraies ventes ont donné par rapport aux prévisions (dès 3)
-  const repairs = x.repairs ?? [], rep = sumRepairs(repairs), delai = saleDelay(ad, found.length, x.fiche, repairs, x.own, x.parti), couts = costLines(cfg, delai.jours, x.fiche, repairs, ad.city), frais = sumCosts(couts), rapide = r50(resale * 0.92);
-  const slow = sumCosts(costLines(cfg, Math.round(delai.jours * 1.7), x.fiche, repairs, ad.city));
-  return { resale, n: found.length, sure: found.length >= 10, frais, couts, rep, delai, profit: resale - ad.price - frais - rep.mid, max: Math.max(0, r50(resale - frais - rep.mid - cfg.minProfit)),
-    affiche: Math.max(resale, r50(ask * 1.03)), rapide, bas: r50(pct(c.map(y => y.p), 0.25)), haut: r50(pct(c.map(y => y.p), 0.75)), pire: rapide - ad.price - slow - rep.max, ...(med ? { median: med } : {}) };
+  const repairs = x.repairs ?? [], rep = sumRepairs(repairs), delai = saleDelay(ad, m.n, x.fiche, repairs, x.own, x.parti), tva = tvaMarge(resale, ad.price), couts = withTva(costLines(cfg, delai.jours, x.fiche, repairs, ad.city, ad), tva), frais = sumCosts(couts), rapide = r50(resale * 0.92);
+  const slow = sumCosts(withTva(costLines(cfg, Math.round(delai.jours * 1.7), x.fiche, repairs, ad.city, ad), tva)), profit = resale - ad.price - frais - rep.mid, err = Math.min(0.35, Math.max(0.06, m.err * 1.15)), lo = Math.round(profit - resale * err), hi = Math.round(profit + resale * err);
+  return { resale, n: found.length, sure: found.length >= 8 && m.n >= 15 && m.priv >= 4, frais, couts, rep, delai, profit, max: maxPrice(resale, frais, rep.mid),
+    affiche: Math.max(resale, r50(ask * 1.03)), rapide, bas: r50(m.bas), haut: r50(m.haut), pire: Math.min(lo, rapide - ad.price - slow - rep.max), ...(med ? { median: med } : {}),
+    marge: { lo, hi }, err, garage: r50(m.garage), moins: Math.round(found.filter(c => c.p > ad.price).length / found.length * 100), tva, net: cfg.inscrit ? profit : profit - tva, ref: m.ref.slice(0, 6).map(({ p, y, km, priv, u }) => ({ p, y, km, priv, ...(u ? { u } : {}) })) };
 }
 
 /** Prix du marché, pour repérer une annonce trop belle : le prix du client ne dit rien de la valeur de la voiture. */
@@ -120,11 +129,12 @@ export function verdict(a: Ad, e: Est | null, flags: string[], checked: boolean,
   if (flags.length) return { k: 'non', titre: 'Laisse tomber', why: `${flags[0]![0]!.toUpperCase()}${flags[0]!.slice(1)}.` };
   if (repairs.some(r => r.grave)) return { k: 'non', titre: 'Trop risqué', why: `${repairs.find(r => r.grave)!.label} : la facture peut manger tout le bénéfice.` };
   const scam = scamSigns(`${a.title}\n${fiche?.text ?? ''}`); if (scam.length) return { k: 'non', titre: 'Signe d\'arnaque', why: `${scam[0]}.` };
-  if (!e) return { k: 'verifier', titre: 'Pas assez d\'annonces pour la chiffrer', why: 'Moins de 5 voitures semblables en vente : je préfère ne pas inventer un prix.' };
+  if (!e) return { k: 'verifier', titre: 'Pas assez d\'annonces pour la chiffrer', why: 'Trop peu de voitures semblables en vente : je préfère ne pas inventer un prix.' };
   if (lezBanned(a, fiche?.euro, fiche?.lez)) return { k: e.profit >= minProfit * 1.5 ? 'verifier' : 'non', titre: 'Interdite à Bruxelles', why: 'Elle ne peut plus rouler dans la zone de basses émissions : à revendre ailleurs, et plus lentement.' };
   if (e.profit >= minProfit && a.price < refOf(e) * 0.5) return { k: 'verifier', titre: 'Trop belle pour être vraie', why: 'Moins de la moitié de son prix : gros défaut ou arnaque possible.' };
   if (e.profit >= minProfit && (!checked || !e.sure || !a.km || a.start)) return { k: 'verifier', titre: 'Intéressante, à vérifier', why: a.start ? 'Le prix affiché est un prix de départ.' : !a.km ? 'Le kilométrage manque.' : !checked ? 'L\'annonce n\'a pas encore été lue en entier.' : `Seulement ${e.n} voitures semblables pour comparer.` };
   if (e.client && e.profit >= minProfit && clientDoubt(e, a.km)) return { k: 'verifier', titre: 'Ton client peut refuser', why: `${clientDoubt(e, a.km)}. Montre-lui l'annonce avant d'acheter.` };
+  if (!e.client && e.marge && e.profit >= minProfit && e.marge.lo < 0) return { k: 'verifier', titre: 'Bénéfice fragile', why: `Le prix du marché se devine à ${Math.round(e.err! * 100)} % près : tu peux gagner ${eur(e.marge.hi)} comme perdre ${eur(-e.marge.lo)}. Négocie d'abord.` };
   const souci = troubles(fiche?.text ?? '')[0] ?? repairs.find(r => ['symptome', 'voyant_moteur', 'demarrage'].includes(r.id))?.quote, loin = foreign(fiche), doute = contradictions(a, fiche?.text ?? '')[0];
   if (e.profit >= minProfit && doute) return { k: 'verifier', titre: 'Annonce pas claire', why: `${doute}.` };
   if (e.profit >= minProfit && souci) return { k: 'verifier', titre: 'Un souci est annoncé', why: `« ${souci} » : fais-le chiffrer par un garage avant d'acheter.` };

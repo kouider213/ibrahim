@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { requireMobileAuth } from '../middleware/auth.js';
-import { FlipError, flipAct, flipAdd, flipAnalyse, flipCote, flipDeal, flipDeals, flipHide, flipScan, flipScanning, flipShow, flipUnhide, flipView, setFlipCfg } from '../../integrations/flip.js';
-import { orderDel, orderHide, orderStart } from '../../integrations/flip-order.js';
+import { FlipError, flipAct, flipAdd, flipAnalyse, flipCote, flipDeal, flipDeals, flipHide, flipPartage, flipPhoto, flipScan, flipScanning, flipShow, flipUnhide, flipView, setFlipCfg } from '../../integrations/flip.js';
+import { orderDel, orderHide, orderStart, orderStatut, readWish } from '../../integrations/flip-order.js';
 import { contractPdf, registerXlsx, saleAd } from '../../integrations/flip-docs.js';
 import { assocActive, assocName } from '../../auth/associate.js';
 
@@ -24,8 +24,14 @@ router.post('/scan', on(async () => { const already = flipScanning(); if (!alrea
 router.post('/analyse', on(async b => { const r = await Promise.race([flipAnalyse(b), new Promise<null>(x => setTimeout(() => x(null), 20_000))]); return r ? { offer: await flipShow(r) } : { pending: true }; }));
 // Recherche pour un client : part en fond, la page redemande l'état
 router.post('/client', on(async b => { const { order, done } = await orderStart(b); done.catch(e => console.error('[flip] client', e instanceof Error ? e.message : e)); return { id: order.id }; }));
+// « A3 2017 toit ouvrant cuir max 12k » → formulaire rempli tout seul
+router.post('/client/lire', on(async b => readWish(String(b['texte'] ?? '').slice(0, 300))));
+router.post('/client/:id/statut', on((b, p) => orderStatut(p['id']!, String(b['offre'] ?? ''), b['s'] ?? '', b['why'])));
 router.post('/client/:id/supprimer', on(async (_b, p) => { await orderDel(p['id']!); return { ok: true }; }));
 router.post('/hide', on(async b => { if (b['order']) { await orderHide(String(b['order']), String(b['id'] ?? '')); return { ok: true }; } await flipHide(String(b['id'] ?? '')); return { ok: true }; }));
+// Photos et textes à envoyer (client ou associé)
+router.post('/partage', on(b => flipPartage(b)));
+router.post('/photo', on(b => flipPhoto(b['u'])));
 router.post('/unhide', on(() => flipUnhide()));
 router.post('/cote', on(b => flipCote(b)));
 // Documents : annonce prête, contrat PDF (rien n'est gardé), registre Excel
