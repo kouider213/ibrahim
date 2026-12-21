@@ -1057,6 +1057,22 @@ async function findPub(jobId?: string): Promise<StudioJob | null> {
   return (jobId ? pubs.find(j => j.id === jobId) : pubs.find(j => Date.now() - Date.parse(j.updatedAt) < 7 * 86_400_000)) ?? null;
 }
 
+export interface PubRefusal { id: string; title: string; reason: string; at: string }
+const REFUS_KEY = 'pub:refus';
+export async function pubRefusals(): Promise<PubRefusal[]> {
+  const { kvGet } = await import('../integrations/app-store.js');
+  try { return JSON.parse((await kvGet(REFUS_KEY)) ?? '[]') as PubRefusal[]; } catch { return []; }
+}
+async function rememberRefusal(id: string, title: string, reason: string): Promise<void> {
+  const { kvSet } = await import('../integrations/app-store.js');
+  await kvSet(REFUS_KEY, JSON.stringify([{ id, title, reason, at: new Date().toISOString() }, ...(await pubRefusals()).filter(r => r.id !== id)].slice(0, 20)));
+}
+/** Pour le rédacteur : ce que Kouider a refusé (90 jours). */
+export const refusalFact = (l: PubRefusal[], now = Date.now()): string => {
+  const r = l.filter(x => now - Date.parse(x.at) < 90 * 86_400_000).slice(0, 8);
+  return r.length ? `\nPUBS REFUSÉES PAR KOUIDER (ne refais pas ces erreurs) : ${r.map(x => `« ${x.title} » → ${x.reason}`).join(' ; ')}` : '';
+};
+
 /** video_studio action=publish_tiktok : job_id (sinon la dernière pub), at (ISO = plus tard), decline (= ne pas publier). */
 export async function publishPubTool(input: Record<string, unknown>): Promise<string> {
   const job = await findPub(input['job_id'] ? String(input['job_id']) : undefined);
@@ -1064,6 +1080,20 @@ export async function publishPubTool(input: Record<string, unknown>): Promise<st
   const slots = (await pubSlots()).filter(s => s.jobId !== job.id);
   if (input['decline'] === true) {
     await savePubSlots(slots);
+    const reason = String(input['reason'] ?? '').replace(/\s+/g, ' ').trim().slice(0, 160);
+    if (reason) {
+      if (/pas maintenant|plus tard/i.test(reason)) return `👍 Compris, elle est bien mais pas maintenant. « ${job.title} » reste dans la page MONTAGE : dis « publie la pub sur TikTok » quand tu veux.`;
+      await rememberRefusal(job.id, job.title, reason);
+      return `👍 Noté : « ${reason} ». J'en tiens compte pour les prochaines pubs.`;
+    }
+    // 21/12 : pub refusée sans raison = la suivante refaisait la même erreur → une question à boutons, une seule fois par pub
+    if (!(await pubRefusals()).some(r => r.id === job.id)) {
+      const { createDecision } = await import('../integrations/conscience.js');
+      const why = (label: string, r: string) => ({ label, tool: 'video_studio', input: { action: 'publish_tiktok', job_id: job.id, decline: true, reason: r } });
+      await createDecision(`👍 Je ne publie pas « ${job.title} ». Qu'est-ce qui n'allait pas ? Je m'en sers pour la prochaine.`, [
+        why('⏱️ Trop longue', 'trop longue'), why('🖼️ Les images ou les voitures', 'les images ou les voitures'),
+        why('✍️ Le texte ou l\'idée', 'le texte ou l\'idée'), why('🕒 Elle est bien, mais pas maintenant', 'pas maintenant')]).catch(e => console.warn('[pub] question refus', e));
+    }
     return `👍 Je ne publie pas « ${job.title} ». Elle reste dans la page MONTAGE si tu changes d'avis (« publie la pub sur TikTok »).`;
   }
   if ((await postedPubIds()).some(p => p.id === job.id)) { await savePubSlots(slots); return `ℹ️ « ${job.title} » est déjà publiée sur TikTok.`; }
