@@ -8,6 +8,8 @@
 //    pubmg/engine.html), le VPS fait voix naturelle + animation + 2 versions (avec / sans musique) → /api/call/pub-mg-done.
 // 3. SA PUB à lui (sa musique) : Telegram (« ma pub », ou n'importe quelle vidéo quand il a dit « je t'envoie ma pub ») ou page
 //    MONTAGE → même suite qu'une pub de Dzaryx : légende, choix publier maintenant / au meilleur moment / non, suivi des vues.
+import { ORIGIN, type Cond } from '../integrations/agencies-core.js';
+import { currentCond, falseClaims, pubFoot, trueAdvantages } from './pub-cond.js';
 import { randomUUID } from 'crypto';
 import { askJson } from '../integrations/pro-doc.js';
 import { kvGet, kvSet } from '../integrations/app-store.js';
@@ -169,7 +171,7 @@ export const DISPO_RE = /\b(dispo(nible)?s?|il (en )?reste|derni[eè]res? (place
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
 /** Script sûr : types connus, scène hook en 1er et cta en dernier, repères présents dans la voix (sinon le rendu s'arrête). */
-export function cleanScript(raw: Partial<Script>): Script {
+export function cleanScript(raw: Partial<Script>, cond: Cond = ORIGIN): Script {
   const seen = new Set<string>();
   let scenes = (Array.isArray(raw.scenes) ? raw.scenes : []).filter(s => s && TYPES.includes(String(s.type)) && String(s.say ?? '').trim())
     .map((s, i) => {
@@ -221,7 +223,7 @@ export function cleanScript(raw: Partial<Script>): Script {
             o['type0'] = cue(o['type0'], 0); o['type1'] = cue(o['type1'], 1); o['rcue'] = cue(o['rcue'], 2);
             if (words.indexOf(String(o['type1'])) <= words.indexOf(String(o['type0']))) { o['type0'] = words[0] ?? 'fik'; o['type1'] = fb(1); }
             const r = Array.isArray(o['results']) ? (o['results'] as unknown[][]).filter(Array.isArray) : [];
-            o['results'] = [['fikconciergerie.com', String(r[0]?.[1] ?? 'Fik Conciergerie — Location voiture Oran sans caution').slice(0, 60), String(r[0]?.[2] ?? "Ta voiture t'attend à l'aéroport d'Oran.").slice(0, 90)],
+            o['results'] = [['fikconciergerie.com', String(r[0]?.[1] ?? `Fik Conciergerie — Location voiture Oran${cond.deposit ? '' : ' sans caution'}`).slice(0, 60), String(r[0]?.[2] ?? "Ta voiture t'attend à l'aéroport d'Oran.").slice(0, 90)],
               ['annonces', String(r[1]?.[1] ?? 'Location voiture Oran — annonces').slice(0, 60), String(r[1]?.[2] ?? 'Contactez chaque loueur pour connaître ses conditions.').slice(0, 90)]];
             o['taps'] = [[o['rcue'], 50, 27]];
           }
@@ -246,14 +248,14 @@ export function cleanScript(raw: Partial<Script>): Script {
       if (o.type === 'photo' && !o['l1']) o['l1'] = (say.split(/[,.:!?]/)[0] ?? '').toUpperCase().split(/\s+/).slice(0, 3).join(' ');
       return o;
     }).filter(o => !DISPO_RE.test([o.say, o['l1'], o['l2'], o['sub'], o['title'], o['foot'], JSON.stringify(o['rows'] ?? ''), JSON.stringify(o['badge'] ?? ''), o['over'], o['ntext'], o['ntitle'], o['query'], JSON.stringify(o['results'] ?? ''), JSON.stringify(o['msgs'] ?? '')].join(' ')) || o.type === 'cta')
-    .map(o => o.type === 'cta' && DISPO_RE.test(`${o.say} ${o['l1'] ?? ''} ${o['l2'] ?? ''} ${o['foot'] ?? ''}`) ? { ...o, say: 'Réserve maintenant sur fik conciergerie point com.', l1: 'RÉSERVE', l2: '', foot: "Sans caution · Km illimité · Aéroport d'Oran" } : o)
+    .map(o => o.type === 'cta' && DISPO_RE.test(`${o.say} ${o['l1'] ?? ''} ${o['l2'] ?? ''} ${o['foot'] ?? ''}`) ? { ...o, say: 'Réserve maintenant sur fik conciergerie point com.', l1: 'RÉSERVE', l2: '', foot: pubFoot(cond) } : o)
     .slice(0, 10);
   if (scenes[0]?.type !== 'hook' && scenes[0]?.type !== 'pov') {   // une histoire dans le téléphone commence par un écran pov
     const first = scenes[0];
     if (first) { first.type = 'hook'; first['l1'] = first['l1'] ?? first.say.toUpperCase().split(/\s+/).slice(0, 2).join(' '); first['l2'] = first['l2'] ?? ''; first['cues'] = first.say.split(/\s+/).map(norm).filter(w => w.length >= 3).slice(0, 3); }
   }
   if (scenes.length && scenes[scenes.length - 1]!.type !== 'cta')
-    scenes.push({ k: 'cta', type: 'cta', say: 'Réserve maintenant sur fik conciergerie point com.', l1: 'RÉSERVE', foot: "Sans caution · Km illimité · Aéroport d'Oran" });
+    scenes.push({ k: 'cta', type: 'cta', say: 'Réserve maintenant sur fik conciergerie point com.', l1: 'RÉSERVE', foot: pubFoot(cond) });
   scenes = scenes.filter((s, i) => s.type !== 'hook' || i === 0).filter((s, i, a) => s.type !== 'cta' || i === a.length - 1);
   return { title: String(raw.title ?? 'Pub FIK').slice(0, 70), caption: String(raw.caption ?? '').slice(0, 1500),
     hashtags: (Array.isArray(raw.hashtags) ? raw.hashtags : []).map(h => `#${String(h).replace(/^#+/, '').replace(/\s+/g, '')}`).filter(h => h.length > 1 && !/20(1\d|2[0-5])/.test(h)).slice(0, 8), scenes };
@@ -275,7 +277,10 @@ export async function writeScript(input: Record<string, unknown>): Promise<{ scr
     : /question (d.un |de )?client|whatsapp/i.test(idea) ? 'question' : '');
   const fmt = FORMATS.find(x => x.id === (asked || concept?.format)) ?? SHORT_FORMATS[Math.floor(Math.random() * SHORT_FORMATS.length)]!;
   const long = wantsLong(idea, asked);
-  const raw = await askJson<Partial<Script>>(SYS, `${await facts()}
+  const { cond, ages } = await currentCond();
+  const said = (x: Script) => falseClaims(`${x.title} ${x.caption} ${x.hashtags.join(' ')} ${JSON.stringify(x.scenes)}`, cond, ages);
+  const write = async (fix = ''): Promise<Script> => { const raw = await askJson<Partial<Script>>(SYS, `${await facts()}
+AVANTAGES À DIRE (les seuls vrais aujourd'hui) : ${trueAdvantages(cond).join(', ')}. Une ancienne pub ou un ancien chiffre qui dit autre chose n'est plus valable.${fix}
 
 ${concept ? `IDÉE CHOISIE PAR KOUIDER : « ${concept.title} » — ${concept.pitch}. Angle : ${concept.angle}. 1re phrase : « ${concept.hook} ».` : idea ? `Consigne de Kouider (corrige l'orthographe, garde son sens) : « ${idea} »` : 'Pas de consigne : choisis la pub la plus forte pour le moment.'}
 Format : ${fmt.name} — ${fmt.how}.
@@ -283,11 +288,14 @@ Format : ${fmt.name} — ${fmt.how}.
 ${sceneGuide(long)}
 ${await carRotation()}
 
-Exemple de scène check : {"k":"ben","type":"check","bg":"car:jumpy","say":"Siège bébé sur demande. Kilométrage illimité. Sans caution.","title":"POUR <span class='gold'>VOUS</span>","rows":[["SIÈGE BÉBÉ","siege"],["KM ILLIMITÉ","kilometrage"],["SANS CAUTION","sans"]]}
+Exemple de scène check : {"k":"ben","type":"check","bg":"car:jumpy","say":"Siège bébé sur demande. Clim et chauffage. Service sept jours sur sept.","title":"POUR <span class='gold'>VOUS</span>","rows":[["SIÈGE BÉBÉ","siege"],["CLIM ET CHAUFFAGE","clim"],["SERVICE 7J/7","service"]]}
 
 JSON : {"title":"titre court","caption":"légende TikTok (2-3 lignes, tutoiement, accroche + appel à réserver, emojis sobres, AUCUN numéro de téléphone, aucune contrainte)","hashtags":["5 à 7 hashtags sans #"],"scenes":[…]}`, 4000);
-  const script = cleanScript(raw);
-  if (!long) script.scenes = shorten(script.scenes);
+  const x = cleanScript(raw, cond); if (!long) x.scenes = shorten(x.scenes); return x; };
+  let script = await write();
+  let bad = said(script);
+  if (bad.length) { script = await write(`\nINTERDIT, ce n'est plus vrai : ${bad.join(', ')}.`); bad = said(script); }
+  if (bad.length) { console.warn('[pub-mg] conditions fausses 2 fois :', bad.join(', ')); script.scenes = []; }   // jamais une pub qui ment → « script raté, réessaie »
   console.log(`[pub-mg] script ${long ? 'long' : 'court'} : ${script.scenes.length} scènes, ${wordsOf(script.scenes)} mots`);
   return { script, concept, fmt, idea };
 }

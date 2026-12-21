@@ -1144,6 +1144,12 @@ async function publishNow(job: StudioJob): Promise<string> {
   // 01/12 : dernier contrôle avant de poster — jamais deux fois la même vidéo sur le compte
   const dup = await sameVideoAs(job, 'posted').catch(() => null);
   if (dup) { await dropPubSlots(job.id).catch(() => {}); return dupText(job.title, dup); }
+  // 21/12 : conditions changées depuis la fabrication → une vidéo ne se corrige pas, on ne publie pas une promesse fausse
+  const { currentCond, falseClaims } = await import('./pub-cond.js');
+  const now = await currentCond();
+  const script = await (await import('../integrations/app-store.js')).kvGet(`pub:mg:meta:${job.id}`).catch(() => null);
+  const old = falseClaims(`${job.title} ${job.caption ?? ''} ${script ?? ''}`, now.cond, now.ages);
+  if (old.length) return `⚠️ Je n'ai pas publié « ${job.title} » : elle dit ${old.join(', ')}, et ce n'est plus vrai depuis que tu as changé tes conditions. Dis « crée une pub » et j'en fais une avec les nouvelles.`;
   const { cloudEmit, isCloudPcOnline } = await import('../actions/handlers/cloudpc-relay.js');
   if (!isCloudPcOnline()) return '❌ Le PC cloud ne répond pas : je n\'ai pas pu publier. Réessaie dans un moment (« publie la pub sur TikTok »).';
   const base = (job.caption ?? '').trim();
