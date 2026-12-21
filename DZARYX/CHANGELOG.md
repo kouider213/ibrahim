@@ -10,6 +10,10 @@
 
 
 
+
+## 2026-12-21 — « FIK à moi seul » aussi côté Kouider
+- Bilan de semaine (`semaine-plus.ts`) : associé seulement si `assocInFik()`.
+- Outils `equipe_fik`, `partage_fik`, `acces_associe` : avec le réglage, réponse claire « tout est à toi » au lieu de proposer un partage.
 ## 2026-12-20 — Réglage « FIK à moi seul » ; ville + partenaires de la ville à l'ajout d'une voiture (app v431)
 - `assoc:config.fik_off` (Réglages › Associé › « FIK à moi seul ») : le compte associé reste, avec seulement discuter / ses rappels / ses notes / météo / recherche (`FIK_OFF_ROUTES`, `FIK_OFF_TOOLS`), cerveau neutre `fikOffSystem()` sans FIK, aucune notification FIK, `assocPeriodAt` → null (aucun 50/50), `assocInFik()` remplace `assocActive()` dans flip, tâches, équipe, partenaires, options, audit. App : associé → pages Parler/Écrire seules (`lite`), Kouider → plus aucun bouton de partage (active=false côté app). Test `fik-sans-karim.test.ts`.
 - PARC › Ajouter une voiture : la ville est toujours affichée (Oran seule → renvoi vers AGENCES) et « À qui est la voiture ? » ne propose que les partenaires de la ville choisie (+ ceux dont la ville n'est pas encore dans AGENCES) ; ville changée → partenaire d'une autre ville retiré.

@@ -191,8 +191,8 @@ export async function buildWeekPlan(send = true): Promise<string> {
   const nf = (x: number) => x.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
   const delta = (a: number | null, b: number | null, u = '') => a == null || b == null ? '' : a > b ? ` (↗ ${nf(b)}${u} avant)` : a < b ? ` (↘ ${nf(b)}${u} avant)` : ' (=)';
 
-  const ac = (await import('../auth/associate.js')).assocCfg();
-  const assoc = ac.active ? `${ac.name} est son associé FIK (il peut lui déléguer des tâches FIK, jamais le snus ni sa vie privée)` : 'il travaille SEUL sur FIK (aucun associé)';
+  const { assocCfg, assocInFik } = await import('../auth/associate.js'), ac = assocCfg();
+  const assoc = assocInFik() ? `${ac.name} est son associé FIK (il peut lui déléguer des tâches FIK, jamais le snus ni sa vie privée)` : 'il travaille SEUL sur FIK (aucun associé)';
   const actions = await ai([
     `Tu es le bras droit et coach de Kouider. Voici SA semaine qui se termine, en vrais chiffres :`,
     factsText(f),
