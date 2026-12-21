@@ -4,6 +4,7 @@
 // d'incident par jour (au-delà : alerte écrite seulement). Si la base ne répond pas, on se rabat sur la mémoire du process.
 import { kvGet, kvSet } from '../integrations/app-store.js';
 import { queueTelegramMessage } from './tg-outbox.js';
+import { isDbOutage } from '../integrations/db-breaker.js';
 import { emitProactive } from './mobile-push.js';
 
 const REPEAT_H  = 3;
@@ -45,6 +46,8 @@ async function decide(key: string, repeatH = REPEAT_H): Promise<'call' | 'alert'
  */
 export async function reportIncident(key: string, spoken: string, detail?: string | null): Promise<void> {
   try {
+    // 21/12 : erreur imprévue due à la base coupée = pas un bug à lui signaler (le veilleur du VPS prévient si la panne dure)
+    if (/^(crash|rejection):/.test(key) && isDbOutage(`${key} ${detail ?? ''}`)) { console.warn('[incident] base coupée, pas d\'alerte'); return; }
     // 01/12 : problème déjà connu de Kouider et qui dépend de lui (espace Google plein) → 1 fois par semaine, pas chaque nuit à 2h
     const chronic = /espace Google (est )?plein|storageQuotaExceeded|storage quota/i.test(`${spoken} ${detail ?? ''}`);
     const what = await decide(chronic ? 'chronic:google-full' : incidentKey(key), chronic ? 7 * 24 : REPEAT_H);

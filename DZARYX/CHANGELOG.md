@@ -1,3 +1,7 @@
+## 2026-12-21 — Une coupure de la base ne passe plus pour des tâches « plantées »
+- 14h44-14h49 (Bruxelles) : Supabase injoignable (522) → 2 fausses alertes « grand-coach / taches a planté ». Le garde-fou notait le 1er échec dans la base… coupée.
+- `isDbOutage()` (`db-breaker.ts`) : tâche qui repasse dans 20 min = silence ; tâche plus rare = un seul message clair ; les vrais bugs alertent toujours. Page d'erreur HTML remplacée par une erreur courte. Test `base-en-panne.test.ts`.
+
 ## 20/12/2026 — Livre « Partis de rien » dans Dzaryx (serveur) + AGENCES, PARC, Karim par ville, âge libre, conditions par partenaire et par offre (app v428)
 - **Livre** (`livre.ts`) : 20 parcours + 2 bonus, PDF + un vocal par chapitre. Contenu privé dans le bucket Supabase « livre », jamais dans le dépôt. « je me suis arrêté page 50, le prochain chapitre », « le chapitre suivant », « le chapitre sur Rockefeller », « où j'en suis dans le livre », « envoie-moi le livre en PDF » → réponse du code ; une question sur un parcours → le cerveau reçoit le chapitre.
 - **Âge minimum** : boutons dès 18 ans + case libre (18 à 80) dans PARC (toutes les voitures et chaque voiture) et dans les conditions des villes/pays. Avant, la fiche d'une voiture ne proposait que 21 ans et plus.

@@ -29,6 +29,19 @@ for (const [x, d] of [['من 29 حتي 2\n29ديسمبر حتي 2 جا نفى', 
   assert.equal(ND.startDay(x, now), d, x);
 assert.ok(ND.isFull('du 28 au 3 janvier', now)); assert.ok(!ND.isFull('du 5 au 12 janvier', now));
 for (const l of ['fr', 'en', 'arabe', 'darija_ar', 'darija_latin'] as const) { assert.ok(ND.FULL_RE.test(ND.fullText(l)), l); assert.ok(!ND.claimsAvailability(ND.fullText(l)), l); }
+// 21/12 : page d'erreur 522 → erreur propre, reconnue comme une coupure ; jamais une vraie erreur de tâche
+const { makeBreakerFetch, isDbOutage } = await import('../integrations/db-breaker.js');
+let bk = 522;
+const bf = makeBreakerFetch(async () => new Response(bk === 200 ? '[]' : '<!DOCTYPE html><title>supabase.co | 522</title>', { status: bk }));
+assert.ok(isDbOutage((await (await bf('https://x')).json() as { message: string }).message), '522 → coupure');
+assert.ok(isDbOutage('app_kv gc:sent:principes:2026-12-21: TypeError: fetch failed (base injoignable)'));
+assert.ok(isDbOutage('app_kv perso:taches:lieu: lecture en erreur juste avant, rien écrit pour ne pas effacer les vraies données'));
+for (const m of ['Request failed with status code 400', 'timeout of 15000ms exceeded', 'TypeError: fetch failed', "Cannot read properties of undefined (reading 'x')"]) assert.ok(!isDbOutage(m), m);
+const { reportIncident } = await import('../notifications/incident-call.js');
+await reportIncident('rejection:x', 'Erreur imprévue', 'app_kv a: TypeError: fetch failed (base injoignable)');
+assert.equal((await takeTelegramMessages('kouider')).length, 0, 'coupure : pas de message');
+await reportIncident('rejection:vrai', 'Erreur imprévue', 'Cannot read properties of undefined');
+assert.equal((await takeTelegramMessages('kouider')).length, 1, 'vrai bug : message');
 console.log('✅ base-en-panne OK');
 process.exit(0);
 }

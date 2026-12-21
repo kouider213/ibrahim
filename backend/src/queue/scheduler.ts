@@ -48,6 +48,7 @@ import { jobDailyRecapCall, jobMailReplyCall, jobRentalEveCall } from './jobs/ca
 import { jobCarPapersCall } from '../integrations/car-papers.js';
 import { checkTgcallAlive } from '../notifications/tgcall-watch.js';
 import { reportIncident } from '../notifications/incident-call.js';
+import { isDbOutage } from '../integrations/db-breaker.js';
 import { jobMissions } from '../integrations/missions.js';
 import { jobMeetingPrep } from '../integrations/meeting-prep.js';
 import { jobIntentions } from '../integrations/intentions.js';
@@ -1131,6 +1132,13 @@ async function runJob(name: string, slot: string): Promise<void> {
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     console.error(`[scheduler] ❌ ${name} failed:`, msg);
+    if (isDbOutage(msg)) {
+      // Base coupée : tgcall/watchdog.py prévient déjà si ça dure. Tâche qui repasse dans ≤ 20 min → rien à dire ; sinon un seul message clair.
+      const next = crons.find(c => c.name === name)?.nextRun();
+      if (next && next.getTime() - Date.now() <= 20 * 60_000) { console.warn(`[scheduler] ${name} : base coupée, on attend l'essai suivant`); return; }
+      void reportIncident('db-outage', `Petite coupure de ma base de données : la tâche « ${name} » n'a pas pu se faire cette fois.`, `Coupure de la base (pas un bug de la tâche) :\n${msg.slice(0, 200)}`);
+      return;
+    }
     if (await firstTransientFailure(name, msg)) return;
     // Crédit Claude vide : déjà signalé une fois (alerte « recharge ») → pas d'appel « tâche plantée » par tâche (24/10)
     if (/credit balance|purchase credits/i.test(msg)) return;
