@@ -607,16 +607,49 @@ async def comment_reply(video: str, name: str, comment: str, text: str, dry: boo
 PROFILE = 'https://www.tiktok.com/@fik_conciergerie'
 
 
-async def recent() -> dict:
-    """27/11 : les DERNIÈRES vidéos du profil avec leurs chiffres (Studio ne donne que les plus vues → la pub d'hier manquait)."""
-    async with LOCK:
-        async with Page(PROFILE, PROFILE) as p:
-            bodies = await _capture(p, PROFILE, '/api/post/item_list/', 18)
+STUDIO_CONTENT = 'https://www.tiktok.com/tiktokstudio/content'
+
+
+def _int(v) -> int:
+    try:
+        return int(v or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def _studio_items(bodies: list[dict]) -> list[dict]:
+    """Réponses de Studio (…/manage/item_list) → vidéos sans doublon, chiffres en nombres (Studio les envoie en texte)."""
+    out: dict = {}
+    for b in bodies:
+        for it in (b.get('item_list') or []):
+            vid = str(it.get('item_id') or '')
+            if vid:
+                out[vid] = {'id': vid, 'desc': (it.get('desc') or '')[:300], 'create_time': _int(it.get('create_time')), 'duration': _int(it.get('duration')),
+                            'plays': _int(it.get('play_count')), 'likes': _int(it.get('like_count')), 'comments': _int(it.get('comment_count')),
+                            'shares': _int(it.get('share_count')), 'saves': _int(it.get('favorite_count'))}
+    return sorted(out.values(), key=lambda v: -v['create_time'])
+
+
+async def _capture_tab(url: str, needle: str, wait: float) -> list[dict]:
+    async with Page(url, url) as p:
+        try:
+            return await _capture(p, url, needle, wait)
+        finally:
             try:
                 cdp_json(f'/json/close/{p.target}')
             except Exception:
                 pass
-    items = []
+
+
+async def recent() -> dict:
+    """27/11 : les DERNIÈRES vidéos avec leurs chiffres (les analyses de Studio ne donnent que les plus vues → la pub d'hier manquait).
+    21/12 : TikTok ne sert plus la page du profil au PC cloud (« Une erreur est survenue », bilans des pubs arrêtés depuis le 17/12)
+    → la liste « Publications » de Studio d'abord, le profil en secours."""
+    async with LOCK:
+        items = _studio_items(await _capture_tab(STUDIO_CONTENT, '/creator/manage/item_list/', 14))
+        if items:
+            return {'ok': True, 'videos': items}
+        bodies = await _capture_tab(PROFILE, '/api/post/item_list/', 18)
     for b in bodies:
         for it in (b.get('itemList') or []):
             s = it.get('stats') or {}
@@ -624,7 +657,7 @@ async def recent() -> dict:
                           'duration': ((it.get('video') or {}).get('duration') or 0) * 1000, 'plays': s.get('playCount'), 'likes': s.get('diggCount'),
                           'comments': s.get('commentCount'), 'shares': s.get('shareCount'), 'saves': s.get('collectCount')})
     if not items:
-        return {'ok': False, 'error': 'vidéos du profil illisibles'}
+        return {'ok': False, 'error': 'vidéos illisibles (Studio et profil)'}
     return {'ok': True, 'videos': items}
 
 

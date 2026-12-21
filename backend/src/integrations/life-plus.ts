@@ -168,10 +168,11 @@ async function weekFacts(): Promise<string> {
   const rw = rs.filter(r => r.date >= days[0]!).map(r => r.score);
   const mood = (await import('./liberte.js').then(m => m.readLibLog()).catch(() => [])).filter(l => l.kind === 'humeur' && l.score && l.at.slice(0, 10) >= days[0]!).map(l => l.score!);
   const intents = await kvJson<{ week: string; items: Array<{ text: string; done?: boolean }> } | null>(INTENT_KEY, null);
+  const quiet = await import('./rentals-quiet.js').then(m => m.rentalsQuiet()).catch(() => false);   // rentals-quiet.ts
   return [
     `Santé : ${sessions} séance${sessions > 1 ? 's' : ''}${kcal ? `, ${kcal} calories à la salle` : ''}${rw.length ? `, récupération moyenne ${Math.round(rw.reduce((a, b) => a + b, 0) / rw.length)} sur 100` : ''}.`,
     `Famille : ${home.toFixed(0)} heures à la maison le soir${kid ? `, ${kid} moment${kid > 1 ? 's' : ''} noté${kid > 1 ? 's' : ''} avec ton fils` : ''}.`,
-    `FIK : ${books.length} nouvelle${books.length > 1 ? 's' : ''} réservation${books.length > 1 ? 's' : ''}${ca ? ` pour ${Math.round(ca)} euros` : ''}.`,
+    ...(books.length || !quiet ? [`FIK : ${books.length} nouvelle${books.length > 1 ? 's' : ''} réservation${books.length > 1 ? 's' : ''}${ca ? ` pour ${Math.round(ca)} euros` : ''}.`] : []),
     ...(lib.length ? [`Liberté : ${libOk} jour${libOk > 1 ? 's' : ''} sur ${lib.length} dans ton plan.`] : []),
     ...(mood.length ? [`Moral moyen : ${(mood.reduce((a, b) => a + b, 0) / mood.length).toFixed(1).replace('.', ',')} sur 10.`] : []),
     ...(intents?.items.length ? [`Tes intentions de la semaine : ${intents.items.map(i => `${i.text}${i.done ? ' (fait)' : ''}`).join(' ; ')}.`] : []),

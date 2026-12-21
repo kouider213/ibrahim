@@ -320,7 +320,7 @@ export async function createMarketingVideo(
     const duration = hasAudio ? await getAudioDuration(bin, audioPath) + 0.8 : 22;
 
     // 6. Prix affiché sur la vidéo
-    const priceText = car.resale_price ? `${car.resale_price}EUR/jour` : `${car.base_price.toLocaleString()} DZD/j`;
+    const priceText = car.resale_price ? `${car.resale_price}EUR/jour` : "Prix sur WhatsApp";
 
     // 7. Encodage avancé (Ken Burns + color + text + fade)
     try {

@@ -273,7 +273,7 @@ export function factualQuestion(text: string): boolean {
 }
 
 async function freeBrain(body: Body, quality = false, strongOnly = false, fast = false): Promise<Response | null> {
-  const { fallbackEndpoints, pickFallbackTools: pick, markFailure, isOutage, hedgedRace, visionFirst, needsDeepThought, textToolCalls: ttc } = await import('./agentic-fallback.js');
+  const { fallbackEndpoints, pickFallbackTools: pick, markFailure, markSuccess, isOutage, hedgedRace, visionFirst, needsDeepThought, textToolCalls: ttc } = await import('./agentic-fallback.js');
   pickFallbackTools = pick;
   textToolCalls = ttc;
   const msgs = (body.messages ?? []) as Array<{ role: string; content: unknown }>;
@@ -321,6 +321,7 @@ async function freeBrain(body: Body, quality = false, strongOnly = false, fast =
         throw new Error(`${r.status} ${detail.replace(/\s+/g, ' ').slice(0, 200)}`);
       }
       const out = toAnthropic(await r.json() as Body, ep.model, new Set(((oai.tools ?? []) as Body[]).map(t => String(t.function.name))));
+      markSuccess(ep.qid ?? ep.model);
       console.warn(`[claude-secours] réponse servie par ${ep.key} (${ep.model})${deep ? ' — réflexion' : ''}`);
       return out;
     } catch (err) {

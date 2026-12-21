@@ -8,6 +8,7 @@ import { supabase } from './supabase.js';
 import { createAnthropic, CLAUDE_MAIN, QUALITY } from './anthropic-compat.js';
 import { queueTelegramMessage } from '../notifications/tg-outbox.js';
 import { kvSet } from './app-store.js';
+import { rentalsQuiet, dropEmptyRentalBlocks } from './rentals-quiet.js';
 
 const DAY = 86_400_000;
 const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
@@ -109,7 +110,7 @@ export function guardPredictions(text: string, amounts: number[]): { text: strin
   return { text: out, removed };
 }
 
-export async function buildPredictions(horizon = 30): Promise<string> {
+export async function buildPredictions(horizon = 30, quiet = false): Promise<string> {
   const { text: f, amounts } = await facts(horizon);
   const r = await createAnthropic().messages.create({
     model: CLAUDE_MAIN, max_tokens: 1200, messages: [{ role: 'user', content:
@@ -120,16 +121,18 @@ ${f}
 Donne 3 à 6 PRÉDICTIONS utiles pour les ${horizon} prochains jours, de la plus importante à la moins importante. Pour chacune :
 🔮 ce qui va probablement arriver (avec une date ou un délai) — « parce que » + le chiffre qui le montre — 👉 l'action à faire maintenant.
 Types : voitures qui vont manquer (demande vs flotte, saisons MRE / Aïd / vacances), entretien ou papiers qui tombent, client à risque (retard, impayé), creux à remplir (offre flash), prix à monter les jours tendus.
-Règles : n'invente aucun chiffre ; aucun prix en € ou en DA qui ne soit pas écrit tel quel dans les données ci-dessus (pour une hausse ou une offre, parle en pourcentage ou laisse Kouider fixer le montant) ; ses pubs passent sur TikTok UNIQUEMENT — jamais Facebook, Instagram ni statut WhatsApp ; si l'historique est trop mince pour une prédiction, dis-le en une phrase plutôt que d'inventer. Tutoie-le, français simple, pas de tableau.` }],
+Règles : n'invente aucun chiffre ; aucun prix en € ou en DA qui ne soit pas écrit tel quel dans les données ci-dessus (pour une hausse ou une offre, parle en pourcentage ou laisse Kouider fixer le montant) ; ses pubs passent sur TikTok UNIQUEMENT — jamais Facebook, Instagram ni statut WhatsApp ; si l'historique est trop mince pour une prédiction, dis-le en une phrase plutôt que d'inventer. Tutoie-le, français simple, pas de tableau.${quiet ? `
+IMPORTANT : ne parle pas du tout de l'absence de réservations (ni creux, ni offre flash, ni relance de clients). Donne seulement 1 à 3 prédictions sur l'entretien, les papiers et les dates des saisons ; s'il n'y a rien d'utile, réponds RIEN.` : ''}` }],
   }, QUALITY);
   const g = guardPredictions(r.content.map(b => (b.type === 'text' ? b.text : '')).join('').trim(), amounts);
   if (g.removed.length) console.warn('[predictions] montants inventés retirés :', g.removed.join(' | '));
-  return g.text;
+  return quiet ? dropEmptyRentalBlocks(g.text) : g.text;
 }
 
 /** Lundi 9h : les prédictions de la semaine sur Telegram. */
 export async function jobPredictions(): Promise<string> {
-  const text = await buildPredictions(30);
+  const text = await buildPredictions(30, await rentalsQuiet());
+  if (!text.includes('🔮')) return 'rien d\'utile à prédire (silence sur les locations)';
   await kvSet('predictions:last', JSON.stringify({ at: new Date().toISOString(), text }), 8 * 86_400);
   await queueTelegramMessage(`🔮 Mes prédictions pour les 30 prochains jours\n\n${text.replace(/\*\*/g, '')}`).catch(() => {});
   return 'ok';
