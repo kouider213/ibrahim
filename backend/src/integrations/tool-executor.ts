@@ -297,6 +297,9 @@ export async function executeTool(
   const t0     = Date.now();
   const sid    = sessionId ?? 'unknown';
   const asKarim = inAssociateContext();
+  // 20/12 : « FIK à moi seul » → côté Kouider, plus d'équipe ni de partage (il rallume dans Réglages › Associé)
+  if (!asKarim && assocFikOff() && (name === 'equipe_fik' || name === 'partage_fik' || name === 'acces_associe'))
+    return 'FIK est réglé « à toi seul » : aucun associé, aucun partage, tout est à toi. Pour changer : Réglages › Associé › FIK à moi seul.';
   let result   = name === 'equipe_fik' ? await equipeFik(input, asKarim ? 'karim' : 'kouider')
     : asKarim && OWN_TOOLS.has(name) ? await ownTool(name, input)   // 18/12 : ses rappels et ses notes à lui, jamais ceux de Kouider
     : await _dispatch(name, input, sessionId);
