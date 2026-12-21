@@ -11,6 +11,9 @@
 
 
 
+## 2026-12-21 — Un seul rapport TikTok par semaine ; tests associé réparés
+- Le rapport TikTok du lundi ne part plus si la réunion du dimanche a été envoyée (`meetingRecent`).
+- Tests `associe-prive`, `associe-rien`, `options-fik` : indépendants du réglage réel en base.
 ## 2026-12-21 — Les pubs suivent les conditions en vigueur
 - `pub-cond.ts` : avantages écrits d'après le réglage unique (`rental-rules.ts`), script contrôlé par le code avant le montage, pub déjà prête bloquée à la publication si elle promet une condition qui n'est plus vraie. Test `pub-cond.test.ts`.
 ## 2026-12-21 — Dzaryx apprend des pubs refusées ; pubs à 4 scènes

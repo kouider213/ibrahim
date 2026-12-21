@@ -354,6 +354,10 @@ export async function learnedSlots(): Promise<Record<number, Array<{ h: number; 
 }
 
 /** RÉUNION DE L'ÉQUIPE TIKTOK (dimanche 18h, ou « réunion TikTok ») : chiffres, plan de la semaine, idées → Telegram + bouton « crée la 1re vidéo ». */
+const MEETING_AT = 'tt:meeting:at';
+/** Réunion TikTok envoyée il y a moins de 3 jours (le rapport du lundi dirait la même chose). */
+export async function meetingRecent(): Promise<boolean> { return Date.now() - Number((await kvGet(MEETING_AT).catch(() => null)) ?? 0) < 3 * 86_400_000; }
+
 export async function weeklyMeeting(refresh = true): Promise<string> {
   let g: Growth | string | null = refresh ? await refreshGrowth() : await getGrowth();
   if (typeof g === 'string' || !g) {
@@ -387,6 +391,7 @@ export async function weeklyMeeting(refresh = true): Promise<string> {
     a.creators?.length ? `\n🤝 Influencer Manager : créateurs à contacter pour une collab : ${a.creators.slice(0, 3).map(c => `${c.handle} (${c.why})`).join(' · ')}.` : '',
   ].filter(x => x !== '').join('\n');
   await queueTelegramMessage(lines.slice(0, 3900), undefined, 'kouider', undefined, true).catch(() => {});
+  await kvSet(MEETING_AT, String(Date.now()), 10 * 86_400).catch(() => {});
   const idea = a.ideas?.[0];
   // 01/12 : ses pubs de la semaine déjà programmées (≥ 3) → pas de « crée la vidéo n°1 »
   const nPlanned = (await import('./tiktok-pub.js').then(m => m.pubSlots()).catch(() => [])).filter(x => x.mode === 'publish' && Date.parse(x.at) > Date.now()).length;
