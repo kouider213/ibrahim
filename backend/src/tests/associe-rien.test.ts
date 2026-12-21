@@ -36,7 +36,7 @@ async function main() {
   const setPartners = (f: (p: typeof partners[number]) => object) => { kv['partners:v1'] = JSON.stringify(partners.map(p => ({ ...p, share_karim: false, show_karim: false, ...f(p) }))); };
   setPartners(() => ({}));
   const refresh = () => DB.refreshAssociateHiddenCars(); await DB.associateFilterReady(); await refresh();
-  A._setAssocCfg({ ...A.assocCfg(), active: true, name: 'Associé', since });
+  A._setAssocCfg({ ...A.assocCfg(), active: true, fik_off: false, name: 'Associé', since });
 
   // Dictionnaire des vrais noms
   const rows = async (t: string, sel: string) => ((await supabase.from(t).select(sel).limit(1000)).data ?? []) as unknown as Array<Record<string, string | null>>;

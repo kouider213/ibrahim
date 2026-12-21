@@ -23,7 +23,7 @@ async function main() {
   const { assocConfigReady } = await import('../auth/associate-config.js'); await assocConfigReady;
   const F = await import('../integrations/team-fik.js'), C = await import('../integrations/taches.js');
   const { associateFilterReady } = await import('../integrations/supabase.js'); await associateFilterReady();
-  _setAssocCfg({ ...assocCfg(), active: true, name: 'Associé', since: today });
+  _setAssocCfg({ ...assocCfg(), active: true, fik_off: false, name: 'Associé', since: today });
   // Les filtres « vie privée » sont testés avec TOUTES les rubriques ouvertes (tout fermé par défaut : associe-rien.test.ts)
   const SC = await import('../auth/assoc-scope.js'); SC.setScope({ open: SC.SECTIONS.map(x => x.id), items: {} });
   kv['assoc:scope'] = JSON.stringify(SC.getScope());

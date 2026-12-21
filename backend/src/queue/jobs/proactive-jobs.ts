@@ -358,6 +358,8 @@ export async function jobIdleVehicleAlert(_job: Job): Promise<void> {
 
 // ── 3. Marketing TikTok hebdomadaire (IA complète) ────────────
 export async function jobTikTokSuggestion(_job: Job): Promise<void> {
+  // 21/12 : la réunion TikTok du dimanche donne déjà ses chiffres et 3 idées → pas un 2e rapport le lendemain (il reste en secours si elle n'est pas partie)
+  if (await import('../../marketing/tiktok-growth.js').then(m => m.meetingRecent()).catch(() => false)) { console.log('[job:tiktok] réunion du dimanche déjà envoyée → pas de doublon'); return; }
   console.log('[job:tiktok] Démarrage recherche marketing IA...');
 
   // 1. Load available cars
