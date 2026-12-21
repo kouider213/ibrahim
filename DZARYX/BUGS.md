@@ -7,6 +7,9 @@
 
 ## Bugs Ouverts 🔴
 
+### B086 — Coupure de la base annoncée comme « la tâche a planté » ✅ FIXÉ (21/12)
+L'attente de l'essai suivant dépendait de la base elle-même. `isDbOutage()` dans `scheduler.ts` et `incident-call.ts`.
+
 ### B085 — « je mets 200 € de côté » remplaçait toute l'épargne ✅ FIXÉ (20/12)
 « mets » n'était pas compris comme un ajout (`foresight.ts`). L'argent des voitures est aussi séparé (`isCarCapital`).
 
