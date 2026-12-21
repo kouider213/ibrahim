@@ -11,6 +11,8 @@
 
 
 
+## 2026-12-21 — Les pubs suivent les conditions en vigueur
+- `pub-cond.ts` : avantages écrits d'après le réglage unique (`rental-rules.ts`), script contrôlé par le code avant le montage, pub déjà prête bloquée à la publication si elle promet une condition qui n'est plus vraie. Test `pub-cond.test.ts`.
 ## 2026-12-21 — Dzaryx apprend des pubs refusées ; pubs à 4 scènes
 - « Ne pas la publier » → une question à boutons (trop longue / images / texte / pas maintenant), gardée dans `pub:refus` et donnée au rédacteur des prochaines pubs (`refusalFact`).
 - Durée remesurée sur un vrai rendu : 4 scènes et 34 mots (≈ 16-17 s) au lieu de 5 scènes et 44 mots (≈ 22 s).
