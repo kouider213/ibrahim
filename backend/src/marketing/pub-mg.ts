@@ -67,19 +67,19 @@ const FORMATS = [
 /**
  * 21/12 — DURÉE. Ses chiffres TikTok : les 13 pubs du 26/11 au 13/12 font 24 à 55 s et plafonnent toutes à 600-770 vues ; ses 2 meilleures vidéos font
  * 11 s (97 612 vues) et 18 s (71 047). Or la consigne demandait « 25 à 45 secondes » alors que l'équipe TikTok conseillait déjà du court.
- * → court par défaut (mesuré sur nos rendus : ≈ 2,6 mots/s, 34 mots = 16,9 s). Long seulement s'il le demande.
+ * → court par défaut (mesuré sur nos rendus : 40 mots en 5 scènes = 21,7 s ; 32 mots en 4 scènes = 16,5 s). Long seulement s'il le demande.
  */
-export const SHORT_WORDS = 44;
+export const SHORT_WORDS = 34;
 /** Tirés au hasard quand il ne demande rien : ceux qui tiennent en 4-5 scènes (3 raisons, vitrine et histoire = plus longs, sur demande ou idée choisie). */
 const SHORT_FORMATS = FORMATS.filter(f => !['raisons', 'vitrine', 'histoire'].includes(f.id));
 const wordsOf = (l: Array<{ say: string }>) => l.reduce((n, x) => n + x.say.split(/\s+/).filter(Boolean).length, 0);
 export const wantsLong = (idea: string, format = ''): boolean => /^(vitrine|histoire)$/.test(format)
   || /\b(?:longue?s?|plus long|d[ée]taill[ée]e?|1 ?min(?:ute)?|une minute)\b/i.test(idea) || Number(/(\d{2,3})\s*(?:s|sec|secondes?)\b/i.exec(idea)?.[1] ?? 0) >= 22;
-/** Trop de voix : retire des scènes du milieu (les moins utiles d'abord), jamais l'accroche, l'appel à réserver, ni sous 4 scènes. */
-export function shorten<T extends { type: string; say: string }>(scenes: T[], max = SHORT_WORDS): T[] {
+/** 4 scènes : retire des scènes du milieu (les moins utiles d'abord), jamais l'accroche, l'appel à réserver. */
+export function shorten<T extends { type: string; say: string }>(scenes: T[]): T[] {
   const out = [...scenes];
   const weak = ['urg', 'site', 'logo', 'photo', 'service', 'poles', 'cars', 'strike', 'pov', 'check'];
-  while (out.length > 4 && wordsOf(out) > max) {
+  while (out.length > 4) {
     const mid = out.slice(1, -1).map((x, i) => ({ i: i + 1, w: weak.indexOf(x.type) })).sort((a, b) => a.w - b.w || b.i - a.i);
     out.splice(mid[0]!.i, 1);
   }
@@ -107,7 +107,7 @@ Types (n'utilise QUE ceux-là) :
 - cta (dernière scène, obligatoire) : "l1", optionnel "l2", "foot" (avantages séparés par « · »). say finit par « fik conciergerie point com ».
 Voitures (id → modèle) : ${CARS.map(c => `${c} = ${CAR_NAMES[c]}`).join(' ; ')}.
 Règles :
-- ${long ? '6 à 9 scènes, 25 à 45 secondes de voix au total.' : `PUB COURTE (règle la plus importante) : 4 scènes, 5 au maximum, ${SHORT_WORDS} mots de voix AU TOTAL au maximum (12 à 18 secondes). 5 à 11 mots par scène. UNE seule idée, dite dès la 1re phrase. Si le format demande plus de scènes, garde seulement les plus fortes.`}
+- ${long ? '6 à 9 scènes, 25 à 45 secondes de voix au total.' : `PUB COURTE (règle la plus importante) : 4 scènes, jamais plus, ${SHORT_WORDS} mots de voix AU TOTAL au maximum (12 à 18 secondes). 5 à 10 mots par scène. UNE seule idée, dite dès la 1re phrase. Si le format demande plus de scènes, garde seulement les plus fortes.`}
 - Défilé (cars) : chaque voiture nommée par un mot DIFFÉRENT dans la voix (« la Clio, la Sandero, le Creta » ; pas deux fois « Clio »).
 - "say" = français PARFAIT AVEC TOUS SES ACCENTS (« réserver », « cachés », « aéroport ») : c'est ce que la voix lit. Seuls les repères ("mot_de_say", "cues") s'écrivent sans accent et en minuscules (ex. "aeroport"), et chacun est un mot présent dans say de CETTE scène.
 - Textes écran courts : l1, l2, sub, LIBELLÉS ≤ 18 caractères, et chaque ligne doit avoir un sens seule (jamais finir par « le », « de », « et »…) ; title ≤ 22 caractères (hors balises).
@@ -127,13 +127,14 @@ async function facts(): Promise<string> {
     import('../integrations/night-guard.js').then(m => m.exactConditions()).catch(() => ''),
     import('./tiktok-growth.js').then(m => m.growthContext()).catch(() => ''),
   ]);
-  const { pubHistory, momentOfYear } = await import('./tiktok-pub.js');
+  const { pubHistory, momentOfYear, pubRefusals, refusalFact } = await import('./tiktok-pub.js');
+  const refus = refusalFact(await pubRefusals().catch(() => []));
   const hist = await pubHistory().catch(() => []);
   const mo = momentOfYear();
   return [`CONDITIONS VRAIES (ne rien promettre d'autre) :\n${cond.slice(0, 2500)}`,
     growth ? `\nCE QUI MARCHE SUR NOTRE TIKTOK :\n${growth.slice(0, 2500)}` : '',
     `\nMoment de l'année : ${mo.label} (${mo.hints.join(' ; ')})`,
-    hist.length ? `\nDernières pubs (ne pas refaire le même angle/hook) : ${hist.slice(0, 8).map(h => `« ${h.title} » (${h.hook})`).join(' · ')}` : ''].join('\n');
+    hist.length ? `\nDernières pubs (ne pas refaire le même angle/hook) : ${hist.slice(0, 8).map(h => `« ${h.title} » (${h.hook})`).join(' · ')}` : '', refus].join('\n');
 }
 
 const SYS = `Tu es la meilleure équipe pub TikTok du marché (directeur créatif, copywriter, motion designer, community manager) pour FIK Conciergerie : location de voitures à l'aéroport d'Oran, immobilier, vente et import auto, packs séjour, conciergerie ; clients = diaspora en France + Algériens. Tu réponds UNIQUEMENT en JSON valide.`;

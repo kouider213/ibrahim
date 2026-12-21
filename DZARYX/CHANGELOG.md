@@ -11,6 +11,9 @@
 
 
 
+## 2026-12-21 — Dzaryx apprend des pubs refusées ; pubs à 4 scènes
+- « Ne pas la publier » → une question à boutons (trop longue / images / texte / pas maintenant), gardée dans `pub:refus` et donnée au rédacteur des prochaines pubs (`refusalFact`).
+- Durée remesurée sur un vrai rendu : 4 scènes et 34 mots (≈ 16-17 s) au lieu de 5 scènes et 44 mots (≈ 22 s).
 ## 2026-12-21 — Pubs courtes, bilans TikTok réparés, messages automatiques, IA en panne mieux évitées
 - **Pubs** (`pub-mg.ts`) : 4-5 scènes, 44 mots, 12 à 18 s par défaut (avant : 25 à 45 s). `shorten()` coupe par le code, `wantsLong()` garde le long sur demande (vitrine, histoire, « plus longue », « 40 secondes »). Test `pub-courte.test.ts`.
 - **Bilan des pubs** (`cloudpc/tiktok_web.py`) : TikTok ne sert plus la page du profil au PC cloud depuis le 17/12 → liste « Publications » de TikTok Studio d'abord, profil en secours.
