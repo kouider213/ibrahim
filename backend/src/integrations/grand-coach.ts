@@ -221,13 +221,14 @@ async function briefSignals(): Promise<{ signals: Signal[]; stats: string[] }> {
   // pubs déjà PROGRAMMÉES dans les 7 jours = pas d'action « prépare une pub » (le reste des signaux prend la place)
   const pubsPlanned = (await import('../marketing/tiktok-pub.js').then(m => m.pubSlots()).catch(() => []))
     .filter(x => x.mode === 'publish' && Date.parse(x.at) > Date.now() && Date.parse(x.at) < Date.now() + 7 * 86_400_000).length;
-  if (pubsPlanned) { /* pubs prêtes : rien à préparer */ }
+  const quiet = await import('./rentals-quiet.js').then(m => m.rentalsQuiet()).catch(() => false);   // rentals-quiet.ts
+  if (pubsPlanned || quiet) { /* pubs prêtes, ou silence sur les locations (rentals-quiet) */ }
   else if (idle.length && idle.length >= avail * 0.7) sig.push({ score: 55, prio: 'Remplis les 2 prochaines semaines', why: `aucune location prévue d'ici le ${fmtD(in14)} (${idle.length} voitures sur ${avail}).`,
     action: `Prépare une pub TikTok pour la ${idle[0]}, une de tes voitures phares` });
   else if (idle.length) sig.push({ score: 50, prio: `Fais tourner la ${idle[0]}`, why: `aucune location prévue pour elle d'ici le ${fmtD(in14)}${idle.length > 1 ? ` (${idle.length} voitures dans ce cas)` : ''}.`,
     action: `Prépare une pub TikTok pour la ${idle[0]} (aucune location d'ici 14 jours)` });
   // Retard sur l'objectif du mois
-  if (m.miss > 0 && m.left > 2) sig.push({ score: 45, prio: `Vends ${Math.ceil(m.miss / m.ppd)} jours de location`, why: `il manque ${eur(m.miss)} pour l'objectif du mois (${eur(m.target)}), ${m.left} jours pour le faire.`,
+  if (!quiet && m.miss > 0 && m.left > 2) sig.push({ score: 45, prio: `Vends ${Math.ceil(m.miss / m.ppd)} jours de location`, why: `il manque ${eur(m.miss)} pour l'objectif du mois (${eur(m.target)}), ${m.left} jours pour le faire.`,
     action: `Relance un ancien client avant ses vacances (il manque ${eur(m.miss)} ce mois)` });
   // 12/12 : FIK Sites ANNULÉ le 09/12 (« on garde Dzaryx pour nous, pas de démarchage sites ») → plus jamais proposé ici
   sig.push({ score: 20, prio: 'Garde le contact avec tes anciens clients', why: 'un ancien client content revient et ramène sa famille.', action: 'Envoie un petit message à 2 anciens clients FIK pour leurs prochaines vacances' });

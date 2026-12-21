@@ -305,6 +305,8 @@ export async function jobEndRentalReminder(_job: Job): Promise<void> {
 
 // ── 2. Véhicule sans réservation 7j ──────────────────────────
 export async function jobIdleVehicleAlert(_job: Job): Promise<void> {
+  // rentals-quiet.ts : aucune location notée → pas d'alerte
+  if (await import('../../integrations/rentals-quiet.js').then(m => m.rentalsQuiet()).catch(() => false)) { console.log('[job:idle-vehicle] silence (rentals-quiet)'); return; }
   const today = new Date().toISOString().slice(0, 10);
   const dayLock = `job:idle-vehicle:sent:${today}`;
   const acquired = await kv.set(dayLock, '1', 'EX', 86400, 'NX');
@@ -374,7 +376,8 @@ export async function jobTikTokSuggestion(_job: Job): Promise<void> {
   });
 
   if (!report || report.top_ideas.length === 0) {
-    emitProactive('Recherche TikTok IA échouée — réessaie plus tard.', 'alert', '⚠️ Recherche marketing TikTok échouée. Réessaie plus tard.', 'kouider');
+    // 21/12 : « réessaie plus tard » n'aidait pas Kouider (rien à faire de son côté) → journal seulement ; la pub du jour et la réunion TikTok du dimanche continuent
+    console.warn('[job:tiktok] pas d\'idées exploitables cette semaine');
     return;
   }
 
@@ -410,8 +413,6 @@ export async function jobTikTokSuggestion(_job: Job): Promise<void> {
     ].join('\n')).join('\n\n'),
     ``,
     `💡 *Stratégie:* ${report.summary}`,
-    ``,
-    `⏳ _Création vidéo de la meilleure idée en cours..._`,
   ].filter(Boolean).join('\n');
 
   emitProactive('Rapport marketing TikTok prêt — idée générée.', 'info', stripTgMd(researchMsg), 'kouider');

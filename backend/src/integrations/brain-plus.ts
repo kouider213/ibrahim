@@ -191,7 +191,10 @@ export async function jobHabitsRun(): Promise<string> {
   let n = 0;
   for (const h of habits) {
     if (h.lastRun === date || (h.weekday !== -1 && h.weekday !== weekday) || hhmm < h.hour || hhmm > `${String(Number(h.hour.slice(0, 2)) + 1).padStart(2, '0')}${h.hour.slice(2)}`) continue;
-    h.lastRun = date; n++;
+    h.lastRun = date;
+    // 21/12 : 6 h « Annoncer son réveil » → « 0 arrivée, 0 retour, rien à signaler ». Le réveil et le matin ont déjà LEUR message (7 h 30).
+    if (/r[ée]veil|r[ée]veill|je me l[èe]ve|bonjour/i.test(h.what)) continue;
+    n++;
     // 21/11 19h30 : « planning sport de demain » deviné par l'IA dans l'agenda → « 07:00 Départ pour la salle, 07:05 Retour
     // maison » alors qu'il n'y avait PAS d'entraînement le dimanche. Le sport vient maintenant du vrai plan du coach sport.
     const out = /sport|s[ée]ance|salle|muscu|entra[iî]n|gym/i.test(`${h.what} ${h.prompt}`)

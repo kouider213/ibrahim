@@ -64,7 +64,29 @@ const FORMATS = [
   { id: 'flotte', name: 'Défilé de la flotte', how: 'hook, cars (4-6 voitures nommées dans la voix), avantages, photo, site, CTA' },
 ];
 
-const sceneGuide = () => `Chaque scène = { "k": id court unique, "type": …, "say": voix off (1 à 2 phrases courtes, parlé, naturel, tutoiement), + champs du type }.
+/**
+ * 21/12 — DURÉE. Ses chiffres TikTok : les 13 pubs du 26/11 au 13/12 font 24 à 55 s et plafonnent toutes à 600-770 vues ; ses 2 meilleures vidéos font
+ * 11 s (97 612 vues) et 18 s (71 047). Or la consigne demandait « 25 à 45 secondes » alors que l'équipe TikTok conseillait déjà du court.
+ * → court par défaut (mesuré sur nos rendus : ≈ 2,6 mots/s, 34 mots = 16,9 s). Long seulement s'il le demande.
+ */
+export const SHORT_WORDS = 44;
+/** Tirés au hasard quand il ne demande rien : ceux qui tiennent en 4-5 scènes (3 raisons, vitrine et histoire = plus longs, sur demande ou idée choisie). */
+const SHORT_FORMATS = FORMATS.filter(f => !['raisons', 'vitrine', 'histoire'].includes(f.id));
+const wordsOf = (l: Array<{ say: string }>) => l.reduce((n, x) => n + x.say.split(/\s+/).filter(Boolean).length, 0);
+export const wantsLong = (idea: string, format = ''): boolean => /^(vitrine|histoire)$/.test(format)
+  || /\b(?:longue?s?|plus long|d[ée]taill[ée]e?|1 ?min(?:ute)?|une minute)\b/i.test(idea) || Number(/(\d{2,3})\s*(?:s|sec|secondes?)\b/i.exec(idea)?.[1] ?? 0) >= 22;
+/** Trop de voix : retire des scènes du milieu (les moins utiles d'abord), jamais l'accroche, l'appel à réserver, ni sous 4 scènes. */
+export function shorten<T extends { type: string; say: string }>(scenes: T[], max = SHORT_WORDS): T[] {
+  const out = [...scenes];
+  const weak = ['urg', 'site', 'logo', 'photo', 'service', 'poles', 'cars', 'strike', 'pov', 'check'];
+  while (out.length > 4 && wordsOf(out) > max) {
+    const mid = out.slice(1, -1).map((x, i) => ({ i: i + 1, w: weak.indexOf(x.type) })).sort((a, b) => a.w - b.w || b.i - a.i);
+    out.splice(mid[0]!.i, 1);
+  }
+  return out;
+}
+
+const sceneGuide = (long = false) => `Chaque scène = { "k": id court unique, "type": …, "say": voix off (1 à 2 phrases courtes, parlé, naturel, tutoiement), + champs du type }.
 Types (n'utilise QUE ceux-là) :
 - hook (1re scène, obligatoire) : "bg" ("seq" ou "car:<id>"), "l1" + "l2" (2 lignes écran MAJUSCULES, 1-3 mots chacune), "sub" (petite ligne MAJUSCULES), "cues": [3 mots de say].
 - strike (ce qui énerve, barré) : "bg": "seq", "title" (MAJUSCULES, peut contenir <span class='gold'>MOT</span>), "rows": [["TEXTE ÉCRAN", "mot_de_say"], … 2 à 4].
@@ -85,7 +107,7 @@ Types (n'utilise QUE ceux-là) :
 - cta (dernière scène, obligatoire) : "l1", optionnel "l2", "foot" (avantages séparés par « · »). say finit par « fik conciergerie point com ».
 Voitures (id → modèle) : ${CARS.map(c => `${c} = ${CAR_NAMES[c]}`).join(' ; ')}.
 Règles :
-- 6 à 9 scènes, 25 à 45 secondes de voix au total.
+- ${long ? '6 à 9 scènes, 25 à 45 secondes de voix au total.' : `PUB COURTE (règle la plus importante) : 4 scènes, 5 au maximum, ${SHORT_WORDS} mots de voix AU TOTAL au maximum (12 à 18 secondes). 5 à 11 mots par scène. UNE seule idée, dite dès la 1re phrase. Si le format demande plus de scènes, garde seulement les plus fortes.`}
 - Défilé (cars) : chaque voiture nommée par un mot DIFFÉRENT dans la voix (« la Clio, la Sandero, le Creta » ; pas deux fois « Clio »).
 - "say" = français PARFAIT AVEC TOUS SES ACCENTS (« réserver », « cachés », « aéroport ») : c'est ce que la voix lit. Seuls les repères ("mot_de_say", "cues") s'écrivent sans accent et en minuscules (ex. "aeroport"), et chacun est un mot présent dans say de CETTE scène.
 - Textes écran courts : l1, l2, sub, LIBELLÉS ≤ 18 caractères, et chaque ligne doit avoir un sens seule (jamais finir par « le », « de », « et »…) ; title ≤ 22 caractères (hors balises).
@@ -250,19 +272,22 @@ export async function writeScript(input: Record<string, unknown>): Promise<{ scr
   const asked = String(input['pub_format'] ?? input['format'] ?? '').replace(/^(9:16|1:1|16:9)$/, '') || (/tout oran|sous une cl[ée]|tous (les|nos) services/i.test(idea) ? 'vitrine'
     : /histoire|t[ée]l[ée]phone|iphone|sans caution.{0,20}(pub|comme)|comme (la|ma) (derni[eè]re|pub)/i.test(idea) ? 'histoire'
     : /question (d.un |de )?client|whatsapp/i.test(idea) ? 'question' : '');
-  const fmt = FORMATS.find(x => x.id === (asked || concept?.format)) ?? FORMATS[Math.floor(Math.random() * FORMATS.length)]!;
+  const fmt = FORMATS.find(x => x.id === (asked || concept?.format)) ?? SHORT_FORMATS[Math.floor(Math.random() * SHORT_FORMATS.length)]!;
+  const long = wantsLong(idea, asked);
   const raw = await askJson<Partial<Script>>(SYS, `${await facts()}
 
 ${concept ? `IDÉE CHOISIE PAR KOUIDER : « ${concept.title} » — ${concept.pitch}. Angle : ${concept.angle}. 1re phrase : « ${concept.hook} ».` : idea ? `Consigne de Kouider (corrige l'orthographe, garde son sens) : « ${idea} »` : 'Pas de consigne : choisis la pub la plus forte pour le moment.'}
 Format : ${fmt.name} — ${fmt.how}.
 
-${sceneGuide()}
+${sceneGuide(long)}
 ${await carRotation()}
 
 Exemple de scène check : {"k":"ben","type":"check","bg":"car:jumpy","say":"Siège bébé sur demande. Kilométrage illimité. Sans caution.","title":"POUR <span class='gold'>VOUS</span>","rows":[["SIÈGE BÉBÉ","siege"],["KM ILLIMITÉ","kilometrage"],["SANS CAUTION","sans"]]}
 
 JSON : {"title":"titre court","caption":"légende TikTok (2-3 lignes, tutoiement, accroche + appel à réserver, emojis sobres, AUCUN numéro de téléphone, aucune contrainte)","hashtags":["5 à 7 hashtags sans #"],"scenes":[…]}`, 4000);
   const script = cleanScript(raw);
+  if (!long) script.scenes = shorten(script.scenes);
+  console.log(`[pub-mg] script ${long ? 'long' : 'court'} : ${script.scenes.length} scènes, ${wordsOf(script.scenes)} mots`);
   return { script, concept, fmt, idea };
 }
 

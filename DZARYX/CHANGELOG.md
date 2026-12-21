@@ -11,6 +11,13 @@
 
 
 
+## 2026-12-21 — Pubs courtes, bilans TikTok réparés, messages automatiques, IA en panne mieux évitées
+- **Pubs** (`pub-mg.ts`) : 4-5 scènes, 44 mots, 12 à 18 s par défaut (avant : 25 à 45 s). `shorten()` coupe par le code, `wantsLong()` garde le long sur demande (vitrine, histoire, « plus longue », « 40 secondes »). Test `pub-courte.test.ts`.
+- **Bilan des pubs** (`cloudpc/tiktok_web.py`) : TikTok ne sert plus la page du profil au PC cloud depuis le 17/12 → liste « Publications » de TikTok Studio d'abord, profil en secours.
+- **Rapport TikTok du lundi** (`market-research.ts`) : prix client en € (avant : prix propriétaire étiqueté DZD), vrais chiffres du compte au lieu de « pas de données », 2e essai si la réponse est illisible, plus d'alerte « réessaie plus tard ».
+- **Messages automatiques** (`rentals-quiet.ts`) : prédictions du lundi, point du jour, voitures sans location et revue de vie n'en parlent plus tant qu'aucune location n'est en cours ou à venir ; tout revient seul à la première location notée.
+- **IA gratuites** : pause doublée à chaque échec qui se suit (15 min → 4 h si panne annoncée, 1 h si figée), remise à zéro à la 1re réponse.
+- **Habitudes** : plus de message de 6 h « réveil » (« 0 arrivée, 0 retour ») à côté du message du matin.
 ## 2026-12-21 — « FIK à moi seul » aussi côté Kouider
 - Bilan de semaine (`semaine-plus.ts`) : associé seulement si `assocInFik()`.
 - Outils `equipe_fik`, `partage_fik`, `acces_associe` : avec le réglage, réponse claire « tout est à toi » au lieu de proposer un partage.

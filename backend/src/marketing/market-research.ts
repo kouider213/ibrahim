@@ -1,4 +1,4 @@
-import { chat } from '../integrations/claude-api.js';
+import { ai, jsonOf } from '../integrations/ai-util.js';
 import {
   scrapeTikTokForOranCars,
   formatTikTokDataForReport,
@@ -17,7 +17,7 @@ export interface VideoIdea {
   hashtags:         string[];
   best_time:        string;
   car_suggestion?:  string;
-  data_basis:       'real_tiktok' | 'no_data'; // NEVER omit — prevents hiding data source
+  data_basis:       'real_tiktok' | 'own_stats' | 'no_data'; // NEVER omit — prevents hiding data source
 }
 
 export interface MarketResearchReport {
@@ -87,6 +87,23 @@ Génère en JSON valide strictement :
 }`;
 }
 
+function buildPromptOwnData(carList: string, season: string, week: string, own: string): string {
+  return `Tu es un expert marketing TikTok spécialisé location de voitures à Oran (clients : diaspora et locaux).
+
+VRAIS CHIFFRES DE NOTRE COMPTE :
+${own.slice(0, 6000)}
+
+FLOTTE (prix client) : ${carList}
+SAISON : ${season}
+SEMAINE : ${week}
+
+RÈGLES : aucun chiffre, tendance ni prix qui ne soit pas écrit ci-dessus. Appuie chaque idée sur une de nos vidéos qui a marché ou raté. Ne dis jamais qu'une voiture est disponible. Français simple, phrases courtes.
+
+JSON valide strictement :
+{"trends":["constat tiré de nos chiffres, 4 maximum"],"top_ideas":[{"title":"","concept":"","voiceover_script":"20-35 mots en français","caption":"max 150 caractères","hashtags":["#locationvoitureoran"],"best_time":"d'après nos horaires","car_suggestion":"une voiture de la flotte","data_basis":"own_stats"}],"summary":"2 phrases avec nos vrais chiffres"}
+3 idées.`;
+}
+
 function buildPromptNoData(carList: string, season: string, week: string, error: string): string {
   return `Tu es un expert marketing TikTok spécialisé location de voitures en Algérie.
 
@@ -123,11 +140,15 @@ Génère en JSON valide :
 
 // ── Main export ───────────────────────────────────────────────────────────────
 
+/** 21/12 : ce texte sert à écrire les vidéos → prix CLIENT en euros. Avant : base_price (ce que FIK paie au propriétaire) étiqueté « DZD ». */
+export const fleetLine = (cars: Array<Pick<Car, 'name' | 'category' | 'resale_price'>>): string =>
+  cars.map(c => `${c.name} (${[c.category, c.resale_price > 0 ? `${c.resale_price} €/jour` : ''].filter(Boolean).join(', ')})`).join(', ');
+
 export async function runTikTokMarketResearch(cars: Car[], carFocus?: string, extraHashtags?: string[]): Promise<MarketResearchReport> {
   const week   = new Date().toISOString().slice(0, 10);
   const month  = new Date().getMonth() + 1;
   const season = getSeasonalContext(month);
-  const carList = cars.map(c => `${c.name} (${c.category}, ${c.base_price} DZD/j)`).join(', ');
+  const carList = fleetLine(cars);
 
   // ── Step 1: Scrape real TikTok data ─────────────────────────────────────────
   let tiktokData: TikTokRealData;
@@ -148,23 +169,26 @@ export async function runTikTokMarketResearch(cars: Car[], carFocus?: string, ex
   }
 
   const hasRealData = tiktokData.source === 'apify' && tiktokData.videos.length > 0;
+  // 21/12 : pas de recherche TikTok externe (clé Apify absente) → les vrais chiffres de NOS vidéos (TikTok Studio), relevés chaque nuit
+  const own = hasRealData ? '' : await import('./tiktok-growth.js').then(m => m.growthContext()).catch(() => '');
   const dataQuality: MarketResearchReport['data_quality'] = !hasRealData
-    ? 'no_data'
+    ? (own ? 'partial' : 'no_data')
     : tiktokData.videos.length >= 10 ? 'real' : 'partial';
 
   // ── Step 2: Build prompt using real data only ────────────────────────────────
   const formattedData = formatTikTokDataForReport(tiktokData);
   const prompt = hasRealData
     ? buildPromptWithData(carList, season, week, formattedData)
-    : buildPromptNoData(carList, season, week, tiktokData.error ?? 'raison inconnue');
+    : own ? buildPromptOwnData(carList, season, week, own) : buildPromptNoData(carList, season, week, tiktokData.error ?? 'raison inconnue');
 
   // ── Step 3: Claude generates ideas grounded in real data ────────────────────
-  const response = await chat([{ role: 'user', content: prompt }]);
+  // 21/12 : une réponse mal formée d'un cerveau gratuit = rapport de la semaine perdu → un 2e essai avant d'abandonner
   let parsed: { trends?: string[]; top_ideas?: VideoIdea[]; summary?: string } = {};
-  try {
-    const m = response.text.match(/\{[\s\S]*\}/);
-    if (m) parsed = JSON.parse(m[0]) as typeof parsed;
-  } catch { /* leave parsed empty */ }
+  for (let i = 0; i < 2 && !(Array.isArray(parsed.top_ideas) && parsed.top_ideas.length); i++) {
+    const text = await ai(`${prompt}\n\nRéponds UNIQUEMENT avec le JSON, sans texte autour.`, { quality: true, max: 4000 }).catch(() => '');
+    parsed = jsonOf<typeof parsed>(text) ?? {};
+    if (!parsed.top_ideas?.length) console.warn(`[market-research] essai ${i + 1} : JSON illisible (${text.length} caractères) ${text.slice(0, 120).replace(/\s+/g, ' ')}`);
+  }
 
   // ── Step 4: Return structured report with audit trail ───────────────────────
   return {
@@ -173,7 +197,7 @@ export async function runTikTokMarketResearch(cars: Car[], carFocus?: string, ex
     data_quality: dataQuality,
     data_source:  hasRealData
       ? `APIFY clockworks~tiktok-scraper — ${tiktokData.videos.length} vidéos récupérées`
-      : `Données indisponibles — ${tiktokData.error ?? 'raison inconnue'}`,
+      : own ? 'Les vrais chiffres de tes vidéos (TikTok Studio)' : `Données indisponibles — ${tiktokData.error ?? 'raison inconnue'}`,
     real_metrics: hasRealData ? {
       videos_analyzed:    tiktokData.videos.length,
       avg_engagement_pct: tiktokData.avgEngagement,

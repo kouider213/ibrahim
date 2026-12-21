@@ -102,6 +102,18 @@ import('./app-store.js').then(m => m.kvGet(QUOTA_KV)).then(v => {
 /** Panne qui dure = modèle mis en pause. 20/12 : NVIDIA annonce la sienne en 400 (« DEGRADED function cannot be invoked »), jamais mis en pause
  *  avant → réessayé à chaque message, et les essais gratuits du jour d'OpenRouter (même modèle derrière) vidés dès 7 h 33. Un 400 normal reste réessayé. */
 export const isOutage = (status: number, detail = '') => [429, 503, 404, 410].includes(status) || (status === 400 && /DEGRADED function/i.test(detail));
+// 21/12 : NVIDIA en panne depuis la veille était réessayé toutes les 15-20 min, et « figé » coûtait jusqu'à 60 s à chaque fois (28 essais perdus en
+// une matinée). Échecs qui se suivent → pause doublée : 15, 30, 60 min… (4 h max si la panne est annoncée, 1 h si juste figé). Une réponse remet à zéro.
+// Gemini n'est pas concerné : ses « saturé » durent quelques minutes.
+const strikes = new Map<string, { n: number; at: number }>();
+export function outagePause(qid: string, announced: boolean, now = Date.now()): number {
+  if (!qid.includes(':')) return 15 * 60_000;
+  const s = strikes.get(qid);
+  const n = s && now - s.at < 60_000 ? s.n : s && now - s.at < 8 * 3600_000 ? s.n + 1 : 1;   // échecs de la même minute (appels en parallèle) = un seul
+  strikes.set(qid, { n, at: now });
+  return Math.min(15 * 60_000 * 2 ** (n - 1), (announced ? 4 : 1) * 3600_000);
+}
+export function markSuccess(qid: string): void { strikes.delete(qid); }
 /** Modèle absent du compte (404) ou retiré (410) : sauté 24 h au lieu de coûter un appel à chaque message (Kimi, 29/10). */
 // 29/10 : quota gratuit Gemini = 20 requêtes/jour/modèle, Google dit quand il revient (« Please retry in 20h3m43s »).
 // Avant : sauté 15 min puis réessayé à chaque message toute la journée (une requête perdue par message).
@@ -115,7 +127,7 @@ export function markFailure(qid: string, status?: number, detail?: string): void
     const midnight = new Date(); midnight.setUTCHours(24, 1, 0, 0);
     return markQuotaExhausted(qid, Math.max(midnight.getTime() - Date.now(), 15 * 60_000));
   }
-  markQuotaExhausted(qid, Math.min(Math.max(ms, 15 * 60_000), 24 * 3600_000));
+  markQuotaExhausted(qid, Math.min(Math.max(ms, status === 429 ? 15 * 60_000 : outagePause(qid, status === 400)), 24 * 3600_000));
 }
 /** Gemini : « minimal » = rapide, mais gemini-flash-latest et 3.8-flash le refusent (400 « Thinking level MINIMAL is not supported »). */
 const NO_MINIMAL = /^gemini-(flash-latest|3\.8-flash)$/;
@@ -512,6 +524,7 @@ export async function runAgenticFallback(
       try {
         const data = await call(ep, history, oaiTools, signal);
         if (!data?.choices?.[0]?.message) throw new Error(`${ep.name} empty choice`);
+        markSuccess(ep.qid ?? ep.model);
         return { history, oaiTools, data };
       } catch (err) {
         if (!signal.aborted) noteFailure(ep, err);
