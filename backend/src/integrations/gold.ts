@@ -19,7 +19,7 @@ const LONG_TERM = 0.08;                   // hausse moyenne de l'or sur 20 ans �
 const PURITY: Record<number, number> = { 24: 0.999, 22: 0.916, 21: 0.875, 18: 0.75 };   // louis d'or = 21,6 carats (0,900)
 const purity = (karat: number) => PURITY[karat] ?? karat / 24;
 
-interface GoldBuy { date: string; grams: number; karat: number; paid_dzd: number; paid_eur?: number; note?: string }
+interface GoldBuy { date: string; grams: number; karat: number; paid_dzd: number; paid_eur?: number; note?: string; estimated?: boolean }
 interface GoldSell { date: string; grams: number; karat: number; got_dzd: number }
 interface GoldBook {
   unit?: 'dzd';              // absent = ancien carnet en euros (converti au 1er passage)
@@ -208,7 +208,9 @@ export async function jobGoldWatch(): Promise<void> {
   if (!m.source.startsWith('ExchangeDZ')) { console.warn(`[gold-watch] cours de secours (${m.source}) : aucune alerte`); return; }
   const drop = 1 - m.now / m.high30;
   const lastBuy = b.last_buy_alert;
-  const buySignal = drop * 100 >= b.drop_pct && m.now < m.avg30 &&
+  // 22/12 : ses 600 € sont déjà en or (22 carats, 22/10) → plus de message « achète » quand il n'a plus de cash
+  const allInvested = b.capital > 0 && b.cash <= 0;
+  const buySignal = !allInvested && drop * 100 >= b.drop_pct && m.now < m.avg30 &&
     (!lastBuy || m.now < lastBuy.price * 0.97 || days(lastBuy.at) > 14);   // pas de rappel au même niveau de prix
   if (buySignal) {
     const tranche = b.capital > 0 ? Math.min(b.cash, Math.round(b.capital / b.tranches)) : 0;
@@ -290,7 +292,10 @@ export async function goldWatchTool(input: Record<string, unknown>): Promise<str
     const paid = dinars('amount_eur');
     if (!(grams > 0) || !(paid > 0)) return '❓ Il me faut le poids (grammes), les carats (18 par défaut, 21.6 pour un louis) et le prix payé/reçu en dinars.';
     const date = new Date().toISOString();
-    if (action === 'buy') { b.buys.push({ date, grams, karat, paid_dzd: paid, paid_eur: paid / rate, note: input['note'] ? String(input['note']) : undefined }); b.cash = Math.max(0, b.cash - paid); }
+    // 22/12 : l'achat du 22/10 (600 €, 22 carats) a un poids estimé → son vrai poids le REMPLACE, sans compter un 2e achat
+    const est = action === 'buy' ? b.buys.findIndex(x => x.estimated && x.karat === karat) : -1;
+    if (est >= 0) { const old = b.buys[est]!; b.buys[est] = { date: old.date, grams, karat, paid_dzd: paid, paid_eur: paid / rate, note: 'poids réel donné par Kouider' }; b.capital = Math.max(b.capital - old.paid_dzd + paid, paid); b.cash = Math.max(0, b.capital - holdings(b).paid); }
+    else if (action === 'buy') { b.buys.push({ date, grams, karat, paid_dzd: paid, paid_eur: paid / rate, note: input['note'] ? String(input['note']) : undefined }); b.cash = Math.max(0, b.cash - paid); }
     else { b.sells.push({ date, grams, karat, got_dzd: paid }); b.cash += paid; b.capital = Math.max(b.capital, b.cash); }
     await saveBook(b);
     const per18 = paid / (grams * purity(karat) / PURITY[18]);   // ramené au gramme 18 carats
@@ -319,13 +324,20 @@ export async function goldWatchTool(input: Record<string, unknown>): Promise<str
   const h = holdings(b);
   const value = h.byKarat.reduce((a, [k, gr]) => a + resale(gr, k, m, b), 0);
   const mine = h.byKarat.length
-    ? `\n\n💼 Ton or : ${h.byKarat.map(([k, gr]) => `${g1(gr)} g ${karatName(k)}`).join(', ')} — payé ${money(h.paid)}, revente aujourd'hui ≈ ${money(value)} ` +
-      `(${value >= h.paid ? '+' : ''}${dzd(value - h.paid)}). Achats : ${b.buys.map(x => `${frDate(x.date)} ${x.grams} g pour ${dzd(x.paid_dzd)}`).join(' ; ')}.`
+    ? `\n\n💼 Ton or : ${h.byKarat.map(([k, gr]) => `${g1(gr)} g ${karatName(k)}`).join(', ')} — payé ${b.buys.every(x => x.paid_eur) && !b.sells.length ? `${dzd(h.paid)} (${Math.round(b.buys.reduce((a, x) => a + x.paid_eur!, 0))} € ce jour-là)` : money(h.paid)}, revente aujourd'hui ≈ ${money(value)} ` +
+      `(${value >= h.paid ? '+' : ''}${dzd(value - h.paid)}). Achats : ${b.buys.map(x => `${frDate(x.date)} ${g1(x.grams)} g ${karatName(x.karat)}${x.estimated ? ' (poids estimé)' : ''} pour ${dzd(x.paid_dzd)}`).join(' ; ')}.`
     : '';
   const cap = b.capital > 0 ? `\n💰 Capital : ${money(b.capital)}, dont ${money(b.cash)} en cash${b.cash > 0 ? ` (prochaine tranche : ${money(Math.min(b.cash, b.capital / b.tranches))})` : ''}.` : '';
   const drop = 1 - m.now / m.high30;
   const verdict = drop * 100 >= b.drop_pct && m.now < m.avg30 ? '\n\n✅ C\'est un bon moment pour acheter une tranche.'
     : drop * 100 >= b.drop_pct / 2 ? `\n\n🟡 Ça baisse, mais pas encore assez (alerte à −${b.drop_pct} %).` : '\n\n⏳ Pas le moment d\'acheter : l\'or est près de son plus haut du mois.';
   const amount = b.cash > 0 ? Math.min(b.cash, b.capital / b.tranches) : dinars('amount') || 600 * m.eurDzd;
+  const allIn = b.capital > 0 && b.cash <= 0 && h.byKarat.length > 0 && !(dinars('amount') > 0);
+  if (allIn) {   // 22/12 : tout est déjà en or → on parle de SON or et de la revente, pas d'un nouvel achat
+    const per18 = h.paid / h.byKarat.reduce((a, [k, gr]) => a + gr * purity(k) / PURITY[18], 0);
+    const target = per18 * (1 + b.target_pct / 100) / (1 - b.sell_discount);
+    const est = b.buys.some(x => x.estimated) ? `\n⚠️ Poids estimé (${b.buys.filter(x => x.estimated).map(x => `${x.grams} g`).join(', ')}) : dis-moi le vrai poids écrit sur la facture pour des chiffres exacts.` : '';
+    return `${marketText(m)}${mine}${est}\n\n📈 Revente avec +${b.target_pct} % net quand le 18 carats atteint ≈ ${dzd(target)}/g (aujourd'hui ${dzd(m.now)}/g). Je surveille 3 fois par jour et je t'appelle à ce moment-là.\n${HONEST}`;
+  }
   return `${marketText(m)}${cap}${mine}${verdict}\n\nSi tu achètes ${money(amount)} aujourd'hui :\n${plan(amount, m, b)}\n\nJe surveille le prix algérien du 18 carats 3 fois par jour : message + appel quand c'est le moment d'acheter, et quand ton or a assez pris pour revendre.\n${HONEST}`;
 }
