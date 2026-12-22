@@ -120,6 +120,9 @@ export async function generateMentorIdea(focus = ''): Promise<MentorIdea | null>
   const sleep = await import('./sleep-coach.js').then(m => m.sleepContextLine()).catch(() => '');
   const instruction = [
     dossier,
+    // 22/12 : « Partenariat de sous-location pour saturer le parc » proposé alors qu'il ne cherche pas de locations en ce moment (rentals-quiet.ts)
+    (await import('./rentals-quiet.js').then(m => m.rentalsQuiet()).catch(() => false)) && !focus
+      ? 'EN CE MOMENT (son choix, 20/12) : il ne prend pas de locations FIK, il se concentre sur Dzaryx. AUCUNE idée pour remplir, saturer ou relancer la location de voitures FIK, ni sur l\'absence de réservations.' : '',
     sleep ? `SON ÉTAT (montre) : ${sleep}\nAdapte l'action proposée : s'il est fatigué, une action courte à faire le matin, pas un gros chantier.` : '',
     `Aujourd'hui : ${new Date().toLocaleDateString('fr-BE', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}.`,
     focus ? `SUJET DEMANDÉ PAR KOUIDER : ${focus}`

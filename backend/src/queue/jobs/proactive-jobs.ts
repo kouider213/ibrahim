@@ -1166,12 +1166,13 @@ export async function jobClaudeCostMonitor(_job: Job): Promise<void> {
 
 // ── Client relance — clients n'ayant pas loué depuis 30+ jours ─────────────────
 export async function jobClientRelance(_job: Job): Promise<void> {
+  // 22/12 : « 2 client(s) n'ont pas loué depuis 30+ jours » est parti alors qu'aucune location n'est notée exprès (rentals-quiet.ts)
+  if (await import('../../integrations/rentals-quiet.js').then(m => m.rentalsQuiet()).catch(() => false)) { console.log('[job:client-relance] silence (rentals-quiet)'); return; }
   const today = new Date().toISOString().slice(0, 10);
   const lockKey = `job:client-relance:sent:${today}`;
   const acquired = await kv.set(lockKey, '1', 'EX', 86400, 'NX');
   if (!acquired) {
-    emitProactive('Relance clients déjà vérifiée aujourd\'hui.', 'info', '✅ Relance clients déjà vérifiée aujourd\'hui.', 'kouider');
-    return;
+    return;   // déjà fait aujourd'hui : rien à lui dire
   }
 
   try {
