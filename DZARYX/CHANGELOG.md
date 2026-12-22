@@ -1,3 +1,8 @@
+## 2026-12-22 (3) — Plus de messages sur les locations pendant sa pause
+- `jobClientRelance` : « 2 client(s) n'ont pas loué depuis 30+ jours, pense à les relancer » est parti à 11h alors qu'aucune location n'est notée exprès (rentals-quiet.ts, demande du 20/12) → silence ; le message inutile « Relance clients déjà vérifiée aujourd'hui » supprimé.
+- Conseiller business : a proposé « sous-location pour saturer le parc » → tant qu'aucune location n'est notée, aucune idée pour remplir ou relancer la location FIK (sauf s'il le demande).
+- Appel or gardé pour son prochain appel (fausse alerte de 10h15) retiré de `autocall:inbox`.
+
 ## 2026-12-22 (2) — Ses 600 € d'or sont un ACHAT, pas un capital à placer
 - Kouider : « j'ai acheté pour 600 € d'or 22 carats » (le 22/10). Le carnet `kouider:gold` avait 600 € « en cash à acheter en 3 tranches » → remplacé par un achat 22 carats, 164 880 DA, poids estimé 5,46 g (cours du 22/10 + 5 %), cash 0.
 - `gold.ts` : plus de message « achète une tranche » quand tout est en or ; l'état parle de son or et du prix de revente visé ; un achat au poids estimé est REMPLACÉ par le vrai poids (pas de 2e achat compté).
