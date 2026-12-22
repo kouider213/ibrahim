@@ -34,13 +34,16 @@ export function chapterOfPage(idx: Index, page: number): Chap | null {
   return c ?? idx.chapitres[0] ?? null;
 }
 
-export type Cmd = { kind: 'page'; page: number; next: boolean } | { kind: 'chap'; n: number } | { kind: 'name'; n: number } | { kind: 'next' } | { kind: 'where' } | { kind: 'pdf' } | { kind: 'lesson'; n: number | null } | { kind: 'defi' };
+export type Cmd = { kind: 'page'; page: number; next: boolean } | { kind: 'mark'; n: number; next: boolean } | { kind: 'chap'; n: number } | { kind: 'name'; n: number } | { kind: 'next' } | { kind: 'where' } | { kind: 'pdf' } | { kind: 'lesson'; n: number | null } | { kind: 'defi' };
 const BOOK = /\b(?:livre|bouquin|chapitre|partis de rien)\b/i;
 export function parseLivre(raw: string): Cmd | null {
   const t = stripCtx(raw).replace(/\s+/g, ' ').trim(); if (!t || t.length > 300) return null;
   const s = norm(t), next = /\b(?:suivant|prochain|d'apres|la suite|continue)\b/.test(s);
-  const pg = /\b(?:arrete?e?|lu jusqu'?)\b[^.?!]{0,25}\bpage\s*(\d{1,3})\b/.exec(s) ?? (BOOK.test(s) ? /\bpage\s*(\d{1,3})\b/.exec(s) : null);
+  const pg = /\b(?:ar+et+e*[rz]?|lu jusqu'?)\b[^.?!]{0,25}\bpage\s*(\d{1,3})\b/.exec(s) ?? (BOOK.test(s) ? /\bpage\s*(\d{1,3})\b/.exec(s) : null);
   if (pg) return { kind: 'page', page: Number(pg[1]), next };
+  // 22/12 : « je me suis arette au chapitre 5 » (fautes comprises) n'était pas compris → le cerveau posait une question
+  const mk = /\b(?:ar+et+e*[rz]?|j'en suis|je suis|suis rendu|lu jusqu'?|fini)\b[^.?!]{0,20}\bchapitre\s*(\d{1,2})\b/.exec(s);
+  if (mk && (next || !/\b(?:envoie|mets|joue|renvoie|vocal|audio)\b/.test(s))) return { kind: 'mark', n: Number(mk[1]), next };
   // 20/12 : « une leçon du livre », « une leçon de Rockefeller », « mon défi du livre »
   if (/\b(?:defi|action)\b/.test(s) && BOOK.test(s) && s.length < 90) return { kind: 'defi' };
   if (/\blecon\b/.test(s) && (BOOK.test(s) || /\b(?:du jour|au hasard)\b/.test(s)) && s.length < 90) return { kind: 'lesson', n: findChapter(s) };
@@ -92,15 +95,24 @@ export async function livreTurn(raw: string): Promise<string | null> {
     if (cmd.kind === 'defi') return `🎯 Ton défi du livre (${label(c)}) :\n${c.action}\n\nQuand c'est fait, dis « le chapitre suivant ».`;
     return `📖 Leçon de ${c.titre} (${c.sous_titre}) :\n${c.lecons[0] ?? c.verite}\n\n🎯 Cette semaine : ${c.action}`;
   }
+  if (cmd.kind === 'mark' && !cmd.next) {
+    const c = byN(cmd.n); if (!c) return `📖 Il n'y a pas de chapitre ${cmd.n}. Le livre va de l'introduction au chapitre 20, puis deux bonus (21 et 22).`;
+    await setPos(c.n); const nx = byN(c.n + 1);
+    return `📖 C'est noté : tu t'es arrêté au ${label(c)}${c.page ? ` (page ${c.page})` : ''}.` +
+      (nx ? ` La suite, c'est le ${label(nx)}${nx.page ? `, page ${nx.page}` : ''} : dis « le chapitre suivant » et je t'envoie le vocal.` : ' C\'était le dernier 👏');
+  }
   let target: Chap | null = null, intro = '';
   if (cmd.kind === 'page') {
     if (cmd.page < 1 || cmd.page > idx.pages) return `📖 Le livre a ${idx.pages} pages. Tu es à quelle page ?`;
     const cur = chapterOfPage(idx, cmd.page)!; await setPos(cur.n, cmd.page);
     if (cmd.next) { target = byN(cur.n + 1); intro = `Page ${cmd.page}, c'est dans le ${label(cur)}. `; if (!target) return `📖 Page ${cmd.page}, c'est la fin du livre (${label(cur)}). Bravo, tu l'as fini 👏`; }
     else { target = cur; intro = `Page ${cmd.page}, tu es dans le ${label(cur)}. `; }
+  } else if (cmd.kind === 'mark') {
+    const c = byN(cmd.n); if (c) await setPos(c.n); target = byN(cmd.n + 1);
+    if (!target) return c ? `📖 Le ${label(c)} était le dernier 👏` : `📖 Il n'y a pas de chapitre ${cmd.n}.`;
   } else if (cmd.kind === 'next') {
     const p = await pos(); target = byN(p ? p.n + 1 : 1); if (!target) return '📖 Tu as fini le livre 👏 Tu veux réécouter un chapitre ? Dis par exemple « le chapitre sur Rockefeller ».';
-  } else target = byN(cmd.n);
+  } else target = byN((cmd as { n: number }).n);
   if (!target) return `📖 Il n'y a pas de chapitre ${cmd.kind === 'chap' ? cmd.n : ''}. Le livre va de l'introduction au chapitre 20, puis deux bonus (21 et 22).`;
   const ok = await sendChapter(target).catch(() => false); if (!ok) return '📖 Le vocal n\'a pas pu partir. Réessaie dans un instant.';
   await setPos(target.n);
