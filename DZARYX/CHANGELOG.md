@@ -1,3 +1,7 @@
+## 2026-12-22 (2) — Ses 600 € d'or sont un ACHAT, pas un capital à placer
+- Kouider : « j'ai acheté pour 600 € d'or 22 carats » (le 22/10). Le carnet `kouider:gold` avait 600 € « en cash à acheter en 3 tranches » → remplacé par un achat 22 carats, 164 880 DA, poids estimé 5,46 g (cours du 22/10 + 5 %), cash 0.
+- `gold.ts` : plus de message « achète une tranche » quand tout est en or ; l'état parle de son or et du prix de revente visé ; un achat au poids estimé est REMPLACÉ par le vrai poids (pas de 2e achat compté).
+
 ## 2026-12-22 — Fausse alerte « or en baisse » corrigée ; « je me suis arrêté au chapitre 5 » compris
 - **Or** (`gold.ts`) : la page ExchangeDZ a changé de format (dates sans heure) → le code passait au secours avec un dollar périmé (239,33 au lieu de 251,33 DA). Prix affiché 20 750 DA/g au lieu de ≈ 21 770, baisse de 5,5 % au lieu de 4,9 % → fausse alerte d'achat + appel le 22/12 à 10h15. Lecture réparée, doublon du dernier jour retiré, et plus aucune alerte d'achat/revente sur un cours de secours. Repère `last_buy_alert` faux effacé.
 - **Livre** (`livre.ts`) : « je me suis arette au chapitre 5 » (fautes comprises) enregistre la position par le code ; « …chapitre 8, le suivant » envoie le 9. Le 21/12 le cerveau avait dit « noté » sans rien enregistrer (position remise à 5 à la main). Test `livre.test.ts`.
