@@ -1,3 +1,7 @@
+## 2026-12-22 — Fausse alerte « or en baisse » corrigée ; « je me suis arrêté au chapitre 5 » compris
+- **Or** (`gold.ts`) : la page ExchangeDZ a changé de format (dates sans heure) → le code passait au secours avec un dollar périmé (239,33 au lieu de 251,33 DA). Prix affiché 20 750 DA/g au lieu de ≈ 21 770, baisse de 5,5 % au lieu de 4,9 % → fausse alerte d'achat + appel le 22/12 à 10h15. Lecture réparée, doublon du dernier jour retiré, et plus aucune alerte d'achat/revente sur un cours de secours. Repère `last_buy_alert` faux effacé.
+- **Livre** (`livre.ts`) : « je me suis arette au chapitre 5 » (fautes comprises) enregistre la position par le code ; « …chapitre 8, le suivant » envoie le 9. Le 21/12 le cerveau avait dit « noté » sans rien enregistrer (position remise à 5 à la main). Test `livre.test.ts`.
+
 ## 2026-12-21 — Une coupure de la base ne passe plus pour des tâches « plantées »
 - 14h44-14h49 (Bruxelles) : Supabase injoignable (522) → 2 fausses alertes « grand-coach / taches a planté ». Le garde-fou notait le 1er échec dans la base… coupée.
 - `isDbOutage()` (`db-breaker.ts`) : tâche qui repasse dans 20 min = silence ; tâche plus rare = un seul message clair ; les vrais bugs alertent toujours. Page d'erreur HTML remplacée par une erreur courte. Test `base-en-panne.test.ts`.

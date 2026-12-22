@@ -80,9 +80,10 @@ async function exchangeDz(): Promise<{ hist: Point[]; usd: number; eur: number }
   const r = await fetch('https://www.exchangedz.com/gold', { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(20_000) });
   if (!r.ok) throw new Error(`ExchangeDZ ${r.status}`);
   const html = await r.text();
-  const hist = [...html.matchAll(/date:"(\d{4}-\d{2}-\d{2})T[^"]*",price18k:(\d+)/g)]
+  const hist = [...html.matchAll(/date:"(\d{4}-\d{2}-\d{2})(?:T[^"]*)?",price18k:(\d+)/g)]
     .map(x => ({ t: Date.parse(x[1]), p18: Number(x[2]) }))
-    .filter(x => x.p18 > 0).sort((a, b) => a.t - b.t);
+    .filter(x => x.p18 > 0).sort((a, b) => a.t - b.t)
+    .filter((x, i, a) => i === 0 || a[i - 1].t !== x.t);   // « latest » + « history » répètent le dernier jour
   const rate = (code: string) => {
     const x = html.match(new RegExp(`assetCode:"${code}",rates:\\[\\{[^}]*?source:"exchangedz",buyRate:([\\d.]+)`));
     return x ? Number(x[1]) : 0;
@@ -202,6 +203,9 @@ export async function jobGoldWatch(): Promise<void> {
   const now = Date.now();
   const days = (iso?: string) => iso ? (now - new Date(iso).getTime()) / 86_400_000 : Infinity;
 
+  // 22/12 : la page ExchangeDZ avait changé de format → secours avec un dollar périmé (239 au lieu de 251),
+  // prix sous-estimé de 5 % et fausse alerte d'achat + appel. Plus jamais d'alerte sur un cours de secours.
+  if (!m.source.startsWith('ExchangeDZ')) { console.warn(`[gold-watch] cours de secours (${m.source}) : aucune alerte`); return; }
   const drop = 1 - m.now / m.high30;
   const lastBuy = b.last_buy_alert;
   const buySignal = drop * 100 >= b.drop_pct && m.now < m.avg30 &&
