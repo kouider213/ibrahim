@@ -1,3 +1,8 @@
+## 2026-12-23 — Séance annulée : les alarmes déjà posées ne sont plus oubliées
+- 22/12 : 3 alarmes créées à 21h20, séance annulée à 21h25, coupure envoyée à 21h34, mais son raccourci n'a pas de bloc « couper une alarme » → ignorée, et rien ne le lui disait.
+- `auto-alarm.ts` : la coupure vise les 3 alarmes (avant : la première seulement) ; annulation → il est prévenu tout de suite + lien, et Horloge s'ouvre tant que le bloc manque (kv `iphone:off-block` = true quand il est ajouté). Annulation après minuit gérée. Un lever pour le travail, un RDV ou un vol garde ses alarmes.
+- Outil `iphone` alarm_off : ne dit plus « coupée » quand l'iPhone ne sait pas le faire.
+
 ## 2026-12-22 (3) — Plus de messages sur les locations pendant sa pause
 - `jobClientRelance` : « 2 client(s) n'ont pas loué depuis 30+ jours, pense à les relancer » est parti à 11h alors qu'aucune location n'est notée exprès (rentals-quiet.ts, demande du 20/12) → silence ; le message inutile « Relance clients déjà vérifiée aujourd'hui » supprimé.
 - Conseiller business : a proposé « sous-location pour saturer le parc » → tant qu'aucune location n'est notée, aucune idée pour remplir ou relancer la location FIK (sauf s'il le demande).

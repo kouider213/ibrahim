@@ -21,6 +21,7 @@ const STATE = 'iphone:state';
 const MAX_AGE_MS = 12 * 3600_000;
 // 18/11 : heure de la dernière mise en file (mémoire) → /api/call/turn ajoute le lien « lancer sur l'iPhone » à la réponse Telegram
 let lastQueued = 0;
+export const markPhoneQueued = (): void => { lastQueued = Date.now(); };
 export const lastPhoneQueuedAt = (): number => lastQueued;   // une alarme demandée hier soir et jamais récupérée ne doit pas sonner 2 jours après
 
 // Ce que le raccourci reçoit (`do`) : call/sms/navigate/music/app deviennent `open` + url → un seul bloc côté iPhone.
@@ -152,7 +153,7 @@ export async function popPhoneActions(): Promise<PhoneItem[]> {
   ]).catch(e => { console.warn('[alarme auto]', e instanceof Error ? e.message : e); return null; });
   if (extra) await extra.save().catch(() => {});
   // les coupures d'abord : elles visent les alarmes « Dzaryx » et couperaient sinon celles qu'on vient de créer
-  for (const x of extra?.items ?? []) { const it: PhoneItem = { id: Math.random().toString(36).slice(2, 10), do: x.do, kind: x.do, time: x.time, label: x.label, at: Date.now() }; if (x.do === 'alarm_off') q.unshift(it); else q.push(it); console.log(`[alarme auto] ${x.do} ${x.time}`); }
+  for (const x of extra?.items ?? []) { const it: PhoneItem = { id: Math.random().toString(36).slice(2, 10), do: x.do, kind: x.do, time: x.time, label: x.label, ...(x.url ? { url: x.url } : {}), at: Date.now() }; if (x.do === 'alarm_off') q.unshift(it); else q.push(it); console.log(`[alarme auto] ${x.do} ${x.time}`); }
   await kvPut(LAST_PULL, Date.now());
   return q;
 }
@@ -218,6 +219,11 @@ export async function iphoneTool(input: Record<string, unknown>, sessionId?: str
   if (String(input['action'] ?? '').toLowerCase() === 'auto_alarm') return import('./auto-alarm.js').then(m => m.autoAlarmTool(input['on']));
   const r = await queuePhoneAction(input);
   if (typeof r === 'string') return `❌ ${r}`;
+  // 23/12 : « coupe mon réveil » → ne plus dire « c'est coupé » tant que son raccourci ne sait pas le faire : Horloge s'ouvre, il désactive
+  if (r.kind === 'alarm_off' && !await import('./auto-alarm.js').then(m => m.hasOffBlock())) {
+    await queuePhoneAction({ action: 'open', url: 'clock-alarm://' });
+    return `⚠️ PAS coupée${r.time ? ` (${r.time.replace(':', 'h')})` : ''} : son raccourci ne sait pas encore couper une alarme. Dis-lui clairement qu'elle va sonner s'il ne fait rien : il touche le lien sous ta réponse (ou ferme Telegram), Horloge s'ouvre, il la désactive. Ne dis JAMAIS « c'est coupé ».`;
+  }
   const lastPull = await kvJson<number>(LAST_PULL, 0);
   const what = describe(r);
   if (!lastPull) return `⏳ Mis en file : ${what}. ATTENTION : le raccourci « Dzaryx Faire » n'a encore jamais été lancé sur son iPhone — dis-lui de l'installer (app Dzaryx › JARVIS › Santé·Siri › « Dzaryx pilote ton iPhone »), sinon rien ne se fera.`;

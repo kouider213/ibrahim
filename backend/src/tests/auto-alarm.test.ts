@@ -1,4 +1,4 @@
-import { alarmSeries, planAlarm } from '../integrations/auto-alarm.js';
+import { alarmLeftText, alarmSeries, offItems, planAlarm } from '../integrations/auto-alarm.js';
 let ok = 0; const eq = (n: string, a: unknown, b: unknown) => { if (a !== b) { console.error(`✗ ${n} : ${String(a)} ≠ ${String(b)}`); process.exitCode = 1; } else { ok++; console.log(`✓ ${n}`); } };
 const D = '2026-12-18', ev = (h: string, s: string, transparency?: string) => ({ summary: s, start: { dateTime: `${D}T${h}:00+01:00` }, ...(transparency ? { transparency } : {}) });
 const at = (ts: number) => { const d = new Date(ts + 3600_000).toISOString(); return { date: d.slice(0, 10), hhmm: d.slice(11, 16) }; };
@@ -20,5 +20,10 @@ eq('RDV plus tard que la salle', t({ events: [gym, ev('09:30', 'Dentiste')] }), 
 eq('vol à 7 h', t({ kind: 'none', events: [], flightAt: Date.parse(`${D}T07:00:00+01:00`) }), '03:15');
 eq('3 alarmes, 5 min entre chaque', alarmSeries('05:15').join(' '), '05:15 05:20 05:25');
 eq('passage de minuit', alarmSeries('23:55').join(' '), '23:55 00:00 00:05');
+const cut = (block: boolean, n?: number) => offItems({ time: '05:00', n }, block).map(i => i.url ?? i.time).join(' ');
+eq('coupure : les 3 alarmes', cut(true, 3), '05:00 05:05 05:10');
+eq('raccourci sans bloc : Horloge s\'ouvre', cut(false, 3), '05:00 05:05 05:10 clock-alarm://');
+eq('ancienne alarme seule', cut(true), '05:00');
+eq('il est prévenu', /encore sur ton iPhone/.test(alarmLeftText({ time: '05:00', n: 3 }, false)), true);
 console.log(`${ok} OK`);
 process.exit();

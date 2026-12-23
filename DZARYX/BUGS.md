@@ -7,6 +7,9 @@
 
 ## Bugs Ouverts 🔴
 
+### B087 — Alarmes iPhone toujours actives après une séance annulée 🟡 (23/12)
+Il est maintenant prévenu et Horloge s'ouvre (`auto-alarm.ts`). Reste : bloc « couper une alarme » dans son raccourci « Dzaryx faire ».
+
 ### B086 — Coupure de la base annoncée comme « la tâche a planté » ✅ FIXÉ (21/12)
 L'attente de l'essai suivant dépendait de la base elle-même. `isDbOutage()` dans `scheduler.ts` et `incident-call.ts`.
 
