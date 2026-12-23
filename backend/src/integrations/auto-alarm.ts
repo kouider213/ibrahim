@@ -70,7 +70,30 @@ async function manualTonight(): Promise<string | null> {
   return m && Date.now() - m.at < 12 * 3600_000 && m.time >= '03:00' && m.time < '11:00' ? m.time : null;
 }
 
-export type AlarmItem = { do: 'alarm' | 'alarm_off'; time: string; label: string };
+/** 23/12 : son raccourci a-t-il le bloc qui coupe une alarme ? Tant que non : on ouvre Horloge et on le lui DIT (3 alarmes ont sonné
+ *  alors qu'il était malade : la coupure était envoyée, l'iPhone l'ignorait, et personne ne l'avait prévenu). */
+const OFF_BLOCK = 'iphone:off-block';
+export const hasOffBlock = async (): Promise<boolean> => (await kvJson<boolean>(OFF_BLOCK, false).catch(() => false)) === true;
+export const CLOCK_URL = 'clock-alarm://';
+export const offItems = (s: Pick<AlarmState, 'time' | 'n'>, block: boolean): AlarmItem[] => [
+  ...alarmSeries(s.time, s.n ?? 1).map(time => ({ do: 'alarm_off' as const, time, label: 'Dzaryx' })),
+  ...(block ? [] : [{ do: 'open' as const, time: '', label: 'Horloge', url: CLOCK_URL }]),
+];
+export const alarmLeftText = (s: Pick<AlarmState, 'time' | 'n'>, block: boolean): string => {
+  const l = alarmSeries(s.time, s.n ?? 1), many = l.length > 1;
+  return block ? `⏰ ${many ? 'Tes alarmes' : 'Ton alarme'} de ${l.map(say).join(', ')} : touche le lien (ou ferme Telegram) et ton iPhone ${many ? 'les' : 'la'} coupe.`
+    : `⚠️ ${many ? `Tes ${l.length} alarmes` : 'Ton alarme'} de ${l.map(say).join(', ')} ${many ? 'sont' : 'est'} encore sur ton iPhone et je ne peux pas ${many ? 'les' : 'la'} couper moi-même. Touche le lien (ou ferme Telegram) : Horloge s'ouvre, désactive-${many ? 'les' : 'la'}.`;
+};
+/** Séance annulée / repos : les alarmes déjà posées pour ce jour n'ont plus de raison → la phrase à lui dire ('' = rien à couper). */
+export async function alarmsAfterCancel(date: string): Promise<string> {
+  const st = await kvJson<AlarmState | null>(STATE, null), now = localNow();
+  if (!st || st.date !== date || st.offAt || (date === now.date && now.hhmm > alarmSeries(st.time, st.n ?? 1).at(-1)!)) return '';
+  if (await alarmFor(date)) return '';                       // travail, RDV, vol : il doit quand même se lever
+  await import('./iphone-actions.js').then(m => m.markPhoneQueued());
+  return alarmLeftText(st, await hasOffBlock());
+}
+
+export type AlarmItem = { do: 'alarm' | 'alarm_off' | 'open'; time: string; label: string; url?: string };
 /** Appelé à chaque passage du raccourci : ce qu'il faut ajouter (alarme de demain, ou coupure).
  *  `save` n'est appelé QUE si la réponse part vraiment : sinon Dzaryx croirait l'alarme posée et il ne serait pas réveillé. */
 export async function alarmsForPull(pending: string[]): Promise<{ items: AlarmItem[]; save: () => Promise<void> }> {
@@ -79,11 +102,14 @@ export async function alarmsForPull(pending: string[]): Promise<{ items: AlarmIt
   const done = () => ({ items: out, save: async () => { if (next) await kvPut(STATE, next); } });
   if (!await enabled()) return done();
   const st = await kvJson<AlarmState | null>(STATE, null);
-  const off = (s: AlarmState) => out.push({ do: 'alarm_off', time: s.time, label: 'Dzaryx' });
+  // levé tout seul : simple coupure ; lever annulé : Horloge s'ouvre en plus si son raccourci ne sait pas couper
+  const off = async (s: AlarmState, cancelled: boolean) => { out.push(...offItems(s, !cancelled || await hasOffBlock())); };
+  // Séance annulée après minuit, avant que ça sonne
+  if (st && st.date === date && !st.offAt && hhmm < st.time && !await alarmFor(date)) { await off(st, true); next = { ...st, offAt: Date.now() }; return done(); }
   // Matin : il a parlé à Dzaryx → l'alarme (ou sa répétition) n'a plus rien à faire
   if (st && st.date === date && !st.offAt && hhmm >= '04:00' && toMin(hhmm) <= toMin(st.time) + 60) {
     const last = await import('./morning-routine.js').then(m => m.lastKouiderActivity()).catch(() => 0);
-    if (last >= localTs(date, '04:00')) { off(st); next = { ...st, offAt: Date.now() }; }
+    if (last >= localTs(date, '04:00')) { await off(st, false); next = { ...st, offAt: Date.now() }; }
     return done();
   }
   if (hhmm < '20:00' && hhmm >= '03:00') return done();
@@ -91,7 +117,7 @@ export async function alarmsForPull(pending: string[]): Promise<{ items: AlarmIt
   const cur = st?.date === target && !st.offAt ? st : null;
   const manual = await manualTonight();
   const want = manual ? null : await alarmFor(target);
-  if (cur && cur.time !== want?.time) { off(cur); next = { ...cur, offAt: Date.now() }; }
+  if (cur && cur.time !== want?.time) { await off(cur, !want); next = { ...cur, offAt: Date.now() }; }
   // même heure mais série incomplète (alarme seule envoyée avant les séries de 3) → seulement celles qui manquent
   const have = want && cur?.time === want.time ? cur.n ?? 1 : 0;
   if (want && have < SERIES && !(target === date && want.time <= hhmm)) {

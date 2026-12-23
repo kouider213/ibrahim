@@ -1368,6 +1368,9 @@ async function nextPlannedLine(after: string): Promise<string> {
 }
 
 /** Réponse à une annulation : ce qui est fait, ce que dit l'agenda relu, la prochaine séance. Jamais un report inventé. */
+/** 23/12 : alarmes déjà sur son iPhone pour un lever qui n'a plus lieu → le dire tout de suite. */
+const alarmsLine = (date: string): Promise<string> => import('./auto-alarm.js').then(m => m.alarmsAfterCancel(date)).then(t => t ? `\n${t}` : '')
+  .catch(e => { console.warn('[alarme auto]', e instanceof Error ? e.message : e); return ''; });
 async function skipText(date: string, reason: string, r: SkipResult, note = ''): Promise<string> {
   const day = new Date(localTs(date, '12:00')).toLocaleDateString('fr-FR', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long' });
   const empty = r.state === 'none' && !r.planned;
@@ -1378,7 +1381,7 @@ async function skipText(date: string, reason: string, r: SkipResult, note = ''):
   // rien ce jour-là : il pensait peut-être à une autre séance, y compris celle d'aujourd'hui
   // agenda illisible = planning pas recalculé : on n'annonce pas de suite
   const next = r.state === 'unreachable' ? '' : await nextPlannedLine(empty ? addDays(localNow().date, -1) : date);
-  return [note, head, skipAgendaLine(r), next, empty && next ? 'Si c\'est celle-là que tu veux annuler, dis-moi le jour.' : ''].filter(Boolean).join('\n');
+  return [note, head, r.state === 'past' ? '' : (await alarmsLine(date)).trim(), skipAgendaLine(r), next, empty && next ? 'Si c\'est celle-là que tu veux annuler, dis-moi le jour.' : ''].filter(Boolean).join('\n');
 }
 export async function sportHistory(): Promise<{ history: Record<string, 'done' | 'missed' | 'skip'>; arrived: Record<string, number> }> {
   const st = await getState();
@@ -1679,7 +1682,7 @@ export async function sportCoachTool(input: Record<string, unknown>, sessionId?:
     await setRestDay(date, reason);
     const sk = await setSportSkip(date, `🛌 ${reason}`);
     const agenda = skipAgendaLine(sk);
-    return `🛌 Mode repos le ${fmt(date)} (${reason}) : pas de sport, pas de réveil ni de routine du matin, aucun appel de ta part (gardés pour plus tard). Les messages passent toujours. Souhaite-lui bon rétablissement en une phrase, sans conseil de nutrition.${agenda ? `\n${agenda}` : ''}`;
+    return `🛌 Mode repos le ${fmt(date)} (${reason}) : pas de sport, pas de réveil ni de routine du matin, aucun appel de ta part (gardés pour plus tard). Les messages passent toujours. Souhaite-lui bon rétablissement en une phrase, sans conseil de nutrition.${agenda ? `\n${agenda}` : ''}${await alarmsLine(date)}`;
   }
   if (action === 'form') {
     const n = Number(input['score']);
