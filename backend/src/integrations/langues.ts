@@ -4,7 +4,7 @@ import { ai, jsonOf, kvJson, kvPut } from './ai-util.js';
 import { localNow } from './morning-routine.js';
 import { speak } from './seller-talk.js';
 import { COURSE, SCENES, type Lang, type Unit } from './langues-cours.js';
-import { cleanUnit, compareSpeech, emptyState, graded, keyOf, KNOWN_BOX, session, streak, type Grade, type LangState } from './langues-core.js';
+import { audioCards, cleanUnit, compareSpeech, emptyState, fixUnit, graded, keyOf, KNOWN_BOX, session, streak, type Grade, type LangState } from './langues-core.js';
 
 export class LangError extends Error {}
 const NAME: Record<Lang, string> = { es: 'espagnol d\'Espagne', en: 'anglais' };
@@ -23,10 +23,11 @@ function edit(l: Lang, fn: (s: LangState) => void): Promise<LangState> {   // un
 }
 const today = () => localNow().date;
 const dayOf = (s: LangState) => (s.days[today()] ??= { n: 0, fresh: 0, talk: 0 });
+const withFixes = (l: Lang, s: LangState): Unit[] => [fixUnit(l, s.mistakes), ...unitsOf(l, s)];
 const unitsOf = (l: Lang, s: LangState): Unit[] => [...COURSE[l], ...s.extra];
 
 export async function overview(l: Lang) {
-  const s = await read(l), units = unitsOf(l, s), t = today(), mine = session(units, s, t);
+  const s = await read(l), units = unitsOf(l, s), t = today(), mine = session(withFixes(l, s), s, t);
   const known = (u: Unit) => u.cards.filter(c => (s.cards[c.id]?.b ?? -1) >= KNOWN_BOX).length, seen = (u: Unit) => u.cards.filter(c => s.cards[c.id]).length;
   const week = Array.from({ length: 7 }, (_, i) => { const d = new Date(Date.parse(`${t}T12:00:00Z`) - (6 - i) * 86_400_000).toISOString().slice(0, 10); return { d, n: (s.days[d]?.n ?? 0) + (s.days[d]?.talk ?? 0) }; });
   return { lang: l, streak: streak(s.days, t), today: s.days[t] ?? { n: 0, fresh: 0, talk: 0 }, week, session: mine,
@@ -38,7 +39,7 @@ export async function overview(l: Lang) {
 export async function grade(l: Lang, id: string, g: Grade): Promise<{ ok: true }> {
   if (!['again', 'ok', 'easy'].includes(g)) throw new LangError('Note inconnue');
   await edit(l, s => {
-    if (!unitsOf(l, s).some(u => u.cards.some(c => c.id === id))) throw new LangError('Phrase introuvable');
+    if (!withFixes(l, s).some(u => u.cards.some(c => c.id === id))) throw new LangError('Phrase introuvable');
     const d = dayOf(s); d.n++; if (!s.cards[id]) d.fresh++;
     s.cards[id] = graded(s.cards[id], g, today());
   });
@@ -67,7 +68,7 @@ export async function say(l: Lang, target: string, audio: string, mime: string) 
 }
 
 /** Conversation = il attend la réponse à voix haute : Groq d'abord (gratuit, 1-2 s), la chaîne habituelle (20-40 s) seulement en secours. */
-async function quick(prompt: string, system: string): Promise<TalkOut | null> {
+async function quick<R>(prompt: string, system: string, good: (o: R) => boolean): Promise<R | null> {
   const key = process.env['GROQ_API_KEY'];
   if (key) for (const model of ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b']) try {
     const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
@@ -75,10 +76,10 @@ async function quick(prompt: string, system: string): Promise<TalkOut | null> {
       body: JSON.stringify({ model, temperature: 0.5, max_tokens: 1500, response_format: { type: 'json_object' }, reasoning_effort: model.startsWith('openai') ? 'low' : 'none', messages: [{ role: 'system', content: system }, { role: 'user', content: prompt }] }),
     });
     if (!r.ok) throw new Error(`HTTP ${r.status} ${(await r.text()).slice(0, 120)}`);
-    const o = jsonOf<TalkOut>(((await r.json()) as { choices?: Array<{ message?: { content?: string } }> }).choices?.[0]?.message?.content ?? '');
-    if (o?.reply) return o;
+    const o = jsonOf<R>(((await r.json()) as { choices?: Array<{ message?: { content?: string } }> }).choices?.[0]?.message?.content ?? '');
+    if (o && good(o)) return o;
   } catch (e) { console.warn(`[langues] ${model} :`, e instanceof Error ? e.message : e); }
-  return jsonOf<TalkOut>(await ai(prompt, { system, fast: true, max: 500 }).catch(() => ''));
+  return jsonOf<R>(await ai(prompt, { system, fast: true, max: 500 }).catch(() => ''));
 }
 
 export interface Turn { me: boolean; text: string }
@@ -91,7 +92,7 @@ export async function talk(l: Lang, b: { scene?: string; history?: Turn[]; audio
   const s = await read(l), n = Object.keys(s.cards).length;
   const level = l === 'en' ? 'niveau avancé : parle normalement, exige des tournures naturelles et corrige les détails'
     : n < 30 ? 'GRAND DÉBUTANT : phrases de 4 à 8 mots, mots très courants, présent' : n < 80 ? 'débutant : phrases courtes, présent et passé simples' : 'intermédiaire : langue naturelle, tous les temps';
-  const out = await quick(
+  const out = await quick<TalkOut>(
     `Conversation orale d'entraînement en ${NAME[l]}. Tu joues ${scene.role}. En face : un francophone qui apprend (${level}).\n`
     + (history.length ? `Échange jusqu'ici :\n${history.map(h => `${h.me ? 'LUI' : 'TOI'} : ${h.text}`).join('\n')}\n` : '')
     + (said ? `Il vient de dire (transcription de sa voix) : ${JSON.stringify(said)}\n` : 'La conversation commence : dis la première phrase.\n')
@@ -100,13 +101,50 @@ export async function talk(l: Lang, b: { scene?: string; history?: Turn[]; audio
     + `- ok : true si ce qu'il a dit est correct et naturel à l'oral. N'invente JAMAIS une faute ; ignore ponctuation, majuscules et accents.\n`
     + `- si ok est false : fix = SA phrase corrigée en ${NAME[l]} (même idée), fix_fr = sa traduction, en changeant le MOINS de mots possible, why = l'explication écrite en FRANÇAIS, 15 mots maximum.\n`
     + `- s'il parle français ou demande un mot : ok false, fix = comment le dire en ${NAME[l]}, why = « Voilà comment le dire », et reply continue la conversation.`,
-    `Tu es professeur d'${l === 'es' ? 'espagnol' : 'anglais'} : patient, précis, encourageant. Tu ne donnes aucune information réelle, c'est un jeu de rôle. Tu ne corriges que de vraies fautes de langue, jamais le choix de la salutation ni l'idée.`);
+    `Tu es professeur d'${l === 'es' ? 'espagnol' : 'anglais'} : patient, précis, encourageant. Tu ne donnes aucune information réelle, c'est un jeu de rôle. Tu ne corriges que de vraies fautes de langue, jamais le choix de la salutation ni l'idée.`, o => !!o.reply);
   const reply = String(out?.reply ?? '').trim();
   if (!reply) throw new LangError('Le professeur n\'a pas répondu. Réessaie dans un instant.');
   const fixText = String(out?.fix ?? '').trim();
   const fix = said && out?.ok === false && fixText && keyOf(fixText) !== keyOf(said) ? { text: fixText.slice(0, 300), fr: String(out.fix_fr ?? '').trim().slice(0, 300), why: String(out.why ?? '').trim().slice(0, 200) } : null;
   if (said) await edit(l, x => { dayOf(x).talk++; if (fix) x.mistakes = [{ at: Date.now(), said, fix: fix.text, fr: fix.fr, why: fix.why }, ...x.mistakes.filter(m => keyOf(m.fix) !== keyOf(fix.text))].slice(0, 40); });
   return { said, reply, replyFr: String(out?.reply_fr ?? '').trim(), audio: (await voice(l, reply)).audio, fix };
+}
+
+/** Fin de conversation : ce qui va, UNE chose à travailler, trois tournures à réutiliser. */
+export async function debrief(l: Lang, history: Turn[]): Promise<{ bien: string; travail: string; phrases: Array<{ t: string; fr: string }> }> {
+  const h = (Array.isArray(history) ? history : []).slice(-30).map(x => ({ me: !!x?.me, text: String(x?.text ?? '').slice(0, 400) }));
+  if (h.filter(x => x.me).length < 2) throw new LangError('Dis au moins deux phrases pour avoir un bilan.');
+  const o = await quick<{ bien?: string; travail?: string; phrases?: Array<{ t?: string; fr?: string }> }>(
+    `Fin d'une conversation d'entraînement en ${NAME[l]}. Voici l'échange :\n${h.map(x => `${x.me ? 'ÉLÈVE' : 'PROF'} : ${x.text}`).join('\n')}\n\nJSON seulement : {"bien":"…","travail":"…","phrases":[{"t":"…","fr":"…"}]}\n`
+    + `- bien : en français, 1 phrase, ce que l'élève a réellement réussi, en citant ses mots.\n- travail : en français, 1 phrase, LE point le plus utile à travailler, avec un exemple. S'il n'y a pas de faute, propose une tournure plus naturelle.\n`
+    + `- phrases : 3 phrases courtes en ${NAME[l]} qu'il aurait pu dire dans cette conversation, avec leur traduction française.\nTutoie-le. N'invente aucune faute ; ignore ponctuation et accents (c'est de l'oral transcrit).`,
+    'Tu es un professeur de langues honnête et encourageant.', x => !!x.bien && !!x.travail);
+  if (!o?.bien || !o.travail) throw new LangError('Le bilan n\'est pas arrivé. Réessaie dans un instant.');
+  return { bien: o.bien.slice(0, 300), travail: o.travail.slice(0, 300), phrases: (Array.isArray(o.phrases) ? o.phrases : []).filter(p => p?.t && p.fr).slice(0, 3).map(p => ({ t: String(p.t).slice(0, 160), fr: String(p.fr).slice(0, 160) })) };
+}
+
+/** Audio mains libres : français → un silence pour répondre → la phrase lentement → la phrase normale. Un vrai fichier, il continue écran éteint. */
+const PAUSE = { think: 3.6, echo: 2.4, next: 1.2 };
+let pauses: Promise<Record<keyof typeof PAUSE, Buffer>> | null = null;
+const tracks = new Map<string, Promise<{ audio: string; seconds: number; count: number }>>();
+export async function carAudio(l: Lang) {
+  const cards = audioCards(withFixes(l, await read(l)), await read(l)), k = `${l}:${cards.map(c => c.id).join()}`;
+  if (!tracks.has(k)) {
+    if (tracks.size >= 4) tracks.delete(tracks.keys().next().value!);
+    const p = buildTrack(l, cards); tracks.set(k, p); p.catch(() => tracks.delete(k));
+  }
+  return tracks.get(k)!;
+}
+async function buildTrack(l: Lang, cards: Array<{ t: string; fr: string }>) {
+  const { ffmpeg } = await import('./media-util.js');
+  pauses ??= Promise.all(Object.entries(PAUSE).map(async ([k, s]) => [k, await ffmpeg(['-f', 'lavfi', '-i', 'anullsrc=r=24000:cl=mono', '-t', String(s), '-c:a', 'libmp3lame', '-b:a', '48k', '-f', 'mp3', 'pipe:1'], Buffer.alloc(0))] as const)).then(e => Object.fromEntries(e) as Record<keyof typeof PAUSE, Buffer>);
+  const gap = await pauses.catch(e => { pauses = null; throw e; });
+  const jobs = cards.flatMap(c => [[c.fr, 'fr-FR-RemyMultilingualNeural', undefined], [c.t, VOICE[l], '-25%'], [c.t, VOICE[l], undefined]] as Array<[string, string, string | undefined]>), out: string[] = []; let i = 0;
+  const one = async () => { while (i < jobs.length) { const k = i++, [t, v, r] = jobs[k]!; const a = (await speak(t, v, r)) ?? (await speak(t, v, r)); if (!a) throw new LangError('La voix ne répond pas. Réessaie dans un instant.'); out[k] = a; } };
+  await Promise.all([one(), one(), one(), one(), one(), one()]);
+  const B = (k: number) => Buffer.from(out[k]!, 'base64');
+  const mp3 = await ffmpeg(['-f', 'mp3', '-i', 'pipe:0', '-ac', '1', '-c:a', 'libmp3lame', '-b:a', '48k', '-f', 'mp3', 'pipe:1'], Buffer.concat(cards.flatMap((_, n) => [B(n * 3), gap.think, B(n * 3 + 1), gap.echo, B(n * 3 + 2), gap.echo, gap.next])));
+  return { audio: mp3.toString('base64'), seconds: Math.round(mp3.length * 8 / 48_000), count: cards.length };
 }
 
 /** Cours fini → une nouvelle unité écrite par l'IA, qui reprend aussi ses vraies fautes de conversation. */

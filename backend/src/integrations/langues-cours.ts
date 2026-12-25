@@ -2,8 +2,8 @@
 // Une ligne = « phrase | français | astuce ». On n'apprend que des phrases entières, utiles à l'oral. L'ordre fait les identifiants
 // des cartes (es-<unité>-<ligne>) : AJOUTER À LA FIN seulement, sinon sa progression se décale.
 export type Lang = 'es' | 'en';
-export interface Card { id: string; t: string; fr: string; tip?: string }
-export interface Unit { id: string; title: string; cards: Card[] }
+export interface Card { id: string; t: string; fr: string; tip?: string; ear?: boolean }
+export interface Unit { id: string; title: string; cards: Card[]; fixes?: boolean }
 
 const ES: Array<[string, string]> = [
 ['Se présenter', `Hola, ¿qué tal?|Salut, ça va ?|Le « h » ne se prononce jamais.
