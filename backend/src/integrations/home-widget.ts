@@ -33,21 +33,15 @@ async function nextClient(today: string): Promise<{ client: string; sub: string 
   }
   moves.sort((a, b) => a.d.localeCompare(b.d) || (a.kind === 'rend' ? -1 : 1));
   const m = moves[0];
-  if (!m) return { client: 'Aucun prévu', sub: 'pas de résa à venir' };
+  if (!m) return { client: 'Aucun prévu', sub: 'rien à préparer' };
   return { client: `${m.who}${m.car ? ` · ${m.car}` : ''}`, sub: `${m.kind === 'arrive' ? 'arrive' : 'rend la voiture'} ${dayWord(m.d, today)}` };
 }
 
+/** 25/12 : même liste que la page Aujourd'hui (avant : « 1 à répondre » ici et rien là-bas, une vieille demande déjà rangée était comptée). */
 async function demandes(): Promise<{ n: number; text: string }> {
-  const wd = await import('./wa-demandes.js');
-  const open = (l: Awaited<ReturnType<typeof wd.listWaDemandes>>) => l.filter(d => !wd.WA_CLOSED.has(d.status) && (!d.replied_at || d.updated_at > d.replied_at)).length;
-  const [wa, tt, drafts] = await Promise.all([
-    safe(wd.listWaDemandes('whatsapp'), []), safe(wd.listWaDemandes('tiktok'), []),
-    safe(import('./whatsapp-web.js').then(m => m.waPendingDrafts()), [] as unknown[]),
-  ]);
-  const n = open(wa) + open(tt);
-  const parts = [`${n} à répondre`];
-  if (drafts.length) parts.push(`${drafts.length} brouillon${drafts.length > 1 ? 's' : ''}`);
-  return { n, text: parts.join(' · ') };
+  const items = (await (await import('./inbox.js')).inboxList()).items.filter(x => ['wa', 'tt', 'ttc', 'lead'].includes(x.kind));
+  const ready = items.filter(x => x.draft).length;
+  return { n: items.length, text: [`${items.length} à répondre`, ...(ready ? [`${ready} réponse${ready > 1 ? 's' : ''} prête${ready > 1 ? 's' : ''}`] : [])].join(' · ') };
 }
 
 /** Étape Oran : % du total déjà là (même calcul que « Mon argent »). Jamais bloquant pour le widget. */

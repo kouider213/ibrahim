@@ -2,6 +2,7 @@
 - **Heures de travail réelles** : `agendaWork()` (`kouider-dossier.ts`) lit l'événement « Belgique — travail » du jour (gardé 5 min, 4 s max) ; widget d'accueil, CarPlay, mode du moment et fin de travail le suivent. Agenda muet ou rien de noté → semaine type. Avant : 12:00-20:00 affiché un jour où l'agenda disait 10:00-15:00.
 - **Réveil** : `wakeOn()` (`morning-routine.ts`), séance annulée = plus de « Réveil 05:00 » sur le widget, ni de silence de nuit coupé à 5 h.
 - **Faux client** : « temps famille » n'est plus un RDV en retard (`wow.ts`), et un brouillon sans message reçu n'est plus une demande en attente (`inbox.ts`).
+- **Compteur « à répondre »** du widget = la même liste que la page Aujourd'hui (`inboxList`).
 - **Mode malade** (`sickOn()` dans `sport-coach.ts`) : FORME passe à zéro déficit, sans reproche ni exercices de rattrapage, et l'écran Repas le dit. Reprend tout seul 2 jours après la dernière séance annulée pour maladie.
 - **Grand coach** pendant la pause des locations : plus d'« anciens clients » ni de « 0 € réservés » → ses tâches en retard, les affaires auto, son capital.
 - App v432. Test `journee-reelle.test.ts`.
