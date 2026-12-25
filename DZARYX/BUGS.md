@@ -10,6 +10,9 @@
 ### B087 — Alarmes iPhone toujours actives après une séance annulée 🟡 (23/12)
 Il est maintenant prévenu et Horloge s'ouvre (`auto-alarm.ts`). Reste : bloc « couper une alarme » dans son raccourci « Dzaryx faire ».
 
+### B089 — Faux bugs créés par l'auto-critique ✅ FIXÉ (25/12)
+« encore » pris pour un reproche, puis le message d'avant accusé à tort. `isReproach()` + preuve obligatoire (`quotedByKouider`) dans `guardian-ops.ts`.
+
 ### B088 — Douche et petit-déj effacés de l'agenda avec la séance annulée ✅ FIXÉ (25/12)
 La douche faisait partie de la chaîne du sport (`CHAIN`, choix du B039). Une annulation utilise maintenant `isSportOnly()` ; `CHAIN` ne sert plus qu'aux décalages d'horaire.
 
