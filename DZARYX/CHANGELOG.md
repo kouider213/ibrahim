@@ -1,3 +1,7 @@
+## 2026-12-25 (5) — Annuler le sport n'enlève que le sport
+- 24/12 : séance de 06h00 annulée, et « 🚿 Douche + 🍳 petit-déj » de 09h15 effacé avec. `isSportOnly()` (`sport-skip.ts`) : seuls trajet, séance et retour partent, aussi dans le ménage automatique des jours annulés (`planSportWeek`). La réponse dit ce qui est gardé.
+- Sport remis (`unskip`) : pas de douche en double (`extraShowers`). Test `sport-skip.test.ts`.
+
 ## 2026-12-25 (4) — LANGUES plus pro (app v434-v435)
 - Ses fautes de conversation deviennent des cartes de leçon (`fixUnit`, 3 nouvelles par jour au plus) ; une révision sur trois se fait à l'oreille (`ear`).
 - « Pour la voiture » : un vrai mp3 de 12 phrases (français, silence pour répondre, phrase lente, phrase normale), fabriqué en ~10 s (`carAudio`, gardé en mémoire tant que les phrases ne changent pas).

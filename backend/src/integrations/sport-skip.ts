@@ -6,12 +6,22 @@ export interface SkipAgendaEvent { id?: string; summary?: string; start: { dateT
 export interface SkipAgendaApi<E extends SkipAgendaEvent> {
   list: () => Promise<E[] | null>;            // null = agenda injoignable
   remove: (id: string) => Promise<boolean>;
-  match: (e: E) => boolean;                   // trajet, séance, retour, douche
+  match: (e: E) => boolean;                   // trajet, séance, retour (isSportOnly)
   label: (e: E) => string;
   wait?: (ms: number) => Promise<void>;
 }
+/** 25/12 : annuler le sport n'enlève QUE le sport (24/12, malade : « 🚿 Douche + 🍳 petit-déj 09h15 » effacé avec la séance de 06h00).
+ *  La douche et le petit-déj sont sa matinée à lui, avec ou sans salle : ils restent à leur heure. */
+export const isSportOnly = (title = ''): boolean => /^(🚗 Trajet → salle|🏋️|🚗 Retour maison)/u.test(title);
+export const isShower = (title = ''): boolean => /^🚿 Douche/u.test(title);
+/** Sport remis : la routine recrée sa douche → celle posée à la main pour ce seul jour ferait doublon. Renvoie les ids en trop. */
+export function extraShowers(evs: Array<SkipAgendaEvent & { recurringEventId?: string }>): string[] {
+  const all = evs.filter(e => e.id && e.start.dateTime && isShower(e.summary));
+  return all.some(e => e.recurringEventId) ? all.filter(e => !e.recurringEventId).map(e => e.id!) : [];
+}
+
 /** removed = enlevé et vérifié · none = rien ce jour-là · left = des créneaux résistent · unreachable = agenda illisible · past = jour passé */
-export interface SkipResult { state: 'removed' | 'none' | 'left' | 'unreachable' | 'past'; removed: string[]; left: string[]; planned: string | null }
+export interface SkipResult { state: 'removed' | 'none' | 'left' | 'unreachable' | 'past'; removed: string[]; left: string[]; planned: string | null; kept?: string[] }
 
 /** Avant cette heure il n'a pas encore dormi (réveil à 5h) : « demain » désigne le jour déjà commencé. */
 export const NIGHT_END = '04:00';
@@ -36,17 +46,18 @@ export async function clearSportDay<E extends SkipAgendaEvent>(api: SkipAgendaAp
 }
 
 /** Relit l'agenda : c'est CETTE lecture qui dit si l'annulation est vraie, pas la réponse à la suppression. */
-export async function checkSportDay<E extends SkipAgendaEvent>(api: SkipAgendaApi<E>, removed: string[]): Promise<Pick<SkipResult, 'state' | 'left'>> {
+export async function checkSportDay<E extends SkipAgendaEvent>(api: SkipAgendaApi<E>, removed: string[]): Promise<Pick<SkipResult, 'state' | 'left' | 'kept'>> {
   const evs = await api.list().catch(() => null);
   if (!evs) return { state: 'unreachable', left: [] };
   const left = evs.filter(e => e.start.dateTime && api.match(e)).map(api.label);
-  return { state: left.length ? 'left' : removed.length ? 'removed' : 'none', left };
+  const kept = evs.filter(e => e.start.dateTime && !api.match(e) && isShower(e.summary)).map(api.label);
+  return { state: left.length ? 'left' : removed.length ? 'removed' : 'none', left, kept };
 }
 
 /** La phrase sur l'agenda, une seule possibilité à la fois. */
 export function skipAgendaLine(r: SkipResult): string {
   const gone = r.removed.length ? `enlevé ${r.removed.join(', ')}` : '';
-  if (r.state === 'removed') return `📅 Agenda relu : ${gone}, il ne reste rien du sport ce jour-là.`;
+  if (r.state === 'removed') return `📅 Agenda relu : ${gone}, il ne reste rien du sport ce jour-là.${r.kept?.length ? ` Gardé : ${r.kept.join(', ')}.` : ''}`;
   if (r.state === 'none') return r.planned ? '📅 Agenda relu : la séance n\'y est plus.' : '📅 Agenda relu : il n\'y avait pas de séance ce jour-là.';
   if (r.state === 'left') return `⚠️ Agenda : ${gone ? `${gone}, mais ` : ''}il reste encore ${r.left.join(', ')}. Je réessaie tout seul.`;
   if (r.state === 'unreachable') return `⚠️ L'agenda Google ne répond pas : je n'ai pas pu vérifier, la séance peut encore y être affichée${gone ? ` (déjà ${gone})` : ''}. Je réessaie tout seul.`;

@@ -1,6 +1,6 @@
 /** Annulation d'une séance (16/12). Agenda simulé, aucune donnée réelle. Run: npx tsx src/tests/sport-skip.test.ts */
 import assert from 'assert';
-import { isNightTomorrow, clearSportDay, checkSportDay, skipAgendaLine, type SkipAgendaApi, type SkipAgendaEvent, type SkipResult } from '../integrations/sport-skip.js';
+import { isNightTomorrow, clearSportDay, checkSportDay, extraShowers, isSportOnly, skipAgendaLine, type SkipAgendaApi, type SkipAgendaEvent, type SkipResult } from '../integrations/sport-skip.js';
 let ok = 0, ko = 0;
 const t = async (n: string, f: () => unknown) => { try { await f(); ok++; console.log('✅', n); } catch (e) { ko++; console.log('❌', n, (e as Error).message); } };
 const ev = (id: string, summary: string): SkipAgendaEvent => ({ id, summary, start: { dateTime: '2026-12-16T06:00:00+01:00' } });
@@ -9,7 +9,7 @@ function fake(evs: SkipAgendaEvent[], o: { down?: number; stuck?: string } = {})
   const api: SkipAgendaApi<SkipAgendaEvent> = {
     list: async () => { if (fails > 0) { fails--; return null; } return [...evs]; },
     remove: async id => { if (id === o.stuck) return false; evs.splice(evs.findIndex(e => e.id === id), 1); return true; },
-    match: e => /^(🏋️|🚗 Trajet)/u.test(e.summary ?? ''), label: e => e.summary ?? '', wait: async () => {},
+    match: e => isSportOnly(e.summary), label: e => e.summary ?? '', wait: async () => {},
   };
   return { api, evs };
 }
@@ -26,6 +26,14 @@ async function main() {
   await t('enlevé puis relu, le reste de l\'agenda intact', async () => {
     const f = fake([ev('a', '🚗 Trajet → salle'), ev('b', '🏋️ DOS'), ev('c', '🥐 Petit-déj')]); const r = await run(f.api);
     assert.equal(r.state, 'removed'); assert.deepEqual(f.evs.map(e => e.id), ['c']); assert.match(skipAgendaLine(r), /relu : enlevé/);
+  });
+  await t('24/12 malade : douche + petit-déj, repas et travail restent', async () => {
+    const f = fake([ev('a', '🚗 Trajet → salle de Wemmel'), ev('b', '🏋️ BAS DES PECS'), ev('c', '🚗 Retour maison'), ev('d', '🚿 Douche + 🍳 petit-déj'), ev('e', '🍽️ Manger avant le travail'), ev('g', '🏠 Travail'), ev('h', '🚿 Douche (puis petit-déj en famille)')]);
+    const r = await run(f.api); assert.deepEqual(f.evs.map(e => e.id), ['d', 'e', 'g', 'h']); assert.equal(r.state, 'removed'); assert.match(skipAgendaLine(r), /Gardé : 🚿 Douche \+ 🍳 petit-déj/);
+  });
+  await t('sport remis : pas de douche en double', () => {
+    const one = ev('x', '🚿 Douche + 🍳 petit-déj'), serie = { ...ev('y', '🚿 Douche + 🍳 petit-déj'), recurringEventId: 's' };
+    assert.deepEqual(extraShowers([one, serie]), ['x']); assert.deepEqual(extraShowers([one]), []); assert.deepEqual(extraShowers([serie]), []);
   });
   await t('une panne passagère est rattrapée', async () => assert.equal((await run(fake([ev('b', '🏋️ DOS')], { down: 1 }).api)).state, 'removed'));
   await t('agenda injoignable = dit clairement', async () => { const r = await run(fake([ev('b', '🏋️ DOS')], { down: 9 }).api); assert.equal(r.state, 'unreachable'); assert.match(skipAgendaLine(r), /ne répond pas/); });
