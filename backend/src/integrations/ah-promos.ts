@@ -145,6 +145,7 @@ export async function jobAhPromos(force = false): Promise<string> {
   // 1. Offres : nouveau trajet ou baisse ≥ 5 %
   const before = await kvJson<Record<string, Offer>>(OFFERS, {});
   const offers = await readOffers();
+  await import('./data-sentinel.js').then(x => x.sentinel('air-algerie', offers.length ? { ok: true } : { ok: false, why: 'aucune offre lue sur la page' })).catch(() => {});
   const drops: string[] = [];
   if (offers.length) {
     const map: Record<string, Offer> = {};

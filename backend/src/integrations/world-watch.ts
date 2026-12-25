@@ -67,7 +67,8 @@ interface Point { date: string; rate: number }
 
 async function squareNow(): Promise<number | null> {
   const g = await import('./gold.js').then(m => m.goldMarket()).catch(() => null);
-  if (g?.eurDzd) return g.eurDzd;
+  // 22/12 : le carnet or renvoyait son DERNIER taux connu quand ExchangeDZ ne se lisait plus → 274,5 figé du 28/10 au 22/12
+  if (g?.eurDzd && g.source.startsWith('ExchangeDZ')) return g.eurDzd;
   const r = await import('./exchange-rates.js').then(m => m.getRates()).catch(() => null) as { parallel?: { eur_to_dzd?: number } } | null;
   return r?.parallel?.eur_to_dzd ?? null;
 }
@@ -96,6 +97,7 @@ export async function jobEuroWatch(): Promise<string> {
   const last21 = prev.filter(p => Date.parse(p.date) > Date.now() - 21 * 86_400_000);
   const alerted = await kvJson<string>('square:alerted', '');
   if (last21.length < 7 || alerted === date) return `noté ${rate}`;
+  if (!(await import('./data-sentinel.js').then(x => x.sourceTrusted('square-eur')))) return `noté ${rate} (taux pas fiable : pas d'alerte)`;
   const max = Math.max(...last21.map(p => p.rate));
   const d3 = prev.find(p => Date.parse(p.date) <= Date.now() - 3 * 86_400_000 && Date.parse(p.date) > Date.now() - 5 * 86_400_000);
   if (rate > max || (d3 && rate >= d3.rate * 1.02)) {
