@@ -9,7 +9,7 @@ import { getRoutineConfig, routinePausedReason, routineCalledRecently, localNow,
 import { queueTelegramMessage } from '../notifications/tg-outbox.js';
 import { emitProactive } from '../notifications/mobile-push.js';
 import { callOwner, getPendingCall } from '../notifications/voice-call.js';
-import { clearSportDay, checkSportDay, isNightTomorrow, skipAgendaLine, type SkipAgendaApi, type SkipResult } from './sport-skip.js';
+import { clearSportDay, checkSportDay, extraShowers, isNightTomorrow, isSportOnly, skipAgendaLine, type SkipAgendaApi, type SkipResult } from './sport-skip.js';
 
 // COACH SPORTIF (demande de Kouider 2026-10-17) : chaque créneau sport de l'agenda FIK reçoit sa séance — PUSH DAY,
 // PULL DAY, LEG DAY, CARDIO DAY… — avec les exercices, séries × répétitions, repos et la charge conseillée (progression
@@ -695,7 +695,7 @@ export async function planSportWeek(write = true): Promise<{ slots: Array<PlanSl
   // 03/11 : jour annulé mais séance encore dans l'agenda (ex. 4/11 annulé sans que l'agenda suive) → on la retire ici
   if (write) for (const e of evs) {
     if (e.id && e.start.dateTime && st.skips[dateOf(e.start.dateTime)] && dateOf(e.start.dateTime) >= today
-      && Date.parse(e.start.dateTime) > Date.now() && CHAIN.test(e.summary ?? '')) await deleteAgendaEvent(e.id).catch(() => false);
+      && Date.parse(e.start.dateTime) > Date.now() && isSportOnly(e.summary)) await deleteAgendaEvent(e.id).catch(() => false);
   }
   const sport = evs.filter(isSport).filter(e => e.transparency !== 'transparent' && !st.skips[dateOf(e.start.dateTime!)]);
   const plan: Record<string, PlanSlot> = {};
@@ -1313,11 +1313,11 @@ export async function setSportOverride(date: string, type: SessionType | null): 
   if (unskip) await setSportSkip(date, null).catch(() => null);
   await planSportWeek(true);
 }
-/** Jour sans sport : trajet, séance, retour et douche de la routine enlevés de l'agenda ce jour-là (Kouider 20/10). */
+/** Jour sans sport : trajet, séance et retour enlevés de l'agenda ce jour-là (Kouider 20/10) ; la douche et le petit-déj restent (25/12). */
 const sportDayApi = (date: string): SkipAgendaApi<AgendaEvent> => ({
   list: () => listAgendaRange(new Date(localTs(date, '00:00')).toISOString(), new Date(localTs(date, '23:59')).toISOString(), 60),
   remove: deleteAgendaEvent,
-  match: e => CHAIN.test(e.summary ?? ''),
+  match: e => isSportOnly(e.summary),
   label: e => `${(e.summary ?? '').split(' — ')[0]} ${hm(Date.parse(e.start.dateTime!))}`,
 });
 
@@ -1331,6 +1331,7 @@ export async function setSportSkip(date: string, reason: string | null): Promise
     // Sport remis : on recrée les séries de la routine (le créneau revient), puis on ré-enlève les autres jours annulés
     const { syncRoutineCalendar } = await import('./morning-routine.js');
     await syncRoutineCalendar().catch(() => null);
+    for (const id of extraShowers(await sportDayApi(date).list().catch(() => null) ?? [])) await deleteAgendaEvent(id).catch(() => false);
     for (const d of Object.keys(st.skips)) if (d >= localNow().date) await clearSportDay(sportDayApi(d));
     await planSportWeek(true);
     return { state: 'none', removed: [], left: [], planned };
