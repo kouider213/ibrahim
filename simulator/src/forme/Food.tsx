@@ -112,7 +112,7 @@ export default function FoodScreen({ toast, o, onO }: { toast: (t: string) => vo
           <div style={{ flex: 1, minWidth: 0, fontSize: 13.5, lineHeight: 1.55 }}>
             <div><b>{nf(b.eaten.kcal)}</b> / {nf(b.target)} kcal mangées</div>
             <div style={{ opacity: 0.75 }}>{b.burnedNow != null ? <>🔥 Brûlé jusqu'ici : <b style={{ color: '#ffb38a' }}>{nf(b.burnedNow)}</b> kcal</> : <>🔥 Dépense du jour ≈ {nf(b.burn)} kcal</>}</div>
-            <div style={{ opacity: 0.75 }}>{bulk ? `Surplus visé +${b.surplus} kcal (prise de masse)` : `🎯 Déficit visé : ${nf(b.deficit)} kcal (journée ≈ ${nf(b.burn)})`}</div>
+            <div style={{ opacity: 0.75 }}>{bulk ? `Surplus visé +${b.surplus} kcal (prise de masse)` : b.sick ? '🤒 Malade : pas de déficit, mange pour guérir' : `🎯 Déficit visé : ${nf(b.deficit)} kcal (journée ≈ ${nf(b.burn)})`}</div>
             <div style={{ marginTop: 6, fontSize: 12.5, fontWeight: 600, color: over || late ? (late ? '#ffd27a' : '#ff8a80') : dinnerDone ? '#8ff0b8' : near ? '#ffd27a' : '#8ff0b8' }}>{bulk ? (b.left <= 0 ? '✅ Objectif atteint : tu construis du muscle' : late ? `⚠️ Il te manque ${b.left} kcal ce soir — mange encore !` : `💪 Encore ${b.left} kcal à manger aujourd'hui`) : over ? '⚠️ Déficit dépassé' : dinnerDone ? '✅ Journée bouclée — pas besoin de manger plus' : near ? '⚠️ Bientôt la limite, garde de la place pour ce soir' : `Encore ${nf(b.left)} kcal pour aujourd'hui`}</div>
           </div>
         </div>
@@ -164,7 +164,7 @@ export default function FoodScreen({ toast, o, onO }: { toast: (t: string) => vo
 
       <QuickProtein b={b} onBudget={setB} toast={toast} />
 
-      {!bulk && <DeficitCard b={b} me={o.uid === 'kouider'} onRefresh={() => void load()} />}
+      {!bulk && !b.sick && <DeficitCard b={b} me={o.uid === 'kouider'} onRefresh={() => void load()} />}
 
       <div style={{ fontSize: 19, fontWeight: 700, margin: '22px 2px 10px' }}>Aujourd'hui</div>
       {!b.meals.length && <div style={{ ...card, color: F.muted, fontSize: 14 }}>Rien de noté pour l'instant. Ton premier plat en photo, et je m'occupe du reste.</div>}

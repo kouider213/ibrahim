@@ -62,6 +62,9 @@ export async function goalStatus(): Promise<GoalStatus> {
     ifBehind.push('Fin de séance : 10 min de marche inclinée (pente 10, 5 km/h) — brûle sans abîmer la récup.');
     if ((cut.weight.toLose ?? 0) > 0) ifBehind.push('Sommeil : au lit à 23 h pile les veilles de salle, et une sieste de 20 min après une nuit courte. Moins de faim le lendemain.');
   }
+  // 25/12 : malade → aucun rattrapage à faire (« une dose de whey de plus, 10 min de marche inclinée » en pleine grippe)
+  if (await import('./sport-coach.js').then(m => m.sickOn(today)).catch(() => false))
+    return { lines: [...lines.filter(l => !/^🏋️/.test(l)), '🤒 Malade : programme en pause. Ni séance ni déficit à rattraper, tu reprends en douceur une fois guéri.'], ifBehind: [], behind: false, etaDate, weeksLeft, toLose };
   return { lines, ifBehind, behind, etaDate, weeksLeft, toLose };
 }
 

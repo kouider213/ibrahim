@@ -231,18 +231,25 @@ async function briefSignals(): Promise<{ signals: Signal[]; stats: string[] }> {
   if (!quiet && m.miss > 0 && m.left > 2) sig.push({ score: 45, prio: `Vends ${Math.ceil(m.miss / m.ppd)} jours de location`, why: `il manque ${eur(m.miss)} pour l'objectif du mois (${eur(m.target)}), ${m.left} jours pour le faire.`,
     action: `Relance un ancien client avant ses vacances (il manque ${eur(m.miss)} ce mois)` });
   // 12/12 : FIK Sites ANNULÉ le 09/12 (« on garde Dzaryx pour nous, pas de démarchage sites ») → plus jamais proposé ici
-  sig.push({ score: 20, prio: 'Garde le contact avec tes anciens clients', why: 'un ancien client content revient et ramène sa famille.', action: 'Envoie un petit message à 2 anciens clients FIK pour leurs prochaines vacances' });
+  if (quiet) {
+    const { MEDICAL } = await import('./home-day.js');
+    const late = await import('./taches.js').then(m => m.tachesList()).then(t => [...t.today, ...t.late]).catch(() => []);
+    for (const t of late.filter(x => x.cat !== 'sante' && !MEDICAL.test(x.text)).slice(0, 2)) sig.push({ score: 40, prio: `Règle « ${t.text.slice(0, 60)} »`, why: t.late ? 'c\'est en retard dans tes tâches.' : 'c\'est prévu aujourd\'hui dans tes tâches.', action: `Avance sur « ${t.text.slice(0, 60)} » (10 minutes suffisent pour démarrer)` });
+    sig.push({ score: 30, prio: 'Regarde les affaires auto du jour', why: 'une seule bonne affaire bien achetée fait grossir ton capital achat-revente.', action: 'Ouvre VENTE AUTO dans l\'app et garde ou écarte les affaires du jour' });
+    sig.push({ score: 25, prio: 'Fais grossir ton capital', why: 'chaque petite somme rapproche ton premier lot à revendre.', action: 'Mets de côté ta petite part de la semaine pour le capital achat-revente' });
+    sig.push({ score: 15, prio: 'Garde tes comptes clairs', why: 'cinq minutes suffisent pour savoir où part l\'argent.', action: 'Vérifie tes dépenses de la semaine dans MON ARGENT' });
+  } else sig.push({ score: 20, prio: 'Garde le contact avec tes anciens clients', why: 'un ancien client content revient et ramène sa famille.', action: 'Envoie un petit message à 2 anciens clients FIK pour leurs prochaines vacances' });
   sig.sort((a, b) => b.score - a.score);
   const mois = new Date(`${today}T12:00:00Z`).toLocaleDateString('fr-FR', { month: 'long', timeZone: 'UTC' });
   // 27/11 : ce qu'il a gagné hier (tout confondu, MON ARGENT) — une ligne
   const hier = await import('./mon-argent.js').then(m => m.monArgentExtras()).then(x => x.yesterday).catch(() => null);
   const stats = [
     ...(hier && hier.total > 0 ? [`• Hier : ${eur(hier.total)} gagnés${hier.pieces ? ` (${hier.pieces} pièces)` : ''}`] : []),
-    `• ${mois[0]!.toUpperCase()}${mois.slice(1)} : ${eur(m.ca)} réservés sur ${eur(m.target)} visés (${Math.round(m.ca / m.target * 100)} %)${m.auto ? ' — objectif auto' : ''}`,
-    `• Bénéfice du mois : ${eur(m.pr)}${m.left > 2 ? ` · à ce rythme, fin du mois ≈ ${eur(m.pace)}` : ''}`,
-    unpaid.length ? `• À encaisser avant départ : ${eur(unpaid.reduce((s, b) => s + N(b['amount_remaining']), 0))} (${unpaid.length} client${unpaid.length > 1 ? 's' : ''})` : '• Aucun acompte en attente',
+    ...(quiet ? [] : [`• ${mois[0]!.toUpperCase()}${mois.slice(1)} : ${eur(m.ca)} réservés sur ${eur(m.target)} visés (${Math.round(m.ca / m.target * 100)} %)${m.auto ? ' — objectif auto' : ''}`,
+    `• Bénéfice du mois : ${eur(m.pr)}${m.left > 2 ? ` · à ce rythme, fin du mois ≈ ${eur(m.pace)}` : ''}`]),
+    ...(quiet ? [] : [unpaid.length ? `• À encaisser avant départ : ${eur(unpaid.reduce((s, b) => s + N(b['amount_remaining']), 0))} (${unpaid.length} client${unpaid.length > 1 ? 's' : ''})` : '• Aucun acompte en attente']),
     `• Demandes clients ouvertes : ${open.length}${waiting.length ? ` (dont ${waiting.length} sans réponse)` : ''}`,
-    `• Départs d'ici 7 jours : ${books.filter(b => d10(b['start_date']) > today && d10(b['start_date']) <= in7 && !/CANCEL|REJECT/i.test(S(b['status']))).length}`,
+    ...(quiet ? [] : [`• Départs d'ici 7 jours : ${books.filter(b => d10(b['start_date']) > today && d10(b['start_date']) <= in7 && !/CANCEL|REJECT/i.test(S(b['status']))).length}`]),
   ];
   return { signals: sig, stats };
 }
@@ -723,7 +730,7 @@ export async function jobGrandCoach(): Promise<void> {
   if (weekday === 0 && at('22:00', 120)) await run('snapshot', async () => { await import('./grand-coach-futur.js').then(m => m.snapshot()); }, { silent: true });
   if (date.endsWith('-15') && at('09:00')) await run('futur', async () => import('./grand-coach-futur.js').then(m => m.futur()));
   if (weekday === 0 && at('10:00')) await run('ibrahim', plus.ibrahimQuestion);
-  if (weekday === 2 && at('10:00')) await run('anciens', async () => { const t = await anciensClients(); return t.startsWith('😴') ? '' : t; });
+  if (weekday === 2 && at('10:00')) await run('anciens', async () => { if (await import('./rentals-quiet.js').then(m => m.rentalsQuiet()).catch(() => false)) return ''; const t = await anciensClients(); return t.startsWith('😴') ? '' : t; });
   if (date.endsWith('-01') && at('09:00')) await run('mois', async () => {
     const m = plus.mentorOfMonth(date);
     return [`✉️ LETTRE DU KOUIDER DE 2036\n\n${await plus.letter2036()}`, '', await plus.versus30(), '', `👑 Ton mentor du mois : ${m.name} — ${m.principles[0]}. Tout ce mois-ci, demande-toi : « que ferait ${m.name} ? »`,

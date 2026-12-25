@@ -16,7 +16,8 @@ import { localNow, hm } from './morning-routine.js';
 
 interface Visit { lat: number; lng: number; from: number; to: number; label?: string; place?: string }
 const LATE_KEY = 'wow:late', PARK_KEY = 'wow:parkmeter';
-const ROUTINE = /^(🏋️|🚗|🚿|⏰|🟢|🍽️|😴|🕌|🧘|📚)/u;
+// 25/12 : « 🏠 Maison — temps famille » → il proposait d'écrire « j'arrive vers 19h08 » à un contact WhatsApp nommé « Maison »
+export const ROUTINE = /^(🏋️|🚗|🚿|⏰|🟢|🍽️|😴|🕌|🧘|📚|🏠|🏢|✈️\s*Belgique)/u;
 const fmtDay = (ts: number) => new Date(ts).toLocaleDateString('fr-FR', { timeZone: 'Europe/Brussels', weekday: 'long', day: 'numeric', month: 'long' });
 
 async function myPos(maxAgeMin = 10): Promise<{ lat: number; lng: number } | null> {

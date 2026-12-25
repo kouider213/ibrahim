@@ -34,8 +34,9 @@ export const workStart = (next: string): string | null => {
 export async function workToday(): Promise<{ s: string; e: string } | null> {
   const { date, weekday } = localNow();
   const [kd, mr] = await Promise.all([import('./kouider-dossier.js'), import('./morning-routine.js')]);
-  const [cfg, hard, dateOff, from, end, oran] = await Promise.all([mr.getRoutineConfig(), kd.isHardDay(), kd.isDateOff(), kd.dayOffFrom(), kd.workEndToday(), import('./gps-life.js').then(m => m.oranActive())]);
+  const [cfg, hard, dateOff, from, end, real, oran] = await Promise.all([mr.getRoutineConfig(), kd.isHardDay(), kd.isDateOff(), kd.dayOffFrom(), kd.workEndToday(), kd.agendaWork(), import('./gps-life.js').then(m => m.oranActive())]);
   if (!cfg.enabled || (cfg.pausedUntil && cfg.pausedUntil >= date) || oran || hard || dateOff) return null;
+  if (real) return real;   // 25/12 : l'agenda du jour passe avant la semaine type
   const s = workStart(cfg.days[weekday]?.next ?? ''), e = end ?? from;
   return s && e && e > s ? { s, e } : null;
 }
@@ -105,28 +106,27 @@ export async function homeDay(): Promise<DayView & { meteo: { temp: number; icon
   const now = Date.now(), { date, hhmm, weekday } = localNow(now);
   const [kd, mr, sc, hn] = await Promise.all([import('./kouider-dossier.js'), import('./morning-routine.js'), import('./sport-coach.js'), import('./home-next.js')]);
   const tmr = new Date(Date.parse(`${date}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
-  const [cfg, hard, dateOff, from, end, oran, sport, log, evs, t, wake, prayers, sky, road, off1, sport1] = await Promise.all([
-    mr.getRoutineConfig(), kd.isHardDay(), kd.isDateOff(), kd.dayOffFrom(), kd.workEndToday(), import('./gps-life.js').then(m => m.oranActive()),
+  const [cfg, work, oran, sport, log, evs, t, wake, prayers, sky, road, work1, wake1, off1, sport1] = await Promise.all([
+    mr.getRoutineConfig(), workToday(), import('./gps-life.js').then(m => m.oranActive()),
     sc.sportToday(date).catch(() => null), sc.readSportLog().catch(() => []),
     soon(import('./google-calendar.js').then(m => m.listAgendaRange(new Date(localTs(date, '00:00')).toISOString(), new Date(localTs(tmr, '23:59')).toISOString(), 50)), 5000),
     import('./taches.js').then(m => m.tachesList()).catch(() => null), hn.nextWake(hhmm).catch(() => null),
     soon(prayersOf(date), 4000), soon(weather(hhmm), 5000),
-    soon(hn.roadNow(hhmm), 5000), Promise.all([kd.isHardDay(1), kd.isDateOff(1)]).then(x => x.some(Boolean)), sc.sportToday(tmr).catch(() => null),
+    soon(hn.roadNow(hhmm), 5000), kd.agendaWork(1), mr.wakeOn(tmr).catch(() => null), Promise.all([kd.isHardDay(1), kd.isDateOff(1)]).then(x => x.some(Boolean)), sc.sportToday(tmr).catch(() => null),
   ]);
   const paused = !cfg.enabled || (!!cfg.pausedUntil && cfg.pausedUntil >= date) || !!oran;
-  const s = paused || hard || dateOff ? null : workStart(cfg.days[weekday]?.next ?? ''), e = end ?? from;
   const done = log.some(l => l.date === date);
   const wakeDay = hhmm < '04:00' ? date : tmr, plan1 = cfg.days[(weekday + 1) % 7];
   const { BELGIAN_EVENT } = await import('./algeria-mode.js');
   const evsOk = (evs ?? []).filter(x => !oran || !BELGIAN_EVENT.test(x.summary ?? '')).flatMap(x => { const label = x.transparency !== 'transparent' && x.start.dateTime && x.end.dateTime ? eventLabel(x.summary ?? '') : null; return label ? [{ s: Date.parse(x.start.dateTime!), e: Date.parse(x.end.dateTime!), label }] : []; });
   const tomorrow = paused ? '' : tomorrowLine({
-    wake: plan1 && plan1.kind !== 'none' ? plan1.wake ?? null : null, work: off1 ? null : workStart(plan1?.next ?? ''),
+    wake: wake1, work: off1 ? null : work1?.s ?? workStart(plan1?.next ?? ''),
     sport: sport1?.slot && !sport1.skipped ? localNow(Date.parse(sport1.slot.start)).hhmm : null,
     events: evsOk.filter(x => localNow(x.s).date === tmr && x.e - x.s <= 12 * 3600_000).map(x => ({ h: localNow(x.s).hhmm, label: x.label })),
   });
   const day = buildDay({
     leave: road?.leaveAt && road.to ? { at: road.leaveAt, to: road.to } : null,
-    date, now, work: s && e ? { s, e } : null,
+    date, now, work,
     sport: sport?.slot && !sport.skipped && !done && !oran ? { s: localNow(Date.parse(sport.slot.start)).hhmm, e: localNow(Date.parse(sport.slot.end)).hhmm } : null,
     events: evsOk,
     points: [...(t?.today ?? []).flatMap(x => x.time && (MEDICAL.test(x.text) || !PRIVATE.test(x.text)) ? [{ time: x.time, label: MEDICAL.test(x.text) ? 'Rendez-vous' : x.text.slice(0, 30), kind: 'tache' as const }] : []),
