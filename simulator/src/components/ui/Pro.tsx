@@ -157,7 +157,7 @@ export function Ring({ pct, size = 64, stroke = 7, color = T.ok, children }: { p
     <div style={{ position: 'relative', width: size, height: size, flexShrink: 0 }}>
       <svg width={size} height={size} style={{ transform: 'rotate(-90deg)' }}>
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(var(--dz-ink-rgb),0.08)" strokeWidth={stroke} />
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round" strokeDasharray={`${c * p} ${c}`} style={{ transition: 'stroke-dasharray .8s cubic-bezier(.16,.84,.3,1)' }} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={stroke} strokeLinecap={p > 0 ? 'round' : 'butt'} strokeDasharray={`${c * p} ${c}`} style={{ transition: 'stroke-dasharray .8s cubic-bezier(.16,.84,.3,1)' }} />
       </svg>
       <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column' }}>{children}</div>
     </div>

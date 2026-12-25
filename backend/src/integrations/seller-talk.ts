@@ -6,10 +6,10 @@ export const LANGS: Record<string, { nom: string; voix: string; re: RegExp }> = 
   es: { nom: 'espagnol', voix: 'es-ES-AlvaroNeural', re: /espag/ }, ar: { nom: 'arabe', voix: 'ar-DZ-IsmaelNeural', re: /arabe|darija/ }, tr: { nom: 'turc', voix: 'tr-TR-AhmetNeural', re: /turc/ }, pl: { nom: 'polonais', voix: 'pl-PL-MarekNeural', re: /polon/ }, ro: { nom: 'roumain', voix: 'ro-RO-EmilNeural', re: /roum/ }, it: { nom: 'italien', voix: 'it-IT-DiegoNeural', re: /itali/ },
 };
 export const langOf = (t: string): string => { const n = t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(); return Object.entries(LANGS).find(([, l]) => l.re.test(n))?.[0] ?? 'nl'; };
-export async function speak(text: string, voix: string): Promise<string | null> {
+export async function speak(text: string, voix: string, rate?: string): Promise<string | null> {
   try {
     const { MsEdgeTTS, OUTPUT_FORMAT } = await import('msedge-tts'), t = new MsEdgeTTS(); await t.setMetadata(voix, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
-    const { audioStream } = t.toStream(text), l: Buffer[] = [];
+    const { audioStream } = t.toStream(text, rate ? { rate } : undefined), l: Buffer[] = [];
     await new Promise<void>((ok, ko) => { const k = setTimeout(() => ko(new Error('trop long')), 15_000); audioStream.on('data', (b: Buffer) => l.push(b)); audioStream.on('end', () => { clearTimeout(k); ok(); }); audioStream.on('error', e => { clearTimeout(k); ko(e); }); });
     return l.length ? Buffer.concat(l).toString('base64') : null;
   } catch (e) { console.warn('[traducteur] voix', (e as Error).message); return null; }

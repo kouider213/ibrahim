@@ -21,11 +21,14 @@ export function streak(days: LangState['days'], today: string): number {
   return n;
 }
 export function session(units: Unit[], st: LangState, today: string): { due: Card[]; fresh: Card[] } {
-  const all = units.flatMap(u => u.cards);
+  const all = units.flatMap(u => u.cards), fixes = new Set(units.filter(u => u.fixes).flatMap(u => u.cards.map(c => c.id)));
   const due = all.filter(c => st.cards[c.id] && st.cards[c.id]!.due <= today).sort((a, b) => st.cards[a.id]!.due.localeCompare(st.cards[b.id]!.due)).slice(0, MAX_DUE);
   // Beaucoup de retard → d'abord réviser, moins de nouveau (sinon la pile grossit et on abandonne)
   const room = Math.max(0, (due.length >= MAX_DUE ? 0 : due.length > 15 ? 4 : NEW_PER_DAY) - (st.days[today]?.fresh ?? 0));
-  return { due, fresh: all.filter(c => !st.cards[c.id]).slice(0, room) };
+  // Ses propres fautes d'abord (3 par jour au plus), puis la suite du cours
+  const left = all.filter(c => !st.cards[c.id]), own = left.filter(c => fixes.has(c.id)).slice(0, 3);
+  // Une révision sur trois (phrase déjà un peu connue) se fait à l'oreille : il comprend sans lire
+  return { due: due.map(c => { const s = st.cards[c.id]!; return s.b >= 1 && s.n % 3 === 2 ? { ...c, ear: true } : c; }), fresh: [...own, ...left.filter(c => !fixes.has(c.id))].slice(0, room) };
 }
 
 // La transcription écrit souvent « 10 » quand il dit « ten » ou « diez » : même mot
@@ -53,5 +56,12 @@ export function cleanUnit(raw: unknown, lang: Lang, n: number, known: Set<string
     seen.add(k); cards.push({ id: `${lang}-x${n}-${cards.length + 1}`, t, fr, ...(tip ? { tip: tip.slice(0, 110) } : {}) });
   }
   return cards.length >= 6 ? { id: `${lang}-x${n}`, title: r.title.trim().slice(0, 40), cards: cards.slice(0, 10) } : null;
+}
+/** Fautes de conversation → cartes à apprendre comme les autres. */
+export const fixUnit = (l: Lang, m: Mistake[]): Unit => ({ id: `${l}-m`, title: 'Mes corrections', fixes: true, cards: m.filter(x => x.fr && x.fix.length <= 110).map(x => ({ id: `${l}-m${x.at}`, t: x.fix, fr: x.fr, ...(x.why ? { tip: x.why } : {}) })) });
+/** Audio à écouter en voiture : 12 phrases, d'abord les plus fragiles déjà vues, puis les prochaines. */
+export function audioCards(units: Unit[], st: LangState, n = 12): Card[] {
+  const all = units.flatMap(u => u.cards), seen = all.filter(c => st.cards[c.id]).sort((a, b) => st.cards[a.id]!.b - st.cards[b.id]!.b || st.cards[a.id]!.due.localeCompare(st.cards[b.id]!.due));
+  return [...seen, ...all.filter(c => !st.cards[c.id])].slice(0, n);
 }
 export const keyOf = (t: string) => rawWords(t).join(' ');
