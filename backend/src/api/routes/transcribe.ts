@@ -74,7 +74,7 @@ router.post('/', requireMobileAuth, async (req, res) => {
 // Testé le 13/12 sur 4 vrais vocaux : Whisper « Dzarik, ça va ? Pod9 » / « la suppression d'Adéblu » → ici « Dzaryx, ça va ?
 // Pas de neuf ? » / « la suppression d'AdBlue ». Vocal client en darija : compris (Whisper inventait). Silence/bruit → vide.
 // Échec, quota (429 → 30 min de côté) ou plus de 12 s → Whisper prend le relais comme avant.
-const LANGS: Record<string, string[]> = { fr: ['fr-FR'], ar: ['ar-EG', 'fr-FR'], en: ['en-US'] };
+const LANGS: Record<string, string[]> = { fr: ['fr-FR'], ar: ['ar-EG', 'fr-FR'], en: ['en-US'], es: ['es-ES', 'fr-FR'] };
 async function transcribeWithTranscribe1(audio: string, mimeType: string, language?: string, neutral = false): Promise<string> {
   const base = mimeType.split(';')[0]!.trim();
   const mime = /m4a|mp4/.test(base) ? 'audio/m4a' : base === 'audio/mpeg' ? 'audio/mp3' : base;
