@@ -1,7 +1,7 @@
-## 2026-12-25 (4) — LANGUES plus pro (app v434)
+## 2026-12-25 (4) — LANGUES plus pro (app v434-v435)
 - Ses fautes de conversation deviennent des cartes de leçon (`fixUnit`, 3 nouvelles par jour au plus) ; une révision sur trois se fait à l'oreille (`ear`).
 - « Pour la voiture » : un vrai mp3 de 12 phrases (français, silence pour répondre, phrase lente, phrase normale), fabriqué en ~10 s (`carAudio`, gardé en mémoire tant que les phrases ne changent pas).
-- « Finir » une conversation → bilan (`debrief`) : ce qui va, une chose à travailler, trois phrases à réutiliser. Accueil : anneau du jour (leçon + 3 phrases dites), score de fin de leçon.
+- « Finir » une conversation → bilan (`debrief`) : ce qui va, une chose à travailler, trois phrases à réutiliser ; il part des corrections déjà faites pendant la conversation (en rejugeant, l'IA félicitait des fautes). Accueil : anneau du jour (leçon + 3 phrases dites), score de fin de leçon.
 
 ## 2026-12-25 (3) — Page LANGUES : espagnol depuis zéro, anglais à perfectionner
 - App v433, menu Perso & PC → **Langues** (Kouider seulement). Leçon du jour (8 nouvelles phrases au plus + révisions espacées), micro qui montre les mots mal reconnus, 7 conversations où il est corrigé, liste « Mes fautes ».
