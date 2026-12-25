@@ -1,3 +1,8 @@
+## 2026-12-25 (3) — Page LANGUES : espagnol depuis zéro, anglais à perfectionner
+- App v433, menu Perso & PC → **Langues** (Kouider seulement). Leçon du jour (8 nouvelles phrases au plus + révisions espacées), micro qui montre les mots mal reconnus, 7 conversations où il est corrigé, liste « Mes fautes ».
+- `langues-cours.ts` : 120 phrases d'espagnol, 50 d'anglais, écrites à la main (ajouter seulement À LA FIN : l'ordre fait les identifiants). Cours fini → nouvelle unité écrite par l'IA et contrôlée (`cleanUnit`).
+- `langues-core.ts` (calculs, testés), `langues.ts`, `/api/langues`. Gratuit : voix Microsoft Álvaro / Ryan, Gemini Transcribe 1, Groq pour répondre en 1 s environ (la chaîne habituelle prenait 20-40 s). Aucun vocal gardé. État : app_kv `langues:es` / `langues:en`.
+
 ## 2026-12-25 (2) — Widgets, FORME et app : le vrai état du jour
 - **Heures de travail réelles** : `agendaWork()` (`kouider-dossier.ts`) lit l'événement « Belgique — travail » du jour (gardé 5 min, 4 s max) ; widget d'accueil, CarPlay, mode du moment et fin de travail le suivent. Agenda muet ou rien de noté → semaine type. Avant : 12:00-20:00 affiché un jour où l'agenda disait 10:00-15:00.
 - **Réveil** : `wakeOn()` (`morning-routine.ts`), séance annulée = plus de « Réveil 05:00 » sur le widget, ni de silence de nuit coupé à 5 h.

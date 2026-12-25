@@ -44,6 +44,7 @@ const BiensScreen = page(() => import('./screens/BiensScreen.tsx'));
 const SocieteScreen = page(() => import('./screens/SocieteScreen.tsx'));
 const AgencesScreen = page(() => import('./screens/AgencesScreen.tsx'));
 const GestionScreen = page(() => import('./screens/GestionScreen.tsx'));
+const LanguesScreen = page(() => import('./screens/LanguesScreen.tsx'));
 const OptionsScreen = page(() => import('./screens/OptionsScreen.tsx'));
 const FlipScreen = page(() => import('./screens/FlipScreen.tsx'));
 const PaiementsScreen = page(() => import('./screens/PaiementsScreen.tsx'));
@@ -71,7 +72,7 @@ export type Page =
   | 'voice' | 'text' | 'bookings' | 'planning' | 'fleet' | 'revenue'
   | 'clients' | 'documents' | 'calendar'
   | 'notifs' | 'settings' | 'immo' | 'vente' | 'tiktok' | 'deals' | 'leads' | 'newsletter' | 'caisse' | 'reviews' | 'blog' | 'devis' | 'reponse'
-  | 'aujourdhui' | 'forecast' | 'reengage' | 'social' | 'search' | 'parrainage' | 'pricing' | 'opportunities' | 'voucher' | 'demarchage' | 'sites' | 'partners' | 'biens' | 'societe' | 'agences' | 'gestion' | 'paiements' | 'studio' | 'carte' | 'nexus' | 'globe' | 'camera' | 'route' | 'sport' | 'coach' | 'fennou' | 'liberte' | 'argent' | 'stocksnus' | 'analyse' | 'voyages' | 'algerie' | 'jeux' | 'jarvis' | 'options' | 'flip' | 'plus';
+  | 'aujourdhui' | 'forecast' | 'reengage' | 'social' | 'search' | 'parrainage' | 'pricing' | 'opportunities' | 'voucher' | 'demarchage' | 'sites' | 'partners' | 'biens' | 'societe' | 'agences' | 'gestion' | 'paiements' | 'studio' | 'carte' | 'nexus' | 'globe' | 'camera' | 'route' | 'sport' | 'coach' | 'fennou' | 'liberte' | 'argent' | 'stocksnus' | 'analyse' | 'voyages' | 'algerie' | 'jeux' | 'jarvis' | 'langues' | 'options' | 'flip' | 'plus';
 
 // Onglets du bas : pas de bouton retour
 const ROOT_PAGES: Page[] = ['voice', 'aujourdhui', 'text', 'leads', 'plus'];
@@ -101,6 +102,7 @@ const TABS: Array<{ id: Page; icon: string; label: string; kouiderOnly?: boolean
   { id: 'jarvis',        icon: '🦾', label: 'JARVIS',  kouiderOnly: true, group: 'tool' },
   { id: 'search',        icon: '🔍', label: 'CHERCHER', group: 'tool' },
   { id: 'sport',         icon: '💪', label: 'FORME',   kouiderOnly: true, group: 'tool' },
+  { id: 'langues',       icon: '🗣️', label: 'LANGUES', kouiderOnly: true, group: 'tool' },   // 25/12 : espagnol + anglais
   { id: 'liberte',       icon: '🕊️', label: 'LIBERTÉ', kouiderOnly: true, group: 'tool' },
   { id: 'argent',        icon: '💶', label: 'MON ARGENT', kouiderOnly: true, group: 'tool' },
   { id: 'stocksnus',     icon: '📦', label: 'STOCK SNUS', kouiderOnly: true, group: 'tool' },
@@ -408,7 +410,7 @@ export default function Phone() {
   const actor = loggedActor ?? 'kouider';
 
   const houariOnlyPages: Page[] = [];
-  const kouiderOnlyPages: Page[] = ['agences', 'notifs', 'options', 'flip', 'planning', 'argent', 'stocksnus', 'analyse', 'voyages', 'algerie', 'coach', 'jarvis', 'jeux', 'fennou', 'liberte', 'documents', 'demarchage', 'sites', 'partners', 'biens', 'societe', 'gestion', 'paiements', 'studio', 'tiktok', 'carte', 'camera', 'route'];
+  const kouiderOnlyPages: Page[] = ['langues', 'agences', 'notifs', 'options', 'flip', 'planning', 'argent', 'stocksnus', 'analyse', 'voyages', 'algerie', 'coach', 'jarvis', 'jeux', 'fennou', 'liberte', 'documents', 'demarchage', 'sites', 'partners', 'biens', 'societe', 'gestion', 'paiements', 'studio', 'tiktok', 'carte', 'camera', 'route'];
 
   const safePage: Page = (() => {
     if (actor === 'karim') return karimSees(page) ? page : 'voice';
@@ -470,6 +472,7 @@ export default function Phone() {
       case 'stocksnus':     return <StockScreen />;
       case 'analyse':       return <AnalyseScreen />;
       case 'voyages':       return <VoyagesScreen />;
+      case 'langues':       return <LanguesScreen />;
       case 'algerie':       return <AlgerieScreen />;
       case 'jeux':          return <JeuxScreen onExit={exitFennou} />;
       case 'coach':         return <CoachScreen onAsk={(prompt) => { try { localStorage.setItem('dz:ask_prompt', prompt); } catch { /* ignore */ } setPage('text'); }} />;
@@ -1051,6 +1054,7 @@ const TOOL_INFO: Partial<Record<Page, { name: string; hint: string; cat: string 
   argent:        { name: 'Mon argent',     hint: 'Snus, appart, ventes, soldes', cat: 'Perso & PC' },
   stocksnus:     { name: 'Stock snus',     hint: 'Mon stock par modèle, commandes, ruptures', cat: 'Perso & PC' },
   analyse:       { name: 'Mon analyse',    hint: 'Objectifs + 20 options « si tu fais ça »', cat: 'Perso & PC' },
+  langues:       { name: 'Langues',        hint: 'Apprendre l\'espagnol, perfectionner l\'anglais, à voix haute', cat: 'Perso & PC' },
   algerie:       { name: 'Mode Algérie',   hint: 'Partenaires à voir à Oran, idées pour FIK, pause de la Belgique', cat: 'Activité' },
   voyages:       { name: 'Mes voyages',    hint: 'Vacances en famille : plan, lieux, budget, PDF', cat: 'Perso & PC' },
   search:        { name: 'Chercher',       hint: 'Partout dans Dzaryx', cat: 'Perso & PC' },
@@ -1075,7 +1079,7 @@ const TOOL_ICON: Partial<Record<Page, IconName>> = {
   paiements: 'card', documents: 'file', devis: 'calc', voucher: 'ticket', reponse: 'reply', reengage: 'refresh', parrainage: 'gift', reviews: 'star',
   demarchage: 'send', sites: 'globe', social: 'smartphone', newsletter: 'megaphone', blog: 'pen', studio: 'film', opportunities: 'bulb', forecast: 'trend',
   pricing: 'tag', options: 'sparkles', flip: 'repeat', partners: 'handshake', biens: 'key', societe: 'building', agences: 'pin', gestion: 'building', search: 'search', coach: 'trophy', sport: 'dumbbell', carte: 'pin', nexus: 'monitor', camera: 'eye', globe: 'globe',
-  settings: 'settings', jarvis: 'bot', fennou: 'paw', liberte: 'feather', argent: 'wallet', stocksnus: 'layers', analyse: 'compass', voyages: 'plane', algerie: 'flag', route: 'route', jeux: 'gamepad',
+  settings: 'settings', jarvis: 'bot', fennou: 'paw', liberte: 'feather', argent: 'wallet', stocksnus: 'layers', analyse: 'compass', voyages: 'plane', algerie: 'flag', langues: 'chat', route: 'route', jeux: 'gamepad',
 };
 // Couleurs d'icône propres à quelques outils (comme sur un écran d'accueil : chaque appli a sa couleur)
 const TOOL_HUE: Partial<Record<Page, [string, string]>> = {
@@ -1086,7 +1090,7 @@ const TOOL_HUE: Partial<Record<Page, [string, string]>> = {
   blog: ['#a855f7', '#6b21a8'], studio: ['#e11d48', '#4c0519'], opportunities: ['#fbbf24', '#b45309'], forecast: ['#22d3ee', '#0e7490'], pricing: ['#fb923c', '#c2410c'],
   options: ['#f59e0b', '#be185d'], partners: ['#8b5cf6', '#5b21b6'], biens: ['#eab308', '#a16207'], societe: ['#0ea5e9', '#1e3a8a'], agences: ['#f97316', '#9a3412'], gestion: ['#0d9488', '#134e4a'], search: ['#71717a', '#27272a'], coach: ['#f59e0b', '#92400e'], sport: ['#ff6a1f', '#e11d48'], nexus: ['#3d6bff', '#312e81'],
   camera: ['#06b6d4', '#164e63'], globe: ['#2563eb', '#0f172a'], settings: ['#9ca3af', '#374151'], jarvis: ['#8b5cf6', '#1e1b4b'], fennou: ['#fb923c', '#9a3412'],
-  liberte: ['#22d3ee', '#0e7490'], argent: ['#22c55e', '#166534'], stocksnus: ['#14b8a6', '#115e59'], analyse: ['#3d6bff', '#2a1878'], algerie: ['#12b76a', '#065f46'], voyages: ['#f59e0b', '#9a3412'], route: ['#10b981', '#064e3b'], carte: ['#3d6bff', '#0c4a6e'], jeux: ['#ec4899', '#831843'],
+  liberte: ['#22d3ee', '#0e7490'], argent: ['#22c55e', '#166534'], stocksnus: ['#14b8a6', '#115e59'], analyse: ['#3d6bff', '#2a1878'], algerie: ['#12b76a', '#065f46'], langues: ['#f59e0b', '#b91c1c'], voyages: ['#f59e0b', '#9a3412'], route: ['#10b981', '#064e3b'], carte: ['#3d6bff', '#0c4a6e'], jeux: ['#ec4899', '#831843'],
 };
 
 /** Icône d'outil façon écran d'accueil iPhone : carré arrondi en dégradé, symbole blanc, reflet. */
