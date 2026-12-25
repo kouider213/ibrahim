@@ -2640,6 +2640,7 @@ async function updateAgendaEventTool(input: Record<string, unknown>): Promise<st
     ? await updateAgendaSeries(id, { title: s('title'), startTime: hh(s('start_datetime')), endTime: hh(s('end_datetime')), location: s('location') })
     : await updateAgendaEvent(id, { title: s('title'), start: s('start_datetime'), end: s('end_datetime'), description: s('description'), location: s('location'), allDay: input['all_day'] === true });
   if (!ok) { const acc = await agendaAccess(); return acc.ok ? '❌ Événement introuvable ou modification refusée — revérifie l\'id avec list_agenda_events.' : `❌ Pas d'accès à l'agenda FIK : ${acc.reason}`; }
+  (await import('./kouider-dossier.js')).forgetAgendaWork();
   // 25/12 : horaire de travail changé pour UN jour → la fin de travail de ce jour-là suit partout (soirée libre, trajets, appels)
   const day = (s('end_datetime') ?? s('start_datetime'))?.slice(0, 10) ?? '';
   if (input['whole_series'] !== true && /^\d{4}-\d{2}-\d{2}$/.test(day)) await (async () => {

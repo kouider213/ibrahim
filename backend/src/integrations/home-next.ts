@@ -122,14 +122,15 @@ export async function currentMode(hhmm = localNow().hhmm): Promise<Mode> {
   if (await d.isDayOff()) return 'conge';
   if (await d.isAfterWork()) return 'libre';
   // Jours de magasin le matin (congé à partir d'une heure) : au travail jusque-là. Les autres jours : libre avant midi.
-  return (await d.dayOffFrom()) || hhmm >= '12:00' ? 'travail' : 'libre';
+  const real = await d.agendaWork();   // 25/12 : journée commencée à 10h → « travail » dès 10h, pas à midi
+  return (real ? hhmm >= real.s : (await d.dayOffFrom()) || hhmm >= '12:00') ? 'travail' : 'libre';
 }
 
 /** Heure de réveil de sa routine : ce matin s'il est passé minuit, sinon demain. */
 export async function nextWake(hhmm: string): Promise<string | null> {
   if (await import('./algeria-mode.js').then(m => m.algState()).catch(() => null)) return null;   // pas de réveil belge
-  const d = (await (await import('./morning-routine.js')).getRoutineConfig()).days[(localNow().weekday + (hhmm < '04:00' ? 0 : 1)) % 7];
-  return d && d.kind !== 'none' ? d.wake ?? null : null;
+  const { date } = localNow();
+  return (await import('./morning-routine.js')).wakeOn(hhmm < '04:00' ? date : new Date(Date.parse(`${date}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10));
 }
 
 /** Même calcul que le widget CarPlay ; l'adresse part dans le lien Waze, jamais à l'écran. */

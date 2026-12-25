@@ -24,10 +24,7 @@ export async function minBed(): Promise<string> { return (await kvJson<string | 
 async function quietUntilWake(): Promise<string> {
   const { date, hhmm } = localNow();
   const d = hhmm >= '12:00' ? new Date(Date.parse(`${date}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10) : date;
-  const wd = new Date(`${d}T12:00:00Z`).getUTCDay();
-  const { getRoutineConfig } = await import('./morning-routine.js');
-  const plan = (await getRoutineConfig().catch(() => null))?.days?.[wd];
-  const wake = plan && plan.kind !== 'none' && plan.wake ? plan.wake : '07:00';
+  const wake = await import('./morning-routine.js').then(m => m.wakeOn(d)).catch(() => null) ?? '07:00';
   const until = localTs(d, wake);
   if (until - Date.now() < 60 * 60_000 || until - Date.now() > 14 * 3600_000) return '';
   const dnd = await import('../notifications/dnd.js');
@@ -127,10 +124,7 @@ export async function wakeFromHealthSend(): Promise<void> {
   if (hhmm < '04:30') return;
   const woke = await kvJson<{ date: string } | null>(WOKE_K, null);
   if (woke?.date === date) return;
-  const wd = new Date(`${date}T12:00:00Z`).getUTCDay();
-  const { getRoutineConfig } = await import('./morning-routine.js');
-  const plan = (await getRoutineConfig().catch(() => null))?.days?.[wd];
-  const wake = plan && plan.kind !== 'none' && plan.wake ? plan.wake : '07:00';
+  const wake = await import('./morning-routine.js').then(m => m.wakeOn(date)).catch(() => null) ?? '07:00';
   const [h, m] = wake.split(':').map(Number);
   const lim = (h ?? 7) * 60 + (m ?? 0) + 90;
   const [nh, nm] = hhmm.split(':').map(Number);

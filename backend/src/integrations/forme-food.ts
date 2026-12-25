@@ -27,6 +27,7 @@ export interface FoodCfg { on: boolean; deficit: number; telegram: boolean }
 export interface Budget {
   date: string; bmr: number; active: number; activeSource: 'montre' | 'moyenne' | 'estimation'; burn: number; session?: { kcal: number; min: number; used: boolean };
   deficit: number; target: number; floor: number; eaten: { kcal: number; p: number; c: number; f: number };
+  sick?: boolean;   // 25/12 : malade → il mange à hauteur de sa dépense (aucun déficit) le temps de guérir
   mode: 'deficit' | 'surplus'; surplus: number;   // objectif « muscle » = SURPLUS (prise de masse), sinon déficit
   left: number; proteinGoal: number; proteinLeft: number; pct: number; meals: MealLog[];
   /** 02/11 : brûlé JUSQU'À MAINTENANT (base au prorata de l'heure + activité déjà faite) — l'écran le montre en direct */
@@ -209,9 +210,10 @@ export async function foodBudget(uid: Uid = 'kouider', date = localNow().date): 
     return { date, bmr: t.bmr, active: act.kcal, activeSource: act.source, burn, deficit: 0, mode: 'surplus', surplus, target, floor, eaten,
       left: target - eaten.kcal, proteinGoal: t.p, proteinLeft: Math.max(0, t.p - eaten.p), pct: Math.round(eaten.kcal / target * 100), meals, ...live, macros: macroRange(target, t.p, p.weightKg) };
   }
-  const deficit = Math.min(cfg.deficit, Math.round(burn * 0.25));
+  const sick = uid === 'kouider' && await import('./sport-coach.js').then(m => m.sickOn(date)).catch(() => false);
+  const deficit = sick ? 0 : Math.min(cfg.deficit, Math.round(burn * 0.25));
   const target = Math.max(floor, Math.round((burn - deficit) / 10) * 10);
-  return { date, bmr: t.bmr, active: act.kcal, activeSource: act.source, burn, deficit: burn - target, mode: 'deficit', surplus: 0, target, floor, eaten,
+  return { date, bmr: t.bmr, active: act.kcal, activeSource: act.source, burn, deficit: sick ? 0 : burn - target, ...(sick ? { sick } : {}), mode: 'deficit', surplus: 0, target, floor, eaten,
     left: target - eaten.kcal, proteinGoal: t.p, proteinLeft: Math.max(0, t.p - eaten.p), pct: Math.round(eaten.kcal / target * 100), meals, ...live, macros: macroRange(target, t.p, p.weightKg) };
 }
 
@@ -264,6 +266,7 @@ export function homeBurnPlan(kcal: number, kg: number): HomeBurn {
 export async function deficitCheckText(uid: Uid = 'kouider', forJob = false): Promise<string | null> {
   const b = await foodBudget(uid);
   if (b.mode !== 'deficit') return forJob ? null : 'Objectif prise de masse : pas de déficit à atteindre.';
+  if (b.sick) return forJob ? null : `🤒 Tu es malade : pas de déficit à atteindre et pas d'exercices ce soir. Mangé : ${b.eaten.kcal} kcal sur ≈ ${b.target}. Repose-toi, bois, et mange ce qui passe.`;
   const d = deficitStatus(b);
   if (forJob && !b.meals.length) return null;    // rien noté aujourd'hui : on ne peut pas juger, on ne l'embête pas
   const src = d.measured ? 'mesuré par ta montre' : 'estimé : ta montre n\'a pas encore envoyé ta journée, lance le raccourci « Dzaryx Santé » pour le chiffre exact';
@@ -587,6 +590,7 @@ Sécurité : jamais de régime extrême ; jamais de conseil sur un médicament (
 export function budgetFacts(b: Budget): string {
   return [`Date ${b.date}, heure ${localNow().hhmm}.`,
     `Dépense estimée du jour : ${b.burn} kcal (base ${b.bmr} + activité ${b.active} ${b.activeSource === 'montre' ? 'mesurée par sa montre' : b.activeSource === 'moyenne' ? '(moyenne de ses 14 derniers jours sur la montre)' : '(estimation, pas encore de données montre)'})${b.session?.used ? ` — dont sa séance de muscu ≈ ${b.session.kcal} kcal ESTIMÉE par Dzaryx (${b.session.min} min, séance pas lancée sur la montre)` : ''}.`,
+    b.sick ? `IL EST MALADE : AUCUN déficit aujourd'hui, repère ${b.target} kcal (sa dépense) pour guérir et garder son muscle. Ne parle NI de déficit, NI de limite, NI de sport, aucun reproche sur les protéines ou les kcal ; propose seulement des choses faciles à avaler (soupe, chorba, œufs, yaourt, fruits, whey) et de boire.` :
     b.mode === 'surplus' ? `Objectif PRISE DE MASSE : manger AU MOINS ${b.target} kcal (surplus de ${b.surplus} kcal au-dessus de sa dépense).` : `Objectif pour être en déficit : ${b.target} kcal (déficit ${b.deficit} kcal ; plancher de sécurité ${b.floor}).`,
     `Mangé : ${b.eaten.kcal} kcal (${b.pct} %), protéines ${b.eaten.p}/${b.proteinGoal} g, glucides ${b.eaten.c} g (fourchette du jour ${b.macros?.carbMin}–${b.macros?.carbMax} g), lipides ${b.eaten.f} g (fourchette ${b.macros?.fatMin}–${b.macros?.fatMax} g).`,
     `Il reste : ${b.left} kcal et ${b.proteinLeft} g de protéines.`,
@@ -599,13 +603,15 @@ async function afterMeal(uid: Uid, meal: MealLog, coach: boolean | 'later' = tru
   const over = -b.left;
   const surplus = b.mode === 'surplus';
   const evening = meal.slot === 'soir' || localNow(meal.at).hhmm >= '17:30';
-  const head = `🍽️ ${meal.title} — ${meal.kcal} kcal · ${meal.p} g protéines · ${meal.c} g glucides · ${meal.f} g lipides${meal.confidence === 'basse' ? ' (estimation peu sûre : corrige les grammes dans FORME si besoin)' : ''}\n${meal.items.map(i => `• ${i.name} ${i.grams} g : ${i.kcal} kcal · ${i.p} g P`).join('\n')}${meal.assumptions ? `\nℹ️ J'ai compté : ${meal.assumptions}` : ''}${meal.question ? `\n❓ ${meal.question} (réponds-moi et je corrige)` : ''}\n\n📊 Aujourd'hui : ${b.eaten.kcal} / ${b.target} kcal · protéines ${b.eaten.p}/${b.proteinGoal} g → ${b.left >= 0 ? (evening && !surplus ? `marge de ${b.left} kcal (pas besoin de la manger, ton déficit n'en est que meilleur)` : `il te reste ${b.left} kcal${surplus ? ' à manger' : ''}`) : surplus ? `objectif atteint ✅ (+${over} kcal)` : `tu as dépassé de ${over} kcal`}.`;
+  const head = `🍽️ ${meal.title} — ${meal.kcal} kcal · ${meal.p} g protéines · ${meal.c} g glucides · ${meal.f} g lipides${meal.confidence === 'basse' ? ' (estimation peu sûre : corrige les grammes dans FORME si besoin)' : ''}\n${meal.items.map(i => `• ${i.name} ${i.grams} g : ${i.kcal} kcal · ${i.p} g P`).join('\n')}${meal.assumptions ? `\nℹ️ J'ai compté : ${meal.assumptions}` : ''}${meal.question ? `\n❓ ${meal.question} (réponds-moi et je corrige)` : ''}\n\n📊 Aujourd'hui : ${b.eaten.kcal} / ${b.target} kcal · protéines ${b.eaten.p}/${b.proteinGoal} g → ${b.left >= 0 ? (evening && !surplus ? `marge de ${b.left} kcal${b.sick ? '' : ' (pas besoin de la manger, ton déficit n\'en est que meilleur)'}` : `il te reste ${b.left} kcal${surplus ? ' à manger' : ''}`) : surplus ? `objectif atteint ✅ (+${over} kcal)` : `tu as dépassé de ${over} kcal`}.`;
   const hh = Number(localNow().hhmm.slice(0, 2));
   // 03/12 : repas du soir (après 17h30) = dîner → pas de « prochain repas », la whey de Kouider en doses s'il manque des protéines
   const whey = uid === 'kouider' ? (await myProducts(uid)).find(pr => pr.slot === 'whey' && pr.kind === 'food' && pr.p > 0) : undefined;
   const nScoops = whey ? Math.min(2, Math.max(1, Math.round(b.proteinLeft / whey.p))) : 0;
   const wheyTip = whey ? `${nScoops} dose${nScoops > 1 ? 's' : ''} de ${whey.brand} (${nScoops * whey.dose} ${whey.unit}, +${Math.round(nScoops * whey.p)} g de protéines, ${Math.round(nScoops * whey.kcal)} kcal) dans de l'eau` : 'un skyr nature 250 g (+27 g de protéines)';
-  const ask = surplus
+  const ask = b.sick
+    ? 'En 2 phrases douces : bien d\'avoir mangé malgré la maladie, puis 1 idée facile à avaler pour la suite s\'il a faim. Aucun chiffre à rattraper.'
+    : surplus
     ? (b.left <= 0
       ? `Objectif de la journée ATTEINT (${b.eaten.kcal}/${b.target} kcal). Félicite-le en 2-3 phrases${-b.left > 600 ? ` ; il est ${-b.left} kcal au-dessus : pas grave pour une prise de masse, mais dis-lui de ne pas dépasser autant tous les jours (sinon du gras en plus du muscle)` : ''} ; protéines ${b.eaten.p}/${b.proteinGoal} g${b.proteinLeft > 0 ? ` — il manque ${b.proteinLeft} g de protéines, propose 1 idée` : ''}.`
       : hh >= 18 && b.pct < 70
@@ -815,6 +821,11 @@ export async function jobFoodCoach(): Promise<string> {
     if (x.eaten.p >= 100) return null;
     const whey = (await myProducts('kouider')).find(pr => pr.slot === 'whey' && pr.kind === 'food' && pr.p > 0);
     const miss = Math.max(0, x.proteinGoal - x.eaten.p);
+    if (x.sick) {   // malade : une idée douce, pas « 20 g seulement, il manque 127 g »
+      if (await kvGet(SENT_K('protein-evening', date))) return null;
+      await kvSet(SENT_K('protein-evening', date), '1', 2 * 86_400);
+      return await askWhey(`🍲 Ce soir, mange ce qui passe : une chorba ou une soupe avec du poulet, des œufs ou un yaourt.${whey ? ` Si tu n'as pas faim, 1 dose de ${whey.brand} fait l'affaire.` : ''} Et bois bien. Le déficit attend que tu sois guéri.`, whey);
+    }
     // 17/12 : 3 messages de protéines le même soir (18h, 18h30, 20h) → un seul, avec le bouton whey
     if (await kvGet(SENT_K('protein-evening', date))) return null;
     await kvSet(SENT_K('protein-evening', date), '1', 2 * 86_400);
@@ -836,7 +847,9 @@ export async function jobFoodCoach(): Promise<string> {
       await kvSet(SENT_K('protein-evening', date), '1', 2 * 86_400);
       return await askWhey(txt, (await myProducts('kouider')).find(pr => pr.slot === 'whey' && pr.kind === 'food' && pr.p > 0));
     }
-    const ask = x.left <= 150
+    const ask = x.sick
+      ? 'Il est malade. En 3 lignes : 2 idées de dîner halal simples et faciles à avaler (soupe, chorba, œufs, purée, poulet), et de boire. Aucun objectif à atteindre, aucun reproche.'
+      : x.left <= 150
       ? `Il a déjà presque tout mangé (${x.left} kcal restantes). En 3-4 phrases : pour rester en déficit ce soir, propose un dîner TRÈS léger et protéiné chiffré (ou dis honnêtement que manger un peu au-dessus n'est pas grave si la journée est dure), jamais sauter le dîner s'il a faim.`
       : `Dis-lui « pour ce soir il te reste ${x.left} kcal et ${x.proteinLeft} g de protéines » et propose 2 dîners halal précis chiffrés qui tiennent dedans (portion en grammes) ET qui apportent ces ${x.proteinLeft} g de protéines${x.proteinLeft > 45 ? ' (si un dîner n\'y arrive pas, ajoute « + 1 dose de whey »)' : ''}. 4 lignes max.`;
     return `🍲 Ce soir\n${await coachSay(budgetFacts(x), ask, 350)}`;
@@ -849,7 +862,7 @@ export async function jobFoodCoach(): Promise<string> {
     if (!x.meals.length || x.eaten.kcal >= 1400 || await kvGet(SENT_K('evening', date))) return null;
     const whey = (await myProducts('kouider')).find(pr => pr.slot === 'whey' && pr.kind === 'food' && pr.p > 0);
     return `🛡️ Seulement ${x.eaten.kcal} kcal notées aujourd'hui${isIncompleteDay(x.eaten.kcal, x.meals.length) ? ' : il manque un repas ? Dis « j\'ai mangé … » et je l\'ajoute' : ''}. Trop bas = grosse faim et sucre demain.\n`
-      + `Avant de dormir : ${whey ? `1 dose de ${whey.brand} dans du lait` : 'un skyr 250 g'} + 1 fruit ou 2 œufs (≈ 300 kcal). Tu restes largement en déficit.`;
+      + `Avant de dormir : ${whey ? `1 dose de ${whey.brand} dans du lait` : 'un skyr 250 g'} + 1 fruit ou 2 œufs (≈ 300 kcal).${x.sick ? ' Malade, ton corps en a besoin.' : ' Tu restes largement en déficit.'}`;
   })) sent.push('anti-rebond');
   // 21h : pas en déficit → exercices maison pour l'atteindre (avant le message du coucher)
   if (at('21:00') && !at('22:00') && await once('deficit-21h', date, () => deficitCheckText('kouider', true))) sent.push('déficit 21h');

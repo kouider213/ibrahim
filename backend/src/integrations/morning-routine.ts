@@ -214,6 +214,14 @@ export async function effectiveDay(cfg: RoutineConfig, date: string): Promise<Da
   return { ...p, wake: at(p.wake), leave: at(p.leave), ...(p.sport ? { sport: [at(p.sport[0])!, at(p.sport[1])!] as [string, string] } : {}) };
 }
 
+/** Heure du réveil ce jour-là. Séance annulée (malade, repos…) = pas de réveil de salle : le widget annonçait « Réveil 05:00 » quand même. */
+export async function wakeOn(date: string): Promise<string | null> {
+  const p = await effectiveDay(await getRoutineConfig(), date);
+  if (!p?.wake || p.kind === 'none') return null;
+  if (p.kind === 'sport' && await import('./sport-coach.js').then(m => m.isSportSkipped(date)).catch(() => false)) return null;
+  return p.wake;
+}
+
 export async function routinePausedReason(date: string, cfg?: RoutineConfig): Promise<string | null> {
   const c = cfg ?? await getRoutineConfig();
   if (!c.enabled) return 'routine coupée';

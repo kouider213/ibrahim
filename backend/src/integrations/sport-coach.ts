@@ -1398,6 +1398,10 @@ export async function sportDayKinds(): Promise<{ planned: Set<string>; rest: Set
 export async function isSportSkipped(date: string): Promise<boolean> {
   return !!(await getState()).skips[date];
 }
+/** 25/12 : malade ce jour-là (séance annulée pour maladie la veille, le jour même ou le lendemain) → ni déficit, ni reproche, ni exercices. */
+export const sickIn = (skips: Record<string, string>, date: string): boolean =>
+  [-1, 0, 1].some(n => /malad|gripp|fi[eè]vre/i.test(skips[addDays(date, n)] ?? ''));
+export async function sickOn(date = localNow().date): Promise<boolean> { return sickIn((await getState()).skips, date); }
 export async function setSportSettings(patch: Partial<SportSettings>): Promise<SportSettings> {
   const st = await getState();
   st.settings = { ...st.settings, ...Object.fromEntries(Object.entries(patch).filter(([, v]) => typeof v === 'boolean')) };

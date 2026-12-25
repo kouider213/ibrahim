@@ -1,3 +1,11 @@
+## 2026-12-25 (2) — Widgets, FORME et app : le vrai état du jour
+- **Heures de travail réelles** : `agendaWork()` (`kouider-dossier.ts`) lit l'événement « Belgique — travail » du jour (gardé 5 min, 4 s max) ; widget d'accueil, CarPlay, mode du moment et fin de travail le suivent. Agenda muet ou rien de noté → semaine type. Avant : 12:00-20:00 affiché un jour où l'agenda disait 10:00-15:00.
+- **Réveil** : `wakeOn()` (`morning-routine.ts`), séance annulée = plus de « Réveil 05:00 » sur le widget, ni de silence de nuit coupé à 5 h.
+- **Faux client** : « temps famille » n'est plus un RDV en retard (`wow.ts`), et un brouillon sans message reçu n'est plus une demande en attente (`inbox.ts`).
+- **Mode malade** (`sickOn()` dans `sport-coach.ts`) : FORME passe à zéro déficit, sans reproche ni exercices de rattrapage, et l'écran Repas le dit. Reprend tout seul 2 jours après la dernière séance annulée pour maladie.
+- **Grand coach** pendant la pause des locations : plus d'« anciens clients » ni de « 0 € réservés » → ses tâches en retard, les affaires auto, son capital.
+- App v432. Test `journee-reelle.test.ts`.
+
 ## 2026-12-25 — Relecture des derniers messages : 5 corrections
 - **Liberté** (`liberte.ts`) : « je prolonge, je reste à N » était noté comme une prise de plus et la demande oubliée → `parseKeepDose` + action `prolonger` (7 jours de plus, renouvelable, 21 max), fait et confirmé par le code même si le message demande autre chose. Test `prolonge-dose.test.ts`.
 - **Même message 3 fois en 30 min** (12h00, 12h15, 12h30) : un seul rappel ce jour-là, par écrit s'il est au travail (GPS) ; le récap d'appel manqué ne répète plus ce qui est déjà parti par écrit (`autocall:written`).

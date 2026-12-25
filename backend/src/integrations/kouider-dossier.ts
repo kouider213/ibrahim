@@ -135,9 +135,43 @@ export async function dayOffFrom(offsetDays = 0): Promise<string | null> {
   return typeof h === 'string' && /^\d{2}:\d{2}$/.test(h) ? h : null;
 }
 
+/** 25/12 : heures de travail RÉELLES du jour = l'événement « Belgique — travail » de son agenda (journée changée comprise).
+ *  Le widget affichait 12:00-20:00 un jour où l'agenda disait 10:00-15:00. null = rien dans l'agenda ou agenda muet → semaine type. */
+type WorkDays = Record<string, { s: string; e: string }>;
+let workMemo: { at: number; day: string; p: Promise<WorkDays | null> } | null = null;
+export function forgetAgendaWork(): void { workMemo = null; }
+export function workFromEvents(evs: Array<{ summary?: string; start?: { dateTime?: string }; end?: { dateTime?: string } }>): WorkDays {
+  const local = (t: number) => { const [d, h] = new Date(t).toLocaleString('sv-SE', { timeZone: TZ }).split(' '); return { d: d!, h: h!.slice(0, 5) }; };
+  const out: WorkDays = {};
+  for (const ev of evs) {
+    if (!ev.start?.dateTime || !ev.end?.dateTime || !/belgique.*travail/i.test(ev.summary ?? '')) continue;
+    const s = local(Date.parse(ev.start.dateTime)), e = local(Date.parse(ev.end.dateTime));
+    if (s.d !== e.d || e.h <= s.h) continue;
+    const cur = out[s.d];
+    out[s.d] = cur ? { s: s.h < cur.s ? s.h : cur.s, e: e.h > cur.e ? e.h : cur.e } : { s: s.h, e: e.h };
+  }
+  return out;
+}
+export async function agendaWork(offsetDays = 0): Promise<{ s: string; e: string } | null> {
+  const day = brusselsDate();
+  if (!workMemo || workMemo.day !== day || Date.now() - workMemo.at > 5 * 60_000) {
+    const load = async (): Promise<WorkDays | null> => {
+      const evs = await (await import('./google-calendar.js')).listAgendaRange(new Date(Date.now() - 24 * 3600_000).toISOString(), new Date(Date.now() + 8 * 86_400_000).toISOString(), 250);
+      return evs ? workFromEvents(evs) : null;
+    };
+    const p = Promise.race([load(), new Promise<null>(r => setTimeout(() => r(null), 4000))]).catch(() => null);
+    const memo = { at: Date.now(), day, p };
+    workMemo = memo;
+    void p.then(v => { if (!v) memo.at = Date.now() - 4 * 60_000; });   // agenda muet : on réessaie dans 1 min, sans le marteler
+  }
+  return (await workMemo.p)?.[brusselsDate(offsetDays)] ?? null;
+}
+
 /** Fin du travail ce jour-là (« 20:00 » mar/mer/ven/sam), null = pas de fin enregistrée. */
 export async function workEndToday(offsetDays = 0): Promise<string | null> {
   // 25/12 « demain je commence à 10h je termine à 15h » : l'agenda était changé, mais il restait « au travail » jusqu'à 20h ici
+  const real = await agendaWork(offsetDays);
+  if (real) return real.e;
   const one = await kvGet(`${WORK_END_KEY}:${brusselsDate(offsetDays)}`).catch(() => null);
   if (one && /^\d{2}:\d{2}$/.test(one)) return one;
   let map = DEFAULT_WORK_END;

@@ -91,6 +91,7 @@ export async function inboxList(): Promise<{ items: InboxItem[]; stats: DayStats
     const ttNames = new Set((await listWaDemandes('tiktok')).map(x => x.chat.toLowerCase()));
     for (const d of await wa.waDraftList()) {
       if (now - Date.parse(d.at) > 48 * H) continue;
+      if (!d.preview?.trim()) continue;   // 25/12 : brouillon écrit par nous, personne n'attend (« Réponds à 🏠 Maison, attend depuis 18 h »)
       const tiktok = d.chat.startsWith('@') || ttNames.has(d.chat.toLowerCase());   // brouillon d'un client TikTok rangé avec ceux de WhatsApp
       const id = `${tiktok ? 'tt' : 'wa'}:${d.chat.toLowerCase()}`;
       seenChats.add(d.chat.toLowerCase());
