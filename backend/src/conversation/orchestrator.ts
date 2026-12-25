@@ -425,7 +425,22 @@ async function processMessageInner(
     _io?.emit(SOCKET_EVENTS.STATUS, { status: 'idle', sessionId });
     return { text: done, status: 'done' };
   }
-  const medCmd = actorUserId === 'kouider' && !sandbox ? (await import('../integrations/liberte.js')).parseMedTake(userMessage) : null;
+  // 25/12 : « je prolonge… et annule les séances » → plan prolongé par le CODE,
+  // confirmé à part (le cerveau l'avait oublié dans sa réponse), puis le cerveau fait le reste de la demande
+  const keepDose = actorUserId === 'kouider' && !sandbox ? (await import('../integrations/liberte.js')).parseKeepDose(userMessage) : null;
+  if (keepDose) {
+    const done = await (await import('../integrations/liberte.js')).liberteTool({ action: 'prolonger', n: keepDose }, 'kouider').catch(e => `❌ échec : ${e instanceof Error ? e.message : e}`);
+    if (/s[ée]ance|sport|salle|agenda|rappel|travail|r[ée]veil|alarme|rdv|rendez|envoi|appelle/i.test(stripCtx(userMessage))) {
+      await import('../notifications/tg-outbox.js').then(m => m.queueTelegramMessage(done, undefined, 'kouider', undefined, true)).catch(() => {});
+      pre.unshift(`DÉJÀ FAIT PAR LE CODE et déjà confirmé à part sur Telegram (n'appelle PAS liberte, n'en reparle pas) : ${done}\nOccupe-toi seulement du RESTE de son message.`);
+    } else {
+      _io?.emit(SOCKET_EVENTS.TEXT_COMPLETE, { sessionId, text: done });
+      saveConversationTurn(sessionId, 'assistant', done).catch(() => {});
+      _io?.emit(SOCKET_EVENTS.STATUS, { status: 'idle', sessionId });
+      return { text: done, status: 'done' };
+    }
+  }
+  const medCmd = actorUserId === 'kouider' && !sandbox && !keepDose ? (await import('../integrations/liberte.js')).parseMedTake(userMessage) : null;
   if (medCmd?.rest) {
     // Il dit autre chose que la prise (moral, travail…) : le code note, le cerveau RÉPOND à ce qu'il vit
     const done = await (await import('../integrations/liberte.js')).runMedTake(medCmd).catch(e => `❌ échec : ${e instanceof Error ? e.message : e}`);

@@ -1,3 +1,10 @@
+## 2026-12-25 — Relecture des derniers messages : 5 corrections
+- **Liberté** (`liberte.ts`) : « je prolonge, je reste à N » était noté comme une prise de plus et la demande oubliée → `parseKeepDose` + action `prolonger` (7 jours de plus, renouvelable, 21 max), fait et confirmé par le code même si le message demande autre chose. Test `prolonge-dose.test.ts`.
+- **Même message 3 fois en 30 min** (12h00, 12h15, 12h30) : un seul rappel ce jour-là, par écrit s'il est au travail (GPS) ; le récap d'appel manqué ne répète plus ce qui est déjà parti par écrit (`autocall:written`).
+- **Horaire de travail changé pour un seul jour** : la fin de travail de ce jour suit partout (`kouider:work_end:<date>`, posée par `update_agenda_event`). Avant : l'agenda disait 15h, Dzaryx le croyait au travail jusqu'à 20h.
+- **Darija** : les mots corrigés par Kouider au téléphone le 22/12 sont enfin dans le guide (لوطو, نقارع, صحّة, خويا/صاحبي, ريّح). Dzaryx avait dit « tout est enregistré » sans rien garder.
+- **Publié aussi** (fait et testé les 21-22/12, resté sur le VPS) : sentinelle des chiffres figés (`data-sentinel.ts`), messages gardés et tâches refaites après une coupure de la base (`db-missed.ts`, 503 `DB_DOWN`).
+
 ## 2026-12-23 — Séance annulée : les alarmes déjà posées ne sont plus oubliées
 - 22/12 : 3 alarmes créées à 21h20, séance annulée à 21h25, coupure envoyée à 21h34, mais son raccourci n'a pas de bloc « couper une alarme » → ignorée, et rien ne le lui disait.
 - `auto-alarm.ts` : la coupure vise les 3 alarmes (avant : la première seulement) ; annulation → il est prévenu tout de suite + lien, et Horloge s'ouvre tant que le bloc manque (kv `iphone:off-block` = true quand il est ajouté). Annulation après minuit gérée. Un lever pour le travail, un RDV ou un vol garde ses alarmes.

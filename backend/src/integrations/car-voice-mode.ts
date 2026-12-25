@@ -57,8 +57,7 @@ export async function shouldSpeak(pos: Partial<LL> = {}, at = Date.now()): Promi
   if (cur >= 11 * 60 && !Number.isNaN(dW) && dW < 2500 && dW < dH) return { speak: true, why: 'retour travail' };
   // sans position : heure de fin du travail du jour (-20 / +90 min)
   if (!here) {
-    const ends = await kvJson<Record<string, string>>('kouider:work_end', { '2': '20:00', '3': '20:00', '5': '20:00', '6': '20:00' });
-    const end = ends[String(ln.weekday)] ?? (ln.weekday === 4 ? '13:00' : undefined);
+    const end = await import('./kouider-dossier.js').then(m => m.workEndToday()).catch(() => null) ?? (ln.weekday === 4 ? '13:00' : undefined);
     if (end && cur - toMin(end) >= -20 && cur - toMin(end) <= 90) return { speak: true, why: 'retour travail (heure)' };
   }
   return { speak: false, why: 'trajet ordinaire' };

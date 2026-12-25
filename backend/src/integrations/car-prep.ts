@@ -50,8 +50,8 @@ export async function expectedStarts(now = Date.now()): Promise<number[]> {
     const m = part.match(/(\d{2}):(\d{2})\s*(.*)/);
     if (m && /travail|magasin|ouverture|bureau|agence/i.test(m[3]!)) out.push(toMin(`${m[1]}:${m[2]}`) - 10);
   }
-  const ends = await kvJson<Record<string, string>>('kouider:work_end', { '2': '20:00', '3': '20:00', '5': '20:00', '6': '20:00' });
-  if (ends[String(weekday)]) out.push(toMin(ends[String(weekday)]!));          // fin du travail → maison
+  const end = await import('./kouider-dossier.js').then(m => m.workEndToday()).catch(() => null);
+  if (end) out.push(toMin(end));          // fin du travail → maison
   // ses vrais démarrages, même jour de la semaine, 5 dernières semaines (au moins 2 fois à ±15 min = une habitude)
   const past = (await kvJson<number[]>(STARTS_K, [])).filter(t => now - t < 35 * 86400_000 && now - t > 12 * 3600_000 && localNow(t).weekday === weekday)
     .map(t => toMin(localNow(t).hhmm));

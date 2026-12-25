@@ -31,6 +31,7 @@ const OFF_KEY   = 'autocall:off';
 const INBOX_KEY = 'autocall:inbox';
 const HELD_KEY  = 'autocall:held';
 const QUIET_KEY = 'autocall:quiet_until';   // « je suis pas dispo, rappelle-moi à 11h » → rien de non urgent ne sonne avant
+const WRITTEN_KEY = 'autocall:written';      // raisons d'appels manqués déjà envoyées par écrit
 const INBOX_MAX_AGE_MS = 36 * 3_600_000;
 
 export type AutoCallLevel = 'urgent' | 'normal';
@@ -66,6 +67,11 @@ export async function addToCallInbox(text: string): Promise<void> {
   const items = (await readInbox()).filter(i => !sameInfo(i.text, clean));
   items.push({ at: Date.now(), text: clean });
   await kvSet(INBOX_KEY, JSON.stringify(items.slice(-10)), 2 * 86_400);
+}
+
+/** Appel manqué : tgcall vient d'écrire cette raison sur Telegram. */
+export async function noteWritten(text: string): Promise<void> {
+  await kvSet(WRITTEN_KEY, JSON.stringify([...(await readList(WRITTEN_KEY)), text.replace(/\s+/g, ' ').trim()].slice(-10)), 6 * 3600);
 }
 
 /** L'info va être dite autrement (2e essai d'appel) → on la retire de la boîte. */
@@ -283,7 +289,9 @@ async function sendDndRecap(): Promise<void> {
   const { getDnd, DND_RECAP_KEY } = await import('./dnd.js');
   if (!(await kvGet(DND_RECAP_KEY)) || await getDnd()) return;
   await kvSet(DND_RECAP_KEY, '', 1);
-  const items = await takeCallInbox();
+  // 25/12 : la raison de l'appel manqué est déjà partie par écrit à la seconde (tgcall) → pas une 2e fois dans le récap
+  const written = await readList(WRITTEN_KEY);
+  const items = (await takeCallInbox()).filter(t => !written.some(w => sameInfo(w, t)));
   if (!items.length) return;
   const { queueTelegramMessage } = await import('./tg-outbox.js');
   await queueTelegramMessage(`📋 Tu n'avais pas décroché tout à l'heure. Voici ce que j'avais pour toi :\n\n${items.map(t => `• ${t}`).join('\n')}\n\nDis-moi si tu veux que je t'appelle pour en parler.`);
