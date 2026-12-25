@@ -224,15 +224,15 @@ async def api(path: str, body: dict, actor: str, timeout: float = 90) -> dict:
         return await r.json()
 
 
-async def backend_back(max_wait: float = 240) -> bool:
-    """Attend que le backend réponde de nouveau (redémarrage Railway ~1-2 min)."""
+async def backend_back(max_wait: float = 240, need_db: bool = False) -> bool:
+    """Attend que le backend réponde de nouveau (redémarrage Railway ~1-2 min) ; need_db : et que sa base réponde aussi."""
     assert http is not None
     end = time.monotonic() + max_wait
     while time.monotonic() < end:
         await asyncio.sleep(10)
         try:
             async with http.get(f'{BACKEND}/health', timeout=aiohttp.ClientTimeout(total=8)) as r:
-                if r.status == 200:
+                if r.status == 200 and (not need_db or (await r.json()).get('apis', {}).get('supabase') != '🔴'):
                     return True
         except Exception:
             pass
@@ -308,14 +308,23 @@ async def _turn_with_resume(msg: Message, body: dict, actor: str, timeout: float
         if isinstance(e, RuntimeError) and not any(f'HTTP {c}' in str(e) for c in (502, 503, 504)):
             raise
         log.warning('tour coupé (%s) → reprise automatique dès que le serveur revient', e)
+        db = 'DB_DOWN' in str(e)   # 21/12 : base coupée → rien n'a été traité, le même message repart à son retour (15 min max)
         try:
-            await msg.reply_text('🔄 Le serveur redémarre (mise à jour). Je garde ta question et je te réponds dès qu\'il revient.')
+            await msg.reply_text('⏳ Ma mémoire est coupée quelques minutes. Je garde ton message et je te réponds dès qu\'elle revient, pas besoin de le renvoyer.' if db else
+                                 '🔄 Le serveur redémarre (mise à jour). Je garde ta question et je te réponds dès qu\'il revient.')
         except Exception:
             pass
-        if not await backend_back():
-            raise
-        await app.send_chat_action(msg.chat.id, enums.ChatAction.TYPING)
-        return await api('/api/call/turn', body, actor, timeout)
+        end = time.monotonic() + (900 if db else 240)
+        while True:
+            if not await backend_back(max(10, end - time.monotonic()), db):
+                raise
+            await app.send_chat_action(msg.chat.id, enums.ChatAction.TYPING)
+            try:
+                return await api('/api/call/turn', body, actor, timeout)
+            except RuntimeError as again:
+                if 'DB_DOWN' not in str(again) or time.monotonic() >= end:
+                    raise
+                db = True
     finally:
         typing.cancel()
 
@@ -2045,7 +2054,8 @@ async def on_message(_, msg: Message) -> None:
         # 01/11 13h19 : 502 « Application failed to respond » = Railway redémarrait (mise à jour poussée à la même seconde) ;
         # le tour continue souvent côté serveur → on ne renvoie pas tout seul (doublon), on le dit clairement
         restarting = isinstance(e, RuntimeError) and any(f'HTTP {c}' in str(e) for c in (502, 503, 504))
-        await msg.reply_text('⏳ Je n\'ai pas réussi à te répondre à temps (serveur lent). Renvoie ton message, je le reprends.'
+        await msg.reply_text('⚠️ Ma mémoire est toujours coupée, je n\'ai pas pu traiter ton message. Renvoie-le un peu plus tard.' if 'DB_DOWN' in str(e) else
+                             '⏳ Je n\'ai pas réussi à te répondre à temps (serveur lent). Renvoie ton message, je le reprends.'
                              if isinstance(e, asyncio.TimeoutError) else
                              '🔄 Le serveur redémarrait (mise à jour) pendant ton message. Si ma réponse n\'arrive pas d\'ici une minute, renvoie-le.'
                              if restarting else 'Petit souci technique, réessaie dans un instant.')

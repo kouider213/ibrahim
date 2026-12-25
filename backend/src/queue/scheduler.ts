@@ -1,6 +1,6 @@
 ﻿import type { Job } from 'bullmq';
 import { Cron } from 'croner';
-import { ensureAppStoreTables, claimJobRun, kvGet, kvSet, kvDel } from '../integrations/app-store.js';
+import { ensureAppStoreTables, claimJobRun, dbAnswers, kvGet, kvSet, kvDel } from '../integrations/app-store.js';
 import {
   jobMorningBriefing,
   jobEndRentalReminder,
@@ -49,6 +49,7 @@ import { jobCarPapersCall } from '../integrations/car-papers.js';
 import { checkTgcallAlive } from '../notifications/tgcall-watch.js';
 import { reportIncident } from '../notifications/incident-call.js';
 import { isDbOutage } from '../integrations/db-breaker.js';
+import { keepMissed, replayMissed } from './db-missed.js';
 import { jobMissions } from '../integrations/missions.js';
 import { jobMeetingPrep } from '../integrations/meeting-prep.js';
 import { jobIntentions } from '../integrations/intentions.js';
@@ -485,6 +486,11 @@ const JOBS = [
   {
     name:  'tutor',
     cron:  '*/15 7-23 * * *',         // prof perso : leçon du jour à son heure
+    tz:    'Europe/Brussels',
+  },
+  {
+    name:  'sentinel',
+    cron:  '5 7 * * *',               // 22/12 : chiffres figés ou sources cassées → dit une fois dans le message du matin
     tz:    'Europe/Brussels',
   },
   {
@@ -1014,6 +1020,7 @@ const handlers: Record<string, (job: Job) => Promise<void>> = {
   'night-list-report':        async () => { console.log(`[night-list-report] ${await (await import('../integrations/night-list.js')).jobNightListReport()}`); },
   'savings-monthly':          async () => { console.log(`[savings-monthly] ${await (await import('../integrations/life-helpers.js')).jobSavingsMonthly()}`); },
   'tutor':                    async () => { console.log(`[tutor] ${await (await import('../integrations/life-helpers.js')).jobTutor()}`); },
+  'sentinel':                 async () => { console.log(`[sentinel] ${await (await import('../integrations/data-sentinel.js')).jobSentinel()}`); },
   'euro-watch':               async () => { console.log(`[euro-watch] ${await (await import('../integrations/world-watch.js')).jobEuroWatch()}`); },
   'opportunities':            async () => { console.log(`[opportunities] ${await (await import('../integrations/world-watch.js')).jobOpportunities()}`); },
   'projects':                 async () => { console.log(`[projects] ${await (await import('../integrations/brain-plus.js')).jobProjects()}`); },
@@ -1124,6 +1131,7 @@ async function runJob(name: string, slot: string): Promise<void> {
     return;
   }
   console.log(`[scheduler] Running: ${name}`);
+  const startedAt = Date.now();
   try {
     await (await import('../integrations/bg-context.js')).runInBackground(name, () => handler({ name, id: `${name}:${slot}`, data: {} } as unknown as Job));   // 07/11 : gros Gemini gardé pour Kouider
     console.log(`[scheduler] ✅ ${name} done`);
@@ -1136,6 +1144,7 @@ async function runJob(name: string, slot: string): Promise<void> {
       // Base coupée : tgcall/watchdog.py prévient déjà si ça dure. Tâche qui repasse dans ≤ 20 min → rien à dire ; sinon un seul message clair.
       const next = crons.find(c => c.name === name)?.nextRun();
       if (next && next.getTime() - Date.now() <= 20 * 60_000) { console.warn(`[scheduler] ${name} : base coupée, on attend l'essai suivant`); return; }
+      if (keepMissed(name, slot, startedAt)) { console.warn(`[scheduler] ${name} : base coupée, refaite dès son retour`); return; }
       void reportIncident('db-outage', `Petite coupure de ma base de données : la tâche « ${name} » n'a pas pu se faire cette fois.`, `Coupure de la base (pas un bug de la tâche) :\n${msg.slice(0, 200)}`);
       return;
     }
@@ -1202,6 +1211,7 @@ export async function initScheduler(): Promise<void> {
   }
   console.log('[scheduler] All proactive jobs registered (cron in-process)');
   setTimeout(() => { void resumeInterrupted(); }, 3 * 60_000).unref?.();
+  setInterval(() => { void replayMissed(dbAnswers, runJob).catch(e => console.error('[db-missed]', e)); }, 60_000).unref?.();
 }
 
 // Manual trigger (for testing/admin)

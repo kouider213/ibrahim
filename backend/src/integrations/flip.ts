@@ -528,6 +528,7 @@ export async function jobFlip(force?: 'complet' | 'clients'): Promise<string> {
     else await digest(`🚘 Voitures à revendre : ${fresh.map(o => `${o.model} ${eur(o.price)}`).join(', ')}\n${fresh.map(o => `• ${line(o)}`).join('\n')}\nEstimation sur des prix demandés : va la voir avant de payer.`);
     fresh.forEach(o => { seen.add(o.id); seen.add(`p:${o.id}:${o.price}`); }); await kvPut(K.seen, [...seen].slice(-700));
   }
+  await import('./data-sentinel.js').then(x => x.sentinel('voitures', s.looked > 0 ? { ok: true } : { ok: false, why: 'aucune annonce lue' })).catch(() => {});
   return `${plein ? 'complet' : 'nouveautés'} : ${s.looked} annonces, ${s.offers.filter(o => isGood(o, cfg)).length} bonne(s), ${fresh.length} dite(s), ${said} pour des clients${s.notes.length ? ` — ${s.notes.join(' ')}` : ''}`;
 }
 /** Widget d'accueil : une seule chose. D'abord une voiture à lui qui dort, sinon la meilleure affaire du moment. */

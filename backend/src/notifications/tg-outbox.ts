@@ -3,6 +3,7 @@
 // Sert aux résultats qui arrivent après coup : mise à jour de Nexus, capture d'écran du PC demandée en appel…
 import { kvDel, kvGet, kvGetStrict, kvSet } from '../integrations/app-store.js';
 import { dndAllowsMessage, getDnd } from './dnd.js';
+import { noteBackgroundMessage } from '../integrations/bg-context.js';
 
 export interface TgOutMessage { text: string; image?: string; file?: { url: string; name: string; voice?: boolean }; album?: { url: string }[]; location?: { lat: number; lng: number; title: string; address: string } }   // image = JPEG en base64 ; file = lien que tgcall télécharge et envoie en document
 
@@ -25,6 +26,7 @@ async function readHeld(): Promise<Held[]> {
 }
 
 async function push(actor: string, m: TgOutMessage, passShield = false): Promise<void> {
+  noteBackgroundMessage();
   // 05/12 : slice(0, N) peut couper un emoji en deux → demi-emoji refusé par Telegram (message de 20h00 perdu) → retiré
   if (m.text) m = { ...m, text: m.text.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '') };
   // 09/11 : le bouclier famille (automatique) ne retient plus les messages des clients WhatsApp ; « ne me dérange pas » oui
@@ -52,6 +54,7 @@ async function logSent(text: string): Promise<void> {
 }
 
 export async function queueTelegramMessage(text: string, image?: string, actor = 'kouider', file?: TgOutMessage['file'], bypassDigest = false, passShield = false): Promise<void> {
+  noteBackgroundMessage();   // même rangé dans un message groupé, il a « parlé »
   if (actor === 'karim') actor = 'kouider';   // 18/12 : pub / montage lancé par l'associé → copie pour Kouider ; l'associé, lui, est prévenu dans l'app
   if (actor === 'kouider') {   // 21/11 : surnoms interdits (« mon rebeu ») retirés de tout ce qui part
     const bw = await import('../conversation/banned-words.js');

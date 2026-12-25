@@ -131,6 +131,11 @@ export async function kvGetStrict(key: string): Promise<string | null> {
   return row.value;
 }
 
+/** La base répond-elle MAINTENANT ? (vraie lecture, 6 s max) */
+export async function dbAnswers(ms = 6000): Promise<boolean> {
+  return Promise.race([kvGetStrict('db:ping').then(() => true, () => false), new Promise<boolean>(r => setTimeout(r, ms, false).unref?.())]);
+}
+
 export async function kvSet(key: string, value: string, ttlSeconds?: number): Promise<void> {
   if (Date.now() - (unread.get(key) ?? 0) < 2 * 60_000) throw new Error(`app_kv ${key}: lecture en erreur juste avant, rien écrit pour ne pas effacer les vraies données`);
   const expires_at = ttlSeconds ? new Date(Date.now() + ttlSeconds * 1000).toISOString() : null;

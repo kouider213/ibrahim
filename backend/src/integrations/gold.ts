@@ -112,8 +112,14 @@ export async function goldMarket(): Promise<Market> {
     hist = x.hist;
     if (x.usd > 0) usd = x.usd;
     if (x.eur > 0) eurR = x.eur;
+    const { sentinel } = await import('./data-sentinel.js');   // 22/12 : une source figée ou cassée se voit
+    await sentinel('or', { ok: true, value: hist[hist.length - 1].p18 });
+    await sentinel('square-eur', x.eur > 0 ? { ok: true, value: x.eur } : { ok: false, why: 'taux EUR absent de la page' });
     if (x.usd > 0 && (x.usd !== b.usd_dzd || x.eur !== b.eur_dzd)) { b.usd_dzd = x.usd; b.eur_dzd = x.eur || b.eur_dzd; await saveBook(b).catch(() => {}); }
-  } catch {
+  } catch (e) {
+    const { sentinel } = await import('./data-sentinel.js');
+    const why = e instanceof Error ? e.message.slice(0, 120) : 'lecture impossible';
+    await sentinel('or', { ok: false, why }); await sentinel('square-eur', { ok: false, why });
     // Secours : or COMEX × dernier dollar au square connu (même calcul qu'ExchangeDZ)
     hist = (await yahooGold()).map(x => ({ t: x.t, p18: x.p18 * usd / OZ * PURITY[18] }));
     source = 'cours mondial × dernier taux du square';
@@ -206,6 +212,7 @@ export async function jobGoldWatch(): Promise<void> {
   // 22/12 : la page ExchangeDZ avait changé de format → secours avec un dollar périmé (239 au lieu de 251),
   // prix sous-estimé de 5 % et fausse alerte d'achat + appel. Plus jamais d'alerte sur un cours de secours.
   if (!m.source.startsWith('ExchangeDZ')) { console.warn(`[gold-watch] cours de secours (${m.source}) : aucune alerte`); return; }
+  if (!(await import('./data-sentinel.js').then(x => x.sourceTrusted('or')))) { console.warn('[gold-watch] prix figé (sentinelle) : aucune alerte'); return; }
   const drop = 1 - m.now / m.high30;
   const lastBuy = b.last_buy_alert;
   // 22/12 : ses 600 € sont déjà en or (22 carats, 22/10) → plus de message « achète » quand il n'a plus de cash
