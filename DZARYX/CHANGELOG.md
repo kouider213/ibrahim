@@ -1,3 +1,8 @@
+## 2026-12-25 (6) — Auto-critique : plus de faux bugs
+- Tâche a8efp : « le modèle de réponse dit "rakoum complet" au client ». Faux : le client avait reçu le bon texte (`fullText` dans `no-dispo.ts`) ; « راكم كومبلي » était le résumé fait à Kouider au téléphone. Modèles clients inchangés.
+- Vraie cause (`guardian-ops.ts`) : « je suis encore… » comptait comme un reproche. `isReproach()` : « encore » et « oublié » ne comptent que s'ils visent Dzaryx.
+- `critique()` : chaque bug ou règle doit citer une phrase réelle de Kouider, vérifiée par le code (`quotedByKouider`) ; un changement de sujet ou un résumé n'est plus un bug. La phrase est jointe à la tâche. Test `auto-critique.test.ts`.
+
 ## 2026-12-25 (5) — Annuler le sport n'enlève que le sport
 - 24/12 : séance de 06h00 annulée, et « 🚿 Douche + 🍳 petit-déj » de 09h15 effacé avec. `isSportOnly()` (`sport-skip.ts`) : seuls trajet, séance et retour partent, aussi dans le ménage automatique des jours annulés (`planSportWeek`). La réponse dit ce qui est gardé.
 - Sport remis (`unskip`) : pas de douche en double (`extraShowers`). Test `sport-skip.test.ts`.
