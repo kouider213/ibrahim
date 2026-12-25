@@ -68,12 +68,12 @@ export async function say(l: Lang, target: string, audio: string, mime: string) 
 }
 
 /** Conversation = il attend la réponse à voix haute : Groq d'abord (gratuit, 1-2 s), la chaîne habituelle (20-40 s) seulement en secours. */
-async function quick<R>(prompt: string, system: string, good: (o: R) => boolean): Promise<R | null> {
+async function quick<R>(prompt: string, system: string, good: (o: R) => boolean, effort = 'low'): Promise<R | null> {
   const key = process.env['GROQ_API_KEY'];
   if (key) for (const model of ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b']) try {
     const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(9000),
-      body: JSON.stringify({ model, temperature: 0.5, max_tokens: 1500, response_format: { type: 'json_object' }, reasoning_effort: model.startsWith('openai') ? 'low' : 'none', messages: [{ role: 'system', content: system }, { role: 'user', content: prompt }] }),
+      body: JSON.stringify({ model, temperature: 0.5, max_tokens: effort === 'low' ? 1500 : 3000, response_format: { type: 'json_object' }, reasoning_effort: model.startsWith('openai') ? effort : 'none', messages: [{ role: 'system', content: system }, { role: 'user', content: prompt }] }),
     });
     if (!r.ok) throw new Error(`HTTP ${r.status} ${(await r.text()).slice(0, 120)}`);
     const o = jsonOf<R>(((await r.json()) as { choices?: Array<{ message?: { content?: string } }> }).choices?.[0]?.message?.content ?? '');
@@ -82,7 +82,7 @@ async function quick<R>(prompt: string, system: string, good: (o: R) => boolean)
   return jsonOf<R>(await ai(prompt, { system, fast: true, max: 500 }).catch(() => ''));
 }
 
-export interface Turn { me: boolean; text: string }
+export interface Turn { me: boolean; text: string; fix?: { text?: string; why?: string } | null }
 interface TalkOut { reply?: string; reply_fr?: string; ok?: boolean; fix?: string; fix_fr?: string; why?: string }
 export async function talk(l: Lang, b: { scene?: string; history?: Turn[]; audio?: string; mime?: string; text?: string }) {
   const scene = SCENES.find(x => x.id === b.scene) ?? SCENES[0]!;
@@ -112,13 +112,18 @@ export async function talk(l: Lang, b: { scene?: string; history?: Turn[]; audio
 
 /** Fin de conversation : ce qui va, UNE chose à travailler, trois tournures à réutiliser. */
 export async function debrief(l: Lang, history: Turn[]): Promise<{ bien: string; travail: string; phrases: Array<{ t: string; fr: string }> }> {
-  const h = (Array.isArray(history) ? history : []).slice(-30).map(x => ({ me: !!x?.me, text: String(x?.text ?? '').slice(0, 400) }));
-  if (h.filter(x => x.me).length < 2) throw new LangError('Dis au moins deux phrases pour avoir un bilan.');
+  // Les corrections viennent de la conversation elle-même : le bilan ne rejuge rien, sinon il invente ou oublie des fautes
+  const h = (Array.isArray(history) ? history : []).slice(-30).map(x => ({ me: !!x?.me, text: String(x?.text ?? '').slice(0, 400), fix: String(x?.fix?.text ?? '').slice(0, 400), why: String(x?.fix?.why ?? '').slice(0, 200) }));
+  const mine = h.filter(x => x.me), bad = mine.filter(x => x.fix), good = mine.filter(x => !x.fix);
+  if (mine.length < 2) throw new LangError('Dis au moins deux phrases pour avoir un bilan.');
   const o = await quick<{ bien?: string; travail?: string; phrases?: Array<{ t?: string; fr?: string }> }>(
-    `Fin d'une conversation d'entraînement en ${NAME[l]}. Voici l'échange :\n${h.map(x => `${x.me ? 'ÉLÈVE' : 'PROF'} : ${x.text}`).join('\n')}\n\nJSON seulement : {"bien":"…","travail":"…","phrases":[{"t":"…","fr":"…"}]}\n`
-    + `- bien : en français, 1 phrase, ce que l'élève a réellement réussi, en citant ses mots.\n- travail : en français, 1 phrase, LE point le plus utile à travailler, avec un exemple. S'il n'y a pas de faute, propose une tournure plus naturelle.\n`
-    + `- phrases : 3 phrases courtes en ${NAME[l]} qu'il aurait pu dire dans cette conversation, avec leur traduction française.\nTutoie-le. N'invente aucune faute ; ignore ponctuation et accents (c'est de l'oral transcrit).`,
-    'Tu es un professeur de langues honnête et encourageant.', x => !!x.bien && !!x.travail);
+    `Fin d'une conversation d'entraînement en ${NAME[l]}. L'échange :\n${h.map(x => `${x.me ? 'ÉLÈVE' : 'PROF'} : ${x.text}`).join('\n')}\n\n`
+    + `PHRASES JUSTES de l'élève :\n${good.map(x => `- ${x.text}`).join('\n') || '(aucune)'}\nPHRASES CORRIGÉES :\n${bad.map(x => `- « ${x.text} » → « ${x.fix} » ${x.why}`).join('\n') || '(aucune)'}\n\n`
+    + `JSON seulement : {"bien":"…","travail":"…","phrases":[{"t":"…","fr":"…"}]}\n`
+    + `- bien : en français, 1 phrase. ${good.length ? 'Cite une des PHRASES JUSTES et dis ce qu\'elle a de bon.' : 'Félicite l\'idée qu\'il a su faire passer, sans citer ses phrases ni dire qu\'elles sont correctes.'}\n`
+    + `- travail : en français, 1 phrase. ${bad.length ? 'La correction la plus utile parmi les PHRASES CORRIGÉES, avec la règle simple.' : 'Il n\'a fait AUCUNE faute : ne critique rien, propose une tournure pour enrichir ce qu\'il a dit.'}\n`
+    + `- phrases : 3 phrases courtes en ${NAME[l]} que l'ÉLÈVE pourra dire dans la même situation (son rôle à lui, jamais celui du PROF), nouvelles, avec leur traduction française.\nTutoie-le.`,
+    'Tu es un professeur de langues honnête et encourageant.', x => !!x.bien && !!x.travail, 'medium');
   if (!o?.bien || !o.travail) throw new LangError('Le bilan n\'est pas arrivé. Réessaie dans un instant.');
   return { bien: o.bien.slice(0, 300), travail: o.travail.slice(0, 300), phrases: (Array.isArray(o.phrases) ? o.phrases : []).filter(p => p?.t && p.fr).slice(0, 3).map(p => ({ t: String(p.t).slice(0, 160), fr: String(p.fr).slice(0, 160) })) };
 }

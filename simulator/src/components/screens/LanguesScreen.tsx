@@ -156,7 +156,7 @@ function Talk({ lang, scene, onExit, say }: { lang: Lang; scene: Data['scenes'][
   const finish = async () => {
     if (mine.length < 2) { onExit(); return; }
     hush(); setBusy(true);
-    try { const r = await post<Bilan>('debrief', { lang, history: log.map(({ me, text: t }) => ({ me, text: t })) }); if (alive.current) setBilan(r); } catch (e) { if (alive.current) say(`❌ ${errText(e)}`); }
+    try { const r = await post<Bilan>('debrief', { lang, history: log.map(({ me, text: t, fix }) => ({ me, text: t, fix })) }); if (alive.current) setBilan(r); } catch (e) { if (alive.current) say(`❌ ${errText(e)}`); }
     if (alive.current) setBusy(false);
   };
   const mic = useMic((audio, mime) => void send({ audio, mime }), say);
