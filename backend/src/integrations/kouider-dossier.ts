@@ -137,10 +137,18 @@ export async function dayOffFrom(offsetDays = 0): Promise<string | null> {
 
 /** Fin du travail ce jour-là (« 20:00 » mar/mer/ven/sam), null = pas de fin enregistrée. */
 export async function workEndToday(offsetDays = 0): Promise<string | null> {
+  // 25/12 « demain je commence à 10h je termine à 15h » : l'agenda était changé, mais il restait « au travail » jusqu'à 20h ici
+  const one = await kvGet(`${WORK_END_KEY}:${brusselsDate(offsetDays)}`).catch(() => null);
+  if (one && /^\d{2}:\d{2}$/.test(one)) return one;
   let map = DEFAULT_WORK_END;
   try { const v = JSON.parse((await kvGet(WORK_END_KEY)) ?? 'null'); if (v && typeof v === 'object') map = v as Record<string, string>; } catch { /* défaut */ }
   const end = map[String(brusselsWeekday(offsetDays))];
   return typeof end === 'string' && /^\d{2}:\d{2}$/.test(end) ? end : null;
+}
+
+/** Fin de travail d'UN jour précis (horaire changé dans l'agenda), oubliée toute seule après ce jour. */
+export async function setWorkEndOn(date: string, end: string): Promise<void> {
+  await kvSet(`${WORK_END_KEY}:${date}`, end, Math.max(86_400, Math.ceil((Date.parse(date) - Date.now()) / 1000) + 2 * 86_400));
 }
 
 /** 27/11 (revue : « lundi 8h avant le travail » alors qu'il ne travaille pas le lundi) : sa semaine type en clair, pour les textes IA. */
@@ -158,10 +166,8 @@ export async function weekScheduleText(): Promise<string> {
 
 /** Soirée libre MAINTENANT : un jour travaillé (mar/mer/ven/sam) après sa fin de travail (20h). */
 export async function isAfterWork(): Promise<boolean> {
-  let map = DEFAULT_WORK_END;
-  try { const v = JSON.parse((await kvGet(WORK_END_KEY)) ?? 'null'); if (v && typeof v === 'object') map = v as Record<string, string>; } catch { /* défaut */ }
-  const end = map[String(brusselsWeekday())];
-  if (typeof end !== 'string' || !/^\d{2}:\d{2}$/.test(end)) return false;
+  const end = await workEndToday();
+  if (!end) return false;
   const now = new Date().toLocaleTimeString('fr-FR', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   return now >= end;
 }

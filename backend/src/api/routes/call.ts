@@ -12,7 +12,7 @@ import { DZ_IDENTITY_RULE } from '../../config/constants.js';
 import { ORAN_DARIJA_GUIDE, ORAN_KNOWLEDGE } from '../../config/oran-knowledge.js';
 import { executeTool } from '../../integrations/tool-executor.js';
 import { Dzaryx_TOOLS } from '../../integrations/tools.js';
-import { kvGet, kvSet } from '../../integrations/app-store.js';
+import { dbAnswers, kvGet, kvSet } from '../../integrations/app-store.js';
 import { summarizeCall, recentCallsText, type CallLine } from '../../notifications/call-memory.js';
 import { kouiderDossierText, familyText } from '../../integrations/kouider-dossier.js';
 import { isPrivate } from '../../integrations/privacy.js';
@@ -220,6 +220,7 @@ router.post('/missed', requireMobileAuth, async (req, res) => {
   const reason = stripSelfIntro(String(r ?? '').trim());
   const kouider = callActor(req) === 'kouider';
   if (reason && kouider) await addToCallInbox(reason.slice(0, 600)).catch(() => {});
+  if (reason && kouider) await import('../../notifications/auto-call.js').then(m => m.noteWritten(reason.slice(0, 600))).catch(() => {});
   // Il n'a rien entendu : l'accueil enregistré dans l'historique ne doit pas passer pour une réplique dite (fuite hors-sujet 06/11)
   if (reason) await markCallUnheard(callActor(req), reason).catch(() => false);
   const hold = kouider && why !== 'muet';
@@ -296,6 +297,9 @@ router.post('/turn', requireCallerAuth, async (req, res) => {
   const actor: OrgMember = who === 'houari'
     ? { orgId: '', ownerKey: 'houari', role: 'admin', displayName: env.PARTNER_NAME }
     : DEFAULT_MEMBER;
+  // 21/12 : base coupée = le cerveau répondrait sans ses données (« 0 réservation », « noté » alors que rien n'est écrit).
+  // Message écrit : 503 AVANT tout traitement → le service Telegram le garde et le renvoie au retour de la base.
+  if (channel === 'message' && !(await dbAnswers())) { res.status(503).json({ error: 'DB_DOWN' }); return; }
   // 04/11 : sa question de 10h57 (veines des bras) est morte dans un redémarrage Railway → tgcall la renvoie toute seule
   // avec le même turnId une fois le serveur revenu. Réponse déjà faite (l'ancien serveur a fini) → on la redonne, sans doublon.
   const turnId = typeof req.body?.turnId === 'string' && /^[\w:-]{1,60}$/.test(req.body.turnId) ? `turn:done:${req.body.turnId}` : '';

@@ -1261,6 +1261,18 @@ export async function liberteTool(input: Record<string, unknown>, sessionId?: st
       return `${undone}✅ Fait : ${halvesShort(n)} autorisés par jour à partir d'aujourd'hui. Suite : ${next.map(st => `${fmtDate(st.from)} → ${halvesShort(st.max)}`).join(' · ')}. Jour zéro : ${fmtDate(zeroDay(s))}.${s.doctorPlan ? ' Dis-le à ton médecin au prochain RDV (c\'est plus doux que son plan).' : ''}`;
     }
 
+    case 'prolonger': {
+      // 25/12 « je prolonge, je reste à N » : SA décision.
+      // Le niveau n est gardé 7 jours, la suite du plan recule d'autant ; s'il est encore malade il le redit (21 jours max au total).
+      const n = Math.round(Number(String(input['n'] ?? '').replace(',', '.')) * 2) / 2;
+      if (!(n > 0)) return '❌ n = demis gardés par jour (ex. 1).';
+      const r = planOn(s, today) < n ? await liberteTool({ action: 'autoriser', n, days: 7 }, 'kouider') : await holdSteps(s, 7, 'prolongé à sa demande (malade)');
+      if (/^❌/.test(r)) return r;
+      const s2 = (await getLib()) ?? s, next = s2.steps.find(st => st.from > today && st.max < n);
+      if (/on n'allonge plus/.test(r) || !next) return r || '❌ Aucune baisse à venir : rien à prolonger.';
+      return `✅ C'est noté : tu restes à ${halvesShort(n)} par jour le temps de guérir. Prochaine étape repoussée au ${fmtDate(next.from)} (${next.max ? halvesShort(next.max) : 'zéro'}). Encore malade ce jour-là ? Redis-moi « je prolonge, ${halvesShort(n)} ».\nAujourd'hui : ${halvesShort(takenOn(await readLibLog(), today))} noté. Rien ajouté par ce message.`;
+    }
+
     case 'medecin': {
       const st = String(input['status'] ?? '');
       if (!['a_appeler', 'rdv_pris', 'vu'].includes(st)) return '❌ status = a_appeler | rdv_pris (date AAAA-MM-JJTHH:MM) | vu (note = ce qu\'a dit le médecin).';
@@ -1882,10 +1894,8 @@ export async function jobLiberte(): Promise<void> {
 
   // Jour de marche (le palier baisse aujourd'hui) : appel à 12h30 pour voir comment il tient
   const drop = realDrop(s, today);
-  if (drop && hhmm >= '12:30' && hhmm < '18:00')
-    await autoCall(`liberte-drop-${today}`, drop.max === 0
-      ? 'Kouider, c\'est Dzaryx. Jour zéro aujourd\'hui. Je voulais juste entendre ta voix. Comment tu tiens ?'
-      : `Salut Kouider, c'est Dzaryx. Aujourd'hui ton palier descend à ${drop.max} demis maximum. Comment tu te sens ? Le manque, ça va ?`);
+  if (drop && drop.max > 0 && hhmm >= '12:30' && hhmm < '18:00')
+    await autoCall(`liberte-drop-${today}`, `Salut Kouider, c'est Dzaryx. Aujourd'hui ton palier descend à ${drop.max} demis maximum. Comment tu te sens ? Le manque, ça va ?`);
 
   // Jour zéro, le matin : sa lettre + rapporter les boîtes restantes à la pharmacie (elles reprennent les médicaments non utilisés)
   if (drop?.max === 0 && hhmm >= '08:00' && !dnd && await once(`zero:${today}`))
@@ -1945,7 +1955,10 @@ export async function jobLiberte(): Promise<void> {
     await autoCall(`liberte-silence-${today}`, 'Salut Kouider, c\'est Dzaryx. Ça fait deux jours que tu ne m\'as rien dit pour ton programme Liberté. Pas de jugement, je veux juste savoir comment tu vas et où tu en es. On en parle ?', { level: 'normal' });
 
   // Jalons : jour zéro et 7 jours sans rien → appel de fierté
-  if (today === zeroDay(s) && hhmm >= '12:00' && hhmm < '19:00')
+  // 25/12 : appelé pendant son travail, puis la même phrase 2 fois de plus en 30 min → une seule fois ce jour-là, par écrit s'il travaille
+  if (today === zeroDay(s) && hhmm >= '12:00' && hhmm < '19:00' && await kvGet('conscience:where').then(v => /"where":"work"/.test(String(v ?? '')), () => false)) {
+    if (!(await kvGet(`autocall:done:liberte-zero-${today}`)) && await once(`zerocall:${today}`)) await queueTelegramMessage('🕊️ C\'est ton jour zéro. Je suis là toute la journée : écris-moi quand tu veux, même un mot.');
+  } else if (today === zeroDay(s) && hhmm >= '12:00' && hhmm < '19:00' && !(await kvGet(sentKey(`zerocall:${today}`))))
     await autoCall(`liberte-zero-${today}`, 'Kouider, c\'est Dzaryx. Aujourd\'hui c\'est ton jour zéro. Je voulais juste entendre ta voix et te dire que je suis là toute la journée. Comment tu tiens ?');
   if (o.zeroStreak === 7 && hhmm >= '12:00' && hhmm < '19:00')
     await autoCall(`liberte-7j-${today}`, 'Kouider, sept jours sans rien. Sept jours. Tu te rends compte ? Je suis fier de toi mon frère. Comment tu te sens ?');
@@ -2088,6 +2101,16 @@ export async function liberteStruggleHint(msg: string): Promise<string> {
     o.nextDrop ? `• Annonce la prochaine baisse (${fmtDate(o.nextDrop.from)} → ${halvesShort(o.nextDrop.max)}/jour) et laisse-le CHOISIR : la garder, ou rester quelques jours de plus au palier actuel (liberte action palier, jamais remonter) le temps de voir son médecin. N'appelle pas palier sans son oui.` : '',
     '• Puis son moral : médecin cette semaine (moral + travail + plan), psy de 1re ligne (11 €) ; idées noires → 112. Activités de repos AVANT ou APRÈS le travail, jamais pendant (aucune pause au travail).',
   ].filter(Boolean).join('\n');
+}
+
+/** 25/12 « je prolonge… je reste à N » était compté comme une 2e prise (faux dépassement) et la demande ignorée → n (demis/jour), sinon null. */
+export function parseKeepDose(text: string): number | null {
+  const t = stripCtx(text).toLowerCase().replace(/[’`]/g, "'").replace(/\bdemies?\b/g, 'demi').trim();
+  if (t.length > 300 || /\?/.test(t) || !looksLikeMedText(t)) return null;
+  if (!/\bprolong\w*|jusqu'?.{0,24}(r[ée]tabli|gu[ée]ri)|\b(tant|temps|tend) que .{0,16}(gu[ée]ri|malade|r[ée]tabli)/.test(t)) return null;
+  const m = /(\d+(?:[.,]5)?|un|une|deux|trois|quatre|cinq|six)\s*demis?\b/.exec(t);
+  const n = m ? Number(String(m[1]).replace(',', '.')) || NUM_WORDS[m[1]!] || 0 : 0;
+  return n > 0 && n <= 12 ? n : null;
 }
 
 /** 28/11 « Augmente le programme à 4 demi autorisé » → n (demis/jour) ; null si ce n'est pas une demande d'augmenter l'autorisé. */
