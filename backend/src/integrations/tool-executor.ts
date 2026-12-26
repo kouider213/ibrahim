@@ -1210,7 +1210,7 @@ async function createBooking(input: Record<string, unknown>, sessionId?: string)
     }
   }
 
-  return `✅ Réservation créée! ID: ${booking.id} | ${input['client_name']} | ${input['start_date']} → ${input['end_date']} | ${input['final_price']}€${calendarNote}${owner_ppd === null ? ' | ⚠️ Prix proprio manquant' : ''}${papersNote}${fridayWarning}${ramadanNote}${notes.length ? `\n${notes.join('\n')}` : ''}`;
+  return `✅ Réservation créée! ID: ${booking.id} | ${input['client_name']} | ${input['start_date']} → ${input['end_date']} | ${input['final_price']}€${calendarNote}${owner_ppd === null ? ' | ⚠️ Prix proprio manquant' : ''}${papersNote}${fridayWarning}${ramadanNote}${status === 'CONFIRMED' ? `\n📲 Lien à donner au client (agenda, bon PDF, suivi) : https://fikconciergerie.com/suivi/${booking.id}` : ''}${notes.length ? `\n${notes.join('\n')}` : ''}`;
 }
 
 async function cancelBooking(input: Record<string, unknown>): Promise<string> {

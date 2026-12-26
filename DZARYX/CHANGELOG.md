@@ -1,3 +1,8 @@
+## 2026-12-26 (11) — Espace réservation du client : agenda iPhone / Google, bon PDF (app v444)
+- **Site** : `/suivi/<id>` devient l'espace du client une fois la réservation acceptée : calendrier iPhone, Google Agenda, compte à rebours, bon de réservation PDF, envoi du numéro de vol, itinéraire, demande de prolongation, aide sur la route, avis en fin de location. `lib/clientSpace.js`, `lib/voucher.js`, `lib/confirmMsg.js` (un seul message de confirmation : bouton Telegram, admin, Dzaryx). Mails de confirmation et de veille de départ : liens agenda. Les notes internes ne sortent plus dans la page, seulement le lieu et le vol.
+- **App** : fiche d'une location confirmée, bouton « Envoyer son lien agenda + bon PDF ». Option `msg_espace` (199 options).
+- **Dzaryx** : le lien est donné après une réservation créée ou acceptée. Fourchette 25 à 55 € par jour au 1er message WhatsApp (jamais en cas de refus, de complet ou de simple bonjour).
+
 ## 2026-12-26 (10) — Mieux comprendre les clients (WhatsApp, TikTok) et Kouider
 - `client-signals.ts` (fonctions pures) : âge du conducteur (années de permis, durée du séjour ou âge d'un proche ne comptent plus), dates (départ seul → on demande le retour ; un numéro de téléphone n'est pas une date), plaintes, incidents, arnaques, achat / fournisseur. Remplace les motifs dispersés de `whatsapp.ts`, `whatsapp-web.ts` et `tiktok-web.ts`.
 - 1er message : bonjour seul → « comment vous aider » ; dates + âge déjà donnés → « on vérifie » tout de suite ; réponse à moitié → ce qui manque est demandé une seule fois. Même refus d'âge en privé sur TikTok, mais proposé, jamais envoyé seul.

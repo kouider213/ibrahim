@@ -13,6 +13,15 @@ type ResaMode = 'resa' | 'ops';
 
 // Jours de location = tranches de 24 h (Kouider 18/10/2026) : 03/11 → 07/11 = 4 jours, comme le serveur (rentalDays).
 // Retour plus tard que l'heure de départ = 1 jour de plus : se règle en éditant nb_days.
+/** Message prêt : l'espace du client sur le site (agenda iPhone / Google, bon PDF, itinéraire). Ouvre WhatsApp, rien ne part seul. */
+function spaceText(b: { id: string; client_name?: string | null; client_lang?: string | null; car_name?: string | null }): string {
+  const l = b.client_lang === 'ar' || b.client_lang === 'en' ? b.client_lang : 'fr', n = (b.client_name ?? '').trim().split(/\s+/)[0] ?? '', car = b.car_name ? ` (${b.car_name})` : '';
+  const url = `https://fikconciergerie.com/suivi/${b.id}${l === 'fr' ? '' : `?lang=${l}`}`;
+  return l === 'ar' ? `السلام عليكم ${n}، حجزك${car} مؤكد ✅\nهذه صفحة حجزك: أضف التواريخ إلى تقويمك، حمّل الوصل وتابع كل شيء هنا:\n${url}\nFIK Conciergerie`
+    : l === 'en' ? `Hello ${n}, your booking${car} is confirmed ✅\nHere is your booking space: add the dates to your calendar, download your voucher and follow everything here:\n${url}\nFIK Conciergerie`
+    : `Bonjour ${n}, votre réservation${car} est confirmée ✅\nVoici votre espace : ajoutez les dates à votre agenda, téléchargez votre bon et suivez tout ici :\n${url}\nFIK Conciergerie`;
+}
+
 function daysInclusive(start: string, end: string): number {
   return Math.max(1, Math.round((new Date(end).getTime() - new Date(start).getTime()) / 86400000));
 }
@@ -680,6 +689,9 @@ function BookingFiche({ b, ccy, nb, margin, stLabel, stCol, payLbl, payCol, own,
       <button onClick={() => openClient({ name: b.client_name, phone: b.client_phone })} style={{ width: '100%', marginBottom: 10, minHeight: 46, borderRadius: 14, border: `1px solid ${tone(T.accent, 0.4)}`, background: tone(T.accent, 0.1), color: T.accent, fontSize: 14.5, fontWeight: 620, cursor: 'pointer', fontFamily: T.font }}><Ico e="👤" />Voir la fiche client complète ›</button>
       {canDoc && <button onClick={() => void makeDoc()} disabled={inv.busy} style={{ width: '100%', marginBottom: 10, minHeight: 46, borderRadius: 14, border: `1px solid ${T.line}`, background: 'var(--dz-card)', color: T.text, fontSize: 14.5, fontWeight: 620, cursor: 'pointer', fontFamily: T.font }}>
         <Ico e="🧾" />{inv.busy ? 'Création du PDF…' : inv.msg ?? 'Reçu / facture PDF'}
+      </button>}
+      {waLink(b.client_phone) && /^(confirmed|accepted|active)$/i.test(b.status ?? '') && <button onClick={() => window.open(waLink(b.client_phone, spaceText(b))!, '_blank')} style={{ width: '100%', marginBottom: 10, minHeight: 46, borderRadius: 14, border: `1px solid ${tone('#25D366', 0.45)}`, background: tone('#25D366', 0.1), color: T.text, fontSize: 14.5, fontWeight: 620, cursor: 'pointer', fontFamily: T.font }}>
+        <Ico e="📅" />Envoyer son lien agenda + bon PDF
       </button>}
       <div style={{ display: 'flex', gap: 8 }}>
         <ActionBtn icon="✏️" label="Modifier" color={T.warn} onClick={onEdit} />

@@ -67,7 +67,7 @@ export async function siteAdminTool(input: R): Promise<string> {
     const b = await findBooking(input, action === 'accept' ? ['PENDING', 'REJECTED'] : ['PENDING']);
     if (typeof b === 'string') return b;
     const price = Number(input['price']);
-    const r = await siteApi<{ error?: string }>('/api/update-booking-status', { bookingId: b.id, status: action === 'accept' ? 'ACCEPTED' : 'REJECTED', ...(price > 0 ? { finalPrice: price } : {}) });
+    const r = await siteApi<{ error?: string; wa?: string }>('/api/update-booking-status', { bookingId: b.id, status: action === 'accept' ? 'ACCEPTED' : 'REJECTED', ...(price > 0 ? { finalPrice: price } : {}) });
     if (!r.ok) return `❌ Pas fait (site : ${r.data.error ?? r.status}). La demande de ${b.client_name} est toujours en attente.`;
     if (action === 'reject') {
       // 22/11 : lien WhatsApp avec le message poli « pas disponible » déjà écrit (même texte que le bouton Telegram du site)
@@ -88,7 +88,7 @@ export async function siteAdminTool(input: R): Promise<string> {
       clientName: b.client_name, clientPhone: b.client_phone ?? '', carName: b.cars?.name ?? '—', startDate: b.start_date, endDate: b.end_date, nbDays: days, finalPrice: total, notes: b.notes ?? '',
     }).catch(() => ({ ok: false, status: 0, data: {} as { success?: boolean; error?: string } }));
     void import('./night-guard.js').then(m => m.clearClientWaiting(b.client_name)).catch(() => {});
-    return `✅ Demande de ${b.client_name} ACCEPTÉE sur le site (${b.cars?.name ?? '?'}, ${b.start_date} → ${b.end_date}, ${total} € au total, soit ${Math.round(total / days * 100) / 100} €/jour). Email de confirmation envoyé au client s'il a laissé son email. Agenda : ${cal.ok && cal.data.success ? 'événement créé ✅' : `⚠️ pas créé (${cal.data.error ?? 'erreur'})`}. Pense au message WhatsApp de confirmation (whatsapp_web).`;
+    return `✅ Demande de ${b.client_name} ACCEPTÉE sur le site (${b.cars?.name ?? '?'}, ${b.start_date} → ${b.end_date}, ${total} € au total, soit ${Math.round(total / days * 100) / 100} €/jour). Email de confirmation envoyé au client s'il a laissé son email. Agenda : ${cal.ok && cal.data.success ? 'événement créé ✅' : `⚠️ pas créé (${cal.data.error ?? 'erreur'})`}. ${r.data.wa ? `\n💬 WhatsApp de confirmation prêt, avec son lien agenda et son bon PDF (appuie, puis Envoyer) : ${r.data.wa}` : 'Pense au message WhatsApp de confirmation (whatsapp_web).'}`;
   }
 
   // ── Réglages du site ────────────────────────────────────────────────────
