@@ -335,7 +335,7 @@ function BillingBlock({ s, act }: { s: ClientSiteRow; act: Act }) {
       {b && !edit && (<>
         <div>{money(b.monthly, b.currency)} / mois · payé jusqu'au <b>{fmtDay(b.paidUntil)}</b></div>
         <div style={{ color: b.late > 0 ? C.red : b.late >= -7 ? C.gold : C.accent, fontWeight: 620 }}>
-          {b.late > 0 ? `⏰ ${b.late} jour(s) de retard` : b.late === 0 ? 'À payer aujourd\'hui' : b.late >= -7 ? `À payer dans ${-b.late} jour(s)` : '✅ À jour'}
+          {b.late > 0 ? `⏰ ${b.late} jour${b.late > 1 ? 's' : ''} de retard` : b.late === 0 ? 'À payer aujourd\'hui' : b.late >= -7 ? `À payer dans ${-b.late} jour${-b.late > 1 ? 's' : ''}` : '✅ À jour'}
         </div>
         <div style={{ color: C.muted, fontSize: 12.5 }}>Pause automatique : {b.autoPause ? `oui, après ${b.graceDays} jours de retard` : 'non (Dzaryx te prévient seulement)'}</div>
         <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>

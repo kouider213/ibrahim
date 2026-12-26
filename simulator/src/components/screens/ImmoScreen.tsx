@@ -77,7 +77,7 @@ export default function ImmoScreen() {
         r.readAsDataURL(f);
       })));
       const out = await apiFetch<{ count: number }>(`/api/immo/properties/${id}/photos`, { method: 'POST', body: JSON.stringify({ photos }) });
-      showToast(`✅ ${out.count} photo(s) — visible sur le site`);
+      showToast(`✅ ${out.count} photo${out.count > 1 ? 's' : ''} — visible sur le site`);
       await load();
     } catch { showToast('❌ Échec photos'); }
     finally { setPhotoBusy(null); }

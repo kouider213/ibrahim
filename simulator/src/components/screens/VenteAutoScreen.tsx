@@ -179,7 +179,7 @@ export default function VenteAutoScreen({ actor = 'kouider' }: { actor?: string 
         right={<div style={{ display: 'flex', gap: 8 }}><HeadBtn icon="🔄" label="Rafraîchir" onClick={() => void load()} busy={loading} /><Btn variant="primary" onClick={() => setEdit({ f: EMPTY, photos: [] })}>＋ Ajouter</Btn></div>} />
     }>
       <KpiGrid>
-        <Kpi value={counts.disponible} label="À vendre" color={T.ok} sub={counts.reserve ? `${counts.reserve} réservée(s)` : undefined} />
+        <Kpi value={counts.disponible} label="À vendre" color={T.ok} sub={counts.reserve ? `${counts.reserve} réservée${counts.reserve > 1 ? 's' : ''}` : undefined} />
         <Kpi value={counts.vendu} label="Vendues" color={T.violet} sub={stock.profit > 0 ? `${money(stock.profit)} de bénéfice` : undefined} />
         <Kpi value={stock.da ? money(stock.da, 'DA') : money(stock.eur)} label="Valeur du stock" color={T.accent} sub={stock.da && stock.eur ? `+ ${money(stock.eur)}` : undefined} />
         <Kpi value={stock.marg ? money(stock.marg) : '—'} label="Bénéfice prévu" color={T.warn} sub="sur les voitures en €" />

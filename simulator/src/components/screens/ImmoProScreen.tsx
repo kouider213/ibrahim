@@ -283,7 +283,7 @@ export default function ImmoProScreen({ actor = 'kouider' }: { actor?: string })
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 15, fontWeight: 620, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{propTitle(p)}</div>
-                  <div style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>{loc || '—'}{p.rooms ? ` · ${p.rooms} pièces` : ''}</div>
+                  <div style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>{loc || '—'}{p.rooms ? ` · ${p.rooms} pièce${p.rooms > 1 ? 's' : ''}` : ''}</div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 7 }}>
                     {!hideShare && p.solo && <span style={{ fontSize: 12, color: '#b86e00', fontWeight: 620 }}>👤 À toi seul</span>}
                     <span style={{ fontSize: 15, fontWeight: 660, color: C.goldSoft }}>{p.price != null ? `${Number(p.price).toLocaleString('fr-FR')} ${cur}` : '—'}<span style={{ fontSize: 13.5, color: C.muted, fontWeight: 500 }}>{isVente ? '' : p.price_type === 'jour' ? '/jour' : '/mois'}</span></span>

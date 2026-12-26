@@ -539,7 +539,7 @@ function AssociateAccess() {
       {open && <>
         <Item icon="link" hue="#8b5cf6" title="Envoyer seulement le lien" sub="Sans changer son mot de passe" onClick={() => void shareLink()} />
         <Item icon="smartphone" hue="#f59e0b" title="Déconnecter ses appareils" sub="Sans le désactiver : il devra retaper son mot de passe"
-          onClick={busy || !st?.devices.length ? undefined : () => void post('logout', { action: 'logout' }).then(r => r && setMsg({ ok: true, text: `${r.loggedOut ?? 0} appareil(s) déconnecté(s).` }))}
+          onClick={busy || !st?.devices.length ? undefined : () => void post('logout', { action: 'logout' }).then(r => r && setMsg({ ok: true, text: `${r.loggedOut ?? 0} appareil${(r.loggedOut ?? 0) > 1 ? 's' : ''} déconnecté(s).` }))}
           right={busy === 'logout' ? <Spin /> : undefined} />
         {past.length > 0 && <div style={{ fontSize: 12, color: T.muted, padding: '10px 14px', borderTop: '1px solid var(--dz-line)' }}>Périodes passées : {past.map(p => `${p.name} du ${frDate(p.from)} au ${frDate(p.to!)}`).join(' · ')}</div>}
       </>}
