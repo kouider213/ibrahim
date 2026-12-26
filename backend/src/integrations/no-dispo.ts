@@ -3,7 +3,8 @@
 //   à partir du 15 décembre on est presque au complet ».
 // → AUCUNE réponse client ne dit / laisse croire qu'une voiture est libre. On dit qu'on vérifie et qu'on revient vers lui.
 //   La base (check_car_availability…) n'est PAS la vérité : seul Houari sait. Houari n'est jamais nommé au client.
-import type { ClientLang } from './client-lang.js';
+import { askDatesAge, detectClientLang, type ClientLang } from './client-lang.js';
+import { clientAge, dateState, notRental } from './client-signals.js';
 import { kvGet, kvSet } from './app-store.js';
 
 export const NO_DISPO_RULE = `RÈGLE ABSOLUE DE KOUIDER (26/11) — DISPONIBILITÉS : tu ne dis JAMAIS qu'une voiture est disponible, libre, qu'il en reste, « on a », « voici nos véhicules (disponibles) », « kayen », et tu ne donnes AUCUNE liste de voitures en réponse à « quelles voitures sont dispo ? ». Même si un outil dit qu'une voiture est libre : la base n'est pas fiable, Kouider doit vérifier lui-même à chaque fois. Quand le client a donné ses dates et son âge, la réponse dit simplement qu'on vérifie la disponibilité pour ses dates et qu'on revient vers lui très vite (sans nommer personne). À partir du 15 décembre et pendant les fêtes on est PRESQUE COMPLET : pour ces dates tu peux dire honnêtement que c'est une période très demandée et qu'on vérifie, jamais promettre.`;
@@ -28,15 +29,30 @@ export function claimsAvailability(reply: string): boolean {
 
 /** Réponse sûre dans la langue du client : on vérifie, on revient vers lui (+ période chargée si fêtes). */
 export function checkingText(l: ClientLang, clientText = ''): string {
-  const busy = /d[ée]c(embre)?\b|\b1[5-9]\s*\/\s*12|\b[23]\d\s*\/\s*12|janv|ديسمبر|جانفي|يناير|december|january|r[ée]veillon|f[êe]tes/i.test(clientText);
+  // 26/12 : « très demandée » seulement quand c'est vrai (mi-décembre → 5 janvier) ; avant, tout janvier y passait
+  const d = startDay(clientText), busy = d ? /-12-(1[5-9]|[23]\d)$|-01-0[1-5]$/.test(d) : /r[ée]veillon|f[êe]tes de fin|nouvel an/i.test(clientText);
   return {
-    darija_latin: `Saha, c'est noté 👍 ${busy ? 'Had la période rahi bezaf demandée, ' : ''}nverifyiw la dispo l les dates ta3ek w nrej3oulek au plus vite inchallah.`,
+    darija_latin: `Saha, c'est noté 👍 ${busy ? 'Had la période rahi bezaf demandée, ' : ''}Nverifyiw la dispo l les dates ta3ek w nrej3oulek au plus vite inchallah.`,
     darija_ar: `صحا، سجلنا 👍 ${busy ? 'هاد الفترة راهي مطلوبة بزاف، ' : ''}نشوفو الديسپو على التواريخ تاعك ونرجعولك في أقرب وقت إن شاء الله.`,
     arabe: `شكرا، تم التسجيل 👍 ${busy ? 'هذه الفترة مطلوبة جدا، ' : ''}سنتحقق من التوفر في تواريخك ونعود إليك في أقرب وقت.`,
-    fr: `C'est noté, merci 👍 ${busy ? 'C\'est une période très demandée, ' : ''}nous vérifions la disponibilité pour vos dates et revenons vers vous très vite.`,
-    en: `Noted, thank you 👍 ${busy ? 'It\'s a very busy period, ' : ''}we're checking availability for your dates and will get back to you very soon.`,
-    es: `Anotado, gracias 👍 ${busy ? 'Es un periodo con mucha demanda, ' : ''}comprobamos la disponibilidad para sus fechas y le respondemos muy pronto.`,
+    fr: `C'est noté, merci 👍 ${busy ? 'C\'est une période très demandée, ' : ''}Nous vérifions la disponibilité pour vos dates et revenons vers vous très vite.`,
+    en: `Noted, thank you 👍 ${busy ? 'It\'s a very busy period, ' : ''}We're checking availability for your dates and will get back to you very soon.`,
+    es: `Anotado, gracias 👍 ${busy ? 'Es un periodo con mucha demanda, ' : ''}Comprobamos la disponibilidad para sus fechas y le respondemos muy pronto.`,
   }[l];
+}
+
+/** 26/12 : une phrase laissait croire qu'une voiture est libre → TOUTE la réponse devenait « on vérifie pour vos dates ». On enlève seulement cette phrase, et on dit ce qui est vrai. `all` : tous ses messages. */
+export function withoutDispo(reply: string, clientText: string, all = clientText): string {
+  const l = detectClientLang(clientText || all);
+  const kept = reply.split(/(?<=[.!?؟])\s+|\n+/).map(x => x.trim()).filter(x => x && !claimsAvailability(x)).join(' ').trim();
+  const good = /[\p{L}]{3,}.*[\p{L}]{3,}.*[\p{L}]{3,}/u.test(kept) && kept.length >= 40 && !claimsAvailability(kept);
+  if (notRental(clientText)) return good ? kept : {
+    darija_latin: 'Saha, c\'est noté 👍 Nchoufou w nrej3oulek au plus vite inchallah.', darija_ar: 'صحا، سجلنا 👍 نشوفو ونرجعولك في أقرب وقت إن شاء الله.',
+    arabe: 'شكرا على رسالتك 👍 سنطلع على طلبك ونعود إليك في أقرب وقت.', fr: 'Merci pour votre message 👍 Nous regardons votre demande et revenons vers vous très vite.',
+    en: 'Thank you for your message 👍 We\'ll look into your request and get back to you very soon.', es: 'Gracias por su mensaje 👍 Miramos su solicitud y le respondemos muy pronto.' }[l];
+  const next = dateState(all) === 'full' ? checkingText(l, all) : clientAge(all) === null || dateState(all) === 'none' ? askDatesAge(l) : checkingText(l, all);
+  if (!good) return next;
+  return /v[ée]rifi|nverif|nchouf|check|comprob|نشوف|dates|التواريخ|fechas/i.test(kept) ? kept : `${kept}\n${next}`;
 }
 
 // ── 17/12 Kouider : « pour le moment on est au complet jusqu'à début janvier » → réponse PROPOSÉE à tous les clients dont la location
@@ -44,6 +60,7 @@ export function checkingText(l: ClientLang, clientText = ''): string {
 const FULL = { from: '2026-12-17', to: '2026-12-31' };
 const MONTHS: Array<[RegExp, number]> = [[/^(d[ée]c|ديسمبر)/i, 12], [/^(jan|جانفي|جا\s?نفي|يناير)/i, 1], [/^(f[ée]v|feb|فيفري|فبراير)/i, 2], [/^(mars|march|مارس)/i, 3], [/^(nov|نوفمبر)/i, 11]];
 const MON = '(d[ée]c[a-zé]*|jan[a-z]*|f[ée]v[a-zé]*|feb[a-z]*|mars|march|nov[a-z]*|ديسمبر|جانفي|جا\\s?نفي|يناير|فيفري|فبراير|مارس|نوفمبر)';
+export const fullOn = (day: string): boolean => day >= FULL.from && day <= FULL.to;
 /** Jour de DÉBUT demandé (AAAA-MM-JJ), null si pas clair. « 18 au 22 décembre », « من 29 حتي 2 », « 29/12 ». */
 export function startDay(raw: string, now = new Date()): string | null {
   const t = raw.replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x660)).replace(/ى/g, 'ي');

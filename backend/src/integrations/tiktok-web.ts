@@ -2,7 +2,7 @@
 // « je voudrais ceux de TikTok aussi » (messages privés + commentaires). Chaque demande → fiche 🎵 TikTok dans DEMANDES + Telegram.
 // 26/11 : « comme avec WhatsApp » → message privé = réponse proposée, « oui » = envoyée sur TikTok par le PC cloud (rien sans son oui).
 // Commentaires publics : réponse à copier (pas d'envoi).
-import { minAgeFor, ruleText, waShow } from './rental-rules.js';
+import { minAgeAny, minAgeFor, ruleText, waShow } from './rental-rules.js';
 import * as CL from './client-lang.js';
 import * as ND from './no-dispo.js';
 import { kvGet, kvSet } from './app-store.js';
@@ -77,6 +77,10 @@ export async function onTtState(st: { logged_in?: boolean; captcha?: boolean }):
 
 /** 24/11 : réponse proposée (Kouider la copie dans TikTok) — mêmes règles que WhatsApp, conditions exactes via l'outil. */
 export async function ttDraft(it: TtItem, convo = '', extra = ''): Promise<string> {
+  // 26/12 : âge déclaré sous le minimum en message privé → le même refus poli que sur WhatsApp, écrit par le code
+  const W = await import('./whatsapp-web.js'), said = convo ? convo.split('\n').filter(l => !/^FIK\s*:/.test(l)).map(l => l.replace(/^[^:]{1,60}:\s*/, '')).join('\n') : it.text;
+  const a = it.kind === 'dm' ? W.clientAge(said || it.text) ?? W.birthDateAge(said || it.text) : null, young = a !== null && a < minAgeAny() ? a : null;
+  if (young !== null && !extra && !/^FIK\s*:.*(35|âge minimum|assurance)/im.test(convo)) return W.declineText(W.readyLang(it.text || said));
   const { runReadOnlyAgent } = await import('./readonly-agent.js');
   // Les conditions EXACTES dans le prompt (24/11 : sans elles, il a écrit « la caution est obligatoire » — FIK n'en demande aucune)
   const cond = await import('./night-guard.js').then(m => m.exactConditions()).catch(() => '');
@@ -92,9 +96,9 @@ Réponds UNIQUEMENT avec le texte de la réponse, rien d'autre.${extra ? `\n${ex
     : `${it.kind === 'dm' ? 'Message privé' : 'Commentaire'} TikTok de « ${it.name} » :\n« ${it.text.slice(0, 800)} »`, { system, sessionId: 'tt_draft', maxRounds: 1, maxTokens: 400 });
   let out = r.text.trim().replace(/^["«]\s*|\s*["»]$/g, '').slice(0, 700);
   if (out && it.text && !CL.replyMatches(it.text, out)) out = await CL.rewriteInLang(out, it.text).catch(() => out);   // 26/11 langue du client
-  if (out && ND.claimsAvailability(out) && !(await ND.hasConfirmation(it.name).catch(() => false))) out = ND.checkingText(CL.detectClientLang(it.text || convo), `${it.text} ${convo.slice(-600)}`);   // 26/11 jamais de dispo promise
+  if (out && ND.claimsAvailability(out) && !(await ND.hasConfirmation(it.name).catch(() => false))) out = ND.withoutDispo(out, it.text || said, `${said}\n${it.text}`);   // 26/11 jamais de dispo promise
   // 17/12 : complet jusqu'à début janvier (dates du client dans la discussion privée, pas encore dit)
-  if (it.kind === 'dm' && !extra && !ND.FULL_RE.test(convo) && !/\b(1[7-9]|2\d|3[0-4])\s*ans\b/i.test(it.text) && await ND.fullFor(it.name, it.text)
+  if (it.kind === 'dm' && !extra && !ND.FULL_RE.test(convo) && young === null && await ND.fullFor(it.name, it.text)
     && !(await import('./client-memory.js').then(m => m.hasUpcomingBooking('tt', it.name)).catch(() => true))) return ND.fullText(CL.detectClientLang(it.text));
   // 29/11 Kouider : la 1re réponse à une demande de location (dates + âge) donne la fourchette 25-55 €/jour
   if (out && it.kind === 'dm' && !extra && /\b35\b/.test(out) && !/\b25\b/.test(out)) out = withPriceRange(out, CL.detectClientLang(it.text || convo));

@@ -130,8 +130,9 @@ async function makeBig3(): Promise<Big3> {
   // déjà répondue sur WhatsApp/TikTok = faite) AVANT d'être reportée, pas seulement à midi.
   const yRaw = await kvJson<Big3 | null>(K.big3(addDays(date, -1)), null);
   const y = yRaw ? await autoDone(yRaw).catch(() => yRaw) : null;
+  const quietNow = await import('./rentals-quiet.js').then(m => m.rentalsQuiet()).catch(() => false) || await import('./no-dispo.js').then(m => m.fullOn(date)).catch(() => false);
   const yBrief = await kvJson<Brief | null>(KB(addDays(date, -1)), null);   // report seulement des actions du point du jour (pas des anciennes vagues)
-  const left = yBrief && y?.items.find(i => !i.done && (i.carried ?? 0) < 2 && !/disponibles?\b/i.test(i.text));   // 27/11 : jamais « voitures disponibles » reporté
+  const left = yBrief && y?.items.find(i => !i.done && (i.carried ?? 0) < 2 && !/disponibles?\b|anciens? clients?/i.test(i.text) && !(quietNow && /tiktok|\bpub\b|vid[ée]o|voitures? de fik/i.test(i.text)));   // 27/11 : jamais « voitures disponibles » reporté
   if (left) list = [left.text, ...list.filter(t => t !== left.text)].slice(0, 3);
   // 12/12 : « tourne une vidéo Fiat 500 X » + « prépare une pub Fiat 500 X » = la même action 2 fois → une seule, complétée par une autre vraie action
   const { sameTopic } = await import('./topic-guard.js');
@@ -222,23 +223,25 @@ async function briefSignals(): Promise<{ signals: Signal[]; stats: string[] }> {
   const pubsPlanned = (await import('../marketing/tiktok-pub.js').then(m => m.pubSlots()).catch(() => []))
     .filter(x => x.mode === 'publish' && Date.parse(x.at) > Date.now() && Date.parse(x.at) < Date.now() + 7 * 86_400_000).length;
   const quiet = await import('./rentals-quiet.js').then(m => m.rentalsQuiet()).catch(() => false);   // rentals-quiet.ts
-  if (pubsPlanned || quiet) { /* pubs prêtes, ou silence sur les locations (rentals-quiet) */ }
+  // 26/12 : « complet jusqu'à début janvier » (ses mots) → jamais « remplis les 2 prochaines semaines » pendant ce temps-là
+  const busy = await import('./no-dispo.js').then(m => m.fullOn(today)).catch(() => false);
+  if (pubsPlanned || quiet || busy) { /* pubs prêtes, ou silence sur les locations (rentals-quiet) */ }
   else if (idle.length && idle.length >= avail * 0.7) sig.push({ score: 55, prio: 'Remplis les 2 prochaines semaines', why: `aucune location prévue d'ici le ${fmtD(in14)} (${idle.length} voitures sur ${avail}).`,
     action: `Prépare une pub TikTok pour la ${idle[0]}, une de tes voitures phares` });
   else if (idle.length) sig.push({ score: 50, prio: `Fais tourner la ${idle[0]}`, why: `aucune location prévue pour elle d'ici le ${fmtD(in14)}${idle.length > 1 ? ` (${idle.length} voitures dans ce cas)` : ''}.`,
     action: `Prépare une pub TikTok pour la ${idle[0]} (aucune location d'ici 14 jours)` });
   // Retard sur l'objectif du mois
-  if (!quiet && m.miss > 0 && m.left > 2) sig.push({ score: 45, prio: `Vends ${Math.ceil(m.miss / m.ppd)} jours de location`, why: `il manque ${eur(m.miss)} pour l'objectif du mois (${eur(m.target)}), ${m.left} jours pour le faire.`,
-    action: `Relance un ancien client avant ses vacances (il manque ${eur(m.miss)} ce mois)` });
+  if (!quiet && !busy && m.miss > 0 && m.left > 2) sig.push({ score: 45, prio: `Vends ${Math.ceil(m.miss / m.ppd)} jours de location`, why: `il manque ${eur(m.miss)} pour l'objectif du mois (${eur(m.target)}), ${m.left} jours pour le faire.`,
+    action: `Prépare une pub TikTok pour une voiture phare (il manque ${eur(m.miss)} ce mois)` });
   // 12/12 : FIK Sites ANNULÉ le 09/12 (« on garde Dzaryx pour nous, pas de démarchage sites ») → plus jamais proposé ici
-  if (quiet) {
+  {   // 26/12 : toujours là en complément, à la place de « écris à 2 anciens clients »
     const { MEDICAL } = await import('./home-day.js');
     const late = await import('./taches.js').then(m => m.tachesList()).then(t => [...t.today, ...t.late]).catch(() => []);
     for (const t of late.filter(x => x.cat !== 'sante' && !MEDICAL.test(x.text)).slice(0, 2)) sig.push({ score: 40, prio: `Règle « ${t.text.slice(0, 60)} »`, why: t.late ? 'c\'est en retard dans tes tâches.' : 'c\'est prévu aujourd\'hui dans tes tâches.', action: `Avance sur « ${t.text.slice(0, 60)} » (10 minutes suffisent pour démarrer)` });
     sig.push({ score: 30, prio: 'Regarde les affaires auto du jour', why: 'une seule bonne affaire bien achetée fait grossir ton capital achat-revente.', action: 'Ouvre VENTE AUTO dans l\'app et garde ou écarte les affaires du jour' });
     sig.push({ score: 25, prio: 'Fais grossir ton capital', why: 'chaque petite somme rapproche ton premier lot à revendre.', action: 'Mets de côté ta petite part de la semaine pour le capital achat-revente' });
     sig.push({ score: 15, prio: 'Garde tes comptes clairs', why: 'cinq minutes suffisent pour savoir où part l\'argent.', action: 'Vérifie tes dépenses de la semaine dans MON ARGENT' });
-  } else sig.push({ score: 20, prio: 'Garde le contact avec tes anciens clients', why: 'un ancien client content revient et ramène sa famille.', action: 'Envoie un petit message à 2 anciens clients FIK pour leurs prochaines vacances' });
+  }
   sig.sort((a, b) => b.score - a.score);
   const mois = new Date(`${today}T12:00:00Z`).toLocaleDateString('fr-FR', { month: 'long', timeZone: 'UTC' });
   // 27/11 : ce qu'il a gagné hier (tout confondu, MON ARGENT) — une ligne
@@ -545,6 +548,15 @@ async function autoDone(b: Big3): Promise<Big3> {
   if (changed) await kvPut(K.big3(b.date), b, 3 * 86_400);
   return b;
 }
+/** 26/12 : « Le point » et « Point de midi » arrivaient à la même minute → un seul message (digest.ts). '' = rien à ajouter. */
+export async function middayForDigest(): Promise<string> {
+  const { date, hhmm } = localNow(), k = `gc:sent:midi:${date}`;
+  if (hhmm < '12:15' || hhmm > '14:00' || !(await settings()).on || await dayOff() || await import('./sport-coach.js').then(m => m.sickToday()).catch(() => false)) return '';
+  if (await kvJson<string | null>(k, null) || !(await import('./grand-coach-plus.js').then(m => m.canSpeak(true)))) return '';
+  const t = await middayCheck();
+  await kvPut(k, '1', 2 * 86_400);
+  return t;
+}
 async function middayCheck(): Promise<string> {
   const b = await autoDone(await makeBig3());
   const left = b.items.filter(i => !i.done);
@@ -719,9 +731,9 @@ export async function jobGrandCoach(): Promise<void> {
   };
   if (weekday === 1 && at('07:00')) await run('defi', async () => { await newDefi(); }, { silent: true });
   if (at('07:15')) await run('matin', morningMessage, { important: true });   // 06/12 : le vocal = celui du message de 7h30 (digest.sendMorningVoice)
-  const off = await dayOff();
+  const off = await dayOff() || await import('./sport-coach.js').then(m => m.sickToday()).catch(() => false);
   if (at('10:00', 600)) await run('principes', plus.failuresToLearn);
-  if (!off && at('12:30')) await run('midi', middayCheck, { important: true });
+  if (!off && at('12:45')) await run('midi', middayCheck, { important: true });
   if (!off && at('16:00', 60)) await run('procrast', plus.antiProcrastination);
   if (!off && at('18:30')) await run('soir', eveningCheck, { important: true });
   if (at('21:30', 60)) await run('victoires', async () => { await plus.collectWins(); }, { silent: true });

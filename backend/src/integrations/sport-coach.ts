@@ -1359,6 +1359,21 @@ export async function skipDate(word: unknown, raw = String(word ?? '')): Promise
   return { date: now.date, note: `🌙 Il est ${now.hhmm.replace(':', 'h')} : j'ai compris la séance de ton réveil, ${f(now.date)}. Si tu parlais de ${f(asked)}, dis-le-moi et je corrige.` };
 }
 
+/** Arrêt en cours : on remonte les jours annulés jusqu'à une séance faite, ou 2 jours après la dernière annulation. */
+export function sickFrom(skips: Record<string, string>, history: Record<string, string>, today: string): boolean {
+  const days = [...new Set([...Object.keys(skips), ...Object.keys(history)])].filter(d => d <= today && d >= addDays(today, -10)).sort().reverse();
+  if (!days[0] || days[0] < addDays(today, -2)) return false;
+  for (const d of days) {
+    if (/malad|douleur|gripp|fi[èe]vre|bless/i.test(skips[d] ?? '')) return true;
+    if (!skips[d] && history[d] !== 'skip') return false;
+  }
+  return false;
+}
+export async function sickToday(): Promise<boolean> {
+  const st = await getState(), d = localNow().date;
+  return sickFrom(st.skips, st.history as Record<string, string>, d) || /malad|gripp|fi[èe]vre/i.test(await (await import('../notifications/rest-day.js')).restDayReason(d) ?? '');
+}
+
 /** Prochaines séances encore prévues après un jour donné. */
 async function nextPlannedLine(after: string): Promise<string> {
   const st = await getState();

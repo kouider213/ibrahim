@@ -4,7 +4,9 @@ import * as CL from './client-lang.js';
 import * as ND from './no-dispo.js';
 import { kvGet, kvSet } from './app-store.js';
 import { runReadOnlyAgent } from './readonly-agent.js';
-import { isBookingRequest, isComplaint } from './whatsapp.js';
+import * as SIG from './client-signals.js';
+import { clientAge, dateState, hasDates, isBookingRequest, isComplaint, isDelicate, justHello, notRental } from './client-signals.js';
+export { clientAge, hasDates };
 import { cloudEmit, isCloudPcOnline } from '../actions/handlers/cloudpc-relay.js';
 import { emitProactive } from '../notifications/mobile-push.js';
 import { queueTelegramMessage } from '../notifications/tg-outbox.js';
@@ -25,7 +27,32 @@ const PREVIEW_KEY = 'wa:send:preview';
 const PAPERS_SEEN_KEY = 'wa:papers:seen';    // photos / PDF de clients déjà analysés (empreinte)
 const PENDING_KEY = 'wa:pending';
 const clearTt = () => import('./tiktok-web.js').then(m => m.clearTtPending()).catch(() => {});   // 26/11 : un seul « oui » en attente (WhatsApp ou TikTok)          // dernière réponse proposée : le PROCHAIN message de Kouider (oui / non) décide
-const DELICATE_RE = /accident|accroch|panne|crev[ée]|police|gendarm|vol[ée]e?\b|amende|fourri[èe]re|bless|urgence|urgent|حادث|عطب|شرطة|سرقة/i;
+
+/** 26/12 : un 2e client écrit pendant qu'une réponse attend son « oui » → l'ancienne n'est plus perdue, elle repasse juste après. */
+const NEXT_KEY = 'wa:pending:next';
+interface Pend { chat: string; draft: string; voice?: boolean; kind?: string; relance?: boolean; at?: number }
+const waiting = async (): Promise<Pend[]> => { try { return JSON.parse((await kvGet(NEXT_KEY)) || '[]') as Pend[]; } catch { return []; } };
+export async function putPending(p: Pend): Promise<void> {
+  let old: Pend | null = null;
+  try { old = JSON.parse((await kvGet(PENDING_KEY)) || 'null') as Pend | null; } catch { /* vide */ }
+  const list = (await waiting()).filter(x => x.chat.toLowerCase() !== p.chat.toLowerCase());
+  if (old?.chat && !old.relance && old.chat.toLowerCase() !== p.chat.toLowerCase()) list.unshift(old);
+  await kvSet(NEXT_KEY, JSON.stringify(list.slice(0, 6)), 12 * 3600);
+  await kvSet(PENDING_KEY, JSON.stringify({ ...p, ...(old?.chat && list[0]?.chat === old.chat ? { at: Date.now() } : {}) }), 12 * 3600);   // at : elle vient d'en remplacer une autre
+}
+/** Après un « oui » / « non » : la réponse suivante qui attendait, si ce client n'a pas été traité entre-temps. */
+async function nextPending(): Promise<string> {
+  const list = await waiting(), live = await drafts();
+  while (list.length) {
+    const p = list.shift()!, d = live[p.chat.toLowerCase()];
+    if (!d || await ageRefusal(p.chat).catch(() => null)) continue;
+    await kvSet(NEXT_KEY, JSON.stringify(list), 12 * 3600);
+    await kvSet(PENDING_KEY, JSON.stringify({ ...p, draft: d.draft, at: undefined }), 12 * 3600);
+    return `\n\n📲 Il reste ${p.chat} :\n« ${d.preview.slice(0, 300)} »\n✍️ Réponse proposée :\n${d.draft}\nRéponds « oui » pour l'envoyer, « non » pour laisser, ou dis-moi quoi changer.`;
+  }
+  await kvSet(NEXT_KEY, '[]', 60);
+  return '';
+}
 
 export interface WaChat { name: string; preview: string; unread: number; time: string; out?: boolean }
 interface Draft { chat: string; preview: string; draft: string; at: string }
@@ -73,30 +100,6 @@ async function transcribeVoices(chat: string, count: number): Promise<string[]> 
 const AUTO_GREETING = /merci pour votre message et l.int[ée]r[êe]t que vous portez|thank you for your message and (your )?interest/i;
 interface WaMsg { me: boolean; meta?: string; text: string; reply_to?: string; links?: string[] }
 const isAuto = (m: WaMsg) => m.me && AUTO_GREETING.test(m.text);
-/** Âge déclaré par le client (« j'ai 24 ans », « âge : 41 ») — pas les années de permis. Kouider 07/11 : 24 ans → refus. */
-export function clientAge(text: string): number | null {
-  // 07/12 : chiffres arabes (« عمري ٢٤ سنة ») ramenés en 0-9
-  const t = text.toLowerCase().replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x6f0));
-  const res = [/(?:j'?\s*ai|j’ai|[âa]ge\s*:?|عمري|3mri|omri|edad\s*:?)\s*(\d{2})(?!\d)/gi, /\b(\d{2})\s*(?:ans|a[ñn]os|سنة)/gi];
-  for (const re of res) for (const m of t.matchAll(re)) {
-    const after = t.slice(m.index! + m[0].length, m.index! + m[0].length + 25);
-    if (/^\s*(?:ans?\s*)?(?:de|d'|d’)\s*(?:permis|conduite|exp)/i.test(after)) continue;
-    // 16/12 « c'est que pour les gens de plus de 35 ans ? » = il parle de la règle, pas de son âge
-    if (/(?:plus|moins|partir|minimum|au[- ]dessus|en[- ]dessous|les|gens|personnes)\s*(?:de|des|d'|d’)?\s*$/i.test(t.slice(Math.max(0, m.index! - 25), m.index!)) || /^\s*(?:ans\s*)?(?:minimum|min\b|et plus|ou plus|obligatoire)/i.test(after)) continue;
-    const n = Number(m[1]);
-    if (n >= 17 && n <= 90) return n;
-  }
-  return null;
-}
-const AR_MONTH = '(?:جانفي|جا\\s?نفي|يناير|فيفري|فبراير|مارس|أ?افريل|أفريل|أبريل|ابريل|ماي|مايو|جوان|يونيو|جويلية|يوليو|أوت|اوت|أغسطس|سبتمبر|أكتوبر|اكتوبر|نوفمبر|ديسمبر|دیسمبر)';
-// 17/12 : « من 29 حتي 2 » / « 29ديسمبر حتي 2 جا نفى » pas reconnus → Dzaryx ne savait pas que le client avait donné ses dates
-const AR_DATES = new RegExp(`\\d{1,2}\\s*${AR_MONTH}|\\d{1,2}\\s*(?:حت[ىي]|إلى|الى|لـ?)\\s*\\d{1,2}`);
-const DZ_DATES = /\b\d{1,2}\s+(?:hata|hatta|hta|7ata|7atta|ila)\s+(?:l\s*)?\d{1,2}\b/i;
-export const hasDates = (raw: string): boolean => {
-  const t = raw.replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x6f0));
-  return /\b\d{1,2}\s*[\/.-]\s*\d{1,2}\b|\b\d{1,2}(er)?\s+(janv|f[ée]v|mars|avr|mai|juin|juil|ao[uû]|sept|oct|nov|d[ée]c)|\b(du|from|del|desde)\b.{1,24}\b(au|to|al|hasta)\b|\b\d{1,2}\s+de\s+(ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)|demain|aujourd|ce\s+(week|soir|samedi|dimanche|lundi|mardi|mercredi|jeudi|vendredi)|غدوة|اليوم/i.test(t)
-    || DZ_DATES.test(t) || AR_DATES.test(t.replace(/ى/g, 'ي'));
-};
 const MISSED_CALL_RE = /appel\s+(vocal|vid[ée]o)?\s*manqu|missed\s+(voice|video)?\s*call|مكالمة\s+فائتة/i;
 const isArabic = (t: string) => /[\u0600-\u06FF]/.test(t);
 /** Langue d'un texte tout prêt : arabe (true), darija latine, anglais, espagnol, sinon français (false). */
@@ -137,29 +140,43 @@ function holdRefusalText(ar: boolean, age: number): string {
   return ar ? `سمحلنا، الكراء غير للسائق روحو: لازم يكون عندو ${m} سنة على الأقل ويجي هو بنفسو بالپيرمي و البطاقة تاعو، وهو وحدو اللي يسوق. كيما قلتلنا عندك ${age} سنة، ما نقدروش نكريولك.`
     : `Désolé, la location est réservée au conducteur lui-même : il doit avoir ${m} ans minimum, être présent à la remise avec son permis et sa pièce d'identité à son nom, et lui seul conduit. Comme vous nous avez indiqué avoir ${age} ans, nous ne pouvons pas vous louer de véhicule.`;
 }
-// Signaux d'arnaque classiques en location (07/11) : signalés à Kouider avec la réponse proposée, jamais bloquants
-const RED_FLAGS: Array<[RegExp, string]> = [
-  [/(quelqu.un|mon (fr[èe]re|cousin|ami|chauffeur|p[èe]re)|ma (femme|s(œ|oe)ur)|une autre personne)\s.{0,30}(r[ée]cup[ée]r|prendre|chercher|conduir)/i, 'quelqu\'un d\'autre récupère / conduit la voiture'],
-  [/sans\s+(caution|garantie|passeport|papiers?|permis)|pas\s+de\s+(caution|garantie)|caution\s+(plus\s+tard|apr[èe]s)/i, 'veut louer sans caution / sans papiers'],
-  [/(payer|paie|r[ée]gler|virement)\s.{0,20}(apr[èe]s|plus\s+tard|au\s+retour|[àa]\s+la\s+fin)|western|mandat\s*cash|crypto|bitcoin|cheque|chèque/i, 'paiement après / moyen de paiement douteux'],
-  [/capture\s+(du|de)\s+virement|preuve\s+de\s+(virement|paiement)|j.ai\s+(d[ée]j[àa]\s+)?(fait|envoy[ée])\s+le\s+virement/i, 'preuve de virement (vérifie sur ton compte, une capture se truque)'],
-  [/livr(er|aison)\s.{0,40}(autre\s+ville|loin|maroc|tunisie|fronti[èe]re)|sortir\s+(du\s+pays|d.alg[ée]rie)|passer\s+la\s+fronti[èe]re/i, 'livraison loin / sortie du territoire'],
-  [/(un\s+mois|plusieurs\s+mois|longue\s+dur[ée]e|\b[2-9]\s*mois)/i, 'location très longue (vérifie bien le client)'],
-  [/pas\s+(encore\s+)?(de|mon)\s+permis|permis\s+(suspendu|retir[ée]|en\s+cours|provisoire)|j.ai\s+(perdu|oubli[ée])\s+(mon\s+)?permis/i, 'problème de permis'],
-];
-export function redFlags(text: string): string[] { return RED_FLAGS.filter(([re]) => re.test(text)).map(([, l]) => l); }
+export const redFlags = (text: string): string[] => SIG.redFlags(text, !!condFor().deposit);
 /** 1er message à un NOUVEAU client : ce qui manque (dates et/ou âge). */
 /** Il demande si la location est réservée aux 35 ans et plus → on répond à SA question d'abord. */
 export const asksAgeRule = (t: string): boolean => new RegExp(`\\b(?:35|trente[- ]cinq|${minAgeFor()})\\b`).test(t) && /que pour|minimum|plus de|moins de|obligatoire|pourquoi|r[ée]serv[ée] aux|condition|\?|sur le site/i.test(t) || /(?:à partir de |a partir de )?quel [âa]ge|[âa]ge minimum/i.test(t);
-export function firstContactText(ar: Ready, needDates: boolean, needAge: boolean, missedCall: boolean): string {
-  const list = (dates: string, age: string, and: string) => [needDates ? dates : '', needAge ? age : ''].filter(Boolean).join(and);
-  if (ar === 'en') return `Hello, this is FIK Conciergerie 👋${missedCall ? ' We saw your call, sorry we could not answer.' : ''}\nTo check availability, could you send us ${list('your dates (first and last day)', 'the driver\'s age', ' and ')}?`;
-  if (ar === 'es') return `Hola, somos FIK Conciergerie 👋${missedCall ? ' Hemos visto su llamada, sentimos no haber podido contestar.' : ''}\nPara comprobar la disponibilidad, ¿puede indicarnos ${list('sus fechas (primer y último día)', 'la edad del conductor', ' y ')}?`;
-  if (ar === 'dz') return `Salam, hna FIK Conciergerie 👋${missedCall ? ' Chefna l\'appel ta3ek, smahlna ma qdernach nhezzou.' : ''}\nBach nchoufoulek la dispo, a3tina svp ${[needDates ? 'les dates (men wakteh l wakteh)' : '', needAge ? 'l\'âge ta3 le conducteur' : ''].filter(Boolean).join(' w ')}.`;
-  if (ar) return `السلام عليكم، FIK Conciergerie 👋${missedCall ? ' شفنا العيطة تاعك.' : ''}\nباش نشوفولك الدّيسپو، عطينا من فضلك ${[needDates ? 'التواريخ (من وقتاش لوقتاش)' : '', needAge ? 'عمر السائق' : ''].filter(Boolean).join(' و')}.`;
-  const what = [needDates ? 'vos dates (jour de début et jour de fin)' : '', needAge ? 'l\'âge du conducteur' : ''].filter(Boolean).join(' et ');
-  return `Bonjour, ici FIK Conciergerie 👋${missedCall ? ' Nous avons vu votre appel, désolé de ne pas avoir pu décrocher.' : ''}\nPour vérifier les disponibilités, pouvez-vous m'indiquer ${what} ?`;
+export type NeedDates = boolean | 'end';   // 'end' : il a donné le départ, il manque le retour
+const NEED: Record<'fr' | 'en' | 'es' | 'dz' | 'ar', { both: string; end: string; age: string; and: string }> = {
+  fr: { both: 'vos dates (jour de début et jour de fin)', end: 'votre date de retour', age: 'l\'âge du conducteur', and: ' et ' },
+  en: { both: 'your dates (first and last day)', end: 'your return date', age: 'the driver\'s age', and: ' and ' },
+  es: { both: 'sus fechas (primer y último día)', end: 'su fecha de devolución', age: 'la edad del conductor', and: ' y ' },
+  dz: { both: 'les dates (men wakteh l wakteh)', end: 'la date ta3 le retour', age: 'l\'âge ta3 le conducteur', and: ' w ' },
+  ar: { both: 'التواريخ (من وقتاش لوقتاش)', end: 'تاريخ الإرجاع', age: 'عمر السائق', and: ' و' },
+};
+const keyOf = (r: Ready): keyof typeof NEED => r === true ? 'ar' : r === false ? 'fr' : r;
+const needList = (r: Ready, dates: NeedDates, age: boolean): string => { const n = NEED[keyOf(r)]; return [dates === 'end' ? n.end : dates ? n.both : '', age ? n.age : ''].filter(Boolean).join(n.and); };
+/** `open` : il a seulement dit bonjour → on demande d'abord ce qu'il cherche. */
+export function firstContactText(ar: Ready, needDates: NeedDates, needAge: boolean, missedCall: boolean, open = false): string {
+  const x = needList(ar, needDates, needAge);
+  if (ar === 'en') return `Hello, this is FIK Conciergerie 👋${missedCall ? ' We saw your call, sorry we could not answer.' : ''}\n${open ? `How can we help you? If you would like to rent a car, please send us ${x}.` : `To check availability, could you send us ${x}?`}`;
+  if (ar === 'es') return `Hola, somos FIK Conciergerie 👋${missedCall ? ' Hemos visto su llamada, sentimos no haber podido contestar.' : ''}\n${open ? `¿En qué podemos ayudarle? Si es para alquilar un coche, indíquenos ${x}.` : `Para comprobar la disponibilidad, ¿puede indicarnos ${x}?`}`;
+  if (ar === 'dz') return `Salam, hna FIK Conciergerie 👋${missedCall ? ' Chefna l\'appel ta3ek, smahlna ma qdernach nhezzou.' : ''}\n${open ? `Kifach n3awnouk ? Ida 3la kra ta3 tomobile, a3tina svp ${x}.` : `Bach nchoufoulek la dispo, a3tina svp ${x}.`}`;
+  if (ar) return `السلام عليكم، FIK Conciergerie 👋${missedCall ? ' شفنا العيطة تاعك.' : ''}\n${open ? `كيفاش نعاونوك؟ إذا على كراء طوموبيل، عطينا من فضلك ${x}.` : `باش نشوفولك الدّيسپو، عطينا من فضلك ${x}.`}`;
+  return `Bonjour, ici FIK Conciergerie 👋${missedCall ? ' Nous avons vu votre appel, désolé de ne pas avoir pu décrocher.' : ''}\n${open ? `Comment pouvons-nous vous aider ? Si c'est pour louer une voiture, indiquez-nous ${x}.` : `Pour vérifier les disponibilités, pouvez-vous m'indiquer ${x} ?`}`;
 }
+/** Il pose une vraie question (prix, lieu, conditions…) → réponse proposée par le cerveau, pas un simple accusé de réception. */
+const ASKS_MORE = /combien|\bprix\b|tarif|agence|caution|papiers?\b|documents?|condition|livr|kilom|conduire|conducteur|paie|payer|si[èe]ge|how much|price|deposit|cu[aá]nto|ch[7h3]?al|شحال|سعر|وين/i;
+const helloOf = (r: Ready): string => firstContactText(r, true, true, false).split('\n')[0]!;
+/** Il a répondu à moitié, on demande UNE fois ce qui manque. */
+export function missingText(r: Ready, needDates: NeedDates, needAge: boolean): string {
+  const x = needList(r, needDates, needAge);
+  return { fr: `Merci 👍 Il nous manque juste ${x} pour vérifier.`, en: `Thank you 👍 We just need ${x} to check.`, es: `Gracias 👍 Solo nos falta ${x} para comprobarlo.`,
+    dz: `Saha 👍 Mazal lazemna ghir ${x} bach nchoufou.`, ar: `صحا 👍 باقي غير ${x} باش نشوفو.` }[keyOf(r)];
+}
+/** « Il nous manque juste » après un premier contact : dates incomplètes et/ou âge absent. */
+export const missingOf = (text: string, age: number | null): { dates: NeedDates; age: boolean } => {
+  const d = dateState(text);
+  return { dates: d === 'none' ? true : d === 'start' ? 'end' : false, age: age === null };
+};
 const who = (m: WaMsg) => !m.me ? 'CLIENT' : isAuto(m) ? 'RÉPONSE AUTO (message d\'accueil automatique, pas Kouider)' : 'TOI (Kouider / FIK)';
 // Le Chrome du PC cloud tourne en UTC : les heures WhatsApp sont remises à l'heure de Bruxelles (07/11 : « 14h04 » au lieu de 15h05)
 const brusselsOffsetMin = () => { const d = new Date(); const b = new Date(d.toLocaleString('en-US', { timeZone: 'Europe/Brussels' })); const u = new Date(d.toLocaleString('en-US', { timeZone: 'UTC' })); return Math.round((b.getTime() - u.getTime()) / 60_000); };
@@ -199,7 +216,7 @@ export function waSentSince(t: number): boolean { return lastWaSentAt >= t; }
 // client il peut lui répondre, mais il doit me prévenir ». (Il avait répondu seul à un propriétaire en pleine discussion.)
 // Messages envoyés SEULS par Dzaryx (1er message, refus d'âge, gardien de nuit, « on vérifie ») : ils ne comptent pas
 // comme une vraie discussion avec Kouider. Tout le reste (tapé par Kouider ou envoyé après son « oui ») = client connu.
-const BOT_TEXT_RE = /^(Bonjour, ici FIK Conciergerie|السلام عليكم، FIK Conciergerie|Salam, hna FIK Conciergerie)|assistant IA|notre assurance impose un [âa]ge minimum|l'assurance ta3na tetlab 35|التأمين تاعنا يفرض عمر 35|nous v[ée]rifions la disponibilit[ée] pour vos dates|nverifyiw la dispo|نشوفو الديسپو على التواريخ|سنتحقق من التوفر|we're checking availability/i;
+const BOT_TEXT_RE = /^(Bonjour, ici FIK Conciergerie|السلام عليكم، FIK Conciergerie|Salam, hna FIK Conciergerie)|assistant IA|notre assurance impose un [âa]ge minimum|l'assurance ta3na tetlab 35|التأمين تاعنا يفرض عمر 35|nous v[ée]rifions la disponibilit[ée] pour vos dates|nverifyiw la dispo|il nous manque juste|we just need|solo nos falta|mazal lazemna ghir|باقي غير|نشوفو الديسپو على التواريخ|سنتحقق من التوفر|we're checking availability/i;
 const botSentKey = (chat: string) => `wa:botsent:${chat.replace(/\D/g, '').length >= 9 ? chat.replace(/\D/g, '').slice(-9) : chat.toLowerCase()}`;
 const sig40 = (t: string) => t.replace(/\s+/g, ' ').trim().slice(0, 40).toLowerCase();
 export async function noteBotSent(chat: string, text: string): Promise<void> {
@@ -292,7 +309,7 @@ async function handleWaNew(c: WaChat): Promise<void> {
     const allClient = msgs.filter(m => !m.me).map(m => m.text).join('\n') || preview;
     const missed = MISSED_CALL_RE.test(c.preview ?? '');
     const a = clientAge(allClient);
-    if ((newText || missed) && !DELICATE_RE.test(newText || preview) && !isComplaint(newText || preview)
+    if ((newText || missed) && !isDelicate(newText || preview) && !isComplaint(newText || preview)
         && !/site\s*(web|internet)|sitek|fik\s*sites/i.test(allClient) && !PARTNER_RE.test(allClient)
         && (missed || isBookingRequest(allClient) || a !== null || looksLikeDemande(allClient)))
       void recordWaDemande(name, newText || '📞 Appel WhatsApp manqué', a !== null && a < minAgeAny() ? 'refusé' : 'nouveau').catch(() => {});
@@ -319,7 +336,7 @@ async function handleWaNew(c: WaChat): Promise<void> {
     return;
   }
   const refused = fromClient.length || MISSED_CALL_RE.test(preview) ? await ageRefusal(name) : null;
-  if (refused && !DELICATE_RE.test(preview)) {
+  if (refused && !isDelicate(preview)) {
     const newText = fromClient.map(m => m.text).join('\n') || preview;
     const otherAge = birthDateAge(newText) ?? clientAge(newText);
     const papers = fromClient.some(m => /^\[(photo|document)\]/.test(m.text));
@@ -330,7 +347,7 @@ async function handleWaNew(c: WaChat): Promise<void> {
       all[name.toLowerCase()] = { chat: name, preview: newText.slice(0, 600), draft, at: new Date().toISOString() };
       await kvSet(DRAFTS_KEY, JSON.stringify(all), 3 * 86_400);
       await clearTt();
-      await kvSet(PENDING_KEY, JSON.stringify({ chat: name, draft, kind: 'plainte' }), 12 * 3600);
+      await putPending({ chat: name, draft, kind: 'plainte' });
       const day = new Date(refused.at).toLocaleDateString('fr-BE', { timeZone: 'Europe/Brussels', day: '2-digit', month: '2-digit' });
       const t = `${trick ? '⚠️ RISQUE D\'ARNAQUE' : '🚫 Client déjà refusé'} — WhatsApp ${name}\n« ${newText.slice(0, 400)} »\n\n`
         + `Le ${day}, il a dit avoir ${refused.age} ans → refusé (minimum ${minAgeAny()} ans). `
@@ -357,27 +374,29 @@ async function handleWaNew(c: WaChat): Promise<void> {
   const full = !(age !== null && age < minAgeAny()) && !msgs.some(m => m.me && ND.FULL_RE.test(m.text)) && await ND.fullFor(name, clientText)
     && !(known && await import('./client-memory.js').then(m => m.hasUpcomingBooking('wa', name)).catch(() => true));
   if (known) console.log(`[wa-web] ${name} : client connu (${knownWhy}) → proposition seulement, rien d'envoyé seul`);
-  if (unknownNumber && neverAnswered && !known && !DELICATE_RE.test(preview) && !isComplaint(preview)
-      && (missedCall || isBookingRequest(clientText) || age !== null || /voiture|v[ée]hicule|louer|location|dispo|prix|tarif|kra|كراء|طوموبيل/i.test(clientText)
-          || (clientText.length <= 40 && /^(bonjour|bonsoir|salam|slt|salut|hello|cc|coucou|السلام)/i.test(clientText.trim())))
-          && !/site\s*(web|internet)|sitek|fik\s*sites/i.test(clientText) && !PARTNER_RE.test(clientText)
+  if (unknownNumber && neverAnswered && !known && !isDelicate(preview) && !isComplaint(preview)
+      && (missedCall || isBookingRequest(clientText) || age !== null || looksLikeDemande(clientText) || /\b(?:a|the|your|any) cars?\b/i.test(clientText) || justHello(clientText))
+          && !/site\s*(web|internet)|sitek|fik\s*sites/i.test(clientText) && !PARTNER_RE.test(clientText) && !notRental(clientText)
       && isCloudPcOnline() && !(await kvGet(`wa:first:${name}`).catch(() => null))) {
     const ready = readyLang(clientText);
     const declined = age !== null && age < minAgeAny();
-    const needDates = !hasDates(clientText), needAge = age === null;
-    if (declined || (!full && (needDates || needAge))) {
-      let first = declined ? declineText(ready) : firstContactText(ready, needDates, needAge, missedCall);   // 26/11 « 18 hata 22 décembre », 20/12 anglais + espagnol
+    const { dates: needDates, age: needAge } = missingOf(clientText, age);
+    // 26/12 : tout est déjà dans son 1er message (dates + âge) et il ne demande rien d'autre → accusé de réception tout de suite
+    const complete = !declined && !full && !needDates && !needAge && !redFlags(clientText).length && !ASKS_MORE.test(clientText);
+    if (declined || complete || (!full && (needDates || needAge))) {
+      let first = complete ? `${helloOf(ready)}\n${ND.checkingText(CL.detectClientLang(clientText), clientText)}` : declined ? declineText(ready) : firstContactText(ready, needDates, needAge, missedCall, justHello(clientText) && !missedCall);   // 26/11 « 18 hata 22 décembre », 20/12 anglais + espagnol
       if (!declined && ready === false && asksAgeRule(clientText)) first = first.replace(/👋[^\n]*\n/, m => `${m}Oui, le conducteur doit avoir ${minAgeFor()} ans minimum, c'est notre assurance qui l'impose.${minAgeAny() < minAgeFor() ? ` Certaines voitures sont possibles dès ${minAgeAny()} ans.` : ''}\n`);
       const sent = await cloudEmit<R>('cloud:wa', { action: 'send', chat: name, text: first }, 80_000).catch(() => ({ ok: false } as R));
       if (sent.ok) {
         await noteBotSent(name, first);
         if (declined) { await markAgeRefused(name, age!); await kvSet(`wa:auto:refus:${name}`, '1', 60 * 86_400); }   // 10/12 : pas de 2e refus au « ok merci »
         await kvSet(`wa:first:${name}`, '1', 30 * 86_400);
+        if (complete) await kvSet(`wa:auto:verif:${name}`, '1', 60 * 86_400);
         noteWaSent(); void markDemande(name, 'contacté', ['nouveau']).catch(() => {});
         await kvSet(`wa:handled:${name.toLowerCase()}`, String(Date.now()), 86_400);
         void import('./foresight.js').then(f => f.logWa(name, 'out', first)).catch(() => {});
         const t = `📲 WhatsApp — ${name} (nouveau client)\n« ${missedCall && !fromClient.length ? 'appel manqué' : preview.slice(0, 400)} »\n\n`
-          + (declined ? `🚫 ${age} ans < ${minAgeAny()} : j'ai refusé gentiment, tout seul :\n${first}` : `✅ 1er message envoyé seul :\n${first}`);
+          + (declined ? `🚫 ${age} ans < ${minAgeAny()} : j'ai refusé gentiment, tout seul :\n${first}` : complete ? `✅ Dates + âge (${age} ans) dès le 1er message. J'ai répondu seul qu'on vérifie :\n${first}\n\n${ageNote(age) ? `${ageNote(age)}\n` : ''}👉 À toi : vérifie la dispo pour ses dates et dis-moi quoi lui répondre (« lis WhatsApp ${name} »).` : `✅ 1er message envoyé seul :\n${first}`);
         await queueTelegramMessage(t, undefined, 'kouider', undefined, true).catch(() => {});
         emitProactive(`WhatsApp — ${name} : 1er message envoyé`, 'info', t);
         return;
@@ -387,14 +406,16 @@ async function handleWaNew(c: WaChat): Promise<void> {
   // 07/12 Kouider : NOUVEAU client à qui seul Dzaryx a parlé (1er message auto) et qui répond avec son âge / ses dates :
   // âge < 35 → refus poli envoyé seul (avant : simple proposition, et samedi « j'ai 24 » n'a même pas été lu) ;
   // dates + âge ≥ 35 → « on vérifie la dispo et on revient vers vous » envoyé seul. Kouider est TOUJOURS prévenu sur Telegram.
-  if (!known && !neverAnswered && unknownNumber && fromClient.length && !DELICATE_RE.test(preview) && !isComplaint(preview)
+  if (!known && !neverAnswered && unknownNumber && fromClient.length && !isDelicate(preview) && !isComplaint(preview)
       && !redFlags(clientText).length && !PARTNER_RE.test(clientText) && !/site\s*(web|internet)|sitek|fik\s*sites/i.test(clientText) && isCloudPcOnline()) {
     const lang = CL.detectClientLang(clientText);
     const tooYoung = age !== null && age < minAgeAny() && !refused;   // 10/12 : déjà refusé → jamais un 2e refus automatique
-    const ready = age !== null && age >= minAgeAny() && hasDates(clientText);
-    const step = tooYoung ? 'refus' : ready && !full ? 'verif' : '';
+    const miss = missingOf(clientText, age), ready = age !== null && age >= minAgeAny() && !miss.dates;
+    // Il vient de donner une partie de la réponse, sans poser de question → on demande le reste (une seule fois)
+    const half = !ready && !refused && !full && !notRental(clientText) && (hasDates(preview) || clientAge(preview) !== null) && !/\?/.test(preview) && !ASKS_MORE.test(preview);
+    const step = tooYoung ? 'refus' : ready && !full ? 'verif' : half ? 'manque' : '';
     if (step && !(await kvGet(`wa:auto:${step}:${name}`).catch(() => null))) {
-      const out = tooYoung ? declineText(readyLang(clientText)).replace(/^Bonjour, merci pour votre message/, 'Merci pour votre réponse') : ND.checkingText(lang, clientText);
+      const out = tooYoung ? declineText(readyLang(clientText)).replace(/^Bonjour, merci pour votre message/, 'Merci pour votre réponse') : step === 'manque' ? missingText(readyLang(clientText), miss.dates, miss.age) : ND.checkingText(lang, clientText);
       const sent = await cloudEmit<R>('cloud:wa', { action: 'send', chat: name, text: out }, 80_000).catch(() => ({ ok: false } as R));
       if (sent.ok) {
         await noteBotSent(name, out);
@@ -406,9 +427,10 @@ async function handleWaNew(c: WaChat): Promise<void> {
         void import('./foresight.js').then(f => f.logWa(name, 'out', out)).catch(() => {});
         const t = `📲 WhatsApp — ${name} (nouveau client)\n« ${preview.slice(0, 400)} »\n\n`
           + (tooYoung ? `🚫 Il a ${age} ans (< ${minAgeAny()}) : j'ai refusé poliment, tout seul :\n${out}`
+            : step === 'manque' ? `✅ Il a répondu à moitié. J'ai demandé ce qui manque, une seule fois :\n${out}`
             : `✅ Dates + âge (${age} ans) reçus. J'ai répondu seul qu'on vérifie la dispo :\n${out}\n\n${ageNote(age) ? `${ageNote(age)}\n` : ''}👉 À toi : vérifie la dispo pour ses dates et dis-moi quoi lui répondre (« lis WhatsApp ${name} »).`);
         await queueTelegramMessage(t, undefined, 'kouider', undefined, true).catch(() => {});
-        emitProactive(`WhatsApp — ${name} : ${tooYoung ? 'refusé (âge)' : 'dates + âge reçus'}`, tooYoung ? 'info' : 'alert', t);
+        emitProactive(`WhatsApp — ${name} : ${tooYoung ? 'refusé (âge)' : step === 'manque' ? 'info manquante demandée' : 'dates + âge reçus'}`, step === 'verif' ? 'alert' : 'info', t);
         return;
       }
     }
@@ -422,7 +444,7 @@ async function handleWaNew(c: WaChat): Promise<void> {
   const botSaid = ng ? await ng.nightAnswered(name).catch(() => [] as string[]) : [];
   const botKey = (t: string) => t.replace(/\s+/g, ' ').trim().slice(0, 40);
   const humanReplied = msgs.some(m => m.me && !isAuto(m) && !/^(Bonjour, ici FIK Conciergerie|السلام عليكم، FIK Conciergerie)/.test(m.text) && !botSaid.some(x => botKey(x) === botKey(m.text)));
-  if (fromClient.length && !DELICATE_RE.test(preview) && !isComplaint(preview) && unknownNumber && !humanReplied && !known && !full && !(voiceCount && PARTNER_RE.test(clientText))) {
+  if (fromClient.length && !isDelicate(preview) && !isComplaint(preview) && unknownNumber && !humanReplied && !known && !full && !(voiceCount && PARTNER_RE.test(clientText))) {
     const t = ng && await ng.nightGuardActive().catch(() => false) ? await ng.nightReply(name, preview, convo).catch(() => null) : null;
     if (t) {
       await queueTelegramMessage(t).catch(() => {});
@@ -433,7 +455,7 @@ async function handleWaNew(c: WaChat): Promise<void> {
   }
   // 11/11 : bouclier / nuit et pas de réponse seule (client connu…) → si personne ne lui répond en 1 h, l'assistant IA le fera
   // 07/12 : jamais pour un client connu (le 07/12 à 12h50 l'assistant a répondu seul à un propriétaire en pleine discussion)
-  if (fromClient.length && ng && !known && !full && !DELICATE_RE.test(preview) && !isComplaint(preview) && await ng.nightGuardActive().catch(() => false))
+  if (fromClient.length && ng && !known && !full && !isDelicate(preview) && !isComplaint(preview) && await ng.nightGuardActive().catch(() => false))
     await ng.noteClientWaiting(name, preview).catch(() => {});
   let summary = preview, reply = '', kind = 'autre', translation = '';
   // 06/12 Kouider : se rappeler de TOUT sur le client (anciens messages, locations, refus, prix déjà donnés, promesses)
@@ -454,14 +476,14 @@ async function handleWaNew(c: WaChat): Promise<void> {
   // 26/11 Kouider : « 18 hata 22 décembre » → réponse proposée en français. On répond comme le client écrit, sinon on réécrit.
   if (reply && !CL.replyMatches(preview || clientText, reply)) reply = await CL.rewriteInLang(reply, preview || clientText).catch(() => reply);
   // 26/11 Kouider : jamais « nos véhicules / c'est dispo » — lui-même doit demander à chaque fois (presque complet dès le 15/12)
-  if (reply && ND.claimsAvailability(reply) && !(await ND.hasConfirmation(name).catch(() => false))) { console.log('[wa-web] dispo promise retirée:', reply.slice(0, 120)); reply = ND.checkingText(CL.detectClientLang(preview || clientText), clientText); }
+  if (reply && ND.claimsAvailability(reply) && !(await ND.hasConfirmation(name).catch(() => false))) { console.log('[wa-web] dispo promise retirée:', reply.slice(0, 120)); reply = ND.withoutDispo(reply, preview || clientText, clientText); }
   // Âge < 35 déclaré dans la discussion : JAMAIS de liste de voitures, refus poli (07/11 : « Parfait, t'as l'âge » à un 24 ans)
   // 07/12 : déjà refusé et il dit juste « ok / merci » → on ne lui renvoie pas le refus une 2e fois
   // 16/12 : refusé, il proteste (« c'est pas possible, j'ai jamais entendu ça ») → réponse polie proposée au lieu de rien
   if (age !== null && age < minAgeAny() && refused && !isBookingRequest(preview)) reply = /pas possible|jamais (?:entendu|vu)|pourquoi|comment [çc]a|s[ée]rieu|exception|abus|bizarre|n'importe quoi|ailleurs/i.test(preview) && !isArabic(preview)
     ? 'Je comprends votre surprise. Cet âge minimum est fixé par notre assurance pour tous nos véhicules, nous ne pouvons pas faire d\'exception. Merci de votre compréhension, et bonne recherche.' : '';
   else if (age !== null && age < minAgeAny() && (kind === 'location' || isBookingRequest(clientText) || reply)) { reply = declineText(readyLang(clientText)); kind = 'location'; await markAgeRefused(name, age); }
-  if (full && (kind === 'location' || kind === 'autre' || isBookingRequest(clientText)) && !isComplaint(preview) && !DELICATE_RE.test(preview)) { reply = ND.fullText(CL.detectClientLang(clientText)); kind = 'location'; }
+  if (full && (kind === 'location' || kind === 'autre' || isBookingRequest(clientText)) && !isComplaint(preview) && !isDelicate(preview)) { reply = ND.fullText(CL.detectClientLang(clientText)); kind = 'location'; }
   // Règle de Kouider (01/11) : 1re réponse à une demande de location = demander dates + âge (si le cerveau l'a oublié)
   const firstReply = !msgs.some(m => m.me && !isAuto(m));
   if (reply && !full && firstReply && !(age !== null && age < minAgeAny()) && (kind === 'location' || isBookingRequest(preview)) && !/(?<![a-zà-ÿ])[âa]ge\b|\bedad\b|عمر/i.test(reply)) {
@@ -485,7 +507,7 @@ async function handleWaNew(c: WaChat): Promise<void> {
     + (translation ? `\n🇫🇷 Traduction : ${translation}` : '')
     + (reply ? `\n\n✍️ Réponse proposée :\n${reply}\n${(await CL.frLines('', reply)).reply}\n${voiceCount ? `🎙️ Il t'a parlé en vocal : je te mets la réponse en vocal juste en dessous (ta voix, sinon une voix d'homme naturelle), écoute-la.\nRéponds « oui » pour lui envoyer CE vocal, « écrit » pour envoyer le texte à la place, « non » pour laisser, ou dis-moi quoi changer.` : `Réponds « oui » pour l'envoyer à ${name}, « vocal » pour la lui envoyer en vocal avec ta voix, « non » pour laisser, ou dis-moi quoi changer.`}` : '');
   // AUTONOMIE PROGRESSIVE : type activé par Kouider → envoyé seul (jamais dispo / réservation / paiement / plainte)
-  const delicateNow = kind === 'plainte' || kind === 'urgence' || isComplaint(preview) || DELICATE_RE.test(preview) || flags.length > 0;
+  const delicateNow = kind === 'plainte' || kind === 'urgence' || isComplaint(preview) || isDelicate(preview) || flags.length > 0;
   if (reply && !full && !known && !delicateNow && !voiceCount && await import('./autonomy.js').then(m => m.canAutoSend(kind, reply)).catch(() => false)) {
     const sent = await cloudEmit<R>('cloud:wa', { action: 'send', chat: name, text: reply }, 80_000).catch(() => ({ ok: false } as R));
     if (sent.ok) {
@@ -501,17 +523,17 @@ ${reply}`;
     }
   }
   if (reply) await clearTt();
-  if (reply) await kvSet(PENDING_KEY, JSON.stringify({ chat: name, draft: reply, voice: voiceCount > 0, kind }), 12 * 3600);
+  if (reply) await putPending({ chat: name, draft: reply, voice: voiceCount > 0, kind });
   if (reply) await setWantsVoice(name, voiceCount > 0);
   await queueTelegramMessage(text).catch(() => {});
   // 02/12 Kouider : client en vocal → réponse en vocal, TOUJOURS avec sa voix, et il l'écoute AVANT qu'elle parte
   if (reply && voiceCount) await prepareWaVoice(name, reply).then(ok => ok ? null : queueTelegramMessage(`❌ Pas de vocal pour ${name} : aucune voix naturelle disponible (${voiceErrorText()}). Je n'envoie jamais une voix de robot : réponds « écrit » pour envoyer le texte.`)).catch(() => {});
   void import('./copilot.js').then(m => m.copilotPush({ chat: name, text: translation || preview, reply })).catch(() => {});   // page COPILOTE : lu à voix haute
-  const delicate = kind === 'plainte' || kind === 'urgence' || isComplaint(preview) || DELICATE_RE.test(preview);
+  const delicate = kind === 'plainte' || kind === 'urgence' || isComplaint(preview) || isDelicate(preview);
   emitProactive(`WhatsApp — ${name} : ${preview.slice(0, 70)}`, delicate ? 'alert' : 'info', text);
   const hour = new Date().toISOString().slice(0, 13);
   if (delicate) {
-    await autoCall(`waweb-delicate:${name}:${hour}`, `Situation délicate sur ton WhatsApp. ${name} écrit : ${preview.slice(0, 200)}. Je t'ai préparé une réponse, tu veux que je te la lise ?`, { level: 'urgent', vital: kind === 'urgence' || DELICATE_RE.test(preview) });
+    await autoCall(`waweb-delicate:${name}:${hour}`, `Situation délicate sur ton WhatsApp. ${name} écrit : ${preview.slice(0, 200)}. Je t'ai préparé une réponse, tu veux que je te la lise ?`, { level: 'urgent', vital: kind === 'urgence' || isDelicate(preview) });
   } else if ((kind === 'location' || isBookingRequest(preview)) && neverAnswered
     && !/d[ée]marchage|prospection|partenariat|commercial|propose (?:ses|son|leurs?) (?:services?|outil|logiciel)/i.test(summary)) {   // 29/11 : Biloki (vendeur de logiciel) appelé « nouvelle demande de location »   // 07/11 : Djillali (client en cours) ≠ « nouvelle demande » → 2 appels au travail
     await autoCall(`waweb-booking:${name}:${new Date().toISOString().slice(0, 10)}`, `Nouvelle demande de location sur ton WhatsApp. ${name} : ${summary.slice(0, 200)}. J'ai préparé la réponse, tu veux que je te la lise et que je l'envoie ?`);
@@ -635,9 +657,17 @@ export async function handleWaYesNo(message: string): Promise<{ reply?: string; 
   const short = message.trim().length <= 40 && !CHANGE_RE.test(message);
   // 06/12 « Non met nos conditions d'âge… » = une CORRECTION, pas un non : oui/non seulement si presque rien ne suit
   const yes = short && bareAnswer(YES_RE, message), no = short && bareAnswer(NO_RE, message);
-  let p: { chat: string; draft: string; voice?: boolean; kind?: string };
-  try { p = JSON.parse(raw) as { chat: string; draft: string; voice?: boolean; kind?: string }; } catch { return null; }
+  let p: Pend;
+  try { p = JSON.parse(raw) as Pend; } catch { return null; }
   if (!p.voice && await wantsVoice(p.chat)) p.voice = true;
+  // Un autre client est arrivé il y a quelques secondes, pendant qu'il tapait « oui » : on demande pour qui avant d'envoyer
+  if (yes && p.at && Date.now() - p.at < 20_000) {
+    const prev = (await waiting())[0];
+    if (prev) {
+      await kvSet(PENDING_KEY, JSON.stringify({ ...p, at: undefined }), 12 * 3600);
+      return { reply: `✋ Rien envoyé : ${p.chat} vient d'écrire pendant que tu répondais à ${prev.chat}.\n\nPour ${p.chat}, la réponse prête est :\n« ${p.draft} »\nRéponds « oui » pour l'envoyer à ${p.chat}, « non » pour laisser. Je te repropose ${prev.chat} juste après.` };
+    }
+  }
   // 26/11 Kouider : « la Clio est dispo » / « j'ai des voitures » / « c'est complet » → retenu + réponse réécrite avec ÇA
   // (même « oui elle est dispo » : sinon le « oui » envoyait l'ancienne réponse « on vérifie »)
   if (ND.dispoWords(message)) {
@@ -655,7 +685,7 @@ export async function handleWaYesNo(message: string): Promise<{ reply?: string; 
   // 02/12 : vocal (« vocal », ou « oui » quand le client a parlé en vocal) = sa voix, déjà écoutée ; « écrit » = le texte
   if (short && !asText && (VOICE_RE.test(message) || (yes && p.voice))) {
     const v = await sendWaVoice(p.chat, p.draft);
-    return { reply: v.startsWith('✅') ? `${v}${await import('./relance-clients.js').then(m => m.nextRelance()).catch(() => '')}` : v };
+    return { reply: v.startsWith('✅') ? `${v}${(await import('./relance-clients.js').then(m => m.nextRelance()).catch(() => '')) || await nextPending()}` : v };
   }
   // 26/11 « change, écris-le en darija » : le cerveau libre avait écrit « Ch-hal fi omrak t-3ich ? » → réécriture par le code (guide darija d'Oran)
   if (!yes && !no) {
@@ -693,12 +723,13 @@ export async function handleWaYesNo(message: string): Promise<{ reply?: string; 
   }
   if (asText) await setWantsVoice(p.chat, false);
   // 21/11 relances clients : après chaque oui / non, la relance suivante de la file du matin
-  const next = () => import('./relance-clients.js').then(m => m.nextRelance()).catch(() => '');
+  const next = async () => (await import('./relance-clients.js').then(m => m.nextRelance()).catch(() => '')) || await nextPending();
+  const keep = () => kvSet(PENDING_KEY, JSON.stringify({ ...p, at: undefined }), 12 * 3600);   // pas parti : « oui » réessaie (avant : la réponse était oubliée)
   if (no) return { reply: `👍 Je n'envoie rien à ${p.chat}. La réponse reste prête si tu changes d'avis (« envoie la réponse à ${p.chat} »).${await next()}` };
-  if (!isCloudPcOnline()) return { reply: '❌ Le PC cloud ne répond pas : WhatsApp injoignable, rien n\'est parti. Réessaie dans un moment.' };
+  if (!isCloudPcOnline()) { await keep(); return { reply: `❌ Le PC cloud ne répond pas : rien n'est parti à ${p.chat}. Redis « oui » dans un moment pour réessayer.` }; }
   const r = await cloudEmit<R & { chat?: string }>('cloud:wa', { action: 'send', chat: p.chat, text: p.draft }, 80_000)
     .catch(err => ({ ok: false, error: err instanceof Error ? err.message : String(err) } as R));
-  if (!r.ok) return { reply: `❌ Pas envoyé à ${p.chat} : ${r.error ?? 'erreur'}` };
+  if (!r.ok) { await keep(); return { reply: `❌ Pas envoyé à ${p.chat} : ${r.error ?? 'erreur'}. Redis « oui » pour réessayer.` }; }
   void import('./foresight.js').then(m => m.logWa(p.chat, 'out', p.draft)).catch(() => {});
   noteWaSent(); void markDemande(p.chat, 'contacté', ['nouveau']).catch(() => {});
   const d = await drafts(); delete d[p.chat.toLowerCase()]; await kvSet(DRAFTS_KEY, JSON.stringify(d), 3 * 86_400);

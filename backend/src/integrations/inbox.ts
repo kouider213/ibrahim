@@ -101,7 +101,7 @@ export async function inboxList(): Promise<{ items: InboxItem[]; stats: DayStats
       let draft = d.draft;
       // 27/11 : ancien brouillon qui promet des voitures « disponibles » sans que Kouider l'ait confirmé → remplacé (règle du 26/11)
       if (ND.claimsAvailability(draft) && !(await ND.hasConfirmation(d.chat).catch(() => false))) {
-        draft = ND.checkingText(CL.detectClientLang(d.preview), d.preview);
+        draft = ND.withoutDispo(draft, d.preview);
         f.flags.push({ icon: '🛡', label: 'Réponse corrigée : jamais de dispo sans toi (touche Accepter pour dire que c\'est dispo)', tone: 'info' });
       }
       items.push({ id, kind: tiktok ? 'tt' : 'wa', channel: tiktok ? 'tiktok' : 'whatsapp', name: d.chat, chat: d.chat, phone: /^\+?[\d\s]{8,}$/.test(d.chat) ? d.chat : null,
@@ -187,7 +187,7 @@ export async function inboxList(): Promise<{ items: InboxItem[]; stats: DayStats
 async function polish(out: string, clientText: string, chat: string): Promise<string> {
   out = out.trim().replace(/^["«]\s*|\s*["»]$/g, '').slice(0, 900);
   if (out && clientText && !CL.replyMatches(clientText, out)) out = await CL.rewriteInLang(out, clientText).catch(() => out);
-  if (out && ND.claimsAvailability(out) && !(await ND.hasConfirmation(chat).catch(() => false))) out = ND.checkingText(CL.detectClientLang(clientText), clientText);
+  if (out && ND.claimsAvailability(out) && !(await ND.hasConfirmation(chat).catch(() => false))) out = ND.withoutDispo(out, clientText);
   return out;
 }
 
