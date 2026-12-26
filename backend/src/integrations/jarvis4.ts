@@ -429,7 +429,7 @@ async function carData(): Promise<Record<string, unknown>> {
     const v = prayers?.[k]; if (!v) continue; const d = toMin(v) - minNow;
     if (ramadan && k === 'Maghrib' && d > 0 && d <= 60) { prayer = 'Iftar approche'; break; }
     if (ramadan && k === 'Fajr' && d > 0 && d <= 60) { prayer = 'Shour avant Fajr'; break; }
-    if (d > 0 && d <= 40) { prayer = `${fr} approche`; break; } if (d <= 0 && d >= -20) { prayer = `C'est l'heure de ${fr}`; break; }
+    if (d > 0 && d <= 40) { prayer = `${fr} approche`; break; } if (d <= 0 && d >= -20) { prayer = `C'est l'heure ${({ Dohr: 'du Dohr', Asr: 'de l\'Asr', Maghreb: 'du Maghreb', Icha: 'de l\'Icha' } as Record<string, string>)[fr] ?? `du ${fr}`}`; break; }
   }
   // Phrase Jarvis selon le vrai moment (listes fixes, 0 €)
   const slot = Math.floor(nowMs / 3_600_000);
