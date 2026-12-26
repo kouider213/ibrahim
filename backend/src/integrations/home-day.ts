@@ -14,7 +14,7 @@ export interface DayInput {
 export interface DayView { blocks: DayBlock[]; next: Array<{ at: number; hhmm: string; label: string; kind: DayKind }>; prayers: Array<{ n: string; hhmm: string; at: number }> }
 
 const ROUTINE = /^(🟢|🏠|🚿|⏰|🍽️|😴|🕌|🧘|📚|🚗)/u;
-const PRIVATE = /libert[ée]|m[ée]dic|pharma|traitement|dose|sevrage|sant[ée]|vitalit|🕊️|objectif perso|appel perso|rdv perso/i;
+export const PRIVATE = /libert[ée]|m[ée]dic|pharma|traitement|dose|sevrage|sant[ée]|vitalit|🕊️|objectif perso|appel perso|rdv perso/i;
 const KNOWN = /^🏋|\bs[ée]ance\b|\bsalle\b|\bhaut [a-c]\b|\bbas [a-c]\b|\bpecs\b|\bcardio\b|basic.?fit|^\P{L}*(?:belgique|travail|magasin|libre|au lit|dodo|sommeil|r[ée]veil|sport)\b/iu;   // déjà montrés par la routine
 /** Rendez-vous médical : l'heure compte, la raison ne regarde personne. */
 export const MEDICAL = /m[ée]decin|docteur|\bdr\b|h[oô]pital|clinique|prise de sang|dentiste|\bkin[ée]|psy|radio(?:logie|graphie)|\bIRM\b/i;

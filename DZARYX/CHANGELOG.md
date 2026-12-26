@@ -3,6 +3,10 @@
 - Vraie cause (`guardian-ops.ts`) : « je suis encore… » comptait comme un reproche. `isReproach()` : « encore » et « oublié » ne comptent que s'ils visent Dzaryx.
 - `critique()` : chaque bug ou règle doit citer une phrase réelle de Kouider, vérifiée par le code (`quotedByKouider`) ; un changement de sujet ou un résumé n'est plus un bug. La phrase est jointe à la tâche. Test `auto-critique.test.ts`.
 
+## 2026-12-26 (7) — Les 2 widgets refaits d'après ses captures
+- **Accueil v12** : chiffres en vraie taille (case trop basse = iOS les rétrécissait), ruban bord à bord, tâche du jour à la place du vide (jamais une tâche privée ou médicale), « choses réglées en 7 jours ».
+- **Voiture v9** : quadrillage supprimé (bandes d'ombre superposées), météo plus répétée, barre de couleur détachée du bord, plus de lune posée sur la voiture, « du Maghreb ».
+
 ## 2026-12-26 (6) — Être trouvé, formulaire d'importation réparé, widget v11 (app v441, site 3fd964a)
 - **Bug grave corrigé (site)** : dans « Commander un véhicule », la case perdait le curseur à chaque lettre (`Field` défini dans la page). Une seule lettre passait. Contrôle : `/root/dzaryx-bench/site/typ2.cjs`.
 - **Site** : 5 pages par type de voiture (`/location/7-9-places-oran`, `suv-oran`, `voiture-automatique-oran`, `voiture-mariage-oran`, `voiture-pas-cher-oran` ; `lib/carTypes.js`), vitrines photo entière, `<main>`, champs nommés, titres et descriptions à la bonne longueur, texte lisible sur le vert WhatsApp, 404 utile.

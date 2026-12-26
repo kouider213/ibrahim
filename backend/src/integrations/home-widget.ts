@@ -81,6 +81,8 @@ async function widgetData(): Promise<Record<string, unknown>> {
   type Row = { id: string; label: string; stock: number | null; active: boolean; rupture?: boolean; daysLeft: number | null };
   const rows = ((so as { products?: Row[] } | null)?.products ?? []).filter(r => r.active && !r.rupture);
   const low = rows.filter(r => r.stock !== null && (r.stock <= 5 || (r.daysLeft !== null && r.daysLeft <= 5))).sort((a, b) => (a.stock ?? 0) - (b.stock ?? 0));
+  // 26/12 : l'écran d'accueil se voit de tous → une tâche privée ou médicale n'y est jamais écrite
+  const { MEDICAL, PRIVATE } = await import('./home-day.js'), shown = taches.filter(t => !MEDICAL.test(t) && !PRIVATE.test(t));
   const cash = fin.sideCash ?? null;
   const net = day?.net ?? 0;
   // 06/12 v3 : courbe 7 jours (ventes nettes hors FIK, comme « Aujourd'hui ») + écart avec hier + jours de stock snus
@@ -91,7 +93,7 @@ async function widgetData(): Promise<Record<string, unknown>> {
   const snusDays = stock && perDay > 0 ? Math.floor(stock.pieces / perDay) : null;
   return {
     v: 9, focus, day: plan, oran, at: hhmm, rtl, voice: 'Jarvis', spark, vsHier, snusDays,
-    tasks: taches.slice(0, 3).map(t => t.slice(0, 60)), tasksN: taches.length,   // 06/12 v5 : « À faire aujourd'hui » dans le grand widget
+    tasks: shown.slice(0, 3).map(t => t.slice(0, 60)), tasksN: shown.length,   // 06/12 v5 : « À faire aujourd'hui » dans le grand widget
     money: eur(net), moneySub: cash !== null ? `cash ${eur(cash)}` : 'cash non noté',
     snus: stock ? `${stock.pieces} pièce${stock.pieces > 1 ? 's' : ''}` : 'à compter',
     snusSub: low.length ? `${low[0]!.label} ${low[0]!.stock ? 'bientôt vide' : 'vide'}` : 'stock OK',
