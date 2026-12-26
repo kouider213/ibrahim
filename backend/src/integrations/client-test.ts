@@ -11,7 +11,7 @@ import { supabase } from './supabase.js';
 const KEY = 'wa:test', SITE_KEY = 'site:test', HOURS = 24;
 export interface TestState { chat: string; until: number; token: string }
 /** Début de la discussion de test : tout ce qui est au-dessus est ignoré. */
-export const TEST_MARK = /^🧪 Test client/;
+export const TEST_MARK = /^(?:🧪\s*)?Test client : c'est parti/;   // WhatsApp retire l'emoji à la relecture
 
 let cache: { at: number; s: TestState | null } = { at: 0, s: null };
 export async function testState(): Promise<TestState | null> {

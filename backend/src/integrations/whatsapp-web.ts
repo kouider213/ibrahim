@@ -221,7 +221,8 @@ export function waSentSince(t: number): boolean { return lastWaSentAt >= t; }
 // comme une vraie discussion avec Kouider. Tout le reste (tapé par Kouider ou envoyé après son « oui ») = client connu.
 const BOT_TEXT_RE = /^((?:Bonjour|Bonsoir|Oualikoum salam), ici FIK Conciergerie|السلام عليكم، FIK Conciergerie|Salam, hna FIK Conciergerie)|assistant IA|notre assurance impose un [âa]ge minimum|l'assurance ta3na tetlab 35|التأمين تاعنا يفرض عمر 35|nous v[ée]rifions la disponibilit[ée] pour vos dates|nverifyiw la dispo|on regarde pour vos dates et on revient vers vous|il (?:nous|me) manque juste|we just need|solo nos falta|mazal lazemna ghir|باقي غير|نشوفو الديسپو على التواريخ|سنتحقق من التوفر|we're checking availability/i;
 const botSentKey = (chat: string) => `wa:botsent:${chat.replace(/\D/g, '').length >= 9 ? chat.replace(/\D/g, '').slice(-9) : chat.toLowerCase()}`;
-const sig40 = (t: string) => t.replace(/\s+/g, ' ').trim().slice(0, 40).toLowerCase();
+// 26/12 : les emojis disparaissent à la relecture → comparés sur les lettres et chiffres seulement
+const sig40 = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '').slice(0, 40);
 export async function noteBotSent(chat: string, text: string): Promise<void> {
   let list: string[] = [];
   try { list = JSON.parse((await kvGet(botSentKey(chat))) ?? '[]') as string[]; } catch { /* vide */ }
@@ -233,9 +234,9 @@ export async function botTextTester(chat: string): Promise<(text: string) => boo
   let list: string[] = [];
   try { list = JSON.parse((await kvGet(botSentKey(chat))) ?? '[]') as string[]; } catch { /* vide */ }
   const night = await import('./night-guard.js').then(m => m.nightAnswered(chat)).catch(() => [] as string[]);
-  const sigs = new Set([...list, ...night.map(sig40)]);
+  const sigs = new Set([...list.map(sig40), ...night.map(sig40)]), old = new Set(list);   // `old` : signatures notées avant le 26/12
   // 10/12 : « [pièce jointe] » = photos envoyées par Kouider depuis son téléphone → vraie discussion (client connu), jamais Dzaryx
-  return (text: string) => AUTO_GREETING.test(text) || BOT_TEXT_RE.test(text) || sigs.has(sig40(text));
+  return (text: string) => AUTO_GREETING.test(text) || BOT_TEXT_RE.test(text) || sigs.has(sig40(text)) || old.has(text.replace(/\s+/g, ' ').trim().slice(0, 40).toLowerCase());
 }
 /**
  * Client CONNU (= jamais de réponse seule) : contact enregistré sous un nom, OU une vraie réponse de FIK dans la discussion
@@ -465,7 +466,7 @@ async function handleWaNew(c: WaChat): Promise<void> {
   // 09/11 : client CONNU (contact enregistré, ou Kouider lui a déjà répondu) → jamais de réponse seule : il reçoit le message sur Telegram avec une proposition.
   const ng = await import('./night-guard.js').catch(() => null);
   const botSaid = ng ? await ng.nightAnswered(name).catch(() => [] as string[]) : [];
-  const botKey = (t: string) => t.replace(/\s+/g, ' ').trim().slice(0, 40);
+  const botKey = sig40;
   const humanReplied = msgs.some(m => m.me && !isAuto(m) && !/^((?:Bonjour|Bonsoir|Oualikoum salam), ici FIK Conciergerie|السلام عليكم، FIK Conciergerie)/.test(m.text) && !botSaid.some(x => botKey(x) === botKey(m.text)));
   if (fromClient.length && !isDelicate(preview) && !isComplaint(preview) && unknownNumber && !humanReplied && !known && !full && !(voiceCount && PARTNER_RE.test(clientText))) {
     const t = ng && await ng.nightGuardActive().catch(() => false) ? await ng.nightReply(name, preview, convo).catch(() => null) : null;

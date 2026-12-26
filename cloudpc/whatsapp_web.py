@@ -460,6 +460,11 @@ async def read(chat: str, n: int = 15) -> dict:
     return {'ok': True, **(r or {'messages': []})}
 
 
+def _plain(t: str) -> str:
+    """Lettres et chiffres seulement : compare un texte envoyé à celui relu à l'écran."""
+    return ''.join(ch for ch in t.lower() if ch.isalnum())
+
+
 async def send(chat: str, text: str) -> dict:
     text = text.strip()
     if not text:
@@ -492,14 +497,15 @@ async def send(chat: str, text: str) -> dict:
                                                               'button': 'none' if t == 'mouseMoved' else 'left', 'clickCount': 1})
             else:
                 await _key(p, 'Enter', 'Enter', 13)
-            want = text.split('\n')[0].strip()[:30]
+            # 26/12 : WhatsApp rend les emojis en images → absents du texte relu ; « Merci 👍 … » semblait jamais parti
+            want = _plain(text)[:24]
             sent = False
             for _ in range(8):
                 await asyncio.sleep(1)
                 last = await p.js(f'({JS_MESSAGES})(1)')
                 m = (last or {}).get('messages') or []
                 left = (await p.js(f"({comp} || {{}}).innerText") or '').strip()
-                if m and m[-1]['me'] and want[:20] in (m[-1].get('text') or '') and not left:
+                if m and m[-1]['me'] and (_plain(m[-1].get('text') or '').startswith(want) if want else True) and not left:
                     sent = True
                     break
             if not sent:   # jamais laisser un brouillon dans la zone : le prochain envoi l'enverrait avec
