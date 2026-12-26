@@ -1270,7 +1270,7 @@ export const business = {
     apiFetch<{ caption?: string; hashtags?: string; error?: string }>('/api/social/generate', { method: 'POST', body: JSON.stringify(data) }),
   // Recherche globale
   globalSearch: (q: string) =>
-    apiFetch<{ results: Array<{ type: string; label: string; sub?: string; ref?: string }> }>(`/api/search?q=${encodeURIComponent(q)}`),
+    apiFetch<{ results: Array<{ type: string; label: string; sub?: string; ref?: string; phone?: string }> }>(`/api/search?q=${encodeURIComponent(q)}`),
   // Devis PDF
   quotePdf: (data: { client_name?: string; lines: Array<{ label: string; amount: number; currency: string }> }) =>
     apiFetch<{ url: string; ref: string }>('/api/quote/pdf', { method: 'POST', body: JSON.stringify(data) }),

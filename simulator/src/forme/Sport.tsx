@@ -15,6 +15,7 @@ import { WheyButton } from './Quick.tsx';
 import { BodyZones } from './BodyZones.tsx';
 import { WhenSheet, SwappedLine, type WhenSession } from './When.tsx';
 import { AgendaSheet } from './Agenda.tsx';
+import { StretchSheet } from './Stretch.tsx';
 import { Ico, Icon } from '../components/ui/Icon.tsx';
 
 // Onglet SÉANCE — 31/10 refait façon applis pro de muscu (Hevy / Strong / Fitbod) : semaine en pastilles, carte du jour
@@ -533,6 +534,7 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
   const cell: CSSProperties = { background: F.bg, border: 'none', borderRadius: 9, padding: '9px 4px', fontSize: 16, fontWeight: 600, width: '100%', boxSizing: 'border-box', fontFamily: F.sans, textAlign: 'center', color: F.ink };
   const cols = '40px minmax(0, 1fr) 58px 52px 44px';
   const bw = !!ex && isBw(ex.name, libIdOf(ex) ?? ex.id);
+  const [stretch, setStretch] = useState(false);
   const tool: CSSProperties = { flex: 1, border: 'none', background: F.bg, borderRadius: 10, padding: '9px 4px', fontWeight: 600, fontSize: 12.5, minHeight: 40, cursor: 'pointer', fontFamily: 'inherit', color: F.ink, whiteSpace: 'nowrap' };
   let nNum = 0;
   return (
@@ -560,6 +562,8 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
               <div key={e.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '10px 0', borderBottom: k < arr.length - 1 ? `1px solid ${F.line}` : 'none', fontSize: 14 }}><span style={{ fontWeight: 600 }}>{d.length} × {e.name}</span><span style={{ color: F.muted, whiteSpace: 'nowrap' }}>{top.kg ? `${top.kg} kg × ${top.reps}` : `${top.reps} reps`}</span></div>); })}
           </div>}
           {cardioDone.length > 0 && <div style={{ ...card, marginTop: 10, textAlign: 'start', fontSize: 14, fontWeight: 600 }}>🏃 {cardioDone.join(' · ')}</div>}
+          {(doneSets.length > 0 || cardioDone.length > 0) && <button onClick={() => { vibrate(10); setStretch(true); }} style={{ ...ghostBtn, width: '100%', marginTop: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}><Icon name="feather" size={17} color={F.accent} />M'étirer 3 minutes</button>}
+          <StretchSheet open={stretch} onClose={() => setStretch(false)} say={speak} muscles={[...lifts.filter(e => (rows[e.id] ?? []).some(r => r.done && r.t !== 'w')).map(e => e.muscle), ...(cardioDone.length ? ['cardio'] : [])]} />
           {!(doneSets.length || cardioDone.length) ? <button onClick={backToSession} style={{ ...btn, width: '100%', marginTop: 22 }}>Revenir à ma séance</button> : <>
           <div style={{ fontWeight: 600, marginTop: 22 }}>C'était dur comment ?</div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 6, marginTop: 10 }}>{[5, 6, 7, 8, 9].map(n => <button key={n} onClick={() => setRpe(n)} style={{ ...ghostBtn, borderRadius: 12, padding: '13px 0', background: rpe === n ? F.accent : 'var(--f-card)', color: rpe === n ? '#fff' : F.ink }}>{n}</button>)}</div>
@@ -958,6 +962,7 @@ export default function SportScreen({ toast, go, o }: { toast: (t: string) => vo
   const [pick, setPick] = useState<string | null>(null);
   const [bump, setBump] = useState(0);
   const [hist, setHist] = useState<string | null>(null);
+  const [stretch, setStretch] = useState(false);
   const [agenda, setAgenda] = useState(false);
   // 03/12 « FORME pro » : l'écran faisait 14 000 px — 3 vues : la séance du jour d'abord, le corps, les stats
   const [view, setView] = useStored<'jour' | 'corps' | 'stats'>('forme:sport:view', 'jour', ['jour', 'corps', 'stats']);
@@ -1071,6 +1076,11 @@ export default function SportScreen({ toast, go, o }: { toast: (t: string) => vo
         <span style={{ flex: 1 }}><span style={{ display: 'block', fontWeight: 700, fontSize: 15 }}>Agenda des séances</span><span style={{ display: 'block', fontSize: 12.5, color: F.muted, marginTop: 2 }}>Faites et à venir · charges, records à battre</span></span>
         <span style={{ color: F.muted, fontSize: 18 }}>›</span>
       </button>
+      <button onClick={() => { vibrate(10); setStretch(true); }} style={{ ...card, width: '100%', marginTop: 12, padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 12, cursor: 'pointer', color: F.ink, fontFamily: 'inherit', textAlign: 'start' }}>
+        <Icon name="feather" size={24} color={F.accent} />
+        <span style={{ flex: 1 }}><span style={{ display: 'block', fontWeight: 700, fontSize: 15 }}>Étirements</span><span style={{ display: 'block', fontSize: 12.5, color: F.muted, marginTop: 2 }}>3 minutes guidées à la voix, selon ta séance</span></span>
+        <span style={{ color: F.muted, fontSize: 18 }}>›</span>
+      </button>
       </More>
       </>}
       {view === 'corps' && <>
@@ -1110,6 +1120,7 @@ export default function SportScreen({ toast, go, o }: { toast: (t: string) => vo
       <HistorySheet date={hist} onClose={() => setHist(null)} onAgain={setAgain} />
       <WhenSheet s={again} onClose={() => setAgain(null)} onPlay={setPlay} onPlanned={setD} toast={toast} />
       <AgendaSheet open={agenda} onClose={() => setAgenda(false)} />
+      <StretchSheet open={stretch} onClose={() => setStretch(false)} say={speak} muscles={(s?.exercises ?? []).map(e => e.muscle)} />
     </div>
   );
 }

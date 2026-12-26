@@ -16,7 +16,7 @@ import { kvGet, kvSet } from './app-store.js';
 export type RecordKind = 'reps' | 'kg' | 'time' | 'distance';
 export interface ManualRecord { id: string; name: string; kind: RecordKind; value: number; reps?: number; date: string; clean?: boolean; note?: string; at: string }
 export interface RecordPoint { date: string; value: number; reps?: number; source: 'séance' | 'noté'; clean?: boolean; id?: string; note?: string }
-export interface ExerciseRecord { key: string; name: string; kind: RecordKind; best: RecordPoint; progression: RecordPoint[]; times: number }
+export interface ExerciseRecord { key: string; name: string; kind: RecordKind; best: RecordPoint; progression: RecordPoint[]; times: number; last: string; since: number }   // last = dernière fois faite, since = séances depuis le record
 
 const KEY = 'kouider:forme:records';
 const algToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Algiers' });
@@ -90,7 +90,7 @@ export async function allRecords(): Promise<ExerciseRecord[]> {
     for (const p of pts) if (better(g.kind, p, best, lower)) { best = p; progression.push(p); }
     // un nom « noté » plus parlant (« Tractions ») l'emporte sur l'identifiant de séance
     const name = pts.find(p => p.source === 'noté') ? (manual.find(m => groupedKey(m.name, m.kind) === k)?.name ?? g.name) : g.name;
-    if (best) out.push({ key: k, name, kind: g.kind, best, progression, times: pts.length });
+    if (best) out.push({ key: k, name, kind: g.kind, best, progression, times: pts.length, last: pts[pts.length - 1]!.date, since: new Set(pts.filter(p => p.date > best!.date).map(p => p.date)).size });
   }
   return out.sort((a, b) => b.best.date.localeCompare(a.best.date) || a.name.localeCompare(b.name));
 }

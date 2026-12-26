@@ -10,6 +10,7 @@ import ClientSheet, { type ClientRef } from './ClientSheet.tsx';
 import { setSimActor, resumeWebPush, business, callApi, loginDevice, logoutDevice, setDeviceToken, getDeviceToken, refreshAssoc, getAssoc } from '../services/api.ts';
 import { useAssoc } from './useAssoc.ts';
 import { page, preloadPages, PageGuard, PageSkeleton } from './ui/PageGuard.tsx';
+import { apiFetch } from '../services/api.ts';
 
 // 18/12 : une page = un fichier chargé à la demande (avant : 1,6 Mo d'un coup au démarrage)
 const BookingsScreen = page(() => import('./screens/BookingsScreen.tsx'));
@@ -395,6 +396,7 @@ export default function Phone() {
     return () => window.removeEventListener('dz:auth-expired', onExpired);
   }, []);
 
+  const newLeads = useNewLeads(simState === 'app', page);
   useAssoc();   // les pages de l'associé apparaissent dès que Kouider ouvre une rubrique
   useEffect(() => {
     if (simState !== 'app') return;
@@ -449,7 +451,7 @@ export default function Phone() {
       case 'forecast':      return <ForecastScreen />;
       case 'reengage':      return <ReengageScreen />;
       case 'social':        return <SocialScreen />;
-      case 'search':        return <SearchScreen onOpen={(p) => setPage(p as Page)} />;
+      case 'search':        return <SearchScreen onOpen={(p) => setPage(p as Page)} pages={TABS.filter(t => t.id !== 'search' && (actor === 'karim' ? karimSees(t.id) : t.id !== 'notifs') && (!t.kouiderOnly || actor === 'kouider' || actor === 'karim') && (!t.houariOnly || actor === 'houari')).map(t => ({ id: t.id, name: TOOL_INFO[t.id]?.name ?? t.label.charAt(0) + t.label.slice(1).toLowerCase(), hint: TOOL_INFO[t.id]?.hint ?? '' }))} />;
       case 'parrainage':    return <ParrainageScreen />;
       case 'pricing':       return <PricingScreen />;
       case 'nexus':         return <NexusScreen />;
@@ -537,7 +539,7 @@ export default function Phone() {
           <div data-tour="page" style={{ flex: 1, overflow: 'hidden', position: 'relative', paddingBottom: DOCK_PAD.includes(safePage) ? 'calc(84px + env(safe-area-inset-bottom, 0px))' : 0 }}>
             <PageGuard id={safePage} onHome={() => setPage(actor === 'houari' ? 'voice' : safePage === 'aujourdhui' ? 'plus' : 'aujourdhui')}><Suspense key={reloads} fallback={<PageSkeleton />}>{renderScreen()}</Suspense></PageGuard>
           </div>
-          <NavBar page={safePage} onPage={setPage} actor={loggedActor ?? 'kouider'} />
+          <NavBar leads={newLeads} page={safePage} onPage={setPage} actor={loggedActor ?? 'kouider'} />
           {clientRef && <ClientSheet client={clientRef} onClose={() => setClientRef(null)} actor={loggedActor ?? 'kouider'} />}
           {showTour && <AppTour steps={KARIM_TOUR.filter(s => !s.page || karimSees(s.page as Page))} onPage={p => setPage(p as Page)} onDone={() => { try { localStorage.setItem(`dz:tour:${loggedActor ?? 'kouider'}`, '1'); localStorage.setItem('dz:onboarded', '1'); } catch { /* ignore */ } setShowTour(false); setShowOnboard(false); setPage('aujourdhui'); }} />}
           {showOnboard && !showTour && loggedActor !== 'karim' && <Onboarding onDone={() => { try { localStorage.setItem('dz:onboarded', '1'); } catch { /* ignore */ } setShowOnboard(false); }} />}
@@ -960,19 +962,42 @@ const NAV_ICON: Partial<Record<Page, IconName>> = { aujourdhui: 'sun', text: 'ch
 // Pages plein écran avec leurs propres contrôles en bas (chat, voix, jeux…) : on réserve la place de la barre flottante
 const DOCK_PAD: Page[] = ['text', 'voice', 'sport', 'fennou', 'jeux', 'carte', 'route', 'camera', 'nexus', 'globe', 'studio'];
 
+/** 26/12 : demandes arrivées depuis sa dernière visite de la page → pastille sur l'onglet et chiffre sur l'icône de l'app. */
+function useNewLeads(on: boolean, page: Page): number {
+  const [n, setN] = useState(0);
+  const at = useRef(0);
+  useEffect(() => {
+    const K = 'dz:leads:seen', badge = (x: number) => { const v = navigator as unknown as { setAppBadge?: (c: number) => Promise<void>; clearAppBadge?: () => Promise<void> }; void (x ? v.setAppBadge?.(x) : v.clearAppBadge?.())?.catch(() => {}); };
+    if (!on) return;
+    try { if (page === 'leads' || !localStorage.getItem(K)) { localStorage.setItem(K, new Date().toISOString()); setN(0); badge(0); at.current = Date.now(); return; } } catch { return; }
+    const load = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - at.current < 5 * 60_000) return;
+      at.current = Date.now();
+      void apiFetch<{ demandes: Array<{ created_at?: string }> }>('/api/demandes').then(r => {
+        const since = Date.parse(localStorage.getItem(K) ?? '') || Date.now(), x = (r.demandes ?? []).filter(d => Date.parse(d.created_at ?? '') > since).length;
+        setN(x); badge(x);
+      }).catch(() => {});
+    };
+    load(); document.addEventListener('visibilitychange', load);
+    return () => document.removeEventListener('visibilitychange', load);
+  }, [on, page]);
+  return n;
+}
+
 /** Barre du bas v4 : îlot de verre flottant (iOS 26 / Arc), onglet actif en pastille, orbe Dzaryx animé au centre. */
-function NavBar({ page, onPage, actor }: { page: Page; onPage: (p: Page) => void; actor: string }) {
+function NavBar({ page, onPage, actor, leads = 0 }: { page: Page; onPage: (p: Page) => void; actor: string; leads?: number }) {
   const primary = (PRIMARY[actor] ?? PRIMARY.kouider)!;
   const tabs = primary.map(id => TABS.find(t => t.id === id)).filter((t): t is (typeof TABS)[number] => !!t);
   const onPlus = !primary.includes(page);
   const item = (id: Page, label: string, active: boolean) => (
-    <button key={id} onClick={() => onPage(id)} aria-label={label} style={{
-      flex: 1, height: 52, border: 'none', cursor: 'pointer', padding: 0, borderRadius: 18, margin: '0 2px',
+    <button key={id} onClick={() => onPage(id)} aria-label={id === 'leads' && leads ? `${label}, ${leads} nouvelle${leads > 1 ? 's' : ''}` : label} style={{
+      position: 'relative', flex: 1, height: 52, border: 'none', cursor: 'pointer', padding: 0, borderRadius: 18, margin: '0 2px',
       background: active ? 'rgba(var(--dz-ink-rgb),0.09)' : 'transparent',
       display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3,
       color: active ? 'var(--dz-text)' : 'var(--dz-faint)',
     }}>
       <Icon name={NAV_ICON[id] ?? 'grid'} size={21} stroke={active ? 2.1 : 1.8} />
+      {id === 'leads' && leads > 0 && <span aria-hidden style={{ position: 'absolute', top: 3, left: 'calc(50% + 5px)', minWidth: 18, height: 18, padding: '0 5px', boxSizing: 'border-box', borderRadius: 9, background: '#e5484d', color: '#fff', fontSize: 11, fontWeight: 700, lineHeight: '18px', textAlign: 'center', fontFamily: 'inherit' }}>{leads > 9 ? '9+' : leads}</span>}
       <span style={{ fontFamily: '"Geist", Inter, sans-serif', fontSize: 11, fontWeight: active ? 650 : 500, letterSpacing: '-0.005em' }}>{label}</span>
     </button>
   );

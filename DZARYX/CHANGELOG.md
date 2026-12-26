@@ -3,6 +3,11 @@
 - Vraie cause (`guardian-ops.ts`) : « je suis encore… » comptait comme un reproche. `isReproach()` : « encore » et « oublié » ne comptent que s'ils visent Dzaryx.
 - `critique()` : chaque bug ou règle doit citer une phrase réelle de Kouider, vérifiée par le code (`quotedByKouider`) ; un changement de sujet ou un résumé n'est plus un bug. La phrase est jointe à la tâche. Test `auto-critique.test.ts`.
 
+## 2026-12-26 (8) — Ajouts sur le site, l'app et FORME (app v442, site a995914)
+- **Site** : `/comparer` (3 voitures côte à côte, `lib/compare.js`), tri par prix et par places, voitures déjà regardées, réservation gardée si la page se recharge, départ et retour à ajouter à l'agenda (`/api/ics`, réservation confirmée seulement), liste « À préparer » sur la page de suivi. Tout reste dans le navigateur du visiteur.
+- **App** : pastille des nouvelles demandes (onglet et icône), « Tout chercher » trouve aussi les pages, ouvre la fiche client, garde les 6 dernières recherches, un client = une seule ligne, panne affichée comme une panne.
+- **FORME** : étirements guidés à la voix selon les muscles travaillés (`Stretch.tsx`, 5 gestes), Records : « N'avance plus » et « Plus fait depuis un moment » (`last`, `since` dans `forme-records.ts`), export Excel des records.
+
 ## 2026-12-26 (7) — Les 2 widgets refaits d'après ses captures
 - **Accueil v12** : chiffres en vraie taille (case trop basse = iOS les rétrécissait), ruban bord à bord, tâche du jour à la place du vide (jamais une tâche privée ou médicale), « choses réglées en 7 jours ».
 - **Voiture v9** : quadrillage supprimé (bandes d'ombre superposées), météo plus répétée, barre de couleur détachée du bord, plus de lune posée sur la voiture, « du Maghreb ».

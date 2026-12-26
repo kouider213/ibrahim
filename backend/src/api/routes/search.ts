@@ -9,7 +9,7 @@ router.get('/', requireMobileAuth, async (req, res) => {
   const q = (req.query['q'] as string | undefined)?.trim();
   if (!q || q.length < 2) { res.json({ results: [] }); return; }
   const like = `%${q}%`;
-  type R = { type: string; label: string; sub?: string; ref?: string };
+  type R = { type: string; label: string; sub?: string; ref?: string; phone?: string };
   const out: R[] = [];
   const safe = async (fn: () => Promise<void>) => { try { await fn(); } catch { /* ignore */ } };
 
@@ -20,7 +20,7 @@ router.get('/', requireMobileAuth, async (req, res) => {
     }),
     safe(async () => {
       const { data } = await supabase.from('bookings').select('client_name, client_phone, start_date, cars(name)').or(`client_name.ilike.${like},client_phone.ilike.${like}`).order('created_at', { ascending: false }).limit(10);
-      for (const b of (data ?? []) as Array<{ client_name: string; client_phone?: string; start_date?: string; cars?: { name?: string } }>) out.push({ type: 'Client/Résa', label: b.client_name, sub: [b.cars?.name, b.start_date].filter(Boolean).join(' · ') });
+      for (const b of (data ?? []) as Array<{ client_name: string; client_phone?: string; start_date?: string; cars?: { name?: string } }>) out.push({ type: 'Client/Résa', label: b.client_name, sub: [b.cars?.name, b.start_date?.slice(0, 10).split('-').reverse().join('/')].filter(Boolean).join(' · '), ...(b.client_phone ? { phone: b.client_phone } : {}) });
     }),
     safe(async () => {
       const { data } = await supabase.from('properties').select('title, city, transaction').ilike('title', like).limit(8);
