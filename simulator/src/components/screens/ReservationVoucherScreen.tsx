@@ -4,7 +4,7 @@ import html2canvas from 'html2canvas';
 import { business, api, type Car, type RentalRules } from '../../services/api.ts';
 import { T, Screen, PageHeader, Field, inputStyle, Btn, Card, SectionTitle, Segmented, Chips, Row, Avatar, tone } from '../ui/Kit.tsx';
 import { Ico } from '../ui/Icon.tsx';
-import { useContact, showPhone } from '../../services/contact.ts';
+import { contactNow, useContact, showPhone } from '../../services/contact.ts';
 
 const LOGO_URL = `${((import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL) ?? '/'}logo.png`;
 
@@ -24,7 +24,9 @@ const C = {
   font: '"Geist", Inter, -apple-system, sans-serif',
 };
 
-const PLACES = ['Aéroport d\'Oran', 'Agence Hay Badr (Oran)'];
+// 26/12 : l'agence suit l'adresse de MA SOCIÉTÉ (« Hay Badr » était écrit en dur)
+const AIRPORT = 'Aéroport d\'Oran';
+const places = (): string[] => { const a = contactNow().address; return [AIRPORT, /Hay Badr/i.test(a) ? 'Agence Hay Badr (Oran)' : `Agence — ${a.replace(/,\s*Alg[ée]rie\s*$/i, '')}`]; };
 
 const L = {
   hello: { fr: 'Bonjour', ar: 'مرحباً', en: 'Hello' },
@@ -52,8 +54,8 @@ export default function ReservationVoucherScreen() {
   const [vehicle, setVehicle] = useState('');
   const [start, setStart]     = useState('');
   const [end, setEnd]         = useState('');
-  const [pickup, setPickup]   = useState(PLACES[0]);
-  const [dropoff, setDropoff] = useState(PLACES[0]);
+  const [pickup, setPickup]   = useState(AIRPORT);
+  const [dropoff, setDropoff] = useState(AIRPORT);
   const [total, setTotal]     = useState('');
   const [deposit, setDeposit] = useState('');
   const [currency, setCurrency] = useState('DZD');
@@ -201,7 +203,7 @@ export default function ReservationVoucherScreen() {
   const LANGS = [{ id: 'fr', label: 'Français' }, { id: 'ar', label: 'Arabe' }, { id: 'en', label: 'Anglais' }];
   const CURS = [{ id: 'DZD', label: 'DA' }, { id: 'EUR', label: '€' }, { id: 'USD', label: '$' }];
   const placeChips = (val: string, set: (v: string) => void) => (
-    <div style={{ marginTop: 8 }}><Chips items={PLACES.map(p => ({ id: p, label: p }))} value={val as string} onChange={set} /></div>
+    <div style={{ marginTop: 8 }}><Chips items={places().map(p => ({ id: p, label: p }))} value={val as string} onChange={set} /></div>
   );
   const dateIn = { ...inputStyle, colorScheme: 'dark' as const };
 

@@ -1,3 +1,8 @@
+## 2026-12-26 (14) — « connecte TikTok », arabe du site, favoris partout, adresse de l'agence
+- **TikTok** : l'alerte de déconnexion proposait « connecte TikTok », mais rien n'y répondait. La commande existe : codes QR neufs envoyés sur Telegram (4 au plus, 1 min chacun), connexion détectée seule, écran envoyé si TikTok demande une vérification. Cause de la coupure du 26/12 à 16 h 04 : session expirée côté TikTok, 32 jours après la connexion.
+- **Site** : lettres arabes coupées, icônes sur les numéros et sur le texte des formulaires, flèches à l'envers, mots mal traduits. Cœur « favori » sur les fiches voiture, vente, bien et pack ; envoi de la sélection sur WhatsApp. « Agence Hay Badr » n'est plus écrit en dur dans la réservation.
+- **App v445** : le lieu « Agence » du bon de réservation suit l'adresse de MA SOCIÉTÉ.
+
 ## 2026-12-26 (13) — Test client terminé, simulation retirée du site
 - **Site** : le lien secret, le cadre « Mode test » et les fausses réservations n'existent plus ; les ajouts de l'espace client restent.
 - **Dzaryx** : « test client » reste possible sur WhatsApp seulement, sans lien vers le site.
