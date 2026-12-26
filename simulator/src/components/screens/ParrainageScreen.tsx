@@ -4,7 +4,7 @@ import { business, type Referral } from '../../services/api.ts';
 import { T, Screen, PageHeader, HeadBtn, Sheet, Field, inputStyle, Btn, Card, Badge, Empty, KpiGrid, Kpi, SectionTitle, Segmented, Chips, Avatar, tone } from '../ui/Kit.tsx';
 import { SkeletonCards } from '../ui/Premium.tsx';
 import { Ico } from '../ui/Icon.tsx';
-import { useLive, isQuiet } from '../ui/live.ts';
+import { firstLoad, useLive, isQuiet } from '../ui/live.ts';
 
 
 export default function ParrainageScreen() {
@@ -24,7 +24,7 @@ export default function ParrainageScreen() {
     try { const r = await business.referralsList(); setList(r.referrals ?? []); } catch { setList([]); }
     finally { setLoading(false); }
   }, []);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { firstLoad(load); }, [load]);
   useLive(load);
 
   const create = async () => {

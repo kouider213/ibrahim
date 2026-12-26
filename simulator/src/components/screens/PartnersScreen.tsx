@@ -6,7 +6,7 @@ import { SkeletonCards, SearchPill } from '../ui/Premium.tsx';
 import { T, tone, PageHeader, Screen, Segmented, Sheet, Btn, Badge, Empty, HeadBtn, Avatar, waLink } from '../ui/Kit.tsx';
 import { Panel, List, Item, StatStrip, Pill, LinkBtn, QuickActions, More, IconTile } from '../ui/Pro.tsx';
 import { Icon } from '../ui/Icon.tsx';
-import { useLive } from '../ui/live.ts';
+import { firstLoad, useLive } from '../ui/live.ts';
 import { PartnerSheet, OfferSheet, SellSheet, TYPES, STATUS_COL, tInfo, cash, townOf, offerMode, condOf, type Partner, type Offer, type OfferType } from './PartnerForms.tsx';
 
 // PARTENAIRES : ceux avec qui Kouider travaille et tout ce qu'ils proposent (véhicules, immobilier, services, activités).
@@ -42,7 +42,7 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
     try { setList((await apiFetch<{ partners: Partner[] }>('/api/partners')).partners); setErr(''); } catch (e) { setErr(errMsg(e)); }
     if (!isKarim) apiFetch<{ debts: Debt[] }>('/api/partners/debts').then(r => setDebts(r.debts)).catch(() => {});
   }, [isKarim]);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { firstLoad(load); }, [load]);
   useLive(load);
 
   const p = list?.find(x => x.id === openId) ?? null, offer = p?.offers.find(o => o.id === offerId) ?? null;

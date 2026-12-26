@@ -7,7 +7,7 @@ import { business, apiFetch, type Booking, type Car, type ClientOperation, type 
 import { SkeletonCards, SearchPill } from '../ui/Premium.tsx';
 import { T, tone, Screen, PageHeader, HeadBtn, Segmented, Kpi, KpiGrid, Card, Row, Avatar, Badge, Btn, btnStyle, ActionBtn, Empty, Sheet, Field, inputStyle as inputStyleKit, waLink, money } from '../ui/Kit.tsx';
 import { Ico, Icon } from '../ui/Icon.tsx';
-import { useLive, isQuiet } from '../ui/live.ts';
+import { firstLoad, useLive, isQuiet } from '../ui/live.ts';
 
 type ResaMode = 'resa' | 'ops';
 
@@ -86,7 +86,7 @@ export default function BookingsScreen({ onNavigateVoice: _, actor = 'kouider' }
     finally { setLoading(false); }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { firstLoad(load); }, [load]);
   useLive(() => load(search || undefined));
 
   // Load cars when create form opens

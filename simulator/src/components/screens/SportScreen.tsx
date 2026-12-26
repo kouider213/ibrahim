@@ -2,6 +2,7 @@ import { errMsg as errText } from '../../services/errors.ts';
 import { tell, askOk } from '../ui/Dialog.tsx';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { business, type SportOverview, type SportSession, type SportExercise, type SportType } from '../../services/api.ts';
+import { firstLoad, useLive } from '../ui/live.ts';
 import { Hero, StatCard, SkeletonCards } from '../ui/Premium.tsx';
 import { Ico } from '../ui/Icon.tsx';
 import { KpiGrid } from '../ui/Kit.tsx';
@@ -60,7 +61,8 @@ export default function SportScreen({ embedded = false, onLive }: { embedded?: b
   useEffect(() => { onLive?.(!!live); }, [live, onLive]);
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(''), 4000); };
   const load = useCallback(() => business.sport().then(setData).catch(e => setErr(errText(e))), []);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { firstLoad(load); }, [load]);
+  useLive(load);
 
   const act = async (p: Promise<SportOverview>, msg: string) => { try { setData(await p); say(msg); } catch (e) { say(`❌ ${errText(e)}`); } };
   const setting = async (k: 'callBefore' | 'gymCheck', v: boolean) => {

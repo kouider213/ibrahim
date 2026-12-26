@@ -3,7 +3,7 @@ import { business, type SiteReview } from '../../services/api.ts';
 import { T, Screen, PageHeader, HeadBtn, Sheet, Field, inputStyle, Btn, Card, Badge, Empty, KpiGrid, Kpi, SectionTitle, Segmented, Chips, Avatar, tone } from '../ui/Kit.tsx';
 import { SkeletonCards } from '../ui/Premium.tsx';
 import { Ico } from '../ui/Icon.tsx';
-import { useLive, isQuiet } from '../ui/live.ts';
+import { firstLoad, useLive, isQuiet } from '../ui/live.ts';
 
 
 export default function ReviewsScreen() {
@@ -22,7 +22,7 @@ export default function ReviewsScreen() {
     catch { setReviews([]); }
     finally { setLoading(false); }
   }, []);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { firstLoad(load); }, [load]);
   useLive(load);
 
   const setApproved = async (r: SiteReview, approved: boolean) => {

@@ -5,6 +5,7 @@ import { askOk } from '../ui/Dialog.tsx';
 import { errMsg } from '../../services/errors.ts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../../services/api.ts';
+import { firstLoad, useFresh } from '../ui/live.ts';
 import { openClient } from '../ClientSheet.tsx';
 import { T, tone, glass, Badge, SectionTitle, Btn, inputStyle, waLink } from '../ui/Kit.tsx';
 import { Ico, Icon } from '../ui/Icon.tsx';
@@ -221,7 +222,8 @@ export function InboxCard({ tick }: { tick: number }) {
       setItems(r.items); setStats(r.stats); setBad(false);
     }).catch((e: unknown) => { if (!/^API 403/.test(String((e as Error)?.message ?? e))) setBad(true); });
   }, []);
-  useEffect(() => { load(); }, [load, tick]);
+  useEffect(() => { firstLoad(load); }, [load, tick]);
+  useFresh(load);
   // « Répondre » sur la carte « Maintenant » → ce client passe en premier ici
   const [top, setTop] = useState('');
   useEffect(() => { const on = (e: Event) => { setFilter(''); setTop(String((e as CustomEvent).detail)); }; window.addEventListener('dz:inbox:show', on); return () => window.removeEventListener('dz:inbox:show', on); }, []);

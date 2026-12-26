@@ -5,7 +5,7 @@ import { T, PageHeader, Screen, Btn, Sheet, Field, inputStyle, Empty, HeadBtn, w
 import { Panel, List, Item, Pill, Tabs } from '../ui/Pro.tsx';
 import { Icon, type IconName } from '../ui/Icon.tsx';
 import { SearchPill, SkeletonCards } from '../ui/Premium.tsx';
-import { useLive } from '../ui/live.ts';
+import { firstLoad, useLive } from '../ui/live.ts';
 
 // OPTIONS (18/12, Kouider : « rajoute des options auxquelles j'aurais pas pensé, au moins 70 »).
 // Une seule page : on touche, ça répond. Tout est calculé par le serveur (/api/options) et rien n'est jamais envoyé tout seul.
@@ -46,7 +46,7 @@ export default function OptionsScreen() {
   const [open, setOpen] = useState<Opt | null>(null);
 
   const load = useCallback(async () => { try { setD(await apiFetch<Data>('/api/options')); setErr(''); } catch (e) { setErr(errText(e)); } }, []);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { firstLoad(load); }, [load]);
   useLive(load);
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(''), 2600); };
   const pref = async (id: string, body: { fav?: boolean; auto?: Freq | null }) => {

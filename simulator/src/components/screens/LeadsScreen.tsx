@@ -1,6 +1,6 @@
 import { useState, useEffect, type CSSProperties } from 'react';
 import { business, type ClientLead } from '../../services/api.ts';
-import { useLive, isQuiet } from '../ui/live.ts';
+import { firstLoad, useLive, isQuiet } from '../ui/live.ts';
 
 const C = {
   bg: 'var(--dz-bg)', surface: 'var(--dz-surface)', surface2: 'var(--dz-surface2)', border: 'rgba(var(--dz-ink-rgb),0.15)',
@@ -41,7 +41,7 @@ export default function LeadsScreen() {
     try { const r = await business.fetchLeads(); setLeads(r.leads ?? []); }
     catch { setLeads([]); } finally { setLoad(false); }
   };
-  useEffect(() => { void load(); }, []);
+  useEffect(() => { firstLoad(load); }, []);
   useLive(load);
 
   const add = async () => {

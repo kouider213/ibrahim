@@ -4,7 +4,7 @@ import { business, type SaleVehicle, type SiteProperty, type OpportunitiesReport
 import { Hero } from '../ui/Premium.tsx';
 import { Segmented } from '../ui/Kit.tsx';
 import { Ico, Label } from '../ui/Icon.tsx';
-import { useLive, isQuiet } from '../ui/live.ts';
+import { firstLoad, useLive, isQuiet } from '../ui/live.ts';
 
 const OPP_META: Record<string, { icon: string; label: string }> = {
   location: { icon: '🔑', label: 'Location' },
@@ -101,7 +101,7 @@ export default function DealsScreen() {
       setProps((p.properties ?? []).filter(x => x.transaction === 'vente'));
     } finally { setLoad(false); }
   };
-  useEffect(() => { void load(); }, []);
+  useEffect(() => { firstLoad(load); }, []);
   useLive(load);
 
   const addFiles = async (files: File[]) => {

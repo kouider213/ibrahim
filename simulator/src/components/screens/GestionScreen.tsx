@@ -5,7 +5,7 @@ import { apiFetch } from '../../services/api.ts';
 import { T, PageHeader, Screen, Segmented, Btn, Sheet, Field, inputStyle, Badge, Empty, HeadBtn, Avatar, waLink } from '../ui/Kit.tsx';
 import { Panel, List, Item, StatStrip, Choice, Pill, LinkBtn, More, IconTile } from '../ui/Pro.tsx';
 import { SkeletonCards } from '../ui/Premium.tsx';
-import { useLive } from '../ui/live.ts';
+import { firstLoad, useLive } from '../ui/live.ts';
 
 // GESTION DE BIENS (04/12, Kouider) : les propriétaires qui veulent nous confier leur appartement / maison.
 // Grille (modifiable, connue de Dzaryx partout), simulateur « combien je gagne », message prêt FR / darija / arabe,
@@ -55,7 +55,7 @@ export default function GestionScreen() {
     try { const r = await apiFetch<{ grille: Grille; prospects: Prospect[] }>('/api/gestion'); setG(r.grille); setPs(r.prospects); setErr(''); }
     catch (e) { setErr(errMsg(e)); }
   }, []);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { firstLoad(load); }, [load]);
   useLive(load);
 
   const simBody = () => ({ biens: Number(biens) || 1, prixNuit: Number(prix.replace(/\s/g, '')) || 0, occupation: occ, devise });

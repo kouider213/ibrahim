@@ -4,7 +4,7 @@ import { business, type CashEntry } from '../../services/api.ts';
 import { T, Screen, PageHeader, HeadBtn, Sheet, Field, inputStyle, Btn, Card, Badge, Empty, KpiGrid, Kpi, SectionTitle, Segmented, Chips, Avatar, tone } from '../ui/Kit.tsx';
 import { SkeletonCards } from '../ui/Premium.tsx';
 import { Ico } from '../ui/Icon.tsx';
-import { useLive, isQuiet } from '../ui/live.ts';
+import { firstLoad, useLive, isQuiet } from '../ui/live.ts';
 
 const CATS = ['location', 'vente', 'immo', 'import', 'carburant', 'entretien', 'salaire', 'autre'];
 const CAT_ICON: Record<string, string> = { location: '🚗', vente: '🏷️', immo: '🏠', import: '🚢', carburant: '⛽', entretien: '🔧', salaire: '👷', autre: '📌' };
@@ -29,7 +29,7 @@ export default function CaisseScreen() {
     catch { setEntries([]); }
     finally { setLoading(false); }
   }, []);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { firstLoad(load); }, [load]);
   useLive(load);
 
   const add = async () => {

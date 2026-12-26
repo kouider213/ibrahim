@@ -6,7 +6,7 @@ import { T, PageHeader, Screen, Segmented, Btn, Sheet, Field, inputStyle, Badge,
 import { Panel, List, Item, StatStrip, Pill, LinkBtn, Meter } from '../ui/Pro.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { SkeletonCards } from '../ui/Premium.tsx';
-import { useLive } from '../ui/live.ts';
+import { firstLoad, useLive } from '../ui/live.ts';
 import PhonesList, { type ExtraPhone } from './PhonesSheet.tsx';
 import WaNumberSheet, { loadWa, waStatus, type WaLink } from './WaNumberSheet.tsx';
 
@@ -70,7 +70,7 @@ export default function SocieteScreen() {
 
   const put = (r: View) => { setV(r); if (r.contact) saveContact(r.contact); };
   const load = useCallback(async () => { try { put(await apiFetch<View>('/api/company')); setErr(''); } catch (e) { setErr(errMsg(e)); } loadWa().then(setWa).catch(() => {}); }, []);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { firstLoad(load); }, [load]);
   useLive(load);
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(''), 3200); };
 

@@ -7,7 +7,7 @@ import { T, tone, PageHeader, Chips, Kpi, KpiGrid, Badge, Btn, Sheet, Field, inp
 import { More } from '../ui/Pro.tsx';
 import PhotoGallery from '../ui/PhotoGallery.tsx';
 import { CityPicks } from '../ui/CityPicks.tsx';
-import { useLive, isQuiet } from '../ui/live.ts';
+import { firstLoad, useLive, isQuiet } from '../ui/live.ts';
 
 // 29/11 : VENTE AUTO = page à part (avant : onglet du PARC + doublon dans ACHAT). Voitures à vendre sur
 // fikconciergerie.com/vente-voitures. « Vendue » note le bénéfice (Mon argent + partage Karim, sauf affaire avec Houari).
@@ -49,7 +49,7 @@ export default function VenteAutoScreen({ actor = 'kouider' }: { actor?: string 
     if (!isQuiet()) setLoading(true);
     try { setItems((await business.fetchVehiclesForSale()).vehicles ?? []); } catch { say('❌ Chargement impossible'); } finally { setLoading(false); }
   };
-  useEffect(() => { void load(); }, []);
+  useEffect(() => { firstLoad(load); }, []);
   useLive(load);
 
   const counts = useMemo(() => ({

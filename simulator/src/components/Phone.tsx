@@ -204,7 +204,8 @@ export default function Phone() {
     return () => { window.removeEventListener('popstate', onPop); window.removeEventListener('dz:client', onClient as EventListener); window.removeEventListener('dz:go', onGo as EventListener); };
   }, [goBack, setPage]);
   const [clientRef, setClientRef] = useState<ClientRef | null>(null);
-  const [reloads, setReloads] = useState(0);   // « Réessayer » : la page se recharge en entier
+  const [reloads, setReloads] = useState(0);   // « Réessayer » ou accès refusé : la page se recharge en entier
+  useEffect(() => { const on = () => setReloads(n => n + 1); window.addEventListener('dz:denied', on); return () => window.removeEventListener('dz:denied', on); }, []);
   const [showOnboard, setShowOnboard] = useState<boolean>(() => { try { return !localStorage.getItem('dz:onboarded'); } catch { return false; } });
   // 29/11 visite guidée (1er lancement de Karim, ?tour=1, ou « Revoir la visite » dans Réglages)
   const [showTour, setShowTour] = useState<boolean>(() => { try { return new URLSearchParams(window.location.search).get('tour') === '1'; } catch { return false; } });

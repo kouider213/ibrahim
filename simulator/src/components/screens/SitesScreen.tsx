@@ -5,7 +5,7 @@ import { business, type ClientSiteRow, type SitesOverview, type SiteMessage, typ
 import { Hero, StatCard, SkeletonCards, SearchPill } from '../ui/Premium.tsx';
 import { Ico, Label } from '../ui/Icon.tsx';
 import { KpiGrid, miniBtn } from '../ui/Kit.tsx';
-import { useLive } from '../ui/live.ts';
+import { firstLoad, useLive } from '../ui/live.ts';
 
 // Sites clients (FIK Sites) : démos depuis Google Maps → vrais sites, espace client du patron, abonnements payés à la
 // main, noms de domaine, réservations/messages reçus par les sites. Mêmes actions que l'outil vocal manage_client_site.
@@ -44,7 +44,7 @@ export default function SitesScreen() {
     try { setData(await business.sitesOverview()); } catch { /* garde l'ancien affichage */ }
     finally { setLoading(false); }
   }, []);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { firstLoad(load); }, [load]);
   useLive(load);
 
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(''), 5000); };

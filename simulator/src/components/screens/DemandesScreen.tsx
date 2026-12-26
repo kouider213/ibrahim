@@ -1,14 +1,14 @@
 import { AssocBtn } from '../AssocShare.tsx';
 import { errMsg } from '../../services/errors.ts';
 import { useState, useEffect, useCallback } from 'react';
-import { BACKEND_URL, getToken, getSimActor } from '../../services/api.ts';
+import { apiFetch, getSimActor } from '../../services/api.ts';
 import { SkeletonCards } from '../ui/Premium.tsx';
 import { T, Screen, PageHeader, HeadBtn, Chips, Segmented, Card, Badge, Avatar, Btn, btnStyle, Empty, Sheet, Field, inputStyle } from '../ui/Kit.tsx';
 import { Ico } from '../ui/Icon.tsx';
 import { More } from '../ui/Pro.tsx';
 import { askOk } from '../ui/Dialog.tsx';
 import { GainSheet, type GainCat, type GainRef } from './GainSheet.tsx';
-import { useLive, isQuiet } from '../ui/live.ts';
+import { firstLoad, useLive, isQuiet } from '../ui/live.ts';
 
 interface Demande {
   id: string;
@@ -90,20 +90,7 @@ const SRC: Record<Demande['source'], { label: string; color: string; icon: strin
 const LANG_FLAG: Record<string, string> = { fr: '🇫🇷', ar: '🇩🇿', en: '🇬🇧' };
 const SITE = 'https://fikconciergerie.com';
 
-async function apiFetch<T>(path: string): Promise<T> {
-  const res = await fetch(`${BACKEND_URL}${path}`, { headers: { 'Authorization': `Bearer ${getToken()}` } });
-  if (!res.ok) throw new Error(`API ${res.status}`);
-  return res.json() as Promise<T>;
-}
-async function postJson<T>(path: string, body: unknown): Promise<T> {
-  const res = await fetch(`${BACKEND_URL}${path}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${getToken()}` },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) throw new Error(`API ${res.status}`);
-  return res.json() as Promise<T>;
-}
+const postJson = <T,>(path: string, body: unknown): Promise<T> => apiFetch<T>(path, { method: 'POST', body: JSON.stringify(body) });
 const rawId = (id: string) => id.replace(/^(booking|dossier|import|lead|whatsapp|tiktok)-/, '');
 
 export default function DemandesScreen() {
@@ -175,7 +162,7 @@ export default function DemandesScreen() {
     } finally { setLoading(false); }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { firstLoad(load); }, [load]);
   useLive(load);
 
   const open = demandes.filter(d => !isClosed(d));
@@ -313,7 +300,7 @@ export default function DemandesScreen() {
                   <Avatar {...(/^\+?[\d\s.()-]+$/.test(d.client_name || 'C') ? { icon: '👤' } : { name: d.client_name || 'Client' })} color={s.color} size={36} />
                   <div style={{ minWidth: 0, flex: 1 }}>
                     <div style={{ fontSize: 14, fontWeight: 600, color: T.text }}>{d.client_name || 'Client'}</div>
-                    <div style={{ fontSize: 13, color: T.muted }}>{[d.client_phone && d.client_phone.replace(/\D/g, '') === (d.client_name ?? '').replace(/\D/g, '') ? '' : d.client_phone || 'pas de téléphone', d.meta].filter(Boolean).join(' · ')}</div>
+                    <div style={{ fontSize: 13, color: T.muted }}>{[d.client_phone && d.client_phone.replace(/\D/g, '') === (d.client_name ?? '').replace(/\D/g, '') ? '' : d.client_phone || 'pas de téléphone', d.meta?.replace(/\b(\d{4})-(\d\d)-(\d\d)\b/g, '$3/$2/$1')].filter(Boolean).join(' · ')}</div>
                   </div>
                 </div>
 

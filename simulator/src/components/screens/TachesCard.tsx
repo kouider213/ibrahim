@@ -4,6 +4,7 @@
 import { errMsg } from '../../services/errors.ts';
 import { useCallback, useEffect, useState } from 'react';
 import { apiFetch, getAssoc } from '../../services/api.ts';
+import { firstLoad, useFresh } from '../ui/live.ts';
 import { T, tone, glass, Badge, SectionTitle, inputStyle, waLink } from '../ui/Kit.tsx';
 import { Ico, Icon } from '../ui/Icon.tsx';
 
@@ -125,7 +126,8 @@ export function TachesCard({ tick }: { tick?: number }) {
     try { setData(await apiFetch<Data>('/api/taches')); setBad(false); }
     catch (e) { if (/403|Réservé/.test(String(e))) setHidden(true); else setBad(true); }
   }, []);
-  useEffect(() => { void load(); }, [load, tick]);
+  useEffect(() => { firstLoad(load); }, [load, tick]);
+  useFresh(load);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 2600); return () => clearTimeout(t); }, [toast]);
 
   const act = async (id: string, action: string, extra: Record<string, unknown> = {}) => {
@@ -228,7 +230,8 @@ export function TachesFikCard({ tick }: { tick?: number }) {
   const [data, setData] = useState<Pick<Data, 'today' | 'late' | 'upcoming' | 'nodate' | 'done'> | null>(null);
   const [err, setErr] = useState('');
   const load = useCallback(() => apiFetch<NonNullable<typeof data>>('/api/taches').then(setData).catch(() => setData(null)), []);
-  useEffect(() => { void load(); }, [load, tick]);
+  useEffect(() => { firstLoad(load); }, [load, tick]);
+  useFresh(load);
   const list = data ? [...data.late, ...data.today, ...data.upcoming, ...data.nodate, ...data.done] : [];
   if (!list.length) return null;
   const toggle = async (t: Task) => {

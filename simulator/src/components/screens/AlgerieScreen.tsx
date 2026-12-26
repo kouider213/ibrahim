@@ -7,7 +7,7 @@ import { T, tone, Btn, PageHeader, Screen, Sheet, Toggle, HeadBtn } from '../ui/
 import { Item, List, Panel, Tabs, IconTile } from '../ui/Pro.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { SkeletonCards } from '../ui/Premium.tsx';
-import { useLive } from '../ui/live.ts';
+import { firstLoad, useLive } from '../ui/live.ts';
 
 interface Partner { id: string; cat: string; label: string; name: string; addr: string; lat: number; lng: number; rating: number; n: number; phone: string; site: string; score: number; verdict: 'fort' | 'a_voir'; why: string[]; risk: string[]; gain: string; pitch: string; km: number | null }
 interface Idea { id: string; title: string; why: string; min: number; page?: string; near?: boolean }
@@ -32,7 +32,7 @@ export default function AlgerieScreen() {
   const [open, setOpen] = useState<Partner | null>(null);
   const say = (m: string) => { setToast(m); setTimeout(() => setToast(''), 3400); };
   const load = useCallback(() => apiFetch<View>('/api/algerie').then(r => { setV(r); setBad(false); }).catch(() => setBad(true)), []);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { firstLoad(load); }, [load]);
   useLive(load);
   const act = async (action: string, extra: Record<string, unknown> = {}) => {
     setBusy(action + String(extra['key'] ?? extra['id'] ?? ''));

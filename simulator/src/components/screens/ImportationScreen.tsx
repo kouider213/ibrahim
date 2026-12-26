@@ -6,7 +6,7 @@ import { T, PageHeader, Screen, Segmented, Btn, Sheet, Field, inputStyle, Badge,
 import { Panel, List, Item, StatStrip, Pill, LinkBtn, Meter, Choice, More } from '../ui/Pro.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { SkeletonCards } from '../ui/Premium.tsx';
-import { useLive } from '../ui/live.ts';
+import { firstLoad, useLive } from '../ui/live.ts';
 import { GainSheet } from './GainSheet.tsx';
 
 // IMPORTATION (26/12, Kouider) : chaque voiture importée, de la demande à la livraison. L'étape et le lien de suivi sont vus par le client (site) ;
@@ -41,7 +41,7 @@ export default function ImportationScreen() {
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const say = (t: string) => { setToast(t); clearTimeout(timer.current); timer.current = setTimeout(() => setToast(''), 3000); };
   const load = useCallback(async () => { try { setV(await apiFetch<View>('/api/importation')); setErr(''); } catch (e) { setErr(errMsg(e)); } }, []);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { firstLoad(load); }, [load]);
   useLive(load);
   useEffect(() => {
     if (!c.price.trim()) { setR(null); return; }
