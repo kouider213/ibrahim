@@ -1,4 +1,5 @@
 import { io, Socket } from 'socket.io-client';
+import { instantRead, noteWrite } from './instant.ts';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const _env = (import.meta as any).env as Record<string, string> ?? {};
@@ -227,7 +228,17 @@ export interface CoachOverview {
 
 const GET_TIMEOUT_MS = 20_000;
 
-export async function apiFetch<T>(path: string, options: RequestInit = {}, _attempt = 0): Promise<T> {
+export function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const isGet = !options.method || options.method.toUpperCase() === 'GET';
+  if (!isGet) { noteWrite(path); return netFetch<T>(path, options).finally(() => noteWrite(path)); }
+  if (!options.signal && _actor === 'kouider') {
+    const r = instantRead<T>(path, () => readOfflineCache<T>(path), () => netFetch<T>(path, options), () => { try { localStorage.removeItem(OFFLINE_PREFIX + path); } catch { /* privé */ } });
+    if (r) return r;
+  }
+  return netFetch<T>(path, options);
+}
+
+async function netFetch<T>(path: string, options: RequestInit = {}, _attempt = 0): Promise<T> {
   const isGet = !options.method || options.method.toUpperCase() === 'GET';
   let res: Response;
   // Une lecture bloquée (réseau mobile qui décroche, serveur qui redémarre) ne doit pas laisser la page charger à l'infini
@@ -247,7 +258,7 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}, _atte
   } catch (netErr) {
     // Backend injoignable (réseau/down) → bascule sur le backup et retente
     if (_attempt < _BACKENDS.length - 1 && await switchIfNextAlive()) {
-      return apiFetch<T>(path, options, _attempt + 1);
+      return netFetch<T>(path, options, _attempt + 1);
     }
     // Hors-ligne : resert la dernière donnée connue pour les lectures
     if (isGet) {
@@ -261,10 +272,10 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}, _atte
   }
   // 502/503/504 = backend mort derrière le proxy → même bascule
   if ([502, 503, 504].includes(res.status) && _attempt < _BACKENDS.length - 1 && await switchIfNextAlive()) {
-    return apiFetch<T>(path, options, _attempt + 1);
+    return netFetch<T>(path, options, _attempt + 1);
   }
   // 18/12 : trop de lectures d'un coup → on attend un peu et on réessaie une fois, sans rien afficher
-  if (res.status === 429 && isGet && _attempt < 5) { await new Promise(r => setTimeout(r, Math.min(8, Number(res.headers.get('Retry-After')) || 4) * 1000)); return apiFetch<T>(path, options, 5); }
+  if (res.status === 429 && isGet && _attempt < 5) { await new Promise(r => setTimeout(r, Math.min(8, Number(res.headers.get('Retry-After')) || 4) * 1000)); return netFetch<T>(path, options, 5); }
   if (!res.ok) {
     if (res.status === 401 || res.status === 403) signalAuthExpired();
     // 27/11 (Kouider : « personne ne doit le voir à part moi ») : un accès REFUSÉ ne ressert jamais la copie gardée

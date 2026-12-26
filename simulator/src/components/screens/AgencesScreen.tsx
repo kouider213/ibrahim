@@ -8,7 +8,7 @@ import { SearchPill, SkeletonCards } from '../ui/Premium.tsx';
 import { askChoice, askOk } from '../ui/Dialog.tsx';
 import { CondSheet, type CondTarget } from './CondSheet.tsx';
 import { CityContent, GoalsSheet, PartnerSheet, karimOf, karimLabel, type KarimMode } from './AgencyCity.tsx';
-import { useLive } from '../ui/live.ts';
+import { firstLoad, useLive } from '../ui/live.ts';
 
 // AGENCES (19/12, Kouider : « on va se développer de partout, il faut déjà tout préparer »).
 // Une ville se prépare ici en privé : infos, voitures, vérifications. Les clients ne la voient qu'une fois ouverte.
@@ -31,7 +31,7 @@ export default function AgencesScreen() {
 
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(''), 3500); };
   const load = useCallback(() => { agencies.view().then(x => { setV(x); setErr(''); }).catch(e => setErr(errMsg(e))); }, []);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { firstLoad(load); }, [load]);
   useLive(load);
   /** Chaque action renvoie la liste à jour. */
   const run = async (f: () => Promise<AgenciesView>, ok: string): Promise<boolean> => {

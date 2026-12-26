@@ -2,6 +2,7 @@ import { askOk } from '../ui/Dialog.tsx';
 import { errMsg } from '../../services/errors.ts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../../services/api.ts';
+import { firstLoad, useLive } from '../ui/live.ts';
 import { T, PageHeader, Screen, SectionTitle, Badge, Empty, glass, HeadBtn, Btn, Sheet, Field, inputStyle, money } from '../ui/Kit.tsx';
 import { SkeletonCards } from '../ui/Premium.tsx';
 
@@ -38,7 +39,8 @@ export default function VoyagesScreen() {
   const load = useCallback(async () => {
     try { const r = await apiFetch<{ voyages: Voyage[] }>('/api/mon-argent/voyages'); setList(r.voyages); return r.voyages; } catch { setList(l => l ?? []); return []; }
   }, []);
-  useEffect(() => { void load(); return () => { if (timer.current) window.clearInterval(timer.current); }; }, [load]);
+  useLive(load);
+  useEffect(() => { firstLoad(load); return () => { if (timer.current) window.clearInterval(timer.current); }; }, [load]);
   // Un plan en préparation → on revérifie toutes les 10 s
   useEffect(() => {
     if (timer.current) { window.clearInterval(timer.current); timer.current = null; }

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { ClientName } from '../ClientSheet.tsx';
 import { business, apiFetch, getSimActor, type RevenueSummary, type FinancialReport, type FinancialBooking, type ProfitLedger, getAssoc } from '../../services/api.ts';
+import { firstLoad, isQuiet, useLive } from '../ui/live.ts';
 import { SkeletonCards } from '../ui/Premium.tsx';
 import { T, tone, Screen, PageHeader, Segmented, Kpi, KpiGrid, Card, Row, Avatar, Badge, Btn, SectionTitle, Empty, money, Sheet, Field, inputStyle } from '../ui/Kit.tsx';
 import { Ico } from '../ui/Icon.tsx';
@@ -30,8 +31,7 @@ export default function RevenueScreen({ actor = 'kouider' }: { actor?: string })
   const isCurrentMonth = viewYear === now.getFullYear() && viewMonth === (now.getMonth() + 1);
 
   const load = async () => {
-    setLoad(true);
-    setRev(null); setReport(null); setAnnualReport(null);
+    if (!isQuiet()) { setLoad(true); setRev(null); setReport(null); setAnnualReport(null); }
     try {
       if (!isHouari && actor !== 'karim') business.fetchLedger().then(setLedger).catch(() => setLedger(null));
       const [revRes, repRes, annRes] = await Promise.allSettled([
@@ -46,7 +46,8 @@ export default function RevenueScreen({ actor = 'kouider' }: { actor?: string })
     finally { setLoad(false); }
   };
 
-  useEffect(() => { void load(); }, [viewYear, viewMonth]);
+  useEffect(() => { firstLoad(load); }, [viewYear, viewMonth]);
+  useLive(load);
 
   const prevMonth = () => {
     if (viewMonth === 1) { setViewYear(y => y - 1); setViewMonth(12); }

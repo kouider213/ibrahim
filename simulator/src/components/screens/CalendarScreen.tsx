@@ -4,7 +4,7 @@ import { SkeletonCards } from '../ui/Premium.tsx';
 import { T, tone, Screen, PageHeader, HeadBtn, Segmented, Badge, Btn, Sheet, Field, Toggle, inputStyle as kitInput } from '../ui/Kit.tsx';
 import { Panel, List, Item, IconTile, StatStrip, Pill } from '../ui/Pro.tsx';
 import { Icon } from '../ui/Icon.tsx';
-import { useLive, isQuiet } from '../ui/live.ts';
+import { firstLoad, useLive, isQuiet } from '../ui/live.ts';
 
 type Source = 'fik' | 'kouider' | 'houari';
 type Filter = 'all' | Source;
@@ -98,7 +98,7 @@ export default function CalendarScreen() {
     }
   };
 
-  useEffect(() => { void load(); }, []);
+  useEffect(() => { firstLoad(load); }, []);
   useLive(load);
 
   const year      = viewDate.getFullYear();

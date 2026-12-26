@@ -7,7 +7,7 @@ import { T, tone, PageHeader, Screen, Segmented, Btn, Sheet, Field, inputStyle, 
 import { Panel, List, Item, StatStrip, Choice, Pill, LinkBtn, More, IconTile } from '../ui/Pro.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { SkeletonCards } from '../ui/Premium.tsx';
-import { useLive } from '../ui/live.ts';
+import { firstLoad, useLive } from '../ui/live.ts';
 
 // MES BIENS (04/12, Kouider) : à moi ou en association, avec dépenses, recettes, documents et ce que je garde vraiment.
 // 26/12 : tout se modifie et s'efface ; changer de propriétaire met d'accord PARC, IMMOBILIER et PARTENAIRES. PRIVÉ : /api/biens. Aucun montant ici.
@@ -47,7 +47,7 @@ export default function BiensScreen() {
   const set = (k: string, v: string) => setF(x => ({ ...x, [k]: v }));
 
   const load = useCallback(async () => { try { setO(await apiFetch<Ov>('/api/biens')); setErr(''); } catch (e) { setErr(errMsg(e)); } }, []);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { firstLoad(load); }, [load]);
   useLive(load);
   const open = o?.assets.find(a => a.key === openKey) ?? null;
 

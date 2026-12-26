@@ -9,7 +9,7 @@ import { SkeletonCards } from '../ui/Premium.tsx';
 import { DepartCard } from './DepartPlan.tsx';
 import { ProdTag, type StockOv } from './StockScreen.tsx';
 import { GainSheet } from './GainSheet.tsx';
-import { useLive } from '../ui/live.ts';
+import { firstLoad, useLive } from '../ui/live.ts';
 
 // MON ARGENT (27/11) : tout l'argent de Kouider hors salaire — snus (à la pièce), appartement (prix client − propriétaire),
 // vente de voiture, autre / heures sup + bénéfice FIK automatique. Soldes, graphiques, départ pour Oran, 20 repères, conseiller.
@@ -107,7 +107,7 @@ export default function MonArgentScreen() {
   const load = useCallback(async () => {
     try { setO(await apiFetch<MonArgent>('/api/mon-argent')); setErr(''); } catch (e) { setErr(errMsg(e)); }
   }, []);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { firstLoad(load); }, [load]);
   useLive(load);
 
   const post = async (path: string, body: unknown, ok: (r: { message?: string; overview?: MonArgent; answer?: string }) => void) => {

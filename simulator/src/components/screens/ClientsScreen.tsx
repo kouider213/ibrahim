@@ -6,7 +6,7 @@ import { business, type ClientSummary, type ClientIntelligence, type ClientOpera
 import { SkeletonCards, SearchPill } from '../ui/Premium.tsx';
 import { T, PageHeader, btnStyle, glass, tone, Avatar, Chips, waLink, CountUp } from '../ui/Kit.tsx';
 import { Ico, Icon } from '../ui/Icon.tsx';
-import { useLive, isQuiet } from '../ui/live.ts';
+import { firstLoad, useLive, isQuiet } from '../ui/live.ts';
 
 // Libellés français des statuts (les valeurs envoyées au serveur restent en anglais)
 const FR: Record<string, string> = { CONFIRMED: 'Confirmée', PENDING: 'En attente', ACTIVE: 'En cours', COMPLETED: 'Terminée', REJECTED: 'Refusée', CANCELLED: 'Annulée', UNPAID: 'À payer', PARTIAL: 'Acompte', PAID: 'Payé',
@@ -104,7 +104,7 @@ export default function ClientsScreen() {
       setOps(opMap);
     } finally { setLoad(false); }
   };
-  useEffect(() => { void load(); }, []);
+  useEffect(() => { firstLoad(load); }, []);
   useLive(load);
 
   const [scanning, setScanning] = useState<string | null>(null);

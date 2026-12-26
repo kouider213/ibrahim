@@ -10,7 +10,7 @@ import { business, getOrCreateSessionId, type SiteProperty, getAssoc, apiFetch }
 import { InspectionModal } from './FleetScreen.tsx';
 import { Ico, Label } from '../ui/Icon.tsx';
 import { CityPicks } from '../ui/CityPicks.tsx';
-import { useLive, isQuiet } from '../ui/live.ts';
+import { firstLoad, useLive, isQuiet } from '../ui/live.ts';
 
 // ── Palette sombre premium (cartes sur obsidian + accent bleu) ──
 const C = {
@@ -158,7 +158,7 @@ export default function ImmoProScreen({ actor = 'kouider' }: { actor?: string })
       setEditId(p.id); setPhotos([]); setShow(true);
     } catch (e) { flash(`❌ ${errMsg(e)}`); } finally { setBusy(null); }
   };
-  useEffect(() => { void load(); }, []);
+  useEffect(() => { firstLoad(load); }, []);
   useLive(load);
 
   const nq = q.trim().toLowerCase();

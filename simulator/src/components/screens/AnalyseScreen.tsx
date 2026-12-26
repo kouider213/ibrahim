@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from '../../services/api.ts';
 import { T, PageHeader, Screen, SectionTitle, Badge, Empty, glass, HeadBtn } from '../ui/Kit.tsx';
 import { SkeletonCards } from '../ui/Premium.tsx';
-import { useLive, isQuiet } from '../ui/live.ts';
+import { firstLoad, useLive, isQuiet } from '../ui/live.ts';
 
 // MON ANALYSE (27/11) : objectifs calculés sur ses données + 20 options « si tu fais ça → tu atteins ça au lieu de ça »
 // + « Mon avis ». PRIVÉ : tout vient de /api/mon-argent/analyse (compte Kouider seulement).
@@ -34,7 +34,7 @@ export default function AnalyseScreen() {
     finally { setLoading(false); }
     apiFetch<{ text: string }>(`/api/mon-argent/analyse/avis${force ? '?force=1' : ''}`).then(r => setAvis(r.text || '')).catch(() => setAvis(''));
   }, []);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { firstLoad(load); }, [load]);
   useLive(load);
   // « Je le fais » = engagement gardé sur le serveur : Dzaryx le voit et t'encourage dessus
   const toggle = (id: string) => {

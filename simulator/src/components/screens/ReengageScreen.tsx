@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { openClient, ClientName } from '../ClientSheet.tsx';
 import { business } from '../../services/api.ts';
+import { firstLoad, isQuiet, useLive } from '../ui/live.ts';
 import { T, Screen, PageHeader, Segmented, Row, Avatar, Btn, Empty, Kpi, KpiGrid } from '../ui/Kit.tsx';
 import { SkeletonCards } from '../ui/Premium.tsx';
 import { Ico } from '../ui/Icon.tsx';
@@ -13,11 +14,12 @@ export default function ReengageScreen() {
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async (m: number) => {
-    setLoading(true);
+    if (!isQuiet()) setLoading(true);
     try { const r = await business.insightsReengage(m); setList(r.dormant ?? []); } catch { setList([]); }
     finally { setLoading(false); }
   }, []);
-  useEffect(() => { void load(months); }, [load, months]);
+  useEffect(() => { firstLoad(() => load(months)); }, [load, months]);
+  useLive(() => load(months));
 
   const wa = (d: D) => {
     const p = (d.phone || '').replace(/\D/g, ''); if (!p) return;

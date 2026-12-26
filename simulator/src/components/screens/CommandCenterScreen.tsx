@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { openClient } from '../ClientSheet.tsx';
+import { firstLoad, isQuiet, useFresh } from '../ui/live.ts';
 import { business, apiFetch, type TodayItem, type Booking, type ProfitLedger, getAssoc } from '../../services/api.ts';
 import { SkeletonCards } from '../ui/Premium.tsx';
 import { MonArgentMini } from './MonArgentMini.tsx';
@@ -139,7 +140,8 @@ export default function CommandCenterScreen({ actor = 'kouider' }: { actor?: str
   }, []);
 
   const load = useCallback(async () => {
-    setLoading(true);
+    const quiet = isQuiet();   // mise à jour silencieuse : les cartes du bas ont leur propre lecture
+    if (!quiet) setLoading(true);
     const now = new Date();
     if (!isK) {
     business.fetchLedger().then(setLedger).catch(() => {});
@@ -149,11 +151,12 @@ export default function CommandCenterScreen({ actor = 'kouider' }: { actor?: str
     business.fetchBookings().then(r => setBks(r.bookings ?? [])).catch(() => {});
     apiFetch<{ events: CalEv[] }>('/api/calendar/all?actor=kouider').then(r => { const t = ymd(); setEvs((r.events ?? []).filter(e => e.source === 'fik' && evDay(e) === t)); }).catch(() => {});
     if (!isK) void loadNow();
-    setTick(x => x + 1);
+    if (!quiet) setTick(x => x + 1);
     try { setD(await business.insightsToday()); } catch { setD(null); }
     finally { setLoading(false); }
   }, [isK, loadNow]);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { firstLoad(load); }, [load]);
+  useFresh(load);
   // 20/12 : une tâche cochée ou un client traité plus bas → « Maintenant » et « Ta journée » suivent ; réglé depuis « Maintenant » → les cartes suivent
   useEffect(() => {
     if (isK) return;

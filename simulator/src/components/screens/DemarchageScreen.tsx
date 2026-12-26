@@ -7,7 +7,7 @@ import { T } from '../ui/Kit.tsx';
 import { StatStrip } from '../ui/Pro.tsx';
 import { Ico, Label } from '../ui/Icon.tsx';
 import { miniBtn } from '../ui/Kit.tsx';
-import { useLive } from '../ui/live.ts';
+import { firstLoad, useLive } from '../ui/live.ts';
 
 const C = {
   bg: 'var(--dz-bg)', surface: 'var(--dz-card)', border: 'var(--dz-card-line)',
@@ -70,7 +70,7 @@ export default function DemarchageScreen({ onOpen }: { onOpen?: (page: string) =
     try { setData(await business.prospectsOverview()); } catch { /* garde l'ancien affichage */ }
     finally { setLoading(false); }
   }, []);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { firstLoad(load); }, [load]);
   useLive(load);
 
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(''), 3500); };
@@ -285,8 +285,8 @@ function ReplyCard({ p, onSend, onDismiss, onDevis }: { p: ProspectRow; onSend: 
       {showMail && <div style={{ fontSize: 13, lineHeight: 1.45, whiteSpace: 'pre-wrap', background: 'rgba(var(--dz-ink-rgb),0.03)', borderRadius: 9, padding: 9, marginBottom: 9, maxHeight: 220, overflowY: 'auto' }}>{p.last_reply_text}</div>}
       {!!p.proposed_slots?.length && <div style={{ fontSize: 12.5, color: C.accent, marginBottom: 6 }}><Ico e="📅" />Créneaux libres proposés : {p.proposed_slots.map(fmtSlot).join(' · ')}</div>}
       <div style={{ fontSize: 12.5, color: C.muted, marginBottom: 4 }}>Réponse préparée par Dzaryx (tu peux la modifier) :</div>
-      <textarea value={text} onChange={e => { setText(e.target.value); setConfirm(false); }} rows={7}
-        style={{ width: '100%', boxSizing: 'border-box', background: 'var(--dz-surface)', color: C.text, border: `1px solid ${C.border}`, borderRadius: 9, padding: 9, fontSize: 13.5, fontFamily: C.font, lineHeight: 1.45, resize: 'vertical' }} />
+      <textarea value={text} onChange={e => { setText(e.target.value); setConfirm(false); }} rows={7} aria-label="Réponse au client"
+        style={{ width: '100%', boxSizing: 'border-box', background: 'var(--dz-surface)', color: C.text, border: `1px solid ${C.border}`, borderRadius: 9, padding: 9, fontSize: 16, fontFamily: C.font, lineHeight: 1.45, resize: 'vertical' }} />
       <div style={{ display: 'flex', gap: 7, marginTop: 8 }}>
         {confirm
           ? <button onClick={() => onSend(text)} style={btn(C.accent, '#ffffff')}>Oui, envoyer à {p.company}</button>

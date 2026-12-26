@@ -5,7 +5,7 @@ import { business, type BillingRow, type BillingOverview } from '../../services/
 import { Hero, StatCard, SkeletonCards } from '../ui/Premium.tsx';
 import { Ico } from '../ui/Icon.tsx';
 import { KpiGrid, T, Toggle, miniBtn } from '../ui/Kit.tsx';
-import { useLive } from '../ui/live.ts';
+import { firstLoad, useLive } from '../ui/live.ts';
 
 // « À PAYER » : tout ce qu'il faut payer pour garder Dzaryx actif. Railway et le domaine sont lus en direct,
 // le reste se remplit ici (date, montant, solde après recharge). Dzaryx prévient à J-7, J-3, J-1, le jour J.
@@ -43,7 +43,7 @@ export default function PaiementsScreen() {
     try { setData(await business.billing()); } catch { /* garde l'ancien affichage */ }
     finally { setLoading(false); }
   }, []);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { firstLoad(load); }, [load]);
   useLive(load);
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(''), 3500); };
   const act = async (fn: () => Promise<{ message?: string }>) => {

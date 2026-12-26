@@ -3,6 +3,11 @@
 - Vraie cause (`guardian-ops.ts`) : « je suis encore… » comptait comme un reproche. `isReproach()` : « encore » et « oublié » ne comptent que s'ils visent Dzaryx.
 - `critique()` : chaque bug ou règle doit citer une phrase réelle de Kouider, vérifiée par le code (`quotedByKouider`) ; un changement de sujet ou un résumé n'est plus un bug. La phrase est jointe à la tâche. Test `auto-critique.test.ts`.
 
+## 2026-12-26 (9) — Pages qui s'ouvrent tout de suite (app v443), vraies pages arabe et anglais (site 4284020)
+- **App** : `services/instant.ts` + `firstLoad` / `useFresh` (`ui/live.ts`). Une page déjà ouverte dans la journée montre sa dernière copie tout de suite ; le serveur est lu une seule fois derrière et la page se corrige seule si c'est différent. Jamais une copie d'hier, d'avant une modification (`dz:lastwrite`), ni après un accès refusé (`dz:denied`), jamais pour l'associé. Un envoi qui ne modifie rien (appel en attente, calcul, brouillon) doit être dans `ASKS`, sinon il jette toutes les copies.
+- Demandes passe par la lecture commune (copie hors réseau) ; dates en jj/mm/aaaa ; champ de réponse du démarchage sans zoom iPhone.
+- **Site** : `/ar/kira-sayarat-wahran`, `/ar/kira-sayarat-matar-wahran`, `/en/car-rental-oran`, `/en/car-rental-oran-airport` servies dans leur langue (`lib/langPages.js`), hreflang seulement là où la page existe, partie connexion chargée seulement pour l'admin (`lib/db.js`, environ 90 Ko de moins par page).
+
 ## 2026-12-26 (8) — Ajouts sur le site, l'app et FORME (app v442, site a995914)
 - **Site** : `/comparer` (3 voitures côte à côte, `lib/compare.js`), tri par prix et par places, voitures déjà regardées, réservation gardée si la page se recharge, départ et retour à ajouter à l'agenda (`/api/ics`, réservation confirmée seulement), liste « À préparer » sur la page de suivi. Tout reste dans le navigateur du visiteur.
 - **App** : pastille des nouvelles demandes (onglet et icône), « Tout chercher » trouve aussi les pages, ouvre la fiche client, garde les 6 dernières recherches, un client = une seule ligne, panne affichée comme une panne.

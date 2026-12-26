@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { apiFetch } from '../../services/api.ts';
 import { T, money, PageHeader, Screen, Btn, Sheet, Field, inputStyle, Empty, HeadBtn, Toggle } from '../ui/Kit.tsx';
 import { Panel, List, Item, Pill, Tabs, StatStrip } from '../ui/Pro.tsx';
-import { useLive } from '../ui/live.ts';
+import { firstLoad, useLive } from '../ui/live.ts';
 import { Icon } from '../ui/Icon.tsx';
 import { SkeletonCards, SearchPill } from '../ui/Premium.tsx';
 import OfferSheet, { CompareSheet, LinkSheet } from '../flip/OfferSheet.tsx';
@@ -32,7 +32,7 @@ export default function FlipScreen() {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const say = useCallback((t: string) => { if (timer.current) clearTimeout(timer.current); setToast(t); timer.current = setTimeout(() => setToast(''), 3200); }, []);
   const load = useCallback(async () => { try { setD(await apiFetch<Data>('/api/flip')); setErr(''); } catch (e) { setErr(errText(e)); } }, []);
-  useEffect(() => { void load(); return () => { if (timer.current) clearTimeout(timer.current); }; }, [load]);
+  useEffect(() => { firstLoad(load); return () => { if (timer.current) clearTimeout(timer.current); }; }, [load]);
   const busyScan = !!d?.scanning || !!d?.clients?.some(c => c.scanning);
   // Recherche en cours : on regarde toutes les 8 s si elle est finie
   useLive(load);

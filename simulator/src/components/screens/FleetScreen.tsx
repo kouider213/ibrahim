@@ -10,7 +10,7 @@ import { VideoInspection } from './JarvisScreen.tsx';   // 29/11 : sorti de JARV
 import { useTowns } from '../ui/CityPicks.tsx';
 import { errMsg, errStatus } from '../../services/errors.ts';
 import { askOk } from '../ui/Dialog.tsx';
-import { useLive, isQuiet } from '../ui/live.ts';
+import { firstLoad, useLive, isQuiet } from '../ui/live.ts';
 
 type ParcTab = 'cars' | 'immo' | 'vente';
 type CarFilter = 'all' | 'on' | 'off';
@@ -71,7 +71,7 @@ export default function FleetScreen({ actor = 'kouider' }: { actor?: string }) {
   };
 
   useEffect(() => {
-    void load();
+    firstLoad(load);
     // Compteurs des onglets Immo / Vente (sans bloquer l'affichage)
     business.fetchBookings().then(r => {
       const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Africa/Algiers' });

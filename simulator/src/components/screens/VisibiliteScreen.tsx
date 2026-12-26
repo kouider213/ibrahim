@@ -4,7 +4,7 @@ import { errMsg } from '../../services/errors.ts';
 import { T, PageHeader, Screen, Btn, Empty, Segmented } from '../ui/Kit.tsx';
 import { Panel, List, Item, StatStrip } from '../ui/Pro.tsx';
 import { SkeletonCards } from '../ui/Premium.tsx';
-import { useLive } from '../ui/live.ts';
+import { firstLoad, useLive } from '../ui/live.ts';
 
 // VISIBILITÉ (26/12, Kouider : « les gens doivent venir vers nous ») : notre place sur Google et ce que font les vrais visiteurs, 28 jours.
 // Chiffres et conseils : serveur (google-visibility.ts). Google a 2 à 3 jours de retard.
@@ -29,7 +29,7 @@ const nice = (p: string) => (p === '/' ? 'Accueil' : p.replace(/^\//, '').replac
 export default function VisibiliteScreen() {
   const [v, setV] = useState<Visibility | null>(null), [err, setErr] = useState(''), [tab, setTab] = useState<'q' | 'p'>('q');
   const load = useCallback(async () => { try { setV(await business.insightsVisibility()); setErr(''); } catch (e) { setErr(errMsg(e)); } }, []);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { firstLoad(load); }, [load]);
   useLive(load);
   const header = <PageHeader title="Visibilité" subtitle="Notre place sur Google, 28 derniers jours" />;
   if (err && !v) return <Screen header={header}><Empty icon="⚠️" title="Chargement impossible" text={err} action={<Btn onClick={() => void load()}>Réessayer</Btn>} /></Screen>;
