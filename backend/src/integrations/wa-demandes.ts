@@ -55,6 +55,7 @@ function langOf(text: string): WaDemande['lang'] {
 
 /** Ajoute ou met à jour la demande WhatsApp de ce client. status = 'refusé' pour un refus d'âge. */
 export async function recordWaDemande(chat: string, text: string, status = 'nouveau'): Promise<void> {
+  if (await import('./client-test.js').then(m => m.isTestChat(chat)).catch(() => false)) return;   // 26/12 mode test client
   await recordDemande('whatsapp', chat, text, status);
 }
 

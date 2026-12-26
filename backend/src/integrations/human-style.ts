@@ -1,0 +1,80 @@
+/**
+ * FAÇON DE PARLER DE KOUIDER (26/12) — « qu'il parle et réponde comme un humain, en pro, comme moi je parle aux clients ».
+ * 1. CLIENT_STYLE : consigne ajoutée à chaque réponse client ; 2. humanize() : le code retire les formules de robot ;
+ * 3. ses propres messages (tapés à la main) sont retenus dans la base (kv style:kouider) et servent de modèle.
+ * Limite volontaire : jamais dire à un client qu'il parle à un humain s'il pose la question (faux, et interdit en Europe).
+ */
+import { kvGet, kvSet } from './app-store.js';
+import { detectClientLang, type ClientLang } from './client-lang.js';
+
+const KEY = 'style:kouider';
+export const CLIENT_STYLE = `FAÇON D'ÉCRIRE (Kouider 26/12 : « comme un humain, en pro, comme moi ») :
+- Comme sur WhatsApp : 1 à 3 phrases courtes. « on » plutôt que « nous ». Vouvoiement, sauf si le client tutoie.
+- Réponds d'abord à SA question, tout de suite. Une seule question à la fin, pas deux.
+- Reprends ses mots (sa voiture, ses dates, son prénom s'il l'a donné) au lieu d'une phrase toute faite.
+- S'il dit « salam », tu réponds « Oualikoum salam » ; « inshallah » seulement s'il parle comme ça.
+- Un emoji au maximum, pas de gras, pas de liste à puces sauf s'il demande toutes les conditions, pas de tiret long.
+- Interdit : « n'hésitez pas », « je reste à votre disposition », « nous avons bien pris en compte », « en tant que », « cordialement », répéter sa question, le remercier à chaque message.
+- Écris sans faute.
+- S'il demande s'il parle à un robot ou à une vraie personne : ne dis JAMAIS que tu es humain et ne le nie pas.`;
+
+const TICS: RegExp[] = [
+  /(?:^|(?<=[.!?\n]\s*))[^.!?\n]*n['’]h[ée]site[sz]? (?:surtout )?pas[^.!?\n]*[.!?]*/gi,
+  /(?:^|(?<=[.!?\n]\s*))[^.!?\n]*(?:reste|restons|sommes|suis) (?:bien s[ûu]r |enti[èe]rement )?[àa] (?:votre|ta) (?:enti[èe]re )?disposition[^.!?\n]*[.!?]*/gi,
+  /(?:^|(?<=\n))\s*(?:bien )?cordialement[\s,.!]*/gi,
+];
+/** Retire les formules de robot sans jamais toucher au sens. Si tout le message y passe, on garde l'original. */
+export function humanize(text: string): string {
+  const src = text.trim();
+  if (!src) return text;
+  let t = src.replace(/\*\*([^*\n]+)\*\*/g, '$1').replace(/\s+[—–]\s+/g, ', ');
+  for (const r of TICS) t = t.replace(r, m => /\d|https?:|\bdates?\b|[âa]ge/i.test(m) ? m : '');   // une phrase qui porte une vraie info reste
+  t = t.replace(/[ \t]{2,}/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  return t.length >= 12 ? t : src;
+}
+
+/** Le client a dit « salam » / il fait nuit → on salue pareil. */
+export function matchHello(first: string, clientText: string, now = new Date()): string {
+  if (!/^Bonjour, ici FIK/.test(first)) return first;
+  if (/(?:^|[^a-zà-ÿ])(?:salam|salem|slm|selem|essalam|assalam\w*)(?![a-zà-ÿ])/i.test(clientText)) return first.replace(/^Bonjour/, 'Oualikoum salam');
+  const h = Number(now.toLocaleString('en-GB', { timeZone: 'Europe/Brussels', hour: '2-digit', hour12: false }));
+  return h >= 18 || h < 4 ? first.replace(/^Bonjour/, 'Bonsoir') : first;
+}
+
+const ASK_BOT = /\b(?:robot|bot|chatbot|chat ?gpt|intelligence artificielle)\b|\b(?:une?|l['’]|avec|est une?)\s*(?:ia|i\.a\.?)\b|(?:r[ée]ponses?|messages?) automatiques?|(?:vraie|vrai|real) (?:personne|humain|person|human)|\b(?:es|êtes|etes|t['’]es) (?:vous |tu )?(?:un |une )?(?:vraie? )?(?:humaine?|r[ée]elle?)\b|روبوت|ذكاء اصطناعي/i;
+export const asksIfBot = (t: string): boolean => ASK_BOT.test(t);
+/** Vrai et rassurant : il y a bien Kouider derrière. Toujours proposé à Kouider, jamais parti seul. */
+export const botAnswer = (l: ClientLang): string => ({
+  fr: 'Les premières réponses sont en partie automatiques, pour ne pas vous faire attendre. Derrière, c\'est bien notre équipe qui suit votre demande et qui confirme tout 👍 Dites-moi ce qu\'il vous faut.',
+  en: 'Our first replies are partly automated so you don\'t have to wait. Behind them, our team follows your request and confirms everything 👍 Tell me what you need.',
+  es: 'Las primeras respuestas son en parte automáticas, para no hacerle esperar. Detrás está nuestro equipo, que sigue su solicitud y lo confirma todo 👍 Dígame qué necesita.',
+  darija_latin: 'Les premiers messages rahom chwiya automatiques bach ma tstennach. Mor hadi l\'équipe ta3na hiya li tchouf la demande ta3ek w tconfirmi kolch 👍 Goulli wach khassek.',
+  darija_ar: 'الرسائل اللولة راهي شوية أوتوماتيك باش ما تستناش. من بعد الفريق تاعنا هو اللي يشوف الطلب تاعك ويأكد كلش 👍 قولي واش خاصك.',
+  arabe: 'الردود الأولى آلية جزئيا حتى لا تنتظر. وبعدها فريقنا هو من يتابع طلبك ويؤكد كل شيء 👍 أخبرني بما تحتاجه.',
+}[l]);
+
+/** Un message que Kouider a TAPÉ lui-même (ni automatique, ni parti par Dzaryx) devient un modèle de style. */
+export async function learnStyle(texts: string[]): Promise<void> {
+  const ok = texts.map(t => t.replace(/\s+/g, ' ').trim()).filter(t => t.length >= 8 && t.length <= 280 && !/^\[|https?:|\d{5,}|@/.test(t));
+  if (!ok.length) return;
+  const cur = JSON.parse((await kvGet(KEY)) || '[]') as string[];
+  const next = [...new Set([...cur, ...ok])].slice(-40);
+  if (next.length !== cur.length || next.at(-1) !== cur.at(-1)) await kvSet(KEY, JSON.stringify(next));
+}
+/** Consigne + ses vrais messages, dans la langue du client d'abord. */
+export async function clientStyle(clientText: string): Promise<string> {
+  const l = detectClientLang(clientText);
+  const all = await kvGet(KEY).then(v => JSON.parse(v || '[]') as string[]).catch(() => [] as string[]);
+  const pick = [...all.filter(t => detectClientLang(t) !== l), ...all.filter(t => detectClientLang(t) === l)].slice(-6);
+  return `\n\n${CLIENT_STYLE}${pick.length ? `\nVrais messages de Kouider à des clients (copie le TON et la longueur, jamais les fautes ni les infos) :\n${pick.map(t => `« ${t} »`).join('\n')}` : ''}`;
+}
+
+/** Quand Dzaryx parle à Kouider : comme un pote sérieux, pas comme un service client. */
+export const ME_STYLE = `\nTON AVEC KOUIDER (26/12 : « parle-moi comme un humain ») : la réponse d'abord, en une phrase, puis seulement ce qui sert. Phrases simples comme dans un message à un ami, sa façon de parler (« c'est bon », « t'inquiète », « khouya » de temps en temps). Une question simple = une réponse d'une ou deux phrases, sans titre ni liste. Jamais « n'hésite pas », « je reste à ta disposition », « bien sûr ! », « excellente question », ni répéter ce qu'il vient de dire.`;
+const FILLER = /(?:^|(?<=[.!?]\s))\s*(?:n['’]h[ée]site[sz]? (?:surtout )?pas[^.!?]*|(?:je|on) (?:reste|suis) (?:bien s[ûu]r )?(?:[àa] (?:ta|votre) (?:enti[èe]re )?disposition|l[àa] si (?:tu as|t['’]as) besoin)[^.!?]*|excellente question)\s*[.!?]+/gi;
+/** Lignes citées (brouillons pour un client) et code : intouchés. */
+export function plainTalk(text: string): string {
+  if (!text || text.includes('```')) return text;
+  const out = text.split('\n').map(l => /^\s*>|[«“"]/.test(l) ? l : l.replace(FILLER, m => /\d|https?:/.test(m) ? m : '').trimEnd()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  return out.length >= 2 ? out : text;
+}

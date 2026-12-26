@@ -5,6 +5,8 @@ import * as ND from './no-dispo.js';
 import { kvGet, kvSet } from './app-store.js';
 import { runReadOnlyAgent } from './readonly-agent.js';
 import * as SIG from './client-signals.js';
+import * as HS from './human-style.js';
+import { isTestChat, sinceMark } from './client-test.js';
 import { clientAge, dateState, hasDates, isBookingRequest, isComplaint, isDelicate, justHello, notRental } from './client-signals.js';
 export { clientAge, hasDates };
 import { cloudEmit, isCloudPcOnline } from '../actions/handlers/cloudpc-relay.js';
@@ -162,7 +164,7 @@ export function firstContactText(ar: Ready, needDates: NeedDates, needAge: boole
   if (ar === 'es') return `Hola, somos FIK Conciergerie 👋${missedCall ? ' Hemos visto su llamada, sentimos no haber podido contestar.' : ''}\n${open ? `¿En qué podemos ayudarle? Si es para alquilar un coche, indíquenos ${x}.` : `Para comprobar la disponibilidad, ¿puede indicarnos ${x}?`}`;
   if (ar === 'dz') return `Salam, hna FIK Conciergerie 👋${missedCall ? ' Chefna l\'appel ta3ek, smahlna ma qdernach nhezzou.' : ''}\n${open ? `Kifach n3awnouk ? Ida 3la kra ta3 tomobile, a3tina svp ${x}.` : `Bach nchoufoulek la dispo, a3tina svp ${x}.`}`;
   if (ar) return `السلام عليكم، FIK Conciergerie 👋${missedCall ? ' شفنا العيطة تاعك.' : ''}\n${open ? `كيفاش نعاونوك؟ إذا على كراء طوموبيل، عطينا من فضلك ${x}.` : `باش نشوفولك الدّيسپو، عطينا من فضلك ${x}.`}`;
-  return `Bonjour, ici FIK Conciergerie 👋${missedCall ? ' Nous avons vu votre appel, désolé de ne pas avoir pu décrocher.' : ''}\n${open ? `Comment pouvons-nous vous aider ? Si c'est pour louer une voiture, indiquez-nous ${x}.` : `Pour vérifier les disponibilités, pouvez-vous m'indiquer ${x} ?`}`;
+  return `Bonjour, ici FIK Conciergerie 👋${missedCall ? ' On a vu votre appel, désolé, on n\'a pas pu décrocher.' : ''}\n${open ? `Dites-moi, comment peut-on vous aider ? Si c'est pour louer une voiture, donnez-moi ${x} et on regarde ça.` : `Vous pouvez me donner ${x} svp ? Comme ça on regarde pour vous.`}`;
 }
 /** Il pose une vraie question (prix, lieu, conditions…) → réponse proposée par le cerveau, pas un simple accusé de réception. */
 const ASKS_MORE = /combien|\bprix\b|tarif|agence|caution|papiers?\b|documents?|condition|livr|kilom|conduire|conducteur|paie|payer|si[èe]ge|how much|price|deposit|cu[aá]nto|ch[7h3]?al|شحال|سعر|وين/i;
@@ -170,7 +172,7 @@ const helloOf = (r: Ready): string => firstContactText(r, true, true, false).spl
 /** Il a répondu à moitié, on demande UNE fois ce qui manque. */
 export function missingText(r: Ready, needDates: NeedDates, needAge: boolean): string {
   const x = needList(r, needDates, needAge);
-  return { fr: `Merci 👍 Il nous manque juste ${x} pour vérifier.`, en: `Thank you 👍 We just need ${x} to check.`, es: `Gracias 👍 Solo nos falta ${x} para comprobarlo.`,
+  return { fr: `Merci 👍 Il me manque juste ${x} et on regarde.`, en: `Thank you 👍 We just need ${x} to check.`, es: `Gracias 👍 Solo nos falta ${x} para comprobarlo.`,
     dz: `Saha 👍 Mazal lazemna ghir ${x} bach nchoufou.`, ar: `صحا 👍 باقي غير ${x} باش نشوفو.` }[keyOf(r)];
 }
 /** « Il nous manque juste » après un premier contact : dates incomplètes et/ou âge absent. */
@@ -217,7 +219,7 @@ export function waSentSince(t: number): boolean { return lastWaSentAt >= t; }
 // client il peut lui répondre, mais il doit me prévenir ». (Il avait répondu seul à un propriétaire en pleine discussion.)
 // Messages envoyés SEULS par Dzaryx (1er message, refus d'âge, gardien de nuit, « on vérifie ») : ils ne comptent pas
 // comme une vraie discussion avec Kouider. Tout le reste (tapé par Kouider ou envoyé après son « oui ») = client connu.
-const BOT_TEXT_RE = /^(Bonjour, ici FIK Conciergerie|السلام عليكم، FIK Conciergerie|Salam, hna FIK Conciergerie)|assistant IA|notre assurance impose un [âa]ge minimum|l'assurance ta3na tetlab 35|التأمين تاعنا يفرض عمر 35|nous v[ée]rifions la disponibilit[ée] pour vos dates|nverifyiw la dispo|il nous manque juste|we just need|solo nos falta|mazal lazemna ghir|باقي غير|نشوفو الديسپو على التواريخ|سنتحقق من التوفر|we're checking availability/i;
+const BOT_TEXT_RE = /^((?:Bonjour|Bonsoir|Oualikoum salam), ici FIK Conciergerie|السلام عليكم، FIK Conciergerie|Salam, hna FIK Conciergerie)|assistant IA|notre assurance impose un [âa]ge minimum|l'assurance ta3na tetlab 35|التأمين تاعنا يفرض عمر 35|nous v[ée]rifions la disponibilit[ée] pour vos dates|nverifyiw la dispo|on regarde pour vos dates et on revient vers vous|il (?:nous|me) manque juste|we just need|solo nos falta|mazal lazemna ghir|باقي غير|نشوفو الديسپو على التواريخ|سنتحقق من التوفر|we're checking availability/i;
 const botSentKey = (chat: string) => `wa:botsent:${chat.replace(/\D/g, '').length >= 9 ? chat.replace(/\D/g, '').slice(-9) : chat.toLowerCase()}`;
 const sig40 = (t: string) => t.replace(/\s+/g, ' ').trim().slice(0, 40).toLowerCase();
 export async function noteBotSent(chat: string, text: string): Promise<void> {
@@ -241,6 +243,7 @@ export async function botTextTester(chat: string): Promise<(text: string) => boo
  * Retourne la raison, '' si nouveau client.
  */
 export async function knownClientReason(chat: string, msgs: Array<{ me: boolean; text: string }>): Promise<string> {
+  if (await isTestChat(chat)) { const bot = await botTextTester(chat); return msgs.some(m => m.me && m.text && !bot(m.text)) ? 'tu lui as déjà répondu' : ''; }
   if (!/^\+?[\d\s().-]{8,}$/.test(chat.trim())) return 'contact enregistré dans ton WhatsApp';
   if (await kvGet('wa:switched').catch(() => null)) return 'numéro WhatsApp changé il y a moins de 7 jours';   // 26/12 : sur un nouveau compte, un vieux client a l'air nouveau
   const isBot = await botTextTester(chat);
@@ -259,6 +262,14 @@ export function onWaNew(c: WaChat): Promise<void> {
   run.then(clean, clean);
   return run;
 }
+/** Ce que Kouider a tapé lui-même (ni automatique, ni parti par Dzaryx) → modèle de style pour les prochaines réponses. */
+async function learnTyped(name: string, msgs: Array<{ me: boolean; text: string }>): Promise<void> {
+  const mine = msgs.filter(m => m.me && !isAuto(m) && !/^\[/.test(m.text));
+  if (!mine.length) return;
+  const bot = await botTextTester(name);
+  const sent = new Set((JSON.parse((await kvGet('wa:convlog')) || '[]') as Array<{ dir: string; text: string }>).filter(x => x.dir === 'out').map(x => sig40(x.text)));
+  await HS.learnStyle(mine.filter(m => !bot(m.text) && !sent.has(sig40(m.text))).map(m => m.text));
+}
 async function handleWaNew(c: WaChat): Promise<void> {
   const name = String(c.name ?? '').slice(0, 80);
   let preview = String(c.preview ?? '').slice(0, 600);
@@ -268,10 +279,14 @@ async function handleWaNew(c: WaChat): Promise<void> {
   if (/^(whatsapp|whatsapp business|meta|meta business|facebook|instagram|meta verified|meta ai|assistant business|business assistant|assistant (?:ia )?(?:de )?meta)$/i.test(name.replace(/[\u200e\u200f\u202a-\u202e]/g, '').trim())) return;
   // Kouider (2026-10-16) : il faut LIRE le vrai message, tant pis si la discussion passe « lue » sur son téléphone.
   // L'aperçu de la liste ne montre que le dernier message — souvent NOTRE message d'accueil automatique.
+  // 26/12 : Kouider joue le client depuis son WhatsApp privé → même chemin qu'un nouveau client, sans rien garder
+  const T = await isTestChat(name);
+  const tell: typeof queueTelegramMessage = T ? (t, ...a) => queueTelegramMessage(`🧪 TEST\n${t}`, ...a) : queueTelegramMessage;
   let convo = '';
   const r = await cloudEmit<R & { messages?: Array<{ me: boolean; text: string }> }>('cloud:wa', { action: 'read', chat: name, n: 12 }, 70_000)
     .catch(err => ({ ok: false, error: err instanceof Error ? err.message : String(err) } as R));
-  const msgs = (r.ok ? r['messages'] as Array<{ me: boolean; text: string }> | undefined : undefined) ?? [];
+  const all12 = (r.ok ? r['messages'] as Array<{ me: boolean; text: string }> | undefined : undefined) ?? [], msgs = T ? sinceMark(all12) : all12;
+  if (T && !msgs.some(m => !m.me)) return;
   // 09/11 (Djillali, 4 réponses en 1 min) : envoyer une réponse change l'aperçu de la liste, le PC cloud signale alors un « nouveau »
   // message alors que le client n'a rien écrit. Notre réponse est la dernière de la discussion et son dernier message est déjà traité → stop.
   const lastIn = [...msgs].reverse().find(m => !m.me), tail = msgs[msgs.length - 1];
@@ -284,7 +299,10 @@ async function handleWaNew(c: WaChat): Promise<void> {
   if (!c.unread && lastIn && prevIn === inSig) return;
   if (lastIn) await kvSet(inKey, inSig, 30 * 86_400).catch(() => {});
   // 06/12 : toute la discussion dans la mémoire client, y compris les réponses que Kouider a tapées lui-même sur son téléphone
-  if (msgs.length) void import('./client-memory.js').then(m => m.rememberThread('wa', name, msgs)).catch(() => {});
+  if (msgs.length && !T) {
+    void import('./client-memory.js').then(m => m.rememberThread('wa', name, msgs)).catch(() => {});
+    void learnTyped(name, msgs).catch(() => {});
+  }
   // 07/12 (nouveau client : « Du 7 au 15 » puis « Et j'ai 24 permis français » jamais traités) : les nouveaux messages =
   // tout ce que le client a écrit depuis notre dernière réponse (pas seulement le nombre du badge, qui peut être 0)
   const lastMeIdx = msgs.map(m => m.me && !isAuto(m)).lastIndexOf(true);
@@ -299,7 +317,7 @@ async function handleWaNew(c: WaChat): Promise<void> {
   }
   // Le client envoie une photo / un document → analysé tout seul : passeport, carte d'identité, permis → dossier client
   // (nom, n°, dates, âge), résa renommée et contact WhatsApp enregistré à son nom (Kouider 28/10)
-  if (fromClient.some(m => /^\[(photo|document)\]/.test(m.text))) autoScanClientPapers(name);
+  if (!T && fromClient.some(m => /^\[(photo|document)\]/.test(m.text))) autoScanClientPapers(name);
   // 07/12 : « [pièce jointe] » (album, image pas encore reconnue) — le propriétaire en a envoyé 2, Kouider ne les a jamais vues
   // → envoyées sur son Telegram (photos + description), après la proposition de réponse
   const unknownAtt = fromClient.filter(m => /^\[pièce jointe\]$/.test(m.text.trim())).length;
@@ -316,10 +334,10 @@ async function handleWaNew(c: WaChat): Promise<void> {
       void recordWaDemande(name, newText || '📞 Appel WhatsApp manqué', a !== null && a < minAgeAny() ? 'refusé' : 'nouveau').catch(() => {});
   }
   // 04/12 : propriétaire qui veut nous confier son bien → page GESTION DE BIENS (avant : nulle part, PARTNER_RE l'écartait des DEMANDES)
-  if (fromClient.length && OWNER_RE.test(msgs.filter(m => !m.me).map(m => m.text).join('\n')))
+  if (!T && fromClient.length && OWNER_RE.test(msgs.filter(m => !m.me).map(m => m.text).join('\n')))
     void import('./gestion-biens.js').then(m => m.recordProspect(name, fromClient.map(x => x.text).join('\n'))).catch(() => {});
   // Jarvis 4 : journal (chances de réservation, leçons de vente, promesses) + note du client
-  if (fromClient.length) void import('./foresight.js').then(async f => {
+  if (fromClient.length && !T) void import('./foresight.js').then(async f => {
     for (const m of fromClient) await f.logWa(name, 'in', m.text);
     await f.scoreChat(name, msgs.map(m => `${m.me ? 'FIK' : 'Client'} : ${m.text}`).join('\n'));
   }).catch(() => {});
@@ -332,7 +350,7 @@ async function handleWaNew(c: WaChat): Promise<void> {
     const text = `📲 WhatsApp — ${name} : ${c.unread > 1 ? `${c.unread} nouveaux messages` : 'nouveau message'}.\n`
       + `Je n'ai pas réussi à ouvrir la discussion pour lire le texte du client (ton message d'accueil le cache dans la liste).\n`
       + `Dis-moi « lis WhatsApp ${name} » et je réessaie.`;
-    await queueTelegramMessage(text).catch(() => {});
+    await tell(text).catch(() => {});
     emitProactive(`WhatsApp — ${name} : nouveau message`, 'info', text);
     return;
   }
@@ -355,7 +373,7 @@ async function handleWaNew(c: WaChat): Promise<void> {
         + (trick ? `Là il revient avec ${otherAge !== null && otherAge >= minAgeAny() ? `un autre âge (${otherAge} ans)` : papers ? 'des papiers' : 'quelqu\'un d\'autre'} : sûrement les papiers d'un proche pour louer quand même. Celui qui signe doit être celui qui conduit.\n`
           : 'Il redemande une voiture.\n')
         + `\n✍️ Réponse proposée (refus maintenu) :\n${draft}\n\nRéponds « oui » pour l'envoyer, « non » pour laisser.`;
-      await queueTelegramMessage(t, undefined, 'kouider', undefined, true).catch(() => {});
+      await tell(t, undefined, 'kouider', undefined, true).catch(() => {});
       emitProactive(`⚠️ WhatsApp — ${name} : client refusé qui revient`, 'alert', t);
       return;
     }
@@ -365,7 +383,8 @@ async function handleWaNew(c: WaChat): Promise<void> {
   const clientText = msgs.filter(m => !m.me).map(m => m.text).join('\n') || preview;
   const age = clientAge(clientText) ?? birthDateAge(clientText);   // 07/12 : « né le 03/05/2002 » compte aussi
   const missedCall = MISSED_CALL_RE.test(c.preview ?? '') || MISSED_CALL_RE.test(preview);
-  const unknownNumber = /^\+?[\d\s().-]{8,}$/.test(name);
+  const unknownNumber = T || /^\+?[\d\s().-]{8,}$/.test(name);
+  const askBot = HS.asksIfBot(preview);   // « c'est un robot ? » → réponse honnête, proposée à Kouider
   const neverAnswered = !msgs.some(m => m.me && !isAuto(m));
   // 07/12 : client CONNU (Kouider lui a déjà parlé, contact enregistré, déjà client) → JAMAIS de réponse seule, seulement une proposition
   // 17/12 : base injoignable = on ne sait pas si Kouider lui a déjà parlé → jamais de réponse seule, proposition sur Telegram
@@ -378,7 +397,7 @@ async function handleWaNew(c: WaChat): Promise<void> {
   if (unknownNumber && neverAnswered && !known && !isDelicate(preview) && !isComplaint(preview)
       && (missedCall || isBookingRequest(clientText) || age !== null || looksLikeDemande(clientText) || /\b(?:a|the|your|any) cars?\b/i.test(clientText) || justHello(clientText))
           && !/site\s*(web|internet)|sitek|fik\s*sites/i.test(clientText) && !PARTNER_RE.test(clientText) && !notRental(clientText)
-      && isCloudPcOnline() && !(await kvGet(`wa:first:${name}`).catch(() => null))) {
+      && !askBot && isCloudPcOnline() && !(await kvGet(`wa:first:${name}`).catch(() => null))) {
     const ready = readyLang(clientText);
     const declined = age !== null && age < minAgeAny();
     const { dates: needDates, age: needAge } = missingOf(clientText, age);
@@ -389,6 +408,7 @@ async function handleWaNew(c: WaChat): Promise<void> {
       // 26/12 Kouider : « oui, il peut donner une fourchette » → au 1er message, sauf refus, complet, ou simple bonjour
       if (!declined && !full && (complete || !justHello(clientText))) first += `\n${CL.PRICE_LINE[CL.detectClientLang(first)] ?? CL.PRICE_LINE.fr}`;   // 26/11 « 18 hata 22 décembre », 20/12 anglais + espagnol
       if (!declined && ready === false && asksAgeRule(clientText)) first = first.replace(/👋[^\n]*\n/, m => `${m}Oui, le conducteur doit avoir ${minAgeFor()} ans minimum, c'est notre assurance qui l'impose.${minAgeAny() < minAgeFor() ? ` Certaines voitures sont possibles dès ${minAgeAny()} ans.` : ''}\n`);
+      first = HS.matchHello(first, clientText);
       const sent = await cloudEmit<R>('cloud:wa', { action: 'send', chat: name, text: first }, 80_000).catch(() => ({ ok: false } as R));
       if (sent.ok) {
         await noteBotSent(name, first);
@@ -400,7 +420,7 @@ async function handleWaNew(c: WaChat): Promise<void> {
         void import('./foresight.js').then(f => f.logWa(name, 'out', first)).catch(() => {});
         const t = `📲 WhatsApp — ${name} (nouveau client)\n« ${missedCall && !fromClient.length ? 'appel manqué' : preview.slice(0, 400)} »\n\n`
           + (declined ? `🚫 ${age} ans < ${minAgeAny()} : j'ai refusé gentiment, tout seul :\n${first}` : complete ? `✅ Dates + âge (${age} ans) dès le 1er message. J'ai répondu seul qu'on vérifie :\n${first}\n\n${ageNote(age) ? `${ageNote(age)}\n` : ''}👉 À toi : vérifie la dispo pour ses dates et dis-moi quoi lui répondre (« lis WhatsApp ${name} »).` : `✅ 1er message envoyé seul :\n${first}`);
-        await queueTelegramMessage(t, undefined, 'kouider', undefined, true).catch(() => {});
+        await tell(t, undefined, 'kouider', undefined, true).catch(() => {});
         emitProactive(`WhatsApp — ${name} : 1er message envoyé`, 'info', t);
         return;
       }
@@ -410,7 +430,7 @@ async function handleWaNew(c: WaChat): Promise<void> {
   // âge < 35 → refus poli envoyé seul (avant : simple proposition, et samedi « j'ai 24 » n'a même pas été lu) ;
   // dates + âge ≥ 35 → « on vérifie la dispo et on revient vers vous » envoyé seul. Kouider est TOUJOURS prévenu sur Telegram.
   if (!known && !neverAnswered && unknownNumber && fromClient.length && !isDelicate(preview) && !isComplaint(preview)
-      && !redFlags(clientText).length && !PARTNER_RE.test(clientText) && !/site\s*(web|internet)|sitek|fik\s*sites/i.test(clientText) && isCloudPcOnline()) {
+      && !askBot && !redFlags(clientText).length && !PARTNER_RE.test(clientText) && !/site\s*(web|internet)|sitek|fik\s*sites/i.test(clientText) && isCloudPcOnline()) {
     const lang = CL.detectClientLang(clientText);
     const tooYoung = age !== null && age < minAgeAny() && !refused;   // 10/12 : déjà refusé → jamais un 2e refus automatique
     const miss = missingOf(clientText, age), ready = age !== null && age >= minAgeAny() && !miss.dates;
@@ -432,25 +452,25 @@ async function handleWaNew(c: WaChat): Promise<void> {
           + (tooYoung ? `🚫 Il a ${age} ans (< ${minAgeAny()}) : j'ai refusé poliment, tout seul :\n${out}`
             : step === 'manque' ? `✅ Il a répondu à moitié. J'ai demandé ce qui manque, une seule fois :\n${out}`
             : `✅ Dates + âge (${age} ans) reçus. J'ai répondu seul qu'on vérifie la dispo :\n${out}\n\n${ageNote(age) ? `${ageNote(age)}\n` : ''}👉 À toi : vérifie la dispo pour ses dates et dis-moi quoi lui répondre (« lis WhatsApp ${name} »).`);
-        await queueTelegramMessage(t, undefined, 'kouider', undefined, true).catch(() => {});
+        await tell(t, undefined, 'kouider', undefined, true).catch(() => {});
         emitProactive(`WhatsApp — ${name} : ${tooYoung ? 'refusé (âge)' : step === 'manque' ? 'info manquante demandée' : 'dates + âge reçus'}`, step === 'verif' ? 'alert' : 'info', t);
         return;
       }
     }
   }
   // Un pro d'une NÉGOCIATION en cours répond → Dzaryx négocie seul (plafond secret, n'accepte rien)
-  if (fromClient.length && await import('./negotiator.js').then(m => m.onNegoMessage(name, preview, convo)).catch(() => false)) return;
+  if (!T && fromClient.length && await import('./negotiator.js').then(m => m.onNegoMessage(name, preview, convo)).catch(() => false)) return;
   // GARDIEN DE NUIT : Kouider dort → réponse seule (infos, conditions, prix, véhicules ; jamais de dispo, jamais de réservation).
   // Situation délicate (accident, panne, police…) : chemin normal, avec l'appel.
   // 09/11 : client CONNU (contact enregistré, ou Kouider lui a déjà répondu) → jamais de réponse seule : il reçoit le message sur Telegram avec une proposition.
   const ng = await import('./night-guard.js').catch(() => null);
   const botSaid = ng ? await ng.nightAnswered(name).catch(() => [] as string[]) : [];
   const botKey = (t: string) => t.replace(/\s+/g, ' ').trim().slice(0, 40);
-  const humanReplied = msgs.some(m => m.me && !isAuto(m) && !/^(Bonjour, ici FIK Conciergerie|السلام عليكم، FIK Conciergerie)/.test(m.text) && !botSaid.some(x => botKey(x) === botKey(m.text)));
+  const humanReplied = msgs.some(m => m.me && !isAuto(m) && !/^((?:Bonjour|Bonsoir|Oualikoum salam), ici FIK Conciergerie|السلام عليكم، FIK Conciergerie)/.test(m.text) && !botSaid.some(x => botKey(x) === botKey(m.text)));
   if (fromClient.length && !isDelicate(preview) && !isComplaint(preview) && unknownNumber && !humanReplied && !known && !full && !(voiceCount && PARTNER_RE.test(clientText))) {
     const t = ng && await ng.nightGuardActive().catch(() => false) ? await ng.nightReply(name, preview, convo).catch(() => null) : null;
     if (t) {
-      await queueTelegramMessage(t).catch(() => {});
+      await tell(t).catch(() => {});
       emitProactive(`🌙 WhatsApp — ${name} : répondu seul`, 'info', t);
       void import('./copilot.js').then(m => m.copilotPush({ chat: name, text: preview, note: 'répondu par le gardien de nuit' })).catch(() => {});
       return;
@@ -465,10 +485,10 @@ async function handleWaNew(c: WaChat): Promise<void> {
   const memCtx = await import('./client-memory.js').then(m => m.clientMemoryContext('wa', name, msgs.length || 12)).catch(() => '');
   // 26/11 : client qui nous a amené un ami = prioritaire en haute saison (jamais au prix d'une voiture déjà réservée par un autre)
   const prio = await import('./priority-referral.js').then(m => m.findPriority(name).then(p => p ? { p, rule: m.priorityRule(p) } : null)).catch(() => null);
-  try {
+  if (!askBot) try {
     const run = await runReadOnlyAgent(`Client WhatsApp « ${name} » (${c.unread} message(s) non lu(s)).${msgs.some(m => m.me && !isAuto(m)) ? ' ⚠️ SUITE de conversation : FIK lui a déjà répondu (voir la discussion) — pas de re-présentation, pas de question déjà posée.' : ' Premier échange.'} Nouveau(x) message(s) du client :\n« ${preview} »`
       + (convo ? `\n\nDiscussion récente (contexte) :\n${convo}` : '') + `\n\n${CL.langRule(preview || clientText)}` + (memCtx ? `\n\n${memCtx}` : ''),
-      { system: `${ruleText(REPLY_SYSTEM)}\n\nCONDITIONS EXACTES DE FIK (24/11 : n'en cite aucune autre${condFor().deposit ? '' : ' — ex. il n\'y a AUCUNE caution'}) :\n${await import('./night-guard.js').then(m => m.exactConditions()).catch(() => '')}${prio?.rule ?? ''}\n\n${await import('./gestion-biens.js').then(m => m.grilleText()).catch(() => '')}\n\n${await ND.noDispoRule(name)}${await import('./draft-edits.js').then(m => m.draftStyleHint()).catch(() => '')}`, sessionId: 'wa_web_draft', maxRounds: 4, maxTokens: 900 });
+      { system: `${ruleText(REPLY_SYSTEM)}\n\nCONDITIONS EXACTES DE FIK (24/11 : n'en cite aucune autre${condFor().deposit ? '' : ' — ex. il n\'y a AUCUNE caution'}) :\n${await import('./night-guard.js').then(m => m.exactConditions()).catch(() => '')}${prio?.rule ?? ''}\n\n${await import('./gestion-biens.js').then(m => m.grilleText()).catch(() => '')}\n\n${await ND.noDispoRule(name)}${await import('./draft-edits.js').then(m => m.draftStyleHint()).catch(() => '')}${await HS.clientStyle(preview || clientText)}`, sessionId: 'wa_web_draft', maxRounds: 4, maxTokens: 900 });
     const a = run.text.indexOf('{'), z = run.text.lastIndexOf('}');
     const o = JSON.parse(run.text.slice(a, z + 1)) as { summary?: string; reply?: string; kind?: string; translation?: string };
     summary = String(o.summary ?? preview); reply = String(o.reply ?? '').trim(); kind = String(o.kind ?? 'autre');
@@ -480,6 +500,8 @@ async function handleWaNew(c: WaChat): Promise<void> {
   if (reply && !CL.replyMatches(preview || clientText, reply)) reply = await CL.rewriteInLang(reply, preview || clientText).catch(() => reply);
   // 26/11 Kouider : jamais « nos véhicules / c'est dispo » — lui-même doit demander à chaque fois (presque complet dès le 15/12)
   if (reply && ND.claimsAvailability(reply) && !(await ND.hasConfirmation(name).catch(() => false))) { console.log('[wa-web] dispo promise retirée:', reply.slice(0, 120)); reply = ND.withoutDispo(reply, preview || clientText, clientText); }
+  if (reply) reply = HS.humanize(reply);
+  if (askBot) { reply = HS.botAnswer(CL.detectClientLang(preview || clientText)); kind = 'question'; }
   // Âge < 35 déclaré dans la discussion : JAMAIS de liste de voitures, refus poli (07/11 : « Parfait, t'as l'âge » à un 24 ans)
   // 07/12 : déjà refusé et il dit juste « ok / merci » → on ne lui renvoie pas le refus une 2e fois
   // 16/12 : refusé, il proteste (« c'est pas possible, j'ai jamais entendu ça ») → réponse polie proposée au lieu de rien
@@ -489,8 +511,10 @@ async function handleWaNew(c: WaChat): Promise<void> {
   if (full && (kind === 'location' || kind === 'autre' || isBookingRequest(clientText)) && !isComplaint(preview) && !isDelicate(preview)) { reply = ND.fullText(CL.detectClientLang(clientText)); kind = 'location'; }
   // Règle de Kouider (01/11) : 1re réponse à une demande de location = demander dates + âge (si le cerveau l'a oublié)
   const firstReply = !msgs.some(m => m.me && !isAuto(m));
-  if (reply && !full && firstReply && !(age !== null && age < minAgeAny()) && (kind === 'location' || isBookingRequest(preview)) && !/(?<![a-zà-ÿ])[âa]ge\b|\bedad\b|عمر/i.test(reply)) {
-    reply += '\n' + CL.askDatesAge(CL.detectClientLang(preview || clientText));
+  if (reply && !full && !askBot && firstReply && !(age !== null && age < minAgeAny()) && (kind === 'location' || isBookingRequest(preview)) && !/(?<![a-zà-ÿ])[âa]ge\b|\bedad\b|عمر/i.test(reply)) {
+    const miss = missingOf(clientText, age);   // 26/12 : dates et âge déjà donnés dans son 1er message → on ne les redemande pas
+    if (miss.dates === true && miss.age) reply += '\n' + CL.askDatesAge(CL.detectClientLang(preview || clientText));
+    else if (miss.dates || miss.age) reply += '\n' + missingText(readyLang(clientText), miss.dates, miss.age).replace(/^[^👍]{0,12}👍\s*/u, '');
   }
   // 08/12 Kouider : plus AUCUN paragraphe « terminer décembre » (il ne le voulait qu'une fois) → retiré si un cerveau le réécrit
   if (reply) { const G = await import('./gestion-biens.js').catch(() => null); if (G) reply = G.stripReport(reply); }
@@ -511,7 +535,7 @@ async function handleWaNew(c: WaChat): Promise<void> {
     + (reply ? `\n\n✍️ Réponse proposée :\n${reply}\n${(await CL.frLines('', reply)).reply}\n${voiceCount ? `🎙️ Il t'a parlé en vocal : je te mets la réponse en vocal juste en dessous (ta voix, sinon une voix d'homme naturelle), écoute-la.\nRéponds « oui » pour lui envoyer CE vocal, « écrit » pour envoyer le texte à la place, « non » pour laisser, ou dis-moi quoi changer.` : `Réponds « oui » pour l'envoyer à ${name}, « vocal » pour la lui envoyer en vocal avec ta voix, « non » pour laisser, ou dis-moi quoi changer.`}` : '');
   // AUTONOMIE PROGRESSIVE : type activé par Kouider → envoyé seul (jamais dispo / réservation / paiement / plainte)
   const delicateNow = kind === 'plainte' || kind === 'urgence' || isComplaint(preview) || isDelicate(preview) || flags.length > 0;
-  if (reply && !full && !known && !delicateNow && !voiceCount && await import('./autonomy.js').then(m => m.canAutoSend(kind, reply)).catch(() => false)) {
+  if (reply && !full && !known && !delicateNow && !askBot && !voiceCount && await import('./autonomy.js').then(m => m.canAutoSend(kind, reply)).catch(() => false)) {
     const sent = await cloudEmit<R>('cloud:wa', { action: 'send', chat: name, text: reply }, 80_000).catch(() => ({ ok: false } as R));
     if (sent.ok) {
       const d = await drafts(); delete d[name.toLowerCase()]; await kvSet(DRAFTS_KEY, JSON.stringify(d), 3 * 86_400);
@@ -520,7 +544,7 @@ async function handleWaNew(c: WaChat): Promise<void> {
       const t = `🧠 WhatsApp — ${name} : « ${preview.slice(0, 300)} »
 ✅ Répondu SEUL (autonomie activée pour ce type) :
 ${reply}`;
-      await queueTelegramMessage(t).catch(() => {});
+      await tell(t).catch(() => {});
       emitProactive(`WhatsApp — ${name} : répondu seul`, 'info', t);
       return;
     }
@@ -528,12 +552,13 @@ ${reply}`;
   if (reply) await clearTt();
   if (reply) await putPending({ chat: name, draft: reply, voice: voiceCount > 0, kind });
   if (reply) await setWantsVoice(name, voiceCount > 0);
-  await queueTelegramMessage(text).catch(() => {});
+  await tell(text).catch(() => {});
   // 02/12 Kouider : client en vocal → réponse en vocal, TOUJOURS avec sa voix, et il l'écoute AVANT qu'elle parte
-  if (reply && voiceCount) await prepareWaVoice(name, reply).then(ok => ok ? null : queueTelegramMessage(`❌ Pas de vocal pour ${name} : aucune voix naturelle disponible (${voiceErrorText()}). Je n'envoie jamais une voix de robot : réponds « écrit » pour envoyer le texte.`)).catch(() => {});
+  if (reply && voiceCount) await prepareWaVoice(name, reply).then(ok => ok ? null : tell(`❌ Pas de vocal pour ${name} : aucune voix naturelle disponible (${voiceErrorText()}). Je n'envoie jamais une voix de robot : réponds « écrit » pour envoyer le texte.`)).catch(() => {});
   void import('./copilot.js').then(m => m.copilotPush({ chat: name, text: translation || preview, reply })).catch(() => {});   // page COPILOTE : lu à voix haute
   const delicate = kind === 'plainte' || kind === 'urgence' || isComplaint(preview) || isDelicate(preview);
   emitProactive(`WhatsApp — ${name} : ${preview.slice(0, 70)}`, delicate ? 'alert' : 'info', text);
+  if (T) return;   // test : jamais d'appel
   const hour = new Date().toISOString().slice(0, 13);
   if (delicate) {
     await autoCall(`waweb-delicate:${name}:${hour}`, `Situation délicate sur ton WhatsApp. ${name} écrit : ${preview.slice(0, 200)}. Je t'ai préparé une réponse, tu veux que je te la lise ?`, { level: 'urgent', vital: kind === 'urgence' || isDelicate(preview) });
@@ -683,7 +708,7 @@ export async function handleWaYesNo(message: string): Promise<{ reply?: string; 
     }
   }
   // Autonomie progressive : on compte les « oui » sans changement, par type de message
-  if (p.kind) void import('./autonomy.js').then(m => m.noteDecision(p.kind!, yes ? 'yes' : no ? 'no' : 'edit')).catch(() => {});
+  if (p.kind && !(await isTestChat(p.chat))) void import('./autonomy.js').then(m => m.noteDecision(p.kind!, yes ? 'yes' : no ? 'no' : 'edit')).catch(() => {});
   const asText = short && TEXT_RE.test(message);
   // 02/12 : vocal (« vocal », ou « oui » quand le client a parlé en vocal) = sa voix, déjà écoutée ; « écrit » = le texte
   if (short && !asText && (VOICE_RE.test(message) || (yes && p.voice))) {

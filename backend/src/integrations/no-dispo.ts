@@ -35,7 +35,7 @@ export function checkingText(l: ClientLang, clientText = ''): string {
     darija_latin: `Saha, c'est noté 👍 ${busy ? 'Had la période rahi bezaf demandée, ' : ''}Nverifyiw la dispo l les dates ta3ek w nrej3oulek au plus vite inchallah.`,
     darija_ar: `صحا، سجلنا 👍 ${busy ? 'هاد الفترة راهي مطلوبة بزاف، ' : ''}نشوفو الديسپو على التواريخ تاعك ونرجعولك في أقرب وقت إن شاء الله.`,
     arabe: `شكرا، تم التسجيل 👍 ${busy ? 'هذه الفترة مطلوبة جدا، ' : ''}سنتحقق من التوفر في تواريخك ونعود إليك في أقرب وقت.`,
-    fr: `C'est noté, merci 👍 ${busy ? 'C\'est une période très demandée, ' : ''}Nous vérifions la disponibilité pour vos dates et revenons vers vous très vite.`,
+    fr: `C'est noté, merci 👍 ${busy ? 'C\'est une période très demandée, ' : ''}On regarde pour vos dates et on revient vers vous très vite.`,
     en: `Noted, thank you 👍 ${busy ? 'It\'s a very busy period, ' : ''}We're checking availability for your dates and will get back to you very soon.`,
     es: `Anotado, gracias 👍 ${busy ? 'Es un periodo con mucha demanda, ' : ''}Comprobamos la disponibilidad para sus fechas y le respondemos muy pronto.`,
   }[l];
@@ -48,11 +48,11 @@ export function withoutDispo(reply: string, clientText: string, all = clientText
   const good = /[\p{L}]{3,}.*[\p{L}]{3,}.*[\p{L}]{3,}/u.test(kept) && kept.length >= 40 && !claimsAvailability(kept);
   if (notRental(clientText)) return good ? kept : {
     darija_latin: 'Saha, c\'est noté 👍 Nchoufou w nrej3oulek au plus vite inchallah.', darija_ar: 'صحا، سجلنا 👍 نشوفو ونرجعولك في أقرب وقت إن شاء الله.',
-    arabe: 'شكرا على رسالتك 👍 سنطلع على طلبك ونعود إليك في أقرب وقت.', fr: 'Merci pour votre message 👍 Nous regardons votre demande et revenons vers vous très vite.',
+    arabe: 'شكرا على رسالتك 👍 سنطلع على طلبك ونعود إليك في أقرب وقت.', fr: 'Merci pour votre message 👍 On regarde votre demande et on revient vers vous très vite.',
     en: 'Thank you for your message 👍 We\'ll look into your request and get back to you very soon.', es: 'Gracias por su mensaje 👍 Miramos su solicitud y le respondemos muy pronto.' }[l];
   const next = dateState(all) === 'full' ? checkingText(l, all) : clientAge(all) === null || dateState(all) === 'none' ? askDatesAge(l) : checkingText(l, all);
   if (!good) return next;
-  return /v[ée]rifi|nverif|nchouf|check|comprob|نشوف|dates|التواريخ|fechas/i.test(kept) ? kept : `${kept}\n${next}`;
+  return /v[ée]rifi|on regarde|nverif|nchouf|check|comprob|نشوف|dates|التواريخ|fechas/i.test(kept) ? kept : `${kept}\n${next}`;
 }
 
 // ── 17/12 Kouider : « pour le moment on est au complet jusqu'à début janvier » → réponse PROPOSÉE à tous les clients dont la location
