@@ -677,6 +677,10 @@ export function sportSkipAsk(raw: string): { day: string | null; reason: string 
   const reason = /crev|fatigu|epuis|naze|mort/.test(t) ? 'fatigue' : /malade|grippe|fievre|mal (au|a la|au dos)|douleur|bless|\bpas (?:tres |trop )?bien\b/.test(t) ? 'malade / douleur' : rdv ? 'rendez-vous' : /travail|boulot|taf/.test(t) ? 'travail' : 'repos';
   return { day: m ? m[1] ?? 'demain' : null, reason };
 }
+async function dayHours(raw: string): Promise<Direct | null> {
+  const DH = await import('./day-hours.js'), d = DH.dayHoursNow(raw);
+  return d ? { text: await DH.applyDayHours(d), direct: true } : null;
+}
 async function sportSkip(raw: string): Promise<Direct | null> {
   const ask = sportSkipAsk(raw); if (!ask) return null;
   const t = strip(raw), reason = ask.reason;
@@ -691,7 +695,9 @@ async function sportSkip(raw: string): Promise<Direct | null> {
   const r = await sportCoachTool({ action: 'skip', date, reason, said: t });
   // 30/11 « annule ma séance de demain car j'ai un rdv à l'ONE » → le RDV n'est plus perdu : heure demandée (écrit / vocal / photo) ou mis dans l'agenda
   const rdvTxt = !/^❌/.test(r) ? await import('./coeur-humain.js').then(c => c.rdvFromCancel(raw, ymd)).catch(() => '') : '';
-  return { text: `${reason === 'fatigue' ? '🛌 Repose-toi bien, la récup fait partie du programme.\n' : ''}${r}${rdvTxt ? (rdvTxt.startsWith('\n') ? rdvTxt : `\n\n${rdvTxt}`) : ''}`, direct: true };
+  // heures de travail données dans la même phrase → ses heures de ce jour-là suivent aussi
+  const DH = await import('./day-hours.js'), wh = DH.dayHoursNow(raw, false), whTxt = wh ? `\n\n${await DH.applyDayHours(wh)}` : '';
+  return { text: `${reason === 'fatigue' ? '🛌 Repose-toi bien, la récup fait partie du programme.\n' : ''}${r}${whTxt}${rdvTxt ? (rdvTxt.startsWith('\n') ? rdvTxt : `\n\n${rdvTxt}`) : ''}`, direct: true };
 }
 
 /** 20/12 : « combien de séances j'ai fait cette semaine », « mon record au développé couché » → chiffres de FORME, sans attendre un cerveau. */
@@ -936,7 +942,7 @@ export async function frCommand(raw: string, sessionId = 'telegram_kouider'): Pr
   if ((await import('./coach-week.js')).isWeekTalk(msg)) return null;
   // 01/12 : saisie rapide « Duster 18-25/12 Samir 0661… 35 € » → réservation créée (planning.ts)
   if (!/houari|karim|assoc/i.test(SID)) { const qb = await (await import('./planning.js')).quickBooking(msg, SID).catch(() => null); if (qb) return { text: qb, direct: true }; }
-  for (const f of [dateDiff, liberteNext, sharePub, pubTiktok, craving, noSales, carKm, formeBilan, formeProgram, workBack, sportMoveDay, sportSkip, sportFacts, water, rentalCount, rentalTotal, mindWeek, privacy, reminder, rdv, agendaAnything, present, dnd, dispoAt, sleep, couple, weather, islamicDates, flight, salary, financePlans, fikRevenue, siteVisits, bodyEta, skipJudge, toolIntent, businessAdvice]) {
+  for (const f of [dateDiff, liberteNext, sharePub, pubTiktok, craving, noSales, carKm, formeBilan, formeProgram, workBack, sportMoveDay, sportSkip, dayHours, sportFacts, water, rentalCount, rentalTotal, mindWeek, privacy, reminder, rdv, agendaAnything, present, dnd, dispoAt, sleep, couple, weather, islamicDates, flight, salary, financePlans, fikRevenue, siteVisits, bodyEta, skipJudge, toolIntent, businessAdvice]) {
     const r = await f(msg).catch(e => ({ text: `❌ ${e instanceof Error ? e.message : e}`, direct: true }));
     if (r) return r;
   }

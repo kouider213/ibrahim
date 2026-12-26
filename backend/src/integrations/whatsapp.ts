@@ -12,16 +12,7 @@ export function detectLanguage(text: string): Lang {
 
 // ── Intent detection helpers ──────────────────────────────────
 
-const BOOKING_PATTERNS = /louer|réserver|résa|location|disponible|dispo|prix|tarif|combien|book|reserve|rent|available|price|alquil|coche|precio|cu[aá]nto|حجز|أجرة|متاح|سعر|كراء/i;
-const COMPLAINT_PATTERNS = /problème|plainte|réclamation|mauvais|déçu|remboursement|arnaque|escroquerie|problem|complaint|bad|disappointed|refund|مشكل|شكوى|راسلتكم|خذلتوني/i;
-
-export function isBookingRequest(text: string): boolean {
-  return BOOKING_PATTERNS.test(text);
-}
-
-export function isComplaint(text: string): boolean {
-  return COMPLAINT_PATTERNS.test(text);
-}
+export { isBookingRequest, isComplaint } from './client-signals.js';
 
 // ── WhatsApp géré manuellement — envoi désactivé ─────────────
 

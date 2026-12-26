@@ -7,11 +7,15 @@ export type ClientLang = 'darija_latin' | 'darija_ar' | 'arabe' | 'fr' | 'en' | 
 
 const strip = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 // mots darija courants écrits en lettres latines (arabizi)
-const DARIJA_LATIN = /\b(hata|hatta|wach|wech|wesh|kayen|kayn|kayna|makach|makanch|nheb|nhab|nhebb|habit|bghit|chhal|ch?hal|bch?al|9adech|qadech|kadech|bezaf|bzaf|rani|raha|rah|rak|raki|ana|nta|nti|ntouma|khouya|khoya|kho|sahbi|sahbe|wela|wala|walla|kima|kifach|kifeh|wakteh|waqtach|wa9tach|mlih|mliha|labas|lbas|nchallah|inchallah|insha?allah|hamdoullah|hamdolah|sah|saha|yaatik|ya3tik|saha ftorek|tomobil|tonobil|loto|lwalid|lyoum|ghodwa|ghedwa|elyoum|nkri|nekri|kra|kiraa?|lkra|chi|chwiya|chouia|dork|drok|dorka|bach|besh|mazal|ndirou|ndir|tdir|yji|tji|nji|njib|n?jibha|aeroport|matar|lmatar|smahli|smahlia|khalas|khlas|jma3a|3la|3lik|3andek|3andi|andek|andi|m3a|ma3a|wahed|wahda|zouj|tlata|yamat|iyam|ayam|lyam|sbah|lil|l3id|el3id)\b/;
-const DIGIT_WORD = /\b[a-z]+[2379][a-z]+\b|\b[2379](?!eme\b|er\b|e\b)[a-z]{3,}\b/;   // 3andi, ya3tik, 9adech, m3a
+const DARIJA_LATIN = /\b(khass?ni|khsn[ai]|khassna|nkriw|nekriw|hata|hatta|wach|wech|wesh|kayen|kayn|kayna|makach|makanch|nheb|nhab|nhebb|habit|bghit|chhal|ch?hal|bch?al|9adech|qadech|kadech|bezaf|bzaf|rani|raha|rah|rak|raki|ana|nta|nti|ntouma|khouya|khoya|kho|sahbi|sahbe|wela|wala|walla|kima|kifach|kifeh|wakteh|waqtach|wa9tach|mlih|mliha|labas|lbas|nchallah|inchallah|insha?allah|hamdoullah|hamdolah|sah|saha|yaatik|ya3tik|saha ftorek|tomobil|tonobil|loto|lwalid|lyoum|ghodwa|ghedwa|elyoum|nkri|nekri|kra|kiraa?|lkra|chi|chwiya|chouia|dork|drok|dorka|bach|besh|mazal|ndirou|ndir|tdir|yji|tji|nji|njib|n?jibha|matar|lmatar|smahli|smahlia|khalas|khlas|jma3a|3la|3lik|3andek|3andi|andek|andi|m3a|ma3a|wahed|wahda|zouj|tlata|yamat|iyam|ayam|lyam|sbah|lil|l3id|el3id)\b/;
+const DIGIT_WORD = /\b[a-z]+[2379][a-z]+\b|\b[2379](?!i?eme\b|er\b|e\b|jours?\b|jrs?\b|mois\b|semaines?\b|ans\b|nuits?\b|places?\b|pers|portes?\b|valises?\b|euros?\b|days?\b|weeks?\b|janv|fev|mars|avr|mai|juin|juil|aout|sept|oct|nov|dec)[a-z]{3,}\b/;
+// 26/12 : mots qu'un client écrit AUSSI en parlant français (« le 5 janvier inchallah ») : seuls, ils ne font pas de la darija
+const DARIJA_SHARED = /\b(nchallah|inchallah|insha?allah|hamdoullah|hamdolah|khouya|khoya|kho|sahbi|sah|saha|ana|chi|bach|lil|loto|andi|wala|walla|habit|sbah)\b/g;
+// grammaire française : sans elle, « kayen voiture disponible ? » reste de la darija (voiture, prix, dispo se disent pareil)
+const FRENCH_GRAMMAR = /\b(bonjour|bonsoir|salut|je|vous|merci|s'il|combien|est-ce|pour|avec|une|serai|suis|voudrais)\b/;   // 3andi, ya3tik, 9adech, m3a
 const ARABIC = /[؀-ۿ]/;
 const DARIJA_AR = /(واش|راني|كاين|بزاف|نحب|شحال|قداش|حتى|ديالي|تاعي|تاع|غدوة|ضرك|دروك|بلاك|مازال|نكري|طوموبيل|كيفاش|وقتاش|خويا|صحا|يعطيك)/;
-const ENGLISH = /\b(hello|hi|please|price|available|how much|car|rent|rental|days?|thanks|thank you|airport|i want|i need|book|booking)\b/;
+const ENGLISH = /\b(hello|hi|good|morning|your|could|check|send|moring|evening|sir|we|our|company|cars|are|please|price|available|how much|car|rent|rental|days?|thanks|thank you|airport|i want|i need|book|booking)\b/;
 // 20/12 : futurs clients d'Espagne. Seulement des mots qui n'existent ni en français ni en darija latine.
 const SPANISH = /\b(hola|buenos|buenas|gracias|coches?|alquil\w+|quiero|quisiera|necesito|precios?|cuanto|cuesta|disponibles? para|dias?|desde|hasta|aeropuerto|tengo|anos|por favor|recoger|devolver|tienen|teneis|fechas?|edad|puede|puedo|nuestro|seguro|lamentablemente|mensaje|semana|manana|enero|febrero|marzo|julio|agosto|septiembre|octubre|noviembre|diciembre)\b/;
 const FRENCH = /\b(bonjour|bonsoir|salut|je|vous|voiture|prix|disponible|merci|location|jours?|svp|s'il|combien|est-ce|pour|avec|aeroport)\b/;
@@ -30,7 +34,8 @@ export function detectClientLang(clientText: string): ClientLang {
   const en = (t.match(new RegExp(ENGLISH.source, 'g')) ?? []).length;
   const es = (t.match(new RegExp(SPANISH.source, 'g')) ?? []).length;
   if (es > 0 && es > dz && es > fr && es >= en) return 'es';
-  if (dz > 0 && dz >= fr) return 'darija_latin';
+  const strong = dz - (t.match(DARIJA_SHARED) ?? []).length;
+  if (dz > 0 && (fr === 0 || strong > 0) && (dz >= fr || !FRENCH_GRAMMAR.test(t)) && en <= dz) return 'darija_latin';
   if (en > fr && en > 0) return 'en';
   return 'fr';
 }

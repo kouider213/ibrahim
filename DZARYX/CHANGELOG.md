@@ -1,3 +1,12 @@
+## 2026-12-26 (10) — Mieux comprendre les clients (WhatsApp, TikTok) et Kouider
+- `client-signals.ts` (fonctions pures) : âge du conducteur (années de permis, durée du séjour ou âge d'un proche ne comptent plus), dates (départ seul → on demande le retour ; un numéro de téléphone n'est pas une date), plaintes, incidents, arnaques, achat / fournisseur. Remplace les motifs dispersés de `whatsapp.ts`, `whatsapp-web.ts` et `tiktok-web.ts`.
+- 1er message : bonjour seul → « comment vous aider » ; dates + âge déjà donnés → « on vérifie » tout de suite ; réponse à moitié → ce qui manque est demandé une seule fois. Même refus d'âge en privé sur TikTok, mais proposé, jamais envoyé seul.
+- `withoutDispo` : seule la phrase qui promet une voiture est enlevée. « Très demandée » seulement du 15/12 au 05/01.
+- `wa:pending:next` : deux clients en même temps, aucune réponse perdue ; envoi raté → « oui » réessaie.
+- Langue : « inchallah » dans une phrase française reste du français ; « kayen voiture disponible » = darija.
+- `day-hours.ts` : heures de travail d'un jour (agenda + repas). Un seul message le midi.
+- Tests gardés hors du dépôt public (banc privé).
+
 ## 2026-12-25 (6) — Auto-critique : plus de faux bugs
 - Tâche a8efp : « le modèle de réponse dit "rakoum complet" au client ». Faux : le client avait reçu le bon texte (`fullText` dans `no-dispo.ts`) ; « راكم كومبلي » était le résumé fait à Kouider au téléphone. Modèles clients inchangés.
 - Vraie cause (`guardian-ops.ts`) : « je suis encore… » comptait comme un reproche. `isReproach()` : « encore » et « oublié » ne comptent que s'ils visent Dzaryx.

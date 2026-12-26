@@ -142,7 +142,10 @@ export async function jobDigest(): Promise<string> {
   // plus de 12 h = périmé (« demain » rangé hier soir) → jeté
   const items = (JSON.parse((await kvGet(DIGEST_KEY).catch(() => null)) ?? '[]') as Item[]).filter(i => Date.now() - i.at < 12 * 3600_000);
   await kvSet(DIGEST_KEY, '[]', 60);
+  const midi = await import('../integrations/grand-coach.js').then(m => m.middayForDigest()).catch(() => '');
+  if (!items.length && midi) { await (await import('./tg-outbox.js')).queueTelegramMessage(midi, undefined, 'kouider', undefined, true); return 'point de midi seul'; }
   if (!items.length) return 'rien à envoyer';
+  if (midi) items.unshift({ at: Date.now(), text: midi });
   const text = `📋 Le point (${items.length} info${items.length > 1 ? 's' : ''} rangée${items.length > 1 ? 's' : ''} pour ne pas te déranger)\n\n` +
     items.map(i => i.text).join('\n\n— — —\n\n');
   const { queueTelegramMessage } = await import('./tg-outbox.js');
