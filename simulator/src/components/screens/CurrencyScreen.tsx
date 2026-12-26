@@ -118,7 +118,7 @@ export default function CurrencyScreen({ actor }: { actor: string }) {
       {/* Header */}
       <div style={{ padding: '12px 14px 10px', borderBottom: '1px solid #2f5bff12', flexShrink: 0, background: 'rgba(var(--dz-surface-rgb),0.97)' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div style={{ fontFamily: 'Manrope, Inter, sans-serif', fontSize: 11, color: actorCol, letterSpacing: '0.3em', fontWeight: 700, textShadow: `0 0 12px color-mix(in srgb, ${actorCol} 33%, transparent)` }}>
+          <div style={{ fontFamily: 'Manrope, Inter, sans-serif', fontSize: 11, color: actorCol, letterSpacing: '0.3em', fontWeight: 620, textShadow: `0 0 12px color-mix(in srgb, ${actorCol} 33%, transparent)` }}>
             SARF — صرف
           </div>
           <button

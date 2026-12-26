@@ -306,7 +306,7 @@ export default function TelegramScreen() {
                     position: 'absolute', top: -4, right: -4,
                     background: '#e0304f', borderRadius: '50%',
                     width: 14, height: 14, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    fontSize: 7, color: '#fff', fontWeight: 700,
+                    fontSize: 7, color: '#fff', fontWeight: 620,
                   }}>
                     {ch.unread}
                   </div>
@@ -418,7 +418,7 @@ function TgMessage({ msg }: { msg: TgMsg }) {
           {msg.tag && (
             <div style={{
               fontFamily: 'Inter, sans-serif', fontSize: 8, color: msg.tagCol ?? '#2f5bff',
-              fontWeight: 700, letterSpacing: '0.08em', marginBottom: 5,
+              fontWeight: 620, letterSpacing: '0.08em', marginBottom: 5,
               borderLeft: `2px solid ${msg.tagCol ?? '#2f5bff'}`,
               paddingLeft: 6,
             }}>

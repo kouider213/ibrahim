@@ -1,6 +1,7 @@
 // Composants design partagés (style validé sur l'écran Clients) — cohérence sur toute l'app.
 import type { ReactNode } from 'react';
 import DzaryxIcon from './DzaryxLogo.tsx';
+import { Icon } from './Icon.tsx';
 import { T, PageHeader, Kpi } from './Kit.tsx';
 
 
@@ -14,9 +15,9 @@ export function Hero({ eyebrow, title, subtitle }: { eyebrow: string; title: str
   return <PageHeader eyebrow={eyebrow.replace(/^Dzaryx\s*·\s*/i, '')} title={title} subtitle={subtitle} />;
 }
 
-export function StatCard({ icon, value, label, color = T.accent }: { icon?: string; value: string; label: string; color?: string }) {
+export function StatCard({ value, label, color = T.accent }: { icon?: string; value: string; label: string; color?: string }) {
   const nice = label.length > 3 && label === label.toUpperCase() ? label.charAt(0) + label.slice(1).toLowerCase() : label;
-  return <Kpi icon={icon} value={value} label={nice} color={color} />;
+  return <Kpi value={value} label={nice} color={color} />;
 }
 
 // Skeletons de chargement (shimmer) — remplace les "Chargement…"
@@ -39,9 +40,9 @@ export function SkeletonCards({ count = 4, height = 64 }: { count?: number; heig
 export function SearchPill({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
   return (
     <div style={{ position: 'relative' }}>
-      <span style={{ position: 'absolute', left: 16, top: '50%', transform: 'translateY(-50%)', fontSize: 14, opacity: 0.5 }}>🔍</span>
+      <span style={{ position: 'absolute', left: 15, top: '50%', transform: 'translateY(-50%)', color: T.muted, display: 'flex' }}><Icon name="search" size={18} /></span>
       <input value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder}
-        style={{ width: '100%', boxSizing: 'border-box', minHeight: 48, background: T.surface, border: `1px solid ${T.line}`, borderRadius: 999, padding: '0 16px 0 42px', color: T.text, fontFamily: T.font, fontSize: 16, outline: 'none' }} />
+        style={{ width: '100%', boxSizing: 'border-box', minHeight: 48, background: 'rgba(var(--dz-ink-rgb),0.06)', border: '1px solid transparent', borderRadius: 16, padding: '0 16px 0 42px', color: T.text, fontFamily: T.font, fontSize: 16, outline: 'none' }} />
     </div>
   );
 }

@@ -18,7 +18,7 @@ export const chip = (on: boolean): CSSProperties => ({ background: on ? C.ink : 
 export const card: CSSProperties = { background: C.surface, border: `1px solid ${C.border}`, borderRadius: 20, padding: 16, marginBottom: 12 };
 export const input: CSSProperties = { width: '100%', boxSizing: 'border-box', background: 'var(--dz-track)', color: C.text, border: '1px solid var(--dz-line-strong)', borderRadius: 14,
   padding: '12px 14px', fontSize: 16, fontFamily: C.font, outline: 'none' };
-export const label: CSSProperties = { fontFamily: T.mono, fontSize: 11, fontWeight: 500, letterSpacing: '0.08em', textTransform: 'uppercase', color: C.muted, margin: '18px 0 9px' };
+export const label: CSSProperties = { fontSize: 13, fontWeight: 560, letterSpacing: '-0.005em', color: C.muted, margin: '18px 0 9px' };
 export const small: CSSProperties = { fontSize: 12, color: C.muted };
 export const title: CSSProperties = { fontSize: 16, fontWeight: 600, letterSpacing: '-0.02em', color: C.text, marginBottom: 5 };
 export const sub: CSSProperties = { fontSize: 13, color: C.muted, lineHeight: 1.5, marginBottom: 12 };

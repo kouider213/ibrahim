@@ -171,7 +171,7 @@ export default function MonArgentScreen() {
             background: 'radial-gradient(90% 70% at 100% 0%, rgba(18,183,106,0.28), transparent 60%), radial-gradient(80% 60% at 0% 100%, rgba(18,183,106,0.10), transparent 60%), linear-gradient(160deg, #13171a 0%, #0a0c0d 100%)',
             boxShadow: '0 30px 60px -30px rgba(0,0,0,0.9), inset 0 1px 0 rgba(255,255,255,0.06)', color: '#fff' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span style={{ fontFamily: T.mono, fontSize: 11, letterSpacing: '0.09em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.6)' }}>Tout ton argent</span>
+              <span style={{ fontSize: 13, fontWeight: 560, letterSpacing: '-0.005em', color: 'rgba(255,255,255,0.6)' }}>Tout ton argent</span>
               <span style={{ flex: 1 }} />
               {rate && <button onClick={() => toggle('da')} style={heroChip}>{da ? 'EUR' : 'DA'}</button>}
               <button onClick={() => { setF(s => ({ ...s, compte: String(o.balances.compte || ''), cash: String(o.balances.cash || '') })); setSheet('soldes'); }} style={heroChip}>Modifier</button>
@@ -250,7 +250,7 @@ export default function MonArgentScreen() {
               onClick: () => { setG(v => ({ ...v, dayPieces: String(x.settings.dayPieces ?? ''), monthEur: String(x.settings.monthEur ?? '') })); setSheet('objectifs'); } },
           ]} />}
 
-          <div style={{ padding: '10px 4px 8px', fontFamily: T.mono, fontSize: 11, letterSpacing: '0.08em', textTransform: 'uppercase', color: T.muted }}>Ton départ pour Oran</div>
+          <div style={{ padding: '10px 4px 8px', fontSize: 13, fontWeight: 560, letterSpacing: '-0.005em', color: T.muted }}>Ton départ pour Oran</div>
           <DepartCard real={x?.realCurve ?? []} fm={fm} />
 
           <List title="Outils" >

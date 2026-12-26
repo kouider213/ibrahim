@@ -286,7 +286,7 @@ export default function CalendarScreen() {
       {/* Programme du jour */}
       {selected && <>
         <div style={{ padding: '14px 4px 10px' }}>
-          <div style={{ fontFamily: T.mono, fontSize: 11, letterSpacing: '0.08em', textTransform: 'uppercase', color: selected === today ? T.accent : T.muted }}>{selected === today ? "Aujourd'hui" : 'Programme'}{dayItems.length ? ` · ${dayItems.length} élément${dayItems.length > 1 ? 's' : ''}` : ''}</div>
+          <div style={{ fontSize: 13, fontWeight: 560, letterSpacing: '-0.005em', color: selected === today ? T.accent : T.muted }}>{selected === today ? "Aujourd'hui" : 'Programme'}{dayItems.length ? ` · ${dayItems.length} élément${dayItems.length > 1 ? 's' : ''}` : ''}</div>
           <div style={{ fontFamily: T.display, fontSize: 20, fontWeight: 600, letterSpacing: '-0.03em', marginTop: 5 }}>{dayTitle(selected).replace("Aujourd'hui · ", '')}</div>
         </div>
         {dayItems.length === 0 ? (
@@ -309,7 +309,7 @@ export default function CalendarScreen() {
       </>}
 
       {!loading && <>
-        <div style={{ padding: '14px 4px 8px', fontFamily: T.mono, fontSize: 11, letterSpacing: '0.08em', textTransform: 'uppercase', color: T.muted }}>Ce mois-ci</div>
+        <div style={{ padding: '14px 4px 8px', fontSize: 13, fontWeight: 560, letterSpacing: '-0.005em', color: T.muted }}>Ce mois-ci</div>
         <StatStrip items={[
           { label: 'Confirmées', value: countSt('CONFIRMED'), color: T.ok },
           { label: 'Attente', value: countSt('PENDING'), color: countSt('PENDING') ? T.warn : undefined },

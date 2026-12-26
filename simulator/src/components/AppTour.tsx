@@ -126,13 +126,13 @@ export function AppTour({ steps, onPage, onDone }: { steps: TourStep[]; onPage: 
             </div>
             <span style={{ fontFamily: '"Geist Mono", monospace', fontSize: 11, color: 'var(--dz-muted, #999)' }}>{i + 1}/{steps.length}</span>
           </div>
-          <div style={{ fontSize: 21, fontWeight: 700, letterSpacing: '-0.03em', marginTop: 12, lineHeight: 1.2 }}>{s.title}</div>
+          <div style={{ fontSize: 21, fontWeight: 620, letterSpacing: '-0.03em', marginTop: 12, lineHeight: 1.2 }}>{s.title}</div>
           <div style={{ fontSize: 15.5, lineHeight: 1.55, color: 'var(--dz-text, #fff)', opacity: 0.86, marginTop: 8, whiteSpace: 'pre-line' }}>{s.text}</div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 16 }}>
             {!last && <button onClick={onDone} style={{ background: 'none', border: 'none', color: 'var(--dz-faint, #888)', fontFamily: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer', padding: '10px 4px' }}>Passer</button>}
             <span style={{ flex: 1 }} />
             {i > 0 && <button onClick={() => go(-1)} style={{ minHeight: 46, padding: '0 18px', borderRadius: 99, border: '1px solid var(--dz-card-line, rgba(255,255,255,0.15))', background: 'transparent', color: 'var(--dz-text, #fff)', fontFamily: 'inherit', fontSize: 15, fontWeight: 600, cursor: 'pointer' }}>Retour</button>}
-            <button onClick={() => go(1)} style={{ minHeight: 46, padding: '0 24px', borderRadius: 99, border: 'none', background: 'linear-gradient(135deg, #3d6bff, #8b5cf6)', color: '#fff', fontFamily: 'inherit', fontSize: 15.5, fontWeight: 700, cursor: 'pointer' }}>{i === 0 ? 'On y va' : last ? 'Terminer' : 'Suivant'}</button>
+            <button onClick={() => go(1)} style={{ minHeight: 46, padding: '0 24px', borderRadius: 99, border: 'none', background: 'linear-gradient(135deg, #3d6bff, #8b5cf6)', color: '#fff', fontFamily: 'inherit', fontSize: 15.5, fontWeight: 620, cursor: 'pointer' }}>{i === 0 ? 'On y va' : last ? 'Terminer' : 'Suivant'}</button>
           </div>
         </div>
       )}

@@ -60,7 +60,7 @@ export function MonArgentMini({ o, setO }: { o: MonArgent | null; setO: (v: MonA
       <div style={{ position: 'absolute', top: -60, right: -40, width: 160, height: 160, borderRadius: '50%', background: tone(T.ok, 0.14), filter: 'blur(40px)', pointerEvents: 'none' }} />
       <div className="dz-press" role="button" onClick={() => go('argent')} style={{ position: 'relative', display: 'flex', alignItems: 'flex-start', cursor: 'pointer' }}>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontFamily: T.mono, fontSize: 11, letterSpacing: '0.08em', textTransform: 'uppercase', color: T.muted }}>Ventes d'aujourd'hui</div>
+          <div style={{ fontSize: 13, fontWeight: 560, letterSpacing: '-0.005em', color: T.muted }}>Ventes d'aujourd'hui</div>
           <div className="dz-num" style={{ fontFamily: T.display, fontSize: 32, fontWeight: 600, letterSpacing: '-0.05em', marginTop: 8, lineHeight: 1 }}>{fm(net)}</div>
           <div style={{ fontSize: 12.5, color: T.muted, marginTop: 7 }}>{day?.pris ? <>ventes {fm(day.ventes)} · pris <span style={{ color: T.bad }}>{fm(day.pris)}</span></> : last?.time ? `dernière ligne à ${last.time.replace(':', 'h')}` : 'rien noté pour le moment'}{day?.pris && last?.time ? ` · ${last.time.replace(':', 'h')}` : ''}</div>
         </div>

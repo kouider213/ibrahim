@@ -187,13 +187,19 @@ const build = (lang: Lang, src: Array<[string, string]>): Unit[] => src.map(([ti
 }));
 export const COURSE: Record<Lang, Unit[]> = { es: build('es', ES), en: build('en', EN) };
 
-export interface Scene { id: string; title: string; hint: string; role: string }
+/** goals = ce que LUI doit réussir à dire ; en français, dans l'ordre naturel de la scène. */
+export interface Scene { id: string; title: string; hint: string; role: string; goals: string[] }
 export const SCENES: Scene[] = [
-  { id: 'libre', title: 'Discussion libre', hint: 'Ta journée, tes projets', role: 'un ami curieux et chaleureux qui parle de la vie de tous les jours' },
-  { id: 'resto', title: 'Au restaurant', hint: 'Commander, payer', role: 'le serveur d\'un restaurant ; tu accueilles le client, tu prends la commande, tu apportes l\'addition' },
-  { id: 'hotel', title: 'À l\'hôtel', hint: 'Arriver, demander', role: 'le réceptionniste d\'un hôtel où la personne arrive avec une réservation' },
-  { id: 'location', title: 'Louer une voiture', hint: 'Toi, tu es le loueur', role: 'un CLIENT qui veut louer une voiture ; la personne en face est le loueur, tu poses des questions sur le prix, les dates et la caution' },
-  { id: 'nego', title: 'Négocier un achat', hint: 'Une voiture d\'occasion', role: 'le vendeur d\'une voiture d\'occasion, sympa mais dur sur le prix' },
-  { id: 'medecin', title: 'Chez le médecin', hint: 'Expliquer un problème', role: 'l\'accueil puis le médecin d\'un cabinet ; tu poses des questions simples (jeu de rôle, aucun vrai conseil médical)' },
-  { id: 'voisin', title: 'Rencontrer un voisin', hint: 'Faire connaissance', role: 'un nouveau voisin qui veut faire connaissance' },
+  { id: 'libre', title: 'Discussion libre', hint: 'Ta journée, tes projets', role: 'un ami curieux et chaleureux qui parle de la vie de tous les jours', goals: ['Dire comment tu vas', 'Raconter ta journée', 'Poser une question à ton tour'] },
+  { id: 'resto', title: 'Au restaurant', hint: 'Commander, payer', role: 'le serveur d\'un restaurant ; tu accueilles le client, tu prends la commande, tu apportes l\'addition', goals: ['Demander une table', 'Commander un plat', 'Demander l\'addition'] },
+  { id: 'hotel', title: 'À l\'hôtel', hint: 'Arriver, demander', role: 'le réceptionniste d\'un hôtel où la personne arrive avec une réservation', goals: ['Dire que tu as une réservation', 'Demander l\'heure du petit-déjeuner', 'Demander où se garer'] },
+  { id: 'location', title: 'Louer une voiture', hint: 'Toi, tu es le loueur', role: 'un CLIENT qui veut louer une voiture ; la personne en face est le loueur, tu poses des questions sur le prix, les dates et la caution', goals: ['Demander les dates', 'Donner le prix par jour', 'Expliquer la caution'] },
+  { id: 'nego', title: 'Négocier un achat', hint: 'Une voiture d\'occasion', role: 'le vendeur d\'une voiture d\'occasion, sympa mais dur sur le prix', goals: ['Demander l\'état de la voiture', 'Proposer un prix plus bas', 'Conclure ou refuser poliment'] },
+  { id: 'medecin', title: 'Chez le médecin', hint: 'Expliquer un problème', role: 'l\'accueil puis le médecin d\'un cabinet ; tu poses des questions simples (jeu de rôle, aucun vrai conseil médical)', goals: ['Dire où tu as mal', 'Dire depuis quand', 'Demander quoi faire'] },
+  { id: 'voisin', title: 'Rencontrer un voisin', hint: 'Faire connaissance', role: 'un nouveau voisin qui veut faire connaissance', goals: ['Te présenter', 'Parler de ta famille', 'Demander ce qu\'il fait dans la vie'] },
+  // 26/12
+  { id: 'telephone', title: 'Au téléphone', hint: 'Prendre un rendez-vous', role: 'la secrétaire d\'un garage qui répond au téléphone et cherche un créneau pour un rendez-vous', goals: ['Dire pourquoi tu appelles', 'Proposer un jour et une heure', 'Confirmer le rendez-vous'] },
+  { id: 'aeroport', title: 'À l\'aéroport', hint: 'Bagages, porte, retard', role: 'l\'agent au comptoir d\'une compagnie aérienne à l\'aéroport', goals: ['Enregistrer ta valise', 'Demander la porte d\'embarquement', 'Demander si le vol est à l\'heure'] },
+  { id: 'magasin', title: 'Dans un magasin', hint: 'Taille, prix, échange', role: 'le vendeur d\'un magasin de vêtements', goals: ['Dire ce que tu cherches', 'Demander une autre taille', 'Demander le prix'] },
+  { id: 'ecole', title: 'À l\'école de ton fils', hint: 'Parler à la maîtresse', role: 'la maîtresse d\'école du fils de la personne, bienveillante', goals: ['Te présenter comme le papa', 'Demander si tout se passe bien', 'Demander comment l\'aider à la maison'] },
 ];

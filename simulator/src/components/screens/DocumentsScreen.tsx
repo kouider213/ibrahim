@@ -62,7 +62,7 @@ export default function DocumentsScreen() {
         <div onClick={() => setViewDoc(null)} style={{ position: 'fixed', inset: 0, zIndex: 2000, background: 'var(--dz-bg)', display: 'flex', flexDirection: 'column', fontFamily: T.font, color: T.text }}>
           <div onClick={e => e.stopPropagation()} style={{ padding: 'calc(12px + env(safe-area-inset-top)) 14px 10px', display: 'flex', alignItems: 'center', gap: 10 }}>
             <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 15, fontWeight: 700 }}>{TYPE_FR[viewDoc.type] ?? viewDoc.type} · {viewDoc.client_name}</div>
+              <div style={{ fontSize: 15, fontWeight: 620 }}>{TYPE_FR[viewDoc.type] ?? viewDoc.type} · {viewDoc.client_name}</div>
               <div style={{ fontSize: 13, color: T.muted }}>{new Date(viewDoc.created_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}{viewDoc.notes ? ` · ${viewDoc.notes}` : ''}</div>
             </div>
             <button onClick={() => setViewDoc(null)} aria-label="Fermer" style={{ width: 40, height: 40, borderRadius: 12, border: '1px solid rgba(var(--dz-ink-rgb),0.16)', background: 'rgba(var(--dz-ink-rgb),0.06)', color: 'var(--dz-text)', fontSize: 17, cursor: 'pointer' }}>✕</button>
@@ -92,7 +92,7 @@ export default function DocumentsScreen() {
                 color: on ? T.accent : T.text, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6,
               }}>
                 <Icon name={icon} size={24} />
-                <span style={{ fontSize: 13.5, fontWeight: 700 }}>{label}</span>
+                <span style={{ fontSize: 13.5, fontWeight: 620 }}>{label}</span>
               </button>
             );
           })}
@@ -112,7 +112,7 @@ export default function DocumentsScreen() {
                   <button key={doc.id} onClick={() => setViewDoc(doc)} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: 10, borderRadius: 14, cursor: 'pointer', fontFamily: T.font, textAlign: 'left', background: 'rgba(var(--dz-ink-rgb),0.022)', border: `1px solid ${T.line}`, color: T.text }}>
                     <img src={doc.file_url} alt={doc.type} style={{ width: 56, height: 56, borderRadius: 10, objectFit: 'cover', flexShrink: 0, background: T.surface2 }} />
                     <span style={{ flex: 1, minWidth: 0 }}>
-                      <span style={{ display: 'block', fontSize: 15, fontWeight: 700 }}>{TYPE_FR[doc.type] ?? doc.type}</span>
+                      <span style={{ display: 'block', fontSize: 15, fontWeight: 620 }}>{TYPE_FR[doc.type] ?? doc.type}</span>
                       <span style={{ display: 'block', fontSize: 13, color: T.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{doc.client_name} · {new Date(doc.created_at).toLocaleDateString('fr-FR')}</span>
                     </span>
                     <span style={{ color: T.accent, fontSize: 20 }}>›</span>
@@ -143,7 +143,7 @@ export default function DocumentsScreen() {
           display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6,
         }}>
           <span style={{ fontSize: 26 }}>{scanning ? '⏳' : scanFile ? '📄' : '📷'}</span>
-          <span style={{ fontSize: 14.5, fontWeight: 700 }}>{scanning ? `Analyse en cours… ${scanProgress} %` : scanFile ? 'Scanner une autre photo' : 'Prendre ou choisir une photo'}</span>
+          <span style={{ fontSize: 14.5, fontWeight: 620 }}>{scanning ? `Analyse en cours… ${scanProgress} %` : scanFile ? 'Scanner une autre photo' : 'Prendre ou choisir une photo'}</span>
         </button>
         {scanning && (
           <div style={{ height: 5, background: 'rgba(var(--dz-ink-rgb),0.045)', borderRadius: 3, overflow: 'hidden', marginTop: 10 }}>

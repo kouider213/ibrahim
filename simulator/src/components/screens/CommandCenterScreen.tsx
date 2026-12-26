@@ -32,7 +32,7 @@ function WaBtn({ phone }: { phone: string | null }) {
   return (
     <a href={href} target="_blank" rel="noreferrer" onClick={e => e.stopPropagation()} style={{
       minHeight: 40, padding: '0 12px', borderRadius: 12, display: 'inline-flex', alignItems: 'center', gap: 6, textDecoration: 'none',
-      background: 'rgba(10,154,94,0.13)', border: '1px solid rgba(10,154,94,0.4)', color: '#25D366', fontSize: 13, fontWeight: 700, flexShrink: 0,
+      background: 'rgba(10,154,94,0.13)', border: '1px solid rgba(10,154,94,0.4)', color: '#25D366', fontSize: 13, fontWeight: 620, flexShrink: 0,
     }}><Ico e="💬" />WhatsApp</a>
   );
 }
@@ -74,10 +74,10 @@ function DayCard({ d, evs: all, tasks, moves, day, dayBad, hide }: { d: Today | 
   const nowIdx = nowAt === -1 ? slots.filter(x => x.time).length : nowAt;
   const NowLine = () => (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0' }}>
-      <span style={{ fontFamily: T.mono, fontSize: 11.5, fontWeight: 700, color: T.bad, minWidth: 48 }}>{now}</span>
+      <span style={{ fontFamily: T.mono, fontSize: 11.5, fontWeight: 620, color: T.bad, minWidth: 48 }}>{now}</span>
       <span style={{ width: 8, height: 8, borderRadius: 99, background: T.bad, boxShadow: `0 0 8px ${T.bad}` }} />
       <span style={{ flex: 1, height: 1.5, background: tone(T.bad, 0.5) }} />
-      <span style={{ fontSize: 11, fontWeight: 700, color: T.bad }}>maintenant</span>
+      <span style={{ fontSize: 11, fontWeight: 620, color: T.bad }}>maintenant</span>
     </div>);
   return (
     <div style={{ marginBottom: 18 }}>
@@ -90,13 +90,13 @@ function DayCard({ d, evs: all, tasks, moves, day, dayBad, hide }: { d: Today | 
           return (
             <div key={x.k}>
               {i === nowIdx && i > 0 && <NowLine />}
-              {x.time === null && (i === 0 || slots[i - 1].time !== null) && <div style={{ fontFamily: T.mono, fontSize: 11, letterSpacing: '0.08em', textTransform: 'uppercase', color: T.faint, padding: '8px 0 2px', borderTop: i ? `1px solid ${T.line}` : 'none' }}>Dans la journée</div>}
+              {x.time === null && (i === 0 || slots[i - 1].time !== null) && <div style={{ fontSize: 13, fontWeight: 560, letterSpacing: '-0.005em', color: T.faint, padding: '8px 0 2px', borderTop: i ? `1px solid ${T.line}` : 'none' }}>Dans la journée</div>}
               <div className={x.to ? 'dz-press' : undefined} role={x.to ? 'button' : undefined} onClick={x.to} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 0', cursor: x.to ? 'pointer' : 'default', opacity: past && !late ? 0.5 : 1 }}>
                 {x.time !== null && <span style={{ fontFamily: T.mono, fontSize: 13, fontWeight: 600, color: x.color, minWidth: 48 }}>{x.time}</span>}
                 <span style={{ width: 30, height: 30, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', color: x.color, background: tone(x.color, 0.14), flexShrink: 0 }}><Icon name={x.icon} size={15} stroke={2} /></span>
                 <div style={{ minWidth: 0, flex: 1 }}>
                   <div style={{ fontSize: 14.5, fontWeight: 650, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.title}</div>
-                  {x.sub && <div style={{ fontSize: 12.5, color: late ? T.bad : T.muted, fontWeight: late ? 700 : 400, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{late ? 'tâche en retard · pas encore faite' : x.sub}</div>}
+                  {x.sub && <div style={{ fontSize: 12.5, color: late ? T.bad : T.muted, fontWeight: late ? 640 : 400, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{late ? 'tâche en retard · pas encore faite' : x.sub}</div>}
                 </div>
                 {x.phone !== undefined && <WaBtn phone={x.phone} />}
               </div>
@@ -243,14 +243,14 @@ export default function CommandCenterScreen({ actor = 'kouider' }: { actor?: str
             background: 'radial-gradient(120% 90% at 100% 0%, rgba(34,211,238,0.42), transparent 52%), radial-gradient(110% 90% at 0% 100%, rgba(139,92,246,0.6), transparent 58%), linear-gradient(145deg, #2442ff 0%, #2a1878 100%)', boxShadow: '0 24px 44px -24px rgba(var(--dz-shadow-rgb),0.7)' }}>
             <div style={{ position: 'absolute', top: -70, right: -50, width: 220, height: 220, borderRadius: '50%', border: '1px solid rgba(255,255,255,0.09)', pointerEvents: 'none' }} />
             <div style={{ position: 'absolute', top: -20, right: -100, width: 260, height: 260, borderRadius: '50%', border: '1px solid rgba(255,255,255,0.06)', pointerEvents: 'none' }} />
-            <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 8, fontFamily: T.mono, fontSize: 11, letterSpacing: '0.09em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.75)', fontWeight: 500 }}>À récupérer <span style={{ marginLeft: 'auto', fontSize: 12.5, fontWeight: 700, color: '#ffffff', background: 'rgba(255,255,255,0.14)', padding: '6px 12px', borderRadius: 99 }}>Détails ›</span></div>
+            <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 560, letterSpacing: '-0.005em', color: 'rgba(255,255,255,0.75)' }}>À récupérer <span style={{ marginLeft: 'auto', fontSize: 12.5, fontWeight: 620, color: '#ffffff', background: 'rgba(255,255,255,0.14)', padding: '6px 12px', borderRadius: 99 }}>Détails ›</span></div>
             <div style={{ position: 'relative', fontFamily: T.display, fontSize: 52, fontWeight: 600, letterSpacing: '-0.055em', lineHeight: 1, color: '#ffffff', fontVariantNumeric: 'tabular-nums', marginTop: 10 }}><CountUp value={ledger ? money(ledger.toCollect) : '—'} /></div>
             <div style={{ position: 'relative', fontSize: 13, color: 'rgba(255,255,255,0.6)', marginTop: 6 }}>{ledger ? `${Math.round(ledger.toCollect * ledger.rate).toLocaleString('fr-FR')} DA` : ' '}</div>
             <div style={{ position: 'relative', display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 8, marginTop: 18, paddingTop: 14, borderTop: '1px solid rgba(255,255,255,0.12)' }}>
               {[{ l: 'CA ce mois', v: monthCA != null ? money(monthCA) : '—', c: '#ffffff' }, { l: 'Gagné en tout', v: ledger ? money(ledger.total) : '—', c: '#ffffff' }, { l: 'Déjà récupéré', v: ledger ? money(ledger.collected) : '—', c: '#5fe0a8' }].map(x => (
                 <div key={x.l} style={{ minWidth: 0 }}>
                   <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.55)', fontWeight: 600 }}>{x.l}</div>
-                  <div style={{ fontFamily: T.display, fontSize: 17, fontWeight: 800, color: x.c, marginTop: 3, letterSpacing: '-0.02em', whiteSpace: 'nowrap' }}><CountUp value={x.v} /></div>
+                  <div style={{ fontFamily: T.display, fontSize: 17, fontWeight: 660, color: x.c, marginTop: 3, letterSpacing: '-0.02em', whiteSpace: 'nowrap' }}><CountUp value={x.v} /></div>
                 </div>
               ))}
             </div>
@@ -266,7 +266,7 @@ export default function CommandCenterScreen({ actor = 'kouider' }: { actor?: str
             <div className="dz-press" role="button" onClick={() => go('leads')} style={{ cursor: 'pointer', marginBottom: 18, padding: '14px 16px', borderRadius: 18, background: 'var(--dz-card)', border: '1px solid var(--dz-card-line)', display: 'flex', alignItems: 'center', gap: 12, color: T.text }}>
               <IconTile i="inbox" size={38} />
               <div style={{ flex: 1 }}><div style={{ fontWeight: 600, fontSize: 15 }}>Demandes clients</div><div style={{ fontSize: 13, color: T.muted }}>{d && d.newDemands ? `${d.newDemands} nouvelle${d.newDemands > 1 ? 's' : ''} depuis hier` : 'WhatsApp, TikTok, site'}</div></div>
-              <span style={{ color: T.muted, fontWeight: 700 }}>›</span>
+              <span style={{ color: T.muted, fontWeight: 620 }}>›</span>
             </div>
           )}
 
@@ -293,7 +293,7 @@ export default function CommandCenterScreen({ actor = 'kouider' }: { actor?: str
                         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                           <Avatar name={b.client_name} color={T.ok} />
                           <div style={{ flex: 1, minWidth: 0 }}>
-                            <div style={{ fontSize: 15.5, fontWeight: 700 }}>{b.client_name}</div>
+                            <div style={{ fontSize: 15.5, fontWeight: 620 }}>{b.client_name}</div>
                             <div style={{ fontSize: 13, color: T.muted }}>{b.cars?.name ?? 'Voiture'} · retour {shortD(b.end_date)}</div>
                           </div>
                           <Badge color={left <= 1 ? T.warn : T.ok}>{left <= 0 ? "Rend aujourd'hui" : left === 1 ? 'Rend demain' : `${left} j restants`}</Badge>

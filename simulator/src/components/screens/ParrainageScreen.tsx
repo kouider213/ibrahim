@@ -61,7 +61,7 @@ export default function ParrainageScreen() {
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 <Avatar name={r.referrer_name || 'P'} color={T.warn} />
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 18, fontWeight: 800, color: T.warn, fontFamily: 'ui-monospace, monospace', letterSpacing: '0.06em' }}>{r.code}</div>
+                  <div style={{ fontSize: 18, fontWeight: 660, color: T.warn, fontFamily: 'ui-monospace, monospace', letterSpacing: '0.06em' }}>{r.code}</div>
                   <div style={{ fontSize: 13, color: T.muted, marginTop: 2 }}>{r.referrer_name || 'Parrain'}{r.reward ? ` · ${r.reward}` : ''}</div>
                 </div>
               </div>
@@ -69,7 +69,7 @@ export default function ParrainageScreen() {
                 <span style={{ fontSize: 13.5, color: T.muted }}>Clients amenés</span>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <Btn variant="ghost" onClick={() => void bump(r, -1)} disabled={busy === r.id} style={{ minHeight: 40, padding: '0 14px' }}>−</Btn>
-                  <span style={{ minWidth: 26, textAlign: 'center', fontSize: 18, fontWeight: 800, color: T.ok }}>{r.uses}</span>
+                  <span style={{ minWidth: 26, textAlign: 'center', fontSize: 18, fontWeight: 660, color: T.ok }}>{r.uses}</span>
                   <Btn color={T.ok} onClick={() => void bump(r, 1)} disabled={busy === r.id} style={{ minHeight: 40, padding: '0 14px' }}>＋</Btn>
                 </div>
               </div>

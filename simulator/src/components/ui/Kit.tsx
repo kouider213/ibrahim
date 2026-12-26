@@ -1,6 +1,6 @@
 // Kit design Dzaryx v4 « Signature » (16/11/2026) — base commune de toutes les pages.
-// Analyse de 40 applis (DZARYX/APP/DESIGN_40_APPS.md) : noir profond OLED, cartes en verre fumé avec liseré lumineux,
-// typo Geist + étiquettes en Geist Mono, bouton principal monochrome (blanc sur noir / noir sur blanc), icônes au trait
+// Analyse de 40 applis (DZARYX/APP/DESIGN_40_APPS.md) : noir profond OLED, cartes à filet fin,
+// typo Geist (26/12 : plus d'étiquettes en capitales ni de lueur de couleur par page), bouton principal monochrome (blanc sur noir / noir sur blanc), icônes au trait
 // à la place des emojis, lueur de couleur en haut de chaque page, barre du bas flottante. Règles : texte ≥ 11 px,
 // champs à 16 px (pas de zoom iPhone), zones tactiles ≥ 40 px, une seule famille de couleurs d'état (ok / warn / bad).
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
@@ -41,7 +41,7 @@ const KIT_CSS = `
 @keyframes dzSheet{from{transform:translateY(105%)}to{transform:none}}
 @keyframes dzSpin{to{transform:rotate(360deg)}}
 .dz-kpi{container-type:inline-size}
-@container (max-width:96px){.dz-kpi-in{padding:11px 9px 12px!important}.dz-kpi-dot{display:none!important}.dz-kpi-lb{font-size:11px!important;letter-spacing:-0.02em!important}}
+@container (max-width:96px){.dz-kpi-in{padding:11px 9px 12px!important}.dz-kpi-lb{font-size:11px!important;letter-spacing:-0.02em!important}}
 @keyframes dzPulse{0%,100%{box-shadow:0 0 0 0 var(--dzp)}50%{box-shadow:0 0 0 6px transparent}}
 @keyframes dzBlink{0%,100%{opacity:1}50%{opacity:.35}}
 button{-webkit-tap-highlight-color:transparent;transition:transform .16s cubic-bezier(.3,.7,.4,1),background .2s,border-color .2s,box-shadow .2s,color .2s,opacity .2s}
@@ -67,11 +67,9 @@ if (typeof document !== 'undefined' && !document.getElementById('dz-kit-css')) {
 }
 
 /** Fond de carte commun : verre fumé + liseré lumineux en haut (sombre), blanc + filet (clair). `accent` = halo de couleur en coin. */
-export const glass = (accent?: string): CSSProperties => ({
-  background: accent
-    ? `radial-gradient(120% 90% at 0% 0%, ${tone(accent, 0.07)}, transparent 50%), var(--dz-card)`   // 07/12 pro : teinte discrète
-    : 'var(--dz-card)',
-  border: `1px solid ${accent ? tone(accent, 0.14) : 'var(--dz-card-line)'}`,
+export const glass = (_accent?: string): CSSProperties => ({
+  background: 'var(--dz-card)',   // 26/12 : toutes les cartes sur la même matière ; la couleur reste aux badges et aux chiffres
+  border: '1px solid var(--dz-card-line)',
   boxShadow: T.shadow,
 });
 
@@ -87,7 +85,7 @@ export function CountUp({ value }: { value: ReactNode }) {
   useEffect(() => {
     if (!m) return;
     let raf = 0; const t0 = performance.now();
-    const f = (now: number) => { const x = Math.min(1, (now - t0) / 750); setK(1 - Math.pow(1 - x, 3)); if (x < 1) raf = requestAnimationFrame(f); };
+    const f = (now: number) => { const x = Math.min(1, Math.max(0, (now - t0) / 750)); setK(1 - Math.pow(1 - x, 3)); if (x < 1) raf = requestAnimationFrame(f); };
     raf = requestAnimationFrame(f);
     return () => cancelAnimationFrame(raf);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -110,26 +108,25 @@ export const tone = (c: string, a = 0.14) => {
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 };
 
-/** Petite étiquette en capitales mono (sur-titres, libellés de chiffres). */
+/** Petite étiquette (libellés de chiffres). 26/12 : écriture normale, plus de capitales espacées. */
 export function Eyebrow({ children, color = T.muted, dot }: { children: ReactNode; color?: string; dot?: string }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontFamily: T.mono, fontSize: 11, fontWeight: 500, letterSpacing: '0.09em', textTransform: 'uppercase', color }}>
-      {dot && <span style={{ width: 6, height: 6, borderRadius: 2, background: dot, boxShadow: `0 0 10px ${dot}` }} />}
+    <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 13, fontWeight: 560, letterSpacing: '-0.005em', color }}>
+      {dot && <span style={{ width: 6, height: 6, borderRadius: 3, background: dot }} />}
       {children}
     </div>
   );
 }
 
-/** En-tête de page : étiquette mono, très grand titre serré, sous-titre, action à droite. */
-export function PageHeader({ eyebrow, title, subtitle, right, compact }: { eyebrow?: string; title: string; subtitle?: ReactNode; right?: ReactNode; compact?: boolean }) {
+/** En-tête de page : titre, sous-titre, action à droite. 26/12 : le sur-titre (`eyebrow`) répétait le titre, il n'est plus affiché. */
+export function PageHeader({ title, subtitle, right, compact }: { eyebrow?: string; title: string; subtitle?: ReactNode; right?: ReactNode; compact?: boolean }) {
   const t = splitEmoji(title);
   return (
-    <div style={{ padding: compact ? '8px 20px 12px' : '10px 20px 18px' }}>
-      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12 }}>
+    <div style={{ padding: compact ? '4px 20px 12px' : '4px 20px 16px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
-          {eyebrow && <div style={{ marginBottom: 10 }}><Eyebrow dot="var(--dz-glow, #3d6bff)">{eyebrow}</Eyebrow></div>}
-          <div style={{ fontFamily: T.display, fontSize: compact ? 28 : 36, fontWeight: 650, letterSpacing: '-0.045em', lineHeight: 1.02, color: T.text }}>{t.had && t.text !== title ? t.text : title}</div>
-          {subtitle != null && <div style={{ fontSize: 14.5, color: T.muted, marginTop: compact ? 5 : 9, lineHeight: 1.45, letterSpacing: '-0.005em' }}>{subtitle}</div>}
+          <div style={{ fontFamily: T.display, fontSize: 28, fontWeight: 660, letterSpacing: '-0.035em', lineHeight: 1.1, color: T.text }}>{t.had && t.text !== title ? t.text : title}</div>
+          {subtitle != null && <div style={{ fontSize: 14, color: T.muted, marginTop: 4, lineHeight: 1.4, letterSpacing: '-0.005em' }}>{subtitle}</div>}
         </div>
         {right}
       </div>
@@ -178,15 +175,14 @@ export function Chips<K extends string>({ items, value, onChange }: { items: { i
   );
 }
 
-/** Tuile de chiffre clé : étiquette mono, gros chiffre, petite lueur de couleur. */
+/** Tuile de chiffre clé : libellé, gros chiffre. La couleur ne sert qu'au détail du dessous. */
 export function Kpi({ value, label, color = T.accent, sub, icon }: { value: ReactNode; label: string; color?: string; sub?: ReactNode; icon?: string }) {
   return (
     <div className="dz-kpi" style={{ minWidth: 0 }}><div className="dz-kpi-in" style={{ height: '100%', boxSizing: 'border-box', ...glass(), borderRadius: 18, padding: '13px 14px 14px', position: 'relative', overflow: 'hidden' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, fontWeight: 500, color: T.muted, lineHeight: 1.25, letterSpacing: '-0.005em' }}>
-        <span className="dz-kpi-dot" style={{ width: 6, height: 6, borderRadius: 2, background: color, flexShrink: 0 }} />
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 500, color: T.muted, lineHeight: 1.25, letterSpacing: '-0.005em' }}>
         <span className="dz-kpi-lb" lang="fr" style={{ minWidth: 0, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', hyphens: 'auto', WebkitHyphens: 'auto' }}>{label}</span>
       </div>
-      <div className="dz-num" style={{ display: 'flex', alignItems: 'center', gap: 6, fontFamily: T.display, fontSize: 25, fontWeight: 600, letterSpacing: '-0.045em', color: T.text, lineHeight: 1.1, marginTop: 10, whiteSpace: 'nowrap' }}>{icon && (() => { const ic = splitEmoji(icon); return ic.icon ? <span style={{ color, display: 'flex' }}><Icon name={ic.icon} size={18} stroke={2} /></span> : <span style={{ fontSize: 16 }}>{icon}</span>; })()}<CountUp value={value} /></div>
+      <div className="dz-num" style={{ display: 'flex', alignItems: 'center', gap: 6, fontFamily: T.display, fontSize: 25, fontWeight: 600, letterSpacing: '-0.045em', color: T.text, lineHeight: 1.1, marginTop: 10, whiteSpace: 'nowrap' }}>{icon && (() => { const ic = splitEmoji(icon); return ic.icon ? <span style={{ color: T.muted, display: 'flex' }}><Icon name={ic.icon} size={18} stroke={2} /></span> : <span style={{ fontSize: 16 }}>{icon}</span>; })()}<CountUp value={value} /></div>
       {sub != null && <div style={{ fontSize: 11.5, color, marginTop: 4, fontWeight: 600 }}>{sub}</div>}
     </div></div>
   );
@@ -197,9 +193,8 @@ export function Badge({ children, color = T.accent, solid = false }: { children:
   return (
     <span style={{
       display: 'inline-flex', alignItems: 'center', gap: 5, padding: '3px 8px', borderRadius: 7, fontSize: 11.5, fontWeight: 600, letterSpacing: '-0.005em',
-      background: solid ? color : tone(color, 0.13), color: solid ? '#ffffff' : color, whiteSpace: 'nowrap', border: solid ? 'none' : `1px solid ${tone(color, 0.18)}`,
+      background: solid ? color : tone(color, 0.13), color: solid ? '#ffffff' : color, whiteSpace: 'nowrap',
     }}>
-      {!solid && <span style={{ width: 5, height: 5, borderRadius: '50%', background: color, boxShadow: `0 0 6px ${color}` }} />}
       <Label size={13} gap={4}>{children}</Label>
     </span>
   );
@@ -210,10 +205,16 @@ export function btnStyle(variant: BtnVariant = 'soft', color: string = T.accent)
   const base: CSSProperties = { minHeight: 46, padding: '0 18px', borderRadius: 14, fontFamily: T.font, fontSize: 14.5, fontWeight: 600, letterSpacing: '-0.01em', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7, border: 'none', boxSizing: 'border-box', whiteSpace: 'nowrap' };
   if (variant === 'primary') return { ...base, background: T.ink, color: T.onInk,   // 07/12 pro : un seul bouton principal (blanc), plus de boutons orange/rose/vert pleins
     boxShadow: '0 1px 0 rgba(255,255,255,0.25) inset, 0 10px 24px -12px rgba(var(--dz-shadow-rgb),0.6)' };
-  if (variant === 'danger') return { ...base, background: tone(T.bad, 0.12), color: T.bad, border: `1px solid ${tone(T.bad, 0.2)}` };
+  if (variant === 'danger') return { ...base, background: 'var(--dz-card)', color: T.bad, border: '1px solid var(--dz-card-line)' };
   if (variant === 'ghost') return { ...base, background: 'var(--dz-card)', color: T.text, border: '1px solid var(--dz-line-strong)' };
-  return { ...base, background: tone(color, 0.12), color, border: `1px solid ${tone(color, 0.16)}` };
+  return { ...base, background: tone(color, 0.13), color };
 }
+/** 26/12 : petits boutons des anciennes pages. Un seul bouton plein (encre), le reste neutre ; la couleur ne reste que pour ce qui efface ou alerte. */
+export const miniBtn = (bg: string, color: string): CSSProperties => {
+  const solid = /^#f{3}(f{3})?$/i.test(color), bare = bg === 'transparent' || bg === 'none', keep = ['#e0304f', '#f04438', '#b86e00', '#f59e0b', T.bad, T.warn].includes(color);
+  const blue = !solid && !bare && ['#2f5bff', T.accent].includes(color) && !/surface|ink-rgb/.test(bg);   // choix actif ou action conseillée
+  return { background: solid ? T.ink : bare ? 'transparent' : blue ? tone(T.accent, 0.16) : 'rgba(var(--dz-ink-rgb),0.075)', color: solid ? T.onInk : blue ? '#7d9bff' : keep || bare || color === T.muted ? color : T.text, border: 'none', borderRadius: 12, minHeight: 42, padding: '0 14px', fontFamily: T.font, fontSize: 13.5, fontWeight: 600, letterSpacing: '-0.01em', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 };
+};
 export function Btn({ children, onClick, variant = 'soft', color, disabled, style, title }: { children: ReactNode; onClick?: () => void; variant?: BtnVariant; color?: string; disabled?: boolean; style?: CSSProperties; title?: string }) {
   return (
     <button title={title} onClick={onClick} disabled={disabled} style={{ ...btnStyle(variant, color), opacity: disabled ? 0.4 : 1, cursor: disabled ? 'default' : 'pointer', ...style }}>
@@ -231,22 +232,20 @@ export function ActionBtn({ icon, label, onClick, color = T.accent, busy }: { ic
       background: 'var(--dz-card)', border: '1px solid var(--dz-card-line)', color: T.text,
       display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '8px 2px',
     }}>
-      <span style={{ width: 30, height: 30, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', background: tone(color, 0.14), color }}>
+      <span style={{ width: 30, height: 30, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(var(--dz-ink-rgb),0.06)', color: color === T.bad ? T.bad : T.text }}>
         {busy ? <span style={{ animation: 'dzSpin 1s linear infinite', display: 'flex' }}><Icon name="refresh" size={16} /></span> : ic.icon ? <Icon name={ic.icon} size={17} /> : <span style={{ fontSize: 16 }}>{icon}</span>}
       </span>
-      <span style={{ fontSize: 12, fontWeight: 600, color: T.text, letterSpacing: '-0.01em' }}>{label}</span>
+      <span style={{ fontSize: 11.5, fontWeight: 560, color: color === T.bad ? T.bad : T.muted, letterSpacing: '-0.015em', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span>
     </button>
   );
 }
 
 /** Interrupteur. */
-export function Toggle({ on, onChange, busy, label, colorOn = T.ok, colorOff = T.bad }: { on: boolean; onChange: () => void; busy?: boolean; label?: string; colorOn?: string; colorOff?: string }) {
-  const c = on ? colorOn : colorOff;
+export function Toggle({ on, onChange, busy, label, colorOn = T.ok, colorOff }: { on: boolean; onChange: () => void; busy?: boolean; label?: string; colorOn?: string; colorOff?: string }) {
   return (
     <button onClick={onChange} disabled={busy} role="switch" aria-checked={on} aria-label={label ?? (on ? 'Activé' : 'Désactivé')} style={{
       width: 52, height: 31, borderRadius: 99, border: 'none', position: 'relative', cursor: busy ? 'wait' : 'pointer',
-      background: on ? c : (colorOff === T.bad ? tone(c, 0.3) : 'rgba(var(--dz-ink-rgb),0.16)'), transition: 'background .25s', flexShrink: 0, opacity: busy ? 0.6 : 1,
-      boxShadow: on ? `0 0 16px -2px ${tone(c, 0.6)}` : 'none',
+      background: on ? colorOn : colorOff ? tone(colorOff, 0.3) : 'rgba(var(--dz-ink-rgb),0.16)', transition: 'background .25s', flexShrink: 0, opacity: busy ? 0.6 : 1,
     }}>
       <span style={{ position: 'absolute', top: 3, left: on ? 24 : 3, width: 25, height: 25, borderRadius: '50%', background: '#ffffff', boxShadow: '0 2px 6px rgba(0,0,0,0.3)', transition: 'left .25s cubic-bezier(.34,1.56,.64,1)' }} />
     </button>
@@ -310,7 +309,7 @@ export function Field({ label, hint, children }: { label: string; hint?: ReactNo
 export function Empty({ icon = '✨', title, text, action }: { icon?: string; title: string; text?: string; action?: ReactNode }) {
   const ic = splitEmoji(icon);
   return (
-    <div style={{ textAlign: 'center', padding: '40px 22px', borderRadius: T.radius, ...glass(), borderStyle: 'dashed' }}>
+    <div style={{ textAlign: 'center', padding: '40px 22px', borderRadius: T.radius, ...glass() }}>
       <div style={{ width: 56, height: 56, margin: '0 auto 16px', borderRadius: 18, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 26, color: T.muted, background: 'var(--dz-track)', border: '1px solid var(--dz-card-line)' }}>
         {ic.icon ? <Icon name={ic.icon} size={24} /> : ic.had ? <Icon name="sparkles" size={24} /> : icon}
       </div>
@@ -336,8 +335,8 @@ export function Toast({ text }: { text: string }) {
 /** Titre de section. */
 export function SectionTitle({ children, right }: { children: ReactNode; right?: ReactNode }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '18px 2px 10px' }}>
-      <div style={{ fontFamily: T.display, fontSize: 19, fontWeight: 650, letterSpacing: '-0.035em', color: T.text }}><Label size={18} gap={8}>{children}</Label></div>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '22px 2px 10px' }}>
+      <div style={{ fontFamily: T.display, fontSize: 17.5, fontWeight: 650, letterSpacing: '-0.025em', color: T.text }}><Label size={17} gap={8}>{children}</Label></div>
       <div style={{ flex: 1 }} />
       {right}
     </div>
@@ -373,7 +372,7 @@ export function Avatar({ name, icon, color = T.accent, size = 42 }: { name?: str
   const ini = icon ?? (name ?? '?').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]?.toUpperCase()).join('');
   return (
     <div style={{ width: size, height: size, borderRadius: size * 0.34, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
-      background: `linear-gradient(145deg, ${tone(color, 0.28)}, ${tone(color, 0.1)})`, border: `1px solid ${tone(color, 0.25)}`, color, fontFamily: T.display, fontSize: icon ? size * 0.46 : Math.max(11, size * 0.36), fontWeight: 650, letterSpacing: '-0.03em' }}>
+      background: tone(color, 0.13), color, fontFamily: T.display, fontSize: icon ? size * 0.46 : Math.max(11, size * 0.36), fontWeight: 650, letterSpacing: '-0.03em' }}>
       {ic?.icon ? <Icon name={ic.icon} size={size * 0.48} /> : ini}
     </div>
   );

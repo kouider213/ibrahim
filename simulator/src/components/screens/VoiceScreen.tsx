@@ -1284,7 +1284,7 @@ export default function VoiceScreen({ onNavigateText, onWsStatus, compact = fals
               style={{
                 background: '#0a9a5e', border: 'none',
                 borderRadius: 99, height: 36, padding: '0 14px', cursor: 'pointer',
-                fontFamily: 'Inter', fontSize: 12.5, fontWeight: 700, color: '#ffffff',
+                fontFamily: 'Inter', fontSize: 12.5, fontWeight: 620, color: '#ffffff',
                 display: 'flex', alignItems: 'center', gap: 5,
               }}
             >
@@ -1346,7 +1346,7 @@ export default function VoiceScreen({ onNavigateText, onWsStatus, compact = fals
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
           <span style={{ width: 7, height: 7, borderRadius: '50%', background: col }} />
-          <span style={{ fontFamily: '"Geist", Inter, sans-serif', fontSize: 13, fontWeight: 700, color: 'var(--dz-muted)' }}>
+          <span style={{ fontFamily: '"Geist", Inter, sans-serif', fontSize: 13, fontWeight: 620, color: 'var(--dz-muted)' }}>
             {STATE_TAG[status]}
           </span>
         </div>
@@ -1359,7 +1359,7 @@ export default function VoiceScreen({ onNavigateText, onWsStatus, compact = fals
       }}>
         {liveText ? (
           <div style={{
-            fontFamily: 'Manrope, Inter, sans-serif', fontSize: 21, fontWeight: 700, textAlign: 'center', letterSpacing: '-0.02em',
+            fontFamily: 'Manrope, Inter, sans-serif', fontSize: 21, fontWeight: 620, textAlign: 'center', letterSpacing: '-0.02em',
             color: 'var(--dz-text)', lineHeight: 1.35, padding: '4px 10px',
           }}>
             « {liveText} »
@@ -1373,7 +1373,7 @@ export default function VoiceScreen({ onNavigateText, onWsStatus, compact = fals
               maxHeight: respExpanded ? '100%' : 150, animation: 'fadeIn 0.3s ease',
             }}
           >
-            <div style={{ fontFamily: 'Inter', fontSize: 12, fontWeight: 700, color: '#2f5bff', letterSpacing: '0.06em', textTransform: 'uppercase', marginBottom: 6 }}>
+            <div style={{ fontFamily: 'Inter', fontSize: 12, fontWeight: 620, color: '#2f5bff', letterSpacing: '0.06em', textTransform: 'uppercase', marginBottom: 6 }}>
               Dzaryx
             </div>
             <div style={{ fontFamily: 'Inter', fontSize: 15, fontWeight: 400, color: 'var(--dz-text)', lineHeight: 1.55 }}>
@@ -1389,7 +1389,7 @@ export default function VoiceScreen({ onNavigateText, onWsStatus, compact = fals
           </div>
         ) : (
           <div style={{
-            fontFamily: 'Manrope, Inter, sans-serif', fontSize: 25, fontWeight: 800, textAlign: 'center', letterSpacing: '-0.035em',
+            fontFamily: 'Manrope, Inter, sans-serif', fontSize: 25, fontWeight: 660, textAlign: 'center', letterSpacing: '-0.035em',
             color: 'var(--dz-text)', lineHeight: 1.2,
           }}>
             {STATE_MSG[status]}
@@ -1558,13 +1558,13 @@ export default function VoiceScreen({ onNavigateText, onWsStatus, compact = fals
               </svg>
             </div>
           </div>
-          <div style={{ fontFamily: 'Manrope, Inter, sans-serif', fontSize: 34, fontWeight: 800, letterSpacing: '-0.045em', color: 'var(--dz-text)', marginTop: 34, textAlign: 'center', lineHeight: 1.05 }}>
+          <div style={{ fontFamily: 'Manrope, Inter, sans-serif', fontSize: 34, fontWeight: 660, letterSpacing: '-0.045em', color: 'var(--dz-text)', marginTop: 34, textAlign: 'center', lineHeight: 1.05 }}>
             Parle à Dzaryx
           </div>
           <div style={{ fontFamily: 'Inter', fontSize: 15, color: 'var(--dz-muted)', marginTop: 10, textAlign: 'center', lineHeight: 1.45, maxWidth: 280 }}>
             Touche le micro : il écoute, comprend et s'occupe de tout.
           </div>
-          <div style={{ marginTop: 28, padding: '15px 30px', borderRadius: 99, background: 'var(--dz-ink)', color: 'var(--dz-on-ink)', fontFamily: '"Geist", Inter, sans-serif', fontSize: 15.5, fontWeight: 700, boxShadow: '0 14px 30px -14px rgba(var(--dz-shadow-rgb),0.6)' }}>
+          <div style={{ marginTop: 28, padding: '15px 30px', borderRadius: 99, background: 'var(--dz-ink)', color: 'var(--dz-on-ink)', fontFamily: '"Geist", Inter, sans-serif', fontSize: 15.5, fontWeight: 620, boxShadow: '0 14px 30px -14px rgba(var(--dz-shadow-rgb),0.6)' }}>
             Activer le micro
           </div>
         </div>

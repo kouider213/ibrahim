@@ -103,7 +103,7 @@ export function FocusCard({ f, bad, onRetry, hide, cash }: { f: Focus | null; ba
   };
   return (
     <section style={box} aria-label="Maintenant">
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontFamily: T.mono, fontSize: 11, fontWeight: 500, letterSpacing: '0.08em', textTransform: 'uppercase', color: T.muted }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 560, letterSpacing: '-0.005em', color: T.muted }}>
         <span style={{ color: T.text }}>Maintenant</span><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{n.tag}</span>
         {f.left > 1 && <span className="dz-num" style={{ marginLeft: 'auto', flexShrink: 0, textTransform: 'none', letterSpacing: 0 }}>1 sur {f.left}</span>}
       </div>

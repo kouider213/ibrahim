@@ -228,7 +228,7 @@ function Card({ title, right, children }: { title: string; right?: React.ReactNo
   return (
     <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 14, padding: 13, marginBottom: 12 }}>
       <div style={{ display: 'flex', alignItems: 'center', marginBottom: 10, minHeight: 20 }}>
-        <div style={{ flex: 1, fontSize: 12, fontWeight: 700, color: C.muted, letterSpacing: '0.08em', textTransform: 'uppercase' }}>{title}</div>
+        <div style={{ flex: 1, fontSize: 12, fontWeight: 620, color: C.muted, letterSpacing: '0.08em', textTransform: 'uppercase' }}>{title}</div>
         {right}
       </div>
       {children}

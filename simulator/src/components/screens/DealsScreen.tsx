@@ -165,11 +165,11 @@ export default function DealsScreen() {
                 <div style={{ display: 'flex', gap: 12, padding: 12 }}>
                   <div style={{ width: 66, height: 66, borderRadius: 13, flexShrink: 0, background: v.image_url ? `url(${v.image_url}) center/cover` : `linear-gradient(135deg, ${C.surface2}, #ffffff)`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 26, border: `1px solid ${C.border}` }}>{!v.image_url && '🚗'}</div>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 15, fontWeight: 700 }}>{v.brand} {v.model}</div>
+                    <div style={{ fontSize: 15, fontWeight: 620 }}>{v.brand} {v.model}</div>
                     <div style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>{[v.year, v.mileage ? `${Number(v.mileage).toLocaleString('fr-FR')} km` : null].filter(Boolean).join(' · ') || '—'}</div>
-                    <div style={{ fontSize: 15, fontWeight: 800, color: C.goldSoft, marginTop: 7 }}>{v.price != null ? `${Number(v.price).toLocaleString('fr-FR')} ${cur}` : '—'}</div>
+                    <div style={{ fontSize: 15, fontWeight: 660, color: C.goldSoft, marginTop: 7 }}>{v.price != null ? `${Number(v.price).toLocaleString('fr-FR')} ${cur}` : '—'}</div>
                   </div>
-                  <span style={{ fontSize: 13.5, fontWeight: 700, color: sm.col, background: `color-mix(in srgb, ${sm.col} 12%, transparent)`, padding: '3px 9px', borderRadius: 20, height: 'fit-content' }}>{sm.label}</span>
+                  <span style={{ fontSize: 13.5, fontWeight: 620, color: sm.col, background: `color-mix(in srgb, ${sm.col} 12%, transparent)`, padding: '3px 9px', borderRadius: 20, height: 'fit-content' }}>{sm.label}</span>
                 </div>
                 <div style={{ borderTop: `1px solid ${C.border}`, display: 'flex' }}>
                   <button onClick={() => setGallery({ kind: 'sale', id: v.id, name: `${v.brand} ${v.model}` })} style={{ ...rowBtn, color: C.text }}><Ico e="📷" />Photos</button>
@@ -192,11 +192,11 @@ export default function DealsScreen() {
                 <div style={{ display: 'flex', gap: 12, padding: 12 }}>
                   <div style={{ width: 66, height: 66, borderRadius: 13, flexShrink: 0, background: p.image_url ? `url(${p.image_url}) center/cover` : `linear-gradient(135deg, ${C.surface2}, #ffffff)`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 26, border: `1px solid ${C.border}` }}>{!p.image_url && '🏠'}</div>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 15, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.title || p.name}</div>
+                    <div style={{ fontSize: 15, fontWeight: 620, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.title || p.name}</div>
                     <div style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>{[p.district, p.city].filter(Boolean).join(', ') || '—'}</div>
-                    <div style={{ fontSize: 15, fontWeight: 800, color: C.goldSoft, marginTop: 7 }}>{p.price != null ? `${Number(p.price).toLocaleString('fr-FR')} ${cur}` : '—'}</div>
+                    <div style={{ fontSize: 15, fontWeight: 660, color: C.goldSoft, marginTop: 7 }}>{p.price != null ? `${Number(p.price).toLocaleString('fr-FR')} ${cur}` : '—'}</div>
                   </div>
-                  <span style={{ fontSize: 13.5, fontWeight: 700, color: sm.col, background: `color-mix(in srgb, ${sm.col} 12%, transparent)`, padding: '3px 9px', borderRadius: 20, height: 'fit-content' }}>{(p.status || 'disponible') === 'vendu' ? 'Vendu' : 'À vendre'}</span>
+                  <span style={{ fontSize: 13.5, fontWeight: 620, color: sm.col, background: `color-mix(in srgb, ${sm.col} 12%, transparent)`, padding: '3px 9px', borderRadius: 20, height: 'fit-content' }}>{(p.status || 'disponible') === 'vendu' ? 'Vendu' : 'À vendre'}</span>
                 </div>
                 <div style={{ borderTop: `1px solid ${C.border}`, display: 'flex' }}>
                   <button onClick={() => setGallery({ kind: 'property', id: p.id, name: p.title || p.name || 'Bien' })} style={{ ...rowBtn, color: C.text }}><Ico e="📷" />Photos</button>
@@ -213,7 +213,7 @@ export default function DealsScreen() {
         <div style={{ padding: '0 18px 20px' }}>
           <div style={{ background: `linear-gradient(135deg, color-mix(in srgb, ${C.violet} 11%, transparent), ${C.surface})`, border: `1px solid ${C.border}`, borderRadius: 18, padding: 16, marginBottom: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div style={{ fontSize: 15, fontWeight: 800 }}><Ico e="🔍" />Opportunités marché auto</div>
+              <div style={{ fontSize: 15, fontWeight: 660 }}><Ico e="🔍" />Opportunités marché auto</div>
               <button onClick={() => void loadOpps(true)} disabled={oppLoading} style={{ border: `1px solid ${C.border}`, background: C.surface2, color: C.goldSoft, borderRadius: 10, padding: '6px 12px', fontFamily: C.font, fontSize: 11.5, fontWeight: 600, cursor: 'pointer' }}>{oppLoading ? '…' : '↻ Actualiser'}</button>
             </div>
             <div style={{ fontSize: 12.5, color: C.muted, marginTop: 6, lineHeight: 1.45 }}>
@@ -227,7 +227,7 @@ export default function DealsScreen() {
           ) : oppErr && !opps ? (
             <div style={{ textAlign: 'center', padding: 24, color: C.muted, fontSize: 13 }}>
               <div style={{ marginBottom: 12 }}><Ico e="⚠️" />Analyse indisponible (réseau ou serveur lent).</div>
-              <button onClick={() => void loadOpps(true)} disabled={oppLoading} style={{ border: `1px solid ${C.border}`, background: C.surface2, color: C.goldSoft, borderRadius: 10, padding: '9px 18px', fontFamily: C.font, fontSize: 12.5, fontWeight: 700, cursor: 'pointer' }}>↻ Réessayer</button>
+              <button onClick={() => void loadOpps(true)} disabled={oppLoading} style={{ border: `1px solid ${C.border}`, background: C.surface2, color: C.goldSoft, borderRadius: 10, padding: '9px 18px', fontFamily: C.font, fontSize: 12.5, fontWeight: 620, cursor: 'pointer' }}>↻ Réessayer</button>
             </div>
           ) : opps && opps.items.length === 0 ? (
             <Empty t="Aucune opportunité trouvée. Touche ↻ Actualiser." />
@@ -238,8 +238,8 @@ export default function DealsScreen() {
               <div key={i} onClick={() => setSel(o)} role="button" style={{ ...card, padding: 14, marginBottom: 10, cursor: 'pointer' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
                   <span style={{ fontSize: 17 }}>{m.icon}</span>
-                  <span style={{ fontSize: 14.5, fontWeight: 700, flex: 1 }}>{o.title}</span>
-                  <span style={{ fontSize: 13, fontWeight: 700, color: uc, background: `color-mix(in srgb, ${uc} 12%, transparent)`, padding: '3px 8px', borderRadius: 20 }}>{URG_LABEL[o.urgency]}</span>
+                  <span style={{ fontSize: 14.5, fontWeight: 620, flex: 1 }}>{o.title}</span>
+                  <span style={{ fontSize: 13, fontWeight: 620, color: uc, background: `color-mix(in srgb, ${uc} 12%, transparent)`, padding: '3px 8px', borderRadius: 20 }}>{URG_LABEL[o.urgency]}</span>
                 </div>
                 <div style={{ fontSize: 12.5, color: C.muted, lineHeight: 1.45, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{o.detail}</div>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
@@ -259,14 +259,14 @@ export default function DealsScreen() {
             <div style={{ width: 38, height: 4, borderRadius: 2, background: C.border, margin: '0 auto 16px' }} />
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
               <span style={{ fontSize: 22 }}>{(OPP_META[sel.category] ?? OPP_META.marche).icon}</span>
-              <span style={{ fontSize: 11, fontWeight: 700, color: URG_COL[sel.urgency] ?? C.muted, background: `${URG_COL[sel.urgency] ?? C.muted}1f`, padding: '3px 9px', borderRadius: 20 }}>{URG_LABEL[sel.urgency]}</span>
+              <span style={{ fontSize: 11, fontWeight: 620, color: URG_COL[sel.urgency] ?? C.muted, background: `${URG_COL[sel.urgency] ?? C.muted}1f`, padding: '3px 9px', borderRadius: 20 }}>{URG_LABEL[sel.urgency]}</span>
               <span style={{ fontSize: 11, color: C.muted, marginLeft: 'auto' }}>{(OPP_META[sel.category] ?? OPP_META.marche).label}</span>
             </div>
-            <div style={{ fontSize: 19, fontWeight: 800, marginBottom: 14, lineHeight: 1.3 }}>{sel.title}</div>
+            <div style={{ fontSize: 19, fontWeight: 660, marginBottom: 14, lineHeight: 1.3 }}>{sel.title}</div>
             <div style={{ fontSize: 14, color: C.text, lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{sel.detail}</div>
             {sel.action && (
               <div style={{ marginTop: 16, padding: 14, borderRadius: 14, background: `color-mix(in srgb, ${C.gold} 6%, transparent)`, border: `1px solid color-mix(in srgb, ${C.gold} 20%, transparent)` }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: C.goldSoft, marginBottom: 5 }}><Ico e="👉" />À FAIRE</div>
+                <div style={{ fontSize: 11, fontWeight: 620, color: C.goldSoft, marginBottom: 5 }}><Ico e="👉" />À FAIRE</div>
                 <div style={{ fontSize: 13.5, color: C.text, lineHeight: 1.55, whiteSpace: 'pre-wrap' }}>{sel.action}</div>
               </div>
             )}
@@ -277,7 +277,7 @@ export default function DealsScreen() {
 
       {/* Comment utiliser */}
       <div style={{ padding: '6px 18px 30px' }}>
-        <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 10 }}>Comment l'utiliser</div>
+        <div style={{ fontSize: 15, fontWeight: 660, marginBottom: 10 }}>Comment l'utiliser</div>
         <div style={{ ...card, padding: '6px 14px' }}>
           {HOWTO.map((s, i) => (
             <div key={i} style={{ fontSize: 12.5, color: C.muted, lineHeight: 1.5, padding: '8px 0', borderBottom: i < HOWTO.length - 1 ? `1px solid ${C.border}` : 'none' }}><Label size={15} gap={9}>{s}</Label></div>
@@ -290,7 +290,7 @@ export default function DealsScreen() {
         <div style={{ position: 'absolute', inset: 0, zIndex: 30, background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(6px)', display: 'flex', alignItems: 'flex-end' }}>
           <div style={{ width: '100%', background: C.surface, borderRadius: '22px 22px 0 0', border: `1px solid ${C.border}`, padding: '20px 18px 26px', maxHeight: '90%', overflowY: 'auto' }}>
             <div style={{ width: 38, height: 4, borderRadius: 2, background: C.border, margin: '0 auto 16px' }} />
-            <div style={{ fontSize: 18, fontWeight: 800, marginBottom: 16 }}>Voiture à vendre</div>
+            <div style={{ fontSize: 18, fontWeight: 660, marginBottom: 16 }}>Voiture à vendre</div>
             <div style={{ display: 'flex', gap: 8 }}>
               <Field label="Marque" flex><input value={form.brand} onChange={e => setForm(s => ({ ...s, brand: e.target.value }))} placeholder="Renault" style={inp} /></Field>
               <Field label="Modèle" flex><input value={form.model} onChange={e => setForm(s => ({ ...s, model: e.target.value }))} placeholder="Clio 4" style={inp} /></Field>
@@ -332,7 +332,7 @@ export default function DealsScreen() {
 
             <div style={{ display: 'flex', gap: 10, marginTop: 8 }}>
               <button onClick={() => { setShow(false); setForm(EMPTY_V); setPhotos([]); }} style={{ flex: 1, padding: 13, borderRadius: 13, border: `1px solid ${C.border}`, background: 'transparent', color: C.muted, fontFamily: C.font, fontSize: 14, cursor: 'pointer' }}>Annuler</button>
-              <button onClick={() => void addVehicle()} disabled={saving} style={{ flex: 2, padding: 13, borderRadius: 13, border: 'none', background: `linear-gradient(135deg, ${C.gold}, ${C.goldSoft})`, color: 'var(--dz-text)', fontFamily: C.font, fontSize: 14, fontWeight: 700, cursor: 'pointer', opacity: saving ? 0.5 : 1 }}>{saving ? 'Publication…' : 'Publier sur le site'}</button>
+              <button onClick={() => void addVehicle()} disabled={saving} style={{ flex: 2, padding: 13, borderRadius: 13, border: 'none', background: `linear-gradient(135deg, ${C.gold}, ${C.goldSoft})`, color: 'var(--dz-text)', fontFamily: C.font, fontSize: 14, fontWeight: 620, cursor: 'pointer', opacity: saving ? 0.5 : 1 }}>{saving ? 'Publication…' : 'Publier sur le site'}</button>
             </div>
           </div>
         </div>

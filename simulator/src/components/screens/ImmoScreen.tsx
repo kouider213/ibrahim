@@ -153,7 +153,7 @@ export default function ImmoScreen() {
       {/* Header */}
       <div style={{ padding: '10px 14px 8px', borderBottom: '1px solid #2f5bff22', flexShrink: 0, background: 'rgba(var(--dz-surface-rgb),0.97)' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-          <div style={{ fontFamily: 'Manrope, Inter, sans-serif', fontSize: 13.5, color: '#2f5bff', letterSpacing: '0.3em', fontWeight: 700, textShadow: '0 0 12px #2f5bff26' }}>
+          <div style={{ fontFamily: 'Manrope, Inter, sans-serif', fontSize: 13.5, color: '#2f5bff', letterSpacing: '0.3em', fontWeight: 620, textShadow: '0 0 12px #2f5bff26' }}>
             IMMOBILIER
           </div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>

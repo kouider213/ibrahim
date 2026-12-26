@@ -93,10 +93,10 @@ export function Missions({ all, done, xp, streak, onGo, onDone, onUndo, compact 
             <circle cx="18" cy="18" r="15.5" fill="none" stroke="#27272a" strokeWidth="4" />
             <circle cx="18" cy="18" r="15.5" fill="none" stroke={pct === 1 ? S.gold : '#818cf8'} strokeWidth="4" strokeLinecap="round" strokeDasharray={`${pct * 97.4} 97.4`} style={{ transition: 'stroke-dasharray .6s' }} />
           </svg>
-          <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontSize: 12, fontWeight: 900 }}>{won.length}/{all.length}</div>
+          <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontSize: 12, fontWeight: 660 }}>{won.length}/{all.length}</div>
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 13.5, fontWeight: 800 }}>{all.length === 0 ? '😎 Rien à faire aujourd\'hui' : left.length === 0 ? '🏆 Journée parfaite !' : `🎯 Missions du jour · ${left.length} à faire`}</div>
+          <div style={{ fontSize: 13.5, fontWeight: 660 }}>{all.length === 0 ? '😎 Rien à faire aujourd\'hui' : left.length === 0 ? '🏆 Journée parfaite !' : `🎯 Missions du jour · ${left.length} à faire`}</div>
           <div style={{ fontSize: 11, color: S.muted, marginTop: 2 }}>
             Niv. <b style={{ color: S.gold }}>{L.lv}</b> · {L.title} · {xp} XP{streak.n > 1 ? ` · 🔥 ${streak.n} jours parfaits` : ''}
           </div>
@@ -110,12 +110,12 @@ export function Missions({ all, done, xp, streak, onGo, onDone, onUndo, compact 
           <button onClick={() => onGo(q)} style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 8, background: 'none', border: 'none', color: S.text, cursor: 'pointer', textAlign: 'left', padding: 0 }}>
             <span style={{ fontSize: 20 }}>{q.icon}</span>
             <span style={{ minWidth: 0 }}>
-              <span style={{ display: 'block', fontSize: 12.5, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{q.title}</span>
+              <span style={{ display: 'block', fontSize: 12.5, fontWeight: 620, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{q.title}</span>
               {q.sub && <span style={{ display: 'block', fontSize: 11, color: S.muted, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{q.sub}</span>}
             </span>
           </button>
-          <span style={{ fontSize: 10, fontWeight: 800, color: S.gold, whiteSpace: 'nowrap' }}>+{q.xp}</span>
-          <button onClick={() => onDone(q)} aria-label="Mission faite" style={{ width: 34, height: 34, borderRadius: 10, border: `2px solid ${S.accent}`, background: `${S.accent}22`, color: S.accent, fontSize: 16, fontWeight: 900, cursor: 'pointer', flexShrink: 0 }}>✓</button>
+          <span style={{ fontSize: 10, fontWeight: 660, color: S.gold, whiteSpace: 'nowrap' }}>+{q.xp}</span>
+          <button onClick={() => onDone(q)} aria-label="Mission faite" style={{ width: 34, height: 34, borderRadius: 10, border: `2px solid ${S.accent}`, background: `${S.accent}22`, color: S.accent, fontSize: 16, fontWeight: 660, cursor: 'pointer', flexShrink: 0 }}>✓</button>
         </div>
       ))}
       {won.length > 0 && <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 9 }}>

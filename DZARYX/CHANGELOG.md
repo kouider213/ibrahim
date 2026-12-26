@@ -3,6 +3,13 @@
 - Vraie cause (`guardian-ops.ts`) : « je suis encore… » comptait comme un reproche. `isReproach()` : « encore » et « oublié » ne comptent que s'ils visent Dzaryx.
 - `critique()` : chaque bug ou règle doit citer une phrase réelle de Kouider, vérifiée par le code (`quotedByKouider`) ; un changement de sujet ou un résumé n'est plus un bug. La phrase est jointe à la tâche. Test `auto-critique.test.ts`.
 
+## 2026-12-26 — LANGUES et ACHAT-REVENTE refaits, toute l'app plus sobre (app v436)
+- **Langues** : leçon et conversation en plein écran (`components/langues/`), semaine réelle, parcours avec la mémoire de chaque phrase, prochaine révision sous chaque bouton. Conversation : 3 objectifs cochés au fur et à mesure, « Que dire ? » (2 idées), 4 situations de plus (téléphone, aéroport, magasin, école). Carnet : « Comment on dit ? », garder ou enlever une phrase, mots que le micro ne reconnaît pas (jamais présenté comme une faute d'accent). Routes `/api/langues/idees|dire|garder|oublier`. Les numéros des cartes ne changent pas.
+- **Correction** : « comment on dit je cherche ? » gardait la traduction de la question entière → garde seulement « busco ».
+- **Achat-revente** : 4 onglets, 4 outils (analyser, estimer, comparer, marché), tri et filtres dans une feuille, lignes plus courtes, onglets de la fiche en haut. Une voiture « Laisse tomber » n'affiche plus son gain en vert.
+- **Toute l'app** : cartes d'une seule matière, moins de couleurs et de gras, actions secondaires dans « … » (Demandes, Vente auto, Immobilier).
+- **Compteurs** : un montant négatif pouvait apparaître un instant pendant l'animation → corrigé.
+
 ## 2026-12-25 (5) — Annuler le sport n'enlève que le sport
 - 24/12 : séance de 06h00 annulée, et « 🚿 Douche + 🍳 petit-déj » de 09h15 effacé avec. `isSportOnly()` (`sport-skip.ts`) : seuls trajet, séance et retour partent, aussi dans le ménage automatique des jours annulés (`planSportWeek`). La réponse dit ce qui est gardé.
 - Sport remis (`unskip`) : pas de douche en double (`extraShowers`). Test `sport-skip.test.ts`.

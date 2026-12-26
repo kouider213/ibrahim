@@ -59,7 +59,7 @@ export default function ReviewsScreen() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                   <Avatar name={r.client_name || 'Client'} color={r.rating >= 4 ? T.ok : r.rating >= 3 ? T.warn : T.bad} />
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 15, fontWeight: 700 }}>{r.client_name || 'Client'}{r.verified && <span style={{ color: T.ok, fontSize: 12.5, fontWeight: 600 }}> · ✓ vérifié</span>}</div>
+                    <div style={{ fontSize: 15, fontWeight: 620 }}>{r.client_name || 'Client'}{r.verified && <span style={{ color: T.ok, fontSize: 12.5, fontWeight: 600 }}> · ✓ vérifié</span>}</div>
                     <div style={{ fontSize: 15, color: T.warn, letterSpacing: 1 }}>{stars(r.rating)}</div>
                   </div>
                   <Badge color={r.approved ? T.ok : T.warn}>{r.approved ? 'Publié' : 'À valider'}</Badge>

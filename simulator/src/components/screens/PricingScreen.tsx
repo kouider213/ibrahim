@@ -53,7 +53,7 @@ export default function PricingScreen() {
             <Card key={car.id} pad={10} accent={s.pct !== 0 ? s.col : undefined} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <div style={{ width: 64, height: 48, borderRadius: 11, flexShrink: 0, background: car.image_url ? `url(${car.image_url}) center/cover` : tone(T.accent, 0.1), display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22 }}>{car.image_url ? '' : '🚗'}</div>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 15, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{car.name}</div>
+                <div style={{ fontSize: 15, fontWeight: 620, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{car.name}</div>
                 <div style={{ fontSize: 12.5, color: s.col, marginTop: 2 }}>{s.reason}</div>
                 {s.occ > 0 && (
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 5 }}>
@@ -65,10 +65,10 @@ export default function PricingScreen() {
               <div style={{ textAlign: 'right', flexShrink: 0 }}>
                 {s.pct !== 0 ? <>
                   <div style={{ fontSize: 12, color: T.faint, textDecoration: 'line-through' }}>{s.price} {s.cur}</div>
-                  <div style={{ fontSize: 18, fontWeight: 800, color: s.col, lineHeight: 1.1 }}>{s.sugg} {s.cur}</div>
-                  <div style={{ fontSize: 11.5, fontWeight: 700, color: s.col }}>{s.pct > 0 ? `+${s.pct}` : s.pct} % / jour</div>
+                  <div style={{ fontSize: 18, fontWeight: 660, color: s.col, lineHeight: 1.1 }}>{s.sugg} {s.cur}</div>
+                  <div style={{ fontSize: 11.5, fontWeight: 620, color: s.col }}>{s.pct > 0 ? `+${s.pct}` : s.pct} % / jour</div>
                 </> : <>
-                  <div style={{ fontSize: 18, fontWeight: 800 }}>{s.price} {s.cur}</div>
+                  <div style={{ fontSize: 18, fontWeight: 660 }}>{s.price} {s.cur}</div>
                   <div style={{ fontSize: 11.5, color: T.muted }}>par jour</div>
                 </>}
               </div>

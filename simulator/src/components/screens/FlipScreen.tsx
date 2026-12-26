@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { apiFetch } from '../../services/api.ts';
 import { T, money, PageHeader, Screen, Btn, Sheet, Field, inputStyle, Empty, HeadBtn, Toggle } from '../ui/Kit.tsx';
 import { Panel, List, Item, Pill, Tabs, StatStrip } from '../ui/Pro.tsx';
+import { Icon } from '../ui/Icon.tsx';
 import { SkeletonCards, SearchPill } from '../ui/Premium.tsx';
 import OfferSheet, { CompareSheet, LinkSheet } from '../flip/OfferSheet.tsx';
 import DealSheet from '../flip/DealSheet.tsx';
@@ -14,15 +15,19 @@ import { Estimer, Marche } from '../flip/Outils.tsx';
 import { ETAT, ErrBox, Small, Thumb, Warn, ago, cap, num, optName, post, saveFile, signed, type Cfg, type Client, type Data, type Deal, type Etat, type Offer, type Who } from '../flip/shared.tsx';
 
 // ACHAT-REVENTE (18/12, Kouider : « que Dzaryx cherche sur AutoScout et 2ememain des voitures pas chères et les revendre, avec Karim » ;
-// 19/12 : « boost au maximum, le plus pro possible »). Quatre vues : à saisir, ses voitures, estimer, marché. Fiches dans components/flip/.
-type Tab = 'capital' | 'affaires' | 'clients' | 'voitures' | 'estimer' | 'marche';
+// 19/12 : « boost au maximum, le plus pro possible »). 26/12 « beaucoup plus pro » : quatre onglets, les outils (lien, estimer, comparer, marché) à portée de pouce, tri et filtres dans une feuille. Fiches dans components/flip/.
+type Tab = 'capital' | 'affaires' | 'clients' | 'voitures';
+/** Filtres de la liste : gardés seulement le temps de la visite. */
+interface Filtre { neuves: boolean; capital: boolean; particulier: boolean; boite: '' | 'a' | 'm'; fuel: string; prix: string; km: string }
+const VIDE: Filtre = { neuves: false, capital: false, particulier: false, boite: '', fuel: '', prix: '', km: '' };
+const nFiltres = (f: Filtre) => Object.values(f).filter(Boolean).length;
 type Sort = 'note' | 'gain' | 'vite' | 'prix' | 'pres';
 const SORTS: Array<[Sort, string, (o: Offer) => number]> = [['note', 'Meilleure note', o => -(o.ana?.score ?? 0)], ['gain', 'Plus gros bénéfice', o => -(o.est?.profit ?? -9999)], ['vite', 'Plus vite vendue', o => o.est?.delai.jours ?? 99], ['prix', 'Moins chère', o => o.price], ['pres', 'Plus proche', o => o.dist ?? 9999]];
 
 export default function FlipScreen() {
   const [d, setD] = useState<Data | null>(null), [err, setErr] = useState(''), [tab, setTab] = useState<Tab>('affaires'), [all, setAll] = useState(false), [toast, setToast] = useState('');
   const [offer, setOffer] = useState<Offer | null>(null), [dealId, setDealId] = useState<string | null>(null), [cfgOpen, setCfgOpen] = useState(false), [adding, setAdding] = useState(false), [linking, setLinking] = useState(false), [cmd, setCmd] = useState<Client | 'new' | null>(null);
-  const [sort, setSort] = useState<Sort>('note'), [q, setQ] = useState(''), [fresh, setFresh] = useState(false), [mine, setMine] = useState(false), [pick, setPick] = useState<string[] | null>(null), [comparing, setComparing] = useState(false);
+  const [sort, setSort] = useState<Sort>('note'), [q, setQ] = useState(''), [f, setF] = useState<Filtre>(VIDE), [filtering, setFiltering] = useState(false), [tool, setTool] = useState<'estimer' | 'marche' | null>(null), [pick, setPick] = useState<string[] | null>(null), [comparing, setComparing] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const say = useCallback((t: string) => { if (timer.current) clearTimeout(timer.current); setToast(t); timer.current = setTimeout(() => setToast(''), 3200); }, []);
   const load = useCallback(async () => { try { setD(await apiFetch<Data>('/api/flip')); setErr(''); } catch (e) { setErr(errText(e)); } }, []);
@@ -44,9 +49,12 @@ export default function FlipScreen() {
   }, [load]);
 
   const dispo = d?.capital?.on ? d.capital.dispo : 0, nMine = dispo > 0 ? d!.offers.filter(o => o.verdict.k !== 'non' && (o.ana?.cash ?? Infinity) <= dispo).length : 0;   // ce qu'il peut vraiment payer, frais compris
-  const list = useMemo(() => { const by = SORTS.find(s => s[0] === sort)![2], w = q.trim().toLowerCase().split(/\s+/).filter(Boolean); return [...(d?.offers ?? [])].filter(o => (!fresh || o.neuf) && (!mine || (o.ana?.cash ?? Infinity) <= dispo) && w.every(x => `${o.model} ${o.title} ${o.year} ${o.city} ${o.fuel}`.toLowerCase().includes(x))).sort((a, b) => by(a) - by(b)); }, [d, sort, q, fresh, mine, dispo]);
+  const match = useCallback((o: Offer, f: Filtre) => { const b = o.fiche?.boite ?? o.boite ?? '', px = num(f.prix), k = num(f.km);
+    return (!f.neuves || o.neuf) && (!f.capital || (o.ana?.cash ?? Infinity) <= dispo) && (!f.particulier || (o.priv && o.pro !== true)) && (!f.boite || (f.boite === 'a' ? /auto/i : /manu/i).test(b)) && (!f.fuel || o.fuel === f.fuel) && (px == null || (o.price > 0 && o.price <= px)) && (k == null || (o.km != null && o.km <= k)); }, [dispo]);
+  const list = useMemo(() => { const by = SORTS.find(s => s[0] === sort)![2], w = q.trim().toLowerCase().split(/\s+/).filter(Boolean); return [...(d?.offers ?? [])].filter(o => match(o, f) && w.every(x => `${o.model} ${o.title} ${o.year} ${o.city} ${o.fuel}`.toLowerCase().includes(x))).sort((a, b) => by(a) - by(b)); }, [d, sort, q, f, match]);
+  const nf = nFiltres(f), narrowed = !!q || nf > 0;
   const good = list.filter(o => o.good), nego = list.filter(o => !o.good && o.verdict.k !== 'non'), rest = list.filter(o => o.verdict.k === 'non');
-  const star = !q && !pick && sort === 'note' ? good[0] : undefined;   // une seule mise en avant, jamais pendant une recherche
+  const star = !narrowed && !pick && sort === 'note' ? good[0] : undefined;   // une seule mise en avant, jamais pendant une recherche
   const deal = d?.deals.find(x => x.id === dealId) ?? null, nNew = d?.offers.filter(o => o.neuf).length ?? 0, known = [...(d?.offers ?? []), ...(d?.links ?? []), ...(d?.clients ?? []).flatMap(c => c.offers)], chosen = (pick ?? []).map(id => known.find(o => o.id === id)).filter((o): o is Offer => !!o);
   const tap = (o: Offer) => { if (!pick) { setOffer(o); return; } if (!pick.includes(o.id) && pick.length >= 3) { say('Trois voitures au maximum'); return; } setPick(pick.includes(o.id) ? pick.filter(x => x !== o.id) : [...pick, o.id]); };
   const label = useCallback((id: string) => optName(d?.catalogue, id), [d]), many = nNew < (d?.offers.length ?? 0);
@@ -54,29 +62,31 @@ export default function FlipScreen() {
 
   return (
     <Screen toast={toast} header={<>
-      <PageHeader eyebrow="AutoScout24 et 2ememain" title="Achat-revente" compact subtitle={d ? (d.scanning ? 'Recherche en cours, 6 à 10 minutes' : d.at ? `${cap(ago(d.at))} · ${d.looked.toLocaleString('fr-FR')} annonces` : 'Aucune recherche encore faite') : 'Voitures pas chères à revendre'}
+      <PageHeader eyebrow="AutoScout24 et 2ememain" title="Achat-revente" subtitle={d ? (d.scanning ? 'Recherche en cours, 6 à 10 minutes' : d.at ? `${cap(ago(d.at))}, ${d.looked.toLocaleString('fr-FR')} annonces lues` : 'Aucune recherche encore faite') : 'Voitures pas chères à revendre'}
         right={<div style={{ display: 'flex', gap: 8 }}>{d?.me === 'kouider' && <HeadBtn icon="⚙️" label="Réglages de la recherche" onClick={() => setCfgOpen(true)} />}<HeadBtn icon="↻" label="Relancer la recherche" busy={!!d?.scanning} onClick={() => { if (!d?.scanning) void scan(); }} /></div>} />
-      {d && <Tabs<Tab> items={[{ id: 'affaires', label: 'À saisir', count: d.offers.filter(o => o.good).length }, { id: 'clients', label: 'Clients', count: d.clients?.length ?? 0 }, { id: 'voitures', label: d.associe ? 'Nos voitures' : 'Mes voitures', count: d.deals.filter(x => x.etat !== 'laissee').length }, ...(d.me === 'kouider' ? [{ id: 'capital' as const, label: 'Capital' }] : []), { id: 'estimer', label: 'Estimer' }, { id: 'marche', label: 'Marché' }]} value={tab} onChange={setTab} />}
+      {d && <Tabs<Tab> items={[{ id: 'affaires', label: 'À saisir', count: d.offers.filter(o => o.good).length }, { id: 'clients', label: 'Clients', count: d.clients?.length ?? 0 }, { id: 'voitures', label: 'Voitures', count: d.deals.filter(x => x.etat !== 'laissee').length }, ...(d.me === 'kouider' ? [{ id: 'capital' as const, label: 'Capital' }] : [])]} value={tab} onChange={setTab} />}
     </>}>
       {err && !d ? <Empty icon="⚠️" title="Page indisponible" text={err} action={<Btn onClick={() => void load()}>Réessayer</Btn>} /> : !d ? <SkeletonCards count={6} height={78} /> : <>
       <ErrBox t={err} />
       {tab === 'capital' ? <CapitalPanel d={d} say={say} reload={load} onSearch={() => setTab('affaires')} />
       : tab === 'affaires' ? <>
         {d.notes.length > 0 && <Panel><Warn l={d.notes} /></Panel>}
-        <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}><Btn variant="primary" onClick={() => setLinking(true)} style={{ flex: 1.6 }}>Analyser un lien</Btn>{d.offers.length > 1 && <Btn onClick={() => setPick(p => (p ? null : []))} style={{ flex: 1 }}>{pick ? 'Annuler' : 'Comparer'}</Btn>}</div>
-        {pick && <Panel><div style={{ fontSize: 14.5, lineHeight: 1.45, marginBottom: chosen.length ? 10 : 0 }}>{chosen.length ? chosen.map(o => `${o.model} ${o.year ?? ''}`).join(', ') : 'Touche 2 ou 3 voitures dans la liste.'}</div>{chosen.length > 0 && <Btn variant="primary" disabled={chosen.length < 2} onClick={() => setComparing(true)} style={{ width: '100%' }}>{chosen.length < 2 ? 'Encore une' : `Comparer les ${chosen.length}`}</Btn>}</Panel>}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, margin: '4px 0 16px' }}>{([['link', 'Analyser', 'Analyser le lien d\'une annonce', () => setLinking(true), false], ['calc', 'Estimer', 'Estimer le prix d\'une voiture', () => setTool('estimer'), false], ['columns', 'Comparer', 'Comparer des voitures', () => setPick(p => (p ? null : [])), !!pick], ['chart', 'Marché', 'Les prix du marché par modèle', () => setTool('marche'), false]] as const).map(([i, l, long, f, on]) =>
+          <button key={l} type="button" aria-label={long} aria-pressed={l === 'Comparer' ? on : undefined} onClick={f} className="dz-press" style={{ minHeight: 74, borderRadius: 18, border: '1px solid var(--dz-card-line)', background: on ? T.ink : 'var(--dz-card)', color: on ? T.onInk : T.text, fontFamily: T.font, fontSize: 13, fontWeight: 560, letterSpacing: '-0.01em', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8 }}><Icon name={i} size={20} />{l}</button>)}</div>
+        {pick && <Panel><div style={{ fontSize: 14.5, lineHeight: 1.45, marginBottom: chosen.length ? 10 : 0 }}>{chosen.length ? chosen.map(o => `${o.model} ${o.year ?? ''}`).join(', ') : 'Touche 2 ou 3 voitures dans la liste.'}</div>{chosen.length > 0 && <Btn variant="primary" disabled={chosen.length < 2} onClick={() => setComparing(true)} style={{ width: '100%' }}>{chosen.length < 2 ? 'Choisis-en encore une' : `Comparer les ${chosen.length}`}</Btn>}</Panel>}
         {d.links.length > 0 && <List title="Tes annonces analysées">{d.links.slice(0, 5).map(row)}</List>}
-        {d.offers.length > 1 && <>
-          {d.offers.length > 8 && <SearchPill value={q} onChange={setQ} placeholder="Modèle, année, ville" />}
-          <div className="dz-scroll" style={{ display: 'flex', gap: 8, margin: '10px -20px 12px', padding: '0 20px', overflowX: 'auto' }}>{nNew > 0 && nNew < d.offers.length && <Pill on={fresh} onClick={() => setFresh(x => !x)}>Nouvelles ({nNew})</Pill>}{dispo > 0 && <Pill on={mine} onClick={() => setMine(x => !x)}>Dans mon capital ({nMine})</Pill>}{SORTS.map(([k, l]) => <Pill key={k} on={sort === k} onClick={() => setSort(k)}>{l}</Pill>)}</div></>}
+        {d.offers.length > 1 && <div style={{ marginBottom: 14 }}>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}><div style={{ flex: 1, minWidth: 0 }}><SearchPill value={q} onChange={setQ} placeholder="Modèle, année, ville" /></div>
+            <button type="button" aria-label={`Trier et filtrer${nf ? `, ${nf} filtre${nf > 1 ? 's' : ''} actif${nf > 1 ? 's' : ''}` : ''}`} onClick={() => setFiltering(true)} style={{ width: 48, height: 48, borderRadius: 16, flexShrink: 0, border: '1px solid var(--dz-card-line)', background: nf ? T.ink : 'var(--dz-card)', color: nf ? T.onInk : T.text, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>{nf ? <span className="dz-num" style={{ fontSize: 16, fontWeight: 640 }}>{nf}</span> : <Icon name="sliders" size={19} />}</button></div>
+          {(narrowed || sort !== 'note') && <div className="dz-num" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, fontSize: 14, color: T.muted, marginTop: 6, minHeight: 40 }}><span>{list.length} voiture{list.length > 1 ? 's' : ''}, {SORTS.find(x => x[0] === sort)![1].toLowerCase()} d'abord</span><button type="button" onClick={() => { setQ(''); setF(VIDE); setSort('note'); }} style={{ border: 'none', background: 'none', color: T.text, fontFamily: T.font, fontSize: 14, fontWeight: 580, minHeight: 40, padding: '0 4px', cursor: 'pointer' }}>Effacer</button></div>}</div>}
         {star && <OfferCard o={star} big fresh={false} label={label} onClick={() => tap(star)} />}
         {good.length ? (good.length > (star ? 1 : 0) && <List title={star ? `À aller voir aussi (${good.length - 1})` : `À aller voir (${good.length})`}>{good.filter(o => o !== star).map(row)}</List>)
-          : q || fresh || mine ? (!nego.length && !rest.length ? <Empty icon="🔎" title="Rien avec ce filtre" action={<Btn onClick={() => { setQ(''); setFresh(false); setMine(false); }}>Tout afficher</Btn>} /> : null)
+          : narrowed ? (!nego.length && !rest.length ? <Empty icon="🔎" title="Rien avec ce filtre" action={<Btn onClick={() => { setQ(''); setF(VIDE); }}>Tout afficher</Btn>} /> : null)
           : <Empty icon="🚘" title={d.scanning ? 'Je cherche…' : 'Pas de vraie bonne affaire'} text={d.scanning ? 'Je compare les prix des deux sites et je lis les annonces. Tu peux quitter la page.' : `Rien ne te laisse ${money(d.cfg.minProfit)} une fois tous les frais enlevés. Je regarde les nouveautés toutes les heures en journée.`} action={!d.scanning && !d.at ? <Btn variant="primary" onClick={() => void scan()}>Chercher maintenant</Btn> : undefined} />}
-        {nego.length > 0 && <List title={`À négocier ou à vérifier (${nego.length})`}>{(all || q ? nego : nego.slice(0, 8)).map(row)}</List>}
-        {(all || q) && rest.length > 0 && <List title={`À laisser (${rest.length})`}>{rest.map(row)}</List>}
-        {!q && (nego.length > 8 || rest.length > 0) && <Btn onClick={() => setAll(x => !x)} style={{ width: '100%', marginBottom: 12 }}>{all ? 'Voir moins' : 'Voir toutes les annonces'}</Btn>}
-        {d.offers.length > 0 && <Small>En gros, le prix du vendeur. Sur la photo, la note sur 100. « Pour toi » : ce qu'il te reste une fois le transport, la plaque, l'assurance, le contrôle technique et les réparations payés, avant impôts. C'est une estimation : va voir la voiture avant de payer.</Small>}
+        {nego.length > 0 && <List title={`À négocier ou à vérifier (${nego.length})`}>{(all || narrowed ? nego : nego.slice(0, 8)).map(row)}</List>}
+        {(all || narrowed) && rest.length > 0 && <List title={`À laisser (${rest.length})`}>{rest.map(row)}</List>}
+        {!narrowed && (nego.length > 8 || rest.length > 0) && <Btn onClick={() => setAll(x => !x)} style={{ width: '100%', marginBottom: 12 }}>{all ? 'Voir moins' : 'Voir toutes les annonces'}</Btn>}
+        {d.offers.length > 0 && <Small>En blanc, le prix du vendeur. Sur la photo, la note sur 100. En vert, ce qu'il te reste une fois le transport, la plaque, l'assurance, le contrôle technique et les réparations payés, avant impôts. C'est une estimation : va voir la voiture avant de payer.</Small>}
       </> : tab === 'clients' ? <ClientPanel l={d.clients ?? []} row={row} label={label} onNew={() => setCmd('new')} onEdit={setCmd} onDelete={c => void drop(c)} />
       : tab === 'voitures' ? <>
         <StatStrip items={[{ label: 'Bénéfice', value: money(d.total.gain), sub: `${d.total.vendues} vendue${d.total.vendues > 1 ? 's' : ''}`, color: d.total.gain > 0 ? T.ok : undefined }, { label: 'Bloqué', value: money(d.total.bloque) }, { label: 'Durée', value: d.total.jours != null ? `${d.total.jours} j` : '—' }]} />
@@ -87,8 +97,11 @@ export default function FlipScreen() {
         <Btn variant="primary" onClick={() => setAdding(true)} style={{ width: '100%', marginBottom: 12 }}>Ajouter une voiture</Btn>
         {d.deals.some(x => x.achat != null) && <List><Item icon="file" color="#12b76a" title="Registre en Excel" sub="Tous tes achats et ventes, pour le comptable" onClick={() => void registre()} chevron /></List>}
         <Panel title="Avant la première"><div style={{ fontSize: 13.5, lineHeight: 1.5, color: T.text }}>Acheter des voitures pour les revendre régulièrement est un métier réglementé à Bruxelles : il faut être inscrit et avoir le droit d'exercer. Pose la question à un guichet d'entreprises avant d'acheter.</div></Panel>
-      </> : tab === 'estimer' ? <Estimer cfg={d.cfg} associe={d.associe} /> : <Marche d={d} onModel={m => { setQ(m); setFresh(false); setMine(false); setTab('affaires'); }} onUnhide={() => void unhide()} />}</>}
+      </> : null}</>}
 
+      {tool === 'estimer' && d && <Sheet title="Estimer une voiture" subtitle="À quel prix l'acheter, à quel prix la revendre" onClose={() => setTool(null)}><Estimer cfg={d.cfg} associe={d.associe} /></Sheet>}
+      {tool === 'marche' && d && <Sheet title="Marché" subtitle="Touche un modèle pour voir ses annonces" onClose={() => setTool(null)}><Marche d={d} onModel={m => { setQ(m); setF(VIDE); setTool(null); }} onUnhide={() => void unhide()} /></Sheet>}
+      {filtering && d && <FilterSheet f={f} sort={sort} offers={d.offers} dispo={dispo} nMine={nMine} nNew={nNew} count={x => d.offers.filter(o => match(o, x)).length} onClose={() => setFiltering(false)} onDone={(x, s) => { setF(x); setSort(s); setFiltering(false); }} />}
       {comparing && chosen.length > 1 && <CompareSheet l={chosen} onClose={() => setComparing(false)} onOpen={o => { setComparing(false); setPick(null); setOffer(o); }} />}
       {offer && d && <OfferSheet key={offer.id} dispo={d.capital?.on ? d.capital.dispo : undefined} o={offer} nom={d.me === 'karim' ? 'Kouider' : d.associe ?? 'Karim'} label={label} onStatut={load} say={say} analyse={analyse} onClose={() => setOffer(null)} onHide={() => void hide(offer)} onFollow={() => void follow(offer)} />}
       {deal && d && <DealSheet key={deal.id} d={deal} data={d} say={say} reload={load} onClose={() => setDealId(null)} />}
@@ -98,6 +111,19 @@ export default function FlipScreen() {
       {adding && d && <AddSheet associe={d.associe} me={d.me} onClose={() => setAdding(false)} onDone={async (id, m) => { setAdding(false); await load(); setDealId(id); say(m); }} />}
     </Screen>
   );
+}
+
+/** Tri et filtres : le bouton dit combien de voitures il restera avant de valider. */
+function FilterSheet({ f, sort, offers, dispo, nMine, nNew, count, onClose, onDone }: { f: Filtre; sort: Sort; offers: Offer[]; dispo: number; nMine: number; nNew: number; count: (f: Filtre) => number; onClose: () => void; onDone: (f: Filtre, s: Sort) => void }) {
+  const [x, setX] = useState(f), [s, setS] = useState(sort), n = count(x), fuels = [...new Set(offers.map(o => o.fuel).filter(Boolean))];
+  const titre = (t: string) => <div style={{ fontSize: 14, fontWeight: 600, margin: '20px 0 10px' }}>{t}</div>, row = { display: 'flex', gap: 8, flexWrap: 'wrap' } as const;
+  return <Sheet title="Trier et filtrer" onClose={onClose} footer={<><Btn variant="ghost" onClick={() => { setX(VIDE); setS('note'); }} style={{ flex: 1 }}>Tout effacer</Btn><Btn variant="primary" onClick={() => onDone(x, s)} style={{ flex: 1.6 }}>{n ? `Voir ${n} voiture${n > 1 ? 's' : ''}` : 'Aucune voiture'}</Btn></>}>
+    {titre('Trier par')}<div style={row}>{SORTS.map(([k, l]) => <Pill key={k} on={s === k} onClick={() => setS(k)}>{l}</Pill>)}</div>
+    {titre('Garder seulement')}<div style={row}>{nNew > 0 && <Pill on={x.neuves} onClick={() => setX({ ...x, neuves: !x.neuves })}>Nouvelles ({nNew})</Pill>}{dispo > 0 && <Pill on={x.capital} onClick={() => setX({ ...x, capital: !x.capital })}>Dans mon capital ({nMine})</Pill>}<Pill on={x.particulier} onClick={() => setX({ ...x, particulier: !x.particulier })}>Particuliers</Pill></div>
+    {titre('Boîte')}<div style={row}>{([['', 'Toutes'], ['m', 'Manuelle'], ['a', 'Automatique']] as const).map(([k, l]) => <Pill key={l} on={x.boite === k} onClick={() => setX({ ...x, boite: k })}>{l}</Pill>)}</div>{x.boite && <Small>Les annonces qui ne disent pas la boîte sont cachées.</Small>}
+    {fuels.length > 1 && <>{titre('Carburant')}<div style={row}><Pill on={!x.fuel} onClick={() => setX({ ...x, fuel: '' })}>Tous</Pill>{fuels.map(k => <Pill key={k} on={x.fuel === k} onClick={() => setX({ ...x, fuel: k })}>{k}</Pill>)}</div></>}
+    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 22 }}><Field label="Prix maximum (€)"><input value={x.prix} onChange={e => setX({ ...x, prix: e.target.value })} inputMode="numeric" placeholder="3 000" style={inputStyle} /></Field><Field label="Km maximum"><input value={x.km} onChange={e => setX({ ...x, km: e.target.value })} inputMode="numeric" placeholder="150 000" style={inputStyle} /></Field></div>
+  </Sheet>;
 }
 
 function AddSheet({ associe, me, onClose, onDone }: { associe: string | null; me: Who; onClose: () => void; onDone: (id: string, m: string) => Promise<void> }) {

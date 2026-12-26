@@ -6,7 +6,7 @@ import { openClient, ClientName } from '../ClientSheet.tsx';
 import { business, apiFetch, type Booking, type Car, type ClientOperation, type ClientDetail } from '../../services/api.ts';
 import { SkeletonCards, SearchPill } from '../ui/Premium.tsx';
 import { T, tone, Screen, PageHeader, HeadBtn, Segmented, Kpi, KpiGrid, Card, Row, Avatar, Badge, Btn, btnStyle, ActionBtn, Empty, Sheet, Field, inputStyle as inputStyleKit, waLink, money } from '../ui/Kit.tsx';
-import { Ico } from '../ui/Icon.tsx';
+import { Ico, Icon } from '../ui/Icon.tsx';
 
 type ResaMode = 'resa' | 'ops';
 
@@ -298,12 +298,12 @@ export default function BookingsScreen({ onNavigateVoice: _, actor = 'kouider' }
               return (
                 <Row key={op.id} accent={m.col} left={<Avatar icon={m.icon} color={m.col} />}
                   title={op.client_name}
-                  sub={<><span style={{ color: m.col, fontWeight: 700 }}>{m.label.charAt(0) + m.label.slice(1).toLowerCase()}</span>{op.item_label ? ` · ${op.item_label}` : ''}<br />{new Date(op.created_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</>}
+                  sub={<><span style={{ color: m.col, fontWeight: 620 }}>{m.label.charAt(0) + m.label.slice(1).toLowerCase()}</span>{op.item_label ? ` · ${op.item_label}` : ''}<br />{new Date(op.created_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</>}
                   right={<div style={{ textAlign: 'right' }}>
-                    <div style={{ fontSize: 15, fontWeight: 800 }}>{op.amount != null ? money(Number(op.amount), op.currency || 'EUR') : '—'}</div>
+                    <div style={{ fontSize: 15, fontWeight: 660 }}>{op.amount != null ? money(Number(op.amount), op.currency || 'EUR') : '—'}</div>
                     {op.client_phone && <a href={`tel:${op.client_phone}`} style={{ fontSize: 13, color: T.accent, textDecoration: 'none', fontWeight: 600 }}><Ico e="📞" />Appeler</a>}
                     <button onClick={() => void (async () => { if (!(await askOk(`Supprimer l'opération « ${op.client_name} » ?`))) return; try { await business.deleteOperation(op.id); } catch (e) { void tell(`Pas supprimée.\n${errMsg(e)}`); return; } void load(search || undefined); })()}
-                      style={{ display: 'block', marginLeft: 'auto', marginTop: 4, background: 'none', border: 'none', color: T.bad, fontSize: 12.5, fontWeight: 700, cursor: 'pointer', padding: 0, fontFamily: T.font }}><Ico e="🗑️" />Supprimer</button>
+                      style={{ display: 'block', marginLeft: 'auto', marginTop: 4, background: 'none', border: 'none', color: T.bad, fontSize: 12.5, fontWeight: 620, cursor: 'pointer', padding: 0, fontFamily: T.font }}><Ico e="🗑️" />Supprimer</button>
                   </div>} />
               );
             })}</div>
@@ -323,16 +323,16 @@ export default function BookingsScreen({ onNavigateVoice: _, actor = 'kouider' }
             const mg = bkgMargin(b);
             const nb = b.nb_days ?? daysInclusive(b.start_date, b.end_date);
             return (
-              <Card key={b.id} accent={stCol} pad={0}>
+              <Card key={b.id} pad={0}>
                 <div role="button" tabIndex={0} onClick={() => setExpanded(e => e === b.id ? null : b.id)} style={{ padding: '13px 14px 13px 16px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 12 }}>
                   <Avatar name={b.client_name} color={own === 'H' ? T.violet : T.accent} size={42} />
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 15.5, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><ClientName name={b.client_name} phone={b.client_phone} /></div>
+                    <div style={{ fontSize: 15.5, fontWeight: 620, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><ClientName name={b.client_name} phone={b.client_phone} /></div>
                     <div style={{ fontSize: 13, color: T.muted, marginTop: 2 }}>{b.cars?.name ?? '?'}</div>
                     <div style={{ fontSize: 13, color: T.text, marginTop: 2 }}>{longD(b.start_date)} → {longD(b.end_date)} <span style={{ color: T.faint }}>· {nb} j</span></div>
                   </div>
                   <div style={{ textAlign: 'right', flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
-                    <div style={{ fontSize: 17, fontWeight: 800, color: ccy === 'DZD' ? T.violet : T.text }}>{money(b.final_price, ccy)}</div>
+                    <div style={{ fontSize: 17, fontWeight: 660, color: ccy === 'DZD' ? T.violet : T.text }}>{money(b.final_price, ccy)}</div>
                     <Badge color={payCol}>{payLbl}</Badge>
                   </div>
                 </div>
@@ -361,7 +361,7 @@ export default function BookingsScreen({ onNavigateVoice: _, actor = 'kouider' }
             <Field label="Début *"><input type="date" value={form.start_date} onChange={e => setForm(f => ({ ...f, start_date: e.target.value }))} style={inputStyleKit} /></Field>
             <Field label="Fin *"><input type="date" value={form.end_date} min={form.start_date || undefined} onChange={e => setForm(f => ({ ...f, end_date: e.target.value }))} style={inputStyleKit} /></Field>
           </div>
-          <Field label="Voiture *" hint={dispo ? <span style={{ color: dispo === 'ok' ? T.ok : T.bad, fontWeight: 700 }}>{dispo === 'ok' ? '✅ Libre sur ces dates' : '❌ Déjà réservée sur ces dates'}</span> : createNb ? `${createNb} jour${createNb > 1 ? 's' : ''} de location` : undefined}>
+          <Field label="Voiture *" hint={dispo ? <span style={{ color: dispo === 'ok' ? T.ok : T.bad, fontWeight: 620 }}>{dispo === 'ok' ? '✅ Libre sur ces dates' : '❌ Déjà réservée sur ces dates'}</span> : createNb ? `${createNb} jour${createNb > 1 ? 's' : ''} de location` : undefined}>
             <select value={form.car_id} onChange={e => {
               const car = cars.find(c => c.id === e.target.value);
               setForm(f => ({ ...f, car_id: e.target.value }));
@@ -427,7 +427,7 @@ function EditModal({ editState, setEditState, editMsg, saving, handleEdit }: Edi
           <div style={{ fontSize: 13, color: T.muted, marginBottom: 4 }}>
             {daysDiff > 0 ? `+${daysDiff} j` : daysDiff < 0 ? `${daysDiff} j` : 'Même durée'} · {newNb} j au total · {changed ? 'nouveau total' : 'total inchangé'} {newTotal.toFixed(0).replace('.', ',')} € · déjà payé {paid} €
           </div>
-          <div style={{ fontSize: 16, fontWeight: 800, color: dCol }}>
+          <div style={{ fontSize: 16, fontWeight: 660, color: dCol }}>
             {delta > 0 ? `💳 Le client doit encore ${delta.toFixed(0).replace('.', ',')} €` : delta < 0 ? `↩ Rembourser ${Math.abs(delta).toFixed(0).replace('.', ',')} € au client` : '✅ Aucun ajustement'}
           </div>
         </div>
@@ -530,17 +530,17 @@ function GpsCalculator() {
 
   if (!open) return (
     <button onClick={() => setOpen(true)} style={{ width: '100%', marginBottom: 14, display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 16, cursor: 'pointer', fontFamily: T.font, textAlign: 'left',
-      background: 'rgba(var(--dz-ink-rgb),0.015)', border: `1px dashed ${T.lineStrong}`, color: T.text }}>
+      background: 'var(--dz-card)', border: '1px solid var(--dz-card-line)', color: T.text }}>
       <span style={{ fontSize: 22 }}>🗺️</span>
-      <span style={{ flex: 1 }}><span style={{ display: 'block', fontSize: 14.5, fontWeight: 700 }}>Trajet de livraison</span><span style={{ fontSize: 12.5, color: T.muted }}>Distance et temps réels depuis le dépôt ou ta position</span></span>
-      <span style={{ color: T.accent, fontSize: 18 }}>›</span>
+      <span style={{ flex: 1 }}><span style={{ display: 'block', fontSize: 14.5, fontWeight: 620 }}>Trajet de livraison</span><span style={{ fontSize: 12.5, color: T.muted }}>Distance et temps réels depuis le dépôt ou ta position</span></span>
+      <span style={{ color: T.muted, display: 'flex' }}><Icon name="chevronRight" size={16} /></span>
     </button>
   );
 
   return (
     <Card style={{ marginBottom: 14 }}>
       <div style={{ display: 'flex', alignItems: 'center', marginBottom: 12 }}>
-        <div style={{ flex: 1, fontSize: 15, fontWeight: 800 }}><Ico e="🗺️" />Trajet de livraison</div>
+        <div style={{ flex: 1, fontSize: 15, fontWeight: 660 }}><Ico e="🗺️" />Trajet de livraison</div>
         <button onClick={() => setOpen(false)} aria-label="Fermer" style={{ width: 36, height: 36, borderRadius: 11, border: `1px solid ${T.line}`, background: 'transparent', color: T.muted, cursor: 'pointer', fontSize: 15 }}>✕</button>
       </div>
       <div style={{ marginBottom: 10 }}>
@@ -619,11 +619,11 @@ function BookingFiche({ b, ccy, nb, margin, stLabel, stCol, payLbl, payCol, own,
   const docs = detail?.documents ?? [];
   const DOC: Record<string, string> = { passport: '🛂 Passeport', license: '🪪 Permis', contract: '📄 Contrat', other: '📎 Document' };
   const box: React.CSSProperties = { background: 'rgba(var(--dz-ink-rgb),0.022)', border: `1px solid ${T.line}`, borderRadius: 14, padding: '12px 13px', marginBottom: 10 };
-  const h = (t: string) => <div style={{ fontSize: 11.5, color: T.faint, fontWeight: 800, letterSpacing: '0.08em', marginBottom: 8 }}>{t}</div>;
+  const h = (t: string) => <div style={{ fontSize: 11.5, color: T.faint, fontWeight: 660, letterSpacing: '0.08em', marginBottom: 8 }}>{t}</div>;
   const kv = (k: string, v: React.ReactNode, c?: string) => v == null || v === '' || v === '—' ? null : (
     <div style={{ display: 'flex', gap: 10, padding: '4px 0', fontSize: 14 }}>
       <span style={{ color: T.muted, flexShrink: 0, minWidth: 108 }}>{k}</span>
-      <span style={{ flex: 1, textAlign: 'right', fontWeight: 700, color: c ?? T.text, wordBreak: 'break-word' }}>{v}</span>
+      <span style={{ flex: 1, textAlign: 'right', fontWeight: 620, color: c ?? T.text, wordBreak: 'break-word' }}>{v}</span>
     </div>
   );
   return (
@@ -672,11 +672,11 @@ function BookingFiche({ b, ccy, nb, margin, stLabel, stCol, payLbl, payCol, own,
         {h('SES AUTRES LOCATIONS')}
         {others.slice(0, 6).map(x => <div key={x.id} style={{ display: 'flex', fontSize: 13.5, padding: '4px 0', gap: 8 }}>
           <span style={{ flex: 1, color: T.muted }}>{x.car_name ?? '?'} · {x.start_date ? new Date(x.start_date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: '2-digit' }) : ''}</span>
-          <span style={{ fontWeight: 700 }}>{x.final_price != null ? money(x.final_price) : '—'}</span>
+          <span style={{ fontWeight: 620 }}>{x.final_price != null ? money(x.final_price) : '—'}</span>
         </div>)}
       </div>}
-      <button onClick={() => openClient({ name: b.client_name, phone: b.client_phone })} style={{ width: '100%', marginBottom: 10, minHeight: 46, borderRadius: 14, border: `1px solid ${tone(T.accent, 0.4)}`, background: tone(T.accent, 0.1), color: T.accent, fontSize: 14.5, fontWeight: 700, cursor: 'pointer', fontFamily: T.font }}><Ico e="👤" />Voir la fiche client complète ›</button>
-      {canDoc && <button onClick={() => void makeDoc()} disabled={inv.busy} style={{ width: '100%', marginBottom: 10, minHeight: 46, borderRadius: 14, border: `1px solid ${T.line}`, background: 'var(--dz-card)', color: T.text, fontSize: 14.5, fontWeight: 700, cursor: 'pointer', fontFamily: T.font }}>
+      <button onClick={() => openClient({ name: b.client_name, phone: b.client_phone })} style={{ width: '100%', marginBottom: 10, minHeight: 46, borderRadius: 14, border: `1px solid ${tone(T.accent, 0.4)}`, background: tone(T.accent, 0.1), color: T.accent, fontSize: 14.5, fontWeight: 620, cursor: 'pointer', fontFamily: T.font }}><Ico e="👤" />Voir la fiche client complète ›</button>
+      {canDoc && <button onClick={() => void makeDoc()} disabled={inv.busy} style={{ width: '100%', marginBottom: 10, minHeight: 46, borderRadius: 14, border: `1px solid ${T.line}`, background: 'var(--dz-card)', color: T.text, fontSize: 14.5, fontWeight: 620, cursor: 'pointer', fontFamily: T.font }}>
         <Ico e="🧾" />{inv.busy ? 'Création du PDF…' : inv.msg ?? 'Reçu / facture PDF'}
       </button>}
       <div style={{ display: 'flex', gap: 8 }}>

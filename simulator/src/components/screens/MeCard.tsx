@@ -52,7 +52,7 @@ export default function MeCard() {
         {tiles.map((t, ti) => (
           <button key={t.k} onClick={() => go(t.page)} className="dz-press" style={{ ...glass(t.c), borderRadius: 18, padding: '12px 13px', textAlign: 'left', color: T.text, fontFamily: T.font, cursor: 'pointer', minWidth: 0, ...(tiles.length % 2 && ti === tiles.length - 1 ? { gridColumn: '1 / -1' } : {}) }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 7, color: t.c }}><Icon name={t.icon} size={16} stroke={2} />{t.ok && <span style={{ marginLeft: 'auto', color: T.ok }}><Icon name="check" size={15} stroke={2.6} /></span>}</div>
-            <div style={{ fontSize: 15.5, fontWeight: 700, marginTop: 8, letterSpacing: '-0.015em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.top}</div>
+            <div style={{ fontSize: 15.5, fontWeight: 620, marginTop: 8, letterSpacing: '-0.015em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.top}</div>
             <div style={{ fontSize: 12, color: T.muted, marginTop: 2 }}>{t.sub}</div>
           </button>
         ))}
@@ -68,7 +68,7 @@ export default function MeCard() {
       {rows.length > 0 && (
         <div style={{ ...glass(), borderRadius: 20, padding: '14px 15px', marginTop: 12 }}>
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 6 }}>
-            <div style={{ fontSize: 15.5, fontWeight: 700, letterSpacing: '-0.015em' }}>Ta semaine</div>
+            <div style={{ fontSize: 15.5, fontWeight: 620, letterSpacing: '-0.015em' }}>Ta semaine</div>
             <div style={{ fontSize: 11.5, color: T.faint }}>7 derniers jours · avant</div>
           </div>
           {rows.map((r, i) => {
@@ -83,7 +83,7 @@ export default function MeCard() {
                   {r.note && <div style={{ fontSize: 11.5, color: T.faint }}>{r.note}</div>}
                 </div>
                 <div style={{ textAlign: 'right' }}>
-                  <div style={{ fontSize: 15, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{n(r.now, r.unit)}</div>
+                  <div style={{ fontSize: 15, fontWeight: 620, fontVariantNumeric: 'tabular-nums' }}>{n(r.now, r.unit)}</div>
                   <div style={{ fontSize: 11.5, color: col, fontWeight: 600 }}>{diff == null ? (r.prev != null ? `= ${n(r.prev, r.unit)}` : '') : `${diff > 0 ? '▲' : '▼'} ${n(Math.round(Math.abs(diff) * 10) / 10, r.unit)}`}</div>
                 </div>
               </div>
@@ -97,7 +97,7 @@ export default function MeCard() {
         <button onClick={() => go('forecast')} className="dz-press" style={{ ...glass('#f59e0b'), width: '100%', marginTop: 12, borderRadius: 18, padding: '13px 14px', display: 'flex', alignItems: 'center', gap: 12, color: T.text, fontFamily: T.font, cursor: 'pointer', textAlign: 'left' }}>
           <span style={{ width: 38, height: 38, borderRadius: 12, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', background: 'linear-gradient(145deg,#f59e0b,#b45309)' }}><Icon name="plane" size={18} /></span>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 14.5, fontWeight: 700 }}>{wave.name} dans {wave.days} j</div>
+            <div style={{ fontSize: 14.5, fontWeight: 620 }}>{wave.name} dans {wave.days} j</div>
             <div style={{ fontSize: 12.5, color: T.muted }}>{wave.free.length} voiture{wave.free.length > 1 ? 's' : ''} libre{wave.free.length > 1 ? 's' : ''} sur {wave.cars} · préparer la campagne</div>
           </div>
           <Badge color="#f59e0b">Remplir</Badge>

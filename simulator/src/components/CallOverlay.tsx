@@ -60,7 +60,7 @@ export default function CallOverlay({ reason, onAnswer, onDecline }: Props) {
         <div style={{ fontSize: 13, fontWeight: 600, color: 'rgba(255,255,255,0.6)' }}>
           Appel entrant
         </div>
-        <div style={{ fontFamily: 'Manrope, Inter, sans-serif', fontSize: 40, fontWeight: 800, letterSpacing: '-0.04em', marginTop: 8 }}>Dzaryx</div>
+        <div style={{ fontFamily: 'Manrope, Inter, sans-serif', fontSize: 40, fontWeight: 660, letterSpacing: '-0.04em', marginTop: 8 }}>Dzaryx</div>
         <div style={{ fontSize: 15, color: 'rgba(255,255,255,0.6)', marginTop: 6 }}>t'appelle…</div>
       </div>
 

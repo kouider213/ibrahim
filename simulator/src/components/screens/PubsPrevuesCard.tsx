@@ -25,10 +25,10 @@ export function PubsPrevuesCard({ tick }: { tick: number }) {
         {l.map((p, i) => (
           <div key={p.id + p.at} role="button" onClick={open} className="dz-press" style={{ cursor: 'pointer', padding: '10px 0', borderTop: i ? '1px solid var(--dz-card-line)' : 'none', display: 'flex', alignItems: 'center', gap: 10 }}>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 12.5, fontWeight: 700, color: i === 0 ? T.accent : T.muted }}>{when(p.at)}{p.mode !== 'publish' ? ' · à choisir' : ''}</div>
+              <div style={{ fontSize: 12.5, fontWeight: 620, color: i === 0 ? T.accent : T.muted }}>{when(p.at)}{p.mode !== 'publish' ? ' · à choisir' : ''}</div>
               <div style={{ fontSize: 14, fontWeight: 600, color: T.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.title}</div>
             </div>
-            <span style={{ color: T.muted, fontWeight: 700 }}>›</span>
+            <span style={{ color: T.muted, fontWeight: 620 }}>›</span>
           </div>
         ))}
       </div>

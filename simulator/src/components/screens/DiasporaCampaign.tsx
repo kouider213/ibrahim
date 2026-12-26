@@ -45,7 +45,7 @@ export default function DiasporaCampaign() {
             <button key={w.id} onClick={() => setOpen(w)} className="dz-press" style={{ ...glass(soon ? '#f59e0b' : undefined), borderRadius: 18, padding: '13px 14px', textAlign: 'left', color: T.text, fontFamily: T.font, cursor: 'pointer' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 15.5, fontWeight: 700, letterSpacing: '-0.015em' }}>{w.name}</div>
+                  <div style={{ fontSize: 15.5, fontWeight: 620, letterSpacing: '-0.015em' }}>{w.name}</div>
                   <div style={{ fontSize: 12.5, color: T.muted, marginTop: 1 }}>{d(w.from)} → {d(w.to)} · {w.days > 0 ? `dans ${w.days} j` : 'en cours'}</div>
                 </div>
                 <Badge color={w.free.length ? '#f59e0b' : T.ok}>{w.free.length ? `${w.free.length} libres` : 'complet'}</Badge>
@@ -156,9 +156,9 @@ function Step({ n, title, sub, children }: { n: number; title: string; sub: stri
   return (
     <div style={{ ...glass(), borderRadius: 18, padding: '14px 15px' }}>
       <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', marginBottom: 10 }}>
-        <span style={{ width: 24, height: 24, borderRadius: 12, background: '#f59e0b', color: '#fff', fontSize: 13, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{n}</span>
+        <span style={{ width: 24, height: 24, borderRadius: 12, background: '#f59e0b', color: '#fff', fontSize: 13, fontWeight: 660, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{n}</span>
         <div>
-          <div style={{ fontSize: 15, fontWeight: 700, letterSpacing: '-0.015em' }}>{title}</div>
+          <div style={{ fontSize: 15, fontWeight: 620, letterSpacing: '-0.015em' }}>{title}</div>
           <div style={{ fontSize: 12.5, color: T.muted, lineHeight: 1.4, marginTop: 2 }}>{sub}</div>
         </div>
       </div>

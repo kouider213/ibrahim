@@ -137,13 +137,13 @@ export default function DevisScreen() {
         {lines.map((l, i) => (
           <Card key={l.id} pad={12}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-              <span style={{ fontSize: 12, fontWeight: 700, color: T.faint }}>LIGNE {i + 1}</span>
+              <span style={{ fontSize: 12, fontWeight: 620, color: T.faint }}>LIGNE {i + 1}</span>
               <div style={{ flex: 1 }} />
-              <button onClick={() => delLine(l.id)} style={{ background: 'none', border: 'none', color: T.bad, fontSize: 13, fontWeight: 700, cursor: 'pointer', minHeight: 32 }}>Retirer</button>
+              <button onClick={() => delLine(l.id)} style={{ background: 'none', border: 'none', color: T.bad, fontSize: 13, fontWeight: 620, cursor: 'pointer', minHeight: 32 }}>Retirer</button>
             </div>
             <input value={l.label} onChange={e => setLine(l.id, 'label', e.target.value)} placeholder="Ex : Appartement 3 nuits" style={{ ...inputStyle, marginBottom: 8 }} />
             <div style={{ display: 'flex', gap: 8 }}>
-              <input value={l.amount} onChange={e => setLine(l.id, 'amount', e.target.value)} placeholder="Prix" inputMode="numeric" style={{ ...inputStyle, flex: 1, fontWeight: 700 }} />
+              <input value={l.amount} onChange={e => setLine(l.id, 'amount', e.target.value)} placeholder="Prix" inputMode="numeric" style={{ ...inputStyle, flex: 1, fontWeight: 620 }} />
               <div style={{ flex: 1.3 }}><Segmented items={CURS} value={l.currency} onChange={v => setLine(l.id, 'currency', v)} /></div>
             </div>
           </Card>
@@ -157,7 +157,7 @@ export default function DevisScreen() {
       <SectionTitle>Packs entreprise</SectionTitle>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
         {PACKS_B2B.map(p => (
-          <Row key={p.name} onClick={() => addPack(p)} left={<Avatar icon="🏢" color={T.warn} size={38} />} title={`Pack ${p.name}`} sub={p.desc} right={<span style={{ color: T.warn, fontSize: 14, fontWeight: 700 }}>＋</span>} />
+          <Row key={p.name} onClick={() => addPack(p)} left={<Avatar icon="🏢" color={T.warn} size={38} />} title={`Pack ${p.name}`} sub={p.desc} right={<span style={{ color: T.warn, fontSize: 14, fontWeight: 620 }}>＋</span>} />
         ))}
       </div>
 
@@ -166,7 +166,7 @@ export default function DevisScreen() {
           {Object.entries(totals).map(([cur, v]) => (
             <div key={cur} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
               <span style={{ color: T.muted, fontSize: 14 }}>Total {cur === 'EUR' ? 'en euros' : cur === 'USD' ? 'en dollars' : 'en dinars'}</span>
-              <span style={{ fontWeight: 800, fontSize: 24, color: T.warn }}>{fmt(v, cur)}</span>
+              <span style={{ fontWeight: 660, fontSize: 24, color: T.warn }}>{fmt(v, cur)}</span>
             </div>
           ))}
         </Card>
@@ -177,7 +177,7 @@ export default function DevisScreen() {
 
       {history.length > 0 && (
         <div style={{ marginTop: 20 }}>
-          <SectionTitle right={<button onClick={() => setShowHist(v => !v)} style={{ background: 'none', border: 'none', color: T.accent, fontSize: 13, fontWeight: 700, cursor: 'pointer', minHeight: 40 }}>{showHist ? 'Masquer' : `Voir (${history.length})`}</button>}>Devis récents</SectionTitle>
+          <SectionTitle right={<button onClick={() => setShowHist(v => !v)} style={{ background: 'none', border: 'none', color: T.accent, fontSize: 13, fontWeight: 620, cursor: 'pointer', minHeight: 40 }}>{showHist ? 'Masquer' : `Voir (${history.length})`}</button>}>Devis récents</SectionTitle>
           {showHist && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {history.map(q => (
@@ -197,7 +197,7 @@ export default function DevisScreen() {
           <Field label="Nombre de jours">
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <Btn variant="ghost" onClick={() => setDays(String(Math.max(1, nDays - 1)))}>−</Btn>
-              <input value={days} onChange={e => setDays(e.target.value)} inputMode="numeric" style={{ ...inputStyle, width: 80, textAlign: 'center', fontSize: 20, fontWeight: 800 }} />
+              <input value={days} onChange={e => setDays(e.target.value)} inputMode="numeric" style={{ ...inputStyle, width: 80, textAlign: 'center', fontSize: 20, fontWeight: 660 }} />
               <Btn variant="ghost" onClick={() => setDays(String(nDays + 1))}>＋</Btn>
             </div>
           </Field>
@@ -208,7 +208,7 @@ export default function DevisScreen() {
                 <button key={c.id} onClick={() => setCarId(c.id)} style={{ padding: 0, textAlign: 'left', borderRadius: 14, overflow: 'hidden', cursor: 'pointer', fontFamily: T.font, background: T.surface, border: `2px solid ${on ? T.accent : T.line}`, color: T.text }}>
                   <div style={{ aspectRatio: '16 / 10', background: c.image_url ? `url(${c.image_url}) center/cover` : tone(T.accent, 0.1) }} />
                   <div style={{ padding: '8px 10px' }}>
-                    <div style={{ fontSize: 13.5, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</div>
+                    <div style={{ fontSize: 13.5, fontWeight: 620, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</div>
                     <div style={{ fontSize: 12.5, color: on ? T.accent : T.muted }}>{c.resale_price ?? c.base_price ?? 0} {c.currency === 'DZD' ? 'DA' : '€'} / jour</div>
                   </div>
                 </button>

@@ -123,7 +123,7 @@ export default function NotificationsScreen({ actor = 'kouider' }: { actor?: str
       <div style={{ padding: '10px 14px 8px', borderBottom: '1px solid #2f5bff12', flexShrink: 0, background: 'rgba(var(--dz-surface-rgb),0.97)' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 3 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <div style={{ fontFamily: '"Geist", Inter, sans-serif', fontSize: 11, color: '#2f5bff', letterSpacing: '0.3em', fontWeight: 700, textShadow: '0 0 12px #2f5bff26' }}>
+            <div style={{ fontFamily: '"Geist", Inter, sans-serif', fontSize: 11, color: '#2f5bff', letterSpacing: '0.3em', fontWeight: 620, textShadow: '0 0 12px #2f5bff26' }}>
               ALERTES
             </div>
             {reminders.length > 0 && (

@@ -68,7 +68,7 @@ export function demoMe(): MeData {
 
 const fmtDay = (d: string, today: string) => d === today ? 'Aujourd\'hui' : new Date(`${d}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'short' });
 const inp: React.CSSProperties = { border: '1px solid #cbd5e1', borderRadius: 8, padding: '6px 7px', fontSize: 13, minWidth: 0 };
-const btn = (bg: string, fg = '#fff'): React.CSSProperties => ({ background: bg, color: fg, border: 'none', borderRadius: 9, padding: '7px 10px', fontSize: 12, fontWeight: 700, cursor: 'pointer' });
+const btn = (bg: string, fg = '#fff'): React.CSSProperties => ({ background: bg, color: fg, border: 'none', borderRadius: 9, padding: '7px 10px', fontSize: 12, fontWeight: 620, cursor: 'pointer' });
 
 export function MePanel({ data, state, demo, onClose, onAsk, onChanged }: {
   data: MeData | null; state: MeState; demo: boolean; onClose: () => void; onAsk: (p: string) => void; onChanged: () => void;
@@ -106,7 +106,7 @@ export function MePanel({ data, state, demo, onClose, onAsk, onChanged }: {
     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
       <span style={{ fontSize: 26 }}>🧑🏽‍💼</span>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 15, fontWeight: 800 }}>{state.name}</div>
+        <div style={{ fontSize: 15, fontWeight: 660 }}>{state.name}</div>
         <div style={{ fontSize: 12, color: state.alert ? '#b91c1c' : '#475569', fontWeight: 600 }}>{state.bubble}</div>
       </div>
       <button aria-label="Fermer" onClick={onClose} style={{ background: 'none', border: 'none', fontSize: 16, cursor: 'pointer', color: '#64748b' }}>✕</button>
@@ -119,9 +119,9 @@ export function MePanel({ data, state, demo, onClose, onAsk, onChanged }: {
     {!data && !demo && <div style={{ fontSize: 12, color: '#64748b', marginTop: 8 }}>Chargement de l'agenda…</div>}
     <div style={{ marginTop: 8, maxHeight: 230, overflowY: 'auto' }}>
       {[...byDay.entries()].slice(0, 8).map(([d, evs]) => <div key={d} style={{ marginBottom: 6 }}>
-        <div style={{ fontSize: 10.5, fontWeight: 800, color: d === today ? '#0f766e' : '#64748b', textTransform: 'uppercase', letterSpacing: '0.06em' }}>{fmtDay(d, today)}{data?.daysOff.includes(new Date(`${d}T12:00:00`).getDay()) ? ' · repos' : ''}</div>
+        <div style={{ fontSize: 10.5, fontWeight: 660, color: d === today ? '#0f766e' : '#64748b', textTransform: 'uppercase', letterSpacing: '0.06em' }}>{fmtDay(d, today)}{data?.daysOff.includes(new Date(`${d}T12:00:00`).getDay()) ? ' · repos' : ''}</div>
         {evs.map((e, i) => <div key={`${e.id}${i}`} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '5px 0', borderTop: '1px solid #e2e8f0', fontSize: 12.5 }}>
-          <span style={{ width: 42, flexShrink: 0, fontWeight: 800, color: '#334155' }}>{e.allDay || !e.start ? 'jour' : hm(e.start)}</span>
+          <span style={{ width: 42, flexShrink: 0, fontWeight: 660, color: '#334155' }}>{e.allDay || !e.start ? 'jour' : hm(e.start)}</span>
           <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.title}{e.location ? <span style={{ color: '#64748b' }}> · 📍 {e.location}</span> : ''}</span>
           {!demo && e.id && <><button disabled={busy} onClick={() => edit(e)} style={{ ...btn('#f1f5f9', '#334155'), padding: '3px 6px' }}>✏️</button><button disabled={busy} onClick={() => void del(e)} style={{ ...btn('#fef2f2', '#b91c1c'), padding: '3px 6px' }}>🗑️</button></>}
         </div>)}

@@ -47,7 +47,7 @@ export function CityContent({ c, cars, onCars, onGoals, onPartners, karim }: { c
       </List>
       {karim && mine.length > 0 && (
         <List title={`${karim.name} dans cette ville`}>
-          {KM.map(([m, t, sub]) => <Item key={String(m)} icon={km === m ? 'check' : 'user'} color={km === m ? T.ok : T.muted} title={t} sub={`${sub} · ${mine.length} partenaire${mine.length > 1 ? 's' : ''} de la ville`} onClick={() => { if (!karim.busy && km !== m) karim.set(m); }} right={km === m ? <span style={{ fontSize: 12.5, fontWeight: 700, color: T.ok }}>Actuel</span> : undefined} />)}
+          {KM.map(([m, t, sub]) => <Item key={String(m)} icon={km === m ? 'check' : 'user'} color={km === m ? T.ok : T.muted} title={t} sub={`${sub} · ${mine.length} partenaire${mine.length > 1 ? 's' : ''} de la ville`} onClick={() => { if (!karim.busy && km !== m) karim.set(m); }} right={km === m ? <span style={{ fontSize: 12.5, fontWeight: 620, color: T.ok }}>Actuel</span> : undefined} />)}
           {km === 'mix' && <div style={{ padding: '10px 14px', fontSize: 13, lineHeight: 1.45, color: T.muted }}>Aujourd'hui, c'est différent selon le partenaire. Touche un choix pour mettre toute la ville pareil, ou règle chacun dans PARTENAIRES.</div>}
         </List>
       )}

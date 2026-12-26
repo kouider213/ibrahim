@@ -163,22 +163,22 @@ export default function PhoneCamScreen() {
 
       {/* HUD haut */}
       <div style={{ position: 'absolute', top: 0, left: 0, right: 0, padding: '14px 16px', background: 'linear-gradient(#04070de6, transparent)', display: 'flex', alignItems: 'center', gap: 10 }}>
-        <div style={{ fontSize: 11, letterSpacing: 3, color: C.cyan, fontWeight: 700 }}>NEXUS · VISION</div>
+        <div style={{ fontSize: 11, letterSpacing: 3, color: C.cyan, fontWeight: 620 }}>NEXUS · VISION</div>
         <div style={{ flex: 1 }} />
         {on && <span style={{ fontSize: 13.5, letterSpacing: 1.5, padding: '4px 9px', borderRadius: 10, border: `1px solid ${pc ? C.green : C.red}66`, color: pc ? C.green : C.red }}>
           {pc === null ? '…' : pc ? '● PC EN DIRECT' : '● PC HORS LIGNE'}</span>}
-        {rec > 0 && <span style={{ fontSize: 11, padding: '4px 9px', borderRadius: 10, background: C.red, fontWeight: 700 }}>● REC {rec}s</span>}
+        {rec > 0 && <span style={{ fontSize: 11, padding: '4px 9px', borderRadius: 10, background: C.red, fontWeight: 620 }}>● REC {rec}s</span>}
       </div>
 
       {!on && (
         <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 28, textAlign: 'center', gap: 16 }}>
           <div style={{ width: 120, height: 120, borderRadius: 60, border: `2px solid ${C.cyan}`, boxShadow: `0 0 40px color-mix(in srgb, ${C.cyan} 33%, transparent), inset 0 0 30px color-mix(in srgb, ${C.cyan} 20%, transparent)`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 46, color: C.cyan }}><Icon name="eye" size={50} stroke={1.6} /></div>
-          <div style={{ fontSize: 20, fontWeight: 700 }}>Montre-le à Nexus</div>
+          <div style={{ fontSize: 20, fontWeight: 620 }}>Montre-le à Nexus</div>
           <div style={{ fontSize: 13.5, color: C.muted, lineHeight: 1.5, maxWidth: 320 }}>
             Ta caméra s'affiche en direct sur l'écran de ton PC. Dis à Nexus « tu vois ça ? », « prends-la en photo » ou « filme 10 secondes » :
             il lit, analyse et range tout dans <b style={{ color: C.text }}>Images › Dzaryx Caméra</b>.
           </div>
-          <button onClick={start} style={{ marginTop: 6, padding: '15px 30px', borderRadius: 30, border: 'none', background: `linear-gradient(135deg, ${C.cyan}, #2563eb)`, color: '#001018', fontWeight: 800, fontSize: 15, letterSpacing: 1 }}>
+          <button onClick={start} style={{ marginTop: 6, padding: '15px 30px', borderRadius: 30, border: 'none', background: `linear-gradient(135deg, ${C.cyan}, #2563eb)`, color: '#001018', fontWeight: 660, fontSize: 15, letterSpacing: 1 }}>
             MONTRER À NEXUS
           </button>
           {msg && <div style={{ fontSize: 12, color: C.red }}>{msg}</div>}

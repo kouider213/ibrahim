@@ -4,17 +4,17 @@ import { useState, useEffect, useCallback } from 'react';
 import { business, type BillingRow, type BillingOverview } from '../../services/api.ts';
 import { Hero, StatCard, SkeletonCards } from '../ui/Premium.tsx';
 import { Ico } from '../ui/Icon.tsx';
-import { T, Toggle } from '../ui/Kit.tsx';
+import { T, Toggle, miniBtn } from '../ui/Kit.tsx';
 
 // « À PAYER » : tout ce qu'il faut payer pour garder Dzaryx actif. Railway et le domaine sont lus en direct,
 // le reste se remplit ici (date, montant, solde après recharge). Dzaryx prévient à J-7, J-3, J-1, le jour J.
 
 const C = {
-  surface: 'var(--dz-surface)', border: 'rgba(var(--dz-ink-rgb),0.16)',
+  surface: 'var(--dz-card)', border: 'var(--dz-card-line)',
   accent: '#2f5bff', gold: '#b86e00', red: '#e0304f', text: 'var(--dz-text)', muted: 'var(--dz-muted)',
   font: '"Geist", Inter, -apple-system, sans-serif',
 };
-const btn = (bg: string, color: string) => ({ background: bg, color, border: 'none', borderRadius: 9, minHeight: 38, padding: '8px 11px', fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: C.font } as const);
+const btn = miniBtn;
 /** Étiquette : ce qu'il faut VRAIMENT payer (Railway) vs facultatif ; gratuits indispensables à garder gratuits */
 const badge = (r: BillingRow) => r.mandatory ? { label: 'OBLIGATOIRE', color: C.red }
   : r.kind === 'gratuit' ? (r.level === 'vital' ? { label: 'GRATUIT · INDISPENSABLE', color: C.accent } : { label: 'GRATUIT', color: C.accent })
@@ -66,24 +66,24 @@ export default function PaiementsScreen() {
             <StatCard icon="🧠" value={data?.claudeSpent7d != null ? `${data.claudeSpent7d.toFixed(1).replace('.', ',')} $` : '—'} label="CLAUDE 7 JOURS" color="#2f5bff" />
           </div>
 
-          <div style={{ background: 'rgba(224,48,79,0.08)', border: '1px solid rgba(224,48,79,0.35)', borderRadius: 14, padding: 12, marginBottom: 10, fontSize: 12.5, lineHeight: 1.5 }}>
-            <div style={{ fontWeight: 800, fontSize: 13.5, marginBottom: 4 }}><Ico e="💡" />Le minimum obligatoire</div>
+          <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 18, padding: 15, marginBottom: 10, fontSize: 13.5, lineHeight: 1.5 }}>
+            <div style={{ fontWeight: 620, fontSize: 14.5, marginBottom: 4 }}>Le minimum obligatoire</div>
             {must.map(r => <div key={r.id} style={{ display: 'flex', alignItems: 'baseline', gap: 7 }}><span style={{ width: 8, height: 8, borderRadius: '50%', background: '#f04438', flexShrink: 0, alignSelf: 'center' }} /><span><b>{r.name}</b> — {r.amount ?? r.price}{r.due ? ` · le ${new Date(`${r.due}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}` : ''}</span></div>)}
-            <div style={{ color: C.muted, marginTop: 4 }}>C'est le seul paiement obligatoire pour garder Dzaryx en vie. Tout ce qui est marqué FACULTATIF peut être arrêté pour faire des économies : Dzaryx continue (en mode gratuit pour ce service).</div>
+            <div style={{ color: C.muted, marginTop: 4 }}>C'est le seul paiement obligatoire pour garder Dzaryx en vie. Tout ce qui est marqué facultatif peut être arrêté pour faire des économies : Dzaryx continue (en mode gratuit pour ce service).</div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 14, padding: 12, marginBottom: 10 }}>
-            <div style={{ flex: 1, fontSize: 12, lineHeight: 1.45 }}>
-              <div style={{ fontWeight: 800, fontSize: 13.5 }}><Ico e="🌱" />Mode économie Claude {data?.eco !== false ? 'activé' : 'coupé'}</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 18, padding: 15, marginBottom: 10 }}>
+            <div style={{ flex: 1, fontSize: 13, lineHeight: 1.45 }}>
+              <div style={{ fontWeight: 620, fontSize: 14.5 }}>Mode économie Claude {data?.eco !== false ? 'activé' : 'coupé'}</div>
               <div style={{ color: C.muted }}>Les tâches de fond utilisent le modèle léger (≈ 20× moins cher). Le chat, les mails aux prospects, le conseiller et les inspections gardent le meilleur modèle.</div>
             </div>
             <Toggle on={data?.eco !== false} onChange={() => void act(() => business.billingEco(data?.eco === false))} colorOn={T.ok} colorOff="#64748b" />
           </div>
 
-          <div style={{ background: 'rgba(47,91,255,0.08)', border: `1px solid rgba(47,91,255,0.25)`, borderRadius: 14, padding: 12, marginBottom: 14, fontSize: 12, lineHeight: 1.5 }}>
-            <div style={{ fontWeight: 800, fontSize: 13, marginBottom: 4 }}><Ico e="🛡️" />Dzaryx ne meurt pas</div>
+          <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 18, padding: 15, marginBottom: 14, fontSize: 13, lineHeight: 1.5 }}>
+            <div style={{ fontWeight: 620, fontSize: 13.5, marginBottom: 4 }}>Si un service tombe</div>
             {(data?.survival ?? []).map((l, i) => <div key={i}>• {l.replace(/\p{Extended_Pictographic}\uFE0F?\s*/gu, '')}</div>)}
-            <div style={{ color: C.muted, marginTop: 4 }}><Ico e="🔔" />Dzaryx te prévient à J-7, J-3, la veille (appel pour Railway) et le jour J, et dès qu'un crédit est épuisé.</div>
+            <div style={{ color: C.muted, marginTop: 4 }}>Dzaryx te prévient à J-7, J-3, la veille (appel pour Railway) et le jour J, et dès qu'un crédit est épuisé.</div>
           </div>
 
           {paid.map(r => <Card key={r.id} r={r} open={open === r.id} onToggle={() => setOpen(open === r.id ? null : r.id)} act={act} />)}
@@ -94,7 +94,7 @@ export default function PaiementsScreen() {
           {showFree && <div style={{ marginTop: 8 }}>{free.map(r => <Card key={r.id} r={r} open={open === r.id} onToggle={() => setOpen(open === r.id ? null : r.id)} act={act} />)}</div>}
         </>)}
       </div>
-      {toast && <div style={{ position: 'fixed', left: 16, right: 16, bottom: 96, background: 'var(--dz-surface)', border: `1px solid ${C.border}`, borderRadius: 12, padding: 12, fontSize: 13, textAlign: 'center', zIndex: 50 }}>{toast}</div>}
+      {toast && <div style={{ position: 'fixed', left: 16, right: 16, bottom: 96, background: 'var(--dz-surface)', border: `1px solid ${C.border}`, borderRadius: 12, padding: 12, fontSize: 13.5, textAlign: 'center', zIndex: 50 }}>{toast}</div>}
     </div>
   );
 }
@@ -121,18 +121,18 @@ function Card({ r, open, onToggle, act }: { r: BillingRow; open: boolean; onTogg
     void act(() => business.billingUpdate(r.id, { balance: n }));
   };
   return (
-    <div style={{ background: C.surface, border: `1px solid ${r.state === 'late' || r.state === 'out' ? 'rgba(224,48,79,0.5)' : C.border}`, borderRadius: 13, padding: 12, marginBottom: 8 }}>
+    <div style={{ background: C.surface, border: `1px solid ${r.state === 'late' || r.state === 'out' ? 'rgba(224,48,79,0.5)' : C.border}`, borderRadius: 18, padding: 15, marginBottom: 8 }}>
       <div role="button" tabIndex={0} onClick={onToggle} style={{ cursor: 'pointer' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <span style={{ width: 9, height: 9, borderRadius: '50%', background: st.color, boxShadow: `0 0 8px ${st.color}`, flexShrink: 0 }} />
-          <span style={{ fontSize: 14, fontWeight: 700, flex: 1 }}>{r.name}</span>
-          <span style={{ fontSize: 13, fontWeight: 800, letterSpacing: 1, color: lv.color, border: `1px solid color-mix(in srgb, ${lv.color} 33%, transparent)`, borderRadius: 6, padding: '2px 6px' }}>{lv.label}</span>
+          <span style={{ fontSize: 15, fontWeight: 620, flex: 1 }}>{r.name}</span>
+          <span style={{ fontSize: 13.5, fontWeight: 620, letterSpacing: 1, color: lv.color, border: `1px solid color-mix(in srgb, ${lv.color} 33%, transparent)`, borderRadius: 6, padding: '2px 6px' }}>{lv.label}</span>
         </div>
-        <div style={{ fontSize: 12, color: st.color, marginTop: 5 }}>{r.status}{r.live ? ' · en direct' : ''}</div>
-        <div style={{ fontSize: 11.5, color: C.muted, marginTop: 3 }}>{r.amount ?? r.price ?? ''}{r.period && (r.amount || r.price) ? ` · par ${r.period}` : ''}</div>
+        <div style={{ fontSize: 13, color: st.color, marginTop: 5 }}>{r.status}{r.live ? ' · en direct' : ''}</div>
+        <div style={{ fontSize: 12.5, color: C.muted, marginTop: 3 }}>{r.amount ?? r.price ?? ''}{r.period && (r.amount || r.price) ? ` · par ${r.period}` : ''}</div>
       </div>
       {open && (
-        <div style={{ marginTop: 9, fontSize: 12, lineHeight: 1.5 }}>
+        <div style={{ marginTop: 9, fontSize: 13, lineHeight: 1.5 }}>
           <div>🧩 {r.what}</div>
           <div style={{ color: r.level === 'vital' ? C.red : C.muted }}><Ico e="⚠️" />Si pas payé : {r.ifUnpaid}</div>
           {r.note && <div style={{ color: C.muted }}>📝 {r.note}</div>}

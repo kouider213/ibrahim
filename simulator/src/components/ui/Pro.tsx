@@ -2,8 +2,8 @@
 // Langage visuel façon Revolut / Apple Wallet / Stripe : surfaces sobres (une seule couleur d'accent par page),
 // listes groupées à filets fins, chiffres tabulaires, icônes au trait dans des tuiles, graphiques fins en SVG.
 // Utilisé par MON ARGENT, STOCK, AGENDA, MONTAGE. S'appuie sur les jetons de Kit.tsx (thème sombre/clair).
-import { Children, isValidElement, type CSSProperties, type ReactNode } from 'react';
-import { T, tone, CountUp } from './Kit.tsx';
+import { Children, isValidElement, useState, type CSSProperties, type ReactNode } from 'react';
+import { T, tone, CountUp, Sheet } from './Kit.tsx';
 import { Icon, splitEmoji, type IconName } from './Icon.tsx';
 
 /** Icône depuis un nom ou un emoji (repli : emoji tel quel). */
@@ -18,19 +18,19 @@ export function Ic({ i, size = 18, color, stroke = 1.9 }: { i: string; size?: nu
 export function IconTile({ i, color = T.accent, size = 38, solid }: { i: string; color?: string; size?: number; solid?: boolean }) {
   return (
     <span style={{ width: size, height: size, borderRadius: size * 0.32, flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-      background: solid ? color : tone(color, 0.14), color: solid ? '#fff' : color, border: solid ? 'none' : `1px solid ${tone(color, 0.16)}` }}>
+      background: solid ? color : tone(color, 0.14), color: solid ? '#fff' : color }}>
       <Ic i={i} size={size * 0.48} stroke={2} />
     </span>
   );
 }
 
-/** Panneau : surface unique, titre mono discret, action à droite. */
+/** Panneau : surface unique, titre discret, action à droite. */
 export function Panel({ title, right, children, pad = 16, style, onClick }: { title?: ReactNode; right?: ReactNode; children: ReactNode; pad?: number; style?: CSSProperties; onClick?: () => void }) {
   return (
     <section onClick={onClick} className={onClick ? 'dz-press' : undefined} style={{ background: 'var(--dz-card)', border: '1px solid var(--dz-card-line)', borderRadius: 20, padding: pad, marginBottom: 12, cursor: onClick ? 'pointer' : undefined, position: 'relative', overflow: 'hidden', ...style }}>
       {(title != null || right != null) && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14, minHeight: 20 }}>
-          <div style={{ flex: 1, minWidth: 0, fontFamily: T.mono, fontSize: 11, fontWeight: 500, letterSpacing: '0.08em', textTransform: 'uppercase', color: T.muted }}>{title}</div>
+          <div style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 600, letterSpacing: '-0.012em', color: T.text }}>{title}</div>
           {right}
         </div>
       )}
@@ -50,7 +50,7 @@ export function List({ children, title, right, style }: { children: ReactNode; t
   return (
     <div style={{ marginBottom: 12, ...style }}>
       {(title != null || right != null) && <div style={{ display: 'flex', alignItems: 'center', padding: '6px 4px 8px' }}>
-        <div style={{ flex: 1, fontFamily: T.mono, fontSize: 11, fontWeight: 500, letterSpacing: '0.08em', textTransform: 'uppercase', color: T.muted }}>{title}</div>{right}
+        <div style={{ flex: 1, fontSize: 14, fontWeight: 600, letterSpacing: '-0.012em', color: T.text }}>{title}</div>{right}
       </div>}
       <div style={{ background: 'var(--dz-card)', border: '1px solid var(--dz-card-line)', borderRadius: 20, overflow: 'hidden' }}>
         {items.map((c, i) => <div key={c.key ?? i} style={{ borderTop: i ? '1px solid var(--dz-line)' : 'none' }}>{c}</div>)}
@@ -225,4 +225,17 @@ export function Choice({ on, onClick, title, sub, right, icon }: { on: boolean; 
 export function Pill({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
   return <button onClick={onClick} style={{ flexShrink: 0, minHeight: 36, padding: '0 14px', borderRadius: 11, cursor: 'pointer', fontFamily: T.font, fontSize: 13, fontWeight: 600, letterSpacing: '-0.01em', whiteSpace: 'nowrap',
     border: `1px solid ${on ? 'transparent' : 'var(--dz-card-line)'}`, background: on ? T.ink : 'var(--dz-card)', color: on ? T.onInk : T.text, display: 'inline-flex', alignItems: 'center', gap: 6 }}>{children}</button>;
+}
+
+/** Bouton « … » : les actions secondaires d'une fiche dans une feuille (26/12 : une carte = une ou deux actions visibles, pas sept). */
+export interface MoreItem { icon: string; label: string; sub?: string; onClick: () => void; danger?: boolean; keep?: boolean }
+export function More({ title = 'Actions', items, disabled, children, style }: { title?: string; items: Array<MoreItem | false | null | undefined>; disabled?: boolean; children?: ReactNode; style?: CSSProperties }) {
+  const [open, setOpen] = useState(false), l = items.filter((x): x is MoreItem => !!x);
+  return <>
+    <button type="button" aria-label="Plus d'actions" aria-haspopup="dialog" disabled={disabled} onClick={e => { e.stopPropagation(); setOpen(true); }} style={{ width: 46, height: 46, flexShrink: 0, borderRadius: 14, border: '1px solid var(--dz-card-line)', background: 'var(--dz-card)', color: T.text, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.4 : 1, ...style }}><Icon name="more" size={20} stroke={2.4} /></button>
+    {open && <Sheet title={title} onClose={() => setOpen(false)}>
+      <List>{l.map(x => <Item key={x.label} lead={<span style={{ width: 24, display: 'inline-flex', justifyContent: 'center', color: x.danger ? T.bad : T.muted }}><Ic i={x.icon} size={20} /></span>} title={<span style={{ color: x.danger ? T.bad : T.text }}>{x.label}</span>} sub={x.sub} onClick={() => { if (!x.keep) setOpen(false); x.onClick(); }} />)}</List>
+      {children}
+    </Sheet>}
+  </>;
 }

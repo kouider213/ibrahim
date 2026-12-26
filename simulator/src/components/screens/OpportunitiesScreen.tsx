@@ -101,12 +101,12 @@ export default function OpportunitiesScreen({ onAsk }: { onAsk?: (prompt: string
       <Hero eyebrow="Dzaryx · Veille" title="Opportunités" accent={C.gold} subtitle="Tout le business algérien : auto · immo · devises · investissement · aides · lois" />
 
       {/* Carte synthèse + actualiser */}
-      <div style={{ margin: '0 18px 12px', background: `linear-gradient(135deg, color-mix(in srgb, ${C.gold} 11%, transparent), ${C.surface})`, border: `1px solid ${C.border}`, borderRadius: 18, padding: 16 }}>
+      <div style={{ margin: '0 18px 12px', background: 'var(--dz-card)', border: '1px solid var(--dz-card-line)', borderRadius: 18, padding: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div style={{ fontSize: 15, fontWeight: 800 }}><Ico e="🔍" />Veille business Oran</div>
-          <button onClick={() => void load(true)} disabled={loading || refreshing} style={{ border: `1px solid ${C.border}`, background: C.surface2, color: C.goldSoft, borderRadius: 10, padding: '6px 12px', fontFamily: C.font, fontSize: 11.5, fontWeight: 600, cursor: refreshing ? 'wait' : 'pointer', opacity: refreshing ? 0.7 : 1 }}>{refreshing ? '🔎 Analyse…' : loading ? '…' : '↻ Actualiser'}</button>
+          <div style={{ fontSize: 15, fontWeight: 620 }}><Ico e="🔍" />Veille business Oran</div>
+          <button onClick={() => void load(true)} disabled={loading || refreshing} style={{ border: `1px solid ${C.border}`, background: C.surface2, color: C.text, borderRadius: 12, minHeight: 40, padding: '0 14px', fontFamily: C.font, fontSize: 13, fontWeight: 600, cursor: refreshing ? 'wait' : 'pointer', opacity: refreshing ? 0.7 : 1 }}>{refreshing ? '🔎 Analyse…' : loading ? '…' : '↻ Actualiser'}</button>
         </div>
-        <div style={{ fontSize: 12.5, color: C.muted, marginTop: 6, lineHeight: 1.45 }}>
+        <div style={{ fontSize: 13.5, color: C.muted, marginTop: 6, lineHeight: 1.45 }}>
           {opps?.summary || 'Dzaryx surveille chaque jour TOUT le business algérien : auto, immobilier, devises (euro/dinar), investissement, aides de l\'État, lois & toute affaire intéressante. Touche une opportunité pour la lire en entier.'}
         </div>
         {opps?.updated_at && <div style={{ fontSize: 13.5, color: C.muted, marginTop: 6 }}><Ico e="🔄" />Auto chaque jour · mis à jour : {new Date(opps.updated_at).toLocaleString('fr-FR')}</div>}
@@ -118,7 +118,7 @@ export default function OpportunitiesScreen({ onAsk }: { onAsk?: (prompt: string
           const active = filter === f.id;
           const count = f.id === 'all' ? merged.length : merged.filter(o => o.category === f.id).length;
           return (
-            <button key={f.id} onClick={() => setFilter(f.id)} style={{ flexShrink: 0, padding: '7px 13px', borderRadius: 20, border: `1px solid ${active ? C.gold : C.border}`, background: active ? C.gold : C.surface, color: active ? 'var(--dz-text)' : C.muted, fontFamily: C.font, fontSize: 11.5, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+            <button key={f.id} onClick={() => setFilter(f.id)} style={{ flexShrink: 0, minHeight: 36, padding: '0 14px', borderRadius: 12, border: `1px solid ${active ? 'transparent' : 'var(--dz-card-line)'}`, background: active ? 'var(--dz-ink)' : 'var(--dz-card)', color: active ? 'var(--dz-on-ink)' : 'var(--dz-text)', fontFamily: C.font, fontSize: 13, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>
               {f.label}{count > 0 ? ` ${count}` : ''}
             </button>
           );
@@ -136,7 +136,7 @@ export default function OpportunitiesScreen({ onAsk }: { onAsk?: (prompt: string
         ) : err && !opps ? (
           <div style={{ textAlign: 'center', padding: 24, color: C.muted, fontSize: 13 }}>
             <div style={{ marginBottom: 12 }}><Ico e="⚠️" />Analyse indisponible (réseau ou serveur lent).</div>
-            <button onClick={() => void load(true)} disabled={loading} style={{ border: `1px solid ${C.border}`, background: C.surface2, color: C.goldSoft, borderRadius: 10, padding: '9px 18px', fontFamily: C.font, fontSize: 12.5, fontWeight: 700, cursor: 'pointer' }}>↻ Réessayer</button>
+            <button onClick={() => void load(true)} disabled={loading} style={{ border: `1px solid ${C.border}`, background: C.surface2, color: C.goldSoft, borderRadius: 10, padding: '9px 18px', fontFamily: C.font, fontSize: 13.5, fontWeight: 620, cursor: 'pointer' }}>↻ Réessayer</button>
           </div>
         ) : merged.length === 0 ? (
           <Empty t="Aucune opportunité trouvée. Touche ↻ Actualiser." />
@@ -149,15 +149,15 @@ export default function OpportunitiesScreen({ onAsk }: { onAsk?: (prompt: string
             <div key={i} onClick={() => setSel(o)} role="button" style={{ ...card, padding: 14, marginBottom: 10, cursor: 'pointer', ...(isFav(o) ? { border: `1px solid color-mix(in srgb, ${C.gold} 40%, transparent)`, background: `color-mix(in srgb, ${C.gold} 5%, transparent)` } : {}) }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
                 <OppIcon e={m.icon} size={17} />
-                <span style={{ fontSize: 14.5, fontWeight: 700, flex: 1 }}>{o.title}</span>
+                <span style={{ fontSize: 14.5, fontWeight: 620, flex: 1 }}>{o.title}</span>
                 <button onClick={(e) => { e.stopPropagation(); toggleFav(o); }} title={isFav(o) ? 'Retirer des favoris' : 'Ajouter aux favoris'}
                   style={{ border: 'none', background: 'transparent', cursor: 'pointer', fontSize: 19, width: 40, height: 40, margin: -10, padding: 0, lineHeight: 1, color: isFav(o) ? C.gold : C.muted }}>{isFav(o) ? '★' : '☆'}</button>
-                <span style={{ fontSize: 13, fontWeight: 700, color: uc, background: `color-mix(in srgb, ${uc} 12%, transparent)`, padding: '3px 8px', borderRadius: 20 }}>{URG_LABEL[o.urgency]}</span>
+                <span style={{ fontSize: 13, fontWeight: 620, color: uc, background: `color-mix(in srgb, ${uc} 12%, transparent)`, padding: '3px 8px', borderRadius: 20 }}>{URG_LABEL[o.urgency]}</span>
               </div>
-              <div style={{ fontSize: 12.5, color: C.muted, lineHeight: 1.45, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{o.detail}</div>
+              <div style={{ fontSize: 13.5, color: C.muted, lineHeight: 1.45, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{o.detail}</div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
                 <span style={{ fontSize: 13, color: C.muted }}>{isFav(o) ? '★ Favori · ' : ''}{m.label}</span>
-                <span style={{ fontSize: 11, color: C.goldSoft, fontWeight: 600 }}>Lire →</span>
+                <span style={{ fontSize: 12.5, color: C.goldSoft, fontWeight: 600 }}>Lire →</span>
               </div>
             </div>
           );
@@ -171,19 +171,19 @@ export default function OpportunitiesScreen({ onAsk }: { onAsk?: (prompt: string
             <div style={{ width: 38, height: 4, borderRadius: 2, background: C.border, margin: '0 auto 16px' }} />
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
               <OppIcon e={(OPP_META[sel.category] ?? OPP_META.marche).icon} size={22} />
-              <span style={{ fontSize: 11, fontWeight: 700, color: URG_COL[sel.urgency] ?? C.muted, background: `${URG_COL[sel.urgency] ?? C.muted}1f`, padding: '3px 9px', borderRadius: 20 }}>{URG_LABEL[sel.urgency]}</span>
-              <span style={{ fontSize: 11, color: C.muted, marginLeft: 'auto' }}>{(OPP_META[sel.category] ?? OPP_META.marche).label}</span>
+              <span style={{ fontSize: 12.5, fontWeight: 620, color: URG_COL[sel.urgency] ?? C.muted, background: `${URG_COL[sel.urgency] ?? C.muted}1f`, padding: '3px 9px', borderRadius: 20 }}>{URG_LABEL[sel.urgency]}</span>
+              <span style={{ fontSize: 12.5, color: C.muted, marginLeft: 'auto' }}>{(OPP_META[sel.category] ?? OPP_META.marche).label}</span>
             </div>
-            <div style={{ fontSize: 19, fontWeight: 800, marginBottom: 14, lineHeight: 1.3 }}>{sel.title}</div>
+            <div style={{ fontSize: 19, fontWeight: 620, marginBottom: 14, lineHeight: 1.3 }}>{sel.title}</div>
             <div style={{ fontSize: 14, color: C.text, lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{sel.detail}</div>
             {sel.action && (
               <div style={{ marginTop: 16, padding: 14, borderRadius: 14, background: `color-mix(in srgb, ${C.gold} 6%, transparent)`, border: `1px solid color-mix(in srgb, ${C.gold} 20%, transparent)` }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: C.goldSoft, marginBottom: 5 }}><Ico e="👉" />À FAIRE</div>
+                <div style={{ fontSize: 12.5, fontWeight: 620, color: C.goldSoft, marginBottom: 5 }}><Ico e="👉" />À FAIRE</div>
                 <div style={{ fontSize: 13.5, color: C.text, lineHeight: 1.55, whiteSpace: 'pre-wrap' }}>{sel.action}</div>
               </div>
             )}
             {onAsk && (
-              <button onClick={() => { onAsk(buildAskPrompt(sel)); setSel(null); }} style={{ width: '100%', marginTop: 18, padding: 14, borderRadius: 13, border: 'none', background: `linear-gradient(135deg, ${C.gold}, ${C.goldSoft})`, color: 'var(--dz-text)', fontFamily: C.font, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}><Ico e="🤖" />Demander à Dzaryx d'approfondir</button>
+              <button onClick={() => { onAsk(buildAskPrompt(sel)); setSel(null); }} style={{ width: '100%', marginTop: 18, padding: 14, borderRadius: 13, border: 'none', background: `linear-gradient(135deg, ${C.gold}, ${C.goldSoft})`, color: 'var(--dz-text)', fontFamily: C.font, fontSize: 14, fontWeight: 620, cursor: 'pointer' }}><Ico e="🤖" />Demander à Dzaryx d'approfondir</button>
             )}
             <button onClick={() => toggleFav(sel)} style={{ width: '100%', marginTop: 10, padding: 13, borderRadius: 13, border: `1px solid ${isFav(sel) ? C.gold : C.border}`, background: isFav(sel) ? `color-mix(in srgb, ${C.gold} 10%, transparent)` : 'transparent', color: isFav(sel) ? C.goldSoft : C.muted, fontFamily: C.font, fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>{isFav(sel) ? '★ Retirer des favoris' : '☆ Mettre en favori'}</button>
             <button onClick={() => setSel(null)} style={{ width: '100%', marginTop: 10, padding: 13, borderRadius: 13, border: `1px solid ${C.border}`, background: 'transparent', color: C.muted, fontFamily: C.font, fontSize: 14, cursor: 'pointer' }}>Fermer</button>
@@ -203,7 +203,7 @@ function buildAskPrompt(o: Opportunity): string {
   return `Analyse en profondeur cette opportunité (${cat}) pour mon business à Oran et dis-moi concrètement quoi faire, les chiffres, les risques et les étapes :\n\n"${o.title}"\n${o.detail}${o.action ? `\n\nPiste : ${o.action}` : ''}\n\nContexte : je fais location + achat/revente de voitures, import, et immobilier à Oran, j'ai du capital et du réseau.`;
 }
 
-const card: CSSProperties = { background: C.surface, border: `1px solid ${C.border}`, borderRadius: 18, overflow: 'hidden' };
+const card: CSSProperties = { background: 'var(--dz-card)', border: '1px solid var(--dz-card-line)', borderRadius: 18, overflow: 'hidden' };
 
 function OppIcon({ e, size }: { e: string; size: number }) {
   const { icon } = splitEmoji(e);

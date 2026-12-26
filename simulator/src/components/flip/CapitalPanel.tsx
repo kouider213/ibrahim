@@ -24,7 +24,7 @@ export default function CapitalPanel({ d, say, reload, onSearch }: { d: Data; sa
     {mv && <MvSheet m={mv} onClose={() => setMv(null)} onDone={async m => { setMv(null); await reload(); say(m); }} />}</>;
   if (!c) return <Empty icon="⚠️" title="Capital indisponible" text="Je n'ai pas pu le lire. Rien n'est perdu." action={<Btn onClick={() => void reload()}>Réessayer</Btn>} />;
   if (!c.on) return <>
-    <Panel><div style={{ fontSize: 24, fontWeight: 720, letterSpacing: '-0.035em', lineHeight: 1.2 }}>Des voitures, puis FIK Conciergerie</div>
+    <Panel><div style={{ fontSize: 24, fontWeight: 660, letterSpacing: '-0.035em', lineHeight: 1.2 }}>Des voitures, puis FIK Conciergerie</div>
       <div style={{ fontSize: 15, lineHeight: 1.5, color: T.muted, margin: '8px 0 16px' }}>Dis-moi avec combien tu commences. Chaque vente fait grandir ton capital, et tu vois ce qu'il reste à faire.</div>
       <Btn variant="primary" onClick={() => setAsk('depart')} style={{ width: '100%' }}>Commencer</Btn></Panel>
     <Small>Toi seul vois cette page.</Small>{sheet}</>;
@@ -34,9 +34,9 @@ export default function CapitalPanel({ d, say, reload, onSearch }: { d: Data; sa
     <Panel>
       <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
         <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 13, color: T.muted }}>Capital voitures</div>
-          <div className="dz-num" style={{ fontSize: 'clamp(30px, 11vw, 42px)', fontWeight: 740, letterSpacing: '-0.05em', lineHeight: 1.1, whiteSpace: 'nowrap' }}>{money(c.total)}</div>
+          <div className="dz-num" style={{ fontSize: 'clamp(30px, 11vw, 42px)', fontWeight: 660, letterSpacing: '-0.05em', lineHeight: 1.1, whiteSpace: 'nowrap' }}>{money(c.total)}</div>
           {c.gain !== 0 && <div className="dz-num" style={{ fontSize: 14, color: c.gain > 0 ? T.ok : T.bad, marginTop: 3 }}>{signed(c.gain)} grâce à tes ventes</div>}</div>
-        {c.pct != null && <Ring pct={c.pct} size={68} stroke={7} color={T.ok}><span className="dz-num" style={{ fontSize: 17, fontWeight: 700 }}>{c.pct} %</span></Ring>}</div>
+        {c.pct != null && <Ring pct={c.pct} size={68} stroke={7} color={T.ok}><span className="dz-num" style={{ fontSize: 17, fontWeight: 660 }}>{c.pct} %</span></Ring>}</div>
       {c.courbe.length > 1 && <div style={{ marginTop: 14 }}><Sparkline values={c.courbe} height={54} id="cap" /></div>}
     </Panel>
     <StatStrip items={[{ label: 'Disponible', value: money(c.dispo), color: c.dispo < 0 ? T.bad : undefined }, { label: 'Dans des voitures', value: money(c.bloque) }]} />
@@ -44,7 +44,7 @@ export default function CapitalPanel({ d, say, reload, onSearch }: { d: Data; sa
     <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}><Btn variant="primary" onClick={() => setAsk('mis')} style={{ flex: 1.3 }}>Ajouter</Btn><Btn onClick={() => setAsk('repris')} style={{ flex: 1 }}>Reprendre</Btn></div>
 
     <Panel title="Le chemin">{c.etapes.map((e, i) => <div key={e.id} style={{ display: 'flex', gap: 12, padding: '10px 0', borderTop: i ? '1px solid var(--dz-line)' : undefined }}>
-      <span style={{ width: 26, height: 26, borderRadius: 13, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 700, background: e.fait ? T.ok : 'var(--dz-line)', color: e.fait ? '#fff' : T.muted }}>{e.fait ? <Icon name="check" size={15} stroke={3} /> : i + 1}</span>
+      <span style={{ width: 26, height: 26, borderRadius: 13, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 660, background: e.fait ? T.ok : 'var(--dz-line)', color: e.fait ? '#fff' : T.muted }}>{e.fait ? <Icon name="check" size={15} stroke={3} /> : i + 1}</span>
       <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 15.5, fontWeight: 620, lineHeight: 1.3 }}>{e.titre}</div><div className="dz-num" style={{ fontSize: 13, color: T.muted, lineHeight: 1.4, marginTop: 2 }}>{e.sub}</div>{!e.fait && e.pct > 0 && <div style={{ marginTop: 8 }}><Meter pct={e.pct} color={T.ok} /></div>}</div></div>)}
       {c.but == null && <Btn variant="primary" onClick={() => setAsk('but')} style={{ width: '100%', marginTop: 8 }}>Choisir mon objectif</Btn>}</Panel>
 

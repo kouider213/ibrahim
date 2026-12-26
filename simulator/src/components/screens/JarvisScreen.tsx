@@ -238,7 +238,7 @@ function LiveMode({ kind }: { kind: Kind }) {
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <div style={{ width: 12, height: 12, borderRadius: 6, background: ending ? T.warn : T.bad, boxShadow: `0 0 12px ${ending ? T.warn : T.bad}`, animation: ending ? undefined : 'pulse 1.4s infinite' }} />
           <div style={{ flex: 1 }}>
-            <div style={{ fontWeight: 700 }}>{ending ? 'Je prépare le compte rendu…' : kind === 'souffleur' ? 'Je t\'écoute et je te souffle' : kind === 'reunion' ? 'Réunion en cours' : 'Entraînement en cours'}</div>
+            <div style={{ fontWeight: 620 }}>{ending ? 'Je prépare le compte rendu…' : kind === 'souffleur' ? 'Je t\'écoute et je te souffle' : kind === 'reunion' ? 'Réunion en cours' : 'Entraînement en cours'}</div>
             <div style={{ fontSize: 12, color: T.muted }}>{mins} min · {lines.length} passage{lines.length > 1 ? 's' : ''}{busy > 0 ? ' · analyse…' : ''}</div>
           </div>
           <Meter level={seg.level} color={color} />
@@ -248,10 +248,10 @@ function LiveMode({ kind }: { kind: Kind }) {
         {!lines.length && <div style={{ color: T.faint, fontSize: 13, textAlign: 'center', padding: 18 }}>{kind === 'sparring' ? 'Réponds-lui…' : 'J\'attends que ça parle…'}</div>}
         {lines.map((l, i) => (
           <div key={i} style={{ alignSelf: l.me ? 'end' : 'start', maxWidth: '92%', background: l.who === 'Rôle' ? tone(T.warn, 0.12) : T.surface2, border: `1px solid ${T.line}`, borderRadius: 14, padding: '8px 11px' }}>
-            {l.who && <div style={{ fontSize: 11, color: T.faint, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em' }}>{l.who}</div>}
+            {l.who && <div style={{ fontSize: 11, color: T.faint, fontWeight: 620, textTransform: 'uppercase', letterSpacing: '0.08em' }}>{l.who}</div>}
             <div style={{ fontSize: 14, lineHeight: 1.4 }} dir="auto">{l.text}</div>
             {l.fr && <div style={{ fontSize: 13, color: T.accent, marginTop: 4 }}>🇫🇷 {l.fr}</div>}
-            {l.whisper && <div style={{ fontSize: 15, fontWeight: 700, color: T.warn, marginTop: 6 }}>🎧 {l.whisper}</div>}
+            {l.whisper && <div style={{ fontSize: 15, fontWeight: 620, color: T.warn, marginTop: 6 }}>🎧 {l.whisper}</div>}
             {kind === 'souffleur' && !l.whisper && <div style={{ fontSize: 11, color: T.faint, marginTop: 4 }}>— entendu, rien d'utile à te souffler</div>}
           </div>
         ))}
@@ -284,7 +284,7 @@ function History({ kind }: { kind: Kind }) {
         {mine.slice(0, 10).map(m => (
           <Card key={m.id} onClick={() => setOpen(open === m.id ? null : m.id)} pad={12}>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              <div style={{ flex: 1, fontWeight: 700, fontSize: 14 }}>{m.title}</div>
+              <div style={{ flex: 1, fontWeight: 620, fontSize: 14 }}>{m.title}</div>
               <Badge>{new Date(m.at).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })} · {m.minutes} min</Badge>
             </div>
             {open === m.id && (
@@ -314,7 +314,7 @@ function Protocols({ onAsk }: { onAsk: (p: string) => void }) {
       {list?.map(p => (
         <Card key={p.id} pad={13}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <div style={{ fontSize: 16, fontWeight: 800, flex: 1 }}>⚡ {p.name}</div>
+            <div style={{ fontSize: 16, fontWeight: 660, flex: 1 }}>⚡ {p.name}</div>
             {p.uses > 0 && <Badge color={T.ok}>{p.uses}×</Badge>}
           </div>
           <ol style={{ margin: '8px 0 10px', paddingLeft: 20, color: T.muted, fontSize: 12.5, lineHeight: 1.5 }}>
@@ -472,7 +472,7 @@ function Hud() {
           return (
             <div key={`${l.title}-${i}`} style={{ position: 'absolute', left: `${l.x * 100}%`, top: `${l.y * 100}%`, width: `${l.w * 100}%`, height: `${l.h * 100}%`, border: `1.5px solid ${c}`, borderRadius: 6, boxShadow: `0 0 14px ${tone(c, 0.6)}, inset 0 0 10px ${tone(c, 0.25)}`, transition: 'all 400ms ease' }}>
               <div style={{ position: 'absolute', [below ? 'top' : 'bottom']: 'calc(100% + 4px)', left: -2, minWidth: 120, maxWidth: 230, background: 'rgba(var(--dz-surface-rgb),0.82)', border: `1px solid ${c}`, borderRadius: 8, padding: '4px 7px', backdropFilter: 'blur(4px)' }}>
-                <div style={{ fontFamily: 'Manrope, Inter, sans-serif', fontSize: 11, color: c, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase' }} dir="auto">{l.alert ? '⚠ ' : ''}{l.title}</div>
+                <div style={{ fontFamily: 'Manrope, Inter, sans-serif', fontSize: 11, color: c, fontWeight: 620, letterSpacing: '0.06em', textTransform: 'uppercase' }} dir="auto">{l.alert ? '⚠ ' : ''}{l.title}</div>
                 {l.detail && <div style={{ fontSize: 11.5, color: 'var(--dz-text)', lineHeight: 1.3 }} dir="auto">{l.detail}</div>}
               </div>
             </div>
@@ -532,7 +532,7 @@ function Escouade() {
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               {running && <div style={{ width: 10, height: 10, borderRadius: 5, background: T.violet, boxShadow: `0 0 10px ${T.violet}`, animation: 'pulse 1.2s infinite' }} />}
               <div style={{ flex: 1 }}>
-                <div style={{ fontWeight: 800, fontSize: 14.5 }}>« {squad.goal} »</div>
+                <div style={{ fontWeight: 660, fontSize: 14.5 }}>« {squad.goal} »</div>
                 <div style={{ fontSize: 12, color: T.muted }}>{SQUAD_STATUS[squad.status]}</div>
               </div>
             </div>
@@ -542,7 +542,7 @@ function Escouade() {
               <div role="button" tabIndex={0} key={i} onClick={() => setOpen(open === i ? null : i)} style={{ background: 'rgba(var(--dz-surface-rgb),0.9)', border: `1px solid ${tone(color(a.status), 0.6)}`, borderRadius: 12, padding: 10, boxShadow: a.status === 'working' ? `0 0 16px ${tone(T.accent, 0.3)}` : 'none', cursor: 'pointer', minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
                   <span style={{ fontSize: 18 }}>{a.icon}</span>
-                  <span style={{ fontWeight: 800, fontSize: 12.5, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.name}</span>
+                  <span style={{ fontWeight: 660, fontSize: 12.5, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.name}</span>
                   <span style={{ width: 8, height: 8, borderRadius: 4, background: color(a.status), animation: a.status === 'working' ? 'pulse 1s infinite' : undefined }} />
                 </div>
                 <div style={{ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 11, color: '#2f5bff', lineHeight: 1.45, minHeight: 60 }}>
@@ -641,7 +641,7 @@ function Copilote() {
         <div style={{ fontSize: 12, letterSpacing: '0.18em', marginTop: 6 }}>{on ? (wake ? 'DIS « DZARYX »' : 'COPILOTE ACTIF') : 'DÉMARRER'}</div>
       </button>
       {heard && <div style={{ fontSize: 15, color: T.muted, maxWidth: 520 }}>« {heard} »</div>}
-      {answer && <div style={{ fontSize: 19, fontWeight: 700, lineHeight: 1.4, maxWidth: 520 }} dir="auto">{answer.replace(/https?:\/\/\S+/g, '').replace(/[*_#]/g, '')}</div>}
+      {answer && <div style={{ fontSize: 19, fontWeight: 620, lineHeight: 1.4, maxWidth: 520 }} dir="auto">{answer.replace(/https?:\/\/\S+/g, '').replace(/[*_#]/g, '')}</div>}
       {on && <Btn variant="danger" onClick={stop} style={{ minHeight: 54, width: '100%', fontSize: 16 }}><Ico e="⏹" />Arrêter le copilote</Btn>}
       {err && <div style={{ color: T.bad, fontSize: 13 }}>{err}</div>}
     </div>
@@ -659,7 +659,7 @@ function Tile({ label, value, sub, color = T.accent }: { label: string; value: s
   return (
     <div style={{ background: 'rgba(var(--dz-surface-rgb),0.9)', border: `1px solid ${tone(color, 0.5)}`, borderRadius: 14, padding: '10px 12px', boxShadow: `0 0 18px ${tone(color, 0.15)}`, minWidth: 0 }}>
       <div style={{ fontFamily: 'Manrope, Inter, sans-serif', fontSize: 11, letterSpacing: '0.16em', color, textTransform: 'uppercase' }}>{label}</div>
-      <div style={{ fontSize: 'clamp(20px, 3.2vw, 34px)', fontWeight: 800, marginTop: 4, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{value}</div>
+      <div style={{ fontSize: 'clamp(20px, 3.2vw, 34px)', fontWeight: 660, marginTop: 4, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{value}</div>
       {sub && <div style={{ fontSize: 11.5, color: T.muted, marginTop: 2 }}>{sub}</div>}
     </div>
   );
@@ -687,7 +687,7 @@ function FutureMachine() {
   const path = (arr: number[]) => arr.map((v, i) => `${i ? 'L' : 'M'}${(i / 11) * W},${H / 2 - (v / max) * (H / 2 - 6)}`).join(' ');
   return (
     <Card accent={T.violet}>
-      <div style={{ fontWeight: 800, fontSize: 15 }}><Ico e="🔭" />La machine à voir le futur</div>
+      <div style={{ fontWeight: 660, fontSize: 15 }}><Ico e="🔭" />La machine à voir le futur</div>
       <div style={{ fontSize: 12, color: T.muted, margin: '2px 0 10px' }}>Bénéfice cumulé sur 12 mois, à partir de tes vrais chiffres ({base.cars} voitures, {base.price} €/j en moyenne, occupation réelle {base.occupancy} %).</div>
       <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 160 }} role="img" aria-label="Projection du bénéfice cumulé sur 12 mois">
         <line x1="0" x2={W} y1={H / 2} y2={H / 2} stroke={T.line} strokeDasharray="3 4" />
@@ -776,7 +776,7 @@ function Salle({ onAsk }: { onAsk: (p: string) => void }) {
       </div>
       {fortune && fortune.lines.length > 0 && (
         <Card accent={T.violet}>
-          <div style={{ fontWeight: 800, fontSize: 15 }}><Ico e="💰" />Ta fortune : {fortune.total.toLocaleString('fr-FR')} €</div>
+          <div style={{ fontWeight: 660, fontSize: 15 }}><Ico e="💰" />Ta fortune : {fortune.total.toLocaleString('fr-FR')} €</div>
           <div style={{ fontSize: 12.5, color: T.muted, marginTop: 6, display: 'grid', gap: 2 }}>
             {fortune.lines.map((l, i) => <div key={i} style={{ display: 'flex' }}><span style={{ flex: 1 }}>{l.label}</span><b style={{ color: l.eur < 0 ? T.bad : T.text }}>{l.eur.toLocaleString('fr-FR')} €</b></div>)}
           </div>
@@ -804,7 +804,7 @@ function CarWidgetSetup() {
   const li = (n: number, t: React.ReactNode) => <div style={{ display: 'flex', gap: 8, fontSize: 13, lineHeight: 1.45 }}><b style={{ color: '#e0304f', minWidth: 18 }}>{n}.</b><div style={{ flex: 1 }}>{t}</div></div>;
   return (
     <Card accent="#e0304f">
-      <div style={{ fontWeight: 800, fontSize: 15 }}><Ico e="🚗" />Ton widget CarPlay (Audi + Jarvis)</div>
+      <div style={{ fontWeight: 660, fontSize: 15 }}><Ico e="🚗" />Ton widget CarPlay (Audi + Jarvis)</div>
       <div style={{ fontSize: 12, color: T.muted, marginTop: 4 }}>Photo de ton Audi, météo, prochain départ / retour FIK, argent du jour et une phrase Jarvis qui change chaque heure. Rouge Jarvis + or.</div>
       <div style={{ display: 'grid', gap: 6, marginTop: 10 }}>
         {li(1, <>Installe l'app gratuite <b>Scriptable</b> (App Store).</>)}
@@ -870,7 +870,7 @@ function Cerveau({ onAsk }: { onAsk: (p: string) => void }) {
         <>
           <SectionTitle><Ico e="🚨" />Salle de crise</SectionTitle>
           <Card accent={T.bad}>
-            <div style={{ fontWeight: 800, fontSize: 15 }}>{crisis.title}</div>
+            <div style={{ fontWeight: 660, fontSize: 15 }}>{crisis.title}</div>
             <div style={{ display: 'grid', gap: 6, marginTop: 8 }}>
               {crisis.steps.map((st, i) => (
                 <div key={i} style={{ fontSize: 13, opacity: st.done ? 0.55 : 1 }}>
@@ -961,10 +961,10 @@ export function Coach({ onAsk }: { onAsk: (prompt: string) => void }) {
         ))}
       </Card>}
       <SectionTitle><Ico e="💼" />Business — tous les jours</SectionTitle>
-      <div style={grid}>{COACH_BIZ.map(([l, b]) => <Btn key={l} disabled={busy} onClick={() => act(b)}>{l}</Btn>)}</div>
+      <div style={grid}>{COACH_BIZ.map(([l, b]) => <Btn key={l} variant="ghost" disabled={busy} onClick={() => act(b)}>{l}</Btn>)}</div>
       <SectionTitle><Ico e="🧠" />Coach de vie</SectionTitle>
       <div style={grid}>
-        {COACH_VIE.map(([l, b]) => <Btn key={l} disabled={busy} onClick={() => act(b)}>{l}</Btn>)}
+        {COACH_VIE.map(([l, b]) => <Btn key={l} variant="ghost" disabled={busy} onClick={() => act(b)}>{l}</Btn>)}
         <Btn onClick={() => onAsk('Grand coach, mode tempête : ')}><Ico e="⛈️" />Ça va pas (tempête)</Btn>
         <Btn onClick={() => onAsk('Examen du soir : 1) ce que j\'ai fait de bien : … 2) à faire mieux demain : … 3) j\'ai été là pour : …')}><Ico e="📝" />Examen du soir</Btn>
       </div>
@@ -975,7 +975,7 @@ export function Coach({ onAsk }: { onAsk: (prompt: string) => void }) {
       </div>
       <SectionTitle><Ico e="🚀" />Coach + (il t'accompagne toute la journée)</SectionTitle>
       <div style={grid}>
-        {COACH_PLUS.map(([l, b]) => <Btn key={l} disabled={busy} onClick={() => act(b)}>{l}</Btn>)}
+        {COACH_PLUS.map(([l, b]) => <Btn key={l} variant="ghost" disabled={busy} onClick={() => act(b)}>{l}</Btn>)}
         <Btn onClick={() => onAsk('Victoire : ')}><Ico e="🏆" />J'ai gagné…</Btn>
         <Btn onClick={() => onAsk('Lettre à Ibrahim, ma réponse : ')}><Ico e="✍️" />Répondre à Ibrahim</Btn>
       </div>
@@ -1077,11 +1077,11 @@ function SanteSiri() {
   return (
     <div style={{ display: 'grid', gap: 12 }}>
       <Card accent={T.ok}>
-        <div style={{ fontWeight: 800, fontSize: 15 }}><Ico e="🩺" />Jarvis santé</div>
+        <div style={{ fontWeight: 660, fontSize: 15 }}><Ico e="🩺" />Jarvis santé</div>
         <div style={{ fontSize: 12.5, color: T.muted, whiteSpace: 'pre-wrap', marginTop: 6 }}>{text || 'Chargement…'}</div>
       </Card>
       <Card>
-        <div style={{ fontWeight: 800, fontSize: 14.5, marginBottom: 8 }}>Installer le Raccourci « Dzaryx Santé » (une seule fois)</div>
+        <div style={{ fontWeight: 660, fontSize: 14.5, marginBottom: 8 }}>Installer le Raccourci « Dzaryx Santé » (une seule fois)</div>
         <div style={{ display: 'grid', gap: 8 }}>
           {step(1, <>Ouvre l'app <b>Raccourcis</b> › <b>+</b> › nomme-le « Dzaryx Santé ».</>)}
           {step(2, <>Ajoute <b>Rechercher des échantillons de santé</b> pour chacun, filtre <b>Date de début : aujourd'hui</b> : <b>Nombre de pas</b>, <b>Énergie active</b>, <b>Fréquence cardiaque au repos</b>, <b>Variabilité de la fréquence cardiaque</b>, <b>Poids</b> (si tu as une balance connectée).</>)}
@@ -1091,7 +1091,7 @@ function SanteSiri() {
         </div>
       </Card>
       <Card accent={T.warn}>
-        <div style={{ fontWeight: 800, fontSize: 14.5, marginBottom: 4 }}><Ico e="⌚" />Séance en direct avec la montre</div>
+        <div style={{ fontWeight: 660, fontSize: 14.5, marginBottom: 4 }}><Ico e="⌚" />Séance en direct avec la montre</div>
         <div style={{ fontSize: 12.5, color: T.muted, marginBottom: 8 }}>Dès que tu lances un entraînement sur l'Apple Watch, Dzaryx le sait : tapis fini → il t'envoie la muscu ; fin → durée, calories, cœur moyen / max, minutes par zone, comparaison avec la dernière fois et bilan. Tu n'as rien à lui dire.</div>
         <div style={{ display: 'grid', gap: 8 }}>
           {step(1, <>Raccourcis › <b>Automatisation</b> › <b>+</b> › <b>Entraînement Apple Watch</b> › <b>Commence</b> › choisis <b>Course en salle, Marche en salle, Elliptique, Vélo en salle</b> › <b>Exécuter immédiatement</b>.</>)}
@@ -1103,7 +1103,7 @@ function SanteSiri() {
         </div>
       </Card>
       <Card accent={T.accent}>
-        <div style={{ fontWeight: 800, fontSize: 14.5, marginBottom: 4 }}><Ico e="🍏" />« Dis Siri, Dzaryx » — ton iPhone à la voix</div>
+        <div style={{ fontWeight: 660, fontSize: 14.5, marginBottom: 4 }}><Ico e="🍏" />« Dis Siri, Dzaryx » — ton iPhone à la voix</div>
         <div style={{ fontSize: 12.5, color: T.muted, marginBottom: 8 }}>Tu dis « Dis Siri, Dzaryx », tu parles, Dzaryx répond à voix haute et utilise tous ses outils (clients, WhatsApp Business, papiers des clients → Telegram), appelle, envoie un SMS, ouvre Waze, la musique… et te répond en conversation suivie.</div>
         <div style={{ display: 'grid', gap: 8 }}>
           {step(1, <>Raccourcis › <b>+</b> › nomme-le exactement <b>Dzaryx</b>.</>)}
@@ -1117,7 +1117,7 @@ function SanteSiri() {
         <div style={{ fontSize: 11.5, color: T.faint, marginTop: 8 }}>Ta clé est personnelle : ne la partage avec personne. Si tu te déconnectes de l'app, recopie la nouvelle.</div>
       </Card>
       <Card accent={T.ok}>
-        <div style={{ fontWeight: 800, fontSize: 14.5, marginBottom: 4 }}><Ico e="⌚" />Dzaryx sur ta montre (Dzaryx, FORME, vocal)</div>
+        <div style={{ fontWeight: 660, fontSize: 14.5, marginBottom: 4 }}><Ico e="⌚" />Dzaryx sur ta montre (Dzaryx, FORME, vocal)</div>
         <div style={{ fontSize: 12.5, color: T.muted, marginBottom: 8 }}>Le MÊME raccourci « Dzaryx » marche au poignet. Depuis la montre, Dzaryx répond en une phrase courte. À la salle, pendant ta séance, « 60 kilos 12 », « suivant », « il me reste quoi », « séance finie » sont notés <b>en moins d'une seconde</b> (sans passer par l'IA). Le reste (clients, Liberté, FORME, agenda, mails…) marche comme sur l'iPhone.</div>
         <div style={{ display: 'grid', gap: 8 }}>
           {step(1, <>Il faut d'abord le raccourci <b>Dzaryx</b> ci-dessus sur ton iPhone.</>)}
@@ -1129,7 +1129,7 @@ function SanteSiri() {
         </div>
       </Card>
       <Card accent={T.accent}>
-        <div style={{ fontWeight: 800, fontSize: 14.5, marginBottom: 4 }}><Ico e="📲" />Dzaryx pilote ton iPhone</div>
+        <div style={{ fontWeight: 660, fontSize: 14.5, marginBottom: 4 }}><Ico e="📲" />Dzaryx pilote ton iPhone</div>
         <div style={{ fontSize: 12.5, color: T.muted, marginBottom: 8 }}>« Réveille-moi à 5h » (3 alarmes : 5h, 5h05, 5h10), « minuteur 10 min », « mode avion », « baisse le son », « lance Waze vers la salle », « appelle Houari », « mets Ne pas déranger »… Dzaryx le fait VRAIMENT sur ton iPhone. Par Siri : tout de suite. Par Telegram : dès que tu fermes Telegram. 🔒 Toi seul : ta clé personnelle est obligatoire (elle n'est jamais dans GitHub), Houari, les clients et les tâches automatiques ne peuvent pas s'en servir, et aucun lien inconnu ne peut s'ouvrir.</div>
         <div style={{ display: 'grid', gap: 8 }}>
           {step(1, <>Raccourcis › <b>+</b> › nomme-le exactement <b>Dzaryx Faire</b>.</>)}

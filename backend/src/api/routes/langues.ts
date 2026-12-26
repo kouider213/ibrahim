@@ -1,6 +1,6 @@
 import { Router, type Request, type Response } from 'express';
 import { requireMobileAuth } from '../middleware/auth.js';
-import { asLang, carAudio, debrief, grade, LangError, moreUnit, overview, say, talk, voice, type Turn } from '../../integrations/langues.js';
+import { asLang, carAudio, commentDire, debrief, garder, grade, idees, LangError, moreUnit, oublier, overview, say, talk, voice, type Turn } from '../../integrations/langues.js';
 import type { Grade } from '../../integrations/langues-core.js';
 
 // Page LANGUES (25/12) : Kouider seulement.
@@ -19,7 +19,11 @@ router.post('/grade', run(b => grade(asLang(b['lang']), S(b['id']), S(b['g']) as
 router.post('/voice', run(b => voice(asLang(b['lang']), S(b['text']))));
 router.post('/say', run(b => say(asLang(b['lang']), S(b['target']), S(b['audio']), S(b['mime']) || 'audio/mp4')));
 router.post('/talk', run(b => talk(asLang(b['lang']), { scene: S(b['scene']), history: b['history'] as Turn[], audio: S(b['audio']), mime: S(b['mime']), text: S(b['text']) })));
-router.post('/debrief', run(b => debrief(asLang(b['lang']), b['history'] as Turn[])));
+router.post('/debrief', run(b => debrief(asLang(b['lang']), b['history'] as Turn[], S(b['scene']))));
+router.post('/idees', run(b => idees(asLang(b['lang']), S(b['scene']), b['history'] as Turn[])));
+router.post('/dire', run(b => commentDire(asLang(b['lang']), S(b['text']))));
+router.post('/garder', run(b => garder(asLang(b['lang']), S(b['t']), S(b['fr']), S(b['tip']))));
+router.post('/oublier', run(b => oublier(asLang(b['lang']), Number(b['at']))));
 router.post('/audio', run(b => carAudio(asLang(b['lang']))));
 router.post('/more', run(b => moreUnit(asLang(b['lang']), S(b['topic']))));
 export default router;

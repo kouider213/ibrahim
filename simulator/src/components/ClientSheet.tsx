@@ -21,7 +21,7 @@ export function ClientName({ name, phone, style }: { name: string; phone?: strin
     <span role="button" tabIndex={0}
       onClick={e => { e.stopPropagation(); openClient({ name, phone }); }}
       onKeyDown={e => { if (e.key === 'Enter') { e.stopPropagation(); openClient({ name, phone }); } }}
-      style={{ cursor: 'pointer', textDecoration: 'underline', textDecorationColor: tone(T.accent, 0.45), textUnderlineOffset: 3, ...style }}>
+      style={{ cursor: 'pointer', ...style }}>
       {name}
     </span>
   );
@@ -106,7 +106,7 @@ export default function ClientSheet({ client, onClose, actor }: { client: Client
   };
 
   const box: CSSProperties = { ...glass(), borderRadius: 22, padding: '14px 15px', marginBottom: 12 };
-  const h = (t: string, right?: ReactNode) => <div style={{ display: 'flex', alignItems: 'center', marginBottom: 8 }}><div style={{ flex: 1, fontFamily: T.display, fontSize: 15, color: T.text, fontWeight: 800, letterSpacing: '-0.01em' }}>{t.charAt(0) + t.slice(1).toLowerCase()}</div>{right}</div>;
+  const h = (t: string, right?: ReactNode) => <div style={{ display: 'flex', alignItems: 'center', marginBottom: 8 }}><div style={{ flex: 1, fontFamily: T.display, fontSize: 15, color: T.text, fontWeight: 660, letterSpacing: '-0.01em' }}>{t.charAt(0) + t.slice(1).toLowerCase()}</div>{right}</div>;
   const kv = (k: string, v: ReactNode, c?: string) => v == null || v === '' ? null : (
     <div style={{ display: 'flex', gap: 12, padding: '6px 0', fontSize: 14.5, borderTop: `1px solid ${tone('#2f5bff', 0.07)}` }}>
       <span style={{ color: T.muted, flexShrink: 0 }}>{k}</span>
@@ -115,7 +115,7 @@ export default function ClientSheet({ client, onClose, actor }: { client: Client
   );
   const stat = (v: ReactNode, l: string, c: string = T.text) => (
     <div style={{ flex: 1, minWidth: 0, textAlign: 'center', padding: '10px 4px', background: tone('#ffffff', 0.025), borderRadius: 12, border: `1px solid ${T.line}` }}>
-      <div style={{ fontSize: 17, fontWeight: 800, color: c, letterSpacing: '-0.02em' }}>{v}</div>
+      <div style={{ fontSize: 17, fontWeight: 660, color: c, letterSpacing: '-0.02em' }}>{v}</div>
       <div style={{ fontSize: 11.5, color: T.muted, marginTop: 2 }}>{l}</div>
     </div>
   );
@@ -130,8 +130,8 @@ export default function ClientSheet({ client, onClose, actor }: { client: Client
           <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 14 }}>
             <Avatar name={client.name} color={vip ? T.warn : T.accent} size={58} />
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 12.5, fontWeight: 700, background: T.grad, WebkitBackgroundClip: 'text', backgroundClip: 'text', WebkitTextFillColor: 'transparent', display: 'inline-block' }}>Fiche client</div>
-              <div style={{ fontFamily: T.display, fontSize: 27, fontWeight: 800, letterSpacing: '-0.04em', color: T.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{client.name}</div>
+              <div style={{ fontSize: 12.5, fontWeight: 620, background: T.grad, WebkitBackgroundClip: 'text', backgroundClip: 'text', WebkitTextFillColor: 'transparent', display: 'inline-block' }}>Fiche client</div>
+              <div style={{ fontFamily: T.display, fontSize: 27, fontWeight: 660, letterSpacing: '-0.04em', color: T.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{client.name}</div>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
                 {vip && <Badge color={T.warn}><Ico e="⭐" />VIP</Badge>}
                 {now && <Badge color={T.ok}><Ico e="🚗" />En location</Badge>}
@@ -192,8 +192,8 @@ export default function ClientSheet({ client, onClose, actor }: { client: Client
                 return (
                   <div key={b.id} style={{ padding: '11px 0', borderTop: i ? `1px solid ${T.line}` : 'none', opacity: dead ? 0.6 : 1 }}>
                     <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-                      <div style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 700, color: T.text }}>🚗 {b.cars?.name ?? 'Voiture'}</div>
-                      <div style={{ fontSize: 16, fontWeight: 800, color: T.text }}>{money(b.final_price, ccy)}</div>
+                      <div style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 620, color: T.text }}>🚗 {b.cars?.name ?? 'Voiture'}</div>
+                      <div style={{ fontSize: 16, fontWeight: 660, color: T.text }}>{money(b.final_price, ccy)}</div>
                     </div>
                     <div style={{ fontSize: 13, color: T.muted, marginTop: 2 }}>{dShort(b.start_date)} → {dShort(b.end_date)} · {b.nb_days ?? '?'} j{b.client_price_per_day ? ` · ${money(b.client_price_per_day, ccy)}/j` : ''}</div>
                     <div style={{ display: 'flex', gap: 6, marginTop: 7, flexWrap: 'wrap', alignItems: 'center' }}>

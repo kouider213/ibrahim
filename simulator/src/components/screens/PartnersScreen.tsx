@@ -5,7 +5,7 @@ import { askChoice } from '../ui/Dialog.tsx';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { apiFetch, getAssoc } from '../../services/api.ts';
 import { Hero, StatCard, SkeletonCards, SearchPill } from '../ui/Premium.tsx';
-import { btnStyle } from '../ui/Kit.tsx';
+import { btnStyle, miniBtn } from '../ui/Kit.tsx';
 import { Ico, Label } from '../ui/Icon.tsx';
 import { Pill } from '../ui/Pro.tsx';
 import { CityPicks } from '../ui/CityPicks.tsx';
@@ -33,7 +33,7 @@ interface Partner {
 }
 
 const C = {
-  bg: 'var(--dz-bg)', surface: 'var(--dz-surface)', surface2: 'var(--dz-surface2)', border: 'rgba(var(--dz-ink-rgb),0.16)',
+  bg: 'var(--dz-bg)', surface: 'var(--dz-card)', surface2: 'var(--dz-surface2)', border: 'var(--dz-card-line)',
   accent: '#2f5bff', gold: '#b86e00', green: '#0a9a5e', red: '#e0304f', text: 'var(--dz-text)', muted: 'var(--dz-muted)',
   font: '"Geist", Inter, -apple-system, sans-serif',
 };
@@ -49,7 +49,7 @@ const STATUSES = ['actif', 'en discussion', 'en pause', 'terminé'];
 const STATUS_COL: Record<string, string> = { actif: C.green, 'en discussion': C.gold, 'en pause': C.muted, terminé: C.red };
 const tInfo = (t: OfferType) => TYPES.find(x => x.id === t) ?? TYPES[4]!;
 const money = (n: number | null | undefined, cur: string) => (n == null || !Number.isFinite(n) ? '—' : `${(cur === 'DZD' ? Math.round(n) : Math.round(n * 10) / 10).toLocaleString('fr-FR')} ${cur === 'DZD' ? 'DA' : '€'}`);
-const btn = (bg: string, color: string) => ({ background: bg, color, border: 'none', borderRadius: 10, padding: '9px 12px', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', fontFamily: C.font } as const);
+const btn = miniBtn;
 const input = { width: '100%', boxSizing: 'border-box' as const, background: C.surface2, border: `1px solid ${C.border}`, borderRadius: 10, padding: '10px 12px', color: C.text, fontSize: 16, fontFamily: C.font, outline: 'none' };
 const label = { fontSize: 16, color: C.muted, fontWeight: 600, margin: '10px 0 4px', display: 'block' } as const;
 const waLink = (n: string) => `https://wa.me/${n.replace(/\D/g, '')}`;
@@ -199,7 +199,7 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
                 : <div style={{ width: 84, height: 84, borderRadius: 42, background: C.surface2, border: `1px dashed ${C.border}`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 30 }}>📷</div>}
               <input type="file" accept="image/*" hidden onChange={async e => { const file = e.target.files?.[0]; if (file) { const ph = await compress(file); setPForm(x => x && { ...x, f: { ...x.f, photo: ph } }); } }} />
             </label>
-            <div style={{ fontSize: 13, color: C.muted, lineHeight: 1.4 }}>Touche pour mettre sa photo,<br />pour reconnaître qui est qui.</div>
+            <div style={{ fontSize: 13.5, color: C.muted, lineHeight: 1.4 }}>Touche pour mettre sa photo,<br />pour reconnaître qui est qui.</div>
           </div>
           {field('name', 'Nom *', 'Ex : Samir Auto')}
           {field('nickname', 'Surnom / comment tu l\'appelles', 'Ex : Samir le proprio')}
@@ -237,7 +237,7 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
           <TypeCondEditor value={pForm.cond ?? typeForms()} onChange={c => setPForm(x => x && { ...x, cond: c })} kinds={(pForm.id ? [...new Set(list?.find(x => x.id === pForm.id)?.offers.map(o => o.type) ?? [])] : []) as Kind[]} />
           <span style={label}>Notes (ce qu'il propose, ce qu'il faut savoir…)</span>
           <textarea value={f.notes ?? ''} onChange={set('notes')} rows={4} style={{ ...input, resize: 'vertical' }} />
-          <button onClick={() => void savePartner()} disabled={busy} style={{ ...btn(C.accent, '#ffffff'), width: '100%', marginTop: 16, padding: 13, fontSize: 14 }}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>
+          <button onClick={() => void savePartner()} disabled={busy} style={{ ...btn(C.accent, '#ffffff'), width: '100%', marginTop: 16, padding: 13, fontSize: 15 }}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>
         </div>
         {toast && <Toast text={toast} />}
       </div>
@@ -270,7 +270,7 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6 }}>
             {([['pct', 'Mon %', 'sur le prix client'], ['marge', 'Prix fixe', 'je paie X au partenaire'], ['moi', 'À moi', '100 % pour moi']] as const).map(([m, t, sub]) => (
               <button key={m} onClick={() => set('mode', m)} style={{ ...btn(f.mode === m ? `color-mix(in srgb, ${C.accent} 15%, transparent)` : C.surface2, f.mode === m ? C.accent : C.muted), border: `1px solid ${f.mode === m ? C.accent : C.border}`, display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '8px 4px' }}>
-                <span style={{ fontWeight: 800, fontSize: 14 }}>{t}</span><span style={{ fontSize: 11, fontWeight: 500 }}>{sub}</span>
+                <span style={{ fontWeight: 620, fontSize: 15 }}>{t}</span><span style={{ fontSize: 12.5, fontWeight: 500 }}>{sub}</span>
               </button>
             ))}
           </div>
@@ -279,9 +279,9 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
             {f.mode === 'pct' && <div><span style={label}>Ma part (%)</span><input value={f.pct} onChange={e => set('pct', e.target.value)} inputMode="decimal" placeholder="20" style={input} /></div>}
             {f.mode === 'marge' && <div><span style={label}>Je paie au partenaire</span><input value={f.owner_price} onChange={e => set('owner_price', e.target.value)} inputMode="decimal" placeholder="30" style={input} /></div>}
           </div>
-          {f.mode === 'pct' && p.commission_pct != null && <div style={{ fontSize: 11.5, color: C.muted, marginTop: 4 }}>Par défaut chez {p.name} : {p.commission_pct} % (si tu changes sa commission, cette offre suit).</div>}
+          {f.mode === 'pct' && p.commission_pct != null && <div style={{ fontSize: 12.5, color: C.muted, marginTop: 4 }}>Par défaut chez {p.name} : {p.commission_pct} % (si tu changes sa commission, cette offre suit).</div>}
           {margin != null && (
-            <div style={{ marginTop: 8, padding: '10px 12px', borderRadius: 10, background: margin > 0 ? `color-mix(in srgb, ${C.green} 10%, transparent)` : `color-mix(in srgb, ${C.red} 10%, transparent)`, color: margin > 0 ? C.green : C.red, fontSize: 13, fontWeight: 700, lineHeight: 1.5 }}>
+            <div style={{ marginTop: 8, padding: '10px 12px', borderRadius: 10, background: margin > 0 ? `color-mix(in srgb, ${C.green} 10%, transparent)` : `color-mix(in srgb, ${C.red} 10%, transparent)`, color: margin > 0 ? C.green : C.red, fontSize: 13.5, fontWeight: 620, lineHeight: 1.5 }}>
               Ton bénéfice : {money(margin, f.currency)} par {f.unit} ({Math.round(margin / cli * 100)} %){margin <= 0 ? ' — tu perds de l\'argent' : ''}
               {f.mode !== 'moi' && <div style={{ fontWeight: 600, color: C.muted }}>{p.name} reçoit {money(own, f.currency)} par {f.unit}{f.mode === 'pct' ? ' (calculé tout seul)' : ''}</div>}
             </div>
@@ -302,7 +302,7 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
             <div><span style={label}>Lieu</span><input value={f.location} onChange={e => set('location', e.target.value)} placeholder="Oran, Aïn Turck…" style={input} /></div>
           </div>
           <span style={label}>Conditions de cette offre</span>
-          <div style={{ fontSize: 12.5, color: C.muted, lineHeight: 1.45, margin: '2px 0 8px' }}>Vide = conditions de {p?.name ?? 'ce partenaire'} pour ce type{condShort(p?.cond?.[f.type as Kind], f.type as Kind) ? ` (${condShort(p?.cond?.[f.type as Kind], f.type as Kind)})` : ', sinon celles de la ville'}.</div>
+          <div style={{ fontSize: 13.5, color: C.muted, lineHeight: 1.45, margin: '2px 0 8px' }}>Vide = conditions de {p?.name ?? 'ce partenaire'} pour ce type{condShort(p?.cond?.[f.type as Kind], f.type as Kind) ? ` (${condShort(p?.cond?.[f.type as Kind], f.type as Kind)})` : ', sinon celles de la ville'}.</div>
           <CondEditor kind={f.type as Kind} value={oForm.cond ?? condForm()} onChange={c => setOForm(x => x && { ...x, cond: c })} inherit={p?.cond?.[f.type as Kind]} from="Partenaire" />
           <span style={label}>Précisions (horaires, ce qui est inclus…)</span>
           <input value={f.conditions} onChange={e => set('conditions', e.target.value)} style={input} />
@@ -321,14 +321,14 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
             {oForm.photos.map((ph, i) => (
               <div key={i} style={{ position: 'relative' }}>
                 <img src={ph} alt="" style={{ width: 70, height: 70, objectFit: 'cover', borderRadius: 10 }} />
-                <button aria-label="Fermer" onClick={() => setOForm(s => s && { ...s, photos: s.photos.filter((_, j) => j !== i) })} style={{ position: 'absolute', top: -6, right: -6, width: 22, height: 22, borderRadius: 11, border: 'none', background: C.red, color: 'var(--dz-text)', fontSize: 12, cursor: 'pointer' }}>×</button>
+                <button aria-label="Fermer" onClick={() => setOForm(s => s && { ...s, photos: s.photos.filter((_, j) => j !== i) })} style={{ position: 'absolute', top: -6, right: -6, width: 22, height: 22, borderRadius: 11, border: 'none', background: C.red, color: 'var(--dz-text)', fontSize: 13, cursor: 'pointer' }}>×</button>
               </div>
             ))}
             <label style={{ width: 70, height: 70, borderRadius: 10, border: `1px dashed ${C.border}`, display: 'flex', alignItems: 'center', justifyContent: 'center', color: C.muted, fontSize: 26, cursor: 'pointer' }}>
               +<input type="file" accept="image/*" multiple hidden onChange={e => void pickFormPhotos(e.target.files)} />
             </label>
           </div>
-          <button onClick={() => void saveOffer()} disabled={busy} style={{ ...btn(C.accent, '#ffffff'), width: '100%', marginTop: 18, padding: 13, fontSize: 14 }}>{busy ? 'Envoi…' : 'Enregistrer l\'offre'}</button>
+          <button onClick={() => void saveOffer()} disabled={busy} style={{ ...btn(C.accent, '#ffffff'), width: '100%', marginTop: 18, padding: 13, fontSize: 15 }}>{busy ? 'Envoi…' : 'Enregistrer l\'offre'}</button>
         </div>
         {toast && <Toast text={toast} />}
       </div>
@@ -350,9 +350,9 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 8 }}>
             <Avatar name={p.name} photo={p.photo} big onClick={p.photo ? () => setZoom(p.photo!) : undefined} />
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 21, fontWeight: 800 }}>{p.name} {p.rating ? <span style={{ color: C.gold, fontSize: 14 }}>{'★'.repeat(p.rating)}</span> : null}</div>
-              {p.nickname && <div style={{ fontSize: 13.5, fontWeight: 600 }}>« {p.nickname} »</div>}
-              <div style={{ color: C.muted, fontSize: 13 }}>{p.role || '—'} · <span style={{ color: STATUS_COL[p.status] ?? C.muted }}>{p.status}</span></div>
+              <div style={{ fontSize: 21, fontWeight: 620 }}>{p.name} {p.rating ? <span style={{ color: C.gold, fontSize: 15 }}>{'★'.repeat(p.rating)}</span> : null}</div>
+              {p.nickname && <div style={{ fontSize: 14.5, fontWeight: 600 }}>« {p.nickname} »</div>}
+              <div style={{ color: C.muted, fontSize: 13.5 }}>{p.role || '—'} · <span style={{ color: STATUS_COL[p.status] ?? C.muted }}>{p.status}</span></div>
               {!hideShare && <div style={{ marginTop: 5 }}><Badge text={p.share_karim === true ? `🤝 50/50 avec ${getAssoc().name}` : p.show_karim ? `👁️ ${getAssoc().name} le voit, bénéfice à toi` : `🔒 À toi seul, ${getAssoc().name} ne le voit pas`} color={p.share_karim === true ? C.green : C.gold} /></div>}
             </div>
           </div>
@@ -363,7 +363,7 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
             {!isKarim && <button onClick={() => void removePartner(p)} style={btn(C.surface2, C.red)}>🗑️</button>}
           </div>
           {(infos.some(([, v]) => v) || p.notes) && (
-            <div style={{ marginTop: 12, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 14, padding: 12, fontSize: 13, lineHeight: 1.55 }}>
+            <div style={{ marginTop: 12, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 18, padding: 15, fontSize: 13.5, lineHeight: 1.55 }}>
               {infos.filter(([, v]) => v).map(([i, v]) => <div key={i}>{i} {v}</div>)}
               {p.notes && <div style={{ marginTop: 6, color: C.muted, whiteSpace: 'pre-wrap' }}>{p.notes}</div>}
             </div>
@@ -376,11 +376,11 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
           {!isKarim && p.stats.bilan && p.stats.bilan.sales > 0 && (() => {
             const b = p.stats.bilan!; const owed = Object.entries(b.byCur).filter(([, v]) => v.owed > 0);
             return (
-              <div style={{ marginTop: 10, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 14, padding: 12, fontSize: 13, lineHeight: 1.6 }}>
-                <div style={{ fontWeight: 800 }}>{b.sales} vente{b.sales > 1 ? 's' : ''} notée{b.sales > 1 ? 's' : ''} · ton bénéfice ≈ <span style={{ color: C.green }}>{money(b.eur, 'EUR')}</span></div>
+              <div style={{ marginTop: 10, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 18, padding: 15, fontSize: 13.5, lineHeight: 1.6 }}>
+                <div style={{ fontWeight: 620 }}>{b.sales} vente{b.sales > 1 ? 's' : ''} notée{b.sales > 1 ? 's' : ''} · ton bénéfice ≈ <span style={{ color: C.green }}>{money(b.eur, 'EUR')}</span></div>
                 {Object.entries(b.byCur).map(([c, v]) => <div key={c} style={{ color: C.muted }}>Clients {money(v.client, c as 'EUR' | 'DZD')} · {p.name} {money(v.owner, c as 'EUR' | 'DZD')} · toi {money(v.kouider, c as 'EUR' | 'DZD')}</div>)}
                 {owed.length > 0 && <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6 }}>
-                  <span style={{ color: C.red, fontWeight: 700, flex: 1 }}>À lui donner : {owed.map(([c, v]) => money(v.owed, c as 'EUR' | 'DZD')).join(' + ')}</span>
+                  <span style={{ color: C.red, fontWeight: 620, flex: 1 }}>À lui donner : {owed.map(([c, v]) => money(v.owed, c as 'EUR' | 'DZD')).join(' + ')}</span>
                   <button onClick={async () => { try { await apiFetch(`/api/partners/${p.id}/paid`, { method: 'POST', body: '{}' }); say(`✅ ${p.name} payé`); await load(); } catch (e) { say(`❌ ${errText(e)}`); } }} style={btn(C.surface2, C.green)}>✓ J'ai payé</button>
                 </div>}
               </div>
@@ -400,7 +400,7 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
             const t = tInfo(o.type);
             const m = o.client_price != null && o.owner_price != null ? o.client_price - o.owner_price : null;
             return (
-              <div key={o.id} style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 14, overflow: 'hidden', opacity: o.available ? 1 : 0.6 }}>
+              <div key={o.id} style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 18, overflow: 'hidden', opacity: o.available ? 1 : 0.6 }}>
                 {o.photos.length > 0 && (
                   <div style={{ display: 'flex', gap: 4, overflowX: 'auto' }}>
                     {o.photos.map(ph => <img key={ph} src={ph} alt="" onClick={() => setZoom(ph)} style={{ height: 130, minWidth: o.photos.length > 1 ? '70%' : '100%', objectFit: 'cover', cursor: 'zoom-in' }} />)}
@@ -414,16 +414,16 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
                     {o.property_id && <Badge text="Sur le site" color={C.gold} />}
                     {!o.available && <Badge text="Indisponible" color={C.red} />}
                   </div>
-                  <div style={{ fontWeight: 800, fontSize: 16 }}>{o.title}</div>
-                  {o.description && <div style={{ color: C.muted, fontSize: 12.5, marginTop: 2 }}>{o.description}</div>}
+                  <div style={{ fontWeight: 620, fontSize: 16 }}>{o.title}</div>
+                  {o.description && <div style={{ color: C.muted, fontSize: 13.5, marginTop: 2 }}>{o.description}</div>}
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6, marginTop: 10 }}>
                     <Price lab="Je paie" val={money(o.owner_price, o.currency)} />
                     <Price lab="Client paie" val={money(o.client_price, o.currency)} />
                     <Price lab="Ma marge" val={m != null ? `${money(m, o.currency)}${o.client_price ? ` · ${Math.round(m / o.client_price * 100)}%` : ''}` : '—'} color={m == null ? C.muted : m > 0 ? C.green : C.red} />
                   </div>
-                  {(o.sales?.length ?? 0) > 0 && <div style={{ fontSize: 12, marginTop: 6, color: C.green, fontWeight: 700 }}>{o.sales!.length} vente{o.sales!.length > 1 ? 's' : ''} · ton bénéfice {money(o.sales!.reduce((a, x) => a + x.kouider, 0), o.currency)}</div>}
-                  <div style={{ color: C.muted, fontSize: 11.5, marginTop: 6 }}>par {o.unit}{o.capacity ? ` · ${o.capacity} ${o.type === 'vehicle' ? 'places' : 'pers.'}` : ''}{o.location ? ` · ${o.location}` : ''}{o.conditions ? ` · ${o.conditions}` : ''}</div>
-                  {condShort({ ...p.cond?.[o.type as Kind], ...(o.cond ?? {}) }, o.type as Kind) && <div style={{ color: C.gold, fontSize: 11.5, marginTop: 4 }}>📋 {condShort({ ...p.cond?.[o.type as Kind], ...(o.cond ?? {}) }, o.type as Kind)}</div>}
+                  {(o.sales?.length ?? 0) > 0 && <div style={{ fontSize: 13, marginTop: 6, color: C.green, fontWeight: 620 }}>{o.sales!.length} vente{o.sales!.length > 1 ? 's' : ''} · ton bénéfice {money(o.sales!.reduce((a, x) => a + x.kouider, 0), o.currency)}</div>}
+                  <div style={{ color: C.muted, fontSize: 12.5, marginTop: 6 }}>par {o.unit}{o.capacity ? ` · ${o.capacity} ${o.type === 'vehicle' ? 'places' : 'pers.'}` : ''}{o.location ? ` · ${o.location}` : ''}{o.conditions ? ` · ${o.conditions}` : ''}</div>
+                  {condShort({ ...p.cond?.[o.type as Kind], ...(o.cond ?? {}) }, o.type as Kind) && <div style={{ color: C.gold, fontSize: 12.5, marginTop: 4 }}>📋 {condShort({ ...p.cond?.[o.type as Kind], ...(o.cond ?? {}) }, o.type as Kind)}</div>}
                   <div style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
                     <button onClick={() => setOForm({ id: o.id, photos: [], f: { ...EMPTY_OFFER, type: o.type, title: o.title, description: o.description ?? '', owner_price: o.owner_price != null ? String(o.owner_price) : '', client_price: o.client_price != null ? String(o.client_price) : '', unit: o.unit, currency: o.currency, capacity: o.capacity != null ? String(o.capacity) : '', location: o.location ?? '', conditions: o.conditions ?? '', available: o.available, ...offerMode(o, p) }, cond: condForm(o.cond) })} style={btn(C.surface2, C.accent)}><Ico e="✏️" />Modifier</button>
                     {!isKarim && <button onClick={() => setSell({ o, qty: '1', total: '', date: ymdBxl() })} style={btn(`color-mix(in srgb, ${C.green} 14%, transparent)`, C.green)}>💰 Vendre</button>}
@@ -434,7 +434,7 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
               </div>
             );
           })}
-          {!offers.length && <div style={{ color: C.muted, textAlign: 'center', padding: 24, fontSize: 13 }}>Aucune offre pour l'instant.</div>}
+          {!offers.length && <div style={{ color: C.muted, textAlign: 'center', padding: 24, fontSize: 13.5 }}>Aucune offre pour l'instant.</div>}
         </div>
         {sell && (() => {
           const o = sell.o, m = offerMode(o, p), q = nz(sell.qty) || 1;
@@ -444,15 +444,15 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
           return (
             <div onClick={() => setSell(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 55, display: 'flex', alignItems: 'flex-end' }}>
               <div onClick={e => e.stopPropagation()} style={{ background: C.bg, width: '100%', borderRadius: '18px 18px 0 0', padding: '18px 16px 28px', color: C.text, fontFamily: C.font }}>
-                <div style={{ fontWeight: 800, fontSize: 18 }}>💰 Vendre — {o.title}</div>
-                <div style={{ color: C.muted, fontSize: 12.5 }}>Le bénéfice est calculé et noté dans Mon argent{o.currency === 'DZD' ? ' (DA → € au square)' : ''}.</div>
+                <div style={{ fontWeight: 620, fontSize: 18 }}>💰 Vendre — {o.title}</div>
+                <div style={{ color: C.muted, fontSize: 13.5 }}>Le bénéfice est calculé et noté dans Mon argent{o.currency === 'DZD' ? ' (DA → € au square)' : ''}.</div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.3fr', gap: 8 }}>
                   <div><span style={label}>Combien de {o.unit}{/[sx]$/.test(o.unit) ? '' : 's'}</span><input value={sell.qty} onChange={e => setSell({ ...sell, qty: e.target.value })} inputMode="decimal" style={input} /></div>
                   <div><span style={label}>Total payé (si différent)</span><input value={sell.total} onChange={e => setSell({ ...sell, total: e.target.value })} inputMode="decimal" placeholder={money(client, o.currency)} style={input} /></div>
                 </div>
                 <span style={label}>Date</span><input type="date" value={sell.date} onChange={e => setSell({ ...sell, date: e.target.value })} style={input} />
-                {Number.isFinite(gain) && client > 0 && <div style={{ marginTop: 10, padding: '10px 12px', borderRadius: 10, background: `color-mix(in srgb, ${C.green} 10%, transparent)`, fontSize: 13.5, lineHeight: 1.6 }}>
-                  Client : <b>{money(client, o.currency)}</b>{m.mode !== 'moi' && <> · {p.name} : <b>{money(owner, o.currency)}</b></>}<br /><span style={{ color: C.green, fontWeight: 800 }}>Ton bénéfice : {money(gain, o.currency)}</span>
+                {Number.isFinite(gain) && client > 0 && <div style={{ marginTop: 10, padding: '10px 12px', borderRadius: 10, background: `color-mix(in srgb, ${C.green} 10%, transparent)`, fontSize: 14.5, lineHeight: 1.6 }}>
+                  Client : <b>{money(client, o.currency)}</b>{m.mode !== 'moi' && <> · {p.name} : <b>{money(owner, o.currency)}</b></>}<br /><span style={{ color: C.green, fontWeight: 620 }}>Ton bénéfice : {money(gain, o.currency)}</span>
                 </div>}
                 <button disabled={busy} onClick={async () => {
                   setBusy(true);
@@ -480,20 +480,20 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
           <StatCard icon="📦" value={String(totals.offers)} label="offres" />
           <StatCard icon="💰" value={totals.margin != null ? `${totals.margin} %` : '—'} label="marge moy." color={C.green} />
         </div>
-        {debts.length > 0 && <div style={{ marginTop: 10, background: `color-mix(in srgb, ${C.red} 8%, transparent)`, border: `1px solid color-mix(in srgb, ${C.red} 25%, transparent)`, borderRadius: 14, padding: 12, fontSize: 13, lineHeight: 1.6 }}>
-          <div style={{ fontWeight: 800 }}>💸 À donner à tes partenaires</div>
-          {debts.map(d => <button key={d.id} onClick={() => setOpenId(d.id)} style={{ display: 'block', background: 'none', border: 'none', padding: 0, color: C.text, fontFamily: C.font, fontSize: 13, cursor: 'pointer', textAlign: 'left' }}>• {d.partner} : <b>{[d.EUR ? money(d.EUR, 'EUR') : '', d.DZD ? money(d.DZD, 'DZD') : ''].filter(Boolean).join(' + ')}</b> ({d.sales} vente{d.sales > 1 ? 's' : ''})</button>)}
+        {debts.length > 0 && <div style={{ marginTop: 10, background: `color-mix(in srgb, ${C.red} 8%, transparent)`, border: `1px solid color-mix(in srgb, ${C.red} 25%, transparent)`, borderRadius: 14, padding: 12, fontSize: 13.5, lineHeight: 1.6 }}>
+          <div style={{ fontWeight: 620 }}>💸 À donner à tes partenaires</div>
+          {debts.map(d => <button key={d.id} onClick={() => setOpenId(d.id)} style={{ display: 'block', background: 'none', border: 'none', padding: 0, color: C.text, fontFamily: C.font, fontSize: 13.5, cursor: 'pointer', textAlign: 'left' }}>• {d.partner} : <b>{[d.EUR ? money(d.EUR, 'EUR') : '', d.DZD ? money(d.DZD, 'DZD') : ''].filter(Boolean).join(' + ')}</b> ({d.sales} vente{d.sales > 1 ? 's' : ''})</button>)}
         </div>}
         <div style={{ margin: '12px 0' }}><SearchPill value={q} onChange={setQ} placeholder="Chercher un partenaire ou une offre…" /></div>
         {towns.length > 1 && <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 12 }}><Pill on={!town} onClick={() => setTown('')}>Toutes les villes</Pill>{towns.map(t => <Pill key={t} on={town === t} onClick={() => setTown(t)}>{t}</Pill>)}</div>}
         <button onClick={() => setPForm({ f: { status: 'actif', city: town || 'Oran' } })} style={{ ...btnStyle('primary'), width: '100%', minHeight: 50, fontSize: 15, marginBottom: 12 }}>＋ Nouveau partenaire</button>
         {list === null ? <SkeletonCards count={3} height={86} /> : shown.map(x => (
-          <button key={x.id} onClick={() => setOpenId(x.id)} style={{ display: 'flex', gap: 12, alignItems: 'center', width: '100%', textAlign: 'left', background: C.surface, border: `1px solid ${C.border}`, borderRadius: 14, padding: 12, marginBottom: 10, cursor: 'pointer', color: C.text, fontFamily: C.font }}>
+          <button key={x.id} onClick={() => setOpenId(x.id)} style={{ display: 'flex', gap: 12, alignItems: 'center', width: '100%', textAlign: 'left', background: C.surface, border: `1px solid ${C.border}`, borderRadius: 18, padding: 15, marginBottom: 10, cursor: 'pointer', color: C.text, fontFamily: C.font }}>
             <Avatar name={x.name} photo={x.photo || x.offers.find(o => o.photos.length)?.photos[0]} round={!!x.photo} />
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontWeight: 800, fontSize: 16 }}>{x.name} <span style={{ fontSize: 11, color: STATUS_COL[x.status] ?? C.muted, fontWeight: 600 }}>● {x.status}</span></div>
-              <div style={{ color: C.muted, fontSize: 12, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{[x.nickname && `« ${x.nickname} »`, x.role, x.city].filter(Boolean).join(' · ') || '—'}</div>
-              <div style={{ fontSize: 12, marginTop: 4 }}>
+              <div style={{ fontWeight: 620, fontSize: 16 }}>{x.name} <span style={{ fontSize: 12.5, color: STATUS_COL[x.status] ?? C.muted, fontWeight: 600 }}>● {x.status}</span></div>
+              <div style={{ color: C.muted, fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{[x.nickname && `« ${x.nickname} »`, x.role, x.city].filter(Boolean).join(' · ') || '—'}</div>
+              <div style={{ fontSize: 13, marginTop: 4 }}>
                 {Object.entries(x.stats.byType).map(([t, n]) => `${tInfo(t as OfferType).icon} ${n}`).join('   ') || 'Aucune offre'}
                 {x.stats.avgMarginPct != null && <span style={{ color: C.green, marginLeft: 8 }}>marge {x.stats.avgMarginPct} %</span>}
               </div>
@@ -501,8 +501,8 @@ export default function PartnersScreen({ actor = 'kouider' }: { actor?: string }
             <span style={{ color: C.muted, fontSize: 18 }}>›</span>
           </button>
         ))}
-        {list && !shown.length && <div style={{ color: C.muted, textAlign: 'center', padding: 24, fontSize: 13 }}>{q ? 'Aucun résultat.' : 'Aucun partenaire. Ajoute ton premier !'}</div>}
-        <div style={{ color: C.muted, fontSize: 11, lineHeight: 1.5, marginTop: 8 }}><Ico e="💡" />Tu peux aussi le dire à Dzaryx : « ajoute Samir comme partenaire, il me propose une villa à 80 € la nuit que je loue 110 € » ou « si je travaille avec Samir, combien je gagne ? ».</div>
+        {list && !shown.length && <div style={{ color: C.muted, textAlign: 'center', padding: 24, fontSize: 13.5 }}>{q ? 'Aucun résultat.' : 'Aucun partenaire. Ajoute ton premier !'}</div>}
+        <div style={{ color: C.muted, fontSize: 12.5, lineHeight: 1.5, marginTop: 8 }}><Ico e="💡" />Tu peux aussi le dire à Dzaryx : « ajoute Samir comme partenaire, il me propose une villa à 80 € la nuit que je loue 110 € » ou « si je travaille avec Samir, combien je gagne ? ».</div>
       </div>
       {toast && <Toast text={toast} />}
     </div>
@@ -513,17 +513,17 @@ function Avatar({ name, photo, big, round, onClick }: { name: string; photo?: st
   const sz = big ? 72 : 52, r = big || round ? sz / 2 : 14;
   return photo
     ? <img src={photo} alt="" onClick={onClick} style={{ width: sz, height: sz, borderRadius: r, objectFit: 'cover', flexShrink: 0, cursor: onClick ? 'zoom-in' : undefined }} />
-    : <div style={{ width: sz, height: sz, borderRadius: r, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'linear-gradient(135deg, #b86e0033, #2f5bff22)', color: '#b86e00', fontWeight: 800, fontSize: 22 }}>{name.slice(0, 1).toUpperCase()}</div>;
+    : <div style={{ width: sz, height: sz, borderRadius: r, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'linear-gradient(135deg, #b86e0033, #2f5bff22)', color: '#b86e00', fontWeight: 620, fontSize: 22 }}>{name.slice(0, 1).toUpperCase()}</div>;
 }
 function Badge({ text, color }: { text: string; color: string }) {
-  return <span style={{ fontSize: 13.5, fontWeight: 700, color, background: `color-mix(in srgb, ${color} 12%, transparent)`, border: `1px solid color-mix(in srgb, ${color} 27%, transparent)`, borderRadius: 7, padding: '2px 7px' }}>{text}</span>;
+  return <span style={{ fontSize: 14.5, fontWeight: 620, color, background: `color-mix(in srgb, ${color} 12%, transparent)`, border: `1px solid color-mix(in srgb, ${color} 27%, transparent)`, borderRadius: 7, padding: '2px 7px' }}>{text}</span>;
 }
 function Price({ lab, val, color = 'var(--dz-text)' }: { lab: string; val: string; color?: string }) {
-  return <div style={{ background: 'var(--dz-surface)', borderRadius: 10, padding: '7px 8px' }}><div style={{ fontSize: 13.5, color: 'var(--dz-muted)' }}>{lab}</div><div style={{ fontWeight: 800, fontSize: 13.5, color }}>{val}</div></div>;
+  return <div style={{ background: 'var(--dz-surface)', borderRadius: 10, padding: '7px 8px' }}><div style={{ fontSize: 14.5, color: 'var(--dz-muted)' }}>{lab}</div><div style={{ fontWeight: 620, fontSize: 14.5, color }}>{val}</div></div>;
 }
 function Toggle({ on, onClick, text }: { on: boolean; onClick: () => void; text: string }) {
   return (
-    <button onClick={onClick} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', marginTop: 12, background: 'transparent', border: 'none', color: 'var(--dz-text)', fontSize: 13.5, cursor: 'pointer', padding: 0, textAlign: 'left', fontFamily: 'inherit' }}>
+    <button onClick={onClick} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', marginTop: 12, background: 'transparent', border: 'none', color: 'var(--dz-text)', fontSize: 14.5, cursor: 'pointer', padding: 0, textAlign: 'left', fontFamily: 'inherit' }}>
       <span style={{ width: 42, height: 24, borderRadius: 12, background: on ? '#2f5bff' : 'rgba(var(--dz-ink-rgb),0.25)', position: 'relative', flexShrink: 0, transition: 'background .2s' }}>
         <span style={{ position: 'absolute', top: 3, left: on ? 21 : 3, width: 18, height: 18, borderRadius: 9, background: 'var(--dz-surface)', transition: 'left .2s' }} />
       </span>{text}
@@ -531,5 +531,5 @@ function Toggle({ on, onClick, text }: { on: boolean; onClick: () => void; text:
   );
 }
 function Toast({ text }: { text: string }) {
-  return <div style={{ position: 'fixed', left: 16, right: 16, bottom: 96, background: 'var(--dz-surface)', border: '1px solid rgba(var(--dz-ink-rgb),0.16)', borderRadius: 12, padding: '11px 14px', fontSize: 13.5, color: 'var(--dz-text)', zIndex: 60, boxShadow: '0 8px 30px rgba(15,17,30,0.11)' }}>{text}</div>;
+  return <div style={{ position: 'fixed', left: 16, right: 16, bottom: 96, background: 'var(--dz-surface)', border: '1px solid rgba(var(--dz-ink-rgb),0.16)', borderRadius: 12, padding: '11px 14px', fontSize: 14.5, color: 'var(--dz-text)', zIndex: 60, boxShadow: '0 8px 30px rgba(15,17,30,0.11)' }}>{text}</div>;
 }
