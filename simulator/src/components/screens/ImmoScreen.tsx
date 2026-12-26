@@ -1,6 +1,7 @@
 import { askOk } from '../ui/Dialog.tsx';
 import { useState, useEffect, useCallback } from 'react';
 import { apiFetch } from '../../services/api.ts';
+import { useLive, isQuiet } from '../ui/live.ts';
 
 // Statuts unifiés app + site. `disponible` = visible sur fikconciergerie.com.
 type PropStatus      = 'disponible' | 'loué' | 'vendu' | 'en_travaux';
@@ -83,7 +84,7 @@ export default function ImmoScreen() {
   };
 
   const load = useCallback(async () => {
-    setLoading(true);
+    if (!isQuiet()) setLoading(true);
     try {
       const res = await apiFetch<{ properties: Property[] }>('/api/immo/properties');
       setProperties(res.properties ?? []);
@@ -92,6 +93,7 @@ export default function ImmoScreen() {
   }, []);
 
   useEffect(() => { void load(); }, [load]);
+  useLive(load);
 
   const stats = {
     total:   properties.length,

@@ -3,6 +3,7 @@ import { business, type SiteReview } from '../../services/api.ts';
 import { T, Screen, PageHeader, HeadBtn, Sheet, Field, inputStyle, Btn, Card, Badge, Empty, KpiGrid, Kpi, SectionTitle, Segmented, Chips, Avatar, tone } from '../ui/Kit.tsx';
 import { SkeletonCards } from '../ui/Premium.tsx';
 import { Ico } from '../ui/Icon.tsx';
+import { useLive, isQuiet } from '../ui/live.ts';
 
 
 export default function ReviewsScreen() {
@@ -16,12 +17,13 @@ export default function ReviewsScreen() {
   const flash = (m: string) => { setToast(m); setTimeout(() => setToast(''), 2500); };
 
   const load = useCallback(async () => {
-    setLoading(true);
+    if (!isQuiet()) setLoading(true);
     try { const r = await business.reviewsList(); setReviews(r.reviews ?? []); setCounts(r.counts ?? { total: 0, approved: 0, pending: 0, avg: 0 }); }
     catch { setReviews([]); }
     finally { setLoading(false); }
   }, []);
   useEffect(() => { void load(); }, [load]);
+  useLive(load);
 
   const setApproved = async (r: SiteReview, approved: boolean) => {
     setBusy(r.id);
@@ -42,7 +44,7 @@ export default function ReviewsScreen() {
 
   return (
     <Screen toast={toast} header={<>
-      <PageHeader eyebrow="Réputation" title="Avis clients" subtitle="Les avis laissés sur le site : tu choisis ceux qui s'affichent" />
+      <PageHeader eyebrow="Réputation" title="Avis clients" subtitle="Choisis ceux qui s'affichent sur le site" />
       <div style={{ padding: '0 16px 10px' }}><Segmented items={FILTERS} value={filter} onChange={setFilter} /></div>
     </>}>
       <KpiGrid cols={3}>

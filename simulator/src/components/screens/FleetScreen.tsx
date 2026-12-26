@@ -3,13 +3,14 @@ import { AssocBtn } from '../AssocShare.tsx';
 import { useState, useEffect, useRef, type CSSProperties } from 'react';
 import { agencies, apiFetch, business, getOrCreateSessionId, type Car, type RentalRules, type FleetIntel, type SiteProperty, type SaleVehicle, type InspectionResult, type DamageBox } from '../../services/api.ts';
 import { SkeletonCards } from '../ui/Premium.tsx';
-import { T, tone, PageHeader, Segmented, Chips, Kpi, Badge, Btn, ActionBtn, Toggle, Sheet, Field, inputStyle, Empty, Toast, SectionTitle, HeadBtn } from '../ui/Kit.tsx';
+import { KpiGrid, T, tone, PageHeader, Segmented, Chips, Kpi, Badge, Btn, ActionBtn, Toggle, Sheet, Field, inputStyle, Empty, Toast, SectionTitle, HeadBtn } from '../ui/Kit.tsx';
 import PhotoGallery, { type GalleryKind } from '../ui/PhotoGallery.tsx';
 import { Ico, Icon } from '../ui/Icon.tsx';
 import { VideoInspection } from './JarvisScreen.tsx';   // 29/11 : sorti de JARVIS
 import { useTowns } from '../ui/CityPicks.tsx';
 import { errMsg, errStatus } from '../../services/errors.ts';
 import { askOk } from '../ui/Dialog.tsx';
+import { useLive, isQuiet } from '../ui/live.ts';
 
 type ParcTab = 'cars' | 'immo' | 'vente';
 type CarFilter = 'all' | 'on' | 'off';
@@ -58,7 +59,7 @@ export default function FleetScreen({ actor = 'kouider' }: { actor?: string }) {
   };
 
   const load = async () => {
-    setLoad(true);
+    if (!isQuiet()) setLoad(true);
     try {
       const [fleetRes, carsRes] = await Promise.all([
         business.fetchFleet().catch(() => null),
@@ -84,6 +85,7 @@ export default function FleetScreen({ actor = 'kouider' }: { actor?: string }) {
       setRented(m);
     }).catch(() => {});
   }, []);
+  useLive(load);
 
   const toggle = async (car: Car) => {
     setTog(car.id);
@@ -117,7 +119,7 @@ export default function FleetScreen({ actor = 'kouider' }: { actor?: string }) {
         <PageHeader
           eyebrow={tab === 'cars' ? 'Parc' : tab === 'immo' ? 'Immobilier' : 'Vente'}
           title={tab === 'cars' ? 'Véhicules' : tab === 'immo' ? 'Immobilier' : 'Vente auto'}
-          subtitle={tab === 'cars' ? (isHouari ? 'Prix en dinars (DA)' : 'Prix proprio, prix client et marge par jour') : tab === 'immo' ? 'Biens publiés sur le site' : 'Voitures à vendre sur le site'}
+          subtitle={tab === 'cars' ? (isHouari ? 'Prix en dinars (DA)' : 'Prix et marge par jour') : tab === 'immo' ? 'Biens publiés sur le site' : 'Voitures à vendre sur le site'}
           right={tab === 'cars' ? (<div style={{ display: 'flex', gap: 8 }}>
             {!isHouari && <HeadBtn icon="➕" label="Ajouter" onClick={() => setFormCar('new')} />}
             <HeadBtn icon="🔄" label="Actualiser le parc" onClick={() => void load()} busy={loading} />
@@ -143,14 +145,14 @@ export default function FleetScreen({ actor = 'kouider' }: { actor?: string }) {
         )}
         {rulesOpen && rules && <RulesSheet rules={rules} onClose={() => setRulesOpen(false)} onSaved={r => { setRules(r); setRulesOpen(false); setMsg('✅ Conditions changées partout'); }} />}
         {/* Chiffres clés */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 10, marginBottom: 14 }}>
+        <KpiGrid cols={2}>
           <Kpi value={<>{availCount}<span style={{ fontSize: 15, color: T.faint, fontWeight: 600 }}> / {cars.length}</span></>} label="Disponibles" color={T.ok} sub={rentedCount || unavailCount ? [rentedCount ? `${rentedCount} en location` : '', unavailCount - rentedCount > 0 ? `${unavailCount - rentedCount} à l'arrêt` : ''].filter(Boolean).join(' · ') : 'Tout le parc est libre'} />
           <Kpi value={occPct != null ? `${occPct} %` : '—'} label="Occupation (30 j)" color={T.warn}
             sub={occPct != null ? <span style={{ display: 'block', height: 4, borderRadius: 2, background: 'rgba(var(--dz-ink-rgb),0.053)', marginTop: 6 }}><span style={{ display: 'block', height: '100%', width: `${Math.min(100, occPct)}%`, borderRadius: 2, background: `linear-gradient(90deg, ${tone(T.warn, 0.5)}, ${T.warn})` }} /></span> : undefined} />
           {!isHouari && <Kpi value={avgMargin != null ? `${fmt(avgMargin)} ${cur}` : '—'} label="Marge moyenne / jour" color={T.accent} />}
           {!isHouari && <Kpi value={margins.length ? `${fmt(Math.max(...margins))} ${cur}` : '—'} label="Meilleure marge / jour" color={T.violet}
             sub={(() => { const best = cars.find(c => { const p = priceOf(c); return p.h != null && p.k != null && (p.k - p.h) === Math.max(...margins); }); return best?.name; })()} />}
-        </div>
+        </KpiGrid>
 
         <div style={{ marginBottom: 14 }}>
           <Chips<CarFilter> value={filter} onChange={setFilter} items={[
@@ -409,10 +411,10 @@ function CarDetailSheet({ car, isHouari, stat, busy, onClose, onToggle, onBook, 
       {stat && (stat.revenue_30d > 0 || stat.occupancy_pct > 0) && (
         <>
           <SectionTitle>Activité 30 jours</SectionTitle>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 14 }}>
+          <KpiGrid>
             <Kpi value={`${Math.round(stat.revenue_30d).toLocaleString('fr-FR')} €`} label="Chiffre d'affaires" color={T.accent} />
             <Kpi value={`${Math.round(stat.occupancy_pct)} %`} label="Occupation" color={T.warn} />
-          </div>
+          </KpiGrid>
         </>
       )}
 
@@ -766,6 +768,8 @@ function CarFormModal({ car, actor, onClose, onSaved, onDeleted }: { car: Car | 
   const [who, setWho] = useState<string>('');            // '' = pas précisé, 'moi', ou id partenaire
   const [mode, setMode] = useState<'fixe' | 'pct'>('fixe');
   const [pct, setPct] = useState('');
+  type Own = { kind: string; associe?: string; part?: number };
+  const [who0, setWho0] = useState(''), [noted, setNoted] = useState<Own | null>(null), [assoc, setAssoc] = useState(''), [share, setShare] = useState('50');   // 26/12 : « en association »
   const cities = useTowns(actor), [town, setTown] = useState('oran'), away = cities.find(x => x.id === town && x.id !== 'oran');   // 19/12 : ville de la nouvelle voiture
   // 20/12 : une voiture déjà au parc peut aussi changer de ville ici
   const [town0, setTown0] = useState('oran');
@@ -777,10 +781,12 @@ function CarFormModal({ car, actor, onClose, onSaved, onDeleted }: { car: Car | 
   }).catch(() => {}); }, [car, cities.length]);
   const link = car ? partners.flatMap(x => x.offers.filter(of => of.car_id === car.id).map(of => ({ p: x, of })))[0] : undefined;
   useEffect(() => {
-    apiFetch<{ partners: PL[] }>('/api/partners').then(r => {
+    const own = car && actor === 'kouider' ? apiFetch<{ owners: Record<string, Own> }>('/api/biens/owners').then(r => r.owners[`car:${car.id}`]).catch(() => undefined) : Promise.resolve(undefined);
+    Promise.all([apiFetch<{ partners: PL[] }>('/api/partners'), own]).then(([r, me]) => {
       const ps = r.partners ?? []; setPartners(ps);
+      if (me && me.kind !== 'partenaire') { setNoted(me); setWho(me.kind); setWho0(me.kind); setAssoc(me.associe ?? ''); setShare(String(me.part ?? 50)); return; }
       const lk = car ? ps.flatMap(x => x.offers.filter(of => of.car_id === car.id).map(of => ({ p: x, of })))[0] : undefined;
-      if (lk) { setWho(lk.p.id); const pc = lk.of.commission_pct ?? (lk.of.pct_from_partner ? lk.p.commission_pct ?? null : null); if (pc != null) { setMode('pct'); setPct(String(pc)); } }
+      if (lk) { setWho(lk.p.id); setWho0(lk.p.id); const pc = lk.of.commission_pct ?? (lk.of.pct_from_partner ? lk.p.commission_pct ?? null : null); if (pc != null) { setMode('pct'); setPct(String(pc)); } }
       else if (car && car.base_price === 0) setWho('moi');
     }).catch(() => {});
   }, [car]);
@@ -796,21 +802,27 @@ function CarFormModal({ car, actor, onClose, onSaved, onDeleted }: { car: Car | 
   };
   const inTown = (id: string) => !byTown || id === link?.p.id || byTown.loose.includes(id) || (byTown.m[town] ?? []).includes(id);
   const shownPartners = partners.filter(x => inTown(x.id));
-  useEffect(() => { if (who && who !== 'moi' && !inTown(who)) setWho(''); }, [town, byTown]);   // ville changée : le partenaire d'une autre ville n'est plus choisi
+  const mineCar = who === 'moi' || who === 'associe';
+  useEffect(() => { if (who && !mineCar && !inTown(who)) setWho(''); }, [town, byTown]);   // ville changée : le partenaire d'une autre ville n'est plus choisi
   const c = client ? Number(client) : null;
-  const o = who === 'moi' ? 0 : mode === 'pct' && c != null && pct !== '' ? Math.round(c * (1 - Number(pct) / 100) * 100) / 100 : owner ? Number(owner) : null;
+  const o = mineCar ? 0 : mode === 'pct' && c != null && pct !== '' ? Math.round(c * (1 - Number(pct) / 100) * 100) / 100 : owner ? Number(owner) : null;
   const marge = o != null && c != null ? c - o : null;
-  /** Après l'enregistrement : la voiture est rattachée au partenaire (offre véhicule) avec ma part en % si choisi. */
+  /** Après l'enregistrement : une seule action met d'accord PARC, PARTENAIRES, MES BIENS et les prix (26/12 ; avant, « À moi » ne faisait rien). */
   const syncWho = async (carId: string) => {
-    if (!who || who === 'moi') return;
-    let lk: { p: PL; of: PL['offers'][number] } | undefined = partners.flatMap(x => x.offers.filter(of => of.car_id === carId).map(of => ({ p: x, of })))[0];
-    if (lk && lk.p.id !== who) { await apiFetch(`/api/partners/${lk.p.id}/offers/${lk.of.id}`, { method: 'DELETE' }); lk = undefined; }
-    if (!lk) {
-      await apiFetch(`/api/partners/${who}/link-cars`, { method: 'POST', body: JSON.stringify({ car_ids: [carId] }) });
-      const r = await apiFetch<{ partners: PL[] }>('/api/partners');
-      lk = (r.partners ?? []).flatMap(x => x.offers.filter(of => of.car_id === carId).map(of => ({ p: x, of })))[0];
+    if (!who) return;
+    const mine = who === 'moi' || who === 'associe';
+    if (actor === 'kouider') {
+      const part = Number(share) || 50;
+      if (car && who === who0 && mine && (who === 'moi' || (part === (noted?.part ?? 50) && assoc.trim() === (noted?.associe ?? '')))) return;
+      const r = await apiFetch<{ text?: string }>('/api/biens/action', { method: 'POST', body: JSON.stringify({ action: 'proprio', asset: `car:${carId}`, ...(mine ? { owner: who, ...(who === 'associe' ? { associe: assoc.trim(), part } : {}) } : { owner: 'partenaire', partner: who, ...(mode === 'pct' && pct !== '' ? { pct: Number(pct) } : o != null ? { owner_price: o } : {}) }) }) });
+      if (/^(❌|⚠️)/.test(r.text ?? '')) throw new Error(r.text!.slice(1).trim());
+      return;
     }
-    if (lk) await apiFetch(`/api/partners/${who}/offers/${lk.of.id}`, { method: 'PATCH', body: JSON.stringify(mode === 'pct' && pct !== '' ? { commission_pct: Number(pct) } : { owner_price: o ?? 0 }) });
+    if (mine) return;
+    const linked = partners.find(x => x.id === who)?.offers.find(of => of.car_id === carId);
+    if (!linked) await apiFetch(`/api/partners/${who}/link-cars`, { method: 'POST', body: JSON.stringify({ car_ids: [carId] }) });
+    const of = linked ?? (await apiFetch<{ partners: PL[] }>('/api/partners')).partners.find(x => x.id === who)?.offers.find(y => y.car_id === carId);
+    if (of) await apiFetch(`/api/partners/${who}/offers/${of.id}`, { method: 'PATCH', body: JSON.stringify(mode === 'pct' && pct !== '' ? { commission_pct: Number(pct) } : { owner_price: o ?? 0 }) });
   };
 
   const write = async () => {
@@ -828,23 +840,24 @@ function CarFormModal({ car, actor, onClose, onSaved, onDeleted }: { car: Car | 
     setSaving(true); setErr('');
     const payload: Record<string, unknown> = {
       name: name.trim(), category, fuel, transmission: box, seats: Number(seats) || 5,
-      base_price: o ?? 0, resale_price: c, currency: 'EUR', description: desc.trim() || undefined,
+      ...(mineCar && !isNew ? {} : o != null || isNew ? { base_price: o ?? 0 } : {}), resale_price: c,   // « à moi » : le prix est remis à 0 par la même action qui change le propriétaire
+      currency: 'EUR', description: desc.trim() || undefined,
     };
     try {
       if (isNew) {
         delete payload.currency;   // le serveur force EUR à la création
         if (away) payload.agency = away.id;
         const r = await business.createCar(payload);
-        await syncWho(r.car.id).catch(() => {});
+        const ownErr = await syncWho(r.car.id).then(() => '').catch(e => errMsg(e));
         // La voiture est déjà créée : un échec ici ne doit pas la faire créer deux fois
         const rulesOk = await syncRules(r.car.id).then(() => true).catch(() => false);
-        onSaved(r.car, true, rulesOk ? undefined : '⚠️ Voiture ajoutée, mais ses conditions (âge, passeport) ne sont pas enregistrées : rouvre sa fiche.');
+        onSaved(r.car, true, ownErr ? `⚠️ Voiture ajoutée, mais pas son propriétaire : ${ownErr}` : rulesOk ? undefined : '⚠️ Voiture ajoutée, mais ses conditions (âge, passeport) ne sont pas enregistrées : rouvre sa fiche.');
       } else {
         if (!desc.trim()) delete payload.description;
         const r = await business.updateCar(car.id, payload);
-        await syncWho(car.id).catch(() => {});
+        const ownErr = await syncWho(car.id).then(() => '').catch(e => errMsg(e));
         await syncRules(car.id);
-        let note: string | undefined;
+        let note: string | undefined = ownErr ? `⚠️ Voiture enregistrée, mais pas son propriétaire : ${ownErr}` : undefined;
         if (town !== town0) await agencies.car(car.id, town).then(() => { note = away && !away.open ? `${car.name} : prévue pour ${away.city}, toujours louée à Oran jusqu'à l'ouverture` : `${car.name} : ${cities.find(x => x.id === town)?.city ?? 'Oran'}`; }).catch(() => { note = '⚠️ Voiture enregistrée, mais la ville n\'a pas changé : réessaie depuis AGENCES.'; });
         onSaved(r.car ?? { ...car, ...payload } as Car, false, note);
       }
@@ -870,7 +883,7 @@ function CarFormModal({ car, actor, onClose, onSaved, onDeleted }: { car: Car | 
   return (
     <Sheet
       title={isNew ? 'Ajouter une voiture' : `Modifier · ${car.name}`}
-      subtitle={isNew ? (away && !away.open ? `Cachée du site jusqu'à l'ouverture de ${away.city}. Les photos juste après.` : 'Elle apparaît tout de suite sur le site. Les photos juste après.') : 'Changé ici = changé partout : site, Dzaryx'}
+      subtitle={isNew ? (away && !away.open ? `Cachée du site jusqu'à l'ouverture de ${away.city}. Les photos juste après.` : 'Elle apparaît tout de suite sur le site. Les photos juste après.') : 'Changé ici = changé partout : site, Partenaires, Mes biens, Dzaryx'}
       onClose={onClose}
       footer={<>
         <Btn variant="ghost" onClick={onClose} style={{ flex: 1 }}>Annuler</Btn>
@@ -887,11 +900,12 @@ function CarFormModal({ car, actor, onClose, onSaved, onDeleted }: { car: Car | 
       <Field label="Boîte"><Pills items={[['manuelle', 'Manuelle'], ['automatique', 'Automatique']]} value={box} onChange={setBox} /></Field>
       <Field label="Places"><Pills items={[['4', '4'], ['5', '5'], ['7', '7'], ['9', '9']]} value={seats} onChange={setSeats} /></Field>
       <Field label="À qui est la voiture ?" hint={cities.length && byTown && shownPartners.length < partners.length ? `Partenaires de ${cities.find(x => x.id === town)?.city ?? 'cette ville'} seulement.${shownPartners.length ? '' : ' Aucun pour l’instant : ajoute-le dans PARTENAIRES avec cette ville.'}` : undefined}>
-        <Pills items={[...shownPartners.map(x => [x.id, x.name] as [string, string]), ['moi', 'À moi']]} value={who} onChange={v => { setWho(v); const pp = partners.find(x => x.id === v); if (pp?.commission_pct != null && !link) { setMode('pct'); setPct(String(pp.commission_pct)); } }} />
+        <Pills items={[...shownPartners.map(x => [x.id, x.name] as [string, string]), ['moi', 'À moi'], ...(actor === 'kouider' ? [['associe', 'En association'] as [string, string]] : [])]} value={who} onChange={v => { setWho(v); const pp = partners.find(x => x.id === v); if (pp?.commission_pct != null && !link) { setMode('pct'); setPct(String(pp.commission_pct)); } }} />
       </Field>
-      {who !== 'moi' && <Field label="Comment tu gagnes ?"><Pills items={[['fixe', 'Prix fixe au proprio'], ['pct', 'Mon % du prix client']]} value={mode} onChange={v => setMode(v as 'fixe' | 'pct')} /></Field>}
-      <div style={{ display: 'grid', gridTemplateColumns: who === 'moi' ? '1fr' : '1fr 1fr', gap: 10 }}>
-        {who !== 'moi' && (mode === 'pct'
+      {who === 'associe' && <div style={{ display: 'grid', gridTemplateColumns: '1.6fr 1fr', gap: 10 }}><Field label="Associé"><input value={assoc} onChange={e => setAssoc(e.target.value)} style={inputStyle} /></Field><Field label="Ma part (%)"><input value={share} onChange={e => setShare(e.target.value.replace(/\D/g, '').slice(0, 2))} inputMode="numeric" style={inputStyle} /></Field></div>}
+      {!mineCar && <Field label="Comment tu gagnes ?"><Pills items={[['fixe', 'Prix fixe au proprio'], ['pct', 'Mon % du prix client']]} value={mode} onChange={v => setMode(v as 'fixe' | 'pct')} /></Field>}
+      <div style={{ display: 'grid', gridTemplateColumns: mineCar ? '1fr' : '1fr 1fr', gap: 10 }}>
+        {!mineCar && (mode === 'pct'
           ? <Field label="Ma part (%)" hint={o != null ? `Proprio : ${fmt(o)} €/j (calculé seul)` : undefined}><input value={pct} onChange={e => setPct(e.target.value)} type="number" inputMode="decimal" placeholder="ex. 25" style={inputStyle} /></Field>
           : <Field label={`Prix ${partners.find(x => x.id === who)?.name ?? 'proprio'} / jour (€)`}>
           <input value={owner} onChange={e => setOwner(e.target.value)} type="number" inputMode="decimal" placeholder="ex. 16" style={inputStyle} />

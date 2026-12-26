@@ -7,6 +7,7 @@ import { T, tone, Btn, PageHeader, Screen, Sheet, Toggle, HeadBtn } from '../ui/
 import { Item, List, Panel, Tabs, IconTile } from '../ui/Pro.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { SkeletonCards } from '../ui/Premium.tsx';
+import { useLive } from '../ui/live.ts';
 
 interface Partner { id: string; cat: string; label: string; name: string; addr: string; lat: number; lng: number; rating: number; n: number; phone: string; site: string; score: number; verdict: 'fort' | 'a_voir'; why: string[]; risk: string[]; gain: string; pitch: string; km: number | null }
 interface Idea { id: string; title: string; why: string; min: number; page?: string; near?: boolean }
@@ -32,6 +33,7 @@ export default function AlgerieScreen() {
   const say = (m: string) => { setToast(m); setTimeout(() => setToast(''), 3400); };
   const load = useCallback(() => apiFetch<View>('/api/algerie').then(r => { setV(r); setBad(false); }).catch(() => setBad(true)), []);
   useEffect(() => { void load(); }, [load]);
+  useLive(load);
   const act = async (action: string, extra: Record<string, unknown> = {}) => {
     setBusy(action + String(extra['key'] ?? extra['id'] ?? ''));
     try { const r = await apiFetch<{ message: string; view: View }>('/api/algerie/act', { method: 'POST', body: JSON.stringify({ action, ...extra }) }); setV(r.view); setOpen(null); say(r.message); }
@@ -40,7 +42,7 @@ export default function AlgerieScreen() {
   };
   const locate = async () => { setBusy('pos'); const ok = await sendPos(); await load(); setBusy(''); say(ok ? 'Position à jour' : 'Position introuvable. Autorise la localisation pour l\'app dans les réglages du téléphone.'); };
   const search = async () => { setBusy('chercher'); await sendPos(); await act('chercher'); };   // cherche là où il est maintenant
-  const header = <PageHeader eyebrow="FIK sur place" title="Mode Algérie" subtitle="Ta vie en Belgique se met en pause, FIK avance sur place." right={<HeadBtn icon="↻" label="Actualiser" onClick={() => void (busy ? undefined : locate())} />} />;
+  const header = <PageHeader eyebrow="FIK sur place" title="Mode Algérie" subtitle="La Belgique en pause, FIK sur place" right={<HeadBtn icon="↻" label="Actualiser" onClick={() => void (busy ? undefined : locate())} />} />;
   if (!v) return <Screen header={header}>{bad ? <Panel onClick={() => void load()}><span style={{ fontSize: 14, color: T.muted }}>Page pas chargée. <b style={{ color: T.text }}>Toucher pour réessayer</b></span></Panel> : <SkeletonCards count={3} />}</Screen>;
 
   const fort = v.partners.filter(p => p.verdict === 'fort').length;

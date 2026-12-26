@@ -12,6 +12,7 @@ const fail = (res: import('express').Response, err: unknown) => res.status(400).
 
 router.get('/', async (req, res) => { try { res.json(await biensOverview(Number(req.query['year']) || undefined)); } catch (e) { fail(res, e); } });
 // Même logique que l'outil mes_biens (une seule source de règles) : { action, asset, … } → message + vue à jour
+router.get('/owners', async (_req, res) => { try { res.json({ owners: await (await import('../../integrations/mes-biens.js')).ownersNoted() }); } catch (e) { res.status(500).json({ error: e instanceof Error ? e.message : String(e) }); } });
 router.post('/action', async (req, res) => {
   try {
     const text = await mesBiens((req.body ?? {}) as Record<string, unknown>);

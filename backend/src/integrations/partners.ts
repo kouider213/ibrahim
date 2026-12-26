@@ -6,7 +6,7 @@
 // Un bien peut être publié dans properties (site immobilier) ; le prix partenaire reste ici.
 import { randomBytes } from 'crypto';
 import { v2 as cloudinary } from 'cloudinary';
-import { kvGet, kvSet } from './app-store.js';
+import { kvGet, kvGetStrict, kvSet } from './app-store.js';
 import { supabase, refreshAssociateHiddenCars } from './supabase.js';
 import { env } from '../config/env.js';
 import { redis } from '../queue/queue.js';
@@ -71,10 +71,16 @@ const str = (v: unknown, max = 2000) => (v == null ? undefined : String(v).trim(
 async function load(): Promise<Partner[]> {
   try { return JSON.parse((await kvGet(KEY)) ?? '[]') as Partner[]; } catch { return []; }
 }
-async function save(list: Partner[]): Promise<void> { await kvSet(KEY, JSON.stringify(list)); void refreshAssociateHiddenCars(); void import('./rental-rules.js').then(m => m.syncPartnerRules()).catch(() => {}); }   // 20/12 : conditions de leurs voitures → site
+/** 26/12 : avant d'ÉCRIRE, une lecture en erreur doit s'arrêter là (kvGet la prenait pour « aucun partenaire » : le prochain
+ *  enregistrement aurait effacé tout le monde). Et une écriture après l'autre : deux modifications en même temps ne s'écrasent plus. */
+const loadW = async (): Promise<Partner[]> => JSON.parse((await kvGetStrict(KEY)) ?? '[]') as Partner[];
+let chain: Promise<unknown> = Promise.resolve();
+const locked = <T>(f: () => Promise<T>): Promise<T> => { const p = chain.then(f, f); chain = Promise.race([p.catch(() => {}), new Promise(r => setTimeout(r, 60_000).unref?.())]); return p; };
+async function save(list: Partner[]): Promise<void> { await kvSet(KEY, JSON.stringify(list)); void refreshAssociateHiddenCars(); void import('./rental-rules.js').then(m => m.syncPartnerRules()).catch(() => {}); void import('./mes-biens.js').then(m => m.clearBiensFacts()).catch(() => {}); }   // 20/12 : conditions de leurs voitures → site
 /** 20/12 : voiture supprimée du parc → l'offre « véhicule » qui la représentait chez son partenaire disparaît aussi. */
-export async function forgetCar(carId: string): Promise<string[]> {
-  const list = await load(), gone: string[] = [];
+export const forgetCar = (carId: string): Promise<string[]> => locked(() => forgetCar0(carId));
+async function forgetCar0(carId: string): Promise<string[]> {
+  const list = await loadW(), gone: string[] = [];
   for (const p of list) { const n = p.offers.length; p.offers = p.offers.filter(o => o.car_id !== carId); if (p.offers.length !== n) { gone.push(p.name); p.updated_at = now(); } }
   if (gone.length) await save(list);
   return gone;
@@ -121,6 +127,22 @@ export async function takeSessionPhotos(sessionId?: string): Promise<string[]> {
 // ── Lecture (offres liées au parc / à l'immobilier = données fraîches) ─────
 type CarRow = { id: string; name: string; category: string | null; base_price: number | null; resale_price: number | null; image_url: string | null; available: boolean | null; seats: number | null; fuel: string | null; transmission: string | null };
 
+type PropRow = { id: string; title: string | null; name: string | null; price: number | null; currency: string | null; status: string | null; image_url: string | null; district: string | null; city: string | null };
+async function liveProps(list: Partner[]): Promise<Map<string, PropRow>> {
+  const ids = list.flatMap(p => p.offers.map(o => o.property_id).filter(Boolean)) as string[];
+  if (!ids.length) return new Map();
+  const { data } = await supabase.from('properties').select('id, title, name, price, currency, status, image_url, district, city').in('id', ids);
+  return new Map(((data ?? []) as PropRow[]).map(x => [x.id, x]));
+}
+/** 26/12 : bien de la page IMMOBILIER → nom, prix, monnaie, photo et statut viennent de sa fiche (avant : la copie du jour où il
+ *  avait été rattaché, donc un prix changé dans IMMOBILIER restait l'ancien chez le partenaire). */
+export function liveProperty(o: Offer, im: PropRow, p: Partner): Offer {
+  const n: Offer = { ...o, title: im.title || im.name || o.title, client_price: im.price ?? o.client_price, currency: im.currency === 'EUR' ? 'EUR' : 'DZD',
+    available: !['loue', 'loué', 'vendu', 'indisponible'].includes(String(im.status ?? '')), location: im.district || o.location,
+    photos: [...new Set([...(im.image_url ? [im.image_url] : []), ...o.photos])] };
+  applyPct(n, p);
+  return n;
+}
 export async function listPartners(): Promise<PartnerView[]> {
   const list = (await load()).filter(p => !hiddenForKarim(p));
   const carIds = list.flatMap(p => p.offers.map(o => o.car_id).filter(Boolean)) as string[];
@@ -132,8 +154,11 @@ export async function listPartners(): Promise<PartnerView[]> {
     const { data: ph } = await supabase.from('car_photos').select('car_id, url, position').in('car_id', carIds).order('position');
     for (const r of (ph ?? []) as { car_id: string; url: string }[]) photos.set(r.car_id, [...(photos.get(r.car_id) ?? []), r.url]);
   }
+  const props = await liveProps(list);
   return list.map(p => {
     const offers = p.offers.map(o => {
+      const im = o.property_id ? props.get(o.property_id) : undefined;
+      if (im) return liveProperty(o, im, p);
       const c = o.car_id ? cars.get(o.car_id) : undefined;
       if (!c) return o;
       const ph = photos.get(c.id) ?? [];
@@ -143,7 +168,7 @@ export async function listPartners(): Promise<PartnerView[]> {
         description: o.description || [c.category, c.fuel, c.transmission].filter(Boolean).join(' · '),
       };
     });
-    const margins = offers.filter(o => o.client_price && o.owner_price != null).map(o => (o.client_price! - o.owner_price!) / o.client_price! * 100);
+    const margins = offers.filter(o => o.client_price && o.owner_price != null && o.owner_price <= o.client_price).map(o => (o.client_price! - o.owner_price!) / o.client_price! * 100);
     const byType: Partial<Record<OfferType, number>> = {};
     for (const o of offers) byType[o.type] = (byType[o.type] ?? 0) + 1;
     return { ...p, offers, stats: { offers: offers.length, byType, avgMarginPct: margins.length ? Math.round(margins.reduce((a, b) => a + b, 0) / margins.length) : null, bilan: inAssociateContext() ? undefined : partnerBilan(p) } };
@@ -169,8 +194,9 @@ function partnerFields(b: Record<string, unknown>): Partial<Partner> {
   return f;
 }
 
-export async function upsertPartner(b: Record<string, unknown>, id?: string, extraPhoto?: string, actor?: string): Promise<Partner> {
-  const list = await load();
+export const upsertPartner = (b: Record<string, unknown>, id?: string, extraPhoto?: string, actor?: string): Promise<Partner> => locked(() => upsertPartner0(b, id, extraPhoto, actor));
+async function upsertPartner0(b: Record<string, unknown>, id?: string, extraPhoto?: string, actor?: string): Promise<Partner> {
+  const list = await loadW();
   const fields = partnerFields(b);
   // 29/11 (3) : seul Kouider choisit « partagé avec Karim / à moi seul ». Ce que Karim crée est toujours partagé.
   if (actor === 'karim' || inAssociateContext()) { delete fields.share_karim; delete fields.show_karim; if (!id) fields.share_karim = true; }
@@ -181,6 +207,7 @@ export async function upsertPartner(b: Record<string, unknown>, id?: string, ext
   if (id) {
     const p = list.find(x => x.id === id);
     if (!p || hiddenForKarim(p)) throw new Error('Partenaire introuvable');
+    const oldName = p.name;
     const pctChanged = 'commission_pct' in fields && fields.commission_pct !== p.commission_pct;
     Object.assign(p, fields, { updated_at: now() });
     if (pctChanged) {   // 04/12 : les offres qui suivent la commission du partenaire sont recalculées (et le PARC pour ses voitures)
@@ -189,12 +216,15 @@ export async function upsertPartner(b: Record<string, unknown>, id?: string, ext
           const { data: car } = await supabase.from('cars').select('resale_price').eq('id', o.car_id).single();
           const rp = (car as { resale_price: number | null } | null)?.resale_price; if (rp != null) o.client_price = rp;
         }
+        if (o.property_id) { const im = (await liveProps([p])).get(o.property_id); if (im?.price != null) o.client_price = im.price; }
         applyPct(o, p);
         if (o.car_id && o.owner_price != null) await supabase.from('cars').update({ base_price: o.owner_price }).eq('id', o.car_id);
       }
       void import('../config/pricing.js').then(m => m.refreshPricing()).catch(() => {});
     }
     await save(list);
+    if (fields.name && fields.name !== oldName) for (const o of p.offers.filter(x => x.property_id))   // nouveau nom : la note de ses biens suit
+      await supabase.from('properties').update({ notes: `Partenaire : ${p.name}` }).eq('id', o.property_id!).eq('notes', `Partenaire : ${oldName}`);
     if ('cond' in fields) {   // 20/12 : ses biens sur le site et les règles de ses voitures suivent tout de suite
       for (const o of p.offers.filter(x => x.property_id)) await supabase.from('properties').update({ conditions: offerCondText(p, o) || null }).eq('id', o.property_id!);
       await import('./rental-rules.js').then(m => m.syncPartnerRules()).catch(e => console.warn('[partenaires] conditions du site', e));
@@ -209,8 +239,9 @@ export async function upsertPartner(b: Record<string, unknown>, id?: string, ext
   return p;
 }
 
-export async function deletePartner(id: string): Promise<void> {
-  const list = await load();
+export const deletePartner = (id: string): Promise<void> => locked(() => deletePartner0(id));
+async function deletePartner0(id: string): Promise<void> {
+  const list = await loadW();
   await save(list.filter(p => p.id !== id));
 }
 
@@ -243,8 +274,9 @@ function applyPct(o: Offer, p: Partner): void {
 }
 /** 04/12 : prix client d'une voiture changé ailleurs (page PRIX, outil Dzaryx) → si elle est « en % » chez un partenaire,
  *  nouveau prix partenaire (base_price) calculé seul. null = voiture à prix fixe ou sans partenaire. */
-export async function carPctOwner(carId: string, resale: number): Promise<number | null> {
-  const list = await load();
+export const carPctOwner = (carId: string, resale: number): Promise<number | null> => locked(() => carPctOwner0(carId, resale));
+async function carPctOwner0(carId: string, resale: number): Promise<number | null> {
+  const list = await loadW();
   for (const p of list) for (const o of p.offers) {
     if (o.car_id !== carId) continue;
     const pct = offerPct(o, p);
@@ -254,6 +286,69 @@ export async function carPctOwner(carId: string, resale: number): Promise<number
     return o.owner_price;
   }
   return null;
+}
+
+/** 26/12 : le prix du propriétaire d'une voiture a été écrit à la main (PARC, Dzaryx, simulateur). Si ça ne correspond plus au %,
+ *  la voiture passe à « prix fixe » : avant, l'ancien % revenait tout seul au prochain changement de prix. */
+export const carPriceSet = (carId: string, resale: number | null, base: number | null): Promise<void> => locked(async () => {
+  if (base == null) return;
+  const list = await loadW();
+  for (const p of list) for (const o of p.offers) {
+    if (o.car_id !== carId) continue;
+    const pct = offerPct(o, p), want = pct != null && resale != null ? r2(resale * (1 - pct / 100)) : null;
+    if (pct != null && (want == null || Math.abs(want - base) > 0.05)) { o.commission_pct = null; o.pct_from_partner = false; }
+    else if (o.owner_price === base && o.client_price === (resale ?? o.client_price)) return;
+    o.owner_price = base; if (resale != null) o.client_price = resale; o.updated_at = now();
+    await save(list); return;
+  }
+});
+
+/** Bien supprimé de la page IMMOBILIER → son offre chez le partenaire disparaît aussi (ses ventes notées restent, sans le lien). */
+export const forgetProperty = (id: string): Promise<string[]> => locked(async () => {
+  const list = await loadW(), gone: string[] = [];
+  for (const p of list) { const l = unlink(p, o => o.property_id === id); if (l) gone.push(p.name); }
+  if (gone.length) await save(list);
+  return gone;
+});
+/** Enlève une voiture / un bien de chez un partenaire. Des ventes notées dessus ? L'offre reste, fermée et sans lien (l'argent dû ne se perd pas). */
+function unlink(p: Partner, is: (o: Offer) => boolean): boolean {
+  const hit = p.offers.filter(is);
+  if (!hit.length) return false;
+  p.offers = p.offers.filter(o => !hit.includes(o) || (o.sales?.length ?? 0) > 0);
+  for (const o of hit) { o.car_id = null; o.property_id = null; o.available = false; o.updated_at = now(); }
+  p.updated_at = now();
+  return true;
+}
+export interface OwnerChange { partner?: string | null; pct?: number | null; ownerPrice?: number | null }
+/** UNE seule façon de changer le propriétaire d'une voiture / d'un bien (MES BIENS, PARC, IMMOBILIER, Dzaryx) :
+ *  enlevé de l'ancien partenaire, rangé chez le nouveau, prix recalculé. partner null = plus chez aucun partenaire. */
+export const changeOwner = (a: { car_id?: string; property_id?: string; title: string; client: number | null; currency: 'EUR' | 'DZD'; unit: string; seats?: number | null }, c: OwnerChange): Promise<{ partner: string | null; ownerPrice: number | null }> => locked(async () => {
+  const list = await loadW(), is = (o: Offer) => (a.car_id ? o.car_id === a.car_id : !!a.property_id && o.property_id === a.property_id);
+  const to = c.partner ? findPartner(list, c.partner) : null;
+  if (c.partner && !to) throw new Error(`Partenaire « ${c.partner} » introuvable. Partenaires : ${list.map(x => x.name).join(', ') || 'aucun'}. Ajoute-le d'abord dans PARTENAIRES.`);
+  let changed = false;
+  for (const p of list) if (p !== to) changed = unlink(p, is) || changed;
+  let price: number | null = null;
+  if (to) {
+    let o = to.offers.find(is);
+    if (!o) {
+      o = { id: newId(), type: a.car_id ? 'vehicle' : 'property', title: a.title, photos: [], owner_price: null, client_price: a.client, unit: a.unit, currency: a.currency, capacity: a.seats ?? null, available: true,
+        car_id: a.car_id ?? null, property_id: a.property_id ?? null, created_at: now(), updated_at: now(), ...(c.pct == null && c.ownerPrice == null && to.commission_pct != null ? { pct_from_partner: true } : {}) };
+      to.offers.push(o);
+    }
+    o.client_price = a.client;
+    if (c.pct != null) { if (c.pct !== offerPct(o, to)) { o.commission_pct = c.pct === to.commission_pct ? null : c.pct; o.pct_from_partner = c.pct === to.commission_pct; } }
+    else if (c.ownerPrice != null) { o.commission_pct = null; o.pct_from_partner = false; o.owner_price = c.ownerPrice; }
+    applyPct(o, to); o.updated_at = now(); to.updated_at = now(); price = o.owner_price; changed = true;
+  }
+  if (changed) await save(list);
+  return { partner: to?.name ?? null, ownerPrice: price };
+});
+/** Partenaire de chaque voiture / bien : « car:<id> » ou « immo:<id> » → nom et id. */
+export async function ownersIndex(): Promise<Map<string, { id: string; name: string; pct: number | null }>> {
+  const m = new Map<string, { id: string; name: string; pct: number | null }>();
+  for (const p of await load()) for (const o of p.offers) { const k = o.car_id ? `car:${o.car_id}` : o.property_id ? `immo:${o.property_id}` : ''; if (k) m.set(k, { id: p.id, name: p.name, pct: offerPct(o, p) }); }
+  return m;
 }
 
 /** Ce que rapporte une unité : bénéfice de Kouider, part du partenaire, % réel. */
@@ -266,8 +361,9 @@ export function unitProfit(o: Offer): { kouider: number; owner: number; pct: num
 const DEFAULT_UNIT: Record<OfferType, string> = { vehicle: 'jour', property: 'nuit', service: 'prestation', activity: 'personne', other: 'prestation' };
 
 /** Ajoute une offre. add_to_fleet (véhicule) → nouvelle voiture dans le PARC + site ; publish_site (bien) → site immobilier. */
-export async function addOffer(partnerId: string, b: Record<string, unknown>, extraPhotos: string[] = []): Promise<{ partner: Partner; offer: Offer; linked?: string }> {
-  const list = await load();
+export const addOffer = (partnerId: string, b: Record<string, unknown>, extraPhotos: string[] = []): Promise<{ partner: Partner; offer: Offer; linked?: string }> => locked(() => addOffer0(partnerId, b, extraPhotos));
+async function addOffer0(partnerId: string, b: Record<string, unknown>, extraPhotos: string[] = []): Promise<{ partner: Partner; offer: Offer; linked?: string }> {
+  const list = await loadW();
   const p = list.find(x => x.id === partnerId);
   if (!p || hiddenForKarim(p)) throw new Error('Partenaire introuvable');
   const f = offerFields(b);
@@ -316,14 +412,17 @@ export async function addOffer(partnerId: string, b: Record<string, unknown>, ex
     if (photos.length) await supabase.from('property_photos').insert(photos.map((url, i) => ({ property_id: offer.property_id, url, position: i })));
     linked = 'publié sur le site (immobilier)';
   }
+  if (offer.property_id) for (const q of list) unlink(q, x => x.property_id === offer.property_id);   // un bien = un seul propriétaire
   p.offers.push(offer);
   p.updated_at = now();
   await save(list);
+  if (offer.property_id) await import('./mes-biens.js').then(m => m.forgetOwners([`immo:${offer.property_id}`])).catch(() => {});
   return { partner: p, offer, linked };
 }
 
-export async function updateOffer(partnerId: string, offerId: string, b: Record<string, unknown>, extraPhotos: string[] = []): Promise<Offer> {
-  const list = await load();
+export const updateOffer = (partnerId: string, offerId: string, b: Record<string, unknown>, extraPhotos: string[] = []): Promise<Offer> => locked(() => updateOffer0(partnerId, offerId, b, extraPhotos));
+async function updateOffer0(partnerId: string, offerId: string, b: Record<string, unknown>, extraPhotos: string[] = []): Promise<Offer> {
+  const list = await loadW();
   const p = list.find(x => x.id === partnerId);
   const o = p?.offers.find(x => x.id === offerId);
   if (!p || !o || hiddenForKarim(p)) throw new Error('Offre introuvable');
@@ -363,11 +462,12 @@ export async function updateOffer(partnerId: string, offerId: string, b: Record<
   }
   if (o.property_id) {
     const upd: Record<string, unknown> = {};
-    if (f.client_price !== undefined) upd['price'] = f.client_price;
+    if (f.client_price !== undefined) { upd['price'] = f.client_price; if (o.unit === 'mois') upd['monthly_rent'] = f.client_price; }
+    if (f.currency) upd['currency'] = f.currency;
     if (f.title) { upd['title'] = f.title; upd['name'] = f.title; }
-    if (f.available !== undefined) upd['status'] = f.available ? 'disponible' : 'loué';
+    if (f.available !== undefined) upd['status'] = f.available ? 'disponible' : 'loue';
     if (f.cond !== undefined || f.conditions !== undefined) upd['conditions'] = offerCondText(p, o) || null;
-    if (Object.keys(upd).length) await supabase.from('properties').update(upd).eq('id', o.property_id);
+    if (Object.keys(upd).length) { const { error } = await supabase.from('properties').update(upd).eq('id', o.property_id); if (error) throw new Error(error.message); }
   }
   p.updated_at = now();
   await save(list);
@@ -376,8 +476,9 @@ export async function updateOffer(partnerId: string, offerId: string, b: Record<
 }
 
 /** Retire l'offre du partenaire. La voiture/le bien lié reste sur le site sauf remove_linked=true. */
-export async function deleteOffer(partnerId: string, offerId: string, removeLinked = false): Promise<string | undefined> {
-  const list = await load();
+export const deleteOffer = (partnerId: string, offerId: string, removeLinked = false): Promise<string | undefined> => locked(() => deleteOffer0(partnerId, offerId, removeLinked));
+async function deleteOffer0(partnerId: string, offerId: string, removeLinked = false): Promise<string | undefined> {
+  const list = await loadW();
   const p = list.find(x => x.id === partnerId);
   const o = p?.offers.find(x => x.id === offerId);
   if (!p || !o || hiddenForKarim(p)) throw new Error('Offre introuvable');
@@ -386,7 +487,7 @@ export async function deleteOffer(partnerId: string, offerId: string, removeLink
     const r = await (await import('./car-delete.js')).deleteCarEverywhere(o.car_id, { keepPartnerOffer: true });
     if (!r.ok && !('missing' in r)) note = `${r.name} a un historique (${r.history}) : offre retirée, mais la voiture reste dans le PARC (comptes justes). Retire-la du site si besoin.`;
   }
-  if (removeLinked && o.property_id) await supabase.from('properties').delete().eq('id', o.property_id);
+  if (removeLinked && o.property_id) { const { error } = await supabase.from('properties').delete().eq('id', o.property_id); if (error) throw new Error(error.message); await import('./mes-biens.js').then(m => m.forgetAsset(`immo:${o.property_id}`)).catch(() => {}); }
   p.offers = p.offers.filter(x => x.id !== offerId);
   p.updated_at = now();
   await save(list);
@@ -394,8 +495,9 @@ export async function deleteOffer(partnerId: string, offerId: string, removeLink
 }
 
 /** Rattache des voitures existantes du PARC à un partenaire (ex. les 15 voitures de Houari). */
-export async function linkCars(partnerId: string, carIds: string[]): Promise<number> {
-  const list = await load();
+export const linkCars = (partnerId: string, carIds: string[]): Promise<number> => locked(() => linkCars0(partnerId, carIds));
+async function linkCars0(partnerId: string, carIds: string[]): Promise<number> {
+  const list = await loadW();
   const p = list.find(x => x.id === partnerId);
   if (!p || hiddenForKarim(p)) throw new Error('Partenaire introuvable');
   const taken = new Set(list.flatMap(x => x.offers.map(o => o.car_id)).filter(Boolean));
@@ -409,6 +511,7 @@ export async function linkCars(partnerId: string, carIds: string[]): Promise<num
   }
   p.updated_at = now();
   await save(list);
+  await import('./mes-biens.js').then(m => m.forgetOwners(carIds.map(c => `car:${c}`))).catch(() => {});   // plus « à moi » : il est à ce partenaire
   return n;
 }
 
@@ -422,8 +525,9 @@ export async function dzdToEur(da: number): Promise<number | null> {
 }
 
 /** Note une vente : qty unités au prix client (ou un total libre) → part partenaire / bénéfice de Kouider → Mon argent. */
-export async function sellOffer(partnerId: string, offerId: string, b: { qty?: unknown; total?: unknown; date?: unknown; label?: unknown; record?: boolean }): Promise<{ sale: Sale; text: string }> {
-  const list = await load();
+export const sellOffer = (partnerId: string, offerId: string, b: { qty?: unknown; total?: unknown; date?: unknown; label?: unknown; record?: boolean }): Promise<{ sale: Sale; text: string }> => locked(() => sellOffer0(partnerId, offerId, b));
+async function sellOffer0(partnerId: string, offerId: string, b: { qty?: unknown; total?: unknown; date?: unknown; label?: unknown; record?: boolean }): Promise<{ sale: Sale; text: string }> {
+  const list = await loadW();
   const p = list.find(x => x.id === partnerId);
   const o = p?.offers.find(x => x.id === offerId);
   if (!p || !o || hiddenForKarim(p)) throw new Error('Offre introuvable');
@@ -434,6 +538,7 @@ export async function sellOffer(partnerId: string, offerId: string, b: { qty?: u
     if (c?.base_price != null && offerPct(o, p) == null) o.owner_price = c.base_price;
     applyPct(o, p);
   }
+  if (o.property_id) { const im = (await liveProps([p])).get(o.property_id); if (im) Object.assign(o, { client_price: im.price ?? o.client_price, currency: im.currency === 'EUR' ? 'EUR' : 'DZD' }); applyPct(o, p); }
   const qty = Math.max(0.5, Math.min(1000, num(b.qty) ?? 1));
   const total = num(b.total);
   const pct = offerPct(o, p);
@@ -476,8 +581,9 @@ export async function partnerDebts(): Promise<Array<{ partner: string; id: strin
   }).filter(x => x.sales > 0);
 }
 /** « J'ai payé Houari » → toutes ses ventes en attente (ou une seule) passent payées. */
-export async function markPartnerPaid(partnerId: string, saleId?: string): Promise<number> {
-  const list = await load();
+export const markPartnerPaid = (partnerId: string, saleId?: string): Promise<number> => locked(() => markPartnerPaid0(partnerId, saleId));
+async function markPartnerPaid0(partnerId: string, saleId?: string): Promise<number> {
+  const list = await loadW();
   const p = list.find(x => x.id === partnerId);
   if (!p) throw new Error('Partenaire introuvable');
   let n = 0;

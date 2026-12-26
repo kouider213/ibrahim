@@ -3,7 +3,7 @@ import { v2 as cloudinary } from 'cloudinary';
 import { supabase } from '../../integrations/supabase.js';
 import { requireMobileAuth } from '../middleware/auth.js';
 import { env } from '../../config/env.js';
-import { kvGet, kvSet } from '../../integrations/app-store.js';
+import { kvGet, kvGetStrict, kvSet } from '../../integrations/app-store.js';
 import { inAssociateContext } from '../../auth/associate.js';
 import { itemMode, itemKey } from '../../auth/assoc-scope.js';
 import { editScope } from '../../integrations/supabase.js';
@@ -133,6 +133,7 @@ router.patch('/properties/:id', requireMobileAuth, async (req, res) => {
   if ('status' in updates) updates['status'] = normStatus(updates['status'] as string);
   if ('title' in updates && updates['title']) updates['name'] = updates['title']; // garde le mirror legacy
   // En location, garde monthly_rent synchro avec price si le prix change.
+  if ('price' in updates && !('transaction' in body)) { const { data: cur } = await supabase.from('properties').select('transaction, price_type').eq('id', id).maybeSingle(); if ((cur as { transaction?: string } | null)?.transaction === 'vente') body['transaction'] = 'vente'; else if ((cur as { price_type?: string } | null)?.price_type === 'jour') updates['price_type'] ??= 'jour'; }
   if ('price' in updates && (body['transaction'] ?? '') !== 'vente') updates['monthly_rent'] = updates['price'];
   if (updates['price_type'] === 'jour') updates['monthly_rent'] = null;
   updates['updated_at'] = new Date().toISOString();
@@ -156,6 +157,8 @@ router.delete('/properties/:id', requireMobileAuth, async (req, res) => {
   try {
     const { error } = await supabase.from('properties').delete().eq('id', id);
     if (error) throw error;
+    await import('../../integrations/partners.js').then(m => m.forgetProperty(id)).catch(e => console.warn('[immo] offre partenaire', e));
+    await import('../../integrations/mes-biens.js').then(m => m.forgetAsset(`immo:${id}`)).catch(() => {});
     res.json({ ok: true });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
@@ -334,7 +337,7 @@ async function loadCosts(): Promise<Record<string, Cost>> {
   try { return JSON.parse((await kvGet(COSTS_KEY)) ?? '{}') as Record<string, Cost>; } catch { return {}; }
 }
 async function patchCost(key: string, c: Cost): Promise<Cost> {
-  const all = await loadCosts();
+  const all = JSON.parse((await kvGetStrict(COSTS_KEY)) ?? '{}') as Record<string, Cost>;   // lecture en erreur = on n'écrit rien
   all[key] = { ...(all[key] ?? {}), ...c };
   await kvSet(COSTS_KEY, JSON.stringify(all));
   return all[key]!;
@@ -435,4 +438,6 @@ router.post('/direct-deal', requireMobileAuth, async (req, res) => {
   } catch (err) { res.status(500).json({ error: err instanceof Error ? err.message : String(err) }); }
 });
 
+/** Prix du propriétaire d'un bien (page IMMOBILIER) réglé depuis MES BIENS. */
+export const setPropertyCost = (id: string, cost: number | null) => patchCost(`p:${id}`, { cost, solo: true });
 export default router;

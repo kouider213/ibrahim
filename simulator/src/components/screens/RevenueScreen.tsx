@@ -89,7 +89,7 @@ export default function RevenueScreen({ actor = 'kouider' }: { actor?: string })
 
   return (
     <Screen toast={msg} header={<>
-      <PageHeader eyebrow="Finances" title="Chiffre d'affaires" subtitle={isHouari ? 'Tes locations et ton CA' : 'Mon bénéfice, la part des propriétaires, ce qui reste à récupérer'} />
+      <PageHeader eyebrow="Finances" title="Chiffre d'affaires" subtitle={isHouari ? 'Tes locations et ton CA' : 'Ton bénéfice et le reste à récupérer'} />
       <div style={{ padding: '0 16px 10px', display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <button onClick={prevMonth} aria-label="Mois précédent" style={navBtn(false)}>‹</button>

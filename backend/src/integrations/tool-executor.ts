@@ -6377,6 +6377,9 @@ async function updatePropertyTool(input: Record<string, unknown>): Promise<strin
   if (props.length > 1) return `⚠️ Plusieurs biens correspondent:\n${(props as any[]).map(p => `• ${p.title} (${p.city})`).join('\n')}\nPrécise lequel.`;
 
   const p = (props as any[])[0];
+  if (updates['title']) updates['name'] = updates['title'];   // 26/12 : même miroir que l'app (nom et loyer mensuel)
+  if (updates['price'] != null) { const { data: cur } = await supabase.from('properties').select('transaction, price_type').eq('id', p.id).maybeSingle(); if ((cur as any)?.transaction !== 'vente' && (cur as any)?.price_type !== 'jour') updates['monthly_rent'] = updates['price']; }
+  updates['updated_at'] = new Date().toISOString();
   const { error: upErr } = await supabase.from('properties').update(updates).eq('id', p.id);
   if (upErr) return `❌ Échec mise à jour: ${upErr.message}`;
   return `✅ "${p.title}" mis à jour sur le site (${Object.keys(updates).join(', ')}).`;
@@ -7202,6 +7205,8 @@ async function updateCarTool(input: Record<string, unknown>): Promise<string> {
   await refreshPricing();
 
   const car = data as { name: string; available: boolean; base_price: number; resale_price: number; maintenance_note: string | null };
+  if (updates['base_price'] !== undefined) await import('./partners.js').then(m => m.carPriceSet(carId!, car.resale_price, Number(car.base_price))).catch(() => {});
+  if (typeof updates['name'] === 'string') await import('./rental-rules.js').then(m => m.renameCarRule(carId!, updates['name'] as string)).catch(() => {});
   const lines = [
     `✅ ${car.name} mis à jour`,
     `📍 Statut: ${car.available ? '✅ DISPONIBLE' : car.maintenance_note?.startsWith('🔧') ? `🔧 EN RÉPARATION (${car.maintenance_note.replace(/^🔧\s*/, '')})` : `🔒 INDISPONIBLE${car.maintenance_note ? ` (${car.maintenance_note})` : ''}`}`,

@@ -76,7 +76,9 @@ export async function houariCarIds(): Promise<Set<string> | null> {
 export async function soloCarIds(): Promise<Set<string>> {
   try {
     const list = JSON.parse((await kvGet('partners:v1')) ?? '[]') as Array<{ share_karim?: boolean; offers?: Array<{ car_id?: string | null }> }>;
-    return new Set(list.filter(p => p.share_karim !== true).flatMap(p => (p.offers ?? []).map(o => o.car_id).filter((x): x is string => !!x)));
+    const own = JSON.parse((await kvGet('biens:v1')) ?? '{}') as { owners?: Record<string, { kind: string }> };   // 26/12 : sa propre voiture (MES BIENS) n'est jamais partagée
+    const mine = Object.entries(own.owners ?? {}).filter(([k, o]) => k.startsWith('car:') && o.kind !== 'partenaire').map(([k]) => k.slice(4));
+    return new Set([...mine, ...list.filter(p => p.share_karim !== true).flatMap(p => (p.offers ?? []).map(o => o.car_id).filter((x): x is string => !!x))]);
   } catch { return new Set(); }
 }
 

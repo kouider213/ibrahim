@@ -4,6 +4,7 @@ import { business, type CashEntry } from '../../services/api.ts';
 import { T, Screen, PageHeader, HeadBtn, Sheet, Field, inputStyle, Btn, Card, Badge, Empty, KpiGrid, Kpi, SectionTitle, Segmented, Chips, Avatar, tone } from '../ui/Kit.tsx';
 import { SkeletonCards } from '../ui/Premium.tsx';
 import { Ico } from '../ui/Icon.tsx';
+import { useLive, isQuiet } from '../ui/live.ts';
 
 const CATS = ['location', 'vente', 'immo', 'import', 'carburant', 'entretien', 'salaire', 'autre'];
 const CAT_ICON: Record<string, string> = { location: '🚗', vente: '🏷️', immo: '🏠', import: '🚢', carburant: '⛽', entretien: '🔧', salaire: '👷', autre: '📌' };
@@ -23,12 +24,13 @@ export default function CaisseScreen() {
   const flash = (m: string) => { setToast(m); setTimeout(() => setToast(''), 2500); };
 
   const load = useCallback(async () => {
-    setLoading(true);
+    if (!isQuiet()) setLoading(true);
     try { const r = await business.cashList(); setEntries(r.entries ?? []); setMonth(r.month ?? {}); }
     catch { setEntries([]); }
     finally { setLoading(false); }
   }, []);
   useEffect(() => { void load(); }, [load]);
+  useLive(load);
 
   const add = async () => {
     const amount = Number(f.amount);
@@ -52,7 +54,7 @@ export default function CaisseScreen() {
   const moisNom = new Date().toLocaleDateString('fr-FR', { month: 'long' });
 
   return (
-    <Screen toast={toast} header={<PageHeader eyebrow="Caisse" title="Caisse & compta" subtitle={`Entrées et sorties d'argent — ${moisNom}`} right={<HeadBtn icon="＋" label="Ajouter" onClick={() => setShow(true)} />} />}>
+    <Screen toast={toast} header={<PageHeader eyebrow="Caisse" title="Caisse & compta" subtitle={`Entrées et sorties, ${moisNom}`} right={<HeadBtn icon="＋" label="Ajouter" onClick={() => setShow(true)} />} />}>
       {curs.map(cur => {
         const m = month[cur] || { income: 0, expense: 0, balance: 0 };
         return (

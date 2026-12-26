@@ -7,6 +7,7 @@ import { T } from '../ui/Kit.tsx';
 import { StatStrip } from '../ui/Pro.tsx';
 import { Ico, Label } from '../ui/Icon.tsx';
 import { miniBtn } from '../ui/Kit.tsx';
+import { useLive } from '../ui/live.ts';
 
 const C = {
   bg: 'var(--dz-bg)', surface: 'var(--dz-card)', border: 'var(--dz-card-line)',
@@ -70,6 +71,7 @@ export default function DemarchageScreen({ onOpen }: { onOpen?: (page: string) =
     finally { setLoading(false); }
   }, []);
   useEffect(() => { void load(); }, [load]);
+  useLive(load);
 
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(''), 3500); };
   const act = async (fn: () => Promise<unknown>, ok: string) => {
@@ -105,7 +107,7 @@ export default function DemarchageScreen({ onOpen }: { onOpen?: (page: string) =
   return (
     <div style={{ height: '100%', overflowY: 'auto', background: C.bg, color: C.text, fontFamily: C.font, padding: '20px 16px calc(150px + env(safe-area-inset-bottom))' }}>
       <div style={{ margin: '-20px -16px 0' }}>
-        <Hero eyebrow="Dzaryx · Prospection" title="Démarchage" subtitle="Sociétés trouvées, mails envoyés, réponses et décideurs" />
+        <Hero eyebrow="Dzaryx · Prospection" title="Démarchage" subtitle="Sociétés trouvées, mails et réponses" />
       </div>
 
       {loading ? <SkeletonCards count={5} /> : !data ? (

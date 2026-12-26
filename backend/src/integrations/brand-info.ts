@@ -5,16 +5,16 @@ import { supabase } from './supabase.js';
  * WhatsApp, numéro algérien, adresse, RC / NIF. Lues ici pour que les PDF de Dzaryx (bon de réservation,
  * devis) les reprennent tout seuls dès qu'il les ajoute. Cache 10 min.
  */
-export interface BrandInfo { whatsapp: string; phone: string; address: string; legal: string; name: string; tax: string; rib: string; registered: boolean }
+export interface BrandInfo { whatsapp: string; phone: string; address: string; legal: string; name: string; tax: string; rib: string; registered: boolean; email: string }
 
-const FALLBACK: BrandInfo = { whatsapp: '+32 466 31 14 69', phone: '', address: 'Rue Derbouz Draoua Houari, Hay Badr, Oran 31300, Algérie', legal: '', name: 'FIK CONCIERGERIE', tax: '', rib: '', registered: false };
+const FALLBACK: BrandInfo = { whatsapp: '+32 466 31 14 69', phone: '', address: 'Rue Derbouz Draoua Houari, Hay Badr, Oran 31300, Algérie', legal: '', name: 'FIK CONCIERGERIE', tax: '', rib: '', registered: false, email: 'contact@fikconciergerie.com' };
 let cache: { at: number; info: BrandInfo } | null = null;
 export function clearBrandCache(): void { cache = null; }
 
 export async function getBrandInfo(): Promise<BrandInfo> {
   if (cache && Date.now() - cache.at < 10 * 60_000) return cache.info;
   try {
-    const { data } = await supabase.from('site_settings').select('whatsapp, phone, address, content').eq('id', 1).single();
+    const { data } = await supabase.from('site_settings').select('whatsapp, phone, address, email, content').eq('id', 1).single();
     const content = (data?.content ?? {}) as { rc?: string; nif?: string };
     const wa = String(data?.whatsapp ?? '').replace(/\D/g, '');
     const info: BrandInfo = {
@@ -22,7 +22,7 @@ export async function getBrandInfo(): Promise<BrandInfo> {
       phone: String(data?.phone ?? '').trim(),
       // « Houari » fait partie du nom de la rue : jamais de virgule avant
       address: String(data?.address || FALLBACK.address).replace(/Draoua\s*,\s*Houari/i, 'Draoua Houari'),
-      legal: '', name: FALLBACK.name, tax: '', rib: '', registered: false,
+      legal: '', name: FALLBACK.name, tax: '', rib: '', registered: false, email: String(data?.email ?? '').trim() || FALLBACK.email,
     };
     // 06/12 : fiche « Ma société » (company.ts) → raison sociale, forme, capital, RC, NIF, NIS, AI, carte AE sur TOUS les PDF
     const co = await import('./company.js');
@@ -33,6 +33,7 @@ export async function getBrandInfo(): Promise<BrandInfo> {
       info.tax = co.taxMention(c);
       info.rib = c.rib?.trim() ? `RIB ${c.rib.trim()}${c.banque ? ` (${c.banque.trim()})` : ''}` : '';
       info.registered = co.isRegistered(c);
+      if (c.emailPro?.trim()) info.email = c.emailPro.trim();
       if (c.siege?.trim()) info.address = c.siege.trim();
     } else {
       info.legal = [content.rc?.trim() && `RC ${content.rc.trim()}`, content.nif?.trim() && `NIF ${content.nif.trim()}`].filter(Boolean).join(' · ');

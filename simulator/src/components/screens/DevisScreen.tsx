@@ -117,13 +117,13 @@ export default function DevisScreen() {
     finally { setPdfBusy(false); }
   };
 
-  const LANGS = [{ id: 'fr', label: '🇫🇷 Français' }, { id: 'ar', label: '🇩🇿 Arabe' }, { id: 'en', label: '🇬🇧 Anglais' }];
+  const LANGS = [{ id: 'fr', label: 'Français' }, { id: 'ar', label: 'Arabe' }, { id: 'en', label: 'Anglais' }];
   const CURS = [{ id: 'DZD', label: 'DA' }, { id: 'EUR', label: '€' }, { id: 'USD', label: '$' }];
   const sel = cars.find(c => c.id === carId);
   const nDays = Math.max(1, Number(days) || 1);
 
   return (
-    <Screen toast={toast} header={<PageHeader eyebrow="Conciergerie" title="Devis instantané" subtitle="Voiture + logement + extras → PDF → WhatsApp en 1 tap" />}>
+    <Screen toast={toast} header={<PageHeader eyebrow="Conciergerie" title="Devis instantané" subtitle="Prêt en PDF, à envoyer sur WhatsApp" />}>
       <SectionTitle>Client</SectionTitle>
       <Card style={{ marginBottom: 16 }}>
         <Field label="Nom du client"><input value={name} onChange={e => setName(e.target.value)} placeholder="Ex : Samir Benali" style={inputStyle} /></Field>

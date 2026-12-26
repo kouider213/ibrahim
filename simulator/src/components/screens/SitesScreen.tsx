@@ -4,7 +4,8 @@ import { useState, useEffect, useCallback } from 'react';
 import { business, type ClientSiteRow, type SitesOverview, type SiteMessage, type SiteTarifs, type SitePack } from '../../services/api.ts';
 import { Hero, StatCard, SkeletonCards, SearchPill } from '../ui/Premium.tsx';
 import { Ico, Label } from '../ui/Icon.tsx';
-import { miniBtn } from '../ui/Kit.tsx';
+import { KpiGrid, miniBtn } from '../ui/Kit.tsx';
+import { useLive } from '../ui/live.ts';
 
 // Sites clients (FIK Sites) : démos depuis Google Maps → vrais sites, espace client du patron, abonnements payés à la
 // main, noms de domaine, réservations/messages reçus par les sites. Mêmes actions que l'outil vocal manage_client_site.
@@ -44,6 +45,7 @@ export default function SitesScreen() {
     finally { setLoading(false); }
   }, []);
   useEffect(() => { void load(); }, [load]);
+  useLive(load);
 
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(''), 5000); };
   const run = async (fn: () => Promise<{ message: string } | unknown>, ok?: string) => {
@@ -64,18 +66,18 @@ export default function SitesScreen() {
   return (
     <div style={{ height: '100%', overflowY: 'auto', background: C.bg, color: C.text, fontFamily: C.font, padding: '20px 16px calc(150px + env(safe-area-inset-bottom))' }}>
       <div style={{ margin: '-20px -16px 0' }}>
-        <Hero eyebrow="Dzaryx · FIK Sites" title="Sites clients" subtitle="Démos, vrais sites, abonnements, domaines et réservations" accent="#2f5bff" />
+        <Hero eyebrow="Dzaryx · FIK Sites" title="Sites clients" subtitle="Démos, sites en ligne et abonnements" accent="#2f5bff" />
       </div>
 
       {loading ? <SkeletonCards count={5} /> : !data ? (
         <div style={{ textAlign: 'center', padding: 30, color: C.muted, fontSize: 13.5 }}>Impossible de charger les sites. <button onClick={() => { setLoading(true); void load(); }} style={btn('rgba(var(--dz-ink-rgb),0.072)', C.text)}>Réessayer</button></div>
       ) : (<>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 7, marginBottom: 8 }}>
+        <KpiGrid cols={2}>
           <StatCard icon="🌐" value={String(st?.live ?? 0)} label="EN LIGNE" />
           <StatCard icon="⏸️" value={String(st?.paused ?? 0)} label="EN PAUSE" color={C.muted} />
           <StatCard icon="⏰" value={String(st?.late ?? 0)} label="RETARDS" color={C.red} />
           <StatCard icon="📨" value={String(st?.unread ?? 0)} label="MESSAGES" color={C.gold} />
-        </div>
+        </KpiGrid>
         <div style={{ fontSize: 13.5, color: C.muted, marginBottom: 16, textAlign: 'center' }}><Ico e="💰" />Revenus mensuels : <b style={{ color: C.accent }}>{mrr || '—'}</b></div>
 
         {data.tarifs && <TarifsSection t={data.tarifs} onEdit={changes => run(() => business.sitesTarifs(changes), '✅ Tarifs mis à jour')} />}

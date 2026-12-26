@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import { business } from '../../services/api.ts';
 import { T, Screen, PageHeader, Field, inputStyle, Btn, Card, KpiGrid, Kpi, SectionTitle, tone } from '../ui/Kit.tsx';
 import { Ico } from '../ui/Icon.tsx';
+import { contactNow } from '../../services/contact.ts';
 
 export default function NewsletterScreen() {
   const [active, setActive]   = useState<number | null>(null);
@@ -10,7 +11,7 @@ export default function NewsletterScreen() {
   const [showList, setShowList] = useState(false);
   const [title, setTitle]     = useState('');
   const [body, setBody]       = useState('');
-  const [testEmail, setTestEmail] = useState('doubakouider@gmail.com');
+  const [testEmail, setTestEmail] = useState(() => localStorage.getItem('dz:testmail') || contactNow().email);
   const [busy, setBusy]       = useState('');
   const [result, setResult]   = useState('');
   const [confirmAll, setConfirmAll] = useState(false);
@@ -38,11 +39,11 @@ export default function NewsletterScreen() {
   const ok = result.startsWith('✅');
 
   return (
-    <Screen header={<PageHeader eyebrow="Marketing" title="Newsletter" subtitle="Un mail à tous tes abonnés, traduit dans la langue de chacun" />}>
+    <Screen header={<PageHeader eyebrow="Marketing" title="Newsletter" subtitle="Un mail à tous, dans leur langue" />}>
       <KpiGrid cols={3}>
         <Kpi value={active ?? '—'} label="Abonnés actifs" />
-        <Kpi value={byLang('fr')} label="🇫🇷 Français" color={T.accent2} />
-        <Kpi value={byLang('ar') + byLang('en')} label="🇩🇿 🇬🇧 Autres" color={T.violet} />
+        <Kpi value={byLang('fr')} label="Français" color={T.accent2} />
+        <Kpi value={byLang('ar') + byLang('en')} label="Autres" color={T.violet} />
       </KpiGrid>
 
       <SectionTitle>Nouvelle campagne</SectionTitle>
@@ -51,7 +52,7 @@ export default function NewsletterScreen() {
         <Field label="Message" hint="Texte simple — traduit automatiquement pour chaque abonné">
           <textarea value={body} onChange={e => setBody(e.target.value)} rows={8} style={area} />
         </Field>
-        <Field label="Adresse pour le test"><input value={testEmail} onChange={e => setTestEmail(e.target.value)} type="email" style={inputStyle} /></Field>
+        <Field label="Adresse pour le test"><input value={testEmail} onChange={e => (setTestEmail(e.target.value), localStorage.setItem('dz:testmail', e.target.value.trim()))} type="email" style={inputStyle} /></Field>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <Btn color={T.warn} disabled={!!busy} onClick={() => void send(true)} style={{ width: '100%' }}>{busy === 'test' ? 'Envoi…' : '✉️ M\'envoyer un test d\'abord'}</Btn>
           {!confirmAll ? (

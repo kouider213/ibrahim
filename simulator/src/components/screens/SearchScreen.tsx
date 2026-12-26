@@ -34,7 +34,7 @@ export default function SearchScreen({ onOpen }: { onOpen?: (p: string) => void 
 
   return (
     <Screen header={<>
-      <PageHeader eyebrow="Recherche" title="Tout chercher" subtitle="Clients, réservations, voitures, biens, dossiers, demandes" />
+      <PageHeader eyebrow="Recherche" title="Tout chercher" subtitle="Clients, réservations, voitures, biens" />
       <div style={{ padding: '0 16px 8px', position: 'relative' }}>
         <span style={{ position: 'absolute', left: 30, top: 14, fontSize: 16, opacity: 0.7 }}>🔍</span>
         <input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Nom, voiture, référence…" style={{ ...inputStyle, paddingLeft: 42 }} />

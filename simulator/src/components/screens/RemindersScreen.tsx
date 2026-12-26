@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { business, type SmartReminder } from '../../services/api.ts';
+import { useLive, isQuiet } from '../ui/live.ts';
 
 const PRI_COL   = { HIGH: '#e0304f', MEDIUM: '#b86e00', LOW: 'rgba(var(--dz-ink-rgb),0.16)' } as const;
 const PRI_BG    = { HIGH: '#e0304f10', MEDIUM: '#b86e0010', LOW: 'rgba(var(--dz-ink-rgb),0.02)' } as const;
@@ -13,13 +14,14 @@ export default function RemindersScreen({ actor = 'kouider' }: { actor?: string 
   const [dismissed, setDis] = useState<Set<string>>(new Set());
 
   const load = async () => {
-    setLoad(true);
+    if (!isQuiet()) setLoad(true);
     try { setRem((await business.fetchReminders()).reminders ?? []); }
     catch { setRem([]); }
     finally { setLoad(false); }
   };
 
   useEffect(() => { void load(); }, []);
+  useLive(load);
 
   const dismiss = async (id: string) => {
     setDis(d => new Set([...d, id]));

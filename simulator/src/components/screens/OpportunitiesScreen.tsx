@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, type CSSProperties } from 'react';
 import { business, type OpportunitiesReport, type Opportunity } from '../../services/api.ts';
 import { Hero } from '../ui/Premium.tsx';
 import { Ico, Icon, splitEmoji } from '../ui/Icon.tsx';
+import { Sheet } from '../ui/Kit.tsx';
 
 const C = {
   bg: 'var(--dz-bg)', surface: 'var(--dz-surface)', surface2: 'var(--dz-surface2)', border: 'rgba(var(--dz-ink-rgb),0.15)',
@@ -98,7 +99,7 @@ export default function OpportunitiesScreen({ onAsk }: { onAsk?: (prompt: string
 
   return (
     <div style={{ height: '100%', overflowY: 'auto', background: C.bg, color: C.text, fontFamily: C.font, position: 'relative' }}>
-      <Hero eyebrow="Dzaryx · Veille" title="Opportunités" accent={C.gold} subtitle="Tout le business algérien : auto · immo · devises · investissement · aides · lois" />
+      <Hero eyebrow="Dzaryx · Veille" title="Opportunités" accent={C.gold} subtitle="Les bonnes affaires en Algérie" />
 
       {/* Carte synthèse + actualiser */}
       <div style={{ margin: '0 18px 12px', background: 'var(--dz-card)', border: '1px solid var(--dz-card-line)', borderRadius: 18, padding: 16 }}>
@@ -166,15 +167,12 @@ export default function OpportunitiesScreen({ onAsk }: { onAsk?: (prompt: string
 
       {/* Modal lecture complète */}
       {sel && (
-        <div onClick={() => setSel(null)} style={{ position: 'absolute', inset: 0, zIndex: 35, background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(6px)', display: 'flex', alignItems: 'flex-end' }}>
-          <div onClick={e => e.stopPropagation()} style={{ width: '100%', background: C.surface, borderRadius: '22px 22px 0 0', border: `1px solid ${C.border}`, padding: '20px 18px 28px', maxHeight: '88%', overflowY: 'auto' }}>
-            <div style={{ width: 38, height: 4, borderRadius: 2, background: C.border, margin: '0 auto 16px' }} />
+        <Sheet title={sel.title} onClose={() => setSel(null)}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
               <OppIcon e={(OPP_META[sel.category] ?? OPP_META.marche).icon} size={22} />
               <span style={{ fontSize: 12.5, fontWeight: 620, color: URG_COL[sel.urgency] ?? C.muted, background: `${URG_COL[sel.urgency] ?? C.muted}1f`, padding: '3px 9px', borderRadius: 20 }}>{URG_LABEL[sel.urgency]}</span>
               <span style={{ fontSize: 12.5, color: C.muted, marginLeft: 'auto' }}>{(OPP_META[sel.category] ?? OPP_META.marche).label}</span>
             </div>
-            <div style={{ fontSize: 19, fontWeight: 620, marginBottom: 14, lineHeight: 1.3 }}>{sel.title}</div>
             <div style={{ fontSize: 14, color: C.text, lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{sel.detail}</div>
             {sel.action && (
               <div style={{ marginTop: 16, padding: 14, borderRadius: 14, background: `color-mix(in srgb, ${C.gold} 6%, transparent)`, border: `1px solid color-mix(in srgb, ${C.gold} 20%, transparent)` }}>
@@ -186,9 +184,7 @@ export default function OpportunitiesScreen({ onAsk }: { onAsk?: (prompt: string
               <button onClick={() => { onAsk(buildAskPrompt(sel)); setSel(null); }} style={{ width: '100%', marginTop: 18, padding: 14, borderRadius: 13, border: 'none', background: `linear-gradient(135deg, ${C.gold}, ${C.goldSoft})`, color: 'var(--dz-text)', fontFamily: C.font, fontSize: 14, fontWeight: 620, cursor: 'pointer' }}><Ico e="🤖" />Demander à Dzaryx d'approfondir</button>
             )}
             <button onClick={() => toggleFav(sel)} style={{ width: '100%', marginTop: 10, padding: 13, borderRadius: 13, border: `1px solid ${isFav(sel) ? C.gold : C.border}`, background: isFav(sel) ? `color-mix(in srgb, ${C.gold} 10%, transparent)` : 'transparent', color: isFav(sel) ? C.goldSoft : C.muted, fontFamily: C.font, fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>{isFav(sel) ? '★ Retirer des favoris' : '☆ Mettre en favori'}</button>
-            <button onClick={() => setSel(null)} style={{ width: '100%', marginTop: 10, padding: 13, borderRadius: 13, border: `1px solid ${C.border}`, background: 'transparent', color: C.muted, fontFamily: C.font, fontSize: 14, cursor: 'pointer' }}>Fermer</button>
-          </div>
-        </div>
+        </Sheet>
       )}
     </div>
   );

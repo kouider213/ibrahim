@@ -341,6 +341,7 @@ async function applyPricesAction(input: Record<string, unknown>): Promise<string
   for (const c of changed) {
     const { error } = await supabase.from('cars').update({ resale_price: c.client, base_price: c.owner }).eq('id', c.id);
     if (error) return `❌ Erreur sur ${c.name} : ${error.message} (les voitures précédentes sont déjà modifiées).`;
+    await import('./partners.js').then(m => m.carPriceSet(c.id, c.client, c.owner)).catch(() => {});
   }
   await (await import('../config/pricing.js')).refreshPricing();
   return `✅ Prix mis à jour partout (site + admin + app + Carte live + partenaires + grille Dzaryx) :\n${preview}`;

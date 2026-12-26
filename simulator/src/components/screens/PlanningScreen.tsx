@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { apiFetch, getSimActor } from '../../services/api.ts';
 import { T, tone, PageHeader, Screen, SectionTitle, Btn, Sheet, Field, inputStyle, Badge, Empty, Card, Kpi, KpiGrid, money, HeadBtn } from '../ui/Kit.tsx';
 import { SkeletonCards } from '../ui/Premium.tsx';
+import { useLive } from '../ui/live.ts';
 
 // PLANNING HAUTE SAISON (01/12) : chaque voiture sur une ligne, chaque jour en colonne. Doubles réservations en rouge,
 // paiement de chaque location (vert payé / orange acompte / gris rien), hors dispo hachuré, trous, remplissage par jour,
@@ -45,6 +46,7 @@ export default function PlanningScreen() {
     apiFetch<Planning>('/api/planning').then(x => { setP(x); setErr(''); }).catch(e => setErr(errMsg(e)));
   }, []);
   useEffect(() => { load(); }, [load]);
+  useLive(load);
 
   const post = async (path: string, body: object, label: string) => {
     setBusy(label);

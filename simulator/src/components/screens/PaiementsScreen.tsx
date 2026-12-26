@@ -4,7 +4,8 @@ import { useState, useEffect, useCallback } from 'react';
 import { business, type BillingRow, type BillingOverview } from '../../services/api.ts';
 import { Hero, StatCard, SkeletonCards } from '../ui/Premium.tsx';
 import { Ico } from '../ui/Icon.tsx';
-import { T, Toggle, miniBtn } from '../ui/Kit.tsx';
+import { KpiGrid, T, Toggle, miniBtn } from '../ui/Kit.tsx';
+import { useLive } from '../ui/live.ts';
 
 // « À PAYER » : tout ce qu'il faut payer pour garder Dzaryx actif. Railway et le domaine sont lus en direct,
 // le reste se remplit ici (date, montant, solde après recharge). Dzaryx prévient à J-7, J-3, J-1, le jour J.
@@ -43,6 +44,7 @@ export default function PaiementsScreen() {
     finally { setLoading(false); }
   }, []);
   useEffect(() => { void load(); }, [load]);
+  useLive(load);
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(''), 3500); };
   const act = async (fn: () => Promise<{ message?: string }>) => {
     try { const r = await fn(); say(r.message ?? 'Fait'); await load(); } catch (e) { say(`❌ ${errText(e)}`); }
@@ -60,11 +62,11 @@ export default function PaiementsScreen() {
       <Hero eyebrow="Dzaryx · Abonnements" title="À payer" subtitle="Tout ce qu'il faut payer pour garder Dzaryx actif" accent={C.gold} />
       <div style={{ padding: '0 14px' }}>
         {loading && !data ? <SkeletonCards /> : (<>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 7, marginBottom: 14 }}>
+          <KpiGrid cols={3}>
             <StatCard icon="⚠️" value={String(urgent.length)} label="À REGARDER" color={urgent.length ? C.red : C.accent} />
             <StatCard icon="❔" value={String(unknown.length)} label="DATE À REMPLIR" color={C.gold} />
             <StatCard icon="🧠" value={data?.claudeSpent7d != null ? `${data.claudeSpent7d.toFixed(1).replace('.', ',')} $` : '—'} label="CLAUDE 7 JOURS" color="#2f5bff" />
-          </div>
+          </KpiGrid>
 
           <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 18, padding: 15, marginBottom: 10, fontSize: 13.5, lineHeight: 1.5 }}>
             <div style={{ fontWeight: 620, fontSize: 14.5, marginBottom: 4 }}>Le minimum obligatoire</div>

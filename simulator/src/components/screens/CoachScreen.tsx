@@ -12,7 +12,7 @@ export default function CoachScreen({ onAsk }: { onAsk: (prompt: string) => void
   const pick = (t: Tab) => { setTab(t); try { localStorage.setItem('dz:coach_tab', t); } catch { /* ignore */ } };
   return (
     <Screen header={<>
-      <PageHeader eyebrow="Dzaryx · privé" title="🏆 Coach de vie" subtitle="Devenir un grand businessman, et une meilleure version de toi, chaque jour." />
+      <PageHeader eyebrow="Dzaryx · privé" title="🏆 Coach de vie" subtitle="Un peu meilleur chaque jour" />
       <div style={{ padding: '0 12px 8px' }}>
         <Segmented<Tab> items={[{ id: 'coach', label: '🏆 Grand Coach' }, { id: 'vie', label: '🧭 Ma vie' }]} value={tab} onChange={pick} />
       </div>

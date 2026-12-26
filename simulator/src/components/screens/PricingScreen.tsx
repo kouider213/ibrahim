@@ -38,7 +38,7 @@ export default function PricingScreen() {
   const up = all.filter(x => x.s.pct > 0).length, down = all.filter(x => x.s.pct < 0).length;
 
   return (
-    <Screen header={<PageHeader eyebrow="Tarification" title="Prix conseillés" subtitle="Selon l'occupation de chaque voiture et la saison — tu décides" />}>
+    <Screen header={<PageHeader eyebrow="Tarification" title="Prix conseillés" subtitle="Selon l'occupation et la saison" />}>
       {summer && <Card accent={T.warn} style={{ marginBottom: 14 }}><div style={{ fontSize: 14, color: T.warn, lineHeight: 1.5 }}>☀️ <b>Période forte</b> (été / diaspora) — hausses conseillées sur les voitures demandées.</div></Card>}
       <KpiGrid cols={3}>
         <Kpi value={up} label="À augmenter" color={T.warn} />

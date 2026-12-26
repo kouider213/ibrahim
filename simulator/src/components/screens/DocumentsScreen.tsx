@@ -56,7 +56,7 @@ export default function DocumentsScreen() {
   };
 
   return (
-    <Screen header={<PageHeader eyebrow="Base clients" title="Documents" subtitle="Pièces d'identité, contrats PDF, lecture automatique" />}>
+    <Screen header={<PageHeader eyebrow="Base clients" title="Documents" subtitle="Pièces d'identité et contrats" />}>
       {/* Visionneuse plein écran */}
       {viewDoc && createPortal(
         <div onClick={() => setViewDoc(null)} style={{ position: 'fixed', inset: 0, zIndex: 2000, background: 'var(--dz-bg)', display: 'flex', flexDirection: 'column', fontFamily: T.font, color: T.text }}>

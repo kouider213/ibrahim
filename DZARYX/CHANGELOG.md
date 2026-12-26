@@ -3,6 +3,16 @@
 - Vraie cause (`guardian-ops.ts`) : « je suis encore… » comptait comme un reproche. `isReproach()` : « encore » et « oublié » ne comptent que s'ils visent Dzaryx.
 - `critique()` : chaque bug ou règle doit citer une phrase réelle de Kouider, vérifiée par le code (`quotedByKouider`) ; un changement de sujet ou un résumé n'est plus un bug. La phrase est jointe à la tâche. Test `auto-critique.test.ts`.
 
+## 2026-12-26 (2) — Une modification change vraiment tout ; Société, Biens, Partenaires et Gestion refaits (app v437)
+- **Propriétaire** : une seule action (`setOwner`, `mes-biens.ts`) utilisée par PARC, IMMOBILIER, MES BIENS et Telegram. Avant, « À moi » dans le PARC ne faisait rien et chaque page notait le sien. L'ancien prix propriétaire revient si la voiture retourne chez le partenaire.
+- **Partenaires** : nom, prix, statut et photo d'un logement suivent la fiche IMMOBILIER ; prix écrit à la main = prix fixe (la commission ne l'écrase plus) ; bien supprimé = offre retirée.
+- **Ma société** : WhatsApp, téléphone, email, adresse et réseaux réglables, repris par le site, les bons, les factures et Dzaryx (`setContact`, `services/contact.ts`).
+- **Mes biens** : tout se modifie et s'efface (dépense, recette, papier, note, valeur).
+- **Gestion de biens** : trois onglets, fiche enregistrée d'un bouton ; nombre de biens changé après signature → commission de la grille.
+- **Sécurité** : base en panne = écriture refusée (avant, une lecture ratée pouvait vider partenaires, biens ou réglages du site) ; une écriture à la fois.
+- **App** : `useLive` recharge la page au retour dans l'app, jamais pendant une saisie ; bandes de chiffres, sous-titres et recherches uniformes. Fiche logement : « Enregistrer » n'est plus caché par la barre du bas.
+- Test `proprietaires.test.ts` (base en mémoire).
+
 ## 2026-12-26 — LANGUES et ACHAT-REVENTE refaits, toute l'app plus sobre (app v436)
 - **Langues** : leçon et conversation en plein écran (`components/langues/`), semaine réelle, parcours avec la mémoire de chaque phrase, prochaine révision sous chaque bouton. Conversation : 3 objectifs cochés au fur et à mesure, « Que dire ? » (2 idées), 4 situations de plus (téléphone, aéroport, magasin, école). Carnet : « Comment on dit ? », garder ou enlever une phrase, mots que le micro ne reconnaît pas (jamais présenté comme une faute d'accent). Routes `/api/langues/idees|dire|garder|oublier`. Les numéros des cartes ne changent pas.
 - **Correction** : « comment on dit je cherche ? » gardait la traduction de la question entière → garde seulement « busco ».

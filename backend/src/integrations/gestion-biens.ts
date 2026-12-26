@@ -5,7 +5,7 @@
 //  - simulateur : ce que le propriétaire gagne par mois / an, ce que FIK touche (argument de vente chiffré)
 //  - message prêt (FR / darija latin / arabe) + suivi des propriétaires intéressés (app_kv « gestion:prospects »)
 // Aucun nom ni numéro réel dans ce fichier (dépôt public).
-import { kvGet, kvSet } from './app-store.js';
+import { kvGet, kvGetStrict, kvSet } from './app-store.js';
 
 export interface Grille {
   pct: number;              // commission courte durée, % des loyers encaissés
@@ -43,7 +43,7 @@ export async function grille(): Promise<Grille> {
   try { return { ...DEFAULT_GRILLE, ...(JSON.parse((await kvGet(KEY)) ?? '{}') as Partial<Grille>) }; } catch { return { ...DEFAULT_GRILLE }; }
 }
 export async function saveGrille(patch: Partial<Grille>): Promise<Grille> {
-  const g = { ...(await grille()), ...patch };
+  const g: Grille = { ...DEFAULT_GRILLE, ...(JSON.parse((await kvGetStrict(KEY)) ?? '{}') as Partial<Grille>), ...patch };
   g.pct = clampPct(g.pct, DEFAULT_GRILLE.pct); g.pctMulti = clampPct(g.pctMulti, g.pct); g.multiFrom = Math.max(2, Math.round(Number(g.multiFrom) || 3));
   g.inclus = (g.inclus ?? []).map(s => String(s).trim()).filter(Boolean).slice(0, 15);
   await kvSet(KEY, JSON.stringify(g));
@@ -145,28 +145,38 @@ export interface Prospect { chat: string; text: string; at: string; updated: str
 export async function prospects(): Promise<Prospect[]> {
   try { return (JSON.parse((await kvGet(PKEY)) ?? '[]') as Prospect[]).sort((a, b) => b.updated.localeCompare(a.updated)); } catch { return []; }
 }
+/** 26/12 : pour écrire, une lecture en erreur arrête tout (sinon la liste entière serait remplacée), et une écriture à la fois. */
+const loadP = async (): Promise<Prospect[]> => JSON.parse((await kvGetStrict(PKEY)) ?? '[]') as Prospect[];
+let queue: Promise<unknown> = Promise.resolve();
+const oneByOne = <T>(f: () => Promise<T>): Promise<T> => { const r = queue.then(f, f); queue = r.catch(() => {}); return r; };
 const saveP = (l: Prospect[]) => kvSet(PKEY, JSON.stringify(l.slice(0, 200)));
 const pkey = (s: string) => s.replace(/\D/g, '').slice(-9) || s.toLowerCase().trim();
 
 /** Appelé à chaque message WhatsApp d'un propriétaire (onWaNew) : crée / met à jour sa carte. */
-export async function recordProspect(chat: string, text: string, source = 'whatsapp'): Promise<void> {
-  const l = await prospects(), now = new Date().toISOString(), k = pkey(chat);
+export const recordProspect = (chat: string, text: string, source = 'whatsapp'): Promise<void> => oneByOne(async () => {
+  const l = await loadP(), now = new Date().toISOString(), k = pkey(chat);
   const p = l.find(x => pkey(x.chat) === k);
   const n = text.match(/(\d+)\s*(appartements?|apparts?|biens?|logements?|f\d)/i);
   if (p) { p.text = text.slice(0, 600); p.updated = now; if (n) p.biens = Number(n[1]); if (p.status === 'offre envoyée') p.status = 'en discussion'; }
   else l.push({ chat, text: text.slice(0, 600), at: now, updated: now, status: 'nouveau', source, ...(n ? { biens: Number(n[1]) } : {}) });
   await saveP(l);
-}
-export async function updateProspect(chat: string, patch: Partial<Pick<Prospect, 'status' | 'biens' | 'note'>>): Promise<Prospect | null> {
-  const l = await prospects(), p = l.find(x => pkey(x.chat) === pkey(chat));
+});
+export const updateProspect = (chat: string, patch: Partial<Pick<Prospect, 'status' | 'biens' | 'note' | 'text'>>): Promise<Prospect | null> => oneByOne(async () => {
+  const l = await loadP(), p = l.find(x => pkey(x.chat) === pkey(chat));
   if (!p) return null;
-  const signing = patch.status === 'signé' && p.status !== 'signé';
+  const wasBiens = p.biens ?? 1, signing = patch.status === 'signé' && p.status !== 'signé';
   Object.assign(p, patch, { updated: new Date().toISOString() });
   await saveP(l);
+  // 26/12 : déjà signé et son nombre de biens change → sa commission suit la grille, sauf si Kouider l'a réglée à la main
+  if (!signing && p.status === 'signé' && patch.biens && patch.biens !== wasBiens) await (async () => {
+    const P = await import('./partners.js'), g = await grille(), x = (await P.listPartners()).find(y => y.name === p.chat || samePhone(y.phone, p.chat));
+    if (x && x.commission_pct === pctFor(g, wasBiens) && pctFor(g, patch.biens!) !== x.commission_pct) await P.upsertPartner({ commission_pct: pctFor(g, patch.biens!) }, x.id);
+  })().catch(e => console.warn('[gestion] commission', e));
   if (signing) await signedToPartner(p).catch(e => console.warn('[gestion] partenaire', e));
   return p;
-}
+});
 
+const samePhone = (a: string | undefined, b: string) => { const d = b.replace(/\D/g, ''); return d.length >= 9 && (a ?? '').replace(/\D/g, '').endsWith(d.slice(-9)); };
 /** 04/12 : propriétaire SIGNÉ → fiche PARTENAIRE (commission = grille, dégressif selon le nombre de biens) : ses appartements
  *  s'ajoutent ensuite comme offres « immobilier » et chaque location se note avec 💰 Vendre (bénéfice + ce qu'on lui doit). */
 async function signedToPartner(p: Prospect): Promise<void> {
@@ -183,7 +193,7 @@ export async function isProspect(chat: string): Promise<boolean> {
   const k = pkey(chat);
   return (await prospects()).some(x => pkey(x.chat) === k && x.status !== 'signé' && x.status !== 'perdu');
 }
-export async function deleteProspect(chat: string): Promise<void> { await saveP((await prospects()).filter(x => pkey(x.chat) !== pkey(chat))); }
+export async function deleteProspect(chat: string): Promise<void> { await oneByOne(async () => saveP((await loadP()).filter(x => pkey(x.chat) !== pkey(chat)))); }
 
 // ── Outil du cerveau ───────────────────────────────────────────────────────────────────────────────────────
 export const gestionTool = {

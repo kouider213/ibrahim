@@ -4,6 +4,7 @@ import { business, type SaleVehicle, type SiteProperty, type OpportunitiesReport
 import { Hero } from '../ui/Premium.tsx';
 import { Segmented } from '../ui/Kit.tsx';
 import { Ico, Label } from '../ui/Icon.tsx';
+import { useLive, isQuiet } from '../ui/live.ts';
 
 const OPP_META: Record<string, { icon: string; label: string }> = {
   location: { icon: '🔑', label: 'Location' },
@@ -90,7 +91,7 @@ export default function DealsScreen() {
   const flash = (m: string) => { setToast(m); setTimeout(() => setToast(''), 2500); };
 
   const load = async () => {
-    setLoad(true);
+    if (!isQuiet()) setLoad(true);
     try {
       const [v, p] = await Promise.all([
         business.fetchVehiclesForSale().catch(() => ({ vehicles: [] as SaleVehicle[] })),
@@ -101,6 +102,7 @@ export default function DealsScreen() {
     } finally { setLoad(false); }
   };
   useEffect(() => { void load(); }, []);
+  useLive(load);
 
   const addFiles = async (files: File[]) => {
     if (!files.length) return;
@@ -146,7 +148,7 @@ export default function DealsScreen() {
   return (
     <div style={{ height: '100%', overflowY: 'auto', background: C.bg, color: C.text, fontFamily: C.font, position: 'relative' }}>
       {/* Hero */}
-      <Hero eyebrow="Dzaryx · Trading" title="Achat & Revente" accent={C.gold} subtitle="Voitures & biens · synchro fikconciergerie.com" />
+      <Hero eyebrow="Dzaryx · Trading" title="Achat & Revente" accent={C.gold} subtitle="Voitures et biens, sur le site aussi" />
 
       {/* Segments */}
       <div style={{ margin: '0 18px 14px' }}>

@@ -19,15 +19,15 @@ export default function ForecastScreen() {
   const avg3 = f && f.total ? Math.round(f.total / 4) : 0;
 
   return (
-    <Screen header={<PageHeader eyebrow="Prévision" title="Saison diaspora" subtitle="Quand la demande monte — pour préparer la flotte et les prix" />}>
+    <Screen header={<PageHeader eyebrow="Prévision" title="Saison diaspora" subtitle="Quand la demande monte dans l'année" />}>
       {loading ? <SkeletonCards count={3} height={110} /> : !f ? <Empty icon="📉" title="Prévision indisponible" text="Réessaie dans un moment." /> : (
         <>
           <DiasporaCampaign />
           {f.summerSoon && <Card accent={T.warn} style={{ marginBottom: 14 }}><div style={{ fontSize: 14, color: T.warn, lineHeight: 1.5 }}>☀️ <b>L'été approche</b> — pic diaspora juillet/août. Bloque les voitures clés et monte les prix sur les périodes fortes.</div></Card>}
           <KpiGrid cols={3}>
-            <Kpi value={f.peaks[0] ?? '—'} label="Mois le plus fort" color={T.warn} />
-            <Kpi value={nextSum} label="Résas sur 3 mois*" color={nextSum >= avg3 ? T.ok : T.accent2} sub={nextSum >= avg3 ? 'période haute' : 'période calme'} />
-            <Kpi value={f.total} label="Résas analysées" />
+            <Kpi value={f.peaks[0] ?? '—'} label="Mois fort" color={T.warn} />
+            <Kpi value={nextSum} label="3 mois*" color={nextSum >= avg3 ? T.ok : T.accent2} sub={nextSum >= avg3 ? 'période haute' : 'période calme'} />
+            <Kpi value={f.total} label="Analysées" />
           </KpiGrid>
 
           <SectionTitle>Réservations par mois</SectionTitle>
