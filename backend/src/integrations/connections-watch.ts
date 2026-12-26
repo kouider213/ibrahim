@@ -11,7 +11,7 @@ interface ConnState { down?: number; fails: number; lastAlert?: number; alerts: 
 const KEY = 'conn:watch';
 const REMIND_MS = 2 * 3600_000;
 
-type Check = { id: string; label: string; every?: number; need?: number; how: string; test: () => Promise<{ ok: boolean; info?: string }> };
+type Check = { id: string; label: string; every?: number; need?: number; how: string; title?: string; remind?: number; test: () => Promise<{ ok: boolean; info?: string }> };
 
 const CHECKS: Check[] = [
   {
@@ -20,11 +20,18 @@ const CHECKS: Check[] = [
     test: async () => {
       const { isCloudPcOnline, cloudEmit } = await import('../actions/handlers/cloudpc-relay.js');
       if (isCloudPcOnline()) {
-        const s = await cloudEmit<{ ok: boolean; logged_in?: boolean }>('cloud:wa', { action: 'status' }, 30_000).catch(() => null);
-        if (s?.ok) { await kvSet('wa:web:logged_in', s.logged_in ? '1' : '0'); return { ok: !!s.logged_in }; }
+        const s = await cloudEmit<{ ok: boolean; logged_in?: boolean; number?: string | null }>('cloud:wa', { action: 'status' }, 30_000).catch(() => null);
+        if (s?.ok) { await (await import('./wa-number.js')).noteWaState(!!s.logged_in, s.number); return { ok: !!s.logged_in }; }
       }
       return { ok: (await kvGet('wa:web:logged_in')) !== '0' };
     },
+  },
+  {
+    // 26/12 : numéro changé dans MA SOCIÉTÉ mais pas sur le PC cloud (ou l'inverse) → les clients écrivent dans le vide
+    id: 'wa-numero', label: 'Le bon numéro WhatsApp', need: 2, remind: 24 * 3600_000,
+    title: 'Le WhatsApp que je lis n\'est pas le numéro que tes clients voient.',
+    how: 'Ouvre MA SOCIÉTÉ → WhatsApp dans l\'app et suis les 3 étapes (ou dis « connecte mon nouveau numéro »). Sans ça je ne vois pas les messages envoyés au numéro affiché.',
+    test: async () => ({ ok: (await (await import('./wa-number.js')).waLink()).same !== false }),
   },
   {
     id: 'cloudpc', label: 'Le PC cloud (WhatsApp, navigateur)', need: 2,
@@ -91,7 +98,7 @@ export async function jobConnectionsWatch(): Promise<string> {
     s.checkedAt = Date.now();
     const r = await Promise.race([c.test(), new Promise<{ ok: boolean }>(res => setTimeout(() => res({ ok: true }), 60_000))]).catch(() => ({ ok: true }));
     if (r.ok) {
-      if (s.down && s.alerts > 0) await tell(`✅ ${c.label} : c'est reconnecté (coupé pendant ${since(s.down)}).`);
+      if (s.down && s.alerts > 0) await tell(c.title ? `✅ ${c.label} : c'est réglé.` : `✅ ${c.label} : c'est reconnecté (coupé pendant ${since(s.down)}).`);
       state[c.id] = { fails: 0, alerts: 0, checkedAt: s.checkedAt };
       continue;
     }
@@ -99,13 +106,13 @@ export async function jobConnectionsWatch(): Promise<string> {
     s.down ??= Date.now();
     out.push(c.id);
     const first = s.alerts === 0 && s.fails >= (c.need ?? 1);
-    const remind = s.alerts > 0 && daytime && Date.now() - (s.lastAlert ?? 0) >= REMIND_MS;
+    const remind = s.alerts > 0 && daytime && Date.now() - (s.lastAlert ?? 0) >= (c.remind ?? REMIND_MS);
     if (first || remind) {
       // Il se répare seul quand c'est possible (code WhatsApp, lien Google, relance côté VPS) — Kouider 27/10
       const fix = first ? await import('./guardian-ops.js').then(m => m.tryAutoRepair(c.id)).catch(() => '') : '';
       await tell(first
-        ? `⚠️ ${c.label} est déconnecté.\n${fix || c.how}`
-        : `🔔 Rappel : ${c.label} est toujours déconnecté (depuis ${since(s.down)}).\n${c.how}`);
+        ? `⚠️ ${c.title ?? `${c.label} est déconnecté.`}\n${fix || c.how}`
+        : `🔔 Rappel (depuis ${since(s.down)}) : ${c.title ?? `${c.label} est toujours déconnecté.`}\n${c.how}`);
       s.alerts++; s.lastAlert = Date.now();
     }
     state[c.id] = s;

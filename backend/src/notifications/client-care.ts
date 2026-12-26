@@ -6,6 +6,7 @@
 // - fidélité : à partir de la 3e location, -LOYALTY_DISCOUNT % (signalé à chaque nouvelle réservation + message prêt
 //   au client après sa 2e location terminée, dans jobReviewWhatsapp)
 // - jobFlashOffer : voiture libre le week-end qui vient → offre flash prête pour les anciens clients de ce type de voiture
+import { isOwnWa } from '../integrations/rental-rules.js';
 import { supabase } from '../integrations/supabase.js';
 import { kvGet, kvSet } from '../integrations/app-store.js';
 import { emitProactive } from './mobile-push.js';
@@ -22,7 +23,7 @@ const phoneKey = (p?: string | null) => { const d = (p ?? '').replace(/\D/g, '')
 
 /** 16/12 : clients de test (« 1340101104104 »), numéro de FIK saisi à la place du client → pas de lien. */
 export function realPhone(d: string): boolean {
-  if (d.length < 9 || d.length > 14 || d.startsWith('0') || d.endsWith('466311469')) return false;
+  if (d.length < 9 || d.length > 14 || d.startsWith('0') || isOwnWa(d)) return false;
   if (d.startsWith('213')) return /^213[5-7]\d{8}$/.test(d);
   if (d.startsWith('33') || d.startsWith('32')) return d.length === 11 || (d.startsWith('32') && d.length === 10);
   return d.startsWith('1') ? d.length === 11 : true;

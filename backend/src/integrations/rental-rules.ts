@@ -18,7 +18,9 @@ let pcars = new Map<string, OfferCond & { name: string }>();
 let names = new Map<string, string>();   // nom des voitures, seulement quand plusieurs villes sont ouvertes
 /** Numéro WhatsApp de FIK écrit dans les textes ; changé dans les réglages du site → il suit partout. */
 const FIK_WA = '32466311469';
-let mainWa = FIK_WA;
+let mainWa = FIK_WA, mainAddr = '', mainEmail = '', oldWa: string[] = [];
+const FIK_EMAIL = 'contact@fikconciergerie.com';
+export const OLD_WA_KEY = 'wa:own:old';
 let cur: RentalRules = DEFAULT_RULES, at = 0, busy: Promise<RentalRules> | null = null;
 const ageOk = (v: unknown): number | undefined => { const n = Math.round(Number(v)); return v != null && v !== '' && n >= 18 && n <= 80 ? n : undefined; };
 
@@ -57,9 +59,12 @@ export async function loadRules(force = false): Promise<RentalRules> {
   if (!force && Date.now() - at < 60_000) return cur;
   return busy ??= (async () => {
     try {
-      const { data, error } = await supabase.from('site_settings').select('content, whatsapp').eq('id', 1).single();
+      const { data, error } = await supabase.from('site_settings').select('content, whatsapp, address, email').eq('id', 1).single();
       if (!error) {
         mainWa = String((data as { whatsapp?: string } | null)?.whatsapp ?? '').replace(/\D/g, '') || FIK_WA;
+        const d = data as { address?: string; email?: string } | null, ad = String(d?.address ?? '').trim(), em = String(d?.email ?? '').trim();
+        mainAddr = ad && !/Derbouz Draoua/i.test(ad) ? ad : ''; mainEmail = em && em !== FIK_EMAIL ? em : '';
+        try { oldWa = JSON.parse((await kvGet(OLD_WA_KEY)) ?? '[]') as string[]; } catch { /* on garde la liste connue */ }
         cur = cleanRules((data?.content as { rules?: unknown } | null)?.rules);
         setAgencyState((data?.content as { agencies?: unknown } | null)?.agencies);   // 19/12 : villes ouvertes
         try { pcars = await partnerCars(); } catch { /* partenaires illisibles : on garde les dernières conditions connues */ }
@@ -73,7 +78,7 @@ export async function loadRules(force = false): Promise<RentalRules> {
 /** Règles en mémoire (les textes sont faits sans attendre) ; relues en arrière-plan. */
 export function rules(): RentalRules { if (Date.now() - at >= 60_000) void loadRules(); return cur; }
 /** Tests seulement. */
-export function useRulesForTest(r: RentalRules, wa = FIK_WA): void { cur = r; mainWa = wa; at = Date.now() + 3600_000; }
+export function useRulesForTest(r: RentalRules, wa = FIK_WA, home: { address?: string; email?: string; old?: string[] } = {}): void { cur = r; mainWa = wa; mainAddr = home.address ?? ''; mainEmail = home.email ?? ''; oldWa = home.old ?? []; at = Date.now() + 3600_000; }
 
 export const minAgeFor = (carId?: string | null, r = rules()): number => (carId ? r.cars[carId]?.min_age ?? pcars.get(carId)?.min_age ?? agencyOf(carId)?.min_age : undefined) ?? r.min_age;
 export const passportFor = (carId?: string | null, r = rules()): boolean => (carId ? r.cars[carId]?.passport ?? pcars.get(carId)?.passport ?? agencyOf(carId)?.passport : undefined) ?? r.passport;
@@ -106,9 +111,25 @@ export const condOf = (a?: Agency | null, r = rules()): Cond => ({ ...ORIGIN, ..
 export const condFor = (carId?: string | null, r = rules()): Cond => { const p = carId ? pcars.get(carId) : undefined; if (!p) return condOf(agencyOf(carId), r); const { min_age: _a, passport: _p, name: _n, ...c } = p; return { ...condOf(agencyOf(carId), r), ...c }; };
 /** Numéro WhatsApp à donner au client : celui de la ville, sinon celui de FIK. */
 export const waFor = (carId?: string | null): string => { rules(); return agencyOf(carId)?.whatsapp || mainWa; };
+/** 26/12 : numéro à FIK (l'actuel, l'ancien, celui d'une agence), jamais un client. */
+export const isOwnWa = (phone: string): boolean => { const n = String(phone ?? '').replace(/\D/g, '').slice(-9); rules(); return n.length === 9 && [FIK_WA, mainWa, ...oldWa, ...openAgencies().map(a => a.whatsapp ?? '')].some(x => x.slice(-9) === n); };
+/** 26/12 : adresse et email changés dans MA SOCIÉTÉ → les textes écrits avec ceux d'origine suivent. */
+export function homeText(s: string): string {
+  let t = s;
+  if (mainAddr) t = t
+    .replace(/(?:rue|Rue) Derbouz Draoua,? Houari(?:,\s*Hay Badr)?(?:\s*\(Oran\)|,\s*Oran(?: 31300)?)?(?:,\s*(?:Alg[ée]rie|Algeria|Argelia))?/g, '\u0001')
+    .replace(/(ADRESSE EXACTE ?: ?)Hay Badr, Oran, Algérie/g, '$1\u0001').replace(/(R[ée]cup[ée]ration agence ?: ?)Hay Badr, Oran/g, '$1\u0001')
+    .replace(/(Agence Fik Conciergerie — )Hay Badr, Oran/g, '$1\u0001')
+    .replace(/https:\/\/maps\.google\.com\/maps\?q=M8GM%2BQMV\+Oran\+Algeria/g, `https://maps.google.com/maps?q=${encodeURIComponent(mainAddr)}`)
+    .replace(/(agence)(?: Fik Conciergerie)?(?: —| de| à)? \(?Hay Badr\)?(?:,? \(?Oran\)?)?/gi, "$1 d'Oran").replace(/(agence|retrait) \(Hay Badr\)/gi, "$1 d'Oran").replace(/Hay Badr agency/g, 'Oran agency')
+    .replace(/(وكال(?:ة|ت\S*)) (?:في |ب)?حي بدر(?:\s*\(وهران\)|، وهران)?/g, '$1 في وهران').replace(/^Hay Badr, Oran, Algérie$/, '\u0001')
+    .split('\u0001').join(mainAddr);
+  return mainEmail ? t.split(FIK_EMAIL).join(mainEmail) : t;
+}
 export const waShow = (carId?: string | null): string => phoneShow(waFor(carId));
 const waText = (s: string, carId?: string | null): string => { const w = waFor(carId); return w === FIK_WA ? s : s.replace(/(wa\.me\/)32466311469/g, `$1${w}`).replace(/\+?32 ?466 ?31 ?14 ?69/g, phoneShow(w)); };
-export const ruleText = (s: string, carId?: string | null): string => waText(carPlace(condText(applyRules(s, minAgeFor(carId), passportFor(carId)), condFor(carId)), carId), carId);
+const home = (s: string, carId?: string | null): string => agencyOf(carId) ? s : homeText(s);
+export const ruleText = (s: string, carId?: string | null): string => home(waText(carPlace(condText(applyRules(s, minAgeFor(carId), passportFor(carId)), condFor(carId)), carId), carId), carId);
 
 
 /** « Clio 4 dès 25 ans (passeport conservé) » — vide s'il n'y a pas d'exception. */

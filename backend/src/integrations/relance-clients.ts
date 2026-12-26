@@ -8,7 +8,7 @@
  *  4. TikTok (26/11) : message privé sans réponse depuis > 24 h, ou FIK a répondu en dernier il y a 1 à 7 jours (envoi sur TikTok).
  * Chaque client n'est proposé qu'une fois par 21 jours (relance:done:<clé>). Données : app_kv relance:queue.
  */
-import { minAgeAny, minAgeFor, ruleText } from './rental-rules.js';
+import { isOwnWa, minAgeAny, minAgeFor, ruleText } from './rental-rules.js';
 import { agencyOf, carPlace, isHidden } from './agencies-core.js';
 import * as CL from './client-lang.js';
 import { supabase } from './supabase.js';
@@ -26,7 +26,7 @@ const QUEUE = 'relance:queue';
 const MAX_AGE = 7 * 86_400_000;
 const DONE = (k: string) => `relance:done:${k}`;
 const LIVE = ['PENDING', 'CONFIRMED', 'ACTIVE', 'ACCEPTED'];
-const OWN_NUMBERS = ['491115145', '466311469'];   // son WhatsApp privé, le WhatsApp Business FIK
+const PRIVATE_WA = '491115145';   // son WhatsApp privé (ceux de FIK : isOwnWa)
 const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const fr = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 const digits9 = (s: string) => String(s ?? '').replace(/\D/g, '').slice(-9);
@@ -175,7 +175,7 @@ async function waSilent(today: string): Promise<Relance[]> {
   const list = await cloudEmit<{ ok: boolean; recent?: Array<{ name: string; time: string; out?: boolean; unread: number }> }>('cloud:wa', { action: 'unread' }, 60_000).catch(() => null);
   if (!list?.ok) return [];
   const cands = (list.recent ?? []).filter(c => c.out && !c.unread && !/^\d{1,2}:\d{2}$/.test(c.time ?? '')
-    && !OWN_NUMBERS.some(n => digits9(c.name) === n)).slice(0, 8);
+    && digits9(c.name) !== PRIVATE_WA && !isOwnWa(c.name)).slice(0, 8);
   const out: Relance[] = [];
   for (const c of cands) {
     const key = `wa:${c.name.toLowerCase()}`;

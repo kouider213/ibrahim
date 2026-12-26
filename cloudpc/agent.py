@@ -567,6 +567,8 @@ async def on_wa(d):
             except OSError:
                 pass
         return r
+    if d.get('action') == 'link_code':   # 26/12 : débrancher l'ancien numéro + attendre le code
+        return await asyncio.wait_for(whatsapp_web.action(d), 270)
     if d.get('action') == 'save_contact':
         return await asyncio.wait_for(whatsapp_web.action(d), 120)
     return await asyncio.wait_for(whatsapp_web.action(d), 90)

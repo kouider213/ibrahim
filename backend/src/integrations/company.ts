@@ -121,6 +121,7 @@ export async function setContact(b: Record<string, unknown>): Promise<Contact> {
   if (patch.address && patch.maps_url === undefined) patch.maps_url = `https://maps.google.com/maps?q=${encodeURIComponent(patch.address)}`;
   const { error } = await supabase.from('site_settings').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', 1);
   if (error) throw new Error(error.message);
+  if (patch.whatsapp && cur.whatsapp) await import('./wa-number.js').then(m => m.rememberOldWa(cur.whatsapp)).catch(() => {});
   if (patch.email && (await getCompany()).emailPro) await setCompany({ emailPro: '' });   // un seul email partout
   (await import('./brand-info.js')).clearBrandCache();
   await (await import('./rental-rules.js')).loadRules(true).catch(() => {});   // le numéro suit dans tous les textes
@@ -342,7 +343,7 @@ export async function maSociete(input: Record<string, unknown>): Promise<string>
     for (const k of Object.keys(FIELD_LABEL)) if (input[k] !== undefined && input[k] !== null && input[k] !== '' && k !== 'emailPro') (patch as Record<string, unknown>)[k] = /^(vide|efface|supprime|aucun numéro)$/i.test(String(input[k])) ? '' : input[k];
     const ct = Object.fromEntries(([['whatsapp', 'whatsapp'], ['telephone', 'phone'], ['email', 'email'], ['emailPro', 'email'], ['adresse', 'address'], ['instagram', 'instagram'], ['tiktok', 'tiktok'], ['facebook', 'facebook']] as const).filter(([k]) => input[k]).map(([k, c2]) => [c2, /^(vide|efface|supprime)$/i.test(String(input[k])) ? '' : input[k]])) as Partial<Contact>;
     let ctTxt = '';
-    if (Object.keys(ct).length) { try { const n = await setContact(ct); ctTxt = `✅ ${Object.keys(ct).map(k => `${CONTACT_LABEL[k as keyof Contact]} : ${n[k as keyof Contact] || 'effacé'}`).join(' · ')}. Changé sur le site, les documents et dans mes réponses aux clients.`; } catch (e) { return `❌ ${e instanceof Error ? e.message : e}`; } }
+    if (Object.keys(ct).length) { try { const n = await setContact(ct); ctTxt = `✅ ${Object.keys(ct).map(k => `${CONTACT_LABEL[k as keyof Contact]} : ${n[k as keyof Contact] || 'effacé'}`).join(' · ')}. Changé sur le site, les documents et dans mes réponses aux clients.${ct['whatsapp'] ? ' ⚠️ RESTE À FAIRE : relier ce nouveau numéro au PC cloud, sinon je ne vois pas les messages qu\'il reçoit → propose-le tout de suite (whatsapp_web connect). À changer par Kouider lui-même : bio TikTok, Instagram, Facebook, fiche Google.' : ''}`; } catch (e) { return `❌ ${e instanceof Error ? e.message : e}`; } }
     if (ctTxt && !Object.keys(patch).length) return ctTxt;
     if (!Object.keys(patch).length) return '❌ Rien à modifier : donne le champ (ex. nif, rc, nis, ai, rib, status, raison, capital).';
     const { company, warnings } = await setCompany(patch);

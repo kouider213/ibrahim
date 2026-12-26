@@ -6,6 +6,9 @@
 
 ---
 
+## ⚡ Session 2026-12-26 (3) — Changement de numéro WhatsApp guidé (v438)
+Numéro affiché (`site_settings.whatsapp`) et compte relié (`kv wa:web:number`) comparés par `wa-number.ts`. Jamais essayé avec un vrai changement de numéro.
+
 ## ⚡ Session 2026-12-26 (2) — Une seule vérité par information (v437)
 - Propriétaire d'une voiture ou d'un logement : toujours passer par `mesBiens({ action: 'proprio' })`, jamais écrire `base_price = 0` ou une offre à la main. Écritures kv partenaires / biens / gestion : lecture stricte + file d'attente.
 - Coordonnées FIK : `getContact()` côté serveur, `useContact()` dans l'app. Détail : CHANGELOG.

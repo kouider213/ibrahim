@@ -37,17 +37,23 @@ export function initCloudPcRelay(io: SocketServer): void {
     });
     socket.on('cloud:wa_code', (c: { code?: string }) => {
       if (!c.code) return;
+      void import('../../integrations/app-store.js').then(({ kvSet }) => kvSet('wa:link:code', c.code!, 30 * 60)).catch(() => {});
       void import('../../notifications/tg-outbox.js').then(({ queueTelegramMessage }) => queueTelegramMessage(
         `🔗 Nouveau code WhatsApp : ${c.code}\nWhatsApp Business → Paramètres → Appareils connectés → Connecter un appareil → « Connecter plutôt avec un numéro de téléphone ».`)).catch(() => {});
     });
-    socket.on('cloud:wa_state', (st: { logged_in?: boolean }) => {
+    socket.on('cloud:wa_state', (st: { logged_in?: boolean; number?: string | null }) => {
       void (async () => {
-        const { kvGet, kvSet } = await import('../../integrations/app-store.js');
+        const { kvGet } = await import('../../integrations/app-store.js');
         const was = await kvGet('wa:web:logged_in').catch(() => null);
         const now = st.logged_in ? '1' : '0';
-        await kvSet('wa:web:logged_in', now);
+        const N = await import('../../integrations/wa-number.js');
+        const switched = await N.noteWaState(!!st.logged_in, st.number);
+        const l = st.logged_in ? await N.waLink().catch(() => null) : null, wrong = l?.same === false;
         console.log(`[CLOUDPC] WhatsApp ${st.logged_in ? 'connecté' : 'déconnecté'}`);
-        const msg = was === now ? '' : st.logged_in
+        const msg = was === now && !switched ? '' : st.logged_in && wrong
+          ? `⚠️ Le WhatsApp relié est le ${l!.shown}, mais tes clients voient le ${l!.publicShown}. Ouvre MA SOCIÉTÉ → WhatsApp dans l'app pour mettre le même des deux côtés.`
+          : switched ? `✅ Nouveau numéro relié : ${l?.shown || ''}. Je lis et je réponds maintenant depuis celui-là. Pendant 7 jours je n'envoie rien tout seul : un ancien client pourrait passer pour un nouveau. Je te propose, tu dis oui.`
+          : st.logged_in
           ? '✅ Ton WhatsApp Business est connecté au PC cloud. Je te préviens à chaque message client avec une réponse proposée — rien ne part sans ton accord.'
           : was !== '0' ? '⚠️ Ton WhatsApp Business s\'est déconnecté du PC cloud : je ne vois plus tes messages clients. Réponds « connecte mon WhatsApp » pour un nouveau code (je te le redemanderai toutes les 2 h tant que ce n\'est pas fait).' : '';
         // Jamais retenu par le tri anti-bruit (24/10 : la coupure n'avait pas été signalée)

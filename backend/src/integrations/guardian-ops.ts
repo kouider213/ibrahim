@@ -9,6 +9,7 @@
  *  - garde du corps numérique : chaque jour, alertes de sécurité Google (connexion suspecte, mot de passe), pages ou
  *    comptes qui utilisent le nom FIK sans être à lui, mauvais avis, numéros signalés qui réapparaissent.
  */
+import { waShow } from './rental-rules.js';
 import { ai, jsonOf, kvJson, kvPut, tg, research } from './ai-util.js';
 import { supabase } from './supabase.js';
 
@@ -133,7 +134,7 @@ export async function jobBodyguard(): Promise<string> {
   if (sec && !/^❌|aucun/i.test(sec) && /alert|connexion|sign-in|mot de passe|password/i.test(sec)) alerts.push(`🔐 Alertes de sécurité dans tes mails (24 h) :\n${sec.slice(0, 700)}`);
   // 2. Usurpation du nom FIK / nouveaux avis négatifs (1 fois par semaine, le lundi)
   if (new Date().getDay() === 1) {
-    const web = await research('Cherche sur le web (Facebook, Instagram, TikTok, Ouedkniss, Google) des pages, comptes ou annonces qui utilisent le nom « FIK Conciergerie » ou « Fik location » à Oran mais qui ne sont PAS les officiels (site fikconciergerie.com, WhatsApp +32 466 31 14 69). Cherche aussi des avis négatifs récents sur FIK. Réponds : liste des suspects avec lien et pourquoi c\'est suspect, ou « RAS ».', { rounds: 6, sessionId: 'bodyguard' }).catch(() => '');
+    const web = await research(`Cherche sur le web (Facebook, Instagram, TikTok, Ouedkniss, Google) des pages, comptes ou annonces qui utilisent le nom « FIK Conciergerie » ou « Fik location » à Oran mais qui ne sont PAS les officiels (site fikconciergerie.com, WhatsApp ${waShow()}). Cherche aussi des avis négatifs récents sur FIK. Réponds : liste des suspects avec lien et pourquoi c'est suspect, ou « RAS ».`, { rounds: 6, sessionId: 'bodyguard' }).catch(() => '');
     if (web && !/^\s*RAS\b/i.test(web) && !/aucun (compte|résultat) suspect/i.test(web)) alerts.push(`🕵️ Veille de ton nom :\n${web.slice(0, 1200)}`);
   }
   // 3. Numéros signalés qui réapparaissent dans les réservations récentes
