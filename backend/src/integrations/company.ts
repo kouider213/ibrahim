@@ -129,6 +129,54 @@ export async function setContact(b: Record<string, unknown>): Promise<Contact> {
   return getContact();
 }
 
+// ── 26/12 : plusieurs numéros sur le site, un par service (site_settings.content.phones, lu par le site : rien de privé dedans) ──
+export const PHONE_SERVICES = { general: 'Général', location: 'Location', vente: 'Vente de voitures', import: 'Importation', immo: 'Immobilier', entreprise: 'Entreprises' } as const;
+export type PhoneService = keyof typeof PHONE_SERVICES;
+export interface ExtraPhone { id: string; label: string; number: string; wa: boolean; call: boolean; service: PhoneService }
+export const MAX_PHONES = 8;
+/** Numéro international sans +. « 0551… » et « 041… » = Algérie. */
+export function cleanNumber(raw: unknown): string {
+  let n = String(raw ?? '').replace(/[^\d+]/g, '').replace(/^\+|^00/, '');
+  if (/^0[2-7]\d{7,8}$/.test(n)) n = `213${n.slice(1)}`;
+  if (!/^[1-9]\d{8,14}$/.test(n)) throw new Error('Numéro incomplet : écris-le avec l\'indicatif du pays (+213…, +32…).');
+  return n;
+}
+/** Vérifie toute la liste : rien n'est écrit si un numéro est faux ou en double. */
+export function cleanPhones(list: unknown, main = ''): ExtraPhone[] {
+  if (!Array.isArray(list)) throw new Error('Liste de numéros illisible.');
+  if (list.length > MAX_PHONES) throw new Error(`${MAX_PHONES} numéros en plus au maximum.`);
+  const seen = new Set([main.replace(/\D/g, '')]);
+  return list.map((x, i) => {
+    const p = (x ?? {}) as Partial<ExtraPhone>, number = cleanNumber(p.number);
+    if (seen.has(number)) throw new Error(`+${number} est déjà affiché.`);
+    seen.add(number);
+    const wa = p.wa !== false, call = p.call === true;
+    if (!wa && !call) throw new Error('Choisis au moins WhatsApp ou Appel.');
+    return { id: String(p.id || `p${number.slice(-6)}${i}`).slice(0, 40), label: String(p.label ?? '').trim().slice(0, 40), number, wa, call, service: p.service && p.service in PHONE_SERVICES ? p.service : 'general' };
+  });
+}
+export async function getPhones(): Promise<ExtraPhone[]> {
+  const { data, error } = await supabase.from('site_settings').select('content').eq('id', 1).single();
+  if (error) throw new Error(error.message);
+  const l = (data?.content as { phones?: unknown } | null)?.phones;
+  return Array.isArray(l) ? l as ExtraPhone[] : [];
+}
+/** Change la liste (même file d'attente que la fiche société : les deux écrivent dans la même case). */
+export const setPhones = (change: (cur: ExtraPhone[]) => unknown[]): Promise<ExtraPhone[]> => {
+  const f = async () => {
+    const { data, error } = await supabase.from('site_settings').select('content, whatsapp').eq('id', 1).single();
+    if (error) throw new Error(error.message);   // lecture ratée = on n'écrit rien
+    const content = (data?.content ?? {}) as Record<string, unknown>;
+    const next = cleanPhones(change(Array.isArray(content['phones']) ? content['phones'] as ExtraPhone[] : []), String(data?.whatsapp ?? ''));
+    const w = await supabase.from('site_settings').update({ content: { ...content, phones: next } }).eq('id', 1);
+    if (w.error) throw new Error(w.error.message);
+    await (await import('./rental-rules.js')).loadRules(true).catch(() => {});   // isOwnWa : jamais pris pour un client
+    return next;
+  };
+  const p = companyChain.then(f, f); companyChain = p.catch(() => {}); return p;
+};
+export const phonesText = (l: ExtraPhone[]): string => l.map(p => `• ${p.label || PHONE_SERVICES[p.service]} : +${p.number} (${[p.wa && 'WhatsApp', p.call && 'appel'].filter(Boolean).join(' + ')}, ${PHONE_SERVICES[p.service]})`).join('\n');
+
 let companyChain: Promise<unknown> = Promise.resolve();
 export const setCompany = (patch: Partial<Company>): Promise<{ company: Company; warnings: string[] }> => { const f = () => setCompany0(patch), p = companyChain.then(f, f); companyChain = p.catch(() => {}); return p; };
 async function setCompany0(patch: Partial<Company>): Promise<{ company: Company; warnings: string[] }> {
@@ -300,11 +348,13 @@ export const maSocieteTool = {
   description: "SA SOCIÉTÉ (fiche unique recopiée partout : site, devis, contrats, bons de réservation, factures). "
     + "'voir' = la fiche + ce qui manque ; 'modifier' + champs (status auto_entrepreneur|personne_physique|eurl|sarl|snc|spa|aucun, raison, nomCommercial, gerant, capital, siege, rc, nif, nis, ai, carteAE, tva 0|9|19, rib, banque, whatsapp, telephone (numéro algérien), email, adresse (agence), instagram, tiktok, facebook, dateCreation) — « vide » efface un champ — : « mon NIF c'est 0016… », « j'ai fait une SARL au capital de 100 000 DA » ; "
     + "'etapes' = comment devenir une vraie société ; 'cocher'/'decocher' + etape = étape faite à la main (« j'ai réservé le nom », « le notaire c'est fait ») ; 'obligations' = déclarations, TVA/IFU ; 'facture' + client (nom ou id de réservation) [+ paiement, nif_client, adresse_client, nouvelle=true pour refaire] = facture (ou reçu sans NIF) envoyée en PDF sur Telegram ; 'factures' = liste ; 'plafond' = CA de l'année vs plafond auto-entrepreneur ; 'dossier_notaire' = dossier PDF pro pour le notaire (activités, fonctionnement, travail avec les propriétaires, forme EURL/SARL — SEL = non, objet social, questions, documents, étapes) envoyé sur Telegram ; « dossier/document pour le notaire », « présenter FIK au notaire », « refais-le ». Options : associe (prénom → SARL) ; retirer (« enlève X du dossier » : mots ou phrase, plusieurs séparés par ; — toute puce/phrase/partie qui les contient disparaît) ; ajouter + partie (« ajoute … dans la partie … ») ; annuler (« remets X ») ; reset=true (toutes les modifs effacées) ; voir_modifs=true. Les modifs sont GARDÉES pour les prochaines versions. Déjà voulu par Kouider (08/12) : pas de prénoms de partenaires, pas de chiffres, pas d'adresse tant qu'il n'a pas de local ; FIK travaille avec des propriétaires pour le moment et compte le devenir ; adresse = siège de la fiche (modifier siege). "
+    + "PLUSIEURS NUMÉROS sur le site : 'numeros' = la liste ; 'ajouter_numero' + numero [+ nom_numero, service, appel, sans_whatsapp] = un numéro EN PLUS (le principal ne change pas ; pour le CHANGER = modifier whatsapp) ; 'enlever_numero' + numero. "
     + "JAMAIS inventer un numéro : seulement ceux qu'il donne.",
   input_schema: {
     type: 'object' as const,
     properties: {
-      action: { type: 'string', enum: ['voir', 'modifier', 'etapes', 'cocher', 'decocher', 'obligations', 'facture', 'factures', 'plafond', 'dossier_notaire'] },
+      action: { type: 'string', enum: ['voir', 'modifier', 'etapes', 'cocher', 'decocher', 'obligations', 'facture', 'factures', 'plafond', 'dossier_notaire', 'numeros', 'ajouter_numero', 'enlever_numero'] },
+      numero: { type: 'string', description: 'ajouter_numero / enlever_numero : le numéro en plus' }, nom_numero: { type: 'string', description: 'nom affiché sur le site (ex. « Importation »)' }, service: { type: 'string', enum: Object.keys(PHONE_SERVICES), description: 'pages du site qui ouvrent ce WhatsApp' }, appel: { type: 'boolean', description: 'on peut aussi appeler' }, sans_whatsapp: { type: 'boolean' },
       etape: { type: 'string', description: 'cocher/decocher : activite|comptable|nom|siege|notaire|depot|casnos|assurance|contrats|belgique' },
       status: { type: 'string' }, raison: { type: 'string' }, nomCommercial: { type: 'string' }, gerant: { type: 'string' }, capital: { type: 'string' },
       siege: { type: 'string' }, rc: { type: 'string' }, nif: { type: 'string' }, nis: { type: 'string' }, ai: { type: 'string' }, carteAE: { type: 'string' },
@@ -333,7 +383,23 @@ export async function companyText(c: Company): Promise<string> {
 export async function maSociete(input: Record<string, unknown>): Promise<string> {
   const a = String(input['action'] ?? 'voir');
   const c = await getCompany();
-  if (a === 'voir') return companyText(c);
+  if (a === 'voir') { const l = await getPhones(); return `${await companyText(c)}${l.length ? `\nNuméros en plus sur le site :\n${phonesText(l)}` : ''}`; }
+  if (/numero/.test(a)) {
+    const LIM = '\nJe ne lis que le WhatsApp principal : les messages reçus sur ces autres numéros arrivent seulement sur leur téléphone.';
+    if (a === 'numeros') { const l = await getPhones(); return l.length ? `📞 En plus du WhatsApp principal :\n${phonesText(l)}${LIM}` : 'Aucun numéro en plus : le site montre seulement le WhatsApp principal.'; }
+    try {
+      const n = cleanNumber(input['numero']);
+      if (a === 'enlever_numero') {
+        if (!(await getPhones()).some(p => p.number === n)) return `❌ +${n} n'est pas dans les numéros en plus.`;
+        const l = await setPhones(cur => cur.filter(p => p.number !== n)); return `✅ +${n} enlevé du site. ${l.length ? `Il reste :\n${phonesText(l)}` : 'Il ne reste que le WhatsApp principal.'}`;
+      }
+      const l = await setPhones(cur => {
+        const old = cur.find(p => p.number === n), one = { ...old, number: n, label: input['nom_numero'] ?? old?.label ?? '', service: input['service'] ?? old?.service ?? 'general', wa: input['sans_whatsapp'] === undefined ? old?.wa ?? true : input['sans_whatsapp'] !== true, call: input['appel'] ?? (old?.call ?? input['sans_whatsapp'] === true) };
+        return old ? cur.map(p => (p === old ? one : p)) : [...cur, one];
+      });
+      return `✅ Sur le site d'ici quelques minutes :\n${phonesText(l)}${LIM}`;
+    } catch (e) { return `❌ ${e instanceof Error ? e.message : String(e)}`; }
+  }
   if (a === 'dossier_notaire') {
     const str = (k: string) => (typeof input[k] === 'string' ? (input[k] as string) : undefined);
     return (await import('./notaire-dossier.js')).sendNotaireDossier({ associe: str('associe'), retirer: str('retirer'), ajouter: str('ajouter'), partie: str('partie'), annuler: str('annuler'), reset: input['reset'] === true, modifs: input['voir_modifs'] === true });

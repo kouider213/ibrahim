@@ -193,6 +193,7 @@ router.post('/update', requireMobileAuth, async (req, res) => {
         body: JSON.stringify({ id, patch: status ? { ...patch, status } : patch }),
       });
       if (!r.ok) throw new Error(`site update-import-order ${r.status}`);
+      if (status) await (await import('../../integrations/importation.js')).noteStage(id, status);
       res.json({ ok: true });
     } catch (e) { res.status(500).json({ error: (e as Error).message }); }
     return;
@@ -221,6 +222,7 @@ router.post('/update', requireMobileAuth, async (req, res) => {
         body: JSON.stringify({ id, patch: { status } }),
       });
       if (!r.ok) throw new Error(`site update-import-order ${r.status}`);
+      await (await import('../../integrations/importation.js')).noteStage(id, status);
     } else if (source === 'lead') {
       const { error } = await supabase.from('client_leads').update({ status, updated_at: new Date().toISOString() }).eq('id', id);
       if (error) throw new Error(error.message);
