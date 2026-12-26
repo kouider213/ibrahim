@@ -29,6 +29,9 @@ def new_tab(url: str):
     return cdp_json('/json/new?' + url, 'PUT')
 
 
+LOGIN_TAB = 'tiktok.com/login/phone-or-email'
+
+
 class Page:
     """Session CDP attachée à l'onglet dont l'adresse commence par `prefix` (créé s'il n'existe pas)."""
 
@@ -38,7 +41,8 @@ class Page:
         self.seq = 0
 
     async def __aenter__(self):
-        tab = next((t for t in cdp_json('/json/list') if t['type'] == 'page' and t['url'].startswith(self.prefix)), None)
+        tab = next((t for t in cdp_json('/json/list') if t['type'] == 'page' and t['url'].startswith(self.prefix)
+                    and (LOGIN_TAB in self.prefix or LOGIN_TAB not in t['url'])), None)   # 26/12 : jamais l'onglet où une connexion attend son code
         if not tab:
             # 05/12 : WhatsApp a SA fenêtre (whatsapp_web._own_window) ; un nouvel onglet s'ouvre dans la dernière fenêtre active →
             # on active d'abord un onglet hors WhatsApp pour qu'il n'aille pas cacher WhatsApp.

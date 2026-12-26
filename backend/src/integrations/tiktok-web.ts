@@ -65,13 +65,13 @@ export async function onTtNew(it: TtItem): Promise<void> {
 }
 
 /** Puzzle anti-robot / déconnexion signalés par le PC cloud : prévenir Kouider au plus une fois toutes les 6 h. */
-export async function onTtState(st: { logged_in?: boolean; captcha?: boolean }): Promise<void> {
+export async function onTtState(st: { logged_in?: boolean; captcha?: boolean; why?: string }): Promise<void> {
   const key = st.logged_in === false ? 'tt:alert:logout' : st.captcha ? 'tt:alert:captcha' : '';
   await kvSet('tt:web:logged_in', st.logged_in === false ? '0' : '1').catch(() => {});
   if (!key || await kvGet(key).catch(() => null)) return;
   await kvSet(key, '1', 6 * 3600).catch(() => {});
   const msg = st.logged_in === false
-    ? '⚠️ TikTok s\'est déconnecté du PC cloud : je ne vois plus tes messages TikTok. Dis-moi « connecte TikTok » pour un nouveau code QR.'
+    ? `⚠️ TikTok s'est déconnecté et je n'ai pas pu me reconnecter seul${st.why ? ` : ${st.why}` : ''}. Je ne vois plus tes messages TikTok. Écris « connecte TikTok » quand tu as ton téléphone.`
     : '🧩 TikTok affiche un puzzle anti-robot sur le PC cloud. Ouvre l\'app → MON PC → écran du PC cloud et fais glisser la pièce, sinon je ne vois plus les commentaires TikTok.';
   await queueTelegramMessage(msg, undefined, 'kouider', undefined, true).catch(() => {});
 }
@@ -246,14 +246,14 @@ function bareAnswer(re: RegExp, msg: string): boolean {
 
 /** Avant WhatsApp : « montre les messages TikTok » et le oui / non d'une réponse TikTok proposée. null = pas concerné. */
 /** « connecte TikTok », « reconnecte mon compte tik tok », « renvoie le code TikTok »… (26/12) */
-export const TT_CONNECT_RE = /^(?!.*\b(?:pas|plus|pourquoi|quand|d[ée]connect\w*)\b).*(?:\b(?:re)?-?\s?connect(?:e|er|es|ez|ion)\b|\bconnexion\b|\b(?:code|qr)\b).{0,30}\btik\s?-?tok\b/i;
+export const TT_CONNECT_RE = /^(?!.*\b(?:pas|plus|pourquoi|quand|d[ée]connect\w*)\b).*(?:\b(?:re)?-?\s?connect(?:e|er|es|ez|ion|é|ée)?(?![a-zà-ÿ])|\bconnexion\b|\b(?:code|qr)\b).{0,30}\btik\s?-?tok\b/i;
 
 export async function connectTiktok(): Promise<string> {
   if (!isCloudPcOnline()) return '⚠️ Le PC cloud ne répond pas, donc je ne peux pas ouvrir TikTok. Réessaie dans 10 minutes : il se relance tout seul.';
   const r = await cloudEmit<{ ok: boolean; logged_in?: boolean; error?: string }>('cloud:tt', { action: 'connect' }, 120_000).catch(() => null);
   if (r?.logged_in) return '✅ TikTok est déjà connecté, rien à faire.';
   if (!r?.ok) return `⚠️ Je n'ai pas réussi à ouvrir la page de connexion TikTok${r?.error ? ` (${r.error})` : ''}. Redis « connecte TikTok » dans une minute.`;
-  return '🎵 Ouvre TikTok sur ton téléphone : Profil → ☰ → Mon code QR → scanner. Le code arrive ici dans quelques secondes. Il dure 1 minute, et je t\'en renvoie un neuf s\'il expire (4 au maximum).';
+  return '🎵 Je reconnecte TikTok tout seul (2 à 3 minutes). Je te préviens ici quand c\'est bon. Si TikTok refuse, je t\'envoie un code à scanner.';
 }
 
 export async function handleTtYesNo(message: string): Promise<{ reply?: string; note?: string } | null> {

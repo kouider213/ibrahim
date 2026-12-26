@@ -140,8 +140,18 @@ async def _scan(emit, first: bool) -> None:
             await asyncio.sleep(15)
             await _dismiss(p)
             st = await p.js(JS_STATE) or {}
+        why = None
         if not st.get('logged'):
-            await emit('cloud:tt_state', {'logged_in': False})
+            why = await _auto_login()   # 26/12 : il se reconnecte seul avant de déranger Kouider
+            if why == 'ok':
+                await p.call('Page.navigate', {'url': URL})
+                await asyncio.sleep(12)
+                await _dismiss(p)
+                st = await p.js(JS_STATE) or {}
+                if st.get('logged'):
+                    _telegram('✅ TikTok s\'était déconnecté. Je me suis reconnecté tout seul, tu n\'as rien à faire.')
+        if not st.get('logged'):
+            await emit('cloud:tt_state', {'logged_in': False, 'why': WHY.get(why or '', '')})
             _STATE['logged'] = False
             log.warning('TikTok non connecté (%s)', st.get('href'))
             return
@@ -693,6 +703,155 @@ async def _qr_shot(p: Page, box: dict) -> bytes:
     return base64.b64decode(r['data'])
 
 
+# ── Reconnexion toute seule (26/12, demande de Kouider) : identifiant → code reçu dans la boîte mail FIK → connecté ──
+# Identifiant et mot de passe : .env du serveur (TIKTOK_USER, TIKTOK_PASSWORD), jamais dans le dépôt ni dans les journaux.
+LOGIN_URL = 'https://www.tiktok.com/login/phone-or-email/email?lang=fr'
+MAILS = os.environ.get('CLOUDPC_BACKEND', 'https://ibrahim-backend-production.up.railway.app') + '/api/nexus/data/emails?max=6'
+LOGIN_FILE = SEEN.parent / 'tt_login.json'
+JS_LOGIN = r"""(() => {
+  const v = e => e.offsetParent !== null && e.getBoundingClientRect().width > 0, t = document.body ? document.body.innerText : '';
+  return { href: location.href,
+    form: !!document.querySelector('input[name=username]') && !!document.querySelector('input[type=password]'),
+    wrong: /ne correspondent pas|mot de passe (est )?incorrect|incorrect (account|password)|doesn.t match our records/i.test(t),
+    limit: /trop de tentatives|nombre maximal|maximum number of attempts|too many attempts|réessaie plus tard/i.test(t),
+    captcha: /Drag the slider|fit the puzzle|(Faites|Fais) glisser|puzzle/i.test(t),
+    email: [...document.querySelectorAll('[class*=pc-home-item-content]')].some(e => v(e) && /@/.test(e.innerText)),
+    code: [...document.querySelectorAll('input')].some(i => v(i) && /6 (chiffres|digits)|6-digit/i.test(i.placeholder)) };
+})()"""
+
+
+def _login_mem() -> dict:
+    try:
+        return json.loads(LOGIN_FILE.read_text())
+    except Exception:
+        return {}
+
+
+def _pw_id() -> str:
+    """Empreinte courte : savoir si le mot de passe a changé depuis un refus, sans jamais l'écrire."""
+    import hashlib
+    return hashlib.sha256(('tt:' + os.environ.get('TIKTOK_PASSWORD', '')).encode()).hexdigest()[:10]
+
+
+def auto_allowed(mem: dict, now: float, manual: bool = False) -> bool:
+    """Seul : 1 essai par 6 h, 3 échecs de suite au plus. Mot de passe refusé = plus jamais avant qu'il change."""
+    if not os.environ.get('TIKTOK_USER') or not os.environ.get('TIKTOK_PASSWORD') or mem.get('refused') == _pw_id():
+        return False
+    return manual or (now - mem.get('last', 0) >= 6 * 3600 and mem.get('fails', 0) < 3)
+
+
+def pick_code(mails: list, since: float) -> str | None:
+    """Code à 6 chiffres du mail de TikTok (adresse exacte) arrivé après la demande."""
+    from email.utils import parsedate_to_datetime
+    for m in mails:
+        if not re.search(r'@account\.tiktok\.com>?\s*$', m.get('from') or '', re.I):
+            continue
+        try:
+            if parsedate_to_datetime(m['date']).timestamp() < since - 20:
+                continue
+        except Exception:
+            continue
+        x = re.search(r'(?<!\d)(\d{6})(?!\d)', f"{m.get('subject') or ''} {m.get('snippet') or ''}")
+        if x:
+            return x[1]
+    return None
+
+
+async def _mail_code(since: float, wait: int = 100) -> str | None:
+    end = time.monotonic() + wait
+    async with aiohttp.ClientSession(headers={'Authorization': 'Bearer ' + os.environ.get('PC_AGENT_TOKEN', '')}) as http:
+        while time.monotonic() < end:
+            await asyncio.sleep(6)
+            try:
+                async with http.get(MAILS, timeout=aiohttp.ClientTimeout(total=20)) as r:
+                    c = pick_code((await r.json()).get('emails') or [], since)
+            except Exception as e:
+                log.info('boîte mail illisible : %s', str(e)[:80])
+                continue
+            if c:
+                return c
+    return None
+
+
+async def _login_steps() -> str:
+    """« ok » ou la raison de l'échec. Un seul envoi du mot de passe et un seul code ; jamais de puzzle contourné."""
+    async with Page(LOGIN_URL, LOGIN_URL) as p:
+        try:
+            await p.call('Page.bringToFront')
+            sent = emailed = 0.0
+            coded = False
+            end = time.monotonic() + 200
+            while time.monotonic() < end:
+                await asyncio.sleep(2)
+                try:
+                    st = await p.js(JS_LOGIN) or {}
+                except RuntimeError:
+                    continue   # page en train de changer
+                if '/login' not in st.get('href', '/login'):
+                    return 'ok'
+                if st.get('captcha'):
+                    return 'puzzle'
+                if st.get('limit'):
+                    return 'limite'
+                if not sent:
+                    if not st.get('form'):
+                        continue
+                    await asyncio.sleep(3)
+                    for sel, val in (('input[name=username]', os.environ['TIKTOK_USER']), ('input[type=password]', os.environ['TIKTOK_PASSWORD'])):
+                        await p.js(f"(() => {{ const i = document.querySelector('{sel}'); i.focus(); i.select(); }})()")
+                        await asyncio.sleep(random.uniform(.4, .9))
+                        await p.call('Input.insertText', {'text': val})
+                        await asyncio.sleep(random.uniform(.6, 1.2))
+                    await p.js("document.querySelector('[data-e2e=login-button], button[type=submit]').click()")
+                    sent = time.monotonic()
+                elif st.get('wrong') and not emailed:
+                    return 'refuse'
+                elif st.get('email') and not emailed:
+                    emailed = time.time()
+                    await p.js("[...document.querySelectorAll('[class*=pc-home-item-content]')].find(e => /@/.test(e.innerText)).click()")
+                    await asyncio.sleep(4)
+                elif st.get('code') and not coded:
+                    c = await _mail_code(emailed or time.time())
+                    if not c:
+                        return 'mail'
+                    await p.js("[...document.querySelectorAll('input')].find(i => i.offsetParent && /6 (chiffres|digits)|6-digit/i.test(i.placeholder)).focus()")
+                    await p.call('Input.insertText', {'text': c})
+                    await asyncio.sleep(1)
+                    await p.js("[...document.querySelectorAll('button')].filter(b => b.offsetParent && !b.disabled && /^(suivant|next)$/i.test(b.innerText.trim())).pop()?.click()")
+                    coded = True
+                    end = time.monotonic() + 30
+            return 'temps'
+        finally:
+            try:
+                cdp_json(f'/json/close/{p.target}')
+            except Exception:
+                pass
+
+
+WHY = {'refuse': 'TikTok refuse le mot de passe enregistré (il a peut-être changé)', 'puzzle': 'TikTok demande un puzzle anti-robot',
+       'limite': 'TikTok dit qu\'il y a eu trop d\'essais', 'mail': 'le code de TikTok n\'est pas arrivé dans la boîte mail FIK',
+       'temps': 'TikTok n\'a pas fini la connexion'}
+
+
+async def _auto_login(manual: bool = False) -> str | None:
+    """None = pas d'essai permis. À appeler avec LOCK déjà pris."""
+    mem = _login_mem()
+    if not auto_allowed(mem, time.time(), manual):
+        return None
+    mem['last'] = time.time()
+    LOGIN_FILE.write_text(json.dumps(mem))   # noté avant : un plantage ne relance pas la connexion en boucle
+    try:
+        why = await _login_steps()
+    except Exception as e:
+        log.warning('connexion seule : %s', str(e)[:120])
+        why = 'temps'
+    mem['fails'] = 0 if why == 'ok' else mem.get('fails', 0) + 1
+    mem['refused'] = _pw_id() if why == 'refuse' else None
+    LOGIN_FILE.write_text(json.dumps(mem))
+    log.info('TikTok, connexion seule : %s', why)
+    return why
+
+
 async def _connect(emit, rounds: int = 4, send=_telegram) -> bool:
     """Un code vit ~60 s : on en envoie un neuf à chaque expiration (4 au plus), et on s'arrête dès que TikTok est connecté."""
     async with LOCK:
@@ -758,6 +917,19 @@ async def connect(emit) -> dict:
 
     async def run():
         try:
+            async with LOCK:
+                why = await _auto_login(manual=True)
+                if why == 'ok':
+                    async with Page('https://www.tiktok.com', URL) as p:
+                        await p.call('Page.navigate', {'url': URL})
+                        await asyncio.sleep(12)
+                        if (await p.js(JS_STATE) or {}).get('logged'):
+                            _STATE['logged'] = True
+                            await emit('cloud:tt_state', {'logged_in': True})
+                            _telegram('✅ TikTok est reconnecté, tu n\'as rien à faire.')
+                            return
+            if why:
+                _telegram(f'Je n\'ai pas pu me connecter seul : {WHY.get(why, WHY["temps"])}. Je t\'envoie un code à scanner.')
             await _connect(emit)
         except Exception as e:
             log.warning('connexion TikTok : %s', e)

@@ -1,3 +1,8 @@
+## 2026-12-26 (15) — TikTok se reconnecte seul, liens inventés retirés
+- **TikTok** : à une déconnexion, Dzaryx se reconnecte seul (identifiant du .env, puis code lu dans le mail de TikTok reçu par la boîte FIK) et prévient. Limites : 1 essai par 6 h, 3 échecs de suite, arrêt si le mot de passe est refusé, jamais de puzzle contourné. En secours : « connecte TikTok », puis code QR.
+- **Corrigé** : « Connect TikTok » (sans e) n'était pas reconnu et le cerveau inventait un faux code QR. La surveillance pouvait reprendre l'onglet de connexion.
+- **Telegram** : un lien ou une image vers un site qui n'existe pas est retiré avant l'envoi.
+
 ## 2026-12-26 (14) — « connecte TikTok », arabe du site, favoris partout, adresse de l'agence
 - **TikTok** : l'alerte de déconnexion proposait « connecte TikTok », mais rien n'y répondait. La commande existe : codes QR neufs envoyés sur Telegram (4 au plus, 1 min chacun), connexion détectée seule, écran envoyé si TikTok demande une vérification. Cause de la coupure du 26/12 à 16 h 04 : session expirée côté TikTok, 32 jours après la connexion.
 - **Site** : lettres arabes coupées, icônes sur les numéros et sur le texte des formulaires, flèches à l'envers, mots mal traduits. Cœur « favori » sur les fiches voiture, vente, bien et pack ; envoi de la sélection sur WhatsApp. « Agence Hay Badr » n'est plus écrit en dur dans la réservation.
