@@ -3,6 +3,12 @@
 - Vraie cause (`guardian-ops.ts`) : « je suis encore… » comptait comme un reproche. `isReproach()` : « encore » et « oublié » ne comptent que s'ils visent Dzaryx.
 - `critique()` : chaque bug ou règle doit citer une phrase réelle de Kouider, vérifiée par le code (`quotedByKouider`) ; un changement de sujet ou un résumé n'est plus un bug. La phrase est jointe à la tâche. Test `auto-critique.test.ts`.
 
+## 2026-12-26 (3) — Changer de numéro WhatsApp en 3 étapes (app v438)
+- **MA SOCIÉTÉ → WhatsApp des clients** : numéro vu par les clients et numéro lu par Dzaryx côte à côte, puis téléphone → nouveau numéro → code. L'ancien compte n'est débranché du PC cloud que sur demande (`wa-number.ts`, `WaNumberSheet.tsx`, `cloudpc/whatsapp_web.py` `link_code(switch)`).
+- **Surveillance** `wa-numero` : numéros différents → alerte, puis rappel 1×/jour.
+- **Sécurités** : 4 min de chargement sans fausses alertes, 7 jours sans réponse envoyée seule, l'ancien numéro n'est jamais pris pour un client (`isOwnWa`).
+- **Adresse et email** changés → les réponses de Dzaryx suivent aussi (`homeText`, `rental-rules.ts`), comme le site. Test `wa-number.test.ts`.
+
 ## 2026-12-26 (2) — Une modification change vraiment tout ; Société, Biens, Partenaires et Gestion refaits (app v437)
 - **Propriétaire** : une seule action (`setOwner`, `mes-biens.ts`) utilisée par PARC, IMMOBILIER, MES BIENS et Telegram. Avant, « À moi » dans le PARC ne faisait rien et chaque page notait le sien. L'ancien prix propriétaire revient si la voiture retourne chez le partenaire.
 - **Partenaires** : nom, prix, statut et photo d'un logement suivent la fiche IMMOBILIER ; prix écrit à la main = prix fixe (la commission ne l'écrase plus) ; bien supprimé = offre retirée.

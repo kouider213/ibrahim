@@ -7,6 +7,7 @@ import { Panel, List, Item, StatStrip, Pill, LinkBtn, Meter } from '../ui/Pro.ts
 import { Icon } from '../ui/Icon.tsx';
 import { SkeletonCards } from '../ui/Premium.tsx';
 import { useLive } from '../ui/live.ts';
+import WaNumberSheet, { loadWa, waStatus, type WaLink } from './WaNumberSheet.tsx';
 
 // MA SOCIÉTÉ (06/12, Kouider) : « je rajoute le numéro et il se rajoute partout ». Une fiche → site, devis, contrats, bons, factures.
 // 26/12 : coordonnées réglables ici aussi, chaque ligne se touche pour être changée, trois onglets. /api/company (Kouider). Aucun numéro dans ce code.
@@ -38,7 +39,7 @@ const NUM_FIELDS: Array<Def<CK>> = [
   { k: 'banque', label: 'Banque', icon: 'wallet', ph: 'BNA, CPA, BEA…' },
 ];
 const CT_FIELDS: Array<Def<keyof Contact>> = [
-  { k: 'whatsapp', label: 'WhatsApp des clients', icon: 'whatsapp', mode: 'tel', ph: '+213 5…', hint: 'Le numéro affiché partout. Attention : Dzaryx répond toujours depuis le WhatsApp connecté au PC cloud. Si tu changes de numéro, il faudra aussi le reconnecter là-bas.' },
+  { k: 'whatsapp', label: 'WhatsApp des clients', icon: 'whatsapp', mode: 'tel', ph: '+213 5…' },
   { k: 'phone', label: 'Téléphone algérien', icon: 'phone', mode: 'tel', ph: '+213 …', hint: 'Laisse vide pour ne rien afficher.' },
   { k: 'email', label: 'Email', icon: 'mail', mode: 'email', hint: 'L\'adresse affichée. La boîte mail elle-même ne change pas.' },
   { k: 'address', label: 'Adresse de l\'agence', icon: 'pin', hint: 'Le plan Google Maps suit la nouvelle adresse.' },
@@ -62,10 +63,12 @@ export default function SocieteScreen() {
   const [tab, setTab] = useState<Tab>('fiche');
   const [edit, setEdit] = useState<Edit | null>(null);
   const [status, setStatus] = useState<{ s: Status; tva: 0 | 9 | 19 } | null>(null);
+  const [wa, setWa] = useState<WaLink | null>(null);
+  const [waOpen, setWaOpen] = useState(false);
   const [inv, setInv] = useState<{ client: string; payment: string; nif: string } | null>(null);
 
   const put = (r: View) => { setV(r); if (r.contact) saveContact(r.contact); };
-  const load = useCallback(async () => { try { put(await apiFetch<View>('/api/company')); setErr(''); } catch (e) { setErr(errMsg(e)); } }, []);
+  const load = useCallback(async () => { try { put(await apiFetch<View>('/api/company')); setErr(''); } catch (e) { setErr(errMsg(e)); } loadWa().then(setWa).catch(() => {}); }, []);
   useEffect(() => { void load(); }, [load]);
   useLive(load);
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(''), 3200); };
@@ -74,6 +77,9 @@ export default function SocieteScreen() {
     setBusy(true);
     try { put(await apiFetch<View>('/api/company', { method: 'PUT', body: JSON.stringify(body) })); setEdit(null); setStatus(null); say(done); }
     catch (e) { say(errMsg(e)); } finally { setBusy(false); }
+  };
+  const saveWa = async (n: string): Promise<string | null> => {
+    try { put(await apiFetch<View>('/api/company', { method: 'PUT', body: JSON.stringify({ contact: { whatsapp: n } }) })); return null; } catch (e) { return errMsg(e); }
   };
   const makeInvoice = async () => {
     if (!inv?.client.trim()) return;
@@ -91,7 +97,7 @@ export default function SocieteScreen() {
   const done = v ? v.steps.filter(s => s.done).length : 0, next = v?.steps.find(s => !s.done);
   const line = (group: Edit['group'], d: Def<string>, val: string) => (
     <Item key={d.k} icon={d.icon} color={val ? T.accent : T.muted} title={d.label} sub={<span style={{ color: val ? T.text : T.faint, overflowWrap: 'anywhere' }}>{val ? (d.k === 'whatsapp' || d.k === 'phone' ? showPhone(val) : /^https?:/.test(val) ? short(val) : val) : 'À ajouter'}</span>}
-      right={<Icon name={val ? 'pen' : 'plus'} size={15} color="var(--dz-faint)" />} onClick={() => setEdit({ group, k: d.k, label: d.label, hint: d.hint, ph: d.ph, mode: d.mode, value: d.k === 'whatsapp' && val ? showPhone(val) : val })} />
+      right={<Icon name={val ? 'pen' : 'plus'} size={15} color="var(--dz-faint)" />} onClick={() => setEdit({ group, k: d.k, label: d.label, hint: d.hint, ph: d.ph, mode: d.mode, value: val })} />
   );
 
   return (
@@ -115,7 +121,9 @@ export default function SocieteScreen() {
             <Btn onClick={() => setStatus({ s: c.status, tva: c.tva ?? 0 })} style={{ width: '100%', marginTop: 14 }}>Changer le statut{c.status !== 'aucun' && c.status !== 'auto_entrepreneur' ? ' ou la TVA' : ''}</Btn>
           </Panel>
 
-          {ct && <List title="Coordonnées">{CT_FIELDS.map(d => line('contact', d, ct[d.k]))}</List>}
+          {ct && <List title="Coordonnées">{CT_FIELDS.map(d => d.k === 'whatsapp'
+            ? <Item key={d.k} icon="whatsapp" color={wa?.same === false || (wa && !wa.connected) ? T.bad : T.accent} title={d.label} sub={<span style={{ color: T.text }}>{showPhone(ct.whatsapp)}</span>} right={wa ? <Badge color={waStatus(wa).color}>{waStatus(wa).text}</Badge> : undefined} chevron onClick={() => setWaOpen(true)} />
+            : line('contact', d, ct[d.k]))}</List>}
           <List title="Identité">{ID_FIELDS.filter(d => !d.show || d.show(c.status)).map(d => line('company', d, String(c[d.k] ?? '')))}</List>
           <List title="Numéros officiels">{NUM_FIELDS.filter(d => !d.show || d.show(c.status)).map(d => line('company', d, String(c[d.k] ?? '')))}</List>
 
@@ -173,6 +181,8 @@ export default function SocieteScreen() {
             : <input autoFocus style={inputStyle} inputMode={edit.mode} value={edit.value} placeholder={edit.ph} onChange={e => setEdit({ ...edit, value: e.target.value })} />}
         </Field>
       </Sheet>}
+
+      {waOpen && <WaNumberSheet link={wa} onLink={setWa} onSaveNumber={saveWa} onClose={() => setWaOpen(false)} />}
 
       {status && <Sheet title="Statut de la société" subtitle="Les champs demandés s'adaptent au statut" onClose={() => setStatus(null)}
         footer={<Btn variant="primary" disabled={busy} style={{ width: '100%' }} onClick={() => void save({ status: status.s, tva: status.tva })}>{busy ? 'Enregistrement…' : 'Enregistrer'}</Btn>}>

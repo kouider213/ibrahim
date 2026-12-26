@@ -11,6 +11,7 @@ import { queueTelegramMessage } from '../notifications/tg-outbox.js';
 import { autoCall } from '../notifications/auto-call.js';
 import { recordWaDemande, looksLikeDemande, markDemande } from './wa-demandes.js';
 import { callGroqVision, callOpenAIVision } from './llm-router.js';
+import { phoneShow } from './agencies-core.js';
 import { inAssociateContext } from '../auth/associate.js';
 
 // WhatsApp Business de Kouider branché sur le PC cloud (web.whatsapp.com, appareil connecté — 2026-10-15).
@@ -19,7 +20,6 @@ import { inAssociateContext } from '../auth/associate.js';
 // appelle si c'est une nouvelle demande de location ou une situation délicate. RIEN ne part sans l'accord de Kouider :
 // l'outil `whatsapp_web` action send exige d'abord une relecture (sans confirmed), puis confirmed:true sur LE MÊME texte.
 
-const DEFAULT_PHONE = '+32466311469';     // WhatsApp Business FIK (site, widget)
 const DRAFTS_KEY = 'wa:drafts';
 const PREVIEW_KEY = 'wa:send:preview';
 const PAPERS_SEEN_KEY = 'wa:papers:seen';    // photos / PDF de clients déjà analysés (empreinte)
@@ -224,6 +224,7 @@ export async function botTextTester(chat: string): Promise<(text: string) => boo
  */
 export async function knownClientReason(chat: string, msgs: Array<{ me: boolean; text: string }>): Promise<string> {
   if (!/^\+?[\d\s().-]{8,}$/.test(chat.trim())) return 'contact enregistré dans ton WhatsApp';
+  if (await kvGet('wa:switched').catch(() => null)) return 'numéro WhatsApp changé il y a moins de 7 jours';   // 26/12 : sur un nouveau compte, un vieux client a l'air nouveau
   const isBot = await botTextTester(chat);
   if (msgs.some(m => m.me && m.text && !isBot(m.text))) return 'tu lui as déjà répondu';
   return import('./client-memory.js').then(m => m.priorHumanContact('wa', chat, isBot)).catch(() => '');
@@ -932,12 +933,20 @@ export async function whatsappWebTool(input: Record<string, unknown>, sessionId?
   if (num && num !== 'ASK') chat = num;
   try {
     if (action === 'status' || action === 'connect') {
-      const s = await cloudEmit<R & { logged_in?: boolean }>('cloud:wa', { action: 'status' }, 30_000);
-      if (s.logged_in) return '✅ Ton WhatsApp Business est connecté au PC cloud : je vois tes messages et je te propose les réponses.';
-      if (action === 'status') return '⚠️ WhatsApp n\'est pas connecté au PC cloud. Dis « connecte mon WhatsApp » et je te donne un code.';
-      const r = await cloudEmit<R & { code?: string }>('cloud:wa', { action: 'link_code', phone: String(input['phone'] ?? DEFAULT_PHONE) }, 80_000);
-      if (!r.ok || !r['code']) return `❌ ${r.error ?? 'pas de code'}`;
-      const msg = `🔗 Code WhatsApp : ${r['code']}\nWhatsApp Business → Paramètres → Appareils connectés → Connecter un appareil → « Connecter plutôt avec un numéro de téléphone » → tape le code (il expire en quelques minutes).`;
+      const N = await import('./wa-number.js');
+      if (action === 'status') {
+        const l = await N.waLink(true);
+        if (!l.connected) return '⚠️ WhatsApp n\'est pas connecté au PC cloud. Dis « connecte mon WhatsApp » et je te donne un code.';
+        return l.same === false
+          ? `⚠️ Le WhatsApp relié est le ${l.shown}, mais le numéro donné aux clients est le ${l.publicShown} : je ne vois pas les messages envoyés au ${l.publicShown}. Dis « connecte mon nouveau numéro » et je te donne un code.`
+          : `✅ Ton WhatsApp Business${l.shown ? ` (${l.shown})` : ''} est connecté au PC cloud : je vois tes messages et je te propose les réponses.`;
+      }
+      // self-heal ne débranche jamais un compte qui marche
+      const r = await N.linkWa(input['changer'] === true && sessionId !== 'self-heal', input['phone'] ? String(input['phone']) : undefined);
+      if (r.already) return '✅ Ton WhatsApp Business est déjà connecté au PC cloud avec ce numéro.';
+      if (r.needChange) return `Le PC cloud est relié au ${phoneShow(r.needChange)}. Pour passer au ${phoneShow(r.phone)}, je dois d'abord débrancher l'ancien (rien n'est effacé sur ton téléphone). Demande à Kouider « je débranche l'ancien et je te donne le code ? », puis whatsapp_web connect changer:true après son oui.`;
+      if (!r.code) return `❌ ${r.error ?? 'pas de code'}`;
+      const msg = `🔗 Code WhatsApp pour le ${phoneShow(r.phone)} : ${r.code}\n${N.LINK_HOW} → tape le code (il expire en quelques minutes).`;
       await queueTelegramMessage(msg).catch(() => {});
       return `${msg}\n(Envoyé aussi sur Telegram.)`;
     }

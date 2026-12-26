@@ -31,6 +31,15 @@ router.put('/', async (req, res) => {
     res.json(await view(co));
   } catch (e) { fail(res, e); }
 });
+// 26/12 : changer de numéro WhatsApp depuis l'app (numéro affiché + compte relié au PC cloud)
+router.get('/whatsapp', async (req, res) => { try { res.json(await (await import('../../integrations/wa-number.js')).waLink(req.query['live'] === '1')); } catch (e) { fail(res, e); } });
+router.post('/whatsapp/link', async (req, res) => {
+  try {
+    const N = await import('../../integrations/wa-number.js'), r = await N.linkWa((req.body as { change?: boolean } | undefined)?.change === true);
+    if (r.error) throw new Error(r.error);
+    res.json({ ...await N.waLink(), code: r.code ?? '', needChange: !!r.needChange });
+  } catch (e) { fail(res, e); }
+});
 // Facture (ou reçu sans NIF) d'une réservation → PDF dans le stockage + bookings.invoice_url
 router.post('/invoice', async (req, res) => {
   try {

@@ -104,7 +104,7 @@ async function loadContract(token: string): Promise<Contract | null> {
   const perDay  = nbDays > 0 && total > 0 ? Math.round(total / nbDays) : 0;
   const acompte = paid > 0 ? paid : (perDay > 0 ? Math.min(total, perDay * condFor(carId).advance) : 0);
   const reste   = Math.max(0, total - acompte);
-  const pickup  = String(d['pickup_location'] ?? '').trim() || carPlace(DEFAULT_PLACE, carId);
+  const pickup  = String(d['pickup_location'] ?? '').trim() || ruleText(DEFAULT_PLACE, carId);
   const dropoff = String(d['return_location'] ?? '').trim() || pickup;
   // 06/12 : fiche « Ma société » → raison sociale + numéros légaux sur le contrat signé
   const brand = await (await import('../../integrations/brand-info.js')).getBrandInfo().catch(() => null);
@@ -346,7 +346,7 @@ router.get('/:token/pdf', async (req, res) => {
   }
 
   // ── Pied de page ──
-  doc.fillColor(GREY).font('Helvetica').fontSize(7.5).text(`${c.coName ?? 'Fik Conciergerie'} — ${carPlace('Hay Badr, Oran, Algérie', c.carId)}${c.legal ? ` — ${c.legal}` : ''} — Document généré automatiquement et horodaté.`, M, Math.max(y + 10, 800), { width: CW, align: 'center' });
+  doc.fillColor(GREY).font('Helvetica').fontSize(7.5).text(`${c.coName ?? 'Fik Conciergerie'} — ${ruleText('Hay Badr, Oran, Algérie', c.carId)}${c.legal ? ` — ${c.legal}` : ''} — Document généré automatiquement et horodaté.`, M, Math.max(y + 10, 800), { width: CW, align: 'center' });
 
   doc.end();
 });

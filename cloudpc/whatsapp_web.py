@@ -25,9 +25,13 @@ LOCK = asyncio.Lock()          # un seul acteur à la fois dans l'onglet WhatsAp
 RELOAD_EVERY = 30 * 60        # anti-gel de l'onglet (04/12)
 # Pendant une connexion (30 min après une demande de code) : chaque nouveau code affiché → Telegram (il change souvent)
 LINK_FLAG = Path(os.environ.get('CLOUDPC_DATA', '/root/cloudpc-data')) / 'wa_link_until'
+# 26/12 : numéro relié + heure du dernier CHANGEMENT de numéro (les discussions se remplissent pendant quelques minutes)
+NUMBER_FILE = LINK_FLAG.with_name('wa_number.json')
+SYNC_QUIET = 240
 
 JS_STATE = """(() => ({
   logged: !!document.querySelector('#pane-side'),
+  number: document.querySelector('#pane-side') ? (/^"?(\\d{8,15})/.exec(localStorage.getItem('last-wid-md') || '') || [])[1] || null : null,
   code: [...document.querySelectorAll('[data-link-code]')].map(e => e.getAttribute('data-link-code')).join('') || null,
   text: (document.body ? document.body.innerText : '').slice(0, 400),
 }))()"""
@@ -242,13 +246,60 @@ async def status() -> dict:
     finally:
         if locked:
             LOCK.release()
-    return {'ok': True, 'logged_in': bool(s['logged']), 'screen': s['text']}
+    return {'ok': True, 'logged_in': bool(s['logged']), 'number': s.get('number'), 'screen': s['text']}
 
 
-async def link_code(phone: str) -> dict:
-    """Connexion par numéro : renvoie le code à 8 caractères à taper dans WhatsApp Business."""
-    if (await status())['logged_in']:   # 24/11 : page en train de charger ≠ déconnecté → ne pas la re-naviguer
-        return {'ok': True, 'logged_in': True}
+def _note_number(number: str | None) -> bool:
+    """Vrai si le numéro relié vient de CHANGER (pas au premier passage)."""
+    if not number:
+        return False
+    try:
+        old = json.loads(NUMBER_FILE.read_text())
+    except (OSError, ValueError):
+        old = {}
+    if old.get('number') == number:
+        return False
+    changed = bool(old.get('number'))
+    NUMBER_FILE.write_text(json.dumps({'number': number, 'at': time.time() if changed else 0}))
+    return changed
+
+
+def _switched_at() -> float:
+    try:
+        return float(json.loads(NUMBER_FILE.read_text()).get('at') or 0)
+    except (OSError, ValueError):
+        return 0.0
+
+
+def _after_switch(c: dict, at: float) -> bool:
+    """Message arrivé APRÈS le changement de numéro (« 14:32 » = aujourd'hui) → à signaler une fois les discussions chargées."""
+    t = str(c.get('time') or '')
+    return bool(c.get('unread')) and re.fullmatch(r'\d{1,2}:\d{2}', t) is not None and t.zfill(5) >= time.strftime('%H:%M', time.localtime(at))
+
+
+async def _forget() -> None:
+    """Débranche le numéro relié de CE navigateur (le téléphone n'est pas touché) : page vidée puis rouverte sur l'écran de connexion."""
+    async with LOCK:
+        async with await _page() as p:
+            await p.call('Page.navigate', {'url': 'about:blank'})
+            await asyncio.sleep(1)
+            await p.call('Storage.clearDataForOrigin', {'origin': 'https://web.whatsapp.com', 'storageTypes': 'all'})
+            await p.call('Page.navigate', {'url': URL})
+            await asyncio.sleep(5)
+
+
+async def link_code(phone: str, switch: bool = False) -> dict:
+    """Connexion par numéro : renvoie le code à 8 caractères à taper dans WhatsApp Business.
+    switch (26/12) : un AUTRE numéro est relié → il est débranché d'abord. Sans switch, rien n'est coupé."""
+    digits = re.sub(r'\D', '', phone)
+    if not 10 <= len(digits) <= 15:
+        return {'ok': False, 'error': 'Numéro incomplet (il faut l\'indicatif du pays).'}
+    st = await status()
+    if st['logged_in']:   # 24/11 : page en train de charger ≠ déconnecté → ne pas la re-naviguer
+        if not switch or not st.get('number') or st['number'] == digits:
+            return {'ok': True, 'logged_in': True, 'number': st.get('number')}
+        log.info('changement de numéro WhatsApp : ancien débranché')
+        await _forget()
     async with await _page() as p:
         await p.call('Page.navigate', {'url': URL})
         await asyncio.sleep(10)
@@ -966,7 +1017,7 @@ async def action(d: dict) -> dict:
     if a == 'status':
         return await status()
     if a == 'link_code':
-        return await link_code(str(d.get('phone') or ''))
+        return await link_code(str(d.get('phone') or ''), d.get('switch') is True)
     if a == 'unread':
         return await unread()
     if a == 'read':
@@ -1015,7 +1066,7 @@ async def watch(emit) -> None:
     """Boucle : nouveaux messages non lus → emit('cloud:wa_new', {...}). Ne marque rien comme lu."""
     seen: dict[str, str] = {}
     first = True
-    was_logged = None
+    was_logged = was_number = None
     last_code = None
     last_reload = time.time()
     while True:
@@ -1037,9 +1088,14 @@ async def watch(emit) -> None:
                 async with await _page(front=False) as p:
                     s = await p.js(JS_STATE)
                     logged = bool(s['logged'])
-                    if logged != was_logged:
-                        await emit('cloud:wa_state', {'logged_in': logged})
+                    number = s.get('number')
+                    if _note_number(number):   # autre compte : ses discussions ne sont pas des « nouveaux messages »
+                        seen.clear()
+                        first = True
+                    if logged != was_logged or (number and number != was_number):
+                        await emit('cloud:wa_state', {'logged_in': logged, 'number': number})
                         was_logged = logged
+                        was_number = number or was_number
                     chats = await p.js(JS_CHATS) if logged else None
                     if not logged and _linking():
                         code = _shown_code(await p.js('document.body.innerText'))
@@ -1048,8 +1104,12 @@ async def watch(emit) -> None:
                             await emit('cloud:wa_code', {'code': code})
                     if logged and _linking():
                         LINK_FLAG.unlink(missing_ok=True)
+                switched = _switched_at()
+                syncing = time.time() - switched < SYNC_QUIET
                 for c in chats or []:
                     key = c['name']
+                    if syncing and _after_switch(c, switched):
+                        continue   # vrai message reçu pendant le chargement : signalé au premier tour d'après
                     sig = f"{c['unread']}|{c['preview']}"
                     prev = seen.get(key)
                     # 07/12 : la discussion restée OUVERTE ici (après une lecture / un envoi) passe « lue » toute seule →
@@ -1063,7 +1123,7 @@ async def watch(emit) -> None:
                         await asyncio.to_thread(_outage_notice, c)
                     seen[key] = sig
                 if chats is not None:
-                    first = False
+                    first = syncing
         except Exception as e:  # onglet rechargé, Chrome relancé… on réessaie au tour suivant
             log.warning('watch: %s', e)
         await asyncio.sleep(5 if _linking() else 20)
