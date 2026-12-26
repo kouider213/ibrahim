@@ -11,7 +11,7 @@ import { Ico } from '../components/ui/Icon.tsx';
 
 type Kind = 'reps' | 'kg' | 'time' | 'distance';
 interface Point { date: string; value: number; reps?: number; source: 'séance' | 'noté'; clean?: boolean; id?: string; note?: string }
-interface Rec { key: string; name: string; kind: Kind; best: Point; progression: Point[]; times: number }
+interface Rec { key: string; name: string; kind: Kind; best: Point; progression: Point[]; times: number; last?: string; since?: number }
 
 const KINDS: Array<{ id: Kind; label: string; e: string }> = [
   { id: 'reps', label: 'Poids du corps', e: '💪' },
@@ -47,6 +47,24 @@ export default function RecordsCard({ toast }: { toast: (t: string) => void }) {
     const l = (recs ?? []).filter(r => !q.trim() || r.name.toLowerCase().includes(q.trim().toLowerCase()));
     return all || q.trim() ? l : l.slice(0, 6);
   }, [recs, all, q]);
+
+  // 26/12 : ce qui n'avance plus, et ce qu'il n'a plus fait (jambes : seulement s'il les demande)
+  const ago = (d: string) => Math.round((Date.parse(`${today()}T12:00:00Z`) - Date.parse(`${d}T12:00:00Z`)) / 86_400_000);
+  const LEGS = /squat|presse|jambe|cuisse|mollet|fente|fessier|ischio|quadri|hip thrust|leg /i;
+  const gym = (recs ?? []).filter(r => r.last && (r.kind === 'kg' || r.kind === 'reps'));
+  const stuck = gym.filter(r => (r.since ?? 0) >= 3 && ago(r.best.date) >= 14 && ago(r.last!) <= 21).sort((a, b) => (b.since ?? 0) - (a.since ?? 0)).slice(0, 3);
+  const gone = gym.filter(r => r.times >= 3 && ago(r.last!) > 21 && ago(r.last!) <= 120 && !LEGS.test(r.name)).sort((a, b) => b.times - a.times).slice(0, 3);
+
+  // Tous les records dans un fichier Excel / Numbers (point-virgule + BOM = accents justes)
+  const exportAll = async () => {
+    const cell = (v: unknown) => `"${String(v ?? '').replace(/^([=+@-])/, "'$1").replace(/"/g, '""')}"`;
+    const rows = (recs ?? []).flatMap(r => r.progression.map(p => [r.name, KINDS.find(k => k.id === r.kind)?.label, p.date.split('-').reverse().join('/'), fmt(r.kind, p), p === r.progression[r.progression.length - 1] ? 'record actuel' : '', p.note]));
+    const file = new File(['\ufeff' + [['Exercice', 'Type', 'Date', 'Résultat', '', 'Note'], ...rows].map(l => l.map(cell).join(';')).join('\r\n')], `mes-records-${today()}.csv`, { type: 'text/csv' });
+    try {
+      if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file] }); return; }
+      const u = URL.createObjectURL(file), a = document.createElement('a'); a.href = u; a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000);
+    } catch (e) { if ((e as Error).name !== 'AbortError') toast(errText(e)); }
+  };
 
   const remove = async (id: string) => {
     if (!(await askOk('Effacer ce record noté ?'))) return;
@@ -104,6 +122,17 @@ export default function RecordsCard({ toast }: { toast: (t: string) => void }) {
           <button onClick={() => setAdding(true)} style={{ ...btn, width: '100%', marginTop: 12 }}><Ico e="🏆" />Noter un record</button>
         </>}
       </div>
+      {(stuck.length > 0 || gone.length > 0) && <div style={{ ...card, marginTop: 10 }}>
+        {([[stuck, 'N’avance plus', 'Prochaine fois : 4 séries de 8 avec 1 min 30 de repos, ou une variante pendant 2 semaines. Si tu es en sèche, garder ta charge est déjà bien.'], [gone, 'Plus fait depuis un moment', 'Remets-en un dans ta prochaine séance si tu veux continuer à progresser dessus.']] as Array<[Rec[], string, string]>).filter(([l]) => l.length).map(([l, title, tip], k) => (
+          <div key={title} style={{ marginTop: k ? 16 : 0 }}>
+            <div style={{ fontWeight: 700, fontSize: 15 }}>{title}</div>
+            {l.map(r => <button key={r.key} onClick={() => { setQ(''); setAll(true); setOpen(r.key); }} style={{ display: 'flex', width: '100%', gap: 10, alignItems: 'baseline', background: 'none', border: 'none', borderBottom: `1px solid ${F.line}`, padding: '11px 0', cursor: 'pointer', color: F.ink, fontFamily: 'inherit', textAlign: 'start', fontSize: 14 }}>
+              <span style={{ flex: 1, minWidth: 0, fontWeight: 600 }}>{r.name}</span>
+              <span style={{ color: F.muted, fontSize: 13, whiteSpace: 'nowrap' }}>{l === stuck ? `${fmt(r.kind, r.best)}, ${r.since} séances` : `${Math.floor(ago(r.last!) / 7)} semaines`}</span></button>)}
+            <div style={{ fontSize: 13, color: F.muted, marginTop: 8, lineHeight: 1.45 }}>{tip}</div>
+          </div>))}
+      </div>}
+      {!!recs?.length && <button onClick={() => void exportAll()} style={{ ...ghostBtn, width: '100%', marginTop: 10 }}>Exporter mes records (Excel)</button>}
       <AddRecord open={adding} onClose={() => setAdding(false)} preset={recs?.find(r => r.key === open) ?? null} names={(recs ?? []).map(r => r.name)}
         onSaved={(list, msg) => { setRecs(list); setAdding(false); toast(msg); vibrate(60); }} toast={toast} />
     </>
