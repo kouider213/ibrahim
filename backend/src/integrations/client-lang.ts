@@ -137,3 +137,13 @@ export async function frLines(client: string, reply = '', clientAlready = ''): P
   const t = await frTranslations(clientAlready ? '' : client, reply).catch(() => ({ client: '', reply: '' }));
   return { client: t.client ? `🇫🇷 Traduction : ${t.client}\n` : '', reply: t.reply ? `🇫🇷 En français : ${t.reply}\n` : '' };
 }
+
+/** Fourchette de prix (accord de Kouider : TikTok privé 29/11, WhatsApp 26/12). Jamais en commentaire public. */
+export const PRICE_LINE: Record<string, string> = {
+  fr: 'Nos prix vont de 25 € à 55 € par jour selon la voiture.',
+  darija_latin: 'Les prix men 25 € l 55 € f nhar, 3la 7sab la voiture.',
+  darija_ar: 'الأسعار من 25 € حتى 55 € لليوم، على حساب الطوموبيل.',
+  arabe: 'الأسعار من 25 € إلى 55 € لليوم حسب السيارة.',
+  en: 'Our prices range from 25 € to 55 € per day depending on the car.',
+  es: 'Nuestros precios van de 25 € a 55 € al día según el coche.',
+};

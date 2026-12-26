@@ -3,7 +3,9 @@
 // et jamais « la voiture est disponible » (règle no-dispo).
 import { ruleText } from './rental-rules.js';
 export type Lang = 'fr' | 'en' | 'ar';
-export interface MsgCtx { name: string; car: string; start: string; end: string; acompte: string; solde: string; jours: number; review: string; carId?: string }
+/** Espace du client sur le site : agenda, bon PDF, itinéraire, vol, prolongation (26/12). */
+export const spaceLink = (id: string | undefined, lang: string): string => `https://fikconciergerie.com/suivi/${id ?? ''}${lang && lang !== 'fr' ? `?lang=${lang}` : ''}`;
+export interface MsgCtx { name: string; car: string; start: string; end: string; acompte: string; solde: string; jours: number; review: string; carId?: string; id?: string }
 export interface MsgDef { id: string; title: string; hint: string; client: boolean; text: Record<Lang, (c: MsgCtx) => string> }
 
 const hi = { fr: (c: MsgCtx) => `Bonjour${c.name ? ` ${c.name}` : ''},`, en: (c: MsgCtx) => `Hello${c.name ? ` ${c.name}` : ''},`, ar: (c: MsgCtx) => `السلام عليكم${c.name ? ` ${c.name}` : ''}،` };
@@ -18,6 +20,10 @@ export const MESSAGES: MsgDef[] = [
     c => `Votre location approche : ${c.car}, à partir du ${c.start}. La remise se fait à l'aéroport d'Oran.\nPouvez-vous nous confirmer votre numéro de vol et votre heure d'arrivée ? Pensez à garder votre passeport et votre permis de conduire avec vous.`,
     c => `Your rental is coming up: ${c.car}, from ${c.start}. We will meet you at Oran airport.\nCould you confirm your flight number and arrival time? Please keep your passport and driving licence with you.`,
     c => `موعد كراء السيارة قريب: ${c.car} ابتداءً من ${c.start}. التسليم في مطار وهران.\nمن فضلك أكد لنا رقم الرحلة وساعة الوصول، ولا تنس جواز السفر ورخصة السياقة.`),
+  m('msg_espace', 'Envoyer son espace réservation', 'Agenda, bon PDF, lieu, vol : tout sur un lien', true,
+    c => `Votre réservation (${c.car}, du ${c.start} au ${c.end}) est confirmée. Voici votre espace : ajoutez les dates à votre agenda, téléchargez votre bon et suivez tout au même endroit :\n${spaceLink(c.id, 'fr')}`,
+    c => `Your booking (${c.car}, ${c.start} to ${c.end}) is confirmed. Here is your booking space: add the dates to your calendar, download your voucher and follow everything in one place:\n${spaceLink(c.id, 'en')}`,
+    c => `حجزك (${c.car} من ${c.start} إلى ${c.end}) مؤكد. هذه صفحة حجزك: أضف التواريخ إلى تقويمك، حمّل الوصل وتابع كل شيء في مكان واحد:\n${spaceLink(c.id, 'ar')}`),
   m('msg_retour', 'Message la veille du retour', 'Heure et lieu du retour', true,
     c => `Petit rappel : le retour de votre voiture (${c.car}) est prévu le ${c.end} à l'aéroport d'Oran. À quelle heure pouvez-vous être là ? Pensez à vérifier que vous n'oubliez rien dans la voiture.`,
     c => `A quick reminder: the ${c.car} is due back on ${c.end} at Oran airport. What time will you be there? Please check you have not left anything in the car.`,

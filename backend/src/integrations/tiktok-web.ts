@@ -105,17 +105,9 @@ Réponds UNIQUEMENT avec le texte de la réponse, rien d'autre.${extra ? `\n${ex
   return out;
 }
 
-const PRICE_LINE: Record<string, string> = {
-  fr: 'Nos prix vont de 25 € à 55 € par jour selon la voiture.',
-  darija_latin: 'Les prix men 25 € l 55 € f nhar, 3la 7sab la voiture.',
-  darija_ar: 'الأسعار من 25 € حتى 55 € لليوم، على حساب الطوموبيل.',
-  arabe: 'الأسعار من 25 € إلى 55 € لليوم حسب السيارة.',
-  en: 'Our prices range from 25 € to 55 € per day depending on the car.',
-  es: 'Nuestros precios van de 25 € a 55 € al día según el coche.',
-};
 /** Ajoute la fourchette de prix juste avant « Pour réserver … WhatsApp » (sinon à la fin). */
 export function withPriceRange(draft: string, lang: string): string {
-  const line = PRICE_LINE[lang] ?? PRICE_LINE.fr!;
+  const line = CL.PRICE_LINE[lang] ?? CL.PRICE_LINE.fr!;
   const i = draft.search(/(pour réserver|to book|para reservar|للحجز|contacte|whatsapp)/i);
   return i > 0 ? `${draft.slice(0, i).trimEnd()} ${line} ${draft.slice(i)}` : `${draft.trimEnd()} ${line}`;
 }

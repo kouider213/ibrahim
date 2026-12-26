@@ -370,8 +370,9 @@ for (const m of MESSAGES) {
     if (m.client) {
       const { b, car } = await pickBooking(a); l = lang(a, b);
       const cur = (b.currency ?? 'EUR') === 'DZD' ? da : eur, t = todayDZ();
-      c = { name: (b.client_name.trim().split(/\s+/)[0] ?? ''), car, start: fr(b.start_date), end: fr(b.end_date), acompte: cur(acompteOf(b)), solde: cur(dueOf(b)), jours: days(b), review: REVIEW, ...(b.car_id ? { carId: b.car_id } : {}) };
+      c = { name: (b.client_name.trim().split(/\s+/)[0] ?? ''), car, start: fr(b.start_date), end: fr(b.end_date), acompte: cur(acompteOf(b)), solde: cur(dueOf(b)), jours: days(b), review: REVIEW, id: b.id, ...(b.car_id ? { carId: b.car_id } : {}) };
       phone = b.client_phone && phoneKey(b.client_phone) && !isFakePhone(b.client_phone) ? b.client_phone : undefined;
+      if (m.id === 'msg_espace' && !['CONFIRMED', 'ACTIVE'].includes(b.status ?? '')) return `La location de ${b.client_name} n'est pas confirmée : le lien agenda s'ouvre seulement après ton accord.`;
       if (m.id === 'msg_solde' && dueOf(b) <= 0) return `${b.client_name} n'a plus rien à payer : pas de message à envoyer.`;
       if (m.id === 'msg_acompte' && (b.final_price == null || dueOf(b) <= 0)) return b.final_price == null ? `Il manque le prix de la location de ${b.client_name}.` : `${b.client_name} a déjà tout payé : pas d'acompte à demander.`;
       if (['msg_arrivee', 'msg_acompte'].includes(m.id) && b.start_date.slice(0, 10) < t) warn = ' ⚠️ Cette location a déjà commencé ou est finie.';
