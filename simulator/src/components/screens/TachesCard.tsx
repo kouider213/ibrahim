@@ -216,7 +216,7 @@ export function TachesCard({ tick }: { tick?: number }) {
             </div>
           </div>
         )}
-        {(data?.stats.doneWeek ?? 0) > 0 && <div style={{ fontSize: 12, color: T.faint, marginTop: 10 }}>✅ {data!.stats.doneWeek} faite(s) ces 7 derniers jours</div>}
+        {(data?.stats.doneWeek ?? 0) > 0 && <div style={{ fontSize: 12, color: T.faint, marginTop: 10 }}>✅ {data!.stats.doneWeek} faite{data!.stats.doneWeek > 1 ? 's' : ''} ces 7 derniers jours</div>}
       </div>
       {toast && <div style={{ position: 'fixed', left: '50%', bottom: 96, transform: 'translateX(-50%)', background: 'rgba(20,20,28,0.92)', color: '#fff', padding: '10px 16px', borderRadius: 14, fontSize: 13.5, fontWeight: 600, zIndex: 80, maxWidth: '86vw', textAlign: 'center' }}>{toast}</div>}
     </div>

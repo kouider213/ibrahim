@@ -131,7 +131,7 @@ export default function BiensScreen() {
             {open.photo && <img src={open.photo} alt="" loading="lazy" style={{ width: '100%', height: 170, objectFit: 'cover', borderRadius: 18, marginBottom: 12, display: 'block' }} />}
             <StatStrip items={[
               { label: `Pour toi en ${o?.year ?? ''}`, value: money(open.bilan.mine), color: open.bilan.mine < 0 ? T.bad : T.ok, sub: open.owner.kind === 'associe' ? `associé : ${money(open.bilan.partnerShare)}` : 'dépenses retirées' },
-              { label: 'Encaissé', value: money(open.bilan.revenue), sub: open.bilan.days ? `${open.bilan.days} jours loués` : undefined },
+              { label: 'Encaissé', value: money(open.bilan.revenue), sub: open.bilan.days ? `${open.bilan.days} jour${open.bilan.days > 1 ? 's loués' : ' loué'}` : undefined },
               { label: 'Dépenses', value: money(open.bilan.costs) },
             ]} />
             <Panel title="Valeur" right={<LinkBtn color={T.accent} onClick={() => openSheet('edit', { new_name: open.name, type: open.type, achat: String(open.fin?.achat ?? ''), valeur: String(open.fin?.valeur ?? ''), achat_date: open.fin?.date ?? '' })}>{open.fin?.achat || open.fin?.valeur ? 'Modifier' : 'Ajouter'}</LinkBtn>}>

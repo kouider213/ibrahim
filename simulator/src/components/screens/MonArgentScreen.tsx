@@ -246,7 +246,7 @@ export default function MonArgentScreen() {
           </Panel>}
 
           {x && <StatStrip items={[
-            { label: 'Hier', value: fm(x.yesterday.total), sub: x.yesterday.pieces ? `${x.yesterday.pieces} pièces` : 'rien noté' },
+            { label: 'Hier', value: fm(x.yesterday.total), sub: x.yesterday.pieces ? `${x.yesterday.pieces} pièce${x.yesterday.pieces > 1 ? 's' : ''}` : 'rien noté' },
             { label: 'Ce mois', value: fm(o.month.total), sub: <>fin ≈ {fm(o.month.pace)}</> },
             { label: 'Objectif mois', value: x.monthGoal ? `${Math.round(x.monthGoal.done / Math.max(1, x.monthGoal.target) * 100)} %` : '—', sub: x.monthGoal ? (x.monthGoal.perDayLeft ? `${fm(x.monthGoal.perDayLeft)}/jour` : 'atteint') : 'à fixer',
               onClick: () => { setG(v => ({ ...v, dayPieces: String(x.settings.dayPieces ?? ''), monthEur: String(x.settings.monthEur ?? '') })); setSheet('objectifs'); } },

@@ -86,7 +86,7 @@ export default function ImportationScreen() {
       {!!v.orders.length && <StatStrip items={[{ label: 'En cours', value: v.totals.active, sub: v.totals.sea ? `${v.totals.sea} en route` : 'aucune en route' }, { label: 'À encaisser', value: e0(v.totals.due), color: v.totals.due ? T.warn : undefined }, { label: 'Marge prévue', value: e0(v.totals.margin), color: v.totals.margin < 0 ? T.bad : v.totals.margin ? T.ok : undefined }]} />}
       {v.orders.some(closed) && <div style={{ ...wrap, marginBottom: 12 }}><Pill on={!done} onClick={() => setDone(false)}>En cours</Pill><Pill on={done} onClick={() => setDone(true)}>Terminés</Pill></div>}
       {!shown.length ? <Empty icon="🚢" title={done ? 'Aucun dossier terminé' : 'Aucune importation en cours'} text="Les demandes envoyées depuis le site arrivent ici toutes seules." action={<Btn variant="primary" onClick={() => setPop({ k: 'new', f: {} })}>Nouveau dossier</Btn>} />
-        : <List>{shown.map(x => <Item key={x.id} icon="ship" color={colOf(x.status)} title={name(x)} chevron onClick={() => setOpenId(x.id)}
+        : <List>{shown.map(x => <Item key={x.id} icon="ship" color={colOf(x.status)} title={<span style={{ whiteSpace: 'normal' }}>{name(x)}</span>} chevron onClick={() => setOpenId(x.id)}
           sub={x.alerts.length ? <span style={{ color: x.alerts[0]!.level === 'bad' ? T.bad : T.warn }}>{x.alerts[0]!.text}</span> : `${x.client}${x.priv.eta && !closed(x) ? ` · arrivée le ${fr(x.priv.eta)}` : ''}`}
           right={<Badge color={colOf(x.status)}>{v.stages.find(s => s.k === x.status)?.label ?? x.status}</Badge>} />)}</List>}
     </>}

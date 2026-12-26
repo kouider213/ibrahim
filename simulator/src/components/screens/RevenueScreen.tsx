@@ -284,7 +284,7 @@ function LedgerCard({ ledger, fmt, onToggle }: { ledger: ProfitLedger; fmt: Fmt;
         {pending.length > 1 && <Btn onClick={() => void act('all', true)} disabled={!!busy} style={{ width: '100%', marginTop: 8 }}>{busy === 'all' ? '…' : `✓ J'ai tout récupéré (${fmt(ledger.toCollect)})`}</Btn>}
       </div> : <div style={{ marginTop: 12, fontSize: 13.5, color: T.ok }}><Ico e="✅" />Tout est récupéré.</div>}
       {done.length > 0 && <div style={{ marginTop: 10 }}>
-        <button onClick={() => setOpen(o => !o)} style={{ background: 'none', border: 'none', color: T.accent, fontSize: 13, fontWeight: 620, cursor: 'pointer', minHeight: 40, padding: 0, fontFamily: T.font }}>{open ? '▾' : '▸'} Déjà récupéré ({done.length} locations)</button>
+        <button onClick={() => setOpen(o => !o)} style={{ background: 'none', border: 'none', color: T.accent, fontSize: 13, fontWeight: 620, cursor: 'pointer', minHeight: 40, padding: 0, fontFamily: T.font }}>{open ? '▾' : '▸'} Déjà récupéré ({done.length} location{done.length > 1 ? 's' : ''})</button>
         {open && <div style={{ marginTop: 4 }}>{done.map(r => line(r, true))}</div>}
       </div>}
     </Card>

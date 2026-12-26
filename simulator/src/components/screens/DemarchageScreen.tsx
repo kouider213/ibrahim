@@ -148,7 +148,7 @@ export default function DemarchageScreen({ onOpen }: { onOpen?: (page: string) =
                 ? 'Entreprises et partenaires FIK Conciergerie, mail avec le lien du site.'
                 : 'Commerces SANS site web (Google Maps) : le 1er mail propose une démo gratuite. La démo est faite et envoyée seulement s\'ils répondent oui.'
                   + ((data.mode ?? 'sites') === 'both' ? ' Moitié sites web, moitié conciergerie.' : '')}
-              {st?.sites_sent ? ` · ${st.sites_sent} commerce(s) déjà contacté(s).` : ''}
+              {st?.sites_sent ? ` · ${st.sites_sent} commerce${st.sites_sent > 1 ? 's' : ''} déjà contacté${st.sites_sent > 1 ? 's' : ''}.` : ''}
             </div>
             {(data.mode ?? 'sites') !== 'conciergerie' && (
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginTop: 8 }}>
@@ -158,7 +158,7 @@ export default function DemarchageScreen({ onOpen }: { onOpen?: (page: string) =
                     (data.cities ?? []).map(c => c.replace(', ', ' ')).join(', ')));
                   if (v === null) return;
                   const list = v.split(/[,;\n]/).map(x => x.trim()).filter(Boolean);
-                  if (list.length) act(() => business.prospectsAutopilot({ cities: list }), `${list.length} ville(s) enregistrée(s)`);
+                  if (list.length) act(() => business.prospectsAutopilot({ cities: list }), `${list.length} ville${list.length > 1 ? 's' : ''} enregistrée${list.length > 1 ? 's' : ''}`);
                 }} style={btn('rgba(var(--dz-ink-rgb),0.054)', C.text)}>Villes</button>
               </div>
             )}

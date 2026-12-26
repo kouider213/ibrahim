@@ -3,6 +3,10 @@
 - Vraie cause (`guardian-ops.ts`) : « je suis encore… » comptait comme un reproche. `isReproach()` : « encore » et « oublié » ne comptent que s'ils visent Dzaryx.
 - `critique()` : chaque bug ou règle doit citer une phrase réelle de Kouider, vérifiée par le code (`quotedByKouider`) ; un changement de sujet ou un résumé n'est plus un bug. La phrase est jointe à la tâche. Test `auto-critique.test.ts`.
 
+## 2026-12-26 (5) — Toutes les pages revues (app v440, site)
+- **Site** : location, vente, immobilier et packs = photo nette, nom et détails dessous (avant : écrits sur la voiture). Fiche voiture : 4 voitures proches, kilométrage, description avec ses retours à la ligne, « Confirmation rapide » (plus « immédiate »). `plural()` dans `lib/i18n.js`.
+- **App** : plus de « jour(s) », « location(s) » ; nom complet de la voiture dans IMPORTATION.
+
 ## 2026-12-26 (4) — Importation, plusieurs numéros, site plus lisible (app v439, site bd763cb)
 - **IMPORTATION** (page + outil `importation`, `importation.ts`, `/api/importation`, Kouider seulement) : étape vue par le client, coûts, paiements, marge, bateau, papiers, alertes (3 ans, diesel, résidence, papiers, retards), calcul de la douane à taux modifiables. Partie privée dans `app_kv` (`import:private`), jamais sur le site. Alertes dans le message de 7h30, une fois par semaine chacune.
 - **Bug corrigé** : `update_import_status` appelait le site sans la clé serveur (refusé).

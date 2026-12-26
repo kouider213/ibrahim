@@ -167,7 +167,7 @@ export default function LiberteScreen() {
         <Card accent={DOVE} style={{ marginTop: 12, marginBottom: 12 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
             <div style={{ fontWeight: 620 }}><Ico e="🏁" />Route vers le zéro</div>
-            <div style={{ fontSize: 13, color: T.muted }}>{o.journey.zeroIn > 0 ? `J-${o.journey.zeroIn} · ${fmt(o.zero)}` : `${o.zeroStreak} jour(s) sans rien`}</div>
+            <div style={{ fontSize: 13, color: T.muted }}>{o.journey.zeroIn > 0 ? `J-${o.journey.zeroIn} · ${fmt(o.zero)}` : `${o.zeroStreak} jour${o.zeroStreak > 1 ? 's' : ''} sans rien`}</div>
           </div>
           <div style={{ height: 10, borderRadius: 6, background: T.line, marginTop: 10, overflow: 'hidden' }}>
             <div style={{ width: `${o.journey.pct}%`, height: '100%', background: DOVE, borderRadius: 6 }} />
@@ -257,7 +257,7 @@ export default function LiberteScreen() {
         </div>
         <Stairs steps={s.steps} today={o.today} />
         <div style={{ fontSize: 13, color: T.muted, marginTop: 8 }}>
-          {o.nextDrop ? `Prochaine marche : ${fmt(o.nextDrop.from)} → ${o.nextDrop.max ? demis(o.nextDrop.max) : 'ZÉRO'} par jour` : `Au palier zéro depuis le ${fmt(o.zero)} · ${o.zeroStreak} jour(s) sans rien`}
+          {o.nextDrop ? `Prochaine marche : ${fmt(o.nextDrop.from)} → ${o.nextDrop.max ? demis(o.nextDrop.max) : 'ZÉRO'} par jour` : `Au palier zéro depuis le ${fmt(o.zero)} · ${o.zeroStreak} jour${o.zeroStreak > 1 ? 's' : ''} sans rien`}
           {s.holdDays ? ` · paliers allongés de ${s.holdDays} j` : ''}
         </div>
       </Card>
