@@ -2,9 +2,12 @@
 
 > **CE FICHIER EST MIS À JOUR À CHAQUE FIN DE SESSION.**
 > Tout agent AI lit ce fichier EN PREMIER pour savoir où en est le projet.
-> Dernière mise à jour : **2026-12-26**.
+> Dernière mise à jour : **2026-12-27**.
 
 ---
+
+## ⚡ Session 2026-12-27 — veille hebdo
+Backend + tgcall (pas l'app) : `reply-to.ts`, `msg-tri.ts`, limite de l'atelier. Tout message automatique passe par `choiceFor()` : un nouveau type vital doit être ajouté à `PROTECTED`.
 
 ## ⚡ Session 2026-12-26 (4) — Importation + plusieurs numéros (v439)
 - Page IMPORTATION et outil `importation` ; étape = site, argent et papiers = `app_kv`. Taux de douane = repères de presse du 26/12/2026, à revérifier en 2027.

@@ -92,7 +92,11 @@ function prompt(task) {
 // Avant : chaque tâche partait en ❌ ÉCHEC avec un rapport incompréhensible, 4 fois par nuit. Maintenant : l'atelier se met EN PAUSE
 // (app_kv dev:atelier_off), prévient Kouider UNE fois, garde toutes les demandes dans la file, et re-teste une fois par jour :
 // le jour où un abonnement revient, il reprend tout seul là où il s'était arrêté.
-const OFF_RE = /not logged in|please run \/login|invalid api key|authentication[_ ]error|oauth token|subscription|usage limit|credit balance is too low|unauthorized|\b401\b|\b403\b/i;
+const OFF_RE = /not logged in|please run \/login|invalid api key|authentication[_ ]error|oauth token|subscription|credit balance is too low|unauthorized|\b401\b|\b403\b/i;
+// 27/12 (veille hebdo, idée OpenClaw « réessayer quand la limite est levée ») : limite de quelques heures ≠ abonnement terminé.
+// La demande reste dans la file et repart toute seule ; avant : pause de 24 h annoncée à tort, ou demande perdue en ❌.
+const LIMIT_RE = /(hit|reached|exceeded) (your|the) [\w\s-]{0,30}limit|usage limit|limit (will )?resets?\b/i;
+const claudeLimited = out => !/STATUT:\s*(OK|ÉCHEC|ECHEC)/i.test(out) && LIMIT_RE.test(out.slice(-1500));
 const claudeOff = out => !/STATUT:\s*(OK|ÉCHEC|ECHEC)/i.test(out) && OFF_RE.test(out.slice(-4000));
 function claudeEnv() { return Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^ANTHROPIC_(API_KEY|AUTH_TOKEN)$/.test(k))); }
 function claudeAlive() {
@@ -114,6 +118,7 @@ function runClaude(task) {
   if (r.error) return { ok: false, report: `l'atelier s'est arrêté (${r.error.code === 'ETIMEDOUT' ? 'plus de 75 min' : r.error.message}).` };
   let text = '';
   try { text = JSON.parse(r.stdout).result ?? ''; } catch { text = r.stdout ?? ''; }
+  if (claudeLimited(`${text}\n${r.stderr ?? ''}`)) return { ok: false, later: true, report: 'limite Claude Code atteinte pour l\'instant.' };
   if (claudeOff(`${text}\n${r.stderr ?? ''}`)) return { ok: false, off: true, report: 'abonnement Claude Code terminé ou non connecté.' };
   const ok = /STATUT:\s*OK/i.test(text);
   const report = (text.split(/RAPPORT KOUIDER:\s*/i)[1] ?? text.slice(-600)).trim().slice(0, 1500);
@@ -150,6 +155,8 @@ async function main() {
     log('atelier de retour');
   }
 
+  if (Date.now() < Number(await kvGet('dev:limit_until', 0))) return;   // limite Claude Code : on réessaie toutes les 45 min
+
   let q = await kvGet('dev:queue', []);
   // Tâche restée « en cours » (VPS redémarré pendant le travail)
   for (const t of q.filter(t => t.status === 'running' && Date.now() - Date.parse(t.started_at ?? t.at) > 2 * TASK_TIMEOUT_MS)) {
@@ -185,7 +192,15 @@ async function main() {
   try { git('pull', '--rebase', '--autostash', 'origin', 'main'); } catch (e) { log('pull', e.message); }
 
   const before = git('rev-parse', 'HEAD');
-  let { ok, report, off: nowOff } = runClaude(task);
+  let { ok, report, off: nowOff, later } = runClaude(task);
+  if (later) {
+    if (dirty()) { try { git('stash', 'push', '-m', `atelier-${task.id}`); } catch (e) { log('stash', e.message); } }
+    await kvSet('dev:limit_until', Date.now() + 45 * 60_000);
+    await updateTask(task.id, { status: 'todo', started_at: undefined, limit_told: true });
+    if (task.now && task.source === 'kouider' && !task.limit_told) telegram(`🛠️ « ${task.text.slice(0, 80)} » : j'ai atteint la limite de mon atelier de code pour l'instant. Je garde ta demande et je m'y remets tout seul dès qu'elle est levée.`);
+    log('limite atteinte → nouvel essai dans 45 min');
+    return;
+  }
   if (nowOff) {   // la demande n'est PAS perdue : elle retourne dans la file et attend le retour d'un abonnement
     await updateTask(task.id, { status: 'todo', started_at: undefined, now: false });
     await kvSet('dev:atelier_off', { since: new Date().toISOString(), probed_at: new Date().toISOString(), reason: report });

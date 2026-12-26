@@ -1,3 +1,8 @@
+## 2026-12-27 — Veille hebdo : répondre à UN message, couper les messages inutiles, atelier qui attend la limite
+- **Répondre à un message précis** (idée Hermes Agent 1.1) : tgcall joint `replyTo` (texte, passage sélectionné, date ; la photo aussi si c'est une question). `reply-to.ts` : le cerveau sait de quel message il parle ; « oui », « non », « 1 » à « 4 » ne visent que ce message. Avant, un « oui » posé sur un vieux message partait au dernier client en attente. Autre client que celui en attente : la réponse est remontrée, rien ne part sans un 2e « oui ».
+- **Couper un type de message** (idée OpenClaw) : répondre « stop » dessus = plus jamais, « regroupe » = rangé dans « Le point », « quels messages tu as coupés », « remets le message … ». Clients, paiements, alertes, santé et appels jamais coupés. Dimanche soir, dans « Le point », les types jamais répondus en 14 jours (à partir du 10/01, le temps de compter). `msg-tri.ts`, test `reply-tri.test.ts`.
+- **Atelier de code** : limite d'usage de quelques heures = nouvel essai toutes les 45 min, demande gardée (`night-dev.mjs`).
+
 ## 2026-12-26 (15) — TikTok se reconnecte seul, liens inventés retirés
 - **TikTok** : à une déconnexion, Dzaryx se reconnecte seul (identifiant du .env, puis code lu dans le mail de TikTok reçu par la boîte FIK) et prévient. Limites : 1 essai par 6 h, 3 échecs de suite, arrêt si le mot de passe est refusé, jamais de puzzle contourné. En secours : « connecte TikTok », puis code QR.
 - **Corrigé** : « Connect TikTok » (sans e) n'était pas reconnu et le cerveau inventait un faux code QR. La surveillance pouvait reprendre l'onglet de connexion.

@@ -143,6 +143,10 @@ export async function jobDigest(): Promise<string> {
   const items = (JSON.parse((await kvGet(DIGEST_KEY).catch(() => null)) ?? '[]') as Item[]).filter(i => Date.now() - i.at < 12 * 3600_000);
   await kvSet(DIGEST_KEY, '[]', 60);
   const midi = await import('../integrations/grand-coach.js').then(m => m.middayForDigest()).catch(() => '');
+  // 27/12 : dimanche soir, les messages auxquels il ne répond jamais (msg-tri.ts) — dans ce point, jamais un message de plus
+  const bxl = new Date().toLocaleString('en-GB', { timeZone: 'Europe/Brussels', weekday: 'short', hour: '2-digit' });
+  const tri = /^Sun.*2[012]/.test(bxl) ? await import('../integrations/msg-tri.js').then(m => m.weeklyTri()).catch(() => '') : '';
+  if (tri) items.push({ at: Date.now(), text: tri });
   if (!items.length && midi) { await (await import('./tg-outbox.js')).queueTelegramMessage(midi, undefined, 'kouider', undefined, true); return 'point de midi seul'; }
   if (!items.length) return 'rien à envoyer';
   if (midi) items.unshift({ at: Date.now(), text: midi });

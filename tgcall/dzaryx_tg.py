@@ -248,6 +248,43 @@ TURN_WAIT_S = 120
 turn_locks: dict[str, asyncio.Lock] = {}
 
 
+def reply_target(msg: Message) -> dict:
+    """27/12 (idée Hermes Agent) : il glisse UN message (Répondre) → son texte part avec la question (backend reply-to.ts)."""
+    try:
+        r = msg.reply_to_message
+        part = getattr(getattr(msg, 'quote', None), 'text', None) or ''
+        if not r or getattr(r, 'empty', False):
+            return {'replyTo': {'text': str(part), 'mine': False}} if part else {}
+        text = r.text or r.caption or ''
+        if not text:
+            text = ('(une photo)' if r.photo else '(un message vocal)' if r.voice or r.audio else '(une vidéo)' if r.video or r.video_note
+                    else f'(le fichier « {r.document.file_name or "?"} »)' if r.document else '')
+        if not text:
+            return {}
+        return {'replyTo': {'text': str(text)[:4000], 'mine': not r.outgoing, 'part': str(part)[:600],
+                            'at': int(r.date.timestamp() * 1000) if r.date else 0}}
+    except Exception as e:
+        log.warning('message cité illisible: %s', e)
+        return {}
+
+
+async def quoted_photo(msg: Message) -> dict:
+    """Question posée EN RÉPONSE à une photo (« c'est quoi ce voyant ? ») : la photo repart avec, pas besoin de la renvoyer."""
+    r = getattr(msg, 'reply_to_message', None)
+    if not r or not getattr(r, 'photo', None) or not re.search(r"\?|\b(quoi|quel(le)?s?|combien|pourquoi|comment|o[uù]|regarde|lis|traduis|analyse|vois)\b", msg.text or '', re.I):
+        return {}
+    path = None
+    try:
+        path = await asyncio.wait_for(r.download(file_name=tempfile.mktemp(prefix='dzquo_', suffix='.jpg')), 25)
+        return {'image': base64.b64encode(Path(path).read_bytes()).decode(), 'imageMime': 'image/jpeg'}
+    except Exception as e:
+        log.warning('photo citée: %s', e)
+        return {}
+    finally:
+        if path:
+            Path(path).unlink(missing_ok=True)
+
+
 async def turn_with_resume(msg: Message, body: dict, actor: str, timeout: float = 180) -> dict:
     lock = turn_locks.setdefault(actor, asyncio.Lock())
     got = False
@@ -274,7 +311,7 @@ async def _turn_with_resume(msg: Message, body: dict, actor: str, timeout: float
     """04/11 10h57 : sa question est morte dans un redémarrage Railway (502) et il a dû la renvoyer lui-même.
     Maintenant : 502/503/504 ou connexion coupée → on attend le serveur et on renvoie la MÊME question (même turnId :
     si l'ancien serveur avait déjà répondu, le backend redonne cette réponse, jamais de doublon)."""
-    body = {'turnId': f'tg:{msg.chat.id}:{msg.id}', **body}   # message corrigé : son propre turnId (…:e<heure>)
+    body = {'turnId': f'tg:{msg.chat.id}:{msg.id}', **reply_target(msg), **body}   # message corrigé : son propre turnId (…:e<heure>)
     # 30/11 (idée Limova « sablier ») : Telegram éteint « en train d'écrire… » après 5 s → pendant un tour de 30 s il
     # croyait que Dzaryx ne faisait rien. On le relance toutes les 4 s jusqu'à la réponse.
     async def _keep_typing():
@@ -1984,7 +2021,7 @@ async def on_message(_, msg: Message) -> None:
             if caption and await car_tour(msg, actor, [x['b64'] for x in payload.get('images', [])] or [b64], caption):
                 return
             out = await api('/api/call/turn', {'message': f'{seen}\n{caption}'.strip() if seen else caption,
-                                               **payload,
+                                               **payload, **reply_target(msg),
                                                'textOnly': True, 'channel': 'message'}, actor, 180)
             await reply_out(msg, out)
         elif msg.text and PASSCODE_CMD.match(msg.text.strip()) and actor == speaker.OWNER:
@@ -2044,7 +2081,7 @@ async def on_message(_, msg: Message) -> None:
             try:
                 await app.send_chat_action(uid, enums.ChatAction.TYPING)
                 # 180 s : sans crédit Claude, le cerveau de secours peut dépasser 90 s (23/10 6h42 : 2 × « souci technique »)
-                out = await turn_with_resume(msg, {'message': msg.text, 'textOnly': True, 'channel': 'message'}, actor, 180)
+                out = await turn_with_resume(msg, {'message': msg.text, **await quoted_photo(msg), 'textOnly': True, 'channel': 'message'}, actor, 180)
             finally:
                 running_texts.pop(key, None)
             await reply_out(msg, out)

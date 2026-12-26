@@ -1,0 +1,68 @@
+// 27/12 : répondre à UN message Telegram précis (reply-to.ts) + couper / ranger un type de message automatique (msg-tri.ts)
+process.env['SUPABASE_URL'] = 'https://base-inexistante.invalid';   // aucun accès à la vraie base
+import assert from 'node:assert/strict';
+// petite base en mémoire (app_kv seulement), rien ne sort sur le réseau
+const kv = new Map<string, { key: string; value: string; expires_at: string | null }>();
+globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+  const u = new URL(input instanceof Request ? input.url : String(input)), key = (u.searchParams.get('key') ?? '').replace(/^eq\./, '');
+  let out: unknown = [];
+  if (u.pathname.endsWith('/app_kv')) {
+    if (init?.method === 'POST') { for (const r of [JSON.parse(String(init.body))].flat()) kv.set(r.key, { expires_at: null, ...r }); }
+    else if (kv.has(key)) out = [kv.get(key)];
+    if (new Headers(init?.headers).get('accept')?.includes('vnd.pgrst.object')) out = (out as unknown[])[0] ?? null;
+  }
+  return new Response(JSON.stringify(out), { status: 200, headers: { 'content-type': 'application/json' } });
+}) as typeof fetch;
+
+async function main(): Promise<void> {
+  // imports APRÈS l'adresse inexistante : un import en haut du fichier lirait la vraie base (27/12)
+  const { stripCtx } = await import('../integrations/strip-ctx.js');
+  const { kindOf, isProtected, triTurn, choiceFor, noteKind, noteReaction, quietKinds } = await import('../integrations/msg-tri.js');
+  const { names, parseReplyTo, replyNote } = await import('../integrations/reply-to.js');
+  assert.equal(kindOf('🔥 Belle affaire : Opel Corsa 2014\n3 200 €'), kindOf('🔥 Belle affaire : Peugeot 208 2016'));
+  assert.equal(kindOf('👨‍👩‍👦 Soirée famille — samedi'), kindOf('👨‍👩‍👦 Soirée famille — lundi'));
+  assert.equal(kindOf('🍽️ 11h00 : c\'est l\'heure de manger avant le travail'), kindOf('🍽️ 11h35 : c\'est l\'heure de manger avant le travail'));
+  assert.equal(kindOf('🧘 1 minute pour ton dos (debout depuis 2 h) :'), '🧘 minute pour ton dos');
+  assert.equal(kindOf('Oui, la Clio est au parc.'), '');
+  for (const t of ['📲 WhatsApp — Karim', '💳 À payer pour garder Dzaryx actif', '🚨 PROBLÈME', '🕊️ Bilan', '⚠️ TikTok s\'est déconnecté', '✅ Noté', '🎵 TikTok — Sam (message privé)']) assert.ok(isProtected(t), t);
+  for (const t of ['🔥 Belle affaire : x', '🧘 1 minute pour ton dos', '⚠️ Risque — Grève', '📊 Business Intelligence']) assert.ok(!isProtected(t), t);
+
+  const dos = '🧘 1 minute pour ton dos (debout depuis 2 h) :\n• Menton rentré';
+  await noteKind(dos);
+  assert.equal(await triTurn('stop'), null, '« stop » tout seul : pas pour nous');
+  assert.equal(await triTurn('arrête la séance de demain', dos), null);
+  assert.equal(await triTurn('c\'est fait', dos), null);
+  assert.equal(await triTurn('Stop', 'La Clio est rendue le 4.'), null, 'réponse normale');
+  assert.match((await triTurn('stop', '📲 WhatsApp — Karim\n« dispo ? »'))!, /je ne le coupe pas/);
+  assert.equal(await triTurn('stop', '⏰ Appeler le garage'), null, 'son rappel → cerveau');
+  assert.match((await triTurn('Arrête de m\'envoyer ça stp', dos))!, /coupé/);
+  assert.equal(await choiceFor('🧘 1 minute pour ton dos (debout depuis 4 h) :'), 'off');
+  assert.equal(await choiceFor('🔥 Belle affaire : x'), null);
+  assert.match((await triTurn('quels messages tu as coupés ?'))!, /minute pour ton dos/);
+  assert.equal(await triTurn('renvoie le message à Karim'), null);
+  assert.match((await triTurn('remets le message minute pour ton dos'))!, /Remis/);
+  assert.equal(await choiceFor(dos), null);
+  assert.match((await triTurn('regroupe', dos))!, /Rangé/);
+  assert.equal(await choiceFor(dos), 'digest');
+
+  const point = '📋 Le point (2 infos rangées pour ne pas te déranger)\n\n🔥 Belle affaire : Clio\n2 000 €\n\n— — —\n\n🚗 Voiture à pousser : i10';
+  await noteKind('🔥 Belle affaire : z'); await noteKind('🚗 Voiture à pousser : z');
+  assert.match((await triTurn('stop', point))!, /en réunit 2/);
+  assert.match((await triTurn('stop 2', point))!, /Voiture à pousser/);
+  assert.equal(await choiceFor('🚗 Voiture à pousser : Clio'), 'off');
+  for (const m of ['je veux plus recevoir ce message', 'ne m\'envoie plus ça', 'arrête ça', 'coupe ce type de message', 'plus jamais ça']) assert.match((await triTurn(m, '🔥 Belle affaire : z'))!, /coupé/, m);
+
+  const now = Date.now(), days = Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map(i => [new Date(now - i * 86_400_000).toISOString().slice(0, 10), 1]));
+  const st = { a: { label: 'A', days, reacted: 0, first: now - 12 * 86_400_000 }, b: { label: 'B', days, reacted: 1, first: 0 }, c: { label: 'C', days, reacted: 0, first: now - 2 * 86_400_000 }, d: { label: 'D', days, reacted: 0, first: 0 } };
+  assert.deepEqual(quietKinds(st, new Set(['d']), now).map(x => x.label), ['A']);
+  await noteReaction(dos);
+
+  assert.ok(names('📲 WhatsApp — Dak (2 non lus)', 'Dak')); assert.ok(!names('billet pour Dakar', 'Dak'));
+  assert.ok(names('📲 WhatsApp — +213 552 00 00 00 (3 non lus)', '+213 552 00 00 00'));
+  assert.equal(parseReplyTo({ text: ' ' }), null); assert.equal(parseReplyTo('x'), null);
+  const note = replyNote(parseReplyTo({ text: 'Avis [important] : la Clio', at: now })!);
+  assert.equal(stripCtx(`${note}c'est fait`), 'c\'est fait', 'ses mots intacts');
+  assert.ok(kv.has('msg:muted') && kv.has('msg:kinds'), 'écrit dans la base en mémoire');
+  console.log('✅ reply-tri : tout est bon'); process.exit(0);
+}
+main().catch(e => { console.error(e); process.exit(1); });

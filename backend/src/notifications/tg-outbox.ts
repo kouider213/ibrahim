@@ -42,7 +42,7 @@ async function push(actor: string, m: TgOutMessage, passShield = false): Promise
   const list = await read(actor);
   list.push(m);
   await kvSet(key(actor), JSON.stringify(list.slice(-10)), 24 * 3600);
-  if (actor === 'kouider' && m.text) { await logSent(m.text).catch(() => {}); await import('../integrations/topic-guard.js').then(t => t.noteSaid(m.text)).catch(() => {}); }
+  if (actor === 'kouider' && m.text) { await logSent(m.text).catch(() => {}); await import('../integrations/topic-guard.js').then(t => t.noteSaid(m.text)).catch(() => {}); await import('../integrations/msg-tri.js').then(t => t.noteKind(m.text)).catch(() => {}); }
 }
 
 /** Journal des 3 dernières heures envoyées à Kouider : la Conscience s'en sert pour ne pas répéter. */
@@ -60,6 +60,11 @@ export async function queueTelegramMessage(text: string, image?: string, actor =
     const bw = await import('../conversation/banned-words.js');
     text = bw.scrubBanned(text, await bw.loadBanned().catch(() => []));
     text = (await import('../conversation/family-guard.js')).scrubParentCalls(text);   // 05/12 parents sous son toit
+  }
+  if (actor === 'kouider') {   // 27/12 : type de message que Kouider a coupé ou rangé lui-même (msg-tri.ts)
+    const mode = await import('../integrations/msg-tri.js').then(m => m.choiceFor(text)).catch(() => null);
+    if (mode === 'off') { console.log(`[msg-tri] coupé par Kouider : ${text.slice(0, 50)}`); return; }
+    if (mode === 'digest' && !image && !file) { await (await import('./digest.js')).addToDigest(text); return; }
   }
   if (actor === 'kouider' && !bypassDigest && !image && !file) {   // tri anti-bruit (digest.ts)
     const { routeOf, addToDigest, addToMorning } = await import('./digest.js');

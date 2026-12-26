@@ -791,6 +791,18 @@ export async function waPendingDrafts(maxH = 24): Promise<Array<{ chat: string; 
   return list.filter((_, i) => !no[i]);
 }
 
+/** 27/12 : il répond à un message précis → la réponse préparée pour le client nommé dedans (24 h max, jamais un client déjà traité ou refusé). */
+export async function waDraftIn(quoted: string): Promise<{ chat: string; draft: string } | null> {
+  const { names } = await import('./reply-to.js');
+  for (const d of Object.values(await drafts()).sort((a, b) => b.at.localeCompare(a.at))) {
+    if (!d.draft || Date.now() - Date.parse(d.at) > 24 * 3600_000 || !names(quoted, d.chat)) continue;
+    const handled = Number(await kvGet(`wa:handled:${d.chat.toLowerCase()}`).catch(() => null) ?? 0);
+    if (handled > Date.parse(d.at) || await ageRefusal(d.chat).catch(() => 'illisible')) return null;
+    return { chat: d.chat, draft: d.draft };
+  }
+  return null;
+}
+
 /** Une autre question (assistant GPS) vient d'être répondue : le « oui » suivant ne doit pas envoyer un vieux brouillon. */
 /** 24/11 : une réponse WhatsApp attend son « oui » ? (la question du brief ne doit pas la manger) */
 export async function hasWaPending(): Promise<boolean> {

@@ -180,7 +180,13 @@ export function emitProactive(
 
   if (digest) { console.log(`[mobile-push] rangé pour le point : ${chatPayload.slice(0, 50)}`); return; }
   // Respecte les préférences de notif (par type) avant de pousser
-  void Promise.all([pushTypeEnabled(targetActor, type), targetActor === 'kouider' ? import('./dnd.js').then(m => m.getDnd()).catch(() => null) : null]).then(([enabled, dnd]) => {
+  void Promise.all([pushTypeEnabled(targetActor, type), targetActor === 'kouider' ? import('./dnd.js').then(m => m.getDnd()).catch(() => null) : null,
+    targetActor === 'kouider' ? import('../integrations/msg-tri.js').then(m => m.choiceFor(chatPayload)).catch(() => null) : null]).then(([enabled, dnd, choice]) => {
+    if (choice) {   // 27/12 : type de message que Kouider a coupé ou rangé (msg-tri.ts) → historique de l'app seulement
+      console.log(`[mobile-push] ${choice === 'off' ? 'coupé' : 'rangé'} par Kouider : ${chatPayload.slice(0, 50)}`);
+      if (choice === 'digest') void addToDigest(chatPayload).catch(() => {});
+      return;
+    }
     if (!enabled) { console.log(`[mobile-push] type ${type} désactivé pour ${targetActor} — push sauté`); return; }
     if (dnd) { console.log('[mobile-push] ne pas déranger — push sauté (reste dans l\'historique)'); return; }
     // deepLink dans la notif → un tap ouvre directement la bonne page de l'app

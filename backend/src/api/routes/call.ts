@@ -1,4 +1,5 @@
 import { stripCtx } from '../../integrations/strip-ctx.js';
+import { parseReplyTo, replyNote, replyRoutes, type ReplyRoutes } from '../../integrations/reply-to.js';
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import { extractBearerToken, validateToken } from '../../auth/tokens.js';
 import { requireMobileAuth } from '../middleware/auth.js';
@@ -333,23 +334,38 @@ router.post('/turn', requireCallerAuth, async (req, res) => {
       const mr = await import('../../integrations/morning-routine.js');
       if (mr.justAwake(message)) { res.json({ text: await mr.awakeReply(), audio: null }); return; }
     }
+    // 27/12 : il a glissé UN message précis (Répondre) → oui / non / 1-4 ne visent que ce message ; « stop » dessus = ce type de message est coupé
+    const quoted = who === 'kouider' && channel === 'message' ? parseReplyTo(req.body?.replyTo) : null;
+    let routes: ReplyRoutes = { presence: true, pub: true, wa: true };
+    if (who === 'kouider' && channel === 'message' && !image && message) {
+      const T = await import('../../integrations/msg-tri.js');
+      const tri = await T.triTurn(message, quoted && !quoted.mine ? quoted.text : undefined).catch(e => { console.warn('[msg-tri]', e); return null; });
+      if (tri) { res.json({ text: tri, audio: null }); return; }
+      void T.noteReaction(quoted?.text).catch(() => {});
+      // vérification impossible → aucun raccourci : le cerveau lit le message cité, rien ne part tout seul
+      if (quoted) routes = await replyRoutes(quoted, message).catch(e => { console.warn('[reply-to]', e); return { presence: false, pub: false, wa: false }; });
+      if (routes.reply) {
+        await Promise.all([saveConversationTurn('voice_kouider', 'user', `${replyNote(quoted!)}${message}`), saveConversationTurn('voice_kouider', 'assistant', routes.reply)]).catch(() => {});
+        res.json({ text: routes.reply, audio: null }); return;
+      }
+    }
     // « oui » / « non » juste après une réponse WhatsApp proposée → envoi direct, sans repasser par l'IA
     // Réponse à une question de l'assistant GPS (« tu vas où ? », « tu es à la salle ? », « brief ? ») : passe avant WhatsApp
-    const gps = who === 'kouider' && channel === 'message' && !image && message
+    const gps = routes.presence && who === 'kouider' && channel === 'message' && !image && message
       ? await import('../../integrations/presence.js').then(m => m.handlePresenceReply(message)).catch(() => null) : null;
     if (gps?.reply) { res.json({ text: gps.reply, audio: null }); return; }
     // « 1 », « 2 », « 3 » juste après une notification à boutons (Jarvis 4) → exécuté directement
-    const dec = !gps && who === 'kouider' && channel === 'message' && !image && message
+    const dec = !quoted && !gps && who === 'kouider' && channel === 'message' && !image && message
       ? await import('../../integrations/conscience.js').then(m => m.handleDecisionReply(message)).catch(() => null) : null;
     if (dec?.reply) { res.json({ text: dec.reply, audio: null }); return; }
     // 26/11 « partage-la au meilleur moment » juste après une pub → publiée/programmée sur TikTok (sinon pris pour le dernier message)
     // 26/12 : « test client » → il joue le client depuis son WhatsApp privé ; « stop test » efface tout
     const ct = who === 'kouider' && !image && message ? await import('../../integrations/client-test.js').then(m => m.testTurn(message)).catch(e => { console.warn('[test client]', e); return null; }) : null;
     if (ct) { res.json({ text: ct, audio: null }); return; }
-    const pubRep = !gps && !dec?.reply && who === 'kouider' && channel === 'message' && !image && message
+    const pubRep = routes.pub && !gps && !dec?.reply && who === 'kouider' && channel === 'message' && !image && message
       ? await import('../../marketing/tiktok-pub.js').then(m => m.handlePubPublishReply(message)).catch(() => null) : null;
     if (pubRep?.reply) { res.json({ text: pubRep.reply, audio: null }); return; }
-    const wa = !gps && who === 'kouider' && channel === 'message' && !image && message
+    const wa = routes.wa && !gps && who === 'kouider' && channel === 'message' && !image && message
       ? await import('../../integrations/whatsapp-web.js').then(m => m.handleWaYesNo(message)).catch(() => null) : null;
     if (wa?.reply) { res.json({ text: wa.reply, audio: null }); return; }
     // 20/12 : « traduis » avec une photo, un PDF ou un Word → le document entier ; « fais-moi un podcast sur… » → vocal à deux voix
@@ -396,7 +412,7 @@ router.post('/turn', requireCallerAuth, async (req, res) => {
     // 08/11 : le cerveau voit aussi ce qu'il a VRAIMENT dit (« tarifs de la nicotine » : demande inventée par la voix temps réel)
     const heardNote = heard && who === 'kouider' && channel !== 'message' && !(message ?? '').toLowerCase().includes(heard.toLowerCase())
       ? `[Ses mots exacts au téléphone : « ${heard} ». La demande ci-dessous est une reformulation de la voix : si elle s'en écarte, ce sont ses mots qui comptent, et si c'est incompréhensible demande-lui de répéter.]\n` : '';
-    const notifNote = who === 'kouider' && channel === 'message' && !image && typeof message === 'string'
+    const notifNote = quoted ? replyNote(quoted) : who === 'kouider' && channel === 'message' && !image && typeof message === 'string'
       ? await import('../../notifications/tg-outbox.js').then(m => m.recentNotifNote(message)).catch(() => '') : '';
     const livreNote = who === 'kouider' && !image && message ? await import('../../integrations/livre.js').then(m => m.livreNote(message)).catch(() => '') : '';
     const said = `${ytNote}${livreNote}${notifNote}${heardNote}${dndNote ? `${dndNote}\n` : ''}${wakeNote ? `${wakeNote}\n` : ''}${gymNote ? `${gymNote}\n` : ''}${gps?.note ? `${gps.note}\n` : ''}${wa?.note ? `${wa.note}\n` : ''}${(message?.trim() || 'Voici une photo.').slice(0, 2000)}`;
