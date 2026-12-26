@@ -284,7 +284,7 @@ export default function MonArgentScreen() {
             <div style={{ marginBottom: 14 }}><Segmented value={forDay} onChange={v => setForDay(v as 'today' | 'hier')} items={[{ id: 'today', label: "Aujourd'hui" }, { id: 'hier', label: 'Hier (oublié)' }]} /></div>
             <div style={subLabel}>Pour qui ? <span style={{ fontWeight: 400, textTransform: 'none', letterSpacing: 0 }}>(facultatif)</span></div>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 }}>
-              <input value={who} onChange={e => setWho(e.target.value)} placeholder="Prénom du client" style={{ ...inputStyle, flex: 1, minWidth: 0 }} />
+              <input aria-label="Prénom du client" value={who} onChange={e => setWho(e.target.value)} placeholder="Prénom du client" style={{ ...inputStyle, flex: 1, minWidth: 0 }} />
               {who.trim() && <button onClick={() => setCredit(c => !c)} style={{ flexShrink: 0, padding: '10px 12px', borderRadius: 12, border: `1px solid ${credit ? tone(T.warn, 0.7) : 'var(--dz-card-line)'}`, background: credit ? tone(T.warn, 0.12) : 'var(--dz-track)', color: credit ? T.warn : T.muted, fontFamily: T.font, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>{credit ? '📒 À crédit' : 'Payé'}</button>}
             </div>
             {stock?.clients && stock.clients.clients.length > 0 && !who && <div className="dz-scroll" style={{ display: 'flex', gap: 6, overflowX: 'auto', marginBottom: 14 }}>
@@ -530,7 +530,7 @@ export default function MonArgentScreen() {
       {sheet === 'conseil' && (
         <Sheet title="💡 Ton conseiller" subtitle="Ton idée, ton achat ou ta question d'argent" onClose={() => setSheet('')}
           footer={<Btn variant="primary" disabled={busy || f.q.trim().length < 5} onClick={() => { setAnswer(''); void post('/api/mon-argent/advise', { question: f.q }, r => setAnswer(r.answer ?? '')); }} style={{ width: '100%' }}>{busy ? 'Il cherche et calcule… (≈ 1 min)' : 'Demander'}</Btn>}>
-          <textarea value={f.q} onChange={e => setFF('q', e.target.value)} rows={4} placeholder="Ex. : acheter ma propre voiture pour la louer sur FIK, ça vaut le coup ? / lancer un lavage auto à Oran ? / acheter le terrain avant 2028 ?" style={{ ...inputStyle, resize: 'vertical', minHeight: 90 }} />
+          <textarea aria-label="Ex. : acheter ma propre voiture pour la louer sur FIK, ça vaut le coup ? / lancer un lavage auto à Oran ? / acheter le terrain avant 2028 ?" value={f.q} onChange={e => setFF('q', e.target.value)} rows={4} placeholder="Ex. : acheter ma propre voiture pour la louer sur FIK, ça vaut le coup ? / lancer un lavage auto à Oran ? / acheter le terrain avant 2028 ?" style={{ ...inputStyle, resize: 'vertical', minHeight: 90 }} />
           {answer && <div style={{ marginTop: 12, fontSize: 14, lineHeight: 1.55, whiteSpace: 'pre-wrap' }}>{answer}</div>}
         </Sheet>
       )}

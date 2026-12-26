@@ -69,7 +69,7 @@ export default function AiRetouche({ say, onLaunched }: { say: (t: string) => vo
         : <img src={media.local} alt="" style={{ width: '100%', maxHeight: 320, objectFit: 'contain', borderRadius: 10, marginTop: 10, background: '#000' }} />)}
 
       <div style={label}>Qu'est-ce que je change ?</div>
-      <textarea rows={3} value={prompt} onChange={e => setPrompt(e.target.value)} placeholder="Ex. remplace la voiture par une Ferrari Purosangue"
+      <textarea aria-label="Ex. remplace la voiture par une Ferrari Purosangue" rows={3} value={prompt} onChange={e => setPrompt(e.target.value)} placeholder="Ex. remplace la voiture par une Ferrari Purosangue"
         style={{ width: '100%', boxSizing: 'border-box', background: 'var(--dz-surface)', color: C.text, border: `1px solid ${C.border}`, borderRadius: 10, padding: 10, fontSize: 14, fontFamily: C.font, resize: 'vertical' }} />
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
         {IDEAS.map(t => <button key={t} style={chip(prompt === t)} onClick={() => setPrompt(t)}>{t}</button>)}

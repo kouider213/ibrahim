@@ -443,7 +443,7 @@ function Stepper({ value, unit, step, onChange }: { value: number | null; unit: 
     <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 4 }}>
       <button aria-label="Retirer" style={b} onClick={() => onChange(Math.max(0, Math.round(((value ?? 0) - step) * 10) / 10))}>−</button>
       <div style={{ flex: 1, textAlign: 'center' }}>
-        <input inputMode="decimal" value={value ?? ''} placeholder="—" onChange={ev => { const v = parseFloat(ev.target.value.replace(',', '.')); onChange(Number.isFinite(v) ? v : null); }}
+        <input aria-label="—" inputMode="decimal" value={value ?? ''} placeholder="—" onChange={ev => { const v = parseFloat(ev.target.value.replace(',', '.')); onChange(Number.isFinite(v) ? v : null); }}
           style={{ width: '100%', background: 'transparent', border: 'none', color: C.text, fontSize: 17, fontWeight: 660, textAlign: 'center', fontFamily: C.font, outline: 'none' }} />
         <div style={{ fontSize: 16, color: C.muted, marginTop: -2 }}>{unit}</div>
       </div>

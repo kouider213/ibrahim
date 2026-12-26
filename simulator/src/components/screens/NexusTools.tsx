@@ -105,7 +105,7 @@ export default function NexusTools({ online, busy, onSay, flash }: {
           {FOLDERS.map(([l, p]) => <Chip key={p} label={l} disabled={off} on={!!dir && dir.replace(/\\/g, '/').endsWith(p)} onClick={() => { void openDir(p); }} />)}
         </div>
         <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
-          <input value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') void search(); }} disabled={off}
+          <input aria-label={dir ? 'Chercher dans ce dossier…' : 'Chercher sur le Bureau…'} value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') void search(); }} disabled={off}
             placeholder={dir ? 'Chercher dans ce dossier…' : 'Chercher sur le Bureau…'} style={inp} />
           <Btn label="Chercher" onClick={() => { void search(); }} disabled={off || !q.trim()} />
         </div>
@@ -177,7 +177,7 @@ export default function NexusTools({ online, busy, onSay, flash }: {
           {[20, 40, 60, 80].map(v => <Chip key={v} label={`🔊 ${v} %`} disabled={off || busy} onClick={() => onSay(`volume ${v}`)} />)}
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
-          <input value={song} onChange={e => setSong(e.target.value)} disabled={off} placeholder="Artiste, titre, playlist…" style={inp} />
+          <input aria-label="Artiste, titre, playlist…" value={song} onChange={e => setSong(e.target.value)} disabled={off} placeholder="Artiste, titre, playlist…" style={inp} />
           <Btn label="Spotify" disabled={off || busy || !song.trim()} onClick={() => { onSay(`mets ${song.trim()} sur spotify`); setSong(''); }} />
           <Btn label="YouTube" disabled={off || busy || !song.trim()} onClick={() => { onSay(`mets ${song.trim()} sur youtube`); setSong(''); }} />
         </div>
@@ -188,7 +188,7 @@ export default function NexusTools({ online, busy, onSay, flash }: {
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 9 }}>
           {AGENTS.map(([l], i) => <Chip key={l} label={l} on={agent === i} onClick={() => setAgent(i)} />)}
         </div>
-        <textarea value={task} onChange={e => setTask(e.target.value)} disabled={off} rows={2} placeholder={AGENTS[agent]![2]}
+        <textarea aria-label={AGENTS[agent]![2]} value={task} onChange={e => setTask(e.target.value)} disabled={off} rows={2} placeholder={AGENTS[agent]![2]}
           style={{ ...inp, width: '100%', resize: 'vertical', minHeight: 54, marginBottom: 8 }} />
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           <Btn label={`Lancer ${AGENTS[agent]![0]}`} disabled={off || busy || !task.trim()} onClick={() => { onSay(`${AGENTS[agent]![1]}${task.trim()}`); setTask(''); }} />

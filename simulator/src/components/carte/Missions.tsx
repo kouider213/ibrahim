@@ -114,7 +114,7 @@ export function Missions({ all, done, xp, streak, onGo, onDone, onUndo, compact 
               {q.sub && <span style={{ display: 'block', fontSize: 11, color: S.muted, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{q.sub}</span>}
             </span>
           </button>
-          <span style={{ fontSize: 10, fontWeight: 660, color: S.gold, whiteSpace: 'nowrap' }}>+{q.xp}</span>
+          <span style={{ fontSize: 11, fontWeight: 660, color: S.gold, whiteSpace: 'nowrap' }}>+{q.xp}</span>
           <button onClick={() => onDone(q)} aria-label="Mission faite" style={{ width: 34, height: 34, borderRadius: 10, border: `2px solid ${S.accent}`, background: `${S.accent}22`, color: S.accent, fontSize: 16, fontWeight: 660, cursor: 'pointer', flexShrink: 0 }}>✓</button>
         </div>
       ))}

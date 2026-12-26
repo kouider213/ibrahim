@@ -3,6 +3,14 @@
 - Vraie cause (`guardian-ops.ts`) : « je suis encore… » comptait comme un reproche. `isReproach()` : « encore » et « oublié » ne comptent que s'ils visent Dzaryx.
 - `critique()` : chaque bug ou règle doit citer une phrase réelle de Kouider, vérifiée par le code (`quotedByKouider`) ; un changement de sujet ou un résumé n'est plus un bug. La phrase est jointe à la tâche. Test `auto-critique.test.ts`.
 
+## 2026-12-26 (6) — Être trouvé, formulaire d'importation réparé, widget v11 (app v441, site 3fd964a)
+- **Bug grave corrigé (site)** : dans « Commander un véhicule », la case perdait le curseur à chaque lettre (`Field` défini dans la page). Une seule lettre passait. Contrôle : `/root/dzaryx-bench/site/typ2.cjs`.
+- **Site** : 5 pages par type de voiture (`/location/7-9-places-oran`, `suv-oran`, `voiture-automatique-oran`, `voiture-mariage-oran`, `voiture-pas-cher-oran` ; `lib/carTypes.js`), vitrines photo entière, `<main>`, champs nommés, titres et descriptions à la bonne longueur, texte lisible sur le vert WhatsApp, 404 utile.
+- **App VISIBILITÉ** (Kouider) : place sur Google par recherche, évolution sur 28 jours, vrais visiteurs, conseils (`google-visibility.ts`, `/api/insights/visibility`). `site-visibility.ts` = autre chose (pack visibilité des clients FIK Sites).
+- **Widget d'accueil v11** : écriture normale, chiffres dans une seule bande, vrai petit format carré.
+- **App** : 98 champs nommés, textes trop petits agrandis, noms de clients faciles à toucher, dates « 11 → 22 janv. 2027 » dans les demandes (`period-fr.ts`).
+- Test `google-visibility.test.ts`.
+
 ## 2026-12-26 (5) — Toutes les pages revues (app v440, site)
 - **Site** : location, vente, immobilier et packs = photo nette, nom et détails dessous (avant : écrits sur la voiture). Fiche voiture : 4 voitures proches, kilométrage, description avec ses retours à la ligne, « Confirmation rapide » (plus « immédiate »). `plural()` dans `lib/i18n.js`.
 - **App** : plus de « jour(s) », « location(s) » ; nom complet de la voiture dans IMPORTATION.

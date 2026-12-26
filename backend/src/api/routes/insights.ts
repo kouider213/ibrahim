@@ -70,6 +70,12 @@ router.post('/relances/next', requireMobileAuth, async (_req, res) => {
   } catch (e) { res.status(500).json({ error: (e as Error).message }); }
 });
 
+// GET /api/insights/visibility — page VISIBILITÉ (place sur Google + vrais visiteurs). Kouider seulement.
+router.get('/visibility', requireMobileAuth, async (req, res) => {
+  if (req.mobileActor?.id !== 'kouider') { res.status(403).json({ error: 'Réservé à Kouider' }); return; }
+  try { res.json(await (await import('../../integrations/google-visibility.js')).visibility()); }
+  catch (e) { res.status(500).json({ error: (e as Error).message }); }
+});
 // GET /api/insights/forecast
 router.get('/forecast', requireMobileAuth, async (_req, res) => {
   try {

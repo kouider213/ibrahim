@@ -54,7 +54,7 @@ export function CondSheet({ t, busy, onClose }: { t: CondTarget; busy: boolean; 
       <div style={{ fontSize: 13.5, lineHeight: 1.5, color: T.muted, margin: '0 2px 16px' }}>Case vide : {t.from.toLowerCase()}, écrite en gris.</div>
       <Field label="Âge minimum du conducteur" hint={badAge ? 'L\'âge doit être entre 18 et 80 ans.' : f.min_age && Number(f.min_age) < 25 ? 'Vérifie que l\'assurance accepte un conducteur de cet âge.' : 'Écris n\'importe quel âge de 18 à 80, ou touche un bouton.'}>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>{['18', '19', '20', '21', '23', '25', '30', '35'].map(a => <Pill key={a} on={f.min_age === a} onClick={() => set('min_age', f.min_age === a ? '' : a)}>{a} ans</Pill>)}</div>
-        <input value={f.min_age} inputMode="numeric" placeholder={`${t.from} : ${t.base.min_age} ans`} onChange={e => set('min_age', e.target.value.replace(/\D/g, '').slice(0, 2))} style={{ ...inputStyle, ...(badAge ? { borderColor: T.bad } : {}) }} /></Field>
+        <input aria-label={`${t.from} : ${t.base.min_age} ans`} value={f.min_age} inputMode="numeric" placeholder={`${t.from} : ${t.base.min_age} ans`} onChange={e => set('min_age', e.target.value.replace(/\D/g, '').slice(0, 2))} style={{ ...inputStyle, ...(badAge ? { borderColor: T.bad } : {}) }} /></Field>
       <Field label="Passeport du client">{pills('passport', [['oui', 'Gardé pendant la location'], ['non', 'Vérifié puis rendu']], t.base.passport ? 'gardé' : 'rendu')}</Field>
       {NUM.map(([k, label, hint]) => (
         <Field key={k} label={`${label}${money(k) ? ` (${cur})` : ''}`} hint={hint || undefined}>

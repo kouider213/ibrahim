@@ -21,7 +21,7 @@ export function ClientName({ name, phone, style }: { name: string; phone?: strin
     <span role="button" tabIndex={0}
       onClick={e => { e.stopPropagation(); openClient({ name, phone }); }}
       onKeyDown={e => { if (e.key === 'Enter') { e.stopPropagation(); openClient({ name, phone }); } }}
-      style={{ cursor: 'pointer', ...style }}>
+      style={{ cursor: 'pointer', padding: '10px 0', ...style }}>
       {name}
     </span>
   );

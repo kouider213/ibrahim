@@ -380,7 +380,7 @@ export default function DemandesScreen() {
           </>}>
           {ttReply.loading ? <div style={{ padding: 16, color: T.muted }}>{ttReply.d.source === 'whatsapp' ? 'Je regarde la discussion…' : 'Je lis la discussion sur TikTok…'}</div> : <>
             {ttReply.last && <div style={{ fontSize: 13.5, color: T.muted, marginBottom: 10 }}>Dernier message : « {ttReply.last} »</div>}
-            <textarea value={ttReply.draft} onChange={e => setTtReply(r => r && { ...r, draft: e.target.value })} rows={6}
+            <textarea aria-label="Ta réponse…" value={ttReply.draft} onChange={e => setTtReply(r => r && { ...r, draft: e.target.value })} rows={6}
               placeholder="Ta réponse…" style={{ ...inputStyle, width: '100%', resize: 'vertical', fontSize: 15, lineHeight: 1.4 }} />
           </>}
         </Sheet>

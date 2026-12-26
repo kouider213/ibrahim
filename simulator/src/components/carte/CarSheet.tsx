@@ -67,7 +67,7 @@ export default function CarSheet({ m, car, money, monthLabel, onClose, onChanged
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <span style={{ fontSize: 10, fontWeight: 660, color: '#fff', background: repair ? '#71717a' : STATUS[m.status].badge, borderRadius: 6, padding: '2px 7px' }}>{stateLabel.toUpperCase()}</span>
+        <span style={{ fontSize: 11, fontWeight: 660, color: '#fff', background: repair ? '#71717a' : STATUS[m.status].badge, borderRadius: 6, padding: '2px 7px' }}>{stateLabel.toUpperCase()}</span>
         <span style={{ fontSize: 14.5, fontWeight: 660, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.name}</span>
         <button aria-label="Fermer" onClick={onClose} style={{ background: 'none', border: 'none', fontSize: 16, cursor: 'pointer', color: '#64748b' }}>✕</button>
       </div>
@@ -188,7 +188,7 @@ function StateForm({ car, busy, run }: { car: Car; busy: boolean; run: (fn: () =
           <button key={k} onClick={() => setState(k)} style={{ flex: 1, padding: '7px 0', borderRadius: 9, border: `1.5px solid ${state === k ? '#14141b' : '#cbd5e1'}`, background: state === k ? '#14141b' : '#fff', color: state === k ? '#fff' : '#334155', fontSize: 11.5, fontWeight: 620, cursor: 'pointer' }}>{t}</button>
         ))}
       </div>
-      {state !== 'dispo' && <L t="Motif"><input value={why} onChange={e => setWhy(e.target.value)} placeholder={state === 'repar' ? 'ex. embrayage, carrosserie, chez le garagiste Hay Badr' : 'ex. réservée pour la famille, papiers'} style={inp} /></L>}
+      {state !== 'dispo' && <L t="Motif"><input aria-label={state === 'repar' ? 'ex. embrayage, carrosserie, chez le garagiste Hay Badr' : 'ex. réservée pour la famille, papiers'} value={why} onChange={e => setWhy(e.target.value)} placeholder={state === 'repar' ? 'ex. embrayage, carrosserie, chez le garagiste Hay Badr' : 'ex. réservée pour la famille, papiers'} style={inp} /></L>}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
         <L t="Km actuel"><input value={f.current_km} inputMode="numeric" onChange={set('current_km')} style={inp} /></L>
         <L t="Vidange à (km)"><input value={f.next_service_km} inputMode="numeric" onChange={set('next_service_km')} style={inp} /></L>
@@ -197,7 +197,7 @@ function StateForm({ car, busy, run }: { car: Car; busy: boolean; run: (fn: () =
         <L t="Contrôle technique"><input type="date" value={f.technical_expiry} onChange={set('technical_expiry')} style={inp} /></L>
         <L t="Vignette"><input type="date" value={f.vignette_expiry} onChange={set('vignette_expiry')} style={inp} /></L>
       </div>
-      <L t="Notes"><textarea value={f.service_notes} onChange={set('service_notes')} rows={2} placeholder="ex. rayure portière arrière, pneus neufs le 10/10" style={{ ...inp, resize: 'vertical', fontFamily: 'inherit' }} /></L>
+      <L t="Notes"><textarea aria-label="ex. rayure portière arrière, pneus neufs le 10/10" value={f.service_notes} onChange={set('service_notes')} rows={2} placeholder="ex. rayure portière arrière, pneus neufs le 10/10" style={{ ...inp, resize: 'vertical', fontFamily: 'inherit' }} /></L>
       <Btn bg="#9b8cff" fg="#fff" disabled={busy} onClick={() => void save()}>{busy ? '…' : 'Enregistrer'}</Btn>
     </div>
   );
@@ -215,7 +215,7 @@ function Reminders({ carId, list, busy, setList, run }: {
       <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginBottom: 7 }}>
         {SUGGEST.map(s => <button key={s} onClick={() => setText(s)} style={{ fontSize: 11, borderRadius: 14, padding: '4px 9px', cursor: 'pointer', border: `1px solid ${text === s ? '#4f46e5' : '#cbd5e1'}`, background: text === s ? '#eef2ff' : '#fff', color: '#334155' }}>{s}</button>)}
       </div>
-      <L t="Rappel"><input value={text} onChange={e => setText(e.target.value)} placeholder="ex. bientôt nouvelle vidange à prévoir" style={inp} /></L>
+      <L t="Rappel"><input aria-label="ex. bientôt nouvelle vidange à prévoir" value={text} onChange={e => setText(e.target.value)} placeholder="ex. bientôt nouvelle vidange à prévoir" style={inp} /></L>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 90px auto', gap: 6, marginTop: 6, alignItems: 'end' }}>
         <L t="Le"><input type="date" value={date} min={ymd(new Date())} onChange={e => setDate(e.target.value)} style={inp} /></L>
         <L t="À"><input type="time" value={time} onChange={e => setTime(e.target.value)} style={inp} /></L>
@@ -240,7 +240,7 @@ function Reminders({ carId, list, busy, setList, run }: {
 }
 
 export const Row = ({ k, children }: { k: string; children: ReactNode }) => <div><span style={{ color: '#64748b' }}>{k} : </span>{children}</div>;
-export const L = ({ t, children }: { t: string; children: ReactNode }) => <div><div style={{ fontSize: 10, color: '#64748b', fontWeight: 620, letterSpacing: '0.05em', textTransform: 'uppercase', marginBottom: 2 }}>{t}</div>{children}</div>;
+export const L = ({ t, children }: { t: string; children: ReactNode }) => <div><div style={{ fontSize: 11, color: '#64748b', fontWeight: 620, letterSpacing: '0.05em', textTransform: 'uppercase', marginBottom: 2 }}>{t}</div>{children}</div>;
 export function Btn({ bg, fg, onClick, disabled, children }: { bg: string; fg: string; onClick: () => void; disabled?: boolean; children: ReactNode }) {
   return <button onClick={onClick} disabled={disabled} style={{ background: bg, color: fg, border: 'none', borderRadius: 9, padding: '7px 10px', fontSize: 11.5, fontWeight: 620, cursor: 'pointer', opacity: disabled ? 0.5 : 1 }}>{children}</button>;
 }

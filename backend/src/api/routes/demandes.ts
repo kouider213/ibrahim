@@ -1,5 +1,6 @@
 // Demandes du site agrégées pour l'app Dzaryx : leads + dossiers + importations + réservations en attente.
 // Même base Supabase que le site → tout ce qui arrive sur le site apparaît dans l'app.
+import { periodFr } from '../../integrations/period-fr.js';
 import { Router } from 'express';
 import { supabase } from '../../integrations/supabase.js';
 import { requireMobileAuth } from '../middleware/auth.js';
@@ -81,7 +82,7 @@ export async function collectDemandes(): Promise<Demande[]> {
         title: (b.cars?.name as string) || 'Réservation',
         client_name: b.client_name as string, client_phone: b.client_phone as string, client_email: b.client_email as string,
         status: b.status as string, lang: b.client_lang as string, created_at: b.created_at as string,
-        meta: [b.start_date, b.end_date].filter(Boolean).join(' → ') + (b.final_price ? ` · ${b.final_price} ${b.currency || '€'}` : ''),
+        meta: periodFr(String(b.start_date ?? ''), String(b.end_date ?? '')) + (b.final_price ? ` · ${b.final_price} ${b.currency || '€'}` : ''),
         admin_path: '/admin/bookings',
       });
     }),

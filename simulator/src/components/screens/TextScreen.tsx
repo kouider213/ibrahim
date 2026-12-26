@@ -500,7 +500,7 @@ export default function TextScreen({ onNavigateVoice, actor = 'kouider' }: Props
       </div>
       {showSearch && (
         <div style={{ padding: '0 16px 8px' }}>
-          <input
+          <input aria-label="Rechercher dans la conversation…"
             autoFocus value={search} onChange={e => setSearch(e.target.value)}
             placeholder="Rechercher dans la conversation…"
             style={{ width: '100%', background: 'rgba(var(--dz-ink-rgb),0.045)', border: '1px solid rgba(var(--dz-ink-rgb),0.14)', borderRadius: 12, padding: '9px 13px', color: 'var(--dz-text)', fontFamily: '"Geist", Inter, sans-serif', fontSize: 16, outline: 'none' }}
@@ -603,7 +603,7 @@ export default function TextScreen({ onNavigateVoice, actor = 'kouider' }: Props
             </svg>
           </button>
 
-          <textarea
+          <textarea aria-label={selectedImages.length ? 'Ajoute un message…' : 'Message à Dzaryx'}
             value={input}
             onChange={e => setInput(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }}

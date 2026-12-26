@@ -41,7 +41,7 @@ export function SearchPill({ value, onChange, placeholder }: { value: string; on
   return (
     <div style={{ position: 'relative' }}>
       <span style={{ position: 'absolute', left: 15, top: '50%', transform: 'translateY(-50%)', color: T.muted, display: 'flex' }}><Icon name="search" size={18} /></span>
-      <input value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder}
+      <input aria-label={placeholder} value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder}
         style={{ width: '100%', boxSizing: 'border-box', minHeight: 48, background: 'rgba(var(--dz-ink-rgb),0.06)', border: '1px solid transparent', borderRadius: 16, padding: '0 16px 0 42px', color: T.text, fontFamily: T.font, fontSize: 16, outline: 'none' }} />
     </div>
   );

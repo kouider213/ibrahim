@@ -346,7 +346,7 @@ export default function CarteScreen({ onAsk, onOpen, actor = 'kouider', startFul
           onAsk={onAsk} onOpen={onOpen} onRent={() => setAdding({ car: car.id })} />
       ) : car ? <>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span style={{ fontSize: 10, fontWeight: 660, color: '#fff', background: STATUS[car.status].badge, borderRadius: 6, padding: '2px 7px' }}>{STATUS[car.status].label.toUpperCase()}</span>
+          <span style={{ fontSize: 11, fontWeight: 660, color: '#fff', background: STATUS[car.status].badge, borderRadius: 6, padding: '2px 7px' }}>{STATUS[car.status].label.toUpperCase()}</span>
           <span style={{ fontSize: 14.5, fontWeight: 660, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{car.name}</span>
           <button aria-label="Fermer" onClick={() => choose(null)} style={{ background: 'none', border: 'none', fontSize: 16, cursor: 'pointer', color: 'var(--dz-muted)' }}>✕</button>
         </div>
@@ -480,11 +480,11 @@ export default function CarteScreen({ onAsk, onOpen, actor = 'kouider', startFul
         </div>}
         {/* Visite guidée : sous-titres */}
         {tour && tour.steps[tour.i] && <div role="button" tabIndex={0} key={tour.i} onClick={stopTour} style={{ position: 'absolute', left: 10, right: 10, bottom: sBot(64), zIndex: 6, maxWidth: 520, margin: '0 auto', background: 'rgba(15,23,42,0.9)', color: '#fff', borderRadius: 16, padding: '12px 14px', fontFamily: C.font, fontSize: 15, fontWeight: 620, lineHeight: 1.4, boxShadow: '0 10px 30px rgba(0,0,0,.35)', animation: 'dz3T .35s ease-out', cursor: 'pointer' }}>
-          <div style={{ fontSize: 10, letterSpacing: '0.16em', color: '#a5b4fc', fontWeight: 660, marginBottom: 3 }}>VISITE GUIDÉE · {tour.i + 1}/{tour.steps.length} · toucher pour arrêter</div>
+          <div style={{ fontSize: 11, letterSpacing: '0.16em', color: '#a5b4fc', fontWeight: 660, marginBottom: 3 }}>VISITE GUIDÉE · {tour.i + 1}/{tour.steps.length} · toucher pour arrêter</div>
           {tour.steps[tour.i]!.t}
         </div>}
         {full && <div style={{ position: 'absolute', top: sTop, left: 8, zIndex: 3, background: 'rgba(15,23,42,0.82)', color: '#fff', borderRadius: 12, padding: '7px 11px', fontFamily: C.font }}>
-          <div style={{ fontSize: 10, letterSpacing: '0.16em', color: '#6ee7b7', fontWeight: 620 }}>CARTE LIVE</div>
+          <div style={{ fontSize: 11, letterSpacing: '0.16em', color: '#6ee7b7', fontWeight: 620 }}>CARTE LIVE</div>
           <div style={{ fontSize: 15, fontWeight: 660 }}>{world.brand}</div>
           <div style={{ fontSize: 11.5, fontWeight: 620, opacity: 0.9 }}>{wxIcon(wx, clock, tz)} {wx ? `${wx.temp}° · ` : ''}{clock.toLocaleTimeString('fr-FR', { timeZone: tz, hour: '2-digit', minute: '2-digit' })}{demo ? '' : ' Oran'}</div>
           <div style={{ display: 'flex', gap: 9, fontSize: 11.5, marginTop: 3, flexWrap: 'wrap' }}>
@@ -649,7 +649,7 @@ function SellOffer({ onCopy }: { onCopy: (url: string) => void }) {
       <div style={{ fontSize: 12, color: C.muted, margin: '4px 0 8px', lineHeight: 1.4 }}>
         Une démo à leur nom, avec des données d'exemple (aucune de tes vraies données). Tu peux aussi dire à Dzaryx : « envoie la démo carte au garage X ».
       </div>
-      <input value={name} onChange={e => setName(e.target.value)} placeholder="Nom de l'entreprise (ex. Garage Benali)" style={{ width: '100%', boxSizing: 'border-box', background: '#0d0d12', border: `1px solid ${C.border}`, borderRadius: 9, padding: '8px 9px', color: C.text, fontSize: 13, marginBottom: 7 }} />
+      <input aria-label="Nom de l'entreprise (ex. Garage Benali)" value={name} onChange={e => setName(e.target.value)} placeholder="Nom de l'entreprise (ex. Garage Benali)" style={{ width: '100%', boxSizing: 'border-box', background: '#0d0d12', border: `1px solid ${C.border}`, borderRadius: 9, padding: '8px 9px', color: C.text, fontSize: 13, marginBottom: 7 }} />
       <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginBottom: 9 }}>
         {kinds.map(([k, t]) => <button key={k} onClick={() => setKind(k)} style={{ fontSize: 11.5, fontWeight: 620, borderRadius: 16, padding: '5px 10px', cursor: 'pointer', border: `1px solid ${kind === k ? C.gold : C.border}`, background: kind === k ? `color-mix(in srgb, ${C.gold} 15%, transparent)` : 'transparent', color: C.text }}>{t}</button>)}
       </div>
@@ -680,7 +680,7 @@ function TimeBar({ days, day, setDay, total }: { days: Array<{ d: string; dispo:
   const t = Math.max(1, total);
   return (
     <div style={{ marginTop: 11 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10.5, color: C.muted, fontWeight: 620, letterSpacing: '0.08em', marginBottom: 5 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: C.muted, fontWeight: 620, letterSpacing: '0.08em', marginBottom: 5 }}>
         <span>🕒 BARRE DE TEMPS — TOUCHE UN JOUR</span><span>libres / {total}</span>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(14, 1fr)', gap: 3 }}>
@@ -693,8 +693,8 @@ function TimeBar({ days, day, setDay, total }: { days: Array<{ d: string; dispo:
               <div style={{ height: 34, display: 'flex', alignItems: 'flex-end', padding: '0 3px' }}>
                 <div style={{ width: '100%', height: `${Math.max(8, pct * 100)}%`, borderRadius: 3, background: full ? C.red : pct > 0.75 ? C.orange : '#ff7aa8' }} />
               </div>
-              <div style={{ fontSize: 9, fontWeight: 620, color: i === 0 ? C.accent : C.muted, lineHeight: 1.1, paddingTop: 2 }}>{i === 0 ? 'auj' : dd.toLocaleDateString('fr-FR', { weekday: 'short' }).slice(0, 3)}</div>
-              <div style={{ fontSize: 10, fontWeight: 660, color: full ? C.red : C.text, paddingBottom: 2 }}>{x.dispo}</div>
+              <div style={{ fontSize: 11, fontWeight: 620, color: i === 0 ? C.accent : C.muted, lineHeight: 1.1, paddingTop: 2 }}>{i === 0 ? 'auj' : dd.toLocaleDateString('fr-FR', { weekday: 'short' }).slice(0, 3)}</div>
+              <div style={{ fontSize: 11, fontWeight: 660, color: full ? C.red : C.text, paddingBottom: 2 }}>{x.dispo}</div>
             </button>
           );
         })}
@@ -732,13 +732,13 @@ function MoneyCard({ money, cars, month, setMonth, on, toggle, onCar, onAsk }: {
         Bénéfice = (prix client − prix propriétaire) × jours. {known ? 'Le chiffre ci-dessus ne compte que les locations où le prix propriétaire est saisi.' : 'Aucune location de ce mois n\'a de prix propriétaire : ajoute-le dans la réservation pour voir le bénéfice.'}
       </div>}
       {top.length > 0 && <div style={{ marginTop: 9 }}>
-        <div style={{ fontSize: 10.5, color: C.muted, fontWeight: 620, letterSpacing: '0.08em', marginBottom: 3 }}>CE QUI RAPPORTE</div>
+        <div style={{ fontSize: 11, color: C.muted, fontWeight: 620, letterSpacing: '0.08em', marginBottom: 3 }}>CE QUI RAPPORTE</div>
         {top.map(({ c, m }) => <div role="button" tabIndex={0} key={c.id} onClick={() => onCar(c.id)} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, padding: '4px 0', borderTop: `1px solid ${C.border}`, cursor: 'pointer' }}>
           <b>{c.name}</b><span>{fmtMoney(m.ca)} · {m.days} j{m.due['€'] + m.due['DA'] ? <span style={{ color: C.orange }}> · reste {fmtMoney(m.due)}</span> : ''} ›</span>
         </div>)}
       </div>}
       {asleep.length > 0 && <div style={{ marginTop: 8 }}>
-        <div style={{ fontSize: 10.5, color: C.muted, fontWeight: 620, letterSpacing: '0.08em', marginBottom: 4 }}>💤 QUI DORT (0 jour loué ce mois)</div>
+        <div style={{ fontSize: 11, color: C.muted, fontWeight: 620, letterSpacing: '0.08em', marginBottom: 4 }}>💤 QUI DORT (0 jour loué ce mois)</div>
         <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
           {asleep.slice(0, 12).map(({ c }) => <button key={c.id} onClick={() => onCar(c.id)} style={{ fontSize: 11.5, borderRadius: 14, padding: '4px 9px', cursor: 'pointer', border: `1px solid ${C.border}`, background: 'transparent', color: C.text }}>{c.name}</button>)}
         </div>
@@ -752,9 +752,9 @@ const pill: CSSProperties = { pointerEvents: 'auto', border: 'none', borderRadiu
 const mbtn: CSSProperties = { width: 28, height: 26, borderRadius: 8, border: `1px solid ${C.border}`, background: 'transparent', color: C.text, cursor: 'pointer', fontSize: 13, fontWeight: 660 };
 function Stat({ k, v, sub, warn }: { k: string; v: string; sub?: string; warn?: boolean }) {
   return <div style={{ background: '#0d0d12', borderRadius: 10, padding: '7px 8px', minWidth: 0 }}>
-    <div style={{ fontSize: 9.5, color: C.muted, fontWeight: 620, textTransform: 'uppercase', letterSpacing: '0.04em' }}>{k}</div>
+    <div style={{ fontSize: 11, color: C.muted, fontWeight: 620, textTransform: 'uppercase', letterSpacing: '0.04em' }}>{k}</div>
     <div style={{ fontSize: 14, fontWeight: 660, marginTop: 2, color: warn && k !== 'Bénéfice' ? C.orange : C.text, overflowWrap: 'anywhere' }}>{v}</div>
-    {sub && <div style={{ fontSize: 10, color: warn ? C.orange : C.muted, marginTop: 1 }}>{sub}</div>}
+    {sub && <div style={{ fontSize: 11, color: warn ? C.orange : C.muted, marginTop: 1 }}>{sub}</div>}
   </div>;
 }
 

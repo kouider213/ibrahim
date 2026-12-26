@@ -482,7 +482,7 @@ function AddressInput({ value, onChange }: { value: string; onChange: (v: string
 
   return (
     <div style={{ position: 'relative' }}>
-      <input value={value} onChange={e => onType(e.target.value)} placeholder="Ex: Rue Larbi Ben M'hidi, Oran" style={inp} />
+      <input aria-label="Ex: Rue Larbi Ben M'hidi, Oran" value={value} onChange={e => onType(e.target.value)} placeholder="Ex: Rue Larbi Ben M'hidi, Oran" style={inp} />
       {open && sugs.length > 0 && (
         <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 5, marginTop: 4, background: C.surface2, border: `1px solid ${C.border}`, borderRadius: 11, overflow: 'hidden', boxShadow: '0 10px 30px rgba(15,17,30,0.11)' }}>
           {sugs.map(s => (

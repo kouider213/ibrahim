@@ -141,8 +141,8 @@ export default function PlanningScreen() {
       <SectionTitle>Qui est libre ?</SectionTitle>
       <Card>
         <div style={{ display: 'flex', gap: 8 }}>
-          <input type="date" value={free.from} onChange={e => setFree({ ...free, from: e.target.value, cars: null })} style={{ ...inputStyle, flex: 1 }} />
-          <input type="date" value={free.to} onChange={e => setFree({ ...free, to: e.target.value, cars: null })} style={{ ...inputStyle, flex: 1 }} />
+          <input aria-label="Arrivée" type="date" value={free.from} onChange={e => setFree({ ...free, from: e.target.value, cars: null })} style={{ ...inputStyle, flex: 1 }} />
+          <input aria-label="Retour" type="date" value={free.to} onChange={e => setFree({ ...free, to: e.target.value, cars: null })} style={{ ...inputStyle, flex: 1 }} />
         </div>
         <Btn style={{ marginTop: 8, width: '100%' }} disabled={!free.from || !free.to || free.to <= free.from || busy === 'free'} onClick={async () => {
           setBusy('free');

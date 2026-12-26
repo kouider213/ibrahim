@@ -13,7 +13,7 @@ interface Row {
 }
 
 const inp: CSSProperties = { width: '100%', boxSizing: 'border-box', background: '#0d0d12', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 9, padding: '8px 9px', color: '#f5f5f7', fontSize: 13 };
-const lbl: CSSProperties = { fontSize: 10.5, color: '#a6a3b8', fontWeight: 620, letterSpacing: '0.06em', marginBottom: 3, textTransform: 'uppercase' };
+const lbl: CSSProperties = { fontSize: 11, color: '#a6a3b8', fontWeight: 620, letterSpacing: '0.06em', marginBottom: 3, textTransform: 'uppercase' };
 
 // « API 400: {"error":"…"} » → juste le message lisible
 export { errMsg };
@@ -135,7 +135,7 @@ export default function AddRentals({ cars, actor, initialCar, onClose, onDone }:
             <div style={{ fontSize: 12.5, color: '#a6a3b8', marginBottom: 8, lineHeight: 1.45 }}>
               Colle tes notes telles quelles : carnet, messages WhatsApp, tableau Excel… ou prends en photo ton carnet. Dzaryx retrouve la voiture, le client, les dates et le prix.
             </div>
-            <textarea value={text} onChange={e => setText(e.target.value)} rows={7} placeholder={'clio alpine - Karim 0661223344 du 2 au 9 octobre 50€/j payé\nsandero Amine 0770112233 12/10 → 18/10 300 € reste 100'} style={{ ...inp, resize: 'vertical', fontFamily: 'inherit' }} />
+            <textarea aria-label={'clio alpine - Karim 0661223344 du 2 au 9 octobre 50€/j payé\nsandero Amine 0770112233 12/10 → 18/10 300 € reste 100'} value={text} onChange={e => setText(e.target.value)} rows={7} placeholder={'clio alpine - Karim 0661223344 du 2 au 9 octobre 50€/j payé\nsandero Amine 0770112233 12/10 → 18/10 300 € reste 100'} style={{ ...inp, resize: 'vertical', fontFamily: 'inherit' }} />
             <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
               <Big onClick={() => void read()} disabled={busy} bg="#9b8cff">✨ Lire le texte</Big>
               <label style={{ flex: 1, display: 'grid', placeItems: 'center', borderRadius: 11, background: '#ff7aa8', color: '#fff', fontWeight: 660, fontSize: 13, cursor: 'pointer', opacity: busy ? 0.5 : 1 }}>
@@ -151,7 +151,7 @@ export default function AddRentals({ cars, actor, initialCar, onClose, onDone }:
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
                   <input type="checkbox" checked={r.on} disabled={r.done} onChange={e => set(i, { on: e.target.checked })} />
                   <b style={{ fontSize: 13, flex: 1 }}>{r.done ? '✅ ' : ''}{cars.find(c => c.id === r.car_id)?.name ?? '— voiture à choisir —'} · {r.client_name || '?'}</b>
-                  {missing(r) && r.on && !r.done && <span style={{ fontSize: 10.5, color: '#f87171', fontWeight: 620 }}>manque : {missing(r)}</span>}
+                  {missing(r) && r.on && !r.done && <span style={{ fontSize: 11, color: '#f87171', fontWeight: 620 }}>manque : {missing(r)}</span>}
                 </div>
                 {!r.done && r.on && <RowForm r={r} cars={sorted} onChange={p => set(i, p)} compact />}
                 {(r.note || r.err) && <div style={{ fontSize: 11, marginTop: 6, color: r.err ? '#f87171' : '#a6a3b8' }}>{r.err ?? r.note}</div>}
@@ -187,7 +187,7 @@ function RowForm({ r, cars, onChange, compact }: { r: Row; cars: Car[]; onChange
         <F l="Au"><input type="date" value={r.end_date} onChange={e => onChange({ end_date: e.target.value })} style={inp} /></F>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 6, alignItems: 'end' }}>
-        <F l="Prix total"><input value={r.price} inputMode="decimal" onChange={e => onChange({ price: e.target.value.replace(',', '.') })} style={inp} placeholder="0" /></F>
+        <F l="Prix total"><input aria-label="0" value={r.price} inputMode="decimal" onChange={e => onChange({ price: e.target.value.replace(',', '.') })} style={inp} placeholder="0" /></F>
         <Seg value={r.currency} opts={[['EUR', '€ Euro'], ['DZD', 'DA Dinar']]} onChange={v => onChange({ currency: v as Cur })} />
       </div>
       <Seg value={r.pay} opts={[['paid', 'Payé'], ['partial', 'Acompte'], ['unpaid', 'Pas payé']]} onChange={v => onChange({ pay: v as Pay })} />

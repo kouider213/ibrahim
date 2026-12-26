@@ -351,7 +351,7 @@ export default function MontageEditor({ onExported, say }: { onExported: () => v
 
       {/* ── Export ── */}
       <div style={card}>
-        <textarea style={{ ...input, resize: 'vertical' }} rows={2} value={brief} onChange={e => setBrief(e.target.value)}
+        <textarea aria-label="Dis à Dzaryx ce que tu veux (ex. pub pour la Clio, ambiance été, en darija)…" style={{ ...input, resize: 'vertical' }} rows={2} value={brief} onChange={e => setBrief(e.target.value)}
           placeholder="Dis à Dzaryx ce que tu veux (ex. pub pour la Clio, ambiance été, en darija)…" />
         <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
           <button style={{ ...btn(C.gold, '#f2f2f5'), flex: 1, opacity: busy ? 0.5 : 1 }} disabled={busy} onClick={() => void exportAuto()}><Ico e="🪄" />Dzaryx monte tout</button>

@@ -85,8 +85,8 @@ export function MonArgentMini({ o, setO }: { o: MonArgent | null; setO: (v: MonA
       {free && <div style={{ marginTop: 14 }}>
         <div style={{ fontSize: 12, fontWeight: 600, color: T.muted, marginBottom: 8 }}>Prix libre : ce que le client paie vraiment</div>
         <div style={{ display: 'flex', gap: 8 }}>
-          <input inputMode="numeric" value={free.qty} onChange={e => setFree(v => v && { ...v, qty: e.target.value.replace(/\D/g, '') })} placeholder="pièces" style={{ ...inputStyle, width: 90, flex: '0 0 auto', textAlign: 'center' }} />
-          <input autoFocus inputMode="decimal" value={free.total} onChange={e => setFree(v => v && { ...v, total: e.target.value.replace(',', '.').replace(/[^\d.]/g, '') })} placeholder="total €" style={{ ...inputStyle, flex: 1 }} />
+          <input aria-label="pièces" inputMode="numeric" value={free.qty} onChange={e => setFree(v => v && { ...v, qty: e.target.value.replace(/\D/g, '') })} placeholder="pièces" style={{ ...inputStyle, width: 90, flex: '0 0 auto', textAlign: 'center' }} />
+          <input aria-label="total €" autoFocus inputMode="decimal" value={free.total} onChange={e => setFree(v => v && { ...v, total: e.target.value.replace(',', '.').replace(/[^\d.]/g, '') })} placeholder="total €" style={{ ...inputStyle, flex: 1 }} />
         </div>
         <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
           <button onClick={() => setFree(null)} style={{ ...tileBtn(), flex: '0 0 auto', padding: '0 16px', fontSize: 13.5, color: T.muted }}>Annuler</button>
@@ -107,7 +107,7 @@ export function MonArgentMini({ o, setO }: { o: MonArgent | null; setO: (v: MonA
           {CASH_SHORTCUTS.map(c => { const on = out.cat === c.id; return <button key={c.id} onClick={() => setOut(v => ({ amount: v?.amount ?? '', cat: c.id }))} style={{ padding: '10px 2px 8px', borderRadius: 14, border: `1px solid ${on ? tone(T.bad, 0.6) : 'var(--dz-card-line)'}`, background: on ? tone(T.bad, 0.12) : 'var(--dz-track)', color: on ? T.text : T.muted, fontSize: 11, fontWeight: 600, fontFamily: T.font, cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5 }}><Ic i={DEP_ICON[c.id] ?? c.icon} size={18} color={on ? T.bad : undefined} />{c.label}</button>; })}
         </div>
         {out.cat && <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-          <input autoFocus inputMode="decimal" placeholder="Montant €" value={out.amount} onChange={e => setOut(v => v && { ...v, amount: e.target.value.replace(',', '.').replace(/[^\d.]/g, '') })} style={{ ...inputStyle, flex: 1 }} />
+          <input aria-label="Montant €" autoFocus inputMode="decimal" placeholder="Montant €" value={out.amount} onChange={e => setOut(v => v && { ...v, amount: e.target.value.replace(',', '.').replace(/[^\d.]/g, '') })} style={{ ...inputStyle, flex: 1 }} />
           <button disabled={busy || !(Number(out.amount) > 0)} onClick={() => void post('/api/mon-argent/depense', { cat: out.cat, amount: Number(out.amount), cash: true }, 'Noté').then(() => setOut(null))} style={{ padding: '0 18px', borderRadius: 14, border: 'none', background: T.bad, color: '#fff', fontSize: 14, fontWeight: 600, fontFamily: T.font, cursor: 'pointer', opacity: Number(out.amount) > 0 ? 1 : 0.5 }}>{busy ? '…' : 'Noter'}</button>
         </div>}
       </div>}

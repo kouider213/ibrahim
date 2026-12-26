@@ -549,7 +549,7 @@ function GpsCalculator() {
         <Segmented<'depot' | 'me'> value={fromDepot ? 'depot' : 'me'} onChange={v => setFromDepot(v === 'depot')} items={[{ id: 'depot', label: '🏢 Depuis le dépôt' }, { id: 'me', label: '📍 Ma position' }]} />
       </div>
       <div ref={wrapRef} style={{ position: 'relative' }}>
-        <input
+        <input aria-label="Destination : aéroport, Bir El Djir…"
           value={address}
           onChange={e => handleAddressChange(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter') { setShowDropdown(false); void calculate(); } if (e.key === 'Escape') setShowDropdown(false); }}

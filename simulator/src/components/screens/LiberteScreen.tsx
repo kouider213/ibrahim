@@ -400,7 +400,7 @@ function Setup({ onStart, busy }: { onStart: (b: Record<string, unknown>) => Pro
       <Field label="Le médicament (reste privé)"><input style={inputStyle} value={med} onChange={e => setMed(e.target.value)} placeholder="Nom" /></Field>
       <Field label="Tes heures de prise" hint="Pas au réveil : la première après l'eau, la douche, le sport.">
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 6 }}>
-          {times.map((t, i) => <input key={i} type="time" style={{ ...inputStyle, padding: '0 6px' }} value={t} onChange={e => setTimes(ts => ts.map((x, j) => j === i ? e.target.value : x))} />)}
+          {times.map((t, i) => <input key={i} aria-label={`Heure ${i + 1}`} type="time" style={{ ...inputStyle, padding: '0 6px' }} value={t} onChange={e => setTimes(ts => ts.map((x, j) => j === i ? e.target.value : x))} />)}
         </div>
       </Field>
       <Field label="Pourquoi tu arrêtes ?" hint="Dzaryx te le rappellera à chaque envie."><textarea style={{ ...inputStyle, minHeight: 80, padding: 12 }} value={why} onChange={e => setWhy(e.target.value)} placeholder="Ce que tu veux retrouver…" /></Field>
@@ -532,7 +532,7 @@ function PlanSheet({ o, onClose, onTimes }: { o: Overview; onClose: () => void; 
       })}
       <SectionTitle>Heures de prise</SectionTitle>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 6, marginBottom: 10 }}>
-        {times.map((t, i) => <input key={i} type="time" style={{ ...inputStyle, padding: '0 6px' }} value={t} onChange={e => setTimes(ts => ts.map((x, j) => j === i ? e.target.value : x))} />)}
+        {times.map((t, i) => <input key={i} aria-label={`Heure ${i + 1}`} type="time" style={{ ...inputStyle, padding: '0 6px' }} value={t} onChange={e => setTimes(ts => ts.map((x, j) => j === i ? e.target.value : x))} />)}
       </div>
       <Btn variant="primary" color={DOVE} style={{ width: '100%' }} onClick={() => onTimes(times.filter(Boolean))}>Enregistrer les heures</Btn>
       <div style={{ fontSize: 12.5, color: T.muted, marginTop: 12, lineHeight: 1.45 }}>Le médecin te donne un autre rythme ? Dis-le à Dzaryx (« mon médecin dit… ») : il remplace le plan.</div>

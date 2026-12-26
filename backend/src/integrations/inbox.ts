@@ -4,6 +4,7 @@
 // relances du matin, réservations du site en attente, demandes du site. Chaque carte a ses boutons (envoyer, accepter, refuser,
 // réécrire, traduire, vocal, plus tard, conclu / perdu…). Tout ce qui part chez un client part SEULEMENT sur son appui « Envoyer ».
 // État (plus tard, rangé, notes, stats du jour) : app_kv inbox:state.
+import { periodFr } from './period-fr.js';
 import { condFor, minAgeAny, minAgeFor } from './rental-rules.js';
 import { agencyIn, openAgencies, placeText } from './agencies-core.js';
 import { kvJson, kvPut, ai } from './ai-util.js';
@@ -149,7 +150,7 @@ export async function inboxList(): Promise<{ items: InboxItem[]; stats: DayStats
       const days = Math.max(1, Math.round((Date.parse(String(b['end_date'])) - Date.parse(String(b['start_date']))) / 86_400_000));   // jour du retour jamais compté
       const f = await flagsFor(String(b['client_name'] ?? ''), '', String(b['created_at']));
       items.push({ id, kind: 'booking', channel: 'site', name: String(b['client_name'] ?? 'Client'), phone: (b['client_phone'] as string) ?? null,
-        text: `${b.cars?.name ?? 'Voiture'} · ${String(b['start_date']).slice(0, 10)} → ${String(b['end_date']).slice(0, 10)} (${days} j)${b['final_price'] ? ` · ${b['final_price']} ${b['currency'] || '€'}` : ''}`,
+        text: `${b.cars?.name ?? 'Voiture'} · ${periodFr(String(b['start_date']), String(b['end_date']))} (${days} j)${b['final_price'] ? ` · ${b['final_price']} ${b['currency'] || '€'}` : ''}`,
         at: String(b['created_at']), flags: f.flags, lang: '', prio: 100 + f.bonus, meta: 'Réservation du site à confirmer',
         actions: ['accept', 'refuse', 'snooze', 'note', 'wa_link'] });
     }

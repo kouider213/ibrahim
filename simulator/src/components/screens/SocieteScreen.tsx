@@ -184,7 +184,7 @@ export default function SocieteScreen() {
         footer={<><Btn onClick={() => setEdit(null)} style={{ flex: 1 }}>Annuler</Btn><Btn variant="primary" disabled={busy} style={{ flex: 2 }} onClick={() => void save(edit.group === 'contact' ? { contact: { [edit.k]: edit.value } } : { [edit.k]: edit.value })}>{busy ? 'Enregistrement…' : 'Enregistrer partout'}</Btn></>}>
         <Field label={edit.label} hint={edit.hint}>
           {/address|siege/.test(edit.k) ? <textarea autoFocus rows={3} style={{ ...inputStyle, resize: 'none', lineHeight: 1.45 }} value={edit.value} placeholder={edit.ph} onChange={e => setEdit({ ...edit, value: e.target.value })} />
-            : <input autoFocus style={inputStyle} inputMode={edit.mode} value={edit.value} placeholder={edit.ph} onChange={e => setEdit({ ...edit, value: e.target.value })} />}
+            : <input aria-label={edit.ph} autoFocus style={inputStyle} inputMode={edit.mode} value={edit.value} placeholder={edit.ph} onChange={e => setEdit({ ...edit, value: e.target.value })} />}
         </Field>
       </Sheet>}
 

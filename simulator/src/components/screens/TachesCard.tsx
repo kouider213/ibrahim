@@ -199,7 +199,7 @@ export function TachesCard({ tick }: { tick?: number }) {
           <button onClick={() => setAdding(true)} style={{ marginTop: 10, width: '100%', minHeight: 42, borderRadius: 14, border: `1px dashed ${tone(T.accent, 0.5)}`, background: tone(T.accent, 0.06), color: T.accent, fontWeight: 620, fontSize: 14, cursor: 'pointer', fontFamily: T.font }}>+ Ajouter une tâche</button>
         ) : (
           <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <input autoFocus value={text} onChange={e => setText(e.target.value)} onKeyDown={e => e.key === 'Enter' && add()} placeholder="Appeler le médecin pour ma femme" style={inputStyle} />
+            <input aria-label="Appeler le médecin pour ma femme" autoFocus value={text} onChange={e => setText(e.target.value)} onKeyDown={e => e.key === 'Enter' && add()} placeholder="Appeler le médecin pour ma femme" style={inputStyle} />
             <div style={{ display: 'flex', gap: 6, overflowX: 'auto', scrollbarWidth: 'none' }}>
               {["aujourd'hui", 'demain', ...nextDays(), ''].map(d => <Pill key={d || 'none'} active={due === d} onClick={() => setDue(d)}>{d ? d[0]!.toUpperCase() + d.slice(1) : 'Sans date'}</Pill>)}
             </div>

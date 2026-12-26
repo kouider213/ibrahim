@@ -271,11 +271,11 @@ export default function TelegramScreen() {
             <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--dz-text)' }}>
               Dzaryx Bot
             </div>
-            <div style={{ fontSize: 10, color: '#0a9a5e', marginTop: 1 }}>
+            <div style={{ fontSize: 11, color: '#0a9a5e', marginTop: 1 }}>
               ● en ligne
             </div>
           </div>
-          <div style={{ fontSize: 9, color: 'rgba(var(--dz-ink-rgb),0.34)', fontFamily: 'Inter, sans-serif', letterSpacing: '0.05em' }}>
+          <div style={{ fontSize: 11, color: 'rgba(var(--dz-ink-rgb),0.34)', fontFamily: 'Inter, sans-serif', letterSpacing: '0.05em' }}>
             TELEGRAM DEMO
           </div>
         </div>
@@ -297,7 +297,7 @@ export default function TelegramScreen() {
                   position: 'relative',
                 }}
               >
-                <span style={{ fontSize: 10 }}>{ch.icon}</span>
+                <span style={{ fontSize: 11 }}>{ch.icon}</span>
                 <span style={{ fontSize: 7, color: active ? 'var(--dz-text)' : 'var(--dz-muted)', letterSpacing: '0.05em', fontFamily: 'Inter, sans-serif' }}>
                   {ch.label}
                 </span>
@@ -408,7 +408,7 @@ function TgMessage({ msg }: { msg: TgMsg }) {
 
       <div style={{ maxWidth: '78%', display: 'flex', flexDirection: 'column', gap: 2 }}>
         {/* Name */}
-        <div style={{ fontSize: 9, color: '#2f5bff', fontWeight: 600, marginLeft: 1 }}>Dzaryx</div>
+        <div style={{ fontSize: 11, color: '#2f5bff', fontWeight: 600, marginLeft: 1 }}>Dzaryx</div>
 
         <div style={{
           background: 'var(--dz-surface)', borderRadius: '2px 12px 12px 12px',
@@ -455,7 +455,7 @@ function TgMessage({ msg }: { msg: TgMsg }) {
           {/* Text */}
           {msg.text && (
             <div style={{
-              fontSize: 10.5, color: 'var(--dz-text)', lineHeight: 1.6, whiteSpace: 'pre-line',
+              fontSize: 11, color: 'var(--dz-text)', lineHeight: 1.6, whiteSpace: 'pre-line',
               fontFamily: msg.type === 'alert' ? 'Inter, sans-serif' : 'inherit',
             }}>
               {msg.text}

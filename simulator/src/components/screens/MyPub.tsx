@@ -59,7 +59,7 @@ export default function MyPub({ say }: { say: (t: string) => void }) {
     <div style={card}>
       <div style={title}><Label>📤 Envoie ta pub</Label></div>
       <div style={sub}>Une ou plusieurs vidéos finies (avec ta musique). Dzaryx écrit la légende et les publie tout seul sur TikTok, 1 par jour au meilleur moment (écris « maintenant » pour publier tout de suite). Ensuite il te fait le bilan des vues.</div>
-      <input value={note} onChange={e => setNote(e.target.value)} placeholder="Un mot sur la pub (facultatif)"
+      <input aria-label="Un mot sur la pub (facultatif)" value={note} onChange={e => setNote(e.target.value)} placeholder="Un mot sur la pub (facultatif)"
         style={{ width: '100%', boxSizing: 'border-box', padding: '10px 11px', borderRadius: 10, border: `1px solid ${C.border}`, background: 'transparent', color: C.text, fontSize: 14, marginBottom: 8, fontFamily: C.font }} />
       <label style={{ ...wbtn(C.accent, '#fff'), display: 'flex', textAlign: 'center', opacity: pct !== null || busy ? 0.6 : 1 }}>
         <Label>{`${pct !== null ? `${step}Envoi… ${pct} %` : busy === 'mine' ? `${step}Dzaryx prépare ta pub…` : '🎬 Choisir mes vidéos (1 ou plusieurs)'}`}</Label>
@@ -90,7 +90,7 @@ export default function MyPub({ say }: { say: (t: string) => void }) {
     <div style={card}>
       <div style={title}><Label>✨ Pub animée par Dzaryx</Label></div>
       <div style={sub}>Même style que « Tout Oran » : voix naturelle, textes animés, vraies voitures, vidéo du site. 0 €, prête en 10 à 15 min {getSimActor() === 'karim' ? '(tu reçois une notification)' : 'sur Telegram (avec et sans musique)'}.</div>
-      <input value={idea} onChange={e => setIdea(e.target.value)} placeholder="Ton idée (facultatif) : ex. les packs pour l'été"
+      <input aria-label="Ton idée (facultatif) : ex. les packs pour l'été" value={idea} onChange={e => setIdea(e.target.value)} placeholder="Ton idée (facultatif) : ex. les packs pour l'été"
         style={{ width: '100%', boxSizing: 'border-box', padding: '10px 11px', borderRadius: 10, border: `1px solid ${C.border}`, background: 'transparent', color: C.text, fontSize: 14, marginBottom: 8, fontFamily: C.font }} />
       <div style={{ display: 'grid', gap: 7 }}>
         <button style={wbtn(C.gold, '#fff')} disabled={!!busy} onClick={() => void act('pub_ideas')}><Label>{busy === 'pub_ideas' ? 'Dzaryx réfléchit…' : '💡 Propose-moi 3 idées'}</Label></button>

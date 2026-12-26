@@ -118,7 +118,7 @@ export default function ItemSheet({ kind, raw, onClose, onChanged, onAsk }: {
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <span style={{ fontSize: 10, fontWeight: 660, color: '#fff', background: '#14141b', borderRadius: 6, padding: '2px 7px', whiteSpace: 'nowrap' }}>{TITLE[kind].split(' ')[0]} {TITLE[kind].split(' ').slice(1).join(' ').toUpperCase()}</span>
+        <span style={{ fontSize: 11, fontWeight: 660, color: '#fff', background: '#14141b', borderRadius: 6, padding: '2px 7px', whiteSpace: 'nowrap' }}>{TITLE[kind].split(' ')[0]} {TITLE[kind].split(' ').slice(1).join(' ').toUpperCase()}</span>
         <span style={{ fontSize: 14.5, fontWeight: 660, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</span>
         <button aria-label="Fermer" onClick={onClose} style={{ background: 'none', border: 'none', fontSize: 16, cursor: 'pointer', color: '#64748b' }}>✕</button>
       </div>
@@ -136,7 +136,7 @@ export default function ItemSheet({ kind, raw, onClose, onChanged, onAsk }: {
       {/* Statut / étape */}
       {!creating && flow && (
         <div style={{ marginTop: 8 }}>
-          <div style={{ fontSize: 10, color: '#64748b', fontWeight: 620, letterSpacing: '0.05em', textTransform: 'uppercase', marginBottom: 4 }}>{kind === 'imp' || kind === 'dem' ? 'Étape' : 'Statut'}</div>
+          <div style={{ fontSize: 11, color: '#64748b', fontWeight: 620, letterSpacing: '0.05em', textTransform: 'uppercase', marginBottom: 4 }}>{kind === 'imp' || kind === 'dem' ? 'Étape' : 'Statut'}</div>
           <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
             {flow.map((s, i) => {
               const on = status === s.key || (!status && i === 0);
@@ -163,15 +163,15 @@ export default function ItemSheet({ kind, raw, onClose, onChanged, onAsk }: {
       {kind !== 'dem' && (
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 9 }}>
           {kind === 'sale' && <>
-            <L t="Marque"><input value={f['brand'] ?? ''} onChange={set('brand')} placeholder="Volkswagen" style={inp} /></L>
-            <L t="Modèle"><input value={f['model'] ?? ''} onChange={set('model')} placeholder="Golf 7" style={inp} /></L>
+            <L t="Marque"><input aria-label="Volkswagen" value={f['brand'] ?? ''} onChange={set('brand')} placeholder="Volkswagen" style={inp} /></L>
+            <L t="Modèle"><input aria-label="Golf 7" value={f['model'] ?? ''} onChange={set('model')} placeholder="Golf 7" style={inp} /></L>
             <L t="Année"><input value={f['year'] ?? ''} inputMode="numeric" onChange={set('year')} style={inp} /></L>
             <L t="Kilométrage"><input value={f['mileage'] ?? ''} inputMode="numeric" onChange={set('mileage')} style={inp} /></L>
             <L t="Prix"><input value={f['price'] ?? ''} inputMode="decimal" onChange={set('price')} style={inp} /></L>
             <L t="Devise">{cur()}</L>
           </>}
           {kind === 'prop' && <>
-            <Span2><L t="Nom du bien"><input value={f['title'] ?? ''} onChange={set('title')} placeholder="F3 Hay Badr, Villa Canastel…" style={inp} /></L></Span2>
+            <Span2><L t="Nom du bien"><input aria-label="F3 Hay Badr, Villa Canastel…" value={f['title'] ?? ''} onChange={set('title')} placeholder="F3 Hay Badr, Villa Canastel…" style={inp} /></L></Span2>
             <L t="Pour"><select value={f['transaction']} onChange={set('transaction')} style={inp}><option value="location">À louer</option><option value="vente">À vendre</option></select></L>
             <L t={f['transaction'] === 'vente' ? 'Prix de vente' : 'Loyer / mois'}><input value={f['price'] ?? ''} inputMode="decimal" onChange={set('price')} style={inp} /></L>
             <L t="Devise">{cur()}</L>
@@ -181,10 +181,10 @@ export default function ItemSheet({ kind, raw, onClose, onChanged, onAsk }: {
             <Span2><L t="Notes"><textarea value={f['notes'] ?? ''} onChange={set('notes')} rows={2} style={{ ...inp, resize: 'vertical', fontFamily: 'inherit' }} /></L></Span2>
           </>}
           {kind === 'pack' && <>
-            <Span2><L t="Nom du pack"><input value={f['title'] ?? ''} onChange={set('title')} placeholder="Pack été — voiture + appartement + jet ski" style={inp} /></L></Span2>
+            <Span2><L t="Nom du pack"><input aria-label="Pack été — voiture + appartement + jet ski" value={f['title'] ?? ''} onChange={set('title')} placeholder="Pack été — voiture + appartement + jet ski" style={inp} /></L></Span2>
             <L t="Prix"><input value={f['price'] ?? ''} inputMode="decimal" onChange={set('price')} style={inp} /></L>
             <L t="Devise">{cur()}</L>
-            <L t="Durée"><input value={f['duration'] ?? ''} onChange={set('duration')} placeholder="7 jours" style={inp} /></L>
+            <L t="Durée"><input aria-label="7 jours" value={f['duration'] ?? ''} onChange={set('duration')} placeholder="7 jours" style={inp} /></L>
             <L t="Accroche"><input value={f['tagline'] ?? ''} onChange={set('tagline')} style={inp} /></L>
           </>}
           {kind === 'imp' && <>
@@ -192,13 +192,13 @@ export default function ItemSheet({ kind, raw, onClose, onChanged, onAsk }: {
               <L t="Client"><input value={f['client_name'] ?? ''} onChange={set('client_name')} style={inp} /></L>
               <L t="Téléphone"><input value={f['client_phone'] ?? ''} inputMode="tel" onChange={set('client_phone')} style={inp} /></L>
             </>}
-            <L t="Marque"><input value={f['vehicle_brand'] ?? ''} onChange={set('vehicle_brand')} placeholder="Audi" style={inp} /></L>
-            <L t="Modèle"><input value={f['vehicle_model'] ?? ''} onChange={set('vehicle_model')} placeholder="A3" style={inp} /></L>
+            <L t="Marque"><input aria-label="Audi" value={f['vehicle_brand'] ?? ''} onChange={set('vehicle_brand')} placeholder="Audi" style={inp} /></L>
+            <L t="Modèle"><input aria-label="A3" value={f['vehicle_model'] ?? ''} onChange={set('vehicle_model')} placeholder="A3" style={inp} /></L>
             <L t="Année"><input value={f['vehicle_year'] ?? ''} inputMode="numeric" onChange={set('vehicle_year')} style={inp} /></L>
-            <L t="Pays d'achat"><input value={f['country_origin'] ?? ''} onChange={set('country_origin')} placeholder="Allemagne" style={inp} /></L>
+            <L t="Pays d'achat"><input aria-label="Allemagne" value={f['country_origin'] ?? ''} onChange={set('country_origin')} placeholder="Allemagne" style={inp} /></L>
             <L t="Budget"><input value={f['budget'] ?? ''} inputMode="decimal" onChange={set('budget')} style={inp} /></L>
             <L t="Devise">{cur()}</L>
-            {!creating && <Span2><L t="Notes internes"><textarea value={f['notes_admin'] ?? ''} onChange={set('notes_admin')} rows={2} placeholder="ex. bateau Marseille → Oran le 22, transitaire X" style={{ ...inp, resize: 'vertical', fontFamily: 'inherit' }} /></L></Span2>}
+            {!creating && <Span2><L t="Notes internes"><textarea aria-label="ex. bateau Marseille → Oran le 22, transitaire X" value={f['notes_admin'] ?? ''} onChange={set('notes_admin')} rows={2} placeholder="ex. bateau Marseille → Oran le 22, transitaire X" style={{ ...inp, resize: 'vertical', fontFamily: 'inherit' }} /></L></Span2>}
           </>}
         </div>
       )}

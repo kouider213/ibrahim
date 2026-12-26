@@ -43,7 +43,7 @@ export function CondEditor({ kind, value, onChange, inherit, from }: { kind: Kin
   return <>
     <Field label="Âge minimum du client" hint={ageBad(value) ? 'L\'âge doit être entre 18 et 80 ans.' : 'Touche un âge ou écris-le (18 à 80). Vide = comme au-dessus.'}>
       {pill('min_age', ['18', '19', '20', '21', '23', '25', '30', '35'].map(a => [a, `${a} ans`]))}
-      <input value={value.min_age} inputMode="numeric" placeholder={ph('min_age', 'comme au-dessus')} onChange={e => set('min_age', e.target.value.replace(/\D/g, '').slice(0, 2))} style={{ ...inputStyle, marginTop: 8, ...(ageBad(value) ? { borderColor: T.bad } : {}) }} />
+      <input aria-label={ph('min_age', 'comme au-dessus')} value={value.min_age} inputMode="numeric" placeholder={ph('min_age', 'comme au-dessus')} onChange={e => set('min_age', e.target.value.replace(/\D/g, '').slice(0, 2))} style={{ ...inputStyle, marginTop: 8, ...(ageBad(value) ? { borderColor: T.bad } : {}) }} />
     </Field>
     <Field label="Passeport">{pill('passport', [['', inherit?.passport != null ? `${from} : ${inherit.passport ? 'gardé' : 'rendu'}` : 'Comme au-dessus'], ['oui', 'Gardé'], ['non', 'Vérifié puis rendu']])}</Field>
     {num('deposit', 'Caution', '0 = sans caution', true)}

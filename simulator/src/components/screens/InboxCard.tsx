@@ -160,7 +160,7 @@ function Card({ it, onGone, onToast }: { it: Item; onGone: (id: string) => void;
             <div style={{ marginTop: 8, padding: 10, borderRadius: 14, background: tone(T.ok, 0.08) }}>
               <div style={{ fontSize: 12.5, color: T.muted, marginBottom: 6 }}>Tu confirmes que c'est dispo pour ses dates. Quelle voiture ? (vide = « on a des voitures », je lui demande ses préférences)</div>
               <div style={{ display: 'flex', gap: 6 }}>
-                <input value={car} onChange={e => setCar(e.target.value)} placeholder="ex. Clio 5, Creta…" style={{ ...inputStyle, flex: 1, minHeight: 40 }} />
+                <input aria-label="ex. Clio 5, Creta…" value={car} onChange={e => setCar(e.target.value)} placeholder="ex. Clio 5, Creta…" style={{ ...inputStyle, flex: 1, minHeight: 40 }} />
                 <Btn variant="primary" color={T.ok} disabled={!!busy} onClick={() => { setOpen(''); void act('accept', { car }); }}>{b('accept') ? '…' : 'Préparer'}</Btn>
               </div>
               <div style={{ marginTop: 6 }}><Chip onClick={() => { setOpen(''); void act('refuse', { how: 'autresdates' }); }} color={T.warn}>📆 Complet → proposer d'autres dates</Chip></div>
@@ -189,7 +189,7 @@ function Card({ it, onGone, onToast }: { it: Item; onGone: (id: string) => void;
       {open === 'snooze' && <Row>{([[1, '1 h'], [3, '3 h'], [hoursToEvening(), 'Ce soir'], [hoursToTomorrow(), 'Demain matin']] as Array<[number, string]>).map(([h, l]) => <Chip key={l} color={T.warn} onClick={() => { setOpen(''); void act('snooze', { hours: h }); }}>{l}</Chip>)}</Row>}
       {open === 'lost' && <Row>{LOST.map(r => <Chip key={r} color={T.bad} onClick={() => { setOpen(''); void act('perdu', { reason: r }); }}>{r}</Chip>)}</Row>}
       {open === 'note' && <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
-        <input value={note} onChange={e => setNote(e.target.value)} placeholder="ex. veut une automatique, rappelle après 18h" style={{ ...inputStyle, flex: 1, minHeight: 40 }} />
+        <input aria-label="ex. veut une automatique, rappelle après 18h" value={note} onChange={e => setNote(e.target.value)} placeholder="ex. veut une automatique, rappelle après 18h" style={{ ...inputStyle, flex: 1, minHeight: 40 }} />
         <Btn variant="primary" onClick={() => { setOpen(''); void act('note', { text: note }); }}>OK</Btn>
       </div>}
     </div>

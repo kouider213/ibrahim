@@ -141,9 +141,9 @@ export default function DevisScreen() {
               <div style={{ flex: 1 }} />
               <button onClick={() => delLine(l.id)} style={{ background: 'none', border: 'none', color: T.bad, fontSize: 13, fontWeight: 620, cursor: 'pointer', minHeight: 32 }}>Retirer</button>
             </div>
-            <input value={l.label} onChange={e => setLine(l.id, 'label', e.target.value)} placeholder="Ex : Appartement 3 nuits" style={{ ...inputStyle, marginBottom: 8 }} />
+            <input aria-label="Ex : Appartement 3 nuits" value={l.label} onChange={e => setLine(l.id, 'label', e.target.value)} placeholder="Ex : Appartement 3 nuits" style={{ ...inputStyle, marginBottom: 8 }} />
             <div style={{ display: 'flex', gap: 8 }}>
-              <input value={l.amount} onChange={e => setLine(l.id, 'amount', e.target.value)} placeholder="Prix" inputMode="numeric" style={{ ...inputStyle, flex: 1, fontWeight: 620 }} />
+              <input aria-label="Prix" value={l.amount} onChange={e => setLine(l.id, 'amount', e.target.value)} placeholder="Prix" inputMode="numeric" style={{ ...inputStyle, flex: 1, fontWeight: 620 }} />
               <div style={{ flex: 1.3 }}><Segmented items={CURS} value={l.currency} onChange={v => setLine(l.id, 'currency', v)} /></div>
             </div>
           </Card>

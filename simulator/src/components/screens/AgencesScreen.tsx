@@ -109,7 +109,7 @@ export default function AgencesScreen() {
     if (!Object.keys(b).length) { setEdit(null); return; }
     if (await run(() => agencies.edit(a.id, b), 'Enregistré')) setEdit(null);
   };
-  const input = (k: string, ph = '', mode?: 'tel' | 'email' | 'url') => <input value={edit?.[k] ?? ''} inputMode={mode} placeholder={ph} onChange={e => setEdit(f => ({ ...f, [k]: e.target.value }))} style={inputStyle} />;
+  const input = (k: string, ph = '', mode?: 'tel' | 'email' | 'url') => <input aria-label={ph} value={edit?.[k] ?? ''} inputMode={mode} placeholder={ph} onChange={e => setEdit(f => ({ ...f, [k]: e.target.value }))} style={inputStyle} />;
 
   return (
     <Screen header={header} toast={toast}>
