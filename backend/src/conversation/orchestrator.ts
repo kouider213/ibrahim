@@ -1,3 +1,4 @@
+import { plainTalk } from '../integrations/human-style.js';
 import { stripCtx } from '../integrations/strip-ctx.js';
 import { withTurnMedia } from '../integrations/turn-channel.js';
 import { buildContext }                          from './context-builder.js';
@@ -1346,5 +1347,5 @@ function oranize(text: string, _actor?: { ownerKey?: string }): string {
     .replace(/\bwakha\b/gi, 'yesah');
   for (const [ma, dz] of MOROCCAN_AR) out = out.replace(new RegExp(`(^|[^\\u0600-\\u06FF])${ma}(?![\\u0600-\\u06FF])`, 'g'), `$1${dz}`);
   const k = _actor?.ownerKey === 'kouider';
-  return scrubBanned(fixLanguageSlips(stripWorkBreak(k ? scrubParentCalls(out) : out), k));
+  return scrubBanned(fixLanguageSlips(stripWorkBreak(k ? plainTalk(scrubParentCalls(out)) : out), k));
 }

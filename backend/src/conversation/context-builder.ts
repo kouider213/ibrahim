@@ -1,4 +1,5 @@
 ﻿import { getConversationHistory, withToolTrace, getActiveRules, getFleet, getBookings, getRecentUserMessages, getRecentEpisodes, supabase } from '../integrations/supabase.js';
+import { ME_STYLE } from '../integrations/human-style.js';
 import { kouiderDossierText } from '../integrations/kouider-dossier.js';
 import { getOranWeather, formatWeatherForContext, getAlgeriaNews, formatNewsForContext, type WeatherData } from '../integrations/web-search.js';
 import { listUpcomingEvents } from '../integrations/google-calendar.js';
@@ -384,7 +385,7 @@ ${financeReport.bookings.map((b: any) => `- ${b.client_name} | ${b.car_name} | $
 • Une courte phrase peut précéder le bloc. Mets le bloc \`\`\`chart seulement si un visuel est pertinent.`
     : '';
 
-  const channelInfo = `\n\nCANAL ACTUEL: ${currentChannel}.${voiceFormatHint} ${currentChannel === 'Telegram' ? `${actor.displayName} écrit DEPUIS Telegram — ne jamais dire "je t'envoie sur Telegram", il EST déjà sur Telegram. Envoyer les documents directement dans ce chat.` : `${actor.displayName} parle via App Vocale — utiliser get_client_document pour envoyer des documents/photos directement dans le chat. JAMAIS utiliser send_telegram_message ni dire "sur Telegram".`}`;
+  const channelInfo = `\n\nCANAL ACTUEL: ${currentChannel}.${voiceFormatHint} ${currentChannel === 'Telegram' ? `${actor.displayName} écrit DEPUIS Telegram — ne jamais dire "je t'envoie sur Telegram", il EST déjà sur Telegram. Envoyer les documents directement dans ce chat.` : `${actor.displayName} parle via App Vocale — utiliser get_client_document pour envoyer des documents/photos directement dans le chat. JAMAIS utiliser send_telegram_message ni dire "sur Telegram".`}` + (isKouider && !isVoiceOutput ? ME_STYLE : '');
 
   const crossChannelLabel = sessionId === 'voice_kouider' ? 'TELEGRAM' : 'APP VOCALE';
   const crossChannelText = (crossHistory as any[]).length > 0

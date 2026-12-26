@@ -1,3 +1,10 @@
+## 2026-12-26 (12) — Mode « test client », façon d'écrire de Kouider, espace client enrichi
+- **`client-test.ts`** : « test client » / « stop test » (Telegram ou app). Le contact privé de Kouider est traité comme un nouveau client par le vrai code ; alertes « 🧪 TEST », aucun appel, aucune demande, mémoire ou statistique. Fin automatique après 24 h. Réservation simulée par lien secret : gardée dans `app_kv` (`testbk:<id>`), jamais dans `bookings`.
+- **`human-style.ts`** : consigne de style pour les réponses client (WhatsApp, TikTok privé), formules de robot retirées par le code, messages tapés par Kouider retenus comme modèles (base privée), ton plus direct avec lui. « C'est un robot ? » : réponse honnête, toujours proposée, jamais envoyée seule.
+- Textes automatiques plus naturels, « Oualikoum salam » / « Bonsoir » selon le client.
+- **Corrigé** : dates et âge déjà donnés au 1er message n'étaient pas reconnus dans la réponse proposée (redemandés).
+- **Site** : enregistrer le contact FIK, partager avec un proche, « j'ai atterri », relouer la même voiture.
+
 ## 2026-12-26 (11) — Espace réservation du client : agenda iPhone / Google, bon PDF (app v444)
 - **Site** : `/suivi/<id>` devient l'espace du client une fois la réservation acceptée : calendrier iPhone, Google Agenda, compte à rebours, bon de réservation PDF, envoi du numéro de vol, itinéraire, demande de prolongation, aide sur la route, avis en fin de location. `lib/clientSpace.js`, `lib/voucher.js`, `lib/confirmMsg.js` (un seul message de confirmation : bouton Telegram, admin, Dzaryx). Mails de confirmation et de veille de départ : liens agenda. Les notes internes ne sortent plus dans la page, seulement le lieu et le vol.
 - **App** : fiche d'une location confirmée, bouton « Envoyer son lien agenda + bon PDF ». Option `msg_espace` (199 options).

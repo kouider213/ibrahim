@@ -21,6 +21,7 @@ const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) 
 // ── Journal WhatsApp (pour les chances, la vente, les promesses) ─────────────
 interface WaLog { chat: string; at: number; dir: 'in' | 'out'; text: string }
 export async function logWa(chat: string, dir: 'in' | 'out', text: string): Promise<void> {
+  if (await import('./client-test.js').then(m => m.isTestChat(chat)).catch(() => false)) return;   // 26/12 mode test client
   const l = await kvJson<WaLog[]>('wa:convlog', []);
   l.push({ chat: chat.slice(0, 80), at: Date.now(), dir, text: text.slice(0, 600) });
   await kvPut('wa:convlog', l.filter(x => Date.now() - x.at < 45 * 86_400_000).slice(-1500));
