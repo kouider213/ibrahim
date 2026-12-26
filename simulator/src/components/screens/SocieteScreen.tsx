@@ -7,6 +7,7 @@ import { Panel, List, Item, StatStrip, Pill, LinkBtn, Meter } from '../ui/Pro.ts
 import { Icon } from '../ui/Icon.tsx';
 import { SkeletonCards } from '../ui/Premium.tsx';
 import { useLive } from '../ui/live.ts';
+import PhonesList, { type ExtraPhone } from './PhonesSheet.tsx';
 import WaNumberSheet, { loadWa, waStatus, type WaLink } from './WaNumberSheet.tsx';
 
 // MA SOCIÉTÉ (06/12, Kouider) : « je rajoute le numéro et il se rajoute partout ». Une fiche → site, devis, contrats, bons, factures.
@@ -17,7 +18,7 @@ interface Company { status: Status; raison?: string; nomCommercial?: string; ger
 interface Contact extends FikContact { maps_url: string; instagram: string; tiktok: string; facebook: string }
 interface Inv { no: string; bookingId: string; date: string; client: string; ttc: number; currency: string; url?: string; kind: 'facture' | 'recu' }
 interface Step { key: string; label: string; done: boolean; why: string; manual?: boolean; phase?: 'avant' | 'creation' | 'apres' }
-interface View { company: Company; contact?: Contact; statusLabels: Record<Status, string>; legal: string; tax: string; warnings: string[]; steps: Step[]; obligations: string[]; invoices: Inv[]; ae: { ca: number; ceiling: number; pct: number } }
+interface View { company: Company; contact?: Contact; phones?: ExtraPhone[]; statusLabels: Record<Status, string>; legal: string; tax: string; warnings: string[]; steps: Step[]; obligations: string[]; invoices: Inv[]; ae: { ca: number; ceiling: number; pct: number } }
 
 type CK = Exclude<keyof Company, 'prep' | 'tva' | 'status'>;
 type Def<K> = { k: K; label: string; icon: string; hint?: string; ph?: string; mode?: 'numeric' | 'tel' | 'email' | 'url'; show?: (s: Status) => boolean };
@@ -39,7 +40,7 @@ const NUM_FIELDS: Array<Def<CK>> = [
   { k: 'banque', label: 'Banque', icon: 'wallet', ph: 'BNA, CPA, BEA…' },
 ];
 const CT_FIELDS: Array<Def<keyof Contact>> = [
-  { k: 'whatsapp', label: 'WhatsApp des clients', icon: 'whatsapp', mode: 'tel', ph: '+213 5…' },
+  { k: 'whatsapp', label: 'WhatsApp principal', icon: 'whatsapp', mode: 'tel', ph: '+213 5…' },
   { k: 'phone', label: 'Téléphone algérien', icon: 'phone', mode: 'tel', ph: '+213 …', hint: 'Laisse vide pour ne rien afficher.' },
   { k: 'email', label: 'Email', icon: 'mail', mode: 'email', hint: 'L\'adresse affichée. La boîte mail elle-même ne change pas.' },
   { k: 'address', label: 'Adresse de l\'agence', icon: 'pin', hint: 'Le plan Google Maps suit la nouvelle adresse.' },
@@ -77,6 +78,10 @@ export default function SocieteScreen() {
     setBusy(true);
     try { put(await apiFetch<View>('/api/company', { method: 'PUT', body: JSON.stringify(body) })); setEdit(null); setStatus(null); say(done); }
     catch (e) { say(errMsg(e)); } finally { setBusy(false); }
+  };
+  const savePhones = async (phones: ExtraPhone[], done: string): Promise<boolean> => {
+    setBusy(true);
+    try { put(await apiFetch<View>('/api/company', { method: 'PUT', body: JSON.stringify({ phones }) })); say(done); return true; } catch (e) { say(errMsg(e)); return false; } finally { setBusy(false); }
   };
   const saveWa = async (n: string): Promise<string | null> => {
     try { put(await apiFetch<View>('/api/company', { method: 'PUT', body: JSON.stringify({ contact: { whatsapp: n } }) })); return null; } catch (e) { return errMsg(e); }
@@ -124,6 +129,7 @@ export default function SocieteScreen() {
           {ct && <List title="Coordonnées">{CT_FIELDS.map(d => d.k === 'whatsapp'
             ? <Item key={d.k} icon="whatsapp" color={wa?.same === false || (wa && !wa.connected) ? T.bad : T.accent} title={d.label} sub={<span style={{ color: T.text }}>{showPhone(ct.whatsapp)}</span>} right={wa ? <Badge color={waStatus(wa).color}>{waStatus(wa).text}</Badge> : undefined} chevron onClick={() => setWaOpen(true)} />
             : line('contact', d, ct[d.k]))}</List>}
+          {ct && <PhonesList phones={v.phones ?? []} busy={busy} onSave={savePhones} />}
           <List title="Identité">{ID_FIELDS.filter(d => !d.show || d.show(c.status)).map(d => line('company', d, String(c[d.k] ?? '')))}</List>
           <List title="Numéros officiels">{NUM_FIELDS.filter(d => !d.show || d.show(c.status)).map(d => line('company', d, String(c[d.k] ?? '')))}</List>
 

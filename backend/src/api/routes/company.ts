@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { requireMobileAuth } from '../middleware/auth.js';
-import { getCompany, setCompany, companySteps, companyObligations, checkCompany, legalLine, taxMention, invoiceList, yearRevenueDA, getContact, setContact, AE_CEILING_DA, STATUS_LABEL, type Company } from '../../integrations/company.js';
+import { getCompany, setCompany, companySteps, companyObligations, checkCompany, legalLine, taxMention, invoiceList, yearRevenueDA, getContact, setContact, getPhones, setPhones, AE_CEILING_DA, STATUS_LABEL, type Company } from '../../integrations/company.js';
 
 // 06/12 : page « MA SOCIÉTÉ » de l'app — fiche unique recopiée partout (site, devis, contrats, bons, factures). Kouider seulement.
 const router = Router();
@@ -18,14 +18,15 @@ async function view(c?: Company) {
   return {
     company: co, statusLabels: STATUS_LABEL, legal: legalLine(co), tax: taxMention(co), warnings: checkCompany(co),
     steps: companySteps(co), obligations: companyObligations(co), invoices: (await invoiceList()).slice(-30).reverse(),
-    contact: await getContact(),
+    contact: await getContact(), phones: await getPhones(),
     ae: { ca, ceiling: AE_CEILING_DA, pct: Math.round((ca / AE_CEILING_DA) * 100) },
   };
 }
 router.get('/', async (_req, res) => { try { res.json(await view()); } catch (e) { fail(res, e); } });
 router.put('/', async (req, res) => {
   try {
-    const { contact, ...b } = (req.body ?? {}) as Partial<Company> & { contact?: Record<string, unknown> };
+    const { contact, phones, ...b } = (req.body ?? {}) as Partial<Company> & { contact?: Record<string, unknown>; phones?: unknown[] };
+    if (phones) await setPhones(() => phones);
     if (contact) await setContact(contact);   // d'abord : une valeur fausse arrête tout avant d'écrire
     const co = Object.keys(b).length ? (await setCompany(b)).company : undefined;
     res.json(await view(co));

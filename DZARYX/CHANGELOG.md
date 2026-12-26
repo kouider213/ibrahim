@@ -3,6 +3,13 @@
 - Vraie cause (`guardian-ops.ts`) : « je suis encore… » comptait comme un reproche. `isReproach()` : « encore » et « oublié » ne comptent que s'ils visent Dzaryx.
 - `critique()` : chaque bug ou règle doit citer une phrase réelle de Kouider, vérifiée par le code (`quotedByKouider`) ; un changement de sujet ou un résumé n'est plus un bug. La phrase est jointe à la tâche. Test `auto-critique.test.ts`.
 
+## 2026-12-26 (4) — Importation, plusieurs numéros, site plus lisible (app v439, site bd763cb)
+- **IMPORTATION** (page + outil `importation`, `importation.ts`, `/api/importation`, Kouider seulement) : étape vue par le client, coûts, paiements, marge, bateau, papiers, alertes (3 ans, diesel, résidence, papiers, retards), calcul de la douane à taux modifiables. Partie privée dans `app_kv` (`import:private`), jamais sur le site. Alertes dans le message de 7h30, une fois par semaine chacune.
+- **Bug corrigé** : `update_import_status` appelait le site sans la clé serveur (refusé).
+- **Plusieurs numéros** : MA SOCIÉTÉ → Autres numéros (`site_settings.content.phones`, 8 max, un service chacun). Le site ouvre le WhatsApp du service ; Dzaryx ne lit que le principal.
+- **Site** : police des titres en version lisible (`bodoni6-*`, taille optique 6), textes gris plus clairs, vraies règles d'importation, « Client vérifié » seulement si l'avis est relié à une réservation.
+- Test `importation.test.ts`.
+
 ## 2026-12-26 (3) — Changer de numéro WhatsApp en 3 étapes (app v438)
 - **MA SOCIÉTÉ → WhatsApp des clients** : numéro vu par les clients et numéro lu par Dzaryx côte à côte, puis téléphone → nouveau numéro → code. L'ancien compte n'est débranché du PC cloud que sur demande (`wa-number.ts`, `WaNumberSheet.tsx`, `cloudpc/whatsapp_web.py` `link_code(switch)`).
 - **Surveillance** `wa-numero` : numéros différents → alerte, puis rappel 1×/jour.

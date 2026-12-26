@@ -65,6 +65,7 @@ export async function loadRules(force = false): Promise<RentalRules> {
         const d = data as { address?: string; email?: string } | null, ad = String(d?.address ?? '').trim(), em = String(d?.email ?? '').trim();
         mainAddr = ad && !/Derbouz Draoua/i.test(ad) ? ad : ''; mainEmail = em && em !== FIK_EMAIL ? em : '';
         try { oldWa = JSON.parse((await kvGet(OLD_WA_KEY)) ?? '[]') as string[]; } catch { /* on garde la liste connue */ }
+        const ph = (data?.content as { phones?: Array<{ number?: string }> } | null)?.phones; morePhones = Array.isArray(ph) ? ph.map(p => String(p?.number ?? '')) : [];
         cur = cleanRules((data?.content as { rules?: unknown } | null)?.rules);
         setAgencyState((data?.content as { agencies?: unknown } | null)?.agencies);   // 19/12 : villes ouvertes
         try { pcars = await partnerCars(); } catch { /* partenaires illisibles : on garde les dernières conditions connues */ }
@@ -111,8 +112,9 @@ export const condOf = (a?: Agency | null, r = rules()): Cond => ({ ...ORIGIN, ..
 export const condFor = (carId?: string | null, r = rules()): Cond => { const p = carId ? pcars.get(carId) : undefined; if (!p) return condOf(agencyOf(carId), r); const { min_age: _a, passport: _p, name: _n, ...c } = p; return { ...condOf(agencyOf(carId), r), ...c }; };
 /** Numéro WhatsApp à donner au client : celui de la ville, sinon celui de FIK. */
 export const waFor = (carId?: string | null): string => { rules(); return agencyOf(carId)?.whatsapp || mainWa; };
+let morePhones: string[] = [];   // 26/12 : les autres numéros affichés sur le site
 /** 26/12 : numéro à FIK (l'actuel, l'ancien, celui d'une agence), jamais un client. */
-export const isOwnWa = (phone: string): boolean => { const n = String(phone ?? '').replace(/\D/g, '').slice(-9); rules(); return n.length === 9 && [FIK_WA, mainWa, ...oldWa, ...openAgencies().map(a => a.whatsapp ?? '')].some(x => x.slice(-9) === n); };
+export const isOwnWa = (phone: string): boolean => { const n = String(phone ?? '').replace(/\D/g, '').slice(-9); rules(); return n.length === 9 && [FIK_WA, mainWa, ...oldWa, ...morePhones, ...openAgencies().map(a => a.whatsapp ?? '')].some(x => x.slice(-9) === n); };
 /** 26/12 : adresse et email changés dans MA SOCIÉTÉ → les textes écrits avec ceux d'origine suivent. */
 export function homeText(s: string): string {
   let t = s;

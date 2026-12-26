@@ -68,8 +68,8 @@ export default function PlanningScreen() {
     <Screen header={header} toast={toast}>
       {/* 7 + 12 : remplissage et prévision */}
       <KpiGrid>
-        <Kpi value={`${avg} %`} label="Remplissage moyen" color={avg >= 80 ? T.ok : avg >= 40 ? T.warn : T.bad} sub={`${p.fill.filter(f => f.pct >= 100).length} jour(s) complets`} />
-        <Kpi value={money(p.forecast.ca)} label="Chiffre prévu" sub={`${p.forecast.bookings} location(s)`} />
+        <Kpi value={`${avg} %`} label="Remplissage moyen" color={avg >= 80 ? T.ok : avg >= 40 ? T.warn : T.bad} sub={(n => (n ? `${n} jour${n > 1 ? 's' : ''} complet${n > 1 ? 's' : ''}` : 'aucun jour complet'))(p.fill.filter(f => f.pct >= 100).length)} />
+        <Kpi value={money(p.forecast.ca)} label="Chiffre prévu" sub={`${p.forecast.bookings} location${p.forecast.bookings > 1 ? 's' : ''}`} />
         <Kpi value={money(p.forecast.profit)} label="Bénéfice FIK prévu" color={T.ok} />
         <Kpi value={money(p.forecast.due)} label="Encore à encaisser" color={p.forecast.due > 0 ? T.warn : T.ok} sub={p.forecast.missingPrice ? `${p.forecast.missingPrice} sans prix` : undefined} />
       </KpiGrid>

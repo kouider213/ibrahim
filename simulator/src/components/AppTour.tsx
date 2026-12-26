@@ -40,6 +40,7 @@ export const KARIM_TOUR: TourStep[] = [
   tool('sites', 'Sites clients', 'Les sites internet faits pour nos clients pros.'),
   tool('planning', 'Planning', 'Toutes les voitures jour par jour : qui loue quoi, les trous, les départs et retours qui se suivent.'),
   tool('agences', 'Agences', 'Les villes où tu loues : prépare une nouvelle ville en privé, donne-lui ses voitures, puis ouvre-la aux clients.'),
+  tool('importation', 'Importation', 'Chaque voiture importée : étape vue par le client, coûts, bateau, papiers, marge et calcul de la douane.'),
   tool('gestion', 'Gestion de biens', 'Les propriétaires qui nous confient leur appartement : simulateur, offre prête à envoyer et suivi.'),
   tool('studio', 'Montage', 'Crée une pub : envoie tes vidéos, ou laisse Dzaryx proposer 3 idées et fabriquer la pub. Ensuite il la publie sur TikTok.'),
   tool('tiktok', 'Équipe TikTok', 'Les vraies stats du compte TikTok FIK, les tendances et des idées de pubs.'),

@@ -103,6 +103,7 @@ import monArgentRoutes from './api/routes/mon-argent.js';
 import biensRoutes from './api/routes/biens.js';
 import companyRoutes from './api/routes/company.js';
 import gestionRoutes from './api/routes/gestion.js';
+import importationRoutes from './api/routes/importation.js';
 import planningRoutes from './api/routes/planning.js';
 import optionsRoutes from './api/routes/options.js';
 import languesRoutes from './api/routes/langues.js';
@@ -455,6 +456,7 @@ app.get('/atelier/:slug', async (req, res) => {
 app.use('/api/coach',      apiLimiter, coachRoutes);
 app.use('/api/liberte',    apiLimiter, liberteRoutes);
 app.use('/api/mon-argent', apiLimiter, monArgentRoutes);
+app.use('/api/importation', apiLimiter, importationRoutes);   // page IMPORTATION (26/12)
 app.use('/api/gestion', apiLimiter, gestionRoutes);   // page GESTION DE BIENS (04/12)
 app.use('/api/company', apiLimiter, companyRoutes);   // 06/12 page MA SOCIÉTÉ (Kouider)
 app.use('/api/biens', apiLimiter, biensRoutes);   // page MES BIENS (Kouider, privé)   // page MON ARGENT (Kouider, privé)

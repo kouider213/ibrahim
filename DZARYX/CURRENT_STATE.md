@@ -6,6 +6,10 @@
 
 ---
 
+## ⚡ Session 2026-12-26 (4) — Importation + plusieurs numéros (v439)
+- Page IMPORTATION et outil `importation` ; étape = site, argent et papiers = `app_kv`. Taux de douane = repères de presse du 26/12/2026, à revérifier en 2027.
+- Numéros en plus par service : `getPhones`/`setPhones` (`company.ts`), lus par `lib/settings.js` du site.
+
 ## ⚡ Session 2026-12-26 (3) — Changement de numéro WhatsApp guidé (v438)
 Numéro affiché (`site_settings.whatsapp`) et compte relié (`kv wa:web:number`) comparés par `wa-number.ts`. Jamais essayé avec un vrai changement de numéro.
 
