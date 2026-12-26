@@ -2,11 +2,12 @@ import { AssocBtn } from '../AssocShare.tsx';
 import { askOk } from '../ui/Dialog.tsx';
 import { useState, useEffect, useMemo } from 'react';
 import { business, type SaleVehicle, getAssoc } from '../../services/api.ts';
-import { SkeletonCards } from '../ui/Premium.tsx';
+import { SearchPill, SkeletonCards } from '../ui/Premium.tsx';
 import { T, tone, PageHeader, Chips, Kpi, KpiGrid, Badge, Btn, Sheet, Field, inputStyle, Empty, Screen, Card, HeadBtn, Segmented, money } from '../ui/Kit.tsx';
 import { More } from '../ui/Pro.tsx';
 import PhotoGallery from '../ui/PhotoGallery.tsx';
 import { CityPicks } from '../ui/CityPicks.tsx';
+import { useLive, isQuiet } from '../ui/live.ts';
 
 // 29/11 : VENTE AUTO = page à part (avant : onglet du PARC + doublon dans ACHAT). Voitures à vendre sur
 // fikconciergerie.com/vente-voitures. « Vendue » note le bénéfice (Mon argent + partage Karim, sauf affaire avec Houari).
@@ -45,10 +46,11 @@ export default function VenteAutoScreen({ actor = 'kouider' }: { actor?: string 
   const hideShare = isKarim || !getAssoc().active;   // 30/11 : associé inactif → aucun choix de partage 50/50 
 
   const load = async () => {
-    setLoading(true);
+    if (!isQuiet()) setLoading(true);
     try { setItems((await business.fetchVehiclesForSale()).vehicles ?? []); } catch { say('❌ Chargement impossible'); } finally { setLoading(false); }
   };
   useEffect(() => { void load(); }, []);
+  useLive(load);
 
   const counts = useMemo(() => ({
     all: items.length,
@@ -186,7 +188,7 @@ export default function VenteAutoScreen({ actor = 'kouider' }: { actor?: string 
       <button onClick={() => setDirect({ label: '', client: '', cost: '', solo: true })} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, padding: '12px 14px', borderRadius: 16, border: '1px solid var(--dz-card-line)', background: 'var(--dz-card)', color: T.text, fontFamily: T.font, fontSize: 14.5, fontWeight: 600, cursor: 'pointer', textAlign: 'left' }}>
         <span style={{ fontSize: 22 }}>🤝</span><span>Noter une affaire d'achat-revente<br /><span style={{ fontSize: 12.5, color: T.muted, fontWeight: 500 }}>Un client cherche une voiture à 10 000 €, tu la trouves à 8 000 € : 2 000 € de bénéfice</span></span>
       </button>
-      <input value={q} onChange={e => setQ(e.target.value)} placeholder="Chercher (marque, modèle, année…)" style={{ ...inputStyle, marginBottom: 12 }} />
+      <div style={{ marginBottom: 12 }}><SearchPill value={q} onChange={setQ} placeholder="Marque, modèle, année" /></div>
       <div style={{ marginBottom: 14 }}>
         <Chips value={filter} onChange={setFilter} items={[{ id: 'all', label: 'Toutes', count: counts.all }, { id: 'disponible', label: 'À vendre', count: counts.disponible }, { id: 'reserve', label: 'Réservées', count: counts.reserve }, { id: 'vendu', label: 'Vendues', count: counts.vendu }]} />
       </div>

@@ -4,6 +4,7 @@ import { business, type BlogPost } from '../../services/api.ts';
 import { T, Screen, PageHeader, HeadBtn, Sheet, Field, inputStyle, Btn, Card, Badge, Empty, KpiGrid, Kpi, SectionTitle } from '../ui/Kit.tsx';
 import { SkeletonCards } from '../ui/Premium.tsx';
 import { Ico } from '../ui/Icon.tsx';
+import { useLive, isQuiet } from '../ui/live.ts';
 
 export default function BlogScreen() {
   const [posts, setPosts]   = useState<BlogPost[]>([]);
@@ -20,11 +21,12 @@ export default function BlogScreen() {
   const flash = (m: string) => { setToast(m); setTimeout(() => setToast(''), 2800); };
 
   const load = useCallback(async () => {
-    setLoad(true);
+    if (!isQuiet()) setLoad(true);
     try { const r = await business.blogList(); setPosts(r.posts ?? []); } catch { setPosts([]); }
     finally { setLoad(false); }
   }, []);
   useEffect(() => { void load(); }, [load]);
+  useLive(load);
 
   const generate = async () => {
     if (!topic.trim()) { flash('Donne un sujet'); return; }
@@ -74,7 +76,7 @@ export default function BlogScreen() {
   const fmt = (d?: string) => d ? new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
 
   return (
-    <Screen toast={toast} header={<PageHeader eyebrow="Contenu" title="Blog" subtitle="Dzaryx rédige, tu relis, c'est publié sur le site (traduit automatiquement)" right={<HeadBtn icon="✍️" label="Écrire" onClick={() => setShow(true)} />} />}>
+    <Screen toast={toast} header={<PageHeader eyebrow="Contenu" title="Blog" subtitle="Dzaryx écrit, tu relis, tu publies" right={<HeadBtn icon="✍️" label="Écrire" onClick={() => setShow(true)} />} />}>
       <KpiGrid cols={3}>
         <Kpi value={posts.length} label="Articles" />
         <Kpi value={live} label="En ligne" color={T.ok} />

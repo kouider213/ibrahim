@@ -6,6 +6,10 @@
 
 ---
 
+## ⚡ Session 2026-12-26 (2) — Une seule vérité par information (v437)
+- Propriétaire d'une voiture ou d'un logement : toujours passer par `mesBiens({ action: 'proprio' })`, jamais écrire `base_price = 0` ou une offre à la main. Écritures kv partenaires / biens / gestion : lecture stricte + file d'attente.
+- Coordonnées FIK : `getContact()` côté serveur, `useContact()` dans l'app. Détail : CHANGELOG.
+
 ## ⚡ Session 2026-12-26 — Langues, Achat-revente et design de l'app (v436)
 - Voir CHANGELOG. À vérifier par Kouider sur son iPhone : le micro dans une leçon et une conversation.
 

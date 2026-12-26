@@ -17,6 +17,7 @@ export async function deleteCarEverywhere(id: string, o: { keepPartnerOffer?: bo
   await (await import('./agencies.js')).agencyForgetCar(id); done.push('ville');
   await (await import('./rental-rules.js')).forgetCarRule(id); done.push('conditions');
   if (!o.keepPartnerOffer) { const gone = await (await import('./partners.js')).forgetCar(id); if (gone.length) done.push(`offre chez ${gone.join(', ')}`); }
+  await import('./mes-biens.js').then(m => m.forgetAsset(`car:${id}`)).catch(() => {});
   for (const t of ['car_photos', 'car_views']) { const { error } = await supabase.from(t).delete().eq('car_id', id); if (error) console.warn('[voiture] suppression', t, error.message); }
   await supabase.from('reminders').delete().like('dedup_key', `car:${id}:%`).eq('status', 'PENDING');
   const { error } = await supabase.from('cars').delete().eq('id', id);

@@ -72,7 +72,7 @@ export default function VoyagesScreen() {
 
   const v = list?.find(x => x.id === open) ?? null;
   return (
-    <Screen toast={msg} header={<PageHeader eyebrow="Vacances en famille" title="🧳 Mes voyages" subtitle="Dis où tu veux aller : je prépare la route, les lieux pour vous trois, le budget et le PDF."
+    <Screen toast={msg} header={<PageHeader eyebrow="Vacances en famille" title="🧳 Mes voyages" subtitle="Route, lieux et budget, déjà prêts"
       right={<HeadBtn icon="＋" label="Nouveau" onClick={() => setAsk(true)} />} />}>
       {!list ? <SkeletonCards count={3} /> : !list.length ? (
         <Empty icon="🧳" title="Aucun voyage préparé" text="Exemple : « je veux aller en Algérie en voiture, je prends le bateau en Espagne, mon budget c'est X €, 1 mois de vacances ». Ici ou sur Telegram." action={<Btn variant="primary" onClick={() => setAsk(true)}>Préparer un voyage</Btn>} />

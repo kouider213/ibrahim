@@ -49,7 +49,11 @@ export async function recordExpense(input: Record<string, unknown>): Promise<str
 
   let car: Car | null = null;
   const carName = String(input['car_name'] ?? '').trim();
-  if (carName) {
+  if (input['car_id']) {   // 26/12 : voiture déjà connue (MES BIENS) → jamais « plusieurs voitures correspondent »
+    const { data: c } = await supabase.from('cars').select('id, name').eq('id', String(input['car_id'])).maybeSingle();
+    if (!c) return '❌ Voiture introuvable. Dépense non enregistrée.';
+    car = c as Car;
+  } else if (carName) {
     const found = await findCar(carName);
     if (!found) return `❌ Aucune voiture « ${carName} » dans le parc. Dépense non enregistrée — précise la voiture (ou aucune).`;
     if (Array.isArray(found)) return `❌ Plusieurs voitures correspondent à « ${carName} » : ${found.map(c => c.name).join(', ')}. Laquelle ?`;

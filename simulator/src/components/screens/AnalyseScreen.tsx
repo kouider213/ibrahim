@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from '../../services/api.ts';
 import { T, PageHeader, Screen, SectionTitle, Badge, Empty, glass, HeadBtn } from '../ui/Kit.tsx';
 import { SkeletonCards } from '../ui/Premium.tsx';
+import { useLive, isQuiet } from '../ui/live.ts';
 
 // MON ANALYSE (27/11) : objectifs calculés sur ses données + 20 options « si tu fais ça → tu atteins ça au lieu de ça »
 // + « Mon avis ». PRIVÉ : tout vient de /api/mon-argent/analyse (compte Kouider seulement).
@@ -28,12 +29,13 @@ export default function AnalyseScreen() {
   const [sim, setSim] = useState({ pieces: 0, cut: 0, fik: 0, extra: 0 });
 
   const load = useCallback(async (force = false) => {
-    setLoading(true); setErr('');
+    if (!isQuiet()) setLoading(true); setErr('');
     try { setA(await apiFetch<Analyse>('/api/mon-argent/analyse')); } catch (e) { setErr(errMsg(e)); }
     finally { setLoading(false); }
     apiFetch<{ text: string }>(`/api/mon-argent/analyse/avis${force ? '?force=1' : ''}`).then(r => setAvis(r.text || '')).catch(() => setAvis(''));
   }, []);
   useEffect(() => { void load(); }, [load]);
+  useLive(load);
   // « Je le fais » = engagement gardé sur le serveur : Dzaryx le voit et t'encourage dessus
   const toggle = (id: string) => {
     if (!a) return; const on = !a.engaged[id];
@@ -44,7 +46,7 @@ export default function AnalyseScreen() {
 
   const opts = (a?.options ?? []).filter(o => cat === 'tout' || o.cat === cat);
   return (
-    <Screen header={<PageHeader eyebrow="Avec tout ce que je sais" title="🧭 Mon analyse" subtitle="Tes objectifs, et ce que chaque choix change — calculé sur tes vrais chiffres."
+    <Screen header={<PageHeader eyebrow="Avec tout ce que je sais" title="🧭 Mon analyse" subtitle="Tes objectifs, sur tes vrais chiffres"
       right={<HeadBtn icon="↻" label="Actualiser" onClick={() => void load(true)} busy={loading} />} />}>
       {loading && !a ? <SkeletonCards count={4} /> : !a ? <Empty icon="📡" title="Analyse indisponible" text={err || 'Réessaie dans un instant.'} /> : <>
         {/* Mon avis */}

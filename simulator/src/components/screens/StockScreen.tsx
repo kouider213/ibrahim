@@ -8,6 +8,7 @@ import { Panel, List, Item, IconTile, Bars, Meter, StatStrip, LinkBtn } from '..
 import { Icon } from '../ui/Icon.tsx';
 import { SkeletonCards } from '../ui/Premium.tsx';
 import { compressImage } from '../../forme/api.ts';
+import { useLive } from '../ui/live.ts';
 
 // STOCK & COMMANDES (27/11) : stock par modèle (noté en points), comptage, factures du fournisseur, ruptures et
 // remplacements, commande conseillée, best-sellers, marge réelle (DHL + taxes compris). PRIVÉ : tout vient de
@@ -71,6 +72,7 @@ export default function StockScreen() {
 
   const load = useCallback(async () => { try { setO(await apiFetch<StockOv>('/api/mon-argent/stock')); setErr(''); } catch (e) { setErr(errMsg(e)); } }, []);
   useEffect(() => { void load(); }, [load]);
+  useLive(load);
   const post = async (path: string, body: unknown, ok: string) => {
     setBusy(true);
     try { setO(await apiFetch<StockOv>(path, { method: 'POST', body: JSON.stringify(body) })); setSheet(''); flash(ok); }

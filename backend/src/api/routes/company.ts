@@ -1,9 +1,11 @@
 import { Router } from 'express';
 import { requireMobileAuth } from '../middleware/auth.js';
-import { getCompany, setCompany, companySteps, companyObligations, checkCompany, legalLine, taxMention, invoiceList, yearRevenueDA, AE_CEILING_DA, STATUS_LABEL, type Company } from '../../integrations/company.js';
+import { getCompany, setCompany, companySteps, companyObligations, checkCompany, legalLine, taxMention, invoiceList, yearRevenueDA, getContact, setContact, AE_CEILING_DA, STATUS_LABEL, type Company } from '../../integrations/company.js';
 
 // 06/12 : page « MA SOCIÉTÉ » de l'app — fiche unique recopiée partout (site, devis, contrats, bons, factures). Kouider seulement.
 const router = Router();
+/** Coordonnées publiques (les mêmes que sur le site) : bons et images faits dans l'app. */
+router.get('/contact', requireMobileAuth, async (_req, res) => { try { const c = await getContact(); res.json({ whatsapp: c.whatsapp, phone: c.phone, email: c.email, address: c.address }); } catch (e) { res.status(500).json({ error: e instanceof Error ? e.message : String(e) }); } });
 router.use(requireMobileAuth, (req, res, next) => {
   if (req.mobileActor?.id !== 'kouider') { res.status(403).json({ error: 'Réservé à Kouider' }); return; }
   next();
@@ -16,12 +18,18 @@ async function view(c?: Company) {
   return {
     company: co, statusLabels: STATUS_LABEL, legal: legalLine(co), tax: taxMention(co), warnings: checkCompany(co),
     steps: companySteps(co), obligations: companyObligations(co), invoices: (await invoiceList()).slice(-30).reverse(),
+    contact: await getContact(),
     ae: { ca, ceiling: AE_CEILING_DA, pct: Math.round((ca / AE_CEILING_DA) * 100) },
   };
 }
 router.get('/', async (_req, res) => { try { res.json(await view()); } catch (e) { fail(res, e); } });
 router.put('/', async (req, res) => {
-  try { const { company } = await setCompany((req.body ?? {}) as Partial<Company>); res.json(await view(company)); } catch (e) { fail(res, e); }
+  try {
+    const { contact, ...b } = (req.body ?? {}) as Partial<Company> & { contact?: Record<string, unknown> };
+    if (contact) await setContact(contact);   // d'abord : une valeur fausse arrête tout avant d'écrire
+    const co = Object.keys(b).length ? (await setCompany(b)).company : undefined;
+    res.json(await view(co));
+  } catch (e) { fail(res, e); }
 });
 // Facture (ou reçu sans NIF) d'une réservation → PDF dans le stockage + bookings.invoice_url
 router.post('/invoice', async (req, res) => {

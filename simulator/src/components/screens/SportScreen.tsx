@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { business, type SportOverview, type SportSession, type SportExercise, type SportType } from '../../services/api.ts';
 import { Hero, StatCard, SkeletonCards } from '../ui/Premium.tsx';
 import { Ico } from '../ui/Icon.tsx';
+import { KpiGrid } from '../ui/Kit.tsx';
 
 // « SPORT » : le coach sportif de Dzaryx dans la poche, à la salle. Séance du jour (calée sur l'agenda FIK),
 // MODE SÉANCE plein écran (séries cochées, charges pré-remplies + progression, minuteur de repos qui parle et vibre,
@@ -147,11 +148,11 @@ export default function SportScreen({ embedded = false, onLive }: { embedded?: b
 
           {/* ── Progrès ── */}
           {section('PROGRÈS')}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 12 }}>
+          <KpiGrid cols={3}>
             <StatCard icon="🔥" value={String(data.stats.streak)} label="D'AFFILÉE" color={C.accent} />
             <StatCard icon="📅" value={String(data.stats.monthSessions)} label="CE MOIS" color={C.cyan} />
             <StatCard icon="🏆" value={String(data.stats.prs.length)} label="RECORDS" color={C.gold} />
-          </div>
+          </KpiGrid>
           <div style={card}>
             <div style={{ fontSize: 12, fontWeight: 620, marginBottom: 10 }}>Volume soulevé par semaine (kg)</div>
             <VolumeBars weeks={data.stats.weeks} />
@@ -416,11 +417,11 @@ function LiveWorkout({ s, live, onChange, onQuit, onDone }: { s: SportSession; l
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', zIndex: 50, display: 'flex', alignItems: 'flex-end' }}>
           <div style={{ width: '100%', background: 'var(--dz-surface)', borderRadius: '20px 20px 0 0', padding: 18, border: `1px solid ${C.border}` }}>
             <div style={{ fontSize: 20, fontWeight: 660 }}><Ico e="🎉" />Séance terminée</div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, margin: '14px 0' }}>
+            <KpiGrid cols={3}>
               <StatCard icon="⏱" value={mmss(elapsed)} label="DURÉE" color={C.cyan} />
               <StatCard icon="✓" value={`${doneCount}/${allSets.length}`} label="SÉRIES" color={C.green} />
               <StatCard icon="🏋️" value={`${Math.round(volume)}`} label="KG SOULEVÉS" color={C.accent} />
-            </div>
+            </KpiGrid>
             <div style={{ fontSize: 13, fontWeight: 620, marginBottom: 8 }}>C'était dur comment ? (1 = facile · 10 = à fond)</div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(10, 1fr)', gap: 4 }}>
               {Array.from({ length: 10 }, (_, i) => i + 1).map(n => <button key={n} onClick={() => setRpe(n)} style={{ ...ghost, padding: '8px 0', fontSize: 12, background: rpe === n ? C.accent : 'rgba(var(--dz-ink-rgb),0.045)', color: rpe === n ? '#f2f2f5' : C.text }}>{n}</button>)}

@@ -43,7 +43,8 @@ async function bankInfo(): Promise<Pick<Company, 'rib' | 'banque'>> { const r = 
 let cache: { at: number; c: Company } | null = null;
 export async function getCompany(): Promise<Company> {
   if (cache && Date.now() - cache.at < 5 * 60_000) return cache.c;
-  const { data } = await supabase.from('site_settings').select('content').eq('id', 1).single();
+  const { data, error } = await supabase.from('site_settings').select('content').eq('id', 1).single();
+  if (error) { if (cache) return cache.c; throw new Error(error.message); }   // 26/12 : base muette ≠ « pas de société » (une facture sortait en reçu)
   const content = (data?.content ?? {}) as { company?: Company; rc?: string; nif?: string };
   // Anciennes cases RC / NIF de l'admin du site : reprises si la fiche est vide
   const c: Company = { status: 'aucun', ...(content.company ?? {}), ...(await bankInfo()) };
@@ -87,8 +88,51 @@ export function checkCompany(c: Company): string[] {
   return w;
 }
 
-export async function setCompany(patch: Partial<Company>): Promise<{ company: Company; warnings: string[] }> {
-  const { data } = await supabase.from('site_settings').select('content').eq('id', 1).single();
+// ── 26/12 : coordonnées de FIK (les mêmes que le site : site_settings) — modifiables dans MA SOCIÉTÉ, une seule fois pour tout ──
+export interface Contact { whatsapp: string; phone: string; email: string; address: string; maps_url: string; instagram: string; tiktok: string; facebook: string }
+const CONTACT_KEYS = ['whatsapp', 'phone', 'email', 'address', 'maps_url', 'instagram', 'tiktok', 'facebook'] as const;
+export const CONTACT_LABEL: Record<keyof Contact, string> = { whatsapp: 'WhatsApp', phone: 'téléphone algérien', email: 'email', address: 'adresse', maps_url: 'lien Google Maps', instagram: 'Instagram', tiktok: 'TikTok', facebook: 'Facebook' };
+export async function getContact(): Promise<Contact> {
+  const { data, error } = await supabase.from('site_settings').select(CONTACT_KEYS.join(', ')).eq('id', 1).single();
+  if (error) throw new Error(error.message);
+  return Object.fromEntries(CONTACT_KEYS.map(k => [k, String((data as unknown as Record<string, unknown>)[k] ?? '').trim()])) as unknown as Contact;
+}
+/** Vérifie et met en forme (rien n'est écrit si une valeur est fausse). */
+export function cleanContact(b: Record<string, unknown>): Partial<Contact> {
+  const out: Partial<Contact> = {};
+  for (const k of CONTACT_KEYS) {
+    if (!(k in b) || b[k] == null) continue;
+    let v = String(b[k]).trim().slice(0, 300);
+    if (k === 'whatsapp') { v = v.replace(/\D/g, '').replace(/^00/, ''); if (/^0[567]\d{8}$/.test(v)) v = `213${v.slice(1)}`; if (v.length < 10 || v.length > 15) throw new Error('WhatsApp : écris le numéro complet avec l\'indicatif (ex. +213 5…).'); }
+    if (k === 'phone' && v) { const d = v.replace(/\D/g, ''); if (d.length < 8 || d.length > 15) throw new Error('Téléphone : numéro incomplet.'); }
+    if (k === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) throw new Error('Email : adresse incorrecte.');
+    if (k === 'address' && v.length < 8) throw new Error('Adresse trop courte.');
+    if (['maps_url', 'instagram', 'tiktok', 'facebook'].includes(k) && v && !/^https?:\/\//i.test(v)) v = k === 'instagram' ? `https://www.instagram.com/${v.replace(/^@/, '')}` : k === 'tiktok' ? `https://www.tiktok.com/@${v.replace(/^@/, '')}` : `https://${v}`;
+    out[k] = v;
+  }
+  return out;
+}
+/** Enregistre et fait suivre : site, emails du site, PDF, réponses aux clients, Dzaryx. */
+export async function setContact(b: Record<string, unknown>): Promise<Contact> {
+  const patch = cleanContact(b), cur = await getContact();
+  for (const k of CONTACT_KEYS) if (patch[k] === cur[k]) delete patch[k];
+  if (!Object.keys(patch).length) return cur;
+  // nouvelle adresse sans nouveau lien : le plan suit (sinon le bouton « itinéraire » enverrait à l'ancienne)
+  if (patch.address && patch.maps_url === undefined) patch.maps_url = `https://maps.google.com/maps?q=${encodeURIComponent(patch.address)}`;
+  const { error } = await supabase.from('site_settings').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', 1);
+  if (error) throw new Error(error.message);
+  if (patch.email && (await getCompany()).emailPro) await setCompany({ emailPro: '' });   // un seul email partout
+  (await import('./brand-info.js')).clearBrandCache();
+  await (await import('./rental-rules.js')).loadRules(true).catch(() => {});   // le numéro suit dans tous les textes
+  await kvSet('nightguard:site', '', 60).catch(() => {});
+  return getContact();
+}
+
+let companyChain: Promise<unknown> = Promise.resolve();
+export const setCompany = (patch: Partial<Company>): Promise<{ company: Company; warnings: string[] }> => { const f = () => setCompany0(patch), p = companyChain.then(f, f); companyChain = p.catch(() => {}); return p; };
+async function setCompany0(patch: Partial<Company>): Promise<{ company: Company; warnings: string[] }> {
+  const { data, error: e0 } = await supabase.from('site_settings').select('content').eq('id', 1).single();
+  if (e0) throw new Error(e0.message);   // 26/12 : lecture ratée = on n'écrit rien (sinon les autres réglages du site seraient effacés)
   const content = { ...((data?.content ?? {}) as Record<string, unknown>) };
   const cur: Company = { status: 'aucun', ...((content['company'] ?? {}) as Partial<Company>), ...(await bankInfo()) };
   const next: Company = { ...cur };
@@ -253,7 +297,7 @@ export async function companyFacts(): Promise<string> {
 export const maSocieteTool = {
   name: 'ma_societe',
   description: "SA SOCIÉTÉ (fiche unique recopiée partout : site, devis, contrats, bons de réservation, factures). "
-    + "'voir' = la fiche + ce qui manque ; 'modifier' + champs (status auto_entrepreneur|personne_physique|eurl|sarl|snc|spa|aucun, raison, nomCommercial, gerant, capital, siege, rc, nif, nis, ai, carteAE, tva 0|9|19, rib, banque, emailPro, dateCreation) : « mon NIF c'est 0016… », « j'ai fait une SARL au capital de 100 000 DA » ; "
+    + "'voir' = la fiche + ce qui manque ; 'modifier' + champs (status auto_entrepreneur|personne_physique|eurl|sarl|snc|spa|aucun, raison, nomCommercial, gerant, capital, siege, rc, nif, nis, ai, carteAE, tva 0|9|19, rib, banque, whatsapp, telephone (numéro algérien), email, adresse (agence), instagram, tiktok, facebook, dateCreation) — « vide » efface un champ — : « mon NIF c'est 0016… », « j'ai fait une SARL au capital de 100 000 DA » ; "
     + "'etapes' = comment devenir une vraie société ; 'cocher'/'decocher' + etape = étape faite à la main (« j'ai réservé le nom », « le notaire c'est fait ») ; 'obligations' = déclarations, TVA/IFU ; 'facture' + client (nom ou id de réservation) [+ paiement, nif_client, adresse_client, nouvelle=true pour refaire] = facture (ou reçu sans NIF) envoyée en PDF sur Telegram ; 'factures' = liste ; 'plafond' = CA de l'année vs plafond auto-entrepreneur ; 'dossier_notaire' = dossier PDF pro pour le notaire (activités, fonctionnement, travail avec les propriétaires, forme EURL/SARL — SEL = non, objet social, questions, documents, étapes) envoyé sur Telegram ; « dossier/document pour le notaire », « présenter FIK au notaire », « refais-le ». Options : associe (prénom → SARL) ; retirer (« enlève X du dossier » : mots ou phrase, plusieurs séparés par ; — toute puce/phrase/partie qui les contient disparaît) ; ajouter + partie (« ajoute … dans la partie … ») ; annuler (« remets X ») ; reset=true (toutes les modifs effacées) ; voir_modifs=true. Les modifs sont GARDÉES pour les prochaines versions. Déjà voulu par Kouider (08/12) : pas de prénoms de partenaires, pas de chiffres, pas d'adresse tant qu'il n'a pas de local ; FIK travaille avec des propriétaires pour le moment et compte le devenir ; adresse = siège de la fiche (modifier siege). "
     + "JAMAIS inventer un numéro : seulement ceux qu'il donne.",
   input_schema: {
@@ -264,6 +308,7 @@ export const maSocieteTool = {
       status: { type: 'string' }, raison: { type: 'string' }, nomCommercial: { type: 'string' }, gerant: { type: 'string' }, capital: { type: 'string' },
       siege: { type: 'string' }, rc: { type: 'string' }, nif: { type: 'string' }, nis: { type: 'string' }, ai: { type: 'string' }, carteAE: { type: 'string' },
       tva: { type: 'number' }, rib: { type: 'string' }, banque: { type: 'string' }, emailPro: { type: 'string' }, dateCreation: { type: 'string' },
+      whatsapp: { type: 'string' }, telephone: { type: 'string' }, email: { type: 'string' }, adresse: { type: 'string' }, instagram: { type: 'string' }, tiktok: { type: 'string' }, facebook: { type: 'string' },
       associe: { type: 'string', description: 'dossier_notaire : prénom de l\'associé (SARL) ; vide = seul (EURL)' },
       retirer: { type: 'string', description: 'dossier_notaire : mots/phrases à enlever, séparés par ;' }, ajouter: { type: 'string', description: 'dossier_notaire : texte à ajouter' }, partie: { type: 'string', description: 'dossier_notaire : partie où ajouter (ex. activités, propriétaires, questions)' }, annuler: { type: 'string', description: 'dossier_notaire : modif à défaire (mots)' }, reset: { type: 'boolean' }, voir_modifs: { type: 'boolean' },
       client: { type: 'string' }, paiement: { type: 'string' }, nif_client: { type: 'string' }, adresse_client: { type: 'string' }, nouvelle: { type: 'boolean' },
@@ -294,11 +339,15 @@ export async function maSociete(input: Record<string, unknown>): Promise<string>
   }
   if (a === 'modifier') {
     const patch: Partial<Company> = {};
-    for (const k of Object.keys(FIELD_LABEL)) if (input[k] !== undefined && input[k] !== null && input[k] !== '') (patch as Record<string, unknown>)[k] = input[k];
+    for (const k of Object.keys(FIELD_LABEL)) if (input[k] !== undefined && input[k] !== null && input[k] !== '' && k !== 'emailPro') (patch as Record<string, unknown>)[k] = /^(vide|efface|supprime|aucun numéro)$/i.test(String(input[k])) ? '' : input[k];
+    const ct = Object.fromEntries(([['whatsapp', 'whatsapp'], ['telephone', 'phone'], ['email', 'email'], ['emailPro', 'email'], ['adresse', 'address'], ['instagram', 'instagram'], ['tiktok', 'tiktok'], ['facebook', 'facebook']] as const).filter(([k]) => input[k]).map(([k, c2]) => [c2, /^(vide|efface|supprime)$/i.test(String(input[k])) ? '' : input[k]])) as Partial<Contact>;
+    let ctTxt = '';
+    if (Object.keys(ct).length) { try { const n = await setContact(ct); ctTxt = `✅ ${Object.keys(ct).map(k => `${CONTACT_LABEL[k as keyof Contact]} : ${n[k as keyof Contact] || 'effacé'}`).join(' · ')}. Changé sur le site, les documents et dans mes réponses aux clients.`; } catch (e) { return `❌ ${e instanceof Error ? e.message : e}`; } }
+    if (ctTxt && !Object.keys(patch).length) return ctTxt;
     if (!Object.keys(patch).length) return '❌ Rien à modifier : donne le champ (ex. nif, rc, nis, ai, rib, status, raison, capital).';
     const { company, warnings } = await setCompany(patch);
     const changed = Object.keys(patch).map(k => FIELD_LABEL[k]).join(', ');
-    return `✅ ${changed} enregistré${Object.keys(patch).length > 1 ? 's' : ''}. C'est maintenant sur le site (pied de page, mentions légales), les devis, contrats, bons de réservation et factures.\n${await companyText(company)}${warnings.length ? '' : ''}`;
+    return `${ctTxt ? `${ctTxt}\n` : ''}✅ ${changed} enregistré${Object.keys(patch).length > 1 ? 's' : ''}. C'est maintenant sur le site (pied de page, mentions légales), les devis, contrats, bons de réservation et factures.\n${await companyText(company)}${warnings.length ? '' : ''}`;
   }
   if (a === 'cocher' || a === 'decocher') {
     const k = String(input['etape'] ?? '').trim();

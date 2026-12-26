@@ -135,9 +135,9 @@ export function PageHeader({ title, subtitle, right, compact }: { eyebrow?: stri
 }
 
 /** Contrôle segmenté : piste fumée, pastille relevée. */
-export function Segmented<K extends string>({ items, value, onChange }: { items: { id: K; label: string; count?: number }[]; value: K; onChange: (k: K) => void }) {
+export function Segmented<K extends string>({ items, value, onChange, gap = 0 }: { gap?: number; items: { id: K; label: string; count?: number }[]; value: K; onChange: (k: K) => void }) {
   return (
-    <div style={{ display: 'flex', padding: 4, gap: 2, background: 'var(--dz-track)', border: '1px solid var(--dz-card-line)', borderRadius: 16 }}>
+    <div style={{ display: 'flex', padding: 4, gap: 2, background: 'var(--dz-track)', border: '1px solid var(--dz-card-line)', borderRadius: 16, marginBottom: gap }}>
       {items.map(it => {
         const on = it.id === value;
         return (
@@ -297,7 +297,8 @@ export const inputStyle: CSSProperties = {
 };
 export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
   return (
-    <label style={{ display: 'block', marginBottom: 14 }}>
+    // 26/12 : toucher le titre d'un groupe de choix ne doit pas appuyer sur le premier bouton
+    <label style={{ display: 'block', marginBottom: 14 }} onClick={e => { const c = e.currentTarget.control; if (c?.tagName === 'BUTTON' && !(e.target as Element).closest('button, input, select, textarea, a')) e.preventDefault(); }}>
       <div style={{ fontSize: 12.5, fontWeight: 600, color: T.muted, marginBottom: 7, letterSpacing: '-0.005em' }}><Label size={14} gap={5}>{label}</Label></div>
       {children}
       {hint != null && <div style={{ fontSize: 12, color: T.faint, marginTop: 6, lineHeight: 1.4 }}>{hint}</div>}
@@ -393,8 +394,11 @@ export function Row({ left, title, sub, right, onClick, accent }: { left?: React
 }
 
 /** Rangée de chiffres clés (2 colonnes, ou 3 si `cols=3`). */
-export function KpiGrid({ children, cols = 2 }: { children: ReactNode; cols?: 2 | 3 }) {
-  return <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(0,1fr))`, gap: 10, marginBottom: 16 }}>{children}</div>;
+export function KpiGrid({ children, cols = 2 }: { children: ReactNode; cols?: 2 | 3 | 4 }) {
+  // 26/12 : une seule bande avec des filets, comme StatStrip (les grosses cases séparées faisaient jouet)
+  return <div className="dz-kgrid" style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(0,1fr))`, background: 'var(--dz-card)', border: '1px solid var(--dz-card-line)', borderRadius: 20, overflow: 'hidden', marginBottom: 14 }}>
+    <style>{`.dz-kgrid .dz-kpi{box-shadow:-1px -1px 0 0 var(--dz-line)}.dz-kgrid .dz-kpi-in{background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;backdrop-filter:none!important}.dz-kgrid .dz-num{font-size:${cols > 2 ? 'clamp(15.5px,5.1vw,21px)' : '22px'}!important;margin-top:7px!important}.dz-kgrid .dz-kpi-lb{-webkit-line-clamp:1!important;font-size:12px}`}</style>
+    {children}</div>;
 }
 
 /** Bouton d'en-tête (rafraîchir, ajouter…) : carré de verre avec icône. */

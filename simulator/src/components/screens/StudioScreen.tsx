@@ -143,7 +143,7 @@ export default function StudioScreen() {
 
   return (
     <Screen toast={toast} header={<>
-      <PageHeader eyebrow="Studio vidéo" title="Montage" compact subtitle="Éditeur, retouche IA et pubs — gratuit, sans filigrane" />
+      <PageHeader eyebrow="Studio vidéo" title="Montage" compact subtitle="Vidéos, retouche et pubs, gratuit" />
       <div style={{ padding: '0 16px 12px' }}>
         <Segmented value={tab === 'tiktok' ? 'editor' : tab} onChange={k => setTab(k)} items={[{ id: 'editor', label: '✂️ Éditeur' }, { id: 'retouche', label: '🪄 Retouche' }, { id: 'ia', label: '🤖 Pub IA' }, { id: 'mapub', label: '📤 Ma pub' }]} />
       </div>

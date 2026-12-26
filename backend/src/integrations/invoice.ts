@@ -59,7 +59,7 @@ export async function findBookingFor(q: string): Promise<{ id: string; client_na
 export interface InvoiceDraw { b: Record<string, unknown>; c: import('./company.js').Company; brand: import('./brand-info.js').BrandInfo; kind: 'facture' | 'recu'; no: string; today: string; car: string; payment: string; cur: string; ttc: number; ht: number; tva: number; rate: number; days: number; clientNif?: string; clientAddress?: string }
 /** Dessin seul (aucune écriture) — aussi utilisé pour l'aperçu. */
 export function renderInvoicePdf(d: InvoiceDraw): Promise<Buffer> {
-  const { b, c, brand, kind, no, today, car, payment, cur, ttc, ht, tva, rate, days } = d;
+  const { b, brand, kind, no, today, car, payment, cur, ttc, ht, tva, rate, days } = d;
   const o = { clientNif: d.clientNif, clientAddress: d.clientAddress };
   return new Promise<Buffer>((resolve, reject) => {
     const doc = new PDFDocument({ size: 'A4', margins: { top: 0, bottom: 0, left: 50, right: 50 } });
@@ -71,7 +71,7 @@ export function renderInvoicePdf(d: InvoiceDraw): Promise<Buffer> {
     // Vendeur
     doc.font('Helvetica-Bold').fontSize(17).fillColor(INK).text(brand.name, X, 34, { width: 300 });
     let vy = doc.y + 2;
-    for (const l of [brand.address, brand.legal, `WhatsApp ${brand.whatsapp}${brand.phone ? ` · Tél. ${brand.phone}` : ''}`, c.emailPro || 'contact@fikconciergerie.com'].filter(Boolean)) {
+    for (const l of [brand.address, brand.legal, `WhatsApp ${brand.whatsapp}${brand.phone ? ` · Tél. ${brand.phone}` : ''}`, brand.email].filter(Boolean)) {
       doc.font('Helvetica').fontSize(8.5).fillColor(SUB).text(l, X, vy, { width: 300 }); vy = doc.y + 1;
     }
     // Titre

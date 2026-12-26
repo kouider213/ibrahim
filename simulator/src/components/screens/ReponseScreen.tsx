@@ -4,9 +4,9 @@ import { business } from '../../services/api.ts';
 import { T, Screen, PageHeader, Segmented, Field, inputStyle, Btn, Card, SectionTitle } from '../ui/Kit.tsx';
 import { Ico } from '../ui/Icon.tsx';
 
-const LANGS = [{ id: 'fr', label: '🇫🇷 Français' }, { id: 'ar', label: '🇩🇿 Darija' }, { id: 'en', label: '🇬🇧 Anglais' }];
+const LANGS = [{ id: 'fr', label: 'Français' }, { id: 'ar', label: 'Darija' }, { id: 'en', label: 'Anglais' }];
 const TONES = [
-  { id: 'professionnel et chaleureux', label: 'Pro & chaleureux' },
+  { id: 'professionnel et chaleureux', label: 'Chaleureux' },
   { id: 'court et direct', label: 'Court' },
   { id: 'très commercial et persuasif', label: 'Commercial' },
 ];
@@ -45,7 +45,7 @@ export default function ReponseScreen() {
   const area = { ...inputStyle, padding: '12px 14px', resize: 'vertical' as const, lineHeight: 1.5 };
 
   return (
-    <Screen toast={toast} header={<PageHeader eyebrow="Assistant" title="Réponse client" subtitle="Dzaryx rédige dans la langue du client → tu relis → WhatsApp" />}>
+    <Screen toast={toast} header={<PageHeader eyebrow="Assistant" title="Réponse client" subtitle="Dzaryx écrit, tu relis, tu envoies" />}>
       <Card>
         <Field label="Message du client" hint="Colle ce qu'il a écrit (WhatsApp, mail, Facebook…)">
           <textarea value={clientMsg} onChange={e => setMsg(e.target.value)} placeholder="Bonjour, la Clio est dispo du 3 au 7 août ?" rows={4} style={area} />

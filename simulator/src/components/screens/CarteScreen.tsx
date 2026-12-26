@@ -14,13 +14,13 @@ import AddRentals from '../carte/AddRentals.tsx';
 import CarSheet from '../carte/CarSheet.tsx';
 import ItemSheet, { type SheetKind, type Raw } from '../carte/ItemSheet.tsx';
 
+import { contactNow } from '../../services/contact.ts';
 const C = {
   bg: '#09090d', surface: '#131319', border: 'rgba(200,190,255,0.16)',
   accent: '#9b8cff', gold: '#fbbf24', red: '#ef4444', orange: '#fb923c', text: '#f5f5f7', muted: '#a6a3b8',
   font: '"Geist", Inter, -apple-system, sans-serif',
 };
 const APP_URL = 'https://kouider213.github.io/ibrahim/';
-const FIK_WA = '32466311469';
 
 type Today = { departures: TodayItem[]; returns: TodayItem[]; toCollect: Array<TodayItem & { due: number }> };
 type Demande = { id: string; source: string; title: string; client_name?: string; client_phone?: string; status?: string; meta?: string; kind?: string; ref?: string; created_at?: string; fields?: Record<string, unknown> };
@@ -522,7 +522,7 @@ export default function CarteScreen({ onAsk, onOpen, actor = 'kouider', startFul
       </div>
 
       {demo ? (
-        <a href={`https://wa.me/${FIK_WA}?text=${encodeURIComponent(`Bonjour FIK, j'ai vu la démo Carte live${demo.brand ? ` (${demo.brand})` : ''}. Je veux la même pour mon entreprise.`)}`} target="_blank" rel="noreferrer"
+        <a href={`https://wa.me/${contactNow().whatsapp}?text=${encodeURIComponent(`Bonjour FIK, j'ai vu la démo Carte live${demo.brand ? ` (${demo.brand})` : ''}. Je veux la même pour mon entreprise.`)}`} target="_blank" rel="noreferrer"
           style={{ display: 'block', textAlign: 'center', background: '#22c55e', color: '#fff', fontWeight: 660, borderRadius: 12, padding: '12px 0', textDecoration: 'none', fontSize: 14 }}>
           💬 Je veux la même pour mon entreprise
         </a>

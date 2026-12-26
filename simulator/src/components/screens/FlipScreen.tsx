@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { apiFetch } from '../../services/api.ts';
 import { T, money, PageHeader, Screen, Btn, Sheet, Field, inputStyle, Empty, HeadBtn, Toggle } from '../ui/Kit.tsx';
 import { Panel, List, Item, Pill, Tabs, StatStrip } from '../ui/Pro.tsx';
+import { useLive } from '../ui/live.ts';
 import { Icon } from '../ui/Icon.tsx';
 import { SkeletonCards, SearchPill } from '../ui/Premium.tsx';
 import OfferSheet, { CompareSheet, LinkSheet } from '../flip/OfferSheet.tsx';
@@ -34,6 +35,7 @@ export default function FlipScreen() {
   useEffect(() => { void load(); return () => { if (timer.current) clearTimeout(timer.current); }; }, [load]);
   const busyScan = !!d?.scanning || !!d?.clients?.some(c => c.scanning);
   // Recherche en cours : on regarde toutes les 8 s si elle est finie
+  useLive(load);
   useEffect(() => { if (!busyScan) return; const t = setInterval(() => void load(), 8000); return () => clearInterval(t); }, [busyScan, load]);
 
   const scan = async () => { try { await post('/scan'); setD(x => x && { ...x, scanning: true }); } catch (e) { say(`❌ ${errText(e)}`); } };

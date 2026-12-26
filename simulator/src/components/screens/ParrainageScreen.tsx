@@ -4,6 +4,7 @@ import { business, type Referral } from '../../services/api.ts';
 import { T, Screen, PageHeader, HeadBtn, Sheet, Field, inputStyle, Btn, Card, Badge, Empty, KpiGrid, Kpi, SectionTitle, Segmented, Chips, Avatar, tone } from '../ui/Kit.tsx';
 import { SkeletonCards } from '../ui/Premium.tsx';
 import { Ico } from '../ui/Icon.tsx';
+import { useLive, isQuiet } from '../ui/live.ts';
 
 
 export default function ParrainageScreen() {
@@ -19,11 +20,12 @@ export default function ParrainageScreen() {
   const flash = (m: string) => { setToast(m); setTimeout(() => setToast(''), 2500); };
 
   const load = useCallback(async () => {
-    setLoading(true);
+    if (!isQuiet()) setLoading(true);
     try { const r = await business.referralsList(); setList(r.referrals ?? []); } catch { setList([]); }
     finally { setLoading(false); }
   }, []);
   useEffect(() => { void load(); }, [load]);
+  useLive(load);
 
   const create = async () => {
     setBusy('add');
@@ -46,7 +48,7 @@ export default function ParrainageScreen() {
   const best = [...list].sort((a, b) => (b.uses || 0) - (a.uses || 0))[0];
 
   return (
-    <Screen toast={toast} header={<PageHeader eyebrow="Croissance" title="Parrainage" subtitle="La famille ramène la famille : un code par client, partagé sur WhatsApp" right={<HeadBtn icon="＋" label="Code" color={T.warn} onClick={() => setShow(true)} />} />}>
+    <Screen toast={toast} header={<PageHeader eyebrow="Croissance" title="Parrainage" subtitle="Un code par client" right={<HeadBtn icon="＋" label="Code" color={T.warn} onClick={() => setShow(true)} />} />}>
       <KpiGrid cols={3}>
         <Kpi value={list.length} label="Codes actifs" color={T.warn} />
         <Kpi value={totalUses} label="Clients amenés" color={T.ok} />

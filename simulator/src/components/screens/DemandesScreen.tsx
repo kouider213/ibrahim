@@ -8,6 +8,7 @@ import { Ico } from '../ui/Icon.tsx';
 import { More } from '../ui/Pro.tsx';
 import { askOk } from '../ui/Dialog.tsx';
 import { GainSheet, type GainCat, type GainRef } from './GainSheet.tsx';
+import { useLive, isQuiet } from '../ui/live.ts';
 
 interface Demande {
   id: string;
@@ -165,7 +166,7 @@ export default function DemandesScreen() {
 
   const load = useCallback(async () => {
     try {
-      setLoading(true);
+      if (!isQuiet()) setLoading(true);
       const data = await apiFetch<{ demandes: Demande[]; counts: Counts }>('/api/demandes');
       setDemandes(data.demandes || []);
       setError('');
@@ -175,6 +176,7 @@ export default function DemandesScreen() {
   }, []);
 
   useEffect(() => { void load(); }, [load]);
+  useLive(load);
 
   const open = demandes.filter(d => !isClosed(d));
   const closedN = demandes.length - open.length;
@@ -420,7 +422,7 @@ export default function DemandesScreen() {
           </div>
           <Field label="Langue du client">
             <Segmented<string> value={form.lang} onChange={v => setF('lang', v)}
-              items={[{ id: 'fr', label: '🇫🇷 Français' }, { id: 'ar', label: '🇩🇿 Arabe' }, { id: 'en', label: '🇬🇧 Anglais' }]} />
+              items={[{ id: 'fr', label: 'Français' }, { id: 'ar', label: 'Arabe' }, { id: 'en', label: 'Anglais' }]} />
           </Field>
         </Sheet>
       )}

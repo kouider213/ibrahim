@@ -28,7 +28,7 @@ router.post('/prospects', async (req, res) => {
     const b = (req.body ?? {}) as { chat?: string; text?: string; status?: G.PStatus; biens?: number; note?: string; remove?: boolean };
     if (!b.chat) throw new Error('chat manquant');
     if (b.remove) await G.deleteProspect(b.chat);
-    else if (b.text) await G.recordProspect(b.chat, b.text, 'manuel');
+    else if (b.text && !(await G.updateProspect(b.chat, { text: b.text.slice(0, 600) }))) await G.recordProspect(b.chat, b.text, 'manuel');
     if (!b.remove && (b.status || b.biens || b.note !== undefined)) await G.updateProspect(b.chat, { ...(b.status ? { status: b.status } : {}), ...(b.biens ? { biens: b.biens } : {}), ...(b.note !== undefined ? { note: b.note } : {}) });
     res.json({ prospects: await G.prospects() });
   } catch (e) { fail(res, e); }

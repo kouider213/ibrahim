@@ -234,7 +234,7 @@ export const LOGEMENT_KINDS = ['appartement', 'maison', 'villa', 'studio'] as co
 const cleanRef = (r: unknown): Entry['ref'] | undefined => {
   if (!r || typeof r !== 'object') return undefined;
   const x = r as Record<string, unknown>; const src = String(x['src'] ?? ''), id = String(x['id'] ?? '');
-  return /^(property|lead|dossier|import|whatsapp|tiktok|booking)$/.test(src) && id ? { src, id: id.slice(0, 80), ...(x['title'] ? { title: String(x['title']).slice(0, 80) } : {}) } : undefined;
+  return /^(property|bien|lead|dossier|import|whatsapp|tiktok|booking)$/.test(src) && id ? { src, id: id.slice(0, 80), ...(x['title'] ? { title: String(x['title']).slice(0, 80) } : {}) } : undefined;
 };
 export async function monArgentAdd(input: { who?: string; cat: string; amount?: number; qty?: number; tarif?: string; total?: number; client?: number; owner?: number; label?: string; date?: string; pid?: string; kind?: string; ref?: unknown; houari_bof?: boolean }): Promise<string> {
   const { cat } = input;

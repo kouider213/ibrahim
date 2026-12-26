@@ -4,6 +4,7 @@ import html2canvas from 'html2canvas';
 import { business, api, type Car, type RentalRules } from '../../services/api.ts';
 import { T, Screen, PageHeader, Field, inputStyle, Btn, Card, SectionTitle, Segmented, Chips, Row, Avatar, tone } from '../ui/Kit.tsx';
 import { Ico } from '../ui/Icon.tsx';
+import { useContact, showPhone } from '../../services/contact.ts';
 
 const LOGO_URL = `${((import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL) ?? '/'}logo.png`;
 
@@ -197,7 +198,7 @@ export default function ReservationVoucherScreen() {
     } finally { setBusy(false); }
   };
 
-  const LANGS = [{ id: 'fr', label: '🇫🇷 Français' }, { id: 'ar', label: '🇩🇿 Arabe' }, { id: 'en', label: '🇬🇧 Anglais' }];
+  const LANGS = [{ id: 'fr', label: 'Français' }, { id: 'ar', label: 'Arabe' }, { id: 'en', label: 'Anglais' }];
   const CURS = [{ id: 'DZD', label: 'DA' }, { id: 'EUR', label: '€' }, { id: 'USD', label: '$' }];
   const placeChips = (val: string, set: (v: string) => void) => (
     <div style={{ marginTop: 8 }}><Chips items={PLACES.map(p => ({ id: p, label: p }))} value={val as string} onChange={set} /></div>
@@ -205,7 +206,7 @@ export default function ReservationVoucherScreen() {
   const dateIn = { ...inputStyle, colorScheme: 'dark' as const };
 
   return (
-    <Screen toast={toast} header={<PageHeader eyebrow="Conciergerie" title="Bon de réservation" subtitle="Confirme une réservation + l'acompte → photo ou PDF sur WhatsApp" />}>
+    <Screen toast={toast} header={<PageHeader eyebrow="Conciergerie" title="Bon de réservation" subtitle="La réservation et l'acompte, en photo ou PDF" />}>
       <input ref={scanRef} type="file" accept="image/*" style={{ display: 'none' }}
         onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void scanDoc(f); }} />
       <Card onClick={scanBusy ? undefined : () => scanRef.current?.click()} accent={T.accent2} style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18 }}>
@@ -301,6 +302,7 @@ function VoucherCard(p: {
   vehicle: string; start: string; end: string; pickup: string; dropoff: string;
   total: number; deposit: number; reste: number | null; fmt: (n: number) => string;
 }) {
+  const contact = useContact();   // MA SOCIÉTÉ
   const [rules, setRules] = useState<RentalRules | null>(null);   // 18/12 : le bon suit les conditions en vigueur
   useEffect(() => { business.carRules().then(r => setRules(r.rules)).catch(() => {}); }, []);
   const keepPass = (rules && Object.values(rules.cars).find(c => c.name.trim().toLowerCase() === p.vehicle.trim().toLowerCase())?.passport) ?? rules?.passport ?? true;
@@ -330,7 +332,7 @@ function VoucherCard(p: {
           <div>
             <div style={{ fontSize: 22, fontWeight: 660 }}>FIK CONCIERGERIE</div>
             <div style={{ fontSize: 11.5, color: SUB }}>Conciergerie premium · Location · Vente · Immobilier · Import — Oran, Algérie</div>
-            <div style={{ fontSize: 11.5, color: SUB }}>WhatsApp +32 466 31 14 69 · fikconciergerie.com</div>
+            <div style={{ fontSize: 11.5, color: SUB }}>WhatsApp {showPhone(contact.whatsapp)} · fikconciergerie.com</div>
           </div>
         </div>
         {/* Titre + badge */}
@@ -365,7 +367,7 @@ function VoucherCard(p: {
           Passeport et permis valides requis. {keepPass ? 'Le passeport est conservé en lieu sûr pendant toute la durée de la location et restitué au retour du véhicule.' : 'Le passeport est vérifié puis rendu tout de suite.'} Sans caution.
         </div>
         <div style={{ borderTop: '1px solid #e3e3ea', marginTop: 18, paddingTop: 10, fontSize: 11, color: SUB }}>
-          <b style={{ color: '#ffffff' }}>FIK CONCIERGERIE</b> — Rue Derbouz Draoua Houari, Hay Badr, Oran 31300, Algérie · Merci de votre confiance
+          <b style={{ color: '#ffffff' }}>FIK CONCIERGERIE</b> — {contact.address} · Merci de votre confiance
         </div>
       </div>
     </div>

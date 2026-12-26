@@ -7,6 +7,7 @@ import { business, apiFetch, type Booking, type Car, type ClientOperation, type 
 import { SkeletonCards, SearchPill } from '../ui/Premium.tsx';
 import { T, tone, Screen, PageHeader, HeadBtn, Segmented, Kpi, KpiGrid, Card, Row, Avatar, Badge, Btn, btnStyle, ActionBtn, Empty, Sheet, Field, inputStyle as inputStyleKit, waLink, money } from '../ui/Kit.tsx';
 import { Ico, Icon } from '../ui/Icon.tsx';
+import { useLive, isQuiet } from '../ui/live.ts';
 
 type ResaMode = 'resa' | 'ops';
 
@@ -73,7 +74,7 @@ export default function BookingsScreen({ onNavigateVoice: _, actor = 'kouider' }
   });
 
   const load = useCallback(async (q?: string) => {
-    setLoading(true);
+    if (!isQuiet()) setLoading(true);
     try {
       const [r, ops] = await Promise.all([
         business.fetchBookings(q),
@@ -86,6 +87,7 @@ export default function BookingsScreen({ onNavigateVoice: _, actor = 'kouider' }
   }, []);
 
   useEffect(() => { void load(); }, [load]);
+  useLive(() => load(search || undefined));
 
   // Load cars when create form opens
   useEffect(() => {

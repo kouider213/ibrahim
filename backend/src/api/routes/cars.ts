@@ -284,6 +284,7 @@ router.patch('/:id', requireMobileAuth, async (req, res) => {
     if ('base_price' in updates || 'resale_price' in updates || 'name' in updates) {
       void import('../../config/pricing.js').then(m => m.refreshPricing());
     }
+    if (typeof updates['base_price'] === 'number') await import('../../integrations/partners.js').then(m => m.carPriceSet(id, (data as { resale_price: number | null }).resale_price, updates['base_price'] as number)).catch(e => console.warn('[voiture] prix partenaire', e));
     if (typeof updates['name'] === 'string') void import('../../integrations/rental-rules.js').then(m => m.renameCarRule(id, updates['name'] as string)).catch(() => {});
     res.json({ car: data, message: 'Véhicule mis à jour' });
   } catch (err) {

@@ -5,7 +5,7 @@ import { T, Screen, PageHeader, Segmented, Field, inputStyle, Btn, Card, Section
 import { Ico } from '../ui/Icon.tsx';
 
 const PLATFORMS = [{ id: 'Instagram', label: 'Instagram' }, { id: 'TikTok', label: 'TikTok' }, { id: 'Facebook', label: 'Facebook' }];
-const LANGS = [{ id: 'fr', label: '🇫🇷 Français' }, { id: 'ar', label: '🇩🇿 Arabe' }, { id: 'en', label: '🇬🇧 Anglais' }];
+const LANGS = [{ id: 'fr', label: 'Français' }, { id: 'ar', label: 'Arabe' }, { id: 'en', label: 'Anglais' }];
 
 export default function SocialScreen() {
   const [topic, setTopic] = useState('');
@@ -32,7 +32,7 @@ export default function SocialScreen() {
   const area = { ...inputStyle, padding: '12px 14px', resize: 'vertical' as const, lineHeight: 1.5 };
 
   return (
-    <Screen toast={toast} header={<PageHeader eyebrow="Marketing" title="Contenu social" subtitle="Dzaryx écrit le post + les hashtags, tu copies et tu publies" />}>
+    <Screen toast={toast} header={<PageHeader eyebrow="Marketing" title="Contenu social" subtitle="Dzaryx écrit le post, tu publies" />}>
       <Card>
         <Field label="Réseau"><Segmented items={PLATFORMS} value={platform} onChange={setPlatform} /></Field>
         <Field label="Langue du post"><Segmented items={LANGS} value={lang} onChange={setLang} /></Field>
