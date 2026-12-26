@@ -1,3 +1,7 @@
+## 2026-12-26 (13) — Test client terminé, simulation retirée du site
+- **Site** : le lien secret, le cadre « Mode test » et les fausses réservations n'existent plus ; les ajouts de l'espace client restent.
+- **Dzaryx** : « test client » reste possible sur WhatsApp seulement, sans lien vers le site.
+
 ## 2026-12-26 (12) — Mode « test client », façon d'écrire de Kouider, espace client enrichi
 - **`client-test.ts`** : « test client » / « stop test » (Telegram ou app). Le contact privé de Kouider est traité comme un nouveau client par le vrai code ; alertes « 🧪 TEST », aucun appel, aucune demande, mémoire ou statistique. Fin automatique après 24 h. Réservation simulée par lien secret : gardée dans `app_kv` (`testbk:<id>`), jamais dans `bookings`.
 - **`human-style.ts`** : consigne de style pour les réponses client (WhatsApp, TikTok privé), formules de robot retirées par le code, messages tapés par Kouider retenus comme modèles (base privée), ton plus direct avec lui. « C'est un robot ? » : réponse honnête, toujours proposée, jamais envoyée seule.

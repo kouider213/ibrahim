@@ -1,15 +1,14 @@
 /**
  * MODE TEST CLIENT (26/12) — Kouider joue le client depuis son WhatsApp privé et le vrai code lui répond comme à un NOUVEAU client.
  * « test client » → lien envoyé sur ce contact ; « stop test » → tout est effacé. S'arrête seul après 24 h.
- * Rien n'est gardé : pas de DEMANDE, pas de mémoire client, pas de statistiques. Les réservations de test du site vivent dans
- * app_kv (`testbk:<id>`), jamais dans la table bookings : ni chiffre d'affaires, ni voiture bloquée, ni agenda.
+ * Rien n'est gardé : pas de DEMANDE, pas de mémoire client, pas de statistiques. La simulation de réservation
+ * sur le site a été retirée le 26/12, après le test de Kouider.
  */
-import crypto from 'crypto';
 import { kvGet, kvSet, kvDel } from './app-store.js';
 import { supabase } from './supabase.js';
 
 const KEY = 'wa:test', SITE_KEY = 'site:test', HOURS = 24;
-export interface TestState { chat: string; until: number; token: string }
+export interface TestState { chat: string; until: number }
 /** Début de la discussion de test : tout ce qui est au-dessus est ignoré. */
 export const TEST_MARK = /^(?:🧪\s*)?Test client : c'est parti/;   // WhatsApp retire l'emoji à la relecture
 
@@ -44,20 +43,16 @@ async function forget(chat: string): Promise<void> {
   if (p?.chat?.toLowerCase() === c) await kvSet('wa:pending', '', 60).catch(() => {});
 }
 
-export const startText = (token: string): string => `🧪 Test client : c'est parti.
-Écris-moi ici comme si tu étais un nouveau client, je réponds comme à un vrai.
-
-Pour simuler une réservation sur le site (rien n'est enregistré dans tes chiffres) :
-https://fikconciergerie.com/reservation?test=${token}`;
+export const startText = (): string => `🧪 Test client : c'est parti.
+Écris-moi ici comme si tu étais un nouveau client, je réponds comme à un vrai.`;
 
 /** Prépare le test (sans envoyer) et rend le message à écrire sur le contact. */
 export async function prepareTest(chat: string): Promise<string> {
-  const s: TestState = { chat, until: Date.now() + HOURS * 3600_000, token: crypto.randomBytes(12).toString('hex') };
+  const s: TestState = { chat, until: Date.now() + HOURS * 3600_000 };
   await forget(chat);
   await kvSet(KEY, JSON.stringify(s), HOURS * 3600);
-  await kvSet(SITE_KEY, JSON.stringify({ token: s.token, until: s.until }), HOURS * 3600);
   cache = { at: Date.now(), s };
-  return startText(s.token);
+  return startText();
 }
 export async function stopTest(): Promise<string> {
   const s = await testState();
@@ -85,6 +80,6 @@ export async function testTurn(message: string): Promise<string | null> {
   if (!chat) return 'Dis-moi d\'abord sous quel nom ton WhatsApp privé est enregistré, et je lance le test dessus.';
   const text = await prepareTest(chat);
   const r = await (await import('./whatsapp-web.js')).sendWaToChat(chat, text);
-  return r.ok ? `🧪 Test lancé. Regarde ton WhatsApp privé (« ${chat} ») : écris-y comme un client, je réponds comme à un nouveau client. Le lien pour simuler une réservation y est aussi.\n\nMes alertes de test commencent par « 🧪 TEST ». Dis « stop test » quand tu as fini (sinon ça s'arrête seul dans 24 h).`
+  return r.ok ? `🧪 Test lancé. Regarde ton WhatsApp privé (« ${chat} ») : écris-y comme un client, je réponds comme à un nouveau client.\n\nMes alertes de test commencent par « 🧪 TEST ». Dis « stop test » quand tu as fini (sinon ça s'arrête seul dans 24 h).`
     : `❌ Le message n'est pas parti sur « ${chat} » : ${r.error ?? 'WhatsApp ne répond pas'}. Réessaie dans une minute.`;
 }
