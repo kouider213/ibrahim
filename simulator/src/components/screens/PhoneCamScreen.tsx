@@ -201,7 +201,7 @@ export default function PhoneCamScreen() {
             ))}
           </div>
           <form onSubmit={e => { e.preventDefault(); if (q.trim()) { void ask(q.trim()); setQ(''); } }} style={{ display: 'flex', gap: 8, padding: '0 14px 12px' }}>
-            <input value={q} onChange={e => setQ(e.target.value)} placeholder="Demande à Nexus ce qu'il voit…"
+            <input aria-label="Demande à Nexus ce qu'il voit…" value={q} onChange={e => setQ(e.target.value)} placeholder="Demande à Nexus ce qu'il voit…"
               style={{ flex: 1, minWidth: 0, background: C.glass, border: `1px solid ${C.border}`, borderRadius: 20, padding: '10px 14px', color: C.text, fontSize: 16, outline: 'none' }} />
           </form>
           <div style={{ display: 'flex', justifyContent: 'space-around', alignItems: 'center', padding: '0 20px' }}>

@@ -110,13 +110,13 @@ export default function LeadsScreen() {
               ))}
             </div>
             <div style={{ display: 'flex', gap: 8 }}>
-              <input value={f.client_name} onChange={e => setF(s => ({ ...s, client_name: e.target.value }))} placeholder="Client" style={inp} />
-              <input value={f.client_phone} onChange={e => setF(s => ({ ...s, client_phone: e.target.value }))} placeholder="Téléphone" style={inp} />
+              <input aria-label="Client" value={f.client_name} onChange={e => setF(s => ({ ...s, client_name: e.target.value }))} placeholder="Client" style={inp} />
+              <input aria-label="Téléphone" value={f.client_phone} onChange={e => setF(s => ({ ...s, client_phone: e.target.value }))} placeholder="Téléphone" style={inp} />
             </div>
-            <input value={f.criteria} onChange={e => setF(s => ({ ...s, criteria: e.target.value }))} placeholder="Cherche quoi ? (ex: F4 Bir El Djir, 2 ch)" style={inp} />
+            <input aria-label="Cherche quoi ? (ex: F4 Bir El Djir, 2 ch)" value={f.criteria} onChange={e => setF(s => ({ ...s, criteria: e.target.value }))} placeholder="Cherche quoi ? (ex: F4 Bir El Djir, 2 ch)" style={inp} />
             <div style={{ display: 'flex', gap: 8 }}>
-              <input value={f.city} onChange={e => setF(s => ({ ...s, city: e.target.value }))} placeholder="Ville" style={inp} />
-              <input inputMode="decimal" value={f.budget_max} onChange={e => setF(s => ({ ...s, budget_max: e.target.value }))} type="number" placeholder="Budget max" style={inp} />
+              <input aria-label="Ville" value={f.city} onChange={e => setF(s => ({ ...s, city: e.target.value }))} placeholder="Ville" style={inp} />
+              <input aria-label="Budget max" inputMode="decimal" value={f.budget_max} onChange={e => setF(s => ({ ...s, budget_max: e.target.value }))} type="number" placeholder="Budget max" style={inp} />
               <select value={f.currency} onChange={e => setF(s => ({ ...s, currency: e.target.value }))} style={{ ...inp, flex: '0 0 78px' }}><option>DZD</option><option>EUR</option></select>
             </div>
             <button onClick={() => void add()} disabled={busy === 'add'} style={{ padding: 13, borderRadius: 13, border: 'none', background: `linear-gradient(135deg, ${C.accent}, ${C.accentSoft})`, color: '#ffffff', fontFamily: C.font, fontSize: 14, fontWeight: 620, cursor: 'pointer', opacity: busy === 'add' ? 0.5 : 1 }}>{busy === 'add' ? '…' : 'Enregistrer la demande'}</button>

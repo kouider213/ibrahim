@@ -139,7 +139,7 @@ export function DayRibbon({ day, now }: { day: Day; now: string }) {
           return <div key={i} style={{ position: 'absolute', left: `${l}%`, width: `${Math.max(1.5, w)}%`, top: 0, bottom: 0, borderRadius: 8, background: tone(c, 0.38), color: T.text, fontSize: 11.5, fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', whiteSpace: 'nowrap' }}>{w > 17 ? b.label : ''}</div>; })}
         <div style={{ position: 'absolute', left: `${pc(min(now))}%`, top: -4, bottom: -4, width: 2, borderRadius: 2, background: T.bad, boxShadow: `0 0 8px ${T.bad}` }} />
       </div>
-      <div className="dz-num" style={{ position: 'relative', height: 14, marginTop: 5, fontFamily: T.mono, fontSize: 10.5, color: T.faint }}>
+      <div className="dz-num" style={{ position: 'relative', height: 14, marginTop: 5, fontFamily: T.mono, fontSize: 11, color: T.faint }}>
         {[8, 12, 16, 20].map(h => <span key={h} style={{ position: 'absolute', left: `${pc(h * 60)}%`, transform: 'translateX(-50%)' }}>{h}h</span>)}
       </div>
       <div className="dz-num" style={{ display: 'flex', flexWrap: 'wrap', columnGap: 14, rowGap: 3, fontSize: 12.5, color: T.muted, marginTop: 7 }}>

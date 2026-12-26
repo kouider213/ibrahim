@@ -87,7 +87,7 @@ export default function AnalyseScreen() {
               {rows.map(([k, l, min, max, u]) => (
                 <div key={k} style={{ marginTop: 12 }}>
                   <div style={{ display: 'flex', fontSize: 13 }}><span style={{ flex: 1 }}>{l}</span><b>+{sim[k]} {u}</b></div>
-                  <input type="range" min={min} max={max} step={k === 'cut' || k === 'extra' ? 50 : 1} value={sim[k]} onChange={e => setSim({ ...sim, [k]: Number(e.target.value) })} style={{ width: '100%', touchAction: 'none', accentColor: T.accent }} />
+                  <input aria-label={l} type="range" min={min} max={max} step={k === 'cut' || k === 'extra' ? 50 : 1} value={sim[k]} onChange={e => setSim({ ...sim, [k]: Number(e.target.value) })} style={{ width: '100%', touchAction: 'none', accentColor: T.accent }} />
                 </div>
               ))}
               <div style={{ marginTop: 12, padding: '12px 14px', borderRadius: 16, background: 'rgba(var(--dz-ink-rgb),0.05)' }}>

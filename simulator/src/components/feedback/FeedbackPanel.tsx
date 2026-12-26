@@ -230,14 +230,14 @@ export default function FeedbackPanel({ onClose }: Props) {
         flexShrink: 0,
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-          <span style={{ fontFamily: 'Manrope, Inter, sans-serif', fontSize: 10, color: '#2f5bff', letterSpacing: '0.2em' }}>
+          <span style={{ fontFamily: 'Manrope, Inter, sans-serif', fontSize: 11, color: '#2f5bff', letterSpacing: '0.2em' }}>
             PANEL QUALITÉ
           </span>
           <div style={{ flex: 1 }} />
           <button onClick={onClose} style={{
             background: 'none', border: '1px solid #e0304f33', borderRadius: 6,
             padding: '3px 8px', cursor: 'pointer', color: '#e0304faa',
-            fontFamily: 'Share Tech Mono', fontSize: 9,
+            fontFamily: 'Share Tech Mono', fontSize: 11,
           }}>✕</button>
         </div>
         {/* Tabs */}
@@ -250,7 +250,7 @@ export default function FeedbackPanel({ onClose }: Props) {
                 flex: 1, padding: '6px 4px', background: 'none',
                 border: 'none', borderBottom: `2px solid ${tab === t ? '#2f5bff' : 'transparent'}`,
                 cursor: 'pointer', color: tab === t ? '#2f5bff' : 'rgba(var(--dz-ink-rgb),0.16)',
-                fontFamily: 'Share Tech Mono', fontSize: 9, letterSpacing: '0.1em',
+                fontFamily: 'Share Tech Mono', fontSize: 11, letterSpacing: '0.1em',
                 textTransform: 'uppercase', transition: 'all 0.2s ease',
               }}
             >
@@ -315,7 +315,7 @@ function FeedbackTab({
                 background: category === c ? 'rgba(47,91,255,0.15)' : 'transparent',
                 border: `1px solid ${category === c ? '#2f5bff66' : 'rgba(var(--dz-ink-rgb),0.12)'}`,
                 color: category === c ? '#2f5bff' : 'rgba(var(--dz-ink-rgb),0.33)',
-                fontFamily: 'Exo 2', fontSize: 10, cursor: 'pointer',
+                fontFamily: 'Exo 2', fontSize: 11, cursor: 'pointer',
                 transition: 'all 0.15s ease',
               }}
             >{c}</button>
@@ -325,7 +325,7 @@ function FeedbackTab({
 
       <div>
         <label style={labelStyle}>QU'EST-CE QUI NE TE PLAÎT PAS ?</label>
-        <textarea
+        <textarea aria-label="Décris le problème ou la suggestion..."
           value={text}
           onChange={e => onText(e.target.value)}
           placeholder="Décris le problème ou la suggestion..."
@@ -349,7 +349,7 @@ function FeedbackTab({
             : text.trim() ? 'rgba(47,91,255,0.1)' : 'transparent',
           border: `1px solid ${sent ? '#0a9a5e66' : text.trim() ? '#2f5bff44' : 'rgba(var(--dz-ink-rgb),0.13)'}`,
           color: sent ? '#0a9a5e' : text.trim() ? '#2f5bff' : 'rgba(var(--dz-ink-rgb),0.34)',
-          fontFamily: 'Manrope, Inter, sans-serif', fontSize: 9, letterSpacing: '0.2em',
+          fontFamily: 'Manrope, Inter, sans-serif', fontSize: 11, letterSpacing: '0.2em',
           transition: 'all 0.2s ease',
         }}
       >
@@ -388,7 +388,7 @@ function ChecklistTab({
       {/* Score bar */}
       <div style={{ background: 'rgba(47,91,255,0.05)', borderRadius: 8, padding: 12 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
-          <span style={{ fontFamily: 'Manrope, Inter, sans-serif', fontSize: 9, color: '#2f5bff', letterSpacing: '0.2em' }}>
+          <span style={{ fontFamily: 'Manrope, Inter, sans-serif', fontSize: 11, color: '#2f5bff', letterSpacing: '0.2em' }}>
             PROGRESSION {pct}%
           </span>
           <div style={{ display: 'flex', gap: 10 }}>
@@ -403,14 +403,14 @@ function ChecklistTab({
       </div>
 
       {/* Search */}
-      <input
+      <input aria-label="Rechercher une fonctionnalité..."
         value={search}
         onChange={e => onSearch(e.target.value)}
         placeholder="Rechercher une fonctionnalité..."
         style={{
           background: 'rgba(var(--dz-ink-rgb),0.03)', border: '1px solid rgba(var(--dz-ink-rgb),0.13)',
           borderRadius: 8, padding: '7px 12px', color: 'var(--dz-text)',
-          fontFamily: 'Exo 2', fontSize: 10, outline: 'none', width: '100%',
+          fontFamily: 'Exo 2', fontSize: 11, outline: 'none', width: '100%',
           boxSizing: 'border-box',
         }}
       />
@@ -443,13 +443,13 @@ function ChecklistTab({
                 }}
               >
                 <span style={{ fontSize: 12 }}>{group.icon}</span>
-                <span style={{ fontFamily: 'Share Tech Mono', fontSize: 9, color: '#2f5bffcc', letterSpacing: '0.1em', flex: 1, textAlign: 'left' }}>
+                <span style={{ fontFamily: 'Share Tech Mono', fontSize: 11, color: '#2f5bffcc', letterSpacing: '0.1em', flex: 1, textAlign: 'left' }}>
                   {group.title}
                 </span>
                 <span style={{ fontFamily: 'Share Tech Mono', fontSize: 8, color: '#0a9a5eaa' }}>
                   {groupOk}/{group.items.length}
                 </span>
-                <span style={{ color: '#2f5bff66', fontSize: 10 }}>{isExp ? '▲' : '▼'}</span>
+                <span style={{ color: '#2f5bff66', fontSize: 11 }}>{isExp ? '▲' : '▼'}</span>
               </button>
               {isExp && (
                 <div style={{ padding: '4px 0' }}>
@@ -471,7 +471,7 @@ function ChecklistTab({
           background: 'rgba(194,87,12,0.08)',
           border: '1px solid #c2570c33',
           color: '#c2570caa',
-          fontFamily: 'Manrope, Inter, sans-serif', fontSize: 9, letterSpacing: '0.2em',
+          fontFamily: 'Manrope, Inter, sans-serif', fontSize: 11, letterSpacing: '0.2em',
           marginTop: 4,
         }}
       >
@@ -508,7 +508,7 @@ function CheckRow({ item, onCycle, onNote }: {
         <span
           onClick={() => setNoteOpen(n => !n)}
           style={{
-            flex: 1, fontFamily: 'Exo 2', fontSize: 10,
+            flex: 1, fontFamily: 'Exo 2', fontSize: 11,
             color: item.status === '☐' ? 'rgba(var(--dz-ink-rgb),0.33)' : 'rgba(var(--dz-ink-rgb),0.80)',
             cursor: 'pointer',
           }}
@@ -518,14 +518,14 @@ function CheckRow({ item, onCycle, onNote }: {
             onClick={() => setNoteOpen(n => !n)}
             style={{
               background: 'none', border: 'none', cursor: 'pointer',
-              fontSize: 9, color: 'rgba(var(--dz-ink-rgb),0.34)',
+              fontSize: 11, color: 'rgba(var(--dz-ink-rgb),0.34)',
             }}
           >📝</button>
         )}
       </div>
       {noteOpen && (
         <div style={{ padding: '0 12px 8px 40px' }}>
-          <input
+          <input aria-label="Note sur ce point..."
             value={item.note}
             onChange={e => onNote(item.id, e.target.value)}
             placeholder="Note sur ce point..."
@@ -533,7 +533,7 @@ function CheckRow({ item, onCycle, onNote }: {
               width: '100%', background: 'rgba(var(--dz-ink-rgb),0.03)',
               border: '1px solid rgba(var(--dz-ink-rgb),0.07)', borderRadius: 6,
               padding: '5px 8px', color: 'rgba(var(--dz-ink-rgb),0.80)',
-              fontFamily: 'Exo 2', fontSize: 9, outline: 'none',
+              fontFamily: 'Exo 2', fontSize: 11, outline: 'none',
               boxSizing: 'border-box',
             }}
           />
@@ -549,7 +549,7 @@ function HistoryTab({ history }: { history: HistoryEntry[] }) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <div style={{ fontFamily: 'Manrope, Inter, sans-serif', fontSize: 9, color: '#2f5bff88', letterSpacing: '0.2em', marginBottom: 4 }}>
+      <div style={{ fontFamily: 'Manrope, Inter, sans-serif', fontSize: 11, color: '#2f5bff88', letterSpacing: '0.2em', marginBottom: 4 }}>
         JOURNAL DÉVELOPPEMENT
       </div>
       {history.map((entry, i) => (
@@ -566,7 +566,7 @@ function HistoryTab({ history }: { history: HistoryEntry[] }) {
               {statusLabel[entry.status]}
             </span>
           </div>
-          <p style={{ fontFamily: 'Exo 2', fontSize: 10, color: 'rgba(var(--dz-ink-rgb),0.80)', margin: 0, lineHeight: 1.5 }}>
+          <p style={{ fontFamily: 'Exo 2', fontSize: 11, color: 'rgba(var(--dz-ink-rgb),0.80)', margin: 0, lineHeight: 1.5 }}>
             {entry.description}
           </p>
         </div>

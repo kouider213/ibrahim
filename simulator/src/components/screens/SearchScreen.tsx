@@ -37,7 +37,7 @@ export default function SearchScreen({ onOpen }: { onOpen?: (p: string) => void 
       <PageHeader eyebrow="Recherche" title="Tout chercher" subtitle="Clients, réservations, voitures, biens" />
       <div style={{ padding: '0 16px 8px', position: 'relative' }}>
         <span style={{ position: 'absolute', left: 30, top: 14, fontSize: 16, opacity: 0.7 }}>🔍</span>
-        <input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Nom, voiture, référence…" style={{ ...inputStyle, paddingLeft: 42 }} />
+        <input aria-label="Nom, voiture, référence…" autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Nom, voiture, référence…" style={{ ...inputStyle, paddingLeft: 42 }} />
       </div>
     </>}>
       {loading ? <div style={{ textAlign: 'center', padding: 24, color: T.muted, fontSize: 15 }}>Recherche…</div>

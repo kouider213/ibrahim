@@ -305,7 +305,7 @@ export default function StockScreen() {
           {prods.filter(p => p.active).map(p => (
             <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
               <div style={{ flex: 1 }}><ProdTag p={p} small />{p.points ? <div style={{ fontSize: 11.5, color: T.muted }}>{p.name}</div> : null}</div>
-              <input inputMode="numeric" value={counts[p.id] ?? ''} onChange={e => setCounts(c => ({ ...c, [p.id]: e.target.value.replace(/\D/g, '') }))} placeholder="0" style={{ ...inputStyle, width: 90, textAlign: 'right' }} />
+              <input aria-label="0" inputMode="numeric" value={counts[p.id] ?? ''} onChange={e => setCounts(c => ({ ...c, [p.id]: e.target.value.replace(/\D/g, '') }))} placeholder="0" style={{ ...inputStyle, width: 90, textAlign: 'right' }} />
             </div>
           ))}
         </Sheet>
@@ -318,7 +318,7 @@ export default function StockScreen() {
           {prods.map(p => (
             <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
               <div style={{ flex: 1, minWidth: 0 }}><ProdTag p={p} small /></div>
-              <input inputMode="numeric" placeholder="qté" value={ord.lines[p.id]?.qty ?? ''} onChange={e => setOrd(v => ({ ...v, lines: { ...v.lines, [p.id]: { ...v.lines[p.id]!, qty: e.target.value.replace(/\D/g, '') } } }))} style={{ ...inputStyle, width: 64, textAlign: 'right' }} />
+              <input aria-label="qté" inputMode="numeric" placeholder="qté" value={ord.lines[p.id]?.qty ?? ''} onChange={e => setOrd(v => ({ ...v, lines: { ...v.lines, [p.id]: { ...v.lines[p.id]!, qty: e.target.value.replace(/\D/g, '') } } }))} style={{ ...inputStyle, width: 64, textAlign: 'right' }} />
               <input inputMode="decimal" value={ord.lines[p.id]?.unit ?? ''} onChange={e => setOrd(v => ({ ...v, lines: { ...v.lines, [p.id]: { ...v.lines[p.id]!, unit: e.target.value.replace(',', '.') } } }))} style={{ ...inputStyle, width: 70, textAlign: 'right' }} />
             </div>
           ))}

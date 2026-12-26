@@ -213,7 +213,7 @@ export default function BiensScreen() {
             {saveBtn('Enregistrer', !!f.name && (!paper || !!f.expiry), () => ({ action: f.id ? 'document_modifier' : 'document', id: f.id, asset: open.key, name: f.name, expiry: f.expiry ?? '', note: f.note ?? '' }))}</>}>
           {!paper && <Field label="Document">
             {!f.id && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>{DOC_SUGG.filter(d => open.type === 'voiture' ? !/acte/i.test(d) : !/grise|technique|vignette/i.test(d)).map(d => <Pill key={d} on={f.name === d} onClick={() => set('name', d)}>{d}</Pill>)}</div>}
-            <input style={inputStyle} value={f.name ?? ''} onChange={e => set('name', e.target.value)} placeholder="Autre nom" />
+            <input aria-label="Autre nom" style={inputStyle} value={f.name ?? ''} onChange={e => set('name', e.target.value)} placeholder="Autre nom" />
           </Field>}
           <Field label={paper ? `${f.name} : valable jusqu'au` : 'Expire le'} hint="Je te préviens 30, 7 et 1 jour avant."><input style={inputStyle} type="date" value={f.expiry ?? ''} onChange={e => set('expiry', e.target.value)} /></Field>
           {!paper && <Field label="Note"><input style={inputStyle} value={f.note ?? ''} onChange={e => set('note', e.target.value)} placeholder="Numéro de contrat, où il est rangé…" /></Field>}

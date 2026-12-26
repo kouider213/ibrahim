@@ -1194,6 +1194,7 @@ export const business = {
   // Insights
   insightsToday: () =>
     apiFetch<{ date: string; departures: TodayItem[]; returns: TodayItem[]; toCollect: Array<TodayItem & { due: number }>; newDemands: number; pendingBookings: number }>('/api/insights/today'),
+  insightsVisibility: () => apiFetch<import('../components/screens/VisibiliteScreen.tsx').Visibility>('/api/insights/visibility'),
   insightsForecast: () =>
     apiFetch<{ byMonth: Array<{ month: string; count: number; pct: number }>; peaks: string[]; next3: string[]; summerSoon: boolean; total: number }>('/api/insights/forecast'),
   insightsReengage: (months = 4) =>

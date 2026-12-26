@@ -92,6 +92,24 @@ export async function gscReport(days = 7): Promise<GscReport | string | null> {
   }
 }
 
+export interface GscRow { key: string; clicks: number; impressions: number; position: number }
+let siteUrl = '';
+/** Lignes Search Console sur `days` jours, décalées de `back` jours (dims vide = total). Une phrase = problème lisible. */
+export async function gscRows(dimensions: Array<'query' | 'page'>, days = 28, back = 0, rowLimit = 25): Promise<GscRow[] | string> {
+  try {
+    if (!siteUrl) { const r = await gscReport(7); if (r === null) return 'Google n\'est pas branché'; if (typeof r === 'string') return r; siteUrl = r.site; }
+    const t = await token(); if (!t) return 'Google n\'est pas branché';
+    const day = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+    const { data } = await axios.post(`${API}/sites/${encodeURIComponent(siteUrl)}/searchAnalytics/query`,
+      { startDate: day(days + 1 + back), endDate: day(2 + back), dimensions, rowLimit }, { headers: { Authorization: `Bearer ${t}` }, timeout: 20_000 });
+    return ((data.rows ?? []) as Array<{ keys?: string[]; clicks: number; impressions: number; position: number }>)
+      .map(r => ({ key: r.keys?.[0] ?? '', clicks: r.clicks, impressions: r.impressions, position: r.position }));
+  } catch (err) {
+    console.error('[gsc] rows:', err instanceof Error ? err.message : err);
+    return 'Google ne répond pas pour le moment';
+  }
+}
+
 /** Bloc pour le rapport de 21h. */
 export async function gscSection(): Promise<string> {
   const r = await gscReport().catch(() => 'erreur');

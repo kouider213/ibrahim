@@ -43,6 +43,7 @@ const PartnersScreen = page(() => import('./screens/PartnersScreen.tsx'));
 const BiensScreen = page(() => import('./screens/BiensScreen.tsx'));
 const SocieteScreen = page(() => import('./screens/SocieteScreen.tsx'));
 const AgencesScreen = page(() => import('./screens/AgencesScreen.tsx'));
+const VisibiliteScreen = page(() => import('./screens/VisibiliteScreen.tsx'));
 const ImportationScreen = page(() => import('./screens/ImportationScreen.tsx'));
 const GestionScreen = page(() => import('./screens/GestionScreen.tsx'));
 const LanguesScreen = page(() => import('./screens/LanguesScreen.tsx'));
@@ -73,7 +74,7 @@ export type Page =
   | 'voice' | 'text' | 'bookings' | 'planning' | 'fleet' | 'revenue'
   | 'clients' | 'documents' | 'calendar'
   | 'notifs' | 'settings' | 'immo' | 'vente' | 'tiktok' | 'deals' | 'leads' | 'newsletter' | 'caisse' | 'reviews' | 'blog' | 'devis' | 'reponse'
-  | 'aujourdhui' | 'forecast' | 'reengage' | 'social' | 'search' | 'parrainage' | 'pricing' | 'opportunities' | 'voucher' | 'demarchage' | 'sites' | 'partners' | 'biens' | 'societe' | 'agences' | 'importation' | 'gestion' | 'paiements' | 'studio' | 'carte' | 'nexus' | 'globe' | 'camera' | 'route' | 'sport' | 'coach' | 'fennou' | 'liberte' | 'argent' | 'stocksnus' | 'analyse' | 'voyages' | 'algerie' | 'jeux' | 'jarvis' | 'langues' | 'options' | 'flip' | 'plus';
+  | 'aujourdhui' | 'forecast' | 'reengage' | 'social' | 'search' | 'parrainage' | 'pricing' | 'opportunities' | 'voucher' | 'demarchage' | 'sites' | 'partners' | 'biens' | 'societe' | 'agences' | 'importation' | 'visibilite' | 'gestion' | 'paiements' | 'studio' | 'carte' | 'nexus' | 'globe' | 'camera' | 'route' | 'sport' | 'coach' | 'fennou' | 'liberte' | 'argent' | 'stocksnus' | 'analyse' | 'voyages' | 'algerie' | 'jeux' | 'jarvis' | 'langues' | 'options' | 'flip' | 'plus';
 
 // Onglets du bas : pas de bouton retour
 const ROOT_PAGES: Page[] = ['voice', 'aujourdhui', 'text', 'leads', 'plus'];
@@ -131,6 +132,7 @@ const TABS: Array<{ id: Page; icon: string; label: string; kouiderOnly?: boolean
   // 29/11 : PARC = voitures en location ; IMMOBILIER et VENTE AUTO = pages à part (avant : onglets du PARC + ACHAT en doublon)
   { id: 'immo',          icon: '🏠', label: 'IMMOBILIER', group: 'tool' },
   { id: 'agences',       icon: '📍', label: 'AGENCES', kouiderOnly: true, group: 'tool' },   // 19/12 : les villes où on loue
+  { id: 'visibilite',    icon: '🔎', label: 'VISIBILITÉ', kouiderOnly: true, group: 'tool' },   // 26/12 : place sur Google, vrais visiteurs, quoi pousser
   { id: 'importation',   icon: '🚢', label: 'IMPORTATION', kouiderOnly: true, group: 'tool' },   // 26/12 : voitures importées, coûts, bateau, papiers, marge
   { id: 'gestion',       icon: '🗝️', label: 'GESTION DE BIENS', kouiderOnly: true, group: 'tool' },   // 04/12 : propriétaires qui nous confient leur bien
   { id: 'vente',         icon: '🏷️', label: 'VENTE AUTO', group: 'tool' },
@@ -412,7 +414,7 @@ export default function Phone() {
   const actor = loggedActor ?? 'kouider';
 
   const houariOnlyPages: Page[] = [];
-  const kouiderOnlyPages: Page[] = ['langues', 'agences', 'importation', 'notifs', 'options', 'flip', 'planning', 'argent', 'stocksnus', 'analyse', 'voyages', 'algerie', 'coach', 'jarvis', 'jeux', 'fennou', 'liberte', 'documents', 'demarchage', 'sites', 'partners', 'biens', 'societe', 'gestion', 'paiements', 'studio', 'tiktok', 'carte', 'camera', 'route'];
+  const kouiderOnlyPages: Page[] = ['langues', 'agences', 'importation', 'visibilite', 'notifs', 'options', 'flip', 'planning', 'argent', 'stocksnus', 'analyse', 'voyages', 'algerie', 'coach', 'jarvis', 'jeux', 'fennou', 'liberte', 'documents', 'demarchage', 'sites', 'partners', 'biens', 'societe', 'gestion', 'paiements', 'studio', 'tiktok', 'carte', 'camera', 'route'];
 
   const safePage: Page = (() => {
     if (actor === 'karim') return karimSees(page) ? page : 'voice';
@@ -457,6 +459,7 @@ export default function Phone() {
       case 'biens':         return <BiensScreen />;
       case 'societe':       return <SocieteScreen />;
       case 'agences':       return <AgencesScreen />;
+      case 'visibilite':    return <VisibiliteScreen />;
       case 'importation':   return <ImportationScreen />;
       case 'gestion':       return <GestionScreen />;
       case 'options':       return <OptionsScreen />;
@@ -794,7 +797,7 @@ function LoginScreen({
         <div style={{ marginTop: 30, background: 'var(--dz-surface)', borderRadius: 28, padding: '22px 18px 18px', display: 'flex', flexDirection: 'column', gap: 14, boxShadow: '0 1px 2px rgba(var(--dz-shadow-rgb),0.04), 0 20px 44px -24px rgba(var(--dz-shadow-rgb),0.25)' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
             <label style={label}>Identifiant</label>
-            <input
+            <input aria-label="ton identifiant"
               value={user}
               onChange={e => onUser(e.target.value)}
               onKeyDown={e => { if (e.key === 'Enter') passRef.current?.focus(); }}
@@ -806,7 +809,7 @@ function LoginScreen({
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
             <label style={label}>Mot de passe</label>
-            <input
+            <input aria-label="••••••••"
               ref={passRef as React.RefObject<HTMLInputElement>}
               type="password"
               value={pass}
@@ -1039,6 +1042,7 @@ const TOOL_INFO: Partial<Record<Page, { name: string; hint: string; cat: string 
   options:       { name: 'Options',        hint: 'Remise max, contrôles, messages prêts, pubs', cat: 'Pilotage' },
   partners:      { name: 'Partenaires',    hint: 'Proprios, fournisseurs', cat: 'Pilotage' },
   agences:       { name: 'Agences', hint: 'Tes villes : préparer, ouvrir, voitures', cat: 'Clients & ventes' },
+  visibilite:    { name: 'Visibilité', hint: 'Place sur Google, visiteurs', cat: 'Marketing' },
   importation:   { name: 'Importation', hint: 'Coûts, bateau, papiers, marge', cat: 'Clients & ventes' },
   gestion:       { name: 'Gestion de biens', hint: 'Propriétaires : grille, simulateur, offre', cat: 'Clients & ventes' },
   biens:         { name: 'Mes biens',      hint: 'Ce qui est à toi ou en association', cat: 'Pilotage' },
@@ -1061,7 +1065,7 @@ const TOOL_INFO: Partial<Record<Page, { name: string; hint: string; cat: string 
 const TOOL_CATS = ['Activité', 'Clients & ventes', 'Marketing', 'Pilotage', 'Perso & PC'];
 // 29/11 : ordre dans chaque thème (Kouider : location, immobilier, vente ensemble ; Équipe TikTok en haut du marketing)
 const TOOL_ORDER: Page[] = ['bookings', 'planning', 'fleet', 'agences', 'immo', 'gestion', 'vente', 'importation', 'flip', 'revenue', 'clients', 'calendar', 'caisse', 'paiements', 'documents', 'options',
-  'tiktok', 'studio', 'social', 'newsletter', 'blog'];
+  'visibilite', 'tiktok', 'studio', 'social', 'newsletter', 'blog'];
 const toolRank = (p: Page) => { const i = TOOL_ORDER.indexOf(p); return i < 0 ? 999 : i; };
 
 // Une teinte par thème : on repère les outils d'un coup d'œil
@@ -1070,7 +1074,7 @@ const TOOL_ICON: Partial<Record<Page, IconName>> = {
   bookings: 'calendar', planning: 'calendar', fleet: 'car', revenue: 'coins', clients: 'users', calendar: 'calendar', immo: 'home', deals: 'repeat', vente: 'tag', notifs: 'bell', tiktok: 'chart', caisse: 'receipt',
   paiements: 'card', documents: 'file', devis: 'calc', voucher: 'ticket', reponse: 'reply', reengage: 'refresh', parrainage: 'gift', reviews: 'star',
   demarchage: 'send', sites: 'globe', social: 'smartphone', newsletter: 'megaphone', blog: 'pen', studio: 'film', opportunities: 'bulb', forecast: 'trend',
-  pricing: 'tag', options: 'sparkles', flip: 'repeat', partners: 'handshake', biens: 'key', societe: 'building', agences: 'pin', importation: 'ship', gestion: 'building', search: 'search', coach: 'trophy', sport: 'dumbbell', carte: 'pin', nexus: 'monitor', camera: 'eye', globe: 'globe',
+  pricing: 'tag', options: 'sparkles', flip: 'repeat', partners: 'handshake', biens: 'key', societe: 'building', agences: 'pin', importation: 'ship', visibilite: 'search', gestion: 'building', search: 'search', coach: 'trophy', sport: 'dumbbell', carte: 'pin', nexus: 'monitor', camera: 'eye', globe: 'globe',
   settings: 'settings', jarvis: 'bot', fennou: 'paw', liberte: 'feather', argent: 'wallet', stocksnus: 'layers', analyse: 'compass', voyages: 'plane', algerie: 'flag', langues: 'chat', route: 'route', jeux: 'gamepad',
 };
 /** Icône d'outil : tuile sobre, symbole dans la couleur de son thème (26/12 : 45 dégradés différents faisaient jouet). */
@@ -1114,7 +1118,7 @@ function ToolsGrid({ onOpen, actor }: { onOpen: (p: Page) => void; actor: string
       </div>
       <div data-tour="tools-search" style={{ position: 'relative', margin: '14px 0 6px' }}>
         <span style={{ position: 'absolute', left: 15, top: '50%', transform: 'translateY(-50%)', color: 'var(--dz-faint)' }}><Icon name="search" size={18} /></span>
-        <input value={q} onChange={e => setQ(e.target.value)} placeholder="Chercher un outil…" style={{ width: '100%', boxSizing: 'border-box', minHeight: 48, background: 'var(--dz-card)', border: '1px solid var(--dz-card-line)', borderRadius: 16, padding: '0 16px 0 44px', color: ink, fontFamily: 'inherit', fontSize: 16, outline: 'none' }} />
+        <input aria-label="Chercher un outil…" value={q} onChange={e => setQ(e.target.value)} placeholder="Chercher un outil…" style={{ width: '100%', boxSizing: 'border-box', minHeight: 48, background: 'var(--dz-card)', border: '1px solid var(--dz-card-line)', borderRadius: 16, padding: '0 16px 0 44px', color: ink, fontFamily: 'inherit', fontSize: 16, outline: 'none' }} />
       </div>
       {!q && favIds.length > 0 && (
         <div style={{ marginTop: 20 }}>

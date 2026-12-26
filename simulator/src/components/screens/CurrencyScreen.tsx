@@ -240,7 +240,7 @@ export default function CurrencyScreen({ actor }: { actor: string }) {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               <div>
                 <label style={{ fontSize: 12, color: '#e0304f66', letterSpacing: '0.15em', display: 'block', marginBottom: 3 }}>1 EUR = ? DZD</label>
-                <input inputMode="decimal"
+                <input aria-label="ex: 240" inputMode="decimal"
                   value={inputEur}
                   onChange={e => setInputEur(e.target.value)}
                   placeholder="ex: 240"
@@ -250,7 +250,7 @@ export default function CurrencyScreen({ actor }: { actor: string }) {
               </div>
               <div>
                 <label style={{ fontSize: 12, color: '#e0304f66', letterSpacing: '0.15em', display: 'block', marginBottom: 3 }}>1 USD = ? DZD (optionnel)</label>
-                <input inputMode="decimal"
+                <input aria-label="ex: 222" inputMode="decimal"
                   value={inputUsd}
                   onChange={e => setInputUsd(e.target.value)}
                   placeholder="ex: 222"
@@ -387,7 +387,7 @@ function QuickConverter({ rates, parallel }: { rates: Rates | null; parallel: Pa
   return (
     <div style={{ background: 'rgba(184,110,0,0.05)', border: '1px solid #b86e0022', borderRadius: 12, padding: '12px 14px' }}>
       <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
-        <input inputMode="decimal"
+        <input aria-label="Montant" inputMode="decimal"
           value={amount}
           onChange={e => setAmount(e.target.value)}
           placeholder="Montant"

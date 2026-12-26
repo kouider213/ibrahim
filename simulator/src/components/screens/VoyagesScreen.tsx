@@ -125,7 +125,7 @@ export default function VoyagesScreen() {
                 : <div style={{ fontSize: 13, color: T.muted, marginTop: 8 }}>Voyage terminé.</div>; })()}
             </div>
             <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-              <input value={mod} onChange={e => setMod(e.target.value)} placeholder="Changer le plan : moins cher, ajoute Tlemcen, 3 semaines…" style={{ ...inputStyle, flex: 1 }} />
+              <input aria-label="Changer le plan : moins cher, ajoute Tlemcen, 3 semaines…" value={mod} onChange={e => setMod(e.target.value)} placeholder="Changer le plan : moins cher, ajoute Tlemcen, 3 semaines…" style={{ ...inputStyle, flex: 1 }} />
               <Btn variant="primary" disabled={busy || mod.trim().length < 3} onClick={() => void act('modify', { id: v.id, instruction: mod }, '✏️ Je refais le plan (1 à 3 min)').then(r => { if (r) { setMod(''); setOpen(null); } })}>✏️</Btn>
             </div>
             {v.changes?.length ? <div style={{ fontSize: 12, color: T.faint, marginBottom: 10 }}>Modifié : {v.changes.map(c => `« ${c.text} »`).join(', ')}</div> : null}
@@ -167,8 +167,8 @@ export default function VoyagesScreen() {
                 {v.budget ? <div style={{ fontSize: 12, color: T.muted, marginTop: 4 }}>Ton budget : {money(v.budget)}</div> : v.lastCost ? <div style={{ fontSize: 12, color: T.muted, marginTop: 4 }}>La dernière fois : {money(v.lastCost)}</div> : null}
               </div>
               <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-                <input inputMode="decimal" value={sp.amount} onChange={e => setSp({ ...sp, amount: e.target.value })} placeholder="€" style={{ ...inputStyle, width: 80 }} />
-                <input value={sp.label} onChange={e => setSp({ ...sp, label: e.target.value })} placeholder="essence, resto, bateau…" style={{ ...inputStyle, flex: 1 }} />
+                <input aria-label="€" inputMode="decimal" value={sp.amount} onChange={e => setSp({ ...sp, amount: e.target.value })} placeholder="€" style={{ ...inputStyle, width: 80 }} />
+                <input aria-label="essence, resto, bateau…" value={sp.label} onChange={e => setSp({ ...sp, label: e.target.value })} placeholder="essence, resto, bateau…" style={{ ...inputStyle, flex: 1 }} />
                 <Btn variant="primary" disabled={busy || !(Number(sp.amount.replace(',', '.')) > 0)} onClick={() => void act('spend', { id: v.id, amount: Number(sp.amount.replace(',', '.')), label: sp.label }, '🧾 Dépense notée').then(r => { if (r) setSp({ amount: '', label: '' }); })}>＋</Btn>
               </div>
               {[...(v.spent ?? [])].reverse().map(x => (

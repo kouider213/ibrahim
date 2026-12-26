@@ -752,7 +752,7 @@ function EditField({ label, value, onChange, type = 'text', placeholder }: { lab
   return (
     <label style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 3 }}>
       <span style={{ fontSize: 12, color: C.muted }}>{label}</span>
-      <input type={type} value={value} placeholder={placeholder} onChange={e => onChange(e.target.value)}
+      <input aria-label={placeholder} type={type} value={value} placeholder={placeholder} onChange={e => onChange(e.target.value)}
         style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8, padding: '8px 10px', color: C.text, fontSize: 16, fontFamily: C.font, outline: 'none', width: '100%', minWidth: 0, boxSizing: 'border-box', minHeight: 44 }} />
     </label>
   );

@@ -320,12 +320,12 @@ function Protocols({ onAsk }: { onAsk: (p: string) => void }) {
           <ol style={{ margin: '8px 0 10px', paddingLeft: 20, color: T.muted, fontSize: 12.5, lineHeight: 1.5 }}>
             {p.steps.map((s, i) => <li key={i}>{s.replace(/\s*\((?:[a-z]+_[a-z_]*|[a-z_]+ (?:nearby|status|unread))(?:[^)]*)\)/g, '')}</li>)}
           </ol>
-          <input value={details[p.id] ?? ''} onChange={e => setDetails(d => ({ ...d, [p.id]: e.target.value }))} style={{ ...inputStyle, marginBottom: 8 }} placeholder="Précision (facultatif) : quelle voiture, quel jour…" />
+          <input aria-label="Précision (facultatif) : quelle voiture, quel jour…" value={details[p.id] ?? ''} onChange={e => setDetails(d => ({ ...d, [p.id]: e.target.value }))} style={{ ...inputStyle, marginBottom: 8 }} placeholder="Précision (facultatif) : quelle voiture, quel jour…" />
           <Btn variant="primary" onClick={() => onAsk(`Lance le protocole ${p.name}${details[p.id] ? ` (${details[p.id]})` : ''}`)} style={{ width: '100%' }}>Lancer</Btn>
         </Card>
       ))}
       <SectionTitle>Nouveau protocole</SectionTitle>
-      <textarea value={draft} onChange={e => setDraft(e.target.value)} rows={3} style={{ ...inputStyle, resize: 'vertical' }} placeholder="ex. « Arrivée client : vérifier le paiement, préparer le contrat, envoyer la position de la voiture, rappel 1 h avant »" />
+      <textarea aria-label="ex. « Arrivée client : vérifier le paiement, préparer le contrat, envoyer la position de la voiture, rappel 1 h avant »" value={draft} onChange={e => setDraft(e.target.value)} rows={3} style={{ ...inputStyle, resize: 'vertical' }} placeholder="ex. « Arrivée client : vérifier le paiement, préparer le contrat, envoyer la position de la voiture, rappel 1 h avant »" />
       <Btn disabled={!draft.trim()} onClick={() => onAsk(`Crée un protocole : ${draft.trim()}`)}>Créer avec Dzaryx</Btn>
     </div>
   );
@@ -521,7 +521,7 @@ function Escouade() {
       {!running && (
         <>
           <Card accent={T.violet}><div style={{ fontSize: 13.5, color: T.muted, lineHeight: 1.5 }}>Une grosse question ? Plusieurs Dzaryx s'y mettent en même temps (chercheur, analyste, stratège…) avec tes vraies données et le web. Tu les regardes travailler ici, puis le plan final arrive aussi sur Telegram. Ils proposent, ils n'envoient rien.</div></Card>
-          <textarea value={goal} onChange={e => setGoal(e.target.value)} rows={2} style={{ ...inputStyle, resize: 'vertical' }} placeholder="ex. « Prépare-moi la saison été 2027 » ou « Comment avoir 5 clients FIK Sites ce mois-ci ? »" />
+          <textarea aria-label="ex. « Prépare-moi la saison été 2027 » ou « Comment avoir 5 clients FIK Sites ce mois-ci ? »" value={goal} onChange={e => setGoal(e.target.value)} rows={2} style={{ ...inputStyle, resize: 'vertical' }} placeholder="ex. « Prépare-moi la saison été 2027 » ou « Comment avoir 5 clients FIK Sites ce mois-ci ? »" />
           <Btn variant="primary" color={T.violet} disabled={!goal.trim()} onClick={() => void launch()} style={{ minHeight: 52, fontSize: 15 }}><Ico e="🛰️" />Lancer l'escouade</Btn>
         </>
       )}

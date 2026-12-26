@@ -238,7 +238,7 @@ export default function VenteAutoScreen({ actor = 'kouider' }: { actor?: string 
           })}
         </div>
       )}
-      <div style={{ textAlign: 'center', marginTop: 16 }}><a href={`${SITE}?moi=1`} target="_blank" rel="noreferrer" style={{ color: T.accent, fontSize: 14, fontWeight: 600, textDecoration: 'none' }}>Voir la page du site ↗</a></div>
+      <div style={{ textAlign: 'center', marginTop: 16 }}><a href={`${SITE}?moi=1`} target="_blank" rel="noreferrer" style={{ color: T.accent, fontSize: 14, fontWeight: 600, textDecoration: 'none', display: 'inline-block', padding: '10px 14px' }}>Voir la page du site ↗</a></div>
 
       {sheet}
       {sold && (

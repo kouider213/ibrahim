@@ -366,8 +366,8 @@ function SecurityPanel({ open, onToggle, devOpen, onDevToggle }: { open: boolean
       <Item icon="lock" hue="#64748b" title="Mot de passe" sub="Vérifié par le serveur" onClick={onToggle} right={<Chev open={open} />} />
       {open && (
         <div style={{ padding: '4px 14px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <input type="password" placeholder="Mot de passe actuel" value={cur} onChange={e => setCur(e.target.value)} autoComplete="current-password" style={inputStyle} />
-          <input type="password" placeholder="Nouveau (6 caractères min.)" value={next} onChange={e => setNext(e.target.value)} autoComplete="new-password" style={inputStyle} />
+          <input aria-label="Mot de passe actuel" type="password" placeholder="Mot de passe actuel" value={cur} onChange={e => setCur(e.target.value)} autoComplete="current-password" style={inputStyle} />
+          <input aria-label="Nouveau (6 caractères min.)" type="password" placeholder="Nouveau (6 caractères min.)" value={next} onChange={e => setNext(e.target.value)} autoComplete="new-password" style={inputStyle} />
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '4px 2px' }}>
             <span style={{ fontSize: 13.5, color: T.muted }}>Déconnecter mes autres appareils</span>
             <Toggle on={others} onChange={() => setOthers(o => !o)} colorOn={T.ok} colorOff="#64748b" />
@@ -520,8 +520,8 @@ function AssociateAccess() {
         onClick={st ? () => setEdit(e => e ? null : { name: st.name, lien: st.lien }) : undefined} right={busy === 'name' ? <Spin /> : <Chev open={!!edit} />} />
       {edit && (
         <div style={{ padding: '10px 14px 14px', display: 'flex', flexDirection: 'column', gap: 8, borderTop: '1px solid var(--dz-line)' }}>
-          <input value={edit.name} onChange={e => setEdit({ ...edit, name: e.target.value })} placeholder="Ex. Houari bof…" style={inputStyle} />
-          <input value={edit.lien} onChange={e => setEdit({ ...edit, lien: e.target.value })} placeholder="Lien avec toi (facultatif) : son frère, son beau-frère…" style={inputStyle} />
+          <input aria-label="Ex. Houari bof…" value={edit.name} onChange={e => setEdit({ ...edit, name: e.target.value })} placeholder="Ex. Houari bof…" style={inputStyle} />
+          <input aria-label="Lien avec toi (facultatif) : son frère, son beau-frère…" value={edit.lien} onChange={e => setEdit({ ...edit, lien: e.target.value })} placeholder="Lien avec toi (facultatif) : son frère, son beau-frère…" style={inputStyle} />
           <div style={{ fontSize: 12, color: T.muted }}>L’identifiant de connexion suit le nom (sans espace ni accent).</div>
           <button onClick={() => void saveName()} style={{ ...btnStyle('primary'), width: '100%', minHeight: 46 }}>Enregistrer</button>
         </div>

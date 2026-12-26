@@ -85,8 +85,8 @@ export default function SitesScreen() {
         {/* Nouvelle démo */}
         <Section title="➕ Nouvelle démo de site" hint={`Colle le lien Google Maps du commerce (bouton « Partager »), ou son nom + sa ville. ${getSimActor() === 'karim' ? 'Tu es prévenu quand le lien est prêt' : 'Le lien arrive sur Telegram'} en 1 à 2 minutes.`}>
           <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 18, padding: 15 }}>
-            <input value={link} onChange={e => setLink(e.target.value)} placeholder="https://maps.app.goo.gl/…  ou  Garage Atlas Oran" style={input} />
-            <input value={notes} onChange={e => setNotes(e.target.value)} placeholder="Précisions (facultatif) : couleurs, ce qu'il faut mettre en avant…" style={{ ...input, marginTop: 7 }} />
+            <input aria-label="https://maps.app.goo.gl/…  ou  Garage Atlas Oran" value={link} onChange={e => setLink(e.target.value)} placeholder="https://maps.app.goo.gl/…  ou  Garage Atlas Oran" style={input} />
+            <input aria-label="Précisions (facultatif) : couleurs, ce qu'il faut mettre en avant…" value={notes} onChange={e => setNotes(e.target.value)} placeholder="Précisions (facultatif) : couleurs, ce qu'il faut mettre en avant…" style={{ ...input, marginTop: 7 }} />
             <button disabled={!link.trim()} onClick={() => run(() => business.sitesDemo(link.trim(), notes.trim())).then(ok => { if (ok) { setLink(''); setNotes(''); } })}
               style={{ ...btn(C.blue, '#ffffff'), marginTop: 9, width: '100%', opacity: link.trim() ? 1 : 0.5 }}><Ico e="🚀" />Créer la démo</button>
           </div>
@@ -156,15 +156,15 @@ function DemoCard({ d, tarifs, onCreate }: { d: SitesOverview['demos'][number]; 
       </div>
       {form && (
         <div style={{ marginTop: 10 }}>
-          <textarea value={info} onChange={e => setInfo(e.target.value)} rows={6} placeholder="Les vraies infos, même en vrac : vrai menu et prix, vraies prestations, autre téléphone, horaires… (vide = garder la démo telle quelle)" style={{ ...input, resize: 'vertical', lineHeight: 1.45 }} />
-          <input value={email} onChange={e => setEmail(e.target.value)} type="email" placeholder="E-mail du patron (vide = celui du démarchage)" style={{ ...input, marginTop: 7 }} />
+          <textarea aria-label="Les vraies infos, même en vrac : vrai menu et prix, vraies prestations, autre téléphone, horaires… (vide = garder la démo telle quelle)" value={info} onChange={e => setInfo(e.target.value)} rows={6} placeholder="Les vraies infos, même en vrac : vrai menu et prix, vraies prestations, autre téléphone, horaires… (vide = garder la démo telle quelle)" style={{ ...input, resize: 'vertical', lineHeight: 1.45 }} />
+          <input aria-label="E-mail du patron (vide = celui du démarchage)" value={email} onChange={e => setEmail(e.target.value)} type="email" placeholder="E-mail du patron (vide = celui du démarchage)" style={{ ...input, marginTop: 7 }} />
           {tarifs && (<div style={{ marginTop: 9 }}>
             <div style={{ fontSize: 12.5, color: C.muted, marginBottom: 5 }}>Formule choisie par le client</div>
             <div style={{ display: 'flex', gap: 5, marginBottom: 6 }}>{(['DZ', 'FR'] as const).map(c => <button key={c} onClick={() => { setCountry(c); setPack(''); }} style={btn(country === c ? C.blue : 'rgba(var(--dz-ink-rgb),0.054)', country === c ? '#ffffff' : C.text)}>{c === 'DZ' ? '🇩🇿 Algérie' : '🇫🇷 France'}</button>)}</div>
             <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>{tarifs.packs.filter(p => p.country === country).map(p => <button key={p.id} onClick={() => setPack(pack === p.id ? '' : p.id)} style={btn(pack === p.id ? C.accent : 'rgba(var(--dz-ink-rgb),0.054)', pack === p.id ? '#ffffff' : C.text)}>{p.name}</button>)}</div>
             {chosen && <div style={{ fontSize: 12.5, color: C.accent, marginTop: 5 }}>{packPrice(chosen)}</div>}
             {chosen && chosen.once == null && <div style={{ display: 'flex', gap: 5, marginTop: 6 }}>{(['mois', 'an'] as const).map(x => <button key={x} onClick={() => setPeriod(x)} style={btn(period === x ? C.blue : 'rgba(var(--dz-ink-rgb),0.054)', period === x ? '#ffffff' : C.text)}>{x === 'mois' ? 'Payé au mois' : 'Payé à l\'année'}</button>)}</div>}
-            {chosen && <input value={paid} onChange={e => setPaid(e.target.value.replace(/[^0-9]/g, ''))} inputMode="numeric" placeholder={`Montant déjà reçu (vide = pas encore payé, 0 = prix normal) en ${chosen.currency}`} style={{ ...input, marginTop: 6 }} />}
+            {chosen && <input aria-label={`Montant déjà reçu (vide = pas encore payé, 0 = prix normal) en ${chosen.currency}`} value={paid} onChange={e => setPaid(e.target.value.replace(/[^0-9]/g, ''))} inputMode="numeric" placeholder={`Montant déjà reçu (vide = pas encore payé, 0 = prix normal) en ${chosen.currency}`} style={{ ...input, marginTop: 6 }} />}
           </div>)}
           <button onClick={() => { void onCreate(info.trim(), email.trim(), chosen ? { pack: chosen.id, country, period: chosen.once != null ? 'unique' : period, ...(paid !== '' ? { paid_amount: Number(paid) } : {}) } : {}).then(ok => { if (ok) setForm(false); }); }} style={{ ...btn(C.accent, '#ffffff'), marginTop: 8, width: '100%' }}><Ico e="✅" />Créer le vrai site</button>
           <div style={{ fontSize: 12.5, color: C.muted, marginTop: 6 }}>Prêt en 1 à 2 min : site, abonnement, paiement et espace client. Dzaryx te prévient sur Telegram ; il ne restera que le nom de domaine.</div>
@@ -231,7 +231,7 @@ function TarifsSection({ t, onEdit }: { t: SiteTarifs; onEdit: (changes: string)
           <div style={{ color: C.gold, marginTop: 6 }}><Ico e="🎁" />{t.offers[country]}</div>
         </div>
         {open && (<div style={{ marginTop: 10 }}>
-          <input value={changes} onChange={e => setChanges(e.target.value)} placeholder="Changer un prix : « passe le Pro France à 45 € »" style={input} />
+          <input aria-label="Changer un prix : « passe le Pro France à 45 € »" value={changes} onChange={e => setChanges(e.target.value)} placeholder="Changer un prix : « passe le Pro France à 45 € »" style={input} />
           <button disabled={!changes.trim()} onClick={() => { void onEdit(changes.trim()).then(ok => { if (ok) setChanges(''); }); }} style={{ ...btn(C.blue, '#ffffff'), marginTop: 7, width: '100%', opacity: changes.trim() ? 1 : 0.5 }}>Mettre à jour les tarifs</button>
         </div>)}
       </div>
@@ -347,8 +347,8 @@ function BillingBlock({ s, act }: { s: ClientSiteRow; act: Act }) {
             <div style={{ display: 'flex', gap: 5, marginBottom: 7 }}>
               {[1, 3, 6, 12].map(m => <button key={m} onClick={() => setMonths(m)} style={{ ...btn(months === m ? C.accent : 'rgba(var(--dz-ink-rgb),0.054)', months === m ? '#ffffff' : C.text), flex: 1 }}>{m} mois</button>)}
             </div>
-            <input value={amount} onChange={e => setAmount(e.target.value.replace(/[^\d.]/g, ''))} inputMode="decimal" placeholder={`Montant reçu (par défaut ${money(b.monthly * months, b.currency)})`} style={input} />
-            <input value={note} onChange={e => setNote(e.target.value)} placeholder="Comment : espèces, BaridiMob, virement…" style={{ ...input, marginTop: 6 }} />
+            <input aria-label={`Montant reçu (par défaut ${money(b.monthly * months, b.currency)})`} value={amount} onChange={e => setAmount(e.target.value.replace(/[^\d.]/g, ''))} inputMode="decimal" placeholder={`Montant reçu (par défaut ${money(b.monthly * months, b.currency)})`} style={input} />
+            <input aria-label="Comment : espèces, BaridiMob, virement…" value={note} onChange={e => setNote(e.target.value)} placeholder="Comment : espèces, BaridiMob, virement…" style={{ ...input, marginTop: 6 }} />
             <button onClick={() => { void act('paid', { months, ...(amount ? { amount: Number(amount) } : {}), note }).then(ok => { if (ok) { setPayOpen(false); setAmount(''); setNote(''); } }); }}
               style={{ ...btn(C.accent, '#ffffff'), marginTop: 8, width: '100%' }}>Noter le paiement</button>
           </div>
@@ -362,8 +362,8 @@ function BillingBlock({ s, act }: { s: ClientSiteRow; act: Act }) {
       {edit && (
         <div>
           <div style={{ display: 'flex', gap: 6 }}>
-            <input value={monthly} onChange={e => setMonthly(e.target.value.replace(/[^\d.]/g, ''))} inputMode="decimal" placeholder="Prix par mois" style={{ ...input, flex: 2 }} />
-            <input value={currency} onChange={e => setCurrency(e.target.value)} placeholder="DA" style={{ ...input, flex: 1 }} />
+            <input aria-label="Prix par mois" value={monthly} onChange={e => setMonthly(e.target.value.replace(/[^\d.]/g, ''))} inputMode="decimal" placeholder="Prix par mois" style={{ ...input, flex: 2 }} />
+            <input aria-label="DA" value={currency} onChange={e => setCurrency(e.target.value)} placeholder="DA" style={{ ...input, flex: 1 }} />
           </div>
           <label style={{ display: 'block', fontSize: 12.5, color: C.muted, margin: '7px 0 3px' }}>Payé jusqu'au (vide = aujourd'hui)</label>
           <input type="date" value={paidUntil} onChange={e => setPaidUntil(e.target.value)} style={input} />
@@ -414,7 +414,7 @@ function NotifyForm({ s }: { s: ClientSiteRow }) {
       <div style={{ fontSize: 12.5, color: C.muted }}>Envoyés par e-mail à {s.notify.email ?? s.account ?? 'personne (ajoute un e-mail)'}{s.notify.kouider ? ' + copie pour toi sur Telegram' : ''}. <button onClick={() => setOpen(!open)} style={{ ...btn('transparent', C.blue), padding: 0, fontSize: 12.5 }}>{open ? 'Fermer' : 'Changer'}</button></div>
       {open && (
         <div style={{ marginTop: 6 }}>
-          <input value={email} onChange={e => setEmail(e.target.value)} type="email" placeholder={`E-mail qui reçoit les messages (défaut : ${s.account ?? 'e-mail du compte'})`} style={input} />
+          <input aria-label={`E-mail qui reçoit les messages (défaut : ${s.account ?? 'e-mail du compte'})`} value={email} onChange={e => setEmail(e.target.value)} type="email" placeholder={`E-mail qui reçoit les messages (défaut : ${s.account ?? 'e-mail du compte'})`} style={input} />
           <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6, fontSize: 13.5 }}><input type="checkbox" checked={copy} onChange={e => setCopy(e.target.checked)} /> Me mettre en copie sur Telegram</label>
           <button onClick={() => { void save(); }} style={{ ...btn('rgba(var(--dz-ink-rgb),0.072)', C.text), marginTop: 6 }}>Enregistrer</button>
           {msg && <div style={{ fontSize: 12.5, marginTop: 5 }}>{msg}</div>}
@@ -428,7 +428,7 @@ function EditBlock({ s, act }: { s: ClientSiteRow; act: Act }) {
   const [changes, setChanges] = useState('');
   return (
     <Block title="✍️ MODIFIER LE SITE">
-      <textarea value={changes} onChange={e => setChanges(e.target.value)} rows={3} placeholder="Ex. « change les horaires du samedi : 10h – 22h », « ajoute la pizza 4 fromages à 900 DA », « voici le vrai menu : … »" style={{ ...input, resize: 'vertical', lineHeight: 1.45 }} />
+      <textarea aria-label="Ex. « change les horaires du samedi : 10h – 22h », « ajoute la pizza 4 fromages à 900 DA », « voici le vrai menu : … »" value={changes} onChange={e => setChanges(e.target.value)} rows={3} placeholder="Ex. « change les horaires du samedi : 10h – 22h », « ajoute la pizza 4 fromages à 900 DA », « voici le vrai menu : … »" style={{ ...input, resize: 'vertical', lineHeight: 1.45 }} />
       <button disabled={!changes.trim()} onClick={() => { void act('edit', { changes: changes.trim() }).then(ok => { if (ok) setChanges(''); }); }}
         style={{ ...btn('rgba(var(--dz-ink-rgb),0.16)', C.blue), marginTop: 7, opacity: changes.trim() ? 1 : 0.5 }}>Envoyer à Dzaryx</button>
       <div style={{ fontSize: 12.5, color: C.muted, marginTop: 4 }}>Dzaryx modifie et remet en ligne en moins d'une minute (confirmation sur Telegram). Le patron peut aussi tout changer lui-même dans son espace client.</div>
@@ -522,7 +522,7 @@ function DomainBlock({ s, act }: { s: ClientSiteRow; act: Act }) {
         </Step>
         <Step n={2} title="Brancher le domaine ici" />
         <div style={{ display: 'flex', gap: 6, marginTop: 6, marginLeft: 31 }}>
-          <input value={domain} onChange={e => setDomain(e.target.value)} placeholder="restaurant-pralin.com" style={{ ...input, flex: 1 }} autoCapitalize="none" autoCorrect="off" />
+          <input aria-label="restaurant-pralin.com" value={domain} onChange={e => setDomain(e.target.value)} placeholder="restaurant-pralin.com" style={{ ...input, flex: 1 }} autoCapitalize="none" autoCorrect="off" />
           <button disabled={!domain.trim()} onClick={() => { void act('domain', { domain: domain.trim() }).then(ok => { if (ok) setDomain(''); }); }} style={{ ...btn('rgba(var(--dz-ink-rgb),0.16)', C.blue), opacity: domain.trim() ? 1 : 0.5 }}>Brancher</button>
         </div>
         {dnsSteps}
@@ -560,7 +560,7 @@ function AccountBlock({ s, act }: { s: ClientSiteRow; act: Act }) {
       </div>}
       {open && (<div style={{ marginTop: 8 }}>
         <div style={{ display: 'flex', gap: 6 }}>
-          <input value={email} onChange={e => setEmail(e.target.value)} type="email" placeholder="E-mail du patron" style={{ ...input, flex: 1 }} />
+          <input aria-label="E-mail du patron" value={email} onChange={e => setEmail(e.target.value)} type="email" placeholder="E-mail du patron" style={{ ...input, flex: 1 }} />
           <button disabled={!email.trim()} onClick={() => { void act('account', { client_email: email.trim(), send_to_client: mail }).then(ok => { if (ok) setOpen(false); }); }} style={{ ...btn(C.accent, '#ffffff'), opacity: email.trim() ? 1 : 0.5 }}>Valider</button>
         </div>
         <label style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 13, marginTop: 7, color: C.text }}>

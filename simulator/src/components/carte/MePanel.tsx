@@ -119,7 +119,7 @@ export function MePanel({ data, state, demo, onClose, onAsk, onChanged }: {
     {!data && !demo && <div style={{ fontSize: 12, color: '#64748b', marginTop: 8 }}>Chargement de l'agenda…</div>}
     <div style={{ marginTop: 8, maxHeight: 230, overflowY: 'auto' }}>
       {[...byDay.entries()].slice(0, 8).map(([d, evs]) => <div key={d} style={{ marginBottom: 6 }}>
-        <div style={{ fontSize: 10.5, fontWeight: 660, color: d === today ? '#0f766e' : '#64748b', textTransform: 'uppercase', letterSpacing: '0.06em' }}>{fmtDay(d, today)}{data?.daysOff.includes(new Date(`${d}T12:00:00`).getDay()) ? ' · repos' : ''}</div>
+        <div style={{ fontSize: 11, fontWeight: 660, color: d === today ? '#0f766e' : '#64748b', textTransform: 'uppercase', letterSpacing: '0.06em' }}>{fmtDay(d, today)}{data?.daysOff.includes(new Date(`${d}T12:00:00`).getDay()) ? ' · repos' : ''}</div>
         {evs.map((e, i) => <div key={`${e.id}${i}`} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '5px 0', borderTop: '1px solid #e2e8f0', fontSize: 12.5 }}>
           <span style={{ width: 42, flexShrink: 0, fontWeight: 660, color: '#334155' }}>{e.allDay || !e.start ? 'jour' : hm(e.start)}</span>
           <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.title}{e.location ? <span style={{ color: '#64748b' }}> · 📍 {e.location}</span> : ''}</span>
@@ -130,7 +130,7 @@ export function MePanel({ data, state, demo, onClose, onAsk, onChanged }: {
     </div>
 
     {form ? <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 10, padding: 8, marginTop: 6, display: 'grid', gap: 6 }}>
-      <input autoFocus placeholder="Titre (ex. RDV banque)" value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} style={inp} />
+      <input aria-label="Titre (ex. RDV banque)" autoFocus placeholder="Titre (ex. RDV banque)" value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} style={inp} />
       <div style={{ display: 'grid', gridTemplateColumns: '1.3fr 1fr 1fr', gap: 6 }}>
         <input type="date" value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} style={inp} />
         <input type="time" value={form.time} onChange={e => setForm({ ...form, time: e.target.value })} style={inp} />
@@ -138,7 +138,7 @@ export function MePanel({ data, state, demo, onClose, onAsk, onChanged }: {
           {[15, 30, 45, 60, 90, 120, 180, 240].map(m => <option key={m} value={m}>{m < 60 ? `${m} min` : `${m / 60} h`}</option>)}
         </select>
       </div>
-      <input placeholder="Lieu (optionnel) — ex. aéroport, garage, banque" value={form.location} onChange={e => setForm({ ...form, location: e.target.value })} style={inp} />
+      <input aria-label="Lieu (optionnel) — ex. aéroport, garage, banque" placeholder="Lieu (optionnel) — ex. aéroport, garage, banque" value={form.location} onChange={e => setForm({ ...form, location: e.target.value })} style={inp} />
       <div style={{ display: 'flex', gap: 6 }}>
         <button disabled={busy} onClick={() => void save()} style={btn('#0f766e')}>{busy ? '…' : form.id ? '💾 Modifier' : '➕ Ajouter'}</button>
         <button onClick={() => setForm(null)} style={btn('#e2e8f0', '#334155')}>Annuler</button>

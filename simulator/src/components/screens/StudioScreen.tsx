@@ -171,7 +171,7 @@ export default function StudioScreen() {
               </div>
 
               <div style={label}>{mode === 'viral' ? 'Ton idée (facultatif)' : 'Ce que tu veux voir'}</div>
-              <textarea style={input} rows={3} value={idea} onChange={e => setIdea(e.target.value)}
+              <textarea aria-label={mode === 'viral' ? 'Ex. 3 raisons de louer chez FIK Conciergerie cet été, pour la diaspora qui arrive à Oran' : 'Ex. la voiture sort du parking et roule sur la corniche d\'Oran au coucher du soleil, des gens marchent'} style={input} rows={3} value={idea} onChange={e => setIdea(e.target.value)}
                 placeholder={mode === 'viral' ? 'Ex. 3 raisons de louer chez FIK Conciergerie cet été, pour la diaspora qui arrive à Oran' : 'Ex. la voiture sort du parking et roule sur la corniche d\'Oran au coucher du soleil, des gens marchent'} />
 
               {mode === 'viral' ? (<>

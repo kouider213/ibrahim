@@ -100,6 +100,16 @@ export async function dayTraffic(offsetDays = 0): Promise<DayTraffic> {
   };
 }
 
+/** Total des vrais visiteurs sur `days` jours (même tri que le bilan de 21h). */
+export async function periodTraffic(days: number): Promise<{ visitors: number; google: number; car: number; contact: number; sent: number }> {
+  const out = { visitors: 0, google: 0, car: 0, contact: 0, sent: 0 };
+  for (let i = 0; i < days; i += 7) {   // par paquets de 7 jours : ni trop lent, ni 28 lectures d'un coup
+    const w = await Promise.all(Array.from({ length: Math.min(7, days - i) }, (_, k) => dayTraffic(-(i + k))));
+    for (const t of w) { out.visitors += t.visitors; out.google += t.sources.find(([s]) => s === 'Google')?.[1] ?? 0; out.car += t.funnel.car; out.contact += t.funnel.contact; out.sent += t.funnel.sent; }
+  }
+  return out;
+}
+
 const list = (a: Array<[string, number]>) => a.map(([k, n]) => `${k} ${n}`).join(', ');
 
 /** Texte du bilan (utilisé par le message de 21h, le brief du matin et l'outil stats du site). */

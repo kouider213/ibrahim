@@ -443,7 +443,7 @@ export default function NexusScreen() {
       {cloud && (
         <Section title="Ouvrir sur le PC cloud">
           <div style={{ display: 'flex', gap: 7, marginBottom: 9 }}>
-            <input value={url} onChange={e => setUrl(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') void openUrl(url); }}
+            <input aria-label="adresse du site (ex. autolux…)" value={url} onChange={e => setUrl(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') void openUrl(url); }}
               placeholder="adresse du site (ex. autolux…)" disabled={!online} inputMode="url" autoCapitalize="none" style={{ ...inp, flex: 1 }} />
             <Btn onClick={() => { void openUrl(url); }} label="Ouvrir" color={C.accent} disabled={!online} />
           </div>
@@ -504,7 +504,7 @@ export default function NexusScreen() {
       {/* PC cloud : copier-coller */}
       {cloud && (
         <Section title="Copier-coller">
-          <textarea value={clip} onChange={e => setClip(e.target.value)} rows={2} placeholder="Texte, lien, code… (vide = presse-papiers du téléphone)"
+          <textarea aria-label="Texte, lien, code… (vide = presse-papiers du téléphone)" value={clip} onChange={e => setClip(e.target.value)} rows={2} placeholder="Texte, lien, code… (vide = presse-papiers du téléphone)"
             style={{ ...inp, width: '100%', resize: 'vertical', marginBottom: 8 }} />
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             <Pill onClick={() => { void clipToPc(true); }} label="📋 Coller sur le PC" />
@@ -524,7 +524,7 @@ export default function NexusScreen() {
           </div>
         )}
         <div style={{ display: 'flex', gap: 7 }}>
-          <input value={ask} onChange={e => setAsk(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') void say(ask); }}
+          <input aria-label={!online ? 'PC non connecté' : cloud ? '« trouve les horaires d\'Air Algérie Oran-Bruxelles »…' : '« ouvre Spotify », « volume 30 »…'} value={ask} onChange={e => setAsk(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') void say(ask); }}
             placeholder={!online ? 'PC non connecté' : cloud ? '« trouve les horaires d\'Air Algérie Oran-Bruxelles »…' : '« ouvre Spotify », « volume 30 »…'} disabled={!online} style={{ ...inp, flex: 1 }} />
           <button onClick={() => { void toggleMic(); }} disabled={!online || (!!busy && !recording)} aria-label="Dicter"
             style={{ ...round, background: recording ? C.red : 'rgba(var(--dz-ink-rgb),0.045)' }}>{recording ? '■' : '🎙️'}</button>
@@ -542,7 +542,7 @@ export default function NexusScreen() {
 
       <Section title="Clavier">
         <div style={{ display: 'flex', gap: 7, marginBottom: 9 }}>
-          <input value={kb} onChange={e => setKb(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') void typeText(); }}
+          <input aria-label="Texte à taper sur le PC" value={kb} onChange={e => setKb(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') void typeText(); }}
             placeholder="Texte à taper sur le PC" disabled={!online} style={{ ...inp, flex: 1 }} />
           <Btn onClick={() => { void typeText(); }} label="Taper" color={C.accent} />
         </div>
