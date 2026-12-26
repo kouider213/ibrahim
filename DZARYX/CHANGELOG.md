@@ -3,6 +3,7 @@
 - **`human-style.ts`** : consigne de style pour les réponses client (WhatsApp, TikTok privé), formules de robot retirées par le code, messages tapés par Kouider retenus comme modèles (base privée), ton plus direct avec lui. « C'est un robot ? » : réponse honnête, toujours proposée, jamais envoyée seule.
 - Textes automatiques plus naturels, « Oualikoum salam » / « Bonsoir » selon le client.
 - **Corrigé** : dates et âge déjà donnés au 1er message n'étaient pas reconnus dans la réponse proposée (redemandés).
+- **Corrigé** : un message WhatsApp avec un emoji dans ses premiers mots était cru « pas parti » (l'emoji disparaît à la relecture), donc risque de réponse en double.
 - **Site** : enregistrer le contact FIK, partager avec un proche, « j'ai atterri », relouer la même voiture.
 
 ## 2026-12-26 (11) — Espace réservation du client : agenda iPhone / Google, bon PDF (app v444)
