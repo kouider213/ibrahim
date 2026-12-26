@@ -614,7 +614,7 @@ const round: React.CSSProperties = { width: 44, height: 44, flexShrink: 0, borde
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 14, padding: 13, marginBottom: 12 }}>
-      <div style={{ fontSize: 15, fontWeight: 750, color: C.text, marginBottom: 10 }}><Label size={17}>{title}</Label></div>
+      <div style={{ fontSize: 15, fontWeight: 620, color: C.text, marginBottom: 10 }}><Label size={17}>{title}</Label></div>
       {children}
     </div>
   );

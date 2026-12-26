@@ -323,8 +323,8 @@ export default function ClientsScreen() {
       {/* Héros : CA cumulé + 3 chiffres + top 5 en barres */}
       <div style={{ padding: '0 16px 14px' }}>
         <div style={{ ...glass(), borderRadius: 24, padding: 18, position: 'relative', overflow: 'hidden' }}>
-          <div style={{ fontFamily: T.mono, fontSize: 11, letterSpacing: '0.14em', textTransform: 'uppercase', color: T.muted }}>CA cumulé clients</div>
-          <div className="dz-num" style={{ fontFamily: T.display, fontSize: 40, fontWeight: 700, letterSpacing: '-0.045em', lineHeight: 1.05, marginTop: 6 }}><CountUp value={fmt(totalSpent)} /></div>
+          <div style={{ fontSize: 13, fontWeight: 560, letterSpacing: '-0.005em', color: T.muted }}>CA cumulé clients</div>
+          <div className="dz-num" style={{ fontFamily: T.display, fontSize: 40, fontWeight: 620, letterSpacing: '-0.045em', lineHeight: 1.05, marginTop: 6 }}><CountUp value={fmt(totalSpent)} /></div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginTop: 14 }}>
             {[
               { v: String(clients.length), l: 'Profils', c: T.accent },
@@ -332,7 +332,7 @@ export default function ClientsScreen() {
               { v: totalBk ? fmt(totalSpent / totalBk) : '—', l: 'Panier moyen', c: T.warn },
             ].map(k => (
               <div key={k.l} style={{ background: 'rgba(var(--dz-ink-rgb),0.04)', border: '1px solid var(--dz-card-line)', borderRadius: 14, padding: '9px 10px' }}>
-                <div className="dz-num" style={{ fontSize: 18, fontWeight: 700, letterSpacing: '-0.03em' }}>{k.v}</div>
+                <div className="dz-num" style={{ fontSize: 18, fontWeight: 620, letterSpacing: '-0.03em' }}>{k.v}</div>
                 <div style={{ fontSize: 11.5, color: T.muted, marginTop: 1 }}>{k.l}</div>
               </div>
             ))}
@@ -346,7 +346,7 @@ export default function ClientsScreen() {
                   <span style={{ flex: 1, height: 10, borderRadius: 6, background: 'var(--dz-line)', overflow: 'hidden' }}>
                     <span style={{ display: 'block', height: '100%', width: `${Math.max(6, (c.totalSpent / topMax) * 100)}%`, borderRadius: 6, background: i === 0 ? T.accent : tone(T.accent, 0.55 - i * 0.07), transition: 'width .8s cubic-bezier(.16,.84,.3,1)' }} />
                   </span>
-                  <span className="dz-num" style={{ width: 62, textAlign: 'right', fontSize: 12.5, fontWeight: 700, flexShrink: 0 }}>{fmt(c.totalSpent)}</span>
+                  <span className="dz-num" style={{ width: 62, textAlign: 'right', fontSize: 12.5, fontWeight: 620, flexShrink: 0 }}>{fmt(c.totalSpent)}</span>
                 </button>
               ))}
             </div>
@@ -363,9 +363,9 @@ export default function ClientsScreen() {
       </div>
       <div style={{ padding: '0 16px 14px', display: 'flex', alignItems: 'center', gap: 8 }}>
         <span style={{ fontSize: 12.5, color: T.muted, flex: 1 }}>{filtered.length} client{filtered.length > 1 ? 's' : ''}</span>
-        {([['recent', 'Récents'], ['ca', 'CA'], ['az', 'A→Z']] as [Sort, string][]).map(([k, l]) => (
+        {([['recent', 'Récents'], ['ca', 'CA'], ['az', 'A à Z']] as [Sort, string][]).map(([k, l]) => (
           <button key={k} onClick={() => setSort(k)} style={{ fontFamily: T.font, fontSize: 12.5, fontWeight: 600, padding: '6px 11px', borderRadius: 10, cursor: 'pointer',
-            background: sort === k ? T.ink : 'transparent', color: sort === k ? T.onInk : T.muted, border: `1px solid ${sort === k ? 'transparent' : 'var(--dz-line)'}` }}>{l}</button>
+            minHeight: 40, background: 'transparent', color: sort === k ? T.text : T.muted, border: 'none' }}>{l}</button>
         ))}
       </div>
 
@@ -426,7 +426,7 @@ export default function ClientsScreen() {
                 </div>
                 <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
                   {wa && <a href={wa} target="_blank" rel="noreferrer" onClick={e => e.stopPropagation()} aria-label="WhatsApp" style={circ('#25d366')}><Icon name="whatsapp" size={17} /></a>}
-                  {c.phone && <a href={`tel:${c.phone}`} onClick={e => e.stopPropagation()} aria-label="Appeler" style={circ(T.accent)}><Icon name="phone" size={17} /></a>}
+                  {c.phone && <a href={`tel:${c.phone}`} onClick={e => e.stopPropagation()} aria-label="Appeler" style={circ(T.text)}><Icon name="phone" size={17} /></a>}
                 </div>
               </div>
 
@@ -459,7 +459,7 @@ export default function ClientsScreen() {
                   </>}
                   {cOps.length > 0 && (
                     <div style={{ marginTop: ci ? 14 : 0 }}>
-                      <div style={{ fontSize: 12, color: C.muted, letterSpacing: '0.1em', marginBottom: 8, textTransform: 'uppercase' }}>Immo · Vente · Demandes</div>
+                      <div style={{ fontSize: 13, fontWeight: 560, color: C.muted, marginBottom: 8 }}>Immo · Vente · Demandes</div>
                       {cOps.map(op => {
                         const m = OP_META[op.deal_type] ?? { label: op.deal_type, icon: '•', col: C.muted };
                         const cur = op.currency === 'DZD' ? 'DA' : (op.currency || '€');
@@ -490,7 +490,7 @@ export default function ClientsScreen() {
                 return (
                   <div style={{ padding: '12px 16px 16px', borderTop: `1px solid ${C.border}`, background: C.surface2 }}>
                     {/* Historique des réservations */}
-                    <div style={{ fontSize: 12, color: C.muted, letterSpacing: '0.1em', marginBottom: 8, textTransform: 'uppercase' }}>Historique réservations ({det.bookings.length})</div>
+                    <div style={{ fontSize: 13, fontWeight: 560, color: C.muted, marginBottom: 8 }}>Historique réservations ({det.bookings.length})</div>
                     {det.bookings.length === 0 ? (
                       <div style={{ fontSize: 12, color: C.muted, marginBottom: 8 }}>Aucune réservation enregistrée.</div>
                     ) : det.bookings.map(bk => {
@@ -510,7 +510,7 @@ export default function ClientsScreen() {
                             </div>
                             <div style={{ textAlign: 'right' }}>
                               <div style={{ fontSize: 13, color: C.text, fontWeight: 600 }}>{bk.final_price != null ? fmt(bk.final_price) : '—'}</div>
-                              <span style={{ fontSize: 12, fontWeight: 700, color: stCol }}>{FR[bk.status ?? ''] ?? bk.status ?? ''}</span>
+                              <span style={{ fontSize: 12, fontWeight: 620, color: stCol }}>{FR[bk.status ?? ''] ?? bk.status ?? ''}</span>
                             </div>
                           </div>
 
@@ -566,7 +566,7 @@ export default function ClientsScreen() {
                     {/* Documents */}
                     {det.documents.length > 0 && (
                       <div style={{ marginTop: 14 }}>
-                        <div style={{ fontSize: 12, color: C.muted, letterSpacing: '0.1em', marginBottom: 8, textTransform: 'uppercase' }}>Documents ({det.documents.length})</div>
+                        <div style={{ fontSize: 13, fontWeight: 560, color: C.muted, marginBottom: 8 }}>Documents ({det.documents.length})</div>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                           {det.documents.map(doc => {
                             const lbl = doc.type === 'passport' ? '🪪 Passeport' : doc.type === 'license' ? '🚘 Permis' : doc.type === 'contract' ? '📄 Contrat' : '📎 Document';
@@ -582,7 +582,7 @@ export default function ClientsScreen() {
                                        style={{ display: 'inline-block', textDecoration: 'none' }}>
                                       <img src={doc.file_url} alt={lbl}
                                            style={{ width: 104, height: 70, objectFit: 'cover', borderRadius: 10, border: `1px solid color-mix(in srgb, ${C.blue} 33%, transparent)`, display: 'block' }} />
-                                      <span style={{ fontSize: 12, fontWeight: 700, color: C.blue, display: 'block', marginTop: 3, textAlign: 'center' }}>{lbl}</span>
+                                      <span style={{ fontSize: 12, fontWeight: 620, color: C.blue, display: 'block', marginTop: 3, textAlign: 'center' }}>{lbl}</span>
                                     </a>
                                   )
                                   : <span style={{ ...st, color: C.muted, border: `1px solid ${C.border}`, background: C.surface }}>{lbl} (sans photo)</span>}
@@ -597,12 +597,12 @@ export default function ClientsScreen() {
 
                     {/* Ajouter une pièce directement (sans le chat) → scan + rattache à la résa */}
                     <div style={{ display: 'flex', gap: 8, marginTop: 14, flexWrap: 'wrap' }}>
-                      <label style={{ fontSize: 12.5, fontWeight: 700, color: C.accent, background: `color-mix(in srgb, ${C.accent} 8%, transparent)`, border: `1px solid color-mix(in srgb, ${C.accent} 25%, transparent)`, borderRadius: 10, padding: '8px 12px', cursor: scanning === c.name ? 'wait' : 'pointer', opacity: scanning === c.name ? 0.6 : 1 }}>
+                      <label style={{ fontSize: 12.5, fontWeight: 620, color: C.accent, background: `color-mix(in srgb, ${C.accent} 8%, transparent)`, border: `1px solid color-mix(in srgb, ${C.accent} 25%, transparent)`, borderRadius: 10, padding: '8px 12px', cursor: scanning === c.name ? 'wait' : 'pointer', opacity: scanning === c.name ? 0.6 : 1 }}>
                         {scanning === c.name ? '⏳ Lecture…' : '🪪 Ajouter passeport'}
                         <input type="file" accept="image/*" style={{ display: 'none' }} disabled={scanning === c.name}
                           onChange={e => { const f = e.target.files?.[0]; if (f) void handleScan(c, f, false); e.currentTarget.value = ''; }} />
                       </label>
-                      <label style={{ fontSize: 12.5, fontWeight: 700, color: C.blue, background: `color-mix(in srgb, ${C.blue} 8%, transparent)`, border: `1px solid color-mix(in srgb, ${C.blue} 25%, transparent)`, borderRadius: 10, padding: '8px 12px', cursor: scanning === c.name ? 'wait' : 'pointer', opacity: scanning === c.name ? 0.6 : 1 }}>
+                      <label style={{ fontSize: 12.5, fontWeight: 620, color: C.blue, background: `color-mix(in srgb, ${C.blue} 8%, transparent)`, border: `1px solid color-mix(in srgb, ${C.blue} 25%, transparent)`, borderRadius: 10, padding: '8px 12px', cursor: scanning === c.name ? 'wait' : 'pointer', opacity: scanning === c.name ? 0.6 : 1 }}>
                         {scanning === c.name ? '⏳ Lecture…' : '🚘 Ajouter permis'}
                         <input type="file" accept="image/*" style={{ display: 'none' }} disabled={scanning === c.name}
                           onChange={e => { const f = e.target.files?.[0]; if (f) void handleScan(c, f, true); e.currentTarget.value = ''; }} />
@@ -620,10 +620,10 @@ export default function ClientsScreen() {
 }
 
 function circ(col: string): React.CSSProperties {
-  return { width: 38, height: 38, borderRadius: 13, display: 'flex', alignItems: 'center', justifyContent: 'center', color: col, background: `color-mix(in srgb, ${col} 13%, transparent)`, border: `1px solid color-mix(in srgb, ${col} 26%, transparent)`, textDecoration: 'none' };
+  return { width: 42, height: 42, borderRadius: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', color: col, background: 'rgba(var(--dz-ink-rgb),0.06)', textDecoration: 'none' };
 }
 function miniBtn(col: string): React.CSSProperties {
-  return { fontSize: 12.5, fontWeight: 700, color: col, background: `color-mix(in srgb, ${col} 8%, transparent)`, border: `1px solid color-mix(in srgb, ${col} 25%, transparent)`, borderRadius: 10, padding: '7px 12px', cursor: 'pointer' };
+  return { fontSize: 12.5, fontWeight: 620, color: col, background: `color-mix(in srgb, ${col} 8%, transparent)`, border: `1px solid color-mix(in srgb, ${col} 25%, transparent)`, borderRadius: 10, padding: '7px 12px', cursor: 'pointer' };
 }
 
 // ── Formulaire "Nouvelle réservation" — réutilisé fiche client (fixedClient) + global (clients picker) ──
@@ -700,7 +700,7 @@ function NewBookingForm({ cars, clients, fixedClient, saving, onCancel, onCreate
 
   return (
     <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 8, padding: '10px', background: C.bg, borderRadius: 12, border: `1px solid color-mix(in srgb, ${C.accent} 33%, transparent)` }}>
-      <div style={{ fontSize: 12.5, fontWeight: 700, color: C.accent }}>Nouvelle réservation{fixedClient ? ` — ${fixedClient.name}` : ''}</div>
+      <div style={{ fontSize: 12.5, fontWeight: 620, color: C.accent }}>Nouvelle réservation{fixedClient ? ` — ${fixedClient.name}` : ''}</div>
       {!fixedClient && (
         <label style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
           <span style={{ fontSize: 12, color: C.muted }}>Client</span>

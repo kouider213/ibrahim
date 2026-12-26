@@ -38,14 +38,14 @@ export default function ForecastScreen() {
                 const col = peak ? T.warn : now ? T.ok : T.accent;
                 return (
                   <div key={m.month} style={{ flex: 1, minWidth: 0, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', alignItems: 'center', gap: 4 }}>
-                    <span style={{ fontSize: 11, color: peak ? T.warn : T.muted, fontWeight: 700 }}>{m.count}</span>
+                    <span style={{ fontSize: 11, color: peak ? T.warn : T.muted, fontWeight: 620 }}>{m.count}</span>
                     <div style={{ width: '100%', height: Math.max(4, (m.count / maxCount) * 130), borderRadius: '6px 6px 2px 2px', background: `linear-gradient(180deg, ${col}, ${tone(col, 0.35)})`, boxShadow: peak ? `0 0 12px ${tone(col, 0.5)}` : 'none' }} />
                   </div>
                 );
               })}
             </div>
             <div style={{ display: 'flex', gap: 4, marginTop: 6 }}>
-              {f.byMonth.map((m, i) => <span key={m.month} style={{ flex: 1, minWidth: 0, textAlign: 'center', fontSize: 11, color: i === cur ? T.ok : T.muted, fontWeight: i === cur ? 800 : 500, overflow: 'hidden' }}>{SHORT[i] ?? m.month}</span>)}
+              {f.byMonth.map((m, i) => <span key={m.month} style={{ flex: 1, minWidth: 0, textAlign: 'center', fontSize: 11, color: i === cur ? T.ok : T.muted, fontWeight: i === cur ? 640 : 500, overflow: 'hidden' }}>{SHORT[i] ?? m.month}</span>)}
             </div>
             <div style={{ display: 'flex', gap: 14, marginTop: 12, fontSize: 12, color: T.muted, flexWrap: 'wrap' }}>
               <span><span style={{ color: T.warn }}>■</span> mois forts</span><span><span style={{ color: T.ok }}>■</span> ce mois-ci</span>
@@ -56,8 +56,8 @@ export default function ForecastScreen() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 8 }}>
             {next3.map(m => (
               <Card key={m.month} pad={12} accent={f.peaks.includes(m.month) ? T.warn : undefined}>
-                <div style={{ fontSize: 14, fontWeight: 700, textTransform: 'capitalize' }}>{m.month}</div>
-                <div style={{ fontSize: 22, fontWeight: 800, marginTop: 4 }}>{m.count}</div>
+                <div style={{ fontSize: 14, fontWeight: 620, textTransform: 'capitalize' }}>{m.month}</div>
+                <div style={{ fontSize: 22, fontWeight: 660, marginTop: 4 }}>{m.count}</div>
                 <div style={{ fontSize: 11.5, color: T.muted }}>résas les années passées</div>
               </Card>
             ))}

@@ -2,9 +2,12 @@
 
 > **CE FICHIER EST MIS À JOUR À CHAQUE FIN DE SESSION.**
 > Tout agent AI lit ce fichier EN PREMIER pour savoir où en est le projet.
-> Dernière mise à jour : **2026-12-20**.
+> Dernière mise à jour : **2026-12-26**.
 
 ---
+
+## ⚡ Session 2026-12-26 — Langues, Achat-revente et design de l'app (v436)
+- Voir CHANGELOG. À vérifier par Kouider sur son iPhone : le micro dans une leçon et une conversation.
 
 ## ⚡ Session 2026-12-20 — grande relecture (Telegram, FORME, app, site)
 - App v427 + backend (vidéos YouTube, réponses directes chez le vendeur, bilan de l'année) + site : voir CHANGELOG. Plus rien en attente.

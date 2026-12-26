@@ -15,9 +15,9 @@ const C = {
   text: 'var(--dz-text)', muted: 'var(--dz-muted)', font: '"Geist", Inter, -apple-system, sans-serif',
 };
 const card = { background: C.surface, border: `1px solid ${C.border}`, borderRadius: 16, padding: 14, marginBottom: 12 } as const;
-const btn = (bg: string, color = '#09090d') => ({ background: bg, color, border: 'none', borderRadius: 12, padding: '11px 14px', fontSize: 13, fontWeight: 800, cursor: 'pointer', fontFamily: C.font } as const);
+const btn = (bg: string, color = '#09090d') => ({ background: bg, color, border: 'none', borderRadius: 12, padding: '11px 14px', fontSize: 13, fontWeight: 660, cursor: 'pointer', fontFamily: C.font } as const);
 const ghost = { ...btn('rgba(var(--dz-ink-rgb),0.054)', C.text), border: `1px solid ${C.border}` } as const;
-const section = (t: string) => <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '18px 2px 10px' }}><span style={{ width: 4, height: 14, borderRadius: 2, background: C.accent }} /><span style={{ fontSize: 12.5, fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: C.muted }}>{t}</span><span style={{ flex: 1, height: 1, background: 'linear-gradient(90deg, rgba(var(--dz-ink-rgb),0.105), transparent)' }} /></div>;
+const section = (t: string) => <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '18px 2px 10px' }}><span style={{ width: 4, height: 14, borderRadius: 2, background: C.accent }} /><span style={{ fontSize: 12.5, fontWeight: 620, letterSpacing: '0.12em', textTransform: 'uppercase', color: C.muted }}>{t}</span><span style={{ flex: 1, height: 1, background: 'linear-gradient(90deg, rgba(var(--dz-ink-rgb),0.105), transparent)' }} /></div>;
 const MUSCLE: Record<string, string> = { pecs: 'Pecs', dos: 'Dos', epaules: 'Épaules', bras: 'Bras', jambes: 'Jambes', abdos: 'Abdos', cardio: 'Cardio' };
 const hm = (iso: string) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Brussels' }).replace(':', 'h');
 const dayName = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', '');
@@ -85,8 +85,8 @@ export default function SportScreen({ embedded = false, onLive }: { embedded?: b
           {/* ── Séance du jour / prochaine ── */}
           {s ? (
             <div style={{ ...card, padding: 16, background: 'linear-gradient(150deg, var(--dz-surface), var(--dz-surface) 70%)', border: `1px solid color-mix(in srgb, ${C.accent} 33%, transparent)` }}>
-              <div style={{ fontSize: 11, color: C.muted, fontWeight: 700, letterSpacing: 0.5 }}>{s.date === data.week[0]?.date ? "AUJOURD'HUI" : `PROCHAINE SÉANCE · ${dayName(s.date).toUpperCase()}`} · {hm(s.start)}–{hm(s.end)}</div>
-              <div style={{ fontSize: 30, fontWeight: 900, margin: '6px 0 2px', letterSpacing: '-0.02em' }}>{s.emoji} {s.label}</div>
+              <div style={{ fontSize: 11, color: C.muted, fontWeight: 620, letterSpacing: 0.5 }}>{s.date === data.week[0]?.date ? "AUJOURD'HUI" : `PROCHAINE SÉANCE · ${dayName(s.date).toUpperCase()}`} · {hm(s.start)}–{hm(s.end)}</div>
+              <div style={{ fontSize: 30, fontWeight: 660, margin: '6px 0 2px', letterSpacing: '-0.02em' }}>{s.emoji} {s.label}</div>
               <div style={{ fontSize: 13, color: '#e0304f' }}>{s.focus}</div>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '10px 0' }}>
                 <span style={pill}><Ico e="⏱" />~{s.estMin} min</span>
@@ -124,7 +124,7 @@ export default function SportScreen({ embedded = false, onLive }: { embedded?: b
               }}>
                 <div style={{ fontSize: 13.5, color: C.muted, textTransform: 'capitalize' }}>{dayName(w.date)}</div>
                 <div style={{ fontSize: 20, margin: '4px 0' }}>{w.status === 'done' ? '✅' : w.skip ? '😴' : w.emoji ?? '·'}</div>
-                <div style={{ fontSize: 12.5, fontWeight: 800, lineHeight: 1.15 }}>{w.skip ? 'REPOS' : w.label?.replace(' DAY', '').replace(' & MOBILITÉ', '') ?? ''}</div>
+                <div style={{ fontSize: 12.5, fontWeight: 660, lineHeight: 1.15 }}>{w.skip ? 'REPOS' : w.label?.replace(' DAY', '').replace(' & MOBILITÉ', '') ?? ''}</div>
                 {w.start && <div style={{ fontSize: 12.5, color: C.muted }}>{hm(w.start)}</div>}
               </button>
             ))}
@@ -153,7 +153,7 @@ export default function SportScreen({ embedded = false, onLive }: { embedded?: b
             <StatCard icon="🏆" value={String(data.stats.prs.length)} label="RECORDS" color={C.gold} />
           </div>
           <div style={card}>
-            <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 10 }}>Volume soulevé par semaine (kg)</div>
+            <div style={{ fontSize: 12, fontWeight: 620, marginBottom: 10 }}>Volume soulevé par semaine (kg)</div>
             <VolumeBars weeks={data.stats.weeks} />
             {data.stats.prs.length > 0 && <div style={{ marginTop: 12 }}>
               {data.stats.prs.map(p => <div key={p.ex} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, padding: '5px 0', borderTop: `1px solid ${C.border}` }}>
@@ -183,7 +183,7 @@ export default function SportScreen({ embedded = false, onLive }: { embedded?: b
       {sheet && data && (
         <div onClick={() => setSheet(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 50, display: 'flex', alignItems: 'flex-end' }}>
           <div onClick={e => e.stopPropagation()} style={{ width: '100%', background: 'var(--dz-surface)', borderRadius: '20px 20px 0 0', padding: 16, border: `1px solid ${C.border}` }}>
-            <div style={{ fontWeight: 800, marginBottom: 10, textTransform: 'capitalize' }}>{new Date(`${sheet}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
+            <div style={{ fontWeight: 660, marginBottom: 10, textTransform: 'capitalize' }}>{new Date(`${sheet}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
             {!data.week.find(w => w.date === sheet)?.start && !data.week.find(w => w.date === sheet)?.skip
               ? <div style={{ fontSize: 13, color: C.muted, marginBottom: 10 }}>Pas de créneau sport ce jour-là dans l'agenda. Demande à Dzaryx : « ajoute du sport ce jour-là à 18h ».</div>
               : <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
@@ -204,7 +204,7 @@ export default function SportScreen({ embedded = false, onLive }: { embedded?: b
       {demo && (
         <div onClick={() => setDemo(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', zIndex: 55, display: 'flex', alignItems: 'flex-end' }}>
           <div onClick={e => e.stopPropagation()} style={{ width: '100%', background: 'var(--dz-surface)', borderRadius: '20px 20px 0 0', padding: 16, border: `1px solid ${C.border}` }}>
-            <div style={{ fontSize: 18, fontWeight: 900, marginBottom: 4 }}>{demo.name}</div>
+            <div style={{ fontSize: 18, fontWeight: 660, marginBottom: 4 }}>{demo.name}</div>
             <div style={{ fontSize: 12.5, color: C.muted, marginBottom: 10 }}>{demo.sets} × {demo.reps} · repos {demo.rest ? `${demo.rest} s` : '—'} · {MUSCLE[demo.muscle]}</div>
             <ExerciseDemo e={demo} />
             <div style={{ fontSize: 12.5, color: '#e0304f', margin: '10px 0', lineHeight: 1.5 }}>💡 {demo.tip}</div>
@@ -237,12 +237,12 @@ export function ExerciseDemo({ e, height = 190 }: { e: SportExercise; height?: n
   );
 }
 
-const pill = { fontSize: 11, padding: '4px 9px', borderRadius: 999, background: 'rgba(var(--dz-ink-rgb),0.053)', fontWeight: 700 } as const;
+const pill = { fontSize: 11, padding: '4px 9px', borderRadius: 999, background: 'rgba(var(--dz-ink-rgb),0.053)', fontWeight: 620 } as const;
 
 function Toggle({ on, onChange, title, sub }: { on: boolean; onChange: (v: boolean) => void; title: string; sub: string }) {
   return (
     <div style={{ display: 'flex', gap: 12, alignItems: 'center', padding: '8px 0' }}>
-      <div style={{ flex: 1 }}><div style={{ fontSize: 13.5, fontWeight: 700 }}>{title}</div><div style={{ fontSize: 11.5, color: C.muted, marginTop: 2 }}>{sub}</div></div>
+      <div style={{ flex: 1 }}><div style={{ fontSize: 13.5, fontWeight: 620 }}>{title}</div><div style={{ fontSize: 11.5, color: C.muted, marginTop: 2 }}>{sub}</div></div>
       <button onClick={() => onChange(!on)} aria-pressed={on} style={{ width: 50, height: 28, borderRadius: 14, border: 'none', cursor: 'pointer', background: on ? C.green : 'rgba(var(--dz-ink-rgb),0.112)', position: 'relative', flexShrink: 0 }}>
         <span style={{ position: 'absolute', top: 3, left: on ? 25 : 3, width: 22, height: 22, borderRadius: '50%', background: 'var(--dz-surface)', transition: 'left .2s' }} />
       </button>
@@ -333,7 +333,7 @@ function LiveWorkout({ s, live, onChange, onQuit, onDone }: { s: SportSession; l
           strokeDasharray={2 * Math.PI * (size / 2 - 8)} strokeDashoffset={2 * Math.PI * (size / 2 - 8) * (1 - frac)} />
       </svg>
       <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-        <div style={{ fontSize: size / 4, fontWeight: 900 }}>{label}</div><div style={{ fontSize: 12, color: C.muted }}>{sub}</div>
+        <div style={{ fontSize: size / 4, fontWeight: 660 }}>{label}</div><div style={{ fontSize: 12, color: C.muted }}>{sub}</div>
       </div>
     </div>
   );
@@ -344,8 +344,8 @@ function LiveWorkout({ s, live, onChange, onQuit, onDone }: { s: SportSession; l
         <button aria-label="Fermer" style={{ ...ghost, padding: '7px 11px', fontSize: 12 }} onClick={async () => { if ((await askOk('Quitter la séance sans l\'enregistrer ?'))) onQuit(); }}>✕</button>
         <div style={{ textAlign: 'center' }}>
           <div style={{ fontFamily: 'Manrope, Inter, sans-serif', fontSize: 13.5, letterSpacing: '0.2em', color: C.accent }}>{s.emoji} {s.label}</div>
-          <div style={{ fontSize: 22, fontWeight: 900, fontVariantNumeric: 'tabular-nums' }}>{mmss(elapsed)}</div>
-          <div style={{ fontSize: 13.5, color: C.gold, fontWeight: 800 }}><Ico e="🎮" />+{100 + doneCount * 5} pts en jeu</div>
+          <div style={{ fontSize: 22, fontWeight: 660, fontVariantNumeric: 'tabular-nums' }}>{mmss(elapsed)}</div>
+          <div style={{ fontSize: 13.5, color: C.gold, fontWeight: 660 }}><Ico e="🎮" />+{100 + doneCount * 5} pts en jeu</div>
         </div>
         <button style={{ ...btn(C.green), padding: '7px 11px', fontSize: 12 }} onClick={() => setFinish(true)}>Fin ✓</button>
       </div>
@@ -362,7 +362,7 @@ function LiveWorkout({ s, live, onChange, onQuit, onDone }: { s: SportSession; l
 
       {rest ? (
         <div style={{ ...card, textAlign: 'center', padding: 24, marginTop: 10 }}>
-          <div style={{ fontSize: 12, color: C.muted, fontWeight: 700, letterSpacing: 1 }}>REPOS</div>
+          <div style={{ fontSize: 12, color: C.muted, fontWeight: 620, letterSpacing: 1 }}>REPOS</div>
           <div style={{ display: 'flex', justifyContent: 'center', margin: '14px 0' }}>
             {ring(Math.max(0, (rest.until - now) / 1000 / rest.total), 190, C.cyan, mmss(Math.ceil((rest.until - now) / 1000)), 'respire')}
           </div>
@@ -374,8 +374,8 @@ function LiveWorkout({ s, live, onChange, onQuit, onDone }: { s: SportSession; l
         </div>
       ) : e ? (
         <div style={{ ...card, marginTop: 10, padding: 16 }}>
-          <div style={{ fontSize: 11, color: C.muted, fontWeight: 700 }}>EXERCICE {live.idx + 1}/{s.exercises.length} · {MUSCLE[e.muscle]?.toUpperCase()}</div>
-          <div style={{ fontSize: 22, fontWeight: 900, margin: '4px 0 6px', lineHeight: 1.15 }}>{name}</div>
+          <div style={{ fontSize: 11, color: C.muted, fontWeight: 620 }}>EXERCICE {live.idx + 1}/{s.exercises.length} · {MUSCLE[e.muscle]?.toUpperCase()}</div>
+          <div style={{ fontSize: 22, fontWeight: 660, margin: '4px 0 6px', lineHeight: 1.15 }}>{name}</div>
           <div style={{ fontSize: 13 }}><b>{e.sets} × {e.reps}</b> · repos {e.rest ? `${e.rest} s` : '—'}</div>
           <div style={{ fontSize: 12, color: '#e0304f', margin: '8px 0', lineHeight: 1.45 }}>💡 {e.tip}</div>
           {!work && <ExerciseDemo e={e} height={150} />}
@@ -389,14 +389,14 @@ function LiveWorkout({ s, live, onChange, onQuit, onDone }: { s: SportSession; l
             <div style={{ marginTop: 14 }}>
               {sets.map((st, i) => (
                 <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 0', borderTop: `1px solid ${C.border}`, opacity: st.done ? 0.55 : 1 }}>
-                  <span style={{ width: 22, fontWeight: 800, color: C.muted }}>{i + 1}</span>
+                  <span style={{ width: 22, fontWeight: 660, color: C.muted }}>{i + 1}</span>
                   {e.timed ? (
                     <button style={{ ...ghost, flex: 1, padding: 8, fontSize: 12 }} onClick={() => { const sec = timedSec(e.reps); if (sec) { setWork({ until: Date.now() + sec * 1000, total: sec }); speak('Go !'); } }}><Ico e="▶" />Chrono {e.reps}</button>
                   ) : (<>
                     <Stepper value={st.kg} unit="kg" step={e.step && e.step > 0 ? e.step : 2.5} onChange={v => update(i, { kg: v })} />
                     <Stepper value={st.reps} unit="reps" step={1} onChange={v => update(i, { reps: v ?? 0 })} />
                   </>)}
-                  <button onClick={() => validate(i)} style={{ width: 44, height: 40, borderRadius: 12, border: 'none', cursor: 'pointer', fontSize: 18, fontWeight: 900,
+                  <button onClick={() => validate(i)} style={{ width: 44, height: 40, borderRadius: 12, border: 'none', cursor: 'pointer', fontSize: 18, fontWeight: 660,
                     background: st.done ? C.green : 'rgba(var(--dz-ink-rgb),0.075)', color: st.done ? '#ffffff' : C.text }}>✓</button>
                 </div>
               ))}
@@ -415,13 +415,13 @@ function LiveWorkout({ s, live, onChange, onQuit, onDone }: { s: SportSession; l
       {finish && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', zIndex: 50, display: 'flex', alignItems: 'flex-end' }}>
           <div style={{ width: '100%', background: 'var(--dz-surface)', borderRadius: '20px 20px 0 0', padding: 18, border: `1px solid ${C.border}` }}>
-            <div style={{ fontSize: 20, fontWeight: 900 }}><Ico e="🎉" />Séance terminée</div>
+            <div style={{ fontSize: 20, fontWeight: 660 }}><Ico e="🎉" />Séance terminée</div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, margin: '14px 0' }}>
               <StatCard icon="⏱" value={mmss(elapsed)} label="DURÉE" color={C.cyan} />
               <StatCard icon="✓" value={`${doneCount}/${allSets.length}`} label="SÉRIES" color={C.green} />
               <StatCard icon="🏋️" value={`${Math.round(volume)}`} label="KG SOULEVÉS" color={C.accent} />
             </div>
-            <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8 }}>C'était dur comment ? (1 = facile · 10 = à fond)</div>
+            <div style={{ fontSize: 13, fontWeight: 620, marginBottom: 8 }}>C'était dur comment ? (1 = facile · 10 = à fond)</div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(10, 1fr)', gap: 4 }}>
               {Array.from({ length: 10 }, (_, i) => i + 1).map(n => <button key={n} onClick={() => setRpe(n)} style={{ ...ghost, padding: '8px 0', fontSize: 12, background: rpe === n ? C.accent : 'rgba(var(--dz-ink-rgb),0.045)', color: rpe === n ? '#f2f2f5' : C.text }}>{n}</button>)}
             </div>
@@ -437,13 +437,13 @@ function LiveWorkout({ s, live, onChange, onQuit, onDone }: { s: SportSession; l
 }
 
 function Stepper({ value, unit, step, onChange }: { value: number | null; unit: string; step: number; onChange: (v: number | null) => void }) {
-  const b = { width: 30, height: 36, border: 'none', borderRadius: 9, background: 'rgba(var(--dz-ink-rgb),0.06)', color: C.text, fontSize: 17, fontWeight: 800, cursor: 'pointer' } as const;
+  const b = { width: 30, height: 36, border: 'none', borderRadius: 9, background: 'rgba(var(--dz-ink-rgb),0.06)', color: C.text, fontSize: 17, fontWeight: 660, cursor: 'pointer' } as const;
   return (
     <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 4 }}>
       <button aria-label="Retirer" style={b} onClick={() => onChange(Math.max(0, Math.round(((value ?? 0) - step) * 10) / 10))}>−</button>
       <div style={{ flex: 1, textAlign: 'center' }}>
         <input inputMode="decimal" value={value ?? ''} placeholder="—" onChange={ev => { const v = parseFloat(ev.target.value.replace(',', '.')); onChange(Number.isFinite(v) ? v : null); }}
-          style={{ width: '100%', background: 'transparent', border: 'none', color: C.text, fontSize: 17, fontWeight: 900, textAlign: 'center', fontFamily: C.font, outline: 'none' }} />
+          style={{ width: '100%', background: 'transparent', border: 'none', color: C.text, fontSize: 17, fontWeight: 660, textAlign: 'center', fontFamily: C.font, outline: 'none' }} />
         <div style={{ fontSize: 16, color: C.muted, marginTop: -2 }}>{unit}</div>
       </div>
       <button aria-label="Ajouter" style={b} onClick={() => onChange(Math.round(((value ?? 0) + step) * 10) / 10)}>+</button>

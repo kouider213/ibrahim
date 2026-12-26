@@ -346,14 +346,14 @@ export default function CarteScreen({ onAsk, onOpen, actor = 'kouider', startFul
           onAsk={onAsk} onOpen={onOpen} onRent={() => setAdding({ car: car.id })} />
       ) : car ? <>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span style={{ fontSize: 10, fontWeight: 800, color: '#fff', background: STATUS[car.status].badge, borderRadius: 6, padding: '2px 7px' }}>{STATUS[car.status].label.toUpperCase()}</span>
-          <span style={{ fontSize: 14.5, fontWeight: 800, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{car.name}</span>
+          <span style={{ fontSize: 10, fontWeight: 660, color: '#fff', background: STATUS[car.status].badge, borderRadius: 6, padding: '2px 7px' }}>{STATUS[car.status].label.toUpperCase()}</span>
+          <span style={{ fontSize: 14.5, fontWeight: 660, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{car.name}</span>
           <button aria-label="Fermer" onClick={() => choose(null)} style={{ background: 'none', border: 'none', fontSize: 16, cursor: 'pointer', color: 'var(--dz-muted)' }}>✕</button>
         </div>
         {car.booking ? (
           <div style={{ fontSize: 12.5, marginTop: 6, color: 'var(--dz-text)' }}>
             👤 <b>{car.booking.client_name}</b> · {fmtD(car.booking.start_date)} → {fmtD(car.booking.end_date)}
-            {car.due > 0 && <span style={{ color: '#b45309', fontWeight: 700 }}> · {money(car.due)} à encaisser</span>}
+            {car.due > 0 && <span style={{ color: '#b45309', fontWeight: 620 }}> · {money(car.due)} à encaisser</span>}
           </div>
         ) : <div style={{ fontSize: 12.5, marginTop: 6, color: 'var(--dz-text)' }}>{car.status === 'atelier' ? 'À l\'atelier, aucune location en cours.' : 'Au parking — prête à partir.'}</div>}
         {car.alerts.slice(0, 2).map(a => <div key={a.id} style={{ fontSize: 11.5, marginTop: 5, color: a.priority === 'HIGH' ? '#b91c1c' : '#9a3412' }}>⚠️ {a.message}</div>)}
@@ -404,7 +404,7 @@ export default function CarteScreen({ onAsk, onOpen, actor = 'kouider', startFul
       <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: 12, gap: 8 }}>
         <div style={{ minWidth: 0 }}>
           <div style={{ fontSize: 11, letterSpacing: '0.18em', color: C.accent, fontWeight: 600, textTransform: 'uppercase' }}>{demo ? 'Carte live' : 'Dzaryx · Carte live 3D'}</div>
-          <div style={{ fontSize: 24, fontWeight: 800, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{demo ? world.brand : 'Tout mon business'}</div>
+          <div style={{ fontSize: 24, fontWeight: 660, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{demo ? world.brand : 'Tout mon business'}</div>
         </div>
         <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
           {!demo && <Top onClick={() => void shareLink(pcLink, 'Carte live Dzaryx')} title="Lien pour ouvrir la carte sur le PC">🔗 PC</Top>}
@@ -415,7 +415,7 @@ export default function CarteScreen({ onAsk, onOpen, actor = 'kouider', startFul
 
       {/* Jauge de la journée */}
       {world.cars.length > 0 && <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 14, padding: '11px 13px', marginBottom: 12 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: C.muted, fontWeight: 700, letterSpacing: '0.08em', marginBottom: 7 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: C.muted, fontWeight: 620, letterSpacing: '0.08em', marginBottom: 7 }}>
           <span>{day === 0 ? 'JAUGE DE LA JOURNÉE' : `PRÉVISION — ${when.toUpperCase()}`}</span><span style={{ color: C.text }}>{out}/{world.cars.length} dehors · {Math.round(out / total * 100)}%</span>
         </div>
         <div style={{ display: 'flex', height: 9, borderRadius: 6, overflow: 'hidden', background: '#27272a' }}>
@@ -452,9 +452,9 @@ export default function CarteScreen({ onAsk, onOpen, actor = 'kouider', startFul
       {/* La carte 3D */}
       <div ref={wrap} style={mapBox}>
         <div ref={host} style={{ position: 'absolute', inset: 0, touchAction: 'none' }} />
-        {(loading || !ready) && <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', color: 'var(--dz-text)', fontSize: 13, fontWeight: 700, background: 'rgba(255,255,255,0.35)', zIndex: 2, pointerEvents: 'none' }}>Construction de la ville…</div>}
+        {(loading || !ready) && <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', color: 'var(--dz-text)', fontSize: 13, fontWeight: 620, background: 'rgba(255,255,255,0.35)', zIndex: 2, pointerEvents: 'none' }}>Construction de la ville…</div>}
         <div style={{ position: 'absolute', top: sTop, right: 8, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 5, zIndex: 3 }}>
-          {full && <button onClick={toggleFull} aria-label="Quitter le plein écran" style={{ height: 34, borderRadius: 10, border: 'none', background: '#dc2626', color: '#fff', fontSize: 12.5, fontWeight: 800, cursor: 'pointer', boxShadow: '0 2px 8px rgba(0,0,0,0.25)', padding: '0 10px', whiteSpace: 'nowrap' }}>✕ Quitter</button>}
+          {full && <button onClick={toggleFull} aria-label="Quitter le plein écran" style={{ height: 34, borderRadius: 10, border: 'none', background: '#dc2626', color: '#fff', fontSize: 12.5, fontWeight: 660, cursor: 'pointer', boxShadow: '0 2px 8px rgba(0,0,0,0.25)', padding: '0 10px', whiteSpace: 'nowrap' }}>✕ Quitter</button>}
           <MapBtn onClick={() => api.current?.zoom(1.5)}>+</MapBtn>
           <MapBtn onClick={() => api.current?.zoom(1 / 1.5)}>−</MapBtn>
           <MapBtn onClick={() => { setPick(null); api.current?.reset(); }}>⌂</MapBtn>
@@ -472,26 +472,26 @@ export default function CarteScreen({ onAsk, onOpen, actor = 'kouider', startFul
           <button onClick={() => { const v = !sound; setSound(v); setSnd(v); if (!v) hush(); else sfx.tap(); }} aria-label="Son" style={{ ...pill, background: 'rgba(var(--dz-surface-rgb),0.94)', color: 'var(--dz-text)', padding: '7px 10px' }}>{sound ? '🔊' : '🔇'}</button>
         </div>
         {/* Heure + météo réelle d'Oran */}
-        {!full && <div style={{ position: 'absolute', top: 8, left: 8, zIndex: 3, background: 'rgba(15,23,42,0.78)', color: '#fff', borderRadius: 11, padding: '5px 9px', fontSize: 12, fontWeight: 800, fontFamily: C.font, pointerEvents: 'none' }}>
+        {!full && <div style={{ position: 'absolute', top: 8, left: 8, zIndex: 3, background: 'rgba(15,23,42,0.78)', color: '#fff', borderRadius: 11, padding: '5px 9px', fontSize: 12, fontWeight: 660, fontFamily: C.font, pointerEvents: 'none' }}>
           {wxIcon(wx, clock, tz)} {wx ? `${wx.temp}° · ` : ''}{clock.toLocaleTimeString('fr-FR', { timeZone: tz, hour: '2-digit', minute: '2-digit' })}{demo ? '' : ' Oran'}
         </div>}
         {full && questsOpen && <div style={{ position: 'absolute', left: 8, right: 8, bottom: sBot(64), zIndex: 5, maxWidth: 460, margin: '0 auto', maxHeight: '60vh', overflowY: 'auto' }}>
           <Missions compact all={Q.all} done={Q.done} xp={Q.xp} streak={Q.streak} onGo={goQuest} onDone={q => Q.complete(q)} onUndo={Q.undo} />
         </div>}
         {/* Visite guidée : sous-titres */}
-        {tour && tour.steps[tour.i] && <div role="button" tabIndex={0} key={tour.i} onClick={stopTour} style={{ position: 'absolute', left: 10, right: 10, bottom: sBot(64), zIndex: 6, maxWidth: 520, margin: '0 auto', background: 'rgba(15,23,42,0.9)', color: '#fff', borderRadius: 16, padding: '12px 14px', fontFamily: C.font, fontSize: 15, fontWeight: 700, lineHeight: 1.4, boxShadow: '0 10px 30px rgba(0,0,0,.35)', animation: 'dz3T .35s ease-out', cursor: 'pointer' }}>
-          <div style={{ fontSize: 10, letterSpacing: '0.16em', color: '#a5b4fc', fontWeight: 800, marginBottom: 3 }}>VISITE GUIDÉE · {tour.i + 1}/{tour.steps.length} · toucher pour arrêter</div>
+        {tour && tour.steps[tour.i] && <div role="button" tabIndex={0} key={tour.i} onClick={stopTour} style={{ position: 'absolute', left: 10, right: 10, bottom: sBot(64), zIndex: 6, maxWidth: 520, margin: '0 auto', background: 'rgba(15,23,42,0.9)', color: '#fff', borderRadius: 16, padding: '12px 14px', fontFamily: C.font, fontSize: 15, fontWeight: 620, lineHeight: 1.4, boxShadow: '0 10px 30px rgba(0,0,0,.35)', animation: 'dz3T .35s ease-out', cursor: 'pointer' }}>
+          <div style={{ fontSize: 10, letterSpacing: '0.16em', color: '#a5b4fc', fontWeight: 660, marginBottom: 3 }}>VISITE GUIDÉE · {tour.i + 1}/{tour.steps.length} · toucher pour arrêter</div>
           {tour.steps[tour.i]!.t}
         </div>}
         {full && <div style={{ position: 'absolute', top: sTop, left: 8, zIndex: 3, background: 'rgba(15,23,42,0.82)', color: '#fff', borderRadius: 12, padding: '7px 11px', fontFamily: C.font }}>
-          <div style={{ fontSize: 10, letterSpacing: '0.16em', color: '#6ee7b7', fontWeight: 700 }}>CARTE LIVE</div>
-          <div style={{ fontSize: 15, fontWeight: 800 }}>{world.brand}</div>
-          <div style={{ fontSize: 11.5, fontWeight: 700, opacity: 0.9 }}>{wxIcon(wx, clock, tz)} {wx ? `${wx.temp}° · ` : ''}{clock.toLocaleTimeString('fr-FR', { timeZone: tz, hour: '2-digit', minute: '2-digit' })}{demo ? '' : ' Oran'}</div>
+          <div style={{ fontSize: 10, letterSpacing: '0.16em', color: '#6ee7b7', fontWeight: 620 }}>CARTE LIVE</div>
+          <div style={{ fontSize: 15, fontWeight: 660 }}>{world.brand}</div>
+          <div style={{ fontSize: 11.5, fontWeight: 620, opacity: 0.9 }}>{wxIcon(wx, clock, tz)} {wx ? `${wx.temp}° · ` : ''}{clock.toLocaleTimeString('fr-FR', { timeZone: tz, hour: '2-digit', minute: '2-digit' })}{demo ? '' : ' Oran'}</div>
           <div style={{ display: 'flex', gap: 9, fontSize: 11.5, marginTop: 3, flexWrap: 'wrap' }}>
             {(Object.keys(STATUS) as Status[]).map(k => <span key={k}><span style={{ display: 'inline-block', width: 7, height: 7, borderRadius: 4, background: STATUS[k].badge, marginRight: 4 }} />{counts[k]}</span>)}
           </div>
         </div>}
-        {day > 0 && <div role="button" tabIndex={0} onClick={() => setDay(0)} style={{ position: 'absolute', top: full ? 'calc(96px + env(safe-area-inset-top, 0px))' : 42, left: 8, zIndex: 3, background: '#4f46e5', color: '#fff', borderRadius: 12, padding: '6px 10px', fontSize: 12, fontWeight: 800, cursor: 'pointer', fontFamily: C.font, boxShadow: '0 3px 10px rgba(79,70,229,.4)' }}>
+        {day > 0 && <div role="button" tabIndex={0} onClick={() => setDay(0)} style={{ position: 'absolute', top: full ? 'calc(96px + env(safe-area-inset-top, 0px))' : 42, left: 8, zIndex: 3, background: '#4f46e5', color: '#fff', borderRadius: 12, padding: '6px 10px', fontSize: 12, fontWeight: 660, cursor: 'pointer', fontFamily: C.font, boxShadow: '0 3px 10px rgba(79,70,229,.4)' }}>
           🕒 {when.charAt(0).toUpperCase() + when.slice(1)} · revenir à aujourd'hui ✕
         </div>}
         {full && panel && !questsOpen && !tour && <div style={{ position: 'absolute', left: 8, right: 8, bottom: sBot(26), zIndex: 4, maxWidth: 460, margin: '0 auto' }}>{panel}</div>}
@@ -511,11 +511,11 @@ export default function CarteScreen({ onAsk, onOpen, actor = 'kouider', startFul
       </div>}
 
       {/* Tous les métiers */}
-      <div style={{ fontSize: 11, color: C.muted, fontWeight: 700, letterSpacing: '0.1em', margin: '6px 0 8px' }}>{demo ? 'ZONES' : 'TOUS NOS MÉTIERS'}</div>
+      <div style={{ fontSize: 11, color: C.muted, fontWeight: 620, letterSpacing: '0.1em', margin: '6px 0 8px' }}>{demo ? 'ZONES' : 'TOUS NOS MÉTIERS'}</div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 7, marginBottom: 14 }}>
         {world.zones.map(z => (
           <button key={z} onClick={() => choose({ kind: 'zone', zone: z })} style={{ textAlign: 'left', background: zone === z ? `color-mix(in srgb, ${C.accent} 9%, transparent)` : C.surface, border: `1px solid ${zone === z ? C.accent : C.border}`, borderRadius: 12, padding: '9px 10px', color: C.text, cursor: 'pointer' }}>
-            <div style={{ fontSize: 13, fontWeight: 800 }}>{ZONE_INFO[z].icon} {ZONE_INFO[z].title}</div>
+            <div style={{ fontSize: 13, fontWeight: 660 }}>{ZONE_INFO[z].icon} {ZONE_INFO[z].title}</div>
             <div style={{ fontSize: 11.5, color: C.muted, marginTop: 2 }}>{zoneCount(z, world)}</div>
           </button>
         ))}
@@ -523,7 +523,7 @@ export default function CarteScreen({ onAsk, onOpen, actor = 'kouider', startFul
 
       {demo ? (
         <a href={`https://wa.me/${FIK_WA}?text=${encodeURIComponent(`Bonjour FIK, j'ai vu la démo Carte live${demo.brand ? ` (${demo.brand})` : ''}. Je veux la même pour mon entreprise.`)}`} target="_blank" rel="noreferrer"
-          style={{ display: 'block', textAlign: 'center', background: '#22c55e', color: '#fff', fontWeight: 800, borderRadius: 12, padding: '12px 0', textDecoration: 'none', fontSize: 14 }}>
+          style={{ display: 'block', textAlign: 'center', background: '#22c55e', color: '#fff', fontWeight: 660, borderRadius: 12, padding: '12px 0', textDecoration: 'none', fontSize: 14 }}>
           💬 Je veux la même pour mon entreprise
         </a>
       ) : <>
@@ -533,9 +533,9 @@ export default function CarteScreen({ onAsk, onOpen, actor = 'kouider', startFul
         {/* Assistant */}
         <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 14, padding: '12px 13px', marginBottom: 12 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-            <div style={{ fontSize: 13, fontWeight: 800 }}>✨ Assistant {urgent > 0 && <span style={{ color: C.red, fontSize: 11 }}>· {urgent} urgent{urgent > 1 ? 's' : ''}</span>}</div>
+            <div style={{ fontSize: 13, fontWeight: 660 }}>✨ Assistant {urgent > 0 && <span style={{ color: C.red, fontSize: 11 }}>· {urgent} urgent{urgent > 1 ? 's' : ''}</span>}</div>
             <button onClick={() => onAsk('Fais-moi le briefing du jour de tout le business : départs, retours, paiements à encaisser, voitures libres à pousser, ventes, imports, immobilier, demandes du site et les urgences dans l\'ordre.')}
-              style={{ background: `color-mix(in srgb, ${C.accent} 9%, transparent)`, border: `1px solid color-mix(in srgb, ${C.accent} 27%, transparent)`, borderRadius: 9, padding: '5px 10px', cursor: 'pointer', color: C.accent, fontWeight: 700, fontSize: 11.5 }}>Briefing du jour</button>
+              style={{ background: `color-mix(in srgb, ${C.accent} 9%, transparent)`, border: `1px solid color-mix(in srgb, ${C.accent} 27%, transparent)`, borderRadius: 9, padding: '5px 10px', cursor: 'pointer', color: C.accent, fontWeight: 620, fontSize: 11.5 }}>Briefing du jour</button>
           </div>
           {reminders.length === 0 ? <div style={{ fontSize: 12, color: C.muted }}>Rien d'urgent sur le parc.</div> : reminders.slice(0, 4).map(r => (
             <div role="button" tabIndex={0} key={r.id} onClick={() => { const m = world.cars.find(x => norm(x.name) === norm(r.car_name)); if (m) choose({ kind: 'car', id: m.id }); }}
@@ -550,7 +550,7 @@ export default function CarteScreen({ onAsk, onOpen, actor = 'kouider', startFul
       </>}
 
       {adding && <AddRentals cars={cars} actor={actor} initialCar={adding.car} onClose={() => setAdding(null)} onDone={n => { say(`${n} location${n > 1 ? 's' : ''} ajoutée${n > 1 ? 's' : ''} ✓`); void load(); }} />}
-      {toast && <div style={{ position: 'fixed', left: '50%', bottom: 90, transform: 'translateX(-50%)', background: '#14141b', color: '#fff', padding: '9px 14px', borderRadius: 12, fontSize: 13, fontWeight: 700, zIndex: 1100, whiteSpace: 'nowrap', maxWidth: '92vw', overflow: 'hidden', textOverflow: 'ellipsis', boxShadow: '0 6px 20px rgba(0,0,0,.35)' }}>{toast}</div>}
+      {toast && <div style={{ position: 'fixed', left: '50%', bottom: 90, transform: 'translateX(-50%)', background: '#14141b', color: '#fff', padding: '9px 14px', borderRadius: 12, fontSize: 13, fontWeight: 620, zIndex: 1100, whiteSpace: 'nowrap', maxWidth: '92vw', overflow: 'hidden', textOverflow: 'ellipsis', boxShadow: '0 6px 20px rgba(0,0,0,.35)' }}>{toast}</div>}
     </div>
   );
 }
@@ -602,8 +602,8 @@ function ZonePanel({ zone, world, demo, when, onClose, onOpen, onAsk, onCar, onA
   } as Record<ZoneId, Array<[string, () => void]>>)[zone];
   return <>
     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-      <span style={{ fontSize: 14.5, fontWeight: 800, flex: 1 }}>{info.icon} {info.title}</span>
-      <span style={{ fontSize: 11.5, color: 'var(--dz-muted)', fontWeight: 700 }}>{zoneCount(zone, world)}</span>
+      <span style={{ fontSize: 14.5, fontWeight: 660, flex: 1 }}>{info.icon} {info.title}</span>
+      <span style={{ fontSize: 11.5, color: 'var(--dz-muted)', fontWeight: 620 }}>{zoneCount(zone, world)}</span>
       <button aria-label="Fermer" onClick={onClose} style={{ background: 'none', border: 'none', fontSize: 16, cursor: 'pointer', color: 'var(--dz-muted)' }}>✕</button>
     </div>
     <div style={{ fontSize: 12, color: 'var(--dz-muted)', marginTop: 4 }}>{info.desc}</div>
@@ -624,7 +624,7 @@ function ZonePanel({ zone, world, demo, when, onClose, onOpen, onAsk, onCar, onA
 function PcLink({ url, onCopy }: { url: string; onCopy: () => void }) {
   return (
     <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 14, padding: '12px 13px', marginBottom: 12 }}>
-      <div style={{ fontSize: 13, fontWeight: 800 }}>🖥️ Voir la carte sur ton PC</div>
+      <div style={{ fontSize: 13, fontWeight: 660 }}>🖥️ Voir la carte sur ton PC</div>
       <div style={{ fontSize: 12, color: C.muted, margin: '4px 0 8px', lineHeight: 1.4 }}>
         Ouvre ce lien sur le PC : la carte s'affiche directement en grand et se met à jour toute seule chaque minute. La 1re fois, connecte-toi avec ton mot de passe Dzaryx. Touche ⛶ pour le vrai plein écran.
       </div>
@@ -645,13 +645,13 @@ function SellOffer({ onCopy }: { onCopy: (url: string) => void }) {
   const kinds: Array<[DemoKind, string]> = [['location', 'Loueur'], ['vente', 'Vente auto'], ['garage', 'Garage'], ['immo', 'Agence immo'], ['transport', 'Transport']];
   return (
     <div style={{ background: `linear-gradient(135deg, color-mix(in srgb, ${C.gold} 8%, transparent), ${C.surface})`, border: `1px solid color-mix(in srgb, ${C.gold} 25%, transparent)`, borderRadius: 14, padding: '12px 13px' }}>
-      <div style={{ fontSize: 13, fontWeight: 800 }}>💼 Offre FIK — vendre la Carte live</div>
+      <div style={{ fontSize: 13, fontWeight: 660 }}>💼 Offre FIK — vendre la Carte live</div>
       <div style={{ fontSize: 12, color: C.muted, margin: '4px 0 8px', lineHeight: 1.4 }}>
         Une démo à leur nom, avec des données d'exemple (aucune de tes vraies données). Tu peux aussi dire à Dzaryx : « envoie la démo carte au garage X ».
       </div>
       <input value={name} onChange={e => setName(e.target.value)} placeholder="Nom de l'entreprise (ex. Garage Benali)" style={{ width: '100%', boxSizing: 'border-box', background: '#0d0d12', border: `1px solid ${C.border}`, borderRadius: 9, padding: '8px 9px', color: C.text, fontSize: 13, marginBottom: 7 }} />
       <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginBottom: 9 }}>
-        {kinds.map(([k, t]) => <button key={k} onClick={() => setKind(k)} style={{ fontSize: 11.5, fontWeight: 700, borderRadius: 16, padding: '5px 10px', cursor: 'pointer', border: `1px solid ${kind === k ? C.gold : C.border}`, background: kind === k ? `color-mix(in srgb, ${C.gold} 15%, transparent)` : 'transparent', color: C.text }}>{t}</button>)}
+        {kinds.map(([k, t]) => <button key={k} onClick={() => setKind(k)} style={{ fontSize: 11.5, fontWeight: 620, borderRadius: 16, padding: '5px 10px', cursor: 'pointer', border: `1px solid ${kind === k ? C.gold : C.border}`, background: kind === k ? `color-mix(in srgb, ${C.gold} 15%, transparent)` : 'transparent', color: C.text }}>{t}</button>)}
       </div>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
         <Btn bg={C.gold} fg="#1c1917" onClick={() => window.open(url, '_blank')}>👁️ Voir la démo</Btn>
@@ -663,13 +663,13 @@ function SellOffer({ onCopy }: { onCopy: (url: string) => void }) {
 }
 
 function Top({ onClick, title, children }: { onClick: () => void; title: string; children: ReactNode }) {
-  return <button onClick={onClick} title={title} style={{ background: `color-mix(in srgb, ${C.accent} 7%, transparent)`, border: `1px solid color-mix(in srgb, ${C.accent} 20%, transparent)`, borderRadius: 10, padding: '7px 11px', cursor: 'pointer', color: C.accent, fontWeight: 700, fontSize: 13 }}>{children}</button>;
+  return <button onClick={onClick} title={title} style={{ background: `color-mix(in srgb, ${C.accent} 7%, transparent)`, border: `1px solid color-mix(in srgb, ${C.accent} 20%, transparent)`, borderRadius: 10, padding: '7px 11px', cursor: 'pointer', color: C.accent, fontWeight: 620, fontSize: 13 }}>{children}</button>;
 }
 function MapBtn({ onClick, on, children }: { onClick: () => void; on?: boolean; children: ReactNode }) {
-  return <button onClick={onClick} style={{ width: 34, height: 34, borderRadius: 10, border: on ? '2px solid #f59e0b' : 'none', background: on ? '#fef3c7' : 'rgba(255,255,255,0.94)', color: 'var(--dz-text)', fontSize: 17, fontWeight: 800, cursor: 'pointer', boxShadow: '0 2px 8px rgba(0,0,0,0.15)' }}>{children}</button>;
+  return <button onClick={onClick} style={{ width: 34, height: 34, borderRadius: 10, border: on ? '2px solid #f59e0b' : 'none', background: on ? '#fef3c7' : 'rgba(255,255,255,0.94)', color: 'var(--dz-text)', fontSize: 17, fontWeight: 660, cursor: 'pointer', boxShadow: '0 2px 8px rgba(0,0,0,0.15)' }}>{children}</button>;
 }
 function Btn({ bg, fg, onClick, children }: { bg: string; fg: string; onClick: () => void; children: ReactNode }) {
-  return <button onClick={onClick} style={{ background: bg, color: fg, border: 'none', borderRadius: 9, padding: '7px 10px', fontSize: 11.5, fontWeight: 700, cursor: 'pointer' }}>{children}</button>;
+  return <button onClick={onClick} style={{ background: bg, color: fg, border: 'none', borderRadius: 9, padding: '7px 10px', fontSize: 11.5, fontWeight: 620, cursor: 'pointer' }}>{children}</button>;
 }
 
 const monthName = (m: string) => new Date(m + '-15T12:00:00').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
@@ -680,7 +680,7 @@ function TimeBar({ days, day, setDay, total }: { days: Array<{ d: string; dispo:
   const t = Math.max(1, total);
   return (
     <div style={{ marginTop: 11 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10.5, color: C.muted, fontWeight: 700, letterSpacing: '0.08em', marginBottom: 5 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10.5, color: C.muted, fontWeight: 620, letterSpacing: '0.08em', marginBottom: 5 }}>
         <span>🕒 BARRE DE TEMPS — TOUCHE UN JOUR</span><span>libres / {total}</span>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(14, 1fr)', gap: 3 }}>
@@ -693,8 +693,8 @@ function TimeBar({ days, day, setDay, total }: { days: Array<{ d: string; dispo:
               <div style={{ height: 34, display: 'flex', alignItems: 'flex-end', padding: '0 3px' }}>
                 <div style={{ width: '100%', height: `${Math.max(8, pct * 100)}%`, borderRadius: 3, background: full ? C.red : pct > 0.75 ? C.orange : '#ff7aa8' }} />
               </div>
-              <div style={{ fontSize: 9, fontWeight: 700, color: i === 0 ? C.accent : C.muted, lineHeight: 1.1, paddingTop: 2 }}>{i === 0 ? 'auj' : dd.toLocaleDateString('fr-FR', { weekday: 'short' }).slice(0, 3)}</div>
-              <div style={{ fontSize: 10, fontWeight: 800, color: full ? C.red : C.text, paddingBottom: 2 }}>{x.dispo}</div>
+              <div style={{ fontSize: 9, fontWeight: 620, color: i === 0 ? C.accent : C.muted, lineHeight: 1.1, paddingTop: 2 }}>{i === 0 ? 'auj' : dd.toLocaleDateString('fr-FR', { weekday: 'short' }).slice(0, 3)}</div>
+              <div style={{ fontSize: 10, fontWeight: 660, color: full ? C.red : C.text, paddingBottom: 2 }}>{x.dispo}</div>
             </button>
           );
         })}
@@ -718,7 +718,7 @@ function MoneyCard({ money, cars, month, setMonth, on, toggle, onCar, onAsk }: {
   return (
     <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 14, padding: '12px 13px', marginBottom: 12 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
-        <div style={{ fontSize: 13, fontWeight: 800, flex: 1 }}>💶 L'argent — {monthName(month)}</div>
+        <div style={{ fontSize: 13, fontWeight: 660, flex: 1 }}>💶 L'argent — {monthName(month)}</div>
         <button aria-label="Précédent" onClick={() => setMonth(shiftMonth(month, -1))} style={mbtn}>‹</button>
         <button aria-label="Suivant" onClick={() => setMonth(shiftMonth(month, 1))} style={mbtn}>›</button>
         <button onClick={toggle} style={{ ...mbtn, width: 'auto', padding: '0 9px', background: on ? '#f59e0b' : 'transparent', color: on ? '#1c1917' : C.gold, borderColor: `color-mix(in srgb, ${C.gold} 40%, transparent)` }}>{on ? '✓ Sur la carte' : 'Sur la carte'}</button>
@@ -732,28 +732,28 @@ function MoneyCard({ money, cars, month, setMonth, on, toggle, onCar, onAsk }: {
         Bénéfice = (prix client − prix propriétaire) × jours. {known ? 'Le chiffre ci-dessus ne compte que les locations où le prix propriétaire est saisi.' : 'Aucune location de ce mois n\'a de prix propriétaire : ajoute-le dans la réservation pour voir le bénéfice.'}
       </div>}
       {top.length > 0 && <div style={{ marginTop: 9 }}>
-        <div style={{ fontSize: 10.5, color: C.muted, fontWeight: 700, letterSpacing: '0.08em', marginBottom: 3 }}>CE QUI RAPPORTE</div>
+        <div style={{ fontSize: 10.5, color: C.muted, fontWeight: 620, letterSpacing: '0.08em', marginBottom: 3 }}>CE QUI RAPPORTE</div>
         {top.map(({ c, m }) => <div role="button" tabIndex={0} key={c.id} onClick={() => onCar(c.id)} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, padding: '4px 0', borderTop: `1px solid ${C.border}`, cursor: 'pointer' }}>
           <b>{c.name}</b><span>{fmtMoney(m.ca)} · {m.days} j{m.due['€'] + m.due['DA'] ? <span style={{ color: C.orange }}> · reste {fmtMoney(m.due)}</span> : ''} ›</span>
         </div>)}
       </div>}
       {asleep.length > 0 && <div style={{ marginTop: 8 }}>
-        <div style={{ fontSize: 10.5, color: C.muted, fontWeight: 700, letterSpacing: '0.08em', marginBottom: 4 }}>💤 QUI DORT (0 jour loué ce mois)</div>
+        <div style={{ fontSize: 10.5, color: C.muted, fontWeight: 620, letterSpacing: '0.08em', marginBottom: 4 }}>💤 QUI DORT (0 jour loué ce mois)</div>
         <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
           {asleep.slice(0, 12).map(({ c }) => <button key={c.id} onClick={() => onCar(c.id)} style={{ fontSize: 11.5, borderRadius: 14, padding: '4px 9px', cursor: 'pointer', border: `1px solid ${C.border}`, background: 'transparent', color: C.text }}>{c.name}</button>)}
         </div>
         <button onClick={() => onAsk(`Ces voitures n'ont aucun jour loué en ${monthName(month)} : ${asleep.map(x => x.c.name).join(', ')}. Pourquoi, et comment les louer vite (prix, pub, clients à relancer) ?`)}
-          style={{ marginTop: 7, background: `color-mix(in srgb, ${C.accent} 9%, transparent)`, border: `1px solid color-mix(in srgb, ${C.accent} 27%, transparent)`, borderRadius: 9, padding: '5px 10px', cursor: 'pointer', color: C.accent, fontWeight: 700, fontSize: 11.5 }}>✨ Comment les faire rouler ?</button>
+          style={{ marginTop: 7, background: `color-mix(in srgb, ${C.accent} 9%, transparent)`, border: `1px solid color-mix(in srgb, ${C.accent} 27%, transparent)`, borderRadius: 9, padding: '5px 10px', cursor: 'pointer', color: C.accent, fontWeight: 620, fontSize: 11.5 }}>✨ Comment les faire rouler ?</button>
       </div>}
     </div>
   );
 }
-const pill: CSSProperties = { pointerEvents: 'auto', border: 'none', borderRadius: 20, padding: '8px 13px', fontSize: 13, fontWeight: 900, cursor: 'pointer', fontFamily: C.font, boxShadow: '0 3px 10px rgba(0,0,0,.25)', whiteSpace: 'nowrap' };
-const mbtn: CSSProperties = { width: 28, height: 26, borderRadius: 8, border: `1px solid ${C.border}`, background: 'transparent', color: C.text, cursor: 'pointer', fontSize: 13, fontWeight: 800 };
+const pill: CSSProperties = { pointerEvents: 'auto', border: 'none', borderRadius: 20, padding: '8px 13px', fontSize: 13, fontWeight: 660, cursor: 'pointer', fontFamily: C.font, boxShadow: '0 3px 10px rgba(0,0,0,.25)', whiteSpace: 'nowrap' };
+const mbtn: CSSProperties = { width: 28, height: 26, borderRadius: 8, border: `1px solid ${C.border}`, background: 'transparent', color: C.text, cursor: 'pointer', fontSize: 13, fontWeight: 660 };
 function Stat({ k, v, sub, warn }: { k: string; v: string; sub?: string; warn?: boolean }) {
   return <div style={{ background: '#0d0d12', borderRadius: 10, padding: '7px 8px', minWidth: 0 }}>
-    <div style={{ fontSize: 9.5, color: C.muted, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>{k}</div>
-    <div style={{ fontSize: 14, fontWeight: 800, marginTop: 2, color: warn && k !== 'Bénéfice' ? C.orange : C.text, overflowWrap: 'anywhere' }}>{v}</div>
+    <div style={{ fontSize: 9.5, color: C.muted, fontWeight: 620, textTransform: 'uppercase', letterSpacing: '0.04em' }}>{k}</div>
+    <div style={{ fontSize: 14, fontWeight: 660, marginTop: 2, color: warn && k !== 'Bénéfice' ? C.orange : C.text, overflowWrap: 'anywhere' }}>{v}</div>
     {sub && <div style={{ fontSize: 10, color: warn ? C.orange : C.muted, marginTop: 1 }}>{sub}</div>}
   </div>;
 }

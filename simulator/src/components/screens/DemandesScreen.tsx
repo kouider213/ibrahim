@@ -5,6 +5,8 @@ import { BACKEND_URL, getToken, getSimActor } from '../../services/api.ts';
 import { SkeletonCards } from '../ui/Premium.tsx';
 import { T, Screen, PageHeader, HeadBtn, Chips, Segmented, Card, Badge, Avatar, Btn, btnStyle, Empty, Sheet, Field, inputStyle } from '../ui/Kit.tsx';
 import { Ico } from '../ui/Icon.tsx';
+import { More } from '../ui/Pro.tsx';
+import { askOk } from '../ui/Dialog.tsx';
 import { GainSheet, type GainCat, type GainRef } from './GainSheet.tsx';
 
 interface Demande {
@@ -109,7 +111,6 @@ export default function DemandesScreen() {
   const [error, setError] = useState('');
   const [filter, setFilter] = useState<'all' | Demande['source']>('all');
   const [busy, setBusy] = useState('');
-  const [confirmDel, setConfirmDel] = useState('');
   const [toast, setToast] = useState('');
   // 26/11 : réponse TikTok envoyée depuis l'app (comme WhatsApp)
   const [ttReply, setTtReply] = useState<{ d: Demande; draft: string; last: string; loading: boolean } | null>(null);
@@ -223,10 +224,9 @@ export default function DemandesScreen() {
     finally { setBusy(''); }
   };
 
-  // Suppression depuis l'app — 2 taps (window.confirm bloqué en WebView).
+  // Suppression depuis l'app (confirmée par askOk avant)
   const del = async (d: Demande) => {
-    if (confirmDel !== d.id) { setConfirmDel(d.id); setTimeout(() => setConfirmDel(c => c === d.id ? '' : c), 3000); return; }
-    setConfirmDel(''); setBusy(d.id);
+    setBusy(d.id);
     try {
       await postJson('/api/demandes/delete', { source: d.source, id: rawId(d.id) });
       showToast('Supprimé 🗑️');
@@ -344,27 +344,25 @@ export default function DemandesScreen() {
                   <div style={{ display: 'flex', gap: 8 }}>
                     {next
                       ? <Btn color={s.color} disabled={!!busy} onClick={() => void act(d, next.key, `Étape → ${next.fr} ✅`)} style={{ flex: 2 }}>{isBusy ? '⏳' : '→'} {next.fr}</Btn>
-                      : <div style={{ flex: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, fontWeight: 700, color: T.ok }}>✓ Terminé</div>}
+                      : <div style={{ flex: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, fontWeight: 620, color: T.ok }}>✓ Terminé</div>}
                     <label style={{ ...btnStyle('ghost'), flex: 1, cursor: busy ? 'wait' : 'pointer' }}>
                       <Ico e="📷" />Photo
                       <input type="file" accept="image/*" disabled={!!busy} style={{ display: 'none' }} onChange={e => { const f = e.target.files?.[0]; if (f) void addPhoto(d, f); e.currentTarget.value = ''; }} />
                     </label>
                   </div>
                 )}
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                  {d.source === 'whatsapp' && !isClosed(d) && <Btn color="#25D366" disabled={!!busy} onClick={() => void openTtReply(d)} style={{ flex: 1.2 }}><Ico e="✍️" />Répondre</Btn>}
-                  {d.client_phone && !(d.source === 'whatsapp' && getSimActor() === 'karim') && <Btn {...(d.source === 'whatsapp' && !isClosed(d) ? { variant: 'ghost' as const } : { color: '#25D366' })} onClick={() => waRelance(d)} style={{ flex: 1.2 }}><Ico e="💬" />{isStale(d) ? 'Relancer' : 'WhatsApp'}</Btn>}
-                  {d.source === 'tiktok' && d.kind !== 'comment' && !isClosed(d) && <Btn color="#e8265e" disabled={!!busy} onClick={() => void openTtReply(d)} style={{ flex: 1.2 }}><Ico e="✍️" />Répondre</Btn>}
-                  {d.source === 'tiktok' && <a href={d.fields?.video ? `https://www.tiktok.com/@fik_conciergerie/video/${d.fields.video}` : 'https://www.tiktok.com/messages'} target="_blank" rel="noopener noreferrer" style={{ ...btnStyle('ghost'), flex: 1.2, textDecoration: 'none' }}><Ico e="🎵" />Ouvrir TikTok</a>}
-                  {(d.source === 'lead' || d.source === 'whatsapp' || d.source === 'tiktok') && d.status !== 'conclu' && <Btn color={T.ok} disabled={!!busy} onClick={() => void act(d, 'conclu', 'Demande marquée conclue ✅')} style={{ flex: 1 }}>✓ Conclu</Btn>}
-                  {d.admin_path && <a href={`${SITE}${d.admin_path}`} target="_blank" rel="noopener noreferrer" style={{ ...btnStyle('ghost'), flex: 1, textDecoration: 'none' }}><Ico e="⚙️" />Gérer</a>}
-                </div>
-                <AssocBtn kind="demande" id={d.id} wide />
+                {/* 26/12 : répondre d'abord ; tout le reste (conclure, perdu, montrer, supprimer) dans « … » */}
                 <div style={{ display: 'flex', gap: 8 }}>
-                  {(d.source === 'whatsapp' || d.source === 'tiktok') && !isClosed(d) && <Btn variant="ghost" disabled={!!busy} onClick={() => void act(d, 'perdu', 'Demande marquée perdue')} style={{ flex: 1, minHeight: 40, fontSize: 13 }}>✕ Perdu</Btn>}
-                  {flow && d.status !== 'CANCELLED' && <Btn variant="ghost" disabled={!!busy} onClick={() => void act(d, 'CANCELLED', 'Demande annulée')} style={{ flex: 1, minHeight: 40, fontSize: 13 }}>✕ Annuler</Btn>}
-                  <Btn variant={confirmDel === d.id ? 'primary' : 'danger'} disabled={isBusy} onClick={() => void del(d)}
-                    style={{ flex: 1, minHeight: 40, fontSize: 13, ...(confirmDel === d.id ? { background: T.bad, color: '#fff' } : {}) }}>{confirmDel === d.id ? '⚠️ Confirmer' : '🗑️ Supprimer'}</Btn>
+                  {(d.source === 'whatsapp' || (d.source === 'tiktok' && d.kind !== 'comment')) && !isClosed(d) && <Btn variant="primary" disabled={!!busy} onClick={() => void openTtReply(d)} style={{ flex: 1 }}>Répondre</Btn>}
+                  {d.client_phone && !(d.source === 'whatsapp' && getSimActor() === 'karim') && <Btn variant="ghost" onClick={() => waRelance(d)} style={{ flex: 1 }}>{isStale(d) ? 'Relancer' : 'WhatsApp'}</Btn>}
+                  {d.source === 'tiktok' && <a href={d.fields?.video ? `https://www.tiktok.com/@fik_conciergerie/video/${d.fields.video}` : 'https://www.tiktok.com/messages'} target="_blank" rel="noopener noreferrer" style={{ ...btnStyle('ghost'), flex: 1, textDecoration: 'none' }}>Ouvrir TikTok</a>}
+                  <More title={d.client_name || d.title} disabled={!!busy} style={!d.client_phone && d.source !== 'whatsapp' && d.source !== 'tiktok' ? { marginLeft: 'auto' } : undefined} items={[
+                    (d.source === 'lead' || d.source === 'whatsapp' || d.source === 'tiktok') && d.status !== 'conclu' && { icon: 'check', label: 'Conclu', sub: 'Le client a dit oui', onClick: () => void act(d, 'conclu', 'Demande marquée conclue ✅') },
+                    (d.source === 'whatsapp' || d.source === 'tiktok') && !isClosed(d) && { icon: 'x', label: 'Perdu', sub: 'Il ne donne pas suite', onClick: () => void act(d, 'perdu', 'Demande marquée perdue') },
+                    !!d.admin_path && { icon: 'globe', label: 'Ouvrir sur le site', onClick: () => window.open(`${SITE}${d.admin_path}`, '_blank', 'noopener') },
+                    !!flow && d.status !== 'CANCELLED' && { icon: 'ban', label: 'Annuler la demande', danger: true, onClick: () => void act(d, 'CANCELLED', 'Demande annulée') },
+                    { icon: 'trash', label: 'Supprimer', danger: true, onClick: () => void askOk(`Supprimer la demande de ${d.client_name || 'ce client'} ?`).then(ok => { if (ok) void del(d); }) },
+                  ]}><AssocBtn kind="demande" id={d.id} wide /></More>
                 </div>
               </div>
             </Card>

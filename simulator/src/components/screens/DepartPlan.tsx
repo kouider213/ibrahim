@@ -37,7 +37,7 @@ export function DepartCard({ real, fm }: { real: Array<{ ym: string; v: number }
     <div className="dz-press" role="button" onClick={() => setOpen(true)} style={{ background: 'var(--dz-card)', border: '1px solid var(--dz-card-line)', borderRadius: 20, padding: 16, marginBottom: 12, cursor: 'pointer', position: 'relative', overflow: 'hidden' }}>
       <div style={{ position: 'absolute', top: -70, right: -50, width: 180, height: 180, borderRadius: '50%', background: tone(T.accent, 0.13), filter: 'blur(44px)', pointerEvents: 'none' }} />
       <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-        <div style={{ flex: 1, fontFamily: T.mono, fontSize: 11, letterSpacing: '0.08em', textTransform: 'uppercase', color: T.muted }}>Départ potentiel</div>
+        <div style={{ flex: 1, fontSize: 13, fontWeight: 560, letterSpacing: '-0.005em', color: T.muted }}>Départ potentiel</div>
         <span style={{ fontSize: 13, fontWeight: 600, color: T.text, display: 'inline-flex', alignItems: 'center', gap: 3 }}>Détails<Icon name="chevronRight" size={14} stroke={2.4} /></span>
       </div>
       <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 10, marginTop: 10 }}>
@@ -102,7 +102,7 @@ function PlanChart({ p, real, fm, simI, extra, buy }: { p: Plan; real: Array<{ y
   return (
     <div style={{ ...glass(T.accent), borderRadius: 18, padding: '12px 10px 8px', overflow: 'hidden' }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, padding: '0 4px 6px', minHeight: 34 }}>
-        {tip != null && tipYm ? <><span style={{ fontSize: 13, color: T.muted }}>{MOISL[+tipYm.slice(5, 7) - 1]} {tipYm.slice(0, 4)}</span><b style={{ fontSize: 16 }}>{fm(proj[tip] ?? 0)}</b>{simCurve && <span style={{ fontSize: 12.5, color: T.ok, fontWeight: 700 }}>simulé {fm(simCurve[tip] ?? 0)}</span>}</>
+        {tip != null && tipYm ? <><span style={{ fontSize: 13, color: T.muted }}>{MOISL[+tipYm.slice(5, 7) - 1]} {tipYm.slice(0, 4)}</span><b style={{ fontSize: 16 }}>{fm(proj[tip] ?? 0)}</b>{simCurve && <span style={{ fontSize: 12.5, color: T.ok, fontWeight: 620 }}>simulé {fm(simCurve[tip] ?? 0)}</span>}</>
           : <span style={{ fontSize: 12.5, color: T.muted, lineHeight: 1.35 }}>Glisse le doigt sur la courbe pour voir combien tu auras chaque mois.</span>}
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ display: 'block', touchAction: 'none' }}
@@ -153,7 +153,7 @@ function PlanSheet({ plan: p, onClose, onChange, real, fm }: { plan: Plan; onClo
     finally { setBusy(false); }
   };
   const move = (i: number, d: -1 | 1) => setList(l => { const c = [...l]; const j = i + d; if (j < 0 || j >= c.length) return c; [c[i], c[j]] = [c[j]!, c[i]!]; return c; });
-  const H = ({ children, right }: { children: string; right?: React.ReactNode }) => <div style={{ display: 'flex', alignItems: 'center', fontSize: 12.5, color: T.muted, fontWeight: 800, letterSpacing: '0.04em', margin: '22px 0 10px' }}><span style={{ flex: 1 }}>{children.toUpperCase()}</span>{right}</div>;
+  const H = ({ children, right }: { children: string; right?: React.ReactNode }) => <div style={{ display: 'flex', alignItems: 'center', fontSize: 12.5, color: T.muted, fontWeight: 660, letterSpacing: '0.04em', margin: '22px 0 10px' }}><span style={{ flex: 1 }}>{children.toUpperCase()}</span>{right}</div>;
   const card = (c: string): React.CSSProperties => ({ ...glass(c), borderRadius: 16, padding: 12, minWidth: 0 });
 
   return (
@@ -161,16 +161,16 @@ function PlanSheet({ plan: p, onClose, onChange, real, fm }: { plan: Plan; onClo
       <div style={{ minWidth: 0, maxWidth: '100%' }}>
       {/* 1. La date, en grand */}
       <div style={{ position: 'relative', overflow: 'hidden', borderRadius: 22, padding: 18, background: 'radial-gradient(120% 90% at 100% 0%, rgba(34,211,238,0.35), transparent 55%), linear-gradient(145deg, #0b5f8a 0%, #0b2a4a 100%)', color: '#fff' }}>
-        <div style={{ fontFamily: T.mono, fontSize: 11, letterSpacing: '0.09em', textTransform: 'uppercase', opacity: 0.75 }}>Départ réaliste</div>
+        <div style={{ fontSize: 13, fontWeight: 560, letterSpacing: '-0.005em', opacity: 0.75 }}>Départ réaliste</div>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
-          <div style={{ fontFamily: T.display, fontSize: 40, fontWeight: 700, letterSpacing: '-0.04em', lineHeight: 1.1 }}>{p.departLabel}</div>
-          {p.daysLeft != null && <span style={{ fontSize: 13, fontWeight: 800, background: 'rgba(255,255,255,0.16)', padding: '4px 10px', borderRadius: 99 }}>J-{p.daysLeft}</span>}
+          <div style={{ fontFamily: T.display, fontSize: 40, fontWeight: 620, letterSpacing: '-0.04em', lineHeight: 1.1 }}>{p.departLabel}</div>
+          {p.daysLeft != null && <span style={{ fontSize: 13, fontWeight: 660, background: 'rgba(255,255,255,0.16)', padding: '4px 10px', borderRadius: 99 }}>J-{p.daysLeft}</span>}
         </div>
         <div style={{ height: 8, borderRadius: 4, background: 'rgba(255,255,255,0.15)', marginTop: 12, overflow: 'hidden' }}><div style={{ height: '100%', width: `${p.pct}%`, background: 'linear-gradient(90deg,#22d3ee,#5fe0a8)' }} /></div>
         <div style={{ display: 'flex', fontSize: 12.5, opacity: 0.8, marginTop: 6, gap: 8 }}><span style={{ flex: 1 }}>{p.pct} % réunis</span><span>{p.totalDa ? `≈ ${(p.totalDa / 1e6).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} M DA` : ''}</span></div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 8, marginTop: 12 }}>
           {[{ l: 'Si tu gardes tout', v: p.departBest }, { l: 'Si tu dépenses plus', v: p.departSlow }].map(z => (
-            <div key={z.l} style={{ background: 'rgba(255,255,255,0.1)', borderRadius: 12, padding: '8px 10px' }}><div style={{ fontSize: 15, fontWeight: 800 }}>{z.v}</div><div style={{ fontSize: 11.5, opacity: 0.7 }}>{z.l}</div></div>
+            <div key={z.l} style={{ background: 'rgba(255,255,255,0.1)', borderRadius: 12, padding: '8px 10px' }}><div style={{ fontSize: 15, fontWeight: 660 }}>{z.v}</div><div style={{ fontSize: 11.5, opacity: 0.7 }}>{z.l}</div></div>
           ))}
         </div>
       </div>
@@ -181,12 +181,12 @@ function PlanSheet({ plan: p, onClose, onChange, real, fm }: { plan: Plan; onClo
       {p.perMonth != null && p.perMonth > 0 && <>
         <H>Ce que tu dois faire</H>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 8 }}>
-          <div style={card(T.accent)}><div style={{ fontSize: 11.5, color: T.muted, fontWeight: 600 }}>Mettre de côté</div><div style={{ fontSize: 20, fontWeight: 800 }}>{fm(p.perMonth)}<span style={{ fontSize: 12, color: T.muted }}> /mois</span></div><div style={{ fontSize: 11.5, color: T.faint }}>{fm(p.perWeek ?? 0)} par semaine, en moyenne</div></div>
+          <div style={card(T.accent)}><div style={{ fontSize: 11.5, color: T.muted, fontWeight: 600 }}>Mettre de côté</div><div style={{ fontSize: 20, fontWeight: 660 }}>{fm(p.perMonth)}<span style={{ fontSize: 12, color: T.muted }}> /mois</span></div><div style={{ fontSize: 11.5, color: T.faint }}>{fm(p.perWeek ?? 0)} par semaine, en moyenne</div></div>
           {p.thisMonth ? (() => { const tm = p.thisMonth!, ok = tm.saved >= tm.target; return (
-            <div style={card(ok ? T.ok : T.warn)}><div style={{ fontSize: 11.5, color: T.muted, fontWeight: 600 }}>Ce mois-ci</div><div style={{ fontSize: 20, fontWeight: 800, color: tm.saved < 0 ? T.bad : ok ? T.ok : T.text }}>{tm.saved < 0 ? '−' : '+'}{fm(Math.abs(tm.saved))}</div>
+            <div style={card(ok ? T.ok : T.warn)}><div style={{ fontSize: 11.5, color: T.muted, fontWeight: 600 }}>Ce mois-ci</div><div style={{ fontSize: 20, fontWeight: 660, color: tm.saved < 0 ? T.bad : ok ? T.ok : T.text }}>{tm.saved < 0 ? '−' : '+'}{fm(Math.abs(tm.saved))}</div>
               <div style={{ height: 5, borderRadius: 3, background: 'rgba(var(--dz-ink-rgb),0.08)', marginTop: 4 }}><div style={{ height: '100%', width: `${tm.target ? Math.max(0, Math.min(100, tm.saved / tm.target * 100)) : 100}%`, borderRadius: 3, background: ok ? T.ok : T.warn }} /></div>
               <div style={{ fontSize: 11.5, color: T.faint, marginTop: 3 }}>{ok ? 'dans les temps ✅' : `prévu ${fm(tm.target)}`}</div></div>); })()
-            : p.nextStep && <div style={card(T.violet)}><div style={{ fontSize: 11.5, color: T.muted, fontWeight: 600 }}>Prochaine étape</div><div style={{ fontSize: 14, fontWeight: 800, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.nextStep.icon} {p.nextStep.name}</div><div style={{ fontSize: 11.5, color: T.faint }}>encore {fm(p.nextStep.missing)}</div></div>}
+            : p.nextStep && <div style={card(T.violet)}><div style={{ fontSize: 11.5, color: T.muted, fontWeight: 600 }}>Prochaine étape</div><div style={{ fontSize: 14, fontWeight: 660, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.nextStep.icon} {p.nextStep.name}</div><div style={{ fontSize: 11.5, color: T.faint }}>encore {fm(p.nextStep.missing)}</div></div>}
         </div>
       </>}
 
@@ -195,7 +195,7 @@ function PlanSheet({ plan: p, onClose, onChange, real, fm }: { plan: Plan; onClo
       <PlanChart p={p} real={real} fm={fm} simI={simI} extra={extra} buy={sim.buy} />
 
       {/* 4. Les étapes, avec leur progression */}
-      <H right={<button onClick={() => setEdit(e => !e)} style={{ background: 'none', border: 'none', color: T.accent, fontWeight: 800, fontSize: 13, cursor: 'pointer', fontFamily: T.font, padding: 0 }}>{edit ? 'Fermer' : '✏️ Modifier'}</button>}>Les étapes</H>
+      <H right={<button onClick={() => setEdit(e => !e)} style={{ background: 'none', border: 'none', color: T.accent, fontWeight: 660, fontSize: 13, cursor: 'pointer', fontFamily: T.font, padding: 0 }}>{edit ? 'Fermer' : '✏️ Modifier'}</button>}>Les étapes</H>
       {!edit && p.steps.map((s, i) => (
         <div key={s.id} style={{ display: 'flex', gap: 10 }}>
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: 30, flexShrink: 0 }}>
@@ -236,7 +236,7 @@ function PlanSheet({ plan: p, onClose, onChange, real, fm }: { plan: Plan; onClo
         <div style={{ borderTop: `1px solid ${T.line}`, paddingTop: 10, fontSize: 14, lineHeight: 1.45 }}>
           {touched ? <>Départ <b>{simLabel}</b>{baseI !== null && simI !== null && baseI > simI ? <> · <b style={{ color: T.ok }}>{baseI - simI} mois plus tôt</b></> : baseI !== null && simI !== null && simI > baseI ? <> · <b style={{ color: T.bad }}>{simI - baseI} mois plus tard</b></> : ' · même mois'}
             {extra > 0 && <div style={{ fontSize: 12.5, color: T.muted }}>+{fm(extra)} par mois en plus</div>}
-            <button onClick={() => setSim({ pieces: 0, fik: 0, cut: 0, buy: 0 })} style={{ display: 'block', marginTop: 6, background: 'none', border: 'none', padding: 0, color: T.accent, fontWeight: 700, fontSize: 12.5, cursor: 'pointer', fontFamily: T.font }}>Remettre à zéro</button></>
+            <button onClick={() => setSim({ pieces: 0, fik: 0, cut: 0, buy: 0 })} style={{ display: 'block', marginTop: 6, background: 'none', border: 'none', padding: 0, color: T.accent, fontWeight: 620, fontSize: 12.5, cursor: 'pointer', fontFamily: T.font }}>Remettre à zéro</button></>
             : <span style={{ color: T.muted }}>Bouge un curseur : la date et la courbe verte changent tout de suite.</span>}
         </div>
       </div>
@@ -261,7 +261,7 @@ function PlanSheet({ plan: p, onClose, onChange, real, fm }: { plan: Plan; onClo
       {/* 8. Points de contrôle */}
       <H>Tes points de contrôle</H>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 8 }}>
-        {p.checkpoints.map(c => { const ok = p.have >= c.need; return <div key={c.label} style={card(ok ? T.ok : T.violet)}><div style={{ fontSize: 15, fontWeight: 800, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{fm(c.need)}</div><div style={{ fontSize: 11.5, color: T.muted }}>en {c.label}{ok ? ' ✅' : ''}</div></div>; })}
+        {p.checkpoints.map(c => { const ok = p.have >= c.need; return <div key={c.label} style={card(ok ? T.ok : T.violet)}><div style={{ fontSize: 15, fontWeight: 660, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{fm(c.need)}</div><div style={{ fontSize: 11.5, color: T.muted }}>en {c.label}{ok ? ' ✅' : ''}</div></div>; })}
       </div>
       <div style={{ fontSize: 12, color: T.faint, marginTop: 6, lineHeight: 1.4 }}>Ce que tu dois avoir à ces dates pour partir en {p.departLabel}.</div>
 
@@ -270,7 +270,7 @@ function PlanSheet({ plan: p, onClose, onChange, real, fm }: { plan: Plan; onClo
       {(allOpt ? p.options : p.options.slice(0, 5)).map((o, i) => (
         <div key={i} style={{ display: 'flex', gap: 10, padding: '10px 0', borderBottom: `1px solid ${T.line}` }}>
           <span style={{ fontSize: 20, flexShrink: 0 }}>{o.icon}</span>
-          <div style={{ minWidth: 0 }}><div style={{ fontSize: 14, fontWeight: 800 }}>{o.title}</div><div style={{ fontSize: 13, color: T.muted, lineHeight: 1.45, overflowWrap: 'anywhere' }}>{o.text}</div></div>
+          <div style={{ minWidth: 0 }}><div style={{ fontSize: 14, fontWeight: 660 }}>{o.title}</div><div style={{ fontSize: 13, color: T.muted, lineHeight: 1.45, overflowWrap: 'anywhere' }}>{o.text}</div></div>
         </div>
       ))}
       {p.options.length > 5 && <Btn variant="ghost" onClick={() => setAllOpt(v => !v)} style={{ width: '100%', marginTop: 10 }}>{allOpt ? 'Moins' : `Voir les ${p.options.length - 5} autres idées`}</Btn>}
@@ -304,9 +304,9 @@ function BizSection({ p, fm, onChange }: { p: Plan; fm: Fm; onChange: (p: Plan) 
   };
   const months = Array.from({ length: 36 }, (_, i) => ymAdd(p.now, i));
   const lab = (ym: string) => `${MOISL[+ym.slice(5, 7) - 1]} ${ym.slice(0, 4)}`;
-  const h: React.CSSProperties = { fontSize: 12.5, color: T.muted, fontWeight: 800, letterSpacing: '0.04em', margin: '22px 0 10px' };
+  const h: React.CSSProperties = { fontSize: 12.5, color: T.muted, fontWeight: 660, letterSpacing: '0.04em', margin: '22px 0 10px' };
   const inp: React.CSSProperties = { ...inputStyle, minHeight: 46, fontSize: 16, padding: '0 12px', width: '100%', boxSizing: 'border-box' };
-  const link: React.CSSProperties = { background: 'none', border: 'none', color: T.accent, fontWeight: 700, fontSize: 13, cursor: 'pointer', fontFamily: T.font, padding: '8px 0' };
+  const link: React.CSSProperties = { background: 'none', border: 'none', color: T.accent, fontWeight: 620, fontSize: 13, cursor: 'pointer', fontFamily: T.font, padding: '8px 0' };
   return (<>
     {!!p.basis?.length && <>
       <div style={h}>CETTE DATE COMPTE SUR</div>

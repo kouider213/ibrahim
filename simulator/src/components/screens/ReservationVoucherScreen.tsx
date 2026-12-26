@@ -211,7 +211,7 @@ export default function ReservationVoucherScreen() {
       <Card onClick={scanBusy ? undefined : () => scanRef.current?.click()} accent={T.accent2} style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18 }}>
         <Avatar icon={scanBusy ? '🔍' : '📷'} color={T.accent2} size={46} />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 15.5, fontWeight: 700 }}>{scanBusy ? 'Lecture du document…' : 'Scanner le passeport'}</div>
+          <div style={{ fontSize: 15.5, fontWeight: 620 }}>{scanBusy ? 'Lecture du document…' : 'Scanner le passeport'}</div>
           <div style={{ fontSize: 13, color: T.muted, marginTop: 2, lineHeight: 1.4 }}>Photo ou galerie → nom, prénom et n° remplis tout seuls</div>
         </div>
         <span style={{ color: T.accent2, fontSize: 20 }}>›</span>
@@ -245,13 +245,13 @@ export default function ReservationVoucherScreen() {
       <Card style={{ marginBottom: 16 }}>
         <Field label="Devise"><Segmented items={CURS} value={currency} onChange={setCurrency} /></Field>
         <div style={{ display: 'flex', gap: 8 }}>
-          <div style={{ flex: 1, minWidth: 0 }}><Field label="Total (facultatif)"><input value={total} onChange={e => setTotal(e.target.value)} inputMode="numeric" style={{ ...inputStyle, fontWeight: 700 }} /></Field></div>
-          <div style={{ flex: 1, minWidth: 0 }}><Field label="Acompte versé"><input value={deposit} onChange={e => setDeposit(e.target.value)} inputMode="numeric" style={{ ...inputStyle, fontWeight: 700 }} /></Field></div>
+          <div style={{ flex: 1, minWidth: 0 }}><Field label="Total (facultatif)"><input value={total} onChange={e => setTotal(e.target.value)} inputMode="numeric" style={{ ...inputStyle, fontWeight: 620 }} /></Field></div>
+          <div style={{ flex: 1, minWidth: 0 }}><Field label="Acompte versé"><input value={deposit} onChange={e => setDeposit(e.target.value)} inputMode="numeric" style={{ ...inputStyle, fontWeight: 620 }} /></Field></div>
         </div>
         {resteN != null && (
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', padding: '12px 14px', borderRadius: 13, background: tone(T.warn, 0.1), border: `1px solid ${tone(T.warn, 0.3)}` }}>
             <span style={{ color: T.muted, fontSize: 14 }}>{t('reste', lang)}</span>
-            <span style={{ fontWeight: 800, fontSize: 20, color: T.warn }}>{fmt(resteN)}</span>
+            <span style={{ fontWeight: 660, fontSize: 20, color: T.warn }}>{fmt(resteN)}</span>
           </div>
         )}
       </Card>
@@ -266,7 +266,7 @@ export default function ReservationVoucherScreen() {
 
       {history.length > 0 && (
         <div style={{ marginTop: 20 }}>
-          <SectionTitle right={<button onClick={() => setShowHist(v => !v)} style={{ background: 'none', border: 'none', color: T.accent, fontSize: 13, fontWeight: 700, cursor: 'pointer', minHeight: 40 }}>{showHist ? 'Masquer' : `Voir (${history.length})`}</button>}>Bons récents</SectionTitle>
+          <SectionTitle right={<button onClick={() => setShowHist(v => !v)} style={{ background: 'none', border: 'none', color: T.accent, fontSize: 13, fontWeight: 620, cursor: 'pointer', minHeight: 40 }}>{showHist ? 'Masquer' : `Voir (${history.length})`}</button>}>Bons récents</SectionTitle>
           {showHist && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {history.map(v => (
@@ -311,12 +311,12 @@ function VoucherCard(p: {
   const Row = ({ l, v, c }: { l: string; v: string; c?: string }) => (
     <div style={{ display: 'flex', padding: '5px 0' }}>
       <div style={{ width: 200, color: SUB, fontSize: 13 }}>{l}</div>
-      <div style={{ flex: 1, color: c || INK, fontSize: 14, fontWeight: 700 }}>{v || '—'}</div>
+      <div style={{ flex: 1, color: c || INK, fontSize: 14, fontWeight: 620 }}>{v || '—'}</div>
     </div>
   );
   const Section = ({ title, children }: { title: string; children: ReactNode }) => (
     <div style={{ background: BOX, borderRadius: 12, padding: '14px 18px', marginBottom: 12 }}>
-      <div style={{ color: GOLD, fontSize: 12, fontWeight: 800, letterSpacing: 1, marginBottom: 6 }}>{title}</div>
+      <div style={{ color: GOLD, fontSize: 12, fontWeight: 660, letterSpacing: 1, marginBottom: 6 }}>{title}</div>
       {children}
     </div>
   );
@@ -328,15 +328,15 @@ function VoucherCard(p: {
         <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
           <img src={LOGO_URL} alt="" crossOrigin="anonymous" style={{ width: 58, height: 58, objectFit: 'contain' }} />
           <div>
-            <div style={{ fontSize: 22, fontWeight: 800 }}>FIK CONCIERGERIE</div>
+            <div style={{ fontSize: 22, fontWeight: 660 }}>FIK CONCIERGERIE</div>
             <div style={{ fontSize: 11.5, color: SUB }}>Conciergerie premium · Location · Vente · Immobilier · Import — Oran, Algérie</div>
             <div style={{ fontSize: 11.5, color: SUB }}>WhatsApp +32 466 31 14 69 · fikconciergerie.com</div>
           </div>
         </div>
         {/* Titre + badge */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 22 }}>
-          <div style={{ fontSize: 20, fontWeight: 800 }}>BON DE RÉSERVATION</div>
-          <div style={{ background: GREEN, color: 'var(--dz-text)', fontSize: 12, fontWeight: 800, padding: '5px 14px', borderRadius: 20 }}>✓ CONFIRMÉ</div>
+          <div style={{ fontSize: 20, fontWeight: 660 }}>BON DE RÉSERVATION</div>
+          <div style={{ background: GREEN, color: 'var(--dz-text)', fontSize: 12, fontWeight: 660, padding: '5px 14px', borderRadius: 20 }}>✓ CONFIRMÉ</div>
         </div>
         <div style={{ display: 'flex', justifyContent: 'space-between', color: SUB, fontSize: 12.5, marginTop: 6 }}>
           <span>N° {p.ref_ || '—'}</span><span>Émis le {date}</span>

@@ -161,7 +161,7 @@ export default function SettingsScreen() {
         {/* Carte profil */}
         <div style={{ ...glass(T.accent2), borderRadius: 24, padding: 16, display: 'flex', alignItems: 'center', gap: 14, position: 'relative', overflow: 'hidden' }}>
           <div style={{ position: 'absolute', right: -50, top: -60, width: 170, height: 170, borderRadius: '50%', background: T.grad, opacity: 0.2, filter: 'blur(28px)' }} />
-          <div style={{ width: 58, height: 58, borderRadius: 20, background: T.grad, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontFamily: T.display, fontSize: 24, fontWeight: 700, letterSpacing: '-0.04em', flexShrink: 0, boxShadow: '0 10px 30px -10px rgba(139,92,246,0.7)' }}>{actor === 'houari' ? 'H' : actor === 'karim' ? assoc.name.slice(0, 2) : 'K'}</div>
+          <div style={{ width: 58, height: 58, borderRadius: 20, background: T.grad, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontFamily: T.display, fontSize: 24, fontWeight: 620, letterSpacing: '-0.04em', flexShrink: 0, boxShadow: '0 10px 30px -10px rgba(139,92,246,0.7)' }}>{actor === 'houari' ? 'H' : actor === 'karim' ? assoc.name.slice(0, 2) : 'K'}</div>
           <div style={{ flex: 1, minWidth: 0, position: 'relative' }}>
             <div style={{ fontFamily: T.display, fontSize: 20, fontWeight: 650, letterSpacing: '-0.03em' }}>{actor === 'houari' ? 'Houari' : actor === 'karim' ? assoc.name : 'Kouider'}</div>
             <div style={{ fontSize: 13, color: T.muted, marginTop: 2 }}>{actor === 'kouider' ? 'Gérant' : actor === 'karim' ? 'Associé' : 'Partenaire'} · FIK Conciergerie</div>
@@ -234,7 +234,7 @@ export default function SettingsScreen() {
 function Group({ title, foot, children }: { title?: string; foot?: string; children: React.ReactNode }) {
   return (
     <section>
-      {title && <div style={{ fontFamily: T.mono, fontSize: 11, letterSpacing: '0.12em', textTransform: 'uppercase', color: T.muted, padding: '0 6px 8px' }}>{title}</div>}
+      {title && <div style={{ fontSize: 13, fontWeight: 560, letterSpacing: '-0.005em', color: T.muted, padding: '0 6px 8px' }}>{title}</div>}
       <div style={{ ...glass(), borderRadius: 20, overflow: 'hidden' }}>{children}</div>
       {foot && <div style={{ fontSize: 12.5, color: T.faint, padding: '8px 8px 0', lineHeight: 1.45 }}>{foot}</div>}
     </section>
@@ -531,7 +531,7 @@ function AssociateAccess() {
       {pw && st && (
         <div style={{ padding: '10px 14px 14px', display: 'flex', flexDirection: 'column', gap: 8, borderTop: '1px solid var(--dz-line)' }}>
           <div style={{ fontSize: 13, color: T.muted }}>Identifiant <b style={{ color: T.text }}>{st.user}</b> · mot de passe :</div>
-          <div style={{ fontFamily: T.mono, fontSize: 20, fontWeight: 700, letterSpacing: '0.04em', userSelect: 'all' }}>{pw}</div>
+          <div style={{ fontFamily: T.mono, fontSize: 20, fontWeight: 620, letterSpacing: '0.04em', userSelect: 'all' }}>{pw}</div>
           <button onClick={() => void shareOut(shareText(st, pw))} style={{ ...btnStyle('primary'), width: '100%', minHeight: 46 }}>Renvoyer le message</button>
         </div>
       )}
@@ -565,7 +565,7 @@ function ThemePicker() {
               <div style={{ width: '100%', aspectRatio: '1 / 1.15', borderRadius: 16, background: o.bg, border: on ? `2px solid ${T.accent}` : '1px solid var(--dz-line-strong)', boxShadow: on ? `0 0 0 4px ${tone(T.accent, 0.2)}` : 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', color: o.fg, boxSizing: 'border-box' }}>
                 <Icon name={o.icon} size={22} />
               </div>
-              <span style={{ fontSize: 13, fontWeight: on ? 700 : 500, color: on ? T.text : T.muted, display: 'flex', alignItems: 'center', gap: 5 }}>
+              <span style={{ fontSize: 13, fontWeight: on ? 640 : 500, color: on ? T.text : T.muted, display: 'flex', alignItems: 'center', gap: 5 }}>
                 <span style={{ width: 16, height: 16, borderRadius: '50%', border: on ? 'none' : '1.5px solid var(--dz-line-strong)', background: on ? T.accent : 'transparent', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>{on && <Icon name="check" size={11} color="#fff" stroke={3} />}</span>
                 {o.label}
               </span>

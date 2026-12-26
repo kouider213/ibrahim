@@ -67,7 +67,7 @@ export default function NewsletterScreen() {
       </Card>
 
       <div style={{ marginTop: 18 }}>
-        <SectionTitle right={<button onClick={() => setShowList(v => !v)} style={{ background: 'none', border: 'none', color: T.accent, fontSize: 13, fontWeight: 700, cursor: 'pointer', minHeight: 40 }}>{showList ? 'Masquer' : `Voir (${subs.length})`}</button>}>Abonnés</SectionTitle>
+        <SectionTitle right={<button onClick={() => setShowList(v => !v)} style={{ background: 'none', border: 'none', color: T.accent, fontSize: 13, fontWeight: 620, cursor: 'pointer', minHeight: 40 }}>{showList ? 'Masquer' : `Voir (${subs.length})`}</button>}>Abonnés</SectionTitle>
         {showList && (
           <Card pad={0}>
             {subs.length === 0 ? (

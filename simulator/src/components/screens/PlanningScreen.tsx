@@ -103,13 +103,13 @@ export default function PlanningScreen() {
           {/* remplissage du jour */}
           <div style={{ display: 'flex', borderTop: `1px solid ${T.line}` }}>
             <div style={{ width: NAME_W, flexShrink: 0, fontSize: 11, color: T.muted, padding: '4px 8px', position: 'sticky', left: 0, background: T.surface, zIndex: 1 }}>Rempli</div>
-            {p.fill.map(f => <div key={f.d} title={`${f.busy}/${f.cars}`} style={{ width: CELL, flexShrink: 0, textAlign: 'center', fontSize: 11, fontWeight: 700, padding: '4px 0', color: f.pct >= 100 ? '#fff' : T.text, background: f.pct >= 100 ? T.bad : tone(T.accent, Math.min(0.6, f.pct / 160)) }}>{f.pct}</div>)}
+            {p.fill.map(f => <div key={f.d} title={`${f.busy}/${f.cars}`} style={{ width: CELL, flexShrink: 0, textAlign: 'center', fontSize: 11, fontWeight: 620, padding: '4px 0', color: f.pct >= 100 ? '#fff' : T.text, background: f.pct >= 100 ? T.bad : tone(T.accent, Math.min(0.6, f.pct / 160)) }}>{f.pct}</div>)}
           </div>
           {p.rows.map(r => {
             const off = r.car.available === false;
             return (
               <div key={r.car.id} style={{ display: 'flex', borderTop: `1px solid ${T.line}`, height: 34, position: 'relative', opacity: off ? 0.45 : 1 }}>
-                <div style={{ width: NAME_W, flexShrink: 0, fontSize: 11.5, fontWeight: 700, padding: '0 8px', display: 'flex', alignItems: 'center', position: 'sticky', left: 0, background: T.surface, zIndex: 1, overflow: 'hidden', whiteSpace: 'nowrap' }}>{r.car.name}</div>
+                <div style={{ width: NAME_W, flexShrink: 0, fontSize: 11.5, fontWeight: 620, padding: '0 8px', display: 'flex', alignItems: 'center', position: 'sticky', left: 0, background: T.surface, zIndex: 1, overflow: 'hidden', whiteSpace: 'nowrap' }}>{r.car.name}</div>
                 {r.segments.map(s => {
                   const a = Math.max(0, p.days.indexOf(s.start) >= 0 ? p.days.indexOf(s.start) : s.start < p.from ? 0 : -1);
                   const endIdx = p.days.indexOf(s.end) >= 0 ? p.days.indexOf(s.end) : s.end >= p.to ? p.days.length : -1;
@@ -118,7 +118,7 @@ export default function PlanningScreen() {
                   return (
                     <button key={s.id} onClick={() => setSel({ seg: s, car: r.car.name })} title={`${s.client} ${dm(s.start)} → ${dm(s.end)}`}
                       style={{ position: 'absolute', left: NAME_W + a * CELL + 1, width: (endIdx - a) * CELL - 2, top: 5, height: 24, borderRadius: 7, border: s.conflict ? `2px solid ${T.bad}` : 'none', cursor: 'pointer',
-                        background: s.hors ? `repeating-linear-gradient(45deg, ${tone(color, 0.35)} 0 6px, ${tone(color, 0.15)} 6px 12px)` : tone(color, 0.85), color: '#fff', fontSize: 11, fontWeight: 700, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis', padding: '0 6px', textAlign: 'left' }}>
+                        background: s.hors ? `repeating-linear-gradient(45deg, ${tone(color, 0.35)} 0 6px, ${tone(color, 0.15)} 6px 12px)` : tone(color, 0.85), color: '#fff', fontSize: 11, fontWeight: 620, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis', padding: '0 6px', textAlign: 'left' }}>
                       {s.hors ? 'hors dispo' : s.client.split(' ')[0]}
                     </button>
                   );

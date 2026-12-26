@@ -3,7 +3,9 @@ import { errMsg } from '../../services/errors.ts';
 import { useState, useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import PhotoGallery from '../ui/PhotoGallery.tsx';
 import { Hero, StatCard } from '../ui/Premium.tsx';
-import { Segmented, btnStyle } from '../ui/Kit.tsx';
+import { Btn, Segmented, btnStyle } from '../ui/Kit.tsx';
+import { More } from '../ui/Pro.tsx';
+import { askOk } from '../ui/Dialog.tsx';
 import { business, getOrCreateSessionId, type SiteProperty, getAssoc, apiFetch } from '../../services/api.ts';
 import { InspectionModal } from './FleetScreen.tsx';
 import { Ico, Label } from '../ui/Icon.tsx';
@@ -22,7 +24,7 @@ const C = {
   green:   '#0a9a5e',
   blue:    '#0a9a5e',
   red:     '#e0304f',
-  font:    '-apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif',
+  font:    '"Geist", Inter, -apple-system, sans-serif',
 };
 
 type Filter = 'tous' | 'location' | 'vente';
@@ -105,7 +107,6 @@ export default function ImmoProScreen({ actor = 'kouider' }: { actor?: string })
   const [form, setForm]     = useState<AddForm>(EMPTY);
   const [saving, setSaving] = useState(false);
   const [busy, setBusy]     = useState<string | null>(null);
-  const [confirmDel, setConfirmDel] = useState<string | null>(null);
   const [toast, setToast]   = useState('');
   const [inspect, setInspect] = useState<string | null>(null);
   const [photos, setPhotos] = useState<string[]>([]);
@@ -273,15 +274,15 @@ export default function ImmoProScreen({ actor = 'kouider' }: { actor?: string })
                   {!p.image_url && (TYPE_ICON[(p.type || '').toLowerCase()] ?? '🏠')}
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 15, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{propTitle(p)}</div>
+                  <div style={{ fontSize: 15, fontWeight: 620, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{propTitle(p)}</div>
                   <div style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>{loc || '—'}{p.rooms ? ` · ${p.rooms} pièces` : ''}</div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 7 }}>
-                    {!hideShare && p.solo && <span style={{ fontSize: 12, color: '#b86e00', fontWeight: 700 }}>👤 À toi seul</span>}
-                    <span style={{ fontSize: 15, fontWeight: 800, color: C.goldSoft }}>{p.price != null ? `${Number(p.price).toLocaleString('fr-FR')} ${cur}` : '—'}<span style={{ fontSize: 13.5, color: C.muted, fontWeight: 500 }}>{isVente ? '' : p.price_type === 'jour' ? '/jour' : '/mois'}</span></span>
+                    {!hideShare && p.solo && <span style={{ fontSize: 12, color: '#b86e00', fontWeight: 620 }}>👤 À toi seul</span>}
+                    <span style={{ fontSize: 15, fontWeight: 660, color: C.goldSoft }}>{p.price != null ? `${Number(p.price).toLocaleString('fr-FR')} ${cur}` : '—'}<span style={{ fontSize: 13.5, color: C.muted, fontWeight: 500 }}>{isVente ? '' : p.price_type === 'jour' ? '/jour' : '/mois'}</span></span>
                   </div>
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 5 }}>
-                  <span style={{ fontSize: 13.5, fontWeight: 700, color: sm.col, background: `color-mix(in srgb, ${sm.col} 12%, transparent)`, padding: '3px 9px', borderRadius: 20 }}>{sm.label}</span>
+                  <span style={{ fontSize: 13.5, fontWeight: 620, color: sm.col, background: `color-mix(in srgb, ${sm.col} 12%, transparent)`, padding: '3px 9px', borderRadius: 20 }}>{sm.label}</span>
                   <span style={{ fontSize: 13, color: isVente ? C.blue : C.gold }}>{isVente ? 'Vente' : 'Location'}</span>
                 </div>
               </div>
@@ -293,16 +294,17 @@ export default function ImmoProScreen({ actor = 'kouider' }: { actor?: string })
                   {p.profit != null && statusKey(p) !== 'disponible' ? `Bénéfice noté : ${p.profit} €` : p.cost != null ? `Prix proprio : ${Number(p.cost).toLocaleString('fr-FR')} ${cur}${p.price != null ? ` · marge ${Number(p.price - p.cost).toLocaleString('fr-FR')} ${cur}` : ''}` : ''}
                 </div>
               )}
-              <div style={{ display: 'flex', gap: 1, borderTop: `1px solid ${C.border}`, flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', gap: 8, padding: '0 12px 12px' }}>
                 {statusKey(p) === 'disponible'
-                  ? <ActBtn label={isVente ? '✅ Vendu' : '✅ Loué'} onClick={() => { const lk = linkOf(partners, p.id); if (lk) setSellDeal({ p, link: lk, qty: '1', total: '' }); else setDeal({ p, client: p.price != null && p.currency === 'EUR' ? String(p.price) : '', owner: p.cost != null && p.currency === 'EUR' ? String(p.cost) : '', solo: p.solo !== false }); }} disabled={busy === p.id} />
-                  : <ActBtn label="↩️ Libre" onClick={() => void setFree(p)} disabled={busy === p.id} />}
-                <ActBtn label="✏️ Modifier" onClick={() => openEdit(p)} />
-                <ActBtn label="💬 Partager" onClick={() => share(p)} />
-                <AssocBtn kind="bien" id={p.id} onDone={load} plain />
-                <ActBtn label="📷 Photos" onClick={() => openManager(p)} disabled={busy === p.id} accent />
-                <ActBtn label="État lieux" onClick={() => setInspect(propTitle(p))} />
-                <ActBtn label={confirmDel === p.id ? 'Confirmer ?' : 'Suppr.'} onClick={() => { if (confirmDel === p.id) { void del(p); setConfirmDel(null); } else { setConfirmDel(p.id); setTimeout(() => setConfirmDel(c => c === p.id ? null : c), 3000); } }} disabled={busy === p.id} danger />
+                  ? <Btn variant="ghost" onClick={() => { const lk = linkOf(partners, p.id); if (lk) setSellDeal({ p, link: lk, qty: '1', total: '' }); else setDeal({ p, client: p.price != null && p.currency === 'EUR' ? String(p.price) : '', owner: p.cost != null && p.currency === 'EUR' ? String(p.cost) : '', solo: p.solo !== false }); }} disabled={busy === p.id} style={{ flex: 1 }}>{isVente ? 'Vendu' : 'Loué'}</Btn>
+                  : <Btn variant="ghost" onClick={() => void setFree(p)} disabled={busy === p.id} style={{ flex: 1 }}>Remettre libre</Btn>}
+                <Btn variant="ghost" onClick={() => share(p)} style={{ flex: 1 }}>Partager</Btn>
+                <More title={propTitle(p)} disabled={busy === p.id} items={[
+                  { icon: 'edit', label: 'Modifier', onClick: () => openEdit(p) },
+                  { icon: 'image', label: 'Photos', onClick: () => openManager(p) },
+                  { icon: 'scan', label: 'État des lieux', onClick: () => setInspect(propTitle(p)) },
+                  { icon: 'trash', label: 'Supprimer', danger: true, onClick: () => void askOk(`Supprimer « ${propTitle(p)} » du site ?`).then(ok => { if (ok) void del(p); }) }]}>
+                  <AssocBtn kind="bien" id={p.id} onDone={load} wide /></More>
               </div>
             </div>
           );
@@ -311,7 +313,7 @@ export default function ImmoProScreen({ actor = 'kouider' }: { actor?: string })
 
       {/* Comment utiliser */}
       <div style={{ padding: '20px 18px 30px' }}>
-        <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 10 }}>Comment l'utiliser</div>
+        <div style={{ fontSize: 15, fontWeight: 660, marginBottom: 10 }}>Comment l'utiliser</div>
         <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 16, padding: '6px 14px' }}>
           {HOWTO.map((s, i) => (
             <div key={i} style={{ fontSize: 13, color: C.muted, lineHeight: 1.5, padding: '9px 0', borderBottom: i < HOWTO.length - 1 ? `1px solid ${C.border}` : 'none' }}><Label size={15} gap={9}>{s}</Label></div>
@@ -324,7 +326,7 @@ export default function ImmoProScreen({ actor = 'kouider' }: { actor?: string })
         <div style={{ position: 'absolute', inset: 0, zIndex: 30, background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(6px)', display: 'flex', alignItems: 'flex-end' }}>
           <div style={{ width: '100%', background: C.surface, borderRadius: '22px 22px 0 0', border: `1px solid ${C.border}`, padding: '20px 18px 26px', maxHeight: '88%', overflowY: 'auto' }}>
             <div style={{ width: 38, height: 4, borderRadius: 2, background: C.border, margin: '0 auto 16px' }} />
-            <div style={{ fontSize: 18, fontWeight: 800, marginBottom: 16 }}>{editId ? 'Modifier le bien' : 'Nouveau bien'}</div>
+            <div style={{ fontSize: 18, fontWeight: 660, marginBottom: 16 }}>{editId ? 'Modifier le bien' : 'Nouveau bien'}</div>
             <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
               {(['location', 'vente'] as const).map(t => (
                 <button key={t} onClick={() => setForm(s => ({ ...s, transaction: t }))} style={{ flex: 1, padding: '10px 0', borderRadius: 12, border: `1px solid ${form.transaction === t ? C.gold : C.border}`, background: form.transaction === t ? `color-mix(in srgb, ${C.gold} 11%, transparent)` : 'transparent', color: form.transaction === t ? C.goldSoft : C.muted, fontFamily: C.font, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>{t === 'location' ? 'À louer' : 'À vendre'}</button>
@@ -363,7 +365,7 @@ export default function ImmoProScreen({ actor = 'kouider' }: { actor?: string })
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 {[{ id: 'moi', name: '👤 À moi' }, ...partners.map(x => ({ id: x.id, name: `🤝 ${x.name}` })), { id: '', name: 'Autre proprio (prix fixe)' }].map(o => (
                   <button key={o.id || 'autre'} onClick={() => setForm(s => ({ ...s, owner: o.id, pct: o.id && o.id !== 'moi' ? (s.owner === o.id ? s.pct : String(partners.find(x => x.id === o.id)?.commission_pct ?? 20)) : '' }))}
-                    style={{ padding: '8px 11px', borderRadius: 20, border: `1px solid ${form.owner === o.id ? C.gold : C.border}`, background: form.owner === o.id ? `color-mix(in srgb, ${C.gold} 14%, transparent)` : C.surface2, color: form.owner === o.id ? C.gold : C.text, fontFamily: C.font, fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>{o.name}</button>
+                    style={{ padding: '8px 11px', borderRadius: 20, border: `1px solid ${form.owner === o.id ? C.gold : C.border}`, background: form.owner === o.id ? `color-mix(in srgb, ${C.gold} 14%, transparent)` : C.surface2, color: form.owner === o.id ? C.gold : C.text, fontFamily: C.font, fontSize: 13, fontWeight: 620, cursor: 'pointer' }}>{o.name}</button>
                 ))}
               </div>
             </Field>
@@ -372,7 +374,7 @@ export default function ImmoProScreen({ actor = 'kouider' }: { actor?: string })
             {(() => { const pr = Number(form.price); if (!(pr > 0)) return null; const c = form.currency === 'DZD' ? 'DA' : '€', u = form.transaction === 'vente' ? '' : form.per === 'jour' ? ' / jour' : ' / mois';
               const pct = form.owner === 'moi' ? 100 : form.owner ? Number(form.pct) : null; const own = pct != null ? pr * (1 - pct / 100) : form.cost ? Number(form.cost) : null;
               if (own == null || !Number.isFinite(own)) return null; const pn = partners.find(x => x.id === form.owner)?.name;
-              return <div style={{ margin: '-2px 0 10px', padding: '9px 12px', borderRadius: 10, background: `color-mix(in srgb, ${C.green} 10%, transparent)`, color: C.green, fontSize: 13, fontWeight: 700, lineHeight: 1.5 }}>
+              return <div style={{ margin: '-2px 0 10px', padding: '9px 12px', borderRadius: 10, background: `color-mix(in srgb, ${C.green} 10%, transparent)`, color: C.green, fontSize: 13, fontWeight: 620, lineHeight: 1.5 }}>
                 Ton bénéfice : {fmtN(pr - own)} {c}{u}{form.owner !== 'moi' && <span style={{ color: C.muted, fontWeight: 600 }}> · {pn ?? 'le proprio'} reçoit {fmtN(own)} {c}{form.owner && form.owner !== 'moi' ? ' (calculé tout seul)' : ''}</span>}
               </div>; })()}
             {!hideShare && (
@@ -401,7 +403,7 @@ export default function ImmoProScreen({ actor = 'kouider' }: { actor?: string })
 
             <div style={{ display: 'flex', gap: 10, marginTop: 8 }}>
               <button onClick={() => { setShow(false); setEditId(null); setForm(EMPTY); setPhotos([]); }} style={{ flex: 1, padding: 13, borderRadius: 13, border: `1px solid ${C.border}`, background: 'transparent', color: C.muted, fontFamily: C.font, fontSize: 14, cursor: 'pointer' }}>Annuler</button>
-              <button onClick={() => void add()} disabled={saving || !form.title.trim()} style={{ flex: 2, padding: 13, borderRadius: 13, border: 'none', background: `linear-gradient(135deg, ${C.gold}, ${C.goldSoft})`, color: 'var(--dz-text)', fontFamily: C.font, fontSize: 14, fontWeight: 700, cursor: 'pointer', opacity: saving || !form.title.trim() ? 0.5 : 1 }}>{saving ? 'Enregistrement…' : editId ? 'Enregistrer' : 'Publier sur le site'}</button>
+              <button onClick={() => void add()} disabled={saving || !form.title.trim()} style={{ flex: 2, padding: 13, borderRadius: 13, border: 'none', background: `linear-gradient(135deg, ${C.gold}, ${C.goldSoft})`, color: 'var(--dz-text)', fontFamily: C.font, fontSize: 14, fontWeight: 620, cursor: 'pointer', opacity: saving || !form.title.trim() ? 0.5 : 1 }}>{saving ? 'Enregistrement…' : editId ? 'Enregistrer' : 'Publier sur le site'}</button>
             </div>
           </div>
         </div>
@@ -410,15 +412,15 @@ export default function ImmoProScreen({ actor = 'kouider' }: { actor?: string })
       {deal && (
         <div style={{ position: 'absolute', inset: 0, zIndex: 35, background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(6px)', display: 'flex', alignItems: 'flex-end' }} onClick={() => setDeal(null)}>
           <div onClick={e => e.stopPropagation()} style={{ width: '100%', background: C.surface, borderRadius: '22px 22px 0 0', border: `1px solid ${C.border}`, padding: '20px 18px 26px' }}>
-            <div style={{ fontSize: 18, fontWeight: 800, marginBottom: 4 }}>{propTitle(deal.p)} {deal.p.transaction === 'vente' ? 'vendu' : 'loué'}</div>
+            <div style={{ fontSize: 18, fontWeight: 660, marginBottom: 4 }}>{propTitle(deal.p)} {deal.p.transaction === 'vente' ? 'vendu' : 'loué'}</div>
             <div style={{ fontSize: 13, color: C.muted, marginBottom: 14 }}>Bénéfice = prix client − prix proprio. Il est noté tout seul dans l'argent.</div>
             <div style={{ display: 'flex', gap: 8 }}>
               <Field label="Prix payé par le client (€)" flex><input inputMode="decimal" type="number" value={deal.client} onChange={e => setDeal(d => d && { ...d, client: e.target.value })} style={inp} /></Field>
               <Field label="Prix proprio (€)" flex><input inputMode="decimal" type="number" value={deal.owner} onChange={e => setDeal(d => d && { ...d, owner: e.target.value })} style={inp} /></Field>
             </div>
-            {nOrNull(deal.client) != null && <div style={{ fontSize: 14, fontWeight: 700, color: C.green, margin: '4px 0 10px' }}>Bénéfice : {Math.round(((nOrNull(deal.client) ?? 0) - (nOrNull(deal.owner) ?? 0)) * 100) / 100} €{!deal.solo && !hideShare ? ` (moitié pour ${getAssoc().name})` : ''}</div>}
+            {nOrNull(deal.client) != null && <div style={{ fontSize: 14, fontWeight: 620, color: C.green, margin: '4px 0 10px' }}>Bénéfice : {Math.round(((nOrNull(deal.client) ?? 0) - (nOrNull(deal.owner) ?? 0)) * 100) / 100} €{!deal.solo && !hideShare ? ` (moitié pour ${getAssoc().name})` : ''}</div>}
             {!hideShare && <div style={{ marginBottom: 12 }}><Segmented<'fik' | 'solo'> value={deal.solo ? 'solo' : 'fik'} onChange={x => setDeal(d => d && { ...d, solo: x === 'solo' })} items={[{ id: 'fik', label: `🤝 50/50 ${getAssoc().name}` }, { id: 'solo', label: '👤 Rien que pour moi' }]} /></div>}
-            <button onClick={() => void confirmDeal()} disabled={busy === 'deal'} style={{ width: '100%', padding: 13, borderRadius: 13, border: 'none', background: `linear-gradient(135deg, ${C.gold}, ${C.goldSoft})`, color: '#fff', fontFamily: C.font, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>{busy === 'deal' ? '…' : 'Confirmer'}</button>
+            <button onClick={() => void confirmDeal()} disabled={busy === 'deal'} style={{ width: '100%', padding: 13, borderRadius: 13, border: 'none', background: `linear-gradient(135deg, ${C.gold}, ${C.goldSoft})`, color: '#fff', fontFamily: C.font, fontSize: 14, fontWeight: 620, cursor: 'pointer' }}>{busy === 'deal' ? '…' : 'Confirmer'}</button>
           </div>
         </div>
       )}
@@ -431,13 +433,13 @@ export default function ImmoProScreen({ actor = 'kouider' }: { actor?: string })
         return (
           <div style={{ position: 'absolute', inset: 0, zIndex: 35, background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(6px)', display: 'flex', alignItems: 'flex-end' }} onClick={() => setSellDeal(null)}>
             <div onClick={e => e.stopPropagation()} style={{ width: '100%', background: C.surface, borderRadius: '22px 22px 0 0', border: `1px solid ${C.border}`, padding: '20px 18px 26px' }}>
-              <div style={{ fontSize: 18, fontWeight: 800, marginBottom: 4 }}>{propTitle(p)} {isV ? 'vendu' : 'loué'}</div>
+              <div style={{ fontSize: 18, fontWeight: 660, marginBottom: 4 }}>{propTitle(p)} {isV ? 'vendu' : 'loué'}</div>
               <div style={{ fontSize: 13, color: C.muted, marginBottom: 14 }}>Bien de {link.partner.name}{link.pct != null ? ` · ta part ${link.pct} %` : ''}. Le bénéfice est calculé et noté dans Mon argent{cur === 'DA' ? ' (DA → € au square)' : ''} ; ce qui revient à {link.partner.name} va dans « à lui donner ».</div>
               <div style={{ display: 'flex', gap: 8 }}>
                 {!isV && <Field label={`Combien de ${unit}${/[sx]$/.test(unit) ? '' : 's'}`} flex><input inputMode="decimal" type="number" value={sellDeal.qty} onChange={e => setSellDeal(d => d && { ...d, qty: e.target.value })} style={inp} /></Field>}
                 <Field label={`Total payé par le client (${cur})`} flex><input inputMode="decimal" type="number" value={sellDeal.total} onChange={e => setSellDeal(d => d && { ...d, total: e.target.value })} placeholder={fmtN(client)} style={inp} /></Field>
               </div>
-              {Number.isFinite(gain) && client > 0 && <div style={{ fontSize: 14, fontWeight: 700, color: C.green, margin: '4px 0 12px' }}>Client {fmtN(client)} {cur} · {link.partner.name} {fmtN(client - gain)} {cur} · ton bénéfice {fmtN(gain)} {cur}</div>}
+              {Number.isFinite(gain) && client > 0 && <div style={{ fontSize: 14, fontWeight: 620, color: C.green, margin: '4px 0 12px' }}>Client {fmtN(client)} {cur} · {link.partner.name} {fmtN(client - gain)} {cur} · ton bénéfice {fmtN(gain)} {cur}</div>}
               <button disabled={busy === 'deal'} onClick={async () => {
                 setBusy('deal');
                 try {
@@ -445,7 +447,7 @@ export default function ImmoProScreen({ actor = 'kouider' }: { actor?: string })
                   await business.updateProperty(p.id, { status: isV ? 'vendu' : 'loue' }).catch(() => {});
                   flash(r.text.split('\n').slice(-2).join(' · ')); setSellDeal(null); void load();
                 } catch (e) { flash(`❌ ${errMsg(e, 'Échec')}`); } finally { setBusy(null); }
-              }} style={{ width: '100%', padding: 13, borderRadius: 13, border: 'none', background: `linear-gradient(135deg, ${C.gold}, ${C.goldSoft})`, color: '#fff', fontFamily: C.font, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>{busy === 'deal' ? '…' : 'Confirmer'}</button>
+              }} style={{ width: '100%', padding: 13, borderRadius: 13, border: 'none', background: `linear-gradient(135deg, ${C.gold}, ${C.goldSoft})`, color: '#fff', fontFamily: C.font, fontSize: 14, fontWeight: 620, cursor: 'pointer' }}>{busy === 'deal' ? '…' : 'Confirmer'}</button>
             </div>
           </div>
         );
@@ -460,11 +462,6 @@ export default function ImmoProScreen({ actor = 'kouider' }: { actor?: string })
   );
 }
 
-function ActBtn({ label, onClick, disabled, accent, danger }: { label: string; onClick: () => void; disabled?: boolean; accent?: boolean; danger?: boolean }) {
-  return (
-    <button onClick={onClick} disabled={disabled} style={{ flex: 1, minHeight: 46, padding: '0 2px', border: 'none', background: 'transparent', cursor: disabled ? 'default' : 'pointer', fontFamily: C.font, fontSize: 13.5, fontWeight: 700, color: danger ? C.red : accent ? C.gold : C.text, opacity: disabled ? 0.4 : 1 }}>{label}</button>
-  );
-}
 
 function Field({ label, children, flex }: { label: string; children: ReactNode; flex?: boolean }) {
   return (

@@ -48,8 +48,8 @@ export default function AnalyseScreen() {
       right={<HeadBtn icon="↻" label="Actualiser" onClick={() => void load(true)} busy={loading} />} />}>
       {loading && !a ? <SkeletonCards count={4} /> : !a ? <Empty icon="📡" title="Analyse indisponible" text={err || 'Réessaie dans un instant.'} /> : <>
         {/* Mon avis */}
-        <div style={{ borderRadius: 24, padding: '16px 18px', marginBottom: 18, color: '#fff', background: 'linear-gradient(145deg, #2442ff 0%, #2a1878 100%)', boxShadow: '0 20px 40px -24px rgba(36,66,255,0.7)' }}>
-          <div style={{ fontFamily: T.mono, fontSize: 11, letterSpacing: '0.09em', textTransform: 'uppercase', opacity: 0.75 }}>💬 Mon avis</div>
+        <div style={{ borderRadius: 24, padding: '16px 18px', marginBottom: 18, color: T.text, background: 'var(--dz-card)', border: '1px solid var(--dz-card-line)' }}>
+          <div style={{ fontSize: 13, fontWeight: 560, letterSpacing: '-0.005em', opacity: 0.75 }}>💬 Mon avis</div>
           <div style={{ fontSize: 14.5, lineHeight: 1.55, marginTop: 8, whiteSpace: 'pre-wrap' }}>{avis === null ? 'Je réfléchis…' : avis || 'Avis pas disponible pour le moment (les calculs ci-dessous restent justes).'}</div>
         </div>
 
@@ -60,7 +60,7 @@ export default function AnalyseScreen() {
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <span style={{ fontSize: 22 }}>{o.icon}</span>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 14.5, fontWeight: 700, color: T.text }}>{o.title}</div>
+                  <div style={{ fontSize: 14.5, fontWeight: 620, color: T.text }}>{o.title}</div>
                   <div style={{ fontSize: 12.5, color: T.muted, marginTop: 2 }}>{o.now} → <b style={{ color: T.text }}>{o.target}</b>{o.by ? ` · ${o.by}` : ''}</div>
                 </div>
                 {o.pct != null && <b style={{ fontSize: 15, color: toneC(o.tone) }}>{o.pct} %</b>}
@@ -80,18 +80,18 @@ export default function AnalyseScreen() {
           const rows: Array<[keyof typeof sim, string, number, number, string]> = [['pieces', 'Pièces de snus en plus / jour', 0, 15, 'pcs'], ['cut', 'Dépenses en moins / mois', 0, 800, '€'], ['fik', 'Jours de location FIK en plus / mois', 0, 60, 'j'], ['extra', 'Autre revenu en plus / mois', 0, 1000, '€']];
           return (
             <div style={{ ...glass(T.violet), borderRadius: 22, padding: 16, marginBottom: 20 }}>
-              <div style={{ fontSize: 15, fontWeight: 800 }}>🧪 Et si… (simulateur de départ)</div>
+              <div style={{ fontSize: 15, fontWeight: 660 }}>🧪 Et si… (simulateur de départ)</div>
               <div style={{ fontSize: 12.5, color: T.muted, marginTop: 2 }}>Bouge les curseurs : même calcul que ton plan de départ.</div>
               {rows.map(([k, l, min, max, u]) => (
                 <div key={k} style={{ marginTop: 12 }}>
                   <div style={{ display: 'flex', fontSize: 13 }}><span style={{ flex: 1 }}>{l}</span><b>+{sim[k]} {u}</b></div>
-                  <input type="range" min={min} max={max} step={k === 'cut' || k === 'extra' ? 50 : 1} value={sim[k]} onChange={e => setSim({ ...sim, [k]: Number(e.target.value) })} style={{ width: '100%', touchAction: 'none', accentColor: T.violet }} />
+                  <input type="range" min={min} max={max} step={k === 'cut' || k === 'extra' ? 50 : 1} value={sim[k]} onChange={e => setSim({ ...sim, [k]: Number(e.target.value) })} style={{ width: '100%', touchAction: 'none', accentColor: T.accent }} />
                 </div>
               ))}
               <div style={{ marginTop: 12, padding: '12px 14px', borderRadius: 16, background: 'rgba(var(--dz-ink-rgb),0.05)' }}>
                 <div style={{ fontSize: 12.5, color: T.muted }}>+{Math.round(perMonth)} € par mois →</div>
-                <div style={{ fontSize: 20, fontWeight: 800, color: T.text, marginTop: 2 }}>Départ {label}</div>
-                <div style={{ fontSize: 13, color: gain && gain > 0 ? T.ok : T.muted, fontWeight: 700, marginTop: 2 }}>{gain && gain > 0 ? `${gain} mois plus tôt que ${x.departLabel}` : `Aujourd'hui : ${x.departLabel}`}</div>
+                <div style={{ fontSize: 20, fontWeight: 660, color: T.text, marginTop: 2 }}>Départ {label}</div>
+                <div style={{ fontSize: 13, color: gain && gain > 0 ? T.ok : T.muted, fontWeight: 620, marginTop: 2 }}>{gain && gain > 0 ? `${gain} mois plus tôt que ${x.departLabel}` : `Aujourd'hui : ${x.departLabel}`}</div>
               </div>
             </div>);
         })()}
@@ -110,7 +110,7 @@ export default function AnalyseScreen() {
                 <span style={{ fontSize: 20 }}>{o.icon}</span>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 13.5, color: T.text, fontWeight: 600 }}><span style={{ color: T.faint }}>{a.options.indexOf(o) + 1}. </span>Si {o.si.charAt(0).toLowerCase() + o.si.slice(1)}</div>
-                  <div style={{ fontSize: 14, color: T.ok, fontWeight: 700, marginTop: 4 }}>→ {o.alors}</div>
+                  <div style={{ fontSize: 14, color: T.ok, fontWeight: 620, marginTop: 4 }}>→ {o.alors}</div>
                   {o.auLieu && <div style={{ fontSize: 12.5, color: T.muted, marginTop: 2 }}>au lieu de {o.auLieu}</div>}
                   <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
                     {o.gain && <Badge color={T.ok}>{o.gain}</Badge>}

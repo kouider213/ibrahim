@@ -74,7 +74,7 @@ export function GainSheet({ cat: cat0, ref0, onClose, onSaved }: { cat: GainCat;
     finally { setBusy(false); }
   };
   const ok = cat === 'appartement' ? Number(f.client) > 0 && Number(f.owner || 0) <= Number(f.client) : Number(f.amount) > 0;
-  const chip = (on: boolean) => ({ flexShrink: 0, padding: '8px 12px', borderRadius: 12, border: `1.5px solid ${on ? T.accent : T.line}`, background: on ? tone(T.accent, 0.14) : 'transparent', color: T.text, fontSize: 13.5, fontWeight: 700, fontFamily: T.font, cursor: 'pointer' } as const);
+  const chip = (on: boolean) => ({ flexShrink: 0, padding: '8px 12px', borderRadius: 12, border: `1.5px solid ${on ? T.accent : T.line}`, background: on ? tone(T.accent, 0.14) : 'transparent', color: T.text, fontSize: 13.5, fontWeight: 620, fontFamily: T.font, cursor: 'pointer' } as const);
 
   return (
     <Sheet title="💰 Tu as gagné combien ?" subtitle={ref0 ? `Lié à : ${ref0.title ?? 'la demande'}` : 'Ça va dans MON ARGENT (privé)'} onClose={onClose}
@@ -92,7 +92,7 @@ export function GainSheet({ cat: cat0, ref0, onClose, onSaved }: { cat: GainCat;
       </> : <Field label={cat === 'vente-voiture' ? 'Ce que tu as gagné sur la vente (€)' : 'Montant gagné (€)'}><input inputMode="decimal" value={f.amount} onChange={e => setF(s => ({ ...s, amount: e.target.value.replace(',', '.') }))} style={inputStyle} /></Field>}
 
       {cat !== 'autre' && !ref0 && <>
-        <div style={{ fontSize: 12.5, fontWeight: 700, color: T.muted, margin: '4px 0 7px' }}>LIÉ À (demande, lead, bien du site) — facultatif</div>
+        <div style={{ fontSize: 12.5, fontWeight: 620, color: T.muted, margin: '4px 0 7px' }}>LIÉ À (demande, lead, bien du site) — facultatif</div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 210, overflowY: 'auto', marginBottom: 12 }}>
           <button onClick={() => setRef(null)} style={{ ...chip(!ref), textAlign: 'left' }}>Rien</button>
           {links.map(l => (

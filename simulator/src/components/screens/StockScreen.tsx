@@ -47,7 +47,7 @@ export function ProdTag({ p, small }: { p: Pick<Prod, 'brand' | 'name' | 'points
   const c = p.color ?? T.accent, dark = lum(c) < 0.6;
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, flexShrink: 0 }}>
-      <span style={{ fontFamily: T.mono, fontSize: 11, fontWeight: 700, letterSpacing: '0.06em', color: dark ? '#ffffff' : '#0b0b0c', background: c, boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.28)', padding: small ? '3px 6px' : '3px 7px', borderRadius: 6 }}>{p.brand}</span>
+      <span style={{ fontFamily: T.mono, fontSize: 11, fontWeight: 620, letterSpacing: '0.06em', color: dark ? '#ffffff' : '#0b0b0c', background: c, boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.28)', padding: small ? '3px 6px' : '3px 7px', borderRadius: 6 }}>{p.brand}</span>
       {p.points ? <><span className="dz-num" style={{ fontSize: small ? 13.5 : 15, fontWeight: 600, letterSpacing: '-0.02em', color: T.text }}>{p.points}</span><Points n={p.points} color={c} /></> : <span style={{ fontSize: small ? 13 : 15, fontWeight: 600, letterSpacing: '-0.015em', color: T.text, whiteSpace: 'nowrap' }}>{p.name}</span>}
     </span>
   );
@@ -168,7 +168,7 @@ export default function StockScreen() {
             <div style={{ marginTop: 10 }}><LinkBtn color={T.accent} onClick={copyCart}>📋 Copier la liste pour le fournisseur</LinkBtn></div>
           </> : <div style={{ fontSize: 13.5, color: T.muted, lineHeight: 1.5 }}>{o.counted ? 'Rien d\'urgent : ton stock couvre le prochain cycle.' : 'Compte ton stock pour avoir une commande conseillée modèle par modèle.'}</div>}
           {o.reorder.swaps.length > 0 && <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--dz-line)' }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: T.muted, marginBottom: 6, letterSpacing: '0.04em' }}>EN ATTENDANT, PROPOSE PLUTÔT</div>
+            <div style={{ fontSize: 12, fontWeight: 620, color: T.muted, marginBottom: 6, letterSpacing: '0.04em' }}>EN ATTENDANT, PROPOSE PLUTÔT</div>
             {o.reorder.swaps.map(w => <div key={w.pid} style={{ fontSize: 13, color: T.text, lineHeight: 1.6 }}>🔁 {w.label} → {w.with.join(' / ')}</div>)}
           </div>}
           {o.rhythm.last && <div style={{ fontSize: 12, color: T.faint, marginTop: 10 }}>Dernière commande le {dm(o.rhythm.last)} · tous les {o.rhythm.every} j</div>}
@@ -312,7 +312,7 @@ export default function StockScreen() {
         <Sheet title="🧾 Nouvelle facture" subtitle="Les quantités et prix de ta facture fournisseur" onClose={() => setSheet('')}
           footer={<Btn variant="primary" disabled={busy} onClick={() => void post('/api/mon-argent/stock/order', { d: ord.d, lines: Object.entries(ord.lines).filter(([, l]) => Number(l.qty) > 0).map(([pid, l]) => ({ pid, qty: Number(l.qty), unit: Number(l.unit) })), shipping: Number(ord.shipping || 0), taxes: Number(ord.taxes || 0), total: Number(ord.total || 0) }, '✅ Facture ajoutée (stock + coût mis à jour)')} style={{ width: '100%' }}>{busy ? '…' : 'Enregistrer la facture'}</Btn>}>
           <Field label="Date de la facture"><input type="date" value={ord.d} onChange={e => setOrd(v => ({ ...v, d: e.target.value }))} style={inputStyle} /></Field>
-          <div style={{ fontSize: 12, color: T.muted, fontWeight: 800, margin: '8px 0 6px' }}>QUANTITÉ · PRIX DE LA PIÈCE</div>
+          <div style={{ fontSize: 12, color: T.muted, fontWeight: 660, margin: '8px 0 6px' }}>QUANTITÉ · PRIX DE LA PIÈCE</div>
           {prods.map(p => (
             <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
               <div style={{ flex: 1, minWidth: 0 }}><ProdTag p={p} small /></div>
@@ -331,7 +331,7 @@ export default function StockScreen() {
         <Sheet title="📷 Facture lue" subtitle="Vérifie les lignes avant d'enregistrer. Un modèle inconnu est ajouté à ton catalogue." onClose={() => { setSheet(''); setScan(null); }}
           footer={<Btn variant="primary" disabled={busy} onClick={() => void saveScan()} style={{ width: '100%' }}>{busy ? '…' : `Enregistrer ${scan.lignes.reduce((s, l) => s + (Number(l.qty) || 0), 0)} pièces`}</Btn>}>
           <Field label="Date de la facture"><input type="date" value={scan.d} onChange={e => setScan(v => v && { ...v, d: e.target.value })} style={inputStyle} /></Field>
-          <div style={{ fontSize: 12, color: T.muted, fontWeight: 800, margin: '8px 0 6px' }}>PRODUIT · QTÉ · MONTANT</div>
+          <div style={{ fontSize: 12, color: T.muted, fontWeight: 660, margin: '8px 0 6px' }}>PRODUIT · QTÉ · MONTANT</div>
           {scan.lignes.map((l, i) => {
             const set = (k: keyof ScanLine, v: string) => setScan(s => s && { ...s, lignes: s.lignes.map((x, j) => j === i ? { ...x, [k]: v } : x) });
             return (

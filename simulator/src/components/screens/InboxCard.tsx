@@ -100,7 +100,7 @@ function Card({ it, onGone, onToast }: { it: Item; onGone: (id: string) => void;
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <span style={{ width: 38, height: 38, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 19, background: tone(ch.color, 0.14), flexShrink: 0 }}>{it.kind === 'booking' ? '📅' : ch.icon}</span>
         <div style={{ flex: 1, minWidth: 0 }} role="button" onClick={() => openClient({ name: it.name, phone: it.phone ?? null })}>
-          <div style={{ fontSize: 15, fontWeight: 750, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.name}</div>
+          <div style={{ fontSize: 15, fontWeight: 620, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.name}</div>
           <div style={{ fontSize: 12, color: T.muted }}>{it.meta ?? ch.label}{it.kind !== 'rel' ? ` · ${ago(it.at)}` : ''}{it.lang ? ` · ${it.lang}` : ''}</div>
         </div>
         {it.phone && <a href={`tel:${it.phone.replace(/[^\d+]/g, '')}`} onClick={e => e.stopPropagation()} style={{ width: 36, height: 36, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none', background: 'var(--dz-card)', border: '1px solid var(--dz-card-line)', fontSize: 16 }}>📞</a>}

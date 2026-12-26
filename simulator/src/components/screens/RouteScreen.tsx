@@ -95,11 +95,11 @@ export default function RouteScreen() {
       <video ref={videoRef} playsInline muted style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: on ? 1 : 0.15 }} />
       <div style={{ position: 'absolute', top: 16, left: 16, right: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
         <div style={{ background: C.glass, border: `1px solid ${over ? C.red : C.border}`, borderRadius: 16, padding: '10px 16px', minWidth: 110 }}>
-          <div style={{ fontSize: 44, fontWeight: 800, lineHeight: 1, color: over ? C.red : C.text }}>{kmh ?? '—'}</div>
+          <div style={{ fontSize: 44, fontWeight: 660, lineHeight: 1, color: over ? C.red : C.text }}>{kmh ?? '—'}</div>
           <div style={{ fontSize: 12, color: C.muted }}>km/h (GPS)</div>
         </div>
         {limit != null && (
-          <div style={{ width: 76, height: 76, borderRadius: '50%', background: 'var(--dz-surface)', border: '9px solid #e11d2a', display: 'grid', placeItems: 'center', color: '#111', fontSize: 28, fontWeight: 800 }}>{limit}</div>
+          <div style={{ width: 76, height: 76, borderRadius: '50%', background: 'var(--dz-surface)', border: '9px solid #e11d2a', display: 'grid', placeItems: 'center', color: '#111', fontSize: 28, fontWeight: 660 }}>{limit}</div>
         )}
       </div>
       <div style={{ position: 'absolute', left: 16, right: 16, bottom: 20, display: 'grid', gap: 10 }}>
@@ -114,7 +114,7 @@ export default function RouteScreen() {
             en cas de freinage brutal (images envoyées sur Telegram).
           </div>
         )}
-        <button onClick={on ? stop : start} style={{ padding: '16px 0', borderRadius: 16, border: 'none', fontSize: 17, fontWeight: 700, color: '#04070d', background: on ? C.red : C.cyan }}>
+        <button onClick={on ? stop : start} style={{ padding: '16px 0', borderRadius: 16, border: 'none', fontSize: 17, fontWeight: 620, color: '#04070d', background: on ? C.red : C.cyan }}>
           {on ? '⏹ Arrêter' : '▶ Démarrer la route'}
         </button>
       </div>

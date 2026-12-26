@@ -86,7 +86,7 @@ export default function NexusDeck({ online, busy, onSay, flash }: {
       {/* Horloge + voyant */}
       <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: 12 }}>
         <div>
-          <div style={{ fontFamily: 'Manrope, Inter, sans-serif', fontSize: 30, fontWeight: 700, color: 'var(--dz-text)', letterSpacing: '0.04em', lineHeight: 1, textShadow: '0 0 18px rgba(47,91,255,0.158)' }}>
+          <div style={{ fontFamily: 'Manrope, Inter, sans-serif', fontSize: 30, fontWeight: 620, color: 'var(--dz-text)', letterSpacing: '0.04em', lineHeight: 1, textShadow: '0 0 18px rgba(47,91,255,0.158)' }}>
             {now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
             <span style={{ fontSize: 14, color: C.accent, marginLeft: 3 }}>{String(now.getSeconds()).padStart(2, '0')}</span>
           </div>
@@ -172,7 +172,7 @@ function Info({ label, value, sub }: { label: string; value: string; sub: string
   return (
     <div style={{ padding: '10px 11px', borderRadius: 12, background: 'rgba(var(--dz-surface-rgb),0.6)', border: `1px solid ${C.border}`, minWidth: 0 }}>
       <div style={{ fontFamily: 'Manrope, Inter, sans-serif', fontSize: 12.5, letterSpacing: '0.2em', color: C.muted, marginBottom: 6 }}>{label}</div>
-      <div style={{ fontFamily: 'Manrope, Inter, sans-serif', fontSize: 18, fontWeight: 700, color: 'var(--dz-text)' }}>{value}</div>
+      <div style={{ fontFamily: 'Manrope, Inter, sans-serif', fontSize: 18, fontWeight: 620, color: 'var(--dz-text)' }}>{value}</div>
       <div style={{ fontSize: 13.5, color: C.muted, marginTop: 4, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sub}</div>
     </div>
   );

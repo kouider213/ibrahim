@@ -2,11 +2,14 @@ import { askText, askOk } from '../ui/Dialog.tsx';
 import { errMsg } from '../../services/errors.ts';
 import { useState, useEffect, useCallback } from 'react';
 import { business, type ProspectRow, type ProspectsOverview } from '../../services/api.ts';
-import { Hero, StatCard, SkeletonCards, SearchPill } from '../ui/Premium.tsx';
+import { Hero, SkeletonCards, SearchPill } from '../ui/Premium.tsx';
+import { T } from '../ui/Kit.tsx';
+import { StatStrip } from '../ui/Pro.tsx';
 import { Ico, Label } from '../ui/Icon.tsx';
+import { miniBtn } from '../ui/Kit.tsx';
 
 const C = {
-  bg: 'var(--dz-bg)', surface: 'var(--dz-surface)', border: 'rgba(var(--dz-ink-rgb),0.16)',
+  bg: 'var(--dz-bg)', surface: 'var(--dz-card)', border: 'var(--dz-card-line)',
   accent: '#2f5bff', gold: '#b86e00', blue: '#2f5bff', wa: '#25d366', red: '#e0304f', text: 'var(--dz-text)', muted: 'var(--dz-muted)',
   font: '"Geist", Inter, -apple-system, sans-serif',
 };
@@ -35,7 +38,7 @@ const FILTERS: Array<{ id: Filter; label: string }> = [
 ];
 
 const MODES: Array<{ id: 'sites' | 'conciergerie' | 'both'; label: string }> = [
-  { id: 'sites', label: '🌐 Sites web' }, { id: 'conciergerie', label: '🏨 Conciergerie' }, { id: 'both', label: 'Les deux' },
+  { id: 'sites', label: 'Sites web' }, { id: 'conciergerie', label: 'Conciergerie' }, { id: 'both', label: 'Les deux' },
 ];
 
 const fmtDate = (iso: string | null) => iso ? new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' }) : '—';
@@ -51,7 +54,7 @@ function openDevis(p: ProspectRow, onOpen?: (page: string) => void) {
   } catch { /* stockage indisponible : la page Devis s'ouvre vide */ }
   onOpen?.('devis');
 }
-const btn = (bg: string, color: string) => ({ background: bg, color, border: 'none', borderRadius: 9, minHeight: 38, padding: '8px 12px', fontSize: 13, fontWeight: 600, cursor: 'pointer' } as const);
+const btn = miniBtn;
 
 export default function DemarchageScreen({ onOpen }: { onOpen?: (page: string) => void }) {
   const [data, setData] = useState<ProspectsOverview | null>(null);
@@ -106,49 +109,39 @@ export default function DemarchageScreen({ onOpen }: { onOpen?: (page: string) =
       </div>
 
       {loading ? <SkeletonCards count={5} /> : !data ? (
-        <div style={{ textAlign: 'center', padding: 30, color: C.muted, fontSize: 13 }}>Impossible de charger le démarchage. <button onClick={() => { setLoading(true); void load(); }} style={btn('rgba(var(--dz-ink-rgb),0.072)', C.text)}>Réessayer</button></div>
+        <div style={{ textAlign: 'center', padding: 30, color: C.muted, fontSize: 13.5 }}>Impossible de charger le démarchage. <button onClick={() => { setLoading(true); void load(); }} style={btn('rgba(var(--dz-ink-rgb),0.072)', C.text)}>Réessayer</button></div>
       ) : (<>
         {/* Chiffres */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 7, marginBottom: 14 }}>
-          <StatCard icon="📤" value={String(st?.sent ?? 0)} label="MAILS ENVOYÉS" />
-          <StatCard icon="📅" value={String(st?.sent_today ?? 0)} label="AUJOURD'HUI" color="#2f5bff" />
-          <StatCard icon="📩" value={String(st?.replies ?? 0)} label="RÉPONSES" color={C.gold} />
-          <StatCard icon="🔗" value={String(st?.linkedin_todo ?? 0)} label="DÉCIDEURS" color={C.blue} />
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 7, marginTop: -7, marginBottom: 14 }}>
-          <StatCard icon="👀" value={String(st?.visits ?? 0)} label="ONT VISITÉ LE SITE" color={C.accent} />
-          <StatCard icon="🔁" value={String(st?.followups ?? 0)} label="RELANCES" color="#2f5bff" />
-          <StatCard icon="💬" value={String(st?.whatsapp_todo ?? 0)} label="WHATSAPP" color={C.wa} />
-        </div>
+        <StatStrip items={[{ label: 'Mails envoyés', value: st?.sent ?? 0 }, { label: 'Aujourd\'hui', value: st?.sent_today ?? 0 }, { label: 'Réponses', value: st?.replies ?? 0, color: st?.replies ? T.ok : undefined }]} />
+        <StatStrip items={[{ label: 'Ont visité', value: st?.visits ?? 0 }, { label: 'Relances', value: st?.followups ?? 0 }, { label: 'WhatsApp', value: st?.whatsapp_todo ?? 0 }, { label: 'Décideurs', value: st?.linkedin_todo ?? 0 }]} />
 
         {/* Pilote automatique */}
         {ap && (
-          <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 14, padding: 13, marginBottom: 14 }}>
+          <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 18, padding: 15, marginBottom: 14 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 14, fontWeight: 700 }}><Label size={16}>{ap.enabled ? '✅ Démarchage auto actif' : '⏸️ Démarchage auto en pause'}</Label></div>
-                <div style={{ fontSize: 11.5, color: C.muted, marginTop: 2 }}>Chaque jour à 10h (Oran) · {ap.per_day} mail{ap.per_day > 1 ? 's' : ''} par jour{(data.mode ?? 'sites') !== 'sites' ? ' + 1 grand compte' : ''}</div>
+                <div style={{ fontSize: 15, fontWeight: 620 }}><Label size={16}>{ap.enabled ? '✅ Démarchage auto actif' : '⏸️ Démarchage auto en pause'}</Label></div>
+                <div style={{ fontSize: 12.5, color: C.muted, marginTop: 2 }}>Chaque jour à 10h (Oran) · {ap.per_day} mail{ap.per_day > 1 ? 's' : ''} par jour{(data.mode ?? 'sites') !== 'sites' ? ' + 1 grand compte' : ''}</div>
               </div>
               <button onClick={() => act(() => business.prospectsAutopilot({ enabled: !ap.enabled }), ap.enabled ? 'Démarchage mis en pause' : 'Démarchage réactivé')}
                 style={btn(ap.enabled ? 'rgba(224,48,79,0.15)' : 'rgba(47,91,255,0.18)', ap.enabled ? C.red : C.accent)}>{ap.enabled ? 'Pause' : 'Activer'}</button>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 11 }}>
-              <span style={{ fontSize: 12, color: C.muted }}>Mails par jour</span>
+              <span style={{ fontSize: 14, color: C.muted, flex: 1 }}>Mails par jour</span>
               <button aria-label="Retirer" disabled={ap.per_day <= 1} onClick={() => act(() => business.prospectsAutopilot({ per_day: ap.per_day - 1 }), `${ap.per_day - 1} mails/jour`)} style={btn('rgba(var(--dz-ink-rgb),0.054)', C.text)}>−</button>
-              <span style={{ fontSize: 15, fontWeight: 800, minWidth: 20, textAlign: 'center' }}>{ap.per_day}</span>
+              <span style={{ fontSize: 15, fontWeight: 620, minWidth: 20, textAlign: 'center' }}>{ap.per_day}</span>
               <button aria-label="Ajouter" disabled={ap.per_day >= 15} onClick={() => act(() => business.prospectsAutopilot({ per_day: ap.per_day + 1 }), `${ap.per_day + 1} mails/jour`)} style={btn('rgba(var(--dz-ink-rgb),0.054)', C.text)}>+</button>
-              <div style={{ flex: 1 }} />
-              <button onClick={() => act(() => business.prospectsRun(), '🚀 Lancé — récap en notification dans quelques minutes')} style={btn(C.accent, '#ffffff')}><Ico e="🚀" />Lancer maintenant</button>
             </div>
-            <div style={{ fontSize: 12, color: C.muted, marginTop: 12, marginBottom: 6 }}>Qui démarcher ?</div>
+            <button onClick={() => act(() => business.prospectsRun(), 'Lancé, je te préviens dans quelques minutes')} style={{ ...btn(C.accent, '#ffffff'), width: '100%', minHeight: 46, marginTop: 12 }}>Lancer maintenant</button>
+            <div style={{ fontSize: 13, color: C.muted, marginTop: 12, marginBottom: 6 }}>Qui démarcher ?</div>
             <div style={{ display: 'flex', gap: 6 }}>
               {MODES.map(m => {
                 const on = (data.mode ?? 'sites') === m.id;
                 return <button key={m.id} onClick={() => !on && act(() => business.prospectsAutopilot({ mode: m.id }), `Mode : ${m.label}`)}
-                  style={{ ...btn(on ? 'rgba(47,91,255,0.18)' : 'rgba(var(--dz-ink-rgb),0.054)', on ? C.accent : C.text), flex: 1, border: on ? `1px solid ${C.accent}` : '1px solid transparent' }}><Label size={15}>{m.label}</Label></button>;
+                  style={{ ...btn(on ? 'rgba(47,91,255,0.18)' : 'rgba(var(--dz-ink-rgb),0.054)', on ? C.accent : C.text), flex: 1, padding: '0 6px', whiteSpace: 'nowrap', justifyContent: 'center', ...(on ? { background: T.ink, color: T.onInk } : {}) }}>{m.label}</button>;
               })}
             </div>
-            <div style={{ fontSize: 11.5, color: C.muted, marginTop: 8, lineHeight: 1.45 }}>
+            <div style={{ fontSize: 12.5, color: C.muted, marginTop: 8, lineHeight: 1.45 }}>
               {(data.mode ?? 'sites') === 'conciergerie'
                 ? 'Entreprises et partenaires FIK Conciergerie, mail avec le lien du site.'
                 : 'Commerces SANS site web (Google Maps) : le 1er mail propose une démo gratuite. La démo est faite et envoyée seulement s\'ils répondent oui.'
@@ -157,7 +150,7 @@ export default function DemarchageScreen({ onOpen }: { onOpen?: (page: string) =
             </div>
             {(data.mode ?? 'sites') !== 'conciergerie' && (
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginTop: 8 }}>
-                <div style={{ flex: 1, fontSize: 11.5, lineHeight: 1.45 }}><Ico e="📍" />{(data.cities ?? []).join(' · ')}</div>
+                <div style={{ flex: 1, fontSize: 12.5, lineHeight: 1.45 }}><Ico e="📍" />{(data.cities ?? []).join(' · ')}</div>
                 <button onClick={async () => {
                   const v = (await askText('Villes à démarcher, séparées par des virgules (ex : Liège Belgique, Lyon France, Oran Algérie)',
                     (data.cities ?? []).map(c => c.replace(', ', ' ')).join(', ')));
@@ -167,15 +160,15 @@ export default function DemarchageScreen({ onOpen }: { onOpen?: (page: string) =
                 }} style={btn('rgba(var(--dz-ink-rgb),0.054)', C.text)}>Villes</button>
               </div>
             )}
-            <div style={{ fontSize: 11.5, color: data.sender_pro ? C.accent : C.gold, marginTop: 10, lineHeight: 1.4 }}>
+            <div style={{ fontSize: 12.5, color: data.sender_pro ? C.accent : C.gold, marginTop: 10, lineHeight: 1.4 }}>
               {data.sender_pro
                 ? `Envoi depuis ${data.sender}`
                 : `Envoi depuis ${data.sender} — contact@fikconciergerie.com pas encore relié à Gmail (« Envoyer en tant que »)`}
             </div>
-            <div style={{ fontSize: 11.5, color: C.muted, marginTop: 4 }}><Ico e="🔁" />Relance automatique après 5 jours sans réponse (une seule fois)</div>
+            <div style={{ fontSize: 12.5, color: C.muted, marginTop: 4 }}><Ico e="🔁" />Relance automatique après 5 jours sans réponse (une seule fois)</div>
             <button onClick={() => { if (weekly) { setWeekly(null); return; } business.prospectsWeekly().then(r => setWeekly(r.report), () => say('❌ Bilan indisponible')); }}
               style={{ ...btn('rgba(var(--dz-ink-rgb),0.054)', C.text), marginTop: 10, width: '100%' }}><Label size={15}>{weekly ? 'Fermer le bilan' : '📊 Bilan de la semaine'}</Label></button>
-            {weekly && <div style={{ marginTop: 9, fontSize: 12, lineHeight: 1.5, whiteSpace: 'pre-wrap', background: 'rgba(var(--dz-ink-rgb),0.03)', borderRadius: 9, padding: 10 }}>{weekly.replace(/\*/g, '')}</div>}
+            {weekly && <div style={{ marginTop: 9, fontSize: 13, lineHeight: 1.5, whiteSpace: 'pre-wrap', background: 'rgba(var(--dz-ink-rgb),0.03)', borderRadius: 9, padding: 10 }}>{weekly.replace(/\*/g, '')}</div>}
           </div>
         )}
 
@@ -186,8 +179,8 @@ export default function DemarchageScreen({ onOpen }: { onOpen?: (page: string) =
               <div key={r.id} style={{ background: C.surface, border: `1px solid ${open === `v-${r.id}` ? C.accent : C.border}`, borderRadius: 12, marginBottom: 7, overflow: 'hidden' }}>
                 <div onClick={() => setOpen(open === `v-${r.id}` ? null : `v-${r.id}`)} style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '10px 12px', cursor: 'pointer' }}>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 13.5, fontWeight: 700 }}>{r.company} <span style={{ color: C.muted, fontWeight: 400, fontSize: 11 }}>{open === `v-${r.id}` ? '▲' : '▼ voir la fiche'}</span></div>
-                    <div style={{ fontSize: 11.5, color: C.muted }}>{r.site_visits > 1 ? `${r.site_visits} visites · ` : ''}dernière le {r.site_visit_at ? fmtSlot(r.site_visit_at) : '—'}</div>
+                    <div style={{ fontSize: 14.5, fontWeight: 620 }}>{r.company} <span style={{ color: C.muted, fontWeight: 400, fontSize: 12.5 }}>{open === `v-${r.id}` ? '▲' : '▼ voir la fiche'}</span></div>
+                    <div style={{ fontSize: 12.5, color: C.muted }}>{r.site_visits > 1 ? `${r.site_visits} visites · ` : ''}dernière le {r.site_visit_at ? fmtSlot(r.site_visit_at) : '—'}</div>
                   </div>
                   {r.phone && <a href={`tel:${r.phone}`} onClick={e => e.stopPropagation()} style={{ ...btn('rgba(47,91,255,0.18)', C.accent), textDecoration: 'none' }}><Ico e="📞" />Appeler</a>}
                 </div>
@@ -210,12 +203,12 @@ export default function DemarchageScreen({ onOpen }: { onOpen?: (page: string) =
           <Section title={`👔 Décideurs à contacter par mail (${st?.linkedin_todo ?? 0})`}
             hint="Dzaryx a trouvé leur email pro sur le web et préparé le mail. « Envoyer le mail » l'ouvre tout prêt dans ta messagerie, puis « ✓ Envoyé ». Sans email trouvé, Dzaryx ne te propose pas la personne.">
             {liTodo.map(r => r.linkedin_contacts.map((c, i) => c.sent_at || !c.email ? null : (
-              <div key={`${r.id}-${i}`} style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 13, padding: 12, marginBottom: 8 }}>
-                <div style={{ fontSize: 13.5, fontWeight: 700 }}>{c.name} <span style={{ color: C.muted, fontWeight: 500 }}>· {r.company}</span></div>
-                <div style={{ fontSize: 11.5, color: C.muted, marginBottom: 4 }}>{c.title}</div>
-                <div style={{ fontSize: 12.5, marginBottom: 7 }}>✉️ <a href={`mailto:${c.email}`} style={{ color: 'var(--dz-text)', wordBreak: 'break-all' }}>{c.email}</a></div>
-                {c.subject && <div style={{ fontSize: 12, color: C.gold, marginBottom: 4 }}>Objet : {c.subject}</div>}
-                <div style={{ fontSize: 12.5, lineHeight: 1.45, whiteSpace: 'pre-wrap', background: 'rgba(var(--dz-ink-rgb),0.03)', borderRadius: 9, padding: 9, marginBottom: 9 }}>{c.message}</div>
+              <div key={`${r.id}-${i}`} style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 18, padding: 15, marginBottom: 8 }}>
+                <div style={{ fontSize: 14.5, fontWeight: 620 }}>{c.name} <span style={{ color: C.muted, fontWeight: 500 }}>· {r.company}</span></div>
+                <div style={{ fontSize: 12.5, color: C.muted, marginBottom: 4 }}>{c.title}</div>
+                <div style={{ fontSize: 13.5, marginBottom: 7 }}>✉️ <a href={`mailto:${c.email}`} style={{ color: 'var(--dz-text)', wordBreak: 'break-all' }}>{c.email}</a></div>
+                {c.subject && <div style={{ fontSize: 13, color: C.gold, marginBottom: 4 }}>Objet : {c.subject}</div>}
+                <div style={{ fontSize: 13.5, lineHeight: 1.45, whiteSpace: 'pre-wrap', background: 'rgba(var(--dz-ink-rgb),0.03)', borderRadius: 9, padding: 9, marginBottom: 9 }}>{c.message}</div>
                 <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
                   <button onClick={() => window.open(`mailto:${c.email}?subject=${encodeURIComponent(c.subject ?? '')}&body=${encodeURIComponent(c.message)}`, '_self')} style={btn('rgba(47,91,255,0.18)', C.accent)}><Ico e="✉️" />Envoyer le mail</button>
                   <button onClick={() => { void navigator.clipboard?.writeText(c.email!).then(() => say('Email copié'), () => say('Copie impossible')); }} style={btn('rgba(var(--dz-ink-rgb),0.072)', C.text)}><Ico e="📋" />Email</button>
@@ -233,10 +226,10 @@ export default function DemarchageScreen({ onOpen }: { onOpen?: (page: string) =
           <Section title={`💬 Messages WhatsApp à envoyer (${waTodo.length})`}
             hint="Jamais de 1er contact automatique : ce sont des gens qui ont répondu à ton mail (ou des partenaires d'Oran sans email). « Envoyer » = Dzaryx l'envoie depuis ton WhatsApp Business ; « Ouvrir WhatsApp » = tu l'envoies toi-même.">
             {waTodo.map(r => (
-              <div key={r.id} style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 13, padding: 12, marginBottom: 8 }}>
-                <div style={{ fontSize: 13.5, fontWeight: 700 }}>{r.company} <span style={{ color: C.muted, fontWeight: 500 }}>· {SEGMENT[r.segment] ?? r.segment}</span></div>
-                <div style={{ fontSize: 11.5, color: C.muted, marginBottom: 7 }}>{r.phone}</div>
-                <div style={{ fontSize: 12.5, lineHeight: 1.45, whiteSpace: 'pre-wrap', background: 'rgba(var(--dz-ink-rgb),0.03)', borderRadius: 9, padding: 9, marginBottom: 9 }}>{r.whatsapp_message}</div>
+              <div key={r.id} style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 18, padding: 15, marginBottom: 8 }}>
+                <div style={{ fontSize: 14.5, fontWeight: 620 }}>{r.company} <span style={{ color: C.muted, fontWeight: 500 }}>· {SEGMENT[r.segment] ?? r.segment}</span></div>
+                <div style={{ fontSize: 12.5, color: C.muted, marginBottom: 7 }}>{r.phone}</div>
+                <div style={{ fontSize: 13.5, lineHeight: 1.45, whiteSpace: 'pre-wrap', background: 'rgba(var(--dz-ink-rgb),0.03)', borderRadius: 9, padding: 9, marginBottom: 9 }}>{r.whatsapp_message}</div>
                 <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
                   {r.status !== 'a_contacter' && <button onClick={async () => { if ((await askOk(`Envoyer ce message WhatsApp à ${r.company} (+${r.whatsapp_number}) ?`))) act(() => business.prospectWhatsappSend(r.id), `💬 Envoyé à ${r.company}`); }}
                     style={btn(C.wa, '#ffffff')}><Ico e="📤" />Envoyer</button>}
@@ -253,17 +246,17 @@ export default function DemarchageScreen({ onOpen }: { onOpen?: (page: string) =
           <div style={{ marginBottom: 9 }}><SearchPill value={q} onChange={setQ} placeholder="Chercher une société, un email…" /></div>
           <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 8, marginBottom: 6 }}>
             {FILTERS.map(f => (
-              <button key={f.id} onClick={() => setFilter(f.id)} style={{ ...btn(filter === f.id ? C.accent : 'rgba(255,255,255,0.05)', filter === f.id ? '#06210f' : C.muted), whiteSpace: 'nowrap', padding: '6px 11px', fontSize: 11.5 }}>{f.label}</button>
+              <button key={f.id} onClick={() => setFilter(f.id)} style={{ ...btn(filter === f.id ? C.accent : 'rgba(255,255,255,0.05)', filter === f.id ? '#06210f' : C.muted), whiteSpace: 'nowrap', padding: '6px 11px', fontSize: 12.5 }}>{f.label}</button>
             ))}
           </div>
-          {list.length === 0 ? <div style={{ textAlign: 'center', padding: 24, color: C.muted, fontSize: 13 }}>Aucune société ici pour l'instant.</div> : list.map(r => (
+          {list.length === 0 ? <div style={{ textAlign: 'center', padding: 24, color: C.muted, fontSize: 13.5 }}>Aucune société ici pour l'instant.</div> : list.map(r => (
             <ProspectCard key={r.id} p={r} open={open === r.id} onToggle={() => setOpen(open === r.id ? null : r.id)}
               onStatus={(s) => act(() => business.prospectStatus(r.id, s), `${r.company} → ${STATUS[s]?.label ?? s}`)} />
           ))}
         </Section>
       </>)}
 
-      {toast && <div style={{ position: 'fixed', left: 16, right: 16, bottom: 90, background: 'var(--dz-surface)', border: `1px solid ${C.border}`, borderRadius: 12, padding: '11px 14px', fontSize: 13, textAlign: 'center', zIndex: 50 }}>{toast}</div>}
+      {toast && <div style={{ position: 'fixed', left: 16, right: 16, bottom: 90, background: 'var(--dz-surface)', border: `1px solid ${C.border}`, borderRadius: 12, padding: '11px 14px', fontSize: 13.5, textAlign: 'center', zIndex: 50 }}>{toast}</div>}
     </div>
   );
 }
@@ -271,8 +264,8 @@ export default function DemarchageScreen({ onOpen }: { onOpen?: (page: string) =
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
     <div style={{ marginBottom: 18 }}>
-      <div style={{ fontSize: 14, fontWeight: 750, letterSpacing: '-0.01em', marginBottom: hint ? 3 : 9 }}><Label size={16}>{title}</Label></div>
-      {hint && <div style={{ fontSize: 11.5, color: C.muted, marginBottom: 9 }}>{hint}</div>}
+      <div style={{ fontSize: 15, fontWeight: 620, letterSpacing: '-0.01em', marginBottom: hint ? 3 : 9 }}><Label size={16}>{title}</Label></div>
+      {hint && <div style={{ fontSize: 12.5, color: C.muted, marginBottom: 9 }}>{hint}</div>}
       {children}
     </div>
   );
@@ -283,15 +276,15 @@ function ReplyCard({ p, onSend, onDismiss, onDevis }: { p: ProspectRow; onSend: 
   const [showMail, setShowMail] = useState(false);
   const [confirm, setConfirm] = useState(false);
   return (
-    <div style={{ background: C.surface, border: `1px solid rgba(184,110,0,0.35)`, borderRadius: 13, padding: 12, marginBottom: 8 }}>
-      <div style={{ fontSize: 14, fontWeight: 700 }}>{p.company} <span style={{ fontSize: 11, color: STATUS[p.status]?.color }}>{STATUS[p.status]?.label}</span></div>
-      <div style={{ fontSize: 11.5, color: C.muted, marginBottom: 8 }}>{p.email}</div>
+    <div style={{ background: C.surface, border: `1px solid rgba(184,110,0,0.35)`, borderRadius: 18, padding: 15, marginBottom: 8 }}>
+      <div style={{ fontSize: 15, fontWeight: 620 }}>{p.company} <span style={{ fontSize: 12.5, color: STATUS[p.status]?.color }}>{STATUS[p.status]?.label}</span></div>
+      <div style={{ fontSize: 12.5, color: C.muted, marginBottom: 8 }}>{p.email}</div>
       <button onClick={() => setShowMail(!showMail)} style={{ ...btn('transparent', C.gold), padding: 0, marginBottom: 8 }}>{showMail ? '▾ Cacher son mail' : '▸ Lire son mail'}</button>
-      {showMail && <div style={{ fontSize: 12, lineHeight: 1.45, whiteSpace: 'pre-wrap', background: 'rgba(var(--dz-ink-rgb),0.03)', borderRadius: 9, padding: 9, marginBottom: 9, maxHeight: 220, overflowY: 'auto' }}>{p.last_reply_text}</div>}
-      {!!p.proposed_slots?.length && <div style={{ fontSize: 11.5, color: C.accent, marginBottom: 6 }}><Ico e="📅" />Créneaux libres proposés : {p.proposed_slots.map(fmtSlot).join(' · ')}</div>}
-      <div style={{ fontSize: 11.5, color: C.muted, marginBottom: 4 }}>Réponse préparée par Dzaryx (tu peux la modifier) :</div>
+      {showMail && <div style={{ fontSize: 13, lineHeight: 1.45, whiteSpace: 'pre-wrap', background: 'rgba(var(--dz-ink-rgb),0.03)', borderRadius: 9, padding: 9, marginBottom: 9, maxHeight: 220, overflowY: 'auto' }}>{p.last_reply_text}</div>}
+      {!!p.proposed_slots?.length && <div style={{ fontSize: 12.5, color: C.accent, marginBottom: 6 }}><Ico e="📅" />Créneaux libres proposés : {p.proposed_slots.map(fmtSlot).join(' · ')}</div>}
+      <div style={{ fontSize: 12.5, color: C.muted, marginBottom: 4 }}>Réponse préparée par Dzaryx (tu peux la modifier) :</div>
       <textarea value={text} onChange={e => { setText(e.target.value); setConfirm(false); }} rows={7}
-        style={{ width: '100%', boxSizing: 'border-box', background: 'var(--dz-surface)', color: C.text, border: `1px solid ${C.border}`, borderRadius: 9, padding: 9, fontSize: 12.5, fontFamily: C.font, lineHeight: 1.45, resize: 'vertical' }} />
+        style={{ width: '100%', boxSizing: 'border-box', background: 'var(--dz-surface)', color: C.text, border: `1px solid ${C.border}`, borderRadius: 9, padding: 9, fontSize: 13.5, fontFamily: C.font, lineHeight: 1.45, resize: 'vertical' }} />
       <div style={{ display: 'flex', gap: 7, marginTop: 8 }}>
         {confirm
           ? <button onClick={() => onSend(text)} style={btn(C.accent, '#ffffff')}>Oui, envoyer à {p.company}</button>
@@ -310,17 +303,17 @@ function ReplyCard({ p, onSend, onDismiss, onDevis }: { p: ProspectRow; onSend: 
 function ProspectCard({ p, open, onToggle, onStatus }: { p: ProspectRow; open: boolean; onToggle: () => void; onStatus: (s: string) => void }) {
   const s = STATUS[p.status] ?? { label: p.status, color: C.muted };
   return (
-    <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 13, marginBottom: 7, overflow: 'hidden' }}>
+    <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 18, marginBottom: 7, overflow: 'hidden' }}>
       <button onClick={onToggle} style={{ display: 'flex', width: '100%', alignItems: 'center', gap: 10, padding: '11px 13px', background: 'transparent', border: 'none', color: C.text, textAlign: 'left', cursor: 'pointer', fontFamily: C.font }}>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 13.5, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.company}</div>
-          <div style={{ fontSize: 11, color: C.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          <div style={{ fontSize: 14.5, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.company}</div>
+          <div style={{ fontSize: 12.5, color: C.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {SEGMENT[p.segment] ?? p.segment}{p.lang && p.lang !== 'fr' ? ` · ${(LANG[p.lang] ?? p.lang).toLowerCase()}` : ''} · {p.last_contacted_at ? `contacté le ${fmtDate(p.last_contacted_at)}` : `trouvé le ${fmtDate(p.created_at)}`}
             {p.linkedin_contacts.length ? ` · 👔 ${p.linkedin_contacts.length}` : ''}
             {p.site_visit_at ? ` · 👀 ${p.site_visits || 1}` : ''}{p.followup_at ? ' · 🔁' : ''}
           </div>
         </div>
-        <span style={{ fontSize: 13.5, fontWeight: 700, color: s.color, border: `1px solid color-mix(in srgb, ${s.color} 33%, transparent)`, borderRadius: 20, padding: '3px 8px', whiteSpace: 'nowrap' }}>{s.label}</span>
+        <span style={{ fontSize: 14.5, fontWeight: 620, color: s.color, border: `1px solid color-mix(in srgb, ${s.color} 33%, transparent)`, borderRadius: 20, padding: '3px 8px', whiteSpace: 'nowrap' }}>{s.label}</span>
       </button>
       {open && (
         <div style={{ paddingBottom: 12 }}>
@@ -339,7 +332,7 @@ function ProspectCard({ p, open, onToggle, onStatus }: { p: ProspectRow; open: b
 /** Fiche d'une société : contacts, décideurs (email), mail envoyé, visites, réponse. */
 function ProspectDetails({ p, mailOpen }: { p: ProspectRow; mailOpen?: boolean }) {
   return (
-    <div style={{ padding: '0 13px 4px', fontSize: 12, lineHeight: 1.5 }}>
+    <div style={{ padding: '0 13px 4px', fontSize: 13, lineHeight: 1.5 }}>
       {p.email && <div>✉️ <a href={`mailto:${p.email}`} style={{ color: 'var(--dz-text)' }}>{p.email}</a></div>}
       {p.phone && <div>📞 <a href={`tel:${p.phone}`} style={{ color: 'var(--dz-text)' }}>{p.phone}</a></div>}
       {p.website && <div>🌐 {p.website}</div>}

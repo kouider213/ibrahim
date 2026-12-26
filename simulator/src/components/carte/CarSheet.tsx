@@ -67,14 +67,14 @@ export default function CarSheet({ m, car, money, monthLabel, onClose, onChanged
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <span style={{ fontSize: 10, fontWeight: 800, color: '#fff', background: repair ? '#71717a' : STATUS[m.status].badge, borderRadius: 6, padding: '2px 7px' }}>{stateLabel.toUpperCase()}</span>
-        <span style={{ fontSize: 14.5, fontWeight: 800, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.name}</span>
+        <span style={{ fontSize: 10, fontWeight: 660, color: '#fff', background: repair ? '#71717a' : STATUS[m.status].badge, borderRadius: 6, padding: '2px 7px' }}>{stateLabel.toUpperCase()}</span>
+        <span style={{ fontSize: 14.5, fontWeight: 660, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.name}</span>
         <button aria-label="Fermer" onClick={onClose} style={{ background: 'none', border: 'none', fontSize: 16, cursor: 'pointer', color: '#64748b' }}>✕</button>
       </div>
 
       <div style={{ display: 'flex', gap: 4, margin: '9px 0 8px', background: '#f1f5f9', borderRadius: 10, padding: 3 }}>
         {([['info', 'Infos'], ['etat', 'État & entretien'], ['rappels', 'Rappels']] as const).map(([k, t]) => (
-          <button key={k} onClick={() => { setTab(k); setMsg(''); }} style={{ flex: 1, border: 'none', borderRadius: 8, padding: '6px 0', fontSize: 12, fontWeight: 700, cursor: 'pointer', background: tab === k ? '#fff' : 'transparent', color: tab === k ? '#14141b' : '#64748b', boxShadow: tab === k ? '0 1px 3px rgba(0,0,0,.12)' : 'none' }}>{t}</button>
+          <button key={k} onClick={() => { setTab(k); setMsg(''); }} style={{ flex: 1, border: 'none', borderRadius: 8, padding: '6px 0', fontSize: 12, fontWeight: 620, cursor: 'pointer', background: tab === k ? '#fff' : 'transparent', color: tab === k ? '#14141b' : '#64748b', boxShadow: tab === k ? '0 1px 3px rgba(0,0,0,.12)' : 'none' }}>{t}</button>
         ))}
       </div>
 
@@ -94,7 +94,7 @@ export default function CarSheet({ m, car, money, monthLabel, onClose, onChanged
           {(car?.next_service_date || car?.next_service_km) && <span>🛢️ vidange {car.next_service_date ? fmtD(car.next_service_date) : ''}{car.next_service_km ? ` / ${car.next_service_km.toLocaleString('fr-FR')} km` : ''} · </span>}
           {([['🛡️ assurance', car?.insurance_expiry], ['🔍 CT', car?.technical_expiry], ['🏷️ vignette', car?.vignette_expiry]] as const).map(([t, d]) => {
             const n = daysTo(d); if (n == null) return null;
-            return <span key={t} style={{ color: n < 0 ? '#b91c1c' : n <= 15 ? '#b45309' : undefined, fontWeight: n <= 15 ? 700 : 400 }}>{t} {fmtD(d)} · </span>;
+            return <span key={t} style={{ color: n < 0 ? '#b91c1c' : n <= 15 ? '#b45309' : undefined, fontWeight: n <= 15 ? 640 : 400 }}>{t} {fmtD(d)} · </span>;
           })}
           {car?.service_notes && <div>📝 {car.service_notes}</div>}
         </div>
@@ -185,7 +185,7 @@ function StateForm({ car, busy, run }: { car: Car; busy: boolean; run: (fn: () =
     <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
       <div style={{ display: 'flex', gap: 4 }}>
         {([['dispo', '🟢 Disponible'], ['repar', '🔧 Réparation'], ['indispo', '⛔ Indispo (autre)']] as const).map(([k, t]) => (
-          <button key={k} onClick={() => setState(k)} style={{ flex: 1, padding: '7px 0', borderRadius: 9, border: `1.5px solid ${state === k ? '#14141b' : '#cbd5e1'}`, background: state === k ? '#14141b' : '#fff', color: state === k ? '#fff' : '#334155', fontSize: 11.5, fontWeight: 700, cursor: 'pointer' }}>{t}</button>
+          <button key={k} onClick={() => setState(k)} style={{ flex: 1, padding: '7px 0', borderRadius: 9, border: `1.5px solid ${state === k ? '#14141b' : '#cbd5e1'}`, background: state === k ? '#14141b' : '#fff', color: state === k ? '#fff' : '#334155', fontSize: 11.5, fontWeight: 620, cursor: 'pointer' }}>{t}</button>
         ))}
       </div>
       {state !== 'dispo' && <L t="Motif"><input value={why} onChange={e => setWhy(e.target.value)} placeholder={state === 'repar' ? 'ex. embrayage, carrosserie, chez le garagiste Hay Badr' : 'ex. réservée pour la famille, papiers'} style={inp} /></L>}
@@ -229,7 +229,7 @@ function Reminders({ carId, list, busy, setList, run }: {
           : list.length === 0 ? <div style={{ fontSize: 12, color: '#64748b' }}>Aucun rappel prévu pour cette voiture.</div>
           : list.map(r => (
             <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0', borderTop: '1px solid #e2e8f0', fontSize: 12.5 }}>
-              <span style={{ color: '#4f46e5', fontWeight: 700, whiteSpace: 'nowrap' }}>⏰ {new Date(r.remind_at).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
+              <span style={{ color: '#4f46e5', fontWeight: 620, whiteSpace: 'nowrap' }}>⏰ {new Date(r.remind_at).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
               <span style={{ flex: 1, minWidth: 0 }}>{r.message.replace(/^🚗 [^:]+: /, '')}</span>
               <button aria-label="Supprimer" disabled={busy} onClick={() => void run(async () => { await business.deleteCarReminder(carId, r.id); setList(list.filter(x => x.id !== r.id)); }, 'Rappel supprimé')} style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', fontSize: 14 }}>✕</button>
             </div>
@@ -240,7 +240,7 @@ function Reminders({ carId, list, busy, setList, run }: {
 }
 
 export const Row = ({ k, children }: { k: string; children: ReactNode }) => <div><span style={{ color: '#64748b' }}>{k} : </span>{children}</div>;
-export const L = ({ t, children }: { t: string; children: ReactNode }) => <div><div style={{ fontSize: 10, color: '#64748b', fontWeight: 700, letterSpacing: '0.05em', textTransform: 'uppercase', marginBottom: 2 }}>{t}</div>{children}</div>;
+export const L = ({ t, children }: { t: string; children: ReactNode }) => <div><div style={{ fontSize: 10, color: '#64748b', fontWeight: 620, letterSpacing: '0.05em', textTransform: 'uppercase', marginBottom: 2 }}>{t}</div>{children}</div>;
 export function Btn({ bg, fg, onClick, disabled, children }: { bg: string; fg: string; onClick: () => void; disabled?: boolean; children: ReactNode }) {
-  return <button onClick={onClick} disabled={disabled} style={{ background: bg, color: fg, border: 'none', borderRadius: 9, padding: '7px 10px', fontSize: 11.5, fontWeight: 700, cursor: 'pointer', opacity: disabled ? 0.5 : 1 }}>{children}</button>;
+  return <button onClick={onClick} disabled={disabled} style={{ background: bg, color: fg, border: 'none', borderRadius: 9, padding: '7px 10px', fontSize: 11.5, fontWeight: 620, cursor: 'pointer', opacity: disabled ? 0.5 : 1 }}>{children}</button>;
 }

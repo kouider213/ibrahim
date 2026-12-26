@@ -60,15 +60,15 @@ export default function CaisseScreen() {
             {curs.length > 1 && <SectionTitle>{cur === 'EUR' ? 'En euros' : 'En dinars'}</SectionTitle>}
             <Card style={{ marginBottom: 12 }}>
               <div style={{ fontSize: 13, color: T.muted }}>Solde du mois</div>
-              <div style={{ fontSize: 30, fontWeight: 800, letterSpacing: '-0.02em', color: m.balance >= 0 ? T.text : T.bad, marginTop: 2 }}>{m.balance >= 0 ? '' : '−'}{fmt(Math.abs(m.balance), cur)}</div>
+              <div style={{ fontSize: 30, fontWeight: 660, letterSpacing: '-0.02em', color: m.balance >= 0 ? T.text : T.bad, marginTop: 2 }}>{m.balance >= 0 ? '' : '−'}{fmt(Math.abs(m.balance), cur)}</div>
               <div style={{ display: 'flex', gap: 10, marginTop: 12 }}>
                 <div style={{ flex: 1, padding: '10px 12px', borderRadius: 13, background: tone(T.ok, 0.1), border: `1px solid ${tone(T.ok, 0.25)}` }}>
                   <div style={{ fontSize: 12, color: T.ok, fontWeight: 600 }}><Ico e="↗" />Entrées</div>
-                  <div style={{ fontSize: 16, fontWeight: 800, marginTop: 2 }}>{fmt(m.income, cur)}</div>
+                  <div style={{ fontSize: 16, fontWeight: 660, marginTop: 2 }}>{fmt(m.income, cur)}</div>
                 </div>
                 <div style={{ flex: 1, padding: '10px 12px', borderRadius: 13, background: tone(T.bad, 0.1), border: `1px solid ${tone(T.bad, 0.25)}` }}>
                   <div style={{ fontSize: 12, color: T.bad, fontWeight: 600 }}><Ico e="↘" />Sorties</div>
-                  <div style={{ fontSize: 16, fontWeight: 800, marginTop: 2 }}>{fmt(m.expense, cur)}</div>
+                  <div style={{ fontSize: 16, fontWeight: 660, marginTop: 2 }}>{fmt(m.expense, cur)}</div>
                 </div>
               </div>
             </Card>
@@ -88,12 +88,12 @@ export default function CaisseScreen() {
                 <Card key={e.id} pad={12} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                   <Avatar icon={CAT_ICON[e.category ?? ''] ?? (isInc ? '➕' : '➖')} color={col} />
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 15, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{e.label || cap(e.category || (isInc ? 'Entrée' : 'Sortie'))}</div>
+                    <div style={{ fontSize: 15, fontWeight: 620, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{e.label || cap(e.category || (isInc ? 'Entrée' : 'Sortie'))}</div>
                     <div style={{ fontSize: 13, color: T.muted, marginTop: 2 }}>{cap(e.category || '')} · {e.entry_date ? new Date(e.entry_date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : ''}</div>
                   </div>
                   <div style={{ textAlign: 'right' }}>
-                    <div style={{ fontSize: 15.5, fontWeight: 800, color: col, whiteSpace: 'nowrap' }}>{isInc ? '+' : '−'}{fmt(Number(e.amount), e.currency || 'DZD')}</div>
-                    <button disabled={busy === e.id} onClick={() => { if (confirmDel === e.id) { void del(e.id); setConfirmDel(''); } else { setConfirmDel(e.id); setTimeout(() => setConfirmDel(c => c === e.id ? '' : c), 3000); } }} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 700, color: confirmDel === e.id ? T.bad : T.faint, padding: '6px 0 0', minHeight: 28 }}>{confirmDel === e.id ? 'Confirmer ?' : 'Supprimer'}</button>
+                    <div style={{ fontSize: 15.5, fontWeight: 660, color: col, whiteSpace: 'nowrap' }}>{isInc ? '+' : '−'}{fmt(Number(e.amount), e.currency || 'DZD')}</div>
+                    <button disabled={busy === e.id} onClick={() => { if (confirmDel === e.id) { void del(e.id); setConfirmDel(''); } else { setConfirmDel(e.id); setTimeout(() => setConfirmDel(c => c === e.id ? '' : c), 3000); } }} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 620, color: confirmDel === e.id ? T.bad : T.faint, padding: '6px 0 0', minHeight: 28 }}>{confirmDel === e.id ? 'Confirmer ?' : 'Supprimer'}</button>
                   </div>
                 </Card>
               );
@@ -108,7 +108,7 @@ export default function CaisseScreen() {
           <Field label="Catégorie"><Chips items={CATS.map(c => ({ id: c, label: `${CAT_ICON[c]} ${cap(c)}` }))} value={f.category} onChange={k => setFF('category', k)} /></Field>
           <Field label="Montant">
             <div style={{ display: 'flex', gap: 8 }}>
-              <input value={f.amount} onChange={e => setFF('amount', e.target.value)} placeholder="0" inputMode="numeric" style={{ ...inputStyle, flex: 2, fontSize: 20, fontWeight: 700 }} />
+              <input value={f.amount} onChange={e => setFF('amount', e.target.value)} placeholder="0" inputMode="numeric" style={{ ...inputStyle, flex: 2, fontSize: 20, fontWeight: 620 }} />
               <div style={{ flex: 1.2 }}><Segmented items={[{ id: 'DZD', label: 'DA' }, { id: 'EUR', label: '€' }]} value={f.currency} onChange={k => setFF('currency', k)} /></div>
             </div>
           </Field>

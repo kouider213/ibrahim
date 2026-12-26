@@ -2,7 +2,7 @@
 import type { Card, Lang, Unit } from './langues-cours.js';
 export interface Seen { b: number; due: string; n: number }                 // b = boîte 0-6, due = prochaine révision, n = nombre de passages
 export interface Mistake { at: number; said: string; fix: string; fr: string; why: string }
-export interface LangState { cards: Record<string, Seen>; days: Record<string, { n: number; fresh: number; talk: number }>; extra: Unit[]; mistakes: Mistake[] }
+export interface LangState { cards: Record<string, Seen>; days: Record<string, { n: number; fresh: number; talk: number }>; extra: Unit[]; mistakes: Mistake[]; mots?: Record<string, { ok: number; ko: number }>; scenes?: Record<string, number> }
 export type Grade = 'again' | 'ok' | 'easy';
 export const STEPS = [1, 2, 4, 8, 16, 35, 70];                              // jours avant la prochaine révision, par boîte
 export const NEW_PER_DAY = 8, MAX_DUE = 25, KNOWN_BOX = 3;
@@ -12,6 +12,17 @@ export const plus = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00
 export function graded(prev: Seen | undefined, g: Grade, today: string): Seen {
   const b = g === 'again' ? 0 : Math.min(STEPS.length - 1, (prev ? prev.b + 1 : 0) + (g === 'easy' ? 1 : 0));
   return { b, due: plus(today, STEPS[b]!), n: (prev?.n ?? 0) + 1 };
+}
+/** Dans combien de jours la phrase revient, selon le bouton touché : affiché sous chaque bouton. */
+export const nextIn = (prev: Seen | undefined): Record<Grade, number> => ({ again: STEPS[graded(prev, 'again', '2026-01-01').b]!, ok: STEPS[graded(prev, 'ok', '2026-01-01').b]!, easy: STEPS[graded(prev, 'easy', '2026-01-01').b]! });
+/** Mots que le micro n'a pas reconnus. Ce n'est PAS une note d'accent : un mot compte seulement s'il rate souvent. */
+export function noteWords(m: Record<string, { ok: number; ko: number }>, l: Array<{ w: string; ok: boolean }>): void {
+  for (const x of l) { const k = x.w.toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''); if (k.length < 3) continue; const v = (m[k] ??= { ok: 0, ko: 0 }); if (x.ok) v.ok++; else v.ko++; }
+  const keys = Object.keys(m); if (keys.length > 400) for (const k of keys.sort((a, b) => m[a]!.ko - m[b]!.ko).slice(0, keys.length - 400)) delete m[k];
+}
+export function toughWords(m: Record<string, { ok: number; ko: number }> | undefined, units: Unit[], n = 8): Array<{ w: string; ko: number; card: Card }> {
+  const cards = units.flatMap(u => u.cards), has = (t: string, w: string) => t.toLowerCase().split(/[^\p{L}\p{N}'’-]+/u).includes(w);
+  return Object.entries(m ?? {}).filter(([, v]) => v.ko >= 2 && v.ko > v.ok).sort((a, b) => (b[1].ko - b[1].ok) - (a[1].ko - a[1].ok)).flatMap(([w, v]) => { const card = cards.find(c => has(c.t, w)); return card ? [{ w, ko: v.ko, card }] : []; }).slice(0, n);
 }
 export const dayOk = (d?: { n: number; talk: number }) => !!d && (d.n >= 5 || d.talk >= 3);
 /** Jours d'affilée. Aujourd'hui pas encore fait = la série d'hier tient toujours. */

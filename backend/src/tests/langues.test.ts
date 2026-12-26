@@ -1,7 +1,7 @@
 // Lancer : npx tsx --env-file=../.env src/tests/langues.test.ts
 import assert from 'node:assert/strict';
-import { COURSE } from '../integrations/langues-cours.js';
-import { audioCards, cleanUnit, fixUnit, compareSpeech, emptyState, graded, keyOf, session, streak } from '../integrations/langues-core.js';
+import { COURSE, SCENES } from '../integrations/langues-cours.js';
+import { audioCards, cleanUnit, fixUnit, compareSpeech, emptyState, graded, keyOf, nextIn, noteWords, session, streak, toughWords } from '../integrations/langues-core.js';
 const D = '2026-03-10';
 for (const l of ['es', 'en'] as const) {
   const c = COURSE[l].flatMap(u => u.cards);
@@ -25,4 +25,8 @@ const st2 = emptyState(); st2.mistakes = [1, 2, 3, 4].map(at => ({ at, said: 'x'
 assert.deepEqual(session(U, st2, D).fresh.map(c => c.id).slice(0, 4), ['es-m1', 'es-m2', 'es-m3', 'es-1-1']); assert.equal(session(U, st2, D).fresh.length, 8);
 st2.cards['es-1-1'] = { b: 1, due: D, n: 2 }; st2.cards['es-1-2'] = { b: 0, due: D, n: 2 }; assert.deepEqual(session(COURSE.es, st2, D).due.map(c => !!c.ear), [true, false]);
 assert.deepEqual(audioCards(COURSE.es, st2, 3).map(c => c.id), ['es-1-2', 'es-1-1', 'es-1-3']);
+assert.deepEqual(nextIn(undefined), { again: 1, ok: 1, easy: 2 }); assert.deepEqual(nextIn({ b: 2, due: D, n: 3 }), { again: 1, ok: 8, easy: 16 });
+const mots = {}; for (let i = 0; i < 3; i++) noteWords(mots, [{ w: '¿Puedes', ok: false }, { w: 'repetir?', ok: true }, { w: 'yo', ok: false }]);
+assert.deepEqual(toughWords(mots, COURSE.es).map(x => [x.w, x.ko, x.card.t.includes('puedes')]), [['puedes', 3, true]]);   // « yo » trop court, « repetir » reconnu
+assert.equal(new Set(SCENES.map(x => x.id)).size, SCENES.length); assert.ok(SCENES.every(x => x.goals.length === 3));
 console.log('✅ langues'); process.exit(0);

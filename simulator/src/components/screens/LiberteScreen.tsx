@@ -107,7 +107,7 @@ export default function LiberteScreen() {
           <Ring taken={o.taken} allowed={o.allowed} />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 13, color: T.muted }}>Aujourd'hui</div>
-            <div style={{ fontSize: 22, fontWeight: 800, color: over ? T.bad : T.text }}>{o.allowed ? `${o.taken} / ${demis(o.allowed)}` : s.finishedAt ? 'Libre 🕊️' : 'Zéro 💪'}</div>
+            <div style={{ fontSize: 22, fontWeight: 660, color: over ? T.bad : T.text }}>{o.allowed ? `${o.taken} / ${demis(o.allowed)}` : s.finishedAt ? 'Libre 🕊️' : 'Zéro 💪'}</div>
             <div style={{ fontSize: 13, color: T.muted, marginTop: 4, lineHeight: 1.4 }}>
               {over ? 'Dépassé. Pas de honte : on note, on tient jusqu\'à demain.' : o.next ? `Prochaine prise autorisée : ${o.next.time} (${demis(o.next.n)})` : o.left ? 'C\'est l\'heure de ta prise.' : 'Plus rien aujourd\'hui. Tu tiens.'}
             </div>
@@ -118,7 +118,7 @@ export default function LiberteScreen() {
             {(() => { let cum = 0; return o.plan.map(p => { cum += p.n; const done = p.n > 0 && o.taken >= cum; return (
               <div key={p.time} style={{ flex: '1 1 60px', textAlign: 'center', padding: '8px 4px', borderRadius: 12, background: p.n ? tone(done ? T.ok : DOVE, 0.12) : 'rgba(var(--dz-ink-rgb),0.022)', border: `1px solid ${p.n ? tone(done ? T.ok : DOVE, 0.35) : T.line}`, opacity: p.n ? 1 : 0.45 }}>
                 <div style={{ fontSize: 12, color: T.muted }}>{p.time}</div>
-                <div style={{ fontSize: 15, fontWeight: 700 }}>{p.n ? `${done ? '✓ ' : ''}${p.n} × ½` : '—'}</div>
+                <div style={{ fontSize: 15, fontWeight: 620 }}>{p.n ? `${done ? '✓ ' : ''}${p.n} × ½` : '—'}</div>
               </div>); }); })()}
           </div>
         )}
@@ -138,7 +138,7 @@ export default function LiberteScreen() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 12, color: T.muted }}><Ico e="🎯" />Mission anti-zombie du jour · +1 €</div>
-              <div style={{ fontSize: 14.5, fontWeight: 700, marginTop: 3, lineHeight: 1.35 }}>{o.mission.text}</div>
+              <div style={{ fontSize: 14.5, fontWeight: 620, marginTop: 3, lineHeight: 1.35 }}>{o.mission.text}</div>
             </div>
             {o.mission.done ? <Badge color={T.ok}>✓ faite</Badge> : <Btn color={T.ok} disabled={busy} onClick={() => act({ action: 'mission' }, '🎯 Mission faite : +1 €')}>Fait</Btn>}
           </div>
@@ -148,7 +148,7 @@ export default function LiberteScreen() {
       {/* Médecin */}
       {s.doctor.status !== 'vu' && (
         <Card accent={T.warn} style={{ marginBottom: 12 }} onClick={() => setSheet('doc')}>
-          <div style={{ fontWeight: 700 }}><Ico e="🩺" />{s.doctor.status === 'a_appeler' ? 'Étape 1 : appelle ton médecin' : `RDV médecin : ${fmtRdv(s.doctor.date)}`}</div>
+          <div style={{ fontWeight: 620 }}><Ico e="🩺" />{s.doctor.status === 'a_appeler' ? 'Étape 1 : appelle ton médecin' : `RDV médecin : ${fmtRdv(s.doctor.date)}`}</div>
           <div style={{ fontSize: 13, color: T.muted, marginTop: 4, lineHeight: 1.45 }}>
             {s.doctor.status === 'a_appeler' ? 'Il valide le plan, peut soulager le manque, et s\'occupe de la fatigue et du moral (prise de sang). Touche ici quand c\'est fait.' : 'Touche ici après la consultation pour noter ce qu\'il a dit.'}
           </div>
@@ -166,7 +166,7 @@ export default function LiberteScreen() {
       {o.journey && !s.finishedAt && (
         <Card accent={DOVE} style={{ marginTop: 12, marginBottom: 12 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
-            <div style={{ fontWeight: 700 }}><Ico e="🏁" />Route vers le zéro</div>
+            <div style={{ fontWeight: 620 }}><Ico e="🏁" />Route vers le zéro</div>
             <div style={{ fontSize: 13, color: T.muted }}>{o.journey.zeroIn > 0 ? `J-${o.journey.zeroIn} · ${fmt(o.zero)}` : `${o.zeroStreak} jour(s) sans rien`}</div>
           </div>
           <div style={{ height: 10, borderRadius: 6, background: T.line, marginTop: 10, overflow: 'hidden' }}>
@@ -185,7 +185,7 @@ export default function LiberteScreen() {
       {/* 01/12 Préparer le jour zéro (visible les 14 derniers jours) */}
       {o.prep && o.journey && o.journey.zeroIn > 0 && o.journey.zeroIn <= 14 && (
         <Card accent={T.violet} style={{ marginBottom: 12 }}>
-          <div style={{ fontWeight: 700, marginBottom: 8 }}><Ico e="🎒" />Préparer le jour zéro · {o.prep.filter(p => p.done).length}/{o.prep.length}</div>
+          <div style={{ fontWeight: 620, marginBottom: 8 }}><Ico e="🎒" />Préparer le jour zéro · {o.prep.filter(p => p.done).length}/{o.prep.length}</div>
           {o.prep.map(p => (
             <div role="button" tabIndex={0} key={p.key} onClick={() => { if (!busy) void act({ action: 'prep', key: p.key, undo: p.done }, p.done ? 'Décoché' : '✅ Coché'); }} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '7px 0', cursor: 'pointer', borderTop: `1px solid ${T.line}` }}>
               <span style={{ fontSize: 16 }}>{p.done ? '✅' : '⬜'}</span>
@@ -198,7 +198,7 @@ export default function LiberteScreen() {
       {/* 29/11 Bouclier anti-rebond : le lendemain d'un jour très bas */}
       {o.shield && (o.shield.active || o.shield.days > 0) && (
         <Card accent={o.shield.active ? T.violet : T.ok} style={{ margin: '12px 0' }}>
-          <div style={{ fontSize: 15, fontWeight: 750 }}>🛡️ {o.shield.active ? 'Jour bouclier anti-rebond' : 'Bouclier anti-rebond'}</div>
+          <div style={{ fontSize: 15, fontWeight: 620 }}>🛡️ {o.shield.active ? 'Jour bouclier anti-rebond' : 'Bouclier anti-rebond'}</div>
           {o.shield.active ? (
             <div style={{ fontSize: 13, color: T.muted, marginTop: 6, lineHeight: 1.45 }}>
               Hier {demis(o.shield.yTaken)} pour {demis(o.shield.yAllowed)} autorisés : bravo. Chez toi, c'est aujourd'hui que ça remonte.<br />
@@ -221,7 +221,7 @@ export default function LiberteScreen() {
             <div style={{ fontSize: 30 }}>💰</div>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 13, color: T.muted }}>Ta cagnotte Liberté</div>
-              <div style={{ fontSize: 22, fontWeight: 800 }}>{eur(o.bank.balance)}</div>
+              <div style={{ fontSize: 22, fontWeight: 660 }}>{eur(o.bank.balance)}</div>
               <div style={{ fontSize: 12.5, color: T.muted }}>Demain, jour validé = +{eur(o.bank.rate)} · ça monte chaque jour</div>
             </div>
             <div style={{ fontSize: 12, color: T.accent }}>Récompenses ›</div>
@@ -236,12 +236,12 @@ export default function LiberteScreen() {
 
       {/* Ce qui revient */}
       <Card style={{ marginBottom: 12 }} onClick={() => setSheet('back')}>
-        <div style={{ fontWeight: 700, marginBottom: 8 }}><Ico e="✨" />Ce qui revient</div>
+        <div style={{ fontWeight: 620, marginBottom: 8 }}><Ico e="✨" />Ce qui revient</div>
         {o.comeback.length ? (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
             {(['energie', 'joie', 'clarte'] as const).map(k => { const a = o.comeback[0]![k], b = o.comeback[o.comeback.length - 1]![k]; return (
               <div key={k} style={{ textAlign: 'center' }}>
-                <div style={{ fontSize: 18, fontWeight: 800, color: b != null && a != null && b > a ? T.ok : T.text }}>{b ?? '—'}</div>
+                <div style={{ fontSize: 18, fontWeight: 660, color: b != null && a != null && b > a ? T.ok : T.text }}>{b ?? '—'}</div>
                 <div style={{ fontSize: 11, color: T.muted }}>{{ energie: 'énergie', joie: 'joie', clarte: 'clarté' }[k]}</div>
                 {a != null && b != null && o.comeback.length > 1 && <div style={{ fontSize: 11, color: b >= a ? T.ok : T.bad }}>{b >= a ? '+' : ''}{Math.round((b - a) * 10) / 10}</div>}
               </div>); })}
@@ -283,26 +283,26 @@ export default function LiberteScreen() {
 
       {o.riskHours.length > 0 && (
         <Card accent={T.warn} style={{ marginBottom: 12 }}>
-          <div style={{ fontWeight: 700 }}><Ico e="⏰" />Tes heures à risque : {o.riskHours.map(h => `${h}h`).join(', ')}</div>
+          <div style={{ fontWeight: 620 }}><Ico e="⏰" />Tes heures à risque : {o.riskHours.map(h => `${h}h`).join(', ')}</div>
           <div style={{ fontSize: 12.5, color: T.muted, marginTop: 4 }}>Dzaryx te prévient 15 min avant, avec tes plans « si… alors… ».</div>
         </Card>
       )}
       {o.victories.length > 0 && (
         <Card style={{ marginBottom: 12 }}>
-          <div style={{ fontWeight: 700, marginBottom: 6 }}><Ico e="🏆" />Tes victoires</div>
+          <div style={{ fontWeight: 620, marginBottom: 6 }}><Ico e="🏆" />Tes victoires</div>
           {o.victories.slice(0, 5).map(v => <div key={v.at} style={{ fontSize: 13.5, padding: '4px 0', color: T.text }}>• {v.text} <span style={{ color: T.faint, fontSize: 12 }}>{fmt(v.at.slice(0, 10))}</span></div>)}
         </Card>
       )}
       {o.triggers.length > 0 && (
         <Card style={{ marginBottom: 12 }}>
-          <div style={{ fontWeight: 700, marginBottom: 8 }}><Ico e="🎯" />Ce qui déclenche tes envies</div>
+          <div style={{ fontWeight: 620, marginBottom: 8 }}><Ico e="🎯" />Ce qui déclenche tes envies</div>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{o.triggers.map(t => <Badge key={t.trigger} color={T.warn}>{t.trigger} · {t.n}</Badge>)}</div>
           <div style={{ fontSize: 12.5, color: T.muted, marginTop: 8 }}>Dzaryx prépare ces moments-là à l'avance.</div>
         </Card>
       )}
 
       <Card style={{ marginBottom: 12 }}>
-        <div style={{ fontWeight: 700, marginBottom: 6 }}><Ico e="💡" />Ce qui revient quand tu arrêtes</div>
+        <div style={{ fontWeight: 620, marginBottom: 6 }}><Ico e="💡" />Ce qui revient quand tu arrêtes</div>
         <div style={{ fontSize: 13, color: T.muted, lineHeight: 1.55 }}>
           Les premiers jours après chaque marche peuvent être durs (fatigue, nervosité, sommeil). Puis, semaine après semaine : l'énergie, l'esprit clair, l'envie, le rire. Le corps se répare — laisse-lui quelques semaines.
         </div>
@@ -310,7 +310,7 @@ export default function LiberteScreen() {
 
       {o.safety && o.safety.length > 0 && (
         <Card accent={T.warn} style={{ marginTop: 12 }}>
-          <div style={{ fontWeight: 700, marginBottom: 6 }}><Ico e="⚠️" />Sécurité</div>
+          <div style={{ fontWeight: 620, marginBottom: 6 }}><Ico e="⚠️" />Sécurité</div>
           {o.safety.map((r, i) => <div key={i} style={{ fontSize: 13, color: T.muted, lineHeight: 1.45, marginTop: 4 }}>• {r}</div>)}
         </Card>
       )}
@@ -370,7 +370,7 @@ function Stairs({ steps, today }: { steps: Step[]; today: string }) {
 function SosCard({ sos }: { sos: string[] }) {
   return (
     <Card accent={T.bad} style={{ marginTop: 4 }}>
-      <div style={{ fontWeight: 700, marginBottom: 6 }}><Ico e="🆘" />Si ça va vraiment mal</div>
+      <div style={{ fontWeight: 620, marginBottom: 6 }}><Ico e="🆘" />Si ça va vraiment mal</div>
       {sos.map(l => { const num = l.match(/\d[\d ]{2,}\d/)?.[0]?.replace(/\s/g, ''); return (
         <a key={l} href={num ? `tel:${num}` : undefined} style={{ display: 'block', fontSize: 13, color: T.text, textDecoration: 'none', padding: '5px 0', lineHeight: 1.4 }}>{l}</a>); })}
       <div style={{ fontSize: 12, color: T.faint, marginTop: 6 }}>Convulsion, malaise, idées noires, douleur dans la poitrine, hallucinations → 112 tout de suite.</div>
@@ -385,14 +385,14 @@ function Setup({ onStart, busy }: { onStart: (b: Record<string, unknown>) => Pro
   const [why, setWhy] = useState('');
   return (
     <Card accent={DOVE} style={{ marginBottom: 12 }}>
-      <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 6 }}>On commence ensemble</div>
+      <div style={{ fontSize: 15, fontWeight: 620, marginBottom: 6 }}>On commence ensemble</div>
       <div style={{ fontSize: 13, color: T.muted, lineHeight: 1.5, marginBottom: 14 }}>
         On ne s'arrête jamais d'un coup (dangereux). On descend d'un demi-comprimé toutes les quelques jours jusqu'à zéro, en environ un mois. Ton médecin valide le plan. Si le manque est trop fort, la marche dure plus longtemps — on ne remonte jamais.
       </div>
       <Field label="Combien de DEMI-comprimés par jour en ce moment ?" hint="Compte large : 1 comprimé entier = 2 demis. Mieux vaut partir de la vraie dose.">
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <Btn onClick={() => setBase(b => Math.max(1, b - 1))}>−</Btn>
-          <div style={{ fontSize: 26, fontWeight: 800, minWidth: 40, textAlign: 'center' }}>{base}</div>
+          <div style={{ fontSize: 26, fontWeight: 660, minWidth: 40, textAlign: 'center' }}>{base}</div>
           <Btn onClick={() => setBase(b => Math.min(30, b + 1))}>+</Btn>
           <div style={{ color: T.muted, fontSize: 13 }}>= {String(base / 2).replace('.', ',')} comprimé{base > 2 ? 's' : ''}</div>
         </div>
@@ -439,9 +439,9 @@ function SosSheet({ why, onClose, onAct, busy }: { why: string[]; onClose: () =>
       </> : <>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '8px 0 16px' }}>
           <div style={{ width: 150, height: 150, borderRadius: '50%', background: `radial-gradient(circle, ${tone(DOVE, 0.55)}, ${tone(DOVE, 0.08)})`, transform: `scale(${scale})`, transition: 'transform 1s linear', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <div style={{ fontSize: 26, fontWeight: 800 }}>{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</div>
+            <div style={{ fontSize: 26, fontWeight: 660 }}>{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</div>
           </div>
-          <div style={{ fontSize: 17, fontWeight: 700, marginTop: 14 }}>{label}</div>
+          <div style={{ fontSize: 17, fontWeight: 620, marginTop: 14 }}>{label}</div>
         </div>
         <Btn style={{ width: '100%', marginBottom: 8 }} disabled={busy} onClick={() => onAct({ action: 'ma_voix' })}><Ico e="🎙️" />Écouter ma propre voix (Telegram)</Btn>
         {['💧 Un grand verre d\'eau froide, lentement', '🚶 Marche 10 minutes, dehors si tu peux', '🔁 Change de pièce, mets ta musique', '📞 Dis à Dzaryx « appelle-moi »'].map(x => <div key={x} style={{ fontSize: 14, padding: '6px 0' }}>{x}</div>)}
@@ -526,7 +526,7 @@ function PlanSheet({ o, onClose, onTimes }: { o: Overview; onClose: () => void; 
     <Sheet title="Le plan" subtitle={s.doctorPlan ? 'Plan donné par ton médecin' : 'À faire valider par ton médecin'} onClose={onClose} fixed z={90}>
       {s.steps.map((st, i) => {
         const cur = st.from <= o.today && (s.steps[i + 1]?.from ?? '9999') > o.today;
-        return <div key={st.from} style={{ display: 'flex', justifyContent: 'space-between', padding: '9px 0', borderBottom: `1px solid ${T.line}`, color: cur ? DOVE : T.text, fontWeight: cur ? 700 : 400 }}>
+        return <div key={st.from} style={{ display: 'flex', justifyContent: 'space-between', padding: '9px 0', borderBottom: `1px solid ${T.line}`, color: cur ? DOVE : T.text, fontWeight: cur ? 640 : 400 }}>
           <span>{st.max ? `Étape ${i + 1}` : '🏁 Jour zéro'} · {fmt(st.from)}</span><span>{st.max ? `${demis(st.max)} / jour` : 'plus rien'}</span>
         </div>;
       })}
@@ -609,7 +609,7 @@ function TakeSheet({ o, busy, onClose, onAct }: { o: Overview; busy: boolean; on
             <div key={k} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '5px 0' }}>
               <div style={{ flex: 1, fontSize: 14 }}>{l}</div>
               <Btn onClick={() => setParts(p => ({ ...p, [k]: Math.max(0, (p[k] ?? 0) - 1) }))}>−</Btn>
-              <div style={{ width: 36, textAlign: 'center', fontWeight: 800, fontSize: 17 }}>{String(parts[k] ?? 0)}</div>
+              <div style={{ width: 36, textAlign: 'center', fontWeight: 660, fontSize: 17 }}>{String(parts[k] ?? 0)}</div>
               <Btn onClick={() => setParts(p => ({ ...p, [k]: Math.min(20, (p[k] ?? 0) + 1) }))}>+</Btn>
             </div>
           ))}
@@ -622,7 +622,7 @@ function TakeSheet({ o, busy, onClose, onAct }: { o: Overview; busy: boolean; on
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 16, marginBottom: 10 }}>
         <Btn onClick={() => setHalves(h => Math.max(mode === 'now' ? 0.5 : 0, h - 0.5))}>−</Btn>
         <div style={{ textAlign: 'center', minWidth: 120 }}>
-          <div style={{ fontSize: 30, fontWeight: 800 }}>{String(halves / 2).replace('.', ',')}</div>
+          <div style={{ fontSize: 30, fontWeight: 660 }}>{String(halves / 2).replace('.', ',')}</div>
           <div style={{ fontSize: 12.5, color: T.muted }}>comprimé{halves > 2 ? 's' : ''} = {demis(halves)}</div>
         </div>
         <Btn onClick={() => setHalves(h => Math.min(30, h + 0.5))}>+</Btn>
@@ -645,9 +645,9 @@ function CalmSheet({ onClose, onDone }: { onClose: () => void; onDone: () => voi
     <Sheet title="🌬️ Calme — 5 minutes" subtitle="Suis le cercle : il grandit, tu inspires ; il rétrécit, tu souffles." onClose={onClose} fixed z={90} accent={T.violet}>
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '10px 0 20px' }}>
         <div style={{ width: 180, height: 180, borderRadius: '50%', background: `radial-gradient(circle, ${tone(T.violet, 0.55)}, ${tone(T.violet, 0.06)})`, transform: `scale(${inhale ? 1 : 0.55})`, transition: 'transform 5s ease-in-out', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <div style={{ fontSize: 24, fontWeight: 800 }}>{left ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : '✓'}</div>
+          <div style={{ fontSize: 24, fontWeight: 660 }}>{left ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : '✓'}</div>
         </div>
-        <div style={{ fontSize: 19, fontWeight: 700, marginTop: 18 }}>{left ? (inhale ? 'Inspire par le nez…' : 'Souffle doucement…') : 'Bravo. Ton corps est plus calme.'}</div>
+        <div style={{ fontSize: 19, fontWeight: 620, marginTop: 18 }}>{left ? (inhale ? 'Inspire par le nez…' : 'Souffle doucement…') : 'Bravo. Ton corps est plus calme.'}</div>
         <div style={{ fontSize: 12.5, color: T.muted, marginTop: 10, textAlign: 'center', lineHeight: 1.45 }}>La cohérence cardiaque (6 respirations par minute) fait baisser le stress en quelques minutes. Trois fois par jour, c'est encore mieux.</div>
       </div>
     </Sheet>
@@ -661,7 +661,7 @@ function WhyCard({ ins, today, onTell }: { ins: NonNullable<Overview['insight']>
   const max = Math.max(1, ...days.map(d => Math.max(d.taken, d.allowed)));
   return (
     <Card accent={DOVE} style={{ marginBottom: 12 }}>
-      <div style={{ fontWeight: 700, marginBottom: 4 }}><Ico e="🔎" />Pourquoi tu prends plus certains jours</div>
+      <div style={{ fontWeight: 620, marginBottom: 4 }}><Ico e="🔎" />Pourquoi tu prends plus certains jours</div>
       <div style={{ fontSize: 12, color: T.muted, marginBottom: 10 }}>14 derniers jours notés · rouge = au-dessus ou forte hausse · orange = jour très bas (risque de rebond le lendemain)</div>
       <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, height: 90 }}>
         {days.map(d => {
@@ -684,7 +684,7 @@ function WhyCard({ ins, today, onTell }: { ins: NonNullable<Overview['insight']>
       )}
       {ins.leads.length > 0 && (
         <div style={{ marginTop: 10 }}>
-          <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 4 }}>Ce qui revient ces jours-là</div>
+          <div style={{ fontSize: 13, fontWeight: 620, marginBottom: 4 }}>Ce qui revient ces jours-là</div>
           {ins.leads.slice(0, 4).map(l => <div key={l.key} style={{ fontSize: 13, color: T.text, padding: '3px 0', lineHeight: 1.45 }}>{CAUSE_EMOJI[l.key] ?? '•'} {l.txt}</div>)}
         </div>
       )}
@@ -730,7 +730,7 @@ function Moments({ m }: { m?: NonNullable<Overview['insight']>['moments'] }) {
   const max = Math.max(1, ...m.rows.map(r => Math.max(r.avg, r.plan)));
   return (
     <div style={{ marginTop: 10 }}>
-      <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>⏰ Tes moments ({days} jours sûrs) — barre = toi, trait = plan</div>
+      <div style={{ fontSize: 13, fontWeight: 620, marginBottom: 6 }}>⏰ Tes moments ({days} jours sûrs) — barre = toi, trait = plan</div>
       {m.rows.filter(r => r.avg > 0 || r.plan > 0).map(r => (
         <div key={r.key} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '3px 0' }}>
           <div style={{ width: 92, fontSize: 12.5 }}>{MOMENT_ROWS.find(x => x[0] === r.key)?.[1] ?? r.label}</div>

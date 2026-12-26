@@ -498,10 +498,9 @@ export default function Phone() {
       height: '100%',
       display: 'flex',
       flexDirection: 'column',
-      // v4 : lueur de couleur en haut de chaque page (couleur du thème de la page), sur noir profond
-      ['--dz-glow' as string]: pageGlow(safePage),
+      // 26/12 : la même lumière neutre sur toutes les pages (une couleur par page faisait patchwork)
       background: simState === 'app'
-        ? 'radial-gradient(110% 42% at 50% -8%, color-mix(in srgb, var(--dz-glow) var(--dz-glow-a), transparent), transparent 72%), radial-gradient(70% 28% at 100% 0%, color-mix(in srgb, #8b5cf6 calc(var(--dz-glow-a) * 0.5), transparent), transparent 70%), var(--dz-bg)'
+        ? 'radial-gradient(90% 34% at 50% -10%, rgba(var(--dz-ink-rgb),0.055), transparent 72%), var(--dz-bg)'
         : 'var(--dz-bg)',
       transition: 'background .5s',
       position: 'relative',
@@ -575,7 +574,7 @@ export default function Phone() {
               : '🔔'}
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontFamily: '"Geist", Inter, sans-serif', fontSize: 12, fontWeight: 700, color: '#2f5bff', marginBottom: 2 }}>
+            <div style={{ fontFamily: '"Geist", Inter, sans-serif', fontSize: 12, fontWeight: 620, color: '#2f5bff', marginBottom: 2 }}>
               Dzaryx
             </div>
             <div style={{ fontFamily: '"Geist", Inter, system-ui, sans-serif', fontSize: 14.5, fontWeight: 600, color: 'var(--dz-text)', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>
@@ -585,7 +584,7 @@ export default function Phone() {
           {notif.deepLink && (
             <button
               onClick={() => { setPage(notif.deepLink!); setNotif(null); }}
-              style={{ background: 'var(--dz-ink)', border: 'none', borderRadius: 99, padding: '0 16px', minHeight: 40, cursor: 'pointer', fontFamily: '"Geist", Inter, sans-serif', fontSize: 13.5, fontWeight: 700, color: 'var(--dz-on-ink)', flexShrink: 0 }}
+              style={{ background: 'var(--dz-ink)', border: 'none', borderRadius: 99, padding: '0 16px', minHeight: 40, cursor: 'pointer', fontFamily: '"Geist", Inter, sans-serif', fontSize: 13.5, fontWeight: 620, color: 'var(--dz-on-ink)', flexShrink: 0 }}
             >
               Voir
             </button>
@@ -642,7 +641,7 @@ function LockScreen({ onUnlock }: { onUnlock: () => void }) {
         {/* Time */}
         <div style={{ textAlign: 'center' }}>
           <div style={{
-            fontFamily: 'Manrope, Inter, sans-serif', fontSize: 72, fontWeight: 700,
+            fontFamily: 'Manrope, Inter, sans-serif', fontSize: 72, fontWeight: 620,
             color: 'var(--dz-text)', letterSpacing: '-0.03em', lineHeight: 1,
             textShadow: '0 0 40px rgba(47,91,255,0.113)',
           }}>
@@ -715,7 +714,7 @@ function HomeScreen({ onOpenApp }: { onOpenApp: () => void }) {
 
       {/* Top time */}
       <div style={{ textAlign: 'center', paddingTop: 24, zIndex: 1 }}>
-        <div style={{ fontFamily: 'Manrope, Inter, sans-serif', fontSize: 40, fontWeight: 700, color: 'var(--dz-text)', textShadow: '0 0 24px rgba(47,91,255,0.09)' }}>
+        <div style={{ fontFamily: 'Manrope, Inter, sans-serif', fontSize: 40, fontWeight: 620, color: 'var(--dz-text)', textShadow: '0 0 24px rgba(47,91,255,0.09)' }}>
           {getTime()}
         </div>
         <div style={{ fontFamily: 'Inter', fontSize: 12, fontWeight: 400, color: 'rgba(var(--dz-ink-rgb),0.34)', marginTop: 6, letterSpacing: '0.04em' }}>
@@ -745,7 +744,7 @@ function HomeScreen({ onOpenApp }: { onOpenApp: () => void }) {
               </div>
             </div>
             <div style={{ textAlign: 'center' }}>
-              <div style={{ fontFamily: 'Manrope, Inter, sans-serif', fontSize: 14, fontWeight: 700, color: 'rgb(12,14,26)', letterSpacing: '0.3em' }}>
+              <div style={{ fontFamily: 'Manrope, Inter, sans-serif', fontSize: 14, fontWeight: 620, color: 'rgb(12,14,26)', letterSpacing: '0.3em' }}>
                 DZARYX
               </div>
               <div style={{ fontFamily: 'Inter', fontSize: 11, color: 'rgba(47,91,255,0.5)', marginTop: 3, letterSpacing: '0.08em' }}>
@@ -782,7 +781,7 @@ function LoginScreen({
     }}>
       <div style={{ width: '100%', maxWidth: 400, margin: '0 auto', animation: 'fadeUp 0.5s ease both' }}>
         <DzaryxIcon size={64} glow />
-        <div style={{ fontFamily: 'Manrope, Inter, sans-serif', fontSize: 34, fontWeight: 800, color: 'var(--dz-text)', letterSpacing: '-0.045em', lineHeight: 1.05, marginTop: 26 }}>
+        <div style={{ fontFamily: 'Manrope, Inter, sans-serif', fontSize: 34, fontWeight: 660, color: 'var(--dz-text)', letterSpacing: '-0.045em', lineHeight: 1.05, marginTop: 26 }}>
           Bon retour<br />sur Dzaryx
         </div>
         <div style={{ fontFamily: 'Inter', fontSize: 15, color: 'var(--dz-muted)', marginTop: 10 }}>
@@ -828,7 +827,7 @@ function LoginScreen({
             style={{
               marginTop: 4, minHeight: 54, border: 'none', borderRadius: 99,
               background: 'var(--dz-ink)', opacity: ready ? 1 : 0.35,
-              fontFamily: '"Geist", Inter, sans-serif', fontSize: 16, fontWeight: 700, color: 'var(--dz-on-ink)',
+              fontFamily: '"Geist", Inter, sans-serif', fontSize: 16, fontWeight: 620, color: 'var(--dz-on-ink)',
               cursor: ready ? 'pointer' : 'default',
               boxShadow: ready ? '0 14px 28px -14px rgba(var(--dz-ink-rgb),0.6)' : 'none',
             }}
@@ -861,7 +860,7 @@ function LoadFailBanner({ page: id, onRetry }: { page: string; onRetry: () => vo
   return (
     <div role="alert" style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, padding: '4px 8px 4px 14px', background: 'rgba(184,110,0,0.16)', borderBottom: '1px solid rgba(184,110,0,0.3)', color: 'var(--dz-text, inherit)', fontFamily: '"Geist", Inter, sans-serif', fontSize: 13, lineHeight: 1.35 }}>
       <span style={{ flex: 1, minWidth: 0 }}>Une partie de la page n'a pas chargé.</span>
-      <button onClick={() => { at.current = Date.now(); setBad(false); onRetry(); }} style={{ minHeight: 40, padding: '0 12px', border: 'none', background: 'none', color: '#b86e00', fontWeight: 700, fontSize: 13.5, fontFamily: 'inherit', cursor: 'pointer' }}>Réessayer</button>
+      <button onClick={() => { at.current = Date.now(); setBad(false); onRetry(); }} style={{ minHeight: 40, padding: '0 12px', border: 'none', background: 'none', color: '#b86e00', fontWeight: 620, fontSize: 13.5, fontFamily: 'inherit', cursor: 'pointer' }}>Réessayer</button>
       <button onClick={() => setBad(false)} aria-label="Fermer" style={{ width: 40, height: 40, border: 'none', background: 'none', color: 'inherit', opacity: 0.6, fontSize: 15, cursor: 'pointer' }}>✕</button>
     </div>
   );
@@ -884,7 +883,7 @@ function OfflineBanner() {
   }, []);
   if (!offline) return null;
   return (
-    <div style={{ background: 'rgba(184,110,0,0.16)', borderBottom: '1px solid rgba(184,110,0,0.3)', color: '#b86e00', fontSize: 11, fontWeight: 700, fontFamily: '"Geist", Inter, sans-serif', textAlign: 'center', padding: '5px 8px', flexShrink: 0 }}>
+    <div style={{ background: 'rgba(184,110,0,0.16)', borderBottom: '1px solid rgba(184,110,0,0.3)', color: '#b86e00', fontSize: 11, fontWeight: 620, fontFamily: '"Geist", Inter, sans-serif', textAlign: 'center', padding: '5px 8px', flexShrink: 0 }}>
       ⚠️ Hors ligne — données de la dernière synchro
     </div>
   );
@@ -908,21 +907,17 @@ function StatusBar({ wsOk, page, actorCol: _actorCol, actorInit, onLogout, onBac
         {onBack ? (
           <>
             <button onClick={onBack} aria-label="Retour" title="Retour" style={sq}><Icon name="chevronLeft" size={20} stroke={2.3} /></button>
-            <span style={{ flex: 1, minWidth: 0, textAlign: 'center', fontFamily: '"Geist", Inter, sans-serif', fontSize: 15, fontWeight: 600, color: 'var(--dz-text)', letterSpacing: '-0.02em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</span>
+            <span style={{ flex: 1, minWidth: 0, textAlign: 'center', fontFamily: '"Geist", Inter, sans-serif', fontSize: 15, fontWeight: 600, color: 'var(--dz-text)', letterSpacing: '-0.02em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{DOCK_PAD.includes(page) && page !== 'studio' ? name : ''}</span>
           </>
         ) : (
           <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 10 }}>
-            <DzaryxIcon size={34} />
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              <span style={{ fontFamily: '"Geist", Inter, sans-serif', fontSize: 17, fontWeight: 650, letterSpacing: '-0.04em', lineHeight: 1, color: 'var(--dz-text)' }}>Dzaryx</span>
-              <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontFamily: '"Geist Mono", monospace', fontSize: 11, fontWeight: 500, letterSpacing: '0.08em', textTransform: 'uppercase', lineHeight: 1, color: wsOk ? '#12b76a' : 'var(--dz-faint)' }}>
-                <span style={{ width: 6, height: 6, borderRadius: '50%', background: wsOk ? '#12b76a' : '#f59e0b', boxShadow: wsOk ? '0 0 8px #12b76a' : 'none', animation: wsOk ? undefined : 'dzBlink 1.2s infinite' }} />
-                {wsOk ? 'En ligne' : 'Connexion'}
-              </span>
-            </div>
+            <DzaryxIcon size={30} />
+            <span style={{ fontFamily: '"Geist", Inter, sans-serif', fontSize: 16.5, fontWeight: 650, letterSpacing: '-0.035em', lineHeight: 1, color: 'var(--dz-text)' }}>Dzaryx</span>
+            {/* Tout va bien = rien à lire ; on ne prévient que pendant la connexion */}
+            {!wsOk && <span role="status" style={{ display: 'flex', alignItems: 'center', gap: 6, fontFamily: '"Geist", Inter, sans-serif', fontSize: 12.5, color: 'var(--dz-muted)' }}><span style={{ width: 6, height: 6, borderRadius: '50%', background: '#f59e0b', animation: 'dzBlink 1.2s infinite' }} />Connexion</span>}
           </div>
         )}
-        <button onClick={() => setShowMenu(m => !m)} aria-label="Mon compte" style={{ ...sq, borderRadius: '50%', background: 'linear-gradient(135deg, #3d6bff, #8b5cf6)', border: '1px solid rgba(255,255,255,0.2)', color: '#ffffff', fontFamily: '"Geist", Inter, sans-serif', fontSize: 14, fontWeight: 650 }}>
+        <button onClick={() => setShowMenu(m => !m)} aria-label="Mon compte" style={{ ...sq, borderRadius: '50%', background: 'rgba(var(--dz-ink-rgb),0.08)', fontFamily: '"Geist", Inter, sans-serif', fontSize: 14, fontWeight: 650 }}>
           {actorInit}
         </button>
       </div>
@@ -931,9 +926,9 @@ function StatusBar({ wsOk, page, actorCol: _actorCol, actorInit, onLogout, onBac
         <>
           <div onClick={() => setShowMenu(false)} style={{ position: 'fixed', inset: 0, zIndex: 98 }} />
           <div style={{ position: 'absolute', top: '100%', right: 14, zIndex: 99, background: 'var(--dz-surface2)', border: '1px solid var(--dz-card-line)', borderRadius: 18, overflow: 'hidden', boxShadow: '0 24px 50px -18px rgba(0,0,0,0.55)', minWidth: 220 }}>
-            <div style={{ padding: '14px 16px 12px', fontFamily: '"Geist Mono", monospace', fontSize: 11, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--dz-faint)' }}>
+            <div style={{ padding: '14px 16px 12px', fontFamily: '"Geist", Inter, sans-serif', fontSize: 12.5, color: 'var(--dz-muted)' }}>
               Connecté en tant que
-              <div style={{ fontFamily: '"Geist", Inter, sans-serif', fontSize: 16, fontWeight: 650, letterSpacing: '-0.03em', textTransform: 'none', color: 'var(--dz-text)', marginTop: 4 }}>{actorInit === 'K' ? 'Kouider' : actorInit === 'H' ? 'Houari' : getAssoc().name}</div>
+              <div style={{ fontFamily: '"Geist", Inter, sans-serif', fontSize: 16, fontWeight: 650, letterSpacing: '-0.03em', color: 'var(--dz-text)', marginTop: 4 }}>{actorInit === 'K' ? 'Kouider' : actorInit === 'H' ? 'Houari' : getAssoc().name}</div>
             </div>
             <button onClick={() => { setShowMenu(false); onLogout(); }} style={{ width: '100%', padding: '13px 16px', background: 'none', border: 'none', borderTop: '1px solid var(--dz-line)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10, fontFamily: '"Geist", Inter, sans-serif', fontSize: 14, fontWeight: 600, color: '#f04438', textAlign: 'left' }}>
               <Icon name="power" size={17} /> Se déconnecter
@@ -958,13 +953,6 @@ const NAV_ICON: Partial<Record<Page, IconName>> = { aujourdhui: 'sun', text: 'ch
 
 // Pages plein écran avec leurs propres contrôles en bas (chat, voix, jeux…) : on réserve la place de la barre flottante
 const DOCK_PAD: Page[] = ['text', 'voice', 'sport', 'fennou', 'jeux', 'carte', 'route', 'camera', 'nexus', 'globe', 'studio'];
-
-/** Couleur de la lueur en haut de page, selon le thème de la page. */
-function pageGlow(p: Page): string {
-  const own: Partial<Record<Page, string>> = { aujourdhui: '#3d6bff', text: '#8b5cf6', voice: '#8b5cf6', leads: '#22d3ee', liberte: '#22d3ee', plus: '#3d6bff', coach: '#f59e0b', jarvis: '#8b5cf6', settings: '#6b7280' };
-  const cat = TOOL_INFO[p]?.cat;
-  return own[p] ?? (cat ? CAT_COL[cat] : undefined) ?? '#3d6bff';
-}
 
 /** Barre du bas v4 : îlot de verre flottant (iOS 26 / Arc), onglet actif en pastille, orbe Dzaryx animé au centre. */
 function NavBar({ page, onPage, actor }: { page: Page; onPage: (p: Page) => void; actor: string }) {
@@ -1081,25 +1069,12 @@ const TOOL_ICON: Partial<Record<Page, IconName>> = {
   pricing: 'tag', options: 'sparkles', flip: 'repeat', partners: 'handshake', biens: 'key', societe: 'building', agences: 'pin', gestion: 'building', search: 'search', coach: 'trophy', sport: 'dumbbell', carte: 'pin', nexus: 'monitor', camera: 'eye', globe: 'globe',
   settings: 'settings', jarvis: 'bot', fennou: 'paw', liberte: 'feather', argent: 'wallet', stocksnus: 'layers', analyse: 'compass', voyages: 'plane', algerie: 'flag', langues: 'chat', route: 'route', jeux: 'gamepad',
 };
-// Couleurs d'icône propres à quelques outils (comme sur un écran d'accueil : chaque appli a sa couleur)
-const TOOL_HUE: Partial<Record<Page, [string, string]>> = {
-  bookings: ['#3d6bff', '#1e40af'], planning: ['#f97316', '#9a3412'], fleet: ['#0ea5e9', '#1d4ed8'], revenue: ['#22c55e', '#047857'], clients: ['#6366f1', '#4338ca'], calendar: ['#ef4444', '#b91c1c'],
-  immo: ['#f97316', '#c2410c'], deals: ['#14b8a6', '#0f766e'], vente: ['#14b8a6', '#0f766e'], flip: ['#f97316', '#7c2d12'], notifs: ['#3d6bff', '#1e3a8a'], tiktok: ['#111827', '#ec4899'], caisse: ['#84cc16', '#4d7c0f'], paiements: ['#64748b', '#334155'], documents: ['#94a3b8', '#475569'],
-  devis: ['#10b981', '#065f46'], voucher: ['#06b6d4', '#0e7490'], reponse: ['#22c55e', '#15803d'], reengage: ['#f59e0b', '#b45309'], parrainage: ['#ec4899', '#9d174d'],
-  reviews: ['#facc15', '#ca8a04'], demarchage: ['#3b82f6', '#1e3a8a'], sites: ['#0ea5e9', '#0369a1'], social: ['#d946ef', '#86198f'], newsletter: ['#f43f5e', '#9f1239'],
-  blog: ['#a855f7', '#6b21a8'], studio: ['#e11d48', '#4c0519'], opportunities: ['#fbbf24', '#b45309'], forecast: ['#22d3ee', '#0e7490'], pricing: ['#fb923c', '#c2410c'],
-  options: ['#f59e0b', '#be185d'], partners: ['#8b5cf6', '#5b21b6'], biens: ['#eab308', '#a16207'], societe: ['#0ea5e9', '#1e3a8a'], agences: ['#f97316', '#9a3412'], gestion: ['#0d9488', '#134e4a'], search: ['#71717a', '#27272a'], coach: ['#f59e0b', '#92400e'], sport: ['#ff6a1f', '#e11d48'], nexus: ['#3d6bff', '#312e81'],
-  camera: ['#06b6d4', '#164e63'], globe: ['#2563eb', '#0f172a'], settings: ['#9ca3af', '#374151'], jarvis: ['#8b5cf6', '#1e1b4b'], fennou: ['#fb923c', '#9a3412'],
-  liberte: ['#22d3ee', '#0e7490'], argent: ['#22c55e', '#166534'], stocksnus: ['#14b8a6', '#115e59'], analyse: ['#3d6bff', '#2a1878'], algerie: ['#12b76a', '#065f46'], langues: ['#f59e0b', '#b91c1c'], voyages: ['#f59e0b', '#9a3412'], route: ['#10b981', '#064e3b'], carte: ['#3d6bff', '#0c4a6e'], jeux: ['#ec4899', '#831843'],
-};
-
-/** Icône d'outil façon écran d'accueil iPhone : carré arrondi en dégradé, symbole blanc, reflet. */
-function AppIcon({ id, size = 58 }: { id: Page; size?: number }) {
-  const [a, b] = TOOL_HUE[id] ?? ['#3d6bff', '#1e3a8a'];
+/** Icône d'outil : tuile sobre, symbole dans la couleur de son thème (26/12 : 45 dégradés différents faisaient jouet). */
+function AppIcon({ id, size = 54 }: { id: Page; size?: number }) {
+  const col = CAT_COL[TOOL_INFO[id]?.cat ?? ''] ?? '#8b5cf6';
   return (
-    <span style={{ width: size, height: size, borderRadius: size * 0.27, flexShrink: 0, position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff',
-      background: `linear-gradient(160deg, ${a}, ${b})`, boxShadow: `0 1px 0 rgba(255,255,255,0.35) inset, 0 -8px 16px -8px rgba(0,0,0,0.35) inset, 0 10px 22px -12px ${a}` }}>
-      <Icon name={TOOL_ICON[id] ?? 'sparkles'} size={size * 0.46} stroke={1.9} />
+    <span style={{ width: size, height: size, borderRadius: size * 0.3, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: `color-mix(in srgb, ${col} 72%, var(--dz-text))`, background: `color-mix(in srgb, ${col} 15%, transparent)` }}>
+      <Icon name={TOOL_ICON[id] ?? 'sparkles'} size={size * 0.43} stroke={1.9} />
     </span>
   );
 }
@@ -1125,24 +1100,22 @@ function ToolsGrid({ onOpen, actor }: { onOpen: (p: Page) => void; actor: string
   const tile = (t: (typeof TABS)[number], fav = false) => (
     <button key={t.id} data-tour={fav ? undefined : `tool-${t.id}`} onClick={() => open(t.id)} style={{ background: 'none', border: 'none', padding: '4px 0', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 7, minWidth: 0, fontFamily: '"Geist", Inter, sans-serif' }}>
       <AppIcon id={t.id} />
-      <span style={{ fontSize: 11.5, fontWeight: 500, color: ink, letterSpacing: '-0.01em', lineHeight: 1.2, textAlign: 'center', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', padding: '0 2px' }}>{info(t).name}</span>
+      <span style={{ fontSize: 11.5, fontWeight: 500, color: ink, letterSpacing: '-0.01em', lineHeight: 1.2, textAlign: 'center', maxWidth: '100%', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', padding: '0 2px' }}>{info(t).name}</span>
     </button>
   );
-  const mono: React.CSSProperties = { fontFamily: '"Geist Mono", monospace', fontSize: 11, fontWeight: 500, letterSpacing: '0.09em', textTransform: 'uppercase' };
   return (
     <div className="dz-scroll" style={{ height: '100%', overflowY: 'auto', color: ink, fontFamily: '"Geist", Inter, -apple-system, sans-serif', padding: '6px 16px 130px' }}>
       <div style={{ padding: '4px 4px 0' }}>
-        <div style={{ ...mono, color: 'var(--dz-muted)', display: 'flex', alignItems: 'center', gap: 7 }}><span style={{ width: 6, height: 6, borderRadius: 2, background: '#3d6bff', boxShadow: '0 0 10px #3d6bff' }} />{visible.length} outils</div>
-        <div style={{ fontSize: 36, fontWeight: 650, letterSpacing: '-0.045em', lineHeight: 1.02, marginTop: 10 }}>Tous les outils</div>
+        <div style={{ fontSize: 28, fontWeight: 660, letterSpacing: '-0.035em', lineHeight: 1.1 }}>Tous les outils</div>
       </div>
-      <div data-tour="tools-search" style={{ position: 'relative', margin: '18px 0 6px' }}>
+      <div data-tour="tools-search" style={{ position: 'relative', margin: '14px 0 6px' }}>
         <span style={{ position: 'absolute', left: 15, top: '50%', transform: 'translateY(-50%)', color: 'var(--dz-faint)' }}><Icon name="search" size={18} /></span>
         <input value={q} onChange={e => setQ(e.target.value)} placeholder="Chercher un outil…" style={{ width: '100%', boxSizing: 'border-box', minHeight: 48, background: 'var(--dz-card)', border: '1px solid var(--dz-card-line)', borderRadius: 16, padding: '0 16px 0 44px', color: ink, fontFamily: 'inherit', fontSize: 16, outline: 'none' }} />
       </div>
       {!q && favIds.length > 0 && (
-        <div style={{ marginTop: 18, padding: 14, borderRadius: 24, background: 'var(--dz-card)', border: '1px solid var(--dz-card-line)', boxShadow: 'var(--dz-shadow)' }}>
-          <div style={{ ...mono, color: 'var(--dz-muted)', marginBottom: 12 }}>Les plus utilisés</div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', gap: 6 }}>{favIds.map(id => tile(TABS.find(t => t.id === id)!, true))}</div>
+        <div style={{ marginTop: 20 }}>
+          <div style={{ fontSize: 14, fontWeight: 600, letterSpacing: '-0.012em', margin: '0 4px 10px' }}>Les plus utilisés</div>
+          <div style={{ padding: '14px 8px', borderRadius: 20, background: 'var(--dz-card)', border: '1px solid var(--dz-card-line)', display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', gap: 6 }}>{favIds.map(id => tile(TABS.find(t => t.id === id)!, true))}</div>
         </div>
       )}
       {TOOL_CATS.map(cat => {
@@ -1150,12 +1123,8 @@ function ToolsGrid({ onOpen, actor }: { onOpen: (p: Page) => void; actor: string
         if (!items.length) return null;
         return (
           <div key={cat}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '26px 4px 12px' }}>
-              <span style={{ fontSize: 19, fontWeight: 650, letterSpacing: '-0.035em' }}>{cat}</span>
-              <span style={{ ...mono, color: 'var(--dz-faint)' }}>{items.length}</span>
-              <span style={{ flex: 1, height: 1, background: 'var(--dz-line)', marginLeft: 6 }} />
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', rowGap: 16, columnGap: 6 }}>{items.map(t => tile(t))}</div>
+            <div style={{ fontSize: 14, fontWeight: 600, letterSpacing: '-0.012em', margin: '22px 4px 10px' }}>{cat}</div>
+            <div style={{ padding: '14px 8px', borderRadius: 20, background: 'var(--dz-card)', border: '1px solid var(--dz-card-line)', display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', rowGap: 14, columnGap: 4 }}>{items.map(t => tile(t))}</div>
           </div>
         );
       })}
@@ -1178,14 +1147,14 @@ function Onboarding({ onDone }: { onDone: () => void }) {
     <div style={{ position: 'absolute', inset: 0, zIndex: 40, background: 'var(--dz-bg)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '32px 28px', textAlign: 'center', fontFamily: '"Geist", Inter, sans-serif' }}>
       <div style={{ marginBottom: 28 }}><DzaryxIcon size={84} glow /></div>
       <div style={{ width: 76, height: 76, borderRadius: '50%', background: 'var(--dz-surface)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 36, marginBottom: 18, boxShadow: '0 10px 28px -16px rgba(var(--dz-shadow-rgb),0.3)' }}>{s.icon}</div>
-      <div style={{ fontFamily: 'Manrope, Inter, sans-serif', fontSize: 26, fontWeight: 800, color: 'var(--dz-text)', marginBottom: 12, letterSpacing: '-0.035em' }}>{s.title}</div>
+      <div style={{ fontFamily: 'Manrope, Inter, sans-serif', fontSize: 26, fontWeight: 660, color: 'var(--dz-text)', marginBottom: 12, letterSpacing: '-0.035em' }}>{s.title}</div>
       <div style={{ fontSize: 15, color: 'var(--dz-muted)', lineHeight: 1.6, maxWidth: 320, marginBottom: 30 }}>{s.text}</div>
       <div style={{ display: 'flex', gap: 8, marginBottom: 26 }}>
         {slides.map((_, i) => (
           <div key={i} style={{ width: i === step ? 22 : 7, height: 7, borderRadius: 4, background: i === step ? 'var(--dz-ink)' : 'rgba(var(--dz-ink-rgb),0.16)', transition: 'all .2s' }} />
         ))}
       </div>
-      <button onClick={() => last ? onDone() : setStep(step + 1)} style={{ width: '100%', maxWidth: 320, minHeight: 54, borderRadius: 99, border: 'none', background: 'var(--dz-ink)', color: 'var(--dz-on-ink)', fontFamily: 'Inter', fontSize: 16, fontWeight: 700, cursor: 'pointer' }}>{last ? 'Commencer' : 'Suivant'}</button>
+      <button onClick={() => last ? onDone() : setStep(step + 1)} style={{ width: '100%', maxWidth: 320, minHeight: 54, borderRadius: 99, border: 'none', background: 'var(--dz-ink)', color: 'var(--dz-on-ink)', fontFamily: 'Inter', fontSize: 16, fontWeight: 620, cursor: 'pointer' }}>{last ? 'Commencer' : 'Suivant'}</button>
       {!last && <button onClick={onDone} style={{ marginTop: 12, minHeight: 40, background: 'none', border: 'none', color: 'var(--dz-faint)', fontFamily: 'Inter', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>Passer</button>}
     </div>
   );

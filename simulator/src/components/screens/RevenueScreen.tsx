@@ -94,8 +94,8 @@ export default function RevenueScreen({ actor = 'kouider' }: { actor?: string })
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <button onClick={prevMonth} aria-label="Mois précédent" style={navBtn(false)}>‹</button>
           <div style={{ flex: 1, textAlign: 'center' }}>
-            <div style={{ fontSize: 17, fontWeight: 800 }}>{MONTH_FR[viewMonth - 1]} {viewYear}</div>
-            {!isAtNow && <button onClick={goToNow} style={{ background: 'none', border: 'none', color: T.accent, fontSize: 13, fontWeight: 700, cursor: 'pointer', padding: 2, fontFamily: T.font }}><Ico e="↩" />Revenir à ce mois</button>}
+            <div style={{ fontSize: 17, fontWeight: 660 }}>{MONTH_FR[viewMonth - 1]} {viewYear}</div>
+            {!isAtNow && <button onClick={goToNow} style={{ background: 'none', border: 'none', color: T.accent, fontSize: 13, fontWeight: 620, cursor: 'pointer', padding: 2, fontFamily: T.font }}><Ico e="↩" />Revenir à ce mois</button>}
           </div>
           <button onClick={nextMonth} disabled={isAtNow} aria-label="Mois suivant" style={navBtn(isAtNow)}>›</button>
         </div>
@@ -136,17 +136,17 @@ export default function RevenueScreen({ actor = 'kouider' }: { actor?: string })
       {!loading && report?.dzd && (isHouari || report.dzd.bookings > 0) && (
         <Card accent={T.violet} style={{ marginTop: 16 }}>
           <div style={{ display: 'flex', alignItems: 'center', marginBottom: 12 }}>
-            <div style={{ flex: 1, fontSize: 15, fontWeight: 800 }}><Ico e="💱" />En dinars</div>
+            <div style={{ flex: 1, fontSize: 15, fontWeight: 660 }}><Ico e="💱" />En dinars</div>
             <Badge color={T.violet}>{report.dzd.bookings} location{report.dzd.bookings > 1 ? 's' : ''}</Badge>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 8 }}>
             {[{ l: 'CA', v: report.dzd.ca, c: T.text }, { l: 'Encaissé', v: report.dzd.encaisse, c: T.ok }, { l: 'À encaisser', v: report.dzd.aEncaisser, c: T.warn }].map(x => (
-              <div key={x.l}><div style={{ fontSize: 16, fontWeight: 800, color: x.c }}>{money(x.v, 'DZD')}</div><div style={{ fontSize: 12, color: T.muted }}>{x.l}</div></div>
+              <div key={x.l}><div style={{ fontSize: 16, fontWeight: 660, color: x.c }}>{money(x.v, 'DZD')}</div><div style={{ fontSize: 12, color: T.muted }}>{x.l}</div></div>
             ))}
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 8, marginTop: 12, paddingTop: 12, borderTop: `1px solid ${T.line}` }}>
-            <div><div style={{ fontSize: 15, fontWeight: 800, color: H_COL }}>{money(report.dzd.houariCA, 'DZD')}</div><div style={{ fontSize: 12, color: T.muted }}>CA Houari</div></div>
-            <div><div style={{ fontSize: 15, fontWeight: 800, color: K_COL }}>{money(report.dzd.kouiderProfit ?? 0, 'DZD')}</div><div style={{ fontSize: 12, color: T.muted }}>Bénéfice Kouider</div></div>
+            <div><div style={{ fontSize: 15, fontWeight: 660, color: H_COL }}>{money(report.dzd.houariCA, 'DZD')}</div><div style={{ fontSize: 12, color: T.muted }}>CA Houari</div></div>
+            <div><div style={{ fontSize: 15, fontWeight: 660, color: K_COL }}>{money(report.dzd.kouiderProfit ?? 0, 'DZD')}</div><div style={{ fontSize: 12, color: T.muted }}>Bénéfice Kouider</div></div>
           </div>
           <div style={{ fontSize: 12, color: T.faint, marginTop: 10, lineHeight: 1.4 }}>Séparé du CA en euros · Houari = CA complet, Kouider = bénéfice net (CA − prix proprio).</div>
         </Card>
@@ -178,9 +178,9 @@ function PartnerCard({ who, value, label, sub, name }: { who: 'K' | 'H'; value: 
     <Card accent={c}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
         <Avatar name={name ?? (who === 'K' && getSimActor() === 'karim' ? 'Ka' : who)} color={c} size={30} />
-        <span style={{ fontSize: 13, fontWeight: 700, color: c }}>{name ?? (who === 'K' ? (getSimActor() === 'karim' ? getAssoc().name : 'Kouider') : 'Propriétaires')}</span>
+        <span style={{ fontSize: 13, fontWeight: 620, color: c }}>{name ?? (who === 'K' ? (getSimActor() === 'karim' ? getAssoc().name : 'Kouider') : 'Propriétaires')}</span>
       </div>
-      <div style={{ fontSize: 24, fontWeight: 800, letterSpacing: '-0.02em' }}>{value}</div>
+      <div style={{ fontSize: 24, fontWeight: 660, letterSpacing: '-0.02em' }}>{value}</div>
       <div style={{ fontSize: 12.5, color: T.muted, marginTop: 2 }}>{label}</div>
       {sub && <div style={{ fontSize: 12, color: T.faint, marginTop: 4 }}>{sub}</div>}
     </Card>
@@ -207,7 +207,7 @@ function Bars({ rows, fmt }: { rows: Array<{ name: string; ca: number; sub: stri
           <div onClick={() => r.items?.length && setOpen(o => (o === r.name ? '' : r.name))} style={{ cursor: r.items?.length ? 'pointer' : 'default' }}>
             <div style={{ display: 'flex', alignItems: 'baseline', marginBottom: 6 }}>
               <span style={{ flex: 1, fontSize: 14.5, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name}</span>
-              <span style={{ fontSize: 15, fontWeight: 800, marginLeft: 8 }}>{fmt(r.ca)}</span>
+              <span style={{ fontSize: 15, fontWeight: 660, marginLeft: 8 }}>{fmt(r.ca)}</span>
               {!!r.items?.length && <span style={{ marginLeft: 8, color: T.faint, fontSize: 13, transform: open === r.name ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }}>›</span>}
             </div>
             <div style={{ height: 6, background: 'rgba(var(--dz-ink-rgb),0.045)', borderRadius: 3, overflow: 'hidden' }}>
@@ -220,10 +220,10 @@ function Bars({ rows, fmt }: { rows: Array<{ name: string; ca: number; sub: stri
               {r.items.map((it, k) => (
                 <div key={it.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 0', borderBottom: k < r.items!.length - 1 ? `1px solid ${T.line}` : 'none' }}>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 14, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.title}</div>
+                    <div style={{ fontSize: 14, fontWeight: 620, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.title}</div>
                     <div style={{ fontSize: 12, color: T.muted }}>{it.sub}</div>
                   </div>
-                  <div style={{ fontSize: 13.5, fontWeight: 800, textAlign: 'right', whiteSpace: 'pre-line' }}>{it.right}</div>
+                  <div style={{ fontSize: 13.5, fontWeight: 660, textAlign: 'right', whiteSpace: 'pre-line' }}>{it.right}</div>
                 </div>
               ))}
             </div>
@@ -254,37 +254,37 @@ function LedgerCard({ ledger, fmt, onToggle }: { ledger: ProfitLedger; fmt: Fmt;
   const line = (r: ProfitLedger['rows'][number], c: boolean) => (
     <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', borderTop: `1px solid ${T.line}` }}>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 14.5, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><ClientName name={r.client} /></div>
+        <div style={{ fontSize: 14.5, fontWeight: 620, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><ClientName name={r.client} /></div>
         <div style={{ fontSize: 12, color: T.muted }}>{r.car} · {d(r.start)} → {d(r.end)}</div>
       </div>
       <div style={{ textAlign: 'right' }}>
-        <div style={{ fontSize: 15, fontWeight: 800, color: c ? T.muted : T.warn }}>{fmt(r.eur)}</div>
+        <div style={{ fontSize: 15, fontWeight: 660, color: c ? T.muted : T.warn }}>{fmt(r.eur)}</div>
         <div style={{ fontSize: 11.5, color: T.faint }}>{money(r.da, 'DZD')}</div>
       </div>
-      <button onClick={() => void act(r.id, !c)} disabled={busy === r.id} style={{ border: `1px solid ${c ? T.line : tone(T.ok, 0.5)}`, background: c ? 'transparent' : tone(T.ok, 0.12), color: c ? T.faint : T.ok, borderRadius: 10, padding: '7px 9px', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', fontFamily: T.font, whiteSpace: 'nowrap' }}>
+      <button onClick={() => void act(r.id, !c)} disabled={busy === r.id} style={{ border: `1px solid ${c ? T.line : tone(T.ok, 0.5)}`, background: c ? 'transparent' : tone(T.ok, 0.12), color: c ? T.faint : T.ok, borderRadius: 10, padding: '7px 9px', fontSize: 12.5, fontWeight: 620, cursor: 'pointer', fontFamily: T.font, whiteSpace: 'nowrap' }}>
         {busy === r.id ? '…' : c ? '↺ Annuler' : '✓ Récupéré'}
       </button>
     </div>
   );
   return (
     <Card accent={T.ok} style={{ marginBottom: 12 }}>
-      <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 12 }}><Ico e="💰" />Mon bénéfice</div>
+      <div style={{ fontSize: 15, fontWeight: 660, marginBottom: 12 }}><Ico e="💰" />Mon bénéfice</div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 8 }}>
         {[{ l: 'Gagné depuis le début', v: ledger.total, c: T.text }, { l: 'Déjà récupéré', v: ledger.collected, c: T.ok }, { l: 'À récupérer', v: ledger.toCollect, c: ledger.toCollect > 0 ? T.warn : T.ok }].map(x => (
           <div key={x.l}>
-            <div style={{ fontSize: 18, fontWeight: 800, color: x.c, letterSpacing: '-0.02em' }}>{fmt(x.v)}</div>
+            <div style={{ fontSize: 18, fontWeight: 660, color: x.c, letterSpacing: '-0.02em' }}>{fmt(x.v)}</div>
             <div style={{ fontSize: 11.5, color: T.faint }}>{da(x.v)}</div>
             <div style={{ fontSize: 12, color: T.muted, marginTop: 2, lineHeight: 1.25 }}>{x.l}</div>
           </div>
         ))}
       </div>
       {pending.length > 0 ? <div style={{ marginTop: 12 }}>
-        <div style={{ fontSize: 12.5, color: T.muted, fontWeight: 700, marginBottom: 2 }}>À RÉCUPÉRER</div>
+        <div style={{ fontSize: 12.5, color: T.muted, fontWeight: 620, marginBottom: 2 }}>À RÉCUPÉRER</div>
         {pending.map(r => line(r, false))}
         {pending.length > 1 && <Btn onClick={() => void act('all', true)} disabled={!!busy} style={{ width: '100%', marginTop: 8 }}>{busy === 'all' ? '…' : `✓ J'ai tout récupéré (${fmt(ledger.toCollect)})`}</Btn>}
       </div> : <div style={{ marginTop: 12, fontSize: 13.5, color: T.ok }}><Ico e="✅" />Tout est récupéré.</div>}
       {done.length > 0 && <div style={{ marginTop: 10 }}>
-        <button onClick={() => setOpen(o => !o)} style={{ background: 'none', border: 'none', color: T.accent, fontSize: 13, fontWeight: 700, cursor: 'pointer', minHeight: 40, padding: 0, fontFamily: T.font }}>{open ? '▾' : '▸'} Déjà récupéré ({done.length} locations)</button>
+        <button onClick={() => setOpen(o => !o)} style={{ background: 'none', border: 'none', color: T.accent, fontSize: 13, fontWeight: 620, cursor: 'pointer', minHeight: 40, padding: 0, fontFamily: T.font }}>{open ? '▾' : '▸'} Déjà récupéré ({done.length} locations)</button>
         {open && <div style={{ marginTop: 4 }}>{done.map(r => line(r, true))}</div>}
       </div>}
     </Card>
@@ -319,7 +319,7 @@ function OverviewTab({ rev, report, caMonth, profitK, caHouari, nbBookings, enca
       <Card style={{ marginBottom: 12, padding: '18px 16px', background: `radial-gradient(120% 120% at 100% 0%, ${tone(T.accent, 0.18)}, transparent 60%), linear-gradient(160deg, ${T.surface2}, ${T.surface})` }}>
         <div style={{ fontSize: 13, color: T.muted, fontWeight: 600 }}>CA total du mois</div>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', marginTop: 4 }}>
-          <div style={{ fontSize: 40, fontWeight: 800, letterSpacing: '-0.03em', lineHeight: 1.05 }}>{fmt(caMonth)}</div>
+          <div style={{ fontSize: 40, fontWeight: 660, letterSpacing: '-0.03em', lineHeight: 1.05 }}>{fmt(caMonth)}</div>
           {isCurrentMonth && vsLast !== 0 && <Badge color={vsLast >= 0 ? T.ok : T.bad}>{vsLast >= 0 ? '▲ +' : '▼ '}{Math.round(vsLast)} % vs mois dernier</Badge>}
         </div>
         {isCurrentMonth && rev && (
@@ -358,7 +358,7 @@ function OverviewTab({ rev, report, caMonth, profitK, caHouari, nbBookings, enca
             const col = SCORE_COL[c.score?.toUpperCase() ?? ''] ?? T.muted;
             return <Row key={i} left={<Avatar name={c.client_name} color={col} size={38} />} title={c.client_name}
               sub={<Badge color={col}>{c.score || 'Nouveau'}</Badge>}
-              right={<span style={{ fontSize: 16, fontWeight: 800 }}>{fmt(c.total_spent)}</span>} />;
+              right={<span style={{ fontSize: 16, fontWeight: 660 }}>{fmt(c.total_spent)}</span>} />;
           })}
         </div>
       </>}
@@ -389,16 +389,16 @@ function DetailTab({ report, fmt }: { report: FinancialReport | null; fmt: Fmt }
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 <Avatar name={b.client_name} color={isH ? H_COL : K_COL} size={38} />
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 15, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><ClientName name={b.client_name} /></div>
+                  <div style={{ fontSize: 15, fontWeight: 620, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><ClientName name={b.client_name} /></div>
                   <div style={{ fontSize: 13, color: T.muted }}>{b.car_name} · {d(b.start_date)} → {d(b.end_date)} · {b.nb_days} j</div>
                 </div>
-                <div style={{ fontSize: 16, fontWeight: 800 }}>{fmt(b.final_price)}</div>
+                <div style={{ fontSize: 16, fontWeight: 660 }}>{fmt(b.final_price)}</div>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginTop: 10 }}>
                 <Badge color={pC}>{pL}</Badge>
                 <Badge color={stC}>{stL}</Badge>
                 {b.client_price_per_day != null && <span style={{ fontSize: 12.5, color: T.muted }}>{b.client_price_per_day} €/j</span>}
-                {b.kouider_profit != null && <span style={{ marginLeft: 'auto', fontSize: 13, color: T.ok, fontWeight: 700 }}>marge {fmt(b.kouider_profit)}</span>}
+                {b.kouider_profit != null && <span style={{ marginLeft: 'auto', fontSize: 13, color: T.ok, fontWeight: 620 }}>marge {fmt(b.kouider_profit)}</span>}
               </div>
               {b.share != null && b.share < 1 && (
                 <div style={{ fontSize: 12, color: T.faint, marginTop: 8 }}>À cheval sur 2 mois : ce mois-ci compte {fmt((b.final_price ?? 0) * b.share)} de CA et {fmt((b.kouider_profit ?? 0) * b.share)} de marge, le reste est sur l'autre mois.</div>
@@ -431,7 +431,7 @@ function AnnualTab({ report, year, fmt, isHouari }: { report: FinancialReport | 
     <>
       <Card style={{ marginBottom: 12, padding: '18px 16px', background: `radial-gradient(120% 120% at 100% 0%, ${tone(T.violet, 0.18)}, transparent 60%), linear-gradient(160deg, ${T.surface2}, ${T.surface})` }}>
         <div style={{ fontSize: 13, color: T.muted, fontWeight: 600 }}>CA {year}</div>
-        <div style={{ fontSize: 40, fontWeight: 800, letterSpacing: '-0.03em', lineHeight: 1.05, marginTop: 4 }}>{fmt(report.grossCA)}</div>
+        <div style={{ fontSize: 40, fontWeight: 660, letterSpacing: '-0.03em', lineHeight: 1.05, marginTop: 4 }}>{fmt(report.grossCA)}</div>
         <div style={{ fontSize: 13.5, color: T.muted, marginTop: 8 }}>{report.totalBookings} réservations{report.encaisse > 0 ? ` · ${fmt(report.encaisse)} encaissé` : ''}</div>
         {report.aEncaisser > 0 && <div style={{ marginTop: 10 }}><Badge color={T.warn}><Ico e="💸" />Reste à encaisser : {fmt(report.aEncaisser)}</Badge></div>}
       </Card>
@@ -468,7 +468,7 @@ function Evolution({ bookings, year, fmt }: { bookings: FinancialBooking[]; year
       <div style={{ display: 'flex', alignItems: 'flex-end', gap: 6, height: 110 }}>
         {months.map(m => (
           <div key={m.i} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, height: '100%', justifyContent: 'flex-end' }}>
-            <span style={{ fontSize: 11, fontWeight: 800, color: m.n ? T.text : T.faint }}>{m.n || ''}</span>
+            <span style={{ fontSize: 11, fontWeight: 660, color: m.n ? T.text : T.faint }}>{m.n || ''}</span>
             <div title={fmt(m.ca)} style={{ width: '100%', height: `${Math.max(3, m.n / mx * 80)}%`, background: m.i === nowM ? T.accent : tone(T.accent, 0.45), borderRadius: 4 }} />
             <span style={{ fontSize: 11, color: T.faint }}>{MOIS3[m.i]}</span>
           </div>
@@ -497,7 +497,7 @@ function ClientTiming() {
         <div key={w.name} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, fontSize: 13 }}>
           <span style={{ width: 78, color: T.muted }}>{w.name}</span>
           <div style={{ flex: 1, height: 8, background: 'rgba(var(--dz-ink-rgb),0.045)', borderRadius: 4 }}><div style={{ height: '100%', width: `${w.n / mx * 100}%`, background: T.violet, borderRadius: 4 }} /></div>
-          <span style={{ width: 28, textAlign: 'right', fontWeight: 700 }}>{w.n}</span>
+          <span style={{ width: 28, textAlign: 'right', fontWeight: 620 }}>{w.n}</span>
         </div>
       ))}
     </Card>

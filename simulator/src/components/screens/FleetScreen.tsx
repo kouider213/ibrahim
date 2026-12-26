@@ -189,8 +189,8 @@ export default function FleetScreen({ actor = 'kouider' }: { actor?: string }) {
                       <Toggle label={`${car.name} disponible`} on={car.available} busy={toggling === car.id} onChange={() => void toggle(car)} />
                     </div>
                     <div style={{ position: 'absolute', left: 14, right: 14, bottom: 10, textShadow: '0 1px 8px rgba(0,0,0,0.55)' }}>
-                      <div style={{ fontSize: 21, fontWeight: 800, letterSpacing: '-0.02em', color: '#ffffff', fontFamily: T.display, lineHeight: 1.15 }}>{car.name}{towns[car.id] && <span style={{ fontSize: 13, fontWeight: 600, letterSpacing: 0, marginLeft: 8, opacity: 0.85 }}>{towns[car.id]}</span>}</div>
-                      <div style={{ fontSize: 12.5, color: 'rgba(255,255,255,0.8)', marginTop: 2, display: 'flex', alignItems: 'center', gap: 8 }}><span style={{ textTransform: 'capitalize' }}>{[car.category, car.fuel].filter(Boolean).join(' · ') || 'Standard'}</span><span style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 700, color: '#ffffff' }}>Voir la fiche ›</span></div>
+                      <div style={{ fontSize: 21, fontWeight: 660, letterSpacing: '-0.02em', color: '#ffffff', fontFamily: T.display, lineHeight: 1.15 }}>{car.name}{towns[car.id] && <span style={{ fontSize: 13, fontWeight: 600, letterSpacing: 0, marginLeft: 8, opacity: 0.85 }}>{towns[car.id]}</span>}</div>
+                      <div style={{ fontSize: 12.5, color: 'rgba(255,255,255,0.8)', marginTop: 2, display: 'flex', alignItems: 'center', gap: 8 }}><span style={{ textTransform: 'capitalize' }}>{[car.category, car.fuel].filter(Boolean).join(' · ') || 'Standard'}</span><span style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 620, color: '#ffffff' }}>Voir la fiche ›</span></div>
                     </div>
                   </div>
 
@@ -210,7 +210,7 @@ export default function FleetScreen({ actor = 'kouider' }: { actor?: string }) {
                       <div style={{ flex: 1, height: 6, borderRadius: 3, background: 'rgba(var(--dz-ink-rgb),0.053)', overflow: 'hidden' }}>
                         <div style={{ height: '100%', width: `${Math.min(100, occ30d)}%`, borderRadius: 3, background: `linear-gradient(90deg, ${tone(T.accent, 0.5)}, ${T.accent})` }} />
                       </div>
-                      <div style={{ fontSize: 12.5, fontWeight: 700, color: T.accent, minWidth: 38, textAlign: 'right' }}>{occ30d} %</div>
+                      <div style={{ fontSize: 12.5, fontWeight: 620, color: T.accent, minWidth: 38, textAlign: 'right' }}>{occ30d} %</div>
                     </div>
                   )}
 
@@ -303,7 +303,7 @@ function InfoRow({ label, value, color, hint }: { label: string; value: React.Re
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '11px 0', borderBottom: `1px solid ${T.line}` }}>
       <div style={{ flex: 1, fontSize: 14, color: T.muted }}>{label}</div>
       <div style={{ textAlign: 'right' }}>
-        <div style={{ fontSize: 14.5, fontWeight: 700, color: color ?? T.text }}>{value}</div>
+        <div style={{ fontSize: 14.5, fontWeight: 620, color: color ?? T.text }}>{value}</div>
         {hint != null && <div style={{ fontSize: 12, color: color ?? T.faint, marginTop: 1 }}>{hint}</div>}
       </div>
     </div>
@@ -361,17 +361,17 @@ function CarDetailSheet({ car, isHouari, stat, busy, onClose, onToggle, onBook, 
       <div style={{ display: 'flex', gap: 8, overflowX: 'auto', scrollSnapType: 'x mandatory', margin: '0 -18px 14px', padding: '0 18px', scrollbarWidth: 'none' }}>
         {photos.length ? photos.map((u, i) => (
           <button key={u} onClick={() => onPhotos(car)} style={{ flex: '0 0 82%', height: 190, borderRadius: 16, border: `1px solid ${T.line}`, background: `${T.surface2} url(${u}) center/cover`, scrollSnapAlign: 'start', cursor: 'pointer', position: 'relative', padding: 0 }}>
-            <span style={{ position: 'absolute', bottom: 8, right: 8, fontSize: 12, fontWeight: 700, padding: '3px 8px', borderRadius: 8, background: 'rgba(0,0,0,0.6)', color: '#fff' }}>{i + 1}/{photos.length}</span>
+            <span style={{ position: 'absolute', bottom: 8, right: 8, fontSize: 12, fontWeight: 620, padding: '3px 8px', borderRadius: 8, background: 'rgba(0,0,0,0.6)', color: '#fff' }}>{i + 1}/{photos.length}</span>
           </button>
         )) : (
-          <button onClick={() => onPhotos(car)} style={{ flex: '1 0 100%', height: 150, borderRadius: 16, border: `1px dashed ${T.lineStrong}`, background: 'transparent', color: T.accent, fontSize: 15, fontWeight: 700, cursor: 'pointer', fontFamily: T.font }}><Ico e="📷" />Ajouter des photos</button>
+          <button onClick={() => onPhotos(car)} style={{ flex: '1 0 100%', height: 150, borderRadius: 16, border: `1px dashed ${T.lineStrong}`, background: 'transparent', color: T.accent, fontSize: 15, fontWeight: 620, cursor: 'pointer', fontFamily: T.font }}><Ico e="📷" />Ajouter des photos</button>
         )}
       </div>
 
       {/* Statut */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 16, background: tone(stCol, 0.08), border: `1px solid ${tone(stCol, 0.3)}`, marginBottom: 14 }}>
         <div style={{ flex: 1 }}>
-          <div style={{ fontSize: 15, fontWeight: 800, color: stCol }}>{car.available ? 'Disponible' : repair ? 'Au garage' : 'Indisponible'}</div>
+          <div style={{ fontSize: 15, fontWeight: 660, color: stCol }}>{car.available ? 'Disponible' : repair ? 'Au garage' : 'Indisponible'}</div>
           {car.maintenance_note && !car.available && <div style={{ fontSize: 13, color: T.muted, marginTop: 2 }}>{car.maintenance_note.replace(/^🔧\s*/, '')}</div>}
         </div>
         <Toggle on={car.available} busy={busy} onChange={() => onToggle(car)} />
@@ -395,7 +395,7 @@ function CarDetailSheet({ car, isHouari, stat, busy, onClose, onToggle, onBook, 
             return (
               <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 13, background: 'rgba(var(--dz-ink-rgb),0.022)', border: `1px solid ${now ? tone(T.accent, 0.4) : T.line}` }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 14.5, fontWeight: 700, color: T.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{b.client_name}</div>
+                  <div style={{ fontSize: 14.5, fontWeight: 620, color: T.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{b.client_name}</div>
                   <div style={{ fontSize: 12.5, color: T.muted }}>{frDate(b.start_date)} → {frDate(b.end_date)}</div>
                 </div>
                 {now && <Badge color={T.accent}>En cours</Badge>}
@@ -444,7 +444,7 @@ function PriceCell({ label, value, cur, color, divider, plus }: { label: string;
   return (
     <div style={{ padding: '10px 8px', textAlign: 'center', borderLeft: divider ? `1px solid ${T.line}` : 'none', minWidth: 0 }}>
       <div style={{ fontSize: 11.5, color: T.faint, fontWeight: 600, marginBottom: 3 }}>{label}</div>
-      <div style={{ fontSize: 18, fontWeight: 800, color, letterSpacing: '-0.01em', whiteSpace: 'nowrap' }}>
+      <div style={{ fontSize: 18, fontWeight: 660, color, letterSpacing: '-0.01em', whiteSpace: 'nowrap' }}>
         {value == null ? '—' : <>{plus && value > 0 ? '+' : ''}{fmt(value)}<span style={{ fontSize: 12, fontWeight: 600, color: T.faint }}> {cur}/j</span></>}
       </div>
     </div>
@@ -559,7 +559,7 @@ function BookingCalendarModal({ car, isHouari, onClose, onCreated }: {
       <div style={{ background: 'rgba(var(--dz-ink-rgb),0.015)', border: `1px solid ${T.line}`, borderRadius: 18, padding: 14, marginBottom: 14 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
           <button onClick={() => setMonth(s => s.m === 0 ? { y: s.y - 1, m: 11 } : { y: s.y, m: s.m - 1 })} style={calNav} aria-label="Mois précédent">‹</button>
-          <span style={{ fontSize: 16, fontWeight: 700, color: T.text }}>{MONTHS[month.m]} {month.y}</span>
+          <span style={{ fontSize: 16, fontWeight: 620, color: T.text }}>{MONTHS[month.m]} {month.y}</span>
           <button onClick={() => setMonth(s => s.m === 11 ? { y: s.y + 1, m: 0 } : { y: s.y, m: s.m + 1 })} style={calNav} aria-label="Mois suivant">›</button>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: 4, marginBottom: 6 }}>
@@ -578,7 +578,7 @@ function BookingCalendarModal({ car, isHouari, onClose, onCreated }: {
             const fg = isBooked ? T.bad : isEdge ? '#0b0a12' : inSel ? T.text : past ? '#34405c' : T.text;
             return (
               <button key={day} onClick={() => !disabled && onDay(d)} disabled={disabled}
-                style={{ aspectRatio: '1', minHeight: 38, borderRadius: 10, border: d === todayIso ? `1px solid ${tone(T.accent, 0.6)}` : 'none', background: bg, color: fg, fontSize: 14, fontWeight: inSel ? 800 : 500, cursor: disabled ? 'default' : 'pointer', fontFamily: T.font, textDecoration: isBooked ? 'line-through' : 'none' }}>
+                style={{ aspectRatio: '1', minHeight: 38, borderRadius: 10, border: d === todayIso ? `1px solid ${tone(T.accent, 0.6)}` : 'none', background: bg, color: fg, fontSize: 14, fontWeight: inSel ? 640 : 500, cursor: disabled ? 'default' : 'pointer', fontFamily: T.font, textDecoration: isBooked ? 'line-through' : 'none' }}>
                 {day}
               </button>
             );
@@ -686,7 +686,7 @@ function CarEditModal({ car, isHouari, onClose, onSaved }: {
       {!isHouari && marge != null && (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px', borderRadius: 14, background: tone(marge > 0 ? T.ok : T.bad, 0.1), border: `1px solid ${tone(marge > 0 ? T.ok : T.bad, 0.3)}` }}>
           <span style={{ fontSize: 14, color: T.muted, fontWeight: 600 }}>Ta marge</span>
-          <span style={{ fontSize: 22, fontWeight: 800, color: marge > 0 ? T.ok : T.bad }}>{marge > 0 ? '+' : ''}{fmt(marge)} {cur}/j</span>
+          <span style={{ fontSize: 22, fontWeight: 660, color: marge > 0 ? T.ok : T.bad }}>{marge > 0 ? '+' : ''}{fmt(marge)} {cur}/j</span>
         </div>
       )}
       {err && <div style={{ fontSize: 13.5, fontWeight: 600, color: T.bad, textAlign: 'center', marginTop: 10 }}>{err}</div>}
@@ -703,7 +703,7 @@ function Pills({ items, value, onChange }: { items: [string, string][]; value: s
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
       {items.map(([v, l]) => {
         const on = value.toLowerCase() === v.toLowerCase();
-        return <button key={v} type="button" onClick={() => onChange(v)} style={{ padding: '9px 14px', borderRadius: 12, border: `1px solid ${on ? T.accent : T.line}`, background: on ? tone(T.accent, 0.14) : T.surface2, color: on ? T.accent : T.text, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>{l}</button>;
+        return <button key={v} type="button" onClick={() => onChange(v)} style={{ padding: '9px 14px', borderRadius: 12, border: `1px solid ${on ? T.accent : T.line}`, background: on ? tone(T.accent, 0.14) : T.surface2, color: on ? T.accent : T.text, fontSize: 14, fontWeight: 620, cursor: 'pointer' }}>{l}</button>;
       })}
     </div>
   );
@@ -903,7 +903,7 @@ function CarFormModal({ car, actor, onClose, onSaved, onDeleted }: { car: Car | 
       {marge != null && (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', borderRadius: 14, marginBottom: 12, background: tone(marge > 0 ? T.ok : T.bad, 0.1), border: `1px solid ${tone(marge > 0 ? T.ok : T.bad, 0.3)}` }}>
           <span style={{ fontSize: 14, color: T.muted, fontWeight: 600 }}>Ta marge</span>
-          <span style={{ fontSize: 20, fontWeight: 800, color: marge > 0 ? T.ok : T.bad }}>{marge > 0 ? '+' : ''}{fmt(marge)} €/j</span>
+          <span style={{ fontSize: 20, fontWeight: 660, color: marge > 0 ? T.ok : T.bad }}>{marge > 0 ? '+' : ''}{fmt(marge)} €/j</span>
         </div>
       )}
       {gen && <Field label="Âge minimum pour cette voiture" hint={ageR && Number(ageR) < 35 ? 'Vérifie que son assurance accepte cet âge.' : undefined}><AgeField value={ageR} onChange={setAgeR} inherit={`Comme les autres (${gen.min_age} ans)`} /></Field>}
@@ -936,7 +936,7 @@ function TwoChoice<K extends string>({ value, onChange, items }: { value: K; onC
 
 // 29/11 : ImmoPane / VentePane retirés — pages IMMOBILIER (ImmoProScreen) et VENTE AUTO (VenteAutoScreen)
 
-const btnLabel: CSSProperties = { display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 48, borderRadius: 13, border: `1px dashed ${tone(T.accent, 0.5)}`, background: tone(T.accent, 0.08), color: T.accent, fontSize: 15, fontWeight: 700, fontFamily: T.font };
+const btnLabel: CSSProperties = { display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 48, borderRadius: 13, border: `1px dashed ${tone(T.accent, 0.5)}`, background: tone(T.accent, 0.08), color: T.accent, fontSize: 15, fontWeight: 620, fontFamily: T.font };
 
 function CarPhoto({ url, name, col }: { url: string | null; name: string; col: string }) {
   const [failed, setFailed] = useState(false);
@@ -1054,7 +1054,7 @@ export function InspectionModal({ kind, subject, sessionId, onClose, initialMode
       {result ? (
         <>
           {result.analysis?.accident && (
-            <div style={{ background: tone(T.bad, 0.14), border: `1px solid ${tone(T.bad, 0.4)}`, borderRadius: 14, padding: '11px 14px', marginBottom: 12, color: T.bad, fontSize: 14, fontWeight: 700, textAlign: 'center' }}><Ico e="🚨" />Accident / choc détecté</div>
+            <div style={{ background: tone(T.bad, 0.14), border: `1px solid ${tone(T.bad, 0.4)}`, borderRadius: 14, padding: '11px 14px', marginBottom: 12, color: T.bad, fontSize: 14, fontWeight: 620, textAlign: 'center' }}><Ico e="🚨" />Accident / choc détecté</div>
           )}
           {photos.map((url, pi) => (
             <div key={pi} style={{ position: 'relative', width: '100%', borderRadius: 14, overflow: 'hidden', marginBottom: 10, border: `1px solid ${T.line}` }}>
@@ -1064,7 +1064,7 @@ export function InspectionModal({ kind, subject, sessionId, onClose, initialMode
                 return (
                   <div key={gi}>
                     <div style={{ position: 'absolute', left: `${d.box.x * 100}%`, top: `${d.box.y * 100}%`, width: `${d.box.w * 100}%`, height: `${d.box.h * 100}%`, border: `2px solid ${col}`, borderRadius: 4, boxShadow: `0 0 8px color-mix(in srgb, ${col} 53%, transparent)`, boxSizing: 'border-box' }} />
-                    <div style={{ position: 'absolute', left: `${d.box.x * 100}%`, top: `${d.box.y * 100}%`, transform: 'translate(-50%,-50%)', minWidth: 22, height: 22, padding: '0 4px', borderRadius: 11, background: col, color: '#ffffff', fontSize: 12, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{gi + 1}</div>
+                    <div style={{ position: 'absolute', left: `${d.box.x * 100}%`, top: `${d.box.y * 100}%`, transform: 'translate(-50%,-50%)', minWidth: 22, height: 22, padding: '0 4px', borderRadius: 11, background: col, color: '#ffffff', fontSize: 12, fontWeight: 660, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{gi + 1}</div>
                   </div>
                 );
               })())}
@@ -1077,14 +1077,14 @@ export function InspectionModal({ kind, subject, sessionId, onClose, initialMode
                 const col = SEV_COL[d.severity] ?? '#b86e00';
                 return (
                   <div key={i} style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
-                    <span style={{ flex: '0 0 24px', height: 24, borderRadius: 12, background: col, color: '#ffffff', fontSize: 12, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{i + 1}</span>
+                    <span style={{ flex: '0 0 24px', height: 24, borderRadius: 12, background: col, color: '#ffffff', fontSize: 12, fontWeight: 660, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{i + 1}</span>
                     <span style={{ fontSize: 14, color: T.text, lineHeight: 1.45 }}>{d.label}{d.is_new ? <b style={{ color: T.bad }}> · nouveau</b> : ''}</span>
                   </div>
                 );
               })}
             </div>
           ) : (
-            <div style={{ color: T.ok, fontSize: 15, fontWeight: 700, textAlign: 'center', margin: '6px 0 12px' }}><Ico e="✅" />Aucun {kind === 'vehicle' ? 'dégât' : 'défaut'} détecté</div>
+            <div style={{ color: T.ok, fontSize: 15, fontWeight: 620, textAlign: 'center', margin: '6px 0 12px' }}><Ico e="✅" />Aucun {kind === 'vehicle' ? 'dégât' : 'défaut'} détecté</div>
           )}
           {(result.analysis?.comparisonReport || result.analysis?.description) && (
             <div style={{ fontSize: 13.5, color: T.muted, lineHeight: 1.55, whiteSpace: 'pre-wrap', borderTop: `1px solid ${T.line}`, paddingTop: 12 }}>
@@ -1096,7 +1096,7 @@ export function InspectionModal({ kind, subject, sessionId, onClose, initialMode
         <div style={{ textAlign: 'center', padding: '36px 0' }}>
           <div style={{ width: 44, height: 44, margin: '0 auto 14px', borderRadius: '50%', border: `3px solid ${tone(T.warn, 0.25)}`, borderTopColor: T.warn, animation: 'dzSpin 0.9s linear infinite' }} />
           <style>{'@keyframes dzSpin{to{transform:rotate(360deg)}}'}</style>
-          <div style={{ fontSize: 16, fontWeight: 700, color: T.text }}>Analyse en cours…</div>
+          <div style={{ fontSize: 16, fontWeight: 620, color: T.text }}>Analyse en cours…</div>
           <div style={{ fontSize: 13, color: T.muted, marginTop: 4 }}>{shots.length} photo{shots.length > 1 ? 's' : ''} · environ 20 secondes</div>
         </div>
       ) : (

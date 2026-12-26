@@ -261,7 +261,7 @@ export default function MontageEditor({ onExported, say }: { onExported: () => v
             {c.type === 'image'
               ? <img src={c.local} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
               : <video src={`${c.local}#t=${c.start.toFixed(1)}`} muted playsInline preload="metadata" style={{ width: '100%', height: '100%', objectFit: 'cover', pointerEvents: 'none' }} />}
-            <span style={{ position: 'absolute', left: 3, bottom: 2, fontSize: 11, color: 'var(--dz-text)', textShadow: '0 1px 2px #000', fontWeight: 700 }}>
+            <span style={{ position: 'absolute', left: 3, bottom: 2, fontSize: 11, color: 'var(--dz-text)', textShadow: '0 1px 2px #000', fontWeight: 620 }}>
               {i + 1} · {outDur(c).toFixed(1).replace('.', ',')}s{c.speed !== 1 ? ` ×${c.speed}` : ''}
             </span>
             {!c.url && !c.failed && <span style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.55)', color: C.gold, fontSize: 11, fontWeight: 600, display: 'grid', placeItems: 'center' }}>{c.progress}%</span>}
@@ -276,7 +276,7 @@ export default function MontageEditor({ onExported, say }: { onExported: () => v
         {TOOLS.map(([id, icon, lbl]) => (
           <button key={id} onClick={() => setTool(id)} style={{ flex: '0 0 auto', minWidth: 58, background: tool === id ? 'var(--dz-card)' : 'transparent', border: 'none', borderRadius: 10,
             color: tool === id ? C.text : C.muted, padding: '8px 4px', cursor: 'pointer', fontFamily: C.font, boxShadow: tool === id ? 'inset 0 0 0 1px var(--dz-card-line)' : 'none' }}>
-            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 5 }}>{icon === '🅣' ? <span style={{ fontWeight: 700, fontSize: 17, lineHeight: '20px' }}>T</span> : <Ic i={icon} size={20} />}</div><div style={{ fontSize: 11, fontWeight: 600 }}>{lbl}</div>
+            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 5 }}>{icon === '🅣' ? <span style={{ fontWeight: 620, fontSize: 17, lineHeight: '20px' }}>T</span> : <Ic i={icon} size={20} />}</div><div style={{ fontSize: 11, fontWeight: 600 }}>{lbl}</div>
           </button>
         ))}
       </div>

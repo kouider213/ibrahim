@@ -91,7 +91,7 @@ export default function BlogScreen() {
                 {p.cover_url && <div style={{ margin: '-14px -14px 12px', aspectRatio: '16 / 7', background: `url(${p.cover_url}) center/cover` }} />}
                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 15.5, fontWeight: 700, lineHeight: 1.3 }}>{p.title_fr || '(sans titre)'}</div>
+                    <div style={{ fontSize: 15.5, fontWeight: 620, lineHeight: 1.3 }}>{p.title_fr || '(sans titre)'}</div>
                     <div style={{ fontSize: 13, color: T.muted, marginTop: 4 }}>{fmt(p.created_at)}</div>
                   </div>
                   <Badge color={p.published ? T.ok : T.warn}>{p.published ? 'En ligne' : 'Brouillon'}</Badge>
@@ -119,7 +119,7 @@ export default function BlogScreen() {
           <Field label="Contenu"><textarea value={body} onChange={e => setBody(e.target.value)} rows={9} style={area} /></Field>
           <Field label="Photo d'affiche">
             {cover && <div style={{ width: '100%', aspectRatio: '16 / 9', borderRadius: 13, background: `url(${cover}) center/cover`, border: `1px solid ${T.line}`, marginBottom: 8 }} />}
-            <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 48, borderRadius: 13, border: `1px dashed ${T.lineStrong}`, color: T.accent, fontSize: 14, fontWeight: 700, cursor: busy === 'cover' ? 'wait' : 'pointer' }}>
+            <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 48, borderRadius: 13, border: `1px dashed ${T.lineStrong}`, color: T.accent, fontSize: 14, fontWeight: 620, cursor: busy === 'cover' ? 'wait' : 'pointer' }}>
               {busy === 'cover' ? 'Envoi…' : cover ? '🖼️ Changer la photo' : '🖼️ Ajouter une photo'}
               <input type="file" accept="image/*" disabled={busy === 'cover'} style={{ display: 'none' }} onChange={e => { const f = e.target.files?.[0]; if (f) void uploadCover(f); e.currentTarget.value = ''; }} />
             </label>

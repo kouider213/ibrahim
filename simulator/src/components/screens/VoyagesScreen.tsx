@@ -83,7 +83,7 @@ export default function VoyagesScreen() {
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <span style={{ fontSize: 24 }}>{x.status === 'preparing' ? '⏳' : x.status === 'failed' ? '❌' : '🧳'}</span>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 15, fontWeight: 700, color: T.text }}>{x.title}</div>
+                  <div style={{ fontSize: 15, fontWeight: 620, color: T.text }}>{x.title}</div>
                   <div style={{ fontSize: 12.5, color: T.muted, marginTop: 2 }}>{x.status === 'preparing' ? 'Préparation en cours (3 à 5 min)…' : x.status === 'failed' ? (x.error ?? 'échec') : `${x.start && dayDiff(todayStr(), x.start) > 0 ? `J-${dayDiff(todayStr(), x.start)} · ` : ''}${x.days} jours · ${money(x.total ?? 0)}${x.budget ? ` (budget ${money(x.budget)})` : x.lastCost ? ` (dernière fois ${money(x.lastCost)})` : ''}`}</div>
                 </div>
                 {x.status === 'ready' && <span style={{ color: T.muted }}>›</span>}
@@ -116,12 +116,12 @@ export default function VoyagesScreen() {
             {/* Date de départ → compte à rebours + combien mettre de côté par semaine */}
             <div style={{ ...glass(T.warn), borderRadius: 18, padding: 12, marginBottom: 12 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span style={{ fontSize: 13, fontWeight: 700, flex: 1 }}>📅 Départ</span>
+                <span style={{ fontSize: 13, fontWeight: 620, flex: 1 }}>📅 Départ</span>
                 <input type="date" value={v.start ?? ''} onChange={e => e.target.value && void act('start', { id: v.id, start: e.target.value }, '📅 Date de départ notée')} style={{ ...inputStyle, width: 160, padding: '6px 8px' }} />
               </div>
               {v.start && (() => { const d = dayDiff(todayStr(), v.start!), w = Math.max(1, Math.ceil(d / 7)); return d > 0
                 ? <div style={{ fontSize: 13, color: T.muted, marginTop: 8 }}>⏳ <b style={{ color: T.text }}>J-{d}</b> · pour payer {money(v.total ?? 0)} sans toucher à ton épargne du départ : <b style={{ color: T.text }}>{money(Math.ceil((v.total ?? 0) / w))} par semaine</b> pendant {w} semaine{w > 1 ? 's' : ''}.</div>
-                : d > -v.days ? <div style={{ fontSize: 13, color: T.ok, marginTop: 8, fontWeight: 700 }}>🌴 Tu es en vacances : jour {1 - d} sur {v.days}. Note tes dépenses dans l'onglet Dépenses.</div>
+                : d > -v.days ? <div style={{ fontSize: 13, color: T.ok, marginTop: 8, fontWeight: 620 }}>🌴 Tu es en vacances : jour {1 - d} sur {v.days}. Note tes dépenses dans l'onglet Dépenses.</div>
                 : <div style={{ fontSize: 13, color: T.muted, marginTop: 8 }}>Voyage terminé.</div>; })()}
             </div>
             <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
@@ -135,24 +135,24 @@ export default function VoyagesScreen() {
             <SectionTitle>🗓️ Jour par jour</SectionTitle>
             {(v.route ?? []).map((r, i) => (
               <div key={i} style={{ ...glass(), borderRadius: 16, padding: '10px 12px', marginBottom: 8 }}>
-                <div style={{ fontSize: 13.5, fontWeight: 700 }}><Badge>{r.day}</Badge> {r.title}</div>
+                <div style={{ fontSize: 13.5, fontWeight: 620 }}><Badge>{r.day}</Badge> {r.title}</div>
                 <div style={{ fontSize: 13, color: T.muted, marginTop: 4, lineHeight: 1.45 }}>{r.text}{r.km ? ` · ${r.km} km` : ''}{r.hours ? `, ${r.hours} h` : ''}{r.sleep ? ` · Nuit : ${r.sleep}` : ''}</div>
               </div>
             ))}
           </>}
           {tab === 'lieux' && (v.lieux ?? []).map((l, i) => (
             <div key={i} style={{ ...glass(), borderRadius: 16, padding: '10px 12px', marginBottom: 8 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><div style={{ fontSize: 14, fontWeight: 700, flex: 1 }}>{l.name} <span style={{ color: T.muted, fontWeight: 500 }}>· {l.city}</span></div>
-                <a href={maps(l)} target="_blank" rel="noreferrer" style={{ fontSize: 12.5, fontWeight: 700, color: T.accent, textDecoration: 'none' }}>🗺 Maps</a></div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><div style={{ fontSize: 14, fontWeight: 620, flex: 1 }}>{l.name} <span style={{ color: T.muted, fontWeight: 500 }}>· {l.city}</span></div>
+                <a href={maps(l)} target="_blank" rel="noreferrer" style={{ fontSize: 12.5, fontWeight: 620, color: T.accent, textDecoration: 'none' }}>🗺 Maps</a></div>
               <div style={{ fontSize: 13, color: T.muted, marginTop: 3, lineHeight: 1.45 }}>{l.why}{l.when ? ` · ${l.when}` : ''}</div>
               <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>{l.for && <Badge color={T.violet}>{l.for}</Badge>}{l.price && <Badge color={T.ok}>{l.price}</Badge>}</div>
             </div>
           ))}
           {tab === 'budget' && <>
             {v.lignes?.map((l, i) => <div key={i} style={{ display: 'flex', gap: 10, padding: '8px 0', borderBottom: `1px solid ${T.line}`, fontSize: 13.5 }}><div style={{ flex: 1 }}>{l.label}{l.note && <div style={{ fontSize: 11.5, color: T.faint }}>{l.note}</div>}</div><b>{money(l.amount)}</b></div>)}
-            <div style={{ display: 'flex', padding: '12px 0', fontSize: 16, fontWeight: 800 }}><span style={{ flex: 1 }}>Total</span><span>{money(v.total ?? 0)}</span></div>
+            <div style={{ display: 'flex', padding: '12px 0', fontSize: 16, fontWeight: 660 }}><span style={{ flex: 1 }}>Total</span><span>{money(v.total ?? 0)}</span></div>
             {(() => { const ref = v.budget ?? v.lastCost; if (!ref) return null; const t = v.total ?? 0;
-              return <div style={{ fontSize: 13.5, color: t <= ref ? T.ok : T.warn, fontWeight: 700 }}>{v.budget ? 'Ton budget' : 'Dernière fois'} : {money(ref)} → {t <= ref ? `${money(ref - t)} en dessous` : `${money(t - ref)} au-dessus`}</div>; })()}
+              return <div style={{ fontSize: 13.5, color: t <= ref ? T.ok : T.warn, fontWeight: 620 }}>{v.budget ? 'Ton budget' : 'Dernière fois'} : {money(ref)} → {t <= ref ? `${money(ref - t)} en dessous` : `${money(t - ref)} au-dessus`}</div>; })()}
             {v.departImpact && <div style={{ fontSize: 13, color: T.muted, marginTop: 6 }}>{v.departImpact}</div>}
             <div style={{ fontSize: 11.5, color: T.faint, marginTop: 10 }}>Montants estimés : vérifie au moment de réserver.</div>
           </>}
@@ -163,7 +163,7 @@ export default function VoyagesScreen() {
               <div style={{ ...glass(left >= 0 ? T.ok : T.bad), borderRadius: 18, padding: 14, marginBottom: 12 }}>
                 <div style={{ display: 'flex', fontSize: 13.5 }}><span style={{ flex: 1 }}>Dépensé</span><b>{money(spent)} / {money(v.total ?? 0)}</b></div>
                 <div style={{ height: 8, borderRadius: 4, background: 'rgba(var(--dz-ink-rgb),0.07)', marginTop: 8 }}><div style={{ height: '100%', width: `${Math.min(100, spent / Math.max(1, v.total ?? 1) * 100)}%`, borderRadius: 4, background: left >= 0 ? T.ok : T.bad }} /></div>
-                <div style={{ fontSize: 13, marginTop: 8, color: left >= 0 ? T.text : T.bad, fontWeight: 700 }}>Reste {money(left)}{daysLeft && d !== null && d <= 0 ? ` · ${money(left / daysLeft)} par jour pour ${daysLeft} jours` : ''}</div>
+                <div style={{ fontSize: 13, marginTop: 8, color: left >= 0 ? T.text : T.bad, fontWeight: 620 }}>Reste {money(left)}{daysLeft && d !== null && d <= 0 ? ` · ${money(left / daysLeft)} par jour pour ${daysLeft} jours` : ''}</div>
                 {v.budget ? <div style={{ fontSize: 12, color: T.muted, marginTop: 4 }}>Ton budget : {money(v.budget)}</div> : v.lastCost ? <div style={{ fontSize: 12, color: T.muted, marginTop: 4 }}>La dernière fois : {money(v.lastCost)}</div> : null}
               </div>
               <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
@@ -182,7 +182,7 @@ export default function VoyagesScreen() {
           {tab === 'options' && <Btn disabled={busy} onClick={() => void act('options', { id: v.id }, '💡 30 nouvelles options')} style={{ width: '100%', marginBottom: 10 }}>{busy ? 'Je cherche…' : '💡 30 nouvelles options (garde celles cochées)'}</Btn>}
           {tab === 'options' && (v.options ?? []).map((o, i) => (
             <div key={i} style={{ ...glass(o.done ? T.ok : undefined), borderRadius: 16, padding: '10px 12px', marginBottom: 8, opacity: o.no ? 0.45 : 1 }}>
-              <div style={{ display: 'flex', gap: 8 }}><span style={{ fontSize: 18 }}>{o.icon}</span><div style={{ flex: 1 }}><div style={{ fontSize: 14, fontWeight: 700 }}>{i + 1}. {o.title}</div><div style={{ fontSize: 13, color: T.muted, marginTop: 3, lineHeight: 1.45 }}>{o.text}</div></div></div>
+              <div style={{ display: 'flex', gap: 8 }}><span style={{ fontSize: 18 }}>{o.icon}</span><div style={{ flex: 1 }}><div style={{ fontSize: 14, fontWeight: 620 }}>{i + 1}. {o.title}</div><div style={{ fontSize: 13, color: T.muted, marginTop: 3, lineHeight: 1.45 }}>{o.text}</div></div></div>
               <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
                 <Btn variant={o.done ? 'primary' : 'soft'} onClick={() => void tick(v.id, 'option', i, o.done ? 'undo' : 'done')}>{o.done ? '✓ Je le fais' : 'Je le fais'}</Btn>
                 <Btn variant="ghost" onClick={() => void tick(v.id, 'option', i, o.no ? 'undo' : 'no')}>{o.no ? 'Remettre' : 'Pas pour moi'}</Btn>
