@@ -17,6 +17,7 @@ import logging
 import os
 import random
 import re
+import socket
 import subprocess
 import tempfile
 import time
@@ -1248,12 +1249,38 @@ async def send_text_safe(chat_id: int, text: str, reply_to: Message | None = Non
         await app.send_message(chat_id, text, disable_web_page_preview=True, parse_mode=enums.ParseMode.DISABLED)
 
 
+async def dead_hosts(urls: list[str]) -> set[str]:
+    """Sites qui n'existent pas = liens inventés par le cerveau (« api.fakeqrcode.com », 26/12). Panne réseau = on garde le lien."""
+    async def dead(h: str) -> bool:
+        try:
+            await asyncio.wait_for(asyncio.get_running_loop().getaddrinfo(h, 443), 4)
+            return False
+        except socket.gaierror as e:
+            return e.errno == socket.EAI_NONAME
+        except Exception:
+            return False
+    hosts = sorted({m[1].lower() for u in urls if (m := re.match(r'https?://([^/\s:?#)\]]+)', u))})[:12]
+    return {h for h, d in zip(hosts, await asyncio.gather(*map(dead, hosts))) if d}
+
+
+def drop_dead(text: str, dead: set[str]) -> str:
+    for h in dead:
+        text = re.sub(r'\[([^\]]*)\]\(https?://' + re.escape(h) + r'[^)]*\)', r'\1', text, flags=re.I)
+        text = re.sub(r'https?://' + re.escape(h) + r'(?![\w.-])[^\s)\]]*', '', text, flags=re.I)
+    return text
+
+
 async def reply_out(msg: Message, out: dict) -> None:
     """Réponse du cerveau → Telegram : texte (coupé si long) puis les graphiques en images."""
     text = (out.get('text') or '…').strip()
     # « ![Avant / maintenant](https://…) » dans le texte : Pyrogram le prend pour un emoji perso et plante (int(url), 27/10)
     # → l'image part en photo, le texte sans elle
     images = [{'title': t, 'url': u} for t, u in MD_IMAGE.findall(text)] + list(out.get('images') or [])
+    dead = await dead_hosts(re.findall(r'https?://\S+', text) + [str(i.get('url') or '') for i in images])
+    if dead:
+        log.warning('lien inventé retiré : %s', ', '.join(sorted(dead)))
+        images = [i for i in images if not any(re.match(r'https?://' + re.escape(h) + r'(?![\w.-])', str(i.get('url') or ''), re.I) for h in dead)]
+        text = drop_dead(MD_IMAGE.sub('', text), dead).strip() + "\n\n⚠️ J'ai retiré un lien qui n'existe pas."
     text = tg_format(MD_IMAGE.sub('', text)) or ('📷' if images else '…')
     for i, part in enumerate(split_text(text)):
         await send_text_safe(msg.chat.id, part, msg if i == 0 else None)
