@@ -578,7 +578,7 @@ async def on_wa(d):
 @safe
 async def on_tt(d):
     """TikTok : publication d'une pub validée par Kouider (24/11) — import + légende + Publier (~1-5 min)."""
-    return await asyncio.wait_for(tiktok_web.action(d), 480)
+    return await asyncio.wait_for(tiktok_web.action(d, wa_emit), 480)
 
 
 @sio.on('cloud:pubmg', namespace=NS)

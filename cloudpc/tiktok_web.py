@@ -661,7 +661,114 @@ async def recent() -> dict:
     return {'ok': True, 'videos': items}
 
 
-async def action(d: dict) -> dict:
+# ── Reconnexion (26/12 : l'alerte promettait « connecte TikTok », mais rien n'y répondait) ──────────────────
+
+OUTBOX = Path(__file__).resolve().parent.parent / 'tgcall' / 'outbox'   # envoyé à Kouider sur Telegram
+QR_URL = 'https://www.tiktok.com/login/qrcode?lang=fr&redirect_url=https%3A%2F%2Fwww.tiktok.com%2Fmessages%3Flang%3Dfr'
+_CONNECT: dict = {'task': None}
+JS_QR = """(() => {
+  const c = document.querySelector('[data-e2e=qr-code] canvas'); const r = c && c.getBoundingClientRect();
+  const t = document.body ? document.body.innerText : '';
+  return { qr: r && r.width > 60 ? { x: r.x, y: r.y, w: r.width, h: r.height } : null, href: location.href,
+    scanned: /scann[ée]|scanned|confirme(r|z)? (la connexion )?sur ton/i.test(t) && !(r && r.width > 60),
+    verify: /vérifi(e|er|cation)[^\\n]{0,40}(identité|compte|code|e-mail)|verify (it|your)|code (à|de) \\d chiffres/i.test(t) };
+})()"""
+
+
+def _telegram(text: str, jpg: bytes | None = None) -> None:
+    OUTBOX.mkdir(exist_ok=True)
+    stamp = str(time.time_ns())
+    if jpg:
+        (OUTBOX / f'{stamp}.jpg').write_bytes(jpg)
+    tmp = OUTBOX / f'{stamp}.tmp'
+    tmp.write_text(text, encoding='utf-8')
+    tmp.rename(OUTBOX / f'{stamp}.txt')
+
+
+async def _qr_shot(p: Page, box: dict) -> bytes:
+    import base64
+    m = 14
+    r = await p.call('Page.captureScreenshot', {'format': 'jpeg', 'quality': 95, 'clip': {
+        'x': box['x'] - m, 'y': box['y'] - m, 'width': box['w'] + 2 * m, 'height': box['h'] + 2 * m, 'scale': 4}})
+    return base64.b64decode(r['data'])
+
+
+async def _connect(emit, rounds: int = 4, send=_telegram) -> bool:
+    """Un code vit ~60 s : on en envoie un neuf à chaque expiration (4 au plus), et on s'arrête dès que TikTok est connecté."""
+    async with LOCK:
+        async with Page('https://www.tiktok.com/login', QR_URL) as p:
+            asked = False
+            for n in range(1, rounds + 1):
+                await p.call('Page.navigate', {'url': QR_URL})
+                box = None
+                for _ in range(20):
+                    await asyncio.sleep(1)
+                    st = await p.js(JS_QR) or {}
+                    if '/login' not in st.get('href', '/login'):
+                        break
+                    if st.get('qr'):
+                        await asyncio.sleep(1.5)   # le dessin du code finit d'apparaître
+                        box = (await p.js(JS_QR) or {}).get('qr')
+                        break
+                if box:
+                    send(f'🎵 Code TikTok {n}/{rounds} (valable 1 minute)\n'
+                         'TikTok → Profil → ☰ → Mon code QR → scanner. Affiche ce code sur un autre écran, '
+                         'ou enregistre la photo et choisis-la dans la galerie du scanner. Puis « Confirmer ».', await _qr_shot(p, box))
+                end = time.monotonic() + (56 if box else 5)
+                while time.monotonic() < end:
+                    await asyncio.sleep(2)
+                    try:
+                        st = await p.js(JS_QR) or {}
+                    except RuntimeError:
+                        continue   # page en train de changer
+                    if '/login' not in st.get('href', '/login'):
+                        await asyncio.sleep(8)
+                        if (await p.js(JS_STATE) or {}).get('logged'):
+                            _STATE['logged'] = True
+                            await emit('cloud:tt_state', {'logged_in': True})
+                            send('✅ TikTok est reconnecté. Je relis tes messages et tes commentaires.')
+                            log.info('TikTok reconnecté par code QR')
+                            return True
+                    if st.get('verify') or st.get('scanned'):
+                        if st.get('verify') and not asked:
+                            asked = True
+                            send('🔐 TikTok demande une vérification de plus. Ouvre l\'app → MON PC → écran du PC cloud, '
+                                 'et termine là-bas : je t\'attends 5 minutes.', await p.screenshot())
+                            end = time.monotonic() + 300
+                        elif not asked:
+                            end = max(end, time.monotonic() + 45)   # scanné : lui laisser le temps de confirmer
+                if asked:
+                    break
+            send('⌛ TikTok n\'est toujours pas connecté. Quand tu es prêt, dis « connecte TikTok » et je renvoie des codes neufs.')
+            return False
+
+
+async def connect(emit) -> dict:
+    t = _CONNECT['task']
+    if t and not t.done():
+        return {'ok': True, 'running': True}
+    async with LOCK:
+        async with Page('https://www.tiktok.com', URL) as p:
+            await p.call('Page.navigate', {'url': URL})
+            await asyncio.sleep(9)
+            if (await p.js(JS_STATE) or {}).get('logged'):
+                _STATE['logged'] = True
+                await emit('cloud:tt_state', {'logged_in': True})
+                return {'ok': True, 'logged_in': True}
+
+    async def run():
+        try:
+            await _connect(emit)
+        except Exception as e:
+            log.warning('connexion TikTok : %s', e)
+            _telegram('⚠️ La page de connexion TikTok n\'a pas répondu. Redis « connecte TikTok » dans une minute.')
+    _CONNECT['task'] = asyncio.create_task(run())
+    return {'ok': True, 'started': True}
+
+
+async def action(d: dict, emit=None) -> dict:
+    if d.get('action') == 'connect' and emit:
+        return await connect(emit)
     if d.get('action') == 'read_chat':
         return await read_chat(str(d.get('name') or ''))
     if d.get('action') == 'comment_reply':

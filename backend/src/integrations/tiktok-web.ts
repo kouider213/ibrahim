@@ -245,8 +245,20 @@ function bareAnswer(re: RegExp, msg: string): boolean {
 }
 
 /** Avant WhatsApp : « montre les messages TikTok » et le oui / non d'une réponse TikTok proposée. null = pas concerné. */
+/** « connecte TikTok », « reconnecte mon compte tik tok », « renvoie le code TikTok »… (26/12) */
+export const TT_CONNECT_RE = /^(?!.*\b(?:pas|plus|pourquoi|quand|d[ée]connect\w*)\b).*(?:\b(?:re)?-?\s?connect(?:e|er|es|ez|ion)\b|\bconnexion\b|\b(?:code|qr)\b).{0,30}\btik\s?-?tok\b/i;
+
+export async function connectTiktok(): Promise<string> {
+  if (!isCloudPcOnline()) return '⚠️ Le PC cloud ne répond pas, donc je ne peux pas ouvrir TikTok. Réessaie dans 10 minutes : il se relance tout seul.';
+  const r = await cloudEmit<{ ok: boolean; logged_in?: boolean; error?: string }>('cloud:tt', { action: 'connect' }, 120_000).catch(() => null);
+  if (r?.logged_in) return '✅ TikTok est déjà connecté, rien à faire.';
+  if (!r?.ok) return `⚠️ Je n'ai pas réussi à ouvrir la page de connexion TikTok${r?.error ? ` (${r.error})` : ''}. Redis « connecte TikTok » dans une minute.`;
+  return '🎵 Ouvre TikTok sur ton téléphone : Profil → ☰ → Mon code QR → scanner. Le code arrive ici dans quelques secondes. Il dure 1 minute, et je t\'en renvoie un neuf s\'il expire (4 au maximum).';
+}
+
 export async function handleTtYesNo(message: string): Promise<{ reply?: string; note?: string } | null> {
   const m = message.trim();
+  if (m.length <= 80 && TT_CONNECT_RE.test(m)) return { reply: await connectTiktok() };
   if (TT_SHOW_RE.test(m) && SHOW_WORD_RE.test(m) && m.length <= 80 && !/\b(pub|vid[ée]o|publi|stat|abonn|post)/i.test(m)) return { reply: await showTiktokMessages() };
   const raw = await kvGet(PENDING).catch(() => null);
   if (!raw) return null;
