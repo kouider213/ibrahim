@@ -14,6 +14,9 @@ const act = (f: Fn): import('express').RequestHandler => async (req, res) => {
 router.get('/', act(async () => {}));
 router.put('/rates', act((_i, b) => I.saveImportRates(b)));
 router.post('/calc', async (req, res) => { try { const r = await I.getImportRates(); res.json(I.calc((req.body ?? {}) as I.CalcIn, r, await I.euro(r))); } catch (e) { res.status(400).json({ error: (e as Error).message }); } });
+// 27/12 : les deux outils de Dzaryx, en boutons
+router.post('/check', async (req, res) => { try { res.json(await I.checkForApp((req.body ?? {}) as Record<string, unknown>)); } catch (e) { res.status(400).json({ error: (e as Error).message }); } });
+router.post('/quote', async (req, res) => { try { const text = await I.importQuote((req.body ?? {}) as Record<string, unknown>); if (!text.startsWith('✅')) throw new Error(text.replace(/^\S+\s*/, '')); res.json({ text }); } catch (e) { res.status(400).json({ error: (e as Error).message }); } });
 router.post('/', act((_i, b) => I.createOrder(b)));
 router.put('/:id', act(async (id, b) => { const { pub, ...p } = b; if (Object.keys(p).length) await I.saveFields(id, p); if (pub) await I.savePublic(id, pub as Record<string, unknown>); }));
 router.post('/:id/line', act(I.saveLine));

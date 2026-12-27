@@ -1,3 +1,8 @@
+## 2026-12-27 (14) — Importation : boutons dans l'app, page « Quelle voiture importer ? », formulaire court
+- **App v451**, page IMPORTATION : onglet « Vérifier » (l'annonce est-elle importable pour ce client, et combien rendue à Oran) et « Faire le devis PDF » (aussi dans chaque dossier ; le PDF arrive sur Telegram, rien ne part chez le client). Routes `/api/importation/check` et `/quote`, mêmes fonctions que l'outil de Dzaryx.
+- **Site** : page « Quelle voiture importer ? » (10 modèles essence ou hybride de 1,8 L ou moins, photos CC0, fr/ar/en), formulaire en deux chemins (« Cherchez pour moi », « J'ai trouvé une annonce »), précisions facultatives repliées ; le lien de l'annonce arrive dans la notification.
+- Europe → Oran partout (page Chine redirigée). Les pubs « business » proposent d'importer un véhicule.
+
 ## 2026-12-27 (13)
 - **Campagne de pubs** (`marketing/import-ads.ts`) : 15 pubs écrites à la main (importation, se lancer dans la location, location, propriétaires), une par jour, gérée par `tt-daily-plan`. Phrases : « lance / arrête la campagne », « où en est la campagne », « publie la campagne toute seule ». Sans cet accord clair, chaque pub garde ses boutons.
 - Une pub renvoyée avec sa musique est reconnue à l'image : bonne légende gardée, pas refabriquée.

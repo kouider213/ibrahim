@@ -203,7 +203,12 @@ export const quoteNote = (hasTransport: boolean, ccr: boolean): string => "Devis
   + `${ccr ? "Franchise de douane sous réserve de votre certificat de changement de résidence (CCR), accepté par la douane. " : 'La douane est une estimation : le montant final est fixé par la douane algérienne, qui peut retenir sa propre valeur du véhicule. '}`
   + `${hasTransport ? '' : "Le transport n'est pas compté dans ce devis. "}`
   + 'Aucun paiement avant votre accord écrit. Nous vérifions la voiture, ses papiers et vos droits avant tout achat.';
-async function importQuote(input: Record<string, unknown>): Promise<string> {
+/** Vérification d'une annonce pour la page de l'app : les réponses, et le coût rendu si le prix est donné. */
+export async function checkForApp(b: Record<string, unknown>) {
+  const k = checkAd(b as AdIn, localNow().date), r = await getImportRates();
+  return { ...k, calc: S(b['price']) && b['engine'] ? calc({ price: b['price'], transport: b['transport'], service: b['service'], engine: b['engine'] }, r, await euro(r)) : null };
+}
+export async function importQuote(input: Record<string, unknown>): Promise<string> {
   const client = S(input['client']); if (!client) return '❌ Au nom de quel client ?';
   const r = await getImportRates(), ccr = input['regime'] === 'ccr';
   if (!ccr && !input['moteur']) return '❌ Quel moteur : 1,8 litre ou moins, plus de 1,8 litre, ou électrique ? La douane en dépend.';
