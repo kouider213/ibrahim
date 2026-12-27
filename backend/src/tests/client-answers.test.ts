@@ -19,6 +19,9 @@ assert.match(factsFor('le kilométrage est limité ?'), /illimité/); assert.equ
 assert.equal(isComplaint('j\'ai peur des arnaques franchement'), false); assert.equal(isComplaint('vous êtes une arnaque, je veux mon remboursement'), true); assert.equal(isComplaint('c\'est une arnaque'), true);
 assert.match(A('et je paie comment ? j\'ai peur des arnaques', 'fr').lines.join(' '), /acompte de 3 jours.*vraie agence/);
 assert.equal(A('Bonjour, une voiture le 14 janvier svp ?', 'fr').open.length, 0);
+// un seul conducteur par location (27/12)
+for (const s of ['Ma femme peut conduire aussi ?', 'je veux ajouter un deuxième conducteur', 'on peut être deux conducteurs ?', 'Can my wife drive too?', '¿Mi mujer puede conducir también?', 'هل يمكن سائق ثاني؟', 'un 2eme chauffeur c est possible ?']) { assert.equal(t(s), 'conducteur2', s); assert.equal(A(s, L(s)).open.length, 0, s); }
+for (const s of ['je viens avec ma femme et 3 enfants, il y a une caution ?', 'je peux conduire dans toute l\'Algérie ?', 'quel âge pour le conducteur ?']) assert.ok(!t(s).includes('conducteur2'), s);
 // une voiture qui a SES conditions
 useRulesForTest(cleanRules({ cars: { a: { name: 'Clio test', cond: { deposit: 200, km_day: 150, advance: 5 }, passport: false } } }));
 assert.match(A('La Clio test, il y a une caution ? et les km ?', 'fr').lines.join(' '), /200 €.*150 km/); assert.match(A('Il y a une caution ?', 'fr').lines[0]!, /il n'y en a pas/);

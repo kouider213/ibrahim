@@ -161,7 +161,7 @@ export function exceptionsText(lang: Lang = 'fr', r = rules()): string {
 /** Bloc ajouté aux cerveaux qui répondent aux clients. */
 export function rulesPrompt(): string {
   const r = rules(), x = exceptionsText('fr', r);
-  return `RÈGLE EN VIGUEUR (elle passe avant tout autre texte) : âge minimum ${r.min_age} ans ; passeport ${r.passport ? 'conservé pendant la location' : 'vérifié puis rendu tout de suite'}.`
+  return `RÈGLE EN VIGUEUR (elle passe avant tout autre texte) : âge minimum ${r.min_age} ans ; passeport ${r.passport ? 'conservé pendant la location' : 'vérifié puis rendu tout de suite'}. UN SEUL conducteur par location, celui du contrat : jamais de deuxième conducteur, même la famille (Kouider 27/12).`
     + (x ? `\nEXCEPTIONS PAR VOITURE : ${x}. Le client parle d'une de ces voitures → donne SES conditions à elle, pas les générales.${minAgeAny(r) < r.min_age ? ` Un conducteur de ${minAgeAny(r)} à ${r.min_age - 1} ans n'est PAS refusé : il peut louer seulement les voitures qui acceptent son âge (sans jamais promettre qu'elles sont libres). En dessous de ${minAgeAny(r)} ans : refus poli.` : ''}` : '')
     + (condIsOrigin(condFor(null, r)) ? '' : `\nCONDITIONS GÉNÉRALES EN VIGUEUR (elles passent avant tout autre texte) : ${condLines(condFor(null, r)).join(' ')}`)
     + agenciesPrompt(r, id => names.get(id) ?? '', a => condOf(a, r));
