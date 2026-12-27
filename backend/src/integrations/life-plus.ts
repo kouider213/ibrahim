@@ -4,7 +4,7 @@ import { geocode } from './departures.js';
 import { supabase } from './supabase.js';
 
 // COACH DE VIE+ (Kouider 30/10 : « rajoute tout ») — il se sert de tout ce que Dzaryx sait déjà faire :
-//  1. Revue de vie du dimanche 19h (appel) : santé, famille, FIK, Liberté, moral en vrais chiffres → 3 intentions dans l'agenda
+//  1. Revue de vie du dimanche (dans LE message de 21h15, sans appel depuis le 27/12) : santé, famille, FIK, Liberté, moral en vrais chiffres → 3 intentions dans l'agenda
 //  2. Qui je veux devenir : identités + votes trouvés seuls dans ses données (GPS, séances, réservations, Liberté, papa_time)
 //  3. Coach de couple : une soirée à deux tous les 15 jours (resto halal / activité + météo), réservée dans l'agenda après son oui
 //  4. Énergie : heures fortes (conscience.ts) + récupération → où mettre le dur aujourd'hui (agenda déplacé seulement après son oui)
@@ -179,13 +179,14 @@ export async function weekFacts(): Promise<string> {
   ].join(' ');
 }
 
-async function sundayReview(): Promise<void> {
+/** 27/12 Kouider : plus d'appel le dimanche à 19 h, tout est dans le message de 21 h 15 (sunday.ts). L'appel reste seulement s'il demande sa revue. */
+async function sundayReview(call = false): Promise<void> {
   const ill = await import('./sport-coach.js').then(m => m.sickOn()).catch(() => false);   // 27/12 : jours de repos forcé → ni reproche ni appel
   const facts = (await weekFacts()).replace(/^Santé : 0 séance,?/, m => ill ? 'Santé : tu étais malade, donc repos,' : m).replace(/repos,\./, 'repos.');
   const [curve, corr] = await Promise.all([weekCurve().catch(() => ''), correlations().catch(() => '')]);
   await kvPut('life:revue:pending', { at: Date.now() }, 2 * 86_400);
-  await tg(`🧭 REVUE DE VIE — semaine du ${fmtD(addDays(localNow().date, -6))}\n${facts}\n\n${curve}\n\n${corr}${ill ? '' : '\n\nJe t\'appelle pour en parler 15 min : on choisit tes 3 intentions de la semaine.'}`);
-  if (ill) return;
+  await tg(`🧭 REVUE DE VIE — semaine du ${fmtD(addDays(localNow().date, -6))}\n${facts}\n\n${curve}\n\n${corr}${ill || !call ? '' : '\n\nJe t\'appelle pour en parler 15 min : on choisit tes 3 intentions de la semaine.'}`);
+  if (ill || !call) return;
   const { callOwner } = await import('../notifications/voice-call.js');
   await callOwner(`Kouider, c'est Dzaryx, c'est l'heure de ta revue de vie de la semaine. ${facts} Qu'est-ce qui t'a rendu fier cette semaine, et qu'est-ce que tu veux changer ? Donne-moi tes 3 intentions pour la semaine qui vient, je les mets dans ton agenda.`).catch(() => null);
 }
@@ -421,10 +422,8 @@ export async function jobLifePlus(): Promise<void> {
     await tg(w && w.l > 0 ? `💧 Mi-journée : ${f(w.l)} L notés sur ${f(w.goal)} L. Il t'en reste ${f(w.goal - w.l)} L d'ici ce soir.` : '💧 Mi-journée : tu as bu combien ? Dis-le-moi (« j\'ai bu 1 L ») et je le note.');
   });
   if (hhmm >= '21:00' && hhmm < '21:15') await run('votes', eveningVotes);
-  if (weekday === 0 && hhmm >= '19:00' && hhmm < '19:15') await run('revue', sundayReview);
-  if (weekday === 0 && hhmm >= '20:30' && hhmm < '20:45') await run('revue-relance', async () => {
-    if (await kvJson<{ at: number } | null>('life:revue:pending', null)) await tg('🧭 On n\'a pas encore noté tes 3 intentions de la semaine. Écris-les-moi ici (une par ligne), je les mets dans ton agenda.');
-  });
+  if (weekday === 0 && hhmm >= '19:00' && hhmm < '19:15') await run('revue', () => sundayReview());
+  // 27/12 : relance de 20 h 30 retirée, la question est posée dans le message de 21 h 15
   // Couple : proposition le mercredi midi, une semaine sur deux (15 jours depuis la dernière soirée / proposition)
   if (weekday === 3 && hhmm >= '12:00' && hhmm < '12:15') await run('couple', async () => {
     const c = await kvJson<Couple>(COUPLE_KEY, {});
@@ -533,7 +532,7 @@ export async function lifeTool(input: Record<string, unknown>): Promise<string> 
       await kvPut(INTENT_KEY, it);
       return `✅ Intention ${n} faite : ${it.items[n - 1]!.text} 💪`;
     }
-    case 'revue': await sundayReview(); return '✅ Revue de vie lancée (message + appel).';
+    case 'revue': await sundayReview(true); return '✅ Revue de vie lancée (message + appel).';
     case 'couple': {
       const op = String(input['op'] ?? 'propose');
       if (op === 'book') return bookCouple(String(input['date'] ?? addDays(localNow().date, 1)), /^\d{2}:\d{2}$/.test(String(input['time'] ?? '')) ? String(input['time']) : undefined, String(input['place'] ?? '') || undefined);

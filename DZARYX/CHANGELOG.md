@@ -1,3 +1,8 @@
+## 2026-12-27 (20) — Dimanche : plus d'appel à 19 h
+
+- La revue de la semaine n'appelle plus : elle est dans le message de 21 h 15, avec la question sur les objectifs de la semaine suivante. Demandée à Dzaryx, elle appelle toujours.
+- La relance de 20 h 30 sur les intentions est retirée (même question à 21 h 15).
+
 ## 2026-12-27 (19) — Le bon outil pour chaque façon de parler
 
 - **Compréhension** : les cerveaux gratuits ne reçoivent que 40 à 80 outils sur 320. Au test, le bon outil manquait dans 18 phrases sur 111. Nouvelle table « façon de parler → outil » (`tool-intents.ts`), fautes et mots collés compris : 161 phrases sur 161 (`tests/tool-pick.test.ts`). Les notifications ajoutées devant le message ne faussent plus le choix.
