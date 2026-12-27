@@ -1,7 +1,8 @@
 import { errMsg } from '../../services/errors.ts';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { business } from '../../services/api.ts';
 import { getSimActor } from '../../services/api.ts';
+import { PubCalendar } from './PubCalendar.tsx';
 import { uploadFile } from './MontageEditor.tsx';
 import { C, card, btn as baseBtn, ghost, title, sub } from '../ui/studioStyle.ts';
 import { Label } from '../ui/Icon.tsx';
@@ -18,12 +19,8 @@ export default function MyPub({ say }: { say: (t: string) => void }) {
   const [busy, setBusy] = useState('');
   const [answer, setAnswer] = useState('');
 
-  type Planned = Awaited<ReturnType<typeof business.studioPlanned>>;
-  const [plan, setPlan] = useState<Planned | null>(null);
-  const [open, setOpen] = useState('');
+  const [tick, setTick] = useState(0);
   const [step, setStep] = useState('');
-  const loadPlan = () => business.studioPlanned().then(setPlan).catch(() => {});
-  useEffect(() => { void loadPlan(); }, []);
 
   // 01/12 : plusieurs vidéos d'un coup → envoyées une par une, chacune programmée 1 par jour au meilleur moment
   const send = async (list: FileList | null) => {
@@ -42,12 +39,10 @@ export default function MyPub({ say }: { say: (t: string) => void }) {
         setBusy('');
       }
       setAnswer(out.join('\n\n')); say(`🎬 ${files.length > 1 ? `${files.length} pubs programmées` : 'Pub programmée'}`);
-      void loadPlan();
+      setTick(t => t + 1);
     } catch (e) { say(`❌ ${errMsg(e, 'envoi raté')}`); }
     finally { setPct(null); setBusy(''); setStep(''); }
   };
-  const when = (iso: string) => new Date(iso).toLocaleString('fr-FR', { timeZone: 'Europe/Brussels', weekday: 'long', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-
   const act = async (action: 'pub_ideas' | 'pub_mg' | 'pub_skip') => {
     setBusy(action); setAnswer('');
     try { const r = await business.studioPubAction(action, idea); setAnswer(r.text); }
@@ -67,25 +62,7 @@ export default function MyPub({ say }: { say: (t: string) => void }) {
       </label>
     </div>
 
-    <div style={card}>
-      <div style={title}><Label>{`📅 Mes pubs prévues${plan ? ` (${plan.planned.length})` : ''}`}</Label></div>
-      {!plan ? <div style={sub}>Chargement…</div> : !plan.planned.length ? <div style={sub}>Aucune pub programmée.</div> : plan.planned.map(p => (
-        <div key={p.id + p.at} style={{ borderTop: `1px solid ${C.border}`, padding: '9px 0' }}>
-          <div role="button" tabIndex={0} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, cursor: 'pointer' }} onClick={() => setOpen(open === p.id ? '' : p.id)}>
-            <div style={{ fontSize: 14, fontWeight: 600, color: C.text }}>« {p.title} »</div>
-            <div style={{ fontSize: 12, color: p.mode === 'publish' ? C.accent : C.muted, whiteSpace: 'nowrap' }}><Label>{p.mode === 'publish' ? '⏰ programmée' : '❔ à choisir'}</Label></div>
-          </div>
-          <div style={{ fontSize: 12.5, color: C.muted, marginTop: 2 }}>{when(p.at)}</div>
-          {open === p.id && <>
-            {p.url && <video src={p.url} controls playsInline style={{ width: '100%', maxHeight: 360, borderRadius: 10, marginTop: 8, background: '#000' }} />}
-            {p.caption && <div style={{ fontSize: 12.5, whiteSpace: 'pre-wrap', color: C.text, marginTop: 6, lineHeight: 1.45 }}>{p.caption}</div>}
-          </>}
-        </div>))}
-      {!!plan?.posted.length && <>
-        <div style={{ ...sub, marginTop: 10, fontWeight: 600 }}><Label>✅ Publiées ces 7 jours</Label></div>
-        {plan.posted.map(p => <div key={(p.id ?? '') + p.at} style={{ fontSize: 12.5, color: C.muted, padding: '3px 0' }}>{p.title ? `« ${p.title} » · ` : ''}{when(p.at)}</div>)}
-      </>}
-    </div>
+    <PubCalendar say={say} tick={tick} />
 
     <div style={card}>
       <div style={title}><Label>✨ Pub animée par Dzaryx</Label></div>

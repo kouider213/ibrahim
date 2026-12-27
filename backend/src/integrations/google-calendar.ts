@@ -352,6 +352,13 @@ export async function listFreeWindows(fromIso: string, toIso: string): Promise<A
     .map(e => ({ start: new Date(e.start.dateTime!).getTime(), end: new Date(e.end.dateTime!).getTime() }));
 }
 
+/** 27/12 : événements à venir dont le texte contient `q` (null = agenda illisible). */
+export async function findAgendaEvents(q: string, fromIso: string, toIso: string): Promise<AgendaEvent[] | null> {
+  const res = await calendarRequest<{ items: AgendaEvent[] }>('GET',
+    fikPath(`/events?maxResults=250&orderBy=startTime&singleEvents=true&q=${encodeURIComponent(q)}&timeMin=${encodeURIComponent(fromIso)}&timeMax=${encodeURIComponent(toIso)}`));
+  return res ? res.items ?? [] : null;
+}
+
 /** 13/11 « remets mes horaires de travail » : remet les occurrences EFFACÉES (annulées) dont le titre correspond, sur une période.
  *  Une occurrence d'une série effacée garde son id ; on la repasse en « confirmed ». Retourne les titres remis (null = pas d'accès). */
 export async function restoreAgendaRange(fromIso: string, toIso: string, match: RegExp): Promise<string[] | null> {

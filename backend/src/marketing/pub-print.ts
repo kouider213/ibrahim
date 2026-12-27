@@ -38,12 +38,16 @@ export async function videoPrint(url: string): Promise<PubPrint | null> {
 
 const ham = (a: string, b: string) => { let x = BigInt(`0x${a}`) ^ BigInt(`0x${b}`), c = 0; while (x) { c += Number(x & 1n); x >>= 1n; } return c; };
 
-/** 0-1 : part des images de la plus courte qu'on retrouve (presque identiques) dans l'autre. */
+/** 0-1 : part des images de la plus courte qu'on retrouve dans l'autre AU MÊME MOMENT (décalage de 2 s toléré).
+ *  27/12 : sans l'ordre, deux pubs qui partagent des plans passaient pour la même (73 %) et la 2e n'aurait jamais été publiée.
+ *  Mesuré sur 16 vidéos reçues : même vidéo ≥ 0,72 ; vidéos différentes ≤ 0,56. */
+export const SAME_VIDEO = 0.64;
 export function printSimilarity(a: PubPrint, b: PubPrint): number {
   if (Math.min(a.n, b.n) / Math.max(a.n, b.n) < 0.6) return 0;     // durées trop différentes
   const [s, l] = a.h.length <= b.h.length ? [a.h, b.h] : [b.h, a.h];
-  const hit = s.filter(x => l.some(y => ham(x, y) <= 8)).length;
-  return hit / s.length;
+  let best = 0;
+  for (let o = -2; o <= 2; o++) best = Math.max(best, s.filter((x, i) => l[i + o] && ham(x, l[i + o]!) <= 10).length);
+  return best / s.length;
 }
 
 export async function storedPrints(): Promise<Record<string, PubPrint>> {

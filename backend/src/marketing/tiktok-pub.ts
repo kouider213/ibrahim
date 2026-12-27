@@ -88,7 +88,7 @@ export function bestPostSlots(now = new Date(), minLeadMin = 40, days = 4, max =
       if (at.getTime() < now.getTime() + minLeadMin * 60_000) continue;
       const be = at.toLocaleTimeString('fr-FR', { timeZone: 'Europe/Brussels', hour: '2-digit', minute: '2-digit' });
       const dz = `${String(s.h).padStart(2, '0')}:${String(s.m).padStart(2, '0')}`;
-      const dayLbl = d === 0 ? "aujourd'hui" : d === 1 ? 'demain' : DAYS[day.getUTCDay()]!;
+      const dayLbl = d === 0 ? "aujourd'hui" : d === 1 ? 'demain' : d < 7 ? DAYS[day.getUTCDay()]! : `${DAYS[day.getUTCDay()]!} ${day.getUTCDate()}/${String(day.getUTCMonth() + 1).padStart(2, '0')}`;
       out.push({ at, prime: s.prime, why: s.why, label: `${dayLbl} à ${dz.replace(':', 'h')} (heure d'Oran${be !== dz ? `, ${be.replace(':', 'h')} chez toi` : ', même heure chez toi'})` });
     }
   }
@@ -910,17 +910,25 @@ export async function pubStatusContext(): Promise<string> {
 // À la livraison : boutons [Publier maintenant] [Publier à <meilleur créneau>] [Ne pas publier]. Rien ne part sans son choix.
 // Publication = cloudpc/tiktok_web.py (compte fik_conciergerie connecté dans le Chrome du PC cloud) : import + légende + Publier.
 
-interface PubSlot { jobId: string; at: string; mode: 'remind' | 'publish'; title: string }
+// tries / since : publication en cours ou à retenter (27/12), since = 1er essai
+export interface PubSlot { jobId: string; at: string; mode: 'remind' | 'publish'; title: string; tries?: number; since?: string; safe?: boolean }
 const SLOTS_KEY = 'pub:tiktok:slots';
 
-export async function pubSlots(): Promise<PubSlot[]> {
-  const { kvGet } = await import('../integrations/app-store.js');
-  try { return JSON.parse((await kvGet(SLOTS_KEY)) ?? '[]') as PubSlot[]; } catch { return []; }
+/** Lecture stricte : si la base ne répond pas → erreur, jamais « liste vide » (sinon l'écriture suivante effacerait tout le programme). */
+async function readSlots(): Promise<PubSlot[]> {
+  const { kvGetStrict } = await import('../integrations/app-store.js');
+  return JSON.parse((await kvGetStrict(SLOTS_KEY)) || '[]') as PubSlot[];
 }
-async function savePubSlots(l: PubSlot[]): Promise<void> {
-  const { kvSet } = await import('../integrations/app-store.js');
-  await kvSet(SLOTS_KEY, JSON.stringify(l.slice(-20)), 7 * 86_400);
-  await syncPubAgenda(l).catch(e => console.warn('[pub] agenda :', e instanceof Error ? e.message : e));
+export async function pubSlots(): Promise<PubSlot[]> { return readSlots().catch(() => []); }
+let slotRun: Promise<unknown> = Promise.resolve();
+/** Une modification du programme à la fois (app + Telegram + horloge en même temps = rien de perdu). */
+export function editSlots(fn: (l: PubSlot[]) => PubSlot[] | Promise<PubSlot[]>): Promise<void> {
+  const run = slotRun.then(async () => {
+    const { kvSet } = await import('../integrations/app-store.js');
+    await kvSet(SLOTS_KEY, JSON.stringify((await fn(await readSlots())).slice(-90)), 150 * 86_400);
+  });
+  slotRun = run.catch(() => {});
+  return run.then(() => { void syncPubAgenda().catch(e => console.warn('[pub] agenda :', e instanceof Error ? e.message : e)); });
 }
 
 /**
@@ -928,32 +936,33 @@ async function savePubSlots(l: PubSlot[]): Promise<void> {
  * « 🎬 Pub TikTok — titre » de 15 min dans l'agenda FIK (libre : pas de trajet, ne bloque rien). Déplacée → créneau déplacé ;
  * annulée → retiré ; publiée → le créneau passé reste (historique).
  */
-const PUB_AGENDA_KEY = 'pub:agenda';
-export async function syncPubAgenda(l?: PubSlot[]): Promise<string> {
-  const { kvGet, kvSet } = await import('../integrations/app-store.js');
-  const { createAgendaEvent, deleteAgendaEvent } = await import('../integrations/google-calendar.js');
-  const slots = (l ?? await pubSlots()).filter(x => x.mode === 'publish' && Date.parse(x.at) > Date.now());
-  let map: Record<string, { at: string; eventId: string }> = {};
-  try { map = JSON.parse((await kvGet(PUB_AGENDA_KEY)) ?? '{}'); } catch { /* vide */ }
-  const out: Record<string, { at: string; eventId: string }> = {};
-  let added = 0, removed = 0;
-  for (const [jobId, e] of Object.entries(map)) {
-    const keep = slots.find(x => x.jobId === jobId && x.at === e.at);
-    if (keep) { out[jobId] = e; continue; }
-    if (Date.parse(e.at) > Date.now() && await deleteAgendaEvent(e.eventId).catch(() => false)) removed++;   // annulée / déplacée
-  }
-  const loc = (ms: number) => new Date(ms).toLocaleString('sv-SE', { timeZone: 'Europe/Brussels' }).replace(' ', 'T');
-  for (const x of slots) {
-    if (out[x.jobId]) continue;
-    const t = Date.parse(x.at);
-    const hh = new Date(t).toLocaleTimeString('fr-FR', { timeZone: 'Europe/Brussels', hour: '2-digit', minute: '2-digit' });
-    const id = await createAgendaEvent(`🎬 Pub TikTok — ${x.title}`, loc(t), loc(t + 15 * 60_000),
-      `Dzaryx publie cette pub tout seul sur TikTok à ${hh}. Rien à faire.\nChanger : « mets-la vendredi », « publie-la maintenant » ou « ne publie pas la pub ».\nVoir : app › MONTAGE › Ma pub.`,
-      false, undefined, { transparent: true, timeZone: 'Europe/Brussels' }).catch(() => null);
-    if (id) { out[x.jobId] = { at: x.at, eventId: id }; added++; }
-  }
-  await kvSet(PUB_AGENDA_KEY, JSON.stringify(out), 30 * 86_400);
-  return `${added} ajoutée(s), ${removed} retirée(s), ${Object.keys(out).length} dans l'agenda`;
+const AGENDA_PRE = '🎬 Pub TikTok — ';
+let agendaRun: Promise<unknown> = Promise.resolve();
+/** 27/12 : on compare avec le VRAI agenda (plus avec une liste gardée à côté) → un créneau déplacé ou en double finit toujours par partir. */
+export function syncPubAgenda(): Promise<string> {
+  const run = agendaRun.then(async () => {
+    const { createAgendaEvent, deleteAgendaEvent, findAgendaEvents } = await import('../integrations/google-calendar.js');
+    const now = Date.now();
+    const evs = await findAgendaEvents('Pub TikTok', new Date(now).toISOString(), new Date(now + 120 * 86_400_000).toISOString());
+    if (!evs) return 'agenda illisible, rien changé';
+    const want = new Map((await readSlots()).filter(x => x.mode === 'publish' && !x.tries && Date.parse(x.at) > now).map(x => [`${Date.parse(x.at)}|${AGENDA_PRE}${x.title}`, x]));
+    let added = 0, removed = 0;
+    for (const e of evs) {
+      if (!e.summary?.startsWith(AGENDA_PRE) || !e.start?.dateTime || !e.id || Date.parse(e.start.dateTime) <= now) continue;
+      if (want.delete(`${Date.parse(e.start.dateTime)}|${e.summary}`)) continue;   // bien placé
+      if (await deleteAgendaEvent(e.id).catch(() => false)) removed++;
+    }
+    const loc = (ms: number) => new Date(ms).toLocaleString('sv-SE', { timeZone: 'Europe/Brussels' }).replace(' ', 'T');
+    for (const x of want.values()) {
+      const t = Date.parse(x.at), hh = new Date(t).toLocaleTimeString('fr-FR', { timeZone: 'Europe/Brussels', hour: '2-digit', minute: '2-digit' });
+      if (await createAgendaEvent(`${AGENDA_PRE}${x.title}`, loc(t), loc(t + 15 * 60_000),
+        `Dzaryx publie cette pub tout seul sur TikTok à ${hh}. Rien à faire.\nChanger la date : app › MONTAGE › Ma pub › Calendrier.`,
+        false, undefined, { transparent: true, timeZone: 'Europe/Brussels' }).catch(() => null)) added++;
+    }
+    return `${added} ajoutée(s), ${removed} retirée(s)`;
+  });
+  agendaRun = run.catch(() => {});
+  return run;
 }
 
 /** Pub prête → choix sur Telegram + rappel au meilleur créneau (remplacé par la publication s'il choisit « plus tard »). */
@@ -968,7 +977,7 @@ export async function offerPubChoice(job: StudioJob, prime?: { at: Date; label: 
   opts.push({ label: '🎵 J\'ajoute ma musique et je te la renvoie', tool: 'video_studio', input: { action: 'pub_mine_wait', job_id: job.id } });
   opts.push({ label: '🔄 Fais-en une autre, autre style', tool: 'video_studio', input: { action: 'pub_mg' } });   // 27/12 : jamais un des 4 derniers styles
   opts.push({ label: '❌ Ne pas la publier', tool: 'video_studio', input: { action: 'publish_tiktok', job_id: job.id, decline: true } });
-  if (prime) await savePubSlots([...(await pubSlots()).filter(s => s.jobId !== job.id), { jobId: job.id, at: prime.at.toISOString(), mode: 'remind', title: job.title }]);
+  if (prime) await editSlots(l => [...l.filter(s => s.jobId !== job.id), { jobId: job.id, at: prime.at.toISOString(), mode: 'remind', title: job.title }]);
   // 01/12 : « il m'envoie ça sans que je voie la vidéo » → la vidéo part AVEC les boutons (bot des notifs)
   await createDecision(`🎬 Ta pub « ${job.title} » est prête${video ? '' : ' (vidéo juste au-dessus, dans Dzaryx)'}. Tu la valides et je la publie sur ton TikTok ?`, opts, true, video);
 }
@@ -976,11 +985,11 @@ export async function offerPubChoice(job: StudioJob, prime?: { at: Date; label: 
 /** 30/11 Kouider : « prévoir des pubs avec mes vidéos pour demain, jeudi, mercredi ou sur toute la semaine, il règle au mieux ».
  *  Jour demandé (demain, jeudi…) → meilleur créneau de CE jour ; sinon le 1er jour LIBRE (1 pub par jour max) au meilleur créneau.
  *  Un jour déjà pris par une autre pub programmée/rappelée est sauté. */
-export async function planSlot(note = '', skipJob = ''): Promise<{ at: Date; label: string; why: string; asked: boolean; clash: boolean }> {
+export async function planSlot(note = '', skipJob = '', slots?: PubSlot[]): Promise<{ at: Date; label: string; why: string; asked: boolean; clash: boolean }> {
   await loadLearnedSlots().catch(() => {});
-  const all = bestPostSlots(new Date(), 40, 9, 30);
+  const all = bestPostSlots(new Date(), 40, 45, 400);   // 27/12 : 9 jours ne suffisaient pas pour 15 pubs → les dernières tombaient toutes le même soir
   const day = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: 'Africa/Algiers' });
-  const taken = new Set((await pubSlots()).filter(x => x.jobId !== skipJob && Date.parse(x.at) > Date.now()).map(x => day(new Date(x.at))));
+  const taken = new Set((slots ?? await pubSlots()).filter(x => x.jobId !== skipJob && Date.parse(x.at) > Date.now()).map(x => day(new Date(x.at))));
   const n = note.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   let want = '';
   const now = new Date();
@@ -1002,15 +1011,21 @@ export async function planSlot(note = '', skipJob = ''): Promise<{ at: Date; lab
   }
   const byDay = [...new Set(all.map(x => day(x.at)))];
   // 01/12 : sa 2e pub tombait jeudi, jour « repos » de Ta semaine TikTok (abonnés les moins là) → on saute les 2 jours de repos
-  const rest = new Set<string>();
+  const rest = new Set<number>();   // jour de la semaine
   try {
     const tg = await import('./tiktok-growth.js');
     const g = await tg.getGrowth();
-    if (g) for (const r of tg.weekPlan(g)) if (r.rest) rest.add(r.date);
+    if (g) for (const r of tg.weekPlan(g)) if (r.rest) rest.add(new Date(r.date + 'T12:00:00Z').getUTCDay());
   } catch { /* sans stats : tous les jours */ }
-  const free = byDay.find(d => !taken.has(d) && !rest.has(d)) ?? byDay.find(d => !taken.has(d)) ?? byDay[0]!;
+  const free = firstFreeDay(byDay, taken, rest);
   const s0 = pick(all.filter(x => day(x.at) === free))!;
   return { ...s0, asked: false, clash: taken.has(free) };
+}
+
+/** 1er jour sans pub, hors jours de repos. Tout est pris → le dernier jour, jamais ce soir. */
+export function firstFreeDay(days: string[], taken: Set<string>, rest: Set<number>): string {
+  const wd = (d: string) => new Date(d + 'T12:00:00Z').getUTCDay();
+  return days.find(d => !taken.has(d) && !rest.has(wd(d))) ?? days.find(d => !taken.has(d)) ?? days[days.length - 1]!;
 }
 
 /** Pubs déjà programmées (pour lui montrer sa semaine). */
@@ -1021,21 +1036,36 @@ export async function plannedPubsText(): Promise<string> {
 }
 
 /** 01/12 : pour l'app (MONTAGE › Ma pub) : pubs programmées + publiées ces 7 jours, avec vidéo et légende. */
-export async function plannedPubsList(): Promise<{ planned: Array<{ id: string; at: string; title: string; mode: string; url?: string; caption?: string }>; posted: Array<{ id?: string; title?: string; at: string }> }> {
+export interface PubCalendar { planned: Array<{ id: string; at: string; title: string; mode: string; url?: string; caption?: string }>; posted: Array<{ id?: string; title?: string; at: string }>; ready: Array<{ id: string; title: string; url?: string; caption?: string; createdAt: string }>; best: Record<string, string> }
+/** Meilleure heure de chaque jour (45 jours), pour le calendrier. */
+async function bestByDay(): Promise<Record<string, string>> {
+  await loadLearnedSlots().catch(() => {});
+  const out: Record<string, string> = {};
+  for (const s of bestPostSlots(new Date(), 15, 121, 900)) { const d = algDay(s.at.getTime()); if (!out[d] || s.prime) out[d] = s.at.toISOString(); }
+  return out;
+}
+/** Vidéos prêtes, jamais publiées, pas programmées, pas refusées. */
+async function readyPubs(slots: PubSlot[], posted: Array<{ id?: string }>): Promise<PubCalendar['ready']> {
+  const { listStudioJobs } = await import('./video-studio.js');
+  const no = new Set([...posted.map(p => p.id), ...slots.filter(s => s.mode === 'publish').map(s => s.jobId), ...(await pubRefusals()).map(r => r.id)]);
+  return (await listStudioJobs()).jobs.filter(j => j.status === 'done' && j.url && (j.planId === 'pub' || /\/studio\/pub-/.test(j.url)) && !no.has(j.id)).map(j => ({ id: j.id, title: j.title, url: j.url, caption: j.caption, createdAt: j.createdAt }));
+}
+export async function plannedPubsList(): Promise<PubCalendar> {
   const { getStudioJob } = await import('./video-studio.js');
   if ((await import('../auth/associate.js')).inAssociateContext() && !(await import('../auth/assoc-scope.js')).sectionOpen('tiktok')) {   // l'associé : seulement ses pubs à lui
     const { listStudioJobs } = await import('./video-studio.js'), mine = new Map((await listStudioJobs()).jobs.map(j => [j.id, j]));
-    return { planned: (await pubSlots()).filter(x => mine.has(x.jobId) && Date.parse(x.at) > Date.now()).map(x => ({ id: x.jobId, at: x.at, title: x.title, mode: x.mode, url: mine.get(x.jobId)?.url })), posted: (await postedPubIds()).filter(p => p.id && mine.has(p.id)) };
+    return { planned: (await pubSlots()).filter(x => mine.has(x.jobId) && Date.parse(x.at) > Date.now()).map(x => ({ id: x.jobId, at: x.at, title: x.title, mode: x.mode, url: mine.get(x.jobId)?.url })), posted: (await postedPubIds()).filter(p => p.id && mine.has(p.id)), ready: await readyPubs(await pubSlots(), await postedPubIds()), best: await bestByDay() };
   }
   const l = (await pubSlots()).filter(x => Date.parse(x.at) > Date.now()).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   const planned = await Promise.all(l.map(async x => { const j = await getStudioJob(x.jobId).catch(() => null); return { id: x.jobId, at: x.at, title: x.title, mode: x.mode, url: j?.url, caption: j?.caption }; }));
-  const posted = (await postedPubIds()).filter(p => Date.now() - Date.parse(p.at) < 7 * 86_400_000).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
-  return { planned, posted };
+  const all = await postedPubIds();
+  const posted = all.filter(p => Date.now() - Date.parse(p.at) < 62 * 86_400_000).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  return { planned, posted, ready: await readyPubs(l, all), best: await bestByDay() };
 }
 
 /** 30/11 : retire les créneaux (rappel / publication programmée) d'une pub. */
 export async function dropPubSlots(jobId: string): Promise<void> {
-  await savePubSlots((await pubSlots()).filter(s => s.jobId !== jobId));
+  await editSlots(l => l.filter(s => s.jobId !== jobId));
 }
 
 /** 30/11 : sa pub à lui (sa musique) prend la place des pubs de Dzaryx pas encore publiées (48 h) → leurs créneaux sont retirés. */
@@ -1046,11 +1076,13 @@ export async function replacePendingPubs(keepId: string, mine: string[] = []): P
   const all = await pubSlots();
   // 01/12 : une pub déjà PROGRAMMÉE (mode publish, ex. 20h30 ce soir) n'est jamais retirée par ses nouvelles pubs
   const hit = old.filter(j => !all.some(s => s.jobId === j.id && s.mode === 'publish') && (all.some(s => s.jobId === j.id) || Date.now() - Date.parse(j.updatedAt) < 24 * 3600_000));
-  if (hit.length) await savePubSlots(all.filter(s => !hit.some(j => j.id === s.jobId)));
+  if (hit.length) await editSlots(l => l.filter(s => !hit.some(j => j.id === s.jobId)));
   return hit.map(j => j.title);
 }
 
 async function findPub(jobId?: string): Promise<StudioJob | null> {
+  // 27/12 : la liste de MONTAGE garde 30 vidéos → une pub programmée loin en sortait et devenait « introuvable »
+  if (jobId && !(await import('../auth/associate.js')).inAssociateContext()) { const j = await (await import('./video-studio.js')).getStudioJob(jobId); if (j?.status === 'done' && j.url) return j; }
   const { listStudioJobs } = await import('./video-studio.js');
   const { jobs } = await listStudioJobs();
   const pubs = jobs.filter(j => j.status === 'done' && j.url && (j.planId === 'pub' || /\/studio\/pub-/.test(j.url)))
@@ -1078,9 +1110,9 @@ export const refusalFact = (l: PubRefusal[], now = Date.now()): string => {
 export async function publishPubTool(input: Record<string, unknown>): Promise<string> {
   const job = await findPub(input['job_id'] ? String(input['job_id']) : undefined);
   if (!job) return '❌ Aucune pub prête à publier (7 derniers jours).';
-  const slots = (await pubSlots()).filter(s => s.jobId !== job.id);
+  const unplan = () => editSlots(l => l.filter(s => s.jobId !== job.id));
   if (input['decline'] === true) {
-    await savePubSlots(slots);
+    await unplan();
     const reason = String(input['reason'] ?? '').replace(/\s+/g, ' ').trim().slice(0, 160);
     if (reason) {
       if (/pas maintenant|plus tard/i.test(reason)) return `👍 Compris, elle est bien mais pas maintenant. « ${job.title} » reste dans la page MONTAGE : dis « publie la pub sur TikTok » quand tu veux.`;
@@ -1097,14 +1129,59 @@ export async function publishPubTool(input: Record<string, unknown>): Promise<st
     }
     return `👍 Je ne publie pas « ${job.title} ». Elle reste dans la page MONTAGE si tu changes d'avis (« publie la pub sur TikTok »).`;
   }
-  if ((await postedPubIds()).some(p => p.id === job.id)) { await savePubSlots(slots); return `ℹ️ « ${job.title} » est déjà publiée sur TikTok.`; }
+  if ((await postedPubIds()).some(p => p.id === job.id)) { await unplan(); return `ℹ️ « ${job.title} » est déjà publiée sur TikTok.`; }
   const at = input['at'] ? Date.parse(String(input['at'])) : NaN;
   if (at && at - Date.now() > 5 * 60_000) {
-    await savePubSlots([...slots, { jobId: job.id, at: new Date(at).toISOString(), mode: 'publish', title: job.title }]);
-    const h = new Date(at).toLocaleString('fr-FR', { timeZone: 'Europe/Brussels', weekday: 'long', hour: '2-digit', minute: '2-digit' });
-    return `⏰ C'est validé : je publie « ${job.title} » sur ton TikTok ${h}, et je te préviens quand c'est en ligne.`;
+    const { shared, moved } = await placePub(job, new Date(at).toISOString());
+    if (shared) return `⚠️ Une autre pub est déjà prévue ce jour-là, et c'est 1 pub par jour. Choisis un autre jour.`;
+    return `⏰ C'est validé : je publie « ${job.title} » sur ton TikTok ${whenFr(new Date(at).toISOString())}, et je te préviens quand c'est en ligne.${moved ? `\n🔁 1 pub par jour : « ${moved.title} » passe au ${whenFr(moved.at)}.` : ''}`;
   }
-  await savePubSlots(slots);
+  await unplan();
+  const since = new Date().toISOString(), msg = await publishJob(job);
+  // Pas de réponse claire : l'horloge regarde dans 20 min si elle est en ligne (et ne reposte que si c'est sûr qu'elle n'y est pas)
+  if (msg.includes("n'a pas confirmé")) await editSlots(l => [...l.filter(s => s.jobId !== job.id), { jobId: job.id, at: new Date(Date.now() + 20 * 60_000).toISOString(), mode: 'publish', title: job.title, tries: 1, since, safe: false }]);
+  return msg;
+}
+
+const algDay = (t: string | number) => new Date(t).toLocaleDateString('en-CA', { timeZone: 'Africa/Algiers' });
+/** Qui occupe déjà ce jour ? (pubs programmées seulement) */
+export const dayTaken = (l: PubSlot[], jobId: string, at: string): PubSlot | undefined => l.find(s => s.jobId !== jobId && s.mode === 'publish' && Date.parse(s.at) > Date.now() && algDay(s.at) === algDay(at));
+/** 27/12 « c'est 1 vidéo par jour » : la pub va au jour choisi ; celle qui y était prend l'ancienne place de l'autre, sinon le 1er jour libre. */
+export function swapSlots(l: PubSlot[], me: PubSlot, freeAt: string): { list: PubSlot[]; moved?: { title: string; at: string } } {
+  const old = l.find(s => s.jobId === me.jobId && s.mode === 'publish' && !s.tries && Date.parse(s.at) > Date.now()), other = dayTaken(l, me.jobId, me.at);
+  const rest = l.filter(s => s.jobId !== me.jobId);
+  if (!other) return { list: [...rest, me] };
+  const at = old && algDay(old.at) !== algDay(me.at) ? old.at : freeAt;
+  return { list: [...rest.map(s => s === other ? { ...s, at } : s), me], moved: { title: other.title, at } };
+}
+async function placePub(job: StudioJob, at: string): Promise<{ shared: boolean; moved?: { title: string; at: string } }> {
+  const assoc = (await import('../auth/associate.js')).inAssociateContext();
+  let shared = false, moved: { title: string; at: string } | undefined;
+  await editSlots(async l => {
+    const me: PubSlot = { jobId: job.id, at, mode: 'publish', title: job.title }, other = dayTaken(l, job.id, at);
+    if (other && (assoc || other.tries)) { shared = true; return l; }   // l'associé ne déplace pas ses pubs ; publication en cours = on n'y touche pas
+    const free = other ? (await planSlot('', other.jobId, [...l.filter(s => s.jobId !== job.id && s !== other), me])).at.toISOString() : at;
+    const r = swapSlots(l, me, free); moved = r.moved; return r.list;
+  });
+  return { shared, moved };
+}
+
+/** Calendrier de l'app : place une pub à une date, ou la retire du programme (elle reste dans MONTAGE). */
+export async function calendarPub(jobId: string, at: string | null): Promise<string> {
+  const job = jobId ? await findPub(jobId) : null;
+  if (!job || job.id !== jobId) throw new Error('Vidéo introuvable.');
+  if ((await postedPubIds()).some(p => p.id === job.id)) throw new Error(`« ${job.title} » est déjà publiée sur TikTok.`);
+  const cur = (await readSlots()).find(s => s.jobId === job.id);
+  if (cur?.tries) throw new Error(`« ${job.title} » est en train d'être publiée.`);
+  if (at === null) { await editSlots(l => l.filter(s => s.jobId !== job.id)); return `« ${job.title} » n'est plus programmée.`; }
+  const t = Date.parse(at);
+  if (!t || t < Date.now() + 10 * 60_000) throw new Error('Cette heure est déjà passée ou trop proche (10 min minimum).');
+  if (t > Date.now() + 120 * 86_400_000) throw new Error('Choisis une date dans les 4 prochains mois.');
+  if (cur?.mode !== 'publish') { const dup = await sameVideoAs(job, 'both'); if (dup) throw new Error(dupText(job.title, dup)); }   // nouvelle au programme : jamais deux fois la même
+  return publishPubTool({ job_id: job.id, at: new Date(t).toISOString() });
+}
+
+async function publishJob(job: StudioJob): Promise<string> {
   // Double clic / bouton + Telegram en même temps : une seule publication à la fois par pub
   const { kvGet, kvSet } = await import('../integrations/app-store.js');
   const lock = `pub:publishing:${job.id}`;
@@ -1115,11 +1192,11 @@ export async function publishPubTool(input: Record<string, unknown>): Promise<st
 
 /**
  * 01/12 Kouider : « il doit voir quelles pubs ont été partagées pour pas repartager les mêmes vidéos ».
- * Même vidéo (empreinte visuelle ≥ 70 %, même recompressée / autre musique) qu'une pub déjà publiée, ou déjà programmée.
+ * Même vidéo (empreinte visuelle, même recompressée / autre musique) qu'une pub déjà publiée, ou déjà programmée.
  */
 export async function sameVideoAs(job: { id: string; url?: string }, scope: 'posted' | 'planned' | 'both' = 'both', exclude = ''): Promise<{ kind: 'posted' | 'planned'; id: string; title: string; at: string } | null> {
   if (!job.url) return null;
-  const { printOfJob, printSimilarity } = await import('./pub-print.js');
+  const { printOfJob, printSimilarity, SAME_VIDEO } = await import('./pub-print.js');
   const { getStudioJob } = await import('./video-studio.js');
   const mine = await printOfJob(job.id, job.url);
   if (!mine) return null;
@@ -1130,7 +1207,7 @@ export async function sameVideoAs(job: { id: string; url?: string }, scope: 'pos
     if (c.id === exclude) continue;   // sa version avec musique d'une pub de Dzaryx : c'est voulu
     const j = await getStudioJob(c.id).catch(() => null);
     const other = await printOfJob(c.id, j?.url);
-    if (other && printSimilarity(mine, other) >= 0.7) return c;
+    if (other && printSimilarity(mine, other) >= SAME_VIDEO) return c;
   }
   return null;
 }
@@ -1140,6 +1217,33 @@ export function dupText(title: string, d: { kind: 'posted' | 'planned'; title: s
     ? `⛔ « ${title} » est la MÊME vidéo que « ${d.title} », déjà publiée sur TikTok le ${whenFr(d.at)}. Je ne la reprogramme pas (pas de doublon sur ton compte).`
     : `⛔ « ${title} » est la MÊME vidéo que « ${d.title} », déjà programmée ${whenFr(d.at)}. Je ne la programme pas une 2e fois.`;
 }
+
+const capKey = (s: string) => s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '').slice(0, 45);
+/** La légende est-elle celle d'une vidéo mise en ligne depuis `since` ? */
+export function findOnTiktok<T extends { desc?: string; create_time?: number | string }>(videos: T[], caption: string, since: number): T | null {
+  const k = capKey(caption); if (k.length < 12) return null;
+  return videos.find(v => Number(v.create_time) * 1000 >= since - 5 * 60_000 && capKey(v.desc ?? '').startsWith(k)) ?? null;
+}
+/** true = en ligne (lu dans TikTok Studio), false = pas dans la liste, null = liste illisible. */
+async function isOnline(caption: string, since: number): Promise<boolean | null> {
+  const { cloudEmit } = await import('../actions/handlers/cloudpc-relay.js');
+  const r = await cloudEmit<{ ok: boolean; videos?: Array<{ desc?: string; create_time?: number }> }>('cloud:tt', { action: 'recent' }, 90_000).catch(() => null);
+  return r?.ok && r.videos?.length ? !!findOnTiktok(r.videos, caption, since) : null;
+}
+async function notePosted(job: StudioJob): Promise<void> {
+  const { kvGetStrict, kvSet } = await import('../integrations/app-store.js');
+  const list = JSON.parse((await kvGetStrict('pub:posted')) ?? '[]') as Array<{ id?: string; title?: string; at: string }>;
+  if (list.some(p => p.id === job.id)) return;
+  list.unshift({ id: job.id, title: job.title, at: new Date().toISOString() });
+  await kvSet('pub:posted', JSON.stringify(list.slice(0, 100)), 365 * 86_400);   // 1 an : sert aussi à ne jamais reposter la même vidéo
+}
+const pubCaption = (job: StudioJob): string => { const base = (job.caption ?? '').trim(); return `${base}${/\bbio\b/i.test(base) ? '' : '\n\n📲 Notre numéro est en bio.'}`.trim(); };
+/** Échec passager = « ❌ » : on peut retenter. ⛔ (doublon) et ⚠️ (promesse fausse) sont définitifs. */
+export const canRetry = (msg: string): boolean => /^(❌|⏳)/.test(msg) && !/introuvable/.test(msg);
+export const MAX_TRIES = 6;
+const UNSURE = '⏳';
+/** Pannes qui arrivent AVANT le clic sur « Publier » (cloudpc/tiktok_web.py) : la pub n'est sûrement pas partie. */
+export const SURE_FAIL = /PC cloud non connecté|vidéo introuvable|TikTok déconnecté|page d'import|l'import de la vidéo|la légende ne s'est pas/;
 
 async function publishNow(job: StudioJob): Promise<string> {
   // 01/12 : dernier contrôle avant de poster — jamais deux fois la même vidéo sur le compte
@@ -1152,27 +1256,34 @@ async function publishNow(job: StudioJob): Promise<string> {
   const old = claimsNow(`${job.title} ${job.caption ?? ''} ${script ?? ''}`, now);
   if (old.length) return `⚠️ Je n'ai pas publié « ${job.title} » : elle dit ${old.join(', ')}, et ce n'est plus vrai depuis que tu as changé tes conditions. Dis « crée une pub » et j'en fais une avec les nouvelles.`;
   const { cloudEmit, isCloudPcOnline } = await import('../actions/handlers/cloudpc-relay.js');
+  // Déjà sur le compte avec cette légende (postée à la main, réponse perdue…) ? Sauf si c'est une autre pub à nous qui a la même légende.
+  const twin = async () => { const { getStudioJob } = await import('./video-studio.js'); for (const p of await postedPubIds()) if (p.id && p.id !== job.id && Date.parse(p.at) > Date.parse(job.createdAt)) { const j = await getStudioJob(p.id); if (j && capKey(pubCaption(j)) === capKey(pubCaption(job))) return true; } return false; };
+  if (isCloudPcOnline() && !await twin() && await isOnline(pubCaption(job), Date.parse(job.createdAt))) { await notePosted(job); return `ℹ️ « ${job.title} » est déjà sur ton TikTok : je ne la publie pas une 2e fois.`; }
   if (!isCloudPcOnline()) return '❌ Le PC cloud ne répond pas : je n\'ai pas pu publier. Réessaie dans un moment (« publie la pub sur TikTok »).';
-  const base = (job.caption ?? '').trim();
-  const caption = `${base}${/\bbio\b/i.test(base) ? '' : '\n\n📲 Notre numéro est en bio.'}`.trim();
+  const caption = pubCaption(job), started = Date.now();
   const r = await cloudEmit<{ ok: boolean; error?: string; shot?: string }>('cloud:tt', { action: 'publish', url: job.url, caption }, 480_000)
     .catch(e => ({ ok: false, error: e instanceof Error ? e.message : String(e) } as { ok: boolean; error?: string; shot?: string }));
-  if (!r.ok) {
+  // 27/12 : TikTok répond parfois trop tard alors que la pub EST partie → on regarde la vraie liste avant de dire « pas publiée » (sinon doublon)
+  const online = r.ok || !/PC cloud non connecté/.test(r.error ?? '') ? await isOnline(caption, started) : false;
+  if (!r.ok && !online) {
+    // Rien ne prouve qu'elle n'est PAS partie → on ne reposte jamais dans le doute
+    if (online === null && !SURE_FAIL.test(r.error ?? '')) return `${UNSURE} TikTok n'a pas confirmé la publication de « ${job.title} ». Je vérifie avant de recommencer, pour ne jamais la mettre deux fois.`;
     if (r.shot) await queueTelegramMessage(`📸 Écran TikTok au moment du blocage (pub « ${job.title} »)`, r.shot).catch(() => {});
     return `❌ Pas publiée sur TikTok : ${r.error ?? 'erreur'}. La vidéo est toujours dans Telegram si tu veux la poster toi-même.`;
   }
-  const { kvGet, kvSet } = await import('../integrations/app-store.js');
-  const list = JSON.parse((await kvGet('pub:posted').catch(() => null)) ?? '[]') as Array<{ id?: string; title?: string; at: string }>;
-  list.unshift({ id: job.id, title: job.title, at: new Date().toISOString() });
-  await kvSet('pub:posted', JSON.stringify(list.slice(0, 30)), 30 * 86_400).catch(() => {});
-  return `✅ « ${job.title} » est publiée sur ton TikTok, avec la légende.\n👉 La 1re heure compte : réponds vite aux commentaires (ils arrivent aussi dans DEMANDES) et épingle le commentaire prévu dans le pack.`;
+  await notePosted(job).catch(e => console.error('[pub] publiée mais pas notée :', e));
+  return `✅ « ${job.title} » est publiée sur ton TikTok, avec la légende.${online ? ' Vérifié : elle est bien dans tes publications.' : ' Je ne la vois pas encore dans tes publications : TikTok peut mettre quelques minutes à la traiter.'}\n👉 La 1re heure compte : réponds vite aux commentaires (ils arrivent aussi dans DEMANDES) et épingle le commentaire prévu dans le pack.`;
 }
 
 /** Job toutes les 10 min : publication programmée arrivée → publier ; simple rappel → le prévenir s'il n'a ni publié ni refusé. */
 export async function jobPubSlots(): Promise<void> {
   // 01/12 : pubs déjà programmées avant l'ajout à l'agenda (ex. 20h30 ce soir) → mises dans l'agenda au 1er passage
   const { kvGet } = await import('../integrations/app-store.js');
-  if (!(await kvGet(PUB_AGENDA_KEY).catch(() => 'x'))) console.log(`[pub] agenda : ${await syncPubAgenda().catch(e => String(e))}`);
+  const today0 = algDay(Date.now());   // 27/12 : une fois par jour, l'agenda est remis d'accord avec le programme
+  if ((await kvGet('pub:agenda:day').catch(() => today0)) !== today0) {
+    await (await import('../integrations/app-store.js')).kvSet('pub:agenda:day', today0, 2 * 86_400);
+    console.log(`[pub] agenda : ${await syncPubAgenda().catch(e => String(e))}`);
+  }
   // 01/12 (une fois) : ses pubs programmées sur un jour « repos » (ex. jeudi 3) → replacées sur le prochain bon jour libre
   if (!(await kvGet('pub:replan:rest-2026-12-01').catch(() => '1'))) {
     const { kvSet } = await import('../integrations/app-store.js');
@@ -1202,17 +1313,43 @@ export async function jobPubSlots(): Promise<void> {
     for (const id of [...new Set(ids)].slice(0, 2)) await printOfJob(id, (await getStudioJob(id).catch(() => null))?.url);
   } catch { /* facultatif */ }
   const all = await pubSlots();
-  const due = all.filter(s => Date.parse(s.at) <= Date.now());
+  const due = all.filter(s => Date.parse(s.at) <= Date.now()).sort((a, b) => a.at.localeCompare(b.at));
   if (!due.length) return;
-  await savePubSlots(all.filter(s => !due.includes(s)));
+  await editSlots(l => l.filter(s => s.mode === 'publish' || Date.parse(s.at) > Date.now()));
+  const drop = (id: string) => editSlots(l => l.filter(x => x.jobId !== id));
+  const say = (t: string) => queueTelegramMessage(t, undefined, 'kouider', undefined, true, true).catch(() => {});   // son choix → passe le bouclier famille
+  const later = async (s: PubSlot): Promise<string> => {   // → 1er jour libre
+    let label = '';
+    await editSlots(async l => { const rest = l.filter(x => x.jobId !== s.jobId), p = await planSlot('', s.jobId, rest); label = p.label; return [...rest, { jobId: s.jobId, at: p.at.toISOString(), mode: 'publish', title: s.title }]; });
+    return label;
+  };
   for (const s of due) {
-    if (Date.now() - Date.parse(s.at) > 6 * 3600_000) continue;   // créneau raté depuis longtemps (serveur arrêté…)
-    if ((await postedPubIds()).some(p => p.id === s.jobId)) continue;
     if (s.mode === 'publish') {
+      const first = s.since ?? s.at, tries = s.tries ?? 0, posted = await postedPubIds();
+      if (posted.some(p => p.id === s.jobId)) { await drop(s.jobId); continue; }
+      // 1 vidéo par jour, quoi qu'il arrive : il y en a déjà eu une aujourd'hui → celle-ci attend le prochain jour libre
+      if (!tries && posted.some(p => algDay(p.at) === algDay(Date.now()))) { await say(`📅 Une vidéo est déjà partie aujourd'hui (1 par jour). « ${s.title} » passe à ${await later(s)}.`); continue; }
       const job = await findPub(s.jobId);
-      const msg = job ? await publishPubTool({ job_id: job.id }) : `❌ Pub « ${s.title} » introuvable, pas publiée.`;
-      await queueTelegramMessage(msg, undefined, 'kouider', undefined, true, true).catch(() => {});   // son choix → passe le bouclier famille
+      if (Date.now() - Date.parse(first) > 6 * 3600_000 || tries >= MAX_TRIES) {
+        const on = job && tries ? await isOnline(pubCaption(job), Date.parse(first)) : false;
+        if (on) { await notePosted(job!); await drop(s.jobId); await say(`✅ « ${s.title} » est bien en ligne sur ton TikTok.`); continue; }
+        if (on === null && !s.safe) { await drop(s.jobId); await say(`⚠️ Je n'arrive pas à vérifier si « ${s.title} » est en ligne sur TikTok. Regarde ton compte : si elle n'y est pas, remets-la dans le calendrier (MONTAGE › Ma pub).`); continue; }
+        await say(`📅 Je n'ai pas pu publier « ${s.title} » à l'heure prévue. Je l'ai remise ${await later(s)}.`); continue;
+      }
+      // Le créneau reste réservé 20 min plus tard pendant l'essai : un redémarrage du serveur ne perd plus la pub
+      const next = (safe: boolean) => editSlots(l => l.map(x => x.jobId === s.jobId ? { ...x, at: new Date(Date.now() + 20 * 60_000).toISOString(), tries: tries + 1, since: first, safe } : x));
+      if (tries && !s.safe) {   // essai précédent sans réponse claire : on regarde d'abord la vraie liste TikTok
+        const on = job ? await isOnline(pubCaption(job), Date.parse(first)) : false;
+        if (on) { await notePosted(job!); await drop(s.jobId); await say(`✅ « ${s.title} » est bien en ligne sur ton TikTok.`); continue; }
+        if (on === null) { await next(false); continue; }
+      }
+      await next(false);
+      const msg = job ? await publishJob(job) : `❌ Pub « ${s.title} » introuvable, pas publiée.`;
+      if (!canRetry(msg)) { await drop(s.jobId); await say(msg); continue; }
+      if (msg.startsWith('❌')) await next(true);   // panne claire : on peut réessayer sans risque de doublon
+      if (!tries) await say(`${msg}${msg.startsWith('❌') ? '\n\n🔁 Je réessaie tout seul dans 20 minutes.' : ''}`);
     } else {
+      if (Date.now() - Date.parse(s.at) > 6 * 3600_000 || (await postedPubIds()).some(p => p.id === s.jobId)) continue;
       await queueTelegramMessage(`📲 C'est le meilleur moment pour ta pub TikTok « ${s.title} ». Réponds « publie la pub sur TikTok » et je la mets en ligne, ou poste-la toi-même (vidéo + légende dans Telegram).`, undefined, 'kouider', undefined, true, true).catch(() => {});
     }
   }
@@ -1260,7 +1397,7 @@ export async function handlePubPublishReply(message: string): Promise<{ reply: s
   if (/\b(demain|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|ce soir)\b/i.test(m)) {
     const ps = await planSlot(m, job.id);
     await publishPubTool({ job_id: job.id, at: ps.at.toISOString() });
-    return { reply: `📅 C'est noté : je publie « ${job.title} » sur ton TikTok ${ps.label} — ${ps.why}.${ps.clash ? '\n⚠️ Une autre pub est déjà prévue ce jour-là.' : ''}\n\n${await plannedPubsText()}` };
+    return { reply: `📅 C'est noté : je publie « ${job.title} » sur ton TikTok ${ps.label} — ${ps.why}.${ps.clash ? '\n🔁 1 pub par jour : celle qui était prévue ce jour-là a changé de date.' : ''}\n\n${await plannedPubsText()}` };
   }
   const slot = await nextSlot(job);
   await publishPubTool({ job_id: job.id, at: slot.at });

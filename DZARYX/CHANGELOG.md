@@ -1,3 +1,11 @@
+## 2026-12-27 (17) — Calendrier TikTok, 1 vidéo par jour, jamais deux fois la même
+- **App v455, MONTAGE › Ma pub** : calendrier du mois. Toucher un jour → choisir la vidéo, l'heure, déplacer, retirer ou ajouter une vidéo. Jour déjà pris → les deux vidéos échangent leur date.
+- **1 par jour** : le programme voyait 9 jours devant lui, donc sur 15 pubs reçues les 6 dernières tombaient le même soir. Il voit maintenant 45 jours, et l'horloge refuse une 2e vidéo le même jour.
+- **Pas de double publication** : si TikTok ne répond pas, Dzaryx relit la liste des publications avant de recommencer ; dans le doute il ne reposte pas.
+- **Reconnaissance des doublons** : l'ordre des images compte. Deux pubs qui partagent des plans ne sont plus prises pour la même.
+- **Agenda** : comparé chaque jour avec le programme, les anciens créneaux partent.
+- **Telegram** : la pub reçue est remise en 1080p et au volume habituel des réseaux (`tgcall/mypub.py`).
+
 ## 2026-12-27 (16) — Importation : prix de service habituel
 - Le prix habituel par voiture (privé, `import:rates`) remplit le devis, le calcul et la vérification ; un prix écrit pour un client passe avant. App v453, action `prix_service`.
 - Correction (v454) : ce prix comprend déjà le transport et les papiers ; le devis ne compte plus le transport deux fois, et l'app montre ce qu'il reste après le transport.

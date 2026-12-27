@@ -513,12 +513,12 @@ export async function skipPubToday(): Promise<string> {
 // 01/12 : il envoie 3 pubs d'un coup (album Telegram / plusieurs fichiers dans l'app) → traitées une par une,
 // sinon les 3 lisaient les mêmes créneaux libres et tombaient le même jour.
 let myPubChain: Promise<unknown> = Promise.resolve();
-export function importMyPub(url: string, note = '', describe = ''): Promise<string> {
-  const run = myPubChain.then(() => importMyPubOne(url, note, describe));
+export function importMyPub(url: string, note = '', describe = '', at = ''): Promise<string> {
+  const run = myPubChain.then(() => importMyPubOne(url, note, describe, at));
   myPubChain = run.catch(() => {});
   return run;
 }
-async function importMyPubOne(url: string, note = '', describe = ''): Promise<string> {
+async function importMyPubOne(url: string, note = '', describe = '', at = ''): Promise<string> {
   const { registerJob } = await import('./video-studio.js');
   const known = await knownAd(url).catch(e => { console.warn('[campagne] reconnaissance :', e); return null; });   // 27/12 : une pub de la campagne avec sa musique
   if (known) {   // la loi a changé depuis la vidéo : on ne publie pas une règle fausse
@@ -537,7 +537,7 @@ ${describe ? `Ce qu'on voit/entend dans la vidéo : ${describe.slice(0, 1500)}\n
   const mine = JSON.parse((await kvGet(MINE_KEY).catch(() => null)) ?? '[]') as Array<{ id: string; at: string; title: string }>;
   mine.unshift({ id: job.id, at: now, title });
   await kvSet(MINE_KEY, JSON.stringify(mine.slice(0, 30)), 180 * 86_400).catch(() => {});
-  const waited = String((await kvGet(AWAIT_KEY).catch(() => null)) ?? '');
+  const waited = at ? '' : String((await kvGet(AWAIT_KEY).catch(() => null)) ?? '');   // date choisie dans le calendrier : rien à deviner
   const forJob = waited.startsWith('job:') ? waited.slice(4) : '';
   // 30/11 : un jour dans son message (« pour jeudi », « demain », « pour la semaine »…) ou mode « mes pubs de la semaine » → programmée directement
   const DAY_RE = /\b(demain|apr[eè]s[- ]demain|ce soir|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|semaine|programme|pr[eé]vois|planifie)/i;
@@ -579,6 +579,7 @@ ${describe ? `Ce qu'on voit/entend dans la vidéo : ${describe.slice(0, 1500)}\n
   const slots = bestPostSlots(); const prime = await (await import('./tiktok-pub.js')).planSlot('', job.id).catch(() => slots.find(s => s.prime) ?? slots[0]);   // 30/11 : 1 pub par jour
   if (planned) {
     const { planSlot, publishPubTool, plannedPubsText } = await import('./tiktok-pub.js');
+    if (Date.parse(at) > Date.now() + 10 * 60_000) return `📅 « ${title} »\n${await publishPubTool({ job_id: job.id, at })}\n\n✍️ Légende :\n${caption}`;
     const slot = await planSlot(note, job.id);
     await publishPubTool({ job_id: job.id, at: slot.at.toISOString() });
     if (pack) await queueTelegramMessage(packText(pack, slots), undefined, 'kouider', undefined, true).catch(() => {});
@@ -586,7 +587,7 @@ ${describe ? `Ce qu'on voit/entend dans la vidéo : ${describe.slice(0, 1500)}\n
       ? `⚠️ Qualité basse (${myH} px de haut au lieu de 1920) : Telegram l'a compressée. Pour la HD, renvoie la même vidéo en 📎 › Fichier (ou par l'app, MONTAGE › Ma pub) : je remplace celle-ci automatiquement, même jour même heure.`
       : '';
     return [`📅 Bien reçu, ta pub « ${title} » est programmée.`, lowQ,
-      `⏰ Je la publie moi-même sur ton TikTok ${slot.label} — ${slot.why}.${slot.clash ? ' ⚠️ Une autre pub est déjà prévue ce jour-là : dis-moi si tu préfères un autre jour.' : ''}`,
+      `⏰ Je la publie moi-même sur ton TikTok ${slot.label} — ${slot.why}.${slot.clash ? ' 🔁 Celle qui était prévue ce jour-là passe à un autre jour (1 par jour).' : ''}`,
       `✍️ Légende (équipe TikTok) :\n${caption}`,
       await plannedPubsText(),
       `Pour changer : « publie-la maintenant », « mets-la vendredi » ou « ne publie pas la pub ».`].filter(Boolean).join('\n\n');

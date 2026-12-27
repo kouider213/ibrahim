@@ -100,9 +100,9 @@ router.post('/rush', async (req, res) => {
 
 // 30/11 POST /api/studio/my-pub { url, text?, describe? } — SA pub (sa musique), Telegram ou app → légende + boutons publier
 router.post('/my-pub', async (req, res) => {
-  const b = req.body as { url?: string; text?: string; describe?: string };
+  const b = req.body as { url?: string; text?: string; describe?: string; at?: string };
   if (!b.url || !/^https:\/\//.test(String(b.url))) { res.status(400).json({ error: 'url requise' }); return; }
-  try { res.json({ text: await (await import('../../marketing/pub-mg.js')).importMyPub(String(b.url), String(b.text ?? ''), String(b.describe ?? '')) }); }
+  try { res.json({ text: await (await import('../../marketing/pub-mg.js')).importMyPub(String(b.url), String(b.text ?? ''), String(b.describe ?? ''), String(b.at ?? '')) }); }
   catch (err) { fail(res, err); }
 });
 // 30/11 POST /api/studio/pub-action { action: pub_ideas|pub_mg|pub_mine_wait|pub_skip, idea? } — boutons de l'onglet 📤 Ma pub
@@ -118,6 +118,12 @@ router.post('/pub-action', async (req, res) => {
 // POST /api/studio/my-pub/waiting — Dzaryx attend-il sa pub (« je t'envoie ma pub ») ? → la prochaine vidéo Telegram = sa pub
 router.get('/planned', async (_req, res) => {
   try { res.json(await (await import('../../marketing/tiktok-pub.js')).plannedPubsList()); } catch (err) { fail(res, err); }
+});
+// 27/12 « un calendrier, et je choisis quelle vidéo partager à quelle date » : { job_id, at } = la placer, { job_id, at: null } = la retirer
+router.post('/pub-calendar', async (req, res) => {
+  const b = (req.body ?? {}) as { job_id?: string; at?: string | null };
+  try { const m = await import('../../marketing/tiktok-pub.js'); const message = await m.calendarPub(String(b.job_id ?? ''), b.at ? String(b.at) : null); res.json({ message, ...await m.plannedPubsList() }); }
+  catch (err) { fail(res, err, 400); }
 });
 router.post('/my-pub/waiting', async (_req, res) => {
   res.json({ waiting: await (await import('../../marketing/pub-mg.js')).pubMineWaiting().catch(() => false) });

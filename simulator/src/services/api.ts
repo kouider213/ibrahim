@@ -1277,8 +1277,9 @@ export const business = {
   studioTiktokMeeting: () => apiFetch<{ message: string }>('/api/studio/tiktok-meeting', { method: 'POST', body: '{}' }),
   studioPublishTiktok: (jobId: string) => apiFetch<{ message: string }>('/api/studio/publish-tiktok', { method: 'POST', body: JSON.stringify({ job_id: jobId }) }),
   // 30/11 : sa pub (sa musique) → Dzaryx la publie au bon moment ; pubs animées style « Tout Oran »
-  studioMyPub: (url: string, text: string) => apiFetch<{ text: string }>('/api/studio/my-pub', { method: 'POST', body: JSON.stringify({ url, text }) }),
-  studioPlanned: () => apiFetch<{ planned: Array<{ id: string; at: string; title: string; mode: string; url?: string; caption?: string }>; posted: Array<{ id?: string; title?: string; at: string }> }>('/api/studio/planned'),
+  studioMyPub: (url: string, text: string, at = '') => apiFetch<{ text: string }>('/api/studio/my-pub', { method: 'POST', body: JSON.stringify({ url, text, ...(at ? { at } : {}) }) }),
+  studioPlanned: () => apiFetch<PubCalendarData>('/api/studio/planned'),
+  studioPubCalendar: (jobId: string, at: string | null) => apiFetch<PubCalendarData & { message: string }>('/api/studio/pub-calendar', { method: 'POST', body: JSON.stringify({ job_id: jobId, at }) }),
   studioPubAction: (action: 'pub_ideas' | 'pub_mg' | 'pub_mine_wait' | 'pub_skip', idea = '') => apiFetch<{ text: string }>('/api/studio/pub-action', { method: 'POST', body: JSON.stringify({ action, idea }) }),
   studioEditOptions: () => apiFetch<EditOptions>('/api/studio/edit/options'),
   studioUploadUrl: (name: string) => apiFetch<{ uploadUrl: string; publicUrl: string; type: 'video' | 'image' | 'audio' }>('/api/studio/upload-url', { method: 'POST', body: JSON.stringify({ name }) }),
@@ -1668,3 +1669,10 @@ export const agencies = {
   close: (id: string) => ag(`/${encodeURIComponent(id)}/close`, 'POST'),
   del: (id: string) => ag(`/${encodeURIComponent(id)}`, 'DELETE'),
 };
+
+export interface PubCalendarData {
+  planned: Array<{ id: string; at: string; title: string; mode: string; url?: string; caption?: string }>;
+  posted: Array<{ id?: string; title?: string; at: string }>;
+  ready?: Array<{ id: string; title: string; url?: string; caption?: string; createdAt: string }>;   // prêtes, pas programmées
+  best?: Record<string, string>;   // AAAA-MM-JJ → meilleure heure (ISO)
+}

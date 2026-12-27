@@ -6,7 +6,7 @@
 // Une par jour, fabriquée le matin par tt-daily-plan. Sans son accord global (auto), chaque pub garde ses boutons : rien ne part tout seul.
 import { kvGetStrict, kvSet } from '../integrations/app-store.js';
 import { localNow } from '../integrations/morning-routine.js';
-import { printSimilarity, videoPrint, type PubPrint } from './pub-print.js';
+import { SAME_VIDEO, printSimilarity, videoPrint, type PubPrint } from './pub-print.js';
 import type { VScene, VScript } from './pub-variety.js';
 
 const GO = 'sur fik conciergerie point com.';
@@ -126,7 +126,7 @@ export async function knownAd(url: string, print?: PubPrint | null): Promise<{ i
   if (!Object.keys(all).length) return null;
   const me = print ?? await videoPrint(url); if (!me) return null;
   const best = Object.entries(all).map(([id, p]) => ({ id, s: printSimilarity(me, p) })).sort((a, b) => b.s - a.s)[0];
-  const script = best && best.s >= 0.7 ? importScript(best.id) : null;
+  const script = best && best.s >= SAME_VIDEO ? importScript(best.id) : null;
   return script ? { id: best!.id, script } : null;
 }
 export async function rememberAdPrint(id: string, p: PubPrint): Promise<void> {

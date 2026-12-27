@@ -138,7 +138,7 @@ const PLAN_KEY = (id: string) => `studio:plan:${id}`;
 const JOB_KEY = (id: string) => `studio:job:${id}`;
 const JOBS_INDEX = 'studio:jobs';
 const SPENT_KEY = 'studio:spent_usd';
-const KEEP = 30 * 24 * 3600;
+const KEEP = 150 * 24 * 3600;   // 27/12 : une pub peut être placée loin dans le calendrier
 
 // ─── Coût ─────────────────────────────────────────────────────
 
