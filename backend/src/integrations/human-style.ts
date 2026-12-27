@@ -47,6 +47,7 @@ export const asksIfBot = (t: string): boolean => ASK_BOT.test(t);
 export const botAnswer = (l: ClientLang): string => ({
   fr: 'Les premières réponses sont en partie automatiques, pour ne pas vous faire attendre. Derrière, c\'est bien notre équipe qui suit votre demande et qui confirme tout 👍 Dites-moi ce qu\'il vous faut.',
   en: 'Our first replies are partly automated so you don\'t have to wait. Behind them, our team follows your request and confirms everything 👍 Tell me what you need.',
+  autre: 'Our first replies are partly automated so you don\'t have to wait. Behind them, our team follows your request and confirms everything 👍 Tell me what you need.',
   es: 'Las primeras respuestas son en parte automáticas, para no hacerle esperar. Detrás está nuestro equipo, que sigue su solicitud y lo confirma todo 👍 Dígame qué necesita.',
   darija_latin: 'Les premiers messages rahom chwiya automatiques bach ma tstennach. Mor hadi l\'équipe ta3na hiya li tchouf la demande ta3ek w tconfirmi kolch 👍 Goulli wach khassek.',
   darija_ar: 'الرسائل اللولة راهي شوية أوتوماتيك باش ما تستناش. من بعد الفريق تاعنا هو اللي يشوف الطلب تاعك ويأكد كلش 👍 قولي واش خاصك.',

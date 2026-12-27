@@ -84,7 +84,7 @@ export async function ttDraft(it: TtItem, convo = '', extra = ''): Promise<strin
   if (young !== null && !extra && !/^FIK\s*:.*(35|âge minimum|assurance)/im.test(convo)) return W.declineText(W.readyLang(it.text || said));
   const { runReadOnlyAgent } = await import('./readonly-agent.js');
   // Les conditions EXACTES dans le prompt (24/11 : sans elles, il a écrit « la caution est obligatoire » — FIK n'en demande aucune)
-  const cond = await import('./night-guard.js').then(m => m.exactConditions()).catch(() => '');
+  const cond = `${await import('./night-guard.js').then(m => m.exactConditions()).catch(() => '')}${(await import('./client-answers.js')).factsFor(it.text)}`;
   const system = `Tu prépares la réponse de FIK Conciergerie (${ruleText('location de voitures à Oran, livraison gratuite à l\'aéroport d\'Oran')}) à un ${it.kind === 'dm' ? 'MESSAGE PRIVÉ' : 'COMMENTAIRE PUBLIC'} TikTok. Kouider la copiera lui-même.
 Règles : MÊME langue et même alphabet que le client (s'il écrit en français, même avec « salem », réponds en français ; darija en lettres latines → darija en lettres latines ; lettres arabes → lettres arabes), poli, chaleureux, court (1 à 3 phrases), pas de grossièreté.
 ${CL.langRule(it.text)} Ne promets JAMAIS qu'une voiture est disponible (Kouider vérifie). Conditions EXACTES ci-dessous — n'en cite aucune autre, n'invente rien :

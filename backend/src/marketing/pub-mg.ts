@@ -9,7 +9,7 @@
 // 3. SA PUB à lui (sa musique) : Telegram (« ma pub », ou n'importe quelle vidéo quand il a dit « je t'envoie ma pub ») ou page
 //    MONTAGE → même suite qu'une pub de Dzaryx : légende, choix publier maintenant / au meilleur moment / non, suivi des vues.
 import { ORIGIN, type Cond } from '../integrations/agencies-core.js';
-import { currentCond, falseClaims, pubFoot, trueAdvantages } from './pub-cond.js';
+import { claimsNow, currentCond, pubFoot, trueAdvantages } from './pub-cond.js';
 import { randomUUID } from 'crypto';
 import { askJson } from '../integrations/pro-doc.js';
 import { kvGet, kvSet } from '../integrations/app-store.js';
@@ -277,8 +277,8 @@ export async function writeScript(input: Record<string, unknown>): Promise<{ scr
     : /question (d.un |de )?client|whatsapp/i.test(idea) ? 'question' : '');
   const fmt = FORMATS.find(x => x.id === (asked || concept?.format)) ?? SHORT_FORMATS[Math.floor(Math.random() * SHORT_FORMATS.length)]!;
   const long = wantsLong(idea, asked);
-  const { cond, ages } = await currentCond();
-  const said = (x: Script) => falseClaims(`${x.title} ${x.caption} ${x.hashtags.join(' ')} ${JSON.stringify(x.scenes)}`, cond, ages);
+  const now = await currentCond(), { cond } = now;
+  const said = (x: Script) => claimsNow(`${x.title} ${x.caption} ${x.hashtags.join(' ')} ${JSON.stringify(x.scenes)}`, now);
   const write = async (fix = ''): Promise<Script> => { const raw = await askJson<Partial<Script>>(SYS, `${await facts()}
 AVANTAGES À DIRE (les seuls vrais aujourd'hui) : ${trueAdvantages(cond).join(', ')}. Une ancienne pub ou un ancien chiffre qui dit autre chose n'est plus valable.${fix}
 

@@ -6,6 +6,9 @@
 
 ---
 
+## ⚡ Session 2026-12-27 (6) — Conditions par voiture + réponses clients (v448)
+Toute nouvelle réponse client passe par `client-answers.ts` (faits exacts) et `client-lang.ts` (`toNative` pour une langue sans texte prêt).
+
 ## ⚡ Session 2026-12-27 (5) — Style photo du site (v447)
 `cloud:photo` (agent.py) → `car_studio.py`. Rien ne change sur le site sans son choix. Seules nos images (Cloudinary, Supabase) sont relues par le serveur.
 

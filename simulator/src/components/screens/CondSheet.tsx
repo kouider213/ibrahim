@@ -25,7 +25,7 @@ const NOTES: Array<[keyof RentCond, string]> = [['note', 'Autre condition, en fr
 const INS = [['full', 'Tous risques'], ['basic', 'Au tiers'], ['none', 'En supplément']] as const;
 const str = (x: unknown) => (x == null ? '' : String(x).replace('.', ','));
 
-export function CondSheet({ t, busy, onClose }: { t: CondTarget; busy: boolean; onClose: () => void }) {
+export function CondSheet({ t, busy, onClose, error }: { t: CondTarget; busy: boolean; onClose: () => void; error?: string }) {
   const start: Record<string, string> = {
     min_age: str(t.min_age), passport: t.passport == null ? '' : t.passport ? 'oui' : 'non', insurance: t.cond.insurance ?? '', cur: t.cond.cur ?? '',
     ...Object.fromEntries(NUM.map(([k]) => [k, str(t.cond[k])])), ...Object.fromEntries(NOTES.map(([k]) => [k, t.cond[k] as string ?? ''])),
@@ -68,6 +68,7 @@ export function CondSheet({ t, busy, onClose }: { t: CondTarget; busy: boolean; 
           <textarea value={f[k]} rows={2} maxLength={400} dir={k === 'note_ar' ? 'rtl' : undefined} placeholder={String(t.base.cond[k] ?? '')} onChange={e => set(k, e.target.value)} style={{ ...inputStyle, padding: '12px 15px', resize: 'vertical' }} />
         </Field>
       ))}
+      {error && <div style={{ fontSize: 13.5, fontWeight: 600, color: T.bad, textAlign: 'center' }}>{error}</div>}
     </Sheet>
   );
 }

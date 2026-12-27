@@ -1,0 +1,35 @@
+/** 27/12 : questions d'un client → réponses exactes des conditions en vigueur ; autres langues ; dates et âge. Phrases inventées, sans base. */
+import assert from 'node:assert';
+import { answerQuestions as A, factsFor } from '../integrations/client-answers.js';
+import { detectClientLang as L, otherLang } from '../integrations/client-lang.js';
+import { clientAge, dateState, isComplaint, justHello } from '../integrations/client-signals.js';
+import { cleanRules, useRulesForTest } from '../integrations/rental-rules.js';
+useRulesForTest(cleanRules({}));
+const t = (s: string) => A(s, L(s)).topics.sort().join();
+assert.equal(t('Bonjour, il y a une caution ?'), 'caution'); assert.match(A('Il y a une caution ?', 'fr').lines[0]!, /il n'y en a pas/);
+assert.equal(t('Hola, ¿hay que dejar fianza? tengo 42 años'), 'caution'); assert.match(A('¿Hay que dejar fianza?', 'es').lines[0]!, /No pedimos fianza/);
+assert.equal(t('Et si mon vol a du retard ?'), 'retard'); assert.equal(t('ok et je paie comment ? carte ou espèces ?'), 'paiement');
+assert.equal(t('السلام عليكم، واش لازم نخلي الباسبور؟'), 'passeport');
+assert.equal(t('Bonjour, je voudrais louer du 14 au 18, j\'ai mon passeport et mon permis.'), '', 'une phrase qui n\'est pas une question ne reçoit rien');
+assert.equal(t('Bonjour, on peut avoir la voiture à l\'aéroport ? et un siège bébé ?'), 'aeroport,siege');
+assert.match(A('Faut-il un permis international avec un permis canadien ?', 'fr').lines[0]!, /on vérifie et on vous confirme/, 'pas écrit dans les conditions = jamais oui ni non');
+assert.equal(A('Je peux prendre mon chien dans la voiture ?', 'fr').open.length, 1); assert.match(factsFor('Je peux prendre mon chien dans la voiture ?'), /NI oui NI non/);
+assert.equal(A('C\'est combien la Clio ?', 'fr').price, true); assert.equal(A('C\'est combien la Clio ?', 'fr').lines.length, 0);
+assert.match(factsFor('le kilométrage est limité ?'), /illimité/); assert.equal(factsFor('merci beaucoup'), '');
+assert.equal(isComplaint('j\'ai peur des arnaques franchement'), false); assert.equal(isComplaint('vous êtes une arnaque, je veux mon remboursement'), true); assert.equal(isComplaint('c\'est une arnaque'), true);
+assert.match(A('et je paie comment ? j\'ai peur des arnaques', 'fr').lines.join(' '), /acompte de 3 jours.*vraie agence/);
+assert.equal(A('Bonjour, une voiture le 14 janvier svp ?', 'fr').open.length, 0);
+// une voiture qui a SES conditions
+useRulesForTest(cleanRules({ cars: { a: { name: 'Clio test', cond: { deposit: 200, km_day: 150, advance: 5 }, passport: false } } }));
+assert.match(A('La Clio test, il y a une caution ? et les km ?', 'fr').lines.join(' '), /200 €.*150 km/); assert.match(A('Il y a une caution ?', 'fr').lines[0]!, /il n'y en a pas/);
+assert.match(A('Clio test : vous gardez le passeport ?', 'fr').lines[0]!, /rendu tout de suite/);
+// langues
+const lang: Array<[string, string]> = [['Guten Tag, ich möchte ein Auto mieten', 'allemand'], ['Hallo, ik wil graag een auto huren van 14 tot 20 januari', 'néerlandais'], ['Ciao, avete una macchina dal 14 al 20 gennaio?', 'italien'], ['Olá, preciso alugar um carro, tenho 42 anos', 'portugais'], ['Здравствуйте, нужна машина', 'russe'], ['你好，我想租车', 'chinois'], ['Merhaba, araba kiralamak istiyorum', 'turc']];
+for (const [s, n] of lang) { assert.equal(otherLang(s), n, s); assert.equal(L(s), 'autre', s); }
+for (const [s, l] of [['Bonjour, une voiture du 14 au 18 svp', 'fr'], ['Hello, I need a car from 14 to 18 January', 'en'], ['hola quanto cuesta un coche 5 dias', 'es'], ['Salam wach kayen clio men 14 hata 18', 'darija_latin'], ['Slm ch7al la voiture', 'darija_latin'], ['ok merci', 'fr'], ['Clio 5', 'fr'], ['Je suis allemand, une voiture automatique', 'fr'], ['pour ma femme et moi', 'fr'], ['Bonjour per favor', 'fr']] as const) assert.equal(L(s), l, s);
+// dates et âge
+for (const s of ['vom 14. bis 20. Januar', 'van 14 tot 20 januari', 'dal 14 al 20 gennaio', 'j\'arrive le 14 janvier à 2h du matin, retour le 25', 'une voiture le 14 janvier svp ?\njusqu au 20, 45 ans', 'du 14 au 18 janvier']) assert.equal(dateState(s), 'full', s);
+for (const s of ['le 14 janvier', 'le 14 janvier, retour à 14h', 'le 14 janvier pour 9 gens']) assert.equal(dateState(s), 'start', s);
+for (const [s, n] of [['ich bin 45', 45], ['ik ben 39', 39], ['ho 50 anni', 50], ['ich bin 45 Jahre alt', 45], ['tengo 42 años', 42], ['ik ben 14 dagen daar', null], ['mi hijo de 20 años', null], ['tenho 42 anos', 42]] as const) assert.equal(clientAge(s), n, s);
+assert.equal(justHello('Hallo, guten Tag'), true);
+console.log('✅ réponses aux questions + langues'); process.exit(0);

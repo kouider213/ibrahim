@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, type CSSProperties } from 'react';
 import { agencies, apiFetch, business, getOrCreateSessionId, type Car, type RentalRules, type FleetIntel, type SiteProperty, type SaleVehicle, type InspectionResult, type DamageBox } from '../../services/api.ts';
 import { SkeletonCards } from '../ui/Premium.tsx';
 import { KpiGrid, T, tone, PageHeader, Segmented, Chips, Kpi, Badge, Btn, ActionBtn, Toggle, Sheet, Field, inputStyle, Empty, Toast, SectionTitle, HeadBtn } from '../ui/Kit.tsx';
+import { CarCond, CarCondList } from './CarCond.tsx';
 import PhotoGallery, { type GalleryKind } from '../ui/PhotoGallery.tsx';
 import { Ico, Icon } from '../ui/Icon.tsx';
 import { VideoInspection } from './JarvisScreen.tsx';   // 29/11 : sorti de JARVIS
@@ -143,7 +144,7 @@ export default function FleetScreen({ actor = 'kouider' }: { actor?: string }) {
             <span style={{ minWidth: 0 }}>Conditions de location<br /><span style={{ fontSize: 12.5, fontWeight: 500, color: T.muted }}>Dès {rules.min_age} ans · passeport {rules.passport ? 'gardé' : 'rendu'}{Object.keys(rules.cars).length ? ` · ${Object.keys(rules.cars).length} exception${Object.keys(rules.cars).length > 1 ? 's' : ''}` : ''}</span></span>
           </button>
         )}
-        {rulesOpen && rules && <RulesSheet rules={rules} onClose={() => setRulesOpen(false)} onSaved={r => { setRules(r); setRulesOpen(false); setMsg('✅ Conditions changées partout'); }} />}
+        {rulesOpen && rules && <RulesSheet rules={rules} cars={cars} onCar={setRules} onClose={() => setRulesOpen(false)} onSaved={r => { setRules(r); setRulesOpen(false); setMsg('✅ Conditions changées partout'); }} />}
         {/* Chiffres clés */}
         <KpiGrid cols={2}>
           <Kpi value={<>{availCount}<span style={{ fontSize: 15, color: T.faint, fontWeight: 600 }}> / {cars.length}</span></>} label="Disponibles" color={T.ok} sub={rentedCount || unavailCount ? [rentedCount ? `${rentedCount} en location` : '', unavailCount - rentedCount > 0 ? `${unavailCount - rentedCount} à l'arrêt` : ''].filter(Boolean).join(' · ') : 'Tout le parc est libre'} />
@@ -722,28 +723,28 @@ function AgeField({ value, onChange, inherit }: { value: string; onChange: (v: s
     {ageBad(value) && <div style={{ fontSize: 12.5, color: T.bad, marginTop: 6 }}>L'âge doit être entre 18 et 80 ans.</div>}
   </>;
 }
-function RulesSheet({ rules, onClose, onSaved }: { rules: RentalRules; onClose: () => void; onSaved: (r: RentalRules) => void }) {
+function RulesSheet({ rules, cars, onClose, onSaved, onCar }: { rules: RentalRules; cars: Car[]; onClose: () => void; onSaved: (r: RentalRules) => void; onCar: (r: RentalRules) => void }) {
+  const [cur, setCur] = useState(rules), [pick, setPick] = useState<{ id: string; name: string } | null>(null);
   const [age, setAge] = useState(String(rules.min_age));
   const [pass, setPass] = useState(rules.passport ? 'oui' : 'non');
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState('');
-  const ex = Object.entries(rules.cars);
   const n = Number(age), ok = n >= 18 && n <= 80;
   const save = async () => {
     if (!ok) { setErr('L\'âge doit être entre 18 et 80 ans.'); return; }
     setSaving(true); setErr('');
     try { onSaved((await business.setCarRules({ min_age: n, passport: pass === 'oui' })).rules); } catch { setErr('Échec de l\'enregistrement. Réessaie.'); setSaving(false); }
   };
+  if (pick) return <CarCond id={pick.id} name={pick.name} onClose={() => setPick(null)} onSaved={r => { setCur(r); onCar(r); }} />;
   return (
     <Sheet title="Conditions de location" subtitle="Changé ici = changé partout : site, réponses aux clients, contrats" onClose={onClose}
       footer={<><Btn variant="ghost" onClick={onClose} style={{ flex: 1 }}>Annuler</Btn><Btn variant="primary" onClick={() => void save()} disabled={saving} style={{ flex: 2 }}>{saving ? 'Enregistrement…' : 'Changer partout'}</Btn></>}>
       <Field label="Âge minimum, toutes les voitures"><AgeField value={age} onChange={setAge} /></Field>
       <Field label="Passeport du client"><Pills items={[['oui', 'On le garde'], ['non', 'On le rend']]} value={pass} onChange={setPass} /></Field>
-      <div style={{ fontSize: 13, lineHeight: 1.45, color: T.muted, marginBottom: 12 }}>Caution, acompte, durée, kilomètres et assurance se règlent dans AGENCES.</div>
+      <div style={{ fontSize: 13, lineHeight: 1.45, color: T.muted, marginBottom: 12 }}>Caution, acompte, durée, kilomètres et assurance : par ville dans AGENCES, par partenaire dans PARTENAIRES, par voiture ici.</div>
       {ok && n < 35 && <div style={{ fontSize: 13, lineHeight: 1.45, color: T.warn, marginBottom: 12 }}>Vérifie que l'assurance de chaque voiture accepte un conducteur de {n} ans.</div>}
-      <Field label="Exceptions par voiture">
-        {ex.length ? ex.map(([id, c]) => <InfoRow key={id} label={c.name} value={`${c.min_age ?? rules.min_age} ans · passeport ${(c.passport ?? rules.passport) ? 'gardé' : 'rendu'}`} />)
-          : <div style={{ fontSize: 13, color: T.muted, lineHeight: 1.45 }}>Aucune. Pour une de tes voitures, ouvre-la et appuie sur Modifier.</div>}
+      <Field label="Conditions voiture par voiture" hint="Touche une voiture : caution, acompte, kilomètres, âge… pour elle seule.">
+        <CarCondList cars={cars} rules={cur} onPick={setPick} />
       </Field>
       {err && <div style={{ fontSize: 13.5, fontWeight: 600, color: T.bad, textAlign: 'center' }}>{err}</div>}
     </Sheet>
@@ -794,9 +795,10 @@ function CarFormModal({ car, actor, onClose, onSaved, onDeleted }: { car: Car | 
   const [gen, setGen] = useState<RentalRules | null>(null);
   const [ageR, setAgeR] = useState('');   // '' = comme les autres
   const [passR, setPassR] = useState('');
+  const [condOpen, setCondOpen] = useState(false);
   useEffect(() => { business.carRules().then(r => { setGen(r.rules); const x = car ? r.rules.cars[car.id] : undefined; setAgeR(x?.min_age != null ? String(x.min_age) : ''); setPassR(x?.passport == null ? '' : x.passport ? 'oui' : 'non'); }).catch(() => {}); }, [car]);
   const syncRules = async (id: string) => {
-    const x = gen?.cars[id]; if (!gen) return;
+    const x = gen?.cars[id]; if (!gen || (car && actor === 'kouider')) return;   // voiture existante : réglé dans sa fiche conditions
     if (ageR === (x?.min_age != null ? String(x.min_age) : '') && passR === (x?.passport == null ? '' : x.passport ? 'oui' : 'non')) return;
     await business.setCarRules({ car_id: id, min_age: ageR ? Number(ageR) : null, passport: passR ? passR === 'oui' : null });
   };
@@ -880,7 +882,8 @@ function CarFormModal({ car, actor, onClose, onSaved, onDeleted }: { car: Car | 
     }
   };
 
-  return (
+  return (<>
+    {condOpen && car && <CarCond id={car.id} name={car.name} onClose={() => setCondOpen(false)} onSaved={setGen} />}
     <Sheet
       title={isNew ? 'Ajouter une voiture' : `Modifier · ${car.name}`}
       subtitle={isNew ? (away && !away.open ? `Cachée du site jusqu'à l'ouverture de ${away.city}. Les photos juste après.` : 'Elle apparaît tout de suite sur le site. Les photos juste après.') : 'Changé ici = changé partout : site, Partenaires, Mes biens, Dzaryx'}
@@ -920,8 +923,9 @@ function CarFormModal({ car, actor, onClose, onSaved, onDeleted }: { car: Car | 
           <span style={{ fontSize: 20, fontWeight: 660, color: marge > 0 ? T.ok : T.bad }}>{marge > 0 ? '+' : ''}{fmt(marge)} €/j</span>
         </div>
       )}
-      {gen && <Field label="Âge minimum pour cette voiture" hint={ageR && Number(ageR) < 35 ? 'Vérifie que son assurance accepte cet âge.' : undefined}><AgeField value={ageR} onChange={setAgeR} inherit={`Comme les autres (${gen.min_age} ans)`} /></Field>}
-      {gen && <Field label="Passeport du client"><Pills items={[['', `Comme les autres (${gen.passport ? 'gardé' : 'rendu'})`], ['oui', 'On le garde'], ['non', 'On le rend']]} value={passR} onChange={setPassR} /></Field>}
+      {gen && car && actor === 'kouider' && <Field label="Conditions de cette voiture" hint="Âge, passeport, caution, acompte, kilomètres, assurance… pour elle seule."><Btn variant="soft" onClick={() => setCondOpen(true)} style={{ width: '100%' }}>{gen.cars[car.id] ? 'Voir et changer ses conditions' : 'Comme les autres · changer'}</Btn></Field>}
+      {gen && !(car && actor === 'kouider') && <Field label="Âge minimum pour cette voiture" hint={ageR && Number(ageR) < 35 ? 'Vérifie que son assurance accepte cet âge.' : undefined}><AgeField value={ageR} onChange={setAgeR} inherit={`Comme les autres (${gen.min_age} ans)`} /></Field>}
+      {gen && !(car && actor === 'kouider') && <Field label="Passeport du client"><Pills items={[['', `Comme les autres (${gen.passport ? 'gardé' : 'rendu'})`], ['oui', 'On le garde'], ['non', 'On le rend']]} value={passR} onChange={setPassR} /></Field>}
       <Field label="Description (affichée sur le site, traduite en anglais/arabe)" hint={isNew && !desc ? 'Laisse vide : Dzaryx en écrit une automatiquement.' : undefined}>
         <textarea value={desc} onChange={e => setDesc(e.target.value)} rows={6} placeholder="Quelques lignes sur la voiture…" style={{ ...inputStyle, height: 'auto', minHeight: 130, resize: 'vertical', lineHeight: 1.45, paddingTop: 10 }} />
       </Field>
@@ -929,7 +933,7 @@ function CarFormModal({ car, actor, onClose, onSaved, onDeleted }: { car: Car | 
       {err && <div style={{ fontSize: 13.5, fontWeight: 600, color: T.bad, textAlign: 'center', marginTop: 10 }}>{err}</div>}
       {!isNew && actor === 'kouider' && onDeleted && <Btn variant="ghost" onClick={() => void remove()} disabled={saving} style={{ width: '100%', marginTop: 18, color: T.bad }}>🗑 Supprimer cette voiture</Btn>}
     </Sheet>
-  );
+  </>);
 }
 
 // ── IMMO PANE ────────────────────────────────────────────────────────────────

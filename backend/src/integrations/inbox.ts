@@ -5,7 +5,7 @@
 // réécrire, traduire, vocal, plus tard, conclu / perdu…). Tout ce qui part chez un client part SEULEMENT sur son appui « Envoyer ».
 // État (plus tard, rangé, notes, stats du jour) : app_kv inbox:state.
 import { periodFr } from './period-fr.js';
-import { condFor, minAgeAny, minAgeFor } from './rental-rules.js';
+import { anyDeposit, minAgeAny, minAgeFor } from './rental-rules.js';
 import { agencyIn, openAgencies, placeText } from './agencies-core.js';
 import { kvJson, kvPut, ai } from './ai-util.js';
 import { supabase } from './supabase.js';
@@ -52,7 +52,7 @@ function edit(fn: (s: State) => void): Promise<void> {
 }
 const stat = (s: State) => (s.stats[day()] ??= { sent: 0, accepted: 0, refused: 0, waitMin: 0, waitN: 0, voice: 0 });
 
-const langOf = (t: string) => CL.langLabel(CL.detectClientLang(t || ''));
+const langOf = (t: string) => CL.langLabel(CL.detectClientLang(t || ''), t);
 const clip = (t: string, n = 600) => String(t ?? '').replace(/\s+\n/g, '\n').trim().slice(0, n);
 /** 06/07 sans indicatif : on ne sait pas si c'est la France ou l'Algérie → l'app propose les deux. */
 function guessNumbers(raw: string): string[] {
@@ -212,8 +212,8 @@ async function freshDraft(it: InboxItem, how = ''): Promise<string> {
   const system = `Tu prépares la réponse ${it.kind === 'lead' ? 'WhatsApp à une demande reçue sur le site' : 'WhatsApp'} de FIK Conciergerie (location de voitures${openAgencies().length ? ' dans plusieurs villes : celle du client décide de l\'aéroport et des conditions' : ' à Oran, départ et retour à l\'aéroport d\'Oran'}). Kouider la relira avant envoi.
 Court (1 à 3 phrases), chaleureux, ne redemande jamais ce que le client a déjà donné. ${CL.langRule(it.text)}
 Demande de location sans dates ou sans âge du conducteur → demande-les (${minAgeFor()} ans minimum). Pas de prix inventé.
-CONDITIONS EXACTES (n'en cite aucune autre${condFor().deposit ? '' : ', il n\'y a AUCUNE caution'}) :
-${cond}${prio}
+CONDITIONS EXACTES (n'en cite aucune autre${anyDeposit() ? '' : ', il n\'y a AUCUNE caution'}) :
+${cond}${prio}${(await import('./client-answers.js')).factsFor(it.text)}
 ${await ND.noDispoRule(it.chat ?? it.name)}
 Ne cite jamais Houari ni la Belgique. Réponds UNIQUEMENT avec le texte du message.${how ? `\nCONSIGNE DE KOUIDER : ${how}` : ''}`;
   const { runReadOnlyAgent } = await import('./readonly-agent.js');

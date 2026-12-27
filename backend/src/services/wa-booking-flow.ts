@@ -7,7 +7,7 @@
  *   → confirmed (create booking + calendar)
  */
 
-import { condFor } from '../integrations/rental-rules.js';
+import { carRuleId, condFor } from '../integrations/rental-rules.js';
 import { daysTxt } from '../integrations/agencies-core.js';
 import { redis } from '../queue/queue.js';
 import { supabase } from '../integrations/supabase.js';
@@ -151,7 +151,7 @@ function ackPendingApproval(lang: Lang): string {
 export function buildPaymentMessage(fields: BookingFields, dailyRate: number, bankAccount: string, lang: Lang): string {
   if (!fields.start_date || !fields.end_date) return '';
   const days    = Math.max(1, Math.ceil((new Date(fields.end_date).getTime() - new Date(fields.start_date).getTime()) / 86400000));
-  const k = condFor(), deposit = dailyRate * Math.min(k.advance, days);
+  const k = condFor(carRuleId(fields.vehicle_wanted)), deposit = dailyRate * Math.min(k.advance, days);
   const total   = dailyRate * days;
 
   if (lang === 'ar') {
@@ -397,7 +397,7 @@ export async function sendPaymentInstructions(
     await supabase.from('wa_booking_requests').update({
       status:        'payment_requested',
       daily_rate:    dailyRate,
-      deposit_amount: dailyRate * condFor().advance,
+      deposit_amount: dailyRate * condFor(carRuleId(r.vehicle_wanted)).advance,
     }).eq('id', requestId);
 
     const sess = await getSession(r.phone);

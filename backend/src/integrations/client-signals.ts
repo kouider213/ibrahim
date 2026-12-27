@@ -4,19 +4,19 @@
 const digits = (s: string) => s.replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x6f0));
 
 // ── Âge du conducteur ───────────────────────────────────────────────────────
-const UNIT_AFTER = /^\s*(?:€|eur|euros?|da\b|dzd|dinars?|jours?|jrs?|j\b|nuits?|semaines?|mois|km|kg|h\b|heures?|min|personnes?|pers\b|places?|valises?|enfants?|%|days?|weeks?|months?|yamat|ayam|أيام|يوم|[/.:]\s*\d|janv|f[ée]v|mars|avr|mai|juin|juil|ao[uû]|sept|oct|nov|d[ée]c)/i;
+const UNIT_AFTER = /^\s*(?:€|eur|euros?|da\b|dzd|dinars?|jours?|jrs?|j\b|nuits?|semaines?|mois|km|kg|h\b|heures?|min|personnes?|pers\b|places?|valises?|enfants?|%|days?|weeks?|months?|d[ií]as?|semanas?|tage?\b|wochen?|dagen|weken|giorni|settiman|yamat|ayam|أيام|يوم|[/.:]\s*\d|janv|f[ée]v|mars|avr|mai|juin|juil|ao[uû]|sept|oct|nov|d[ée]c)/i;
 const YEARS_AFTER = /^\s*(?:ans?\s*)?(?:de|d'|d’)\s*(?:permis|conduite|exp|mariage|vie|m[ée]tier|carri)/i;
 const RULE_BEFORE = /(?:plus|moins|partir|minimum|au[- ]dessus|en[- ]dessous|les|gens|personnes|que)\s*(?:de|des|d'|d’)?\s*$/i;
 const RULE_AFTER = /^\s*(?:ans\s*)?(?:minimum|min\b|et plus|ou plus|obligatoire)/i;
 /** « permis depuis 20 ans », « permis de 20 ans », « en France depuis 30 ans », « une voiture de 20 ans », « nos 25 ans ». */
 const NOT_AGE_BEFORE = /(?:permis(?:\s+(?:b|fran[çc]ais|alg[ée]rien))?\s*(?:depuis|de|a|:)?|depuis|il y a|pendant|dans|conduis|(?:voiture|v[ée]hicule|auto)\s+(?:de|a)|\b(?:mes|nos|ses))\s*(?:plus de|environ|presque|bient[ôo]t|d[ée]j[àa])?\s*$/i;
-const CHILD = /(?:fille|fils|enfants?|b[ée]b[ée]|petite?|gar[çc]on|b[ée]b[ée]s|weld|bent|kids?|son|daughter|ولدي|بنتي)[^,.;\n]{0,25}$/i;
+const CHILD = /(?:fille|fils|enfants?|b[ée]b[ée]|petite?|gar[çc]on|b[ée]b[ée]s|weld|bent|kids?|son|daughter|hij[oa]s?|ni[ñn][oa]s?|figli[oa]?|kind(?:er|eren)?|sohn|tochter|ولدي|بنتي)[^,.;\n]{0,25}$/i;
 const OTHER = /(?:femme|mari|copine|copain|fr[èe]re|s(?:œ|oe)ur|p[èe]re|papa|m[èe]re|maman|oncle|tante|cousine?|amie?|pote|belle[- ]\w+|beau[- ]\w+|il|elle)\s+(?:a|qui a|de|ag[ée]e? de|aura)\s*$/i;
 
 export function clientAge(text: string): number | null {
   const t = digits(text.toLowerCase());
   const found: Array<{ i: number; n: number; other: boolean }> = [];
-  const res = [/(?:\bj'?\s*ai|j’ai|[âa]g[ée]e?\s*(?:de\s*)?:?|عمري|3omri|3mri|omri|edad\s*:?|3a?ndi|عندي|\bi\s*(?:am|'m))\s*(\d{2})(?!\d)/gi, /(?<!\d)(\d{2})\s*(?:ans\b|a[ñn]os|سنة|years?[- ]old|yo\b)/gi];
+  const res = [/(?:\bj'?\s*ai|j’ai|[âa]g[ée]e?\s*(?:de\s*)?:?|عمري|3omri|3mri|omri|edad\s*:?|3a?ndi|عندي|\bi\s*(?:am|'m)|\bich\s+bin|\bik\s+ben)\s*(\d{2})(?!\d)/gi, /(?<!\d)(\d{2})\s*(?:ans\b|a[ñn]os|anni\b|jahre?\b|jaar\b|سنة|years?[- ]old|yo\b|ya[şs]\w*)/gi];
   for (const re of res) for (const m of t.matchAll(re)) {
     const n = Number(m[1]);
     if (n < 17 || n > 90) continue;
@@ -32,24 +32,27 @@ export function clientAge(text: string): number | null {
 }
 
 // ── Dates : aucune / seulement le départ / départ et retour ─────────────────
-const MON = '(?:janv?\\w*|january|f[ée]v\\w*|feb\\w*|mars|march|avr\\w*|april|mai|may|juin|june|juil\\w*|july|ao[uû]t|august|sept\\w*|oct\\w*|nov\\w*|d[ée]c\\w*|ene\\w*|abr\\w*|ago\\w*|dic\\w*)';
+const MON = '(?:janv?\\w*|january|f[ée]v\\w*|feb\\w*|mars|march|avr\\w*|april|mai|may|juin|june|juil\\w*|july|ao[uû]t|august|sept\\w*|oct\\w*|nov\\w*|d[ée]c\\w*|ene\\w*|abr\\w*|ago\\w*|dic\\w*|gennaio|m[äa]rz|maart|marzo|mar[çc]o|maggio|mei|giugno|junho|junio|juni|luglio|julho|julio|juli|okt\\w*|ott\\w*|outubro|dez\\w*|jan\\w*|ocak|temmuz|a[ğg]ustos)';
 const AR_MONTH = '(?:جانفي|جا\\s?نفي|يناير|فيفري|فبراير|مارس|أ?افريل|أفريل|أبريل|ابريل|ماي|مايو|جوان|يونيو|جويلية|يوليو|أوت|اوت|أغسطس|سبتمبر|أكتوبر|اكتوبر|نوفمبر|ديسمبر|دیسمبر)';
 const DAY = '(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|monday|tuesday|wednesday|thursday|friday|saturday|sunday)';
-const TO = '(?:au|jusqu.?\\s?au?|jusqu.?\\s?[àa]|[àa]|-|–|→|to|until|till|al|hasta|hata|hatta|hta|7ata|7atta|ila|l|حتي|الي|إلي|لـ?)';
+const TO = '(?:au|jusqu.?\\s?au?|jusqu.?\\s?[àa]|[àa]|-|–|→|to|until|till|al|fino al|hasta|at[ée]|bis(?:\\s+zum)?|tot(?:\\s+en\\s+met)?|hata|hatta|hta|7ata|7atta|ila|l|حتي|الي|إلي|لـ?)';
 const ONE = [new RegExp(`(?<!\\d)\\d{1,2}(?:er)?\\s*(?:de\\s+)?${MON}`, 'gi'), /(?<![\d/.])\d{1,2}\s*[/.-]\s*(?:0?[1-9]|1[0-2])(?:\s*[/.-]\s*(?:20)?\d{2})?(?!\d)/g, new RegExp(`\\d{1,2}\\s*${AR_MONTH}`, 'g')];
 const RANGE = [
   new RegExp(`(?<!\\d)\\d{1,2}(?:er)?\\s*(?:de\\s+)?${MON}?\\s*${TO}\\s*(?:le\\s+|l\\s+)?(?:${DAY}\\s+)?\\d{1,2}(?:er)?(?!\\s*(?:h\\b|€|eur|ans|places|personnes|\\d))`, 'i'),
   new RegExp(`\\d{1,2}\\s*(?:${AR_MONTH})?\\s*(?:حتي|الي|إلي|لـ?)\\s*\\d{1,2}`),
   new RegExp(`(?:aujourd.?hui|demain|today|tomorrow|${DAY})\\s*(?:soir|matin)?\\s*${TO}\\s*(?:le\\s+)?(?:${DAY}|demain|\\d{1,2}(?!\\s*h))`, 'i'),
 ];
-const LENGTH = /(?<!\d)\d{1,2}\s*(?:jours?|jrs?|j\b|nuits?|semaines?|mois|days?|nights?|weeks?|d[ií]as?|semanas?|yamat|ayam|iyam|أيام|ايام|يوم)|\b(?:une|1|la)\s+semaine\b|\bun mois\b|\bsimana\b|week-?end|سمانة|أسبوع/i;
+const LENGTH = /(?<!\d)\d{1,2}\s*(?:jours?|jrs?|j\b|nuits?|semaines?|mois|days?|nights?|weeks?|d[ií]as?|semanas?|tage?|wochen?|dagen|weken|giorni|settiman\w+|yamat|ayam|iyam|أيام|ايام|يوم)|\b(?:une|1|la)\s+semaine\b|\bun mois\b|\bsimana\b|week-?end|سمانة|أسبوع/i;
 const SOON = new RegExp(`demain|aujourd.?hui|ce\\s+(?:week|soir|${DAY})|\\b(?:today|tomorrow|ghodwa|ghedwa)\\b|غدوة|اليوم`, 'i');
 /** Un numéro de téléphone (« 06.12.34.56.78 ») ou un prix ne sont pas des dates. */
 const noPhone = (t: string) => t.replace(/(?:\+|\b00)\d[\d .-]{8,}/g, ' ').replace(/\b0\d(?:[ .-]?\d{2}){4}\b/g, ' ').replace(/(?<!\d)\d+(?:\s*-\s*\d+)?\s*(?:€|euros?|da\b)/gi, ' ');
 
+const BACK = /(?:jusqu.?\s?(?:au|[àa])|hasta|hata|7ata|until|till|حتى|retour|reviens|repars?|repartons|rentre|fin|back|return\w*|leave|leaving|vuelta|regreso|devuelv\w+|r[üu]ck\w*|terug|ritorno|volta)(?![a-zà-ÿ])\D{0,14}(?<!\d)(?:[12]?\d|3[01])(?!\s*(?:h\b|:|€|eur|ans|\d|personnes|valises|places))/i;
+const n0 = (t: string): number => ONE.flatMap(r => [...t.matchAll(r)]).length;
 export function dateState(raw: string): 'none' | 'start' | 'full' {
-  const t = noPhone(digits(raw)).replace(/ى/g, 'ي').replace(/(?<!\d)\d{1,2}\s*h(?:\d{2})?\b(?:\s*(?:[àa]|-)\s*\d{1,2}\s*h(?:\d{2})?)?/gi, ' ');
+  const t = noPhone(digits(raw)).replace(/ى/g, 'ي').replace(/(?<![\d.\/])(\d{1,2})\.(?=\s+[a-zà-ÿ])/gi, '$1').replace(/(?<!\d)\d{1,2}\s*h(?:\d{2})?\b(?:\s*(?:[àa]|-)\s*\d{1,2}\s*h(?:\d{2})?)?/gi, ' ');
   if (RANGE.some(r => r.test(t))) return 'full';
+  if (BACK.test(t) && (n0(t) >= 1)) return 'full';   // « j'arrive le 14 janvier, retour le 25 »
   const n = new Set(ONE.flatMap(r => [...t.matchAll(r)].map(m => m[0].replace(/\s+/g, '').toLowerCase()))).size;
   if (n >= 2) return 'full';
   if (n === 1 || SOON.test(t)) return LENGTH.test(t) ? 'full' : 'start';
@@ -58,11 +61,14 @@ export function dateState(raw: string): 'none' | 'start' | 'full' {
 export const hasDates = (raw: string): boolean => dateState(raw) !== 'none';
 
 // ── Intention ───────────────────────────────────────────────────────────────
-const BOOKING = /\blou(?:er|e|ez)\b|r[ée]serv(?:er|ation|e)\b|\br[ée]sa\b|\blocations?\b|\bdispos?\b|\bdisponib|\bprix\b|\btarifs?\b|\bcombien\b|\bbook(?:ing)?\b|\breserve\b|(?<![a-zà-ÿ])rent(?:al|als|ing)?\b|\bavailab|\bprices?\b|alquil|\bcoches?\b|\bprecios?\b|cu[aá]nto|\bn[e]?kri\b|\bnekriw?\b|حجز|أجرة|متاح|سعر|كراء|نكري/i;
+const BOOKING = /\blou(?:er|e|ez)\b|r[ée]serv(?:er|ation|e)\b|\br[ée]sa\b|\blocations?\b|\bdispos?\b|\bdisponib|\bprix\b|\btarifs?\b|\bcombien\b|\bbook(?:ing)?\b|\breserve\b|(?<![a-zà-ÿ])rent(?:al|als|ing)?\b|\bavailab|\bprices?\b|alquil|\bcoches?\b|\bprecios?\b|\bmiet\w+|\bhuren\b|noleggi|\bmacchina|affitt|\balug\w+|\bcarros?\b|\bprezz|\bpreise?\b|\bprijs|kirala|wynaj|аренд|cu[aá]nto|\bn[e]?kri\b|\bnekriw?\b|حجز|أجرة|متاح|سعر|كراء|نكري/i;
 export const isBookingRequest = (text: string): boolean => BOOKING.test(text);
 const NO_PROBLEM = /(?:\b(?:pas|aucun|sans|z[ée]ro|no|makach|makanch|machi)\s*(?:de\s+|d'|un\s+|any\s+)?|ماكاش\s*|ما\s?كاين\s*|بلا\s*|ماشي\s*)(?:probl[èe]mes?|problems?|souci|mochkil|مشكل)/gi;
 const COMPLAINT = /probl[èe]me|plainte|r[ée]clamation|\bmauvais|d[ée]çue?\b|remboursement|arnaque|escroquerie|\bproblem|complaint|\bbad\b|disappointed|refund|مشكل|شكوى|راسلتكم|خذلتوني/i;
-export const isComplaint = (text: string): boolean => COMPLAINT.test(text.replace(NO_PROBLEM, ' '));
+// 27/12 : « j'ai peur des arnaques » = un client prudent à rassurer, pas une plainte
+const CAREFUL = /(?:peur|crains?|m[ée]fi\w*|[ée]viter|beaucoup|plein|trop|attention|pas)\s+(?:de\s+|d['’]\s*|des\s+|aux?\s+|les\s+|une\s+)*(?:arnaques?|escroqueries?)|(?:c['’]est|est[- ]ce)\s+(?:pas\s+)?(?:une\s+)?arnaque\s*\?/gi;
+export const isWorried = (text: string): boolean => new RegExp(CAREFUL.source, 'i').test(text) || /(?:c['’]est|vous [êe]tes)\s+(?:du\s+)?(?:s[ée]rieux|fiables?|confiance)\s*\?|es fiable|can i trust|is (?:this|it) (?:a )?(?:scam|legit)|estafa|miedo/i.test(text);
+export const isComplaint = (text: string): boolean => COMPLAINT.test(text.replace(NO_PROBLEM, ' ').replace(CAREFUL, ' '));
 
 const INCIDENT = /accident|accroch|\bpannes?\b|crev[ée]|police|gendarm|\bvol[ée]e?s?(?![a-zà-ÿ])|amende|fourri[èe]re|bless[ée]|حادث|عطب|شرطة|سرقة/i;
 const HYPOTHETIC = /en cas d|\bsi\s+(?:jamais|on|j|il|la|le|y|une?)\b|que se passe|(?:couvr|comprend|inclu|compris)|\bin case\b|\bif\b|لو\s|إذا/i;
@@ -75,7 +81,7 @@ export function isDelicate(text: string): boolean {
 /** Il veut acheter, vendre, importer, ou c'est un vendeur → jamais « vos dates et l'âge du conducteur ». */
 export const notRental = (text: string): boolean => /\bachet|\bachat|\b[àa] vendre|\bvendre|\bvente\b|\bimport|\bexport|\bour company|\bsupplier|\bmanufactur|\bfactory|\bwe sell|\bsell cars|\bpartenaire|\bpublicit[ée]|\br[ée]f[ée]rencement|شراء|نشري|للبيع/i.test(text);
 /** Seulement un bonjour (ou le message tout prêt du site) : on ne sait pas encore ce qu'il veut. */
-export const justHello = (text: string): boolean => /^(?:[\s,.!?👋🙏😊🙂]|bonjour|bonsoir|salut|slt|salam|salem|al[ae][iy]k(?:o|ou)?m|wa|cc|coucou|hello|hi|hey|good|morning|moring|evening|sir|hola|buen[oa]s|d[ií]as|tardes|fik conciergerie|fik|je vous contacte depuis votre site|السلام|عليكم|و?رحمة الله|و?بركاته|سلام|مرحبا)+$/i.test(text.trim());
+export const justHello = (text: string): boolean => /^(?:[\s,.!?👋🙏😊🙂]|bonjour|bonsoir|salut|slt|salam|salem|al[ae][iy]k(?:o|ou)?m|wa|cc|coucou|hello|hi|hey|good|morning|moring|evening|sir|hallo|guten|tag|ciao|salve|buongiorno|buonasera|goedendag|ol[áa]|bom|dia|merhaba|hola|buen[oa]s|d[ií]as|tardes|fik conciergerie|fik|je vous contacte depuis votre site|السلام|عليكم|و?رحمة الله|و?بركاته|سلام|مرحبا)+$/i.test(text.trim());
 
 // ── Signaux d'arnaque (signalés à Kouider, jamais bloquants). `deposit` = FIK demande une caution ? (non → « sans caution » est notre offre)
 export function redFlags(text: string, deposit = false): string[] {

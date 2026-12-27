@@ -6,9 +6,9 @@
 import { supabase } from './supabase.js';
 import { kvGet, kvSet } from './app-store.js';
 import { effectiveCond, type OfferCond, type TypeConds } from './partner-cond.js';
-import { ORIGIN, agenciesPrompt, agencyOf, carPlace, cleanCond, condIsOrigin, condLines, condText, deCity, openAgencies, phoneShow, setAgencyState, type Agency, type Cond, type CondPatch } from './agencies-core.js';
+import { ORIGIN, agenciesPrompt, agencyOf, carPlace, cleanCond, condDiff, condIsOrigin, condLines, condText, deCity, openAgencies, phoneShow, setAgencyState, type Agency, type Cond, type CondPatch } from './agencies-core.js';
 
-export interface CarRule { name: string; min_age?: number; passport?: boolean }
+export interface CarRule { name: string; min_age?: number; passport?: boolean; cond?: CondPatch }   // 27/12 : cond = caution, acompte, kilomètres… pour CETTE voiture
 export interface RentalRules { min_age: number; passport: boolean; cars: Record<string, CarRule>; cond?: CondPatch }
 export const DEFAULT_RULES: RentalRules = { min_age: 35, passport: true, cars: {} };
 type Lang = 'fr' | 'en' | 'ar';
@@ -28,8 +28,8 @@ export function cleanRules(raw: unknown): RentalRules {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<RentalRules>;
   const cars: Record<string, CarRule> = {};
   for (const [id, c] of Object.entries(r.cars ?? {})) {
-    const min_age = ageOk(c?.min_age), passport = typeof c?.passport === 'boolean' ? c.passport : undefined;
-    if (min_age !== undefined || passport !== undefined) cars[id] = { name: String(c.name ?? ''), ...(min_age !== undefined ? { min_age } : {}), ...(passport !== undefined ? { passport } : {}) };
+    const min_age = ageOk(c?.min_age), passport = typeof c?.passport === 'boolean' ? c.passport : undefined, cc = cleanCond(c?.cond), has = Object.keys(cc).length > 0;
+    if (min_age !== undefined || passport !== undefined || has) cars[id] = { name: String(c.name ?? ''), ...(min_age !== undefined ? { min_age } : {}), ...(passport !== undefined ? { passport } : {}), ...(has ? { cond: cc } : {}) };
   }
   const cond = cleanCond(r.cond);
   return { min_age: ageOk(r.min_age) ?? 35, passport: r.passport !== false, cars, ...(Object.keys(cond).length ? { cond } : {}) };
@@ -69,7 +69,7 @@ export async function loadRules(force = false): Promise<RentalRules> {
         cur = cleanRules((data?.content as { rules?: unknown } | null)?.rules);
         setAgencyState((data?.content as { agencies?: unknown } | null)?.agencies);   // 19/12 : villes ouvertes
         try { pcars = await partnerCars(); } catch { /* partenaires illisibles : on garde les dernières conditions connues */ }
-        if (openAgencies().length) { const { data: l } = await supabase.from('cars').select('id, name'); if (l) names = new Map((l as Array<{ id: string; name: string }>).map(c => [c.id, c.name])); }
+        if (openAgencies().length || pcars.size) { const { data: l } = await supabase.from('cars').select('id, name'); if (l) names = new Map((l as Array<{ id: string; name: string }>).map(c => [c.id, c.name])); }
       }
       at = Date.now();
     } catch { at = Date.now(); } finally { busy = null; }
@@ -109,7 +109,17 @@ export function applyRules(s: string, age: number, passport: boolean): string {
 }
 /** Conditions en vigueur (caution, acompte, durée…) d'une voiture : celles de sa ville, sinon les conditions générales. L'Algérie suit les conditions générales. */
 export const condOf = (a?: Agency | null, r = rules()): Cond => ({ ...ORIGIN, ...(!a || a.country === 'DZ' ? r.cond : {}), ...a?.cond });
-export const condFor = (carId?: string | null, r = rules()): Cond => { const p = carId ? pcars.get(carId) : undefined; if (!p) return condOf(agencyOf(carId), r); const { min_age: _a, passport: _p, name: _n, ...c } = p; return { ...condOf(agencyOf(carId), r), ...c }; };
+export const condFor = (carId?: string | null, r = rules()): Cond => { const { min_age: _a, passport: _p, name: _n, ...c } = (carId && pcars.get(carId)) || { name: '' }; return { ...condOf(agencyOf(carId), r), ...c, ...(carId ? r.cars[carId]?.cond : {}) }; };
+const carIds = (r: RentalRules): string[] => [...new Set([...Object.keys(r.cars), ...pcars.keys()])];
+/** 27/12 : une voiture au moins demande une caution → on ne dit plus « aucune caution » sans savoir laquelle. */
+export const anyDeposit = (r = rules()): boolean => [null, ...carIds(r)].some(id => condFor(id, r).deposit > 0) || openAgencies().some(a => condOf(a, r).deposit > 0);
+/** Voitures qui ont leurs propres conditions (pubs : une vidéo sur elle ne doit pas promettre la règle générale). */
+export const ownCondCars = (r = rules()): Array<{ id: string; name: string; cond: Cond; min_age: number }> => carIds(r).map(id => ({ id, name: r.cars[id]?.name || pcars.get(id)?.name || '', cond: condFor(id, r), min_age: minAgeFor(id, r) })).filter(c => c.name);
+/** Ce qu'une voiture suivrait sans son propre réglage (partenaire, ville, général) + ce qui est réglé pour elle. */
+export async function carConditions(id: string): Promise<{ own: { min_age: number | null; passport: boolean | null; cond: CondPatch }; base: { min_age: number; passport: boolean; cond: Cond }; from: string }> {
+  const r = await loadRules(true), x = r.cars[id], cars = { ...r.cars }; delete cars[id]; const b = { ...r, cars };
+  return { own: { min_age: x?.min_age ?? null, passport: x?.passport ?? null, cond: x?.cond ?? {} }, base: { min_age: minAgeFor(id, b), passport: passportFor(id, b), cond: condFor(id, b) }, from: pcars.has(id) ? 'Comme son partenaire' : agencyOf(id) ? 'Comme sa ville' : 'Comme les autres' };
+}
 /** Numéro WhatsApp à donner au client : celui de la ville, sinon celui de FIK. */
 export const waFor = (carId?: string | null): string => { rules(); return agencyOf(carId)?.whatsapp || mainWa; };
 let morePhones: string[] = [];   // 26/12 : les autres numéros affichés sur le site
@@ -137,12 +147,14 @@ export const ruleText = (s: string, carId?: string | null): string => home(waTex
 /** « Clio 4 dès 25 ans (passeport conservé) » — vide s'il n'y a pas d'exception. */
 export function exceptionsText(lang: Lang = 'fr', r = rules()): string {
   // 20/12 : les conditions des partenaires pour leurs voitures comptent aussi (l'exception PARC passe avant)
-  const all: CarRule[] = [...new Set([...Object.keys(r.cars), ...pcars.keys()])].map(id => { const c = r.cars[id], pc = pcars.get(id); return { name: c?.name || pc?.name || '', ...((c?.min_age ?? pc?.min_age) != null ? { min_age: c?.min_age ?? pc?.min_age } : {}), ...((c?.passport ?? pc?.passport) != null ? { passport: c?.passport ?? pc?.passport } : {}) }; });
-  const l = all.filter(c => c.name && ((c.min_age ?? r.min_age) !== r.min_age || (c.passport ?? r.passport) !== r.passport)).map(c => {
+  const all: Array<CarRule & { diff: string }> = carIds(r).map(id => { const c = r.cars[id], pc = pcars.get(id); return { diff: condDiff(condFor(id, r), condOf(agencyOf(id), r), lang).map(l => l.replace(/\.$/, '')).join(', '), name: c?.name || pc?.name || '', ...((c?.min_age ?? pc?.min_age) != null ? { min_age: c?.min_age ?? pc?.min_age } : {}), ...((c?.passport ?? pc?.passport) != null ? { passport: c?.passport ?? pc?.passport } : {}) }; });
+  const l = all.filter(c => c.name && ((c.min_age ?? r.min_age) !== r.min_age || (c.passport ?? r.passport) !== r.passport || c.diff)).map(c => {
     const a = c.min_age ?? r.min_age, p = c.passport ?? r.passport;
-    return lang === 'ar' ? `${c.name}: ابتداءً من ${a} سنة (${p ? 'يُحفظ الجواز خلال الكراء' : 'يُرجع الجواز بعد التحقق'})`
-      : lang === 'en' ? `${c.name}: from age ${a} (passport ${p ? 'kept during the rental' : 'checked and returned'})`
-        : `${c.name} : dès ${a} ans (passeport ${p ? 'conservé pendant la location' : 'vérifié puis rendu'})`;
+    if (a === r.min_age && p === r.passport) return `${c.name}${lang === 'fr' ? ' :' : ':'} ${c.diff}`;
+    const more = c.diff ? `, ${c.diff}` : '';
+    return lang === 'ar' ? `${c.name}: ابتداءً من ${a} سنة (${p ? 'يُحفظ الجواز خلال الكراء' : 'يُرجع الجواز بعد التحقق'})${more}`
+      : lang === 'en' ? `${c.name}: from age ${a} (passport ${p ? 'kept during the rental' : 'checked and returned'})${more}`
+        : `${c.name} : dès ${a} ans (passeport ${p ? 'conservé pendant la location' : 'vérifié puis rendu'})${more}`;
   });
   return l.join(lang === 'ar' ? '، ' : ' ; ');
 }
@@ -150,7 +162,7 @@ export function exceptionsText(lang: Lang = 'fr', r = rules()): string {
 export function rulesPrompt(): string {
   const r = rules(), x = exceptionsText('fr', r);
   return `RÈGLE EN VIGUEUR (elle passe avant tout autre texte) : âge minimum ${r.min_age} ans ; passeport ${r.passport ? 'conservé pendant la location' : 'vérifié puis rendu tout de suite'}.`
-    + (x ? `\nEXCEPTIONS PAR VOITURE : ${x}. Un conducteur de ${minAgeAny(r)} à ${r.min_age - 1} ans n'est PAS refusé : il peut louer seulement ces voitures-là (sans jamais promettre qu'elles sont libres). En dessous de ${minAgeAny(r)} ans : refus poli.` : '')
+    + (x ? `\nEXCEPTIONS PAR VOITURE : ${x}. Le client parle d'une de ces voitures → donne SES conditions à elle, pas les générales.${minAgeAny(r) < r.min_age ? ` Un conducteur de ${minAgeAny(r)} à ${r.min_age - 1} ans n'est PAS refusé : il peut louer seulement les voitures qui acceptent son âge (sans jamais promettre qu'elles sont libres). En dessous de ${minAgeAny(r)} ans : refus poli.` : ''}` : '')
     + (condIsOrigin(condFor(null, r)) ? '' : `\nCONDITIONS GÉNÉRALES EN VIGUEUR (elles passent avant tout autre texte) : ${condLines(condFor(null, r)).join(' ')}`)
     + agenciesPrompt(r, id => names.get(id) ?? '', a => condOf(a, r));
 }
@@ -176,6 +188,7 @@ export async function setRules(patch: RulesPatch, car?: { id: string; name: stri
     const c: CarRule = { ...(r.cars[car.id] ?? {}), name: car.name };
     if (patch.min_age !== undefined) { if (patch.min_age === null) delete c.min_age; else c.min_age = patch.min_age; }
     if (patch.passport !== undefined) { if (patch.passport === null) delete c.passport; else c.passport = patch.passport; }
+    if (patch.cond) c.cond = mergeCond(c.cond ?? {}, patch.cond);
     r.cars[car.id] = c;
   } else {
     if (patch.min_age !== undefined) r.min_age = patch.min_age ?? 35;
@@ -215,19 +228,23 @@ export function condInput(i: Record<string, unknown>): Record<string, unknown> {
   const a = { tous_risques: 'full', tiers: 'basic', en_supplement: 'none' }[String(i['assurance'] ?? '')]; if (a) o['insurance'] = a;
   return o;
 }
+/** 27/12 : toutes les conditions d'UNE voiture, telles que le client les aura. */
+function describeCar(c: { id: string; name: string }): string {
+  const r = rules(), own = r.cars[c.id];
+  return `Conditions de ${c.name}${own ? ' (réglées pour elle)' : pcars.has(c.id) ? ' (celles de son partenaire)' : ' (comme les autres)'} :\n• Âge minimum : ${minAgeFor(c.id)} ans\n• Passeport : ${passportFor(c.id) ? 'gardé pendant la location' : 'vérifié puis rendu tout de suite'}` + condLines(condFor(c.id)).map(l => `\n• ${l}`).join('');
+}
 /** Outil conditions_location (Kouider seulement). */
 export async function conditionsTool(input: Record<string, unknown>): Promise<string> {
   const action = String(input['action'] ?? 'voir');
-  if (action === 'voir') return describeRules(await loadRules(true));
+  if (action === 'voir' && !String(input['car'] ?? '').trim()) return describeRules(await loadRules(true));
   const patch: RulesPatch = {};
   const cond: Record<string, unknown> = {};
-  if (action === 'remettre') { patch.min_age = null; patch.passport = null; if (!input['car']) patch.cond = Object.fromEntries(Object.keys(ORIGIN).map(k => [k, null])); } else {
+  if (action === 'remettre') { patch.min_age = null; patch.passport = null; patch.cond = Object.fromEntries(Object.keys(ORIGIN).map(k => [k, null])); } else {
     Object.assign(cond, condInput(input)); if (Object.keys(cond).length) patch.cond = cond;
     if (input['min_age'] != null && input['min_age'] !== '') patch.min_age = Number(input['min_age']);
     if (typeof input['passeport_garde'] === 'boolean') patch.passport = input['passeport_garde'];
   }
-  if (patch.min_age === undefined && patch.passport === undefined && !patch.cond) return '❌ Rien à changer : donne la condition à changer (âge, passeport, caution, acompte, durée minimum, kilomètres, aéroport, assurance, permis).';
-  if (patch.cond && String(input['car'] ?? '').trim()) return '❌ Par voiture, seuls l\'âge et le passeport peuvent changer. La caution, l\'acompte, la durée, les kilomètres et le reste se règlent pour tout FIK (sans voiture) ou pour une ville (outil agences).';
+  if (action !== 'voir' && patch.min_age === undefined && patch.passport === undefined && !patch.cond) return '❌ Rien à changer : donne la condition à changer (âge, passeport, caution, acompte, durée minimum, kilomètres, aéroport, assurance, permis).';
   const names = String(input['car'] ?? '').split(/,| et /).map(s => s.trim()).filter(Boolean);
   const targets: Array<{ id: string; name: string }> = [];
   if (names.length) {
@@ -242,8 +259,9 @@ export async function conditionsTool(input: Record<string, unknown>): Promise<st
       targets.push(hits[0]!);
     }
   }
+  if (action === 'voir') return targets.map(t => describeCar(t)).join('\n\n');
   try { if (targets.length) for (const c of targets) await setRules(patch, c); else await setRules(patch); }
   catch (e) { return `❌ Pas enregistré : ${e instanceof Error ? e.message : String(e)}`; }
   const young = patch.min_age != null && patch.min_age < 35;
-  return `✅ Changé partout (site, réponses aux clients, contrats, bons, messages).\n\n${describeRules()}${young ? `\n\n⚠️ À vérifier avant de louer : l'assurance de ${targets.length ? targets.map(t => t.name).join(', ') : 'tes voitures'} doit accepter un conducteur de ${patch.min_age} ans.` : ''}`;
+  return `✅ Changé partout (site, réponses aux clients, contrats, bons, messages).\n\n${targets.length ? targets.map(t => describeCar(t)).join('\n\n') : describeRules()}${young ? `\n\n⚠️ À vérifier avant de louer : l'assurance de ${targets.length ? targets.map(t => t.name).join(', ') : 'tes voitures'} doit accepter un conducteur de ${patch.min_age} ans.` : ''}`;
 }

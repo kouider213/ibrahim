@@ -28,8 +28,14 @@ export function falseClaims(text: string, c: Cond, ages: number[]): string[] {
 }
 
 /** Conditions générales en vigueur + âges acceptés (règle générale et exceptions). */
-export async function currentCond(): Promise<{ cond: Cond; ages: number[] }> {
+export interface CondNow { cond: Cond; ages: number[]; cars: Array<{ name: string; cond: Cond; min_age: number }> }
+export async function currentCond(): Promise<CondNow> {
   const r = await import('../integrations/rental-rules.js');
   const cur = await r.loadRules(true);
-  return { cond: r.condFor(null, cur), ages: [cur.min_age, r.minAgeAny(cur)] };
+  return { cond: r.condFor(null, cur), ages: [cur.min_age, r.minAgeAny(cur)], cars: r.ownCondCars(cur) };
+}
+/** 27/12 : promesses fausses d'une pub, en tenant compte des voitures NOMMÉES qui ont leurs propres conditions. */
+export function claimsNow(text: string, now: CondNow): string[] {
+  const t = ` ${plain(text).replace(/[^a-z0-9]+/g, ' ')} `, named = now.cars.filter(c => t.includes(` ${plain(c.name).replace(/[^a-z0-9]+/g, ' ').trim()} `));
+  return [...new Set([...falseClaims(text, now.cond, now.ages), ...named.flatMap(c => falseClaims(text, c.cond, [...now.ages, c.min_age]).map(x => `${x} (${c.name})`))])];
 }

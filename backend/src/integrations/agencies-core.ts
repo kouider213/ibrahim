@@ -110,6 +110,11 @@ export function extraLines(c: Cond, l: L = 'fr'): string[] {
   return [...(y ? [{ fr: `Permis de conduire obtenu depuis au moins ${y} an${y > 1 ? 's' : ''}.`, en: `Driving licence held for at least ${y} year${y > 1 ? 's' : ''}.`, es: `Carné de conducir con al menos ${y} año${y > 1 ? 's' : ''} de antigüedad.`, ar: `رخصة سياقة منذ ${y === 1 ? 'سنة' : y === 2 ? 'سنتين' : y <= 10 ? `${y} سنوات` : `${y} سنة`} على الأقل.` }[l]] : []),
     ...(note ? [/[.!?؟]$/.test(note) ? note : `${note}.`] : [])];
 }
+/** 27/12 : ce qui change pour UNE voiture par rapport à la règle de sa ville, en lignes claires. [] = pareil. */
+export function condDiff(c: Cond, base: Cond, l: L = 'fr'): string[] {
+  const a = condLines({ ...c, licence_years: 0, note: '', note_ar: '', note_en: '', note_es: '' }, l), b = condLines({ ...base, licence_years: 0, note: '', note_ar: '', note_en: '', note_es: '' }, l), x = extraLines(base, l);
+  return [...a.filter((t, i) => t !== b[i]), ...extraLines(c, l).filter(t => !x.includes(t)), ...(base.licence_years && !c.licence_years ? [{ fr: "Pas d'ancienneté de permis demandée.", en: 'No minimum licence age.', es: 'Sin antigüedad mínima del carné.', ar: 'بدون شرط أقدمية الرخصة.' }[l]] : [])];
+}
 const SPLIT = /((?:[.!?؟;؛]+(?=\s|$)|[\n•·|]|\s[—–]\s)\s*)/;
 /** Remplace phrase par phrase : f renvoie la phrase changée, null = phrase enlevée. */
 function bySentence(t: string, f: (s: string) => string | null): string {

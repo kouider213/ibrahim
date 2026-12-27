@@ -817,7 +817,9 @@ export interface Booking {
 }
 
 /** Conditions de location : règle générale + exceptions par voiture (même réglage que le site). */
-export interface RentalRules { min_age: number; passport: boolean; cars: Record<string, { name: string; min_age?: number; passport?: boolean }> }
+export interface RentalRules { min_age: number; passport: boolean; cars: Record<string, { name: string; min_age?: number; passport?: boolean; cond?: Partial<RentCond> }> }
+/** Conditions d'une voiture : réglées pour elle (own) et ce qu'elle suit sinon (base). */
+export interface CarConditions { own: { min_age: number | null; passport: boolean | null; cond: Partial<RentCond> }; base: { min_age: number; passport: boolean; cond: RentCond }; from: string }
 export interface Car {
   id: string; name: string; available: boolean;
   base_price: number | null; resale_price?: number | null;
@@ -1405,7 +1407,8 @@ export const business = {
   describeCar: (data: { name: string; category?: string; fuel?: string; transmission?: string; seats?: number }) =>
     apiFetch<{ description: string }>('/api/cars/describe', { method: 'POST', body: JSON.stringify(data) }),
   carRules: () => apiFetch<{ rules: RentalRules }>('/api/cars/rules'),
-  setCarRules: (data: { car_id?: string; min_age?: number | null; passport?: boolean | null }) =>
+  carConditions: (id: string) => apiFetch<CarConditions>(`/api/cars/rules/${encodeURIComponent(id)}`),
+  setCarRules: (data: { car_id?: string; min_age?: number | null; passport?: boolean | null; cond?: Record<string, unknown> }) =>
     apiFetch<{ rules: RentalRules }>('/api/cars/rules', { method: 'PUT', body: JSON.stringify(data) }),
   updateCar: (id: string, data: Record<string, unknown>) =>
     apiFetch<{ car: Car }>(`/api/cars/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(data) }),

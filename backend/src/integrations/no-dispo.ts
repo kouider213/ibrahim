@@ -37,6 +37,7 @@ export function checkingText(l: ClientLang, clientText = ''): string {
     arabe: `شكرا، تم التسجيل 👍 ${busy ? 'هذه الفترة مطلوبة جدا، ' : ''}سنتحقق من التوفر في تواريخك ونعود إليك في أقرب وقت.`,
     fr: `C'est noté, merci 👍 ${busy ? 'C\'est une période très demandée, ' : ''}On regarde pour vos dates et on revient vers vous très vite.`,
     en: `Noted, thank you 👍 ${busy ? 'It\'s a very busy period, ' : ''}We're checking availability for your dates and will get back to you very soon.`,
+    autre: `Noted, thank you 👍 ${busy ? 'It\'s a very busy period, ' : ''}We're checking availability for your dates and will get back to you very soon.`,
     es: `Anotado, gracias 👍 ${busy ? 'Es un periodo con mucha demanda, ' : ''}Comprobamos la disponibilidad para sus fechas y le respondemos muy pronto.`,
   }[l];
 }
@@ -49,6 +50,7 @@ export function withoutDispo(reply: string, clientText: string, all = clientText
   if (notRental(clientText)) return good ? kept : {
     darija_latin: 'Saha, c\'est noté 👍 Nchoufou w nrej3oulek au plus vite inchallah.', darija_ar: 'صحا، سجلنا 👍 نشوفو ونرجعولك في أقرب وقت إن شاء الله.',
     arabe: 'شكرا على رسالتك 👍 سنطلع على طلبك ونعود إليك في أقرب وقت.', fr: 'Merci pour votre message 👍 On regarde votre demande et on revient vers vous très vite.',
+    autre: 'Thank you for your message 👍 We\'ll look into your request and get back to you very soon.',
     en: 'Thank you for your message 👍 We\'ll look into your request and get back to you very soon.', es: 'Gracias por su mensaje 👍 Miramos su solicitud y le respondemos muy pronto.' }[l];
   const next = dateState(all) === 'full' ? checkingText(l, all) : clientAge(all) === null || dateState(all) === 'none' ? askDatesAge(l) : checkingText(l, all);
   if (!good) return next;
@@ -102,6 +104,7 @@ export function fullText(l: ClientLang): string {
     arabe: 'السلام عليكم، شكرا على رسالتكم 🙏 للأسف كل سياراتنا محجوزة حتى بداية جانفي. نتمنى أن نستقبلكم في إقامتكم القادمة إن شاء الله. FIK Conciergerie.',
     fr: 'Bonjour, merci pour votre message 🙏 Malheureusement, nous sommes au complet jusqu\'à début janvier. Nous espérons pouvoir vous accueillir lors de votre prochain séjour. FIK Conciergerie.',
     en: 'Hello, thank you for your message 🙏 Unfortunately we are fully booked until early January. We hope to welcome you on your next stay. FIK Conciergerie.',
+    autre: 'Hello, thank you for your message 🙏 Unfortunately we are fully booked until early January. We hope to welcome you on your next stay. FIK Conciergerie.',
     es: 'Hola, gracias por su mensaje 🙏 Lamentablemente estamos completos hasta principios de enero. Esperamos poder atenderle en su próxima estancia. FIK Conciergerie.',
   }[l];
 }
