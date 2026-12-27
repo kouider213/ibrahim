@@ -8,7 +8,7 @@ for i, sc in enumerate(cfg['scenes']):
     k = sc['k']; lead = 0.25 if i == 0 else 0.15; tail = 1.15 if sc['type'] == 'cta' else (0.6 if sc['type'] in ('site', 'urg') else 0.35)
     d = max(lead + end(k) + tail, 2.7 if i == 0 else (5.5 if sc['type'] == 'site' else sc.get('mind', 0)))
     S[k] = round(t + lead, 3); B[k] = [round(t, 3), round(t + d, 3)]; t += d
-    cues = list(sc.get('cues', [])) + [r[1] for r in sc.get('rows', [])] + [s[0] for s in sc.get('seq', [])] + ([sc['badge'][1]] if isinstance(sc.get('badge'), list) else []) + ([sc['wa']] if sc.get('wa') else [])
+    cues = list(sc.get('cues', [])) + [r[1] for r in sc.get('rows', [])] + [s[0] for s in sc.get('seq', [])] + ([sc['badge'][1]] if isinstance(sc.get('badge'), list) else []) + ([sc['wa']] if sc.get('wa') else []) + ([sc['stamp'][1]] if sc.get('stamp') else []) + [x[0] for x in sc.get('shots', [])[1:]]
     cues += [sc[f] for f in ('ncue', 'type0', 'type1', 'rcue') if sc.get(f)] + [m[2] for m in sc.get('msgs', [])] + [x[0] for x in sc.get('taps', [])]
     CT[k] = {}
     for c in cues:
@@ -16,7 +16,7 @@ for i, sc in enumerate(cfg['scenes']):
         if idx is None: sys.exit(f'cue not found {k}:{c}')
         CT[k][c] = round(S[k] + W[k]['words'][idx]['t'], 3)
 END = round(t, 3)
-SN = {c: len(os.listdir('seq/' + c)) for c in sorted(set(['home', 'list', 'dates', 'form'] + [x['clip'] for x in cfg['scenes'] if x.get('clip')]))}
+SN = {c: len(os.listdir('seq/' + c)) for c in sorted(set(['home', 'list', 'dates', 'form'] + [x['clip'] for x in cfg['scenes'] if x.get('clip')] + [v for x in cfg['scenes'] for v in [y[1] for y in x.get('shots', [])] + [x.get('fond') or 'p:'] if v[1] != ':']))}
 # Voitures montrées dans la pub d'abord (l'urgence en affiche 4), complétées par le reste des photos présentes
 USED = [x['bg'][4:] for x in cfg['scenes'] if str(x.get('bg', '')).startswith('car:')] + [r[1] for x in cfg['scenes'] for r in x.get('seq', [])] + [y for x in cfg['scenes'] for y in ([x['a'][0], x['b'][0]] if x['type'] == 'duel' else [x['car']] if x['type'] in ('devine', 'mythe') and x.get('car') else x.get('cars', []))]
 HAVE = sorted(f[:-4] for f in os.listdir('cars') if f.endswith('.jpg') and not f.startswith('.'))
@@ -44,6 +44,10 @@ for i, sc in enumerate(cfg['scenes']):
     if ty == 'devine': ev += [('tick', a + j * (c[sc['cues'][0]] - a) / 3, 1.2) for j in range(3)] + [('riser', c[sc['cues'][0]] - 0.7, 0.7), ('impact', c[sc['cues'][0]] - 0.1, 0.9), ('ding', c[sc['cues'][0]], 1.0)]
     if ty == 'mythe': ev += [('riser', c[sc['cues'][0]] - 0.65, 0.6), ('stamp', c[sc['cues'][0]] - 0.05, 1.0)] + ([('ding', c[sc['cues'][0]], 0.9)] if sc.get('verdict') == 'vrai' else [])
     if ty == 'cta': ev.append(('impact', a - 0.05, 1.0))
+    if ty == 'voile': ev += [('pop', c[sc['cues'][1]] - 0.05, 0.9)]
+    if ty == 'film': ev += [('pop', c[x[0]] - 0.1, 0.8) for x in sc['shots'][1:]]
+    if ty in ('dossier', 'barres'): ev += [('pop', c[r[1]] - 0.12, 0.9) for r in sc['rows']]
+    if ty == 'dossier' and sc.get('stamp'): ev.append(('stamp', c[sc['stamp'][1]] - 0.05, 1.0))
     if ty in ('poles', 'service', 'billet'): ev += [('pop', c[r[1]] - 0.12, 0.9) for r in sc['rows']]
     if ty == 'pov':
         if sc.get('ncue'): ev.append(('tick', c[sc['ncue']] - 0.1, 1.3))

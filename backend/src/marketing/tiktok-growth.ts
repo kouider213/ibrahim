@@ -541,6 +541,9 @@ export async function jobDailyPlan(): Promise<void> {
     await queueTelegramMessage(`🎬 Pas de nouvelle pub aujourd'hui : ${waiting.length} pubs prêtes t'attendent déjà. Appuie sur « publier » sous l'une d'elles (ou dis « publie la pub au meilleur moment »), et demain je t'en refais une.`).catch(() => {});
     return;
   }
+  // 27/12 : campagne importation en cours → la pub du jour est fabriquée d'office, il n'a plus qu'à valider
+  const camp = await (await import('./import-ads.js')).runCampaignDay().catch(e => { console.warn('[campagne]', e); return null; });
+  if (camp?.started) { await queueTelegramMessage(camp.text).catch(() => {}); return; }
   // 30/11 Kouider : « il me proposera 3 trucs : il crée la pub, moi j'envoie la pub, ou pas de pub » → choix au lieu d'une pub d'office
   void tiktokPubTool;
   const g = await getGrowth().catch(() => null);

@@ -1,3 +1,9 @@
+## 2026-12-27 (13)
+- **Campagne de pubs** (`marketing/import-ads.ts`) : 15 pubs écrites à la main (importation, se lancer dans la location, location, propriétaires), une par jour, gérée par `tt-daily-plan`. Phrases : « lance / arrête la campagne », « où en est la campagne », « publie la campagne toute seule ». Sans cet accord clair, chaque pub garde ses boutons.
+- Une pub renvoyée avec sa musique est reconnue à l'image : bonne légende gardée, pas refabriquée.
+- Moteur `pubmg` : scènes `film` (vraies vidéos et photos plein écran), `dossier`, `barres`, fond réel derrière une scène, drapeau et lieu en haut. Sources et licences dans `pubmg/SOURCES.md`.
+- Seulement des essences de moins de 1,8 L courantes en Algérie, pas d'électrique, décors d'Oran. Trajet Europe → Oran uniquement (pas de Chine pour le moment).
+
 ## 2026-12-27 (12) — Importation : pôle complet sur le site, annonce à vérifier, devis PDF
 - **Site** (autolux-location 2de2a82) : 5 pages (guide, moins de 3 ans, douane, Chine, CCR), chacune en vraie version française, arabe et anglaise ; calculateur de douane, test « puis-je importer ? » ; « Importation » dans le menu ; formulaire corrigé (exemples valables, situation du client, bouton WhatsApp si l'iPhone bloque la fenêtre). Règles : `lib/importRules.js` + `lib/importPages.js`.
 - **Outil importation** : `verifier` (peut-on l'importer pour ce client, combien rendue) et `devis` (PDF client, douane au taux officiel, jamais le square ni nos coûts ; refuse sans le prix du service).

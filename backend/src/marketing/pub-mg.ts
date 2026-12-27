@@ -10,6 +10,7 @@
 //    MONTAGE → même suite qu'une pub de Dzaryx : légende, choix publier maintenant / au meilleur moment / non, suivi des vues.
 import { ORIGIN, type Cond } from '../integrations/agencies-core.js';
 import { CODE_FORMATS, END, carLine, codeScript, mechText, nextLook, nextTheme, pickFormat, rankMechanics, type Look, type VCar } from './pub-variety.js';
+import { IMPORT_IDS, autoPublish, importScript, knownAd, markReceived } from './import-ads.js';
 import { RESULT_ASK, rememberDuel, resultScript } from './duel-votes.js';
 import { claimsNow, currentCond, pubFoot, trueAdvantages } from './pub-cond.js';
 import { randomUUID } from 'crypto';
@@ -374,15 +375,17 @@ export async function createMgPub(input: Record<string, unknown>, actor = 'kouid
     if (typeof s === 'string') return `🗳️ ${s}`;
     ready = { script: s, fmt: FORMATS.find(x => x.id === 'resultat')!, idea: '' };
   }
+  const imp = importScript(String(input['pub_format'] ?? ''));   // 27/12 : pubs importation, écrites à la main
+  if (imp) { await loadFleetCars(); ready = { script: { ...imp, trans: nextLook((await variety()).look).trans }, fmt: { id: String(input['pub_format']), name: 'Importation', how: '' } as (typeof FORMATS)[number], idea: '' }; }
   const { script, concept, fmt, idea } = ready ?? await writeScript(input);
   // 27/12 : duel, devine, billet et mots géants ont 3 scènes, exprès : « moins de 4 = raté » les bloquait tous
-  if (script.scenes.length < (CODE_FORMATS.includes(fmt.id) ? 2 : 4)) return '❌ Le script de la pub est raté (trop court). Réessaie (« crée la pub »).';
+  if (script.scenes.length < (CODE_FORMATS.includes(fmt.id) || imp ? 2 : 4)) return '❌ Le script de la pub est raté (trop court). Réessaie (« crée la pub »).';
   const now = new Date().toISOString();
   const job: StudioJob = { id: randomUUID().slice(0, 8), planId: 'pub', title: script.title, model: 'gratuit', status: 'montage', remote: true,
     step: '🖥️ Voix + animation sur le serveur…', progress: 10, estimateUsd: 0, costUsd: 0, shotsDone: 0, shotsTotal: script.scenes.length,
     createdAt: now, updatedAt: now, actor, caption: `${script.caption}\n\n${script.hashtags.join(' ')}`.trim() };
   await registerJob(job);
-  await kvSet(META_KEY(job.id), JSON.stringify({ script, concept: concept ?? null, idea }), 7 * 86_400);
+  await kvSet(META_KEY(job.id), JSON.stringify({ script, concept: concept ?? null, idea, format: fmt.id }), 7 * 86_400);
   const payload = { id: job.id, title: script.title, cfg: { scenes: script.scenes, trans: script.trans }, cars: CAR_URLS };
   const r = await (emit ? emit(payload) : cloudEmit<{ ok: boolean; error?: string }>('cloud:pubmg', payload, 30_000))
     .catch(e => ({ ok: false, error: e instanceof Error ? e.message : String(e) }));
@@ -418,9 +421,16 @@ export async function pubMgDone(b: { id?: string; ok?: boolean; url?: string; ur
   // 02/12 Kouider : « il m'a renvoyé 2x la même pub » + « le texte est trop long » → UN seul message : la vidéo (sans musique) + les boutons.
   // Plus de vidéo en double dans le chat Dzaryx, plus de pavés (musique, pack TikTok, conseils) : la légende de l'équipe est gardée en silence.
   const sc = (meta['script'] as Script | undefined)?.scenes ?? [];
-  const pack = await teamPack(`Pub animée de Dzaryx « ${job.title} ». Voix off : ${sc.map(x => x.say).join(' ').slice(0, 1500)}`);
+  const isImport = IMPORT_IDS.includes(String(meta['format'] ?? ''));   // légende écrite pour l'importation : l'équipe la remplacerait par des arguments de location
+  const pack = isImport ? null : await teamPack(`Pub animée de Dzaryx « ${job.title} ». Voix off : ${sc.map(x => x.say).join(' ').slice(0, 1500)}`);
   if (pack) { job.caption = `${pack.caption}\n\n${pack.hashtags.join(' ')}`.trim(); await saveJob(job); }
   void slots; void packText;
+  if (isImport && prime && await autoPublish(String(meta['format']))) {
+    const { publishPubTool } = await import('./tiktok-pub.js'), { createDecision } = await import('../integrations/conscience.js');
+    const said = await publishPubTool({ job_id: job.id, at: prime.at.toISOString() });
+    await createDecision(`🚢 Campagne importation : « ${job.title} ». ${said}`, [{ label: '👍 Parfait', say: 'Parfait, elle part toute seule.' }, { label: '❌ Ne pas la publier', tool: 'video_studio', input: { action: 'publish_tiktok', job_id: job.id, decline: true } }], true, b.url_nm ?? b.url);
+    return;
+  }
   await offerPubChoice(job, prime, b.url_nm ?? b.url).catch(e => console.warn('[pub-mg] choix :', e instanceof Error ? e.message : e));
 }
 
@@ -510,9 +520,11 @@ export function importMyPub(url: string, note = '', describe = ''): Promise<stri
 }
 async function importMyPubOne(url: string, note = '', describe = ''): Promise<string> {
   const { registerJob } = await import('./video-studio.js');
-  const pack = await teamPack(`Kouider a fait SA pub TikTok (vidéo avec sa musique) pour FIK Conciergerie.
+  const known = await knownAd(url).catch(e => { console.warn('[campagne] reconnaissance :', e); return null; });   // 27/12 : une pub de la campagne avec sa musique
+  if (known) await markReceived(known.id).catch(e => console.warn('[campagne]', e));
+  const pack = known ? null : await teamPack(`Kouider a fait SA pub TikTok (vidéo avec sa musique) pour FIK Conciergerie.
 ${describe ? `Ce qu'on voit/entend dans la vidéo : ${describe.slice(0, 1500)}\n` : ''}${note ? `Ce qu'il a écrit avec : « ${note} »` : ''}`);
-  let title = pack?.title ?? '', caption = pack ? `${pack.caption}\n\n${pack.hashtags.join(' ')}`.trim() : '';
+  let title = known?.script.title ?? pack?.title ?? '', caption = known ? `${known.script.caption}\n\n${known.script.hashtags.join(' ')}` : pack ? `${pack.caption}\n\n${pack.hashtags.join(' ')}`.trim() : '';
   if (!title) title = `Ta pub du ${new Date().toLocaleDateString('fr-FR', { timeZone: 'Africa/Algiers', day: 'numeric', month: 'long' })}`;
   if (!caption) caption = '🚗 Ta voiture t\'attend à l\'aéroport d\'Oran. Réserve sur fikconciergerie.com\n\n#oran #algerie #locationvoiture #diaspora #fikconciergerie';
   const now = new Date().toISOString();

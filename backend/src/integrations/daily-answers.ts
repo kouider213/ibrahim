@@ -1,6 +1,7 @@
 // QUESTIONS DE TOUS LES JOURS (27/12, Kouider : « booste le cerveau au maximum ») : « qui arrive demain », « c'est quoi le plan »,
 // « la Clio elle est où », « il me reste combien de snus », « annule ce que tu viens de faire », « merci ».
 // Les vraies données sont déjà là : le code répond tout de suite, exactement, même quand les cerveaux gratuits sont saturés.
+import { campAsk, type CampAsk } from '../marketing/import-ads.js';
 import { localNow } from './morning-routine.js';
 
 type Direct = { text: string; direct: boolean };
@@ -9,7 +10,7 @@ const add = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n 
 const say = (d: string, today: string) => d === today ? "aujourd'hui" : d === add(today, 1) ? 'demain' : new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 const h = (x: string) => x.replace(':', 'h');
 
-export type Ask = { k: 'moves'; from: number; days: number } | { k: 'plan'; from: number; days: number } | { k: 'car'; car: string } | { k: 'stock' | 'undo' | 'merci' | 'la' | 'rappels' | 'msgs' | 'unpaid' | 'did' | 'style' | 'duel' | 'duelpub' };
+export type Ask = { k: 'moves'; from: number; days: number } | { k: 'plan'; from: number; days: number } | { k: 'car'; car: string } | { k: 'stock' | 'undo' | 'merci' | 'la' | 'rappels' | 'msgs' | 'unpaid' | 'did' | 'style' | 'duel' | 'duelpub' } | { k: 'camp'; what: CampAsk };
 /** Phrase courte et sans ambiguïté seulement ; tout le reste part au cerveau. */
 export function dailyAsk(raw: string, cars: string[] = []): Ask | null {
   const t = norm(raw).replace(/^(?:(?:dis|hey|salut|dis moi|dzaryx|stp|au fait|khouya|frere|bon|et)[ ,]+)+/, '').replace(/[ ,]*(?:stp|s'il te plait|dzaryx|khouya|frere)?[ ?!.…]*$/, '');
@@ -23,6 +24,7 @@ export function dailyAsk(raw: string, cars: string[] = []): Ask | null {
   if (/^(?:qu'est[- ]ce que )?(?:tu as|t'as|ta) fait (?:quoi )?(?:aujourd'?hui|ce matin|pour moi aujourd'?hui)$/.test(t)) return { k: 'did' };
   if (/^(?:refais|fais|cree|donne)[- ]?(?:moi |la |moi la )?(?:une )?(?:autre )?(?:pub|video)? ?(?:avec |dans |en )(?:un )?(?:autre|nouveau) style$/.test(t)) return { k: 'style' };
   if (/^(?:fais|cree|lance)(?:[ -]moi)? (?:la |une )?(?:pub|video) (?:du |avec le )resultat(?: du duel| des votes)?$/.test(t)) return { k: 'duelpub' };
+  const camp = campAsk(t); if (camp) return { k: 'camp', what: camp };
   if (/^(?:c'est quoi |donne[- ]moi |montre[- ]moi )?(?:le |les )?(?:resultats?|votes?|score) (?:du|des|de mon|sur le|pour le) (?:duel|votes?)(?: tiktok)?$/.test(t) || /^(?:c'est )?(?:qui|quelle voiture) (?:gagne|a gagne|mene) (?:le |dans le )?duel$/.test(t)) return { k: 'duel' };
   if (/^(?:il )?(?:me |nous )?manque quoi (?:pour )?(?:demain|aujourd'?hui)$/.test(t)) return { k: 'moves', from: /demain/.test(t) ? 1 : 0, days: 1 };
   const when = /\bapres[- ]demain\b/.test(t) ? { from: 2, days: 1 } : /\bdemain\b/.test(t) ? { from: 1, days: 1 } : /\b(?:cette semaine|la semaine|7 (?:prochains )?jours|prochains jours|bientot)\b/.test(t) ? { from: 0, days: 7 } : /\b(?:aujourd'?hui|ce soir|ce matin|cet aprem|la journee|du jour|ma journee)\b/.test(t) ? { from: 0, days: 1 } : null;
@@ -165,6 +167,7 @@ export async function dailyAnswer(raw: string, sessionId: string): Promise<Direc
       : a.k === 'undo' ? await undo(sessionId) : a.k === 'rappels' ? await reminders()
         : a.k === 'stock' ? await (await import('./stock-produits.js')).stockText() : a.k === 'car' ? await whereCar(a.car)
           : a.k === 'msgs' ? await clientMsgs() : a.k === 'unpaid' ? await unpaid() : a.k === 'did' ? await didToday(sessionId)
+          : a.k === 'camp' ? await (await import('../marketing/import-ads.js')).campaignTool(a.what)
           : a.k === 'duel' ? await (await import('../marketing/duel-votes.js')).duelText() : a.k === 'duelpub' ? await (await import('../marketing/pub-mg.js')).makePub({ pub_format: 'resultat' }, 'kouider')
           : a.k === 'style' ? await (await import('../marketing/pub-mg.js')).makePub({}, 'kouider') : a.k === 'plan' ? await plan(a.from) : a.k === 'moves' ? await moves(a.from, a.days) : null;
   return text ? { text, direct: true } : null;

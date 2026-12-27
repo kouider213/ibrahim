@@ -235,6 +235,16 @@ def fix_cfg(cfg):
             s['badge'][1] = fallback(say, 0)
         if s.get('wa') and not cue_ok(s['wa'], say):
             s.pop('wa')
+        here = lambda v: (HERE / 'seq/photos' / f'{v[2:]}.jpg').exists() if v[1:2] == ':' else v in SITE_CLIPS
+        if s['type'] == 'film':   # 27/12 : vraies vidéos et photos
+            s['shots'] = [x for x in s['shots'] if here(x[1])]
+            if not s['shots']:
+                raise RuntimeError('images de la scène absentes : ' + s['k'])
+            for i, x in enumerate(s['shots']):
+                if i and not cue_ok(x[0], say):
+                    x[0] = fallback(say, i)
+        if s.get('fond') and not here(s['fond']):
+            s.pop('fond')
         if s.get('clip') and s['clip'] not in SITE_CLIPS:
             s['clip'] = 'home'
         bg = s.get('bg')
