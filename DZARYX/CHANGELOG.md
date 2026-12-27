@@ -1,3 +1,7 @@
+## 2026-12-27 (10) — Arabe et anglais écrits à la main partout sur le site
+- **Site** (autolux-location 705d637) : `lib/long-dict.js` = conditions générales, confidentialité, mentions légales et 16 descriptions de voitures, ligne par ligne ; plus aucun texte de ces pages au traducteur automatique. Date et puces corrigées en arabe.
+- **Cerveau** : « où est le Jogger » répond « Jogger : … » (plus de « la Jogger »).
+
 ## 2026-12-27 (9) — Voix des pubs, fin sonore, « Trouver ma voiture » sur le site, messages clients par Telegram
 - **Voix** (`pubmg/make.py`, `tts_edge.mjs`) : même voix Rémy, mais elle joue (accroche vive, fin posée), traitement studio (`STUDIO`), blancs de plus de 0,3 s raccourcis, la question garde son ton (« … une caution ? Eh non, c'est faux ! »). Fin réelle de la voix mesurée quand Whisper rate des mots.
 - **Pubs** : fin de 4,3 s muette → 1,5 s avec un son ; duel numéroté 1 à 4 (« Mets ton numéro en commentaire ») ; montée de son avant chaque révélation ; bouton « Fais-en une autre, autre style ». `pro/outro_court.mp4`, `sfx/riser.wav`, `sfx/ding.wav` sont seulement sur le VPS (dossiers ignorés par git).

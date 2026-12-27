@@ -90,8 +90,8 @@ async function whereCar(car: string): Promise<string | null> {
   if (error) return null;
   const now = data?.find(b => String(b.start_date).slice(0, 10) <= today), next = data?.find(b => String(b.start_date).slice(0, 10) > today);
   const nx = next ? ` Ensuite ${next.client_name} la prend ${say(String(next.start_date).slice(0, 10), today)}.` : '';
-  if (now) return `La ${car} est avec ${now.client_name}, retour ${say(String(now.end_date).slice(0, 10), today)}.${nx}`;
-  return `Aucune location en cours sur la ${car} aujourd'hui.${nx.replace(' Ensuite ', ' La prochaine : ')}`;
+  if (now) return `${car} : avec ${now.client_name}, retour ${say(String(now.end_date).slice(0, 10), today)}.${nx}`;
+  return `${car} : aucune location en cours aujourd'hui.${nx.replace(' Ensuite ', ' La prochaine : ')}`;
 }
 
 async function undo(sessionId: string): Promise<string | null> {
