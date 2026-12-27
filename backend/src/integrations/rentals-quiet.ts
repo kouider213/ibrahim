@@ -16,6 +16,7 @@ export async function rentalsQuiet(): Promise<boolean> {
 }
 
 const EMPTY_RX = /\b(?:aucune?|z[ée]ro|0|pas (?:de|encore de)|tr[èe]s peu(?: de)?|peu de|manque de)\s+(?:\S+\s+){0,2}?(?:locations?|r[ée]servations?|voitures? (?:\S+\s+){0,3}r[ée]serv[ée]e?s?)|\bcreux\b|jours? vides?|offre flash|anciens? clients?/i;
+export const speaksOfEmptyRentals = (t: string): boolean => EMPTY_RX.test(t) || /\b0 € sur \d+ €/.test(t);
 /** Texte en blocs « 🔮 … » : retire les blocs qui parlent de l'absence de locations. */
 export function dropEmptyRentalBlocks(text: string): string {
   return text.split(/(?=🔮)/).filter(b => b.trim() && !EMPTY_RX.test(b)).join('').trim();

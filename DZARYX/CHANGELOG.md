@@ -1,3 +1,7 @@
+## 2026-12-27 (3) — Malade jusqu'à la guérison, conseils ignorés espacés
+- **Malade** : `illOn()` suit l'épisode tant que les séances restent annulées à la suite (10 jours max) ; avant, un jour noté « repos » remettait le déficit. La veille de la reprise, entre 18h et 20h30 : guéri en douceur / guéri / encore malade. « Je suis guéri » = `rest_off`.
+- **Conscience** : « nouvelles » et « conseil » ignorés à chaque fois (score −5) → un par semaine jusqu'à une réponse. Plus de conseil sur les locations vides quand rien n'est noté (`rentalsQuiet`).
+
 ## 2026-12-27 (2) — Contrôle général : mémoire du serveur, messages maladroits, chiffres du site
 - **PC cloud** : l'onglet du code QR TikTok restait ouvert (2,2 Go en une nuit) → refermé après la connexion. Reconnexion par QR = les 3 essais automatiques repartent à zéro (avant : bloqués pour toujours).
 - **watchdog.py** : moins de 300 Mo libres pendant 10 min → un message Telegram, une fois par jour au plus.

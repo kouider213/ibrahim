@@ -35,6 +35,20 @@ async function main(): Promise<void> {
   assert.ok(clumsy('famille', 'Kouider, 8 h sans message. Je garde une note ?', '07:07'));
   assert.ok(clumsy('autre', 'Tu passes en mode famille avec une énergie à 4/10.', '15:00'));
   assert.equal(clumsy('client', 'Le client arrive le 4/10 à 14h, réponds-lui.', '07:07'), null);
+  const { tooIgnored } = await import('../integrations/conscience.js');
+  const t0 = Date.now(), old = [{ kind: 'nouvelles', at: t0 - 2 * 86_400_000 }, { kind: 'client', at: t0 - 3600_000 }];
+  assert.ok(tooIgnored('nouvelles', { nouvelles: -5 }, old, t0));
+  assert.ok(!tooIgnored('nouvelles', { nouvelles: -4 }, old, t0), 'il a répondu une fois : normal');
+  assert.ok(!tooIgnored('nouvelles', { nouvelles: -5 }, old, t0 + 6 * 86_400_000));
+  assert.ok(!tooIgnored('client', { client: -5 }, old, t0), 'un client passe toujours');
+  const { speaksOfEmptyRentals } = await import('../integrations/rentals-quiet.js');
+  assert.ok(speaksOfEmptyRentals('Écris à 3 anciens clients') && !speaksOfEmptyRentals('Réponds à Sam, il attend une Clio'));
+  const { illOn } = await import('../integrations/sport-coach.js');
+  const ill = { skips: { '2026-12-25': 'malade / douleur', '2026-12-26': 'repos', '2026-12-28': 'repos', '2026-12-29': 'repos', '2026-12-30': 'repos' }, plan: { '2027-01-01': {} }, history: {}, arrived: {} };
+  assert.deepEqual(['2026-12-24', '2026-12-27', '2026-12-30', '2026-12-31', '2027-01-01'].map(d => illOn(ill, d)), [true, true, true, true, false]);
+  assert.equal(illOn({ ...ill, wellAt: '2026-12-28' }, '2026-12-28'), false, 'il s\'est dit guéri');
+  assert.equal(illOn({ ...ill, history: { '2026-12-27': 'done' } }, '2026-12-29'), false, 'il s\'est entraîné');
+  assert.equal(illOn({ skips: { '2026-12-22': 'malade' } }, '2026-12-25'), false, 'un seul jour malade');
   assert.equal(clumsy('nouvelles', 'Ça va depuis ce matin ?', '15:00'), null);
 
   const dos = '🧘 1 minute pour ton dos (debout depuis 2 h) :\n• Menton rentré';

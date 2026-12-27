@@ -522,6 +522,11 @@ export async function snapshot(): Promise<Record<string, unknown>> {
   };
 }
 
+/** Bavardage ignoré à chaque fois → espacé d'une semaine. Clients, vols, promesses et rendez-vous ne sont jamais concernés. */
+export function tooIgnored(kind: string, scores: Record<string, number>, log: Array<{ kind: string; at: number }>, now = Date.now()): boolean {
+  return /^(nouvelles|conseil|humeur|motivation)/i.test(kind) && (scores[kind] ?? 0) <= -5 && log.some(n => n.kind === kind && now - n.at < 7 * 86_400_000);
+}
+
 /** 27/12, 07h07 : « 8 h sans message […] énergie à 4/10 » alors qu'il dormait. La nuit n'est pas un silence, et jamais de note sur lui. */
 export function clumsy(kind: string, text: string, hhmm: string): string | null {
   if (hhmm < '10:00' && (/nouvelles/i.test(kind) || /\d\s*h(eures?)?\s+sans\s+(message|nouvelle|m['’][ée]crire)/i.test(text))) return 'la nuit n\'est pas un silence';
@@ -560,7 +565,7 @@ export async function jobConscience(): Promise<string> {
   // tu as de l'énergie jusqu'à 11h… objectif du mois » le lendemain → malade (séance annulée pour maladie hier/aujourd'hui/demain) = repos
   const skips = (await kvJson<{ skips?: Record<string, string> }>('kouider:sport:state', {})).skips ?? {};
   const addD = (n: number) => new Date(Date.parse(`${date}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
-  const sick = [-1, 0, 1].some(n => /malade|grippe/i.test(skips[addD(n)] ?? ''));
+  const sick = [-1, 0, 1].some(n => /malade|grippe/i.test(skips[addD(n)] ?? '')) || await import('./sport-coach.js').then(m => m.sickOn(date)).catch(() => false);   // 27/12 : jusqu'à sa guérison
   const o = jsonOf<{ speak?: boolean; kind?: string; urgency?: number; text?: string; options?: Array<{ label: string; tool?: string; input?: Record<string, unknown> }> }>(await ai(
     `Tu es LA CONSCIENCE de Dzaryx, l'assistant personnel (style Jarvis) de Kouider. Voici TOUT ce que tu vois maintenant :\n${JSON.stringify(snap, null, 1)}\n\n`
     + `Goûts appris (type de conseil → score, négatif = il ignore, positif = il apprécie) : ${JSON.stringify(scores)}\n`
@@ -617,6 +622,13 @@ export async function jobConscience(): Promise<string> {
   // Au travail d'après le GPS → pas d'alerte « retard » (il est déjà là où il doit être)
   if (where === 'work' && /retard|rdv/i.test(kind)) return 'tu (au travail)';
   if (urgency < 3 && (night || familyQuiet || todayN >= MAX_PER_DAY)) return 'tu (limite)';
+  // 27/12 : « nouvelles » et « conseil-business » ignorés à chaque fois (score −5) mais envoyés tous les jours → un par semaine, tant qu'il n'y répond pas
+  if (urgency < 3 && tooIgnored(kind, scores, log)) return `tu (${kind} toujours ignoré : 1 par semaine)`;
+  // … et jamais « décembre à 0 €, écris à tes anciens clients » quand aucune location n'est notée : c'est voulu (rentals-quiet.ts)
+  if (urgency < 3 && /conseil|nouvelles/i.test(kind)) {
+    const Q = await import('./rentals-quiet.js');
+    if (Q.speaksOfEmptyRentals(o.text) && await Q.rentalsQuiet().catch(() => false)) return 'tu (pas de location : voulu)';
+  }
   if (urgency < 3) { const why = clumsy(kind, o.text, hhmm); if (why) return `tu (${why})`; }
   if (/nouvelles/i.test(kind) && log.some(n => /nouvelles/i.test(n.kind) && localNow(n.at).date === date)) return 'tu (nouvelles déjà prises aujourd\'hui)';
   if (/conseil/i.test(kind) && urgency < 3 && (todayN >= 4 || log.some(n => Date.now() - n.at < 3 * 3600_000) || where === 'work')) return 'tu (conseil : trop tôt)';

@@ -382,6 +382,7 @@ interface SportState {
   form: Record<string, number>;                   // date → forme au réveil 1-5 (Kouider 21/10)
   goal?: WeekGoal;                                // objectif de la semaine (fixé au bilan du dimanche)
   swapped?: Record<string, Swapped>;              // 15/12 : séance prévue remplacée par une autre (carte du corps, Telegram) — jamais une séance « ratée »
+  wellAt?: string;                                // 27/12 : jour où il s'est dit guéri → fin de l'épisode malade
   undone?: Record<string, number>;                // 07/11 : date → décochée par Kouider dans FORME (« pas faite ») : ni GPS ni montre ne la recochent
 }
 /** 15/12 Kouider : « quand je choisis un truc ici il remplace la séance prévue, sans échec dessus ».
@@ -879,6 +880,7 @@ export async function jobSportWatch(): Promise<void> {
   await mondayScaleReminder().catch(e => console.warn('[sport] balance lundi', e instanceof Error ? e.message : e));
   let st = await getState();
   if (!st.plannedAt || Date.now() - st.plannedAt > 3 * 3600_000) { await planSportWeek(true).catch(() => null); st = await getState(); }
+  await askIfWell(st).catch(e => console.warn('[sport] guéri ?', e instanceof Error ? e.message : e));
   if (!st.settings.gymCheck) return;
   const { date } = localNow();
   const p = st.plan[date];
@@ -1417,7 +1419,32 @@ export async function isSportSkipped(date: string): Promise<boolean> {
 /** 25/12 : malade ce jour-là (séance annulée pour maladie la veille, le jour même ou le lendemain) → ni déficit, ni reproche, ni exercices. */
 export const sickIn = (skips: Record<string, string>, date: string): boolean =>
   [-1, 0, 1].some(n => /malad|gripp|fi[eè]vre/i.test(skips[addDays(date, n)] ?? ''));
-export async function sickOn(date = localNow().date): Promise<boolean> { return sickIn((await getState()).skips, date); }
+/** 27/12 : « annule toutes les séances tant que je suis pas guéri » → jours suivants notés « repos », donc FORME le croyait guéri dès le lendemain
+ *  (déficit remis, reproches). Tant que les séances restent annulées à la suite, il est malade ; 10 jours au plus, fini s'il dit qu'il va mieux ou s'entraîne. */
+export function illOn(st: { skips: Record<string, string>; plan?: Record<string, unknown>; history?: Record<string, string>; arrived?: Record<string, number>; wellAt?: string }, date: string): boolean {
+  const skips = Object.fromEntries(Object.entries(st.skips).filter(([d]) => !st.wellAt || d > st.wellAt));
+  if (sickIn(skips, date)) return true;
+  const last = Object.keys(skips).filter(d => d < date && /malad|gripp|fi[eè]vre/i.test(skips[d]!)).sort().pop();
+  if (!last || addDays(last, 10) < date) return false;
+  const until = [1, 0, -1].map(n => addDays(date, n)).find(d => d > last && skips[d]);   // encore une séance annulée autour de ce jour
+  if (!until) return false;
+  for (let d = addDays(last, 1); d <= (until > date ? until : date); d = addDays(d, 1))
+    if (!skips[d] && (st.plan?.[d] || st.arrived?.[d] || /done|missed/.test(st.history?.[d] ?? ''))) return false;
+  return true;
+}
+export async function sickOn(date = localNow().date): Promise<boolean> { return illOn(await getState(), date); }
+
+/** 27/12 : la veille de la 1re séance après une maladie → une seule question, sinon réveil à 5 h en pleine grippe. */
+async function askIfWell(st: SportState): Promise<void> {
+  const { date, hhmm } = localNow(), next = addDays(date, 1), p = st.plan[next];
+  if (hhmm < '18:00' || hhmm >= '20:30' || !p || st.skips[next] || !illOn(st, date) || !(await alertOnce(st, next, 'gueri'))) return;
+  const { createDecision } = await import('./conscience.js');
+  await createDecision(`🤒 Tu étais malade ces derniers jours. Demain, ta séance reprend à ${hm(Date.parse(p.start))}. Tu te sens comment ?`, [
+    { label: '💪 Guéri, reprise en douceur', tool: 'sport_coach', input: { action: 'rest_off', date: next, light: true } },
+    { label: '👍 Guéri, séance normale', tool: 'sport_coach', input: { action: 'rest_off', date: next } },
+    { label: '🤒 Encore malade, annule demain', tool: 'sport_coach', input: { action: 'skip', date: next, reason: 'malade' } },
+  ]);
+}
 export async function setSportSettings(patch: Partial<SportSettings>): Promise<SportSettings> {
   const st = await getState();
   st.settings = { ...st.settings, ...Object.fromEntries(Object.entries(patch).filter(([, v]) => typeof v === 'boolean')) };
@@ -1694,8 +1721,15 @@ export async function sportCoachTool(input: Record<string, unknown>, sessionId?:
     const { setRestDay, restDayReason } = await import('../notifications/rest-day.js');
     if (action === 'rest_off') {
       const was = await restDayReason(date);
+      const s0 = await getState(), today = localNow().date, ill = illOn(s0, today);
+      if (ill) { s0.wellAt = today; await saveState(s0); }   // 27/12 : guéri → déficit, conseils et séances reprennent
       await setRestDay(date, null);
       if ((await getState()).skips[date]?.startsWith('🛌')) await setSportSkip(date, null);
+      if (ill) {
+        const planned = !!(await getState()).plan[date];
+        if (input['light'] === true && planned) await setMorningForm(date, 2);
+        return `💪 Content que tu ailles mieux.${planned ? ` Séance du ${fmt(date)} : ${input['light'] === true ? 'version courte et légère, charges −10 %' : 'normale'}.` : ''} Tes calories reprennent comme avant.`;
+      }
       return was ? `✅ Fin du mode repos le ${fmt(date)} : sport, appels et routine reprennent.` : `Pas de mode repos le ${fmt(date)}.`;
     }
     const reason = String(input['reason'] ?? 'repos').slice(0, 50);
