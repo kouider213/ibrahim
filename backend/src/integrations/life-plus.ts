@@ -154,7 +154,7 @@ export async function weekCurve(): Promise<string> {
 
 // ── 1 (coach). Revue de vie du dimanche ──────────────────────────────────────
 
-async function weekFacts(): Promise<string> {
+export async function weekFacts(): Promise<string> {
   const today = localNow().date;
   const days = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
   const facts = await Promise.all(days.map(d => dayFacts(d).catch(() => null)));
@@ -180,10 +180,12 @@ async function weekFacts(): Promise<string> {
 }
 
 async function sundayReview(): Promise<void> {
-  const facts = await weekFacts();
+  const ill = await import('./sport-coach.js').then(m => m.sickOn()).catch(() => false);   // 27/12 : jours de repos forcé → ni reproche ni appel
+  const facts = (await weekFacts()).replace(/^Santé : 0 séance,?/, m => ill ? 'Santé : tu étais malade, donc repos,' : m).replace(/repos,\./, 'repos.');
   const [curve, corr] = await Promise.all([weekCurve().catch(() => ''), correlations().catch(() => '')]);
   await kvPut('life:revue:pending', { at: Date.now() }, 2 * 86_400);
-  await tg(`🧭 REVUE DE VIE — semaine du ${fmtD(addDays(localNow().date, -6))}\n${facts}\n\n${curve}\n\n${corr}\n\nJe t'appelle pour en parler 15 min : on choisit tes 3 intentions de la semaine.`);
+  await tg(`🧭 REVUE DE VIE — semaine du ${fmtD(addDays(localNow().date, -6))}\n${facts}\n\n${curve}\n\n${corr}${ill ? '' : '\n\nJe t\'appelle pour en parler 15 min : on choisit tes 3 intentions de la semaine.'}`);
+  if (ill) return;
   const { callOwner } = await import('../notifications/voice-call.js');
   await callOwner(`Kouider, c'est Dzaryx, c'est l'heure de ta revue de vie de la semaine. ${facts} Qu'est-ce qui t'a rendu fier cette semaine, et qu'est-ce que tu veux changer ? Donne-moi tes 3 intentions pour la semaine qui vient, je les mets dans ton agenda.`).catch(() => null);
 }

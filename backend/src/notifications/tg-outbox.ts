@@ -66,6 +66,10 @@ export async function queueTelegramMessage(text: string, image?: string, actor =
     if (mode === 'off') { console.log(`[msg-tri] coupé par Kouider : ${text.slice(0, 50)}`); return; }
     if (mode === 'digest' && !image && !file) { await (await import('./digest.js')).addToDigest(text, true); return; }
   }
+  if (actor === 'kouider' && !image && !file) {   // 27/12 : les bilans du dimanche soir = UN message à 21 h 15 (sunday.ts)
+    const sun = await import('./sunday.js');
+    if (sun.holdForSunday(text)) { try { await sun.addToSunday(text); return; } catch (e) { console.warn('[dimanche] pas gardé, envoyé :', e instanceof Error ? e.message : e); } }
+  }
   if (actor === 'kouider' && !bypassDigest && !image && !file) {   // tri anti-bruit (digest.ts)
     const { routeOf, addToDigest, addToMorning } = await import('./digest.js');
     const route = routeOf(text);

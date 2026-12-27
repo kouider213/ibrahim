@@ -1,3 +1,11 @@
+## 2026-12-27 (18) — Un seul message le dimanche soir, et des bilans plus justes
+
+- **Dimanche soir** : tous les bilans de la semaine sont gardés et racontés en UN message à 21 h 15, en français simple (`notifications/sunday.ts`). Le code vérifie que chaque chiffre vient des bilans ; IA en panne = l'essentiel de chaque bilan. « Détaille ma semaine » redonne tout. Clients, alertes, questions à boutons et fichiers ne sont jamais gardés.
+- **Objectif** : plus jamais « en retard » quand le poids est en avance ; objectif en pause pendant un arrêt, sans séance de rattrapage.
+- **Arrivées de la semaine, objectif de chiffre d'affaires** : silencieux quand il n'y a volontairement aucune location.
+- **Revue de vie** : ni reproche ni appel pendant un arrêt. **Semaine de papa** : « rien noté » n'est plus présenté comme « rien fait ».
+- **Conseils** : plus de « choisis ta destination », plus de conseil bouchons quand il n'y a rien à gagner. Commande de stock conseillée tous les 4 jours au lieu de chaque jour.
+
 ## 2026-12-27 (17) — Calendrier TikTok, 1 vidéo par jour, jamais deux fois la même
 - **App v455, MONTAGE › Ma pub** : calendrier du mois. Toucher un jour → choisir la vidéo, l'heure, déplacer, retirer ou ajouter une vidéo. Jour déjà pris → les deux vidéos échangent leur date.
 - **1 par jour** : le programme voyait 9 jours devant lui, donc sur 15 pubs reçues les 6 dernières tombaient le même soir. Il voit maintenant 45 jours, et l'horloge refuse une 2e vidéo le même jour.

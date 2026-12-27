@@ -480,7 +480,7 @@ export async function weeklySnus(): Promise<string | null> {
   const countAge = s.counted ? Math.round((Date.parse(today) - Date.parse(s.counted)) / 86_400_000) : null;
   const weekClients = cl.clients.filter(c => c.last > addDays(today, -7)).slice(0, 3);
   return [`📊 TA SEMAINE SNUS`,
-    `${pcs(cur)} pièces · ${eurs(r2(eurOf(cur)))} encaissés · ≈ ${eurs(r2(eurOf(cur) - cost))} de bénéfice réel${diff !== null ? ` (${diff >= 0 ? '+' : ''}${diff} % vs semaine d'avant)` : ''}.`,
+    !cur.length ? 'Rien vendu cette semaine.' : `${pcs(cur)} pièces · ${eurs(r2(eurOf(cur)))} encaissés · ≈ ${eurs(r2(eurOf(cur) - cost))} de bénéfice réel${diff !== null ? ` (${diff >= 0 ? '+' : ''}${diff} % vs semaine d'avant)` : ''}.`,
     ...(topM ? [`🏆 Modèle de la semaine : ${s.products.find(p => p.id === topM[0])?.label ?? topM[0]} (${topM[1]} pcs).`] : []),
     ...(topD ? [`📅 Meilleur jour : ${DAYN[new Date(`${topD[0]}T12:00:00Z`).getUTCDay()]} (${eurs(r2(topD[1]))}).`] : []),
     ...(weekClients.length ? [`👥 Clients de la semaine : ${weekClients.map(c => c.name).join(', ')}.`] : []),

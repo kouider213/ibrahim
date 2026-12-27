@@ -846,7 +846,7 @@ export async function jobMonArgent(): Promise<void> {
   const reoCounted = !!(await (await import('./stock-produits.js')).stockOverview().catch(() => null))?.counted;
   if (st && st.pieces <= 30 && !reoCounted && await once(`stock:${date}`, 86_400)) await queueTelegramMessage(`📦 Stock de snus bas : il te reste ≈ ${st.pieces} pièces. Pense à recommander (dans MON ARGENT : « Arrivage » quand il arrive).`).catch(() => {});
   const reo = await (await import('./stock-produits.js')).jobStock().catch(() => null);
-  if (reo && await once(`reorder:${date}`, 86_400)) await queueTelegramMessage(reo).catch(() => {});
+  if (reo && await once('reorder:4j', 4 * 86_400)) await queueTelegramMessage(reo).catch(() => {});
   // 09/12 : bilan snus de la semaine, dimanche 18h (une fois)
   if (weekday === 0 && hhmm >= '18:00' && await once(`snusweek:${date}`, 2 * 86_400)) { const w = await (await import('./stock-produits.js')).weeklySnus().catch(() => null); if (w) await queueTelegramMessage(w).catch(() => {}); }
   const f = await kvJson<{ sideCash?: number; savingsAt?: string; sideCashAt?: string }>('perso:finances', {});

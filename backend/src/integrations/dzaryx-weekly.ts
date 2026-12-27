@@ -46,7 +46,7 @@ export async function buildDzaryxWeekly(now = Date.now()): Promise<string> {
     mails ? `📤 ${plural(mails, 'mail')} de démarchage FIK Sites → ${yes} oui, ${plural(demos, 'démo')} envoyée${demos > 1 ? 's' : ''}` : '',
     ideas || opps ? `💡 ${plural(ideas, 'idée')} business du mentor, ${plural(opps, 'opportunité')} repérée${opps > 1 ? 's' : ''}` : '',
     `🌐 ${plural(visitors, 'visite')} sur fikconciergerie.com (robots compris)`,
-    `🧠 Coût Claude de la semaine : ${cost.toFixed(2)} $`,
+    cost >= 1 ? `🧠 Coût Claude de la semaine : ${cost.toFixed(2)} $` : '',
     '',
     yes ? `👉 À toi : ${plural(yes, 'commerçant')} a dit oui cette semaine, dis-moi quand tu les rappelles.` : '👉 Dis-moi sur quoi tu veux que je pousse la semaine prochaine.',
   ].filter(l => l !== '').join('\n').replace(/\n👉/, '\n\n👉');

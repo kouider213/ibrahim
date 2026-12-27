@@ -317,8 +317,9 @@ export async function timeBank(days = 7): Promise<string> {
   }
   if (!vs.length && !track.length) return 'Pas encore assez de positions : il faut partager ta position en direct sur Telegram avec Dzaryx.';
   const top = Object.entries(h).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => `${{ home: 'Maison', work: 'Travail', gym: 'Salle' }[k] ?? k} ${v.toFixed(1)} h`);
-  const advice = await ai(`Semaine de Kouider (${days} j) : ${top.join(', ')} ; en voiture ${road.toFixed(1)} h dont ${jam.toFixed(1)} h au pas (bouchons). Donne 2 conseils concrets pour récupérer du temps (décaler les trajets, regrouper les courses, horaires de salle…), chiffrés en heures. 3 lignes max.`, { max: 250 });
-  return `⏳ Banque du temps (${days} jours)\n• ${top.join('\n• ')}\n• 🚗 Route : ${road.toFixed(1)} h, dont ${jam.toFixed(1)} h dans les bouchons\n\n${advice}`;
+  // 27/12 : pas de conseil sur les bouchons quand il n'y a rien à gagner
+  const advice = jam < 1.5 ? '' : await ai(`Semaine de Kouider (${days} j) : ${top.join(', ')} ; en voiture ${road.toFixed(1)} h dont ${jam.toFixed(1)} h au pas (bouchons). Donne 2 conseils concrets pour récupérer du temps (décaler les trajets, regrouper les courses, horaires de salle…), chiffrés en heures. 3 lignes max.`, { max: 250 });
+  return `⏳ Banque du temps (${days} jours)\n• ${top.join('\n• ')}\n• 🚗 Route : ${road.toFixed(1)} h, dont ${jam.toFixed(1)} h dans les bouchons${advice ? `\n\n${advice}` : ''}`;
 }
 
 export async function jobTimeBank(): Promise<string> {

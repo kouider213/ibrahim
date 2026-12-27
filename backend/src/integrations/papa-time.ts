@@ -123,6 +123,8 @@ function weekText(p: KidProfile, log: LogEntry[]): string {
   const byGame = new Map<string, number>();
   for (const g of games) byGame.set(g.what, (byGame.get(g.what) ?? 0) + 1);
   const fav = [...byGame.entries()].sort((a, b) => b[1] - a[1])[0];
+  // 27/12 : rien de noté ≠ rien vécu (il vit avec son fils) → jamais « 0 moment, 0/7 »
+  if (!w.length) return `🦊 La semaine de ${p.name}\nJe n'ai rien noté cette semaine, mais tu étais là. Si tu veux garder un souvenir, dis-moi « j'ai joué avec ${p.name} ».`;
   return [
     `🦊 La semaine de ${p.name}`,
     // 22/11 : page Fennou retirée du menu → la ligne des jeux n'apparaît que s'il y a vraiment joué

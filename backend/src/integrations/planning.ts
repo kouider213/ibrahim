@@ -417,6 +417,7 @@ export async function weekText(start = algiersToday(), n = 7): Promise<string> {
 
 export async function jobWeekArrivals(): Promise<string> {
   const t = await weekText(addDays(algiersToday(), 1));
+  if (/aucune arrivée ni retour/.test(t) && await import('./rentals-quiet.js').then(m => m.rentalsQuiet()).catch(() => false)) return 'rien de noté : voulu, pas de message';   // 20/12, c'est son choix
   await tg(t);
   return 'envoyé';
 }

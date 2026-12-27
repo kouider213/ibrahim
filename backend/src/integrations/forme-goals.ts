@@ -533,8 +533,11 @@ export async function goalsCheck(uid: Uid, apply = true): Promise<AutoLog> {
 export async function goalsWeekly(uid: Uid = 'kouider'): Promise<void> {
   const s = await read(uid);
   if (!s.plan) return;
-  const e = await goalsCheck(uid, true);
-  const head = e.status === 'avance' ? '🚀 En avance sur ton objectif' : e.status === 'retard' ? '⚠️ En retard sur ton objectif' : e.status === 'ok' ? '✅ Dans les temps' : '📊 Bilan objectif';
+  // 27/12 : malade → aucune séance « refaite pour rattraper le retard », aucun reproche
+  const ill = uid === 'kouider' && await import('./sport-coach.js').then(m => m.sickOn()).catch(() => false);
+  const e = await goalsCheck(uid, !ill);
+  if (ill) e.text = `${e.text.replace(/\s*Séances : .*$/s, '')} Pas de sport pendant que tu es malade, c'est normal : on reprend quand tu es guéri.`.trim();
+  const head = ill ? '🤒 Objectif en pause, tu te soignes' : e.status === 'retard' && /AVANT la deadline|est tenue/.test(e.text) ? '🏋️ Objectif : le poids suit, il manque des séances' : e.status === 'avance' ? '🚀 En avance sur ton objectif' : e.status === 'retard' ? '⚠️ En retard sur ton objectif' : e.status === 'ok' ? '✅ Dans les temps' : '📊 Bilan objectif';
   const body = `${e.text}${e.changes.length ? `\n\nJ'ai ajusté :\n• ${e.changes.join('\n• ')}` : ''}`;
   await pushForme(uid, head, body.slice(0, 180), '/ibrahim/forme/?tab=body', 'forme-goal').catch(() => false);
   if (uid === 'kouider') await import('../notifications/tg-outbox.js').then(m => m.queueTelegramMessage(`${head}\n\n${body}`)).catch(() => {});

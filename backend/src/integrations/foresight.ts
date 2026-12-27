@@ -214,9 +214,10 @@ export async function lifeGpsTool(input: Record<string, unknown>): Promise<strin
   if (a === 'decision') {
     return ai(`Grands objectifs de Kouider : ${JSON.stringify(list.map(g => ({ name: g.name, target: g.target, unit: g.unit, deadline: g.deadline, last: g.history.at(-1)?.value })))}\nIl hésite : « ${input['question']} ». Est-ce que ça le rapproche ou l'éloigne de chaque objectif ? Chiffre l'impact si possible, puis verdict en 1 phrase. 6 lignes max.`, { quality: true, max: 500 });
   }
-  const lines: string[] = [];
+  const lines: string[] = [], quiet = await import('./rentals-quiet.js').then(m => m.rentalsQuiet()).catch(() => false);
   for (const g of list) {
     const v = await metricValue(g) ?? g.start;
+    if (g.metric === 'ca_mois' && !v && quiet) { lines.push(`• ${g.name} : en pause, aucune location notée (c'est ton choix en ce moment)`); continue; }
     if (g.metric !== 'manuel') { g.history.push({ date: localNow().date, value: v }); g.history = g.history.slice(-60); }
     const fr = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
     // 22/11 : un CA « du mois » repart de 0 chaque mois → pas de progression vers une échéance en 2028 ni de « % de chances »
@@ -224,7 +225,8 @@ export async function lifeGpsTool(input: Record<string, unknown>): Promise<strin
     else lines.push(`• ${g.name} : ${Math.round(v * 10) / 10}/${g.target} ${g.unit} (échéance ${fr(g.deadline)}) → ${chances(g, v)}`);
   }
   await kvPut('lifegps', list);
-  const lever = await ai(`Objectifs de Kouider et où il en est :\n${lines.join('\n')}\nPour l'objectif le plus en retard, donne LA chose concrète cette semaine qui ferait le plus monter ses chances (chiffre l'effet : « passe à ~85 % »). 2 phrases.`, { max: 250 });
+  // 27/12 : conseillait « choisis ta destination » alors que c'est Oran depuis longtemps
+  const lever = await ai(`Objectifs de Kouider et où il en est :\n${lines.join('\n')}\nDÉJÀ DÉCIDÉ, ne le propose jamais : son départ, c'est s'installer à ORAN avec sa famille (aucune destination à choisir, aucun visa ni dossier d'expatriation). Ne lui propose jamais de dépenser son épargne. Un objectif « en pause » est son choix : n'en parle pas. N'invente aucun chiffre sur ses revenus.\nPour l'objectif le plus en retard, donne LA chose concrète cette semaine qui ferait le plus monter ses chances (chiffre l'effet : « passe à ~85 % »). 2 phrases.`, { max: 250 });
   return `🧭 GPS de vie\n${lines.join('\n')}\n\n${lever}`;
 }
 // ── GPS de vie en phrases normales ──
