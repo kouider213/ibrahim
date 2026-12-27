@@ -28,6 +28,7 @@ const wrote = new WeakMap<Text, string>();   // ce que NOUS avons écrit (le Mut
 const SKIP = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'INPUT', 'svg', 'SVG', 'OPTION', 'TITLE']);
 
 function fix(t: Text) {
+  if (t.nodeValue?.includes('\u202f') && t.parentElement && !SKIP.has(t.parentElement.tagName) && !t.parentElement.closest('[contenteditable="true"]')) t.nodeValue = t.nodeValue.replace(/\u202f/g, '\u00a0');   // textes du serveur (numSpace.ts)
   const v = t.nodeValue ?? '';
   const old = icons.get(t);
   if (!HAS.test(v)) return;

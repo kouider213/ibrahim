@@ -243,7 +243,7 @@ export async function kouiderDossierText(): Promise<string> {
     "SA FAMILLE = sa femme ET son fils Ibrahim : quand tu en parles (motivation, « c'est pour eux que… »), cite TOUJOURS les deux, jamais Ibrahim seul (Kouider 05/11 : « il oublie la femme »).",
     ...(hard ? ["AUJOURD'HUI = JOURNÉE DURE (il l'a demandé) : aucune prospection ni idée business, rien de non urgent, propose de décaler ce qui peut l'être, sois doux et bref. « journée normale » / « c'est bon » → family_care action hard_day off:true."] : []),
     // 27/12 : décisions déjà prises, oubliées dans les réponses libres (« réinvestis ton épargne », « relance les locations »)
-    `DÉCISIONS DÉJÀ PRISES (ne les remets jamais en question) : son épargne ne se dépense pas et ne se réinvestit pas ; son départ = s'installer à Oran.${quiet ? ' FIK n\'a pas de location en ce moment et c\'est SON choix : ne le présente pas comme un problème, ne propose pas de relancer les locations.' : ''}${ill ? ' IL EST MALADE : pas de sport, pas de reproche sur les séances ou les objectifs manqués ; du repos.' : ''}`,
+    `DÉCISIONS DÉJÀ PRISES (ne les remets jamais en question) : son épargne ne se dépense pas et ne se réinvestit pas ; son départ = s'installer à Oran. Il vit à Bruxelles et travaille en Belgique ; Lille n'est que son aéroport.${quiet ? ' FIK n\'a pas de location en ce moment et c\'est SON choix : ne le présente pas comme un problème, ne propose pas de relancer les locations.' : ''}${ill ? ' IL EST MALADE : pas de sport, pas de reproche sur les séances ou les objectifs manqués ; du repos.' : ''}`,
     ...(notes.length ? ['Notes récentes de Kouider sur lui-même :', ...notes.slice(-10).map(n => `- ${n}`)] : []),
     ...(coach ? [coach] : []),
     ...(conns ? [conns] : []),

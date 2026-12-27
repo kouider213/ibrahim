@@ -6820,6 +6820,7 @@ async function getTravelTimeTool(input: Record<string, unknown>, sessionId?: str
   }
 
   const result = await getTravelTime(originLat, originLng, destination, arrivalTime);
+  if (result.error && !result.travel_time_minutes) return `❌ Je n'arrive pas à trouver ce lieu ou le trajet : ${result.error}. Lien pour ouvrir quand même : ${result.waze_link}`;   // 27/12 : « 0 min, 0 km »
 
   const trafficEmoji = result.traffic === 'heavy' ? '🔴' : result.traffic === 'light' ? '🟢' : result.traffic === 'unknown' ? '⚪' : '🟡';
   const lines = [

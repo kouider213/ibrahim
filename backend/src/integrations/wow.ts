@@ -78,7 +78,7 @@ export async function parkmeterTool(input: Record<string, unknown>): Promise<str
   if (action === 'cancel') { await kvPut(PARK_KEY, null); return '✅ Parcmètre oublié.'; }
   if (action === 'status') {
     const p = await kvJson<Park | null>(PARK_KEY, null);
-    if (!p || p.until < Date.now() - 3600_000) return 'Pas de parcmètre en cours.';
+    if (!p || p.until < Date.now() - 3600_000) return `Pas de parcmètre en cours. ${await (await import('./gps-life.js')).parkingText()}`;
     const pos = await myPos(15);
     const w = pos ? await walkMin(pos, p) : null;
     return `🅿️ Payé jusqu'à ${hm(p.until)} (${Math.round((p.until - Date.now()) / 60_000)} min).${w != null ? ` Tu es à ${w} min à pied de ta voiture → pars au plus tard à ${hm(p.until - (w + 3) * 60_000)}.` : ''}`;
@@ -87,6 +87,9 @@ export async function parkmeterTool(input: Record<string, unknown>): Promise<str
   const hhmm = String(input['until'] ?? '').replace('h', ':');
   const { date } = localNow();
   const until = /^\d{1,2}:\d{2}$/.test(hhmm) ? (await import('./morning-routine.js')).localTs(date, hhmm.padStart(5, '0')) : min > 0 ? Date.now() + min * 60_000 : 0;
+  // 27/12 : « je me suis garé rue X, étage -2 » sans durée → on retient l'endroit au lieu de refuser
+  const place = String(input['place'] ?? '').trim(), note = String(input['note'] ?? '').trim();
+  if (!until && (place || !input['until'])) return (await import('./gps-life.js')).rememberParking(place, note);
   if (!until || until < Date.now()) return '❌ Dis-moi combien de temps tu as payé (« 2 h ») ou jusqu\'à quelle heure.';
   // La voiture : position actuelle (il vient de payer à côté) sinon la dernière voiture garée notée
   const here = await myPos(15);

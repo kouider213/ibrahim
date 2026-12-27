@@ -1,5 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import './services/numSpace.ts';
 import './index.css';
 import { forceTheme } from './services/theme.ts';
 forceTheme('dark');

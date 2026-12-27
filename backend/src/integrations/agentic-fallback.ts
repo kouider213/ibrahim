@@ -12,6 +12,7 @@
  *      (les noms changent tous les mois), sautés 15 min sur quota/panne
  *   4. OpenAI gpt-4o (payant — dernier recours si crédits restants)
  */
+import { intentTools } from './tool-intents.js';
 import { ruleText } from './rental-rules.js';
 import { backgroundJob } from './bg-context.js';
 import { cleanModelText } from '../utils/clean-text.js';
@@ -328,6 +329,9 @@ const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u
 
 export function pickFallbackTools(tools: Anthropic.Tool[], userText: string, max: number): Anthropic.Tool[] {
   if (tools.length <= max) return tools;
+  // 27/12 : ses mots à lui (les blocs [notifications…] ajoutés devant faisaient choisir les outils des notifications), puis le sens (tool-intents.ts)
+  const mine = ownWords(userText); if (mine.length >= 12) userText = mine;
+  const meant = intentTools(userText);
   const words = [...new Set(norm(userText).split(/[^a-z0-9]+/).filter(w => w.length >= 4))].map(w => w.slice(0, 6));
   const hays  = new Map(tools.map(t => [t.name, norm(`${t.name.replace(/_/g, ' ')} ${t.description ?? ''}`)]));
   // Mot rare = signal fort (« sport »), mot présent partout = bruit (« pour », « être », « comme »)
@@ -335,7 +339,7 @@ export function pickFallbackTools(tools: Anthropic.Tool[], userText: string, max
   const score = (t: Anthropic.Tool) => {
     const hay = hays.get(t.name) ?? '';
     const must = MUST_TOOLS.indexOf(t.name);
-    return words.filter(w => hay.includes(w)).reduce((a, w) => a + Math.max(0, weight.get(w) ?? 0), 0) * 2 + (must >= 0 ? 3 - must / MUST_TOOLS.length : 0);
+    return words.filter(w => hay.includes(w)).reduce((a, w) => a + Math.max(0, weight.get(w) ?? 0), 0) * 2 + (must >= 0 ? 3 - must / MUST_TOOLS.length : 0) + (meant.has(t.name) ? 100 + meant.get(t.name)! : 0);
   };
   return tools
     .map((t, i) => ({ t, s: score(t), i }))

@@ -286,12 +286,24 @@ async function prospectsAround(p: { lat: number; lng: number }): Promise<void> {
 
 // ── Lecture (outils) ─────────────────────────────────────────────────────────
 export async function parkingText(): Promise<string> {
-  const pk = await kvJson<{ lat: number; lng: number; at: number; how: string } | null>(PARKING, null);
+  const pk = await kvJson<{ lat: number; lng: number; at: number; how: string; said?: string } | null>(PARKING, null);
   if (!pk) return 'Je n\'ai pas de position de voiture garée. Avec le Raccourci CarPlay, je la note à chaque fois que tu coupes le moteur.';
-  const name = await placeName(pk);
+  const name = pk.said ?? await placeName(pk);
   const { queueTelegramLocation } = await import('../notifications/tg-outbox.js');
   await queueTelegramLocation(pk.lat, pk.lng, '🚗 Ta voiture', name).catch(() => {});
-  return `🚗 Garé ${localNow(pk.at).date === localNow().date ? 'aujourd\'hui' : `le ${localNow(pk.at).date.slice(5)}`} à ${localNow(pk.at).hhmm} — ${name}${pk.how === 'carplay' ? '' : ' (déduit du GPS)'}.\nPoint envoyé sur Telegram. À pied : https://www.google.com/maps/dir/?api=1&destination=${pk.lat},${pk.lng}&travelmode=walking`;
+  return `🚗 Garé ${localNow(pk.at).date === localNow().date ? 'aujourd\'hui' : `le ${localNow(pk.at).date.slice(5)}`} à ${localNow(pk.at).hhmm} — ${name}${pk.how === 'carplay' || pk.how === 'dit' ? '' : ' (déduit du GPS)'}.\nPoint envoyé sur Telegram. À pied : https://www.google.com/maps/dir/?api=1&destination=${pk.lat},${pk.lng}&travelmode=walking`;
+}
+/** Il dit où il est garé (adresse, étage, repère) : retenu avec ses mots, point GPS si l'adresse est trouvée, sinon sa position actuelle. */
+export async function rememberParking(place: string, note = ''): Promise<string> {
+  const { geocodeAddress } = await import('./maps.js');
+  const key = process.env['GOOGLE_MAPS_API_KEY'];
+  const { getLocation } = await import('./location.js');
+  const here = await getLocation('kouider').catch(() => null);
+  const at = place && key ? await geocodeAddress(here?.city && !place.toLowerCase().includes(here.city.toLowerCase()) ? `${place}, ${here.city}` : place, key).catch(() => null) : null;
+  const pos = at ?? here, said = [place, note].filter(Boolean).join(' · ');
+  if (!pos) return '❌ Je n\'ai ni l\'adresse ni ta position : dis-moi la rue, ou partage ta position en direct sur Telegram.';
+  await kvPut(PARKING, { lat: pos.lat, lng: pos.lng, at: Date.now(), how: 'dit', ...(said ? { said } : {}) });
+  return `✅ Noté : ta voiture est garée ${said ? `« ${said} »` : 'là où tu es maintenant'}. Demande-moi « où je suis garé » pour y revenir. Si c'est payant, dis-moi jusqu'à quelle heure et je te préviens.`;
 }
 export async function setParking(lat: number, lng: number): Promise<void> { await kvPut(PARKING, { lat, lng, at: Date.now(), how: 'carplay' }); }
 

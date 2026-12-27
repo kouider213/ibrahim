@@ -39,7 +39,7 @@ const ORAN_LANDMARKS: Record<string, { lat: number; lng: number; label: string }
   'bruxelles':         { lat: 50.8503, lng: 4.3517,  label: 'Bruxelles' },
 };
 
-async function geocodeAddress(address: string, apiKey: string): Promise<{ lat: number; lng: number; label: string } | null> {
+export async function geocodeAddress(address: string, apiKey: string): Promise<{ lat: number; lng: number; label: string } | null> {
   // Use address as-is — do NOT append country context (breaks international addresses like Brussels)
   const url = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(address)}&key=${apiKey}`;
   try {
