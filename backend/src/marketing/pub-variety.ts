@@ -96,7 +96,7 @@ export function nextTheme(used: string[], rnd: () => number = Math.random): (typ
 }
 
 // ── Les cinq formats écrits par le code ──
-const END = 'Réserve sur fik conciergerie point com.';
+export const END = 'Réserve sur fik conciergerie point com.';
 const short = (n: string) => n.replace(/\s*[—-]\s*mariage$/i, '').replace(/\b(essence|diesel)\b/gi, '').replace(/\s+/g, ' ').trim();
 const spoken = (n: string) => short(n).replace(/\bi10\b/i, 'i 10').replace(/\bCLS\b/, 'C L S');
 const label = (c: VCar) => { const s = short(c.name).toUpperCase(); return (c.seats ?? 5) >= 7 && !/PLACES/.test(s) ? `${s} ${c.seats} PLACES` : s; };
@@ -125,7 +125,7 @@ function duel(cars: VCar[], rnd: () => number): VScene[] | null {
   if (!out.length) return null;
   return [...out, { k: 'cta', type: 'cta', nums: true, cars: out.flatMap(o => [(o.a as string[])[0], (o.b as string[])[0]]), l1: 'TON NUMÉRO', l2: 'EN COMMENTAIRE', say: `Mets ton numéro en commentaire ! ${END}` }];
 }
-const carLine = (c: VCar): string => {
+export const carLine = (c: VCar): string => {
   const auto = /auto/i.test(c.transmission ?? '');
   const l = [auto ? 'Boîte automatique' : '', (c.seats ?? 0) >= 7 ? `${c.seats === 9 ? 'neuf' : 'sept'} places` : '', /citadine/i.test(c.category) ? 'facile à garer à Oran' : /suv/i.test(c.category) ? 'haute et confortable sur la route' : /familiale/i.test(c.category) ? 'de la place pour les valises' : 'elle fait tourner les têtes'].filter(Boolean);
   const s = l.join(', '); return `${s.charAt(0).toUpperCase()}${s.slice(1)}.`;
@@ -175,7 +175,7 @@ const CAPS: Record<string, string> = {
 export function codeScript(format: string, cars: VCar[], cond: Cond, look: Look, wish = '', rnd: () => number = Math.random): VScript | null {
   if (!cars.length) return null;
   const w = plain(wish), car = cars.find(c => { const s = plain(short(c.name)); return s.length >= 3 && w.includes(s); }) ?? pick(cars.slice(0, 6), rnd);
-  const scenes = format === 'duel' ? duel(cars, rnd) : format === 'devine' ? devine(car, rnd) : format === 'mythe' ? mythe(cond, cars, rnd) : format === 'billet' ? billet(car, rnd) : format === 'mots' ? mots(cond, car, rnd) : null;
+  const scenes = format === 'duel' ? duel(cars, rnd) : format === 'devine' ? [car, ...shuffle(cars, rnd)].reduce<VScene[] | null>((r, c) => r ?? devine(c, rnd), null) : format === 'mythe' ? mythe(cond, cars, rnd) : format === 'billet' ? billet(car, rnd) : format === 'mots' ? mots(cond, car, rnd) : null;
   if (!scenes) return null;
   const cta = scenes[scenes.length - 1]!;
   cta['foot'] = pubFoot(cond); cta['bg'] ??= `car:${car.id}`; if (cta['look'] === undefined && look.end) cta['look'] = look.end;

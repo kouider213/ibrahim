@@ -1,3 +1,8 @@
+## 2026-12-27 (11) — Votes du duel TikTok, page Ramadan et Aïd, styles de pub débloqués
+- **Bug** : `createMgPub` refusait toute pub de moins de 4 scènes → duel, devine, billet et mots géants ne sortaient jamais (les essais passaient à côté de ce contrôle). « Devine » échouait aussi avec l'i10. Corrigé, vérifié par le vrai chemin.
+- **Votes du duel** (`marketing/duel-votes.ts`, kv `pub:duels`) : « 2 », « le 4 », « 1 et 3 », « team jogger » en commentaire = vote compté sans message Telegram. 48 h après, avec au moins 3 votants et une gagnante claire → proposition de la pub « Vous avez choisi ». Telegram : « résultat du duel », « fais la pub du résultat ». Jamais de votes inventés.
+- **Site** (autolux-location efdd458) : `/location-voiture-ramadan-aid-oran`, 4 langues ; une fête passée disparaît seule.
+
 ## 2026-12-27 (10) — Arabe et anglais écrits à la main partout sur le site
 - **Site** (autolux-location 705d637) : `lib/long-dict.js` = conditions générales, confidentialité, mentions légales et 16 descriptions de voitures, ligne par ligne ; plus aucun texte de ces pages au traducteur automatique. Date et puces corrigées en arabe.
 - **Pubs** : Jogger = 5 places partout (la liste de secours disait 7) ; le rédacteur reçoit le vrai nombre de places de chaque voiture. Duel, vrai/faux et devine : les trois styles validés par Kouider.

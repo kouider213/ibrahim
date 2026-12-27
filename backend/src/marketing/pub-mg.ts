@@ -9,7 +9,8 @@
 // 3. SA PUB à lui (sa musique) : Telegram (« ma pub », ou n'importe quelle vidéo quand il a dit « je t'envoie ma pub ») ou page
 //    MONTAGE → même suite qu'une pub de Dzaryx : légende, choix publier maintenant / au meilleur moment / non, suivi des vues.
 import { ORIGIN, type Cond } from '../integrations/agencies-core.js';
-import { CODE_FORMATS, codeScript, mechText, nextLook, nextTheme, pickFormat, rankMechanics, type Look, type VCar } from './pub-variety.js';
+import { CODE_FORMATS, END, carLine, codeScript, mechText, nextLook, nextTheme, pickFormat, rankMechanics, type Look, type VCar } from './pub-variety.js';
+import { RESULT_ASK, rememberDuel, resultScript } from './duel-votes.js';
 import { claimsNow, currentCond, pubFoot, trueAdvantages } from './pub-cond.js';
 import { randomUUID } from 'crypto';
 import { askJson } from '../integrations/pro-doc.js';
@@ -76,6 +77,7 @@ const FORMATS = [
   { id: 'devine', name: 'Devine la voiture', how: 'gros plan mystère, compte à rebours 3-2-1, puis la voiture se dévoile' },
   { id: 'mythe', name: 'Vrai ou faux', how: 'trois idées reçues sur la location, un tampon VRAI ou FAUX tombe à chaque fois' },
   { id: 'billet', name: 'Carte d\'embarquement', how: 'la liste du voyageur se coche… il manque la voiture' },
+  { id: 'resultat', name: 'Résultat du duel', how: 'la gagnante des votes en commentaire (duel-votes.ts), seulement avec de vrais votes' },
   { id: 'mots', name: 'Mots géants', how: 'texte plein écran au rythme de la voix, sans décor, puis la voiture' },
 ];
 
@@ -86,7 +88,7 @@ const FORMATS = [
  */
 export const SHORT_WORDS = 34;
 /** Tirés au hasard quand il ne demande rien : ceux qui tiennent en 4-5 scènes (3 raisons, vitrine et histoire = plus longs, sur demande ou idée choisie). */
-const SHORT_FORMATS = FORMATS.filter(f => !['raisons', 'vitrine', 'histoire'].includes(f.id));
+const SHORT_FORMATS = FORMATS.filter(f => !['raisons', 'vitrine', 'histoire', 'resultat'].includes(f.id));
 const LOOK_KEY = 'pub:mg:look';
 const wordsOf = (l: Array<{ say: string }>) => l.reduce((n, x) => n + x.say.split(/\s+/).filter(Boolean).length, 0);
 export const wantsLong = (idea: string, format = ''): boolean => /^(vitrine|histoire)$/.test(format)
@@ -365,8 +367,16 @@ export async function createMgPub(input: Record<string, unknown>, actor = 'kouid
   const busy = (await listStudioJobs().catch(() => ({ jobs: [] as StudioJob[] }))).jobs
     .find(j => j.remote && !['done', 'error'].includes(j.status) && Date.now() - Date.parse(j.createdAt) < 45 * 60_000);
   if (busy && input['force'] !== true) return `⏳ La pub « ${busy.title} » est déjà en fabrication : je te l'envoie dès qu'elle est prête. Pour en lancer une 2e quand même, dis « fais une autre pub ».`;
-  const { script, concept, fmt, idea } = await writeScript(input);
-  if (script.scenes.length < 4) return '❌ Le script de la pub est raté (trop court). Réessaie (« crée la pub »).';
+  let ready: Awaited<ReturnType<typeof writeScript>> | undefined;
+  if (String(input['pub_format'] ?? '') === 'resultat' || RESULT_ASK.test(String(input['idea'] ?? ''))) {   // 27/12 : la gagnante du duel
+    await loadFleetCars();
+    const { cond } = await currentCond(), s = await resultScript(CAR_INFO, carLine, END, pubFoot(cond));
+    if (typeof s === 'string') return `🗳️ ${s}`;
+    ready = { script: s, fmt: FORMATS.find(x => x.id === 'resultat')!, idea: '' };
+  }
+  const { script, concept, fmt, idea } = ready ?? await writeScript(input);
+  // 27/12 : duel, devine, billet et mots géants ont 3 scènes, exprès : « moins de 4 = raté » les bloquait tous
+  if (script.scenes.length < (CODE_FORMATS.includes(fmt.id) ? 2 : 4)) return '❌ Le script de la pub est raté (trop court). Réessaie (« crée la pub »).';
   const now = new Date().toISOString();
   const job: StudioJob = { id: randomUUID().slice(0, 8), planId: 'pub', title: script.title, model: 'gratuit', status: 'montage', remote: true,
     step: '🖥️ Voix + animation sur le serveur…', progress: 10, estimateUsd: 0, costUsd: 0, shotsDone: 0, shotsTotal: script.scenes.length,
@@ -378,6 +388,7 @@ export async function createMgPub(input: Record<string, unknown>, actor = 'kouid
     .catch(e => ({ ok: false, error: e instanceof Error ? e.message : String(e) }));
   if (!r.ok) { Object.assign(job, { status: 'error', step: 'Échec', error: r.error }); await saveJob(job); return `❌ Pas pu lancer la fabrication : ${r.error ?? 'erreur'}.`; }
   await rememberPub(script, concept?.format ?? fmt.id);
+  await rememberDuel(job.id, job.title, script.scenes).catch(() => {});
   await rememberCars(script);
   return `🎬 C'est parti : pub « ${script.title} » (style : ${fmt.name}, voix naturelle). Prête dans 10 à 15 min sur Telegram, avec les boutons pour la publier au meilleur moment.\nElle commence par : « ${script.scenes[0]!.say} »`;
 }

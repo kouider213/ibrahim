@@ -27,6 +27,8 @@ export function ttIsDemande(it: TtItem): boolean {
 export async function onTtNew(it: TtItem): Promise<void> {
   if (!it?.name || /^fik[_ ]?conciergerie$/i.test(it.name.trim())) return;
   if (await isIgnoredChat('tiktok', it.name).catch(() => false)) return;   // 08/12 « Sirine » supprimée par Kouider
+  // 27/12 : « 2 » sous une pub duel = un vote, compté en silence (avant : un message Telegram à valider pour chaque chiffre)
+  if (it.kind === 'comment' && await import('../marketing/duel-votes.js').then(m => m.takeVote(it.name, it.text)).catch(() => false)) return;
   // 06/12 Kouider : un commentaire qui n'est pas une demande (« Les meilleures ! très sérieux », 👍) → on le remercie quand même, comme sur l'app
   if (it.kind === 'comment' && !ttIsDemande(it)) {
     if (it.backfill || !it.text.trim() || !it.video) return;

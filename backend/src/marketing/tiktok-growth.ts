@@ -457,6 +457,7 @@ const RESULTS = 'tt:pub:results';
 export async function pubResults(): Promise<PubResult[]> { try { return JSON.parse((await kvGet(RESULTS)) ?? '[]') as PubResult[]; } catch { return []; } }
 
 export async function jobPubFollowUp(): Promise<void> {
+  await import('./duel-votes.js').then(m => m.offerDuelResult()).catch(e => console.warn('[duel] résultat', e));
   const { postedPubIds, pubHistory } = await import('./tiktok-pub.js');
   const res = await pubResults();
   const posted = (await postedPubIds()).filter(p => p.id && Date.now() - Date.parse(p.at) < 8 * 86_400_000);

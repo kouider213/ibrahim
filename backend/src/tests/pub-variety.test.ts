@@ -17,6 +17,7 @@ for (let i = 0; i < 400; i++) for (const f of CODE_FORMATS) {
   for (const x of s.scenes) for (const cue of [...((x['cues'] as string[]) ?? []), ...((x['rows'] as string[][]) ?? []).map(r => r[1]!)]) assert.ok(w(x.say).some(y => y.includes(cue)), `repère « ${cue} » absent de « ${x.say} »`);
   if (/automatique/i.test(all)) { const v = cars.find(y => y.id === s.scenes[0]!['car'])!; assert.match(v.transmission!, /auto/i, `${v.name} n'est pas automatique`); }
 }
+for (const only of ['i10', 'Clio 4 Diesel']) for (let i = 0; i < 30; i++) assert.ok(codeScript('devine', [c(only, 'citadine'), c('Creta', 'SUV')], ORIGIN, nextLook(null, rnd), only, rnd), `devine impossible avec ${only}`);   // « i10 » : nom trop court pour un repère
 assert.ok(n > 1900, `scripts ratés : ${n}`); assert.ok(texts.size > 120, `pas assez varié : ${texts.size}`);
 // les conditions changent → la pub ne ment pas
 const strict = { ...ORIGIN, deposit: 300, km_day: 200, insurance: 'none' as const };
