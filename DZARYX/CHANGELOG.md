@@ -1,3 +1,11 @@
+## 2026-12-27 (2) — Contrôle général : mémoire du serveur, messages maladroits, chiffres du site
+- **PC cloud** : l'onglet du code QR TikTok restait ouvert (2,2 Go en une nuit) → refermé après la connexion. Reconnexion par QR = les 3 essais automatiques repartent à zéro (avant : bloqués pour toujours).
+- **watchdog.py** : moins de 300 Mo libres pendant 10 min → un message Telegram, une fois par jour au plus.
+- **Conscience** : plus de « 8 h sans message » avant 10 h (la nuit n'est pas un silence), plus de note « énergie 4/10 ». Ses conseils = un seul type pour « stop » ; les urgences (🚨) passent toujours.
+- **Le point** : un message « regroupé » arrivé après 21h15 était jeté avant le point de 12h30.
+- **Site** : le parcours compte les mêmes visiteurs que le total (« 5 visiteurs → 6 ont regardé une voiture »).
+- **Démarchage** : 19 recherches de plus et jusqu'à 3 tentatives supplémentaires par jour (réserve tombée à 0).
+
 ## 2026-12-27 — Veille hebdo : répondre à UN message, couper les messages inutiles, atelier qui attend la limite
 - **Répondre à un message précis** (idée Hermes Agent 1.1) : tgcall joint `replyTo` (texte, passage sélectionné, date ; la photo aussi si c'est une question). `reply-to.ts` : le cerveau sait de quel message il parle ; « oui », « non », « 1 » à « 4 » ne visent que ce message. Avant, un « oui » posé sur un vieux message partait au dernier client en attente. Autre client que celui en attente : la réponse est remontrée, rien ne part sans un 2e « oui ».
 - **Couper un type de message** (idée OpenClaw) : répondre « stop » dessus = plus jamais, « regroupe » = rangé dans « Le point », « quels messages tu as coupés », « remets le message … ». Clients, paiements, alertes, santé et appels jamais coupés. Dimanche soir, dans « Le point », les types jamais répondus en 14 jours (à partir du 10/01, le temps de compter). `msg-tri.ts`, test `reply-tri.test.ts`.

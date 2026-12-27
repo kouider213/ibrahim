@@ -64,7 +64,7 @@ export async function queueTelegramMessage(text: string, image?: string, actor =
   if (actor === 'kouider') {   // 27/12 : type de message que Kouider a coupé ou rangé lui-même (msg-tri.ts)
     const mode = await import('../integrations/msg-tri.js').then(m => m.choiceFor(text)).catch(() => null);
     if (mode === 'off') { console.log(`[msg-tri] coupé par Kouider : ${text.slice(0, 50)}`); return; }
-    if (mode === 'digest' && !image && !file) { await (await import('./digest.js')).addToDigest(text); return; }
+    if (mode === 'digest' && !image && !file) { await (await import('./digest.js')).addToDigest(text, true); return; }
   }
   if (actor === 'kouider' && !bypassDigest && !image && !file) {   // tri anti-bruit (digest.ts)
     const { routeOf, addToDigest, addToMorning } = await import('./digest.js');

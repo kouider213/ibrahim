@@ -76,18 +76,25 @@ const TARGETS: Array<{ segment: ProspectSegment; label: string; abroad?: boolean
   { segment: 'entreprise', label: 'entreprises qui envoient des employés, techniciens ou expatriés en mission à Oran/Arzew/Béthioua (besoin : logement + voitures pour leurs équipes)', queries: [
     'entreprise pétrole gaz Arzew contact email', 'société ingénierie chantier Oran contact email',
     'entreprise étrangère filiale Oran Algérie contact', 'zone industrielle Béthioua Arzew société contact email',
-    'bureau d\'études international Algérie Oran contact email', 'entreprise BTP étrangère projet Oran contact' ] },
+    'bureau d\'études international Algérie Oran contact email', 'entreprise BTP étrangère projet Oran contact',
+    // 27/12 : réserve tombée à 0 (5, puis 3, puis 1 mail par jour), les mêmes recherches ne donnaient plus que des sociétés déjà connues
+    'société maintenance industrielle Hassi Ameur Oran contact email', 'sous-traitant automobile Tafraoui Oran contact email', 'laboratoire pharmaceutique Oran contact email',
+    'société énergie solaire Oran contact email', 'transport logistique port Oran contact email', 'cabinet conseil audit Oran contact email' ] },
   { segment: 'agence_voyage', label: 'agences de voyage et tour-opérateurs qui envoient des voyageurs à Oran (ils vendent nos packs logement + voiture à leurs clients)', queries: [
     'agence de voyage Oran séjour contact email', 'tour opérateur Algérie séjours Oran email contact',
-    'agence voyage omra tourisme Alger contact email' ] },
+    'agence voyage omra tourisme Alger contact email',
+    'agence de voyage Tlemcen contact email', 'agence de voyage Constantine séjour Oran contact email', 'agence tourisme Mostaganem contact email' ] },
   { segment: 'agence_voyage', abroad: true, label: 'agences de voyage en France spécialisées Algérie (diaspora, vacances d\'été à Oran)', queries: [
     'agence de voyage spécialiste Algérie Paris contact email', 'agence voyage Algérie Marseille contact email',
-    'agence voyage Oran depuis Lyon Marseille contact email' ] },
+    'agence voyage Oran depuis Lyon Marseille contact email',
+    'agence de voyage Algérie Lille contact email', 'agence de voyage Algérie Toulouse contact email', 'agence de voyage Algérie Saint-Denis contact email' ] },
   { segment: 'organisme', label: 'organismes qui font venir des visiteurs à Oran : organisateurs de séminaires et salons, universités et colloques, ONG, consulats', queries: [
     'organisateur séminaire congrès Oran contact email', 'salon professionnel Oran organisateur contact email',
-    'université Oran colloque international contact email', 'agence événementielle Oran contact email' ] },
+    'université Oran colloque international contact email', 'agence événementielle Oran contact email',
+    'clinique privée Oran patients étrangers contact email', 'club sportif Oran tournoi international contact email', 'festival Oran organisation contact email', 'école supérieure Oran contact email' ] },
   { segment: 'organisme', abroad: true, label: 'associations de la diaspora algérienne en France (membres qui viennent à Oran l\'été)', queries: [
-    'association franco-algérienne Oran contact email', 'association diaspora algérienne Lyon contact email' ] },
+    'association franco-algérienne Oran contact email', 'association diaspora algérienne Lyon contact email',
+    'association algériens Marseille contact email', 'association culturelle algérienne Lille contact email', 'association étudiants algériens France contact email', 'chambre de commerce algéro-française contact email' ] },
   { segment: 'loueur_voitures', partner: true, label: 'loueurs de voitures à Oran (PARTENAIRES : sous-location en haute saison, échange de clients)', queries: [
     'location voiture Oran agence contact email', 'location de voiture aéroport Oran contact email' ] },
   { segment: 'autre', partner: true, label: 'agences immobilières, résidences et appart-hôtels à Oran (PARTENAIRES : logements pour nos clients)', queries: [
@@ -136,6 +143,8 @@ async function discoverProspects(wanted: number): Promise<number> {
     ...[0, 1].map(i => { const t = clients[(dayIdx * 2 + i) % clients.length]!; return { target: t, query: pickQ(t, i) }; }),
     (() => { const t = partners[dayIdx % partners.length]!; return { target: t, query: pickQ(t, 2) }; })(),
     { target: SIGNALS, query: SIGNALS.queries[dayIdx % SIGNALS.queries.length]! },
+    // 27/12 : pas assez trouvé (la boucle s'arrête dès que « wanted » est atteint) → jusqu'à 3 recherches de plus chez les autres clients
+    ...[2, 3, 4].map(i => { const t = clients[(dayIdx * 2 + i) % clients.length]!; return { target: t, query: t.queries[(dayIdx + i) % t.queries.length]! }; }),
   ];
 
   let added = 0;

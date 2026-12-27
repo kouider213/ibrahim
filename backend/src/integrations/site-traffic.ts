@@ -68,14 +68,17 @@ export async function dayTraffic(offsetDays = 0): Promise<DayTraffic> {
   const step = { car: new Set<string>(), resa: new Set<string>(), sent: new Set<string>(), contact: new Set<string>() };
   const engaged = new Set<string>();
   let pageCount = 0;
+  // Signal « engaged » envoyé par le site depuis le 24/10 : s'il existe ce jour-là, seuls les vrais gestes humains comptent.
+  // 27/12 : les visites sans geste étaient retirées du total mais pas du parcours (« 5 visiteurs → 6 ont regardé une voiture »).
+  const sidOf = (v: View): string => v.session_id ?? v.ip_hash ?? v.created_at;
+  for (const v of views) if (v.page === '#event:engaged' && kind(v) === 'visiteur') engaged.add(sidOf(v));
   for (const v of views) {
-    const k = kind(v), sid = v.session_id ?? v.ip_hash ?? v.created_at;
+    const k = kind(v), sid = sidOf(v);
     const ev = v.page?.startsWith('#event:') ? v.page.slice(7) : null;   // évènement envoyé par le site (lib/tracker.js)
     if (!ev) (sessions[k] ?? sessions.inconnu).add(sid);
-    if (k !== 'visiteur') continue;
+    if (k !== 'visiteur' || (engaged.size && !engaged.has(sid))) continue;
     if (ev) {
-      if (ev === 'engaged') engaged.add(sid);
-      else if (/reservation_complete|import_order|lead/.test(ev)) step.sent.add(sid);
+      if (/reservation_complete|import_order|lead/.test(ev)) step.sent.add(sid);
       else if (/whatsapp_click|phone_click|contact/.test(ev)) step.contact.add(sid);
       continue;
     }
@@ -89,7 +92,6 @@ export async function dayTraffic(offsetDays = 0): Promise<DayTraffic> {
     if (v.country) bump(countries, v.country);
     bump(sources, sourceOf(v.referrer, v.page));
   }
-  // Signal « engaged » envoyé par le site depuis le 24/10 : s'il existe ce jour-là, seuls les vrais gestes humains comptent
   const passive = engaged.size ? [...sessions.visiteur].filter(sid => !engaged.has(sid)).length : 0;
   return {
     passive,

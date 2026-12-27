@@ -155,6 +155,8 @@ async def _scan(emit, first: bool) -> None:
             _STATE['logged'] = False
             log.warning('TikTok non connecté (%s)', st.get('href'))
             return
+        if _login_mem().get('fails'):   # 27/12 : reconnecté par code QR ou à la main → les 3 essais automatiques repartent à zéro (sinon bloqués pour toujours)
+            LOGIN_FILE.write_text(json.dumps({**_login_mem(), 'fails': 0}))
         if _STATE.get('logged') is not True:      # remet « connecté » une fois (sinon le dernier « 0 » restait)
             _STATE['logged'] = True
             await emit('cloud:tt_state', {'logged_in': True})
@@ -852,6 +854,14 @@ async def _auto_login(manual: bool = False) -> str | None:
     return why
 
 
+def _close(p: Page) -> None:
+    """27/12 : la page du code QR, restée ouverte, se rafraîchit sans fin et avait pris 2,2 Go de mémoire en une nuit."""
+    try:
+        cdp_json(f'/json/close/{p.target}')
+    except Exception:
+        pass
+
+
 async def _connect(emit, rounds: int = 4, send=_telegram) -> bool:
     """Un code vit ~60 s : on en envoie un neuf à chaque expiration (4 au plus), et on s'arrête dès que TikTok est connecté."""
     async with LOCK:
@@ -887,6 +897,7 @@ async def _connect(emit, rounds: int = 4, send=_telegram) -> bool:
                             await emit('cloud:tt_state', {'logged_in': True})
                             send('✅ TikTok est reconnecté. Je relis tes messages et tes commentaires.')
                             log.info('TikTok reconnecté par code QR')
+                            _close(p)
                             return True
                     if st.get('verify') or st.get('scanned'):
                         if st.get('verify') and not asked:
@@ -899,6 +910,8 @@ async def _connect(emit, rounds: int = 4, send=_telegram) -> bool:
                 if asked:
                     break
             send('⌛ TikTok n\'est toujours pas connecté. Quand tu es prêt, dis « connecte TikTok » et je renvoie des codes neufs.')
+            if not asked:   # vérification en cours : il peut encore finir sur MON PC
+                _close(p)
             return False
 
 

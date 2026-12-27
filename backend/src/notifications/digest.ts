@@ -124,14 +124,14 @@ Réponds UNIQUEMENT avec le texte à lire.` }).catch(() => null);
   return true;
 }
 
-interface Item { at: number; text: string }
+interface Item { at: number; text: string; keep?: boolean }   // keep = rangé par SON choix (« regroupe ») : jamais périmé avant le point suivant
 
 /** Range un message secondaire pour le prochain résumé (doublons app + Telegram fusionnés sur la 1re ligne). */
-export async function addToDigest(text: string): Promise<void> {
+export async function addToDigest(text: string, keep = false): Promise<void> {
   const items = JSON.parse((await kvGet(DIGEST_KEY).catch(() => null)) ?? '[]') as Item[];
   const head = text.trim().split('\n')[0]!.slice(0, 80);
   if (items.some(i => i.text.trim().split('\n')[0]!.slice(0, 80) === head)) return;
-  items.push({ at: Date.now(), text: text.trim().slice(0, 2200) });
+  items.push({ at: Date.now(), text: text.trim().slice(0, 2200), ...(keep ? { keep } : {}) });
   await kvSet(DIGEST_KEY, JSON.stringify(items.slice(-MAX_ITEMS)), 2 * 86_400);
 }
 
@@ -140,7 +140,7 @@ export async function jobDigest(): Promise<string> {
   // message du matin resté en attente (serveur redémarré pile à 7h30) → envoyé maintenant plutôt que perdu
   if (!inMorningWindow()) await jobMorningBundle().catch(() => '');
   // plus de 12 h = périmé (« demain » rangé hier soir) → jeté
-  const items = (JSON.parse((await kvGet(DIGEST_KEY).catch(() => null)) ?? '[]') as Item[]).filter(i => Date.now() - i.at < 12 * 3600_000);
+  const items = (JSON.parse((await kvGet(DIGEST_KEY).catch(() => null)) ?? '[]') as Item[]).filter(i => Date.now() - i.at < (i.keep ? 24 : 12) * 3600_000);
   await kvSet(DIGEST_KEY, '[]', 60);
   const midi = await import('../integrations/grand-coach.js').then(m => m.middayForDigest()).catch(() => '');
   // 27/12 : dimanche soir, les messages auxquels il ne répond jamais (msg-tri.ts) — dans ce point, jamais un message de plus

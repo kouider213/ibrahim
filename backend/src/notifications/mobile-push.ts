@@ -184,7 +184,7 @@ export function emitProactive(
     targetActor === 'kouider' ? import('../integrations/msg-tri.js').then(m => m.choiceFor(chatPayload)).catch(() => null) : null]).then(([enabled, dnd, choice]) => {
     if (choice) {   // 27/12 : type de message que Kouider a coupé ou rangé (msg-tri.ts) → historique de l'app seulement
       console.log(`[mobile-push] ${choice === 'off' ? 'coupé' : 'rangé'} par Kouider : ${chatPayload.slice(0, 50)}`);
-      if (choice === 'digest') void addToDigest(chatPayload).catch(() => {});
+      if (choice === 'digest') void addToDigest(chatPayload, true).catch(() => {});
       return;
     }
     if (!enabled) { console.log(`[mobile-push] type ${type} désactivé pour ${targetActor} — push sauté`); return; }

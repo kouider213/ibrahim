@@ -15,10 +15,13 @@ const MUTED = 'msg:muted', STATS = 'msg:kinds', ASK = 'msg:ask', DAY = 86_400_00
 const PROTECTED = /^(📲|📩|✉️|📧|🎵|💳|🚨|🕊️|💉|🩺|💊|🥤|📞|✈️|🛫|🛬|📸 Radar|🚓|🆕|✅|❌|✍️|🔐|🔘|🧪|📋 Le point|🔔 Pendant ton silence|🧹|🛠️|⏱|📱 Touche|🔕|🔔 (?!Relance)|⏰)|comprim|\bdemis?\b|wegovy|libert[ée]|whats ?app|nouvelle (demande|r[ée]servation)|paiement|pay[ée]r?\b|\bcaution|^⚠️ (?!Risque|D[ée]marchage)/iu;
 const HIS_REMINDER = /^(⏰|🔔 (?!Relance|Pendant))|\brappel\b.*(que tu|demand)/iu;
 
+const ADVICE = '🧠 Conseils spontanés';
 /** « 🔥 Belle affaire : Opel Corsa 2014 » → « 🔥 Belle affaire » : le type, sans ce qui change d'un jour à l'autre. '' = pas un type. */
 export function kindOf(text: string): string {
   const l = text.trim().split('\n')[0]!.replace(/[*_`#]/g, '').trim();
   if (!/^\p{Extended_Pictographic}/u.test(l)) return '';   // les messages automatiques commencent tous par un emoji
+  // Conseils de la Conscience : phrase écrite par l'IA, jamais deux fois la même → un seul type, sinon « stop » ne coupait que cette phrase-là (27/12)
+  if (/^🧠/u.test(l) && !/^🧠 (Tu as validé|Dans moins d'une heure|Autonomie|TA SEMAINE|MON ESPRIT|Aujourd'hui, pour l'instant|MÉMOIRE|CERVEAU|SOUVENIRS)/u.test(l)) return ADVICE;
   const emoji = /^\S+/.exec(l)![0].replace(/[\p{L}\p{N}].*$/u, '');
   for (const seg of l.slice(emoji.length).replace(/\([^)]*\)/g, ' ').split(/\s[—–-]\s|\s?:\s|[!?.]\s|«/)) {   // « 🍽️ 11h00 : c'est l'heure de manger » → le 1er morceau qui a des mots
     const w = seg.replace(/\b(lun|mar|mer|jeu|ven|sam|dim)(di|credi|dredi|edi|anche)?\b\.?/giu, ' ').replace(/\S*\d\S*/g, ' ').replace(/\s+/g, ' ').replace(/[\s:,;.!?…]+$/u, '').trim();

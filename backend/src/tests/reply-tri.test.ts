@@ -27,6 +27,16 @@ async function main(): Promise<void> {
   for (const t of ['📲 WhatsApp — Karim', '💳 À payer pour garder Dzaryx actif', '🚨 PROBLÈME', '🕊️ Bilan', '⚠️ TikTok s\'est déconnecté', '✅ Noté', '🎵 TikTok — Sam (message privé)']) assert.ok(isProtected(t), t);
   for (const t of ['🔥 Belle affaire : x', '🧘 1 minute pour ton dos', '⚠️ Risque — Grève', '📊 Business Intelligence']) assert.ok(!isProtected(t), t);
 
+  // 27/12 : conseils écrits par l'IA = un seul type ; les 🚨 passent toujours ; la nuit n'est pas un silence
+  assert.equal(kindOf('🧠 Kouider, 8 h sans message. Tu veux une note ?'), kindOf('🧠 Pense à relancer Sam avant midi.'));
+  assert.notEqual(kindOf('🧠 Tu as validé mes 5 dernières réponses'), kindOf('🧠 Pense à relancer Sam avant midi.'));
+  assert.ok(isProtected('🚨 Le client atterrit dans 20 min'));
+  const { clumsy } = await import('../integrations/conscience.js');
+  assert.ok(clumsy('famille', 'Kouider, 8 h sans message. Je garde une note ?', '07:07'));
+  assert.ok(clumsy('autre', 'Tu passes en mode famille avec une énergie à 4/10.', '15:00'));
+  assert.equal(clumsy('client', 'Le client arrive le 4/10 à 14h, réponds-lui.', '07:07'), null);
+  assert.equal(clumsy('nouvelles', 'Ça va depuis ce matin ?', '15:00'), null);
+
   const dos = '🧘 1 minute pour ton dos (debout depuis 2 h) :\n• Menton rentré';
   await noteKind(dos);
   assert.equal(await triTurn('stop'), null, '« stop » tout seul : pas pour nous');

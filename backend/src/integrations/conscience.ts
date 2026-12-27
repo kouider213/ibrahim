@@ -522,6 +522,13 @@ export async function snapshot(): Promise<Record<string, unknown>> {
   };
 }
 
+/** 27/12, 07h07 : « 8 h sans message […] énergie à 4/10 » alors qu'il dormait. La nuit n'est pas un silence, et jamais de note sur lui. */
+export function clumsy(kind: string, text: string, hhmm: string): string | null {
+  if (hhmm < '10:00' && (/nouvelles/i.test(kind) || /\d\s*h(eures?)?\s+sans\s+(message|nouvelle|m['’][ée]crire)/i.test(text))) return 'la nuit n\'est pas un silence';
+  if (/([ée]nergie|humeur|moral|stress|forme|fatigue)[^.!?\n]{0,25}\d\s*\/\s*10(?!\d)/i.test(text)) return 'note sur lui';
+  return null;
+}
+
 export async function jobConscience(): Promise<string> {
   const { hhmm, date } = localNow();
   await judgePast().catch(() => {});
@@ -610,6 +617,7 @@ export async function jobConscience(): Promise<string> {
   // Au travail d'après le GPS → pas d'alerte « retard » (il est déjà là où il doit être)
   if (where === 'work' && /retard|rdv/i.test(kind)) return 'tu (au travail)';
   if (urgency < 3 && (night || familyQuiet || todayN >= MAX_PER_DAY)) return 'tu (limite)';
+  if (urgency < 3) { const why = clumsy(kind, o.text, hhmm); if (why) return `tu (${why})`; }
   if (/nouvelles/i.test(kind) && log.some(n => /nouvelles/i.test(n.kind) && localNow(n.at).date === date)) return 'tu (nouvelles déjà prises aujourd\'hui)';
   if (/conseil/i.test(kind) && urgency < 3 && (todayN >= 4 || log.some(n => Date.now() - n.at < 3 * 3600_000) || where === 'work')) return 'tu (conseil : trop tôt)';
   if (urgency < 2 && (scores[kind] ?? 0) <= -3) return `tu (${kind} ignoré d'habitude)`;
@@ -620,8 +628,9 @@ export async function jobConscience(): Promise<string> {
   if (urgency < 3) { const why = await import('./topic-guard.js').then(t => t.alreadyCovered(o.text!)).catch(() => null); if (why) return `tu (${why})`; }
   log.push({ id: uid(), at: Date.now(), kind, text: o.text, urgency });
   await kvPut(LOG, log.slice(-200));
-  if (o.options?.length) await createDecision(`🧠 ${o.text}`, o.options.map(x => ({ label: x.label, tool: x.tool, input: x.input })));
-  else await tg(`🧠 ${o.text}`);
+  const icon = urgency === 3 ? '🚨' : '🧠';   // 🚨 = jamais coupé, même s'il a dit « stop » aux conseils (msg-tri.ts)
+  if (o.options?.length) await createDecision(`${icon} ${o.text}`, o.options.map(x => ({ label: x.label, tool: x.tool, input: x.input })));
+  else await tg(`${icon} ${o.text}`);
   if (urgency === 3 && !log.slice(0, -1).some(n => n.urgency === 3 && Date.now() - n.at < 6 * 3600_000)) {
     const { callOwner } = await import('../notifications/voice-call.js');
     await callOwner(o.text, 'kouider').catch(() => {});

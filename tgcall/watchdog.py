@@ -162,6 +162,27 @@ def watch_tg(st: dict, now: float, stamp: str, dry: bool) -> dict:
     return tg
 
 
+LOW_MB, LOW_MIN = 300, 10
+
+
+def mem_free() -> int:
+    for line in Path('/proc/meminfo').read_text().splitlines():
+        if line.startswith('MemAvailable:'):
+            return int(line.split()[1]) // 1024
+    return 10**6
+
+
+def watch_mem(st: dict, stamp: str, now: float, free: int, dry: bool) -> dict:
+    """27/12 : 325 Mo libres sur 8 Go et personne ne le savait. Sous 300 Mo pendant 10 min → un message, une fois par jour au plus."""
+    m = st.get('mem') or {'low': 0, 'told': 0}
+    m['low'] = m['low'] + 1 if free < LOW_MB else 0
+    if m['low'] >= LOW_MIN and now - m['told'] >= 86400:
+        drop(f'{stamp}-mem.txt', f'⚠️ La mémoire du serveur est presque pleine ({free} Mo libres). WhatsApp, TikTok ou Telegram peuvent se couper.\n'
+             'Demande à Claude Code : « libère la mémoire du serveur ».', dry)
+        m['told'] = now
+    return m
+
+
 def drop(name: str, text: str, dry: bool) -> None:
     """Écrit d'abord ailleurs puis déplace : tgcall ne lit jamais un fichier à moitié écrit."""
     if dry:
@@ -192,12 +213,13 @@ def main() -> None:
     err = check(url)
     db = watch_db(st, now, stamp, dry)
     st['db'] = db
+    st['mem'] = mem = watch_mem(st, stamp, now, mem_free(), dry)
 
     if err is None:
         if st.get('alerted_at'):
             mins = int((now - st['down_since']) / 60)
             drop(f'{stamp}-watchdog-ok.txt', f'✅ Le serveur Dzaryx répond de nouveau (panne d\'environ {mins} min).', dry)
-        st = {'fails': 0, 'down_since': None, 'alerted_at': None, 'db': db, 'tg': tg}
+        st = {'fails': 0, 'down_since': None, 'alerted_at': None, 'db': db, 'tg': tg, 'mem': mem}
     else:
         st['fails'] = st.get('fails', 0) + 1
         st['down_since'] = st.get('down_since') or now
