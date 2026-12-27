@@ -6,6 +6,7 @@
 - **Site mis à jour tout de suite** (`/api/refresh`) et vérifié : Dzaryx regarde la page avant de dire « c'est en ligne », avec le lien direct.
 - **App v457** : fiches complètes (caution, durée, charges, conditions, statut, électrique, GPL), « 2 450 000 » accepté, photos réduites avant l'envoi (dès 5 photos d'iPhone l'annonce échouait), le partage donne le lien exact.
 - **Site** : notes internes et locataire jamais envoyés aux visiteurs, fiches traduites en entier, annonces proches, vendus et loués en dernier, page Investir retirée (elle mène à Immobilier).
+- **Dimanche 21 h 15** : le bilan passe le bouclier famille (il attendait 22 h 30) ; « ne me dérange pas » le retient toujours.
 - Tests : `listings.test.ts`, 173 phrases sur 173 (`tool-pick.test.ts`).
 
 ## 2026-12-27 (21) — Questions de droit : recherche d'abord

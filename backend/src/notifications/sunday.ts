@@ -78,8 +78,8 @@ export async function sendSunday(extra: string[] = []): Promise<boolean> {
   await kvSet(FULL, JSON.stringify(l), 6 * 86_400);
   const { queueTelegramMessage } = await import('./tg-outbox.js');
   let chunk = text;   // Telegram coupe à 4000 : jamais une info au milieu
-  for (const x of extra) { if (chunk.length + x.length > 3800) { await queueTelegramMessage(chunk, undefined, 'kouider', undefined, true); chunk = x; } else chunk += `\n\n— — —\n\n${x}`; }
-  await queueTelegramMessage(chunk, undefined, 'kouider', undefined, true);
+  for (const x of extra) { if (chunk.length + x.length > 3800) { await queueTelegramMessage(chunk, undefined, 'kouider', undefined, true, true); chunk = x; } else chunk += `\n\n— — —\n\n${x}`; }
+  await queueTelegramMessage(chunk, undefined, 'kouider', undefined, true, true);   // 27/12 : retenu jusqu'à 22 h 30 par le bouclier famille ; « ne me dérange pas » le garde toujours
   await kvSet(KEY, '[]', 60);
   return true;
 }
