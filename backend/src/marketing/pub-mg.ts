@@ -92,7 +92,7 @@ const sceneGuide = (long = false) => `Chaque scène = { "k": id court unique, "t
 Types (n'utilise QUE ceux-là) :
 - hook (1re scène, obligatoire) : "bg" ("seq" ou "car:<id>"), "l1" + "l2" (2 lignes écran MAJUSCULES, 1-3 mots chacune), "sub" (petite ligne MAJUSCULES), "cues": [3 mots de say].
 - strike (ce qui énerve, barré) : "bg": "seq", "title" (MAJUSCULES, peut contenir <span class='gold'>MOT</span>), "rows": [["TEXTE ÉCRAN", "mot_de_say"], … 2 à 4].
-- check (avantages cochés) : "bg", "title", "rows" comme strike, optionnel "icon": "num" (numéros au lieu de coches), optionnel "pill" (étiquette ex. "RAISON 2").
+- check (avantages cochés) : "bg" = "car:<id>" de préférence (la voiture s'affiche entière sous les avantages), "title", "rows" comme strike, optionnel "icon": "num" (numéros au lieu de coches), optionnel "pill" (étiquette ex. "RAISON 2").
 - photo (une voiture plein écran) : "bg": "car:<id>" ou "seq", "l1", "l2", optionnel "pill", optionnel "badge": ["petit texte", "mot_de_say"], "cap": true.
 - cars (défilé de voitures) : "seq": [["mot_de_say", "<id voiture>", "LIBELLÉ"], … 3 à 6], "cap": true. Chaque mot_de_say doit être DIT dans say, dans l'ordre.
 - logo (logo FIK doré) : "sub" (MAJUSCULES, séparateur « · »).

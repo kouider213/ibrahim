@@ -17,7 +17,12 @@ for i, sc in enumerate(cfg['scenes']):
         CT[k][c] = round(S[k] + W[k]['words'][idx]['t'], 3)
 END = round(t, 3)
 SN = {c: len(os.listdir('seq/' + c)) for c in sorted(set(['home', 'list', 'dates', 'form'] + [x['clip'] for x in cfg['scenes'] if x.get('clip')]))}
-C = {'W': W, 'S': S, 'B': B, 'CT': CT, 'SN': SN, 'HOOKN': len(os.listdir('seq/hook')), 'end': END, 'scenes': cfg['scenes']}
+# Voitures montrées dans la pub d'abord (l'urgence en affiche 4), complétées par le reste des photos présentes
+USED = [x['bg'][4:] for x in cfg['scenes'] if str(x.get('bg', '')).startswith('car:')] + [r[1] for x in cfg['scenes'] for r in x.get('seq', [])]
+HAVE = sorted(f[:-4] for f in os.listdir('cars') if f.endswith('.jpg') and not f.startswith('.'))
+FLEET = list(dict.fromkeys([c for c in USED if c in HAVE] + HAVE))
+if not any(x['type'] == 'urg' for x in cfg['scenes']): FLEET = FLEET[:max(1, len({c for c in USED if c in HAVE}))]
+C = {'W': W, 'S': S, 'B': B, 'CT': CT, 'SN': SN, 'HOOKN': len(os.listdir('seq/hook')), 'end': END, 'scenes': cfg['scenes'], 'fleet': FLEET}
 open(ad + '_built.html', 'w').write(open('engine.html').read().replace('__CFG__', json.dumps(C, ensure_ascii=False)))
 json.dump({'S': S, 'B': B, 'CT': CT, 'end': END}, open(D + 'timeline.json', 'w'))
 print(ad, 'duree', END, {k: B[k] for k in B})

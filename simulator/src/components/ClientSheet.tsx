@@ -5,7 +5,8 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { business, type Booking, type ClientDetail, type ClientIntelligence } from '../services/api.ts';
 import { T, tone, Avatar, Badge, ActionBtn, waLink, money, glass } from './ui/Kit.tsx';
-import { Ico } from './ui/Icon.tsx';
+import { Ico, Icon } from './ui/Icon.tsx';
+import ClientMemoryCard from './ClientMemoryCard.tsx';
 
 export interface ClientRef { name: string; phone?: string | null }
 
@@ -106,7 +107,7 @@ export default function ClientSheet({ client, onClose, actor }: { client: Client
   };
 
   const box: CSSProperties = { ...glass(), borderRadius: 22, padding: '14px 15px', marginBottom: 12 };
-  const h = (t: string, right?: ReactNode) => <div style={{ display: 'flex', alignItems: 'center', marginBottom: 8 }}><div style={{ flex: 1, fontFamily: T.display, fontSize: 15, color: T.text, fontWeight: 660, letterSpacing: '-0.01em' }}>{t.charAt(0) + t.slice(1).toLowerCase()}</div>{right}</div>;
+  const h = (t: string, right?: ReactNode) => <div style={{ display: 'flex', alignItems: 'center', marginBottom: 8 }}><div style={{ flex: 1, fontFamily: T.display, fontSize: 15, color: T.text, fontWeight: 660, letterSpacing: '-0.01em' }}>{t === t.toUpperCase() ? t.charAt(0) + t.slice(1).toLowerCase() : t}</div>{right}</div>;
   const kv = (k: string, v: ReactNode, c?: string) => v == null || v === '' ? null : (
     <div style={{ display: 'flex', gap: 12, padding: '6px 0', fontSize: 14.5, borderTop: `1px solid ${tone('#2f5bff', 0.07)}` }}>
       <span style={{ color: T.muted, flexShrink: 0 }}>{k}</span>
@@ -136,7 +137,7 @@ export default function ClientSheet({ client, onClose, actor }: { client: Client
                 {vip && <Badge color={T.warn}><Ico e="⭐" />VIP</Badge>}
                 {now && <Badge color={T.ok}><Ico e="🚗" />En location</Badge>}
                 {!now && next && <Badge color={T.accent}>Arrive le {dShort(next.start_date)}</Badge>}
-                {since && <Badge color={T.faint}>Client depuis {new Date(since).toLocaleDateString('fr-FR', { month: 'short', year: 'numeric' })}</Badge>}
+                {since && since.slice(0, 10) <= today() && <Badge color={T.faint}>Client depuis {new Date(since).toLocaleDateString('fr-FR', { month: 'short', year: 'numeric' })}</Badge>}
               </div>
             </div>
             <button onClick={onClose} aria-label="Fermer" style={{ alignSelf: 'flex-start', width: 38, height: 38, borderRadius: 12, border: `1px solid ${T.line}`, background: 'rgba(var(--dz-ink-rgb),0.038)', color: T.muted, fontSize: 16, cursor: 'pointer', flexShrink: 0 }}>✕</button>
@@ -160,12 +161,14 @@ export default function ClientSheet({ client, onClose, actor }: { client: Client
               {actor !== 'houari' && stat(money(margin), 'ma marge', T.warn)}
             </div>
 
+            {actor === 'kouider' && <ClientMemoryCard name={client.name} phone={phone} box={box} title={h} />}
+
             <div style={box}>
               {h('COORDONNÉES')}
               {kv('Téléphone', phone ? <a href={`tel:${phone}`} style={{ color: T.accent, textDecoration: 'none' }}>{phone}</a> : <span style={{ color: T.faint }}>non renseigné</span>)}
               {kv('E-mail', email ? <a href={`mailto:${email}`} style={{ color: T.accent, textDecoration: 'none' }}>{email}</a> : null)}
               {kv('Âge', age ? `${age} ans` : null)}
-              {kv('Langue', lang ? ({ fr: 'Français', ar: 'Arabe', en: 'Anglais' } as Record<string, string>)[lang] ?? lang.toUpperCase() : null)}
+              {kv('Langue', lang ? ({ fr: 'Français', ar: 'Arabe', dz: 'Darija', en: 'Anglais', es: 'Espagnol' } as Record<string, string>)[lang] ?? lang.toUpperCase() : null)}
               {kv('Passeport', passport)}
               {kv('Expire le', passExp ? dLong(passExp) : null, expSoon != null && expSoon < 180 ? T.bad : undefined)}
               {kv('Jours loués', days ? `${days} jour${days > 1 ? 's' : ''}` : null)}
@@ -173,7 +176,7 @@ export default function ClientSheet({ client, onClose, actor }: { client: Client
 
             {(intel && (intel.preferred_cars?.length || intel.typical_duration_days || intel.notes)) ? (
               <div style={box}>
-                {h('CE QUE DZARYX SAIT DE LUI')}
+                {h('SES HABITUDES')}
                 {kv('Voitures préférées', intel.preferred_cars?.length ? intel.preferred_cars.join(', ') : null)}
                 {kv('Durée habituelle', intel.typical_duration_days ? `${intel.typical_duration_days} jours` : null)}
                 {kv('Négociation', intel.negotiation_style ? ({ normal: 'Normale', never_negotiates: 'Ne négocie jamais', always_negotiates: 'Négocie toujours', hard: 'Négocie dur', soft: 'Négocie un peu' } as Record<string, string>)[intel.negotiation_style] ?? intel.negotiation_style : null)}
@@ -192,7 +195,7 @@ export default function ClientSheet({ client, onClose, actor }: { client: Client
                 return (
                   <div key={b.id} style={{ padding: '11px 0', borderTop: i ? `1px solid ${T.line}` : 'none', opacity: dead ? 0.6 : 1 }}>
                     <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-                      <div style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 620, color: T.text }}>🚗 {b.cars?.name ?? 'Voiture'}</div>
+                      <div style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 620, color: T.text }}>{b.cars?.name ?? 'Voiture'}</div>
                       <div style={{ fontSize: 16, fontWeight: 660, color: T.text }}>{money(b.final_price, ccy)}</div>
                     </div>
                     <div style={{ fontSize: 13, color: T.muted, marginTop: 2 }}>{dShort(b.start_date)} → {dShort(b.end_date)} · {b.nb_days ?? '?'} j{b.client_price_per_day ? ` · ${money(b.client_price_per_day, ccy)}/j` : ''}</div>
@@ -211,7 +214,7 @@ export default function ClientSheet({ client, onClose, actor }: { client: Client
                 {h(`DOCUMENTS (${docs.length})`)}
                 {docs.map(d => (
                   <a key={d.id} href={d.file_url} target="_blank" rel="noreferrer" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 0', borderTop: `1px solid ${T.line}`, color: T.text, textDecoration: 'none', fontSize: 14.5, fontWeight: 600 }}>
-                    <span style={{ fontSize: 20 }}>{({ passport: '🛂', license: '🪪', contract: '📄' } as Record<string, string>)[d.type] ?? '📎'}</span>
+                    <Icon name={d.type === 'license' ? 'card' : 'file'} size={20} color={T.accent} />
                     <span style={{ flex: 1 }}>{({ passport: 'Passeport', license: 'Permis', contract: 'Contrat' } as Record<string, string>)[d.type] ?? 'Document'}{d.notes ? <span style={{ color: T.muted, fontWeight: 500 }}> · {d.notes}</span> : null}</span>
                     <span style={{ color: T.accent }}>Ouvrir ›</span>
                   </a>

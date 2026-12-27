@@ -943,6 +943,14 @@ export interface FinancialReport {
   dzd?:               { ca: number; houariCA: number; kouiderCA?: number; kouiderProfit?: number; encaisse: number; aEncaisser: number; bookings: number };
 }
 
+export type ClientFact = 'family' | 'prefs' | 'cars' | 'dates' | 'quoted' | 'refused' | 'flags' | 'notes';
+export interface ClientMemory {
+  found: boolean; summary?: string; lang?: string; from?: string; job?: string; referral?: string; tiktok?: string[];
+  facts: Partial<Record<ClientFact, string[]>>; todos: Array<{ kind: 'answer' | 'promise' | 'passport' | 'flag'; text: string }>;
+  openPromises: number; first?: number; last?: number; count: number;
+  msgs: Array<{ at: number; ch: string; dir: 'in' | 'out'; text: string }>;
+}
+
 export interface ClientDocument {
   id: string; client_name: string; client_phone: string;
   type: 'passport' | 'license' | 'contract' | 'other';
@@ -1155,6 +1163,12 @@ export const business = {
 
   fetchClientDetail: (phone: string) =>
     apiFetch<ClientDetail>(`/api/clients/${encodeURIComponent(phone)}`),
+
+  // Mémoire de Dzaryx sur un client (discussions, refus, promesses) — Kouider seulement
+  fetchClientMemory: (name: string, phone?: string | null) =>
+    apiFetch<ClientMemory>(`/api/clients/memory?name=${encodeURIComponent(name)}&phone=${encodeURIComponent(phone ?? '')}`),
+  editClientMemory: (name: string, phone: string | null | undefined, e: { action: 'ajoute' | 'retire' | 'promesses'; kind?: ClientFact; text?: string }) =>
+    apiFetch<ClientMemory>('/api/clients/memory', { method: 'POST', body: JSON.stringify({ name, phone: phone ?? '', ...e }) }),
 
   // Scanne une pièce (passeport/permis) + l'enregistre sur le client ET sa réservation.
   scanClientDocument: (base64: string, opts: { mime?: string; isPermis?: boolean; clientName?: string; clientPhone?: string } = {}) =>

@@ -219,8 +219,20 @@ export async function findClient(q: string): Promise<Client | null> {
   return m ? loadClient(m.id) : null;
 }
 
+/** Fiche de l'app : la personne EXACTE (numéro ou nom complet), jamais une recherche souple. */
+export async function sheetClient(name: string, phone: string): Promise<{ c: Client; bks: Bk[] } | null> {
+  const m = matchIdx(await loadIdx(), { phone, chat: name, tt: name, name }); if (!m) return null;
+  const c = await loadClient(m.id); return c ? { c, bks: await bookingsOf(c).catch(() => [] as Bk[]) } : null;
+}
+export async function editSheetClient(name: string, phone: string, create: boolean, fn: (c: Client) => void): Promise<boolean> {
+  const m = matchIdx(await loadIdx(), { phone, chat: name, tt: name, name });
+  const id = m?.id ?? (create && (phoneKey(phone) || norm(name).split(' ').length >= 2) ? await linkIdentity({ name, phone: phone || undefined }) : null);
+  if (!id) return false;
+  return serial(async () => { const c = await loadClient(id); if (!c) return false; fn(c); await saveClient(c); return true; });
+}
+
 // ── Données Supabase (réservations, papiers, ancien cerveau client) ────────────────────────────────────────────
-interface Bk { client_name: string | null; client_phone: string | null; start_date: string | null; end_date: string | null; status: string | null; final_price: number | null; total_price: number | null; payment_status: string | null; notes: string | null; client_age: number | null; cars?: { name?: string } | null }
+export interface Bk { client_name: string | null; client_phone: string | null; start_date: string | null; end_date: string | null; status: string | null; final_price: number | null; total_price: number | null; payment_status: string | null; notes: string | null; client_age: number | null; cars?: { name?: string } | null }
 export async function bookingsOf(c: Client): Promise<Bk[]> {
   const ors: string[] = [];
   for (const p of c.phones) { const k = phoneKey(p); if (k) ors.push(`client_phone.ilike.%${k.slice(-8)}%`); }
@@ -259,7 +271,7 @@ export function isoDate(s?: string | null): string {
 }
 const nextBooking = (bks: Bk[]) => bks.filter(b => REAL_BK(b) && String(b.end_date ?? '').slice(0, 10) >= todayIso()).sort((a, b) => String(a.start_date).localeCompare(String(b.start_date)))[0];
 /** Passeport périmé ou qui expire avant la fin de sa prochaine location → alerte pour Kouider. */
-function passportAlert(c: Client, bks: Bk[]): string {
+export function passportAlert(c: Client, bks: Bk[]): string {
   const exp = isoDate(c.passport?.expiry); if (!exp) return '';
   const nb = nextBooking(bks); const end = String(nb?.end_date ?? '').slice(0, 10);
   if (exp < todayIso()) return `🛂 Passeport PÉRIMÉ depuis le ${exp.split('-').reverse().join('/')} — demande-lui le nouveau`;

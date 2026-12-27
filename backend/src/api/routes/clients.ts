@@ -1,10 +1,11 @@
-import { Router } from 'express';
+import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { supabase, getClientHistory, getClientDocuments, saveClientDocument } from '../../integrations/supabase.js';
 import { scanIdentity } from '../../integrations/tool-executor.js';
 import { requireMobileAuth } from '../middleware/auth.js';
 import { updateClientIntelFromBooking } from '../../orchestrator/client-intelligence.js';
 import { rentalDays } from '../../integrations/finance.js';
+import { clientSheet, editClientSheet, EMPTY, LIST_FACTS } from '../../integrations/client-sheet.js';
 
 const router = Router();
 /** « 000000 » ou vide n'est pas un numéro : ces clients sont rangés par e-mail ou par nom, jamais ensemble. */
@@ -347,6 +348,22 @@ router.get('/deals', requireMobileAuth, async (req, res) => {
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
   }
+});
+
+// Mémoire de Dzaryx dans la fiche (27/12) : discussions privées de Kouider → lui seul
+const only = (req: Request) => req.mobileActor?.ownerKey === 'kouider';
+router.get('/memory', requireMobileAuth, async (req, res) => {
+  if (!only(req)) { res.json(EMPTY); return; }
+  try { res.json(await clientSheet(String(req.query['name'] ?? ''), String(req.query['phone'] ?? ''))); }
+  catch (err) { res.status(500).json({ error: err instanceof Error ? err.message : String(err) }); }
+});
+const memSchema = z.object({ name: z.string().max(120).default(''), phone: z.string().max(40).default(''), action: z.enum(['ajoute', 'retire', 'promesses']),
+  kind: z.enum(LIST_FACTS as [typeof LIST_FACTS[number], ...typeof LIST_FACTS]).optional(), text: z.string().max(2000).optional() });
+router.post('/memory', requireMobileAuth, async (req, res) => {
+  if (!only(req)) { res.status(403).json({ error: 'Réservé à Kouider' }); return; }
+  const p = memSchema.safeParse(req.body); if (!p.success) { res.status(400).json({ error: 'Demande invalide' }); return; }
+  try { res.json(await editClientSheet(p.data.name, p.data.phone, p.data)); }
+  catch (err) { res.status(500).json({ error: err instanceof Error ? err.message : String(err) }); }
 });
 
 // GET /api/clients/:phone — full client profile + history (must be LAST — catches all)

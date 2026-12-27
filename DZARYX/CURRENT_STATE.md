@@ -6,6 +6,10 @@
 
 ---
 
+## ⚡ Session 2026-12-27 (7) — Fiche client + pubs + espagnol (v449)
+- Fiche client = `ClientSheet.tsx` + `ClientMemoryCard.tsx` ; logique testée dans `client-sheet.test.ts`.
+- Moteur de pub : scènes avec `car:<id>` = studio plein écran ; essai local sans envoi = copier un `job_x/` (cfg + vo), `build.py`, `render.cjs`.
+
 ## ⚡ Session 2026-12-27 (6) — Conditions par voiture + réponses clients (v448)
 Toute nouvelle réponse client passe par `client-answers.ts` (faits exacts) et `client-lang.ts` (`toNative` pour une langue sans texte prêt).
 
