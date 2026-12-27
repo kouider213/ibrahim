@@ -5,7 +5,7 @@ norm = lambda s: ''.join(c for c in unicodedata.normalize('NFD', s.lower()) if u
 end = lambda k: W[k]['words'][-1]['t'] + W[k]['words'][-1]['d']
 S, B, CT, t = {}, {}, {}, 0.0
 for i, sc in enumerate(cfg['scenes']):
-    k = sc['k']; lead = 0.25 if i == 0 else 0.15; tail = 1.6 if sc['type'] == 'cta' else (0.6 if sc['type'] in ('site', 'urg') else 0.35)
+    k = sc['k']; lead = 0.25 if i == 0 else 0.15; tail = 1.15 if sc['type'] == 'cta' else (0.6 if sc['type'] in ('site', 'urg') else 0.35)
     d = max(lead + end(k) + tail, 2.7 if i == 0 else (5.5 if sc['type'] == 'site' else sc.get('mind', 0)))
     S[k] = round(t + lead, 3); B[k] = [round(t, 3), round(t + d, 3)]; t += d
     cues = list(sc.get('cues', [])) + [r[1] for r in sc.get('rows', [])] + [s[0] for s in sc.get('seq', [])] + ([sc['badge'][1]] if isinstance(sc.get('badge'), list) else []) + ([sc['wa']] if sc.get('wa') else [])
@@ -18,11 +18,11 @@ for i, sc in enumerate(cfg['scenes']):
 END = round(t, 3)
 SN = {c: len(os.listdir('seq/' + c)) for c in sorted(set(['home', 'list', 'dates', 'form'] + [x['clip'] for x in cfg['scenes'] if x.get('clip')]))}
 # Voitures montrées dans la pub d'abord (l'urgence en affiche 4), complétées par le reste des photos présentes
-USED = [x['bg'][4:] for x in cfg['scenes'] if str(x.get('bg', '')).startswith('car:')] + [r[1] for x in cfg['scenes'] for r in x.get('seq', [])]
+USED = [x['bg'][4:] for x in cfg['scenes'] if str(x.get('bg', '')).startswith('car:')] + [r[1] for x in cfg['scenes'] for r in x.get('seq', [])] + [y for x in cfg['scenes'] for y in ([x['a'][0], x['b'][0]] if x['type'] == 'duel' else [x['car']] if x['type'] in ('devine', 'mythe') and x.get('car') else x.get('cars', []))]
 HAVE = sorted(f[:-4] for f in os.listdir('cars') if f.endswith('.jpg') and not f.startswith('.'))
 FLEET = list(dict.fromkeys([c for c in USED if c in HAVE] + HAVE))
 if not any(x['type'] == 'urg' for x in cfg['scenes']): FLEET = FLEET[:max(1, len({c for c in USED if c in HAVE}))]
-C = {'W': W, 'S': S, 'B': B, 'CT': CT, 'SN': SN, 'HOOKN': len(os.listdir('seq/hook')), 'end': END, 'scenes': cfg['scenes'], 'fleet': FLEET}
+C = {'W': W, 'S': S, 'B': B, 'CT': CT, 'SN': SN, 'HOOKN': len(os.listdir('seq/hook')), 'end': END, 'scenes': cfg['scenes'], 'fleet': FLEET, 'trans': cfg.get('trans', 'lame')}
 open(ad + '_built.html', 'w').write(open('engine.html').read().replace('__CFG__', json.dumps(C, ensure_ascii=False)))
 json.dump({'S': S, 'B': B, 'CT': CT, 'end': END}, open(D + 'timeline.json', 'w'))
 print(ad, 'duree', END, {k: B[k] for k in B})
@@ -40,8 +40,11 @@ for i, sc in enumerate(cfg['scenes']):
     if ty == 'logo': ev.append(('pop', a + 0.05, 0.7))
     if ty == 'site': ev.append(('impact', a - 0.05, 0.5)); ev += [('pop', c[sc['wa']] - 0.2, 1.0), ('pop', c[sc['wa']] + 0.4, 0.9)] if sc.get('wa') else []
     if ty == 'urg': ev += [('stamp', c[x] - 0.05, 1.0) for x in sc['cues']] + [('stamp', c[sc['cues'][2]] + 0.45, 0.8)]
+    if ty == 'duel': ev += [('pop', a + 0.1, 0.8), ('impact', c[sc['cues'][1]] - 0.05, 0.8)]
+    if ty == 'devine': ev += [('tick', a + j * (c[sc['cues'][0]] - a) / 3, 1.2) for j in range(3)] + [('impact', c[sc['cues'][0]] - 0.1, 0.9)]
+    if ty == 'mythe': ev.append(('stamp', c[sc['cues'][0]] - 0.05, 1.0))
     if ty == 'cta': ev.append(('impact', a - 0.05, 1.0))
-    if ty in ('poles', 'service'): ev += [('pop', c[r[1]] - 0.12, 0.9) for r in sc['rows']]
+    if ty in ('poles', 'service', 'billet'): ev += [('pop', c[r[1]] - 0.12, 0.9) for r in sc['rows']]
     if ty == 'pov':
         if sc.get('ncue'): ev.append(('tick', c[sc['ncue']] - 0.1, 1.3))
         ev += [('tick', c[x[0]], 1.0) for x in sc.get('taps', [])]

@@ -3,6 +3,8 @@ import { askOk, tell } from '../ui/Dialog.tsx';
 import { errMsg } from '../../services/errors.ts';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { openClient, ClientName } from '../ClientSheet.tsx';
+import { ReadyMessages } from '../ClientCards.tsx';
+import { readyMessages } from '../../services/clientMessages.ts';
 import { business, apiFetch, type Booking, type Car, type ClientOperation, type ClientDetail } from '../../services/api.ts';
 import { SkeletonCards, SearchPill } from '../ui/Premium.tsx';
 import { T, tone, Screen, PageHeader, HeadBtn, Segmented, Kpi, KpiGrid, Card, Row, Avatar, Badge, Btn, btnStyle, ActionBtn, Empty, Sheet, Field, inputStyle as inputStyleKit, waLink, money } from '../ui/Kit.tsx';
@@ -686,6 +688,8 @@ function BookingFiche({ b, ccy, nb, margin, stLabel, stCol, payLbl, payCol, own,
           <span style={{ fontWeight: 620 }}>{x.final_price != null ? money(x.final_price) : '—'}</span>
         </div>)}
       </div>}
+      {(() => { const ms = readyMessages(b.client_name ?? '', [{ car: b.cars?.name, start: b.start_date, end: b.end_date, days: b.nb_days, total: b.final_price, rest: reste, status: b.status, passExp: b.passport_expiry, currency: b.currency }], today, { passport: docs.some(d => d.type === 'passport'), license: docs.some(d => d.type === 'license') });
+        return ms.length ? <div style={box}><div style={{ fontSize: 15.5, fontWeight: 660, letterSpacing: '-0.015em', marginBottom: 4 }}>Messages prêts</div><ReadyMessages list={ms} phone={b.client_phone} lang={b.client_lang} /></div> : null; })()}
       <button onClick={() => openClient({ name: b.client_name, phone: b.client_phone })} style={{ width: '100%', marginBottom: 10, minHeight: 46, borderRadius: 14, border: `1px solid ${tone(T.accent, 0.4)}`, background: tone(T.accent, 0.1), color: T.accent, fontSize: 14.5, fontWeight: 620, cursor: 'pointer', fontFamily: T.font }}><Ico e="👤" />Voir la fiche client complète ›</button>
       {canDoc && <button onClick={() => void makeDoc()} disabled={inv.busy} style={{ width: '100%', marginBottom: 10, minHeight: 46, borderRadius: 14, border: `1px solid ${T.line}`, background: 'var(--dz-card)', color: T.text, fontSize: 14.5, fontWeight: 620, cursor: 'pointer', fontFamily: T.font }}>
         <Ico e="🧾" />{inv.busy ? 'Création du PDF…' : inv.msg ?? 'Reçu / facture PDF'}

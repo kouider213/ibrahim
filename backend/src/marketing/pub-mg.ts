@@ -9,6 +9,7 @@
 // 3. SA PUB à lui (sa musique) : Telegram (« ma pub », ou n'importe quelle vidéo quand il a dit « je t'envoie ma pub ») ou page
 //    MONTAGE → même suite qu'une pub de Dzaryx : légende, choix publier maintenant / au meilleur moment / non, suivi des vues.
 import { ORIGIN, type Cond } from '../integrations/agencies-core.js';
+import { CODE_FORMATS, codeScript, mechText, nextLook, nextTheme, pickFormat, rankMechanics, type Look, type VCar } from './pub-variety.js';
 import { claimsNow, currentCond, pubFoot, trueAdvantages } from './pub-cond.js';
 import { randomUUID } from 'crypto';
 import { askJson } from '../integrations/pro-doc.js';
@@ -25,6 +26,7 @@ const MINE_KEY = 'pub:mine';
 let CARS = ['alpine', 'clio4', 'cls', 'creta', 'dduster', 'f500x', 'fiat500', 'jogger', 'jumpy', 'rduster'];
 let CAR_NAMES: Record<string, string> = { alpine: 'Clio 5 Alpine', clio4: 'Clio 4', cls: 'Mercedes CLS', creta: 'Hyundai Creta', dduster: 'Dacia Duster', f500x: 'Fiat 500X', fiat500: 'Fiat 500', jogger: 'Dacia Jogger (7 places)', jumpy: 'Citroën Jumpy 9 places', rduster: 'Renault Duster' };
 let CAR_URLS: Record<string, string> = {};
+let CAR_INFO: VCar[] = [];
 // 30/11 Kouider : « il utilise souvent les mêmes voitures, il devrait changer un peu » → toute la VRAIE flotte (photos du site,
 // téléchargées par le VPS au 1er usage) + rotation : les moins montrées d'abord, celles des 2 dernières pubs évitées.
 const CARS_USED_KEY = 'pub:mg:cars_used';
@@ -36,20 +38,23 @@ async function loadFleetCars(): Promise<void> {
     const ids = f.map(c => ({ id: norm(c.name).slice(0, 24), c })).filter((x, i, a) => x.id && a.findIndex(y => y.id === x.id) === i);
     CARS = ids.map(x => x.id);
     CAR_NAMES = Object.fromEntries(ids.map(x => [x.id, `${x.c.name}${x.c.category ? ` (${x.c.category})` : ''}`]));
+    CAR_INFO = ids.map(x => ({ id: x.id, name: x.c.name, category: x.c.category, seats: x.c.seats, transmission: x.c.transmission }));
     CAR_URLS = Object.fromEntries(ids.map(x => [x.id, x.c.url]));
   } catch (e) { console.warn('[pub-mg] flotte :', e instanceof Error ? e.message : e); }
 }
+let freshCars: string[] = [];
 async function carRotation(): Promise<string> {
   const used = JSON.parse((await kvGet(CARS_USED_KEY).catch(() => null)) ?? '[]') as Array<{ at: string; cars: string[] }>;
   const count = (id: string) => used.slice(0, 6).filter(u => u.cars.includes(id)).length;
   const last2 = new Set(used.slice(0, 2).flatMap(u => u.cars));
   const fresh = [...CARS].sort((a, b) => count(a) - count(b) || Math.random() - 0.5).filter(id => !last2.has(id));
+  freshCars = fresh;
   return `VOITURES À METTRE EN AVANT CETTE FOIS (les moins montrées) : ${fresh.slice(0, 6).map(id => `${id} = ${CAR_NAMES[id]}`).join(' ; ')}.` +
     (last2.size ? `\nVoitures des 2 dernières pubs, À ÉVITER (sauf si l'idée l'exige) : ${[...last2].filter(id => CAR_NAMES[id]).map(id => CAR_NAMES[id]).join(', ')}.` : '') +
     `\nVarie aussi les voitures en fond (bg "car:<id>") : jamais la même voiture deux fois dans la pub.`;
 }
 async function rememberCars(s: Script): Promise<void> {
-  const ids = [...new Set(s.scenes.flatMap(sc => [...((sc['seq'] as string[][] | undefined) ?? []).map(r => r[1]!), ...(String(sc['bg'] ?? '').startsWith('car:') ? [String(sc['bg']).slice(4)] : [])]))];
+  const ids = [...new Set(s.scenes.flatMap(sc => [...((sc['seq'] as string[][] | undefined) ?? []).map(r => r[1]!), ...(String(sc['bg'] ?? '').startsWith('car:') ? [String(sc['bg']).slice(4)] : []), ...(sc['car'] ? [String(sc['car'])] : []), ...['a', 'b'].flatMap(f => Array.isArray(sc[f]) ? [String((sc[f] as unknown[])[0])] : [])]))];
   const used = JSON.parse((await kvGet(CARS_USED_KEY).catch(() => null)) ?? '[]') as Array<{ at: string; cars: string[] }>;
   used.unshift({ at: new Date().toISOString(), cars: ids });
   await kvSet(CARS_USED_KEY, JSON.stringify(used.slice(0, 12)), 120 * 86_400).catch(() => {});
@@ -64,6 +69,12 @@ const FORMATS = [
   { id: 'histoire', name: 'Histoire dans le téléphone (comme « Location Oran Aéroport Sans Caution »)', how: 'TOUT en scènes pov à la 1re personne (« je ») : pov lock (notification : vol dans X jours, pas de voiture), pov search (il cherche sur Google, tombe sur FIK), pov clip home, pov clip list, pov clip dates, pov clip form (il envoie), pov chat (WhatsApp : demande → « on vérifie et on revient vers vous » → « C\'est confirmé ✅ »), photo d\'une voiture, CTA' },
   { id: 'question', name: 'Question de client sur WhatsApp', how: 'hook = la vraie question d\'un client, pov chat (le client pose la question, FIK répond avec la condition VRAIE), 1-2 scènes check/service qui la montrent, CTA' },
   { id: 'flotte', name: 'Défilé de la flotte', how: 'hook, cars (4-6 voitures nommées dans la voix), avantages, photo, site, CTA' },
+  // 27/12 : écrits par le code (pub-variety.ts) — vraies fiches, vraies conditions, aucun cerveau nécessaire
+  { id: 'duel', name: 'Duel de deux voitures', how: 'deux voitures face à face, « tu prends laquelle ? », réponse en commentaire' },
+  { id: 'devine', name: 'Devine la voiture', how: 'gros plan mystère, compte à rebours 3-2-1, puis la voiture se dévoile' },
+  { id: 'mythe', name: 'Vrai ou faux', how: 'trois idées reçues sur la location, un tampon VRAI ou FAUX tombe à chaque fois' },
+  { id: 'billet', name: 'Carte d\'embarquement', how: 'la liste du voyageur se coche… il manque la voiture' },
+  { id: 'mots', name: 'Mots géants', how: 'texte plein écran au rythme de la voix, sans décor, puis la voiture' },
 ];
 
 /**
@@ -74,6 +85,7 @@ const FORMATS = [
 export const SHORT_WORDS = 34;
 /** Tirés au hasard quand il ne demande rien : ceux qui tiennent en 4-5 scènes (3 raisons, vitrine et histoire = plus longs, sur demande ou idée choisie). */
 const SHORT_FORMATS = FORMATS.filter(f => !['raisons', 'vitrine', 'histoire'].includes(f.id));
+const LOOK_KEY = 'pub:mg:look';
 const wordsOf = (l: Array<{ say: string }>) => l.reduce((n, x) => n + x.say.split(/\s+/).filter(Boolean).length, 0);
 export const wantsLong = (idea: string, format = ''): boolean => /^(vitrine|histoire)$/.test(format)
   || /\b(?:longue?s?|plus long|d[ée]taill[ée]e?|1 ?min(?:ute)?|une minute)\b/i.test(idea) || Number(/(\d{2,3})\s*(?:s|sec|secondes?)\b/i.exec(idea)?.[1] ?? 0) >= 22;
@@ -120,9 +132,9 @@ Règles :
 - Une pub vend des AVANTAGES : jamais les contraintes (âge minimum, documents, passeport, acompte, règles, ce qu'on ne fait pas).
 - Pas d'anglais, pas d'argot, tutoiement partout (voix ET légende, jamais « vous »).`;
 
-interface Concept { title: string; format: string; angle: string; hook: string; pitch: string }
+interface Concept { title: string; format: string; angle: string; hook: string; pitch: string; script?: Script; why?: string }
 interface Scene { k: string; type: string; say: string; [f: string]: unknown }
-interface Script { title: string; caption: string; hashtags: string[]; scenes: Scene[] }
+interface Script { title: string; caption: string; hashtags: string[]; scenes: Scene[]; trans?: string; theme?: string }
 
 async function facts(): Promise<string> {
   const [cond, growth] = await Promise.all([
@@ -141,21 +153,45 @@ async function facts(): Promise<string> {
 
 const SYS = `Tu es la meilleure équipe pub TikTok du marché (directeur créatif, copywriter, motion designer, community manager) pour FIK Conciergerie : location de voitures à l'aéroport d'Oran, immobilier, vente et import auto, packs séjour, conciergerie ; clients = diaspora en France + Algériens. Tu réponds UNIQUEMENT en JSON valide.`;
 
+/** Ce qui a déjà été fait + ce qui marche dehors (27/12). */
+async function variety(): Promise<{ hist: string[]; themes: string[]; mech: ReturnType<typeof rankMechanics>; look: Look | null }> {
+  const { pubHistory } = await import('./tiktok-pub.js');
+  const [h, g, l] = await Promise.all([pubHistory().catch(() => []), import('./tiktok-growth.js').then(async m => m.seenOf(await m.getGrowth())).catch(() => []), kvGet(LOOK_KEY).catch(() => null)]);
+  return { hist: h.map(x => x.angle).filter(Boolean), themes: h.map(x => (x as { theme?: string }).theme ?? '').filter(Boolean), mech: rankMechanics(g), look: l ? JSON.parse(l) as Look : null };
+}
+const freshInfo = (): VCar[] => [...CAR_INFO].sort((a, b) => (freshCars.includes(b.id) ? 1 : 0) - (freshCars.includes(a.id) ? 1 : 0) || freshCars.indexOf(a.id) - freshCars.indexOf(b.id));
+
+/** Page ÉQUIPE TIKTOK : ce qui marche sur les réseaux en ce moment + les styles que Dzaryx sait faire (et quand ils ont servi). */
+export async function pubStyles(): Promise<{ watch: Array<{ name: string; net: string; desc: string; plays: number; styles: string[] }>; styles: Array<{ id: string; name: string; how: string; ago: number | null }> }> {
+  const v = await variety(), nm = (id: string) => FORMATS.find(f => f.id === id)?.name ?? id;
+  return { watch: v.mech.slice(0, 5).map(m => ({ name: m.name, net: m.best.net, desc: m.best.desc.replace(/#\S+/g, '').replace(/\s+/g, ' ').trim().slice(0, 110), plays: m.best.plays, styles: m.formats.map(nm) })),
+    styles: FORMATS.filter(f => CODE_FORMATS.includes(f.id)).map(f => { const i = v.hist.indexOf(f.id); return { id: f.id, name: f.name, how: f.how, ago: i < 0 ? null : i }; }) };
+}
+
 /** 3 idées de pub au choix (boutons). note = consigne de Kouider (facultative). */
 export async function proposePubConcepts(note = ''): Promise<string> {
   const f = await facts();
-  const r = await askJson<{ concepts: Concept[] }>(SYS, `${f}\n\nFormats possibles : ${FORMATS.map(x => `${x.id} = ${x.name} (${x.how})`).join(' ; ')}.
+  await loadFleetCars(); await carRotation();
+  const v = await variety(), cond = (await currentCond()).cond;
+  // 2 idées écrites par le code dans des formats pas vus récemment (sauf si Kouider a donné une consigne précise), le reste par l'équipe
+  const coded: Concept[] = [];
+  for (let i = 0; i < 6 && coded.length < (note.trim().length > 25 ? 1 : 2); i++) {
+    const id = pickFormat(CODE_FORMATS.filter(x => !coded.some(c => c.format === x)), v.hist, v.mech);
+    const sc = codeScript(id, freshInfo(), cond, nextLook(v.look), note), fm = FORMATS.find(x => x.id === id)!;
+    if (sc && !coded.some(c => c.format === id)) coded.push({ title: sc.title, format: id, angle: fm.name, hook: String(sc.scenes[0]!.say).split(/(?<=[?.!…])\s/)[0]!, pitch: fm.how, script: sc, why: v.mech.find(m => m.formats.includes(id))?.name });
+  }
+  const r = await askJson<{ concepts: Concept[] }>(SYS, `${f}\n\nThème conseillé cette fois : ${nextTheme(v.themes).text}.\nFormats possibles : ${FORMATS.filter(x => !CODE_FORMATS.includes(x.id) && !v.hist.slice(0, 3).includes(x.id)).map(x => `${x.id} = ${x.name} (${x.how})`).join(' ; ')}.
 ${note ? `Consigne de Kouider : « ${note} »\n` : ''}Propose 3 idées de pub TRÈS DIFFÉRENTES (3 formats différents), chacune avec un potentiel viral réel.
-JSON : {"concepts":[{"title":"titre court","format":"id du format","angle":"l'angle en 6 mots","hook":"la 1re phrase dite (≤ 10 mots, arrête le swipe)","pitch":"ce qu'on voit, en 1 phrase simple"}]}`, 1500);
-  const list = (r.concepts ?? []).filter(c => c?.title && c?.hook).slice(0, 3);
+JSON : {"concepts":[{"title":"titre court","format":"id du format","angle":"l'angle en 6 mots","hook":"la 1re phrase dite (≤ 10 mots, arrête le swipe)","pitch":"ce qu'on voit, en 1 phrase simple"}]}`, 1500).catch(() => ({ concepts: [] as Concept[] }));
+  const list = [...coded, ...(r.concepts ?? []).filter(c => c?.title && c?.hook && !CODE_FORMATS.includes(c.format)).map(c => ({ ...c, script: undefined }))].slice(0, 3);
   if (!list.length) return '❌ Pas réussi à trouver des idées de pub, réessaie dans un moment.';
   await kvSet(CONCEPTS_KEY, JSON.stringify({ at: Date.now(), list }), 3 * 86_400);
   const { createDecision } = await import('../integrations/conscience.js');
-  await createDecision(`🎬 3 idées de pub (même style que « Tout Oran », voix naturelle, ~30 s). Laquelle je fabrique ?\n\n${list.map((c, i) => `${i + 1}. « ${c.title} » — ${c.pitch}\n   Elle commence par : « ${c.hook} »`).join('\n\n')}`, [
+  await createDecision(`🎬 ${list.length} idées de pub, ${list.length} styles différents${v.mech[0] ? `. En ce moment, ce qui fait le plus de vues : ${mechText(v.mech[0])}` : ''}. Laquelle je fabrique ?\n\n${list.map((c, i) => `${i + 1}. « ${c.title} » — ${c.pitch}\n   Elle commence par : « ${c.hook} »`).join('\n\n')}`, [
     ...list.map((c, i) => ({ label: `${i + 1}. ${c.title}`.slice(0, 60), tool: 'video_studio', input: { action: 'pub_mg', concept: i + 1 } })),
     { label: '🔄 3 autres idées', tool: 'video_studio', input: { action: 'pub_ideas' } },
   ]);
-  return `🎬 Je t'ai envoyé 3 idées de pub avec des boutons :\n${list.map((c, i) => `${i + 1}. « ${c.title} » — ${c.pitch}`).join('\n')}\nChoisis-en une (bouton, ou « fais la 2 ») et je la fabrique (prête en 10 min environ).`;
+  return `🎬 Je t'ai envoyé ${list.length} idées de pub avec des boutons :\n${list.map((c, i) => `${i + 1}. « ${c.title} » — ${c.pitch}`).join('\n')}\nChoisis-en une (bouton, ou « fais la 2 ») et je la fabrique (prête en 10 min environ).`;
 }
 
 // Coupe à `max` caractères SANS laisser un petit mot pendant (« TRAVAIL LE » → bug 01/12).
@@ -275,15 +311,26 @@ export async function writeScript(input: Record<string, unknown>): Promise<{ scr
   const asked = String(input['pub_format'] ?? input['format'] ?? '').replace(/^(9:16|1:1|16:9)$/, '') || (/tout oran|sous une cl[ée]|tous (les|nos) services/i.test(idea) ? 'vitrine'
     : /histoire|t[ée]l[ée]phone|iphone|sans caution.{0,20}(pub|comme)|comme (la|ma) (derni[eè]re|pub)/i.test(idea) ? 'histoire'
     : /question (d.un |de )?client|whatsapp/i.test(idea) ? 'question' : '');
-  const fmt = FORMATS.find(x => x.id === (asked || concept?.format)) ?? SHORT_FORMATS[Math.floor(Math.random() * SHORT_FORMATS.length)]!;
   const long = wantsLong(idea, asked);
   const now = await currentCond(), { cond } = now;
+  const v = await variety(), look = nextLook(v.look);
+  const said0 = codeFormatAsked(idea);
+  // consigne libre = le cerveau écrit SON idée ; rien de demandé = format neuf, poussé par ce qui marche sur les réseaux
+  const want = asked || said0 || concept?.format || (idea ? pickFormat(SHORT_FORMATS.map(f => f.id).filter(f => !CODE_FORMATS.includes(f)), v.hist, v.mech) : pickFormat(SHORT_FORMATS.map(f => f.id), v.hist, v.mech));
+  const fmt = FORMATS.find(x => x.id === want) ?? SHORT_FORMATS[0]!;
+  if (CODE_FORMATS.includes(fmt.id)) {
+    await carRotation();
+    const ready = concept?.script && !claimsNow(JSON.stringify(concept.script), now).length ? concept.script : null;
+    const sc = ready ?? codeScript(fmt.id, freshInfo(), cond, look, idea);
+    if (sc) { console.log(`[pub-mg] format ${fmt.id} écrit par le code, habillage ${look.trans}/${look.end || 'nuit'}`); await kvSet(LOOK_KEY, JSON.stringify(look)).catch(() => {}); return { script: { ...sc, trans: look.trans }, concept, fmt, idea }; }
+  }
+  const theme = nextTheme(v.themes);
   const said = (x: Script) => claimsNow(`${x.title} ${x.caption} ${x.hashtags.join(' ')} ${JSON.stringify(x.scenes)}`, now);
   const write = async (fix = ''): Promise<Script> => { const raw = await askJson<Partial<Script>>(SYS, `${await facts()}
 AVANTAGES À DIRE (les seuls vrais aujourd'hui) : ${trueAdvantages(cond).join(', ')}. Une ancienne pub ou un ancien chiffre qui dit autre chose n'est plus valable.${fix}
 
 ${concept ? `IDÉE CHOISIE PAR KOUIDER : « ${concept.title} » — ${concept.pitch}. Angle : ${concept.angle}. 1re phrase : « ${concept.hook} ».` : idea ? `Consigne de Kouider (corrige l'orthographe, garde son sens) : « ${idea} »` : 'Pas de consigne : choisis la pub la plus forte pour le moment.'}
-Format : ${fmt.name} — ${fmt.how}.
+${concept || idea ? '' : `Thème de cette pub : ${theme.text}.\n`}${v.mech[0] ? `Mécanique qui marche en ce moment sur les réseaux (à reprendre à notre façon, jamais le texte) : ${v.mech.slice(0, 2).map(mechText).join(' ; ')}.\n` : ''}Format : ${fmt.name} — ${fmt.how}.
 
 ${sceneGuide(long)}
 ${await carRotation()}
@@ -297,8 +344,14 @@ JSON : {"title":"titre court","caption":"légende TikTok (2-3 lignes, tutoiement
   if (bad.length) { script = await write(`\nINTERDIT, ce n'est plus vrai : ${bad.join(', ')}.`); bad = said(script); }
   if (bad.length) { console.warn('[pub-mg] conditions fausses 2 fois :', bad.join(', ')); script.scenes = []; }   // jamais une pub qui ment → « script raté, réessaie »
   console.log(`[pub-mg] script ${long ? 'long' : 'court'} : ${script.scenes.length} scènes, ${wordsOf(script.scenes)} mots`);
+  const end = script.scenes[script.scenes.length - 1];
+  if (end?.type === 'cta' && look.end) { end['look'] = look.end; if (!String(end['bg'] ?? '').startsWith('car:')) end['bg'] = `car:${freshCars[0] ?? CARS[0]}`; }
+  script.trans = look.trans; if (!concept && !idea) script.theme = theme.id;
+  await kvSet(LOOK_KEY, JSON.stringify(look)).catch(() => {});
   return { script, concept, fmt, idea };
 }
+/** « fais une pub devine la voiture », « un duel », « vrai ou faux »… */
+export const codeFormatAsked = (t: string): string => /\bdevine/i.test(t) ? 'devine' : /\bduel\b|laquelle|\bvs\b|versus/i.test(t) ? 'duel' : /vrai (?:ou|et|\/) ?faux|mythe|id[ée]es? re[çc]ues?/i.test(t) ? 'mythe' : /carte d['’]embarquement|billet d['’]avion|\bvalises?\b.*\bpub|pub\b.*\bvalises?/i.test(t) ? 'billet' : /mots g[ée]ants|que du texte|texte g[ée]ant/i.test(t) ? 'mots' : '';
 
 /** video_studio action=pub_mg : concept = n° d'une des 3 idées, idea = consigne libre, rien = la meilleure idée du moment. */
 export async function createMgPub(input: Record<string, unknown>, actor = 'kouider',
@@ -317,18 +370,18 @@ export async function createMgPub(input: Record<string, unknown>, actor = 'kouid
     createdAt: now, updatedAt: now, actor, caption: `${script.caption}\n\n${script.hashtags.join(' ')}`.trim() };
   await registerJob(job);
   await kvSet(META_KEY(job.id), JSON.stringify({ script, concept: concept ?? null, idea }), 7 * 86_400);
-  const payload = { id: job.id, title: script.title, cfg: { scenes: script.scenes }, cars: CAR_URLS };
+  const payload = { id: job.id, title: script.title, cfg: { scenes: script.scenes, trans: script.trans }, cars: CAR_URLS };
   const r = await (emit ? emit(payload) : cloudEmit<{ ok: boolean; error?: string }>('cloud:pubmg', payload, 30_000))
     .catch(e => ({ ok: false, error: e instanceof Error ? e.message : String(e) }));
   if (!r.ok) { Object.assign(job, { status: 'error', step: 'Échec', error: r.error }); await saveJob(job); return `❌ Pas pu lancer la fabrication : ${r.error ?? 'erreur'}.`; }
   await rememberPub(script, concept?.format ?? fmt.id);
   await rememberCars(script);
-  return `🎬 C'est parti : pub « ${script.title} » (${fmt.name}, voix naturelle, animation comme « Tout Oran »). Prête dans 10 à 15 min sur Telegram, avec les boutons pour la publier au meilleur moment.\nElle commence par : « ${script.scenes[0]!.say} »`;
+  return `🎬 C'est parti : pub « ${script.title} » (style : ${fmt.name}, voix naturelle). Prête dans 10 à 15 min sur Telegram, avec les boutons pour la publier au meilleur moment.\nElle commence par : « ${script.scenes[0]!.say} »`;
 }
 
 async function rememberPub(s: Script, angle: string): Promise<void> {
   const list = JSON.parse((await kvGet('pub:history').catch(() => null)) ?? '[]') as unknown[];
-  list.unshift({ at: new Date().toISOString(), title: s.title, angle, hook: s.scenes[0]?.say ?? '', cars: [], decors: [], brief: 'motion design' });
+  list.unshift({ at: new Date().toISOString(), title: s.title, angle, hook: s.scenes[0]?.say ?? '', cars: [], decors: [], brief: 'motion design', ...(s.theme ? { theme: s.theme } : {}) });
   await kvSet('pub:history', JSON.stringify(list.slice(0, 20)), 120 * 86_400).catch(() => {});
 }
 

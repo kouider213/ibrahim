@@ -5,7 +5,9 @@ import { openClient, ClientName } from '../ClientSheet.tsx';
 import { business, type ClientSummary, type ClientIntelligence, type ClientOperation, type ClientType, type ClientDetail, type ClientBookingHistory, type Car } from '../../services/api.ts';
 import { SkeletonCards, SearchPill } from '../ui/Premium.tsx';
 import { T, PageHeader, btnStyle, glass, tone, Avatar, Chips, waLink, CountUp } from '../ui/Kit.tsx';
-import { Ico, Icon } from '../ui/Icon.tsx';
+import { Icon } from '../ui/Icon.tsx';
+import { DocsGrid, ReadyMessages, RentalCard } from '../ClientCards.tsx';
+import { readyMessages } from '../../services/clientMessages.ts';
 import { firstLoad, useLive, isQuiet } from '../ui/live.ts';
 
 // Libellés français des statuts (les valeurs envoyées au serveur restent en anglais)
@@ -385,7 +387,7 @@ export default function ClientsScreen() {
       </div>
 
       {/* Liste */}
-      <div className="dz-in" style={{ padding: '0 16px 130px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div className="dz-in" style={{ padding: '0 16px 170px', display: 'flex', flexDirection: 'column', gap: 10 }}>
         {loading ? (
           <SkeletonCards count={5} height={78} />
         ) : filtered.length === 0 ? (
@@ -433,9 +435,8 @@ export default function ClientsScreen() {
               </div>
 
               {isExp && (ci || cOps.length > 0) && (
-                <div style={{ padding: '12px 16px 16px', borderTop: `1px solid ${C.border}`, background: C.surface2 }}>
+                <div style={{ padding: '2px 14px 4px', borderTop: `1px solid ${C.border}` }}>
                   {ci && <>
-                    <Row label="Voitures préférées" val={(ci.preferred_cars ?? []).join(', ') || '—'} />
                     {intelEdit === c.name ? (
                       <div style={{ marginTop: 6, display: 'flex', flexDirection: 'column', gap: 8 }}>
                         <EditField label="Durée typique (jours)" value={intelForm.typical_duration_days} onChange={v => setIntelForm(f => ({ ...f, typical_duration_days: v }))} type="number" />
@@ -448,15 +449,21 @@ export default function ClientsScreen() {
                         </div>
                       </div>
                     ) : (<>
-                      <Row label="Durée typique" val={ci.typical_duration_days ? `${ci.typical_duration_days} j` : '—'} />
-                      <Row label="Négociation" val={ci.negotiation_style ? FR[ci.negotiation_style] ?? ci.negotiation_style : '—'} />
-                      <Row label="Fiabilité paiement" val={ci.payment_reliability ? FR[ci.payment_reliability] ?? ci.payment_reliability : '—'} />
-                      <Row label="Dépenses total" val={fmt(ci.total_spent)} col={C.gold} />
-                      {ci.notes && <div style={{ marginTop: 10, padding: '10px 12px', background: `color-mix(in srgb, ${C.accent} 6%, transparent)`, borderRadius: 12, border: `1px solid color-mix(in srgb, ${C.accent} 13%, transparent)`, fontSize: 12.5, color: C.muted, lineHeight: 1.5 }}>{ci.notes}</div>}
-                      <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
-                        <button onClick={() => openClient({ name: c.name, phone: c.phone })} style={{ ...miniBtn(C.accent) }}><Ico e="👤" />Fiche complète</button>
-                        <button onClick={() => startIntelEdit(c.name, ci)} style={{ ...miniBtn(C.blue) }}><Ico e="✏️" />Modifier le profil</button>
-                      </div>
+                      {(() => {
+                        const bks = (typeof details.get(c.phone ?? '') === 'object' ? (details.get(c.phone ?? '') as ClientDetail).bookings : []).filter(b => b.nb_days && !/rejected|cancelled/i.test(b.status ?? ''));
+                        const avg = bks.length ? Math.round(bks.reduce((n, b) => n + (b.nb_days ?? 0), 0) / bks.length) : ci.typical_duration_days;   // jours vraiment facturés, comme dans les locations
+                        const habits: Array<[string, string]> = [];
+                        if (ci.preferred_cars?.length) habits.push(['car', ci.preferred_cars.join(', ')]);
+                        if (avg) habits.push(['calendar', bks.length > 1 ? `${avg} jours en moyenne` : `${avg} jour${avg > 1 ? 's' : ''}`]);
+                        if (ci.negotiation_style) habits.push(['handshake', FR[ci.negotiation_style] ?? ci.negotiation_style]);
+                        if (ci.payment_reliability && ci.payment_reliability !== 'unknown') habits.push(['wallet', FR[ci.payment_reliability] ?? ci.payment_reliability]);
+                        return (
+                          <Block title="Ses habitudes" right={<button aria-label="Modifier ses habitudes" onClick={() => startIntelEdit(c.name, ci)} style={iconBtn}><Icon name="edit" size={17} /></button>}>
+                            {habits.length ? <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>{habits.map(([ic, t]) => <span key={ic} style={{ display: 'inline-flex', alignItems: 'center', gap: 7, minHeight: 34, padding: '0 12px', borderRadius: 11, background: 'rgba(var(--dz-ink-rgb),0.06)', fontSize: 13.5, fontWeight: 560 }}><Icon name={ic} size={15} color={T.muted} />{t}</span>)}</div>
+                              : <div style={{ fontSize: 14, color: T.muted }}>Rien de noté pour l'instant.</div>}
+                            {ci.notes && <div style={{ marginTop: 10, fontSize: 14, color: T.text, lineHeight: 1.5 }}>{ci.notes}</div>}
+                          </Block>);
+                      })()}
                     </>)}
                   </>}
                   {cOps.length > 0 && (
@@ -487,42 +494,30 @@ export default function ClientsScreen() {
               {isExp && c.phone && (() => {
                 const det = details.get(c.phone);
                 if (det === 'loading' || det === undefined) return (
-                  <div style={{ padding: '12px 16px', borderTop: `1px solid ${C.border}`, background: C.surface2, fontSize: 12, color: C.muted }}>Chargement de la fiche…</div>
+                  <div style={{ padding: '16px', borderTop: `1px solid ${C.border}`, fontSize: 14, color: C.muted }}>Chargement de la fiche…</div>
                 );
+                const has = (t: string) => det.documents.some(d => d.type === t);
+                const msgs = readyMessages(c.name, det.bookings.map(b => ({ car: b.car_name, start: b.start_date, end: b.end_date, days: b.nb_days, total: b.final_price, rest: restOf(b), status: b.status, passExp: b.passport_expiry, currency: b.currency })), todayOran(), { passport: has('passport'), license: has('license') });
+                const passExp = det.bookings.find(b => b.passport_expiry)?.passport_expiry;
                 return (
-                  <div style={{ padding: '12px 16px 16px', borderTop: `1px solid ${C.border}`, background: C.surface2 }}>
+                  <div style={{ padding: '2px 14px 16px', borderTop: ci || cOps.length ? 'none' : `1px solid ${C.border}` }}>
+                    {msgs.length > 0 && <Block title="Messages prêts"><ReadyMessages list={msgs} phone={c.phone} lang={det.bookings.find(b => b.client_lang)?.client_lang} /></Block>}
                     {/* Historique des réservations */}
-                    <div style={{ fontSize: 13, fontWeight: 560, color: C.muted, marginBottom: 8 }}>Historique réservations ({det.bookings.length})</div>
+                    <Block title={det.bookings.length > 1 ? `Ses ${det.bookings.length} locations` : 'Sa location'}><div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                     {det.bookings.length === 0 ? (
-                      <div style={{ fontSize: 12, color: C.muted, marginBottom: 8 }}>Aucune réservation enregistrée.</div>
+                      <div style={{ fontSize: 14, color: C.muted }}>Aucune réservation enregistrée.</div>
                     ) : det.bookings.map(bk => {
-                      const stCol = bk.status === 'CONFIRMED' || bk.status === 'COMPLETED' ? C.accent
-                        : bk.status === 'PENDING' ? C.gold
-                        : bk.status === 'REJECTED' || bk.status === 'CANCELLED' ? '#e0304f' : C.muted;
-                      const reste = (bk.payment_status ?? '').toUpperCase() === 'PAID' ? 0 : (bk.final_price ?? 0) - (bk.paid_amount ?? 0);   // « Payé » = payé en entier
                       const marge = bk.client_price_per_day != null && bk.owner_price_per_day != null && bk.nb_days
                         ? Math.round((bk.client_price_per_day - bk.owner_price_per_day) * bk.nb_days) : null;
                       return (
-                        <div key={bk.id} style={{ padding: '8px 0', borderBottom: `1px solid ${C.border}` }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                            <span style={{ fontSize: 15 }}>🚗</span>
-                            <div style={{ flex: 1, minWidth: 0 }}>
-                              <div style={{ fontSize: 13, color: C.text, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{bk.car_name || 'Véhicule'}</div>
-                              <div style={{ fontSize: 12.5, color: C.muted }}>{dfr(bk.start_date)}{bk.end_date ? ` → ${dfr(bk.end_date)}` : ''}{bk.nb_days ? ` · ${bk.nb_days}j` : ''}</div>
-                            </div>
-                            <div style={{ textAlign: 'right' }}>
-                              <div style={{ fontSize: 13, color: C.text, fontWeight: 600 }}>{bk.final_price != null ? fmt(bk.final_price) : '—'}</div>
-                              <span style={{ fontSize: 12, fontWeight: 620, color: stCol }}>{FR[bk.status ?? ''] ?? bk.status ?? ''}</span>
-                            </div>
-                          </div>
-
+                        <RentalCard key={bk.id} r={{ id: bk.id, car: bk.car_name || 'Véhicule', start: bk.start_date, end: bk.end_date, days: bk.nb_days, total: bk.final_price, rest: restOf(bk), perDay: bk.client_price_per_day, margin: marge, currency: bk.currency, status: bk.status }}>
                           {bkEdit === bk.id ? (
                             <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 8, padding: '10px', background: C.bg, borderRadius: 12, border: `1px solid ${C.border}` }}>
                               <div style={{ display: 'flex', gap: 8 }}>
                                 <EditField label="Début" value={bkForm.start_date} onChange={v => bkSetDate('start_date', v)} type="date" />
                                 <EditField label="Fin" value={bkForm.end_date} onChange={v => bkSetDate('end_date', v)} type="date" />
                               </div>
-                              <div style={{ fontSize: 12.5, color: C.muted }}>{bkForm.start_date && bkForm.end_date ? `${daysIncl(bkForm.start_date, bkForm.end_date)} jours (inclus)` : ''}</div>
+                              <div style={{ fontSize: 12.5, color: C.muted }}>{bkForm.start_date && bkForm.end_date ? `${daysIncl(bkForm.start_date, bkForm.end_date)} jours` : ''}</div>
                               <div style={{ display: 'flex', gap: 8 }}>
                                 <EditField label="Prix client/j" value={bkForm.client_price_per_day} onChange={bkSetPerDay} type="number" />
                                 <EditField label="Prix TOTAL" value={bkForm.total ?? ''} onChange={bkSetTotal} type="number" />
@@ -542,74 +537,36 @@ export default function ClientsScreen() {
                               </div>
                             </div>
                           ) : (
-                            <div style={{ marginTop: 6, paddingLeft: 25 }}>
-                              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 14px', fontSize: 12.5, color: C.muted }}>
-                                {bk.client_price_per_day != null && <span>Client {bk.client_price_per_day}€/j</span>}
-                                {bk.owner_price_per_day != null && <span>Proprio {bk.owner_price_per_day}€/j</span>}
-                                {marge != null && <span style={{ color: C.gold }}>Marge {marge}€</span>}
-                                {bk.payment_status && <span>{FR[bk.payment_status] ?? bk.payment_status}{reste > 0 ? ` · reste ${Math.round(reste)}€` : ''}</span>}
-                                {bk.client_passport && <span style={{ color: C.blue }}>🪪 {bk.client_passport}{bk.passport_expiry ? ` (exp. ${dfr(bk.passport_expiry)})` : ''}</span>}
-                              </div>
-                              <button onClick={() => startBkEdit(bk)} style={{ ...miniBtn(C.blue), marginTop: 6 }}><Ico e="✏️" />Modifier la réservation</button>
-                            </div>
+                            <button onClick={() => startBkEdit(bk)} style={{ ...btnStyle('ghost'), width: '100%', minHeight: 44, marginTop: 12, fontSize: 14 }}><Icon name="edit" size={16} />Modifier</button>
                           )}
-                        </div>
+                        </RentalCard>
                       );
                     })}
+                    </div>
 
                     {/* ➕ Nouvelle réservation pour CE client (pré-rempli nom + téléphone) */}
                     {newBk === (c.phone ?? c.name) ? (
                       <NewBookingForm cars={cars} fixedClient={{ name: c.name, phone: c.phone ?? null }} saving={saving}
                         onCancel={() => setNewBk(null)} onCreate={createBookingFor} />
                     ) : (
-                      <button onClick={() => setNewBk(c.phone ?? c.name)} style={{ ...miniBtn(C.accent), marginTop: 12 }}><Ico e="➕" />Nouvelle réservation</button>
+                      <button onClick={() => setNewBk(c.phone ?? c.name)} style={{ ...btnStyle('primary'), width: '100%', marginTop: 10 }}><Icon name="plus" size={17} stroke={2.2} />Nouvelle réservation</button>
                     )}
 
-                    {/* Documents */}
-                    {det.documents.length > 0 && (
-                      <div style={{ marginTop: 14 }}>
-                        <div style={{ fontSize: 13, fontWeight: 560, color: C.muted, marginBottom: 8 }}>Documents ({det.documents.length})</div>
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                          {det.documents.map(doc => {
-                            const lbl = doc.type === 'passport' ? '🪪 Passeport' : doc.type === 'license' ? '🚘 Permis' : doc.type === 'contract' ? '📄 Contrat' : '📎 Document';
-                            const hasUrl = !!doc.file_url && doc.file_url.length > 4;
-                            const st = { fontSize: 12.5, fontWeight: 600, color: C.blue, background: `color-mix(in srgb, ${C.blue} 8%, transparent)`, border: `1px solid color-mix(in srgb, ${C.blue} 25%, transparent)`, borderRadius: 10, padding: '6px 11px', textDecoration: 'none' } as const;
-                            // Photo dispo → vignette cliquable (ouvre la pièce en grand). Sinon label "(sans photo)".
-                            // 🗑 en coin → supprimer la pièce (ex: passeport ajouté par erreur, à re-scanner).
-                            return (
-                              <div key={doc.id} style={{ position: 'relative', display: 'inline-block' }}>
-                                {hasUrl
-                                  ? (
-                                    <a href={doc.file_url} target="_blank" rel="noopener noreferrer"
-                                       style={{ display: 'inline-block', textDecoration: 'none' }}>
-                                      <img src={doc.file_url} alt={lbl}
-                                           style={{ width: 104, height: 70, objectFit: 'cover', borderRadius: 10, border: `1px solid color-mix(in srgb, ${C.blue} 33%, transparent)`, display: 'block' }} />
-                                      <span style={{ fontSize: 12, fontWeight: 620, color: C.blue, display: 'block', marginTop: 3, textAlign: 'center' }}>{lbl}</span>
-                                    </a>
-                                  )
-                                  : <span style={{ ...st, color: C.muted, border: `1px solid ${C.border}`, background: C.surface }}>{lbl} (sans photo)</span>}
-                                <button onClick={() => void handleDeleteDoc(c, doc.id)} title="Supprimer la pièce"
-                                        style={{ position: 'absolute', top: -6, right: -6, width: 22, height: 22, borderRadius: 11, border: 'none', background: '#e0304f', color: '#fff', fontSize: 12.5, lineHeight: '22px', padding: 0, cursor: 'pointer' }}>🗑</button>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Ajouter une pièce directement (sans le chat) → scan + rattache à la résa */}
-                    <div style={{ display: 'flex', gap: 8, marginTop: 14, flexWrap: 'wrap' }}>
-                      <label style={{ fontSize: 12.5, fontWeight: 620, color: C.accent, background: `color-mix(in srgb, ${C.accent} 8%, transparent)`, border: `1px solid color-mix(in srgb, ${C.accent} 25%, transparent)`, borderRadius: 10, padding: '8px 12px', cursor: scanning === c.name ? 'wait' : 'pointer', opacity: scanning === c.name ? 0.6 : 1 }}>
-                        {scanning === c.name ? '⏳ Lecture…' : '🪪 Ajouter passeport'}
-                        <input type="file" accept="image/*" style={{ display: 'none' }} disabled={scanning === c.name}
-                          onChange={e => { const f = e.target.files?.[0]; if (f) void handleScan(c, f, false); e.currentTarget.value = ''; }} />
-                      </label>
-                      <label style={{ fontSize: 12.5, fontWeight: 620, color: C.blue, background: `color-mix(in srgb, ${C.blue} 8%, transparent)`, border: `1px solid color-mix(in srgb, ${C.blue} 25%, transparent)`, borderRadius: 10, padding: '8px 12px', cursor: scanning === c.name ? 'wait' : 'pointer', opacity: scanning === c.name ? 0.6 : 1 }}>
-                        {scanning === c.name ? '⏳ Lecture…' : '🚘 Ajouter permis'}
-                        <input type="file" accept="image/*" style={{ display: 'none' }} disabled={scanning === c.name}
-                          onChange={e => { const f = e.target.files?.[0]; if (f) void handleScan(c, f, true); e.currentTarget.value = ''; }} />
-                      </label>
-                    </div>
+                    </Block>
+                    <Block title="Ses papiers">
+                      <DocsGrid docs={det.documents} passExp={passExp} onDelete={id => void handleDeleteDoc(c, id)} add={(t, label) => (
+                        <label style={{ display: 'block', cursor: scanning === c.name ? 'wait' : 'pointer', opacity: scanning === c.name ? 0.6 : 1 }}>
+                          {scanning === c.name ? <span style={{ height: 108, display: 'grid', placeItems: 'center', fontSize: 13.5, color: T.muted }}>Lecture…</span> : label}
+                          <input type="file" accept="image/*" aria-label={t === 'passport' ? 'Ajouter le passeport' : 'Ajouter le permis'} style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }} disabled={scanning === c.name}
+                            onChange={e => { const f = e.target.files?.[0]; if (f) void handleScan(c, f, t === 'license'); e.currentTarget.value = ''; }} />
+                        </label>)} />
+                      {det.documents.length > 0 && (['passport', 'license'] as const).some(has) && (
+                        <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>{(['passport', 'license'] as const).filter(has).map(t => (
+                          <label key={t} style={{ ...btnStyle('ghost'), flex: 1, minHeight: 44, padding: '0 8px', fontSize: 13.5, cursor: 'pointer' }}><Icon name="camera" size={16} />{scanning === c.name ? 'Lecture…' : t === 'passport' ? 'Nouveau passeport' : 'Nouveau permis'}
+                            <input type="file" accept="image/*" style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }} disabled={scanning === c.name} onChange={e => { const f = e.target.files?.[0]; if (f) void handleScan(c, f, t === 'license'); e.currentTarget.value = ''; }} />
+                          </label>))}</div>)}
+                    </Block>
+                    <button onClick={() => openClient({ name: c.name, phone: c.phone })} style={{ ...btnStyle('ghost'), width: '100%', marginTop: 16 }}><Icon name="brain" size={17} />Fiche complète et mémoire de Dzaryx</button>
                   </div>
                 );
               })()}
@@ -621,6 +578,13 @@ export default function ClientsScreen() {
   );
 }
 
+const iconBtn: React.CSSProperties = { width: 44, height: 44, margin: '-12px -10px -12px 0', background: 'none', border: 'none', cursor: 'pointer', color: T.muted, display: 'grid', placeItems: 'center' };
+const todayOran = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Africa/Algiers' });
+/** Règle de Kouider : voiture récupérée = tout payé ; « Payé » = payé en entier. */
+const restOf = (b: ClientBookingHistory) => (b.payment_status ?? '').toUpperCase() === 'PAID' || /rejected|cancelled/i.test(b.status ?? '') || (/^(confirmed|accepted|active|completed)$/i.test(b.status ?? '') && String(b.start_date ?? '').slice(0, 10) <= todayOran()) ? 0 : Math.max(0, (b.final_price ?? 0) - (b.paid_amount ?? 0));
+function Block({ title, right, children }: { title: string; right?: React.ReactNode; children: React.ReactNode }) {
+  return <section style={{ paddingTop: 18 }}><div style={{ display: 'flex', alignItems: 'center', marginBottom: 10 }}><h3 style={{ flex: 1, margin: 0, fontSize: 15.5, fontWeight: 660, letterSpacing: '-0.015em', color: T.text }}>{title}</h3>{right}</div>{children}</section>;
+}
 function circ(col: string): React.CSSProperties {
   return { width: 42, height: 42, borderRadius: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', color: col, background: 'rgba(var(--dz-ink-rgb),0.06)', textDecoration: 'none' };
 }

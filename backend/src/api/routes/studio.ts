@@ -159,20 +159,20 @@ router.get('/tiktok', async (_req, res) => {
     const tg = await import('../../marketing/tiktok-growth.js');
     const g = await tg.getGrowth();
     if (!g) { res.json({ growth: null }); return; }
-    const best = g.slots?.find(s => s.prime);
+    const best = g.slots?.find(s => s.prime), st = await import('../../marketing/pub-mg.js').then(m => m.pubStyles()).catch(() => null);
     res.json({ growth: {
       at: g.at, followers: g.followers, followers7: g.followers7, views7: g.views7, audience: g.audience,
       bestHour: best ? `${best.h}h${String(best.m).padStart(2, '0')}` : null, hours: g.hours ?? null,
       videos: g.videos.slice(0, 5).map(v => ({ id: v.id, desc: v.desc.replace(/#\S+/g, '').replace(/\s+/g, ' ').trim().slice(0, 120), plays: v.plays, likes: v.likes, saves: v.saves, shares: v.shares })),
-      searches: g.searches.slice(0, 8), analysis: g.analysis, traffic: g.traffic ?? null, week: await weekWithPubs(tg.weekPlan(g)),
+      searches: g.searches.slice(0, 8), analysis: g.analysis, traffic: g.traffic ?? null, week: await weekWithPubs(tg.weekPlan(g)), ...(st ?? {}),
     } });
   } catch (err) { fail(res, err); }
 });
 // Créer une pub depuis une idée de l'équipe (plan ≈ 1 min → la pub arrive sur Telegram + ici, avec les boutons de publication)
 router.post('/pub-tiktok', async (req, res) => {
-  const idea = String((req.body ?? {}).idea ?? '').slice(0, 800);
+  const idea = String((req.body ?? {}).idea ?? '').slice(0, 800), f = String((req.body ?? {}).pub_format ?? ''), pub_format = /^(?:duel|devine|mythe|billet|mots)$/.test(f) ? f : undefined;
   res.json({ message: req.mobileActor?.id === 'karim' ? '🎬 Pub lancée : prête dans 5 à 12 min. tu auras une notification, puis tu la publies depuis Montage.' : '🎬 Pub lancée : prête dans 5 à 12 min sur Telegram et ici, avec le choix de la publier sur TikTok.' });
-  void import('../../marketing/pub-mg.js').then(m => m.makePub({ idea }, who(req)))
+  void import('../../marketing/pub-mg.js').then(m => m.makePub({ idea, ...(pub_format ? { pub_format } : {}) }, who(req)))
     .catch(e => console.warn('[studio] pub-tiktok', e instanceof Error ? e.message : e));
 });
 // Réunion d'équipe tout de suite (relit TikTok ≈ 2 min) → Telegram

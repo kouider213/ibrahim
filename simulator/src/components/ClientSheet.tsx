@@ -7,6 +7,8 @@ import { business, type Booking, type ClientDetail, type ClientIntelligence } fr
 import { T, tone, Avatar, Badge, ActionBtn, waLink, money, glass } from './ui/Kit.tsx';
 import { Ico, Icon } from './ui/Icon.tsx';
 import ClientMemoryCard from './ClientMemoryCard.tsx';
+import { DocsGrid, ReadyMessages, RentalCard } from './ClientCards.tsx';
+import { readyMessages } from '../services/clientMessages.ts';
 
 export interface ClientRef { name: string; phone?: string | null }
 
@@ -161,6 +163,11 @@ export default function ClientSheet({ client, onClose, actor }: { client: Client
               {actor !== 'houari' && stat(money(margin), 'ma marge', T.warn)}
             </div>
 
+            {(() => {
+              const ms = readyMessages(client.name, list.map(b => ({ car: b.cars?.name, start: b.start_date, end: b.end_date, days: b.nb_days, total: b.final_price, rest: Math.max(0, (b.final_price ?? 0) - paidOf(b)), status: b.status, passExp: b.passport_expiry, currency: b.currency })), today(), { passport: docs.some(d => d.type === 'passport'), license: docs.some(d => d.type === 'license') });
+              return ms.length ? <div style={box}>{h('MESSAGES PRÊTS')}<ReadyMessages list={ms} phone={phone} lang={lang} /></div> : null;
+            })()}
+
             {actor === 'kouider' && <ClientMemoryCard name={client.name} phone={phone} box={box} title={h} />}
 
             <div style={box}>
@@ -187,38 +194,19 @@ export default function ClientSheet({ client, onClose, actor }: { client: Client
             <div style={box}>
               {h(`LOCATIONS (${list.length})`)}
               {list.length === 0 && <div style={{ fontSize: 14, color: T.muted }}>Aucune location trouvée.</div>}
-              {list.map((b, i) => {
-                const [stL, stC] = ST[(b.status ?? '').toLowerCase()] ?? [b.status, T.faint];
-                const ccy = b.currency === 'DZD' ? 'DZD' : '€';
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>{list.map(b => {
                 const dead = /rejected|cancelled/i.test(b.status ?? '');
-                const rest = dead ? 0 : Math.max(0, (b.final_price ?? 0) - paidOf(b));
-                return (
-                  <div key={b.id} style={{ padding: '11px 0', borderTop: i ? `1px solid ${T.line}` : 'none', opacity: dead ? 0.6 : 1 }}>
-                    <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-                      <div style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 620, color: T.text }}>{b.cars?.name ?? 'Voiture'}</div>
-                      <div style={{ fontSize: 16, fontWeight: 660, color: T.text }}>{money(b.final_price, ccy)}</div>
-                    </div>
-                    <div style={{ fontSize: 13, color: T.muted, marginTop: 2 }}>{dShort(b.start_date)} → {dShort(b.end_date)} · {b.nb_days ?? '?'} j{b.client_price_per_day ? ` · ${money(b.client_price_per_day, ccy)}/j` : ''}</div>
-                    <div style={{ display: 'flex', gap: 6, marginTop: 7, flexWrap: 'wrap', alignItems: 'center' }}>
-                      <Badge color={stC}>{stL}</Badge>
-                      {!dead && <Badge color={rest > 0 ? T.bad : T.ok}>{rest > 0 ? `Reste ${money(rest, ccy)}` : 'Payé'}</Badge>}
-                      {(b.rented_by ?? '').toLowerCase().startsWith('h') && <Badge color={T.violet}>Houari</Badge>}
-                    </div>
-                  </div>
-                );
-              })}
+                return <RentalCard key={b.id} money={actor !== 'houari'} r={{ id: b.id, car: b.cars?.name ?? 'Voiture', start: b.start_date, end: b.end_date, days: b.nb_days, total: b.final_price, rest: dead ? 0 : Math.max(0, (b.final_price ?? 0) - paidOf(b)), perDay: b.client_price_per_day,
+                  margin: realProfit?.get(b.id) ?? (b.client_price_per_day != null && b.owner_price_per_day != null ? Math.round((b.client_price_per_day - b.owner_price_per_day) * (b.nb_days ?? 0)) : null), currency: b.currency, status: b.status }}>
+                  {(b.rented_by ?? '').toLowerCase().startsWith('h') && <div style={{ marginTop: 9 }}><Badge color={T.violet}>Louée par Houari</Badge></div>}
+                </RentalCard>;
+              })}</div>
             </div>
 
             {docs.length > 0 && (
               <div style={box}>
                 {h(`DOCUMENTS (${docs.length})`)}
-                {docs.map(d => (
-                  <a key={d.id} href={d.file_url} target="_blank" rel="noreferrer" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 0', borderTop: `1px solid ${T.line}`, color: T.text, textDecoration: 'none', fontSize: 14.5, fontWeight: 600 }}>
-                    <Icon name={d.type === 'license' ? 'card' : 'file'} size={20} color={T.accent} />
-                    <span style={{ flex: 1 }}>{({ passport: 'Passeport', license: 'Permis', contract: 'Contrat' } as Record<string, string>)[d.type] ?? 'Document'}{d.notes ? <span style={{ color: T.muted, fontWeight: 500 }}> · {d.notes}</span> : null}</span>
-                    <span style={{ color: T.accent }}>Ouvrir ›</span>
-                  </a>
-                ))}
+                <DocsGrid docs={docs} passExp={passExp} />
               </div>
             )}
 

@@ -18,9 +18,9 @@ export default function TiktokTeam({ say }: { say: (t: string) => void }) {
   const [busy, setBusy] = useState('');
   useEffect(() => { business.studioTiktok().then(r => setG(r.growth)).catch(() => setG(null)); }, []);
 
-  const create = async (key: string, idea: string) => {
+  const create = async (key: string, idea: string, style?: string) => {
     setBusy(key);
-    try { say((await business.studioPubTiktok(idea)).message); } catch { say('❌ Impossible de lancer la pub pour le moment'); } finally { setBusy(''); }
+    try { say((await business.studioPubTiktok(idea, style)).message); } catch { say('❌ Impossible de lancer la pub pour le moment'); } finally { setBusy(''); }
   };
   const meeting = async () => {
     setBusy('meet');
@@ -89,6 +89,37 @@ export default function TiktokTeam({ say }: { say: (t: string) => void }) {
             </div>
           ))}
           {g.traffic && <div style={{ fontSize: 13, color: C.muted, marginTop: 8, lineHeight: 1.4 }}>🔎 D'où viennent tes vues : {g.traffic}{/Recherche\s*[5-9]\d/.test(g.traffic) ? ' — la plupart viennent de la recherche : les mots-clés comptent autant que l\'heure.' : ''}</div>}
+        </div>
+      )}
+
+      {!!g.watch?.length && (
+        <div style={card}>
+          <div style={h}>Ce qui marche sur les réseaux</div>
+          <div style={{ fontSize: 13, color: C.muted, marginBottom: 4, lineHeight: 1.45 }}>Vidéos de location de voitures lues sur TikTok et YouTube. L'équipe reprend l'idée à ta façon, jamais la vidéo.</div>
+          {g.watch.map((w, n) => (
+            <div key={w.name} style={{ padding: '11px 0', borderTop: n ? `1px solid ${C.border}` : 'none' }}>
+              <div style={{ display: 'flex', gap: 10, alignItems: 'baseline' }}>
+                <span style={{ flex: 1, fontSize: 15, fontWeight: 620, color: C.text }}>{w.name.charAt(0).toUpperCase() + w.name.slice(1)}</span>
+                <span className="dz-num" style={{ fontSize: 13.5, fontWeight: 620, color: C.pink, whiteSpace: 'nowrap' }}>{fmt(w.plays)} vues</span>
+              </div>
+              <div style={{ fontSize: 13, color: C.muted, marginTop: 3, lineHeight: 1.45 }}>{w.net} : « {w.desc} »</div>
+            </div>))}
+        </div>
+      )}
+
+      {!!g.styles?.length && (
+        <div style={card}>
+          <div style={h}>Choisis un style de pub</div>
+          <div style={{ fontSize: 13, color: C.muted, marginBottom: 4, lineHeight: 1.45 }}>Dzaryx change tout seul à chaque pub. Tu peux aussi en demander un.</div>
+          {g.styles.map((x, n) => (
+            <div key={x.id} style={{ display: 'flex', gap: 12, alignItems: 'center', padding: '11px 0', borderTop: n ? `1px solid ${C.border}` : 'none' }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 15, fontWeight: 620, color: C.text }}>{x.name}</div>
+                <div style={{ fontSize: 13, color: C.muted, marginTop: 2, lineHeight: 1.4 }}>{x.how.charAt(0).toUpperCase() + x.how.slice(1)}</div>
+                <div style={{ fontSize: 12.5, color: C.muted, marginTop: 3 }}>{x.ago === null ? 'Jamais utilisé' : x.ago === 0 ? 'Ta dernière pub' : `Il y a ${x.ago + 1} pubs`}</div>
+              </div>
+              <button aria-label={`Créer une pub ${x.name}`} style={{ ...btn('rgba(232,38,94,0.12)', C.pink), minHeight: 44, padding: '0 16px', opacity: busy === x.id ? 0.6 : 1 }} disabled={!!busy} onClick={() => void create(x.id, '', x.id)}>{busy === x.id ? 'Lancement…' : 'Créer'}</button>
+            </div>))}
         </div>
       )}
 

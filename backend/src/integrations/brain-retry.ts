@@ -49,19 +49,30 @@ async function enAttendant(sessionId: string, message: string): Promise<string> 
   return f && !/^(?:❌|Je n'ai aucune trace)/.test(f) ? `\n\nEn attendant, voici ce que j'ai de sûr :\n${f.replace(/\n*\[Si tu conseilles[\s\S]*$/, '').slice(0, 2800)}` : '';
 }
 
+type Act = { toolName: string; success: boolean; timestamp: number; result?: string };
+/** 27/12 : « J'ai quand même fait : morning_routine » → le vrai résultat de l'action, sans nom technique. */
+export function doneText(acts: Array<{ toolName: string; result?: string }>): string {
+  const lines = [...new Set(acts.slice().reverse().map(a => {
+    const r = (a.result ?? '').replace(/\[[^\]]*\]?/g, '').split('\n').map(l => l.trim()).filter(Boolean)[0] ?? '';
+    return r.length > 6 && !/^[{["]/.test(r) ? r.slice(0, 180) : '';
+  }).filter(Boolean))];
+  return lines.length ? `${lines.join('\n')}\n\nC'est fait. Si tu voulais autre chose avec, redis-le-moi : je suis débordé, je préfère ne rien inventer.`
+    : 'J\'ai fait ce que tu m\'as demandé, mais je suis débordé et je n\'ai pas le détail sous la main. Regarde dans l\'app, ou redemande-moi dans quelques minutes.';
+}
+
 /** Appelé quand plus aucun cerveau ne répond. Renvoie le texte à donner à Kouider tout de suite. */
 export async function keepForLater(sessionId: string, message: string, since: number): Promise<string> {
   const { redis } = await import('../queue/queue.js');
   const hist = await redis.lrange(`action:history:${sessionId}`, 0, 30).catch(() => [] as string[]);
-  const wrote = hist.map(h => { try { return JSON.parse(h) as { toolName: string; success: boolean; timestamp: number }; } catch { return null; } })
-    .filter((x): x is { toolName: string; success: boolean; timestamp: number } => !!x && x.timestamp >= since && x.success && !READ_ONLY.test(x.toolName));
+  const wrote = hist.map(h => { try { return JSON.parse(h) as Act; } catch { return null; } })
+    .filter((x): x is Act => !!x && x.timestamp >= since && x.success && !READ_ONLY.test(x.toolName));
   if (wrote.length) {
-    return `⚠️ Mes cerveaux gratuits sont saturés à l'instant. J'ai quand même fait : ${[...new Set(wrote.map(w => w.toolName))].join(', ')}. Vérifie dans l'app ou redemande-moi dans quelques minutes pour la suite.`;
+    return doneText(wrote);
   }
   const q = (await readQ()).filter(x => Date.now() - x.at < 6 * 3600_000);
   if (!q.some(x => x.sessionId === sessionId && x.message === message.slice(0, 2000))) q.push({ sessionId, message: message.slice(0, 2000), at: Date.now(), tries: 0 });   // rejouée par le job : on garde son compteur d'essais
   await kvSet(KEY, JSON.stringify(q.slice(-10)));
-  return '⏳ Mes cerveaux gratuits sont saturés là, mais j\'ai gardé ta question : je te réponds ici sur Telegram dès qu\'un cerveau revient (en général moins de 15 min). Pas besoin de la renvoyer.' + await enAttendant(sessionId, message);
+  return '⏳ J\'ai bien ta question, mais il me faut quelques minutes : je suis débordé. Je te réponds ici sur Telegram tout seul, pas besoin de la renvoyer.' + await enAttendant(sessionId, message);
 }
 
 /** 07/11 (Kouider « oui ») : question IMPORTANTE, gros Gemini épuisés ET plus de place Claude → on ne laisse pas les petits
@@ -76,7 +87,7 @@ export async function keepImportant(sessionId: string, message: string, since: n
   if (!q.some(x => x.sessionId === sessionId && x.message === msg)) q.push({ sessionId, message: msg, at: Date.now(), tries: 0, waitBig: true });
   await kvSet(KEY, JSON.stringify(q.slice(-10)));
   console.warn(`[brain-retry] question importante gardée : gros Gemini épuisés + plus de place Claude → pas de réponse devinée session=${sessionId}`);
-  return '⏳ Mes gros cerveaux gratuits sont saturés là, et je ne veux pas te répondre au hasard sur une question importante. Je l\'ai gardée : je te réponds ici sur Telegram dès que le bon cerveau revient. Pas besoin de la renvoyer.' + await enAttendant(sessionId, message);
+  return '⏳ Celle-là est importante, je ne veux pas te répondre au hasard. Je la garde et je te réponds ici sur Telegram dès que je peux bien réfléchir. Pas besoin de la renvoyer.' + await enAttendant(sessionId, message);
 }
 
 /** Job toutes les 5 min : rejoue la plus ancienne question gardée. */
@@ -91,7 +102,7 @@ export async function jobBrainRetry(): Promise<string> {
   const { processWithOrchestration } = await import('../orchestrator/orchestrator-engine.js');
   const r = await processWithOrchestration(item.message, item.sessionId, true).catch(() => null);
   const text = String(r?.text ?? '');
-  if (!text || /cerveaux gratuits sont saturés|Service temporairement indisponible/.test(text)) return `toujours saturé (essai ${item.tries})`;
+  if (!text || /^⏳ (?:J'ai bien ta question|Celle-là est importante)|cerveaux gratuits sont saturés|Service temporairement indisponible/.test(text)) return `toujours saturé (essai ${item.tries})`;
   await kvSet(KEY, JSON.stringify((await readQ()).filter(x => !(x.at === item.at && x.sessionId === item.sessionId))));
   const { queueTelegramMessage } = await import('../notifications/tg-outbox.js');
   const hh = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Brussels', hour: '2-digit', minute: '2-digit' }).format(new Date(item.at));

@@ -193,13 +193,35 @@ export async function processMessage(
   actor:        OrgMember = DEFAULT_MEMBER,
 ): Promise<OrchestratorResponse> {
   await import('../integrations/turn-channel.js').then(async t => t.setTurnSaid((await import('../integrations/strip-ctx.js')).stripCtx(userMessage))).catch(() => {});
-  const res = await processMessageInner(userMessage, sessionId, textOnly, imageBase64, imageMime, actor);
+  // 27/12 : deux demandes dans un message → ce que le code sait faire est fait, le reste part au cerveau (avant : la 2e était oubliée en silence)
+  const several = !imageBase64 && actor.ownerKey !== 'houari' && !/houari|karim|assoc/i.test(sessionId) && !inSandbox()
+    ? await doSeveral(userMessage, sessionId).catch(() => null) : null;
+  let res: OrchestratorResponse;
+  if (several && !several.rest) res = { text: several.text, status: 'done' };
+  else {
+    res = await processMessageInner(several?.rest ?? userMessage, sessionId, textOnly, imageBase64, imageMime, actor);
+    if (several && res?.text) { res.text = `${several.text}\n\n${res.text}`; }
+  }
+  if (several) { _io?.emit(SOCKET_EVENTS.TEXT_COMPLETE, { sessionId, text: res.text }); _io?.emit(SOCKET_EVENTS.STATUS, { status: 'idle', sessionId }); }
   // 14/11 panier de compléments : liens accueil/Google → vraies pages produit (le code répare, le cerveau n'avait que l'accueil)
   try {
     const ha = await import('../integrations/health-advisor.js');
     if (res?.text && actor.ownerKey !== 'houari' && !sessionId.toLowerCase().includes('houari') && ha.isSupplementBuy(userMessage)) res.text = await ha.fixBasketLinks(res.text);
   } catch { /* garde la réponse telle quelle */ }
   return res;
+}
+
+async function doSeveral(raw: string, sessionId: string): Promise<{ text: string; rest: string } | null> {
+  const M = await import('../integrations/multi-ask.js');
+  if (M.splitAsks(raw).length < 2 || (await import('../integrations/open-question.js')).isOpenQuestion(raw)) return null;
+  const { frCommand } = await import('../integrations/fr-commands.js');
+  const r = await M.runAsks(raw, p => frCommand(p, sessionId));
+  if (!r) return null;
+  const text = r.done.map(d => d.text).join('\n\n');
+  await saveConversationTurn(sessionId, 'user', r.done.map(d => d.ask).join(' ; ')).catch(() => {});
+  await saveConversationTurn(sessionId, 'assistant', text).catch(() => {});
+  console.log(`[multi] ${r.done.length} demande(s) faites par le code${r.rest ? ', reste pour le cerveau' : ''}`);
+  return { text, rest: r.rest };
 }
 
 async function processMessageInner(

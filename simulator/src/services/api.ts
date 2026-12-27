@@ -976,7 +976,7 @@ export interface ClientBookingHistory {
   status?: string; final_price?: number | null; nb_days?: number | null; created_at?: string;
   client_price_per_day?: number | null; owner_price_per_day?: number | null;
   paid_amount?: number | null; payment_status?: string | null;
-  client_passport?: string | null; passport_expiry?: string | null;
+  client_passport?: string | null; passport_expiry?: string | null; currency?: string | null; client_lang?: string | null;
 }
 export interface ClientDetail {
   phone: string; bookings: ClientBookingHistory[]; documents: ClientDocument[];
@@ -1273,7 +1273,7 @@ export const business = {
     apiFetch<{ job: StudioJob; estimateUsd: number }>('/api/studio/render', { method: 'POST', body: JSON.stringify({ plan, options }) }),
   studioJobs: () => apiFetch<{ jobs: StudioJob[]; spentUsd: number }>('/api/studio/jobs'),
   studioTiktok: () => apiFetch<{ growth: TiktokGrowth | null }>('/api/studio/tiktok'),
-  studioPubTiktok: (idea: string) => apiFetch<{ message: string }>('/api/studio/pub-tiktok', { method: 'POST', body: JSON.stringify({ idea }) }),
+  studioPubTiktok: (idea: string, style?: string) => apiFetch<{ message: string }>('/api/studio/pub-tiktok', { method: 'POST', body: JSON.stringify({ idea, ...(style ? { pub_format: style } : {}) }) }),
   studioTiktokMeeting: () => apiFetch<{ message: string }>('/api/studio/tiktok-meeting', { method: 'POST', body: '{}' }),
   studioPublishTiktok: (jobId: string) => apiFetch<{ message: string }>('/api/studio/publish-tiktok', { method: 'POST', body: JSON.stringify({ job_id: jobId }) }),
   // 30/11 : sa pub (sa musique) → Dzaryx la publie au bon moment ; pubs animées style « Tout Oran »
@@ -1619,6 +1619,7 @@ export const business = {
 
 /** 24/11 : équipe TikTok (page MONTAGE › 📈 TikTok) */
 export interface TiktokGrowth {
+  watch?: Array<{ name: string; net: string; desc: string; plays: number; styles: string[] }>; styles?: Array<{ id: string; name: string; how: string; ago: number | null }>;
   at: string; followers?: number; followers7?: number; views7?: number; audience?: string; bestHour: string | null; hours: number[] | null;
   traffic?: string | null;
   week?: Array<{ date: string; label: string; stars: number; prime: string; second: string; idea?: { title: string; hook: string; format: string; why: string }; planned?: { title: string; time: string }; posted?: { title: string; time: string } }>;

@@ -127,3 +127,11 @@ export async function connectionsText(): Promise<string> {
   const down = CHECKS.filter(c => state[c.id]?.down && (state[c.id]?.fails ?? 0) >= (c.need ?? 1));
   return down.length ? `CONNEXIONS COUPÉES EN CE MOMENT (rappelle-le-lui s'il parle de ça, et propose de réparer) : ${down.map(c => `${c.label} depuis ${since(state[c.id]!.down!)} — ${c.how}`).join(' | ')}` : '';
 }
+
+/** 27/12 : « connecte Gmail / WhatsApp / l'agenda » → testé tout de suite, réponse claire (avant : « donne-moi ton identifiant »). */
+export async function connectionSay(name: 'WhatsApp' | 'Gmail' | 'Agenda' | 'Telegram'): Promise<string> {
+  const id = { WhatsApp: 'whatsapp', Gmail: 'gmail', Agenda: 'agenda', Telegram: 'telegram' }[name];
+  const c = CHECKS.find(x => x.id === id)!;
+  const r = await c.test().catch(() => null);
+  return !r ? `Je n'arrive pas à vérifier ${name} là tout de suite. Redemande-moi dans deux minutes.` : r.ok ? `✅ ${name} est déjà connecté et il marche, tu n'as rien à faire.` : `⚠️ ${name} est déconnecté. ${c.how}`;
+}

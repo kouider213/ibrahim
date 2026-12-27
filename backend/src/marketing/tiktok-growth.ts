@@ -4,6 +4,7 @@
 //    ce que les gens tapent pour nous trouver ;
 //  - l'inspiration : vidéos tendance « Véhicules » (France = 46 % de notre public, + monde) — on reprend les MÉCANIQUES, jamais la vidéo.
 // → brief de chaque pub (tiktok-pub.ts teamBrief), meilleurs créneaux (bestPostSlots), réunion d'équipe du dimanche sur Telegram.
+import { mechText, rankMechanics, ytShorts, type Seen } from './pub-variety.js';
 import { ruleText } from '../integrations/rental-rules.js';
 import { isOran } from '../integrations/agencies-core.js';
 import { kvGet, kvSet } from '../integrations/app-store.js';
@@ -24,7 +25,7 @@ export const TEAM = [
 ];
 
 interface Video { id: string; desc: string; create_time: number; duration?: number; plays?: number; likes?: number; comments?: number; shares?: number; saves?: number }
-interface Trend { id: string; desc: string; plays: number; likes: number; author: string }
+interface Trend { id: string; desc: string; plays: number; likes: number; author: string; car?: boolean }
 export interface Analysis {
   summary?: string; winning_patterns?: string[]; hooks_bank?: string[]; formats?: string[];
   ideas?: Array<{ title: string; hook: string; format: string; why: string }>; keywords?: string[]; hashtags?: string[]; avoid?: string[];
@@ -37,6 +38,7 @@ export interface Growth {
   traffic?: string;   // sources de trafic (24/11 : 76 % recherche)
   weekdays?: Array<{ day: number; score: number; h1: number; h2: number }>;   // profil par jour de la semaine (heure d'Oran)
   fik?: string;   // ce que Dzaryx sait de FIK (conditions exactes, flotte, saisons, réservations, questions des clients)
+  shorts?: Seen[];      // 27/12 : YouTube Shorts de location de voitures (Algérie / France)
   testWeek?: boolean;   // 02/12 : semaine test = une pub CHAQUE jour (aucun jour repos)
   deadDays?: number[];  // 02/12 : jour(s) mort(s) mesurés sur NOS pubs → plus de pub ce jour-là
 }
@@ -268,7 +270,10 @@ export async function buildGrowth(r: { insight?: Record<string, unknown>; videos
     ...((ins['user_search_terms'] as { value?: Array<{ key?: string }> } | undefined)?.value ?? []).map(x => String(x.key ?? '')).filter(Boolean),
   ])].slice(0, 15);
   const vv = series(ins['vv_history']), fol = series(ins['follower_num_history']);
-  const trends = Object.values(r.trends ?? {}).flat().filter((t, i, a) => t.desc && a.findIndex(x => x.id === t.id) === i).sort((a, b) => b.plays - a.plays).slice(0, 40);
+  // 27/12 : le foot et les infos (France, toutes catégories) passaient devant les vidéos de voitures → véhicules France d'abord, puis monde, puis le reste
+  const rank = (k: string) => k === 'FR/Auto_Vehicle' ? 0 : /Auto_Vehicle/.test(k) ? 1 : 2;
+  const trends = Object.entries(r.trends ?? {}).sort((a, b) => rank(a[0]) - rank(b[0])).flatMap(([k, l]) => [...l].sort((a, b) => b.plays - a.plays).slice(0, [24, 10, 6][rank(k)]).map(t => ({ ...t, car: rank(k) < 2 })))
+    .filter((t, i, a) => t.desc && a.findIndex(x => x.id === t.id) === i).slice(0, 40);
   // 27/11 : Studio ne donne que les plus vues → les dernières vidéos du profil (dont la pub d'hier) ajoutées
   const byId = new Map<string, Video>();
   for (const v of [...(r.videos ?? []), ...((r as { recent?: Video[] }).recent ?? [])]) if (v.id && (!byId.has(v.id) || (v.plays ?? 0) > (byId.get(v.id)!.plays ?? 0))) byId.set(v.id, v);
@@ -280,6 +285,7 @@ export async function buildGrowth(r: { insight?: Record<string, unknown>; videos
     videos, searches, trends, analysis: {},
     views7: vv.length ? vv.slice(-7).reduce((s, x) => s + x, 0) : parseCount(r.views7), followers7: fol.length > 7 ? fol[fol.length - 1]! - fol[fol.length - 8]! : undefined,
   };
+  g.shorts = await ytShorts().catch(() => []); console.log(`[tt-growth] YouTube Shorts lus : ${g.shorts.length}`);
   g.fik = await fikKnowledge().catch(() => '');
   g.analysis = await analyse(g).catch(e => { console.warn('[tt-growth] analyse', e instanceof Error ? e.message : e); return {}; });
   return g;
@@ -303,6 +309,9 @@ D'OÙ VIENNENT NOS VUES : ${g.traffic || 'inconnu'} (si la RECHERCHE domine : le
 VIDÉOS TENDANCE « Véhicules » (France + monde) — inspiration :
 ${g.trends.slice(0, 30).map(t => `${t.plays.toLocaleString('fr-FR')} vues · @${t.author} — « ${t.desc.slice(0, 150)} »`).join('\n')}
 
+YOUTUBE SHORTS « location voiture » (Algérie et France), notre métier exactement :
+${(g.shorts ?? []).slice(0, 15).map(t => `${t.plays.toLocaleString('fr-FR')} vues — « ${t.desc.slice(0, 120)} »`).join('\n') || '—'}
+
 Rends : {
  "summary": "3 phrases simples pour Kouider : où on en est et LA priorité",
  "winning_patterns": ["5 choses qui marchent CHEZ NOUS, chiffres à l'appui (ex. « sans caution + aéroport = nos 2 meilleures vidéos, 97 k et 71 k vues »)"],
@@ -319,6 +328,10 @@ Rends : {
 "ideas" = 5 idées.`;
   return await askJson<Analysis>(system, user, 3500);
 }
+
+/** Le cerveau rend parfois { name, mechanic } au lieu d'un texte → « [object Object] » dans le brief des pubs jusqu'au 27/12. */
+export const fmtName = (f: unknown): string => typeof f === 'string' ? f : f && typeof f === 'object' ? Object.values(f as Record<string, unknown>).map(String).join(' : ') : '';
+export const seenOf = (g: Growth | null): Seen[] => [...(g?.trends ?? []).filter(t => t.car !== false).map(t => ({ desc: t.desc, plays: t.plays, net: 'TikTok' as const, author: t.author })), ...(g?.shorts ?? [])];
 
 /** Bloc injecté dans le brief de chaque pub (équipe data + trend scout). */
 export async function growthContext(): Promise<string> {
@@ -338,7 +351,8 @@ export async function growthContext(): Promise<string> {
     a.selling_points?.length ? `• Arguments VRAIS de FIK (n'en promets aucun autre) : ${a.selling_points.join(' ; ')}` : '',
     a.client_questions?.length ? `• Vraies questions des clients (une vidéo peut y répondre) : ${a.client_questions.join(' ; ')}` : '',
     a.hooks_bank?.length ? `• Banque de hooks (inspiration, à adapter) : ${a.hooks_bank.slice(0, 8).map(h => `« ${h} »`).join(' · ')}` : '',
-    a.formats?.length ? `• Formats tendance à adapter (mécanique, jamais copie) : ${a.formats.slice(0, 4).join(' ; ')}` : '',
+    a.formats?.length ? `• Formats tendance à adapter (mécanique, jamais copie) : ${a.formats.slice(0, 4).map(fmtName).join(' ; ')}` : '',
+    (m => m.length ? `• Ce qui fait le plus de vues sur les réseaux en ce moment : ${m.slice(0, 3).map(mechText).join(' ; ')}. Reprends la mécanique, jamais le texte.` : '')(rankMechanics(seenOf(g))),
     ...(await pubResults().then(l => l.length ? [`• RÉSULTATS DE NOS DERNIÈRES PUBS (apprends-en : refais ce qui a marché, change ce qui a raté) :\n${l.slice(0, 8).map(x => `  - « ${x.title} » (angle ${x.angle ?? '?'}, hook « ${x.hook ?? '?'} », ${Math.round((x.duration ?? 0) / 1000)} s) : ${x.d7 ?? x.plays} vues${x.d7 ? ' en 7 j' : ' en 24 h'}, ${x.ratio} % de la médiane, ${x.saves} enregistr., ${x.shares} partages — leçon : ${x.lesson}`).join('\n')}`] : [], () => [])),
   ].filter(Boolean).join('\n');
 }
@@ -385,6 +399,7 @@ export async function weeklyMeeting(refresh = true): Promise<string> {
       return `\n🗓️ Head of Social Media — ta semaine (heure d'Oran = heure de France, 5 posts) :\n${wk.map(r => `${'⭐'.repeat(r.stars)} ${r.label} : ${r.prime}${r.idea ? ` → « ${r.idea.title} »` : ' (repos ou repost)'}`).join('\n')}`
         + (g.traffic && /Recherche\s*\d/.test(g.traffic) ? `\n   ${g.traffic.split(' ').slice(0, 2).join(' ')} : la plupart de tes vues viennent de la RECHERCHE → les mots-clés dans la légende et à l'écran comptent autant que l'heure.` : '');
     })(),
+    (m => m.length ? `\n🔥 Veille réseaux — ce qui fait le plus de vues, et qu'on reprend à notre façon :\n${m.slice(0, 3).map(x => `• ${mechText(x)}`).join('\n')}` : '')(rankMechanics(seenOf(g))),
     a.ideas?.length ? `\n💡 Creative Director — les vidéos de la semaine :\n${a.ideas.slice(0, 3).map((i, n) => `${n + 1}. ${i.title} — hook « ${i.hook} » (${i.format}). ${i.why}`).join('\n')}` : '',
     a.keywords?.length ? `\n🔎 SEO : mets ces mots dans tes légendes et à l'écran : ${a.keywords.slice(0, 6).join(', ')}.` : '',
     `\n💬 Community Manager : ${tt.length ? `${tt.length} message(s) / commentaire(s) TikTok attendent une réponse (page DEMANDES → 🎵 TikTok).` : 'aucun message TikTok en attente 👍'} Réponds dans la 1re heure après chaque post.`,

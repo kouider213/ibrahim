@@ -930,6 +930,28 @@ async function dateDiff(raw: string): Promise<Direct | null> {
   return text ? { text, direct: true } : null;
 }
 
+/** 27/12 : « Hostinger a été payé » (26/12) attendait un cerveau libre → noté tout de suite dans À PAYER. */
+const BILLS: Array<[RegExp, string]> = [[/\brailway\b/, 'railway'], [/\b(?:hostinger|vps|pc cloud)\b/, 'vps'], [/\b(?:domaine|name\.com)\b/, 'domain'], [/\belevenlabs\b/, 'elevenlabs'], [/\bsupabase\b/, 'supabase']];
+export function billPaidAsk(raw: string): string | null {
+  const t = strip(raw);
+  if (t.length > 90 || /\?|\b(combien|quand|pas|si|faut|dois|doit|rappelle|demain|vais)\b/.test(t)) return null;
+  if (!/\b(?:j'ai|on a|a ete|est|c'est|ete) (?:bien |deja |enfin )*(?:paye|regle|renouvele)|\bpaye(?:e|r)?\s*$|^paye\b/.test(t)) return null;
+  return BILLS.find(([re]) => re.test(t))?.[1] ?? null;
+}
+async function billPaid(raw: string): Promise<Direct | null> {
+  const id = billPaidAsk(raw); if (!id) return null;
+  const { updateBilling } = await import('./billing.js');
+  return { text: await updateBilling(id, { paid: true }).then(r => r.replace(': mis à jour', ': payé, c\'est noté')), direct: true };
+}
+/** « Connect TikTok » (26/12) → demandait un identifiant. On regarde d'abord si c'est déjà connecté. */
+export const connectAsk = (raw: string): boolean => { const t = strip(raw); return t.length < 60 && /^(?:re)?connecte?[rz]?(?:[- ](?:toi|moi|le|a|au))*\s+(?:tik ?tok|whats?app|wtsp|gmail|agenda|telegram)\s*[!.]*$|^(?:tik ?tok|whats?app|gmail) (?:est )?(?:bien )?connecte\s*\??$/.test(t); };
+async function connect(raw: string): Promise<Direct | null> {
+  if (!connectAsk(raw)) return null;
+  if (/tik/.test(strip(raw))) return { text: await (await import('./tiktok-web.js')).connectTiktok(), direct: true };
+  const w = /gmail/.test(strip(raw)) ? 'Gmail' : /agenda/.test(strip(raw)) ? 'Agenda' : /telegram/.test(strip(raw)) ? 'Telegram' : 'WhatsApp';
+  return { text: await (await import('./connections-watch.js')).connectionSay(w), direct: true };
+}
+
 export async function frCommand(raw: string, sessionId = 'telegram_kouider'): Promise<Direct | null> {
   SID = sessionId;
   // 11/12 05:56 « Je suis à la salle » → refus « 🔒 je le garde entre nous » : seul le 1er bloc [..] était retiré, les blocs
@@ -942,7 +964,9 @@ export async function frCommand(raw: string, sessionId = 'telegram_kouider'): Pr
   if ((await import('./coach-week.js')).isWeekTalk(msg)) return null;
   // 01/12 : saisie rapide « Duster 18-25/12 Samir 0661… 35 € » → réservation créée (planning.ts)
   if (!/houari|karim|assoc/i.test(SID)) { const qb = await (await import('./planning.js')).quickBooking(msg, SID).catch(() => null); if (qb) return { text: qb, direct: true }; }
-  for (const f of [dateDiff, liberteNext, sharePub, pubTiktok, craving, noSales, carKm, formeBilan, formeProgram, workBack, sportMoveDay, sportSkip, dayHours, sportFacts, water, rentalCount, rentalTotal, mindWeek, privacy, reminder, rdv, agendaAnything, present, dnd, dispoAt, sleep, couple, weather, islamicDates, flight, salary, financePlans, fikRevenue, siteVisits, bodyEta, skipJudge, toolIntent, businessAdvice]) {
+  // 27/12 : « qui arrive demain », « le plan du jour », « la Clio elle est où », « merci »… → vraies données, tout de suite, sans cerveau
+  if (!/houari|karim|assoc/i.test(SID)) { const da = await (await import('./daily-answers.js')).dailyAnswer(msg, SID).catch(() => null); if (da) return da; }
+  for (const f of [dateDiff, billPaid, connect, liberteNext, sharePub, pubTiktok, craving, noSales, carKm, formeBilan, formeProgram, workBack, sportMoveDay, sportSkip, dayHours, sportFacts, water, rentalCount, rentalTotal, mindWeek, privacy, reminder, rdv, agendaAnything, present, dnd, dispoAt, sleep, couple, weather, islamicDates, flight, salary, financePlans, fikRevenue, siteVisits, bodyEta, skipJudge, toolIntent, businessAdvice]) {
     const r = await f(msg).catch(e => ({ text: `❌ ${e instanceof Error ? e.message : e}`, direct: true }));
     if (r) return r;
   }

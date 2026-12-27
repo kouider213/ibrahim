@@ -6,6 +6,10 @@
 
 ---
 
+## ⚡ Session 2026-12-27 (8) — Cerveau, styles de pub, fiche client (v450)
+- Nouvelle question fréquente à réponse exacte = `daily-answers.ts` (+ son test) ; nouveau style de pub écrit par le code = `pub-variety.ts` + scène dans `pubmg/engine.html`.
+- Message prêt pour un client = `simulator/src/services/clientMessages.ts` (jamais « disponible », jamais après 7 jours).
+
 ## ⚡ Session 2026-12-27 (7) — Fiche client + pubs + espagnol (v449)
 - Fiche client = `ClientSheet.tsx` + `ClientMemoryCard.tsx` ; logique testée dans `client-sheet.test.ts`.
 - Moteur de pub : scènes avec `car:<id>` = studio plein écran ; essai local sans envoi = copier un `job_x/` (cfg + vo), `build.py`, `render.cjs`.

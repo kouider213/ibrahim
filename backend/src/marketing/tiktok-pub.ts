@@ -43,7 +43,7 @@ const HOOK_S = 1.6, CAR_S = 3.2, CTA_S = 2.4;
 const MUSIC_MODEL = 'CassetteAI/music-generator';
 const DEFAULT_CARS = ['Clio 5 Alpine', 'Mercedes CLS', 'Jumpy 9 Places'];
 
-interface Car { name: string; url: string; category: string }
+interface Car { name: string; url: string; category: string; seats?: number | null; transmission?: string | null }
 interface PubPlan {
   title: string; hook: string; alt_hooks: string[]; lines: Array<{ text: string; gold: string[] }>;
   voice_intro: string; voice_cars: string; cta: string; cta_sub: string;
@@ -98,9 +98,9 @@ export function bestPostSlots(now = new Date(), minLeadMin = 40, days = 4, max =
 // ─── Réalisateur ──────────────────────────────────────────────
 
 export async function fleet(): Promise<Car[]> {
-  const { data } = await supabase.from('cars').select('id, name, image_url, category, available').eq('available', true);
-  return ((data ?? []) as Array<{ id: string; name: string; image_url: string | null; category: string | null }>)
-    .filter(c => c.image_url && isOran(c.id)).map(c => ({ name: c.name, url: c.image_url!, category: c.category ?? '' }));
+  const { data } = await supabase.from('cars').select('id, name, image_url, category, seats, transmission, available').eq('available', true);
+  return ((data ?? []) as Array<{ id: string; name: string; image_url: string | null; category: string | null; seats: number | null; transmission: string | null }>)
+    .filter(c => c.image_url && isOran(c.id)).map(c => ({ name: c.name, url: c.image_url!, category: c.category ?? '', seats: c.seats, transmission: c.transmission }));
 }
 
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();

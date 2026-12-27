@@ -181,6 +181,15 @@ def fix_cfg(cfg):
             for i, x in enumerate(s['seq']):
                 if not cue_ok(x[0], say):
                     x[0] = fallback(say, i)
+        for f in ('a', 'b'):   # duel : photo absente → une autre voiture
+            if s['type'] == 'duel' and s[f][0] not in CARS:
+                s[f] = [next(c for c in CARS if c != s['b' if f == 'a' else 'a'][0]), s[f][1]]; s[f][1] = s[f][0].upper()
+        if s['type'] == 'mythe' and s.get('car') and s['car'] not in CARS:   # voiture décorative : sans photo, on s'en passe
+            s.pop('car')
+        if s.get('cars'):
+            s['cars'] = [c for c in s['cars'] if c in CARS]
+        if s['type'] == 'devine' and s['car'] not in CARS:
+            raise RuntimeError('photo de la voiture à deviner absente')
         if isinstance(s.get('badge'), list) and not cue_ok(s['badge'][1], say):
             s['badge'][1] = fallback(say, 0)
         if s.get('wa') and not cue_ok(s['wa'], say):
