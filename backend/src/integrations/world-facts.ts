@@ -11,6 +11,14 @@ const ASK = /\?|est.?ce|c'?est quoi|combien|peu(t|vent)|quel|quand|pourquoi|comm
 // business / perso → la base ou ses outils, jamais internet ; taux Square et or ont leurs propres outils
 const OWN = /r[ée]sa\b|r[ée]serv|location|loue|client|flotte|fik|caisse|b[ée]n[ée]fice|mes finances|mon salaire|ma s[ée]ance|calorie|square|\bor\b|gold|liber|m[ée]dica|vol\b|billet d'avion|air alg[ée]rie/i;
 
+// 27/12 : « mon patron peut m'obliger à travailler le dimanche ? » → réponse de mémoire, sans source. Question de droit = recherche, dans le bon pays.
+const LEGAL = /\b(?:ai-je|j'ai|t'as|tu as|on a|a|ont|avoir|as) (?:pas )?(?:le |un |du )?droit\b|\b(?:mes|les) droits\b|\b(?:il)?l[ée]gal(?:e|ement)?\b|\bpeu(?:t|vent)[- ](?:il |elle |ils |on )?(?:me |m'|nous )(?:oblig|forc|vir|licenci|refus|sanction|retir|suppr|impos|interdi|chang|retenir|baiss)|\b(?:suis|est|on est)[- ]?(?:je |il |on )?(?:vraiment )?oblig[ée]e?s?\b|\bpr[ée]avis\b|\blicenci|\bcontrat de travail\b|\bheures? sup\w*.{0,30}(?:pay|major|oblig)|\bjours? f[ée]ri[ée]s?\b.{0,40}(?:pay|travail|oblig)|\bcong[ée]s? (?:pay|maladie|parental|paternit)|\bcertificat m[ée]dical\b|\bprud'?hom|\bpermis de travail\b/i;
+const COUNTRY = /belg|bruxelles|france|fran[çc]ais|alg[ée]r|oran\b|espagn|maroc|tunis|europ/i;
+export function isLegalQuestion(msg: string): boolean {
+  const m = ownWords(msg);
+  return m.length >= 12 && m.length <= 600 && LEGAL.test(m) && ASK.test(m) && !/liber|m[ée]dica(?!l)|air alg[ée]rie|\bvol\b/i.test(m);
+}
+
 /** Ses mots à lui, sans les blocs [Notifications…] / [Contexte…] ajoutés par le code (02/12 : la requête internet partait avec ces blocs). */
 const ownWords = (raw: string) => stripCtx(raw).replace(/\[[^\]]*\]/g, ' ').replace(/[’‘`´]/g, "'").replace(/\s+/g, ' ').trim();
 
@@ -42,10 +50,13 @@ export async function worldFactsHint(msg: string): Promise<string> {
       + (txt ? `RÉSULTATS RECHERCHE INTERNET (faite par le code) :\n${txt}` : 'RÉSULTATS : aucun → dis « je n\'ai rien trouvé de sûr sur eux » et propose d\'ouvrir le navigateur pour chercher.');
   }
   if (isShoppingRequest(msg)) return shoppingHint(msg);
-  if (!isWorldQuestion(msg)) return knowledgeHint(msg);
+  const legal = isLegalQuestion(msg);
+  if (!legal && !isWorldQuestion(msg)) return knowledgeHint(msg);
   const now = new Date();
   const today = now.toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'long', year: 'numeric' });
-  const query = `${ownWords(msg).slice(0, 200)} ${MONTHS[now.getMonth()]} ${now.getFullYear()}`;
+  // sans pays dit : son travail et sa maison = droit belge ; la location de voitures = droit algérien
+  const land = legal && !COUNTRY.test(ownWords(msg)) ? (/\bfik\b|clients?\b|louer|location de voiture/i.test(msg) ? 'Algérie' : 'Belgique') : '';
+  const query = legal ? `${ownWords(msg).slice(0, 200)} loi règle ${land} ${now.getFullYear()}` : `${ownWords(msg).slice(0, 200)} ${MONTHS[now.getMonth()]} ${now.getFullYear()}`;
   const r = await Promise.race([
     multiProviderWebSearch(query, 'world-facts').catch(() => null),
     new Promise<null>(res => setTimeout(() => res(null), 9000)),
@@ -54,6 +65,7 @@ export async function worldFactsHint(msg: string): Promise<string> {
   const rules = `Nous sommes le ${today}. Question sur le monde (actu / loi / économie) : réponds à partir des RÉSULTATS ci-dessous, pas de ta mémoire. `
     + `Donne le PAYS, la DATE et la SOURCE (nom du site) de chaque fait. Une info d'un autre pays ou ancienne : dis-le clairement, ne la présente pas comme nouvelle ni comme algérienne/belge. `
     + `Sépare « ce qui est sûr (source) » de « mon avis ». N'invente aucun chiffre, date, numéro de téléphone ni événement passé absent des résultats. `
+    + (legal ? `QUESTION DE DROIT${land ? ` (pays retenu : ${land})` : ''} : commence par la réponse en une phrase (oui / non / ça dépend de quoi), puis les conditions, puis la source. Dis le pays. Si les résultats ne répondent pas, dis-le et indique qui peut confirmer (syndicat, inspection du travail, notaire, avocat) ; jamais une règle de mémoire donnée comme sûre. ` : '')
     + `Tu peux relancer web_search avec une meilleure requête (année ${now.getFullYear()}) si les résultats ne répondent pas.`;
   if (!found) return `${rules}\nRÉSULTATS : aucun (recherche vide). Si web_search ne trouve rien non plus : dis « je n'ai pas de source sûre » et ne donne que des principes généraux, sans chiffres ni dates inventés.`;
   return `${rules}\nRÉSULTATS RECHERCHE INTERNET (faite par le code, ${r!.source}) :\n${r!.text.slice(0, 3500)}`;

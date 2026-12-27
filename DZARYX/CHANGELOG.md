@@ -1,3 +1,7 @@
+## 2026-12-27 (21) — Questions de droit : recherche d'abord
+
+- « Mon patron peut m'obliger à… ? », « j'ai le droit de… ? », préavis, jours fériés : le code cherche sur internet avant de répondre, dans le bon pays, et donne la source. Rien de sûr trouvé = il le dit. Test `legal-question.test.ts`.
+
 ## 2026-12-27 (20) — Dimanche : plus d'appel à 19 h
 
 - La revue de la semaine n'appelle plus : elle est dans le message de 21 h 15, avec la question sur les objectifs de la semaine suivante. Demandée à Dzaryx, elle appelle toujours.
