@@ -1905,6 +1905,20 @@ Ne dis "appel programmé" que si le résultat commence par ✅.`,
     },
   },
   {
+    name: 'double_prix',
+    description: 'DEUX PRIX SUR LE SITE : afficher une annonce en dinars ET en euros (voiture à louer, voiture à vendre, bien à louer ou à vendre). L\'autre prix est calculé tout seul au taux du square, jamais celui de la banque. « Affiche aussi le prix en euros pour la Clio », « mets les deux prix sur la villa », « les 2 prix sur toutes les voitures à vendre » (on), « enlève le prix en euros » (off), « quelles annonces ont les deux prix ? » (list). C\'est une option : seulement s\'il le demande. Ne change jamais le vrai prix. Pour convertir un montant sans toucher au site → convert_currency.',
+    input_schema: {
+      type: 'object' as const,
+      properties: {
+        action: { type: 'string', enum: ['on', 'off', 'list'] },
+        kind:   { type: 'string', enum: ['car', 'sale', 'property'], description: 'car = voiture à louer, sale = voiture à vendre, property = immobilier. Vide si on ne sait pas.' },
+        name:   { type: 'string', description: 'L\'annonce, comme il en parle.' },
+        all:    { type: 'boolean', description: 'true = toutes les annonces (de ce kind s\'il est donné). Seulement s\'il dit toutes / partout.' },
+      },
+      required: ['action'],
+    },
+  },
+  {
     name: 'reservation_bien',
     description: 'RÉSERVATIONS DES LOGEMENTS (appartement, villa, studio… à LOUER du site) et leur CALENDRIER. « Est-ce que l\'appart de Hay Badr est libre du 5 au 12 ? » (free), « qui a réservé la villa », « mes réservations d\'appartement » (list), « bloque la villa du 10 au 20, travaux » (block), « j\'ai loué le studio à Samir du 3 au 8 » (add), « accepte / refuse la demande de Samir pour l\'appart » (accept / refuse), « annule sa réservation », « débloque » (cancel). Accepter ou bloquer rend les dates indisponibles sur le site. JAMAIS pour une voiture (→ create_booking, hors_dispo, check_car_availability).',
     input_schema: {

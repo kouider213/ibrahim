@@ -184,6 +184,20 @@ router.post('/stays', requireMobileAuth, async (req, res) => {
   catch (err) { res.status(409).json({ error: err instanceof Error ? err.message : String(err) }); }
 });
 
+// ── DEUX PRIX SUR LE SITE (27/12) : GET = taux du square + annonces concernées, POST { id, on } ──
+router.get('/both', requireMobileAuth, async (_req, res) => {
+  if (inAssociateContext()) { res.json({ rate: null, at: null, ids: [] }); return; }
+  try { const m = await import('../../integrations/dual-price.js'); const [r, ids] = await Promise.all([m.squareRate(), m.bothIds()]); res.json({ rate: r?.eur ?? null, at: r?.at ?? null, ids }); }
+  catch (err) { res.status(503).json({ error: err instanceof Error ? err.message : String(err) }); }
+});
+router.post('/both', requireMobileAuth, async (req, res) => {
+  if (inAssociateContext()) { res.status(403).json({ error: 'Réservé à Kouider' }); return; }
+  const b = req.body as { id?: unknown; on?: unknown };
+  if (typeof b.on !== 'boolean' || !b.id) { res.status(400).json({ error: 'id et on requis' }); return; }
+  try { await (await import('../../integrations/dual-price.js')).setBoth(String(b.id), b.on); res.json({ ok: true }); }
+  catch (err) { res.status(503).json({ error: err instanceof Error ? err.message : String(err) }); }
+});
+
 // ── VENTE VÉHICULES (vehicles_for_sale) ──────────────────────────────────────
 
 // GET /api/immo/vehicles-for-sale

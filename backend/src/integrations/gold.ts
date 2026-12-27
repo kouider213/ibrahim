@@ -115,6 +115,8 @@ export async function goldMarket(): Promise<Market> {
     const { sentinel } = await import('./data-sentinel.js');   // 22/12 : une source figée ou cassée se voit
     await sentinel('or', { ok: true, value: hist[hist.length - 1].p18 });
     await sentinel('square-eur', x.eur > 0 ? { ok: true, value: x.eur } : { ok: false, why: 'taux EUR absent de la page' });
+    // 27/12 : le site montre un 2e prix à ce taux (dual-price.ts). Taux figé depuis des jours = plus noté, donc plus montré.
+    if (x.eur > 0) await (async () => { if (await (await import('./data-sentinel.js')).sourceTrusted('square-eur')) await (await import('./dual-price.js')).noteSquare(x.eur); })().catch(() => {});
     if (x.usd > 0 && (x.usd !== b.usd_dzd || x.eur !== b.eur_dzd)) { b.usd_dzd = x.usd; b.eur_dzd = x.eur || b.eur_dzd; await saveBook(b).catch(() => {}); }
   } catch (e) {
     const { sentinel } = await import('./data-sentinel.js');

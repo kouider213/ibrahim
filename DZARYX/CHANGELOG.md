@@ -1,3 +1,12 @@
+## 2026-12-27 (24) — Deux prix au choix : dinars et euros
+
+- **Option par annonce** (voiture à louer, voiture à vendre, bien à louer ou à vendre), éteinte par défaut : le site affiche le vrai prix et, dessous, « ≈ » l'autre monnaie. Aussi sur les totaux de séjour.
+- **Taux du square**, relevé tout seul (`integrations/dual-price.ts`, clé `fx:square`), jamais celui de la banque. Saut de plus de 15 % refusé ; taux de plus de 10 jours ou figé = le deuxième prix disparaît, le vrai reste.
+- **App v459** : interrupteur dans les trois fiches, avec l'aperçu du prix. **En parlant** : outil `double_prix` (« affiche aussi en euros pour la Clio », « sur toutes »).
+- Le chatbot du site donne le même deuxième prix.
+- Logements : toutes les réservations sont lues même au-delà de 1000 lignes, une annulation faite pendant l'écriture dans l'agenda n'est plus effacée, un long séjour ne revient plus dans le plan de chaque jour.
+- Tests : `dual-price.test.ts` (site et serveur arrondissent pareil), 183 phrases sur 183.
+
 ## 2026-12-27 (23) — Logements à louer : calendrier et réservation
 
 - **Site** : chaque bien à louer a son calendrier (libre, pris, séjour choisi). Prix au jour = arrivée puis départ ; prix au mois = arrivée puis nombre de mois. Durée minimum respectée, total affiché, demande sans payer, page de suivi, e-mail. 4 langues. La liste des biens dit « libre » ou « pris » aux dates du client.

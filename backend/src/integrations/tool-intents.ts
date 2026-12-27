@@ -43,6 +43,7 @@ const I: Array<[RegExp, string[]]> = [
   [/\b(permis|passeport|piece d'?identite|carte d'?identite|scan\w*)\b/, ['store_document', 'get_client_document', 'check_client']],
   [/\b(arnaque\w*|faux|fausse|louche|ccp|baridi\w*)\b/, ['anti_arnaque']],
   [/\b(clients?|numero)\b/, ['memoire_client', 'get_client_profile', 'whatsapp_web']],
+  [/\b(deux|2|double|les 2) prix\b|\bprix\b.*\b(aussi|en plus|et)\b.*\b(euros?|dinars?|da)\b|\b(affiche\w*|mets?|montre\w*|enleve\w*|retire\w*|cache\w*)\b.*\b(prix|euros?|dinars?)\b.*\b(euros?|dinars?|site|annonces?)\b/, ['double_prix']],
   [/\bimmo\w*|\bappart\w*|\bvilla|\bterrain|\bf[2-6]\b/, ['list_properties', 'reservation_bien', 'list_leads', 'record_lead', 'offre_gestion']],
   [/\b(appart\w*|villa|studio|logement\w*|maison|duplex|f[2-6])\b.*\b(libre|dispo\w*|reserv\w*|bloqu\w*|debloqu\w*|du \d|calendrier)|\b(libre|reserv\w*|bloqu\w*|debloqu\w*|demande|accept\w*|refus\w*)\b.*\b(appart\w*|villa|studio|logement\w*|duplex|f[2-6])\b/, ['reservation_bien']],
   [/\b(photos?|images?)\b/, ['send_photos', 'envoie_moi', 'get_car_photo', 'transform_image', 'photo_memory']],

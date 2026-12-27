@@ -1,4 +1,5 @@
 import { photoDataUrls } from '../../services/photoFile.ts';
+import { BothPrices, useBoth } from '../BothPrices.tsx';
 import { ymdBxl } from '../../services/today.ts';
 import { AssocBtn } from '../AssocShare.tsx';
 import { useState, useEffect, useRef, type CSSProperties } from 'react';
@@ -759,6 +760,7 @@ function CarFormModal({ car, actor, onClose, onSaved, onDeleted }: { car: Car | 
   const [box, setBox] = useState(car?.transmission ?? 'manuelle');
   const [seats, setSeats] = useState(String(car?.seats ?? 5));
   const [owner, setOwner] = useState(car?.base_price != null ? String(car.base_price) : '');
+  const both = useBoth(true, car?.id, actor === 'kouider');
   const [client, setClient] = useState(car?.resale_price != null ? String(car.resale_price) : '');
   const [desc, setDesc] = useState(car?.description ?? '');
   const [saving, setSaving] = useState(false);
@@ -854,7 +856,8 @@ function CarFormModal({ car, actor, onClose, onSaved, onDeleted }: { car: Car | 
         const ownErr = await syncWho(r.car.id).then(() => '').catch(e => errMsg(e));
         // La voiture est déjà créée : un échec ici ne doit pas la faire créer deux fois
         const rulesOk = await syncRules(r.car.id).then(() => true).catch(() => false);
-        onSaved(r.car, true, ownErr ? `⚠️ Voiture ajoutée, mais pas son propriétaire : ${ownErr}` : rulesOk ? undefined : '⚠️ Voiture ajoutée, mais ses conditions (âge, passeport) ne sont pas enregistrées : rouvre sa fiche.');
+        const no2 = await both.save(r.car.id);
+        onSaved(r.car, true, no2 ? `⚠️ Voiture ajoutée, ${no2}` : ownErr ? `⚠️ Voiture ajoutée, mais pas son propriétaire : ${ownErr}` : rulesOk ? undefined : '⚠️ Voiture ajoutée, mais ses conditions (âge, passeport) ne sont pas enregistrées : rouvre sa fiche.');
       } else {
         if (!desc.trim()) delete payload.description;
         const r = await business.updateCar(car.id, payload);
@@ -862,6 +865,8 @@ function CarFormModal({ car, actor, onClose, onSaved, onDeleted }: { car: Car | 
         await syncRules(car.id);
         let note: string | undefined = ownErr ? `⚠️ Voiture enregistrée, mais pas son propriétaire : ${ownErr}` : undefined;
         if (town !== town0) await agencies.car(car.id, town).then(() => { note = away && !away.open ? `${car.name} : prévue pour ${away.city}, toujours louée à Oran jusqu'à l'ouverture` : `${car.name} : ${cities.find(x => x.id === town)?.city ?? 'Oran'}`; }).catch(() => { note = '⚠️ Voiture enregistrée, mais la ville n\'a pas changé : réessaie depuis AGENCES.'; });
+        const no2 = await both.save(car.id);
+        if (no2) note = `⚠️ ${note ? `${note} · ` : ''}Voiture enregistrée, ${no2}`;
         onSaved(r.car ?? { ...car, ...payload } as Car, false, note);
       }
     } catch { setErr('Échec de l\'enregistrement. Réessaie.'); setSaving(false); }
@@ -918,6 +923,7 @@ function CarFormModal({ car, actor, onClose, onSaved, onDeleted }: { car: Car | 
           <input value={client} onChange={e => setClient(e.target.value)} type="number" inputMode="decimal" placeholder="ex. 25" style={inputStyle} />
         </Field>
       </div>
+      <BothPrices both={both} price={client} currency="EUR" per="/jour" />
       {marge != null && (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', borderRadius: 14, marginBottom: 12, background: tone(marge > 0 ? T.ok : T.bad, 0.1), border: `1px solid ${tone(marge > 0 ? T.ok : T.bad, 0.3)}` }}>
           <span style={{ fontSize: 14, color: T.muted, fontWeight: 600 }}>Ta marge</span>

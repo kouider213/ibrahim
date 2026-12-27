@@ -7,6 +7,7 @@ import { T, tone, PageHeader, Chips, Kpi, KpiGrid, Badge, Btn, Sheet, Field, inp
 import { More } from '../ui/Pro.tsx';
 import PhotoGallery from '../ui/PhotoGallery.tsx';
 import { errMsg } from '../../services/errors.ts';
+import { BothPrices, useBoth } from '../BothPrices.tsx';
 import { millions, photoDataUrls, readNum } from '../../services/photoFile.ts';
 import { CityPicks } from '../ui/CityPicks.tsx';
 import { firstLoad, useLive, isQuiet } from '../ui/live.ts';
@@ -45,6 +46,7 @@ export default function VenteAutoScreen({ actor = 'kouider' }: { actor?: string 
   const [toast, setToast] = useState('');
   const say = (m: string) => { setToast(m); setTimeout(() => setToast(''), 3500); };
   const isKarim = actor === 'karim';
+  const both = useBoth(!!edit, edit?.id, actor === 'kouider');
   const hideShare = isKarim || !getAssoc().active;   // 30/11 : associé inactif → aucun choix de partage 50/50 
 
   const load = async () => {
@@ -89,7 +91,8 @@ export default function VenteAutoScreen({ actor = 'kouider' }: { actor?: string 
       if (id) await business.updateVehicleSale(id, data);
       else { const r = await business.addVehicleForSale({ ...data, status: 'disponible', photos: edit.photos }); id = r.vehicle.id; lost = r.photos_failed ?? 0; }
       await business.setImmoCost('v', id, { cost: num(f.cost), solo: f.solo });
-      say(lost ? `⚠️ Publiée, mais ${lost} photo${lost > 1 ? 's' : ''} pas passée${lost > 1 ? 's' : ''} : ajoute-${lost > 1 ? 'les' : 'la'} dans Photos` : edit.id ? '✅ Modifiée (site à jour)' : '✅ Publiée sur le site'); setEdit(null); void load();
+      const no2 = await both.save(id);
+      say(no2 ? `⚠️ Enregistrée, ${no2}` : lost ? `⚠️ Publiée, mais ${lost} photo${lost > 1 ? 's' : ''} pas passée${lost > 1 ? 's' : ''} : ajoute-${lost > 1 ? 'les' : 'la'} dans Photos` : edit.id ? '✅ Modifiée (site à jour)' : '✅ Publiée sur le site'); setEdit(null); void load();
     } catch (e) { say(`❌ ${errMsg(e)}`); } finally { setBusy(null); }
   };
 
@@ -149,6 +152,7 @@ export default function VenteAutoScreen({ actor = 'kouider' }: { actor?: string 
           <Field label="Prix de vente" hint={millions(f.price, f.currency) || 'Vide = « prix sur demande »'}><input value={f.price} onChange={e => set('price', e.target.value)} inputMode="decimal" style={inputStyle} /></Field>
           <Field label="Devise"><select value={f.currency} onChange={e => set('currency', e.target.value as 'DZD' | 'EUR')} style={inputStyle}><option value="DZD">DA</option><option value="EUR">€</option></select></Field>
         </div>
+        <BothPrices both={both} price={f.price} currency={f.currency} />
         <Field label={`Prix d'achat / prix du propriétaire (${f.currency === 'EUR' ? '€' : 'DA'})`} hint={p != null && c != null ? `Bénéfice prévu : ${money(p - c, f.currency)}` : 'Privé : jamais affiché sur le site.'}>
           <input value={f.cost} onChange={e => set('cost', e.target.value)} inputMode="decimal" style={inputStyle} />
         </Field>
