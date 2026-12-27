@@ -329,7 +329,7 @@ export async function mesBiens(input: Record<string, unknown>): Promise<string> 
         const { error } = await supabase.from('cars').update({ name }).eq('id', A.carId); if (error) return `❌ ${error.message}`;
         await (await import('./rental-rules.js')).renameCarRule(A.carId, name).catch(() => {});
         void import('../config/pricing.js').then(m => m.refreshPricing()).catch(() => {});
-      } else if (A.key.startsWith('immo:')) { const { error } = await supabase.from('properties').update({ title: name, name }).eq('id', A.key.slice(5)); if (error) return `❌ ${error.message}`; }
+      } else if (A.key.startsWith('immo:')) { const { error } = await supabase.from('properties').update({ title: name, name }).eq('id', A.key.slice(5)); if (error) return `❌ ${error.message}`; await import('./listings.js').then(m => m.refreshSoon('property')).catch(() => {}); }
       else await change(st => { if (st.extra[A.key]) st.extra[A.key]!.name = name; });
       done.push(`nom : ${name}`);
     }

@@ -47,6 +47,7 @@ export async function swapPhoto(kind: MediaKind, id: string, from: string, to: s
   if (!hit?.length) await supabase.from(photos).insert({ [fk]: id, url: to, position: 0 });
   if (!cover || cover === from) { const { error: e } = await supabase.from(main).update({ image_url: to }).eq('id', id); if (e) throw new Error('La photo principale n\'a pas pu être changée.'); }
   if (remember) await kvSet(beforeKey(to), from).catch(() => {});
+  await import('./listings.js').then(m => m.refreshSoon(kind)).catch(() => {});
 }
 
 export async function uploadStyled(kind: MediaKind, id: string, b64: string): Promise<string> {

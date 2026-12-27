@@ -4,6 +4,11 @@ import { pickFallbackTools } from '../integrations/agentic-fallback.js';
 import { INTENT_TOOL_NAMES } from '../integrations/tool-intents.js';
 import { Dzaryx_TOOLS } from '../integrations/tools.js';
 const T: Array<[string, string]> = [
+  // 27/12 : annonces du site
+  ['jai une golf 8 a vendre met la sur le site', 'add_vehicle_for_sale'], ['ajoute un appart a louer a hay badr 60000 par mois', 'create_property'], ['met la villa en vente sur le site', 'create_property'],
+  ['baisse le prix de la golf a vendre a 230 millions', 'update_vehicle_details'], ['change la description de lappart de canastel', 'update_property'], ['met la caution a 50000 pour le f3', 'update_property'],
+  ['la golf est vendu', 'mark_vehicle_sold'], ['lappart hay badr est louer', 'update_property_status'], ['enleve lannonce de la golf a vendre', 'remove_listing'], ['suprime la villa du site', 'remove_listing'],
+  ['quelles voiture jai en vente', 'list_vehicles_for_sale'], ['ajoute ces photo a la villa', 'update_property'],
   ['met moi un reveil demain a 6h', 'iphone'], ['allume la lampe de mon tel', 'iphone'], ['baisse le son du telephone', 'iphone'],
   ['rapelle moi dacheter du lait quand jarrive a la maison', 'rappel_lieu'], ['rappel moi demain a 9h', 'schedule_reminder'],
   ['jai manger un couscous', 'forme'], ['combien de calorie il me reste', 'forme'], ['decale ma seance a demain', 'sport_coach'], ['cest quoi mon record au developpé couché', 'mes_records'],

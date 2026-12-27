@@ -87,5 +87,6 @@ export async function setCity(kind: string, id: string, city: string): Promise<b
   if (kind === 'partner') { await (await import('./partners.js')).upsertPartner({ city }, id); return true; }
   const table = kind === 'property' ? 'properties' : kind === 'sale' ? 'vehicles_for_sale' : null; if (!table) return false;
   const { data, error } = await supabase.from(table).update({ city }).eq('id', id).select('id'); if (error) throw new Error(error.message);
+  await import('./listings.js').then(m => m.refreshSoon(kind === 'sale' ? 'sale' : 'property')).catch(() => {});
   return !!data?.length;
 }

@@ -402,7 +402,7 @@ async function addOffer0(partnerId: string, b: Record<string, unknown>, extraPho
   } else if (type === 'property' && (b['publish_site'] === true || b['publish_site'] === 'true')) {
     const { data, error } = await supabase.from('properties').insert({
       title: offer.title, name: offer.title, type: str(b['property_type'], 30) ?? 'appartement', transaction: 'location', status: 'disponible',
-      price: offer.client_price, price_type: offer.unit === 'mois' ? 'mois' : offer.unit, currency: offer.currency,
+      price: offer.client_price, price_type: /jour|nuit/i.test(offer.unit) ? 'jour' : 'mois', currency: offer.currency,
       city: str(b['city'], 60) ?? str(p.city, 60) ?? 'Oran', district: offer.location ?? null, description: offer.description ?? null,
       conditions: offerCondText(p, offer) || null, image_url: photos[0] ?? null, notes: `Partenaire : ${p.name}`,
       monthly_rent: offer.unit === 'mois' ? offer.client_price : null,
@@ -411,6 +411,7 @@ async function addOffer0(partnerId: string, b: Record<string, unknown>, extraPho
     offer.property_id = (data as { id: string }).id;
     if (photos.length) await supabase.from('property_photos').insert(photos.map((url, i) => ({ property_id: offer.property_id, url, position: i })));
     linked = 'publié sur le site (immobilier)';
+    await import('./listings.js').then(m => m.refreshSoon('property')).catch(() => {});
   }
   if (offer.property_id) for (const q of list) unlink(q, x => x.property_id === offer.property_id);   // un bien = un seul propriétaire
   p.offers.push(offer);
@@ -467,7 +468,7 @@ async function updateOffer0(partnerId: string, offerId: string, b: Record<string
     if (f.title) { upd['title'] = f.title; upd['name'] = f.title; }
     if (f.available !== undefined) upd['status'] = f.available ? 'disponible' : 'loue';
     if (f.cond !== undefined || f.conditions !== undefined) upd['conditions'] = offerCondText(p, o) || null;
-    if (Object.keys(upd).length) { const { error } = await supabase.from('properties').update(upd).eq('id', o.property_id); if (error) throw new Error(error.message); }
+    if (Object.keys(upd).length) { const { error } = await supabase.from('properties').update(upd).eq('id', o.property_id); if (error) throw new Error(error.message); await import('./listings.js').then(m => m.refreshSoon('property')).catch(() => {}); }
   }
   p.updated_at = now();
   await save(list);
@@ -487,7 +488,7 @@ async function deleteOffer0(partnerId: string, offerId: string, removeLinked = f
     const r = await (await import('./car-delete.js')).deleteCarEverywhere(o.car_id, { keepPartnerOffer: true });
     if (!r.ok && !('missing' in r)) note = `${r.name} a un historique (${r.history}) : offre retirée, mais la voiture reste dans le PARC (comptes justes). Retire-la du site si besoin.`;
   }
-  if (removeLinked && o.property_id) { const { error } = await supabase.from('properties').delete().eq('id', o.property_id); if (error) throw new Error(error.message); await import('./mes-biens.js').then(m => m.forgetAsset(`immo:${o.property_id}`)).catch(() => {}); }
+  if (removeLinked && o.property_id) { const { error } = await supabase.from('properties').delete().eq('id', o.property_id); if (error) throw new Error(error.message); await import('./mes-biens.js').then(m => m.forgetAsset(`immo:${o.property_id}`)).catch(() => {}); await import('./listings.js').then(m => m.refreshSoon('property')).catch(() => {}); }
   p.offers = p.offers.filter(x => x.id !== offerId);
   p.updated_at = now();
   await save(list);

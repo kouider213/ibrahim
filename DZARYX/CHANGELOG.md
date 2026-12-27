@@ -1,3 +1,13 @@
+## 2026-12-27 (22) — Annonces du site : voitures à vendre et immobilier de A à Z
+
+- **Une seule logique** (`integrations/listings.ts`) pour l'app, Telegram et les partenaires : carburant, boîte, type, statut et prix sont rangés pareil. Avant, une voiture ajoutée depuis l'app disparaissait du site dès qu'on filtrait « Essence ».
+- **Tout se modifie en parlant** : prix, photos, description, caution, étage, conditions, en avant, à louer ↔ à vendre. Réponse « avant → après », prix en dinars et en millions de centimes. Illisible = pas écrit, et c'est dit.
+- **La bonne annonce** : « la Renault Clio 4 », « l'appart de Hay Badr » sont trouvés ; la Clio 5 n'est jamais prise pour la 4. Nouvel outil `remove_listing` (question avant de supprimer). Pas de doublon.
+- **Site mis à jour tout de suite** (`/api/refresh`) et vérifié : Dzaryx regarde la page avant de dire « c'est en ligne », avec le lien direct.
+- **App v457** : fiches complètes (caution, durée, charges, conditions, statut, électrique, GPL), « 2 450 000 » accepté, photos réduites avant l'envoi (dès 5 photos d'iPhone l'annonce échouait), le partage donne le lien exact.
+- **Site** : notes internes et locataire jamais envoyés aux visiteurs, fiches traduites en entier, annonces proches, vendus et loués en dernier, page Investir retirée (elle mène à Immobilier).
+- Tests : `listings.test.ts`, 173 phrases sur 173 (`tool-pick.test.ts`).
+
 ## 2026-12-27 (21) — Questions de droit : recherche d'abord
 
 - « Mon patron peut m'obliger à… ? », « j'ai le droit de… ? », préavis, jours fériés : le code cherche sur internet avant de répondre, dans le bon pays, et donne la source. Rien de sûr trouvé = il le dit. Test `legal-question.test.ts`.

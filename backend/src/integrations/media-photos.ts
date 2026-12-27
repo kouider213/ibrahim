@@ -2,6 +2,7 @@
 // pour l'app (galerie, envoi Telegram) et pour Dzaryx (outil send_photos).
 // Tables : car_photos / property_photos / vehicle_sale_photos (ordre = position) + image_url = photo principale du site.
 import { supabase } from './supabase.js';
+import { refreshSoon } from './listings.js';
 import { queueTelegramAlbum } from '../notifications/tg-outbox.js';
 
 export type MediaKind = 'car' | 'property' | 'sale';
@@ -60,6 +61,7 @@ export async function deleteMediaPhoto(kind: MediaKind, id: string, url: string)
     const { data: rest } = await supabase.from(c.photos).select('url').eq(c.fk, id).order('position', { ascending: true }).limit(1);
     await supabase.from(c.table).update({ image_url: ((rest ?? []) as { url: string }[])[0]?.url ?? null }).eq('id', id);
   }
+  refreshSoon(kind);
 }
 
 /** Choisit la photo principale (celle du site) et la place en premier. */
@@ -73,6 +75,7 @@ export async function setMediaCover(kind: MediaKind, id: string, url: string): P
     await supabase.from(c.photos).update({ position: i }).eq(c.fk, id).eq('url', ordered[i]);
   }
   await supabase.from(c.table).update({ image_url: url }).eq('id', id);
+  refreshSoon(kind);
 }
 
 /** Envoie toutes les photos sur le Telegram de Kouider (albums de 10). */

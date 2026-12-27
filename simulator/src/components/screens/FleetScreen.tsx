@@ -1,3 +1,4 @@
+import { photoDataUrls } from '../../services/photoFile.ts';
 import { ymdBxl } from '../../services/today.ts';
 import { AssocBtn } from '../AssocShare.tsx';
 import { useState, useEffect, useRef, type CSSProperties } from 'react';
@@ -1001,15 +1002,6 @@ function CarPlaceholder({ col }: { col: string }) {
 // ── INSPECTION MODAL (véhicule + bien) ───────────────────────────────────────
 const SEV_COL: Record<string, string> = { grave: '#e0304f', moyen: '#b86e00', leger: '#b86e00', aucun: '#9195a6' };
 
-function fileToDataUrl(file: File): Promise<string> {
-  return new Promise((res, rej) => {
-    const r = new FileReader();
-    r.onloadend = () => res(r.result as string);
-    r.onerror = rej;
-    r.readAsDataURL(file);
-  });
-}
-
 export function InspectionModal({ kind, subject, sessionId, onClose, initialMode = 'before', initialClient = '', onResult, fixed }: {
   kind: 'vehicle' | 'property'; subject: string; sessionId: string; onClose: () => void;
   initialMode?: 'before' | 'after'; initialClient?: string; onResult?: (r: InspectionResult, mode: 'before' | 'after') => void; fixed?: boolean;
@@ -1027,7 +1019,7 @@ export function InspectionModal({ kind, subject, sessionId, onClose, initialMode
   const addFiles = async (files: File[]) => {
     if (!files.length) return;
     try {
-      const urls = await Promise.all(files.slice(0, 8).map(fileToDataUrl));
+      const urls = await photoDataUrls(files, 8);
       setShots(s => [...s, ...urls].slice(0, 8));
     } catch {
       setErr('Lecture photo impossible. Réessaie.');

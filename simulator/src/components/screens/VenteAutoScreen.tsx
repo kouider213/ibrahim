@@ -6,6 +6,8 @@ import { SearchPill, SkeletonCards } from '../ui/Premium.tsx';
 import { T, tone, PageHeader, Chips, Kpi, KpiGrid, Badge, Btn, Sheet, Field, inputStyle, Empty, Screen, Card, HeadBtn, Segmented, money } from '../ui/Kit.tsx';
 import { More } from '../ui/Pro.tsx';
 import PhotoGallery from '../ui/PhotoGallery.tsx';
+import { errMsg } from '../../services/errors.ts';
+import { millions, photoDataUrls, readNum } from '../../services/photoFile.ts';
 import { CityPicks } from '../ui/CityPicks.tsx';
 import { firstLoad, useLive, isQuiet } from '../ui/live.ts';
 
@@ -19,7 +21,7 @@ const ST: Record<string, { label: string; col: string }> = {
 const stKey = (v: SaleVehicle) => { const s = (v.status || 'disponible').toLowerCase(); return s === 'réservé' || s === 'reservee' ? 'reserve' : s === 'vendue' ? 'vendu' : s; };
 const cur = (v: { currency?: string | null }) => (v.currency === 'EUR' ? '€' : 'DA');
 const vName = (v: SaleVehicle) => `${v.brand} ${v.model}`.trim();
-const num = (s: string) => (s.trim() === '' ? null : Number(s.replace(/\s/g, '').replace(',', '.')));
+const num = readNum;
 const daysSince = (iso?: string | null) => (iso ? Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000)) : null);
 
 type Form = { brand: string; model: string; year: string; mileage: string; price: string; currency: 'DZD' | 'EUR'; fuel: string; transmission: string; city: string; condition: string; description: string; cost: string; solo: boolean; featured: boolean };
@@ -74,7 +76,8 @@ export default function VenteAutoScreen({ actor = 'kouider' }: { actor?: string 
   const save = async () => {
     if (!edit) return;
     const f = edit.f;
-    if (!f.brand.trim() || !f.model.trim() || !f.price.trim()) { say('❌ Marque, modèle et prix obligatoires'); return; }
+    if (!f.brand.trim() || !f.model.trim()) { say('❌ Marque et modèle obligatoires'); return; }
+    for (const [k, l] of [['price', 'Prix'], ['year', 'Année'], ['mileage', 'Kilométrage'], ['cost', 'Prix d\'achat']] as const) if (Number.isNaN(num(f[k]))) { say(`❌ ${l} : seulement des chiffres`); return; }
     setBusy('save');
     const data = {
       brand: f.brand.trim(), model: f.model.trim(), year: num(f.year), mileage: num(f.mileage), price: num(f.price), currency: f.currency,
@@ -82,18 +85,18 @@ export default function VenteAutoScreen({ actor = 'kouider' }: { actor?: string 
       description: f.description.trim() || null, featured: f.featured,
     };
     try {
-      let id = edit.id;
+      let id = edit.id, lost = 0;
       if (id) await business.updateVehicleSale(id, data);
-      else id = (await business.addVehicleForSale({ ...data, status: 'disponible', photos: edit.photos })).vehicle.id;
+      else { const r = await business.addVehicleForSale({ ...data, status: 'disponible', photos: edit.photos }); id = r.vehicle.id; lost = r.photos_failed ?? 0; }
       await business.setImmoCost('v', id, { cost: num(f.cost), solo: f.solo });
-      say(edit.id ? '✅ Modifiée (site à jour)' : '✅ Publiée sur le site'); setEdit(null); void load();
-    } catch { say('❌ Échec de l\'enregistrement'); } finally { setBusy(null); }
+      say(lost ? `⚠️ Publiée, mais ${lost} photo${lost > 1 ? 's' : ''} pas passée${lost > 1 ? 's' : ''} : ajoute-${lost > 1 ? 'les' : 'la'} dans Photos` : edit.id ? '✅ Modifiée (site à jour)' : '✅ Publiée sur le site'); setEdit(null); void load();
+    } catch (e) { say(`❌ ${errMsg(e)}`); } finally { setBusy(null); }
   };
 
-  const setStatus = async (v: SaleVehicle, s: 'disponible' | 'reserve') => {
+  const setStatus = async (v: SaleVehicle, s: 'disponible' | 'reserve' | 'coming_soon') => {
     setBusy(v.id);
     try { await business.updateVehicleSale(v.id, { status: s }); setItems(xs => xs.map(x => x.id === v.id ? { ...x, status: s } : x)); }
-    catch { say('❌ Échec'); } finally { setBusy(null); }
+    catch (e) { say(`❌ ${errMsg(e)}`); } finally { setBusy(null); }
   };
 
   const confirmSold = async () => {
@@ -102,7 +105,7 @@ export default function VenteAutoScreen({ actor = 'kouider' }: { actor?: string 
     try {
       const r = await business.markVehicleSold(sold.v.id, { sold_price: num(sold.price), cost: num(sold.cost), profit_eur: num(sold.profit), solo: sold.solo });
       say(`✅ ${r.message}`); setSold(null); void load();
-    } catch { say('❌ Échec'); } finally { setBusy(null); }
+    } catch (e) { say(`❌ ${errMsg(e)}`); } finally { setBusy(null); }
   };
 
   const saveDirect = async () => {
@@ -111,18 +114,18 @@ export default function VenteAutoScreen({ actor = 'kouider' }: { actor?: string 
     if (!direct.label.trim() || client == null || client <= 0 || cost > client) { say('❌ Ce que c\'est, prix client (≥ prix d\'achat) en €'); return; }
     setBusy('direct');
     try { const r = await business.directDeal({ cat: 'vente-voiture', label: direct.label.trim(), client_price: client, cost, solo: direct.solo }); say(`✅ ${r.message}`); setDirect(null); }
-    catch { say('❌ Échec'); } finally { setBusy(null); }
+    catch (e) { say(`❌ ${errMsg(e)}`); } finally { setBusy(null); }
   };
 
   const del = async (v: SaleVehicle) => {
     if (!(await askOk(`Retirer « ${vName(v)} » du site et de la liste ?`))) return;
     setBusy(v.id);
     try { await business.deleteVehicleSale(v.id); setItems(xs => xs.filter(x => x.id !== v.id)); say('🗑️ Retirée'); }
-    catch { say('❌ Échec'); } finally { setBusy(null); }
+    catch (e) { say(`❌ ${errMsg(e)}`); } finally { setBusy(null); }
   };
 
   const share = (v: SaleVehicle) => {
-    const txt = `🚗 ${vName(v)}${v.year ? ` ${v.year}` : ''}${v.mileage ? ` · ${Number(v.mileage).toLocaleString('fr-FR')} km` : ''}${v.fuel ? ` · ${v.fuel}` : ''}\n💰 ${money(v.price, cur(v))}\n📍 ${v.city || 'Oran'}\nPhotos et détails : ${SITE}\nFIK Conciergerie`;
+    const txt = `🚗 ${vName(v)}${v.year ? ` ${v.year}` : ''}${v.mileage ? ` · ${Number(v.mileage).toLocaleString('fr-FR')} km` : ''}${v.fuel ? ` · ${v.fuel}` : ''}\n💰 ${money(v.price, cur(v))}\n📍 ${v.city || 'Oran'}\nPhotos et détails : ${SITE}/${v.id}\nFIK Conciergerie`;
     window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank');
   };
 
@@ -140,10 +143,10 @@ export default function VenteAutoScreen({ actor = 'kouider' }: { actor?: string 
           <Field label="Année"><input value={f.year} onChange={e => set('year', e.target.value)} inputMode="numeric" style={inputStyle} /></Field>
           <Field label="Kilométrage"><input value={f.mileage} onChange={e => set('mileage', e.target.value)} inputMode="numeric" style={inputStyle} /></Field>
         </div>
-        <div style={{ marginBottom: 12 }}><Segmented<string> value={f.fuel || 'x'} onChange={x => set('fuel', x === 'x' ? '' : x)} items={[{ id: 'Essence', label: 'Essence' }, { id: 'Diesel', label: 'Diesel' }, { id: 'Hybride', label: 'Hybride' }, { id: 'x', label: '?' }]} /></div>
+        <Field label="Carburant"><select value={f.fuel} onChange={e => set('fuel', e.target.value)} style={inputStyle}><option value="">Je ne sais pas</option>{[...new Set(['Essence', 'Diesel', 'Hybride', 'Hybride rechargeable', 'Électrique', 'GPL', ...(f.fuel ? [f.fuel] : [])])].map(x => <option key={x}>{x}</option>)}</select></Field>
         <div style={{ marginBottom: 12 }}><Segmented<string> value={f.transmission || 'x'} onChange={x => set('transmission', x === 'x' ? '' : x)} items={[{ id: 'Manuelle', label: 'Manuelle' }, { id: 'Automatique', label: 'Automatique' }, { id: 'x', label: '?' }]} /></div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 96px', gap: 8 }}>
-          <Field label="Prix de vente"><input value={f.price} onChange={e => set('price', e.target.value)} inputMode="decimal" style={inputStyle} /></Field>
+          <Field label="Prix de vente" hint={millions(f.price, f.currency) || 'Vide = « prix sur demande »'}><input value={f.price} onChange={e => set('price', e.target.value)} inputMode="decimal" style={inputStyle} /></Field>
           <Field label="Devise"><select value={f.currency} onChange={e => set('currency', e.target.value as 'DZD' | 'EUR')} style={inputStyle}><option value="DZD">DA</option><option value="EUR">€</option></select></Field>
         </div>
         <Field label={`Prix d'achat / prix du propriétaire (${f.currency === 'EUR' ? '€' : 'DA'})`} hint={p != null && c != null ? `Bénéfice prévu : ${money(p - c, f.currency)}` : 'Privé : jamais affiché sur le site.'}>
@@ -164,7 +167,7 @@ export default function VenteAutoScreen({ actor = 'kouider' }: { actor?: string 
             📷 {edit.photos.length ? `${edit.photos.length} photo${edit.photos.length > 1 ? 's' : ''} — en ajouter` : 'Ajouter des photos (la 1re = principale)'}
             <input type="file" accept="image/*" multiple hidden onChange={async e => {
               const files = Array.from(e.target.files ?? []).slice(0, 15);
-              const urls = await Promise.all(files.map(fl => new Promise<string>((res, rej) => { const r = new FileReader(); r.onloadend = () => res(r.result as string); r.onerror = rej; r.readAsDataURL(fl); })));
+              const urls = await photoDataUrls(files);
               setEdit(s => s && { ...s, photos: [...s.photos, ...urls].slice(0, 15) });
             }} />
           </label>

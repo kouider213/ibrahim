@@ -2,6 +2,7 @@ import { AssocBtn } from '../AssocShare.tsx';
 import { errMsg } from '../../services/errors.ts';
 import { useState, useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import PhotoGallery from '../ui/PhotoGallery.tsx';
+import { millions, photoDataUrls, readNum } from '../../services/photoFile.ts';
 import { SearchPill, Hero } from '../ui/Premium.tsx';
 import { T, Btn, Segmented, Sheet, btnStyle } from '../ui/Kit.tsx';
 import { More, StatStrip } from '../ui/Pro.tsx';
@@ -35,6 +36,7 @@ const STATUS_META: Record<string, { label: string; col: string }> = {
   loue:       { label: 'Loué',       col: C.gold },
   'loué':     { label: 'Loué',       col: C.gold },
   vendu:      { label: 'Vendu',      col: C.blue },
+  reserve:    { label: 'Réservé',    col: '#b86e00' },
   coming_soon:{ label: 'Bientôt',    col: C.muted },
   en_travaux: { label: 'Travaux',    col: '#c2570c' },
 };
@@ -56,6 +58,7 @@ interface AddForm {
   price: string; per: 'mois' | 'jour'; currency: string; city: string; district: string; address: string;
   surface: string; rooms: string; bedrooms: string; bathrooms: string; floor: string;
   description: string; cost: string; solo: boolean;
+  conditions: string; deposit: string; duration: string; chargesIn: boolean; charges: string; featured: boolean; status: string;
   // 04/12 : à qui est le bien → '' = autre propriétaire (prix fixe), 'moi' = 100 % à moi, sinon id du PARTENAIRE + ma part en %
   owner: string; pct: string; assoc: string; part: string;   // 26/12 : 'associe' = en association (ma part en %)
 }
@@ -70,27 +73,20 @@ const EMPTY: AddForm = {
   title: '', transaction: 'location', type: 'appartement', price: '', per: 'mois', currency: 'DZD',
   city: 'Oran', district: '', address: '', surface: '', rooms: '', bedrooms: '', bathrooms: '', floor: '',
   description: '', cost: '', solo: true, owner: '', pct: '', assoc: '', part: '50',
+  conditions: '', deposit: '', duration: '', chargesIn: false, charges: '', featured: false, status: 'disponible',
 };
 const SITE_IMMO = 'https://fikconciergerie.com/immo';
 const toForm = (p: SiteProperty): AddForm => ({
-  title: p.title || p.name || '', transaction: p.transaction === 'vente' ? 'vente' : 'location', type: p.type || 'appartement',
+  title: p.title || p.name || '', transaction: p.transaction === 'vente' ? 'vente' : 'location', type: (p.type || 'appartement').toLowerCase().replace('commercial', 'local'),
   price: p.price != null ? String(p.price) : '', per: p.price_type === 'jour' ? 'jour' : 'mois', currency: p.currency || 'DZD',
   city: p.city || 'Oran', district: p.district || '', address: p.address || '', surface: p.surface != null ? String(p.surface) : '',
   rooms: p.rooms != null ? String(p.rooms) : '', bedrooms: p.bedrooms != null ? String(p.bedrooms) : '', bathrooms: p.bathrooms != null ? String(p.bathrooms) : '',
   floor: p.floor != null ? String(p.floor) : '', description: p.description || '', cost: p.cost != null ? String(p.cost) : '', solo: !!p.solo,
   owner: '', pct: '', assoc: '', part: '50',
+  conditions: p.conditions || '', deposit: p.deposit != null ? String(p.deposit) : '', duration: p.min_duration || '', chargesIn: !!p.charges_included, charges: p.charges_amount != null ? String(p.charges_amount) : '', featured: !!p.featured, status: statusKey(p) === 'en_travaux' ? 'coming_soon' : statusKey(p),
 });
 const fmtN = (n: number) => Math.round(n).toLocaleString('fr-FR');
-const nOrNull = (v: string) => (v.trim() === '' ? null : Number(v.replace(',', '.')));
-
-function fileToDataUrl(file: File): Promise<string> {
-  return new Promise((res, rej) => {
-    const r = new FileReader();
-    r.onloadend = () => res(r.result as string);
-    r.onerror = rej;
-    r.readAsDataURL(file);
-  });
-}
+const nOrNull = readNum;
 
 const propTitle = (p: SiteProperty) => p.title || p.name || 'Sans titre';
 const statusKey = (p: SiteProperty) => (p.status || 'disponible').toLowerCase();
@@ -135,7 +131,7 @@ export default function ImmoProScreen({ actor = 'kouider' }: { actor?: string })
       if (!form.owner && !form.solo) await business.setImmoCost('p', propId, { cost: nOrNull(form.cost), solo: false });
       return;
     }
-    const price = form.price ? Number(form.price) : null;
+    const price = nOrNull(form.price);
     const lk = linkOf(partners, propId);
     const drop = async () => { if (lk) await apiFetch(`/api/partners/${lk.partner.id}/offers/${lk.offer.id}`, { method: 'DELETE' }).catch(() => {}); };
     if (form.owner && form.owner !== 'moi') {
@@ -173,21 +169,24 @@ export default function ImmoProScreen({ actor = 'kouider' }: { actor?: string })
 
   const addFiles = async (files: File[]) => {
     if (!files.length) return;
-    try { const urls = await Promise.all(files.slice(0, 15).map(fileToDataUrl)); setPhotos(p => [...p, ...urls].slice(0, 15)); }
+    try { const urls = await photoDataUrls(files); setPhotos(p => [...p, ...urls].slice(0, 15)); }
     catch { flash('❌ Lecture photo'); }
   };
 
   const add = async () => {
     if (!form.title.trim()) { flash('❌ Titre requis'); return; }
+    for (const [k, l] of [['price', 'Prix'], ['surface', 'Surface'], ['rooms', 'Pièces'], ['bedrooms', 'Chambres'], ['bathrooms', 'Salles de bain'], ['floor', 'Étage'], ['deposit', 'Caution'], ['charges', 'Charges'], ['cost', 'Prix propriétaire']] as const) if (Number.isNaN(nOrNull(form[k]))) { flash(`❌ ${l} : seulement des chiffres`); return; }
     setSaving(true);
     try {
       const fields = {
         title: form.title.trim(), transaction: form.transaction, type: form.type,
-        price: form.price ? Number(form.price) : null, currency: form.currency,
+        price: nOrNull(form.price), currency: form.currency,
         price_type: form.transaction === 'location' ? form.per : 'total',
         city: form.city.trim() || 'Oran', district: form.district.trim() || null, address: form.address.trim() || null,
         surface: nOrNull(form.surface), rooms: nOrNull(form.rooms), bedrooms: nOrNull(form.bedrooms), bathrooms: nOrNull(form.bathrooms), floor: nOrNull(form.floor),
-        description: form.description.trim() || null,
+        description: form.description.trim() || null, conditions: form.conditions.trim() || null, featured: form.featured,
+        ...(form.transaction === 'location' ? { deposit: nOrNull(form.deposit), min_duration: form.duration.trim() || null, charges_included: form.chargesIn, charges_amount: form.chargesIn ? null : nOrNull(form.charges) } : { deposit: null, min_duration: null, charges_included: false, charges_amount: null }),
+        ...(!['loue', 'loué', 'vendu'].includes(form.status) ? { status: form.status } : {}),
       };
       if (editId) {
         await business.updateProperty(editId, fields);
@@ -195,20 +194,9 @@ export default function ImmoProScreen({ actor = 'kouider' }: { actor?: string })
         flash('✅ Bien modifié (site à jour)'); setShow(false); setEditId(null); setForm(EMPTY); void load();
         return;
       }
-      const created = await business.createProperty({
-        title: form.title.trim(), name: form.title.trim(), transaction: form.transaction,
-        type: form.type, status: 'disponible',
-        price: form.price ? Number(form.price) : null, currency: form.currency,
-        price_type: form.transaction === 'location' ? form.per : 'total',
-        city: form.city.trim() || 'Oran', district: form.district.trim() || null,
-        address: form.address.trim() || null,
-        surface: form.surface || null, rooms: form.rooms || null,
-        bedrooms: form.bedrooms || null, bathrooms: form.bathrooms || null, floor: form.floor || null,
-        description: form.description.trim() || null,
-        photos,
-      });
+      const created = await business.createProperty({ ...fields, photos }), lost = created.photos_failed ?? 0;
       if (created.property?.id && (form.cost || form.solo || form.owner)) await syncOwner(created.property.id);
-      flash('✅ Bien ajouté au site'); setShow(false); setForm(EMPTY); setPhotos([]); void load();
+      flash(lost ? `⚠️ Publié, mais ${lost} photo${lost > 1 ? 's' : ''} pas passée${lost > 1 ? 's' : ''} : menu → Photos` : '✅ Bien ajouté au site'); setShow(false); setForm(EMPTY); setPhotos([]); void load();
     } catch (e) { flash(`❌ ${errMsg(e)}`); } finally { setSaving(false); }
   };
 
@@ -216,7 +204,7 @@ export default function ImmoProScreen({ actor = 'kouider' }: { actor?: string })
   const setFree = async (p: SiteProperty) => {
     setBusy(p.id);
     try { await business.updateProperty(p.id, { status: 'disponible' }); setItems(xs => xs.map(x => x.id === p.id ? { ...x, status: 'disponible' } : x)); flash('✅ De nouveau disponible'); }
-    catch { flash('❌ Échec MAJ'); } finally { setBusy(null); }
+    catch (e) { flash(`❌ ${errMsg(e)}`); } finally { setBusy(null); }
   };
   const confirmDeal = async () => {
     if (!deal) return;
@@ -226,18 +214,18 @@ export default function ImmoProScreen({ actor = 'kouider' }: { actor?: string })
     try {
       const r = await business.propertyDeal(deal.p.id, { client, owner, solo: deal.solo, status: deal.p.transaction === 'vente' ? 'vendu' : 'loue' });
       flash(`✅ ${r.message}`); setDeal(null); void load();
-    } catch { flash('❌ Échec'); } finally { setBusy(null); }
+    } catch (e) { flash(`❌ ${errMsg(e)}`); } finally { setBusy(null); }
   };
   const share = (p: SiteProperty) => {
     const c = p.currency === 'DZD' ? 'DA' : (p.currency || '€');
-    const txt = `🏠 ${propTitle(p)}\n📍 ${[p.district, p.city].filter(Boolean).join(', ') || 'Oran'}${p.rooms ? ` · ${p.rooms} pièces` : ''}${p.surface ? ` · ${p.surface} m²` : ''}\n💰 ${p.price != null ? `${Number(p.price).toLocaleString('fr-FR')} ${c}${p.transaction === 'vente' ? '' : p.price_type === 'jour' ? ' / jour' : ' / mois'}` : 'Prix sur demande'}\nPhotos : ${SITE_IMMO}\nFIK Conciergerie`;
+    const txt = `🏠 ${propTitle(p)}\n📍 ${[p.district, p.city].filter(Boolean).join(', ') || 'Oran'}${p.rooms ? ` · ${p.rooms} pièces` : ''}${p.surface ? ` · ${p.surface} m²` : ''}\n💰 ${p.price != null ? `${Number(p.price).toLocaleString('fr-FR')} ${c}${p.transaction === 'vente' ? '' : p.price_type === 'jour' ? ' / jour' : ' / mois'}` : 'Prix sur demande'}\nPhotos : ${SITE_IMMO}/${p.id}\nFIK Conciergerie`;
     window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank');
   };
 
   const del = async (p: SiteProperty) => {
     setBusy(p.id);
     try { await business.deleteProperty(p.id); setItems(xs => xs.filter(x => x.id !== p.id)); flash('🗑 Supprimé'); }
-    catch { flash('❌ Échec'); } finally { setBusy(null); }
+    catch (e) { flash(`❌ ${errMsg(e)}`); } finally { setBusy(null); }
   };
 
   // Photos d'un bien existant : galerie commune (voir, ajouter plusieurs, photo principale, enregistrer, Telegram)
@@ -346,21 +334,36 @@ export default function ImmoProScreen({ actor = 'kouider' }: { actor?: string })
             <CityPicks actor={actor} value={form.city} onPick={city => setForm(s => ({ ...s, city }))} />
             {form.transaction === 'location' && <Segmented gap={12} items={[{ id: 'mois', label: 'Par mois' }, { id: 'jour', label: 'Par jour' }]} value={form.per} onChange={per => setForm(s => ({ ...s, per }))} />}
             <div style={{ display: 'flex', gap: 8 }}>
-              <Field label={form.transaction === 'location' ? (form.per === 'jour' ? 'Prix par jour' : 'Loyer par mois') : 'Prix'} flex><input inputMode="decimal" type="number" value={form.price} onChange={e => setForm(s => ({ ...s, price: e.target.value }))} style={inp} /></Field>
-              <Field label="Devise"><select value={form.currency} onChange={e => setForm(s => ({ ...s, currency: e.target.value }))} style={{ ...inp, minWidth: 80 }}><option>DZD</option><option>EUR</option></select></Field>
+              <Field label={form.transaction === 'location' ? (form.per === 'jour' ? 'Prix par jour' : 'Loyer par mois') : 'Prix'} flex><input inputMode="decimal" value={form.price} onChange={e => setForm(s => ({ ...s, price: e.target.value }))} style={inp} /></Field>
+              <Field label="Devise"><select value={form.currency} onChange={e => setForm(s => ({ ...s, currency: e.target.value }))} style={{ ...inp, minWidth: 80 }}><option value="DZD">DA</option><option value="EUR">€</option></select></Field>
+            </div>
+            <div style={{ fontSize: 12, color: C.muted, margin: '-4px 0 10px' }}>{millions(form.price, form.currency) || 'Vide = « prix sur demande »'}</div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <Field label="Type" flex><select value={form.type} onChange={e => setForm(s => ({ ...s, type: e.target.value }))} style={inp}>{['appartement', 'villa', 'maison', 'studio', 'local', 'terrain', 'bureau'].map(o => <option key={o} value={o}>{o[0]!.toUpperCase() + o.slice(1)}</option>)}</select></Field>
+              <Field label="Surface (m²)" flex><input inputMode="decimal" value={form.surface} onChange={e => setForm(s => ({ ...s, surface: e.target.value }))} style={inp} /></Field>
             </div>
             <div style={{ display: 'flex', gap: 8 }}>
-              <Field label="Type" flex><select value={form.type} onChange={e => setForm(s => ({ ...s, type: e.target.value }))} style={inp}>{['appartement', 'villa', 'maison', 'studio', 'local', 'terrain', 'bureau'].map(o => <option key={o}>{o}</option>)}</select></Field>
-              <Field label="Surface (m²)" flex><input inputMode="decimal" type="number" value={form.surface} onChange={e => setForm(s => ({ ...s, surface: e.target.value }))} style={inp} /></Field>
+              <Field label="Pièces" flex><input inputMode="decimal" value={form.rooms} onChange={e => setForm(s => ({ ...s, rooms: e.target.value }))} style={inp} /></Field>
+              <Field label="Chambres" flex><input inputMode="decimal" value={form.bedrooms} onChange={e => setForm(s => ({ ...s, bedrooms: e.target.value }))} style={inp} /></Field>
             </div>
             <div style={{ display: 'flex', gap: 8 }}>
-              <Field label="Pièces" flex><input inputMode="decimal" type="number" value={form.rooms} onChange={e => setForm(s => ({ ...s, rooms: e.target.value }))} style={inp} /></Field>
-              <Field label="Chambres" flex><input inputMode="decimal" type="number" value={form.bedrooms} onChange={e => setForm(s => ({ ...s, bedrooms: e.target.value }))} style={inp} /></Field>
+              <Field label="Salles de bain" flex><input inputMode="decimal" value={form.bathrooms} onChange={e => setForm(s => ({ ...s, bathrooms: e.target.value }))} style={inp} /></Field>
+              <Field label="Étage" flex><input inputMode="decimal" value={form.floor} onChange={e => setForm(s => ({ ...s, floor: e.target.value }))} style={inp} /></Field>
             </div>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <Field label="SDB" flex><input inputMode="decimal" type="number" value={form.bathrooms} onChange={e => setForm(s => ({ ...s, bathrooms: e.target.value }))} style={inp} /></Field>
-              <Field label="Étage" flex><input inputMode="decimal" type="number" value={form.floor} onChange={e => setForm(s => ({ ...s, floor: e.target.value }))} style={inp} /></Field>
-            </div>
+
+            {form.transaction === 'location' && <>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <Field label="Caution" flex><input inputMode="decimal" value={form.deposit} onChange={e => setForm(s => ({ ...s, deposit: e.target.value }))} style={inp} /></Field>
+                <Field label="Durée minimum" flex><input value={form.duration} onChange={e => setForm(s => ({ ...s, duration: e.target.value }))} placeholder="Ex : 6 mois" style={inp} /></Field>
+              </div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <Field label="Charges" flex><select value={form.chargesIn ? 'oui' : 'non'} onChange={e => setForm(s => ({ ...s, chargesIn: e.target.value === 'oui' }))} style={inp}><option value="non">Non comprises</option><option value="oui">Comprises</option></select></Field>
+                {!form.chargesIn && <Field label="Charges par mois" flex><input inputMode="decimal" value={form.charges} onChange={e => setForm(s => ({ ...s, charges: e.target.value }))} style={inp} /></Field>}
+              </div>
+            </>}
+            <Field label="Conditions montrées au client"><textarea value={form.conditions} onChange={e => setForm(s => ({ ...s, conditions: e.target.value }))} rows={2} placeholder="Ex : pièce d'identité, garant…" style={{ ...inp, resize: 'vertical' }} /></Field>
+            {!['loue', 'loué', 'vendu'].includes(form.status) && <Field label="Sur le site"><select value={form.status} onChange={e => setForm(s => ({ ...s, status: e.target.value }))} style={inp}><option value="disponible">Disponible</option><option value="reserve">Réservé</option><option value="coming_soon">Bientôt</option></select></Field>}
+            <button type="button" onClick={() => setForm(s => ({ ...s, featured: !s.featured }))} style={{ ...inp, textAlign: 'left', cursor: 'pointer', marginBottom: 12 }}>{form.featured ? '⭐ En avant sur le site' : '☆ Mettre en avant sur le site'}</button>
 
             {/* Adresse exacte (autocomplétion Google) → carte sur l'annonce */}
             <Field label="Adresse exacte (pour la carte)">
@@ -376,8 +379,8 @@ export default function ImmoProScreen({ actor = 'kouider' }: { actor?: string })
               </div>
             </Field>
             {form.owner === 'associe' && <div style={{ display: 'flex', gap: 8 }}><Field label="Associé" flex><input value={form.assoc} onChange={e => setForm(s => ({ ...s, assoc: e.target.value }))} style={inp} /></Field><Field label="Ma part (%)" flex><input inputMode="numeric" value={form.part} onChange={e => setForm(s => ({ ...s, part: e.target.value.replace(/\D/g, '').slice(0, 2) }))} style={inp} /></Field></div>}
-            {form.owner && form.owner !== 'moi' && form.owner !== 'associe' && <Field label="Ma part (% du prix client)"><input inputMode="decimal" type="number" value={form.pct} onChange={e => setForm(s => ({ ...s, pct: e.target.value }))} placeholder="20" style={inp} /></Field>}
-            {!form.owner && <Field label="Prix du propriétaire ou prix d'achat"><input inputMode="decimal" type="number" value={form.cost} onChange={e => setForm(s => ({ ...s, cost: e.target.value }))} placeholder="ce que tu paies au proprio" style={inp} /></Field>}
+            {form.owner && form.owner !== 'moi' && form.owner !== 'associe' && <Field label="Ma part (% du prix client)"><input inputMode="decimal" value={form.pct} onChange={e => setForm(s => ({ ...s, pct: e.target.value }))} placeholder="20" style={inp} /></Field>}
+            {!form.owner && <Field label="Prix du propriétaire ou prix d'achat"><input inputMode="decimal" value={form.cost} onChange={e => setForm(s => ({ ...s, cost: e.target.value }))} placeholder="ce que tu paies au proprio" style={inp} /></Field>}
             {(() => { const pr = Number(form.price); if (!(pr > 0)) return null; const c = form.currency === 'DZD' ? 'DA' : '€', u = form.transaction === 'vente' ? '' : form.per === 'jour' ? ' / jour' : ' / mois';
               const pct = form.owner === 'moi' ? 100 : form.owner === 'associe' ? Number(form.part) || 50 : form.owner && form.pct.trim() ? Number(form.pct.replace(',', '.')) : null; const own = pct != null ? pr * (1 - pct / 100) : form.owner ? (editId ? linkOf(partners, editId)?.offer.owner_price ?? null : null) : form.cost ? Number(form.cost) : null;
               if (own == null || !Number.isFinite(own)) return null; const pn = partners.find(x => x.id === form.owner)?.name;
@@ -413,8 +416,8 @@ export default function ImmoProScreen({ actor = 'kouider' }: { actor?: string })
       {deal && (
         <Sheet title={`${propTitle(deal.p)} ${deal.p.transaction === 'vente' ? 'vendu' : 'loué'}`} subtitle="Bénéfice = prix client − prix proprio. Il est noté tout seul dans l'argent." onClose={() => setDeal(null)} footer={<Btn variant="primary" onClick={() => void confirmDeal()} disabled={busy === 'deal'} style={{ width: '100%' }}>{busy === 'deal' ? '…' : 'Confirmer'}</Btn>}>
             <div style={{ display: 'flex', gap: 8 }}>
-              <Field label="Prix payé par le client (€)" flex><input inputMode="decimal" type="number" value={deal.client} onChange={e => setDeal(d => d && { ...d, client: e.target.value })} style={inp} /></Field>
-              <Field label="Prix proprio (€)" flex><input inputMode="decimal" type="number" value={deal.owner} onChange={e => setDeal(d => d && { ...d, owner: e.target.value })} style={inp} /></Field>
+              <Field label="Prix payé par le client (€)" flex><input inputMode="decimal" value={deal.client} onChange={e => setDeal(d => d && { ...d, client: e.target.value })} style={inp} /></Field>
+              <Field label="Prix proprio (€)" flex><input inputMode="decimal" value={deal.owner} onChange={e => setDeal(d => d && { ...d, owner: e.target.value })} style={inp} /></Field>
             </div>
             {nOrNull(deal.client) != null && <div style={{ fontSize: 14, fontWeight: 620, color: C.green, margin: '4px 0 10px' }}>Bénéfice : {Math.round(((nOrNull(deal.client) ?? 0) - (nOrNull(deal.owner) ?? 0)) * 100) / 100} €{!deal.solo && !hideShare ? ` (moitié pour ${getAssoc().name})` : ''}</div>}
             {!hideShare && <div style={{ marginBottom: 12 }}><Segmented<'fik' | 'solo'> value={deal.solo ? 'solo' : 'fik'} onChange={x => setDeal(d => d && { ...d, solo: x === 'solo' })} items={[{ id: 'fik', label: `🤝 50/50 ${getAssoc().name}` }, { id: 'solo', label: '👤 Rien que pour moi' }]} /></div>}
@@ -436,8 +439,8 @@ export default function ImmoProScreen({ actor = 'kouider' }: { actor?: string })
                 } catch (e) { flash(`❌ ${errMsg(e, 'Échec')}`); } finally { setBusy(null); }
               }} style={{ width: '100%' }}>{busy === 'deal' ? '…' : 'Confirmer'}</Btn>}>
               <div style={{ display: 'flex', gap: 8 }}>
-                {!isV && <Field label={`Combien de ${unit}${/[sx]$/.test(unit) ? '' : 's'}`} flex><input inputMode="decimal" type="number" value={sellDeal.qty} onChange={e => setSellDeal(d => d && { ...d, qty: e.target.value })} style={inp} /></Field>}
-                <Field label={`Total payé par le client (${cur})`} flex><input inputMode="decimal" type="number" value={sellDeal.total} onChange={e => setSellDeal(d => d && { ...d, total: e.target.value })} placeholder={fmtN(client)} style={inp} /></Field>
+                {!isV && <Field label={`Combien de ${unit}${/[sx]$/.test(unit) ? '' : 's'}`} flex><input inputMode="decimal" value={sellDeal.qty} onChange={e => setSellDeal(d => d && { ...d, qty: e.target.value })} style={inp} /></Field>}
+                <Field label={`Total payé par le client (${cur})`} flex><input inputMode="decimal" value={sellDeal.total} onChange={e => setSellDeal(d => d && { ...d, total: e.target.value })} placeholder={fmtN(client)} style={inp} /></Field>
               </div>
               {Number.isFinite(gain) && client > 0 && <div style={{ fontSize: 14, fontWeight: 620, color: C.green, margin: '4px 0 12px' }}>Client {fmtN(client)} {cur} · {link.partner.name} {fmtN(client - gain)} {cur} · ton bénéfice {fmtN(gain)} {cur}</div>}
           </Sheet>

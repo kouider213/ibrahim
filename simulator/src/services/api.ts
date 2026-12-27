@@ -1018,6 +1018,7 @@ export interface SiteProperty {
   status?: string | null; type?: string | null; rooms?: number | null;
   surface?: number | null; image_url?: string | null;
   address?: string | null; description?: string | null; bedrooms?: number | null; bathrooms?: number | null; floor?: number | null; created_at?: string | null;
+  conditions?: string | null; deposit?: number | null; min_duration?: string | null; charges_included?: boolean | null; charges_amount?: number | null; featured?: boolean | null;
   // 29/11 : prix proprio / d'achat + affaire avec Houari (app_kv immo:costs)
   cost?: number | null; solo?: boolean; sold_price?: number | null; profit?: number | null; done_at?: string;
 }
@@ -1356,7 +1357,7 @@ export const business = {
   fetchProperties: () =>
     apiFetch<{ properties: SiteProperty[] }>('/api/immo/properties'),
   createProperty: (data: Record<string, unknown>) =>
-    apiFetch<{ property: SiteProperty }>('/api/immo/properties', { method: 'POST', body: JSON.stringify(data) }),
+    apiFetch<{ property: SiteProperty; photos_failed?: number }>('/api/immo/properties', { method: 'POST', body: JSON.stringify(data) }),
   updateProperty: (id: string, data: Record<string, unknown>) =>
     apiFetch<{ property: SiteProperty }>(`/api/immo/properties/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(data) }),
   addPropertyPhotos: (id: string, photos: string[]) =>
@@ -1388,7 +1389,7 @@ export const business = {
   fetchVehiclesForSale: () =>
     apiFetch<{ vehicles: SaleVehicle[] }>('/api/immo/vehicles-for-sale'),
   addVehicleForSale: (data: Record<string, unknown>) =>
-    apiFetch<{ vehicle: SaleVehicle }>('/api/immo/vehicles-for-sale', { method: 'POST', body: JSON.stringify(data) }),
+    apiFetch<{ vehicle: SaleVehicle; photos_failed?: number }>('/api/immo/vehicles-for-sale', { method: 'POST', body: JSON.stringify(data) }),
   updateVehicleSale: (id: string, data: Record<string, unknown>) =>
     apiFetch<{ vehicle: SaleVehicle }>(`/api/immo/vehicles-for-sale/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(data) }),
   addVehicleSalePhotos: (id: string, photos: string[]) =>

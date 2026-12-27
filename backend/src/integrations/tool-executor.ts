@@ -673,8 +673,9 @@ async function _dispatch(
       // ─── IMMOBILIER & VENTE — synchro site ───
       case 'create_property':            return await createPropertyTool(input, sessionId);
       case 'add_vehicle_for_sale':       return await addVehicleForSaleTool(input, sessionId);
-      case 'update_property':            return await updatePropertyTool(input);
-      case 'update_vehicle_details':     return await updateVehicleDetailsTool(input);
+      case 'update_property':            return await updatePropertyTool(input, sessionId);
+      case 'update_vehicle_details':     return await updateVehicleDetailsTool(input, sessionId);
+      case 'remove_listing':             return await (await import('./listings.js')).removeListing(input['kind'] === 'property' ? 'property' : 'sale', String(input['query'] ?? ''), input['confirm'] === true);
       case 'set_site_hero':              return await setSiteHeroTool(input);
       case 'record_lead':                return await recordLeadTool(input);
       case 'list_leads':                 return await listLeadsTool(input);
@@ -6141,61 +6142,21 @@ async function getPropertyPhotoTool(input: Record<string, unknown>): Promise<str
   return `✅ ${totalSent} photo(s) envoyée(s) pour : ${sentNames.join(', ')}.`;
 }
 
-async function createPropertyTool(input: Record<string, unknown>, sessionId?: string): Promise<string> {
-  const title = (input['title'] as string | undefined)?.trim();
-  const transaction = (input['transaction'] as string | undefined)?.trim();
-  const price = input['price'] as number | undefined;
-  if (!title || !transaction || price == null) return '❌ title, transaction et price requis.';
-  if (!['location', 'vente'].includes(transaction)) return '❌ transaction doit être "location" ou "vente".';
+/** Photos envoyées dans la discussion → rattachées à l'annonce (à la suite de celles déjà là). */
+const listingPhotos = (kind: 'property' | 'sale', sessionId?: string) => async (id: string): Promise<number> => {
+  const n = await attachSessionPhotos(sessionId, kind === 'property'
+    ? { photoTable: 'property_photos', fk: 'property_id', ownerId: id, mainTable: 'properties', append: true }
+    : { photoTable: 'vehicle_sale_photos', fk: 'vehicle_id', ownerId: id, mainTable: 'vehicles_for_sale', append: true });
+  if (n > 0) (await import('./photo-style.js')).offerAfterAdd(kind, id);
+  return n;
+};
 
-  const row: Record<string, unknown> = {
-    title,
-    name: title,                                  // colonne legacy NOT NULL éventuelle
-    transaction,
-    city:        (input['city'] as string | undefined)?.trim() || 'Oran',
-    district:    (input['district'] as string | undefined)?.trim() || null,
-    address:     (input['address'] as string | undefined)?.trim() || null,
-    price,
-    currency:    (input['currency'] as string | undefined)?.trim() || 'DZD',
-    price_type:  transaction === 'location' ? (input['price_type'] === 'jour' ? 'jour' : 'mois') : 'total',
-    type:        (input['type'] as string | undefined)?.trim() || 'appartement',
-    rooms:       (input['rooms'] as number | undefined) ?? null,
-    surface:     (input['surface'] as number | undefined) ?? null,
-    description: (input['description'] as string | undefined)?.trim() || null,
-    status:      (input['status'] as string | undefined)?.trim() || 'disponible',
-  };
-  const { data, error } = await supabase.from('properties').insert([row]).select('id, title').single();
-  if (error) return `❌ Erreur création bien: ${error.message}`;
-  const cur = row.currency === 'DZD' ? 'DA' : '€';
-  const suffix = transaction === 'location' ? (row.price_type === 'jour' ? '/jour' : '/mois') : '';
-  const nPhotos = await attachSessionPhotos(sessionId, { photoTable: 'property_photos', fk: 'property_id', ownerId: (data as any).id, mainTable: 'properties' });
-  if (nPhotos > 0) (await import('./photo-style.js')).offerAfterAdd('property', (data as any).id);
-  const photoNote = nPhotos > 0 ? ` 📸 ${nPhotos} photo(s) attachée(s).` : ' Joins des photos dans le chat ou ajoute via l\'admin.';
-  return `✅ Bien ajouté sur le site : "${(data as any).title}" — ${transaction === 'vente' ? 'à vendre' : 'à louer'} à ${row.city} · ${Number(price).toLocaleString()} ${cur}${suffix}. Visible sur fikconciergerie.com.${photoNote}`;
+async function createPropertyTool(input: Record<string, unknown>, sessionId?: string): Promise<string> {
+  return (await import('./listings.js')).createListing('property', input, listingPhotos('property', sessionId));
 }
 
 async function addVehicleForSaleTool(input: Record<string, unknown>, sessionId?: string): Promise<string> {
-  const brand = (input['brand'] as string | undefined)?.trim();
-  const model = (input['model'] as string | undefined)?.trim();
-  const price = input['price'] as number | undefined;
-  if (!brand || !model || price == null) return '❌ brand, model et price requis.';
-
-  const row: Record<string, unknown> = {
-    brand, model, price,
-    year:         (input['year'] as number | undefined) ?? null,
-    currency:     (input['currency'] as string | undefined)?.trim() || 'DZD',
-    mileage:      (input['mileage'] as number | undefined) ?? null,
-    fuel:         (input['fuel'] as string | undefined)?.trim() || null,
-    transmission: (input['transmission'] as string | undefined)?.trim() || null,
-    status:       (input['status'] as string | undefined)?.trim() || 'disponible',
-  };
-  const { data, error } = await supabase.from('vehicles_for_sale').insert([row]).select('id, brand, model').single();
-  if (error) return `❌ Erreur ajout voiture à vendre: ${error.message}`;
-  const cur = row.currency === 'DZD' ? 'DA' : '€';
-  const nPhotos = await attachSessionPhotos(sessionId, { photoTable: 'vehicle_sale_photos', fk: 'vehicle_id', ownerId: (data as any).id, mainTable: 'vehicles_for_sale' });
-  if (nPhotos > 0) (await import('./photo-style.js')).offerAfterAdd('sale', (data as any).id);
-  const photoNote = nPhotos > 0 ? ` 📸 ${nPhotos} photo(s) attachée(s).` : ' Joins des photos dans le chat ou ajoute via l\'admin.';
-  return `✅ Voiture à vendre ajoutée sur le site : ${(data as any).brand} ${(data as any).model}${row.year ? ` (${row.year})` : ''} · ${Number(price).toLocaleString()} ${cur}. Visible sur le site.${photoNote}`;
+  return (await import('./listings.js')).createListing('sale', input, listingPhotos('sale', sessionId));
 }
 
 const LEAD_CAT_LABEL: Record<string, string> = {
@@ -6363,63 +6324,29 @@ async function setSiteHeroTool(input: Record<string, unknown>): Promise<string> 
   return `✅ Hero de l'accueil mis à jour avec ${isVid ? 'la vidéo' : 'la photo'}. Visible sur fikconciergerie.com.`;
 }
 
-async function updatePropertyTool(input: Record<string, unknown>): Promise<string> {
-  const query = (input['property_query'] as string | undefined)?.trim();
+async function updatePropertyTool(input: Record<string, unknown>, sessionId?: string): Promise<string> {
+  const query = String(input['property_query'] ?? '').trim();
   if (!query) return '❌ property_query requis.';
-  const updates: Record<string, unknown> = {};
-  for (const k of ['price', 'description', 'title', 'address', 'city', 'district', 'surface', 'rooms'] as const) {
-    if (input[k] != null && input[k] !== '') updates[k] = input[k];
-  }
-  if (Object.keys(updates).length === 0) return '❌ Aucune modification fournie.';
-
-  const { data: props, error } = await supabase.from('properties')
-    .select('id, title, city').or(`title.ilike.%${query}%,city.ilike.%${query}%`).limit(5);
-  if (error) return `❌ Erreur Supabase: ${error.message}`;
-  if (!props || props.length === 0) return `❌ Aucun bien trouvé pour "${query}".`;
-  if (props.length > 1) return `⚠️ Plusieurs biens correspondent:\n${(props as any[]).map(p => `• ${p.title} (${p.city})`).join('\n')}\nPrécise lequel.`;
-
-  const p = (props as any[])[0];
-  if (updates['title']) updates['name'] = updates['title'];   // 26/12 : même miroir que l'app (nom et loyer mensuel)
-  if (updates['price'] != null) { const { data: cur } = await supabase.from('properties').select('transaction, price_type').eq('id', p.id).maybeSingle(); if ((cur as any)?.transaction !== 'vente' && (cur as any)?.price_type !== 'jour') updates['monthly_rent'] = updates['price']; }
-  updates['updated_at'] = new Date().toISOString();
-  const { error: upErr } = await supabase.from('properties').update(updates).eq('id', p.id);
-  if (upErr) return `❌ Échec mise à jour: ${upErr.message}`;
-  return `✅ "${p.title}" mis à jour sur le site (${Object.keys(updates).join(', ')}).`;
+  return (await import('./listings.js')).updateListing('property', query, input, input['add_photos'] === true ? listingPhotos('property', sessionId) : undefined);
 }
 
-async function updateVehicleDetailsTool(input: Record<string, unknown>): Promise<string> {
-  const query = (input['vehicle_query'] as string | undefined)?.trim();
+async function updateVehicleDetailsTool(input: Record<string, unknown>, sessionId?: string): Promise<string> {
+  const query = String(input['vehicle_query'] ?? '').trim();
   if (!query) return '❌ vehicle_query requis.';
-  const updates: Record<string, unknown> = {};
-  for (const k of ['price', 'year', 'mileage'] as const) {
-    if (input[k] != null) updates[k] = input[k];
-  }
-  if (Object.keys(updates).length === 0) return '❌ Aucune modification fournie.';
-
-  const { data: vs, error } = await supabase.from('vehicles_for_sale')
-    .select('id, brand, model').or(`brand.ilike.%${query}%,model.ilike.%${query}%`).limit(5);
-  if (error) return `❌ Erreur Supabase: ${error.message}`;
-  if (!vs || vs.length === 0) return `❌ Aucune voiture à vendre trouvée pour "${query}".`;
-  if (vs.length > 1) return `⚠️ Plusieurs voitures correspondent:\n${(vs as any[]).map(v => `• ${v.brand} ${v.model}`).join('\n')}\nPrécise laquelle.`;
-
-  const v = (vs as any[])[0];
-  const { error: upErr } = await supabase.from('vehicles_for_sale').update(updates).eq('id', v.id);
-  if (upErr) return `❌ Échec mise à jour: ${upErr.message}`;
-  return `✅ ${v.brand} ${v.model} mis à jour sur le site (${Object.keys(updates).join(', ')}).`;
+  return (await import('./listings.js')).updateListing('sale', query, input, input['add_photos'] === true ? listingPhotos('sale', sessionId) : undefined);
 }
 
 async function listPropertiesTool(input: Record<string, unknown>): Promise<string> {
   const status = (input['status'] as string | undefined)?.trim();
-  let q = supabase.from('properties').select('id, title, city, district, transaction, price, currency, status, bedrooms').order('created_at', { ascending: false });
+  let q = supabase.from('properties').select('id, title, city, district, transaction, price, price_type, currency, status, bedrooms, surface').order('created_at', { ascending: false });
   if (status) q = q.eq('status', status);
   const { data, error } = await q.limit(50);
   if (error) return `❌ Erreur Supabase: ${error.message}`;
   if (!data || data.length === 0) return status ? `Aucun bien avec le statut "${status}".` : 'Aucun bien immobilier enregistré.';
-  const cur = (c: string) => (c === 'DZD' ? 'DA' : '€');
+  const { priceText, listingUrl, normStatus, STATUS_FR } = await import('./listings.js');
   const lines = (data as any[]).map(p => {
     const txn = p.transaction === 'vente' ? 'À vendre' : 'À louer';
-    const price = p.price ? `${Number(p.price).toLocaleString()} ${cur(p.currency)}${p.transaction === 'vente' ? '' : '/mois'}` : 'prix sur demande';
-    return `🏠 ${p.title} — ${[p.district, p.city].filter(Boolean).join(', ')} · ${txn} · ${price} · statut: ${p.status}`;
+    return `🏠 ${p.title} — ${[p.district, p.city].filter(Boolean).join(', ')} · ${txn}${p.surface ? ` · ${p.surface} m²` : ''} · ${priceText(p)} · ${STATUS_FR[normStatus('property', p.status) ?? ''] ?? p.status}\n   ${listingUrl('property', p.id)}`;
   });
   return `${data.length} bien(s) :\n${lines.join('\n')}`;
 }
@@ -6523,34 +6450,19 @@ async function setPackStatusTool(input: Record<string, unknown>): Promise<string
 }
 
 async function updatePropertyStatusTool(input: Record<string, unknown>): Promise<string> {
-  const query  = (input['property_query'] as string | undefined)?.trim();
-  const status = (input['new_status'] as string | undefined)?.trim();
-  if (!query || !status) return '❌ property_query et new_status requis.';
-  const valid = ['loue', 'vendu', 'disponible', 'coming_soon'];
-  if (!valid.includes(status)) return `❌ Statut invalide. Utilise: ${valid.join(', ')}.`;
-
-  const { data: props, error } = await supabase.from('properties')
-    .select('id, title, city, transaction, price, currency')
-    .or(`title.ilike.%${query}%,city.ilike.%${query}%`).limit(5);
-  if (error) return `❌ Erreur Supabase: ${error.message}`;
-  if (!props || props.length === 0) return `❌ Aucun bien trouvé pour "${query}".`;
-  if (props.length > 1) return `⚠️ Plusieurs biens correspondent à "${query}":\n${(props as any[]).map(p => `• ${p.title} (${p.city})`).join('\n')}\nPrécise lequel.`;
-
-  const p = (props as any[])[0];
-  const { error: upErr } = await supabase.from('properties').update({ status }).eq('id', p.id);
-  if (upErr) return `❌ Échec mise à jour: ${upErr.message}`;
-
-  const clientName = input['client_name'] as string | undefined;
-  if (clientName && (status === 'loue' || status === 'vendu')) {
+  const query = String(input['property_query'] ?? '').trim();
+  if (!query || !input['new_status']) return '❌ property_query et new_status requis.';
+  const r = await (await import('./listings.js')).setListingStatus('property', query, input['new_status']);
+  if (typeof r === 'string') return r;
+  const clientName = input['client_name'] as string | undefined, sold = r.status === 'vendu';
+  if (clientName && (sold || r.status === 'loue')) {
     await logClientDeal({
       client_name: clientName, client_phone: input['client_phone'] as string | undefined,
-      deal_type: status === 'vendu' ? 'vente_immo' : 'location_immo',
-      item_table: 'properties', item_id: String(p.id), item_label: p.title,
-      amount: input['amount'] as number | undefined, currency: p.currency,
+      deal_type: sold ? 'vente_immo' : 'location_immo', item_table: 'properties', item_id: String(r.row['id']), item_label: r.row['title'],
+      amount: input['amount'] as number | undefined, currency: r.row['currency'],
     });
   }
-  const label = status === 'loue' ? 'LOUÉ' : status === 'vendu' ? 'VENDU' : status;
-  return `✅ "${p.title}" marqué ${label} sur le site${clientName ? ` (client: ${clientName})` : ''}. Le bien n'apparaît plus dans les disponibilités.`;
+  return `${r.text}${clientName ? `\n👤 Client : ${clientName}` : ''}`;
 }
 
 async function getVehicleSalePhotoTool(input: Record<string, unknown>): Promise<string> {
@@ -6593,39 +6505,25 @@ async function listVehiclesForSaleTool(input: Record<string, unknown>): Promise<
   const { data, error } = await q.limit(50);
   if (error) return `❌ Erreur Supabase: ${error.message}`;
   if (!data || data.length === 0) return status ? `Aucune voiture à vendre avec le statut "${status}".` : 'Aucune voiture à vendre enregistrée.';
-  const cur = (c: string) => (c === 'DZD' ? 'DA' : '€');
-  const lines = (data as any[]).map(v => `🚗 ${v.brand} ${v.model}${v.year ? ` (${v.year})` : ''} — ${v.price ? Number(v.price).toLocaleString() + ' ' + cur(v.currency) : 'prix sur demande'} · ${v.mileage != null ? v.mileage + ' km · ' : ''}statut: ${v.status}`);
+  const { priceText, listingUrl, nameOf, normStatus, STATUS_FR } = await import('./listings.js');
+  const lines = (data as any[]).map(v => `🚗 ${nameOf('sale', v)} — ${priceText(v)} · ${v.mileage != null ? v.mileage + ' km · ' : ''}${STATUS_FR[normStatus('sale', v.status) ?? ''] ?? v.status}\n   ${listingUrl('sale', v.id)}`);
   return `${data.length} voiture(s) à vendre :\n${lines.join('\n')}`;
 }
 
 async function markVehicleSoldTool(input: Record<string, unknown>): Promise<string> {
-  const query  = (input['vehicle_query'] as string | undefined)?.trim();
-  const status = ((input['new_status'] as string | undefined)?.trim()) || 'vendu';
+  const query = String(input['vehicle_query'] ?? '').trim();
   if (!query) return '❌ vehicle_query requis.';
-  const valid = ['vendu', 'reserve', 'disponible'];
-  if (!valid.includes(status)) return `❌ Statut invalide. Utilise: ${valid.join(', ')}.`;
-
-  const { data: vs, error } = await supabase.from('vehicles_for_sale')
-    .select('id, brand, model, price, currency')
-    .or(`brand.ilike.%${query}%,model.ilike.%${query}%`).limit(5);
-  if (error) return `❌ Erreur Supabase: ${error.message}`;
-  if (!vs || vs.length === 0) return `❌ Aucune voiture à vendre trouvée pour "${query}".`;
-  if (vs.length > 1) return `⚠️ Plusieurs voitures correspondent:\n${(vs as any[]).map(v => `• ${v.brand} ${v.model}`).join('\n')}\nPrécise laquelle.`;
-
-  const v = (vs as any[])[0];
-  const { error: upErr } = await supabase.from('vehicles_for_sale').update({ status }).eq('id', v.id);
-  if (upErr) return `❌ Échec mise à jour: ${upErr.message}`;
-
+  const r = await (await import('./listings.js')).setListingStatus('sale', query, input['new_status'] || 'vendu');
+  if (typeof r === 'string') return r;
   const clientName = input['client_name'] as string | undefined;
-  if (clientName && status === 'vendu') {
+  if (clientName && r.status === 'vendu') {
     await logClientDeal({
       client_name: clientName, client_phone: input['client_phone'] as string | undefined,
-      deal_type: 'vente_voiture', item_table: 'vehicles_for_sale', item_id: String(v.id),
-      item_label: `${v.brand} ${v.model}`, amount: input['amount'] as number | undefined, currency: v.currency,
+      deal_type: 'vente_voiture', item_table: 'vehicles_for_sale', item_id: String(r.row['id']),
+      item_label: `${r.row['brand']} ${r.row['model']}`, amount: input['amount'] as number | undefined, currency: r.row['currency'],
     });
   }
-  const label = status === 'vendu' ? 'VENDUE' : status === 'reserve' ? 'RÉSERVÉE' : status;
-  return `✅ ${v.brand} ${v.model} marquée ${label} sur le site${clientName ? ` (acheteur: ${clientName})` : ''}.`;
+  return `${r.text}${clientName ? `\n👤 Acheteur : ${clientName}` : ''}`;
 }
 
 async function recordClientDealTool(input: Record<string, unknown>): Promise<string> {
@@ -7392,7 +7290,7 @@ async function deleteReviewTool(input: Record<string, unknown>): Promise<string>
 // Resilient : si une table photo manque, on n'échoue pas la création.
 async function attachSessionPhotos(
   sessionId: string | undefined,
-  opts: { photoTable: string | null; fk: string; ownerId: string; mainTable: string },
+  opts: { photoTable: string | null; fk: string; ownerId: string; mainTable: string; append?: boolean },
 ): Promise<number> {
   if (!sessionId) return 0;
   const key = `session:photos:${sessionId}`;
@@ -7404,16 +7302,21 @@ async function attachSessionPhotos(
   } catch { return 0; }
   if (!urls.length) return 0;
 
-  if (opts.photoTable) {
-    let pos = 0;
-    for (const url of urls) {
-      try { await supabase.from(opts.photoTable).insert({ [opts.fk]: opts.ownerId, url, position: pos++ }); }
-      catch { /* table photo absente → on garde au moins image_url */ }
-    }
+  let pos = 0, cover = false, saved = 0;
+  if (opts.append && opts.photoTable) {   // annonce déjà en ligne : à la suite, sans toucher à la photo principale
+    const { data: last } = await supabase.from(opts.photoTable).select('position').eq(opts.fk, opts.ownerId).order('position', { ascending: false }).limit(1);
+    if (last?.length) pos = Number((last[0] as unknown as { position: number }).position) + 1;
+    const { data: main } = await supabase.from(opts.mainTable).select('image_url').eq('id', opts.ownerId).maybeSingle();
+    cover = !!(main as { image_url?: string | null } | null)?.image_url;
   }
-  try { await supabase.from(opts.mainTable).update({ image_url: urls[0] }).eq('id', opts.ownerId); } catch { /* pas de colonne image_url */ }
+  if (opts.photoTable) for (const url of urls) {
+    const { error } = await supabase.from(opts.photoTable).insert({ [opts.fk]: opts.ownerId, url, position: pos++ });
+    if (error) console.warn('[photos] pas rattachée', opts.photoTable, error.message); else saved++;
+  }
+  if (!cover) await supabase.from(opts.mainTable).update({ image_url: urls[0] }).eq('id', opts.ownerId);
+  if (opts.photoTable && !saved) return 0;   // rien d'écrit : on garde les photos pour réessayer
   await redis.del(key).catch(() => {});
-  return urls.length;
+  return opts.photoTable ? saved : urls.length;
 }
 
 async function addCarTool(input: Record<string, unknown>, sessionId?: string): Promise<string> {
