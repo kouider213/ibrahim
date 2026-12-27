@@ -42,7 +42,9 @@ assert.match(al(O({ status: 'FOUND' }), P({ stage: 'FOUND', stageAt: '2027-02-20
 // Calcul de la douane
 const E = { square: 250, official: 150 };
 let c = I.calc({ price: '15 000', transport: 1000, service: '500', engine: 'petit' }, I.DEFAULT_RATES, E);
-assert.deepEqual([c.base, c.dutyDzd, c.duty, c.total], [16_000, 470_880, 1884, 18_384]);
+assert.deepEqual([c.base, c.dutyDzd, c.duty, c.total], [16_000, 470_880, 1884, 17_384]); assert.deepEqual([c.service, c.left], [500, -500]);
+// 27/12 : son prix comprend déjà le transport et les papiers → jamais compté deux fois ; sans prix, le transport reste dans le total
+assert.equal(I.calc({ price: 15000, transport: 1200, service: 5, engine: 'petit' }, I.DEFAULT_RATES, E).left, -1195); assert.equal(I.calc({ price: 15000, transport: 1000, engine: 'petit' }, I.DEFAULT_RATES, E).total, 17_884);
 c = I.calc({ price: 10_000, engine: 'gros' }, I.DEFAULT_RATES, { square: null, official: null }); assert.deepEqual([c.duty, c.dutyDzd, c.totalDzd], [12_106, null, null]);
 assert.throws(() => I.calc({}, I.DEFAULT_RATES, E)); assert.throws(() => I.calc({ price: 'abc' }, I.DEFAULT_RATES, E));
 
@@ -52,9 +54,9 @@ assert.equal(ad({}).ok, true); assert.equal(ad({}).limit, '2029-06-15'); assert.
 assert.equal(ad({ mise_en_circulation: '01/02/2024' }).ok, false); assert.match(ad({ mise_en_circulation: '01/02/2024' }).lines[0]!, /tolérance/); assert.equal(ad({ mise_en_circulation: '01/05/2024' }).ok, null); assert.equal(ad({ mise_en_circulation: undefined }).ok, null);
 assert.equal(ad({ regime: 'ccr', resident: false, mise_en_circulation: '01/02/2024' }).ok, true); assert.equal(ad({ mise_en_circulation: '01/06/2024', date_arrivee: '10/06/2027' }).ok, false);
 const ql = I.quoteLines({ price: 15000, transport: 1000, service: 900, engine: 'petit', voiture: 'Golf 8' }, I.DEFAULT_RATES);
-assert.deepEqual(ql.map(l => l.amount), [15000, 1000, 3150, 900]); assert.doesNotMatch(JSON.stringify(ql) + I.quoteNote(true, false), /square|marge/i);
+assert.deepEqual(ql.map(l => l.amount), [15000, 3150, 900]); assert.match(ql.at(-1)!.label, /transport.*papiers/); assert.doesNotMatch(JSON.stringify(ql) + I.quoteNote(false), /square|marge|bénéfice/i);
 assert.throws(() => I.quoteLines({ price: 15000, engine: 'petit' }, I.DEFAULT_RATES), /service/); assert.deepEqual(I.quoteLines({ price: 9000, service: 500, regime: 'ccr' }, I.DEFAULT_RATES).map(l => l.amount), [9000, 500]);
-assert.match(I.quoteNote(false, false), /transport n'est pas compté/); assert.match(I.quoteNote(true, true), /CCR/);
+assert.match(I.quoteNote(false), /transport .* compris dans notre service/); assert.match(I.quoteNote(true), /CCR/);
 
 // Saisie : tout est vérifié avant d'écrire
 const p = P(); assert.throws(() => I.applyFields(p, { company: 'X', eta: '31/02/2027' })); assert.equal(p.company, undefined);

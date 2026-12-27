@@ -121,18 +121,22 @@ export function alertsOf(o: Order, p: Priv, m: Money, today: string): Alert[] {
   if (max && since > max) warn(`${STAGE_FR[o.status]} depuis ${since} jours`);
   return m.noRate ? [...out, { level: 'warn', text: 'Taux du dinar inconnu : les montants en DA ne sont pas comptés' }] : out;
 }
+/** 27/12, Kouider : son prix comprend le transport jusqu'en Algérie, les papiers et son bénéfice, et s'adapte au prix de la voiture. La douane reste à part.
+ *  Le transport ne sert donc qu'à calculer la douane : jamais ajouté une 2e fois au total quand il y a un prix de service. */
+export const TRANSPORT_USUEL = 1200;
+export const transportOf = (v: unknown): unknown => (S(v) ? v : TRANSPORT_USUEL);
 /** Le prix écrit pour ce client, sinon son prix habituel. */
 export const serviceOf = (v: unknown, r: Rates): unknown => (S(v) ? v : r.service);
 export interface CalcIn { price?: unknown; transport?: unknown; service?: unknown; engine?: unknown }
 export type Engine = 'petit' | 'gros' | 'electrique' | 'utilitaire';
-export interface Calc { base: number; pct: number; dutyDzd: number | null; duty: number; total: number; totalDzd: number | null; square: number | null; official: number | null }
+export interface Calc { base: number; service: number; left: number | null; pct: number; dutyDzd: number | null; duty: number; total: number; totalDzd: number | null; square: number | null; official: number | null }
 /** Douane payée en dinars au taux OFFICIEL ; en euros réels, elle coûte moins si les euros sont changés au square. */
 export function calc(b: CalcIn, r: Rates, e: { square: number | null; official: number | null }): Calc {
   const n = (v: unknown) => { const x = v === undefined || v === '' || v === null ? 0 : num(v); if (x < 0 || x > 1e7) throw new Error('Montant à vérifier.'); return x; };
   const price = n(b.price); if (!price) throw new Error('Il me faut le prix de la voiture.');
   const eng = (['petit', 'gros', 'electrique', 'utilitaire'].includes(String(b.engine)) ? b.engine : 'petit') as Engine, pct = r[eng], base = price + n(b.transport);
-  const dutyDzd = e.official ? Math.round(base * e.official * pct / 100) : null, duty = Math.round(dutyDzd && e.square ? dutyDzd / e.square : base * pct / 100), total = Math.round(base + duty + n(b.service));
-  return { base: Math.round(base), pct, dutyDzd, duty, total, totalDzd: e.square ? Math.round(total * e.square) : null, square: e.square, official: e.official };
+  const dutyDzd = e.official ? Math.round(base * e.official * pct / 100) : null, duty = Math.round(dutyDzd && e.square ? dutyDzd / e.square : base * pct / 100), fee = n(b.service), total = Math.round((fee ? price + fee : base) + duty);
+  return { base: Math.round(base), service: fee, left: fee ? Math.round(fee - n(b.transport)) : null, pct, dutyDzd, duty, total, totalDzd: e.square ? Math.round(total * e.square) : null, square: e.square, official: e.official };
 }
 
 // ── Lecture / écriture ──
@@ -201,25 +205,24 @@ export interface QuoteLine { label: string; amount: number; currency: string }
 /** Lignes du devis client : la douane au taux OFFICIEL, arrondie au-dessus. Jamais le square ni nos coûts. */
 export function quoteLines(b: CalcIn & { voiture?: unknown; regime?: unknown }, r: Rates): QuoteLine[] {
   const service = S(b.service) ? num(b.service) : 0; if (service <= 0) throw new Error('Il me faut TON prix de service en euros : je ne le devine pas.');
-  const c = calc({ price: b.price, transport: b.transport, engine: b.engine }, r, { square: null, official: null }), price = num(b.price), tr = c.base - Math.round(price);
+  const tr = num(transportOf(b.transport)), c = calc({ price: b.price, transport: tr, engine: b.engine }, r, { square: null, official: null }), price = num(b.price);
   const duty = b.regime === 'ccr' ? 0 : Math.ceil((price + tr) * c.pct / 100 / 50) * 50;
   return [{ label: `Voiture : ${S(b.voiture) || 'véhicule choisi'} (payée au vendeur, à votre nom)`, amount: price, currency: 'EUR' },
-    ...(tr > 0 ? [{ label: "Transport jusqu'en Algérie (estimation)", amount: tr, currency: 'EUR' }] : []),
     ...(duty ? [{ label: 'Droits et taxes de douane (estimation, payés en dinars à la douane)', amount: duty, currency: 'EUR' }] : []),
-    { label: 'Notre service : recherche, vérification des papiers, suivi du dossier', amount: service, currency: 'EUR' }];
+    { label: "Notre service : recherche, vérifications, transport jusqu'en Algérie, papiers et suivi", amount: service, currency: 'EUR' }];
 }
-export const quoteNote = (hasTransport: boolean, ccr: boolean): string => "Devis d'accompagnement valable 7 jours. La voiture est achetée et déclarée à votre nom. "
+export const quoteNote = (ccr: boolean): string => "Devis d'accompagnement valable 7 jours. La voiture est achetée et déclarée à votre nom. "
   + `${ccr ? "Franchise de douane sous réserve de votre certificat de changement de résidence (CCR), accepté par la douane. " : 'La douane est une estimation : le montant final est fixé par la douane algérienne, qui peut retenir sa propre valeur du véhicule. '}`
-  + `${hasTransport ? '' : "Le transport n'est pas compté dans ce devis. "}`
+  + "Le transport jusqu'en Algérie est compris dans notre service. "
   + 'Aucun paiement avant votre accord écrit. Nous vérifions la voiture, ses papiers et vos droits avant tout achat.';
 /** Vérification d'une annonce pour la page de l'app : les réponses, et le coût rendu si le prix est donné. */
 export async function checkForApp(b: Record<string, unknown>) {
   const l = await loadLaw(), k = checkAd(b as AdIn, localNow().date), r = await getImportRates();
-  return { ...k, checked: l.checked, calc: S(b['price']) && b['engine'] ? calc({ price: b['price'], transport: b['transport'], service: serviceOf(b['service'], r), engine: b['engine'] }, r, await euro(r)) : null };
+  return { ...k, checked: l.checked, calc: S(b['price']) && b['engine'] ? calc({ price: b['price'], transport: transportOf(b['transport']), service: serviceOf(b['service'], r), engine: b['engine'] }, r, await euro(r)) : null };
 }
 /** Ce que comprend le service et les étapes, imprimés sur le devis. Rien qui promette une date ou une place en douane. */
 export const SECTIONS = (ccr: boolean) => [
-  { h: 'Notre service comprend', items: ['La recherche de la voiture en Europe, ou le contrôle de votre annonce', 'Le contrôle du vendeur, du numéro de châssis et des papiers', `La vérification de vos droits${ccr ? ' avec votre CCR' : ''} avant l'achat`, "L'organisation du transport jusqu'à Oran", 'La préparation des papiers pour la douane', 'Un lien pour suivre chaque étape en ligne'] },
+  { h: 'Notre service comprend', items: ['La recherche de la voiture en Europe, ou le contrôle de votre annonce', 'Le contrôle du vendeur, du numéro de châssis et des papiers', `La vérification de vos droits${ccr ? ' avec votre CCR' : ''} avant l'achat`, "Le transport de la voiture jusqu'en Algérie", 'La préparation des papiers pour la douane', 'Un lien pour suivre chaque étape en ligne'] },
   { h: 'Les étapes', items: ['Vous signez ce devis', 'Nous trouvons la voiture et vous envoyons photos et papiers', 'Vous validez, puis la voiture est achetée à votre nom', 'Elle prend le bateau', 'Le transitaire fait la douane avec vous', 'Vous récupérez vos clés à Oran'] },
 ];
 /** Le dossier de ce devis : celui de la page, sinon le seul dossier ouvert au nom de ce client. */
@@ -233,7 +236,7 @@ export async function importQuote(input: Record<string, unknown>): Promise<strin
   if (!ccr && !input['moteur']) return '❌ Quel moteur : 1,8 litre ou moins, plus de 1,8 litre, ou électrique ? La douane en dépend.';
   const car = [input['marque'], input['modele'], input['annee']].map(S).filter(Boolean).join(' '), lines = quoteLines({ price: input['prix'], transport: input['transport'], service: serviceOf(input['service'], r), engine: input['moteur'], voiture: car, regime: input['regime'] }, r);
   const [{ buildQuotePDF }, { getBrandInfo }, { fetchLogoBuffer }, { nextQuoteNo }] = await Promise.all([import('../api/routes/quote.js'), import('./brand-info.js'), import('../api/routes/reservation-voucher.js'), import('./company.js')]);
-  const ref = await nextQuoteNo(), pdf = await buildQuotePDF(client, lines, ref, await getBrandInfo(), await fetchLogoBuffer(), { note: quoteNote(lines.some(l => l.label.startsWith('Transport')), ccr), total: 'TOTAL ESTIMÉ', sections: SECTIONS(ccr), sign: true });
+  const ref = await nextQuoteNo(), pdf = await buildQuotePDF(client, lines, ref, await getBrandInfo(), await fetchLogoBuffer(), { note: quoteNote(ccr), total: 'TOTAL ESTIMÉ', sections: SECTIONS(ccr), sign: true });
   const { queueTelegramFile } = await import('../actions/handlers/nexus-relay.js');
   await queueTelegramFile(pdf.toString('base64'), `Devis-importation-${ref}.pdf`, `🚢 Devis importation ${ref} — ${client}${car ? ` — ${car}` : ''}`);
   const o = await orderOf(input, client), total = lines.reduce((t, l) => t + l.amount, 0);
@@ -335,12 +338,12 @@ export async function importationTool(input: Record<string, unknown>): Promise<s
     if (a === 'devis') return await importQuote(input);
     if (a === 'verifier') {
       const k = checkAd(input as AdIn, localNow().date), r = await getImportRates();
-      let cost = ''; if (S(input['prix']) && input['moteur']) { const c = calc({ price: input['prix'], transport: input['transport'], service: serviceOf(input['service'], r), engine: input['moteur'] }, r, await euro(r)); cost = `\n💶 Rendue à Oran ≈ ${eur(c.total)}, dont douane ≈ ${eur(c.duty)} (${c.pct} %)${S(input['transport']) ? '' : ', transport non compté'}`; }
+      let cost = ''; if (S(input['prix']) && input['moteur']) { const c = calc({ price: input['prix'], transport: transportOf(input['transport']), service: serviceOf(input['service'], r), engine: input['moteur'] }, r, await euro(r)); cost = `\n💶 Rendue à Oran ≈ ${eur(c.total)}, dont douane ≈ ${eur(c.duty)} (${c.pct} %)`; }
       return `${k.ok === true ? '✅ Importable' : k.ok === false ? '⛔ À ne pas acheter pour ce client' : '🟠 Pas encore sûr : il manque des réponses'}\n${k.lines.join('\n')}${cost}${WARN}`;
     }
     if (a === 'calcul') {
-      const r = await getImportRates(), c = calc({ price: input['prix'], transport: input['transport'], service: serviceOf(input['service'], r), engine: input['moteur'] }, r, await euro(r));
-      return `🧮 Voiture + transport ${eur(c.base)}\nDouane ≈ ${c.pct} %${c.dutyDzd ? ` = ${c.dutyDzd.toLocaleString('fr-FR')} DA` : ''}, soit ${eur(c.duty)}${c.square ? ` au square (${c.square} DA)` : ''}\nTotal ≈ ${eur(c.total)}${c.totalDzd ? ` (${c.totalDzd.toLocaleString('fr-FR')} DA)` : ''}${WARN}`;
+      const r = await getImportRates(), c = calc({ price: input['prix'], transport: transportOf(input['transport']), service: serviceOf(input['service'], r), engine: input['moteur'] }, r, await euro(r));
+      return `🧮 Voiture ${eur(num(input['prix']))}${c.service ? ` + ton prix ${eur(c.service)}, transport et papiers compris (il te reste ≈ ${eur(c.left)} après le transport, avant les papiers)` : ` + transport ≈ ${eur(c.base - num(input['prix']))}`}\nDouane ≈ ${c.pct} %${c.dutyDzd ? ` = ${c.dutyDzd.toLocaleString('fr-FR')} DA` : ''}, soit ${eur(c.duty)}${c.square ? ` au square (${c.square} DA)` : ''}\nTotal ≈ ${eur(c.total)}${c.totalDzd ? ` (${c.totalDzd.toLocaleString('fr-FR')} DA)` : ''}${WARN}`;
     }
     if (a === 'creer') { const r = await createOrder({ client_name: input['client'], client_phone: input['telephone'], client_email: input['email'], vehicle_brand: input['marque'], vehicle_model: input['modele'], vehicle_year: input['annee'], vehicle_fuel: input['carburant'], country_origin: input['pays'], budget: input['budget'] }); return `✅ Commande ${r.ref} créée. Suivi du client : ${SITE}/suivi-import/${r.ref}`; }
     const v = await importOverview();

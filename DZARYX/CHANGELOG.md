@@ -1,5 +1,6 @@
 ## 2026-12-27 (16) — Importation : prix de service habituel
 - Le prix habituel par voiture (privé, `import:rates`) remplit le devis, le calcul et la vérification ; un prix écrit pour un client passe avant. App v453, action `prix_service`.
+- Correction (v454) : ce prix comprend déjà le transport et les papiers ; le devis ne compte plus le transport deux fois, et l'app montre ce qu'il reste après le transport.
 - Devis PDF d'importation : ce que comprend le service, les étapes, « Bon pour accord ». Il est noté dans le dossier du client ; sans paiement ni achat 3 jours après, l'app le signale.
 - App : « Demander les papiers au client » et « Relancer pour le devis » (messages prêts, rien ne part seul).
 - Site : page de suivi plus lisible, avancement et papiers à préparer ; bouton « Envoyer ce calcul sur WhatsApp ».
