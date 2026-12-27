@@ -92,7 +92,7 @@ AGENDA RÉSULTAT: Texte "⚠️ Google Agenda non synchro" → répète EXACTEME
     // Immobilier + vente voiture + historique client (synchro site) :
     'list_properties', 'get_property_photo', 'update_property_status', 'list_vehicles_for_sale',
     'get_vehicle_sale_photo', 'mark_vehicle_sold', 'record_client_deal', 'get_client_history',
-    'create_property', 'add_vehicle_for_sale', 'update_property', 'update_vehicle_details', 'remove_listing', 'set_site_hero',
+    'create_property', 'add_vehicle_for_sale', 'update_property', 'update_vehicle_details', 'remove_listing', 'reservation_bien', 'set_site_hero',
     'list_packs', 'create_pack', 'set_pack_status',
     'record_lead', 'list_leads', 'update_lead_status', 'match_lead', 'get_daily_report',
     // Phase extras
@@ -432,7 +432,7 @@ FORMAT: réponse directe, concise, sans blabla. Si données récentes → cite l
     'list_vehicles_for_sale', 'get_vehicle_sale_photo', 'mark_vehicle_sold',
     'record_client_deal', 'get_client_history', 'get_car_photo', 'send_photos', 'list_bookings',
     'add_car', 'update_car', 'update_import_status',
-    'create_property', 'add_vehicle_for_sale', 'update_property', 'update_vehicle_details', 'remove_listing', 'set_site_hero',
+    'create_property', 'add_vehicle_for_sale', 'update_property', 'update_vehicle_details', 'remove_listing', 'reservation_bien', 'set_site_hero',
     'list_packs', 'create_pack', 'set_pack_status',
     'record_lead', 'list_leads', 'update_lead_status', 'match_lead', 'get_daily_report',
     'generate_image', 'transform_image', 'remove_background', 'search_images','envoie_moi',

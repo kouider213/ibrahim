@@ -1,3 +1,12 @@
+## 2026-12-27 (23) — Logements à louer : calendrier et réservation
+
+- **Site** : chaque bien à louer a son calendrier (libre, pris, séjour choisi). Prix au jour = arrivée puis départ ; prix au mois = arrivée puis nombre de mois. Durée minimum respectée, total affiché, demande sans payer, page de suivi, e-mail. 4 langues. La liste des biens dit « libre » ou « pris » aux dates du client.
+- **Accord** : une demande ne bloque rien, l'accord bloque les dates (boutons Telegram, app ou en parlant). Deux clients sur les mêmes dates : le deuxième accord est refusé. Le jour du départ est libre pour le suivant.
+- **Dzaryx** : outil `reservation_bien` (libre ?, voir, réserver, bloquer, accepter, refuser, annuler). `integrations/stays.ts` passe par le site, seule source.
+- **App v458** : demandes à décider en haut d'Immobilier, bouton « Calendrier » par bien.
+- « La villa » ne tombe plus sur une annonce « centre-ville ».
+- Tests : `stays.test.ts`, 179 phrases sur 179.
+
 ## 2026-12-27 (22) — Annonces du site : voitures à vendre et immobilier de A à Z
 
 - **Une seule logique** (`integrations/listings.ts`) pour l'app, Telegram et les partenaires : carburant, boîte, type, statut et prix sont rangés pareil. Avant, une voiture ajoutée depuis l'app disparaissait du site dès qu'on filtrait « Essence ».

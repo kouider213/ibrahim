@@ -110,7 +110,7 @@ export function matchListing(kind: ListingKind, rows: Row[], query: string): { h
   const all = words(query).filter(w => !FILLER.has(w)), soft = kind === 'property' ? all.filter(w => TYPE_WORD[w]) : [], hard = all.filter(w => !soft.includes(w));
   const scored = rows.map(r => {
     const bag = kind === 'property' ? words([r['title'], r['name'], r['district'], r['city'], r['address'], r['type']].join(' ')) : words([r['brand'], r['model'], r['year'], r['city'], r['fuel'], r['transmission'], r['brand'] === 'Volkswagen' ? 'vw' : '', r['brand'] === 'Mercedes-Benz' ? 'mercedes' : ''].join(' '));
-    const has = (w: string) => bag.some(x => near(w, x)) || (w.length >= 4 && bag.some(x => x.startsWith(w)));
+    const has = (w: string) => bag.some(x => TYPE_WORD[w] ? x === w : near(w, x)) || (w.length >= 4 && bag.some(x => x.startsWith(w)));
     return { r, n: hard.filter(has).length, t: soft.filter(w => norm(r['type']) === TYPE_WORD[w] || has(w)).length };
   });
   let hits = scored.filter(x => (hard.length ? x.n === hard.length : soft.length > 0 && x.t === soft.length));
@@ -252,7 +252,8 @@ export async function deleteListing(kind: ListingKind, id: string): Promise<void
 export async function removeListing(kind: ListingKind, query: string, confirm: boolean): Promise<string> {
   const found = await findListing(kind, query);
   if (typeof found === 'string') return found;
-  if (!confirm) return `❓ Je supprime pour toujours « ${nameOf(kind, found)} » du site (${priceText(found).replace(/ \(.*/, '')}), photos comprises ? Réponds oui. Si c'est vendu ou loué, je peux juste le marquer, l'annonce reste.`;
+  const stays = kind === 'property' ? await import('./stays.js').then(async m => (await m.listStays(found['id'])).filter(s => s.status === 'CONFIRMED' && s.to > m.todayOran())).catch(() => []) : [];
+  if (!confirm) return `${stays.length ? `⚠️ ${stays.length} réservation${stays.length > 1 ? 's' : ''} à venir sur ce bien (${stays.map(s => s.name).join(', ')}).\n` : ''}❓ Je supprime pour toujours « ${nameOf(kind, found)} » du site (${priceText(found).replace(/ \(.*/, '')}), photos comprises ? Réponds oui. Si c'est vendu ou loué, je peux juste le marquer, l'annonce reste.`;
   try { await deleteListing(kind, found['id']); } catch (e) { return `❌ Pas supprimé (${e instanceof Error ? e.message : String((e as Row)?.['message'] ?? e)}).`; }
   await refreshSite(kind);
   return `✅ « ${nameOf(kind, found)} » est supprimé${kind === 'sale' ? 'e' : ''} du site.`;

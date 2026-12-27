@@ -675,6 +675,7 @@ async function _dispatch(
       case 'add_vehicle_for_sale':       return await addVehicleForSaleTool(input, sessionId);
       case 'update_property':            return await updatePropertyTool(input, sessionId);
       case 'update_vehicle_details':     return await updateVehicleDetailsTool(input, sessionId);
+      case 'reservation_bien':           return await (await import('./stays.js')).staysTool(input);
       case 'remove_listing':             return await (await import('./listings.js')).removeListing(input['kind'] === 'property' ? 'property' : 'sale', String(input['query'] ?? ''), input['confirm'] === true);
       case 'set_site_hero':              return await setSiteHeroTool(input);
       case 'record_lead':                return await recordLeadTool(input);

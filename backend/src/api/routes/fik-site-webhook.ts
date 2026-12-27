@@ -40,6 +40,11 @@ router.post('/notify', async (req, res) => {
       if (risk?.text) emitProactive(`${msg}\n\n${risk.text}`, 'alert', risk.text, 'kouider');
       void autoCall(`site-booking:${data['client_name']}:${data['start_date']}:${data['car_name']}`,
         `Nouvelle réservation sur le site : ${data['client_name']}, ${data['car_name']}, du ${data['start_date']} au ${data['end_date']}, ${data['total']} euros.${risk?.spoken ? ` ${risk.spoken}` : ''} Tu l'acceptes ?`);
+    } else if (type === 'immo_booking') {
+      // 27/12 : demande de logement. Le site a déjà envoyé le Telegram à boutons ; s'il n'a pas pu, Dzaryx prévient lui-même.
+      const msg = `🏠 Demande de logement : ${data['title']}\n👤 ${data['client_name']}\n📅 ${data['start_date']} → ${data['end_date']}`;
+      if (data['notified']) emitProactive(msg, 'info', msg, 'kouider');
+      else await (await import('../../notifications/tg-outbox.js')).queueTelegramMessage(`${msg}\n\nDis « accepte la demande de ${data['client_name']} pour ce logement » ou « refuse ».`, undefined, 'kouider', undefined, true);
     } else if (type === 'new_review') {
       const msg = [
         `⭐ Nouvel avis (${data['rating']}/5) — *${data['client_name']}*`,

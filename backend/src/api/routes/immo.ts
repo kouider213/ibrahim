@@ -171,6 +171,19 @@ router.delete('/properties/:id/photos', requireMobileAuth, async (req, res) => {
   } catch (err) { res.status(500).json({ error: err instanceof Error ? err.message : (err as { message?: string })?.message ?? String(err) }); }
 });
 
+// ── CALENDRIER DES BIENS À LOUER (27/12) : le site garde les réservations, l'app passe par la même porte que Dzaryx ──
+// GET /api/immo/stays?property=<id>   ·   POST /api/immo/stays { action, id | property_id, from, to, name, phone, total, notes }
+router.get('/stays', requireMobileAuth, async (req, res) => {
+  if (inAssociateContext()) { res.json({ stays: [] }); return; }
+  try { res.json({ stays: await (await import('../../integrations/stays.js')).listStays(String(req.query['property'] ?? '') || undefined) }); }
+  catch (err) { res.status(502).json({ error: err instanceof Error ? err.message : String(err) }); }
+});
+router.post('/stays', requireMobileAuth, async (req, res) => {
+  if (inAssociateContext()) { res.status(403).json({ error: 'Réservé à Kouider' }); return; }
+  try { res.json(await (await import('../../integrations/stays.js')).staySite({ ...(req.body as Record<string, unknown>), source: 'app' })); }
+  catch (err) { res.status(409).json({ error: err instanceof Error ? err.message : String(err) }); }
+});
+
 // ── VENTE VÉHICULES (vehicles_for_sale) ──────────────────────────────────────
 
 // GET /api/immo/vehicles-for-sale

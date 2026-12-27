@@ -19,4 +19,5 @@ eq('quartier', ids('property', P, "l'appartement de Hay Badr"), ['a']); eq('la v
 eq('prix DA', priceText({ price: 2450000, currency: 'DZD' }), '2 450 000 DA (245 millions de centimes)'); eq('milliards', priceText({ price: 32000000, currency: 'DZD', transaction: 'vente' }), '32 000 000 DA (3,2 milliards de centimes)'); eq('euros/jour', priceText({ price: 45, currency: 'EUR', transaction: 'location', price_type: 'jour' }), '45 €/jour'); eq('sans prix', priceText({}), 'prix sur demande');
 eq('nom sans doublon', nameOf('sale', { brand: 'Renault', model: 'Renault Megane', year: 2018 }), 'Renault Megane (2018)');
 eq('avant → après', changes({ floor: 3, price: 5e4, currency: 'DZD' }, { floor: 0, price: 5e4, currency: 'DZD' }, ['floor', 'price', 'updated_at']), ['• étage : 3 → rez-de-chaussée']);
+eq('villa n est pas centre-ville', ids('property', [{ id: 's', title: 'Studio centre-ville', type: 'studio', status: 'disponible' }, { id: 'v', title: 'Avec piscine', type: 'villa', status: 'disponible' }], 'la villa'), ['v']);
 console.log(ko ? `❌ ${ko} KO` : '✅ annonces : tout passe'); process.exit(ko ? 1 : 0);

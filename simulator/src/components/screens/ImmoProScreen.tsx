@@ -11,6 +11,7 @@ import { business, getOrCreateSessionId, type SiteProperty, getAssoc, apiFetch }
 import { InspectionModal } from './FleetScreen.tsx';
 import { Ico, Label } from '../ui/Icon.tsx';
 import { CityPicks } from '../ui/CityPicks.tsx';
+import StaysSheet, { StayCard, fetchStays, todayOran, type Stay } from '../StaysSheet.tsx';
 import { firstLoad, useLive, isQuiet } from '../ui/live.ts';
 
 // ── Palette sombre premium (cartes sur obsidian + accent bleu) ──
@@ -50,6 +51,7 @@ const HOWTO = [
   '➕ Appuie sur + pour publier un bien (location ou vente) directement sur le site.',
   '🖼️ Ajoute plusieurs photos — la 1ʳᵉ est la photo principale.',
   '📍 Tape l\'adresse → choisis la suggestion exacte → une carte s\'affiche sur l\'annonce.',
+  '📅 « Calendrier » : les dates prises, les demandes à accepter, et tu peux bloquer ou réserver toi-même. Une location courte se note là, pas avec « Loué ».',
   '✅ « Loué / Vendu » note le bénéfice (prix client − prix proprio) dans ton argent (100 % pour toi). ✏️ Modifier change tout, 💬 Partager l\'envoie sur WhatsApp.',
 ];
 
@@ -108,6 +110,9 @@ export default function ImmoProScreen({ actor = 'kouider' }: { actor?: string })
   const [inspect, setInspect] = useState<string | null>(null);
   const [photos, setPhotos] = useState<string[]>([]);
   const [partners, setPartners] = useState<PLite[]>([]);
+  const [stays, setStays] = useState<Stay[]>([]);
+  const [cal, setCal] = useState<SiteProperty | null>(null);
+  const loadStays = () => { if (!isKarim) fetchStays().then(l => setStays(l.filter(s => s.to > todayOran()))).catch(() => {}); };
   const [sellDeal, setSellDeal] = useState<{ p: SiteProperty; link: Link; qty: string; total: string } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const sessionId = getOrCreateSessionId();
@@ -119,6 +124,7 @@ export default function ImmoProScreen({ actor = 'kouider' }: { actor?: string })
     try { const r = await business.fetchProperties(); setItems(r.properties ?? []); }
     catch { setItems([]); }
     finally { setLoad(false); }
+    loadStays();
     apiFetch<{ partners: PLite[] }>('/api/partners').then(r => setPartners(r.partners ?? [])).catch(() => {});
   };
   /** 04/12 : relie le bien à son propriétaire. Partenaire → offre « immobilier » chez lui avec ma part en % (prix partenaire calculé
@@ -240,6 +246,12 @@ export default function ImmoProScreen({ actor = 'kouider' }: { actor?: string })
       {/* Stats */}
       <div style={{ padding: '0 18px' }}><StatStrip items={[{ label: 'Biens', value: stats.total }, { label: 'Location', value: stats.louer }, { label: 'Vente', value: stats.vendre }, { label: 'Libres', value: stats.dispo, color: T.ok }]} /></div>
 
+      {/* Demandes de logement à décider */}
+      {stays.some(s => s.status === 'PENDING') && <div style={{ padding: '0 18px 6px' }}>
+        <div style={{ fontSize: 15, fontWeight: 640, margin: '2px 0 10px' }}>Demandes à décider</div>
+        {stays.filter(s => s.status === 'PENDING').map(s => <StayCard key={s.id} s={s} showTitle onDone={loadStays} flash={flash} />)}
+      </div>}
+
       {/* Filtres + ajouter */}
       <div style={{ display: 'flex', gap: 8, padding: '0 18px 14px', alignItems: 'center' }}>
         <div style={{ flex: 1 }}>
@@ -285,6 +297,8 @@ export default function ImmoProScreen({ actor = 'kouider' }: { actor?: string })
               {(() => { const lk = linkOf(partners, p.id); if (!lk || statusKey(p) !== 'disponible') return null;
                 const g = p.price != null && lk.pct != null ? p.price * lk.pct / 100 : lk.offer.client_price != null && lk.offer.owner_price != null ? lk.offer.client_price - lk.offer.owner_price : null;
                 return <div style={{ padding: '0 12px 10px', fontSize: 12.5, color: C.green, fontWeight: 600 }}>🤝 {lk.partner.name}{lk.pct != null ? ` · ta part ${lk.pct} %` : ''}{g != null ? ` → ton bénéfice ${fmtN(g)} ${cur}${isVente ? '' : p.price_type === 'jour' ? '/jour' : '/mois'}` : ''}</div>; })()}
+              {(() => { const n = stays.filter(s => s.property_id === p.id && s.status === 'CONFIRMED').sort((a, b) => a.from.localeCompare(b.from))[0]; if (!n) return null; const f = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+                return <div style={{ padding: '0 12px 10px', fontSize: 12.5, color: C.muted }}>{n.from <= todayOran() ? `Occupé par ${n.name} jusqu'au ${f(n.to)}` : `Prochain client : ${n.name}, du ${f(n.from)} au ${f(n.to)}`}</div>; })()}
               {!linkOf(partners, p.id) && (p.profit != null || p.cost != null) && (
                 <div style={{ padding: '0 12px 10px', fontSize: 12.5, color: C.green, fontWeight: 600 }}>
                   {p.profit != null && statusKey(p) !== 'disponible' ? `Bénéfice noté : ${p.profit} €` : p.cost != null ? `Prix proprio : ${Number(p.cost).toLocaleString('fr-FR')} ${cur}${p.price != null ? ` · marge ${Number(p.price - p.cost).toLocaleString('fr-FR')} ${cur}` : ''}` : ''}
@@ -294,9 +308,10 @@ export default function ImmoProScreen({ actor = 'kouider' }: { actor?: string })
                 {statusKey(p) === 'disponible'
                   ? <Btn variant="ghost" onClick={() => { const lk = linkOf(partners, p.id); if (lk) setSellDeal({ p, link: lk, qty: '1', total: '' }); else setDeal({ p, client: p.price != null && p.currency === 'EUR' ? String(p.price) : '', owner: p.cost != null && p.currency === 'EUR' ? String(p.cost) : '', solo: p.solo !== false }); }} disabled={busy === p.id} style={{ flex: 1 }}>{isVente ? 'Vendu' : 'Loué'}</Btn>
                   : <Btn variant="ghost" onClick={() => void setFree(p)} disabled={busy === p.id} style={{ flex: 1 }}>Remettre libre</Btn>}
-                <Btn variant="ghost" onClick={() => share(p)} style={{ flex: 1 }}>Partager</Btn>
+                {!isVente && !isKarim ? <Btn variant="ghost" onClick={() => setCal(p)} style={{ flex: 1 }}>Calendrier</Btn> : <Btn variant="ghost" onClick={() => share(p)} style={{ flex: 1 }}>Partager</Btn>}
                 <More title={propTitle(p)} disabled={busy === p.id} items={[
                   { icon: 'edit', label: 'Modifier', onClick: () => void openEdit(p) },
+                  !isVente && !isKarim && { icon: 'share', label: 'Partager', onClick: () => share(p) },
                   { icon: 'image', label: 'Photos', onClick: () => openManager(p) },
                   { icon: 'scan', label: 'État des lieux', onClick: () => setInspect(propTitle(p)) },
                   { icon: 'trash', label: 'Supprimer', danger: true, onClick: () => void askOk(`Supprimer « ${propTitle(p)} » du site ?`).then(ok => { if (ok) void del(p); }) }]}>
@@ -316,6 +331,8 @@ export default function ImmoProScreen({ actor = 'kouider' }: { actor?: string })
           ))}
         </div>
       </div>
+
+      {cal && <StaysSheet property={{ id: cal.id, title: propTitle(cal), currency: cal.currency }} onClose={() => setCal(null)} onChange={loadStays} flash={flash} />}
 
       {/* Modal ajouter */}
       {showAdd && (

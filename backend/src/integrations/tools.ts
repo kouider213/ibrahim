@@ -1905,6 +1905,28 @@ Ne dis "appel programmé" que si le résultat commence par ✅.`,
     },
   },
   {
+    name: 'reservation_bien',
+    description: 'RÉSERVATIONS DES LOGEMENTS (appartement, villa, studio… à LOUER du site) et leur CALENDRIER. « Est-ce que l\'appart de Hay Badr est libre du 5 au 12 ? » (free), « qui a réservé la villa », « mes réservations d\'appartement » (list), « bloque la villa du 10 au 20, travaux » (block), « j\'ai loué le studio à Samir du 3 au 8 » (add), « accepte / refuse la demande de Samir pour l\'appart » (accept / refuse), « annule sa réservation », « débloque » (cancel). Accepter ou bloquer rend les dates indisponibles sur le site. JAMAIS pour une voiture (→ create_booking, hors_dispo, check_car_availability).',
+    input_schema: {
+      type: 'object' as const,
+      properties: {
+        action:   { type: 'string', enum: ['list', 'free', 'add', 'block', 'accept', 'refuse', 'cancel'], description: 'list = voir, free = libre ou pas à ces dates, add = location déjà conclue, block = bloquer sans client, accept / refuse = demande en attente, cancel = annuler ou débloquer.' },
+        property: { type: 'string', description: 'Le bien, comme il en parle (« villa Bir El Djir »).' },
+        from:     { type: 'string', description: 'Arrivée, comme il la dit (« 5 janvier » ou AAAA-MM-JJ).' },
+        to:       { type: 'string', description: 'Départ (ce jour-là redevient libre).' },
+        nights:   { type: 'number', description: 'Nombre de nuits, s\'il ne donne pas le départ.' },
+        months:   { type: 'number', description: 'Nombre de mois, s\'il ne donne pas le départ.' },
+        client:   { type: 'string', description: 'Nom du client.' },
+        phone:    { type: 'string', description: 'Téléphone du client.' },
+        total:    { type: 'number', description: 'Prix total convenu, seulement s\'il le dit. Sinon calculé avec le prix du bien.' },
+        currency: { type: 'string', enum: ['DZD', 'EUR'], description: 'Seulement avec total.' },
+        note:     { type: 'string', description: 'Raison ou remarque (travaux, propriétaire…).' },
+        ref:      { type: 'string', description: 'Numéro de la réservation (8 caractères), s\'il le donne.' },
+      },
+      required: ['action'],
+    },
+  },
+  {
     name: 'remove_listing',
     description: 'SUPPRIMER pour toujours une annonce du site : voiture À VENDRE (kind=sale) ou bien immobilier (kind=property). « Supprime l\'annonce de la Golf à vendre », « enlève la villa du site ». Premier appel SANS confirm : l\'outil pose la question ; confirm=true seulement après son oui. Vendu ou loué → mark_vehicle_sold / update_property_status, pas ici. Voiture de LOCATION → pas ici.',
     input_schema: {
