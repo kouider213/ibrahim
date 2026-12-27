@@ -274,7 +274,7 @@ export async function listAgendaRange(fromIso: string, toIso: string, max = 50):
   return (res.items ?? []).filter(e => {
     const x = e as { summary?: string; start?: { dateTime?: string; date?: string }; end?: { dateTime?: string; date?: string } };
     const s0 = t(x.start), e0 = t(x.end);
-    const rental = /^🚗/.test(String(x.summary ?? '')) || (!!x.start?.dateTime && e0 - s0 > 36 * 3600_000);
+    const rental = /^🚗/.test(String(x.summary ?? '')) || (e0 - s0 > 36 * 3600_000 && (!!x.start?.dateTime || /^🏠 .+ — /u.test(String(x.summary ?? ''))));   // 27/12 : séjour dans un logement, pareil
     return !(short && rental && s0 < from && e0 > to);
   });
 }

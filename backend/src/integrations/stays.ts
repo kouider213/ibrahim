@@ -11,6 +11,7 @@ export interface StayReply { ok?: boolean; already?: boolean; stay?: Stay; email
 
 export async function staySite<T>(body?: Record<string, unknown>, property?: string): Promise<T> {
   const url = `${process.env['STAYS_SITE'] || 'https://fikconciergerie.com'}/api/immo-bookings${property ? `?property=${encodeURIComponent(property)}` : ''}`;
+  if (!process.env['INTERNAL_API_TOKEN']) throw new Error('Le calendrier des logements passe par le serveur principal, pas par le secours. Rien n\'a été changé.');
   let r: Response;
   try {
     r = await fetch(url, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', 'x-internal-token': process.env['INTERNAL_API_TOKEN'] ?? '' }, ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(25_000) });
