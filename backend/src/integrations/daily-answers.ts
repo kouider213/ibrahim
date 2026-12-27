@@ -9,7 +9,7 @@ const add = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n 
 const say = (d: string, today: string) => d === today ? "aujourd'hui" : d === add(today, 1) ? 'demain' : new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 const h = (x: string) => x.replace(':', 'h');
 
-export type Ask = { k: 'moves'; from: number; days: number } | { k: 'plan'; from: number; days: number } | { k: 'car'; car: string } | { k: 'stock' | 'undo' | 'merci' | 'la' | 'rappels' };
+export type Ask = { k: 'moves'; from: number; days: number } | { k: 'plan'; from: number; days: number } | { k: 'car'; car: string } | { k: 'stock' | 'undo' | 'merci' | 'la' | 'rappels' | 'msgs' | 'unpaid' | 'did' | 'style' };
 /** Phrase courte et sans ambiguïté seulement ; tout le reste part au cerveau. */
 export function dailyAsk(raw: string, cars: string[] = []): Ask | null {
   const t = norm(raw).replace(/^(?:(?:dis|hey|salut|dis moi|dzaryx|stp|au fait|khouya|frere|bon|et)[ ,]+)+/, '').replace(/[ ,]*(?:stp|s'il te plait|dzaryx|khouya|frere)?[ ?!.…]*$/, '');
@@ -18,6 +18,11 @@ export function dailyAsk(raw: string, cars: string[] = []): Ask | null {
   if (/^(?:t'?es|tu es|es tu|t es) (?:la|dispo|reveille|toujours la)$/.test(t)) return { k: 'la' };
   if (/^(?:annule|efface|supprime|enleve|retire) (?:(?:ce que tu viens de (?:faire|mettre|noter|creer))|(?:le|ton) dernier rappel|le rappel que tu viens de (?:mettre|creer|faire))$/.test(t)) return { k: 'undo' };
   if (/^(?:c'est quoi |quels sont |montre(?:[ -]moi)? |liste(?:[ -]moi)? |donne(?:[ -]moi)? )?(?:mes|tous mes) rappels(?: en cours| prevus)?$/.test(t)) return { k: 'rappels' };
+  if (/^(?:donne[- ]moi |prepare(?:[- ]moi)? |envoie[- ]moi |c'est quoi |quels sont )?(?:les |mes )?messages? (?:a envoyer|prets?|pour)(?: (?:aux|les|a mes|mes) clients?)?(?: (?:de |d')?(?:demain|aujourd'?hui|cette semaine))?$/.test(t) || /^(?:a )?quels? clients? (?:je dois|dois[- ]je|il faut) (?:ecrire|relancer|contacter)$/.test(t)) return { k: 'msgs' };
+  if (/^(?:c'est )?qui (?:n'a |a )(?:pas |toujours pas |pas encore )(?:tout )?(?:paye|regle)$/.test(t) || /^qui (?:me )?doit (?:encore )?(?:de l'argent|payer|me payer)$/.test(t)) return { k: 'unpaid' };
+  if (/^(?:qu'est[- ]ce que )?(?:tu as|t'as|ta) fait (?:quoi )?(?:aujourd'?hui|ce matin|pour moi aujourd'?hui)$/.test(t)) return { k: 'did' };
+  if (/^(?:refais|fais|cree|donne)[- ]?(?:moi |la |moi la )?(?:une )?(?:autre )?(?:pub|video)? ?(?:avec |dans |en )(?:un )?(?:autre|nouveau) style$/.test(t)) return { k: 'style' };
+  if (/^(?:il )?(?:me |nous )?manque quoi (?:pour )?(?:demain|aujourd'?hui)$/.test(t)) return { k: 'moves', from: /demain/.test(t) ? 1 : 0, days: 1 };
   const when = /\bapres[- ]demain\b/.test(t) ? { from: 2, days: 1 } : /\bdemain\b/.test(t) ? { from: 1, days: 1 } : /\b(?:cette semaine|la semaine|7 (?:prochains )?jours|prochains jours|bientot)\b/.test(t) ? { from: 0, days: 7 } : /\b(?:aujourd'?hui|ce soir|ce matin|cet aprem|la journee|du jour|ma journee)\b/.test(t) ? { from: 0, days: 1 } : null;
   if (/^(?:il y a |y a )?(?:qui|quel(?:s)? clients?) (?:est[- ]ce qui |c'est qui )?(?:arrive(?:nt)?|atterri(?:t|ssent)|vien(?:t|nent)|rentre(?:nt)?|rend(?:ent)?(?: (?:la|une|sa) voiture)?|part(?:ent)?|recupere(?:nt)?(?: une voiture)?)(?: (?:aujourd'?hui|demain|apres[- ]demain|ce soir|ce matin|cet aprem|cette semaine|la semaine|bientot|dans les prochains jours))?$/.test(t) && (when || t.split(' ').length <= 3)) return { k: 'moves', ...(when ?? { from: 0, days: 7 }) };
   if (/^(?:(?:c'est quoi|quels sont|donne[- ]moi|montre[- ]moi) )?(?:les |mes )?(?:arrivees|retours|departs|arrivees et (?:les )?retours)(?: clients?| des clients)? (?:de |d')?(?:aujourd'?hui|demain|apres demain|cette semaine|la semaine)$/.test(t)) return { k: 'moves', ...when! };
@@ -110,6 +115,44 @@ async function reminders(): Promise<string> {
   return `Tes rappels :\n${l.slice(0, 12).map(r => { const a = localNow(Date.parse(r.remind_at)); return `• ${say(a.date, now)} à ${h(a.hhmm)} : ${r.message.slice(0, 90)}`; }).join('\n')}${l.length > 12 ? `\n… et ${l.length - 12} autres` : ''}`;
 }
 
+/** Les bons messages au bon moment, prêts à envoyer : un lien par client, WhatsApp s'ouvre, Kouider envoie. */
+type Bk = { client_name: string | null; client_phone: string | null; client_lang?: string | null; start_date: string; end_date: string; nb_days: number | null; final_price: number | null; paid_amount: number | null; payment_status: string | null; status: string; currency?: string | null; cars?: { name?: string } | null };
+async function nearBookings(back: number, ahead: number): Promise<Bk[]> {
+  const { supabase } = await import('./supabase.js'), today = localNow(Date.now(), 'Africa/Algiers').date;
+  const { data, error } = await supabase.from('bookings').select('*, cars(name)').in('status', ['CONFIRMED', 'ACCEPTED', 'ACTIVE', 'COMPLETED']).gte('end_date', add(today, -back)).lte('start_date', add(today, ahead)).order('start_date').limit(60);
+  if (error) throw new Error('réservations illisibles');
+  return (data ?? []) as unknown as Bk[];
+}
+const restOf = (b: Bk, today: string) => (b.payment_status ?? '').toUpperCase() === 'PAID' || String(b.start_date).slice(0, 10) <= today ? 0 : Math.max(0, (b.final_price ?? 0) - (b.paid_amount ?? 0));   // voiture récupérée = tout payé
+async function clientMsgs(): Promise<string> {
+  const { readyMessages, msgLang } = await import('./client-messages.js'), { supabase } = await import('./supabase.js');
+  const today = localNow(Date.now(), 'Africa/Algiers').date, l = await nearBookings(7, 7);
+  const tel = [...new Set(l.map(b => b.client_phone).filter(Boolean))] as string[];
+  const { data: docs } = tel.length ? await supabase.from('client_documents').select('client_phone, type').in('client_phone', tel) : { data: [] };
+  const out: string[] = [], seen = new Set<string>();
+  for (const b of l) {
+    const who = b.client_phone ?? b.client_name ?? ''; if (!who || seen.has(who)) continue;
+    const mine = l.filter(x => (x.client_phone ?? x.client_name) === who), has = (t: string) => (docs ?? []).some(d => d.client_phone === b.client_phone && d.type === t);
+    const ms = readyMessages(b.client_name ?? '', mine.map(x => ({ car: x.cars?.name, start: x.start_date, end: x.end_date, days: x.nb_days, total: x.final_price, rest: restOf(x, today), currency: x.currency, status: x.status })), today, { passport: has('passport'), license: has('license') }).filter(m => !/^(?:va|recap)$/.test(m.id));
+    if (!ms.length) continue; seen.add(who);
+    const n = (b.client_phone ?? '').replace(/\D/g, '').replace(/^00/, ''), num = n.length > 9 && !n.startsWith('0') ? n : '';
+    out.push(`**${b.client_name ?? 'Client'}** (${b.cars?.name ?? 'voiture'})\n${ms.slice(0, 2).map(m => `• ${m.title}, ${m.why.toLowerCase()}${num ? ` : [ouvrir WhatsApp](https://wa.me/${num}?text=${encodeURIComponent(m.text[msgLang(b.client_lang)])})` : `\n« ${m.text[msgLang(b.client_lang)]} »`}`).join('\n')}`);
+  }
+  return out.length ? `${out.length === 1 ? 'Un client' : `${out.length} clients`} à qui écrire. Tu touches, tu relis, tu envoies :\n\n${out.slice(0, 8).join('\n\n')}` : 'Personne à qui écrire en ce moment : aucune arrivée dans les 7 jours, aucun retour récent.';
+}
+async function unpaid(): Promise<string> {
+  const today = localNow(Date.now(), 'Africa/Algiers').date, l = (await nearBookings(0, 120)).filter(b => restOf(b, today) > 0), c = (b: Bk) => b.currency === 'DZD' ? 'DA' : '€', f = (n: number) => Math.round(n).toLocaleString('fr-FR');
+  if (!l.length) return 'Côté locations, personne ne te doit rien : tout ce qui est à venir est réglé.';
+  return `${l.length === 1 ? 'Un client doit' : `${l.length} clients doivent`} encore régler :\n${l.map(b => `• ${b.client_name} (${b.cars?.name ?? 'voiture'}, départ ${say(String(b.start_date).slice(0, 10), today)}) : reste ${f(restOf(b, today))} ${c(b)}${(b.paid_amount ?? 0) > 0 ? '' : ', aucun acompte reçu'}`).join('\n')}`;
+}
+async function didToday(sessionId: string): Promise<string> {
+  const { redis } = await import('../queue/queue.js'), today = localNow().date;
+  const h = (await redis.lrange(`action:history:${sessionId}`, 0, 80)).map(x => { try { return JSON.parse(x) as { toolName: string; success: boolean; timestamp: number; result?: string }; } catch { return null; } })
+    .filter((x): x is NonNullable<typeof x> => !!x && x.success && localNow(x.timestamp).date === today && !/^(list|get|check|read|search|recall|show|find|fetch|watch|web_search|demain|esprit|travel)/.test(x.toolName)).reverse();
+  const rows = h.map(a => { const r = (a.result ?? '').replace(/\[[^\]]*\]?/g, '').split('\n').map(s => s.trim()).filter(Boolean)[0] ?? ''; return r.length > 6 && !/^[{["❌]/.test(r) ? `• ${localNow(a.timestamp).hhmm.replace(':', 'h')} ${r.slice(0, 130)}` : ''; }).filter(Boolean);
+  return rows.length ? `Ce que j'ai fait pour toi aujourd'hui dans cette discussion :\n${rows.slice(-12).join('\n')}` : "Aujourd'hui, tu ne m'as encore rien demandé à faire dans cette discussion, à part des questions.";
+}
+
 const pick = (a: string[]) => a[Math.floor(Math.random() * a.length)]!;
 export async function dailyAnswer(raw: string, sessionId: string): Promise<Direct | null> {
   const t = norm(raw); if (t.length > 95) return null;
@@ -119,6 +162,7 @@ export async function dailyAnswer(raw: string, sessionId: string): Promise<Direc
     : a.k === 'la' ? pick(['Oui, je suis là. Dis-moi.', 'Toujours là. Tu as besoin de quoi ?', 'Oui khouya, je t\'écoute.'])
       : a.k === 'undo' ? await undo(sessionId) : a.k === 'rappels' ? await reminders()
         : a.k === 'stock' ? await (await import('./stock-produits.js')).stockText() : a.k === 'car' ? await whereCar(a.car)
-          : a.k === 'plan' ? await plan(a.from) : a.k === 'moves' ? await moves(a.from, a.days) : null;
+          : a.k === 'msgs' ? await clientMsgs() : a.k === 'unpaid' ? await unpaid() : a.k === 'did' ? await didToday(sessionId)
+          : a.k === 'style' ? await (await import('../marketing/pub-mg.js')).makePub({}, 'kouider') : a.k === 'plan' ? await plan(a.from) : a.k === 'moves' ? await moves(a.from, a.days) : null;
   return text ? { text, direct: true } : null;
 }

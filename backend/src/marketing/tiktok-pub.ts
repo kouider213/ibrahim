@@ -966,6 +966,7 @@ export async function offerPubChoice(job: StudioJob, prime?: { at: Date; label: 
     opts.push({ label: `⏰ Valider et publier ${prime.label.replace(/\s*\(.*\)\s*$/, '')} (heure d'Oran)`, tool: 'video_studio', input: { action: 'publish_tiktok', job_id: job.id, at: prime.at.toISOString() } });
   // 30/11 Kouider : « il me propose pas le truc quand je vais rajouter une musique et lui renvoyer pour qu'il la publie au bon moment »
   opts.push({ label: '🎵 J\'ajoute ma musique et je te la renvoie', tool: 'video_studio', input: { action: 'pub_mine_wait', job_id: job.id } });
+  opts.push({ label: '🔄 Fais-en une autre, autre style', tool: 'video_studio', input: { action: 'pub_mg' } });   // 27/12 : jamais un des 4 derniers styles
   opts.push({ label: '❌ Ne pas la publier', tool: 'video_studio', input: { action: 'publish_tiktok', job_id: job.id, decline: true } });
   if (prime) await savePubSlots([...(await pubSlots()).filter(s => s.jobId !== job.id), { jobId: job.id, at: prime.at.toISOString(), mode: 'remind', title: job.title }]);
   // 01/12 : « il m'envoie ça sans que je voie la vidéo » → la vidéo part AVEC les boutons (bot des notifs)

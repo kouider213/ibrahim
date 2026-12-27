@@ -76,14 +76,41 @@ def tts_gemini(text, out_mp3, voice='Achird'):
     raise RuntimeError(f'Gemini TTS : {last}')
 
 
+def tone(i, n, s):
+    """27/12 « améliore la voix de la pub » : même voix, mais elle joue. Accroche vive, milieu rythmé, fin posée pour bien entendre l'adresse."""
+    if i == 0:
+        return {'rate': '+11%', 'pitch': '+5Hz'}
+    if s['type'] == 'cta' or i == n - 1:
+        return {'rate': '+5%', 'pitch': '+1Hz'}
+    return {'rate': '+10%', 'pitch': '+4Hz' if i % 2 else '+2Hz'}
+
+
+# Studio : grave inutile coupé, voix nettoyée et rapprochée, « s » adoucis, niveau égal. Les blancs de plus de 0,3 s sont raccourcis.
+STUDIO = ('silenceremove=start_periods=1:start_threshold=-48dB:start_silence=0.03:stop_periods=-1:stop_duration=0.3:stop_threshold=-44dB:stop_silence=0.22,'
+          'aresample=48000,highpass=f=75,equalizer=f=190:t=q:w=1:g=1.6,equalizer=f=420:t=q:w=1.2:g=-2.4,equalizer=f=3300:t=q:w=1.1:g=2.6,'
+          'deesser=i=0.25:m=0.4:f=0.5,aexciter=amount=1.1:drive=5:freq=7000:blend=0,'
+          'acompressor=threshold=-21dB:ratio=3:attack=6:release=110:makeup=2,loudnorm=I=-17:TP=-2:LRA=7,aresample=48000')
+
+
+def studio(d, scenes):
+    for s in scenes:
+        f = d / 'vo' / f"vo_{s['k']}.mp3"; t = d / 'vo' / f".{s['k']}.mp3"
+        r = subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(f), '-af', STUDIO, '-b:a', '192k', str(t)], capture_output=True, text=True)
+        if r.returncode == 0 and t.exists() and t.stat().st_size > 3000:
+            t.replace(f)
+        else:   # la voix brute vaut mieux que pas de voix
+            log('studio voix', s['k'], r.stderr[-200:]); t.unlink(missing_ok=True)
+
+
 def voices(d, scenes):
     """Voix de toute la pub (une seule voix). 30/11 Kouider : ElevenLabs « pas bonne », Gemini « Achird » dit « sous une couil »
     au lieu de « sous une clé » (+ quota gratuit vite épuisé) → retour à l'ancienne voix Microsoft « Rémy » (+8 %) : gratuite,
     illimitée, bonne prononciation. Repli ElevenLabs si le service Microsoft ne répond pas."""
     lines = d / 'vo' / 'lines.json'
-    lines.write_text(json.dumps([[s['k'], say_text(s['say'])] for s in scenes], ensure_ascii=False))
+    lines.write_text(json.dumps([[s['k'], say_text(s['say']), tone(i, len(scenes), s)] for i, s in enumerate(scenes)], ensure_ascii=False))
     r = subprocess.run(['node', str(HERE / 'tts_edge.mjs'), str(d / 'vo'), str(lines)], capture_output=True, text=True, timeout=600)
     if r.returncode == 0:
+        studio(d, scenes)
         return 'remy'
     log('Rémy KO → ElevenLabs :', (r.stderr or r.stdout)[-300:])
     for i, s in enumerate(scenes):
@@ -122,11 +149,25 @@ def words(d, scenes):
             for i, x in enumerate(a):
                 t0 = 0.1 + (dur - 0.2) * acc / tot; acc += len(x) + 2
                 T[i] = (t0, 0.1 + (dur - 0.2) * acc / tot)
+        # 27/12 : Whisper rate parfois la fin → mots étalés jusqu'au bout du fichier → 1 à 2 s de blanc. La vraie fin de la voix fait foi.
+        sil = re.findall(r'silence_(start|end): ([\d.]+)', subprocess.run(['ffmpeg', '-hide_banner', '-i', str(f), '-af', 'silencedetect=noise=-40dB:d=0.12', '-f', 'null', '-'], capture_output=True, text=True).stderr)
+        vend = next((float(t) for n, t in reversed(sil) if n == 'start'), dur)
+        if sil and float(sil[-1][1]) < dur - 0.15 and sil[-1][0] == 'end':
+            vend = dur   # la voix va jusqu'au bout
+        last = max((i for i in range(len(T)) if T[i]), default=-1)
+        if 0 <= last < len(T) - 1 and vend > T[last][1] + 0.2:   # fin jamais entendue par Whisper : mots répartis selon leur longueur
+            t1 = T[last][1]; tot = sum(len(x) + 2 for x in a[last + 1:])
+            for i in range(last + 1, len(T)):
+                t2 = t1 + (vend - T[last][1]) * (len(a[i]) + 2) / tot; T[i] = (t1, t2); t1 = t2
         for i in range(len(T)):
             if T[i] is None:
                 prev = T[i - 1][1] if i and T[i - 1] else 0.0
                 nxt = next((T[j][0] for j in range(i + 1, len(T)) if T[j]), dur)
                 T[i] = (prev, max(prev + 0.05, (prev + nxt) / 2))
+        if T and vend > 0.5 and T[-1][1] > vend + 0.05:
+            i0 = next((i for i in range(len(T)) if T[i][1] > vend + 0.05 or not hw), 0); i0 = max(0, i0 - 1); a0 = min(T[i0][0], vend - 0.1); r = (vend - a0) / max(0.1, T[-1][1] - T[i0][0]); b0 = T[i0][0]
+            for i in range(i0, len(T)):
+                T[i] = (a0 + (T[i][0] - b0) * r, a0 + (T[i][1] - b0) * r)
         out[k] = {'text': text, 'words': [{'w': w, 't': round(t0, 3), 'd': round(max(0.03, t1 - t0), 3)} for w, (t0, t1) in zip(toks, T)]}
     (d / 'vo' / 'vo_words.json').write_text(json.dumps(out, ensure_ascii=False))
 
@@ -220,12 +261,9 @@ def encode(name, d, wav, out, music):
     subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-framerate', '30', '-i', str(d / 'out' / '%05d.jpg'), '-i', str(d / wav),
                     '-af', 'loudnorm=I=-14:TP=-1.2:LRA=9', '-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-maxrate', '8M', '-bufsize', '16M',
                     '-pix_fmt', 'yuv420p', '-r', '30', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', str(main)], check=True)
-    outro = HERE / 'pro' / 'outro_n.mp4'
-    if music:
-        fc = '[0:v][0:a][1:v][1:a]concat=n=2:v=1:a=1[v][a]'; extra = []
-    else:
-        fc = '[0:v][0:a][1:v][2:a]concat=n=2:v=1:a=1[v][a]'; extra = ['-f', 'lavfi', '-t', '4.3', '-i', 'anullsrc=r=48000:cl=stereo']
-    subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', str(main), '-i', str(outro), *extra, '-filter_complex', fc, '-map', '[v]', '-map', '[a]',
+    outro = HERE / 'pro' / 'outro_court.mp4'   # 27/12 : 1,7 s avec un son (avant : 4,3 s de silence, les gens partaient)
+    fc = '[0:v][0:a][1:v][1:a]concat=n=2:v=1:a=1[v][a]'
+    subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', str(main), '-i', str(outro), '-filter_complex', fc, '-map', '[v]', '-map', '[a]',
                     '-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-maxrate', '8M', '-bufsize', '16M', '-pix_fmt', 'yuv420p',
                     '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', str(out)], check=True)
 

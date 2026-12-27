@@ -6,6 +6,9 @@
 
 ---
 
+## ⚡ Session 2026-12-27 (9) — Voix des pubs + aide au choix sur le site
+`clientMessages.ts` (app) et `client-messages.ts` (backend) = le même fichier, un test compare. Essai de voix seul : `make.voices()` puis `make.words()`.
+
 ## ⚡ Session 2026-12-27 (8) — Cerveau, styles de pub, fiche client (v450)
 - Nouvelle question fréquente à réponse exacte = `daily-answers.ts` (+ son test) ; nouveau style de pub écrit par le code = `pub-variety.ts` + scène dans `pubmg/engine.html`.
 - Message prêt pour un client = `simulator/src/services/clientMessages.ts` (jamais « disponible », jamais après 7 jours).

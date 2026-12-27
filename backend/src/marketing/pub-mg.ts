@@ -101,6 +101,7 @@ export function shorten<T extends { type: string; say: string }>(scenes: T[]): T
 }
 
 const sceneGuide = (long = false) => `Chaque scène = { "k": id court unique, "type": …, "say": voix off (1 à 2 phrases courtes, parlé, naturel, tutoiement), + champs du type }.
+LA VOIX DOIT JOUER : on parle à UNE personne, comme un ami qui raconte. Phrases de 4 mots ou plus (un mot seul est mal lu), une vraie question ou une exclamation par pub, contractions de l'oral (« t'as », « y a », « c'est »), aucune énumération de brochure, aucune phrase qu'on ne dirait pas à voix haute.
 Types (n'utilise QUE ceux-là) :
 - hook (1re scène, obligatoire) : "bg" ("seq" ou "car:<id>"), "l1" + "l2" (2 lignes écran MAJUSCULES, 1-3 mots chacune), "sub" (petite ligne MAJUSCULES), "cues": [3 mots de say].
 - strike (ce qui énerve, barré) : "bg": "seq", "title" (MAJUSCULES, peut contenir <span class='gold'>MOT</span>), "rows": [["TEXTE ÉCRAN", "mot_de_say"], … 2 à 4].

@@ -40,9 +40,9 @@ for i, sc in enumerate(cfg['scenes']):
     if ty == 'logo': ev.append(('pop', a + 0.05, 0.7))
     if ty == 'site': ev.append(('impact', a - 0.05, 0.5)); ev += [('pop', c[sc['wa']] - 0.2, 1.0), ('pop', c[sc['wa']] + 0.4, 0.9)] if sc.get('wa') else []
     if ty == 'urg': ev += [('stamp', c[x] - 0.05, 1.0) for x in sc['cues']] + [('stamp', c[sc['cues'][2]] + 0.45, 0.8)]
-    if ty == 'duel': ev += [('pop', a + 0.1, 0.8), ('impact', c[sc['cues'][1]] - 0.05, 0.8)]
-    if ty == 'devine': ev += [('tick', a + j * (c[sc['cues'][0]] - a) / 3, 1.2) for j in range(3)] + [('impact', c[sc['cues'][0]] - 0.1, 0.9)]
-    if ty == 'mythe': ev.append(('stamp', c[sc['cues'][0]] - 0.05, 1.0))
+    if ty == 'duel': ev += [('pop', c[sc['cues'][0]], 0.8), ('riser', c[sc['cues'][1]] - 0.6, 0.6), ('impact', c[sc['cues'][1]] - 0.05, 0.8)]
+    if ty == 'devine': ev += [('tick', a + j * (c[sc['cues'][0]] - a) / 3, 1.2) for j in range(3)] + [('riser', c[sc['cues'][0]] - 0.7, 0.7), ('impact', c[sc['cues'][0]] - 0.1, 0.9), ('ding', c[sc['cues'][0]], 1.0)]
+    if ty == 'mythe': ev += [('riser', c[sc['cues'][0]] - 0.65, 0.6), ('stamp', c[sc['cues'][0]] - 0.05, 1.0)] + ([('ding', c[sc['cues'][0]], 0.9)] if sc.get('verdict') == 'vrai' else [])
     if ty == 'cta': ev.append(('impact', a - 0.05, 1.0))
     if ty in ('poles', 'service', 'billet'): ev += [('pop', c[r[1]] - 0.12, 0.9) for r in sc['rows']]
     if ty == 'pov':
@@ -59,7 +59,7 @@ def mix(out, music):
     for e in ev: inputs += ['-i', f'sfx/{e[0]}.wav']
     f = []; vo = []
     for j, k in enumerate(keys):
-        d = int(S[k] * 1000); f.append(f'[{j+1}]aresample=48000,aformat=channel_layouts=stereo,adelay={d}|{d},volume=1.9[v{j}]'); vo.append(f'[v{j}]')
+        d = int(S[k] * 1000); f.append(f'[{j+1}]aresample=48000,aformat=channel_layouts=stereo,adelay={d}|{d},volume=1.75[v{j}]'); vo.append(f'[v{j}]')
     n = len(keys) + 1
     f.append(''.join(vo) + f'amix=inputs={len(vo)}:normalize=0:duration=longest,apad=whole_dur={END},asplit=2[vo][sc]')
     sx = []

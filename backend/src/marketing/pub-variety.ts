@@ -108,8 +108,8 @@ function duel(cars: VCar[], rnd: () => number): VScene[] | null {
   const by = (f: (c: VCar) => boolean) => shuffle(cars.filter(f), rnd);
   const small = by(c => /citadine/i.test(c.category)), suv = by(c => /suv/i.test(c.category)), big = by(c => (c.seats ?? 0) >= 7 || /familiale/i.test(c.category));
   const all: Array<[string, string, VCar | undefined, VCar | undefined]> = [
-    ['UN WEEK-END À ORAN ?', 'Pour un week-end à Oran, tu prends quoi ?', small[0], suv[0]], ['AVEC TOUTE LA FAMILLE ?', 'Avec toute la famille, tu prends quoi ?', big[0], big[1]],
-    ['POUR LA ROUTE ?', 'Pour faire de la route, tu prends quoi ?', suv[1] ?? suv[0], big[0]], ['POUR LA VILLE ?', 'Pour rouler en ville, tu prends quoi ?', small[1], small[2]],
+    ['UN WEEK-END À ORAN ?', 'Pour un week-end, tu prends quoi ?', small[0], suv[0]], ['AVEC TOUTE LA FAMILLE ?', 'En famille, tu prends quoi ?', big[0], big[1]],
+    ['POUR LA ROUTE ?', 'Pour la route, tu prends quoi ?', suv[1] ?? suv[0], big[0]], ['POUR LA VILLE ?', 'Pour la ville, tu prends quoi ?', small[1], small[2]],
     ['TU PRENDS LAQUELLE ?', 'Franchement, tu prends quoi ?', suv[0], suv[1]],
   ];
   const out: VScene[] = [], seen = new Set<string>();
@@ -119,11 +119,11 @@ function duel(cars: VCar[], rnd: () => number): VScene[] | null {
       cues = [cueOf(a, say), cueOf(b, say)];
     if (!cues[0] || !cues[1] || cues[0] === cues[1]) continue;
     seen.add(a.id); seen.add(b.id);
-    out.push({ k: `d${out.length}`, type: 'duel', title, a: [a.id, label(a)], b: [b.id, label(b)], cues, say });
+    out.push({ k: `d${out.length}`, type: 'duel', title, a: [a.id, label(a), String(out.length * 2 + 1)], b: [b.id, label(b), String(out.length * 2 + 2)], cues, say });
     if (out.length === 2) break;
   }
   if (!out.length) return null;
-  return [...out, { k: 'cta', type: 'cta', cars: [(out[0]!.a as string[])[0], (out[0]!.b as string[])[0]], l1: 'DIS-LE', l2: 'EN COMMENTAIRE', say: `Dis-le en commentaire. ${END}` }];
+  return [...out, { k: 'cta', type: 'cta', nums: true, cars: out.flatMap(o => [(o.a as string[])[0], (o.b as string[])[0]]), l1: 'TON NUMÉRO', l2: 'EN COMMENTAIRE', say: `Mets ton numéro en commentaire ! ${END}` }];
 }
 const carLine = (c: VCar): string => {
   const auto = /auto/i.test(c.transmission ?? '');
@@ -138,22 +138,22 @@ function devine(c: VCar, rnd: () => number): VScene[] | null {
 }
 /** Chaque affirmation dépend des conditions en vigueur : si elles changent, la phrase change ou disparaît. */
 export function myths(c: Cond): Array<{ claim: string; say: string; ok: boolean }> {
-  const f = (claim: string, q: string, ok: boolean) => ({ claim, say: `${q} ${ok ? 'Vrai.' : 'Faux.'}`, ok });
+  const f = (claim: string, q: string, ok: boolean) => ({ claim, say: `${q} ${ok ? 'Oui, ça c\'est vrai !' : 'Eh non, c\'est faux !'}`, ok });
   return [
     c.deposit ? null : f('IL FAUT LAISSER UNE CAUTION', 'Il faut laisser une caution ?', false),
     c.km_day ? null : f('LES KILOMÈTRES SONT LIMITÉS', 'Les kilomètres sont limités ?', false),
-    c.insurance === 'none' ? null : f('L\'ASSURANCE EST EN PLUS', 'L\'assurance est à payer en plus ?', false),
-    f('ON SUIT TON VOL, MÊME EN RETARD', 'Ton vol a du retard, on t\'attend quand même ?', true),
-    f('TU DOIS RESTER À ORAN', 'Tu dois rester à Oran avec la voiture ?', false),
-    f('ON TE REMET LES CLÉS À L\'AÉROPORT', 'On te remet les clés à l\'aéroport ?', true),
+    c.insurance === 'none' ? null : f('L\'ASSURANCE EST EN PLUS', 'L\'assurance est en plus ?', false),
+    f('ON SUIT TON VOL, MÊME EN RETARD', 'Ton vol a du retard, on t\'attend ?', true),
+    f('TU DOIS RESTER À ORAN', 'Tu dois rester à Oran ?', false),
+    f('ON TE REMET LES CLÉS À L\'AÉROPORT', 'On te donne les clés à l\'aéroport ?', true),
     f('ON TRAVAILLE 7 JOURS SUR 7', 'On travaille aussi le week-end ?', true),
   ].filter((x): x is NonNullable<typeof x> => !!x);
 }
 function mythe(c: Cond, cars: VCar[], rnd: () => number): VScene[] {
   const all = shuffle(myths(c), rnd), l = [all.find(x => !x.ok)!, all.find(x => x.ok)!].filter(Boolean); l.push(all.find(x => !l.includes(x))!);
   const pics = shuffle(cars.filter(x => !/mariage/i.test(x.name)), rnd).map(x => x.id);
-  return [...l.map((m, i) => ({ k: `m${i}`, type: 'mythe', claim: m.claim, verdict: m.ok ? 'vrai' : 'faux', dark: i % 2 === 1, car: pics[i % pics.length], cues: [m.ok ? 'vrai' : 'faux'], say: m.say })),
-    { k: 'cta', type: 'cta', cars: pics.slice(3, 5), l1: 'MAINTENANT', l2: 'TU SAIS', say: `Maintenant tu sais. ${END}` }];
+  return [...l.map((m, i) => ({ k: `m${i}`, type: 'mythe', claim: m.claim, verdict: m.ok ? 'vrai' : 'faux', dark: i % 2 === 1, step: `${i + 1}/3`, car: pics[i % pics.length], cues: [m.ok ? 'vrai' : 'faux'], say: m.say })),
+    { k: 'cta', type: 'cta', cars: pics.slice(3, 5), l1: 'MAINTENANT', l2: 'TU SAIS', say: END }];
 }
 const FROM = [['ORY', 'Paris'], ['LYS', 'Lyon'], ['MRS', 'Marseille'], ['LIL', 'Lille'], ['TLS', 'Toulouse'], ['ALC', 'Alicante']];
 function billet(c: VCar, rnd: () => number): VScene[] {
@@ -169,7 +169,7 @@ function mots(cond: Cond, c: VCar, rnd: () => number): VScene[] {
 }
 const NAMES: Record<string, string> = { duel: 'Tu prends laquelle ?', devine: 'Devine la voiture', mythe: 'Vrai ou faux : louer à Oran', billet: 'Le vol, c\'est fait', mots: 'Tu rentres à Oran ?' };
 const CAPS: Record<string, string> = {
-  duel: 'Tu prends laquelle ? 🚗 Dis-le en commentaire 👇\nLocation voiture Oran, clés remises à l\'aéroport.', devine: 'Tu avais trouvé avant la fin ? 👀 Dis-le en commentaire.\nLocation voiture Oran, clés remises à l\'aéroport.',
+  duel: 'Tu prends laquelle ? 🚗 Mets ton numéro en commentaire 👇\nLocation voiture Oran, clés remises à l\'aéroport.', devine: 'Tu avais trouvé avant la fin ? 👀 Dis-le en commentaire.\nLocation voiture Oran, clés remises à l\'aéroport.',
   mythe: 'Louer une voiture à Oran : le vrai et le faux ✅❌\nQuelle question tu te poses encore ? Écris-la en commentaire.', billet: 'Billet ✅ Valises ✅ Voiture… ❓\nEnvoie-la à celui qui rentre avec toi et qui oublie toujours la voiture 😅', mots: 'Tu rentres bientôt à Oran ? Pense à ta voiture avant de partir ✈️\nLocation voiture aéroport Oran.' };
 /** null = pas assez de voitures ou phrase impossible → un autre format est pris. */
 export function codeScript(format: string, cars: VCar[], cond: Cond, look: Look, wish = '', rnd: () => number = Math.random): VScript | null {

@@ -1,3 +1,9 @@
+## 2026-12-27 (9) — Voix des pubs, fin sonore, « Trouver ma voiture » sur le site, messages clients par Telegram
+- **Voix** (`pubmg/make.py`, `tts_edge.mjs`) : même voix Rémy, mais elle joue (accroche vive, fin posée), traitement studio (`STUDIO`), blancs de plus de 0,3 s raccourcis, la question garde son ton (« … une caution ? Eh non, c'est faux ! »). Fin réelle de la voix mesurée quand Whisper rate des mots.
+- **Pubs** : fin de 4,3 s muette → 1,5 s avec un son ; duel numéroté 1 à 4 (« Mets ton numéro en commentaire ») ; montée de son avant chaque révélation ; bouton « Fais-en une autre, autre style ». `pro/outro_court.mp4`, `sfx/riser.wav`, `sfx/ding.wav` sont seulement sur le VPS (dossiers ignorés par git).
+- **Cerveau** (`daily-answers.ts`) : « messages à envoyer aux clients » (lien WhatsApp prêt par client), « qui n'a pas payé », « tu as fait quoi aujourd'hui », « il me manque quoi pour demain », « refais la pub avec un autre style ».
+- **Site** (autolux-location c8ae89c) : `CarFinder.js` sur /cars, 3 questions → 3 voitures expliquées, WhatsApp ou avis d'un proche, 4 langues.
+
 ## 2026-12-27 (8) — Réponses immédiates, plusieurs demandes à la fois, 5 nouveaux styles de pub, fiche client refaite (v450)
 - **Cerveau** : plusieurs demandes dans un message sont toutes faites (`multi-ask.ts`, avant : la 2e oubliée en silence). Questions de tous les jours répondues par le code avec les vraies données, même cerveaux saturés (`daily-answers.ts` : qui arrive, plan du jour, où est telle voiture, stock, mes rappels, « annule ce que tu viens de faire », merci). « J'ai payé X » et « connecte TikTok » compris. Messages d'attente humains (`brain-retry.ts`).
 - **Pubs** (`pub-variety.ts`) : duel, devine la voiture, vrai ou faux, carte d'embarquement, mots géants ; jamais un des 4 derniers styles ; fins et passages qui changent ; voitures décrites par leur vraie fiche. Écran de fin plus court, avec les voitures.

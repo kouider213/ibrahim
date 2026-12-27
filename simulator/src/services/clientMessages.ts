@@ -1,3 +1,4 @@
+// COPIE EXACTE de l'autre côté (simulator/src/services/clientMessages.ts = backend/src/integrations/client-messages.ts) : changer les deux, un test compare.
 // Messages prêts pour un client (27/12) : le bon message au bon moment de SA location. Rien ne part seul : WhatsApp s'ouvre, Kouider envoie.
 // Règles : jamais « disponible », jamais de relance plus de 7 jours après le retour, un seul conducteur, vouvoiement, court.
 export type MsgLang = 'fr' | 'en' | 'es' | 'ar';
