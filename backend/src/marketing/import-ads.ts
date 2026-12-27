@@ -102,6 +102,9 @@ for (const a of IMPORT_ADS) for (const x of a.script.scenes) if (x.type !== 'sit
 // La vraie photo du port d'Oran demande un crédit dans la légende.
 for (const a of IMPORT_ADS) if (JSON.stringify(a.script.scenes).includes('o:portoran')) a.script.caption += "\n📸 Port d'Oran : Bernard Gagnon, CC BY 4.0";
 
+/** 27/12 : une LETTRE par pub, pour qu'il sache laquelle il a déjà enregistrée. */
+export const adLetter = (id: string): string => { const i = IMPORT_IDS.indexOf(id); return i < 0 ? '' : String.fromCharCode(65 + i); };
+
 // ── La campagne ──
 export interface Campaign { on: boolean; start: string; auto: boolean; last?: string; done: Array<{ d: string; id: string }> }
 const K = 'pub:campagne:import';
@@ -140,7 +143,7 @@ export async function runCampaignDay(make?: (id: string) => Promise<string>): Pr
   const text = await (make ?? (async x => (await import('./pub-mg.js')).createMgPub({ pub_format: x })))(id);
   if (!text.startsWith('🎬')) return { started: false, text };
   await save(advance(c, today));
-  return { started: true, text: `🚢 Campagne, pub ${c.done.length + 1} sur ${IMPORT_IDS.length}.\n${text}` };
+  return { started: true, text: `🚢 Campagne, pub ${adLetter(id)} (${c.done.length + 1} sur ${IMPORT_IDS.length}).\n${text}` };
 }
 /** La campagne publie-t-elle toute seule cette pub ? Seulement s'il l'a dit clairement. */
 export async function autoPublish(format: string): Promise<boolean> { return IMPORT_IDS.includes(format) && (await getCampaign().catch(() => null))?.auto === true; }
@@ -165,11 +168,11 @@ export async function campaignTool(what: CampAsk): Promise<string> {
     return what === 'auto' ? '✅ Compris : chaque pub de la campagne importation sera publiée toute seule à la meilleure heure. Je te l\'envoie avant, avec un bouton pour la bloquer.' : '✅ Compris : je te demande avant chaque pub de la campagne.';
   }
   if (what === 'lance') {
-    if (c?.on) return `La campagne est déjà en route : ${c.done.length} pub${c.done.length > 1 ? 's' : ''} sur ${n}. La prochaine : « ${title(nextAd(c))} ».`;
+    if (c?.on) return `La campagne est déjà en route : ${c.done.length} pub${c.done.length > 1 ? 's' : ''} sur ${n}. La prochaine : ${adLetter(nextAd(c) ?? '')} « ${title(nextAd(c))} ».`;
     const again = !c || c.done.length >= n, x: Campaign = again ? { on: true, start: localNow().date, auto: c?.auto ?? false, done: [] } : { ...c, on: true };
     await save(x); const r = await runCampaignDay();
     return `🚢 Campagne lancée : ${n - x.done.length} pubs, une par jour. ${x.auto ? 'Elles partent toutes seules à la meilleure heure.' : 'Je te demande avant chaque publication.'}${r ? `\n${r.started ? r.text : `La première attend un peu : ${r.text.replace(/^[❌⏳]\s*/u, '')}`}` : '\nLa prochaine arrive demain matin.'}`;
   }
   if (!c) return 'Aucune campagne importation pour l\'instant. Dis « lance la campagne importation ».';
-  return `🚢 Campagne ${c.on ? 'en cours' : c.done.length >= n ? 'terminée' : 'arrêtée'} : ${c.done.length} pub${c.done.length > 1 ? 's' : ''} sur ${n}.\n${IMPORT_ADS.map(a => `${c.done.some(d => d.id === a.id) ? '✅' : a.id === nextAd(c) && c.on ? '⏭️' : '▫️'} ${a.script.title}`).join('\n')}\n${c.auto ? 'Publication toute seule à la meilleure heure.' : 'Je te demande avant chaque publication.'}`;
+  return `🚢 Campagne ${c.on ? 'en cours' : c.done.length >= n ? 'terminée' : 'arrêtée'} : ${c.done.length} pub${c.done.length > 1 ? 's' : ''} sur ${n}.\n${IMPORT_ADS.map(a => `${c.done.some(d => d.id === a.id) ? '✅' : a.id === nextAd(c) && c.on ? '⏭️' : '▫️'} ${adLetter(a.id)} · ${a.script.title}`).join('\n')}\n${c.auto ? 'Publication toute seule à la meilleure heure.' : 'Je te demande avant chaque publication.'}`;
 }

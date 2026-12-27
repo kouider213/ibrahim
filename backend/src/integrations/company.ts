@@ -175,6 +175,18 @@ export const setPhones = (change: (cur: ExtraPhone[]) => unknown[]): Promise<Ext
   };
   const p = companyChain.then(f, f); companyChain = p.catch(() => {}); return p;
 };
+/** Une case de site_settings.content changée sans toucher aux autres (même file d'attente). Lecture ratée = rien n'est écrit. */
+export const setContentKey = (key: string, change: (v: unknown) => unknown): Promise<unknown> => {
+  const f = async () => {
+    const { data, error } = await supabase.from('site_settings').select('content').eq('id', 1).single();
+    if (error) throw new Error(error.message);
+    const content = (data?.content ?? {}) as Record<string, unknown>, next = change(content[key]);
+    const w = await supabase.from('site_settings').update({ content: { ...content, [key]: next } }).eq('id', 1);
+    if (w.error) throw new Error(w.error.message);
+    return next;
+  };
+  const p = companyChain.then(f, f); companyChain = p.catch(() => {}); return p;
+};
 export const phonesText = (l: ExtraPhone[]): string => l.map(p => `• ${p.label || PHONE_SERVICES[p.service]} : +${p.number} (${[p.wa && 'WhatsApp', p.call && 'appel'].filter(Boolean).join(' + ')}, ${PHONE_SERVICES[p.service]})`).join('\n');
 
 let companyChain: Promise<unknown> = Promise.resolve();

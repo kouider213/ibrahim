@@ -6,6 +6,7 @@
 import { supabase } from './supabase.js';
 import { kvGetStrict, kvSet } from './app-store.js';
 import { localNow } from './morning-routine.js';
+import { law, loadLaw, lawTool, lawText } from './import-law.js';
 
 export type Cur = 'EUR' | 'DZD';
 export interface Line { id: string; label: string; amount: number; cur: Cur; paid: boolean; direct: boolean }   // direct = payé par le client lui-même, hors de nos comptes
@@ -83,15 +84,15 @@ export function moneyOf(p: Priv, rate: number | null): Money {
   return { price, cost, received, direct: sum(p.lines.filter(l => l.direct)), toPay: sum(mine.filter(l => !l.paid)), margin: price == null ? null : price - cost, due: price == null ? null : Math.max(0, price - received), noRate };
 }
 /** Dernier jour pour déclarer la voiture en douane. */
-export const ageLimit = (p: Priv): string | null => (p.firstReg ? plusYears(p.firstReg, p.regime === 'ccr' ? 5 : 3) : null);
+export const ageLimit = (p: Priv): string | null => (p.firstReg ? plusYears(p.firstReg, p.regime === 'ccr' ? law().ageCcr : law().age) : null);
 export function alertsOf(o: Order, p: Priv, m: Money, today: string): Alert[] {
   const out: Alert[] = [], bad = (text: string) => out.push({ level: 'bad', text }), warn = (text: string) => out.push({ level: 'warn', text });
   if (o.status === 'CANCELLED') return out;
   const st = STAGES.indexOf(o.status as typeof STAGES[number]), before = st < STAGES.indexOf('READY'), ccr = p.regime === 'ccr';
   if (before) {
-    if (/diesel|gasoil/i.test(o.fuel)) bad("Diesel : refusé à l'importation");
+    if (!law().diesel && /diesel|gasoil/i.test(o.fuel)) bad("Diesel : refusé à l'importation");
     if (!ccr && p.resident === false) bad('Le client ne réside pas en Algérie : seul un retour définitif (CCR) est possible');
-    if (!ccr && p.first3y === false) bad('Le client a déjà importé une voiture depuis moins de 3 ans');
+    if (!ccr && p.first3y === false) bad(`Le client a déjà importé une voiture depuis moins de ${law().every} ans`);
     const lim = ageLimit(p), at = p.eta && p.eta > today ? p.eta : today;
     if (lim) {
       const left = days(at, lim);
@@ -149,12 +150,13 @@ function change(id: string, f: (p: Priv) => void): Promise<Priv> {
 }
 export interface View extends Order { priv: Priv; money: Money; alerts: Alert[]; limit: string | null; track: string }
 const SITE = process.env['FIK_SITE_URL'] || 'https://fikconciergerie.com';
-export async function importOverview(): Promise<{ orders: View[]; totals: { active: number; sea: number; due: number; margin: number; alerts: number }; rates: Rates; euro: { square: number | null; official: number | null }; docs: typeof DOCS; stages: Array<{ k: string; label: string }> }> {
+export async function importOverview(): Promise<{ orders: View[]; totals: { active: number; sea: number; due: number; margin: number; alerts: number }; rates: Rates; law: { text: string; checked: string }; euro: { square: number | null; official: number | null }; docs: typeof DOCS; stages: Array<{ k: string; label: string }> }> {
+  const l = await loadLaw();
   const [os, all, rates] = await Promise.all([orders(), privAll(), getImportRates()]), e = await euro(rates), today = localNow().date;
   const list = os.map(o => { const priv = { ...empty(), ...all[o.id] }, money = moneyOf(priv, e.square); return { ...o, priv, money, alerts: alertsOf(o, priv, money, today), limit: ageLimit(priv), track: `${SITE}/suivi-import/${o.ref}` }; });
   const live = list.filter(o => !['DELIVERED', 'CANCELLED'].includes(o.status)), open = list.filter(o => o.status !== 'CANCELLED');
   return { orders: list, totals: { active: live.length, sea: live.filter(o => ['SHIPPING', 'CUSTOMS'].includes(o.status)).length, due: open.reduce((t, o) => t + (o.money.due ?? 0), 0), margin: live.reduce((t, o) => t + (o.money.margin ?? 0), 0), alerts: open.reduce((t, o) => t + o.alerts.length, 0) },
-    rates, euro: e, docs: DOCS, stages: [...STAGES, 'CANCELLED'].map(k => ({ k, label: STAGE_FR[k]! })) };
+    rates, law: { text: lawText(l), checked: l.checked }, euro: e, docs: DOCS, stages: [...STAGES, 'CANCELLED'].map(k => ({ k, label: STAGE_FR[k]! })) };
 }
 const TEXT = ['company', 'bl', 'from', 'to', 'forwarder', 'forwarderTel', 'vin', 'note'] as const, DATES = ['etd', 'eta', 'firstReg'] as const;
 export function applyFields(p: Priv, b: Record<string, unknown>): void {
@@ -172,7 +174,8 @@ export interface AdIn { moteur?: unknown; carburant?: unknown; mise_en_circulati
 /** Peut-on importer CETTE voiture pour CE client ? Ce qui n'est pas dit est demandé, jamais supposé. */
 export function checkAd(b: AdIn, today: string): { ok: boolean | null; lines: string[]; limit: string | null } {
   const no: string[] = [], ask: string[] = [], good: string[] = [], ccr = b.regime === 'ccr', fuel = S(b.carburant).toLowerCase() || (b.moteur === 'electrique' ? 'électrique' : '');
-  if (/diesel|gasoil|gazole/.test(fuel)) (ccr ? ask : no).push(ccr ? 'Diesel avec un CCR : à faire confirmer par le consulat et la douane' : 'Diesel : refusé pour les moins de 3 ans');
+  if (!ccr && !law().open) no.push("L'importation par un particulier est suspendue en ce moment");
+  if (!law().diesel && /diesel|gasoil|gazole/.test(fuel)) (ccr ? ask : no).push(ccr ? 'Diesel avec un CCR : à faire confirmer par le consulat et la douane' : 'Diesel : refusé pour les moins de 3 ans');
   else if (fuel) good.push(`Carburant accepté (${fuel})`); else ask.push('le carburant');
   const reg = isoDate(b.mise_en_circulation), at = isoDate(b.date_arrivee), limit = reg ? ageLimit({ ...empty(), firstReg: reg, regime: ccr ? 'ccr' : 'moins3' }) : null;
   if (!limit) ask.push('la date de première immatriculation (jour, mois, année)');
@@ -184,7 +187,7 @@ export function checkAd(b: AdIn, today: string): { ok: boolean | null; lines: st
   }
   if (!ccr) {
     if (b.resident === false) no.push('Le client ne réside pas en Algérie : seulement avec un retour définitif (CCR)'); else if (b.resident !== true) ask.push("s'il réside en Algérie");
-    if (b.pas_importe_3ans === false) no.push('Il a déjà importé une voiture depuis moins de 3 ans'); else if (b.pas_importe_3ans !== true) ask.push("s'il a déjà importé depuis 3 ans");
+    if (b.pas_importe_3ans === false) no.push(`Il a déjà importé une voiture depuis moins de ${law().every} ans`); else if (b.pas_importe_3ans !== true) ask.push("s'il a déjà importé depuis 3 ans");
   }
   return { ok: no.length ? false : ask.length ? null : true, limit, lines: [...no.map(x => `🔴 ${x}`), ...ask.map(x => `🟠 À vérifier : ${x}`), ...good.map(x => `🟢 ${x}`)] };
 }
@@ -205,8 +208,8 @@ export const quoteNote = (hasTransport: boolean, ccr: boolean): string => "Devis
   + 'Aucun paiement avant votre accord écrit. Nous vérifions la voiture, ses papiers et vos droits avant tout achat.';
 /** Vérification d'une annonce pour la page de l'app : les réponses, et le coût rendu si le prix est donné. */
 export async function checkForApp(b: Record<string, unknown>) {
-  const k = checkAd(b as AdIn, localNow().date), r = await getImportRates();
-  return { ...k, calc: S(b['price']) && b['engine'] ? calc({ price: b['price'], transport: b['transport'], service: b['service'], engine: b['engine'] }, r, await euro(r)) : null };
+  const l = await loadLaw(), k = checkAd(b as AdIn, localNow().date), r = await getImportRates();
+  return { ...k, checked: l.checked, calc: S(b['price']) && b['engine'] ? calc({ price: b['price'], transport: b['transport'], service: b['service'], engine: b['engine'] }, r, await euro(r)) : null };
 }
 export async function importQuote(input: Record<string, unknown>): Promise<string> {
   const client = S(input['client']); if (!client) return '❌ Au nom de quel client ?';
@@ -297,7 +300,9 @@ export function fiche(o: View): string {
 export async function importationTool(input: Record<string, unknown>): Promise<string> {
   const a = S(input['action']) || 'liste';
   try {
-    if (a === 'regles') return "Règles (vérifiées le 27/12/2026) : moins de 3 ans = réservé aux PARTICULIERS résidant en Algérie, à leur nom, une fois tous les 3 ans, jamais une société. Essence, hybride ou électrique, pas diesel. Âge compté de la 1re immatriculation à la déclaration en douane. Loi de finances 2027 (signée le 20/12/2026, à relire au Journal officiel) : 6 mois de tolérance si la voiture avait moins de 3 ans le jour de l'expédition, avec 3 % des droits en plus par mois. Réductions : 80 % électrique, 50 % jusqu'à 1,8 L, 20 % au-dessus. Revente : 36 mois, sinon rembourser l'avantage (100 %, 66 %, 33 % selon l'année). Retour définitif (CCR) : autre régime, moins de 5 ans. FIK importe seulement d'EUROPE jusqu'à Oran pour le moment (Kouider, 27/12) : pas de Chine, et ne pas pousser l'électrique, peu pratique en Algérie. FIK = accompagnement payé en prestation." + WARN;
+    if (a.startsWith('loi')) return await lawTool(a, input);
+    await loadLaw();
+    if (a === 'regles') return `${lawText(law())}\n\n` + "Règles (vérifiées le 27/12/2026) : moins de 3 ans = réservé aux PARTICULIERS résidant en Algérie, à leur nom, une fois tous les 3 ans, jamais une société. Essence, hybride ou électrique, pas diesel. Âge compté de la 1re immatriculation à la déclaration en douane. Loi de finances 2027 (signée le 20/12/2026, à relire au Journal officiel) : 6 mois de tolérance si la voiture avait moins de 3 ans le jour de l'expédition, avec 3 % des droits en plus par mois. Réductions : 80 % électrique, 50 % jusqu'à 1,8 L, 20 % au-dessus. Revente : 36 mois, sinon rembourser l'avantage (100 %, 66 %, 33 % selon l'année). Retour définitif (CCR) : autre régime, moins de 5 ans. FIK importe seulement d'EUROPE jusqu'à Oran pour le moment (Kouider, 27/12) : pas de Chine, et ne pas pousser l'électrique, peu pratique en Algérie. FIK = accompagnement payé en prestation." + WARN;
     if (a === 'devis') return await importQuote(input);
     if (a === 'verifier') {
       const k = checkAd(input as AdIn, localNow().date), r = await getImportRates();

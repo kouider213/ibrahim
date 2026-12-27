@@ -1,3 +1,10 @@
+## 2026-12-27 (15) — La loi d'importation se met à jour toute seule, pages importation « pro », pubs en lettres
+- **`import-law.ts`** (tous les jours à 9 h 25) : presse algérienne et Google Actualités ; l'IA ne lit que les articles nouveaux, le code exige la phrase exacte, le chiffre, une règle en vigueur et 2 journaux différents (ou 1 source officielle). La règle est écrite dans `site_settings.content.import_rules` : site, vérification et devis suivent. Message Telegram à chaque nouvelle loi, bouton « Remets l'ancienne règle ». Une seule source : le site prévient, Kouider choisit.
+- **Outil `importation`** : actions `loi`, `loi_appliquer`, `loi_ignorer`, `loi_annuler`. Une pub qui dit une règle dépassée n'est plus publiée.
+- **Site** : comparateur petit moteur / gros moteur, règles en vigueur, étapes, photo de port, accès depuis l'accueil, `/calculer`. Les textes prennent les chiffres de la loi en vigueur.
+- **App v452** : prochaine action et avancement de chaque dossier, règles suivies en direct.
+- **Pubs** : une lettre par pub (A à O).
+
 ## 2026-12-27 (14) — Importation : boutons dans l'app, page « Quelle voiture importer ? », formulaire court
 - **App v451**, page IMPORTATION : onglet « Vérifier » (l'annonce est-elle importable pour ce client, et combien rendue à Oran) et « Faire le devis PDF » (aussi dans chaque dossier ; le PDF arrive sur Telegram, rien ne part chez le client). Routes `/api/importation/check` et `/quote`, mêmes fonctions que l'outil de Dzaryx.
 - **Site** : page « Quelle voiture importer ? » (10 modèles essence ou hybride de 1,8 L ou moins, photos CC0, fr/ar/en), formulaire en deux chemins (« Cherchez pour moi », « J'ai trouvé une annonce »), précisions facultatives repliées ; le lien de l'annonce arrive dans la notification.

@@ -369,6 +369,11 @@ const JOBS = [
     tz:    'Europe/Brussels',
   },
   {
+    name:  'import-law',
+    cron:  '25 9 * * *',            // LOI D'IMPORTATION : presse algérienne → le site et les devis suivent, message si ça change
+    tz:    'Europe/Brussels',
+  },
+  {
     name:  'ah-promos',
     cron:  '7 8,13,18 * * *',       // PROMOS AIR ALGÉRIE : site (offres, bannières) + presse → message si ça le concerne
     tz:    'Europe/Brussels',
@@ -995,6 +1000,7 @@ const handlers: Record<string, (job: Job) => Promise<void>> = {
   'life-coach-evening':      jobLifeCoachEvening,
   'life-coach-weekly':       jobLifeCoachWeekly,
   'grand-coach':             async () => { await (await import('../integrations/grand-coach.js')).jobGrandCoach(); },
+  'import-law':              async () => { console.log(`[import-law] ${await (await import('../integrations/import-law.js')).jobImportLaw()}`); },
   'ah-promos':               async () => { console.log(`[ah-promos] ${await (await import('../integrations/ah-promos.js')).jobAhPromos()}`); },
   'taches':                  async () => { console.log(`[taches] ${await (await import('../integrations/taches.js')).jobTaches()}`); },
   'argent':                  async () => { await (await import('../integrations/argent-coach.js')).jobArgent(); await (await import('../integrations/mon-argent.js')).jobMonArgent().catch(e => console.error('[mon-argent]', e)); await (await import('../integrations/annee.js')).jobAnnee().catch(e => console.error('[annee]', e)); },

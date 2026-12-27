@@ -10,7 +10,7 @@
 //    MONTAGE → même suite qu'une pub de Dzaryx : légende, choix publier maintenant / au meilleur moment / non, suivi des vues.
 import { ORIGIN, type Cond } from '../integrations/agencies-core.js';
 import { CODE_FORMATS, END, carLine, codeScript, mechText, nextLook, nextTheme, pickFormat, rankMechanics, type Look, type VCar } from './pub-variety.js';
-import { IMPORT_IDS, autoPublish, importScript, knownAd, markReceived } from './import-ads.js';
+import { IMPORT_IDS, adLetter, autoPublish, importScript, knownAd, markReceived } from './import-ads.js';
 import { RESULT_ASK, rememberDuel, resultScript } from './duel-votes.js';
 import { claimsNow, currentCond, pubFoot, trueAdvantages } from './pub-cond.js';
 import { randomUUID } from 'crypto';
@@ -521,6 +521,9 @@ export function importMyPub(url: string, note = '', describe = ''): Promise<stri
 async function importMyPubOne(url: string, note = '', describe = ''): Promise<string> {
   const { registerJob } = await import('./video-studio.js');
   const known = await knownAd(url).catch(e => { console.warn('[campagne] reconnaissance :', e); return null; });   // 27/12 : une pub de la campagne avec sa musique
+  if (known) {   // la loi a changé depuis la vidéo : on ne publie pas une règle fausse
+    const L = await import('../integrations/import-law.js'); if (L.staleAds(await L.loadLaw()).includes(known.id)) return `⛔ Je ne publie pas la pub ${adLetter(known.id)} : la loi a changé et elle dit l'ancienne règle. Prends-en une autre, celle-ci est à refaire.`;
+  }
   if (known) await markReceived(known.id).catch(e => console.warn('[campagne]', e));
   const pack = known ? null : await teamPack(`Kouider a fait SA pub TikTok (vidéo avec sa musique) pour FIK Conciergerie.
 ${describe ? `Ce qu'on voit/entend dans la vidéo : ${describe.slice(0, 1500)}\n` : ''}${note ? `Ce qu'il a écrit avec : « ${note} »` : ''}`);
