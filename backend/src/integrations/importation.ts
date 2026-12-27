@@ -167,6 +167,54 @@ export function applyFields(p: Priv, b: Record<string, unknown>): void {
   for (const k of ['resident', 'first3y'] as const) if (b[k] !== undefined) v[k] = typeof b[k] === 'boolean' ? b[k] as boolean : null;
   Object.assign(p, v);
 }
+// ── 27/12 : une annonce à vérifier avant de payer, et le devis écrit du client ──
+export interface AdIn { moteur?: unknown; carburant?: unknown; mise_en_circulation?: unknown; date_arrivee?: unknown; regime?: unknown; resident?: unknown; pas_importe_3ans?: unknown }
+/** Peut-on importer CETTE voiture pour CE client ? Ce qui n'est pas dit est demandé, jamais supposé. */
+export function checkAd(b: AdIn, today: string): { ok: boolean | null; lines: string[]; limit: string | null } {
+  const no: string[] = [], ask: string[] = [], good: string[] = [], ccr = b.regime === 'ccr', fuel = S(b.carburant).toLowerCase() || (b.moteur === 'electrique' ? 'électrique' : '');
+  if (/diesel|gasoil|gazole/.test(fuel)) (ccr ? ask : no).push(ccr ? 'Diesel avec un CCR : à faire confirmer par le consulat et la douane' : 'Diesel : refusé pour les moins de 3 ans');
+  else if (fuel) good.push(`Carburant accepté (${fuel})`); else ask.push('le carburant');
+  const reg = isoDate(b.mise_en_circulation), at = isoDate(b.date_arrivee), limit = reg ? ageLimit({ ...empty(), firstReg: reg, regime: ccr ? 'ccr' : 'moins3' }) : null;
+  if (!limit) ask.push('la date de première immatriculation (jour, mois, année)');
+  else {
+    const left = days(at && at > today ? at : today, limit);
+    if (left <= 0) no.push(`Trop vieille : limite le ${fr(limit)}. La loi 2027 prévoit 6 mois de tolérance, avec 3 % des droits en plus par mois, seulement si elle est expédiée avant cette date`);
+    else if (left < (at ? 21 : 120)) ask.push(`Limite d'âge le ${fr(limit)} : ${left} jours, c'est court avec le bateau et la douane`);
+    else good.push(`Âge bon jusqu'au ${fr(limit)} (${left} jours)`);
+  }
+  if (!ccr) {
+    if (b.resident === false) no.push('Le client ne réside pas en Algérie : seulement avec un retour définitif (CCR)'); else if (b.resident !== true) ask.push("s'il réside en Algérie");
+    if (b.pas_importe_3ans === false) no.push('Il a déjà importé une voiture depuis moins de 3 ans'); else if (b.pas_importe_3ans !== true) ask.push("s'il a déjà importé depuis 3 ans");
+  }
+  return { ok: no.length ? false : ask.length ? null : true, limit, lines: [...no.map(x => `🔴 ${x}`), ...ask.map(x => `🟠 À vérifier : ${x}`), ...good.map(x => `🟢 ${x}`)] };
+}
+export interface QuoteLine { label: string; amount: number; currency: string }
+/** Lignes du devis client : la douane au taux OFFICIEL, arrondie au-dessus. Jamais le square ni nos coûts. */
+export function quoteLines(b: CalcIn & { voiture?: unknown; regime?: unknown }, r: Rates): QuoteLine[] {
+  const service = S(b.service) ? num(b.service) : 0; if (service <= 0) throw new Error('Il me faut TON prix de service en euros : je ne le devine pas.');
+  const c = calc({ price: b.price, transport: b.transport, engine: b.engine }, r, { square: null, official: null }), price = num(b.price), tr = c.base - Math.round(price);
+  const duty = b.regime === 'ccr' ? 0 : Math.ceil((price + tr) * c.pct / 100 / 50) * 50;
+  return [{ label: `Voiture : ${S(b.voiture) || 'véhicule choisi'} (payée au vendeur, à votre nom)`, amount: price, currency: 'EUR' },
+    ...(tr > 0 ? [{ label: "Transport jusqu'en Algérie (estimation)", amount: tr, currency: 'EUR' }] : []),
+    ...(duty ? [{ label: 'Droits et taxes de douane (estimation, payés en dinars à la douane)', amount: duty, currency: 'EUR' }] : []),
+    { label: 'Notre service : recherche, vérification des papiers, suivi du dossier', amount: service, currency: 'EUR' }];
+}
+export const quoteNote = (hasTransport: boolean, ccr: boolean): string => "Devis d'accompagnement valable 7 jours. La voiture est achetée et déclarée à votre nom. "
+  + `${ccr ? "Franchise de douane sous réserve de votre certificat de changement de résidence (CCR), accepté par la douane. " : 'La douane est une estimation : le montant final est fixé par la douane algérienne, qui peut retenir sa propre valeur du véhicule. '}`
+  + `${hasTransport ? '' : "Le transport n'est pas compté dans ce devis. "}`
+  + 'Aucun paiement avant votre accord écrit. Nous vérifions la voiture, ses papiers et vos droits avant tout achat.';
+async function importQuote(input: Record<string, unknown>): Promise<string> {
+  const client = S(input['client']); if (!client) return '❌ Au nom de quel client ?';
+  const r = await getImportRates(), ccr = input['regime'] === 'ccr';
+  if (!ccr && !input['moteur']) return '❌ Quel moteur : 1,8 litre ou moins, plus de 1,8 litre, ou électrique ? La douane en dépend.';
+  const car = [input['marque'], input['modele'], input['annee']].map(S).filter(Boolean).join(' '), lines = quoteLines({ price: input['prix'], transport: input['transport'], service: input['service'], engine: input['moteur'], voiture: car, regime: input['regime'] }, r);
+  const [{ buildQuotePDF }, { getBrandInfo }, { fetchLogoBuffer }, { nextQuoteNo }] = await Promise.all([import('../api/routes/quote.js'), import('./brand-info.js'), import('../api/routes/reservation-voucher.js'), import('./company.js')]);
+  const ref = await nextQuoteNo(), pdf = await buildQuotePDF(client, lines, ref, await getBrandInfo(), await fetchLogoBuffer(), { note: quoteNote(lines.some(l => l.label.startsWith('Transport')), ccr), total: 'TOTAL ESTIMÉ' });
+  const { queueTelegramFile } = await import('../actions/handlers/nexus-relay.js');
+  await queueTelegramFile(pdf.toString('base64'), `Devis-importation-${ref}.pdf`, `🚢 Devis importation ${ref} — ${client}${car ? ` — ${car}` : ''}`);
+  return `✅ Devis ${ref} envoyé sur ton Telegram :\n${lines.map(l => `• ${l.label.replace(/ \(.*\)/, '')} : ${eur(l.amount)}`).join('\n')}\nTotal estimé : ${eur(lines.reduce((t, l) => t + l.amount, 0))}. Relis-le avant de l'envoyer au client. Rien n'est parti chez lui.`;
+}
+
 export const saveFields = (id: string, b: Record<string, unknown>) => change(id, p => applyFields(p, b));
 export const saveLine = (id: string, b: Record<string, unknown>) => change(id, p => {
   const old = p.lines.find(l => l.id === b['id']);
@@ -244,7 +292,13 @@ export function fiche(o: View): string {
 export async function importationTool(input: Record<string, unknown>): Promise<string> {
   const a = S(input['action']) || 'liste';
   try {
-    if (a === 'regles') return "Règles (vérifiées le 26/12/2026) : moins de 3 ans = réservé aux PARTICULIERS résidant en Algérie, à leur nom, une fois tous les 3 ans, jamais une société. Essence, hybride ou électrique, pas diesel. Âge compté de la 1re immatriculation à la déclaration en douane. Revente encadrée pendant 36 mois. Retour définitif (CCR) : autre régime, moins de 5 ans. Chine : passer par un exportateur autorisé. FIK = accompagnement payé en prestation." + WARN;
+    if (a === 'regles') return "Règles (vérifiées le 27/12/2026) : moins de 3 ans = réservé aux PARTICULIERS résidant en Algérie, à leur nom, une fois tous les 3 ans, jamais une société. Essence, hybride ou électrique, pas diesel. Âge compté de la 1re immatriculation à la déclaration en douane. Loi de finances 2027 (signée le 20/12/2026, à relire au Journal officiel) : 6 mois de tolérance si la voiture avait moins de 3 ans le jour de l'expédition, avec 3 % des droits en plus par mois. Réductions : 80 % électrique, 50 % jusqu'à 1,8 L, 20 % au-dessus. Revente : 36 mois, sinon rembourser l'avantage (100 %, 66 %, 33 % selon l'année). Retour définitif (CCR) : autre régime, moins de 5 ans. Chine : passer par un exportateur autorisé. FIK = accompagnement payé en prestation." + WARN;
+    if (a === 'devis') return await importQuote(input);
+    if (a === 'verifier') {
+      const k = checkAd(input as AdIn, localNow().date), r = await getImportRates();
+      let cost = ''; if (S(input['prix']) && input['moteur']) { const c = calc({ price: input['prix'], transport: input['transport'], service: input['service'], engine: input['moteur'] }, r, await euro(r)); cost = `\n💶 Rendue à Oran ≈ ${eur(c.total)}, dont douane ≈ ${eur(c.duty)} (${c.pct} %)${S(input['transport']) ? '' : ', transport non compté'}`; }
+      return `${k.ok === true ? '✅ Importable' : k.ok === false ? '⛔ À ne pas acheter pour ce client' : '🟠 Pas encore sûr : il manque des réponses'}\n${k.lines.join('\n')}${cost}${WARN}`;
+    }
     if (a === 'calcul') {
       const r = await getImportRates(), c = calc({ price: input['prix'], transport: input['transport'], service: input['service'], engine: input['moteur'] }, r, await euro(r));
       return `🧮 Voiture + transport ${eur(c.base)}\nDouane ≈ ${c.pct} %${c.dutyDzd ? ` = ${c.dutyDzd.toLocaleString('fr-FR')} DA` : ''}, soit ${eur(c.duty)}${c.square ? ` au square (${c.square} DA)` : ''}\nTotal ≈ ${eur(c.total)}${c.totalDzd ? ` (${c.totalDzd.toLocaleString('fr-FR')} DA)` : ''}${WARN}`;

@@ -15,7 +15,8 @@ interface Line { label: string; amount: number; currency: string; }
 const pdfSafe = (t: string) => t.replace(/\s*(→|->|⇒)\s*/g, ' – ').replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\uFE0F]/gu, '').trim();
 const sym = (c: string) => (c === 'EUR' ? 'EUR' : c === 'USD' ? 'USD' : 'DA');
 
-function buildQuotePDF(clientName: string, lines: Line[], ref: string, brand: BrandInfo, logo: Buffer | null): Promise<Buffer> {
+/** opts : texte du bas et nom du total propres à un autre service (importation : la douane est une estimation, rien n'est « tout compris »). */
+function buildQuotePDF(clientName: string, lines: Line[], ref: string, brand: BrandInfo, logo: Buffer | null, opts: { note?: string; total?: string; days?: number } = {}): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: 'A4', margins: { top: 0, bottom: 50, left: 50, right: 50 } });
     const chunks: Buffer[] = [];
@@ -40,7 +41,7 @@ function buildQuotePDF(clientName: string, lines: Line[], ref: string, brand: Br
     let y = 108;
     doc.font('Helvetica-Bold').fontSize(17).fillColor(INK).text('DEVIS', X, y);
     const issued = new Date();
-    const until = new Date(issued.getTime() + 7 * 86_400_000);
+    const until = new Date(issued.getTime() + (opts.days ?? 7) * 86_400_000);
     doc.font('Helvetica').fontSize(9.5).fillColor(SUB).text(`N° ${ref}`, X, y + 4, { width: W, align: 'right' });
     y += 28;
     doc.font('Helvetica').fontSize(9.5).fillColor(SUB)
@@ -79,14 +80,14 @@ function buildQuotePDF(clientName: string, lines: Line[], ref: string, brand: Br
     for (const [cur, v] of Object.entries(byCur)) {
       const bw = 230, bx = R - bw;
       doc.roundedRect(bx, y, bw, 40, 8).fill(DARK);
-      doc.font('Helvetica-Bold').fontSize(9.5).fillColor(GOLD).text('TOTAL', bx + 16, y + 15, { characterSpacing: 0.8 });
-      doc.font('Helvetica-Bold').fontSize(15).fillColor('#ffffff').text(money(v, cur), bx + 70, y + 12, { width: bw - 86, align: 'right' });
+      doc.font('Helvetica-Bold').fontSize(9.5).fillColor(GOLD).text(opts.total ?? 'TOTAL', bx + 16, y + 15, { characterSpacing: 0.8 });
+      doc.font('Helvetica-Bold').fontSize(15).fillColor('#ffffff').text(money(v, cur), bx + (opts.total ? 110 : 70), y + 12, { width: bw - (opts.total ? 126 : 86), align: 'right' });
       y += 50;
     }
 
     y += 10;
     doc.font('Helvetica').fontSize(9).fillColor('#555').text(
-      'Devis valable 7 jours. Pour confirmer, répondez simplement sur WhatsApp : nous vous envoyons ensuite votre bon de réservation. '
+      opts.note ?? 'Devis valable 7 jours. Pour confirmer, répondez simplement sur WhatsApp : nous vous envoyons ensuite votre bon de réservation. '
       + 'Prix tout compris pour les prestations listées ci-dessus.',
       X, y, { width: W, lineGap: 2 });
 

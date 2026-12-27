@@ -1,3 +1,8 @@
+## 2026-12-27 (12) — Importation : pôle complet sur le site, annonce à vérifier, devis PDF
+- **Site** (autolux-location 2de2a82) : 5 pages (guide, moins de 3 ans, douane, Chine, CCR), chacune en vraie version française, arabe et anglaise ; calculateur de douane, test « puis-je importer ? » ; « Importation » dans le menu ; formulaire corrigé (exemples valables, situation du client, bouton WhatsApp si l'iPhone bloque la fenêtre). Règles : `lib/importRules.js` + `lib/importPages.js`.
+- **Outil importation** : `verifier` (peut-on l'importer pour ce client, combien rendue) et `devis` (PDF client, douane au taux officiel, jamais le square ni nos coûts ; refuse sans le prix du service).
+- **Loi de finances 2027** (signée le 20/12/2026) : tolérance de 6 mois, 3 % des droits par mois ; à relire au Journal officiel.
+
 ## 2026-12-27 (11) — Votes du duel TikTok, page Ramadan et Aïd, styles de pub débloqués
 - **Bug** : `createMgPub` refusait toute pub de moins de 4 scènes → duel, devine, billet et mots géants ne sortaient jamais (les essais passaient à côté de ce contrôle). « Devine » échouait aussi avec l'i10. Corrigé, vérifié par le vrai chemin.
 - **Votes du duel** (`marketing/duel-votes.ts`, kv `pub:duels`) : « 2 », « le 4 », « 1 et 3 », « team jogger » en commentaire = vote compté sans message Telegram. 48 h après, avec au moins 3 votants et une gagnante claire → proposition de la pub « Vous avez choisi ». Telegram : « résultat du duel », « fais la pub du résultat ». Jamais de votes inventés.
