@@ -19,7 +19,7 @@ export function anneeText(f: AnneeFaits): string {
   if (f.meilleur) b.push(`⭐ Ton meilleur jour : le ${jour(f.meilleur.d)}\n   ${f.meilleur.top}`);
   const a = [f.fik?.locations ? `🚗 FIK : ${f.fik.locations} locations, ${eur(f.fik.profit)} pour toi${f.fik.sansPrix ? `, sans compter ${f.fik.sansPrix} où il manque le prix propriétaire` : ''}` : '', f.gagne ? `💶 Ventes hors FIK et hors salaire : ${eur(f.gagne)}${dep(f.argentDepuis)}` : ''].filter(Boolean);
   if (a.length) b.push(a.join('\n'));
-  return b.length ? `🎆 Ton année ${f.an}\n\n${b.join('\n\n')}\n\nQuelle est LA chose que tu veux réussir en ${f.an + 1} ? Réponds-moi, je la garde.` : `Je n'ai pas encore assez de données pour ${f.an}.`;
+  return b.length ? `🎆 Ton année ${f.an}\n\n${b.join('\n\n')}\n\nQuelle est LA chose que tu veux réussir en ${f.an + 1} ? Réponds-moi, je la garde.${s.length ? '\n\nEn version animée, avec une image à partager : FORME › Progrès › Mon année.' : ''}` : `Je n'ai pas encore assez de données pour ${f.an}.`;
 }
 export async function anneeFaits(an: number, fin: string): Promise<AnneeFaits> {
   const from = `${an}-01-01`, to = fin < `${an}-12-31` ? fin : `${an}-12-31`, dans = (d: string) => d >= from && d <= to;
@@ -31,7 +31,8 @@ export async function anneeFaits(an: number, fin: string): Promise<AnneeFaits> {
     import('./mon-argent.js').then(m => m.periodMoney(`${an - 1}-12-31`, to)).catch(() => null), kvJson<Array<{ d: string }>>('perso:journal', [])]);
   const l = log.filter(x => dans(x.date)), h = sante.filter(x => dans(x.date)), e = esprit.filter(x => dans(x.date)), w = Object.entries(jours).filter(([d, x]) => dans(d) && (x.weight ?? 0) > 30).sort(([a], [b]) => a.localeCompare(b));
   const progres = rec.filter(r => r.kind === 'kg' && !R.isAssisted(r.name)).map(r => { const p = r.progression.filter(x => dans(x.date)); return p.length > 1 ? { name: r.name, de: p[0]!.value, a: p[p.length - 1]!.value, unit: 'kg' } : null; })
-    .filter((x): x is NonNullable<typeof x> => !!x && x.a > x.de).sort((x, y) => y.a / y.de - x.a / x.de).slice(0, 3);
+    .filter((x): x is NonNullable<typeof x> => !!x && x.a > x.de)
+    .sort((x, y) => Number(y.a >= 10) - Number(x.a >= 10) || y.a / y.de - x.a / x.de).slice(0, 3);   // 27/12 : les vrais exercices avant les petites charges (« poignets 2 → 5 kg » passait en tête)
   const nuits = h.map(x => x.sleep_h ?? 0).filter(x => x > 2), best = e.filter(x => x.top).sort((x, y) => y.score - x.score)[0], first = (x: string[]) => [...x].sort()[0] ?? null;
   const loc = fin2?.bookings.filter(b => b.start_date >= from && b.start_date <= to) ?? [];
   return { an, seances: att?.done.length ?? 0, tonnes: l.flatMap(x => x.sets).reduce((a, x) => a + (x.kg ?? 0) * (x.reps ?? 0), 0) / 1000, sportDepuis: first(att?.done ?? []), progres,
@@ -39,6 +40,31 @@ export async function anneeFaits(an: number, fin: string): Promise<AnneeFaits> {
     famille: e.filter(x => x.famille?.length).length, meilleur: best ? { d: best.date, top: best.top!.replace(/\b(S|s)(on|a|es)\b/g, (_, s: string, x: string) => (s === 'S' ? 'T' : 't') + x).slice(0, 140) } : null, journalDepuis: first(e.map(x => x.date)),
     fik: loc.length ? { locations: loc.length, profit: loc.reduce((a, b) => a + (b.kouider_profit ?? 0), 0), sansPrix: loc.filter(b => b.kouider_profit == null).length } : null,
     gagne: argent?.ventes || null, argentDepuis: first(journal.map(x => x.d).filter(dans)) };
+}
+// 27/12/2026 — la même année, version animée dans FORME (Progrès › Mon année). SPORT SEULEMENT : une image part de là vers ses proches,
+// donc ni argent, ni famille, ni journal ne sortent de cette fonction.
+export interface AnneeSport {
+  an: number; depuis: string | null; seances: number; series: number; tonnes: number; mois: Array<{ m: string; seances: number; tonnes: number }>;
+  progres: AnneeFaits['progres']; poids: AnneeFaits['poids']; pas: number | null; sommeil: number | null; nuits: number;
+  topExo: { name: string; series: number } | null; topSeance: { date: string; label: string | null; tonnes: number } | null; jours: number;
+}
+export function anneeSportFrom(f: AnneeFaits, done: string[], log: Array<{ date: string; label?: string; sets: Array<{ ex: string; kg?: number; reps?: number }> }>, fin: string, nom: (id: string) => string = x => x): AnneeSport {
+  const l = log.filter(x => x.date.startsWith(`${f.an}-`) && x.date <= fin), vol = (x: typeof l[number]) => x.sets.reduce((a, s) => a + (s.kg ?? 0) * (s.reps ?? 0), 0) / 1000;
+  const exo = new Map<string, number>(); for (const s of l.flatMap(x => x.sets)) { const n = nom(s.ex); exo.set(n, (exo.get(n) ?? 0) + 1); }
+  const top = [...exo].sort((a, b) => b[1] - a[1])[0], big = [...l].sort((a, b) => vol(b) - vol(a))[0], from = f.sportDepuis ?? l[0]?.date ?? null, mois: AnneeSport['mois'] = [];
+  if (from) for (let m = Number(from.slice(5, 7)); m <= Number(fin.slice(5, 7)); m++) {
+    const k = `${f.an}-${String(m).padStart(2, '0')}`;
+    mois.push({ m: k, seances: done.filter(d => d.startsWith(k)).length, tonnes: l.filter(x => x.date.startsWith(k)).reduce((a, x) => a + vol(x), 0) });
+  }
+  return { an: f.an, depuis: from, seances: f.seances, series: l.reduce((a, x) => a + x.sets.length, 0), tonnes: f.tonnes, mois, progres: f.progres, poids: f.poids, pas: f.pas, sommeil: f.sommeil, nuits: f.nuits,
+    topExo: top ? { name: top[0], series: top[1] } : null, topSeance: big && vol(big) > 0 ? { date: big.date, label: big.label ?? null, tonnes: vol(big) } : null,
+    jours: from ? Math.round((Date.parse(fin) - Date.parse(from)) / 86_400_000) + 1 : 0 };
+}
+export async function anneeSport(an?: number): Promise<AnneeSport> {
+  const t = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Brussels' }), y = an && an >= 2020 && an <= Number(t.slice(0, 4)) ? an : Number(t.slice(0, 4)), fin = t < `${y}-12-31` ? t : `${y}-12-31`;
+  const S = await import('./sport-coach.js');
+  const [f, att, log, nom] = await Promise.all([anneeFaits(y, fin), S.weekAttendance(`${y}-01-01`, fin), S.readSportLog(), import('./forme-records.js').then(m => m.exNames())]);
+  return anneeSportFrom(f, att.done, log, fin, nom);
 }
 export async function monAnnee(an?: number): Promise<string> { const t = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Brussels' }); return anneeText(await anneeFaits(an && an >= 2020 && an <= Number(t.slice(0, 4)) ? an : Number(t.slice(0, 4)), t)); }
 /** Appelé tous les quarts d'heure : ne fait rien hors du 31 décembre entre 18 h et 21 h, et une seule fois. */

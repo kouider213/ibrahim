@@ -6,6 +6,9 @@
 
 ---
 
+## ⚡ Session 2026-12-27 (4) — Mon année, malade, traductions du site (v446)
+FORME « Mon année » (20/12 → 31/01) ; `sickOn()` fait foi dans Santé, Repas et les jours maison ; site : `lib/auto-dict.js` à compléter à chaque nouvelle phrase SEO.
+
 ## ⚡ Session 2026-12-27 — veille hebdo
 Backend + tgcall (pas l'app) : `reply-to.ts`, `msg-tri.ts`, limite de l'atelier. Tout message automatique passe par `choiceFor()` : un nouveau type vital doit être ajouté à `PROTECTED`.
 

@@ -65,8 +65,10 @@ function vitalsOf(rows: HRow[], today: string): Vital[] {
 }
 
 /** La décision du jour : une phrase de titre + ce que ça change pour la séance. */
-export function decide(o: { score: number | null; partial: boolean; session: boolean; done: boolean; sleep: number | null; bed?: string | null }): { title: string; text: string; tone: Tone } {
+export function decide(o: { score: number | null; partial: boolean; session: boolean; done: boolean; sleep: number | null; bed?: string | null; sick?: boolean }): { title: string; text: string; tone: Tone } {
   const { score, partial, session, done, sleep } = o;
+  // 27/12 : Repas le savait malade, mais Santé lui proposait quand même « Séance maison »
+  if (o.sick && !done) return { title: 'Repose-toi, tu es malade', text: 'Pas de séance aujourd\'hui : bois, mange à ta faim et dors. Dis « je suis guéri » à Dzaryx quand ça va mieux.', tone: 'warn' };
   if (score == null) return { title: 'En attente de ta montre', text: 'Je n\'ai encore aucune mesure récente. Porte ta montre et ouvre FORME : les chiffres arrivent tout seuls.', tone: 'none' };
   // le soir, la seule décision qui compte encore est l'heure du coucher
   if (o.bed && !done) return { title: 'Place au repos', text: `La journée est finie. Au lit à ${clock(o.bed)} : c'est ce qui fera ton score de demain.`, tone: score < 45 ? 'warn' : 'good' };
@@ -79,7 +81,7 @@ export function decide(o: { score: number | null; partial: boolean; session: boo
 
 export async function healthToday() {
   const { date: today, hhmm } = localNow();
-  const [rows, rd, series, sleep, bed, budget, home, day, weights, sync, loadLine] = await Promise.all([
+  const [rows, rd, series, sleep, bed, budget, home, day, weights, sync, loadLine, sick] = await Promise.all([
     json<HRow[]>('health:daily', []),
     import('./workout-live.js').then(m => m.readiness()).catch(() => null),
     import('./workout-live.js').then(m => m.readinessSeries()).catch(() => []),
@@ -91,14 +93,15 @@ export async function healthToday() {
     json<Record<string, { weight?: number }>>('kouider:forme:days', {}),
     lastWatchSync().catch(() => null),
     import('./workout-live.js').then(m => m.loadLine()).catch(() => ''),
+    import('./sport-coach.js').then(m => m.sickOn(today)).catch(() => false),
   ]);
   const h = Number(hhmm.slice(0, 2));
   const done = !!day?.log.some(l => l.date === today) || !!day?.t.arrived;
   // home non nul = vrai jour maison (pas de salle, ou séance de salle annulée / ratée ce matin) → il passe devant
-  const session = home ? { label: home.label, home: true } : day?.t.label && !day.t.skipped ? { label: day.t.label, home: false } : null;
+  const session = sick && !done ? null : home ? { label: home.label, home: true } : day?.t.label && !day.t.skipped ? { label: day.t.label, home: false } : null;
   const vitals = vitalsOf(rows, today);
   const lastNight = vitals.find(v => v.id === 'sleep')!.value;
-  const decision = decide({ score: rd?.score ?? null, partial: rd?.partial ?? true, session: !!session && h < 20, done, sleep: lastNight, bed: h >= 20 ? bed?.bed ?? null : null });
+  const decision = decide({ score: rd?.score ?? null, partial: rd?.partial ?? true, session: !!session && h < 20, done, sleep: lastNight, bed: h >= 20 ? bed?.bed ?? null : null, sick });
 
   // Protéines : ce qui manque et UN geste qui tient dans ses calories restantes
   const food = budget ? { p: Math.round(budget.eaten.p), goal: budget.proteinGoal, kcal: budget.eaten.kcal, target: budget.target, left: Math.max(0, budget.left) } : null;

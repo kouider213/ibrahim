@@ -182,6 +182,7 @@ export async function homeDayPlans(dates: string[]): Promise<Record<string, { ty
     if (me.planned) continue;                                      // salle prévue ce jour-là → bouton Salle / Maison classique
     const skippedForWork = (!!me.skip && !NOT_HOME.test(me.skip)) || me.missed;
     if (!skippedForWork && (!days.includes(wd(date)) || me.skip)) continue;
+    if (!me.logged && await sc.sickOn(date).catch(() => false)) continue;   // 27/12 : malade → pas de séance maison non plus
     if (me.logged) { out[date] = { type: me.logged, label: sc.SESSIONS[me.logged].label }; continue; }
     const near = [info[addD(date, -1)]!, info[addD(date, 1)]!];
     const busy = new Set(near.flatMap(n => [n.type, n.logged]).filter(Boolean).flatMap(t => sc.sessionMuscles(t as ST)).filter(m => m !== 'cardio'));

@@ -47,12 +47,18 @@ const better = (kind: RecordKind, a: RecordPoint, b: RecordPoint | null, lower =
   !b || (lower ? a.value < b.value : a.value > b.value) || (kind === 'kg' && a.value === b.value && (a.reps ?? 0) > (b.reps ?? 0));
 
 /** Tous les records : séances + notés à la main, regroupés par exercice et type, avec leur progression. */
-export async function allRecords(): Promise<ExerciseRecord[]> {
-  const { readSportLog, exKeyer, exerciseGroup } = await import('./sport-coach.js');
-  const [log, manual, kx0, frRaw] = await Promise.all([readSportLog(), listManual(), exKeyer(), kvGet('sport:exlib:names:fr').catch(() => null)]);
+/** Nom affiché d'un exercice du journal (« lateral_raise » → « Élévations latérales haltères »). */
+export async function exNames(): Promise<(id: string) => string> {
+  const [kx, raw] = await Promise.all([(await import('./sport-coach.js')).exKeyer(), kvGet('sport:exlib:names:fr').catch(() => null)]);
   let fr: Record<string, string> = {};
-  try { fr = JSON.parse(frRaw ?? '{}') as Record<string, string>; } catch { /* noms bruts */ }
-  const kx = { name: (id: string) => { const n = kx0.name(id); return fr[n.replace(/ /g, '_')] ?? fr[n] ?? n; } };
+  try { fr = JSON.parse(raw ?? '{}') as Record<string, string>; } catch { /* noms bruts */ }
+  return id => { const n = kx.name(id); return fr[n.replace(/ /g, '_')] ?? fr[n] ?? n; };
+}
+
+export async function allRecords(): Promise<ExerciseRecord[]> {
+  const { readSportLog, exerciseGroup } = await import('./sport-coach.js');
+  const [log, manual, name] = await Promise.all([readSportLog(), listManual(), exNames()]);
+  const kx = { name };
   // 17/12 : le même exercice sous 2 noms (« Seated Cable Rows » = « Tirage poulie basse assis ») = 1 seul record
   const groupedKey = (name: string, kind: RecordKind) => { const g = exerciseGroup(name); return g == null ? `${recKey(name)}|${kind}` : `grp${g}|${kind}`; };
   const groups = new Map<string, { name: string; kind: RecordKind; points: RecordPoint[] }>();

@@ -305,6 +305,13 @@ router.get('/cut', async (req, res) => {
 router.post('/cut/apply', async (req, res) => {
   try { const d = Number((req.body as { deficit?: unknown }).deficit); if (!Number.isFinite(d)) throw new Error('déficit manquant'); res.json({ deficit: await import('../../integrations/forme-cut.js').then(m => m.applyCutDecision(U(req), d)) }); } catch (err) { fail(res, err); }
 });
+// 27/12 : son année en sport (page animée « Mon année »), Kouider seulement
+router.get('/annee', async (req, res) => {
+  try {
+    if (U(req) !== 'kouider') { res.status(403).json({ error: 'réservé' }); return; }
+    res.json(await import('../../integrations/annee.js').then(m => m.anneeSport(Number(req.query['an']) || undefined)));
+  } catch (err) { fail(res, err); }
+});
 // 06/11 bilans : GET /api/forme/day?date=AAAA-MM-JJ (jour du calendrier en détail) · GET /api/forme/report?kind=day|week|month&send=1
 router.get('/day', async (req, res) => {
   try {

@@ -8,6 +8,7 @@ import { GoalsCard } from './Goals.tsx';
 import { Ico } from '../components/ui/Icon.tsx';
 import { MeasureLine } from './WeekCharts.tsx';
 import WeighIns from './WeighIns.tsx';
+import YearCard from './YearStory.tsx';   // 27/12 Mon année
 import RecordsCard from './Records.tsx';   // 30/11 Mes records
 
 // Onglet CORPS : poids, mensurations et PHOTOS DE SUIVI. Caméra avec la photo d'avant en transparence pour se placer
@@ -230,6 +231,7 @@ export default function BodyScreen({ o, onO, toast }: { o: Overview; onO: (o: Ov
     <div style={{ padding: '6px 18px 0' }}>
       <Title a="Ton" b="évolution" />
       {me && <div style={{ marginTop: -4, marginBottom: 14 }}><Seg value={tab} onChange={setTab} items={[['objectif', 'Objectif'], ['photos', 'Photos'], ['records', 'Records']]} /></div>}
+      {me && <YearCard toast={toast} />}
       {show('objectif') && <>
       <div style={{ marginTop: me ? 0 : -6, marginBottom: 12 }}><GoalsCard toast={toast} /></div>
       <div style={{ display: 'flex', gap: 8 }}>
@@ -238,7 +240,7 @@ export default function BodyScreen({ o, onO, toast }: { o: Overview; onO: (o: Ov
         {o.profile.targetKg ? <Stat v={`${Math.max(0, cur - o.profile.targetKg).toFixed(1).replace('.', ',')}`} l={`kg avant ${o.profile.targetKg}`} color={F.accent} /> : <Stat v="—" l="objectif à régler (profil)" />}
       </div>
       {o.eta && !me && <div style={{ ...card, marginTop: 10, display: 'flex', gap: 12, alignItems: 'center' }}><span style={{ fontSize: 30 }}>🎯</span><div><b>{o.profile.targetKg} kg vers le {o.eta.slice(8)}/{o.eta.slice(5, 7)}/{o.eta.slice(0, 4)}</b><div style={{ fontSize: 13, color: F.muted }}>à ton rythme actuel ({String(o.weightRate).replace('.', ',')} kg/semaine) — continue comme ça</div></div></div>}
-      {o.tooFast && <div style={{ ...card, marginTop: 10, background: 'color-mix(in srgb, #e09a12 14%, var(--f-card))', fontSize: 13.5, lineHeight: 1.4 }}><Ico e="⚠️" />Tu perds {o.weightRate} kg/semaine : un peu vite. Pour garder ton muscle : atteins tes {o.targets.p} g de protéines chaque jour et ne saute pas la muscu. {o.uid !== 'ami' ? 'Parles-en à ton médecin au prochain contrôle.' : ''}</div>}
+      {o.tooFast && <div style={{ ...card, marginTop: 10, background: 'color-mix(in srgb, #e09a12 14%, var(--f-card))', fontSize: 13.5, lineHeight: 1.4 }}><Ico e="⚠️" />Tu perds {String(o.weightRate).replace('.', ',')} kg/semaine : un peu vite. Pour garder ton muscle : atteins tes {o.targets.p} g de protéines chaque jour et ne saute pas la muscu. {o.uid !== 'ami' ? 'Parles-en à ton médecin au prochain contrôle.' : ''}</div>}
       <div style={{ ...card, marginTop: 12 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><div style={{ fontWeight: 680 }}><Ico e="⚖️" />Courbe de poids</div>{o.weightRate != null && <div style={{ fontSize: 12.5, color: F.muted, fontWeight: 700 }}>{o.weightRate > 0 ? '−' : '+'}{String(Math.abs(o.weightRate)).replace('.', ',')} kg/sem.</div>}</div>
         <LineChart points={o.weights.slice(-30).map(w => ({ x: w.date, y: w.kg }))} goal={o.profile.targetKg} digits={1} forecast={o.eta ? { x: o.eta, y: o.profile.targetKg } : null} />

@@ -150,7 +150,7 @@ export function RecordsStrip() {
         {top.map(p => (
           <div key={p.ex} style={{ ...card, padding: 12, minWidth: 128, flexShrink: 0 }}>
             <div style={{ fontSize: 12, color: F.muted, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 124 }}>{p.ex}</div>
-            <div style={{ fontSize: 22, fontWeight: 700, letterSpacing: '-0.03em', marginTop: 4 }}>{p.kg}<span style={{ fontSize: 12, color: F.muted }}> kg{p.reps ? ` × ${p.reps}` : ''}</span></div>
+            <div style={{ fontSize: 22, fontWeight: 700, letterSpacing: '-0.03em', marginTop: 4 }}>{String(p.kg).replace('.', ',')}<span style={{ fontSize: 12, color: F.muted }}> kg{p.reps ? ` × ${p.reps}` : ''}</span></div>
             <div style={{ height: 5, borderRadius: 3, background: 'var(--f-line)', marginTop: 8, overflow: 'hidden' }}>
               <motion.div initial={{ width: 0 }} animate={{ width: `${(p.kg / max) * 100}%` }} transition={{ duration: 0.8, ease }} style={{ height: '100%', background: F.grad, borderRadius: 3 }} />
             </div>

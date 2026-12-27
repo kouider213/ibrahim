@@ -1,3 +1,9 @@
+## 2026-12-27 (4) — « Mon année », malade = repos partout, site traduit en entier (v446)
+- **FORME › Progrès › Mon année** (`YearStory.tsx`, `GET /api/forme/annee`, Kouider seul) : cartes animées puis image à partager, avec ou sans le poids. Sport seulement. Visible du 20 décembre au 31 janvier.
+- **Malade** : l'onglet Santé proposait encore « Séance maison » alors que Repas le savait malade → `decide({ sick })` et `homeDayPlans()` suivent `sickOn()`.
+- **FORME** : virgule au lieu du point (records, rythme de perte). Bilan de l'année : vrais noms d'exercices, charges de 10 kg et plus d'abord.
+- **Site** : jusqu'à 36 phrases par page restaient en français en arabe et en anglais → dictionnaire écrit à la main (`lib/auto-dict.js`), traductions groupées, échecs plus gardés. Une nouvelle phrase d'une page SEO s'ajoute à ce dictionnaire. Fiches voiture mises en cache 60 s.
+
 ## 2026-12-27 (3) — Malade jusqu'à la guérison, conseils ignorés espacés
 - **Malade** : `illOn()` suit l'épisode tant que les séances restent annulées à la suite (10 jours max) ; avant, un jour noté « repos » remettait le déficit. La veille de la reprise, entre 18h et 20h30 : guéri en douceur / guéri / encore malade. « Je suis guéri » = `rest_off`.
 - **Conscience** : « nouvelles » et « conseil » ignorés à chaque fois (score −5) → un par semaine jusqu'à une réponse. Plus de conseil sur les locations vides quand rien n'est noté (`rentalsQuiet`).
