@@ -1048,7 +1048,10 @@ async function bestByDay(): Promise<Record<string, string>> {
 async function readyPubs(slots: PubSlot[], posted: Array<{ id?: string }>): Promise<PubCalendar['ready']> {
   const { listStudioJobs } = await import('./video-studio.js');
   const no = new Set([...posted.map(p => p.id), ...slots.filter(s => s.mode === 'publish').map(s => s.jobId), ...(await pubRefusals()).map(r => r.id)]);
-  return (await listStudioJobs()).jobs.filter(j => j.status === 'done' && j.url && (j.planId === 'pub' || /\/studio\/pub-/.test(j.url)) && !no.has(j.id)).map(j => ({ id: j.id, title: j.title, url: j.url, caption: j.caption, createdAt: j.createdAt }));
+  const jobs = (await listStudioJobs()).jobs.filter(j => j.status === 'done' && j.url && (j.planId === 'pub' || /\/studio\/pub-/.test(j.url)) && !no.has(j.id));
+  // Copie d'une vidéo déjà publiée ou programmée (il l'a envoyée deux fois) → pas proposée
+  const { storedPrints, printSimilarity, SAME_VIDEO } = await import('./pub-print.js'), pr = await storedPrints(), used = [...no].map(id => id && pr[id]).filter((x): x is NonNullable<typeof x> & object => !!x && typeof x === 'object');
+  return jobs.filter(j => !pr[j.id] || !used.some(u => printSimilarity(pr[j.id]!, u) >= SAME_VIDEO)).map(j => ({ id: j.id, title: j.title, url: j.url, caption: j.caption, createdAt: j.createdAt }));
 }
 export async function plannedPubsList(): Promise<PubCalendar> {
   const { getStudioJob } = await import('./video-studio.js');
