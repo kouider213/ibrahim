@@ -28,6 +28,7 @@ export function addToSunday(text: string): Promise<void> {
 }
 
 const isPrivate = (t: string) => /^🕊️/.test(t);
+const noPrivate = (t: string) => t.replace(/[^.\n]*Libert[ée][^.\n]*\.?/gi, '').replace(/\n{3,}/g, '\n\n');
 /** Les nombres d'un texte (« 12 345 » = 12345, « 1.5 » = « 1,5 »). */
 export const numbersOf = (t: string): string[] => (t.replace(/(\d)[ \u00a0\u202f](?=\d{3}(?!\d))/g, '$1').match(/\d+(?:[.,]\d+)?/g) ?? []).map(n => n.replace(',', '.').replace(/^0+(?=\d)/, '').replace(/\.0+$/, ''));
 /** L'IA raconte, le code vérifie : aucun nombre qui n'est pas dans les bilans, ni phrase de robot, ni trop long. */
@@ -51,9 +52,9 @@ const ORDER = [/^🧭 REVUE/, /MA SEMAINE/, /objectif/i, /^📊 Bilan sport/, /^
 const rank = (t: string) => { const i = ORDER.findIndex(r => r.test(t.split('\n')[0]!)); return i < 0 ? 99 : i; };
 
 export async function composeSunday(items: SunItem[], ai: (src: string) => Promise<string>): Promise<string> {
-  const l = [...items].sort((a, b) => rank(a.text) - rank(b.text) || a.at - b.at), open = l.filter(i => !isPrivate(i.text)), src = open.map(i => i.text).join('\n\n');
+  const l = [...items].sort((a, b) => rank(a.text) - rank(b.text) || a.at - b.at), open = l.filter(i => !isPrivate(i.text)), src = open.map(i => noPrivate(i.text)).join('\n\n');   // le programme privé ne va jamais à l'IA (elle le prenait pour un autre projet)
   const told = open.length ? (await ai(src.slice(0, 14_000)).catch(e => { console.warn('[dimanche] IA :', e instanceof Error ? e.message : e); return ''; })).replace(/\*\*/g, '').replace(/\s+[—–]\s+/g, ', ').trim() : '';
-  const body = sundayOk(told, src) ? told : plainSunday(open);
+  const body = sundayOk(told, src) ? told : plainSunday(open.map(i => ({ ...i, text: noPrivate(i.text) })));
   const lib = l.find(i => isPrivate(i.text)), days = lib ? (lib.text.match(/✅/g) ?? []).length : 0;
   return [`🧭 Ta semaine`, body, days ? `🕊️ Et ${days} jour${days > 1 ? 's' : ''} dans ton plan. Je suis fier de toi.` : '', l.some(i => /^🧭 REVUE/.test(i.text)) ? `Qu'est-ce que tu veux réussir la semaine prochaine ? Dis-moi 1 à 3 choses, je les mets dans ton agenda.` : '', `(« détaille ma semaine » pour tous les chiffres)`].filter(Boolean).join('\n\n');
 }
@@ -61,7 +62,7 @@ export async function composeSunday(items: SunItem[], ai: (src: string) => Promi
 const SYSTEM = `Tu écris à Kouider son message du dimanche soir, à partir de tous les bilans ci-dessous. Tu es son assistant et tu le connais bien : tu lui parles comme un ami sérieux, tu le tutoies.
 Forme : 90 à 170 mots, 3 petits paragraphes, français simple et parlé, phrases courtes. Aucun titre, aucune liste, aucun gras, 2 emojis au maximum.
 1er paragraphe : comment s'est passée sa semaine, le bon d'abord. 2e : ce qui compte vraiment (2 ou 3 choses, avec leurs chiffres exacts). 3e : LA chose à faire la semaine prochaine, et pourquoi.
-Règles : n'écris que des chiffres présents dans les bilans, tels quels, sans calculer (tu peux seulement arrondir « 10.6 » en « 11 »). Un poids visé au-dessus du poids actuel, c'est du muscle à prendre. Son départ, c'est s'installer à Oran, c'est décidé : aucune destination à choisir. Son épargne ne se dépense pas. S'il est malade, c'est normal qu'il n'ait pas fait de sport : ne lui reproche rien et parle de repos. « 0 noté » veut dire « pas noté », jamais « pas fait », surtout pour son fils et sa famille. Ne parle pas des locations absentes, c'est son choix. Ne parle pas de toi ni de ton travail technique (messages envoyés, coût, appels, rappels) : c'est sa semaine à lui. Une visite du site ou un mail n'est pas une victoire : ne gonfle rien. Ne le relance pas sur un point que le bilan dit déjà fait. Si deux bilans se contredisent, n'en parle pas. Ne parle jamais de médicaments ni du programme Liberté. N'annonce aucune action que tu n'as pas faite.
+Règles : n'écris que des chiffres présents dans les bilans, tels quels, sans calculer (tu peux seulement arrondir « 10.6 » en « 11 »). Un poids visé au-dessus du poids actuel, c'est du muscle à prendre. Son départ, c'est s'installer à Oran, c'est décidé : aucune destination à choisir. Son épargne ne se dépense pas. S'il est malade, c'est normal qu'il n'ait pas fait de sport : ne lui reproche rien, et le 3e paragraphe est seulement de se reposer et de reprendre le sport une fois guéri (aucune séance, même légère, avant). Pas de mesures médicales (cœur, VFC, tension) ni de conclusion sur sa santé à partir de son poids ou de ses repas. « 0 noté » veut dire « pas noté », jamais « pas fait », surtout pour son fils et sa famille. Ne parle pas des locations absentes, c'est son choix. Ne parle pas de toi ni de ton travail technique (messages envoyés, coût, appels, rappels) : c'est sa semaine à lui. Une visite du site ou un mail n'est pas une victoire : ne gonfle rien. Ne le relance pas sur un point que le bilan dit déjà fait. Si deux bilans se contredisent, n'en parle pas. Ne parle jamais de médicaments ni du programme Liberté. N'annonce aucune action que tu n'as pas faite.
 Réponds UNIQUEMENT avec le message.`;
 async function askAi(src: string): Promise<string> {
   const { runReadOnlyAgent } = await import('../integrations/readonly-agent.js');
@@ -87,4 +88,24 @@ export const weekDetailAsk = (t: string): boolean => /^(?:d[ée]taille?[rsz]?|mo
 export async function weekDetail(): Promise<string | null> {
   const l = JSON.parse((await kvGetStrict(FULL)) || '[]') as SunItem[];
   return l.length ? l.map(i => i.text).join('\n\n— — —\n\n') : null;
+}
+
+/** « résume ma semaine », « tu trouves que ma semaine était comment ? » → 27/12 : un pavé de robot avec des chiffres faux. Même récit vérifié que le dimanche. */
+export const weekSayAsk = (t: string): boolean => {
+  const n = t.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’`]/g, "'").replace(/^(?:(?:dis|hey|salut|dzaryx|stp|bon|et)[ ,]+)+/, '').replace(/[ ,]*(?:stp|s'il te plait|dzaryx)?[ ?!.…]*$/, '');
+  return n.length < 70 && (/^(?:resume[sz]?|raconte|fais)(?:[ -]moi)?(?: (?:le|un) (?:bilan|resume|point) (?:de|sur))? (?:ma|la) semaine$/.test(n)
+    || /^(?:le |mon |un )?(?:bilan|resume) de (?:ma|la) semaine$/.test(n)
+    || /^(?:tu (?:trouves?|penses?) (?:que |quoi de )?)?(?:c'etait comment |comment (?:etait|s'est passee) )?(?:ma|cette) semaine(?: (?:etait|a ete|s'est passee))?(?: comment)?$/.test(n) && /comment|trouve|pense/.test(n));
+};
+export async function weekSay(): Promise<string | null> {
+  const read = async (k: string) => JSON.parse((await kvGetStrict(k)) || '[]') as SunItem[];
+  const now = Date.now(), held = await read(KEY), full = held.length ? held : (await read(FULL)).filter(i => now - i.at < 2 * 86_400_000);
+  const have = (r: RegExp) => full.some(i => r.test(i.text)), add: SunItem[] = [];
+  const get = async (head: string, f: () => Promise<string>) => { const t = await f().catch(() => ''); if (t) add.push({ at: now, text: `${head}\n${t}` }); };
+  await Promise.all([
+    have(/^🧭 REVUE/) ? null : get('🧭 REVUE DE VIE (7 derniers jours)', () => import('../integrations/life-plus.js').then(m => m.weekFacts())),
+    have(/^📊 Bilan sport/) ? null : get('📊 Bilan sport', () => import('../integrations/sport-coach.js').then(m => m.sportWeeklyReport(false))),
+  ]);
+  const l = [...full, ...add];
+  return l.length ? (await composeSunday(l, askAi)).replace(/\n\n\(« détaille ma semaine »[^)]*\)$/, full.length ? '$&' : '') : null;
 }

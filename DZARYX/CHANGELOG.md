@@ -5,6 +5,10 @@
 - **Arrivées de la semaine, objectif de chiffre d'affaires** : silencieux quand il n'y a volontairement aucune location.
 - **Revue de vie** : ni reproche ni appel pendant un arrêt. **Semaine de papa** : « rien noté » n'est plus présenté comme « rien fait ».
 - **Conseils** : plus de « choisis ta destination », plus de conseil bouchons quand il n'y a rien à gagner. Commande de stock conseillée tous les 4 jours au lieu de chaque jour.
+- **« Résume ma semaine »** à tout moment : même récit court et vérifié, à la place d'un long texte aux chiffres parfois faux.
+- **Action refusée par un outil** : la réponse ne dit plus « c'est noté », elle dit que ça n'a pas marché (`response-guard.ts`).
+- **Décisions déjà prises** (épargne, départ, pause des locations) rappelées à tous les cerveaux et aux questions d'argent.
+- **Site** : accueil plus léger, plus redessiné 5 fois à chaque ouverture (−36 % de travail pour le téléphone).
 
 ## 2026-12-27 (17) — Calendrier TikTok, 1 vidéo par jour, jamais deux fois la même
 - **App v455, MONTAGE › Ma pub** : calendrier du mois. Toucher un jour → choisir la vidéo, l'heure, déplacer, retirer ou ajouter une vidéo. Jour déjà pris → les deux vidéos échangent leur date.

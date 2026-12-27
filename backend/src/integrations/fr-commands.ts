@@ -964,7 +964,7 @@ export async function frCommand(raw: string, sessionId = 'telegram_kouider'): Pr
   if ((await import('./coach-week.js')).isWeekTalk(msg)) return null;
   // 01/12 : saisie rapide « Duster 18-25/12 Samir 0661… 35 € » → réservation créée (planning.ts)
   if (!/houari|karim|assoc/i.test(SID)) { const qb = await (await import('./planning.js')).quickBooking(msg, SID).catch(() => null); if (qb) return { text: qb, direct: true }; }
-  if (!/houari|karim|assoc/i.test(SID)) { const S = await import('../notifications/sunday.js'); if (S.weekDetailAsk(msg)) { const w = await S.weekDetail().catch(() => null); if (w) return { text: w, direct: true }; } }
+  if (!/houari|karim|assoc/i.test(SID)) { const S = await import('../notifications/sunday.js'); if (S.weekDetailAsk(msg)) { const w = await S.weekDetail().catch(() => null); if (w) return { text: w, direct: true }; } if (S.weekSayAsk(msg)) { const w = await S.weekSay().catch(() => null); if (w) return { text: w, direct: true }; } }
   // 27/12 : « qui arrive demain », « le plan du jour », « la Clio elle est où », « merci »… → vraies données, tout de suite, sans cerveau
   if (!/houari|karim|assoc/i.test(SID)) { const da = await (await import('./daily-answers.js')).dailyAnswer(msg, SID).catch(() => null); if (da) return da; }
   for (const f of [dateDiff, billPaid, connect, liberteNext, sharePub, pubTiktok, craving, noSales, carKm, formeBilan, formeProgram, workBack, sportMoveDay, sportSkip, dayHours, sportFacts, water, rentalCount, rentalTotal, mindWeek, privacy, reminder, rdv, agendaAnything, present, dnd, dispoAt, sleep, couple, weather, islamicDates, flight, salary, financePlans, fikRevenue, siteVisits, bodyEta, skipJudge, toolIntent, businessAdvice]) {

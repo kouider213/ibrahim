@@ -96,6 +96,12 @@ export function phantomGuard(
       .split(/(?<=[.!?])\s+/).filter(x => !/\b(utilise|appelle|rappelle)\s+l.outil\b|\boutil\s+\w+\s*\(|ne le re-note pas|recopie/i.test(x)).join(' ').trim();
     return `⚠️ Ça n'a pas marché, rien n'a changé. ${why.slice(0, 300)}`.trim();
   }
+  // 27/12 : réveil refusé par l'outil (❌), puis « C'est noté, je t'ai programmé 3 alarmes » → même vérité quand l'annonce est au début, sans ✅ ailleurs
+  if (lastTool && /^\s*❌/.test(lastTool.result ?? '') && !toolsExecuted.some(t => t.success && /^\s*(✅|📄|🗑️)/.test(t.result ?? ''))
+    && /(?:c.est (?:not|enregistr|programm)[ée]|\b(?:je t.ai|j.ai|je l.ai) (?:bien )?(?:programm|mis|r[ée]gl|cr[ée][ée]|envoy|ajout|pos[ée]|enregistr|not[ée]|supprim|annul|activ))/i.test(text.slice(0, 180)) && !/\b(?:pas|rien) (?:pu|r[ée]ussi)|n.ai pas|n.a pas (?:march|fonctionn)/i.test(text.slice(0, 400))) {
+    const why = (lastTool.result ?? '').replace(/^\s*❌\s*/, '').replace(/\[[^\]]*\]/g, ' ').split(/(?<=[.!?])\s+/).filter(x => !/\b(utilise|appelle|rappelle)\s+l.outil\b|\boutil\s+\w+\s*\(|recopie/i.test(x)).join(' ').trim();
+    return `⚠️ Ça n'a pas marché, rien n'a changé. ${why.slice(0, 300)}`.trim();
+  }
   // 10/11 19h59 : update_agenda_event ❌ puis 3 lectures ✅ → « C'est fait » ; l'agenda n'avait pas bougé (redit 4 fois).
   // Une écriture d'agenda ratée et jamais réussie ensuite = on ne dit pas « fait » sans le dire.
   const AGENDA_W = /^(create|update|delete)_agenda_event$/;

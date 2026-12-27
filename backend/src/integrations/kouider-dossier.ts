@@ -235,12 +235,15 @@ export async function kouiderDossierText(): Promise<string> {
     txt(import('./perso-finances.js').then(m => m.financesText())),
     isHardDay().catch(() => false),
   ]);
+  const [quiet, ill] = await Promise.all([import('./rentals-quiet.js').then(m => m.rentalsQuiet()).catch(() => false), import('./sport-coach.js').then(m => m.sickOn()).catch(() => false)]);
   return [
     'QUI EST KOUIDER (son dossier — tu tournes autour de lui, tu le connais par cœur) :',
     dossier?.trim() || BASE,
     `Congés : lundi toute la journée, jeudi dès 13h, dimanche dès 18h ; mardi, mercredi, vendredi, samedi il finit à 20h → soirée libre (= quand il n'est pas au travail). Le sport reste à l'horaire déjà enregistré, ne le déplace pas.${off && offFrom ? ` AUJOURD'HUI : il travaille à la LIBRAIRIE jusqu'à ${offFrom}, congé seulement à partir de ${offFrom}. Ne dis jamais « jour de congé » avant ${offFrom}. Dans son temps libre, garde-lui du temps EN FAMILLE (sa femme ET Ibrahim) et du SPORT, pas de business non urgent (Kouider 05/11).` : ''}${off && !offFrom ? " AUJOURD'HUI EST NORMALEMENT UN JOUR DE CONGÉ : sois bref, rien de non urgent, garde-lui du temps en famille (sa femme ET Ibrahim) et pour le sport. MAIS s'il dit être au travail (ou si l'agenda du jour / le GPS le montre au travail), c'est un jour travaillé : ne lui parle pas de congé (22/10 : « comme c'est jeudi, ton jour de congé » alors qu'il bossait depuis 5h)." : ''}`,
     "SA FAMILLE = sa femme ET son fils Ibrahim : quand tu en parles (motivation, « c'est pour eux que… »), cite TOUJOURS les deux, jamais Ibrahim seul (Kouider 05/11 : « il oublie la femme »).",
     ...(hard ? ["AUJOURD'HUI = JOURNÉE DURE (il l'a demandé) : aucune prospection ni idée business, rien de non urgent, propose de décaler ce qui peut l'être, sois doux et bref. « journée normale » / « c'est bon » → family_care action hard_day off:true."] : []),
+    // 27/12 : décisions déjà prises, oubliées dans les réponses libres (« réinvestis ton épargne », « relance les locations »)
+    `DÉCISIONS DÉJÀ PRISES (ne les remets jamais en question) : son épargne ne se dépense pas et ne se réinvestit pas ; son départ = s'installer à Oran.${quiet ? ' FIK n\'a pas de location en ce moment et c\'est SON choix : ne le présente pas comme un problème, ne propose pas de relancer les locations.' : ''}${ill ? ' IL EST MALADE : pas de sport, pas de reproche sur les séances ou les objectifs manqués ; du repos.' : ''}`,
     ...(notes.length ? ['Notes récentes de Kouider sur lui-même :', ...notes.slice(-10).map(n => `- ${n}`)] : []),
     ...(coach ? [coach] : []),
     ...(conns ? [conns] : []),

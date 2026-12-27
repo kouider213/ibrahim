@@ -34,7 +34,7 @@ async function moneyFacts(): Promise<string> {
     const s = o.snus;
     lines.push(`Snus (à la pièce) : prix de vente moyen ${s.avgUnit != null ? `${s.avgUnit.toFixed(2)} €` : 'inconnu'} (tarifs : 6 € la pièce, lot dès 10 à 5 €), coût réel ${s.costPiece != null ? `${s.costPiece.toFixed(2)} €` : 'inconnu'} la pièce (factures fournisseur, livraison + taxes compris), marge ${s.marginPiece != null ? `${s.marginPiece.toFixed(2)} €` : 'inconnue'} par pièce ; rythme actuel ≈ ${Math.round(s.perDay)} pièces/jour ; ce mois ${s.month} pièces = ${Math.round(s.monthEur)} €.`);
     lines.push(`Gains notés (hors salaire) : aujourd'hui ${Math.round(o.today.total)} €, cette semaine ${Math.round(o.week.total)} €, ce mois ${Math.round(o.month.total)} € (rythme fin de mois ≈ ${Math.round(o.month.pace)} €, mois dernier ${Math.round(o.month.prev)} €).`);
-    lines.push(`Soldes : compte ${Math.round(o.balances.compte)} €, cash ${Math.round(o.balances.cash)} €${o.balances.aRecuperer ? `, à récupérer chez Houari ${Math.round(o.balances.aRecuperer)} €` : ''} → total ${Math.round(o.balances.total)} €.`);
+    lines.push(`Soldes : compte ${Math.round(o.balances.compte)} €, cash ${Math.round(o.balances.cash)} €${o.balances.aRecuperer ? `, à récupérer chez Houari ${Math.round(o.balances.aRecuperer)} €` : ''} → total ${Math.round(o.balances.total)} €. Cet argent est son épargne : ne propose jamais de la dépenser ni de la réinvestir.`);
     if (o.extras?.expenses?.total) lines.push(`Dépenses notées ce mois : ${Math.round(o.extras.expenses.total)} €.`);
   } catch { /* pas de données : le cerveau utilise ses outils */ }
   try {
@@ -48,6 +48,13 @@ async function moneyFacts(): Promise<string> {
 const FIKISH = /\bfik\b|locations?|lou(?:er|e|é)|voitures?|clients?|r[ée]serv|chiffre d.affaires|\bca\b|houari|flotte|saison|tarif/i;
 /** Chiffres FIK réels (réservations du serveur) pour une hypothèse sur l'agence. */
 async function fikFacts(): Promise<string> {
+  try {
+    // 27/12 : « relance FIK, il est à l'arrêt » alors que c'est voulu
+    if (await (await import('./rentals-quiet.js')).rentalsQuiet()) return 'FIK : aucune location en ce moment et C\'EST SON CHOIX. Interdit de proposer de relancer FIK, les locations ou les réservations maintenant, et de dire que FIK est « à l\'arrêt » : ne cite pas FIK dans les étapes ni les calculs.';
+    return await fikNumbers();
+  } catch { return ''; }
+}
+async function fikNumbers(): Promise<string> {
   try {
     const r = await (await import('../bi/revenue-intelligence.js')).getRevenueSummary();
     return `FIK (réservations réelles) : CA ce mois ${Math.round(r.month_revenue)} € sur ${r.total_bookings_month} location(s), bénéfice de Kouider ce mois ${Math.round(r.kouider_profit_month)} €, mois dernier CA ${Math.round(r.last_month_revenue)} € / bénéfice ${Math.round(r.last_month_profit)} €, panier moyen ${Math.round(r.avg_booking_value)} €. Les voitures appartiennent à Houari ; la marge FIK = prix client − prix propriétaire par jour.`;
