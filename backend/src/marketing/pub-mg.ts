@@ -24,7 +24,9 @@ const MINE_KEY = 'pub:mine';
 
 // Ce que le moteur sait animer (pubmg/engine.html). Repères (« cues ») = un mot PRÉSENT dans « say », sans accent, minuscules.
 let CARS = ['alpine', 'clio4', 'cls', 'creta', 'dduster', 'f500x', 'fiat500', 'jogger', 'jumpy', 'rduster'];
-let CAR_NAMES: Record<string, string> = { alpine: 'Clio 5 Alpine', clio4: 'Clio 4', cls: 'Mercedes CLS', creta: 'Hyundai Creta', dduster: 'Dacia Duster', f500x: 'Fiat 500X', fiat500: 'Fiat 500', jogger: 'Dacia Jogger (7 places)', jumpy: 'Citroën Jumpy 9 places', rduster: 'Renault Duster' };
+let CAR_NAMES: Record<string, string> = { alpine: 'Clio 5 Alpine', clio4: 'Clio 4', cls: 'Mercedes CLS', creta: 'Hyundai Creta', dduster: 'Dacia Duster', f500x: 'Fiat 500X', fiat500: 'Fiat 500', jogger: 'Dacia Jogger (5 places)', jumpy: 'Citroën Jumpy 9 places', rduster: 'Renault Duster' };
+/** Nom seul, sans « (familiale, 5 places) » : c'est lui qui s'affiche dans la vidéo. */
+const carLabel = (id: string): string => (CAR_NAMES[id] ?? '').replace(/\s*\([^)]*\)/g, '');
 let CAR_URLS: Record<string, string> = {};
 let CAR_INFO: VCar[] = [];
 // 30/11 Kouider : « il utilise souvent les mêmes voitures, il devrait changer un peu » → toute la VRAIE flotte (photos du site,
@@ -37,7 +39,7 @@ async function loadFleetCars(): Promise<void> {
     if (f.length < 3) return;
     const ids = f.map(c => ({ id: norm(c.name).slice(0, 24), c })).filter((x, i, a) => x.id && a.findIndex(y => y.id === x.id) === i);
     CARS = ids.map(x => x.id);
-    CAR_NAMES = Object.fromEntries(ids.map(x => [x.id, `${x.c.name}${x.c.category ? ` (${x.c.category})` : ''}`]));
+    CAR_NAMES = Object.fromEntries(ids.map(x => [x.id, `${x.c.name}${x.c.category || x.c.seats ? ` (${[x.c.category, x.c.seats ? `${x.c.seats} places` : ''].filter(Boolean).join(', ')})` : ''}`]));
     CAR_INFO = ids.map(x => ({ id: x.id, name: x.c.name, category: x.c.category, seats: x.c.seats, transmission: x.c.transmission }));
     CAR_URLS = Object.fromEntries(ids.map(x => [x.id, x.c.url]));
   } catch (e) { console.warn('[pub-mg] flotte :', e instanceof Error ? e.message : e); }
@@ -120,7 +122,7 @@ Types (n'utilise QUE ceux-là) :
   Une suite de scènes pov commence par "lock" ou "search" avec "over" (titre POV) ; ne mets pas un pov isolé au milieu d'autres types.
 - urg (urgence, 3 tampons) : "cues": [3 mots de say].
 - cta (dernière scène, obligatoire) : "l1", optionnel "l2", "foot" (avantages séparés par « · »). say finit par « fik conciergerie point com ».
-Voitures (id → modèle) : ${CARS.map(c => `${c} = ${CAR_NAMES[c]}`).join(' ; ')}.
+Voitures (id → modèle) : ${CARS.map(c => `${c} = ${CAR_NAMES[c]}`).join(' ; ')}. Nombre de places : UNIQUEMENT celui écrit ici, jamais un autre.
 Règles :
 - ${long ? '6 à 9 scènes, 25 à 45 secondes de voix au total.' : `PUB COURTE (règle la plus importante) : 4 scènes, jamais plus, ${SHORT_WORDS} mots de voix AU TOTAL au maximum (12 à 18 secondes). 5 à 10 mots par scène. UNE seule idée, dite dès la 1re phrase. Si le format demande plus de scènes, garde seulement les plus fortes.`}
 - Défilé (cars) : chaque voiture nommée par un mot DIFFÉRENT dans la voix (« la Clio, la Sandero, le Creta » ; pas deux fois « Clio »).
@@ -224,10 +226,10 @@ export function cleanScript(raw: Partial<Script>, cond: Cond = ORIGIN): Script {
       if (Array.isArray(o['rows'])) o['rows'] = (o['rows'] as unknown[][]).filter(Array.isArray).slice(0, 6).map((r, n) => [String(r[0] ?? '').toUpperCase(), cue(r[1], n), ...(r[2] ? [String(r[2])] : [])]);
       const carCue = (c: unknown, id: string, n: number) => {   // repère raté → un mot du nom du modèle dit dans la voix (« Duster »)
         const x = norm(String(c ?? '')); if (x.length >= 3 && words.some(w => w.includes(x))) return x;
-        const m = (CAR_NAMES[id] ?? '').split(/\s+/).map(norm).find(p => p.length >= 3 && words.some(w => w.includes(p)));
+        const m = carLabel(id).split(/\s+/).map(norm).find(p => p.length >= 3 && words.some(w => w.includes(p)));
         return m ?? fb(n);
       };
-      if (Array.isArray(o['seq'])) o['seq'] = (o['seq'] as unknown[][]).filter(r => Array.isArray(r) && CARS.includes(String(r[1]))).slice(0, 6).map((r, n) => [carCue(r[0], String(r[1]), n), String(r[1]), String(r[2] ?? CAR_NAMES[String(r[1])] ?? '').toUpperCase()]);
+      if (Array.isArray(o['seq'])) o['seq'] = (o['seq'] as unknown[][]).filter(r => Array.isArray(r) && CARS.includes(String(r[1]))).slice(0, 6).map((r, n) => [carCue(r[0], String(r[1]), n), String(r[1]), String(r[2] ?? carLabel(String(r[1]))).toUpperCase()]);
       // Deux voitures sur le même mot (« la Clio 4 … la Clio 5 ») : le moteur prend la 1re fois que le mot est dit → la 2e voiture
       // prend le mot qui suit sa propre mention (« 5 ») s'il n'a pas été dit avant ; sinon elle est retirée du défilé.
       if (Array.isArray(o['seq'])) {
