@@ -14,7 +14,7 @@ for (const { id, script: s } of A.IMPORT_ADS) {
     for (const q of (x['seq'] as string[][]) ?? []) { assert.ok(x.say.split(/\s+/).some(w => norm(w).includes(q[0]!)), `${id} ${q[0]}`); assert.ok(existsSync(`../pubmg/cars/${q[1]}.jpg`), q[1]); }
     if (id.startsWith('import-') && !A.BUSINESS_IDS.includes(id)) assert.ok(x.type !== 'cars' && !('bg' in x) && !('car' in x) && !('cars' in x), `${id} : voiture de la flotte`);
   }
-  if (A.BUSINESS_IDS.includes(id)) assert.doesNotMatch(JSON.stringify(s), /import|douane|soci[ée]t[ée]/i, id);
+  if (A.BUSINESS_IDS.includes(id)) { assert.match(s.scenes.map(x => x.say).join(' '), /importe/i, id); assert.doesNotMatch(JSON.stringify(s), /soci[ée]t[ée]|location|flotte|on en parle/i, id); }   // 27/12 : elles PROPOSENT d'importer un véhicule, sans promettre un parc
   const txt = JSON.stringify(s); assert.doesNotMatch(txt, /€|euros?\b|dinars?|\bDA\b|\+?\d{8,}|disponible|belgi|bruxelles|garanti|[ée]lectrique|hybride rechargeable|diesel|\bchin|geely|chery/i, id);
 }
 const c0: A.Campaign = { on: true, start: '2026-12-27', auto: false, done: [] };

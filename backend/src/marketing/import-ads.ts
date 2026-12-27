@@ -12,11 +12,11 @@ import type { VScene, VScript } from './pub-variety.js';
 const GO = 'sur fik conciergerie point com.';
 const TAGS = ['#importationvoiture', '#voiturealgerie', '#algerie', '#oran', '#moinsde3ans', '#fikconciergerie'];
 const ad = (title: string, caption: string, scenes: VScene[], tag = ''): VScript => ({ title, caption, hashtags: tag ? [...TAGS.slice(0, 5), tag, TAGS[5]!] : TAGS, scenes });
-// 27/12 « 2 vidéos : tu veux te lancer dans la location en Algérie, on propose des véhicules qui pourraient marcher ». Ici la flotte est montrée exprès :
-// ce sont les modèles qu'on loue nous-mêmes. JAMAIS « on importe ton parc » : les moins de 3 ans sont réservés aux particuliers, une fois tous les 3 ans, pas aux sociétés.
+// 27/12 « 2 vidéos : tu veux te lancer dans la location en Algérie, on propose des véhicules qui pourraient marcher ». Puis (27/12) : ces pubs doivent PROPOSER D'IMPORTER UN VÉHICULE,
+// pas « on parle de ton projet ». JAMAIS « on importe ton parc » : les moins de 3 ans sont réservés aux particuliers, une fois tous les 3 ans, pas aux sociétés.
 export const BUSINESS_IDS = ['import-business', 'import-parc'];
-const BIZ = ['#businessalgerie', '#locationvoiture', '#algerie', '#oran', '#investirenalgerie', '#fikconciergerie'];
-const biz = (title: string, caption: string, scenes: VScene[]): VScript => { scenes.at(-1)!['foot'] = 'Conseil · Choix des modèles · Oran'; return { title, caption, hashtags: BIZ, scenes }; };
+const BIZ = ['#importationvoiture', '#businessalgerie', '#algerie', '#oran', '#investirenalgerie', '#fikconciergerie'];
+const biz = (title: string, caption: string, scenes: VScene[]): VScript => ({ title, caption, hashtags: BIZ, scenes });
 const N = (t: string) => `<span class='goldgrad'>${t}</span>`;
 
 const f = (k: string, say: string, shots: string[][], l1 = '', l2 = '', cues?: string[]): VScene => ({ k, type: 'film', say, shots, cap: true, ...(l1 ? { l1, l2 } : {}), ...(cues ? { cues } : {}) });
@@ -36,11 +36,11 @@ export const IMPORT_ADS: Array<{ id: string; script: VScript }> = [
     f('a', 'Tu as trouvé ta voiture en Europe ? Attends, ne paie pas tout de suite !', [['', 'p:p308'], ['attends', 'f_compteur']], 'TU AS TROUVÉ ?', 'ATTENDS !', ['attends']),
     { k: 's', type: 'site', clip: 'importok', pill: 'QUATRE QUESTIONS', title: `TU PEUX ${N("L'IMPORTER ?")}`, cap: true, say: "Réponds à quatre questions sur notre site, et tu sais si tu peux l'importer." },
     fin('p:p308', 'FAIS LE TEST', 'AVANT DE PAYER', `Fais le test avant de payer, ${GO}`)]) },
-  { id: 'import-business', script: biz('Lance ta location de voitures', `Tu veux ouvrir ta location de voitures en Algérie ? 🚗🔑\nTout commence par le choix des modèles. Tu démarrerais dans quelle ville ?`, [
-    f('a', 'Tu veux te lancer dans la location de voitures en Algérie ?', [['', 'f_compteur'], ['algerie', 'o:oran']], 'TU VEUX TE LANCER', 'DANS LA LOCATION ?', ['location']),
-    { k: 'c', type: 'cars', title: `ILS PEUVENT ${N('MARCHER')}`, seq: [['clio', 'clio5alpine', 'LA VILLE : CLIO 5'], ['duster', 'renaultduster', 'LA ROUTE : DUSTER'], ['creta', 'creta', 'LE CONFORT : CRETA']], say: 'La Clio pour la ville, le Duster pour la route, le Creta pour le confort.' },
-    f('d', 'La location à Oran, c\'est notre métier. On te conseille.', [['', 'o:portoran']], "C'EST NOTRE MÉTIER", 'ON TE CONSEILLE', ['conseille']),
-    fin('o:oran', 'TON PROJET', 'ON EN PARLE ?', `Parle-nous de ton projet ${GO}`)]) },
+  { id: 'import-business', script: biz('Lance-toi avec le bon véhicule', `Tu veux te lancer en Algérie ? 🚗🔑 Commence par le bon véhicule : on t'accompagne pour l'importer d'Europe jusqu'à Oran.\nTu prendrais quel modèle ?${ILLU}`, [
+    f('a', 'Tu veux te lancer en Algérie ? Commence par le bon véhicule !', [['', 'f_compteur'], ['algerie', 'o:oran']], 'TU VEUX TE LANCER', 'EN ALGÉRIE ?', ['algerie']),
+    f('c', 'Peugeot 2008, Seat Arona, Kia Sportage : des modèles qui plaisent là-bas.', [['', 'p:p2008', 'PEUGEOT 2008'], ['arona', 'p:arona', 'SEAT ARONA'], ['kia', 'p:sportage', 'KIA SPORTAGE']]),
+    f('d', "On le cherche en Europe, on le vérifie, on l'importe avec toi jusqu'à Oran.", [['', 'p:golf8', 'ON CHERCHE'], ['verifie', 'p:p308', 'ON VÉRIFIE'], ['importe', 'f_quai'], ['oran', 'o:portoran', "PORT D'ORAN"]]),
+    fin('o:oran', 'IMPORTE', 'TON VÉHICULE', `Importe ton véhicule ${GO}`)]) },
   { id: 'import-vraifaux', script: ad('Vrai ou faux : importer une voiture', `Trois idées reçues sur l'importation. Tu avais bon à combien ? 👇${ILLU}`, [
     { k: 'm0', type: 'mythe', claim: 'Petit moteur, moins de douane', verdict: 'vrai', dark: false, step: '1/3', pic: 'p2008', cues: ['vrai'], say: "Un petit moteur paie moins de douane ? C'est vrai, beaucoup moins !" },
     { k: 'm1', type: 'mythe', claim: 'Une société importe à ta place', verdict: 'faux', dark: true, step: '2/3', pic: 'bmw1', cues: ['faux'], say: "Une société peut importer à ta place ? C'est faux, la voiture est à ton nom." },
@@ -55,10 +55,11 @@ export const IMPORT_ADS: Array<{ id: string; script: VScript }> = [
     f('a', 'Deux voitures au même prix, mais pas du tout la même douane !', [['', 'p:p208', 'PETIT MOTEUR'], ['pas', 'p:rs6', 'GROS MOTEUR']], 'MÊME BUDGET', 'PAS LA MÊME DOUANE', ['pas']),
     { k: 'b', type: 'barres', l1: 'LA RÉDUCTION', l2: 'SUR LA DOUANE', rows: [["ESSENCE JUSQU'À 1,8 L", 'petit', 50], ['PLUS DE 1,8 L', 'gros', 20]], say: "Un petit moteur essence, c'est moins cinquante pour cent. Un gros moteur, moins vingt seulement." },
     fin('o:portoran', 'CALCULE', 'LA TIENNE', `Calcule la tienne ${GO}`)], '#douanealgerie') },
-  { id: 'import-parc', script: biz('Trois voitures pour démarrer', `Tu ouvres ta location en Algérie avec trois voitures seulement. Tu prends lesquelles ? 👇\nÉcris ton trio en commentaire.`, [
-    f('v', 'Ton business de location en Algérie, avec trois voitures ?', [['', 'o:oran'], ['trois', 'f_phare']], 'TON BUSINESS EN ALGÉRIE', 'AVEC TROIS VOITURES ?', ['trois']),
-    { k: 'c', type: 'cars', title: `NOTRE ${N('TRIO')}`, seq: [['petite', 'i10', 'LA PETITE : I10'], ['familiale', 'berlingo', 'LA FAMILIALE : BERLINGO'], ['suv', 'creta', 'LE SUV : CRETA']], say: 'Une petite pour la ville. Une familiale pour les vacances. Et un SUV pour se faire plaisir.' },
-    fin('o:oran', 'ET TOI', 'TON TRIO ?', `Et toi, ton trio ? On t'aide à choisir ${GO}`)]) },
+  { id: 'import-parc', script: biz('Quel véhicule importer pour ton projet ?', `Un projet en Algérie ? On t'aide à choisir le véhicule, et on t'accompagne pour l'importer d'Europe. 🚢\nCompacte, familiale ou SUV ? 👇${ILLU}`, [
+    f('v', 'Tu as un projet en Algérie ? Importe le bon véhicule !', [['', 'o:oran'], ['vehicule', 'f_phare']], 'TON PROJET EN ALGÉRIE', 'QUEL VÉHICULE ?', ['vehicule']),
+    f('c', 'Une compacte pour la ville ? Une familiale ? Ou un SUV pour la route ?', [['', 'p:golf8', 'LA COMPACTE : GOLF 8'], ['familiale', 'p:ceed', 'LA FAMILIALE : KIA CEED'], ['suv', 'p:p3008', 'LE SUV : PEUGEOT 3008']]),
+    f('d', "On te le trouve en Europe, et on l'importe avec toi jusqu'à Oran.", [['', 'f_route'], ['importe', 'f_quai'], ['oran', 'o:portoran', "PORT D'ORAN"]], "D'EUROPE", "JUSQU'À ORAN", ['oran']),
+    fin('o:oran', 'IMPORTE', 'LE TIEN', `Demande ton devis ${GO}`)]) },
   { id: 'import-retour', script: ad('Tu rentres pour de bon ?', `Retour définitif au pays 🇩🇿 : avec ton certificat de changement de résidence, ta voiture essence ou hybride peut entrer sans droits de douane.\nTu connais quelqu'un qui rentre ? Envoie-lui.`, [
     f('a', 'Tu rentres vivre en Algérie pour de bon ? Alors écoute bien ça !', [['', 'f_retro'], ['algerie', 'o:oran']], 'TU RENTRES', 'POUR DE BON ?'),
     { k: 'd', type: 'dossier', fond: 'o:portoran', title: `TA VOITURE ${N('RENTRE AUSSI')}`, head: 'RETOUR DÉFINITIF', rows: [['MOINS DE 5 ANS', 'cinq'], ['SANS DROITS DE DOUANE', 'droits']], stamp: ['CCR', 'consulat'], say: 'Une voiture de moins de cinq ans peut entrer sans droits de douane, avec ton certificat du consulat.' },
@@ -81,9 +82,9 @@ export const IMPORT_ADS: Array<{ id: string; script: VScript }> = [
     { k: 'c', type: 'cars', seq: [['citadine', 'clio5alpine', 'CLIO 5'], ['familiale', 'jogger', 'JOGGER'], ['suv', 'creta', 'CRETA']], say: 'Citadine, familiale ou SUV : ta voiture vient à toi, à l\'aéroport.' },
     fin('w_corniche', 'RÉSERVE', 'AVANT DE PARTIR', `Réserve avant de partir ${GO}`, LOC)]) },
   { id: 'mix-proprio-loin', script: mk('Tu vis loin de ton bien ?', `Tu vis à l'étranger et ton bien est à Oran ? On est sur place pour toi. 🏠\nQu'est-ce qui t'inquiète le plus quand tu es loin ?${IA}`, tags('diaspora', 'immobilieralgerie', 'proprietaire', 'oran', 'gestionlocative', 'fikconciergerie'), [
-    f('a', 'Tu vis à l\'étranger, et ton bien est à Oran ?', [['', 'w_immeuble'], ['oran', 'w_terrasse']], 'TOI, TU ES LOIN', 'TON BIEN EST À ORAN ?', ['oran']),
-    f('b', 'Nous, on est sur place. On accueille, on nettoie, et tu suis tout à distance.', [['', 'w_cles', 'ON ACCUEILLE'], ['nettoie', 'w_chambre', 'ON NETTOIE'], ['distance', 'w_salon', 'TU SUIS TOUT']], 'NOUS, ON EST', 'SUR PLACE'),
-    fin('w_immeuble', 'ON EN', 'DISCUTE ?', `Parle-nous de ton bien ${GO}`, PRO)]) },
+    f('a', 'Tu vis à l\'étranger, et ton bien est à Oran ?', [['', 'w_avion'], ['oran', 'o:oran']], 'TOI, TU ES LOIN', 'TON BIEN EST À ORAN ?', ['oran']),
+    f('b', 'Nous, on est sur place. On accueille, on nettoie, et tu suis tout à distance.', [['', 'w_terrasse', 'ON ACCUEILLE'], ['nettoie', 'w_chambre', 'ON NETTOIE'], ['distance', 'w_salon', 'TU SUIS TOUT']], 'NOUS, ON EST', 'SUR PLACE'),
+    fin('o:oran', 'ON EN', 'DISCUTE ?', `Parle-nous de ton bien ${GO}`, PRO)]) },
   { id: 'mix-import-golf', script: ad('Elle te plaît ? On la ramène', `Tu l'as vue en Europe et tu y penses encore ? 👀\nDis-nous le modèle, on regarde si elle peut rentrer.${ILLU}${IA}`, [
     f('a', 'Tu l\'as vue en Europe, et tu y penses encore ?', [['', 'w_golf'], ['penses', 'f_phare']], "TU L'AS VUE", 'TU Y PENSES ENCORE ?', ['penses']),
     f('b', 'Envoie-nous l\'annonce : on vérifie si elle peut rentrer en Algérie.', [['', 'p:golf8', "L'ANNONCE"], ['verifie', 'p:p3008', 'ON VÉRIFIE'], ['rentrer', 'w_cargo', 'ELLE RENTRE']]),
