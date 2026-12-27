@@ -498,7 +498,7 @@ INTERDIT : lui dire de rentrer chez lui ou de quitter le travail, proposer d'app
     && !/envoi|envoy|montre|transf|partage|donne|fais.?voir|photo/i.test(userMessage));
   // SPORT annulé en phrase normale (03/11 : « annulé ma séance de sport de demain je me repose » → le cerveau a dit
   // « ✅ annulée » sans appeler l'outil, la séance restait dans l'agenda) → fait par le CODE, le cerveau reçoit le résultat
-  const sportCancel = actorUserId === 'kouider' && !sandbox ? (await import('../integrations/sport-coach.js')).parseSportCancel(userMessage) : null;
+  const sportCancel = actorUserId === 'kouider' && !sandbox ? await import('../integrations/sport-coach.js').then(async m => m.parseSportCancel(userMessage) ?? await m.sportCancelAgain(userMessage)).catch(() => null) : null;
   if (sportCancel) {
     const r = await (await import('../integrations/sport-coach.js')).runSportCancel(sportCancel, userMessage)
       .then(x => { sportCancel.date = x.date; return x.text; })   // « demain » à 00h10 = le jour de son réveil

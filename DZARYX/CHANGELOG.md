@@ -3,6 +3,7 @@
 - **Compréhension** : les cerveaux gratuits ne reçoivent que 40 à 80 outils sur 320. Au test, le bon outil manquait dans 18 phrases sur 111. Nouvelle table « façon de parler → outil » (`tool-intents.ts`), fautes et mots collés compris : 161 phrases sur 161 (`tests/tool-pick.test.ts`). Les notifications ajoutées devant le message ne faussent plus le choix.
 - **Voiture garée** : « je suis garé rue X, étage -2 » est retenu sans durée de parcmètre ; « où je suis garé » redonne ses mots et le point GPS.
 - **Trajet** : lieu inconnu = c'est dit, plus de « 0 min, 0 km ».
+- **Sport** : « lundi je peux pas aussi », dit dans les 10 minutes après une séance annulée, annule aussi ce jour-là.
 - **App v456** : espace des milliers visible partout (« 2 450 000 DA »), FORME comprise. 53 pages visitées avec des données inventées : 0 erreur.
 
 ## 2026-12-27 (18) — Un seul message le dimanche soir, et des bilans plus justes

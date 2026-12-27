@@ -2266,7 +2266,7 @@ export function parseSportCancel(raw: string): { date: string; reason: string } 
   // 21/11 : « j'ai pas été à la salle ce matin », « je suis pas allé au sport aujourd'hui » = séance pas faite
   const notGone = /\b(pas|jamais) (ete|alle|allee|pu aller|pu y aller|pu m.?entrainer)( (m.?entrainer|a la (salle|muscu|gym)|au (sport|gym)|a l.?entrainement|faire (du sport|ma seance)))?\b/.test(s)
     && /\b(seance|sport|salle|muscu|gym|entrainer|entrainement|training)\b/.test(s);
-  const cancel = notGone || /\b(annul\w*|supprim\w*|enl[eè]v\w*|retir\w*|saut\w*|pas de (sport|salle|seance|muscu)|je (ne )?(fais|vais) pas (a la )?(sport|salle|seance|muscu)|pas (a la )?salle|je (ne )?(vais|peux|pourrai|pourrais|serai) pas (aller|y aller|pouvoir aller|la)\b)\b/.test(s);   // 23/11 « je vais pas aller demain à la salle »
+  const cancel = notGone || /\b(annul\w*|supprim\w*|enl[eè]v\w*|retir\w*|saut\w*|pas de (sport|salle|seance|muscu)|je (ne )?(fais|vais) pas (a la )?(sport|salle|seance|muscu)|pas (a la )?salle|je (ne )?(vais|peux|pourrai|pourrais|serai) pas (aller|y aller|pouvoir aller|la)\b|je (ne )?(peux|pourrai) pas (aussi |non plus )?(pour )?(la |le |ma |au |a la )(sport|salle|seance|muscu))\b/.test(s);   // 23/11 « je vais pas aller demain à la salle »
   const sport = /\b(seance|sport|salle|muscu|gym|entrainer|entrainement|training)\b/.test(s);
   if (!cancel || !sport) return null;
   // le jour le plus PROCHE du mot séance/sport (« prise de sang lundi … ma séance de demain » → demain)
@@ -2279,8 +2279,25 @@ export function parseSportCancel(raw: string): { date: string; reason: string } 
   const reason = /malade|grippe|fievre|\bpas (?:tres |trop )?bien\b/.test(s) ? 'malade' : /fatigu|creve/.test(s) ? 'fatigué' : notGone ? 'pas allé' : /regl|occup|truc|chose|rdv|rendez|boulot|travail/.test(s) ? 'empêché' : 'repos demandé';
   return { date, reason };
 }
+/** 27/12 : « lundi je peux pas aussi » juste après une séance annulée = annuler aussi ce jour-là (la phrase seule ne dit pas « sport »). */
+const CANCEL_AT = 'kouider:sport:cancel_at';
+export function parseCancelAgain(raw: string): { date: string; reason: string } | null {
+  if (raw.includes('?')) return null;
+  const s = norm(stripCtx(raw)).replace(/[^a-z' ]+/g, ' ').replace(/ +/g, ' ').trim();
+  const m = /^(?:et )?(demain|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: aussi| non plus)? (?:je |j )?(?:ne )?(?:peux|peu|pourrai|vais) pas(?: y aller)?(?: aussi| non plus)?$/.exec(s)
+    ?? /^(?:et )?(?:je |j )?(?:ne )?(?:peux|peu|pourrai|vais) pas(?: y aller)? (demain|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)(?: aussi| non plus)?$/.exec(s)
+    ?? /^(?:et )?(demain|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche) (?:aussi|non plus)$/.exec(s);
+  return m ? { date: parseDate(m[1]!), reason: 'empêché' } : null;
+}
+export async function sportCancelAgain(raw: string): Promise<{ date: string; reason: string } | null> {
+  const c = parseCancelAgain(raw);
+  if (!c) return null;
+  const at = Number(await kvGet(CANCEL_AT).catch(() => null)) || 0;
+  return Date.now() - at < 10 * 60_000 ? c : null;
+}
 export async function runSportCancel(c: { date: string; reason: string }, raw = ''): Promise<{ date: string; text: string }> {
   const d = await skipDate(c.date, stripCtx(raw));
+  await kvSet(CANCEL_AT, String(Date.now())).catch(() => {});
   return { date: d.date, text: await skipText(d.date, c.reason, await setSportSkip(d.date, c.reason), d.note) };
 }
 
