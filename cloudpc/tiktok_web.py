@@ -263,8 +263,13 @@ async def publish(url: str, caption: str, dry: bool = False) -> dict:
                 if st.get('captcha'):
                     return {'ok': False, 'error': 'puzzle anti-robot TikTok à faire sur MON PC'}
                 await p.call('DOM.enable')
-                doc = await p.call('DOM.getDocument', {'depth': -1, 'pierce': True})
-                q = await p.call('DOM.querySelector', {'nodeId': doc['root']['nodeId'], 'selector': 'input[type=file]'})
+                q: dict = {}
+                for _ in range(20):   # 27/12 : serveur chargé = page lente, 10 s ne suffisaient pas → jusqu'à 1 min
+                    doc = await p.call('DOM.getDocument', {'depth': -1, 'pierce': True})
+                    q = await p.call('DOM.querySelector', {'nodeId': doc['root']['nodeId'], 'selector': 'input[type=file]'})
+                    if q.get('nodeId'):
+                        break
+                    await asyncio.sleep(3)
                 if not q.get('nodeId'):
                     return {'ok': False, 'error': "page d'import TikTok introuvable", 'shot': await _shot(p)}
                 await p.call('DOM.setFileInputFiles', {'nodeId': q['nodeId'], 'files': [str(f)]})
