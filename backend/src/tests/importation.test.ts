@@ -15,6 +15,16 @@ let m = I.moneyOf(P({ price: 3000, lines: [line(1000, 'EUR', { paid: true }), li
 assert.deepEqual([m.cost, m.margin, m.direct, m.toPay, m.received, m.due, m.noRate], [2000, 1000, 15_000, 1000, 500, 2500, false]);
 m = I.moneyOf(P({ lines: [line(250_000, 'DZD')] }), null); assert.equal(m.noRate, true); assert.equal(m.margin, null); assert.equal(m.due, null);
 
+// 27/12 : son prix habituel remplit le devis, un prix écrit pour ce client passe avant, rien de connu = refus
+{ const R = { ...I.DEFAULT_RATES, service: 900 }, q = (service: unknown, r: I.Rates) => I.quoteLines({ price: 15000, transport: 1000, engine: 'petit', service: I.serviceOf(service, r) }, r).at(-1)!.amount;
+  assert.equal(q(undefined, R), 900); assert.equal(q('', R), 900); assert.equal(q('700', R), 700); assert.throws(() => q(undefined, I.DEFAULT_RATES), /TON prix/); }
+
+// 27/12 : devis sans réponse, papiers à demander, relance
+const Qt = { no: 'D1', d: '2027-03-06', total: 20000 }; assert.match(al(O(), P({ quote: Qt })), /Devis du 06\/03\/2027 sans réponse/); assert.doesNotMatch(al(O(), P({ quote: { ...Qt, d: '2027-03-08' } })), /sans réponse/);
+assert.doesNotMatch(al(O(), P({ quote: Qt, pays: [{ id: 'p', d: T, amount: 1, cur: 'EUR' }] })), /sans réponse/); assert.doesNotMatch(al(O({ status: 'PURCHASED' }), P({ quote: Qt })), /sans réponse/);
+const ask = I.clientMessage(O(), 'papiers', P({ docs: ['identite'], regime: 'ccr' })); assert.match(ask, /Carte grise/); assert.doesNotMatch(ask, /identité|résidence|connaissement|Reçu/); assert.throws(() => I.clientMessage(O(), 'papiers', P({ docs: ['identite', 'residence', 'facture', 'cartegrise', 'bonetat'] })), /déjà tous/);
+assert.match(I.clientMessage(O(), 'relance', P({ quote: Qt })), /devis du 06\/03\/2027/); assert.match(I.clientMessage(O()), /suivi-import/);
+
 // Règle des 3 ans : jusqu'à l'arrivée du bateau
 assert.equal(I.ageLimit(P({ firstReg: '2024-04-01' })), '2027-04-01'); assert.equal(I.ageLimit(P({ firstReg: '2024-04-01', regime: 'ccr' })), '2029-04-01');
 assert.match(al(O(), P({ firstReg: '2024-04-01', eta: '2027-04-10' })), /Trop vieille/);

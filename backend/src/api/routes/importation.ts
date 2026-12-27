@@ -13,7 +13,7 @@ const act = (f: Fn): import('express').RequestHandler => async (req, res) => {
 };
 router.get('/', act(async () => {}));
 router.put('/rates', act((_i, b) => I.saveImportRates(b)));
-router.post('/calc', async (req, res) => { try { const r = await I.getImportRates(); res.json(I.calc((req.body ?? {}) as I.CalcIn, r, await I.euro(r))); } catch (e) { res.status(400).json({ error: (e as Error).message }); } });
+router.post('/calc', async (req, res) => { try { const r = await I.getImportRates(); const b = (req.body ?? {}) as I.CalcIn; res.json(I.calc({ ...b, service: I.serviceOf(b.service, r) }, r, await I.euro(r))); } catch (e) { res.status(400).json({ error: (e as Error).message }); } });
 // 27/12 : les deux outils de Dzaryx, en boutons
 router.post('/check', async (req, res) => { try { res.json(await I.checkForApp((req.body ?? {}) as Record<string, unknown>)); } catch (e) { res.status(400).json({ error: (e as Error).message }); } });
 router.post('/quote', async (req, res) => { try { const text = await I.importQuote((req.body ?? {}) as Record<string, unknown>); if (!text.startsWith('✅')) throw new Error(text.replace(/^\S+\s*/, '')); res.json({ text }); } catch (e) { res.status(400).json({ error: (e as Error).message }); } });
@@ -23,5 +23,5 @@ router.post('/:id/line', act(I.saveLine));
 router.post('/:id/pay', act(I.savePay));
 router.post('/:id/doc', act((id, b) => I.saveDoc(id, String(b['k'] ?? ''), b['on'] === true)));
 router.delete('/:id', act(id => I.deleteOrder(id)));
-router.get('/:id/message', async (req, res) => { try { const o = (await I.orders()).find(x => x.id === req.params['id']); if (!o) throw new Error('Dossier introuvable.'); res.json({ text: I.clientMessage(o) }); } catch (e) { res.status(400).json({ error: (e as Error).message }); } });
+router.get('/:id/message', async (req, res) => { try { const o = (await I.orders()).find(x => x.id === req.params['id']); if (!o) throw new Error('Dossier introuvable.'); res.json({ text: I.clientMessage(o, String(req.query['k'] ?? ''), await I.privOf(o.id)) }); } catch (e) { res.status(400).json({ error: (e as Error).message }); } });
 export default router;

@@ -16,7 +16,7 @@ const pdfSafe = (t: string) => t.replace(/\s*(→|->|⇒)\s*/g, ' – ').replace
 const sym = (c: string) => (c === 'EUR' ? 'EUR' : c === 'USD' ? 'USD' : 'DA');
 
 /** opts : texte du bas et nom du total propres à un autre service (importation : la douane est une estimation, rien n'est « tout compris »). */
-function buildQuotePDF(clientName: string, lines: Line[], ref: string, brand: BrandInfo, logo: Buffer | null, opts: { note?: string; total?: string; days?: number } = {}): Promise<Buffer> {
+function buildQuotePDF(clientName: string, lines: Line[], ref: string, brand: BrandInfo, logo: Buffer | null, opts: { note?: string; total?: string; days?: number; sections?: Array<{ h: string; items: string[] }>; sign?: boolean } = {}): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: 'A4', margins: { top: 0, bottom: 50, left: 50, right: 50 } });
     const chunks: Buffer[] = [];
@@ -90,6 +90,26 @@ function buildQuotePDF(clientName: string, lines: Line[], ref: string, brand: Br
       opts.note ?? 'Devis valable 7 jours. Pour confirmer, répondez simplement sur WhatsApp : nous vous envoyons ensuite votre bon de réservation. '
       + 'Prix tout compris pour les prestations listées ci-dessus.',
       X, y, { width: W, lineGap: 2 });
+    y = doc.y + 18;
+
+    // Deux colonnes : ce que comprend le service, les étapes ; puis l'accord à signer. Seulement s'il reste la place.
+    const floor = doc.page.height - 75, col = (W - 24) / 2, high = (x: { h: string; items: string[] }) => { doc.font('Helvetica').fontSize(9.5); return 22 + x.items.reduce((t, i) => t + doc.heightOfString(pdfSafe(i), { width: col - 14 }) + 6, 0); };
+    if (opts.sections?.length) {
+      const h = Math.max(...opts.sections.slice(0, 2).map(high));
+      if (y + h < floor) {
+        opts.sections.slice(0, 2).forEach((s, n) => {
+          const cx = X + n * (col + 24); let cy = y;
+          doc.font('Helvetica-Bold').fontSize(11).fillColor(INK).text(pdfSafe(s.h), cx, cy, { width: col }); cy += 20;
+          for (const i of s.items) { doc.circle(cx + 3, cy + 5, 2).fill(GOLD); doc.font('Helvetica').fontSize(9.5).fillColor('#444').text(pdfSafe(i), cx + 14, cy, { width: col - 14 }); cy = doc.y + 6; }
+        });
+        y += h + 16;
+      }
+    }
+    if (opts.sign && y + 78 < floor) {
+      doc.roundedRect(X, y, W, 74, 8).lineWidth(1).stroke('#d9d9de');
+      doc.font('Helvetica-Bold').fontSize(9.5).fillColor(INK).text('Bon pour accord', X + 16, y + 12);
+      doc.font('Helvetica').fontSize(9).fillColor(SUB).text('Date :', X + 16, y + 34).text('Signature du client :', X + W / 2, y + 12);
+    }
 
     // pas de marge basse pour le pied de page, sinon pdfkit ouvre des pages blanches
     doc.page.margins.bottom = 0;

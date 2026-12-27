@@ -1,3 +1,9 @@
+## 2026-12-27 (16) — Importation : prix de service habituel
+- Le prix habituel par voiture (privé, `import:rates`) remplit le devis, le calcul et la vérification ; un prix écrit pour un client passe avant. App v453, action `prix_service`.
+- Devis PDF d'importation : ce que comprend le service, les étapes, « Bon pour accord ». Il est noté dans le dossier du client ; sans paiement ni achat 3 jours après, l'app le signale.
+- App : « Demander les papiers au client » et « Relancer pour le devis » (messages prêts, rien ne part seul).
+- Site : page de suivi plus lisible, avancement et papiers à préparer ; bouton « Envoyer ce calcul sur WhatsApp ».
+
 ## 2026-12-27 (15) — La loi d'importation se met à jour toute seule, pages importation « pro », pubs en lettres
 - **`import-law.ts`** (tous les jours à 9 h 25) : presse algérienne et Google Actualités ; l'IA ne lit que les articles nouveaux, le code exige la phrase exacte, le chiffre, une règle en vigueur et 2 journaux différents (ou 1 source officielle). La règle est écrite dans `site_settings.content.import_rules` : site, vérification et devis suivent. Message Telegram à chaque nouvelle loi, bouton « Remets l'ancienne règle ». Une seule source : le site prévient, Kouider choisit.
 - **Outil `importation`** : actions `loi`, `loi_appliquer`, `loi_ignorer`, `loi_annuler`. Une pub qui dit une règle dépassée n'est plus publiée.

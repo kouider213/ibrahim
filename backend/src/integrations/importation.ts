@@ -18,6 +18,7 @@ export interface Priv {
   vin?: string; firstReg?: string; cc?: number;
   regime?: 'moins3' | 'ccr'; resident?: boolean | null; first3y?: boolean | null;
   stage?: string; stageAt?: string; note?: string;
+  quote?: { no: string; d: string; total: number };   // dernier devis fait pour ce dossier
 }
 export interface Order { id: string; ref: string; status: string; client: string; phone: string; email: string; city: string; brand: string; model: string; year: number | null; fuel: string; budget: number | null; currency: string; country: string; deadline: string; photos: string[]; notesClient: string; created: string }
 export interface Alert { level: 'bad' | 'warn'; text: string }
@@ -40,7 +41,7 @@ const DOC_KEYS = new Set(DOCS.map(d => d.k));
 const BEFORE = ['identite', 'residence', 'facture', 'cartegrise', 'bonetat', 'bl'];
 
 // ── Réglages : taux indicatifs + taux de change ──
-export interface Rates { petit: number; gros: number; electrique: number; utilitaire: number; square?: number; checked: string }
+export interface Rates { petit: number; gros: number; electrique: number; utilitaire: number; square?: number; service?: number; checked: string }   // service = son prix habituel par voiture (privé, jamais dans le code)
 export const DEFAULT_RATES: Rates = { petit: 19.62, gros: 121.06, electrique: 11.42, utilitaire: 13.66, checked: '2026-12-26' };
 const K = 'import:private', KR = 'import:rates';
 export async function getImportRates(): Promise<Rates> { const v = await kvGetStrict(KR); return { ...DEFAULT_RATES, ...(v ? JSON.parse(v) as Partial<Rates> : {}) }; }
@@ -48,7 +49,8 @@ export async function saveImportRates(b: Record<string, unknown>): Promise<Rates
   const r = await getImportRates();
   for (const k of ['petit', 'gros', 'electrique', 'utilitaire'] as const) if (b[k] !== undefined) { const n = num(b[k]); if (n < 0 || n > 400) throw new Error('Un taux est entre 0 et 400 %.'); r[k] = n; }
   if (b['square'] !== undefined) { const n = b['square'] === '' || b['square'] === null ? 0 : num(b['square']); if (n && (n < 50 || n > 1000)) throw new Error('Taux de l\'euro : entre 50 et 1000 DA.'); r.square = n || undefined; }
-  r.checked = localNow().date;
+  if (b['service'] !== undefined) r.service = b['service'] === '' || b['service'] === null ? undefined : amount(b['service']);
+  if (['petit', 'gros', 'electrique', 'utilitaire'].some(k => b[k] !== undefined)) r.checked = localNow().date;
   await kvSet(KR, JSON.stringify(r)); return r;
 }
 /** Taux de l'euro : au square (nos comptes) et officiel (la douane). null = inconnu, jamais inventé. */
@@ -104,6 +106,7 @@ export function alertsOf(o: Order, p: Priv, m: Money, today: string): Alert[] {
       if (miss.length) warn(`À vérifier avant de payer : ${miss.join(', ')}`);
     }
   }
+  if (st < 3 && p.quote && !m.received && days(p.quote.d, today) >= 3) warn(`Devis du ${fr(p.quote.d)} sans réponse notée : relance le client`);
   if (st >= 3 && m.price != null && !m.received) bad('Voiture achetée, aucun paiement du client noté');
   if (st >= 3 && m.price == null && o.status !== 'DELIVERED') warn('Prix du client pas encore noté');
   if (m.margin != null && m.margin < 0) bad(`Tu perds ${-m.margin} € sur ce dossier`);
@@ -118,6 +121,8 @@ export function alertsOf(o: Order, p: Priv, m: Money, today: string): Alert[] {
   if (max && since > max) warn(`${STAGE_FR[o.status]} depuis ${since} jours`);
   return m.noRate ? [...out, { level: 'warn', text: 'Taux du dinar inconnu : les montants en DA ne sont pas comptés' }] : out;
 }
+/** Le prix écrit pour ce client, sinon son prix habituel. */
+export const serviceOf = (v: unknown, r: Rates): unknown => (S(v) ? v : r.service);
 export interface CalcIn { price?: unknown; transport?: unknown; service?: unknown; engine?: unknown }
 export type Engine = 'petit' | 'gros' | 'electrique' | 'utilitaire';
 export interface Calc { base: number; pct: number; dutyDzd: number | null; duty: number; total: number; totalDzd: number | null; square: number | null; official: number | null }
@@ -142,6 +147,7 @@ export async function orders(): Promise<Order[]> {
   return (data as Array<Record<string, unknown>>).map(order);
 }
 async function privAll(): Promise<Record<string, Priv>> { const v = await kvGetStrict(K); return v ? JSON.parse(v) as Record<string, Priv> : {}; }
+export const privOf = async (id: string): Promise<Priv> => ({ ...empty(), ...(await privAll())[id] });
 let chain: Promise<unknown> = Promise.resolve();
 /** Une écriture à la fois ; lecture ratée = rien n'est écrit. */
 function change(id: string, f: (p: Priv) => void): Promise<Priv> {
@@ -209,17 +215,30 @@ export const quoteNote = (hasTransport: boolean, ccr: boolean): string => "Devis
 /** Vérification d'une annonce pour la page de l'app : les réponses, et le coût rendu si le prix est donné. */
 export async function checkForApp(b: Record<string, unknown>) {
   const l = await loadLaw(), k = checkAd(b as AdIn, localNow().date), r = await getImportRates();
-  return { ...k, checked: l.checked, calc: S(b['price']) && b['engine'] ? calc({ price: b['price'], transport: b['transport'], service: b['service'], engine: b['engine'] }, r, await euro(r)) : null };
+  return { ...k, checked: l.checked, calc: S(b['price']) && b['engine'] ? calc({ price: b['price'], transport: b['transport'], service: serviceOf(b['service'], r), engine: b['engine'] }, r, await euro(r)) : null };
+}
+/** Ce que comprend le service et les étapes, imprimés sur le devis. Rien qui promette une date ou une place en douane. */
+export const SECTIONS = (ccr: boolean) => [
+  { h: 'Notre service comprend', items: ['La recherche de la voiture en Europe, ou le contrôle de votre annonce', 'Le contrôle du vendeur, du numéro de châssis et des papiers', `La vérification de vos droits${ccr ? ' avec votre CCR' : ''} avant l'achat`, "L'organisation du transport jusqu'à Oran", 'La préparation des papiers pour la douane', 'Un lien pour suivre chaque étape en ligne'] },
+  { h: 'Les étapes', items: ['Vous signez ce devis', 'Nous trouvons la voiture et vous envoyons photos et papiers', 'Vous validez, puis la voiture est achetée à votre nom', 'Elle prend le bateau', 'Le transitaire fait la douane avec vous', 'Vous récupérez vos clés à Oran'] },
+];
+/** Le dossier de ce devis : celui de la page, sinon le seul dossier ouvert au nom de ce client. */
+async function orderOf(input: Record<string, unknown>, client: string): Promise<Order | null> {
+  const all = await orders().catch(() => [] as Order[]), id = S(input['order']); if (id) return all.find(o => o.id === id) ?? null;
+  const same = all.filter(o => !['DELIVERED', 'CANCELLED'].includes(o.status) && o.client.toLowerCase() === client.toLowerCase()); return same.length === 1 ? same[0]! : null;
 }
 export async function importQuote(input: Record<string, unknown>): Promise<string> {
   const client = S(input['client']); if (!client) return '❌ Au nom de quel client ?';
   const r = await getImportRates(), ccr = input['regime'] === 'ccr';
   if (!ccr && !input['moteur']) return '❌ Quel moteur : 1,8 litre ou moins, plus de 1,8 litre, ou électrique ? La douane en dépend.';
-  const car = [input['marque'], input['modele'], input['annee']].map(S).filter(Boolean).join(' '), lines = quoteLines({ price: input['prix'], transport: input['transport'], service: input['service'], engine: input['moteur'], voiture: car, regime: input['regime'] }, r);
+  const car = [input['marque'], input['modele'], input['annee']].map(S).filter(Boolean).join(' '), lines = quoteLines({ price: input['prix'], transport: input['transport'], service: serviceOf(input['service'], r), engine: input['moteur'], voiture: car, regime: input['regime'] }, r);
   const [{ buildQuotePDF }, { getBrandInfo }, { fetchLogoBuffer }, { nextQuoteNo }] = await Promise.all([import('../api/routes/quote.js'), import('./brand-info.js'), import('../api/routes/reservation-voucher.js'), import('./company.js')]);
-  const ref = await nextQuoteNo(), pdf = await buildQuotePDF(client, lines, ref, await getBrandInfo(), await fetchLogoBuffer(), { note: quoteNote(lines.some(l => l.label.startsWith('Transport')), ccr), total: 'TOTAL ESTIMÉ' });
+  const ref = await nextQuoteNo(), pdf = await buildQuotePDF(client, lines, ref, await getBrandInfo(), await fetchLogoBuffer(), { note: quoteNote(lines.some(l => l.label.startsWith('Transport')), ccr), total: 'TOTAL ESTIMÉ', sections: SECTIONS(ccr), sign: true });
   const { queueTelegramFile } = await import('../actions/handlers/nexus-relay.js');
   await queueTelegramFile(pdf.toString('base64'), `Devis-importation-${ref}.pdf`, `🚢 Devis importation ${ref} — ${client}${car ? ` — ${car}` : ''}`);
+  const o = await orderOf(input, client), total = lines.reduce((t, l) => t + l.amount, 0);
+  // Le devis est noté dans son dossier (relance après 3 jours) ; « Client paie » prend ton service s'il était vide
+  if (o) await change(o.id, p => { p.quote = { no: ref, d: localNow().date, total }; if (!p.price) { p.price = lines.at(-1)!.amount; p.priceCur = 'EUR'; } }).catch(e => console.warn('[import] devis non noté :', e));
   return `✅ Devis ${ref} envoyé sur ton Telegram :\n${lines.map(l => `• ${l.label.replace(/ \(.*\)/, '')} : ${eur(l.amount)}`).join('\n')}\nTotal estimé : ${eur(lines.reduce((t, l) => t + l.amount, 0))}. Relis-le avant de l'envoyer au client. Rien n'est parti chez lui.`;
 }
 
@@ -265,7 +284,15 @@ export async function deleteOrder(id: string): Promise<void> {
 }
 export const carName = (o: Order) => [o.brand, o.model, o.year].filter(Boolean).join(' ') || 'Voiture à trouver';
 /** Message prêt pour le client : l'étape et son lien de suivi, jamais une date promise. */
-export function clientMessage(o: Order): string {
+export function clientMessage(o: Order, kind = '', p: Priv = empty()): string {
+  const hi = `Bonjour ${o.client.split(' ')[0] || ''}, ici FIK Conciergerie.`.replace('Bonjour ,', 'Bonjour,');
+  if (kind === 'papiers') {
+    // seulement ce que le CLIENT peut donner, pas les papiers du bateau ou de la douane
+    const ask = DOCS.filter(d => ['identite', 'residence', 'facture', 'cartegrise', 'bonetat'].includes(d.k) && !(d.k === 'residence' && p.regime === 'ccr') && !p.docs.includes(d.k));
+    if (!ask.length) throw new Error('Tu as déjà tous les papiers du client.');
+    return `${hi} Pour avancer sur ${carName(o)}, il nous manque :\n${ask.map(d => `- ${d.label}${d.k === 'bonetat' ? ' (de moins de 3 mois à la douane)' : ''}`).join('\n')}\nVous pouvez nous envoyer une photo bien lisible de chaque papier ici. Merci !`;
+  }
+  if (kind === 'relance') return `${hi} Avez-vous pu lire notre devis${p.quote ? ` du ${fr(p.quote.d)}` : ''} pour ${carName(o)} ? Si vous avez une question sur le prix, la douane ou les papiers, je vous réponds ici.`;
   const t: Record<string, string> = { REQUESTED: 'votre demande est bien enregistrée', SEARCHING: 'nous cherchons votre voiture', FOUND: 'nous avons trouvé une voiture qui correspond', PURCHASED: 'votre voiture est achetée, nous préparons le transport', SHIPPING: "votre voiture est en route vers l'Algérie", CUSTOMS: 'votre voiture est au dédouanement', READY: 'votre voiture est prête', DELIVERED: 'merci pour votre confiance', CANCELLED: 'votre commande est annulée' };
   return `Bonjour ${o.client.split(' ')[0] || ''}, ici FIK Conciergerie. ${carName(o)} : ${t[o.status] ?? 'votre dossier avance'}.\nVotre suivi : ${SITE}/suivi-import/${o.ref}`.replace('Bonjour ,', 'Bonjour,');
 }
@@ -292,6 +319,7 @@ export function fiche(o: View): string {
   const p = o.priv, m = o.money;
   return [`🚢 ${carName(o)} · ${o.client || '?'} · ${o.ref}`, `Étape : ${STAGE_FR[o.status] ?? o.status}${o.country ? ` · ${o.country}` : ''}`,
     m.price != null || m.cost ? `Client paie ${eur(m.price)} · coûts ${eur(m.cost)} · ta marge ${eur(m.margin)} · reçu ${eur(m.received)} · reste ${eur(m.due)}` : 'Prix et coûts pas encore notés',
+    p.quote ? `Devis ${p.quote.no} du ${fr(p.quote.d)} : ${eur(p.quote.total)}` : '',
     p.lines.length ? `Coûts : ${p.lines.map(l => `${l.label} ${l.amount.toLocaleString('fr-FR')} ${l.cur === 'EUR' ? '€' : 'DA'}${l.direct ? ' (payé par le client)' : l.paid ? ' (payé)' : ''}`).join(' ; ')}` : '',
     p.eta || p.company ? `Transport : ${[p.company, p.from && p.to ? `${p.from} → ${p.to}` : p.to, p.eta && `arrivée le ${fr(p.eta)}`].filter(Boolean).join(' · ')}` : '',
     o.limit ? `Limite d'âge pour la douane : ${fr(o.limit)}` : '', `Papiers : ${p.docs.length}/${DOCS.length}`,
@@ -303,14 +331,15 @@ export async function importationTool(input: Record<string, unknown>): Promise<s
     if (a.startsWith('loi')) return await lawTool(a, input);
     await loadLaw();
     if (a === 'regles') return `${lawText(law())}\n\n` + "Règles (vérifiées le 27/12/2026) : moins de 3 ans = réservé aux PARTICULIERS résidant en Algérie, à leur nom, une fois tous les 3 ans, jamais une société. Essence, hybride ou électrique, pas diesel. Âge compté de la 1re immatriculation à la déclaration en douane. Loi de finances 2027 (signée le 20/12/2026, à relire au Journal officiel) : 6 mois de tolérance si la voiture avait moins de 3 ans le jour de l'expédition, avec 3 % des droits en plus par mois. Réductions : 80 % électrique, 50 % jusqu'à 1,8 L, 20 % au-dessus. Revente : 36 mois, sinon rembourser l'avantage (100 %, 66 %, 33 % selon l'année). Retour définitif (CCR) : autre régime, moins de 5 ans. FIK importe seulement d'EUROPE jusqu'à Oran pour le moment (Kouider, 27/12) : pas de Chine, et ne pas pousser l'électrique, peu pratique en Algérie. FIK = accompagnement payé en prestation." + WARN;
+    if (a === 'prix_service') { const r = await saveImportRates({ service: input['service'] ?? input['montant'] }); return `✅ Ton prix par voiture importée : ${eur(r.service ?? null)}. Les prochains devis le prennent, sauf si tu en dis un autre.`; }
     if (a === 'devis') return await importQuote(input);
     if (a === 'verifier') {
       const k = checkAd(input as AdIn, localNow().date), r = await getImportRates();
-      let cost = ''; if (S(input['prix']) && input['moteur']) { const c = calc({ price: input['prix'], transport: input['transport'], service: input['service'], engine: input['moteur'] }, r, await euro(r)); cost = `\n💶 Rendue à Oran ≈ ${eur(c.total)}, dont douane ≈ ${eur(c.duty)} (${c.pct} %)${S(input['transport']) ? '' : ', transport non compté'}`; }
+      let cost = ''; if (S(input['prix']) && input['moteur']) { const c = calc({ price: input['prix'], transport: input['transport'], service: serviceOf(input['service'], r), engine: input['moteur'] }, r, await euro(r)); cost = `\n💶 Rendue à Oran ≈ ${eur(c.total)}, dont douane ≈ ${eur(c.duty)} (${c.pct} %)${S(input['transport']) ? '' : ', transport non compté'}`; }
       return `${k.ok === true ? '✅ Importable' : k.ok === false ? '⛔ À ne pas acheter pour ce client' : '🟠 Pas encore sûr : il manque des réponses'}\n${k.lines.join('\n')}${cost}${WARN}`;
     }
     if (a === 'calcul') {
-      const r = await getImportRates(), c = calc({ price: input['prix'], transport: input['transport'], service: input['service'], engine: input['moteur'] }, r, await euro(r));
+      const r = await getImportRates(), c = calc({ price: input['prix'], transport: input['transport'], service: serviceOf(input['service'], r), engine: input['moteur'] }, r, await euro(r));
       return `🧮 Voiture + transport ${eur(c.base)}\nDouane ≈ ${c.pct} %${c.dutyDzd ? ` = ${c.dutyDzd.toLocaleString('fr-FR')} DA` : ''}, soit ${eur(c.duty)}${c.square ? ` au square (${c.square} DA)` : ''}\nTotal ≈ ${eur(c.total)}${c.totalDzd ? ` (${c.totalDzd.toLocaleString('fr-FR')} DA)` : ''}${WARN}`;
     }
     if (a === 'creer') { const r = await createOrder({ client_name: input['client'], client_phone: input['telephone'], client_email: input['email'], vehicle_brand: input['marque'], vehicle_model: input['modele'], vehicle_year: input['annee'], vehicle_fuel: input['carburant'], country_origin: input['pays'], budget: input['budget'] }); return `✅ Commande ${r.ref} créée. Suivi du client : ${SITE}/suivi-import/${r.ref}`; }
