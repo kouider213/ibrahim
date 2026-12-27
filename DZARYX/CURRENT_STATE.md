@@ -6,6 +6,9 @@
 
 ---
 
+## ⚡ Session 2026-12-27 (5) — Style photo du site (v447)
+`cloud:photo` (agent.py) → `car_studio.py`. Rien ne change sur le site sans son choix. Seules nos images (Cloudinary, Supabase) sont relues par le serveur.
+
 ## ⚡ Session 2026-12-27 (4) — Mon année, malade, traductions du site (v446)
 FORME « Mon année » (20/12 → 31/01) ; `sickOn()` fait foi dans Santé, Repas et les jours maison ; site : `lib/auto-dict.js` à compléter à chaque nouvelle phrase SEO.
 

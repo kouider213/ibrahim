@@ -598,6 +598,33 @@ async def on_pubmg(d):
     return {'ok': True}
 
 
+_photo_lock = asyncio.Lock()
+
+
+@sio.on('cloud:photo', namespace=NS)
+@safe
+async def on_photo(d):
+    """27/12 : photo d'une voiture → même voiture sur le fond studio du site (car_studio.py) ; une à la fois (≈ 850 Mo, 7 s)."""
+    import tempfile
+    style = 'lumiere' if d.get('style') == 'lumiere' else 'studio'
+    async with _photo_lock:
+        with tempfile.TemporaryDirectory(prefix='photo-') as t:
+            a, b = Path(t) / 'in.img', Path(t) / 'out.jpg'
+            a.write_bytes(base64.b64decode(d.get('b64', '')))
+            p = await asyncio.create_subprocess_exec('nice', '-n', '10', '/root/.car-studio-venv/bin/python', str(ROOT / 'cloudpc' / 'car_studio.py'), str(a), str(b), style,
+                                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            try:
+                out, err = await asyncio.wait_for(p.communicate(), 50)
+            except asyncio.TimeoutError:
+                p.kill()
+                return {'ok': False, 'error': 'Trop long, réessaie.'}
+            r = json.loads((out.decode().strip().splitlines() or ['{}'])[-1])
+            if not r.get('ok'):
+                log.warning('photo : %s %s', r, err.decode()[-300:])
+                return {'ok': False, 'error': r.get('error') or 'Photo impossible à préparer.'}
+            return {'ok': True, 'b64': base64.b64encode(b.read_bytes()).decode(), 'style': r.get('style'), 'warn': r.get('warn')}
+
+
 _face = None
 
 

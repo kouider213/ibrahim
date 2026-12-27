@@ -7,12 +7,9 @@ import { createPortal } from 'react-dom';
 import { business } from '../../services/api.ts';
 import { T, tone, Sheet, Btn, Empty } from './Kit.tsx';
 import { Ico } from './Icon.tsx';
+import PhotoChoice, { shrinkPhoto, type Choice } from './PhotoChoice.tsx';
 
 export type GalleryKind = 'car' | 'property' | 'sale';
-
-const readFiles = (files: File[]) => Promise.all(files.map(f => new Promise<string>((res, rej) => {
-  const r = new FileReader(); r.onloadend = () => res(r.result as string); r.onerror = rej; r.readAsDataURL(f);
-})));
 
 /** Enregistre une photo : feuille de partage du téléphone (« Enregistrer l'image ») sinon téléchargement. */
 async function savePhoto(url: string, name: string): Promise<void> {
@@ -56,17 +53,30 @@ export default function PhotoGallery({ kind, id, name, onClose, onChanged, fixed
   };
   useEffect(() => { void load(); }, [kind, id]);  // eslint-disable-line react-hooks/exhaustive-deps
 
+  // 27/12 : il choisit entre sa photo et la version « style du site » avant que ça parte en ligne
+  const [choice, setChoice] = useState<{ online: boolean; items: Choice[] } | null>(null);
   const add = async (files: File[]) => {
     if (!files.length) return;
     setBusy('add');
+    try { const items: Choice[] = []; for (const f of files.slice(0, 15)) items.push({ src: await shrinkPhoto(f), use: 'mine' }); setChoice({ online: false, items }); }
+    catch { flash('❌ Photo illisible, essaie avec une autre'); }
+    finally { setBusy(''); }
+  };
+  const publish = async () => {
+    if (!choice) return;
+    setBusy('add');
     try {
-      const imgs = await readFiles(files.slice(0, 15));
-      if (kind === 'car') await business.addCarPhotos(name, imgs);
-      else if (kind === 'property') await business.addPropertyPhotos(id, imgs);
-      else await business.addVehicleSalePhotos(id, imgs);
-      flash(`✅ ${imgs.length} photo${imgs.length > 1 ? 's' : ''} ajoutée${imgs.length > 1 ? 's' : ''} — en ligne sur le site`);
-      await load(); onChanged?.();
-    } catch { flash('❌ Échec de l\'envoi des photos'); }
+      if (choice.online) {
+        const c = choice.items[0]!; await business.useStyledPhoto(kind, id, c.src, c.styled!); flash('✅ Photo changée sur le site');
+      } else {
+        const imgs = choice.items.map(c => c.use === 'styled' && c.styled ? c.styled : c.src);
+        if (kind === 'car') await business.addCarPhotos(name, imgs, id);
+        else if (kind === 'property') await business.addPropertyPhotos(id, imgs);
+        else await business.addVehicleSalePhotos(id, imgs);
+        flash(`✅ ${imgs.length} photo${imgs.length > 1 ? 's' : ''} ajoutée${imgs.length > 1 ? 's' : ''} — en ligne sur le site`);
+      }
+      setChoice(null); await load(); onChanged?.();
+    } catch { flash('❌ Échec de l\'envoi, tes photos sont toujours là : réessaie'); }
     finally { setBusy(''); }
   };
 
@@ -105,12 +115,12 @@ export default function PhotoGallery({ kind, id, name, onClose, onChanged, fixed
   return (
     <Sheet
       fixed={fixed} z={fixed ? 1300 : 70}
-      title={`Photos · ${name}`}
-      subtitle={loading ? 'Chargement…' : `${photos.length} photo${photos.length > 1 ? 's' : ''} · ⭐ = photo principale sur le site`}
+      title={choice ? 'Quelle photo ?' : `Photos · ${name}`}
+      subtitle={choice ? name : loading ? 'Chargement…' : `${photos.length} photo${photos.length > 1 ? 's' : ''} · ⭐ = photo principale sur le site`}
       onClose={onClose}
-      footer={<>
+      footer={choice ? undefined : <>
         <Btn onClick={() => void toTelegram()} disabled={!photos.length || busy === 'tg'} style={{ flex: 1 }}>{busy === 'tg' ? 'Envoi…' : '✈️ Telegram'}</Btn>
-        <Btn variant="primary" onClick={() => fileRef.current?.click()} disabled={busy === 'add'} style={{ flex: 1.4 }}>{busy === 'add' ? 'Envoi…' : '＋ Ajouter des photos'}</Btn>
+        <Btn variant="primary" onClick={() => fileRef.current?.click()} disabled={busy === 'add'} style={{ flex: 1.4 }}>{busy === 'add' ? 'Lecture…' : '＋ Ajouter des photos'}</Btn>
       </>}
     >
       <input ref={fileRef} type="file" accept="image/*" multiple style={{ display: 'none' }}
@@ -118,7 +128,8 @@ export default function PhotoGallery({ kind, id, name, onClose, onChanged, fixed
 
       {note && <div style={{ marginBottom: 12, padding: '11px 13px', borderRadius: 13, fontSize: 14, fontWeight: 600, color: T.text, background: tone(note.startsWith('❌') ? T.bad : T.ok, 0.12), border: `1px solid ${tone(note.startsWith('❌') ? T.bad : T.ok, 0.35)}` }}>{note}</div>}
 
-      {loading ? (
+      {choice ? <PhotoChoice kind={kind} items={choice.items} online={choice.online} busy={busy === 'add'} onCancel={() => setChoice(null)} onPublish={() => void publish()}
+        setItems={f => setChoice(c => c && { ...c, items: f(c.items) })} /> : loading ? (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 8 }}>
           {Array.from({ length: 6 }).map((_, i) => <div key={i} style={{ paddingTop: '100%', borderRadius: 12, background: T.surface2, opacity: 0.6 }} />)}
         </div>
@@ -151,6 +162,9 @@ export default function PhotoGallery({ kind, id, name, onClose, onChanged, fixed
               <button onClick={e => { e.stopPropagation(); go(-1); }} aria-label="Précédente" style={navBtn('left')}>‹</button>
               <button onClick={e => { e.stopPropagation(); go(1); }} aria-label="Suivante" style={navBtn('right')}>›</button>
             </>}
+          </div>
+          <div onClick={e => e.stopPropagation()} style={{ padding: '12px 14px 0' }}>
+            <Btn variant="primary" disabled={!!busy} onClick={() => { const src = photos[view]!; setView(null); setChoice({ online: true, items: [{ src, use: 'mine' }] }); }} style={{ width: '100%' }}>{kind === 'property' ? 'Éclaircir la photo' : 'Mettre dans le style du site'}</Btn>
           </div>
           <div onClick={e => e.stopPropagation()} style={{ display: 'flex', gap: 8, padding: '12px 14px calc(16px + env(safe-area-inset-bottom))' }}>
             <Btn onClick={() => void savePhoto(photos[view], name)} style={{ flex: 1 }}><Ico e="⬇️" />Enregistrer</Btn>

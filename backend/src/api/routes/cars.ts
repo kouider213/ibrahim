@@ -23,21 +23,22 @@ const router = Router();
 const photosSchema = z.object({
   message:  z.string().optional().default(''),
   car_name: z.string().optional(),
+  car_id:   z.string().uuid().optional(),   // 27/12 : deux voitures du même nom → les photos allaient sur la première
   images:   z.array(z.string().min(10)).min(1).max(15),
 });
 router.post('/photos', requireMobileAuth, async (req, res) => {
   const parsed = photosSchema.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: 'Invalid request' }); return; }
-  const { message, car_name, images } = parsed.data;
+  const { message, car_name, car_id, images } = parsed.data;
   try {
     const { data: cars } = await supabase.from('cars').select('id, name, image_url');
     const list = (cars ?? []) as { id: string; name: string; image_url: string | null }[];
     const hint = (car_name ?? message).toLowerCase();
     const sorted = [...list].sort((a, b) => b.name.length - a.name.length);
     // 1) nom complet présent dans le message → match direct
-    let car = sorted.find(c => c.name && hint.includes(c.name.toLowerCase())) ?? null;
+    let car = car_id ? list.find(c => c.id === car_id) ?? null : sorted.find(c => c.name && hint.includes(c.name.toLowerCase())) ?? null;
     // 2) sinon score = nb de tokens distinctifs (≥3 lettres) du nom présents dans le message
-    if (!car) {
+    if (!car && !car_id) {
       let best: { car: typeof list[number]; score: number } | null = null;
       for (const c of sorted) {
         if (!c.name) continue;
@@ -95,6 +96,24 @@ router.post('/session-photos', requireMobileAuth, async (req, res) => {
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
   }
+});
+
+// ── « Ma photo ou le style du site ? » (27/12) ───────────────────────────────
+// POST /api/cars/style-photo { kind, image: base64 | adresse du site } → { image, style, warn } : rien n'est publié
+router.post('/style-photo', requireMobileAuth, async (req, res) => {
+  const b = req.body as { kind?: string; image?: string };
+  if (typeof b.image !== 'string' || b.image.length < 20) { res.status(400).json({ error: 'Photo manquante.' }); return; }
+  const m = await import('../../integrations/photo-style.js');
+  try { const r = await m.stylePhoto(b.image, m.styleFor(m.kindOf(b.kind))); res.json({ image: `data:image/jpeg;base64,${r.b64}`, style: r.style, warn: r.warn }); }
+  catch (err) { res.status(422).json({ error: err instanceof Error ? err.message : String(err) }); }
+});
+// POST /api/cars/style-photo/use { kind, id, url, image } → remplace cette photo de l'annonce par la version préparée
+router.post('/style-photo/use', requireMobileAuth, async (req, res) => {
+  const b = req.body as { kind?: string; id?: string; url?: string; image?: string };
+  const m = await import('../../integrations/photo-style.js'), kind = m.kindOf(b.kind);
+  if (!/^[0-9a-f-]{36}$/i.test(String(b.id)) || !b.url || !b.image?.startsWith('data:image/jpeg;base64,')) { res.status(400).json({ error: 'Demande incomplète.' }); return; }
+  try { const url = await m.uploadStyled(kind, b.id!, b.image); await m.swapPhoto(kind, b.id!, b.url, url); res.json({ ok: true, url }); }
+  catch (err) { res.status(500).json({ error: err instanceof Error ? err.message : String(err) }); }
 });
 
 // ── Galerie photos (voiture, bien, voiture à vendre) ─────────────────────────

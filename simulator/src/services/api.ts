@@ -1410,8 +1410,13 @@ export const business = {
   updateCar: (id: string, data: Record<string, unknown>) =>
     apiFetch<{ car: Car }>(`/api/cars/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(data) }),
 
-  addCarPhotos: (carName: string, images: string[]) =>
-    apiFetch<{ text: string; count?: number; car?: string }>('/api/cars/photos', { method: 'POST', body: JSON.stringify({ car_name: carName, images }) }),
+  addCarPhotos: (carName: string, images: string[], carId?: string) =>
+    apiFetch<{ text: string; count?: number; car?: string }>('/api/cars/photos', { method: 'POST', body: JSON.stringify({ car_name: carName, images, ...(carId ? { car_id: carId } : {}) }) }),
+  // 27/12 : la même photo dans le style du site (rien n'est publié), puis remplacement si c'est son choix
+  stylePhoto: (kind: 'car' | 'property' | 'sale', image: string) =>
+    apiFetch<{ image: string; style: 'studio' | 'lumiere'; warn: string | null }>('/api/cars/style-photo', { method: 'POST', body: JSON.stringify({ kind, image }) }),
+  useStyledPhoto: (kind: 'car' | 'property' | 'sale', id: string, url: string, image: string) =>
+    apiFetch<{ ok: boolean; url: string }>('/api/cars/style-photo/use', { method: 'POST', body: JSON.stringify({ kind, id, url, image }) }),
   // Galerie : photos d'une voiture du parc (1re = photo principale du site), suppression, photo principale
   carPhotos: (id: string) =>
     apiFetch<{ photos: Array<{ url: string; position: number }>; cover: string | null }>(`/api/cars/${encodeURIComponent(id)}/photos`),

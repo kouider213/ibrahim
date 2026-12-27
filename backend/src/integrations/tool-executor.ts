@@ -6169,6 +6169,7 @@ async function createPropertyTool(input: Record<string, unknown>, sessionId?: st
   const cur = row.currency === 'DZD' ? 'DA' : '€';
   const suffix = transaction === 'location' ? (row.price_type === 'jour' ? '/jour' : '/mois') : '';
   const nPhotos = await attachSessionPhotos(sessionId, { photoTable: 'property_photos', fk: 'property_id', ownerId: (data as any).id, mainTable: 'properties' });
+  if (nPhotos > 0) (await import('./photo-style.js')).offerAfterAdd('property', (data as any).id);
   const photoNote = nPhotos > 0 ? ` 📸 ${nPhotos} photo(s) attachée(s).` : ' Joins des photos dans le chat ou ajoute via l\'admin.';
   return `✅ Bien ajouté sur le site : "${(data as any).title}" — ${transaction === 'vente' ? 'à vendre' : 'à louer'} à ${row.city} · ${Number(price).toLocaleString()} ${cur}${suffix}. Visible sur fikconciergerie.com.${photoNote}`;
 }
@@ -6192,6 +6193,7 @@ async function addVehicleForSaleTool(input: Record<string, unknown>, sessionId?:
   if (error) return `❌ Erreur ajout voiture à vendre: ${error.message}`;
   const cur = row.currency === 'DZD' ? 'DA' : '€';
   const nPhotos = await attachSessionPhotos(sessionId, { photoTable: 'vehicle_sale_photos', fk: 'vehicle_id', ownerId: (data as any).id, mainTable: 'vehicles_for_sale' });
+  if (nPhotos > 0) (await import('./photo-style.js')).offerAfterAdd('sale', (data as any).id);
   const photoNote = nPhotos > 0 ? ` 📸 ${nPhotos} photo(s) attachée(s).` : ' Joins des photos dans le chat ou ajoute via l\'admin.';
   return `✅ Voiture à vendre ajoutée sur le site : ${(data as any).brand} ${(data as any).model}${row.year ? ` (${row.year})` : ''} · ${Number(price).toLocaleString()} ${cur}. Visible sur le site.${photoNote}`;
 }
@@ -7441,6 +7443,7 @@ async function addCarTool(input: Record<string, unknown>, sessionId?: string): P
 
   const car = data as { id: string; name: string };
   const nPhotos = await attachSessionPhotos(sessionId, { photoTable: 'car_photos', fk: 'car_id', ownerId: car.id, mainTable: 'cars' });
+  if (nPhotos > 0) (await import('./photo-style.js')).offerAfterAdd('car', car.id);
   return [
     `✅ Véhicule ajouté sur le site Fik Conciergerie`,
     `🚗 ${car.name} (ID: ${car.id})`,

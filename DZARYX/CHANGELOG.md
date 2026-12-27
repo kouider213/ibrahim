@@ -1,3 +1,9 @@
+## 2026-12-27 (5) — « Ma photo ou le style du site », prix du séjour, aperçus de liens (v447)
+- **Photos** (`PhotoChoice.tsx`, `photo-style.ts`, outil `photo_style`, `cloudpc/car_studio.py`) : à l'ajout d'une photo de voiture, la même est préparée sur le fond studio du site ; il voit les deux et choisit avant la mise en ligne. Vraie voiture détourée (isnet + Mask R-CNN pour enlever les voisines), rien d'inventé. Intérieur ou bien immobilier = photo éclaircie. Bouton aussi sur une photo déjà en ligne ; par message, les deux photos arrivent sur Telegram avec deux boutons ; « remets ma photo » revient en arrière.
+- **Corrigé** : les photos d'une voiture partaient sur la première voiture du même nom (`car_id` envoyé). Photos réduites avant l'envoi (15 photos d'iPhone dépassaient la limite).
+- **Serveur** : environnement `/root/.car-studio-venv`, modèles `/root/.rembg/models/{isnet-general-use,maskrcnn}`. Une photo à la fois, environ 850 Mo pendant 7 s.
+- **Site** : prix du séjour selon les dates sur chaque fiche voiture (réservation et WhatsApp déjà remplis) ; un aperçu par voiture et par page quand on partage un lien ; `/ar` et `/en` ouvrent le site.
+
 ## 2026-12-27 (4) — « Mon année », malade = repos partout, site traduit en entier (v446)
 - **FORME › Progrès › Mon année** (`YearStory.tsx`, `GET /api/forme/annee`, Kouider seul) : cartes animées puis image à partager, avec ou sans le poids. Sport seulement. Visible du 20 décembre au 31 janvier.
 - **Malade** : l'onglet Santé proposait encore « Séance maison » alors que Repas le savait malade → `decide({ sick })` et `homeDayPlans()` suivent `sickOn()`.
