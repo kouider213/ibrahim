@@ -1,3 +1,10 @@
+## 2026-12-28 — Pubs plus pro, site plus net, journal allégé
+
+- **Modèles de pubs** (`pubmg/engine.html`) : titres, prix et sous-titres hors des zones cachées par TikTok, première image déjà complète, bouton de fin plus visible.
+- **Bug corrigé** : une pub avec une liste (« zéro dépôt, assurance… ») plantait au rendu, et son texte était blanc sur blanc.
+- **Site** : photo entière des voitures sur téléphone, avis dans la langue du visiteur d'abord, bulle WhatsApp qui s'efface quand on descend, plus de « 500+ clients » ni « 98 % » affichés par défaut.
+- **Journal des tâches** : ménage chaque dimanche à 4 h 20 (`job-log-cleanup.ts`), 30 jours gardés et toujours le dernier passage de chaque tâche.
+
 ## 2026-12-27 (24) — Deux prix au choix : dinars et euros
 
 - **Option par annonce** (voiture à louer, voiture à vendre, bien à louer ou à vendre), éteinte par défaut : le site affiche le vrai prix et, dessous, « ≈ » l'autre monnaie. Aussi sur les totaux de séjour.
