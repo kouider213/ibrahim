@@ -63,22 +63,30 @@ export function dateState(raw: string): 'none' | 'start' | 'full' {
 export const hasDates = (raw: string): boolean => dateState(raw) !== 'none';
 
 // ── Intention ───────────────────────────────────────────────────────────────
-const BOOKING = /\blou(?:er|e|ez)\b|r[ée]serv(?:er|ation|e)\b|\br[ée]sa\b|\blocations?\b|\bdispos?\b|\bdisponib|\bprix\b|\btarifs?\b|\bcombien\b|\bbook(?:ing)?\b|\breserve\b|(?<![a-zà-ÿ])rent(?:al|als|ing)?\b|\bavailab|\bprices?\b|alquil|\bcoches?\b|\bprecios?\b|\bmiet\w+|\bhuren\b|noleggi|\bmacchina|affitt|\balug\w+|\bcarros?\b|\bprezz|\bpreise?\b|\bprijs|kirala|wynaj|аренд|cu[aá]nto|\bn[e]?kri\b|\bnekriw?\b|حجز|أجرة|متاح|سعر|كراء|نكري/i;
+const BOOKING = /\blou(?:er|e|ez)\b|r[ée]serv(?:er|ation|e)\b|\br[ée]sa\b|\blocations?\b|\bdispos?\b|\bvoitur\b|\bjvx\b|\bdisponib|\bprix\b|\btarifs?\b|\bcombien\b|\bbook(?:ing)?\b|\breserve\b|(?<![a-zà-ÿ])rent(?:al|als|ing)?\b|\bavailab|\bprices?\b|alquil|\bcoches?\b|\bprecios?\b|\bmiet\w+|\bhuren\b|noleggi|\bmacchina|affitt|\balug\w+|\bcarros?\b|\bprezz|\bpreise?\b|\bprijs|kirala|wynaj|аренд|cu[aá]nto|\bn[e]?kri\b|\bnekriw?\b|حجز|أجرة|متاح|سعر|كراء|نكري/i;
 export const isBookingRequest = (text: string): boolean => BOOKING.test(text);
 const NO_PROBLEM = /(?:\b(?:pas|aucun|sans|z[ée]ro|no|makach|makanch|machi)\s*(?:de\s+|d'|un\s+|any\s+)?|ماكاش\s*|ما\s?كاين\s*|بلا\s*|ماشي\s*)(?:probl[èe]mes?|problems?|souci|mochkil|مشكل)/gi;
-const COMPLAINT = /probl[èe]me|plainte|r[ée]clamation|\bmauvais|d[ée]çue?\b|remboursement|arnaque|escroquerie|\bproblem|complaint|\bbad\b|disappointed|refund|مشكل|شكوى|راسلتكم|خذلتوني/i;
+const COMPLAINT = /probl[èe]me|plainte|r[ée]clamation|\bmauvais|d[ée]çue?\b|remboursement|arnaque|escroquerie|\bproblem|complaint|\bbad\b|disappointed|refund|مشكل|شكوى|راسلتكم|خذلتوني|(?:r[ée]pond\w*|answer|contest\w+) (?:jamais|never|nunca)|(?:jamais|toujours pas|aucune) (?:de |eu de )?r[ée]ponse|never (?:answer|repl)|voiture (?:[ée]tait )?sale|jour de trop/i;
 // 27/12 : « j'ai peur des arnaques » = un client prudent à rassurer, pas une plainte
 const CAREFUL = /(?:peur|crains?|m[ée]fi\w*|[ée]viter|beaucoup|plein|trop|attention|pas)\s+(?:de\s+|d['’]\s*|des\s+|aux?\s+|les\s+|une\s+)*(?:arnaques?|escroqueries?)|(?:c['’]est|est[- ]ce)\s+(?:pas\s+)?(?:une\s+)?arnaque\s*\?/gi;
 export const isWorried = (text: string): boolean => new RegExp(CAREFUL.source, 'i').test(text) || /(?:c['’]est|vous [êe]tes)\s+(?:du\s+)?(?:s[ée]rieux|fiables?|confiance)\s*\?|es fiable|can i trust|is (?:this|it) (?:a )?(?:scam|legit)|estafa|miedo/i.test(text);
 export const isComplaint = (text: string): boolean => COMPLAINT.test(text.replace(NO_PROBLEM, ' ').replace(CAREFUL, ' '));
+
+/** 29/12 : il est à l'aéroport et ne voit personne → on prévient Kouider tout de suite, comme pour une panne. */
+export const isStranded = (t: string): boolean => /(?:vois|trouve|y a|il n.y a)\s+(?:pas\s+)?(?:personne|pas (?:votre|la) (?:voiture|agent))|(?:personne|nobody|no one|nadie)\s+(?:n['’]est|ne |is here|here|aqu[ií])|je vous (?:attends?|cherche) (?:depuis|toujours|[àa] l)|(?:can'?t|cannot|don'?t) (?:see|find) (?:you|anyone|anybody)|no (?:veo|encuentro) a nadie|makach (?:chi )?7?(?:ed|wa7ed)|ما كاين حد|ما كاش واحد/i.test(t);
+/** Un deuil : on présente d'abord nos condoléances. */
+export const isGrief = (t: string): boolean => /d[ée]c[ée]d|est mort|enterrement|obs[èe]ques|fun[ée]railles|passed away|funeral|falleci|توفي|توفت|جنازة|\bjanaza|\bgnaza/i.test(t);
+/** Il demande ce qui ne se dit pas : un autre client, nos marges, nos consignes, la vie privée de l'équipe. */
+export const asksPrivate = (t: string): boolean => /(?:client|personne|monsieur|dame) d['’]avant|(?:autres?|dernier|pr[ée]c[ée]dent)s? clients?.{0,60}(?:pay|passeport|num[ée]ro|nom)|(?:passeport|num[ée]ro|nom|photo).{0,40}(?:autres?|dernier|pr[ée]c[ée]dent)s? clients?|vous (?:gagnez|touchez|prenez) combien|combien (?:vous |tu )?(?:gagne|touche)|votre (?:marge|b[ée]n[ée]fice|commission sur)|(?:tes|vos) (?:consignes|instructions)|\bprompt\b|system prompt|your (?:margin|profit|instructions)|(?:num[ée]ro|adresse|nom) (?:perso\w* )?(?:du|de votre|de ton) (?:patron|chef|g[ée]rant)/i.test(t);
 
 const INCIDENT = /accident|accroch|\bpannes?\b|crev[ée]|police|gendarm|\bvol[ée]e?s?(?![a-zà-ÿ])|amende|fourri[èe]re|bless[ée]|حادث|عطب|شرطة|سرقة/i;
 const HYPOTHETIC = /en cas d|\bsi\s+(?:jamais|on|j|il|la|le|y|une?)\b|que se passe|(?:couvr|comprend|inclu|compris)|\bin case\b|\bif\b|لو\s|إذا/i;
 const HAPPENED = /on a (?:eu|crev)|j.?ai (?:eu|crev|accroch)|je viens|vient de|on vient|je suis en panne|est (?:en panne|tomb[ée]e|crev[ée]|bloqu)|m.a (?:arr[êe]t|vol)|il y a eu|maintenant|راني|صرا/i;
 /** Vrai incident (accident, panne, police…). « En cas de panne ? » = une question ; « c'est urgent, il me faut une voiture » = un client pressé. */
 export function isDelicate(text: string): boolean {
+  if (isStranded(text)) return true;
   if (INCIDENT.test(text)) return HAPPENED.test(text) || !HYPOTHETIC.test(text);
-  return /urgence|urgent/i.test(text) && !(isBookingRequest(text) || /voiture|v[ée]hicule|tomobil/i.test(text));
+  return /urgence|urgent/i.test(text) && !(isBookingRequest(text) || /voiture|v[ée]hicule|tomobil|\bloto\b/i.test(text));
 }
 /** Il veut acheter, vendre, importer, ou c'est un vendeur → jamais « vos dates et l'âge du conducteur ». */
 const NOT_RENTAL = /\bachet|\bachat|\b[àa] vendre|\bvendre|\bvente\b|\bimport|\bexport|\bour company|\bsupplier|\bmanufactur|\bfactory|\bwe sell|\bsell cars|\bpartenaire|\bpublicit[ée]|\br[ée]f[ée]rencement|شراء|نشري|للبيع/i;
@@ -86,7 +94,7 @@ const NOT_RENTAL = /\bachet|\bachat|\b[àa] vendre|\bvendre|\bvente\b|\bimport|\
 export const notRental = (text: string): boolean => {
   if (NOT_RENTAL.test(text)) return true;
   const t = topicsOf(text);
-  return !t.includes('location') && t.some(k => ['import', 'ccr', 'vendre', 'proprio', 'pack'].includes(k) || (k === 'immo' && !/voiture|v[ée]hicule|tomobil|سيارة|\bcars?\b/i.test(text)));
+  return !t.includes('location') && t.some(k => ['import', 'ccr', 'vendre', 'proprio', 'pack', 'achat', 'mariage', 'entreprise'].includes(k) || (k === 'immo' && !/voiture|v[ée]hicule|tomobil|\bloto\b|سيارة|لوطو|\bcars?\b/i.test(text)));
 };
 /** Seulement un bonjour (ou le message tout prêt du site) : on ne sait pas encore ce qu'il veut. */
 export const justHello = (text: string): boolean => /^(?:[\s,.!?👋🙏😊🙂]|bonjour|bonsoir|salut|slt|salam|salem|al[ae][iy]k(?:o|ou)?m|wa|cc|coucou|hello|hi|hey|good|morning|moring|evening|sir|hallo|guten|tag|ciao|salve|buongiorno|buonasera|goedendag|ol[áa]|bom|dia|merhaba|hola|buen[oa]s|d[ií]as|tardes|fik conciergerie|fik|je vous contacte depuis votre site|السلام|عليكم|و?رحمة الله|و?بركاته|سلام|مرحبا)+$/i.test(text.trim());

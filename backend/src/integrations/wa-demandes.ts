@@ -41,7 +41,7 @@ async function save(list: WaDemande[], ch: Channel = 'whatsapp'): Promise<void> 
 
 /** Le texte du client ressemble à une demande (location, prix, dispo, achat, import…) ? */
 export function looksLikeDemande(text: string): boolean {
-  return /voiture|v[ée]hicule|louer|location|ch[3e7h]?al|che3al|شحال|kayen|loto|tomobil|tonobil|clio|boite|boîte|places|semaine|jours|disponib|r[ée]serv|dispo|prix|tarif|combien|devis|achat|acheter|import|appart|logement|s[ée]jour|aéroport|aeroport|kra|كراء|طوموبيل|سيارة|حجز|سعر|rent\b|rental|price|booking/i.test(text);
+  return /voiture|v[ée]hicule|louer|location|ch[3e7h]?al|che3al|شحال|kayen|loto|tomobil|tonobil|clio|boite|boîte|places|semaine|jours|disponib|r[ée]serv|dispo|prix|tarif|combien|devis|achat|acheter|import|appart|logement|s[ée]jour|aéroport|aeroport|kra|كراء|طوموبيل|لوطو|سيارة|حجز|سعر|rent\b|rental|price|booking/i.test(text);
 }
 
 function phoneOf(chat: string): string | undefined {

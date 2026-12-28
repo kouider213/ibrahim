@@ -5,7 +5,7 @@
  */
 import { askDatesAge, detectClientLang, type ClientLang } from './client-lang.js';
 import { answerQuestions } from './client-answers.js';
-import { dateState, isComplaint, isDelicate } from './client-signals.js';
+import { asksPrivate, dateState, isComplaint, isDelicate, isGrief, isStranded } from './client-signals.js';
 import { checkingText } from './no-dispo.js';
 import { topicsOf, type Topic } from './fik-services.js';
 import { matchHello } from './human-style.js';
@@ -97,6 +97,15 @@ const T: Record<'hello' | 'look' | 'next' | 'urgent' | 'sorry', Record<L, string
   sorry: { fr: 'Merci de nous le dire, et désolé pour ça. On regarde ce qui s\'est passé et on revient vers vous.', en: 'Thank you for telling us, and sorry about that. We will look into what happened and get back to you.', es: 'Gracias por decírnoslo, y disculpe. Miramos qué ha pasado y le respondemos.', darija_latin: 'Sahit ki goultelna, w smahlna. Nchoufou cha sra w nroddoulek khbar.', darija_ar: 'صحيت كي قلتلنا، وسمحلنا. نشوفو شا صرا ونردولك خبر.', arabe: 'شكرا لإخبارنا، ونعتذر عن ذلك. سننظر فيما حدث ونعود إليكم.' },
 };
 
+/** 29/12 : situations où la phrase habituelle tombait à côté (essai des 100 situations). */
+const SPECIAL: Array<[(t: string, rental: boolean) => boolean, Record<L, string>]> = [
+  [asksPrivate, { fr: 'Ça, on le garde pour nous, comme on ne parlera jamais de vous à un autre client 🙂 Dites-moi plutôt ce qu\'il vous faut.', en: 'We keep that to ourselves, just as we would never talk about you to another client 🙂 Tell me what you need.', es: 'Eso no lo compartimos, igual que nunca hablaremos de usted a otro cliente 🙂 Dígame qué necesita.', darija_latin: 'Hadi nkhalouha 3andna, kima ma nahadrouch 3lik m3a client wahdakhor 🙂 Goulna cha rak baghi.', darija_ar: 'هادي نخلوها عندنا، كيما ما نهدروش عليك مع كليان واحداخر 🙂 قولنا شا راك باغي.', arabe: 'هذه معلومات خاصة، كما لن نتحدث عنكم مع زبون آخر 🙂 أخبرونا بما تحتاجونه.' }],
+  [isGrief, { fr: 'Toutes nos condoléances 🙏 On fait au plus vite pour vous. Vous arrivez quand, et quel est l\'âge du conducteur ?', en: 'Our sincere condolences 🙏 We will do our best to be quick. When do you arrive, and how old is the driver?', es: 'Nuestro más sentido pésame 🙏 Haremos todo lo posible por ir rápido. ¿Cuándo llega y qué edad tiene el conductor?', darija_latin: '3adama Allah ajrakoum 🙏 Rana m3akoum. Winta rakom jayin, w ch7al l\'âge ta3 le conducteur ?', darija_ar: 'عظم الله أجركم 🙏 رانا معاكم. وينتا راكم جايين، وشحال عمر الشيفور؟', arabe: 'عظم الله أجركم 🙏 سنكون سريعين قدر الإمكان. متى تصلون وكم عمر السائق؟' }],
+  [isStranded, { fr: 'On s\'en occupe tout de suite. Dites-nous où vous êtes exactement (porte, parking) et gardez votre téléphone allumé.', en: 'We are on it right now. Tell us exactly where you are (gate, car park) and keep your phone on.', es: 'Nos ocupamos ahora mismo. Díganos dónde está exactamente (puerta, aparcamiento) y mantenga el teléfono encendido.', darija_latin: 'Rana nchoufou drouk. Goulna win rak exactement (la porte, le parking) w khalli téléphone ta3ek ouvert.', darija_ar: 'رانا نشوفو دروك. قولنا وين راك بالضبط (الباب، الباركينغ) وخلي التيليفون تاعك مفتوح.', arabe: 'نهتم بالأمر الآن. أخبرونا بمكانكم بالضبط (الباب، موقف السيارات) وأبقوا هاتفكم مفتوحا.' }],
+  [t => /amende|\bfine\b|\bmulta\b/i.test(t) && !/accident|accroch/i.test(t), { fr: 'Merci de nous prévenir. Envoyez-nous une photo de l\'amende, on regarde et on revient vers vous.', en: 'Thank you for telling us. Send us a photo of the fine, we will look into it and get back to you.', es: 'Gracias por avisarnos. Envíenos una foto de la multa, lo miramos y le respondemos.', darija_latin: 'Sahit ki goultelna. Ab3atelna photo ta3 l\'amende, nchoufou w nroddoulek khbar.', darija_ar: 'صحيت كي قلتلنا. ابعتلنا فوطو تاع لاموند، نشوفو ونردولك خبر.', arabe: 'شكرا لإخبارنا. أرسلوا لنا صورة المخالفة، سننظر فيها ونعود إليكم.' }],
+  [(t, r) => r && /\bannul|cancel|anul/i.test(t), { fr: 'C\'est noté. On regarde votre annulation et on revient vers vous. Bon courage à vous.', en: 'Noted. We will look into your cancellation and get back to you. Take care.', es: 'Anotado. Miramos su cancelación y le respondemos. Mucho ánimo.', darija_latin: 'Saha, c\'est noté. Nchoufou l\'annulation ta3ek w nroddoulek khbar.', darija_ar: 'صحا، سجلنا. نشوفو لانولاسيون تاعك ونردولك خبر.', arabe: 'تم التسجيل. سننظر في الإلغاء ونعود إليكم.' }],
+  [(t, r) => r && /^\W*(?:un (?:grand|immense) )?(?:merci|thank|gracias|sahit|شكرا|صحيت)/i.test(t) && !/[?؟]|\bmais\b|\bbut\b/.test(t), { fr: 'Merci à vous, ça fait plaisir. À bientôt à Oran 🙏', en: 'Thank you, that is kind. See you soon in Oran 🙏', es: 'Gracias a usted. ¡Hasta pronto en Orán! 🙏', darija_latin: 'Sahit nta, bla jmil. Nchallah nchoufouk f Wahran 🙏', darija_ar: 'صحيت نتا، بلا جميل. إن شاء الله نشوفوك في وهران 🙏', arabe: 'شكرا لكم، إلى اللقاء في وهران 🙏' }],
+];
 const ASK_AGE: Record<L, string> = { fr: 'C\'est noté pour vos dates. Quel est l\'âge du conducteur ?', en: 'Your dates are noted. How old is the driver?', es: 'Fechas anotadas. ¿Qué edad tiene el conductor?', darija_latin: 'Saha, les dates rahom notées. Ch7al l\'âge ta3 le conducteur ?', darija_ar: 'صحا، سجلنا لي دات. شحال عمر الشيفور؟', arabe: 'سجلنا التواريخ. كم عمر السائق؟' };
 const ASK_DATES: Record<L, string> = { fr: 'Quelles sont vos dates, début et fin ?', en: 'What are your dates, start and end?', es: '¿Cuáles son sus fechas, inicio y fin?', darija_latin: 'A3tina les dates, men winta l winta ?', darija_ar: 'عطينا لي دات، من وينتا لوينتا؟', arabe: 'ما هي التواريخ، من البداية إلى النهاية؟' };
 
@@ -105,6 +114,7 @@ export interface SafeInput { message: string; all?: string; brief?: Pick<Brief, 
 export function safeReply(i: SafeInput): string {
   const said = i.all || i.message, lang = detectClientLang(i.message.length > 12 ? i.message : said), l = key(lang);
   const out: string[] = i.already ? [] : [matchHello(T.hello[l], i.message)];
+  const sp = SPECIAL.find(([is]) => is(i.message, !!i.brief && ['avant', 'pendant', 'apres'].includes(i.brief.phase))); if (sp) return [...out, sp[1][l]].join('\n');
   if (isDelicate(i.message) || (i.brief?.phase === 'pendant' && /voyant|\bpanne|batterie|pneu|crev|d[ée]marre|fum[ée]e|frein|remorqu|breakdown|flat tyre|warning light|ضو|خسرت/i.test(i.message))) return [...out, T.urgent[l]].join('\n');
   if (isComplaint(i.message)) return [...out, T.sorry[l]].join('\n');
   const facts = answerQuestions(i.message, lang, 2).lines; out.push(...facts);
@@ -114,7 +124,7 @@ export function safeReply(i: SafeInput): string {
     out.push(...svc.map(t => SAY[t][l][0]));
     // il a déjà donné des précisions (budget, année, dates) → on ne les lui redemande pas
     out.push(/(?<![\p{L}\d])\d{2,}(?!\p{L})/u.test(i.message) || svc.length > 1 ? T.next[l] : SAY[svc[0]!][l][1]);
-  } else if (inRental) out.push(T.look[l]);
+  } else if (inRental) { if (!facts.length) out.push(T.look[l]); }
   else if (topics.includes('location') || dateState(said) !== 'none') {
     const age = i.age ?? i.brief?.age ?? null, full = dateState(said) === 'full';
     out.push(full && age !== null ? checkingText(lang, said) : full ? ASK_AGE[l] : age !== null ? ASK_DATES[l] : askDatesAge(lang));

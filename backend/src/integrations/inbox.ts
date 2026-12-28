@@ -218,7 +218,7 @@ ${await ND.noDispoRule(it.chat ?? it.name)}
 Ne cite jamais Houari ni la Belgique. Réponds UNIQUEMENT avec le texte du message.${how ? `\nCONSIGNE DE KOUIDER : ${how}` : ''}`;
   const { runReadOnlyAgent } = await import('./readonly-agent.js');
   const r = await runReadOnlyAgent(convo ? `Discussion avec « ${it.name} » (« FIK » = nous). Réponds à son DERNIER message :\n${convo.slice(-2500)}`
-    : `${it.kind === 'lead' ? 'Demande envoyée sur le site' : 'Message'} de « ${it.name} » :\n« ${it.text.slice(0, 800)} »`, { system, sessionId: 'inbox_draft', maxRounds: 1, maxTokens: 400 });
+    : `${it.kind === 'lead' ? 'Demande envoyée sur le site' : 'Message'} de « ${it.name} » :\n« ${it.text.slice(0, 800)} »`, { system, sessionId: 'inbox_draft', maxRounds: 1, client: true, maxTokens: 400 });
   return polish(r.text, it.text, it.chat ?? it.name);
 }
 

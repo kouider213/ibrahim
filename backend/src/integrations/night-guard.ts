@@ -56,7 +56,7 @@ async function log(): Promise<Entry[]> {
 }
 
 /** Flotte SANS disponibilité : nom, catégorie, places, carburant, boîte, prix client/jour. */
-async function fleetNoAvailability(): Promise<string> {
+export async function fleetNoAvailability(): Promise<string> {
   const { data } = await supabase.from('cars').select('id, name, category, seats, fuel, transmission, resale_price, currency').order('resale_price');
   return ((data ?? []) as Array<Record<string, unknown>>).filter(c => !isHidden(String(c['id'])))
     .map(c => `• ${c['name']} — ${c['category'] ?? ''}, ${c['seats'] ?? '?'} places, ${c['fuel'] ?? ''}${c['transmission'] ? `, ${c['transmission']}` : ''} — ${c['resale_price']} ${c['currency'] === 'DZD' ? 'DA' : '€'}/jour${agencyOf(String(c['id'])) ? ` — à ${agencyOf(String(c['id']))!.city}` : ''}`)
@@ -158,11 +158,12 @@ export async function draftNightReply(chat: string, said: string, convo: string)
   if (already && JUST_THANKS.test(said.trim())) return { reply: '', asked: said.slice(0, 160), needs: '' };
   const [info, fleet, mem, services, style] = await Promise.all([publicInfo(), fleetNoAvailability(), import('./client-memory.js').then(m => m.clientMemoryContext('wa', chat, 12, said)).catch(() => ''),
     serviceInfo(`${said}\n${convo.split('\n').filter(l => /^Client : /.test(l)).slice(-4).join('\n')}`).catch(() => ''), HS.clientStyle(said).catch(() => '')]);
+  const fixes = await import('./client-test.js').then(m => m.correctionsHint()).catch(() => '');
   let reply = '', asked = said.slice(0, 160), needs = '', cutBad = false;
   for (const mode of [QUALITY, FAST]) {   // 1er cerveau à court (quota) → le rapide, plutôt que le message tout fait
     try {
       const r = await createAnthropic().messages.create({
-        model: CLAUDE_MAIN, max_tokens: 700, system: SYSTEM(info, fleet, !already, services) + style.replace(HS.CLIENT_STYLE, ''),
+        model: CLAUDE_MAIN, max_tokens: 700, system: SYSTEM(info, fleet, !already, services) + style.replace(HS.CLIENT_STYLE, '') + fixes,
         messages: [{ role: 'user', content: `Client WhatsApp « ${chat} ». Discussion récente :\n${convo || '(aucune)'}\n\nNouveau(x) message(s) du client :\n« ${said} »\n\n${CL.langRule(lang)}${mem ? `\n\n${mem}` : ''}` }],
       }, mode);
       const o = jsonOf<{ reply?: string; asked?: string; needs?: string }>(r.content.map(b => (b.type === 'text' ? b.text : '')).join(''));

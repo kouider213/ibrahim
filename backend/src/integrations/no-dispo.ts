@@ -174,7 +174,7 @@ INFOS FIK :
 ${info.slice(0, 5000)}
 Réponds UNIQUEMENT avec le texte du message.`;
   const r = await runReadOnlyAgent(`Discussion avec « ${chat} » :\n${(convo || clientText).slice(-2500)}\n\nKouider vient de me dire : « ${kouider} ». Écris la réponse au client.`,
-    { system, sessionId: 'wa_dispo_ok', maxRounds: 1, maxTokens: 400, quality: true });
+    { system, sessionId: 'wa_dispo_ok', maxRounds: 1, client: true, maxTokens: 400, quality: true });
   let out = r.text.trim().replace(/^["«]\s*|\s*["»]$/g, '').slice(0, 700);
   if (out && clientText && !CL.replyMatches(clientText, out)) out = await CL.rewriteInLang(out, clientText).catch(() => out);
   return out;

@@ -1,3 +1,9 @@
+## 28/12/2026 (nuit) — Numéro de test permanent, vie privée, 100 situations de clients
+- **Numéro de test** (`client-test.ts`) : le contact privé de Kouider est toujours traité comme un client et reçoit la réponse tout de suite. Il garde la mémoire jusqu'au code « #0 ». Commandes « #… » et 100 situations prêtes (`client-scenarios.ts`).
+- **Consignes clients** : « #note … » là-bas ou « consigne clients : … » sur Telegram vaut ensuite pour WhatsApp, TikTok et la nuit.
+- **Vie privée** : les cerveaux qui écrivent aux clients n'ont plus aucun outil (mails, finances, agenda, autres fiches) et un filtre retire toute phrase privée (`client-privacy.ts`).
+- **Corrigé grâce aux 100 situations** : logement en darija pris pour une voiture, occasion / mariage / entreprise à qui on demandait des dates de location, client seul à l'aéroport, deuil, amende, annulation, message « vous répondez jamais », question en anglais sur le passeport.
+
 ## 28/12/2026 (nuit) — Darija 100 % oranaise pour les clients
 - **Correcteur commun** (`utils/oranais.ts`) sur WhatsApp, TikTok et la garde de nuit : mots marocains ou d'ailleurs remplacés (tomobil → loto, khassek → lazmek, chno → chawala, nstenna → nqare3…). Mots vérifiés dans le corpus MADOran (33 000 mots d'Oran).
 - **Consigne du cerveau refaite** : l'ancienne interdisait « ghadi », pourtant typique d'Oran.

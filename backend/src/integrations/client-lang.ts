@@ -16,7 +16,7 @@ const DARIJA_SHARED = /\b(nchallah|inchallah|insha?allah|hamdoullah|hamdolah|kho
 const FRENCH_GRAMMAR = /\b(bonjour|bonsoir|salut|je|vous|merci|s'il|combien|est-ce|pour|avec|une|serai|suis|voudrais)\b/;   // 3andi, ya3tik, 9adech, m3a
 const ARABIC = /[؀-ۿ]/;
 const DARIJA_AR = /(واش|راني|كاين|بزاف|نحب|شحال|قداش|حتى|ديالي|تاعي|تاع|غدوة|ضرك|دروك|بلاك|مازال|غادي|باغي|باغية|نبغي|تبغي|شوالا|بصح|وينتا|لوطو|صحيت|سكنة|نكري|طوموبيل|كيفاش|وقتاش|خويا|صحا|يعطيك)/;
-const ENGLISH = /\b(hello|hi|good|morning|your|could|check|send|moring|evening|sir|we|our|company|cars|are|please|price|available|how much|car|rent|rental|days?|thanks|thank you|airport|i want|i need|book|booking)\b/;
+const ENGLISH = /\b(do you|you|the|is|my|what|where|when|can|keep|need|have|does|hello|hi|good|morning|your|could|check|send|moring|evening|sir|we|our|company|cars|are|please|price|available|how much|car|rent|rental|days?|thanks|thank you|airport|i want|i need|book|booking)\b/;
 // 20/12 : futurs clients d'Espagne. Seulement des mots qui n'existent ni en français ni en darija latine.
 const SPANISH = /\b(hola|buenos|buenas|gracias|coches?|alquil\w+|quiero|quisiera|necesito|precios?|cuanto|cuesta|disponibles? para|dias?|desde|hasta|aeropuerto|tengo|anos|por favor|recoger|devolver|tienen|teneis|fechas?|edad|puede|puedo|nuestro|seguro|lamentablemente|mensaje|semana|manana|enero|febrero|marzo|julio|agosto|septiembre|octubre|noviembre|diciembre)\b/;
 const FRENCH = /\b(bonjour|bonsoir|salut|je|vous|voiture|prix|disponible|merci|location|jours?|svp|s'il|combien|est-ce|pour|avec|aeroport)\b/;
@@ -120,7 +120,7 @@ export async function rewriteInLang(reply: string, clientText: string, force?: C
   const l = force ?? detectClientLang(clientText);
   const { runReadOnlyAgent } = await import('./readonly-agent.js');
   const r = await runReadOnlyAgent(`Message du client : « ${clientText.slice(-600)} »\nRéponse à réécrire : « ${reply} »`, {
-    sessionId: 'client_lang', maxRounds: 1, maxTokens: 500,
+    sessionId: 'client_lang', maxRounds: 1, client: true, maxTokens: 500,
     system: `Tu réécris la réponse de FIK Conciergerie (location de voitures à Oran) en ${langLabel(l, clientText)}, comme le client écrit. ` +
       `Même sens exact, mêmes infos (dates, âge, conditions), rien d'ajouté, rien d'inventé, poli et court. ` +
       (l.startsWith('darija') ? DARIJA_GUIDE(l) : '') +

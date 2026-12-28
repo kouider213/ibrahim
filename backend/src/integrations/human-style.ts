@@ -4,6 +4,7 @@
  * 3. ses propres messages (tapés à la main) sont retenus dans la base (kv style:kouider) et servent de modèle.
  * Limite volontaire : jamais dire à un client qu'il parle à un humain s'il pose la question (faux, et interdit en Europe).
  */
+import { stripPrivate } from './client-privacy.js';
 import { oranais } from '../utils/oranais.js';
 import { kvGet, kvSet } from './app-store.js';
 import { detectClientLang, type ClientLang } from './client-lang.js';
@@ -36,7 +37,7 @@ export function humanize(text: string): string {
 
 /** « Oualikoum salam » répond à un salam. S'il n'a pas dit salam (28/12) : « Salam » en darija, « Bonjour » sinon. */
 export function fixSalam(raw: string, clientText: string): string {
-  const reply = detectClientLang(raw).startsWith('darija') ? oranais(raw) : raw;   // 28/12 : « 100 % oranais » sur WhatsApp, TikTok et la nuit
+  const lang = detectClientLang(raw), clean = stripPrivate(raw, clientText, lang), reply = lang.startsWith('darija') ? oranais(clean) : clean;   // 28/12 : « 100 % oranais » sur WhatsApp, TikTok et la nuit
   if (/(?:^|[^a-zà-ÿ])(?:salam\w*|salem|slm|selem|essalam\w*|assalam\w*)(?![a-zà-ÿ])|سلام/i.test(clientText)) return reply;
   return reply.replace(/^\s*(?:wa ?|ou?)?[3a]?l[ae]?i?koum[\s-]*(?:e|a)?s?salam/i, detectClientLang(clientText).startsWith('darija') ? 'Salam' : 'Bonjour').replace(/^\s*(?:و ?عليكم السلام)/, 'السلام عليكم');
 }

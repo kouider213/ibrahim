@@ -446,7 +446,7 @@ async function carKm(raw: string): Promise<Direct | null> {
   const m = /^(?:la|le|ma|notre)?\s*([a-z0-9][a-z0-9 .-]{1,30}?)\s+(?:est a|a|affiche|fait|est maintenant a|compteur a)\s+(\d{1,3}(?:[ .]?\d{3})+|\d{4,6})\s*(?:km|kilometres?|bornes)\b/.exec(t)
     ?? /\bcompteur (?:de )?(?:la |le )?([a-z0-9][a-z0-9 .-]{1,30}?)\s*:?\s*(\d{1,3}(?:[ .]?\d{3})+|\d{4,6})\s*(?:km)?\b/.exec(t);
   if (!m) return null;
-  const name = m[1]!.replace(/\b(voiture|bagnole|tomobil)\b/g, '').trim();
+  const name = m[1]!.replace(/\b(voiture|bagnole|tomobil|\bloto\b)\b/g, '').trim();
   const km = Number(m[2]!.replace(/[ .]/g, ''));
   if (!name || !(km >= 100 && km <= 999_999)) return null;
   const { recordCarKm } = await import('../notifications/client-care.js');
