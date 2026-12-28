@@ -7,7 +7,7 @@ assert.match(await ttSafe(c('Prix svp') as never), /message privé ou sur WhatsA
 assert.match(await ttSafe(c('شحال الكراء') as never), /[؀-ۿ]/);
 assert.match(await ttSafe(c('Mdrr arnaque') as never), /Hay Badr/);
 assert.match(await ttSafe({ ...c('Bonjour, je veux louer une voiture'), kind: 'dm' } as never), /dates/);
-assert.match(await ttSafe({ ...c('Je veux ramener une voiture de France'), kind: 'dm' } as never), /^Bonjour/);
+assert.match(await ttSafe({ ...c('Je veux ramener une voiture de France'), kind: 'dm' } as never), /^Bon(?:jour|soir), ici FIK/);
 assert.match(await ttDraft({ ...c('Vous êtes un robot ?'), kind: 'dm' } as never), /automatiques.*équipe/);
 console.log('✅ tiktok-reponses'); process.exit(0);
 })();

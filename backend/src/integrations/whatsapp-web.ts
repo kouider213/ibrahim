@@ -500,9 +500,10 @@ async function handleWaNew(c: WaChat): Promise<void> {
   const memCtx = await import('./client-memory.js').then(m => m.clientMemoryContext('wa', name, msgs.length || 12, preview)).catch(() => '');
   // 26/11 : client qui nous a amené un ami = prioritaire en haute saison (jamais au prix d'une voiture déjà réservée par un autre)
   const prio = await import('./priority-referral.js').then(m => m.findPriority(name).then(p => p ? { p, rule: m.priorityRule(p) } : null)).catch(() => null);
+  let failed = false;   // 28/12 : aucun cerveau n'a répondu → réponse écrite par le code (safe-reply.ts), jamais envoyée seule
   if (!askBot) try {
     const run = await runReadOnlyAgent(`Client WhatsApp « ${name} » (${c.unread} message(s) non lu(s)).${msgs.some(m => m.me && !isAuto(m)) ? ' ⚠️ SUITE de conversation : FIK lui a déjà répondu (voir la discussion) — pas de re-présentation, pas de question déjà posée.' : ' Premier échange.'} Nouveau(x) message(s) du client :\n« ${preview} »`
-      + (convo ? `\n\nDiscussion récente (contexte) :\n${convo}` : '') + `\n\n${CL.langRule(preview || clientText)}${QA.factsFor(preview)}${followUp ? '\n\nFIK vient de lui répondre (dernière ligne « FIK : ») : ne répète rien de ce qui y est, réponds seulement à ce qui reste.' : ''}` + (memCtx ? `\n\n${memCtx}` : ''),
+      + (convo ? `\n\nDiscussion récente (contexte) :\n${convo}` : '') + `\n\n${CL.langRule(preview || clientText)}${(await import('./safe-reply.js')).darijaModel(preview)}${QA.factsFor(preview)}${followUp ? '\n\nFIK vient de lui répondre (dernière ligne « FIK : ») : ne répète rien de ce qui y est, réponds seulement à ce qui reste.' : ''}` + (memCtx ? `\n\n${memCtx}` : ''),
       { system: `${ruleText(REPLY_SYSTEM)}\n\nCONDITIONS EXACTES DE FIK (24/11 : n'en cite aucune autre${anyDeposit() ? '' : ' — ex. il n\'y a AUCUNE caution'}) :\n${await import('./night-guard.js').then(m => m.exactConditions()).catch(() => '')}${prio?.rule ?? ''}\n\n${await import('./gestion-biens.js').then(m => m.grilleText()).catch(() => '')}\n\n${await import('./fik-services.js').then(m => m.serviceInfo(`${preview}\n${clientText.slice(-600)}`)).catch(() => '')}\n\n${await ND.noDispoRule(name)}${await import('./draft-edits.js').then(m => m.draftStyleHint()).catch(() => '')}${await HS.clientStyle(preview || clientText)}`, sessionId: 'wa_web_draft', maxRounds: 4, maxTokens: 900 });
     const a = run.text.indexOf('{'), z = run.text.lastIndexOf('}');
     const o = JSON.parse(run.text.slice(a, z + 1)) as { summary?: string; reply?: string; kind?: string; translation?: string };
@@ -510,12 +511,19 @@ async function handleWaNew(c: WaChat): Promise<void> {
     translation = String(o.translation ?? '').trim();
   } catch (err) {
     console.warn('[wa-web] proposition:', err instanceof Error ? err.message : err);
+    failed = true;
+    const NG = await import('./night-guard.js');
+    if (!NG.JUST_THANKS.test(preview.trim())) {
+      reply = (await import('./safe-reply.js')).safeReply({ message: preview, all: clientText, brief, age, already: msgs.some(m => m.me && !isAuto(m)) });
+      if (isBookingRequest(preview)) kind = 'location';
+    }
   }
   // 26/11 Kouider : « 18 hata 22 décembre » → réponse proposée en français. On répond comme le client écrit, sinon on réécrit.
   if (reply && !CL.replyMatches(preview || clientText, reply)) reply = await CL.rewriteInLang(reply, preview || clientText).catch(() => reply);
   // 26/11 Kouider : jamais « nos véhicules / c'est dispo » — lui-même doit demander à chaque fois (presque complet dès le 15/12)
   if (reply && ND.claimsAvailability(reply) && !(await ND.hasConfirmation(name).catch(() => false))) { console.log('[wa-web] dispo promise retirée:', reply.slice(0, 120)); reply = ND.withoutDispo(reply, preview || clientText, clientText); }
   if (reply) reply = HS.humanize(reply);
+  if (reply) reply = HS.fixSalam(reply, clientText || preview);
   if (reply && !askBot) { const B = await import('./client-brief.js'); reply = B.dropInvented(brief ? B.dropKnownAsks(reply, brief) : reply, convo); }
   // 28/12 : jamais redire ce que FIK a déjà écrit à ce client
   if (reply && !askBot) { const F = await import('./fik-services.js'); const cut = F.dropRepeats(reply, [...msgs.filter(m => m.me && !isAuto(m)).map(m => m.text), ...await import('./client-memory.js').then(m => m.sentTo('wa', name)).catch(() => [] as string[])], preview); if (cut.length >= 12) reply = cut; }
@@ -560,7 +568,7 @@ async function handleWaNew(c: WaChat): Promise<void> {
     + (reply ? `\n\n✍️ Réponse proposée :\n${reply}\n${(await CL.frLines('', reply)).reply}\n${voiceCount ? `🎙️ Il t'a parlé en vocal : je te mets la réponse en vocal juste en dessous (ta voix, sinon une voix d'homme naturelle), écoute-la.\nRéponds « oui » pour lui envoyer CE vocal, « écrit » pour envoyer le texte à la place, « non » pour laisser, ou dis-moi quoi changer.` : `Réponds « oui » pour l'envoyer à ${name}, « vocal » pour la lui envoyer en vocal avec ta voix, « non » pour laisser, ou dis-moi quoi changer.`}` : '');
   // AUTONOMIE PROGRESSIVE : type activé par Kouider → envoyé seul (jamais dispo / réservation / paiement / plainte)
   const delicateNow = kind === 'plainte' || kind === 'urgence' || isComplaint(preview) || isDelicate(preview) || flags.length > 0;
-  if (reply && !full && !known && !delicateNow && !askBot && !voiceCount && await import('./autonomy.js').then(m => m.canAutoSend(kind, reply)).catch(() => false)) {
+  if (reply && !failed && !full && !known && !delicateNow && !askBot && !voiceCount && await import('./autonomy.js').then(m => m.canAutoSend(kind, reply)).catch(() => false)) {
     const sent = await cloudEmit<R>('cloud:wa', { action: 'send', chat: name, text: reply }, 80_000).catch(() => ({ ok: false } as R));
     if (sent.ok) {
       const d = await drafts(); delete d[name.toLowerCase()]; await kvSet(DRAFTS_KEY, JSON.stringify(d), 3 * 86_400);

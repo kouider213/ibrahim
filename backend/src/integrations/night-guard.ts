@@ -121,7 +121,7 @@ ${fleet}
 Réponds UNIQUEMENT avec ce JSON : {"reply":"la réponse à envoyer","asked":"en une phrase française, ce que veut le client","needs":"ce que Kouider devra décider au réveil (dispo, dates, prix spécial…) ou vide"}`;
 
 // Filet de sécurité : la réponse ne doit ni annoncer une dispo, ni confirmer une réservation
-const FORBIDDEN = /\b(est|sont|reste|restent|serait|seront)\s+(bien\s+|encore\s+|toujours\s+)?(disponibles?|libres?|dispo)\b|\bdisponibles?\s+(du|le|les|à partir|ce|cette|pour)\b|\b(r[ée]serv[ée]e?s?|confirm[ée]e?s?|bloqu[ée]e?s?|not[ée]e?)\s+(pour vous|pour toi|c'est fait)|\bc'est (bon|not[ée]|r[ée]serv[ée]|confirm[ée])\b|\bis available\b|\bbooked\b|\bconfirmed\b|متوفرة?\b|محجوزة?\b/i;
+export const FORBIDDEN = /\b(est|sont|reste|restent|serait|seront)\s+(bien\s+|encore\s+|toujours\s+)?(disponibles?|libres?|dispo)\b|\bdisponibles?\s+(du|le|les|à partir|ce|cette|pour)\b|\b(r[ée]serv[ée]e?s?|confirm[ée]e?s?|bloqu[ée]e?s?|not[ée]e?)\s+(pour vous|pour toi|c'est fait)|\bc'est (bon|not[ée]|r[ée]serv[ée]|confirm[ée])\b|\bis available\b|\bbooked\b|\bconfirmed\b|متوفرة?\b|محجوزة?\b/i;
 
 export const AI_WORDS = /assistant(?:e)?\s*(?:ia\b|i\.a|virtuel|automatique)|intelligence artificielle|\bia de fik|\brobot\b|vraie personne|r[ée]ponse automatique|المساعد الذكي|ذكاء اصطناعي|شخص حقيقي/i;
 
@@ -137,7 +137,7 @@ export const SAFE = (lang: string) => EN_ES(lang, 'Hello, this is FIK Concierger
 
 // 13/11 (Kouider) : le même message IA envoyé 2 fois au même client (dont une fois à « Merci beaucoup / Également »).
 // → un simple merci / au revoir ne reçoit rien ; déjà présenté = 2e message différent (rappel IA court) ; jamais 2 fois le même texte.
-const JUST_THANKS = /^(?:[\s,.!…😊🙏👍🙂😉❤️🤲]|merci|beaucoup|bien|infiniment|à vous|a vous|également|egalement|de même|pareil(?:lement)?|de rien|avec plaisir|ok(?:ay|e)?|d'accord|parfait|top|super|génial|cool|ça marche|sa marche|bonne?\s+(?:soirée|journée|nuit|fin de journée|continuation)|au revoir|à (?:bientôt|demain|plus)|bisous?|barak(?:a)?\s*all?ah?(?:ou)?\s*f[iy]+k|saha|sahit|chokran|shukran|thanks?(?: you)?|bye|wa\s*f[iy]+k)+$/i;
+export const JUST_THANKS = /^(?:[\s,.!…😊🙏👍🙂😉❤️🤲]|merci|beaucoup|bien|infiniment|à vous|a vous|également|egalement|de même|pareil(?:lement)?|de rien|avec plaisir|ok(?:ay|e)?|d'accord|parfait|top|super|génial|cool|ça marche|sa marche|bonne?\s+(?:soirée|journée|nuit|fin de journée|continuation)|au revoir|à (?:bientôt|demain|plus)|bisous?|barak(?:a)?\s*all?ah?(?:ou)?\s*f[iy]+k|saha|sahit|chokran|shukran|thanks?(?: you)?|bye|wa\s*f[iy]+k)+$/i;
 const norm = (t: string) => t.toLowerCase().replace(/https?:\S+/g, '').replace(/[^a-zà-ÿ؀-ۿ]+/g, ' ').trim();
 const SAFE_AGAIN = (said: string) => EN_ES(said, 'Got it 👍 We will check and get back to you.', 'Anotado 👍 Lo miramos y le respondemos.') ?? (CL.detectClientLang(said) === 'darija_latin'
   ? 'Wsel 👍 Nchoufou hadi w nrj3oulek.'
@@ -173,7 +173,7 @@ export async function draftNightReply(chat: string, said: string, convo: string)
     } catch (err) { console.warn('[night-guard]', err instanceof Error ? err.message : err); }
   }
   if (reply && !CL.replyMatches(lang, reply)) reply = await CL.rewriteInLang(reply, lang).catch(() => reply);   // 26/11 langue du client
-  if (reply) reply = HS.humanize(reply);
+  if (reply) reply = HS.fixSalam(HS.humanize(reply), said);
   const brief = reply ? await import('./client-memory.js').then(m => m.clientBrief('wa', chat)).catch(() => null) : null;
   if (reply) { const B = await import('./client-brief.js'); reply = B.dropInvented(brief ? B.dropKnownAsks(reply, brief) : reply, convo); }   // 29/12
   // Phrase interdite (dispo, réservation, « assistant IA ») : on retire la phrase, on garde la bonne partie de la réponse

@@ -33,6 +33,12 @@ export function humanize(text: string): string {
   return t.length >= 12 ? t : src;
 }
 
+/** « Oualikoum salam » répond à un salam. S'il n'a pas dit salam (28/12) : « Salam » en darija, « Bonjour » sinon. */
+export function fixSalam(reply: string, clientText: string): string {
+  if (/(?:^|[^a-zà-ÿ])(?:salam\w*|salem|slm|selem|essalam\w*|assalam\w*)(?![a-zà-ÿ])|سلام/i.test(clientText)) return reply;
+  return reply.replace(/^\s*(?:wa ?|ou?)?[3a]?l[ae]?i?koum[\s-]*(?:e|a)?s?salam/i, detectClientLang(clientText).startsWith('darija') ? 'Salam' : 'Bonjour').replace(/^\s*(?:و ?عليكم السلام)/, 'السلام عليكم');
+}
+
 /** Le client a dit « salam » / il fait nuit → on salue pareil. */
 export function matchHello(first: string, clientText: string, now = new Date()): string {
   if (!/^Bonjour, ici FIK/.test(first)) return first;

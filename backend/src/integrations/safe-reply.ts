@@ -1,0 +1,129 @@
+/**
+ * 28/12 Kouider : « que tout marche parfaitement ». Quand les cerveaux gratuits sont à sec, le client n'avait AUCUNE réponse prête sur WhatsApp.
+ * Ici, des réponses écrites par le code, dans la langue du client, pour chacun de nos services. Rien n'est inventé : ni prix, ni dispo, ni délai.
+ * Elles servent aussi de modèle de darija au cerveau (`darijaModel`).
+ */
+import { askDatesAge, detectClientLang, type ClientLang } from './client-lang.js';
+import { answerQuestions } from './client-answers.js';
+import { dateState, isComplaint, isDelicate } from './client-signals.js';
+import { checkingText } from './no-dispo.js';
+import { topicsOf, type Topic } from './fik-services.js';
+import { matchHello } from './human-style.js';
+import type { Brief } from './client-brief.js';
+
+type L = 'fr' | 'en' | 'es' | 'darija_latin' | 'darija_ar' | 'arabe';
+const key = (l: ClientLang): L => (['fr', 'en', 'es', 'darija_latin', 'darija_ar', 'arabe'].includes(l) ? l : 'en') as L;
+
+/** [ce qu'on fait, la question pour avancer] */
+const SAY: Record<Exclude<Topic, 'location'>, Record<L, [string, string]>> = {
+  import: {
+    fr: ['Oui, on s\'occupe de l\'importation d\'une voiture d\'Europe jusqu\'à Oran, avec les papiers et la douane.', 'Vous avez déjà un modèle en tête ?'],
+    en: ['Yes, we handle importing a car from Europe to Oran, including the paperwork and customs steps.', 'Do you already have a model in mind?'],
+    es: ['Sí, nos ocupamos de importar un coche de Europa a Orán, con los papeles y la aduana.', '¿Ya tiene un modelo en mente?'],
+    darija_latin: ['Wah, n9ado njiboulek tomobil men Europe hata l Wahran, w ntkelfou b les papiers w la douane.', 'Rak 3aref wach men modèle t7eb ?'],
+    darija_ar: ['واه، نقدرو نجيبولك طوموبيل من أوروبا حتى لوهران، ونتكلفو بالكواغط والديوانة.', 'راك عارف واش من موديل تحب؟'],
+    arabe: ['نعم، نتكفل باستيراد سيارة من أوروبا إلى وهران، مع الوثائق والجمارك.', 'هل لديكم موديل معين؟'],
+  },
+  ccr: {
+    fr: ['Oui, on accompagne les retours définitifs avec le CCR.', 'Vous avez déjà choisi la voiture ?'],
+    en: ['Yes, we help people moving back to Algeria for good with the CCR scheme.', 'Have you already chosen the car?'],
+    es: ['Sí, acompañamos los regresos definitivos a Argelia con el CCR.', '¿Ya ha elegido el coche?'],
+    darija_latin: ['Wah, n3awnou li rah rajea définitif b le CCR.', 'Khayert la voiture wela mazal ?'],
+    darija_ar: ['واه، نعاونو اللي راجع نهائيا للبلاد بالـ CCR.', 'خيرت الطوموبيل ولا مازال؟'],
+    arabe: ['نعم، نرافق العائدين نهائيا إلى الجزائر بنظام CCR.', 'هل اخترتم السيارة؟'],
+  },
+  achat: {
+    fr: ['Oui, on peut vous aider à trouver une voiture d\'occasion à Oran.', 'Quel modèle cherchez-vous, et avec quel budget ?'],
+    en: ['Yes, we can help you find a used car in Oran.', 'Which model are you looking for, and what is your budget?'],
+    es: ['Sí, podemos ayudarle a encontrar un coche de segunda mano en Orán.', '¿Qué modelo busca y con qué presupuesto?'],
+    darija_latin: ['Wah, n3awnouk tel9a tomobil d\'occasion f Wahran.', 'Wach men modèle t7awes, w ch7al le budget ?'],
+    darija_ar: ['واه، نعاونوك تلقى طوموبيل مستعملة في وهران.', 'واش من موديل تحوس، وشحال الميزانية؟'],
+    arabe: ['نعم، يمكننا مساعدتكم في إيجاد سيارة مستعملة في وهران.', 'ما الموديل الذي تبحثون عنه وما ميزانيتكم؟'],
+  },
+  vendre: {
+    fr: ['Oui, on peut s\'occuper de vendre votre voiture.', 'C\'est quel modèle, et de quelle année ?'],
+    en: ['Yes, we can take care of selling your car.', 'Which model is it, and from what year?'],
+    es: ['Sí, podemos encargarnos de vender su coche.', '¿Qué modelo es y de qué año?'],
+    darija_latin: ['Wah, n9ado nbi3oulek la voiture ta3ek.', 'Wach men modèle, w ta3 ina 3am ?'],
+    darija_ar: ['واه، نقدرو نبيعولك الطوموبيل تاعك.', 'واش من موديل، وتاع أينا عام؟'],
+    arabe: ['نعم، يمكننا التكفل ببيع سيارتكم.', 'ما هو الموديل وسنة الصنع؟'],
+  },
+  immo: {
+    fr: ['Oui, on peut chercher un logement pour vous à Oran.', 'Vous pensez à quel quartier, et à quel budget ?'],
+    en: ['Yes, we can look for a place for you in Oran.', 'Which area do you have in mind, and what budget?'],
+    es: ['Sí, podemos buscarle una vivienda en Orán.', '¿En qué barrio y con qué presupuesto?'],
+    darija_latin: ['Wah, n7awsoulek 3la dar f Wahran.', 'F ina quartier, w ch7al le budget ?'],
+    darija_ar: ['واه، نحوسولك على دار في وهران.', 'في أينا حومة، وشحال الميزانية؟'],
+    arabe: ['نعم، يمكننا البحث لكم عن سكن في وهران.', 'في أي حي وبأي ميزانية؟'],
+  },
+  proprio: {
+    fr: ['Oui, on gère les biens des propriétaires à Oran : annonce, voyageurs, ménage et clés.', 'C\'est quel type de bien, et dans quel quartier ?'],
+    en: ['Yes, we manage properties for owners in Oran: listing, guests, cleaning and keys.', 'What kind of property is it, and in which area?'],
+    es: ['Sí, gestionamos viviendas de propietarios en Orán: anuncio, huéspedes, limpieza y llaves.', '¿Qué tipo de vivienda es y en qué barrio?'],
+    darija_latin: ['Wah, ntkelfou b dyar les propriétaires f Wahran : l\'annonce, les clients, le ménage w les clés.', 'Wach men dar, w f ina quartier ?'],
+    darija_ar: ['واه، نتكلفو بديار الملاك في وهران: الإعلان، الزبائن، التنظيف والمفاتيح.', 'واش من دار، وفي أينا حومة؟'],
+    arabe: ['نعم، ندير عقارات الملاك في وهران: الإعلان والضيوف والتنظيف والمفاتيح.', 'ما نوع العقار وفي أي حي؟'],
+  },
+  pack: {
+    fr: ['Oui, on prépare des packs voiture et logement, sur devis.', 'Vous venez à quelles dates, et à combien ?'],
+    en: ['Yes, we put together car and accommodation packages, on quote.', 'What are your dates, and how many of you are coming?'],
+    es: ['Sí, preparamos packs de coche y alojamiento, con presupuesto a medida.', '¿Qué fechas y cuántas personas?'],
+    darija_latin: ['Wah, nwajdou des packs voiture w dar, 3la devis.', 'Wach men dates, w ch7al rakom ?'],
+    darija_ar: ['واه، نوجدو باك طوموبيل ودار، على حسب الدوفي.', 'واش من تواريخ، وشحال راكم؟'],
+    arabe: ['نعم، نحضر عروضا تجمع السيارة والسكن حسب الطلب.', 'ما هي التواريخ وكم عددكم؟'],
+  },
+  entreprise: {
+    fr: ['Oui, on travaille avec les entreprises : voiture avec ou sans chauffeur, logement, facture au nom de la société.', 'De quoi avez-vous besoin, et à quelles dates ?'],
+    en: ['Yes, we work with companies: car with or without a driver, accommodation, company invoice.', 'What do you need, and on which dates?'],
+    es: ['Sí, trabajamos con empresas: coche con o sin conductor, alojamiento y factura a nombre de la empresa.', '¿Qué necesita y en qué fechas?'],
+    darija_latin: ['Wah, nkhedmou m3a les entreprises : voiture b chauffeur wela bla, logement, w la facture b esm la société.', 'Wach khaskom, w f wach men dates ?'],
+    darija_ar: ['واه، نخدمو مع الشركات: طوموبيل بالشيفور ولا بلا، سكن، وفاتورة باسم الشركة.', 'واش خاصكم، وفي أينا تواريخ؟'],
+    arabe: ['نعم، نعمل مع الشركات: سيارة بسائق أو بدونه، سكن، وفاتورة باسم الشركة.', 'ما الذي تحتاجونه وفي أي تواريخ؟'],
+  },
+  mariage: {
+    fr: ['Oui, on fait aussi les voitures de mariage, sur devis.', 'C\'est pour quelle date ?'],
+    en: ['Yes, we also provide wedding cars, on quote.', 'What is the date?'],
+    es: ['Sí, también tenemos servicio de coches de boda, con presupuesto a medida.', '¿Para qué fecha es?'],
+    darija_latin: ['Wah, ndirou tani les voitures ta3 l3ers, 3la devis.', 'L3ers wa9tach nchallah ?'],
+    darija_ar: ['واه، نديرو ثاني طوموبيلات العرس، على حسب الدوفي.', 'العرس وقتاش إن شاء الله؟'],
+    arabe: ['نعم، نوفر أيضا سيارات الأعراس حسب الطلب.', 'ما هو تاريخ العرس؟'],
+  },
+};
+const T: Record<'hello' | 'look' | 'next' | 'urgent' | 'sorry', Record<L, string>> = {
+  hello: { fr: 'Bonjour, ici FIK Conciergerie 👋', en: 'Hello, this is FIK Conciergerie 👋', es: 'Hola, somos FIK Conciergerie 👋', darija_latin: 'Salam, hna FIK Conciergerie 👋', darija_ar: 'السلام عليكم، معاكم FIK Conciergerie 👋', arabe: 'السلام عليكم، معكم FIK Conciergerie 👋' },
+  look: { fr: 'Bien reçu, on regarde ça et on revient vers vous.', en: 'Got it, we will look into it and get back to you.', es: 'Recibido, lo miramos y le respondemos.', darija_latin: 'Wsel, nchoufou hadi w nrej3oulek.', darija_ar: 'وصلت، نشوفو هذي ونرجعولك.', arabe: 'وصلت رسالتكم، سننظر في الأمر ونعود إليكم.' },
+  next: { fr: 'On regarde votre demande et on revient vers vous.', en: 'We will look at your request and get back to you.', es: 'Miramos su solicitud y le respondemos.', darija_latin: 'Nchoufou la demande ta3ek w nrej3oulek.', darija_ar: 'نشوفو الطلب تاعك ونرجعولك.', arabe: 'سننظر في طلبكم ونعود إليكم.' },
+  urgent: { fr: 'On a bien votre message et on s\'en occupe. Vous êtes en sécurité ? Dites-nous où vous êtes, et envoyez une photo si vous pouvez.', en: 'We have your message and we are on it. Are you safe? Tell us where you are, and send a photo if you can.', es: 'Hemos recibido su mensaje y nos ocupamos. ¿Está a salvo? Díganos dónde está y envíe una foto si puede.', darija_latin: 'Wsel le message ta3ek w rana m3ak. Rak labas ? Goulna win rak, w ab3atelna photo ila t9der.', darija_ar: 'وصلت الرسالة تاعك ورانا معاك. راك لاباس؟ قولنا وين راك، وابعثلنا تصويرة إذا تقدر.', arabe: 'وصلتنا رسالتكم ونحن نهتم بالأمر. هل أنتم بخير؟ أخبرونا بمكانكم وأرسلوا صورة إن أمكن.' },
+  sorry: { fr: 'Merci de nous le dire, et désolé pour ça. On regarde ce qui s\'est passé et on revient vers vous.', en: 'Thank you for telling us, and sorry about that. We will look into what happened and get back to you.', es: 'Gracias por decírnoslo, y disculpe. Miramos qué ha pasado y le respondemos.', darija_latin: 'Saha ki goultelna, w smahlna. Nchoufou wach sra w nrej3oulek.', darija_ar: 'يعطيك الصحة كي قلتلنا، واسمحلنا. نشوفو واش صرا ونرجعولك.', arabe: 'شكرا لإخبارنا، ونعتذر عن ذلك. سننظر فيما حدث ونعود إليكم.' },
+};
+
+const ASK_AGE: Record<L, string> = { fr: 'C\'est noté pour vos dates. Quel est l\'âge du conducteur ?', en: 'Your dates are noted. How old is the driver?', es: 'Fechas anotadas. ¿Qué edad tiene el conductor?', darija_latin: 'Saha, les dates rahom notés. Ch7al 3omro le conducteur ?', darija_ar: 'صحا، سجلنا التواريخ. شحال عمر السائق؟', arabe: 'سجلنا التواريخ. كم عمر السائق؟' };
+const ASK_DATES: Record<L, string> = { fr: 'Quelles sont vos dates, début et fin ?', en: 'What are your dates, start and end?', es: '¿Cuáles son sus fechas, inicio y fin?', darija_latin: 'A3tina les dates, men wa9tach l wa9tach ?', darija_ar: 'عطينا التواريخ، من وقتاش لوقتاش؟', arabe: 'ما هي التواريخ، من البداية إلى النهاية؟' };
+
+export interface SafeInput { message: string; all?: string; brief?: Pick<Brief, 'phase' | 'age'> | null; age?: number | null; already?: boolean }
+/** Réponse sûre et complète, sans IA. `message` = ce qu'il vient d'écrire, `all` = tout ce qu'il a écrit. */
+export function safeReply(i: SafeInput): string {
+  const said = i.all || i.message, lang = detectClientLang(i.message.length > 12 ? i.message : said), l = key(lang);
+  const out: string[] = i.already ? [] : [matchHello(T.hello[l], i.message)];
+  if (isDelicate(i.message) || (i.brief?.phase === 'pendant' && /voyant|\bpanne|batterie|pneu|crev|d[ée]marre|fum[ée]e|frein|remorqu|breakdown|flat tyre|warning light|ضو|خسرت/i.test(i.message))) return [...out, T.urgent[l]].join('\n');
+  if (isComplaint(i.message)) return [...out, T.sorry[l]].join('\n');
+  const facts = answerQuestions(i.message, lang, 2).lines; out.push(...facts);
+  const topics = topicsOf(i.message), svc = topics.filter((t): t is Exclude<Topic, 'location'> => t !== 'location').slice(0, 2);
+  const inRental = i.brief && ['avant', 'pendant', 'apres'].includes(i.brief.phase);
+  if (svc.length) {
+    out.push(...svc.map(t => SAY[t][l][0]));
+    // il a déjà donné des précisions (budget, année, dates) → on ne les lui redemande pas
+    out.push(/(?<![\p{L}\d])\d{2,}(?!\p{L})/u.test(i.message) || svc.length > 1 ? T.next[l] : SAY[svc[0]!][l][1]);
+  } else if (inRental) out.push(T.look[l]);
+  else if (topics.includes('location') || dateState(said) !== 'none') {
+    const age = i.age ?? i.brief?.age ?? null, full = dateState(said) === 'full';
+    out.push(full && age !== null ? checkingText(lang, said) : full ? ASK_AGE[l] : age !== null ? ASK_DATES[l] : askDatesAge(lang));
+  } else if (!facts.length) out.push(T.look[l]);
+  return out.filter(Boolean).join('\n');
+}
+/** Une phrase juste en darija d'Oran sur le sujet du client : le cerveau s'en inspire au lieu d'inventer des mots. */
+export function darijaModel(text: string): string {
+  const l = detectClientLang(text); if (!l.startsWith('darija')) return '';
+  const t = topicsOf(text).find((x): x is Exclude<Topic, 'location'> => x !== 'location');
+  return t ? `\nMODÈLE DE BONNE DARIJA SUR CE SUJET (inspire-t'en, garde ces mots simples, n'invente pas de mot) : « ${SAY[t][l as L].join(' ')} »` : '';
+}

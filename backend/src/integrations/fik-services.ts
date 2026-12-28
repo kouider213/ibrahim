@@ -23,13 +23,13 @@ const RE: Record<Topic, RegExp> = {
   import: /\bimport|\bramener une (?:voiture|auto)|d[ée]douan|\bdouane|moins de (?:3|trois) ans|acheter .{0,25}en (?:europe|france|belgique|allemagne|espagne)|voiture .{0,20}(?:d['’]europe|de france|de belgique|d['’]allemagne)|\bnjib|\bnejbed|استيراد|نجيب|جمارك|ديوانة/i,
   ccr: /\bccr\b|changement de r[ée]sidence|retour d[ée]finitif|rentrer? (?:d[ée]finitivement|pour de bon)|شهادة تغيير/i,
   achat: /\bacheter\b|\bachat\b|\b(?:voitures?|v[ée]hicules?) (?:à|a) vendre|d['’]?occasion|vous vendez|\bnechri|\bnchri|\bbuy\b|comprar|نشري|شراء/i,
-  vendre: /\bvendre (?:ma|mon|notre|une|un)\b|\bje vends\b|\bnbi3|\bsell my\b|نبيع/i,
-  immo: /appart|\bvilla|\bstudio\b|\bmaison\b|logement|h[ée]bergement|\bf[2-6]\b|\bimmo|\blocal\b|terrain|\bdar\b|\bapartment|\bhouse\b|شقة|دار|فيلا/i,
-  proprio: /propri[ée]taire|confier|gestion (?:locative|de biens?|compl[eè]te)|\b(?:mon|ma|mes|notre|nos) (?:appart\w*|biens?|villas?|maisons?|logements?|studios?|f[2-6])\b|شقتي|عقاري/i,
+  vendre: /\bvendre (?:ma|mon|notre|une|un)\b|\bje vends\b|\b(?:la|le) vendre\b|\bnbi3|\bsell my\b|نبيع/i,
+  immo: /appart|\bchambres?\b|\bmeubl[ée]|\bvilla|\bstudio\b|\bmaison\b|logement|h[ée]bergement|\bf[2-6]\b|\bimmo|\blocal\b|terrain|\bdar\b|\bapartment|\bhouse\b|شقة|دار|فيلا/i,
+  proprio: /propri[ée]taire|airbnb|j['’]ai (?:un|une|des|2|deux) (?:appart\w*|biens?|villas?|maisons?|logements?|studios?|f[2-6])\b.{0,60}(?:louer|location|g[ée]r|vendre|confier)|confier|gestion (?:locative|de biens?|compl[eè]te)|\b(?:mon|ma|mes|notre|nos) (?:appart\w*|biens?|villas?|maisons?|logements?|studios?|f[2-6])\b|شقتي|عقاري/i,
   pack: /\bpacks?\b|s[ée]jour|voiture (?:et|\+|avec) (?:un |une )?(?:appart|logement|villa|h[ôo]tel)|jet ?ski/i,
   entreprise: /entreprise|soci[ée]t[ée]|\bnos [ée]quipes|d[ée]l[ée]gation|chauffeur|facturation|\bcompany\b/i,
-  mariage: /mariage|cort[èe]ge|\b3ers\b|\bwedding\b|\bboda\b|عرس/i,
-  location: /\blou(?:er|e|ez)\b|\blocations?\b|\bkra\b|\bnekri|\brent\b|alquil|كراء|نكري/i,
+  mariage: /mariage|cort[èe]ge|\b(?:l|el )?3ers\b|\bwedding\b|\bboda\b|عرس/i,
+  location: /\blou(?:er|e|ez)\b|\bpar jour\b|\b(?:à|a|pour) la journ[ée]e\b|\bper day\b|f(?:e| ?)nhar|\blocations?\b|\bkra\b|\bnekri|\brent\b|alquil|كراء|نكري/i,
 };
 const PAGE: Partial<Record<Topic, string>> = { import: 'importation-voiture-algerie', ccr: 'voiture-ccr-algerie', achat: 'vente-voitures', vendre: 'vente-voitures',
   immo: 'immo', proprio: 'proprietaires', pack: 'packs', entreprise: 'entreprises', mariage: 'location/voiture-mariage-oran' };
@@ -44,8 +44,12 @@ const ASK: Record<Topic, string> = {
   mariage: 'la date du mariage', location: 'les dates (début et fin) et l\'âge du conducteur',
 };
 
+/** « ramener une Golf de France », « ship a car from Germany » : une voiture + un déplacement + un pays d'Europe = importation (28/12 : seul « une voiture » était reconnu). */
+const CAR_WORD = /voiture|v[ée]hicule|\bauto\b|tomobil|طوموبيل|سيارة|\bcar\b|\bcoche\b|\b(?:golf|polo|clio|megane|m[ée]gane|captur|austral|duster|sandero|logan|jogger|208|2008|207|308|3008|5008|c3|c4|tucson|creta|i10|i20|i30|sportage|picanto|rio|ibiza|leon|ateca|arona|octavia|fabia|tiguan|t-?roc|audi|bmw|mercedes|classe [a-e]|peugeot|renault|citro[ëe]n|volkswagen|seat|skoda|kia|hyundai|toyota|yaris|corolla|fiat|tipo|500x?|ford|focus|puma|kuga|opel|corsa|nissan|qashqai|juke|dacia|range ?rover)\b/i;
+const FROM_EU = /\b(?:ramen|rapport|faire (?:venir|rentrer|entrer)|envoy|exp[ée]di|achemin|transport|trouv|cherch|ship|bring|import|llev|tra(?:er|iga)|njib|tjib|yjib|jibou)\w*\b.{0,60}?\b(?:de|d['’]|depuis|en|from|in|desde|men|mn)\s*(?:la |l['’])?(?:france|fran[çc]a|belgique|belgium|b[ée]lgica|europe?a?|allemagne|germany|alemania|almagne|espagne|spain|espa[ñn]a|italie|italy|hollande|pays[- ]bas)\b/i;
 export function topicsOf(text: string): Topic[] {
   const t = (Object.keys(RE) as Topic[]).filter(k => RE[k].test(text));
+  if (!t.includes('import') && CAR_WORD.test(text) && FROM_EU.test(text) && !RE.location.test(text)) t.unshift('import');
   const has = (k: Topic) => t.includes(k);
   // « acheter une voiture en Europe » = importation, pas nos occasions ; « mon appartement » = propriétaire, pas quelqu'un qui cherche ;
   // « acheter un appartement » = immobilier, pas une voiture

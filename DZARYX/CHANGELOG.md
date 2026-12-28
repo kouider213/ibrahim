@@ -2,6 +2,8 @@
 - **Client déjà connu** (`client-brief.ts`) : Dzaryx sait où il en est (arrive bientôt, a la voiture, vient de la rendre, ancien client), ne redemande plus son âge ni ses papiers, répond à chaque demande et n'invente pas ce que l'équipe a fait. Son vrai nom s'affiche dans l'alerte Telegram.
 - **Vie privée** : sur TikTok un pseudo ne prouve pas qui écrit, donc les locations passées ne sont jamais citées.
 - **TikTok, messages et commentaires** : mêmes consignes que WhatsApp, « oui » clair pour nos services, critique traitée calmement, fourchette de prix une seule fois, et une réponse prête même quand les cerveaux gratuits sont à sec (`ttSafe`).
+- **Cerveau en panne** (`safe-reply.ts`) : une réponse prête écrite par le code, en 6 langues et pour chaque service, sur WhatsApp comme sur TikTok ; jamais envoyée seule.
+- **Services mieux reconnus** : « ramener une Golf de France », « ship a car from Germany », airbnb, voiture de mariage en darija…
 - **Livre** : « je m'étais arrêté à quel chapitre » lit enfin le marque-page ; réécouter un autre chapitre ne l'efface plus ; « chapitre six », « j'ai fini le chapitre 7 » compris.
 - **Repas** : deux repas différents aux calories proches ne sont plus confondus (`sameFood`).
 - **Telegram** : `*texte*` s'affiche en italique, plus avec ses étoiles.

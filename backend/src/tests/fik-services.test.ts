@@ -44,4 +44,20 @@ assert.equal(langBasis('Bonjour, merci', ['Hello, I need a car']), 'Bonjour, mer
 assert.equal(langBasis('Clio 4 2019', ['Clio 4 2019']), 'Clio 4 2019');
 assert.equal(dropRepeats('Bonjour Samir. On fait le point et on revient vers vous.', ['Merci pour votre message']), 'On fait le point et on revient vers vous.');
 assert.equal(dropRepeats('Bonjour Samir. On fait le point et on revient vers vous.', ['Merci pour votre message'], 'Bonjour, du nouveau ?'), 'Bonjour Samir ! On fait le point et on revient vers vous.');
+// 28/12 : toutes les façons de demander un service
+const C:[string,string][]=[
+['Je veux ramener une Golf 2024 de France','import'],['je veux faire venir une clio de belgique','import'],['vous pouvez me trouver une 208 en allemagne et l\'envoyer à oran','import'],['combien pour importer une Audi A3','import'],['Salam nheb njib tomobil men França','import'],['bghit n9aren prix import voiture -3 ans','import'],['voiture moins de 3 ans pour l\'algérie','import'],['I want to ship a car from Germany to Algeria','import'],['quiero llevar un coche de España a Argelia','import'],
+['je rentre définitivement en Algérie avec ma voiture','ccr'],
+['vous vendez des voitures ?','achat'],['je cherche une clio 4 d\'occasion','achat'],['une voiture à acheter à oran','achat'],['nheb nechri tomobil','achat'],['حاب نشري طوموبيل','achat'],
+['je veux vendre ma voiture','vendre'],['nheb nbi3 tomobil ta3i','vendre'],['combien vaut ma 207 je veux la vendre','vendre'],
+['vous avez des F3 à louer','immo'],['je cherche une location appartement pour l\'été','immo'],['studio à akid lotfi','immo'],['3andkom dar lel kra','immo'],['villa à vendre','immo'],['terrain à oran ?','immo'],['حاب نكري دار','immo'],['chambre meublée','immo'],
+['j\'ai un appartement à Oran que je veux mettre en location','proprio'],['vous gérez les airbnb ?','proprio'],['pouvez vous vous occuper de mon appart quand je suis en france','proprio'],
+['voiture + appartement pour 10 jours','pack'],['vous faites voiture et logement ensemble ?','pack'],
+['on est une société, il nous faut 3 voitures avec chauffeur','entreprise'],
+['voiture pour mon mariage','mariage'],['cortège mariage le 12 juillet','mariage'],['tomobil l3ers','mariage'],
+['Bonjour je voudrais louer une voiture','location'],['nheb nekri tomobil','location'],['prix clio par jour','location'],['حاب نكري طوموبيل','location'],['location voiture aéroport oran','location'],['j\'arrive de France le 5, je veux louer une voiture','location'],['je cherche une voiture à louer, j\'arrive de Belgique','location'],['1 semaine clio c combien par jour','location'],
+
+];
+for (const [m, w] of C) { const t = topicsOf(m); assert.ok(t[0] === w || (t.length <= 2 && t.includes(w as never)), `${w} → ${t.join() || 'rien'} | ${m}`); }
+for (const m of ['Bonjour ça va ?', 'je viens de France avec ma femme', 'la journée se passe bien ?', 'j\'ai envoyé mon passeport de France']) assert.deepEqual(topicsOf(m), [], m);
 console.log('OK fik-services'); process.exit(0);

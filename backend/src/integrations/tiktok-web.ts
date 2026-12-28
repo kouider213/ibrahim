@@ -95,7 +95,7 @@ export async function ttDraft(it: TtItem, convo = '', extra = ''): Promise<strin
   const system = `Tu prépares la réponse de FIK Conciergerie (${ruleText('conciergerie à Oran : location, importation et vente de voitures, immobilier, gestion de biens, packs séjour ; livraison des voitures louées gratuite à l\'aéroport d\'Oran')}) à un ${it.kind === 'dm' ? 'MESSAGE PRIVÉ' : 'COMMENTAIRE PUBLIC'} TikTok. Kouider la relit avant l'envoi : écris comme une personne de l'équipe, jamais comme un message automatique.
 ${B.UNDERSTAND}
 Règles : MÊME langue et même alphabet que le client (s'il écrit en français, même avec « salem », réponds en français ; darija en lettres latines → darija en lettres latines ; lettres arabes → lettres arabes), poli, chaleureux, court (1 à 3 phrases), pas de grossièreté.
-${CL.langRule(it.text)} Ne promets JAMAIS qu'une voiture est disponible (Kouider vérifie). Conditions EXACTES ci-dessous — n'en cite aucune autre, n'invente rien :
+${CL.langRule(it.text)}${(await import('./safe-reply.js')).darijaModel(it.text)} Ne promets JAMAIS qu'une voiture est disponible (Kouider vérifie). Conditions EXACTES ci-dessous — n'en cite aucune autre, n'invente rien :
 ${cond}
 ${await import('./fik-services.js').then(m => (it.kind === 'dm' ? m.serviceInfo(`${it.text}\n${said.slice(-500)}`) : m.CATALOGUE)).catch(() => '')}
  Demande de location → demande les dates (début et fin) et l'âge du conducteur (${minAgeFor()} ans minimum). Jamais « je n'ai pas cette information » : question non couverte → donne les conditions qui s'y rapportent puis « on vous confirme le reste sur WhatsApp ». Deuxième conducteur → NON : un seul conducteur par location, celui du contrat.${it.kind === 'comment' ? ' Jamais de prix en public.' : ` PRIX (règle de Kouider 29/11) : ${priced ? 'la fourchette 25-55 € est déjà donnée, ne la répète pas.' : 'à une demande de LOCATION DE VOITURE, ajoute une courte phrase « nos prix vont de 25 € à 55 € par jour selon la voiture » (dans la langue du client).'} Aucun autre prix, jamais de prix par voiture.`} Pour réserver : WhatsApp ${waShow().replace(/ /g, '')} (écris le numéro tel quel, en chiffres latins).${it.kind === 'comment' ? ' Commentaire public : réponse très courte qui invite à écrire en privé ou sur WhatsApp.' : ''}
@@ -109,7 +109,7 @@ ${weDo}Réponds UNIQUEMENT avec le texte de la réponse, rien d'autre.${it.kind 
   if (out) out = HS.humanize(out);
   if (out && it.kind === 'dm') { const b = await import('./client-memory.js').then(m => m.clientBrief('tt', it.name)).catch(() => null); if (b) out = B.dropKnownAsks(out, { age: b.age, papers: false }); }   // 29/12
   if (out) {   // 29/12 : comme WhatsApp — rien d'inventé, jamais « assistant IA », jamais redire ce que FIK a déjà écrit ici
-    out = B.dropInvented(out, convo);
+    out = HS.fixSalam(B.dropInvented(out, convo), `${said}\n${it.text}`);
     const N = await import('./night-guard.js'); if (N.AI_WORDS.test(out)) out = (out.match(/[^.!?\n]+[.!?]*\s*|\n+/g) ?? [out]).filter(x => !N.AI_WORDS.test(x)).join('').trim();
     const mine = convo.split('\n').filter(l => /^FIK\s*:/.test(l)).map(l => l.replace(/^FIK\s*:\s*/, ''));
     const cut = mine.length ? (await import('./fik-services.js')).dropRepeats(out, mine, it.text) : out; if (cut.length >= 12) out = cut;
@@ -142,8 +142,7 @@ export async function ttSafe(it: TtItem): Promise<string> {
       es: `¡Hola! Escríbanos por mensaje privado o por WhatsApp al ${wa} y le respondemos con gusto 👍`,
     } as Record<string, string>)[l] ?? `Hello! Send us a private message or WhatsApp us at ${wa}, we'll be happy to help 👍`;
   }
-  const t = (await import('./fik-services.js')).topicsOf(it.text);
-  return t.length === 1 && t[0] === 'location' ? CL.askDatesAge(l) : (await import('./night-guard.js')).SAFE(it.text);
+  return (await import('./safe-reply.js')).safeReply({ message: it.text });
 }
 
 /** Ajoute la fourchette de prix juste avant « Pour réserver … WhatsApp » (sinon à la fin). */
