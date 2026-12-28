@@ -522,11 +522,13 @@ export async function jobFlip(force?: 'complet' | 'clients'): Promise<string> {
   }
   // Belle affaire = avis « va la voir ». Réglage « aussi à négocier » : celles qui le deviennent en payant un peu moins.
   const nice = (o: Offer) => isGood(o, cfg) || (cfg.notif === 'tout' && verdictOf(o, cfg).k === 'negocier'), score = (o: Offer) => pro(o, cfg)?.score ?? 0;
-  const fresh = s.offers.filter(o => nice(o) && !hide.has(o.id) && (!seen.has(o.id) || (!!o.was && o.hist?.at(-1)?.d === day() && !seen.has(`p:${o.id}:${o.price}`)))).sort((a, b) => score(b) - score(a)).slice(0, 3);
+  // 28/12 : la même Skoda annoncée 2 fois en une journée (le vendeur l'avait remise en ligne avec un autre numéro)
+  const same = (o: Offer) => `j:${slug(o.model)}:${o.year}:${o.km}:${o.price}`, twin = new Set<string>();
+  const fresh = s.offers.filter(o => nice(o) && !hide.has(o.id) && (seen.has(o.id) || !o.km || !seen.has(same(o))) && (!seen.has(o.id) || (!!o.was && o.hist?.at(-1)?.d === day() && !seen.has(`p:${o.id}:${o.price}`)))).sort((a, b) => score(b) - score(a)).filter(o => !o.km || (!twin.has(same(o)) && !!twin.add(same(o)))).slice(0, 3);
   if (fresh.length) {
     if (direct) for (const o of fresh) await tell(seen.has(o.id) ? o : { ...o, was: undefined } as Offer, cfg);
     else await digest(`🚘 Voitures à revendre : ${fresh.map(o => `${o.model} ${eur(o.price)}`).join(', ')}\n${fresh.map(o => `• ${line(o)}`).join('\n')}\nEstimation sur des prix demandés : va la voir avant de payer.`);
-    fresh.forEach(o => { seen.add(o.id); seen.add(`p:${o.id}:${o.price}`); }); await kvPut(K.seen, [...seen].slice(-700));
+    fresh.forEach(o => { seen.add(o.id); if (o.km) seen.add(same(o)); seen.add(`p:${o.id}:${o.price}`); }); await kvPut(K.seen, [...seen].slice(-700));
   }
   await import('./data-sentinel.js').then(x => x.sentinel('voitures', s.looked > 0 ? { ok: true } : { ok: false, why: 'aucune annonce lue' })).catch(() => {});
   return `${plein ? 'complet' : 'nouveautés'} : ${s.looked} annonces, ${s.offers.filter(o => isGood(o, cfg)).length} bonne(s), ${fresh.length} dite(s), ${said} pour des clients${s.notes.length ? ` — ${s.notes.join(' ')}` : ''}`;

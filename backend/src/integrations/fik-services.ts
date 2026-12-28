@@ -1,0 +1,129 @@
+/**
+ * TOUT CE QUE FIK PROPOSE (28/12, Kouider : « il ne doit pas parler que de la location, on propose tout ce qu'il y a sur le site »).
+ * 1. CATALOGUE : la liste courte, donnée à chaque réponse client ; 2. serviceInfo() : pour le sujet dont parle le client, le texte
+ * exact de la page du site (relu toutes les 6 h) et les annonces réellement en ligne. Rien n'est recopié ici : ni prix ni règle qui change.
+ */
+import { kvGet, kvSet } from './app-store.js';
+import { supabase } from './supabase.js';
+
+const SITE = 'https://fikconciergerie.com';
+export type Topic = 'import' | 'ccr' | 'achat' | 'vendre' | 'immo' | 'proprio' | 'pack' | 'entreprise' | 'mariage' | 'location';
+
+export const CATALOGUE = `TOUT CE QUE FIK CONCIERGERIE PROPOSE (à Oran, pour les gens sur place et la diaspora) :
+- Location de voitures, dont voiture de mariage : ${SITE}/cars
+- Importation d'une voiture d'Europe jusqu'à Oran, achetée au nom du client, papiers et douane accompagnés : ${SITE}/importation-voiture-algerie (retour définitif avec CCR : ${SITE}/voiture-ccr-algerie)
+- Voitures d'occasion : on en cherche une pour l'acheteur, on vend celle du vendeur : ${SITE}/vente-voitures
+- Immobilier : trouver un appartement, une villa ou un local à louer ou à acheter : ${SITE}/immo
+- Gestion de biens pour propriétaires (annonce, voyageurs, ménage, clés, relevé) : ${SITE}/proprietaires
+- Packs séjour voiture + logement, sur devis : ${SITE}/packs
+- Entreprises : voiture avec ou sans chauffeur, logement, facturation société, sur devis : ${SITE}/entreprises
+COMMENT T'EN SERVIR : réponds sur LE service dont il parle. Ne ramène JAMAIS à la location quelqu'un qui parle d'autre chose, et ne demande dates + âge du conducteur QUE pour une location de voiture. S'il ne dit pas ce qu'il cherche, demande-lui simplement. Un autre service se propose seulement s'il aide vraiment sa demande, une fois, en une phrase ; ne récite pas la liste (sauf s'il demande ce que vous faites).`;
+
+const RE: Record<Topic, RegExp> = {
+  import: /\bimport|\bramener une (?:voiture|auto)|d[ée]douan|\bdouane|moins de (?:3|trois) ans|acheter .{0,25}en (?:europe|france|belgique|allemagne|espagne)|voiture .{0,20}(?:d['’]europe|de france|de belgique|d['’]allemagne)|\bnjib|\bnejbed|استيراد|نجيب|جمارك|ديوانة/i,
+  ccr: /\bccr\b|changement de r[ée]sidence|retour d[ée]finitif|rentrer? (?:d[ée]finitivement|pour de bon)|شهادة تغيير/i,
+  achat: /\bacheter\b|\bachat\b|\b(?:voitures?|v[ée]hicules?) (?:à|a) vendre|d['’]?occasion|vous vendez|\bnechri|\bnchri|\bbuy\b|comprar|نشري|شراء/i,
+  vendre: /\bvendre (?:ma|mon|notre|une|un)\b|\bje vends\b|\bnbi3|\bsell my\b|نبيع/i,
+  immo: /appart|\bvilla|\bstudio\b|\bmaison\b|logement|h[ée]bergement|\bf[2-6]\b|\bimmo|\blocal\b|terrain|\bdar\b|\bapartment|\bhouse\b|شقة|دار|فيلا/i,
+  proprio: /propri[ée]taire|confier|gestion (?:locative|de biens?|compl[eè]te)|\b(?:mon|ma|mes|notre|nos) (?:appart\w*|biens?|villas?|maisons?|logements?|studios?|f[2-6])\b|شقتي|عقاري/i,
+  pack: /\bpacks?\b|s[ée]jour|voiture (?:et|\+|avec) (?:un |une )?(?:appart|logement|villa|h[ôo]tel)|jet ?ski/i,
+  entreprise: /entreprise|soci[ée]t[ée]|\bnos [ée]quipes|d[ée]l[ée]gation|chauffeur|facturation|\bcompany\b/i,
+  mariage: /mariage|cort[èe]ge|\b3ers\b|\bwedding\b|\bboda\b|عرس/i,
+  location: /\blou(?:er|e|ez)\b|\blocations?\b|\bkra\b|\bnekri|\brent\b|alquil|كراء|نكري/i,
+};
+const PAGE: Partial<Record<Topic, string>> = { import: 'importation-voiture-algerie', ccr: 'voiture-ccr-algerie', achat: 'vente-voitures', vendre: 'vente-voitures',
+  immo: 'immo', proprio: 'proprietaires', pack: 'packs', entreprise: 'entreprises', mariage: 'location/voiture-mariage-oran' };
+/** Ce qu'il faut savoir pour avancer : une seule de ces questions à la fois. */
+const ASK: Record<Topic, string> = {
+  import: '(s\'il donne une année ou un moteur : dis d\'abord si ça respecte l\'âge maximum, compté le jour de l\'ARRIVÉE en Algérie et depuis la 1re immatriculation, donc le mois exact compte, et le carburant accepté) le modèle ou le lien de l\'annonce ; puis son budget ; puis s\'il réside en Algérie ou s\'il rentre définitivement',
+  ccr: 's\'il rentre définitivement ; puis le modèle, l\'année et le moteur de la voiture',
+  achat: 'le modèle cherché et le budget', vendre: 'modèle, année, kilométrage, prix souhaité et photos',
+  immo: 'louer ou acheter, quel type de bien, quel quartier, quel budget (et les dates si c\'est pour un séjour)',
+  proprio: 'le type de bien et le quartier, puis s\'il veut le louer à des voyageurs, à l\'année ou le vendre',
+  pack: 'les dates, le nombre de personnes et ce qu\'il veut dedans', entreprise: 'les dates, le nombre de personnes et les besoins (voiture, chauffeur, logement)',
+  mariage: 'la date du mariage', location: 'les dates (début et fin) et l\'âge du conducteur',
+};
+
+export function topicsOf(text: string): Topic[] {
+  const t = (Object.keys(RE) as Topic[]).filter(k => RE[k].test(text));
+  const has = (k: Topic) => t.includes(k);
+  // « acheter une voiture en Europe » = importation, pas nos occasions ; « mon appartement » = propriétaire, pas quelqu'un qui cherche ;
+  // « acheter un appartement » = immobilier, pas une voiture
+  return t.filter(k => !(k === 'achat' && (has('import') || (has('immo') && !/voiture|v[ée]hicule|tomobil|سيارة/i.test(text)))) && !(k === 'immo' && has('proprio')) && !(k === 'location' && (has('immo') || has('proprio')) && !/voiture|v[ée]hicule|tomobil|سيارة|\bcar\b/i.test(text)));
+}
+export const nextQuestion = (t: Topic): string => ASK[t];
+
+export function pageToText(html: string): string {
+  const s = html.replace(/<(script|style|nav|footer|header|svg|select)[\s\S]*?<\/\1>/g, ' ').replace(/<[^>]+>/g, '\n')
+    .replace(/&amp;/g, '&').replace(/&#x27;|&#39;/g, "'").replace(/&quot;/g, '"').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+  const out = s.split('\n').map(x => x.trim()).filter(x => x.length > 1 || /\d|€/.test(x)).join(' | ');
+  return out.replace(/^.*?Aller au contenu \| /, '').replace(/ \| Nous utilisons des cookies[\s\S]*$/, '');
+}
+async function page(path: string): Promise<string> {
+  const k = `services:page:${path}`;
+  const old = await kvGet(k).catch(() => null);
+  if (old) return old;
+  const t = await fetch(`${SITE}/${path}?moi=1`, { signal: AbortSignal.timeout(8_000) }).then(async r => (r.ok ? pageToText(await r.text()) : '')).catch(() => '');
+  if (t.length > 200) await kvSet(k, t.slice(0, 9000), 6 * 3600).catch(() => {});
+  return t;
+}
+async function online(t: Topic): Promise<string> {
+  const table = t === 'achat' ? 'vehicles_for_sale' : t === 'immo' ? 'properties' : '';
+  if (!table) return '';
+  const { data, error } = await supabase.from(table).select('*').limit(40);
+  if (error) return '';
+  const rows = ((data ?? []) as Array<Record<string, unknown>>).filter(r => !/vendu|lou[ée]|sold|rented/i.test(String(r['status'] ?? '')));
+  if (!rows.length) return `Annonces en ligne en ce moment : AUCUNE. Ne dis pas qu'on en a : on cherche pour lui selon ses critères.`;
+  const { nameOf, priceText, listingUrl } = await import('./listings.js');
+  const kind = t === 'achat' ? 'sale' as const : 'property' as const;
+  return `Annonces en ligne (à faire confirmer, ne promets pas que c'est encore libre) :\n${rows.slice(0, 12).map(r => `• ${nameOf(kind, r)} — ${priceText(r)} — ${listingUrl(kind, String(r['id']))}`).join('\n')}`;
+}
+/** Catalogue + le détail exact des services dont parle le client (2 au maximum : le cerveau gratuit a une petite mémoire). */
+const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const plain = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+/**
+ * Import de moins de 3 ans : la date limite est calculée ici, jamais par l'IA (28/12 : « Golf de mars 2024, c'est parfait »,
+ * alors qu'elle doit arriver en Algérie avant mars 2027). '' = aucune année de voiture dans le message.
+ */
+export function ageFact(text: string, now = new Date()): string {
+  const t = plain(text), y0 = now.getFullYear(), m0 = now.getMonth();
+  const m = [...t.matchAll(/(?:\b(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)\s+|\b(0?[1-9]|1[0-2])\s*[/.-]\s*)?\b(20[12]\d)\b(?!\s*(?:€|eur|da\b|km))/g)].at(-1);
+  if (!m) return '';
+  const year = Number(m[3]), mon = m[1] ? MOIS.findIndex(x => plain(x) === m[1]) : m[2] ? Number(m[2]) - 1 : null;
+  if (year > y0) return '';
+  const label = `${mon != null ? `${MOIS[mon]} ` : ''}${year}`;
+  const left = (year + 3 - y0) * 12 + ((mon ?? 11) - m0);   // mois restants avant ses 3 ans (année seule : au mieux, décembre)
+  if (left <= 0) return `CALCUL EXACT (import neuf ou moins de 3 ans) : une voiture de ${label} a 3 ans ou plus → plus possible. Dis-le clairement et propose une année plus récente.`;
+  if (mon == null) return `CALCUL EXACT (import neuf ou moins de 3 ans) : une voiture de ${year} doit ARRIVER en Algérie avant ses 3 ans, donc courant ${year + 3} au plus tard, selon le mois de sa 1re immatriculation. Ne dis pas qu'elle passe : dis cette limite et demande le mois exact.`;
+  return `CALCUL EXACT (import neuf ou moins de 3 ans) : une voiture de ${label} doit ARRIVER en Algérie avant ${MOIS[mon]} ${year + 3}, soit dans ${left} mois.${left <= 5 ? ' C\'est COURT (achat, papiers et bateau compris) : préviens-le clairement et conseille une voiture plus récente.' : ''} Dis cette limite au client.`;
+}
+
+export async function serviceInfo(text: string): Promise<string> {
+  const topics = topicsOf(text).filter(t => t !== 'location').slice(0, 2);
+  const parts = await Promise.all(topics.map(async t => {
+    const [p, l] = await Promise.all([page(PAGE[t]!), online(t).catch(() => '')]);
+    return `DÉTAIL « ${t} » (texte exact du site, ne dis rien d'autre) :\n${p.slice(0, 4200) || '(page illisible : dis qu\'on lui confirme)'}\n${l}\nPour avancer, à savoir (UNE question à la fois, jamais ce qu'il a déjà dit) : ${ASK[t]}.`;
+  }));
+  const age = topics.includes('import') ? ageFact(text) : '';
+  return [CATALOGUE, ...parts, age].filter(Boolean).join('\n\n');
+}
+
+// ── Jamais deux fois la même chose ──────────────────────────────────────────
+const words = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/https?:\S+/g, ' ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ').filter(w => w.length > 1);
+/** Même idée dans les mêmes mots (75 % en commun). Les phrases courtes doivent être identiques. */
+export function sameSentence(a: string, b: string): boolean {
+  const x = new Set(words(a)), y = new Set(words(b));
+  if (!x.size || !y.size) return false;
+  const both = [...x].filter(w => y.has(w)).length;
+  return Math.min(x.size, y.size) < 5 ? both === x.size && x.size === y.size : both / Math.min(x.size, y.size) >= 0.75 && both / Math.max(x.size, y.size) >= 0.6;
+}
+export const sentences = (t: string): string[] => t.match(/[^.!?؟\n]+(?:[.!?؟]+(?=\s|$)|\.(?=\S)[^.!?؟\n]*)*[^\p{L}\p{N}\n]*|\n+/gu) ?? [t];
+const HELLO = /^\s*(?:re)?(?:bonjour|bonsoir|salut|salam|oualikoum salam|hello|hi|hola|السلام عليكم|وعليكم السلام)[^\p{L}\p{N}]*(?:,?\s*(?:ici|c['’]est|hna|this is|somos)\s+(?:l['’][ée]quipe\s+(?:de\s+)?)?fik conciergerie[^\p{L}\p{N}]*)?/iu;
+/** Retire le bonjour répété et les phrases déjà envoyées à ce client. '' = tout a déjà été dit. */
+export function dropRepeats(reply: string, sent: string[]): string {
+  if (!sent.length) return reply;
+  const before = sent.flatMap(sentences);
+  const body = reply.replace(HELLO, '').trim() || reply;
+  const out = sentences(body).filter(s => /^\n+$/.test(s) || !before.some(b => sameSentence(s, b))).join('').replace(/[ \t]{2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+  return out && words(out).length ? out.charAt(0).toUpperCase() + out.slice(1) : '';
+}

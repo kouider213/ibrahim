@@ -61,6 +61,13 @@ export function detectClientLang(clientText: string): ClientLang {
   return 'fr';
 }
 
+/** Le texte qui dit sa langue : « from 10 to 20 July, 5 people » ou « Clio 4 2019 » n'ont aucun mot connu → on regarde ses messages d'avant. */
+export function langBasis(said: string, before: string[]): string {
+  if (detectClientLang(said) !== 'fr' || FRENCH.test(strip(said))) return said;
+  const prev = before.filter(b => b.trim() && b.trim() !== said.trim()).reverse().find(b => detectClientLang(b) !== 'fr' || FRENCH.test(strip(b)));
+  return prev ?? said;
+}
+
 export function langLabel(l: ClientLang, text = ''): string {
   return {
     autre: `${otherLang(text) ?? 'la langue exacte du client'} (la langue de SON message, vouvoiement)`,

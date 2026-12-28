@@ -114,7 +114,9 @@ async function check(p: { t: number; lat: number; lng: number }): Promise<void> 
   const home = await import('./presence.js').then(m => m.places()).then(ps => ps.find(x => x.id === 'home')).catch(() => undefined);
   if (home && km(home, p) < 0.5) { await saveState(st); return; }
   const head = bearing(prev, p);
-  const reach = Math.max(0.7, Math.min(2, kmh * 50 / 3600));   // 50 s de route, entre 700 m et 2 km
+  // 28/12 : 5 alertes en 7 min en ville à 25-40 km/h (radars d'autres rues, à 700 m) → en ville : 1 minute de route, jamais moins de 500 m.
+  // Rien n'est caché : un radar vraiment sur la route est annoncé un peu plus près.
+  const reach = kmh < 42 ? Math.max(0.5, kmh * 60 / 3600) : Math.max(0.7, Math.min(2, kmh * 50 / 3600));
   const now = p.t;
   for (const k of Object.keys(st.warned)) if (now - st.warned[k]! > 3 * 3600_000) delete st.warned[k];
   const ahead = (await camsAround(p, st))

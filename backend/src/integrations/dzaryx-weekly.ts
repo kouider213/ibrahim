@@ -33,8 +33,8 @@ export async function buildDzaryxWeekly(now = Date.now()): Promise<string> {
   let cost = 0;
   for (let i = 0; i < 7; i++) cost += (await getDailyCostReport(new Date(now - i * 86_400_000).toISOString().slice(0, 10)).catch(() => ({ totalUSD: 0 }))).totalUSD;
 
-  const { data: pv } = await supabase.from('page_views').select('session_id').gte('created_at', since).limit(20000);
-  const visitors = new Set(((pv ?? []) as Array<{ session_id: string | null }>).map(v => v.session_id).filter(Boolean)).size;
+  // 28/12 : « 509 visites (robots compris) » ne disait rien → les vraies personnes, même tri que le bilan de 21h
+  const visitors = await import('./site-traffic.js').then(m => m.periodTraffic(7)).then(t => t.visitors).catch(() => null);
 
   const callLine = calls.ok + calls.manque + calls.muet
     ? `📞 ${plural(calls.ok, 'appel')} réussi${calls.ok > 1 ? 's' : ''}${calls.manque ? `, ${calls.manque} pas décroché${calls.manque > 1 ? 's' : ''}` : ''}${calls.muet ? `, ${calls.muet} muet${calls.muet > 1 ? 's' : ''}` : ''}${calls.bascule ? ` (${calls.bascule} passé${calls.bascule > 1 ? 's' : ''} sur Claude en cours d'appel)` : ''}`
@@ -45,7 +45,7 @@ export async function buildDzaryxWeekly(now = Date.now()): Promise<string> {
     callLine,
     mails ? `📤 ${plural(mails, 'mail')} de démarchage FIK Sites → ${yes} oui, ${plural(demos, 'démo')} envoyée${demos > 1 ? 's' : ''}` : '',
     ideas || opps ? `💡 ${plural(ideas, 'idée')} business du mentor, ${plural(opps, 'opportunité')} repérée${opps > 1 ? 's' : ''}` : '',
-    `🌐 ${plural(visitors, 'visite')} sur fikconciergerie.com (robots compris)`,
+    visitors != null ? `🌐 ${plural(visitors, 'vrai')} visiteur${visitors > 1 ? 's' : ''} sur fikconciergerie.com (sans les robots ni nous)` : '',
     cost >= 1 ? `🧠 Coût Claude de la semaine : ${cost.toFixed(2)} $` : '',
     '',
     yes ? `👉 À toi : ${plural(yes, 'commerçant')} a dit oui cette semaine, dis-moi quand tu les rappelles.` : '👉 Dis-moi sur quoi tu veux que je pousse la semaine prochaine.',

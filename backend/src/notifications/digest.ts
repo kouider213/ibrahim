@@ -23,7 +23,7 @@ const DIGEST: RegExp[] = [
   /^📦 C'est le moment de recommander/, /^📡 Radar/, /^🚗 Voiture à pousser/, /^🚘 Bonnes affaires/, /^📈 (\*?Opportunité|Patterns)/, /^🗺️ Plan —/, /^💡 \d+ pistes/,
   /^🌐 Site fik/i, /^🗳️ Tes votes/, /^🔮 Demain/, /^🌙 Ton plan pour demain/, /^💱 /,
   /^🔧 (RAPPORT ENTRETIEN|Véhicules immobilisés)/, /^🚗 \d+ véhicule\(s\) sans location/, /^🕵️ VEILLE/, /^📅 Saisons/,
-  /^📊 \*?(Rapport hebdo|Bilan démarchage|RAPPORT MARKETING)/,
+  /^📊 \*?(Rapport hebdo|Ta semaine FIK|Bilan démarchage|RAPPORT MARKETING)/,
 ];
 
 // 12/12 (« un seul message le matin ») : déjà dit dans le message de 7h30 (le coach donne les chiffres, le briefing dit « hier j'ai envoyé… »)

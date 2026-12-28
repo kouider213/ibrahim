@@ -1,6 +1,8 @@
 // Comprendre le message d'un client : âge du conducteur, dates, plainte, incident, arnaque. Fonctions pures.
 // Règle : dans le doute on ne devine pas un âge, on le demande.
 
+import { topicsOf } from './fik-services.js';
+
 const digits = (s: string) => s.replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x6f0));
 
 // ── Âge du conducteur ───────────────────────────────────────────────────────
@@ -79,7 +81,13 @@ export function isDelicate(text: string): boolean {
   return /urgence|urgent/i.test(text) && !(isBookingRequest(text) || /voiture|v[ée]hicule|tomobil/i.test(text));
 }
 /** Il veut acheter, vendre, importer, ou c'est un vendeur → jamais « vos dates et l'âge du conducteur ». */
-export const notRental = (text: string): boolean => /\bachet|\bachat|\b[àa] vendre|\bvendre|\bvente\b|\bimport|\bexport|\bour company|\bsupplier|\bmanufactur|\bfactory|\bwe sell|\bsell cars|\bpartenaire|\bpublicit[ée]|\br[ée]f[ée]rencement|شراء|نشري|للبيع/i.test(text);
+const NOT_RENTAL = /\bachet|\bachat|\b[àa] vendre|\bvendre|\bvente\b|\bimport|\bexport|\bour company|\bsupplier|\bmanufactur|\bfactory|\bwe sell|\bsell cars|\bpartenaire|\bpublicit[ée]|\br[ée]f[ée]rencement|شراء|نشري|للبيع/i;
+/** 28/12 : « nhab nejbed tomobile men frança » (ramener une voiture de France) recevait « vos dates et l'âge du conducteur » → les mêmes sujets que le cerveau. */
+export const notRental = (text: string): boolean => {
+  if (NOT_RENTAL.test(text)) return true;
+  const t = topicsOf(text);
+  return !t.includes('location') && t.some(k => ['import', 'ccr', 'vendre', 'proprio', 'pack'].includes(k) || (k === 'immo' && !/voiture|v[ée]hicule|tomobil|سيارة|\bcars?\b/i.test(text)));
+};
 /** Seulement un bonjour (ou le message tout prêt du site) : on ne sait pas encore ce qu'il veut. */
 export const justHello = (text: string): boolean => /^(?:[\s,.!?👋🙏😊🙂]|bonjour|bonsoir|salut|slt|salam|salem|al[ae][iy]k(?:o|ou)?m|wa|cc|coucou|hello|hi|hey|good|morning|moring|evening|sir|hallo|guten|tag|ciao|salve|buongiorno|buonasera|goedendag|ol[áa]|bom|dia|merhaba|hola|buen[oa]s|d[ií]as|tardes|fik conciergerie|fik|je vous contacte depuis votre site|السلام|عليكم|و?رحمة الله|و?بركاته|سلام|مرحبا)+$/i.test(text.trim());
 

@@ -201,7 +201,7 @@ router.post('/chat', async (req, res) => {
 
   try {
     const fleetContext = await getLiveFleetContext();
-    const systemPrompt = `${ruleText(WIDGET_BASE_PROMPT)}\n${rulesPrompt()}\n${fleetContext}`;
+    const systemPrompt = `${ruleText(WIDGET_BASE_PROMPT)}\n${rulesPrompt()}\n${await import('../../integrations/fik-services.js').then(m => m.serviceInfo(message)).catch(() => '')}\n${fleetContext}`;
     const lastUserMsg  = message.trim().slice(0, 500);
 
     let text = '';

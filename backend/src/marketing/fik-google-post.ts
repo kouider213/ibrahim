@@ -27,7 +27,7 @@ export async function fikGooglePost(send = true): Promise<string> {
     `Voiture de la semaine : ${car.name} — ${car.category ?? ''}, ${car.seats ?? '?'} places, ${car.fuel ?? ''}${car.transmission ? `, ${car.transmission}` : ''}${car.resale_price ? ` — ${car.resale_price} ${car.currency === 'DZD' ? 'DA' : '€'}/jour` : ''}`,
     `Moment de l'année : ${moment.label} (${moment.hints.slice(0, 2).join(' ; ')})`,
     `Conditions EXACTES (n'en cite aucune autre, n'invente rien) :\n${cond.slice(0, 2500)}`,
-    `Nous sommes le ${date}.`,
+    `Nous sommes le ${date}. Le moment de l'année ci-dessus est DÉJÀ EN COURS aujourd'hui (sauf s'il commence par « Avant ») : n'écris jamais qu'il « approche » ou « arrive bientôt ».`,
     history.length ? `Sujets déjà faits (à ne pas refaire) : ${history.slice(0, 6).map(h => h.theme).join(' | ')}` : '',
   ].filter(Boolean).join('\n');
   const r = await createAnthropic().messages.create({

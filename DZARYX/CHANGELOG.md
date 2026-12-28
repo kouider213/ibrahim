@@ -5,6 +5,14 @@
 - **Site** : photo entière des voitures sur téléphone, avis dans la langue du visiteur d'abord, bulle WhatsApp qui s'efface quand on descend, plus de « 500+ clients » ni « 98 % » affichés par défaut.
 - **Journal des tâches** : ménage chaque dimanche à 4 h 20 (`job-log-cleanup.ts`), 30 jours gardés et toujours le dernier passage de chaque tâche.
 
+## 28/12/2026 — Réponses clients : ton d'équipe, tous les services, mémoire complète
+- **Plus d'« assistant IA » ni de « vraie personne »** : « ici FIK Conciergerie », une seule fois. Jamais deux fois la même phrase au même client (`dropRepeats`). « C'est un robot ? » : réponse honnête proposée à Kouider, jamais envoyée seule.
+- **Tous les services** (`fik-services.ts`) : importation, CCR, achat, vente, immobilier, gestion de biens, packs, entreprises, mariage, avec le texte exact de la page du site. Dates et âge du conducteur demandés seulement pour une location.
+- **Importation** : date limite des 3 ans calculée par le code (« mars 2024 → avant mars 2027, c'est court »).
+- **Mémoire** : les réponses de nuit y entrent, plus de doublons, anciens échanges du même sujet relus.
+- **Langue** : un message sans mot reconnaissable garde la langue des messages d'avant.
+- **Telegram** : rapport de la semaine sans les robots ni l'ancienne adresse, rien sur les locations quand il n'y en a pas ; radars en ville annoncés plus près ; même voiture remise en ligne = une seule alerte ; post Google qui ne dit plus « approche » pendant la fête.
+
 ## 28/12/2026 — Site relié de bout en bout, bilans de pubs et alertes plus justes
 - Toute voiture, photo, texte ou réglage changé (app, Telegram, admin) met à jour les pages du site ; Dzaryx regarde la vraie page avant de dire que c'est fait.
 - Textes du site, FAQ, conditions et articles modifiables à la voix ; « la Clio » = il demande laquelle ; jamais deux fois la même voiture ; mise en avant dans la fiche (app v460).

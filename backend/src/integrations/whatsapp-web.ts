@@ -64,7 +64,7 @@ async function drafts(): Promise<Record<string, Draft>> {
   try { return JSON.parse((await kvGet(DRAFTS_KEY)) ?? '{}') as Record<string, Draft>; } catch { return {}; }
 }
 
-const REPLY_SYSTEM = `Tu prépares une RÉPONSE WhatsApp pour Kouider (FIK Conciergerie, location de voitures à Oran) à un message de client.
+const REPLY_SYSTEM = `Tu prépares une RÉPONSE WhatsApp pour Kouider (FIK Conciergerie, à Oran : location, importation et vente de voitures, immobilier, gestion de biens, packs séjour, entreprises) à un message de client.
 Kouider la relira et décidera de l'envoyer : écris-la comme lui l'écrirait, courte, chaleureuse, dans la langue du client (français, darija ou arabe).
 RÈGLE DE KOUIDER (01/11) : à une DEMANDE DE LOCATION, la PREMIÈRE réponse demande TOUJOURS les dates souhaitées (début et fin) ET l'âge du conducteur, pour qu'on puisse vérifier — pas de liste de voitures ni de prix avant. Seulement si le client a déjà donné ses dates ET son âge dans la discussion, tu passes à la suite.
 ÂGE MINIMUM 35 ANS (assurance) : si le client a moins de 35 ans, la réponse est un REFUS poli (« notre assurance impose un minimum de 35 ans, désolé pour la gêne »), jamais de liste de voitures ni de prix.
@@ -161,11 +161,11 @@ const needList = (r: Ready, dates: NeedDates, age: boolean): string => { const n
 /** `open` : il a seulement dit bonjour → on demande d'abord ce qu'il cherche. */
 export function firstContactText(ar: Ready, needDates: NeedDates, needAge: boolean, missedCall: boolean, open = false): string {
   const x = needList(ar, needDates, needAge);
-  if (ar === 'en') return `Hello, this is FIK Conciergerie 👋${missedCall ? ' We saw your call, sorry we could not answer.' : ''}\n${open ? `How can we help you? If you would like to rent a car, please send us ${x}.` : `To check availability, could you send us ${x}?`}`;
-  if (ar === 'es') return `Hola, somos FIK Conciergerie 👋${missedCall ? ' Hemos visto su llamada, sentimos no haber podido contestar.' : ''}\n${open ? `¿En qué podemos ayudarle? Si es para alquilar un coche, indíquenos ${x}.` : `Para comprobar la disponibilidad, ¿puede indicarnos ${x}?`}`;
-  if (ar === 'dz') return `Salam, hna FIK Conciergerie 👋${missedCall ? ' Chefna l\'appel ta3ek, smahlna ma qdernach nhezzou.' : ''}\n${open ? `Kifach n3awnouk ? Ida 3la kra ta3 tomobile, a3tina svp ${x}.` : `Bach nchoufoulek la dispo, a3tina svp ${x}.`}`;
-  if (ar) return `السلام عليكم، FIK Conciergerie 👋${missedCall ? ' شفنا العيطة تاعك.' : ''}\n${open ? `كيفاش نعاونوك؟ إذا على كراء طوموبيل، عطينا من فضلك ${x}.` : `باش نشوفولك الدّيسپو، عطينا من فضلك ${x}.`}`;
-  return `Bonjour, ici FIK Conciergerie 👋${missedCall ? ' On a vu votre appel, désolé, on n\'a pas pu décrocher.' : ''}\n${open ? `Dites-moi, comment peut-on vous aider ? Si c'est pour louer une voiture, donnez-moi ${x} et on regarde ça.` : `Vous pouvez me donner ${x} svp ? Comme ça on regarde pour vous.`}`;
+  if (ar === 'en') return `Hello, this is FIK Conciergerie 👋${missedCall ? ' We saw your call, sorry we could not answer.' : ''}\n${open ? `What can we do for you? Renting, buying or importing a car, a place to stay, or a property to manage?` : `To check availability, could you send us ${x}?`}`;
+  if (ar === 'es') return `Hola, somos FIK Conciergerie 👋${missedCall ? ' Hemos visto su llamada, sentimos no haber podido contestar.' : ''}\n${open ? `¿En qué podemos ayudarle? ¿Alquilar, comprar o importar un coche, un alojamiento, o la gestión de un piso?` : `Para comprobar la disponibilidad, ¿puede indicarnos ${x}?`}`;
+  if (ar === 'dz') return `Salam, hna FIK Conciergerie 👋${missedCall ? ' Chefna l\'appel ta3ek, smahlna ma qdernach nhezzou.' : ''}\n${open ? `Wach khassek ? Kra ta3 tomobile, chra wella importation, un logement, wella un bien n9oumou bih ?` : `Bach nchoufoulek la dispo, a3tina svp ${x}.`}`;
+  if (ar) return `السلام عليكم، FIK Conciergerie 👋${missedCall ? ' شفنا العيطة تاعك.' : ''}\n${open ? `واش خاصك؟ كراء طوموبيل، شراء ولا استيراد، سكنة، ولا دار نقومو بيها؟` : `باش نشوفولك الدّيسپو، عطينا من فضلك ${x}.`}`;
+  return `Bonjour, ici FIK Conciergerie 👋${missedCall ? ' On a vu votre appel, désolé, on n\'a pas pu décrocher.' : ''}\n${open ? `Qu'est-ce qu'on peut faire pour vous ? Location de voiture, achat ou importation, logement, ou un bien à nous confier ?` : `Vous pouvez me donner ${x} svp ? Comme ça on regarde pour vous.`}`;
 }
 /** Il pose une vraie question (prix, lieu, conditions…) → réponse proposée par le cerveau, pas un simple accusé de réception. */
 const ASKS_MORE = /combien|\bprix\b|tarif|agence|caution|papiers?\b|documents?|condition|livr|kilom|conduire|conducteur|paie|payer|si[èe]ge|how much|price|deposit|cu[aá]nto|ch[7h3]?al|شحال|سعر|وين/i;
@@ -476,10 +476,9 @@ async function handleWaNew(c: WaChat): Promise<void> {
   // Situation délicate (accident, panne, police…) : chemin normal, avec l'appel.
   // 09/11 : client CONNU (contact enregistré, ou Kouider lui a déjà répondu) → jamais de réponse seule : il reçoit le message sur Telegram avec une proposition.
   const ng = await import('./night-guard.js').catch(() => null);
-  const botSaid = ng ? await ng.nightAnswered(name).catch(() => [] as string[]) : [];
-  const botKey = sig40;
-  const humanReplied = msgs.some(m => m.me && !isAuto(m) && !/^((?:Bonjour|Bonsoir|Oualikoum salam), ici FIK Conciergerie|السلام عليكم، FIK Conciergerie)/.test(m.text) && !botSaid.some(x => botKey(x) === botKey(m.text)));
-  if (!followUp && fromClient.length && !isDelicate(preview) && !isComplaint(preview) && unknownNumber && !humanReplied && !known && !full && !(voiceCount && PARTNER_RE.test(clientText))) {
+  // 28/12 : même test partout (« il me manque juste… », « on vérifie » = Dzaryx, pas Kouider) → il peut continuer SA discussion avec un nouveau client
+  const byBot = await botTextTester(name), humanReplied = msgs.some(m => m.me && m.text && !isAuto(m) && !byBot(m.text));
+  if (!followUp && fromClient.length && !isDelicate(preview) && !isComplaint(preview) && !askBot && unknownNumber && !humanReplied && !known && !full && !(voiceCount && PARTNER_RE.test(clientText))) {
     const t = ng && await ng.nightGuardActive().catch(() => false) ? await ng.nightReply(name, preview, convo).catch(() => null) : null;
     if (t) {
       await tell(t).catch(() => {});
@@ -494,13 +493,13 @@ async function handleWaNew(c: WaChat): Promise<void> {
     await ng.noteClientWaiting(name, preview).catch(() => {});
   let summary = preview, reply = '', kind = 'autre', translation = '';
   // 06/12 Kouider : se rappeler de TOUT sur le client (anciens messages, locations, refus, prix déjà donnés, promesses)
-  const memCtx = await import('./client-memory.js').then(m => m.clientMemoryContext('wa', name, msgs.length || 12)).catch(() => '');
+  const memCtx = await import('./client-memory.js').then(m => m.clientMemoryContext('wa', name, msgs.length || 12, preview)).catch(() => '');
   // 26/11 : client qui nous a amené un ami = prioritaire en haute saison (jamais au prix d'une voiture déjà réservée par un autre)
   const prio = await import('./priority-referral.js').then(m => m.findPriority(name).then(p => p ? { p, rule: m.priorityRule(p) } : null)).catch(() => null);
   if (!askBot) try {
     const run = await runReadOnlyAgent(`Client WhatsApp « ${name} » (${c.unread} message(s) non lu(s)).${msgs.some(m => m.me && !isAuto(m)) ? ' ⚠️ SUITE de conversation : FIK lui a déjà répondu (voir la discussion) — pas de re-présentation, pas de question déjà posée.' : ' Premier échange.'} Nouveau(x) message(s) du client :\n« ${preview} »`
       + (convo ? `\n\nDiscussion récente (contexte) :\n${convo}` : '') + `\n\n${CL.langRule(preview || clientText)}${QA.factsFor(preview)}${followUp ? '\n\nFIK vient de lui répondre (dernière ligne « FIK : ») : ne répète rien de ce qui y est, réponds seulement à ce qui reste.' : ''}` + (memCtx ? `\n\n${memCtx}` : ''),
-      { system: `${ruleText(REPLY_SYSTEM)}\n\nCONDITIONS EXACTES DE FIK (24/11 : n'en cite aucune autre${anyDeposit() ? '' : ' — ex. il n\'y a AUCUNE caution'}) :\n${await import('./night-guard.js').then(m => m.exactConditions()).catch(() => '')}${prio?.rule ?? ''}\n\n${await import('./gestion-biens.js').then(m => m.grilleText()).catch(() => '')}\n\n${await ND.noDispoRule(name)}${await import('./draft-edits.js').then(m => m.draftStyleHint()).catch(() => '')}${await HS.clientStyle(preview || clientText)}`, sessionId: 'wa_web_draft', maxRounds: 4, maxTokens: 900 });
+      { system: `${ruleText(REPLY_SYSTEM)}\n\nCONDITIONS EXACTES DE FIK (24/11 : n'en cite aucune autre${anyDeposit() ? '' : ' — ex. il n\'y a AUCUNE caution'}) :\n${await import('./night-guard.js').then(m => m.exactConditions()).catch(() => '')}${prio?.rule ?? ''}\n\n${await import('./gestion-biens.js').then(m => m.grilleText()).catch(() => '')}\n\n${await import('./fik-services.js').then(m => m.serviceInfo(`${preview}\n${clientText.slice(-600)}`)).catch(() => '')}\n\n${await ND.noDispoRule(name)}${await import('./draft-edits.js').then(m => m.draftStyleHint()).catch(() => '')}${await HS.clientStyle(preview || clientText)}`, sessionId: 'wa_web_draft', maxRounds: 4, maxTokens: 900 });
     const a = run.text.indexOf('{'), z = run.text.lastIndexOf('}');
     const o = JSON.parse(run.text.slice(a, z + 1)) as { summary?: string; reply?: string; kind?: string; translation?: string };
     summary = String(o.summary ?? preview); reply = String(o.reply ?? '').trim(); kind = String(o.kind ?? 'autre');
@@ -513,6 +512,8 @@ async function handleWaNew(c: WaChat): Promise<void> {
   // 26/11 Kouider : jamais « nos véhicules / c'est dispo » — lui-même doit demander à chaque fois (presque complet dès le 15/12)
   if (reply && ND.claimsAvailability(reply) && !(await ND.hasConfirmation(name).catch(() => false))) { console.log('[wa-web] dispo promise retirée:', reply.slice(0, 120)); reply = ND.withoutDispo(reply, preview || clientText, clientText); }
   if (reply) reply = HS.humanize(reply);
+  // 28/12 : jamais redire ce que FIK a déjà écrit à ce client
+  if (reply && !askBot) { const F = await import('./fik-services.js'); const cut = F.dropRepeats(reply, [...msgs.filter(m => m.me && !isAuto(m)).map(m => m.text), ...await import('./client-memory.js').then(m => m.sentTo('wa', name)).catch(() => [] as string[])]); if (cut.length >= 12) reply = cut; }
   if (askBot) { reply = HS.botAnswer(CL.detectClientLang(preview || clientText)); kind = 'question'; }
   // Âge < 35 déclaré dans la discussion : JAMAIS de liste de voitures, refus poli (07/11 : « Parfait, t'as l'âge » à un 24 ans)
   // 07/12 : déjà refusé et il dit juste « ok / merci » → on ne lui renvoie pas le refus une 2e fois

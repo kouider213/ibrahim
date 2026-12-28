@@ -27,7 +27,7 @@ const TICS: RegExp[] = [
 export function humanize(text: string): string {
   const src = text.trim();
   if (!src) return text;
-  let t = src.replace(/\*\*([^*\n]+)\*\*/g, '$1').replace(/\s+[—–]\s+/g, ', ');
+  let t = src.replace(/\*\*([^*\n]+)\*\*/g, '$1').replace(/(\d\s*(?:€|DA|%|h|km)?)\s*[—–]\s*(?=\d)/g, '$1 à ').replace(/\s+[—–]\s+/g, ', ');   // 28/12 : « 3 100 € – 3 550 € » = une fourchette
   for (const r of TICS) t = t.replace(r, m => /\d|https?:|\bdates?\b|[âa]ge/i.test(m) ? m : '');   // une phrase qui porte une vraie info reste
   t = t.replace(/[ \t]{2,}/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim();
   return t.length >= 12 ? t : src;

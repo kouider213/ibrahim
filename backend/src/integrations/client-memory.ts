@@ -167,10 +167,12 @@ export function rememberThread(ch: Ch, chat: string, msgs: Array<{ me: boolean; 
   return serial(async () => {
     const r = await resolve(ch, chat); if (!r) return;
     const { c, idx } = r;
-    const recent = c.msgs.slice(-120).map(m => `${m.dir}|${m.text.slice(0, 300)}`);
+    // 28/12 : WhatsApp Web perd les emojis à la relecture → le même message était gardé deux fois. Comparé sur les lettres et chiffres.
+    const sg = (d: string, t: string) => `${d}|${t.replace(/[^\p{L}\p{N}]+/gu, '').toLowerCase().slice(0, 200) || t.trim()}`;
+    const recent = c.msgs.slice(-120).map(m => sg(m.dir, m.text));
     const now = Date.now(); let added = 0;
     list.forEach((m, i) => {
-      const k = `${m.me ? 'out' : 'in'}|${m.text.trim().slice(0, 1500).slice(0, 300)}`;
+      const k = sg(m.me ? 'out' : 'in', m.text);
       if (recent.includes(k)) return;
       c.msgs.push({ at: now - (list.length - i) * 1000, ch, dir: m.me ? 'out' : 'in', text: m.text.trim().slice(0, 1500) });
       recent.push(k); added++;
@@ -284,14 +286,25 @@ export function passportAlert(c: Client, bks: Bk[]): string {
  * Bloc « on le connaît déjà » pour le cerveau qui prépare la réponse. '' = premier contact (rien à rappeler).
  * shownMsgs = messages déjà visibles dans la discussion (pas besoin de les répéter).
  */
-export async function clientMemoryContext(ch: Ch, chat: string, shownMsgs = 12): Promise<string> {
+/** Tout ce que FIK a écrit à cette personne (30 derniers messages), pour ne jamais le redire. */
+export async function sentTo(ch: Ch, chat: string): Promise<string[]> {
+  const r = await resolve(ch, chat, false);
+  return r ? r.c.msgs.filter(m => m.dir === 'out').slice(-30).map(m => m.text) : [];
+}
+/** Vieux messages qui parlent du même sujet que `about` (« la Clio dont on parlait » il y a 3 mois). */
+export function recall(msgs: CMsg[], about: string, max = 8): CMsg[] {
+  const w = [...new Set(norm(about).split(' ').filter(x => x.length > 3 && !/^(bonjour|bonsoir|salam|merci|voudrais|voiture|avec|pour|vous|dans|cest|est-ce|svp)$/.test(x)))];
+  if (!w.length) return [];
+  return msgs.map(m => ({ m, n: w.filter(x => norm(m.text).includes(x)).length })).filter(x => x.n > 0).sort((a, b) => b.n - a.n || b.m.at - a.m.at).slice(0, max).map(x => x.m).sort((a, b) => a.at - b.at);
+}
+export async function clientMemoryContext(ch: Ch, chat: string, shownMsgs = 12, about = ''): Promise<string> {
   try {
     const r = await resolve(ch, chat, false); if (!r) return '';
     const c = r.c;
     const bks = await bookingsOf(c).catch(() => [] as Bk[]);
     const older = c.msgs.slice(0, Math.max(0, c.msgs.length - shownMsgs));
     const earlierTalk = older.length > 0 && Date.now() - older[0]!.at > 2 * 3600_000;
-    const f = c.facts;
+    const f = c.facts, line = (m: CMsg) => `[${dfr(m.at)} ${m.ch === 'tt' ? 'TikTok' : m.ch === 'wa' ? 'WhatsApp' : m.ch}] ${m.dir === 'in' ? 'Client' : 'FIK'} : ${m.text.slice(0, 260)}`;
     const hasFacts = !!(f.summary || f.refused?.length || f.quoted?.length || f.family?.length || f.prefs?.length || f.notes?.length || f.flags?.length);
     if (!bks.length && !earlierTalk && !hasFacts && !c.promises.some(p => !p.done)) return '';
     const L: string[] = [`🧠 MÉMOIRE CLIENT — on CONNAÎT déjà cette personne (${c.name}${c.names.length > 1 ? `, aussi « ${c.names.filter(n => n !== c.name).slice(0, 2).join(' », « ')} »` : ''}). ${c.first ? `Premier contact le ${dfr(c.first)}.` : ''}`,
@@ -311,7 +324,9 @@ export async function clientMemoryContext(ch: Ch, chat: string, shownMsgs = 12):
     if (f.flags?.length) L.push(`🚩 À savoir (ne pas le dire au client) : ${f.flags.join(' ; ')}`);
     if (f.notes?.length) L.push(`📝 ${f.notes.slice(-6).join(' ; ')}`);
     if (f.referral) L.push(`🤝 Venu de la part de ${f.referral}.`);
-    if (earlierTalk) L.push(`💬 Nos échanges d'avant (du plus ancien au plus récent) :\n${older.slice(-14).map(m => `[${dfr(m.at)} ${m.ch === 'tt' ? 'TikTok' : m.ch === 'wa' ? 'WhatsApp' : m.ch}] ${m.dir === 'in' ? 'Client' : 'FIK'} : ${m.text.slice(0, 220)}`).join('\n')}`);
+    if (earlierTalk) L.push(`💬 Nos échanges d'avant (du plus ancien au plus récent) :\n${older.slice(-24).map(line).join('\n')}`);
+    const more = about ? recall(older.slice(0, -24), about) : [];
+    if (more.length) L.push(`🔎 Plus ancien, sur le même sujet :\n${more.map(line).join('\n')}`);
     return L.join('\n');
   } catch (e) { console.warn('[cmem] context:', e instanceof Error ? e.message : e); return ''; }
 }

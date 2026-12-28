@@ -813,48 +813,46 @@ export async function jobWeeklyReport(_job: Job): Promise<void> {
   // Finance du mois
   const finance = await getFinancialReport(new Date().getFullYear(), new Date().getMonth() + 1).catch(() => null);
 
-  // Stats site web (page_views + car_views)
+  // Site : les vraies personnes seulement (28/12 : « 1000 pages vues, 506 visiteurs » = surtout des robots, et l'ancienne adresse du site)
   let siteSection = '';
   try {
-    const [pvRes, cvRes] = await Promise.all([
-      supabase.from('page_views').select('device, session_id').gte('created_at', weekAgo.toISOString()),
-      supabase.from('car_views').select('id, cars(name)').gte('created_at', weekAgo.toISOString()),
+    const { periodTraffic } = await import('../../integrations/site-traffic.js');
+    const [t, vues, cars] = await Promise.all([
+      periodTraffic(7),
+      supabase.from('page_views').select('page, session_id').eq('visitor', 'visiteur').like('page', '/cars/%').gte('created_at', weekAgo.toISOString()),
+      supabase.from('cars').select('id, name'),
     ]);
-    const pv = pvRes.data || [];
-    const cv = cvRes.data || [];
-    const uniqueSessions = new Set(pv.map((v: any) => v.session_id).filter(Boolean)).size;
-    const mobile = pv.filter((v: any) => v.device === 'mobile').length;
-    const mobilePct = pv.length > 0 ? Math.round((mobile / pv.length) * 100) : 0;
-    const carViewCount: Record<string, number> = {};
-    (cv as any[]).forEach((v: any) => {
-      const name = v.cars?.name || '?';
-      carViewCount[name] = (carViewCount[name] || 0) + 1;
-    });
-    const topCarViews = Object.entries(carViewCount).sort((a, b) => b[1] - a[1]).slice(0, 3)
-      .map(([n, c]) => `  • ${n}: ${c} vues`).join('\n');
-    const convPct = uniqueSessions > 0 ? Math.round((all.length / uniqueSessions) * 100) : 0;
+    const names = new Map(((cars.data ?? []) as Array<{ id: string; name: string }>).map(c => [c.id, c.name]));
+    const seen: Record<string, Set<string>> = {};
+    for (const v of (vues.data ?? []) as Array<{ page: string; session_id: string | null }>) {
+      const n = names.get(v.page.split('?')[0]!.split('/')[2] ?? '');
+      if (n) (seen[n] ??= new Set()).add(v.session_id ?? v.page);
+    }
+    const topViews = Object.entries(seen).sort((a, b) => b[1].size - a[1].size).slice(0, 3).map(([n, x]) => `  • ${n} : ${x.size}`).join('\n');
     siteSection = [
-      ``,
-      `🌐 Site autolux-location.vercel.app:`,
-      `  👁️ ${pv.length} pages vues | ${uniqueSessions} visiteurs uniques | ${mobilePct}% mobile`,
-      `  📈 Taux conversion: ${convPct}% (visiteurs → réservations)`,
-      topCarViews ? `  🔥 Véhicules les plus vus:\n${topCarViews}` : '',
+      `\n🌐 fikconciergerie.com, sans les robots ni nous :`,
+      `  👁️ Visiteurs : ${t.visitors}${t.google ? `, dont ${t.google} venus de Google` : ''}`,
+      `  💬 Ils ont écrit ou appelé : ${t.contact + t.sent}`,
+      topViews ? `  🔥 Voitures les plus regardées :\n${topViews}` : '',
     ].filter(Boolean).join('\n');
   } catch { siteSection = ''; }
 
+  // Aucune location notée = voulu (20/12) : ce rapport n'en parle pas non plus
+  const { rentalsQuiet } = await import('../../integrations/rentals-quiet.js');
+  const quiet = !all.length && await rentalsQuiet().catch(() => false);
+  if (quiet && !siteSection) { console.log('[job:weekly-report] rien à dire'); return; }
   const report = [
-    `📊 *Rapport hebdo — ${new Date().toLocaleDateString('fr-FR')}*`,
-    ``,
-    `📅 Réservations: ${all.length} (${confirmed.length} confirmées)`,
-    `💰 Revenus: ${revenue}€`,
-    finance ? `💼 Bénéfice Kouider ce mois: ${finance.kouiderProfit}€` : '',
-    ``,
-    `🚗 Top véhicules loués:`,
-    topCars || '  • Aucune réservation',
+    `📊 *Ta semaine FIK, ${new Date().toLocaleDateString('fr-FR')}*`,
+    ...(quiet ? [] : [
+      `📅 Réservations : ${all.length} (${confirmed.length} confirmées)`,
+      `💰 Revenus : ${revenue} €`,
+      finance ? `💼 Ton bénéfice ce mois : ${finance.kouiderProfit} €` : '',
+      topCars ? `🚗 Les plus louées :\n${topCars}` : '',
+    ]),
     siteSection,
   ].filter(Boolean).join('\n');
 
-  emitProactive(`Rapport hebdo — ${confirmed.length} rés. / ${revenue}€ | ${report.includes('visiteurs') ? 'site ✓' : ''}`, 'info', stripTgMd(report));
+  emitProactive(quiet ? 'Ta semaine sur le site FIK' : `Rapport hebdo — ${confirmed.length} rés. / ${revenue}€`, 'info', stripTgMd(report));
   console.log('[job:weekly-report] sent');
 }
 
