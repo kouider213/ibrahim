@@ -23,7 +23,7 @@ const t = Date.parse('2026-12-27T19:30:00Z'), cap = "Tu choisis la voiture, on t
 assert.ok(findOnTiktok([{ desc: `${cap} #oran`, create_time: t / 1000 + 40 }], cap, t));
 assert.equal(findOnTiktok([{ desc: `${cap} #oran`, create_time: t / 1000 - 90_000 }], cap, t), null);
 assert.equal(findOnTiktok([{ desc: 'Autre pub de voiture à Oran', create_time: t / 1000 + 40 }], cap, t), null);
-assert.ok(canRetry('❌ Pas publiée sur TikTok : puzzle')); for (const x of ['⛔ même vidéo', "⚠️ Je n'ai pas publié", '✅ publiée', 'ℹ️ déjà']) assert.ok(!canRetry(x));
+assert.ok(canRetry('❌ Pas publiée sur TikTok : puzzle')); assert.ok(canRetry("❌ Pas publiée sur TikTok : page d'import TikTok introuvable.")); for (const x of ['❌ Pub « x » introuvable, pas publiée.', '❌ Pas publiée sur TikTok : vidéo introuvable (404).']) assert.ok(!canRetry(x)); for (const x of ['⛔ même vidéo', "⚠️ Je n'ai pas publié", '✅ publiée', 'ℹ️ déjà']) assert.ok(!canRetry(x));
 assert.ok(SURE_FAIL.test('TikTok déconnecté du PC cloud')); assert.ok(!SURE_FAIL.test('pas de confirmation de TikTok après 2 min')); assert.ok(!SURE_FAIL.test('operation has timed out'));
 // mêmes plans mais pas dans le même ordre = deux vidéos différentes ; même vidéo décalée d'une seconde = la même
 const h = ['0000000000000000', 'ffffffffffffffff', '00000000ffffffff', 'ffffffff00000000', '0f0f0f0f0f0f0f0f', 'f0f0f0f0f0f0f0f0', '3333333333333333', 'cccccccccccccccc'], P = (x: string[]) => ({ n: x.length, h: x });

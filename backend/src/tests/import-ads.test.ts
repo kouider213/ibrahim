@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
+import { fiveTags, findOnTiktok, pubCaption } from '../marketing/tiktok-pub.js';
 import * as A from '../marketing/import-ads.js';
 const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const engine = readFileSync('../pubmg/engine.html', 'utf8');
@@ -17,6 +18,13 @@ for (const { id, script: s } of A.IMPORT_ADS) {
   if (A.BUSINESS_IDS.includes(id)) { assert.match(s.scenes.map(x => x.say).join(' '), /importe/i, id); assert.doesNotMatch(JSON.stringify(s), /soci[ée]t[ée]|location|flotte|on en parle/i, id); }   // 27/12 : elles PROPOSENT d'importer un véhicule, sans promettre un parc
   const txt = JSON.stringify(s); assert.doesNotMatch(txt, /€|euros?\b|dinars?|\bDA\b|\+?\d{8,}|disponible|belgi|bruxelles|garanti|[ée]lectrique|hybride rechargeable|diesel|\bchin|geely|chery/i, id);
 }
+// 28/12 : descriptions — 5 hashtags max, mots recherchés d'abord, débuts tous différents (reconnaissance d'une pub en ligne)
+const caps = A.IMPORT_ADS.map(a => pubCaption({ caption: `${a.script.caption}\n\n${a.script.hashtags.join(' ')}` }));
+for (const [i, c] of caps.entries()) {
+  assert.equal((c.match(/#[\p{L}\p{N}_]+/gu) ?? []).length, 5, A.IMPORT_IDS[i]); assert.match(c.split('\n')[0]!, /alg[ée]rie|oran/i); assert.match(c, /#fikconciergerie\n\n📲/);
+  assert.deepEqual(caps.filter(o => findOnTiktok([{ desc: o, create_time: 1000 }], c, 1000_000)), [c], `${A.IMPORT_IDS[i]} confondue`);
+}
+assert.equal(fiveTags('a #b #c #d #é #f #g\n#h fin'), 'a #b #c #d #é #f\n fin');
 const c0: A.Campaign = { on: true, start: '2026-12-27', auto: false, done: [] };
 assert.equal(A.dueAd(null, 'x'), null); assert.equal(A.dueAd({ ...c0, on: false }, 'x'), null); assert.equal(A.dueAd(c0, '2026-12-27'), 'import-reve');
 let c = A.advance(c0, '2026-12-27'); assert.equal(A.dueAd(c, '2026-12-27'), null); assert.equal(A.dueAd(c, '2026-12-28'), 'import-test');

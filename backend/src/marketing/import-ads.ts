@@ -10,12 +10,13 @@ import { SAME_VIDEO, printSimilarity, videoPrint, type PubPrint } from './pub-pr
 import type { VScene, VScript } from './pub-variety.js';
 
 const GO = 'sur fik conciergerie point com.';
-const TAGS = ['#importationvoiture', '#voiturealgerie', '#algerie', '#oran', '#moinsde3ans', '#fikconciergerie'];
-const ad = (title: string, caption: string, scenes: VScene[], tag = ''): VScript => ({ title, caption, hashtags: tag ? [...TAGS.slice(0, 5), tag, TAGS[5]!] : TAGS, scenes });
+// 28/12 : TikTok n'accepte que 5 hashtags
+const TAGS = ['#importationvoiture', '#voiturealgerie', '#algerie', '#oran', '#fikconciergerie'];
+const ad = (title: string, caption: string, scenes: VScene[], tag = ''): VScript => ({ title, caption, hashtags: tag ? [...TAGS.slice(0, 3), tag, TAGS[4]!] : TAGS, scenes });
 // 27/12 « 2 vidéos : tu veux te lancer dans la location en Algérie, on propose des véhicules qui pourraient marcher ». Puis (27/12) : ces pubs doivent PROPOSER D'IMPORTER UN VÉHICULE,
 // pas « on parle de ton projet ». JAMAIS « on importe ton parc » : les moins de 3 ans sont réservés aux particuliers, une fois tous les 3 ans, pas aux sociétés.
 export const BUSINESS_IDS = ['import-business', 'import-parc'];
-const BIZ = ['#importationvoiture', '#businessalgerie', '#algerie', '#oran', '#investirenalgerie', '#fikconciergerie'];
+const BIZ = ['#importationvoiture', '#businessalgerie', '#algerie', '#oran', '#fikconciergerie'];
 const biz = (title: string, caption: string, scenes: VScene[]): VScript => ({ title, caption, hashtags: BIZ, scenes });
 const N = (t: string) => `<span class='goldgrad'>${t}</span>`;
 
@@ -60,7 +61,7 @@ export const IMPORT_ADS: Array<{ id: string; script: VScript }> = [
     f('c', 'Une compacte pour la ville ? Une familiale ? Ou un SUV pour la route ?', [['', 'p:golf8', 'LA COMPACTE : GOLF 8'], ['familiale', 'p:ceed', 'LA FAMILIALE : KIA CEED'], ['suv', 'p:p3008', 'LE SUV : PEUGEOT 3008']]),
     f('d', "On te le trouve en Europe, et on l'importe avec toi jusqu'à Oran.", [['', 'f_route'], ['importe', 'f_quai'], ['oran', 'o:portoran', "PORT D'ORAN"]], "D'EUROPE", "JUSQU'À ORAN", ['oran']),
     fin('o:oran', 'IMPORTE', 'LE TIEN', `Demande ton devis ${GO}`)]) },
-  { id: 'import-retour', script: ad('Tu rentres pour de bon ?', `Retour définitif au pays 🇩🇿 : avec ton certificat de changement de résidence, ta voiture essence ou hybride peut entrer sans droits de douane.\nTu connais quelqu'un qui rentre ? Envoie-lui.`, [
+  { id: 'import-retour', script: ad('Tu rentres pour de bon ?', `Avec ton certificat de changement de résidence, ta voiture essence ou hybride peut entrer sans droits de douane.\nTu connais quelqu'un qui rentre ? Envoie-lui.`, [
     f('a', 'Tu rentres vivre en Algérie pour de bon ? Alors écoute bien ça !', [['', 'f_retro'], ['algerie', 'o:oran']], 'TU RENTRES', 'POUR DE BON ?'),
     { k: 'd', type: 'dossier', fond: 'o:portoran', title: `TA VOITURE ${N('RENTRE AUSSI')}`, head: 'RETOUR DÉFINITIF', rows: [['MOINS DE 5 ANS', 'cinq'], ['SANS DROITS DE DOUANE', 'droits']], stamp: ['CCR', 'consulat'], say: 'Une voiture de moins de cinq ans peut entrer sans droits de douane, avec ton certificat du consulat.' },
     fin('o:oran', 'ON PRÉPARE', 'TON RETOUR', `On prépare ton retour avec toi, ${GO}`)], '#diaspora') },
@@ -69,7 +70,7 @@ export const IMPORT_ADS: Array<{ id: string; script: VScript }> = [
     f('a', 'Une allemande ? Une française ? Une coréenne ? Une espagnole ? Réponds en commentaire !', [['', 'p:bmw1', '1. BMW SÉRIE 1'], ['francaise', 'p:p308', '2. PEUGEOT 308'], ['coreenne', 'p:ceed', '3. KIA CEED'], ['espagnole', 'p:arona', '4. SEAT ARONA']]),
     fin('p:cla', 'ET NOUS', 'ON LA CHERCHE', `Et nous, on la cherche. Rendez-vous ${GO}`)]) },
   // ── 6 pubs mélangées avec Wan 2.2 : importation, location, propriétaires ──
-  { id: 'mix-proprio', script: mk('Ton appartement à Oran est vide ?', `Ton bien dort à Oran ? 🔑 On s'occupe de tout : annonce, voyageurs, ménage, suivi. Et si le bien n'est pas loué, tu ne nous dois rien.\nIl est dans quel quartier ?${IA}`, tags('immobilieroran', 'proprietaire', 'locationcourteduree', 'oran', 'algerie', 'fikconciergerie'), [
+  { id: 'mix-proprio', script: mk('Ton appartement à Oran est vide ?', `Ton bien dort à Oran ? 🔑 On s'occupe de tout : annonce, voyageurs, ménage, suivi. Et si le bien n'est pas loué, tu ne nous dois rien.\nIl est dans quel quartier ?${IA}`, tags('immobilieroran', 'proprietaire', 'oran', 'algerie', 'fikconciergerie'), [
     f('a', 'Ton appartement à Oran est vide ? Il pourrait travailler pour toi.', [['', 'w_salon'], ['travailler', 'w_chambre']], 'TON APPARTEMENT', 'EST VIDE ?', ['vide']),
     { k: 'd', type: 'dossier', fond: 'w_salon', title: `ON S'OCCUPE ${N('DE TOUT')}`, head: 'PROPRIÉTAIRES', rows: [["L'ANNONCE", 'annonce'], ['LES VOYAGEURS', 'voyageurs'], ['LE MÉNAGE', 'menage']], stamp: ['PAS LOUÉ = RIEN À PAYER', 'rien'], say: "L'annonce, les voyageurs, le ménage : c'est nous. Pas loué ? Tu ne paies rien." },
     fin('w_terrasse', 'CONFIE-NOUS', 'TON BIEN', `Confie-nous ton bien ${GO}`, PRO)]) },
@@ -77,11 +78,11 @@ export const IMPORT_ADS: Array<{ id: string; script: VScript }> = [
     f('a', 'Et si ta prochaine voiture arrivait par la mer ?', [['', 'w_cargo'], ['mer', 'f_quai']], 'TA PROCHAINE VOITURE', 'ARRIVE PAR LA MER', ['mer']),
     f('b', "Tu choisis, on vérifie, et tu suis chaque étape jusqu'à Oran.", [['', 'p:golf8', 'TU CHOISIS'], ['verifie', 'p:arona', 'ON VÉRIFIE'], ['suis', 'o:portoran', "PORT D'ORAN"]]),
     fin('w_corniche', 'TU COMMENCES', 'QUAND ?', `Demande ton devis ${GO}`)]) },
-  { id: 'mix-location', script: mk('Tu atterris bientôt à Oran ?', `Ta voiture t'attend à la sortie de l'aéroport d'Oran. ✈️🚗\nTu viens avec qui cette fois ?${IA}`, tags('locationvoitureoran', 'aeroportoran', 'oran', 'algerie', 'diaspora', 'fikconciergerie'), [
+  { id: 'mix-location', script: mk('Tu atterris bientôt à Oran ?', `Ta voiture t'attend à la sortie de l'aéroport d'Oran. ✈️🚗\nTu viens avec qui cette fois ?${IA}`, tags('locationvoitureoran', 'aeroportoran', 'oran', 'algerie', 'fikconciergerie'), [
     f('a', "Tu atterris bientôt à Oran ? Ne cherche plus de taxi.", [['', 'w_avion'], ['cherche', 'o:oran']], 'TU ATTERRIS', 'BIENTÔT À ORAN ?'),
     { k: 'c', type: 'cars', seq: [['citadine', 'clio5alpine', 'CLIO 5'], ['familiale', 'jogger', 'JOGGER'], ['suv', 'creta', 'CRETA']], say: 'Citadine, familiale ou SUV : ta voiture vient à toi, à l\'aéroport.' },
     fin('w_corniche', 'RÉSERVE', 'AVANT DE PARTIR', `Réserve avant de partir ${GO}`, LOC)]) },
-  { id: 'mix-proprio-loin', script: mk('Tu vis loin de ton bien ?', `Tu vis à l'étranger et ton bien est à Oran ? On est sur place pour toi. 🏠\nQu'est-ce qui t'inquiète le plus quand tu es loin ?${IA}`, tags('diaspora', 'immobilieralgerie', 'proprietaire', 'oran', 'gestionlocative', 'fikconciergerie'), [
+  { id: 'mix-proprio-loin', script: mk('Tu vis loin de ton bien ?', `Tu vis à l'étranger et ton bien est à Oran ? On est sur place pour toi. 🏠\nQu'est-ce qui t'inquiète le plus quand tu es loin ?${IA}`, tags('diaspora', 'immobilieralgerie', 'oran', 'gestionlocative', 'fikconciergerie'), [
     f('a', 'Tu vis à l\'étranger, et ton bien est à Oran ?', [['', 'w_avion'], ['oran', 'o:oran']], 'TOI, TU ES LOIN', 'TON BIEN EST À ORAN ?', ['oran']),
     f('b', 'Nous, on est sur place. On accueille, on nettoie, et tu suis tout à distance.', [['', 'w_terrasse', 'ON ACCUEILLE'], ['nettoie', 'w_chambre', 'ON NETTOIE'], ['distance', 'w_salon', 'TU SUIS TOUT']], 'NOUS, ON EST', 'SUR PLACE'),
     fin('o:oran', 'ON EN', 'DISCUTE ?', `Parle-nous de ton bien ${GO}`, PRO)]) },
@@ -89,7 +90,7 @@ export const IMPORT_ADS: Array<{ id: string; script: VScript }> = [
     f('a', 'Tu l\'as vue en Europe, et tu y penses encore ?', [['', 'w_golf'], ['penses', 'f_phare']], "TU L'AS VUE", 'TU Y PENSES ENCORE ?', ['penses']),
     f('b', 'Envoie-nous l\'annonce : on vérifie si elle peut rentrer en Algérie.', [['', 'p:golf8', "L'ANNONCE"], ['verifie', 'p:p3008', 'ON VÉRIFIE'], ['rentrer', 'w_cargo', 'ELLE RENTRE']]),
     fin('w_corniche', 'ENVOIE', "L'ANNONCE", `Envoie-la ${GO}`)]) },
-  { id: 'mix-tout', script: mk('Une seule adresse à Oran', `Louer, importer, faire gérer ton bien : une seule équipe à Oran. 🔑\nTu as besoin de quoi en premier ?${IA}`, tags('oran', 'algerie', 'locationvoiture', 'importationvoiture', 'conciergerie', 'fikconciergerie'), [
+  { id: 'mix-tout', script: mk('Une seule adresse à Oran', `Louer, importer, faire gérer ton bien : une seule équipe à Oran. 🔑\nTu as besoin de quoi en premier ?${IA}`, tags('oran', 'algerie', 'locationvoiture', 'importationvoiture', 'fikconciergerie'), [
     f('a', 'Une voiture, un import, un appartement à Oran ?', [['', 'w_corniche', 'LOUER'], ['import', 'w_cargo', 'IMPORTER'], ['appartement', 'w_salon', 'FAIRE GÉRER']], 'TON PROJET', 'À ORAN'),
     f('b', 'Une seule équipe, sur place, qui suit ton dossier du début à la fin.', [['', 'o:oran'], ['dossier', 'o:portoran']], 'UNE SEULE', 'ÉQUIPE'),
     fin('w_corniche', 'TU AS BESOIN', 'DE QUOI ?', `Dis-nous tout ${GO}`, 'Location · Importation · Gestion de biens')]) },
@@ -101,6 +102,27 @@ export const importScript = (id: string): VScript | null => { const a = IMPORT_A
 for (const a of IMPORT_ADS) for (const x of a.script.scenes) if (x.type !== 'site') x['dz'] = a.id === 'import-reve' || a.id.startsWith('mix-import') ? "DIRECTION L'ALGÉRIE" : 'ORAN · ALGÉRIE';
 // La vraie photo du port d'Oran demande un crédit dans la légende.
 for (const a of IMPORT_ADS) if (JSON.stringify(a.script.scenes).includes('o:portoran')) a.script.caption += "\n📸 Port d'Oran : Bernard Gagnon, CC BY 4.0";
+
+// 28/12 : 86 % de nos vues viennent de la RECHERCHE TikTok → la description commence par ce que les gens tapent.
+// Débuts tous différents : findOnTiktok reconnaît une pub en ligne à ses 45 premiers caractères.
+const SEARCH: Record<string, string> = {
+  'import-reve': "Ramener une voiture d'Europe en Algérie 🇩🇿",
+  'import-test': "Voiture de moins de 3 ans en Algérie : tu peux l'importer ? 🇩🇿",
+  'import-business': 'Importer un véhicule pour travailler en Algérie 🇩🇿',
+  'import-vraifaux': 'Importation voiture Algérie : vrai ou faux ? 🇩🇿',
+  'import-europe': "Acheter une voiture en Europe pour l'Algérie 🇩🇿",
+  'import-douane': 'Douane voiture Algérie : petit ou gros moteur ? 🇩🇿',
+  'import-parc': 'Quel véhicule importer en Algérie pour ton projet ? 🇩🇿',
+  'import-retour': 'Retour définitif en Algérie avec ta voiture 🇩🇿',
+  'import-choix': 'Quelle voiture importer en Algérie ? 🇩🇿',
+  'mix-proprio': 'Faire louer son appartement à Oran 🇩🇿',
+  'mix-import-mer': 'Importer une voiture en Algérie par bateau 🇩🇿',
+  'mix-location': 'Location voiture Oran aéroport sans caution 🇩🇿',
+  'mix-proprio-loin': "Gestion d'appartement à Oran depuis l'étranger 🇩🇿",
+  'mix-import-golf': "Importer une voiture d'Europe vers Oran 🇩🇿",
+  'mix-tout': 'Location voiture Oran, importation et conciergerie 🇩🇿',
+};
+for (const a of IMPORT_ADS) a.script.caption = `${SEARCH[a.id]}\n${a.script.caption}`;
 
 /** 27/12 : une LETTRE par pub, pour qu'il sache laquelle il a déjà enregistrée. */
 export const adLetter = (id: string): string => { const i = IMPORT_IDS.indexOf(id); return i < 0 ? '' : String.fromCharCode(65 + i); };

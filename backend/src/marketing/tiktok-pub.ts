@@ -1240,9 +1240,11 @@ async function notePosted(job: StudioJob): Promise<void> {
   list.unshift({ id: job.id, title: job.title, at: new Date().toISOString() });
   await kvSet('pub:posted', JSON.stringify(list.slice(0, 100)), 365 * 86_400);   // 1 an : sert aussi à ne jamais reposter la même vidéo
 }
-const pubCaption = (job: StudioJob): string => { const base = (job.caption ?? '').trim(); return `${base}${/\bbio\b/i.test(base) ? '' : '\n\n📲 Notre numéro est en bio.'}`.trim(); };
+/** 28/12 : TikTok refuse le 6e hashtag → on garde les 5 premiers. */
+export const fiveTags = (t: string): string => { let n = 0; return t.replace(/[ \t]*#[\p{L}\p{N}_]+/gu, m => (++n > 5 ? '' : m)).trim(); };
+export const pubCaption = (job: Pick<StudioJob, 'caption'>): string => { const base = fiveTags(job.caption ?? ''); return `${base}${/\bbio\b/i.test(base) ? '' : '\n\n📲 Notre numéro est en bio.'}`.trim(); };
 /** Échec passager = « ❌ » : on peut retenter. ⛔ (doublon) et ⚠️ (promesse fausse) sont définitifs. */
-export const canRetry = (msg: string): boolean => /^(❌|⏳)/.test(msg) && !/introuvable/.test(msg);
+export const canRetry = (msg: string): boolean => /^(❌|⏳)/.test(msg) && !/^❌ Pub « .* » introuvable|vidéo introuvable \((404|400|410)\)/.test(msg);   // 28/12 : « page d'import introuvable » était prise pour une vidéo perdue → pub abandonnée
 export const MAX_TRIES = 6;
 const UNSURE = '⏳';
 /** Pannes qui arrivent AVANT le clic sur « Publier » (cloudpc/tiktok_web.py) : la pub n'est sûrement pas partie. */
