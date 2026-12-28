@@ -3,6 +3,7 @@
 // - on retrouve l'annonce comme on en parle (« la Renault Clio 4 », « l'appart de Hay Badr ») sans jamais prendre la mauvaise ;
 // - après chaque écriture le site est refait tout de suite, et Dzaryx regarde vraiment la page avant de dire « c'est en ligne ».
 import { supabase } from './supabase.js';
+import type { SiteKind } from './site-sync.js';
 
 export type ListingKind = 'property' | 'sale';
 type Row = Record<string, any>;
@@ -141,7 +142,7 @@ export function priceText(r: Row): string {
 }
 
 /** Refait les pages publiques tout de suite (sinon : 30 s et une première visite). Jamais bloquant. */
-export async function refreshSite(kind: ListingKind | 'pack' | 'car'): Promise<boolean> {
+export async function refreshSite(kind: SiteKind): Promise<boolean> {
   const token = process.env['INTERNAL_API_TOKEN'];
   if (!token) return false;
   try {
@@ -151,7 +152,7 @@ export async function refreshSite(kind: ListingKind | 'pack' | 'car'): Promise<b
 }
 const soon = new Map<string, NodeJS.Timeout>();
 /** Plusieurs écritures de suite (fiche puis photos) = un seul rafraîchissement. */
-export function refreshSoon(kind: ListingKind | 'pack' | 'car'): void {
+export function refreshSoon(kind: SiteKind): void {
   clearTimeout(soon.get(kind));
   const t = setTimeout(() => { soon.delete(kind); void refreshSite(kind); }, 1200); t.unref?.(); soon.set(kind, t);
 }

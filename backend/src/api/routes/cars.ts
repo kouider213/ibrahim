@@ -220,6 +220,7 @@ const carCreateSchema = z.object({
   fuel:         z.string().optional(),
   transmission: z.string().optional(),
   image_url:    z.string().url().optional(),
+  featured:     z.boolean().optional(),
   houari_base_price: z.number().min(0).nullable().optional(),
   agency:       z.string().max(50).optional(),   // 19/12 : ville de la voiture (page AGENCES), absente = Oran
 });
@@ -260,6 +261,7 @@ const carUpdateSchema = z.object({
   name:                z.string().min(1).optional(),
   category:            z.string().optional(),
   available:           z.boolean().optional(),
+  featured:            z.boolean().optional(),   // mise en avant sur l'accueil du site
   base_price:          z.number().min(0).optional(),
   resale_price:        z.number().min(0).optional(),
   owner_price_per_day: z.number().min(0).optional(),

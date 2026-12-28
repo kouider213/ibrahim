@@ -1,6 +1,7 @@
 ﻿import { createClient } from '@supabase/supabase-js';
 import { env } from '../config/env.js';
 import { makeBreakerFetch } from './db-breaker.js';
+import { makeSiteSyncFetch } from './site-sync.js';
 
 import { randomUUID } from 'crypto';
 import { inAssociateContext, leaveAssociate, ASSOCIATE_BLOCKED_TABLES, assocSince } from '../auth/associate.js';
@@ -8,7 +9,7 @@ import { setScope, getScope, sectionOpen, idsOf, itemMode, itemKey, phoneKey, ty
 
 const _rawSupabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY, {
   auth: { autoRefreshToken: false, persistSession: false },
-  global: { fetch: makeBreakerFetch() },
+  global: { fetch: makeSiteSyncFetch(makeBreakerFetch()) },
 });
 
 // Associé : pendant SES requêtes (contexte AsyncLocalStorage, auth/associate.ts), chaque table ne montre et ne modifie que ce

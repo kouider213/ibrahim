@@ -5,6 +5,12 @@
 - **Site** : photo entière des voitures sur téléphone, avis dans la langue du visiteur d'abord, bulle WhatsApp qui s'efface quand on descend, plus de « 500+ clients » ni « 98 % » affichés par défaut.
 - **Journal des tâches** : ménage chaque dimanche à 4 h 20 (`job-log-cleanup.ts`), 30 jours gardés et toujours le dernier passage de chaque tâche.
 
+## 28/12/2026 — Site relié de bout en bout, bilans de pubs et alertes plus justes
+- Toute voiture, photo, texte ou réglage changé (app, Telegram, admin) met à jour les pages du site ; Dzaryx regarde la vraie page avant de dire que c'est fait.
+- Textes du site, FAQ, conditions et articles modifiables à la voix ; « la Clio » = il demande laquelle ; jamais deux fois la même voiture ; mise en avant dans la fiche (app v460).
+- Bilan de pub : comparé aux pubs mesurées au même âge, plus jamais « trop courte » pour 11 à 20 s.
+- Veille : une fin de mesure est recherchée une 2e fois (prolongée ?) avant d'être envoyée.
+
 ## 2026-12-27 (24) — Deux prix au choix : dinars et euros
 
 - **Option par annonce** (voiture à louer, voiture à vendre, bien à louer ou à vendre), éteinte par défaut : le site affiche le vrai prix et, dessous, « ≈ » l'autre monnaie. Aussi sur les totaux de séjour.

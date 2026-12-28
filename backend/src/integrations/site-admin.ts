@@ -51,6 +51,7 @@ const SETTINGS: Record<string, string> = {
   telephone: 'phone', phone: 'phone', email: 'email', adresse: 'address', address: 'address', maps: 'maps_url', maps_url: 'maps_url',
   titre: 'hero_title', hero_title: 'hero_title', sous_titre: 'hero_subtitle', hero_subtitle: 'hero_subtitle',
   acompte: 'acompte_pct', acompte_pct: 'acompte_pct', instagram: 'instagram', tiktok: 'tiktok', facebook: 'facebook',
+  clients: 'stat_clients', satisfaction: 'stat_satisfaction', disponibilite: 'availability_mode', logo: 'logo_url',
 };
 
 export async function siteAdminTool(input: R): Promise<string> {
@@ -95,17 +96,43 @@ export async function siteAdminTool(input: R): Promise<string> {
   if (action === 'settings') {
     const { data } = await supabase.from('site_settings').select('*').eq('id', 1).single();
     const s = (data ?? {}) as R;
-    return `⚙️ Réglages du site :\n${Object.entries({ annonce: 'announcement', whatsapp: 'whatsapp', whatsapp2: 'whatsapp2', whatsapp3: 'whatsapp3', telephone: 'phone', email: 'email', adresse: 'address', maps: 'maps_url', titre: 'hero_title', sous_titre: 'hero_subtitle', acompte: 'acompte_pct', instagram: 'instagram', tiktok: 'tiktok', facebook: 'facebook' }).map(([k, c]) => `• ${k} : ${s[c] === '' || s[c] == null ? '(vide)' : String(s[c])}${k === 'acompte' ? ' %' : ''}`).join('\n')}`;
+    return `⚙️ Réglages du site :\n${Object.entries({ annonce: 'announcement', whatsapp: 'whatsapp', whatsapp2: 'whatsapp2', whatsapp3: 'whatsapp3', telephone: 'phone', email: 'email', adresse: 'address', maps: 'maps_url', titre: 'hero_title', sous_titre: 'hero_subtitle', acompte: 'acompte_pct', instagram: 'instagram', tiktok: 'tiktok', facebook: 'facebook', clients: 'stat_clients', satisfaction: 'stat_satisfaction', disponibilite: 'availability_mode', logo: 'logo_url' }).map(([k, c]) => `• ${k} : ${c === 'availability_mode' ? (s[c] === false ? 'réelle' : 'à confirmer') : s[c] === '' || s[c] == null ? '(vide)' : String(s[c])}${k === 'acompte' ? ' %' : ''}`).join('\n')}`;
   }
   if (action === 'set_setting') {
-    const field = SETTINGS[String(input['field'] ?? '').toLowerCase().replace(/[\s-]/g, '_')];
+    const field = SETTINGS[String(input['field'] ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[\s-]/g, '_')];
     if (!field) return `❌ Réglage inconnu. Possibles : ${[...new Set(Object.keys(SETTINGS).filter(k => !k.includes('_') || k === 'sous_titre'))].join(', ')}.`;
     let value: unknown = String(input['value'] ?? '').trim();
     if (field === 'acompte_pct') { const n = Number(String(value).replace('%', '')); if (!(n >= 0 && n <= 100)) return '❌ Acompte = un pourcentage entre 0 et 100.'; value = n; }
-    if (/^whatsapp/.test(field)) value = String(value).replace(/\D/g, '');
+    if (/^whatsapp/.test(field)) {
+      value = String(value).replace(/\D/g, '');
+      if (field === 'whatsapp' && String(value).length < 9) return '❌ Le WhatsApp principal doit être un numéro complet avec l\'indicatif (ex. 32466…). Rien n\'est changé.';
+    }
+    if (/^stat_/.test(field)) { value = String(value).replace(/\D/g, ''); if (field === 'stat_satisfaction' && Number(value) > 100) return '❌ La satisfaction est un pourcentage entre 0 et 100.'; }
+    if (field === 'availability_mode') { const v = String(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); if (!/confirm|demande|reel|vrai/.test(v)) return '❌ disponibilite = « à confirmer » (le site dit « sur demande ») ou « réelle » (bouton Réserver direct).'; value = /confirm|demande/.test(v); }
+    if (/^(maps_url|instagram|tiktok|facebook|logo_url)$/.test(field) && value !== '' && !/^https:\/\//.test(String(value))) return '❌ Il faut une adresse complète qui commence par https://. Rien n\'est changé.';
+    if (field === 'email' && !/^\S+@\S+\.\S+$/.test(String(value))) return '❌ Cet email n\'est pas valable. Rien n\'est changé.';
     const { error } = await supabase.from('site_settings').update({ [field]: value, updated_at: new Date().toISOString() }).eq('id', 1);
     if (error) return `❌ ${error.message}`;
-    return `✅ Site mis à jour : ${String(input['field'])} = ${value === '' ? '(vidé)' : String(value)}. Visible sur fikconciergerie.com dans la minute.`;
+    return `✅ Site mis à jour : ${String(input['field'])} = ${value === '' ? '(vidé)' : value === true ? 'à confirmer' : value === false ? 'réelle' : String(value)}. Visible sur fikconciergerie.com dans la minute.`;
+  }
+
+  // ── Tous les textes du site (28/12) ─────────────────────────────────────
+  if (action === 'text_find') {
+    const q = String(input['text'] ?? input['value'] ?? '').trim(); if (!q) return '❌ text requis : quelques mots du texte à changer.';
+    type Hit = { key: string; where: string; fr: string; ar?: string; en?: string; label?: string; changed?: boolean; image?: boolean };
+    const r = await siteApi<{ hits?: Hit[]; error?: string }>('/api/site-texts', { q });
+    if (!r.ok) return `❌ Textes du site illisibles (${r.data.error ?? r.status}).`;
+    const h = r.data.hits ?? [];
+    return h.length ? `Textes trouvés (clé → texte actuel) :\n${h.map(x => `• ${x.key}${x.label ? ` [${x.where} : ${x.label}]` : ''} → ${x.image ? `photo ${x.fr || '(celle d\'origine)'}` : `« ${x.fr} »`}${x.changed ? ' (déjà modifié)' : ''}`).join('\n')}\n\nPour changer : text_set + key + value.` : `Aucun texte modifiable ne contient « ${q} ». Dis-le honnêtement : ce texte est peut-être écrit dans la page elle-même (articles du blog, fiches, pages de recherche Google) et demande une mise à jour du site.`;
+  }
+  if (action === 'text_set' || action === 'text_reset') {
+    const key = String(input['key'] ?? '').trim(), fr = String(input['value'] ?? '').trim();
+    if (!key) return '❌ key requis : fais text_find d\'abord.';
+    if (action === 'text_set' && !fr) return '❌ value requis (ou text_reset pour remettre le texte d\'origine).';
+    const r = await siteApi<{ before?: string; value?: string | { fr: string; ar?: string; en?: string }; missing?: string[]; error?: string }>('/api/site-texts', action === 'text_reset' ? { key, reset: true } : { key, fr, ...(input['value_ar'] ? { ar: input['value_ar'] } : {}), ...(input['value_en'] ? { en: input['value_en'] } : {}) });
+    if (!r.ok) return `❌ Pas changé : ${r.status === 404 ? `la clé « ${key} » n'existe pas (text_find d'abord)` : r.data.error ?? r.status}.`;
+    const v = r.data.value, miss = (r.data.missing ?? []).filter(l => l !== 'es');
+    return `✅ Texte du site changé.\nAvant : « ${r.data.before ?? ''} »\nMaintenant : « ${typeof v === 'string' ? v : v?.fr ?? ''} »${typeof v === 'object' && v?.ar ? `\nArabe : ${v.ar}` : ''}${typeof v === 'object' && v?.en ? `\nAnglais : ${v.en}` : ''}${miss.length ? `\n⚠️ Traduction pas faite (${miss.join(', ')}) : cette langue garde son ancien texte. Refais text_set plus tard ou donne le texte.` : ''}`;
   }
 
   // ── FAQ ─────────────────────────────────────────────────────────────────
@@ -121,6 +148,15 @@ export async function siteAdminTool(input: R): Promise<string> {
     const { error } = await supabase.from('site_faq').insert({ question_fr: q, answer_fr: a, question_ar: qa, answer_ar: aa, position: Number((last as R[] | null)?.[0]?.['position'] ?? 0) + 1 });
     return error ? `❌ ${error.message}` : `✅ Question ajoutée à la FAQ du site (français + arabe) : « ${q} »`;
   }
+  if (action === 'faq_update') {
+    const id = String(input['id'] ?? '').trim(), q = String(input['question'] ?? '').trim(), a = String(input['answer'] ?? '').trim();
+    if (!id || (!q && !a)) return '❌ id (faq_list) + question et/ou answer requis.';
+    const upd: R = {};
+    if (q) { upd['question_fr'] = q; upd['question_ar'] = (await toArabic([q]))[0]; }
+    if (a) { upd['answer_fr'] = a; upd['answer_ar'] = (await toArabic([a]))[0]; }
+    const { error, count } = await supabase.from('site_faq').update(upd, { count: 'exact' }).eq('id', id);
+    return error ? `❌ ${error.message}` : count ? `✅ Question #${id} modifiée sur le site (français + arabe).` : `❌ Question #${id} introuvable.`;
+  }
   if (action === 'faq_delete') {
     const id = String(input['id'] ?? '').trim(); if (!id) return '❌ id requis (faq_list).';
     const { error, count } = await supabase.from('site_faq').delete({ count: 'exact' }).eq('id', id);
@@ -132,7 +168,7 @@ export async function siteAdminTool(input: R): Promise<string> {
     const { data } = await supabase.from('site_conditions').select('id, section, text_fr, position').order('section').order('position');
     return ((data ?? []) as R[]).map(c => `[${c['section']}] ${String(c['text_fr']).slice(0, 200)} (id=${c['id']})`).join('\n') || 'Aucune condition.';
   }
-  if (action === 'conditions_add' && /[âa]ge minimum|passeport|\b\d{2}\s*ans\b/i.test(String(input['text'] ?? ''))) return '❌ L\'âge minimum et le passeport se changent avec l\'outil conditions_location (un seul réglage pour tout).';
+  if ((action === 'conditions_add' || action === 'conditions_update') && /[âa]ge minimum|passeport|\b\d{2}\s*ans\b/i.test(String(input['text'] ?? ''))) return '❌ L\'âge minimum et le passeport se changent avec l\'outil conditions_location (un seul réglage pour tout).';
   if (action === 'conditions_add') {
     const section = String(input['section'] ?? 'location').trim(), text = String(input['text'] ?? '').trim();
     if (!text) return '❌ text requis.';
@@ -141,6 +177,13 @@ export async function siteAdminTool(input: R): Promise<string> {
     const { error } = await supabase.from('site_conditions').insert({ section, text_fr: text, text_ar: ar, position: Number((last as R[] | null)?.[0]?.['position'] ?? 0) + 1 });
     if (!error) await kvSet('nightguard:site', '', 60).catch(() => {});   // l'assistant IA relit les conditions
     return error ? `❌ ${error.message}` : `✅ Condition ajoutée au site (section ${section}, français + arabe).`;
+  }
+  if (action === 'conditions_update') {
+    const id = String(input['id'] ?? '').trim(), text = String(input['text'] ?? '').trim();
+    if (!id || !text) return '❌ id (conditions_list) + text requis.';
+    const { error, count } = await supabase.from('site_conditions').update({ text_fr: text, text_ar: (await toArabic([text]))[0] }, { count: 'exact' }).eq('id', id);
+    if (!error && count) await kvSet('nightguard:site', '', 60).catch(() => {});
+    return error ? `❌ ${error.message}` : count ? '✅ Condition modifiée sur le site (français + arabe).' : '❌ Condition introuvable.';
   }
   if (action === 'conditions_delete') {
     const id = String(input['id'] ?? '').trim(); if (!id) return '❌ id requis (conditions_list).';
@@ -163,6 +206,14 @@ export async function siteAdminTool(input: R): Promise<string> {
     const published = input['publish'] === true;
     const { data, error } = await supabase.from('blog_posts').insert({ slug, title_fr: title, title_ar: ta, excerpt_fr: excerpt, excerpt_ar: ea, body_fr: body, body_ar: ba, published }).select('id').single();
     return error ? `❌ ${error.message}` : `✅ Article ${published ? 'PUBLIÉ' : 'enregistré en brouillon'} (#${(data as R)['id']}) : ${SITE}/blog/${slug}${published ? '' : ' — « publie l\'article » pour le mettre en ligne.'}`;
+  }
+  if (action === 'blog_update') {
+    const id = String(input['id'] ?? '').trim(); if (!id) return '❌ id requis (blog_list).';
+    const upd: R = {};
+    for (const [k, c] of [['title', 'title'], ['excerpt', 'excerpt'], ['body', 'body']] as const) { const v = String(input[k] ?? '').trim(); if (v) { upd[`${c}_fr`] = v; upd[`${c}_ar`] = (await toArabic([v]))[0]; } }
+    if (!Object.keys(upd).length) return '❌ title, body ou excerpt requis.';
+    const { error, count } = await supabase.from('blog_posts').update({ ...upd, updated_at: new Date().toISOString() }, { count: 'exact' }).eq('id', id);
+    return error ? `❌ ${error.message}` : count ? `✅ Article #${id} modifié (français + arabe), même adresse.` : '❌ Article introuvable.';
   }
   if (action === 'blog_publish') {
     const id = String(input['id'] ?? '').trim(); if (!id) return '❌ id requis (blog_list).';
@@ -212,5 +263,5 @@ export async function siteAdminTool(input: R): Promise<string> {
     return r.ok ? `✅ Dossier ${id} → ${status} (email au client si prévu par le site).` : `❌ ${r.data.error ?? r.status}`;
   }
 
-  return '❌ Action inconnue. Actions : pending, accept, reject, settings, set_setting, faq_list, faq_add, faq_delete, conditions_list, conditions_add, conditions_delete, blog_list, blog_add, blog_publish, blog_delete, newsletter, dossiers, dossier_status.';
+  return '❌ Action inconnue. Actions : pending, accept, reject, settings, set_setting, text_find, text_set, text_reset, faq_list, faq_add, faq_update, faq_delete, conditions_list, conditions_add, conditions_update, conditions_delete, blog_list, blog_add, blog_update, blog_publish, blog_delete, newsletter, dossiers, dossier_status.';
 }

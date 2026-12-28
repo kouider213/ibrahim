@@ -140,15 +140,16 @@ const ALL_TOOLS: Anthropic.Tool[] = [
   },
   {
     name: 'site_admin',
-    description: "GÉRER LE SITE fikconciergerie.com DEPUIS TELEGRAM (Kouider, 13/11 : « gérer le site à 100 % depuis Telegram »). action='pending' : demandes de réservation en attente. 'accept' + client (nom) [+ price = prix TOTAL final] : accepte la demande comme le bouton du site → statut confirmé, email de confirmation au client, événement Google Agenda (« accepte Belarbi », « on a accepté la réservation de X »). 'reject' + client : refuse (email « indisponible »). 'settings' : voir les réglages ; 'set_setting' + field (annonce, whatsapp, whatsapp2, whatsapp3, telephone, email, adresse, maps, titre, sous_titre, acompte, instagram, tiktok, facebook) + value : changer le site (« mets l'annonce : -10 % ce week-end », « enlève l'annonce » = value vide, « acompte à 30 % »). FAQ : faq_list / faq_add (question + answer, l'arabe est fait tout seul) / faq_delete (id). Conditions : conditions_list / conditions_add (section + text) / conditions_delete (id). Blog : blog_list / blog_add (title + body [+ excerpt] [+ publish:true]) / blog_publish (id, published) / blog_delete (id). Newsletter : 'newsletter' + title + body (relecture d'abord, test:true = email de test, puis confirmed:true après son oui). Dossiers / import : 'dossiers' (liste) / 'dossier_status' (id + status). Les voitures, photos, packs, biens, véhicules à vendre, avis, prospects, paiements ont déjà leurs outils (update_car, add_car, list_packs, update_property, approve_review, record_payment…).",
+    description: "GÉRER LE SITE fikconciergerie.com DEPUIS TELEGRAM (Kouider, 13/11 : « gérer le site à 100 % depuis Telegram »). action='pending' : demandes de réservation en attente. 'accept' + client (nom) [+ price = prix TOTAL final] : accepte la demande comme le bouton du site → statut confirmé, email de confirmation au client, événement Google Agenda (« accepte Belarbi », « on a accepté la réservation de X »). 'reject' + client : refuse (email « indisponible »). 'settings' : voir les réglages ; 'set_setting' + field (annonce, whatsapp, whatsapp2, whatsapp3, telephone, email, adresse, maps, titre, sous_titre, acompte, instagram, tiktok, facebook, clients = vrai nombre de clients affiché à l'accueil, satisfaction = vrai %, disponibilite = « à confirmer » ou « réelle », logo = adresse d'image) + value : changer le site (« mets l'annonce : -10 % ce week-end », « enlève l'annonce » = value vide, « acompte à 30 % »). TOUS LES TEXTES DU SITE (menu, titres, boutons, accueil, location, réservation, contact, pied de page…) : 'text_find' + text (mots du texte actuel ou l'endroit) → donne les clés ; puis 'text_set' + key + value (français ; arabe et anglais écrits tout seuls ; value_ar / value_en pour les imposer) ; 'text_reset' + key = texte d'origine. Toujours text_find AVANT text_set, jamais une clé inventée ; plusieurs textes possibles → demande lequel. FAQ : faq_list / faq_add (question + answer, l'arabe est fait tout seul) / faq_update (id + question et/ou answer) / faq_delete (id). Conditions : conditions_list / conditions_add (section + text) / conditions_update (id + text) / conditions_delete (id). Blog : blog_list / blog_add (title + body [+ excerpt] [+ publish:true]) / blog_update (id + title et/ou body et/ou excerpt) / blog_publish (id, published) / blog_delete (id). Newsletter : 'newsletter' + title + body (relecture d'abord, test:true = email de test, puis confirmed:true après son oui). Dossiers / import : 'dossiers' (liste) / 'dossier_status' (id + status). Les voitures, photos, packs, biens, véhicules à vendre, avis, prospects, paiements ont déjà leurs outils (update_car, add_car, list_packs, update_property, approve_review, record_payment…).",
     input_schema: {
       type: 'object' as const,
       properties: {
-        action:    { type: 'string', enum: ['pending', 'accept', 'reject', 'settings', 'set_setting', 'faq_list', 'faq_add', 'faq_delete', 'conditions_list', 'conditions_add', 'conditions_delete', 'blog_list', 'blog_add', 'blog_publish', 'blog_delete', 'newsletter', 'dossiers', 'dossier_status'] },
+        action:    { type: 'string', enum: ['pending', 'accept', 'reject', 'settings', 'set_setting', 'text_find', 'text_set', 'text_reset', 'faq_list', 'faq_add', 'faq_update', 'faq_delete', 'conditions_list', 'conditions_add', 'conditions_update', 'conditions_delete', 'blog_list', 'blog_add', 'blog_update', 'blog_publish', 'blog_delete', 'newsletter', 'dossiers', 'dossier_status'] },
         client:    { type: 'string', description: 'accept/reject : nom du client' },
         id:        { type: 'string', description: 'id (réservation, question FAQ, condition, article, dossier)' },
         price:     { type: 'number', description: 'accept : prix TOTAL final de la location (pas par jour)' },
         field:     { type: 'string' }, value: { type: 'string' },
+        key:       { type: 'string', description: 'text_set / text_reset : clé donnée par text_find' }, value_ar: { type: 'string' }, value_en: { type: 'string' },
         question:  { type: 'string' }, answer: { type: 'string' },
         section:   { type: 'string' }, text: { type: 'string' },
         title:     { type: 'string' }, body: { type: 'string' }, excerpt: { type: 'string' },
@@ -2237,7 +2238,7 @@ Ne dis "appel programmé" que si le résultat commence par ✅.`,
   // ─── GESTION PARC VÉHICULES ──────────────────────────────────────
   {
     name: 'add_car',
-    description: 'Ajouter un NOUVEAU véhicule sur le site Fik Conciergerie (autolux-location.vercel.app). Utiliser quand Kouider dit "j\'ai acheté une nouvelle voiture", "ajoute le [nom] à la flotte", "nouveau véhicule [nom]". Le véhicule apparaîtra immédiatement sur le site et dans la page réservation.',
+    description: 'Ajouter un NOUVEAU véhicule À LOUER sur le site fikconciergerie.com. Utiliser quand Kouider dit "j\'ai acheté une nouvelle voiture", "ajoute le [nom] à la flotte", "nouveau véhicule [nom]". Le véhicule apparaîtra immédiatement sur le site et dans la page réservation.',
     input_schema: {
       type: 'object' as const,
       properties: {
@@ -2250,13 +2251,14 @@ Ne dis "appel programmé" que si le résultat commence par ✅.`,
         resale_price: { type: 'number',  description: 'Prix client (affiché sur le site) par jour en €' },
         description:  { type: 'string',  description: 'Description du véhicule pour la fiche client' },
         image_url:    { type: 'string',  description: 'URL de la photo du véhicule (Supabase Storage ou autre)' },
+        confirm_duplicate: { type: 'boolean', description: 'true seulement après son oui, si une voiture du même nom existe déjà' },
       },
       required: ['name'],
     },
   },
   {
     name: 'get_site_analytics',
-    description: 'Obtenir les statistiques RÉELLES du site autolux-location.vercel.app depuis Supabase (table page_views + car_views). TOUJOURS utiliser cet outil quand Kouider dit "stats du site", "statistiques site", "combien de visites", "trafic site", "qui visite le site", "analytics". NE JAMAIS utiliser github_read_file pour ça — les données sont en base Supabase, pas sur GitHub.',
+    description: 'Obtenir les statistiques RÉELLES du site fikconciergerie.com depuis Supabase (table page_views + car_views). TOUJOURS utiliser cet outil quand Kouider dit "stats du site", "statistiques site", "combien de visites", "trafic site", "qui visite le site", "analytics". NE JAMAIS utiliser github_read_file pour ça — les données sont en base Supabase, pas sur GitHub.',
     input_schema: {
       type: 'object' as const,
       properties: {
@@ -2326,6 +2328,7 @@ Ne dis "appel programmé" que si le résultat commence par ✅.`,
         fuel:         { type: 'string',  description: 'Carburant: essence, diesel, électrique, hybride' },
         transmission: { type: 'string',  description: 'Transmission: manuelle, automatique' },
         image_url:    { type: 'string',  description: 'URL de la photo principale' },
+        featured:     { type: 'boolean', description: 'Mise en avant sur l\'accueil du site (« mets la Creta en avant », « enlève la 500X de la une »)' },
         state:        { type: 'string',  enum: ['disponible', 'reparation', 'indisponible'], description: 'État sur la carte : disponible, en réparation (atelier) ou indisponible pour une autre raison' },
         reason:       { type: 'string',  description: 'Motif si réparation/indisponible (ex. "embrayage", "chez le garagiste", "papiers")' },
       },

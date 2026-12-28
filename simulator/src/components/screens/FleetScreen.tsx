@@ -763,6 +763,7 @@ function CarFormModal({ car, actor, onClose, onSaved, onDeleted }: { car: Car | 
   const both = useBoth(true, car?.id, actor === 'kouider');
   const [client, setClient] = useState(car?.resale_price != null ? String(car.resale_price) : '');
   const [desc, setDesc] = useState(car?.description ?? '');
+  const [star, setStar] = useState(!!car?.featured);   // 28/12 : en avant sur l'accueil du site
   const [saving, setSaving] = useState(false);
   const [writing, setWriting] = useState(false);
   const [err, setErr] = useState('');
@@ -846,7 +847,7 @@ function CarFormModal({ car, actor, onClose, onSaved, onDeleted }: { car: Car | 
     const payload: Record<string, unknown> = {
       name: name.trim(), category, fuel, transmission: box, seats: Number(seats) || 5,
       ...(mineCar && !isNew ? {} : o != null || isNew ? { base_price: o ?? 0 } : {}), resale_price: c,   // « à moi » : le prix est remis à 0 par la même action qui change le propriétaire
-      currency: 'EUR', description: desc.trim() || undefined,
+      currency: 'EUR', description: desc.trim() || undefined, featured: star,
     };
     try {
       if (isNew) {
@@ -936,6 +937,7 @@ function CarFormModal({ car, actor, onClose, onSaved, onDeleted }: { car: Car | 
       <Field label="Description (affichée sur le site, traduite en anglais/arabe)" hint={isNew && !desc ? 'Laisse vide : Dzaryx en écrit une automatiquement.' : undefined}>
         <textarea value={desc} onChange={e => setDesc(e.target.value)} rows={6} placeholder="Quelques lignes sur la voiture…" style={{ ...inputStyle, height: 'auto', minHeight: 130, resize: 'vertical', lineHeight: 1.45, paddingTop: 10 }} />
       </Field>
+      <Field label="Mise en avant sur l’accueil du site" hint="Les voitures en avant passent en premier."><Pills items={[['non', 'Non'], ['oui', 'En avant']]} value={star ? 'oui' : 'non'} onChange={v => setStar(v === 'oui')} /></Field>
       <Btn variant="soft" onClick={() => void write()} disabled={writing} style={{ width: '100%' }}>{writing ? 'J\'écris…' : '✨ Écrire la description pour moi'}</Btn>
       {err && <div style={{ fontSize: 13.5, fontWeight: 600, color: T.bad, textAlign: 'center', marginTop: 10 }}>{err}</div>}
       {!isNew && actor === 'kouider' && onDeleted && <Btn variant="ghost" onClick={() => void remove()} disabled={saving} style={{ width: '100%', marginTop: 18, color: T.bad }}>🗑 Supprimer cette voiture</Btn>}

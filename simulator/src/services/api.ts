@@ -827,7 +827,7 @@ export interface Car {
   houari_base_price?: number | null; houari_resale_price?: number | null;
   currency?: string | null; category: string | null;
   image_url?: string | null;
-  maintenance_note?: string | null; service_notes?: string | null;
+  featured?: boolean | null; maintenance_note?: string | null; service_notes?: string | null;
   fuel?: string | null; transmission?: string | null; seats?: number | null; description?: string | null;
   last_service_date?: string | null; last_service_km?: number | null; service_interval_km?: number | null; service_due_date?: string | null;
   current_km?: number | null; next_service_km?: number | null; next_service_date?: string | null;

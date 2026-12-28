@@ -456,6 +456,17 @@ interface PubResult { id: string; title: string; at: string; angle?: string; hoo
 const RESULTS = 'tt:pub:results';
 export async function pubResults(): Promise<PubResult[]> { try { return JSON.parse((await kvGet(RESULTS)) ?? '[]') as PubResult[]; } catch { return []; } }
 
+/** 28/12 : « 63 % d'une vidéo normale » comparait 21 h de vues à des vidéos vieilles de 9 mois → une pub se compare aux pubs
+ *  mesurées au même âge (le lendemain). Moins de 5 pubs mesurées = ancienne comparaison (null). */
+export function sameAgeMedian(res: Array<{ plays: number }>): number | null {
+  const p = res.slice(0, 10).map(x => x.plays).filter(n => n > 0).sort((a, b) => a - b);
+  return p.length >= 5 ? p[Math.floor(p.length / 2)]! : null;
+}
+/** 28/12 : « trop courte, allonge-la » pour 11 s, alors que notre meilleure location dure 11 s ; « mets ton numéro » alors que les pubs n'en donnent jamais. */
+export function badLesson(lesson: string, sec: number): boolean {
+  return (sec > 0 && sec <= 20 && /trop courte|(?:r)?allonge|plus longue|plus de temps/i.test(lesson)) || /(?:ton|le|un|leur) num[ée]ro|num[ée]ro de (?:t[ée]l|kouider)/i.test(lesson);
+}
+
 export async function jobPubFollowUp(): Promise<void> {
   await import('./duel-votes.js').then(m => m.offerDuelResult()).catch(e => console.warn('[duel] résultat', e));
   const { postedPubIds, pubHistory } = await import('./tiktok-pub.js');
@@ -476,32 +487,35 @@ export async function jobPubFollowUp(): Promise<void> {
     const v = find(p.at);
     if (!v) continue;
     const others = [...new Map([...(g?.videos ?? []), ...r.videos].filter(x => x.id && x.id !== v.id).map(x => [x.id, x])).values()].map(x => x.plays ?? 0).sort((a, b) => a - b);
-    const median = others.length ? others[Math.floor(others.length / 2)]! : 0;
+    const peers = sameAgeMedian(res), median = peers ?? (others.length ? others[Math.floor(others.length / 2)]! : 0), sec = Math.round((v.duration ?? 0) / 1000);
     const ratio = median ? Math.round((v.plays ?? 0) / median * 100) : 0;
     const memo = memos.find(m => m.title === p.title);
     const past = res.slice(0, 6).map(x => `« ${x.title} » (${x.angle ?? '?'}, hook « ${x.hook ?? '?'} ») : ${x.plays} vues, ${x.ratio} % de la médiane`).join(' ; ');
-    const lesson = (await (await import('../integrations/ai-util.js')).ai(`Pub TikTok de FIK (location de voitures à Oran, public : diaspora en France + Algérie) publiée il y a ${Math.round((Date.now() - Date.parse(p.at)) / 3_600_000)} h.
+    const ask = async (more = '') => (await (await import('../integrations/ai-util.js')).ai(`Pub TikTok de FIK (location de voitures à Oran, public : diaspora en France + Algérie) publiée il y a ${Math.round((Date.now() - Date.parse(p.at)) / 3_600_000)} h.
 `
       + `Titre : « ${p.title} ». Angle : ${memo?.angle ?? '?'}. Hook : « ${memo?.hook ?? '?'} ». Voitures : ${memo?.cars?.join(', ') || '?'}. Durée : ${Math.round((v.duration ?? 0) / 1000)} s. Légende : « ${v.desc.slice(0, 200)} ».
 `
-      + `Résultat : ${v.plays ?? 0} vues, ${v.likes ?? 0} j'aime, ${v.comments ?? 0} commentaires, ${v.shares ?? 0} partages, ${v.saves ?? 0} enregistrements. Médiane de nos vidéos : ${median} vues (${ratio} %).
+      + `Résultat : ${v.plays ?? 0} vues, ${v.likes ?? 0} j'aime, ${v.comments ?? 0} commentaires, ${v.shares ?? 0} partages, ${v.saves ?? 0} enregistrements. ${peers ? 'Médiane de nos dernières pubs au même âge' : 'Médiane de nos vidéos'} : ${median} vues (${ratio} %).
 `
       + `${past ? `Nos pubs précédentes : ${past}.
 ` : ''}${g?.videos?.[0] ? `Nos meilleures vidéos : ${g.videos.slice(0, 2).map(fmtVid).join(' | ')}
 ` : ''}`
-      + `En 2 phrases très simples (tutoiement, comme à un ami, sans jargon ni mot anglais : jamais « flop », « hook », « scroller », dis « l'accroche », « les gens passent ») : 1) pourquoi elle a marché ou pas, 2) ce qu'on change ou garde pour la PROCHAINE pub (hook, durée, voiture, moment…). N'invente aucun chiffre.`, { max: 200 }).catch(() => '')).trim();
+      + `En 2 phrases très simples (tutoiement, comme à un ami, sans jargon ni mot anglais : jamais « flop », « hook », « scroller », dis « l'accroche », « les gens passent ») : 1) pourquoi elle a marché ou pas, 2) ce qu'on change ou garde pour la PROCHAINE pub (hook, durée, voiture, moment…). N'invente aucun chiffre. On ne connaît PAS le temps regardé : ne dis jamais que les gens sont partis à tel moment. 11 à 20 secondes = la bonne durée, ne propose jamais d'allonger. Nos pubs renvoient au site, jamais à un numéro.${more}`, { max: 200 }).catch(() => '')).trim();
+    let lesson = await ask();
+    if (badLesson(lesson, sec)) lesson = await ask(' INTERDIT : dire « trop courte », « allonge » ou parler d\'un numéro.');
+    if (badLesson(lesson, sec)) lesson = '';   // mieux vaut pas de leçon qu'une leçon fausse, réutilisée pour les pubs suivantes
     res.unshift({ id: p.id!, title: p.title ?? 'pub', at: p.at, angle: memo?.angle, hook: memo?.hook, cars: memo?.cars, caption: v.desc, duration: v.duration,
       plays: v.plays ?? 0, likes: v.likes ?? 0, comments: v.comments ?? 0, shares: v.shares ?? 0, saves: v.saves ?? 0, ratio, lesson, checked: new Date().toISOString() });
     await queueTelegramMessage(`📊 Bilan de ta pub « ${p.title} » (${Math.round((Date.now() - Date.parse(p.at)) / 3_600_000)} h après) :
 `
       + `👀 ${(v.plays ?? 0).toLocaleString('fr-FR')} vues · ❤️ ${v.likes ?? 0} · 💬 ${v.comments ?? 0} · 🔁 ${v.shares ?? 0} · 🔖 ${v.saves ?? 0}
 `
-      + (median ? `${ratio >= 100 ? '🔥' : '📉'} ${ratio} % d'une vidéo normale chez toi (en général ${median.toLocaleString('fr-FR')} vues).
+      + (median ? `${ratio >= 100 ? '🔥' : '📉'} ${ratio} % de ${peers ? 'tes dernières pubs au même moment' : 'une vidéo normale chez toi'} (en général ${median.toLocaleString('fr-FR')} vues).
 ` : '')
       + (lesson ? `
 🧠 ${lesson}
-` : '') + `
-Je garde cette leçon : l'équipe s'en sert pour la prochaine pub.`, undefined, 'kouider', undefined, true, true).catch(() => {});
+
+Je garde cette leçon : l'équipe s'en sert pour la prochaine pub.` : ''), undefined, 'kouider', undefined, true, true).catch(() => {});
   }
   await kvSet(RESULTS, JSON.stringify(res.slice(0, 40)));
   if (!inDayTest()) await computeDeadDay().then(m => m !== 'déjà fait' && console.log('[tt-pub] jour mort :', m)).catch(e => console.warn('[tt-pub] jour mort', e));

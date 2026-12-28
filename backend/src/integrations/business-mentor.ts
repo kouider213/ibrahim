@@ -222,6 +222,20 @@ export function pastEvent(text: string, now = new Date()): boolean {
   return dates.length > 0 && dates.every(t => t < todayUtc);
 }
 
+/** « La mesure s'arrête le 31 décembre » : une fin annoncée peut avoir été prolongée depuis. */
+export function announcesEnd(i: { title: string; what: string }): boolean {
+  return /\b(fin d|expir|s'arr[êe]te|prend(?:ra)? fin|se termine|dernier d[ée]lai|suppression|supprim|n'est plus|ne sera plus|jusqu'au)/i.test(`${i.title} ${i.what}`.replace(/’/g, "'"));
+}
+/** 28/12 : « fin de l'exemption de visa le 31/12 » envoyé alors qu'Alger l'avait prolongée jusqu'à fin 2027 une semaine avant.
+ *  Toute fin de mesure est recherchée une 2e fois ; pas confirmée = pas envoyée. */
+export async function stillTrue(i: { title: string; what: string; country?: string }, ask?: (q: string) => Promise<string>): Promise<boolean> {
+  const q = `Aujourd'hui : ${new Date().toLocaleDateString('fr-FR', { timeZone: TZ, day: 'numeric', month: 'long', year: 'numeric' })}. Info à contrôler : « ${i.title} » (${i.country ?? '?'}). ${i.what}\nCherche sur le web si cette mesure a été PROLONGÉE, reconduite, reportée ou annulée ces dernières semaines (cherche « prolongation », « reconduit », « ${new Date().getFullYear() + 1} »). Un article ancien qui donne l'ancienne date ne prouve rien : c'est le plus RÉCENT qui compte.\nRéponds UNIQUEMENT : {"verdict":"confirme|prolonge|inconnu","date_article":"AAAA-MM-JJ","source":"..."}`;
+  const out = await (ask ?? (async t => (await import('./ai-util.js')).research(t, { rounds: 4, max: 500, sessionId: 'business_mentor' })))(q).catch(() => '');
+  const ok = /"verdict"\s*:\s*"confirm/i.test(out);
+  if (!ok) console.warn(`[mentor] veille : fin de mesure non confirmée, pas envoyée — ${i.title} — ${out.slice(0, 200)}`);
+  return ok;
+}
+
 /** Veille actu (2×/jour) : un risque/une opportunité URGENTE → appel tout de suite ; le reste par message. */
 export async function jobMentorNewsWatch(): Promise<void> {
   const day = new Date().toLocaleDateString('fr-BE', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
@@ -259,7 +273,9 @@ export async function jobMentorNewsWatch(): Promise<void> {
     if (foreign || old) console.warn(`[mentor] veille : actu écartée (${foreign ? `pays ${i.country ?? '?'}` : `ancienne/passée ${i.date ?? 'sans date'}`}) — ${i.title}`);
     return foreign || old;
   };
-  const fresh = items.filter(i => !seen.includes(norm(i.title)) && !fxWrong(i) && !offTopic(i)).slice(0, 3);
+  const picked = items.filter(i => !seen.includes(norm(i.title)) && !fxWrong(i) && !offTopic(i)).slice(0, 3);
+  const fresh: typeof picked = [];
+  for (const i of picked) if (!announcesEnd(i) || await stillTrue(i)) fresh.push(i);
   if (!fresh.length) return;
   await kvSet(ALERTS_KEY, JSON.stringify([...seen, ...fresh.map(i => norm(i.title))].slice(-60)), 14 * 86_400);
 

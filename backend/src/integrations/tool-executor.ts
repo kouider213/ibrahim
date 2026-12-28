@@ -69,7 +69,8 @@ import { getConversationHistory } from './supabase.js';
 import { addProspect, listProspects, findProspect, updateProspect, markProspectContacted, isOptedOut, listPendingReplies, getAutopilot, setAutopilot, PROSPECT_SEGMENTS, PROSPECT_STATUSES, type Prospect, type ProspectSegment, type ProspectStatus } from './prospects.js';
 import { runDailyOutreach, langName } from './prospect-autopilot.js';
 import { getProspectMode, setProspectMode, getSiteCities, setSiteCities, retrySiteDemo, isBelgianCity } from './site-prospecting.js';
-import { recordExpense, getExpenses, deleteExpense, findCar } from './expenses.js';
+import { recordExpense, getExpenses, deleteExpense, findCar, squashCarName } from './expenses.js';
+import { carSiteLine } from './site-sync.js';
 import { clientRisk, recordCarKm, flashOffers } from '../notifications/client-care.js';
 import { executeMediaTool } from './media-executor.js';
 import { getFileContent, updateFile, listDirectory, triggerNetlifyDeploy, searchCode, vercelGetDeployments, vercelGetDeploymentLogs, vercelCheckUrl, vercelRedeploy } from './github.js';
@@ -7043,19 +7044,23 @@ async function exportAccountingPDF(input: Record<string, unknown>): Promise<stri
 
 // ── Mise à jour véhicule ──────────────────────────────────────────────────────
 
+/** La voiture dont il parle, ou la question à lui poser si plusieurs correspondent. */
+async function findOneCar(name: string): Promise<{ id: string; name: string } | string> {
+  const found = await findCar(name);
+  if (!found) return `❌ Aucune voiture « ${name} » dans la flotte. Rien n'est changé.`;
+  if (Array.isArray(found)) return `❌ Plusieurs voitures correspondent à « ${name} » : ${found.map(c => c.name).join(', ')}. Rien n'est changé, DEMANDE-LUI laquelle.`;
+  return found;
+}
+
 async function updateCarTool(input: Record<string, unknown>): Promise<string> {
   let carId = input['car_id'] as string | undefined;
 
   // Resolve by name if no ID
   if (!carId && input['car_name']) {
-    const { data } = await supabase
-      .from('cars')
-      .select('id, name')
-      .ilike('name', `%${input['car_name']}%`)
-      .limit(1)
-      .single();
-    if (!data) return `❌ Véhicule "${input['car_name']}" introuvable dans la flotte`;
-    carId = (data as { id: string }).id;
+    // 28/12 : « la Clio » = 5 voitures → on demande laquelle, jamais la première trouvée
+    const found = await findOneCar(String(input['car_name']));
+    if (typeof found === 'string') return found;
+    carId = found.id;
   }
   if (!carId) return '❌ car_name ou car_id requis';
   if (inAssociateContext() && !(await supabase.from('cars').select('id').eq('id', carId).maybeSingle()).data) return '❌ Véhicule introuvable.';
@@ -7075,6 +7080,7 @@ async function updateCarTool(input: Record<string, unknown>): Promise<string> {
   if (input['fuel']          !== undefined) updates['fuel']          = input['fuel'];
   if (input['transmission']  !== undefined) updates['transmission']  = input['transmission'];
   if (input['image_url']     !== undefined) updates['image_url']     = input['image_url'];
+  if (input['featured']      !== undefined) updates['featured']      = input['featured'] === true;
   // État de la Carte live : « 🔧 motif » = atelier/réparation, motif simple = indisponible
   const state = input['state'] as string | undefined;
   if (state) {
@@ -7118,6 +7124,8 @@ async function updateCarTool(input: Record<string, unknown>): Promise<string> {
     car.resale_price != null && car.base_price != null ? `📈 Marge: ${car.resale_price - car.base_price}€/j` : '',
     floorLine,
     updates['resale_price'] !== undefined || updates['base_price'] !== undefined ? '🔄 Mis à jour partout : site, admin, partenaires, simulateur et grille Dzaryx' : '',
+    updates['featured'] !== undefined ? (updates['featured'] ? '⭐ Mise en avant sur l\'accueil du site' : '⭐ Plus mise en avant sur l\'accueil') : '',
+    updates['available'] !== undefined || updates['name'] !== undefined ? await carSiteLine(carId, car.available ? 'visible' : 'cachee') : '',
   ].filter(Boolean);
   return lines.join('\n');
 }
@@ -7325,6 +7333,11 @@ async function addCarTool(input: Record<string, unknown>, sessionId?: string): P
   const name = input['name'] as string;
   if (!name) return '❌ Le nom du véhicule est requis';
 
+  // 28/12 : jamais deux fois la même voiture (un message renvoyé, ou l'app puis Telegram)
+  const { data: same } = await supabase.from('cars').select('id, name').limit(500);
+  const twin = ((same ?? []) as Array<{ id: string; name: string }>).find(c => squashCarName(c.name) === squashCarName(name));
+  if (twin && input['confirm_duplicate'] !== true) return `⚠️ « ${twin.name} » existe déjà dans la flotte : rien n'est ajouté. DEMANDE-LUI : c'est une deuxième voiture du même modèle (→ confirm_duplicate:true, avec un nom qui la distingue), ou il veut modifier celle-là (→ update_car) ?`;
+
   const basePrice    = Number(input['base_price']   ?? 0);
   const resalePrice  = Number(input['resale_price']  ?? input['client_price'] ?? 0);
   const seats        = Number(input['seats']         ?? 5);
@@ -7347,18 +7360,19 @@ async function addCarTool(input: Record<string, unknown>, sessionId?: string): P
 
   if (error) return `❌ Erreur ajout véhicule: ${error.message}`;
 
+  await refreshPricing().catch(() => {});   // Dzaryx connaît la nouvelle voiture tout de suite
   const car = data as { id: string; name: string };
   const nPhotos = await attachSessionPhotos(sessionId, { photoTable: 'car_photos', fk: 'car_id', ownerId: car.id, mainTable: 'cars' });
   if (nPhotos > 0) (await import('./photo-style.js')).offerAfterAdd('car', car.id);
   return [
-    `✅ Véhicule ajouté sur le site Fik Conciergerie`,
+    `✅ Véhicule ajouté`,
     `🚗 ${car.name} (ID: ${car.id})`,
     `📍 Catégorie: ${category} | ${seats} places | ${fuel}`,
-    resalePrice > 0 ? `💶 Prix client: ${resalePrice}€/jour` : '',
+    resalePrice > 0 ? `💶 Prix client: ${resalePrice}€/jour` : '⚠️ Pas de prix client : le site affiche « prix sur demande ». DEMANDE-LUI le prix par jour.',
     basePrice > 0   ? `🏠 Prix proprio: ${basePrice}€/jour` : '',
     nPhotos > 0     ? `📸 ${nPhotos} photo(s) attachée(s)` : (imageUrl ? `🖼️ Photo: ${imageUrl}` : '⚠️ Pas de photo — joins des photos dans le chat ou ajoute via l\'admin'),
     ``,
-    `Le véhicule est maintenant disponible sur autolux-location.vercel.app`,
+    await carSiteLine(car.id),
   ].filter(Boolean).join('\n');
 }
 
@@ -7369,10 +7383,10 @@ async function deleteCarTool(input: Record<string, unknown>): Promise<string> {
   let carName = '';
 
   if (!carId && input['car_name']) {
-    const { data } = await supabase.from('cars').select('id, name').ilike('name', `%${input['car_name']}%`).limit(1).single();
-    if (!data) return `❌ Véhicule "${input['car_name']}" introuvable`;
-    carId = (data as { id: string; name: string }).id;
-    carName = (data as { id: string; name: string }).name;
+    const found = await findOneCar(String(input['car_name']));
+    if (typeof found === 'string') return found;
+    carId = found.id;
+    carName = found.name;
   }
   if (!carId) return '❌ car_name ou car_id requis';
 
@@ -7392,7 +7406,7 @@ async function deleteCarTool(input: Record<string, unknown>): Promise<string> {
     const r = await (await import('./car-delete.js')).deleteCarEverywhere(carId);
     if (!r.ok && 'missing' in r) return `❌ Véhicule ${carName || carId} introuvable`;
     if (!r.ok) return `⚠️ ${r.name} a un historique (${r.history}) : je ne la supprime pas, les comptes seraient faux. Propose à Kouider de la retirer du site (indisponible).`;
-    return `🗑️ ${r.name} supprimée partout : site, PARC, Dzaryx (${r.done.join(', ')}).`;
+    return `🗑️ ${r.name} supprimée partout : site, PARC, Dzaryx (${r.done.join(', ')}).\n${await carSiteLine(carId, 'cachee')}`;
   } catch (e) { return `❌ Erreur suppression: ${e instanceof Error ? e.message : String(e)}`; }
 }
 
@@ -7660,11 +7674,6 @@ async function updateVehicleMaintenanceTool(input: Record<string, unknown>): Pro
 // ── Vehicle Maintenance Status ────────────────────────────────────────────────
 // ═══════════ PHASE EXTRAS — charges, expirations, compteur, dégât, pricing, signature ═══════════
 
-async function findCarRow(name?: string): Promise<{ id: string; name: string; base_price?: number | null; resale_price?: number | null; houari_resale_price?: number | null } | null> {
-  if (!name?.trim()) return null;
-  const { data } = await supabase.from('cars').select('id, name, base_price, resale_price, houari_resale_price').ilike('name', `%${name.trim()}%`).limit(1);
-  return (data as never[] | null)?.[0] ?? null;
-}
 const MIG_HINT = '(si erreur "table manquante" → exécute supabase/migration_phase_extras.sql dans Supabase)';
 
 // ── 4. ESTIMATION COÛT DÉGÂT (vision) ───────────────────────────────────────
@@ -7708,8 +7717,11 @@ async function createSignatureLinkTool(input: Record<string, unknown>): Promise<
 
 // ── 6. PRICING DYNAMIQUE APPLIQUÉ ───────────────────────────────────────────
 async function applyDynamicPricingTool(input: Record<string, unknown>): Promise<string> {
-  const car = await findCarRow(input['car_name'] ? String(input['car_name']) : undefined);
-  if (!car) return '❌ Précise la voiture.';
+  const one = input['car_name'] ? await findOneCar(String(input['car_name'])) : '❌ Précise la voiture.';
+  if (typeof one === 'string') return one;   // 28/12 : jamais le prix de la mauvaise Clio
+  const { data: row } = await supabase.from('cars').select('id, name, base_price, houari_resale_price').eq('id', one.id).single();
+  const car = row as { id: string; name: string; base_price: number | null; houari_resale_price: number | null } | null;
+  if (!car) return '❌ Voiture illisible pour le moment, prix pas changé.';
   const newClient = input['new_client_price'] != null ? Number(input['new_client_price']) : null;
   const ccy = String(input['currency'] ?? 'EUR').toUpperCase();
   if (newClient == null) return '❌ Donne le nouveau prix client/jour (new_client_price).';
@@ -7719,6 +7731,7 @@ async function applyDynamicPricingTool(input: Record<string, unknown>): Promise<
   if (floor != null && newClient < floor) return `❌ ${newClient} ${ccy} < prix proprio ${floor} ${ccy} — interdit de louer sous le prix proprio.`;
   const { error } = await supabase.from('cars').update({ [col]: newClient }).eq('id', car.id);
   if (error) return `❌ Mise à jour prix impossible — ${error.message}`;
+  await refreshPricing().catch(() => {});
   return `✅ Prix ${ccy} de ${car.name} mis à jour: **${newClient} ${ccy}/jour**${input['reason'] ? ` (${String(input['reason'])})` : ''}.`;
 }
 
