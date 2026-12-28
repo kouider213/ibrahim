@@ -128,11 +128,11 @@ export const AI_WORDS = /assistant(?:e)?\s*(?:ia\b|i\.a|virtuel|automatique)|int
 const EN_ES = (t: string, en: string, es: string): string | null => { const l = CL.detectClientLang(t); return l === 'en' ? en : l === 'es' ? es : null; };
 /** La suite, quand il ne reste qu'un bout de réponse (« C'est noté pour la Clio 4. ») */
 const TAIL = (t: string): string => EN_ES(t, 'We will check and get back to you.', 'Lo miramos y le respondemos.')
-  ?? (CL.detectClientLang(t) === 'darija_latin' ? 'Nchoufou w nrj3oulek.' : /[؀-ۿ]/.test(t) ? 'نشوفو ونرجعولك.' : 'On regarde ça et on revient vers vous.');
+  ?? (CL.detectClientLang(t) === 'darija_latin' ? 'Nchoufou w nroddoulek khbar.' : /[؀-ۿ]/.test(t) ? 'نشوفو ونردولك خبر.' : 'On regarde ça et on revient vers vous.');
 export const SAFE = (lang: string) => EN_ES(lang, 'Hello, this is FIK Conciergerie 👋 We got your message, we will check and get back to you.', 'Hola, somos FIK Conciergerie 👋 Hemos recibido su mensaje, lo miramos y le respondemos.') ?? (CL.detectClientLang(lang) === 'darija_latin'
-  ? 'Salam, hna FIK Conciergerie 👋 Wsel le message ta3ek, nchoufou w nrj3oulek dorka.'
+  ? 'Salam, hna FIK Conciergerie 👋 Wsolna le message ta3ek, nchoufou w nroddoulek khbar.'
   : /[؀-ۿ]/.test(lang)
-  ? 'السلام عليكم، FIK Conciergerie 👋 وصلتنا رسالتك، نشوفو ونرجعولك في أقرب وقت.'
+  ? 'السلام عليكم، FIK Conciergerie 👋 وصلنا الميساج تاعك، نشوفو ونردولك خبر.'
   : 'Bonjour, ici FIK Conciergerie 👋 On a bien reçu votre message, on vérifie et on revient vers vous.');
 
 // 13/11 (Kouider) : le même message IA envoyé 2 fois au même client (dont une fois à « Merci beaucoup / Également »).
@@ -140,9 +140,9 @@ export const SAFE = (lang: string) => EN_ES(lang, 'Hello, this is FIK Concierger
 export const JUST_THANKS = /^(?:[\s,.!…😊🙏👍🙂😉❤️🤲]|merci|beaucoup|bien|infiniment|à vous|a vous|également|egalement|de même|pareil(?:lement)?|de rien|avec plaisir|ok(?:ay|e)?|d'accord|parfait|top|super|génial|cool|ça marche|sa marche|bonne?\s+(?:soirée|journée|nuit|fin de journée|continuation)|au revoir|à (?:bientôt|demain|plus)|bisous?|barak(?:a)?\s*all?ah?(?:ou)?\s*f[iy]+k|saha|sahit|chokran|shukran|thanks?(?: you)?|bye|wa\s*f[iy]+k)+$/i;
 const norm = (t: string) => t.toLowerCase().replace(/https?:\S+/g, '').replace(/[^a-zà-ÿ؀-ۿ]+/g, ' ').trim();
 const SAFE_AGAIN = (said: string) => EN_ES(said, 'Got it 👍 We will check and get back to you.', 'Anotado 👍 Lo miramos y le respondemos.') ?? (CL.detectClientLang(said) === 'darija_latin'
-  ? 'Wsel 👍 Nchoufou hadi w nrj3oulek.'
+  ? 'Saha, wsolna 👍 Nchoufou w nroddoulek khbar.'
   : /[؀-ۿ]/.test(said)
-  ? 'وصلت 👍 نشوفو هذي ونرجعولك.'
+  ? 'صحا، وصلنا 👍 نشوفو ونردولك خبر.'
   : 'Bien noté 👍 On regarde ça et on revient vers vous.');
 
 /** Ce que FIK a déjà écrit dans la discussion (messages d'accueil automatiques du téléphone exclus). */
@@ -185,7 +185,7 @@ export async function draftNightReply(chat: string, said: string, convo: string)
   const fresh = dropRepeats(reply, sentAll);
   if (fresh !== reply && norm(fresh).length >= 12) reply = fresh;
   else if (fresh !== reply && (fallback || !/[?؟]/.test(said))) reply = '';   // tout a déjà été dit et il ne demande rien
-  if (reply && (cutBad || reply !== whole) && norm(reply).length < 60 && !/[?؟]/.test(reply) && !/revien|get back|respondemos|nrj3|نرجع/i.test(reply)) reply = `${reply} ${TAIL(lang)}`;
+  if (reply && (cutBad || reply !== whole) && norm(reply).length < 60 && !/[?؟]/.test(reply) && !/revien|get back|respondemos|nrj3|nroddou|نرجع|نردو/i.test(reply)) reply = `${reply} ${TAIL(lang)}`;
   return { reply, asked, needs };
 }
 

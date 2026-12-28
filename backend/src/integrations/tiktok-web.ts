@@ -136,8 +136,8 @@ export async function ttSafe(it: TtItem): Promise<string> {
     if (/arnaque|voleur|escro|scam|mensonge|n[ae]ss?ab|نصاب|سراق/i.test(it.text)) return l === 'fr' ? 'Bonjour, on comprend la méfiance. Notre agence est à Hay Badr, à Oran, et toutes nos conditions sont écrites sur notre site. Vous êtes le bienvenu 👍' : '';
     return ({
       fr: `Bonjour ! Écrivez-nous en message privé ou sur WhatsApp au ${wa}, on vous répond avec plaisir 👍`,
-      darija_latin: `Salam ! Ab3atelna f le privé wela f WhatsApp ${wa}, w njawbouk nchallah 👍`,
-      darija_ar: `السلام عليكم، ابعثلنا في الخاص ولا في الواتساب ${wa} ونجاوبوك إن شاء الله 👍`,
+      darija_latin: `Salam ! Ab3atelna f le privé wella f WhatsApp ${wa}, w nroddou 3lik nchallah 👍`,
+      darija_ar: `السلام عليكم، ابعتلنا في البريفي ولا في الواتساب ${wa} ونردو عليك إن شاء الله 👍`,
       arabe: `السلام عليكم، راسلنا على الخاص أو على واتساب ${wa} وسنجيبك بكل سرور 👍`,
       es: `¡Hola! Escríbanos por mensaje privado o por WhatsApp al ${wa} y le respondemos con gusto 👍`,
     } as Record<string, string>)[l] ?? `Hello! Send us a private message or WhatsApp us at ${wa}, we'll be happy to help 👍`;

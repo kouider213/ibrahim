@@ -1356,7 +1356,7 @@ export async function streamAudioSentences(text: string, sessionId: string): Pro
 // Pour tout le monde depuis 2026-10-29 (Kouider : « il parle marocain, il doit parler algérien »).
 const MOROCCAN_AR: Array<[string, string]> = [
   ['ديال', 'تاع'], ['ديالي', 'تاعي'], ['ديالك', 'تاعك'], ['دابا', 'درك'], ['واخا', 'واه'],
-  ['مزيان', 'مليح'], ['مزيانة', 'مليحة'], ['شنو', 'واش'], ['خاصك', 'لازمك'],
+  ['مزيان', 'مليح'], ['مزيانة', 'مليحة'], ['شنو', 'واش'], ['خاصك', 'لازمك'], ['خاصني', 'لازمني'], ['طوموبيل', 'لوطو'], ['الطوموبيل', 'لوطو'], ['نستناك', 'نقارعك'],
 ];
 function oranize(text: string, _actor?: { ownerKey?: string }): string {
   if (!text) return text;
@@ -1364,10 +1364,11 @@ function oranize(text: string, _actor?: { ownerKey?: string }): string {
     .replace(/\bdima\b/gi, 'toujours')
     .replace(/\bda[iï]men\b/gi, 'toujours')
     .replace(/\bdaba\b/gi, 'derk')
-    .replace(/\bkhassek\b/gi, 'lazmek')
+    .replace(/\bkhass?ek\b/gi, 'lazmek')
+    .replace(/\bt[ou]mobil(?:e|a)?\b/gi, 'loto')
     .replace(/\bdyal\b/gi, 'ta3')
     .replace(/\bwakha\b/gi, 'yesah');
-  for (const [ma, dz] of MOROCCAN_AR) out = out.replace(new RegExp(`(^|[^\\u0600-\\u06FF])${ma}(?![\\u0600-\\u06FF])`, 'g'), `$1${dz}`);
+  for (const [ma, dz] of MOROCCAN_AR) out = out.replace(new RegExp(`(^|[^\\u0621-\\u065F])${ma}(?![\\u0621-\\u065F])`, 'g'), `$1${dz}`);
   const k = _actor?.ownerKey === 'kouider';
   return scrubBanned(fixLanguageSlips(stripWorkBreak(k ? plainTalk(scrubParentCalls(out)) : out), k));
 }

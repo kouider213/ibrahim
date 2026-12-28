@@ -25,7 +25,7 @@ assert.ok(!sameSentence('Le prix est de 25 euros par jour pour la Clio', 'La cau
 assert.deepEqual(fikSaid('Client : salut\nFIK (accueil automatique) : merci\nFIK : ligne 1\nligne 2\nClient : ok'), ['ligne 1\nligne 2']);
 const m = (at: number, text: string) => ({ at, ch: 'wa' as const, dir: 'in' as const, text });
 assert.deepEqual(recall([m(1, 'je cherche une Mercedes CLA'), m(2, 'bonjour'), m(3, 'elle a 2 ans')], 'et pour la mercedes ?').map(x => x.at), [1]);
-for (const l of [false, true, 'dz', 'en', 'es'] as const) { const t = firstContactText(l as never, true, true, false, true); assert.doesNotMatch(t, /\bIA\b|âge|\bage\b|عمر/i); assert.match(t, /import|استيراد/i); }
+for (const l of [false, true, 'dz', 'en', 'es'] as const) { const t = firstContactText(l as never, true, true, false, true); assert.doesNotMatch(t, /\bIA\b|âge|\bage\b|عمر/i); assert.match(t, /import|استيراد|ليمبورتاسيون/i); }
 assert.equal(humanize('Comptez 3 100 € – 3 550 € de douane — à confirmer.'), 'Comptez 3 100 € à 3 550 € de douane, à confirmer.');
 const d28 = new Date('2026-12-28T12:00:00Z');
 assert.match(S.ageFact('Golf 8 de mars 2024', d28), /avant mars 2027, soit dans 3 mois.*COURT/);

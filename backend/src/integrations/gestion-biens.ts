@@ -124,11 +124,11 @@ async function offreBase(opts: { lang?: Lang; biens?: number; excuse?: boolean; 
       'لنقدّم لك عرضاً دقيقاً: كم عدد الشقق، ما نوعها (F2، F3…)، وهل هي مفروشة؟'].filter(Boolean).join('\n\n');
   }
   if (lang === 'dz') {
-    return [opts.excuse ? 'Smahna 3la le retard f la réponse.' : '',
-      `Ih bien sûr, hadi hiya khedmetna. Gestion complète : nakhdou ${pct} % men el kra li yetkhalles${g.rienSiVide ? ', w ila ma tkratch, ma tkhalles walou' : ''}.`,
-      n < g.multiFrom ? `Men ${g.multiFrom} appartements w fouq : ${g.pctMulti} % berk.` : '',
-      'Fiha : l\'annonce w les photos, les réponses w les réservations, nesta9blou les voyageurs w nsalmoulhom les clés, le ménage bin kol séjour, w ntab3ou l\'appartement, avec un relevé kol chhar.',
-      'Bach na3tiwlek offre précise : ch7al 3andek men appartement, wach men type (F2, F3…), w rahom meublés wela la ?'].filter(Boolean).join('\n\n');
+    return [opts.excuse ? 'Smahlna 3la le retard.' : '',
+      `Wah bien sûr, hadi hiya khedmetna. Gestion complète : neddou ${pct} % men lekra li yetkhalles${g.rienSiVide ? ', w ila ma tekrach, ma tkhalles walou' : ''}.`,
+      n < g.multiFrom ? `Men ${g.multiFrom} appartements w fouq : ${g.pctMulti} % ghir.` : '',
+      'Fiha : l\'annonce w les photos, les réponses w les réservations, n9ablou les voyageurs w na3touhom les clés, le ménage bin kol séjour, w ntab3ou l\'appartement, b un relevé kol chhar.',
+      'Bach na3touk une offre précise : ch7al 3andek men appartement, chawala le type (F2, F3…), w rahom meublés wella la ?'].filter(Boolean).join('\n\n');
   }
   return [opts.excuse ? 'Toutes nos excuses pour le retard de réponse.' : '',
     `Oui bien sûr, c'est exactement ce que nous faisons. Pour une gestion complète, nous fonctionnons à la commission : ${pct} % des loyers encaissés${g.rienSiVide ? ', et si l\'appartement n\'est pas loué, vous ne payez rien' : ''}.`,

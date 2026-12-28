@@ -4,6 +4,7 @@
  * 3. ses propres messages (tapés à la main) sont retenus dans la base (kv style:kouider) et servent de modèle.
  * Limite volontaire : jamais dire à un client qu'il parle à un humain s'il pose la question (faux, et interdit en Europe).
  */
+import { oranais } from '../utils/oranais.js';
 import { kvGet, kvSet } from './app-store.js';
 import { detectClientLang, type ClientLang } from './client-lang.js';
 
@@ -34,7 +35,8 @@ export function humanize(text: string): string {
 }
 
 /** « Oualikoum salam » répond à un salam. S'il n'a pas dit salam (28/12) : « Salam » en darija, « Bonjour » sinon. */
-export function fixSalam(reply: string, clientText: string): string {
+export function fixSalam(raw: string, clientText: string): string {
+  const reply = detectClientLang(raw).startsWith('darija') ? oranais(raw) : raw;   // 28/12 : « 100 % oranais » sur WhatsApp, TikTok et la nuit
   if (/(?:^|[^a-zà-ÿ])(?:salam\w*|salem|slm|selem|essalam\w*|assalam\w*)(?![a-zà-ÿ])|سلام/i.test(clientText)) return reply;
   return reply.replace(/^\s*(?:wa ?|ou?)?[3a]?l[ae]?i?koum[\s-]*(?:e|a)?s?salam/i, detectClientLang(clientText).startsWith('darija') ? 'Salam' : 'Bonjour').replace(/^\s*(?:و ?عليكم السلام)/, 'السلام عليكم');
 }
@@ -55,8 +57,8 @@ export const botAnswer = (l: ClientLang): string => ({
   en: 'Our first replies are partly automated so you don\'t have to wait. Behind them, our team follows your request and confirms everything 👍 Tell me what you need.',
   autre: 'Our first replies are partly automated so you don\'t have to wait. Behind them, our team follows your request and confirms everything 👍 Tell me what you need.',
   es: 'Las primeras respuestas son en parte automáticas, para no hacerle esperar. Detrás está nuestro equipo, que sigue su solicitud y lo confirma todo 👍 Dígame qué necesita.',
-  darija_latin: 'Les premiers messages rahom chwiya automatiques bach ma tstennach. Mor hadi l\'équipe ta3na hiya li tchouf la demande ta3ek w tconfirmi kolch 👍 Goulli wach khassek.',
-  darija_ar: 'الرسائل اللولة راهي شوية أوتوماتيك باش ما تستناش. من بعد الفريق تاعنا هو اللي يشوف الطلب تاعك ويأكد كلش 👍 قولي واش خاصك.',
+  darija_latin: 'Les premiers messages rahom chwiya automatiques bach ma tqare3ch bezaf. Men ba3d l\'équipe ta3na hiya li tchouf la demande ta3ek w tconfirmi ga3 👍 Goulna cha rak baghi.',
+  darija_ar: 'الرسائل اللولة راهي شوية أوتوماتيك باش ما تقارعش بزاف. من بعد ليكيب تاعنا هي اللي تشوف لادوموند تاعك وتكونفيرمي قاع 👍 قولنا شا راك باغي.',
   arabe: 'الردود الأولى آلية جزئيا حتى لا تنتظر. وبعدها فريقنا هو من يتابع طلبك ويؤكد كل شيء 👍 أخبرني بما تحتاجه.',
 }[l]);
 

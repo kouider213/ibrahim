@@ -115,8 +115,8 @@ export function declineText(ar: Ready): string { return applyRules(declineBase(a
 function declineBase(ar: Ready): string {
   if (ar === 'en') return 'Hello, thank you for your message 🙏\nUnfortunately our insurance requires a minimum age of 35 to rent. Sorry for the inconvenience, and have a safe trip.';
   if (ar === 'es') return 'Hola, gracias por su mensaje 🙏\nLamentablemente nuestro seguro exige una edad mínima de 35 años para alquilar. Disculpe las molestias y buen viaje.';
-  if (ar === 'dz') return 'Merci 3la le message 🙏 Smahlna, l\'assurance ta3na tetlab 35 ans minimum bach nkriw. Smahlna 3la le dérangement, w triq salama.';
-  return ar ? 'شكراً على رسالتك 🙏\nللأسف التأمين تاعنا يفرض عمر 35 سنة على الأقل للكراء. سمحلنا على الإزعاج، ونتمناولك طريق سالمة.'
+  if (ar === 'dz') return 'Merci 3la le message 🙏 Smahlna, l\'assurance ta3na tetlab 35 ans minimum bach nekrou. Smahlna 3la le dérangement, w trig salama.';
+  return ar ? 'شكراً على رسالتك 🙏\nللأسف التأمين تاعنا يفرض عمر 35 سنة على الأقل للكراء. سمحلنا على الديرونجمون، وطريق سالمة.'
     : 'Bonjour, merci pour votre message 🙏\nMalheureusement notre assurance impose un âge minimum de 35 ans pour la location. Désolé pour la gêne, et bonne route à vous.';
 }
 // ── Anti-contournement de l'âge (Kouider 07/11) : refusé à 24 ans, il revient avec la date de naissance / les papiers
@@ -155,8 +155,8 @@ const NEED: Record<'fr' | 'en' | 'es' | 'dz' | 'ar', { both: string; end: string
   fr: { both: 'vos dates (jour de début et jour de fin)', end: 'votre date de retour', age: 'l\'âge du conducteur', and: ' et ' },
   en: { both: 'your dates (first and last day)', end: 'your return date', age: 'the driver\'s age', and: ' and ' },
   es: { both: 'sus fechas (primer y último día)', end: 'su fecha de devolución', age: 'la edad del conductor', and: ' y ' },
-  dz: { both: 'les dates (men wakteh l wakteh)', end: 'la date ta3 le retour', age: 'l\'âge ta3 le conducteur', and: ' w ' },
-  ar: { both: 'التواريخ (من وقتاش لوقتاش)', end: 'تاريخ الإرجاع', age: 'عمر السائق', and: ' و' },
+  dz: { both: 'les dates (men winta l winta)', end: 'la date ta3 le retour', age: 'l\'âge ta3 le conducteur', and: ' w ' },
+  ar: { both: 'لي دات (من وينتا لوينتا)', end: 'لادات تاع الروتور', age: 'عمر الشيفور', and: ' و' },
 };
 const keyOf = (r: Ready): keyof typeof NEED => r === true ? 'ar' : r === false ? 'fr' : r;
 const needList = (r: Ready, dates: NeedDates, age: boolean): string => { const n = NEED[keyOf(r)]; return [dates === 'end' ? n.end : dates ? n.both : '', age ? n.age : ''].filter(Boolean).join(n.and); };
@@ -165,8 +165,8 @@ export function firstContactText(ar: Ready, needDates: NeedDates, needAge: boole
   const x = needList(ar, needDates, needAge);
   if (ar === 'en') return `Hello, this is FIK Conciergerie 👋${missedCall ? ' We saw your call, sorry we could not answer.' : ''}\n${open ? `What can we do for you? Renting, buying or importing a car, a place to stay, or a property to manage?` : `To check availability, could you send us ${x}?`}`;
   if (ar === 'es') return `Hola, somos FIK Conciergerie 👋${missedCall ? ' Hemos visto su llamada, sentimos no haber podido contestar.' : ''}\n${open ? `¿En qué podemos ayudarle? ¿Alquilar, comprar o importar un coche, un alojamiento, o la gestión de un piso?` : `Para comprobar la disponibilidad, ¿puede indicarnos ${x}?`}`;
-  if (ar === 'dz') return `Salam, hna FIK Conciergerie 👋${missedCall ? ' Chefna l\'appel ta3ek, smahlna ma qdernach nhezzou.' : ''}\n${open ? `Wach khassek ? Kra ta3 tomobile, chra wella importation, un logement, wella un bien n9oumou bih ?` : `Bach nchoufoulek la dispo, a3tina svp ${x}.`}`;
-  if (ar) return `السلام عليكم، FIK Conciergerie 👋${missedCall ? ' شفنا العيطة تاعك.' : ''}\n${open ? `واش خاصك؟ كراء طوموبيل، شراء ولا استيراد، سكنة، ولا دار نقومو بيها؟` : `باش نشوفولك الدّيسپو، عطينا من فضلك ${x}.`}`;
+  if (ar === 'dz') return `Salam, hna FIK Conciergerie 👋${missedCall ? ' Chefna l\'appel ta3ek, smahlna ma nedjemnach nroddou 3lik.' : ''}\n${open ? `Cha rak baghi ? Tekri loto, techri wella importation, sekna, wella 3andek logement n9ablouhlek ?` : `Bach nchoufoulek la dispo, a3tina svp ${x}.`}`;
+  if (ar) return `السلام عليكم، FIK Conciergerie 👋${missedCall ? ' شفنا العيطة تاعك.' : ''}\n${open ? `شا راك باغي؟ تكري لوطو، تشري ولا ليمبورتاسيون، سكنة، ولا عندك سكنة نقابلوهالك؟` : `باش نشوفولك الدّيسپو، عطينا الله يخليك ${x}.`}`;
   return `Bonjour, ici FIK Conciergerie 👋${missedCall ? ' On a vu votre appel, désolé, on n\'a pas pu décrocher.' : ''}\n${open ? `Qu'est-ce qu'on peut faire pour vous ? Location de voiture, achat ou importation, logement, ou un bien à nous confier ?` : `Vous pouvez me donner ${x} svp ? Comme ça on regarde pour vous.`}`;
 }
 /** Il pose une vraie question (prix, lieu, conditions…) → réponse proposée par le cerveau, pas un simple accusé de réception. */
@@ -176,7 +176,7 @@ const helloOf = (r: Ready): string => firstContactText(r, true, true, false).spl
 export function missingText(r: Ready, needDates: NeedDates, needAge: boolean): string {
   const x = needList(r, needDates, needAge);
   return { fr: `Merci 👍 Il me manque juste ${x} et on regarde.`, en: `Thank you 👍 We just need ${x} to check.`, es: `Gracias 👍 Solo nos falta ${x} para comprobarlo.`,
-    dz: `Saha 👍 Mazal lazemna ghir ${x} bach nchoufou.`, ar: `صحا 👍 باقي غير ${x} باش نشوفو.` }[keyOf(r)];
+    dz: `Saha 👍 Mazal lazemna ghir ${x} w nchoufou.`, ar: `صحا 👍 مازال لازمنا غير ${x} ونشوفو.` }[keyOf(r)];
 }
 /** « Il nous manque juste » après un premier contact : dates incomplètes et/ou âge absent. */
 export const missingOf = (text: string, age: number | null): { dates: NeedDates; age: boolean } => {
@@ -222,7 +222,7 @@ export function waSentSince(t: number): boolean { return lastWaSentAt >= t; }
 // client il peut lui répondre, mais il doit me prévenir ». (Il avait répondu seul à un propriétaire en pleine discussion.)
 // Messages envoyés SEULS par Dzaryx (1er message, refus d'âge, gardien de nuit, « on vérifie ») : ils ne comptent pas
 // comme une vraie discussion avec Kouider. Tout le reste (tapé par Kouider ou envoyé après son « oui ») = client connu.
-const BOT_TEXT_RE = /^((?:Bonjour|Bonsoir|Oualikoum salam), ici FIK Conciergerie|السلام عليكم، FIK Conciergerie|Salam, hna FIK Conciergerie)|assistant IA|notre assurance impose un [âa]ge minimum|l'assurance ta3na tetlab 35|التأمين تاعنا يفرض عمر 35|nous v[ée]rifions la disponibilit[ée] pour vos dates|nverifyiw la dispo|on regarde pour vos dates et on revient vers vous|il (?:nous|me) manque juste|we just need|solo nos falta|mazal lazemna ghir|باقي غير|نشوفو الديسپو على التواريخ|سنتحقق من التوفر|we're checking availability/i;
+const BOT_TEXT_RE = /^((?:Bonjour|Bonsoir|Oualikoum salam), ici FIK Conciergerie|السلام عليكم، FIK Conciergerie|Salam, hna FIK Conciergerie)|assistant IA|notre assurance impose un [âa]ge minimum|l'assurance ta3na tetlab 35|التأمين تاعنا يفرض عمر 35|nous v[ée]rifions la disponibilit[ée] pour vos dates|nverifyiw la dispo|on regarde pour vos dates et on revient vers vous|il (?:nous|me) manque juste|we just need|solo nos falta|mazal lazemna ghir|باقي غير|مازال لازمنا غير|nchoufou la dispo 3la les dates|نشوفو الديسپو على (?:التواريخ|لي دات)|سنتحقق من التوفر|we're checking availability/i;
 const botSentKey = (chat: string) => `wa:botsent:${chat.replace(/\D/g, '').length >= 9 ? chat.replace(/\D/g, '').slice(-9) : chat.toLowerCase()}`;
 // 26/12 : les emojis disparaissent à la relecture → comparés sur les lettres et chiffres seulement
 const sig40 = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '').slice(0, 40);
@@ -545,7 +545,7 @@ async function handleWaNew(c: WaChat): Promise<void> {
     else if (miss.dates || miss.age) reply += '\n' + missingText(readyLang(clientText), miss.dates, miss.age).replace(/^[^👍]{0,12}👍\s*/u, '');
   }
   // 29/12 : dates données et âge déjà connu → on dit la suite, au lieu de s'arrêter à « c'est noté »
-  if (reply && brief?.age != null && !full && kind === 'location' && !['avant', 'pendant', 'apres'].includes(brief.phase) && dateState(clientText) === 'full' && !/[?؟]|revien|v[ée]rifi|regarde|confirme|get back|nrj3|nchouf|نرجع/i.test(reply)) reply += `\n${ND.checkingText(CL.detectClientLang(preview || clientText), clientText)}`;
+  if (reply && brief?.age != null && !full && kind === 'location' && !['avant', 'pendant', 'apres'].includes(brief.phase) && dateState(clientText) === 'full' && !/[?؟]|revien|v[ée]rifi|regarde|confirme|get back|nrj3|nroddou|nchouf|نرجع|نردو/i.test(reply)) reply += `\n${ND.checkingText(CL.detectClientLang(preview || clientText), clientText)}`;
   if (reply) reply = await CL.toNative(reply, preview || clientText);
   // 08/12 Kouider : plus AUCUN paragraphe « terminer décembre » (il ne le voulait qu'une fois) → retiré si un cerveau le réécrit
   if (reply) { const G = await import('./gestion-biens.js').catch(() => null); if (G) reply = G.stripReport(reply); }

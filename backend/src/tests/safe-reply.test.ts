@@ -14,7 +14,7 @@ const cases: Array<[Parameters<typeof safeReply>[0], RegExp]> = [
   [{ message: 'Le voyant moteur est allumé', brief: { phase: 'pendant', age: 41 }, already: true }, /photo/],
   [{ message: 'J\'ai eu un accident avec la voiture' }, /en sécurité/],
   [{ message: 'Hello, do you import cars from Germany?' }, /^Hello[\s\S]*importing/],
-  [{ message: 'Salam, t9ado tjibouli tomobil men França ?' }, /Wah, n9ado njiboulek[\s\S]*modèle/],
+  [{ message: 'Salam, t9ado tjibouli tomobil men França ?' }, /Wah, nedjmou njiboulek loto[\s\S]*modèle/],
   [{ message: 'السلام عليكم، حاب نكري دار في وهران' }, /[؀-ۿ]/],
   [{ message: 'Salam, vous faites l\'importation ?' }, /^Oualikoum salam, ici FIK/],
   [{ message: 'Bonjour, il faut une caution ?' }, /caution/i],

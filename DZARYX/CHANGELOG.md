@@ -1,3 +1,9 @@
+## 28/12/2026 (nuit) — Darija 100 % oranaise pour les clients
+- **Correcteur commun** (`utils/oranais.ts`) sur WhatsApp, TikTok et la garde de nuit : mots marocains ou d'ailleurs remplacés (tomobil → loto, khassek → lazmek, chno → chawala, nstenna → nqare3…). Mots vérifiés dans le corpus MADOran (33 000 mots d'Oran).
+- **Consigne du cerveau refaite** : l'ancienne interdisait « ghadi », pourtant typique d'Oran.
+- **Toutes les phrases prêtes réécrites**, en lettres latines et arabes ; un test relit tout le code à la recherche de mots marocains.
+- **Bug corrigé** : un mot marocain collé à « ؟ » ou « ، » n'était pas remplacé.
+
 ## 28/12/2026 (soir) — Clients reconnus, TikTok au niveau de WhatsApp, marque-page du livre
 - **Client déjà connu** (`client-brief.ts`) : Dzaryx sait où il en est (arrive bientôt, a la voiture, vient de la rendre, ancien client), ne redemande plus son âge ni ses papiers, répond à chaque demande et n'invente pas ce que l'équipe a fait. Son vrai nom s'affiche dans l'alerte Telegram.
 - **Vie privée** : sur TikTok un pseudo ne prouve pas qui écrit, donc les locations passées ne sont jamais citées.

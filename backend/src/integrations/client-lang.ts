@@ -3,18 +3,19 @@
 // lettres arabes → lettres arabes, français → français, anglais → anglais. Darija d'Oran, jamais marocaine.
 
 import { minAgeFor } from './rental-rules.js';
+import { MOROCCAN, ORAN_CLIENT_RULE, oranais } from '../utils/oranais.js';
 export type ClientLang = 'darija_latin' | 'darija_ar' | 'arabe' | 'fr' | 'en' | 'es' | 'autre';   // 27/12 autre = allemand, italien, néerlandais… : textes prêts en anglais, puis traduits (toNative)
 
 const strip = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 // mots darija courants écrits en lettres latines (arabizi)
-const DARIJA_LATIN = /\b(khass?ni|khsn[ai]|khassna|nkriw|nekriw|hata|hatta|wach|wech|wesh|kayen|kayn|kayna|makach|makanch|nheb|nhab|nhebb|habit|bghit|chhal|ch?hal|bch?al|9adech|qadech|kadech|bezaf|bzaf|rani|raha|rah|rak|raki|ana|nta|nti|ntouma|khouya|khoya|kho|sahbi|sahbe|wela|wala|walla|kima|kifach|kifeh|wakteh|waqtach|wa9tach|mlih|mliha|labas|lbas|nchallah|inchallah|insha?allah|hamdoullah|hamdolah|sah|saha|yaatik|ya3tik|saha ftorek|tomobil|tonobil|loto|lwalid|lyoum|ghodwa|ghedwa|elyoum|nkri|nekri|kra|kiraa?|lkra|chi|chwiya|chouia|dork|drok|dorka|bach|besh|mazal|ndirou|ndir|tdir|yji|tji|nji|njib|n?jibha|matar|lmatar|smahli|smahlia|khalas|khlas|jma3a|3la|3lik|3andek|3andi|andek|andi|m3a|ma3a|wahed|wahda|zouj|tlata|yamat|iyam|ayam|lyam|sbah|lil|l3id|el3id)\b/;
+const DARIJA_LATIN = /\b(khass?ni|khsn[ai]|khassna|nkriw|nekriw|hata|hatta|wach|wech|wesh|kayen|kayn|kayna|makach|makanch|nheb|nhab|nhebb|habit|bghit|chhal|ch?hal|bch?al|9adech|qadech|kadech|bezaf|bzaf|rani|raha|rah|rak|raki|ana|nta|nti|ntouma|khouya|khoya|kho|sahbi|sahbe|wela|wala|walla|kima|kifach|kifeh|wakteh|waqtach|wa9tach|winta|wayenta|chawala|bessah|ghadi|baghi|baghya|nebghi|tebghi|nedjem|tnedjem|sahit|ga3|drouk|sekna|mlih|mliha|labas|lbas|nchallah|inchallah|insha?allah|hamdoullah|hamdolah|sah|saha|yaatik|ya3tik|saha ftorek|tomobil|tonobil|loto|lwalid|lyoum|ghodwa|ghedwa|elyoum|nkri|nekri|kra|kiraa?|lkra|chi|chwiya|chouia|dork|drok|dorka|bach|besh|mazal|ndirou|ndir|tdir|yji|tji|nji|njib|n?jibha|matar|lmatar|smahli|smahlia|khalas|khlas|jma3a|3la|3lik|3andek|3andi|andek|andi|m3a|ma3a|wahed|wahda|zouj|tlata|yamat|iyam|ayam|lyam|sbah|lil|l3id|el3id)\b/;
 const DIGIT_WORD = /\b[a-z]+[2379][a-z]+\b|\b[2379](?!i?eme\b|er\b|e\b|jours?\b|jrs?\b|mois\b|semaines?\b|ans\b|nuits?\b|places?\b|pers|portes?\b|valises?\b|euros?\b|days?\b|weeks?\b|janv|fev|mars|avr|mai|juin|juil|aout|sept|oct|nov|dec)[a-z]{3,}\b/;
 // 26/12 : mots qu'un client écrit AUSSI en parlant français (« le 5 janvier inchallah ») : seuls, ils ne font pas de la darija
 const DARIJA_SHARED = /\b(nchallah|inchallah|insha?allah|hamdoullah|hamdolah|khouya|khoya|kho|sahbi|sah|saha|ana|chi|bach|lil|loto|andi|wala|walla|habit|sbah)\b/g;
 // grammaire française : sans elle, « kayen voiture disponible ? » reste de la darija (voiture, prix, dispo se disent pareil)
 const FRENCH_GRAMMAR = /\b(bonjour|bonsoir|salut|je|vous|merci|s'il|combien|est-ce|pour|avec|une|serai|suis|voudrais)\b/;   // 3andi, ya3tik, 9adech, m3a
 const ARABIC = /[؀-ۿ]/;
-const DARIJA_AR = /(واش|راني|كاين|بزاف|نحب|شحال|قداش|حتى|ديالي|تاعي|تاع|غدوة|ضرك|دروك|بلاك|مازال|نكري|طوموبيل|كيفاش|وقتاش|خويا|صحا|يعطيك)/;
+const DARIJA_AR = /(واش|راني|كاين|بزاف|نحب|شحال|قداش|حتى|ديالي|تاعي|تاع|غدوة|ضرك|دروك|بلاك|مازال|غادي|باغي|باغية|نبغي|تبغي|شوالا|بصح|وينتا|لوطو|صحيت|سكنة|نكري|طوموبيل|كيفاش|وقتاش|خويا|صحا|يعطيك)/;
 const ENGLISH = /\b(hello|hi|good|morning|your|could|check|send|moring|evening|sir|we|our|company|cars|are|please|price|available|how much|car|rent|rental|days?|thanks|thank you|airport|i want|i need|book|booking)\b/;
 // 20/12 : futurs clients d'Espagne. Seulement des mots qui n'existent ni en français ni en darija latine.
 const SPANISH = /\b(hola|buenos|buenas|gracias|coches?|alquil\w+|quiero|quisiera|necesito|precios?|cuanto|cuesta|disponibles? para|dias?|desde|hasta|aeropuerto|tengo|anos|por favor|recoger|devolver|tienen|teneis|fechas?|edad|puede|puedo|nuestro|seguro|lamentablemente|mensaje|semana|manana|enero|febrero|marzo|julio|agosto|septiembre|octubre|noviembre|diciembre)\b/;
@@ -99,8 +100,8 @@ export function replyMatches(clientText: string, reply: string): boolean {
 /** Phrase « dates + âge » dans la langue du client (règle du 01/11). */
 export function askDatesAge(l: ClientLang): string {
   return {
-    darija_latin: 'Bach nchoufoulek, a3tina les dates (men wakteh l wakteh) w l\'âge ta3 le conducteur svp.',
-    darija_ar: 'باش نشوفولك، عطينا التواريخ (من وقتاش لوقتاش) وعمر السائق من فضلك.',
+    darija_latin: 'Bach nchoufoulek, a3tina les dates (men winta l winta) w l\'âge ta3 le conducteur svp.',
+    darija_ar: 'باش نشوفولك، عطينا لي دات (من وينتا لوينتا) وعمر الشيفور الله يخليك.',
     arabe: 'للتحقق، من فضلك أرسل لنا التواريخ (البداية والنهاية) وعمر السائق.',
     fr: 'Pour vérifier, pouvez-vous m\'indiquer vos dates (début et fin) et l\'âge du conducteur ?',
     en: 'To check, could you send us your dates (start and end) and the driver\'s age?',
@@ -109,10 +110,10 @@ export function askDatesAge(l: ClientLang): string {
   }[l];
 }
 
-const DARIJA_GUIDE = (l: ClientLang) => `Darija algérienne d'ORAN, jamais marocaine : INTERDIT « dial / dyal / dialna », « bghit », « wakha », « daba », « ghadi » ; on dit « ta3 / taa3 », « nheb », « saha / mlih », « dork », « rah / rani ». Les mots techniques restent en français comme à Oran (les dates, l'âge, le conducteur, le permis, l'assurance, l'aéroport, réserver). ` +
+const DARIJA_GUIDE = (l: ClientLang) => ORAN_CLIENT_RULE +
   (l === 'darija_latin'
-    ? `Exemples de bon style : « Saha, c'est noté men 18 hata 22 décembre 👍 Chhal 3andou l'âge le conducteur svp ? L'assurance taa3na tetlab ${minAgeFor()} ans minimum. » · « Salam khouya, a3tini les dates w nchoufoulek wach kayen. » · « Ok, nrej3oulek tout de suite. » `
-    : `Exemple : « صحا، سجلنا من 18 حتى 22 ديسمبر 👍 قداش عمر السائق من فضلك؟ التأمين تاعنا يطلب ${minAgeFor()} سنة على الأقل. » `);
+    ? `Exemples de bon style : « Saha, c'est noté men 18 hata 22 décembre 👍 Ch7al l'âge ta3 le conducteur svp ? L'assurance ta3na tetlab ${minAgeFor()} ans minimum. » · « Salam khouya, a3tini les dates w nchoufoulek cha kayen. » · « Saha, nchoufou w nroddoulek khbar. » `
+    : `Exemple : « صحا، سجلنا من 18 حتى 22 ديسمبر 👍 شحال عمر الشيفور الله يخليك؟ لاسورونص تاعنا تطلب ${minAgeFor()} سنة على الأقل. » `);
 
 /** Réécrit une réponse proposée dans la langue / l'alphabet du client (même fond, rien d'ajouté). */
 export async function rewriteInLang(reply: string, clientText: string, force?: ClientLang): Promise<string> {
@@ -125,8 +126,9 @@ export async function rewriteInLang(reply: string, clientText: string, force?: C
       (l.startsWith('darija') ? DARIJA_GUIDE(l) : '') +
       'Réponds UNIQUEMENT avec le texte réécrit.',
   });
-  const t = String(r.text ?? '').trim().replace(/^[«"“]\s*|\s*[»"”]$/g, '');
-  const moroccan = /\b(d[iy]al\w*|bghit|wakha|daba|bzzaf|kanbghi|ghadi|hna\s+f)\b|ديال|غادي|واخا|دابا/i.test(t);
+  const t0 = String(r.text ?? '').trim().replace(/^[«"“]\s*|\s*[»"”]$/g, '');
+  const t = l.startsWith('darija') ? oranais(t0) : t0;
+  const moroccan = l.startsWith('darija') && MOROCCAN.test(t);
   const ok = force ? (force === 'darija_ar' || force === 'arabe' ? ARABIC.test(t) : detectClientLang(t) === force) : replyMatches(clientText, t);
   return t && !moroccan && t.length < reply.length * 3 + 200 && ok ? t : reply;
 }
@@ -179,8 +181,8 @@ export async function frLines(client: string, reply = '', clientAlready = ''): P
 /** Fourchette de prix (accord de Kouider : TikTok privé 29/11, WhatsApp 26/12). Jamais en commentaire public. */
 export const PRICE_LINE: Record<string, string> = {
   fr: 'Nos prix vont de 25 € à 55 € par jour selon la voiture.',
-  darija_latin: 'Les prix men 25 € l 55 € f nhar, 3la 7sab la voiture.',
-  darija_ar: 'الأسعار من 25 € حتى 55 € لليوم، على حساب الطوموبيل.',
+  darija_latin: 'Les prix men 25 € l 55 € f nhar, 3la 7sab loto.',
+  darija_ar: 'الأسعار من 25 € حتى 55 € لليوم، على حساب لوطو.',
   arabe: 'الأسعار من 25 € إلى 55 € لليوم حسب السيارة.',
   autre: 'Our prices range from 25 € to 55 € per day depending on the car.',
   en: 'Our prices range from 25 € to 55 € per day depending on the car.',

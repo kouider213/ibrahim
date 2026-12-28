@@ -32,8 +32,8 @@ export function checkingText(l: ClientLang, clientText = ''): string {
   // 26/12 : « très demandée » seulement quand c'est vrai (mi-décembre → 5 janvier) ; avant, tout janvier y passait
   const d = startDay(clientText), busy = d ? /-12-(1[5-9]|[23]\d)$|-01-0[1-5]$/.test(d) : /r[ée]veillon|f[êe]tes de fin|nouvel an/i.test(clientText);
   return {
-    darija_latin: `Saha, c'est noté 👍 ${busy ? 'Had la période rahi bezaf demandée, ' : ''}Nverifyiw la dispo l les dates ta3ek w nrej3oulek au plus vite inchallah.`,
-    darija_ar: `صحا، سجلنا 👍 ${busy ? 'هاد الفترة راهي مطلوبة بزاف، ' : ''}نشوفو الديسپو على التواريخ تاعك ونرجعولك في أقرب وقت إن شاء الله.`,
+    darija_latin: `Saha, c'est noté 👍 ${busy ? 'Had la période rahi demandée bezaf. ' : ''}Nchoufou la dispo 3la les dates ta3ek w nroddoulek khbar nchallah.`,
+    darija_ar: `صحا، سجلنا 👍 ${busy ? 'هاد لابيريود راهي مطلوبة بزاف. ' : ''}نشوفو الديسپو على لي دات تاعك ونردولك خبر إن شاء الله.`,
     arabe: `شكرا، تم التسجيل 👍 ${busy ? 'هذه الفترة مطلوبة جدا، ' : ''}سنتحقق من التوفر في تواريخك ونعود إليك في أقرب وقت.`,
     fr: `C'est noté, merci 👍 ${busy ? 'C\'est une période très demandée, ' : ''}On regarde pour vos dates et on revient vers vous très vite.`,
     en: `Noted, thank you 👍 ${busy ? 'It\'s a very busy period, ' : ''}We're checking availability for your dates and will get back to you very soon.`,
@@ -48,7 +48,7 @@ export function withoutDispo(reply: string, clientText: string, all = clientText
   const kept = reply.split(/(?<=[.!?؟])\s+|\n+/).map(x => x.trim()).filter(x => x && !claimsAvailability(x)).join(' ').trim();
   const good = /[\p{L}]{3,}.*[\p{L}]{3,}.*[\p{L}]{3,}/u.test(kept) && kept.length >= 40 && !claimsAvailability(kept);
   if (notRental(clientText)) return good ? kept : {
-    darija_latin: 'Saha, c\'est noté 👍 Nchoufou w nrej3oulek au plus vite inchallah.', darija_ar: 'صحا، سجلنا 👍 نشوفو ونرجعولك في أقرب وقت إن شاء الله.',
+    darija_latin: 'Saha, c\'est noté 👍 Nchoufou w nroddoulek khbar nchallah.', darija_ar: 'صحا، سجلنا 👍 نشوفو ونردولك خبر إن شاء الله.',
     arabe: 'شكرا على رسالتك 👍 سنطلع على طلبك ونعود إليك في أقرب وقت.', fr: 'Merci pour votre message 👍 On regarde votre demande et on revient vers vous très vite.',
     autre: 'Thank you for your message 👍 We\'ll look into your request and get back to you very soon.',
     en: 'Thank you for your message 👍 We\'ll look into your request and get back to you very soon.', es: 'Gracias por su mensaje 👍 Miramos su solicitud y le respondemos muy pronto.' }[l];
@@ -99,8 +99,8 @@ export async function fullFor(chat: string, clientText: string): Promise<boolean
 export const FULL_RE = /complet jusqu'[àa] d[ée]but janvier|complet hata l bdayet janvier|كومبلي حتى لبداية جانفي|محجوزة حتى بداية جانفي|fully booked until early January|completos hasta principios de enero|رانا كومبلي/i;
 export function fullText(l: ClientLang): string {
   return {
-    darija_latin: 'Salam, merci 3la le message 🙏 Malheureusement rana complet hata l bdayet janvier. Inchallah nesta9blouk f le prochain séjour ta3ek. FIK Conciergerie.',
-    darija_ar: 'السلام عليكم، شكرا على الرسالة 🙏 للأسف رانا كومبلي حتى لبداية جانفي. نتمناو نستقبلوكم في الإقامة الجاية تاعكم إن شاء الله. FIK Conciergerie.',
+    darija_latin: 'Salam, merci 3la le message 🙏 Malheureusement rana complet hata l bdayet janvier. Nchallah l khatra jaya. FIK Conciergerie.',
+    darija_ar: 'السلام عليكم، شكرا على الرسالة 🙏 للأسف رانا كومبلي حتى لبداية جانفي. إن شاء الله الخطرة الجاية. FIK Conciergerie.',
     arabe: 'السلام عليكم، شكرا على رسالتكم 🙏 للأسف كل سياراتنا محجوزة حتى بداية جانفي. نتمنى أن نستقبلكم في إقامتكم القادمة إن شاء الله. FIK Conciergerie.',
     fr: 'Bonjour, merci pour votre message 🙏 Malheureusement, nous sommes au complet jusqu\'à début janvier. Nous espérons pouvoir vous accueillir lors de votre prochain séjour. FIK Conciergerie.',
     en: 'Hello, thank you for your message 🙏 Unfortunately we are fully booked until early January. We hope to welcome you on your next stay. FIK Conciergerie.',
@@ -168,7 +168,7 @@ export async function draftFromConfirmation(chat: string, clientText: string, co
 Courte (1 à 3 phrases), chaleureuse, ne redemande pas ce que le client a déjà donné.
 ${CL.langRule(clientText)}
 ${await noDispoRule(chat)}
-${CL.detectClientLang(clientText) === 'darija_latin' ? `Exemples de BONNE darija d'Oran en lettres latines (jamais de lettres arabes mélangées, jamais d'anglais) : « Saha, men 18 hata 22 décembre 3andna la Clio w la Creta disponibles 👍 Wach t7eb fihoum ? » · « Saha, 3andna de la dispo l les dates ta3ek 👍 Wach t7eb : petite citadine wela SUV, boîte manuelle wela automatique ? Chhal men personne w chhal men valise ? » · « Smahli khouya, malheureusement c'est complet men 18 hata 22 décembre. »` : ''}
+${CL.detectClientLang(clientText) === 'darija_latin' ? `Exemples de BONNE darija d'Oran en lettres latines (jamais de lettres arabes mélangées, jamais d'anglais) : « Saha, men 18 hata 22 décembre 3andna la Clio w la Creta disponibles 👍 Chawala li rak baghiha fihom ? » · « Saha, 3andna de la dispo l les dates ta3ek 👍 Cha rak baghi : petite citadine wella SUV, boîte manuelle wella automatique ? Ch7al rakom, w ch7al men valise ? » · « Smahli khouya, malheureusement c'est complet men 18 hata 22 décembre. »` : ''}
 Prix : seulement ceux écrits dans les infos ci-dessous, sinon n'en donne pas. Ne cite jamais Houari ni la Belgique.
 INFOS FIK :
 ${info.slice(0, 5000)}

@@ -249,9 +249,9 @@ function quickText(tpl: string, it: InboxItem): string {
   if (tpl === 'verif') return ND.checkingText(l, it.text);
   if (tpl === 'datesage') return CL.askDatesAge(l);
   const T: Record<string, Partial<Record<CL.ClientLang, string>>> = {
-    merci: { fr: 'Merci beaucoup, à très bientôt 🙏', darija_latin: 'Saha khouya, merci bezaf 🙏', darija_ar: 'صحا خويا، يعطيك الصحة 🙏', arabe: 'شكرا جزيلا، إلى اللقاء 🙏', en: 'Thank you so much, see you soon 🙏', es: 'Muchas gracias, hasta pronto 🙏' },
-    rappel: { fr: 'Bonjour, je vous appelle dans quelques minutes 👍', darija_latin: 'Salam, n3ayetlek men ba3d chwiya 👍', darija_ar: 'السلام، نعيطلك من بعد شوية 👍', arabe: 'مرحبا، سأتصل بك بعد قليل 👍', en: "Hello, I'll call you in a few minutes 👍", es: 'Hola, le llamo en unos minutos 👍' },
-    complet: { fr: 'Désolé, nous sommes complets sur ces dates. Voulez-vous que je regarde d\'autres dates proches ?', darija_latin: 'Smahli, c\'est complet f had les dates. T7eb nchoflek dates okhrin ?', darija_ar: 'سمحلي، كومبلي في هاد التواريخ. تحب نشوفلك تواريخ أخرى؟', arabe: 'نعتذر، كل السيارات محجوزة في هذه التواريخ. هل تريد أن أبحث عن تواريخ أخرى قريبة؟', en: "Sorry, we're fully booked on those dates. Shall I check other dates nearby?", es: 'Lo sentimos, estamos completos en esas fechas. ¿Quiere que mire otras fechas cercanas?' },
+    merci: { fr: 'Merci beaucoup, à très bientôt 🙏', darija_latin: 'Sahit khouya, merci bezaf 🙏', darija_ar: 'صحيت خويا، يعطيك الصحة 🙏', arabe: 'شكرا جزيلا، إلى اللقاء 🙏', en: 'Thank you so much, see you soon 🙏', es: 'Muchas gracias, hasta pronto 🙏' },
+    rappel: { fr: 'Bonjour, je vous appelle dans quelques minutes 👍', darija_latin: 'Salam, n3ayetlek men drouk chwiya 👍', darija_ar: 'السلام، نعيطلك من دروك شوية 👍', arabe: 'مرحبا، سأتصل بك بعد قليل 👍', en: "Hello, I'll call you in a few minutes 👍", es: 'Hola, le llamo en unos minutos 👍' },
+    complet: { fr: 'Désolé, nous sommes complets sur ces dates. Voulez-vous que je regarde d\'autres dates proches ?', darija_latin: 'Smahli, c\'est complet f had les dates. Tebghi nchoufoulek dates wahdokhrin ?', darija_ar: 'سمحلي، كومبلي في هاد التواريخ. تبغي نشوفولك لي دات وحدوخرين؟', arabe: 'نعتذر، كل السيارات محجوزة في هذه التواريخ. هل تريد أن أبحث عن تواريخ أخرى قريبة؟', en: "Sorry, we're fully booked on those dates. Shall I check other dates nearby?", es: 'Lo sentimos, estamos completos en esas fechas. ¿Quiere que mire otras fechas cercanas?' },
   };
   return T[tpl]?.[l] ?? T[tpl]?.['fr'] ?? '';
 }
