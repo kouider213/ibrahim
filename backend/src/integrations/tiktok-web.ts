@@ -32,7 +32,7 @@ export async function onTtNew(it: TtItem): Promise<void> {
   // 06/12 Kouider : un commentaire qui n'est pas une demande (« Les meilleures ! très sérieux », 👍) → on le remercie quand même, comme sur l'app
   if (it.kind === 'comment' && !ttIsDemande(it)) {
     if (it.backfill || !it.text.trim() || !it.video) return;
-    const draft = await ttDraft(it, '', 'Ce commentaire n\'est PAS une demande : c\'est un avis, un compliment ou une réaction. Réponds par un remerciement chaleureux et sincère en 1 phrase courte (emoji possible), sans demander de dates ni donner de prix ni de numéro.').catch(() => '');
+    const draft = await ttDraft(it, '', 'Ce commentaire n\'est PAS une demande : c\'est un avis, un compliment ou une réaction. Réponds en 1 phrase courte : compliment → remerciement chaleureux et sincère (emoji possible) ; critique ou moquerie → calme et poli, sans remercier ni te justifier longuement ; sans demander de dates ni donner de prix ni de numéro.').catch(() => '');
     if (!draft) return;
     await setTtPending(it.name, draft, [], false, { video: it.video, text: it.text });
     const fr = await CL.frLines(it.text, draft);
@@ -84,30 +84,66 @@ export async function ttDraft(it: TtItem, convo = '', extra = ''): Promise<strin
   const W = await import('./whatsapp-web.js'), said = convo ? convo.split('\n').filter(l => !/^FIK\s*:/.test(l)).map(l => l.replace(/^[^:]{1,60}:\s*/, '')).join('\n') : it.text;
   const a = it.kind === 'dm' ? W.clientAge(said || it.text) ?? W.birthDateAge(said || it.text) : null, young = a !== null && a < minAgeAny() ? a : null;
   if (young !== null && !extra && !/^FIK\s*:.*(35|âge minimum|assurance)/im.test(convo)) return W.declineText(W.readyLang(it.text || said));
+  if (HS.asksIfBot(it.text)) return HS.botAnswer(CL.detectClientLang(it.text));   // 28/12 : comme WhatsApp, honnête, jamais envoyé sans son oui
   const { runReadOnlyAgent } = await import('./readonly-agent.js');
   // Les conditions EXACTES dans le prompt (24/11 : sans elles, il a écrit « la caution est obligatoire » — FIK n'en demande aucune)
   const cond = `${await import('./night-guard.js').then(m => m.exactConditions()).catch(() => '')}${(await import('./client-answers.js')).factsFor(it.text)}`;
-  const system = `Tu prépares la réponse de FIK Conciergerie (${ruleText('conciergerie à Oran : location, importation et vente de voitures, immobilier, gestion de biens, packs séjour ; livraison des voitures louées gratuite à l\'aéroport d\'Oran')}) à un ${it.kind === 'dm' ? 'MESSAGE PRIVÉ' : 'COMMENTAIRE PUBLIC'} TikTok. Kouider la copiera lui-même.
+  const B = await import('./client-brief.js'), priced = /^FIK\s*:.*\b25\b.*\b55\b/m.test(convo);
+  // 28/12 : « vous faites l'importation de Golf ? » recevait « on vous confirme ce point » alors que c'est écrit sur le site
+  const topic = extra ? undefined : (await import('./fik-services.js')).topicsOf(it.text).find(x => x !== 'location');
+  const weDo = topic ? `CE CLIENT PARLE D'UN SERVICE QU'ON FAIT (${WE_DO[topic]}) : ta réponse le dit clairement, sans « on vous confirme ce point », et ne parle pas de location de voiture.\n` : '';
+  const system = `Tu prépares la réponse de FIK Conciergerie (${ruleText('conciergerie à Oran : location, importation et vente de voitures, immobilier, gestion de biens, packs séjour ; livraison des voitures louées gratuite à l\'aéroport d\'Oran')}) à un ${it.kind === 'dm' ? 'MESSAGE PRIVÉ' : 'COMMENTAIRE PUBLIC'} TikTok. Kouider la relit avant l'envoi : écris comme une personne de l'équipe, jamais comme un message automatique.
+${B.UNDERSTAND}
 Règles : MÊME langue et même alphabet que le client (s'il écrit en français, même avec « salem », réponds en français ; darija en lettres latines → darija en lettres latines ; lettres arabes → lettres arabes), poli, chaleureux, court (1 à 3 phrases), pas de grossièreté.
 ${CL.langRule(it.text)} Ne promets JAMAIS qu'une voiture est disponible (Kouider vérifie). Conditions EXACTES ci-dessous — n'en cite aucune autre, n'invente rien :
 ${cond}
 ${await import('./fik-services.js').then(m => (it.kind === 'dm' ? m.serviceInfo(`${it.text}\n${said.slice(-500)}`) : m.CATALOGUE)).catch(() => '')}
- Demande de location → demande les dates (début et fin) et l'âge du conducteur (${minAgeFor()} ans minimum). Jamais « je n'ai pas cette information » : question non couverte → donne les conditions qui s'y rapportent puis « on vous confirme le reste sur WhatsApp ». Deuxième conducteur → NON : un seul conducteur par location, celui du contrat.${it.kind === 'comment' ? ' Jamais de prix en public.' : ' PRIX (règle de Kouider 29/11) : à une demande de location, ajoute TOUJOURS une courte phrase « nos prix vont de 25 € à 55 € par jour selon la voiture » (dans la langue du client). Aucun autre prix, jamais de prix par voiture.'} Pour réserver : WhatsApp ${waShow().replace(/ /g, '')} (écris le numéro tel quel, en chiffres latins).${it.kind === 'comment' ? ' Commentaire public : réponse très courte qui invite à écrire en privé ou sur WhatsApp.' : ''}
+ Demande de location → demande les dates (début et fin) et l'âge du conducteur (${minAgeFor()} ans minimum). Jamais « je n'ai pas cette information » : question non couverte → donne les conditions qui s'y rapportent puis « on vous confirme le reste sur WhatsApp ». Deuxième conducteur → NON : un seul conducteur par location, celui du contrat.${it.kind === 'comment' ? ' Jamais de prix en public.' : ` PRIX (règle de Kouider 29/11) : ${priced ? 'la fourchette 25-55 € est déjà donnée, ne la répète pas.' : 'à une demande de LOCATION DE VOITURE, ajoute une courte phrase « nos prix vont de 25 € à 55 € par jour selon la voiture » (dans la langue du client).'} Aucun autre prix, jamais de prix par voiture.`} Pour réserver : WhatsApp ${waShow().replace(/ /g, '')} (écris le numéro tel quel, en chiffres latins).${it.kind === 'comment' ? ' Commentaire public : réponse très courte qui invite à écrire en privé ou sur WhatsApp.' : ''}
 ${await ND.noDispoRule(it.name)}
-Réponds UNIQUEMENT avec le texte de la réponse, rien d'autre.${it.kind === 'dm' ? await HS.clientStyle(it.text ?? '') : ''}${extra ? `\n${extra}` : ''}${it.kind === 'dm' ? await import('./client-memory.js').then(async m => { const x = await m.clientMemoryContext('tt', it.name, 12, it.text); return x ? `\n\n${x}` : ''; }).catch(() => '') : ''}${await import('./draft-edits.js').then(m => m.draftStyleHint()).catch(() => '')}`;
+${weDo}Réponds UNIQUEMENT avec le texte de la réponse, rien d'autre.${it.kind === 'dm' ? await HS.clientStyle(it.text ?? '') : ''}${extra ? `\n${extra}` : ''}${it.kind === 'dm' ? await import('./client-memory.js').then(async m => { const x = await m.clientMemoryContext('tt', it.name, 12, it.text); return x ? `\n\n${x}` : ''; }).catch(() => '') : ''}${await import('./draft-edits.js').then(m => m.draftStyleHint()).catch(() => '')}`;
   const r = await runReadOnlyAgent(convo
     ? `Discussion privée TikTok avec « ${it.name} » (dans l'ordre ; « FIK » = nous). ${extra ? 'Écris le message de reprise décrit plus haut' : 'Réponds à son DERNIER message'}, sans redemander ce qu'il a déjà donné :\n${convo.slice(-2500)}`
-    : `${it.kind === 'dm' ? 'Message privé' : 'Commentaire'} TikTok de « ${it.name} » :\n« ${it.text.slice(0, 800)} »`, { system, sessionId: 'tt_draft', maxRounds: 1, maxTokens: 400 });
+    : `${it.kind === 'dm' ? 'Message privé' : 'Commentaire'} TikTok de « ${it.name} » :\n« ${it.text.slice(0, 800)} »`, { system, sessionId: 'tt_draft', maxRounds: 1, maxTokens: 900, noTools: true }).catch(() => ({ text: '' }));
   let out = r.text.trim().replace(/^["«]\s*|\s*["»]$/g, '').slice(0, 700);
   if (out && it.text && !CL.replyMatches(it.text, out)) out = await CL.rewriteInLang(out, it.text).catch(() => out);   // 26/11 langue du client
   if (out) out = HS.humanize(out);
+  if (out && it.kind === 'dm') { const b = await import('./client-memory.js').then(m => m.clientBrief('tt', it.name)).catch(() => null); if (b) out = B.dropKnownAsks(out, { age: b.age, papers: false }); }   // 29/12
+  if (out) {   // 29/12 : comme WhatsApp — rien d'inventé, jamais « assistant IA », jamais redire ce que FIK a déjà écrit ici
+    out = B.dropInvented(out, convo);
+    const N = await import('./night-guard.js'); if (N.AI_WORDS.test(out)) out = (out.match(/[^.!?\n]+[.!?]*\s*|\n+/g) ?? [out]).filter(x => !N.AI_WORDS.test(x)).join('').trim();
+    const mine = convo.split('\n').filter(l => /^FIK\s*:/.test(l)).map(l => l.replace(/^FIK\s*:\s*/, ''));
+    const cut = mine.length ? (await import('./fik-services.js')).dropRepeats(out, mine, it.text) : out; if (cut.length >= 12) out = cut;
+  }
+  if (!out && !extra) out = await ttSafe(it);   // 28/12 : cerveaux gratuits à sec → le client a quand même une réponse prête
   if (out && ND.claimsAvailability(out) && !(await ND.hasConfirmation(it.name).catch(() => false))) out = ND.withoutDispo(out, it.text || said, `${said}\n${it.text}`);   // 26/11 jamais de dispo promise
   // 17/12 : complet jusqu'à début janvier (dates du client dans la discussion privée, pas encore dit)
   if (it.kind === 'dm' && !extra && !ND.FULL_RE.test(convo) && young === null && await ND.fullFor(it.name, it.text)
     && !(await import('./client-memory.js').then(m => m.hasUpcomingBooking('tt', it.name)).catch(() => true))) return ND.fullText(CL.detectClientLang(it.text));
   // 29/11 Kouider : la 1re réponse à une demande de location (dates + âge) donne la fourchette 25-55 €/jour
-  if (out && it.kind === 'dm' && !extra && /\b35\b/.test(out) && !/\b25\b/.test(out)) out = withPriceRange(out, CL.detectClientLang(it.text || convo));
+  if (out && it.kind === 'dm' && !extra && !priced && /\b35\b/.test(out) && !/\b25\b/.test(out)) out = withPriceRange(out, CL.detectClientLang(it.text || convo));
   return out;
+}
+
+const WE_DO: Record<string, string> = {
+  import: 'on importe des voitures d\'Europe jusqu\'à Oran, papiers et douane accompagnés', ccr: 'on accompagne le retour définitif avec CCR', achat: 'on cherche des voitures d\'occasion pour les acheteurs',
+  vendre: 'on vend la voiture du propriétaire', immo: 'on trouve des logements à louer ou à acheter à Oran', proprio: 'on gère les biens des propriétaires à Oran', pack: 'on fait des packs séjour voiture + logement, sur devis',
+  entreprise: 'on travaille avec les entreprises, sur devis', mariage: 'on loue des voitures pour les mariages, sur devis',
+};
+/** Réponse écrite par le code quand aucun cerveau n'a répondu. */
+export async function ttSafe(it: TtItem): Promise<string> {
+  const l = CL.detectClientLang(it.text), wa = waShow().replace(/ /g, '');
+  if (it.kind === 'comment') {
+    if (/arnaque|voleur|escro|scam|mensonge|n[ae]ss?ab|نصاب|سراق/i.test(it.text)) return l === 'fr' ? 'Bonjour, on comprend la méfiance. Notre agence est à Hay Badr, à Oran, et toutes nos conditions sont écrites sur notre site. Vous êtes le bienvenu 👍' : '';
+    return ({
+      fr: `Bonjour ! Écrivez-nous en message privé ou sur WhatsApp au ${wa}, on vous répond avec plaisir 👍`,
+      darija_latin: `Salam ! Ab3atelna f le privé wela f WhatsApp ${wa}, w njawbouk nchallah 👍`,
+      darija_ar: `السلام عليكم، ابعثلنا في الخاص ولا في الواتساب ${wa} ونجاوبوك إن شاء الله 👍`,
+      arabe: `السلام عليكم، راسلنا على الخاص أو على واتساب ${wa} وسنجيبك بكل سرور 👍`,
+      es: `¡Hola! Escríbanos por mensaje privado o por WhatsApp al ${wa} y le respondemos con gusto 👍`,
+    } as Record<string, string>)[l] ?? `Hello! Send us a private message or WhatsApp us at ${wa}, we'll be happy to help 👍`;
+  }
+  const t = (await import('./fik-services.js')).topicsOf(it.text);
+  return t.length === 1 && t[0] === 'location' ? CL.askDatesAge(l) : (await import('./night-guard.js')).SAFE(it.text);
 }
 
 /** Ajoute la fourchette de prix juste avant « Pour réserver … WhatsApp » (sinon à la fin). */

@@ -307,11 +307,14 @@ export async function clientMemoryContext(ch: Ch, chat: string, shownMsgs = 12, 
     const f = c.facts, line = (m: CMsg) => `[${dfr(m.at)} ${m.ch === 'tt' ? 'TikTok' : m.ch === 'wa' ? 'WhatsApp' : m.ch}] ${m.dir === 'in' ? 'Client' : 'FIK'} : ${m.text.slice(0, 260)}`;
     const hasFacts = !!(f.summary || f.refused?.length || f.quoted?.length || f.family?.length || f.prefs?.length || f.notes?.length || f.flags?.length);
     if (!bks.length && !earlierTalk && !hasFacts && !c.promises.some(p => !p.done)) return '';
+    const B = await import('./client-brief.js'), brief = B.briefOf(c, bks), verified = ch === 'wa' && (isPhoneChat(chat) || bks.length > 0);
     const L: string[] = [`🧠 MÉMOIRE CLIENT — on CONNAÎT déjà cette personne (${c.name}${c.names.length > 1 ? `, aussi « ${c.names.filter(n => n !== c.name).slice(0, 2).join(' », « ')} »` : ''}). ${c.first ? `Premier contact le ${dfr(c.first)}.` : ''}`,
       'RÈGLES : ne repars JAMAIS de zéro, ne te re-présente pas, ne redemande pas ce qu\'il a déjà donné (dates, âge, papiers, nom), parle-lui comme quelqu\'un qu\'on connaît (sans en faire trop), reste cohérent avec ce qu\'on lui a déjà dit. Ne cite pas cette fiche telle quelle au client.'];
-    const real = bks.filter(REAL_BK);
+    const where = B.briefText(brief, verified); if (where) L.push(where);
+    // TikTok : un pseudo ne prouve pas qui écrit (n'importe qui peut taper le numéro d'un autre) → ses locations ne sont même pas données au cerveau
+    const real = verified ? bks.filter(REAL_BK) : [];
     if (real.length) L.push(`🚗 Il a déjà loué chez nous ${real.length} fois : ${real.slice(0, 4).map(bkLine).join(' ; ')}. C'est un client qui revient → chaleureux (« content de vous revoir »).`);
-    const nb = nextBooking(bks); if (nb) L.push(`📅 Il a une location À VENIR / EN COURS : ${bkLine(nb)} — ne lui redemande pas ses dates.`);
+    const nb = verified ? nextBooking(bks) : undefined; if (nb) L.push(`📅 Il a une location À VENIR / EN COURS : ${bkLine(nb)} — ne lui redemande pas ses dates.`);
     if (f.summary) L.push(`👤 ${f.summary}`);
     if (f.lang) L.push(`🗣️ Langue : ${f.lang}`);
     if (f.family?.length) L.push(`👨‍👩‍👧 Proches : ${f.family.join(' ; ')}`);
@@ -325,10 +328,23 @@ export async function clientMemoryContext(ch: Ch, chat: string, shownMsgs = 12, 
     if (f.notes?.length) L.push(`📝 ${f.notes.slice(-6).join(' ; ')}`);
     if (f.referral) L.push(`🤝 Venu de la part de ${f.referral}.`);
     if (earlierTalk) L.push(`💬 Nos échanges d'avant (du plus ancien au plus récent) :\n${older.slice(-24).map(line).join('\n')}`);
+    const ex = B.examplesFor(verified ? brief.phase : 'connu'); if (ex) L.push(ex);
     const more = about ? recall(older.slice(0, -24), about) : [];
     if (more.length) L.push(`🔎 Plus ancien, sur le même sujet :\n${more.map(line).join('\n')}`);
     return L.join('\n');
   } catch (e) { console.warn('[cmem] context:', e instanceof Error ? e.message : e); return ''; }
+}
+
+/** Ce qu'on sait déjà de cette personne (âge, papiers, où en est sa location). null = inconnue ou mémoire muette. */
+export async function clientBrief(ch: Ch, chat: string): Promise<import('./client-brief.js').Brief | null> {
+  try {
+    const r = await resolve(ch, chat, false); if (!r) return null;
+    return (await import('./client-brief.js')).briefOf(r.c, await bookingsOf(r.c).catch(() => [] as Bk[]));
+  } catch { return null; }
+}
+/** Son vrai nom, si la discussion n'affiche qu'un numéro. '' sinon. */
+export async function clientName(ch: Ch, chat: string): Promise<string> {
+  try { const r = await resolve(ch, chat, false); return r && isPhoneChat(chat) && !isPhoneChat(r.c.name) && !/^client\b/i.test(r.c.name) ? r.c.name : ''; } catch { return ''; }
 }
 
 /** Ligne courte pour la notif Telegram de Kouider : « 🔁 Déjà client : … · ⛔ a refusé : … ». '' si inconnu. */

@@ -358,6 +358,13 @@ export async function analyzeMealPhoto(uid: Uid, img: { base64: string; mime: st
   return afterMeal(uid, meal);
 }
 
+const FILLER = /^(?:avec|dans|sans|rien|juste|mange[rsz]?|manger|petit|dejeuner|diner|midi|soir|matin|gouter|morceaux?|grammes?|aussi|puis|naturel|ajoute|encore|repas)$/;
+const foodWords = (a?: string) => [...new Set((a ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z]+/).map(w => w.replace(/[sx]$/, '')).filter(w => w.length > 2 && !FILLER.test(w) && !/^(?:les|des|une|aux|sur|est|mes|pour|plu)$/.test(w)))];
+/** 28/12 : deux repas différents notés à 3 min d'écart étaient confondus → les mêmes calories ne suffisent plus, il faut les mêmes aliments. */
+export function sameFood(text: string, m: { note?: string; title: string; items: Array<{ name: string }> }): boolean {
+  const a = foodWords(text), b = foodWords([m.note, m.title, ...m.items.map(i => i.name)].join(' '));
+  return !a.length || a.filter(w => b.includes(w)).length / a.length >= 0.5;
+}
 const mealKey = (a?: string) => (a ?? '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 /** Même phrase exacte dans les 30 derniers jours, jamais corrigée (une correction change la note) → valeurs reprises. */
 async function knownMeal(uid: Uid, text: string): Promise<RawMeal | null> {
@@ -388,7 +395,7 @@ export async function logMealText(uid: Uid, text: string, slot?: MealSlot, date?
   // 21/11 : « 3 œufs avec 2 morceaux d'emmental » noté 2× à 20 s (458 puis 368 kcal : l'IA chiffre différemment) → même phrase = même repas
   const same = mealKey;
   const twin = (await mealsOf(uid)).find(m => m.src === 'texte' && Date.now() - m.at < 5 * 60_000 && kcalNew > 0
-    && (Math.abs(m.kcal - kcalNew) <= Math.max(25, kcalNew * 0.15) || (!!same(text) && same(m.note) === same(text))));
+    && ((Math.abs(m.kcal - kcalNew) <= Math.max(25, kcalNew * 0.15) && sameFood(text, m)) || (!!same(text) && same(m.note) === same(text))));
   // 20/11 : le cerveau avait appelé meal_text 2× pour UN message et a lu ce message à Kouider (« je ne l'ai pas compté une
   // deuxième fois ») → il a cru que rien n'était noté. Moins de 2 min = même message : on répond « ✅ noté », comme un 1er appel.
   if (twin) {

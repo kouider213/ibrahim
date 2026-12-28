@@ -42,4 +42,6 @@ for (const q of ['Je veux louer une voiture du 3 au 8 mars', 'une voiture du 14 
 assert.equal(detectClientLang(langBasis('from 10 to 20 July, 5 people', ['Hello, I need an apartment in Oran'])), 'en');
 assert.equal(langBasis('Bonjour, merci', ['Hello, I need a car']), 'Bonjour, merci');
 assert.equal(langBasis('Clio 4 2019', ['Clio 4 2019']), 'Clio 4 2019');
+assert.equal(dropRepeats('Bonjour Samir. On fait le point et on revient vers vous.', ['Merci pour votre message']), 'On fait le point et on revient vers vous.');
+assert.equal(dropRepeats('Bonjour Samir. On fait le point et on revient vers vous.', ['Merci pour votre message'], 'Bonjour, du nouveau ?'), 'Bonjour Samir ! On fait le point et on revient vers vous.');
 console.log('OK fik-services'); process.exit(0);

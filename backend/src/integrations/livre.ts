@@ -35,19 +35,29 @@ export function chapterOfPage(idx: Index, page: number): Chap | null {
 }
 
 export type Cmd = { kind: 'page'; page: number; next: boolean } | { kind: 'mark'; n: number; next: boolean } | { kind: 'chap'; n: number } | { kind: 'name'; n: number } | { kind: 'next' } | { kind: 'where' } | { kind: 'pdf' } | { kind: 'lesson'; n: number | null } | { kind: 'defi' };
-const BOOK = /\b(?:livre|bouquin|chapitre|partis de rien)\b/i;
+const BOOK = /\b(?:livre|bouquin|chapitres?|partis de rien)\b/i;
+const NUM = ['zero', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix', 'onze', 'douze', 'treize', 'quatorze', 'quinze', 'seize', 'dix-sept', 'dix-huit', 'dix-neuf', 'vingt', 'vingt-et-un', 'vingt-deux'];
+const STOP = "(?:ar+et+e*[rz]?|j'en (?:suis|etais)|rendu|arrive)";
+/** 28/12 : « Je m'étais arette a quel chapitre » n'était pas reconnu → le cerveau a répondu « pas de marque-page » alors qu'il y en avait un. */
+const WHERE = [
+  new RegExp(`\\b${STOP}\\b.{0,25}\\bquel+e?s? (?:chapitre|page)\\b`), new RegExp(`\\bquel+e?s? (?:chapitre|page)\\b.{0,30}\\b(?:${STOP}|je suis|j'etais)\\b`),
+  // sans le mot « livre » : seulement si toute la phrase est cette question (pas une série, pas la séance)
+  /^(?:(?:non|dis|et|stp|dzaryx)[ ,]+)*(?:(?:rap+el+e|dis|redis)[- ](?:moi|toi) )?(?:juste )?(?:ou|quand) (?:est[- ]ce que )?je (?:me suis|m'etais|m'suis) ar+et+e*[rz]?[ ?.!]*$/,
+  /^je (?:me suis|m'etais|m'suis) ar+et+e*[rz]? (?:a )?ou(?: deja)?[ ?.!]*$/,
+];
 export function parseLivre(raw: string): Cmd | null {
   const t = stripCtx(raw).replace(/\s+/g, ' ').trim(); if (!t || t.length > 300) return null;
-  const s = norm(t), next = /\b(?:suivant|prochain|d'apres|la suite|continue)\b/.test(s);
+  const s = norm(t).replace(/[’‘]/g, "'").replace(/\bchapitre ([a-z]+(?:-[a-z]+)*)/g, (m, w: string) => NUM.includes(w) ? `chapitre ${NUM.indexOf(w)}` : m), next = /\b(?:suivant|prochain|d'apres|la suite|continue)\b/.test(s);
+  if (WHERE.some(r => r.test(s))) return { kind: 'where' };
   const pg = /\b(?:ar+et+e*[rz]?|lu jusqu'?)\b[^.?!]{0,25}\bpage\s*(\d{1,3})\b/.exec(s) ?? (BOOK.test(s) ? /\bpage\s*(\d{1,3})\b/.exec(s) : null);
   if (pg) return { kind: 'page', page: Number(pg[1]), next };
   // 22/12 : « je me suis arette au chapitre 5 » (fautes comprises) n'était pas compris → le cerveau posait une question
-  const mk = /\b(?:ar+et+e*[rz]?|j'en suis|je suis|suis rendu|lu jusqu'?|fini)\b[^.?!]{0,20}\bchapitre\s*(\d{1,2})\b/.exec(s);
+  const mk = /\b(?:ar+et+e*[rz]?|j'en suis|je suis|suis rendu|lu jusqu'?|fini|termine|j'ai (?:lu|ecoute))\b[^.?!]{0,20}\bchapitre\s*(\d{1,2})\b/.exec(s);
   if (mk && (next || !/\b(?:envoie|mets|joue|renvoie|vocal|audio)\b/.test(s))) return { kind: 'mark', n: Number(mk[1]), next };
   // 20/12 : « une leçon du livre », « une leçon de Rockefeller », « mon défi du livre »
   if (/\b(?:defi|action)\b/.test(s) && BOOK.test(s) && s.length < 90) return { kind: 'defi' };
   if (/\blecon\b/.test(s) && (BOOK.test(s) || /\b(?:du jour|au hasard)\b/.test(s)) && s.length < 90) return { kind: 'lesson', n: findChapter(s) };
-  if (/\b(?:ou|o[uù]) (?:j'en suis|je suis|on en est)\b/.test(s) && BOOK.test(s)) return { kind: 'where' };
+  if (/\bou (?:j'en suis|j'en etais|je suis|j'etais|on en est|on en etait|je (?:me suis|m'etais) ar+et+e*[rz]?)\b|\b(?:j'en suis|j'en etais|ar+et+e*[rz]?) (?:a )?ou\b/.test(s) && BOOK.test(s)) return { kind: 'where' };
   if (BOOK.test(s) && /\b(?:pdf|envoie|renvoie|donne)\b/.test(s) && /\b(?:le livre|mon livre|ce livre|du livre en pdf|livre en pdf)\b/.test(s) && !/chapitre/.test(s)) return { kind: 'pdf' };
   const ch = /\bchapitre\s*(\d{1,2})\b/.exec(s);
   if (ch && /\b(?:envoie|mets|lis|joue|ecoute|vocal|audio|veux|donne|renvoie|passe)\b/.test(s)) return { kind: 'chap', n: Number(ch[1]) };
@@ -59,7 +69,7 @@ export function parseLivre(raw: string): Cmd | null {
   return null;
 }
 
-async function pos(): Promise<{ n: number; page?: number } | null> {
+async function pos(): Promise<{ n: number; page?: number; at?: string } | null> {
   const { kvGet } = await import('./app-store.js'); try { return JSON.parse((await kvGet('livre:pos')) ?? 'null'); } catch { return null; }
 }
 async function setPos(n: number, page?: number) { const { kvSet } = await import('./app-store.js'); await kvSet('livre:pos', JSON.stringify({ n, ...(page ? { page } : {}), at: new Date().toISOString() })); }
@@ -86,7 +96,8 @@ export async function livreTurn(raw: string): Promise<string | null> {
   if (cmd.kind === 'pdf') return (await sendFile('livre.pdf', 'Partis de rien.pdf', `📖 Partis de rien — ${idx.pages} pages`, false)) ? '📖 Je t\'envoie le livre en PDF.' : '📖 Le PDF n\'a pas pu partir, réessaie dans un instant.';
   if (cmd.kind === 'where') {
     const p = await pos(); if (!p) return '📖 Tu n\'as pas encore commencé le livre avec moi. Dis « envoie-moi le chapitre 1 » ou « je suis à la page 12 ».';
-    const c = byN(p.n); return c ? `📖 Tu en es au ${label(c)}${p.page ? `, page ${p.page}` : ''}. Dis « le chapitre suivant » quand tu veux la suite.` : null;
+    const c = byN(p.n); const nx = byN(p.n + 1), pg = p.page ?? c?.page, le = p.at ? new Date(p.at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'Africa/Algiers' }) : '';
+    return c ? `📖 Tu t'es arrêté au ${label(c)}${pg ? `, page ${pg}` : ''}${le ? ` (noté le ${le})` : ''}.\nPour le réécouter : « envoie-moi le chapitre ${c.n} ».${nx ? ` Pour la suite, ${label(nx)}${nx.page ? ` (page ${nx.page})` : ''} : « le chapitre suivant ».` : ' C\'est le dernier du livre 👏'}` : null;
   }
   if (cmd.kind === 'lesson' || cmd.kind === 'defi') {
     const p = await pos(), parcours = C.filter(x => x.n >= 1 && x.n <= 20);
@@ -115,7 +126,9 @@ export async function livreTurn(raw: string): Promise<string | null> {
   } else target = byN((cmd as { n: number }).n);
   if (!target) return `📖 Il n'y a pas de chapitre ${cmd.kind === 'chap' ? cmd.n : ''}. Le livre va de l'introduction au chapitre 20, puis deux bonus (21 et 22).`;
   const ok = await sendChapter(target).catch(() => false); if (!ok) return '📖 Le vocal n\'a pas pu partir. Réessaie dans un instant.';
-  await setPos(target.n);
+  // 28/12 : réécouter ou piocher un autre chapitre n'efface plus sa place ; elle n'avance que s'il suit l'ordre
+  const was = await pos();
+  if ((cmd.kind !== 'chap' && cmd.kind !== 'name') || !was || target.n === was.n + 1) await setPos(target.n, cmd.kind === 'page' && !cmd.next ? cmd.page : undefined);
   const after = target.n < last ? ` Quand tu as fini, dis « le chapitre suivant ».` : '';
   return `🎧 ${intro}Je t'envoie le ${label(target)}${target.page ? `, qui commence page ${target.page}` : ''}.${after}`;
 }
@@ -129,5 +142,6 @@ export async function livreNote(raw: string): Promise<string> {
   const idx = await loadIndex().catch(() => null); if (!idx) return '';
   const c = n != null ? idx.chapitres.find(x => x.n === n) : null;
   const toc = idx.chapitres.map(x => `${x.n}. ${x.titre} (${x.sous_titre}${x.page ? `, p. ${x.page}` : ''})`).join(' ; ');
-  return `[LIVRE PRIVÉ DE KOUIDER « ${idx.titre} » (${idx.pages} pages, écrit pour lui, PDF + un vocal par chapitre). Sommaire : ${toc}.${c ? `\nCHAPITRE ${c.n} — ${c.titre} :\n${c.verite}\n${c.texte.slice(0, 7000)}` : ''}\nRéponds à partir du livre, sans inventer de fait absent. Pour le vocal d'un chapitre, il peut dire « envoie-moi le chapitre ${c?.n ?? 1} » ou « je me suis arrêté page X ».]\n`;
+  const p = await pos(), pc = p ? idx.chapitres.find(x => x.n === p.n) : null;
+  return `[LIVRE PRIVÉ DE KOUIDER « ${idx.titre} » (${idx.pages} pages, écrit pour lui, PDF + un vocal par chapitre). Sommaire : ${toc}.${c ? `\nCHAPITRE ${c.n} — ${c.titre} :\n${c.verite}\n${c.texte.slice(0, 7000)}` : ''}\nMARQUE-PAGE : ${pc ? `il s'est arrêté au ${label(pc)}${p!.page ? `, page ${p!.page}` : ''}` : 'aucun noté'}.\nRéponds à partir du livre, sans inventer de fait absent. Pour le vocal d'un chapitre, il peut dire « envoie-moi le chapitre ${c?.n ?? 1} » ou « je me suis arrêté page X ».]\n`;
 }

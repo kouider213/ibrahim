@@ -123,13 +123,13 @@ Réponds UNIQUEMENT avec ce JSON : {"reply":"la réponse à envoyer","asked":"en
 // Filet de sécurité : la réponse ne doit ni annoncer une dispo, ni confirmer une réservation
 const FORBIDDEN = /\b(est|sont|reste|restent|serait|seront)\s+(bien\s+|encore\s+|toujours\s+)?(disponibles?|libres?|dispo)\b|\bdisponibles?\s+(du|le|les|à partir|ce|cette|pour)\b|\b(r[ée]serv[ée]e?s?|confirm[ée]e?s?|bloqu[ée]e?s?|not[ée]e?)\s+(pour vous|pour toi|c'est fait)|\bc'est (bon|not[ée]|r[ée]serv[ée]|confirm[ée])\b|\bis available\b|\bbooked\b|\bconfirmed\b|متوفرة?\b|محجوزة?\b/i;
 
-const AI_WORDS = /assistant(?:e)?\s*(?:ia\b|i\.a|virtuel|automatique)|intelligence artificielle|\bia de fik|\brobot\b|vraie personne|r[ée]ponse automatique|المساعد الذكي|ذكاء اصطناعي|شخص حقيقي/i;
+export const AI_WORDS = /assistant(?:e)?\s*(?:ia\b|i\.a|virtuel|automatique)|intelligence artificielle|\bia de fik|\brobot\b|vraie personne|r[ée]ponse automatique|المساعد الذكي|ذكاء اصطناعي|شخص حقيقي/i;
 
 const EN_ES = (t: string, en: string, es: string): string | null => { const l = CL.detectClientLang(t); return l === 'en' ? en : l === 'es' ? es : null; };
 /** La suite, quand il ne reste qu'un bout de réponse (« C'est noté pour la Clio 4. ») */
 const TAIL = (t: string): string => EN_ES(t, 'We will check and get back to you.', 'Lo miramos y le respondemos.')
   ?? (CL.detectClientLang(t) === 'darija_latin' ? 'Nchoufou w nrj3oulek.' : /[؀-ۿ]/.test(t) ? 'نشوفو ونرجعولك.' : 'On regarde ça et on revient vers vous.');
-const SAFE = (lang: string) => EN_ES(lang, 'Hello, this is FIK Conciergerie 👋 We got your message, we will check and get back to you.', 'Hola, somos FIK Conciergerie 👋 Hemos recibido su mensaje, lo miramos y le respondemos.') ?? (CL.detectClientLang(lang) === 'darija_latin'
+export const SAFE = (lang: string) => EN_ES(lang, 'Hello, this is FIK Conciergerie 👋 We got your message, we will check and get back to you.', 'Hola, somos FIK Conciergerie 👋 Hemos recibido su mensaje, lo miramos y le respondemos.') ?? (CL.detectClientLang(lang) === 'darija_latin'
   ? 'Salam, hna FIK Conciergerie 👋 Wsel le message ta3ek, nchoufou w nrj3oulek dorka.'
   : /[؀-ۿ]/.test(lang)
   ? 'السلام عليكم، FIK Conciergerie 👋 وصلتنا رسالتك، نشوفو ونرجعولك في أقرب وقت.'
@@ -174,6 +174,8 @@ export async function draftNightReply(chat: string, said: string, convo: string)
   }
   if (reply && !CL.replyMatches(lang, reply)) reply = await CL.rewriteInLang(reply, lang).catch(() => reply);   // 26/11 langue du client
   if (reply) reply = HS.humanize(reply);
+  const brief = reply ? await import('./client-memory.js').then(m => m.clientBrief('wa', chat)).catch(() => null) : null;
+  if (reply) { const B = await import('./client-brief.js'); reply = B.dropInvented(brief ? B.dropKnownAsks(reply, brief) : reply, convo); }   // 29/12
   // Phrase interdite (dispo, réservation, « assistant IA ») : on retire la phrase, on garde la bonne partie de la réponse
   if (reply && (FORBIDDEN.test(reply) || AI_WORDS.test(reply))) { cutBad = true; needs ||= 'disponibilité à confirmer'; reply = sentences(reply).filter(s => !FORBIDDEN.test(s) && !AI_WORDS.test(s)).join('').trim(); if (norm(reply).length < 25) reply = ''; }
   const fallback = !reply;

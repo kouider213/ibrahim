@@ -120,10 +120,14 @@ export function sameSentence(a: string, b: string): boolean {
 export const sentences = (t: string): string[] => t.match(/[^.!?؟\n]+(?:[.!?؟]+(?=\s|$)|\.(?=\S)[^.!?؟\n]*)*[^\p{L}\p{N}\n]*|\n+/gu) ?? [t];
 const HELLO = /^\s*(?:re)?(?:bonjour|bonsoir|salut|salam|oualikoum salam|hello|hi|hola|السلام عليكم|وعليكم السلام)[^\p{L}\p{N}]*(?:,?\s*(?:ici|c['’]est|hna|this is|somos)\s+(?:l['’][ée]quipe\s+(?:de\s+)?)?fik conciergerie[^\p{L}\p{N}]*)?/iu;
 /** Retire le bonjour répété et les phrases déjà envoyées à ce client. '' = tout a déjà été dit. */
-export function dropRepeats(reply: string, sent: string[]): string {
+export function dropRepeats(reply: string, sent: string[], said = ''): string {
   if (!sent.length) return reply;
   const before = sent.flatMap(sentences);
-  const body = reply.replace(HELLO, '').trim() || reply;
+  // 29/12 : « Bonjour Samir. On regarde… » devenait « Samir. On regarde… » → le prénom part avec le bonjour, et on salue si le client vient de saluer
+  const hello = HELLO.exec(reply)?.[0] ?? '', after = reply.slice(hello.length);
+  const name = /\p{L}[ \t]+$/u.test(hello) ? /^\p{Lu}[\p{L}'-]+(?: \p{Lu}[\p{L}'-]+)?(?=\s*[.,!])/u.exec(after)?.[0] ?? '' : '';
+  const greet = hello && HELLO.test(said) ? `${/^\s*(?:re)?([\p{L}]+(?: (?:salam|عليكم|السلام))?)/iu.exec(hello)?.[1] ?? 'Bonjour'}${name ? ` ${name}` : ''} ! ` : '';
+  const body = after.slice(name.length).replace(name ? /^[\s.,!]+/ : /^\s+/, '').trim() || reply;
   const out = sentences(body).filter(s => /^\n+$/.test(s) || !before.some(b => sameSentence(s, b))).join('').replace(/[ \t]{2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
-  return out && words(out).length ? out.charAt(0).toUpperCase() + out.slice(1) : '';
+  return out && words(out).length ? greet + out.charAt(0).toUpperCase() + out.slice(1) : '';
 }

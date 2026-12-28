@@ -18,5 +18,11 @@ assert.deepEqual(parseLivre('donne moi une leçon de Sam Walton du livre'), { ki
 assert.equal(k('mon défi du livre'), 'defi');
 for (const m of ["c'est quoi la leçon de Sam Walton", "j'ai réservé la page 3 du contrat", 'Ford Fiesta dispo ?', 'je suis à la page 2 sur Google', 'leçon de conduite demain']) assert.equal(parseLivre(m), null, m);
 assert.equal(findChapter('une Kia chez Hertz'), 2);
+// 28/12 : « où je m'étais arrêté », toutes les façons de le demander et de le dire
+for (const m of ["Je m’étais arette a quel chapitre", "je m'étais arrêté à quelle page ?", "à quel chapitre j'en étais", "Non rappelle toi juste où je me suis arette", 'je me suis arrêté où', "où je m'étais arrêté dans le livre", 'quel chapitre je suis']) assert.equal(k(m), 'where', m);
+for (const m of ['je me suis arrêté où dans la série', "je me suis arrêté à la station, c'est quelle rue", "j'arrive à quelle heure", 'quel page du contrat je signe']) assert.equal(k(m), null, m);
+assert.deepEqual(parseLivre('Je me suis arrêté au chapitre six'), { kind: 'mark', n: 6, next: false });
+assert.deepEqual(parseLivre("j'ai fini le chapitre 7"), { kind: 'mark', n: 7, next: false });
+assert.deepEqual(parseLivre("j'ai écouté le chapitre 8"), { kind: 'mark', n: 8, next: false });
 console.log('✅ livre');
 process.exit(0);

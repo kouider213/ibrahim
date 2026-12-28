@@ -1270,6 +1270,7 @@ def tg_format(text: str) -> str:
             t = m.group(1).replace('**', '').strip()
             line = f'**{t}**' if t else ''
         line = re.sub(r'^(\s*)[*-]\s+', lambda mm: f"{mm.group(1)}• ", line)   # * puce / - puce → •
+        line = re.sub(r'(?<![*\w])\*(?=[^\s*])([^*\n]+?)(?<=\S)\*(?![*\w])', r'__\1__', line)   # 28/12 : *« … »* s'affichait avec ses étoiles → italique
         out.append(line)
     return re.sub(r'\n{3,}', '\n\n', '\n'.join(out)).strip()
 

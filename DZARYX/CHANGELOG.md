@@ -1,3 +1,12 @@
+## 28/12/2026 (soir) — Clients reconnus, TikTok au niveau de WhatsApp, marque-page du livre
+- **Client déjà connu** (`client-brief.ts`) : Dzaryx sait où il en est (arrive bientôt, a la voiture, vient de la rendre, ancien client), ne redemande plus son âge ni ses papiers, répond à chaque demande et n'invente pas ce que l'équipe a fait. Son vrai nom s'affiche dans l'alerte Telegram.
+- **Vie privée** : sur TikTok un pseudo ne prouve pas qui écrit, donc les locations passées ne sont jamais citées.
+- **TikTok, messages et commentaires** : mêmes consignes que WhatsApp, « oui » clair pour nos services, critique traitée calmement, fourchette de prix une seule fois, et une réponse prête même quand les cerveaux gratuits sont à sec (`ttSafe`).
+- **Livre** : « je m'étais arrêté à quel chapitre » lit enfin le marque-page ; réécouter un autre chapitre ne l'efface plus ; « chapitre six », « j'ai fini le chapitre 7 » compris.
+- **Repas** : deux repas différents aux calories proches ne sont plus confondus (`sameFood`).
+- **Telegram** : `*texte*` s'affiche en italique, plus avec ses étoiles.
+- **Admin du site** : message WhatsApp selon l'étape de la réservation, fenêtres propres à la place de celles du navigateur, statistiques sans robots, boutons à la taille du doigt.
+
 ## 2026-12-28 — Pubs plus pro, site plus net, journal allégé
 
 - **Modèles de pubs** (`pubmg/engine.html`) : titres, prix et sous-titres hors des zones cachées par TikTok, première image déjà complète, bouton de fin plus visible.

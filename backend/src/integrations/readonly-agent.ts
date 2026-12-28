@@ -47,7 +47,7 @@ const BASE_SYSTEM =
 export interface ReadOnlyRun { text: string; toolsUsed: string[] }
 
 export async function runReadOnlyAgent(instruction: string, opts: {
-  system?: string; sessionId?: string; maxRounds?: number; maxTokens?: number; quality?: boolean;   // quality : garde Sonnet en mode économie
+  system?: string; sessionId?: string; maxRounds?: number; maxTokens?: number; noTools?: boolean; quality?: boolean;   // quality : garde Sonnet en mode économie
   onStep?: (step: { tool: string; input: Record<string, unknown>; thought: string }) => void;   // escouade : progression en direct
 } = {}): Promise<ReadOnlyRun> {
   const messages: Anthropic.MessageParam[] = [{ role: 'user', content: instruction }];
@@ -58,7 +58,7 @@ export async function runReadOnlyAgent(instruction: string, opts: {
 
   for (let round = 0; round < (opts.maxRounds ?? 8); round++) {
     const res = await anthropic.messages.create({
-      model: MODEL, max_tokens: opts.maxTokens ?? 1500, system, tools: READ_TOOL_DEFS, messages,
+      model: MODEL, max_tokens: opts.maxTokens ?? 1500, system, ...(opts.noTools ? {} : { tools: READ_TOOL_DEFS }), messages,
     }, opts.quality ? QUALITY : undefined);
     messages.push({ role: 'assistant', content: res.content });
     const uses = res.content.filter((b): b is Anthropic.ToolUseBlock => b.type === 'tool_use');
