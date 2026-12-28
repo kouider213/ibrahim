@@ -117,6 +117,8 @@ export async function livreTurn(raw: string): Promise<string | null> {
     if (cmd.page < 1 || cmd.page > idx.pages) return `📖 Le livre a ${idx.pages} pages. Tu es à quelle page ?`;
     const cur = chapterOfPage(idx, cmd.page)!; await setPos(cur.n, cmd.page);
     if (cmd.next) { target = byN(cur.n + 1); intro = `Page ${cmd.page}, c'est dans le ${label(cur)}. `; if (!target) return `📖 Page ${cmd.page}, c'est la fin du livre (${label(cur)}). Bravo, tu l'as fini 👏`; }
+    else if (!/\b(?:envoie|mets|lis|joue|vocal|audio|donne|passe|veux)\b/i.test(raw))   // 28/12 : il dit juste où il s'arrête → noté, pas de vocal
+      return `📖 C'est noté : tu t'es arrêté page ${cmd.page}, dans le ${label(cur)}. Quand tu reprends, demande-moi « je m'étais arrêté où dans le livre ? ».`;
     else { target = cur; intro = `Page ${cmd.page}, tu es dans le ${label(cur)}. `; }
   } else if (cmd.kind === 'mark') {
     const c = byN(cmd.n); if (c) await setPos(c.n); target = byN(cmd.n + 1);
