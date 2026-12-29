@@ -1,5 +1,6 @@
 ## 29/12/2026 (après-midi) — Règles de Kouider pour les clients, vrais problèmes mieux traités
 - **Voiture rendue plus tôt** : les jours non utilisés sont remboursés. **Voiture qui ne plaît pas** : solution, changée seulement si une autre est libre (jamais promis). 5 langues, WhatsApp, TikTok, assistant de nuit, assistant du site.
+- **Paiement** : l'acompte par virement instantané, le reste en espèces à l'arrivée à Oran (5 langues). Les autres moyens ne sont pas annoncés.
 - « Confirmez-moi que c'est réservé » : vraie réponse (réservée seulement après vérification et acompte).
 - Clé perdue, police, panne pendant la location : où êtes-vous, ça va, appelez-nous ici ; la clé perdue prévient Kouider comme une panne.
 
