@@ -16,6 +16,9 @@ const t = (s: string) => A(s, L(s)).topics.sort().join();
   assert.ok(isDelicate('J\'ai perdu la clé')); assert.ok(!isDelicate('Et si je perds la clé ?')); assert.ok(!isDelicate('Vous donnez deux clés ?'));
   // paiement : acompte par virement instantané, reste en espèces à Oran
   for (const q of ['Je peux payer comment ? Carte, espèces, dinars ?', 'On peut payer en liquide ?', 'Can I pay cash?', '¿Puedo pagar en efectivo?']) assert.match(t(q), /paiement/, q);
+  // 29/12 Kouider : « les 2, il paye en euros et dinars » → oui aux deux, seul le taux et la carte se confirment
+  for (const [q, l, w] of [['Je peux payer en dinars ?', 'fr', /en euros ou en dinars/], ['Vous acceptez les dinars ?', 'fr', /en euros ou en dinars/], ['Can I pay in dinars?', 'en', /euros or dinars/], ['¿Puedo pagar en dinares?', 'es', /euros o en dinares/]] as const) { const r = A(q, l).lines.join(' '); assert.match(r, w, q); assert.doesNotMatch(r, /moyen de paiement|payment method|medio de pago/, q); }
+  assert.match(A('Je paie en dinars, à quel taux ?', 'fr').lines.join(' '), /taux de change, on vous le confirme/); assert.match(A('Je peux payer par carte ?', 'fr').lines.join(' '), /moyen de paiement précis/);
   assert.match(A('Je paie comment ?', 'fr').lines[0]!, /virement instantané[\s\S]*espèces à votre arrivée à Oran/);
   // ses deux règles : retour plus tôt = remboursé ; voiture qui ne plaît pas = solution, changée SI une autre est libre
   for (const q of ['Je peux rendre la voiture plus tôt et être remboursé ?', 'Et si je ramène la voiture avant la fin ?', 'Can I return the car earlier?', '¿Puedo devolver el coche antes?', 'نقدر نرجع السيارة قبل الوقت؟']) assert.equal(t(q), 'retour_avant', q);

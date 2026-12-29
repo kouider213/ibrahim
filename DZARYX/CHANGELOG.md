@@ -1,3 +1,7 @@
+## 29/12/2026 — espèces en euros ou en dinars, pub Zitoun retravaillée
+- **Paiement** : à l'arrivée, le client paie en espèces en euros ou en dinars, au choix (Kouider). Réponses en français, anglais, espagnol, arabe et darija. Le taux de change et la carte restent « on vous confirme ».
+- **Pub Zitoun** : sous-titres coupés au sens, tampons lisibles plus longtemps, « sous conditions » sur la réduction, invitation au test écrite à la fin.
+
 ## 29/12/2026 (nuit) — 100 options pour les voitures et les logements, fiches connues en entier
 - **100 options à cocher** (CarPlay, caméra, ISOFIX, 7 places, vue sur mer, Wi-Fi…) : dans l'app (PARC, VENTE AUTO, IMMOBILIER) ou en le disant à Dzaryx (« la Clio 5 a CarPlay et une caméra », outil `equipements`). Affichées sur la fiche du site, en 4 langues.
 - **Réponses clients** : l'option demandée est donnée avec les voitures qui l'ont ; pas cochée = « on vérifie et on vous confirme ». Un besoin compte aussi (bébé → ISOFIX, 7 personnes → 7 places). Dès le premier message.

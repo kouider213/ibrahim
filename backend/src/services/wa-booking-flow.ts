@@ -155,7 +155,7 @@ export function buildPaymentMessage(fields: BookingFields, dailyRate: number, ba
   const total   = dailyRate * days;
 
   if (!k.advance) {   // 29/12 : paiement libre → rien à virer d'avance
-    const way = { fr: 'Vous payez comme vous voulez : en espèces à l\'arrivée ou par virement instantané.', en: 'You pay as you like: in cash on arrival or by instant bank transfer.', ar: 'تدفع كما تحب: كاش عند الوصول أو بتحويل بنكي فوري.' }, l = lang === 'ar' || lang === 'en' ? lang : 'fr';
+    const way = { fr: 'Vous payez comme vous voulez : en espèces à l\'arrivée (euros ou dinars) ou par virement instantané.', en: 'You pay as you like: in cash on arrival (euros or dinars) or by instant bank transfer.', ar: 'تدفع كما تحب: كاش عند الوصول (أورو أو دينار) أو بتحويل بنكي فوري.' }, l = lang === 'ar' || lang === 'en' ? lang : 'fr';
     const top = { fr: 'Votre demande de réservation a été acceptée !', en: 'Your booking request has been accepted!', ar: 'تم قبول طلب حجزك!' }[l];
     return `✅ ${top}\n\n🚗 ${fields.vehicle_wanted ?? ''}\n📅 ${fields.start_date} → ${fields.end_date} (${days} ${l === 'en' ? 'days' : l === 'ar' ? 'يوم' : 'jours'})\n\n💰 ${total} DZD\n💳 ${way[l]}\n🏦 ${bankAccount}`;
   }

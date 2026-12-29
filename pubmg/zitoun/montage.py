@@ -9,7 +9,7 @@ dur=lambda f:float(subprocess.run(['ffprobe','-v','error','-show_entries','forma
 sc=json.loads((d/'scenes.json').read_text()); W=json.loads((d/'vo/vo_words.json').read_text()); ex=json.loads((d/'habillage.json').read_text())
 GAP=.16; t=0; st=[]
 for i,s in enumerate(sc):
-    lead=.05 if i==0 else .1; st.append((t,lead)); vd=W[s['k']]['words'][-1]; t+=lead+vd['t']+vd['d']+GAP+(.75 if i==len(sc)-1 else 0)
+    lead=.05 if i==0 else .1; st.append((t,lead)); vd=W[s['k']]['words'][-1]; t+=lead+vd['t']+vd['d']+GAP+s.get('tenir',0)+(.75 if i==len(sc)-1 else 0)
 end=round(t,2); norm=make.norm
 def at(k,word):
     i=[s['k'] for s in sc].index(k); w=next(w for w in W[k]['words'] if norm(word) in norm(w['w'])); return st[i][0]+st[i][1]+w['t']
@@ -22,6 +22,13 @@ for i,s in enumerate(sc):
         if [norm(x['raw']) for x in ws[j:j+4]]==['fik','conciergerie','point','com']: out.append(dict(w='FIKCONCIERGERIE.COM',t=ws[j]['t'],e=ws[j+3]['e'],raw='x.')); j+=4
         elif [norm(x['raw']) for x in ws[j:j+3]]==['moins','cinquante','pour']: out.append(dict(w='−50 %',t=ws[j]['t'],e=ws[j+3]['e'],raw='x')); j+=4
         else: out.append(ws[j]); j+=1
+    # sous-titres coupés au sens (habillage.json « caps » : « a | b »), jamais au milieu d'une phrase
+    cut=ex.get('caps',{}).get(s['k'])
+    if cut:
+        parts=[p.split() for p in cut.split('|')]; assert sum(map(len,parts))==len(out),(s['k'],[x['w'] for x in out])
+        j=0
+        for p in parts: caps.append([{**x,'w':w.replace('_',' ').upper()} for x,w in zip(out[j:j+len(p)],p)]); j+=len(p)
+        continue
     for x in out:
         g.append(x)
         if re.search(r'[.!?…]$',x['raw']) or len(g)==4 or sum(len(y['w']) for y in g)>=19: caps.append(g); g=[]

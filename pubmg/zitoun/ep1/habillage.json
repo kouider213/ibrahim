@@ -1,55 +1,64 @@
 {
-"musique": "in/m_Desert_City.mp3",
-"stamps": [
-{
-"k": "2",
-"mot": "refusé",
-"t": "REFUSÉ",
-"s": "DIESEL",
-"c": "no",
-"z": 170
-},
-{
-"k": "3",
-"mot": "vieille",
-"t": "REFUSÉE",
-"s": "6 ANS",
-"c": "no",
-"z": 170,
-"r": 5
-},
-{
-"k": "4",
-"mot": "moins",
-"t": "−50 %",
-"s": "SUR LA DOUANE",
-"c": "ok",
-"z": 230,
-"y": 560
-},
-{
-"k": "5",
-"mot": "vérifié",
-"t": "PAPIERS VÉRIFIÉS",
-"s": "FIK CONCIERGERIE",
-"c": "ok",
-"z": 118,
-"y": 985
-},
-{
-"k": "6",
-"mot": "Oran",
-"fin": "tienne",
-"t": "ORAN",
-"s": "ARRIVÉ À",
-"c": "ok",
-"z": 210,
-"r": -5
-}
-],
-"fin": {
-"mot": "tienne",
-"t": "ET LA TIENNE,<br>ELLE PEUT VENIR ?",
-"s": "fikconciergerie.com"
-}
+ "musique": "in/m_Desert_City.mp3",
+ "stamps": [
+  {
+   "k": "2",
+   "mot": "refusé",
+   "t": "REFUSÉ",
+   "s": "DIESEL",
+   "c": "no",
+   "z": 170
+  },
+  {
+   "k": "3",
+   "mot": "trop",
+   "t": "REFUSÉE",
+   "s": "6 ANS",
+   "c": "no",
+   "z": 170,
+   "r": 5
+  },
+  {
+   "k": "4",
+   "mot": "moins",
+   "t": "−50 %",
+   "s": "DOUANE · SOUS CONDITIONS",
+   "c": "ok",
+   "z": 200,
+   "y": 500
+  },
+  {
+   "k": "5",
+   "mot": "vérifié",
+   "t": "PAPIERS VÉRIFIÉS",
+   "s": "FIK CONCIERGERIE",
+   "c": "ok",
+   "z": 118,
+   "y": 985
+  },
+  {
+   "k": "6",
+   "mot": "est",
+   "fin": "Et",
+   "t": "ORAN",
+   "s": "ARRIVÉ À",
+   "c": "ok",
+   "z": 140,
+   "r": -5,
+   "y": 530
+  }
+ ],
+ "fin": {
+  "mot": "Et",
+  "t": "ET LA TIENNE,<br>ELLE PEUT VENIR ?",
+  "s": "Fais le test : fikconciergerie.com"
+ },
+ "caps": {
+  "1": "Moi c'est Zitoun, | et je rêve d'Oran_! | Tonton Kader | veut me ramener.",
+  "2": "Mon voisin aussi | voulait venir. | Mais il est diesel… | refusé_!",
+  "3": "Ma grande sœur_? | Elle a six ans, | elle est trop vieille.",
+  "4": "Moi, | petit moteur essence_: | −50_% de douane_!",
+  "5": "Fik Conciergerie | a vérifié mes papiers | avant qu'il paie. | Et hop, | le bateau_!",
+  "6": "Ça y est, | je suis à Oran_! | Et la tienne, elle peut venir_? Fais le test sur fikconciergerie.com"
+ }
 }

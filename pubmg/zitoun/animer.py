@@ -11,7 +11,7 @@ DEPTH=os.environ.get('DEPTH','/root/dzaryx/pubmg/zitoun/depth.onnx')
 def times():
     t=0;o={}
     for i,s in enumerate(sc):
-        lead=.05 if i==0 else .1; v=VW[s['k']]['words'][-1]; L=lead+v['t']+v['d']+GAP+(.75 if i==len(sc)-1 else 0); o[s['k']]=(t,lead,L); t+=L
+        lead=.05 if i==0 else .1; v=VW[s['k']]['words'][-1]; L=lead+v['t']+v['d']+GAP+s.get('tenir',0)+(.75 if i==len(sc)-1 else 0); o[s['k']]=(t,lead,L); t+=L
     return o
 def envelope(k,lead,n):
     pcm=np.frombuffer(subprocess.run(['ffmpeg','-v','error','-i',str(d/f'vo/vo_{k}.mp3'),'-ac','1','-ar','16000','-f','s16le','-'],capture_output=True).stdout,np.int16)/32768
@@ -44,6 +44,7 @@ def eye(im,L,look,blink,lid,wide=1):
         edge=y-ry*1.08+2.16*ry*blink+(1-((xx-x)/rx)**2).clip(0)*ry*.22*(1 if blink<.98 else .4)*np.sin(np.pi*min(blink,1)*.5); m=disk*np.clip((edge-yy)/1.6+.5,0,1)
         sh=np.clip(1.18-.5*(yy-(y-ry))/(2*ry),.6,1.25)[...,None]; p=p*(1-m[...,None])+np.array(lid,np.float32)*sh*m[...,None]
         ln=disk*np.exp(-((yy-edge)/2.3)**2); p=blend(p,(28,36,18),ln*.75)
+        if blink>.85: q2=y+ry*.18+(1-((xx-x)/rx)**2).clip(0)*ry*.38; p=blend(p,(24,32,16),np.exp(-((yy-q2)/2.6)**2)*(np.abs(xx-x)<rx*.86)*.85)   # œil fermé : trait souriant
     im[y0:y0+2*r,x0:x0+2*r]=p
 def mouth(im,M,o,body):
     x,y,w,rot=M; w=w*(1-.13*o); h=w*(.05+.5*o); r=int(w*.95); x0,y0=int(x)-r,int(y)-r; yy,xx=np.mgrid[y0:y0+2*r,x0:x0+2*r].astype(np.float32); c,s=np.cos(rot),np.sin(rot); u=((xx-x)*c+(yy-y)*s)/(w/2); v=-(xx-x)*s+(yy-y)*c
@@ -64,7 +65,7 @@ def scene(k,job=None):
     S=W0/src.shape[1]; big=cv2.resize(src,(W0,H0),interpolation=cv2.INTER_LANCZOS4).astype(np.float32); bl=cv2.GaussianBlur(big,(0,0),1.6); base=np.clip(big+.55*(big-bl),0,255)
     dp=depth(src); eyes=[light(base,x*S,y*S,r*S) for x,y,r in c['yeux']]; M=[c['bouche'][0]*S,c['bouche'][1]*S,c['bouche'][2]*S,c['bouche'][3]]
     if test: print(k,[tuple(round(v) for v in e) for e in eyes],tot)
-    lids=[np.median(base[int(y-ry*2.0):int(y-ry*1.45),int(x-rx*.5):int(x+rx*.5)].reshape(-1,3),0)*1.05 for x,y,rx,ry in eyes]   # paupière = couleur de la carrosserie juste au-dessus
+    lids=[np.median(base[int(y-ry*2.0):int(y-ry*1.45),int(x-rx*.5):int(x+rx*.5)].reshape(-1,3),0)*.93 for x,y,rx,ry in eyes]   # paupière = couleur de la carrosserie juste au-dessus
     g=max(lids,key=lambda c:c[1]-(c[0]+c[2])/2); lids=[g,g]   # le plus vert des deux (l'autre peut tomber sur du chrome)
     env=envelope(k,lead,tot); rng=np.random.default_rng(int(k)); bl_t=c.get('cligne',[.9,2.6,4.4]); body=c.get('peau',[92,122,58])
     b=[v*S for v in c['auto']]; Wc=win(b[0],b[1],b[2],b[3]+30,90); loc=[]

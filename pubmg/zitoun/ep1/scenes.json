@@ -1,6 +1,6 @@
-[{"k":"1","type":"x","say":"Moi c'est Zitoun, et je rêve d'Oran ! Tonton Kader veut me ramener."},
-{"k":"2","type":"x","say":"Mon voisin aussi voulait venir. Mais il est diesel… refusé !"},
-{"k":"3","type":"x","say":"Ma grande sœur ? Elle a six ans, elle est trop vieille."},
-{"k":"4","type":"x","say":"Moi, petit moteur essence : moins cinquante pour cent de douane !"},
-{"k":"5","type":"x","say":"Fik Conciergerie a vérifié mes papiers avant qu'il paie. Et hop, le bateau !"},
-{"k":"6","type":"cta","say":"Ça y est, je suis à Oran ! Et la tienne, elle peut venir ? Fais le test sur fik conciergerie point com."}]
+[{"k": "1", "type": "x", "say": "Moi c'est Zitoun, et je rêve d'Oran ! Tonton Kader veut me ramener."},
+ {"k": "2", "type": "x", "say": "Mon voisin aussi voulait venir. Mais il est diesel… refusé !", "tenir": 0.45},
+ {"k": "3", "type": "x", "say": "Ma grande sœur ? Elle a six ans, elle est trop vieille.", "tenir": 0.45},
+ {"k": "4", "type": "x", "say": "Moi, petit moteur essence : moins cinquante pour cent de douane !", "tenir": 0.2},
+ {"k": "5", "type": "x", "say": "Fik Conciergerie a vérifié mes papiers avant qu'il paie. Et hop, le bateau !"},
+ {"k": "6", "type": "cta", "say": "Ça y est, je suis à Oran ! Et la tienne, elle peut venir ? Fais le test sur fik conciergerie point com.", "tenir": 0.35}]
