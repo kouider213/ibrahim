@@ -703,7 +703,10 @@ function CarEditModal({ car, isHouari, onClose, onSaved }: {
 
 // ── Fiche complète : ajouter / modifier une voiture (24/11 « ça doit être plus simple à partir de PARC ») ──
 // Tout en un seul écran, en euros (le site affichait « 25 DA » quand l'admin du site laissait la devise sur Dinar).
-const CATS: [string, string][] = [['citadine', 'Citadine'], ['berline', 'Berline'], ['SUV', 'SUV'], ['familiale', 'Familiale'], ['premium', 'Premium'], ['utilitaire', 'Utilitaire']];
+const CATS: [string, string][] = [['citadine', 'Citadine'], ['berline', 'Berline'], ['SUV', 'SUV'], ['familiale', 'Familiale'], ['premium', 'Premium'], ['utilitaire', 'Utilitaire'], ['buggy', 'Buggy'], ['quad', 'Quad'], ['moto', 'Moto'], ['jet-ski', 'Jet-ski'], ['bateau', 'Bateau'], ['autre', 'Autre']];
+// 29/12 : buggy, jet-ski, bateau… : pas de boîte sur l'eau, d'autres nombres de places, 1 jour minimum
+const isFun = (c: string) => ['buggy', 'quad', 'moto', 'jet-ski', 'bateau', 'autre'].includes(c.toLowerCase());
+const onWater = (c: string) => ['jet-ski', 'bateau'].includes(c.toLowerCase());
 function Pills({ items, value, onChange }: { items: [string, string][]; value: string; onChange: (v: string) => void }) {
   return (
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
@@ -847,7 +850,7 @@ function CarFormModal({ car, actor, onClose, onSaved, onDeleted }: { car: Car | 
     if (ageBad(ageR)) { setErr('L\'âge doit être entre 18 et 80 ans.'); return; }
     setSaving(true); setErr('');
     const payload: Record<string, unknown> = {
-      name: name.trim(), category, fuel, transmission: box, seats: Number(seats) || 5,
+      name: name.trim(), category, fuel, ...(onWater(category) ? {} : { transmission: box }), seats: Number(seats) || 5,
       ...(mineCar && !isNew ? {} : o != null || isNew ? { base_price: o ?? 0 } : {}), resale_price: c,   // « à moi » : le prix est remis à 0 par la même action qui change le propriétaire
       currency: 'EUR', description: desc.trim() || undefined, featured: star,
     };
@@ -894,7 +897,7 @@ function CarFormModal({ car, actor, onClose, onSaved, onDeleted }: { car: Car | 
   return (<>
     {condOpen && car && <CarCond id={car.id} name={car.name} onClose={() => setCondOpen(false)} onSaved={setGen} />}
     <Sheet
-      title={isNew ? 'Ajouter une voiture' : `Modifier · ${car.name}`}
+      title={isNew ? 'Ajouter un véhicule' : `Modifier · ${car.name}`}
       subtitle={isNew ? (away && !away.open ? `Cachée du site jusqu'à l'ouverture de ${away.city}. Les photos juste après.` : 'Elle apparaît tout de suite sur le site. Les photos juste après.') : 'Changé ici = changé partout : site, Partenaires, Mes biens, Dzaryx'}
       onClose={onClose}
       footer={<>
@@ -902,15 +905,16 @@ function CarFormModal({ car, actor, onClose, onSaved, onDeleted }: { car: Car | 
         <Btn variant="primary" onClick={() => void save()} disabled={saving} style={{ flex: 2 }}>{saving ? 'Enregistrement…' : isNew ? (away && !away.open ? 'Ajouter au parc' : 'Ajouter au site') : 'Enregistrer'}</Btn>
       </>}
     >
-      <Field label="Nom de la voiture">
+      <Field label="Nom du véhicule">
         <input value={name} onChange={e => setName(e.target.value)} placeholder="ex. Clio 5 essence" style={inputStyle} />
       </Field>
       {cities.length === 0 && actor === 'kouider' && <Field label="Ville" hint="Une seule ville pour l’instant. Ajoute une ville dans AGENCES pour pouvoir choisir ici."><Pills items={[['oran', 'Oran']]} value="oran" onChange={() => {}} /></Field>}
       {cities.length > 0 && <Field label="Ville" hint={away && !away.open ? `${away.city} n'est pas encore ouverte : la voiture reste louée à Oran jusqu'à l'ouverture.` : undefined}><Pills items={cities.map(x => [x.id, `${x.city}${x.open ? '' : ' · en préparation'}`] as [string, string])} value={town} onChange={setTown} /></Field>}
-      <Field label="Catégorie"><Pills items={CATS} value={category} onChange={setCategory} /></Field>
-      <Field label="Carburant"><Pills items={[['essence', 'Essence'], ['diesel', 'Diesel'], ['hybride', 'Hybride']]} value={fuel} onChange={setFuel} /></Field>
-      <Field label="Boîte"><Pills items={[['manuelle', 'Manuelle'], ['automatique', 'Automatique']]} value={box} onChange={setBox} /></Field>
-      <Field label="Places"><Pills items={[['4', '4'], ['5', '5'], ['7', '7'], ['9', '9']]} value={seats} onChange={setSeats} /></Field>
+      <Field label="Catégorie"><Pills items={CATS} value={category} onChange={v => { if (isNew && isFun(v) !== isFun(category)) setSeats(isFun(v) ? '2' : '5'); setCategory(v); }} /></Field>
+      <Field label="Carburant"><Pills items={[['essence', 'Essence'], ['diesel', 'Diesel'], ['hybride', 'Hybride'], ['électrique', 'Électrique']]} value={fuel} onChange={setFuel} /></Field>
+      {!onWater(category) && <Field label="Boîte"><Pills items={[['manuelle', 'Manuelle'], ['automatique', 'Automatique']]} value={box} onChange={setBox} /></Field>}
+      <Field label="Places"><Pills items={(isFun(category) ? ['1', '2', '3', '4', '6', '8', '10', '12'] : ['4', '5', '7', '9']).concat(seats && !(isFun(category) ? ['1', '2', '3', '4', '6', '8', '10', '12'] : ['4', '5', '7', '9']).includes(seats) ? [seats] : []).map(n => [n, n] as [string, string])} value={seats} onChange={setSeats} /></Field>
+      {isNew && isFun(category) && <div style={{ fontSize: 13, lineHeight: 1.45, color: T.muted, marginBottom: 12 }}>Location dès 1 jour. Caution, durée et papiers : dans ses conditions, juste après l'ajout.</div>}
       <Field label="À qui est la voiture ?" hint={cities.length && byTown && shownPartners.length < partners.length ? `Partenaires de ${cities.find(x => x.id === town)?.city ?? 'cette ville'} seulement.${shownPartners.length ? '' : ' Aucun pour l’instant : ajoute-le dans PARTENAIRES avec cette ville.'}` : undefined}>
         <Pills items={[...shownPartners.map(x => [x.id, x.name] as [string, string]), ['moi', 'À moi'], ...(actor === 'kouider' ? [['associe', 'En association'] as [string, string]] : [])]} value={who} onChange={v => { setWho(v); const pp = partners.find(x => x.id === v); if (pp?.commission_pct != null && !link) { setMode('pct'); setPct(String(pp.commission_pct)); } }} />
       </Field>

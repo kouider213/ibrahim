@@ -1,3 +1,10 @@
+## 29/12/2026 (soir, 5) — Louer aussi un buggy, un quad, une moto, un jet-ski ou un bateau
+- **Nouveaux genres** : dans PARC, Partenaires, l'admin du site et par message. Fiche adaptée (ni clim, ni boîte sur un jet-ski), 1 jour minimum par défaut au lieu de 4, pages « buggy et quad », « jet-ski et bateau », « moto et scooter » qui n'existent que s'il y a un véhicule.
+- **Caution par véhicule** : réglable à l'ajout (admin et message). Le site n'affiche plus « sans caution » en dur : accueil, fiche, comparateur, réservation et pages de recherche suivent les vraies conditions.
+- **Véhicule à moi** : prix propriétaire 0 accepté dans l'admin ; par message « mon buggy » = propriétaire moi.
+- **Véhicule masqué** : ne peut plus être réservé par un ancien lien. **Supprimé** : sa caution et ses options partent avec lui.
+- 5 options en plus (gilets, casques, pilote, remorque, toit ou bâche) : 105 en tout (`vehicle-kinds.ts` = `lib/vehicleKinds.js` du site).
+
 ## 29/12/2026 (soir, 4) — Outils internet qui donnaient du vieux ou du vide
 - **Actualités** : l'outil donnait des articles d'août ou septembre comme « nouvelles du jour ». Maintenant : moins de 48 h, datés, sans répétition ; Algérie, Oran, Belgique, France, monde (`actus.ts`).
 - **Football** : clé gratuite fermée par le fournisseur, tout répondait « erreur ». Réparé ; le dernier match compte aussi l'extérieur, le PSG n'est plus confondu avec Torcy, heures belges (`football.ts`).

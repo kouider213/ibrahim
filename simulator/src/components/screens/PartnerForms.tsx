@@ -186,7 +186,7 @@ export function OfferSheet({ p, offer, onClose, onSaved }: { p: Partner; offer?:
         <Field label="Lieu"><input style={inputStyle} value={f.location} onChange={e => set('location', e.target.value)} placeholder="Oran" /></Field>
       </div>
       {!offer && f.type === 'vehicle' && <>
-        <Field label="Catégorie"><div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{['citadine', 'berline', 'SUV', 'familiale', 'utilitaire', 'premium'].map(c => <Pill key={c} on={f.category === c} onClick={() => set('category', c)}>{c}</Pill>)}</div></Field>
+        <Field label="Catégorie"><div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{['citadine', 'berline', 'SUV', 'familiale', 'utilitaire', 'premium', 'buggy', 'quad', 'moto', 'jet-ski', 'bateau', 'autre'].map(c => <Pill key={c} on={f.category === c} onClick={() => set('category', c)}>{c}</Pill>)}</div></Field>
         <div style={two}><Field label="Carburant"><select style={inputStyle} value={f.fuel} onChange={e => set('fuel', e.target.value)}><option value="">—</option>{['essence', 'diesel', 'hybride', 'électrique'].map(c => <option key={c}>{c}</option>)}</select></Field>
           <Field label="Boîte"><select style={inputStyle} value={f.transmission} onChange={e => set('transmission', e.target.value)}><option value="">—</option><option>manuelle</option><option>automatique</option></select></Field></div>
         <Switch on={f.add_to_fleet} onClick={() => set('add_to_fleet', !f.add_to_fleet)} title="Ajouter au PARC" sub={townOf(p) === 'Oran' ? 'Visible sur le site tout de suite' : `Pour ${townOf(p)}, sur le site à l'ouverture de la ville`} />

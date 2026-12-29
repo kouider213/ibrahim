@@ -4,8 +4,8 @@ import { CAR_OPTS, HOME_OPTS } from '../integrations/equip-list.js';
 import { addMissed, answerQuestions } from '../integrations/client-answers.js';
 import { listingDetails } from '../integrations/fik-services.js';
 // 29/12 Kouider : « quand je rajoute un bien, une voiture, il doit les connaître par cœur… 100 options »
-assert.equal(CAR_OPTS.length + HOME_OPTS.length, 100);
-assert.equal(new Set([...CAR_OPTS, ...HOME_OPTS].map(o => o[0])).size, 100);
+assert.equal(CAR_OPTS.length + HOME_OPTS.length, 105);
+assert.equal(new Set([...CAR_OPTS, ...HOME_OPTS].map(o => o[0])).size, 105);
 for (const o of [...CAR_OPTS, ...HOME_OPTS]) assert.ok(o.length === 6 && o.every(x => x.trim()), o[0]);
 // Chaque nom de la liste se reconnaît lui-même
 for (const [k, l] of [['car', CAR_OPTS], ['property', HOME_OPTS]] as const) for (const o of l) assert.ok(E.parseOptions(k, o[1]).keys.includes(o[0]), `${o[0]} : ${o[1]}`);

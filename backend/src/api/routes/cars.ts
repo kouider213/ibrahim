@@ -268,6 +268,7 @@ router.post('/', requireMobileAuth, async (req, res) => {
       .single();
     if (error) throw new Error(error.message);
     void import('../../config/pricing.js').then(m => m.refreshPricing()).catch(() => {});   // 20/12 : Dzaryx connaît la nouvelle voiture tout de suite (avant : au prochain rafraîchissement)
+    if (car.category) { const w = await (await import('../../integrations/vehicle-kinds.js')).afterCreate({ id: String(data.id), name: car.name, category: car.category }); if (w) console.warn('[cars]', w); }   // buggy, jet-ski, bateau… : 1 jour minimum
     if (ag) { const at = await ag.carToCity(String(data.id), agency!, car.available); data.available = car.available; res.json({ car: data, message: `Véhicule ajouté, pour ${at.city}` }); return; }
     res.json({ car: data, message: 'Véhicule ajouté' });
   } catch (err) {

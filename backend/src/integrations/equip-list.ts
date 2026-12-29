@@ -1,4 +1,4 @@
-// 29/12 : les 100 options à cocher sur une voiture ou un logement. Même liste que lib/equipList.js du site.
+// 29/12 : les 105 options à cocher sur une voiture ou un logement. Même liste que lib/equipList.js du site.
 // [clé, français, anglais, espagnol, arabe, façons de le dire (sans accents, séparées par ;)]
 export type Opt = readonly [string, string, string, string, string, string];
 export const CAR_OPTS: Opt[] = [
@@ -57,6 +57,11 @@ export const CAR_OPTS: Opt[] = [
   ["recente", "Voiture récente", "Recent car", "Coche reciente", "سيارة حديثة", "recente"],
   ["premiere_main", "Première main", "One owner", "Primer dueño", "اليد الأولى", "premiere main"],
   ["carnet", "Carnet d'entretien à jour", "Full service history", "Libro de mantenimiento al día", "دفتر صيانة محدّث", "carnet"],
+  ["gilets", "Gilets de sauvetage", "Life jackets", "Chalecos salvavidas", "سترات نجاة", "gilets?( de sauvetage)?"],
+  ["casques", "Casques fournis", "Helmets provided", "Cascos incluidos", "خوذات متوفرة", "casques?"],
+  ["pilote", "Avec pilote ou accompagnateur", "With driver or guide", "Con piloto o guía", "مع سائق أو مرافق", "pilote;skipper;accompagnateur"],
+  ["remorque_inc", "Remorque fournie", "Trailer provided", "Remolque incluido", "مقطورة متوفرة", "remorque"],
+  ["bache", "Toit ou bâche de protection", "Roof or cover", "Techo o lona", "سقف أو غطاء واقٍ", "bache de protection;taud"],
 ];
 export const HOME_OPTS: Opt[] = [
   ["wifi", "Wi-Fi", "Wi-Fi", "Wi-Fi", "واي فاي", "wi ?fi;internet"],

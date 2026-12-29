@@ -3,6 +3,8 @@
 // utilisée quand une voiture est ajoutée sans description (app PARC, Dzaryx, partenaires).
 // Le site la traduit tout seul en EN/AR.
 
+import { isCar, isWater, kindOf, type Kind } from './vehicle-kinds.js';
+
 export interface CarSpecs {
   name: string;
   category?: string | null;
@@ -20,7 +22,20 @@ const INTRO: Record<string, string> = {
   utilitaire: 'Pratique et robuste : pour transporter du monde ou du matériel sans souci.',
 };
 
+const FUN: Record<Exclude<Kind, 'car'>, string> = {
+  buggy: 'Pour une sortie pleine de sensations, à deux ou entre amis.',
+  quad: 'Maniable et amusant : parfait pour une balade en plein air.',
+  moto: 'Pratique et légère : pour circuler facilement et se garer partout.',
+  jetski: 'Pour profiter de la mer et des sensations, en toute simplicité.',
+  bateau: 'Pour une belle journée en mer, en famille ou entre amis.',
+  autre: 'Un véhicule prêt à partir, simple à réserver.',
+};
+
 export function carDescription(c: CarSpecs): string {
+  if (!isCar(c.category)) {   // 29/12 : jamais « climatisation » ni « boîte manuelle » sur un jet-ski
+    const l = [c.seats ? `${c.seats} place${c.seats > 1 ? 's' : ''}` : '', /[eé]lec/i.test(c.fuel ?? '') ? '100 % électrique' : '', !isWater(c.category) && /^auto/i.test(c.transmission ?? '') ? 'Boîte automatique' : '', 'Nettoyé et vérifié avant chaque location'].filter(Boolean);
+    return [`${c.name.trim()} — ${FUN[kindOf(c.category) as Exclude<Kind, 'car'>]}`, '', ...l.map(p => `• ${p}`), '', 'Sans caution, lieu de départ et papiers demandés confirmés sur WhatsApp.'].join('\n');
+  }
   const cat = (c.category ?? '').toLowerCase().trim();
   const intro = INTRO[cat] ?? 'Fiable et confortable : une voiture simple et agréable pour tous vos déplacements.';
   const fuel = (c.fuel ?? '').toLowerCase();

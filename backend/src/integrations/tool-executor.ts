@@ -7065,7 +7065,7 @@ async function updateCarTool(input: Record<string, unknown>): Promise<string> {
   }
   if (input['description']   !== undefined) updates['description']   = input['description'];
   if (input['name']          !== undefined) updates['name']          = input['name'];
-  if (input['category']      !== undefined) updates['category']      = input['category'];
+  if (input['category']      !== undefined) updates['category']      = (await import('./vehicle-kinds.js')).cleanCategory(input['category']);
   if (input['seats']         !== undefined) updates['seats']         = Number(input['seats']);
   if (input['fuel']          !== undefined) updates['fuel']          = input['fuel'];
   if (input['transmission']  !== undefined) updates['transmission']  = input['transmission'];
@@ -7330,10 +7330,11 @@ async function addCarTool(input: Record<string, unknown>, sessionId?: string): P
 
   const basePrice    = Number(input['base_price']   ?? 0);
   const resalePrice  = Number(input['resale_price']  ?? input['client_price'] ?? 0);
-  const seats        = Number(input['seats']         ?? 5);
-  const category     = (input['category']   as string) || 'berline';
-  const fuel         = (input['fuel']       as string) || 'essence';
-  const transmission = (input['transmission'] as string) || 'manuelle';
+  const VK = await import('./vehicle-kinds.js');
+  const category     = VK.cleanCategory(input['category'], name) || 'berline', auto = VK.isCar(category);   // 29/12 : buggy, quad, moto, jet-ski, bateau…
+  const seats        = Number(input['seats']) || (auto ? 5 : null);
+  const fuel         = (input['fuel']       as string) || (auto ? 'essence' : null);
+  const transmission = VK.isWater(category) ? null : (input['transmission'] as string) || (auto ? 'manuelle' : null);
   const description  = (input['description'] as string) || (await import('./car-describe.js')).carDescription({ name, category, fuel, transmission, seats });
   const imageUrl     = (input['image_url']  as string) || null;
 
@@ -7353,17 +7354,25 @@ async function addCarTool(input: Record<string, unknown>, sessionId?: string): P
   await refreshPricing().catch(() => {});   // Dzaryx connaît la nouvelle voiture tout de suite
   const car = data as { id: string; name: string };
   const nPhotos = await attachSessionPhotos(sessionId, { photoTable: 'car_photos', fk: 'car_id', ownerId: car.id, mainTable: 'cars' });
-  if (nPhotos > 0) (await import('./photo-style.js')).offerAfterAdd('car', car.id);
+  if (nPhotos > 0 && auto) (await import('./photo-style.js')).offerAfterAdd('car', car.id);   // le studio détoure des voitures, pas un bateau
+  const RR = await import('./rental-rules.js'), age = Number(input['min_age']);
+  const condErr = await VK.afterCreate({ ...car, category }, RR.condInput(input), Number.isFinite(age) && age > 0 ? { min_age: age } : {});
+  const who = String(input['owner'] ?? '');
+  const ownLine = !['moi', 'associe', 'partenaire'].includes(who) || inAssociateContext() ? '' : await import('./mes-biens.js').then(m => m.mesBiens({ action: 'proprio', asset: `car:${car.id}`, owner: who, ...(input['partner'] ? { partner: input['partner'] } : {}), ...(input['associe'] ? { associe: input['associe'] } : {}), ...(who === 'partenaire' && basePrice > 0 ? { owner_price: basePrice } : {}) })).catch(e => `⚠️ Propriétaire pas enregistré : ${e instanceof Error ? e.message : String(e)}`);
+  const cond = RR.condFor(car.id);
   return [
     `✅ Véhicule ajouté`,
     `🚗 ${car.name} (ID: ${car.id})`,
-    `📍 Catégorie: ${category} | ${seats} places | ${fuel}`,
+    `📍 Catégorie: ${[category, seats && `${seats} places`, fuel].filter(Boolean).join(' | ')}`,
+    `🔐 ${(await import('./agencies-core.js')).condLines(cond).slice(0, 3).join(' ')} Conducteur : ${RR.minAgeFor(car.id)} ans minimum.`,
+    condErr, ownLine,
+    auto ? '' : 'ℹ️ Le site loue à la journée. Prix à l\'heure ou à la demi-journée : à écrire dans la description.',
     resalePrice > 0 ? `💶 Prix client: ${resalePrice}€/jour` : '⚠️ Pas de prix client : le site affiche « prix sur demande ». DEMANDE-LUI le prix par jour.',
     basePrice > 0   ? `🏠 Prix proprio: ${basePrice}€/jour` : '',
     nPhotos > 0     ? `📸 ${nPhotos} photo(s) attachée(s)` : (imageUrl ? `🖼️ Photo: ${imageUrl}` : '⚠️ Pas de photo — joins des photos dans le chat ou ajoute via l\'admin'),
     ``,
     await carSiteLine(car.id),
-    '💡 Dis-moi ses options (CarPlay, clim, caméra, ISOFIX…) : je les mets sur sa fiche et je m\'en sers avec les clients.',
+    auto ? '💡 Dis-moi ses options (CarPlay, clim, caméra, ISOFIX…) : je les mets sur sa fiche et je m\'en sers avec les clients.' : '💡 Dis-moi ses options (gilets, casques, pilote, remorque…) : je les mets sur sa fiche et je m\'en sers avec les clients.',
   ].filter(Boolean).join('\n');
 }
 

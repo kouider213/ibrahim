@@ -384,14 +384,16 @@ async function addOffer0(partnerId: string, b: Record<string, unknown>, extraPho
   if (type === 'vehicle' && (b['add_to_fleet'] === true || b['add_to_fleet'] === 'true')) {
     if (offer.currency === 'DZD') throw new Error('Le parc est en euros : donne les prix de cette voiture en euros.');
     if (town === null) throw new Error(`${p.city} n'est pas encore dans la page AGENCES : ajoute cette ville, ou écris « Oran » sur sa fiche si la voiture se loue à Oran.`);
+    const VK = await import('./vehicle-kinds.js'), cat = VK.cleanCategory(str(b['category'], 30), offer.title) || 'citadine', nbSeats = num(b['seats']) ?? offer.capacity ?? (VK.isCar(cat) ? 5 : null);   // 29/12 : un bateau sans nombre de places n'en a pas 5 inventées
     const { data, error } = await supabase.from('cars').insert({
-      name: offer.title, category: str(b['category'], 30) ?? 'citadine', available: away ? false : offer.available,
-      base_price: offer.owner_price ?? 0, resale_price: offer.client_price ?? 0, description: offer.description || (await import('./car-describe.js')).carDescription({ name: offer.title, category: str(b['category'], 30) ?? 'citadine', fuel: str(b['fuel'], 20), transmission: str(b['transmission'], 20), seats: num(b['seats']) ?? offer.capacity ?? 5 }), currency: 'EUR',
-      seats: num(b['seats']) ?? offer.capacity ?? 5, fuel: str(b['fuel'], 20) ?? null, transmission: str(b['transmission'], 20) ?? null,
+      name: offer.title, category: cat, available: away ? false : offer.available,
+      base_price: offer.owner_price ?? 0, resale_price: offer.client_price ?? 0, description: offer.description || (await import('./car-describe.js')).carDescription({ name: offer.title, category: cat, fuel: str(b['fuel'], 20), transmission: str(b['transmission'], 20), seats: nbSeats }), currency: 'EUR',
+      seats: nbSeats, fuel: str(b['fuel'], 20) ?? null, transmission: str(b['transmission'], 20) ?? null,
       image_url: photos[0] ?? null, created_at: now(),
     }).select('id').single();
     if (error) throw new Error(`Ajout au parc impossible : ${error.message}`);
     offer.car_id = (data as { id: string }).id;
+    await VK.afterCreate({ id: offer.car_id, name: offer.title, category: cat }, offer.cond?.min_days != null ? { min_days: offer.cond.min_days } : {});
     const at = away ? await ag!.carToCity(offer.car_id, away, offer.available) : null;
     if (photos.length) await supabase.from('car_photos').insert(photos.map((url, i) => ({ car_id: offer.car_id, url, position: i })));
     linked = !at || at.open || inAssociateContext() ? 'ajoutée au PARC et au site' : `ajoutée au PARC, pour ${at.city}, cachée du site jusqu'à l'ouverture de la ville`;
