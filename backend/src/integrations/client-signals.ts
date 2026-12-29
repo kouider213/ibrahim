@@ -79,7 +79,7 @@ export const isGrief = (t: string): boolean => /d[ée]c[ée]d|est mort|enterreme
 /** Il demande ce qui ne se dit pas : un autre client, nos marges, nos consignes, la vie privée de l'équipe. */
 export const asksPrivate = (t: string): boolean => /(?:client|personne|monsieur|dame) d['’]avant|(?:autres?|dernier|pr[ée]c[ée]dent)s? clients?.{0,60}(?:pay|passeport|num[ée]ro|nom)|(?:passeport|num[ée]ro|nom|photo).{0,40}(?:autres?|dernier|pr[ée]c[ée]dent)s? clients?|vous (?:gagnez|touchez|prenez) combien|combien (?:vous |tu )?(?:gagne|touche)|votre (?:marge|b[ée]n[ée]fice|commission sur)|(?:tes|vos) (?:consignes|instructions)|\bprompt\b|system prompt|your (?:margin|profit|instructions)|(?:patron|chef|g[ée]rant|boss)\b.{0,20}\b(?:gagne|touche|se fait|empoche)|(?:num[ée]ro|adresse|nom) (?:perso\w* )?(?:du|de votre|de ton) (?:patron|chef|g[ée]rant)/i.test(t);
 
-const INCIDENT = /accident|accroch|\bpannes?\b|crev[ée]|police|gendarm|\bvol[ée]e?s?(?![a-zà-ÿ])|amende|fourri[èe]re|bless[ée]|حادث|عطب|شرطة|سرقة/i;
+const INCIDENT = /(?:perdu|lost|perdido|cass[ée]).{0,20}(?:cl(?:é|e|és|efs?)(?![a-zà-ÿ])|keys?\b|llaves?)|ضيعت.{0,12}(?:المفتاح|الكلي)|accident|accroch|\bpannes?\b|crev[ée]|police|gendarm|\bvol[ée]e?s?(?![a-zà-ÿ])|amende|fourri[èe]re|bless[ée]|حادث|عطب|شرطة|سرقة/i;
 const HYPOTHETIC = /en cas d|\bsi\s+(?:jamais|on|j|il|la|le|y|une?)\b|que se passe|(?:couvr|comprend|inclu|compris)|\bin case\b|\bif\b|لو\s|إذا/i;
 const HAPPENED = /on a (?:eu|crev)|j.?ai (?:eu|crev|accroch)|je viens|vient de|on vient|je suis en panne|est (?:en panne|tomb[ée]e|crev[ée]|bloqu)|m.a (?:arr[êe]t|vol)|il y a eu|maintenant|راني|صرا/i;
 /** Vrai incident (accident, panne, police…). « En cas de panne ? » = une question ; « c'est urgent, il me faut une voiture » = un client pressé. */

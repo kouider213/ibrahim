@@ -1,3 +1,8 @@
+## 29/12/2026 (après-midi) — Règles de Kouider pour les clients, vrais problèmes mieux traités
+- **Voiture rendue plus tôt** : les jours non utilisés sont remboursés. **Voiture qui ne plaît pas** : solution, changée seulement si une autre est libre (jamais promis). 5 langues, WhatsApp, TikTok, assistant de nuit, assistant du site.
+- « Confirmez-moi que c'est réservé » : vraie réponse (réservée seulement après vérification et acompte).
+- Clé perdue, police, panne pendant la location : où êtes-vous, ça va, appelez-nous ici ; la clé perdue prévient Kouider comme une panne.
+
 ## 29/12/2026 (midi) — Numéro de test réactif, CCR à jour, la carte suit l'agence
 - **WhatsApp** : la connexion de l'onglet est surveillée (rechargé dès qu'elle s'endort, sinon toutes les 10 min) et la liste est relue toutes les 8 s au lieu de 20.
 - **Numéro de test** : « #0 » suivi d'une question répond à la question ; plusieurs « #0 » d'affilée ne donnent qu'une réponse ; les codes ne valent que pour le vrai numéro enregistré.

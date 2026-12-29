@@ -4,13 +4,22 @@ import { answerQuestions as A, addMissed as M, factsFor } from '../integrations/
 import * as D from '../integrations/no-dispo.js';
 import { dropRepeats as R } from '../integrations/fik-services.js';
 import { detectClientLang as L, otherLang } from '../integrations/client-lang.js';
-import { clientAge, dateState, isComplaint, justHello } from '../integrations/client-signals.js';
+import { clientAge, dateState, isComplaint, isDelicate, justHello } from '../integrations/client-signals.js';
 import { cleanRules, useRulesForTest } from '../integrations/rental-rules.js';
 useRulesForTest(cleanRules({}));
 const t = (s: string) => A(s, L(s)).topics.sort().join();
 { // 29/12 : question connue oubliée → réponse exacte ajoutée ; déjà répondue → rien ne change
     assert.match(M('Bonjour ! Vous avez déjà vos dates ?', 'vous avez des sièges bébé ?', 'fr'), /^Bonjour ! Le siège bébé .*gratuit.* Vous avez déjà vos dates \?$/);
   for (const ok of ['Oui, le siège bébé est gratuit.', 'Oui, on a des sièges pour enfants, c\'est offert.']) assert.equal(M(ok, 'vous avez des sièges bébé ?', 'fr'), ok);
+  assert.match(A('Confirmez-moi que la voiture est réservée, sinon je prends ailleurs', 'fr').topics.join(), /confirme/); assert.doesNotMatch(t('J\'ai réservé pour août, je confirme mes dates ?'), /confirme/);
+  for (const l of ['fr', 'en', 'es', 'darija_ar', 'darija_latin'] as const) assert.equal(D.claimsAvailability(A('Vous me confirmez que c\'est réservé ?', l).lines[0]!), false);
+  assert.ok(isDelicate('J\'ai perdu la clé')); assert.ok(!isDelicate('Et si je perds la clé ?')); assert.ok(!isDelicate('Vous donnez deux clés ?'));
+  // ses deux règles : retour plus tôt = remboursé ; voiture qui ne plaît pas = solution, changée SI une autre est libre
+  for (const q of ['Je peux rendre la voiture plus tôt et être remboursé ?', 'Et si je ramène la voiture avant la fin ?', 'Can I return the car earlier?', '¿Puedo devolver el coche antes?', 'نقدر نرجع السيارة قبل الوقت؟']) assert.equal(t(q), 'retour_avant', q);
+  for (const q of ['et si la voiture me plait pas ?', 'Et si elle ne me plaît pas', 'What if I don\'t like the car?', 'واش ندير إذا السيارة ما عجبتنيش؟']) assert.equal(t(q), 'plait_pas', q);
+  for (const q of ['Je peux annuler et être remboursé ?', 'Le prix de la voiture ne me plaît pas, vous pouvez baisser ?', 'On peut arriver plus tôt à l\'agence ?']) assert.doesNotMatch(t(q), /retour_avant|plait_pas/, q);
+  for (const l of ['fr', 'en', 'es', 'darija_ar', 'darija_latin'] as const) for (const q of ['et si la voiture me plait pas ?', 'je peux rendre la voiture plus tôt ?']) { const x = A(q, l).lines[0]!; assert.ok(x); assert.equal(D.claimsAvailability(x), false, x); }
+  assert.match(M('On vous confirme ce point très vite !', 'et si la voiture me plait pas ?', 'fr'), /si une autre est libre/); assert.equal(M('Pas de souci, on vous la change si une autre est libre.', 'et si la voiture me plait pas ?', 'fr'), 'Pas de souci, on vous la change si une autre est libre.');
   assert.equal(M('D\'accord, à bientôt.', 'merci à bientôt', 'fr'), 'D\'accord, à bientôt.');
   assert.equal(D.claimsAvailability('Oui, un siège bébé est disponible gratuitement.'), false); assert.equal(D.claimsAvailability('Le siège bébé est disponible et la Clio est disponible.'), true); assert.equal(D.claimsAvailability('La Clio est disponible.'), true);
   assert.match(R('Il faut vos dates, l\'âge et un acompte de 3 jours. Le reste se paie à la remise des clés.', ['Il faut vos dates et l\'âge.'], ''), /acompte[\s\S]*reste/);
