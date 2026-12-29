@@ -42,6 +42,8 @@ async function book(): Promise<GoldBook> {
     return { ...DEFAULT, ...raw, unit: raw.capital || raw.buys?.length ? raw.unit : 'dzd' } as GoldBook;
   } catch { return { ...DEFAULT }; }
 }
+/** Dernier dollar vu au square (convertisseur). */
+export const lastUsdSquare = async (): Promise<number | null> => { const u = (await book()).usd_dzd; return u && u >= 130 && u <= 600 ? u : null; };
 const saveBook = (b: GoldBook) => kvSet(KEY, JSON.stringify(b));
 
 /** Ancien carnet en euros (22/10) → dinars au change du square du jour. */

@@ -360,11 +360,11 @@ const ALL_TOOLS: Anthropic.Tool[] = [
   },
   {
     name: 'get_news',
-    description: 'Obtenir les actualités récentes d\'Algérie ou du monde.',
+    description: 'Actualités de moins de 48 h, avec leur date : Algérie, Oran, Belgique, France ou monde.',
     input_schema: {
       type: 'object' as const,
       properties: {
-        source: { type: 'string', enum: ['algerie', 'monde'], description: 'Source: algerie (défaut) ou monde' },
+        source: { type: 'string', enum: ['algerie', 'oran', 'belgique', 'france', 'monde'], description: 'Où : algerie (défaut), oran, belgique, france ou monde' },
       },
     },
   },

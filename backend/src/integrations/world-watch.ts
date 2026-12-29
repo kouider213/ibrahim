@@ -69,8 +69,9 @@ async function squareNow(): Promise<number | null> {
   const g = await import('./gold.js').then(m => m.goldMarket()).catch(() => null);
   // 22/12 : le carnet or renvoyait son DERNIER taux connu quand ExchangeDZ ne se lisait plus → 274,5 figé du 28/10 au 22/12
   if (g?.eurDzd && g.source.startsWith('ExchangeDZ')) return g.eurDzd;
-  const r = await import('./exchange-rates.js').then(m => m.getRates()).catch(() => null) as { parallel?: { eur_to_dzd?: number } } | null;
-  return r?.parallel?.eur_to_dzd ?? null;
+  const r = await import('./exchange-rates.js').then(m => m.getRates()).catch(() => null) as { parallel?: { eur_to_dzd?: number; updated_at?: string } } | null;
+  // 29/12 : un relevé de plus de 26 h n'est pas « le taux d'aujourd'hui » (jamais noté dans l'historique ni source d'alerte)
+  return r?.parallel?.updated_at && Date.now() - Date.parse(r.parallel.updated_at) < 26 * 3_600_000 ? r.parallel.eur_to_dzd ?? null : null;
 }
 
 export async function euroTool(input: Record<string, unknown>): Promise<string> {

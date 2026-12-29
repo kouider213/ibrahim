@@ -1,3 +1,10 @@
+## 29/12/2026 (soir, 4) — Outils internet qui donnaient du vieux ou du vide
+- **Actualités** : l'outil donnait des articles d'août ou septembre comme « nouvelles du jour ». Maintenant : moins de 48 h, datés, sans répétition ; Algérie, Oran, Belgique, France, monde (`actus.ts`).
+- **Football** : clé gratuite fermée par le fournisseur, tout répondait « erreur ». Réparé ; le dernier match compte aussi l'extérieur, le PSG n'est plus confondu avec Torcy, heures belges (`football.ts`).
+- **Taux de l'euro au marché** : « pas de taux » alors que Dzaryx le relève 3 fois par jour. Un seul taux partout : conversion, page Devises, vols, options, douane estimée de l'importation. Le taux saisi à la main passe devant 24 h.
+- **Air Algérie** : la page des offres est vide sur leur site ; ce n'est plus annoncé comme une panne, et les vieux prix ne sont plus donnés comme actuels.
+- **Auto-test du matin** : vérifie aussi actualités, football et euro.
+
 ## 29/12/2026 (soir, 3) — Clients : 6 réponses corrigées, passage à 2027 vérifié
 - **Papiers de la voiture perdus ou volés** : traité comme une urgence (avant : « c'est pour louer, acheter ou importer ? »).
 - **« chhal lkraya »** (autre façon d'écrire « combien la location ») : compris du premier coup.

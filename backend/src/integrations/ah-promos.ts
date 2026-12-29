@@ -15,7 +15,7 @@ import { localNow } from './morning-routine.js';
 
 const UA = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36' };
 const EDITIONS: Array<[string, string]> = [['dz', 'https://airalgerie.dz'], ['fra', 'https://airalgerie.dz/fra'], ['int', 'https://airalgerie.dz/int']];
-const OFFERS = 'ah:promos:offers', SEEN = 'ah:promos:seen', LIST = 'ah:promos:list', LASTWEB = 'ah:promos:lastweb';
+const OFFERS = 'ah:promos:offers', SEEN = 'ah:promos:seen', LIST = 'ah:promos:list', LASTWEB = 'ah:promos:lastweb', EMPTY = 'ah:promos:empty';
 const MY_CITIES = /lille|bruxelles|brussels|charleroi|paris|orly|cdg|roissy|lyon|marseille/i;   // départs possibles pour lui (Europe)
 const MY_DEST = /oran|alger|algiers/i;
 const PROMO_RX = /promo|promotion|r[ée]duction|remise|-\s?\d{1,2}\s?%|\d{1,2}\s?%|soldes?|offre sp[ée]ciale|tarif sp[ée]cial|black friday|flash|osra|famille|diaspora|[ée]tudiant|code promo|gratuit/i;
@@ -30,13 +30,16 @@ const strip = (s: string) => s.replace(/&#8211;|&ndash;/g, '–').replace(/&amp;
 const hash = (s: string) => { let h = 0; for (const c of s.toLowerCase().replace(/\s+/g, ' ')) h = (h * 31 + c.charCodeAt(0)) | 0; return (h >>> 0).toString(36); };
 
 // ── 1. Offres du site ────────────────────────────────────────────────────────
-export async function readOffers(): Promise<Offer[]> {
+/** 29/12 : Air Algérie a vidé sa page (« Aucun élément disponible »). Ce n'est pas une panne de lecture : la sentinelle ne doit pas le dire. */
+export const isEmptyPage = (html: string) => /class="offer-items[^"]*"[\s\S]{0,1500}?empty_state_title/.test(html);
+export async function readOffers(st: { empty: number } = { empty: 0 }): Promise<Offer[]> {
   const out: Offer[] = [];
   for (const [ed, base] of EDITIONS) {
     try {
       const r = await fetch(`${base}/decouvrir/offres-et-promotions/`, { headers: UA, signal: AbortSignal.timeout(25_000) });
       if (!r.ok) continue;
       const s = await r.text();
+      if (isEmptyPage(s)) st.empty++;
       for (const m of s.matchAll(/<a href="([^"]+\/offre\/[^"]+)" class="col-4 offer-item">[\s\S]*?offer-title">([^<]*)<\/div>[\s\S]*?offer-price">([^<]*)</g)) {
         const pm = m[3]!.match(/([\d\s.,]+)\s*([A-Z]{3})/);
         if (!pm) continue;
@@ -144,8 +147,9 @@ export async function jobAhPromos(force = false): Promise<string> {
   const fresh: Array<{ text: string; url: string; source: string }> = [];
   // 1. Offres : nouveau trajet ou baisse ≥ 5 %
   const before = await kvJson<Record<string, Offer>>(OFFERS, {});
-  const offers = await readOffers();
-  await import('./data-sentinel.js').then(x => x.sentinel('air-algerie', offers.length ? { ok: true } : { ok: false, why: 'aucune offre lue sur la page' })).catch(() => {});
+  const st = { empty: 0 }, offers = await readOffers(st), none = !offers.length && st.empty > 0;
+  if (offers.length) await kvPut(EMPTY, null); else if (none && !(await kvJson<string | null>(EMPTY, null))) await kvPut(EMPTY, now.date);
+  await import('./data-sentinel.js').then(x => x.sentinel('air-algerie', offers.length || none ? { ok: true } : { ok: false, why: 'aucune offre lue sur la page' })).catch(() => {});
   const drops: string[] = [];
   if (offers.length) {
     const map: Record<string, Offer> = {};
@@ -213,9 +217,10 @@ export async function ahPromosTool(input: Record<string, unknown>): Promise<stri
   const act = await activePromos();
   const all = (await kvJson<Promo[]>(LIST, [])).filter(p => !p.dismissed).slice(-8).reverse();
   const offers = Object.values(await kvJson<Record<string, Offer>>(OFFERS, {})).filter((o, i, l) => o.cur === 'EUR' && (MY_CITIES.test(o.title) || /oran/i.test(o.title)) && l.findIndex(x => x.title === o.title && x.cur === o.cur) === i);
+  const empty = await kvJson<string | null>(EMPTY, null);
   return [
     act.length ? `✈️ Promos Air Algérie pour toi :\n${act.map(p => `• ${p.title} — ${p.what}${p.bookBy ? ` (réserver avant le ${p.bookBy.slice(8, 10)}/${p.bookBy.slice(5, 7)})` : ''}${p.code ? ` · code ${p.code}` : ''}\n  ${p.why}`).join('\n')}` : '✈️ Aucune promo Air Algérie qui te concerne en ce moment.',
     all.filter(p => !p.relevant).length ? `Autres promos vues (pas pour toi) : ${all.filter(p => !p.relevant).map(p => p.title).join(' · ')}` : '',
-    offers.length ? `Prix « à partir de » sur le site (aller simple, 1 adulte) : ${offers.map(o => `${o.title} ${o.price} €`).join(' · ')}` : '',
+    empty ? `Le site Air Algérie n'affiche aucune offre « à partir de » en ce moment. Pour un vrai prix, dis « cherche-moi le prix pour la famille ».` : offers.length ? `Prix « à partir de » sur le site (aller simple, 1 adulte) : ${offers.map(o => `${o.title} ${o.price} €`).join(' · ')}` : '',
   ].filter(Boolean).join('\n\n');
 }

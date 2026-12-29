@@ -1,6 +1,6 @@
 import { kvGet, kvSet } from './app-store.js';
 
-// Taux de change DZD : officiel (open.er-api.com) + marché parallèle (« square », API communautaires
+// Taux de change DZD : officiel (open.er-api.com) + marché parallèle (« square », même relevé que l'or et le site,
 // ou taux saisi à la main par Kouider dans l'app). Utilisé par la page Devises et l'outil convert_currency.
 
 const MANUAL_KEY = 'dzaryx:parallel_rate_manual';
@@ -37,51 +37,36 @@ export async function fetchOfficialRates(): Promise<RatesResult['official'] | nu
   } catch { return null; }
 }
 
+/** 29/12 : les deux API d'avant (dinarco, algerie360) n'existent plus → « pas de taux » alors que Dzaryx relève le square 3 fois par jour
+ *  (gold.ts → dual-price.ts, taux vérifié, jamais plus vieux que 10 jours). Une seule source partout. */
 export async function fetchParallelRate(): Promise<RatesResult['parallel']> {
-  // Try dinarco.app API (Algerian community app)
   try {
-    const res = await fetch('https://api.dinarco.app/api/v1/rates', {
-      headers: { 'Accept': 'application/json', 'User-Agent': 'Mozilla/5.0' },
-      signal: AbortSignal.timeout(5000),
-    });
-    if (res.ok) {
-      const data = await res.json() as { EUR?: { parallel?: number }; USD?: { parallel?: number } };
-      const eur = data.EUR?.parallel;
-      const usd = data.USD?.parallel;
-      if (eur && eur > 100) {
-        return { eur_to_dzd: eur, usd_to_dzd: usd ?? null, source: 'dinarco.app', updated_at: new Date().toISOString() };
-      }
-    }
-  } catch { /* fall through */ }
-
-  // Try alternative: algerie360 API (if available)
-  try {
-    const res = await fetch('https://api.algerie360.com/taux', {
-      headers: { 'Accept': 'application/json' },
-      signal: AbortSignal.timeout(5000),
-    });
-    if (res.ok) {
-      const data = await res.json() as { parallel_eur?: number; parallel_usd?: number };
-      if (data.parallel_eur && data.parallel_eur > 100) {
-        return { eur_to_dzd: data.parallel_eur, usd_to_dzd: data.parallel_usd ?? null, source: 'algerie360', updated_at: new Date().toISOString() };
-      }
-    }
-  } catch { /* fall through */ }
-
-  return null;
+    const m = await import('./dual-price.js');
+    // relecture sur internet si le relevé date : 6 s au plus, sinon le dernier relevé sûr
+    const late = new Promise<null>(r => { setTimeout(() => r(null), 6000).unref(); });
+    let sq = await Promise.race([m.squareRate(), late]);
+    if (!sq) { const last = await m.readSquare(); sq = m.goodRate(last) ? last : null; }
+    if (!sq) return null;
+    const usd = await import('./gold.js').then(g => g.lastUsdSquare()).catch(() => null);
+    return { eur_to_dzd: sq.eur, usd_to_dzd: usd, source: 'square, ExchangeDZ', updated_at: sq.at };
+  } catch { return null; }
 }
 
-/** Taux officiels + parallèles (auto, sinon le dernier taux saisi à la main, valable 7 jours). Cache 30 min. */
+/** Le taux saisi par Kouider passe devant pendant 24 h ; ensuite le relevé automatique reprend, et le sien reste en secours (7 jours). */
+export function pickParallel(auto: RatesResult['parallel'], manual: RatesResult['parallel'], now = Date.now()): RatesResult['parallel'] {
+  if (manual && (!auto || now - Date.parse(manual.updated_at) < 24 * 3_600_000)) return manual;
+  return auto;
+}
+
+/** Taux officiels + parallèles (voir pickParallel). Cache 30 min. */
 export async function getRates(): Promise<RatesResult | null> {
   if (cache && Date.now() - cache.at < CACHE_MS) return cache.value;
   const [official, auto] = await Promise.all([fetchOfficialRates(), fetchParallelRate()]);
   if (!official) return null;
-  let parallel = auto;
-  if (!parallel) {
-    const raw = await kvGet(MANUAL_KEY).catch(() => null);
-    if (raw) { try { parallel = JSON.parse(raw) as RatesResult['parallel']; } catch { /* ignore */ } }
-  }
-  const value: RatesResult = { official, parallel };
+  let manual: RatesResult['parallel'] = null;
+  const raw = await kvGet(MANUAL_KEY).catch(() => null);
+  if (raw) { try { manual = JSON.parse(raw) as RatesResult['parallel']; } catch { /* ignore */ } }
+  const value: RatesResult = { official, parallel: pickParallel(auto, manual) };
   cache = { at: Date.now(), value };
   return value;
 }

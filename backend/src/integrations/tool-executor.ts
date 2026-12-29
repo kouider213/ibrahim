@@ -1675,17 +1675,7 @@ async function getWeather(input: Record<string, unknown>): Promise<string> {
 }
 
 async function getNews(input: Record<string, unknown>): Promise<string> {
-  const source = (input['source'] as string) || 'algerie';
-  try {
-    const query   = source === 'monde' ? 'actualités monde today' : 'actualités Algérie aujourd\'hui';
-    const encoded = encodeURIComponent(query);
-    const resp    = await axios.get(`https://news.google.com/rss/search?q=${encoded}&hl=fr&gl=DZ&ceid=DZ:fr`, { timeout: 8000 });
-    const items   = (resp.data as string).match(/<title>(.*?)<\/title>/g)?.slice(1, 8) ?? [];
-    const titles  = items.map(t => t.replace(/<\/?title>/g, '').trim());
-    return titles.length ? `📰 Actualités (${source}):\n${titles.map((t, i) => `${i + 1}. ${t}`).join('\n')}` : 'Aucune actualité trouvée.';
-  } catch {
-    return 'Impossible de récupérer les actualités.';
-  }
+  return (await import('./actus.js')).getActus(String(input['source'] ?? 'algerie'));
 }
 
 async function githubReadFile(input: Record<string, unknown>): Promise<string> {

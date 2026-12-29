@@ -57,9 +57,18 @@ function readTools(): Array<[string, string, Record<string, unknown>]> {
     ['Agenda Google', 'list_calendar_events', {}],
     ['Mails pro', 'list_emails', { max_results: 1 }],
     ['Météo', 'get_weather', { city: 'Oran' }],
+    // 29/12 : football fermé et taux du square absent depuis des semaines, actualités vieilles de 4 mois — personne ne l'a vu
+    ['Actualités du jour', 'get_news', { source: 'algerie' }],
+    ['Football', 'get_football', { team: 'MC Oran' }],
+    ['Taux de l\'euro', 'convert_currency', { amount: 100, from: 'EUR', to: 'DZD' }],
     ['Liste des outils', 'list_my_capabilities', { detail: false }],
   ];
 }
+
+const WEB_TOOLS = new Set(['get_news', 'get_football', 'convert_currency']);
+/** Réponse polie mais vide = source internet cassée. */
+export const webToolDown = (tool: string, out: string): boolean => WEB_TOOLS.has(tool)
+  && /^Impossible de récupérer|^Aucune actualité|base de football gratuite ne répond pas|pas de taux disponible/m.test(out.replace(/• Marché parallèle : /, '') );
 
 /**
  * Délai de réponse de la veille (10/11) : temps entre un message de Kouider et ma réponse, sur Telegram / app.
@@ -132,8 +141,10 @@ export async function runSelfTest(): Promise<SelfTestReport> {
 
   for (const [label, tool, input] of readTools()) {
     checks.push(await timed(label, async () => {
-      const out = await executeTool(tool, input, SID);
-      const bad = isToolFailureResult(out, tool) || /^❌|n'est pas activée|Il faut d'abord autoriser|reconnect/i.test(out);
+      let out = await executeTool(tool, input, SID);
+      const ko = (o: string) => isToolFailureResult(o, tool) || /^❌|n'est pas activée|Il faut d'abord autoriser|reconnect/i.test(o) || webToolDown(tool, o);
+      if (WEB_TOOLS.has(tool) && ko(out)) { await new Promise(r => setTimeout(r, 15_000)); out = await executeTool(tool, input, SID); }   // site gratuit : un raté passager n'est pas une panne
+      const bad = ko(out);
       return { ok: !bad, info: bad ? out.replace(/\s+/g, ' ').slice(0, 160) : 'OK' };
     }));
   }
@@ -256,6 +267,7 @@ export function remedy(name: string, info: string): string {
   if (/Tâches automatiques/.test(name)) return 'souvent un redémarrage de Railway au mauvais moment : elles repartent seules le lendemain. Si la même revient 3 jours de suite, vérifie le paiement Railway (page À PAYER)';
   if (/Vie privée/.test(name)) return 'colle dans Supabase (SQL Editor) le verrou que Claude Code t\'a préparé';
   if (/PC cloud/.test(name)) return VPS_REBOOT;
+  if (/Actualités du jour|Football|Taux de l'euro/.test(name)) return 'rien à faire de ton côté : le site gratuit que je lis a changé ou ne répond plus. Si ça reste rouge 3 jours, c\'est à noter pour une prochaine session de code';
   if (/Réservations|Parc|Disponibilités|Impayés|Retards|Dépenses|Papiers|Entretien|finances|Missions|Prospects|Mémoire/.test(name)) return 'c\'est lié à la base : relance « auto-test » dans 10 min ; si ça reste rouge, regarde supabase.com (quota / paiement)';
   if (/Agenda/i.test(name)) return 'dis-moi « reconnecte mon agenda »';
   if (/Gmail|Mail|Google/i.test(name)) return 'dis-moi « reconnecte mes mails »';
