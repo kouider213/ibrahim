@@ -8,7 +8,7 @@ import { kvGet, kvSet } from './app-store.js';
 import { runReadOnlyAgent } from './readonly-agent.js';
 import * as SIG from './client-signals.js';
 import * as HS from './human-style.js';
-import { correctionsHint, isTestChat, isTestOff, noteTestSent, testBrief, testIncoming, testMemory } from './client-test.js';
+import { correctionsHint, isTestChat, isTestOff, noteTestSent, rightNumber, testBrief, testIncoming, testMemory } from './client-test.js';
 import { asksPrivate, clientAge, dateState, hasDates, isGrief, isBookingRequest, isComplaint, isDelicate, justHello, notRental, talkTopic } from './client-signals.js';
 export { clientAge, hasDates };
 import { cloudEmit, isCloudPcOnline } from '../actions/handlers/cloudpc-relay.js';
@@ -58,7 +58,7 @@ async function nextPending(): Promise<string> {
   return '';
 }
 
-export interface WaChat { name: string; preview: string; unread: number; time: string; out?: boolean }
+export interface WaChat { name: string; preview: string; unread: number; time: string; out?: boolean; number?: string | null }
 interface Draft { chat: string; preview: string; draft: string; at: string }
 
 async function drafts(): Promise<Record<string, Draft>> {
@@ -285,7 +285,7 @@ async function handleWaNew(c: WaChat): Promise<void> {
   // Kouider (2026-10-16) : il faut LIRE le vrai message, tant pis si la discussion passe « lue » sur son téléphone.
   // L'aperçu de la liste ne montre que le dernier message — souvent NOTRE message d'accueil automatique.
   // 26/12 : Kouider joue le client depuis son WhatsApp privé → même chemin qu'un nouveau client, sans rien garder
-  const T = await isTestChat(name);
+  const T = await isTestChat(name) && await rightNumber(c.number);
   if (!T && await isTestOff(name)) return;
   const tell: typeof queueTelegramMessage = T ? (async () => undefined) as unknown as typeof queueTelegramMessage : queueTelegramMessage;   // 29/12 : tout se passe sur son WhatsApp, rien sur Telegram
   const proactive: typeof emitProactive = T ? (() => undefined) as unknown as typeof emitProactive : emitProactive;
@@ -514,7 +514,7 @@ async function handleWaNew(c: WaChat): Promise<void> {
   let failed = false;   // 28/12 : aucun cerveau n'a répondu → réponse écrite par le code (safe-reply.ts), jamais envoyée seule
   if (!askBot) try {
     const run = await runReadOnlyAgent(`Client WhatsApp « ${test ? test.persona.name || 'nouveau numéro' : name} » (${c.unread} message(s) non lu(s)).${msgs.some(m => m.me && !isAuto(m)) ? ' ⚠️ SUITE de conversation : FIK lui a déjà répondu (voir la discussion) — pas de re-présentation, pas de question déjà posée.' : ' Premier échange.'} Nouveau(x) message(s) du client :\n« ${preview} »`
-      + (convo ? `\n\nDiscussion récente (contexte) :\n${convo}` : '') + `\n\n${CL.langRule(preview || clientText)}${(await import('./safe-reply.js')).darijaModel(preview)}${QA.factsFor(preview)}${followUp ? '\n\nFIK vient de lui répondre (dernière ligne « FIK : ») : ne répète rien de ce qui y est, réponds seulement à ce qui reste.' : ''}` + (memCtx ? `\n\n${memCtx}` : ''),
+      + (convo ? `\n\nDiscussion récente (contexte) :\n${convo}` : '') + `\n\n${CL.langRule(preview || clientText)}${(await import('./safe-reply.js')).darijaModel(preview)}${forService ? (await import('./fik-services.js')).SERVICE_ONLY : QA.factsFor(preview)}${followUp ? '\n\nFIK vient de lui répondre (dernière ligne « FIK : ») : ne répète rien de ce qui y est, réponds seulement à ce qui reste.' : ''}` + (memCtx ? `\n\n${memCtx}` : ''),
       { system: `${ruleText(REPLY_SYSTEM)}\n\nCONDITIONS EXACTES DE FIK (24/11 : n'en cite aucune autre${anyDeposit() ? '' : ' — ex. il n\'y a AUCUNE caution'}) :\n${await import('./night-guard.js').then(m => m.exactConditions()).catch(() => '')}\n\nNOS VOITURES (prix du site ; ne les liste que s'il le demande) :\n${await import('./night-guard.js').then(m => m.fleetNoAvailability()).catch(() => '')}${prio?.rule ?? ''}\n\n${await import('./gestion-biens.js').then(m => m.grilleText()).catch(() => '')}\n\n${await import('./fik-services.js').then(m => m.serviceInfo(`${preview}\n${clientText.slice(-600)}`)).catch(() => '')}\n\n${await ND.noDispoRule(name)}${await import('./draft-edits.js').then(m => m.draftStyleHint()).catch(() => '')}${await correctionsHint()}${test?.how ? `\n\nPOUR CETTE RÉPONSE : ${test.how}` : ''}${await HS.clientStyle(preview || clientText)}`, sessionId: 'wa_web_draft', maxRounds: 1, client: true, maxTokens: 900 });
     const a = run.text.indexOf('{'), z = run.text.lastIndexOf('}');
     const o = JSON.parse(run.text.slice(a, z + 1)) as { summary?: string; reply?: string; kind?: string; translation?: string };

@@ -89,7 +89,7 @@ export async function ttDraft(it: TtItem, convo = '', extra = ''): Promise<strin
   if (HS.asksIfBot(it.text)) return HS.botAnswer(CL.detectClientLang(it.text));   // 28/12 : comme WhatsApp, honnête, jamais envoyé sans son oui
   const { runReadOnlyAgent } = await import('./readonly-agent.js');
   // Les conditions EXACTES dans le prompt (24/11 : sans elles, il a écrit « la caution est obligatoire » — FIK n'en demande aucune)
-  const cond = `${await import('./night-guard.js').then(m => m.exactConditions()).catch(() => '')}${(await import('./client-answers.js')).factsFor(it.text)}`;
+  const cond = `${await import('./night-guard.js').then(m => m.exactConditions()).catch(() => '')}${service ? (await import('./fik-services.js')).SERVICE_ONLY : (await import('./client-answers.js')).factsFor(it.text)}`;
   const B = await import('./client-brief.js'), priced = /^FIK\s*:.*\b25\b.*\b55\b/m.test(convo);
   // 28/12 : « vous faites l'importation de Golf ? » recevait « on vous confirme ce point » alors que c'est écrit sur le site
   const topic = extra ? undefined : (await import('./fik-services.js')).topicsOf(it.text).find(x => x !== 'location');

@@ -68,8 +68,8 @@ async function page(path: string): Promise<string> {
   const old = await kvGet(k).catch(() => null);
   if (old) return old;
   const t = await fetch(`${SITE}/${path}?moi=1`, { signal: AbortSignal.timeout(8_000) }).then(async r => (r.ok ? pageToText(await r.text()) : '')).catch(() => '');
-  if (t.length > 200) await kvSet(k, t.slice(0, 9000), 6 * 3600).catch(() => {});
-  return t;
+  if (t.length > 200) { await kvSet(k, t.slice(0, 9000), 6 * 3600).catch(() => {}); await kvSet(`services:last:${path}`, t.slice(0, 9000), 30 * 86_400).catch(() => {}); return t; }
+  return (await kvGet(`services:last:${path}`).catch(() => null)) ?? t;   // 29/12 : site injoignable → la dernière copie lue
 }
 async function online(t: Topic): Promise<string> {
   const table = t === 'achat' ? 'vehicles_for_sale' : t === 'immo' ? 'properties' : '';
@@ -111,6 +111,11 @@ export async function serviceInfo(text: string): Promise<string> {
   const age = topics.includes('import') ? ageFact(text) : '';
   return [CATALOGUE, ...parts, age].filter(Boolean).join('\n\n');
 }
+
+/** 29/12 : « il me faut quels papiers ? » d'un retour définitif recevait passeport + permis, les papiers de la LOCATION. */
+export const SERVICE_ONLY = `
+
+⚠️ CE CLIENT NE LOUE PAS DE VOITURE : il parle d'un autre service. Âge, papiers, acompte, prix et assurance des CONDITIONS DE LOCATION ne le concernent pas, n'en cite aucun. Réponds avec le DÉTAIL du service ; ce qui n'y est pas écrit, « on vous confirme ce point ». Si FIK a déjà posé une question dans la discussion, ne la repose pas : réponds seulement à ce qu'il vient de dire.`;
 
 // ── Jamais deux fois la même chose ──────────────────────────────────────────
 const words = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/https?:\S+/g, ' ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ').filter(w => w.length > 1);

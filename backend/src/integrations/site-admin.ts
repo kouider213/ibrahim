@@ -111,9 +111,11 @@ export async function siteAdminTool(input: R): Promise<string> {
     if (field === 'availability_mode') { const v = String(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); if (!/confirm|demande|reel|vrai/.test(v)) return '❌ disponibilite = « à confirmer » (le site dit « sur demande ») ou « réelle » (bouton Réserver direct).'; value = /confirm|demande/.test(v); }
     if (/^(maps_url|instagram|tiktok|facebook|logo_url)$/.test(field) && value !== '' && !/^https:\/\//.test(String(value))) return '❌ Il faut une adresse complète qui commence par https://. Rien n\'est changé.';
     if (field === 'email' && !/^\S+@\S+\.\S+$/.test(String(value))) return '❌ Cet email n\'est pas valable. Rien n\'est changé.';
-    const { error } = await supabase.from('site_settings').update({ [field]: value, updated_at: new Date().toISOString() }).eq('id', 1);
+    // 29/12 : adresse changée → le plan et l'itinéraire suivent (sinon ils menaient à l'ancienne agence)
+    const map = field === 'address' && value ? { maps_url: `https://maps.google.com/maps?q=${encodeURIComponent(String(value))}` } : {};
+    const { error } = await supabase.from('site_settings').update({ [field]: value, ...map, updated_at: new Date().toISOString() }).eq('id', 1);
     if (error) return `❌ ${error.message}`;
-    return `✅ Site mis à jour : ${String(input['field'])} = ${value === '' ? '(vidé)' : value === true ? 'à confirmer' : value === false ? 'réelle' : String(value)}. Visible sur fikconciergerie.com dans la minute.`;
+    return `✅ Site mis à jour : ${String(input['field'])} = ${value === '' ? '(vidé)' : value === true ? 'à confirmer' : value === false ? 'réelle' : String(value)}. ${'maps_url' in map ? 'La carte et l\'itinéraire suivent. ' : ''}Visible sur fikconciergerie.com dans la minute.`;
   }
 
   // ── Tous les textes du site (28/12) ─────────────────────────────────────

@@ -1,3 +1,10 @@
+## 29/12/2026 (midi) — Numéro de test réactif, CCR à jour, la carte suit l'agence
+- **WhatsApp** : la connexion de l'onglet est surveillée (rechargé dès qu'elle s'endort, sinon toutes les 10 min) et la liste est relue toutes les 8 s au lieu de 20.
+- **Numéro de test** : « #0 » suivi d'une question répond à la question ; plusieurs « #0 » d'affilée ne donnent qu'une réponse ; les codes ne valent que pour le vrai numéro enregistré.
+- **Clients qui importent, vendent ou rentrent définitivement** : plus jamais les papiers ni l'acompte de la location ; la page du service reste connue même si le site ne répond pas.
+- **Retour définitif (CCR)** : diesel exclu, 1,8 L maximum, accord du consulat avant l'achat (loi de finances 2026, art. 127).
+- **Adresse d'agence changée** (Telegram, app, admin) : la carte et l'itinéraire suivent toujours.
+
 ## 29/12/2026 (matin) — Âge minimum réservé à la location, mode malade plus juste
 - **Clients qui achètent, importent ou vendent** : la règle d'âge de la location ne leur est plus opposée (`talkTopic` suit le sujet de la discussion, WhatsApp et TikTok). Elle revient dès qu'ils demandent à louer ; les contournements restent refusés.
 - **« Vous vendez ou vous louez ? »** : vraie réponse, sans demander des dates d'abord ; « on revient vers vous » n'est plus répété.

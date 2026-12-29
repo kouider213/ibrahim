@@ -28,6 +28,12 @@ async function testChat(): Promise<string> {
 }
 export async function isTestChat(chat: string): Promise<boolean> { const c = await testChat(); return !!c && c.toLowerCase() === chat.trim().toLowerCase(); }
 
+/** 29/12 : les codes « #… » ne valent que pour SON numéro (app_kv wa:test_number), jamais pour un autre contact du même nom. Numéro illisible → le nom enregistré suffit. */
+export async function rightNumber(number?: string | null): Promise<boolean> {
+  const want = String(await kvGet('wa:test_number').catch(() => null) ?? '').replace(/\D/g, ''), got = String(number ?? '').replace(/\D/g, '');
+  return !want || !got || want.slice(-9) === got.slice(-9);
+}
+
 /** Numéro de test arrêté : ses messages ne sont ni un client, ni son style d'écriture. */
 export async function isTestOff(chat: string): Promise<boolean> { return !(await testChat()) && ((await kvGet(NAME).catch(() => null)) || 'Dak').toLowerCase() === chat.trim().toLowerCase(); }
 
@@ -132,7 +138,9 @@ export async function testCommand(message: string, chat: string): Promise<Turn |
     m.msgs = m.msgs.slice(0, j + 1);
     return { run: { text: asked, how: `${how}${old ? `\nTa réponse d'avant, à améliorer : « ${old.slice(0, 700)} »` : ''}` } };
   };
-  if (/^(?:0|zero|reset|recommence|oublie)$/.test(cmd)) { await forgetTest(chat); return { say: '🔄 J\'ai tout oublié. Écris-moi comme un nouveau client.' }; }
+  if (/^(?:0|zero|reset|recommence|oublie)$/.test(cmd)) { await forgetTest(chat);
+    // 29/12 Kouider : « #0 Je cherche un golf en Europe » → le code ET sa question (la question était perdue)
+    return arg.length > 1 ? { run: { text: [arg] } } : { say: '🔄 J\'ai tout oublié. Écris-moi comme un nouveau client.' }; }
   if (/^\d+$/.test(cmd)) return play(Number(cmd));
   if (cmd === 'suite') return play((m.scen % 100) + 1);
   if (cmd === 'hasard') return play(1 + Math.floor(Math.random() * 100));
@@ -150,7 +158,7 @@ export async function testCommand(message: string, chat: string): Promise<Turn |
   }
   if (cmd === 'notes' || cmd === 'consignes') return { say: await listRules() };
   if (cmd === 'efface') { const t = await dropCorrection(Number(arg)); return { say: t ? `🗑️ Consigne retirée : « ${t} »` : 'Donne le numéro de la consigne : « #efface 2 ». « #notes » les montre.' }; }
-  if (PH[cmd]) { m.persona.phase = PH[cmd]!; await saveMem(m); return { say: `🎭 Tu es ${PH_FR[PH[cmd]!]}${m.persona.phase === 'nouveau' ? '. « #0 » efface aussi la discussion' : ''}. Écris-moi.` }; }
+  if (PH[cmd]) { m.persona.phase = PH[cmd]!; await saveMem(m); if (arg.length > 1) return { run: { text: [arg] } }; return { say: `🎭 Tu es ${PH_FR[PH[cmd]!]}${m.persona.phase === 'nouveau' ? '. « #0 » efface aussi la discussion' : ''}. Écris-moi.` }; }
   if (cmd === 'age') { const n = Number(/\d{2}/.exec(arg)?.[0]); if (!n) return { say: 'Exemple : #age 41' }; m.persona.age = n; await saveMem(m); return { say: `🎭 Je sais que tu as ${n} ans.` }; }
   if (cmd === 'prenom' || cmd === 'nom') { m.persona.name = arg.slice(0, 40); await saveMem(m); return { say: `🎭 Tu t'appelles ${m.persona.name || '…'}.` }; }
   if (cmd === 'voiture') { m.persona.car = arg.slice(0, 40); await saveMem(m); return { say: `🎭 Ta voiture : ${m.persona.car || '…'}.` }; }
@@ -171,7 +179,8 @@ export async function testIncoming(chat: string, shown: TMsg[], unread: number, 
   const fresh = newOnes(shown, m.last, unread); if (!fresh.length) return null;
   m.last = fresh[fresh.length - 1]!; await saveMem(m);
   let texts: string[] = [], how = '';
-  for (const f of fresh) {
+  const zero = /^\s*[#/]\s*(?:0|z[ée]ro|reset|recommence|oublie)\b/i, from = fresh.map(f => zero.test(f)).lastIndexOf(true);   // plusieurs « #0 » d'affilée = un seul compte
+  for (const f of fresh.slice(Math.max(0, from))) {
     const t = await testCommand(f, chat);
     if (!t) { texts.push(f); continue; }
     texts = []; how = '';   // une commande annule ce qui précède dans la même rafale

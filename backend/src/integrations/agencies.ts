@@ -160,8 +160,9 @@ export async function generalEdit(b: Record<string, unknown>): Promise<void> {
 }
 const FIELDS = ['city', 'city_ar', 'city_en', 'city_es', 'airport', 'airport_ar', 'airport_en', 'airport_es', 'iata', 'address', 'maps_url', 'whatsapp', 'phone', 'email', 'court', 'manager', 'manager_phone', 'notes'] as const;
 export const agencyEdit = (id: string, b: Record<string, unknown>): Promise<Draft> => change(async s => {
-  const a = must(s, id), before = a.country;
+  const a = must(s, id), before = a.country, moved = typeof b['address'] === 'string' && b['address'].trim() !== a.address, sameMap = typeof b['maps_url'] !== 'string' || b['maps_url'].trim() === a.maps_url;
   for (const f of FIELDS) if (typeof b[f] === 'string') (a as unknown as Record<string, unknown>)[f] = b[f];
+  if (moved && sameMap) a.maps_url = '';   // 29/12 : nouvelle adresse sans nouveau lien → la carte suit l'adresse, jamais l'ancien lien
   if (typeof b['airport'] === 'string' && !('airport_ar' in b)) {   // aéroport changé → ses autres langues suivent (connu) ou reprennent le même nom
     const k = PRESETS.find(p => p.city === String(b['airport']).trim() || p.airport === String(b['airport']).trim()), same = k?.city === String(b['airport']).trim();
     Object.assign(a, { airport_ar: (same ? k?.city_ar : k?.airport_ar) ?? b['airport'], airport_en: (same ? k?.city_en : k?.airport_en) ?? b['airport'], airport_es: (same ? k?.city_es : k?.airport_es) ?? b['airport'], ...(k && typeof b['iata'] !== 'string' ? { iata: k.iata } : {}) });

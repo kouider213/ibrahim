@@ -37,6 +37,7 @@ for (const [want, ...m] of [
   ['', 'j\'ai 24 ans'], ['', 'un pack voiture et appartement', '29 ans'], ['', 'Bonjour, vous vendez des voitures ou vous louez seulement ?'], ['', 'voiture pour un mariage', '27 ans'],
 ] as string[][]) assert.equal(talkTopic(m) ?? '', want, m.join(' | '));
 assert.ok(asksPrivate('votre patron il gagne combien dessus ?')); assert.ok(!asksPrivate('le patron est là ?')); assert.ok(notRental('vous vendez des voitures ?'));
+{ const all = ['Je rentre définitivement en Algérie avec ma voiture', 'il me faut quels papiers ?']; assert.doesNotMatch(safeReply({ message: all[1]!, all: all.join('\n'), already: true }), /passeport|permis/i); assert.match(safeReply({ message: 'il me faut quels papiers pour louer une voiture ?' }), /passeport/i); }
 
 // 3. les 100 situations : une réponse à chacune, jamais de dispo promise, jamais rien de privé, jamais un mot marocain
 assert.equal(SCENARIOS.length, 100); assert.deepEqual([...new Set(SCENARIOS.map(s => s.theme))], [...THEMES]);

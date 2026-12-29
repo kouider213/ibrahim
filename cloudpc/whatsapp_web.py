@@ -22,7 +22,8 @@ from cdp import Page, cdp_json
 log = logging.getLogger('cloudpc.wa')
 URL = 'https://web.whatsapp.com/'
 LOCK = asyncio.Lock()          # un seul acteur à la fois dans l'onglet WhatsApp
-RELOAD_EVERY = 30 * 60        # anti-gel de l'onglet (04/12)
+RELOAD_EVERY = 10 * 60        # anti-gel de l'onglet (04/12 : 30 min ; 29/12 : 10 min, « #0 » resté 2 min sans réponse)
+LOOP = 8                       # secondes entre deux regards sur la liste (29/12 : 20 avant)
 # Pendant une connexion (30 min après une demande de code) : chaque nouveau code affiché → Telegram (il change souvent)
 LINK_FLAG = Path(os.environ.get('CLOUDPC_DATA', '/root/cloudpc-data')) / 'wa_link_until'
 # 26/12 : numéro relié + heure du dernier CHANGEMENT de numéro (les discussions se remplissent pendant quelques minutes)
@@ -56,6 +57,32 @@ JS_CHATS = r"""(() => {
     return { name, preview, unread: n, time, out };
   }).filter(c => c.name);
 })()"""
+
+# 29/12 : l'onglet peut s'endormir sans le dire. État réel de la connexion + dernier message connu de WhatsApp qui manque à l'écran.
+JS_ALIVE = r"""(() => {
+  const o = { state: null, late: false };
+  try { o.state = window.require('WAWebSocketModel').Socket.state || null; } catch (e) { return o; }
+  try {
+    const C = window.require('WAWebChatCollection').ChatCollection, all = (C.getModelsArray ? C.getModelsArray() : C._models) || [];
+    const top = all.filter(c => c.t && !c.archive).sort((a, b) => b.t - a.t)[0], d = top && new Date(top.t * 1000);
+    if (d && d.toDateString() === new Date().toDateString()) {
+      const hm = [d.getHours(), d.getMinutes()].map(n => String(n).padStart(2, '0')).join(':');
+      const shown = [...((document.querySelector('#pane-side') || {}).innerText || '').matchAll(/^\s*(\d{1,2}:\d{2})\s*$/gm)].map(m => m[1].padStart(5, '0'));
+      o.late = !shown.some(x => x >= hm);
+    }
+  } catch (e) {}
+  return o;
+})()"""
+# Vrai numéro derrière un nom de la liste (les codes de test ne valent que pour UN numéro)
+JS_NUMBER = r"""((name) => {
+  try {
+    const C = window.require('WAWebChatCollection').ChatCollection, all = (C.getModelsArray ? C.getModelsArray() : C._models) || [];
+    const c = all.filter(c => !c.isGroup && (c.name || c.formattedTitle || (c.contact && c.contact.name)) === name).sort((a, b) => (b.t || 0) - (a.t || 0))[0];
+    if (!c) return null;
+    const pn = c.contact && c.contact.phoneNumber, id = pn ? (pn._serialized || pn.user || '') : ((c.id && c.id._serialized) || '');
+    return /@lid$/.test(id) ? null : (String(id).split('@')[0].replace(/\D/g, '') || null);
+  } catch (e) { return null; }
+})"""
 
 JS_MESSAGES = r"""((max) => {
   const main = document.querySelector('#main');
@@ -1075,11 +1102,12 @@ async def watch(emit) -> None:
     was_logged = was_number = None
     last_code = None
     last_reload = time.time()
+    asleep = 0
     while True:
         try:
             # 04/12 : l'onglet est resté FIGÉ du 26/11 au 04/12 (connecté, mais plus aucun nouveau message ni nos réponses du téléphone)
             # → rechargé toutes les 30 min quand personne ne l'utilise ; on attend que la liste revienne (pas de faux « déconnecté »).
-            if not LOCK.locked() and not _linking() and was_logged and time.time() - last_reload > RELOAD_EVERY:
+            if not LOCK.locked() and not _linking() and was_logged and time.time() - last_reload > (60 if asleep >= 3 else RELOAD_EVERY):
                 async with LOCK:
                     async with await _page(front=False) as p:
                         await p.call('Page.reload', {'ignoreCache': False})
@@ -1089,7 +1117,8 @@ async def watch(emit) -> None:
                                 break
                         await asyncio.sleep(8)   # la liste se remplit
                 last_reload = time.time()
-                log.info('onglet WhatsApp rechargé (anti-gel)')
+                log.info('onglet WhatsApp rechargé (%s)', 'connexion endormie' if asleep >= 3 else 'anti-gel')
+                asleep = 0
             if not LOCK.locked():
                 async with await _page(front=False) as p:
                     s = await p.js(JS_STATE)
@@ -1103,6 +1132,14 @@ async def watch(emit) -> None:
                         was_logged = logged
                         was_number = number or was_number
                     chats = await p.js(JS_CHATS) if logged else None
+                    alive = await p.js(JS_ALIVE) if logged else {}
+                    bad = bool(alive.get('late')) or (alive.get('state') or 'CONNECTED') != 'CONNECTED'
+                    asleep = asleep + 1 if bad else 0
+                    if asleep == 3:
+                        log.info('WhatsApp endormi : %s', alive)
+                    for c in chats or []:
+                        if (c['unread'] or (seen.get(c['name']) or '|').split('|', 1)[-1] != c['preview']) and not first and not re.fullmatch(r'\+?[\d\s().-]{8,}', c['name']):
+                            c['number'] = await p.js(f'({JS_NUMBER})({json.dumps(c["name"])})')
                     if not logged and _linking():
                         code = _shown_code(await p.js('document.body.innerText'))
                         if code and code != last_code:
@@ -1132,4 +1169,4 @@ async def watch(emit) -> None:
                     first = syncing
         except Exception as e:  # onglet rechargé, Chrome relancé… on réessaie au tour suivant
             log.warning('watch: %s', e)
-        await asyncio.sleep(5 if _linking() else 20)
+        await asyncio.sleep(5 if _linking() else LOOP)

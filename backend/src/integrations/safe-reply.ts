@@ -5,7 +5,7 @@
  */
 import { askDatesAge, detectClientLang, type ClientLang } from './client-lang.js';
 import { answerQuestions } from './client-answers.js';
-import { asksPrivate, dateState, isComplaint, isDelicate, isGrief, isStranded } from './client-signals.js';
+import { asksPrivate, dateState, isComplaint, isDelicate, isGrief, isStranded, talkTopic } from './client-signals.js';
 import { checkingText } from './no-dispo.js';
 import { topicsOf, type Topic } from './fik-services.js';
 import { matchHello } from './human-style.js';
@@ -117,7 +117,8 @@ export function safeReply(i: SafeInput): string {
   const sp = SPECIAL.find(([is]) => is(i.message, !!i.brief && ['avant', 'pendant', 'apres'].includes(i.brief.phase))); if (sp) return [...out, sp[1][l]].join('\n');
   if (isDelicate(i.message) || (i.brief?.phase === 'pendant' && /voyant|\bpanne|batterie|pneu|crev|d[ée]marre|fum[ée]e|frein|remorqu|breakdown|flat tyre|warning light|ضو|خسرت/i.test(i.message))) return [...out, T.urgent[l]].join('\n');
   if (isComplaint(i.message)) return [...out, T.sorry[l]].join('\n');
-  const facts = answerQuestions(i.message, lang, 2).lines; out.push(...facts);
+  const service = talkTopic(said.split('\n')) === 'service';   // 29/12 : les réponses de location ne vont pas à un acheteur ou un retour CCR
+  const facts = service ? [] : answerQuestions(i.message, lang, 2).lines; out.push(...facts);
   const topics = topicsOf(i.message), svc = topics.filter((t): t is Exclude<Topic, 'location'> => t !== 'location').slice(0, 2);
   const inRental = i.brief && ['avant', 'pendant', 'apres'].includes(i.brief.phase);
   if (svc.length) {
@@ -125,7 +126,7 @@ export function safeReply(i: SafeInput): string {
     // il a déjà donné des précisions (budget, année, dates) → on ne les lui redemande pas
     out.push(/(?<![\p{L}\d])\d{2,}(?!\p{L})/u.test(i.message) || svc.length > 1 ? T.next[l] : SAY[svc[0]!][l][1]);
   } else if (inRental) { if (!facts.length) out.push(T.look[l]); }
-  else if (topics.includes('location') || dateState(said) !== 'none') {
+  else if (!service && (topics.includes('location') || dateState(said) !== 'none')) {
     const age = i.age ?? i.brief?.age ?? null, full = dateState(said) === 'full';
     out.push(full && age !== null ? checkingText(lang, said) : full ? ASK_AGE[l] : age !== null ? ASK_DATES[l] : askDatesAge(lang));
   } else if (!facts.length) out.push(T.look[l]);

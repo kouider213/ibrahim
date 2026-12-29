@@ -68,6 +68,10 @@ async function main() {
   await A.agencyCar('c2', 'barcelone', true); assert.deepEqual(content()['agencies'], { list: [], cars: {}, hidden: ['c2'] }); assert.ok(isHidden('c2')); assert.ok(!isOran('c2')); assert.equal((await A.agenciesView()).cars.find(c => c.id === 'c2')!.hidden, true);
   await A.agencyCar('c2', 'barcelone', false); assert.equal(content()['agencies'], undefined); assert.ok(!isHidden('c2'));
   await bad(A.agencyOpen('barcelone'), /Adresse.*Personne.*Tribunal.*assurance.*contrat.*société/i);
+  { const mapOf = async () => (await A.agenciesView()).list.find(x => x.id === 'barcelone')!; const was = await mapOf();
+    await A.agencyEdit('barcelone', { address: 'Carrer Test 1', maps_url: 'https://maps.app.goo.gl/abc' }); assert.match((await mapOf()).maps_url, /abc/);
+    await A.agencyEdit('barcelone', { address: 'Carrer Test 2', maps_url: 'https://maps.app.goo.gl/abc' }); assert.equal((await mapOf()).maps_url, '', 'nouvelle adresse : jamais l\'ancienne carte');
+    await A.agencyEdit('barcelone', { address: was.address, maps_url: was.maps_url }); }
   await bad(A.agencyEdit('barcelone', { maps_url: 'javascript:x' }), /https/); await bad(A.agencyEdit('barcelone', { min_age: 12 }), /18 et 80/);
   await A.agencyEdit('barcelone', { address: 'Calle Ejemplo 1, 08001 Barcelona', manager: 'Privé Test', manager_phone: '+34 600 000 000', court: 'los juzgados de Barcelona', min_age: 28, notes: 'secret', checks: { promises: true, conditions: true, insurance: true, contract: true } });
   await bad(A.agencyOpen('barcelone'), /société/); await A.agencyEdit('barcelone', { checks: { company: true } });

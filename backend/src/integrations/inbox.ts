@@ -205,15 +205,16 @@ async function freshDraft(it: InboxItem, how = ''): Promise<string> {
   if (it.kind === 'ttc') return (await import('./tiktok-web.js')).ttDraft({ kind: 'comment', name: it.name, text: it.text });
   const wa = await import('./whatsapp-web.js');
   const age = wa.clientAge(it.text);
-  if (age !== null && age < minAgeAny()) return wa.declineText(wa.readyLang(it.text));
   const convo = await convoOf(it);
+  const service = (await import('./client-signals.js')).talkTopic([...convo.split('\n').filter(l => l && !/^FIK\b/.test(l)), it.text]) === 'service';   // 29/12 : les 35 ans et les papiers ne valent que pour louer
+  if (age !== null && age < minAgeAny() && !service) return wa.declineText(wa.readyLang(it.text));
   const cond = await import('./night-guard.js').then(m => m.exactConditions()).catch(() => '');
   const prio = await import('./priority-referral.js').then(m => m.findPriority(it.name).then(p => p ? m.priorityRule(p) : '')).catch(() => '');
   const system = `Tu prépares la réponse ${it.kind === 'lead' ? 'WhatsApp à une demande reçue sur le site' : 'WhatsApp'} de FIK Conciergerie (location de voitures${openAgencies().length ? ' dans plusieurs villes : celle du client décide de l\'aéroport et des conditions' : ' à Oran, départ et retour à l\'aéroport d\'Oran'}). Kouider la relira avant envoi.
 Court (1 à 3 phrases), chaleureux, ne redemande jamais ce que le client a déjà donné. ${CL.langRule(it.text)}
 Demande de location sans dates ou sans âge du conducteur → demande-les (${minAgeFor()} ans minimum). Pas de prix inventé.
 CONDITIONS EXACTES (n'en cite aucune autre${anyDeposit() ? '' : ', il n\'y a AUCUNE caution'}) :
-${cond}${prio}${(await import('./client-answers.js')).factsFor(it.text)}
+${cond}${prio}${service ? `${await import('./fik-services.js').then(async m => `\n\n${await m.serviceInfo(`${it.text}\n${convo.slice(-600)}`)}${m.SERVICE_ONLY}`).catch(() => '')}` : (await import('./client-answers.js')).factsFor(it.text)}
 ${await ND.noDispoRule(it.chat ?? it.name)}
 Ne cite jamais Houari ni la Belgique. Réponds UNIQUEMENT avec le texte du message.${how ? `\nCONSIGNE DE KOUIDER : ${how}` : ''}`;
   const { runReadOnlyAgent } = await import('./readonly-agent.js');

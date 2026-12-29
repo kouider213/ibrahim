@@ -185,7 +185,7 @@ export interface AdIn { moteur?: unknown; carburant?: unknown; mise_en_circulati
 export function checkAd(b: AdIn, today: string): { ok: boolean | null; lines: string[]; limit: string | null } {
   const no: string[] = [], ask: string[] = [], good: string[] = [], ccr = b.regime === 'ccr', fuel = S(b.carburant).toLowerCase() || (b.moteur === 'electrique' ? 'électrique' : '');
   if (!ccr && !law().open) no.push("L'importation par un particulier est suspendue en ce moment");
-  if (!law().diesel && /diesel|gasoil|gazole/.test(fuel)) (ccr ? ask : no).push(ccr ? 'Diesel avec un CCR : à faire confirmer par le consulat et la douane' : 'Diesel : refusé pour les moins de 3 ans');
+  if (!law().diesel && /diesel|gasoil|gazole/.test(fuel)) no.push(ccr ? 'Diesel : exclu, même avec un CCR (loi de finances 2026)' : 'Diesel : refusé pour les moins de 3 ans');
   else if (fuel) good.push(`Carburant accepté (${fuel})`); else ask.push('le carburant');
   const reg = isoDate(b.mise_en_circulation), at = isoDate(b.date_arrivee), limit = reg ? ageLimit({ ...empty(), firstReg: reg, regime: ccr ? 'ccr' : 'moins3' }) : null;
   if (!limit) ask.push('la date de première immatriculation (jour, mois, année)');
@@ -195,11 +195,14 @@ export function checkAd(b: AdIn, today: string): { ok: boolean | null; lines: st
     else if (left < (at ? 21 : 120)) ask.push(`Limite d'âge le ${fr(limit)} : ${left} jours, c'est court avec le bateau et la douane`);
     else good.push(`Âge bon jusqu'au ${fr(limit)} (${left} jours)`);
   }
+  if (ccr) {   // 29/12 : loi de finances 2026, art. 127
+    if (b.moteur === 'gros') no.push('Moteur de plus de 1,8 L : exclu avec un CCR'); else if (b.moteur) good.push('Moteur accepté avec un CCR (1,8 L maximum)'); else ask.push('la taille du moteur (1,8 L maximum avec un CCR)');
+  }
   if (!ccr) {
     if (b.resident === false) no.push('Le client ne réside pas en Algérie : seulement avec un retour définitif (CCR)'); else if (b.resident !== true) ask.push("s'il réside en Algérie");
     if (b.pas_importe_3ans === false) no.push(`Il a déjà importé une voiture depuis moins de ${law().every} ans`); else if (b.pas_importe_3ans !== true) ask.push("s'il a déjà importé depuis 3 ans");
   }
-  return { ok: no.length ? false : ask.length ? null : true, limit, lines: [...no.map(x => `🔴 ${x}`), ...ask.map(x => `🟠 À vérifier : ${x}`), ...good.map(x => `🟢 ${x}`)] };
+  return { ok: no.length ? false : ask.length ? null : true, limit, lines: [...no.map(x => `🔴 ${x}`), ...ask.map(x => `🟠 À vérifier : ${x}`), ...good.map(x => `🟢 ${x}`), ...(ccr ? ["ℹ️ CCR : 3 ans de résidence à l'étranger, jamais utilisé avant, et l'accord du consulat AVANT d'acheter"] : [])] };
 }
 export interface QuoteLine { label: string; amount: number; currency: string }
 /** Lignes du devis client : la douane au taux OFFICIEL, arrondie au-dessus. Jamais le square ni nos coûts. */
