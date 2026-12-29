@@ -3,7 +3,7 @@ import assert from 'assert';
 const real = globalThis.fetch; const writes: string[] = [];
 globalThis.fetch = (async (u: Parameters<typeof fetch>[0], i?: RequestInit) => {
   const m = (i?.method ?? 'GET').toUpperCase(), url = String(u instanceof Request ? u.url : u);
-  if (/supabase\.co\/rest/.test(url) && !['GET', 'HEAD'].includes(m)) { writes.push(`${m} ${url.split('?')[0]}`); return new Response('[]', { status: 200, headers: { 'content-type': 'application/json' } }); }
+  if (/supabase\.co\/rest/.test(url) && !['GET', 'HEAD'].includes(m)) { if (!/"key":"(?:wa|tt):demandes"/.test(String(i?.body ?? ''))) writes.push(`${m} ${url.split('?')[0]}`); /* 29/12 : sauf le rangement normal des demandes de plus de 30 jours */ return new Response('[]', { status: 200, headers: { 'content-type': 'application/json' } }); }
   return real(u, i);
 }) as typeof fetch;
 async function main() {

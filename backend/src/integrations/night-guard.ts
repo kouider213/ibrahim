@@ -175,7 +175,7 @@ export async function draftNightReply(chat: string, said: string, convo: string)
     } catch (err) { console.warn('[night-guard]', err instanceof Error ? err.message : err); }
   }
   if (reply && !CL.replyMatches(lang, reply)) reply = await CL.rewriteInLang(reply, lang).catch(() => reply);   // 26/11 langue du client
-  if (reply) reply = HS.fixSalam(HS.humanize(reply), said);
+  if (reply) reply = HS.fixSalam(HS.vouvoie(HS.humanize(reply), said), said);
   const brief = reply ? await import('./client-memory.js').then(m => m.clientBrief('wa', chat)).catch(() => null) : null;
   if (reply) { const B = await import('./client-brief.js'); reply = B.dropInvented(brief ? B.dropKnownAsks(reply, brief) : reply, convo); }   // 29/12
   // Phrase interdite (dispo, réservation, « assistant IA ») : on retire la phrase, on garde la bonne partie de la réponse

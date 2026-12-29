@@ -1,3 +1,12 @@
+## 29/12/2026 (soir, 3) — Clients : 6 réponses corrigées, passage à 2027 vérifié
+- **Papiers de la voiture perdus ou volés** : traité comme une urgence (avant : « c'est pour louer, acheter ou importer ? »).
+- **« chhal lkraya »** (autre façon d'écrire « combien la location ») : compris du premier coup.
+- **Carte de crédit** : le client reçoit la vraie façon de payer, puis « on vous confirme » pour la carte.
+- **Vouvoiement** : si le client vouvoie, Dzaryx ne passe plus au « tu » (WhatsApp, TikTok, nuit). Si le client tutoie, rien ne change.
+- **Retard de vol** : la phrase n'est plus dite deux fois.
+- **Âge exact** avec une date de naissance complète, compté à 60 jours (avant : un an de trop dès le 1er janvier).
+- Tous les tests relancés à la date du 2 janvier 2027. 53 pages de l'app contrôlées avec des données inventées : aucun défaut.
+
 ## 29/12/2026 (soir, 2) — Clients : 15 conversations simulées de plus, 7 défauts corrigés
 - **Date de retour oubliée** : « du 15 février au 25 » puis « 41 ans » → Dzaryx redemandait le retour. Corrigé (français et darija).
 - **Langue** : un message court sans mot connu (« ¿y si cancelo? », « nkhales b dinar ») recevait du français ; on garde la langue de la discussion (WhatsApp et TikTok).

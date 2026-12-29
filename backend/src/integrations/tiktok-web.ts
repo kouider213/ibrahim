@@ -109,7 +109,7 @@ ${weDo}Réponds UNIQUEMENT avec le texte de la réponse, rien d'autre.${it.kind 
     : `${it.kind === 'dm' ? 'Message privé' : 'Commentaire'} TikTok de « ${it.name} » :\n« ${it.text.slice(0, 800)} »`, { system, sessionId: 'tt_draft', maxRounds: 1, maxTokens: 900, client: true }).catch(() => ({ text: '' }));
   let out = r.text.trim().replace(/^["«]\s*|\s*["»]$/g, '').slice(0, 700);
   if (out && it.text && !CL.replyMatches(lt, out)) out = await CL.rewriteInLang(out, lt).catch(() => out);   // 26/11 langue du client
-  if (out) out = HS.humanize(out);
+  if (out) out = HS.vouvoie(HS.humanize(out), `${said}\n${it.text}`);
   if (out && service) out = (await import('./fik-services.js')).importAgeSafe(out, `${said}\n${it.text}`);
   if (out && it.kind === 'dm') { const b = await import('./client-memory.js').then(m => m.clientBrief('tt', it.name)).catch(() => null); if (b) out = B.dropKnownAsks(out, { age: b.age, papers: false }); }   // 29/12
   if (out) {   // 29/12 : comme WhatsApp — rien d'inventé, jamais « assistant IA », jamais redire ce que FIK a déjà écrit ici

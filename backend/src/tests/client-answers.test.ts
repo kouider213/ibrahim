@@ -5,7 +5,9 @@ import { answerQuestions as A, addMissed as M, factsFor } from '../integrations/
 import * as D from '../integrations/no-dispo.js';
 import { dropRepeats as R } from '../integrations/fik-services.js';
 import { detectClientLang as L, otherLang } from '../integrations/client-lang.js';
-import { clientAge, dateState, isComplaint, isDelicate, justHello, isPraise } from '../integrations/client-signals.js';
+import { clientAge, dateState, isComplaint, isDelicate, justHello, isPraise, rentalAsked, unclearNeed } from '../integrations/client-signals.js';
+import { vouvoie } from '../integrations/human-style.js';
+import { birthDateAge } from '../integrations/whatsapp-web.js';
 import { cleanRules, useRulesForTest } from '../integrations/rental-rules.js';
 useRulesForTest(cleanRules({}));
 const t = (s: string) => A(s, L(s)).topics.sort().join();
@@ -78,4 +80,17 @@ for (const s of ['vom 14. bis 20. Januar', 'van 14 tot 20 januari', 'dal 14 al 2
 for (const s of ['le 14 janvier', 'le 14 janvier, retour à 14h', 'le 14 janvier pour 9 gens']) assert.equal(dateState(s), 'start', s);
 for (const [s, n] of [['ich bin 45', 45], ['ik ben 39', 39], ['ho 50 anni', 50], ['ich bin 45 Jahre alt', 45], ['tengo 42 años', 42], ['ik ben 14 dagen daar', null], ['mi hijo de 20 años', null], ['tenho 42 anos', 42]] as const) assert.equal(clientAge(s), n, s);
 assert.equal(justHello('Hallo, guten Tag'), true);
+// 29/12 (3) : papiers perdus = incident ; « lkraya » = louer ; le retard de vol dit une seule fois ; carte de crédit ; vouvoiement ; âge exact au 1er janvier
+for (const s of ['Bonjour, j ai perdu les papiers de la voiture', 'on m\'a volé la carte grise', 'I lost the car papers', 'day3et les papiers']) assert.equal(isDelicate(s), true, s);
+for (const s of ['il faut quels papiers ?', 'j\'envoie mes papiers', 'si je perds les papiers, on fait quoi ?']) assert.equal(isDelicate(s), false, s);
+for (const s of ['Salam, chhal lkraya ta3 Clio 10 jours ?', 'chhal lkra ta3 loto']) assert.equal(rentalAsked(s), true, s);
+assert.equal(unclearNeed('chhal ?'), 'price');
+{ const r = 'Pas de souci, donnez-nous votre numéro de vol et on vous attend à l\'arrivée !'; assert.equal(M(r, 'Mon vol a du retard, ça pose problème ?', 'fr'), r); }
+assert.equal(t('Do you accept credit card?'), 'paiement'); assert.match(A('Do you accept credit card?', 'en').lines[0]!, /cash.*we will confirm/i);
+assert.equal(vouvoie('Pour 20 jours, passe nous voir à l\'agence qu\'on regarde ce qu\'on peut faire pour toi !', 'vous pouvez me faire un prix ?'), 'Pour 20 jours, passez nous voir à l\'agence qu\'on regarde ce qu\'on peut faire pour vous !');
+for (const [a, b] of [['Tu peux nous donner tes dates ?', 'Vous pouvez nous donner vos dates ?'], ['Si tu veux, on t\'attend avec ta voiture.', 'Si vous voulez, on vous attend avec votre voiture.'], ['C\'est noté, t\'as quel âge ?', 'C\'est noté, vous avez quel âge ?'], ['Dis-nous quand tu arrives.', 'Dites-nous quand vous arrivez.']] as const) assert.equal(vouvoie(a, 'Bonjour, une voiture ?'), b);
+for (const s of ['On passe vous voir à l\'aéroport.', 'Quel est ton budget si tu grignotes ?', 'La voiture est prête, on vous attend.']) assert.equal(vouvoie(s, 'Bonjour'), s, s);   // rien à changer, ou verbe inconnu → phrase d'origine
+assert.equal(vouvoie('Tu peux nous donner tes dates ?', 'salut tu peux me faire un prix ?'), 'Tu peux nous donner tes dates ?');
+{ const f = (days: number) => { const x = new Date(Date.now() + days * 86_400_000); return `né le ${x.getDate()}/${x.getMonth() + 1}/${x.getFullYear() - 35}`; };   // il aura 35 ans dans … jours
+  for (const [d, n] of [[100, 34], [330, 34], [20, 35], [-5, 35], [-200, 35]] as const) assert.equal(birthDateAge(f(d)), n, `${d} j`); }
 console.log('✅ réponses aux questions + langues'); process.exit(0);

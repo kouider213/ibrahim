@@ -29,7 +29,7 @@ const RE: Record<Topic, RegExp> = {
   pack: /\bpacks?\b|s[ée]jour|voiture (?:et|\+|avec) (?:un |une )?(?:appart|logement|villa|h[ôo]tel)|jet ?ski/i,
   entreprise: /entreprise|soci[ée]t[ée]|\bnos [ée]quipes|d[ée]l[ée]gation|chauffeur|facturation|\bcompany\b/i,
   mariage: /mariage|cort[èe]ge|\b(?:l|el )?3ers\b|\bwedding\b|\bboda\b|عرس/i,
-  location: /\blou(?:er|e|ez)\b|\bbo[iî]te (?:auto|manu)|\bune automatique|\bvoitur\b|\bcar rental|\bpar jour\b|\b(?:à|a|pour) la journ[ée]e\b|\bper day\b|f(?:e| ?)nhar|\blocations?\b|\bkra\b|\bnekri|\brent\b|alquil|كراء|نكري/i,
+  location: /\blou(?:er|e|ez)\b|\bbo[iî]te (?:auto|manu)|\bune automatique|\bvoitur\b|\bcar rental|\bpar jour\b|\b(?:à|a|pour) la journ[ée]e\b|\bper day\b|f(?:e| ?)nhar|\blocations?\b|\bl?e?kra(?:ya)?\b|\bnekri|\brent\b|alquil|كراء|نكري/i,
 };
 const PAGE: Partial<Record<Topic, string>> = { import: 'importation-voiture-algerie', ccr: 'voiture-ccr-algerie', achat: 'vente-voitures', vendre: 'vente-voitures',
   immo: 'immo', proprio: 'proprietaires', pack: 'packs', entreprise: 'entreprises', mariage: 'location/voiture-mariage-oran' };

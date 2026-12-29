@@ -35,6 +35,24 @@ export function humanize(text: string): string {
   return t.length >= 12 ? t : src;
 }
 
+const TU = /(?<![a-zà-ÿ0-9'’-])(?:(?:tu|toi|ton|ta|tes|te)(?![a-zà-ÿ0-9])|t['’](?=[a-zà-ÿ]))|(?:^|[.!?,\n]\s*)(?:dis|donne|envoie|passe|appelle|regarde|viens)(?:[- ](?:nous|moi)| voir)/i;
+const VOUS: Record<string, string> = { es: 'êtes', as: 'avez', peux: 'pouvez', veux: 'voulez', dois: 'devez', viens: 'venez', fais: 'faites', vas: 'allez', sais: 'savez', prends: 'prenez', rends: 'rendez', reviens: 'revenez', dis: 'dites', auras: 'aurez', seras: 'serez', pourras: 'pourrez', voudras: 'voudrez', devras: 'devrez', feras: 'ferez', viendras: 'viendrez', pourrais: 'pourriez', voudrais: 'voudriez', aimerais: 'aimeriez', serais: 'seriez', aurais: 'auriez', choisis: 'choisissez', 'réserves': 'réservez', cherches: 'cherchez', arrives: 'arrivez', donnes: 'donnez', souhaites: 'souhaitez', envoies: 'envoyez', payes: 'payez', paies: 'payez', restes: 'restez', passes: 'passez', demandes: 'demandez', comptes: 'comptez', penses: 'pensez', 'préfères': 'préférez', gardes: 'gardez', loues: 'louez', confirmes: 'confirmez', conduis: 'conduisez' };
+const ORDER: Record<string, string> = { dis: 'dites', donne: 'donnez', envoie: 'envoyez', passe: 'passez', appelle: 'appelez', regarde: 'regardez', viens: 'venez' };
+/** 29/12 : « passe nous voir… pour toi » à un client qui vouvoie. Le client tutoie → on ne touche à rien ; un verbe inconnu → on garde la phrase d'origine (jamais « vous sera »). */
+export function vouvoie(reply: string, clientText: string): string {
+  if (detectClientLang(reply) !== 'fr' || !TU.test(reply) || TU.test(clientText.replace(/\bta3\w*/gi, ' '))) return reply;
+  const cap = (m: string, x: string) => /^[A-ZÀ-Ý]/.test(m) ? x.charAt(0).toUpperCase() + x.slice(1) : x, B = '(?<![a-zà-ÿ0-9\'’-])', E = '(?![a-zà-ÿ0-9])';
+  let bad = false;
+  const verb = (v: string) => VOUS[v.toLowerCase()] ?? (/[a-zà-ÿ]{3,}eras$/i.test(v) ? v.replace(/as$/i, 'ez') : (bad = true, v));
+  const t = reply
+    .replace(new RegExp(`${B}t['’](es|as|auras|aurais)${E}`, 'gi'), (m, v: string) => cap(m, `vous ${verb(v)}`))
+    .replace(new RegExp(`${B}tu (ne |n['’]|me |m['’]|nous |le |la |les |l['’]|y |en )?([a-zà-ÿ]+)${E}`, 'gi'), (m, p: string | undefined, v: string) => /^te$|^t$/i.test(v) ? (bad = true, m) : cap(m, `vous ${p ?? ''}${verb(v)}`))
+    .replace(new RegExp(`(^|[.!?,\\n]\\s*|\\bet |\\bou )(dis|donne|envoie|passe|appelle|regarde|viens)(?=[- ](?:nous|moi)${E}| voir)`, 'gi'), (_m, p: string, v: string) => p + cap(v, ORDER[v.toLowerCase()]!))
+    .replace(new RegExp(`${B}toi${E}`, 'gi'), m => cap(m, 'vous')).replace(new RegExp(`${B}(?:ton|ta)${E}`, 'gi'), m => cap(m, 'votre')).replace(new RegExp(`${B}tes${E}`, 'gi'), m => cap(m, 'vos'))
+    .replace(new RegExp(`${B}te${E}`, 'gi'), m => cap(m, 'vous')).replace(new RegExp(`${B}t['’](?=[a-zà-ÿ])`, 'gi'), m => cap(m, 'vous '));
+  return bad || new RegExp(`${B}tu${E}`, 'i').test(t) ? reply : t;
+}
+
 /** « Oualikoum salam » répond à un salam. S'il n'a pas dit salam (28/12) : « Salam » en darija, « Bonjour » sinon. */
 export function fixSalam(raw: string, clientText: string): string {
   const lang = detectClientLang(raw), clean = stripPrivate(raw, clientText, lang), reply = lang.startsWith('darija') ? oranais(clean) : clean;   // 28/12 : « 100 % oranais » sur WhatsApp, TikTok et la nuit

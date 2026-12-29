@@ -138,8 +138,9 @@ export function birthDateAge(text: string): number | null {
   // 10/12 : une date complète ne compte que si elle suit « né le / naissance / DDN » (avant : « permis du 12/06/2005 » = 21 ans → refus)
   const m = /(?:(?:^|[^a-zà-ÿ])n[ée]e?(?![a-zà-ÿ])|naissance|\bddn\b|مولود|الميلاد)\D{0,15}\b(\d{1,2})\s*[\/.-]\s*(\d{1,2})\s*[\/.-]\s*(19\d{2}|20\d{2})\b/i.exec(text) ?? /(?:n[ée]e?\s+(?:en|le)?|naissance)\D{0,15}(19\d{2})/i.exec(text);
   if (!m) return null;
-  const y = Number(m.length > 3 ? m[3] : m[1]);
-  const a = new Date().getFullYear() - y;
+  if (m.length <= 3) { const a = new Date().getFullYear() - Number(m[1]); return a >= 17 && a <= 95 ? a : null; }
+  // 29/12 : date complète → l'âge exact (au 1er janvier, né en décembre 1992 = 34 ans, pas 35), compté dans 60 jours : il l'aura au départ
+  const ref = new Date(Date.now() + 60 * 86_400_000), a = ref.getFullYear() - Number(m[3]) - (ref < new Date(ref.getFullYear(), Number(m[2]) - 1, Number(m[1])) ? 1 : 0);
   return a >= 17 && a <= 95 ? a : null;
 }
 const PROXY_RE = /mon\s+(p[èe]re|papa|fr[èe]re|oncle|cousin|ami|pote)|ma\s+(m[èe]re|maman|s(œ|oe)ur|femme|tante)|au\s+nom\s+d|son\s+(permis|nom|passeport|identit)|pour\s+quelqu.un|quelqu.un\s+d.autre|كي?\s*بابا|بويا|خويا|بابا|أبي|والدي/i;
@@ -584,7 +585,7 @@ async function handleWaNew(c: WaChat): Promise<void> {
   if (reply && !CL.replyMatches(said, reply)) reply = await CL.rewriteInLang(reply, said).catch(() => reply);
   // 26/11 Kouider : jamais « nos véhicules / c'est dispo » — lui-même doit demander à chaque fois (presque complet dès le 15/12)
   if (reply && ND.claimsAvailability(reply) && !(await ND.hasConfirmation(name).catch(() => false))) { console.log('[wa-web] dispo promise retirée:', reply.slice(0, 120)); reply = ND.withoutDispo(reply, said, clientText); }
-  if (reply) reply = HS.humanize(reply);
+  if (reply) reply = HS.vouvoie(HS.humanize(reply), clientText);
   if (reply && forService) reply = importAgeSafe(reply, clientText);
   if (reply) reply = HS.fixSalam(reply, clientText || preview);
   if (reply && !askBot) { const B = await import('./client-brief.js'); reply = B.dropInvented(brief ? B.dropKnownAsks(reply, brief) : reply, convo); }
