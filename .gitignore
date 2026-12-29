@@ -9,3 +9,13 @@ mobile/.env.local
 nexus/.deps_ok
 tgcall/voice-samples/
 tgcall/spool/
+pubmg/zitoun/depth.onnx
+pubmg/zitoun/ep*/img/
+pubmg/zitoun/ep*/clips/
+pubmg/zitoun/ep*/vo/
+pubmg/zitoun/ep*/test/
+pubmg/zitoun/ep*/f/
+pubmg/zitoun/ep*/out/
+pubmg/zitoun/ep*/*.mp4
+pubmg/zitoun/ep*/*.wav
+pubmg/zitoun/__pycache__/

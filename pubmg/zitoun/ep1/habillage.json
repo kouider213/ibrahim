@@ -1,0 +1,55 @@
+{
+"musique": "in/m_Desert_City.mp3",
+"stamps": [
+{
+"k": "2",
+"mot": "refusé",
+"t": "REFUSÉ",
+"s": "DIESEL",
+"c": "no",
+"z": 170
+},
+{
+"k": "3",
+"mot": "vieille",
+"t": "REFUSÉE",
+"s": "6 ANS",
+"c": "no",
+"z": 170,
+"r": 5
+},
+{
+"k": "4",
+"mot": "moins",
+"t": "−50 %",
+"s": "SUR LA DOUANE",
+"c": "ok",
+"z": 230,
+"y": 560
+},
+{
+"k": "5",
+"mot": "vérifié",
+"t": "PAPIERS VÉRIFIÉS",
+"s": "FIK CONCIERGERIE",
+"c": "ok",
+"z": 118,
+"y": 985
+},
+{
+"k": "6",
+"mot": "Oran",
+"fin": "tienne",
+"t": "ORAN",
+"s": "ARRIVÉ À",
+"c": "ok",
+"z": 210,
+"r": -5
+}
+],
+"fin": {
+"mot": "tienne",
+"t": "ET LA TIENNE,<br>ELLE PEUT VENIR ?",
+"s": "fikconciergerie.com"
+}
+}
