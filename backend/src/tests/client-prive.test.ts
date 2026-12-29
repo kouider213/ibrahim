@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { privateIn, stripPrivate } from '../integrations/client-privacy.js';
-import { asksPrivate, isDelicate, isComplaint, isGrief, isStranded, notRental } from '../integrations/client-signals.js';
+import { asksPrivate, isDelicate, isComplaint, isGrief, isStranded, notRental, talkTopic } from '../integrations/client-signals.js';
 import { newOnes, ruleOrder, testBrief, testMemory, testOrder } from '../integrations/client-test.js';
 import { SCENARIOS, THEMES } from '../integrations/client-scenarios.js';
 import { fixSalam } from '../integrations/human-style.js';
@@ -29,6 +29,14 @@ for (const t of ['C\'est combien pour 10 jours ?', 'Vous gardez mon passeport ?'
 for (const t of ['Vous répondez jamais', 'voiture sale']) assert.ok(isComplaint(t), t);
 for (const t of ['Vous avez une voiture pour un mariage ?', '3andkom sekna lel kra ?', 'Je cherche une voiture d\'occasion']) assert.ok(notRental(t), t);
 assert.ok(!notRental('rani baghi nekri loto')); assert.equal(detectClientLang('Do you keep my passport?'), 'en'); assert.equal(detectClientLang('Je veux louer une voiture'), 'fr');
+
+// 29/12 : la règle des 35 ans ne vaut que pour LOUER une voiture
+for (const [want, ...m] of [
+  ['service', 'Je cherche une Golf 8 en France pour la ramener à Oran', 'J\'ai 29 ans, je vis à Oran', 'c\'est quoi vos frais ?'], ['service', 'je veux vendre ma voiture', 'j\'ai 24 ans'], ['service', 'je cherche un appartement', '29 ans', 'c\'est pour louer 2 semaines'],
+  ['location', 'Je cherche une Golf 8 en France pour la ramener à Oran', 'J\'ai 29 ans', 'ok et pour louer ce week-end alors ?'], ['location', 'je veux louer une voiture', 'j\'ai 24 ans', 'et c\'est combien ?'], ['location', 'je cherche un appartement', 'et louer une voiture aussi, 29 ans'],
+  ['', 'j\'ai 24 ans'], ['', 'un pack voiture et appartement', '29 ans'], ['', 'Bonjour, vous vendez des voitures ou vous louez seulement ?'], ['', 'voiture pour un mariage', '27 ans'],
+] as string[][]) assert.equal(talkTopic(m) ?? '', want, m.join(' | '));
+assert.ok(asksPrivate('votre patron il gagne combien dessus ?')); assert.ok(!asksPrivate('le patron est là ?')); assert.ok(notRental('vous vendez des voitures ?'));
 
 // 3. les 100 situations : une réponse à chacune, jamais de dispo promise, jamais rien de privé, jamais un mot marocain
 assert.equal(SCENARIOS.length, 100); assert.deepEqual([...new Set(SCENARIOS.map(s => s.theme))], [...THEMES]);

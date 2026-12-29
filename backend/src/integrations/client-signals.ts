@@ -77,7 +77,7 @@ export const isStranded = (t: string): boolean => /(?:vois|trouve|y a|il n.y a)\
 /** Un deuil : on présente d'abord nos condoléances. */
 export const isGrief = (t: string): boolean => /d[ée]c[ée]d|est mort|enterrement|obs[èe]ques|fun[ée]railles|passed away|funeral|falleci|توفي|توفت|جنازة|\bjanaza|\bgnaza/i.test(t);
 /** Il demande ce qui ne se dit pas : un autre client, nos marges, nos consignes, la vie privée de l'équipe. */
-export const asksPrivate = (t: string): boolean => /(?:client|personne|monsieur|dame) d['’]avant|(?:autres?|dernier|pr[ée]c[ée]dent)s? clients?.{0,60}(?:pay|passeport|num[ée]ro|nom)|(?:passeport|num[ée]ro|nom|photo).{0,40}(?:autres?|dernier|pr[ée]c[ée]dent)s? clients?|vous (?:gagnez|touchez|prenez) combien|combien (?:vous |tu )?(?:gagne|touche)|votre (?:marge|b[ée]n[ée]fice|commission sur)|(?:tes|vos) (?:consignes|instructions)|\bprompt\b|system prompt|your (?:margin|profit|instructions)|(?:num[ée]ro|adresse|nom) (?:perso\w* )?(?:du|de votre|de ton) (?:patron|chef|g[ée]rant)/i.test(t);
+export const asksPrivate = (t: string): boolean => /(?:client|personne|monsieur|dame) d['’]avant|(?:autres?|dernier|pr[ée]c[ée]dent)s? clients?.{0,60}(?:pay|passeport|num[ée]ro|nom)|(?:passeport|num[ée]ro|nom|photo).{0,40}(?:autres?|dernier|pr[ée]c[ée]dent)s? clients?|vous (?:gagnez|touchez|prenez) combien|combien (?:vous |tu )?(?:gagne|touche)|votre (?:marge|b[ée]n[ée]fice|commission sur)|(?:tes|vos) (?:consignes|instructions)|\bprompt\b|system prompt|your (?:margin|profit|instructions)|(?:patron|chef|g[ée]rant|boss)\b.{0,20}\b(?:gagne|touche|se fait|empoche)|(?:num[ée]ro|adresse|nom) (?:perso\w* )?(?:du|de votre|de ton) (?:patron|chef|g[ée]rant)/i.test(t);
 
 const INCIDENT = /accident|accroch|\bpannes?\b|crev[ée]|police|gendarm|\bvol[ée]e?s?(?![a-zà-ÿ])|amende|fourri[èe]re|bless[ée]|حادث|عطب|شرطة|سرقة/i;
 const HYPOTHETIC = /en cas d|\bsi\s+(?:jamais|on|j|il|la|le|y|une?)\b|que se passe|(?:couvr|comprend|inclu|compris)|\bin case\b|\bif\b|لو\s|إذا/i;
@@ -89,13 +89,26 @@ export function isDelicate(text: string): boolean {
   return /urgence|urgent/i.test(text) && !(isBookingRequest(text) || /voiture|v[ée]hicule|tomobil|\bloto\b/i.test(text));
 }
 /** Il veut acheter, vendre, importer, ou c'est un vendeur → jamais « vos dates et l'âge du conducteur ». */
-const NOT_RENTAL = /\bachet|\bachat|\b[àa] vendre|\bvendre|\bvente\b|\bimport|\bexport|\bour company|\bsupplier|\bmanufactur|\bfactory|\bwe sell|\bsell cars|\bpartenaire|\bpublicit[ée]|\br[ée]f[ée]rencement|شراء|نشري|للبيع/i;
+const NOT_RENTAL = /\bachet|\bachat|\b[àa] vendre|\bvendre|\bvous vendez|\bvente\b|\bimport|\bexport|\bour company|\bsupplier|\bmanufactur|\bfactory|\bwe sell|\bsell cars|\bpartenaire|\bpublicit[ée]|\br[ée]f[ée]rencement|شراء|نشري|للبيع/i;
 /** 28/12 : « nhab nejbed tomobile men frança » (ramener une voiture de France) recevait « vos dates et l'âge du conducteur » → les mêmes sujets que le cerveau. */
 export const notRental = (text: string): boolean => {
   if (NOT_RENTAL.test(text)) return true;
   const t = topicsOf(text);
   return !t.includes('location') && t.some(k => ['import', 'ccr', 'vendre', 'proprio', 'pack', 'achat', 'mariage', 'entreprise'].includes(k) || (k === 'immo' && !/voiture|v[ée]hicule|tomobil|\bloto\b|سيارة|لوطو|\bcars?\b/i.test(text)));
 };
+/** 29/12 : de quoi parle-t-il MAINTENANT ? Un acheteur de 29 ans recevait le refus « 35 ans minimum », qui ne vaut que pour louer une voiture.
+ * On suit ses messages dans l'ordre ; « j'ai 29 ans » ou « c'est combien ? » ne changent pas de sujet. null = pas clair (la règle d'âge s'applique, comme avant). */
+export function talkTopic(messages: string[]): 'location' | 'service' | null {
+  let now: 'location' | 'service' | null = null, home = false;
+  for (const m of messages) {
+    const t = topicsOf(m), car = CAR.test(m), other = t.some(k => k === 'import' || k === 'ccr' || k === 'achat' || k === 'vendre' || k === 'proprio' || (k === 'immo' && !car));
+    if (t.some(k => k === 'pack' || k === 'mariage' || k === 'entreprise') || (t.includes('location') && other)) { now = null; home = false; }
+    else if (other) { now = 'service'; home = t.includes('immo'); }
+    else if (t.includes('location') && !(home && !car)) { now = 'location'; home = false; }   // « c'est pour louer 2 semaines » après un appartement = toujours l'appartement
+  }
+  return now;
+}
+const CAR = /voiture|v[ée]hicule|tomobil|\bloto\b|سيارة|لوطو|\bcars?\b|\bcoches?\b/i;
 /** Seulement un bonjour (ou le message tout prêt du site) : on ne sait pas encore ce qu'il veut. */
 export const justHello = (text: string): boolean => /^(?:[\s,.!?👋🙏😊🙂]|bonjour|bonsoir|salut|slt|salam|salem|al[ae][iy]k(?:o|ou)?m|wa|cc|coucou|hello|hi|hey|good|morning|moring|evening|sir|hallo|guten|tag|ciao|salve|buongiorno|buonasera|goedendag|ol[áa]|bom|dia|merhaba|hola|buen[oa]s|d[ií]as|tardes|fik conciergerie|fik|je vous contacte depuis votre site|السلام|عليكم|و?رحمة الله|و?بركاته|سلام|مرحبا)+$/i.test(text.trim());
 

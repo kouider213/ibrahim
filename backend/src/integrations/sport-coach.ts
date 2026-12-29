@@ -383,7 +383,7 @@ interface SportState {
   form: Record<string, number>;                   // date → forme au réveil 1-5 (Kouider 21/10)
   goal?: WeekGoal;                                // objectif de la semaine (fixé au bilan du dimanche)
   swapped?: Record<string, Swapped>;              // 15/12 : séance prévue remplacée par une autre (carte du corps, Telegram) — jamais une séance « ratée »
-  ill?: { since: string; until?: string; why: string; asked?: string };   // 29/12 : interrupteur « malade » (activé / désactivé par lui, sans limite de jours)
+  ill?: { since: string; until?: string; why: string; asked?: string; at?: number; well?: string };   // 29/12 : interrupteur « malade » (activé / désactivé par lui, sans limite de jours)
   wellAt?: string;                                // 27/12 : jour où il s'est dit guéri → fin de l'épisode malade
   sickDays?: Record<string, 1>;   // 29/12 : jours annulés pour maladie, gardés 180 jours (les annulations, elles, s'effacent après 7)
   sickPast?: Array<{ since: string; until: string }>;   // 29/12 : maladies passées (180 jours), pour la reprise et les bilans
@@ -1470,13 +1470,22 @@ export async function setIll(on: boolean, o: { why?: string; since?: string } = 
   if (on) {
     if (st.ill && !st.ill.until) return `🤒 Mode malade déjà activé depuis le ${dayFr(st.ill.since)}. Repose-toi, je garde tout en pause. Quand ça va mieux : « je suis guéri ».`;
     const since = o.since && /^\d{4}-\d\d-\d\d$/.test(o.since) && o.since <= today && o.since >= addDays(today, -30) ? o.since : illSince(st, today);
-    st.ill = { since, why: String(o.why || 'malade').slice(0, 60) };
+    st.ill = { since, why: String(o.why || 'malade').slice(0, 60), at: Date.now(), ...(st.wellAt ? { well: st.wellAt } : {}) };
     delete st.wellAt; await saveState(st);
     const n = await skipWhileIll();
     return `🤒 Mode malade activé${since < today ? ` (depuis le ${dayFr(since)})` : ''}.\n${n ? `${n} séance${n > 1 ? 's' : ''} enlevée${n > 1 ? 's' : ''} de l'agenda. ` : ''}Déficit, défis, routine et relances sont en pause : rien ne sera compté comme raté.\nDors, bois souvent, mange même peu. Fièvre au-delà de 3 jours, gêne pour respirer ou douleur à la poitrine : un médecin, sans attendre.${await libNext(today)}\nQuand ça va mieux, dis « je suis guéri » ou touche le bouton dans FORME.`;
   }
   const wasIll = illOn(st, today), since = st.ill?.since ?? illSince(st, today);
   if (!wasIll) return '👍 Le mode malade n\'était pas activé.';
+  // 29/12 : activé par erreur puis coupé dans les 2 heures → tout est remis comme avant, la séance d'aujourd'hui aussi
+  if (st.ill?.at && Date.now() - st.ill.at < 2 * 3_600_000 && !(await illLog()).some(e => Date.parse(e.at) >= st.ill!.at!)) {
+    const mine = Object.keys(st.skips).filter(d => d >= today && st.skips[d] === ILL_SKIP); if (st.ill.well) st.wellAt = st.ill.well;
+    delete st.ill; await saveState(st);
+    for (const d of mine) await setSportSkip(d, null);
+    if (mine.length) await planSportWeek(true).catch(() => null);
+    return `↩️ Mode malade annulé, tout est comme avant.${mine.length ? ` ${mine.length > 1 ? `Tes ${mine.length} séances sont remises` : 'Ta séance est remise'}.` : ''}`;
+  }
+  const hot = (await illLog()).filter(e => (e.temp ?? 0) >= 38).map(e => localNow(Date.parse(e.at)).date).sort().at(-1), rest = hot && addDays(hot, 2) >= today ? addDays(hot, 2) : '';
   const until = addDays(today, -1);
   if (since <= until) st.sickPast = [...(st.sickPast ?? []).filter(x => x.since > addDays(today, -180) && x.since !== since), { since, until }];
   delete st.ill; st.wellAt = today;
@@ -1484,11 +1493,13 @@ export async function setIll(on: boolean, o: { why?: string; since?: string } = 
   await saveState(st);
   const { setRestDay } = await import('../notifications/rest-day.js');
   await setRestDay(today, null).catch(() => null);
-  for (const d of back.filter(d => d > today)) await setSportSkip(d, null);
+  for (const d of back.filter(d => d > today && d > rest)) await setSportSkip(d, null);
   await planSportWeek(true).catch(() => null);
+  if (rest) for (const d of Object.keys((await getState()).plan).filter(d => d >= today && d <= rest && !st.skips[d])) await setSportSkip(d, 'repos');   // 2 jours pleins sans fièvre avant la salle
   const s2 = await getState(), next = Object.keys(s2.plan).filter(d => d > today && !s2.skips[d]).sort()[0], c = next ? comeback(next) : null;
   return [`💪 Content que tu ailles mieux ! Mode malade coupé, tes calories et ta routine reprennent.`,
     next ? `Prochaine séance : ${s2.plan[next]!.title.replace(/ — .*/, '')}, ${dayFr(next)}.` : 'Aucune séance prévue dans les 7 jours : dis-moi quel jour tu veux reprendre.',
+    rest ? `Tu avais encore de la fièvre le ${dayFr(hot!)} : pas de salle avant le ${dayFr(addDays(rest, 1))}. Si elle remonte, réactive le mode malade.` : '',
     c ? `Tu reviens après ${c.gap} jours d'arrêt, je remonte les charges petit à petit :\n${rampText(c.gap, c.sick)}\nEnsuite, tes vraies charges d'avant.` : ''].filter(Boolean).join('\n');
 }
 /** LIBERTÉ : rien n'est changé sans lui, on lui rappelle seulement qu'il peut repousser la prochaine étape. */
@@ -1501,12 +1512,13 @@ const dayFr = (d: string) => new Date(localTs(d, '12:00')).toLocaleDateString('f
 function illSince(st: SportState, today: string): string {
   return Object.keys(st.skips).filter(d => d <= today && d > addDays(today, -14) && (!st.wellAt || d > st.wellAt) && /malad|gripp|fi[eè]vre/i.test(st.skips[d]!)).sort()[0] ?? today;
 }
+const ILL_SKIP = '🤒 malade';
 /** Tant que l'interrupteur est activé : toutes les séances des 7 jours sont enlevées (rejoué chaque jour). */
 export async function skipWhileIll(): Promise<number> {
   const st = await getState(), today = localNow().date;
   if (!st.ill || st.ill.until) return 0;
   const days = Object.keys(st.plan).filter(d => d >= today && !st.skips[d] && st.history[d] !== 'done' && !st.arrived[d]).sort();
-  for (const d of days) await setSportSkip(d, '🤒 malade');
+  for (const d of days) await setSportSkip(d, ILL_SKIP);
   return days.length;
 }
 export async function illState() {

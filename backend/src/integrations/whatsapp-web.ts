@@ -9,7 +9,7 @@ import { runReadOnlyAgent } from './readonly-agent.js';
 import * as SIG from './client-signals.js';
 import * as HS from './human-style.js';
 import { correctionsHint, isTestChat, isTestOff, noteTestSent, testBrief, testIncoming, testMemory } from './client-test.js';
-import { asksPrivate, clientAge, dateState, hasDates, isGrief, isBookingRequest, isComplaint, isDelicate, justHello, notRental } from './client-signals.js';
+import { asksPrivate, clientAge, dateState, hasDates, isGrief, isBookingRequest, isComplaint, isDelicate, justHello, notRental, talkTopic } from './client-signals.js';
 export { clientAge, hasDates };
 import { cloudEmit, isCloudPcOnline } from '../actions/handlers/cloudpc-relay.js';
 import { emitProactive } from '../notifications/mobile-push.js';
@@ -342,7 +342,7 @@ async function handleWaNew(c: WaChat): Promise<void> {
     if ((newText || missed) && !isDelicate(newText || preview) && !isComplaint(newText || preview)
         && !/site\s*(web|internet)|sitek|fik\s*sites/i.test(allClient) && !PARTNER_RE.test(allClient)
         && (missed || isBookingRequest(allClient) || a !== null || looksLikeDemande(allClient)))
-      void recordWaDemande(name, newText || '📞 Appel WhatsApp manqué', a !== null && a < minAgeAny() ? 'refusé' : 'nouveau').catch(() => {});
+      void recordWaDemande(name, newText || '📞 Appel WhatsApp manqué', a !== null && a < minAgeAny() && talkTopic(msgs.filter(m => !m.me).map(m => m.text)) !== 'service' ? 'refusé' : 'nouveau').catch(() => {});
   }
   // 04/12 : propriétaire qui veut nous confier son bien → page GESTION DE BIENS (avant : nulle part, PARTNER_RE l'écartait des DEMANDES)
   if (!T && fromClient.length && OWNER_RE.test(msgs.filter(m => !m.me).map(m => m.text).join('\n')))
@@ -366,7 +366,9 @@ async function handleWaNew(c: WaChat): Promise<void> {
     return;
   }
   const refused = fromClient.length || MISSED_CALL_RE.test(preview) ? await ageRefusal(name) : null;
-  if (refused && !isDelicate(preview)) {
+  // 29/12 : les 35 ans ne valent que pour LOUER une voiture. Il achète, importe ou vend → on lui répond normalement, à tout âge
+  const forService = talkTopic(msgs.filter(m => !m.me).map(m => m.text)) === 'service';
+  if (refused && !forService && !isDelicate(preview)) {
     const newText = fromClient.map(m => m.text).join('\n') || preview;
     const otherAge = birthDateAge(newText) ?? clientAge(newText);
     const papers = fromClient.some(m => /^\[(photo|document)\]/.test(m.text));
@@ -448,7 +450,7 @@ async function handleWaNew(c: WaChat): Promise<void> {
   // 07/12 Kouider : NOUVEAU client à qui seul Dzaryx a parlé (1er message auto) et qui répond avec son âge / ses dates :
   // âge < 35 → refus poli envoyé seul (avant : simple proposition, et samedi « j'ai 24 » n'a même pas été lu) ;
   // dates + âge ≥ 35 → « on vérifie la dispo et on revient vers vous » envoyé seul. Kouider est TOUJOURS prévenu sur Telegram.
-  if (plain && !known && !neverAnswered && unknownNumber && fromClient.length && !isDelicate(preview) && !isComplaint(preview)
+  if (plain && !forService && !known && !neverAnswered && unknownNumber && fromClient.length && !isDelicate(preview) && !isComplaint(preview)
       && !askBot && !redFlags(clientText).length && !PARTNER_RE.test(clientText) && !/site\s*(web|internet)|sitek|fik\s*sites/i.test(clientText) && isCloudPcOnline()) {
     const lang = CL.detectClientLang(clientText);
     const tooYoung = age !== null && age < minAgeAny() && !refused;   // 10/12 : déjà refusé → jamais un 2e refus automatique
@@ -540,13 +542,14 @@ async function handleWaNew(c: WaChat): Promise<void> {
   // Âge < 35 déclaré dans la discussion : JAMAIS de liste de voitures, refus poli (07/11 : « Parfait, t'as l'âge » à un 24 ans)
   // 07/12 : déjà refusé et il dit juste « ok / merci » → on ne lui renvoie pas le refus une 2e fois
   // 16/12 : refusé, il proteste (« c'est pas possible, j'ai jamais entendu ça ») → réponse polie proposée au lieu de rien
-  if (age !== null && age < minAgeAny() && refused && !isBookingRequest(preview)) reply = /pas possible|jamais (?:entendu|vu)|pourquoi|comment [çc]a|s[ée]rieu|exception|abus|bizarre|n'importe quoi|ailleurs/i.test(preview) && !isArabic(preview)
+  if (forService) { /* acheteur, vendeur, propriétaire : pas de règle d'âge */ }
+  else if (age !== null && age < minAgeAny() && refused && !isBookingRequest(preview)) reply = /pas possible|jamais (?:entendu|vu)|pourquoi|comment [çc]a|s[ée]rieu|exception|abus|bizarre|n'importe quoi|ailleurs/i.test(preview) && !isArabic(preview)
     ? 'Je comprends votre surprise. Cet âge minimum est fixé par notre assurance pour tous nos véhicules, nous ne pouvons pas faire d\'exception. Merci de votre compréhension, et bonne recherche.' : '';
   else if (age !== null && age < minAgeAny() && (kind === 'location' || isBookingRequest(clientText) || reply)) { reply = declineText(readyLang(clientText)); kind = 'location'; await markAgeRefused(name, age); }
   if (full && (kind === 'location' || kind === 'autre' || isBookingRequest(clientText)) && !isComplaint(preview) && !isDelicate(preview)) { reply = ND.fullText(CL.detectClientLang(clientText)); kind = 'location'; }
   // Règle de Kouider (01/11) : 1re réponse à une demande de location = demander dates + âge (si le cerveau l'a oublié)
   const firstReply = !msgs.some(m => m.me && !isAuto(m));
-  if (reply && !full && !askBot && firstReply && !asksPrivate(preview) && !isGrief(preview) && !(brief && ['avant', 'pendant', 'apres'].includes(brief.phase)) && !(age !== null && age < minAgeAny()) && (kind === 'location' || isBookingRequest(preview)) && !/(?<![a-zà-ÿ])[âa]ge\b|\bedad\b|عمر/i.test(reply)) {
+  if (reply && !full && !askBot && firstReply && !forService && !notRental(preview) && !asksPrivate(preview) && !isGrief(preview) && !(brief && ['avant', 'pendant', 'apres'].includes(brief.phase)) && !(age !== null && age < minAgeAny()) && (kind === 'location' || isBookingRequest(preview)) && !/(?<![a-zà-ÿ])[âa]ge\b|\bedad\b|عمر/i.test(reply)) {
     const miss = missingOf(clientText, age);   // 26/12 : dates et âge déjà donnés dans son 1er message → on ne les redemande pas
     if (brief?.age != null) miss.age = false;   // déjà connu : on ne le redemande pas
     if (!miss.age && /\bdates?\b|quand|quel(?:s|le)? (?:jour|p[ée]riode)|\bwhen\b|cu[aá]ndo|wa[kq]t|تاريخ|وقتاش/i.test(reply) && /[?؟]/.test(reply)) miss.dates = false;   // il vient déjà de les demander
@@ -554,7 +557,7 @@ async function handleWaNew(c: WaChat): Promise<void> {
     else if (miss.dates || miss.age) reply += '\n' + missingText(readyLang(clientText), miss.dates, miss.age).replace(/^[^👍]{0,12}👍\s*/u, '');
   }
   // 29/12 : dates données et âge déjà connu → on dit la suite, au lieu de s'arrêter à « c'est noté »
-  if (reply && brief?.age != null && !full && kind === 'location' && !['avant', 'pendant', 'apres'].includes(brief.phase) && dateState(clientText) === 'full' && !/[?؟]|revien|v[ée]rifi|regarde|confirme|get back|nrj3|nroddou|nchouf|نرجع|نردو/i.test(reply)) reply += `\n${ND.checkingText(CL.detectClientLang(preview || clientText), clientText)}`;
+  if (reply && brief?.age != null && !full && !forService && kind === 'location' && !msgs.some(m => m.me && /revien(?:t|drons|s) vers|get back to you|nroddoulek|نردولك|le respondemos/i.test(m.text)) && !['avant', 'pendant', 'apres'].includes(brief.phase) && dateState(clientText) === 'full' && !/[?؟]|revien|v[ée]rifi|regarde|confirme|get back|nrj3|nroddou|nchouf|نرجع|نردو/i.test(reply)) reply += `\n${ND.checkingText(CL.detectClientLang(preview || clientText), clientText)}`;
   if (reply) reply = await CL.toNative(reply, preview || clientText);
   // 08/12 Kouider : plus AUCUN paragraphe « terminer décembre » (il ne le voulait qu'une fois) → retiré si un cerveau le réécrit
   if (reply) { const G = await import('./gestion-biens.js').catch(() => null); if (G) reply = G.stripReport(reply); }
@@ -562,7 +565,7 @@ async function handleWaNew(c: WaChat): Promise<void> {
   if (T) {   // 29/12 : numéro de test → la réponse part tout de suite, telle qu'un vrai client la recevrait
     const alone = !failed && !full && !isComplaint(preview) && !isDelicate(preview) && !askBot;
     await kvSet('wa:test:why', `🔎 ${summary || preview}\n• Sujet : ${kind}${failed ? '\n• Aucun cerveau ne répondait : phrase écrite par le code' : ''}${full ? '\n• On est complet sur ces dates' : ''}\n• Avec un vrai client : ${alone ? 'si c\'est un nouveau client, je peux répondre seul la nuit, sinon j\'attends ton « oui »' : 'j\'attends ton « oui » avant d\'envoyer'}`, 7 * 86_400).catch(() => {});
-    const out = reply || (followUp ? '' : 'Avec plaisir 👍');
+    const out = reply || (followUp ? '' : refused && !forService ? '🔇 (Un vrai client ne recevrait rien : il est déjà refusé pour son âge. « #0 » pour recommencer.)' : 'Avec plaisir 👍');
     if (out && await toTest(out)) await noteBotSent(name, out);
     return;
   }

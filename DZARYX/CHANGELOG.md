@@ -1,3 +1,9 @@
+## 29/12/2026 (matin) — Âge minimum réservé à la location, mode malade plus juste
+- **Clients qui achètent, importent ou vendent** : la règle d'âge de la location ne leur est plus opposée (`talkTopic` suit le sujet de la discussion, WhatsApp et TikTok). Elle revient dès qu'ils demandent à louer ; les contournements restent refusés.
+- **« Vous vendez ou vous louez ? »** : vraie réponse, sans demander des dates d'abord ; « on revient vers vous » n'est plus répété.
+- **Mode malade activé par erreur** puis coupé dans les 2 heures : toutes les séances sont remises comme avant.
+- **Fièvre récente** : au moins 2 jours pleins sans fièvre avant la première séance de reprise.
+
 ## 29/12/2026 — Mode malade, reprise en douceur, réglages du site suivis partout
 - **Mode malade** (interrupteur FORME ou « je suis malade » / « je suis guéri ») : séances retirées de l'agenda, rien compté comme raté, déficit, défis, routine et relances en pause ; suivi température / ressenti avec conseils de prudence.
 - **Reprise après un arrêt** (`forme-comeback.ts`) : charges remontées séance par séance selon la durée de l'arrêt, moins de séries, cardio doux, échauffement plus long, pas de défi pendant la reprise.

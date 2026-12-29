@@ -6,6 +6,7 @@ import { minAgeAny, minAgeFor, ruleText, waShow } from './rental-rules.js';
 import * as CL from './client-lang.js';
 import * as HS from './human-style.js';
 import * as ND from './no-dispo.js';
+import * as SIG from './client-signals.js';
 import { kvGet, kvSet } from './app-store.js';
 import { recordDemande, looksLikeDemande, listWaDemandes, markDemande, WA_CLOSED, isIgnoredChat } from './wa-demandes.js';
 import { cloudEmit, isCloudPcOnline } from '../actions/handlers/cloudpc-relay.js';
@@ -83,7 +84,8 @@ export async function ttDraft(it: TtItem, convo = '', extra = ''): Promise<strin
   // 26/12 : âge déclaré sous le minimum en message privé → le même refus poli que sur WhatsApp, écrit par le code
   const W = await import('./whatsapp-web.js'), said = convo ? convo.split('\n').filter(l => !/^FIK\s*:/.test(l)).map(l => l.replace(/^[^:]{1,60}:\s*/, '')).join('\n') : it.text;
   const a = it.kind === 'dm' ? W.clientAge(said || it.text) ?? W.birthDateAge(said || it.text) : null, young = a !== null && a < minAgeAny() ? a : null;
-  if (young !== null && !extra && !/^FIK\s*:.*(35|âge minimum|assurance)/im.test(convo)) return W.declineText(W.readyLang(it.text || said));
+  const service = SIG.talkTopic((said || it.text).split('\n')) === 'service';   // 29/12 : les 35 ans ne valent que pour louer
+  if (young !== null && !service && !extra && !/^FIK\s*:.*(35|âge minimum|assurance)/im.test(convo)) return W.declineText(W.readyLang(it.text || said));
   if (HS.asksIfBot(it.text)) return HS.botAnswer(CL.detectClientLang(it.text));   // 28/12 : comme WhatsApp, honnête, jamais envoyé sans son oui
   const { runReadOnlyAgent } = await import('./readonly-agent.js');
   // Les conditions EXACTES dans le prompt (24/11 : sans elles, il a écrit « la caution est obligatoire » — FIK n'en demande aucune)
