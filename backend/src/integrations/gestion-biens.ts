@@ -65,7 +65,7 @@ export async function grilleText(): Promise<string> {
     `- Location à l'année : recherche du locataire = ${g.longueRecherche} ; gestion mensuelle : ${g.longueGestion}.`,
     `- ${g.meuble[0].toUpperCase()}${g.meuble.slice(1)}.`,
     ...(g.note ? [`- ${g.note}`] : []),
-    `Rien d'autre (pas de contrat d'exclusivité, de garantie de loyer ni de revenu promis) : ce qui n'est pas dans cette grille, « Kouider vous en parle directement ».`].join('\n');
+    `Rien d'autre (pas de contrat d'exclusivité, de garantie de loyer ni de revenu promis) : ce qui n'est pas dans cette grille, « on en parle ensemble directement ».`].join('\n');
 }
 
 // 08/12 Kouider : le paragraphe « laissez-nous terminer décembre » est SUPPRIMÉ (il ne le voulait qu'une fois, c'est fait).

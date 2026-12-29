@@ -12,7 +12,7 @@ for (const t of ['Je veux importer une Golf', 'je veux vendre ma voiture', 'je c
 for (const r of [false, true, 'en', 'es', 'dz'] as const) for (const a of ['hello', 'rent', 'car', 'price'] as const) {
   const t = firstContactText(r as never, true, true, false, a); assert.ok(t.includes(askNeed(r as never, a))); assert.doesNotMatch(t, /\bdates\b|âge|\bage\b|fechas/i, t);
 }
-assert.equal(firstContactText(false, true, true, false, 'hello'), 'Bonjour, ici FIK Conciergerie 👋\nComment on peut vous aider ?');
+assert.equal(firstContactText(false, true, true, false, 'hello'), 'Bonjour, ici FIK Conciergerie 👋\nComment peut-on vous aider ?');
 assert.match(rentText(false, true, true), /dates.*âge/);
 // message signalé mais pas encore affiché
 const shown = [{ text: '#0' }, { text: "J'ai tout oublié." }];

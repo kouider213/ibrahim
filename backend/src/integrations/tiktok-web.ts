@@ -109,6 +109,7 @@ ${weDo}Réponds UNIQUEMENT avec le texte de la réponse, rien d'autre.${it.kind 
   let out = r.text.trim().replace(/^["«]\s*|\s*["»]$/g, '').slice(0, 700);
   if (out && it.text && !CL.replyMatches(it.text, out)) out = await CL.rewriteInLang(out, it.text).catch(() => out);   // 26/11 langue du client
   if (out) out = HS.humanize(out);
+  if (out && service) out = (await import('./fik-services.js')).importAgeSafe(out, `${said}\n${it.text}`);
   if (out && it.kind === 'dm') { const b = await import('./client-memory.js').then(m => m.clientBrief('tt', it.name)).catch(() => null); if (b) out = B.dropKnownAsks(out, { age: b.age, papers: false }); }   // 29/12
   if (out) {   // 29/12 : comme WhatsApp — rien d'inventé, jamais « assistant IA », jamais redire ce que FIK a déjà écrit ici
     out = HS.fixSalam(B.dropInvented(out, convo), `${said}\n${it.text}`);

@@ -54,7 +54,7 @@ export function newOnes(shown: TMsg[], last: string, unread: number): string[] {
 /** Tout oublier : discussion, âge, refus, situation simulée. Les consignes (#note) restent. */
 export async function forgetTest(chat: string): Promise<void> {
   const c = chat.toLowerCase(), m = await loadMem();
-  await Promise.all([`wa:first:${chat}`, `wa:handled:${c}`, `wa:botsent:${c}`, `wa:refused:${c}`, `wa:hold:${c}`, ...['refus', 'verif', 'manque', 'louer', 'quoi_rent', 'quoi_car', 'quoi_price'].map(s => `wa:auto:${s}:${chat}`)].map(k => kvDel(k).catch(() => {})));
+  await Promise.all([`wa:first:${chat}`, `wa:handled:${c}`, `wa:botsent:${c}`, `wa:refused:${c}`, `wa:hold:${c}`, ...['refus', 'verif', 'manque', 'louer', 'quoi_rent', 'quoi_car', 'quoi_price', 'services'].map(s => `wa:auto:${s}:${chat}`)].map(k => kvDel(k).catch(() => {})));
   await saveMem({ ...EMPTY(), last: m.last });
 }
 

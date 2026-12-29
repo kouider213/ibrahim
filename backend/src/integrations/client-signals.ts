@@ -18,7 +18,10 @@ const OTHER = /(?:femme|mari|copine|copain|fr[èe]re|s(?:œ|oe)ur|p[èe]re|papa|
 export function clientAge(text: string): number | null {
   const t = digits(text.toLowerCase());
   const found: Array<{ i: number; n: number; other: boolean }> = [];
-  const res = [/(?:\bj'?\s*ai|j’ai|[âa]g[ée]e?\s*(?:de\s*)?:?|عمري|3omri|3mri|omri|edad\s*:?|3a?ndi|عندي|\bi\s*(?:am|'m)|\bich\s+bin|\bik\s+ben)\s*(\d{2})(?!\d)/gi, /(?<!\d)(\d{2})\s*(?:ans\b|a[ñn]os|anni\b|jahre?\b|jaar\b|سنة|years?[- ]old|yo\b|ya[şs]\w*)/gi];
+  const res = [/(?:\bj'?\s*ai|j’ai|[âa]g[ée]e?\s*(?:de\s*)?:?|عمري|3omri|3mri|omri|edad\s*:?|3a?ndi|عندي|\bi\s*(?:am|'m)|\bich\s+bin|\bik\s+ben)\s*(\d{2})(?!\d)/gi, /(?<!\d)(\d{2})\s*(?:ans\b|a[ñn]os|anni\b|jahre?\b|jaar\b|سنة|years?[- ]old|yo\b|ya[şs]\w*)/gi,
+    // 29/12 : « L'âge de conducteur 35 », « conducteur : 42 », « l'âge c'est 38 » (mais pas « l'âge c'est 35 ? » = il demande la règle)
+    /(?:[âa]ge\s*(?:(?:du|de|ta3|dial)\s*(?:le\s+|l['’]\s*)?)?(?:conduct\w+|chauffeur|driver)|(?:conduct(?:eur|rice)|chauffeur)|[âa]ge\s*(?=c['’ ]?est|est|is))\s*(?:c['’ ]?est|est|is|a|:|=)?\s*(\d{2})(?!\d|\s*(?:ans\s*)?[?؟])/gi,
+    /^\s*(3[2-9]|[4-8]\d)\s*$/gm];   // juste « 42 » : ne peut pas être un jour du mois
   for (const re of res) for (const m of t.matchAll(re)) {
     const n = Number(m[1]);
     if (n < 17 || n > 90) continue;
@@ -114,13 +117,13 @@ const CAR = /voiture|v[ée]hicule|tomobil|\bloto\b|سيارة|لوطو|\bcars?\b
 const RENTAL = /r[ée]serv|\br[ée]sa\b|\bdispos?\b|disponib|availab|\bbook(?:ing)?\b|\bcaution\b|\bkilom[ée]trage|si[èe]ge b[ée]b[ée]|\brent(?:al|als|ing)?\b|alquil|\bmiet\w*|\bhuren\b|noleggi|\baffitt|\balug\w+|kirala|wynaj|аренд|\bn?[ae]?kri(?:w|t|na)?\b|\btekri|\bpar jour\b|\/\s?jour|كرا|نكر|تكر|حجز/i;
 const wantsRent = (text: string): boolean => !notRental(text) && (RENTAL.test(text) || topicsOf(text).includes('location') || hasDates(text) || clientAge(text) !== null || (LENGTH.test(text) && CAR.test(text)));
 /** 29/12 Kouider : « c'est pour louer, mais ça peut être une voiture, un appartement ou autre » → on parle de dates et d'âge du conducteur seulement si c'est bien une voiture. */
-const FOR_CAR = /voit\w*|\bcaution\b|kilom|si[èe]ge|conduc|conduire|permis|v[ée]hicul|\bautos?\b|automatique|bo[iî]te|\bsuv\b|citadine|\bjvx\b|\bcoches?\b|\bcarros?\b|\bmacchina|\bwagen|\bautos?\b|tomob\w*|\blotos?\b|طوموبيل|لوطو|سيار|كروسة/i;
+const FOR_CAR = /voit\w*|\bcaution\b|kilom|si[èe]ge|conduc|conduire|permis|v[ée]hicul|\bautos?\b|\b[2-4]\d ans\b|automatique|bo[iî]te|\bsuv\b|citadine|\bjvx\b|\bcoches?\b|\bcarros?\b|\bmacchina|\bwagen|\bautos?\b|tomob\w*|\blotos?\b|طوموبيل|لوطو|سيار|كروسة/i;
 const aboutCar = (t: string): boolean => CAR.test(t) || CAR_WORD.test(t) || FOR_CAR.test(t) || clientAge(t) !== null;
 export const rentalAsked = (text: string): boolean => wantsRent(text) && aboutCar(text);
 /** Ce qu'il faut lui demander : 'rent' (louer, mais quoi ?), 'car' (une voiture, mais pour quoi ?), 'price' (un prix, de quoi ?), 'hello'. null = c'est clair. */
 export const unclearNeed = (text: string): 'rent' | 'car' | 'price' | 'hello' | null => notRental(text) ? null : wantsRent(text) ? (aboutCar(text) ? null : 'rent') : aboutCar(text) ? 'car' : /combien|\bprix\b|tarif|\bprices?\b|how much|precio|cu[aá]nto|ch7al|شحال|سعر/i.test(text) ? 'price' : 'hello';
 /** Seulement un bonjour (ou le message tout prêt du site) : on ne sait pas encore ce qu'il veut. */
-export const justHello = (text: string): boolean => /^(?:[\s,.!?👋🙏😊🙂]|bonjour|bonsoir|salut|slt|salam|salem|al[ae][iy]k(?:o|ou)?m|wa|cc|coucou|hello|hi|hey|good|morning|moring|evening|sir|hallo|guten|tag|ciao|salve|buongiorno|buonasera|goedendag|ol[áa]|bom|dia|merhaba|hola|buen[oa]s|d[ií]as|tardes|fik conciergerie|fik|je vous contacte depuis votre site|السلام|عليكم|و?رحمة الله|و?بركاته|سلام|مرحبا)+$/i.test(text.trim());
+export const justHello = (text: string): boolean => /^(?:[\s,.!?👋🙏😊🙂]|bonjour|bonsoir|salut|slt|salam|salem|slm|selem|selam|es?salam\w*|(?:ou?|w)?a?l[aei]+[iy]?[kc](?:o|ou|u)?m|wa|cc|coucou|hello|hi|hey|good|morning|moring|evening|sir|hallo|guten|tag|ciao|salve|buongiorno|buonasera|goedendag|ol[áa]|bom|dia|merhaba|hola|buen[oa]s|d[ií]as|tardes|fik conciergerie|fik|je vous contacte depuis votre site|السلام|عليكم|و?رحمة الله|و?بركاته|سلام|مرحبا)+$/i.test(text.trim());
 
 // ── Signaux d'arnaque (signalés à Kouider, jamais bloquants). `deposit` = FIK demande une caution ? (non → « sans caution » est notre offre)
 export function redFlags(text: string, deposit = false): string[] {

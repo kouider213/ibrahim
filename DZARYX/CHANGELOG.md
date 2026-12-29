@@ -1,3 +1,13 @@
+## 29/12/2026 (soir) — Échanges WhatsApp relus un par un, réponses plus pro
+- **Étiquette prise pour un message** : sur une discussion étiquetée (« Important »), Dzaryx lisait l'étiquette au lieu du message du client, et un nouveau message pouvait ne jamais être signalé. Lecture de la liste corrigée, plus un filet côté serveur.
+- **Messages hors écran** : lus comme « [pièce jointe] » ; ils sont maintenant tous relus.
+- **« Vous proposez quoi ? »** : la liste exacte des services part en moins d'une seconde (5 langues), même en premier message.
+- **Questions à réponse exacte** (adresse, photos, caution, conducteur…) : réponse immédiate à un nouveau client, Kouider est prévenu.
+- **Après un refus d'âge**, plus jamais « on regarde pour vos dates ». Il redemande la disponibilité : « on attend la confirmation », dans sa langue.
+- « L'âge de conducteur 35 », « conducteur 41 », « 42 », « Slm » compris par le code. « Plus de 35 ans » = location de voiture, sans demander « voiture ou appartement ? ».
+- **Importation** : « 2024, c'est bon pour l'âge » n'est plus affirmé, la limite des 3 ans est dite.
+- Textes d'accueil et de refus plus soignés, « Kouider vous rappelle » → « on vous rappelle ».
+
 ## 29/12/2026 — espèces en euros ou en dinars, pub Zitoun retravaillée
 - **Paiement** : à l'arrivée, le client paie en espèces en euros ou en dinars, au choix (Kouider). Réponses en français, anglais, espagnol, arabe et darija. Le taux de change et la carte restent « on vous confirme ».
 - **Pub Zitoun** : sous-titres coupés au sens, tampons lisibles plus longtemps, « sous conditions » sur la réduction, invitation au test écrite à la fin.

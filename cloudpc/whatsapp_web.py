@@ -43,9 +43,12 @@ JS_CHATS = r"""(() => {
   if (!pane) return null;
   const rows = [...pane.querySelectorAll('[role="listitem"], [role="row"]')];
   return rows.map(r => {
-    const titled = [...r.querySelectorAll('span[title]')];
+    // 29/12 : l'étiquette WhatsApp Business (« Important », « Nouveau client »…) est aussi un span[title], placé APRÈS l'aperçu →
+    // lue comme le message du client, et un aperçu qui ne change jamais = nouveaux messages jamais signalés.
+    const titled = [...r.querySelectorAll('span[title]')].filter(s => !s.closest('[data-testid^="label-pill"], [data-testid="cell-frame-tertiary"], [data-testid="chatlist-tertiary-pills-row"]'));
     const name = titled[0] ? titled[0].getAttribute('title') : '';
-    const preview = titled.length > 1 ? titled[titled.length - 1].getAttribute('title') : '';
+    const last = titled.slice(1).find(s => s.closest('[data-testid="cell-frame-secondary"]')) || (titled.length > 1 ? titled[titled.length - 1] : null);
+    const preview = last ? last.getAttribute('title') : '';
     const badge = [...r.querySelectorAll('span[aria-label]')].map(s => s.getAttribute('aria-label'))
       .find(l => /non lu|unread/i.test(l || '')) || '';
     const n = parseInt((badge.match(/\d+/) || ['0'])[0], 10) || (badge ? 1 : 0);
@@ -114,7 +117,7 @@ JS_MESSAGES = r"""((max) => {
     let meta = c ? c.getAttribute('data-pre-plain-text').trim() : '';
     const hm = ((m.innerText || '').match(/\b(\d{1,2}:\d{2})\s*$/m) || [])[1] || '';
     if (!meta && hm) meta = `[${hm}, ${dayOf(m)}]`;
-    if (m.querySelector('[data-icon="recalled"]')) return { me: isMe(m), meta, kind: 'supprimé', text: '[message supprimé par son auteur]' };
+    if (m.querySelector('[data-icon="recalled"]')) return { me: isMe(m), id: m.getAttribute('data-id') || '', meta, kind: 'supprimé', text: '[message supprimé par son auteur]' };
     // Texte : seulement les spans « racines » (sinon les listes à puces sont doublées)
     const spans = [...m.querySelectorAll('span.selectable-text')].filter(s => !s.parentElement.closest('span.selectable-text'));
     let text = spans.map(s => s.innerText).join('\n').trim();
@@ -128,7 +131,7 @@ JS_MESSAGES = r"""((max) => {
     else if (m.querySelector('video, [data-icon*="video"]')) kind = 'vidéo';
     if (!text && kind === 'document') text = (m.innerText || '').split('\n').map(l => l.trim()).filter(l => l && !/^\d{1,2}:\d{2}$/.test(l)).slice(0, 2).join(' — ');
     if (!text && links.length) text = links.join(' ');
-    return { me: isMe(m),
+    return { me: isMe(m), id: m.getAttribute('data-id') || '', virt: !!m.querySelector('[data-virtualized="true"]') && !(m.innerText || '').trim(),
       meta, kind, text: text ? (kind ? `[${kind}] ${text}` : text) : `[${kind || 'pièce jointe'}]`,
       ...(links.length && text.indexOf(links[0]) < 0 ? { links } : {}), ...(quoted ? { reply_to: quoted.slice(0, 200) } : {}) };
   }) };
@@ -474,16 +477,33 @@ async def read(chat: str, n: int = 15) -> dict:
                 flat = flat + 1 if r and r.get('total', 0) <= before else 0
                 if flat >= 2:          # début de la discussion atteint
                     break
-            # Bulles vides = pièces jointes pas encore dessinées (hors écran) → on les fait défiler à l'écran puis on relit
-            for i in range(10):
-                shown = await p.js(f"""(() => {{ const e = [...document.querySelectorAll('#main [data-testid^="conv-msg-"]')]
-                  .slice(-{int(n)}).filter(m => !(m.innerText || '').trim())[{i}]; if (!e) return false;
-                  e.scrollIntoView({{ block: 'center' }}); return true; }})()""")
-                if not shown:
+            # Bulles vides = pas dessinées (hors écran) : on les amène à l'écran une par une. 29/12 : celles d'avant s'effacent dès
+            # qu'on descend, donc chaque bulle lue est GARDÉE par son identifiant (sinon un vrai texte devient « [pièce jointe] »).
+            kept: dict[str, dict] = {}
+
+            def keep(res: dict | None) -> None:
+                for m in (res or {}).get('messages') or []:
+                    if m.get('id') and not m.get('virt'):
+                        kept[m['id']] = m
+
+            keep(r)
+            tried: set[str] = set()
+            for _ in range(min(int(n), 40)):
+                todo = [m['id'] for m in reversed((r or {}).get('messages') or []) if m.get('virt') and m.get('id') and m['id'] not in kept and m['id'] not in tried]
+                if not todo:
                     break
-                await asyncio.sleep(0.6)
-            if i:
-                r = await p.js(f'({JS_MESSAGES})({int(n)})')
+                tried.add(todo[0])
+                sel = json.dumps(f'#main [data-id="{todo[0]}"]')
+                await p.js(f"(() => {{ const e = document.querySelector({sel}); if (e) e.scrollIntoView({{ block: 'center' }}); }})()")
+                for _ in range(6):
+                    await asyncio.sleep(0.2)
+                    if await p.js(f"((document.querySelector({sel}) || {{}}).innerText || '').trim().length > 0"):
+                        break
+                keep(await p.js(f'({JS_MESSAGES})({int(n)})'))
+            if tried:   # on revient en bas : les prochains messages du client doivent s'afficher
+                await p.js("(() => { const l = [...document.querySelectorAll('#main [data-testid^=\"conv-msg-\"]')].pop(); if (l) l.scrollIntoView({ block: 'end' }); })()")
+            if r and r.get('messages'):
+                r['messages'] = [{k: v for k, v in kept.get(m.get('id') or '', m).items() if k not in ('id', 'virt')} for m in r['messages']]
     return {'ok': True, **(r or {'messages': []})}
 
 

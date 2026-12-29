@@ -22,7 +22,9 @@ export function privateIn(sentence: string, said = ''): string {
 }
 const NEXT: Record<string, string> = { fr: 'On regarde votre demande et on revient vers vous.', en: 'We will look at your request and get back to you.', es: 'Miramos su solicitud y le respondemos.', darija_latin: 'Nchoufou la demande ta3ek w nroddoulek khbar.', darija_ar: 'نشوفو لادوموند تاعك ونردولك خبر.', arabe: 'سننظر في طلبكم ونعود إليكم.' };
 /** Retire les phrases privées. S'il ne reste rien : « on revient vers vous » dans sa langue. */
-export function stripPrivate(reply: string, said = '', lang = 'fr'): string {
+export function stripPrivate(raw: string, said = '', lang = 'fr'): string {
+  // 29/12 : « Kouider vous en parlera directement » → le client parle à une équipe, pas à un prénom qu'il ne connaît pas
+  const reply = /kouider/i.test(said) ? raw : raw.replace(/(^|[.!?\n]\s*)Kouider (?=(?:vous|te|t['’])\s?)/g, '$1On ').replace(/\bKouider (?=(?:vous|te|t['’])\s?)/g, 'on ');
   if (!reply || !privateIn(reply, said)) return reply;
   const parts = reply.match(/[^.!?؟\n]+(?:[.!?؟]+(?=\s|$)|\.(?=\S)[^.!?؟\n]*)*[^\p{L}\p{N}\n]*|\n+/gu) ?? [reply];
   const kept = parts.filter(p => { const w = privateIn(p, said); if (w) console.warn('[client-privacy] phrase retirée :', w.slice(0, 30)); return !w; }).join('').trim();

@@ -44,6 +44,14 @@ export function checkingText(l: ClientLang, clientText = ''): string {
   }[l];
 }
 
+/** 29/12 : « Chendkom les voitures disponibles ?? » alors qu'on lui a déjà dit qu'on vérifie → il recevait les prix. Il redemande : on le lui dit franchement. */
+export const ASKS_DISPO = /\bdispos?\b|disponib|availab|\blibres?\b|\bkay(?:e?n|na)\b|متوفر|كاين|متاح/i;
+export const stillChecking = (l: ClientLang): string => ({
+  darija_latin: 'Mazal ma jatnach la confirmation 3la les dates ta3ek. Ki tkoun 3andna, nroddoulek direct hna.', darija_ar: 'مازال ما جاتناش الكونفيرماسيون على لي دات تاعك. كي تكون عندنا، نردولك ديراكت هنا.',
+  arabe: 'لم يصلنا التأكيد بعد بخصوص تواريخك. سنرد عليك هنا فور حصولنا عليه.', fr: 'On attend encore la confirmation pour vos dates. Dès qu\'on l\'a, on vous répond ici.',
+  en: 'We are still waiting for confirmation for your dates. As soon as we have it, we will reply to you here.', autre: 'We are still waiting for confirmation for your dates. As soon as we have it, we will reply to you here.',
+  es: 'Todavía esperamos la confirmación para sus fechas. En cuanto la tengamos, le respondemos aquí.' })[l];
+
 /** 26/12 : une phrase laissait croire qu'une voiture est libre → TOUTE la réponse devenait « on vérifie pour vos dates ». On enlève seulement cette phrase, et on dit ce qui est vrai. `all` : tous ses messages. */
 export function withoutDispo(reply: string, clientText: string, all = clientText): string {
   const l = detectClientLang(clientText || all);

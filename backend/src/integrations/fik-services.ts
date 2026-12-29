@@ -17,7 +17,7 @@ export const CATALOGUE = `TOUT CE QUE FIK CONCIERGERIE PROPOSE (à Oran, pour le
 - Gestion de biens pour propriétaires (annonce, voyageurs, ménage, clés, relevé) : ${SITE}/proprietaires
 - Packs séjour voiture + logement, sur devis : ${SITE}/packs
 - Entreprises : voiture avec ou sans chauffeur, logement, facturation société, sur devis : ${SITE}/entreprises
-COMMENT T'EN SERVIR : réponds sur LE service dont il parle. Ne ramène JAMAIS à la location quelqu'un qui parle d'autre chose, et ne demande dates + âge du conducteur QUE pour une location de voiture. Nouveau client qui ne dit pas ce qu'il cherche → « Comment on peut vous aider ? », sans parler de location ; « je cherche une voiture » sans préciser → « C'est pour louer, acheter ou importer une voiture ? » ; « c'est pour louer » sans dire quoi → « C'est pour louer une voiture, un appartement, ou autre chose ? » (les dates et l'âge du conducteur, seulement une fois que c'est bien une voiture). Un autre service se propose seulement s'il aide vraiment sa demande, une fois, en une phrase ; ne récite pas la liste (sauf s'il demande ce que vous faites).`;
+COMMENT T'EN SERVIR : réponds sur LE service dont il parle. Ne ramène JAMAIS à la location quelqu'un qui parle d'autre chose, et ne demande dates + âge du conducteur QUE pour une location de voiture. Nouveau client qui ne dit pas ce qu'il cherche → « Comment peut-on vous aider ? », sans parler de location ; « je cherche une voiture » sans préciser → « C'est pour louer, acheter ou importer une voiture ? » ; « c'est pour louer » sans dire quoi → « C'est pour louer une voiture, un appartement, ou autre chose ? » (les dates et l'âge du conducteur, seulement une fois que c'est bien une voiture). Un autre service se propose seulement s'il aide vraiment sa demande, une fois, en une phrase ; ne récite pas la liste (sauf s'il demande ce que vous faites).`;
 
 const RE: Record<Topic, RegExp> = {
   import: /\bimport|\bramener une (?:voiture|auto)|d[ée]douan|\bdouane|moins de (?:3|trois) ans|acheter .{0,25}en (?:europe|france|belgique|allemagne|espagne)|voiture .{0,20}(?:d['’]europe|de france|de belgique|d['’]allemagne)|\bnjib|\bnejbed|استيراد|نجيب|جمارك|ديوانة/i,
@@ -55,6 +55,30 @@ export function topicsOf(text: string): Topic[] {
   // « acheter un appartement » = immobilier, pas une voiture
   return t.filter(k => !(k === 'immo' && has('pack') && /\bpack/i.test(text)) && !(k === 'achat' && (has('import') || (has('immo') && !/voiture|v[ée]hicule|tomobil|\bloto\b|سيارة|لوطو/i.test(text)))) && !(k === 'immo' && has('proprio')) && !(k === 'location' && (has('immo') || has('proprio')) && !/voiture|v[ée]hicule|tomobil|\bloto\b|سيارة|\bcar\b/i.test(text)));
 }
+// ── « Que proposez-vous ? » ─────────────────────────────────────────────────
+/** 29/12 : « Que propose vous » a reçu « Dites-nous de quoi il s'agit », puis une liste avec « location de voitures et de mariages ». La liste est écrite ici, une fois pour toutes. */
+const SERVICES: Record<'fr' | 'en' | 'es' | 'dz' | 'ar', { no: string; head: string; rows: string[]; ask: string }> = {
+  fr: { no: 'Non, pas seulement. ', head: 'Voici ce qu\'on fait à Oran :', ask: 'Qu\'est-ce qui vous intéresse ?', rows: ['Location de voitures, y compris pour un mariage', 'Importation d\'une voiture d\'Europe jusqu\'à Oran', 'Achat et vente de voitures d\'occasion', 'Appartements, villas et locaux, à louer ou à acheter', 'Gestion de votre logement si vous êtes propriétaire', 'Packs séjour voiture + logement', 'Services aux entreprises, avec ou sans chauffeur'] },
+  en: { no: 'No, not only that. ', head: 'Here is what we do in Oran:', ask: 'What are you interested in?', rows: ['Car rental, weddings included', 'Importing a car from Europe to Oran', 'Buying and selling used cars', 'Apartments, villas and business premises, to rent or buy', 'Managing your property if you are an owner', 'Car + accommodation packages', 'Business services, with or without a driver'] },
+  es: { no: 'No, no solo eso. ', head: 'Esto es lo que hacemos en Orán:', ask: '¿Qué le interesa?', rows: ['Alquiler de coches, también para bodas', 'Importación de un coche de Europa a Orán', 'Compra y venta de coches de ocasión', 'Pisos, villas y locales, para alquilar o comprar', 'Gestión de su vivienda si es propietario', 'Packs de estancia coche + alojamiento', 'Servicios para empresas, con o sin chófer'] },
+  dz: { no: 'La, machi ghir hada. ', head: 'Hada wach ndirou f Wahran :', ask: 'Wach li yhemmek ?', rows: ['Location ta3 les voitures, 7ata lel 3ers', 'Importation ta3 loto men Europe l Wahran', 'Achat w vente ta3 les voitures d\'occasion', 'Appartements, villas w locaux, kra wella chra', 'Gestion ta3 dar ta3ek ida kount propriétaire', 'Packs séjour : loto + logement', 'Services lel les entreprises, b chauffeur wella bla'] },
+  ar: { no: 'لا، ماشي غير هادي. ', head: 'هادا واش نديرو في وهران:', ask: 'واش اللي يهمك؟', rows: ['كراء السيارات، حتى للعرس', 'استيراد سيارة من أوروبا لوهران', 'شراء وبيع السيارات المستعملة', 'شقق، فيلات ومحلات، للكراء ولا للشراء', 'تسيير السكنة تاعك إذا كنت مالك', 'باك إقامة: سيارة + سكنة', 'خدمات للشركات، بالشيفور ولا بلا'] },
+};
+const WHAT_WE_DO = /\b(?:que|quoi|qu['’ ]?es?t?[- ]?ce que?|c['’ ]?est quoi|kes ?ke?|keske)\b.{0,14}\b(?:propos|fai[st]|faite|offr)\w*|\b(?:vous|tu) (?:propos\w*|fai[st]\w*|offr\w*) (?:quoi|que|juste|seulement|uniquement)\b|(?:quels?|c['’ ]?est quoi|connaître|voir|liste de) (?:sont )?(?:tous )?(?:vos|les) (?:diff[ée]rents )?(?:services?|prestations?)|\bwhat (?:do you (?:do|offer)|services)|\bwhich services|\bqu[ée] (?:hacen|ofrecen|servicios)|\b(?:wach|wech|wesh|chawala) (?:t?dirou|tkhedmou|les services|services?)|(?:واش|شا|شوالا) (?:تديرو|تخدمو|ديرو)|واش .{0,12}(?:الخدمات|سيرفيس)|ما هي خدمات/i;
+const ONLY = /\b(?:juste|seulement|uniquement|only|just|solo|ghir)\b|\bque (?:de )?(?:la |des |le )?loc|غير/i;
+export const asksServices = (raw: string): boolean => {
+  const t = raw.replace(/(?:je vous contacte depuis votre site|fik conciergerie)[.,!]*/gi, ' ').replace(/\s+/g, ' ').trim();
+  if (t.length > 110 || !WHAT_WE_DO.test(t) || topicsOf(t).some(k => k !== 'location')) return false;
+  if (/\b(?:si|if|comme|pour|prix|tarif|panne|accident|caution|retard|apr[èe]s|avec|quand)\b/i.test(t)) return false;   // « vous faites quoi si je tombe en panne ? » = une autre question
+  return !CAR_WORD.test(t) || ONLY.test(t);
+};
+export function servicesText(lang: string, said = ''): string {
+  const s = SERVICES[lang === 'darija_latin' ? 'dz' : lang === 'darija_ar' || lang === 'arabe' ? 'ar' : lang === 'fr' || lang === 'es' ? lang : 'en'];
+  return `${ONLY.test(said) ? s.no : ''}${s.head}\n${s.rows.map(r => `• ${r}`).join('\n')}\n${s.ask}`;
+}
+/** La liste lui a déjà été envoyée. */
+export const servicesListed = (t: string): boolean => Object.values(SERVICES).some(s => t.includes(s.rows[1]!));
+
 export const nextQuestion = (t: Topic): string => ASK[t];
 
 export function pageToText(html: string): string {
@@ -115,6 +139,14 @@ export function ageFact(text: string, now = new Date()): string {
   if (left <= 0) return `CALCUL EXACT (import neuf ou moins de 3 ans) : une voiture de ${label} a 3 ans ou plus → plus possible. Dis-le clairement et propose une année plus récente.`;
   if (mon == null) return `CALCUL EXACT (import neuf ou moins de 3 ans) : une voiture de ${year} doit ARRIVER en Algérie avant ses 3 ans, donc courant ${year + 3} au plus tard, selon le mois de sa 1re immatriculation. Ne dis pas qu'elle passe : dis cette limite et demande le mois exact.`;
   return `CALCUL EXACT (import neuf ou moins de 3 ans) : une voiture de ${label} doit ARRIVER en Algérie avant ${MOIS[mon]} ${year + 3}, soit dans ${left} mois.${left <= 5 ? ' C\'est COURT (achat, papiers et bateau compris) : préviens-le clairement et conseille une voiture plus récente.' : ''} Dis cette limite au client.`;
+}
+
+/** 29/12 : « Une voiture de 2024 c'est bon pour l'âge » alors que la consigne disait de ne pas l'affirmer → corrigé par le code. */
+export function importAgeSafe(reply: string, text: string, now = new Date()): string {
+  const y = /une voiture de (?:\p{L}+ )?(20\d\d) doit ARRIVER/u.exec(ageFact(text, now))?.[1];
+  if (!y) return reply;
+  return reply.replace(/(^|[.!?,\n]\s*)(?:[^.!?,\n]{0,45}?\s)?(?:c['’]est|est|elle est|[çc]a|sera)\s+(?:tout [àa] fait |tr[èe]s |bien )?(?:bon(?:ne)?|ok|parfait|bien|passe|dans les r[èe]gles)\s+(?:pour|niveau|c[ôo]t[ée]|au niveau de) l['’][âa]ge/giu,
+    (_m, a: string) => `${a}${/,\s*$/.test(a) ? 'u' : 'U'}ne voiture de ${y} doit arriver en Algérie avant ses 3 ans (le mois de la 1re immatriculation compte)`);
 }
 
 export async function serviceInfo(text: string): Promise<string> {
