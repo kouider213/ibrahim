@@ -536,6 +536,7 @@ async function handleWaNew(c: WaChat): Promise<void> {
   if (reply) reply = HS.humanize(reply);
   if (reply) reply = HS.fixSalam(reply, clientText || preview);
   if (reply && !askBot) { const B = await import('./client-brief.js'); reply = B.dropInvented(brief ? B.dropKnownAsks(reply, brief) : reply, convo); }
+  if (reply && !askBot && !forService) reply = QA.addMissed(reply, preview, CL.detectClientLang(preview || clientText));
   // 28/12 : jamais redire ce que FIK a déjà écrit à ce client
   if (reply && !askBot) { const F = await import('./fik-services.js'); const cut = F.dropRepeats(reply, [...msgs.filter(m => m.me && !isAuto(m)).map(m => m.text), ...(T ? [] : await import('./client-memory.js').then(m => m.sentTo('wa', name)).catch(() => [] as string[]))], preview); if (cut.length >= 12) reply = cut; }
   if (askBot) { reply = HS.botAnswer(CL.detectClientLang(preview || clientText)); kind = 'question'; }

@@ -10,6 +10,7 @@
  */
 import Anthropic from '@anthropic-ai/sdk';
 import { env } from '../config/env.js';
+import { CLIENT_BASE } from './client-privacy.js';
 
 export const CLAUDE_MAIN  = 'claude-sonnet-5-5';
 export const CLAUDE_FAST  = 'claude-haiku-5-5';
@@ -273,7 +274,7 @@ export function factualQuestion(text: string): boolean {
 }
 
 async function freeBrain(body: Body, quality = false, strongOnly = false, fast = false): Promise<Response | null> {
-  const { fallbackEndpoints, pickFallbackTools: pick, markFailure, markSuccess, isOutage, hedgedRace, visionFirst, needsDeepThought, textToolCalls: ttc } = await import('./agentic-fallback.js');
+  const { fallbackEndpoints, pickFallbackTools: pick, markFailure, markSuccess, isOutage, hedgedRace, visionFirst, needsDeepThought, textToolCalls: ttc, clientOrder, noteClientBrain } = await import('./agentic-fallback.js');
   pickFallbackTools = pick;
   textToolCalls = ttc;
   const msgs = (body.messages ?? []) as Array<{ role: string; content: unknown }>;
@@ -281,6 +282,8 @@ async function freeBrain(body: Body, quality = false, strongOnly = false, fast =
   const lastUser = blockText([...msgs].reverse().find(m => m.role === 'user')?.content);
   // 10/11 : FAST (scan de machine FORME) — une consigne longue n'est pas une demande de réflexion : 50 s d'attente à la salle
   const deep = !fast && (quality || needsDeepThought(lastUser));
+  // 29/12 : un client attend sur WhatsApp / TikTok → on double un cerveau lent au bout de 6 s (57 s mesurées quand Google était saturé)
+  const forClient = blockText(body.system).startsWith(CLIENT_BASE.slice(0, 60));
   // Course relais (29/10) : un cerveau lent ou en panne est doublé par le suivant, le 1er qui répond gagne
   // Tâche de fond simple sans outils (résumé, tri, classement) : Gemini « lite » d'abord → les gros Gemini gardent
   // leur quota du jour pour les conversations avec Kouider (29/10 : quota vide dès 8 h)
@@ -294,6 +297,7 @@ async function freeBrain(body: Body, quality = false, strongOnly = false, fast =
   let eps = light ? [...all.filter(e => /lite/.test(e.model)), ...all.filter(e => !/lite/.test(e.model))]
     : imageNow && seeing.length ? seeing : visionFirst(all, hasImage);
   if (strongOnly) { eps = all.filter(e => e.key === 'gemini' && !/lite/.test(e.model)); if (!eps.length) return null; }
+  if (forClient && !hasImage && !strongOnly) eps = clientOrder(eps);
   // 17/12 : modèle Gemini saturé (503) ou figé = ses autres clés sont sautées ce tour (avant : 5 clés × 30-60 s d'attente)
   const stuck = new Set<string>();
   const race = await hedgedRace(eps, async (ep, signal) => {
@@ -321,7 +325,7 @@ async function freeBrain(body: Body, quality = false, strongOnly = false, fast =
         throw new Error(`${r.status} ${detail.replace(/\s+/g, ' ').slice(0, 200)}`);
       }
       const out = toAnthropic(await r.json() as Body, ep.model, new Set(((oai.tools ?? []) as Body[]).map(t => String(t.function.name))));
-      markSuccess(ep.qid ?? ep.model);
+      markSuccess(ep.qid ?? ep.model); if (forClient && ep.key === 'gemini') noteClientBrain(ep.model);
       console.warn(`[claude-secours] réponse servie par ${ep.key} (${ep.model})${deep ? ' — réflexion' : ''}`);
       return out;
     } catch (err) {
@@ -332,7 +336,7 @@ async function freeBrain(body: Body, quality = false, strongOnly = false, fast =
       }
       throw err;
     }
-  }, ep => ep.key === 'gemini' ? (deep ? 15_000 : 8_000) : 14_000);
+  }, ep => forClient ? 6_000 : ep.key === 'gemini' ? (deep ? 15_000 : 8_000) : 14_000, forClient ? 3 : 2);
   if ('error' in race) return null;
   return new Response(JSON.stringify(race.value), { status: 200, headers: { 'content-type': 'application/json' } });
 }

@@ -113,6 +113,7 @@ ${weDo}Réponds UNIQUEMENT avec le texte de la réponse, rien d'autre.${it.kind 
   if (out) {   // 29/12 : comme WhatsApp — rien d'inventé, jamais « assistant IA », jamais redire ce que FIK a déjà écrit ici
     out = HS.fixSalam(B.dropInvented(out, convo), `${said}\n${it.text}`);
     const N = await import('./night-guard.js'); if (N.AI_WORDS.test(out)) out = (out.match(/[^.!?\n]+[.!?]*\s*|\n+/g) ?? [out]).filter(x => !N.AI_WORDS.test(x)).join('').trim();
+    if (it.kind === 'dm' && !weDo) out = (await import('./client-answers.js')).addMissed(out, it.text, CL.detectClientLang(it.text));
     const mine = convo.split('\n').filter(l => /^FIK\s*:/.test(l)).map(l => l.replace(/^FIK\s*:\s*/, ''));
     const cut = mine.length ? (await import('./fik-services.js')).dropRepeats(out, mine, it.text) : out; if (cut.length >= 12) out = cut;
   }

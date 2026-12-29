@@ -15,6 +15,8 @@ export function claimsAvailability(reply: string): boolean {
     // formulations de VÉRIFICATION, autorisées
     .replace(/(verifi\w*|regard\w*|check\w*|nchouf\w*|nverif\w*|confirm\w*|voir)\s+(la |les |l'|nos |notre )?(dispo\w*|availability)/g, ' ')
     .replace(/wa[cs]h\s+kayn?a?/g, ' ')
+    // 29/12 : « un siège bébé est disponible gratuitement » était retiré → la question du client restait sans réponse
+    .replace(/\b(sieges?|rehausseurs?|parking|livraison|equipe|agence|assistance)\b(\s+(bebe|enfants?|auto|gratuite?))*\s+(est|sont)\s+(\w+\s+)?(dispo\w*|libres?)/g, ' ')
     .replace(/(si|s'il|whether|if)\s+(\w+\s+){0,4}(dispo\w*|libre|available|kayn?a?)/g, ' ');
   return /\b(voici|voila|ci-dessous|here (are|is))\b[^.!?\n]{0,25}\b(dispo\w*|availabilit\w*)/.test(t)   // 27/11 « Voici nos disponibilités… »
     || /\bnos dispo\w*\b[^.!?\n]{0,60}(:|€)/.test(t)

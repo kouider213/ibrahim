@@ -1,6 +1,8 @@
 ## 29/12/2026 (midi) — Numéro de test réactif, CCR à jour, la carte suit l'agence
 - **WhatsApp** : la connexion de l'onglet est surveillée (rechargé dès qu'elle s'endort, sinon toutes les 10 min) et la liste est relue toutes les 8 s au lieu de 20.
 - **Numéro de test** : « #0 » suivi d'une question répond à la question ; plusieurs « #0 » d'affilée ne donnent qu'une réponse ; les codes ne valent que pour le vrai numéro enregistré.
+- **Vitesse des réponses aux clients** : quand Google était saturé, deux cerveaux lents bloquaient tout (57 s mesurées). Trois de front, un modèle différent à chaque fois, le dernier qui a bien répondu passe en premier → 4 à 7 s.
+- **Question à réponse connue** (siège bébé, caution, kilomètres…) : si le cerveau l'oublie, la réponse exacte est ajoutée par le code. « Un siège bébé est disponible » n'est plus pris pour une promesse de voiture.
 - **Clients qui importent, vendent ou rentrent définitivement** : plus jamais les papiers ni l'acompte de la location ; la page du service reste connue même si le site ne répond pas.
 - **Retour définitif (CCR)** : diesel exclu, 1,8 L maximum, accord du consulat avant l'achat (loi de finances 2026, art. 127).
 - **Adresse d'agence changée** (Telegram, app, admin) : la carte et l'itinéraire suivent toujours.

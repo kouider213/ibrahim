@@ -1,11 +1,20 @@
 /** 27/12 : questions d'un client → réponses exactes des conditions en vigueur ; autres langues ; dates et âge. Phrases inventées, sans base. */
 import assert from 'node:assert';
-import { answerQuestions as A, factsFor } from '../integrations/client-answers.js';
+import { answerQuestions as A, addMissed as M, factsFor } from '../integrations/client-answers.js';
+import * as D from '../integrations/no-dispo.js';
+import { dropRepeats as R } from '../integrations/fik-services.js';
 import { detectClientLang as L, otherLang } from '../integrations/client-lang.js';
 import { clientAge, dateState, isComplaint, justHello } from '../integrations/client-signals.js';
 import { cleanRules, useRulesForTest } from '../integrations/rental-rules.js';
 useRulesForTest(cleanRules({}));
 const t = (s: string) => A(s, L(s)).topics.sort().join();
+{ // 29/12 : question connue oubliée → réponse exacte ajoutée ; déjà répondue → rien ne change
+    assert.match(M('Bonjour ! Vous avez déjà vos dates ?', 'vous avez des sièges bébé ?', 'fr'), /^Bonjour ! Le siège bébé .*gratuit.* Vous avez déjà vos dates \?$/);
+  for (const ok of ['Oui, le siège bébé est gratuit.', 'Oui, on a des sièges pour enfants, c\'est offert.']) assert.equal(M(ok, 'vous avez des sièges bébé ?', 'fr'), ok);
+  assert.equal(M('D\'accord, à bientôt.', 'merci à bientôt', 'fr'), 'D\'accord, à bientôt.');
+  assert.equal(D.claimsAvailability('Oui, un siège bébé est disponible gratuitement.'), false); assert.equal(D.claimsAvailability('Le siège bébé est disponible et la Clio est disponible.'), true); assert.equal(D.claimsAvailability('La Clio est disponible.'), true);
+  assert.match(R('Il faut vos dates, l\'âge et un acompte de 3 jours. Le reste se paie à la remise des clés.', ['Il faut vos dates et l\'âge.'], ''), /acompte[\s\S]*reste/);
+}
 assert.equal(t('Bonjour, il y a une caution ?'), 'caution'); assert.match(A('Il y a une caution ?', 'fr').lines[0]!, /il n'y en a pas/);
 assert.equal(t('Hola, ¿hay que dejar fianza? tengo 42 años'), 'caution'); assert.match(A('¿Hay que dejar fianza?', 'es').lines[0]!, /No pedimos fianza/);
 assert.equal(t('Et si mon vol a du retard ?'), 'retard'); assert.equal(t('ok et je paie comment ? carte ou espèces ?'), 'paiement');

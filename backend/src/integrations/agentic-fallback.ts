@@ -245,7 +245,7 @@ export function visionFirst<E extends { vision?: boolean }>(eps: E[], hasImage: 
  * Course relais (29/10) : le 1er cerveau part ; s'il n'a pas répondu après `delay` ms (ou plante), le suivant part
  * en parallèle (2 à la fois max). Le 1er qui répond gagne, les autres sont annulés. `next` = nb de cerveaux lancés.
  */
-export function hedgedRace<E, T>(eps: E[], run: (ep: E, signal: AbortSignal) => Promise<T>, delay: (ep: E) => number):
+export function hedgedRace<E, T>(eps: E[], run: (ep: E, signal: AbortSignal) => Promise<T>, delay: (ep: E) => number, max = 2):
   Promise<{ value: T; ep: E; next: number } | { error: unknown; next: number }> {
   const ctrl = new AbortController();
   return new Promise(resolve => {
@@ -258,14 +258,29 @@ export function hedgedRace<E, T>(eps: E[], run: (ep: E, signal: AbortSignal) => 
       pending++;
       let moved = false;
       const next = () => { if (!moved) { moved = true; launch(); } };
-      const timer = setTimeout(() => { if (pending < 2) next(); }, delay(ep));
+      const timer = setTimeout(() => { if (pending < max) next(); }, delay(ep));
       run(ep, ctrl.signal).then(
         value => { pending--; clearTimeout(timer); finish({ value, ep, next: i }); },
-        err   => { pending--; clearTimeout(timer); lastErr = err; if (!moved) next(); else if (pending === 0) launch(); },
+        err   => { pending--; clearTimeout(timer); lastErr = err; if (!moved) next(); else if (pending === 0 || max > 2) launch(); },   // max > 2 (client qui attend) : un cerveau tombé est remplacé tout de suite
       );
     };
     launch();
   });
+}
+
+/**
+ * 29/12 : ordre pour un CLIENT qui attend. Google saturé = plusieurs clés du même modèle échouaient l'une après l'autre (57 s).
+ * → celui qui vient de répondre d'abord, puis un modèle différent à chaque fois ; un petit modèle (1 s) en 3e, pris seulement si les gros tardent.
+ */
+let lastGood = { model: '', at: 0 };
+export const noteClientBrain = (model: string, now = Date.now()): void => { lastGood = { model, at: now }; };
+export function clientOrder<E extends { key: string; model: string }>(eps: E[], now = Date.now()): E[] {
+  const seen = new Set<string>(), first: E[] = [], again: E[] = [];
+  for (const e of eps) (seen.has(e.model) ? again : first).push(e), seen.add(e.model);
+  const big = first.filter(e => e.key === 'gemini' && !/lite|latest/.test(e.model)), lite = first.filter(e => /lite/.test(e.model)), other = first.filter(e => !big.includes(e) && !lite.includes(e));
+  const k = now - lastGood.at < 15 * 60_000 ? big.findIndex(e => e.model === lastGood.model) : -1;
+  if (k > 0) big.unshift(...big.splice(k, 1));
+  return [...big.slice(0, 2), ...lite.slice(0, 1), ...big.slice(2), ...lite.slice(1), ...other, ...again];
 }
 
 /**

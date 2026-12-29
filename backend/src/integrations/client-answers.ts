@@ -84,6 +84,14 @@ export function answerQuestions(text: string, lang: ClientLang, max = 4): Answer
   if (out.lines.length > max) { out.open.push('…'); out.lines = out.lines.slice(0, max); }
   return out;
 }
+/** 29/12 : question dont on connaît la réponse exacte, oubliée par le cerveau (ou coupée par un filtre) → la réponse exacte est ajoutée devant. */
+export function addMissed(reply: string, asked: string, lang: ClientLang): string {
+  const { lines, topics } = answerQuestions(asked, lang);
+  const miss = lines.filter((l, i) => { const re = TOPICS.find(t => t.id === topics[i])?.re; return !!re && re.test(l) && !re.test(reply); });   // le mot du sujet absent de toute la réponse
+  if (!miss.length || miss.length > 2) return reply;
+  const hi = /^\s*(?:bonjour|bonsoir|salut|salam|hello|hi|hola)[^.!,\n]{0,25}[.!,]\s*/i.exec(reply)?.[0] ?? '', rest = reply.slice(hi.length);
+  return `${hi.trim().replace(/,$/, ' !')}${hi ? ' ' : ''}${miss.join(' ')}${rest ? ` ${rest.charAt(0).toUpperCase()}${rest.slice(1)}` : ''}`.trim();
+}
 /** Pour les brouillons écrits par le cerveau : les faits exacts qui répondent à SES questions. '' s'il n'y en a pas. */
 export function factsFor(text: string): string {
   const a = answerQuestions(text, 'fr', 8);
