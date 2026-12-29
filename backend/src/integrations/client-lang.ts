@@ -164,7 +164,7 @@ export async function frTranslations(client: string, reply = ''): Promise<{ clie
   const { runReadOnlyAgent } = await import('./readonly-agent.js');
   const r = await runReadOnlyAgent(
     `${needC ? `MESSAGE DU CLIENT :\n${client.slice(0, 1200)}\n\n` : ''}${needR ? `RÉPONSE PROPOSÉE :\n${reply.slice(0, 1200)}` : ''}`,
-    { sessionId: 'client_lang_fr', maxRounds: 1, maxTokens: 600,
+    { sessionId: 'client_lang_fr', maxRounds: 1, noTools: true, maxTokens: 600,
       system: 'Traduis fidèlement en français simple (quelle que soit la langue → français). Ne réponds pas au message, traduis seulement. Réponds UNIQUEMENT en JSON : {"client":"traduction du message du client ou vide","reply":"traduction de la réponse proposée ou vide"}' });
   try {
     const t = String(r.text ?? ''); const o = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)) as { client?: string; reply?: string };

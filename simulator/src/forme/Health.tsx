@@ -6,6 +6,7 @@ import { motion } from 'framer-motion';
 import { forme, get, errText, vibrate } from './api.ts';
 import { F, card, btn, ghostBtn, input, Sheet, Spinner } from './ui.tsx';
 import { Icon } from '../components/ui/Icon.tsx';
+import { IllCard } from './Ill.tsx';
 import { WatchGuide } from './Watch.tsx';
 
 type Tone = 'good' | 'ok' | 'warn' | 'none';
@@ -225,6 +226,8 @@ export default function HealthScreen({ toast, go }: { toast: (t: string) => void
           </div>}
         </>}
       </section>
+
+      <IllCard toast={toast} onChange={() => void load()} />
 
       {d.alerts.map(a => <div key={a} role="status" style={{ ...card, marginTop: 10, display: 'flex', gap: 11, fontSize: 14, lineHeight: 1.45, borderColor: `color-mix(in srgb, ${TONE.warn} 45%, transparent)` }}><Icon name="alert" size={19} color={TONE.warn} style={{ marginTop: 1 }} /><span>{a}</span></div>)}
 

@@ -681,6 +681,25 @@ async function dayHours(raw: string): Promise<Direct | null> {
   const DH = await import('./day-hours.js'), d = DH.dayHoursNow(raw);
   return d ? { text: await DH.applyDayHours(d), direct: true } : null;
 }
+/** 29/12 : interrupteur « malade » dit avec ses mots. Lui seul (« mon fils est malade », « malade de rire » : non). */
+export function sickAsk(raw: string): 'on' | 'off' | 'better' | 'status' | { temp: number } | null {
+  const t = strip(raw).replace(/[\s!.]+$/, ''); if (t.length > 120) return null;
+  const T = /^(?:j'ai|je suis a|ma temperature(?: est)?(?: a| de)?|temperature)\s*:?\s*(3[5-9]|4[0-3])(?:[.,](\d))?\s*(?:°|degres?|c\b|de (?:fievre|temperature))?\s*(?:de (?:fievre|temperature))?$/.exec(t);
+  if (T && /fievre|temperature|degre|°|[.,]\d/.test(t) && !/\bans\b/.test(t)) return { temp: Number(`${T[1]}.${T[2] ?? 0}`) };
+  if (/\bmode (?:malade|maladie)\b/.test(t)) return /desactiv|coupe|enleve|arrete|stop|retire|\boff\b|fin d/.test(t) ? 'off' : /activ|mets?|lance|allume|passe|\bon\b/.test(t) ? 'on' : 'status';
+  if (/\?$/.test(t) || /\b(?:rire|jaloux|femme|fils|fille|mere|pere|bebe|ibrahim|client|si je)\b/.test(t)) return null;
+  if (/^(?:c'est bon |ca y est |ok |bon )*(?:je suis|j'suis|chui) (?:enfin |completement |totalement |bien )?(?:gueri|retabli|remis)\w*\b/.test(t) || /\bje (?:ne )?suis plus malade\b/.test(t)) return 'off';
+  if (/^(?:c'est bon |ca y est |ok |bon )*(?:je vais|ca va) (?:beaucoup |bien |vraiment )?mieux\b/.test(t) && t.length < 50) return 'better';
+  if (/^(?:salam |dzaryx |bon |wesh |la |bonjour )*(?:je suis|j'suis|chui|je me sens|je suis tombe|je suis encore|je suis toujours|je suis vraiment|je suis tres) (?:tres |vraiment |encore |toujours |tombe |bien |un peu )?malade\b/.test(t) && t.length < 70 && !/annul|seance|rdv|rendez/.test(t)) return 'on';
+  return /^(?:j'ai|je crois que j'ai) (?:la |une |encore la )?(?:grosse |petite )?(?:grippe|fievre|gastro|angine|covid)\b/.test(t) && t.length < 60 ? 'on' : null;
+}
+async function sickMode(raw: string): Promise<Direct | null> {
+  const a = sickAsk(raw); if (!a || /houari|karim|assoc/i.test(SID)) return null;
+  const sc = await import('./sport-coach.js');
+  if (typeof a === 'object') return { text: await sc.addIllEntry({ temp: a.temp }), direct: true };
+  if (a === 'better') return await sc.sickOn() ? { text: 'Content de l\'entendre ! Si tu es prêt à reprendre, dis « je suis guéri » : je remets tes séances, en douceur. Sinon je garde tout en pause.', direct: true } : null;
+  return { text: a === 'on' ? await sc.setIll(true, { why: 'malade' }) : a === 'off' ? await sc.setIll(false) : await sc.sportCoachTool({ action: 'sick_status' }), direct: true };
+}
 async function sportSkip(raw: string): Promise<Direct | null> {
   const ask = sportSkipAsk(raw); if (!ask) return null;
   const t = strip(raw), reason = ask.reason;
@@ -967,7 +986,7 @@ export async function frCommand(raw: string, sessionId = 'telegram_kouider'): Pr
   if (!/houari|karim|assoc/i.test(SID)) { const S = await import('../notifications/sunday.js'); if (S.weekDetailAsk(msg)) { const w = await S.weekDetail().catch(() => null); if (w) return { text: w, direct: true }; } if (S.weekSayAsk(msg)) { const w = await S.weekSay().catch(() => null); if (w) return { text: w, direct: true }; } }
   // 27/12 : « qui arrive demain », « le plan du jour », « la Clio elle est où », « merci »… → vraies données, tout de suite, sans cerveau
   if (!/houari|karim|assoc/i.test(SID)) { const da = await (await import('./daily-answers.js')).dailyAnswer(msg, SID).catch(() => null); if (da) return da; }
-  for (const f of [dateDiff, billPaid, connect, liberteNext, sharePub, pubTiktok, craving, noSales, carKm, formeBilan, formeProgram, workBack, sportMoveDay, sportSkip, dayHours, sportFacts, water, rentalCount, rentalTotal, mindWeek, privacy, reminder, rdv, agendaAnything, present, dnd, dispoAt, sleep, couple, weather, islamicDates, flight, salary, financePlans, fikRevenue, siteVisits, bodyEta, skipJudge, toolIntent, businessAdvice]) {
+  for (const f of [dateDiff, billPaid, connect, liberteNext, sharePub, pubTiktok, craving, noSales, carKm, formeBilan, formeProgram, workBack, sickMode, sportMoveDay, sportSkip, dayHours, sportFacts, water, rentalCount, rentalTotal, mindWeek, privacy, reminder, rdv, agendaAnything, present, dnd, dispoAt, sleep, couple, weather, islamicDates, flight, salary, financePlans, fikRevenue, siteVisits, bodyEta, skipJudge, toolIntent, businessAdvice]) {
     const r = await f(msg).catch(e => ({ text: `❌ ${e instanceof Error ? e.message : e}`, direct: true }));
     if (r) return r;
   }

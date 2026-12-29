@@ -1,3 +1,4 @@
+import { IllCard } from './Ill.tsx';
 import { ymdBxl } from '../services/today.ts';
 import { Retry, calm } from './ui.tsx';
 import { askText, askOk, tell } from '../components/ui/Dialog.tsx';
@@ -66,6 +67,8 @@ function ExRow({ e, onClick, sub }: { e: SportExercise; onClick: () => void; sub
   );
 }
 
+/** 29/12 : séance adaptée après un arrêt (maladie, pause). */
+export const backOf = (s: SportSession) => (s as SportSession & { comeback?: { n: number; of: number; text: string } | null }).comeback ?? null;
 /** Carte de la séance du jour : titre, durée, exercices en images, bouton Démarrer. */
 function SessionCard({ s, kicker, onStart, onEx, start }: { s: SportSession; kicker: string; onStart: () => void; onEx: (e: SportExercise) => void; start: string }) {
   const custom = (s as { custom?: string }).custom, finisher = (s as { finisher?: string | null }).finisher, deload = (s as SportSession & { deload?: boolean }).deload;
@@ -77,6 +80,7 @@ function SessionCard({ s, kicker, onStart, onEx, start }: { s: SportSession; kic
         <div style={{ display: 'flex', gap: 14, fontSize: 13, color: F.muted, marginTop: 6, flexWrap: 'wrap' }}>
           <span><Ico e="⏱" />~{s.estMin} min</span><span>🏋️ {s.exercises.length} exercices</span><span>🎯 {s.focus}</span>{deload && <span><Ico e="🪶" />semaine allégée</span>}
         </div>
+        {backOf(s) && <div style={{ fontSize: 13.5, lineHeight: 1.45, background: 'var(--f-tile)', borderRadius: 14, padding: '11px 13px', marginTop: 12 }}>{backOf(s)!.text.replace(/^🌱 REPRISE (\d)\/(\d)/, 'Reprise en douceur, séance $1 sur $2')}</div>}
         {custom && !swapOf(s) && <div style={{ fontSize: 13, background: F.soft, color: F.accent, borderRadius: 12, padding: '8px 10px', marginTop: 10 }}>{(s as { home?: boolean }).home ? custom : <>Sur mesure : {custom}</>}</div>}
       </div>
       <div style={{ display: 'flex', gap: 8, overflowX: 'auto', padding: '8px 16px 4px', scrollbarWidth: 'none' }}>
@@ -318,7 +322,7 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
     return () => { off = true; document.removeEventListener('visibilitychange', ask); void lock?.release().catch(() => {}); };
   }, []);
   const ex = exs[Math.min(i, exs.length - 1)];
-  const chal = useRef(kind === 'coach' ? challengeOf(s.exercises, s.date) : null).current;
+  const chal = useRef(kind === 'coach' && !backOf(s) ? challengeOf(s.exercises, s.date) : null).current;
   // 07/11 : 💧 rappel « bois » toutes les 20 min de séance
   const lastWater = useRef(0);
   useEffect(() => {
@@ -984,7 +988,7 @@ export default function SportScreen({ toast, go, o }: { toast: (t: string) => vo
   useEffect(() => { if (!d) return; const t = setTimeout(() => { for (const u of new Set([d.today, d.next, ...(d.planned ?? [])].flatMap(x => x?.exercises.flatMap(e => e.demo) ?? []))) { const i = new Image(); i.src = u; } }, 2500); return () => clearTimeout(t); }, [d]);
   if (err && !d) return <div style={{ padding: 14 }}><ResumeBanner toast={toast} onDone={() => void load()} /><Retry text={err} onRetry={() => { setErr(''); void load(); }} /></div>;
   if (!d) return <div style={{ display: 'flex', justifyContent: 'center', padding: 60 }}><Spinner /></div>;
-  const today = d.week[0]?.date;
+  const today = d.week[0]?.date, sick = (d as SportOverview & { sick?: boolean }).sick;
   const picked = pick ? (d.planned ?? []).find(x => x.date === pick) ?? (pick === d.today?.date ? d.today : pick === d.next?.date ? d.next : null) : null;
   // 02/11 (Kouider : « j'enregistre ma séance mais il me dit encore la séance d'aujourd'hui ») : faite → on passe à la suivante
   const doneToday = d.week[0]?.status === 'done';
@@ -1053,6 +1057,7 @@ export default function SportScreen({ toast, go, o }: { toast: (t: string) => vo
       </div>
       <Seg value={view} onChange={setView} items={[['jour', "Aujourd'hui"], ['corps', 'Corps'], ['stats', 'Stats']]} />
       {view === 'jour' && <>
+      {sick && <IllCard toast={toast} onChange={() => void load()} />}
       <WheyButton toast={toast} />
       <ResumeBanner toast={toast} onDone={() => { void load(); setBump(b => b + 1); }} />
       {doneToday && !pick && <div style={{ ...card, marginTop: 14, display: 'flex', alignItems: 'center', gap: 12 }}><div style={{ width: 40, height: 40, borderRadius: 20, background: F.green, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, fontWeight: 680 }}>✓</div><div><div style={{ fontWeight: 700 }}>Séance du jour faite{d.today?.label ? ` : ${d.today.label}` : ''}</div><div style={{ fontSize: 13, color: F.muted }}>Bravo. Récupère bien — voici la prochaine.</div></div></div>}

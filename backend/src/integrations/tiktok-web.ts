@@ -328,7 +328,7 @@ export async function handleTtYesNo(message: string): Promise<{ reply?: string; 
     }
     if (CHANGE_RE.test(m) || m.length <= 120) {
       const { runReadOnlyAgent } = await import('./readonly-agent.js');
-      const r = await runReadOnlyAgent(`Réponse actuelle : « ${p.draft} »\nConsigne de Kouider : « ${m} »`, { sessionId: 'tt_draft', maxRounds: 1, maxTokens: 400,
+      const r = await runReadOnlyAgent(`Réponse actuelle : « ${p.draft} »\nConsigne de Kouider : « ${m} »`, { sessionId: 'tt_draft', maxRounds: 1, client: true, maxTokens: 400,
         system: `Tu réécris la réponse de FIK Conciergerie à un message privé TikTok de « ${p.chat} » selon la consigne de Kouider. Garde la langue, le vouvoiement et ce qui n'est pas concerné. N'invente aucune condition ni prix : les conditions EXACTES de FIK sont ci-dessous (06/12 « mets nos conditions d'âge » → reprends-les telles quelles).\n${await import('./night-guard.js').then(m => m.exactConditions()).catch(() => '')}\n Si la consigne n'a rien à voir avec cette réponse, renvoie exactement : AUTRE. Sinon réponds UNIQUEMENT avec le nouveau texte.` }).catch(() => null);
       const t = (r?.text ?? '').trim().replace(/^["«]\s*|\s*["»]$/g, '').slice(0, 900);
       if (t && t !== 'AUTRE') {

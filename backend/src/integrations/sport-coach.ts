@@ -5,6 +5,7 @@ import { knownExerciseId, chosenPhoto, libraryPhoto, loadPhotoIndex } from './ex
 import { listAgendaRange, updateAgendaEvent, deleteAgendaEvent, type AgendaEvent } from './google-calendar.js';
 import { getLocation } from './location.js';
 import { geocode, drive, km } from './departures.js';
+import { comebackOn, comebackText, rampDates, rampFor, rampText, type Comeback } from './forme-comeback.js';
 import { getRoutineConfig, routinePausedReason, routineCalledRecently, localNow, localTs, hm, TZ, setSportTimeMove } from './morning-routine.js';
 import { queueTelegramMessage } from '../notifications/tg-outbox.js';
 import { emitProactive } from '../notifications/mobile-push.js';
@@ -382,7 +383,10 @@ interface SportState {
   form: Record<string, number>;                   // date → forme au réveil 1-5 (Kouider 21/10)
   goal?: WeekGoal;                                // objectif de la semaine (fixé au bilan du dimanche)
   swapped?: Record<string, Swapped>;              // 15/12 : séance prévue remplacée par une autre (carte du corps, Telegram) — jamais une séance « ratée »
+  ill?: { since: string; until?: string; why: string; asked?: string };   // 29/12 : interrupteur « malade » (activé / désactivé par lui, sans limite de jours)
   wellAt?: string;                                // 27/12 : jour où il s'est dit guéri → fin de l'épisode malade
+  sickDays?: Record<string, 1>;   // 29/12 : jours annulés pour maladie, gardés 180 jours (les annulations, elles, s'effacent après 7)
+  sickPast?: Array<{ since: string; until: string }>;   // 29/12 : maladies passées (180 jours), pour la reprise et les bilans
   undone?: Record<string, number>;                // 07/11 : date → décochée par Kouider dans FORME (« pas faite ») : ni GPS ni montre ne la recochent
 }
 /** 15/12 Kouider : « quand je choisis un truc ici il remplace la séance prévue, sans échec dessus ».
@@ -400,7 +404,7 @@ async function getState(): Promise<SportState> {
   try {
     const s = JSON.parse((await kvGet(STATE_KEY)) ?? '{}') as Partial<SportState>;
     deloadWin = s.deload ?? null;
-    formMap = s.form ?? {};
+    formMap = s.form ?? {}; readComeback(s);
     customMap = JSON.parse((await kvGet(CUSTOM_KEY).catch(() => null)) ?? '{}') as Record<string, CustomSession>;
     try { exNamesMap = JSON.parse((await kvGet('kouider:sport:exnames')) ?? '{}') as Record<string, string>; } catch { /* garde */ }
     // 17/12 : objectif de séances = 3 maximum (le reste = bonus), aussi pour la semaine déjà en cours (elle visait 5)
@@ -414,6 +418,8 @@ async function saveState(s: SportState): Promise<void> {
     const min = addDays(localNow().date, -days);
     for (const k of Object.keys(r)) if (k < min) delete r[k];
   };
+  for (const [d, y] of Object.entries(s.skips)) if (/malad|gripp|fi[eè]vre/i.test(y) && d <= localNow().date) (s.sickDays ??= {})[d] = 1;
+  if (s.sickDays) keep(s.sickDays, 180);
   keep(s.plan, 7); keep(s.overrides, 7); keep(s.skips, 7); keep(s.arrived, 7); keep(s.alerts, 3); keep(s.form, 14); keep(s.history, 180); if (s.swapped) keep(s.swapped, 21); if (s.undone) keep(s.undone, 21);
   await kvSet(STATE_KEY, JSON.stringify(s));
 }
@@ -444,6 +450,18 @@ const CUSTOM_KEY = 'kouider:sport:custom';
 interface CustomSession { label: string; focus: string; why: string; exercises: Exercise[]; at: number; exact?: boolean; warmup?: string; emoji?: string; blocks?: CardioBlock[] }
 export interface CardioBlock { name: string; min: number; when: 'avant' | 'apres'; flex?: boolean }   // flex : « le temps qui reste » avant de partir
 let customMap: Record<string, CustomSession> = {};   // rafraîchi à chaque getState()
+// 29/12 : reprise après un arrêt (forme-comeback.ts), recalculée à chaque lecture de l'état
+let backState: { done: string[]; plan: string[]; ill: (d: string) => boolean; ramp: Set<string> } = { done: [], plan: [], ill: () => false, ramp: new Set() };
+function readComeback(s: Partial<SportState>): void {
+  const done = [...new Set([...Object.entries(s.history ?? {}).filter(([, v]) => v === 'done').map(([d]) => d), ...Object.keys(s.arrived ?? {})])].filter(d => !s.undone?.[d]).sort();
+  const eps = [...(s.sickPast ?? []), ...(s.ill ? [s.ill] : [])];
+  const ill = (d: string) => eps.some(e => d >= e.since && d <= (e.until ?? '9')) || !!s.sickDays?.[d] || /malad|gripp|fi[eè]vre/i.test(s.skips?.[d] ?? '');
+  const today = localNow().date;
+  backState = { done, plan: Object.keys(s.plan ?? {}).filter(d => d >= today && !s.skips?.[d]), ill, ramp: rampDates(done, ill) };
+}
+/** Marche de reprise ce jour-là ; null = séance normale. */
+export const comeback = (date = localNow().date): Comeback | null => comebackOn(date, backState.done, backState.plan, backState.ill);
+const backInfo = (date: string) => { const c = comeback(date); return c ? { n: c.n, of: c.of, text: comebackText(c) } : null; };
 const lowForm = (date = localNow().date) => (formMap[date] ?? 5) <= 2;
 const DELOAD_EVERY_WEEKS = 7;
 
@@ -478,8 +496,14 @@ export interface Suggestion {
 
 /** Dernière perf sur l'exercice ; toutes les séries au haut de la fourchette → + step kg. */
 export function suggestFor(e: Exercise, log: SessionLog[], date?: string): Suggestion {
-  if (isBodyweight(e.name, e.id)) return bwSuggest(e, log);
-  const s = capped(e, suggestRaw(e, log));
+  const back = comeback(date);
+  if (isBodyweight(e.name, e.id)) { const b = bwSuggest(e, log); return back ? { ...b, goal: `Reprise ${back.n}/${back.of} : arrête ${back.rir} reps avant de ne plus pouvoir, descente lente.` } : b; }
+  const now = suggestRaw(e, log), ref = backState.ramp.size ? suggestRaw(e, log.filter(l => !backState.ramp.has(l.date))) : now;   // la référence = ses charges d'avant l'arrêt
+  const s = capped(e, ref.kg != null ? { ...ref, last: now.last ?? ref.last, prev: now.prev ?? ref.prev } : now);
+  if (back && s.kg) {
+    const top = s.up && s.plan?.length ? Math.min(...s.plan) : s.kg, k = isDumbbell(e.name, e.id) ? dbKg(top * back.kg) : Math.round(top * back.kg * 2) / 2;
+    return { kg: k, last: s.last, ...(s.prev ? { prev: s.prev } : {}), plan: Array(e.sets).fill(k), goal: `Reprise ${back.n}/${back.of} : ${String(k).replace('.', ',')} kg partout, garde ${back.rir} reps en réserve. Tes ${String(top).replace('.', ',')} kg reviennent dans ${back.of - back.n + 1} séance${back.of - back.n ? 's' : ''}.` };
+  }
   const db = isDumbbell(e.name, e.id);
   const r9 = (k: number) => db ? dbKg(k * 0.9) : Math.round(k * 0.9 * 2) / 2;
   return (inDeload(date) || lowForm(date)) && s.kg ? { kg: r9(s.kg), last: s.last, ...(s.prev ? { prev: s.prev } : {}), ...(s.plan ? { plan: s.plan.map(r9) } : {}), goal: 'Semaine allégée : charges −10 %.' } : s;
@@ -585,8 +609,12 @@ const exMinutes = (e: Exercise) => {
 export function fitSession(type: SessionType, minutes: number, date?: string): { exercises: Exercise[]; finisher?: string; express: boolean; estMin: number; deload: boolean; low: boolean } {
   const deload = inDeload(date), low = lowForm(date);
   if (low) minutes = Math.min(minutes, 45);
-  const base = date && customMap[date] ? { ...SESSIONS[type], exercises: customMap[date]!.exercises } : SESSIONS[type];
-  const s = deload || low ? { ...base, exercises: base.exercises.map(e => ({ ...e, sets: Math.min(e.sets, Math.max(2, Math.round(e.sets * 0.6))) })) } : base;
+  const back = comeback(date); if (back) minutes = Math.min(minutes, back.max + 13);
+  const base: { exercises: Exercise[] } = date && customMap[date] ? { ...SESSIONS[type], exercises: customMap[date]!.exercises } : SESSIONS[type];
+  const cut = Math.min(deload || low ? 0.6 : 1, back?.sets ?? 1);
+  // reprise : jamais de fractionné « à fond » avant d'avoir retrouvé 90 % de ses charges
+  if (back && back.kg < 0.9) base.exercises = base.exercises.map(e => e.muscle === 'cardio' ? { ...e, name: 'Vélo ou marche, tranquille', sets: 1, reps: `${Math.min(15, Number(/(\d+)\s*min/.exec(e.reps)?.[1] ?? 10))} min`, rest: 0, tip: 'Tu dois pouvoir parler sans être essoufflé.' } : e);
+  const s = cut < 1 ? { ...base, exercises: base.exercises.map(e => ({ ...e, sets: Math.min(e.sets, Math.max(2, Math.round(e.sets * cut))) })) } : base;
   if (date && customMap[date]?.exact) return { exercises: s.exercises, express: false, estMin: Math.round(s.exercises.reduce((a, e) => a + exMinutes(e), 0) + 5), deload, low };
   const budget = Math.max(20, minutes - 8 - 5);           // échauffement + retour au calme
   const out: Exercise[] = []; let used = 0;
@@ -620,7 +648,7 @@ export function fitSession(type: SessionType, minutes: number, date?: string): {
   // on décide sur le contenu : pas de finisher le jour abdos/cardio ni s'il y a déjà ≥ 15 min de cardio dans la séance.
   const longCardio = s.exercises.some(e => e.muscle === 'cardio' && Number(/(\d+)\s*min/.exec(String(e.reps))?.[1] ?? 0) >= 15);
   const noFin = programInfo ? coreDay || longCardio : type === 'cardio' || type === 'core';
-  const finisher = !deload && !low && !noFin ? (finMin >= 15 ? `Brûle-graisse : ${finMin} min de cardio zone 2 (vélo, elliptique ou marche inclinée 10 %) — c'est ce qui fait fondre le ventre` : `Brûle-graisse : 10 min de fractionné (30 s fort / 60 s facile au vélo ou rameur)`) : undefined;
+  const finisher = !deload && !low && !(back && back.kg < 0.9) && !noFin ? (finMin >= 15 ? `Brûle-graisse : ${finMin} min de cardio zone 2 (vélo, elliptique ou marche inclinée 10 %) — c'est ce qui fait fondre le ventre` : `Brûle-graisse : 10 min de fractionné (30 s fort / 60 s facile au vélo ou rameur)`) : undefined;
   return { exercises: out, finisher, express: out.length < s.exercises.length, estMin: Math.round(used + 13 + (finisher ? finMin : 0)), deload, low };
 }
 
@@ -637,6 +665,7 @@ export function sessionText(type: SessionType, minutes: number, log: SessionLog[
   return [
     `${s.emoji} ${s.label} — ${s.focus}${fit.express ? ` (version ${minutes} min)` : ''}`,
     fit.low ? `😴 Forme ${formMap[date ?? localNow().date]}/5 ce matin : version courte (45 min max) et légère, charges −10 %. L'important c'est d'y aller, pas de tout casser.` : '',
+    comeback(date) ? comebackText(comeback(date)!) : '',
     fit.deload ? '🪶 SEMAINE ALLÉGÉE : moins de séries, charges −10 %, technique parfaite. On récupère pour repartir plus fort.' : '',
     `🔥 Échauffement : ${s.warmup}`,
     ...lines,
@@ -748,7 +777,7 @@ export async function planSportWeek(write = true): Promise<{ slots: Array<PlanSl
     const e = evOf[date]!, type = slot.type, minutes = slot.minutes;
     const lastSeg = (e.summary ?? '').includes(' — ') ? (e.summary ?? '').split(' — ').pop()!.trim() : '';
     const suffix = /salle|gym|fitness/i.test(lastSeg) ? lastSeg : 'salle';   // seul le lieu (« salle de Wemmel ») est gardé, jamais un morceau d'ancien nom de séance
-    const title = `🏋️ ${customMap[date]?.label ?? SESSIONS[type].label}${inDeload(date) ? ' (allégée)' : lowForm(date) ? ' (courte)' : ''} — ${suffix}`;
+    const title = `🏋️ ${customMap[date]?.label ?? SESSIONS[type].label}${comeback(date) ? ` (reprise ${comeback(date)!.n}/${comeback(date)!.of})` : inDeload(date) ? ' (allégée)' : lowForm(date) ? ' (courte)' : ''} — ${suffix}`;
     slot.title = title;
     if (write && e.id) {
       const base = (e.description ?? '').includes(MARK) ? (e.description ?? '').split(MARK).pop()! : (e.description ?? '');
@@ -1186,7 +1215,7 @@ export async function sportOverview() {
         : ex('cardio_fin_tapis', 'Cardio fin — Tapis incliné', 'cardio', 1, `${min} min`, 0, 'Pente 10-12 %, 5,5 km/h, sans te tenir aux barres. Allure où tu peux parler en phrases courtes (zone 2) : c\'est ce qui fait fondre le ventre.', ['Elliptique', 'Vélo']));
       fit.finisher = undefined;
     }
-    return { date, type: p.type, ...SESSIONS[p.type], ...(customMap[date] ? { label: customMap[date]!.label, focus: customMap[date]!.focus, custom: customMap[date]!.why, ...(customMap[date]!.warmup ? { warmup: customMap[date]!.warmup } : {}), ...(customMap[date]!.emoji ? { emoji: customMap[date]!.emoji } : {}) } : {}), swapped: swapInfo(st, date), deload: fit.deload, low: fit.low, form: st.form[date] ?? null, exercises: fit.exercises.map(e => ({ ...e, suggestion: suggestFor(e, log, date), timed: isTimed(e), demo: demoFor(e), video: videoOf(e.name) })),
+    return { date, type: p.type, ...SESSIONS[p.type], ...(customMap[date] ? { label: customMap[date]!.label, focus: customMap[date]!.focus, custom: customMap[date]!.why, ...(customMap[date]!.warmup ? { warmup: customMap[date]!.warmup } : {}), ...(customMap[date]!.emoji ? { emoji: customMap[date]!.emoji } : {}) } : {}), swapped: swapInfo(st, date), comeback: backInfo(date), deload: fit.deload, low: fit.low, form: st.form[date] ?? null, exercises: fit.exercises.map(e => ({ ...e, suggestion: suggestFor(e, log, date), timed: isTimed(e), demo: demoFor(e), video: videoOf(e.name) })),
       finisher: fit.finisher ?? null, estMin: fit.estMin, start: p.start, end: p.end, minutes: p.minutes, arrived: st.arrived[date] ?? null };
   };
   const nextDate = week.find(w => w.type && w.status !== 'done' && (w.date > today || Date.parse(w.end!) > Date.now()))?.date;
@@ -1230,7 +1259,7 @@ export async function sportOverview() {
     objective: 'Perdre le ventre et du poids · pecs, dos, bras · tout le corps',
     recovery, stats: { streak, monthSessions: log.filter(l => l.date.startsWith(month)).length, total: log.length, weeks, prs },
     gym: gym ? { ...gym, distanceKm: loc && Date.now() - Date.parse(loc.updated_at) < 30 * 60_000 ? Math.round(km(loc, gym) * 10) / 10 : null } : { address: cfg.addresses.gym },
-    settings: st.settings, deload: st.deload ?? null, goal: st.goal ? { ...st.goal, ...goalProgress(st, log) } : null, sessions: Object.fromEntries(ROTATION.map(t => [t, { label: SESSIONS[t].label, emoji: SESSIONS[t].emoji, focus: SESSIONS[t].focus }])),
+    sick: illOn(st, today), settings: st.settings, deload: st.deload ?? null, goal: st.goal ? { ...st.goal, ...goalProgress(st, log) } : null, sessions: Object.fromEntries(ROTATION.map(t => [t, { label: SESSIONS[t].label, emoji: SESSIONS[t].emoji, focus: SESSIONS[t].focus }])),
     recent: await Promise.all(log.slice(-12).reverse().map(async l => ({ date: l.date, type: l.type, label: await sessionLabel(l), sets: l.sets.length, volume: Math.round(volume(l)), durationMin: l.durationMin ?? null, rpe: l.rpe ?? null }))),
   };
 }
@@ -1373,6 +1402,7 @@ export function sickFrom(skips: Record<string, string>, history: Record<string, 
 }
 export async function sickToday(): Promise<boolean> {
   const st = await getState(), d = localNow().date;
+  if (st.ill && d >= st.ill.since) return !st.ill.until || d <= st.ill.until;
   return sickFrom(st.skips, st.history as Record<string, string>, d) || /malad|gripp|fi[èe]vre/i.test(await (await import('../notifications/rest-day.js')).restDayReason(d) ?? '');
 }
 
@@ -1421,7 +1451,9 @@ export const sickIn = (skips: Record<string, string>, date: string): boolean =>
   [-1, 0, 1].some(n => /malad|gripp|fi[eè]vre/i.test(skips[addDays(date, n)] ?? ''));
 /** 27/12 : « annule toutes les séances tant que je suis pas guéri » → jours suivants notés « repos », donc FORME le croyait guéri dès le lendemain
  *  (déficit remis, reproches). Tant que les séances restent annulées à la suite, il est malade ; 10 jours au plus, fini s'il dit qu'il va mieux ou s'entraîne. */
-export function illOn(st: { skips: Record<string, string>; plan?: Record<string, unknown>; history?: Record<string, string>; arrived?: Record<string, number>; wellAt?: string }, date: string): boolean {
+export function illOn(st: { skips: Record<string, string>; plan?: Record<string, unknown>; history?: Record<string, string>; arrived?: Record<string, number>; wellAt?: string; ill?: { since: string; until?: string }; sickPast?: Array<{ since: string; until: string }> }, date: string): boolean {
+  if (st.sickPast?.some(e => date >= e.since && date <= e.until)) return true;   // bilans : ces jours-là restent des jours de maladie
+  if (st.ill && date >= st.ill.since) return !st.ill.until || date <= st.ill.until;   // l'interrupteur décide
   const skips = Object.fromEntries(Object.entries(st.skips).filter(([d]) => !st.wellAt || d > st.wellAt));
   if (sickIn(skips, date)) return true;
   const last = Object.keys(skips).filter(d => d < date && /malad|gripp|fi[eè]vre/i.test(skips[d]!)).sort().pop();
@@ -1432,11 +1464,99 @@ export function illOn(st: { skips: Record<string, string>; plan?: Record<string,
     if (!skips[d] && (st.plan?.[d] || st.arrived?.[d] || /done|missed/.test(st.history?.[d] ?? ''))) return false;
   return true;
 }
+/** 29/12 : interrupteur « malade ». Activé : séances enlevées, déficit et relances en pause, sans limite de jours. Désactivé : tout revient, avec la rampe de reprise. */
+export async function setIll(on: boolean, o: { why?: string; since?: string } = {}): Promise<string> {
+  const st = await getState(), today = localNow().date;
+  if (on) {
+    if (st.ill && !st.ill.until) return `🤒 Mode malade déjà activé depuis le ${dayFr(st.ill.since)}. Repose-toi, je garde tout en pause. Quand ça va mieux : « je suis guéri ».`;
+    const since = o.since && /^\d{4}-\d\d-\d\d$/.test(o.since) && o.since <= today && o.since >= addDays(today, -30) ? o.since : illSince(st, today);
+    st.ill = { since, why: String(o.why || 'malade').slice(0, 60) };
+    delete st.wellAt; await saveState(st);
+    const n = await skipWhileIll();
+    return `🤒 Mode malade activé${since < today ? ` (depuis le ${dayFr(since)})` : ''}.\n${n ? `${n} séance${n > 1 ? 's' : ''} enlevée${n > 1 ? 's' : ''} de l'agenda. ` : ''}Déficit, défis, routine et relances sont en pause : rien ne sera compté comme raté.\nDors, bois souvent, mange même peu. Fièvre au-delà de 3 jours, gêne pour respirer ou douleur à la poitrine : un médecin, sans attendre.${await libNext(today)}\nQuand ça va mieux, dis « je suis guéri » ou touche le bouton dans FORME.`;
+  }
+  const wasIll = illOn(st, today), since = st.ill?.since ?? illSince(st, today);
+  if (!wasIll) return '👍 Le mode malade n\'était pas activé.';
+  const until = addDays(today, -1);
+  if (since <= until) st.sickPast = [...(st.sickPast ?? []).filter(x => x.since > addDays(today, -180) && x.since !== since), { since, until }];
+  delete st.ill; st.wellAt = today;
+  const back = Object.keys(st.skips).filter(d => d >= today && /malad|gripp|fi[eè]vre|^repos$/i.test(st.skips[d]!));
+  await saveState(st);
+  const { setRestDay } = await import('../notifications/rest-day.js');
+  await setRestDay(today, null).catch(() => null);
+  for (const d of back.filter(d => d > today)) await setSportSkip(d, null);
+  await planSportWeek(true).catch(() => null);
+  const s2 = await getState(), next = Object.keys(s2.plan).filter(d => d > today && !s2.skips[d]).sort()[0], c = next ? comeback(next) : null;
+  return [`💪 Content que tu ailles mieux ! Mode malade coupé, tes calories et ta routine reprennent.`,
+    next ? `Prochaine séance : ${s2.plan[next]!.title.replace(/ — .*/, '')}, ${dayFr(next)}.` : 'Aucune séance prévue dans les 7 jours : dis-moi quel jour tu veux reprendre.',
+    c ? `Tu reviens après ${c.gap} jours d'arrêt, je remonte les charges petit à petit :\n${rampText(c.gap, c.sick)}\nEnsuite, tes vraies charges d'avant.` : ''].filter(Boolean).join('\n');
+}
+/** LIBERTÉ : rien n'est changé sans lui, on lui rappelle seulement qu'il peut repousser la prochaine étape. */
+async function libNext(today: string): Promise<string> {
+  const n = await import('./liberte.js').then(m => m.getLib()).then(l => l?.steps.find(x => x.from > today && x.from <= addDays(today, 7))).catch(() => null);
+  return n ? `\nLIBERTÉ : ta prochaine étape est prévue ${dayFr(n.from)}. Si tu préfères attendre d'être guéri, dis « je prolonge ».` : '';
+}
+const dayFr = (d: string) => new Date(localTs(d, '12:00')).toLocaleDateString('fr-FR', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long' });
+/** Début de la maladie : 1re séance annulée pour maladie de la suite en cours, sinon aujourd'hui. */
+function illSince(st: SportState, today: string): string {
+  return Object.keys(st.skips).filter(d => d <= today && d > addDays(today, -14) && (!st.wellAt || d > st.wellAt) && /malad|gripp|fi[eè]vre/i.test(st.skips[d]!)).sort()[0] ?? today;
+}
+/** Tant que l'interrupteur est activé : toutes les séances des 7 jours sont enlevées (rejoué chaque jour). */
+export async function skipWhileIll(): Promise<number> {
+  const st = await getState(), today = localNow().date;
+  if (!st.ill || st.ill.until) return 0;
+  const days = Object.keys(st.plan).filter(d => d >= today && !st.skips[d] && st.history[d] !== 'done' && !st.arrived[d]).sort();
+  for (const d of days) await setSportSkip(d, '🤒 malade');
+  return days.length;
+}
+export async function illState() {
+  const st = await getState(), today = localNow().date, on = illOn(st, today), since = st.ill?.since ?? (on ? illSince(st, today) : null);
+  const last = backState.done.at(-1) ?? null, gap = last ? Math.round((Date.parse(today) - Date.parse(last)) / 86_400_000) : null;
+  const next = Object.keys(st.plan).filter(d => d >= today && !st.skips[d]).sort()[0] ?? null, c = next ? comeback(next) : null;
+  const log = await illLog(), cur = since ? log.filter(e => localNow(Date.parse(e.at)).date >= since) : [];
+  const g = next && last ? Math.round((Date.parse(next) - Date.parse(last)) / 86_400_000) : gap;
+  return { advice: on ? illAdvice(cur, since ? Math.round((Date.parse(today) - Date.parse(since)) / 86_400_000) + 1 : 1) : null, log: on ? cur.slice(-12) : [], on, manual: !!st.ill && !st.ill.until, since, days: since ? Math.round((Date.parse(today) - Date.parse(since)) / 86_400_000) + 1 : 0, lastSession: last, gap, next, step: c ? { n: c.n, of: c.of, kg: Math.round(c.kg * 100), rir: c.rir, text: comebackText(c) } : null,
+    ramp: g ? rampFor(on || c ? c?.gap ?? g : g, on || !!c?.sick).map((x, i) => ({ n: i + 1, kg: Math.round(x.kg * 100), min: x.max, now: c?.n === i + 1 })) : [] };
+}
+/** Journal de maladie : température, état 1 à 5, note. Sert à dire s'il va mieux et quand il faut voir un médecin (jamais de dose ni de diagnostic). */
+export interface IllEntry { at: string; temp?: number; feel?: number; note?: string }
+const ILL_LOG = 'kouider:ill:log';
+export async function illLog(): Promise<IllEntry[]> { try { return JSON.parse((await kvGet(ILL_LOG)) ?? '[]') as IllEntry[]; } catch { return []; } }
+export function illAdvice(log: IllEntry[], days: number, now = Date.now()): { tone: 'warn' | 'ok' | 'good'; text: string } {
+  const recent = log.filter(e => now - Date.parse(e.at) < 72 * 3_600_000).sort((a, b) => a.at.localeCompare(b.at)), t = recent.filter(e => e.temp), last = t.at(-1);
+  const fever = new Set(t.filter(e => e.temp! >= 38).map(e => localNow(Date.parse(e.at)).date)).size, f = recent.filter(e => e.feel);
+  if (last && last.temp! >= 40) return { tone: 'warn', text: `${String(last.temp).replace('.', ',')} °C : appelle un médecin maintenant. En cas de confusion, de nuque raide ou de gêne pour respirer, appelle le 112.` };
+  if (fever >= 3) return { tone: 'warn', text: 'Fièvre depuis 3 jours : prends rendez-vous chez ton médecin aujourd\'hui.' };
+  if (last && last.temp! >= 38) return { tone: 'warn', text: 'Tu as de la fièvre : repos complet, bois souvent. La salle attendra 2 jours pleins sans fièvre.' };
+  if (days > 10) return { tone: 'warn', text: `Malade depuis ${days} jours : si ça ne s'améliore pas, montre-toi à un médecin.` };
+  if (f.length >= 2 && f.at(-1)!.feel! >= 4 && f.at(-1)!.feel! >= f[0]!.feel!) return { tone: 'good', text: 'Tu remontes. Quand tu montes un escalier sans être essoufflé et sans fièvre depuis 2 jours, tu peux reprendre.' };
+  return { tone: 'ok', text: 'Dors, bois souvent, mange même peu. Une marche douce si tu en as envie, rien de plus.' };
+}
+export async function addIllEntry(e: { temp?: unknown; feel?: unknown; note?: unknown }): Promise<string> {
+  const temp = Number(String(e.temp ?? '').replace(',', '.')), feel = Math.round(Number(e.feel)), note = String(e.note ?? '').trim().slice(0, 200);
+  const x: IllEntry = { at: new Date().toISOString(), ...(temp >= 34 && temp <= 43 ? { temp: Math.round(temp * 10) / 10 } : {}), ...(feel >= 1 && feel <= 5 ? { feel } : {}), ...(note ? { note } : {}) };
+  if (!x.temp && !x.feel && !x.note) return '❌ Donne-moi ta température (entre 34 et 43 °C) ou comment tu te sens de 1 à 5.';
+  const log = [...await illLog(), x].slice(-120); await kvSet(ILL_LOG, JSON.stringify(log));
+  const s = await illState();
+  return `📝 Noté${x.temp ? ` : ${String(x.temp).replace('.', ',')} °C` : ''}${x.feel ? `${x.temp ? ', ' : ' : '}état ${x.feel}/5` : ''}. ${illAdvice(log, s.days).text}${!s.on && x.temp && x.temp >= 38 ? '\nTu veux que j\'active le mode malade ? Dis « active le mode malade ».' : ''}`;
+}
 export async function sickOn(date = localNow().date): Promise<boolean> { return illOn(await getState(), date); }
 
 /** 27/12 : la veille de la 1re séance après une maladie → une seule question, sinon réveil à 5 h en pleine grippe. */
 async function askIfWell(st: SportState): Promise<void> {
   const { date, hhmm } = localNow(), next = addDays(date, 1), p = st.plan[next];
+  // 29/12 : interrupteur activé → les séances restent enlevées, et une seule question tous les 3 jours
+  if (st.ill && !st.ill.until) {
+    if (Object.keys(st.plan).some(d => d >= date && !st.skips[d] && !st.arrived[d])) await skipWhileIll();
+    const from = st.ill.asked ?? st.ill.since;
+    if (hhmm < '18:00' || hhmm >= '20:30' || addDays(from, 3) > date) return;
+    const s2 = await getState(); if (s2.ill) { s2.ill.asked = date; await saveState(s2); }
+    await (await import('./conscience.js')).createDecision('🤒 Tu te sens comment ce soir ?', [
+      { label: '💪 Guéri, on reprend en douceur', tool: 'sport_coach', input: { action: 'sick_off' } },
+      { label: '🤒 Pas encore', tool: 'sport_coach', input: { action: 'sick_status' } },
+    ]);
+    return;
+  }
   if (hhmm < '18:00' || hhmm >= '20:30' || !p || st.skips[next] || !illOn(st, date) || !(await alertOnce(st, next, 'gueri'))) return;
   const { createDecision } = await import('./conscience.js');
   await createDecision(`🤒 Tu étais malade ces derniers jours. Demain, ta séance reprend à ${hm(Date.parse(p.start))}. Tu te sens comment ?`, [
@@ -1717,6 +1837,10 @@ export async function sportCoachTool(input: Record<string, unknown>, sessionId?:
     const d = await skipDate(input['date'], String(input['said'] ?? input['date'] ?? ''));
     return skipText(d.date, reason, await setSportSkip(d.date, reason), d.note);
   }
+  if (action === 'sick_on') return setIll(true, { why: String(input['reason'] ?? ''), since: input['date'] ? date : undefined });
+  if (action === 'sick_off') return setIll(false);
+  if (action === 'sick_note') return addIllEntry({ temp: input['temp'], feel: input['score'], note: input['reason'] });
+  if (action === 'sick_status') { const s = await illState(); return s.on ? `🤒 Mode malade activé depuis ${s.days} jour${s.days > 1 ? 's' : ''}. Repose-toi, rien n'est compté. Dis « je suis guéri » quand tu veux reprendre.` : s.step ? s.step.text : '👍 Pas malade, séances normales.'; }
   if (action === 'rest' || action === 'rest_off') {
     const { setRestDay, restDayReason } = await import('../notifications/rest-day.js');
     if (action === 'rest_off') {
@@ -2376,7 +2500,7 @@ export async function sessionForType(type: SessionType, date: string) {
   await Promise.all([loadProgram(), loadPhotoIndex()]);
   const log = await readSportLog();
   const fit = fitSession(type, 75, date);
-  return { date, type, ...SESSIONS[type], deload: fit.deload, low: fit.low, form: null, exercises: fit.exercises.map(e => ({ ...e, suggestion: suggestFor(e, log, date), timed: isTimed(e), demo: demoFor(e), video: videoOf(e.name) })),
+  return { date, type, ...SESSIONS[type], comeback: backInfo(date), deload: fit.deload, low: fit.low, form: null, exercises: fit.exercises.map(e => ({ ...e, suggestion: suggestFor(e, log, date), timed: isTimed(e), demo: demoFor(e), video: videoOf(e.name) })),
     finisher: fit.finisher ?? null, estMin: fit.estMin, start: `${date}T09:00:00.000Z`, end: `${date}T10:15:00.000Z`, minutes: 75, arrived: null };
 }
 /** Ce qui est prévu / fait ce jour-là (pour éviter les mêmes muscles 2 jours de suite). */

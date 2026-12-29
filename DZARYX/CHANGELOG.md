@@ -1,3 +1,10 @@
+## 29/12/2026 — Mode malade, reprise en douceur, réglages du site suivis partout
+- **Mode malade** (interrupteur FORME ou « je suis malade » / « je suis guéri ») : séances retirées de l'agenda, rien compté comme raté, déficit, défis, routine et relances en pause ; suivi température / ressenti avec conseils de prudence.
+- **Reprise après un arrêt** (`forme-comeback.ts`) : charges remontées séance par séance selon la durée de l'arrêt, moins de séries, cardio doux, échauffement plus long, pas de défi pendant la reprise.
+- **Missions, rituel du matin et aide au moment dur** : version sans effort pendant une maladie.
+- **Site** : une question de FAQ ou une condition ajoutée depuis Telegram met les pages à jour tout de suite.
+- **Vie privée** : la réécriture d'une réponse TikTok n'a plus accès à aucune info interne.
+
 ## 28/12/2026 (nuit) — Numéro de test permanent, vie privée, 100 situations de clients
 - **Numéro de test** (`client-test.ts`) : le contact privé de Kouider est toujours traité comme un client et reçoit la réponse tout de suite. Il garde la mémoire jusqu'au code « #0 ». Commandes « #… » et 100 situations prêtes (`client-scenarios.ts`).
 - **Consignes clients** : « #note … » là-bas ou « consigne clients : … » sur Telegram vaut ensuite pour WhatsApp, TikTok et la nuit.

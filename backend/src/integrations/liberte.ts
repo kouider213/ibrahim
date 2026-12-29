@@ -87,7 +87,11 @@ export const ZERO_PREP: Array<{ key: string; label: string }> = [
   { key: 'recompense', label: 'Une récompense choisie pour la 1re semaine sans rien' },
   { key: 'lettre', label: 'Ta lettre à toi-même écrite (relue le matin du zéro)' },
 ];
-const missionOf = (s: LibState, date: string) => MISSIONS[Math.abs(daysBetween(s.start, date)) % MISSIONS.length]!;
+/** 29/12 : malade → une mission de repos ou de famille, jamais sport, eau froide ni sortie. */
+const TIRING = /sport|eau froide|marche de|dehors|sortie/;
+const CALM = MISSIONS.filter(m => !TIRING.test(m));
+export const missionOf = (s: Pick<LibState, 'start'>, date: string, ill = false): string => { const l = ill ? CALM : MISSIONS; return l[Math.abs(daysBetween(s.start, date)) % l.length]!; };
+const isIll = (): Promise<boolean> => import('./sport-coach.js').then(m => m.sickOn()).catch(() => false);
 export const SOS_NUMBERS = [
   '🚑 112 — urgence (convulsion, malaise, prise beaucoup trop forte)',
   '💬 0800 32 123 — Centre de Prévention du Suicide (gratuit, 24 h/24)',
@@ -838,7 +842,7 @@ export interface LibOverview {
 }
 
 export async function libOverview(): Promise<LibOverview> {
-  const [s, log] = await Promise.all([getLib(), readLibLog()]);
+  const [s, log, ill] = await Promise.all([getLib(), readLibLog(), isIll()]);
   const { date: today, hhmm } = localNow();
   const allowed = s ? allowedOn(s, today) : 0;
   const plan = s ? slotPlan(allowed, s.times, s.wakeDose) : [];
@@ -870,7 +874,7 @@ export async function libOverview(): Promise<LibOverview> {
     riskHours: riskHours(log, s),
     comeback: s ? comeback(log, s.start) : [],
     phq2: [...log].reverse().find(l => l.kind === 'phq2')?.score ?? null,
-    mission: s ? { text: missionOf(s, today), done: log.some(l => l.kind === 'mission' && dayOf(l.at) === today) } : null,
+    mission: s ? { text: missionOf(s, today, ill), done: log.some(l => l.kind === 'mission' && dayOf(l.at) === today) } : null,
     victories: log.filter(l => l.kind === 'victoire' && l.note).slice(-8).reverse().map(l => ({ at: l.at, text: l.note! })),
     calm: log.filter(l => l.kind === 'calme').length,
     shield: s ? await (async () => {
@@ -1083,7 +1087,7 @@ export async function liberteTool(input: Record<string, unknown>, sessionId?: st
         `🔥 Envie notée${trigger ? ` (${trigger})` : ''}. ${allowedNow ? `C'est l'heure d'une prise autorisée (reste ${halvesShort(o.left)}) : il peut la prendre, sans plus.` : o.next ? `Prochaine prise autorisée à ${o.next.time} (${inMin(hhmm, o.next.time) || 'bientôt'}) — d'ici là, on tient.` : 'Plus aucune prise aujourd\'hui — on tient.'}`,
         await (async () => { const lg = await readLibLog(); const h = Number(hhmm.slice(0, 2)); const held = lg.filter(l => l.kind === 'resiste' && Math.abs(Number(localNow(Date.parse(l.at)).hhmm.slice(0, 2)) - h) <= 1).length; return held ? `💪 Dis-le-lui : vers cette heure-là, il a DÉJÀ tenu ${held} fois. Il sait faire.` : ''; })(),
         'Accompagne-le MAINTENANT avec ça (à ta façon, chaleureux) :',
-        ...SOS_STEPS,
+        ...(await isIll() ? SOS_STEPS.map(x => x.startsWith('3️⃣') ? '3️⃣ Change-toi les idées sans forcer : il est malade, donc ni pompes ni marche dehors. Une douche tiède, une boisson chaude, un épisode avec sa femme.' : x) : SOS_STEPS),
         s.why.length ? `Rappelle-lui SES raisons : ${s.why.join(' · ')}.` : 'Rappelle-lui pourquoi il le fait (sa femme, son fils, retrouver son énergie et l\'envie).',
         s.ifThen?.length ? `Ses plans à lui pour ce moment : ${s.ifThen.join(' · ')}.` : '',
         o.victories.length ? `Rappelle-lui ses victoires : ${o.victories.slice(0, 3).map(v => v.text).join(' · ')}.` : '',
@@ -1449,8 +1453,9 @@ export async function liberteTool(input: Record<string, unknown>, sessionId?: st
     case 'mission': {
       const log = await readLibLog();
       if (log.some(l => l.kind === 'mission' && dayOf(l.at) === today)) return 'Mission du jour déjà notée ✅.';
-      await addLog({ kind: 'mission', note: missionOf(s, today) });
-      return `✅ Mission faite (« ${missionOf(s, today)} ») : +1 € dans la cagnotte. Demande-lui comment c'était.`;
+      const mi = missionOf(s, today, await isIll());
+      await addLog({ kind: 'mission', note: mi });
+      return `✅ Mission faite (« ${mi} ») : +1 € dans la cagnotte. Demande-lui comment c'était.`;
     }
 
     case 'victoire': {
@@ -1583,7 +1588,7 @@ export async function liberteMorningLine(): Promise<string> {
   const s = o?.state;
   if (!o || !s?.active || s.finishedAt) return '';
   await kvSet(sentKey(`morning:${o.today}`), '1', 2 * 86_400);
-  const plan = o.plan.filter(p => p.n).map(p => `${p.time} → ${halvesShort(p.n)}`).join(' · ');
+  const plan = o.plan.filter(p => p.n).map(p => `${p.time} → ${halvesShort(p.n)}`).join(' · '), ill = await isIll();
   const drop = realDrop(s, o.today);   // le 1er palier = dose de départ, pas une baisse (30/10) ; 09/12 : déjà atteint = pas une baisse
   const catchUp = planCatchUp(s, o.today);
   const log = await readLibLog();
@@ -1597,8 +1602,8 @@ export async function liberteMorningLine(): Promise<string> {
     // 01/12 : hier en un mot + le chemin fait
     (() => { const y = addDays(o.today, -1); if (y < s.start || !log.some(l => dayOf(l.at) === y)) return ''; const t = takenOn(log, y), a = allowedOn(s, y); const praise = underPraise(s, log, y, 'hier'); if (praise) return `${praise}${o.journey ? `\n📈 ${o.journey.pct} % du chemin fait.` : ''}`; return `Hier : ${halvesShort(t)} / ${halvesShort(a)} ${t <= a ? '✅' : '— aujourd\'hui on repart sur le plan'}${o.journey ? ` · ${o.journey.pct} % du chemin fait` : ''}.`; })(),
     drop ? '💡 Les 2-3 premiers jours d\'une marche sont les plus durs (pic du manque souvent au jour 2-3), ensuite ça se calme. Note ton manque le soir.' : '',
-    `🎯 Mission anti-zombie du jour (+1 €) : ${missionOf(s, o.today)}.`,
-    '🌅 Rituel du réveil, à la place du comprimé : 2 grands verres d\'eau → 20 pompes → 30 s d\'eau froide en fin de douche → lumière du jour.',
+    `🎯 Mission anti-zombie du jour (+1 €) : ${missionOf(s, o.today, ill)}.`,
+    ill ? '🌅 Au réveil, à la place du comprimé : 2 grands verres d\'eau, une boisson chaude, la lumière du jour. Pas de pompes ni d\'eau froide tant que tu es malade.' : '🌅 Rituel du réveil, à la place du comprimé : 2 grands verres d\'eau → 20 pompes → 30 s d\'eau froide en fin de douche → lumière du jour.',
     sh ? [
       `\n🛡️ JOUR BOUCLIER ANTI-REBOND — hier ${halvesShort(sh.yTaken)} pour ${halvesShort(sh.yAllowed)} autorisés 🏆. Maintenant le seul piège, chez toi, c'est que ça remonte AUJOURD'HUI${rb && rb.lows ? ` (${rb.overAfter} fois sur ${rb.lows} après un jour bas)` : ''}.`,
       `1) Le but du jour : être STABLE, pas faire encore moins. Tes prises prévues, à l'heure : ${plan}. Rien en avance, rien en rattrapage.`,

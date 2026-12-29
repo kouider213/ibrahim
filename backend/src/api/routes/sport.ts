@@ -190,6 +190,17 @@ router.post('/skip', async (req, res) => {
   try { await setSportSkip(b.date, b.reason ? String(b.reason).slice(0, 60) : null); res.json(await sportOverview()); } catch (err) { fail(res, err); }
 });
 
+// 29/12 MODE MALADE : GET = état, conseils, marches de reprise ; POST { on } = l'interrupteur ; POST /note { temp, feel, note }
+const SC = () => import('../../integrations/sport-coach.js');
+router.get('/ill', async (_req, res) => { try { res.json(await (await SC()).illState()); } catch (err) { fail(res, err); } });
+router.post('/ill', async (req, res) => {
+  const on = (req.body as { on?: unknown })?.on; if (typeof on !== 'boolean') { fail(res, 'on : vrai ou faux', 400); return; }
+  try { const m = await SC(), msg = await m.setIll(on); res.json({ msg, state: await m.illState() }); } catch (err) { fail(res, err); }
+});
+router.post('/ill/note', async (req, res) => {
+  try { const m = await SC(), msg = await m.addIllEntry((req.body ?? {}) as Record<string, unknown>); if (msg.startsWith('❌')) { fail(res, msg.slice(2), 400); return; } res.json({ msg, state: await m.illState() }); } catch (err) { fail(res, err); }
+});
+
 // POST /api/sport/settings { callBefore?, gymCheck? }
 router.post('/settings', async (req, res) => {
   try { res.json({ settings: await setSportSettings(req.body as Record<string, boolean>) }); } catch (err) { fail(res, err); }
