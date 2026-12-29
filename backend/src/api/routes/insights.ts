@@ -137,7 +137,7 @@ function intlPhone(raw: string | null): string | null {
   else if (/^04\d{8}$/.test(d)) d = '32' + d.slice(1);          // 04xx xx xx xx = portable belge
   else if (/^0[567]\d{8}$/.test(d)) d = '213' + d.slice(1);     // 05/06/07 : numéro local d'Oran (les voitures sont là-bas)
   else if (d.startsWith('0')) return null;                        // 0… sans indicatif : impossible de savoir le pays
-  // Garde-fou : indicatif connu + bonne longueur (des fiches ont « 1340101104104 », « 010401040134 »)
+  // Garde-fou : indicatif connu + bonne longueur (des fiches ont « 1340000000000 », « 010000000000 »)
   const ok = /^33[67]\d{8}$/.test(d) || /^324\d{8}$/.test(d) || /^213[567]\d{8}$/.test(d) || /^44\d{10}$/.test(d) || /^49\d{10,11}$/.test(d)
     || /^34[67]\d{8}$/.test(d) || /^1\d{10}$/.test(d) || /^41\d{9}$/.test(d) || /^31\d{9}$/.test(d) || /^39\d{9,10}$/.test(d);
   return ok ? d : null;

@@ -670,7 +670,7 @@ const CALL_TOOLS = [
     description: 'Regarder MAINTENANT la caméra de Kouider (appel vidéo) : « regarde », « tu vois ça ? », « et là ? ». Renvoie une image fraîche. Si la caméra est coupée, dis-lui de l\'allumer (bouton vidéo de Telegram).',
     parameters: { type: 'object', properties: {} } },
   { type: 'function', name: 'whatsapp_send',
-    description: 'ENVOYER DIRECTEMENT un message WhatsApp depuis le WhatsApp Business de FIK (« envoie un message WhatsApp au 04 00000000 en disant bonjour », « dis à Karim sur WhatsApp que… ») : à un numéro dicté (en CHIFFRES) ou à un nom de contact. 1) SANS confirmed → l\'outil renvoie la relecture : lis-lui le message et le destinataire, demande « je l\'envoie ? ». 2) Après son OUI clair → même outil, même chat, même text, confirmed:true. Si l\'outil demande le pays (06/07 sans indicatif), pose-lui la question puis rappelle avec country.',
+    description: 'ENVOYER DIRECTEMENT un message WhatsApp depuis le WhatsApp Business de FIK (« envoie un message WhatsApp au 06 00 00 00 00 en disant bonjour », « dis à Karim sur WhatsApp que… ») : à un numéro dicté (en CHIFFRES) ou à un nom de contact. 1) SANS confirmed → l\'outil renvoie la relecture : lis-lui le message et le destinataire, demande « je l\'envoie ? ». 2) Après son OUI clair → même outil, même chat, même text, confirmed:true. Si l\'outil demande le pays (06/07 sans indicatif), pose-lui la question puis rappelle avec country.',
     parameters: { type: 'object', properties: {
       chat: { type: 'string', description: 'Numéro en chiffres (« zéro quatre quatre-vingt-onze… » → 0491…) ou nom du contact WhatsApp' },
       text: { type: 'string', description: 'Le message exact à envoyer' },
