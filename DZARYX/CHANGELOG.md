@@ -1,3 +1,11 @@
+## 29/12/2026 (soir, 10) — Site piloté sans risque, avis Google, mails honnêtes
+- **Site par message** : `undo` / `restore` / `history` (corbeille 30 jours, retour en arrière) et `state` (ce qui marche, ce qui reste à régler) dans `site_admin`.
+- **Avis Google** (`google-reviews.ts`) : lus chez Google toutes les 3 h, vérifiés, les bons affichés à part sur le site avec un lien vers tous les avis ; « cache l'avis Google de … ».
+- **Mail au client** : après « accepte » ou « refuse », Dzaryx dit si le mail est vraiment parti (le site le lançait sans attendre : il pouvait être coupé).
+- **Importation** : changer l'étape d'une commande par message marche (cherchée avant au mauvais endroit) ; étape inconnue refusée, avec la liste des bonnes.
+- **Composants** : mises à jour de sécurité, 37 alertes → 20, plus aucune critique.
+- **Côté site** : routes publiques protégées (fausse demande, avis ou newsletter en rafale, faux lien dans un nom), tâches du jour réservées à l'hébergeur, désinscription en un clic, relance par mail sans « toujours disponible » et jamais après 7 jours.
+
 ## 29/12/2026 (soir, 9) — Vie privée : chaque client ne voit que ses informations
 - **Site** : retrouver une réservation, un dossier ou une importation avec un téléphone ou un e-mail demande aussi le nom (accents, arabe et fautes acceptés) ; un numéro de dossier suffit seul. Jokers « % » refusés, robots ralentis, numéros de dossier plus longs. `lib/lookup.js`.
 - **Admin du site** : la connexion par nom se fait côté serveur, l'e-mail n'est plus jamais renvoyé (`/api/login` remplace `/api/resolve-login`). Fausse « nouvelle réservation » envoyée par un inconnu : ignorée. Article écrit par l'IA : admin connecté seulement.

@@ -10,6 +10,15 @@ import { kvGet, kvSet } from './app-store.js';
 const SITE = 'https://fikconciergerie.com';
 type R = Record<string, unknown>;
 
+const IMPORT_STEPS: Record<string, string> = { REQUESTED: 'demande reçue', SEARCHING: 'recherche en cours', FOUND: 'véhicule trouvé', PURCHASED: 'acheté', SHIPPING: 'en transport', CUSTOMS: 'dédouanement', READY: 'prêt à récupérer', DELIVERED: 'livré', CANCELLED: 'annulé' };
+const DOSSIER_STEPS: Record<string, Record<string, string>> = {
+  voiture: { REQUESTED: 'demande reçue', RESERVED: 'véhicule réservé', DOCUMENTS: 'dossier et documents', PAYMENT: 'paiement', READY: 'prêt à récupérer', DELIVERED: 'livré', CANCELLED: 'annulé' },
+  immo: { REQUESTED: 'demande reçue', VISIT: 'visite programmée', REVIEW: 'dossier en cours', CONTRACT: 'contrat', FINALIZED: 'finalisé', CANCELLED: 'annulé' },
+  pack: { REQUESTED: 'demande reçue', CONFIRMED: 'pack confirmé', DEPOSIT: 'acompte versé', PREPARED: 'séjour préparé', ONGOING: 'séjour en cours', COMPLETED: 'terminé', CANCELLED: 'annulé' },
+};
+/** Ce qui s'est vraiment passé avec le mail (le site le dit depuis le 29/12), jamais une supposition. */
+const mailLine = (e?: boolean | null) => (e === true ? 'E-mail envoyé au client.' : e === false ? "⚠️ L'e-mail au client n'est pas parti : préviens-le sur WhatsApp." : "Pas d'e-mail (le client n'en a pas laissé).");
+
 async function siteApi<T = R>(path: string, body: unknown): Promise<{ ok: boolean; status: number; data: T }> {
   const token = process.env['INTERNAL_API_TOKEN'];
   if (!token) return { ok: false, status: 503, data: { error: 'INTERNAL_API_TOKEN manquant sur Railway' } as T };
@@ -76,7 +85,7 @@ export async function siteAdminTool(input: R, sessionId?: string): Promise<strin
     const b = await findBooking(input, action === 'accept' ? ['PENDING', 'REJECTED'] : ['PENDING']);
     if (typeof b === 'string') return b;
     const price = Number(input['price']);
-    const r = await siteApi<{ error?: string; wa?: string }>('/api/update-booking-status', { bookingId: b.id, status: action === 'accept' ? 'ACCEPTED' : 'REJECTED', ...(price > 0 ? { finalPrice: price } : {}) });
+    const r = await siteApi<{ error?: string; wa?: string; emailed?: boolean | null }>('/api/update-booking-status', { bookingId: b.id, status: action === 'accept' ? 'ACCEPTED' : 'REJECTED', ...(price > 0 ? { finalPrice: price } : {}) });
     if (!r.ok) return `❌ Pas fait (site : ${r.data.error ?? r.status}). La demande de ${b.client_name} est toujours en attente.`;
     if (action === 'reject') {
       // 22/11 : lien WhatsApp avec le message poli « pas disponible » déjà écrit (même texte que le bouton Telegram du site)
@@ -89,15 +98,15 @@ export async function siteAdminTool(input: R, sessionId?: string): Promise<strin
       const autre = `Bonjour ${first}, merci beaucoup pour votre demande de réservation chez FIK Conciergerie${when}. Malheureusement, ce véhicule n'est pas disponible à ces dates, nous en sommes vraiment désolés. Nous pouvons vous proposer un autre véhicule pour les mêmes dates : souhaitez-vous que je vous envoie les modèles disponibles ? Belle journée à vous !`;
       const complet = `Bonjour ${first}, merci beaucoup pour votre demande de réservation chez FIK Conciergerie${when}. Malheureusement, nous sommes complets à ces dates, nous en sommes vraiment désolés. Nous serions ravis de vous accueillir à d'autres dates si vous le souhaitez : dites-nous simplement lesquelles vous arrangent. Belle journée à vous !`;
       const link = (t: string) => `https://wa.me/${d}?text=${encodeURIComponent(t)}`;
-      return `✅ Demande de ${b.client_name} REFUSÉE sur le site. L'email « indisponible » part au client s'il a laissé son email.${d.length >= 9 ? `\n💬 Message WhatsApp déjà écrit, choisis (appuie, puis Envoyer) :\n🚗 Autre véhicule : ${link(autre)}\n📅 Complet, autres dates : ${link(complet)}` : ''}`;
+      return `✅ Demande de ${b.client_name} REFUSÉE sur le site. ${mailLine(r.data.emailed)}${d.length >= 9 ? `\n💬 Message WhatsApp déjà écrit, choisis (appuie, puis Envoyer) :\n🚗 Autre véhicule : ${link(autre)}\n📅 Complet, autres dates : ${link(complet)}` : ''}`;
     }
     const total = price > 0 ? price : Number(b.final_price ?? 0);
-    const days = Number(b.nb_days) || 1;
+    const days = Number(b.nb_days) || Math.max(1, Math.round((Date.parse(b.end_date) - Date.parse(b.start_date)) / 86_400_000));
     const cal = await siteApi<{ success?: boolean; error?: string }>('/api/calendar-event', {
       clientName: b.client_name, clientPhone: b.client_phone ?? '', carName: b.cars?.name ?? '—', startDate: b.start_date, endDate: b.end_date, nbDays: days, finalPrice: total, notes: b.notes ?? '',
     }).catch(() => ({ ok: false, status: 0, data: {} as { success?: boolean; error?: string } }));
     void import('./night-guard.js').then(m => m.clearClientWaiting(b.client_name)).catch(() => {});
-    return `✅ Demande de ${b.client_name} ACCEPTÉE sur le site (${b.cars?.name ?? '?'}, ${b.start_date} → ${b.end_date}, ${total} € au total, soit ${Math.round(total / days * 100) / 100} €/jour). Email de confirmation envoyé au client s'il a laissé son email. Agenda : ${cal.ok && cal.data.success ? 'événement créé ✅' : `⚠️ pas créé (${cal.data.error ?? 'erreur'})`}. ${r.data.wa ? `\n💬 WhatsApp de confirmation prêt, avec son lien agenda et son bon PDF (appuie, puis Envoyer) : ${r.data.wa}` : 'Pense au message WhatsApp de confirmation (whatsapp_web).'}`;
+    return `✅ Demande de ${b.client_name} ACCEPTÉE sur le site (${b.cars?.name ?? '?'}, ${b.start_date} → ${b.end_date}, ${total} € au total, soit ${Math.round(total / days * 100) / 100} €/jour). ${mailLine(r.data.emailed)} Agenda : ${cal.ok && cal.data.success ? 'événement créé ✅' : `⚠️ pas créé (${cal.data.error ?? 'erreur'})`}. ${r.data.wa ? `\n💬 WhatsApp de confirmation prêt, avec son lien agenda et son bon PDF (appuie, puis Envoyer) : ${r.data.wa}` : 'Pense au message WhatsApp de confirmation (whatsapp_web).'}`;
   }
 
   // ── Corbeille, retour en arrière, état du site (29/12) : même mémoire que la page « Corbeille & historique » de l'admin ──
@@ -315,8 +324,13 @@ export async function siteAdminTool(input: R, sessionId?: string): Promise<strin
   if (action === 'dossier_status') {
     const id = String(input['id'] ?? '').trim(), status = String(input['status'] ?? '').trim().toUpperCase();
     if (!id || !status) return '❌ id + status requis (liste : action dossiers).';
-    const r = await siteApi<{ error?: string }>('/api/update-dossier', { id, patch: { status } });
-    return r.ok ? `✅ Dossier ${id} → ${status} (email au client si prévu par le site).` : `❌ ${r.data.error ?? r.status}`;
+    // 29/12 : une commande d'importation se rangeait au mauvais endroit (« dossier introuvable ») ; une étape inventée était écrite telle quelle
+    const [{ data: d }, { data: i }] = await Promise.all([supabase.from('dossiers').select('client_name, kind').eq('id', id).maybeSingle(), supabase.from('import_orders').select('client_name').eq('id', id).maybeSingle()]);
+    const row = (i ?? d) as R | null; if (!row) return '❌ Dossier introuvable. Regarde la liste avec action dossiers, puis reprends le bon id.';
+    const steps = i ? IMPORT_STEPS : DOSSIER_STEPS[String(row['kind'])] ?? DOSSIER_STEPS['voiture']!;
+    if (!steps[status]) return `❌ Étape inconnue. Étapes possibles : ${Object.entries(steps).map(([k, v]) => `${k} (${v})`).join(', ')}.`;
+    const r = await siteApi<{ error?: string; emailed?: boolean | null }>(i ? '/api/update-import-order' : '/api/update-dossier', { id, patch: { status } });
+    return r.ok ? `✅ ${i ? 'Importation' : 'Dossier'} de ${row['client_name'] ?? '?'} : ${steps[status]}. ${mailLine(r.data.emailed)}` : `❌ ${r.data.error ?? r.status}`;
   }
 
   return '❌ Action inconnue. Actions : pending, accept, reject, settings, set_setting, text_find, text_set, text_reset, history, undo, restore, state, google_reviews, google_hide, google_show, faq_list, faq_add, faq_update, faq_delete, conditions_list, conditions_add, conditions_update, conditions_delete, blog_list, blog_add, blog_update, blog_publish, blog_delete, newsletter, dossiers, dossier_status.';
