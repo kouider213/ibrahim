@@ -100,6 +100,37 @@ export async function siteAdminTool(input: R, sessionId?: string): Promise<strin
     return `✅ Demande de ${b.client_name} ACCEPTÉE sur le site (${b.cars?.name ?? '?'}, ${b.start_date} → ${b.end_date}, ${total} € au total, soit ${Math.round(total / days * 100) / 100} €/jour). Email de confirmation envoyé au client s'il a laissé son email. Agenda : ${cal.ok && cal.data.success ? 'événement créé ✅' : `⚠️ pas créé (${cal.data.error ?? 'erreur'})`}. ${r.data.wa ? `\n💬 WhatsApp de confirmation prêt, avec son lien agenda et son bon PDF (appuie, puis Envoyer) : ${r.data.wa}` : 'Pense au message WhatsApp de confirmation (whatsapp_web).'}`;
   }
 
+  // ── Corbeille, retour en arrière, état du site (29/12) : même mémoire que la page « Corbeille & historique » de l'admin ──
+  if (action === 'history' || action === 'undo' || action === 'restore') {
+    type Ch = { key: string; label: string; from: string; to: string }; type Ver = { key: string; at: number; by: string; changes: Ch[] }; type Bin = { key: string; at: number; name: string; type: string; photos: number; days: number };
+    type H = { trash?: Bin[]; versions?: Ver[]; error?: string; name?: string; what?: string[] };
+    const l = await siteApi<H>('/api/admin-history', { action: 'list' });
+    if (!l.ok) return `❌ Historique du site illisible (${l.data.error ?? l.status}). Rien n'est changé.`;
+    const plain = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), when = (t: number) => new Date(t).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+    const q = plain(String(input['text'] ?? input['client'] ?? '').trim()), id = String(input['id'] ?? '').trim();
+    const vers = (l.data.versions ?? []).filter(v => !q || v.changes.some(c => plain(`${c.label} ${c.from} ${c.to}`).includes(q))), bin = (l.data.trash ?? []).filter(t => !q || plain(`${t.name} ${t.type}`).includes(q));
+    const vLine = (v: Ver) => `• ${when(v.at)} (${v.by}) : ${v.changes.map(c => `${c.label} : ${c.from} → ${c.to}`).join(' ; ')} [id=${v.key}]`, bLine = (t: Bin) => `• ${t.name} (${t.type}${t.photos ? `, ${t.photos} photos` : ''}), supprimé le ${when(t.at)}, encore ${t.days} jours [id=${t.key}]`;
+    if (action === 'history') return `Corbeille du site :\n${bin.slice(0, 12).map(bLine).join('\n') || 'vide'}\n\nDerniers changements :\n${vers.slice(0, 8).map(vLine).join('\n') || 'aucun gardé'}`;
+    if (action === 'restore') {
+      const hits = id ? bin.filter(t => t.key === id) : bin;
+      if (!hits.length) return `❌ Rien de tel dans la corbeille du site.${l.data.trash?.length ? ` Elle contient : ${l.data.trash.slice(0, 8).map(t => t.name).join(', ')}.` : ' Elle est vide.'}`;
+      if (hits.length > 1) return `⚠️ Plusieurs fiches possibles, demande laquelle remettre :\n${hits.slice(0, 10).map(bLine).join('\n')}`;
+      const r = await siteApi<H>('/api/admin-history', { action: 'restore', key: hits[0]!.key });
+      return r.ok ? `✅ ${hits[0]!.name} (${hits[0]!.type}) est remis${hits[0]!.photos ? ` avec ses ${hits[0]!.photos} photos` : ''}.` : `❌ Pas remis : ${r.data.error ?? r.status}`;
+    }
+    const v = id ? vers.find(x => x.key === id) : vers[0];
+    if (!v) return `❌ Aucun changement du site à annuler${q ? ` pour « ${q} »` : ''}. L'historique garde les réglages, textes, questions, conditions et pages.`;
+    const pick = q && !id ? v.changes.filter(c => plain(`${c.label} ${c.from} ${c.to}`).includes(q)) : v.changes;
+    const r = await siteApi<H>('/api/admin-history', { action: 'back', key: v.key, keys: pick.map(c => c.key) });
+    return r.ok ? `✅ Remis comme avant le ${when(v.at)} : ${pick.map(c => `${c.label} = ${c.from}`).join(' ; ')}. (Ce retour s'annule aussi.)` : `❌ Pas annulé : ${r.data.error ?? r.status}`;
+  }
+  if (action === 'google_reviews' || action === 'google_hide' || action === 'google_show') return (await import('./google-reviews.js')).googleReviewsTool(action === 'google_reviews' ? 'list' : action === 'google_hide' ? 'hide' : 'show', String(input['text'] ?? input['client'] ?? '').trim()).catch(e => `❌ Avis Google illisibles : ${e instanceof Error ? e.message : String(e)}`);
+  if (action === 'state') {
+    const r = await siteApi<{ works?: { label: string; ok: boolean; text: string }[]; todo?: { text: string }[]; unread?: number; error?: string }>('/api/admin-state', {});
+    if (!r.ok) return `❌ État du site illisible (${r.data.error ?? r.status}).`;
+    return `État du site :\n${(r.data.works ?? []).map(w => `${w.ok ? '✅' : '❌'} ${w.label} : ${w.text.replace(', appuyez pour essayer', '')}`).join('\n')}\n\nÀ régler :\n${(r.data.todo ?? []).map(t => `• ${t.text}`).join('\n') || 'rien'}${r.data.unread ? '\n⚠️ Une partie n\'a pas pu être lue : liste peut-être incomplète.' : ''}`;
+  }
+
   // ── Réglages du site ────────────────────────────────────────────────────
   if (action === 'settings') {
     const { data } = await supabase.from('site_settings').select('*').eq('id', 1).single();
@@ -288,5 +319,5 @@ export async function siteAdminTool(input: R, sessionId?: string): Promise<strin
     return r.ok ? `✅ Dossier ${id} → ${status} (email au client si prévu par le site).` : `❌ ${r.data.error ?? r.status}`;
   }
 
-  return '❌ Action inconnue. Actions : pending, accept, reject, settings, set_setting, text_find, text_set, text_reset, faq_list, faq_add, faq_update, faq_delete, conditions_list, conditions_add, conditions_update, conditions_delete, blog_list, blog_add, blog_update, blog_publish, blog_delete, newsletter, dossiers, dossier_status.';
+  return '❌ Action inconnue. Actions : pending, accept, reject, settings, set_setting, text_find, text_set, text_reset, history, undo, restore, state, google_reviews, google_hide, google_show, faq_list, faq_add, faq_update, faq_delete, conditions_list, conditions_add, conditions_update, conditions_delete, blog_list, blog_add, blog_update, blog_publish, blog_delete, newsletter, dossiers, dossier_status.';
 }

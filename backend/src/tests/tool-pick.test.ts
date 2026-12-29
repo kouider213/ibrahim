@@ -50,7 +50,7 @@ const T: Array<[string, string]> = [
   // 3e série (après correction)
   ['jai mal au genou', 'sante'], ['lavion de ma mere arrive a quelle heure', 'travel'], ['jai grignoter des chips', 'forme'], ['le moteur chauffe cest grave', 'achat_revente'], ['donne lassurance du duster', 'get_car_papers'], ['enleve la seance de vendredi', 'sport_coach'],
   ['envoi le contrat a signer', 'create_signature_link'], ['combien de personne ont vu le site', 'get_site_analytics'], ['efface ma derniere depense', 'mes_finances'], ['leau jen ai bu combien', 'vie'], ['il ma flasher sur lautoroute', 'radars'], ['on mange ou ce soir', 'gps_assistant'],
-  ['programme la video de demain', 'video_studio'], ['pourquoi mes video marche pas', 'equipe_tiktok'], ['modifie le numero sur le site', 'site_admin'], ['resume moi ce pdf', 'mes_documents'], ['ouvre whatsapp sur lordi', 'cloud_pc'],
+  ['programme la video de demain', 'video_studio'], ['pourquoi mes video marche pas', 'equipe_tiktok'], ['modifie le numero sur le site', 'site_admin'], ['remet la clio que jai suprimer', 'site_admin'], ['anule le dernier changement du site', 'site_admin'], ['ya quoi dans la corbeille', 'site_admin'], ['cache lavis google de samir', 'site_admin'], ['jai des nouveau avis google', 'site_admin'], ['resume moi ce pdf', 'mes_documents'], ['ouvre whatsapp sur lordi', 'cloud_pc'],
   ['le barca a gagner', 'get_football'], ['traduis ca en arabe', 'web_search'], ['cest quoi mes objectif', 'gps_vie'], ['je veux arreter de fumer', 'liberte'], ['jai pas envie daller au sport', 'sport_coach'], ['quest ce que tu sais faire', 'list_my_capabilities'],
 ];
 const at = (max: number) => T.filter(([q, t]) => !pickFallbackTools(Dzaryx_TOOLS, q, max).some(x => x.name === t));

@@ -5,6 +5,12 @@ import { requireMobileAuth } from '../middleware/auth.js';
 
 const router = Router();
 
+// GET /api/reviews/google — public : avis Google vérifiés, pour le site (29/12)
+router.get('/google', async (_req, res) => {
+  try { res.json(await (await import('../../integrations/google-reviews.js')).publicGoogleReviews()); }
+  catch (e) { console.error('[google-avis]', (e as Error).message); res.status(503).json({ error: 'avis Google illisibles' }); }
+});
+
 // GET /api/reviews — tous les avis (récents d'abord) + compteurs
 router.get('/', requireMobileAuth, async (_req, res) => {
   try {

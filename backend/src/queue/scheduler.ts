@@ -592,6 +592,7 @@ const JOBS = [
   // 01/12 : PLANNING haute saison (planning.ts)
   { name: 'planning-oubliees', cron: '0 21 * * *',        tz: 'Europe/Brussels' },   // réservations confirmées sur WhatsApp/TikTok mais pas enregistrées → Oui/Non
   { name: 'algerie-matin',     cron: '10 7 * * *',        tz: 'Europe/Brussels' },   // 20/12 : en mode Algérie, un partenaire + une idée FIK dans le message du matin
+  { name: 'google-avis',       cron: '25 9-21/3 * * *',   tz: 'Europe/Brussels' },   // 29/12 : bons avis Google vérifiés → site
   { name: 'job-log-cleanup',   cron: '20 4 * * 0',        tz: 'Europe/Brussels' },   // 28/12 : journal des tâches, plus de 30 jours (jamais le dernier passage)
   { name: 'planning-semaine',  cron: '40 18 * * 0',       tz: 'Europe/Brussels' },   // dimanche : arrivées/retours de la semaine à l'aéroport d'Oran
   { name: 'planning-doubles',  cron: '5 9 * * *',         tz: 'Europe/Brussels' },   // doubles réservations sur toute la saison
@@ -1049,6 +1050,7 @@ const handlers: Record<string, (job: Job) => Promise<void>> = {
   'assoc-notifs':              async () => { const r = await (await import('../integrations/assoc-notifs.js')).jobAssocNotifs(); if (!/^0 |éteint/.test(r)) console.log(`[assoc-notifs] ${r}`); },
   'planning-oubliees':         async () => { console.log(`[planning-oubliees] ${await (await import('../integrations/planning.js')).jobForgotten()}`); },
   'algerie-matin':             async () => { console.log(`[algerie] ${await (await import('../integrations/algeria-partners.js')).jobAlgeriaMorning()}`); },
+  'google-avis':               async () => { console.log(`[google-avis] ${await (await import('../integrations/google-reviews.js')).jobGoogleReviews()}`); },
   'job-log-cleanup':           async () => { const r = await (await import('../integrations/job-log-cleanup.js')).pruneJobRuns(JOBS.map(j => j.name)); console.log(`[job-log-cleanup] ${r.removed} lignes retirées, ${r.errors} erreur(s)`); },
   'planning-semaine':          async () => { console.log(`[planning-semaine] ${await (await import('../integrations/planning.js')).jobWeekArrivals()}`); },
   'planning-doubles':          async () => { console.log(`[planning-doubles] ${await (await import('../integrations/planning.js')).jobConflicts()}`); },

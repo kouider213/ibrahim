@@ -94,7 +94,7 @@ export function isTeamWrite(name: string, input: Record<string, unknown>): boole
   if (name === 'planning') return /ajouter|retirer/.test(a);
   if (name === 'offre_gestion') return /enregistrer|modifier|save|update/.test(a);
   if (name === 'whatsapp_web') return ['send', 'send_voice', 'send_file', 'save_client'].includes(a);
-  if (name === 'partners' || name === 'site_admin' || name === 'video_studio') return /^(add|create|update|delete|remove|set|publish|accept|refuse|confirm)/.test(a);
+  if (name === 'partners' || name === 'site_admin' || name === 'video_studio') return /^(add|create|update|delete|remove|set|publish|accept|refuse|confirm|undo|restore)/.test(a);
   return WRITE_RE.test(name);
 }
 
