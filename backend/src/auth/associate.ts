@@ -124,7 +124,7 @@ export const ASSOCIATE_TOOLS = new Set<string>([
   'update_vehicle_maintenance', 'get_vehicle_maintenance', 'record_car_km', 'save_vehicle_state_before',
   'save_vehicle_state_after', 'get_vehicle_states', 'estimate_damage', 'apply_dynamic_pricing', 'suggest_smart_pricing',
   // Site fikconciergerie.com
-  'site_admin', 'list_reviews', 'approve_review', 'delete_review', 'list_packs', 'create_pack', 'set_pack_status',
+  'site_admin', 'list_reviews', 'approve_review', 'delete_review', 'list_packs', 'create_pack', 'update_pack', 'set_pack_status',
   'list_properties', 'update_property_status', 'create_property', 'update_property', 'list_vehicles_for_sale',
   'mark_vehicle_sold', 'add_vehicle_for_sale', 'update_vehicle_details', 'set_site_hero', 'update_import_status',
   'get_site_analytics', 'record_lead', 'list_leads', 'update_lead_status', 'match_lead', 'record_client_deal',

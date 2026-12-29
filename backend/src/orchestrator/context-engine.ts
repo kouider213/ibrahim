@@ -79,6 +79,7 @@ async function getCrossChannelMessages(
       .from('conversations')
       .select('role, content, session_id, created_at')
       .like('session_id', likePattern)
+      .not('session_id', 'like', 'telegram_crashtest%')   // faux tests de nuit
       .in('role', ['user', 'assistant'])
       .gte('created_at', since)
       .order('created_at', { ascending: false })

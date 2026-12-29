@@ -97,7 +97,7 @@ POURQUOI CHOISIR FIK CONCIERGERIE:
 • Plus de 3 ans d'expérience à Oran
 
 RÉSERVATION EN LIGNE (site):
-1. Choisir le véhicule → https://autolux-location.vercel.app
+1. Choisir le véhicule → https://fikconciergerie.com/reservation
 2. Sélectionner les dates (calendrier dispo temps réel)
 3. Remplir: nom, téléphone, âge
 4. WhatsApp s'ouvre avec toutes les infos pré-remplies
@@ -143,6 +143,7 @@ async function getLiveFleetContext(): Promise<string> {
       if (!bookedMap.has(h.car_id)) bookedMap.set(h.car_id, []);
       bookedMap.get(h.car_id)!.push({ start: h.from, end: h.to });
     }
+    void import('../../integrations/rent-prices.js').then(m => m.loadRates()).catch(() => {});   // gardés si la base tombe
     const E = await import('../../integrations/equip.js'), eq = await E.loadEquip().catch(() => ({}));
     const fleetLines = (cars ?? []).filter((c: Record<string, unknown>) => !isHidden(c.id as string)).map((c: Record<string, unknown>) => {
       const ranges = bookedMap.get(c.id as string) || [];
@@ -165,14 +166,15 @@ async function getLiveFleetContext(): Promise<string> {
     const ctx = [
       `\n\nFLOTTE FIK CONCIERGERIE (temps réel — ${today}):`,
       ...fleetLines,
-      `\nPour vérifier dispo sur des dates précises → le client peut aller sur https://autolux-location.vercel.app/reservation et sélectionner le véhicule.`,
+      `\nPour vérifier dispo sur des dates précises → le client peut aller sur https://fikconciergerie.com/reservation et sélectionner le véhicule.`,
     ].join('\n');
 
     fleetCache = { data: ctx, ts: Date.now() };
     return ctx;
   } catch {
-    // Fallback to static list if DB unavailable
-    return `\nCATALOGUE VÉHICULES:\n• Hyundai i10 — 30€/jour\n• Clio 4 essence — 30€/jour\n• Dacia Sandero — 35€/jour\n• Fiat 500 — 35€/jour\n• Clio 4 diesel — 35€/jour\n• Clio 5 — 45€/jour\n• Renault Duster — 45€/jour\n• Hyundai Creta — 45€/jour\n• Fiat 500 XL — 45€/jour\n• Clio 5 Alpine — 50€/jour\n• Dacia Jogger — 50€/jour\n• Dacia Duster — 50€/jour\n• Citroën Berlingo — 55€/jour\n• Citroën Jumpy — 55€/jour`;
+    // Base muette : les derniers prix connus, jamais une vieille liste écrite dans le code (29/12 : elle disait 30 € pour l'i10 à 25 €)
+    const l = (await import('../../integrations/rent-prices.js')).lastRates();
+    return `\nCATALOGUE VÉHICULES${l.length ? `:\n${l.map(r => `• ${r.name} — ${r.price}€/jour`).join('\n')}` : ' : prix à jour sur https://fikconciergerie.com/cars (ne cite aucun prix toi-même).'}`;
   }
 }
 

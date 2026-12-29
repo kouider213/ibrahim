@@ -1412,7 +1412,7 @@ async function nextPlannedLine(after: string): Promise<string> {
   const d = Object.keys(st.plan).filter(x => x > after && !st.skips[x]).sort()[0];
   if (!d) return '';
   const day = new Date(localTs(d, '12:00')).toLocaleDateString('fr-FR', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long' });
-  return `➡️ Prochaine séance déjà prévue : ${st.plan[d]!.title ? st.plan[d]!.title.replace(/ — .*/, '') : dayLabel(d, st.plan[d]!.type)}, ${day}.`;
+  return `➡️ La prochaine déjà prévue : ${st.plan[d]!.title ? st.plan[d]!.title.replace(/ — .*/, '') : dayLabel(d, st.plan[d]!.type)}, ${day}.`;
 }
 
 /** Réponse à une annulation : ce qui est fait, ce que dit l'agenda relu, la prochaine séance. Jamais un report inventé. */
@@ -1425,7 +1425,7 @@ async function skipText(date: string, reason: string, r: SkipResult, note = ''):
   // 17/12 : « pas de message ni d'appel de réveil » promis la veille d'un jour de magasin, puis réveil à 05:17 → dit la vérité
   const work = await import('./morning-routine.js').then(async m => { const p = await m.effectiveDay(await m.getRoutineConfig(), date); return p?.kind === 'work' ? p.wake ?? '' : ''; }).catch(() => '');
   const head = empty ? `ℹ️ Aucune séance n'était prévue le ${day} : rien à annuler (je note quand même pas de sport ce jour-là).`
-    : `✅ Séance du ${day} annulée (${reason})${r.planned ? ` : ${r.planned}` : ''}.${r.state === 'past' ? '' : work ? ` Pas d'alerte de départ pour la salle. Je te réveille quand même à ${work} : tu travailles ce jour-là (dis « pas de réveil » si tu n'en veux pas).` : ' Pas d\'appel de réveil ni d\'alerte de départ.'}`;
+    : `✅ C'est fait, pas de séance ${day}${/malad|gripp|douleur|bless/i.test(reason) ? '. Soigne-toi bien' : ''}.${r.state === 'past' ? '' : work ? ` Pas d'alerte de départ pour la salle. Je te réveille quand même à ${work} : tu travailles ce jour-là (dis « pas de réveil » si tu n'en veux pas).` : ' Tu ne seras pas réveillé et je ne te dirai pas de partir.'}`;
   // rien ce jour-là : il pensait peut-être à une autre séance, y compris celle d'aujourd'hui
   // agenda illisible = planning pas recalculé : on n'annonce pas de suite
   const next = r.state === 'unreachable' ? '' : await nextPlannedLine(empty ? addDays(localNow().date, -1) : date);

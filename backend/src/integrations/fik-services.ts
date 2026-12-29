@@ -25,7 +25,7 @@ const RE: Record<Topic, RegExp> = {
   achat: /\bacheter\b|\bachat\b|\b(?:voitures?|v[ée]hicules?) (?:à|a) vendre|d['’]?occasion|vous vendez|\bnechri|\bnchri|\bbuy\b|comprar|نشري|شراء/i,
   vendre: /\bvendre (?:ma|mon|notre|une|un)\b|\bje vends\b|\b(?:la|le) vendre\b|\bnbi3|\bsell my\b|نبيع/i,
   immo: /appart|\bchambres?\b|\bmeubl[ée]|\bvilla|\bstudio\b|\bmaison\b|logement|h[ée]bergement|\bf[2-6]\b|\bimmo|\blocal\b|terrain|\bdar\b|\bs[eo]kna\b|\bapartment|\bhouse\b|شقة|دار|فيلا|سكنة|سكن(?![\u0621-\u064A])/i,
-  proprio: /propri[ée]taire|airbnb|j['’]ai (?:un|une|des|2|deux) (?:appart\w*|biens?|villas?|maisons?|logements?|studios?|f[2-6])\b.{0,60}(?:louer|location|g[ée]r|vendre|confier|occuper|\bvide)|confier|gestion (?:locative|de biens?|compl[eè]te)|\b(?:mon|ma|mes|notre|nos) (?:appart\w*|biens?|villas?|maisons?|logements?|studios?|f[2-6])\b|شقتي|عقاري/i,
+  proprio: /propri[ée]taire|airbnb|j['’]ai (?:un|une|des|2|deux) (?:appart\w*|biens?|villas?|maisons?|logements?|studios?|f[2-6])\b.{0,60}(?:louer|location|g[ée]r|vendre|confier|occuper|\bvide)|confier|gestion (?:locative|de biens?|compl[eè]te)|\b(?:mon|ma|mes|notre|nos) (?:appart\w*|biens?|villas?|maisons?|logements?|studios?|f[2-6])\b|\bdari\b|شقتي|عقاري|داري(?![\u0621-\u064A])/i,
   pack: /\bpacks?\b|s[ée]jour|voiture (?:et|\+|avec) (?:un |une )?(?:appart|logement|villa|h[ôo]tel)|jet ?ski/i,
   entreprise: /entreprise|soci[ée]t[ée]|\bnos [ée]quipes|d[ée]l[ée]gation|chauffeur|facturation|\bcompany\b/i,
   mariage: /mariage|cort[èe]ge|\b(?:l|el )?3ers\b|\bwedding\b|\bboda\b|عرس/i,
@@ -53,7 +53,7 @@ export function topicsOf(text: string): Topic[] {
   const has = (k: Topic) => t.includes(k);
   // « acheter une voiture en Europe » = importation, pas nos occasions ; « mon appartement » = propriétaire, pas quelqu'un qui cherche ;
   // « acheter un appartement » = immobilier, pas une voiture
-  return t.filter(k => !(k === 'immo' && has('pack') && /\bpack/i.test(text)) && !(k === 'achat' && (has('import') || (has('immo') && !/voiture|v[ée]hicule|tomobil|\bloto\b|سيارة|لوطو/i.test(text)))) && !(k === 'immo' && has('proprio')) && !(k === 'location' && (has('immo') || has('proprio')) && !/voiture|v[ée]hicule|tomobil|\bloto\b|سيارة|\bcar\b/i.test(text)));
+  return t.filter(k => !(k === 'immo' && has('pack') && /\bpack/i.test(text)) && !(k === 'achat' && (has('import') || (has('immo') && !/voiture|v[ée]hicule|tomobil|\bloto\b|سيارة|لوطو/i.test(text)))) && !(k === 'immo' && has('proprio')) && !(k === 'vendre' && has('proprio') && !CAR_WORD.test(text)) && !(k === 'location' && (has('immo') || has('proprio')) && !/voiture|v[ée]hicule|tomobil|\bloto\b|سيارة|\bcar\b/i.test(text)));
 }
 // ── « Que proposez-vous ? » ─────────────────────────────────────────────────
 /** 29/12 : « Que propose vous » a reçu « Dites-nous de quoi il s'agit », puis une liste avec « location de voitures et de mariages ». La liste est écrite ici, une fois pour toutes. */

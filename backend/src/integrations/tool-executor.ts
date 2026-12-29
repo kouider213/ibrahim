@@ -456,7 +456,7 @@ async function _dispatch(
       case 'cancel_booking':        return await cancelBooking(input);
       case 'delete_booking':        return await deleteBooking(input);
       case 'get_financial_report':  return await financialReport(input);
-      case 'site_admin':            return await import('./site-admin.js').then(m => m.siteAdminTool(input));
+      case 'site_admin':            return await import('./site-admin.js').then(m => m.siteAdminTool(input, sessionId));
       case 'store_document':        return await storeDocument(input);
       case 'get_client_document':   return await getClientDocument({ ...input, ...(/houari/i.test(sessionId ?? '') ? { _houari: true } : {}), ...(sessionId && docReadOnly.has(sessionId) ? { send: false } : {}) });
       case 'read_site_file':        return await readSiteFile(input);
@@ -694,6 +694,7 @@ async function _dispatch(
       // ─── PACKS (combos voiture + immo + jet ski) — synchro site ───
       case 'list_packs':                 return await listPacksTool(input);
       case 'create_pack':                return await createPackTool(input, sessionId);
+      case 'update_pack':                return (await import('./site-more.js')).updatePack(input, sessionId);
       case 'set_pack_status':            return await setPackStatusTool(input);
       case 'record_client_deal':         return await recordClientDealTool(input);
       case 'get_client_history':         return await getClientHistoryTool(input);
@@ -1811,7 +1812,7 @@ async function vercelGetDeploymentLogsTool(input: Record<string, unknown>): Prom
 }
 
 async function vercelCheckUrlTool(input: Record<string, unknown>): Promise<string> {
-  const url = (input['url'] as string | undefined) ?? 'https://autolux-location.vercel.app';
+  const url = (input['url'] as string | undefined) ?? 'https://fikconciergerie.com';
   const result = await vercelCheckUrl(url);
   if (result.ok) return `✅ ${url} → HTTP ${result.status} (OK)`;
   if (result.status === 0) return `❌ ${url} → inaccessible (timeout ou DNS)`;

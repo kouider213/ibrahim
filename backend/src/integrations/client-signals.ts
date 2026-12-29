@@ -118,7 +118,7 @@ const RENTAL = /r[ée]serv|\br[ée]sa\b|\bdispos?\b|disponib|availab|\bbook(?:in
 const wantsRent = (text: string): boolean => !notRental(text) && (RENTAL.test(text) || topicsOf(text).includes('location') || hasDates(text) || clientAge(text) !== null || (LENGTH.test(text) && CAR.test(text)));
 /** 29/12 Kouider : « c'est pour louer, mais ça peut être une voiture, un appartement ou autre » → on parle de dates et d'âge du conducteur seulement si c'est bien une voiture. */
 const FOR_CAR = /voit\w*|\bcaution\b|kilom|si[èe]ge|conduc|conduire|permis|v[ée]hicul|\bautos?\b|\b[2-4]\d ans\b|automatique|bo[iî]te|\bsuv\b|citadine|\bjvx\b|\bcoches?\b|\bcarros?\b|\bmacchina|\bwagen|\bautos?\b|tomob\w*|\blotos?\b|طوموبيل|لوطو|سيار|كروسة/i;
-const aboutCar = (t: string): boolean => CAR.test(t) || CAR_WORD.test(t) || FOR_CAR.test(t) || clientAge(t) !== null;
+export const aboutCar = (t: string): boolean => CAR.test(t) || CAR_WORD.test(t) || FOR_CAR.test(t) || clientAge(t) !== null;
 export const rentalAsked = (text: string): boolean => wantsRent(text) && aboutCar(text);
 /** Ce qu'il faut lui demander : 'rent' (louer, mais quoi ?), 'car' (une voiture, mais pour quoi ?), 'price' (un prix, de quoi ?), 'hello'. null = c'est clair. */
 export const unclearNeed = (text: string): 'rent' | 'car' | 'price' | 'hello' | null => notRental(text) ? null : wantsRent(text) ? (aboutCar(text) ? null : 'rent') : aboutCar(text) ? 'car' : /combien|\bprix\b|tarif|\bprices?\b|how much|precio|cu[aá]nto|ch[7h]?al|شحال|سعر/i.test(text) ? 'price' : 'hello';

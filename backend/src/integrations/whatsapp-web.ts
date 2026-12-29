@@ -1,6 +1,7 @@
 import { UNDERSTAND } from './client-brief.js';
 import { ageNote, anyDeposit, applyRules, minAgeAny, minAgeFor, ruleText } from './rental-rules.js';
 import { createHash } from 'crypto';
+import * as RP from './rent-prices.js';
 import * as CL from './client-lang.js';
 import * as QA from './client-answers.js';
 import * as ND from './no-dispo.js';
@@ -195,6 +196,10 @@ export function missingText(r: Ready, needDates: NeedDates, needAge: boolean): s
   return { fr: `Merci 👍 Il nous manque juste ${x} et on regarde.`, en: `Thank you 👍 We just need ${x} to check.`, es: `Gracias 👍 Solo nos falta ${x} para comprobarlo.`,
     dz: `Saha 👍 Mazal lazemna ghir ${x} w nchoufou.`, ar: `صحا 👍 مازال لازمنا غير ${x} ونشوفو.` }[keyOf(r)];
 }
+/** Petit rappel après la réponse à une question. */
+const AGAIN: Record<keyof typeof NEED, (x: string) => string> = { fr: x => `Quand vous pouvez, donnez-nous ${x}, et on regarde pour vous.`, en: x => `Whenever you can, send us ${x} and we will check for you.`, es: x => `Cuando pueda, envíenos ${x} y lo comprobamos.`, dz: x => `Ki tnejem, a3tina ${x} w nchoufoulek.`, ar: x => `كي تنجم، عطينا ${x} ونشوفولك.` };
+export const againText = (r: Ready, d: NeedDates, age: boolean): string => AGAIN[keyOf(r)](needList(r, d, age));
+export const isAgain = (t: string): boolean => /Quand vous pouvez, donnez-nous|Whenever you can, send us|Cuando pueda, envíenos|Ki tnejem, a3tina|كي تنجم، عطينا/.test(t);
 /** « Il nous manque juste » après un premier contact : dates incomplètes et/ou âge absent. */
 export const missingOf = (text: string, age: number | null): { dates: NeedDates; age: boolean } => {
   const d = dateState(text);
@@ -432,6 +437,7 @@ async function handleWaNew(c: WaChat): Promise<void> {
   const missedCall = MISSED_CALL_RE.test(c.preview ?? '') || MISSED_CALL_RE.test(preview);
   const unknownNumber = T || /^\+?[\d\s().-]{8,}$/.test(name);
   await import('./equip.js').then(m => m.loadEquip()).catch(() => {});   // options des voitures à jour avant de répondre
+  await RP.loadRates().catch(() => {});   // 29/12 : les vrais prix du parc
   const askBot = HS.asksIfBot(preview);   // « c'est un robot ? » → réponse honnête, proposée à Kouider
   const neverAnswered = !msgs.some(m => m.me && !isAuto(m));
   // 07/12 : client CONNU (Kouider lui a déjà parlé, contact enregistré, déjà client) → JAMAIS de réponse seule, seulement une proposition
@@ -460,7 +466,7 @@ async function handleWaNew(c: WaChat): Promise<void> {
       const list = !complete && !declined && !missedCall && asksServices(clientText);
       let first = list ? `${helloOf(ready)}\n${servicesText(CL.detectClientLang(clientText), clientText)}` : complete ? `${helloOf(ready)}\n${ND.checkingText(CL.detectClientLang(clientText), clientText)}` : declined ? declineText(ready) : firstContactText(ready, needDates, needAge, missedCall, ask ?? false);
       // 26/12 Kouider : « oui, il peut donner une fourchette » → au 1er message, sauf refus, complet, ou simple bonjour
-      if (!declined && !full && !list && (complete || !ask)) first += `\n${CL.PRICE_LINE[CL.detectClientLang(first)] ?? CL.PRICE_LINE.fr}`;   // 26/11 « 18 hata 22 décembre », 20/12 anglais + espagnol
+      if (!declined && !full && !list && (complete || !ask)) first += `\n${RP.priceLine(CL.detectClientLang(first), clientText)}`;   // 26/11 « 18 hata 22 décembre », 20/12 anglais + espagnol
       if (!declined && ready === false && asksAgeRule(clientText)) first = first.replace(/👋[^\n]*\n/, m => `${m}Oui, le conducteur doit avoir ${minAgeFor()} ans minimum, c'est notre assurance qui l'impose.${minAgeAny() < minAgeFor() ? ` Certaines voitures sont possibles dès ${minAgeAny()} ans.` : ''}\n`);
       if (ans?.lines.length && !list) { const [hi, ...rest] = first.split('\n'); first = [hi, ans.lines.join(' '), ...rest].join('\n'); }
       first = await CL.toNative(HS.matchHello(first, clientText), clientText);   // allemand, italien, néerlandais… : sa langue
@@ -505,8 +511,10 @@ async function handleWaNew(c: WaChat): Promise<void> {
     const step = tooYoung ? 'refus' : ready && !full && !(info && msgs.some(m => m.me && /on revient vers vous|get back to you|nroddoulek|نردولك|le respondemos/i.test(m.text))) ? 'verif' : half ? 'manque' : rent ? 'louer' : list ? 'services' : info ? 'info_' : what && what !== 'hello' ? `quoi_${what}` : '';
     if (step && (step.startsWith('info_') || !(await kvGet(`wa:auto:${step}:${name}`).catch(() => null)))) {   // info : déjà protégé par « pas deux fois la même phrase »
       // 27/12 : « 45 ans, et je paie comment ? » → la réponse à sa question part avec
-      const base = tooYoung ? declineText(readyLang(clientText)).replace(/^Bonjour, merci pour votre message/, 'Merci pour votre réponse') : step === 'services' ? servicesText(lang, preview) : step.startsWith('info_') ? (mine && !/[?؟]/.test(mine) || !unclearNeed(clientText) ? '' : NEXT_STEP[keyOf(readyLang(clientText))]) : step.startsWith('quoi_') ? askNeed(readyLang(clientText), what as Ask) : step === 'louer' ? `${rentText(readyLang(clientText), miss.dates, miss.age)}\n${CL.PRICE_LINE[lang] ?? CL.PRICE_LINE.fr}` : step === 'manque' ? missingText(readyLang(clientText), miss.dates, miss.age) : ND.checkingText(lang, clientText);
-      const out = await CL.toNative([tooYoung ? '' : qa.lines.join(' '), base].filter(Boolean).join('\n'), clientText);
+      const base = tooYoung ? declineText(readyLang(clientText)).replace(/^Bonjour, merci pour votre message/, 'Merci pour votre réponse') : step === 'services' ? servicesText(lang, preview) : step.startsWith('info_') ? (mine && !/[?؟]/.test(mine) || !unclearNeed(clientText) ? '' : NEXT_STEP[keyOf(readyLang(clientText))]) : step.startsWith('quoi_') ? askNeed(readyLang(clientText), what as Ask) : step === 'louer' ? `${rentText(readyLang(clientText), miss.dates, miss.age)}\n${RP.priceLine(lang, clientText)}` : step === 'manque' ? missingText(readyLang(clientText), miss.dates, miss.age) : ND.checkingText(lang, clientText);
+      // 29/12 : « mais à Oran ? » recevait l'adresse et la discussion s'arrêtait là → on redemande une seule fois ce qui manque encore
+      const again = step.startsWith('info_') && !base && rentalAsked(clientText) && (miss.dates || miss.age) && !msgs.some(m => m.me && isAgain(m.text)) ? againText(readyLang(clientText), miss.dates, miss.age) : '';
+      const out = await CL.toNative([tooYoung ? '' : qa.lines.join(' '), base || again].filter(Boolean).join('\n'), clientText);
       const sent = await cloudEmit<R>('cloud:wa', { action: 'send', chat: name, text: out }, 80_000).catch(() => ({ ok: false } as R));
       if (sent.ok) {
         await noteBotSent(name, out);
@@ -567,7 +575,7 @@ async function handleWaNew(c: WaChat): Promise<void> {
   else if (!askBot) try {
     const run = await runReadOnlyAgent(`Client WhatsApp « ${test ? test.persona.name || 'nouveau numéro' : name} » (${c.unread} message(s) non lu(s)).${msgs.some(m => m.me && !isAuto(m)) ? ' ⚠️ SUITE de conversation : FIK lui a déjà répondu (voir la discussion) — pas de re-présentation, pas de question déjà posée.' : ' Premier échange.'} Nouveau(x) message(s) du client :\n« ${preview} »`
       + (convo ? `\n\nDiscussion récente (contexte) :\n${convo}` : '') + `\n\n${CL.langRule(said)}${(await import('./safe-reply.js')).darijaModel(preview)}${forService ? (await import('./fik-services.js')).SERVICE_ONLY : QA.factsFor(preview)}${followUp ? '\n\nFIK vient de lui répondre (dernière ligne « FIK : ») : ne répète rien de ce qui y est, réponds seulement à ce qui reste.' : ''}` + (memCtx ? `\n\n${memCtx}` : ''),
-      { system: `${ruleText(REPLY_SYSTEM)}\n\nCONDITIONS EXACTES DE FIK (24/11 : n'en cite aucune autre${anyDeposit() ? '' : ' — ex. il n\'y a AUCUNE caution'}) :\n${await import('./night-guard.js').then(m => m.exactConditions()).catch(() => '')}\n\nNOS VOITURES (prix du site ; ne les liste que s'il le demande) :\n${await import('./night-guard.js').then(m => m.fleetNoAvailability()).catch(() => '')}${prio?.rule ?? ''}\n\n${await import('./gestion-biens.js').then(m => m.grilleText()).catch(() => '')}\n\n${await import('./fik-services.js').then(m => m.serviceInfo(`${preview}\n${clientText.slice(-600)}`)).catch(() => '')}\n\n${await ND.noDispoRule(name)}${await import('./draft-edits.js').then(m => m.draftStyleHint()).catch(() => '')}${await correctionsHint()}${isDelicate(preview) || (brief?.phase === 'pendant' && /voyant|batterie|pneu|d[ée]marre|fum[ée]e|frein|perdu.{0,12}cl[ée]/i.test(preview)) ? '\n\nIL A UN PROBLÈME MAINTENANT (29/12) : 3 phrases courtes, calmes, sans excuses ni question sur ses dates. 1) on s\'en occupe ; 2) demande où il est exactement et s\'il va bien ; 3) dis-lui qu\'il peut nous appeler ici sur WhatsApp, et d\'envoyer une photo si elle aide. Ne promets ni remorquage, ni double de clé, ni délai, ni prise en charge.' : ''}${test?.how ? `\n\nPOUR CETTE RÉPONSE : ${test.how}` : ''}${await HS.clientStyle(said)}`, sessionId: 'wa_web_draft', maxRounds: 1, client: true, maxTokens: 900 });
+      { system: `${ruleText(REPLY_SYSTEM).replace('nos prix vont de 25 € à 55 € par jour selon la voiture', RP.priceLine('fr').toLowerCase().replace(/\.$/, ''))}\n\nCONDITIONS EXACTES DE FIK (24/11 : n'en cite aucune autre${anyDeposit() ? '' : ' — ex. il n\'y a AUCUNE caution'}) :\n${await import('./night-guard.js').then(m => m.exactConditions()).catch(() => '')}\n\nNOS VOITURES (prix du site ; ne les liste que s'il le demande) :\n${await import('./night-guard.js').then(m => m.fleetNoAvailability()).catch(() => '')}${prio?.rule ?? ''}\n\n${await import('./gestion-biens.js').then(m => m.grilleText()).catch(() => '')}\n\n${await import('./fik-services.js').then(m => m.serviceInfo(`${preview}\n${clientText.slice(-600)}`)).catch(() => '')}\n\n${await ND.noDispoRule(name)}${await import('./draft-edits.js').then(m => m.draftStyleHint()).catch(() => '')}${await correctionsHint()}${isDelicate(preview) || (brief?.phase === 'pendant' && /voyant|batterie|pneu|d[ée]marre|fum[ée]e|frein|perdu.{0,12}cl[ée]/i.test(preview)) ? '\n\nIL A UN PROBLÈME MAINTENANT (29/12) : 3 phrases courtes, calmes, sans excuses ni question sur ses dates. 1) on s\'en occupe ; 2) demande où il est exactement et s\'il va bien ; 3) dis-lui qu\'il peut nous appeler ici sur WhatsApp, et d\'envoyer une photo si elle aide. Ne promets ni remorquage, ni double de clé, ni délai, ni prise en charge.' : ''}${test?.how ? `\n\nPOUR CETTE RÉPONSE : ${test.how}` : ''}${await HS.clientStyle(said)}`, sessionId: 'wa_web_draft', maxRounds: 1, client: true, maxTokens: 900 });
     const a = run.text.indexOf('{'), z = run.text.lastIndexOf('}');
     const o = JSON.parse(run.text.slice(a, z + 1)) as { summary?: string; reply?: string; kind?: string; translation?: string };
     summary = String(o.summary ?? preview); reply = String(o.reply ?? '').trim(); kind = String(o.kind ?? 'autre');
@@ -577,7 +585,7 @@ async function handleWaNew(c: WaChat): Promise<void> {
     failed = true;
     const NG = await import('./night-guard.js');
     if (!NG.JUST_THANKS.test(preview.trim())) {
-      if (!followUp) reply = (await import('./safe-reply.js')).safeReply({ message: preview, all: clientText, brief, age, already: msgs.some(m => m.me && !isAuto(m)) });
+      if (!followUp) reply = (await import('./safe-reply.js')).safeReply({ price: true, message: preview, all: clientText, brief, age, already: msgs.some(m => m.me && !isAuto(m)) });
       if (isBookingRequest(preview)) kind = 'location';
     }
   }

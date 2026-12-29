@@ -1,3 +1,11 @@
+## 29/12/2026 (soir, 7) — Tout le site se modifie par message ; Dzaryx plus humain
+- **Site** : `site_admin` text_find / text_set trouve chaque phrase et chaque photo écrite dans les pages (2 600 textes), Google, mails et image de partage (`content.tx`, clés « tx: »). Photo envoyée sur Telegram utilisable (`photo_envoyee`). Recherche dans l'admin › Textes.
+- **Nouveau `site-more.ts`** : modifier ou supprimer un pack (`update_pack`), pages légales (page_show / page_set / page_reset), abonnés newsletter, 2e e-mail, nombre de sièges bébé.
+- **Prix dits aux clients** (`rent-prices.ts`) : la fourchette vient du vrai parc ; sur WhatsApp une voiture nommée reçoit SON prix (TikTok : fourchette seulement). Vieille liste de prix de l'assistant du site retirée.
+- **Clients** : « vendre ma maison » ne reçoit plus « vendre votre voiture » ; après « mais à Oran ? » on redemande une fois les dates ; « l'agence win » compris ; « combien 5 jours ? » reçoit le total.
+- **Kouider** : il sait qu'il lui écrit sur Telegram (il croyait être dans l'app) ; les faux tests de nuit ne passent plus pour ses messages ; repas et séance annulée dits simplement ; réponses courtes sans gras partout.
+- **Lien ou image inventés** (`link-guard.ts`) : vérifiés avant l'envoi, retirés s'ils n'existent pas (faux QR code du 26/12).
+
 ## 29/12/2026 (soir, 6) — Trois règles de Kouider données aux clients
 - **Annulation** : au moins 3 jours avant le départ = acompte rendu ; ensuite, il ne l'est plus. Même règle dans les conditions du site (avant : 7 jours) et sur le bon de réservation.
 - **Vente de la voiture d'un client** : la commission dépend de la voiture, montant exact donné avant de commencer, jamais un chiffre.

@@ -54,8 +54,10 @@ const SETTINGS: Record<string, string> = {
   clients: 'stat_clients', satisfaction: 'stat_satisfaction', disponibilite: 'availability_mode', logo: 'logo_url',
 };
 
-export async function siteAdminTool(input: R): Promise<string> {
+export async function siteAdminTool(input: R, sessionId?: string): Promise<string> {
   const action = String(input['action'] ?? 'pending');
+  if (/^page_(show|set|reset)$/.test(action)) return (await import('./site-more.js')).sitePage(action, input);
+  if (action === 'subscribers') return (await import('./site-more.js')).subscribers(input);
 
   // ── Réservations ────────────────────────────────────────────────────────
   if (action === 'pending') {
@@ -100,6 +102,17 @@ export async function siteAdminTool(input: R): Promise<string> {
   }
   if (action === 'set_setting') {
     const field = SETTINGS[String(input['field'] ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[\s-]/g, '_')];
+    // 29/12 : rangés dans content (pas de colonne) — 2e e-mail, sièges bébé possédés
+    const ck = ({ email2: 'email2', stock_coque: 'stock_coque', stock_siege: 'stock_siege', stock_rehausseur: 'stock_rehausseur' } as Record<string, string>)[String(input['field'] ?? '').toLowerCase().replace(/[\s-]/g, '_')];
+    if (ck) {
+      const v = String(input['value'] ?? '').trim();
+      if (ck === 'email2' ? v && !/^\S+@\S+\.\S+$/.test(v) : !/^\d{0,2}$/.test(v)) return ck === 'email2' ? '❌ Cet email n\'est pas valable. Rien n\'est changé.' : '❌ Donne un nombre de sièges (vide = pas de limite). Rien n\'est changé.';
+      const { data: cur, error: e0 } = await supabase.from('site_settings').select('content').eq('id', 1).single();
+      if (e0 || !cur) return `❌ Réglages illisibles, rien n'est changé.`;
+      const content = ((cur as R)['content'] ?? {}) as R, next = ck === 'email2' ? { ...content, email2: v } : { ...content, extras: { ...((content['extras'] as R) ?? {}), [ck]: v } };
+      const { error: e1 } = await supabase.from('site_settings').update({ content: next }).eq('id', 1);
+      return e1 ? `❌ ${e1.message}` : `✅ Site mis à jour : ${ck === 'email2' ? '2e e-mail' : ck.replace('stock_', 'nombre de sièges « ') + ' »'} = ${v || '(vidé)'}.`;
+    }
     if (!field) return `❌ Réglage inconnu. Possibles : ${[...new Set(Object.keys(SETTINGS).filter(k => !k.includes('_') || k === 'sous_titre'))].join(', ')}.`;
     let value: unknown = String(input['value'] ?? '').trim();
     if (field === 'acompte_pct') { const n = Number(String(value).replace('%', '')); if (!(n >= 0 && n <= 100)) return '❌ Acompte = un pourcentage entre 0 et 100.'; value = n; }
@@ -125,14 +138,18 @@ export async function siteAdminTool(input: R): Promise<string> {
     const r = await siteApi<{ hits?: Hit[]; error?: string }>('/api/site-texts', { q });
     if (!r.ok) return `❌ Textes du site illisibles (${r.data.error ?? r.status}).`;
     const h = r.data.hits ?? [];
-    return h.length ? `Textes trouvés (clé → texte actuel) :\n${h.map(x => `• ${x.key}${x.label ? ` [${x.where} : ${x.label}]` : ''} → ${x.image ? `photo ${x.fr || '(celle d\'origine)'}` : `« ${x.fr} »`}${x.changed ? ' (déjà modifié)' : ''}`).join('\n')}\n\nPour changer : text_set + key + value.` : `Aucun texte modifiable ne contient « ${q} ». Dis-le honnêtement : ce texte est peut-être écrit dans la page elle-même (articles du blog, fiches, pages de recherche Google) et demande une mise à jour du site.`;
+    return h.length ? `Textes trouvés (clé → texte actuel) :\n${h.map(x => `• ${x.key}${x.label ? ` [${x.where} : ${x.label}]` : x.key.startsWith('tx:') ? ` [${x.where}]` : ''} → ${x.image ? `photo ${x.fr || '(celle d\'origine)'}` : `« ${x.fr} »`}${x.changed ? ' (déjà modifié)' : ''}`).join('\n')}\n\nPour changer : text_set + key + value.` : `Aucun texte modifiable ne contient « ${q} ». Essaie avec un seul mot de la phrase. Un prix, une voiture, un logement, un pack, un avis, un article ou une question de la FAQ se change avec son propre outil, pas ici.`;
   }
   if (action === 'text_set' || action === 'text_reset') {
-    const key = String(input['key'] ?? '').trim(), fr = String(input['value'] ?? '').trim();
+    const key = String(input['key'] ?? '').trim(); let fr = String(input['value'] ?? '').trim();
     if (!key) return '❌ key requis : fais text_find d\'abord.';
+    const mine = input['photo_envoyee'] === true;   // la photo qu'il vient d'envoyer dans la discussion
+    if (mine) { fr = (await (await import('./site-more.js')).sentPhotos(sessionId)).at(-1) ?? ''; if (!fr) return '❌ Je n\'ai reçu aucune photo dans cette discussion : envoie-la, puis redemande.'; }
     if (action === 'text_set' && !fr) return '❌ value requis (ou text_reset pour remettre le texte d\'origine).';
     const r = await siteApi<{ before?: string; value?: string | { fr: string; ar?: string; en?: string }; missing?: string[]; error?: string }>('/api/site-texts', action === 'text_reset' ? { key, reset: true } : { key, fr, ...(input['value_ar'] ? { ar: input['value_ar'] } : {}), ...(input['value_en'] ? { en: input['value_en'] } : {}) });
     if (!r.ok) return `❌ Pas changé : ${r.status === 404 ? `la clé « ${key} » n'existe pas (text_find d'abord)` : r.data.error ?? r.status}.`;
+    if (mine) await (await import('./site-more.js')).forgetPhotos(sessionId);
+    void import('./listings.js').then(m => m.refreshSoon('settings')).catch(() => {});   // écrit par le site lui-même : on refait les pages
     const v = r.data.value, miss = (r.data.missing ?? []).filter(l => l !== 'es');
     return `✅ Texte du site changé.\nAvant : « ${r.data.before ?? ''} »\nMaintenant : « ${typeof v === 'string' ? v : v?.fr ?? ''} »${typeof v === 'object' && v?.ar ? `\nArabe : ${v.ar}` : ''}${typeof v === 'object' && v?.en ? `\nAnglais : ${v.en}` : ''}${miss.length ? `\n⚠️ Traduction pas faite (${miss.join(', ')}) : cette langue garde son ancien texte. Refais text_set plus tard ou donne le texte.` : ''}`;
   }

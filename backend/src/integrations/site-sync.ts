@@ -5,7 +5,7 @@ export type SiteKind = 'car' | 'sale' | 'property' | 'pack' | 'review' | 'blog' 
 const KIND_OF: Record<string, SiteKind> = {
   cars: 'car', car_photos: 'car', vehicles_for_sale: 'sale', vehicle_sale_photos: 'sale', properties: 'property', property_photos: 'property',
   packs: 'pack', pack_photos: 'pack', reviews: 'review', blog_posts: 'blog', site_settings: 'settings',
-  site_faq: 'settings', site_conditions: 'settings',   // 29/12 : une question ou une condition ajoutée depuis Telegram se voit tout de suite
+  legal_pages: 'settings', site_faq: 'settings', site_conditions: 'settings',   // 29/12 : une question ou une condition ajoutée depuis Telegram se voit tout de suite
 };
 /** Colonnes d'une voiture visibles sur le site : un kilométrage ou une assurance ne refait pas les pages. */
 const CAR_PUBLIC = ['name', 'resale_price', 'currency', 'image_url', 'category', 'seats', 'fuel', 'transmission', 'available', 'description', 'featured'];

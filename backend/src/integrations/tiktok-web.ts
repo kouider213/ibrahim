@@ -6,6 +6,7 @@ import { minAgeAny, minAgeFor, ruleText, waShow } from './rental-rules.js';
 import * as CL from './client-lang.js';
 import * as HS from './human-style.js';
 import * as ND from './no-dispo.js';
+import { priceLine, loadRates } from './rent-prices.js';
 import * as SIG from './client-signals.js';
 import { kvGet, kvSet } from './app-store.js';
 import { recordDemande, looksLikeDemande, listWaDemandes, markDemande, WA_CLOSED, isIgnoredChat } from './wa-demandes.js';
@@ -91,7 +92,8 @@ export async function ttDraft(it: TtItem, convo = '', extra = ''): Promise<strin
   const { runReadOnlyAgent } = await import('./readonly-agent.js');
   // Les conditions EXACTES dans le prompt (24/11 : sans elles, il a écrit « la caution est obligatoire » — FIK n'en demande aucune)
   const cond = `${await import('./night-guard.js').then(m => m.exactConditions()).catch(() => '')}${service ? (await import('./fik-services.js')).SERVICE_ONLY : (await import('./client-answers.js')).factsFor(it.text)}`;
-  const B = await import('./client-brief.js'), priced = /^FIK\s*:.*\b25\b.*\b55\b/m.test(convo);
+  await loadRates().catch(() => {});
+  const B = await import('./client-brief.js'), priced = /^FIK\s*:.*\d\s*€.*\d\s*€/m.test(convo) || /^FIK\s*:.*\b25\b.*\b55\b/m.test(convo);
   // 28/12 : « vous faites l'importation de Golf ? » recevait « on vous confirme ce point » alors que c'est écrit sur le site
   const topic = extra ? undefined : (await import('./fik-services.js')).topicsOf(it.text).find(x => x !== 'location');
   const weDo = topic ? `CE CLIENT PARLE D'UN SERVICE QU'ON FAIT (${WE_DO[topic]}) : ta réponse le dit clairement, sans « on vous confirme ce point », et ne parle pas de location de voiture.\n` : '';
@@ -101,7 +103,7 @@ Règles : MÊME langue et même alphabet que le client (s'il écrit en français
 ${CL.langRule(lt)}${(await import('./safe-reply.js')).darijaModel(it.text)} Ne promets JAMAIS qu'une voiture est disponible (Kouider vérifie). Conditions EXACTES ci-dessous — n'en cite aucune autre, n'invente rien :
 ${cond}
 ${await import('./fik-services.js').then(m => (it.kind === 'dm' ? m.serviceInfo(`${it.text}\n${said.slice(-500)}`) : m.CATALOGUE)).catch(() => '')}
- Demande de location → demande les dates (début et fin) et l'âge du conducteur (${minAgeFor()} ans minimum). Jamais « je n'ai pas cette information » : question non couverte → donne les conditions qui s'y rapportent puis « on vous confirme le reste sur WhatsApp ». Deuxième conducteur → NON : un seul conducteur par location, celui du contrat.${it.kind === 'comment' ? ' Jamais de prix en public.' : ` PRIX (règle de Kouider 29/11) : ${priced ? 'la fourchette 25-55 € est déjà donnée, ne la répète pas.' : 'à une demande de LOCATION DE VOITURE, ajoute une courte phrase « nos prix vont de 25 € à 55 € par jour selon la voiture » (dans la langue du client).'} Aucun autre prix, jamais de prix par voiture.`} Pour réserver : WhatsApp ${waShow().replace(/ /g, '')} (écris le numéro tel quel, en chiffres latins).${it.kind === 'comment' ? ' Commentaire public : réponse très courte qui invite à écrire en privé ou sur WhatsApp.' : ''}
+ Demande de location → demande les dates (début et fin) et l'âge du conducteur (${minAgeFor()} ans minimum). Jamais « je n'ai pas cette information » : question non couverte → donne les conditions qui s'y rapportent puis « on vous confirme le reste sur WhatsApp ». Deuxième conducteur → NON : un seul conducteur par location, celui du contrat.${it.kind === 'comment' ? ' Jamais de prix en public.' : ` PRIX (règle de Kouider 29/11) : ${priced ? 'la fourchette de prix est déjà donnée, ne la répète pas.' : 'à une demande de LOCATION DE VOITURE, ajoute une courte phrase « ' + priceLine('fr').replace(/\.$/, '') + ' » (dans la langue du client).'} Aucun autre prix, jamais de prix par voiture.`} Pour réserver : WhatsApp ${waShow().replace(/ /g, '')} (écris le numéro tel quel, en chiffres latins).${it.kind === 'comment' ? ' Commentaire public : réponse très courte qui invite à écrire en privé ou sur WhatsApp.' : ''}
 ${await ND.noDispoRule(it.name)}
 ${weDo}Réponds UNIQUEMENT avec le texte de la réponse, rien d'autre.${it.kind === 'dm' ? await HS.clientStyle(it.text ?? '') : ''}${extra ? `\n${extra}` : ''}${it.kind === 'dm' ? await import('./client-memory.js').then(async m => { const x = await m.clientMemoryContext('tt', it.name, 12, it.text); return x ? `\n\n${x}` : ''; }).catch(() => '') : ''}${await import('./draft-edits.js').then(m => m.draftStyleHint()).catch(() => '')}${await import('./client-test.js').then(m => m.correctionsHint()).catch(() => '')}`;
   const r = await runReadOnlyAgent(convo
@@ -124,8 +126,8 @@ ${weDo}Réponds UNIQUEMENT avec le texte de la réponse, rien d'autre.${it.kind 
   // 17/12 : complet jusqu'à début janvier (dates du client dans la discussion privée, pas encore dit)
   if (it.kind === 'dm' && !extra && !ND.FULL_RE.test(convo) && young === null && await ND.fullFor(it.name, it.text)
     && !(await import('./client-memory.js').then(m => m.hasUpcomingBooking('tt', it.name)).catch(() => true))) return ND.fullText(CL.detectClientLang(lt));
-  // 29/11 Kouider : la 1re réponse à une demande de location (dates + âge) donne la fourchette 25-55 €/jour
-  if (out && it.kind === 'dm' && !extra && !priced && /\b35\b/.test(out) && !/\b25\b/.test(out)) out = withPriceRange(out, CL.detectClientLang(lt));
+  // 29/11 Kouider : la 1re réponse à une demande de location (dates + âge) donne la fourchette (vrais prix du parc)
+  if (out && it.kind === 'dm' && !extra && !priced && /\b35\b/.test(out) && !/\d\s*€/.test(out)) out = withPriceRange(out, CL.detectClientLang(lt));
   return out;
 }
 
@@ -152,7 +154,7 @@ export async function ttSafe(it: TtItem): Promise<string> {
 
 /** Ajoute la fourchette de prix juste avant « Pour réserver … WhatsApp » (sinon à la fin). */
 export function withPriceRange(draft: string, lang: string): string {
-  const line = CL.PRICE_LINE[lang] ?? CL.PRICE_LINE.fr!;
+  const line = priceLine(lang);   // fourchette seulement : jamais de prix par voiture sur TikTok (Kouider 29/11)
   const i = draft.search(/(pour réserver|to book|para reservar|للحجز|contacte|whatsapp)/i);
   return i > 0 ? `${draft.slice(0, i).trimEnd()} ${line} ${draft.slice(i)}` : `${draft.trimEnd()} ${line}`;
 }

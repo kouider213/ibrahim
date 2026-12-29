@@ -5,8 +5,9 @@
  */
 import { askDatesAge, detectClientLang, type ClientLang } from './client-lang.js';
 import { answerQuestions } from './client-answers.js';
-import { asksPrivate, dateState, isComplaint, isDelicate, isGrief, isStranded, talkTopic } from './client-signals.js';
+import { aboutCar, asksPrivate, dateState, isComplaint, isDelicate, isGrief, isStranded, talkTopic } from './client-signals.js';
 import { checkingText } from './no-dispo.js';
+import { daysIn, namedRates, priceLine } from './rent-prices.js';
 import { topicsOf, type Topic } from './fik-services.js';
 import { matchHello } from './human-style.js';
 import type { Brief } from './client-brief.js';
@@ -109,7 +110,10 @@ const SPECIAL: Array<[(t: string, rental: boolean) => boolean, Record<L, string>
 const ASK_AGE: Record<L, string> = { fr: 'C\'est noté pour vos dates. Quel est l\'âge du conducteur ?', en: 'Your dates are noted. How old is the driver?', es: 'Fechas anotadas. ¿Qué edad tiene el conductor?', darija_latin: 'Saha, les dates rahom notées. Ch7al l\'âge ta3 le conducteur ?', darija_ar: 'صحا، سجلنا لي دات. شحال عمر الشيفور؟', arabe: 'سجلنا التواريخ. كم عمر السائق؟' };
 const ASK_DATES: Record<L, string> = { fr: 'Quelles sont vos dates, début et fin ?', en: 'What are your dates, start and end?', es: '¿Cuáles son sus fechas, inicio y fin?', darija_latin: 'A3tina les dates, men winta l winta ?', darija_ar: 'عطينا لي دات، من وينتا لوينتا؟', arabe: 'ما هي التواريخ، من البداية إلى النهاية؟' };
 
-export interface SafeInput { message: string; all?: string; brief?: Pick<Brief, 'phase' | 'age'> | null; age?: number | null; already?: boolean }
+/** 29/12 : « vendre ma maison » recevait « on peut vendre votre voiture ». */
+const SELLS = /\bvendre\b|\bje vends\b|\bnbi3|\bsell\b|\bvender\b|نبيع|بيع/i;
+const SELL_HOME: Record<L, string> = { fr: 'Oui, on peut s\'occuper de vendre votre bien à Oran.', en: 'Yes, we can take care of selling your property in Oran.', es: 'Sí, podemos encargarnos de vender su vivienda en Orán.', darija_latin: 'Wah, nedjmou nbi3oulek la propriété ta3ek f Wahran.', darija_ar: 'واه، نجمو نبيعولك السكنة تاعك في وهران.', arabe: 'نعم، يمكننا التكفل ببيع عقاركم في وهران.' };
+export interface SafeInput { price?: boolean; message: string; all?: string; brief?: Pick<Brief, 'phase' | 'age'> | null; age?: number | null; already?: boolean }
 /** Réponse sûre et complète, sans IA. `message` = ce qu'il vient d'écrire, `all` = tout ce qu'il a écrit. */
 export function safeReply(i: SafeInput): string {
   const said = i.all || i.message, lang = detectClientLang(i.message.length > 12 ? i.message : said), l = key(lang);
@@ -122,7 +126,7 @@ export function safeReply(i: SafeInput): string {
   const topics = topicsOf(i.message), svc = topics.filter((t): t is Exclude<Topic, 'location'> => t !== 'location').slice(0, 2);
   const inRental = i.brief && ['avant', 'pendant', 'apres'].includes(i.brief.phase);
   if (svc.length) {
-    out.push(...svc.map(t => SAY[t][l][0]));
+    out.push(...svc.map(t => t === 'proprio' && SELLS.test(i.message) ? SELL_HOME[l] : SAY[t][l][0]));
     // il a déjà donné des précisions (budget, année, dates) → on ne les lui redemande pas
     out.push(/(?<![\p{L}\d])\d{2,}(?!\p{L})/u.test(i.message) || svc.length > 1 ? T.next[l] : SAY[svc[0]!][l][1]);
   } else if (inRental) { if (!facts.length) out.push(T.look[l]); }
@@ -130,6 +134,8 @@ export function safeReply(i: SafeInput): string {
     const age = i.age ?? i.brief?.age ?? null, full = dateState(said) === 'full';
     out.push(full && age !== null ? checkingText(lang, said) : full ? ASK_AGE[l] : age !== null ? ASK_DATES[l] : askDatesAge(lang));
   } else if (!facts.length) out.push(T.look[l]);
+  // 29/12 : « c'est combien la Clio ? » recevait « on regarde » sans aucun prix. WhatsApp seulement (jamais de prix par voiture sur TikTok), location seulement.
+  if (i.price && qa.price && !service && !svc.length && !inRental && (aboutCar(said) || namedRates(said).length)) out.push(priceLine(lang, namedRates(i.message).length ? i.message : said, daysIn(i.message)));
   return out.filter(Boolean).join('\n');
 }
 /** Une phrase juste en darija d'Oran sur le sujet du client : le cerveau s'en inspire au lieu d'inventer des mots. */

@@ -49,6 +49,8 @@ const I: Array<[RegExp, string[]]> = [
   [/\b(photos?|images?)\b/, ['send_photos', 'envoie_moi', 'get_car_photo', 'transform_image', 'photo_memory']],
   [/\b(conditions?|caution|age minimum)\b/, ['conditions_location', 'conditions_fik']],
   [/\b(options?|equipements?|carplay|android auto|isofix|camera de recul|toit ouvrant|climatis\w*)\b|\b(voiture|clio|creta|duster|jogger|appart\w*|villa|studio)\b.*\b(a|avec)\b.*\b(clim|wifi|parking|ascenseur|piscine|gps|bluetooth|radars?)\b/, ['equipements']],
+  [/\bpacks?\b/, ['list_packs', 'update_pack', 'set_pack_status', 'create_pack']],
+  [/\b(site|page d'?accueil|newsletter|abonnes?|mentions legales|cgv|bouton|titre|phrase|slogan)\b/, ['site_admin']],
   // Messages
   [/\b(whats? ?app|wtsp|wsp|watsap\w*|wathsap\w*)\b/, ['whatsapp_web', 'send_whatsapp_to_client']],
   [/\b(mails?|emails?|gmail|boite)\b/, ['list_emails', 'read_email', 'send_email', 'draft_email', 'manage_emails']],

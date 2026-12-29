@@ -463,6 +463,8 @@ router.post('/turn', requireCallerAuth, async (req, res) => {
         && !(await import('../../integrations/whatsapp-web.js').then(m => m.waSentSince(turnStart)).catch(() => true)))
       text += '\n\n⚠️ Correction : aucun message WhatsApp n\'est parti pendant cette réponse. Dis-moi « envoie-le » si tu veux que je l\'envoie vraiment.';
     if (wa?.chat) await import('../../integrations/whatsapp-web.js').then(m => m.captureWaRewrite(wa.chat!, text)).catch(() => {});
+    // 29/12 : jamais une image ou un lien qui n'existe pas (faux QR code du 26/12)
+    if (channel === 'message') text = await import('../../integrations/link-guard.js').then(m => m.onlyRealLinks(text, String(message ?? ''))).catch(() => text);
     if (stream && !textOnly) { await streamTurn(res, text); return; }
     // Message écrit sur Telegram : les blocs ```chart (que seule l'app sait dessiner) deviennent des images
     if (textOnly && channel === 'message' && text.includes('```chart')) {

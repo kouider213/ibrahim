@@ -4,6 +4,8 @@ import { pickFallbackTools } from '../integrations/agentic-fallback.js';
 import { INTENT_TOOL_NAMES } from '../integrations/tool-intents.js';
 import { Dzaryx_TOOLS } from '../integrations/tools.js';
 const T: Array<[string, string]> = [
+  // 29/12 : tout le site
+  ['met le pack evasion a 60000', 'update_pack'], ['suprime le pack prestige', 'update_pack'], ['change la photo du pack mariage', 'update_pack'], ['change la phrase pret a reserver sur le site', 'site_admin'], ['montre moi les cgv', 'site_admin'], ['ya combien dabonné a la newsletter', 'site_admin'],
   // 27/12 : annonces du site
   ['jai une golf 8 a vendre met la sur le site', 'add_vehicle_for_sale'], ['ajoute un appart a louer a hay badr 60000 par mois', 'create_property'], ['met la villa en vente sur le site', 'create_property'],
   ['baisse le prix de la golf a vendre a 230 millions', 'update_vehicle_details'], ['change la description de lappart de canastel', 'update_property'], ['met la caution a 50000 pour le f3', 'update_property'],

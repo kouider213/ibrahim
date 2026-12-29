@@ -57,8 +57,8 @@ export async function checkSportDay<E extends SkipAgendaEvent>(api: SkipAgendaAp
 /** La phrase sur l'agenda, une seule possibilité à la fois. */
 export function skipAgendaLine(r: SkipResult): string {
   const gone = r.removed.length ? `enlevé ${r.removed.join(', ')}` : '';
-  if (r.state === 'removed') return `📅 Agenda relu : ${gone}, il ne reste rien du sport ce jour-là.${r.kept?.length ? ` Gardé : ${r.kept.join(', ')}.` : ''}`;
-  if (r.state === 'none') return r.planned ? '📅 Agenda relu : la séance n\'y est plus.' : '📅 Agenda relu : il n\'y avait pas de séance ce jour-là.';
+  if (r.state === 'removed') return `📅 J'ai vérifié ton agenda : tout le sport de ce jour-là est enlevé.${r.kept?.length ? ` Je t'ai laissé : ${r.kept.join(', ')}.` : ''}`;
+  if (r.state === 'none') return r.planned ? '📅 J\'ai vérifié ton agenda : la séance n\'y est plus.' : '📅 J\'ai vérifié ton agenda : il n\'y avait pas de séance ce jour-là.';
   if (r.state === 'left') return `⚠️ Agenda : ${gone ? `${gone}, mais ` : ''}il reste encore ${r.left.join(', ')}. Je réessaie tout seul.`;
   if (r.state === 'unreachable') return `⚠️ L'agenda Google ne répond pas : je n'ai pas pu vérifier, la séance peut encore y être affichée${gone ? ` (déjà ${gone})` : ''}. Je réessaie tout seul.`;
   return '';

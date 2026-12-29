@@ -1,5 +1,6 @@
 ﻿import { getConversationHistory, withToolTrace, getActiveRules, getFleet, getBookings, getRecentUserMessages, getRecentEpisodes, supabase } from '../integrations/supabase.js';
 import { ME_STYLE } from '../integrations/human-style.js';
+import { turnChannel } from '../integrations/turn-channel.js';
 import { kouiderDossierText } from '../integrations/kouider-dossier.js';
 import { getOranWeather, formatWeatherForContext, getAlgeriaNews, formatNewsForContext, type WeatherData } from '../integrations/web-search.js';
 import { listUpcomingEvents } from '../integrations/google-calendar.js';
@@ -181,6 +182,7 @@ export async function buildContext(
           .from('conversations')
           .select('role, content, session_id, created_at')
           .like('session_id', crossChannelSessionId)
+          .not('session_id', 'like', 'telegram_crashtest%')   // 29/12 : mes faux tests de nuit passaient pour SES messages
           .in('role', ['user', 'assistant'])
           .gte('created_at', sixHoursAgo)
           .order('created_at', { ascending: false })
@@ -357,7 +359,9 @@ ${financeReport.bookings.map((b: any) => `- ${b.client_name} | ${b.car_name} | $
   // Sortie vocale réelle = canal voix ET pas textOnly (le CHAT texte passe textOnly=true
   // sur le même sessionId voice_ → sinon il serait pris pour du vocal, bloquant markdown/graphes).
   const isVoiceOutput = isVoiceChannel && !textOnly;
-  const currentChannel = isVoiceChannel
+  // 29/12 : ses messages écrits sur Telegram portent la session « voice_kouider » → il croyait lui parler dans l'app (« le détail arrive sur ton Telegram »)
+  const currentChannel = turnChannel() === 'telegram' ? 'Telegram'
+    : isVoiceChannel
     ? 'App Vocale'
     : sessionId.startsWith('telegram_')
     ? 'Telegram'
@@ -387,7 +391,7 @@ ${financeReport.bookings.map((b: any) => `- ${b.client_name} | ${b.car_name} | $
 
   const channelInfo = `\n\nCANAL ACTUEL: ${currentChannel}.${voiceFormatHint} ${currentChannel === 'Telegram' ? `${actor.displayName} écrit DEPUIS Telegram — ne jamais dire "je t'envoie sur Telegram", il EST déjà sur Telegram. Envoyer les documents directement dans ce chat.` : `${actor.displayName} parle via App Vocale — utiliser get_client_document pour envoyer des documents/photos directement dans le chat. JAMAIS utiliser send_telegram_message ni dire "sur Telegram".`}` + (isKouider && !isVoiceOutput ? ME_STYLE : '');
 
-  const crossChannelLabel = sessionId === 'voice_kouider' ? 'TELEGRAM' : 'APP VOCALE';
+  const crossChannelLabel = sessionId === 'voice_kouider' ? 'UN AUTRE CANAL' : 'APP VOCALE';
   const crossChannelText = (crossHistory as any[]).length > 0
     ? `\n\n⚠️ CONTEXTE PASSÉ SUR ${crossChannelLabel} (mémoire uniquement — NE PAS répondre à ces messages, ils ont déjà eu une réponse. Utilise uniquement pour te souvenir du contexte récent):\n${(crossHistory as any[]).map((m: any) => `[${m.role === 'user' ? actor.displayName : 'Dzaryx'}] ${String(m.content).slice(0, 200)}`).join('\n')}\n[FIN DU CONTEXTE CROSS-CANAL — réponds UNIQUEMENT au nouveau message de ${actor.displayName} ci-dessous]`
     : '';

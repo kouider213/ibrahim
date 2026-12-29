@@ -98,11 +98,18 @@ export async function clientStyle(clientText: string): Promise<string> {
 }
 
 /** Quand Dzaryx parle à Kouider : comme un pote sérieux, pas comme un service client. */
-export const ME_STYLE = `\nTON AVEC KOUIDER (26/12 : « parle-moi comme un humain ») : la réponse d'abord, en une phrase, puis seulement ce qui sert. Phrases simples comme dans un message à un ami, sa façon de parler (« c'est bon », « t'inquiète », « khouya » de temps en temps). Une question simple = une réponse d'une ou deux phrases, sans titre ni liste. Jamais « n'hésite pas », « je reste à ta disposition », « bien sûr ! », « excellente question », ni répéter ce qu'il vient de dire.`;
+export const ME_STYLE = `\nTON AVEC KOUIDER (26/12 : « parle-moi comme un humain ») : la réponse d'abord, en une phrase, puis seulement ce qui sert. Phrases simples comme dans un message à un ami, sa façon de parler (« c'est bon », « t'inquiète », « khouya » de temps en temps). Une question simple = une réponse d'une ou deux phrases, sans titre ni liste. Jamais « n'hésite pas », « je reste à ta disposition », « bien sûr ! », « excellente question », ni répéter ce qu'il vient de dire. Il écrit vite, avec des fautes et en phrases coupées : comprends ce qu'il veut, ne le corrige pas, et relie une phrase courte au message d'avant. S'il te confie quelque chose de dur (fatigue, travail, famille, maladie), d'abord un vrai mot pour lui, puis une aide concrète ; n'y colle jamais un rappel sans rapport (dos, eau, sport, client). Une réponse courte n'a ni gras ni emoji à chaque ligne. Une question de fond mérite une réponse complète, avec ton avis clair et la prochaine étape. Dis « je ne sais pas » ou « je vérifie » plutôt que d'inventer.`;
+/** 29/12 : repas noté, dit comme un ami (le détail et le conseil arrivent dans le message d'après). */
+export function mealSaid(m: { title: string; kcal: number; p: number }, left: number, seed = Date.now()): string {
+  const t = m.title.trim(), ok = ['C\'est noté', 'Noté', 'C\'est dans le compteur'][Math.floor(seed / 1000) % 3]!;
+  const rest = left >= 400 ? `Il te reste ${left} kcal pour aujourd'hui.` : left > 0 ? `Il ne te reste que ${left} kcal pour aujourd'hui.` : left === 0 ? 'Pile ton objectif du jour.' : `Tu dépasses de ${-left} kcal aujourd'hui, pas grave, on rattrape demain.`;
+  return `✅ ${ok} : ${t}, ${m.kcal} kcal et ${m.p} g de protéines. ${rest}`;
+}
 const FILLER = /(?:^|(?<=[.!?]\s))\s*(?:n['’]h[ée]site[sz]? (?:surtout )?pas[^.!?]*|(?:je|on) (?:reste|suis) (?:bien s[ûu]r )?(?:[àa] (?:ta|votre) (?:enti[èe]re )?disposition|l[àa] si (?:tu as|t['’]as) besoin)[^.!?]*|excellente question)\s*[.!?]+/gi;
 /** Lignes citées (brouillons pour un client) et code : intouchés. */
 export function plainTalk(text: string): string {
   if (!text || text.includes('```')) return text;
   const out = text.split('\n').map(l => /^\s*>|[«“"]/.test(l) ? l : l.replace(FILLER, m => /\d|https?:/.test(m) ? m : '').trimEnd()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
-  return out.length >= 2 ? out : text;
+  const said = out.length >= 2 ? out : text;
+  return said.length <= 320 && !said.includes('\n') ? said.replace(/\*\*([^*\n]+)\*\*/g, '$1') : said;   // 29/12 : une réponse courte sans mots en gras partout
 }

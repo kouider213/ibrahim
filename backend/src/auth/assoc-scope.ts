@@ -73,7 +73,7 @@ const TOOL_SECTION: Record<SectionId, string[]> = {
   agenda: ['list_agenda_events', 'create_agenda_event', 'update_agenda_event', 'delete_agenda_event'],
   taches: [], journal: [],
   tiktok: ['equipe_tiktok', 'watch_my_tiktok', 'publish_to_socials', 'run_tiktok_research', 'analyze_competitors', 'radar_concurrence'],
-  site: ['site_admin', 'list_reviews', 'approve_review', 'delete_review', 'list_packs', 'create_pack', 'set_pack_status', 'set_site_hero', 'get_site_analytics'],
+  site: ['site_admin', 'list_reviews', 'approve_review', 'delete_review', 'list_packs', 'create_pack', 'update_pack', 'set_pack_status', 'set_site_hero', 'get_site_analytics'],
   demarchage: ['add_prospect', 'list_prospects', 'update_prospect', 'prospect_replies', 'prospect_autopilot', 'commercial'],
   sites: ['create_demo_site', 'get_demo_site', 'create_client_site', 'fik_site_contract', 'manage_client_site', 'carte_live_demo_link'],
   gestion: ['offre_gestion'],

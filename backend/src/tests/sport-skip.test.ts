@@ -25,11 +25,11 @@ async function main() {
   await t('22h et 5h30 = vrai lendemain', () => { for (const hhmm of ['22:00', '05:30', '04:00']) assert.equal(isNightTomorrow(said, { ...wed, hhmm }, true), false); });
   await t('enlevé puis relu, le reste de l\'agenda intact', async () => {
     const f = fake([ev('a', '🚗 Trajet → salle'), ev('b', '🏋️ DOS'), ev('c', '🥐 Petit-déj')]); const r = await run(f.api);
-    assert.equal(r.state, 'removed'); assert.deepEqual(f.evs.map(e => e.id), ['c']); assert.match(skipAgendaLine(r), /relu : enlevé/);
+    assert.equal(r.state, 'removed'); assert.deepEqual(f.evs.map(e => e.id), ['c']); assert.match(skipAgendaLine(r), /vérifié ton agenda : tout le sport .* est enlevé/);
   });
   await t('24/12 malade : douche + petit-déj, repas et travail restent', async () => {
     const f = fake([ev('a', '🚗 Trajet → salle de Wemmel'), ev('b', '🏋️ BAS DES PECS'), ev('c', '🚗 Retour maison'), ev('d', '🚿 Douche + 🍳 petit-déj'), ev('e', '🍽️ Manger avant le travail'), ev('g', '🏠 Travail'), ev('h', '🚿 Douche (puis petit-déj en famille)')]);
-    const r = await run(f.api); assert.deepEqual(f.evs.map(e => e.id), ['d', 'e', 'g', 'h']); assert.equal(r.state, 'removed'); assert.match(skipAgendaLine(r), /Gardé : 🚿 Douche \+ 🍳 petit-déj/);
+    const r = await run(f.api); assert.deepEqual(f.evs.map(e => e.id), ['d', 'e', 'g', 'h']); assert.equal(r.state, 'removed'); assert.match(skipAgendaLine(r), /laissé : 🚿 Douche \+ 🍳 petit-déj/);
   });
   await t('sport remis : pas de douche en double', () => {
     const one = ev('x', '🚿 Douche + 🍳 petit-déj'), serie = { ...ev('y', '🚿 Douche + 🍳 petit-déj'), recurringEventId: 's' };
