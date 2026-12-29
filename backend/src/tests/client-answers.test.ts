@@ -33,6 +33,16 @@ const t = (s: string) => A(s, L(s)).topics.sort().join();
   assert.equal(D.claimsAvailability('Oui, un siège bébé est disponible gratuitement.'), false); assert.equal(D.claimsAvailability('Le siège bébé est disponible et la Clio est disponible.'), true); assert.equal(D.claimsAvailability('La Clio est disponible.'), true);
   assert.match(R('Il faut vos dates, l\'âge et un acompte de 3 jours. Le reste se paie à la remise des clés.', ['Il faut vos dates et l\'âge.'], ''), /acompte[\s\S]*reste/);
 }
+{ // 29/12 : ses trois réponses (annulation, commission de vente, permis algérien)
+  for (const q of ['Je peux annuler et être remboursé ?', 'Si j\'annule, l\'acompte est remboursé ?', 'L\'acompte est remboursable ?', 'Et si j\'annule ?', 'Can I cancel and get my advance back?', '¿Y si cancelo?', '¿Me devuelven el anticipo?', 'إذا نلغي ترجعولي التسبيق؟', 'ida nannuli traj3ouli l\'acompte ?']) { assert.equal(t(q), 'annulation', q); assert.match(A(q, L(q)).lines.join(' '), /3/, q); assert.equal(A(q, L(q)).open.length, 0, q); }
+  for (const q of ['Et si vous annulez ma réservation ?', 'Si mon vol est annulé, vous faites quoi ?', 'Je peux annuler la location de l\'appartement ?', 'On peut annuler une importation ?']) assert.doesNotMatch(t(q), /annulation/, q);
+  for (const q of ['Vous prenez combien de commission pour vendre ma voiture ?', 'C\'est quoi votre commission ?', 'What is your commission to sell my car?', '¿Qué comisión cobran?', 'شحال العمولة؟']) { assert.equal(t(q), 'commission', q); const x = A(q, L(q)); assert.doesNotMatch(x.lines[0]!, /\d|%/); assert.equal(x.price, false, q); }
+  for (const q of ['Vous prenez quelle commission sur le loyer de mon appartement ?', 'Quelle commission pour une importation ?']) assert.doesNotMatch(t(q), /commission/, q);
+  for (const q of ['Le permis algérien est accepté ?', 'J\'ai un permis de conduire algérien, c\'est bon ?', 'Do you accept an Algerian driving licence?', '¿Vale el carné argelino?', 'رخصة السياقة الجزائرية مقبولة؟']) { assert.equal(t(q), 'permis_algerien', q); assert.match(A(q, L(q)).lines[0]!, /Oui|Yes|Sí|نعم|Ih/); }
+  for (const q of ['Je peux rendre la voiture en avance ?', 'Si je rends la voiture en avance vous remboursez ?']) assert.equal(t(q), 'retour_avant', q); assert.equal(t('Je récupère mon avance si j\'annule ?'), 'annulation');
+  assert.equal(t('Le permis belge est accepté ?'), 'permis_etranger'); assert.equal(t('Je peux payer un acompte par virement ?'), 'paiement');
+  assert.match(M('On vous confirme ce point.', 'Si j\'annule je récupère l\'acompte ?', 'fr'), /3 jours avant/); const okA = 'Oui, si vous annulez 3 jours avant, on vous rend l\'acompte.'; assert.equal(M(okA, 'Si j\'annule je récupère l\'acompte ?', 'fr'), okA);
+}
 assert.equal(t('Bonjour, il y a une caution ?'), 'caution'); assert.match(A('Il y a une caution ?', 'fr').lines[0]!, /il n'y en a pas/);
 assert.equal(t('Hola, ¿hay que dejar fianza? tengo 42 años'), 'caution'); assert.match(A('¿Hay que dejar fianza?', 'es').lines[0]!, /No pedimos fianza/);
 assert.equal(t('Et si mon vol a du retard ?'), 'retard'); assert.equal(t('ok et je paie comment ? carte ou espèces ?'), 'paiement');

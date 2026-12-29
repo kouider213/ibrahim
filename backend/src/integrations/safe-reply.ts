@@ -118,7 +118,7 @@ export function safeReply(i: SafeInput): string {
   if (isDelicate(i.message) || (i.brief?.phase === 'pendant' && /voyant|\bpanne|batterie|pneu|crev|d[ée]marre|fum[ée]e|frein|remorqu|breakdown|flat tyre|warning light|ضو|خسرت/i.test(i.message))) return [...out, T.urgent[l]].join('\n');
   if (isComplaint(i.message)) return [...out, T.sorry[l]].join('\n');
   const service = talkTopic(said.split('\n')) === 'service';   // 29/12 : les réponses de location ne vont pas à un acheteur ou un retour CCR
-  const facts = service ? [] : answerQuestions(i.message, lang, 2).lines; out.push(...facts);
+  const qa = answerQuestions(i.message, lang, 2), facts = service ? qa.lines.filter((_, n) => qa.topics[n] === 'commission') : qa.lines; out.push(...facts);
   const topics = topicsOf(i.message), svc = topics.filter((t): t is Exclude<Topic, 'location'> => t !== 'location').slice(0, 2);
   const inRental = i.brief && ['avant', 'pendant', 'apres'].includes(i.brief.phase);
   if (svc.length) {

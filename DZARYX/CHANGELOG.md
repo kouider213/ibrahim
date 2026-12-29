@@ -1,3 +1,9 @@
+## 29/12/2026 (soir, 6) — Trois règles de Kouider données aux clients
+- **Annulation** : au moins 3 jours avant le départ = acompte rendu ; ensuite, il ne l'est plus. Même règle dans les conditions du site (avant : 7 jours) et sur le bon de réservation.
+- **Vente de la voiture d'un client** : la commission dépend de la voiture, montant exact donné avant de commencer, jamais un chiffre.
+- **Permis algérien** : accepté, en cours de validité.
+- « rendre la voiture en avance » n'est plus pris pour une question de paiement.
+
 ## 29/12/2026 (soir, 5) — Louer aussi un buggy, un quad, une moto, un jet-ski ou un bateau
 - **Nouveaux genres** : dans PARC, Partenaires, l'admin du site et par message. Fiche adaptée (ni clim, ni boîte sur un jet-ski), 1 jour minimum par défaut au lieu de 4, pages « buggy et quad », « jet-ski et bateau », « moto et scooter » qui n'existent que s'il y a un véhicule.
 - **Caution par véhicule** : réglable à l'ajout (admin et message). Le site n'affiche plus « sans caution » en dur : accueil, fiche, comparateur, réservation et pages de recherche suivent les vraies conditions.

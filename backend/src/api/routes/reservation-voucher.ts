@@ -139,7 +139,7 @@ export function buildVoucherPDF(d: VoucherData, ref: string, logo: Buffer | null
     doc.font('Helvetica').fontSize(9).fillColor('#555').text(
       ruleText('Ce bon confirme la réservation du véhicule ci-dessus avec l\'acompte indiqué. Le solde est réglé à la prise du véhicule. '
       + 'Passeport et permis valides requis. Le passeport est conservé en lieu sûr pendant toute la durée de la location et restitué au retour du véhicule. '
-      + 'Sans caution. Acompte non remboursable en cas d\'annulation tardive (voir conditions).', carRuleId(d.vehicle)) + extraLines(condFor(carRuleId(d.vehicle))).map(l => ` ${l}`).join(''),
+      + 'Sans caution.', carRuleId(d.vehicle)) + (condFor(carRuleId(d.vehicle)).advance ? ' Annulation au moins 3 jours avant le départ : acompte remboursé ; ensuite, il ne l\'est plus.' : '') + extraLines(condFor(carRuleId(d.vehicle))).map(l => ` ${l}`).join(''),
       X, y, { width: W, align: 'left', lineGap: 2 });
 
     // ── Pied de page ──
