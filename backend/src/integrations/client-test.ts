@@ -54,7 +54,7 @@ export function newOnes(shown: TMsg[], last: string, unread: number): string[] {
 /** Tout oublier : discussion, âge, refus, situation simulée. Les consignes (#note) restent. */
 export async function forgetTest(chat: string): Promise<void> {
   const c = chat.toLowerCase(), m = await loadMem();
-  await Promise.all([`wa:first:${chat}`, `wa:handled:${c}`, `wa:botsent:${c}`, `wa:refused:${c}`, `wa:hold:${c}`, ...['refus', 'verif', 'manque'].map(s => `wa:auto:${s}:${chat}`)].map(k => kvDel(k).catch(() => {})));
+  await Promise.all([`wa:first:${chat}`, `wa:handled:${c}`, `wa:botsent:${c}`, `wa:refused:${c}`, `wa:hold:${c}`, ...['refus', 'verif', 'manque', 'louer', 'quoi_rent', 'quoi_car', 'quoi_price'].map(s => `wa:auto:${s}:${chat}`)].map(k => kvDel(k).catch(() => {})));
   await saveMem({ ...EMPTY(), last: m.last });
 }
 
@@ -93,9 +93,11 @@ export function testMemory(m: Pick<Mem, 'msgs' | 'persona'>, shown = 30): string
 }
 
 export const HELP = `🧪 NUMÉRO DE TEST
-Écris normalement : je te réponds comme à un client.
+Parle-moi normalement, sans #. Je te réponds comme à un client.
 
 🔄 #0 : j'oublie tout, on repart de zéro
+Le reste est en option :
+
 ↩️ #refais : autre réponse · #refais plus court
 ✏️ #note … : consigne gardée pour TOUS les clients
 📌 #notes · #efface 2
@@ -117,7 +119,7 @@ Thèmes : ${THEMES.join(', ')}
 🔎 #memoire · #pourquoi · #bilan
 ⏸️ #stop (reprise : « active le numéro de test » sur Telegram)`;
 
-export interface Turn { say?: string; run?: { text: string[]; how?: string }; resend?: string }
+export interface Turn { say?: string; run?: { text: string[]; how?: string }; resend?: string; plain?: true }
 const RE = /^\s*[#/]\s*([\p{L}\d]+)\s*:?\s*([\s\S]*)$/u;
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const STYLE: Record<string, string> = { court: 'beaucoup plus court, une ou deux phrases', long: 'un peu plus détaillée, sans rien inventer', pro: 'plus professionnelle', cool: 'plus simple et chaleureuse, comme on parle', fr: 'en français', oran: 'en darija d\'Oran, lettres latines', darija: 'en darija d\'Oran, lettres latines', arabe: 'en darija d\'Oran, lettres arabes', en: 'en anglais', es: 'en espagnol' };
@@ -170,7 +172,8 @@ export async function testCommand(message: string, chat: string): Promise<Turn |
   if (cmd === 'pourquoi') return { say: (await kvGet('wa:test:why').catch(() => null)) || 'Pas encore de réponse à expliquer.' };
   if (cmd === 'bilan') return { say: `📊 Test en cours : ${m.msgs.filter(q => !q.me).length} messages de client, ${m.msgs.filter(q => q.me).length} réponses, situation ${m.scen || 'libre'}.\n\n${await listRules()}` };
   if (cmd === 'stop') { await kvSet(OFF, '1', 5 * 365 * 86_400); cache = { at: 0, chat: '' }; return { say: '⏸️ Numéro de test arrêté. Dis « active le numéro de test » à Dzaryx sur Telegram pour le remettre.' }; }
-  return { say: `Je ne connais pas « #${x[1]} ». « #aide » montre tout.` };
+  // 29/12 : « #je cherche une voiture » → « Je ne connais pas #je ». Le # est de trop, c'est un message normal
+  return { run: { text: [message.replace(/^\s*[#/]\s*/, '').trim()] }, plain: true };
 }
 
 /** Nouveau message reçu sur le numéro de test. null = rien à faire (commande déjà répondue, ou rien de neuf). */
@@ -183,8 +186,9 @@ export async function testIncoming(chat: string, shown: TMsg[], unread: number, 
   for (const f of fresh.slice(Math.max(0, from))) {
     const t = await testCommand(f, chat);
     if (!t) { texts.push(f); continue; }
-    texts = []; how = '';   // une commande annule ce qui précède dans la même rafale
+    if (t.plain) { texts.push(...t.run!.text); continue; }
     if (t.say) await send(t.say);
+    if (t.run) texts = [];   // 29/12 : seule une commande qui relance une question remplace ce qui précède ; « #aide » n'efface plus un vrai message
     if (t.run) { texts = [...t.run.text]; how = t.run.how ?? ''; }
   }
   if (!texts.length) return null;

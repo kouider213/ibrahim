@@ -66,20 +66,24 @@ export function placeText(s: string, a?: Agency | null): string {
 // ── CONDITIONS QUI CHANGENT SELON LA VILLE (19/12) : caution, acompte, durée, kilomètres, aéroport, assurance, permis ──
 // Les textes restent écrits avec les conditions d'origine ; condText() les adapte. Conditions d'origine = texte inchangé, au caractère près.
 export type Insurance = 'full' | 'basic' | 'none';
-export interface Cond { deposit: number; advance: number; min_days: number; km_day: number; km_extra: number; airport_fee: number; insurance: Insurance; licence_years: number; cur: 'EUR' | 'DZD'; note: string; note_ar: string; note_en: string; note_es: string }
+export interface Cond { deposit: number; advance: number; min_days: number; km_day: number; km_extra: number; airport_fee: number; insurance: Insurance; licence_years: number; cur: 'EUR' | 'DZD'; pay: '' | 'free'; note: string; note_ar: string; note_en: string; note_es: string }
 export type CondPatch = Partial<Cond>;
 type L = 'fr' | 'ar' | 'en' | 'es';
-export const ORIGIN: Cond = { deposit: 0, advance: 3, min_days: 4, km_day: 0, km_extra: 0, airport_fee: 0, insurance: 'full', licence_years: 0, cur: 'EUR', note: '', note_ar: '', note_en: '', note_es: '' };
+export const ORIGIN: Cond = { deposit: 0, advance: 3, min_days: 4, km_day: 0, km_extra: 0, airport_fee: 0, insurance: 'full', licence_years: 0, cur: 'EUR', pay: '', note: '', note_ar: '', note_en: '', note_es: '' };
 const LIMITS: Record<string, [number, number, boolean]> = { deposit: [0, 1_000_000, false], advance: [0, 30, true], min_days: [1, 60, true], km_day: [0, 2000, true], km_extra: [0, 1000, false], airport_fee: [0, 100_000, false], licence_years: [0, 20, true] };
 /** Ne garde que les conditions valables et vraiment réglées (le reste suit la règle du dessus). */
 export function cleanCond(x: unknown): CondPatch {
   const r = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>, o: Record<string, unknown> = {};
   for (const [k, [min, max, int]] of Object.entries(LIMITS)) { const v = r[k]; if (v == null || v === '' || typeof v === 'boolean') continue; const n = Number(v); if (Number.isFinite(n) && n >= min && n <= max) o[k] = int ? Math.round(n) : Math.round(n * 100) / 100; }
   if (['full', 'basic', 'none'].includes(String(r['insurance']))) o['insurance'] = r['insurance'];
+  if (r['pay'] === 'free') o['pay'] = 'free';
   if (r['cur'] === 'EUR' || r['cur'] === 'DZD') o['cur'] = r['cur'];
   for (const k of ['note', 'note_ar', 'note_en', 'note_es']) { const v = String(r[k] ?? '').replace(/[\u0000-\u0008]/g, '').trim().slice(0, 400); if (v) o[k] = v; }
   return o as CondPatch;
 }
+/** 29/12 Kouider : « qu'ils puissent tout payer comme ils veulent » → un seul interrupteur (pay = 'free'), plus aucun acompte obligatoire. */
+export const FREE_PAY: Record<L, [string, string]> = { fr: ['Paiement au choix : en espèces à l\'arrivée ou par virement instantané', 'vous payez comme vous voulez, en espèces à l\'arrivée ou par virement instantané'], en: ['Pay as you like: in cash on arrival or by instant bank transfer', 'you pay as you like, in cash on arrival or by instant bank transfer'], es: ['Pago a elegir: en efectivo al llegar o por transferencia instantánea', 'paga como prefiera, en efectivo al llegar o por transferencia instantánea'], ar: ['الدفع كما تحب: كاش عند الوصول أو بتحويل بنكي فوري', 'تدفع كما تحب، كاش عند الوصول أو بتحويل بنكي فوري'] };
+export const withPay = (c: Cond): Cond => c.pay === 'free' ? { ...c, advance: 0 } : c;
 export const condIsOrigin = (c: Cond): boolean => (Object.keys(ORIGIN) as Array<keyof Cond>).every(k => k === 'cur' || c[k] === ORIGIN[k]);
 const numTxt = (n: number, l: L) => { const [a, b] = String(n).split('.'); return a!.replace(/\B(?=(\d{3})+(?!\d))/g, l === 'en' ? ',' : l === 'es' ? '.' : ' ') + (b ? (l === 'en' ? '.' : ',') + b.padEnd(2, '0') : ''); };
 export const money = (n: number, cur: string, l: L = 'fr'): string => { const v = numTxt(n, l); return cur === 'DZD' ? (l === 'ar' ? `${v} دج` : `${v} DA`) : l === 'en' ? `€${v}` : l === 'ar' ? `${v} يورو` : `${v} €`; };
@@ -89,16 +93,16 @@ const up = (s: string) => s.replace(/^./, x => x.toUpperCase());
 export function condLines(c: Cond, l: L = 'fr'): string[] {
   const m = (n: number) => money(n, c.cur, l), d = daysTxt(c.advance, l), k = c.km_day, x = c.km_extra;
   const T: Record<L, string[]> = {
-    fr: [c.deposit ? `Caution de ${m(c.deposit)}, rendue au retour du véhicule.` : 'Aucune caution demandée.', c.advance ? `Acompte de ${d} de location pour confirmer, déduit du total.` : 'Aucun acompte demandé.', `Durée minimum : ${daysTxt(c.min_days, l)}.`,
+    fr: [c.deposit ? `Caution de ${m(c.deposit)}, rendue au retour du véhicule.` : 'Aucune caution demandée.', c.advance ? `Acompte de ${d} de location pour confirmer, déduit du total.` : c.pay === 'free' ? `${FREE_PAY.fr[0]}.` : 'Aucun acompte demandé.', `Durée minimum : ${daysTxt(c.min_days, l)}.`,
       k ? `${numTxt(k, l)} km par jour inclus${x ? `, puis ${m(x)} par kilomètre en plus` : ''}.` : 'Kilométrage illimité.', c.airport_fee ? `Remise ou retour à l'aéroport : ${m(c.airport_fee)} par trajet.` : 'Remise et retour à l\'aéroport offerts.',
       { full: 'Assurance tous risques incluse.', basic: 'Assurance au tiers incluse.', none: 'Assurance en supplément.' }[c.insurance]],
-    en: [c.deposit ? `Security deposit of ${m(c.deposit)}, refunded when the car is returned.` : 'No security deposit.', c.advance ? `Advance payment of ${d} of rental to confirm, deducted from the total.` : 'No advance payment.', `Minimum rental: ${daysTxt(c.min_days, l)}.`,
+    en: [c.deposit ? `Security deposit of ${m(c.deposit)}, refunded when the car is returned.` : 'No security deposit.', c.advance ? `Advance payment of ${d} of rental to confirm, deducted from the total.` : c.pay === 'free' ? `${FREE_PAY.en[0]}.` : 'No advance payment.', `Minimum rental: ${daysTxt(c.min_days, l)}.`,
       k ? `${numTxt(k, l)} km per day included${x ? `, then ${m(x)} per extra kilometre` : ''}.` : 'Unlimited mileage.', c.airport_fee ? `Airport pick-up or return: ${m(c.airport_fee)} per trip.` : 'Free airport pick-up and return.',
       { full: 'Comprehensive insurance included.', basic: 'Third-party insurance included.', none: 'Insurance at extra cost.' }[c.insurance]],
-    es: [c.deposit ? `Fianza de ${m(c.deposit)}, devuelta al entregar el vehículo.` : 'Sin fianza.', c.advance ? `Anticipo de ${d} de alquiler para confirmar, descontado del total.` : 'Sin anticipo.', `Duración mínima: ${daysTxt(c.min_days, l)}.`,
+    es: [c.deposit ? `Fianza de ${m(c.deposit)}, devuelta al entregar el vehículo.` : 'Sin fianza.', c.advance ? `Anticipo de ${d} de alquiler para confirmar, descontado del total.` : c.pay === 'free' ? `${FREE_PAY.es[0]}.` : 'Sin anticipo.', `Duración mínima: ${daysTxt(c.min_days, l)}.`,
       k ? `${numTxt(k, l)} km al día incluidos${x ? `, después ${m(x)} por kilómetro adicional` : ''}.` : 'Kilometraje ilimitado.', c.airport_fee ? `Entrega o devolución en el aeropuerto: ${m(c.airport_fee)} por trayecto.` : 'Entrega y devolución en el aeropuerto gratis.',
       { full: 'Seguro a todo riesgo incluido.', basic: 'Seguro a terceros incluido.', none: 'Seguro con suplemento.' }[c.insurance]],
-    ar: [c.deposit ? `كفالة ${m(c.deposit)} تُرجع عند إعادة السيارة.` : 'بدون كفالة.', c.advance ? `تسبيق ${d} كراء للتأكيد، يُخصم من المجموع.` : 'بدون تسبيق.', `أقل مدة للكراء: ${daysTxt(c.min_days, l)}.`,
+    ar: [c.deposit ? `كفالة ${m(c.deposit)} تُرجع عند إعادة السيارة.` : 'بدون كفالة.', c.advance ? `تسبيق ${d} كراء للتأكيد، يُخصم من المجموع.` : c.pay === 'free' ? `${FREE_PAY.ar[0]}.` : 'بدون تسبيق.', `أقل مدة للكراء: ${daysTxt(c.min_days, l)}.`,
       k ? `${k} كم في اليوم مشمولة${x ? `، ثم ${m(x)} لكل كيلومتر إضافي` : ''}.` : 'كيلومتراج غير محدود.', c.airport_fee ? `التسليم أو الإرجاع في المطار: ${m(c.airport_fee)} لكل مرة.` : 'التسليم والإرجاع في المطار مجاناً.',
       { full: 'تأمين شامل مشمول.', basic: 'تأمين ضد الغير مشمول.', none: 'التأمين بمبلغ إضافي.' }[c.insurance]],
   };
@@ -122,6 +126,9 @@ function bySentence(t: string, f: (s: string) => string | null): string {
   for (let i = 0; i < p.length; i += 2) { const s = p[i]!, r = s.trim() ? f(s) : s; if (r === null) { out = out.replace(/\s[—–]\s*$/, p[i + 1]?.trim() || ''); if (p[i + 1]?.includes('\n') && !out.endsWith('\n')) out += '\n'; continue; } out += r + (p[i + 1] ?? ''); }
   return out;
 }
+// 29/12 : « Non, aucune caution… Un acompte de 3 jours suffit » devenait « Oui, aucune caution » ; « Ce montant est déduit » restait tout seul ; la règle d'annulation était écrasée
+const ADV_FIRST = /^(?![^.!?\n]*(?:caution|fianza|no (?:security )?deposit|كفالة))[^.!?\n]*(?:acompte|avance|advance|deposit|anticipo|تسبيق|تسبقة|عربون)/i;
+const DEDUCTED = /^\s*(?:Ce montant est d[ée]duit|This amount is deducted|Ese importe se descuenta|يُ?خصم هذا المبلغ|[-✅•\s]*Solde ?: le reste du paiement)/i, CANCEL = /annul|cancel|إلغاء|الغاء/i;
 /** Oui ↔ non au début d'une réponse quand la condition s'inverse (« Non, le kilométrage est illimité » → « Oui, … »). */
 const FLIP: Record<string, string> = { non: 'Oui', NON: 'OUI', Non: 'Oui', Oui: 'Non', OUI: 'NON', No: 'Yes', Yes: 'No', 'لا': 'نعم', 'نعم': 'لا', 'Sí': 'No' };
 const FLIPRE = /(^|→\s*|»\s*)(NON|Non|OUI|Oui|No|Yes|Sí|لا|نعم)(?=\s*[,.،:—])/;
@@ -168,16 +175,21 @@ function condLine(s: string, c: Cond): string {
   }
   if (c.advance !== 3) {
     const n = c.advance, adv = /acompte|avance|\bd[ée]duit|deposit|advance|anticipo|señal|تسبيق|تسبقة|عربون/i;
-    const none: Record<L, string> = { fr: 'Aucun acompte demandé', en: 'No advance payment', es: 'Sin anticipo', ar: 'بدون تسبيق' };
+    const none: Record<L, string> = c.pay === 'free' ? { fr: FREE_PAY.fr[0], en: FREE_PAY.en[0], es: FREE_PAY.es[0], ar: FREE_PAY.ar[0] } : { fr: 'Aucun acompte demandé', en: 'No advance payment', es: 'Sin anticipo', ar: 'بدون تسبيق' };
     const three = /(?<![\d.,])3(?=[\s-]*(?:j\b|jours?|rental days?|days?|day\b|d[íi]as?|أيام))/;
     if (adv.test(t) && three.test(t)) {
-      if (!n) t = flip(t);
-      t = bySentence(t, x => !adv.test(t) || !three.test(x) || (!adv.test(x) && !/location|rental|كراء|alquiler/i.test(x)) ? x
+      if (!n && ADV_FIRST.test(t)) t = flip(t);
+      t = bySentence(t, x => !n && DEDUCTED.test(x) ? null : CANCEL.test(x) ? x : !adv.test(t) || !three.test(x) || (!adv.test(x) && !/location|rental|كراء|alquiler/i.test(x)) ? x
         : !n ? `${x.match(/^\s*(?:[-✅•]\s*|(?:❓[^→]*→\s*)?(?:OUI|NON|Oui|Non|Yes|No)[,:]\s*)?/)?.[0] ?? ''}${none[/[\u0600-\u06ff]/.test(x) ? 'ar' : isEs ? 'es' : /rental|day/i.test(x) ? 'en' : 'fr']}`
           : x.replace(/(?<![\d.,])3 أيام/g, daysTxt(n, 'ar')).replace(/(?<![\d.,])3-day/g, `${n}-day`).replace(/(?<![\d.,])3(\s*)(jours?|rental days?|days?|d[íi]as?)/g, (_m, sp: string, w: string) => `${n}${sp}${w.replace(/s$/, '')}${n > 1 ? 's' : ''}`).replace(/(?<![\d.,])3(?= ?j\b)/g, String(n)));
     }
-    if (!n) t = t.replace(/^Acompte (?:requis|n[ée]cessaire|obligatoire)$/i, none.fr).replace(/^Anticipo necesario$/i, none.es).replace(/^Deposit required$/i, none.en);
+    if (!n) { const lb = (l: L) => none[l].split(/\s*[:：]/)[0]!; t = t.replace(/^Acompte (?:requis|n[ée]cessaire|obligatoire)$/i, lb('fr')).replace(/^Anticipo necesario$/i, lb('es')).replace(/^Deposit required$/i, lb('en')).replace(/^تسبيق مطلوب$/, lb('ar')); }
   }
+  // 29/12 : paiement libre → les textes qui parlent d'acompte sans dire « 3 jours » (FAQ, PDF, assistant)
+  if (c.pay === 'free') t = t
+    .replace(/un acompte bloque la r[ée]servation, le reste à la prise/gi, FREE_PAY.fr[1]).replace(/an? (?:advance payment|advance|deposit) (?:secures|locks|holds|reserves|confirms) (?:the|your) (?:booking|reservation|rental),? (?:and )?the (?:rest|balance)[^.]*/gi, FREE_PAY.en[1])
+    .replace(/un anticipo (?:bloquea|asegura|confirma) la reserva,? y? ?el resto[^.]*/gi, FREE_PAY.es[1]).replace(/التسبقة تحجز،? والباقي عند الاستلام/g, FREE_PAY.ar[1])
+    .replace(/Un acompte est demandé pour bloquer le véhicule/g, FREE_PAY.fr[0]).replace(/^\s*[-✅•]?\s*Solde ?: le reste du paiement.*$/i, '✅ Pour confirmer : on vérifie, puis on vous écrit sur WhatsApp').replace(/(passeport \+ permis), acompte\)/g, '$1)').replace(/(جواز \+ رخصة)، (?:تسبيق|تسبقة|عربون)\)/g, '$1)');
   if (c.min_days !== 4) {
     const n = c.min_days, min = /minim|partir de|at least|from|desde|أقل|الأدنى|ابتداء|على الأقل/i;
     t = bySentence(t, x => !min.test(x) ? x : x.replace(/(?<![\d.,])4 أيام/g, daysTxt(n, 'ar')).replace(/(?<![\d.,])4 (jours?|days?|d[íi]as?)/g, (_m, w: string) => `${n} ${w.replace(/s$/, '')}${n > 1 ? 's' : ''}`));

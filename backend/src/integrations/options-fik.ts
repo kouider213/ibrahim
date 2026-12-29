@@ -156,7 +156,7 @@ opt('Argent', 'remise_max', 'Quelle remise je peux accepter', 'Avant de dire oui
 opt('Argent', 'simuler_location', 'Simuler une location', 'Total client, acompte, propriétaire, bénéfice', async a => {
   const c = await pickCar(a), d = num(a, 'jours', 7, 'Nombre de jours', 1, 365), p = num(a, 'prix', c.resale_price, 'Prix par jour', 1, 5000);
   const total = p * d, own = c.base_price != null ? c.base_price * d : null, k = condFor(c.id);
-  return `${c.name}, ${pl(d, 'jour')} à ${eur(p)} par jour\n\n• Le client paie : ${eur(total)}\n• Acompte (${daysTxt(k.advance)}) : ${eur(Math.min(total, p * k.advance))}\n• Solde à la remise : ${eur(Math.max(0, total - p * k.advance))}`
+  return `${c.name}, ${pl(d, 'jour')} à ${eur(p)} par jour\n\n• Le client paie : ${eur(total)}\n${k.advance ? `• Acompte (${daysTxt(k.advance)}) : ${eur(Math.min(total, p * k.advance))}\n• Solde à la remise : ${eur(Math.max(0, total - p * k.advance))}` : '• Pas d\'acompte : il paie comme il veut'}`
     + (own != null ? `\n• Part du propriétaire : ${eur(own)}\n• Bénéfice FIK : ${eur(total - own)}${total <= own ? ' ⚠️ tu ne gagnes rien à ce prix' : ''}` : '\n• Prix propriétaire inconnu : bénéfice impossible à calculer')
     + (d < k.min_days ? `\n\nAttention : le site demande ${daysTxt(k.min_days)} minimum.` : '');
 }, [F.car, F.n('jours', 'Nombre de jours', 7), F.n('prix', 'Prix par jour (vide = prix affiché)', undefined, true)]);
@@ -374,6 +374,7 @@ for (const m of MESSAGES) {
       phone = b.client_phone && phoneKey(b.client_phone) && !isFakePhone(b.client_phone) ? b.client_phone : undefined;
       if (m.id === 'msg_espace' && !['CONFIRMED', 'ACTIVE'].includes(b.status ?? '')) return `La location de ${b.client_name} n'est pas confirmée : le lien agenda s'ouvre seulement après ton accord.`;
       if (m.id === 'msg_solde' && dueOf(b) <= 0) return `${b.client_name} n'a plus rien à payer : pas de message à envoyer.`;
+      if (m.id === 'msg_acompte' && !condFor(b.car_id).advance) return 'Aucun acompte n\'est demandé en ce moment : tes clients paient comme ils veulent. « Remets l\'acompte » pour revenir.';
       if (m.id === 'msg_acompte' && (b.final_price == null || dueOf(b) <= 0)) return b.final_price == null ? `Il manque le prix de la location de ${b.client_name}.` : `${b.client_name} a déjà tout payé : pas d'acompte à demander.`;
       if (['msg_arrivee', 'msg_acompte'].includes(m.id) && b.start_date.slice(0, 10) < t) warn = ' ⚠️ Cette location a déjà commencé ou est finie.';
       else if (['msg_retour', 'msg_prolonger'].includes(m.id) && b.end_date.slice(0, 10) < t) warn = ' ⚠️ Cette location est déjà finie.';

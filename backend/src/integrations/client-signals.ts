@@ -1,7 +1,7 @@
 // Comprendre le message d'un client : âge du conducteur, dates, plainte, incident, arnaque. Fonctions pures.
 // Règle : dans le doute on ne devine pas un âge, on le demande.
 
-import { topicsOf } from './fik-services.js';
+import { CAR_WORD, topicsOf } from './fik-services.js';
 
 const digits = (s: string) => s.replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x6f0));
 
@@ -109,6 +109,16 @@ export function talkTopic(messages: string[]): 'location' | 'service' | null {
   return now;
 }
 const CAR = /voiture|v[ée]hicule|tomobil|\bloto\b|سيارة|لوطو|\bcars?\b|\bcoches?\b/i;
+/** 29/12 Kouider : « un nouveau client, il ne doit pas proposer directement la location ; si le client dit que c'est pour la location, là il en parle ».
+ * Vrai seulement si la location est DITE (louer, réserver, dispo, caution, par jour…) ou évidente (des dates, l'âge du conducteur). « Je cherche une voiture » ou « combien ? » = on demande. */
+const RENTAL = /r[ée]serv|\br[ée]sa\b|\bdispos?\b|disponib|availab|\bbook(?:ing)?\b|\bcaution\b|\bkilom[ée]trage|si[èe]ge b[ée]b[ée]|\brent(?:al|als|ing)?\b|alquil|\bmiet\w*|\bhuren\b|noleggi|\baffitt|\balug\w+|kirala|wynaj|аренд|\bn?[ae]?kri(?:w|t|na)?\b|\btekri|\bpar jour\b|\/\s?jour|كرا|نكر|تكر|حجز/i;
+const wantsRent = (text: string): boolean => !notRental(text) && (RENTAL.test(text) || topicsOf(text).includes('location') || hasDates(text) || clientAge(text) !== null || (LENGTH.test(text) && CAR.test(text)));
+/** 29/12 Kouider : « c'est pour louer, mais ça peut être une voiture, un appartement ou autre » → on parle de dates et d'âge du conducteur seulement si c'est bien une voiture. */
+const FOR_CAR = /voit\w*|\bcaution\b|kilom|si[èe]ge|conduc|conduire|permis|v[ée]hicul|\bautos?\b|automatique|bo[iî]te|\bsuv\b|citadine|\bjvx\b|\bcoches?\b|\bcarros?\b|\bmacchina|\bwagen|\bautos?\b|tomob\w*|\blotos?\b|طوموبيل|لوطو|سيار|كروسة/i;
+const aboutCar = (t: string): boolean => CAR.test(t) || CAR_WORD.test(t) || FOR_CAR.test(t) || clientAge(t) !== null;
+export const rentalAsked = (text: string): boolean => wantsRent(text) && aboutCar(text);
+/** Ce qu'il faut lui demander : 'rent' (louer, mais quoi ?), 'car' (une voiture, mais pour quoi ?), 'price' (un prix, de quoi ?), 'hello'. null = c'est clair. */
+export const unclearNeed = (text: string): 'rent' | 'car' | 'price' | 'hello' | null => notRental(text) ? null : wantsRent(text) ? (aboutCar(text) ? null : 'rent') : aboutCar(text) ? 'car' : /combien|\bprix\b|tarif|\bprices?\b|how much|precio|cu[aá]nto|ch7al|شحال|سعر/i.test(text) ? 'price' : 'hello';
 /** Seulement un bonjour (ou le message tout prêt du site) : on ne sait pas encore ce qu'il veut. */
 export const justHello = (text: string): boolean => /^(?:[\s,.!?👋🙏😊🙂]|bonjour|bonsoir|salut|slt|salam|salem|al[ae][iy]k(?:o|ou)?m|wa|cc|coucou|hello|hi|hey|good|morning|moring|evening|sir|hallo|guten|tag|ciao|salve|buongiorno|buonasera|goedendag|ol[áa]|bom|dia|merhaba|hola|buen[oa]s|d[ií]as|tardes|fik conciergerie|fik|je vous contacte depuis votre site|السلام|عليكم|و?رحمة الله|و?بركاته|سلام|مرحبا)+$/i.test(text.trim());
 

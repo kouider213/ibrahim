@@ -9,7 +9,7 @@ import { runReadOnlyAgent } from './readonly-agent.js';
 import * as SIG from './client-signals.js';
 import * as HS from './human-style.js';
 import { correctionsHint, isTestChat, isTestOff, noteTestSent, rightNumber, testBrief, testIncoming, testMemory } from './client-test.js';
-import { asksPrivate, clientAge, dateState, hasDates, isGrief, isBookingRequest, isComplaint, isDelicate, justHello, notRental, talkTopic } from './client-signals.js';
+import { asksPrivate, clientAge, dateState, hasDates, isGrief, isBookingRequest, isComplaint, isDelicate, justHello, notRental, rentalAsked, talkTopic, unclearNeed } from './client-signals.js';
 export { clientAge, hasDates };
 import { cloudEmit, isCloudPcOnline } from '../actions/handlers/cloudpc-relay.js';
 import { emitProactive } from '../notifications/mobile-push.js';
@@ -67,6 +67,7 @@ async function drafts(): Promise<Record<string, Draft>> {
 
 const REPLY_SYSTEM = `Tu prépares une RÉPONSE WhatsApp pour Kouider (FIK Conciergerie, à Oran : location, importation et vente de voitures, immobilier, gestion de biens, packs séjour, entreprises) à un message de client.
 Kouider la relira et décidera de l'envoyer : écris-la comme lui l'écrirait, courte, chaleureuse, dans la langue du client (français, darija ou arabe).
+NOUVEAU CLIENT (Kouider 29/12) : FIK fait plusieurs métiers. Tant qu'il n'a pas DIT que c'est pour louer, ne parle pas de location : demande « Comment on peut vous aider ? », ou s'il dit seulement « je cherche une voiture » : « C'est pour louer, acheter ou importer une voiture ? », ou s'il dit seulement « c'est pour louer » : « C'est pour louer une voiture, un appartement, ou autre chose ? » (dates et âge du conducteur seulement si c'est une voiture). S'il demande ce que vous faites ou proposez, cite TOUS les services de la liste, une courte ligne chacun, puis demande ce qui l'intéresse.
 RÈGLE DE KOUIDER (01/11) : à une DEMANDE DE LOCATION, la PREMIÈRE réponse demande TOUJOURS les dates souhaitées (début et fin) ET l'âge du conducteur, pour qu'on puisse vérifier — pas de liste de voitures ni de prix avant. Ce qu'on sait déjà (discussion ou MÉMOIRE CLIENT) ne se redemande JAMAIS : à un ancien client dont on a l'âge, demande seulement ses dates.
 ${UNDERSTAND}
 ÂGE MINIMUM 35 ANS (assurance) : si le client a moins de 35 ans, la réponse est un REFUS poli (« notre assurance impose un minimum de 35 ans, désolé pour la gêne »), jamais de liste de voitures ni de prix.
@@ -160,14 +161,27 @@ const NEED: Record<'fr' | 'en' | 'es' | 'dz' | 'ar', { both: string; end: string
 };
 const keyOf = (r: Ready): keyof typeof NEED => r === true ? 'ar' : r === false ? 'fr' : r;
 const needList = (r: Ready, dates: NeedDates, age: boolean): string => { const n = NEED[keyOf(r)]; return [dates === 'end' ? n.end : dates ? n.both : '', age ? n.age : ''].filter(Boolean).join(n.and); };
-/** `open` : il a seulement dit bonjour → on demande d'abord ce qu'il cherche. */
-export function firstContactText(ar: Ready, needDates: NeedDates, needAge: boolean, missedCall: boolean, open = false): string {
-  const x = needList(ar, needDates, needAge);
-  if (ar === 'en') return `Hello, this is FIK Conciergerie 👋${missedCall ? ' We saw your call, sorry we could not answer.' : ''}\n${open ? `What can we do for you? Renting, buying or importing a car, a place to stay, or a property to manage?` : `To check availability, could you send us ${x}?`}`;
-  if (ar === 'es') return `Hola, somos FIK Conciergerie 👋${missedCall ? ' Hemos visto su llamada, sentimos no haber podido contestar.' : ''}\n${open ? `¿En qué podemos ayudarle? ¿Alquilar, comprar o importar un coche, un alojamiento, o la gestión de un piso?` : `Para comprobar la disponibilidad, ¿puede indicarnos ${x}?`}`;
-  if (ar === 'dz') return `Salam, hna FIK Conciergerie 👋${missedCall ? ' Chefna l\'appel ta3ek, smahlna ma nedjemnach nroddou 3lik.' : ''}\n${open ? `Cha rak baghi ? Tekri loto, techri wella importation, sekna, wella 3andek logement n9ablouhlek ?` : `Bach nchoufoulek la dispo, a3tina svp ${x}.`}`;
-  if (ar) return `السلام عليكم، FIK Conciergerie 👋${missedCall ? ' شفنا العيطة تاعك.' : ''}\n${open ? `شا راك باغي؟ تكري لوطو، تشري ولا ليمبورتاسيون، سكنة، ولا عندك سكنة نقابلوهالك؟` : `باش نشوفولك الدّيسپو، عطينا الله يخليك ${x}.`}`;
-  return `Bonjour, ici FIK Conciergerie 👋${missedCall ? ' On a vu votre appel, désolé, on n\'a pas pu décrocher.' : ''}\n${open ? `Qu'est-ce qu'on peut faire pour vous ? Location de voiture, achat ou importation, logement, ou un bien à nous confier ?` : `Vous pouvez me donner ${x} svp ? Comme ça on regarde pour vous.`}`;
+type Ask = 'hello' | 'rent' | 'car' | 'price';
+/** 29/12 Kouider : « il doit dire comment on peut vous aider », pas proposer la location. */
+const ASK_NEED: Record<Ask, Record<'fr' | 'en' | 'es' | 'dz' | 'ar', string>> = {
+  hello: { fr: 'Comment on peut vous aider ?', en: 'How can we help you?', es: '¿En qué podemos ayudarle?', dz: 'Kifach nedjmou n3awnouk ?', ar: 'كيفاش نجمو نعاونوك؟' },
+  rent: { fr: 'Avec plaisir. C\'est pour louer une voiture, un appartement, ou autre chose ?', en: 'With pleasure. Would you like to rent a car, an apartment, or something else?', es: 'Con mucho gusto. ¿Quiere alquilar un coche, un piso u otra cosa?', dz: 'B kol farah. Bach tekri loto, appartement, wella haja khra ?', ar: 'بكل فرح. باش تكري لوطو، سكنة، ولا حاجة خرا؟' },
+  car: { fr: 'Avec plaisir. C\'est pour louer, acheter ou importer une voiture ?', en: 'With pleasure. Would you like to rent, buy or import a car?', es: 'Con mucho gusto. ¿Es para alquilar, comprar o importar un coche?', dz: 'B kol farah. Bach tekri, techri wella tdir importation ta3 loto ?', ar: 'بكل فرح. باش تكري، تشري ولا تدير ليمبورتاسيون تاع لوطو؟' },
+  price: { fr: 'Avec plaisir. C\'est pour quoi exactement : une voiture, un logement, autre chose ?', en: 'With pleasure. What is it for: a car, a place to stay, something else?', es: 'Con mucho gusto. ¿Para qué es: un coche, un alojamiento, otra cosa?', dz: 'B kol farah. 3la wach bedabt : loto, logement, wella haja khra ?', ar: 'بكل فرح. على واش بالضبط: لوطو، سكنة، ولا حاجة خرا؟' },
+};
+export const askNeed = (r: Ready, a: Ask): string => ASK_NEED[a][keyOf(r)];
+/** Notre dernier message lui demandait ce qu'il cherche. */
+const askedNeed = (t: string): boolean => Object.values(ASK_NEED).some(x => Object.values(x).some(q => t.includes(q)));
+/** « C'est pour louer » après cette question → dates et âge. */
+export const rentText = (r: Ready, d: NeedDates, age: boolean): string => { const x = needList(r, d, age); return { fr: `Parfait. Vous pouvez me donner ${x} svp ? Comme ça on regarde pour vous.`, en: `Perfect. Could you send us ${x}? We will check for you.`, es: `Perfecto. ¿Puede indicarnos ${x}? Así lo comprobamos.`, dz: `Saha. A3tina svp ${x} bach nchoufoulek.`, ar: `صحا. عطينا الله يخليك ${x} باش نشوفولك.` }[keyOf(r)]; };
+/** `open` : il n'a pas dit ce qu'il veut → on le lui demande d'abord. */
+export function firstContactText(ar: Ready, needDates: NeedDates, needAge: boolean, missedCall: boolean, open: boolean | Ask = false): string {
+  const x = needList(ar, needDates, needAge), q = open ? askNeed(ar, open === true ? 'hello' : open) : '';
+  if (ar === 'en') return `Hello, this is FIK Conciergerie 👋${missedCall ? ' We saw your call, sorry we could not answer.' : ''}\n${open ? q : `To check availability, could you send us ${x}?`}`;
+  if (ar === 'es') return `Hola, somos FIK Conciergerie 👋${missedCall ? ' Hemos visto su llamada, sentimos no haber podido contestar.' : ''}\n${open ? q : `Para comprobar la disponibilidad, ¿puede indicarnos ${x}?`}`;
+  if (ar === 'dz') return `Salam, hna FIK Conciergerie 👋${missedCall ? ' Chefna l\'appel ta3ek, smahlna ma nedjemnach nroddou 3lik.' : ''}\n${open ? q : `Bach nchoufoulek la dispo, a3tina svp ${x}.`}`;
+  if (ar) return `السلام عليكم، FIK Conciergerie 👋${missedCall ? ' شفنا العيطة تاعك.' : ''}\n${open ? q : `باش نشوفولك الدّيسپو، عطينا الله يخليك ${x}.`}`;
+  return `Bonjour, ici FIK Conciergerie 👋${missedCall ? ' On a vu votre appel, désolé, on n\'a pas pu décrocher.' : ''}\n${open ? q : `Vous pouvez me donner ${x} svp ? Comme ça on regarde pour vous.`}`;
 }
 /** Il pose une vraie question (prix, lieu, conditions…) → réponse proposée par le cerveau, pas un simple accusé de réception. */
 const ASKS_MORE = /combien|\bprix\b|tarif|agence|caution|papiers?\b|documents?|condition|livr|kilom|conduire|conducteur|paie|payer|si[èe]ge|how much|price|deposit|cu[aá]nto|ch[7h3]?al|شحال|سعر|وين/i;
@@ -275,6 +289,13 @@ async function learnTyped(name: string, msgs: Array<{ me: boolean; text: string 
   const sent = new Set((JSON.parse((await kvGet('wa:convlog')) || '[]') as Array<{ dir: string; text: string }>).filter(x => x.dir === 'out').map(x => sig40(x.text)));
   await HS.learnStyle(mine.filter(m => !bot(m.text) && !sent.has(sig40(m.text))).map(m => m.text));
 }
+const bareText = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+/** Le message annoncé dans la liste n'est pas dans la discussion lue. Photo, vocal, réaction, « écrit… » : on ne peut pas comparer → false. */
+export function previewMissing(preview: string, msgs: Array<{ text: string; me?: boolean }>): boolean {
+  const p = preview.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim(), b = bareText(p).slice(0, 40);
+  if (!b || /^(?:[^\p{L}\p{N}#/¿¡«"'(+-]*\s*)?(?:photos?|vid[ée]os?|audio|document|sticker|autocollant|gif|contact|localisation|position|message (?:vocal|supprim\p{L}*|manqu\p{L}*)|voice|image|album|vous avez (?:supprim\p{L}*|r[ée]agi)|ce message|en attente|\d{1,2}:\d{2}$)(?!\p{L})|r[ée]agi|reacted|en train d|^(?:.{0,30}\s)?(?:[ée]crit|enregistre|typing|recording)[.… ]*|\.(?:pdf|jpe?g|png|docx?)\b|appel (?:\p{L}+ )?manqu|missed (?:voice|video)/iu.test(p)) return false;
+  return !msgs.slice(-12).some(m => { if (m.me) return false; const t = bareText(m.text); return t.includes(b) || (t.length > 5 && b.startsWith(t)); });
+}
 async function handleWaNew(c: WaChat): Promise<void> {
   const name = String(c.name ?? '').slice(0, 80);
   let preview = String(c.preview ?? '').slice(0, 600);
@@ -290,8 +311,14 @@ async function handleWaNew(c: WaChat): Promise<void> {
   const tell: typeof queueTelegramMessage = T ? (async () => undefined) as unknown as typeof queueTelegramMessage : queueTelegramMessage;   // 29/12 : tout se passe sur son WhatsApp, rien sur Telegram
   const proactive: typeof emitProactive = T ? (() => undefined) as unknown as typeof emitProactive : emitProactive;
   let convo = '';
-  const r = await cloudEmit<R & { messages?: Array<{ me: boolean; text: string }> }>('cloud:wa', { action: 'read', chat: name, n: T ? 30 : 12 }, 70_000)
+  const readChat = () => cloudEmit<R & { messages?: Array<{ me: boolean; text: string }> }>('cloud:wa', { action: 'read', chat: name, n: T ? 30 : 12 }, 70_000)
     .catch(err => ({ ok: false, error: err instanceof Error ? err.message : String(err) } as R));
+  let r = await readChat();
+  // 29/12 : la discussion lue AVANT que le nouveau message soit affiché → il était perdu pour toujours (« Je cherche une voiture » resté sans réponse)
+  const shownIn = () => (r.ok ? r['messages'] as Array<{ me: boolean; text: string }> | undefined : undefined) ?? [];
+  const late = () => !c.out && previewMissing(preview, shownIn());
+  for (let k = 0; k < 2 && late(); k++) { console.warn(`[wa-web] message pas encore affiché, relecture ${k + 1}`); await new Promise(ok => setTimeout(ok, k ? 4000 : 2000)); r = await readChat(); }
+  if (r.ok && late() && c.unread > 0) { console.warn('[wa-web] toujours pas affiché → texte de la liste'); r['messages'] = [...shownIn(), { me: false, text: preview.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim() }]; }
   const all12 = (r.ok ? r['messages'] as Array<{ me: boolean; text: string }> | undefined : undefined) ?? [];
   const toTest = async (text: string) => (await cloudEmit<R>('cloud:wa', { action: 'send', chat: name, text }, 80_000).catch(() => ({ ok: false } as R))).ok;
   if (T && !r.ok) { console.warn('[wa-test] lecture :', r.error); return; }
@@ -420,11 +447,12 @@ async function handleWaNew(c: WaChat): Promise<void> {
     // 26/12 : tout est déjà dans son 1er message (dates + âge) et il ne demande rien d'autre → accusé de réception tout de suite
     // 27/12 : ses questions courantes (caution, passeport, paiement, vol en retard…) reçoivent leur vraie réponse dès ce 1er message
     const ans = declined || full ? null : QA.answerQuestions(clientText, CL.detectClientLang(clientText));
+    const ask = fromClient.length ? unclearNeed(clientText) : 'hello';   // 29/12 : la location n'est pas dite → « comment on peut vous aider ? »
     const complete = !declined && !full && !needDates && !needAge && !redFlags(clientText).length && (ans!.lines.length ? !ans!.price : !ASKS_MORE.test(clientText));
     if (declined || complete || (!full && (needDates || needAge))) {
-      let first = complete ? `${helloOf(ready)}\n${ND.checkingText(CL.detectClientLang(clientText), clientText)}` : declined ? declineText(ready) : firstContactText(ready, needDates, needAge, missedCall, justHello(clientText) && !missedCall);
+      let first = complete ? `${helloOf(ready)}\n${ND.checkingText(CL.detectClientLang(clientText), clientText)}` : declined ? declineText(ready) : firstContactText(ready, needDates, needAge, missedCall, ask ?? false);
       // 26/12 Kouider : « oui, il peut donner une fourchette » → au 1er message, sauf refus, complet, ou simple bonjour
-      if (!declined && !full && (complete || !justHello(clientText))) first += `\n${CL.PRICE_LINE[CL.detectClientLang(first)] ?? CL.PRICE_LINE.fr}`;   // 26/11 « 18 hata 22 décembre », 20/12 anglais + espagnol
+      if (!declined && !full && (complete || !ask)) first += `\n${CL.PRICE_LINE[CL.detectClientLang(first)] ?? CL.PRICE_LINE.fr}`;   // 26/11 « 18 hata 22 décembre », 20/12 anglais + espagnol
       if (!declined && ready === false && asksAgeRule(clientText)) first = first.replace(/👋[^\n]*\n/, m => `${m}Oui, le conducteur doit avoir ${minAgeFor()} ans minimum, c'est notre assurance qui l'impose.${minAgeAny() < minAgeFor() ? ` Certaines voitures sont possibles dès ${minAgeAny()} ans.` : ''}\n`);
       if (ans?.lines.length) { const [hi, ...rest] = first.split('\n'); first = [hi, ans.lines.join(' '), ...rest].join('\n'); }
       first = await CL.toNative(HS.matchHello(first, clientText), clientText);   // allemand, italien, néerlandais… : sa langue
@@ -457,11 +485,16 @@ async function handleWaNew(c: WaChat): Promise<void> {
     const miss = missingOf(clientText, age), ready = age !== null && age >= minAgeAny() && !miss.dates;
     // Il vient de donner une partie de la réponse, sans poser de question → on demande le reste (une seule fois)
     const qa = QA.answerQuestions(preview, lang), covered = qa.lines.length > 0 && !qa.open.length && !qa.price;   // toutes ses questions ont une réponse exacte
-    const half = !ready && !refused && !full && !notRental(clientText) && (hasDates(preview) || clientAge(preview) !== null) && (covered || !/\?/.test(preview) && !ASKS_MORE.test(preview));
-    const step = tooYoung ? 'refus' : ready && !full ? 'verif' : half ? 'manque' : '';
+    const half = !ready && rentalAsked(clientText) && !refused && !full && !notRental(clientText) && (hasDates(preview) || clientAge(preview) !== null) && (covered || !/\?/.test(preview) && !ASKS_MORE.test(preview));
+    // 29/12 : on lui a demandé ce qu'il cherche, il répond « c'est pour louer » → dates + âge, seul, une fois (avant, c'était le 1er message)
+    const mine = [...msgs].reverse().find(m => m.me && !isAuto(m))?.text ?? '';
+    const rent = !ready && !half && !refused && !full && askedNeed(mine) && rentalAsked(clientText) && (covered || !/\?/.test(preview) && !ASKS_MORE.test(preview));
+    // « c'est pour louer » → louer quoi ? ; « une voiture » → pour quoi faire ? Une seule fois chacune.
+    const what = !half && !refused && !full && askedNeed(mine) && !/\?/.test(preview) && !ASKS_MORE.test(preview) && !justHello(preview) ? unclearNeed(clientText) : null;
+    const step = tooYoung ? 'refus' : ready && !full ? 'verif' : half ? 'manque' : rent ? 'louer' : what && what !== 'hello' ? `quoi_${what}` : '';
     if (step && !(await kvGet(`wa:auto:${step}:${name}`).catch(() => null))) {
       // 27/12 : « 45 ans, et je paie comment ? » → la réponse à sa question part avec
-      const base = tooYoung ? declineText(readyLang(clientText)).replace(/^Bonjour, merci pour votre message/, 'Merci pour votre réponse') : step === 'manque' ? missingText(readyLang(clientText), miss.dates, miss.age) : ND.checkingText(lang, clientText);
+      const base = tooYoung ? declineText(readyLang(clientText)).replace(/^Bonjour, merci pour votre message/, 'Merci pour votre réponse') : step.startsWith('quoi_') ? askNeed(readyLang(clientText), what as Ask) : step === 'louer' ? `${rentText(readyLang(clientText), miss.dates, miss.age)}\n${CL.PRICE_LINE[lang] ?? CL.PRICE_LINE.fr}` : step === 'manque' ? missingText(readyLang(clientText), miss.dates, miss.age) : ND.checkingText(lang, clientText);
       const out = await CL.toNative([tooYoung ? '' : qa.lines.join(' '), base].filter(Boolean).join('\n'), clientText);
       const sent = await cloudEmit<R>('cloud:wa', { action: 'send', chat: name, text: out }, 80_000).catch(() => ({ ok: false } as R));
       if (sent.ok) {
@@ -474,6 +507,8 @@ async function handleWaNew(c: WaChat): Promise<void> {
         void import('./foresight.js').then(f => f.logWa(name, 'out', out)).catch(() => {});
         const t = `📲 WhatsApp — ${name} (nouveau client)\n« ${preview.slice(0, 400)} »\n\n`
           + (tooYoung ? `🚫 Il a ${age} ans (< ${minAgeAny()}) : j'ai refusé poliment, tout seul :\n${out}`
+            : step.startsWith('quoi_') ? `✅ Sa demande n'était pas claire. Je lui ai demandé, une seule fois :\n${out}`
+            : step === 'louer' ? `✅ C'est pour louer une voiture. J'ai demandé ses dates et l'âge, une seule fois :\n${out}`
             : step === 'manque' ? `✅ Il a répondu à moitié. J'ai demandé ce qui manque, une seule fois :\n${out}`
             : `✅ Dates + âge (${age} ans) reçus. J'ai répondu seul qu'on vérifie la dispo :\n${out}\n\n${ageNote(age) ? `${ageNote(age)}\n` : ''}👉 À toi : vérifie la dispo pour ses dates et dis-moi quoi lui répondre (« lis WhatsApp ${name} »).`)
           + (qa.open.length && !tooYoung ? `\n❓ Il demande aussi : ${qa.open.join(' ')}` : '');
@@ -550,7 +585,7 @@ async function handleWaNew(c: WaChat): Promise<void> {
   if (full && (kind === 'location' || kind === 'autre' || isBookingRequest(clientText)) && !isComplaint(preview) && !isDelicate(preview)) { reply = ND.fullText(CL.detectClientLang(clientText)); kind = 'location'; }
   // Règle de Kouider (01/11) : 1re réponse à une demande de location = demander dates + âge (si le cerveau l'a oublié)
   const firstReply = !msgs.some(m => m.me && !isAuto(m));
-  if (reply && !full && !askBot && firstReply && !forService && !notRental(preview) && !asksPrivate(preview) && !isGrief(preview) && !(brief && ['avant', 'pendant', 'apres'].includes(brief.phase)) && !(age !== null && age < minAgeAny()) && (kind === 'location' || isBookingRequest(preview)) && !/(?<![a-zà-ÿ])[âa]ge\b|\bedad\b|عمر/i.test(reply)) {
+  if (reply && !full && !askBot && firstReply && !forService && !notRental(preview) && !asksPrivate(preview) && !isGrief(preview) && !(brief && ['avant', 'pendant', 'apres'].includes(brief.phase)) && !(age !== null && age < minAgeAny()) && rentalAsked(clientText) && (kind === 'location' || isBookingRequest(preview)) && !/(?<![a-zà-ÿ])[âa]ge\b|\bedad\b|عمر/i.test(reply)) {
     const miss = missingOf(clientText, age);   // 26/12 : dates et âge déjà donnés dans son 1er message → on ne les redemande pas
     if (brief?.age != null) miss.age = false;   // déjà connu : on ne le redemande pas
     if (!miss.age && /\bdates?\b|quand|quel(?:s|le)? (?:jour|p[ée]riode)|\bwhen\b|cu[aá]ndo|wa[kq]t|تاريخ|وقتاش/i.test(reply) && /[?؟]/.test(reply)) miss.dates = false;   // il vient déjà de les demander

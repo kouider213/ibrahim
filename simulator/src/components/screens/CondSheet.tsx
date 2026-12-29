@@ -27,7 +27,7 @@ const str = (x: unknown) => (x == null ? '' : String(x).replace('.', ','));
 
 export function CondSheet({ t, busy, onClose, error }: { t: CondTarget; busy: boolean; onClose: () => void; error?: string }) {
   const start: Record<string, string> = {
-    min_age: str(t.min_age), passport: t.passport == null ? '' : t.passport ? 'oui' : 'non', insurance: t.cond.insurance ?? '', cur: t.cond.cur ?? '',
+    min_age: str(t.min_age), passport: t.passport == null ? '' : t.passport ? 'oui' : 'non', insurance: t.cond.insurance ?? '', cur: t.cond.cur ?? '', pay: t.cond.pay ?? '',
     ...Object.fromEntries(NUM.map(([k]) => [k, str(t.cond[k])])), ...Object.fromEntries(NOTES.map(([k]) => [k, t.cond[k] as string ?? ''])),
   };
   const [f, setF] = useState(start);
@@ -56,6 +56,7 @@ export function CondSheet({ t, busy, onClose, error }: { t: CondTarget; busy: bo
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>{['18', '19', '20', '21', '23', '25', '30', '35'].map(a => <Pill key={a} on={f.min_age === a} onClick={() => set('min_age', f.min_age === a ? '' : a)}>{a} ans</Pill>)}</div>
         <input aria-label={`${t.from} : ${t.base.min_age} ans`} value={f.min_age} inputMode="numeric" placeholder={`${t.from} : ${t.base.min_age} ans`} onChange={e => set('min_age', e.target.value.replace(/\D/g, '').slice(0, 2))} style={{ ...inputStyle, ...(badAge ? { borderColor: T.bad } : {}) }} /></Field>
       <Field label="Passeport du client">{pills('passport', [['oui', 'Gardé pendant la location'], ['non', 'Vérifié puis rendu']], t.base.passport ? 'gardé' : 'rendu')}</Field>
+      <Field label="Paiement" hint="Comme ils veulent : espèces à l'arrivée ou virement, sans acompte obligatoire. Le site et les réponses suivent.">{pills('pay', [['free', 'Comme ils veulent']], t.base.cond.pay === 'free' ? 'comme ils veulent' : 'acompte puis le reste')}</Field>
       {NUM.map(([k, label, hint]) => (
         <Field key={k} label={`${label}${money(k) ? ` (${cur})` : ''}`} hint={hint || undefined}>
           <input value={f[k]} inputMode={money(k) ? 'decimal' : 'numeric'} placeholder={str(t.base.cond[k])} onChange={e => set(k, e.target.value.replace(money(k) ? /[^\d.,]/g : /\D/g, '').slice(0, 9))} style={inputStyle} />

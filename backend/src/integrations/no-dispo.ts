@@ -4,7 +4,7 @@
 // → AUCUNE réponse client ne dit / laisse croire qu'une voiture est libre. On dit qu'on vérifie et qu'on revient vers lui.
 //   La base (check_car_availability…) n'est PAS la vérité : seul Houari sait. Houari n'est jamais nommé au client.
 import { askDatesAge, detectClientLang, type ClientLang } from './client-lang.js';
-import { clientAge, dateState, notRental } from './client-signals.js';
+import { clientAge, dateState, notRental, rentalAsked } from './client-signals.js';
 import { kvGet, kvSet } from './app-store.js';
 
 export const NO_DISPO_RULE = `RÈGLE ABSOLUE DE KOUIDER (26/11) — DISPONIBILITÉS : tu ne dis JAMAIS qu'une voiture est disponible, libre, qu'il en reste, « on a », « voici nos véhicules (disponibles) », « kayen », et tu ne donnes AUCUNE liste de voitures en réponse à « quelles voitures sont dispo ? ». Même si un outil dit qu'une voiture est libre : la base n'est pas fiable, Kouider doit vérifier lui-même à chaque fois. Quand le client a donné ses dates et son âge, la réponse dit simplement qu'on vérifie la disponibilité pour ses dates et qu'on revient vers lui très vite (sans nommer personne). À partir du 15 décembre et pendant les fêtes on est PRESQUE COMPLET : pour ces dates tu peux dire honnêtement que c'est une période très demandée et qu'on vérifie, jamais promettre.`;
@@ -36,11 +36,11 @@ export function checkingText(l: ClientLang, clientText = ''): string {
   return {
     darija_latin: `Saha, c'est noté 👍 ${busy ? 'Had la période rahi demandée bezaf. ' : ''}Nchoufou la dispo 3la les dates ta3ek w nroddoulek khbar nchallah.`,
     darija_ar: `صحا، سجلنا 👍 ${busy ? 'هاد لابيريود راهي مطلوبة بزاف. ' : ''}نشوفو الديسپو على لي دات تاعك ونردولك خبر إن شاء الله.`,
-    arabe: `شكرا، تم التسجيل 👍 ${busy ? 'هذه الفترة مطلوبة جدا، ' : ''}سنتحقق من التوفر في تواريخك ونعود إليك في أقرب وقت.`,
-    fr: `C'est noté, merci 👍 ${busy ? 'C\'est une période très demandée, ' : ''}On regarde pour vos dates et on revient vers vous très vite.`,
-    en: `Noted, thank you 👍 ${busy ? 'It\'s a very busy period, ' : ''}We're checking availability for your dates and will get back to you very soon.`,
-    autre: `Noted, thank you 👍 ${busy ? 'It\'s a very busy period, ' : ''}We're checking availability for your dates and will get back to you very soon.`,
-    es: `Anotado, gracias 👍 ${busy ? 'Es un periodo con mucha demanda, ' : ''}Comprobamos la disponibilidad para sus fechas y le respondemos muy pronto.`,
+    arabe: `شكرا، تم التسجيل 👍 ${busy ? 'هذه الفترة مطلوبة جدا. ' : ''}سنتحقق من التوفر في تواريخك ونعود إليك في أقرب وقت.`,
+    fr: `C'est noté, merci 👍 ${busy ? 'C\'est une période très demandée. ' : ''}On regarde pour vos dates et on revient vers vous très vite.`,
+    en: `Noted, thank you 👍 ${busy ? 'It\'s a very busy period. ' : ''}We're checking availability for your dates and will get back to you very soon.`,
+    autre: `Noted, thank you 👍 ${busy ? 'It\'s a very busy period. ' : ''}We're checking availability for your dates and will get back to you very soon.`,
+    es: `Anotado, gracias 👍 ${busy ? 'Es un periodo con mucha demanda. ' : ''}Comprobamos la disponibilidad para sus fechas y le respondemos muy pronto.`,
   }[l];
 }
 
@@ -49,7 +49,7 @@ export function withoutDispo(reply: string, clientText: string, all = clientText
   const l = detectClientLang(clientText || all);
   const kept = reply.split(/(?<=[.!?؟])\s+|\n+/).map(x => x.trim()).filter(x => x && !claimsAvailability(x)).join(' ').trim();
   const good = /[\p{L}]{3,}.*[\p{L}]{3,}.*[\p{L}]{3,}/u.test(kept) && kept.length >= 40 && !claimsAvailability(kept);
-  if (notRental(clientText)) return good ? kept : {
+  if (notRental(clientText) || !rentalAsked(all)) return good ? kept : {
     darija_latin: 'Saha, c\'est noté 👍 Nchoufou w nroddoulek khbar nchallah.', darija_ar: 'صحا، سجلنا 👍 نشوفو ونردولك خبر إن شاء الله.',
     arabe: 'شكرا على رسالتك 👍 سنطلع على طلبك ونعود إليك في أقرب وقت.', fr: 'Merci pour votre message 👍 On regarde votre demande et on revient vers vous très vite.',
     autre: 'Thank you for your message 👍 We\'ll look into your request and get back to you very soon.',

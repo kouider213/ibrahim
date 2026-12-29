@@ -6,7 +6,7 @@
 import { supabase } from './supabase.js';
 import { kvGet, kvSet } from './app-store.js';
 import { effectiveCond, type OfferCond, type TypeConds } from './partner-cond.js';
-import { ORIGIN, agenciesPrompt, agencyOf, carPlace, cleanCond, condDiff, condIsOrigin, condLines, condText, deCity, openAgencies, phoneShow, setAgencyState, type Agency, type Cond, type CondPatch } from './agencies-core.js';
+import { ORIGIN, daysTxt, agenciesPrompt, agencyOf, carPlace, cleanCond, condDiff, condIsOrigin, condLines, condText, deCity, openAgencies, phoneShow, setAgencyState, withPay, type Agency, type Cond, type CondPatch } from './agencies-core.js';
 
 export interface CarRule { name: string; min_age?: number; passport?: boolean; cond?: CondPatch }   // 27/12 : cond = caution, acompte, kilomètres… pour CETTE voiture
 export interface RentalRules { min_age: number; passport: boolean; cars: Record<string, CarRule>; cond?: CondPatch }
@@ -108,8 +108,8 @@ export function applyRules(s: string, age: number, passport: boolean): string {
   return t;
 }
 /** Conditions en vigueur (caution, acompte, durée…) d'une voiture : celles de sa ville, sinon les conditions générales. L'Algérie suit les conditions générales. */
-export const condOf = (a?: Agency | null, r = rules()): Cond => ({ ...ORIGIN, ...(!a || a.country === 'DZ' ? r.cond : {}), ...a?.cond });
-export const condFor = (carId?: string | null, r = rules()): Cond => { const { min_age: _a, passport: _p, name: _n, ...c } = (carId && pcars.get(carId)) || { name: '' }; return { ...condOf(agencyOf(carId), r), ...c, ...(carId ? r.cars[carId]?.cond : {}) }; };
+export const condOf = (a?: Agency | null, r = rules()): Cond => withPay({ ...ORIGIN, ...(!a || a.country === 'DZ' ? r.cond : {}), ...a?.cond });
+export const condFor = (carId?: string | null, r = rules()): Cond => { const { min_age: _a, passport: _p, name: _n, ...c } = (carId && pcars.get(carId)) || { name: '' }; return withPay({ ...condOf(agencyOf(carId), r), ...c, ...(carId ? r.cars[carId]?.cond : {}) }); };
 const carIds = (r: RentalRules): string[] => [...new Set([...Object.keys(r.cars), ...pcars.keys()])];
 /** 27/12 : une voiture au moins demande une caution → on ne dit plus « aucune caution » sans savoir laquelle. */
 export const anyDeposit = (r = rules()): boolean => [null, ...carIds(r)].some(id => condFor(id, r).deposit > 0) || openAgencies().some(a => condOf(a, r).deposit > 0);
@@ -161,7 +161,7 @@ export function exceptionsText(lang: Lang = 'fr', r = rules()): string {
 /** Bloc ajouté aux cerveaux qui répondent aux clients. */
 export function rulesPrompt(): string {
   const r = rules(), x = exceptionsText('fr', r);
-  return `RÈGLE EN VIGUEUR (elle passe avant tout autre texte) : âge minimum ${r.min_age} ans ; passeport ${r.passport ? 'conservé pendant la location' : 'vérifié puis rendu tout de suite'}. UN SEUL conducteur par location, celui du contrat : jamais de deuxième conducteur, même la famille (Kouider 27/12). Voiture rendue PLUS TÔT : les jours non utilisés sont remboursés. Voiture qui ne plaît pas à l'arrivée : on trouve une solution et on la change SEULEMENT si une autre est libre à ce moment-là, sans jamais promettre qu'il y en aura une (Kouider 29/12). PAIEMENT (Kouider 29/12) : l'acompte par virement bancaire instantané, le reste en espèces à l'arrivée à Oran. Carte, chèque, PayPal, tout en virement, paiement en dinars : jamais dire oui ni non, on lui confirme ce point. Annulation avant le départ : aucune règle écrite → on lui confirme ce point.`
+  return `RÈGLE EN VIGUEUR (elle passe avant tout autre texte) : âge minimum ${r.min_age} ans ; passeport ${r.passport ? 'conservé pendant la location' : 'vérifié puis rendu tout de suite'}. UN SEUL conducteur par location, celui du contrat : jamais de deuxième conducteur, même la famille (Kouider 27/12). Voiture rendue PLUS TÔT : les jours non utilisés sont remboursés. Voiture qui ne plaît pas à l'arrivée : on trouve une solution et on la change SEULEMENT si une autre est libre à ce moment-là, sans jamais promettre qu'il y en aura une (Kouider 29/12). PAIEMENT : ${r.cond?.pay === 'free' ? 'le client paie comme il veut, en espèces à l\'arrivée, par virement bancaire instantané, ou un peu des deux ; AUCUN acompte obligatoire. Carte, chèque, PayPal, paiement en dinars' : 'l\'acompte par virement bancaire instantané, le reste en espèces à l\'arrivée à Oran (Kouider 29/12). Carte, chèque, PayPal, tout en virement, paiement en dinars'} : jamais dire oui ni non, on lui confirme ce point. Annulation avant le départ : aucune règle écrite → on lui confirme ce point.`
     + (x ? `\nEXCEPTIONS PAR VOITURE : ${x}. Le client parle d'une de ces voitures → donne SES conditions à elle, pas les générales.${minAgeAny(r) < r.min_age ? ` Un conducteur de ${minAgeAny(r)} à ${r.min_age - 1} ans n'est PAS refusé : il peut louer seulement les voitures qui acceptent son âge (sans jamais promettre qu'elles sont libres). En dessous de ${minAgeAny(r)} ans : refus poli.` : ''}` : '')
     + (condIsOrigin(condFor(null, r)) ? '' : `\nCONDITIONS GÉNÉRALES EN VIGUEUR (elles passent avant tout autre texte) : ${condLines(condFor(null, r)).join(' ')}`)
     + agenciesPrompt(r, id => names.get(id) ?? '', a => condOf(a, r));
@@ -208,7 +208,7 @@ export async function renameCarRule(id: string, name: string): Promise<void> {
   if (r.cars[id] && r.cars[id]!.name !== name) await save({ ...r, cars: { ...r.cars, [id]: { ...r.cars[id]!, name } } });
 }
 
-const NAMES: Record<string, string> = { deposit: 'La caution', advance: 'L\'acompte (0 à 30 jours)', min_days: 'La durée minimum (1 à 60 jours)', km_day: 'Le nombre de kilomètres par jour (0 à 2000)', km_extra: 'Le prix du kilomètre en plus', airport_fee: 'Le prix de l\'aéroport', licence_years: 'L\'ancienneté du permis (0 à 20 ans)', insurance: 'L\'assurance', cur: 'La monnaie' };
+const NAMES: Record<string, string> = { deposit: 'La caution', advance: 'L\'acompte (0 à 30 jours)', min_days: 'La durée minimum (1 à 60 jours)', km_day: 'Le nombre de kilomètres par jour (0 à 2000)', km_extra: 'Le prix du kilomètre en plus', airport_fee: 'Le prix de l\'aéroport', licence_years: 'L\'ancienneté du permis (0 à 20 ans)', insurance: 'L\'assurance', cur: 'La monnaie', pay: 'Le paiement libre' };
 /** Change des conditions ; null ou '' = revenir à la règle du dessus. Valeur impossible → refusée avec son nom, jamais ignorée en silence. */
 export function mergeCond(old: CondPatch, p: Record<string, unknown>): CondPatch {
   const o: Record<string, unknown> = { ...old };
@@ -225,6 +225,7 @@ export function describeRules(r = rules()): string {
 export function condInput(i: Record<string, unknown>): Record<string, unknown> {
   const M: Record<string, string> = { caution: 'deposit', acompte_jours: 'advance', jours_minimum: 'min_days', km_par_jour: 'km_day', prix_km_sup: 'km_extra', prix_aeroport: 'airport_fee', permis_annees: 'licence_years', monnaie: 'cur', condition_en_plus: 'note' }, o: Record<string, unknown> = {};
   for (const [k, f] of Object.entries(M)) if (i[k] != null && i[k] !== '') o[f] = i[k];
+  if (i['paiement'] === 'libre') o['pay'] = 'free'; else if (i['paiement'] === 'acompte') o['pay'] = null;
   const a = { tous_risques: 'full', tiers: 'basic', en_supplement: 'none' }[String(i['assurance'] ?? '')]; if (a) o['insurance'] = a;
   return o;
 }
@@ -232,6 +233,31 @@ export function condInput(i: Record<string, unknown>): Record<string, unknown> {
 function describeCar(c: { id: string; name: string }): string {
   const r = rules(), own = r.cars[c.id];
   return `Conditions de ${c.name}${own ? ' (réglées pour elle)' : pcars.has(c.id) ? ' (celles de son partenaire)' : ' (comme les autres)'} :\n• Âge minimum : ${minAgeFor(c.id)} ans\n• Passeport : ${passportFor(c.id) ? 'gardé pendant la location' : 'vérifié puis rendu tout de suite'}` + condLines(condFor(c.id)).map(l => `\n• ${l}`).join('');
+}
+// ── 29/12 Kouider : « un truc que je peux activer directement via Dzaryx et qui va le changer partout » ──
+/** « active le paiement libre » / « remets l'acompte » / « le paiement libre est activé ? ». Une phrase claire seulement, sinon null (le cerveau a l'outil). */
+export function payOrder(message: string): 'free' | 'normal' | 'see' | null {
+  const m = message.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘]/g, "'").replace(/^(?:ok|oui|dzaryx|allez|bon|vas[- ]y|stp|svp)[\s,:]+/g, '');
+  if (m.length > 110) return null;
+  const libre = /paiements? libres?|(?:payer?|paye(?:nt)?|paient|regler) (?:tout )?comme ils? (?:veu|le veu)|(?:tous|toutes) les (?:moyens de )?(?:paiements?|manieres de payer)/.test(m);
+  if (libre && (/\?\s*$/.test(m) || /^(?:est[- ]ce|c'est quoi|comment|ou en est)/.test(m))) return 'see';
+  if (/\b(?:desactive|coupe|arrete|enleve|annule|stop|plus de)\b.{0,25}paiements? libres?|\b(?:remets?|reactive|active)\b.{0,12}(?:l'acompte|paiement (?:normal|d'avant|avec acompte))/.test(m)) return 'normal';
+  if (libre && /\b(?:pas|jamais|plus tard|bientot|quand)\b/.test(m)) return null;
+  return libre && /\b(?:active|mets?|passe|lance|allume|on accepte|accepte|autorise|peuvent|laisse)\b/.test(m) ? 'free' : null;
+}
+export async function payTurn(message: string): Promise<string | null> {
+  const o = payOrder(message); if (!o) return null;
+  try {
+    if (o !== 'see') await setRules({ cond: { pay: o === 'free' ? 'free' : null } });
+    const on = (await loadRules(true)).cond?.pay === 'free';   // relu dans la base : on ne dit « fait » que si c'est vraiment écrit
+    if (o !== 'see' && on !== (o === 'free')) return '❌ Le changement ne s\'est pas enregistré. Rien n\'a changé, redis-le-moi dans une minute.';
+    const adv = condFor(null).advance;
+    return (o === 'see' ? (on ? '💶 Le paiement libre est ACTIVÉ.' : '💶 Le paiement libre n\'est pas activé.') : on ? '✅ Paiement libre activé partout.' : '✅ Paiement avec acompte remis partout.')
+      + (on ? '\n\nLes clients paient comme ils veulent : en espèces à l\'arrivée, par virement instantané, ou un peu des deux. Plus aucun acompte obligatoire.'
+        : `\n\nLes clients paient ${adv ? `un acompte de ${daysTxt(adv)} de location par virement instantané, et le reste en espèces à l'arrivée à Oran` : 'à l\'arrivée, sans acompte'}.`)
+      + (o === 'see' ? '' : '\n\nÇa change dans : les réponses WhatsApp et TikTok, l\'assistant du site, les textes du site, les nouveaux contrats et bons. Les contrats déjà signés ne bougent pas.')
+      + `\n\nPour ${on ? 'revenir : « remets l\'acompte »' : 'l\'activer : « active le paiement libre »'}.`;
+  } catch (e) { return `❌ Rien n'a changé : ${e instanceof Error ? e.message : String(e)}`; }
 }
 /** Outil conditions_location (Kouider seulement). */
 export async function conditionsTool(input: Record<string, unknown>): Promise<string> {

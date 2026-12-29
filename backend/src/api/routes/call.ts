@@ -360,6 +360,8 @@ router.post('/turn', requireCallerAuth, async (req, res) => {
     if (dec?.reply) { res.json({ text: dec.reply, audio: null }); return; }
     // 26/11 « partage-la au meilleur moment » juste après une pub → publiée/programmée sur TikTok (sinon pris pour le dernier message)
     // 26/12 : « test client » → il joue le client depuis son WhatsApp privé ; « stop test » efface tout
+    const pay = who === 'kouider' && !image && message && !quoted ? await import('../../integrations/rental-rules.js').then(m => m.payTurn(message)).catch(() => null) : null;   // 29/12
+    if (pay) { res.json({ text: pay, audio: null }); return; }
     const ct = who === 'kouider' && !image && message ? await import('../../integrations/client-test.js').then(m => m.testTurn(message)).catch(e => { console.warn('[test client]', e); return null; }) : null;
     if (ct) { res.json({ text: ct, audio: null }); return; }
     const pubRep = routes.pub && !gps && !dec?.reply && who === 'kouider' && channel === 'message' && !image && message

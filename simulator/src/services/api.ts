@@ -1632,7 +1632,7 @@ export interface TiktokGrowth {
 
 // ── AGENCES (19/12) : les villes où on loue. Chaque action renvoie la vue à jour. Compte Kouider seulement.
 /** Conditions d'une location (caution, acompte…). Champ absent = la règle du dessus (pays, puis conditions générales). */
-export interface RentCond { deposit: number; advance: number; min_days: number; km_day: number; km_extra: number; airport_fee: number; insurance: 'full' | 'basic' | 'none'; licence_years: number; cur: 'EUR' | 'DZD'; note: string; note_ar: string; note_en: string; note_es: string }
+export interface RentCond { deposit: number; advance: number; min_days: number; km_day: number; km_extra: number; airport_fee: number; insurance: 'full' | 'basic' | 'none'; licence_years: number; pay?: '' | 'free'; cur: 'EUR' | 'DZD'; note: string; note_ar: string; note_en: string; note_es: string }
 export interface AgencyRule { min_age: number | null; passport: boolean | null; cond: Partial<RentCond> }
 export interface Agency {
   id: string; country: string; country_name: string; city: string; city_ar: string; city_en: string; city_es: string; airport: string; address: string; maps_url: string; whatsapp: string; phone: string; email: string; court: string;

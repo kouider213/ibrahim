@@ -1,3 +1,10 @@
+## 29/12/2026 (soir) — Accueil des clients, message perdu, paiement libre en une phrase
+- **Message client perdu** : quand la discussion était lue avant l'affichage du nouveau message, il restait sans réponse pour toujours (vu sur le numéro de test, possible avec un vrai client). Relu jusqu'à 2 fois, puis pris dans la liste.
+- **Nouveau client** : « Comment on peut vous aider ? », sans parler de location. « Je cherche une voiture » → louer, acheter ou importer ? « C'est pour louer » → une voiture, un appartement, autre chose ? Dates et âge du conducteur seulement quand c'est bien une voiture à louer (5 langues).
+- **Numéro de test** : on lui parle normalement ; un « # » en trop est ignoré, « #aide » n'efface plus le message envoyé juste avant.
+- **Paiement libre** (éteint par défaut) : « active le paiement libre » / « remets l'acompte » / « le paiement libre est activé ? », ou Conditions dans l'app. Réponses clients, assistant du site, site, contrats, bons et messages suivent. Règles d'annulation et acompte des achats de voiture inchangés.
+- Carte, chèque, PayPal, dinars : « on vous confirme », ajouté par le code. « Si j'annule ? » ne reçoit plus « comment payer ».
+
 ## 29/12/2026 (après-midi) — Règles de Kouider pour les clients, vrais problèmes mieux traités
 - **Voiture rendue plus tôt** : les jours non utilisés sont remboursés. **Voiture qui ne plaît pas** : solution, changée seulement si une autre est libre (jamais promis). 5 langues, WhatsApp, TikTok, assistant de nuit, assistant du site.
 - **Paiement** : l'acompte par virement instantané, le reste en espèces à l'arrivée à Oran (5 langues). Les autres moyens ne sont pas annoncés.
