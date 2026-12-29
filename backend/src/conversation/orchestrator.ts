@@ -158,7 +158,7 @@ function getToolLabel(toolName: string): string {
 }
 
 // ── Processeur principal ──────────────────────────────────────────────────────
-/** « ange gardien contact Fatima +32 400000000 si je réponds plus » → { name, number }, sinon null. */
+/** « ange gardien contact Prénom +32 400 00 00 00 si je réponds plus » → { name, number }, sinon null. */
 export function angelContactCommand(msg: string): { name: string; number: string } | null {
   const m = msg.match(/ange\s+gardien\b[^+\d]*?contact\s+(?:d['’]urgence\s+)?(?:c['’]est\s+|:\s*)?([\p{L}][\p{L}' -]{0,30}?)\s*:?\s*((?:\+|00)?\d[\d\s.()\/-]{7,20}\d)/iu);
   return m ? { name: m[1]!.trim(), number: m[2]!.trim() } : null;

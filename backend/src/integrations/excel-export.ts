@@ -21,7 +21,7 @@ const daysIn = (b: { start_date: string; end_date: string; nb_days: number }, fr
   const s = d(b.start_date), e = Math.max(d(b.end_date), s + 1);
   return Math.max(0, Math.round(Math.min(e, d(to) + 1) - Math.max(s, d(from))));
 };
-/** +33600000000 → +33 6 00000000 ; 0600000000 → 0600000000 */
+/** +33600000000 → +33 6 00 00 00 00 ; 0600000000 → 0600 00 00 00 */
 function phone(raw: string): string {
   const d = raw.replace(/\D/g, '');
   if (!d) return '';

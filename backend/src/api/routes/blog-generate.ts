@@ -3,6 +3,7 @@ import { ruleText } from '../../integrations/rental-rules.js';
 // Réutilise les providers LLM (Groq gratuit → OpenAI) déjà configurés.
 // POST /api/blog-generate { topic: string, lang?: 'fr' }
 import { Router } from 'express';
+import { extractBearerToken, identifyMobileActor } from '../../auth/tokens.js';
 
 const router = Router();
 const GROQ_KEY   = process.env['GROQ_API_KEY'];
@@ -35,7 +36,7 @@ async function generate(topic: string): Promise<{ ok: boolean; article?: Article
     { name: 'openai', url: 'https://api.openai.com/v1/chat/completions',      model: 'gpt-4o-mini',            k: OPENAI_KEY },
   ];
 
-  let lastErr = `[keys groq=${!!GROQ_KEY} openai=${!!OPENAI_KEY}]`;
+  let lastErr = '';
   const { default: axios } = await import('axios');
   for (const p of providers) {
     if (!p.k) continue;
@@ -58,6 +59,9 @@ async function generate(topic: string): Promise<{ ok: boolean; article?: Article
 }
 
 router.post('/', async (req, res) => {
+  // 29/12 : réservé au site connecté en admin (jeton interne) ou à l'app. Avant, un inconnu pouvait faire écrire l'IA sur nos quotas.
+  const tok = process.env['INTERNAL_API_TOKEN'], bearer = extractBearerToken(req);
+  if (!(tok && req.headers['x-internal-token'] === tok) && !(bearer && identifyMobileActor(bearer))) { res.status(401).json({ error: 'non autorisé' }); return; }
   const { topic } = req.body as { topic?: string };
   if (!topic || typeof topic !== 'string' || topic.trim().length < 3) {
     res.status(400).json({ error: 'topic requis' }); return;

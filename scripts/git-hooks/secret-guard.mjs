@@ -97,6 +97,14 @@ export function scan(lines, files, { secrets, med }, alreadyTracked = () => fals
       const m = text.match(re);
       if (m && !isTracked(m[0])) issues.push(`${at} : ${label}`);
     }
+    if (!/node_modules|package-lock/.test(file)) {   // 29/12 : numéros et adresses de vraies personnes (repo public). Exemples admis : numéros à zéros / 1234567, adresses @test, FIK.
+      const mail = text.match(/[\w.+-]+@(?:gmail|outlook|hotmail|yahoo|live|icloud)\.[a-z]+/i);
+      if (mail && !/^(fikconciergerie|test|exemple|example)@/i.test(mail[0])) issues.push(`${at} : adresse e-mail d'une personne`);
+      for (const m of text.matchAll(/(?<![\w+])(?:(?:\+|00)(?:33|32|213|34)[ .]?\d(?:[ .]?\d){7,8}|0[567](?:[ .]?\d{2}){4})(?!\d)/g)) {
+        const d = m[0].replace(/\D/g, '');
+        if (!/32466311469$|0000|123456|112233|223344|001122|(\d)\1{4}/.test(d)) { issues.push(`${at} : numéro de téléphone d'une personne`); break; }
+      }
+    }
     if (medRe && medRe.test(norm(text))) issues.push(`${at} : nom privé (PRIVATE_MED_TERMS) — donnée de santé, repo public`);
   }
   return [...new Set(issues)];

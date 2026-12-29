@@ -32,6 +32,8 @@ export interface CFacts {
 export interface Client {
   id: string; name: string; names: string[]; phones: string[]; tt: string[]; chats: string[]; emails: string[];
   first: number; last: number; msgs: CMsg[]; facts: CFacts; factsAt: number; promises: CPromise[];
+  /** Numéros écrits dans un message : JAMAIS une preuve d'identité (n'importe qui peut taper celui d'un autre). */
+  said?: string[];
   face?: { at: string; n: number }; passport?: { number?: string; expiry?: string; birth?: string; nationality?: string };
 }
 interface Idx { id: string; name: string; names: string[]; phones: string[]; tt: string[]; chats: string[]; last: number; n: number; face?: boolean }
@@ -129,18 +131,15 @@ export function remember(ch: Ch, chat: string, dir: 'in' | 'out', text: string, 
   if (!chat || !t || /^fik[_ ]?conciergerie$/i.test(chat.trim())) return Promise.resolve();
   return serial(async () => {
     const r = await resolve(ch, chat); if (!r) return;
-    let { c } = r; const { idx } = r;
+    const { c, idx } = r;
     if (c.msgs.some(m => m.dir === dir && m.text === t.slice(0, 1500) && Math.abs(m.at - at) < 10 * 60_000)) return;
     if (!c.msgs.length) { c.first = at; c.last = at; }   // fiche neuve : la vraie date du message, pas « maintenant »
     c.msgs.push({ at, ch, dir, text: t.slice(0, 1500) });
     c.last = Math.max(c.last, at); c.first = c.first ? Math.min(c.first, at) : at;
     if (dir === 'in') {
-      // Numéro / email donnés dans le message (souvent sur TikTok : « mon WhatsApp 06… ») → même personne que la fiche WhatsApp
-      for (const p of t.match(PHONE_IN_TEXT) ?? []) {
-        const other = matchIdx(idx, { phone: p });
-        if (other && other.id !== c.id) { const o = await loadClient(other.id); if (o) c = await merge(o, c, idx); }
-        addU(c.phones, p.replace(/[^\d+]/g, ''));
-      }
+      // 29/12 vie privée : un numéro tapé dans un message n'ouvre plus la fiche de son propriétaire (avant : les deux fiches étaient réunies).
+      // Il est gardé à part, montré à Kouider, qui peut réunir les fiches lui-même (action « fusionne »).
+      for (const p of t.match(PHONE_IN_TEXT) ?? []) if (!c.phones.some(x => phoneKey(x) === phoneKey(p))) addU(c.said ??= [], p.replace(/[^\d+]/g, ''));
       for (const e of t.match(EMAIL_IN_TEXT) ?? []) addU(c.emails, e.toLowerCase());
       // Refus clair → retenu tout de suite (le tri IA de la nuit précise ensuite ce qui a été refusé)
       if (REFUSE_RE.test(t)) {
@@ -307,7 +306,14 @@ export async function clientMemoryContext(ch: Ch, chat: string, shownMsgs = 12, 
     const f = c.facts, line = (m: CMsg) => `[${dfr(m.at)} ${m.ch === 'tt' ? 'TikTok' : m.ch === 'wa' ? 'WhatsApp' : m.ch}] ${m.dir === 'in' ? 'Client' : 'FIK'} : ${m.text.slice(0, 260)}`;
     const hasFacts = !!(f.summary || f.refused?.length || f.quoted?.length || f.family?.length || f.prefs?.length || f.notes?.length || f.flags?.length);
     if (!bks.length && !earlierTalk && !hasFacts && !c.promises.some(p => !p.done)) return '';
-    const B = await import('./client-brief.js'), brief = B.briefOf(c, bks), verified = ch === 'wa' && (isPhoneChat(chat) || bks.length > 0);
+    const B = await import('./client-brief.js'), verified = ch === 'wa' && (isPhoneChat(chat) || bks.length > 0);
+    // 29/12 : TikTok = un pseudo que n'importe qui peut prendre. Rien de sa fiche ne sort (nom, notes, proches, locations, messages WhatsApp) : la discussion ouverte suffit.
+    if (ch === 'tt') {
+      const L = ['🧠 Pseudo déjà vu sur TikTok, identité NON prouvée : ne dis jamais son nom, ses dates, sa voiture, son paiement ni rien d\'une ancienne discussion. Pour parler d\'une réservation, demande-lui son numéro de réservation.'];
+      if (c.msgs.every(m => m.ch === 'tt')) { if (c.facts.lang) L.push(`🗣️ Langue : ${c.facts.lang}`); if (c.facts.refused?.length) L.push(`⛔ Il a REFUSÉ — ne le repropose JAMAIS : ${c.facts.refused.slice(-3).join(' ; ')}`); }
+      return L.join('\n');
+    }
+    const brief = B.briefOf(c, bks);
     const L: string[] = [`🧠 MÉMOIRE CLIENT — on CONNAÎT déjà cette personne (${c.name}${c.names.length > 1 ? `, aussi « ${c.names.filter(n => n !== c.name).slice(0, 2).join(' », « ')} »` : ''}). ${c.first ? `Premier contact le ${dfr(c.first)}.` : ''}`,
       'RÈGLES : ne repars JAMAIS de zéro, ne te re-présente pas, ne redemande pas ce qu\'il a déjà donné (dates, âge, papiers, nom), parle-lui comme quelqu\'un qu\'on connaît (sans en faire trop), reste cohérent avec ce qu\'on lui a déjà dit. Ne cite pas cette fiche telle quelle au client.'];
     const where = B.briefText(brief, verified); if (where) L.push(where);
@@ -339,7 +345,8 @@ export async function clientMemoryContext(ch: Ch, chat: string, shownMsgs = 12, 
 export async function clientBrief(ch: Ch, chat: string): Promise<import('./client-brief.js').Brief | null> {
   try {
     const r = await resolve(ch, chat, false); if (!r) return null;
-    return (await import('./client-brief.js')).briefOf(r.c, await bookingsOf(r.c).catch(() => [] as Bk[]));
+    if (ch === 'tt' && r.c.msgs.some(m => m.ch !== 'tt')) return null;   // pseudo TikTok ≠ preuve d'identité
+    return (await import('./client-brief.js')).briefOf(r.c, ch === 'tt' ? [] : await bookingsOf(r.c).catch(() => [] as Bk[]));
   } catch { return null; }
 }
 /** Son vrai nom, si la discussion n'affiche qu'un numéro. '' sinon. */
@@ -501,6 +508,7 @@ export async function clientCard(c: Client, withMsgs = 15): Promise<string> {
   const f = c.facts;
   const L: string[] = [`👤 ${c.name}${c.names.length > 1 ? ` (aussi : ${c.names.filter(n => n !== c.name).join(', ')})` : ''}`];
   if (c.phones.length) L.push(`📞 ${c.phones.join(' · ')}`);
+  if (c.said?.length) L.push(`📱 A écrit ce numéro (pas vérifié) : ${c.said.slice(-3).join(' · ')}`);
   if (c.tt.length) L.push(`🎵 TikTok : ${c.tt.join(', ')}`);
   if (c.emails.length) L.push(`✉️ ${c.emails.join(', ')}`);
   L.push(c.first ? `🗓️ 1er message ${dfr(c.first)} · dernier ${dfr(c.last)} · ${c.msgs.length} message(s) gardé(s)` : '🗓️ Aucun message gardé (connu par ses réservations / papiers).');
@@ -649,6 +657,12 @@ export async function priorHumanContact(ch: Ch, chat: string, isBot: (text: stri
     if (human.length) return `FIK lui a déjà répondu (${human.length} message${human.length > 1 ? 's' : ''}, dès le ${dfr(human[0]!.at)})`;
     const bks = (await bookingsOf(c).catch(() => [] as Bk[])).filter(REAL_BK);
     if (bks.length) return `déjà client (${bks.length} location${bks.length > 1 ? 's' : ''})`;
+    // il écrit le numéro d'un client connu : c'est peut-être lui, peut-être pas → Kouider décide, Dzaryx ne répond pas seul
+    for (const p of c.said ?? []) {
+      const k = phoneKey(p); if (!k) continue;
+      if (r.idx.some(x => x.id !== c.id && x.phones.some(y => phoneKey(y) === k))) return 'il a écrit le numéro d\'un client connu (à vérifier)';
+      if ((await bookingsOf({ ...c, phones: [p], names: [] }).catch(() => [] as Bk[])).length) return 'il a écrit le numéro d\'un client connu (à vérifier)';
+    }
     return '';
   } catch { return ''; }
 }

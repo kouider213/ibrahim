@@ -126,7 +126,7 @@ Note: content=[binary] in old records (written before fix 2150911). execute_code
   {"id":"186b37e6","content":"Kouider préfère recevoir les paiements des réservations en espèces.","category":"preference","created_at":"2026-05-11T06:56:01"},
   {"id":"7d115e3e","content":"Rappel le 31 mai 2026 à 18h : préparer tout pour l'anniversaire du fils...","category":"personal","created_at":"2026-05-10T13:25:31"},
   {"id":"ece7b00e","content":"autolux-location est déployé sur VERCEL — pas Netlify...","category":"rule","created_at":"2026-05-09T12:09:25"},
-  {"id":"6de98f4b","content":"Mohamed ClientM (+33600000000) a annulé le Berlingo...","category":"business","created_at":"2026-05-08T10:05:51"}
+  {"id":"6de98f4b","content":"[client] ([numéro]) a annulé le Berlingo...","category":"business","created_at":"2026-05-08T10:05:51"}
 ]
 ```
 

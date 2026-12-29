@@ -110,5 +110,5 @@ L'assistant comprend le français, l'arabe et l'anglais. Il gère les réservati
 | Backend API | Railway (auto-deploy sur push main) |
 | Base de données | Supabase |
 | Cache / Queue | Upstash Redis |
-| Telegram Bot | perso@gmail.com |
+| Telegram Bot | [adresse perso] |
 | Mobile PWA | déployé séparément |

@@ -180,8 +180,8 @@ router.get('/:token/contrat', async (req, res) => {
   const c = await loadContract(token);
   if (!c) { res.status(404).send('<h2>Lien invalide.</h2>'); return; }
   const d = c.row.details ?? {};
-  const passUrl = await relinkText(String(d['passport_url'] ?? ''));
-  const permUrl = await relinkText(String(d['permit_url'] ?? ''));
+  // 29/12 : un lien se transfère → jamais la photo du passeport ou du permis sur le contrat (visible dans l'admin et l'app, connecté)
+  const permUrl = Boolean(d['permit_url']);
   const signed  = c.row.status === 'signed';
 
   const rows = [['Locataire', c.row.client_name ?? '—'], ...detailRows(c)];
@@ -222,10 +222,6 @@ router.get('/:token/contrat', async (req, res) => {
     <div class="ok">☑ Conditions de location acceptées</div>
     <div class="ok">☑ Passeport reçu${permUrl ? ' &nbsp; ☑ Permis reçu' : ''}</div>
     <div class="meta">Validé électroniquement le ${fmtDate(c.row.signed_at)} par ${esc(c.row.client_name)}. Horodaté et conservé comme preuve.</div>
-    <div class="docs">
-      ${passUrl ? `<figure><img src="${esc(passUrl)}" alt="passeport"/><figcaption>Passeport</figcaption></figure>` : ''}
-      ${permUrl ? `<figure><img src="${esc(permUrl)}" alt="permis"/><figcaption>Permis</figcaption></figure>` : ''}
-    </div>
   </div>` : `
   <div class="sign"><div class="lbl">Signature / validation du locataire</div><div class="line"></div></div>`}
   <div class="foot">${esc(c.coName ?? 'Fik Conciergerie')} — ${carPlace('Oran, Algérie', c.carId)}${c.legal ? ` · ${esc(c.legal)}` : ''} · Document généré automatiquement</div>
@@ -243,12 +239,7 @@ router.get('/:token/pdf', async (req, res) => {
   if (!c) { res.status(404).send('Lien invalide.'); return; }
   const d = c.row.details ?? {};
 
-  const { default: axios } = await import('axios');
-  const fetchImg = async (u: string): Promise<Buffer | null> => {
-    if (!u) return null;
-    try { const r = await axios.get(u, { responseType: 'arraybuffer', timeout: 15_000 }); return Buffer.from(r.data as ArrayBuffer); } catch { return null; }
-  };
-  const [passImg, permImg, logoImg] = await Promise.all([fetchImg(String(d['passport_url'] ?? '')), fetchImg(String(d['permit_url'] ?? '')), getLogo()]);
+  const permImg = Boolean(d['permit_url']), logoImg = await getLogo();   // 29/12 : aucune photo de pièce d'identité dans un PDF ouvert par lien
 
   const { default: PDFDocument } = await import('pdfkit');
   const doc = new PDFDocument({ size: 'A4', margin: 50 });
@@ -336,13 +327,6 @@ router.get('/:token/pdf', async (req, res) => {
     doc.text('•  Conditions de location acceptées', M, y); y = doc.y + 3;
     doc.text('•  Passeport reçu' + (permImg ? '          •  Permis reçu' : ''), M, y); y = doc.y + 5;
     doc.fillColor(GREY).font('Helvetica').fontSize(8).text(`Validé électroniquement le ${fmtDate(c.row.signed_at)} par ${c.row.client_name ?? ''}. Horodaté et conservé comme preuve.`, M, y, { width: CW }); y = doc.y + 12;
-    if (passImg || permImg) {
-      if (y > 640) { doc.addPage(); doc.rect(0, 0, 595, 6).fill(GOLD); y = 50; }
-      const iy = y;
-      if (passImg) { try { doc.image(passImg, M, iy, { fit: [235, 150] }); doc.fillColor(GREY).font('Helvetica').fontSize(8).text('Passeport', M, iy + 153); } catch { /* format */ } }
-      if (permImg) { try { doc.image(permImg, M + 250, iy, { fit: [235, 150] }); doc.fillColor(GREY).font('Helvetica').fontSize(8).text('Permis', M + 250, iy + 153); } catch { /* ignore */ } }
-      y = iy + 172;
-    }
   }
 
   // ── Pied de page ──

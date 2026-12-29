@@ -310,7 +310,7 @@ export async function buildContext(
       ).join('\n')}`
     : '';
 
-  // Agenda perso Kouider (perso@gmail.com) — Kouider uniquement
+  // Agenda perso Kouider — Kouider uniquement
   const personalCalendarText = (personalCalendarEvents as any[]).length > 0
     ? `\n\nAGENDA PERSO KOUIDER (${(personalCalendarEvents as any[]).length} événements privés):\n${(personalCalendarEvents as any[]).slice(0, 7).map((e: any) =>
         `- ${e.summary} → ${e.start?.dateTime?.slice(0, 16).replace('T', ' ') ?? e.start?.date ?? '?'}`

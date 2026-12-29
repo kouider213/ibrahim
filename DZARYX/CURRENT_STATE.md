@@ -192,7 +192,7 @@ Numéro affiché (`site_settings.whatsapp`) et compte relié (`kv wa:web:number`
   Railway (api.github.com/repos/kouider213/ibrahim/commits/<sha>/status).
 
 ## ⚡ Session 2026-10-13 — Appels Telegram + appels automatiques
-- **Appels réels via Telegram** : userbot `tgcall/` (pm2 `dzaryx-tg`, compte Dzaryx +32400000000) ↔ Kouider @lebsnus, 2 sens OK. Tour ≈ 3-4 s (STT Groq fr, `/api/call/turn` en flux). Darija abandonnée, Houari pas concerné.
+- **Appels réels via Telegram** : userbot `tgcall/` (pm2 `dzaryx-tg`, compte Dzaryx [numéro]) ↔ Kouider @lebsnus, 2 sens OK. Tour ≈ 3-4 s (STT Groq fr, `/api/call/turn` en flux). Darija abandonnée, Houari pas concerné.
 - **Appels automatiques** (`notifications/auto-call.ts`, `queue/jobs/call-jobs.ts`) — UNIQUEMENT : récap 10h Bruxelles chaque jour, réponse à un mail (boîte PRO fikconciergerie@ seulement — JAMAIS la perso perso@, envois via contact@), nouvelle réservation site/WhatsApp, acompte annoncé, retard de retour, impayé urgent. 8h-22h Bruxelles (nuit → groupé à 8h), 10 min mini entre appels, max 8/jour, `app_kv autocall:off`=1 coupe tout, `AUTOCALL_DRY_RUN=1` pour tester.
 - **Dans l'appel (2026-10-13 soir)** : réponses rapides client/dépenses/vidange, dictée dépense/km/vidange en 2 s (après « oui »), « avant tout, j'ai des choses pour toi » quand Kouider appelle, lien WhatsApp client envoyé sur Telegram, mode interprète ; + réservation / paiement / devis / agenda / rappel dictés en 1-2 s. À tester en vrai appel.
 - **Dans l'appel (suite)** : modifier / annuler une réservation, répondre à un mail (boîte pro), contrat à signer (lien WhatsApp), papiers des voitures (`set_car_papers`, appel 7 j avant l'échéance). ⚠️ Aucune date d'assurance / CT / vignette encore en base : Kouider doit les dicter.
@@ -488,7 +488,7 @@ Commit : `fd6352b` (ibrahim)
 - ✅ `autolux-location` : PUBLIC → **PRIVÉ** (API GitHub PATCH)
 - ✅ `ibrahim` : PUBLIC → **PRIVÉ** (API GitHub PATCH)
 - ✅ Token exposé `ghp_d8Vch… (révoqué 2026-10-13)...` supprimé de l'URL git remote ibrahim
-- ✅ `LICENSE` ajouté dans les deux repos : "All Rights Reserved — Fik Conciergerie — Oran, Algeria — perso@gmail.com"
+- ✅ `LICENSE` ajouté dans les deux repos : "All Rights Reserved — Fik Conciergerie — Oran, Algeria — [adresse perso]"
 - ✅ Watermark `DZX-FK-OAN-2024-K7X9M2Q1` dans `tool-executor.ts` (preuve antériorité)
 - ⚠️ **À FAIRE** : Révoquer token sur github.com/settings/tokens
 

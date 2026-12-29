@@ -364,7 +364,7 @@ export async function flashOffers(maxPerCar = 4): Promise<{ text: string; count:
       const pk = phoneKey(b.client_phone);
       if (!pk || used.has(pk) || upcoming.has(pk)) continue;
       if (b.car_id !== car.id && (!cat || catOf.get(b.car_id) !== cat)) continue;
-      const first = titleCase(b.client_name.trim());   // nom complet : « ClientD » = nom de famille d'abord
+      const first = titleCase(b.client_name.trim());   // nom complet : « Nom Prénom » = nom de famille d'abord
       const link = waLink(b.client_phone, flashText(first, car.name, price, b.client_lang ?? 'fr'));
       if (!link) continue;
       used.add(pk);

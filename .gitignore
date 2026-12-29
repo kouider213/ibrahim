@@ -19,3 +19,4 @@ pubmg/zitoun/ep*/out/
 pubmg/zitoun/ep*/*.mp4
 pubmg/zitoun/ep*/*.wav
 pubmg/zitoun/__pycache__/
+backend/dist-test/

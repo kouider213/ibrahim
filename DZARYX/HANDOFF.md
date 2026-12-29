@@ -305,7 +305,7 @@ memory_facts     ← mémoire long terme Dzaryx (user_id='kouider' ou 'houari')
 
 ## Contacts
 
-- **Propriétaire** : Kouider (perso@gmail.com) — Belgique + Oran
+- **Propriétaire** : Kouider ([adresse perso]) — Belgique + Oran
 - **Associé** : Houari — gère les voitures physiquement à Oran
 - **Repo GitHub** : `kouider213/ibrahim`
 - **Railway** : compte Kouider

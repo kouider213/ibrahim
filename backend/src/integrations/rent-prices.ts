@@ -43,6 +43,18 @@ const S: Record<L, { day: string; one: (l: string) => string; many: (n: string, 
 };
 /** « 5 jours » écrit par le client. */
 export const daysIn = (t: string): number => { const n = Number(/(?<![\d.,])(\d{1,2})\s*(?:jours?|jrs?|days?|d[ií]as?|nhar|yam|youm|أيام|ايام|يوم)(?!\p{L})/iu.exec(t)?.[1] ?? 0); return n <= 60 ? n : 0; };
+/** « la moins chère ? », « le prix le plus bas ? » */
+export const ASKS_CHEAPEST = /(?:la |le |les |plus )moins ch[eèé]r|prix (?:le |les )?plus bas|cheapest|lowest price|m[áa]s barat|\brkhis|\brkhiss|\brkhissa|ar?khass|رخيص|أرخص|الأرخص/iu;
+/** Prix le plus bas du site, jamais un nom de voiture (on ne dit pas qu'elle est libre). '' si les prix ne sont pas lus. */
+export function cheapestLine(lang: string, text = ''): string {
+  const all = rates.map(r => r.price); if (!all.length) return '';
+  const a = Math.min(...all), d = daysIn(text), t = d > 1 ? a * d : 0;
+  if (lang === 'en') return `Our lowest price is ${a} € per day${t ? `, so ${t} € for ${d} days` : ''}.`;
+  if (lang === 'es') return `Nuestro precio más bajo es de ${a} € al día${t ? `, es decir, ${t} € por ${d} días` : ''}.`;
+  if (lang === 'darija_latin') return `Arkhas prix 3andna ${a} € f nhar${t ? `, ya3ni ${t} € l ${d} jours` : ''}.`;
+  if (lang === 'darija_ar' || lang === 'arabe') return `أرخص سعر عندنا ${a} € لليوم${t ? `، يعني ${t} € لـ ${d} أيام` : ''}.`;
+  return lang === 'autre' ? `Our lowest price is ${a} € per day.` : `Notre prix le plus bas est de ${a} € par jour${t ? `, soit ${t} € pour ${d} jours` : ''}.`;
+}
 /** Phrase de prix, dans sa langue. `days` : le total avec (une seule voiture, ou le même prix). */
 export function priceLine(lang: string, text = '', days = 0): string {
   const s = S[lang === 'fr' || lang === 'en' || lang === 'es' ? lang : lang === 'darija_latin' ? 'dz' : lang === 'darija_ar' || lang === 'arabe' ? 'ar' : lang === 'autre' ? 'en' : 'fr'];

@@ -18,6 +18,19 @@ async function siteKey(): Promise<string | null> {
   }
   return null;
 }
+/** 29/12 : le site ne doit rien donner à qui tape un joker, un nom d'utilisateur ou le téléphone de quelqu'un d'autre. */
+export async function siteLeaks(post: (path: string, body: unknown) => Promise<{ status: number; json: Record<string, unknown> | null }>): Promise<string[]> {
+  const bad: string[] = [], has = (v: unknown) => (Array.isArray(v) ? v.length > 0 : !!v);
+  const t = async (label: string, path: string, body: unknown, leak: (j: Record<string, unknown>) => boolean) => { const r = await post(path, body).catch(() => null); if (r?.status === 200 && r.json && leak(r.json)) bad.push(label); };
+  await Promise.all([
+    t('dossiers ouverts par un joker', '/api/dossier', { query: '%@%', name: '%' }, j => has(j['dossier'])),
+    t('importations ouvertes par un joker', '/api/import-order', { query: '%@%', name: '%' }, j => has(j['order'])),
+    t('réservations ouvertes par un joker', '/api/my-bookings', { query: '%@%', name: '%' }, j => has(j['bookings']) || has(j['stays'])),
+    t('e-mail admin donné par son nom', '/api/resolve-login', { identifier: 'kouider' }, j => has(j['email'])),
+    t('fausse alerte acceptée', '/api/notify-dzaryx', { type: 'controle_verrou', data: {} }, j => !j['skipped']),
+  ]);
+  return bad;
+}
 const PRIVATE_COLUMNS: Array<[string, string]> = [['cars', 'base_price'], ['cars', 'houari_base_price'], ['cars', 'maintenance_note']];
 export async function privacyCheck(): Promise<{ ok: boolean; info: string }> {
   const { data: buckets, error } = await supabase.storage.listBuckets(); if (error) return { ok: false, info: `dossiers illisibles : ${error.message}` };
@@ -26,6 +39,7 @@ export async function privacyCheck(): Promise<{ ok: boolean; info: string }> {
   const { data: st } = await supabase.from('site_settings').select('content').eq('id', 1).single();
   const pub = (st?.content ?? {}) as { profit?: unknown; company?: { rib?: string } };
   if (pub.profit || pub.company?.rib) bad.push('réglages du site (bénéfices ou RIB)');
+  bad.push(...await siteLeaks(async (p, b) => { const r = await fetch(SITE + p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b), signal: AbortSignal.timeout(15_000) }); return { status: r.status, json: await r.json().catch(() => null) as Record<string, unknown> | null }; }));
   const base = env.SUPABASE_URL, k = env.SUPABASE_SERVICE_KEY;
   const api = await (await get(`${base}/rest/v1/`, { apikey: k, Authorization: `Bearer ${k}` })).json() as { paths?: Record<string, unknown> };
   const tables = Object.keys(api.paths ?? {}).filter(p => p !== '/' && !p.startsWith('/rpc/')).map(p => p.slice(1));

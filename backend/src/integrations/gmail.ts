@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { createHmac, timingSafeEqual } from 'crypto';
 import { seal, openToken } from './private-files.js';
 import { supabase } from './supabase.js';
 import { env } from '../config/env.js';
@@ -23,7 +24,7 @@ export const GMAIL_STATE_PREFIX = 'gmail:';
 export type GmailAccount = 'perso' | 'pro';
 
 export function gmailAddress(account: GmailAccount): string {
-  return account === 'pro' ? 'fikconciergerie@gmail.com' : (env.PERSONAL_GCAL_ID ?? 'perso@gmail.com');
+  return account === 'pro' ? 'fikconciergerie@gmail.com' : (env.PERSONAL_GCAL_ID ?? 'fikconciergerie@gmail.com');
 }
 
 const tokenKey = (address: string) => `${GMAIL_STATE_PREFIX}${address.toLowerCase()}`;
@@ -43,7 +44,17 @@ export function getGmailAuthUrl(account: GmailAccount): string {
 
 /** Lien court et fixe (redirige vers Google) — les LLM recopient mal la longue URL OAuth. */
 export function getGmailConnectLink(): string {
-  return REDIRECT_URI().replace(/\/callback$/, '/gmail-connect');
+  return googleConnectUrl('gmail-connect');
+}
+/** 29/12 : le lien porte une clé courte, valable 7 jours. Sans elle, un inconnu pouvait brancher SON compte Google sur Dzaryx. */
+const connectSig = (exp: string) => createHmac('sha256', `connect:${env.GOOGLE_CLIENT_SECRET ?? ''}`).update(exp).digest('hex').slice(0, 20);
+export function googleConnectUrl(which: 'gmail-connect' | 'gsc-connect', now = Date.now()): string {
+  const exp = Math.floor(now / 3_600_000 + 24 * 7).toString(36);
+  return `${REDIRECT_URI().replace(/\/callback$/, `/${which}`)}?k=${exp}-${connectSig(exp)}`;
+}
+export function connectKeyOk(k: unknown, now = Date.now()): boolean {
+  const [exp = '', sig = ''] = String(k ?? '').split('-'), want = connectSig(exp);
+  return !!env.GOOGLE_CLIENT_SECRET && sig.length === want.length && timingSafeEqual(Buffer.from(sig), Buffer.from(want)) && parseInt(exp, 36) * 3_600_000 > now;
 }
 
 /** Échange le code OAuth ; retourne l'adresse réellement connectée, ou null. */

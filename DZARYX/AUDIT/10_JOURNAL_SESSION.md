@@ -195,7 +195,7 @@ tous OPTIONNELS** (Kouider a explicitement exclu le Play Store pour l'instant) :
 
 ### 2026-06-17 (feat) — Scan passeport rattaché auto à la réservation ⭐⭐
 > Backend `ibrahim` (`257ad3d`, Railway).
-- `scanIdentity` : après OCR d'une pièce, écrit `client_passport` + `passport_expiry` sur la résa du client (match nom flexible, gère ordre prénom/nom inversé "MORALD ClientB" vs "ClientB Morald"). Message "🔗 Passeport rattaché à la réservation".
+- `scanIdentity` : après OCR d'une pièce, écrit `client_passport` + `passport_expiry` sur la résa du client (match nom flexible, gère ordre prénom/nom inversé "NOM PRÉNOM" vs "Prénom Nom"). Message "🔗 Passeport rattaché à la réservation".
 - Bug latent corrigé : `scanIdentity` stockait `type` en FRANÇAIS ('passeport'/'permis') alors que tout le reste + la récup attendent l'ANGLAIS ('passport'/'license') → normalisé. (Cause probable d'échecs de récup par type.)
 
 ### 2026-06-17 (fix) — Récup passeport : fallback sur le n° de la résa ⭐
@@ -213,7 +213,7 @@ tous OPTIONNELS** (Kouider a explicitement exclu le Play Store pour l'instant) :
 ### 2026-06-17 (fix) — CA identique entre écrans + Mohamed nb_days + tests ⭐⭐
 > Simulateur (`5c06086`, SW v101). Suite vérif chiffres Kouider.
 - **Incohérence vue** : écran CA (Finances) = 4.4k€ vs écran Réservations = 6.2k€. **Cause** : BookingsScreen sommait `final_price` de TOUTES les résas (REJECTED + tests inclus) ; Finances ne compte que CONFIRMED/COMPLETED/ACTIVE. **Fix** : BookingsScreen exclut les REJETÉES du CA + marge → même définition partout.
-- **Bug introduit par le passage "jours inclus"** : Mohamed ClientM a `nb_days=null` → fallback inclus = 10j×50 = 500€ au lieu des 450€ facturés (9j). 🛑 SQL Kouider : `update bookings set nb_days=9 where client_name='Mohamed ClientM' and start_date='2026-05-08'`.
+- **Bug introduit par le passage "jours inclus"** : [client] a `nb_days=null` → fallback inclus = 10j×50 = 500€ au lieu des 450€ facturés (9j). 🛑 SQL Kouider : `update bookings set nb_days=9 where client_name='[client]' and start_date='2026-05-08'`.
 - **3 résas test REJECTED** (client "Kouider" : i10 50€, Clio4 70€, Jumpy 1705€) → polluent la liste. 🛑 SQL Kouider (optionnel) : `delete from bookings where status='REJECTED' and client_name ilike 'Kouider%'`.
 - Après ces 2 SQL : CA = 4.35k identique sur Finances ET Réservations ; marge ≈ 486€ = profit annuel.
 
@@ -382,7 +382,7 @@ avec email, créés >2j (`LEAD_FOLLOWUP_DAYS`), jamais relancés. `leadFollowUpE
 - Fix loupe barre suivi : `input-dark` force `px-4` qui écrasait `pl-11` → padding **inline** (priorité). À retenir.
 
 **🛑 Actions Kouider** : Supabase → Auth → URL Configuration : Site URL + Redirect URL `…/reset-password` (sinon reset KO).
-Changer emails login (Kouider→perso2@gmail.com via /admin/equipe) + mettre usernames. Nettoyer données test.
+Changer emails login (Kouider→[adresse perso] via /admin/equipe) + mettre usernames. Nettoyer données test.
 **Vérité dite** : mots de passe chiffrés, non lisibles même par super admin (réinit possible). Login username = mapping interne.
 
 ### 2026-06-13 (nuit 3) — Packs dans le suivi + re-réservation pré-remplie + notifs Telegram autonomes ⭐⭐
@@ -508,7 +508,7 @@ Ouedkniss/réseaux. Le ranking = GBP + avis + NAP + temps, PAS du code. Chargily
    policy INSERT → pas de SELECT → RLS refuse la lecture même à l'admin. Ajouté select/update/delete `authenticated`.
 3. **"Envoyer à tous" ne faisait rien** (`1ce3151`) : `window.confirm()` est **bloqué dans le WebView mobile** →
    renvoie false → sortait sans envoyer. Remplacé par confirmation intégrée Confirmer/Annuler. + champ "email de test"
-   (défaut `perso2@gmail.com`, l'email de login `kouider@autolux.dz` est bidon).
+   (défaut `[adresse perso]`, l'email de login `kouider@autolux.dz` est bidon).
 4. **Diagnostic** (`b3dfa58`, `be91a2d`) : `sendEmail` remonte la vraie cause (Resend/domaine), bandeau résultat
    permanent à l'écran (le toast disparaissait trop vite sur mobile).
 

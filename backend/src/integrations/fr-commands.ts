@@ -183,7 +183,7 @@ async function agendaAnything(raw: string): Promise<Direct | null> {
       const allDay = !a.time && !b.time;
       const start = allDay ? a.date : `${a.date}T${a.time ?? '09:00'}:00`;
       const end = allDay ? addDays(b.date, 1) : `${b.date}T${b.time ?? '18:00'}:00`;
-      // 22/11 : renvoyé après un 1er essai raté (17:36 « 📅 À l'agenda FIK : « 🚗 i10 — ClientD »… » 1 h) → 2 événements.
+      // 22/11 : renvoyé après un 1er essai raté (17:36 « 📅 À l'agenda FIK : « 🚗 i10 — Nom Prénom »… » 1 h) → 2 événements.
       // Même titre (entre « ») le même 1er jour = le même RDV : l'ancien est remplacé, pas doublé.
       const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').toLowerCase().trim();
       let replaced = 0;

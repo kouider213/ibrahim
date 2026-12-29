@@ -371,7 +371,7 @@ export function aliasToolInput(name: string, input: Record<string, unknown>): Re
   return out;
 }
 
-/** Nom de client tolérant (07/11 « Djilali » → résa « Djillali ClientH ») : lettres doublées / en plus ignorées → motif ilike %d%j%i%l%a%l%i%. */
+/** Nom de client tolérant (07/11 « Djilali » → résa « Djillali Exemple ») : lettres doublées / en plus ignorées → motif ilike %d%j%i%l%a%l%i%. */
 function fuzzyNamePattern(who: string): string | null {
   const letters = who.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z ]/g, '').replace(/(.)\1+/g, '$1').trim();
   if (letters.replace(/ /g, '').length < 4) return null;
@@ -393,7 +393,7 @@ async function bookingByClient(name: string, input: Record<string, unknown>): Pr
   const current = list.filter(b => b.end_date >= today);
   const pick = current.length === 1 ? current[0] : current.length === 0 ? list[0] : null;
   if (!pick) return input;
-  // le nom a servi à TROUVER la résa : update_booking ne doit pas renommer « Djillali ClientH » en « Djilali » (07/11)
+  // le nom a servi à TROUVER la résa : update_booking ne doit pas renommer « Djillali Exemple » en « Djilali » (07/11)
   const out: Record<string, unknown> = { ...input, id: pick.id, booking_id: pick.id };
   if (name === 'update_booking') { delete out['client_name']; delete out['client']; }
   return out;
@@ -1389,7 +1389,7 @@ export async function scanIdentity(
   }).catch(() => {});
 
   // Lie le passeport à la RÉSERVATION du client (n° + expiration) — best-effort.
-  // Gère l'ordre prénom/nom inversé (ex: scan "MORALD ClientB" vs résa "ClientB Morald").
+  // Gère l'ordre prénom/nom inversé (ex: scan "JEAN DUPONT" vs résa "Dupont Jean").
   let linkedToBooking = false;
   if (!isPermis && permisNo) {
     try {

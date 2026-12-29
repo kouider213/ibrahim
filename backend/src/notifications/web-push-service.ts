@@ -10,7 +10,7 @@ function configure() {
   if (_configured) return;
   if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY) return;
   webpush.setVapidDetails(
-    env.VAPID_EMAIL ?? 'mailto:perso@gmail.com',
+    env.VAPID_EMAIL ?? 'mailto:fikconciergerie@gmail.com',
     env.VAPID_PUBLIC_KEY,
     env.VAPID_PRIVATE_KEY,
   );

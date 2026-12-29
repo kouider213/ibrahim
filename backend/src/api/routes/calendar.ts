@@ -7,7 +7,7 @@ import {
   listHouariEvents, createHouariCalendarEvent,
   createAgendaEvent, listAgendaRange, updateAgendaEvent, updateAgendaSeries, deleteAgendaEvent, agendaAccess,
 } from '../../integrations/google-calendar.js';
-import { exchangeGmailCode, getGmailAuthUrl, GMAIL_STATE_PREFIX } from '../../integrations/gmail.js';
+import { connectKeyOk, exchangeGmailCode, getGmailAuthUrl, GMAIL_STATE_PREFIX } from '../../integrations/gmail.js';
 import { requireMobileAuth } from '../middleware/auth.js';
 import { getGscAuthUrl, exchangeGscCode, GSC_STATE } from '../../integrations/search-console.js';
 import { getDaysOff } from '../../integrations/kouider-dossier.js';
@@ -25,12 +25,20 @@ router.get('/auth', requireMobileAuth, async (_req, res) => {
 
 // GET /api/calendar/gmail-connect — redirige vers le consentement Google pour fikconciergerie@gmail.com
 // Sans auth : n'ouvre que l'écran Google ; le token est rangé sous l'adresse réellement connectée.
-router.get('/gmail-connect', (_req, res) => {
+const OPEN = 'oauth:google:open';
+const openFor = () => kvSet(OPEN, '1', 900).catch(() => {});
+const isOpen = async () => (await kvGet(OPEN).catch(() => null)) === '1';
+/** 29/12 : seul Kouider ouvre la porte (lien signé donné par Dzaryx) ; ensuite 15 min pour accepter chez Google. */
+router.get('/gmail-connect', async (req, res) => {
+  if (!connectKeyOk(req.query['k'])) { res.status(403).send('Lien expiré : demande un nouveau lien à Dzaryx.'); return; }
+  await openFor();
   res.redirect(getGmailAuthUrl('pro'));
 });
 
 // GET /api/calendar/gsc-connect — consentement Google Search Console (lecture seule) pour le rapport de 21h
-router.get('/gsc-connect', (_req, res) => {
+router.get('/gsc-connect', async (req, res) => {
+  if (!connectKeyOk(req.query['k'])) { res.status(403).send('Lien expiré : demande un nouveau lien à Dzaryx.'); return; }
+  await openFor();
   res.redirect(getGscAuthUrl());
 });
 
@@ -43,6 +51,7 @@ router.get('/callback', async (req, res) => {
   }
   // Connexion Gmail : même URI de callback, distinguée par le paramètre state
   const state = req.query['state'] as string | undefined;
+  if ((state === GSC_STATE || state?.startsWith(GMAIL_STATE_PREFIX)) && !await isOpen()) { res.status(403).send('Lien expiré : demande un nouveau lien à Dzaryx.'); return; }
   if (state === GSC_STATE) {
     if (await exchangeGscCode(code)) res.send('<html><body><h2>✅ Google Search Console connecté !</h2><p>Chaque soir à 21h, Dzaryx te dira combien de fois fikconciergerie.com apparaît sur Google et sur quelles recherches. Tu peux fermer cette page.</p></body></html>');
     else res.status(500).send('Connexion Search Console échouée');

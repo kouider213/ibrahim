@@ -9,7 +9,7 @@ const GOOGLE_CALENDAR_BASE = 'https://www.googleapis.com/calendar/v3';
 const GOOGLE_TOKEN_URL     = 'https://oauth2.googleapis.com/token';
 const CALENDAR_SCOPE       = 'https://www.googleapis.com/auth/calendar';
 const CALENDAR_ID          = 'fikconciergerie@gmail.com';
-const getHouariCalId       = () => env.HOUARI_GCAL_ID   ?? 'perso3@gmail.com';
+const getHouariCalId       = () => env.HOUARI_GCAL_ID ?? '';
 
 interface ServiceAccountKey {
   client_email: string;
@@ -218,7 +218,7 @@ export async function syncPendingBookings(): Promise<number> {
 }
 
 // ── Agenda de Kouider = agenda FIK (fikconciergerie@gmail.com) ──────────────
-// Décision Kouider 2026-10-15 : Dzaryx n'a accès QU'À l'agenda FIK, jamais à son agenda perso (perso@gmail.com).
+// Décision Kouider 2026-10-15 : Dzaryx n'a accès QU'À l'agenda FIK, jamais à son agenda perso.
 // Ses RDV (pro, perso qu'il veut confier à Dzaryx, FIK Sites…) sont donc tous dans l'agenda FIK.
 
 export interface AgendaEvent {
@@ -270,7 +270,7 @@ export async function listAgendaRange(fromIso: string, toIso: string, max = 50):
   const from = Date.parse(fromIso), to = Date.parse(toIso);
   const short = to - from <= 36 * 3600_000;
   const t = (x?: { dateTime?: string; date?: string }) => Date.parse(x?.dateTime ?? x?.date ?? '');
-  // (aussi un RDV horaire de plusieurs jours créé à la main, ex. « Djillali ClientH / Fiat 500 X » : 3 jours avec des heures = une location)
+  // (aussi un RDV horaire de plusieurs jours créé à la main, ex. « Djillali Exemple / Fiat 500 X » : 3 jours avec des heures = une location)
   return (res.items ?? []).filter(e => {
     const x = e as { summary?: string; start?: { dateTime?: string; date?: string }; end?: { dateTime?: string; date?: string } };
     const s0 = t(x.start), e0 = t(x.end);
@@ -399,8 +399,8 @@ export async function agendaAccess(): Promise<{ ok: boolean; calendar: string; r
 // 26/11 : l'agenda de Houari n'est pas partagé (404 à chaque ouverture de l'Agenda) → on réessaie au plus 1 fois toutes les 12 h
 let houariSkipUntil = 0;
 export async function listHouariEvents(maxResults = 15): Promise<CalendarEvent[]> {
-  if (Date.now() < houariSkipUntil) return [];
   const calId = getHouariCalId();
+  if (!calId || Date.now() < houariSkipUntil) return [];
   const res = await calendarRequest<{ items: CalendarEvent[] }>('GET',
     `/calendars/${encodeURIComponent(calId)}/events?maxResults=${maxResults}&orderBy=startTime&singleEvents=true&timeMin=${new Date().toISOString()}`);
   if (!res) houariSkipUntil = Date.now() + 12 * 3600_000;
@@ -414,7 +414,7 @@ export async function createHouariCalendarEvent(
   description?: string,
   allDay?: boolean,
 ): Promise<string | null> {
-  const calId = getHouariCalId();
+  const calId = getHouariCalId(); if (!calId) return null;
   const body: Record<string, unknown> = { summary: title };
   if (description) body['description'] = description;
   if (allDay) {
@@ -429,7 +429,7 @@ export async function createHouariCalendarEvent(
 }
 
 export async function deleteHouariCalendarEvent(googleEventId: string): Promise<boolean> {
-  const calId = getHouariCalId();
+  const calId = getHouariCalId(); if (!calId) return false;
   await calendarRequest('DELETE', `/calendars/${encodeURIComponent(calId)}/events/${googleEventId}`);
   return true;
 }

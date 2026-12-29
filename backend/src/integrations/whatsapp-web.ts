@@ -332,7 +332,8 @@ export function nextAuto(i: AutoIn): { step: string; tooYoung: boolean; open: st
     const base = tooYoung ? declineText(readyLang(clientText)).replace(/^Bonjour, merci pour votre message/, 'Merci pour votre réponse') : step === 'services' ? servicesText(lang, preview) : step.startsWith('info_') ? (mine && !/[?؟]/.test(mine) || !unclearNeed(clientText) ? '' : NEXT_STEP[keyOf(readyLang(clientText))]) : step.startsWith('quoi_') ? askNeed(readyLang(clientText), what as Ask) : step === 'louer' ? `${rentText(readyLang(clientText), miss.dates, miss.age)}\n${RP.priceLine(lang, clientText)}` : step === 'manque' ? missingText(readyLang(clientText), miss.dates, miss.age) : ND.checkingText(lang, clientText);
     // 29/12 : « mais à Oran ? » recevait l'adresse et la discussion s'arrêtait là → on redemande une seule fois ce qui manque encore
     const again = step.startsWith('info_') && !base && rentalAsked(clientText) && (miss.dates || miss.age) && !msgs.some(m => m.me && isAgain(m.text)) ? againText(readyLang(clientText), miss.dates, miss.age) : '';
-    return CL.toNative([tooYoung ? '' : qa.lines.join(' '), base || again].filter(Boolean).join('\n'), clientText);
+    const low = !tooYoung && step === 'verif' && RP.ASKS_CHEAPEST.test(preview) ? RP.cheapestLine(lang, clientText) : '';   // 29/12 : « 40 ans, combien la moins chère ? » restait sans prix
+    return CL.toNative([tooYoung ? '' : [...qa.lines, low].filter(Boolean).join(' '), base || again].filter(Boolean).join('\n'), clientText);
   };
   return { step, tooYoung, open: qa.open, make };
 }
@@ -1024,7 +1025,7 @@ async function describePhoto(b64: string, caption: string): Promise<string> {
 
 const COUNTRY_CODES: Record<string, string> = { FR: '33', DZ: '213', BE: '32', MA: '212', TN: '216', ES: '34', DE: '49', IT: '39', NL: '31', CH: '41', GB: '44', UK: '44' };
 
-/** Numéro dicté ou écrit (« 06 00000000 », « +213 552… », « 0033… ») → « +33600000000 ».
+/** Numéro dicté ou écrit (« 06 00 00 00 00 », « +213 552… », « 0033… ») → « +33600000000 ».
  *  '' = ce n'est pas un numéro (nom de contact) ; 'ASK' = 06/07 sans pays : français ou algérien ? */
 export function waNumber(raw: string, country?: string): string {
   const s = raw.trim();

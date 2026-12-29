@@ -2162,7 +2162,7 @@ Ne dis "appel programmé" que si le résultat commence par ✅.`,
     input_schema: {
       type: 'object' as const,
       properties: {
-        client_name: { type: 'string', description: 'Nom complet ou partiel du client. Ex: "Mohamed ClientM", "Ahmed"' },
+        client_name: { type: 'string', description: 'Nom complet ou partiel du client. Ex: "Mohamed Exemple", "Ahmed"' },
       },
       required: ['client_name'],
     },

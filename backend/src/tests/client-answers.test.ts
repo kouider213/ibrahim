@@ -62,6 +62,7 @@ for (const s of ['je viens avec ma femme et 3 enfants, il y a une caution ?', 'j
 // une voiture qui a SES conditions
 useRulesForTest(cleanRules({ cars: { a: { name: 'Clio test', cond: { deposit: 200, km_day: 150, advance: 5 }, passport: false } } }));
 assert.match(A('La Clio test, il y a une caution ? et les km ?', 'fr').lines.join(' '), /200 €.*150 km/); assert.match(A('Il y a une caution ?', 'fr').lines[0]!, /il n'y en a pas/);
+for (const q of ['vous avez reçu mon passeport ?', 'did you get my passport received?', 'wsal le passeport ?']) assert.doesNotMatch(A(q, q.startsWith('did') ? 'en' : 'fr').lines.join(' '), /gardé|kept|rendu/, q);
 assert.match(A('Clio test : vous gardez le passeport ?', 'fr').lines[0]!, /rendu tout de suite/);
 // langues
 const lang: Array<[string, string]> = [['Guten Tag, ich möchte ein Auto mieten', 'allemand'], ['Hallo, ik wil graag een auto huren van 14 tot 20 januari', 'néerlandais'], ['Ciao, avete una macchina dal 14 al 20 gennaio?', 'italien'], ['Olá, preciso alugar um carro, tenho 42 anos', 'portugais'], ['Здравствуйте, нужна машина', 'russe'], ['你好，我想租车', 'chinois'], ['Merhaba, araba kiralamak istiyorum', 'turc']];

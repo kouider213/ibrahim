@@ -31,7 +31,7 @@ const envSchema = z.object({
   RAILWAY_SERVICE_ID:   z.string().optional(),
   SUPABASE_ACCESS_TOKEN:z.string().optional(),
   GOOGLE_SERVICE_ACCOUNT_JSON:   z.string().optional(),
-  PERSONAL_GCAL_ID:              z.string().optional(), // perso@gmail.com personal calendar
+  PERSONAL_GCAL_ID:              z.string().optional(), // agenda perso
   HOUARI_GCAL_ID:                z.string().optional(), // houari personal calendar
   FIREBASE_SERVICE_ACCOUNT_JSON: z.string().optional(),
   // ── Notifications Nexus (PC agent) ──

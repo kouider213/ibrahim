@@ -30,7 +30,7 @@ Les deux partagent **la même base de données Supabase**.
 
 | Personne | Rôle |
 |----------|------|
-| **Kouider** | Patron Fik Conciergerie. Loue les voitures. Email perso@gmail.com. Celui qui code/dirige. |
+| **Kouider** | Patron Fik Conciergerie. Loue les voitures. Email [adresse perso]. Celui qui code/dirige. |
 | **Houari** | Associé. Grand patron Douba Groupe (immobilier + location). Gère l'immo, fournit des voitures. Parle darija oranaise. |
 | **Dzaryx** | L'assistant IA (le logiciel). Répond à Kouider et Houari. |
 | **Clients** | Touristes / locaux qui louent une voiture, souvent à l'aéroport d'Oran. |

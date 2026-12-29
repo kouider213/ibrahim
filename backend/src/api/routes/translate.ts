@@ -126,7 +126,7 @@ router.post('/', async (req, res) => {
       return j >= 0 ? fresh[j] : t;
     });
     const payload: Record<string, unknown> = { translations: result };
-    if ('debug' in req.query && dbg && !dbg.ok) { payload['_error'] = dbg.error; payload['_raw'] = dbg.raw; }
+    if (dbg && !dbg.ok) console.warn('[translate]', String(dbg.error ?? '').slice(0, 200));   // 29/12 : détail technique dans le journal, plus dans la réponse publique
     res.json(payload);
   } catch (e) {
     res.json({ translations: clean }); // jamais d'erreur visible côté site

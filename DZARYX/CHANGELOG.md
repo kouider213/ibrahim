@@ -1,3 +1,13 @@
+## 29/12/2026 (soir, 9) — Vie privée : chaque client ne voit que ses informations
+- **Site** : retrouver une réservation, un dossier ou une importation avec un téléphone ou un e-mail demande aussi le nom (accents, arabe et fautes acceptés) ; un numéro de dossier suffit seul. Jokers « % » refusés, robots ralentis, numéros de dossier plus longs. `lib/lookup.js`.
+- **Admin du site** : la connexion par nom se fait côté serveur, l'e-mail n'est plus jamais renvoyé (`/api/login` remplace `/api/resolve-login`). Fausse « nouvelle réservation » envoyée par un inconnu : ignorée. Article écrit par l'IA : admin connecté seulement.
+- **Contrat** : plus de photo de passeport ni de permis sur le contrat ouvert par un lien.
+- **Mémoire client** : un numéro tapé dans un message n'ouvre plus la fiche de son propriétaire (gardé à part, « pas vérifié »). TikTok : un pseudo ne prouve rien, aucune info d'une ancienne discussion ne sort.
+- **Connexion Google** : lien signé, valable 7 jours, donné par Dzaryx seulement.
+- **Code public** : noms, numéros et e-mails de vraies personnes retirés des fichiers ; vieux dossier compilé `backend/dist-test` retiré ; le garde-fou bloque maintenant ces ajouts.
+- **Contrôle du matin** : essaie aussi les jokers, le nom d'utilisateur et la fausse alerte sur le site.
+- **Clients** : « la moins chère ? » reçoit le prix le plus bas (et le total si la durée est dite) ; « vous avez reçu mon passeport ? » ne reçoit plus la règle du passeport.
+
 ## 29/12/2026 (soir, 8) — TikTok répond comme WhatsApp
 - **Même code pour les deux** (`firstAuto` / `nextAuto` dans whatsapp-web.ts) : un nouveau client en message privé TikTok reçoit tout de suite la même réponse que sur WhatsApp (caution, paiement, adresse, services, prix de la voiture nommée et total, dates et âge, refus poli). Client connu, plainte, dispo : proposition, « oui » pour envoyer.
 - Gardien de nuit et « 1 h sans réponse » valent aussi pour TikTok. Panne ou accident : appel. Refusé pour son âge qui revient : refus maintenu, proposé.
@@ -2167,7 +2177,7 @@ Kouider n'a pas partagé « Le Convoi Illimité » (25/11) : faite sans crédit 
 
 ## 24/11 10h15 — WhatsApp : « Le message n'apparaît pas comme envoyé » — Entrée n'envoyait plus (WhatsApp Web), le texte restait dans la zone de saisie et s'empilait (5 brouillons collés, vidé à la main). send() : zone vidée avant, clic souris sur le bouton « Envoyer », vérif (dernière bulle = moi + même début + zone vide) jusqu'à 8 s, zone revidée si échec.
 
-## 24/11 10h — WhatsApp : « Discussion +33700000000 introuvable » + fausse alerte « WhatsApp Business déconnecté » — cloudpc/whatsapp_web.py : un numéro ouvrait send?phone= (rechargement complet > 30 s avec 52 non lus) → échec ; pendant ce rechargement connections-watch voyait la page vide = « déconnecté », puis l'auto-réparation (link_code) re-naviguait. Maintenant : numéro → discussion trouvée dans la liste (chiffres du titre) ou la recherche, sans recharger ; send?phone= en dernier (75 s) ; status attend l'action en cours + 30 s si écran de chargement ; link_code passe par status. pm2 dzaryx-cloudpc redémarré.
+## 24/11 10h — WhatsApp : « Discussion [numéro] introuvable » + fausse alerte « WhatsApp Business déconnecté » — cloudpc/whatsapp_web.py : un numéro ouvrait send?phone= (rechargement complet > 30 s avec 52 non lus) → échec ; pendant ce rechargement connections-watch voyait la page vide = « déconnecté », puis l'auto-réparation (link_code) re-naviguait. Maintenant : numéro → discussion trouvée dans la liste (chiffres du titre) ou la recherche, sans recharger ; send?phone= en dernier (75 s) ; status attend l'action en cours + 30 s si écran de chargement ; link_code passe par status. pm2 dzaryx-cloudpc redémarré.
 
 ## 24/11 — WhatsApp : « Envoie le message » mangé par la question du brief — 09h48 réponse proposée (client Clio 4), 09h50 « Tu es seul ? … écris-le », 09h51 « Envoie le message » → WRITE (envoie-le) = brief écrit + clearWaPending → rien envoyé au client. handlePresenceReply : question brief + réponse WhatsApp en attente + message qui parle de message/WhatsApp/client/réponse (sans « brief »/« écris ») → laissé à handleWaYesNo (hasWaPending).
 
@@ -2195,7 +2205,7 @@ Kouider n'a pas partagé « Le Convoi Illimité » (25/11) : faite sans crédit 
 - Test bac à sable src/tests/_x.ts (13/14 masquages attendus, le 14e = faux numéro de carte valide Luhn, masqué à raison ; résumé réel : faux « ajouté à l'agenda » repéré, code d'alarme absent).
 
 ## 22/11 (nuit) — Fix heure de remise client lue dans les notes + voiture de Faycel
-Kouider (capture Telegram 22:30) : « il dit la i10 alors que c'est la Clio essence ». Réservation ClientD 23-26/11 passée de i10 → Clio 4 Essence (mêmes prix 16/25 €, Clio libre). Et le message annonçait 10h30 au lieu de 14:05 : `bookingTimes` prenait la DERNIÈRE heure après « arrivée », donc « arrivée 26/11 10:30 » (arrivée à Paris du vol retour, ligne « ✈️ Voyage du client »). La ligne brute du billet est maintenant ignorée ; « avant son vol du 26/11 à 08:00 » donne l'heure de retour. Le titre des check-lists client suit la voiture de la réservation.
+Kouider (capture Telegram 22:30) : « il dit la i10 alors que c'est la Clio essence ». Réservation [client] 23-26/11 passée de i10 → Clio 4 Essence (mêmes prix 16/25 €, Clio libre). Et le message annonçait 10h30 au lieu de 14:05 : `bookingTimes` prenait la DERNIÈRE heure après « arrivée », donc « arrivée 26/11 10:30 » (arrivée à Paris du vol retour, ligne « ✈️ Voyage du client »). La ligne brute du billet est maintenant ignorée ; « avant son vol du 26/11 à 08:00 » donne l'heure de retour. Le titre des check-lists client suit la voiture de la réservation.
 
 ## 22/11 (soir) — FORME : poids maximum par exercice (règle sport)
 Kouider : « un exercice du vendredi où je soulève 8 kg, on m'a dit c'est trop, je veux le diminuer » = Élévations latérales (20/11 : 3×12 à 8 kg ; la progression allait proposer 9 kg + objectif de la semaine « 9 kg »). Une règle sport « <exercice> : maximum N kg » (kouider:sport:rules) plafonne maintenant `suggestFor` (app FORME, coach live gym-live, objectif de la semaine, up=false). Règle posée : « Élévations latérales : maximum 6 kg » ; objectif semaine 23/11 corrigé en « 6 kg, lentement et sans élan ». Outil sport_coach rule documenté pour les poids max.
@@ -2213,7 +2223,7 @@ Kouider : « il met que mes vols, faut les vols des clients aussi ». Le bouton 
 
 ## 22/11 — FORME analyse photo plus honnête : photos du 26/10 prises de près / par en dessous / autre pièce vs 22/11 de plus loin → « réduction nette », summaries qui partaient des kg perdus, score 78 le 15/11 puis 70 le 22/11 vs la même photo. Prompt : champ comparable oui|moyen|non (distance, angle, lumière, pièce), « semble/léger » si moyen, rien déduit du poids, barème de score fixe, 1er conseil = comment refaire la photo. Code : comparable non → 50, moyen → score plafonné 35-65. Rejoué au banc sur ses 3 photos : profil/dos « non » (50), face « moyen » 62.
 
-## 22/11 — Agenda sans doublon : le message renvoyé après le 1er essai raté (17:36, « 📅 À l'agenda FIK : « 🚗 i10 — ClientD »… » 1 h) avait créé un 2e événement à 17:53. Avec un titre entre « », un événement du même 1er jour dont le titre contient ce titre est maintenant supprimé puis recréé proprement (« Remplacé dans l'agenda FIK… ») ; séries jamais touchées.
+## 22/11 — Agenda sans doublon : le message renvoyé après le 1er essai raté (17:36, « 📅 À l'agenda FIK : « 🚗 i10 — [client] »… » 1 h) avait créé un 2e événement à 17:53. Avec un titre entre « », un événement du même 1er jour dont le titre contient ce titre est maintenant supprimé puis recréé proprement (« Remplacé dans l'agenda FIK… ») ; séries jamais touchées.
 
 ## 22/11 — Agenda + client accepté après refus : (1) « Ajoute à l'agenda FIK : « titre », du 23/11 à 14h05 au 26/11 à 6h00 (heure d'Oran), lieu … » → titre = toute la phrase, début perdu, 1 h. agendaAnything lit maintenant le titre entre « », la période du … au … (avec ou sans heures), le lieu et l'heure d'Oran ; le reste va dans la description. (2) Papiers validés (save_client) d'un client dont la demande du site est encore REFUSÉE / EN ATTENTE → ligne 📌 « dis « accepte X » » ; « accepte X » marche aussi sur une demande refusée à venir (confirmée + agenda + email).
 
@@ -4011,7 +4021,7 @@ Outils déclarés dans `jarvis3-tools.ts` (ajoutés à Dzaryx_TOOLS, exécutés 
 - `cloudpc/whatsapp_web.py` : action `photos` (chat, n ≤ 10). WhatsApp garde l'image pleine taille (blob 1500×2000) dans la bulle, albums compris → redessinée en JPEG 1600 px sur un canvas, avec qui l'a envoyée, heure, légende ; clique les ↓ des photos pas encore téléchargées.
 - `cloudpc/agent.py` : copie aussi chaque photo dans les Téléchargements du PC cloud (`wa-<contact>-<date>-N.jpg`), renvoyable avec send_file.
 - `whatsapp-web.ts` : action `photos` → chaque photo part sur le Telegram de Kouider + courte description (vision Groq gratuite, OpenAI en secours) ; la lecture d'une discussion avec des photos rappelle à Dzaryx qu'il peut les montrer. `tools.ts` : description + enum.
-- Testé sur la vraie discussion +33 6 00000000 : 10 photos récupérées et envoyées à Kouider sur Telegram.
+- Testé sur la vraie discussion [numéro] : 10 photos récupérées et envoyées à Kouider sur Telegram.
 
 ## 2026-10-22 — FIK Sites : des sites uniques (5 styles + touche FIK), interactifs, style dans l'espace admin, accès du patron géré depuis l'app
 
@@ -4417,7 +4427,7 @@ Depuis le 18/10, Zoho bloque l'envoi depuis contact@fikconciergerie.com (« Unus
 - Carte : « Belgique » → aéroport, « Agence » / « Libre » → agence. SW v150.
 
 ## 2026-10-15 (13) — Dzaryx : agenda FIK seulement, jamais l'agenda perso
-- Décision Kouider : Dzaryx n'accède QU'À l'agenda FIK (fikconciergerie@gmail.com). Supprimé : tout accès à perso@gmail.com
+- Décision Kouider : Dzaryx n'accède QU'À l'agenda FIK (fikconciergerie@gmail.com). Supprimé : tout accès à [adresse perso]
   (outils *_personal_event, contexte « AGENDA PERSO », préparation des RDV, agenda en appel, /calendar/all, freeBusy, RDV FIK Sites).
 - Nouveaux outils sur l'agenda FIK : `list_agenda_events` (jour/période, heure, lieu, id), `create_agenda_event` (heure + lieu),
   `update_agenda_event` (date ET heure), `delete_agenda_event` ; « pas d'accès » dit clairement. Les RDV FIK Sites vont dans l'agenda FIK.
@@ -4427,7 +4437,7 @@ Depuis le 18/10, Zoho bloque l'envoi depuis contact@fikconciergerie.com (« Unus
 - Backend : `update_personal_event` (modifier un RDV perso), `list_personal_events` par jour/période avec les id + lieu,
   `create_personal_event` avec lieu ; si Google refuse → message « pas d'accès » + marche à suivre (avant : « agenda vide »).
   `personalCalendarAccess()`. Routes `GET /api/calendar/me`, `PATCH|DELETE /api/calendar/personal/:id` (Kouider seulement).
-  Constat prod 2026-10-15 : perso@gmail.com N'EST PAS partagé avec id-ibrahim-calendar@ibrahim-493817.iam.gserviceaccount.com.
+  Constat prod 2026-10-15 : [adresse perso] N'EST PAS partagé avec id-ibrahim-calendar@ibrahim-493817.iam.gserviceaccount.com.
 - Carte : bonhomme de Kouider (polo FIK) qui marche vers le lieu de son RDV (mots-clés aéroport/garage/banque…), maison la nuit,
   plage les jours de repos ; bulle = RDV en cours / suivant ; fiche = agenda 7 jours perso + FIK, ajouter/modifier/supprimer,
   « Organise ma journée ». Avions de ligne réalistes (fuselage, ailes en flèche, réacteurs, dérive, hublots, train, feux de
@@ -4495,7 +4505,7 @@ Depuis le 18/10, Zoho bloque l'envoi depuis contact@fikconciergerie.com (« Unus
 ## 2026-10-15 (3) — Dzaryx envoie vraiment sur WhatsApp
 - `backend/src/integrations/claude-api.ts` : `whatsapp_web`, `business_mentor`, `kouider_dossier` ajoutés aux CORE_TOOLS (ils étaient cachés derrière la recherche d'outils → Dzaryx répondait « pas d'outil WhatsApp »).
 - `backend/src/integrations/tool-executor.ts` + `tools.ts` : `send_whatsapp_to_client` (Twilio coupé) → passe par `whatsapp_web` send (relecture puis confirmed).
-- `cloudpc/whatsapp_web.py` : nouveau DOM WhatsApp Web (`[data-testid^=conv-msg-]`, coches msg-check) → `read` et la vérif de `send` marchent. Premier envoi réel OK (+33 6 00000000, 07:26).
+- `cloudpc/whatsapp_web.py` : nouveau DOM WhatsApp Web (`[data-testid^=conv-msg-]`, coches msg-check) → `read` et la vérif de `send` marchent. Premier envoi réel OK ([numéro], 07:26).
 
 ## 2026-10-15 (2) — WhatsApp Business sur le PC cloud | b301d40
 
@@ -5139,7 +5149,7 @@ Depuis le 18/10, Zoho bloque l'envoi depuis contact@fikconciergerie.com (« Unus
 ## 2026-10-12 — Lecture Gmail (lecture seule)
 
 ### backend/
-- **Nouveau** `integrations/gmail.ts` — OAuth Gmail (`gmail.readonly`) pour `perso@gmail.com` (perso, défaut)
+- **Nouveau** `integrations/gmail.ts` — OAuth Gmail (`gmail.readonly`) pour `[adresse perso]` (perso, défaut)
   et `fikconciergerie@gmail.com` (pro). Tokens dans `google_oauth_tokens` sous `gmail:<adresse>` (n'écrase pas
   le token agenda). Refresh auto ; si révoqué → l'outil renvoie le lien de reconnexion.
 - Outils Claude : `list_emails` (recherche Gmail, non lus, max 25), `read_email` (texte, HTML converti, 6000 car.),

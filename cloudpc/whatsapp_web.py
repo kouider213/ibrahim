@@ -371,7 +371,7 @@ async def _open_chat(p: Page, chat: str) -> bool:
     """Ouvre une discussion : clic dans la liste si visible, sinon recherche. Numéro → lien direct."""
     digits = ''.join(ch for ch in chat if ch.isdigit())
     if len(digits) >= 9 and len(digits) == len(chat.replace('+', '').replace(' ', '')):
-        # 24/11 : « +33700000000 » = discussion « +33 7 00000000 » déjà dans la liste → on l'ouvre SANS recharger WhatsApp
+        # 24/11 : « +33700000000 » = discussion « +33 7 00 00 00 00 » déjà dans la liste → on l'ouvre SANS recharger WhatsApp
         # (le rechargement send?phone= dépassait 30 s avec 52 non lus → « introuvable », message client jamais parti).
         tail = digits[-9:]
         head_js = "((document.querySelector('#main header span[title], #main header span[dir=auto]') || {}).innerText || '').replace(/\\D/g, '')"
