@@ -7373,6 +7373,7 @@ async function addCarTool(input: Record<string, unknown>, sessionId?: string): P
     nPhotos > 0     ? `📸 ${nPhotos} photo(s) attachée(s)` : (imageUrl ? `🖼️ Photo: ${imageUrl}` : '⚠️ Pas de photo — joins des photos dans le chat ou ajoute via l\'admin'),
     ``,
     await carSiteLine(car.id),
+    '💡 Dis-moi ses options (CarPlay, clim, caméra, ISOFIX…) : je les mets sur sa fiche et je m\'en sers avec les clients.',
   ].filter(Boolean).join('\n');
 }
 

@@ -12,6 +12,7 @@ import { InspectionModal } from './FleetScreen.tsx';
 import { Ico, Label } from '../ui/Icon.tsx';
 import { CityPicks } from '../ui/CityPicks.tsx';
 import { BothPrices, useBoth } from '../BothPrices.tsx';
+import { EquipField, useEquip } from '../EquipField.tsx';
 import StaysSheet, { StayCard, fetchStays, todayOran, type Stay } from '../StaysSheet.tsx';
 import { firstLoad, useLive, isQuiet } from '../ui/live.ts';
 
@@ -181,6 +182,7 @@ export default function ImmoProScreen({ actor = 'kouider' }: { actor?: string })
   };
 
   const both = useBoth(showAdd, editId, actor === 'kouider');
+  const equip = useEquip(showAdd, 'property', editId, actor === 'kouider');
   const add = async () => {
     if (!form.title.trim()) { flash('❌ Titre requis'); return; }
     for (const [k, l] of [['price', 'Prix'], ['surface', 'Surface'], ['rooms', 'Pièces'], ['bedrooms', 'Chambres'], ['bathrooms', 'Salles de bain'], ['floor', 'Étage'], ['deposit', 'Caution'], ['charges', 'Charges'], ['cost', 'Prix propriétaire']] as const) if (Number.isNaN(nOrNull(form[k]))) { flash(`❌ ${l} : seulement des chiffres`); return; }
@@ -199,13 +201,13 @@ export default function ImmoProScreen({ actor = 'kouider' }: { actor?: string })
       if (editId) {
         await business.updateProperty(editId, fields);
         await syncOwner(editId);
-        const no2 = await both.save(editId);
+        const no2 = [await both.save(editId), await equip.save(editId)].filter(Boolean).join(' et ');
         flash(no2 ? `⚠️ Bien modifié, ${no2}` : '✅ Bien modifié (site à jour)'); setShow(false); setEditId(null); setForm(EMPTY); void load();
         return;
       }
       const created = await business.createProperty({ ...fields, photos }), lost = created.photos_failed ?? 0;
       if (created.property?.id && (form.cost || form.solo || form.owner)) await syncOwner(created.property.id);
-      const no2 = created.property?.id ? await both.save(created.property.id) : '';
+      const no2 = created.property?.id ? [await both.save(created.property.id), await equip.save(created.property.id)].filter(Boolean).join(' et ') : '';
       flash(no2 ? `⚠️ Publié, ${no2}` : lost ? `⚠️ Publié, mais ${lost} photo${lost > 1 ? 's' : ''} pas passée${lost > 1 ? 's' : ''} : menu → Photos` : '✅ Bien ajouté au site'); setShow(false); setForm(EMPTY); setPhotos([]); void load();
     } catch (e) { flash(`❌ ${errMsg(e)}`); } finally { setSaving(false); }
   };
@@ -360,6 +362,7 @@ export default function ImmoProScreen({ actor = 'kouider' }: { actor?: string })
             </div>
             <div style={{ fontSize: 12, color: C.muted, margin: '-4px 0 10px' }}>{millions(form.price, form.currency) || 'Vide = « prix sur demande »'}</div>
             <BothPrices both={both} price={form.price} currency={form.currency} per={form.transaction === 'vente' ? '' : form.per === 'jour' ? '/jour' : '/mois'} />
+            <EquipField eq={equip} />
             <div style={{ display: 'flex', gap: 8 }}>
               <Field label="Type" flex><select value={form.type} onChange={e => setForm(s => ({ ...s, type: e.target.value }))} style={inp}>{['appartement', 'villa', 'maison', 'studio', 'local', 'terrain', 'bureau'].map(o => <option key={o} value={o}>{o[0]!.toUpperCase() + o.slice(1)}</option>)}</select></Field>
               <Field label="Surface (m²)" flex><input inputMode="decimal" value={form.surface} onChange={e => setForm(s => ({ ...s, surface: e.target.value }))} style={inp} /></Field>

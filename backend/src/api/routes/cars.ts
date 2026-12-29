@@ -197,6 +197,24 @@ router.put('/rules', requireMobileAuth, async (req, res) => {
   } catch (err) { res.status(/impossible|entre 18/.test(String(err)) ? 400 : 500).json({ error: err instanceof Error ? err.message : String(err) }); }
 });
 
+// 29/12 : options d'une voiture (à louer / à vendre) ou d'un logement
+router.get('/equip/:kind/:id', requireMobileAuth, async (req, res) => {
+  const E = await import('../../integrations/equip.js'), kind = String(req.params['kind']);
+  if (kind !== 'car' && kind !== 'sale' && kind !== 'property') { res.status(400).json({ error: 'Type inconnu' }); return; }
+  try { res.json({ all: E.optsFor(kind).map(o => [o[0], o[1]]), on: (await E.loadEquip(true))[String(req.params['id'])] ?? [] }); }
+  catch (err) { res.status(500).json({ error: err instanceof Error ? err.message : String(err) }); }
+});
+router.put('/equip/:kind/:id', requireMobileAuth, async (req, res) => {
+  if (req.mobileActor?.id !== 'kouider') { res.status(403).json({ error: 'Réservé à Kouider' }); return; }
+  const kind = String(req.params['kind']), id = String(req.params['id']), keys = (req.body as { keys?: unknown })?.keys;
+  if ((kind !== 'car' && kind !== 'sale' && kind !== 'property') || !/^[0-9a-f-]{36}$/i.test(id) || !Array.isArray(keys)) { res.status(400).json({ error: 'Demande incomplète' }); return; }
+  try {
+    const on = await (await import('../../integrations/equip.js')).setEquip(id, keys.map(String));
+    void import('../../integrations/listings.js').then(l => l.refreshSite(kind)).catch(() => {});
+    res.json({ on });
+  } catch (err) { res.status(500).json({ error: err instanceof Error ? err.message : String(err) }); }
+});
+
 // GET /api/cars/:id — single car
 router.get('/:id', requireMobileAuth, async (req, res) => {
   const { id } = req.params as { id: string };

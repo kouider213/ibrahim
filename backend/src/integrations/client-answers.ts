@@ -4,6 +4,7 @@
 import { condFor, homeText, ownCondCars, passportFor, rules } from './rental-rules.js';
 import { agencyIn, daysTxt, money, type Cond } from './agencies-core.js';
 import { dateState, isWorried } from './client-signals.js';
+import { askedOptions, optionAnswer } from './equip.js';
 import type { ClientLang } from './client-lang.js';
 
 type K = 'fr' | 'en' | 'es' | 'ar' | 'dz';
@@ -81,6 +82,7 @@ const REFUND = /annul|rembours|cancel|refund|reembols|إلغاء|نلغي|ترج
 /** Carte, chèque, PayPal, dinars : jamais oui ni non, on confirme. */
 const OTHER_WAY = /\bcartes?\b|\bvisa\b|mastercard|ch[èe]que|paypal|dinars?\b|\bcards?\b|\btarjeta|بطاقة|بالدينار|دينار/i;
 const CONFIRM_WAY = { fr: 'Pour ce moyen de paiement précis, on vous confirme.', en: 'For that specific payment method, we will confirm to you.', es: 'Para ese medio de pago concreto, se lo confirmamos.', ar: 'على هاد الطريقة تاع الدفع، نأكدولك.', dz: 'Had la façon ta3 paiement, nconfirmiwlek.' };
+const HOME = /appart|\bvilla|\bstudio|\bmaison\b|logement|\bimmo|apartment|\bhouse\b|\bpiso\b|شقة|سكنة/i;
 export function answerQuestions(text: string, lang: ClientLang, max = 4): Answered {
   const out: Answered = { lines: [], topics: [], open: [], price: false };
   if (agencyIn(text)) return { ...out, open: sentences(text).filter(s => /[?؟]/.test(s)) };   // autre ville : le cerveau a ses infos à elle
@@ -89,6 +91,9 @@ export function answerQuestions(text: string, lang: ClientLang, max = 4): Answer
     const told = /vol\b.{0,30}(?:retard|d[ée]cal)|flight.{0,20}(?:delay|late)|besoin.{0,25}(?:si[èe]ge|rehausseur)/i.test(s);   // dit sans poser de question
     if (!told && !ASKS.test(s) && !DRIVER2.test(s)) continue;
     const hit = TOPICS.filter(t => t.re.test(s)).filter((t, _, l) => !(t.id !== 'autrui' && /passeport|papiers|permis/.test(t.id) && l.some(x => x.id === 'autrui')));
+    // 29/12 : « elle a CarPlay ? » → les voitures où c'est coché, sinon « on vérifie » (jamais inventé). Un logement → son service s'en occupe.
+    const opt = told || HOME.test(s) ? '' : optionAnswer(s, k);
+    if (opt) { if (out.topics.includes('options')) out.lines[out.topics.indexOf('options')] += ` ${opt}`; else { out.topics.push('options'); out.lines.push(opt); } if (!hit.length) continue; }
     if (HANDLED.test(s)) { out.price ||= /combien|\bprix\b|tarif|how much|price|cu[aá]nto|precio|kost|quanto|prezz|preis|prijs|ch[7h3]?al|شحال|سعر/i.test(s); }
     else if (!hit.length && dateState(s) === 'none' && !WANTS.test(s) && /[?؟]/.test(s) && s.replace(/[^\p{L}]/gu, '').length >= 9) out.open.push(s);
     for (const t of hit) if (!out.topics.includes(t.id)) {
@@ -106,7 +111,7 @@ export function answerQuestions(text: string, lang: ClientLang, max = 4): Answer
 /** 29/12 : question dont on connaît la réponse exacte, oubliée par le cerveau (ou coupée par un filtre) → la réponse exacte est ajoutée devant. */
 export function addMissed(reply: string, asked: string, lang: ClientLang): string {
   const { lines, topics } = answerQuestions(asked, lang);
-  const miss = lines.filter((l, i) => { const t = TOPICS.find(x => x.id === topics[i]); return !!t && (t.said ? !t.said.test(reply) : t.re.test(l) && !t.re.test(reply)); });   // le mot du sujet absent de toute la réponse
+  const miss = lines.filter((l, i) => { if (topics[i] === 'options') return !askedOptions('car', reply, false).length; const t = TOPICS.find(x => x.id === topics[i]); return !!t && (t.said ? !t.said.test(reply) : t.re.test(l) && !t.re.test(reply)); });   // le mot du sujet absent de toute la réponse
   if (!miss.length || miss.length > 2) return reply;
   const hi = /^\s*(?:bonjour|bonsoir|salut|salam|hello|hi|hola)[^.!,\n]{0,25}[.!,]\s*/i.exec(reply)?.[0] ?? '', rest = reply.slice(hi.length);
   return `${hi.trim().replace(/,$/, ' !')}${hi ? ' ' : ''}${miss.join(' ')}${rest ? ` ${rest.charAt(0).toUpperCase()}${rest.slice(1)}` : ''}`.trim();

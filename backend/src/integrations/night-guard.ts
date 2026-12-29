@@ -58,8 +58,9 @@ async function log(): Promise<Entry[]> {
 /** Flotte SANS disponibilité : nom, catégorie, places, carburant, boîte, prix client/jour. */
 export async function fleetNoAvailability(): Promise<string> {
   const { data } = await supabase.from('cars').select('id, name, category, seats, fuel, transmission, resale_price, currency').order('resale_price');
+  const E = await import('./equip.js'), eq = await E.loadEquip().catch(() => ({}));   // 29/12 : options cochées (CarPlay, ISOFIX…)
   return ((data ?? []) as Array<Record<string, unknown>>).filter(c => !isHidden(String(c['id'])))
-    .map(c => `• ${c['name']} — ${c['category'] ?? ''}, ${c['seats'] ?? '?'} places, ${c['fuel'] ?? ''}${c['transmission'] ? `, ${c['transmission']}` : ''} — ${c['resale_price']} ${c['currency'] === 'DZD' ? 'DA' : '€'}/jour${agencyOf(String(c['id'])) ? ` — à ${agencyOf(String(c['id']))!.city}` : ''}`)
+    .map(c => `• ${c['name']} — ${c['category'] ?? ''}, ${c['seats'] ?? '?'} places, ${c['fuel'] ?? ''}${c['transmission'] ? `, ${c['transmission']}` : ''} — ${c['resale_price']} ${c['currency'] === 'DZD' ? 'DA' : '€'}/jour${agencyOf(String(c['id'])) ? ` — à ${agencyOf(String(c['id']))!.city}` : ''}${E.optLine(eq, c['id'])}`)
     .join('\n');
 }
 

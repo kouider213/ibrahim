@@ -71,16 +71,31 @@ async function page(path: string): Promise<string> {
   if (t.length > 200) { await kvSet(k, t.slice(0, 9000), 6 * 3600).catch(() => {}); await kvSet(`services:last:${path}`, t.slice(0, 9000), 30 * 86_400).catch(() => {}); return t; }
   return (await kvGet(`services:last:${path}`).catch(() => null)) ?? t;   // 29/12 : site injoignable → la dernière copie lue
 }
-async function online(t: Topic): Promise<string> {
+/** 29/12 (Kouider : « quand je rajoute un bien, il doit le connaître par cœur ») : tout ce qui est public sur la fiche. Jamais les notes, le locataire ni le partenaire. */
+export function listingDetails(kind: 'sale' | 'property', r: Record<string, unknown>, opts = ''): string {
+  const v = (k: string) => (r[k] == null || r[k] === '' ? '' : String(r[k]).replace(/\s+/g, ' ').trim()), cur = r['currency'] === 'EUR' ? '€' : 'DA', n = (k: string) => (v(k) ? Number(r[k]).toLocaleString('fr-FR') : '');
+  const l = kind === 'sale'
+    ? [v('mileage') && `${n('mileage')} km`, v('fuel'), v('transmission') && `boîte ${v('transmission').toLowerCase()}`, v('city'), v('condition') && `état : ${v('condition')}`]
+    : [r['transaction'] === 'vente' ? 'à vendre' : 'à louer', v('type'), [v('district'), v('city')].filter(Boolean).join(', '), v('surface') && `${v('surface')} m²`, v('rooms') && `${v('rooms')} pièces`, v('bedrooms') && `${v('bedrooms')} chambres`, v('bathrooms') && `${v('bathrooms')} salle(s) de bain`,
+      v('floor') && (Number(r['floor']) === 0 ? 'rez-de-chaussée' : `étage ${v('floor')}`), v('deposit') && `caution ${n('deposit')} ${cur}`, v('min_duration') && `durée minimum ${v('min_duration')}`, r['charges_included'] === true ? 'charges comprises' : v('charges_amount') && `charges ${n('charges_amount')} ${cur}`];
+  return [l.filter(Boolean).join(', '), opts && `options : ${opts}`, v('conditions') && kind === 'property' && `conditions : ${v('conditions').slice(0, 220)}`, v('description') && v('description').slice(0, 220)].filter(Boolean).join(' ; ');
+}
+async function packsOnline(): Promise<string> {
+  const { data, error } = await supabase.from('packs').select('title, tagline, price, price_type, currency, duration, status').limit(20);
+  const rows = error ? [] : ((data ?? []) as Array<Record<string, unknown>>).filter(p => (p['status'] ?? 'disponible') === 'disponible');
+  return rows.length ? `Packs en ligne :\n${rows.map(p => `• ${p['title']}${p['duration'] ? `, ${p['duration']}` : ''} — ${!p['price'] || p['price_type'] === 'sur_devis' ? 'sur devis' : `${p['price']} ${p['currency'] === 'DZD' ? 'DA' : '€'}`}${p['tagline'] ? ` — ${p['tagline']}` : ''}`).join('\n')}` : '';
+}
+async function online(t: Topic, text: string): Promise<string> {
+  if (t === 'pack') return packsOnline();
   const table = t === 'achat' ? 'vehicles_for_sale' : t === 'immo' ? 'properties' : '';
   if (!table) return '';
-  const { data, error } = await supabase.from(table).select('*').limit(40);
+  const { data, error } = await supabase.from(table).select('*').order('created_at', { ascending: false }).limit(40);
   if (error) return '';
   const rows = ((data ?? []) as Array<Record<string, unknown>>).filter(r => !/vendu|lou[ée]|sold|rented/i.test(String(r['status'] ?? '')));
   if (!rows.length) return `Annonces en ligne en ce moment : AUCUNE. Ne dis pas qu'on en a : on cherche pour lui selon ses critères.`;
   const { nameOf, priceText, listingUrl } = await import('./listings.js');
-  const kind = t === 'achat' ? 'sale' as const : 'property' as const;
-  return `Annonces en ligne (à faire confirmer, ne promets pas que c'est encore libre) :\n${rows.slice(0, 12).map(r => `• ${nameOf(kind, r)} — ${priceText(r)} — ${listingUrl(kind, String(r['id']))}`).join('\n')}`;
+  const kind = t === 'achat' ? 'sale' as const : 'property' as const, E = await import('./equip.js'), eq = await E.loadEquip().catch(() => ({} as Record<string, string[]>));
+  return `Annonces en ligne (à faire confirmer, ne promets pas que c'est encore libre) :\n${rows.slice(0, 12).map(r => `• ${nameOf(kind, r)} — ${priceText(r)} — ${listingDetails(kind, r, E.labels(eq[String(r['id'])]))} — ${listingUrl(kind, String(r['id']))}`).join('\n')}${E.askedFacts(kind, text, rows.map(r => ({ id: String(r['id']), name: nameOf(kind, r) })), eq)}`;
 }
 /** Catalogue + le détail exact des services dont parle le client (2 au maximum : le cerveau gratuit a une petite mémoire). */
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -105,11 +120,13 @@ export function ageFact(text: string, now = new Date()): string {
 export async function serviceInfo(text: string): Promise<string> {
   const topics = topicsOf(text).filter(t => t !== 'location').slice(0, 2);
   const parts = await Promise.all(topics.map(async t => {
-    const [p, l] = await Promise.all([page(PAGE[t]!), online(t).catch(() => '')]);
+    const [p, l] = await Promise.all([page(PAGE[t]!), online(t, text).catch(() => '')]);
     return `DÉTAIL « ${t} » (texte exact du site, ne dis rien d'autre) :\n${p.slice(0, 4200) || '(page illisible : dis qu\'on lui confirme)'}\n${l}\nPour avancer, à savoir (UNE question à la fois, jamais ce qu'il a déjà dit) : ${ASK[t]}.`;
   }));
   const age = topics.includes('import') ? ageFact(text) : '';
-  return [CATALOGUE, ...parts, age].filter(Boolean).join('\n\n');
+  // Il parle de louer une voiture (ou d'aucun autre service) : les options qu'il demande, sur nos vraies voitures
+  const opt = topics.length && !topicsOf(text).includes('location') ? '' : await import('./equip.js').then(m => m.rentalOptionFacts(text)).catch(() => '');
+  return [CATALOGUE, ...parts, age, opt].filter(Boolean).join('\n\n');
 }
 
 /** 29/12 : « il me faut quels papiers ? » d'un retour définitif recevait passeport + permis, les papiers de la LOCATION. */

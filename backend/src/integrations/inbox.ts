@@ -214,7 +214,7 @@ async function freshDraft(it: InboxItem, how = ''): Promise<string> {
 Court (1 à 3 phrases), chaleureux, ne redemande jamais ce que le client a déjà donné. ${CL.langRule(it.text)}
 Demande de location sans dates ou sans âge du conducteur → demande-les (${minAgeFor()} ans minimum). Pas de prix inventé.
 CONDITIONS EXACTES (n'en cite aucune autre${anyDeposit() ? '' : ', il n\'y a AUCUNE caution'}) :
-${cond}${prio}${service ? `${await import('./fik-services.js').then(async m => `\n\n${await m.serviceInfo(`${it.text}\n${convo.slice(-600)}`)}${m.SERVICE_ONLY}`).catch(() => '')}` : (await import('./client-answers.js')).factsFor(it.text)}
+${cond}${prio}${service ? `${await import('./fik-services.js').then(async m => `\n\n${await m.serviceInfo(`${it.text}\n${convo.slice(-600)}`)}${m.SERVICE_ONLY}`).catch(() => '')}` : `${(await import('./client-answers.js')).factsFor(it.text)}${await import('./equip.js').then(m => m.rentalOptionFacts(it.text)).catch(() => '')}`}
 ${await ND.noDispoRule(it.chat ?? it.name)}
 Ne cite jamais Houari ni la Belgique. Réponds UNIQUEMENT avec le texte du message.${how ? `\nCONSIGNE DE KOUIDER : ${how}` : ''}`;
   const { runReadOnlyAgent } = await import('./readonly-agent.js');

@@ -141,6 +141,7 @@ async function getLiveFleetContext(): Promise<string> {
       if (!bookedMap.has(h.car_id)) bookedMap.set(h.car_id, []);
       bookedMap.get(h.car_id)!.push({ start: h.from, end: h.to });
     }
+    const E = await import('../../integrations/equip.js'), eq = await E.loadEquip().catch(() => ({}));
     const fleetLines = (cars ?? []).filter((c: Record<string, unknown>) => !isHidden(c.id as string)).map((c: Record<string, unknown>) => {
       const ranges = bookedMap.get(c.id as string) || [];
       const isBookedToday = ranges.some(r => r.start <= today && r.end >= today);
@@ -156,7 +157,7 @@ async function getLiveFleetContext(): Promise<string> {
         if (end) status += ` jusqu'au ${end.end}`;
       }
 
-      return `• ${c.name} | ${c.category} | ${c.seats}p | ${c.fuel} | ${c.resale_price}€/j | ${status}${agencyOf(c.id as string) ? ` | à ${agencyOf(c.id as string)!.city}` : ''}`;
+      return `• ${c.name} | ${c.category} | ${c.seats}p | ${c.fuel} | ${c.resale_price}€/j | ${status}${agencyOf(c.id as string) ? ` | à ${agencyOf(c.id as string)!.city}` : ''}${E.optLine(eq, c.id)}`;
     });
 
     const ctx = [

@@ -25,24 +25,25 @@ async function buildCatalog(): Promise<string> {
   const lines: string[] = [];
   try {
     const [{ data: cars }, { data: props }, { data: vfs }] = await Promise.all([
-      supabase.from('cars').select('name, category, resale_price, currency, fuel, seats, transmission').order('name'),
-      supabase.from('properties').select('title, city, district, transaction, price, currency, status, type, rooms').order('created_at', { ascending: false }).limit(30),
-      supabase.from('vehicles_for_sale').select('brand, model, year, price, currency, status, mileage').order('created_at', { ascending: false }).limit(30),
+      supabase.from('cars').select('id, name, category, resale_price, currency, fuel, seats, transmission').order('name'),
+      supabase.from('properties').select('id, title, city, district, transaction, price, currency, status, type, rooms').order('created_at', { ascending: false }).limit(30),
+      supabase.from('vehicles_for_sale').select('id, brand, model, year, price, currency, status, mileage').order('created_at', { ascending: false }).limit(30),
     ]);
 
+    const E = await import('../integrations/equip.js'), eq = await E.loadEquip().catch(() => ({}));
     if (cars?.length) {
       lines.push('VOITURES EN LOCATION (prix = prix client/jour) :');
-      (cars as any[]).forEach(c => lines.push(`- ${c.name}${c.category ? ` (${c.category})` : ''} : ${c.resale_price != null ? Number(c.resale_price).toLocaleString('fr-FR') + ' ' + cur(c.currency) + '/jour' : 'prix sur demande'}${c.fuel ? ` · ${c.fuel}` : ''}${c.seats ? ` · ${c.seats} places` : ''}`));
+      (cars as any[]).forEach(c => lines.push(`- ${c.name}${c.category ? ` (${c.category})` : ''} : ${c.resale_price != null ? Number(c.resale_price).toLocaleString('fr-FR') + ' ' + cur(c.currency) + '/jour' : 'prix sur demande'}${c.fuel ? ` · ${c.fuel}` : ''}${c.seats ? ` · ${c.seats} places` : ''}${E.optLine(eq, c.id)}`));
     }
     const dispoProps = (props as any[] || []).filter(p => (p.status || 'disponible') === 'disponible');
     if (dispoProps.length) {
       lines.push('\nIMMOBILIER DISPONIBLE :');
-      dispoProps.forEach(p => lines.push(`- ${p.title} — ${[p.district, p.city].filter(Boolean).join(', ')} · ${p.transaction === 'vente' ? 'à vendre' : 'à louer'} · ${p.price ? Number(p.price).toLocaleString('fr-FR') + ' ' + cur(p.currency) + (p.transaction === 'vente' ? '' : '/mois') : 'prix sur demande'}`));
+      dispoProps.forEach(p => lines.push(`- ${p.title} — ${[p.district, p.city].filter(Boolean).join(', ')} · ${p.transaction === 'vente' ? 'à vendre' : 'à louer'} · ${p.price ? Number(p.price).toLocaleString('fr-FR') + ' ' + cur(p.currency) + (p.transaction === 'vente' ? '' : '/mois') : 'prix sur demande'}${E.optLine(eq, p.id)}`));
     }
     const dispoVfs = (vfs as any[] || []).filter(v => (v.status || 'disponible') === 'disponible');
     if (dispoVfs.length) {
       lines.push('\nVOITURES À VENDRE :');
-      dispoVfs.forEach(v => lines.push(`- ${v.brand} ${v.model}${v.year ? ` (${v.year})` : ''} · ${v.price ? Number(v.price).toLocaleString('fr-FR') + ' ' + cur(v.currency) : 'prix sur demande'}${v.mileage ? ` · ${Number(v.mileage).toLocaleString('fr-FR')} km` : ''}`));
+      dispoVfs.forEach(v => lines.push(`- ${v.brand} ${v.model}${v.year ? ` (${v.year})` : ''} · ${v.price ? Number(v.price).toLocaleString('fr-FR') + ' ' + cur(v.currency) : 'prix sur demande'}${v.mileage ? ` · ${Number(v.mileage).toLocaleString('fr-FR')} km` : ''}${E.optLine(eq, v.id)}`));
     }
   } catch { /* catalogue best-effort */ }
   return lines.join('\n') || '(catalogue indisponible pour le moment)';

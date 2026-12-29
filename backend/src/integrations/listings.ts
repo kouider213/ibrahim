@@ -206,7 +206,7 @@ export async function createListing(kind: ListingKind, input: Row, attach?: Atta
   if (error || !data) return `❌ L'annonce n'a pas été ajoutée (${error?.message ?? 'pas de réponse'}).`;
   const r = data as Row, n = attach ? await attach(r['id']) : 0;
   const what = kind === 'property' ? `${r['transaction'] === 'vente' ? 'à vendre' : 'à louer'}, ${[r['district'], r['city']].filter(Boolean).join(', ')}` : `à vendre, ${r['city']}`;
-  return `✅ ${nameOf(kind, r)} — ${what} · ${priceText(r)}${n ? ` · 📸 ${n} photo${n > 1 ? 's' : ''}` : ''}\n${await siteLine(kind, r['id'])}${missing(kind, r, n)}${badText(bad)}`;
+  return `✅ ${nameOf(kind, r)} — ${what} · ${priceText(r)}${n ? ` · 📸 ${n} photo${n > 1 ? 's' : ''}` : ''}\n${await siteLine(kind, r['id'])}${missing(kind, r, n)}${badText(bad)}\n💡 Dis-moi ses options (${kind === 'property' ? 'Wi-Fi, clim, parking, vue sur mer' : 'CarPlay, caméra, clim, première main'}…) : je les mets sur sa fiche et je m'en sers avec les clients.`;
 }
 
 export async function updateListing(kind: ListingKind, query: string, input: Row, attach?: Attach): Promise<string> {
@@ -246,6 +246,7 @@ export async function deleteListing(kind: ListingKind, id: string): Promise<void
   if (kind === 'sale') await supabase.from('vehicle_sale_photos').delete().eq('vehicle_id', id);
   const { error } = await supabase.from(TABLE[kind]).delete().eq('id', id);
   if (error) throw error;
+  await import('./equip.js').then(m => m.forgetEquip(id)).catch(() => {});
   if (kind === 'property') await import('./partners.js').then(m => m.forgetProperty(id)).catch(e => console.warn('[immo] offre partenaire', e));
   await import('./mes-biens.js').then(m => m.forgetAsset(`${kind === 'property' ? 'immo' : 'vente'}:${id}`)).catch(() => {});
   refreshSoon(kind);

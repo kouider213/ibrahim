@@ -48,6 +48,7 @@ const I: Array<[RegExp, string[]]> = [
   [/\b(appart\w*|villa|studio|logement\w*|maison|duplex|f[2-6])\b.*\b(libre|dispo\w*|reserv\w*|bloqu\w*|debloqu\w*|du \d|calendrier)|\b(libre|reserv\w*|bloqu\w*|debloqu\w*|demande|accept\w*|refus\w*)\b.*\b(appart\w*|villa|studio|logement\w*|duplex|f[2-6])\b/, ['reservation_bien']],
   [/\b(photos?|images?)\b/, ['send_photos', 'envoie_moi', 'get_car_photo', 'transform_image', 'photo_memory']],
   [/\b(conditions?|caution|age minimum)\b/, ['conditions_location', 'conditions_fik']],
+  [/\b(options?|equipements?|carplay|android auto|isofix|camera de recul|toit ouvrant|climatis\w*)\b|\b(voiture|clio|creta|duster|jogger|appart\w*|villa|studio)\b.*\b(a|avec)\b.*\b(clim|wifi|parking|ascenseur|piscine|gps|bluetooth|radars?)\b/, ['equipements']],
   // Messages
   [/\b(whats? ?app|wtsp|wsp|watsap\w*|wathsap\w*)\b/, ['whatsapp_web', 'send_whatsapp_to_client']],
   [/\b(mails?|emails?|gmail|boite)\b/, ['list_emails', 'read_email', 'send_email', 'draft_email', 'manage_emails']],

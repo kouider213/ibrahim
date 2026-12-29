@@ -425,6 +425,7 @@ async function handleWaNew(c: WaChat): Promise<void> {
   const age = clientAge(clientText) ?? birthDateAge(clientText);   // 07/12 : « né le 03/05/2002 » compte aussi
   const missedCall = MISSED_CALL_RE.test(c.preview ?? '') || MISSED_CALL_RE.test(preview);
   const unknownNumber = T || /^\+?[\d\s().-]{8,}$/.test(name);
+  await import('./equip.js').then(m => m.loadEquip()).catch(() => {});   // options des voitures à jour avant de répondre
   const askBot = HS.asksIfBot(preview);   // « c'est un robot ? » → réponse honnête, proposée à Kouider
   const neverAnswered = !msgs.some(m => m.me && !isAuto(m));
   // 07/12 : client CONNU (Kouider lui a déjà parlé, contact enregistré, déjà client) → JAMAIS de réponse seule, seulement une proposition

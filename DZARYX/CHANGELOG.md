@@ -1,3 +1,9 @@
+## 29/12/2026 (nuit) — 100 options pour les voitures et les logements, fiches connues en entier
+- **100 options à cocher** (CarPlay, caméra, ISOFIX, 7 places, vue sur mer, Wi-Fi…) : dans l'app (PARC, VENTE AUTO, IMMOBILIER) ou en le disant à Dzaryx (« la Clio 5 a CarPlay et une caméra », outil `equipements`). Affichées sur la fiche du site, en 4 langues.
+- **Réponses clients** : l'option demandée est donnée avec les voitures qui l'ont ; pas cochée = « on vérifie et on vous confirme ». Un besoin compte aussi (bébé → ISOFIX, 7 personnes → 7 places). Dès le premier message.
+- **Annonces connues en entier** : surface, quartier, chambres, caution, durée, conditions, kilométrage, état, description et packs en ligne. Jamais les notes internes, le locataire ni le partenaire.
+- Bien supprimé = ses options partent avec lui.
+
 ## 29/12/2026 (soir) — Accueil des clients, message perdu, paiement libre en une phrase
 - **Message client perdu** : quand la discussion était lue avant l'affichage du nouveau message, il restait sans réponse pour toujours (vu sur le numéro de test, possible avec un vrai client). Relu jusqu'à 2 fois, puis pris dans la liste.
 - **Nouveau client** : « Comment on peut vous aider ? », sans parler de location. « Je cherche une voiture » → louer, acheter ou importer ? « C'est pour louer » → une voiture, un appartement, autre chose ? Dates et âge du conducteur seulement quand c'est bien une voiture à louer (5 langues).
