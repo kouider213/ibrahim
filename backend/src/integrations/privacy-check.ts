@@ -23,9 +23,9 @@ export async function siteLeaks(post: (path: string, body: unknown) => Promise<{
   const bad: string[] = [], has = (v: unknown) => (Array.isArray(v) ? v.length > 0 : !!v);
   const t = async (label: string, path: string, body: unknown, leak: (j: Record<string, unknown>) => boolean) => { const r = await post(path, body).catch(() => null); if (r?.status === 200 && r.json && leak(r.json)) bad.push(label); };
   await Promise.all([
-    t('dossiers ouverts par un joker', '/api/dossier', { query: '%@%', name: '%' }, j => has(j['dossier'])),
-    t('importations ouvertes par un joker', '/api/import-order', { query: '%@%', name: '%' }, j => has(j['order'])),
-    t('réservations ouvertes par un joker', '/api/my-bookings', { query: '%@%', name: '%' }, j => has(j['bookings']) || has(j['stays'])),
+    t('dossiers ouverts par un joker', '/api/dossier', { query: '%%@%', name: '%' }, j => has(j['dossier'])),
+    t('importations ouvertes par un joker', '/api/import-order', { query: '%%@%', name: '%' }, j => has(j['order'])),
+    t('réservations ouvertes par un joker', '/api/my-bookings', { query: '%%@%', name: '%' }, j => has(j['bookings']) || has(j['stays'])),
     t('e-mail admin donné par son nom', '/api/resolve-login', { identifier: 'kouider' }, j => has(j['email'])),
     t('fausse alerte acceptée', '/api/notify-dzaryx', { type: 'controle_verrou', data: {} }, j => !j['skipped']),
   ]);
