@@ -26,6 +26,20 @@ log = logging.getLogger('cloudpc.tt')
 URL = 'https://www.tiktok.com/messages?allow_label=true&lang=fr&scene=business'
 SEEN = Path(os.environ.get('CLOUDPC_DATA', '/root/cloudpc-data')) / 'tt_seen.json'
 EVERY = 8 * 60
+
+
+def pause(hour: int) -> int:
+    """29/12 : un client TikTok attendait jusqu'à 10 min sa 1re réponse → relevé toutes les 4 min environ en journée, 8 min la nuit."""
+    return 4 * 60 if 8 <= hour < 23 else EVERY
+
+
+def is_known(seen: dict, key: str, time_label: str, unread, today: str) -> bool:
+    """Déjà traité ? 29/12 : « Salam » réécrit un autre jour était ignoré pour toujours (même nom, même texte).
+    Heure seule (« 14:02 ») = message d'aujourd'hui ; déjà vu un autre jour + non lu = nouveau message."""
+    if key not in seen:
+        return False
+    fresh = bool(unread) and re.fullmatch(r'\d{1,2}:\d{2}', (time_label or '').strip()) is not None and str(seen[key])[:10] < today
+    return not fresh
 LOCK = asyncio.Lock()   # lecture et publication partagent l'onglet TikTok
 UPLOAD = 'https://www.tiktok.com/tiktokstudio/upload?from=webapp&lang=fr'
 UP_DIR = SEEN.parent / 'tiktok-up'
@@ -167,7 +181,7 @@ async def _scan(emit, first: bool) -> None:
         cutoff = datetime.now() - timedelta(days=45)
         for c in dms:
             key = f"dm|{c['name']}|{c['text'][:120]}"
-            if key in seen:
+            if is_known(seen, key, c['time'], c['unread'], datetime.now().date().isoformat()):
                 continue
             seen[key] = datetime.now().isoformat()
             if not c['unread']:
@@ -217,7 +231,7 @@ async def watch(emit) -> None:
             await scan(emit, first=not SEEN.exists())
         except Exception as e:
             log.warning('TikTok : %s', e)
-        await asyncio.sleep(EVERY + random.randint(0, 120))
+        await asyncio.sleep(pause(datetime.now().hour) + random.randint(0, 60))
 
 
 # ── Publication d'une pub validée par Kouider ─────────────────────────────────────

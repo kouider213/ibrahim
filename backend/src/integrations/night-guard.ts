@@ -151,13 +151,13 @@ export function fikSaid(convo: string): string[] {
   return convo.split(/\n(?=(?:Client|FIK(?: \([^)]*\))?) : )/).filter(l => /^FIK : /.test(l) && !/merci pour votre message et l.int[ée]r[êe]t que vous portez/i.test(l)).map(l => l.slice(6).trim());
 }
 /** La réponse de nuit (sans l'envoyer) : infos/prix seulement ; une dispo ou une réservation → message sûr. reply vide = ne rien envoyer. */
-export async function draftNightReply(chat: string, said: string, convo: string): Promise<{ reply: string; asked: string; needs: string }> {
-  const past = await import('./client-memory.js').then(m => m.sentTo('wa', chat)).catch(() => [] as string[]);
+export async function draftNightReply(chat: string, said: string, convo: string, via: Via = 'wa'): Promise<{ reply: string; asked: string; needs: string }> {
+  const past = await import('./client-memory.js').then(m => m.sentTo(via, chat)).catch(() => [] as string[]);
   const seen = fikSaid(convo), sentAll = [...seen, ...past], already = sentAll.length > 0;
   const lang = CL.langBasis(said, convo.split('\n').filter(l => /^Client : /.test(l)).map(l => l.slice(9)));
   if (HS.asksIfBot(said)) return { reply: '', asked: said.slice(0, 160), needs: 'il demande s\'il parle à un robot : réponse proposée, à toi de l\'envoyer' };
   if (already && JUST_THANKS.test(said.trim())) return { reply: '', asked: said.slice(0, 160), needs: '' };
-  const [info, fleet, mem, services, style] = await Promise.all([publicInfo(), fleetNoAvailability(), import('./client-memory.js').then(m => m.clientMemoryContext('wa', chat, 12, said)).catch(() => ''),
+  const [info, fleet, mem, services, style] = await Promise.all([publicInfo(), fleetNoAvailability(), import('./client-memory.js').then(m => m.clientMemoryContext(via, chat, 12, said)).catch(() => ''),
     serviceInfo(`${said}\n${convo.split('\n').filter(l => /^Client : /.test(l)).slice(-4).join('\n')}`).catch(() => ''), HS.clientStyle(said).catch(() => '')]);
   const fixes = await import('./client-test.js').then(m => m.correctionsHint()).catch(() => '');
   let reply = '', asked = said.slice(0, 160), needs = '', cutBad = false;
@@ -165,7 +165,7 @@ export async function draftNightReply(chat: string, said: string, convo: string)
     try {
       const r = await createAnthropic().messages.create({
         model: CLAUDE_MAIN, max_tokens: 700, system: SYSTEM(info, fleet, !already, services) + style.replace(HS.CLIENT_STYLE, '') + fixes,
-        messages: [{ role: 'user', content: `Client WhatsApp « ${chat} ». Discussion récente :\n${convo || '(aucune)'}\n\nNouveau(x) message(s) du client :\n« ${said} »\n\n${CL.langRule(lang)}${mem ? `\n\n${mem}` : ''}` }],
+        messages: [{ role: 'user', content: `Client ${via === 'tt' ? 'TikTok' : 'WhatsApp'} « ${chat} ». Discussion récente :\n${convo || '(aucune)'}\n\nNouveau(x) message(s) du client :\n« ${said} »\n\n${CL.langRule(lang)}${mem ? `\n\n${mem}` : ''}` }],
       }, mode);
       const o = jsonOf<{ reply?: string; asked?: string; needs?: string }>(r.content.map(b => (b.type === 'text' ? b.text : '')).join(''));
       if (!o) continue;
@@ -176,7 +176,7 @@ export async function draftNightReply(chat: string, said: string, convo: string)
   }
   if (reply && !CL.replyMatches(lang, reply)) reply = await CL.rewriteInLang(reply, lang).catch(() => reply);   // 26/11 langue du client
   if (reply) reply = HS.fixSalam(HS.vouvoie(HS.humanize(reply), said), said);
-  const brief = reply ? await import('./client-memory.js').then(m => m.clientBrief('wa', chat)).catch(() => null) : null;
+  const brief = reply ? await import('./client-memory.js').then(m => m.clientBrief(via, chat)).catch(() => null) : null;
   if (reply) { const B = await import('./client-brief.js'); reply = B.dropInvented(brief ? B.dropKnownAsks(reply, brief) : reply, convo); }   // 29/12
   // Phrase interdite (dispo, réservation, « assistant IA ») : on retire la phrase, on garde la bonne partie de la réponse
   if (reply && (FORBIDDEN.test(reply) || AI_WORDS.test(reply))) { cutBad = true; needs ||= 'disponibilité à confirmer'; reply = sentences(reply).filter(s => !FORBIDDEN.test(s) && !AI_WORDS.test(s)).join('').trim(); if (norm(reply).length < 25) reply = ''; }
@@ -196,25 +196,29 @@ export async function nightAnswered(chat: string): Promise<string[]> {
   return (await log()).filter(e => e.chat === chat).map(e => e.answered);
 }
 
+/** 29/12 : le même gardien pour WhatsApp et TikTok. */
+type Via = 'wa' | 'tt';
+export const ttKey = (chat: string): string => `tt:${chat.toLowerCase()}`;
+const sendVia = async (via: Via, chat: string, text: string): Promise<{ ok: boolean; error?: string }> => via === 'tt' ? (await import('./tiktok-web.js')).sendTtReply(chat, text)
+  : cloudEmit<{ ok: boolean; error?: string }>('cloud:wa', { action: 'send', chat, text }, 80_000).catch(err => ({ ok: false, error: err instanceof Error ? err.message : String(err) }));
 /** Noté AVANT l'envoi : sinon la discussion relue juste après croit que c'est Kouider qui a écrit. */
-const noted = (chat: string, reply: string) => import('./whatsapp-web.js').then(m => m.noteBotSent(chat, reply)).catch(() => {});
+const noted = (chat: string, reply: string, via: Via = 'wa') => import('./whatsapp-web.js').then(m => m.noteBotSent(via === 'tt' ? ttKey(chat) : chat, reply)).catch(() => {});
 /** Message client pendant la nuit → réponse sûre envoyée seul. Retourne le texte pour Telegram, ou null si rien envoyé. */
-export async function nightReply(chat: string, said: string, convo: string): Promise<string | null> {
+export async function nightReply(chat: string, said: string, convo: string, via: Via = 'wa'): Promise<string | null> {
   if (!isCloudPcOnline()) return null;
-  const night = nightOf(Date.now(), await nightCfg());
+  const night = nightOf(Date.now(), await nightCfg()), who = via === 'tt' ? `${chat} (TikTok)` : chat;
   const all = await log();
-  const tonight = all.filter(e => e.chat === chat && nightOf(Date.parse(e.at)) === night).length;
+  const tonight = all.filter(e => e.chat === who && nightOf(Date.parse(e.at)) === night).length;
   if (tonight >= MAX_PER_CHAT) return null;
-  const { reply, asked, needs } = await draftNightReply(chat, said, convo);
+  const { reply, asked, needs } = await draftNightReply(chat, said, convo, via);
   if (!reply) return null;   // simple merci / au revoir, ou rien de nouveau à dire
-  await noted(chat, reply);
-  const r = await cloudEmit<{ ok: boolean; error?: string }>('cloud:wa', { action: 'send', chat, text: reply }, 80_000)
-    .catch(err => ({ ok: false, error: err instanceof Error ? err.message : String(err) }));
+  await noted(chat, reply, via);
+  const r = await sendVia(via, chat, reply);
   if (!r.ok) { console.warn('[night-guard] envoi:', r.error); return null; }
-  await import('./foresight.js').then(f => f.logWa(chat, 'out', reply)).catch(() => {});   // 28/12 : la réponse de nuit manquait dans la mémoire du client
-  all.push({ at: new Date().toISOString(), chat, asked, answered: reply, needs });
+  if (via === 'wa') await import('./foresight.js').then(f => f.logWa(chat, 'out', reply)).catch(() => {});   // 28/12 : la réponse de nuit manquait dans la mémoire du client
+  all.push({ at: new Date().toISOString(), chat: who, asked, answered: reply, needs });
   await kvSet(LOG_KEY, JSON.stringify(all.slice(-80)), 4 * 86_400);
-  return `🌙 Gardien de nuit — ${chat} : « ${said.slice(0, 300)} »\n✅ Répondu seul (infos/prix seulement, aucune dispo, rien de réservé) :\n${reply}${needs ? `\n📌 À toi au réveil : ${needs}` : ''}`;
+  return `🌙 Gardien de nuit — ${who} : « ${said.slice(0, 300)} »\n✅ Répondu seul (infos/prix seulement, aucune dispo, rien de réservé) :\n${reply}${needs ? `\n📌 À toi au réveil : ${needs}` : ''}`;
 }
 
 /** Toutes les 15 min : fin de la nuit → récap (une fois par nuit). */
@@ -253,26 +257,26 @@ export async function nightGuardTool(input: Record<string, unknown>): Promise<st
     return items.length ? items.map(e => `• ${e.at.slice(5, 16).replace('T', ' ')} ${e.chat} : ${e.asked}\n   → ${e.answered.slice(0, 200)}`).join('\n') : 'Aucune réponse de nuit pour le moment.';
   }
   return `🌙 Gardien de nuit ${c.enabled ? 'ACTIVÉ' : 'désactivé'} — de ${c.from.replace(':', 'h')} à ${c.to.replace(':', 'h')}.\n`
-    + 'Il répond seul aux nouveaux clients WhatsApp au nom de FIK Conciergerie, sur tous nos services (location, importation, vente, immobilier, gestion de biens, packs, entreprises), sans se répéter. Jamais de disponibilité, jamais de réservation ni de décision : là, il dit qu\'on vérifie et qu\'on revient vers lui. Récap sur Telegram au réveil.';
+    + 'Il répond seul aux nouveaux clients WhatsApp et TikTok (messages privés) au nom de FIK Conciergerie, sur tous nos services (location, importation, vente, immobilier, gestion de biens, packs, entreprises), sans se répéter. Jamais de disponibilité, jamais de réservation ni de décision : là, il dit qu\'on vérifie et qu\'on revient vers lui. Récap sur Telegram au réveil.';
 }
 
 // ── 11/11 (Kouider) : « si ça fait 1 h que notre client n'a pas de réponse, donne-lui les conditions, demande dates et âge,
 // sans rien réserver, en disant qu'on reviendra vers lui ». Pendant le bouclier (levé par le GPS) ou la nuit, un client
 // (même CONNU, que le gardien ne touche pas tout de suite) qui attend depuis 1 h sans réponse reçoit la réponse de l'assistant IA.
 const WAIT_KEY = 'wa:waiting', WAIT_MIN = 60;
-type Wait = { chat: string; at: number; said: string };
+type Wait = { chat: string; at: number; said: string; via?: Via };
 async function waits(): Promise<Record<string, Wait>> {
   try { return JSON.parse((await kvGet(WAIT_KEY)) ?? '{}') as Record<string, Wait>; } catch { return {}; }
 }
 /** Message client resté sans réponse automatique pendant le bouclier / la nuit → l'horloge d'1 h démarre (au 1er message). */
-export async function noteClientWaiting(chat: string, said: string): Promise<void> {
-  const all = await waits(), k = chat.toLowerCase();
-  all[k] = { chat, at: all[k]?.at ?? Date.now(), said: `${all[k] ? `${all[k]!.said}\n` : ''}${said}`.slice(-1200) };
+export async function noteClientWaiting(chat: string, said: string, via: Via = 'wa'): Promise<void> {
+  const all = await waits(), k = via === 'tt' ? ttKey(chat) : chat.toLowerCase();
+  all[k] = { chat, via, at: all[k]?.at ?? Date.now(), said: `${all[k] ? `${all[k]!.said}\n` : ''}${said}`.slice(-1200) };
   await kvSet(WAIT_KEY, JSON.stringify(all), 86_400);
 }
 /** Kouider (ou Dzaryx pour lui) a répondu à ce client → plus d'attente. */
-export async function clearClientWaiting(chat: string): Promise<void> {
-  const all = await waits(), k = chat.toLowerCase();
+export async function clearClientWaiting(chat: string, via: Via = 'wa'): Promise<void> {
+  const all = await waits(), k = via === 'tt' ? ttKey(chat) : chat.toLowerCase();
   if (!all[k]) return;
   delete all[k];
   await kvSet(WAIT_KEY, JSON.stringify(all), 86_400);
@@ -288,33 +292,33 @@ export async function jobClientWaitingReply(): Promise<string> {
     delete all[k];
     if (Date.now() - w.at > 6 * 3600_000) continue;                                // trop vieux : Kouider l'a vu sur Telegram
     if (await kvGet(`wa:hold:${k}`).catch(() => null)) continue;                    // déjà fait il y a moins de 6 h
-    const r = await cloudEmit<{ ok: boolean; messages?: Array<{ me: boolean; text: string }> }>('cloud:wa', { action: 'read', chat: w.chat, n: 12 }, 70_000)
+    const via = w.via ?? 'wa', tt = via === 'tt', id = tt ? ttKey(w.chat) : w.chat, app = tt ? 'TikTok' : 'WhatsApp';
+    const r = tt ? await import('./tiktok-web.js').then(async m => ({ ok: true, messages: await m.readTtChat(w.chat) ?? [] })) : await cloudEmit<{ ok: boolean; messages?: Array<{ me: boolean; text: string }> }>('cloud:wa', { action: 'read', chat: w.chat, n: 12 }, 70_000)
       .catch(() => ({ ok: false } as { ok: boolean; messages?: Array<{ me: boolean; text: string }> }));
     const msgs = r.ok ? r.messages ?? [] : [];
     if (!msgs.length) continue;
     if (msgs[msgs.length - 1]!.me) continue;                                        // quelqu'un lui a répondu entre-temps
     // 07/12 Kouider : client avec qui on a déjà parlé → JAMAIS de réponse seule, juste un rappel (12h50 : propriétaire répondu seul)
     // 17/12 : déjà refusé pour son âge (16/12 23h36 : l'assistant lui redemandait ses dates et son âge) → silence, rien à lui répondre
-    if (await import('./whatsapp-web.js').then(m => m.ageRefusal(w.chat)).catch(() => null)) { console.log(`[client-wait] ${w.chat} : déjà refusé (âge) → aucune réponse`); continue; }
-    const known = await import('./whatsapp-web.js').then(m => m.knownClientReason(w.chat, msgs)).catch(() => 'inconnu (erreur)');
+    if (await import('./whatsapp-web.js').then(m => m.ageRefusal(id)).catch(() => null)) { console.log(`[client-wait] ${w.chat} : déjà refusé (âge) → aucune réponse`); continue; }
+    const known = await (tt ? import('./tiktok-web.js').then(m => m.ttKnown(w.chat, msgs)) : import('./whatsapp-web.js').then(m => m.knownClientReason(w.chat, msgs))).catch(() => 'inconnu (erreur)');
     if (known) {
       console.log(`[client-wait] ${w.chat} : client connu (${known}) → rappel seulement`);
-      await queueTelegramMessage(`⏱️ WhatsApp — ${w.chat} attend ta réponse depuis 1 h :\n« ${w.said.slice(-300)} »\nJe ne lui réponds pas seul (vous avez déjà parlé). Dis « lis WhatsApp ${w.chat} » pour la réponse proposée.`).catch(() => {});
+      await queueTelegramMessage(`⏱️ ${app} — ${w.chat} attend ta réponse depuis 1 h :\n« ${w.said.slice(-300)} »\nJe ne lui réponds pas seul (vous avez déjà parlé). Dis « ${tt ? 'montre les messages TikTok' : `lis WhatsApp ${w.chat}`} » pour la réponse proposée.`).catch(() => {});
       continue;
     }
     const convo = msgs.map(m => `${m.me ? 'FIK' : 'Client'} : ${m.text}`).join('\n').slice(-2500);
-    const { reply, asked, needs } = await draftNightReply(w.chat, w.said, convo);
+    const { reply, asked, needs } = await draftNightReply(w.chat, w.said, convo, via);
     if (!reply) continue;
-    await noted(w.chat, reply);
-    const sent = await cloudEmit<{ ok: boolean; error?: string }>('cloud:wa', { action: 'send', chat: w.chat, text: reply }, 80_000)
-      .catch(err => ({ ok: false, error: err instanceof Error ? err.message : String(err) }));
+    await noted(w.chat, reply, via);
+    const sent = await sendVia(via, w.chat, reply);
     if (!sent.ok) { console.warn('[client-wait] envoi:', sent.error); continue; }
     await kvSet(`wa:hold:${k}`, '1', 6 * 3600);
-    await import('./foresight.js').then(f => f.logWa(w.chat, 'out', reply)).catch(() => {});
+    if (!tt) await import('./foresight.js').then(f => f.logWa(w.chat, 'out', reply)).catch(() => {});
     const l = await log();
-    l.push({ at: new Date().toISOString(), chat: w.chat, asked, answered: reply, needs });
+    l.push({ at: new Date().toISOString(), chat: tt ? `${w.chat} (TikTok)` : w.chat, asked, answered: reply, needs });
     await kvSet(LOG_KEY, JSON.stringify(l.slice(-80)), 4 * 86_400);
-    await queueTelegramMessage(`⏱️ WhatsApp — ${w.chat} attendait depuis 1 h sans réponse : je lui ai répondu (rien de réservé) :\n${reply}${needs ? `\n📌 À toi : ${needs}` : ''}`).catch(() => {});
+    await queueTelegramMessage(`⏱️ ${app} — ${w.chat} attendait depuis 1 h sans réponse : je lui ai répondu (rien de réservé) :\n${reply}${needs ? `\n📌 À toi : ${needs}` : ''}`).catch(() => {});
     done.push(w.chat);
   }
   await kvSet(WAIT_KEY, JSON.stringify(all), 86_400);

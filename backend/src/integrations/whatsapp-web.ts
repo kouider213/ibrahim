@@ -145,7 +145,7 @@ export function birthDateAge(text: string): number | null {
   return a >= 17 && a <= 95 ? a : null;
 }
 const PROXY_RE = /mon\s+(p[èe]re|papa|fr[èe]re|oncle|cousin|ami|pote)|ma\s+(m[èe]re|maman|s(œ|oe)ur|femme|tante)|au\s+nom\s+d|son\s+(permis|nom|passeport|identit)|pour\s+quelqu.un|quelqu.un\s+d.autre|كي?\s*بابا|بويا|خويا|بابا|أبي|والدي/i;
-function holdRefusalText(ar: boolean, age: number): string {
+export function holdRefusalText(ar: boolean, age: number): string {
   const m = minAgeAny();
   return ar ? `سمحلنا، الكراء غير للسائق روحو: لازم يكون عندو ${m} سنة على الأقل ويجي هو بنفسو بالپيرمي و البطاقة تاعو، وهو وحدو اللي يسوق. كيما قلتلنا عندك ${age} سنة، ما نقدروش نكريولك.`
     : `Désolé, la location est réservée au conducteur lui-même : il doit avoir ${m} ans minimum, être présent à la remise avec son permis et sa pièce d'identité à son nom, et lui seul conduit. Comme vous nous avez indiqué avoir ${age} ans, nous ne pouvons pas vous louer de véhicule.`;
@@ -277,6 +277,75 @@ export async function knownClientReason(chat: string, msgs: Array<{ me: boolean;
   if (msgs.some(m => m.me && m.text && !isBot(m.text))) return 'tu lui as déjà répondu';
   return import('./client-memory.js').then(m => m.priorHumanContact('wa', chat, isBot)).catch(() => '');
 }
+
+// ── 29/12 Kouider : « TikTok doit répondre comme WhatsApp » → ce qui part seul est décidé ICI, pour les deux (whatsapp-web et tiktok-web).
+export interface AutoIn { text: string; last: string; age: number | null; msgs: Array<{ me: boolean; text: string }>; hasMsg: boolean; missedCall?: boolean; full: boolean; refused: boolean }
+const OUR_SITE_WORK = /site\s*(web|internet)|sitek|fik\s*sites/i;
+/** 1er message à un nouveau client. null = le code ne répond pas seul (sujet délicat, autre demande…). */
+export function firstAuto(i: AutoIn): { declined: boolean; complete: boolean; open: string[]; make: () => Promise<string> } | null {
+  const { text: clientText, last: preview, age, full } = i, missedCall = !!i.missedCall;
+  if (isDelicate(preview) || isComplaint(preview) || HS.asksIfBot(preview)
+    || !(missedCall || isBookingRequest(clientText) || age !== null || looksLikeDemande(clientText) || /\b(?:a|the|your|any) cars?\b/i.test(clientText) || justHello(clientText) || asksServices(clientText))
+    || OUR_SITE_WORK.test(clientText) || PARTNER_RE.test(clientText) || notRental(clientText) || asksPrivate(clientText) || isGrief(clientText) || isPraise(clientText)) return null;
+  const ready = readyLang(clientText);
+  const declined = age !== null && age < minAgeAny();
+  const { dates: needDates, age: needAge } = missingOf(clientText, age);
+  // 26/12 : tout est déjà dans son 1er message (dates + âge) et il ne demande rien d'autre → accusé de réception tout de suite
+  // 27/12 : ses questions courantes (caution, passeport, paiement, vol en retard…) reçoivent leur vraie réponse dès ce 1er message
+  const ans = declined || full ? null : QA.answerQuestions(clientText, CL.detectClientLang(clientText));
+  const ask = i.hasMsg ? unclearNeed(clientText) : 'hello';   // 29/12 : la location n'est pas dite → « comment on peut vous aider ? »
+  const complete = !declined && !full && !needDates && !needAge && !redFlags(clientText).length && (ans!.lines.length ? !ans!.price : !ASKS_MORE.test(clientText));
+  if (!(declined || complete || (!full && (needDates || needAge)))) return null;
+  const make = async () => {
+    const list = !complete && !declined && !missedCall && asksServices(clientText);
+    let first = list ? `${helloOf(ready)}\n${servicesText(CL.detectClientLang(clientText), clientText)}` : complete ? `${helloOf(ready)}\n${ND.checkingText(CL.detectClientLang(clientText), clientText)}` : declined ? declineText(ready) : firstContactText(ready, needDates, needAge, missedCall, ask ?? false);
+    // 26/12 Kouider : « oui, il peut donner une fourchette » → au 1er message, sauf refus, complet, ou simple bonjour
+    if (!declined && !full && !list && (complete || !ask)) first += `\n${RP.priceLine(CL.detectClientLang(first), clientText, RP.daysIn(clientText))}`;   // 26/11 « 18 hata 22 décembre », 20/12 anglais + espagnol
+    if (!declined && ready === false && asksAgeRule(clientText)) first = first.replace(/👋[^\n]*\n/, m => `${m}Oui, le conducteur doit avoir ${minAgeFor()} ans minimum, c'est notre assurance qui l'impose.${minAgeAny() < minAgeFor() ? ` Certaines voitures sont possibles dès ${minAgeAny()} ans.` : ''}\n`);
+    if (ans?.lines.length && !list) { const [hi, ...rest] = first.split('\n'); first = [hi, ans.lines.join(' '), ...rest].join('\n'); }
+    return CL.toNative(HS.matchHello(first, clientText), clientText);   // allemand, italien, néerlandais… : sa langue
+  };
+  return { declined, complete, open: ans?.open ?? [], make };
+}
+/** La suite avec un nouveau client à qui seul Dzaryx a parlé. null = proposition à Kouider. */
+export function nextAuto(i: AutoIn): { step: string; tooYoung: boolean; open: string[]; make: () => Promise<string> } | null {
+  const { text: clientText, last: preview, age, msgs, full, refused } = i;
+  if (isDelicate(preview) || isComplaint(preview) || HS.asksIfBot(preview) || redFlags(clientText).length || PARTNER_RE.test(clientText) || OUR_SITE_WORK.test(clientText)) return null;
+  const lang = CL.detectClientLang(clientText);
+  const tooYoung = age !== null && age < minAgeAny() && !refused;   // 10/12 : déjà refusé → jamais un 2e refus automatique
+  const miss = missingOf(clientText, age), ready = age !== null && age >= minAgeAny() && !miss.dates;
+  // Il vient de donner une partie de la réponse, sans poser de question → on demande le reste (une seule fois)
+  const qa = QA.answerQuestions(preview, lang), covered = qa.lines.length > 0 && !qa.open.length && !qa.price;   // toutes ses questions ont une réponse exacte
+  const half = !ready && rentalAsked(clientText) && !refused && !full && !notRental(clientText) && (hasDates(preview) || clientAge(preview) !== null) && (covered || !/\?/.test(preview) && !ASKS_MORE.test(preview));
+  // 29/12 : on lui a demandé ce qu'il cherche, il répond « c'est pour louer » → dates + âge, seul, une fois (avant, c'était le 1er message)
+  const mine = [...msgs].reverse().find(m => m.me && !isAuto(m))?.text ?? '';
+  const rent = !ready && !half && !refused && !full && askedNeed(mine) && rentalAsked(clientText) && (covered || !/\?/.test(preview) && !ASKS_MORE.test(preview));
+  // « c'est pour louer » → louer quoi ? ; « une voiture » → pour quoi faire ? Une seule fois chacune.
+  const what = !half && !refused && !full && askedNeed(mine) && !/\?/.test(preview) && !ASKS_MORE.test(preview) && !justHello(preview) ? unclearNeed(clientText) : null;
+  const list = !tooYoung && !ready && asksServices(preview) && !msgs.some(m => m.me && servicesListed(m.text));
+  // 29/12 : toutes ses questions ont une réponse exacte (« Mais à Oran ? », « il y a une caution ? ») → elle part tout de suite, sans attendre un « oui »
+  const info = covered && !refused && !full && !qa.lines.some(l => msgs.some(m => m.me && m.text.includes(l)));
+  const step = tooYoung ? 'refus' : ready && !full && !(info && msgs.some(m => m.me && /on revient vers vous|get back to you|nroddoulek|نردولك|le respondemos/i.test(m.text))) ? 'verif' : half ? 'manque' : rent ? 'louer' : list ? 'services' : info ? 'info_' : what && what !== 'hello' ? `quoi_${what}` : '';
+  if (!step) return null;
+  const make = async () => {
+    // 27/12 : « 45 ans, et je paie comment ? » → la réponse à sa question part avec
+    const base = tooYoung ? declineText(readyLang(clientText)).replace(/^Bonjour, merci pour votre message/, 'Merci pour votre réponse') : step === 'services' ? servicesText(lang, preview) : step.startsWith('info_') ? (mine && !/[?؟]/.test(mine) || !unclearNeed(clientText) ? '' : NEXT_STEP[keyOf(readyLang(clientText))]) : step.startsWith('quoi_') ? askNeed(readyLang(clientText), what as Ask) : step === 'louer' ? `${rentText(readyLang(clientText), miss.dates, miss.age)}\n${RP.priceLine(lang, clientText)}` : step === 'manque' ? missingText(readyLang(clientText), miss.dates, miss.age) : ND.checkingText(lang, clientText);
+    // 29/12 : « mais à Oran ? » recevait l'adresse et la discussion s'arrêtait là → on redemande une seule fois ce qui manque encore
+    const again = step.startsWith('info_') && !base && rentalAsked(clientText) && (miss.dates || miss.age) && !msgs.some(m => m.me && isAgain(m.text)) ? againText(readyLang(clientText), miss.dates, miss.age) : '';
+    return CL.toNative([tooYoung ? '' : qa.lines.join(' '), base || again].filter(Boolean).join('\n'), clientText);
+  };
+  return { step, tooYoung, open: qa.open, make };
+}
+
+/** 29/12 : il redemande si c'est dispo alors qu'on a tout et qu'on lui a déjà dit qu'on vérifie. */
+export const dispoAgain = (i: { last: string; text: string; age: number | null; msgs: Array<{ me: boolean; text: string }>; reply: string }): boolean =>
+  ND.ASKS_DISPO.test(i.last) && rentalAsked(i.text) && dateState(i.text) === 'full' && (i.age ?? 0) >= minAgeAny() && !isComplaint(i.last) && !isDelicate(i.last)
+  && i.msgs.some(m => m.me && /revien(?:t|drons|s) vers|get back to you|nroddoulek|نردولك|le respondemos/i.test(m.text))
+  && (i.last.length <= 70 || !/revien|confirm|v[ée]rifi|nroddou|nchouf|get back|check|respondemos|نردو|نشوف/i.test(i.reply)) && !QA.answerQuestions(i.last, 'fr').price;
+export const stillCheckingText = (last: string, lang: ReturnType<typeof CL.detectClientLang>): string => [QA.answerQuestions(last, lang).lines.join(' '), ND.stillChecking(lang)].filter(Boolean).join(' ');
+/** 16/12 : refusé pour son âge, il proteste → explication polie ; « ok » → rien. */
+export const refusedProtest = (last: string): string => /pas possible|jamais (?:entendu|vu)|pourquoi|comment [çc]a|s[ée]rieu|exception|abus|bizarre|n'importe quoi|ailleurs/i.test(last) && !isArabic(last)
+  ? 'Je comprends votre surprise. Cet âge minimum est fixé par notre assurance pour tous nos véhicules, nous ne pouvons pas faire d\'exception. Merci de votre compréhension, et bonne recherche.' : '';
 
 // 17/12 : message + appel manqué à 1 min d'écart → deux traitements en parallèle, chacun lit la discussion AVANT l'envoi de l'autre →
 // le même 1er message parti 2 fois. Une discussion = un seul traitement à la fois, dans l'ordre.
@@ -450,71 +519,37 @@ async function handleWaNew(c: WaChat): Promise<void> {
   if (known) console.log(`[wa-web] ${name} : client connu (${knownWhy}) → proposition seulement, rien d'envoyé seul`);
   let followUp = false;
   const plain = !test || (!test.how && (!test.persona.phase || test.persona.phase === 'nouveau'));   // situation simulée ou réponse à refaire → le cerveau, pas les textes tout prêts
-  if (plain && unknownNumber && neverAnswered && !known && !isDelicate(preview) && !isComplaint(preview)
-      && (missedCall || isBookingRequest(clientText) || age !== null || looksLikeDemande(clientText) || /\b(?:a|the|your|any) cars?\b/i.test(clientText) || justHello(clientText) || asksServices(clientText))
-          && !/site\s*(web|internet)|sitek|fik\s*sites/i.test(clientText) && !PARTNER_RE.test(clientText) && !notRental(clientText) && !asksPrivate(clientText) && !isGrief(clientText) && !isPraise(clientText)
-      && !askBot && isCloudPcOnline() && !(await kvGet(`wa:first:${name}`).catch(() => null))) {
-    const ready = readyLang(clientText);
-    const declined = age !== null && age < minAgeAny();
-    const { dates: needDates, age: needAge } = missingOf(clientText, age);
-    // 26/12 : tout est déjà dans son 1er message (dates + âge) et il ne demande rien d'autre → accusé de réception tout de suite
-    // 27/12 : ses questions courantes (caution, passeport, paiement, vol en retard…) reçoivent leur vraie réponse dès ce 1er message
-    const ans = declined || full ? null : QA.answerQuestions(clientText, CL.detectClientLang(clientText));
-    const ask = fromClient.length ? unclearNeed(clientText) : 'hello';   // 29/12 : la location n'est pas dite → « comment on peut vous aider ? »
-    const complete = !declined && !full && !needDates && !needAge && !redFlags(clientText).length && (ans!.lines.length ? !ans!.price : !ASKS_MORE.test(clientText));
-    if (declined || complete || (!full && (needDates || needAge))) {
-      const list = !complete && !declined && !missedCall && asksServices(clientText);
-      let first = list ? `${helloOf(ready)}\n${servicesText(CL.detectClientLang(clientText), clientText)}` : complete ? `${helloOf(ready)}\n${ND.checkingText(CL.detectClientLang(clientText), clientText)}` : declined ? declineText(ready) : firstContactText(ready, needDates, needAge, missedCall, ask ?? false);
-      // 26/12 Kouider : « oui, il peut donner une fourchette » → au 1er message, sauf refus, complet, ou simple bonjour
-      if (!declined && !full && !list && (complete || !ask)) first += `\n${RP.priceLine(CL.detectClientLang(first), clientText, RP.daysIn(clientText))}`;   // 26/11 « 18 hata 22 décembre », 20/12 anglais + espagnol
-      if (!declined && ready === false && asksAgeRule(clientText)) first = first.replace(/👋[^\n]*\n/, m => `${m}Oui, le conducteur doit avoir ${minAgeFor()} ans minimum, c'est notre assurance qui l'impose.${minAgeAny() < minAgeFor() ? ` Certaines voitures sont possibles dès ${minAgeAny()} ans.` : ''}\n`);
-      if (ans?.lines.length && !list) { const [hi, ...rest] = first.split('\n'); first = [hi, ans.lines.join(' '), ...rest].join('\n'); }
-      first = await CL.toNative(HS.matchHello(first, clientText), clientText);   // allemand, italien, néerlandais… : sa langue
-      const sent = await cloudEmit<R>('cloud:wa', { action: 'send', chat: name, text: first }, 80_000).catch(() => ({ ok: false } as R));
-      if (sent.ok) {
-        await noteBotSent(name, first);
-        if (declined) { await markAgeRefused(name, age!); await kvSet(`wa:auto:refus:${name}`, '1', 60 * 86_400); }   // 10/12 : pas de 2e refus au « ok merci »
-        await kvSet(`wa:first:${name}`, '1', 30 * 86_400);
-        if (complete) await kvSet(`wa:auto:verif:${name}`, '1', 60 * 86_400);
-        noteWaSent(); void markDemande(name, 'contacté', ['nouveau']).catch(() => {});
-        await kvSet(`wa:handled:${name.toLowerCase()}`, String(Date.now()), 86_400);
-        void import('./foresight.js').then(f => f.logWa(name, 'out', first)).catch(() => {});
-        const t = `📲 WhatsApp — ${name} (nouveau client)\n« ${missedCall && !fromClient.length ? 'appel manqué' : preview.slice(0, 400)} »\n\n`
-          + (declined ? `🚫 ${age} ans < ${minAgeAny()} : j'ai refusé gentiment, tout seul :\n${first}` : complete ? `✅ Dates + âge (${age} ans) dès le 1er message. J'ai répondu seul qu'on vérifie :\n${first}\n\n${ageNote(age) ? `${ageNote(age)}\n` : ''}👉 À toi : vérifie la dispo pour ses dates et dis-moi quoi lui répondre (« lis WhatsApp ${name} »).` : `✅ 1er message envoyé seul :\n${first}`);
-        await tell(t, undefined, 'kouider', undefined, true).catch(() => {});
-        proactive(`WhatsApp — ${name} : 1er message envoyé`, 'info', t);
-        // Il reste une question à laquelle le code ne sait pas répondre → on continue : le cerveau propose la suite à Kouider
-        if (!ans?.open.length) return;
-        followUp = true; msgs.push({ me: true, text: first }); convo += `\nFIK : ${first}`;
-      }
+  const auto: AutoIn = { text: clientText, last: preview, age, msgs, hasMsg: fromClient.length > 0, missedCall, full, refused: !!refused };
+  const fa = plain && unknownNumber && neverAnswered && !known && isCloudPcOnline() && !(await kvGet(`wa:first:${name}`).catch(() => null)) ? firstAuto(auto) : null;
+  if (fa) {
+    const { declined, complete, open } = fa;
+    const first = await fa.make();
+    const sent = await cloudEmit<R>('cloud:wa', { action: 'send', chat: name, text: first }, 80_000).catch(() => ({ ok: false } as R));
+    if (sent.ok) {
+      await noteBotSent(name, first);
+      if (declined) { await markAgeRefused(name, age!); await kvSet(`wa:auto:refus:${name}`, '1', 60 * 86_400); }   // 10/12 : pas de 2e refus au « ok merci »
+      await kvSet(`wa:first:${name}`, '1', 30 * 86_400);
+      if (complete) await kvSet(`wa:auto:verif:${name}`, '1', 60 * 86_400);
+      noteWaSent(); void markDemande(name, 'contacté', ['nouveau']).catch(() => {});
+      await kvSet(`wa:handled:${name.toLowerCase()}`, String(Date.now()), 86_400);
+      void import('./foresight.js').then(f => f.logWa(name, 'out', first)).catch(() => {});
+      const t = `📲 WhatsApp — ${name} (nouveau client)\n« ${missedCall && !fromClient.length ? 'appel manqué' : preview.slice(0, 400)} »\n\n`
+        + (declined ? `🚫 ${age} ans < ${minAgeAny()} : j'ai refusé gentiment, tout seul :\n${first}` : complete ? `✅ Dates + âge (${age} ans) dès le 1er message. J'ai répondu seul qu'on vérifie :\n${first}\n\n${ageNote(age) ? `${ageNote(age)}\n` : ''}👉 À toi : vérifie la dispo pour ses dates et dis-moi quoi lui répondre (« lis WhatsApp ${name} »).` : `✅ 1er message envoyé seul :\n${first}`);
+      await tell(t, undefined, 'kouider', undefined, true).catch(() => {});
+      proactive(`WhatsApp — ${name} : 1er message envoyé`, 'info', t);
+      // Il reste une question à laquelle le code ne sait pas répondre → on continue : le cerveau propose la suite à Kouider
+      if (!open.length) return;
+      followUp = true; msgs.push({ me: true, text: first }); convo += `\nFIK : ${first}`;
     }
   }
   // 07/12 Kouider : NOUVEAU client à qui seul Dzaryx a parlé (1er message auto) et qui répond avec son âge / ses dates :
   // âge < 35 → refus poli envoyé seul (avant : simple proposition, et samedi « j'ai 24 » n'a même pas été lu) ;
   // dates + âge ≥ 35 → « on vérifie la dispo et on revient vers vous » envoyé seul. Kouider est TOUJOURS prévenu sur Telegram.
-  if (plain && !forService && !known && !neverAnswered && unknownNumber && fromClient.length && !isDelicate(preview) && !isComplaint(preview)
-      && !askBot && !redFlags(clientText).length && !PARTNER_RE.test(clientText) && !/site\s*(web|internet)|sitek|fik\s*sites/i.test(clientText) && isCloudPcOnline()) {
-    const lang = CL.detectClientLang(clientText);
-    const tooYoung = age !== null && age < minAgeAny() && !refused;   // 10/12 : déjà refusé → jamais un 2e refus automatique
-    const miss = missingOf(clientText, age), ready = age !== null && age >= minAgeAny() && !miss.dates;
-    // Il vient de donner une partie de la réponse, sans poser de question → on demande le reste (une seule fois)
-    const qa = QA.answerQuestions(preview, lang), covered = qa.lines.length > 0 && !qa.open.length && !qa.price;   // toutes ses questions ont une réponse exacte
-    const half = !ready && rentalAsked(clientText) && !refused && !full && !notRental(clientText) && (hasDates(preview) || clientAge(preview) !== null) && (covered || !/\?/.test(preview) && !ASKS_MORE.test(preview));
-    // 29/12 : on lui a demandé ce qu'il cherche, il répond « c'est pour louer » → dates + âge, seul, une fois (avant, c'était le 1er message)
-    const mine = [...msgs].reverse().find(m => m.me && !isAuto(m))?.text ?? '';
-    const rent = !ready && !half && !refused && !full && askedNeed(mine) && rentalAsked(clientText) && (covered || !/\?/.test(preview) && !ASKS_MORE.test(preview));
-    // « c'est pour louer » → louer quoi ? ; « une voiture » → pour quoi faire ? Une seule fois chacune.
-    const what = !half && !refused && !full && askedNeed(mine) && !/\?/.test(preview) && !ASKS_MORE.test(preview) && !justHello(preview) ? unclearNeed(clientText) : null;
-    const list = !tooYoung && !ready && asksServices(preview) && !msgs.some(m => m.me && servicesListed(m.text));
-    // 29/12 : toutes ses questions ont une réponse exacte (« Mais à Oran ? », « il y a une caution ? ») → elle part tout de suite, sans attendre un « oui »
-    const info = covered && !refused && !full && !qa.lines.some(l => msgs.some(m => m.me && m.text.includes(l)));
-    const step = tooYoung ? 'refus' : ready && !full && !(info && msgs.some(m => m.me && /on revient vers vous|get back to you|nroddoulek|نردولك|le respondemos/i.test(m.text))) ? 'verif' : half ? 'manque' : rent ? 'louer' : list ? 'services' : info ? 'info_' : what && what !== 'hello' ? `quoi_${what}` : '';
-    if (step && (step.startsWith('info_') || !(await kvGet(`wa:auto:${step}:${name}`).catch(() => null)))) {   // info : déjà protégé par « pas deux fois la même phrase »
-      // 27/12 : « 45 ans, et je paie comment ? » → la réponse à sa question part avec
-      const base = tooYoung ? declineText(readyLang(clientText)).replace(/^Bonjour, merci pour votre message/, 'Merci pour votre réponse') : step === 'services' ? servicesText(lang, preview) : step.startsWith('info_') ? (mine && !/[?؟]/.test(mine) || !unclearNeed(clientText) ? '' : NEXT_STEP[keyOf(readyLang(clientText))]) : step.startsWith('quoi_') ? askNeed(readyLang(clientText), what as Ask) : step === 'louer' ? `${rentText(readyLang(clientText), miss.dates, miss.age)}\n${RP.priceLine(lang, clientText)}` : step === 'manque' ? missingText(readyLang(clientText), miss.dates, miss.age) : ND.checkingText(lang, clientText);
-      // 29/12 : « mais à Oran ? » recevait l'adresse et la discussion s'arrêtait là → on redemande une seule fois ce qui manque encore
-      const again = step.startsWith('info_') && !base && rentalAsked(clientText) && (miss.dates || miss.age) && !msgs.some(m => m.me && isAgain(m.text)) ? againText(readyLang(clientText), miss.dates, miss.age) : '';
-      const out = await CL.toNative([tooYoung ? '' : qa.lines.join(' '), base || again].filter(Boolean).join('\n'), clientText);
+  const na = plain && !forService && !known && !neverAnswered && unknownNumber && fromClient.length && isCloudPcOnline() ? nextAuto(auto) : null;
+  if (na) {
+    const { step, tooYoung, open } = na;
+    if (step.startsWith('info_') || !(await kvGet(`wa:auto:${step}:${name}`).catch(() => null))) {   // info : déjà protégé par « pas deux fois la même phrase »
+      const out = await na.make();
       const sent = await cloudEmit<R>('cloud:wa', { action: 'send', chat: name, text: out }, 80_000).catch(() => ({ ok: false } as R));
       if (sent.ok) {
         await noteBotSent(name, out);
@@ -532,7 +567,7 @@ async function handleWaNew(c: WaChat): Promise<void> {
             : step === 'louer' ? `✅ C'est pour louer une voiture. J'ai demandé ses dates et l'âge, une seule fois :\n${out}`
             : step === 'manque' ? `✅ Il a répondu à moitié. J'ai demandé ce qui manque, une seule fois :\n${out}`
             : `✅ Dates + âge (${age} ans) reçus. J'ai répondu seul qu'on vérifie la dispo :\n${out}\n\n${ageNote(age) ? `${ageNote(age)}\n` : ''}👉 À toi : vérifie la dispo pour ses dates et dis-moi quoi lui répondre (« lis WhatsApp ${name} »).`)
-          + (qa.open.length && !tooYoung ? `\n❓ Il demande aussi : ${qa.open.join(' ')}` : '');
+          + (open.length && !tooYoung ? `\n❓ Il demande aussi : ${open.join(' ')}` : '');
         await tell(t, undefined, 'kouider', undefined, true).catch(() => {});
         proactive(`WhatsApp — ${name} : ${tooYoung ? 'refusé (âge)' : step === 'manque' ? 'info manquante demandée' : step === 'verif' ? 'dates + âge reçus' : 'répondu'}`, step === 'verif' ? 'alert' : 'info', t);
         return;
@@ -601,16 +636,14 @@ async function handleWaNew(c: WaChat): Promise<void> {
   // 28/12 : jamais redire ce que FIK a déjà écrit à ce client
   if (reply && !askBot) { const F = await import('./fik-services.js'); const cut = F.dropRepeats(reply, [...msgs.filter(m => m.me && !isAuto(m)).map(m => m.text), ...(T ? [] : await import('./client-memory.js').then(m => m.sentTo('wa', name)).catch(() => [] as string[]))], preview); if (cut.length >= 12) reply = cut; }
   // 29/12 : il redemande si c'est dispo alors qu'on a tout et qu'on lui a déjà dit qu'on vérifie → on le lui dit, au lieu de parler d'autre chose
-  if (!askBot && !full && !forService && ND.ASKS_DISPO.test(preview) && rentalAsked(clientText) && dateState(clientText) === 'full' && (age ?? brief?.age ?? 0) >= minAgeAny() && !isComplaint(preview) && !isDelicate(preview)
-      && msgs.some(m => m.me && /revien(?:t|drons|s) vers|get back to you|nroddoulek|نردولك|le respondemos/i.test(m.text)) && (preview.length <= 70 || !/revien|confirm|v[ée]rifi|nroddou|nchouf|get back|check|respondemos|نردو|نشوف/i.test(reply)) && !QA.answerQuestions(preview, 'fr').price && !(await ND.hasConfirmation(name).catch(() => false)))
-    reply = [QA.answerQuestions(preview, CL.detectClientLang(said)).lines.join(' '), ND.stillChecking(CL.detectClientLang(said))].filter(Boolean).join(' ');
+  if (!askBot && !full && !forService && dispoAgain({ last: preview, text: clientText, age: age ?? brief?.age ?? null, msgs, reply }) && !(await ND.hasConfirmation(name).catch(() => false)))
+    reply = stillCheckingText(preview, CL.detectClientLang(said));
   if (askBot) { reply = HS.botAnswer(CL.detectClientLang(said)); kind = 'question'; }
   // Âge < 35 déclaré dans la discussion : JAMAIS de liste de voitures, refus poli (07/11 : « Parfait, t'as l'âge » à un 24 ans)
   // 07/12 : déjà refusé et il dit juste « ok / merci » → on ne lui renvoie pas le refus une 2e fois
   // 16/12 : refusé, il proteste (« c'est pas possible, j'ai jamais entendu ça ») → réponse polie proposée au lieu de rien
   if (forService) { /* acheteur, vendeur, propriétaire : pas de règle d'âge */ }
-  else if (age !== null && age < minAgeAny() && refused && !isBookingRequest(preview)) reply = /pas possible|jamais (?:entendu|vu)|pourquoi|comment [çc]a|s[ée]rieu|exception|abus|bizarre|n'importe quoi|ailleurs/i.test(preview) && !isArabic(preview)
-    ? 'Je comprends votre surprise. Cet âge minimum est fixé par notre assurance pour tous nos véhicules, nous ne pouvons pas faire d\'exception. Merci de votre compréhension, et bonne recherche.' : '';
+  else if (age !== null && age < minAgeAny() && refused && !isBookingRequest(preview)) reply = refusedProtest(preview);
   else if (age !== null && age < minAgeAny() && (kind === 'location' || isBookingRequest(clientText) || reply)) { reply = declineText(readyLang(clientText)); kind = 'location'; await markAgeRefused(name, age); }
   if (full && (kind === 'location' || kind === 'autre' || isBookingRequest(clientText)) && !isComplaint(preview) && !isDelicate(preview)) { reply = ND.fullText(CL.detectClientLang(clientText)); kind = 'location'; }
   // Règle de Kouider (01/11) : 1re réponse à une demande de location = demander dates + âge (si le cerveau l'a oublié)

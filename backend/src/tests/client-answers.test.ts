@@ -103,4 +103,8 @@ for (const s of ['On passe vous voir à l\'aéroport.', 'Quel est ton budget si 
 assert.equal(vouvoie('Tu peux nous donner tes dates ?', 'salut tu peux me faire un prix ?'), 'Tu peux nous donner tes dates ?');
 { const f = (days: number) => { const x = new Date(Date.now() + days * 86_400_000); return `né le ${x.getDate()}/${x.getMonth() + 1}/${x.getFullYear() - 35}`; };   // il aura 35 ans dans … jours
   for (const [d, n] of [[100, 34], [330, 34], [20, 35], [-5, 35], [-200, 35]] as const) assert.equal(birthDateAge(f(d)), n, `${d} j`); }
+// 29/12 « vous prenez combien pour la Creta ? » recevait la phrase sur la commission de vente
+{ const ids = (t: string, l = 'fr') => A(t, l as never).topics.join();
+  const want: Array<[string, string, string?]> = [['Bonjour vous prenez combien pour la creta ?', ''], ['pour vendre ma voiture vous prenez combien ?', 'commission'], ['combien vous prenez sur la vente ?', 'commission'], ['on peut aller a mostaganem avec ?', 'algerie'], ['w nekhles kifach', 'paiement', 'darija_latin'], ['kifach nkhelsek ?', 'paiement', 'darija_latin']];
+  for (const [t, w, l] of want) if (ids(t, l) !== w) { console.error('KO', t, '→', ids(t, l)); process.exit(1); } }
 console.log('✅ réponses aux questions + langues'); process.exit(0);

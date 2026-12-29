@@ -137,6 +137,7 @@ export async function runSelfTest(): Promise<SelfTestReport> {
     return { ok: true, info: `Claude OK (${claude.ms} ms), secours : ${backups.join(', ') || 'aucun'}` };
   }, 60_000));
 
+  checks.push(await timed('Modifier le site par message', async () => (await import('./site-admin.js')).siteEditCheck(), 40_000));
   checks.push(await timed('Vie privée (verrous)', async () => (await import('./privacy-check.js')).privacyCheck(), 60_000));
 
   for (const [label, tool, input] of readTools()) {

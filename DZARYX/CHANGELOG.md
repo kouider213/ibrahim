@@ -1,3 +1,11 @@
+## 29/12/2026 (soir, 8) — TikTok répond comme WhatsApp
+- **Même code pour les deux** (`firstAuto` / `nextAuto` dans whatsapp-web.ts) : un nouveau client en message privé TikTok reçoit tout de suite la même réponse que sur WhatsApp (caution, paiement, adresse, services, prix de la voiture nommée et total, dates et âge, refus poli). Client connu, plainte, dispo : proposition, « oui » pour envoyer.
+- Gardien de nuit et « 1 h sans réponse » valent aussi pour TikTok. Panne ou accident : appel. Refusé pour son âge qui revient : refus maintenu, proposé.
+- « arrête de répondre seul sur TikTok » / « réponds seul sur TikTok » (kv `tt:auto`). Commentaires publics : toujours avec son « oui », jamais de prix.
+- Relevé TikTok toutes les 4 min en journée (avant 8) ; « Salam » réécrit un autre jour n'est plus ignoré.
+- Corrigé partout : « vous prenez combien pour la Creta ? » recevait la phrase sur la commission de vente ; « aller à Mostaganem » et « nekhles kifach » compris.
+- Auto-test du matin : « Modifier le site par message » (`siteEditCheck`), aussi écrit au démarrage.
+
 ## 29/12/2026 (soir, 7) — Tout le site se modifie par message ; Dzaryx plus humain
 - **Site** : `site_admin` text_find / text_set trouve chaque phrase et chaque photo écrite dans les pages (2 600 textes), Google, mails et image de partage (`content.tx`, clés « tx: »). Photo envoyée sur Telegram utilisable (`photo_envoyee`). Recherche dans l'admin › Textes.
 - **Nouveau `site-more.ts`** : modifier ou supprimer un pack (`update_pack`), pages légales (page_show / page_set / page_reset), abonnés newsletter, 2e e-mail, nombre de sièges bébé.

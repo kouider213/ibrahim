@@ -21,6 +21,12 @@ async function siteApi<T = R>(path: string, body: unknown): Promise<{ ok: boolea
   return { ok: r.ok, status: r.status, data };
 }
 
+/** 29/12 : « change une phrase du site » marche-t-il vraiment ? (jeton + page de recherche du site, lecture seule) — auto-test du matin et démarrage. */
+export async function siteEditCheck(): Promise<{ ok: boolean; info: string }> {
+  const r = await siteApi<{ hits?: unknown[]; error?: string }>('/api/site-texts', { q: 'réserver' }).catch(e => ({ ok: false, status: 0, data: { error: e instanceof Error ? e.message : String(e) } as { hits?: unknown[]; error?: string } }));
+  const n = r.data.hits?.length ?? 0;
+  return { ok: r.ok && n > 0, info: r.ok ? (n ? `${n} textes trouvés` : 'aucun texte trouvé') : `le site refuse (${r.data.error ?? r.status})` };
+}
 async function toArabic(texts: string[]): Promise<string[]> {
   try {
     const r = await fetch(`${SITE}/api/translate`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texts, target: 'ar' }), signal: AbortSignal.timeout(25_000) });

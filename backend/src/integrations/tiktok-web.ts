@@ -1,18 +1,20 @@
 // TikTok de FIK (fik_conciergerie) lu dans le Chrome du PC cloud (cloudpc/tiktok_web.py) — 24/11, demande de Kouider :
 // « je voudrais ceux de TikTok aussi » (messages privés + commentaires). Chaque demande → fiche 🎵 TikTok dans DEMANDES + Telegram.
-// 26/11 : « comme avec WhatsApp » → message privé = réponse proposée, « oui » = envoyée sur TikTok par le PC cloud (rien sans son oui).
+// 29/12 : « il doit être comme WhatsApp » → un NOUVEAU client en message privé reçoit tout de suite la même réponse que sur WhatsApp
+// (firstAuto / nextAuto) ; client connu, plainte, dispo… = réponse proposée, envoyée après son « oui ».
 // Commentaires publics : réponse à copier (pas d'envoi).
 import { minAgeAny, minAgeFor, ruleText, waShow } from './rental-rules.js';
 import * as CL from './client-lang.js';
 import * as HS from './human-style.js';
 import * as ND from './no-dispo.js';
-import { priceLine, loadRates } from './rent-prices.js';
+import { priceLine, loadRates, daysIn } from './rent-prices.js';
 import * as SIG from './client-signals.js';
 import { kvGet, kvSet } from './app-store.js';
 import { recordDemande, looksLikeDemande, listWaDemandes, markDemande, WA_CLOSED, isIgnoredChat } from './wa-demandes.js';
 import { cloudEmit, isCloudPcOnline } from '../actions/handlers/cloudpc-relay.js';
 import { queueTelegramMessage } from '../notifications/tg-outbox.js';
 import { emitProactive } from '../notifications/mobile-push.js';
+import { ttKey } from './night-guard.js';
 
 export interface TtItem { kind: 'dm' | 'comment'; name: string; text: string; time?: string; unread?: number; video?: string; backfill?: boolean; at?: string }
 
@@ -26,7 +28,89 @@ export function ttIsDemande(it: TtItem): boolean {
   return looksLikeDemande(t) || /\?|wach|wesh|prix|combien|dispo|tarif|كم|واش/i.test(t) || (GREETING_RE.test(t) && t.length < 25);
 }
 
-export async function onTtNew(it: TtItem): Promise<void> {
+// 29/12 : une discussion à la fois (deux messages du même client = jamais deux réponses), et l'onglet TikTok ne sert qu'à un message à la fois
+let ttQueue: Promise<void> = Promise.resolve();
+export function onTtNew(it: TtItem): Promise<void> {
+  const run = ttQueue.catch(() => {}).then(() => handleTtNew(it));
+  ttQueue = run.catch(() => {});
+  return run;
+}
+/** Client TikTok déjà connu = jamais de réponse seule (même règle que WhatsApp, 07/12). '' = nouveau. */
+export async function ttKnown(name: string, msgs: Array<{ me: boolean; text: string }>): Promise<string> {
+  const isBot = await (await import('./whatsapp-web.js')).botTextTester(ttKey(name));
+  if (msgs.some(m => m.me && m.text && !isBot(m.text))) return 'tu lui as déjà répondu';
+  const why = await import('./client-memory.js').then(m => m.priorHumanContact('tt', name, isBot)).catch(() => 'mémoire indisponible');
+  return why || ((await import('./db-breaker.js')).dbReachable() ? '' : 'mémoire indisponible');
+}
+const OLD_MSG = 30 * 86_400_000;
+/** Nouveau client en message privé → la même réponse que sur WhatsApp, envoyée seul. `done` = répondu (ou rien à répondre), sinon on propose. */
+async function ttAuto(it: TtItem): Promise<{ done: boolean; convo: string; last: string; warn: string; draft?: string } | null> {
+  const { name } = it, all = await readTtChat(name);
+  if (!all?.length) return null;   // discussion illisible : on ne devine pas, on propose
+  const W = await import('./whatsapp-web.js'), NG = await import('./night-guard.js'), id = ttKey(name);
+  if (all.at(-1)!.me && all.some(m => !m.me)) { await markDemande(name, 'contacté', ['nouveau'], 'tiktok').catch(() => {}); return { done: true, convo: '', last: '', warn: '' }; }   // déjà répondu entre-temps
+  if (W.previewMissing(it.text, all)) all.push({ me: false, text: it.text });
+  void import('./client-memory.js').then(m => m.rememberThread('tt', name, all)).catch(() => {});
+  // ses dates et son âge d'il y a des mois ne comptent plus
+  const today = new Date().toISOString().slice(0, 10), msgs = all.filter(m => { const d = ttMsgDate(m.when, today); return !d || Date.now() - Date.parse(d) < OLD_MSG; });
+  const from = msgs.slice(msgs.map(m => m.me).lastIndexOf(true) + 1).filter(m => !m.me);
+  const last = from.map(m => m.text).join('\n').slice(0, 1200) || it.text, text = msgs.filter(m => !m.me).map(m => m.text).join('\n') || it.text;
+  const convo = msgs.map(m => `${m.me ? 'FIK' : 'Client'} : ${m.text.replace(/\s+/g, ' ').slice(0, 400)}`).join('\n').slice(-2500);
+  const age = W.clientAge(text) ?? W.birthDateAge(text), service = SIG.talkTopic(text.split('\n')) === 'service';
+  const refused = await W.ageRefusal(id), known = await ttKnown(name, all);
+  const flags = W.redFlags(text), warn = flags.length ? `🚩 Attention : ${flags.join(' · ')}.` : '';
+  const back = (d: { done?: boolean; warn?: string; draft?: string } = {}) => ({ done: false, convo, last, warn, ...d });
+  // refusé pour son âge et il revient avec un autre âge : refus maintenu, proposé
+  if (refused && !service && !SIG.isDelicate(last) && ((W.birthDateAge(last) ?? W.clientAge(last) ?? 0) >= minAgeAny() || SIG.isBookingRequest(last)))
+    return back({ warn: `⚠️ Le ${new Date(refused.at).toLocaleDateString('fr-FR')}, il a dit avoir ${refused.age} ans → refusé. Celui qui signe doit être celui qui conduit.`, draft: W.holdRefusalText(/[\u0600-\u06FF]/.test(last), refused.age) });
+  if (refused && !service && !SIG.isDelicate(last) && !SIG.isComplaint(last)) { const why = W.refusedProtest(last); if (why) return back({ draft: why }); await queueTelegramMessage(`🎵 TikTok — ${name} : « ${last.slice(0, 300)} »\n(Déjà refusé : ${refused.age} ans. Je ne lui réponds pas.)`).catch(() => {}); return back({ done: true }); }
+  if (W.dispoAgain({ last, text, age, msgs, reply: '' }) && last.length <= 70 && !(await ND.hasConfirmation(name).catch(() => false))) return back({ draft: W.stillCheckingText(last, CL.detectClientLang(CL.langBasis(last, text.split('\n')) || text)) });
+  if (known) { console.log(`[tt] ${name} : client connu (${known}) → proposition seulement`); return back(); }
+  if (await kvGet('tt:auto').catch(() => null) === 'off') return back();
+  await import('./equip.js').then(m => m.loadEquip()).catch(() => {});
+  await loadRates().catch(() => {});
+  const full = !(age !== null && age < minAgeAny()) && !msgs.some(m => m.me && ND.FULL_RE.test(m.text)) && await ND.fullFor(name, text).catch(() => false);
+  const auto = { text, last, age, msgs, hasMsg: true, full, refused: !!refused }, never = !all.some(m => m.me);
+  const send = async (out: string, key: string): Promise<{ ok: boolean; error?: string }> => {
+    await W.noteBotSent(id, out);   // noté AVANT : la discussion relue juste après ne doit pas le prendre pour Kouider
+    const r = await sendTtReply(name, out);
+    if (r.ok || /pas confirm/i.test(r.error ?? '')) await kvSet(key, '1', 60 * 86_400).catch(() => {});   // envoi incertain : jamais deux fois
+    return r;
+  };
+  const say = async (t: string, hot = false) => { await queueTelegramMessage(t, undefined, 'kouider', undefined, true).catch(() => {}); emitProactive(`TikTok — ${name} : répondu`, hot ? 'alert' : 'info', t); };
+  const unsure = (r: { error?: string }, out: string) => back({ warn: `⚠️ J'ai essayé de répondre seul mais TikTok a bloqué : ${r.error ?? 'erreur'}.${/pas confirm/i.test(r.error ?? '') ? ' Regarde la discussion avant de dire « oui », c\'est peut-être parti.' : ''}`, draft: out });
+  const head = `🎵 TikTok — ${name} (nouveau client)\n« ${last.slice(0, 400)} »\n\n`, check = '👉 À toi : vérifie la dispo pour ses dates, puis dis-moi quoi lui répondre (« montre les messages TikTok »).';
+  let more = convo;
+  const fa = never && !await kvGet(`tt:first:${id}`).catch(() => null) ? W.firstAuto(auto) : null;
+  if (fa) {
+    const out = await fa.make(), r = await send(out, `tt:first:${id}`);
+    if (!r.ok) return unsure(r, out);
+    if (fa.declined) { await W.markAgeRefused(id, age!); await kvSet(`tt:auto:refus:${id}`, '1', 60 * 86_400); void recordDemande('tiktok', name, last, 'refusé', { via: 'dm' }).catch(() => {}); }
+    if (fa.complete) await kvSet(`tt:auto:verif:${id}`, '1', 60 * 86_400);
+    await say(head + (fa.declined ? `🚫 ${age} ans < ${minAgeAny()} : j'ai refusé gentiment, tout seul :\n${out}` : fa.complete ? `✅ Dates + âge (${age} ans) dès le 1er message. J'ai répondu seul qu'on vérifie :\n${out}\n\n${check}` : `✅ 1er message envoyé seul :\n${out}`), fa.complete);
+    if (!fa.open.length) return back({ done: true });
+    more += `\nFIK : ${out}`;   // une question reste : le cerveau propose la suite
+    return { done: false, convo: more, last: fa.open.join(' '), warn };
+  }
+  const na = !service && !never ? W.nextAuto(auto) : null;
+  if (na && (na.step.startsWith('info_') || !await kvGet(`tt:auto:${na.step}:${id}`).catch(() => null))) {
+    const out = await na.make(), r = await send(out, `tt:auto:${na.step}:${id}`);
+    if (!r.ok) return unsure(r, out);
+    if (na.tooYoung) { await W.markAgeRefused(id, age!); void recordDemande('tiktok', name, last, 'refusé', { via: 'dm' }).catch(() => {}); }
+    await say(head + (na.tooYoung ? `🚫 Il a ${age} ans (< ${minAgeAny()}) : j'ai refusé poliment, tout seul :\n${out}` : na.step === 'verif' ? `✅ Dates + âge (${age} ans) reçus. J'ai répondu seul qu'on vérifie :\n${out}\n\n${check}` : `✅ Répondu seul :\n${out}`)
+      + (na.open.length && !na.tooYoung ? `\n❓ Il demande aussi : ${na.open.join(' ')}` : ''), na.step === 'verif');
+    return back({ done: true });
+  }
+  if (never === false && NG.JUST_THANKS.test(last.trim())) { await markDemande(name, 'contacté', ['nouveau'], 'tiktok').catch(() => {}); return back({ done: true }); }   // « ok merci » : rien à redire
+  const calm = !SIG.isDelicate(last) && !SIG.isComplaint(last) && !HS.asksIfBot(last) && !full && !flags.length;
+  if (calm && await NG.nightGuardActive().catch(() => false)) {
+    const t = await NG.nightReply(name, last, convo, 'tt').catch(() => null);
+    if (t) { await queueTelegramMessage(t).catch(() => {}); emitProactive(`🌙 TikTok — ${name} : répondu seul`, 'info', t); return back({ done: true }); }
+    await NG.noteClientWaiting(name, last, 'tt').catch(() => {});
+  }
+  return back();
+}
+async function handleTtNew(it: TtItem): Promise<void> {
   if (!it?.name || /^fik[_ ]?conciergerie$/i.test(it.name.trim())) return;
   if (await isIgnoredChat('tiktok', it.name).catch(() => false)) return;   // 08/12 « Sirine » supprimée par Kouider
   // 27/12 : « 2 » sous une pub duel = un vote, compté en silence (avant : un message Telegram à valider pour chaque chiffre)
@@ -54,18 +138,27 @@ export async function onTtNew(it: TtItem): Promise<void> {
   }
   if (it.kind === 'dm') void import('./client-memory.js').then(m => m.remember('tt', it.name, 'in', it.text, it.at ? Date.parse(it.at) || Date.now() : Date.now())).catch(() => {});
   const added = await recordDemande('tiktok', it.name, it.text, 'nouveau', { via: it.kind, video: it.video, at: it.at });
-  if (!added || it.backfill) return;
+  if (it.backfill) return;
+  // même texte que la dernière fois (« Salam » réécrit 3 semaines après) = un vrai message, sauf signalé deux fois de suite
+  if (!added && (it.kind !== 'dm' || await kvGet(`tt:same:${ttKey(it.name)}`).catch(() => null))) return;
+  if (it.kind === 'dm') await kvSet(`tt:same:${ttKey(it.name)}`, '1', 6 * 3600).catch(() => {});
+  let draft = '', warn = '';
   const where = it.kind === 'dm' ? 'message privé' : `commentaire${it.video ? ` (${it.video})` : ''}`;
-  const draft = await ttDraft(it).catch(() => '');
+  let convo = '';
+  if (it.kind === 'dm') { const a = await ttAuto(it).catch(e => { console.warn('[tt] réponse seule :', e instanceof Error ? e.message : e); return null; }); if (a?.done) return; if (a) { convo = a.convo; it = { ...it, text: a.last }; warn = a.warn; draft = a.draft ?? ''; } }
+  draft ||= await ttDraft(it, convo).catch(() => '');
   const dm = !!draft && (it.kind === 'dm' || !!it.video);   // 06/12 : commentaire aussi → « oui » = publié sous le commentaire
   if (dm) await setTtPending(it.name, draft, [], false, it.kind === 'comment' ? { video: it.video!, text: it.text } : undefined);
   const fr = await CL.frLines(it.text, draft);   // 26/11 traduction comme WhatsApp
   const ban = it.kind === 'dm' ? await import('./client-memory.js').then(async m => [await m.clientBanner('tt', it.name), await m.refusalWarning('tt', it.name, draft)].filter(Boolean).join('\n')).catch(() => '') : '';
-  const t = `🎵 TikTok — ${it.name} (${where})${ban ? `\n${ban}` : ''}\n« ${it.text.slice(0, 500)} »\n${fr.client}\n`
+  const t = `🎵 TikTok — ${it.name} (${where})${ban ? `\n${ban}` : ''}${warn ? `\n${warn}` : ''}\n« ${it.text.slice(0, 500)} »\n${fr.client}\n`
     + (dm ? `✍️ Réponse prête :\n« ${draft} »\n${fr.reply}\nRéponds « oui » pour ${it.kind === 'comment' ? 'la publier sous son commentaire' : 'l\'envoyer sur TikTok'}, « non » pour laisser, ou dis-moi quoi changer.`
       : (draft ? `✍️ Réponse à copier-coller sous le commentaire :\n${draft}\n\n` : '') + `Ajouté dans DEMANDES.`);
   await queueTelegramMessage(t).catch(() => {});
-  emitProactive(`TikTok — ${it.name} : ${it.text.slice(0, 70)}`, 'info', t);
+  const hot = it.kind === 'dm' && (SIG.isDelicate(it.text) || SIG.isComplaint(it.text));
+  emitProactive(`TikTok — ${it.name} : ${it.text.slice(0, 70)}`, hot ? 'alert' : 'info', t);
+  // panne, accident, police… : appel, comme sur WhatsApp
+  if (hot) await import('../notifications/auto-call.js').then(m => m.autoCall(`ttweb-delicate:${it.name}:${new Date().toISOString().slice(0, 13)}`, `Situation délicate sur TikTok. ${it.name} écrit : ${it.text.slice(0, 200)}. Je t'ai préparé une réponse, tu veux que je te la lise ?`, { level: 'urgent', vital: SIG.isDelicate(it.text) })).catch(() => {});
 }
 
 /** Puzzle anti-robot / déconnexion signalés par le PC cloud : prévenir Kouider au plus une fois toutes les 6 h. */
@@ -93,7 +186,7 @@ export async function ttDraft(it: TtItem, convo = '', extra = ''): Promise<strin
   // Les conditions EXACTES dans le prompt (24/11 : sans elles, il a écrit « la caution est obligatoire » — FIK n'en demande aucune)
   const cond = `${await import('./night-guard.js').then(m => m.exactConditions()).catch(() => '')}${service ? (await import('./fik-services.js')).SERVICE_ONLY : (await import('./client-answers.js')).factsFor(it.text)}`;
   await loadRates().catch(() => {});
-  const B = await import('./client-brief.js'), priced = /^FIK\s*:.*\d\s*€.*\d\s*€/m.test(convo) || /^FIK\s*:.*\b25\b.*\b55\b/m.test(convo);
+  const B = await import('./client-brief.js'), priced = /^FIK\s*:.*\d\s*€/m.test(convo);
   // 28/12 : « vous faites l'importation de Golf ? » recevait « on vous confirme ce point » alors que c'est écrit sur le site
   const topic = extra ? undefined : (await import('./fik-services.js')).topicsOf(it.text).find(x => x !== 'location');
   const weDo = topic ? `CE CLIENT PARLE D'UN SERVICE QU'ON FAIT (${WE_DO[topic]}) : ta réponse le dit clairement, sans « on vous confirme ce point », et ne parle pas de location de voiture.\n` : '';
@@ -103,7 +196,7 @@ Règles : MÊME langue et même alphabet que le client (s'il écrit en français
 ${CL.langRule(lt)}${(await import('./safe-reply.js')).darijaModel(it.text)} Ne promets JAMAIS qu'une voiture est disponible (Kouider vérifie). Conditions EXACTES ci-dessous — n'en cite aucune autre, n'invente rien :
 ${cond}
 ${await import('./fik-services.js').then(m => (it.kind === 'dm' ? m.serviceInfo(`${it.text}\n${said.slice(-500)}`) : m.CATALOGUE)).catch(() => '')}
- Demande de location → demande les dates (début et fin) et l'âge du conducteur (${minAgeFor()} ans minimum). Jamais « je n'ai pas cette information » : question non couverte → donne les conditions qui s'y rapportent puis « on vous confirme le reste sur WhatsApp ». Deuxième conducteur → NON : un seul conducteur par location, celui du contrat.${it.kind === 'comment' ? ' Jamais de prix en public.' : ` PRIX (règle de Kouider 29/11) : ${priced ? 'la fourchette de prix est déjà donnée, ne la répète pas.' : 'à une demande de LOCATION DE VOITURE, ajoute une courte phrase « ' + priceLine('fr').replace(/\.$/, '') + ' » (dans la langue du client).'} Aucun autre prix, jamais de prix par voiture.`} Pour réserver : WhatsApp ${waShow().replace(/ /g, '')} (écris le numéro tel quel, en chiffres latins).${it.kind === 'comment' ? ' Commentaire public : réponse très courte qui invite à écrire en privé ou sur WhatsApp.' : ''}
+ Demande de location → demande les dates (début et fin) et l'âge du conducteur (${minAgeFor()} ans minimum). Jamais « je n'ai pas cette information » : question non couverte → donne les conditions qui s'y rapportent puis « on vous confirme le reste ». Deuxième conducteur → NON : un seul conducteur par location, celui du contrat.${it.kind === 'comment' ? ' Jamais de prix en public.' : ` PRIX (Kouider 29/12, comme sur WhatsApp) : ${priced ? 'un prix est déjà donné, ne le répète pas sauf s\'il demande une autre voiture.' : 'à une demande de LOCATION DE VOITURE, ajoute une courte phrase « ' + priceLine('fr', it.text, daysIn(it.text)).replace(/\.$/, '') + ' » (dans la langue du client).'} S'il demande le prix d'une voiture précise, donne SON prix écrit dans la liste, jamais un autre, jamais de remise.\nNOS VOITURES (ne les liste que s'il le demande) :\n${await import('./night-guard.js').then(m => m.fleetNoAvailability()).catch(() => '')}\n`} ${it.kind === 'comment' ? `Pour réserver : WhatsApp ${waShow().replace(/ /g, '')} (écris le numéro tel quel, en chiffres latins). Commentaire public : réponse très courte qui invite à écrire en privé ou sur WhatsApp.` : `On répond ICI, sur TikTok : ne le renvoie pas vers WhatsApp. Seulement s'il veut appeler ou envoyer ses papiers : ${waShow().replace(/ /g, '')} (tel quel, en chiffres latins).`}
 ${await ND.noDispoRule(it.name)}
 ${weDo}Réponds UNIQUEMENT avec le texte de la réponse, rien d'autre.${it.kind === 'dm' ? await HS.clientStyle(it.text ?? '') : ''}${extra ? `\n${extra}` : ''}${it.kind === 'dm' ? await import('./client-memory.js').then(async m => { const x = await m.clientMemoryContext('tt', it.name, 12, it.text); return x ? `\n\n${x}` : ''; }).catch(() => '') : ''}${await import('./draft-edits.js').then(m => m.draftStyleHint()).catch(() => '')}${await import('./client-test.js').then(m => m.correctionsHint()).catch(() => '')}`;
   const r = await runReadOnlyAgent(convo
@@ -121,13 +214,13 @@ ${weDo}Réponds UNIQUEMENT avec le texte de la réponse, rien d'autre.${it.kind 
     const mine = convo.split('\n').filter(l => /^FIK\s*:/.test(l)).map(l => l.replace(/^FIK\s*:\s*/, ''));
     const cut = mine.length ? (await import('./fik-services.js')).dropRepeats(out, mine, it.text) : out; if (cut.length >= 12) out = cut;
   }
-  if (!out && !extra) out = await ttSafe(it);   // 28/12 : cerveaux gratuits à sec → le client a quand même une réponse prête
+  if (!out && !extra) out = await ttSafe(it, { all: said, age: a, already: /^FIK\s*:/m.test(convo) });   // 28/12 : cerveaux gratuits à sec → le client a quand même une réponse prête
   if (out && ND.claimsAvailability(out) && !(await ND.hasConfirmation(it.name).catch(() => false))) out = ND.withoutDispo(out, lt, `${said}\n${it.text}`);   // 26/11 jamais de dispo promise
   // 17/12 : complet jusqu'à début janvier (dates du client dans la discussion privée, pas encore dit)
   if (it.kind === 'dm' && !extra && !ND.FULL_RE.test(convo) && young === null && await ND.fullFor(it.name, it.text)
     && !(await import('./client-memory.js').then(m => m.hasUpcomingBooking('tt', it.name)).catch(() => true))) return ND.fullText(CL.detectClientLang(lt));
   // 29/11 Kouider : la 1re réponse à une demande de location (dates + âge) donne la fourchette (vrais prix du parc)
-  if (out && it.kind === 'dm' && !extra && !priced && /\b35\b/.test(out) && !/\d\s*€/.test(out)) out = withPriceRange(out, CL.detectClientLang(lt));
+  if (out && it.kind === 'dm' && !extra && !priced && /\b35\b/.test(out) && !/\d\s*€/.test(out)) out = withPriceRange(out, CL.detectClientLang(lt), it.text);
   return out;
 }
 
@@ -137,7 +230,7 @@ const WE_DO: Record<string, string> = {
   entreprise: 'on travaille avec les entreprises, sur devis', mariage: 'on loue des voitures pour les mariages, sur devis',
 };
 /** Réponse écrite par le code quand aucun cerveau n'a répondu. */
-export async function ttSafe(it: TtItem): Promise<string> {
+export async function ttSafe(it: TtItem, k: { all?: string; age?: number | null; already?: boolean } = {}): Promise<string> {
   const l = CL.detectClientLang(it.text), wa = waShow().replace(/ /g, '');
   if (it.kind === 'comment') {
     if (/arnaque|voleur|escro|scam|mensonge|n[ae]ss?ab|نصاب|سراق/i.test(it.text)) return l === 'fr' ? 'Bonjour, on comprend la méfiance. Notre agence est à Hay Badr, à Oran, et toutes nos conditions sont écrites sur notre site. Vous êtes le bienvenu 👍' : '';
@@ -149,12 +242,12 @@ export async function ttSafe(it: TtItem): Promise<string> {
       es: `¡Hola! Escríbanos por mensaje privado o por WhatsApp al ${wa} y le respondemos con gusto 👍`,
     } as Record<string, string>)[l] ?? `Hello! Send us a private message or WhatsApp us at ${wa}, we'll be happy to help 👍`;
   }
-  return (await import('./safe-reply.js')).safeReply({ message: it.text });
+  return (await import('./safe-reply.js')).safeReply({ price: true, message: it.text, all: k.all, age: k.age, already: k.already, brief: await import('./client-memory.js').then(m => m.clientBrief('tt', it.name)).catch(() => null) });
 }
 
-/** Ajoute la fourchette de prix juste avant « Pour réserver … WhatsApp » (sinon à la fin). */
-export function withPriceRange(draft: string, lang: string): string {
-  const line = priceLine(lang);   // fourchette seulement : jamais de prix par voiture sur TikTok (Kouider 29/11)
+/** Ajoute le prix juste avant « Pour réserver … WhatsApp » (sinon à la fin). */
+export function withPriceRange(draft: string, lang: string, said = ''): string {
+  const line = priceLine(lang, said, daysIn(said));   // 29/12 Kouider : « comme WhatsApp » → le prix de la voiture nommée, sinon la fourchette
   const i = draft.search(/(pour réserver|to book|para reservar|للحجز|contacte|whatsapp)/i);
   return i > 0 ? `${draft.slice(0, i).trimEnd()} ${line} ${draft.slice(i)}` : `${draft.trimEnd()} ${line}`;
 }
@@ -263,6 +356,7 @@ export async function sendTtReply(chat: string, text: string): Promise<{ ok: boo
     .catch(err => ({ ok: false, error: err instanceof Error ? err.message : String(err) } as R));
   if (r.ok) await markDemande(chat, 'contacté', ['nouveau'], 'tiktok').catch(() => {});
   if (r.ok) void import('./client-memory.js').then(async m => { await m.remember('tt', chat, 'out', text); await m.closePromises('tt', chat); }).catch(() => {});
+  if (r.ok) void import('./night-guard.js').then(m => m.clearClientWaiting(chat, 'tt')).catch(() => {});
   return { ok: r.ok, error: r.error };
 }
 
@@ -276,6 +370,8 @@ export async function sendTtCommentReply(name: string, c: TtComment, text: strin
   return { ok: r.ok, error: r.error, shot: r['shot'] as string | undefined };
 }
 
+/** « arrête de répondre seul sur TikTok » / « réponds seul sur TikTok » (29/12). */
+export const TT_AUTO_RE = /\b(?:arr[êe]te (?:de|d')\s*r[ée]pondre|ne r[ée]ponds plus|stop(?:pe)? (?:les )?r[ée]ponses?|(?:d[ée]s|r[ée])?active (?:les )?r[ée]ponses?|coupe (?:les )?r[ée]ponses?|r[ée]ponds)\s+(?:tout[e]?s?\s+)?(?:seule?s?|automatiques?|auto(?:matiquement)?)\b/i;
 const TT_SHOW_RE = /\b(tik ?tok|tiktok)\b/i;
 const SHOW_WORD_RE = /\b(montre|monte|motre|affiche|lis|voir|quels?|r[ée]pond|message|msg|dm)/i;
 const YES_RE = /^\s*(oui|ouais|wi|yes|ok|okay|d'?accord|vas[- ]y|envoie(-la|-le)?|go|c'?est bon|parfait|nickel|wah|ih|نعم|واه)(?=$|[\s,.!👍])/i;
@@ -304,6 +400,12 @@ export async function connectTiktok(): Promise<string> {
 export async function handleTtYesNo(message: string): Promise<{ reply?: string; note?: string } | null> {
   const m = message.trim();
   if (m.length <= 80 && TT_CONNECT_RE.test(m)) return { reply: await connectTiktok() };
+  const sw = m.length <= 90 && TT_SHOW_RE.test(m) ? TT_AUTO_RE.exec(m) : null;
+  if (sw) {
+    const off = /^(?:arr[êe]te|ne |stop|coupe|d[ée]sactive)/i.test(sw[0].trim());
+    await kvSet('tt:auto', off ? 'off' : '');
+    return { reply: off ? '⏹ D\'accord, je ne réponds plus seul sur TikTok : je te propose chaque réponse. Dis « réponds seul sur TikTok » pour le remettre.' : '✅ Je réponds seul aux nouveaux clients TikTok, comme sur WhatsApp. Je te montre chaque message envoyé.' };
+  }
   if (TT_SHOW_RE.test(m) && SHOW_WORD_RE.test(m) && m.length <= 80 && !/\b(pub|vid[ée]o|publi|stat|abonn|post)/i.test(m)) return { reply: await showTiktokMessages() };
   const raw = await kvGet(PENDING).catch(() => null);
   if (!raw) return null;

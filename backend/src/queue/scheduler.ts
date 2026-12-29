@@ -1219,6 +1219,7 @@ export async function initScheduler(): Promise<void> {
   }
   console.log('[scheduler] All proactive jobs registered (cron in-process)');
   setTimeout(() => { void resumeInterrupted(); }, 3 * 60_000).unref?.();
+  setTimeout(() => { void import('../integrations/site-admin.js').then(m => m.siteEditCheck()).then(r => console.log(`[site] modifier par message : ${r.ok ? 'OK' : '❌'} (${r.info})`)).catch(() => {}); }, 40_000).unref?.();   // 29/12
   setInterval(() => { void replayMissed(dbAnswers, runJob).catch(e => console.error('[db-missed]', e)); }, 60_000).unref?.();
 }
 
