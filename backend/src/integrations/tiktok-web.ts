@@ -84,6 +84,7 @@ export async function ttDraft(it: TtItem, convo = '', extra = ''): Promise<strin
   // 26/12 : âge déclaré sous le minimum en message privé → le même refus poli que sur WhatsApp, écrit par le code
   const W = await import('./whatsapp-web.js'), said = convo ? convo.split('\n').filter(l => !/^FIK\s*:/.test(l)).map(l => l.replace(/^[^:]{1,60}:\s*/, '')).join('\n') : it.text;
   const a = it.kind === 'dm' ? W.clientAge(said || it.text) ?? W.birthDateAge(said || it.text) : null, young = a !== null && a < minAgeAny() ? a : null;
+  const lt = CL.langBasis(it.text || said, said.split('\n')) || said;   // 29/12 : message sans mot connu → la langue de ses messages d'avant
   const service = SIG.talkTopic((said || it.text).split('\n')) === 'service';   // 29/12 : les 35 ans ne valent que pour louer
   if (young !== null && !service && !extra && !/^FIK\s*:.*(35|âge minimum|assurance)/im.test(convo)) return W.declineText(W.readyLang(it.text || said));
   if (HS.asksIfBot(it.text)) return HS.botAnswer(CL.detectClientLang(it.text));   // 28/12 : comme WhatsApp, honnête, jamais envoyé sans son oui
@@ -97,7 +98,7 @@ export async function ttDraft(it: TtItem, convo = '', extra = ''): Promise<strin
   const system = `Tu prépares la réponse de FIK Conciergerie (${ruleText('conciergerie à Oran : location, importation et vente de voitures, immobilier, gestion de biens, packs séjour ; livraison des voitures louées gratuite à l\'aéroport d\'Oran')}) à un ${it.kind === 'dm' ? 'MESSAGE PRIVÉ' : 'COMMENTAIRE PUBLIC'} TikTok. Kouider la relit avant l'envoi : écris comme une personne de l'équipe, jamais comme un message automatique.
 ${B.UNDERSTAND}
 Règles : MÊME langue et même alphabet que le client (s'il écrit en français, même avec « salem », réponds en français ; darija en lettres latines → darija en lettres latines ; lettres arabes → lettres arabes), poli, chaleureux, court (1 à 3 phrases), pas de grossièreté.
-${CL.langRule(it.text)}${(await import('./safe-reply.js')).darijaModel(it.text)} Ne promets JAMAIS qu'une voiture est disponible (Kouider vérifie). Conditions EXACTES ci-dessous — n'en cite aucune autre, n'invente rien :
+${CL.langRule(lt)}${(await import('./safe-reply.js')).darijaModel(it.text)} Ne promets JAMAIS qu'une voiture est disponible (Kouider vérifie). Conditions EXACTES ci-dessous — n'en cite aucune autre, n'invente rien :
 ${cond}
 ${await import('./fik-services.js').then(m => (it.kind === 'dm' ? m.serviceInfo(`${it.text}\n${said.slice(-500)}`) : m.CATALOGUE)).catch(() => '')}
  Demande de location → demande les dates (début et fin) et l'âge du conducteur (${minAgeFor()} ans minimum). Jamais « je n'ai pas cette information » : question non couverte → donne les conditions qui s'y rapportent puis « on vous confirme le reste sur WhatsApp ». Deuxième conducteur → NON : un seul conducteur par location, celui du contrat.${it.kind === 'comment' ? ' Jamais de prix en public.' : ` PRIX (règle de Kouider 29/11) : ${priced ? 'la fourchette 25-55 € est déjà donnée, ne la répète pas.' : 'à une demande de LOCATION DE VOITURE, ajoute une courte phrase « nos prix vont de 25 € à 55 € par jour selon la voiture » (dans la langue du client).'} Aucun autre prix, jamais de prix par voiture.`} Pour réserver : WhatsApp ${waShow().replace(/ /g, '')} (écris le numéro tel quel, en chiffres latins).${it.kind === 'comment' ? ' Commentaire public : réponse très courte qui invite à écrire en privé ou sur WhatsApp.' : ''}
@@ -107,24 +108,24 @@ ${weDo}Réponds UNIQUEMENT avec le texte de la réponse, rien d'autre.${it.kind 
     ? `Discussion privée TikTok avec « ${it.name} » (dans l'ordre ; « FIK » = nous). ${extra ? 'Écris le message de reprise décrit plus haut' : 'Réponds à son DERNIER message'}, sans redemander ce qu'il a déjà donné :\n${convo.slice(-2500)}`
     : `${it.kind === 'dm' ? 'Message privé' : 'Commentaire'} TikTok de « ${it.name} » :\n« ${it.text.slice(0, 800)} »`, { system, sessionId: 'tt_draft', maxRounds: 1, maxTokens: 900, client: true }).catch(() => ({ text: '' }));
   let out = r.text.trim().replace(/^["«]\s*|\s*["»]$/g, '').slice(0, 700);
-  if (out && it.text && !CL.replyMatches(it.text, out)) out = await CL.rewriteInLang(out, it.text).catch(() => out);   // 26/11 langue du client
+  if (out && it.text && !CL.replyMatches(lt, out)) out = await CL.rewriteInLang(out, lt).catch(() => out);   // 26/11 langue du client
   if (out) out = HS.humanize(out);
   if (out && service) out = (await import('./fik-services.js')).importAgeSafe(out, `${said}\n${it.text}`);
   if (out && it.kind === 'dm') { const b = await import('./client-memory.js').then(m => m.clientBrief('tt', it.name)).catch(() => null); if (b) out = B.dropKnownAsks(out, { age: b.age, papers: false }); }   // 29/12
   if (out) {   // 29/12 : comme WhatsApp — rien d'inventé, jamais « assistant IA », jamais redire ce que FIK a déjà écrit ici
     out = HS.fixSalam(B.dropInvented(out, convo), `${said}\n${it.text}`);
     const N = await import('./night-guard.js'); if (N.AI_WORDS.test(out)) out = (out.match(/[^.!?\n]+[.!?]*\s*|\n+/g) ?? [out]).filter(x => !N.AI_WORDS.test(x)).join('').trim();
-    if (it.kind === 'dm' && !weDo) out = (await import('./client-answers.js')).addMissed(out, it.text, CL.detectClientLang(it.text));
+    if (it.kind === 'dm' && !weDo) out = (await import('./client-answers.js')).addMissed(out, it.text, CL.detectClientLang(lt));
     const mine = convo.split('\n').filter(l => /^FIK\s*:/.test(l)).map(l => l.replace(/^FIK\s*:\s*/, ''));
     const cut = mine.length ? (await import('./fik-services.js')).dropRepeats(out, mine, it.text) : out; if (cut.length >= 12) out = cut;
   }
   if (!out && !extra) out = await ttSafe(it);   // 28/12 : cerveaux gratuits à sec → le client a quand même une réponse prête
-  if (out && ND.claimsAvailability(out) && !(await ND.hasConfirmation(it.name).catch(() => false))) out = ND.withoutDispo(out, it.text || said, `${said}\n${it.text}`);   // 26/11 jamais de dispo promise
+  if (out && ND.claimsAvailability(out) && !(await ND.hasConfirmation(it.name).catch(() => false))) out = ND.withoutDispo(out, lt, `${said}\n${it.text}`);   // 26/11 jamais de dispo promise
   // 17/12 : complet jusqu'à début janvier (dates du client dans la discussion privée, pas encore dit)
   if (it.kind === 'dm' && !extra && !ND.FULL_RE.test(convo) && young === null && await ND.fullFor(it.name, it.text)
-    && !(await import('./client-memory.js').then(m => m.hasUpcomingBooking('tt', it.name)).catch(() => true))) return ND.fullText(CL.detectClientLang(it.text));
+    && !(await import('./client-memory.js').then(m => m.hasUpcomingBooking('tt', it.name)).catch(() => true))) return ND.fullText(CL.detectClientLang(lt));
   // 29/11 Kouider : la 1re réponse à une demande de location (dates + âge) donne la fourchette 25-55 €/jour
-  if (out && it.kind === 'dm' && !extra && !priced && /\b35\b/.test(out) && !/\b25\b/.test(out)) out = withPriceRange(out, CL.detectClientLang(it.text || convo));
+  if (out && it.kind === 'dm' && !extra && !priced && /\b35\b/.test(out) && !/\b25\b/.test(out)) out = withPriceRange(out, CL.detectClientLang(lt));
   return out;
 }
 

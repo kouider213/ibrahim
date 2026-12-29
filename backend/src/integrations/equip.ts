@@ -25,14 +25,14 @@ export function parseOptions(kind: EquipKind, text: string): { keys: string[]; u
 }
 
 type Store = Record<string, string[]>;
-let cur: Store = {}, at = 0, fleet: Array<{ id: string; name: string }> = [];
+let cur: Store = {}, at = 0, fleet: Array<{ id: string; name: string; seats?: number | null }> = [];
 const clean = (x: unknown): Store => Object.fromEntries(Object.entries((x && typeof x === 'object' ? x : {}) as Record<string, unknown>).map(([id, v]) => [id, Array.isArray(v) ? [...new Set(v.map(String))].filter(k => LABEL.has(k)) : []] as const).filter(([, v]) => v.length));
 export async function loadEquip(force = false): Promise<Store> {
   if (!force && Date.now() - at < 60_000) return cur;
   const { data, error } = await supabase.from('site_settings').select('content').eq('id', 1).single();
   if (error) { if (force) throw new Error(error.message); return cur; }
   cur = clean((data?.content as { equip?: unknown } | null)?.equip); at = Date.now();
-  if (Object.keys(cur).length) { const [r, A] = await Promise.all([supabase.from('cars').select('id, name'), import('./agencies-core.js')]); if (!r.error) fleet = ((r.data ?? []) as typeof fleet).filter(c => !A.isHidden(c.id)); }
+  { const [r, A] = await Promise.all([supabase.from('cars').select('id, name, seats'), import('./agencies-core.js')]); if (!r.error) fleet = ((r.data ?? []) as typeof fleet).filter(c => !A.isHidden(c.id)); }
   return cur;
 }
 /** Écrit la liste complète d'un bien, relit la base, et dit ce qui y est vraiment. */
@@ -85,6 +85,17 @@ export function optionAnswer(text: string, k: 'fr' | 'en' | 'es' | 'ar' | 'dz', 
   const yes = keys.map(x => ({ x, cars: rows.filter(r => s[r.id]?.includes(x)).map(r => r.name).slice(0, 3) })), no = yes.filter(y => !y.cars.length).map(y => name(y.x)).join(', ');
   const SAY = { fr: ['oui, par exemple sur', 'on vérifie et on vous confirme'], en: ['yes, for example on', 'we will check and confirm'], es: ['sí, por ejemplo en', 'lo comprobamos y se lo confirmamos'], ar: ['إيه، مثلا في', 'نتأكدو ونأكدولك'], dz: ['oui, par exemple f', 'nvérifiw w nconfirmiwlek'] }[k];
   return [...yes.filter(y => y.cars.length).map(y => `${name(y.x)} : ${SAY[0]} ${y.cars.join(', ')}.`), ...(no ? [`${no} : ${SAY[1]}.`] : [])].join(' ');
+}
+/** 29/12 : « il y a combien de places ? » → les places écrites sur nos fiches. '' = fiches pas lues. Ne dit jamais qu'une voiture est libre. */
+export function seatsAnswer(text: string, k: 'fr' | 'en' | 'es' | 'ar' | 'dz', rows = fleet): string {
+  const cars = rows.filter(r => Number(r.seats) > 0); if (!cars.length) return '';
+  const t = new Set(flat(text).split(/[^a-z0-9]+/)), own = (n: string) => flat(n).split(/[^a-z0-9]+/).filter(w => w.length >= 3 && !/^(?:\d+|dacia|renault|mercedes|fiat|diesel|essence|places|mariage)$/.test(w));
+  const named = [...new Set(cars.filter(c => own(c.name).some(w => t.has(w))).map(c => Number(c.seats)))];
+  if (named.length === 1) { const n = named[0]!; return { fr: `Cette voiture a ${n} places.`, en: `That car has ${n} seats.`, es: `Ese coche tiene ${n} plazas.`, ar: `هاد السيارة فيها ${n} بلايص.`, dz: `Had la voiture fiha ${n} places.` }[k]; }
+  const big = [...new Set(cars.map(c => Number(c.seats)).filter(n => n > 5))].sort((a, b) => a - b).map(n => ({ n, name: cars.find(c => Number(c.seats) === n)!.name.replace(/\s*\d+\s*places?/i, '') }));
+  const list = (w: string, and: string) => big.map(b => `${b.n} ${w} (${b.name})`).join(and);
+  return { fr: `La plupart de nos voitures ont 5 places${big.length ? `, et pour les groupes on propose aussi ${list('places', ' et ')}` : ''}.`, en: `Most of our cars have 5 seats${big.length ? `, and for groups we also offer ${list('seats', ' and ')}` : ''}.`,
+    es: `La mayoría de nuestros coches tienen 5 plazas${big.length ? `, y para grupos también ofrecemos ${list('plazas', ' y ')}` : ''}.`, ar: `أغلب السيارات تاعنا فيها 5 بلايص${big.length ? `، وللعائلات الكبيرة نقترحو ثاني ${list('بلايص', ' و ')}` : ''}.`, dz: `La plupart ta3 les voitures fihom 5 places${big.length ? `, w lel les groupes nproposiw tani ${list('places', ' w ')}` : ''}.` }[k];
 }
 /** La même chose, avec nos vraies voitures à louer. '' = il ne parle d'aucune option. Jamais bloquant. */
 export async function rentalOptionFacts(text: string): Promise<string> {

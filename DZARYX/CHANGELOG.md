@@ -1,3 +1,11 @@
+## 29/12/2026 (soir, 2) — Clients : 15 conversations simulées de plus, 7 défauts corrigés
+- **Date de retour oubliée** : « du 15 février au 25 » puis « 41 ans » → Dzaryx redemandait le retour. Corrigé (français et darija).
+- **Langue** : un message court sans mot connu (« ¿y si cancelo? », « nkhales b dinar ») recevait du français ; on garde la langue de la discussion (WhatsApp et TikTok).
+- **Arrivée de nuit dite avec l'heure** (« 2am », « à 3h30 », « las 2 de la mañana ») : réponse exacte 24h/24.
+- **« Combien de places ? »** : réponse tirée des fiches (5, 7 Berlingo, 9 Jumpy), jamais « disponible ».
+- **Avis** : lien Google pour laisser un avis, page du site pour les lire. Un client content qui remercie ne reçoit plus « c'est pour louer, acheter ou importer ? ».
+- « Je suis pas rassuré » reçoit la réponse de confiance.
+
 ## 29/12/2026 (soir) — Échanges WhatsApp relus un par un, réponses plus pro
 - **Étiquette prise pour un message** : sur une discussion étiquetée (« Important »), Dzaryx lisait l'étiquette au lieu du message du client, et un nouveau message pouvait ne jamais être signalé. Lecture de la liste corrigée, plus un filet côté serveur.
 - **Messages hors écran** : lus comme « [pièce jointe] » ; ils sont maintenant tous relus.

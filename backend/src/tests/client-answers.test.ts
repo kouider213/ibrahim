@@ -1,10 +1,11 @@
 /** 27/12 : questions d'un client → réponses exactes des conditions en vigueur ; autres langues ; dates et âge. Phrases inventées, sans base. */
+import { seatsAnswer } from '../integrations/equip.js';
 import assert from 'node:assert';
 import { answerQuestions as A, addMissed as M, factsFor } from '../integrations/client-answers.js';
 import * as D from '../integrations/no-dispo.js';
 import { dropRepeats as R } from '../integrations/fik-services.js';
 import { detectClientLang as L, otherLang } from '../integrations/client-lang.js';
-import { clientAge, dateState, isComplaint, isDelicate, justHello } from '../integrations/client-signals.js';
+import { clientAge, dateState, isComplaint, isDelicate, justHello, isPraise } from '../integrations/client-signals.js';
 import { cleanRules, useRulesForTest } from '../integrations/rental-rules.js';
 useRulesForTest(cleanRules({}));
 const t = (s: string) => A(s, L(s)).topics.sort().join();
@@ -54,6 +55,24 @@ assert.match(A('Clio test : vous gardez le passeport ?', 'fr').lines[0]!, /rendu
 const lang: Array<[string, string]> = [['Guten Tag, ich möchte ein Auto mieten', 'allemand'], ['Hallo, ik wil graag een auto huren van 14 tot 20 januari', 'néerlandais'], ['Ciao, avete una macchina dal 14 al 20 gennaio?', 'italien'], ['Olá, preciso alugar um carro, tenho 42 anos', 'portugais'], ['Здравствуйте, нужна машина', 'russe'], ['你好，我想租车', 'chinois'], ['Merhaba, araba kiralamak istiyorum', 'turc']];
 for (const [s, n] of lang) { assert.equal(otherLang(s), n, s); assert.equal(L(s), 'autre', s); }
 for (const [s, l] of [['Bonjour, une voiture du 14 au 18 svp', 'fr'], ['Hello, I need a car from 14 to 18 January', 'en'], ['hola quanto cuesta un coche 5 dias', 'es'], ['Salam wach kayen clio men 14 hata 18', 'darija_latin'], ['Slm ch7al la voiture', 'darija_latin'], ['ok merci', 'fr'], ['Clio 5', 'fr'], ['Je suis allemand, une voiture automatique', 'fr'], ['pour ma femme et moi', 'fr'], ['Bonjour per favor', 'fr']] as const) assert.equal(L(s), l, s);
+// 29/12 : l'âge sur la ligne d'après n'efface plus la date de retour ; un montant n'est toujours pas une date
+for (const s of ['du 15 fevrier au 25\n41 ans', 'men 15 fevrier hta 25\n3omri 41', 'men 15 fevrier 7ata 25 3omri 41', 'du 15 février au 25\n41', 'le 3 mars, retour le 12\n38 ans']) { assert.equal(dateState(s), 'full', s); }
+for (const s of ['entre 10 et 15 000 €', 'budget 10 à 15 000', 'on est 4 à 5 personnes', 'j\'ai de 40 à 45 ans']) assert.equal(dateState(s), 'none', s);
+// arrivée de nuit, dite avec l'heure
+for (const s of ['Do you deliver at the airport at 2am?', '¿Se puede recoger a las 2 de la mañana?', 'on arrive à 3h30, c\'est possible ?', 'vous êtes là à 23h ?']) assert.match(t(s), /nuit/, s);
+for (const s of ['c\'est à 2h de route ?', 'on peut venir à 14h ?', 'I am 38, is it ok?', 'Can I come at 10am?', '¿a las 10 de la mañana?', 'à 9h du matin c\'est bon ?', 'on peut passer à 2h de l\'après-midi ?']) assert.doesNotMatch(t(s), /nuit/, s);
+// places : écrites sur les fiches, jamais « libre »
+{ const F = [{ id: '1', name: 'Creta', seats: 5 }, { id: '2', name: 'Berlingo', seats: 7 }, { id: '3', name: 'Jumpy 9 Places', seats: 9 }, { id: '4', name: 'Fiat 500', seats: 4 }];
+  assert.match(seatsAnswer('il y a combien de places ?', 'fr', F), /5 places.*7 places \(Berlingo\) et 9 places \(Jumpy\)/); assert.equal(seatsAnswer('le Berlingo a combien de places ?', 'fr', F), 'Cette voiture a 7 places.');
+  assert.equal(seatsAnswer('combien de places ?', 'fr', []), '');
+  for (const k of ['fr', 'en', 'es', 'ar', 'dz'] as const) assert.equal(D.claimsAvailability(seatsAnswer('combien de places ?', k, F)), false, k); }
+assert.equal(t('nkhales b dinar normal ?'), 'paiement'); assert.equal(L('nkhales b dinar normal ?'), 'darija_latin');
+// un client content : ses remerciements ne sont pas une demande, et son avis a le vrai lien
+for (const s of ['merci pour la voiture tout etait parfait', 'Merci beaucoup pour tout', 'Thank you for everything', 'Gracias por todo', 'tout était nickel merci']) assert.equal(isPraise(s), true, s);
+for (const s of ['merci', 'ok parfait merci', 'Bonjour je veux louer une voiture merci', 'merci pour votre réponse', 'merci pour la voiture, du 5 au 10 mars', 'c\'est parfait, merci']) assert.equal(isPraise(s), false, s);
+assert.equal(t('je peux laisser un avis ou ?'), 'laisser_avis'); assert.match(A('je peux laisser un avis ou ?', 'fr').lines[0]!, /g\.page/); assert.equal(t('vous avez des avis ?'), 'lire_avis');
+assert.equal(t('Quel est votre avis sur la Creta ?'), '');
+assert.equal(isPraise('merci tout s\'est bien passé'), true); assert.match(A('je veux louer une voiture mais je suis pas rassuré', 'fr').lines.join(' '), /vraie agence/);
 // dates et âge
 for (const s of ['vom 14. bis 20. Januar', 'van 14 tot 20 januari', 'dal 14 al 20 gennaio', 'j\'arrive le 14 janvier à 2h du matin, retour le 25', 'une voiture le 14 janvier svp ?\njusqu au 20, 45 ans', 'du 14 au 18 janvier']) assert.equal(dateState(s), 'full', s);
 for (const s of ['le 14 janvier', 'le 14 janvier, retour à 14h', 'le 14 janvier pour 9 gens']) assert.equal(dateState(s), 'start', s);

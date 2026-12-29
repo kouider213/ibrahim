@@ -43,7 +43,7 @@ const DAY = '(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|monday|tuesd
 const TO = '(?:au|jusqu.?\\s?au?|jusqu.?\\s?[àa]|[àa]|-|–|→|to|until|till|al|fino al|hasta|at[ée]|bis(?:\\s+zum)?|tot(?:\\s+en\\s+met)?|hata|hatta|hta|7ata|7atta|ila|l|حتي|الي|إلي|لـ?)';
 const ONE = [new RegExp(`(?<!\\d)\\d{1,2}(?:er)?\\s*(?:de\\s+)?${MON}`, 'gi'), /(?<![\d/.])\d{1,2}\s*[/.-]\s*(?:0?[1-9]|1[0-2])(?:\s*[/.-]\s*(?:20)?\d{2})?(?!\d)/g, new RegExp(`\\d{1,2}\\s*${AR_MONTH}`, 'g')];
 const RANGE = [
-  new RegExp(`(?<!\\d)\\d{1,2}(?:er)?\\s*(?:de\\s+)?${MON}?\\s*${TO}\\s*(?:le\\s+|l\\s+)?(?:${DAY}\\s+)?\\d{1,2}(?:er)?(?!\\s*(?:h\\b|€|eur|ans|places|personnes|\\d))`, 'i'),
+  new RegExp(`(?<!\\d)\\d{1,2}(?:er)?\\s*(?:de\\s+)?${MON}?\\s*${TO}\\s*(?:le\\s+|l\\s+)?(?:${DAY}\\s+)?\\d{1,2}(?:er)?(?!\\d|[ .]?\\d{3}|\\s*(?:h\\b|€|eur|ans|places|personnes))`, 'i'),
   new RegExp(`\\d{1,2}\\s*(?:${AR_MONTH})?\\s*(?:حتي|الي|إلي|لـ?)\\s*\\d{1,2}`),
   new RegExp(`(?:aujourd.?hui|demain|today|tomorrow|${DAY})\\s*(?:soir|matin)?\\s*${TO}\\s*(?:le\\s+)?(?:${DAY}|demain|\\d{1,2}(?!\\s*h))`, 'i'),
 ];
@@ -52,7 +52,7 @@ const SOON = new RegExp(`demain|aujourd.?hui|ce\\s+(?:week|soir|${DAY})|\\b(?:to
 /** Un numéro de téléphone (« 06.12.34.56.78 ») ou un prix ne sont pas des dates. */
 const noPhone = (t: string) => t.replace(/(?:\+|\b00)\d[\d .-]{8,}/g, ' ').replace(/\b0\d(?:[ .-]?\d{2}){4}\b/g, ' ').replace(/(?<!\d)\d+(?:\s*-\s*\d+)?\s*(?:€|euros?|da\b)/gi, ' ');
 
-const BACK = /(?:jusqu.?\s?(?:au|[àa])|hasta|hata|7ata|until|till|حتى|retour|reviens|repars?|repartons|rentre|fin|back|return\w*|leave|leaving|vuelta|regreso|devuelv\w+|r[üu]ck\w*|terug|ritorno|volta)(?![a-zà-ÿ])\D{0,14}(?<!\d)(?:[12]?\d|3[01])(?!\s*(?:h\b|:|€|eur|ans|\d|personnes|valises|places))/i;
+const BACK = /(?:jusqu.?\s?(?:au|[àa])|hasta|hata|7ata|until|till|حتى|retour|reviens|repars?|repartons|rentre|fin|back|return\w*|leave|leaving|vuelta|regreso|devuelv\w+|r[üu]ck\w*|terug|ritorno|volta)(?![a-zà-ÿ])\D{0,14}(?<!\d)(?:[12]?\d|3[01])(?!\d|[ .]?\d{3}|\s*(?:h\b|:|€|eur|ans|personnes|valises|places))/i;   // 29/12 : « du 15 février au 25 » puis « 41 ans » à la ligne : l'âge n'efface plus la date de retour
 const n0 = (t: string): number => ONE.flatMap(r => [...t.matchAll(r)]).length;
 export function dateState(raw: string): 'none' | 'start' | 'full' {
   const t = noPhone(digits(raw)).replace(/ى/g, 'ي').replace(/(?<![\d.\/])(\d{1,2})\.(?=\s+[a-zà-ÿ])/gi, '$1').replace(/(?<!\d)\d{1,2}\s*h(?:\d{2})?\b(?:\s*(?:[àa]|-)\s*\d{1,2}\s*h(?:\d{2})?)?/gi, ' ');
@@ -72,7 +72,7 @@ const NO_PROBLEM = /(?:\b(?:pas|aucun|sans|z[ée]ro|no|makach|makanch|machi)\s*(
 const COMPLAINT = /probl[èe]me|plainte|r[ée]clamation|\bmauvais|d[ée]çue?\b|remboursement|arnaque|escroquerie|\bproblem|complaint|\bbad\b|disappointed|refund|مشكل|شكوى|راسلتكم|خذلتوني|(?:r[ée]pond\w*|answer|contest\w+) (?:jamais|never|nunca)|(?:jamais|toujours pas|aucune) (?:de |eu de )?r[ée]ponse|never (?:answer|repl)|voiture (?:[ée]tait )?sale|jour de trop/i;
 // 27/12 : « j'ai peur des arnaques » = un client prudent à rassurer, pas une plainte
 const CAREFUL = /(?:peur|crains?|m[ée]fi\w*|[ée]viter|beaucoup|plein|trop|attention|pas)\s+(?:de\s+|d['’]\s*|des\s+|aux?\s+|les\s+|une\s+)*(?:arnaques?|escroqueries?)|(?:c['’]est|est[- ]ce)\s+(?:pas\s+)?(?:une\s+)?arnaque\s*\?/gi;
-export const isWorried = (text: string): boolean => new RegExp(CAREFUL.source, 'i').test(text) || /(?:c['’]est|vous [êe]tes)\s+(?:du\s+)?(?:s[ée]rieux|fiables?|confiance)\s*\?|es fiable|can i trust|is (?:this|it) (?:a )?(?:scam|legit)|estafa|miedo/i.test(text);
+export const isWorried = (text: string): boolean => new RegExp(CAREFUL.source, 'i').test(text) || /(?:c['’]est|vous [êe]tes)\s+(?:du\s+)?(?:s[ée]rieux|fiables?|confiance)\s*\?|es fiable|can i trust|is (?:this|it) (?:a )?(?:scam|legit)|estafa|miedo|(?:pas|peu) (?:trop |tr[èe]s |vraiment )?(?:rassur[ée]|confiant)/i.test(text);
 export const isComplaint = (text: string): boolean => COMPLAINT.test(text.replace(NO_PROBLEM, ' ').replace(CAREFUL, ' '));
 
 /** 29/12 : il est à l'aéroport et ne voit personne → on prévient Kouider tout de suite, comme pour une panne. */
@@ -122,6 +122,10 @@ const aboutCar = (t: string): boolean => CAR.test(t) || CAR_WORD.test(t) || FOR_
 export const rentalAsked = (text: string): boolean => wantsRent(text) && aboutCar(text);
 /** Ce qu'il faut lui demander : 'rent' (louer, mais quoi ?), 'car' (une voiture, mais pour quoi ?), 'price' (un prix, de quoi ?), 'hello'. null = c'est clair. */
 export const unclearNeed = (text: string): 'rent' | 'car' | 'price' | 'hello' | null => notRental(text) ? null : wantsRent(text) ? (aboutCar(text) ? null : 'rent') : aboutCar(text) ? 'car' : /combien|\bprix\b|tarif|\bprices?\b|how much|precio|cu[aá]nto|ch7al|شحال|سعر/i.test(text) ? 'price' : 'hello';
+/** 29/12 : un client qui remercie APRÈS sa location (« merci pour la voiture, tout était parfait ») → jamais « c'est pour louer, acheter ou importer ? ». */
+export const isPraise = (text: string): boolean => !/[?؟]/.test(text) && dateState(text) === 'none'
+  && /merci|thank|gracias|chokran|shukran|sahi+t|saha\b|شكر|صحيت|bravo|recommand/i.test(text)
+  && /(?:tout\s*(?:[ée]tait|a [ée]t[ée]|s['’]est|est)|c['’ ]?[ée]tait)\s*(?:pass[ée] )?(?:tr[èe]s |vraiment |bien )*(?:parfait|nickel|bien|super|top|impec|g[ée]nial|excellent)|(?:merci|thanks?(?: you)?|gracias)\s+(?:encore |beaucoup |bien |so much |a lot |much )*(?:pour|for|por) (?:tout|la voiture|le service|la location|votre (?:accueil|service|gentillesse|s[ée]rieux)|everything|the car|your|the service|todo|el coche|el servicio)|(?:everything|it) was (?:perfect|great)|todo (?:perfecto|muy bien)|كلش مليح|koulch(?:i)? mli7|kolch mlih/i.test(text);
 /** Seulement un bonjour (ou le message tout prêt du site) : on ne sait pas encore ce qu'il veut. */
 export const justHello = (text: string): boolean => /^(?:[\s,.!?👋🙏😊🙂]|bonjour|bonsoir|salut|slt|salam|salem|slm|selem|selam|es?salam\w*|(?:ou?|w)?a?l[aei]+[iy]?[kc](?:o|ou|u)?m|wa|cc|coucou|hello|hi|hey|good|morning|moring|evening|sir|hallo|guten|tag|ciao|salve|buongiorno|buonasera|goedendag|ol[áa]|bom|dia|merhaba|hola|buen[oa]s|d[ií]as|tardes|fik conciergerie|fik|je vous contacte depuis votre site|السلام|عليكم|و?رحمة الله|و?بركاته|سلام|مرحبا)+$/i.test(text.trim());
 
