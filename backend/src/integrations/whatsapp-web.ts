@@ -466,7 +466,7 @@ async function handleWaNew(c: WaChat): Promise<void> {
       const list = !complete && !declined && !missedCall && asksServices(clientText);
       let first = list ? `${helloOf(ready)}\n${servicesText(CL.detectClientLang(clientText), clientText)}` : complete ? `${helloOf(ready)}\n${ND.checkingText(CL.detectClientLang(clientText), clientText)}` : declined ? declineText(ready) : firstContactText(ready, needDates, needAge, missedCall, ask ?? false);
       // 26/12 Kouider : « oui, il peut donner une fourchette » → au 1er message, sauf refus, complet, ou simple bonjour
-      if (!declined && !full && !list && (complete || !ask)) first += `\n${RP.priceLine(CL.detectClientLang(first), clientText)}`;   // 26/11 « 18 hata 22 décembre », 20/12 anglais + espagnol
+      if (!declined && !full && !list && (complete || !ask)) first += `\n${RP.priceLine(CL.detectClientLang(first), clientText, RP.daysIn(clientText))}`;   // 26/11 « 18 hata 22 décembre », 20/12 anglais + espagnol
       if (!declined && ready === false && asksAgeRule(clientText)) first = first.replace(/👋[^\n]*\n/, m => `${m}Oui, le conducteur doit avoir ${minAgeFor()} ans minimum, c'est notre assurance qui l'impose.${minAgeAny() < minAgeFor() ? ` Certaines voitures sont possibles dès ${minAgeAny()} ans.` : ''}\n`);
       if (ans?.lines.length && !list) { const [hi, ...rest] = first.split('\n'); first = [hi, ans.lines.join(' '), ...rest].join('\n'); }
       first = await CL.toNative(HS.matchHello(first, clientText), clientText);   // allemand, italien, néerlandais… : sa langue
