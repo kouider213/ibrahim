@@ -1,7 +1,7 @@
 // Prix à la pièce réglable + relances qui comptent les jours : logique pure, aucune lecture réseau.
 import assert from 'node:assert/strict';
 import { parsePrix, prixAt, piecesFrom, tarifFor } from '../integrations/snus-prix.js';
-import { dueSilence, isSearch, lateOptions, cleanQuery } from '../integrations/assidu.js';
+import { dueSilence, isSearch, lateOptions, cleanQuery, shopSearch } from '../integrations/assidu.js';
 import { parseMoneyCommand } from '../integrations/argent-direct.js';
 import { snusPrice } from '../integrations/mon-argent.js';
 const P = (t: string) => { const r = parsePrix(t); return r ? [r.normal, r.low] : null; };
@@ -15,4 +15,5 @@ assert.equal(snusPrice(12, 'normal').amount, 72); assert.equal(snusPrice(11, 'lo
 assert.equal(dueSilence(2, undefined, '2026-12-30'), false); assert.equal(dueSilence(3, undefined, '2026-12-30'), true); assert.equal(dueSilence(5, '2026-12-28', '2026-12-30'), false); assert.equal(dueSilence(7, '2026-12-26', '2026-12-30'), true); assert.equal(dueSilence(15, '2026-12-26', '2026-12-30'), false);
 assert.ok(isSearch('Acheter cadeau') && isSearch('Cherche un lit') && !isSearch('Appeler le médecin')); assert.equal(lateOptions({ id: 'x', text: 'Cherche un lit' })[1]!.input['action'], 'aide'); assert.equal(lateOptions({ id: 'x', text: 'Appeler la banque' }).length, 4);
 assert.equal(cleanQuery('cadeau pour Nadia bijou, nadia', ['Nadia']), 'cadeau pour bijou,');
+assert.equal(shopSearch(' lit été '), 'https://www.amazon.com.be/s?language=fr_BE&k=lit+%C3%A9t%C3%A9');
 console.log('✅ assidu'); process.exit(0);

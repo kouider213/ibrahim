@@ -202,7 +202,8 @@ router.post('/life/action', async (req, res) => {
 router.get('/prime', async (req, res) => { try { res.json(await import('../../integrations/prime.js').then(m => m.primeView(req.query['fresh'] === '1'))); } catch (e) { fail(res, e); } });
 router.post('/prime', async (req, res) => {
   try {
-    const m = await import('../../integrations/prime.js'), b = (req.body ?? {}) as { detail?: string; on?: boolean; depart?: string };
+    const m = await import('../../integrations/prime.js'), b = (req.body ?? {}) as { detail?: string; on?: boolean; depart?: string; faux?: string };
+    if (b.faux) { await (await import('../../integrations/appris.js')).wrongFact(String(b.faux)); res.json({ message: 'Noté, je ne le dirai plus.', view: await m.primeView(true) }); return; }
     const message = b.depart ? await m.setDepart(b.depart) : b.detail ? (await m.detailDone(b.detail, b.on !== false), '') : '';
     res.json({ message, view: await m.primeView(true) });
   } catch (e) { fail(res, e); }

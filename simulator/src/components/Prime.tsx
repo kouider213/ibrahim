@@ -5,6 +5,7 @@ import { Icon } from './ui/Icon.tsx';
 
 interface Row { key: string; label: string; state: 'ok' | 'possible' | 'manque' | 'inconnu'; shown: string; goal: string; dir: 'min' | 'max' }
 export interface PrimeView {
+  learned?: Array<{ id: string; text: string; proof: string }>;
   today: string; start: string; depart: string; left: number; weeks: number; pct: number; before: boolean; since: string; sick: boolean; cutEta: string | null;
   phases: Array<{ id: string; title: string; from: string; to: string; body: string; work: string; now: boolean; past: boolean }>;
   week: { rows: Row[]; met: number; of: number; daysLeft: number; history: Array<{ week: string; met: number; of: number }>; oneThing: string } | null;
@@ -14,7 +15,7 @@ export interface PrimeView {
   detail: { id: string; area: string; title: string; text: string; done: boolean }; details: { done: number; of: number };
 }
 export interface Skin { ink: string; muted: string; line: string; tile: string; accent: string; ok: string; warn: string; font: string; card: CSSProperties }
-export interface PrimeApi { load: () => Promise<PrimeView>; send: (b: { detail?: string; on?: boolean; depart?: string }) => Promise<{ message: string; view: PrimeView }> }
+export interface PrimeApi { load: () => Promise<PrimeView>; send: (b: { detail?: string; on?: boolean; depart?: string; faux?: string }) => Promise<{ message: string; view: PrimeView }> }
 
 const day = (d: string, o: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long' }) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-FR', { ...o, timeZone: 'UTC' }).replace(/^1 /, '1er ');
 const nb = (n: number) => n.toLocaleString('fr-FR');
@@ -78,6 +79,11 @@ export default function Prime({ api, s, toast, lite, sport }: { api: PrimeApi; s
       <div style={{ fontSize: b.now.length > 9 ? 17 : 22, fontWeight: 660, letterSpacing: '-0.035em', marginTop: 2 }}>{b.now}</div>
       <div style={{ fontSize: 13, lineHeight: 1.35, color: b.change ? s.ink : s.muted }}>{b.change ?? b.goal}{b.at && (Date.parse(v.today) - Date.parse(b.at)) / 86_400_000 > 4 ? <span style={{ color: s.warn }}> · mesuré le {day(b.at)}</span> : ''}</div>
     </div>)}</div>
+
+    {!!v.learned?.length && <><div style={h}>Ce que j’ai appris sur toi</div>
+      <div style={s.card}>{v.learned.map((f, i) => <div key={f.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', borderTop: i ? `1px solid ${s.line}` : 'none' }}>
+        <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 15, lineHeight: 1.45 }}>{f.text}</div><div style={{ ...small, marginTop: 2 }}>{f.proof}</div></div>
+        <button disabled={busy} aria-label={`C’est faux : ${f.text}`} onClick={() => void save({ faux: f.id })} style={{ minHeight: 44, padding: '0 12px', borderRadius: 14, border: 'none', background: s.tile, color: s.muted, fontFamily: s.font, fontSize: 14, cursor: 'pointer', flexShrink: 0 }}>C’est faux</button></div>)}</div></>}
 
     <div style={h}>Le détail de la semaine</div>
     <div style={{ ...s.card, display: 'flex', gap: 14 }}>

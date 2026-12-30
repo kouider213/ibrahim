@@ -1,3 +1,7 @@
+## 2026-12-30 — Habitudes mesurées, liens web lus (app v472)
+- appris.ts : habitudes comptées par le code avec preuve et seuil, visibles et corrigeables dans COACH › 2027, lues par les cerveaux.
+- envoie-moi.ts webLinks : lit aussi « • titre » puis adresse seule (aucun lien n'était lu avec Jina).
+
 ## 2026-12-30 — Page COACH › 2027, FORME (app v471)
 - prime.ts : étapes de l'année, objectifs de la semaine via weekBoard(), levier du moment, échelle FIK, détail de la semaine. GET/POST /api/jarvis/prime. Réglages en base privée.
 - FORME : deux zones de plus, volume par semaine.

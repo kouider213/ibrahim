@@ -52,8 +52,9 @@ export async function webLinks(q: string, n = 8): Promise<Link[]> {
   for (let i = 0; i < lines.length; i++) {
     const md = /\[([^\]]{3,})\]\((https?:\/\/[^)\s]+)\)/.exec(lines[i]!);
     if (md) { add(md[1]!, md[2]!, lines[i + 1]); continue; }
-    const u = /^(?:URL|Lien|🔗)\s*:?\s*(https?:\/\/\S+)/i.exec(lines[i]!.trim());
-    if (u) add(lines[i - 1] ?? '', u[1]!, lines[i + 1]);
+    // 30/12 : « • Titre » puis l'adresse seule à la ligne (Jina, Bing) → aucun lien n'était lu
+    const u = /^(?:(?:URL|Lien|🔗)\s*:?\s*)?(https?:\/\/\S+)$/i.exec(lines[i]!.trim());
+    if (u) add((lines[i - 1] ?? '').replace(/^\s*[•*-]\s*/, ''), u[1]!, lines[i + 1]);
   }
   return out.slice(0, n);
 }

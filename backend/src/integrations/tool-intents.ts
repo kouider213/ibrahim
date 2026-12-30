@@ -11,6 +11,7 @@ const I: Array<[RegExp, string[]]> = [
   [/\b(peau (en trop|qui pend|relach\w*|molle|flasque|du ventre|des pecs?|des abdos)|ma peau|pli (du|de|des)|exces de peau)\b/, ['forme']],
   [/\b(seance|salle|sport|muscu\w*|entrain\w*|cardio|abdos?|pecs?|biceps|machine)\b/, ['sport_coach', 'forme', 'forme_programme']],
   [/\b(ramadan|ramdan|ftour|iftar|shour|suhoor|jeun|jeune)\b/, ['forme', 'sport_coach']],
+  [/\b(appris (quoi )?sur moi|tu me connais|mes habitudes)\b/, ['ma_semaine']],
   [/\b(tu me conseilles?|tes conseils|quoi ameliorer|m'?agrandir|je m'?agrandis)\b/, ['ma_semaine']],
   [/\b(nouvel homme|mon prime|ma transformation|programme 2027|pour 2027|en 2027|meconnaissable|mon depart|je pars (le|en|fin|debut|vers))\b/, ['ma_semaine', 'grand_coach']],
   [/\b(veines?|veineux)\b/, ['forme', 'sport_coach']],

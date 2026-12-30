@@ -297,6 +297,7 @@ export async function weekPlanText(): Promise<string> {
 /** Outil ma_semaine. */
 export async function semaineTool(input: Record<string, unknown>): Promise<string> {
   const a = String(input['action'] ?? 'voir');
+  if (a === 'appris') return (await import('./appris.js')).learnedText();
   if (a === 'conseils') return (await import('./conseiller.js')).conseilsText();
   if (a === 'nouvel_homme') return (await import('./prime.js')).primeText();
   if (a === 'date_depart') return (await import('./prime.js')).setDepart(String(input['date'] ?? ''));

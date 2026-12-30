@@ -88,6 +88,8 @@ async function why(t: Tache, reason: string): Promise<string> {
 const BUDGETS = [50, 100, 200];
 /** Un prénom ou un surnom de la famille ne part jamais dans une recherche internet. */
 export const cleanQuery = (q: string, names: string[]): string => names.reduce((a, n) => a.replace(new RegExp(`(^|[^\\p{L}])(${n.replace(/[.*+?^${}()|[\]\\]/g, '')})(?=$|[^\\p{L}])`, 'giu'), '$1'), q).replace(/\s{2,}/g, ' ').trim();
+/** Page de recherche d'un vrai magasin belge, quand le moteur ne trouve rien (jamais une adresse de produit devinée). */
+export const shopSearch = (q: string): string => `https://www.amazon.com.be/s?language=fr_BE&k=${encodeURIComponent(q.trim()).replace(/%20/g, "+")}`;
 export async function helpTask(t: Tache, o: { budget?: number; gouts?: string } = {}): Promise<string> {
   const s = await state(), k = s.aide?.[t.id], budget = o.budget ?? k?.budget, gouts = o.gouts ?? k?.gouts;
   s.aide = { ...(s.aide ?? {}), [t.id]: { ...(budget ? { budget } : {}), ...(gouts ? { gouts } : {}), at: utcToday() } }; await kvPut(KEY, s);
@@ -97,12 +99,14 @@ export async function helpTask(t: Tache, o: { budget?: number; gouts?: string } 
   }
   const people = await kvJson<Array<{ name: string; aka?: string[] }>>('people', []), who = await import('./people-memory.js').then(m => m.peopleContext(`${t.text} ${t.who ?? ''}`)).catch(() => '');
   const names = [...people.flatMap(p => [p.name, ...(p.aka ?? [])]), ...(await kvJson<string[]>('perso:noms', [])), t.who ?? ''].filter(n => n.length >= 3);
-  const raw = await ai(`Tâche : « ${t.text} ». Budget : ${budget} €. ${gouts ? `Ses précisions : « ${gouts} ». ` : ''}${who ? `Ce que tu sais de la personne :\n${who.slice(0, 900)}\n` : ''}Donne 3 idées d'achat DIFFÉRENTES, concrètes, dans ce budget, livrables en Belgique. N'invente aucun goût : si tu ne sais rien, choisis des idées sûres. Réponds seulement en JSON : [{"idee":"4 à 8 mots","pourquoi":"une phrase simple","recherche":"mots pour un moteur de recherche, sans prénom, avec acheter et Belgique"}]`, { quality: true, max: 700 });
-  const ideas = (jsonOf<Array<{ idee: string; pourquoi: string; recherche: string }>>(raw) ?? []).filter(x => x?.idee && x.recherche).slice(0, 3);
+  const raw = await ai(`Tâche : « ${t.text} ». Budget : ${budget} €. ${gouts ? `Ses précisions : « ${gouts} ». ` : ''}${who ? `Ce que tu sais de la personne :\n${who.slice(0, 900)}\n` : ''}Donne 3 idées d'achat DIFFÉRENTES, concrètes, dans ce budget, livrables en Belgique. N'invente aucun goût : si tu ne sais rien, choisis des idées sûres. Réponds seulement en JSON : {"idees":[{"idee":"4 à 8 mots","pourquoi":"une phrase simple, sans prix","recherche":"2 à 4 mots simples pour chercher ce produit, sans prénom ni prix"}]}`, { quality: true, max: 700 });
+  const ideas = (jsonOf<{ idees?: Array<{ idee: string; pourquoi: string; recherche: string }> }>(raw)?.idees ?? []).filter(x => x?.idee && x.recherche).slice(0, 3);
   if (!ideas.length) return 'Je n\'ai pas réussi à chercher à l\'instant. Redemande-moi « aide-moi » dans un moment.';
   const { webLinks } = await import('./envoie-moi.js');
-  const found = await Promise.all(ideas.map(i => Promise.race([webLinks(cleanQuery(i.recherche, names), 5), new Promise<never[]>(r => setTimeout(() => r([]), 25_000).unref?.())]).catch(() => [])));
-  return [`🔎 ${t.text}, budget ${budget} €`, ...ideas.map((i, n) => { const l = found[n]?.[0]; return `${n + 1}. ${i.idee}\n${i.pourquoi}\n${l ? l.url : 'Pas de page fiable trouvée pour celle-ci.'}`; }),
+  const one = async (q: string) => Promise.race([webLinks(q, 5), new Promise<never[]>(r => { setTimeout(() => r([]), 15_000).unref?.(); })]).catch(() => []);
+  const found: Array<Awaited<ReturnType<typeof one>>> = [];   // l'une après l'autre : lancées ensemble, le moteur gratuit n'en servait qu'une sur trois
+  for (const i of ideas) { let l = await one(cleanQuery(i.recherche, names)); if (!l.length) l = await one(`${cleanQuery(i.recherche, names)} Belgique`); found.push(l); }
+  return [`🔎 ${t.text}, budget ${budget} €`, ...ideas.map((i, n) => { const l = found[n]?.[0]; return `${n + 1}. ${i.idee}\n${i.pourquoi}\n${l ? l.url : `Les modèles en magasin : ${shopSearch(cleanQuery(i.recherche, names))}`}`; }),
     `${gouts || who ? '' : 'Dis-moi ses goûts (couleurs, taille, ce que la personne aime) et j\'affine. '}Vérifie le prix sur la page avant d'acheter.`].join('\n\n');
 }
 /** Un achat pour quelqu'un arrive dans moins de 3 semaines → il propose de chercher, une fois. */

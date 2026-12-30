@@ -118,7 +118,7 @@ async function business() {
     cities: 1 + open.length, abroad: new Set(open.map(a => a.country).filter(c => c && !/^dz$/i.test(c))).size,
   };
 }
-let cache: { at: number; v: Awaited<ReturnType<typeof build>> } | null = null;
+let cache: { at: number; v: Awaited<ReturnType<typeof build>> & { learned: Array<{ id: string; text: string; proof: string }> } } | null = null;
 export const clearPrime = () => { cache = null; };
 async function build() {
   const today = localNow().date, s = await read();
@@ -163,7 +163,7 @@ async function build() {
 }
 export async function primeView(force = false) {
   if (!force && cache && Date.now() - cache.at < 5 * 60_000) return cache.v;
-  const v = await build(); cache = { at: Date.now(), v }; return v;
+  const [v0, learned] = await Promise.all([build(), import('./appris.js').then(m => m.learned()).catch(() => [])]), v = { ...v0, learned: learned.map(f => ({ id: f.id, text: f.text, proof: f.proof })) }; cache = { at: Date.now(), v }; return v;
 }
 export async function detailDone(id: string, on: boolean): Promise<void> {
   if (!DETAILS.some(d => d.id === id)) throw new Error('détail inconnu');
