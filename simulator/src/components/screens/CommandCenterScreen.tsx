@@ -1,3 +1,4 @@
+import Bord from '../Bord.tsx';
 import { useState, useEffect, useCallback } from 'react';
 import { openClient } from '../ClientSheet.tsx';
 import { firstLoad, isQuiet, useFresh } from '../ui/live.ts';
@@ -264,6 +265,7 @@ export default function CommandCenterScreen({ actor = 'kouider' }: { actor?: str
           <DayCard d={d} evs={now?.algeria ? evs && evs.filter(e => !BELGIAN.test(e.summary ?? '')) : evs} tasks={tk.today} moves={tk.moves} day={isK ? null : now?.day} dayBad={!isK && nowBad} hide={!isK && hide} />
 
           {/* 27/11 À traiter : WhatsApp, TikTok, relances, réservations — avec les boutons (envoyer, dispo, complet, réécrire…) */}
+          {!isK && <Bord tick={tick} hide={hide} />}
           {!isK && <InboxCard tick={tick} />}
           {isK && (
             <div className="dz-press" role="button" onClick={() => go('leads')} style={{ cursor: 'pointer', marginBottom: 18, padding: '14px 16px', borderRadius: 18, background: 'var(--dz-card)', border: '1px solid var(--dz-card-line)', display: 'flex', alignItems: 'center', gap: 12, color: T.text }}>

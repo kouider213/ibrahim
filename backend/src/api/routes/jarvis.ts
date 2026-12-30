@@ -199,6 +199,7 @@ router.post('/life/action', async (req, res) => {
   } catch (e) { fail(res, e); }
 });
 // NOUVEL HOMME 2027 (30/12) : page COACH › 2027 et carte FORME
+router.get('/bord', async (req, res) => { try { const p = String(req.query['p']); res.json(await (await import('../../integrations/bord.js')).bord(p === 'jour' || p === 'mois' ? p : 'semaine')); } catch (e) { fail(res, e); } });
 router.get('/memoire', async (_req, res) => { try { res.json(await (await import('../../integrations/memoire-page.js')).memoryView()); } catch (e) { fail(res, e); } });
 router.post('/memoire', async (req, res) => { try { const m = await import('../../integrations/memoire-page.js'), message = await m.memoryAct((req.body ?? {}) as Record<string, unknown>); res.json({ message, view: await m.memoryView() }); } catch (e) { fail(res, e); } });
 router.get('/prime', async (req, res) => { try { res.json(await import('../../integrations/prime.js').then(m => m.primeView(req.query['fresh'] === '1'))); } catch (e) { fail(res, e); } });
