@@ -3,11 +3,15 @@ import * as THREE from 'three';
 import { blobs, birds, butterfly, flowers, Garden, grass, groundMat, motes, pebbles, sunGlow, waterMat, type Spot } from './world.ts';
 import { flat, onAny, resetShot, scene, frame, G, span, V, sky, toys, ticks, addTap, clearTaps, popIn, popOut, burst, confetti, wait, talker, dispose, dolly, newScope, lastTouch, time, touched, camera, type Tap } from './engine.ts';
 import { Clay, make, fennou, type Toy } from './toys.ts';
-import { say, sayName, sfx, talking, hush } from './audio.ts';
-import { S, one, rnd } from './store.ts';
+import { say, sayName, sfx, talking, hush, micOff } from './audio.ts';
+import { S, baby, one, rnd } from './store.ts';
 
 export interface Theme { sky: [string, string, string]; ground: number; patch: number; decor: Array<'tree' | 'pine' | 'barn' | 'palm' | 'cactus' | 'hill' | 'dune' | 'flower' | 'rock' | 'mush' | 'fence'>; hill: number; light?: number; stars?: boolean; clouds?: number; sea?: boolean; wood?: string; grass?: number; stones?: number; bloom?: boolean; bush?: boolean }
 export const THEMES: Record<string, Theme> = {
+  mots: { sky: ['#ff9aa8', '#ffd0c9', '#fff4e4'], ground: 0xffe3c2, patch: 0xffd8ae, hill: 0xffb9a3, decor: ['hill', 'flower', 'tree', 'flower'], clouds: 3, grass: 80, bloom: false, bush: false },
+  animaux: { sky: ['#4db4ff', '#a5dcff', '#e9f8ff'], ground: 0x8fd660, patch: 0x7cc84f, hill: 0x6fbf52, decor: ['hill', 'barn', 'tree', 'tree', 'fence', 'flower'], clouds: 4, wood: 'tree' },
+  boum: { sky: ['#ffb347', '#ffd98f', '#fff6dc'], ground: 0xa8da6a, patch: 0x97cd59, hill: 0x86c25a, decor: ['hill', 'flower', 'tree', 'flower'], clouds: 3, wood: 'tree', grass: 200 },
+  gestes: { sky: ['#8f7bff', '#c7b3ff', '#ffe3f3'], ground: 0xc5b2ff, patch: 0xb9a3fb, hill: 0xa78cf0, decor: ['hill', 'mush', 'flower', 'mush'], clouds: 4, wood: 'mush' },
   ferme: { sky: ['#4db4ff', '#a5dcff', '#e9f8ff'], ground: 0x8fd660, patch: 0x7cc84f, hill: 0x6fbf52, decor: ['hill', 'barn', 'tree', 'tree', 'fence', 'flower'], clouds: 4, wood: 'tree' },
   miam: { sky: ['#ff9d7a', '#ffd0a6', '#fff0d2'], ground: 0xa8da6a, patch: 0x97cd59, hill: 0x86c25a, decor: ['hill', 'tree', 'flower', 'flower', 'tree'], clouds: 3, wood: 'tree' },
   bulles: { sky: ['#2fc3dc', '#8be5e6', '#e4fbf1'], ground: 0xf6dfa4, patch: 0xefd290, hill: 0x3fb6d8, decor: ['hill', 'palm', 'rock', 'palm'], clouds: 3, sea: true, grass: 60, stones: 0xffc7b0, bloom: false, bush: false },
@@ -71,12 +75,13 @@ export class Stage {
     this.tick = (t, dt) => {
       cl.forEach(([m, x, i]) => { m.position.x = x + Math.sin(t * 0.12 + i * 2) * 0.7; m.position.y += Math.sin(t * 0.8 + i) * 0.0009; }); this.stars.forEach((m, i) => m.scale.setScalar((m.userData['off'] ? 0.15 : 1) * (0.75 + Math.sin(t * 2 + i) * 0.25)));
       this.fns.forEach(f => f(t, dt)); life.forEach(f => f(t, dt));
-      const idle = time() - Math.max(lastTouch, this.helpAt); if (idle > 7 && this.q.length && !talking()) { this.helpAt = time(); void say(this.q); if (this.target) this.target.energy = 1; }
+      if (lastTouch > this.seenTouch) { this.seenTouch = lastTouch; this.nags = 0; } const idle = time() - Math.max(lastTouch, this.helpAt); if (idle > (baby() ? 5.5 : 7) && this.q.length && this.nags < 5 && !talking()) { this.nags++; this.helpAt = time();   // personne ne touche : on rappelle, puis on se tait
+        void say(this.q); if (this.target) this.target.energy = 1; }
     };
     ticks.add(this.tick);
     if (guide) { this.guide = fennou(); const p = G(0, V.tall ? -0.86 : -0.78); p.x = -span(p, 1) + 0.8; this.guide.root.position.copy(p); this.guide.root.rotation.y = 0.35; this.root.add(this.guide.root); toys.add(this.guide); this.mine.push(this.guide); talker.t = this.guide; void popIn(this.guide.root, V.tall ? 0.8 : 0.95); this.guideTap(); }
   }
-  lawn!: THREE.InstancedMesh;
+  lawn!: THREE.InstancedMesh; nags = 0; seenTouch = 0;
   /** Tond l'herbe sous un objet posé à plat (nappe) : rien ne le traverse. */
   mow(x: number, z: number, w: number, d: number): void { const m = new THREE.Matrix4(), e = m.elements, o = new THREE.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < this.lawn.count; i++) { this.lawn.getMatrixAt(i, m); if (Math.abs(e[12]! - x) < w / 2 + 0.12 && Math.abs(e[14]! - z) < d / 2 + 0.12) this.lawn.setMatrixAt(i, o); } this.lawn.instanceMatrix.needsUpdate = true; }
   guideTap(): void { if (this.guide) addTap({ o: this.guide.root, r: 0.5, y: 0.7, pr: -0.35, on: () => { this.guide.energy = 1; sfx.hop(); if (this.q.length) void say(this.q); } }); }
@@ -105,5 +110,5 @@ export class Stage {
     clearTaps(); this.guideTap(); this.fns = []; this.q = []; this.target = null; const old = [...this.play.children]; old.forEach(o => { void popOut(o); }); await wait(260);
     for (const k of [...this.mine]) if (k !== this.guide) { toys.delete(k); } this.mine = this.guide ? [this.guide] : []; old.forEach(dispose);
   }
-  leave(): void { newScope(); hush(); clearTaps(); onAny.ground = null; flat.on = false; resetShot(); ticks.delete(this.tick); this.mine.forEach(k => toys.delete(k)); talker.t = null; dispose(this.root); touched(); }
+  leave(): void { newScope(); hush(); micOff(); clearTaps(); onAny.ground = null; flat.on = false; resetShot(); ticks.delete(this.tick); this.mine.forEach(k => toys.delete(k)); talker.t = null; dispose(this.root); touched(); }
 }

@@ -1,4 +1,5 @@
 import { IllCard } from './Ill.tsx';
+import { RamadanCard } from './Ramadan.tsx';
 import { ymdBxl } from '../services/today.ts';
 import { Retry, calm } from './ui.tsx';
 import { askText, askOk, tell } from '../components/ui/Dialog.tsx';
@@ -1058,6 +1059,7 @@ export default function SportScreen({ toast, go, o }: { toast: (t: string) => vo
       <Seg value={view} onChange={setView} items={[['jour', "Aujourd'hui"], ['corps', 'Corps'], ['stats', 'Stats']]} />
       {view === 'jour' && <>
       {sick && <IllCard toast={toast} onChange={() => void load()} />}
+      <RamadanCard toast={toast} onChange={() => void load()} />
       <WheyButton toast={toast} />
       <ResumeBanner toast={toast} onDone={() => { void load(); setBump(b => b + 1); }} />
       {doneToday && !pick && <div style={{ ...card, marginTop: 14, display: 'flex', alignItems: 'center', gap: 12 }}><div style={{ width: 40, height: 40, borderRadius: 20, background: F.green, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, fontWeight: 680 }}>✓</div><div><div style={{ fontWeight: 700 }}>Séance du jour faite{d.today?.label ? ` : ${d.today.label}` : ''}</div><div style={{ fontSize: 13, color: F.muted }}>Bravo. Récupère bien — voici la prochaine.</div></div></div>}

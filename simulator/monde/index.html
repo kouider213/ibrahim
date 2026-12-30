@@ -23,6 +23,7 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; }
 .round { position: fixed; z-index: 5; width: 58px; height: 58px; border-radius: 50%; background: rgba(255,255,255,.92); display: grid; place-items: center; box-shadow: 0 5px 0 rgba(30,40,90,.16); touch-action: none; overflow: hidden; }
 .round svg { width: 30px; height: 30px; fill: #ff7a59; position: relative; }
 .round:active { transform: translateY(3px); box-shadow: 0 2px 0 rgba(30,40,90,.16); }
+#home::before { content: ''; position: absolute; inset: 0; background: #ffd23d; transform: translateY(100%); } #home.hold::before { transform: none; transition: transform 1s linear; }
 #home { top: calc(var(--st) + 12px); left: 14px; }
 #lock { top: calc(var(--st) + 12px); right: 14px; width: 50px; height: 50px; background: rgba(255,255,255,.55); }
 #lock svg { width: 22px; height: 22px; fill: #3b3f66; }
@@ -59,6 +60,8 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; }
 .week { display: flex; justify-content: space-between; align-items: end; height: 118px; max-width: 420px; } .week div { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 34px; } .week i { width: 24px; border-radius: 8px; background: var(--blue); } .week em, .lv em { font-style: normal; font-size: 13.5px; color: var(--mut); } .week span { font-size: 13.5px; }
 .lv { display: grid; grid-template-columns: 112px 1fr 24px; align-items: center; gap: 10px; padding: 4px 0; } .lv i { height: 10px; border-radius: 5px; background: #e7e3f0; overflow: hidden; } .lv u { display: block; height: 100%; border-radius: 5px; background: #46c26a; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; } .chips span { background: #dcf5e4; color: #1c6b38; border-radius: 10px; padding: 3px 10px; font-size: 15px; } .chips.alt span { background: #fff0cc; color: #7a5200; }
+.pick { display: flex; flex-wrap: wrap; gap: 8px; } .pick button { background: #fff; border: 1.5px solid #cfc8de; border-radius: 999px; padding: 9px 15px; font-weight: 700; font-size: 16px; min-height: 44px; } .pick .on { background: #1f7a43; border-color: #1f7a43; color: #fff; }
+.add { display: flex; gap: 8px; margin-top: 12px; } .add button { background: var(--blue); color: #fff; border-radius: 14px; padding: 0 16px; font-weight: 700; flex: none; }
 .seg { display: flex; background: #e9e5f2; border-radius: 14px; padding: 4px; gap: 3px; } .seg button { flex: 1; background: none; border-radius: 11px; padding: 10px 4px; font-weight: 700; } .seg .on { background: #fff; box-shadow: 0 1px 4px rgba(40,30,80,.16); }
 #parents input:not([type=file]) { font: inherit; font-size: 18px; width: 100%; max-width: 100%; padding: 12px 14px; border-radius: 14px; border: 1.5px solid #cfc8de; background: #fff; color: var(--ink); -webkit-user-select: text; user-select: text; }
 .big, .quit { width: 100%; background: #ffd23d; border-radius: 14px; padding: 13px; font-weight: 800; margin-top: 12px; } .quit { background: #e9e5f2; margin-top: 24px; }

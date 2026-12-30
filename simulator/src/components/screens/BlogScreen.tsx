@@ -19,9 +19,11 @@ const s = (n: number) => n > 1 ? 's' : '';
 const scoreColor = (n: number) => n >= 85 ? T.ok : n >= 60 ? T.warn : T.bad;
 const CSS = `.dz-article{font-size:16px;line-height:1.7;color:var(--dz-text);overflow-wrap:anywhere;outline:none}
 .dz-article h2{font-size:20px;line-height:1.3;font-weight:650;letter-spacing:-.025em;margin:26px 0 8px}.dz-article h3{font-size:17px;font-weight:640;margin:20px 0 6px}
-.dz-article>:first-child{margin-top:0}.dz-article p{margin:0 0 14px}.dz-article ul,.dz-article ol{margin:0 0 14px;padding-left:22px;list-style:disc}.dz-article ol{list-style:decimal}.dz-article li{margin:5px 0}.dz-article a{color:#3d6bff}`;
+.dz-article>:first-child{margin-top:0}.dz-article p{margin:0 0 14px}.dz-article ul,.dz-article ol{margin:0 0 14px;padding-left:22px;list-style:disc}.dz-article ol{list-style:decimal}.dz-article li{margin:5px 0}.dz-article a{color:#3d6bff}
+.dz-article figure{margin:18px 0}.dz-article img{display:block;width:100%;height:auto;border-radius:14px}.dz-article figcaption{font-size:12.5px;line-height:1.4;color:var(--dz-muted,#8a8f9c);margin-top:7px}
+.dz-article blockquote{margin:0 0 16px;padding:14px 16px 2px;border-radius:14px;background:rgba(61,107,255,.09)}.dz-article table{display:block;overflow-x:auto;border-collapse:collapse;margin:0 0 16px;font-size:14px}.dz-article th,.dz-article td{padding:8px 10px;text-align:left;border-bottom:1px solid rgba(128,128,128,.25)}`;
 
-const OK_TAGS = new Set(['H2', 'H3', 'P', 'UL', 'OL', 'LI', 'STRONG', 'B', 'EM', 'I', 'BR', 'A']);
+const OK_TAGS = new Set(['H2', 'H3', 'P', 'UL', 'OL', 'LI', 'STRONG', 'B', 'EM', 'I', 'BR', 'A', 'FIGURE', 'FIGCAPTION', 'IMG', 'BLOCKQUOTE', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TH', 'TD']);
 /** Texte d'article → HTML propre : anciennes lignes entre ** ** converties, et rien d'autre que les balises d'un article. */
 export function cleanHtml(raw: string): string {
   const src = /<\/?(h2|h3|p|ul|ol|li|strong|em|br)\b/i.test(raw) ? raw : raw.split(/\n{2,}/).filter(x => x.trim()).map(p => {
@@ -34,8 +36,9 @@ export function cleanHtml(raw: string): string {
     if (/^(SCRIPT|STYLE|IFRAME|OBJECT|SVG|TEMPLATE)$/i.test(c.tagName)) { c.remove(); continue; }
     if (c.tagName === 'DIV') { const p = doc.createElement('p'); p.append(...c.childNodes); c.replaceWith(p); continue; }   // Entrée sur iPhone crée des <div>
     if (!OK_TAGS.has(c.tagName)) { c.replaceWith(...c.childNodes); continue; }
-    const href = c.tagName === 'A' ? c.getAttribute('href') ?? '' : ''; for (const a of [...c.attributes]) c.removeAttribute(a.name);
+    const href = c.tagName === 'A' ? c.getAttribute('href') ?? '' : '', src = c.tagName === 'IMG' ? c.getAttribute('src') ?? '' : '', alt = c.getAttribute('alt') ?? ''; for (const a of [...c.attributes]) c.removeAttribute(a.name);
     if (/^(https?:\/\/|\/|mailto:|tel:)/i.test(href)) c.setAttribute('href', href);
+    if (c.tagName === 'IMG') { if (/^(https:\/\/|\/[^/])/i.test(src)) { c.setAttribute('src', src); c.setAttribute('alt', alt); } else c.remove(); }   // photo collée sans adresse : rien à garder
   } };
   walk(doc.body); return doc.body.innerHTML.replace(/<p>(\s|<br>)*<\/p>/g, '');
 }

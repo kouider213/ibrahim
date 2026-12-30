@@ -1,10 +1,10 @@
 // MON MONDE — le chef d'orchestre : accueil → jeu → cadeau → planète, et le dodo quand le temps est fini.
-import { renderer, dbg, start, wait, speed, Gone, dispose, confetti, toys, onAny } from './engine.ts';
+import { hands, renderer, dbg, start, wait, speed, Gone, dispose, confetti, toys, onAny } from './engine.ts';
 import { Stage } from './stage.ts';
 import { chest, enter, goodnight, intro } from './cine.ts';
 import { Planet, GIFTS } from './planet.ts';
 import { GAMES } from './games.ts';
-import { S, save, pull, loadPhotos, game, round, today, tired, TEST, logSession, day } from './store.ts';
+import { S, save, pull, loadPhotos, game, round, bump, addGift, baby, places, tired, TEST, logSession, day } from './store.ts';
 import { unlock, say, sfx, setMood, hush, type Mood } from './audio.ts';
 import { openParents } from './parents.ts';
 import { PLACES } from './words.ts';
@@ -15,7 +15,7 @@ const home = $('home'), lock = $('lock'), dots = $('dots'), veil = $('veil'), st
 let planet: Planet | null = null, st: Stage | null = null, playing = false, began = 0, wins = 0, cur = '';
 /** Rideau en iris : un rond se ferme sur l'action, le titre du jeu saute, le rond s'ouvre sur la scène suivante. */
 const veilOn = (on: boolean, c?: string, title?: string) => { if (on) { veil.style.setProperty('--vc', c ?? '#3aa0ff'); veil.innerHTML = title ? `<b>${title}</b>` : ''; } veil.classList.toggle('on', on); return new Promise(r => setTimeout(r, on ? (title ? 900 : 420) : 60)); };
-const MOODS: Record<string, Mood> = { ferme: 'quick', miam: 'quick', train: 'quick', oeufs: 'quick', bulles: 'soft', miroir: 'soft', cachette: 'soft', formes: 'soft', dessin: 'soft', dodo: 'night' };
+const MOODS: Record<string, Mood> = { ferme: 'quick', animaux: 'quick', boum: 'quick', gestes: 'quick', mots: 'soft', miam: 'quick', train: 'quick', oeufs: 'quick', bulles: 'soft', miroir: 'soft', cachette: 'soft', formes: 'soft', dessin: 'soft', dodo: 'night' };
 /** L'étoile gagnée s'envole du milieu de l'écran jusqu'à sa place. */
 async function flyStar(n: number, of: number): Promise<void> {
   const to = dots.children[n - 1]?.getBoundingClientRect(); if (!to || TEST && q.has('nodraw')) { setDots(n, of); return; }
@@ -27,28 +27,31 @@ const STAR = '<svg viewBox="0 0 24 24"><path d="M12 2.6l2.8 5.9 6.4.9-4.6 4.5 1.
 const setDots = (n: number, of: number) => { dots.innerHTML = Array.from({ length: of }, (_, i) => `<i class="${i < n ? 'on' : ''}">${STAR}</i>`).join(''); };
 
 async function toPlanet(): Promise<void> {
-  await veilOn(true); st?.leave(); st = null; planet?.leave(); onAny.raw = null; planet = new Planet(id => { void play(id); }); home.hidden = true; dots.hidden = true; lock.hidden = false; void veilOn(false); const p = planet; await p.grow().catch(() => {});
+  hands.palm = false; hands.reach = baby() ? 2.6 : 1.5; await veilOn(true); st?.leave(); st = null; planet?.leave(); onAny.raw = null; planet = new Planet(id => { void play(id); }); home.hidden = true; dots.hidden = true; lock.hidden = false; void veilOn(false); const p = planet; await p.grow().catch(() => {});
 }
 async function play(id: string): Promise<void> {
-  const pl = PLACES.find(p => p.id === id)!; await veilOn(true, pl.c, S.lang === 'dz' ? pl.dz : pl.fr); st?.leave(); planet?.leave(); planet = null; const g = GAMES[id]!; setMood(MOODS[id] ?? 'day'); cur = id; wins = 0; began = performance.now(); st = new Stage(id, true); const me = st; home.hidden = false; lock.hidden = true; dots.hidden = g.rounds < 2; setDots(0, g.rounds); void veilOn(false); enter(me, id === 'dodo');
+  const pl = places().find(p => p.id === id) ?? PLACES.find(p => p.id === id)!; await veilOn(true, pl.c, S.lang === 'dz' ? pl.dz : pl.fr); st?.leave(); planet?.leave(); planet = null; hands.palm = baby(); hands.reach = baby() ? 2.6 : 1.5; const g = GAMES[id]!, rounds = baby() ? g.baby ?? g.rounds : g.rounds; setMood(MOODS[id] ?? 'day'); cur = id; wins = 0; began = performance.now(); st = new Stage(id, true); const me = st; home.hidden = false; lock.hidden = true; dots.hidden = rounds < 2; setDots(0, rounds); void veilOn(false); enter(me, id === 'dodo');
   try {
     await wait(300);
-    for (let r = 0; r < g.rounds; r++) { const first = await g.play(me, game(id).lvl, r); if (id !== 'dodo') { round(id, first); wins++; } const fl = flyStar(r + 1, g.rounds); if (r < g.rounds - 1) { sfx.star(); if (tired()) break; await me.clear(); } else await fl; }
-    logSession(PLACES.find(p => p.id === id)!.fr, (performance.now() - began) / 60000, wins);
+    for (let r = 0; r < rounds; r++) { const first = await g.play(me, baby() ? Math.min(2, game(id).lvl) : game(id).lvl, r); if (id !== 'dodo') { round(id, first); wins++; } const fl = flyStar(r + 1, rounds); if (r < rounds - 1) { sfx.star(); if (tired()) break; await me.clear(); } else await fl; }
+    logSession(pl.fr, (performance.now() - began) / 60000, wins);
     if (id === 'dodo') { await goodnight(); await toPlanet(); return; }
-    S.gifts++; save(); if (me.guide) me.guide.root.visible = true; if (tired()) { confetti(80); sfx.party(); await Promise.race([say('party', { short: true }), wait(3200)]); } else { dots.hidden = true; await chest(me, GIFTS[(S.gifts - 1) % GIFTS.length]!); }
+    addGift(); if (me.guide) me.guide.root.visible = true; if (tired()) { confetti(80); sfx.party(); await Promise.race([say('party', { short: true }), wait(3200)]); } else { dots.hidden = true; await chest(me, GIFTS[(S.gifts - 1) % GIFTS.length]!); }
     if (tired()) { S.giftsSeen = S.gifts; save(); await play('dodo'); return; }
     await toPlanet();
   } catch (e) { if (!(e instanceof Gone)) { console.error(e); if (st === me) await toPlanet(); } }
 }
-home.addEventListener('click', () => { hush(); sfx.whoosh(); logSession(PLACES.find(p => p.id === cur)?.fr ?? cur, (performance.now() - began) / 60000, wins); void toPlanet(); });
+// un tout-petit touche ce bouton sans le vouloir : chez lui, il faut garder le doigt une seconde
+let hh = 0; home.addEventListener('pointerdown', () => { if (baby()) { home.classList.add('hold'); hh = window.setTimeout(() => { home.classList.remove('hold'); goHome(); }, 1000); } }); for (const e of ['pointerup', 'pointerleave', 'pointercancel']) home.addEventListener(e, () => { clearTimeout(hh); home.classList.remove('hold'); });
+home.addEventListener('click', () => { if (!baby()) goHome(); });
+const goHome = () => { hush(); sfx.whoosh(); logSession(places().find(p => p.id === cur)?.fr ?? cur, (performance.now() - began) / 60000, wins); void toPlanet(); };
 
 // cadenas : 2 secondes d'appui, qu'un petit ne tient pas par hasard
 let hold = 0; lock.addEventListener('pointerdown', () => { lock.classList.add('hold'); hold = window.setTimeout(() => { lock.classList.remove('hold'); openParents(() => { void toPlanet(); }); }, 2000); });
 for (const e of ['pointerup', 'pointerleave', 'pointercancel']) lock.addEventListener(e, () => { clearTimeout(hold); lock.classList.remove('hold'); });
 
 // temps de jeu réel : écran allumé et partie commencée
-let sv = 0; setInterval(() => { if (!playing || document.hidden || !$('parents').hidden) return; today().s++; if (++sv % 15 === 0) save(); }, 1000);
+let sv = 0; setInterval(() => { if (!playing || document.hidden || !$('parents').hidden) return; bump('s'); if (++sv % 15 === 0) save(); }, 1000);
 let wl: { release: () => Promise<void> } | null = null; const awake = async () => { try { wl = await (navigator as unknown as { wakeLock?: { request: (t: string) => Promise<{ release: () => Promise<void> }> } }).wakeLock?.request('screen') ?? null; } catch { /* */ } }; document.addEventListener('visibilitychange', () => { if (!document.hidden && playing) void awake(); }); void wl;
 
 if (TEST) { (window as unknown as { dbg: unknown }).dbg = Object.assign(dbg, { speed, info: () => ({ tri: renderer.info.render.triangles, calls: renderer.info.render.calls, ...renderer.info.memory }), play: (id: string) => { void play(id); }, back: () => { void toPlanet(); }, S, state: () => ({ planet: !!planet, dots: dots.querySelectorAll('.on').length, cur }) }); if (q.has('nodraw')) dbg.draw = false; const sp = +(q.get('ts') ?? 1); speed.k = sp; S.name = ''; S.lang = (q.get('lang') as typeof S.lang) ?? 'both'; if (q.has('born')) S.born = q.get('born')!; if (q.has('gifts')) S.gifts = S.giftsSeen = +q.get('gifts')!; if (q.has('tired')) S.days[day()] = { s: 99999, r: 1 }; }
@@ -64,7 +67,7 @@ async function boot(): Promise<void> {
   start(); void document.fonts?.load('800 40px "Baloo 2"'); await Promise.all([loadPhotos(), Promise.race([pull(), new Promise(r => setTimeout(r, 2500))])]);
   if (q.has('chest') && TEST) { startEl.hidden = true; playing = true; unlock(); st = new Stage('ferme'); void veilOn(false); await chest(st, 'girafe'); return; }
   if (q.has('g') && TEST) { startEl.hidden = true; playing = true; unlock(); await play(q.get('g')!); return; }
-  planet = new Planet(id => { void play(id); }); if (!TEST || q.has('title')) planet.label.hidden = true; if (S.name) $('who').textContent = `de ${S.name}`; startEl.classList.add('ready'); veil.classList.remove('on');
+  hands.reach = baby() ? 2.6 : 1.5; planet = new Planet(id => { void play(id); }); if (!TEST || q.has('title')) planet.label.hidden = true; if (S.name) $('who').textContent = `de ${S.name}`; startEl.classList.add('ready'); veil.classList.remove('on');
   const go = () => { startEl.removeEventListener('click', go); unlock(); startEl.classList.add('bye'); setTimeout(() => { startEl.hidden = true; }, 500); playing = true; void awake(); void opening(); };
   if (TEST && q.has('intro')) { startEl.hidden = true; playing = true; unlock(); void opening(); } else if (TEST && !q.has('title')) { startEl.hidden = true; playing = true; lock.hidden = false; unlock(); } else startEl.addEventListener('click', go);
 }

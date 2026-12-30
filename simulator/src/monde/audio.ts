@@ -1,5 +1,5 @@
 // MON MONDE — tout le son : voix enregistrées, vrais cris, petits bruits et musique douce fabriqués par l'appareil.
-import { S, idb, nameClip } from './store.ts';
+import { S, baby, idb, nameClip } from './store.ts';
 import { allLines } from './words.ts';
 
 const BASE = `${(import.meta as unknown as { env: { BASE_URL: string } }).env.BASE_URL}monde/`;
@@ -55,7 +55,9 @@ function playBuf(b: AudioBuffer, bus: AudioNode, vol = 1, rate = 1): Promise<voi
 const langs = () => (S.lang === 'both' ? ['fr', 'dz'] as const : [S.lang] as const);
 /** Parle : les clés à la suite. Une nouvelle phrase coupe la précédente (l'enfant n'attend jamais).
  *  `short` : une seule langue à la fois (alternée), pour les félicitations. */
-let alt = 0;
+let alt = 0, saying = '', saidAt = 0;
+/** Pour un mot touché : un tout-petit tape dix fois de suite, on laisse le mot se finir au lieu de le couper à chaque doigt. */
+export const sayTap = (k: string | string[]): void => { if (baby() && talking() && (saying === JSON.stringify(k) || performance.now() - saidAt < 1100)) return; saying = JSON.stringify(k); saidAt = performance.now(); void say(k); };
 export async function say(keys: string | string[], o: { short?: boolean } = {}): Promise<void> {
   if (!ac) return;
   hush(); const me = turn, list = Array.isArray(keys) ? keys : [keys];
@@ -85,6 +87,20 @@ export async function sayName(k: 'hi' | 'bravo' | 'night'): Promise<boolean> {
 export function warm(keys: string[]): void { if (ac) for (const k of keys) for (const l of langs()) if (LINES[k]?.[l === 'fr' ? 0 : 1]) void load(`${BASE}v/${l}/${k}.mp3`); }
 export async function cry(id?: string, vol = 0.8): Promise<void> { if (!ac || !id) return; const b = await load(`${BASE}s/${id}.mp3`); if (b) await playBuf(b, out, vol); }
 
+// ── « Il m'écoute » : le jeu entend qu'il a dit quelque chose. Rien n'est enregistré ni envoyé, on mesure seulement le volume. ──
+let mic: { s: MediaStream; n: MediaStreamAudioSourceNode; a: AnalyserNode } | null = null;
+export async function micOn(): Promise<boolean> {
+  if (!ac || !S.mic) return false; if (mic) return true;
+  try { const n = navigator as unknown as { audioSession?: { type: string } }; if (n.audioSession) n.audioSession.type = 'play-and-record'; const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }), a = ac.createAnalyser(), src = ac.createMediaStreamSource(s); a.fftSize = 1024; src.connect(a); mic = { s, n: src, a }; return true; } catch { return false; }
+}
+export function micOff(): void { if (!mic) return; mic.s.getTracks().forEach(t => t.stop()); mic.n.disconnect(); mic = null; try { const n = navigator as unknown as { audioSession?: { type: string } }; if (n.audioSession) n.audioSession.type = 'playback'; } catch { /* */ } }
+/** Écoute jusqu'à `ms` : true dès qu'une voix dépasse nettement le bruit de la pièce. */
+export async function listen(ms: number): Promise<boolean> {
+  if (!mic) return false; const b = new Float32Array(1024), t0 = performance.now(); let floor = 1, loud = 0;
+  while (performance.now() - t0 < ms) { if (!mic) return false; mic.a.getFloatTimeDomainData(b); let e = 0; for (const x of b) e += x * x; e = Math.sqrt(e / b.length); const t = performance.now() - t0; if (t < 260) floor = Math.min(floor, e); else if (e > Math.max(0.02, floor * 3.2)) { if (++loud >= 3) return true; } else loud = Math.max(0, loud - 1); await new Promise(r => setTimeout(r, 45)); }
+  return false;
+}
+
 // ── Petits bruits ──
 export function tone(f: number, o: { t?: number; d?: number; v?: number; type?: OscillatorType; to?: number; bus?: AudioNode } = {}): void {
   if (!ac) return;
@@ -104,7 +120,7 @@ export const sfx = {
   hop: () => tone(300, { d: 0.2, v: 0.14, to: 620, type: 'triangle' }),
   land: () => noise(0.12, 260, 0.5, 0.8),
   whoosh: () => noise(0.4, 900, 0.32, 0.6),
-  no: () => { tone(330, { d: 0.16, v: 0.1, to: 280, type: 'triangle' }); },
+  no: () => { if (baby()) { sfx.hop(); return; } tone(330, { d: 0.16, v: 0.1, to: 280, type: 'triangle' }); },
   good: () => shotFx('x-good', 0.5) || [523, 659, 784, 1047].forEach((f, i) => bar(f, 0.2, i * 0.075)),
   star: () => shotFx('x-star', 0.4) || [1047, 1319, 1568, 2093].forEach((f, i) => tone(f, { t: i * 0.06, d: 0.35, v: 0.1 })),
   open: () => shotFx('x-open', 0.6) || sfx.star(), boing: () => shotFx('x-boing', 0.45) || sfx.hop(), drum: () => shotFx('x-drum', 0.5),
@@ -113,6 +129,7 @@ export const sfx = {
   munch: () => [0, 170, 340].forEach(m => setTimeout(() => noise(0.09, 1300, 0.5, 0.9), m)),
   crack: () => { noise(0.05, 3600, 0.5); setTimeout(() => noise(0.08, 2200, 0.5), 70); },
   chime: (i = 0) => tone(880 * 2 ** ((i % 8) / 12), { d: 0.7, v: 0.1 }),
+  clap: () => { noise(0.05, 1700, 0.7, 0.8); noise(0.09, 900, 0.35, 0.7); },
   chuff: () => noise(0.14, 420, 0.4, 0.7),
 };
 

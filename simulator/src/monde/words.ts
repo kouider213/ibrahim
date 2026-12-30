@@ -2,7 +2,7 @@
 // Ce fichier sert au jeu ET au script qui fabrique les voix (scripts/monde-voix.mjs) : une ligne ici = un fichier son.
 // Dépôt public : jamais le prénom de l'enfant ici, il vient du serveur ou de l'appareil.
 
-export type Cat = 'animal' | 'food' | 'move' | 'color' | 'shape' | 'thing' | 'body' | 'num' | 'family';
+export type Cat = 'animal' | 'food' | 'move' | 'color' | 'shape' | 'thing' | 'body' | 'num' | 'family' | 'home';
 export interface Word { id: string; cat: Cat; fr: string; dz: string; f?: boolean; pl?: boolean; frp?: string; dzp?: string; hex?: number; cry?: string }
 
 const w = (id: string, cat: Cat, fr: string, dz: string, x: Partial<Word> = {}): Word => ({ id, cat, fr, dz, ...x });
@@ -34,6 +34,10 @@ export const WORDS: Word[] = [
   w('fleur', 'thing', 'la fleur', 'النوارة', { f: true }), w('maison', 'thing', 'la maison', 'الدار', { f: true }), w('arbre', 'thing', "l'arbre", 'الشجرة', { f: true }),
   w('cadeau', 'thing', 'le cadeau', 'الكادو'),
 
+  // les objets de sa journée : les tout premiers mots (12-24 mois)
+  w('eau', 'home', "l'eau", 'الما', { cry: 'plouf' }), w('biberon', 'home', 'le biberon', 'البيبرون'), w('doudou', 'home', 'le doudou', 'الدودو'), w('chaussure', 'home', 'la chaussure', 'الصباط'),
+  w('livre', 'home', 'le livre', 'الكتاب'), w('cle', 'home', 'la clé', 'المفتاح'), w('cuillere', 'home', 'la cuillère', 'المغرفة', { f: true }), w('bebe', 'home', 'le bébé', 'البيبي'),
+
   w('rouge', 'color', 'le rouge', 'الحمر', { hex: 0xff4a4a }), w('bleu', 'color', 'le bleu', 'الزرق', { hex: 0x3d8bff }),
   w('jaune', 'color', 'le jaune', 'الصفر', { hex: 0xffcf2e }), w('vert', 'color', 'le vert', 'الخضر', { hex: 0x46c26a }),
   w('rose', 'color', 'le rose', 'الروز', { hex: 0xff86b8 }), w('violet', 'color', 'le violet', 'الموف', { hex: 0x9a64f0 }),
@@ -50,6 +54,15 @@ export const WORDS: Word[] = [
 ];
 export const NUM_FR = ['zéro', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix', 'onze', 'douze', 'treize', 'quatorze', 'quinze', 'seize', 'dix-sept', 'dix-huit', 'dix-neuf', 'vingt'];
 export const NUM_DZ = ['زيرو', 'واحد', 'زوج', 'ثلاثة', 'ربعة', 'خمسة', 'ستة', 'سبعة', 'ثمنية', 'تسعة', 'عشرة', 'حداعش', 'طناعش', 'تلطاعش', 'ربعطاعش', 'خمسطاعش', 'سطاعش', 'سبعطاعش', 'ثمنطاعش', 'تسعطاعش', 'عشرين'];
+/** Les bruits que font les choses : souvent les tout premiers « mots » d'un petit. */
+export const NOISES: Record<string, [string, string]> = {
+  chat: ['Miaou, miaou !', 'مياو، مياو !'], chien: ['Ouaf ! Ouaf !', 'هاو ! هاو !'], vache: ['Meuh, meuh !', 'مووو !'], canard: ['Coin, coin !', 'كواك، كواك !'], mouton: ['Bêê, bêê !', 'باااع !'], poule: ['Cot, cot, cot !', 'كوت، كوت، كوت !'],
+  cheval: ['Hiii !', 'هييي !'], lion: ['Grrraou !', 'غررر !'], oiseau: ['Cui, cui !', 'كوي، كوي !'], voiture: ['Vroum, vroum !', 'فروم، فروم !'], train: ['Tchou, tchou !', 'تشو، تشو !'], bebe: ['Ouin, ouin !', 'واء، واء !'], ballon: ['Boum, boum !', 'بوم، بوم !'], eau: ['Glou, glou !', 'غلو، غلو !'], biberon: ['Miam !', 'بنين !'], doudou: ['Câlin !', 'عناق !'],
+};
+/** L'ordre des premiers mots, du plus fréquent au plus rare chez les tout-petits. */
+export const FIRST = ['papa', 'maman', 'chat', 'ballon', 'eau', 'voiture', 'chien', 'banane', 'doudou', 'lait', 'bebe', 'chaussure', 'pain', 'gateau', 'oiseau', 'pomme', 'canard', 'biberon', 'mamie', 'papi', 'vache', 'livre', 'mouton', 'cle', 'poule', 'fleur', 'lune', 'cuillere', 'poisson', 'train', 'cheval', 'avion'];
+/** Petits mots sans image, à cocher par les parents. */
+export const SOCIAL: Array<[string, string]> = [['encore', 'encore'], ['non', 'non'], ['oui', 'oui'], ['coucou', 'coucou'], ['aurevoir', 'au revoir'], ['merci', 'merci'], ['boum', 'boum'], ['tiens', 'tiens'], ['nez', 'le nez'], ['pieds', 'les pieds'], ['dodo', 'dodo'], ['bobo', 'bobo'], ['bain', 'le bain'], ['la', 'là']];
 const byId = new Map(WORDS.map(x => [x.id, x]));
 export const word = (id: string): Word => byId.get(id)!;
 export const ofCat = (c: Cat): Word[] => WORDS.filter(x => x.cat === c);
@@ -73,12 +86,22 @@ export const LINES: Record<string, [string, string]> = {
   train: ['En voiture ! Tout le monde monte dans le train !', 'يا الله، اطلعو كامل في التران !'], next: ["Qu'est-ce qui vient après ?", 'واش يجي من بعد ؟'], small: ['Du plus petit au plus grand !', 'من الصغير للكبير !'], go: ["C'est parti !", 'يا الله نروحو !'],
   sleepy: ["C'est l'heure du dodo. Couche les animaux.", 'وقت الرقاد. رقد الحيوانات.'], lights: ['Éteins les étoiles, tout doucement.', 'طفي النجوم، بالشوية.'], night: ['Bonne nuit. À demain !', 'تصبح على خير. غدوة نزيدو نلعبو !'], shh: ['Chut ! Tout le monde dort.', 'سكات ! راهم راقدين.'],
   who: ['Écoute ! Qui fait ce bruit ?', 'اسمع ! شكون دار هاد الصوت ؟'], startwith: ['Trouve celui qui commence par la lettre', 'لقا اللي يبدا بالحرف'], pop: ['Pop !', 'بوم !'],
+  // tout-petit : des phrases très courtes, et une pause pour qu'il essaie
+  toi: ['À toi !', 'دورك !'], touch: ['Touche !', 'مس !'], again: ['Encore !', 'مازال !'], boum: ['Boum !', 'بوم !'], coucou: ['Coucou !', 'كوكو !'], ouije: ['Oui ! Bravo !', 'إيه ! برافو !'], heard: ["Je t'ai entendu ! Bravo !", 'سمعتك ! برافو !'],
+  tower: ['On fait une tour !', 'نديرو برج !'], attention: ['Attention…', 'رد بالك…'], beasts: ['Touche les animaux !', 'مس الحيوانات !'],
+  'ges-bravo': ['Tape dans tes mains ! Bravo !', 'صفق بيديك ! برافو !'], 'ges-ciao': ['Fais au revoir avec ta main !', 'دير باي باي بيدك !'], 'ges-bisou': ['Envoie un bisou !', 'أعطيني بوسة !'], 'ges-haut': ["Les bras en l'air !", 'طلع يديك الفوق !'], 'ges-danse': ['On danse !', 'يا الله نشطحو !'], 'ges-nez': ['Touche ton nez !', 'مس نيفك !'],
 };
 export const PLACES: Array<{ id: string; fr: string; dz: string; c: string }> = [
   { id: 'ferme', fr: 'Où est-il ?', dz: 'وين راه ؟', c: '#3f9d2f' }, { id: 'miam', fr: 'Le goûter', dz: 'اللمجة', c: '#e8553f' }, { id: 'bulles', fr: 'Les bulles', dz: 'الفقاعات', c: '#0f93b5' },
   { id: 'miroir', fr: 'Le corps', dz: 'الجسم', c: '#d9488f' }, { id: 'cachette', fr: 'Cache-cache', dz: 'الغميضة', c: '#1f8a5b' }, { id: 'train', fr: 'Le petit train', dz: 'التران الصغير', c: '#c9691c' },
   { id: 'musique', fr: 'La musique', dz: 'الموسيقى', c: '#6a45d8' }, { id: 'formes', fr: 'Les formes', dz: 'الأشكال', c: '#d98200' }, { id: 'oeufs', fr: 'Je compte', dz: 'نحسب', c: '#4c9a1e' },
   { id: 'dessin', fr: 'Je dessine', dz: 'نرسم', c: '#e0457b' }, { id: 'dodo', fr: 'Le dodo', dz: 'الرقاد', c: '#4550b8' },
+];
+/** Avant 2 ans : une planète rien que pour lui. Pas de lettres, pas de calcul, aucune question piège. */
+export const PLACES_BABY: typeof PLACES = [
+  { id: 'mots', fr: 'Mes premiers mots', dz: 'نتعلم نهدر', c: '#e8553f' }, { id: 'animaux', fr: 'Les animaux', dz: 'الحيوانات', c: '#3f9d2f' }, { id: 'cachette', fr: 'Coucou !', dz: 'كوكو !', c: '#1f8a5b' }, { id: 'boum', fr: 'Boum !', dz: 'بوم !', c: '#d98200' },
+  { id: 'bulles', fr: 'Les bulles', dz: 'الفقاعات', c: '#0f93b5' }, { id: 'miam', fr: 'Miam miam', dz: 'نأكلو', c: '#e8553f' }, { id: 'gestes', fr: 'Fais comme moi', dz: 'دير كيفي', c: '#6a45d8' }, { id: 'musique', fr: 'La musique', dz: 'الموسيقى', c: '#6a45d8' },
+  { id: 'train', fr: 'Le petit train', dz: 'التران الصغير', c: '#c9691c' }, { id: 'miroir', fr: 'Le corps', dz: 'الجسم', c: '#d9488f' }, { id: 'oeufs', fr: 'Les œufs', dz: 'البيض', c: '#4c9a1e' }, { id: 'dodo', fr: 'Le dodo', dz: 'الرقاد', c: '#4550b8' },
 ];
 const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 /** Toutes les répliques : clé → [français, darija]. */
@@ -95,6 +118,7 @@ export function allLines(): Record<string, [string, string]> {
   for (let i = 1; i <= 10; i++) o[`qc-${i}`] = [`Touche le chiffre ${NUM_FR[i]} !`, `مس الرقم ${NUM_DZ[i]} !`];
   for (const l of LATIN) o[`l-${l}`] = [`${l} !`, ''];
   ARABIC.forEach(([, n], i) => { o[`a-${i}`] = ['', `${n} !`]; });
-  for (const p of PLACES) o[`p-${p.id}`] = [`${p.fr.replace(/ \?$/, '')}${p.fr.endsWith('?') ? ' ?' : ' !'}`, `${p.dz}`];
+  for (const [k, l] of Object.entries(NOISES)) o[`e-${k}`] = l;
+  const seen = new Set<string>(); for (const p of [...PLACES, ...PLACES_BABY.map(b => (PLACES.some(q => q.id === b.id && q.fr !== b.fr) ? { ...b, id: `${b.id}-b` } : b))]) if (!seen.has(p.id) && seen.add(p.id)) o[`p-${p.id}`] = [/[?!]$/.test(p.fr) ? p.fr : `${p.fr} !`, `${p.dz}`];
   return o;
 }

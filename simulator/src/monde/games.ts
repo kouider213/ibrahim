@@ -4,8 +4,9 @@ import * as THREE from 'three';
 import { G, span, V, addTap, delTap, defer, wait, tw, ease, jump, wobble, popIn, popOut, burst, puff, confetti, toScreen, onAny, time, type Tap } from './engine.ts';
 import { Stage, air, type Slot } from './stage.ts';
 import { Clay, TOY, GLOSS, PASTEL, block, make, fennou, shapeToy, shapeHole, smile, splat, SHAPE_HEX, type Toy } from './toys.ts';
-import { say, cry, sfx, bar, tone, warm, setMood, sayName } from './audio.ts';
-import { choose, shuffle, one, rnd, learn, photos, S, word } from './store.ts';
+import { say, sayTap, cry, sfx, bar, tone, warm, setMood, sayName } from './audio.ts';
+import { choose, shuffle, one, rnd, learn, heard, baby, photos, S, word } from './store.ts';
+import { mots, animaux, coucou, boum, gestes } from './baby.ts';
 import { WORDS, ofCat, LATIN, ARABIC, type Cat } from './words.ts';
 import { DRAW, ARAB_DRAW, sample } from './strokes.ts';
 
@@ -62,7 +63,7 @@ const miam: Game = async (st, lvl) => {
       if (gone) return; const ok = freeEat || id === want;
       if (!ok) { miss++; sfx.no(); void wobble(eater.head ?? eater.root, 0.3); void jump(t.root, home, 0.6, 420); learn(want, false); await say(`n-${id}`); if (st.q.length) st.ask(q); if (miss >= 2) toys.forEach((x, j) => { if (list[j] === want) x.energy = 1; }); return; }
       gone = true; delTap(tap); busy++; const s = t.root.scale.x, m = mouthAt(); void tw(430, k => t.root.scale.setScalar(s * (1 - k * 0.55)), ease.io); await jump(t.root, m, 0.7, 430); sfx.munch(); burst(m, 9, 0.5); st.drop(t); eater.energy = 0.8; eaten++; busy--;
-      if (freeEat) { learn(id, true); void say(`n-${id}`); if (eaten === list.length) { await wait(1500); done.ok(); } }
+      if (freeEat) { heard(id); void say(`n-${id}`); if (eaten === list.length) { await wait(1500); done.ok(); } }
       else if (counting) { void say(`c-${eaten}`); if (eaten === need) { await wait(1100); done.ok(); } } else done.ok();
     };
     const tap: Tap = st.tap(t, () => {}, 0.6, { on: undefined, lift: 0.7, down: () => { sfx.tap(); void tw(140, k => t.root.position.setY(0.03 + k * 0.35)); }, move: p => { t.root.position.set(p.x, 0.7, p.z); }, up: (_p, moved) => { const a = toScreen(t.root.position), b = toScreen(mouthAt()); if (!moved || Math.hypot(a.x - b.x, a.y - b.y) < Math.min(V.w, V.h) * 0.36) void give().catch(() => {}); else void jump(t.root, home, 0.3, 300); } });
@@ -89,7 +90,7 @@ const bulles: Game = async (st, lvl) => {
     const good = mode === 'free' || (mode === 'color' && b.id === col.id) || (mode === 'order' && b.id === String(next)) || (mode === 'letter' && b.id === letters[0]!.t);
     if (!good) { miss++; sfx.no(); void wobble(b.g, 0.25); void say(b.key).then(() => { if (st.q.length) st.ask(st.q); }); return; }
     delTap(b.tap); bs.delete(b); sfx.pop(); burst(b.g.position, 18, 0.8, mode === 'color' ? col.hex : undefined); popped++;
-    if (mode === 'free') { void say(b.key); learn(b.id, true); } else if (mode === 'order') { void say(b.key); next++; } else if (mode === 'letter') void say(b.key); else sfx.chime(popped);
+    if (mode === 'free') { sayTap(b.key); heard(b.id); } else if (mode === 'order') { void say(b.key); next++; } else if (mode === 'letter') void say(b.key); else sfx.chime(popped);
     const inner = b.g.children[1]; b.g.children[0]!.visible = false; if (inner) void tw(650, k => { inner.position.y -= k * 0.09; inner.rotation.z += 0.04; inner.scale.multiplyScalar(0.965); }, ease.lin).then(() => b.g.removeFromParent(), () => {}); else b.g.removeFromParent();
     if (popped >= goal) { st.q = []; void wait(900).then(() => d.ok(), () => {}); }
   };
@@ -107,7 +108,7 @@ const bulles: Game = async (st, lvl) => {
 const PARTS: Record<string, Array<[number, number, number, number]>> = { nez: [[0, 0.88, 0.5, 0.16]], yeux: [[-0.17, 1, 0.34, 0.15], [0.17, 1, 0.34, 0.15]], bouche: [[0, 0.73, 0.44, 0.13]], oreilles: [[-0.42, 1.45, 0, 0.27], [0.42, 1.45, 0, 0.27]], ventre: [[0, 0.4, 0.24, 0.2]], mains: [[-0.36, 0.36, 0.1, 0.15], [0.36, 0.36, 0.1, 0.15]], pieds: [[-0.13, 0.05, 0.15, 0.15], [0.13, 0.05, 0.15, 0.15]] };
 const miroir: Game = async (st, lvl, r) => {
   const f = fennou(); st.add(f); const p = G(0, V.tall ? -0.52 : -0.8), sc = V.tall ? 3.0 : 2.9; f.root.position.copy(p); void popIn(f.root, sc); talk(f); if (st.guide) st.guide.root.visible = false;
-  const pool = ['nez', 'ventre', 'oreilles', 'pieds', 'bouche', 'yeux', 'mains'].slice(0, L(lvl, [3, 4, 5, 6, 7, 7, 7])), free = lvl <= 2 && r === 0, seqN = lvl >= 10 ? 3 : lvl >= 7 ? 2 : 1, want = shuffle(pool).slice(0, seqN); let i = 0, miss = 0, n = 0; const d = defer<void>();
+  const pool = ['nez', 'ventre', 'oreilles', 'pieds', 'bouche', 'yeux', 'mains'].slice(0, L(lvl, [3, 4, 5, 6, 7, 7, 7])), free = lvl <= 2 && (r === 0 || baby()), seqN = lvl >= 10 ? 3 : lvl >= 7 ? 2 : 1, want = shuffle(pool).slice(0, seqN); let i = 0, miss = 0, n = 0; const d = defer<void>();
   if (seqN === 1) { const c = [...pool].sort((a, b) => (S.words[a]?.box ?? 0) - (S.words[b]?.box ?? 0) + Math.random() - 0.5); want[0] = c[0]!; }
   const react = (id: string) => { sfx.hop(); f.energy = 0.7; if (id === 'nez' && f.head) void tw(500, k => f.head!.scale.setScalar(1 + Math.sin(k * 9) * 0.06 * (1 - k)), ease.lin); if (id === 'ventre' || id === 'pieds') void cry('rire', 0.55); if (id === 'oreilles') f.energy = 1.3; };
   // après 2 erreurs : on garde ce qui est trouvé et la bonne partie scintille, personne ne reste bloqué
@@ -116,7 +117,7 @@ const miroir: Game = async (st, lvl, r) => {
   for (const id of pool) for (const [x, y, z, rad] of PARTS[id]!) {
     const o = new THREE.Object3D(); o.position.set(x, y, z); f.body.add(o); (spots[id] ??= []).push(o);
     addTap({ o, r: rad * sc * 1.15, y: 0, on: () => {
-      if (free) { n++; react(id); learn(id, true); void say(`n-${id}`); if (n >= 5) { st.q = []; void wait(1500).then(() => d.ok(), () => {}); } return; }
+      if (free) { n++; react(id); heard(id); sayTap(`n-${id}`); if (n >= 5) { st.q = []; void wait(1500).then(() => d.ok(), () => {}); } return; }
       if (id === want[i]) { i++; const wpv = o.getWorldPosition(v(0, 0, 0)); burst(wpv, 16, 0.7); react(id); if (i === want.length) { for (const w of want) learn(w, miss === 0); st.q = []; void say(`n-${id}`); void wait(1500).then(() => d.ok(), () => {}); } else sfx.chime(i); }
       else { miss++; if (miss < 2) i = 0; sfx.no(); learn(want[i]!, false); void wobble(f.root, 0.06); void say(`n-${id}`).then(() => { if (st.q.length) st.ask(miss < 2 ? st.q : [`q-${want[i]}`]); if (miss >= 2) hint(want[i]!); }); }
     } });
@@ -127,7 +128,7 @@ const miroir: Game = async (st, lvl, r) => {
 
 // ── 5. Cache-cache ──
 const pot = (hex: number): THREE.Mesh => { const c = new Clay(); c.cyl(hex, [0, 0.52, 0], 0.4, 0.56, 1.04).cyl(0xffffff, [0, 0.14, 0], 0.575, 0.585, 0.1).cyl(0xffffff, [0, 0.9, 0], 0.425, 0.435, 0.08).ball(hex, [0, 1.06, 0], [0.4, 0.12, 0.4]).ball(0xffc93d, [0, 1.2, 0], 0.13); return c.mesh(GLOSS); };
-const bush = (): THREE.Mesh => { const c = new Clay(); for (const [x, y, z, r, h] of [[0, 0.36, 0, 0.5, 0x4fb457], [-0.42, 0.28, 0.06, 0.36, 0x62c463], [0.42, 0.28, 0.06, 0.36, 0x47a850], [0.05, 0.22, 0.28, 0.34, 0x5abf5e]] as const) c.ball(h, [x, y, z], [r, r * 0.85, r * 0.8]); for (let i = 0; i < 6; i++) c.bit(0xff6f9f, [Math.cos(i * 1.9) * 0.42, 0.25 + (i % 3) * 0.17, 0.36 + Math.sin(i) * 0.09], 0.055); return c.mesh(); };
+export const bush = (): THREE.Mesh => { const c = new Clay(); for (const [x, y, z, r, h] of [[0, 0.36, 0, 0.5, 0x4fb457], [-0.42, 0.28, 0.06, 0.36, 0x62c463], [0.42, 0.28, 0.06, 0.36, 0x47a850], [0.05, 0.22, 0.28, 0.34, 0x5abf5e]] as const) c.ball(h, [x, y, z], [r, r * 0.85, r * 0.8]); for (let i = 0; i < 6; i++) c.bit(0xff6f9f, [Math.cos(i * 1.9) * 0.42, 0.25 + (i % 3) * 0.17, 0.36 + Math.sin(i) * 0.09], 0.055); return c.mesh(); };
 const cachette: Game = async (st, lvl) => {
   if (lvl >= 10) return pairs(st, lvl);
   const n = L(lvl, [2, 3, 3, 2, 3, 3, 3, 3, 4]), peek = lvl <= 3, slots = st.grid(n, 0.24, -0.42), id = choose(['animal'], 2).target.id, at = rnd(n), pr = `n-${id}`, d = defer<void>(); let miss = 0, open = false;
@@ -165,7 +166,7 @@ const train: Game = async (st, lvl) => {
   const board = async (t: Toy, i: number, s: number) => { sfx.hop(); const a = t.root.scale.x; void tw(520, k => t.root.scale.setScalar(a + (s - a) * k)); await jump(t.root, seat(i), 1.3, 560); sfx.land(); tr.attach(t.root); t.energy = 0.5; riders.push(t); };
   if (mode === 'ride') {
     const c = choose(['animal'], nW).all, sl = st.grid(nW, -0.12, -0.6); let n = 0, on = 0; const ts = c.map((w, i) => st.put(w.id, sl[i]!.x, V.tall ? sl[i]!.y : -0.6, Math.min(sl[i]!.s, 1.5), 0, i * 120)); await wait(500); st.ask('train');
-    ts.forEach((t, i) => { let used = false; const tp = st.tap(t, () => { if (used) return; used = true; delTap(tp); const k = n++; learn(c[i]!.id, true); void say(`n-${c[i]!.id}`); void cry(c[i]!.cry, 0.45); void board(t, k, u * 0.78).then(() => { if (++on === nW) void wait(1300).then(() => d.ok(), () => {}); }).catch(() => {}); }); });
+    ts.forEach((t, i) => { let used = false; const tp = st.tap(t, () => { if (used) return; used = true; delTap(tp); const k = n++; heard(c[i]!.id); void say(`n-${c[i]!.id}`); void cry(c[i]!.cry, 0.45); void board(t, k, u * 0.78).then(() => { if (++on === nW) void wait(1300).then(() => d.ok(), () => {}); }).catch(() => {}); }); });
   } else {
     let seq: Array<{ t: Toy; id: string; key: string }> = [], opts: Array<{ t: Toy; id: string; key: string }> = []; const mk = (id: string) => ({ t: make(id), id, key: `n-${id}` });
     if (mode === 'pattern') { const col = shuffle(ofCat('color').slice(0, 6)).slice(0, 3).map(x => x.id), a = lvl <= 5 ? [0, 1, 0, 1] : one([[0, 0, 1, 1], [0, 1, 1, 0], [0, 1, 0, 1]]), ids = a.map(i => col[i]!); for (let i = 0; i < 3; i++) { const x = mk(ids[i]!); x.t.root.scale.setScalar(u * 0.72); x.t.root.position.copy(seat(i)); st.add(x.t); tr.attach(x.t.root); riders.push(x.t); sfx.chime(i); void popIn(x.t.root, u * 0.72); await wait(260); } opts = shuffle(col.slice(0, lvl <= 4 ? 2 : 3)).map(mk); seq = [opts.find(o => o.id === ids[3])!]; }
@@ -284,7 +285,8 @@ export async function dodo(st: Stage): Promise<void> {
   await Promise.race([d2.p, wait(25000)]); st.q = []; const nm = S.name ? await sayName('night') : false; if (!nm) await say('night'); else { await wait(3200); if (S.lang !== 'fr') await say('night', { short: true }); }
 }
 const dodoGame: Game = async st => { await dodo(st); return true; };
-export const GAMES: Record<string, { play: Game; rounds: number }> = { ferme: { play: ferme, rounds: 5 }, miam: { play: miam, rounds: 4 }, bulles: { play: bulles, rounds: 2 }, miroir: { play: miroir, rounds: 5 }, cachette: { play: cachette, rounds: 4 }, train: { play: train, rounds: 3 }, musique: { play: musique, rounds: 1 }, formes: { play: formes, rounds: 3 }, oeufs: { play: oeufs, rounds: 3 }, dessin: { play: dessin, rounds: 2 }, dodo: { play: dodoGame, rounds: 1 } };
+/** `baby` : nombre de manches avant 2 ans (l'attention d'un tout-petit tient une à deux minutes). */
+export const GAMES: Record<string, { play: Game; rounds: number; baby?: number }> = { mots: { play: mots, rounds: 4, baby: 3 }, animaux: { play: animaux, rounds: 3 }, boum: { play: boum, rounds: 3 }, gestes: { play: gestes, rounds: 3 }, ferme: { play: ferme, rounds: 5 }, miam: { play: miam, rounds: 4, baby: 2 }, bulles: { play: bulles, rounds: 2, baby: 1 }, miroir: { play: miroir, rounds: 5, baby: 2 }, cachette: { play: (st, l, r) => (baby() ? coucou : cachette)(st, l, r), rounds: 4, baby: 3 }, train: { play: train, rounds: 3, baby: 2 }, musique: { play: musique, rounds: 1 }, formes: { play: formes, rounds: 3 }, oeufs: { play: oeufs, rounds: 3, baby: 2 }, dessin: { play: dessin, rounds: 2 }, dodo: { play: dodoGame, rounds: 1 } };
 void TOY; void smile; void splat; void time;
 import { dbg, toys as toysSet, talker as talkerRef, camera } from './engine.ts';
 function toysAdd(t: Toy) { toysSet.add(t); }

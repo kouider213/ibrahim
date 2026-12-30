@@ -6,15 +6,21 @@ import { Clay, make, fennou, GLOSS, PASTEL, animate, type Toy } from './toys.ts'
 import { decorBit, cloud } from './stage.ts';
 import { atmosphere, birds, flowers, grass, groundMat, motes, sunGlow, waterMat, type Spot } from './world.ts';
 import { flat, resetShot, shot } from './engine.ts';
-import { PLACES } from './words.ts';
-import { S, save, tired } from './store.ts';
+import { allLines, type PLACES } from './words.ts';
+import { S, baby, places, save, tired } from './store.ts';
 import { say, sayName, sfx, talking, setMood } from './audio.ts';
 void animate;
 
-const R = 4.6, N = PLACES.length, STEP = (Math.PI * 2) / N;
+const R = 4.6, LN = allLines(); let P: typeof PLACES = places(), N = P.length, STEP = (Math.PI * 2) / N;
+/** Avant 2 ans, certains jeux portent un autre nom. */
+const voiceOf = (i: number): string => { const id = P[((i % N) + N) % N]!.id; return baby() && LN[`p-${id}-b`] ? `p-${id}-b` : `p-${id}`; };
 type V3 = [number, number, number];
 const BUILD: Record<string, (c: Clay) => void> = {
   ferme: c => decorBit(c, 'barn', -0.2, 0, 0.78),
+  animaux: c => decorBit(c, 'barn', -0.2, 0, 0.78),
+  mots: c => { for (const s of [-1, 1]) c.box(0xff6a6a, [s * 0.36, 0.62, -0.04], [0.74, 0.96, 0.08], 0.035, [0, -s * 0.32, 0]).box(0xfffdf4, [s * 0.35, 0.62, 0.03], [0.66, 0.86, 0.1], 0.04, [0, -s * 0.32, 0]); c.ball(0xffa94d, [-0.36, 0.68, 0.17], [0.19, 0.17, 0.05], [0, 0.32, 0]); for (const s of [-1, 1]) c.cone(0xffa94d, [-0.36 + s * 0.11, 0.86, 0.17], 0.07, 0.15).bit(0x23202b, [-0.36 + s * 0.065, 0.71, 0.225], 0.024); c.ball(0xff5a5a, [0.36, 0.64, 0.17], [0.19, 0.19, 0.05], [0, -0.32, 0]).ball(0xffffff, [0.36, 0.64, 0.19], [0.06, 0.19, 0.045], [0, -0.32, 0]).ball(0xffffff, [0.05, 1.42, 0], [0.32, 0.23, 0.14]).cone(0xffffff, [-0.12, 1.2, 0], 0.08, 0.2, [0, 0, 2.6]); for (let i = -1; i <= 1; i++) c.bit(0x4a9bff, [0.05 + i * 0.15, 1.42, 0.13], 0.045); },
+  boum: c => { c.box(0x3d8bff, [-0.36, 0.3, 0], [0.6, 0.6, 0.6], 0.09).box(0xffc93d, [0.34, 0.3, 0.05], [0.6, 0.6, 0.6], 0.09).box(0xff5a5a, [-0.02, 0.88, 0], [0.56, 0.56, 0.56], 0.09, [0, 0, 0.14]).box(0x55c979, [0.12, 1.42, 0], [0.48, 0.48, 0.48], 0.08, [0, 0, -0.24]); for (let i = 0; i < 6; i++) { const a = i * 1.05; c.bit(0xffd23d, [0.12 + Math.cos(a) * 0.52, 1.5 + Math.sin(a) * 0.46, 0.05], 0.06); } },
+  gestes: c => { for (const s of [-1, 1]) { const x = s * 0.4, H = s < 0 ? 0xffc93d : 0xff86b8; c.cap(H, [x, 0.36, 0], 0.13, 0.42).ball(H, [x, 0.92, 0], [0.27, 0.27, 0.13]); for (let i = 0; i < 4; i++) { const a = (i - 1.5) * 0.3; c.cap(H, [x + Math.sin(a) * 0.38, 0.95 + Math.cos(a) * 0.38, 0], 0.068, 0.2, [0, 0, -a]); } c.cap(H, [x - s * 0.29, 0.9, 0.02], 0.07, 0.16, [0, 0, s * 0.95]).ball(0xffffff, [x, 0.92, 0.12], [0.12, 0.12, 0.03]); } },
   miam: c => { c.cyl(0xffffff, [0, 0.42, 0], 0.62, 0.62, 0.08).cyl(0xc98a55, [0, 0.2, 0], 0.08, 0.12, 0.44).cyl(0xffffff, [0, 0.95, 0], 0.03, 0.03, 1.1); for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.28; c.ball(i % 2 ? 0xffffff : 0xff6a6a, [Math.cos(a) * 0.42, 1.42, Math.sin(a) * 0.42], [0.36, 0.13, 0.24], [0, -a, -0.32]); } c.ball(0xff6a6a, [0, 1.55, 0], [0.4, 0.12, 0.4]).ball(0xff4a4a, [0.25, 0.55, 0.3], 0.13).ball(0xff9a2e, [-0.22, 0.55, 0.34], 0.12).ball(0xffd93d, [0.02, 0.53, 0.42], [0.17, 0.07, 0.07]); },
   bulles: c => { c.cyl(0x6fd3ea, [0, 0.3, 0], 0.42, 0.36, 0.6).cyl(0xff86b8, [0, 0.64, 0], 0.32, 0.4, 0.14).cyl(0xffffff, [0, 0.33, 0], 0.425, 0.4, 0.14); c.cap(0xffc93d, [0.1, 0.98, 0], 0.045, 0.5).ring(0xffc93d, [0.1, 1.44, 0], 0.2, 0.045); for (const [x, y, z, r, h] of [[-0.5, 1.1, 0, 0.2, 0xbdefff], [0.56, 1.2, 0.1, 0.25, 0xffd3ee], [-0.3, 1.6, 0.1, 0.15, 0xfff0b8], [0.36, 1.74, 0, 0.12, 0xd5ccff], [-0.62, 0.55, 0.2, 0.14, 0xffd3ee]] as const) c.ball(h, [x, y, z], r).bit(0xffffff, [x - r * 0.35, y + r * 0.4, z + r * 0.75], r * 0.2); },
   miroir: c => { c.box(0xffc93d, [0, 0.12, 0], [0.8, 0.2, 0.5], 0.08).cyl(0xffc93d, [0, 0.35, 0], 0.07, 0.07, 0.3).add(new THREE.TorusGeometry(0.52, 0.1, 14, 40), 0xff86b8, [0, 1.02, 0], [1, 1.16, 1]).ball(0xd8f3ff, [0, 1.02, -0.02], [0.5, 0.58, 0.05]).ball(0xffffff, [-0.17, 1.2, 0.03], [0.07, 0.19, 0.01], [0, 0, -0.5]); for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.28 + 0.5; c.bit(0xffffff, [Math.cos(a) * 0.52, 1.02 + Math.sin(a) * 0.6, 0.09], 0.05); } },
@@ -49,7 +55,7 @@ let turnAt = 0;   // la planète garde sa position d'une visite à l'autre
 export class Planet {
   root = new THREE.Group(); ball = new THREE.Group(); guide: Toy; a = turnAt; va = 0; mine: Toy[] = []; tick: (t: number, dt: number) => void; dragging = false; aim: number | null = null; busy = false; helpAt = time(); label = document.getElementById('label')!; cur = -1; places: THREE.Group[] = []; life: Array<(t: number) => void> = []; hopAt = 0; day: [string, string, string];
   constructor(public go: (id: string) => void, arrive = true) {
-    newScope(); clearTaps(); const h = new Date().getHours(), night = tired(), ev = h >= 18 || h < 6; setMood(night ? 'night' : 'day');
+    P = places(); N = P.length; STEP = (Math.PI * 2) / N; this.a = Math.round(this.a / STEP) * STEP; newScope(); clearTaps(); const h = new Date().getHours(), night = tired(), ev = h >= 18 || h < 6; setMood(night ? 'night' : 'day');
     this.day = night ? ['#0c1038', '#25296a', '#5a4d9c'] : ev ? ['#3b2f86', '#d06ca0', '#ffc48f'] : h < 10 ? ['#5cb8ff', '#ffd9c2', '#fff0c9'] : ['#2f9bff', '#8fd3ff', '#e8f8ff']; sky(...this.day, night ? 0.55 : ev ? 0.88 : 1);
     scene.fog = null; resetShot(); shot.drift = 0.6; flat.on = false; scene.add(this.root); this.root.add(this.ball); const top = V.tall ? 0.1 : 0.15; this.root.position.y = top - R;
     const c = new Clay(), land = new THREE.Mesh(new THREE.SphereGeometry(R, 96, 72), groundMat(0x8bdb62, 0x74c94f, 1.1)); land.receiveShadow = true; this.ball.add(land); const lake = new Clay(); let seed = 7; const rn = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -65,7 +71,7 @@ export class Planet {
     const at = atmosphere(R * 1.16, night ? 0x8f9cff : ev ? 0xffd9c8 : 0xe2f7ff, night ? 0.5 : 0.85); this.root.add(at); const mt = motes(night ? 40 : 24, [12, 6, 4], night ? 0xffe98a : 0xffffff, night ? 0.2 : 0.1, night); mt.o.position.set(0, R - 1.5, 3); this.root.add(mt.o); this.life.push(t => mt.tick(t));
     if (!night) { const b = birds(new THREE.Vector3(0, R + 4.6, -6), 8); this.root.add(b.o); this.life.push(t => b.tick(t)); }
     LANDMARKS.forEach(l => { if (S.giftsSeen >= l.n) this.landmark(l); });
-    PLACES.forEach((pl, i) => { const g = new THREE.Group(), k = new Clay(), b = new THREE.Group(); BUILD[pl.id]!(k); b.add(k.mesh(GLOSS)); g.add(b); stand(g, onBall(i * STEP, 0.02, R - 0.02)); g.scale.setScalar(V.tall ? 1.3 : 1.36); this.ball.add(g); this.places.push(g); addTap({ o: g, r: 1, y: 0.75, on: () => this.tapPlace(i) }); });
+    P.forEach((pl, i) => { const g = new THREE.Group(), k = new Clay(), b = new THREE.Group(); BUILD[pl.id]!(k); b.add(k.mesh(GLOSS)); g.add(b); stand(g, onBall(i * STEP, 0.02, R - 0.02)); g.scale.setScalar(V.tall ? 1.3 : 1.36); this.ball.add(g); this.places.push(g); addTap({ o: g, r: 1, y: 0.75, on: () => this.tapPlace(i) }); });
     for (let i = 0; i < Math.min(S.giftsSeen, 72); i++) this.gift(i);
     const clouds = Array.from({ length: 6 }, (_, i) => { const m = cloud(0.42 + (i % 3) * 0.12, night ? 0x8b8fd0 : 0xffffff), g = new THREE.Group(); m.position.set(0, R + 2.5 + (i % 2) * 0.75, -0.9); g.rotation.z = i * 1.05; g.add(m); this.root.add(g); return g; });
     if (night || ev) { const s = new Clay(); for (let i = 0; i < 60; i++) s.bit(0xfff6c8, [(rn() - 0.5) * 22, (rn() - 0.2) * 16, -9 - rn() * 3], 0.025 + rn() * 0.04); const m = s.mesh(new THREE.MeshBasicMaterial({ vertexColors: true })); m.castShadow = false; m.position.y = R; this.root.add(m); }
@@ -78,8 +84,8 @@ export class Planet {
       this.guide.root.rotation.y += ((this.aim !== null || this.dragging ? Math.sign((this.aim ?? this.a + this.va) - this.a) * 0.8 : 0) - this.guide.root.rotation.y) * Math.min(1, dt * 6); this.guide.body.position.y += Math.abs(Math.sin(t * 13)) * 0.09 * walk;
       this.life.forEach(f => f(t)); if (t > this.hopAt) { this.hopAt = t + 1.1; const m = this.mine[1 + Math.floor(Math.random() * (this.mine.length - 1))]; if (m) m.energy = Math.max(m.energy, 0.9); } this.places.forEach((g, i) => { const near = 1 - Math.min(1, Math.abs(wrap(this.a - i * STEP)) / STEP); g.children[0]!.scale.setScalar(1 + near * 0.12 + Math.sin(t * 2.4 + i) * 0.012); g.children[0]!.rotation.y = Math.sin(t * 0.8 + i) * 0.12; });
       clouds.forEach((g, i) => { g.rotation.z += dt * 0.022 * (1 + (i % 3) * 0.4); });
-      const c2 = ((Math.round(this.a / STEP) % N) + N) % N; if (c2 !== this.cur) { this.cur = c2; const p = PLACES[c2]!; this.label.style.setProperty('--c', p.c); this.label.classList.remove('pop'); void this.label.offsetWidth; this.label.classList.add('pop'); this.label.innerHTML = S.lang === 'dz' ? `<b dir="rtl">${p.dz}</b>` : S.lang === 'fr' ? `<b>${p.fr}</b>` : `<b>${p.fr}</b><i dir="rtl">${p.dz}</i>`; if (this.dragging || this.aim !== null) sfx.tap(); }
-      if (!this.busy && time() - Math.max(lastTouch, this.helpAt) > 9 && !talking()) { this.helpAt = time(); this.guide.energy = 1; this.aim = (Math.round(this.a / STEP) + 1) * STEP; void say(`p-${PLACES[((Math.round(this.a / STEP) + 1) % N + N) % N]!.id}`); }
+      const c2 = ((Math.round(this.a / STEP) % N) + N) % N; if (c2 !== this.cur) { this.cur = c2; const p = P[c2]!; this.label.style.setProperty('--c', p.c); this.label.classList.remove('pop'); void this.label.offsetWidth; this.label.classList.add('pop'); this.label.innerHTML = S.lang === 'dz' ? `<b dir="rtl">${p.dz}</b>` : S.lang === 'fr' ? `<b>${p.fr}</b>` : `<b>${p.fr}</b><i dir="rtl">${p.dz}</i>`; if (this.dragging || this.aim !== null) sfx.tap(); }
+      if (!this.busy && time() - Math.max(lastTouch, this.helpAt) > 9 && !talking()) { this.helpAt = time(); this.guide.energy = 1; this.aim = (Math.round(this.a / STEP) + 1) * STEP; void say(voiceOf(Math.round(this.a / STEP) + 1)); }
     }; ticks.add(this.tick); this.label.hidden = false;
   }
   view(z: number): void { const d = (V.tall ? 13.6 : 12.4) * z, y = V.tall ? 0.9 : 1.05; camera.position.set(0, y + d * 0.2, d); camera.lookAt(0, V.tall ? 0.05 : 0.6, 0); camera.updateMatrixWorld(); }
@@ -90,9 +96,9 @@ export class Planet {
   }
   tapPlace(i: number): void {
     if (this.busy) return; const off = wrap(i * STEP - this.a);
-    if (tired() && PLACES[i]!.id !== 'dodo') { void say('shh', { short: true }); this.aim = this.a + wrap((N - 1) * STEP - this.a); return; }
-    this.busy = true; this.aim = null; sfx.good(); this.guide.energy = 1; void say(`p-${PLACES[i]!.id}`); const a0 = this.a;
-    void (async () => { if (Math.abs(off) > 0.02) await tw(280 + Math.abs(off) * 500, k => { this.a = a0 + off * k; }, ease.io); const g = this.places[i]!, s = g.scale.x; void tw(380, k => g.scale.setScalar(s * (1 + Math.sin(k * 3.14) * 0.22)), ease.lin); burst(new THREE.Vector3(0, 1.4, 0.4), 26, 1); await wait(330); void tw(620, k => { shot.z = -8.2 * k; shot.y = 1.1 * k; shot.roll = 0.06 * k; }, (k: number) => k * k); await wait(330); this.go(PLACES[i]!.id); })().catch(() => {});
+    if (tired() && P[i]!.id !== 'dodo') { void say('shh', { short: true }); this.aim = this.a + wrap((N - 1) * STEP - this.a); return; }
+    this.busy = true; this.aim = null; sfx.good(); this.guide.energy = 1; void say(voiceOf(i)); const a0 = this.a;
+    void (async () => { if (Math.abs(off) > 0.02) await tw(280 + Math.abs(off) * 500, k => { this.a = a0 + off * k; }, ease.io); const g = this.places[i]!, s = g.scale.x; void tw(380, k => g.scale.setScalar(s * (1 + Math.sin(k * 3.14) * 0.22)), ease.lin); burst(new THREE.Vector3(0, 1.4, 0.4), 26, 1); await wait(330); void tw(620, k => { shot.z = -8.2 * k; shot.y = 1.1 * k; shot.roll = 0.06 * k; }, (k: number) => k * k); await wait(330); this.go(P[i]!.id); })().catch(() => {});
   }
   landmark(l: (typeof LANDMARKS)[number]): THREE.Group { const g = new THREE.Group(), i = new THREE.Group(), f = l.make(i); g.add(i); i.scale.setScalar(l.s); stand(g, onBall(l.a * STEP, l.lat, R - 0.03)); this.ball.add(g); if (f) this.life.push(f); return i; }
   /** Reprend la main après la cinématique d'ouverture. */

@@ -72,13 +72,15 @@ export let onAny: { f: ((x: number, y: number) => void) | null; swipe: ((dx: num
 export let lastTouch = 0; export const touched = () => { lastTouch = now; };
 let now = 0;
 
-function hit(x: number, y: number): Tap | null { let best: Tap | null = null, bd = 1.5; for (const t of taps) { t.o.getWorldPosition(wp); wp.y += t.y ?? 0.45 * t.o.scale.x; const s = toScreen(wp), R = Math.max(38, (t.r / span(wp, 1)) * V.w / 2), d = Math.hypot(s.x - x, s.y - y) / R - (t.pr ?? 0); if (d < bd) { bd = d; best = t; } } return best; }
+/** Petites mains : marge autour des cibles, et une paume posée ne compte que pour un doigt. */
+export const hands = { reach: 1.5, palm: false }; let downAt = -9;
+function hit(x: number, y: number): Tap | null { let best: Tap | null = null, bd = hands.reach; for (const t of taps) { t.o.getWorldPosition(wp); wp.y += t.y ?? 0.45 * t.o.scale.x; const s = toScreen(wp), R = Math.max(38, (t.r / span(wp, 1)) * V.w / 2), d = Math.hypot(s.x - x, s.y - y) / R - (t.pr ?? 0); if (d < bd) { bd = d; best = t; } } return best; }
 const at = (x: number, y: number, h = 0) => G((x / V.w) * 2 - 1, 1 - (y / V.h) * 2, h);
 const swipes = new Map<number, { x: number; far: number }>();
 canvas.addEventListener('pointerdown', e => {
   e.preventDefault(); touched(); poke.p.copy(at(e.clientX, e.clientY, 0.6)); poke.at = now; try { canvas.setPointerCapture(e.pointerId); } catch { /* */ }
   if (onAny.raw?.(e.clientX, e.clientY, 0)) return;
-  swipes.set(e.pointerId, { x: e.clientX, far: 0 });
+  swipes.set(e.pointerId, { x: e.clientX, far: 0 }); if (hands.palm && now - downAt < 0.13) return; downAt = now;
   const t = hit(e.clientX, e.clientY);
   if (!t) { if (!onAny.swipe) { const g = at(e.clientX, e.clientY); if (onAny.ground) onAny.ground(g); else sfx.tap(); burst(g.setY(0.15), 6, 0.6); } onAny.f?.(e.clientX, e.clientY); return; }
   held.set(e.pointerId, { t, x: e.clientX, y: e.clientY, moved: false }); t.down?.(); if (t.on && !onAny.swipe) t.on(at(e.clientX, e.clientY));
