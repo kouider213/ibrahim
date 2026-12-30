@@ -211,7 +211,9 @@ export async function effectiveDay(cfg: RoutineConfig, date: string): Promise<Da
   const min = p?.kind === 'sport' ? (await sportTimeMoves())[date] : 0;
   if (!p || !min) return p;
   const at = (t?: string) => { if (!t) return t; const m = toMin(t) + min; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
-  return { ...p, wake: at(p.wake), leave: at(p.leave), ...(p.sport ? { sport: [at(p.sport[0])!, at(p.sport[1])!] as [string, string] } : {}) };
+  // 30/12 : séance passée au soir (ramadan…) → pas de réveil « de salle » à 18 h ; la matinée reste libre
+  const evening = !!p.sport && min > 0 && toMin(p.sport[0]) + min >= 14 * 60;
+  return { ...p, wake: evening ? undefined : at(p.wake), leave: at(p.leave), ...(p.sport ? { sport: [at(p.sport[0])!, at(p.sport[1])!] as [string, string] } : {}) };
 }
 
 /** Heure du réveil ce jour-là. Séance annulée (malade, repos…) = pas de réveil de salle : le widget annonçait « Réveil 05:00 » quand même. */

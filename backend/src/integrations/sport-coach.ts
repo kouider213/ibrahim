@@ -986,6 +986,11 @@ export async function jobSportWatch(): Promise<void> {
 }
 
 /** Séance du jour pour l'assistant GPS (presence.ts). */
+/** Séances prévues à partir d'aujourd'hui (sans relire l'agenda). */
+export async function plannedSlots(): Promise<Array<PlanSlot & { date: string }>> {
+  const st = await getState(), { date } = localNow();
+  return Object.entries(st.plan).filter(([d]) => d >= date && !st.skips[d]).sort(([a], [b]) => a.localeCompare(b)).map(([d, p]) => ({ date: d, ...p }));
+}
 export async function sportToday(day?: string): Promise<{ date: string; slot: PlanSlot | null; label: string | null; arrived: boolean; skipped: boolean }> {
   const st = await getState();
   const date = day ?? localNow().date;   // 30/11 : le message du soir parlait de DEMAIN avec la séance d'AUJOURD'HUI
@@ -2093,7 +2098,7 @@ export function computeDayMove(evs: AgendaEvent[], newStart: number, hardLimit: 
 }
 
 /** « Cette semaine ma séance à 8h » : séance, trajet, retour, réveil et départ déplacés, seulement ces jours-là. */
-export async function moveSportTime(o: { start: string; date?: string; week?: boolean; weekday?: number }): Promise<string> {
+export async function moveSportTime(o: { start: string; date?: string; week?: boolean; weekday?: number; minutes?: number }): Promise<string> {
   const m = /^(\d{1,2})[:h](\d{2})?$/.exec(o.start.trim());
   const hhmm = m && Number(m[1]) >= 4 && Number(m[1]) <= 22 ? `${m[1]!.padStart(2, '0')}:${m[2] ?? '00'}` : null;
   if (!hhmm) return `❌ Je n'ai pas compris l'heure « ${o.start} ».`;
@@ -2113,7 +2118,8 @@ export async function moveSportTime(o: { start: string; date?: string; week?: bo
     if (!evs) { failed.push(`${label(d)} : agenda injoignable`); continue; }
     const day = cfg.days[localNow(localTs(d, '12:00')).weekday];
     const fixed = /(\d{2}:\d{2})\s+(?!petit)/.exec(day?.next ?? '')?.[1];
-    const mv = computeDayMove(evs, localTs(d, hhmm), fixed ? localTs(d, fixed) : null, fulls[d]);
+    const orig = fulls[d] ?? Date.parse(st.plan[d]!.end) - Date.parse(st.plan[d]!.start);   // durée normale, retrouvée au retour
+    const mv = computeDayMove(evs, localTs(d, hhmm), fixed ? localTs(d, fixed) : null, o.minutes ? Math.min(orig, o.minutes * 60_000) : fulls[d]);
     if (!mv.ok) { failed.push(`${label(d)} : ${mv.why}`); continue; }
     let ok = true;
     for (const x of mv.moves) ok = await updateAgendaEvent(x.id, { start: new Date(x.start).toISOString(), end: new Date(x.end).toISOString() }).catch(() => false) && ok;
@@ -2121,7 +2127,7 @@ export async function moveSportTime(o: { start: string; date?: string; week?: bo
     const toM = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
     const min = day?.sport ? toM(hhmm) - toM(day.sport[0]) : 0;
     await setSportTimeMove(d, min);
-    if (min) fulls[d] ??= mv.full; else delete fulls[d];
+    if (min) fulls[d] ??= orig; else delete fulls[d];
     done.push(`${label(d)} ${hm(mv.start)}–${hm(mv.end)}${mv.shortened ? ' (raccourcie pour ton engagement suivant)' : ''}`);
   }
   await kvSet(FULL_KEY, JSON.stringify(Object.fromEntries(Object.entries(fulls).filter(([d]) => d >= today))), 30 * 86_400);

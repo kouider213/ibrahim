@@ -1337,6 +1337,11 @@ export async function formeTool(input: Record<string, unknown>): Promise<string>
     if (!input.slot && !input.brand && !input.label) return (await f.myProducts('kouider')).map(x => `• ${x.slot} : ${x.brand} — ${x.dose} ${x.unit}${x.kind === 'food' ? ` = ${x.kcal} kcal · ${x.p} g P` : ' (complément)'}`).join('\n') || 'Aucun produit.';
     return await f.setMyProduct('kouider', { slot: input.slot as string | undefined, brand: input.brand as string | undefined, label: input.label as string | undefined, dose: Number(input.dose_g ?? input.dose) || undefined, unit: input.unit as string | undefined, kcal: input.kcal as number | undefined, p: input.p as number | undefined, c: input.c as number | undefined, f: input.f as number | undefined, kind: input.product_kind as 'food' | 'supp' | undefined, remove: !!input.remove });
   }
+  if (a === 'ramadan') {   // 30/12
+    const R = await import('./ramadan.js'), v = await R.ramadanView();
+    if (input.on !== undefined) return await R.setRamadan(input.on !== false && String(input.on) !== 'false');
+    return `Ramadan ${v.now ? 'en cours' : `dans ${v.in} jours`} (du ${v.start} au ${v.end}, à un jour près). Séances après le ftour : ${v.on ? 'ACTIVÉ' : 'pas activé (action ramadan on=true après son oui)'}. Ftour ≈ ${v.example.iftar}, séance ≈ ${v.example.start}, 1 h max.${v.days.map(d => `\n- ${d.date} : ftour ${d.iftar}, séance ${d.start}${d.busy ? ` (pas déplacée : ${d.busy})` : ''}`).join('')}`;
+  }
   if (a === 'supp_reminder') return await import('./supp-reminder.js').then(m => m.suppReminderTool(input.on));   // 18/12
   if (a === 'skin') {   // 30/12 : peau après la perte de poids
     const k = await import('./forme-skin.js'), z = String(input.zone ?? ''), mm = Number(input.mm);

@@ -96,6 +96,13 @@ export async function chooseDecisionByButton(id: string, n: number): Promise<{ l
       .catch(e => console.warn('[conscience] prise', e instanceof Error ? e.message : e));
     return { label: S.TAKE_LABELS[n - 1]! };
   }
+  if (id === 'ramadan') {   // 30/12 séances après le ftour
+    const R = await import('./ramadan.js');
+    if (n !== 1 && n !== 2) return { error: 'Bouton inconnu' };
+    void R.setRamadan(n === 1).then(r => import('../notifications/tg-outbox.js').then(m => m.queueTelegramMessage(r, undefined, 'kouider', undefined, true)))
+      .catch(e => console.warn('[conscience] ramadan', e instanceof Error ? e.message : e));
+    return { label: R.RAMADAN_LABELS[n - 1]! };
+  }
   const d = (await kvJson<Decision[]>(DEC_KEY, [])).find(x => x.id === id);
   if (!d) return { error: 'Choix introuvable (trop ancien)' };
   if (d.done) return { error: `Déjà choisi : ${d.done}` };

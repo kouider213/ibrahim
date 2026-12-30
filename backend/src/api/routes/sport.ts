@@ -197,6 +197,13 @@ router.post('/ill', async (req, res) => {
   const on = (req.body as { on?: unknown })?.on; if (typeof on !== 'boolean') { fail(res, 'on : vrai ou faux', 400); return; }
   try { const m = await SC(), msg = await m.setIll(on); res.json({ msg, state: await m.illState() }); } catch (err) { fail(res, err); }
 });
+// 30/12 RAMADAN : GET = dates, ftour, séances ; POST { on }
+const RM = () => import('../../integrations/ramadan.js');
+router.get('/ramadan', async (_req, res) => { try { res.json(await (await RM()).ramadanView()); } catch (err) { fail(res, err); } });
+router.post('/ramadan', async (req, res) => {
+  const on = (req.body as { on?: unknown })?.on; if (typeof on !== 'boolean') { fail(res, 'on : vrai ou faux', 400); return; }
+  try { const m = await RM(), msg = await m.setRamadan(on); res.json({ msg, state: await m.ramadanView() }); } catch (err) { fail(res, err); }
+});
 router.post('/ill/note', async (req, res) => {
   try { const m = await SC(), msg = await m.addIllEntry((req.body ?? {}) as Record<string, unknown>); if (msg.startsWith('❌')) { fail(res, msg.slice(2), 400); return; } res.json({ msg, state: await m.illState() }); } catch (err) { fail(res, err); }
 });

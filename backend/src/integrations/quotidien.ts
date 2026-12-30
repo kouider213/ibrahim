@@ -83,6 +83,7 @@ async function sacText(date: string): Promise<string | null> {
   const tomorrow = addDays(date, 1);
   const day = (await effectiveDay(await getRoutineConfig(), tomorrow))!;
   const leave = day.leave ?? '05:30';
+  if (leave >= '12:00') return null;   // séance le soir : rien à préparer pour demain matin
   const pos = await homePos();
   const h = pos ? await hourly(pos, tomorrow).catch(() => []) : [];
   const w = h.find(x => x.hhmm === `${leave.slice(0, 2)}:00`);

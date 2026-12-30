@@ -10,6 +10,7 @@ const I: Array<[RegExp, string[]]> = [
   [/\b(pas aujourd|mes pas|montre|cardiaque|recuperation|vfc)\b/, ['sante']],
   [/\b(peau (en trop|qui pend|relach\w*|molle|flasque|du ventre|des pecs?|des abdos)|ma peau|pli (du|de|des)|exces de peau)\b/, ['forme']],
   [/\b(seance|salle|sport|muscu\w*|entrain\w*|cardio|abdos?|pecs?|biceps|machine)\b/, ['sport_coach', 'forme', 'forme_programme']],
+  [/\b(ramadan|ramdan|ftour|iftar|shour|suhoor|jeun|jeune)\b/, ['forme', 'sport_coach']],
   [/\b(records?|charges?|souleve\w*|developpe)\b/, ['mes_records']],
   [/\b(prise de sang|analyses?|labo|bilan sanguin)\b/, ['vitalite']],
   [/\b(sens pas bien|sens mal|pas le moral|triste|stress\w*|angoiss\w*|j'?en peux plus|deprim\w*|seul)\b/, ['coeur', 'esprit']],
