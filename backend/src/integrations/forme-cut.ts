@@ -165,7 +165,7 @@ export async function cutStatus(uid: Uid = 'kouider') {
   try { frNames = JSON.parse((await kvGet('sport:exlib:names:fr')) ?? '{}') as Record<string, string>; } catch { /* noms bruts */ }
   const frOf = (id: string, name?: string) => { const base = id.replace(/~.*$/, ''); return frNames[base] ?? (name && !/^[A-Z][\w-]*(_[\w-]+)+$/.test(name) ? name : null) ?? frNames[(name ?? '').replace(/ /g, '_')] ?? name ?? base.replace(/_/g, ' '); };
   for (const [id, l] of Object.entries(exlog)) for (const x of l) push(frOf(id, x.name), x.date, x.kg, x.reps);
-  const lifts: Lift[] = [...best.entries()].map(([key, l]) => {
+  const allLifts: Lift[] = [...best.entries()].map(([key, l]) => {
     const name = lastName.get(key)?.name ?? key;
     l.sort((a, b) => a.date.localeCompare(b.date));
     // 17/12 : meilleure série des 10 derniers jours d'entraînement de cet exercice → une seule séance plus légère n'est pas une « baisse de force »
@@ -173,7 +173,8 @@ export async function cutStatus(uid: Uid = 'kouider') {
     const last = l.filter(x => dayDiff(x.date, end) <= 10).reduce((a, b) => (b.e1 >= a.e1 ? b : a));
     const old = [...l].reverse().find(x => dayDiff(x.date, last.date) >= 14) ?? null;
     return { name, now: r1(last.e1), before: old ? r1(old.e1) : null, pct: old && Math.abs((last.e1 - old.e1) / old.e1) <= 0.4 ? Math.round((last.e1 - old.e1) / old.e1 * 1000) / 10 : null, date: last.date, kg: last.kg, reps: last.reps, n: l.length };
-  }).filter(x => dayDiff(x.date, today) <= 35).sort((a, b) => (b as Lift & { n: number }).n - (a as Lift & { n: number }).n).slice(0, 6).map(({ name, now, before, pct, date, kg, reps }) => ({ name, now, before, pct, date, kg, reps }));
+  }).filter(x => dayDiff(x.date, today) <= 35).sort((a, b) => (b as Lift & { n: number }).n - (a as Lift & { n: number }).n).map(({ name, now, before, pct, date, kg, reps }) => ({ name, now, before, pct, date, kg, reps }));
+  const lifts = allLifts.slice(0, 6);
   const dropping = lifts.filter(l => l.pct != null && l.pct <= -5);
 
   // Score du jour (0-100) : déficit 30, protéines 25, muscu ou 8 000 pas 20, sommeil 15, pesée 10
@@ -254,7 +255,7 @@ export async function cutStatus(uid: Uid = 'kouider') {
   return {
     today, start, weeksIn, deficit: cfg.deficit,
     weight: { current: r1(real), trend: r1(cur), last: weights[weights.length - 1] ?? null, goalKg, toLose, eta, rateWeek, ratePct, points: tr.slice(-60), loggedToday: !!days[today]?.weight },
-    adaptive, adaptiveWhy, avgEaten, avgBurnWatch, week, lifts, dropping: dropping.map(x => x.name),
+    adaptive, adaptiveWhy, avgEaten, avgBurnWatch, week, lifts, allLifts, dropping: dropping.map(x => x.name),
     score, parts, decision, waist: waist.slice(-12), fat, neck, compo: await compoTrend(uid, days).catch(() => null), protein: { goal: t.pGoal, perKg: r1(t.pGoal / cur) },
   };
 }
@@ -298,6 +299,7 @@ export async function formeSnapshot(): Promise<string> {
     c?.compo?.line ?? '',
     c?.lifts?.length ? `meilleures séries réelles (dernière séance) : ${c.lifts.slice(0, 5).map((l: { name: string; now: number; pct: number | null; kg?: number; reps?: number }) => `${l.name} ${l.kg ? `${l.kg} kg × ${l.reps}` : `${l.now} kg (max estimé)`}${l.pct != null ? ` (${l.pct > 0 ? '+' : ''}${l.pct} % en 2 sem.)` : ''}`).join(', ')}` : '',
     c ? `déficit visé ${c.deficit} kcal/j, protéines visées ${c.protein.goal} g/j` : '',
+    await import('./forme-skin.js').then(m => m.skinLine()).catch(() => ''),   // 30/12 : peau & muscle
     ready, sleep,
     lastPh ? `dernière photo du corps (${lastPh.date}) : ${lastPh.analysis!.summary.slice(0, 160)}` : '',
   ].filter(Boolean);

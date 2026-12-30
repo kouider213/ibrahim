@@ -1338,6 +1338,11 @@ export async function formeTool(input: Record<string, unknown>): Promise<string>
     return await f.setMyProduct('kouider', { slot: input.slot as string | undefined, brand: input.brand as string | undefined, label: input.label as string | undefined, dose: Number(input.dose_g ?? input.dose) || undefined, unit: input.unit as string | undefined, kcal: input.kcal as number | undefined, p: input.p as number | undefined, c: input.c as number | undefined, f: input.f as number | undefined, kind: input.product_kind as 'food' | 'supp' | undefined, remove: !!input.remove });
   }
   if (a === 'supp_reminder') return await import('./supp-reminder.js').then(m => m.suppReminderTool(input.on));   // 18/12
+  if (a === 'skin') {   // 30/12 : peau après la perte de poids
+    const k = await import('./forme-skin.js'), z = String(input.zone ?? ''), mm = Number(input.mm);
+    if (z && Number.isFinite(mm) && mm > 0) { const t = await k.logPinch(z, mm); await import('./forme-cut.js').then(m => m.clearFormeSnapshot()); return t; }
+    return await k.skinText();
+  }
   if (a === 'whey_dose') return await import('./forme-food.js').then(m => m.wheyDose('kouider', Number(input.n ?? 1)));   // 17/12 : bouton « 1 dose de whey »
   // 🍽️ Compteur calories (31/10)
   if (a.startsWith('food') || a.startsWith('meal')) {

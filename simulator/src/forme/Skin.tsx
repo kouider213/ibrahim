@@ -1,0 +1,66 @@
+// 30/12 — PEAU & MUSCLE : « il me reste la peau que je dois transformer en muscle, celle des abdos, des pectoraux ».
+// Page honnête : on mesure le pli (peau ou gras ?), on charge le muscle dessous avec SES exercices, on laisse le temps faire.
+import { useCallback, useEffect, useState } from 'react';
+import { get, postJson as post, errText, vibrate } from './api.ts';
+import { F, card, btn, ghostBtn, input, Sheet, LineChart, Info, Retry, Spinner } from './ui.tsx';
+import { Icon } from '../components/ui/Icon.tsx';
+
+interface Pinch { date: string; mm: number }
+interface Zone { id: string; label: string; where: string; last: Pinch | null; first: Pinch | null; kind: 'peau' | 'mixte' | 'gras' | null; advice: string | null; points: Pinch[]; exercises: Array<{ name: string; sets: number | string; reps: string; session: string; best: string | null }> }
+interface Skin { zones: Zone[]; due: boolean; steps: Array<{ title: string; when: string; text: string; now: boolean }>; care: Array<{ id: string; label: string; why: string; ok: boolean; auto: boolean }>; rate: string | null }
+const KIND = { peau: ['surtout de la peau', F.blue], mixte: ['peau et gras', F.gold], gras: ['encore du gras', F.accent] } as const;
+const n1 = (x: number) => String(Math.round(x * 10) / 10).replace('.', ',');
+const fmt = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+
+export default function SkinCard({ toast }: { toast: (t: string) => void }) {
+  const [d, setD] = useState<Skin | null>(null), [err, setErr] = useState(''), [open, setOpen] = useState<string | null>(null), [mm, setMm] = useState(''), [busy, setBusy] = useState(false);
+  const load = useCallback(() => get<Skin>('/api/forme/skin').then(x => { setD(x); setErr(''); }).catch(e => setErr(errText(e))), []);
+  useEffect(() => { void load(); }, [load]);
+  if (!d) return <div style={card}>{err ? <Retry text={err} onRetry={() => { setErr(''); void load(); }} /> : <Spinner />}</div>;
+  const z = d.zones.find(x => x.id === open), idx = d.zones.findIndex(x => x.id === open), next = d.zones[idx + 1];
+  const save = async (then: boolean) => {
+    const v = Number(mm.replace(',', '.')); if (!(v >= 2 && v <= 80)) return toast('Épaisseur en millimètres, entre 2 et 80');
+    setBusy(true); try { await post('/api/forme/skin', { zone: open, mm: v }); vibrate(20); setMm(''); await load(); if (then && next) setOpen(next.id); } catch (e) { toast(errText(e)); } finally { setBusy(false); }
+  };
+  const care = async (id: string, on: boolean) => { vibrate(10); setD(x => x && { ...x, care: x.care.map(c => c.id === id ? { ...c, ok: on } : c) }); try { await post('/api/forme/skin', { care: id, on }); } catch (e) { toast(errText(e)); void load(); } };
+  return <>
+    <div style={card}>
+      <div style={{ fontSize: 15, lineHeight: 1.5 }}>La peau ne devient pas du muscle. Elle se resserre seule, lentement, et <b>le muscle que tu construis dessous la remplit</b>. Commence par le test du pli : il montre où c’est de la peau et où il reste du gras.</div>
+      {d.rate && <div style={{ display: 'flex', gap: 9, marginTop: 12, fontSize: 14, lineHeight: 1.45 }}><Icon name="alert" size={18} color={F.gold} /><span>{d.rate}</span></div>}
+      <div style={{ marginTop: 10 }}>
+        {d.zones.map(x => <button key={x.id} onClick={() => { setMm(''); setOpen(x.id); }} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '13px 0', border: 'none', borderBottom: `1px solid ${F.line}`, background: 'none', textAlign: 'left', color: F.ink, fontFamily: F.sans, cursor: 'pointer' }}>
+          <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: 'block', fontSize: 15.5, fontWeight: 600 }}>{x.label}</span><span style={{ display: 'block', fontSize: 13, color: x.kind ? KIND[x.kind][1] : F.muted }}>{x.kind ? KIND[x.kind][0] : 'pas encore mesuré'}</span></span>
+          {x.last && <span style={{ textAlign: 'right', whiteSpace: 'nowrap' }}><b style={{ fontSize: 17, fontWeight: 680 }}>{n1(x.last.mm)} mm</b>{x.first && <span style={{ display: 'block', fontSize: 12.5, color: x.last.mm <= x.first.mm ? F.green : F.muted }}>{x.last.mm === x.first.mm ? 'stable' : `${x.last.mm < x.first.mm ? '−' : '+'}${n1(Math.abs(x.last.mm - x.first.mm))} mm`}</span>}</span>}
+          <Icon name="chevronRight" size={18} color={F.muted} />
+        </button>)}
+      </div>
+      {d.due && <button onClick={() => { setMm(''); setOpen(d.zones[0]!.id); }} style={{ ...btn, width: '100%', marginTop: 14 }}>Faire le test du pli</button>}
+    </div>
+    <div style={{ ...card, marginTop: 12 }}>
+      <div style={{ fontWeight: 680, fontSize: 16, marginBottom: 4 }}>Aujourd’hui</div>
+      {d.care.map(c => <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 11, padding: '9px 0' }}>
+        <button disabled={c.auto} aria-label={c.label} aria-pressed={c.ok} onClick={() => void care(c.id, !c.ok)} style={{ width: 30, height: 30, flexShrink: 0, borderRadius: 10, border: `1.5px solid ${c.ok ? F.green : F.line}`, background: c.ok ? F.green : 'transparent', display: 'grid', placeItems: 'center', padding: 0, opacity: 1, cursor: c.auto ? 'default' : 'pointer' }}>{c.ok && <Icon name="check" size={17} color="#fff" stroke={2.6} />}</button>
+        <span style={{ flex: 1, fontSize: 15, lineHeight: 1.35 }}>{c.label}{c.auto && <span style={{ color: F.muted, fontSize: 13 }}> · coché tout seul</span>}</span><Info text={c.why} />
+      </div>)}
+    </div>
+    <div style={{ ...card, marginTop: 12 }}>
+      <div style={{ fontWeight: 680, fontSize: 16, marginBottom: 10 }}>Le chemin</div>
+      {d.steps.map((s, i) => <div key={s.title} style={{ display: 'flex', gap: 12, paddingBottom: i < 2 ? 16 : 0 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}><span style={{ width: 13, height: 13, marginTop: 4, borderRadius: 7, boxSizing: 'border-box', background: s.now ? F.accent : 'transparent', border: `2px solid ${s.now ? F.accent : F.muted}` }} />{i < 2 && <span style={{ flex: 1, width: 2, background: F.line, marginTop: 4 }} />}</div>
+        <div style={{ flex: 1 }}><div style={{ fontWeight: 640, fontSize: 15 }}>{s.title}{s.now && <span style={{ color: F.accent }}> · tu es ici</span>}</div><div style={{ fontSize: 13, color: F.muted }}>{s.when}</div><div style={{ fontSize: 14, lineHeight: 1.45, marginTop: 3 }}>{s.text}</div></div>
+      </div>)}
+      <div style={{ fontSize: 13, lineHeight: 1.45, color: F.muted, marginTop: 14 }}>Un pli de peau qui frotte, rougit ou s’infecte : montre-le à un médecin. Si elle te gêne encore après 18 mois de poids stable, un chirurgien plasticien peut te donner un avis.</div>
+    </div>
+    <Sheet open={!!z} onClose={() => setOpen(null)} title={z?.label ?? ''}>
+      {z && <div style={{ fontFamily: F.sans }}>
+        <div style={{ fontSize: 15, lineHeight: 1.5 }}>{z.where} Pince la peau entre le pouce et l’index, tire un peu, et mesure l’épaisseur du pli avec une règle.</div>
+        <div style={{ display: 'flex', gap: 8, marginTop: 12 }}><input value={mm} onChange={e => setMm(e.target.value)} inputMode="decimal" placeholder={z.last ? `Dernier : ${n1(z.last.mm)} mm` : 'Épaisseur (mm)'} style={{ ...input, flex: 1 }} /><button disabled={busy || !mm} onClick={() => void save(false)} style={{ ...btn, padding: '12px 20px' }}>OK</button></div>
+        {next && !!mm && <button disabled={busy} onClick={() => void save(true)} style={{ ...ghostBtn, width: '100%', marginTop: 8 }}>Noter et passer à : {next.label}</button>}
+        {z.advice && <div style={{ marginTop: 16, fontSize: 15, lineHeight: 1.5 }}><b style={{ color: KIND[z.kind!][1] }}>{n1(z.last!.mm)} mm le {fmt(z.last!.date)}.</b> {z.advice}</div>}
+        {z.points.length > 1 && <div style={{ marginTop: 12 }}><LineChart points={z.points.map(p => ({ x: p.date, y: p.mm }))} unit="mm" color={F.blue} /></div>}
+        {z.exercises.length > 0 && <div style={{ marginTop: 18 }}><div style={{ fontWeight: 680, fontSize: 15.5, marginBottom: 4 }}>Ce qui remplit dessous, dans ton programme</div>{z.exercises.map(e => <div key={e.name} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '10px 0', borderBottom: `1px solid ${F.line}` }}><span style={{ fontSize: 15 }}>{e.name}<span style={{ display: 'block', fontSize: 13, color: F.muted }}>{e.session} · {e.sets} × {e.reps}</span></span>{e.best && <span style={{ textAlign: 'right', fontSize: 14.5, fontWeight: 640, whiteSpace: 'nowrap' }}>{e.best}<span style={{ display: 'block', fontSize: 12, fontWeight: 400, color: F.muted }}>à battre</span></span>}</div>)}</div>}
+        {z.id === 'flancs' && <div style={{ fontSize: 14, lineHeight: 1.45, color: F.muted, marginTop: 12 }}>Aucun exercice ne fait fondre les poignées. Un dos plus large rend la taille plus fine à l’œil.</div>}
+      </div>}
+    </Sheet>
+  </>;
+}

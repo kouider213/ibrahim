@@ -57,6 +57,7 @@ const NexusScreen = page(() => import('./screens/NexusScreen.tsx'));
 const PhoneCamScreen = page(() => import('./screens/PhoneCamScreen.tsx'));
 const RouteScreen = page(() => import('./screens/RouteScreen.tsx'));
 const GlobeScreen = page(() => import('./screens/GlobeScreen.tsx'));
+const MondeScreen = page(() => import('./screens/MondeScreen.tsx'));
 const FormeScreen = page(() => import('./screens/FormeScreen.tsx'));
 const FennouScreen = page(() => import('./screens/FennouScreen.tsx'));
 const LiberteScreen = page(() => import('./screens/LiberteScreen.tsx'));
@@ -75,7 +76,7 @@ export type Page =
   | 'voice' | 'text' | 'bookings' | 'planning' | 'fleet' | 'revenue'
   | 'clients' | 'documents' | 'calendar'
   | 'notifs' | 'settings' | 'immo' | 'vente' | 'tiktok' | 'deals' | 'leads' | 'newsletter' | 'caisse' | 'reviews' | 'blog' | 'devis' | 'reponse'
-  | 'aujourdhui' | 'forecast' | 'reengage' | 'social' | 'search' | 'parrainage' | 'pricing' | 'opportunities' | 'voucher' | 'demarchage' | 'sites' | 'partners' | 'biens' | 'societe' | 'agences' | 'importation' | 'visibilite' | 'gestion' | 'paiements' | 'studio' | 'carte' | 'nexus' | 'globe' | 'camera' | 'route' | 'sport' | 'coach' | 'fennou' | 'liberte' | 'argent' | 'stocksnus' | 'analyse' | 'voyages' | 'algerie' | 'jeux' | 'jarvis' | 'langues' | 'options' | 'flip' | 'plus';
+  | 'aujourdhui' | 'forecast' | 'reengage' | 'social' | 'search' | 'parrainage' | 'pricing' | 'opportunities' | 'voucher' | 'demarchage' | 'sites' | 'partners' | 'biens' | 'societe' | 'agences' | 'importation' | 'visibilite' | 'gestion' | 'paiements' | 'studio' | 'carte' | 'nexus' | 'globe' | 'camera' | 'route' | 'sport' | 'monde' | 'coach' | 'fennou' | 'liberte' | 'argent' | 'stocksnus' | 'analyse' | 'voyages' | 'algerie' | 'jeux' | 'jarvis' | 'langues' | 'options' | 'flip' | 'plus';
 
 // Onglets du bas : pas de bouton retour
 const ROOT_PAGES: Page[] = ['voice', 'aujourdhui', 'text', 'leads', 'plus'];
@@ -104,6 +105,7 @@ const TABS: Array<{ id: Page; icon: string; label: string; kouiderOnly?: boolean
   { id: 'coach',         icon: '🏆', label: 'COACH',   kouiderOnly: true, group: 'tool' },
   { id: 'jarvis',        icon: '🦾', label: 'JARVIS',  kouiderOnly: true, group: 'tool' },
   { id: 'search',        icon: '🔍', label: 'CHERCHER', group: 'tool' },
+  { id: 'monde',         icon: '🌍', label: 'MON MONDE', kouiderOnly: true, group: 'tool' },
   { id: 'sport',         icon: '💪', label: 'FORME',   kouiderOnly: true, group: 'tool' },
   { id: 'langues',       icon: '🗣️', label: 'LANGUES', kouiderOnly: true, group: 'tool' },   // 25/12 : espagnol + anglais
   { id: 'liberte',       icon: '🕊️', label: 'LIBERTÉ', kouiderOnly: true, group: 'tool' },
@@ -474,6 +476,7 @@ export default function Phone() {
       case 'camera':        return <PhoneCamScreen />;
       case 'route':         return <RouteScreen />;
       case 'globe':         return <GlobeScreen />;
+      case 'monde':         return <MondeScreen onExit={exitFennou} />;
       case 'sport':         return <FormeScreen onExit={exitFennou} />;
       case 'fennou':        return <FennouScreen onExit={exitFennou} />;
       case 'liberte':       return <LiberteScreen />;
@@ -961,7 +964,7 @@ const PRIMARY: Record<string, Page[]> = {
 const NAV_ICON: Partial<Record<Page, IconName>> = { aujourdhui: 'sun', text: 'chat', leads: 'inbox', fleet: 'car', plus: 'grid' };
 
 // Pages plein écran avec leurs propres contrôles en bas (chat, voix, jeux…) : on réserve la place de la barre flottante
-const DOCK_PAD: Page[] = ['text', 'voice', 'sport', 'fennou', 'jeux', 'carte', 'route', 'camera', 'nexus', 'globe', 'studio'];
+const DOCK_PAD: Page[] = ['text', 'voice', 'sport', 'monde', 'fennou', 'jeux', 'carte', 'route', 'camera', 'nexus', 'globe', 'studio'];
 
 /** 26/12 : demandes arrivées depuis sa dernière visite de la page → pastille sur l'onglet et chiffre sur l'icône de l'app. */
 function useNewLeads(on: boolean, page: Page): number {
@@ -1081,6 +1084,7 @@ const TOOL_INFO: Partial<Record<Page, { name: string; hint: string; cat: string 
   voyages:       { name: 'Mes voyages',    hint: 'Vacances en famille : plan, lieux, budget, PDF', cat: 'Perso & PC' },
   search:        { name: 'Chercher',       hint: 'Partout dans Dzaryx', cat: 'Perso & PC' },
   coach:         { name: 'Coach de vie',   hint: 'Business, vie, discipline', cat: 'Perso & PC' },
+  monde:         { name: 'Mon monde',      hint: 'Le jeu éducatif du petit', cat: 'Perso & PC' },
   sport:         { name: 'Forme',          hint: 'Salle, exercices, scanner', cat: 'Perso & PC' },
   carte:         { name: 'Carte live',     hint: 'Toute l\'activité en 3D', cat: 'Perso & PC' },
   nexus:         { name: 'Mon PC',         hint: 'Contrôle à distance', cat: 'Perso & PC' },

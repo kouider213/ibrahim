@@ -305,6 +305,18 @@ router.get('/cut', async (req, res) => {
 router.post('/cut/apply', async (req, res) => {
   try { const d = Number((req.body as { deficit?: unknown }).deficit); if (!Number.isFinite(d)) throw new Error('déficit manquant'); res.json({ deficit: await import('../../integrations/forme-cut.js').then(m => m.applyCutDecision(U(req), d)) }); } catch (err) { fail(res, err); }
 });
+// 30/12 : peau & muscle après la perte de poids, Kouider seulement
+router.get('/skin', async (req, res) => {
+  try { if (U(req) !== 'kouider') { res.status(403).json({ error: 'réservé' }); return; } res.json(await import('../../integrations/forme-skin.js').then(m => m.skinStatus())); } catch (err) { fail(res, err); }
+});
+router.post('/skin', async (req, res) => {
+  try {
+    if (U(req) !== 'kouider') { res.status(403).json({ error: 'réservé' }); return; }
+    const b = req.body as { zone?: string; mm?: number; care?: string; on?: boolean }, k = await import('../../integrations/forme-skin.js');
+    if (b.care) { await k.toggleCare(String(b.care), !!b.on); res.json({ ok: true }); return; }
+    const message = await k.logPinch(String(b.zone ?? ''), Number(b.mm)); await import('../../integrations/forme-cut.js').then(m => m.clearFormeSnapshot()); res.json({ message });
+  } catch (err) { fail(res, err); }
+});
 // 27/12 : son année en sport (page animée « Mon année »), Kouider seulement
 router.get('/annee', async (req, res) => {
   try {

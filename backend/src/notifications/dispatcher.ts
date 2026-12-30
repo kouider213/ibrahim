@@ -181,11 +181,11 @@ export async function synthesizeVoiceGemini(text: string, opts: { voice?: string
 // Dernier secours SANS clé ni crédit : voix Google Traduction (MP3, morceaux de ≤ 190 caractères).
 /** 02/12 : voix NATURELLE gratuite et illimitée (Microsoft « Rémy », homme, multilingue — la voix des pubs).
  *  Secours des vocaux WhatsApp quand la voix clonée de Kouider ne marche pas : le client ne doit jamais entendre un robot. */
-export async function synthesizeVoiceRemy(text: string, prosody: { rate?: string; pitch?: string } = {}): Promise<Buffer | null> {
+export async function synthesizeVoiceRemy(text: string, prosody: { rate?: string; pitch?: string } = {}, voice = 'fr-FR-RemyMultilingualNeural'): Promise<Buffer | null> {
   try {
     const { MsEdgeTTS, OUTPUT_FORMAT } = await import('msedge-tts');
     const tts = new MsEdgeTTS();
-    await tts.setMetadata('fr-FR-RemyMultilingualNeural', OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3);
+    await tts.setMetadata(voice, OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3);
     const { audioStream } = tts.toStream(cleanTextForTTS(text).slice(0, 2500), prosody);
     const chunks: Buffer[] = [];
     await new Promise<void>((res, rej) => {
@@ -201,6 +201,9 @@ export async function synthesizeVoiceRemy(text: string, prosody: { rate?: string
     return null;
   }
 }
+
+/** 30/12 : voix douce du jeu « Mon monde » (la même que ses fichiers son). */
+export const synthesizeKidVoice = (text: string): Promise<Buffer | null> => synthesizeVoiceRemy(text, { rate: '-12%', pitch: '+8%' }, 'fr-FR-VivienneMultilingualNeural');
 
 export async function synthesizeVoiceFree(text: string): Promise<Buffer | null> {
   const chunks: string[] = [];

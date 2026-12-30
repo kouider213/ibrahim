@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { weighMsg, get, forme, errText, vibrate } from './api.ts';
 import { Retry, F, card, darkCard, btn, ghostBtn, input, Ring, Bar, LineChart, Spinner, Info } from './ui.tsx';
 import { Ico, Icon } from '../components/ui/Icon.tsx';
+import SkinCard from './Skin.tsx';
 import WeighIns from './WeighIns.tsx';
 import { EnergyChart, useFoodWeek } from './WeekCharts.tsx';
 
@@ -103,6 +104,10 @@ export default function CutScreen({ toast }: { toast: (t: string) => void }) {
         </div>
         <WeighIns onChanged={() => load()} toast={toast} />
       </div>
+
+      {/* 30/12 : peau après la perte de poids */}
+      <H2>Peau & muscle</H2>
+      <SkinCard toast={toast} />
 
       {/* Vraie dépense */}
       <H2>Ta vraie dépense</H2>
