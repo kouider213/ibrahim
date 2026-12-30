@@ -3,6 +3,7 @@
 // Ici, la partie PRIVÉE, dans app_kv et jamais sur le site : coûts, paiements, marge, bateau, papiers, contrôle des règles.
 // La voiture de moins de 3 ans s'importe au nom d'un PARTICULIER résident : FIK accompagne, le client importe.
 // Règles et taux = repères de presse vérifiés le 26/12/2026, modifiables, à confirmer avec un transitaire.
+import { siteHeaders } from './site-auth.js';
 import { supabase } from './supabase.js';
 import { kvGetStrict, kvSet } from './app-store.js';
 import { localNow } from './morning-routine.js';
@@ -262,7 +263,7 @@ export const savePay = (id: string, b: Record<string, unknown>) => change(id, p 
 });
 export const saveDoc = (id: string, k: string, on: boolean) => { if (!DOC_KEYS.has(k)) throw new Error('Papier inconnu.'); return change(id, p => { p.docs = on ? [...new Set([...p.docs, k])] : p.docs.filter(x => x !== k); }); };
 
-const headers = () => ({ 'Content-Type': 'application/json', 'x-service-key': process.env['SUPABASE_SERVICE_KEY'] || '' });
+const headers = siteHeaders;
 const PUBLIC = new Set(['status', 'client_name', 'client_phone', 'client_email', 'client_city', 'vehicle_brand', 'vehicle_model', 'vehicle_year', 'vehicle_fuel', 'country_origin', 'budget', 'currency', 'notes_client']);
 /** Partie vue par le client : passe par le site (il envoie l'email d'étape). */
 export async function savePublic(id: string, b: Record<string, unknown>): Promise<void> {

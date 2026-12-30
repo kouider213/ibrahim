@@ -1,13 +1,14 @@
 // Changer le statut d'une réservation du site (accepter / refuser) — partagé par DEMANDES et la boîte de réception d'Aujourd'hui.
 // Proxy serveur→serveur vers l'API du site (qui envoie lui-même l'email / WhatsApp au client).
 import { supabase } from './supabase.js';
+import { siteHeaders } from './site-auth.js';
 import { createCalendarEvent } from './google-calendar.js';
 
 const SITE = process.env['FIK_SITE_URL'] || 'https://fikconciergerie.com';
 
 export async function setBookingStatus(id: string, status: string): Promise<void> {
   const r = await fetch(`${SITE}/api/update-booking`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-service-key': process.env['SUPABASE_SERVICE_KEY'] || '' },
+    method: 'POST', headers: siteHeaders(),
     body: JSON.stringify({ bookingId: id, patch: { status } }),
   });
   if (!r.ok) throw new Error(`site update-booking ${r.status}`);

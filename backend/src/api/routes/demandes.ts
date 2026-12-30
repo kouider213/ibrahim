@@ -1,5 +1,6 @@
 // Demandes du site agrégées pour l'app Dzaryx : leads + dossiers + importations + réservations en attente.
 // Même base Supabase que le site → tout ce qui arrive sur le site apparaît dans l'app.
+import { siteHeaders } from '../../integrations/site-auth.js';
 import { periodFr } from '../../integrations/period-fr.js';
 import { Router } from 'express';
 import { supabase } from '../../integrations/supabase.js';
@@ -179,8 +180,6 @@ router.post('/tt-reply', requireMobileAuth, async (req, res) => {
 // POST /api/demandes/update — change le statut d'une demande DEPUIS l'app.
 // Proxy serveur→serveur vers les APIs du site (déclenche email/WhatsApp auto) — pas de CORS.
 const SITE = process.env['FIK_SITE_URL'] || 'https://fikconciergerie.com';
-// Les APIs admin du site exigent une preuve : on envoie la clé service Supabase (même projet).
-const siteHeaders = () => ({ 'Content-Type': 'application/json', 'x-service-key': process.env['SUPABASE_SERVICE_KEY'] || '' });
 
 router.post('/update', requireMobileAuth, async (req, res) => {
   const { source, id, status, patch } = (req.body ?? {}) as { source?: string; id?: string; status?: string; patch?: Record<string, unknown> };

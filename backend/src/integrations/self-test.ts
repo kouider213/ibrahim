@@ -138,6 +138,12 @@ export async function runSelfTest(): Promise<SelfTestReport> {
   }, 60_000));
 
   checks.push(await timed('Modifier le site par message', async () => (await import('./site-admin.js')).siteEditCheck(), 40_000));
+  // 30/12 : le site refusait l'app en silence (401) → demande vide exprès : « données manquantes » (400) = la porte s'ouvre
+  checks.push(await timed('Accès de l’app au site', async () => {
+    const { SITE_URL, siteHeaders } = await import('./site-auth.js');
+    const r = await fetch(`${SITE_URL}/api/update-booking`, { method: 'POST', headers: siteHeaders(), body: '{}', signal: AbortSignal.timeout(20_000) });
+    return { ok: r.status === 400, info: r.status === 400 ? 'OK' : `le site répond ${r.status} : réservations et dossiers bloqués depuis l'app` };
+  }, 25_000));
   checks.push(await timed('Vie privée (verrous)', async () => (await import('./privacy-check.js')).privacyCheck(), 60_000));
 
   checks.push(await timed('Mêmes chiffres partout', async () => (await import('./data-match.js')).dataMatch(), 40_000));   // 30/12

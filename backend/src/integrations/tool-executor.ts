@@ -7161,7 +7161,7 @@ async function updateImportStatusTool(input: Record<string, unknown>): Promise<s
   const site = process.env['FIK_SITE_URL'] || 'https://fikconciergerie.com';
   try {
     const r = await fetch(`${site}/api/update-import-order`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-service-key': process.env['SUPABASE_SERVICE_KEY'] || '' },
+      method: 'POST', headers: (await import('./site-auth.js')).siteHeaders(),
       body: JSON.stringify({ id: o.id, patch }),
     });
     if (!r.ok) return `❌ Le site a refusé la mise à jour (${r.status})`;

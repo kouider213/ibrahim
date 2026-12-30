@@ -3,11 +3,10 @@
 import { Router } from 'express';
 import { supabase } from '../../integrations/supabase.js';
 import { requireMobileAuth } from '../middleware/auth.js';
+import { siteHeaders } from '../../integrations/site-auth.js';
 
 const router = Router();
 const SITE = process.env['FIK_SITE_URL'] || 'https://fikconciergerie.com';
-// Les APIs admin du site exigent une preuve : on envoie la clé service Supabase (même projet).
-const siteHeaders = () => ({ 'Content-Type': 'application/json', 'x-service-key': process.env['SUPABASE_SERVICE_KEY'] || '' });
 
 // POST /api/blog/cover — upload l'image d'affiche → url (via le site, bucket)
 router.post('/cover', requireMobileAuth, async (req, res) => {

@@ -30,6 +30,7 @@ function parseArray(out: string, n: number): string[] | null {
 async function chatJSON(url: string, model: string, apiKey: string, lang: string, texts: string[]): Promise<string> {
   const { default: axios } = await import('axios');
   const sys = `You are a professional translator. Translate each string of the user's JSON array into ${lang}. ` +
+    `Keep HTML tags unchanged. Car rental in Algeria: French "caution" = security deposit (Arabic كفالة, English deposit, Spanish fianza), NEVER insurance; "acompte" = advance payment (Arabic عربون). ` +
     `Keep proper nouns (brand/car/place names), prices, numbers and URLs unchanged. ` +
     `Return ONLY a JSON object {"t": [...]} where t is the array of translations, same length and order.`;
   const { data } = await axios.post(url, {
@@ -69,7 +70,7 @@ async function translateTexts(texts: string[], target: string): Promise<TransRes
   // 3) Gemini (free tier — peut être en quota 429)
   if (GEMINI_KEY) {
     const { default: axios } = await import('axios');
-    const prompt = `Translate each item of this JSON array into ${lang}. Keep proper nouns, prices, numbers, URLs unchanged. Return ONLY a JSON array of strings, same length and order.\n${JSON.stringify(texts)}`;
+    const prompt = `Translate each item of this JSON array into ${lang}. Keep proper nouns, prices, numbers, URLs unchanged. Keep HTML tags unchanged. Car rental in Algeria: French "caution" = security deposit (Arabic كفالة, English deposit, Spanish fianza), NEVER insurance; "acompte" = advance payment (Arabic عربون). Return ONLY a JSON array of strings, same length and order.\n${JSON.stringify(texts)}`;
     for (const model of ['gemini-3.6-flash', 'gemini-helium', 'gemini-3.1-flash-lite']) {
       try {
         const { data } = await axios.post(
