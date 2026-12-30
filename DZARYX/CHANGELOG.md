@@ -1,3 +1,9 @@
+## 30/12/2026 (7) — Jeu refait « comme un grand jeu », Blog, Ma pub, Demandes, séances pour la peau (app v468)
+- **Mon monde** : décors vivants (herbe, eau, montagnes, papillons, météo du jour), 4 musiques originales, cinématique d'ouverture et coffres ; mémoire libérée entre deux jeux.
+- **Blog** (`blog-pro.ts`, `BlogScreen.tsx`) : lecteurs, place Google, note de qualité avec quoi corriger, sujets à écrire, éditeur complet, réécriture sur demande, retour à la version d'avant.
+- **Ma pub** : trois onglets, prochaine pub en vidéo. **Demandes** : à traiter d'abord, recherche, retards.
+- **Peau & muscle** : mode peau (`SKIN_ABS` dans `sport-coach.ts`, kv `kouider:forme:skin_mode`) = un abdo chargé par séance, place gardée, passable ; séries par zone ; ce qui marche ou non.
+
 ## 30/12/2026 (6) — Jeu « Mon monde », peau & muscle, « En chiffres » partout
 - **Mon monde** (`simulator/src/monde`, `/ibrahim/monde/`) : 11 jeux 3D évolutifs (15 niveaux), français + darija, coin des parents, jouable sans réseau. Suivi dans app_kv, photos et voix gardées sur l'appareil.
 - **FORME › Sèche › Peau & muscle** (`forme-skin.ts`, `Skin.tsx`) : test du pli, exercices de son programme par zone, étapes ; action `skin` de l'outil forme. Le comptage de répétitions par caméra est abandonné.

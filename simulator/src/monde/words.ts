@@ -74,11 +74,11 @@ export const LINES: Record<string, [string, string]> = {
   sleepy: ["C'est l'heure du dodo. Couche les animaux.", 'وقت الرقاد. رقد الحيوانات.'], lights: ['Éteins les étoiles, tout doucement.', 'طفي النجوم، بالشوية.'], night: ['Bonne nuit. À demain !', 'تصبح على خير. غدوة نزيدو نلعبو !'], shh: ['Chut ! Tout le monde dort.', 'سكات ! راهم راقدين.'],
   who: ['Écoute ! Qui fait ce bruit ?', 'اسمع ! شكون دار هاد الصوت ؟'], startwith: ['Trouve celui qui commence par la lettre', 'لقا اللي يبدا بالحرف'], pop: ['Pop !', 'بوم !'],
 };
-export const PLACES: Array<{ id: string; fr: string; dz: string }> = [
-  { id: 'ferme', fr: 'Où est-il ?', dz: 'وين راه ؟' }, { id: 'miam', fr: 'Le goûter', dz: 'اللمجة' }, { id: 'bulles', fr: 'Les bulles', dz: 'الفقاعات' },
-  { id: 'miroir', fr: 'Le corps', dz: 'الجسم' }, { id: 'cachette', fr: 'Cache-cache', dz: 'الغميضة' }, { id: 'train', fr: 'Le petit train', dz: 'التران الصغير' },
-  { id: 'musique', fr: 'La musique', dz: 'الموسيقى' }, { id: 'formes', fr: 'Les formes', dz: 'الأشكال' }, { id: 'oeufs', fr: 'Je compte', dz: 'نحسب' },
-  { id: 'dessin', fr: 'Je dessine', dz: 'نرسم' }, { id: 'dodo', fr: 'Le dodo', dz: 'الرقاد' },
+export const PLACES: Array<{ id: string; fr: string; dz: string; c: string }> = [
+  { id: 'ferme', fr: 'Où est-il ?', dz: 'وين راه ؟', c: '#3f9d2f' }, { id: 'miam', fr: 'Le goûter', dz: 'اللمجة', c: '#e8553f' }, { id: 'bulles', fr: 'Les bulles', dz: 'الفقاعات', c: '#0f93b5' },
+  { id: 'miroir', fr: 'Le corps', dz: 'الجسم', c: '#d9488f' }, { id: 'cachette', fr: 'Cache-cache', dz: 'الغميضة', c: '#1f8a5b' }, { id: 'train', fr: 'Le petit train', dz: 'التران الصغير', c: '#c9691c' },
+  { id: 'musique', fr: 'La musique', dz: 'الموسيقى', c: '#6a45d8' }, { id: 'formes', fr: 'Les formes', dz: 'الأشكال', c: '#d98200' }, { id: 'oeufs', fr: 'Je compte', dz: 'نحسب', c: '#4c9a1e' },
+  { id: 'dessin', fr: 'Je dessine', dz: 'نرسم', c: '#e0457b' }, { id: 'dodo', fr: 'Le dodo', dz: 'الرقاد', c: '#4550b8' },
 ];
 const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 /** Toutes les répliques : clé → [français, darija]. */

@@ -48,6 +48,25 @@ router.get('/', requireMobileAuth, async (_req, res) => {
   }
 });
 
+// GET /api/blog/overview — la page BLOG : articles + lectures, Google, qualité, sujets à écrire
+router.get('/overview', requireMobileAuth, async (_req, res) => {
+  try { res.json(await (await import('../../integrations/blog-pro.js')).blogOverview()); } catch (e) { res.status(500).json({ error: (e as Error).message }); }
+});
+
+// GET /api/blog/:id — un article entier (lecture, modification)
+router.get('/:id', requireMobileAuth, async (req, res) => {
+  const { data, error } = await supabase.from('blog_posts').select('id, slug, title_fr, excerpt_fr, body_fr, cover_url, published, created_at').eq('id', req.params['id']).maybeSingle();
+  if (error) { res.status(500).json({ error: error.message }); return; }
+  if (!data) { res.status(404).json({ error: 'Article introuvable' }); return; }
+  res.json({ post: data });
+});
+
+// POST /api/blog/check — note de qualité d'un article en cours d'écriture
+router.post('/check', requireMobileAuth, async (req, res) => {
+  const b = (req.body ?? {}) as Record<string, unknown>, s = (k: string) => String(b[k] ?? '');
+  res.json((await import('../../integrations/blog-pro.js')).checks({ title_fr: s('title'), excerpt_fr: s('excerpt'), body_fr: s('body'), cover_url: s('cover_url') }));
+});
+
 // POST /api/blog — publie un article (FR). { title, excerpt, body, cover_url?, published? }
 router.post('/', requireMobileAuth, async (req, res) => {
   const b = (req.body ?? {}) as Record<string, unknown>;
@@ -70,11 +89,17 @@ router.post('/', requireMobileAuth, async (req, res) => {
   }
 });
 
-// PATCH /api/blog/:id — publier / dépublier
+// PATCH /api/blog/:id — publier / dépublier, et modifier titre, accroche, texte, photo (même adresse web)
 router.patch('/:id', requireMobileAuth, async (req, res) => {
-  const published = (req.body as { published?: boolean }).published;
+  const b = (req.body ?? {}) as Record<string, unknown>, upd: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  if (typeof b['published'] === 'boolean') upd['published'] = b['published'];
+  // l'arabe est vidé quand le français change : le site le retraduit tout seul, sinon il garderait l'ancien texte
+  for (const [k, c] of [['title', 'title'], ['excerpt', 'excerpt'], ['body', 'body']] as const) if (typeof b[k] === 'string') { upd[`${c}_fr`] = (b[k] as string).trim(); upd[`${c}_ar`] = ''; }
+  if (typeof b['cover_url'] === 'string') upd['cover_url'] = b['cover_url'];
+  if (upd['title_fr'] === '' || upd['body_fr'] === '') { res.status(400).json({ error: 'titre + contenu requis' }); return; }
+  if (Object.keys(upd).length < 2) { res.status(400).json({ error: 'rien à modifier' }); return; }
   try {
-    const { data, error } = await supabase.from('blog_posts').update({ published: !!published }).eq('id', req.params['id']).select('id, published').single();
+    const { data, error } = await supabase.from('blog_posts').update(upd).eq('id', req.params['id']).select('id, published').single();
     if (error) throw new Error(error.message);
     res.json({ post: data });
   } catch (e) {

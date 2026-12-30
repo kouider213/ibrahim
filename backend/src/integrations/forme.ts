@@ -1340,6 +1340,7 @@ export async function formeTool(input: Record<string, unknown>): Promise<string>
   if (a === 'supp_reminder') return await import('./supp-reminder.js').then(m => m.suppReminderTool(input.on));   // 18/12
   if (a === 'skin') {   // 30/12 : peau après la perte de poids
     const k = await import('./forme-skin.js'), z = String(input.zone ?? ''), mm = Number(input.mm);
+    if (!z && typeof input.on === 'boolean') { await k.setMode(input.on); return input.on ? '✅ Mode peau activé : un abdo chargé dans chaque séance.' : '✅ Mode peau coupé : les abdos redeviennent un simple bonus de fin de séance.'; }
     if (z && Number.isFinite(mm) && mm > 0) { const t = await k.logPinch(z, mm); await import('./forme-cut.js').then(m => m.clearFormeSnapshot()); return t; }
     return await k.skinText();
   }

@@ -1,23 +1,24 @@
 // MON MONDE — une petite scène : son décor, son guide (Fennou), ses jouets, ses questions et ses félicitations.
 import * as THREE from 'three';
-import { scene, frame, G, span, V, sky, toys, ticks, addTap, clearTaps, popIn, popOut, burst, confetti, wait, talker, dispose, newScope, lastTouch, time, touched, camera, type Tap } from './engine.ts';
+import { blobs, birds, butterfly, flowers, Garden, grass, groundMat, motes, pebbles, sunGlow, waterMat, type Spot } from './world.ts';
+import { flat, onAny, resetShot, scene, frame, G, span, V, sky, toys, ticks, addTap, clearTaps, popIn, popOut, burst, confetti, wait, talker, dispose, dolly, newScope, lastTouch, time, touched, camera, type Tap } from './engine.ts';
 import { Clay, make, fennou, type Toy } from './toys.ts';
 import { say, sayName, sfx, talking, hush } from './audio.ts';
 import { S, one, rnd } from './store.ts';
 
-export interface Theme { sky: [string, string, string]; ground: number; patch: number; decor: Array<'tree' | 'pine' | 'barn' | 'palm' | 'cactus' | 'hill' | 'dune' | 'flower' | 'rock' | 'mush' | 'fence'>; hill: number; light?: number; stars?: boolean; clouds?: number }
+export interface Theme { sky: [string, string, string]; ground: number; patch: number; decor: Array<'tree' | 'pine' | 'barn' | 'palm' | 'cactus' | 'hill' | 'dune' | 'flower' | 'rock' | 'mush' | 'fence'>; hill: number; light?: number; stars?: boolean; clouds?: number; sea?: boolean; wood?: string; grass?: number; stones?: number; bloom?: boolean; bush?: boolean }
 export const THEMES: Record<string, Theme> = {
-  ferme: { sky: ['#4db4ff', '#a5dcff', '#e9f8ff'], ground: 0x8fd660, patch: 0x7cc84f, hill: 0x6fbf52, decor: ['hill', 'barn', 'tree', 'tree', 'fence', 'flower'], clouds: 4 },
-  miam: { sky: ['#ff9d7a', '#ffd0a6', '#fff0d2'], ground: 0xa8da6a, patch: 0x97cd59, hill: 0x86c25a, decor: ['hill', 'tree', 'flower', 'flower', 'tree'], clouds: 3 },
-  bulles: { sky: ['#2fc3dc', '#8be5e6', '#e4fbf1'], ground: 0xf6dfa4, patch: 0xefd290, hill: 0x3fb6d8, decor: ['hill', 'palm', 'rock', 'palm'], clouds: 3 },
-  miroir: { sky: ['#8f7bff', '#c7b3ff', '#ffe3f3'], ground: 0xffc4dd, patch: 0xffb3d2, hill: 0xf49cc4, decor: ['hill', 'mush', 'flower', 'mush'], clouds: 4 },
-  cachette: { sky: ['#3aa77f', '#93dba8', '#eafbd0'], ground: 0x77c763, patch: 0x68b956, hill: 0x4fa560, decor: ['hill', 'pine', 'pine', 'mush', 'tree', 'pine'], clouds: 2 },
-  train: { sky: ['#49a9ff', '#a7dbff', '#fff2cf'], ground: 0xf0cf8c, patch: 0xe7c179, hill: 0xe3a865, decor: ['dune', 'cactus', 'palm', 'rock', 'dune'], clouds: 3 },
-  musique: { sky: ['#5b48d6', '#a96be8', '#ffb8da'], ground: 0x8f7bf0, patch: 0x826de6, hill: 0x6f5ad4, decor: ['hill', 'mush', 'mush', 'flower'], stars: true, clouds: 2 },
-  formes: { sky: ['#ffb347', '#ffd98f', '#fff6dc'], ground: 0xffe0a8, patch: 0xffd591, hill: 0xffbf6b, decor: ['hill', 'flower', 'tree', 'flower'], clouds: 3 },
-  oeufs: { sky: ['#63c5ff', '#bfe9ff', '#fffbe0'], ground: 0xc7e36c, patch: 0xb8d75c, hill: 0x93c955, decor: ['hill', 'fence', 'tree', 'flower', 'barn'], clouds: 4 },
-  dessin: { sky: ['#ff8fb4', '#ffc3cf', '#fff1de'], ground: 0xa9e0c4, patch: 0x99d5b6, hill: 0x7cc7a4, decor: ['hill', 'flower', 'flower'], clouds: 3 },
-  dodo: { sky: ['#0f1440', '#2b2f74', '#6a5aa8'], ground: 0x4f5fa6, patch: 0x485799, hill: 0x3d4a8a, decor: ['hill', 'pine', 'pine', 'mush'], light: 0.5, stars: true, clouds: 2 },
+  ferme: { sky: ['#4db4ff', '#a5dcff', '#e9f8ff'], ground: 0x8fd660, patch: 0x7cc84f, hill: 0x6fbf52, decor: ['hill', 'barn', 'tree', 'tree', 'fence', 'flower'], clouds: 4, wood: 'tree' },
+  miam: { sky: ['#ff9d7a', '#ffd0a6', '#fff0d2'], ground: 0xa8da6a, patch: 0x97cd59, hill: 0x86c25a, decor: ['hill', 'tree', 'flower', 'flower', 'tree'], clouds: 3, wood: 'tree' },
+  bulles: { sky: ['#2fc3dc', '#8be5e6', '#e4fbf1'], ground: 0xf6dfa4, patch: 0xefd290, hill: 0x3fb6d8, decor: ['hill', 'palm', 'rock', 'palm'], clouds: 3, sea: true, grass: 60, stones: 0xffc7b0, bloom: false, bush: false },
+  miroir: { sky: ['#8f7bff', '#c7b3ff', '#ffe3f3'], ground: 0xffc4dd, patch: 0xffb3d2, hill: 0xf49cc4, decor: ['hill', 'mush', 'flower', 'mush'], clouds: 4, wood: 'mush' },
+  cachette: { sky: ['#3aa77f', '#93dba8', '#eafbd0'], ground: 0x77c763, patch: 0x68b956, hill: 0x4fa560, decor: ['hill', 'pine', 'pine', 'mush', 'tree', 'pine'], clouds: 2, wood: 'pine' },
+  train: { sky: ['#49a9ff', '#a7dbff', '#fff2cf'], ground: 0xf0cf8c, patch: 0xe7c179, hill: 0xe3a865, decor: ['dune', 'cactus', 'palm', 'rock', 'dune'], clouds: 3, grass: 90, stones: 0xd9a066, bloom: false, bush: false },
+  musique: { sky: ['#5b48d6', '#a96be8', '#ffb8da'], ground: 0x8f7bf0, patch: 0x826de6, hill: 0x6f5ad4, decor: ['hill', 'mush', 'mush', 'flower'], stars: true, clouds: 2, wood: 'mush' },
+  formes: { sky: ['#ffb347', '#ffd98f', '#fff6dc'], ground: 0xffe0a8, patch: 0xffd591, hill: 0xffbf6b, decor: ['hill', 'flower', 'tree', 'flower'], clouds: 3, grass: 160, stones: 0xffd9a0 },
+  oeufs: { sky: ['#63c5ff', '#bfe9ff', '#fffbe0'], ground: 0xc7e36c, patch: 0xb8d75c, hill: 0x93c955, decor: ['hill', 'fence', 'tree', 'flower', 'barn'], clouds: 4, wood: 'tree' },
+  dessin: { sky: ['#ff8fb4', '#ffc3cf', '#fff1de'], ground: 0xa9e0c4, patch: 0x99d5b6, hill: 0x7cc7a4, decor: ['hill', 'flower', 'flower'], clouds: 3, wood: 'tree' },
+  dodo: { sky: ['#0f1440', '#2b2f74', '#6a5aa8'], ground: 0x4f5fa6, patch: 0x485799, hill: 0x3d4a8a, decor: ['hill', 'pine', 'pine', 'mush'], light: 0.5, stars: true, clouds: 2, wood: 'pine' },
 };
 
 export function decorBit(c: Clay, k: string, x: number, z: number, s: number, y = 0, hill = 0x6fbf52): void {
@@ -34,7 +35,7 @@ export function decorBit(c: Clay, k: string, x: number, z: number, s: number, y 
   if (k === 'mush') { c.cyl(0xfff1dc, at(0, 0.22, 0), 0.12 * s, 0.17 * s, 0.46 * s).ball(0xff5f6d, at(0, 0.5, 0), [0.42 * s, 0.3 * s, 0.42 * s]).ball(0xffe9d0, at(0, 0.41, 0), [0.38 * s, 0.1 * s, 0.38 * s]); for (const [dx, dy, dz] of [[0, 0.77, 0.1], [0.24, 0.63, 0.22], [-0.23, 0.65, 0.2]] as const) c.bit(0xffffff, at(dx, dy, dz), 0.075 * s); }
   if (k === 'fence') for (let i = -2; i <= 2; i++) { c.box(0xfffaf0, at(i * 0.34, 0.26, 0), [0.11 * s, 0.52 * s, 0.06 * s], 0.03 * s); if (i < 2) c.box(0xfffaf0, at(i * 0.34 + 0.17, 0.3, -0.02), [0.36 * s, 0.07 * s, 0.04 * s], 0.015 * s); }
 }
-export function cloud(s = 1, c = 0xffffff): THREE.Mesh { const k = new Clay(); k.ball(c, [0, 0, 0], [0.62 * s, 0.42 * s, 0.4 * s]).ball(c, [-0.55 * s, -0.1 * s, 0], [0.42 * s, 0.3 * s, 0.3 * s]).ball(c, [0.55 * s, -0.08 * s, 0], [0.46 * s, 0.32 * s, 0.32 * s]).ball(c, [0.15 * s, 0.18 * s, -0.05], [0.42 * s, 0.34 * s, 0.3 * s]); const m = k.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, emissive: c, emissiveIntensity: 0.28 })); m.castShadow = false; m.receiveShadow = false; return m; }
+export function cloud(s = 1, c = 0xffffff): THREE.Mesh { const k = new Clay(); k.ball(c, [0, 0, 0], [0.62 * s, 0.42 * s, 0.4 * s]).ball(c, [-0.55 * s, -0.1 * s, 0], [0.42 * s, 0.3 * s, 0.3 * s]).ball(c, [0.55 * s, -0.08 * s, 0], [0.46 * s, 0.32 * s, 0.32 * s]).ball(c, [0.15 * s, 0.18 * s, -0.05], [0.42 * s, 0.34 * s, 0.3 * s]); const m = k.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, emissive: c, emissiveIntensity: 0.34, fog: false })); m.castShadow = false; m.receiveShadow = false; return m; }
 /** Un point dans le ciel, à la distance d de la caméra. */
 export function air(nx: number, ny: number, d: number): THREE.Vector3 { const p = new THREE.Vector3(nx, ny, 0.5).unproject(camera).sub(camera.position).normalize(); return camera.position.clone().addScaledVector(p, d / Math.max(0.3, p.dot(new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion)))); }
 
@@ -43,27 +44,41 @@ export class Stage {
   root = new THREE.Group(); play = new THREE.Group(); guide!: Toy; q: string[] = []; target: Toy | null = null; helpAt = 0; tick: (t: number, dt: number) => void; mine: Toy[] = []; stars: THREE.Mesh[] = []; fns: Array<(t: number, dt: number) => void> = [];
   constructor(public id: string, guide = true) {
     newScope(); clearTaps(); frame(); const th = THEMES[id]!; sky(...th.sky, th.light ?? 1); scene.add(this.root); this.root.add(this.play);
+    resetShot(); flat.on = true; blobs.visible = true;
     const back = G(0, V.tall ? 0.44 : 0.5).z, R = V.tall ? 7.5 : 15, pts = [[0, 0], [R - 0.5, 0], [R - 0.2, -0.06], [R - 0.03, -0.25], [R, -0.6], [R - 0.3, -3]].map(([x, y]) => new THREE.Vector2(x, y));
-    const c = new Clay(), gd = new THREE.LatheGeometry(pts.reverse(), 90); c.add(gd, th.ground, [0, 0, back + R]);
-    for (let i = 0; i < 16; i++) { const p = G(-1 + rnd(100) / 50, -0.9 + rnd(100) / 80), r = 0.25 + Math.random() * 0.6; if (p.z > back + 1.2) c.add(new THREE.CircleGeometry(1, 22), th.patch, [p.x, 0.004 + i * 0.0004, p.z], [r * 1.5, r, 1], [-Math.PI / 2, 0, 0]); }
-    const W = span(new THREE.Vector3(0, 0, back), 1), u = V.tall ? 0.72 : 0.92; let n = 0; const total = th.decor.filter(k => k !== 'hill' && k !== 'dune').length;
-    const edge = (x: number) => back + R - Math.sqrt(Math.max(0, R * R - x * x));
-    for (const k of th.decor) {
-      if (k === 'hill' || k === 'dune') { for (const [d, s] of [[-0.75, 0.9], [0.7, 1.1], [0.05, 0.7]] as const) c.ball(th.hill, [d * W, edge(d * W) < back + 3 ? -0.55 : -0.8, back - 1.7], [2.2 * s * u, 1.5 * s * u, 1]); continue; }
-      const x = (-0.86 + ((n + 0.5) / total) * 1.72 + (Math.random() - 0.5) * 0.12) * W; decorBit(c, k, x, edge(x) + 0.55, (k === 'barn' ? 0.95 : 0.82 + Math.random() * 0.2) * u); n++;
-    }
+    const gg = new THREE.LatheGeometry(pts.reverse(), 90); gg.translate(0, 0, back + R); const land = new THREE.Mesh(gg, groundMat(th.ground, th.patch)); land.receiveShadow = true; this.root.add(land);
+    const c = new Clay(), W = span(new THREE.Vector3(0, 0, back), 1), u = V.tall ? 0.72 : 0.92, edge = (x: number) => back + R - Math.sqrt(Math.max(0, R * R - x * x)), H = new THREE.Color(th.hill), far = (k: number) => H.clone().lerp(new THREE.Color(th.sky[1]), k).getHex();
+    // lointain : montagnes bleutées, collines boisées, puis arbres et buissons au bord
+    if (th.sea) { const w = new THREE.PlaneGeometry(90, 60); w.rotateX(-Math.PI / 2); const m = new THREE.Mesh(w, waterMat(0x1fa9d6, 0x64dcec, 0.55)); m.position.set(0, -0.62, back - 24); this.root.add(m); }
+    for (const [d, s, k] of [[-1.5, 1.5, 0.62], [-0.35, 1.15, 0.72], [0.55, 1.6, 0.66], [1.5, 1.25, 0.6]] as const) c.ball(far(th.sea ? 0.45 : k), [d * W, th.sea ? -1.5 : -1.1, back - 7.5], [(V.tall ? 3.1 : 5) * s, (th.sea ? 1.5 : V.tall ? 3.1 : 1.75) * s, 1.4]);
+    if (!th.sea) for (const [d, s] of [[-0.95, 1], [0.86, 1.2], [0.08, 0.8], [-0.42, 0.62]] as const) { c.ball(far(0.12), [d * W, edge(d * W) < back + 3 ? -0.55 : -0.8, back - 2.1 - s * 0.4], [2.3 * s * u, 1.55 * s * u, 1]); if (th.wood) for (let i = 0; i < 4; i++) decorBit(c, th.wood, d * W + (i - 1.5) * 0.62 * s * u, back - 2 - s * 0.4, 0.42 * u, 1.42 * s * u - 0.62 - Math.abs(i - 1.5) * 0.2, th.hill); }
+    const list = th.decor.filter(k => k !== 'hill' && k !== 'dune'); list.forEach((k, n) => { const x = (-0.88 + ((n + 0.5) / list.length) * 1.76 + (Math.random() - 0.5) * 0.1) * W; decorBit(c, k, x, edge(x) + 0.55, (k === 'barn' ? 1.12 : 0.92 + Math.random() * 0.24) * u); });
+    const bush = new THREE.Color(th.patch).lerp(H, 0.55); if (th.bush !== false) for (let i = 0; i < 15; i++) { const x = (-1.05 + (i / 14) * 2.1) * W, r = 0.2 + ((i * 37) % 10) / 34, z = edge(x) + 0.12; c.ball(bush.clone().offsetHSL(0, 0, ((i * 7) % 5) / 90).getHex(), [x, r * 0.3, z], [r * 1.5, r, r]); }
     const g = c.mesh(); g.castShadow = false; this.root.add(g);
-    if (!th.stars) for (let i = 0; i < 5; i++) { /* touffes d'herbe */ const p = G(-0.95 + rnd(100) / 52, -0.95 + rnd(20) / 40), t = new Clay(); for (const d of [-0.09, 0, 0.09]) t.cone(th.patch, [d, 0.11, 0], 0.035, 0.24, [0, 0, -d * 3]); const m = t.mesh(); m.position.copy(p); this.root.add(m); }
-    const cl: Array<[THREE.Mesh, number, number]> = []; for (let i = 0; i < (th.clouds ?? 0); i++) { const s = 0.55 + Math.random() * 0.5, m = cloud(s, th.stars ? 0xcfc4ff : 0xffffff); m.position.copy(air(-0.9 + (i / (th.clouds! - 1 || 1)) * 1.8, 0.66 + (i % 3) * 0.11, 17)); this.root.add(m); cl.push([m, m.position.x, i]); }
+    // herbe courte partout, haute sur les bords ; fleurs hors de la zone de jeu
+    const tall = V.tall, blades: Spot[] = [], petals: Spot[] = [], stones: Spot[] = [], N = th.grass ?? 520;
+    for (let i = 0; i < N; i++) { const nx = -1.15 + Math.random() * 2.3, ny = -1.02 + Math.random() * (tall ? 1.5 : 1.55), p = G(nx, ny); if (p.z < edge(p.x) + 0.25) continue; const rim = Math.max(Math.abs(nx), ny > 0 ? ny * 1.7 : -ny * 1.02); blades.push({ p, s: (0.2 + Math.random() * 0.14) * (1 + Math.max(0, rim - 0.72) * 2.4) }); }
+    for (let i = 0; i < 9; i++) { const side = i % 2 ? 1 : -1, p = G(side * (0.8 + Math.random() * 0.18), -0.85 + Math.random() * 1.2); if (p.z > edge(p.x) + 0.3) petals.push({ p, s: 0.62 + Math.random() * 0.3 }); }
+    for (let i = 0; i < 26; i++) { const x = (-1 + Math.random() * 2) * W; petals.push({ p: new THREE.Vector3(x, 0, edge(x) + 0.35 + Math.random() * 0.7), s: 0.42 + Math.random() * 0.25 }); }
+    if (th.stones) for (let i = 0; i < 22; i++) { const p = G(-1 + Math.random() * 2, -1 + Math.random() * 1.4); if (p.z > edge(p.x) + 0.3) stones.push({ p, s: 0.3 + Math.random() * 0.5 }); }
+    this.root.add(this.lawn = grass(blades, new THREE.Color(th.ground).multiplyScalar(0.97).getHex(), new THREE.Color(th.patch).lerp(H, 0.25).getHex())); if (th.bloom !== false) this.root.add(flowers(petals)); if (stones.length) this.root.add(pebbles(stones, th.stones!));
+    if (!th.stars) { const s = sunGlow(9); s.position.copy(air(0.62, 0.86, 24)); this.root.add(s); }
+    const mt = motes(th.stars ? 34 : 22, [W * 2.4, 3.6, 11], th.stars ? 0xffe98a : 0xffffff, th.stars ? 0.24 : 0.11, !!th.stars); mt.o.position.z = 1; this.root.add(mt.o); const life: Array<(t: number, dt: number) => void> = [mt.tick];
+    if (!th.stars) { [0xff8fc0, 0xffc93d, 0x8fc7ff].slice(0, tall ? 2 : 3).forEach((h, i) => { const b = butterfly(h, G(i % 2 ? 0.55 : -0.5, 0.34 - i * 0.1, 0.9).setY(1 + i * 0.25)); this.root.add(b.o); life.push(b.tick); }); const bi = birds(air(0, 0.8, 26), span(air(0, 0.8, 26), 1)); this.root.add(bi.o); life.push(t => bi.tick(t)); }
+    const gd = new Garden(this.root); life.push((t, dt) => gd.tick(t, dt)); onAny.ground = p => { if (p.z > edge(p.x) + 0.2) { gd.plant(p); sfx.flower(); } else sfx.tap(); };
+    const cl: Array<[THREE.Mesh, number, number]> = []; for (let i = 0; i < (th.clouds ?? 0); i++) { const s = 0.75 + Math.random() * 0.6, m = cloud(s, th.stars ? 0xcfc4ff : 0xffffff); m.position.copy(air(-0.9 + (i / (th.clouds! - 1 || 1)) * 1.8, 0.6 + (i % 3) * 0.1, 21)); this.root.add(m); cl.push([m, m.position.x, i]); }
     if (th.stars) for (let i = 0; i < 16; i++) { const s = new Clay(); s.bit(0xfff3b0, [0, 0, 0], 0.05 + Math.random() * 0.05); const m = s.mesh(new THREE.MeshBasicMaterial({ vertexColors: true })); m.castShadow = false; m.position.copy(air(-0.95 + Math.random() * 1.9, 0.58 + Math.random() * 0.4, 18)); this.root.add(m); this.stars.push(m); }
     this.tick = (t, dt) => {
       cl.forEach(([m, x, i]) => { m.position.x = x + Math.sin(t * 0.12 + i * 2) * 0.7; m.position.y += Math.sin(t * 0.8 + i) * 0.0009; }); this.stars.forEach((m, i) => m.scale.setScalar((m.userData['off'] ? 0.15 : 1) * (0.75 + Math.sin(t * 2 + i) * 0.25)));
-      this.fns.forEach(f => f(t, dt));
+      this.fns.forEach(f => f(t, dt)); life.forEach(f => f(t, dt));
       const idle = time() - Math.max(lastTouch, this.helpAt); if (idle > 7 && this.q.length && !talking()) { this.helpAt = time(); void say(this.q); if (this.target) this.target.energy = 1; }
     };
     ticks.add(this.tick);
-    if (guide) { this.guide = fennou(); const p = G(V.tall ? -0.74 : -0.86, V.tall ? -0.9 : -0.78); this.guide.root.position.copy(p); this.guide.root.rotation.y = 0.35; this.root.add(this.guide.root); toys.add(this.guide); this.mine.push(this.guide); talker.t = this.guide; void popIn(this.guide.root, V.tall ? 0.8 : 0.95); this.guideTap(); }
+    if (guide) { this.guide = fennou(); const p = G(0, V.tall ? -0.86 : -0.78); p.x = -span(p, 1) + 0.8; this.guide.root.position.copy(p); this.guide.root.rotation.y = 0.35; this.root.add(this.guide.root); toys.add(this.guide); this.mine.push(this.guide); talker.t = this.guide; void popIn(this.guide.root, V.tall ? 0.8 : 0.95); this.guideTap(); }
   }
+  lawn!: THREE.InstancedMesh;
+  /** Tond l'herbe sous un objet posé à plat (nappe) : rien ne le traverse. */
+  mow(x: number, z: number, w: number, d: number): void { const m = new THREE.Matrix4(), e = m.elements, o = new THREE.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < this.lawn.count; i++) { this.lawn.getMatrixAt(i, m); if (Math.abs(e[12]! - x) < w / 2 + 0.12 && Math.abs(e[14]! - z) < d / 2 + 0.12) this.lawn.setMatrixAt(i, o); } this.lawn.instanceMatrix.needsUpdate = true; }
   guideTap(): void { if (this.guide) addTap({ o: this.guide.root, r: 0.5, y: 0.7, pr: -0.35, on: () => { this.guide.energy = 1; sfx.hop(); if (this.q.length) void say(this.q); } }); }
   /** Pose un jouet : nx, ny = où sur l'écran ; size = taille en unités 3D. */
   put(t: Toy | string, nx: number, ny: number, size: number, y = 0, delay = 0): Toy { const k = typeof t === 'string' ? make(t) : t; k.root.position.copy(G(nx, ny)).setY(y); k.root.rotation.y = -k.root.position.x * 0.07; this.add(k); k.root.scale.setScalar(0.001); void (async () => { if (delay) await wait(delay); sfx.pop(); await popIn(k.root, size); })().catch(() => {}); return k; }
@@ -79,7 +94,7 @@ export class Stage {
   tap(t: Toy, on: (t: Toy) => void, r = 0.55, x: Partial<Tap> = {}): Tap { return addTap({ o: t.root, r: r * t.root.scale.x > 0.1 ? r * t.root.scale.x : r * 1.4, on: () => on(t), ...x }); }
   /** Bonne réponse : tout le monde fête. Une langue à la fois, le prénom de temps en temps. */
   async win(p?: THREE.Vector3, big = false): Promise<void> {
-    this.q = []; this.target = null; sfx.good(); if (this.guide) this.guide.energy = 1; if (p) burst(p.clone().setY(p.y + 0.9), 26, 1.1); if (big) confetti(50);
+    this.q = []; this.target = null; sfx.good(); this.mine.forEach(k => { k.energy = Math.max(k.energy, 1); }); void dolly({ z: -0.9 }, 900); if (p) burst(p.clone().setY(p.y + 0.9), 26, 1.1); if (big) confetti(50);
     const named = Math.random() < 0.3 && S.name ? sayName('bravo') : Promise.resolve(false);
     await Promise.race([named.then(ok => (ok ? undefined : say(one(['bravo1', 'bravo2', 'bravo3', 'bravo4', 'bravo5']), { short: true }))), wait(2600)]); await wait(200);
   }
@@ -90,5 +105,5 @@ export class Stage {
     clearTaps(); this.guideTap(); this.fns = []; this.q = []; this.target = null; const old = [...this.play.children]; old.forEach(o => { void popOut(o); }); await wait(260);
     for (const k of [...this.mine]) if (k !== this.guide) { toys.delete(k); } this.mine = this.guide ? [this.guide] : []; old.forEach(dispose);
   }
-  leave(): void { newScope(); hush(); clearTaps(); ticks.delete(this.tick); this.mine.forEach(k => toys.delete(k)); talker.t = null; dispose(this.root); touched(); }
+  leave(): void { newScope(); hush(); clearTaps(); onAny.ground = null; flat.on = false; resetShot(); ticks.delete(this.tick); this.mine.forEach(k => toys.delete(k)); talker.t = null; dispose(this.root); touched(); }
 }

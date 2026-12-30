@@ -995,6 +995,10 @@ export interface BlogPost {
   cover_url?: string | null; published?: boolean; created_at?: string;
 }
 
+export interface BlogQuality { score: number; words: number; minutes: number; list: Array<{ ok: boolean; label: string; fix: string }> }
+export interface BlogArticle extends BlogPost, BlogQuality { views: number | null; google: { seen: number; clicks: number; pos: number | null } | null }
+export interface BlogOverview { posts: BlogArticle[]; last: string | null; googleProblem: string | null; ideas: Array<{ topic: string; why: string; google: boolean }> }
+
 export interface SiteReview {
   id: string; client_name?: string | null; rating: number; comment?: string | null;
   approved: boolean; verified?: boolean | null; created_at?: string;
@@ -1206,6 +1210,14 @@ export const business = {
     apiFetch<{ post: BlogPost }>('/api/blog', { method: 'POST', body: JSON.stringify(data) }),
   blogToggle: (id: string, published: boolean) =>
     apiFetch<{ post: BlogPost }>(`/api/blog/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ published }) }),
+  blogOverview: () => apiFetch<BlogOverview>('/api/blog/overview'),
+  blogGet: (id: string) => apiFetch<{ post: BlogPost & { body_fr?: string } }>(`/api/blog/${encodeURIComponent(id)}`),
+  blogUpdate: (id: string, data: { title?: string; excerpt?: string; body?: string; cover_url?: string; published?: boolean }) =>
+    apiFetch<{ post: BlogPost }>(`/api/blog/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  blogCheck: (data: { title: string; excerpt: string; body: string; cover_url: string }) =>
+    apiFetch<BlogQuality>('/api/blog/check', { method: 'POST', body: JSON.stringify(data) }),
+  blogRework: (article: { title: string; excerpt: string; body: string }, ask: string) =>
+    apiFetch<{ article: { title: string; excerpt: string; body: string } }>('/api/blog-generate', { method: 'POST', body: JSON.stringify({ article, ask }) }),
   blogDelete: (id: string) =>
     apiFetch<{ ok: boolean }>(`/api/blog/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 

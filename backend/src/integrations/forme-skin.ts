@@ -1,6 +1,6 @@
 import { kvGet, kvSet } from './app-store.js';
 import { localNow } from './morning-routine.js';
-import { exerciseGroup } from './sport-coach.js';
+import { exerciseGroup, programForSkin, type ProgramExercise } from './sport-coach.js';
 
 // PEAU & MUSCLE (Kouider 30/12 : « comme j'ai perdu du poids il me reste la peau que je dois transformer en muscle, abdos, pecs »).
 // Vérité dite d'entrée : la peau ne devient pas du muscle. Elle se resserre seule, lentement, et le muscle construit DESSOUS la remplit.
@@ -30,16 +30,32 @@ export function foldAdvice(zone: SkinZone, mm: number): string {
   return 'Pli épais : il reste du gras à cet endroit, ce n’est pas que de la peau. C’est la bonne nouvelle : ça, ça part avec la sèche.';
 }
 
+/** Séries par semaine qui travaillent sous chaque zone. Repère courant pour prendre du muscle : 10 séries et plus. */
+export function weekSets(sessions: Array<{ exercises: ProgramExercise[] }>, zone: SkinZone): number {
+  const z = SKIN_ZONES.find(x => x.id === zone)!; if (!z.muscle) return 0;
+  return sessions.reduce((n, s) => n + s.exercises.filter(e => z.muscle!.test(e.name) && (!e.optional || e.skin)).reduce((a, e) => a + (Number(e.sets) || 3), 0), 0);
+}
+
 export interface SkinStatus {
+  mode: boolean; sessions: Array<{ label: string; fills: Array<{ name: string; sets: number; reps: string; zone: string; skin: boolean }> }>; volume: Array<{ label: string; sets: number; ok: boolean }>;
+  works: Array<{ ok: boolean; title: string; text: string }>;
   zones: Array<{ id: SkinZone; label: string; where: string; last: Pinch | null; first: Pinch | null; kind: string | null; advice: string | null; points: Pinch[]; exercises: Array<{ name: string; sets: number | string; reps: string; session: string; best: string | null }> }>;
   due: boolean; steps: Array<{ title: string; when: string; text: string; now: boolean }>; care: Array<{ id: string; label: string; why: string; ok: boolean; auto: boolean }>; days: number; rate: string | null;
 }
+const WORKS: SkinStatus['works'] = [
+  { ok: true, title: 'Du muscle dessous', text: 'C’est le plus efficace : pecs et abdos chargés, un peu plus lourd chaque semaine.' },
+  { ok: true, title: 'Un poids stable après la sèche', text: 'La peau se resserre pendant 12 à 24 mois si tu ne regrossis pas.' },
+  { ok: true, title: 'Protéines, sommeil, crème solaire', text: 'La matière et le temps de réparation. Le soleil sans protection abîme ce qui la retend.' },
+  { ok: true, title: 'Moins de nicotine', text: 'Elle resserre les petits vaisseaux qui nourrissent la peau. Le snus aussi.' },
+  { ok: false, title: 'Crèmes « raffermissantes »', text: 'Elles hydratent, elles ne retendent pas.' },
+  { ok: false, title: 'Ceinture de sudation, film plastique', text: 'Tu perds de l’eau, pas de la peau. Elle revient au premier verre.' },
+  { ok: false, title: 'Des centaines d’abdos légers', text: 'Ils ne font fondre ni le ventre ni la peau. Mieux vaut 3 séries lourdes.' },
+];
 export async function skinStatus(): Promise<SkinStatus> {
   const today = localNow().date;
-  const [s, cut, progRaw] = await Promise.all([read(), import('./forme-cut.js').then(m => m.cutStatus('kouider')).catch(() => null), kvGet('kouider:sport:program').catch(() => null)]);
-  const prog = JSON.parse(progRaw ?? 'null') as { sessions?: Array<{ label: string; exercises?: Array<{ name: string; sets: number | string; reps: string }> }> } | null;
+  const [s, cut, plan] = await Promise.all([read(), import('./forme-cut.js').then(m => m.cutStatus('kouider')).catch(() => null), programForSkin().catch(() => ({ on: false, sessions: [] as Array<{ label: string; exercises: ProgramExercise[] }> }))]);
   const best = (name: string) => { const l = cut?.allLifts.find(x => { const g = exerciseGroup(name); return x.name.toLowerCase() === name.toLowerCase() || (g != null && g === exerciseGroup(x.name)); }); return l?.kg ? `${n1(l.kg)} kg × ${l.reps ?? '?'}` : null; };
-  const all = (prog?.sessions ?? []).flatMap(x => (x.exercises ?? []).map(e => ({ name: e.name, sets: e.sets, reps: String(e.reps), session: x.label.split(' · ')[0]!, best: best(e.name) })));
+  const all = plan.sessions.flatMap(x => x.exercises.map(e => ({ name: e.name, sets: e.sets ?? 3, reps: String(e.reps), session: x.label.split(' · ')[0]!, best: best(e.name) })));
   // les abdos sont ajoutés automatiquement à chaque séance (réserve « compléments ») : ils ne sont pas toujours écrits dans le programme
   const ABS = [{ name: 'Machine à abdos crunch', sets: 3, reps: '12-15' }, { name: 'Relevés de genoux suspendu', sets: 3, reps: '10-15' }].map(e => ({ ...e, session: 'Fin de séance', best: best(e.name) }));
   const zones = SKIN_ZONES.map(z => {
@@ -51,6 +67,10 @@ export async function skinStatus(): Promise<SkinStatus> {
   const lastDate = s.pinch.map(p => p.date).sort().pop(), cur = cut?.weight.current ?? null, goal = cut?.weight.goalKg ?? null, reached = cur != null && goal != null && cur <= goal + 0.3;
   const protein = cut?.parts.find(p => /prot/i.test(p.k)), sleep = cut?.parts.find(p => /sommeil|sleep|dormi|nuit/i.test(p.k + p.hint)), mine = s.care[today] ?? [], pct = cut?.weight.ratePct ?? null;
   return {
+    mode: plan.on,
+    sessions: plan.sessions.map(x => ({ label: x.label, fills: x.exercises.filter(e => !e.optional || e.skin).flatMap(e => { const z = SKIN_ZONES.find(q => q.id !== 'flancs' && q.muscle?.test(e.name) && !(q.id === 'ventre' && /relev[ée]s/i.test(e.name))); return z ? [{ name: e.name, sets: Number(e.sets) || 3, reps: String(e.reps), zone: z.label, skin: !!e.skin }] : []; }) })),
+    volume: ([['Pecs', 'pecs'], ['Abdos', 'ventre'], ['Arrière des bras', 'bras']] as const).map(([label, id]) => { const n = weekSets(plan.sessions, id); return { label, sets: n, ok: n >= 10 }; }),
+    works: WORKS,
     zones, due: !lastDate || Date.parse(today) - Date.parse(lastDate) >= 14 * 86_400_000, days: Object.values(s.care).filter(x => x.length >= 2).length,
     steps: [
       { title: 'Finir la sèche sans courir', when: goal ? `jusqu’à ${n1(goal)} kg` : 'jusqu’à ton poids visé', text: 'Au plus 0,5 à 0,7 kg par semaine : une perte plus rapide prend du muscle et laisse la peau plus vide.', now: !reached },
@@ -75,6 +95,7 @@ export async function logPinch(zone: string, mm: number, date = localNow().date)
   const d = prev ? mm - prev.mm : 0;
   return `${z.label} : pli de ${n1(mm)} mm noté${prev ? ` (${d === 0 ? 'pareil que' : `${d > 0 ? '+' : '−'}${n1(Math.abs(d))} mm depuis`} le ${prev.date.slice(8)}/${prev.date.slice(5, 7)})` : ''}. ${foldAdvice(z.id, mm)}`;
 }
+export async function setMode(on: boolean): Promise<void> { await (await import('./sport-coach.js')).setSkinMode(on); }
 export async function toggleCare(id: string, on: boolean): Promise<void> {
   if (!['eau', 'creme'].includes(id)) throw new Error('soin inconnu');
   const s = await read(), d = localNow().date, l = new Set(s.care[d] ?? []); if (on) l.add(id); else l.delete(id); s.care[d] = [...l];
@@ -88,6 +109,8 @@ export async function skinText(): Promise<string> {
     now ? `Étape en cours : ${now.title} (${now.when}). ${now.text}` : '', s.rate ?? '',
     done.length ? `Ses plis : ${done.map(z => `${z.label} ${n1(z.last!.mm)} mm (${z.kind})`).join(' · ')}.` : 'Aucun pli mesuré : propose le test du pli (5 zones, 2 minutes), en mm, à noter dans FORME ou à te dicter (« ventre 14 mm »).',
     `Exercices de SON programme par zone : ${s.zones.filter(z => z.exercises.length).map(z => `${z.label} → ${z.exercises.map(e => `${e.name}${e.best ? ` (${e.best})` : ''}`).join(', ')}`).join(' ; ')}. Ne propose jamais d'exercice au sol ni de 5e séance.`,
+    `Séances adaptées (mode peau) : ${s.mode ? 'ACTIF, un abdo chargé par séance, place gardée, il peut le passer sans reproche' : 'coupé'}. Séries par semaine : ${s.volume.map(v => `${v.label} ${v.sets}${v.ok ? '' : ' (vise 10)'}`).join(', ')}.`,
+    `Ce qui marche : ${s.works.filter(w => w.ok).map(w => w.title).join(', ')}. Ce qui ne marche pas : ${s.works.filter(w => !w.ok).map(w => w.title).join(', ')}.`,
     'Peau qui frotte, rougit ou s’infecte dans un pli → médecin. Toujours gênante après 18 mois de poids stable → avis d’un chirurgien plasticien.'].filter(Boolean).join('\n');
 }
 /** Une ligne pour l'état physique lu par tous les cerveaux (vide tant qu'il n'a rien mesuré). */

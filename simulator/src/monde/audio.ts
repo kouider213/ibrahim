@@ -4,7 +4,7 @@ import { allLines } from './words.ts';
 
 const BASE = `${(import.meta as unknown as { env: { BASE_URL: string } }).env.BASE_URL}monde/`;
 let ac: AudioContext | null = null, out: GainNode, voiceBus: GainNode, musicBus: GainNode, ana: AnalyserNode, verb: ConvolverNode;
-const LINES = allLines();
+const LINES = allLines(), LOUD = 0.3;
 const buffers = new Map<string, Promise<AudioBuffer | null>>();
 
 export function unlock(): void {
@@ -14,11 +14,11 @@ export function unlock(): void {
     const lim = ac.createDynamicsCompressor(); lim.threshold.value = -10; lim.ratio.value = 12; lim.connect(ac.destination);   // jamais trop fort pour ses oreilles
     out = ac.createGain(); out.gain.value = 0.85; out.connect(lim);
     voiceBus = ac.createGain(); ana = ac.createAnalyser(); ana.fftSize = 256; voiceBus.connect(ana); voiceBus.connect(out);
-    musicBus = ac.createGain(); musicBus.gain.value = 0.16; musicBus.connect(out);
+    musicBus = ac.createGain(); musicBus.gain.value = LOUD; musicBus.connect(out);
     verb = ac.createConvolver(); const n = ac.sampleRate * 1.4, ir = ac.createBuffer(2, n, ac.sampleRate);
     for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3; }
     verb.buffer = ir; const vg = ac.createGain(); vg.gain.value = 0.22; verb.connect(vg); vg.connect(out);
-    void music(); void preload();
+    loadFx(); void music(); void preload();
   }
   if (ac.state !== 'running') void ac.resume();
 }
@@ -33,7 +33,7 @@ function load(url: string): Promise<AudioBuffer | null> {
 /** Une fois le jeu lancé : on rapatrie toutes les voix en arrière-plan pour qu'il marche sans internet. */
 async function preload(): Promise<void> {
   await new Promise(r => setTimeout(r, 6000));
-  const urls = Object.entries(LINES).flatMap(([k, [f, d]]) => [f ? `${BASE}v/fr/${k}.mp3` : '', d ? `${BASE}v/dz/${k}.mp3` : '']).filter(Boolean);
+  const urls = Object.values(SONGS).map(([k]) => `${BASE}s/${k}.mp3`).concat( Object.entries(LINES).flatMap(([k, [f, d]]) => [f ? `${BASE}v/fr/${k}.mp3` : '', d ? `${BASE}v/dz/${k}.mp3` : '']).filter(Boolean));
   for (let i = 0; i < urls.length; i += 4) { await Promise.all(urls.slice(i, i + 4).map(u => fetch(u).then(r => r.arrayBuffer()).catch(() => null))); await new Promise(r => setTimeout(r, 120)); }
 }
 
@@ -44,7 +44,7 @@ const bins = new Uint8Array(128);
 export function mouth(): number { if (!ac || !ana || performance.now() > talkingUntil) return 0; ana.getByteFrequencyData(bins); let s = 0; for (let i = 2; i < 40; i++) s += bins[i]!; return Math.min(1, s / 38 / 120); }
 export const talking = () => performance.now() < talkingUntil;
 export function hush(): void { turn++; live.forEach(s => { try { s.stop(); } catch { /* */ } }); live.clear(); talkingUntil = 0; duck(false); }
-function duck(on: boolean) { if (ac) musicBus.gain.setTargetAtTime(on ? 0.05 : 0.16, ac.currentTime, on ? 0.05 : 0.5); }
+function duck(on: boolean) { if (ac) musicBus.gain.setTargetAtTime(on ? LOUD * 0.32 : LOUD, ac.currentTime, on ? 0.05 : 0.5); }
 
 function playBuf(b: AudioBuffer, bus: AudioNode, vol = 1, rate = 1): Promise<void> {
   return new Promise(res => {
@@ -92,7 +92,11 @@ export function tone(f: number, o: { t?: number; d?: number; v?: number; type?: 
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(o.v ?? 0.2, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + d); os.connect(g); g.connect(o.bus ?? out); g.connect(verb); os.start(t); os.stop(t + d + 0.05);
 }
 /** Lame de xylophone : note chaude avec ses harmoniques. */
-export function bar(f: number, v = 0.32, t = 0, bus?: AudioNode): void { tone(f, { d: 0.9, v, t, bus }); tone(f * 4, { d: 0.16, v: v * 0.3, t, bus }); tone(f * 9.2, { d: 0.05, v: v * 0.12, t, bus }); }
+export function bar(f: number, v = 0.32, t = 0, bus?: AudioNode): void { if (shotFx('x-bar', v * 1.5, f / 523.25, t)) return; tone(f, { d: 0.9, v, t, bus }); tone(f * 4, { d: 0.16, v: v * 0.3, t, bus }); tone(f * 9.2, { d: 0.05, v: v * 0.12, t, bus }); }
+/** Effets joués par de vrais instruments (prêts en mémoire) ; false tant qu'ils ne sont pas chargés. */
+const FX = ['x-good', 'x-star', 'x-party', 'x-open', 'x-flower', 'x-bar', 'x-boing', 'x-drum'], fxBuf = new Map<string, AudioBuffer>(), PENTA = [0, 2, 4, 7, 9, 12, 9, 7, 4, 2]; let flowerN = 0;
+const loadFx = () => { for (const k of FX) void load(`${BASE}s/${k}.mp3`).then(b => { if (b) fxBuf.set(k, b); }); };
+function shotFx(k: string, v: number, rate = 1, t = 0): boolean { const b = fxBuf.get(k); if (!ac || !b) return false; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = v; s.connect(g); g.connect(out); s.start(ac.currentTime + t); return true; }
 function noise(d: number, freq: number, v: number, q = 1): void { if (!ac) return; const n = Math.floor(ac.sampleRate * d), b = ac.createBuffer(1, n, ac.sampleRate), a = b.getChannelData(0); for (let i = 0; i < n; i++) a[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2; const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = b; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q; g.gain.value = v; s.connect(f); f.connect(g); g.connect(out); s.start(); }
 export const sfx = {
   tap: () => tone(520 + Math.random() * 120, { d: 0.09, v: 0.13, to: 760 }),
@@ -101,32 +105,27 @@ export const sfx = {
   land: () => noise(0.12, 260, 0.5, 0.8),
   whoosh: () => noise(0.4, 900, 0.32, 0.6),
   no: () => { tone(330, { d: 0.16, v: 0.1, to: 280, type: 'triangle' }); },
-  good: () => [523, 659, 784, 1047].forEach((f, i) => bar(f, 0.2, i * 0.075)),
-  star: () => [1047, 1319, 1568, 2093].forEach((f, i) => tone(f, { t: i * 0.06, d: 0.35, v: 0.1 })),
-  party: () => { [523, 659, 784, 1047, 784, 1047, 1319, 1568].forEach((f, i) => bar(f, 0.24, i * 0.11)); noise(0.5, 3000, 0.12); },
+  good: () => shotFx('x-good', 0.5) || [523, 659, 784, 1047].forEach((f, i) => bar(f, 0.2, i * 0.075)),
+  star: () => shotFx('x-star', 0.4) || [1047, 1319, 1568, 2093].forEach((f, i) => tone(f, { t: i * 0.06, d: 0.35, v: 0.1 })),
+  open: () => shotFx('x-open', 0.6) || sfx.star(), boing: () => shotFx('x-boing', 0.45) || sfx.hop(), drum: () => shotFx('x-drum', 0.5),
+  flower: () => { const n = PENTA[flowerN++ % PENTA.length]!; if (!shotFx('x-flower', 0.34, 2 ** (n / 12))) tone(1047 * 2 ** (n / 12), { d: 0.4, v: 0.12 }); },
+  party: () => { if (shotFx('x-party', 0.6)) return; [523, 659, 784, 1047, 784, 1047, 1319, 1568].forEach((f, i) => bar(f, 0.24, i * 0.11)); noise(0.5, 3000, 0.12); },
   munch: () => [0, 170, 340].forEach(m => setTimeout(() => noise(0.09, 1300, 0.5, 0.9), m)),
   crack: () => { noise(0.05, 3600, 0.5); setTimeout(() => noise(0.08, 2200, 0.5), 70); },
   chime: (i = 0) => tone(880 * 2 ** ((i % 8) / 12), { d: 0.7, v: 0.1 }),
   chuff: () => noise(0.14, 420, 0.4, 0.7),
 };
 
-// ── Musique : une petite boîte à musique qui improvise, jamais deux fois pareille ──
-let mood: 'day' | 'night' | 'off' = 'day';
-export const setMood = (m: typeof mood) => { mood = m; };
-async function music(): Promise<void> {
-  const roots = [[0, 4, 7], [9, 0, 4], [5, 9, 0], [7, 11, 2]], scale = [0, 2, 4, 7, 9]; let next = ac!.currentTime + 0.4, step = 0;
-  const hz = (n: number) => 261.63 * 2 ** (n / 12);
-  setInterval(() => {
-    if (!ac || ac.state !== 'running') return;
-    if (next < ac.currentTime) next = ac.currentTime + 0.1;
-    while (next < ac.currentTime + 0.5) {
-      const beat = mood === 'night' ? 0.62 : 0.3, ch = roots[Math.floor(step / 8) % 4]!, t = next - ac.currentTime;
-      if (S.music && mood !== 'off') {
-        if (step % 8 === 0) { tone(hz(ch[0]! - 12), { t, d: beat * 6, v: 0.5, bus: musicBus }); }
-        if (step % 4 === 2 && mood === 'day') ch.forEach(n => tone(hz(n), { t, d: 0.25, v: 0.16, type: 'triangle', bus: musicBus }));
-        if (Math.random() < (step % 2 ? 0.28 : 0.62)) bar(hz(step % 8 === 0 ? ch[1]! + 12 : scale[Math.floor(Math.random() * 5)]! + 12), mood === 'night' ? 0.32 : 0.42, t, musicBus);
-      }
-      next += beat; step++;
-    }
-  }, 180);
+// ── Musique : 4 morceaux composés pour le jeu, en boucle parfaite, avec fondu de l'un à l'autre ──
+export type Mood = 'day' | 'quick' | 'soft' | 'night' | 'off';
+const SONGS: Record<Exclude<Mood, 'off'>, [string, number]> = { day: ['m-planete', 35.55556], quick: ['m-vif', 33.10345], soft: ['m-doux', 38.57143], night: ['m-nuit', 58.18182] };   // durée exacte de la boucle (s)
+let mood: Mood = 'day', on: { m: Mood; s: AudioBufferSourceNode; g: GainNode } | null = null, asked = 0;
+export const setMood = (m: Mood) => { mood = m; void music(); };
+/** À rappeler quand le réglage « musique » change. */
+export async function music(): Promise<void> {
+  if (!ac) return; const me = ++asked, want: Mood = S.music ? mood : 'off'; if (on?.m === want) return;
+  const b = want === 'off' ? null : await load(`${BASE}s/${SONGS[want][0]}.mp3`); if (me !== asked || !ac) return;
+  const t = ac.currentTime; if (on) { on.g.gain.setTargetAtTime(0, t, 0.35); on.s.stop(t + 2.2); on = null; }
+  if (!b || want === 'off') return;
+  const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.loop = true; s.loopStart = 1; s.loopEnd = Math.min(b.duration, 1 + SONGS[want][1]); g.gain.setValueAtTime(0, t); g.gain.setTargetAtTime(1, t, 0.5); s.connect(g); g.connect(musicBus); s.start(t); on = { m: want, s, g };
 }

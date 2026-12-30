@@ -34,6 +34,7 @@ export interface Exercise {
   id: string; name: string; muscle: Muscle; sets: number; reps: string; rest: number;   // reps : « 8-10 », « 40 s », « 10/côté »
   tip: string; alt: string[]; step?: number;                                           // step : kg ajoutés quand tout est réussi
   optional?: boolean;                                                                  // 02/12 : complément (abdos/biceps de fin) → il choisit de le faire ou pas
+  skin?: boolean;                                                                      // 30/12 : abdo chargé du mode peau → sa place est gardée dans le temps de la séance
 }
 
 const ex = (id: string, name: string, muscle: Muscle, sets: number, reps: string, rest: number, tip: string, alt: string[], step?: number): Exercise =>
@@ -143,7 +144,7 @@ export const ALL_EXERCISES = (): Exercise[] => [...Object.values(SESSIONS).flatM
 const PROGRAM_KEY = 'kouider:sport:program';
 const DEFAULT_SESSIONS = structuredClone(SESSIONS);
 const DEFAULT_ROTATION = [...ROTATION];
-export interface ProgramExercise { name: string; sets?: number; reps?: string | number; rest?: number; tip?: string; muscle?: string; alt?: string[]; optional?: boolean }
+export interface ProgramExercise { name: string; sets?: number; reps?: string | number; rest?: number; tip?: string; muscle?: string; alt?: string[]; optional?: boolean; skin?: boolean }
 export interface ProgramSession { label: string; emoji?: string; focus?: string; warmup?: string; exercises: ProgramExercise[] }
 interface SportProgram { sessions: ProgramSession[]; source?: string; updatedAt: string }
 let programLoadedAt = 0;
@@ -184,11 +185,23 @@ const ADDON_POOL: Record<AddonGroup, ProgramExercise[]> = {
     { name: 'Curl pupitre (haltères)', sets: 3, reps: '10-12', rest: 60, muscle: 'bras', tip: 'Extension complète en bas, sans élan.' },
   ],
 };
+// 30/12 MODE PEAU (Kouider : « la peau en trop, adapte aussi des séances pour ça ») : un abdo CHARGÉ par séance, un différent à chaque
+// séance de la semaine, et sa place est gardée dans le temps (avant, un créneau de 50 min faisait sauter tous les abdos).
+// Il reste passable (« Pas aujourd'hui »), et le mode se coupe dans FORME › Sèche › Peau & muscle.
+export const SKIN_KEY = 'kouider:forme:skin_mode';
+export const SKIN_ABS: ProgramExercise[] = [
+  { name: 'Machine à abdos crunch', sets: 3, reps: '8-12', rest: 60, muscle: 'abdos', tip: 'Lourd : 12 reps partout = tu montes le poids. Enroule le buste, descente en 3 s. C’est ce muscle qui remplit sous la peau du ventre.' },
+  { name: 'Relevés de genoux suspendu', sets: 3, reps: '8-15', rest: 60, muscle: 'abdos', tip: 'Bas du ventre : enroule le bassin vers toi en haut, descends en 3 s sans balancer. 15 faciles = jambes presque tendues.' },
+  { name: 'Crunch assis à la poulie', sets: 3, reps: '8-12', rest: 60, muscle: 'abdos', tip: 'Assis dos à la poulie, corde derrière la nuque : enroule le buste vers les cuisses. 12 reps partout = tu montes le poids.' },
+  { name: 'Crunch décliné', sets: 3, reps: '8-12', rest: 60, muscle: 'abdos', tip: 'Banc décliné, pieds calés. 12 faciles = un disque léger sur la poitrine. Ne tire pas sur la nuque.' },
+];
+let skinMode = false, programLabels: string[] = [];
 const isBiceps = (n: string) => { const t = norm(n); return /curl|biceps/.test(t) && !/poignet|jambe|ischio|leg/.test(t); };
 const inGroup = (e: ProgramExercise, g: AddonGroup) => g === 'biceps' ? isBiceps(e.name) : guessMuscle(e.name, e.muscle) === 'abdos';
 /** Ajoute les compléments manquants. Pas de muscu (cardio seul) → rien ; jour surtout abdos/cardio → pas de bras. */
-export function withAddons(list: ProgramExercise[], rules: SportAddon[] = addons, label?: string): { exercises: ProgramExercise[]; added: string[] } {
+export function withAddons(list: ProgramExercise[], rules: SportAddon[] = addons, label?: string, skin = skinMode): { exercises: ProgramExercise[]; added: string[] } {
   const lifts = list.filter(e => guessMuscle(e.name, e.muscle) !== 'cardio');
+  if (skin && !rules.some(r => r.group === 'abdos')) rules = [...rules, { group: 'abdos', min: 1 }];
   if (!rules.length || !lifts.length) return { exercises: list, added: [] };
   const coreDay = lifts.filter(e => guessMuscle(e.name, e.muscle) === 'abdos').length > lifts.length / 2;
   const out = [...list], added: string[] = [];
@@ -204,7 +217,8 @@ export function withAddons(list: ProgramExercise[], rules: SportAddon[] = addons
     let have = out.filter(e => inGroup(e, r.group)).length;
     // 01/12 : on varie selon la séance (avant : toujours le 1er de la liste → machine à abdos 4×/semaine)
     const pool = ADDON_POOL[r.group], seed = [...(label ?? '')].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % pool.length;
-    for (const cand of [...pool.slice(seed), ...pool.slice(0, seed)]) {
+    const turn = Math.max(0, programLabels.indexOf(label ?? '')) % SKIN_ABS.length, heavy = skin && r.group === 'abdos' && !coreDay ? { ...SKIN_ABS[turn]!, skin: true } : null;
+    for (const cand of [...(heavy ? [heavy] : []), ...pool.slice(seed), ...pool.slice(0, seed)]) {
       if (have >= r.min) break;
       if (out.some(e => norm(e.name) === norm(cand.name))) continue;
       out.splice(at++, 0, { ...cand, optional: true }); added.push(cand.name); have++;
@@ -217,6 +231,7 @@ export function withAddons(list: ProgramExercise[], rules: SportAddon[] = addons
   return { exercises: out, added };
 }
 async function loadAddons(): Promise<void> {
+  try { skinMode = (await kvGet(SKIN_KEY)) !== '0'; } catch { /* garde */ }
   try { const a = JSON.parse((await kvGet(ADDONS_KEY)) ?? '[]') as SportAddon[]; addons = Array.isArray(a) ? a.filter(x => (x?.group === 'abdos' || x?.group === 'biceps') && x.min > 0) : []; } catch { /* garde */ }
 }
 export async function setSportAddon(group: AddonGroup, min: number): Promise<string> {
@@ -227,6 +242,17 @@ export async function setSportAddon(group: AddonGroup, min: number): Promise<str
   programLoadedAt = 0;
   await setSportProgram({ sessions: undefined, reapply: true });
   return addonsText();
+}
+/** Allume ou coupe le mode peau, puis réécrit les séances de la semaine. */
+export async function setSkinMode(on: boolean): Promise<void> {
+  await kvSet(SKIN_KEY, on ? '1' : '0');
+  await setSportProgram({ sessions: undefined, reapply: true });
+}
+/** Ses séances telles qu'il les fait (compléments et mode peau compris). */
+export async function programForSkin(): Promise<{ on: boolean; sessions: Array<{ label: string; exercises: ProgramExercise[] }> }> {
+  await loadAddons();
+  const p = JSON.parse((await kvGet(PROGRAM_KEY)) ?? 'null') as SportProgram | null; programLabels = p?.sessions?.map(x => x.label) ?? [];
+  return { on: skinMode, sessions: (p?.sessions ?? []).map(x => ({ label: x.label, exercises: withAddons(x.exercises, addons, x.label).exercises })) };
 }
 export function addonsText(): string {
   return addons.length ? `➕ Compléments à CHAQUE séance muscu : ${addons.map(a => `${a.min} exercice(s) ${a.group === 'abdos' ? 'd\'abdos' : 'de biceps (pas les jours abdos/cardio)'}`).join(' · ')} — ajoutés tout seuls s'il en manque, même quand il change de séance au dernier moment. OPTIONNELS (02/12) : proposés à la fin, il choisit de les faire ou pas ; ne jamais lui reprocher de les avoir sautés.` : '➕ Aucun complément obligatoire.';
@@ -243,7 +269,7 @@ function toSession(p: ProgramSession, slot: SessionType): typeof SESSIONS[Sessio
     const x = ex(id, e.name.slice(0, 80), muscle, Math.max(1, Math.min(10, Math.round(Number(e.sets) || 3))), String(e.reps ?? '10-12').slice(0, 20),
       Math.max(0, Math.min(300, Math.round(Number(e.rest) || (muscle === 'cardio' || muscle === 'abdos' ? 45 : 90)))),
       (e.tip || known?.tip || 'Mouvement contrôlé, amplitude complète, pas d\'élan.').slice(0, 200), (e.alt?.length ? e.alt : known?.alt ?? []).slice(0, 3), known?.step);
-    return e.optional ? { ...x, optional: true } : x;
+    return e.optional ? { ...x, optional: true, ...(e.skin ? { skin: true } : {}) } : x;
   });
   const muscles = [...new Set(exercises.map(e => e.muscle))];
   return { label: p.label.slice(0, 40).toUpperCase(), emoji: p.emoji?.slice(0, 4) || DEFAULT_SESSIONS[slot].emoji,
@@ -252,7 +278,7 @@ function toSession(p: ProgramSession, slot: SessionType): typeof SESSIONS[Sessio
 function applyProgram(p: SportProgram | null): void {
   for (const t of DEFAULT_ROTATION) SESSIONS[t] = structuredClone(DEFAULT_SESSIONS[t]);
   ROTATION.splice(0, ROTATION.length, ...DEFAULT_ROTATION);
-  programInfo = null;
+  programInfo = null; programLabels = p?.sessions?.map(x => x.label) ?? [];
   if (!p?.sessions?.length) return;
   const slots = DEFAULT_ROTATION.slice(0, Math.min(6, p.sessions.length));
   slots.forEach((t, i) => { SESSIONS[t] = toSession(p.sessions[i]!, t); });
@@ -629,8 +655,8 @@ export function fitSession(type: SessionType, minutes: number, date?: string): {
   const cardio = coreDay ? s.exercises.filter(e => e.muscle === 'cardio') : [];
   // 08/12 : les compléments OPTIONNELS ne réservent plus de place : avant, 2 abdos + 1 curl optionnels faisaient sauter
   // les élévations latérales, le développé épaules et les triceps de sa séance (créneau 65 min). Ils passent s'il reste du temps.
-  const kept = new Set([...bi, ...keepAbs, ...cardio].filter(e => !e.optional));
-  const extra = [...bi, ...keepAbs].filter(e => e.optional);
+  const kept = new Set([...bi, ...keepAbs, ...cardio].filter(e => !e.optional || e.skin));
+  const extra = [...bi, ...keepAbs].filter(e => e.optional && !e.skin);
   const reserve = [...kept].reduce((a, e) => a + exMinutes(e), 0);
   for (const e of s.exercises) {
     if (kept.has(e) || extra.includes(e)) continue;

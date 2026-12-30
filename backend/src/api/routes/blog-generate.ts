@@ -22,7 +22,7 @@ function parseObj(out: string): Article | null {
   return null;
 }
 
-async function generate(topic: string): Promise<{ ok: boolean; article?: Article; error?: string }> {
+async function generate(topic: string, rework?: { article: Article; ask: string }): Promise<{ ok: boolean; article?: Article; error?: string }> {
   const sys =
     `Tu es rédacteur SEO pour "Fik Conciergerie", une agence à Oran (Algérie) : location de voitures ${ruleText('sans caution').replace(/^caution/, 'avec caution')}, ` +
     `vente de véhicules, immobilier et packs séjour, au service de la diaspora algérienne. ` +
@@ -43,7 +43,7 @@ async function generate(topic: string): Promise<{ ok: boolean; article?: Article
     try {
       const { data } = await axios.post(p.url, {
         model: p.model,
-        messages: [{ role: 'system', content: sys }, { role: 'user', content: `Sujet de l'article : ${topic}` }],
+        messages: [{ role: 'system', content: sys }, { role: 'user', content: rework ? `Voici un article existant :\n${JSON.stringify(rework.article)}\n\nRéécris-le en suivant cette demande : ${rework.ask}\nGarde tous les faits, prix et conditions tels quels, n'en invente aucun. Rends l'article complet.` : `Sujet de l'article : ${topic}\nTitre de 30 à 70 lettres avec « Oran » ou « Algérie ». Accroche de 90 à 165 lettres. Au moins 3 <h2> et une liste. N'invente ni prix, ni loi, ni chiffre : si tu n'es pas sûr, dis de vérifier ou de nous demander.` }],
         temperature: 0.7,
         response_format: { type: 'json_object' },
       }, { headers: { Authorization: `Bearer ${p.k}` }, timeout: 45_000 });
@@ -62,7 +62,12 @@ router.post('/', async (req, res) => {
   // 29/12 : réservé au site connecté en admin (jeton interne) ou à l'app. Avant, un inconnu pouvait faire écrire l'IA sur nos quotas.
   const tok = process.env['INTERNAL_API_TOKEN'], bearer = extractBearerToken(req);
   if (!(tok && req.headers['x-internal-token'] === tok) && !(bearer && identifyMobileActor(bearer))) { res.status(401).json({ error: 'non autorisé' }); return; }
-  const { topic } = req.body as { topic?: string };
+  const { topic, article, ask } = req.body as { topic?: string; article?: Partial<Article>; ask?: string };
+  if (article?.title && article.body && typeof ask === 'string' && ask.trim()) {   // « plus court », « ajoute les papiers à préparer »…
+    const w = await generate('', { article: { title: String(article.title).slice(0, 200), excerpt: String(article.excerpt ?? '').slice(0, 400), body: String(article.body).slice(0, 16_000) }, ask: ask.trim().slice(0, 400) });
+    if (!w.ok) { res.status(502).json({ error: w.error ?? 'réécriture échouée' }); return; }
+    res.json({ article: w.article }); return;
+  }
   if (!topic || typeof topic !== 'string' || topic.trim().length < 3) {
     res.status(400).json({ error: 'topic requis' }); return;
   }

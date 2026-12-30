@@ -2,10 +2,10 @@ import { AssocBtn } from '../AssocShare.tsx';
 import { errMsg } from '../../services/errors.ts';
 import { useState, useEffect, useCallback } from 'react';
 import { apiFetch, getSimActor } from '../../services/api.ts';
-import { SkeletonCards } from '../ui/Premium.tsx';
+import { SearchPill, SkeletonCards } from '../ui/Premium.tsx';
 import { T, Screen, PageHeader, HeadBtn, Chips, Segmented, Card, Badge, Avatar, Btn, btnStyle, Empty, Sheet, Field, inputStyle } from '../ui/Kit.tsx';
 import { Ico, Icon } from '../ui/Icon.tsx';
-import { More } from '../ui/Pro.tsx';
+import { More, StatStrip } from '../ui/Pro.tsx';
 import { askOk } from '../ui/Dialog.tsx';
 import PageInsights, { DemandeSheet } from '../PageInsights.tsx';
 import { GainSheet, type GainCat, type GainRef } from './GainSheet.tsx';
@@ -58,6 +58,9 @@ const DOSSIER_FLOWS: Record<string, Stage[]> = {
 const CLOSED = new Set(['perdu', 'conclu', 'sans suite', 'lost', 'won', 'refuse', 'refusé', 'CANCELLED', 'DELIVERED', 'FINALIZED', 'COMPLETED', 'REJECTED', 'DECLINED']);
 const isClosed = (d: Demande) => !!d.status && CLOSED.has(d.status);
 const ageDays = (d: Demande) => d.created_at ? Math.floor((Date.now() - Date.parse(d.created_at)) / 86_400_000) : 0;
+// 30/12 : « rends la page plus pro » → ce qui attend une réponse d'abord, le plus vieux en tête ; le reste est du suivi.
+const isTodo = (d: Demande) => !isClosed(d) && (!d.status || /^(new|nouveau|pending|requested)$/i.test(d.status));
+const flat = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const isStale = (d: Demande) => !isClosed(d) && ageDays(d) >= 2;
 /** Numéro international pour wa.me (même règle que le serveur) : 00… → …, 04… belge, 05/06/07 Oran. */
 function intlPhone(raw?: string): string | null {
@@ -170,7 +173,11 @@ export default function DemandesScreen() {
   const open = demandes.filter(d => !isClosed(d));
   const closedN = demandes.length - open.length;
   const pool = showClosed ? demandes.filter(isClosed) : open;
-  const shown = filter === 'all' ? pool : pool.filter(d => d.source === filter);
+  const [find, setFind] = useState('');
+  const q = flat(find.trim()), qn = find.replace(/\D/g, ''), when = (d: Demande) => Date.parse(d.created_at ?? '') || 0;
+  const list = (filter === 'all' ? pool : pool.filter(d => d.source === filter)).filter(d => !q || flat(`${d.client_name ?? ''} ${d.title} ${d.ref ?? ''} ${d.meta ?? ''} ${d.fields?.text ?? ''}`).includes(q) || (qn.length >= 4 && (d.client_phone ?? '').replace(/\D/g, '').includes(qn)));
+  const todo = showClosed ? [] : list.filter(isTodo).sort((a, b) => when(a) - when(b)), rest = list.filter(d => !todo.includes(d)).sort((a, b) => when(b) - when(a)), shown = [...todo, ...rest];
+  const nTodo = open.filter(isTodo).length, nStale = open.filter(isStale).length, week = demandes.filter(d => Date.now() - when(d) < 7 * 86_400_000).length;
   const cnt = (src?: Demande['source']) => pool.filter(d => !src || d.source === src).length;
 
   const waRelance = (d: Demande) => {
@@ -273,8 +280,10 @@ export default function DemandesScreen() {
     </>}>
       {loading && !demandes.length && <SkeletonCards count={4} height={150} />}
       {error && !loading && <Empty icon="📡" title="Impossible de charger" text={error} action={<Btn onClick={() => void load()}>Réessayer</Btn>} />}
-      {!loading && !error && shown.length === 0 && <Empty icon="📭" title={showClosed ? 'Rien de terminé ici' : 'Aucune demande en cours'} text={showClosed ? 'Les demandes conclues, perdues ou annulées apparaissent ici.' : 'Les nouvelles demandes du site, de WhatsApp et de TikTok arrivent ici automatiquement.'} />}
+      {!loading && !error && shown.length === 0 && <Empty icon="📭" title={find ? 'Aucun résultat' : showClosed ? 'Rien de terminé ici' : 'Aucune demande en cours'} text={find ? 'Essaie un autre nom ou les derniers chiffres du numéro.' : showClosed ? 'Les demandes conclues, perdues ou annulées apparaissent ici.' : 'Les nouvelles demandes du site, de WhatsApp et de TikTok arrivent ici automatiquement.'} />}
+      {!error && !loading && demandes.length > 0 && !showClosed && <StatStrip items={[{ label: 'À traiter', value: nTodo, color: nTodo ? T.warn : T.ok, sub: nTodo ? 'réponds d’abord' : 'tout est fait' }, { label: 'En retard', value: nStale, color: nStale ? T.bad : undefined, sub: nStale ? '2 jours et plus' : 'aucune' }, { label: 'Reçues', value: week, sub: 'en 7 jours' }]} />}
       {!error && <PageInsights page="demandes" />}
+      {demandes.length > 5 && <div style={{ marginBottom: 12 }}><SearchPill value={find} onChange={setFind} placeholder="Nom, numéro, voiture…" /></div>}
       {!loading && closedN > 0 && (
         <button onClick={() => setShowClosed(v => !v)} style={{ width: '100%', margin: '0 0 12px', padding: '10px 14px', borderRadius: 14, border: '1px solid var(--dz-line)', background: 'transparent', color: T.muted, fontFamily: T.font, fontSize: 13.5, fontWeight: 600, cursor: 'pointer' }}>
           {showClosed ? '← Revenir aux demandes en cours' : `Voir les ${closedN} terminée${closedN > 1 ? 's' : ''} (conclues, perdues, annulées)`}
@@ -282,14 +291,16 @@ export default function DemandesScreen() {
       )}
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        {shown.map(d => {
+        {shown.map((d, i) => {
+          const group = showClosed || !todo.length ? '' : i === 0 ? `À traiter (${todo.length})` : i === todo.length ? `En suivi (${rest.length})` : '';
           const s = SRC[d.source];
           const flow = d.source === 'dossier' || d.source === 'import' ? flowFor(d) : null;
           const stepIdx = flow ? flow.findIndex(x => x.key === d.status) : -1;
           const next = flow && d.status !== 'CANCELLED' ? nextStage(d) : null;
           const isBusy = busy === d.id;
           return (
-            <Card key={d.id} accent={s.color} pad={0}>
+            <div key={d.id}>{group && <div style={{ fontSize: 16, fontWeight: 620, letterSpacing: '-0.02em', color: T.text, margin: i ? '14px 0 10px' : '4px 0 10px' }}>{group}</div>}
+            <Card accent={s.color} pad={0}>
               <div style={{ padding: '14px 14px 12px 16px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
                   <Badge color={s.color}>{`${s.icon} ${s.label}`}</Badge>
@@ -358,7 +369,7 @@ export default function DemandesScreen() {
                   ]}><AssocBtn kind="demande" id={d.id} wide /></More>
                 </div>
               </div>
-            </Card>
+            </Card></div>
           );
         })}
       </div>

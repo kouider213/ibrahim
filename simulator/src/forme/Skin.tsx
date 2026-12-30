@@ -7,13 +7,13 @@ import { Icon } from '../components/ui/Icon.tsx';
 
 interface Pinch { date: string; mm: number }
 interface Zone { id: string; label: string; where: string; last: Pinch | null; first: Pinch | null; kind: 'peau' | 'mixte' | 'gras' | null; advice: string | null; points: Pinch[]; exercises: Array<{ name: string; sets: number | string; reps: string; session: string; best: string | null }> }
-interface Skin { zones: Zone[]; due: boolean; steps: Array<{ title: string; when: string; text: string; now: boolean }>; care: Array<{ id: string; label: string; why: string; ok: boolean; auto: boolean }>; rate: string | null }
+interface Skin { mode?: boolean; sessions?: Array<{ label: string; fills: Array<{ name: string; sets: number; reps: string; zone: string; skin: boolean }> }>; volume?: Array<{ label: string; sets: number; ok: boolean }>; works?: Array<{ ok: boolean; title: string; text: string }>; zones: Zone[]; due: boolean; steps: Array<{ title: string; when: string; text: string; now: boolean }>; care: Array<{ id: string; label: string; why: string; ok: boolean; auto: boolean }>; rate: string | null }
 const KIND = { peau: ['surtout de la peau', F.blue], mixte: ['peau et gras', F.gold], gras: ['encore du gras', F.accent] } as const;
 const n1 = (x: number) => String(Math.round(x * 10) / 10).replace('.', ',');
 const fmt = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
 
 export default function SkinCard({ toast }: { toast: (t: string) => void }) {
-  const [d, setD] = useState<Skin | null>(null), [err, setErr] = useState(''), [open, setOpen] = useState<string | null>(null), [mm, setMm] = useState(''), [busy, setBusy] = useState(false);
+  const [d, setD] = useState<Skin | null>(null), [err, setErr] = useState(''), [open, setOpen] = useState<string | null>(null), [mm, setMm] = useState(''), [busy, setBusy] = useState(false), [day, setDay] = useState(-1);
   const load = useCallback(() => get<Skin>('/api/forme/skin').then(x => { setD(x); setErr(''); }).catch(e => setErr(errText(e))), []);
   useEffect(() => { void load(); }, [load]);
   if (!d) return <div style={card}>{err ? <Retry text={err} onRetry={() => { setErr(''); void load(); }} /> : <Spinner />}</div>;
@@ -22,6 +22,7 @@ export default function SkinCard({ toast }: { toast: (t: string) => void }) {
     const v = Number(mm.replace(',', '.')); if (!(v >= 2 && v <= 80)) return toast('Épaisseur en millimètres, entre 2 et 80');
     setBusy(true); try { await post('/api/forme/skin', { zone: open, mm: v }); vibrate(20); setMm(''); await load(); if (then && next) setOpen(next.id); } catch (e) { toast(errText(e)); } finally { setBusy(false); }
   };
+  const mode = async (on: boolean) => { vibrate(15); setD(x => x && { ...x, mode: on }); try { await post('/api/forme/skin', { mode: on }); toast(on ? 'Tes prochaines séances sont adaptées' : 'Mode peau coupé'); await load(); } catch (e) { toast(errText(e)); void load(); } };
   const care = async (id: string, on: boolean) => { vibrate(10); setD(x => x && { ...x, care: x.care.map(c => c.id === id ? { ...c, ok: on } : c) }); try { await post('/api/forme/skin', { care: id, on }); } catch (e) { toast(errText(e)); void load(); } };
   return <>
     <div style={card}>
@@ -36,6 +37,20 @@ export default function SkinCard({ toast }: { toast: (t: string) => void }) {
       </div>
       {d.due && <button onClick={() => { setMm(''); setOpen(d.zones[0]!.id); }} style={{ ...btn, width: '100%', marginTop: 14 }}>Faire le test du pli</button>}
     </div>
+    {!!d.sessions?.length && <div style={{ ...card, marginTop: 12 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <div style={{ flex: 1 }}><div style={{ fontWeight: 680, fontSize: 16 }}>Tes séances adaptées</div><div style={{ fontSize: 14, lineHeight: 1.45, color: F.muted, marginTop: 2 }}>{d.mode ? 'Un exercice d’abdos lourd dans chaque séance, jamais au sol. Tu peux toujours le passer.' : 'Coupé : tes abdos sautent quand la séance est courte.'}</div></div>
+        <button role="switch" aria-checked={!!d.mode} aria-label="Séances adaptées pour la peau" onClick={() => void mode(!d.mode)} style={{ width: 52, height: 32, flexShrink: 0, borderRadius: 16, border: 'none', padding: 3, background: d.mode ? F.green : F.line, cursor: 'pointer' }}><span style={{ display: 'block', width: 26, height: 26, borderRadius: 13, background: '#fff', boxShadow: '0 1px 3px rgba(0,0,0,.3)', transform: d.mode ? 'translateX(20px)' : 'none', transition: 'transform .2s' }} /></button>
+      </div>
+      {!!d.volume?.length && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 10, margin: '14px 0 6px' }}>{d.volume.map(v => <div key={v.label}><div style={{ fontSize: 22, fontWeight: 680, color: v.ok ? F.green : F.gold }}>{v.sets}</div><div style={{ fontSize: 13, lineHeight: 1.3 }}>{v.label}</div><div style={{ fontSize: 12.5, color: F.muted }}>{v.ok ? 'séries par semaine' : 'séries, vise 10'}</div></div>)}</div>}
+      {d.sessions.map((x, i) => <div key={x.label} style={{ borderTop: `1px solid ${F.line}` }}>
+        <button aria-expanded={day === i} onClick={() => setDay(day === i ? -1 : i)} style={{ width: '100%', minHeight: 52, display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', border: 'none', background: 'none', textAlign: 'left', color: F.ink, fontFamily: F.sans, cursor: 'pointer' }}>
+          <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: 'block', fontSize: 15, fontWeight: 600 }}>{x.label.split(' · ')[0]!.replace(/^(.)(.*)$/, (_, a: string, b: string) => a + b.toLowerCase()).replace(/ ([ab])$/, y => y.toUpperCase())}</span><span style={{ fontSize: 13, color: F.muted }}>{x.fills.reduce((n, f) => n + f.sets, 0)} séries sous la peau</span></span>
+          <Icon name={day === i ? 'chevronDown' : 'chevronRight'} size={18} color={F.muted} />
+        </button>
+        {day === i && <div style={{ paddingBottom: 8 }}>{x.fills.map(f => <div key={f.name} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '7px 0' }}><span style={{ fontSize: 14.5, lineHeight: 1.35 }}>{f.name}<span style={{ display: 'block', fontSize: 13, color: f.skin ? F.green : F.muted }}>{f.skin ? 'ajouté pour la peau du ventre' : f.zone}</span></span><span style={{ fontSize: 14, fontWeight: 600, whiteSpace: 'nowrap' }}>{f.sets} × {f.reps}</span></div>)}</div>}
+      </div>)}
+    </div>}
     <div style={{ ...card, marginTop: 12 }}>
       <div style={{ fontWeight: 680, fontSize: 16, marginBottom: 4 }}>Aujourd’hui</div>
       {d.care.map(c => <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 11, padding: '9px 0' }}>
@@ -43,6 +58,10 @@ export default function SkinCard({ toast }: { toast: (t: string) => void }) {
         <span style={{ flex: 1, fontSize: 15, lineHeight: 1.35 }}>{c.label}{c.auto && <span style={{ color: F.muted, fontSize: 13 }}> · coché tout seul</span>}</span><Info text={c.why} />
       </div>)}
     </div>
+    {!!d.works?.length && <div style={{ ...card, marginTop: 12 }}>
+      {([['Ce qui resserre vraiment', true], ['Ce qui ne sert à rien', false]] as const).map(([t, ok]) => <div key={t} style={{ marginBottom: ok ? 18 : 0 }}><div style={{ fontWeight: 680, fontSize: 16, marginBottom: 2 }}>{t}</div>
+        {d.works!.filter(w => w.ok === ok).map(w => <div key={w.title} style={{ display: 'flex', gap: 11, marginTop: 11 }}><Icon name={ok ? 'check' : 'x'} size={18} color={ok ? F.green : F.muted} stroke={2.4} style={{ marginTop: 1, flexShrink: 0 }} /><div><div style={{ fontSize: 15, fontWeight: 600 }}>{w.title}</div><div style={{ fontSize: 14, lineHeight: 1.45, color: F.muted }}>{w.text}</div></div></div>)}</div>)}
+    </div>}
     <div style={{ ...card, marginTop: 12 }}>
       <div style={{ fontWeight: 680, fontSize: 16, marginBottom: 10 }}>Le chemin</div>
       {d.steps.map((s, i) => <div key={s.title} style={{ display: 'flex', gap: 12, paddingBottom: i < 2 ? 16 : 0 }}>

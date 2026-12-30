@@ -4,6 +4,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { sfx } from './audio.ts';
 import { animate, type Toy } from './toys.ts';
 import { mouth } from './audio.ts';
+import { wind, blobs, placeBlobs, poke } from './world.ts';
 
 export const canvas = document.getElementById('stage') as HTMLCanvasElement;
 export const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -12,15 +13,19 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadow
 export const scene = new THREE.Scene();
 { const p = new THREE.PMREMGenerator(renderer); scene.environment = p.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.42; p.dispose(); }
 export const camera = new THREE.PerspectiveCamera(38, 1, 0.5, 80);
+/** Caméra de cinéma : elle filme autour de la caméra logique (celle qui place les jouets et lit les doigts), qui ne bouge jamais. */
+export const eye = new THREE.PerspectiveCamera(38, 1, 0.1, 160);
+export const shot = { x: 0, y: 0, z: 0, tilt: 0, roll: 0, shake: 0, drift: 1, free: null as null | ((e: THREE.PerspectiveCamera, t: number) => void) };
+export const flat = { on: false };   // sol plat (jeux) : ombres de contact
 const hemi = new THREE.HemisphereLight(0xeaf6ff, 0xffd9b0, 1.35); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff0d8, 2.5); sun.position.set(-5, 11, 7); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; sun.shadow.radius = 3;
-{ const c = sun.shadow.camera; c.left = -8; c.right = 8; c.top = 9; c.bottom = -9; c.near = 1; c.far = 34; } scene.add(sun, sun.target);
+{ const c = sun.shadow.camera; c.left = -8; c.right = 8; c.top = 9; c.bottom = -9; c.near = 1; c.far = 34; } scene.add(sun, sun.target, blobs);
 
 // ── Ciel ──
 const skyCv = document.createElement('canvas'); skyCv.width = 8; skyCv.height = 256; const skyTx = new THREE.CanvasTexture(skyCv); skyTx.colorSpace = THREE.SRGBColorSpace; scene.background = skyTx;
 export function sky(top: string, mid: string, low: string, light = 1): void {
   const g = skyCv.getContext('2d')!, l = g.createLinearGradient(0, 0, 0, 256); l.addColorStop(0, top); l.addColorStop(0.55, mid); l.addColorStop(1, low); g.fillStyle = l; g.fillRect(0, 0, 8, 256); skyTx.needsUpdate = true;
-  hemi.intensity = 1.35 * light; sun.intensity = 2.5 * light; sun.color.set(light < 0.7 ? 0xaebcff : 0xfff0d8); scene.environmentIntensity = 0.42 * light;
+  scene.fog = new THREE.Fog(new THREE.Color(mid).lerp(new THREE.Color(low), 0.35), 15, 46); hemi.intensity = 1.35 * light; sun.intensity = 2.5 * light; sun.color.set(light < 0.7 ? 0xaebcff : 0xfff0d8); scene.environmentIntensity = 0.42 * light;
 }
 
 // ── Taille ──
@@ -63,7 +68,7 @@ export const addTap = (t: Tap): Tap => { taps.push(t); return t; }; export const
 /** Pour le robot de test : cibles du moment, geste gagnant, dessin coupé. */
 export const dbg: { taps: () => Array<{ x: number; y: number; click: () => void }>; auto: (() => void) | null; draw: boolean } = { auto: null, draw: true, taps: () => taps.map(t => { t.o.getWorldPosition(wp); wp.y += t.y ?? 0.45 * t.o.scale.x; const s = toScreen(wp); return { ...s, click: () => { t.down?.(); t.on?.(wp.clone()); t.up?.(wp.clone(), false); } }; }) };
 const held = new Map<number, { t: Tap; x: number; y: number; moved: boolean }>();
-export let onAny: { f: ((x: number, y: number) => void) | null; swipe: ((dx: number, end: boolean) => void) | null; raw: ((x: number, y: number, phase: 0 | 1 | 2) => boolean) | null } = { f: null, swipe: null, raw: null };
+export let onAny: { f: ((x: number, y: number) => void) | null; swipe: ((dx: number, end: boolean) => void) | null; raw: ((x: number, y: number, phase: 0 | 1 | 2) => boolean) | null; ground: ((p: THREE.Vector3) => void) | null } = { f: null, swipe: null, raw: null, ground: null };
 export let lastTouch = 0; export const touched = () => { lastTouch = now; };
 let now = 0;
 
@@ -71,11 +76,11 @@ function hit(x: number, y: number): Tap | null { let best: Tap | null = null, bd
 const at = (x: number, y: number, h = 0) => G((x / V.w) * 2 - 1, 1 - (y / V.h) * 2, h);
 const swipes = new Map<number, { x: number; far: number }>();
 canvas.addEventListener('pointerdown', e => {
-  e.preventDefault(); touched(); try { canvas.setPointerCapture(e.pointerId); } catch { /* */ }
+  e.preventDefault(); touched(); poke.p.copy(at(e.clientX, e.clientY, 0.6)); poke.at = now; try { canvas.setPointerCapture(e.pointerId); } catch { /* */ }
   if (onAny.raw?.(e.clientX, e.clientY, 0)) return;
   swipes.set(e.pointerId, { x: e.clientX, far: 0 });
   const t = hit(e.clientX, e.clientY);
-  if (!t) { if (!onAny.swipe) { sfx.tap(); burst(at(e.clientX, e.clientY, 0.15), 5, 0.6); } onAny.f?.(e.clientX, e.clientY); return; }
+  if (!t) { if (!onAny.swipe) { const g = at(e.clientX, e.clientY); if (onAny.ground) onAny.ground(g); else sfx.tap(); burst(g.setY(0.15), 6, 0.6); } onAny.f?.(e.clientX, e.clientY); return; }
   held.set(e.pointerId, { t, x: e.clientX, y: e.clientY, moved: false }); t.down?.(); if (t.on && !onAny.swipe) t.on(at(e.clientX, e.clientY));
 });
 canvas.addEventListener('pointermove', e => {
@@ -106,12 +111,23 @@ function loop(t: number) {
   // téléphone qui peine → on baisse la finesse, jamais la fluidité
   n++; if (n > 60 && speed.k === 1 && !document.hidden) { slow = slow * 0.97 + real * 0.03; if (slow > 0.027 && ratio > 1 && n > 150) { ratio = Math.max(1, ratio - 0.35); n = 0; slow = 0; size(); if (ratio < 1.4) sun.shadow.mapSize.set(1024, 1024), sun.shadow.map?.dispose(), (sun.shadow.map = null as never); } }
   const cur = tws; tws = []; for (const w of cur) { if (w.s !== scope) { w.no(new Gone()); continue; } w.t += dt; const k = Math.min(1, w.t / w.d); w.f(k); if (k < 1) tws.push(w); else w.ok(); }
-  ticks.forEach(f => f(now, dt)); const m = mouth(); toys.forEach(y => animate(y, now, dt, y === talker.t ? m : 0));
+  ticks.forEach(f => f(now, dt)); const m = mouth(); wind.value = now; toys.forEach(y => { animate(y, now, dt, y === talker.t ? m : 0); look(y, dt); }); placeBlobs(toys, flat.on);
   for (let i = 0; i < MAXP; i++) { const p = ps[i]; if (!p) continue; p.l -= dt; if (p.l <= 0) { ps[i] = null; pg.setMatrixAt(i, M0); continue; } p.v.y -= p.g * dt; p.p.addScaledVector(p.v, dt); const s = p.s * Math.min(1, (p.l / p.m) * 2.2); Mx.makeScale(s, s, s).setPosition(p.p); pg.setMatrixAt(i, Mx); } pg.instanceMatrix.needsUpdate = true;
-  if (dbg.draw) renderer.render(scene, camera);
+  if (dbg.draw) { film(); renderer.render(scene, eye); }
 }
+/** Les personnages suivent le doigt des yeux. */
+function look(y: Toy, dt: number): void { if (!y.head) return; const b = (y.head.userData['yaw'] ??= y.head.rotation.y) as number; let g = 0; if (now - poke.at < 2.2 && flat.on) { y.root.getWorldPosition(wp); g = Math.max(-0.6, Math.min(0.6, (poke.p.x - wp.x) * 0.22)); } y.head.rotation.y += (b + g - y.head.rotation.y) * Math.min(1, dt * 7); }
+function film(): void {
+  eye.fov = camera.fov; eye.aspect = camera.aspect; eye.updateProjectionMatrix();
+  if (shot.free) { shot.free(eye, now); eye.updateMatrixWorld(); return; }
+  eye.position.copy(camera.position); eye.quaternion.copy(camera.quaternion); const d = shot.drift, s = shot.shake; shot.shake *= 0.9;
+  eye.translateX(shot.x + Math.sin(now * 0.31) * 0.1 * d + (Math.random() - 0.5) * s); eye.translateY(shot.y + Math.sin(now * 0.23 + 1) * 0.06 * d + (Math.random() - 0.5) * s); eye.translateZ(shot.z); eye.rotateX(shot.tilt); eye.rotateZ(shot.roll); eye.updateMatrixWorld();
+}
+/** Mouvement de caméra : part de `from`, revient au cadre du jeu. */
+export function dolly(from: Partial<Record<'x' | 'y' | 'z' | 'tilt' | 'roll', number>>, ms: number, e: (k: number) => number = ease.io): Promise<void> { const k0 = Object.entries(from) as Array<['x', number]>; k0.forEach(([k, v]) => { shot[k] = v; }); return tw(ms, q => k0.forEach(([k, v]) => { shot[k] = v * (1 - q); }), e); }
+export const resetShot = () => { Object.assign(shot, { x: 0, y: 0, z: 0, tilt: 0, roll: 0, shake: 0, drift: 1, free: null }); };
 export function start(): void { size(); frame(); requestAnimationFrame(loop); }
 export const time = () => now;
 export const resized = (f: () => void) => { onSize.push(f); };
 /** Libère la mémoire d'une scène quittée (les formes de base partagées sont copiées, on peut tout jeter). */
-export function dispose(o: THREE.Object3D): void { o.traverse(x => { const m = x as THREE.Mesh; if (m.isMesh) m.geometry.dispose(); }); o.removeFromParent(); }
+export function dispose(o: THREE.Object3D): void { o.traverse(x => { const m = x as THREE.InstancedMesh; m.geometry?.dispose(); if (m.isInstancedMesh) m.dispose(); for (const k of [m.material].flat()) (k as THREE.MeshBasicMaterial | undefined)?.map?.dispose(); }); o.removeFromParent(); }

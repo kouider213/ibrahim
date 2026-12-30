@@ -1,7 +1,7 @@
 // MON MONDE — le coin des parents : on y entre en gardant le doigt 2 secondes sur le cadenas.
 import { S, save, months, stage, knows, today, day, photos, idb, loadPhotos, game, connected, tired } from './store.ts';
 import { WORDS, PLACES, LINES, allLines, word } from './words.ts';
-import { say, unlock, hush } from './audio.ts';
+import { music, say, unlock, hush } from './audio.ts';
 
 const el = document.getElementById('parents')!; let tab = 'bilan', onClose = () => {}, rec: { r: MediaRecorder; k: string } | null = null, lang: 'fr' | 'dz' = 'dz';
 const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -49,7 +49,7 @@ async function photo(id: string, f: File): Promise<void> {
 el.addEventListener('click', e => {
   const b = (e.target as HTMLElement).closest('button'); if (!b) return; unlock(); const act = b.dataset['act'], k = (b.closest('[data-k]') as HTMLElement | null)?.dataset['k'], sg = (b.closest('[data-seg]') as HTMLElement | null)?.dataset['seg'];
   if (b.dataset['tab']) { tab = b.dataset['tab']!; draw(); return; }
-  if (sg) { const v = b.dataset['v']!; if (sg === 'lang') S.lang = v as typeof S.lang; if (sg === 'minutes') S.minutes = +v; if (sg === 'music') S.music = v === '1'; if (sg === 'vlang') lang = v as typeof lang; save(); draw(true); return; }
+  if (sg) { const v = b.dataset['v']!; if (sg === 'lang') S.lang = v as typeof S.lang; if (sg === 'minutes') S.minutes = +v; if (sg === 'music') { S.music = v === '1'; void music(); } if (sg === 'vlang') lang = v as typeof lang; save(); draw(true); return; }
   if (act === 'close') { rec?.r.stop(); el.hidden = true; onClose(); } if (act === 'quit') window.parent.postMessage({ type: 'monde:exit' }, '*'); if (act === 'more') { today().extra = Math.ceil(today().s / 60) - S.minutes + 5; save(); draw(true); }
   if (act === 'play' && k) { const old = S.lang; S.lang = lang; void say(k); S.lang = old; } if (act === 'rec' && k) void record(k); if (act === 'del' && k) void idb.put(`voice:${lang}:${k}`, null).then(() => { owned.delete(`voice:${lang}:${k}`); draw(true); });
 });
