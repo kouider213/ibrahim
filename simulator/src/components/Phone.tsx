@@ -48,6 +48,7 @@ const VisibiliteScreen = page(() => import('./screens/VisibiliteScreen.tsx'));
 const ImportationScreen = page(() => import('./screens/ImportationScreen.tsx'));
 const GestionScreen = page(() => import('./screens/GestionScreen.tsx'));
 const LanguesScreen = page(() => import('./screens/LanguesScreen.tsx'));
+const MemoireScreen = page(() => import('./screens/MemoireScreen.tsx'));
 const OptionsScreen = page(() => import('./screens/OptionsScreen.tsx'));
 const FlipScreen = page(() => import('./screens/FlipScreen.tsx'));
 const PaiementsScreen = page(() => import('./screens/PaiementsScreen.tsx'));
@@ -76,7 +77,7 @@ export type Page =
   | 'voice' | 'text' | 'bookings' | 'planning' | 'fleet' | 'revenue'
   | 'clients' | 'documents' | 'calendar'
   | 'notifs' | 'settings' | 'immo' | 'vente' | 'tiktok' | 'deals' | 'leads' | 'newsletter' | 'caisse' | 'reviews' | 'blog' | 'devis' | 'reponse'
-  | 'aujourdhui' | 'forecast' | 'reengage' | 'social' | 'search' | 'parrainage' | 'pricing' | 'opportunities' | 'voucher' | 'demarchage' | 'sites' | 'partners' | 'biens' | 'societe' | 'agences' | 'importation' | 'visibilite' | 'gestion' | 'paiements' | 'studio' | 'carte' | 'nexus' | 'globe' | 'camera' | 'route' | 'sport' | 'monde' | 'coach' | 'fennou' | 'liberte' | 'argent' | 'stocksnus' | 'analyse' | 'voyages' | 'algerie' | 'jeux' | 'jarvis' | 'langues' | 'options' | 'flip' | 'plus';
+  | 'aujourdhui' | 'forecast' | 'reengage' | 'social' | 'search' | 'parrainage' | 'pricing' | 'opportunities' | 'voucher' | 'demarchage' | 'sites' | 'partners' | 'biens' | 'societe' | 'agences' | 'importation' | 'visibilite' | 'gestion' | 'paiements' | 'studio' | 'carte' | 'nexus' | 'globe' | 'camera' | 'route' | 'sport' | 'monde' | 'coach' | 'fennou' | 'liberte' | 'argent' | 'stocksnus' | 'analyse' | 'voyages' | 'algerie' | 'jeux' | 'jarvis' | 'langues' | 'options' | 'flip' | 'memoire' | 'plus';
 
 // Onglets du bas : pas de bouton retour
 const ROOT_PAGES: Page[] = ['voice', 'aujourdhui', 'text', 'leads', 'plus'];
@@ -103,6 +104,7 @@ const TABS: Array<{ id: Page; icon: string; label: string; kouiderOnly?: boolean
   { id: 'settings',      icon: '⚙️', label: 'CONFIG'  },
   // ── Menu "⋯ Plus" (outils) ── (16/11 : FENNOU et ROUTE retirés du menu à la demande de Kouider, code gardé) (31/10 : JEUX et CARTE LIVE retirés du menu à la demande de Kouider, jamais utilisés ; code gardé, démo ?demo=carte intacte)
   { id: 'coach',         icon: '🏆', label: 'COACH',   kouiderOnly: true, group: 'tool' },
+  { id: 'memoire',       icon: '🧠', label: 'MA MÉMOIRE', kouiderOnly: true, group: 'tool' },   // 30/12 : souvenirs, suppositions, connexions
   { id: 'jarvis',        icon: '🦾', label: 'JARVIS',  kouiderOnly: true, group: 'tool' },
   { id: 'search',        icon: '🔍', label: 'CHERCHER', group: 'tool' },
   { id: 'monde',         icon: '🌍', label: 'MON MONDE', kouiderOnly: true, group: 'tool' },
@@ -419,7 +421,7 @@ export default function Phone() {
   const actor = loggedActor ?? 'kouider';
 
   const houariOnlyPages: Page[] = [];
-  const kouiderOnlyPages: Page[] = ['langues', 'agences', 'importation', 'visibilite', 'notifs', 'options', 'flip', 'planning', 'argent', 'stocksnus', 'analyse', 'voyages', 'algerie', 'coach', 'jarvis', 'jeux', 'fennou', 'liberte', 'documents', 'demarchage', 'sites', 'partners', 'biens', 'societe', 'gestion', 'paiements', 'studio', 'tiktok', 'carte', 'camera', 'route'];
+  const kouiderOnlyPages: Page[] = ['memoire', 'langues', 'agences', 'importation', 'visibilite', 'notifs', 'options', 'flip', 'planning', 'argent', 'stocksnus', 'analyse', 'voyages', 'algerie', 'coach', 'jarvis', 'jeux', 'fennou', 'liberte', 'documents', 'demarchage', 'sites', 'partners', 'biens', 'societe', 'gestion', 'paiements', 'studio', 'tiktok', 'carte', 'camera', 'route'];
 
   const safePage: Page = (() => {
     if (actor === 'karim') return karimSees(page) ? page : 'voice';
@@ -467,6 +469,7 @@ export default function Phone() {
       case 'visibilite':    return <VisibiliteScreen />;
       case 'importation':   return <ImportationScreen />;
       case 'gestion':       return <GestionScreen />;
+      case 'memoire':       return <MemoireScreen />;
       case 'options':       return <OptionsScreen />;
       case 'flip':          return <FlipScreen />;
       case 'paiements':     return <PaiementsScreen />;
@@ -1105,7 +1108,7 @@ const TOOL_ICON: Partial<Record<Page, IconName>> = {
   paiements: 'card', documents: 'file', devis: 'calc', voucher: 'ticket', reponse: 'reply', reengage: 'refresh', parrainage: 'gift', reviews: 'star',
   demarchage: 'send', sites: 'globe', social: 'smartphone', newsletter: 'megaphone', blog: 'pen', studio: 'film', opportunities: 'bulb', forecast: 'trend',
   pricing: 'tag', options: 'sparkles', flip: 'repeat', partners: 'handshake', biens: 'key', societe: 'building', agences: 'pin', importation: 'ship', visibilite: 'search', gestion: 'building', search: 'search', coach: 'trophy', sport: 'dumbbell', carte: 'pin', nexus: 'monitor', camera: 'eye', globe: 'globe',
-  settings: 'settings', jarvis: 'bot', fennou: 'paw', liberte: 'feather', argent: 'wallet', stocksnus: 'layers', analyse: 'compass', voyages: 'plane', algerie: 'flag', langues: 'chat', route: 'route', jeux: 'gamepad',
+  settings: 'settings', jarvis: 'bot', memoire: 'brain', fennou: 'paw', liberte: 'feather', argent: 'wallet', stocksnus: 'layers', analyse: 'compass', voyages: 'plane', algerie: 'flag', langues: 'chat', route: 'route', jeux: 'gamepad',
 };
 /** Icône d'outil : tuile sobre, symbole dans la couleur de son thème (26/12 : 45 dégradés différents faisaient jouet). */
 function AppIcon({ id, size = 54 }: { id: Page; size?: number }) {

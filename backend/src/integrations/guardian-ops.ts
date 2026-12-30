@@ -65,7 +65,7 @@ export async function jobSelfImprove(): Promise<string> {
   });
   if (!moments.length) { await kvPut('improve:pending', []); return 'aucune correction hier'; }
   const all = await critique(moments, owns);
-  // Bugs de code → l'atelier de nuit les corrige seul (se_coder) ; les règles restent proposées le matin
+  // Bugs de code → proposés, l'atelier attend son oui (30/12) ; les règles restent proposées le matin
   const { addDevTask } = await import('./self-dev.js');
   for (const b of all.filter(p => p.kind === 'bug')) await addDevTask(`BUG trouvé par l'auto-critique : ${b.text} (moment : ${b.why} — mots de Kouider : « ${String(b.quote).slice(0, 200)} »)`, 'auto');
   const ps = all.filter(p => p.kind === 'rule');
@@ -98,7 +98,7 @@ export async function selfImproveTool(input: Record<string, unknown>): Promise<s
       out.push(`📏 ${/❌/.test(r) ? `pas enregistrée (${r.slice(0, 80)})` : 'appliquée tout de suite'} : ${p.text}`);
     } else {
       dev.push({ ...p, at: new Date().toISOString() });
-      await (await import('./self-dev.js')).addDevTask(`BUG : ${p.text} (moment : ${p.why})`, 'auto');
+      await (await import('./self-dev.js')).addDevTask(`BUG : ${p.text} (moment : ${p.why})`, 'auto', false, { status: 'todo' });   // choisi par lui = déjà validé
       out.push(`🐞 envoyé à l'atelier de code : corrigé seul cette nuit, rapport au réveil : ${p.text}`);
     }
   }

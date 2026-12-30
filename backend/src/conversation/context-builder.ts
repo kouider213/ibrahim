@@ -196,7 +196,7 @@ export async function buildContext(
     needsNews     ? getAlgeriaNews(4).catch(() => [])                                            : Promise.resolve([]),
     needsCalendar ? listUpcomingEvents(10).catch(() => [])                                       : Promise.resolve([]),
     needsFinance  ? getFinancialReport(now.getFullYear(), needsAnnualFinance ? undefined : now.getMonth() + 1).catch(() => null)  : Promise.resolve(null),
-    buildMemoryContext(ask, 300, actor.ownerKey === 'houari' ? 'houari' : 'kouider'),
+    buildMemoryContext(ask, 900, actor.ownerKey === 'houari' ? 'houari' : 'kouider'),
     getRecentUserMessages(40).catch(() => [] as string[]),
     loadCompactionSummary(sessionId).catch(() => null),
     mentionedClient ? getClientProfile(mentionedClient, actor.ownerKey).catch(() => null) : Promise.resolve(null),
@@ -352,7 +352,7 @@ ${financeReport.bookings.map((b: any) => `- ${b.client_name} | ${b.car_name} | $
 
   const memResult = memories as MemoryContextResult;
   const memoriesText = memResult.entries.length > 0
-    ? `\n\nMÉMOIRE Dzaryx (infos permanentes):\n${memResult.entries.map(m => `[${m.category}] ${m.content}`).join('\n')}`
+    ? `\n\nCE DONT TU TE SOUVIENS (lié à son message ; sers-t'en naturellement, ne redemande jamais ce qui est écrit ici ; en cas de contradiction, le plus récent est vrai):\n${memResult.entries.map(m => `[${m.category}] ${m.content}`).join('\n')}`
     : '';
 
   const isVoiceChannel = sessionId.startsWith('voice_');

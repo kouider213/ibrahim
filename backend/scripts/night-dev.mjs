@@ -67,7 +67,7 @@ function prompt(task) {
     `Tu es l'atelier de code autonome de Dzaryx (l'assistant IA de Kouider). Kouider n'est PAS là (il dort ou travaille) : personne ne répondra à tes questions, décide seul comme un bon développeur senior et va jusqu'au bout.`,
     `TÂCHE n° ${task.id} (source : ${task.source === 'kouider' ? 'demandée par Kouider' : task.source === 'veille' ? 'veille hebdomadaire' : "bug trouvé par l'auto-critique de Dzaryx"}) :`,
     task.text,
-    ``,
+    task.source === 'veille' ? `CETTE TÂCHE EST UNE RECHERCHE : ne modifie aucun fichier, ne fais aucun commit, ne mets rien en ligne. Rends seulement le rapport.` : ``,
     `Méthode :`,
     `- Le projet est dans ${REPO} (lis CLAUDE.md et l'état dans DZARYX/). Ta mémoire (MEMORY.md) contient les décisions de Kouider : respecte-les (idées refusées, règles).`,
     `- Si c'est un bug vécu : retrouve le vrai échange (table conversations, logs pm2) pour comprendre la cause avant de corriger.`,

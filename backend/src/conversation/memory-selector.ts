@@ -1,45 +1,27 @@
-import { supabase, getMemoryFacts, type MemoryFact } from '../integrations/supabase.js';
+import { supabase, getMemoryFacts } from '../integrations/supabase.js';
 import { rankFacts } from '../integrations/semantic-memory.js';
 
 // 4 chars ≈ 1 token (mixed French/English/Arabic estimate)
 const CHARS_PER_TOKEN = 4;
 
-function scoreMemoryFact(fact: MemoryFact, query: string): number {
-  const q = query.toLowerCase();
-  let score = 0;
-
-  // 1. Keyword overlap between query and fact key+value
-  const queryWords = q.split(/[\s,.!?;:]+/).filter(w => w.length > 3);
-  const factText   = `${fact.key} ${fact.value}`.toLowerCase();
-  const overlap    = queryWords.filter(w => factText.includes(w)).length;
-  score += overlap * 15;
-
-  // 2. Domain relevance based on query intent
-  if (/réservation|booking|location|voiture|tarif|prix|Houari|Fik/.test(q)           && fact.domain === 'business')    score += 20;
-  if (/client|habitude.*client|pref.*client|fidél/.test(q)                           && fact.domain === 'client')     score += 25;
-  if (/santé|vitamine|médecin|sport|médication|supplément/.test(q)                   && fact.domain === 'health')      score += 30;
-  if (/famille|enfant|conjoint|parent|proche|anniversaire/.test(q)                   && fact.domain === 'family')      score += 30;
-  if (/objectif|but|plan|stratégie|tiktok|vidéo|contenu/.test(q)                     && fact.domain === 'goal')        score += 25;
-  if (/habitude|routine|matin|soir|réveil|café|vitamine|gym/.test(q)                 && fact.domain === 'habit')       score += 25;
-  if (/qui|nom|où|profil|identité|Bruxelles|Oran|langue|parle/.test(q)               && fact.domain === 'identity')   score += 15;
-  if (/dzaryx|nexus|assistant|Ibrahim/.test(q)                                        && fact.domain === 'business')   score += 10;
-  if (/preference|style|réponse|format|rappel/.test(q)                               && fact.domain === 'preference') score += 20;
-  if (/voiture|véhicule|clio|berlingo|peugeot|dacia/.test(q)                         && fact.domain === 'vehicle')    score += 20;
-  if (/finance|argent|revenu|bénéfice|profit|compta/.test(q)                         && fact.domain === 'finance')    score += 25;
-
-  // 3. Confidence bonus
-  score += fact.confidence * 10;
-
-  // 4. Freshness: recent updates score higher (max 20 pts, decays over 30 days)
-  const daysSince = (Date.now() - new Date(fact.updated_at).getTime()) / 86_400_000;
-  score += Math.max(0, 20 - daysSince * (20 / 30));
-
-  // 5. Base priority for identity and business facts — always useful
-  if (fact.domain === 'identity' || fact.domain === 'business') score += 8;
-  if (fact.domain === 'client'   || fact.domain === 'finance')  score += 5;
-
-  return score;
+const flat = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const EMPTY = new Set(['avec', 'pour', 'dans', 'quoi', 'quel', 'quelle', 'comment', 'cest', 'est', 'que', 'qui', 'les', 'des', 'une', 'mon', 'mes', 'ton', 'tes', 'sur', 'pas', 'plus', 'tout', 'fait', 'faire', 'dire', 'veux', 'dois', 'kouider', 'dzaryx', 'aussi', 'moi', 'toi', 'nous', 'vous', 'elle', 'son', 'ses', 'cette', 'plan', 'jai', 'suis', 'etre', 'avoir', 'peux', 'donne', 'envoie', 'voila', 'demain', 'hier', 'appel']);
+export const wordsOf = (t: string): string[] => [...new Set(flat(t).replace(/'/g, ' ').split(/[^a-z0-9]+/).filter(w => w.length > 2 && !EMPTY.has(w)))];
+/** Un mot rare compte plus qu'un mot courant ; un mot commun aux souvenirs ne prouve rien. 30/12 : les anciens points fixes (identité, fraîcheur)
+ *  passaient devant le bon souvenir, qui était pourtant 1er par le sens. */
+export function rankMemory<T extends { id: string; key: string; value: string; updated_at: string; confidence: number }>(facts: T[], query: string, sim: Map<string, number>): Array<{ fact: T; score: number }> {
+  const text = new Map(facts.map(f => [f.id, ` ${flat(`${clean(f.key)} ${f.value}`).replace(/[^a-z0-9]+/g, ' ')} `]));
+  const w = wordsOf(query).map(x => { const stem = x.length > 5 ? x.slice(0, -1) : x, n = facts.filter(f => text.get(f.id)!.includes(` ${stem}`)).length; return { stem, idf: n ? Math.log(1 + facts.length / n) : 0 }; });
+  const sims = [...sim.values()].sort((a, b) => a - b), mid = sims[sims.length >> 1] ?? 0;
+  if (!w.length) return [];
+  return facts.map(f => {
+    const word = w.reduce((a, x) => a + (text.get(f.id)!.includes(` ${x.stem}`) ? x.idf : 0), 0), s = sim.get(f.id), close = s !== undefined && s - mid > 0.07 ? (s - mid) * 45 : 0;   // écart réel avec un souvenir quelconque : « merci » ne ressemble à rien
+    const age = (Date.now() - Date.parse(f.updated_at)) / 86_400_000;
+    return { fact: f, score: word + close + (word || close ? Math.max(0, 1 - age / 180) : 0) };
+  }).filter(x => x.score >= 2.5).sort((a, b) => b.score - a.score);
 }
+/** Les codes internes (empreinte, « migrated:… ») ne servent à rien au cerveau : ils mangeaient la moitié de la place. */
+export const clean = (key: string): string => /^[0-9a-f]{40,}$|^(migrated|vif|appel_)/.test(key) ? '' : key.replace(/_/g, ' ');
 
 export interface MemoryContextResult {
   entries:       Array<{ content: string; category: string }>;
@@ -64,21 +46,14 @@ export async function buildMemoryContext(
       // Proximité de sens (embeddings) en plus des mots-clés — abandonnée après 1,2 s pour ne pas ralentir la réponse
       const semantic = await rankFacts(userMessage, facts, 1200);
       const sim = new Map(semantic?.map(r => [r.item.id, r.score]) ?? []);
-      const scored = facts
-        .map((f: MemoryFact) => {
-          const s = sim.get(f.id) ?? 0;
-          return { fact: f, score: scoreMemoryFact(f, userMessage) + (s > 0.25 ? s * 80 : 0) };
-        })
-        .sort((a, b) => b.score - a.score);
-
-      const entries: Array<{ content: string; category: string }> = [];
+      const scored = rankMemory(facts, userMessage, sim), best = scored[0]?.score ?? 0;
+      const entries: Array<{ content: string; category: string }> = [], seen: string[] = [];
       let usedChars = 0;
-
-      for (const { fact } of scored) {
-        const line = `[${fact.domain}] ${fact.key}: ${fact.value}`;
-        if (usedChars + line.length + 1 > maxChars) continue; // skip if over budget
-        entries.push({ content: `${fact.key}: ${fact.value}`, category: fact.domain });
-        usedChars += line.length + 1;
+      for (const { fact, score } of scored) {
+        if (entries.length >= 10 || score < best * 0.35) break;
+        const k = clean(fact.key), line = `${k ? `${k} : ` : ''}${fact.value}`.slice(0, 420), sig = flat(fact.value).slice(0, 60);
+        if (seen.includes(sig) || usedChars + line.length > maxChars) continue;
+        seen.push(sig); entries.push({ content: line, category: fact.domain }); usedChars += line.length + 1;
       }
 
       const tokenEstimate = Math.round(usedChars / CHARS_PER_TOKEN);

@@ -11,7 +11,7 @@ import { kvJson, kvPut } from './ai-util.js';
 
 export interface DevTask {
   id: string; text: string; source: 'kouider' | 'auto' | 'veille'; now: boolean;
-  status: 'todo' | 'running' | 'done' | 'failed' | 'cancelled'; at: string; done_at?: string; summary?: string;
+  status: 'attente' | 'todo' | 'running' | 'done' | 'failed' | 'cancelled'; at: string; done_at?: string; summary?: string;
   kind?: 'code' | 'undo'; from_sha?: string; to_sha?: string;   // commits du chantier (notés par l'atelier) → « annule »
 }
 const KEY = 'dev:queue';
@@ -20,12 +20,27 @@ export async function readDevQueue(): Promise<DevTask[]> { return kvJson<DevTask
 
 export async function addDevTask(text: string, source: DevTask['source'], now = false, extra: Partial<DevTask> = {}): Promise<DevTask> {
   const q = await readDevQueue();
-  const same = q.find(t => t.status === 'todo' && t.text.trim().toLowerCase() === text.trim().toLowerCase());
+  const same = q.find(t => (t.status === 'todo' || t.status === 'attente') && t.text.trim().toLowerCase() === text.trim().toLowerCase());
   if (same) return same;
-  const t: DevTask = { id: Math.random().toString(36).slice(2, 7), text: text.trim(), source, now, status: 'todo', at: new Date().toISOString(), ...extra };
+  const t: DevTask = { id: Math.random().toString(36).slice(2, 7), text: text.trim(), source, now, status: source === 'kouider' ? 'todo' : 'attente', at: new Date().toISOString(), ...extra };
   q.push(t);
   await kvPut(KEY, q.slice(-80));
   return t;
+}
+/** 30/12 : « il ne doit pas modifier son propre code sans validation ». Ce qu'il a trouvé seul attend un oui : un seul message par jour, le soir. */
+export async function jobAtelierAsk(): Promise<string> {
+  const { localNow } = await import('./morning-routine.js'), { date, hhmm } = localNow(); if (hhmm < '18:30' || hhmm >= '20:30') return '';
+  const l = (await readDevQueue()).filter(t => t.status === 'attente').slice(-3); if (!l.length || await kvJson<string>('dev:ask', '') === date) return '';
+  const { tg } = await import('./ai-util.js'); await kvPut('dev:ask', date);
+  await tg(`🛠️ J'ai repéré ${l.length > 1 ? 'des choses' : 'une chose'} à réparer chez moi. Je n'y touche pas sans ton oui :\n\n${l.map(t => `• ${t.text.slice(0, 220)}\n  « oui atelier ${t.id} » ou « non atelier ${t.id} »`).join('\n\n')}`); return `${l.length} demandé(s)`;
+}
+/** « oui atelier abc12 » : lu directement, sans passer par le cerveau. */
+export const parseAtelier = (raw: string): { ok: boolean; id: string } | null => { const m = /^\s*(oui|ok|non)\s+(?:l['’]\s*)?atelier\s+(?:n°\s*)?([a-z0-9]{4,6})\s*[.!]?\s*$/i.exec(raw); return m ? { ok: m[1]!.toLowerCase() !== 'non', id: m[2]!.toLowerCase() } : null; };
+export async function answerAtelier(a: { ok: boolean; id: string }): Promise<string> {
+  const q = await readDevQueue(), t = q.find(x => x.id === a.id && x.status === 'attente'); if (!t) return `Je n'ai plus rien en attente au numéro ${a.id}.`;
+  t.status = a.ok ? 'todo' : 'cancelled'; await kvPut(KEY, q);
+  if (!a.ok) return `D'accord, je n'y touche pas : ${t.text.slice(0, 100)}`;
+  return (await atelierOff()) ? `Noté. ${OFF_NOTE[0]!.toUpperCase()}${OFF_NOTE.slice(1)} : je le ferai dès qu'il reprend.` : `C'est validé, je m'en occupe cette nuit : ${t.text.slice(0, 100)}`;
 }
 
 /** 09/11 — l'atelier se met en pause tout seul quand il n'y a plus d'abonnement Claude Code (scripts/night-dev.mjs, app_kv dev:atelier_off).
@@ -49,10 +64,10 @@ export async function selfDevTool(input: Record<string, unknown>): Promise<strin
       : `🛠️ Noté (n° ${t.id}) : je le code cette nuit pendant que tu dors, je teste, je mets en ligne, et tu as le rapport au réveil. Dis « fais-le maintenant » si c'est pressé.`;
   }
   if (action === 'list') {
-    const open = q.filter(t => t.status === 'todo' || t.status === 'running');
+    const open = q.filter(t => ['attente', 'todo', 'running'].includes(t.status));
     const off = await atelierOff();
     if (off) return open.length ? `📝 En attente (${OFF_NOTE} depuis le ${off.since.slice(8, 10)}/${off.since.slice(5, 7)}) :\n${open.map(t => `• ${label(t)}`).join('\n')}\nRien n'est perdu : je reprends dès qu'un abonnement revient.` : `Rien en attente. À savoir : ${OFF_NOTE}.`;
-    return open.length ? `🛠️ À coder :\n${open.map(t => `• ${label(t)}${t.status === 'running' ? ' (en cours)' : t.now ? ' (maintenant)' : ' (cette nuit)'}`).join('\n')}` : 'Rien en attente de code.';
+    return open.length ? `🛠️ À coder :\n${open.map(t => `• ${label(t)}${t.status === 'attente' ? ` (attend ton oui : « oui atelier ${t.id} »)` : t.status === 'running' ? ' (en cours)' : t.now ? ' (maintenant)' : ' (cette nuit)'}`).join('\n')}` : 'Rien en attente de code.';
   }
   if (action === 'report') {
     const done = q.filter(t => t.status === 'done' || t.status === 'failed').slice(-8);
@@ -60,9 +75,9 @@ export async function selfDevTool(input: Record<string, unknown>): Promise<strin
   }
   if (action === 'now' || action === 'cancel') {
     const id = String(input['id'] ?? '').trim();
-    const t = q.find(x => x.id === id && x.status === 'todo') ?? (action === 'now' && !id ? q.filter(x => x.status === 'todo').pop() : undefined);
+    const t = q.find(x => x.id === id && (x.status === 'todo' || x.status === 'attente')) ?? (action === 'now' && !id ? q.filter(x => x.status === 'todo').pop() : undefined);
     if (!t) return `❌ Pas de tâche en attente ${id ? `n° ${id}` : ''}.`;
-    if (action === 'cancel') t.status = 'cancelled'; else t.now = true;
+    if (action === 'cancel') t.status = 'cancelled'; else { t.now = true; t.status = 'todo'; }
     await kvPut(KEY, q);
     return action === 'cancel' ? `🗑️ Annulé : ${t.text.slice(0, 100)}` : `🛠️ Je m'y mets tout de suite : ${t.text.slice(0, 100)}`;
   }
@@ -85,7 +100,7 @@ export const WEEKLY_WATCH = 'VEILLE HEBDO : cherche ce qui est sorti cette semai
   + 'sur GitHub (agents IA open source : Hermes Agent de Nous Research, OpenClaw, et les autres agents personnels/assistants qui montent), '
   + 'et dans les assistants vocaux. Compare avec ce que Dzaryx sait déjà faire (grep avant de proposer). Choisis au maximum 3 nouveautés '
   + 'VRAIMENT utiles à Kouider (FIK location à Oran, FIK Sites, sa vie perso, appels/vocal), jamais une idée qu\'il a déjà refusée (mémoire), '
-  + 'implémente-les proprement, teste, mets en ligne. Dans le rapport : ce que tu as ajouté, comment s\'en servir en une phrase, et les autres idées repérées mais pas faites.';
+  + 'NE CODE RIEN et ne mets rien en ligne : décris seulement chaque idée, ce qu\'elle changerait pour lui et son coût. Il choisira.';
 
 /** GRAND MÉNAGE (1er du mois) : outils toujours chargés jamais utilisés en 30 jours → proposés au rangement (pas supprimés :
  *  sortis des outils toujours chargés, ils restent trouvables par la recherche d'outils). Moins d'hésitation, moins de jetons. */

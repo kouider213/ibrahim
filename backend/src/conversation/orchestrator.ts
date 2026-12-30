@@ -310,6 +310,15 @@ async function processMessageInner(
     _io?.emit(SOCKET_EVENTS.STATUS, { status: 'idle', sessionId });
     return { text: done, status: 'done' };
   }
+  // 🛠️ « oui atelier abc12 » : son accord avant toute modification du code
+  const work = actorUserId === 'kouider' && !sandbox ? (await import('../integrations/self-dev.js')).parseAtelier(userMessage) : null;
+  if (work) {
+    const done = await (await import('../integrations/self-dev.js')).answerAtelier(work).catch(e => `❌ échec : ${e instanceof Error ? e.message : e}`);
+    _io?.emit(SOCKET_EVENTS.TEXT_COMPLETE, { sessionId, text: done });
+    saveConversationTurn(sessionId, 'assistant', done).catch(() => {});
+    _io?.emit(SOCKET_EVENTS.STATUS, { status: 'idle', sessionId });
+    return { text: done, status: 'done' };
+  }
   // 😴 SOMMEIL par message (04/11) : « bonne nuit » le soir = coucher, 1er message du matin = réveil → nuit calculée
   if (actorUserId === 'kouider' && !sandbox) {
     const sleepReply = await (await import('../integrations/sleep-phone.js')).sleepFromMessage(userMessage).catch(() => null);
