@@ -102,7 +102,7 @@ export async function analyseVie() {
     dep('snus1', '🟢', 'snus', 'Tu vends 1 pièce de plus par jour de vente', marge * sellDays, 1);
     dep('snus3', '🟢', 'snus', 'Tu vends 3 pièces de plus par jour (un client fidèle de plus)', marge * sellDays * 3, 2);
   }
-  if (s.discount > 0) dep('ristourne', '🏷️', 'snus', `Tu arrêtes les prix à 5 € sauf gros lots (ce mois : ${eur(s.discount)} donnés)`, s.discount, 1);
+  if (s.discount > 0) dep('ristourne', '🏷️', 'snus', `Tu arrêtes les prix fidèles sauf gros lots (ce mois : ${eur(s.discount)} donnés)`, s.discount, 1);
   dep('dep100', '✂️', 'argent', 'Tu coupes 100 € de dépenses par mois', 100, 1);
   dep('dep250', '✂️', 'argent', 'Tu coupes 250 € par mois (courses en gros, abonnements, extras)', 250, 2);
   dep('hs', '⏱️', 'argent', 'Tu fais 1 dimanche d\'heures sup de plus par mois', 150, 2);

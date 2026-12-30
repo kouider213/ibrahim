@@ -198,6 +198,15 @@ router.post('/life/action', async (req, res) => {
     res.json({ message, overview: await m.lifeOverview() });
   } catch (e) { fail(res, e); }
 });
+// NOUVEL HOMME 2027 (30/12) : page COACH › 2027 et carte FORME
+router.get('/prime', async (req, res) => { try { res.json(await import('../../integrations/prime.js').then(m => m.primeView(req.query['fresh'] === '1'))); } catch (e) { fail(res, e); } });
+router.post('/prime', async (req, res) => {
+  try {
+    const m = await import('../../integrations/prime.js'), b = (req.body ?? {}) as { detail?: string; on?: boolean; depart?: string };
+    const message = b.depart ? await m.setDepart(b.depart) : b.detail ? (await m.detailDone(b.detail, b.on !== false), '') : '';
+    res.json({ message, view: await m.primeView(true) });
+  } catch (e) { fail(res, e); }
+});
 // GRAND COACH : texte du jour, 3 actions, défi, piliers + toutes ses options (page COACH › Grand Coach)
 router.get('/coach', async (_req, res) => {
   try { res.json(await import('../../integrations/grand-coach.js').then(m => m.grandCoachOverview())); } catch (e) { fail(res, e); }

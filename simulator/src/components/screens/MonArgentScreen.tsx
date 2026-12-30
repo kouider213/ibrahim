@@ -19,6 +19,7 @@ import { firstLoad, useLive } from '../ui/live.ts';
 interface Part { id: string; amount: number }
 interface Src { id: string; label: string; amount: number }
 export interface MonArgent {
+  prix?: Prix;
   balances: { compte: number; cash: number; aRecuperer?: number; total: number; compteAt: string | null; cashAt: string | null };
   today: { total: number; bySource: Src[]; day?: DayMoney }; week: { total: number };
   month: { total: number; prev: number; pace: number; bySource: Src[]; depenses: number }; year: { total: number; bySource: Src[] };
@@ -52,7 +53,10 @@ type DayMoney = { date: string; ventes: number; pris: number; net: number; last:
   lines: Array<{ key: string; at: number; time: string | null; kind: 'vente' | 'prise' | 'correction'; label: string; amount: number }> };
 const SRC_NAME: Record<string, string> = { fik: 'FIK', snus: 'Snus', appartement: 'Appart', 'vente-voiture': 'Voiture', service: 'Services', autre: 'Autre', cash: 'Cash' };
 const dm = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
-export const snusPrice = (qty: number, tarif: string) => { const unit = tarif === 'cinq' ? 5 : tarif === 'lot' ? (qty >= 10 ? 5 : 6) : 6; return { unit, amount: qty * unit }; };
+// 30/12 : les prix viennent du serveur (réglables), jamais écrits dans l'app
+export type Prix = { normal: number; low: number; lotQty: number };
+export const PRIX0: Prix = { normal: 6, low: 5, lotQty: 10 };
+export const snusPrice = (qty: number, tarif: string, p: Prix = PRIX0) => { const unit = tarif === 'cinq' || (tarif === 'lot' && qty >= p.lotQty) ? p.low : p.normal; return { unit, amount: qty * unit }; };
 export const addSnus = (qty: number, tarif: string, pid?: string) => apiFetch<{ message: string; overview: MonArgent }>('/api/mon-argent/add', { method: 'POST', body: JSON.stringify({ cat: 'snus', qty, tarif, ...(pid ? { pid } : {}) }) });
 
 const heroChip = { fontSize: 12, fontWeight: 600, color: '#fff', background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.12)', padding: '6px 11px', borderRadius: 99, cursor: 'pointer', fontFamily: T.font } as const;
@@ -124,10 +128,11 @@ export default function MonArgentScreen() {
   // 12/12 Kouider : « j'ai vendu 20 snus hier, je les ai notés ce matin et c'est compté pour aujourd'hui » → choisir le jour de la vente
   const [forDay, setForDay] = useState<'today' | 'hier'>('today');
   const yesterday = (() => { const t = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Brussels' }).format(new Date()); const d = new Date(`${t}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); })();
+  const prix = o?.prix ?? PRIX0;
   const sell = (body: { qty: number; tarif?: string; total?: number }, done: () => void) => {
     const name = who.trim();
     if (credit && name) {
-      const amount = body.total ?? snusPrice(body.qty, body.tarif ?? 'normal').amount;
+      const amount = body.total ?? snusPrice(body.qty, body.tarif ?? 'normal', prix).amount;
       setBusy(true);
       void apiFetch<{ message: string; overview: StockOv }>('/api/mon-argent/stock/credit', { method: 'POST', body: JSON.stringify({ client: name, pid, qty: body.qty, amount }) })
         .then(async r => { setStock(r.overview); await load(); done(); setWho(''); setCredit(false); flash(r.message.split('\n')[0]!.slice(0, 90)); })
@@ -139,8 +144,8 @@ export default function MonArgentScreen() {
   };
   const saveSnus = () => qty > 0 && sell({ qty, tarif }, () => setQty(0));
   const quickTen = (tarif: 'lot' | 'six') => sell({ qty: 10, tarif }, () => setQty(0));
-  const quickOne = (unit: 5 | 6) => sell({ qty: 1, tarif: unit === 5 ? 'cinq' : 'six' }, () => {});
-  const preview = qty > 0 ? snusPrice(qty, tarif) : null;
+  const quickOne = (tarif: 'cinq' | 'six') => sell({ qty: 1, tarif }, () => {});
+  const preview = qty > 0 ? snusPrice(qty, tarif, prix) : null;
   // 29/11 : le bouton « Valider la vente » apparaît sous les +N — on le ramène au milieu de l'écran (sinon caché sous la barre du bas)
   const valRef = useRef<HTMLDivElement>(null);
   useEffect(() => { if (qty > 0) valRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, [qty > 0]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -294,7 +299,7 @@ export default function MonArgentScreen() {
 
             <div style={{ textAlign: 'center', padding: '6px 0 14px' }}>
               <div className="dz-num" style={{ fontFamily: T.display, fontSize: 54, fontWeight: 600, letterSpacing: '-0.06em', lineHeight: 1, color: qty ? T.text : T.faint }}>{qty}</div>
-              <div style={{ fontSize: 13, color: T.muted, marginTop: 6 }}>{preview ? <>pièce{qty > 1 ? 's' : ''} · {qty} × {preview.unit} € = <b className="dz-num" style={{ color: T.text, fontWeight: 600 }}>{fm(preview.amount)}</b>{tarif === 'lot' && qty < 10 ? ' (lot dès 10)' : ''}</> : 'pièce à enregistrer'}</div>
+              <div style={{ fontSize: 13, color: T.muted, marginTop: 6 }}>{preview ? <>pièce{qty > 1 ? 's' : ''} · {qty} × {preview.unit} € = <b className="dz-num" style={{ color: T.text, fontWeight: 600 }}>{fm(preview.amount)}</b>{tarif === 'lot' && qty < prix.lotQty ? ` (lot dès ${prix.lotQty})` : ''}</> : 'pièce à enregistrer'}</div>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', gap: 8 }}>
               {[1, 2, 5, 10].map(n => (
@@ -314,8 +319,8 @@ export default function MonArgentScreen() {
           </Panel>
 
           <List title="Vente express · enregistrée tout de suite">
-            {([6, 5] as const).map(u => <Item key={`1-${u}`} icon="plus" color={T.ok} title={`1 pièce à ${u} €`} sub={u === 6 ? 'Prix normal' : 'Prix lot'} value={fm(u)} onClick={() => { if (!busy) quickOne(u); }} />)}
-            {([['lot', 50], ['six', 60]] as const).map(([t, eur]) => <Item key={t} icon="layers" color={T.ok} title={`10 pièces à ${eur} €`} sub={t === 'lot' ? 'Prix lot' : 'Client à 6 €'} value={fm(eur)} onClick={() => { if (!busy) quickTen(t); }} />)}
+            {([['six', prix.normal], ['cinq', prix.low]] as const).map(([u, eur]) => <Item key={`1-${u}`} icon="plus" color={T.ok} title={`1 pièce à ${eur} €`} sub={u === 'six' ? 'Prix normal' : 'Prix fidèle'} value={fm(eur)} onClick={() => { if (!busy) quickOne(u); }} />)}
+            {([['lot', 10 * prix.low], ['six', 10 * prix.normal]] as const).map(([t, eur]) => <Item key={t} icon="layers" color={T.ok} title={`10 pièces à ${eur} €`} sub={t === 'lot' ? 'Prix lot' : 'Prix normal'} value={fm(eur)} onClick={() => { if (!busy) quickTen(t); }} />)}
           </List>
 
           <List title="Stock" right={<LinkBtn color={T.accent} onClick={() => go('stocksnus')}>Stock & commandes <Icon name="chevronRight" size={13} stroke={2.4} /></LinkBtn>}>

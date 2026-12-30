@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { weighMsg, forme, errText, compressImage, type Overview, type Photo, type Analysis, vibrate } from './api.ts';
+import { weighMsg, get, postJson, forme, errText, compressImage, type Overview, type Photo, type Analysis, vibrate } from './api.ts';
 import { F, Title, Section, card, darkCard, btn, darkBtn, ghostBtn, Sheet, Spinner, LineChart, Ring, Stat, input, Chip, Seg, useStored, More } from './ui.tsx';
 import { beep } from './Sport.tsx';
 import Insights from './Insights.tsx';
 import { GoalsCard } from './Goals.tsx';
+import Prime, { type PrimeView } from '../components/Prime.tsx';
 import { Ico } from '../components/ui/Icon.tsx';
 import { MeasureLine } from './WeekCharts.tsx';
 import WeighIns from './WeighIns.tsx';
@@ -171,6 +172,9 @@ function Camera({ ghost, onShot, onClose }: { ghost: string | null; onShot: (dat
   );
 }
 
+// 30/12 : le même cap que la page COACH de Dzaryx (départ, étape, ce qui compte maintenant)
+const PRIME_API = { load: () => get<PrimeView>('/api/jarvis/prime'), send: (b: object) => postJson<{ message: string; view: PrimeView }>('/api/jarvis/prime', b) };
+const PRIME_SKIN = { ink: F.ink, muted: F.muted, line: F.line, tile: F.tile, accent: F.accent, ok: F.green, warn: F.gold, font: F.sans, card };
 export default function BodyScreen({ o, onO, toast }: { o: Overview; onO: (o: Overview) => void; toast: (t: string) => void }) {
   // 17/12 : 9 écrans à faire défiler → 3 vues (Objectif / Photos / Records). Les autres profils gardent la page entière.
   const me = o.uid === 'kouider';
@@ -233,6 +237,7 @@ export default function BodyScreen({ o, onO, toast }: { o: Overview; onO: (o: Ov
       {me && <div style={{ marginTop: -4, marginBottom: 14 }}><Seg value={tab} onChange={setTab} items={[['objectif', 'Objectif'], ['photos', 'Photos'], ['records', 'Records']]} /></div>}
       {me && <YearCard toast={toast} />}
       {show('objectif') && <>
+      {me && <div style={{ marginBottom: 12 }}><Prime lite api={PRIME_API} s={PRIME_SKIN} toast={toast} /></div>}
       <div style={{ marginTop: me ? 0 : -6, marginBottom: 12 }}><GoalsCard toast={toast} /></div>
       <div style={{ display: 'flex', gap: 8 }}>
         <Stat v={`${cur}`.replace('.', ',')} l="kg aujourd'hui" />

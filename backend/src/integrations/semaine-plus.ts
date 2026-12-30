@@ -128,6 +128,21 @@ function valueOf(f: Facts, key: string): number | null {
 const met = (t: Target, v: number | null) => v != null && (t.dir === 'min' ? v >= t.target : v <= t.target);
 const show = (t: Target, v: number | null) => v == null ? '—' : t.unit === 'pas' ? `${v.toLocaleString('fr-FR')}` : t.unit === 'h' ? `${String(v).replace('.', ',')} h` : t.unit === '%' ? `${v} %` : `${v}`;
 
+/** 30/12 : la semaine EN COURS, objectif par objectif (page « Nouvel homme 2027 », FORME, cerveaux) : mêmes chiffres que le message du dimanche. */
+export interface BoardRow { key: string; label: string; value: number | null; target: number; unit: string; dir: Dir; state: 'ok' | 'possible' | 'manque' | 'inconnu'; shown: string; goal: string }
+export async function weekBoard(): Promise<{ rows: BoardRow[]; met: number; of: number; daysLeft: number; history: Array<{ week: string; met: number; of: number }>; oneThing: string }> {
+  const today = localNow().date, mon = mondayOf(today), left = 6 - (wdOf(today) + 6) % 7;
+  const [plan, f, ...old] = await Promise.all([kvJson<WeekPlan | null>(PLAN_KEY(mon), null), measure(mon, today), ...Array.from({ length: 8 }, (_, i) => kvJson<WeekPlan | null>(PLAN_KEY(addDays(mon, -7 * (8 - i))), null))]);
+  const targets = (plan?.targets ?? await nextTargets(f)).filter(t => !t.key.startsWith('lib_'));   // le programme privé a sa page, pas ici
+  const rows = targets.map(t => {
+    const v = valueOf(f, t.key), cumul = ['j', 'séances', 'pesées'].includes(t.unit);
+    const ok = t.dir === 'max' ? met(t, v) && left === 0 : met(t, v), possible = v != null && (t.dir === 'max' ? v <= t.target : cumul && v + left >= t.target);
+    return { key: t.key, label: t.label.replace(/^[^\p{L}]+/u, ''), value: v, target: t.target, unit: t.unit, dir: t.dir, state: (v == null ? 'inconnu' : ok ? 'ok' : possible ? 'possible' : 'manque') as BoardRow['state'], shown: show(t, v), goal: show(t, t.target) };
+  });
+  return { rows, met: rows.filter(r => r.state === 'ok').length, of: rows.length, daysLeft: left, history: old.filter((p): p is WeekPlan => !!p?.score?.of).map(p => ({ week: p.week, met: p.score!.met, of: p.score!.of })),
+    oneThing: (plan?.actions.match(/🎯[^\n]*/)?.[0] ?? '').replace(/^🎯\s*LA chose de la semaine\s*:\s*/i, '').replace(/\*\*/g, '') };
+}
+
 /** Objectifs de la semaine qui vient : un cran mieux que celle qui finit (calculé par le code, jamais par l'IA). */
 async function nextTargets(f: Facts): Promise<Target[]> {
   const t: Target[] = [];
@@ -148,12 +163,16 @@ async function nextTargets(f: Facts): Promise<Target[]> {
   }
   t.push({ key: 'famille', label: '👨‍👩‍👦 Jours avec un vrai moment famille', target: Math.min(7, Math.max(4, f.esprit.famille + 1)), unit: 'j', dir: 'min', last: f.esprit.days ? f.esprit.famille : null });
   const b3 = valueOf(f, 'big3');
+  // 30/12 « Nouvel homme 2027 » : chaque étape a son niveau à atteindre ; on monte jusque-là, sans jamais demander l'impossible (SLEEP_LIMITS)
+  const cap = await import('./prime.js').then(m => m.phaseGoals()).catch(() => ({} as Record<string, number>));
+  for (const x of t) { const c = cap[x.key]; if (c != null) x.target = x.dir === 'min' ? Math.min(x.target, c) : Math.max(x.target, c); }
   t.push({ key: 'big3', label: '💼 Actions business du jour faites', target: Math.min(100, Math.max(60, (b3 ?? 50) + 10)), unit: '%', dir: 'min', last: b3 });
   return t;
 }
 
 /** Bilan de la semaine qui finit face au programme posé le dimanche d'avant. */
 function verdict(plan: WeekPlan | null, f: Facts): { lines: string[]; met: number; of: number } {
+  if (plan && !f.lib) plan = { ...plan, targets: plan.targets.filter(t => !t.key.startsWith('lib_')) };   // programme privé terminé : plus de « ❔ »
   if (!plan?.targets.length) return { lines: [], met: 0, of: 0 };
   const lines = plan.targets.map(t => { const v = valueOf(f, t.key); return `${met(t, v) ? '✅' : v == null ? '❔' : '❌'} ${t.label} : ${show(t, v)} (objectif ${t.dir === 'min' ? '≥' : '≤'} ${show(t, t.target)})`; });
   const known = plan.targets.filter(t => valueOf(f, t.key) != null);
@@ -201,8 +220,8 @@ export async function buildWeekPlan(send = true): Promise<string> {
     `Objectifs de la semaine prochaine (déjà fixés, ne les change pas) :\n${targets.map(t => `- ${t.label} : ${t.dir === 'min' ? 'au moins' : 'au plus'} ${show(t, t.target)}`).join('\n')}`,
     week,
     `Règles fixes : sa famille (sa femme et son fils Ibrahim, 1 an et demi) passe avant tout ; au travail il n'a JAMAIS de pause ; lundi = pas d'appels ; pas de jambes à la salle (abdos + cardio) sauf s'il le demande ; ${assoc} ; le programme Liberté reste privé ; Dzaryx ne propose jamais d'augmenter les prises.`,
-    `Écris en français très simple, tutoiement, sans jargon, sans citation. Pour chaque partie, 2 actions CONCRÈTES maximum, chacune avec un JOUR précis où il est libre et pourquoi (le chiffre de cette semaine qui la justifie). Parties, dans cet ordre, avec ces titres exacts :`,
-    `🕊️ LIBERTÉ\n💪 SANTÉ & FORME\n💼 BUSINESS FIK\n👨‍👩‍👦 FAMILLE\n💰 ARGENT`,
+    `Écris en français très simple, tutoiement, sans jargon, sans citation. ${f.lib ? '' : 'Ne parle pas du programme Liberté : il est terminé. '}Pour chaque partie, 2 actions CONCRÈTES maximum, chacune avec un JOUR précis où il est libre et pourquoi (le chiffre de cette semaine qui la justifie). Parties, dans cet ordre, avec ces titres exacts :`,
+    `${f.lib ? '🕊️ LIBERTÉ\n' : ''}💪 SANTÉ & FORME\n💼 BUSINESS FIK\n👨‍👩‍👦 FAMILLE\n💰 ARGENT`,
     `Termine par une ligne « 🎯 LA chose de la semaine : … » = l'action qui changera le plus de choses. N'invente aucun chiffre. 1500 caractères maximum.`,
   ].filter(Boolean).join('\n\n'), { max: 900, emergency: 'chat' }).catch(() => '');
 
@@ -232,6 +251,8 @@ export async function buildWeekPlan(send = true): Promise<string> {
     '§',
     actions.trim() || '🗒️ Les actions détaillées n\'ont pas pu être écrites ce soir (IA indisponible) : demande-moi « mon programme de la semaine » demain.',
     '§',
+    await import('./prime.js').then(m => m.primeSunday(nextMon)).catch(() => ''),
+    '§',
     '📍 Jeudi 13h30 je te fais le point de mi-semaine.',
   ].filter(Boolean).map(l => l === '§' ? '' : l).join('\n').replace(/\n{3,}/g, '\n\n');
 
@@ -249,7 +270,7 @@ export async function midWeek(send = true): Promise<string> {
   if (!plan?.targets.length) return '';
   const f = await measure(mon, addDays(today, -1));
   const daysGone = Math.max(1, (wdOf(today) + 6) % 7), left = 7 - daysGone;
-  const lines = plan.targets.map(t => {
+  const lines = plan.targets.filter(t => f.lib || !t.key.startsWith('lib_')).map(t => {
     const v = valueOf(f, t.key);
     // objectifs « en jours / séances » : on compare au rythme attendu ; moyennes et % : on compare direct
     const cumul = t.unit === 'j' || t.unit === 'séances' || t.unit === 'pesées';
@@ -276,6 +297,9 @@ export async function weekPlanText(): Promise<string> {
 /** Outil ma_semaine. */
 export async function semaineTool(input: Record<string, unknown>): Promise<string> {
   const a = String(input['action'] ?? 'voir');
+  if (a === 'conseils') return (await import('./conseiller.js')).conseilsText();
+  if (a === 'nouvel_homme') return (await import('./prime.js')).primeText();
+  if (a === 'date_depart') return (await import('./prime.js')).setDepart(String(input['date'] ?? ''));
   if (a === 'annee') return (await import('./annee.js')).monAnnee(Number(input['an']) || undefined);
   if (a === 'refaire') { cache = null; return buildWeekPlan(true); }
   if (a === 'point') return (await midWeek(false)) || 'Pas encore de programme cette semaine : dis « refais mon programme de la semaine ».';

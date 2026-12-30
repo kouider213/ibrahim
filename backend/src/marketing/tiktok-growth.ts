@@ -354,6 +354,7 @@ export async function growthContext(): Promise<string> {
     a.formats?.length ? `• Formats tendance à adapter (mécanique, jamais copie) : ${a.formats.slice(0, 4).map(fmtName).join(' ; ')}` : '',
     (m => m.length ? `• Ce qui fait le plus de vues sur les réseaux en ce moment : ${m.slice(0, 3).map(mechText).join(' ; ')}. Reprends la mécanique, jamais le texte.` : '')(rankMechanics(seenOf(g))),
     ...(await pubResults().then(l => l.length ? [`• RÉSULTATS DE NOS DERNIÈRES PUBS (apprends-en : refais ce qui a marché, change ce qui a raté) :\n${l.slice(0, 8).map(x => `  - « ${x.title} » (angle ${x.angle ?? '?'}, hook « ${x.hook ?? '?'} », ${Math.round((x.duration ?? 0) / 1000)} s) : ${x.d7 ?? x.plays} vues${x.d7 ? ' en 7 j' : ' en 24 h'}, ${x.ratio} % de la médiane, ${x.saves} enregistr., ${x.shares} partages — leçon : ${x.lesson}`).join('\n')}`] : [], () => [])),
+    await import('../integrations/conseiller.js').then(m => m.fikFacts()).then(f => f ? `• ${f} Dans la pub : l'âge minimum se dit tôt, et réponds à une de ces questions.` : '').catch(() => ''),
   ].filter(Boolean).join('\n');
 }
 

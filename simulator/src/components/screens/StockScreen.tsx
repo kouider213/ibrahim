@@ -19,6 +19,7 @@ export interface Prod { id: string; brand: string; name: string; points?: number
 interface Order { id: string; d: string; lines: Array<{ pid: string; qty: number; unit: number }>; shipping?: number; taxes?: number; total?: number; pieces: number; route?: boolean }
 interface ScanLine { produit: string; qty: string; total: string }
 export interface StockOv {
+  prix?: { normal: number; low: number };
   products: Prod[]; unassigned: number; counted: string | null; totalStock: number | null; orders: Order[];
   value: { cost: number; sale: number; route: number }; avgSale: number;
   ecart: { d: string; pieces: number; eur: number; lines: Array<{ pid: string; label: string; diff: number; eur: number }> } | null;
@@ -370,7 +371,7 @@ export default function StockScreen() {
           </Field>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 6 }}>
             <Field label="Pièces"><input inputMode="numeric" value={pre.qty} onChange={e => setPre(v => ({ ...v, qty: e.target.value.replace(/\D/g, '') }))} style={inputStyle} /></Field>
-            <Field label="Prix total"><input inputMode="decimal" value={pre.amount} placeholder={pre.qty ? `${Number(pre.qty) * 6} €` : '6 €/pièce'} onChange={e => setPre(v => ({ ...v, amount: e.target.value.replace(',', '.') }))} style={inputStyle} /></Field>
+            <Field label="Prix total"><input inputMode="decimal" value={pre.amount} placeholder={pre.qty ? `${Number(pre.qty) * (o?.prix?.normal ?? 6)} €` : `${o?.prix?.normal ?? 6} €/pièce`} onChange={e => setPre(v => ({ ...v, amount: e.target.value.replace(',', '.') }))} style={inputStyle} /></Field>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 10, padding: '4px 2px' }}>
             <span style={{ flex: 1, fontSize: 14.5, fontWeight: 500 }}>Il a déjà payé<div style={{ fontSize: 12, color: T.muted, fontWeight: 400 }}>L'argent entre dans ton cash et l'argent du jour</div></span>

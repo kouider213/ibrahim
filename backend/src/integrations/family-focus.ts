@@ -47,7 +47,7 @@ async function punishedUntil(): Promise<number | null> {
   try {
     const lib = await import('./liberte.js');
     const s = await lib.getLib();
-    if (!s?.active) return null;
+    if (!s?.active || s.finishedAt) return null;
     const today = localNow().date, allowed = lib.allowedOn(s, today), log = await lib.readLibLog();
     if (lib.takenOn(log, today) <= allowed) return null;
     // heure de la prise qui a fait passer au-dessus de la limite

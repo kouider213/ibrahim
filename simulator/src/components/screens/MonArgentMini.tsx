@@ -4,9 +4,9 @@ import { apiFetch } from '../../services/api.ts';
 import { T, tone, money, inputStyle } from '../ui/Kit.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { Ic } from '../ui/Pro.tsx';
-import { addSnus, snusPrice, CASH_SHORTCUTS, DEP_ICON, type MonArgent } from './MonArgentScreen.tsx';
+import { addSnus, snusPrice, PRIX0, CASH_SHORTCUTS, DEP_ICON, type MonArgent } from './MonArgentScreen.tsx';
 
-// Carte « Mon argent » de la page Aujourd'hui (27/11) : total du jour, snus du jour, +1 / +5 / +10 pièces au prix normal (6 €), 1 à 6 € / 1 à 5 € en un appui.
+// Carte « Mon argent » de la page Aujourd'hui (27/11) : total du jour, snus du jour, +1 / +5 / +10 pièces au prix normal, 1 au prix normal ou fidèle en un appui.
 // Privée : si le serveur refuse (autre compte que Kouider), la carte ne s'affiche pas.
 const go = (p: string) => window.dispatchEvent(new CustomEvent('dz:go', { detail: p }));
 
@@ -26,13 +26,13 @@ export function MonArgentMini({ o, setO }: { o: MonArgent | null; setO: (v: MonA
     catch { setMsg('Erreur, réessaie'); }
     finally { setBusy(false); }
   };
-  const one = async (u: 5 | 6) => {
+  const one = async (u: 'cinq' | 'six') => {
     setBusy(true);
-    try { const r = await addSnus(1, u === 5 ? 'cinq' : 'six', localStorage.getItem('dz:argent:pid') || undefined); setO(r.overview); setMsg(`✅ ${r.message}`); setTimeout(() => setMsg(''), 2200); }
+    try { const r = await addSnus(1, u, localStorage.getItem('dz:argent:pid') || undefined); setO(r.overview); setMsg(`✅ ${r.message}`); setTimeout(() => setMsg(''), 2200); }
     catch { setMsg('Erreur, réessaie'); }
     finally { setBusy(false); }
   };
-  const p = qty ? snusPrice(qty, 'normal') : null;
+  const p = qty ? snusPrice(qty, 'normal', o.prix) : null;
   // 27/11 soir (Kouider : « pourquoi ici 99 € au lieu de 79 € ») : l'argent du jour = ventes − ce qu'il a pris dessus, comme MON ARGENT
   const day = o.today.day;
   const net = o.today.total - (day?.pris ?? 0);
@@ -74,7 +74,7 @@ export function MonArgentMini({ o, setO }: { o: MonArgent | null; setO: (v: MonA
       {!free && <>
         <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
           {[1, 5, 10].map(n => <button key={n} disabled={busy} onClick={() => setQty(q => q + n)} className="dz-num" style={tileBtn()}>+{n}</button>)}
-          {qty === 0 && ([6, 5] as const).map(u => <button key={u} disabled={busy} onClick={() => void one(u)} style={{ ...tileBtn(), fontSize: 13.5 }}>1 à {u} €</button>)}
+          {qty === 0 && ([['six', (o.prix ?? PRIX0).normal], ['cinq', (o.prix ?? PRIX0).low]] as const).map(([u, eur]) => <button key={u} disabled={busy} onClick={() => void one(u)} style={{ ...tileBtn(), fontSize: 13.5 }}>1 à {eur} €</button>)}
         </div>
         {qty > 0 && <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
           <button onClick={() => setQty(0)} style={{ ...tileBtn(), flex: '0 0 auto', padding: '0 16px', fontSize: 13.5, color: T.muted }}>Effacer</button>

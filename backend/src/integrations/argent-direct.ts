@@ -1,3 +1,4 @@
+import { prixAt, tarifFor } from './snus-prix.js';
 import { isCarCapital, stripCtx } from './strip-ctx.js';
 // ARGENT EN DIRECT (02/11/2026, Kouider : « Dzaryx invente des chiffres ; je lui dis ce que je gagne, il doit l'enregistrer,
 // savoir ce que j'ai gagné hier / aujourd'hui, quel jour je gagne le plus, et donner les VRAIS chiffres : salaire, capital 15k,
@@ -144,10 +145,10 @@ export function parseMoneyCommand(raw: string): MoneyCommand | null {
     && /\b(gagn[ée]?\w*|vendu|vente|encaiss\w*)\b/i.test(msg) && !/\b(demain|hier|semaine|mois)\b/i.test(msg)) return { zero: { date: today } };
   {
     // 27/11 : pièces de snus (l'app compte en pièces : 6 €, lot dès 10 à 5 €, ristourne 5 €)
-    const pc = msg.match(/(?:^|\s|\+)(\d{1,3})\s*pi[eè]ces?\b(?:\s*(?:de\s*)?snus)?(?:[^\d?]{0,12}?(?:à|a)\s*([56])\s*(?:€|e\b|euros?)?)?(\s*(?:en\s*)?lot)?/i);
+    const pc = msg.match(/(?:^|\s|\+)(\d{1,3})\s*pi[eè]ces?\b(?:\s*(?:de\s*)?snus)?(?:[^\d?]{0,12}?(?:à|a)\s*([4-9])\s*(?:€|e\b|euros?)?)?(\s*(?:en\s*)?lot)?/i);
     if (pc && !/\?|combien|appart|logement|maison|chambre|\bf[1-6]\b|studio|pi[eè]ces? (?:détachée|auto|moteur)/i.test(msg)) {
       const qty = Number(pc[1]);
-      if (qty >= 1 && qty <= 500) return { pieces: { qty, tarif: pc[2] === '5' ? 'cinq' : pc[2] === '6' ? 'six' : pc[3] ? 'lot' : 'normal', date: dayOf(msg, today) ?? today, ...(aliasHit(msg) ? { pid: aliasHit(msg)! } : {}), ...whoOf(msg) } };
+      if (qty >= 1 && qty <= 500) return { pieces: { qty, ...tarifFor(qty, pc[2] ? Number(pc[2]) : undefined, !!pc[3]), date: dayOf(msg, today) ?? today, ...(aliasHit(msg) ? { pid: aliasHit(msg)! } : {}), ...whoOf(msg) } };
     }
     // 12/12 : « hier j'ai vendu 20 snus » était lu 20 € → « vendu N snus » (sans €) = N PIÈCES (« snus 150 » seul reste des euros)
     const vt = msg.match(/\bvendu\s+(\d{1,3})\s+(?:snus|boites?|boîtes?|pi[eè]ces?)\s+(?:pour|à|a)\s+(\d{1,4})\s*(?:€|e\b|euros?)\s*(?:en tout|au total)?/i);
@@ -156,15 +157,15 @@ export function parseMoneyCommand(raw: string): MoneyCommand | null {
     }
     const vs = msg.match(/\bvendu\s+(\d{1,3})\s+(?:snus|boites?|boîtes?)\b(?!\s*(?:pour|à|a)\s*\d+\s*(?:€|e\b|euros?))/i);
     if (vs && !/\?|combien|€|euros?\b/i.test(msg)) {
-      const qty = Number(vs[1]); const at = msg.match(/(?:à|a)\s*([56])\s*(?:€|e\b|euros?)?/i);
-      if (qty >= 1 && qty <= 300) return { pieces: { qty, tarif: at?.[1] === '5' ? 'cinq' : at?.[1] === '6' ? 'six' : /\blot\b/i.test(msg) ? 'lot' : 'normal', date: dayOf(msg, today) ?? today, ...(aliasHit(msg) ? { pid: aliasHit(msg)! } : {}), ...whoOf(msg) } };
+      const qty = Number(vs[1]); const at = msg.match(/(?:à|a)\s*([4-9])\s*(?:€|e\b|euros?)?/i);
+      if (qty >= 1 && qty <= 300) return { pieces: { qty, ...tarifFor(qty, at ? Number(at[1]) : undefined, /\blot\b/i.test(msg)), date: dayOf(msg, today) ?? today, ...(aliasHit(msg) ? { pid: aliasHit(msg)! } : {}), ...whoOf(msg) } };
     }
     // « 3 <modèle> », « hier 2 <modèle> à 5 » : un nombre + un produit de SON catalogue (privé) = des pièces de ce produit
     const pid = !/\?|combien/i.test(msg) ? aliasHit(msg) : null;
     const nq = pid ? msg.match(/(?:^|\s|\+)(\d{1,3})\s+(?![\d])/) : null;
     if (pid && nq) {
-      const qty = Number(nq[1]); const at = msg.match(/(?:à|a)\s*([56])\s*(?:€|e\b|euros?)?\s*$/i);
-      if (qty >= 1 && qty <= 500) return { pieces: { qty, tarif: at?.[1] === '5' ? 'cinq' : at?.[1] === '6' ? 'six' : /\blot\b/i.test(msg) ? 'lot' : 'normal', date: dayOf(msg, today) ?? today, pid, ...whoOf(msg) } };
+      const qty = Number(nq[1]); const at = msg.match(/(?:à|a)\s*([4-9])\s*(?:€|e\b|euros?)?\s*$/i);
+      if (qty >= 1 && qty <= 500) return { pieces: { qty, ...tarifFor(qty, at ? Number(at[1]) : undefined, /\blot\b/i.test(msg)), date: dayOf(msg, today) ?? today, pid, ...whoOf(msg) } };
     }
   }
   {
@@ -313,11 +314,11 @@ export async function stockValueText(): Promise<string> {
   const rows = (so?.products ?? []).filter(p => (p.stock ?? 0) > 0);
   if (!so?.counted || !rows.length) return '📦 Ton stock n\'est pas compté. Ouvre MON ARGENT › Stock › « Compter mon stock », puis redemande-moi.';
   const n = rows.reduce((s, p) => s + p.stock!, 0), cost = rows.reduce((s, p) => s + p.stock! * p.realCost, 0);
-  const at6 = n * 6, at5 = n * 5;
+  const px = prixAt(), at6 = n * px.normal, at5 = n * px.low;
   return [`📦 SI TU REVENDS TOUT TON STOCK (${n} pièces, compté le ${dm(so.counted)})`,
     ...rows.sort((a, b) => b.stock! - a.stock!).map(p => `• ${p.label} : ${p.stock}`),
-    `💶 À 6 € la pièce : ${eur(at6)} encaissés → bénéfice ≈ ${eur(at6 - cost)}`,
-    `💶 Tout en lots à 5 € : ${eur(at5)} → bénéfice ≈ ${eur(at5 - cost)}`,
+    `💶 À ${px.normal} € la pièce : ${eur(at6)} encaissés → bénéfice ≈ ${eur(at6 - cost)}`,
+    `💶 Tout au prix fidèle, ${px.low} € : ${eur(at5)} → bénéfice ≈ ${eur(at5 - cost)}`,
     `(coût d'achat de ce stock ≈ ${eur(cost)}, livraison + taxes compris)`].join('\n');
 }
 

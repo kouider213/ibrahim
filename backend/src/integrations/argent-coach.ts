@@ -324,7 +324,10 @@ export async function jobArgent(): Promise<void> {
   };
   const between = (a: string, b: string) => hhmm >= a && hhmm < b;
   // 20h30 : il a travaillé (GPS) ou jour de semaine hors congé, et rien noté → on demande
-  if (between('20:30', '22:00') && weekday !== 0) {
+  const A = await import('./assidu.js');
+  if (between('20:30', '22:00') && weekday !== 0 && !(await kvJson<string | null>(`argent:sent:soir:${date}`, null)) && (await A.snusSilence()).days >= 3) {
+    if (await plus.canSpeak(false) && await A.askSnus()) { await kvPut(`argent:sent:soir:${date}`, '1', 2 * 86_400); if (await A.askMeals().catch(() => false)) await plus.spoke(); }
+  } else if (between('20:30', '22:00') && weekday !== 0) {
     const gps = await kvJson<{ date: string; work?: boolean }>('gc:gpsday', { date: '' });
     const off = await import('./kouider-dossier.js').then(m => m.isDayOff()).catch(() => false);
     const worked = (gps.date === date && gps.work) || !off;

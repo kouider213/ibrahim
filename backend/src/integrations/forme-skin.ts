@@ -8,9 +8,12 @@ import { exerciseGroup, programForSkin, type ProgramExercise } from './sport-coa
 // Exercices = ceux de SON programme (kv), jamais d'exercice au sol ni de 5e séance (ses règles). Données santé : app_kv seulement.
 
 const KEY = 'kouider:forme:skin';
-export type SkinZone = 'ventre' | 'basventre' | 'pecs' | 'flancs' | 'bras';
+export type SkinZone = 'cotes' | 'basdos' | 'ventre' | 'basventre' | 'pecs' | 'flancs' | 'bras';
 export const SKIN_ZONES: Array<{ id: SkinZone; label: string; where: string; muscle: RegExp | null; group: string }> = [
   { id: 'pecs', label: 'Bas des pecs', where: 'Debout, pince le bas du pec, à mi-chemin entre le téton et l’aisselle.', muscle: /dips|d[ée]clin[ée]|[ée]cart[ée]|papillon|incliné halt/i, group: 'pecs' },
+  // 30/12 : zones du dos
+  { id: 'cotes', label: 'Côtés du dos, sous les aisselles', where: 'Bras relâché, pince sur le côté, une main sous l’aisselle. Aide-toi d’un miroir.', muscle: /tractions|tirage poulie haute|pull-?over|tirage vertical/i, group: 'dos' },
+  { id: 'basdos', label: 'Bas du dos', where: 'Pince au-dessus de la hanche, à une main de la colonne, pli en biais. Plus facile à deux.', muscle: /rowing|tirage poulie basse|soulev[ée] de terre roumain|extension lombaire/i, group: 'dos' },
   { id: 'ventre', label: 'Ventre', where: 'Debout, ventre relâché, pince à 2 cm à côté du nombril, pli vertical.', muscle: /crunch|relev[ée]s|roue|b[ûu]cheron|pallof|abdo/i, group: 'abdos' },
   { id: 'basventre', label: 'Bas du ventre', where: 'Debout, pince 5 cm sous le nombril, pli vertical.', muscle: /relev[ée]s|crunch invers/i, group: 'abdos' },
   { id: 'flancs', label: 'Poignées d’amour', where: 'Debout, pince juste au-dessus de la hanche, sur le côté.', muscle: /tractions|tirage poulie haute|pull-over/i, group: 'dos' },
@@ -40,7 +43,7 @@ export interface SkinStatus {
   mode: boolean; sessions: Array<{ label: string; fills: Array<{ name: string; sets: number; reps: string; zone: string; skin: boolean }> }>; volume: Array<{ label: string; sets: number; ok: boolean }>;
   works: Array<{ ok: boolean; title: string; text: string }>;
   zones: Array<{ id: SkinZone; label: string; where: string; last: Pinch | null; first: Pinch | null; kind: string | null; advice: string | null; points: Pinch[]; exercises: Array<{ name: string; sets: number | string; reps: string; session: string; best: string | null }> }>;
-  due: boolean; steps: Array<{ title: string; when: string; text: string; now: boolean }>; care: Array<{ id: string; label: string; why: string; ok: boolean; auto: boolean }>; days: number; rate: string | null;
+  veins: { now: string; tips: Array<{ title: string; text: string }> }; due: boolean; steps: Array<{ title: string; when: string; text: string; now: boolean }>; care: Array<{ id: string; label: string; why: string; ok: boolean; auto: boolean }>; days: number; rate: string | null;
 }
 const WORKS: SkinStatus['works'] = [
   { ok: true, title: 'Du muscle dessous', text: 'C’est le plus efficace : pecs et abdos chargés, un peu plus lourd chaque semaine.' },
@@ -50,6 +53,21 @@ const WORKS: SkinStatus['works'] = [
   { ok: false, title: 'Crèmes « raffermissantes »', text: 'Elles hydratent, elles ne retendent pas.' },
   { ok: false, title: 'Ceinture de sudation, film plastique', text: 'Tu perds de l’eau, pas de la peau. Elle revient au premier verre.' },
   { ok: false, title: 'Des centaines d’abdos légers', text: 'Ils ne font fondre ni le ventre ni la peau. Mieux vaut 3 séries lourdes.' },
+];
+/** Veines : surtout le taux de gras. Repères indicatifs, jamais une raison de descendre sous son plancher. */
+export function veinStage(fat: number | null): string {
+  if (fat == null) return 'Mesure ton tour de taille et ton tour de cou (plus bas) : je te dirai où tu en es.';
+  if (fat > 20) return `Autour de ${n1(fat)} % de gras : les veines sortent seulement pendant la séance. Elles viennent avec la fin de la sèche.`;
+  if (fat > 15) return `Autour de ${n1(fat)} % de gras : avant-bras et biceps commencent à marquer, surtout à chaud.`;
+  if (fat > 11) return `Autour de ${n1(fat)} % de gras : avant-bras, biceps et épaules marquent même au repos.`;
+  return `Autour de ${n1(fat)} % de gras : elles sont là. Ne descends pas plus bas, construis.`;
+}
+const VEINS = [
+  { title: 'Finir la sèche, sans passer sous ton plancher', text: 'C’est ce qui compte le plus : une veine est cachée par le gras, pas par la peau.' },
+  { title: 'Avant-bras et biceps lourds', text: 'Curl marteau, curl inversé, curl poignets : ils sont déjà dans tes séances. Un muscle plus gros pousse la veine vers l’extérieur.' },
+  { title: 'Marcher beaucoup', text: 'Ton cœur et tes petits vaisseaux s’adaptent. Tes pas comptent pour ça aussi.' },
+  { title: 'Boire normalement', text: 'Se priver d’eau aplatit les veines et vide le muscle. Jamais de diurétique, jamais de journée sans eau.' },
+  { title: 'Pour une photo', text: 'Après la séance, au chaud, bras le long du corps, lumière de côté.' },
 ];
 export async function skinStatus(): Promise<SkinStatus> {
   const today = localNow().date;
@@ -68,9 +86,9 @@ export async function skinStatus(): Promise<SkinStatus> {
   const protein = cut?.parts.find(p => /prot/i.test(p.k)), sleep = cut?.parts.find(p => /sommeil|sleep|dormi|nuit/i.test(p.k + p.hint)), mine = s.care[today] ?? [], pct = cut?.weight.ratePct ?? null;
   return {
     mode: plan.on,
-    sessions: plan.sessions.map(x => ({ label: x.label, fills: x.exercises.filter(e => !e.optional || e.skin).flatMap(e => { const z = SKIN_ZONES.find(q => q.id !== 'flancs' && q.muscle?.test(e.name) && !(q.id === 'ventre' && /relev[ée]s/i.test(e.name))); return z ? [{ name: e.name, sets: Number(e.sets) || 3, reps: String(e.reps), zone: z.label, skin: !!e.skin }] : []; }) })),
-    volume: ([['Pecs', 'pecs'], ['Abdos', 'ventre'], ['Arrière des bras', 'bras']] as const).map(([label, id]) => { const n = weekSets(plan.sessions, id); return { label, sets: n, ok: n >= 10 }; }),
-    works: WORKS,
+    sessions: plan.sessions.map(x => ({ label: x.label, fills: x.exercises.filter(e => !e.optional || e.skin).flatMap(e => { const z = SKIN_ZONES.find(q => !['flancs', 'basdos'].includes(q.id) && q.muscle?.test(e.name) && !(q.id === 'ventre' && /relev[ée]s/i.test(e.name))); return z ? [{ name: e.name, sets: Number(e.sets) || 3, reps: String(e.reps), zone: z.label, skin: !!e.skin }] : []; }) })),
+    volume: ([['Pecs', 'pecs'], ['Côtés du dos', 'cotes'], ['Milieu du dos', 'basdos'], ['Abdos', 'ventre'], ['Arrière des bras', 'bras']] as const).map(([label, id]) => { const n = weekSets(plan.sessions, id); return { label, sets: n, ok: n >= 10 }; }),
+    works: WORKS, veins: { now: veinStage(cut?.fat?.pct ?? cut?.compo?.last?.fat ?? null), tips: VEINS },
     zones, due: !lastDate || Date.parse(today) - Date.parse(lastDate) >= 14 * 86_400_000, days: Object.values(s.care).filter(x => x.length >= 2).length,
     steps: [
       { title: 'Finir la sèche sans courir', when: goal ? `jusqu’à ${n1(goal)} kg` : 'jusqu’à ton poids visé', text: 'Au plus 0,5 à 0,7 kg par semaine : une perte plus rapide prend du muscle et laisse la peau plus vide.', now: !reached },
@@ -107,10 +125,11 @@ export async function skinText(): Promise<string> {
   const s = await skinStatus(), done = s.zones.filter(z => z.last), now = s.steps.find(x => x.now);
   return ['LA PEAU APRÈS LA PERTE DE POIDS (app FORME › Sèche › Peau & muscle). À dire honnêtement : la peau ne se transforme pas en muscle ; elle se resserre seule en 12 à 24 mois à poids stable, et le muscle construit dessous la remplit. Aucune crème ne la retend.',
     now ? `Étape en cours : ${now.title} (${now.when}). ${now.text}` : '', s.rate ?? '',
-    done.length ? `Ses plis : ${done.map(z => `${z.label} ${n1(z.last!.mm)} mm (${z.kind})`).join(' · ')}.` : 'Aucun pli mesuré : propose le test du pli (5 zones, 2 minutes), en mm, à noter dans FORME ou à te dicter (« ventre 14 mm »).',
+    done.length ? `Ses plis : ${done.map(z => `${z.label} ${n1(z.last!.mm)} mm (${z.kind})`).join(' · ')}.` : 'Aucun pli mesuré : propose le test du pli (7 zones, 3 minutes), en mm, à noter dans FORME ou à te dicter (« ventre 14 mm »).',
     `Exercices de SON programme par zone : ${s.zones.filter(z => z.exercises.length).map(z => `${z.label} → ${z.exercises.map(e => `${e.name}${e.best ? ` (${e.best})` : ''}`).join(', ')}`).join(' ; ')}. Ne propose jamais d'exercice au sol ni de 5e séance.`,
     `Séances adaptées (mode peau) : ${s.mode ? 'ACTIF, un abdo chargé par séance, place gardée, il peut le passer sans reproche' : 'coupé'}. Séries par semaine : ${s.volume.map(v => `${v.label} ${v.sets}${v.ok ? '' : ' (vise 10)'}`).join(', ')}.`,
     `Ce qui marche : ${s.works.filter(w => w.ok).map(w => w.title).join(', ')}. Ce qui ne marche pas : ${s.works.filter(w => !w.ok).map(w => w.title).join(', ')}.`,
+    `Veines (il les veut) : ${s.veins.now} ${s.veins.tips.map(t => t.title).join(', ')}.`,
     'Peau qui frotte, rougit ou s’infecte dans un pli → médecin. Toujours gênante après 18 mois de poids stable → avis d’un chirurgien plasticien.'].filter(Boolean).join('\n');
 }
 /** Une ligne pour l'état physique lu par tous les cerveaux (vide tant qu'il n'a rien mesuré). */

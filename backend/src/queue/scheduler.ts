@@ -1005,7 +1005,7 @@ const handlers: Record<string, (job: Job) => Promise<void>> = {
   'import-law':              async () => { console.log(`[import-law] ${await (await import('../integrations/import-law.js')).jobImportLaw()}`); },
   'ah-promos':               async () => { console.log(`[ah-promos] ${await (await import('../integrations/ah-promos.js')).jobAhPromos()}`); },
   'taches':                  async () => { console.log(`[taches] ${await (await import('../integrations/taches.js')).jobTaches()}`); },
-  'argent':                  async () => { await (await import('../integrations/argent-coach.js')).jobArgent(); await (await import('../integrations/mon-argent.js')).jobMonArgent().catch(e => console.error('[mon-argent]', e)); await (await import('../integrations/annee.js')).jobAnnee().catch(e => console.error('[annee]', e)); },
+  'argent':                  async () => { await (await import('../integrations/argent-coach.js')).jobArgent(); await (await import('../integrations/mon-argent.js')).jobMonArgent().catch(e => console.error('[mon-argent]', e)); await (await import('../integrations/annee.js')).jobAnnee().catch(e => console.error('[annee]', e)); await (await import('../integrations/conseiller.js')).jobConseil().catch(e => console.error('[conseil]', e)); },
   'life-plus':               async () => { await (await import('../integrations/life-plus.js')).jobLifePlus(); },
   'vitalite':                async () => { await (await import('../integrations/vitalite.js')).jobVitalite(); },
   'radars':                  async () => { await (await import('../integrations/speed-cameras.js')).jobRadars(); },

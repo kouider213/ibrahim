@@ -98,7 +98,7 @@ async function profileText(): Promise<string> {
   const { readTrips } = await import('./trips.js');
   const next = (await readTrips().catch(() => [])).filter(t => t.who === 'kouider' && t.departAt > Date.now()).map(t => `${t.title} le ${localNow(t.departAt, t.tz).date}`);
   return `Kouider habite en Belgique (près de Lille/Bruxelles), voyage vers ORAN (Alger accepté), TOUJOURS en famille (${comp}), séjour ${p?.min_stay_days ?? 14} jours minimum, Air Algérie VOL DIRECT, départ habituel Lille (LIL), aussi Bruxelles/Charleroi/Paris. `
-    + `Voyages déjà prévus : ${next.join(' ; ') || 'aucun billet enregistré'}. Il a dit vouloir partir après le ramadan 2027 et pour l'Aïd ; il veut s'installer à Oran plus tard. Aujourd'hui : ${today}.`;
+    + `Voyages déjà prévus : ${next.join(' ; ') || 'aucun billet enregistré'}. Son grand départ de 2027 est prévu vers le ${(await kvJson<{ depart?: string } | null>('kouider:prime', null))?.depart ?? '(date non dite)'} : une promo qui couvre ces dates l'intéresse en premier ; il veut s'installer à Oran plus tard. Aujourd'hui : ${today}.`;
 }
 
 // ── Analyse IA des nouveautés ────────────────────────────────────────────────

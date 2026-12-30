@@ -36,6 +36,7 @@ export interface LibState {
   why: string[];               // ses raisons à lui
   consequence?: string;        // ce qu'il a choisi lui-même s'il dépasse
   finishedAt?: string;         // il a dit « c'est bon, j'ai arrêté » → vigilance 60 jours
+  vigil?: boolean;   // 30/12 : il a dit « j'ai arrêté » → tout s'arrête ; true = il a choisi de garder un petit mot par semaine
   ifThen?: string[];           // ses plans « si… alors… » (intentions de mise en œuvre)
   rewards?: Array<{ name: string; cost: number; at?: string }>;   // récompenses payées par la cagnotte
   letter?: string;             // sa lettre à lui-même, relue aux moments durs
@@ -169,7 +170,7 @@ export function safetyRules(s: LibState | null): string[] {
 /** Pour le conseiller santé / compléments (01/12). */
 export async function liberteSafetyLine(): Promise<string> {
   const s = await getLib().catch(() => null);
-  if (!s?.active || (s.finishedAt && Date.now() - Date.parse(s.finishedAt) > 60 * 86_400_000)) return '';
+  if (!s || (!s.active && !s.finishedAt) || (s.finishedAt && Date.now() - Date.parse(s.finishedAt) > 60 * 86_400_000)) return '';   // la sécurité reste 60 jours, en silence
   const r = safetyRules(s);
   return r.length ? `• SÉCURITÉ (programme privé de Kouider — ne pas en parler, juste respecter) : ${r.join(' ')}` : '';
 }
@@ -923,9 +924,33 @@ function statusText(o: LibOverview): string {
 }
 const eur = (n: number) => `${n.toFixed(1).replace('.', ',').replace(',0', '')} €`;
 
+export const finishedBrainLine = (day: string): string => `LIBERTÉ (privé) : il a TOUT arrêté le ${fmtDate(day)}, le programme est terminé. N'en parle plus de toi-même : aucune question, aucun rappel, aucun compte. Seulement si LUI en parle : une envie → liberte action envie ; il en a repris → aucun jugement, liberte action prise, et dis-lui que son corps n'est plus habitué : son ancienne quantité est devenue dangereuse, il appelle son médecin avant toute autre prise. Jamais de conseil de dose.`;
+
+/** « c'est bon j'ai tout arrêté », « coupe Liberté » → on lui demande de confirmer (jamais fermé sur un malentendu : « j'ai arrêté le snus »). */
+export function parseFinish(text: string): boolean {
+  const t = stripCtx(text).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’`]/g, "'").replace(/\s+/g, ' ').trim();
+  if (!t || t.length > 160 || /\?|\bquand\b|\bsi j|\bje (veux|vais|dois|voudrais|compte|pense|peux)\b|\bpas (encore )?arret|n'ai pas|bientot|demain|le jour ou/.test(t)) return false;
+  if (/\b(arrete[rsz]?|stop+e?|coupe[rz]?|termine[rz]?|ferme[rz]?|desactive[rz]?|fini[srt]?)\b.{0,16}\bliberte\b|\bliberte\b.{0,14}\b(c'est )?(fini|termine|stop)/.test(t)) return true;
+  const med = /\b(medocs?|medicaments?|cachets?|comprimes?|demis?|traitement|antidouleurs?)\b/.test(t);
+  if (!/\bj'?ai (vraiment |enfin |completement |totalement |definitivement |tout )*arrete/.test(t)) return false;
+  return med || /^(?:(?:ca y est|c'est bon|voila|dzaryx|frere|hamdoulilah|enfin)[ ,!.]*)*j'?ai (?:vraiment |enfin |completement |totalement |definitivement )*(?:tout )?(?:vraiment |completement |definitivement )*arrete(?: (?:tout|completement|totalement|definitivement|pour de bon))*[ .!]*$/.test(t);
+}
+export async function askFinish(): Promise<string> {
+  const s = await getLib();
+  if (!s?.active || s.finishedAt) return '';
+  const { createDecision } = await import('./conscience.js');
+  await createDecision('🕊️ Tu me dis que tu as tout arrêté. Je coupe Liberté complètement : plus de rappels, plus d\'appels, plus rien dans l\'agenda ni dans tes objectifs. Tu confirmes ?', [
+    { label: '🏁 Oui, j\'ai tout arrêté', tool: 'liberte', input: { action: 'finish', confirm: true } },
+    { label: '⏳ Non, garde le programme', say: 'Il garde le programme Liberté pour l\'instant : dis juste d\'accord, rien d\'autre.' },
+  ]);
+  return '🕊️ Je t\'ai mis deux boutons : si tu confirmes, tout Liberté s\'arrête.';
+}
+
 /** Ajouté au dossier de Kouider (chat, appels, Siri, message du matin) : où il en est + comment se comporter. */
 export async function liberteText(): Promise<string> {
   const o = await libOverview().catch(() => null);
+  // 30/12 : plus aucune règle, juste de quoi ne pas le déranger et bien l'accueillir
+  if (o?.state?.finishedAt) return finishedBrainLine(dayOf(o.state.finishedAt));
   if (!o?.state?.active) return '';
   return [
     'PROGRAMME LIBERTÉ (privé, il l\'a demandé le 29/10 et t\'a donné TOUS les droits pour l\'aider) : il arrête complètement le médicament qu\'il prend tous les jours (nom dans l\'outil liberte, ne le dis jamais devant quelqu\'un). Tu es son conseiller, son frère, son majordome sur ce chemin : chaleureux, ferme, jamais moralisateur, jamais de honte.',
@@ -1055,6 +1080,8 @@ export async function liberteTool(input: Record<string, unknown>, sessionId?: st
         await queueTelegramMessage(`🚨 Kouider, ${halvesShort(taken)} aujourd'hui : c'est le MAXIMUM de la notice (${ceil}). Au-delà c'est dangereux (foie, convulsions).\nPlus rien aujourd'hui, aucun autre antidouleur, pas d'alcool.\nSomnolence forte, respiration lente, malaise → 112. Un doute → Centre Antipoisons 070 245 245 (24 h/24).`, undefined, 'kouider', undefined, true).catch(() => {});
         await autoCall(`liberte-ceiling-${today}`, 'Kouider, c\'est Dzaryx. Tu es arrivé au maximum de la notice aujourd\'hui. Plus rien jusqu\'à demain, ni autre antidouleur, ni alcool. Comment tu te sens ? Si tu es très somnolent ou que tu respires mal, tu appelles le 112.', { level: 'urgent', vital: true });
       }
+      // 30/12 : après « j'ai arrêté » → on l'accueille, sans appel ni blocage ; la quantité d'avant est devenue dangereuse
+      if (s.finishedAt) return `🕊️ Noté : ${halvesShort(n)}. Ça arrive à presque tout le monde, tu n'as rien perdu de ce que tu as fait. Important : ton corps n'est plus habitué, ton ancienne quantité serait dangereuse. Ne reprends rien d'autre avant d'avoir parlé à ton médecin (très somnolent ou mal à respirer = 112). Qu'est-ce qui s'est passé ? Si tu veux, on relance un plan avec lui.`;
       // 27/11 : au-dessus de SA limite personnelle mais dans le plan du médecin → message ferme, pas d'appel ni de « dépassement »
       if (!s.finishedAt && taken > allowed && s.cap && taken <= planOn(s, today)) {
         await addLog({ kind: 'note', note: `au-dessus de sa limite personnelle (${taken}/${allowed}, plan ${planOn(s, today)})` });
@@ -1323,10 +1350,22 @@ export async function liberteTool(input: Record<string, unknown>, sessionId?: st
       const log = await readLibLog();
       const last7 = Array.from({ length: 7 }, (_, i) => takenOn(log, addDays(today, -i))).reduce((a, b) => a + b, 0);
       if (input['confirm'] !== true) return `Avant de clôturer : il a noté ${halvesShort(last7)} ces 7 derniers jours. Demande-lui de confirmer « c'est bon, j'ai arrêté » (puis action finish confirm:true). ${last7 ? 'Il en prend encore : vérifie avec lui, sans le contredire brutalement.' : ''}`;
-      s.finishedAt = new Date().toISOString();
+      const days = daysBetween(s.start, today) + 1, spared = avoided(s, log);
+      s.finishedAt = new Date().toISOString(); s.active = false; s.vigil = false; delete s.cap; delete s.fastProposal;
       await saveLib(s);
-      await queueTelegramMessage(`🕊️ Kouider… tu l'as fait. ${daysBetween(s.start, today) + 1} jours. ${avoided(s, log)} demis que ton corps n'a pas pris.\n\nJe reste en vigilance 60 jours : je prends des nouvelles chaque semaine, et à la moindre envie tu me dis « envie », comme avant. Je suis fier de toi.`);
-      return '🏁 Programme terminé à SA demande. Félicite-le comme un frère. Mode vigilance 60 jours (nouvelles chaque semaine, SOS toujours dispo).';
+      await syncAgenda(s).catch(err => console.error('[liberte] agenda fin:', err instanceof Error ? err.message : err));   // efface les étapes et appels restants
+      const { createDecision } = await import('./conscience.js');
+      await createDecision(`🕊️ Kouider… tu l'as fait. ${days} jours. ${spared} demis que ton corps n'a pas pris. Je suis fier de toi.\n\nLiberté s'arrête ici : plus de rappels, plus d'appels, plus rien dans l'agenda, sur l'accueil ni dans tes objectifs. Ton historique reste dans l'app, privé.\n\nUne seule chose à garder en tête : ton corps n'est plus habitué. Si un jour tu en reprends, ton ancienne quantité serait dangereuse : appelle ton médecin avant. Et si une envie revient, dis « envie », je serai là.\n\nTu veux quand même un petit mot par semaine, pendant 60 jours ?`, [
+        { label: '🤫 Non, plus rien', tool: 'liberte', input: { action: 'vigilance', on: false } },
+        { label: '🕊️ Oui, un mot par semaine', tool: 'liberte', input: { action: 'vigilance', on: true } },
+      ]);
+      return '🏁 Programme terminé à SA demande : tout est coupé (rappels, appels, agenda, objectifs, accueil). Félicite-le en une phrase, comme un frère. Il choisit avec les boutons s\'il veut garder un mot par semaine.';
+    }
+
+    case 'vigilance': {
+      if (!s.finishedAt) return 'Le programme n\'est pas terminé.';
+      s.vigil = input['on'] === true; await saveLib(s);
+      return s.vigil ? '🕊️ D\'accord : un petit mot par semaine pendant 60 jours, et rien d\'autre. « Arrête » suffit pour le couper.' : '🤫 C\'est noté : plus un mot là-dessus. Si une envie revient, dis « envie ».';
     }
 
     case 'bilan': return await weeklyBilan(false);
@@ -1504,7 +1543,7 @@ export async function liberteTool(input: Record<string, unknown>, sessionId?: st
 
     case 'stop': {
       if (input['confirm'] !== true) return 'Il veut ARRÊTER LE PROGRAMME (pas le médicament) ? Il t\'a demandé de ne pas lâcher tant qu\'il n\'a pas arrêté le produit. Rappelle-le-lui, propose plutôt un palier plus long (action palier) ou d\'en parler au médecin. Seulement s\'il insiste clairement : stop confirm:true.';
-      s.active = false;
+      s.active = false; s.vigil = false;
       await syncAgenda(s).catch(() => {});
       return 'Programme mis en pause à sa demande. Reste à l\'écoute, propose de reprendre dans quelques jours.';
     }
@@ -1625,7 +1664,8 @@ const once = async (what: string, ttl = 2 * 86_400) => {
 
 export async function jobLiberte(): Promise<void> {
   const s = await getLib();
-  if (!s?.active) return;
+  if (s?.finishedAt && s.eventIds.length && await once('agenda-fin', 6 * 3600)) await syncAgenda(s).catch(() => {});   // Google muet le jour de l'arrêt → on réessaie
+  if (!s?.active && !(s?.finishedAt && s.vigil)) return;   // 30/12 : terminé = silence, sauf s'il a choisi le mot hebdomadaire
   if (!(await kvGet(`liberte:agenda-neutral:${localNow().date}`).catch(() => null))) {
     const n = await purgeOldLiberteEvents();
     if (n !== null) {
@@ -1663,12 +1703,11 @@ export async function jobLiberte(): Promise<void> {
   // Vigilance après l'arrêt : un mot par semaine pendant 60 jours, puis le programme se range
   if (s.finishedAt) {
     const since = daysBetween(dayOf(s.finishedAt), today);
-    if (since > 366) { s.active = false; await saveLib(s); return; }
+    if (since > 366) { s.vigil = false; await saveLib(s); return; }
     const free = o0ZeroStreak(await readLibLog(), zeroDay(s));
     if ([30, 90, 180, 365].includes(free) && hhmm >= '12:00' && hhmm < '19:00' && await once(`anniv:${free}`, 5 * 86_400)) {
       const label = free === 30 ? 'UN MOIS' : free === 90 ? 'TROIS MOIS' : free === 180 ? 'SIX MOIS' : 'UN AN';
       await queueTelegramMessage(`🕊️ ${label} SANS RIEN. Kouider… regarde d'où tu viens. Prends ta récompense, fête-le avec ta femme et ton fils. Je suis fier de toi.`);
-      await autoCall(`liberte-anniv-${free}`, `Kouider, c'est Dzaryx. ${label.toLowerCase()} sans rien aujourd'hui. Je voulais te le dire de vive voix : je suis fier de toi mon frère.`);
     }
     if (since > 60) return;
     if (since > 0 && since % 7 === 0 && hhmm >= '19:00' && await once(`vigil:${today}`))
@@ -1873,7 +1912,7 @@ export async function jobLiberte(): Promise<void> {
   if (!o.allowed && [3, 14, 21].includes(o.zeroStreak) && hhmm >= '19:00' && hhmm < '21:00' && !dnd && await once(`zs:${o.zeroStreak}:${zeroDay(s)}`, 30 * 86_400)) {
     if (o.zeroStreak === 14) {
       const { createDecision } = await import('./conscience.js');
-      await createDecision(`🕊️ 14 jours sans rien, Kouider. Le plus dur du manque est derrière toi. Tu veux qu'on le dise : « c'est bon, j'ai arrêté » ? (je reste en vigilance 60 jours quoi qu'il arrive)`, [
+      await createDecision(`🕊️ 14 jours sans rien, Kouider. Le plus dur du manque est derrière toi. Tu veux qu'on le dise : « c'est bon, j'ai arrêté » ? (je reste en vigilance 60 jours seulement si tu veux)`, [
         { label: '🏁 Oui, j\'ai arrêté', tool: 'liberte', input: { action: 'finish', confirm: true } },
         { label: '⏳ Pas encore, on continue', say: 'Il préfère attendre avant de dire qu\'il a arrêté : respecte, encourage-le.' },
       ]);

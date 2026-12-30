@@ -209,6 +209,10 @@ export async function tachesTool(input: Record<string, unknown>): Promise<string
     for (const t of l) if (!t.done && t.due && t.due >= today && t.due < to && t.lieu !== 'algerie') { t.due = to; t.reminded = null; k++; }
     await save(l); return `📅 ${k} tâche(s) décalée(s) au ${to.slice(8)}/${to.slice(5, 7)}.`;
   }
+  if (['aide', 'pourquoi', 'snus_compter', 'snus_rien', 'snus_rattrape', 'snus_prix'].includes(a)) {
+    const nb = Number(input['n']), byN = !input['id'] && nb > 0 && !a.startsWith('snus') ? await byNumber(nb) : null;
+    return (await import('./assidu.js')).assiduTool(a, byN ? { ...input, id: byN } : input, async q => find(await all(), q));
+  }
   if (a === 'check') {
     const { tickTripItem } = await import('./trips.js');
     const r = await tickTripItem(String(input['id'] ?? ''), String(input['text'] ?? 'tout'), input['undo'] !== true);
@@ -373,14 +377,11 @@ export async function jobTaches(): Promise<string> {
     if (now.hhmm >= '12:00' && !(await kvJson<string | null>(`perso:taches:sent:repousse-jour:${now.date}`, null)) && await once(`repousse:${t.id}`, 7 * 86_400)) {
       const { createDecision } = await import('./conscience.js');
       await kvPut(`perso:taches:sent:repousse-jour:${now.date}`, '1', 86_400);
-      await createDecision(`🔁 « ${t.text} » ${(t.moved ?? 0) >= 3 ? `a été repoussée ${t.moved} fois` : `attend depuis le ${t.due!.slice(8)}/${t.due!.slice(5, 7)}`}. On la règle comment ?`, [
-        { label: '📌 Je la fais aujourd\'hui', tool: 'mes_taches', input: { action: 'move', id: t.id, due: 'aujourd\'hui', time: '18:00' } },
-        { label: '📅 Samedi', tool: 'mes_taches', input: { action: 'move', id: t.id, due: 'samedi' } },
-        { label: '🗑 Plus besoin', tool: 'mes_taches', input: { action: 'remove', id: t.id } },
-      ]).catch(() => {});
+      await createDecision(`🔁 « ${t.text} » ${(t.moved ?? 0) >= 3 ? `a été repoussée ${t.moved} fois` : `attend depuis le ${t.due!.slice(8)}/${t.due!.slice(5, 7)}`}. Qu'est-ce qui coince ?`, (await import('./assidu.js')).lateOptions(t)).catch(() => {});
       out.push(`repousse:${t.id}`);
     }
   }
+  if (!out.length) { const h = await (await import('./assidu.js')).aheadHelp(open).catch(() => null); if (h) out.push(`aide:${h}`); }
   return out.join(',') || 'rien';
 }
 

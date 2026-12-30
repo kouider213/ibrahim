@@ -54,7 +54,8 @@ async function dayFacts(date: string) {
     import('./workout-live.js').then(m => m.readWorkouts()).catch(() => []),
     kvJson<Array<{ date: string; steps?: number }>>('health:daily', []),
     kvJson<Array<{ date: string; kind: string; minutes: number; what: string }>>('kouider:kid:log', []),
-    import('./liberte.js').then(async m => { const s = await m.getLib(); if (!s?.active || date < s.start) return null; const log = await m.readLibLog(); return { taken: m.takenOn(log, date), allowed: m.allowedOn(s, date), logged: log.some(l => l.at.slice(0, 10) === date) }; }).catch(() => null),
+    import('./liberte.js').then(async m => { const s = await m.getLib(); if (!s || (!s.active && !s.finishedAt) || date < s.start) return null; const log = await m.readLibLog(); if (s.finishedAt && date > s.finishedAt.slice(0, 10)) { const t = m.takenOn(log, date); return { taken: t, allowed: 0, logged: true }; }   // libre : le vote vient tout seul
+      return { taken: m.takenOn(log, date), allowed: m.allowedOn(s, date), logged: log.some(l => l.at.slice(0, 10) === date) }; }).catch(() => null),
     homeEveningH(date).catch(() => 0),
   ]);
   const dayStart = new Date(localTs(date, '00:00')).toISOString(), dayEnd = new Date(localTs(addDays(date, 1), '00:00')).toISOString();

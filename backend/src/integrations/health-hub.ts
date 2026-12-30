@@ -123,7 +123,7 @@ export async function healthToday() {
   if (lastNight != null && lastNight < 5.75 && h >= 8 && h < 16) actions.push({ id: 'nap', icon: 'moon', title: 'Sieste de 20 min', why: `Nuit de ${hm(lastNight)}. À la maison, avant 16 h, avec un réveil.`, cta: '', go: 'none' });
   // tard le soir, si rien ne tient dans ses calories restantes : on ne le pousse pas à dépasser
   if (food && gap > 20 && h >= 9 && h < 23 && (snack || h < 19)) actions.push({ id: 'protein', icon: 'utensils', title: `Encore ${Math.round(gap)} g de protéines`, why: snack || 'Répartis-les sur tes prochains repas.', cta: 'Ajouter', go: 'food' });
-  if (h >= 19 && bed?.bed) actions.push({ id: 'bed', icon: 'bed', title: `Au lit à ${clock(bed.bed)}`, why: `Réveil à ${clock(bed.wake!)}${bed.hours != null ? ` : environ ${hm(bed.hours)} de sommeil` : ''}. Téléphone posé un quart d'heure avant.`, cta: '', go: 'none' });
+  if (h >= 19 && bed?.bed) actions.push({ id: 'bed', icon: 'bed', title: `Au lit à ${clock(bed.bed)}`, why: `Réveil à ${clock(bed.wake!)}${bed.hours != null ? ` : environ ${hm(bed.hours)} de sommeil` : ''}. Téléphone posé un quart d'heure avant.${rows.filter(x => x.date > addDays(today, -7) && x.sleep_h).length < 4 ? ' Garde ta montre au poignet : il me manque plusieurs de tes nuits.' : ''}`, cta: '', go: 'none' });
   if (h < 12 && (wAgo == null || wAgo >= 3)) actions.push({ id: 'weight', icon: 'scale', title: 'Pèse-toi à jeun', why: wAgo != null ? `Dernière pesée il y a ${wAgo} jours.` : 'Aucune pesée notée.', cta: 'Noter', go: 'weight' });
 
   // Signaux qui durent (2 jours de suite) : jamais une alerte sur une seule mesure

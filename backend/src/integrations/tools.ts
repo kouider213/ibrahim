@@ -3286,7 +3286,7 @@ Ne dis "appel programmé" que si le résultat commence par ✅.`,
       type: 'object' as const,
       properties: {
         action: { type: 'string', enum: ['status', 'log', 'machines', 'ask', 'photos', 'profile', 'adapt_tomorrow', 'body_photo', 'doctor', 'meal_photo', 'meal_text', 'meal_fix', 'food_cut', 'food_check', 'food_today', 'food_analysis', 'food_settings', 'food_morning', 'home_burn', 'home_session', 'home_gear', 'my_product', 'supp_taken', 'supp_reminder', 'ramadan', 'wegovy_faim', 'skin'] },
-        zone: { type: 'string', enum: ['pecs', 'ventre', 'basventre', 'flancs', 'bras'], description: "skin : zone du pli mesuré (« ventre 14 mm »)" },
+        zone: { type: 'string', enum: ['pecs', 'cotes', 'basdos', 'ventre', 'basventre', 'flancs', 'bras'], description: "skin : zone du pli mesuré (« ventre 14 mm »)" },
         mm: { type: 'number', description: 'skin : épaisseur du pli en millimètres (1,4 cm = 14)' },
         text: { type: 'string' }, note: { type: 'string' }, date: { type: 'string' }, deficit: { type: 'number' }, on: { type: 'boolean' }, telegram: { type: 'boolean' },
         pose: { type: 'string', enum: ['face', 'profil', 'dos', 'bras', 'ventre', 'pecs'], description: "face/profil/dos = corps entier ; bras/ventre/pecs = GROS PLAN d'une partie (veines du bras, gras du ventre/des côtés, pecs)" }, adapt: { type: 'boolean' },

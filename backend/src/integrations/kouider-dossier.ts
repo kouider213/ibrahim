@@ -235,6 +235,7 @@ export async function kouiderDossierText(): Promise<string> {
     txt(import('./perso-finances.js').then(m => m.financesText())),
     isHardDay().catch(() => false),
   ]);
+  const prime = await Promise.all([import('./prime.js').then(m => m.primeLine()).catch(() => ''), import('./conseiller.js').then(m => m.fikFacts()).catch(() => '')]).then(l => l.filter(Boolean).join('\n'));
   const [quiet, ill] = await Promise.all([import('./rentals-quiet.js').then(m => m.rentalsQuiet()).catch(() => false), import('./sport-coach.js').then(m => m.sickOn()).catch(() => false)]);
   return [
     'QUI EST KOUIDER (son dossier — tu tournes autour de lui, tu le connais par cœur) :',
@@ -248,6 +249,7 @@ export async function kouiderDossierText(): Promise<string> {
     ...(coach ? [coach] : []),
     ...(conns ? [conns] : []),
     ...(mood ? [mood] : []),
+    ...(prime ? [prime] : []),
     ...(liberte ? [liberte] : []),
     ...(vital ? [vital] : []),
     ...(vie ? [vie] : []),

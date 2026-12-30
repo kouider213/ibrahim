@@ -397,6 +397,14 @@ async function processMessageInner(
       return { text: price, status: 'done' };
     }
   }
+  const prixCmd = actorUserId === 'kouider' && !sandbox && !privateMode ? (await import('../integrations/snus-prix.js')).parsePrix(userMessage) : null;
+  if (prixCmd) {
+    const done = await (await import('../integrations/snus-prix.js')).setPrix(prixCmd.normal, prixCmd.low, prixCmd.from).catch(e => `❌ échec : ${e instanceof Error ? e.message : e}`);
+    _io?.emit(SOCKET_EVENTS.TEXT_COMPLETE, { sessionId, text: done });
+    saveConversationTurn(sessionId, 'assistant', done).catch(() => {});
+    _io?.emit(SOCKET_EVENTS.STATUS, { status: 'idle', sessionId });
+    return { text: done, status: 'done' };
+  }
   const moneyCmd = actorUserId === 'kouider' && !sandbox && !privateMode && !openQ ? (await import('../integrations/argent-direct.js')).parseMoneyCommand(userMessage) : null;
   if (moneyCmd) {
     const done = await (await import('../integrations/argent-direct.js')).runMoneyCommand(moneyCmd).catch(e => `❌ échec : ${e instanceof Error ? e.message : e}`);
@@ -458,6 +466,16 @@ async function processMessageInner(
       await import('../notifications/tg-outbox.js').then(m => m.queueTelegramMessage(done, undefined, 'kouider', undefined, true)).catch(() => {});
       pre.unshift(`DÉJÀ FAIT PAR LE CODE et déjà confirmé à part sur Telegram (n'appelle PAS liberte, n'en reparle pas) : ${done}\nOccupe-toi seulement du RESTE de son message.`);
     } else {
+      _io?.emit(SOCKET_EVENTS.TEXT_COMPLETE, { sessionId, text: done });
+      saveConversationTurn(sessionId, 'assistant', done).catch(() => {});
+      _io?.emit(SOCKET_EVENTS.STATUS, { status: 'idle', sessionId });
+      return { text: done, status: 'done' };
+    }
+  }
+  // 30/12 : boutons de confirmation par le CODE
+  if (actorUserId === 'kouider' && !sandbox && (await import('../integrations/liberte.js')).parseFinish(userMessage)) {
+    const done = await (await import('../integrations/liberte.js')).askFinish().catch(() => '');
+    if (done) {
       _io?.emit(SOCKET_EVENTS.TEXT_COMPLETE, { sessionId, text: done });
       saveConversationTurn(sessionId, 'assistant', done).catch(() => {});
       _io?.emit(SOCKET_EVENTS.STATUS, { status: 'idle', sessionId });

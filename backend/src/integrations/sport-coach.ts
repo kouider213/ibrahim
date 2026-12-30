@@ -1535,7 +1535,7 @@ export async function setIll(on: boolean, o: { why?: string; since?: string } = 
 }
 /** LIBERTÉ : rien n'est changé sans lui, on lui rappelle seulement qu'il peut repousser la prochaine étape. */
 async function libNext(today: string): Promise<string> {
-  const n = await import('./liberte.js').then(m => m.getLib()).then(l => l?.steps.find(x => x.from > today && x.from <= addDays(today, 7))).catch(() => null);
+  const n = await import('./liberte.js').then(m => m.getLib()).then(l => (l?.active ? l : null)?.steps.find(x => x.from > today && x.from <= addDays(today, 7))).catch(() => null);
   return n ? `\nLIBERTÉ : ta prochaine étape est prévue ${dayFr(n.from)}. Si tu préfères attendre d'être guéri, dis « je prolonge ».` : '';
 }
 const dayFr = (d: string) => new Date(localTs(d, '12:00')).toLocaleDateString('fr-FR', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long' });

@@ -2,6 +2,7 @@
 // gagne le plus de cash, document avec graphique chaque fin de mois).
 // Tout est calculé par le code depuis ses données (perso:journal, perso:cash_log, perso:finances, réservations FIK) : aucune IA,
 // donc aucun chiffre inventé. Données privées : rien de chiffré dans ce dépôt public.
+import { piecesFrom } from './snus-prix.js';
 import { kvJson, kvPut } from './ai-util.js';
 import { localNow } from './morning-routine.js';
 import { budget, loadFinances } from './perso-finances.js';
@@ -156,8 +157,8 @@ export async function recapData(from: string | undefined, to: string, title?: st
   const lastInv = [...ords].reverse().find(x => x.total && x.lines.length);
   const avgCost = lastInv ? lastInv.total! / lastInv.lines.reduce((a, l) => a + l.qty, 0) : (f.side?.order?.pieces && f.side.order.cost ? f.side.order.cost / f.side.order.pieces : null);
   const costOf = (pid?: string) => { if (!pid) return avgCost; const lo = [...ords].reverse().find(x => x.total && x.lines.some(l => l.pid === pid)); const lu = lo?.lines.find(l => l.pid === pid); return lo && lu ? sp.realUnit(lo, lu.unit) : cat.find(p => p.id === pid)?.cost ?? avgCost; };
-  const snusPieces = Math.round(snusL.reduce((a, e) => a + (e.qty ?? (e.note === 'correction' ? 0 : e.amount / 6)), 0));
-  const snusCost = snusL.reduce((a, e) => a + (e.qty ?? (e.note === 'correction' ? 0 : e.amount / 6)) * (costOf(e.pid) ?? 0), 0);
+  const snusPieces = Math.round(snusL.reduce((a, e) => a + (e.note === 'correction' && !e.qty ? 0 : piecesFrom(e)), 0));
+  const snusCost = snusL.reduce((a, e) => a + (e.note === 'correction' && !e.qty ? 0 : piecesFrom(e)) * (costOf(e.pid) ?? 0), 0);
   const costPiece = snusPieces && avgCost != null ? snusCost / snusPieces : avgCost;
   // Le plus long trou sans rien de noté (au moins 5 jours) : le récap est incomplet sur cette période
   let gap: Recap['gap']; { let run: string[] = []; for (const x of [...byDay, { d: '9999-12-31', gain: 1, out: 0 }]) { if (!x.gain && !x.out) run.push(x.d); else { if (run.length >= 5 && (!gap || run.length > gap.days)) gap = { from: run[0]!, to: run.at(-1)!, days: run.length }; run = []; } } }

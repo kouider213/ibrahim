@@ -71,6 +71,7 @@ export default function LiberteScreen() {
   const [toast, setToast] = useState('');
   const [busy, setBusy] = useState(false);
   const [sheet, setSheet] = useState<null | 'sos' | 'sym' | 'doc' | 'why' | 'plan' | 'bank' | 'back' | 'take' | 'calm' | 'cause'>(null);
+  const [again, setAgain] = useState(false);
   const [causeDay, setCauseDay] = useState('');
 
   const load = useCallback(async () => {
@@ -91,9 +92,18 @@ export default function LiberteScreen() {
   };
 
   const s = o?.state;
-  const header = <PageHeader eyebrow="Dzaryx · privé" title="🕊️ Liberté" subtitle={!s ? 'Arrêter pour de bon, avec Dzaryx à côté' : s.finishedAt ? 'Tu l\'as fait. Vigilance 60 jours.' : `Jour ${o!.day} sur ${o!.totalDays} · zéro le ${fmt(o!.zero)}`} />;
+  const header = <PageHeader eyebrow="Dzaryx · privé" title="🕊️ Liberté" subtitle={!s ? 'Arrêter pour de bon, avec Dzaryx à côté' : s.finishedAt ? 'Terminé. Tu l\'as fait.' : `Jour ${o!.day} sur ${o!.totalDays} · zéro le ${fmt(o!.zero)}`} />;
 
   if (!o) return <Screen header={header}><Card>{err ? `❌ ${err}` : 'Chargement…'}</Card></Screen>;
+  // 30/12 : une page calme, plus rien à noter ; recommencer reste possible
+  if (s?.finishedAt && !again) return <Screen header={header} toast={toast}>
+    <Card><div style={{ fontSize: 40, fontWeight: 680, letterSpacing: '-0.05em', lineHeight: 1 }}>{Math.max(0, Math.floor((Date.now() - Date.parse(s.finishedAt)) / 86_400_000))} <span style={{ fontSize: 18, fontWeight: 560, letterSpacing: '-0.02em' }}>jours libre</span></div>
+      <div style={{ fontSize: 15, lineHeight: 1.5, marginTop: 12 }}>Le programme est arrêté : plus de rappels, plus d'appels, plus rien dans ton agenda ni dans tes objectifs.</div>
+      <div style={{ fontSize: 14, lineHeight: 1.5, color: T.muted, marginTop: 10 }}>Ton corps n'est plus habitué. Si un jour tu en reprenais, ton ancienne quantité serait dangereuse : appelle ton médecin avant.</div></Card>
+    <SosCard sos={o.sos} />
+    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}><Btn onClick={() => setSheet('sos')}>J'ai une envie</Btn><Btn variant="ghost" onClick={() => setAgain(true)}>Refaire un plan</Btn></div>
+    {sheet === 'sos' && <SosSheet why={s.why} busy={busy} onClose={() => setSheet(null)} onAct={async b => { await act(b, b['action'] === 'resiste' ? '💪 Tenue.' : '✅ Noté'); }} />}
+  </Screen>;
   if (!s || !s.active) return <Screen header={header} toast={toast}><Setup onStart={async b => { await act({ action: 'start', restart: true, ...b }, '🕊️ C\'est parti. Dzaryx est avec toi.'); }} busy={busy} /><SosCard sos={o.sos} /></Screen>;
 
   const pct = Math.min(100, Math.round(((o.day - 1) / Math.max(1, o.totalDays - 1)) * 100));
@@ -318,7 +328,7 @@ export default function LiberteScreen() {
       <SosCard sos={o.sos} />
 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
-        {!s.finishedAt && o.allowed === 0 && <Btn color={T.ok} onClick={async () => { if ((await askOk('Tu confirmes : c\'est bon, tu as arrêté complètement ?'))) void act({ action: 'finish', confirm: true }, '🕊️ Bravo. Dzaryx reste en vigilance.'); }}><Ico e="🏁" />C'est bon, j'ai arrêté</Btn>}
+        {!s.finishedAt && o.allowed === 0 && <Btn color={T.ok} onClick={async () => { if ((await askOk('Tu confirmes : c\'est bon, tu as arrêté complètement ?'))) void act({ action: 'finish', confirm: true }, '🕊️ Bravo. Tout est arrêté.'); }}><Ico e="🏁" />C'est bon, j'ai arrêté</Btn>}
         <Btn onClick={() => setSheet('plan')}><Ico e="⚙️" />Heures de prise</Btn>
         <Btn onClick={() => setSheet('doc')}><Ico e="🩺" />Médecin</Btn>
       </div>

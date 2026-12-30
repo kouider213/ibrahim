@@ -1,3 +1,9 @@
+## 2026-12-30 — Page COACH › 2027, FORME (app v471)
+- prime.ts : étapes de l'année, objectifs de la semaine via weekBoard(), levier du moment, échelle FIK, détail de la semaine. GET/POST /api/jarvis/prime. Réglages en base privée.
+- FORME : deux zones de plus, volume par semaine.
+- conseiller.ts : conseils tirés de comptes réels (visites, demandes, âges, villes, services), un par semaine au plus, faits partagés avec les pubs (fikFacts). Outil ma_semaine action conseils.
+- snus-prix.ts : prix de vente réglables partout, avec historique. assidu.ts : relances selon les jours de silence, tâche en retard avec « aide-moi », rattrapage au comptage du stock.
+
 ## 2026-12-18 — Achat-revente : analyse complète d'une annonce (app v411)
 - flip-read.ts lit toute la page (fiche, texte, photos sur demande) ; chaque défaut cité doit exister dans l'annonce ou venir d'une photo. flip-cost.ts : trajet, plaque, assurance pendant l'attente, papiers, réserve, réparations (fourchettes), délai de vente.
 - Prix de vente conseillé, bénéfice net avant impôts, pire cas, prix d'achat maximum, verdict. Alerte zone basse émission, questions au vendeur.

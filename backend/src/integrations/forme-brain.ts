@@ -35,6 +35,8 @@ export async function formeLiveContext(): Promise<string> {
   const rules = await import('./sport-coach.js').then(m => m.readSportRules()).catch(() => []);
   if (rules.length) bits.push(`Ses règles sport (à respecter sans exception) : ${rules.map(r => r.text).join(' ; ')}.`);
   // 16/12 : l'état de santé complet, le même que l'onglet Santé de FORME (avant : seulement la nuit et les pas)
+  const prime = await import('./prime.js').then(m => m.primeLine()).catch(() => '');
+  if (prime) bits.push(prime);
   const health = await import('./health-hub.js').then(m => m.healthBrief()).catch(() => '');
   if (health) bits.push(health);
   const prof = await import('./forme.js').then(m => m.getFormeProfile('kouider')).catch(() => null);

@@ -9,6 +9,7 @@
 import { kvJson, kvPut, ai } from './ai-util.js';
 import { localNow } from './morning-routine.js';
 import { supabase } from './supabase.js';
+import { loadPrix, prixAt, piecesFrom } from './snus-prix.js';
 
 type Entry = { d: string; t: 'vente' | 'achat' | 'depense' | 'prise'; cat: string; amount: number; mode: 'cash' | 'carte'; note?: string; at?: number;
   pid?: string; qty?: number; unit?: number; tarif?: string; client?: number; owner?: number; label?: string; who?: string;   // who = client snus (09/12)
@@ -23,12 +24,12 @@ export const SOURCES = [
 ] as const;
 /** Tarifs snus (27/11, corrigé par Kouider) : normal = pièces × 6 € (12 = 72 €) ; lot = dès 10 pièces 5 € la pièce, au-delà aussi
  *  (10 = 50 €, 11 = 55 €), sous 10 = 6 € ; « cinq » = une ristourne client à 5 € la pièce. */
-export const SNUS_TARIFS = [
-  { id: 'normal', label: 'Prix normal', hint: '6 € la pièce' },
-  { id: 'lot', label: 'Lot dès 10', hint: '5 € la pièce dès 10' },
-] as const;
+export const snusTarifs = () => { const p = prixAt(); return [
+  { id: 'normal', label: 'Prix normal', hint: `${p.normal} € la pièce` },
+  { id: 'lot', label: `Lot dès ${p.lotQty}`, hint: `${p.low} € la pièce dès ${p.lotQty}` },
+]; };
 export const snusPrice = (qty: number, tarif: string) => {
-  const unit = tarif === 'cinq' ? 5 : tarif === 'six' ? 6 : tarif === 'lot' ? (qty >= 10 ? 5 : 6) : 6;
+  const p = prixAt(), unit = tarif === 'cinq' || (tarif === 'lot' && qty >= p.lotQty) ? p.low : p.normal;
   return { unit, amount: qty * unit };
 };
 const LABEL: Record<string, string> = { cash: 'Autre (cash)', fik: 'Locations FIK', snus: 'Snus', appartement: 'Appart / maison', 'vente-voiture': 'Vente voiture', service: 'Services / activités', autre: 'Autre / heures sup' };
@@ -65,6 +66,7 @@ async function departPlan(): Promise<{ moveAt: string | null; upfront: number; r
 }
 
 export async function monArgentOverview() {
+  await loadPrix();
   const today = localNow().date, m0 = `${today.slice(0, 7)}-01`, since = addDays(today, -365);
   const pm0 = `${addDays(m0, -1).slice(0, 7)}-01`, pmEnd = addDays(m0, -1);
   const [journal, fin, fik, plan] = await Promise.all([
@@ -92,7 +94,7 @@ export async function monArgentOverview() {
   // ── Snus ──
   const snus = sales.filter(e => e.cat === 'snus');
   // Ventes en euros (Telegram « snus 150 ») → pièces estimées à 6 € SANS arrondi (l'arrondi donnait une moyenne > 6 €, impossible)
-  const piecesF = (l: Entry[]) => l.reduce((s, e) => s + (e.qty ?? e.amount / 6), 0);
+  const piecesF = (l: Entry[]) => l.reduce((s, e) => s + piecesFrom(e), 0);
   const pieces = (l: Entry[]) => Math.round(piecesF(l));
   // 29/11 (Kouider : « le prix moyen et la marge sont pas justes ») : le coût venait d'un vieux réglage (commande ÷ pièces),
   // pas des factures. Vrai coût d'une pièce = prix du MODÈLE vendu sur sa dernière facture, livraison + taxes réparties.
@@ -116,7 +118,7 @@ export async function monArgentOverview() {
   // Coût moyen des pièces vendues ce mois (modèle par modèle) ; sans modèle → coût moyen de la dernière facture
   const costN = withQty.reduce((s, e) => s + e.qty! * (realCostOf(e.pid) ?? fallbackCost ?? 0), 0);
   const costPiece = qN >= 5 && fallbackCost != null ? costN / qN : fallbackCost;
-  const discount = snusMonth.reduce((s, e) => s + (e.qty ? e.qty * 6 - e.amount : 0), 0);
+  const discount = snusMonth.reduce((s, e) => s + (e.qty ? Math.max(0, e.qty * prixAt(e.d).normal - e.amount) : 0), 0);
   // Pièces par jour de vente : sur les jours NOTÉS des 30 derniers jours (sur 7 jours, les jours non notés comptaient comme 0 → 2,1/jour, faux)
   const days30 = snus.filter(e => e.d > addDays(today, -30));
   const notedDays = new Set(days30.filter(e => e.amount > 0).map(e => e.d)).size;
@@ -160,7 +162,7 @@ export async function monArgentOverview() {
     // 27/11 : TOUTES ses ventes (app + Telegram + anciennes), supprimables — clé stable même sans horodatage
     recent: keyed(journal).filter(x => (x.e.t === 'vente' && x.e.cat !== 'fik') || x.e.t === 'prise').sort((a, b) => b.e.d.localeCompare(a.e.d) || (b.e.at ?? 0) - (a.e.at ?? 0)).slice(0, 300)
       .map(({ e, key }) => ({ key, at: e.at ?? 0, time: hhmm(e.at), d: e.d, cat: e.t === 'prise' ? 'prise' : e.cat, label: e.t === 'prise' ? (e.label || 'Pris sur l\'argent du jour') : e.label || (LABEL[e.cat] ?? e.cat), amount: e.t === 'prise' ? -e.amount : e.amount, qty: e.qty || null, unit: e.unit ?? null, via: e.note === 'app' || e.note === 'correction' ? 'app' : 'telegram' })),
-    sources: SOURCES, tarifs: SNUS_TARIFS,
+    sources: SOURCES, tarifs: snusTarifs(), prix: prixAt(),
     extras: await monArgentExtras().catch(() => null),
     incomes: await monArgentIncomes().catch(() => ({ recurrents: [], entrees: [] })),
   };
@@ -183,7 +185,7 @@ function buildInsights(x: {
   // 2. Bénéfice snus du mois (après stock)
   if (s.costPiece != null && s.month) push('💶', 'Bénéfice snus du mois', `≈ ${s.month} pièces vendues = ${eur(s.monthEur)} encaissés, dont ${eur(s.month * s.costPiece)} de stock : ${eur(s.monthEur - s.month * s.costPiece)} de vrai bénéfice.`, 'ok');
   // 3. Coût des ristournes
-  if (s.discount > 0) push('🏷️', 'Ce que te coûtent les ristournes', `Ce mois, les prix à 5 € t'ont fait ${eur(s.discount)} de moins qu'à 6 €. Garde-les pour les gros clients fidèles.`, s.discount > 50 ? 'warn' : 'info');
+  if (s.discount > 0) push('🏷️', 'Ce que te coûtent les ristournes', `Ce mois, les prix fidèles t'ont fait ${eur(s.discount)} de moins qu'au prix normal. Garde-les pour les gros clients fidèles.`, s.discount > 50 ? 'warn' : 'info');
   // 4. Prochaine commande de stock
   if (x.order?.pieces && s.perDay > 0) push('📦', 'Prochaine commande', `À ${s.perDay.toFixed(1)} pièces par jour de vente (moyenne de tes jours notés), un stock de ${x.order.pieces} pièces dure ≈ ${Math.round(x.order.pieces / s.perDay)} jours de vente. Prévois ${eur(x.order.cost ?? 0)} de côté avant.`);
   // 5. Fin de mois au rythme actuel
@@ -242,6 +244,7 @@ export async function monArgentAdd(input: { who?: string; cat: string; amount?: 
   const d = /^\d{4}-\d{2}-\d{2}$/.test(input.date ?? '') ? input.date! : localNow().date;
   let e: Entry;
   if (cat === 'snus') {
+    await loadPrix();
     const qty = Math.round(Number(input.qty));
     if (!(qty >= 1 && qty <= 500)) throw new Error('Nombre de pièces invalide');
     // 02/12 Kouider : « je dois pouvoir choisir le montant que je fais payer au client » → total libre pour la vente
@@ -621,7 +624,7 @@ export const DEP_CATS = [
   { id: 'famille', label: 'Famille', icon: '👨‍👩‍👦' }, { id: 'voiture', label: 'Voiture', icon: '🔧' }, { id: 'sante', label: 'Santé', icon: '💊' },
   { id: 'loisirs', label: 'Sorties', icon: '🍽️' }, { id: 'autre', label: 'Autre', icon: '📌' },
 ] as const;
-const piecesOf = (e: Entry) => e.qty ?? Math.round(e.amount / 6);
+const piecesOf = (e: Entry) => Math.round(piecesFrom(e));
 
 export async function monArgentSettings(input: Settings): Promise<void> {
   const s = await kvJson<Settings>(SET_KEY, {});

@@ -389,7 +389,7 @@ async function sendWakeMessage(cfg: RoutineConfig, plan: DayPlan, date: string, 
     : plan.kind === 'sport'
       ? `☀️ Bonjour Kouider, il est ${hm(Date.now())}. ${sign ? `Ton téléphone a bougé à ${sign.hhmm} : bien levé ?` : 'Tu es réveillé ?'} Touche ta forme de 1 à 5 sur les boutons (message du bot FIK) ou réponds-moi le chiffre (1 = crevé, 5 = au top) : j'adapte ta séance. Sinon je t'appelle dans ${cfg.callAfterMin} min.`
       : `☀️ Bonjour Kouider, il est ${hm(Date.now())}. ${sign ? `Ton téléphone a bougé à ${sign.hhmm} : bien levé ?` : 'Tu es réveillé ?'} Un mot suffit — sinon je t'appelle à ${hm(call)}.`;
-  const text = [head, '', motivation, '', planLine(plan, cfg.addresses), sign?.line ? `\n${sign.line}` : '', ready ? `\n${ready}` : '', energy ? `${energy}` : '', life ? `${life}` : '', liberte ? `\n${liberte}` : '', nudges ? `\n${nudges}` : ''].join('\n').trim();
+  const text = [head, '', motivation, '', planLine(plan, cfg.addresses), sign?.line ? `\n${sign.line}` : '', ready ? `\n${ready}` : '', energy ? `${energy}` : '', life ? `${life}` : '', liberte ? `\n${liberte}` : '', nudges ? `\n${nudges}` : '', test ? '' : await import('./prime.js').then(m => m.primeMorning(date)).catch(() => '')].join('\n').trim();
   await queueTelegramMessage(text);
   // 15/11 Kouider : boutons au lieu de taper le chiffre (bot des notifs FIK → site → Railway)
   if (!test && !up && plan.kind === 'sport') await import('./conscience.js').then(m => m.sendBotButtons('☀️ Ta forme ce matin ?', m.FORME_LABELS.map((l, i) => ({ text: `${i + 1} ${l}`, data: `dz:forme:${i + 1}` })))).catch(() => false);

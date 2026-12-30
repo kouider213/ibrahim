@@ -7,7 +7,7 @@ import { Icon } from '../components/ui/Icon.tsx';
 
 interface Pinch { date: string; mm: number }
 interface Zone { id: string; label: string; where: string; last: Pinch | null; first: Pinch | null; kind: 'peau' | 'mixte' | 'gras' | null; advice: string | null; points: Pinch[]; exercises: Array<{ name: string; sets: number | string; reps: string; session: string; best: string | null }> }
-interface Skin { mode?: boolean; sessions?: Array<{ label: string; fills: Array<{ name: string; sets: number; reps: string; zone: string; skin: boolean }> }>; volume?: Array<{ label: string; sets: number; ok: boolean }>; works?: Array<{ ok: boolean; title: string; text: string }>; zones: Zone[]; due: boolean; steps: Array<{ title: string; when: string; text: string; now: boolean }>; care: Array<{ id: string; label: string; why: string; ok: boolean; auto: boolean }>; rate: string | null }
+interface Skin { mode?: boolean; sessions?: Array<{ label: string; fills: Array<{ name: string; sets: number; reps: string; zone: string; skin: boolean }> }>; volume?: Array<{ label: string; sets: number; ok: boolean }>; works?: Array<{ ok: boolean; title: string; text: string }>; veins?: { now: string; tips: Array<{ title: string; text: string }> }; zones: Zone[]; due: boolean; steps: Array<{ title: string; when: string; text: string; now: boolean }>; care: Array<{ id: string; label: string; why: string; ok: boolean; auto: boolean }>; rate: string | null }
 const KIND = { peau: ['surtout de la peau', F.blue], mixte: ['peau et gras', F.gold], gras: ['encore du gras', F.accent] } as const;
 const n1 = (x: number) => String(Math.round(x * 10) / 10).replace('.', ',');
 const fmt = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
@@ -58,6 +58,10 @@ export default function SkinCard({ toast }: { toast: (t: string) => void }) {
         <span style={{ flex: 1, fontSize: 15, lineHeight: 1.35 }}>{c.label}{c.auto && <span style={{ color: F.muted, fontSize: 13 }}> · coché tout seul</span>}</span><Info text={c.why} />
       </div>)}
     </div>
+    {d.veins && <div style={{ ...card, marginTop: 12 }}>
+      <div style={{ fontWeight: 680, fontSize: 16 }}>Tes veines</div><div style={{ fontSize: 15, lineHeight: 1.5, marginTop: 4 }}>{d.veins.now}</div>
+      {d.veins.tips.map(t => <div key={t.title} style={{ marginTop: 13 }}><div style={{ fontSize: 15, fontWeight: 600 }}>{t.title}</div><div style={{ fontSize: 14, lineHeight: 1.45, color: F.muted }}>{t.text}</div></div>)}
+    </div>}
     {!!d.works?.length && <div style={{ ...card, marginTop: 12 }}>
       {([['Ce qui resserre vraiment', true], ['Ce qui ne sert à rien', false]] as const).map(([t, ok]) => <div key={t} style={{ marginBottom: ok ? 18 : 0 }}><div style={{ fontWeight: 680, fontSize: 16, marginBottom: 2 }}>{t}</div>
         {d.works!.filter(w => w.ok === ok).map(w => <div key={w.title} style={{ display: 'flex', gap: 11, marginTop: 11 }}><Icon name={ok ? 'check' : 'x'} size={18} color={ok ? F.green : F.muted} stroke={2.4} style={{ marginTop: 1, flexShrink: 0 }} /><div><div style={{ fontSize: 15, fontWeight: 600 }}>{w.title}</div><div style={{ fontSize: 14, lineHeight: 1.45, color: F.muted }}>{w.text}</div></div></div>)}</div>)}

@@ -51,7 +51,7 @@ export async function meCard(): Promise<MeCard> {
     { id: 'seances', label: 'Séances', now: sessions(0), prev: sessions(1), unit: '', better: 'up' },
     { id: 'sommeil', label: 'Sommeil moyen', now: sleepOf(0), prev: sleepOf(1), unit: 'h', better: 'up' },
     { id: 'proteines', label: 'Protéines / jour', now: protAvg(0), prev: protAvg(1), unit: 'g', better: 'up', note: food ? `objectif ${food.b.proteinGoal} g` : undefined },
-    { id: 'demis', label: 'Demis Liberté', now: demis(0), prev: demis(1), unit: '', better: 'down' },
+    ...(lib?.o.state?.active && !lib.o.state.finishedAt ? [{ id: 'demis', label: 'Demis Liberté', now: demis(0), prev: demis(1), unit: '', better: 'down' as const }] : []),   // 30/12 : disparaît le jour où il a tout arrêté
   ];
   // Plancher de poids fixé par lui (75 kg jusqu'au 29/11, puis 72 kg « je veux être musclé ») : dessous, la baisse n'est plus « mieux »
   const floorKg = Number(await kvGet('kouider:forme:floor_kg').catch(() => null)) || 75;
@@ -60,8 +60,8 @@ export async function meCard(): Promise<MeCard> {
   return {
     today, session,
     protein: food ? { eaten: food.b.eaten.p, goal: food.b.proteinGoal } : null,
-    liberte: lib?.o.state ? { taken: lib.o.taken, allowed: lib.o.allowed, next: lib.o.next } : null,
-    doctor: lib?.o.state?.doctor?.date && lib.o.state.doctor.status !== 'vu' && lib.o.state.doctor.date.slice(0, 10) >= today ? { date: lib.o.state.doctor.date, status: lib.o.state.doctor.status } : null,
+    liberte: lib?.o.state?.active && !lib.o.state.finishedAt ? { taken: lib.o.taken, allowed: lib.o.allowed, next: lib.o.next } : null,
+    doctor: lib?.o.state?.active && lib.o.state.doctor?.date && lib.o.state.doctor.status !== 'vu' && lib.o.state.doctor.date.slice(0, 10) >= today ? { date: lib.o.state.doctor.date, status: lib.o.state.doctor.status } : null,
     sleep: lastNight,
     week,
     ca: ca ? { month: ca.period, gross: Math.round(ca.grossCA) } : null,

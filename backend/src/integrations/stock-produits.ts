@@ -3,6 +3,7 @@
 // fournisseur et les remplacements en attendant »).
 // PRIVÉ : catalogue, factures, comptages et ventes vivent dans app_kv (perso:stock:*, perso:journal). Ce dépôt est public :
 // aucun nom de marque, de modèle ni de prix ici, seulement la mécanique.
+import { loadPrix, prixAt, piecesFrom } from './snus-prix.js';
 import { kvJson, kvPut } from './ai-util.js';
 import { localNow } from './morning-routine.js';
 
@@ -22,7 +23,7 @@ const PRE = 'perso:stock:precos', CAT = 'perso:stock:catalog', ORD = 'perso:stoc
 const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
-const piecesOf = (e: Entry) => e.qty ?? Math.round(e.amount / 6);
+const piecesOf = (e: Entry) => Math.round(piecesFrom(e));
 
 export const catalog = () => kvJson<Produit[]>(CAT, []);
 export const orders = () => kvJson<Commande[]>(ORD, []);
@@ -57,6 +58,7 @@ export async function setCount(counts: Record<string, number>): Promise<void> {
   const snap: CountSnap = { at: Date.now(), counts: clean, ...(expected ? { expected } : {}) };
   await kvPut(CNT, snap);
   const h = await kvJson<CountSnap[]>(HIST, []); h.push(snap); await kvPut(HIST, h.slice(-30));
+  await import('./assidu.js').then(m => m.afterCount(expected, clean)).catch(e => console.warn('[stock] après comptage', e instanceof Error ? e.message : e));
 }
 
 /** Colis arrivé : la commande en route (la plus ancienne, ou id) entre dans le stock maintenant. lignes = quantités vraiment reçues (si différent). */
@@ -87,12 +89,13 @@ export async function snusRealMonthly(): Promise<{ net: number; days: number; pi
   };
   const inWin = journal.filter(e => e.t === 'vente' && e.cat === 'snus' && e.d >= l[0]!.d);
   let net = 0, pieces = 0;
-  for (const e of inWin) { const q = e.qty ?? e.amount / 6, c = cost(e.pid); if (c === null) return null; pieces += q; net += e.amount - q * c; }
+  for (const e of inWin) { const q = piecesFrom(e), c = cost(e.pid); if (c === null) return null; pieces += q; net += e.amount - q * c; }
   if (days < 14 || pieces < 30) return null;
   return { net: r2(net / days * 365 / 12), days, pieces: Math.round(pieces), perDay: r2(pieces / days) };
 }
 
 export async function stockOverview() {
+  await loadPrix();
   const today = localNow().date, d30 = addDays(today, -30), d14 = addDays(today, -14);
   const [cat, ords, cnt, journal, pre] = await Promise.all([catalog(), orders(), kvJson<CountSnap | null>(CNT, null), kvJson<Entry[]>(J, []), precos()]);
   const sales = journal.filter(e => e.t === 'vente' && e.cat === 'snus');
@@ -115,7 +118,7 @@ export async function stockOverview() {
     const reserved = pre.filter(x => x.pid === p.id && !x.livre).reduce((s, x) => s + x.qty, 0);
     const route = ords.filter(o => o.route).flatMap(o => o.lines).filter(l => l.pid === p.id).reduce((s, l) => s + l.qty, 0);
     const perDay = sales.filter(e => e.pid === p.id && e.d >= d14).reduce((s, e) => s + piecesOf(e), 0) / 14 || sold30 / 30;
-    const avgPrice = sold30 ? eur30 / sold30 : 6;
+    const avgPrice = sold30 ? eur30 / sold30 : prixAt().normal;
     return { ...p, label: label(p), stock, route, reserved, sold30, avgPrice: r2(avgPrice), eur30: r2(eur30), perDay: r2(perDay), daysLeft: stock !== null && perDay > 0 ? Math.floor(stock / perDay) : null,
       realCost, marginPiece: r2(avgPrice - realCost), profit30: r2(eur30 - sold30 * realCost), lastBought: lo?.d ?? null,
       daysWithRoute: stock !== null && perDay > 0 ? Math.floor(Math.max(0, stock + route - reserved) / perDay) : null };
@@ -154,7 +157,7 @@ export async function stockOverview() {
   const cartList = [...cart.values()].sort((a, b) => b.qty - a.qty);
   const cartCost = cartList.reduce((s, c) => s + c.qty * (cat.find(p => p.id === c.pid)?.cost ?? 0), 0);
   // Livraison + taxes par pièce, commande par commande
-  const avgSale = (() => { const q = sales.filter(e => e.d >= d30 && e.qty); const n = q.reduce((s, e) => s + e.qty!, 0); return n ? q.reduce((s, e) => s + e.amount, 0) / n : 6; })();
+  const avgSale = (() => { const q = sales.filter(e => e.d >= d30 && e.qty); const n = q.reduce((s, e) => s + e.qty!, 0); return n ? q.reduce((s, e) => s + e.amount, 0) / n : prixAt().normal; })();
   const perOrder = ords.filter(o => o.total && o.lines.length).map(o => { const n = o.lines.reduce((s, l) => s + l.qty, 0); return { id: o.id, d: o.d, pieces: n, total: o.total!, fees: r2((o.shipping ?? 0) + (o.taxes ?? 0)), feePiece: r2(((o.shipping ?? 0) + (o.taxes ?? 0)) / n), costPiece: r2(o.total! / n),
     // Rentabilité attendue : toutes les pièces vendues au prix moyen des 30 derniers jours
     revenue: r2(n * avgSale), profit: r2(n * avgSale - o.total!) }; });
@@ -167,13 +170,14 @@ export async function stockOverview() {
   const value = { cost: r2(rows.reduce((s, r) => s + (r.stock ?? 0) * r.realCost, 0)), sale: r2(rows.reduce((s, r) => s + (r.stock ?? 0) * r.avgPrice, 0)), route: rows.reduce((s, r) => s + r.route, 0) };
   // Écart du dernier comptage : attendu − compté
   const ecart = cnt?.expected ? (() => {
-    const lines = Object.keys({ ...cnt.expected, ...cnt.counts }).map(id => { const p = rows.find(r => r.id === id); const diff = (cnt.counts[id] ?? 0) - (cnt.expected![id] ?? 0); return { pid: id, label: p?.label ?? id, diff, eur: r2(diff * (p?.avgPrice ?? 6)) }; }).filter(x => x.diff !== 0);
+    const lines = Object.keys({ ...cnt.expected, ...cnt.counts }).map(id => { const p = rows.find(r => r.id === id); const diff = (cnt.counts[id] ?? 0) - (cnt.expected![id] ?? 0); return { pid: id, label: p?.label ?? id, diff, eur: r2(diff * (p?.avgPrice ?? prixAt().normal)) }; }).filter(x => x.diff !== 0);
     return { d: countDay!, pieces: lines.reduce((s, x) => s + x.diff, 0), eur: r2(lines.reduce((s, x) => s + x.eur, 0)), lines };
   })() : null;
   const totalStock = cnt ? rows.reduce((s, r) => s + (r.stock ?? 0), 0) : null;
   return {
     clients: await clientsOverview().catch(() => ({ clients: [] as ClientRow[], ardoise: 0, late: [] as ClientRow[] })),
     precos: pre.filter(x => !x.livre || x.livre > Date.now() - 7 * 86_400_000).map(x => ({ ...x, label: (() => { const p = cat.find(c => c.id === x.pid); return p ? label(p) : x.pid; })(), inHand: (rows.find(r => r.id === x.pid)?.stock ?? 0) >= x.qty })),
+    prix: prixAt(),
     products: rows.sort((a, b) => b.sold30 - a.sold30), unassigned, counted: countDay, totalStock, value, ecart, routeOrders, avgSale: r2(avgSale),
     orders: [...ords].reverse().map(o => ({ ...o, pieces: o.lines.reduce((s, l) => s + l.qty, 0) })),
     rhythm: { every, last, nextOrder, lead }, reorder: { swaps, urgent: cartList.length > 0 && (minDays <= lead + 2 || (nextOrder !== null && nextOrder <= addDays(today, 2))), minDays: minDays === 999 ? null : minDays, cart: cartList, cartCost: r2(cartCost) },
@@ -192,7 +196,7 @@ function tips(rows: Array<{ label: string; sold30: number; profit30: number; mar
   const best = [...rows].filter(r => r.sold30 > 0).sort((a, b) => b.profit30 - a.profit30)[0];
   if (best) add('💶', 'Celui qui rapporte le plus', `${best.label} : ${best.profit30.toFixed(0)} € de bénéfice en 30 jours (${best.marginPiece.toFixed(2)} € par pièce).`);
   const thin = [...rows].filter(r => r.sold30 > 0).sort((a, b) => a.marginPiece - b.marginPiece)[0];
-  if (thin && thin.marginPiece < 2.5) add('📉', 'Marge la plus faible', `${thin.label} : ${thin.marginPiece.toFixed(2)} € par pièce. Évite la ristourne à 5 € sur ce modèle.`);
+  if (thin && thin.marginPiece < 2.5) add('📉', 'Marge la plus faible', `${thin.label} : ${thin.marginPiece.toFixed(2)} € par pièce. Évite la ristourne sur ce modèle.`);
   // 09/12 : un modèle qui vient d'arriver n'est pas « qui dort » (rien vendu parce qu'il n'était pas là)
   const sleeping = rows.filter(r => r.active && !r.rupture && (r.stock ?? 0) > 20 && r.sold30 === 0 && (!r.lastBought || r.lastBought <= addDays(today, -14)));
   if (sleeping.length) add('😴', 'Stock qui dort', `${sleeping.map(r => r.label).join(', ')} : en stock mais rien vendu en 30 jours. Commande-en moins la prochaine fois.`);
@@ -357,6 +361,7 @@ export async function precoAdd(i: { client: string; produit?: string; pid?: stri
   const prod = i.pid ? cat.find(c => c.id === i.pid) : i.produit ? (await findProduit(i.produit)) ?? cat.find(c => (`${c.brand} ${c.name}`).toLowerCase().includes(String(i.produit).toLowerCase())) : null;
   if (!prod) return `❌ Modèle « ${i.produit ?? '?'} » inconnu. Modèles : ${cat.filter(c => c.active).map(label).join(', ')}.`;
   const { snusPrice } = await import('./mon-argent.js');
+  await loadPrix();
   const amount = Number(i.amount) > 0 ? r2(Number(i.amount)) : snusPrice(qty, 'normal').amount;
   const p: Preco = { id: Math.random().toString(36).slice(2, 9), d: localNow().date, client: i.client.trim().slice(0, 40), pid: prod.id, qty, amount, paid: 0, at: Date.now() };
   const l = await precos(); l.push(p); await kvPut(PRE, l);
@@ -480,7 +485,7 @@ export async function weeklySnus(): Promise<string | null> {
   const countAge = s.counted ? Math.round((Date.parse(today) - Date.parse(s.counted)) / 86_400_000) : null;
   const weekClients = cl.clients.filter(c => c.last > addDays(today, -7)).slice(0, 3);
   return [`📊 TA SEMAINE SNUS`,
-    !cur.length ? 'Rien vendu cette semaine.' : `${pcs(cur)} pièces · ${eurs(r2(eurOf(cur)))} encaissés · ≈ ${eurs(r2(eurOf(cur) - cost))} de bénéfice réel${diff !== null ? ` (${diff >= 0 ? '+' : ''}${diff} % vs semaine d'avant)` : ''}.`,
+    !cur.length ? 'Rien de noté cette semaine.' : `${pcs(cur)} pièces · ${eurs(r2(eurOf(cur)))} encaissés · ≈ ${eurs(r2(eurOf(cur) - cost))} de bénéfice réel${diff !== null ? ` (${diff >= 0 ? '+' : ''}${diff} % vs semaine d'avant)` : ''}.`,
     ...(topM ? [`🏆 Modèle de la semaine : ${s.products.find(p => p.id === topM[0])?.label ?? topM[0]} (${topM[1]} pcs).`] : []),
     ...(topD ? [`📅 Meilleur jour : ${DAYN[new Date(`${topD[0]}T12:00:00Z`).getUTCDay()]} (${eurs(r2(topD[1]))}).`] : []),
     ...(weekClients.length ? [`👥 Clients de la semaine : ${weekClients.map(c => c.name).join(', ')}.`] : []),
