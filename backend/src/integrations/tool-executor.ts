@@ -5901,7 +5901,10 @@ async function updateNexusTool(): Promise<string> {
   if (!info.ok || !info.python_executable || !info.cwd) return '⚠️ Nexus n\'a pas donné son dossier ni son Python — mise à jour impossible.';
   const py = `"${info.python_executable}"`;
   const steps: Array<[string, string, number]> = [
-    ['Récupération du nouveau code', 'git pull', 120_000],
+    // 30/12 : l'historique du dépôt a été réécrit (données privées effacées) → « git pull » ne peut plus se raccorder.
+    // checkout -B s'arrête tout seul si un fichier modifié sur le PC serait écrasé.
+    ['Récupération du nouveau code', 'git fetch origin main', 120_000],
+    ['Passage à la nouvelle version', 'git checkout -B main FETCH_HEAD', 60_000],
     ['Installation des dépendances', `${py} -m pip install -r requirements.txt`, 600_000],
     ['Installation de Chromium', `${py} -m playwright install chromium`, 600_000],
   ];

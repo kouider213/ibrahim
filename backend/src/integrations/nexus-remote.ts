@@ -95,7 +95,15 @@ export async function nexusBehind(): Promise<{ pcSha: string; mainSha: string; f
   if (!/^[0-9a-f]{40}$/.test(pcSha)) return null;
   const headers: Record<string, string> = { Accept: 'application/vnd.github+json' };
   if (env.GITHUB_TOKEN) headers['Authorization'] = `Bearer ${env.GITHUB_TOKEN}`;
-  const res = await fetch(`https://api.github.com/repos/${REPO}/compare/${pcSha}...main`, { headers });
+  const api = async (path: string) => {   // jeton refusé : le dépôt est public, on lit sans
+    const r = await fetch(`https://api.github.com/repos/${REPO}/${path}`, { headers });
+    return r.status === 401 ? fetch(`https://api.github.com/repos/${REPO}/${path}`, { headers: { Accept: headers['Accept']! } }) : r;
+  };
+  const res = await api(`compare/${pcSha}...main`);
+  if (res.status === 404) {   // version du PC d'avant la réécriture de l'historique (30/12) : mise à jour complète
+    const c = await api('commits/main'); if (!c.ok) return null;
+    return { pcSha, mainSha: ((await c.json()) as { sha: string }).sha, files: ['nexus/'] };
+  }
   if (!res.ok) return null;
   const data = await res.json() as { status?: string; files?: Array<{ filename: string }>; commits?: Array<{ sha: string }> };
   const mainSha = data.commits?.at(-1)?.sha ?? pcSha;

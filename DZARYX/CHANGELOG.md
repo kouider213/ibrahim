@@ -1,3 +1,8 @@
+## 30/12/2026 (2) — Anciennes données privées effacées de l'historique public
+- **Dépôt public** : noms de famille de clients, numéros, e-mails perso et un numéro de passeport retirés des fichiers ET de tout l'historique. Copie privée d'avant : `/root/backups-prives` sur le VPS.
+- **WhatsApp privé de Kouider** : reconnu par une empreinte (`isPrivateWa`), le numéro n'est plus écrit dans le code.
+- **Nexus (PC)** : la mise à jour se raccorde au nouvel historique (`git fetch` puis `checkout -B`, qui n'écrase aucun fichier modifié).
+
 ## 30/12/2026 — Paiements justes, avis sans donnée privée, contrôle élargi
 - **Site, page du client** : une location payée affiche « Soldé » (avant, elle réclamait encore presque tout). Règle unique : `lib/paid.js`.
 - **Site, comptabilité** : euros et dinars comptés à part, demandes refusées ou en attente hors du chiffre d'affaires.
