@@ -8,7 +8,7 @@ import { readyMessages } from '../../services/clientMessages.ts';
 import { business, apiFetch, type Booking, type Car, type ClientOperation, type ClientDetail } from '../../services/api.ts';
 import { SkeletonCards, SearchPill } from '../ui/Premium.tsx';
 import PageInsights from '../PageInsights.tsx';
-import { T, tone, Screen, PageHeader, HeadBtn, Segmented, Kpi, KpiGrid, Card, Row, Avatar, Badge, Btn, btnStyle, ActionBtn, Empty, Sheet, Field, inputStyle as inputStyleKit, waLink, money } from '../ui/Kit.tsx';
+import { LoadError, T, tone, Screen, PageHeader, HeadBtn, Segmented, Kpi, KpiGrid, Card, Row, Avatar, Badge, Btn, btnStyle, ActionBtn, Empty, Sheet, Field, inputStyle as inputStyleKit, waLink, money } from '../ui/Kit.tsx';
 import { Ico, Icon } from '../ui/Icon.tsx';
 import { firstLoad, useLive, isQuiet } from '../ui/live.ts';
 
@@ -85,7 +85,9 @@ export default function BookingsScreen({ onNavigateVoice: _, actor = 'kouider' }
     currency: isHouari ? 'DZD' : 'EUR' as 'EUR' | 'DZD',
   });
 
+  const [loadErr, setLoadErr] = useState('');
   const load = useCallback(async (q?: string) => {
+    const quiet = isQuiet(); if (!quiet) setLoadErr('');
     if (!isQuiet()) setLoading(true);
     try {
       const [r, ops] = await Promise.all([
@@ -94,7 +96,7 @@ export default function BookingsScreen({ onNavigateVoice: _, actor = 'kouider' }
       ]);
       setBookings(r.bookings ?? []);
       setOps(ops.operations ?? []);
-    } catch { setBookings([]); }
+    } catch (e) { if (!quiet) { setBookings([]); setLoadErr(errMsg(e)); } }
     finally { setLoading(false); }
   }, []);
 
@@ -324,7 +326,7 @@ export default function BookingsScreen({ onNavigateVoice: _, actor = 'kouider' }
             })}</div>
       )}
 
-      {mode === 'resa' && (loading && !bookings.length ? <SkeletonCards count={5} height={80} /> : bookings.length === 0 ? <Empty icon="📋" title={search ? 'Aucun résultat' : 'Aucune réservation'} text={search ? 'Essaie un autre nom.' : 'Crée la première avec le bouton ＋ ou demande à Dzaryx.'} /> : (
+      {mode === 'resa' && (loading && !bookings.length ? <SkeletonCards count={5} height={80} /> : loadErr ? <LoadError text={loadErr} onRetry={() => void load(search || undefined)} /> : bookings.length === 0 ? <Empty icon="📋" title={search ? 'Aucun résultat' : 'Aucune réservation'} text={search ? 'Essaie un autre nom.' : 'Crée la première avec le bouton ＋ ou demande à Dzaryx.'} /> : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {bookings.map(b => {
             const st = (b.status ?? '').toLowerCase();

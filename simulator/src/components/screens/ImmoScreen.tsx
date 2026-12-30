@@ -1,3 +1,5 @@
+import { LoadError } from '../ui/Kit.tsx';
+import { errMsg } from '../../services/errors.ts';
 import { askOk } from '../ui/Dialog.tsx';
 import { useState, useEffect, useCallback } from 'react';
 import { apiFetch } from '../../services/api.ts';
@@ -83,12 +85,14 @@ export default function ImmoScreen() {
     finally { setPhotoBusy(null); }
   };
 
+  const [loadErr, setLoadErr] = useState('');
   const load = useCallback(async () => {
+    const quiet = isQuiet(); if (!quiet) setLoadErr('');
     if (!isQuiet()) setLoading(true);
     try {
       const res = await apiFetch<{ properties: Property[] }>('/api/immo/properties');
       setProperties(res.properties ?? []);
-    } catch { setProperties([]); }
+    } catch (e) { if (!quiet) { setProperties([]); setLoadErr(errMsg(e)); } }
     finally { setLoading(false); }
   }, []);
 
@@ -191,7 +195,7 @@ export default function ImmoScreen() {
         {/* Property list */}
         {loading ? (
           <div style={{ textAlign: 'center', padding: 24, fontSize: 12.5, color: '#2f5bff33', fontFamily: 'Manrope, Inter, sans-serif', letterSpacing: '0.2em' }}>CHARGEMENT…</div>
-        ) : properties.length === 0 ? (
+        ) : loadErr ? <LoadError text={loadErr} onRetry={() => void load()} /> : properties.length === 0 ? (
           <div style={{ textAlign: 'center', padding: 24, fontSize: 12.5, color: 'var(--dz-faint)' }}>
             Aucun bien immobilier.<br />Appuie sur + AJOUTER
           </div>

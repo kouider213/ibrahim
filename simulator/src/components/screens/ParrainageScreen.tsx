@@ -1,7 +1,7 @@
 import { errMsg } from '../../services/errors.ts';
 import { useState, useEffect, useCallback } from 'react';
 import { business, type Referral } from '../../services/api.ts';
-import { T, Screen, PageHeader, HeadBtn, Sheet, Field, inputStyle, Btn, Card, Badge, Empty, KpiGrid, Kpi, SectionTitle, Segmented, Chips, Avatar, tone } from '../ui/Kit.tsx';
+import { LoadError, T, Screen, PageHeader, HeadBtn, Sheet, Field, inputStyle, Btn, Card, Badge, Empty, KpiGrid, Kpi, SectionTitle, Segmented, Chips, Avatar, tone } from '../ui/Kit.tsx';
 import { SkeletonCards } from '../ui/Premium.tsx';
 import { Ico } from '../ui/Icon.tsx';
 import { firstLoad, useLive, isQuiet } from '../ui/live.ts';
@@ -19,9 +19,11 @@ export default function ParrainageScreen() {
   const [toast, setToast] = useState('');
   const flash = (m: string) => { setToast(m); setTimeout(() => setToast(''), 2500); };
 
+  const [loadErr, setLoadErr] = useState('');
   const load = useCallback(async () => {
+    const quiet = isQuiet(); if (!quiet) setLoadErr('');
     if (!isQuiet()) setLoading(true);
-    try { const r = await business.referralsList(); setList(r.referrals ?? []); } catch { setList([]); }
+    try { const r = await business.referralsList(); setList(r.referrals ?? []); } catch (e) { if (!quiet) { setList([]); setLoadErr(errMsg(e)); } }
     finally { setLoading(false); }
   }, []);
   useEffect(() => { firstLoad(load); }, [load]);
@@ -56,7 +58,7 @@ export default function ParrainageScreen() {
       </KpiGrid>
 
       <SectionTitle>Codes parrain</SectionTitle>
-      {loading ? <SkeletonCards count={4} height={92} /> : list.length === 0 ? <Empty icon="🎁" title="Aucun code" text="Donne un code à tes meilleurs clients : chaque ami qui réserve avec, c'est une récompense pour eux." action={<Btn variant="primary" onClick={() => setShow(true)}>＋ Créer le premier</Btn>} /> : (
+      {loading ? <SkeletonCards count={4} height={92} /> : loadErr ? <LoadError text={loadErr} onRetry={() => void load()} /> : list.length === 0 ? <Empty icon="🎁" title="Aucun code" text="Donne un code à tes meilleurs clients : chaque ami qui réserve avec, c'est une récompense pour eux." action={<Btn variant="primary" onClick={() => setShow(true)}>＋ Créer le premier</Btn>} /> : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {list.map(r => (
             <Card key={r.id} accent={T.warn}>

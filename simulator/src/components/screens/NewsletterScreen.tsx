@@ -1,13 +1,14 @@
 import { errMsg } from '../../services/errors.ts';
-import { useState, useEffect } from 'react';
-import { business } from '../../services/api.ts';
-import { T, Screen, PageHeader, Field, inputStyle, Btn, Card, KpiGrid, Kpi, SectionTitle, tone } from '../ui/Kit.tsx';
-import { Ico } from '../ui/Icon.tsx';
+import { useCallback, useEffect, useState } from 'react';
+import { business, type BlogPost } from '../../services/api.ts';
+import { StatStrip } from '../ui/Pro.tsx';
+import { T, Screen, PageHeader, Field, inputStyle, Btn, Card, LoadError, SectionTitle, tone } from '../ui/Kit.tsx';
+import { Ico, Icon } from '../ui/Icon.tsx';
 import { contactNow } from '../../services/contact.ts';
 
 export default function NewsletterScreen() {
   const [active, setActive]   = useState<number | null>(null);
-  const [subs, setSubs]       = useState<Array<{ email: string; lang?: string }>>([]);
+  const [subs, setSubs]       = useState<Array<{ email: string; lang?: string; created_at?: string }>>([]);
   const [showList, setShowList] = useState(false);
   const [title, setTitle]     = useState('');
   const [body, setBody]       = useState('');
@@ -16,10 +17,15 @@ export default function NewsletterScreen() {
   const [result, setResult]   = useState('');
   const [confirmAll, setConfirmAll] = useState(false);
 
-  useEffect(() => {
-    business.newsletterStats().then(r => setActive(r.active)).catch(() => setActive(null));
-    business.newsletterList().then(r => setSubs(r.subscribers ?? [])).catch(() => setSubs([]));
+  const [loadErr, setLoadErr] = useState(''), [posts, setPosts] = useState<BlogPost[]>([]), [view, setView] = useState(false);
+  const load = useCallback(() => {
+    setLoadErr('');
+    Promise.all([business.newsletterStats(), business.newsletterList()]).then(([a, l]) => { setActive(a.active); setSubs(l.subscribers ?? []); }).catch(e => setLoadErr(errMsg(e)));
+    business.blogList().then(r => setPosts((r.posts ?? []).filter(p => p.published).slice(0, 3))).catch(() => undefined);   // simple raccourci : sans lui la page marche
   }, []);
+  useEffect(load, [load]);
+  const fromPost = (p: BlogPost) => { setTitle(p.title_fr ?? ''); setBody(`Bonjour,\n\n${p.excerpt_fr || p.title_fr}\n\nLire l’article : https://fikconciergerie.com/blog/${p.slug}\n\nUne question avant de venir à Oran ? Répondez simplement à ce mail ou écrivez-nous sur WhatsApp.\n\nL’équipe FIK Conciergerie`); setResult(''); setConfirmAll(false); };
+  const recent = subs.filter(x => (x.created_at ?? '') > new Date(Date.now() - 30 * 86_400_000).toISOString()).length;
   const FLAG: Record<string, string> = { fr: '🇫🇷', ar: '🇩🇿', en: '🇬🇧' };
 
   const send = async (test: boolean) => {
@@ -40,23 +46,26 @@ export default function NewsletterScreen() {
 
   return (
     <Screen header={<PageHeader eyebrow="Marketing" title="Newsletter" subtitle="Un mail à tous, dans leur langue" />}>
-      <KpiGrid cols={3}>
-        <Kpi value={active ?? '—'} label="Abonnés actifs" />
-        <Kpi value={byLang('fr')} label="Français" color={T.accent2} />
-        <Kpi value={byLang('ar') + byLang('en')} label="Autres" color={T.violet} />
-      </KpiGrid>
+      {loadErr ? <div style={{ marginBottom: 12 }}><LoadError text={loadErr} onRetry={load} /></div>
+        : <StatStrip items={[{ label: 'Abonnés', value: active ?? '—', sub: 'actifs' }, { label: 'Nouveaux', value: active === null ? '—' : recent, sub: 'en 30 jours' }, { label: 'En français', value: active === null ? '—' : byLang('fr'), sub: `${byLang('ar') + byLang('en')} autres langues` }]} />}
+      {posts.length > 0 && !title && !body && <Card style={{ marginBottom: 12 }}>
+        <div style={{ fontSize: 16, fontWeight: 620, letterSpacing: '-0.02em' }}>Partir d’un article du blog</div>
+        <div style={{ fontSize: 13, color: T.muted, margin: '2px 0 4px' }}>Le mail s’écrit tout seul, tu le relis.</div>
+        {posts.map((p, i) => <button key={p.id} className="dz-press" onClick={() => fromPost(p)} style={{ width: '100%', minHeight: 48, display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', border: 0, borderTop: i ? `1px solid ${T.line}` : 0, background: 'none', color: T.text, fontFamily: T.font, fontSize: 14.5, fontWeight: 560, lineHeight: 1.35, textAlign: 'left', cursor: 'pointer' }}><span style={{ flex: 1 }}>{p.title_fr}</span><Icon name="chevronRight" size={17} color={T.muted} /></button>)}
+      </Card>}
 
       <SectionTitle>Nouvelle campagne</SectionTitle>
       <Card>
         <Field label="Objet du mail"><input value={title} onChange={e => setTitle(e.target.value)} placeholder="Ex : -15 % sur les locations d'été" style={inputStyle} /></Field>
         <Field label="Message" hint="Texte simple — traduit automatiquement pour chaque abonné">
-          <textarea value={body} onChange={e => setBody(e.target.value)} rows={8} style={area} />
+          {view ? <div style={{ background: '#fff', color: '#1a1a1a', borderRadius: 16, padding: 18, fontSize: 15, lineHeight: 1.6, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}><b style={{ display: 'block', fontSize: 18, lineHeight: 1.3, marginBottom: 12 }}>{title || 'Sans objet'}</b>{body || 'Le message est vide.'}</div> : <textarea aria-label="Message" value={body} onChange={e => setBody(e.target.value)} rows={8} style={area} />}
+          <button onClick={() => setView(!view)} style={{ minHeight: 44, border: 0, background: 'none', color: T.accent, fontFamily: T.font, fontSize: 14, fontWeight: 600, padding: 0, cursor: 'pointer' }}>{view ? 'Revenir au texte' : 'Relire comme un mail'}</button>
         </Field>
         <Field label="Adresse pour le test"><input value={testEmail} onChange={e => (setTestEmail(e.target.value), localStorage.setItem('dz:testmail', e.target.value.trim()))} type="email" style={inputStyle} /></Field>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <Btn color={T.warn} disabled={!!busy} onClick={() => void send(true)} style={{ width: '100%' }}>{busy === 'test' ? 'Envoi…' : '✉️ M\'envoyer un test d\'abord'}</Btn>
+          <Btn variant="ghost" disabled={!!busy} onClick={() => void send(true)} style={{ width: '100%' }}>{busy === 'test' ? 'Envoi…' : 'M’envoyer un test d’abord'}</Btn>
           {!confirmAll ? (
-            <Btn variant="primary" disabled={!!busy} onClick={() => setConfirmAll(true)} style={{ width: '100%' }}><Ico e="📣" />Envoyer à tous {active != null ? `(${active})` : ''}</Btn>
+            <Btn variant="primary" disabled={!!busy || !title.trim() || !body.trim() || !active} onClick={() => setConfirmAll(true)} style={{ width: '100%' }}><Ico e="📣" />Envoyer à tous {active != null ? `(${active})` : ''}</Btn>
           ) : (
             <div style={{ display: 'flex', gap: 8 }}>
               <Btn variant="ghost" disabled={!!busy} onClick={() => setConfirmAll(false)} style={{ flex: 1 }}>Annuler</Btn>

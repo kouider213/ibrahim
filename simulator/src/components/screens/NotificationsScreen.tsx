@@ -1,3 +1,6 @@
+import { LoadError } from '../ui/Kit.tsx';
+import { isQuiet } from '../ui/live.ts';
+import { errMsg } from '../../services/errors.ts';
 import { useState, useEffect } from 'react';
 import { business, type SmartReminder } from '../../services/api.ts';
 
@@ -22,13 +25,15 @@ export default function NotificationsScreen({ actor = 'kouider' }: { actor?: str
   const [dismissing, setDismiss]  = useState<string | null>(null);
   const [lastUpdate, setLastUpdate] = useState('');
 
+  const [loadErr, setLoadErr] = useState('');
   const load = async () => {
+    const quiet = isQuiet(); if (!quiet) setLoadErr('');
     setLoad(true);
     try {
       const r = await business.fetchReminders();
       setReminders(r.reminders ?? []);
       setLastUpdate(new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }));
-    } catch { setReminders([]); }
+    } catch (e) { if (!quiet) { setReminders([]); setLoadErr(errMsg(e)); } }
     finally { setLoad(false); }
   };
 
@@ -150,7 +155,7 @@ export default function NotificationsScreen({ actor = 'kouider' }: { actor?: str
           <div style={{ textAlign: 'center', padding: 30, fontSize: 13, color: '#2f5bff33', fontFamily: '"Geist", Inter, sans-serif', letterSpacing: '0.25em' }}>
             CHARGEMENT…
           </div>
-        ) : reminders.length === 0 ? (
+        ) : loadErr ? <LoadError text={loadErr} onRetry={() => void load()} /> : reminders.length === 0 ? (
           <div style={{ textAlign: 'center', padding: 30, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
             <span style={{ fontSize: 32, opacity: 0.3 }}>✅</span>
             <span style={{ fontFamily: '"Geist", Inter, sans-serif', fontSize: 12.5, color: '#0a9a5e44', letterSpacing: '0.2em' }}>

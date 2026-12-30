@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, type CSSProperties, type ReactNode } from 
 import PhotoGallery from '../ui/PhotoGallery.tsx';
 import { millions, photoDataUrls, readNum } from '../../services/photoFile.ts';
 import { SearchPill, Hero } from '../ui/Premium.tsx';
-import { T, Btn, Segmented, Sheet, btnStyle } from '../ui/Kit.tsx';
+import { LoadError, T, Btn, Segmented, Sheet, btnStyle } from '../ui/Kit.tsx';
 import { More, StatStrip } from '../ui/Pro.tsx';
 import { askOk } from '../ui/Dialog.tsx';
 import { business, getOrCreateSessionId, type SiteProperty, getAssoc, apiFetch } from '../../services/api.ts';
@@ -121,10 +121,12 @@ export default function ImmoProScreen({ actor = 'kouider' }: { actor?: string })
 
   const flash = (m: string) => { setToast(m); setTimeout(() => setToast(''), 2500); };
 
+  const [loadErr, setLoadErr] = useState('');
   const load = async () => {
+    const quiet = isQuiet(); if (!quiet) setLoadErr('');
     if (!isQuiet()) setLoad(true);
     try { const r = await business.fetchProperties(); setItems(r.properties ?? []); }
-    catch { setItems([]); }
+    catch (e) { if (!quiet) { setItems([]); setLoadErr(errMsg(e)); } }
     finally { setLoad(false); }
     loadStays();
     apiFetch<{ partners: PLite[] }>('/api/partners').then(r => setPartners(r.partners ?? [])).catch(() => {});
@@ -274,7 +276,7 @@ export default function ImmoProScreen({ actor = 'kouider' }: { actor?: string })
       <div style={{ padding: '0 18px', display: 'flex', flexDirection: 'column', gap: 10 }}>
         {loading ? (
           <div style={{ textAlign: 'center', padding: 30, color: C.muted, fontSize: 13 }}>Chargement…</div>
-        ) : filtered.length === 0 ? (
+        ) : loadErr ? <LoadError text={loadErr} onRetry={() => void load()} /> : filtered.length === 0 ? (
           <div style={{ textAlign: 'center', padding: 30, color: C.muted, fontSize: 13 }}>Aucun bien. Appuie sur +</div>
         ) : filtered.map(p => {
           const sm = STATUS_META[statusKey(p)] ?? { label: statusKey(p), col: C.muted };

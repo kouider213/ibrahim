@@ -1,8 +1,9 @@
+import { errMsg } from '../../services/errors.ts';
 import { useState, useEffect, useCallback } from 'react';
 import { openClient, ClientName } from '../ClientSheet.tsx';
 import { business } from '../../services/api.ts';
 import { firstLoad, isQuiet, useLive } from '../ui/live.ts';
-import { T, Screen, PageHeader, Segmented, Row, Avatar, Btn, Empty, Kpi, KpiGrid } from '../ui/Kit.tsx';
+import { LoadError, T, Screen, PageHeader, Segmented, Row, Avatar, Btn, Empty, Kpi, KpiGrid } from '../ui/Kit.tsx';
 import { SkeletonCards } from '../ui/Premium.tsx';
 import { Ico } from '../ui/Icon.tsx';
 
@@ -13,9 +14,11 @@ export default function ReengageScreen() {
   const [months, setMonths] = useState(4);
   const [loading, setLoading] = useState(true);
 
+  const [loadErr, setLoadErr] = useState('');
   const load = useCallback(async (m: number) => {
+    const quiet = isQuiet(); if (!quiet) setLoadErr('');
     if (!isQuiet()) setLoading(true);
-    try { const r = await business.insightsReengage(m); setList(r.dormant ?? []); } catch { setList([]); }
+    try { const r = await business.insightsReengage(m); setList(r.dormant ?? []); } catch (e) { if (!quiet) { setList([]); setLoadErr(errMsg(e)); } }
     finally { setLoading(false); }
   }, []);
   useEffect(() => { firstLoad(() => load(months)); }, [load, months]);
@@ -40,7 +43,7 @@ export default function ReengageScreen() {
         <Kpi value={loading ? '—' : list.length} label="Clients à relancer" color={T.warn} />
         <Kpi value={loading ? '—' : withPhone} label="Joignables sur WhatsApp" color={T.ok} />
       </KpiGrid>
-      {loading ? <SkeletonCards count={5} /> : list.length === 0 ? <Empty icon="🎉" title="Personne à relancer" text={`Tous tes clients sont revenus depuis moins de ${months} mois.`} /> : (
+      {loading ? <SkeletonCards count={5} /> : loadErr ? <LoadError text={loadErr} onRetry={() => void load(months)} /> : list.length === 0 ? <Empty icon="🎉" title="Personne à relancer" text={`Tous tes clients sont revenus depuis moins de ${months} mois.`} /> : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {list.map((d, i) => (
             <Row key={d.phone || d.name + i} onClick={() => openClient({ name: d.name, phone: d.phone })} left={<Avatar name={d.name} color={d.count > 1 ? T.warn : T.accent} />}

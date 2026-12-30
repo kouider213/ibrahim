@@ -321,6 +321,10 @@ export function Empty({ icon = '✨', title, text, action }: { icon?: string; ti
   );
 }
 
+/** 30/12 : une panne de réseau ne doit JAMAIS s'afficher comme « rien ici ». */
+export const LoadError = ({ text, onRetry }: { text: string; onRetry: () => void }) =>
+  <Empty icon="📡" title="Pas chargé" text={`${text.replace(/[.\s]+$/, '')}. Tes données ne sont pas perdues.`} action={<Btn onClick={onRetry}>Réessayer</Btn>} />;
+
 /** Message éphémère (toast) en haut de page. */
 export function Toast({ text }: { text: string }) {
   if (!text) return null;

@@ -1,7 +1,7 @@
 import { errMsg } from '../../services/errors.ts';
 import { useState, useEffect, useCallback } from 'react';
 import { business, type CashEntry } from '../../services/api.ts';
-import { T, Screen, PageHeader, HeadBtn, Sheet, Field, inputStyle, Btn, Card, Badge, Empty, KpiGrid, Kpi, SectionTitle, Segmented, Chips, Avatar, tone } from '../ui/Kit.tsx';
+import { LoadError, T, Screen, PageHeader, HeadBtn, Sheet, Field, inputStyle, Btn, Card, Badge, Empty, KpiGrid, Kpi, SectionTitle, Segmented, Chips, Avatar, tone } from '../ui/Kit.tsx';
 import { SkeletonCards } from '../ui/Premium.tsx';
 import { Ico } from '../ui/Icon.tsx';
 import { firstLoad, useLive, isQuiet } from '../ui/live.ts';
@@ -23,10 +23,12 @@ export default function CaisseScreen() {
   const setFF = (k: keyof typeof empty, v: string) => setF(s => ({ ...s, [k]: v }));
   const flash = (m: string) => { setToast(m); setTimeout(() => setToast(''), 2500); };
 
+  const [loadErr, setLoadErr] = useState('');
   const load = useCallback(async () => {
+    const quiet = isQuiet(); if (!quiet) setLoadErr('');
     if (!isQuiet()) setLoading(true);
     try { const r = await business.cashList(); setEntries(r.entries ?? []); setMonth(r.month ?? {}); }
-    catch { setEntries([]); }
+    catch (e) { if (!quiet) { setEntries([]); setLoadErr(errMsg(e)); } }
     finally { setLoading(false); }
   }, []);
   useEffect(() => { firstLoad(load); }, [load]);
@@ -80,7 +82,7 @@ export default function CaisseScreen() {
 
       <SectionTitle>Mouvements</SectionTitle>
       {loading ? <SkeletonCards count={5} />
-        : entries.length === 0 ? <Empty icon="💰" title="Aucun mouvement" text="Note chaque entrée ou sortie d'argent pour suivre ton solde." action={<Btn variant="primary" onClick={() => setShow(true)}>＋ Ajouter</Btn>} />
+        : loadErr ? <LoadError text={loadErr} onRetry={() => void load()} /> : entries.length === 0 ? <Empty icon="💰" title="Aucun mouvement" text="Note chaque entrée ou sortie d'argent pour suivre ton solde." action={<Btn variant="primary" onClick={() => setShow(true)}>＋ Ajouter</Btn>} />
         : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {entries.map(e => {
