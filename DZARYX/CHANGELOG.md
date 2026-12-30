@@ -1,3 +1,11 @@
+## 30/12/2026 (9) — Jeu pour 18 mois, deux téléphones, séances du soir, accès au site réparé (app v470)
+- **Mon monde, tout-petit** : `monde/baby.ts` — Mes premiers mots, Animaux, Coucou, Boum, Fais comme moi ; tout l'écran répond, jamais de « non » ; nouvelles voix français + darija ; coin des parents › Ses mots.
+- **Deux téléphones** : progressions réunies sans perte (`monde-merge.ts` = `monde/merge.ts`).
+- **FORME › Ramadan** (`ramadan.ts`, `Ramadan.tsx`, `/api/sport/ramadan`) : séance après le ftour, seulement si activé ; agenda vérifié chaque jour.
+- **Accès de l'app au site** : une seule porte, `site-auth.ts` ; contrôle chaque matin.
+- **Blog** : l'éditeur de l'app garde photos, tableaux et encadrés.
+- **Tests** : `ramadan.test.ts`, robot sur les 12 jeux, deux téléphones simulés, pages de l'admin ouvertes avec des données inventées.
+
 ## 30/12/2026 (8) — Analyse des repas, mêmes chiffres partout, fausses alertes « limite » (app v469)
 - **FORME › Repas › Analyse** (`food-pro.ts`, `Nutrition.tsx`, outil forme `food_analysis`) : calories brûlées par origine, fibres / sucres / sel / graisses saturées / minéraux, protéines par repas, calendrier de 28 jours, vraie dépense d'après la balance, aliments qui pèsent le plus. Un jour où il manque un repas ne compte dans aucune moyenne.
 - **Montre arrêtée en milieu de journée** : la demi-journée était comptée comme un jour entier (dépense trop basse). Il faut maintenant un envoi après 18 h, sinon la moyenne sert.

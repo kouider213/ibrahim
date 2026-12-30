@@ -6,6 +6,9 @@
 
 ---
 
+## ⚡ Session 2026-12-30 (nuit) — Jeu 18 mois, deux téléphones, Ramadan (v470)
+- Détail dans le CHANGELOG. Brouillons du blog : à valider dans l'app avant publication.
+
 ## ⚡ Session 2026-12-30 (soir) — Analyse des repas, mêmes chiffres partout (v469)
 - Repas › Analyse = `food-pro.ts` + `forme/Nutrition.tsx` ; valeurs par aliment dans app_kv `food:nutri:v1`. Contrôle du matin = `data-match.ts`.
 - Un essai à la main se lance avec `--env-file=../.env` (`backend/.env` n'a pas les clés gratuites).

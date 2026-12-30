@@ -7,6 +7,9 @@
 
 ## Bugs Ouverts 🔴
 
+### B091 — L'app ne pouvait plus accepter une réservation ni toucher aux dossiers du site ✅ FIXÉ (30/12)
+Accès refusé par le site à cinq endroits → `site-auth.ts` + contrôle quotidien.
+
 ### B087 — Alarmes iPhone toujours actives après une séance annulée 🟡 (23/12)
 Il est maintenant prévenu et Horloge s'ouvre (`auto-alarm.ts`). Reste : bloc « couper une alarme » dans son raccourci « Dzaryx faire ».
 
