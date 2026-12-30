@@ -97,13 +97,41 @@ const PRECIOUS = /^(perso|kouider|widget):/;
 const unread = new Map<string, number>();
 // 18/12 : un affichage du widget relisait 16 fois la même clé (173 requêtes). Dans withKvSnapshot, une clé n'est lue qu'une fois ;
 // la moindre écriture de cette clé (d'où qu'elle vienne) annule la copie, et rien n'est gardé plus de 10 s.
-const snap = new AsyncLocalStorage<{ until: number; m: Map<string, { v: number; p: Promise<string | null> }> }>();
+const snap = new AsyncLocalStorage<{ until: number; m: Map<string, { v: number; p: Promise<string | null> }>; read?: Set<string> }>();
 const wrote = new Map<string, number>();
 const touch = (key: string) => { wrote.set(key, (wrote.get(key) ?? 0) + 1); };
-export const withKvSnapshot = <T>(fn: () => Promise<T>): Promise<T> => snap.run({ until: Date.now() + 10_000, m: new Map() }, fn);
+// 30/12 : chaque message de Kouider déclenchait 300 à 630 lectures, une par une. `group` = les clés lues la dernière fois par le même travail
+// sont demandées ENSEMBLE dès le départ. Une clé absente du lot ou un lot en erreur → lecture normale, jamais « vide » par erreur.
+const usual = new Map<string, Map<string, number>>();   // groupe → clé → tours depuis la dernière lecture
+export const withKvSnapshot = <T>(fn: () => Promise<T>, group?: string): Promise<T> => {
+  const store = { until: Date.now() + 10_000, m: new Map<string, { v: number; p: Promise<string | null> }>(), read: new Set<string>() };
+  if (!group) return snap.run(store, fn);
+  const known = usual.get(group) ?? new Map<string, number>(), keys = [...known.keys()];
+  for (let i = 0; i < keys.length; i += 80) {
+    const part = keys.slice(i, i + 80), lot = readMany(part);
+    for (const k of part) store.m.set(k, { v: wrote.get(k) ?? 0, p: lot.then(r => (r ? r.get(k) ?? null : readKv(k))) });
+  }
+  return snap.run(store, fn).finally(() => {
+    for (const k of keys) known.set(k, store.read.has(k) ? 0 : known.get(k)! + 1);
+    for (const k of store.read) known.set(k, 0);
+    for (const [k, n] of known) if (n > 3 || known.size > 480 && n > 0) known.delete(k);
+    usual.set(group, known);
+  });
+};
+async function readMany(keys: string[]): Promise<Map<string, string | null> | null> {
+  try {
+    const { data, error } = await supabase.from('app_kv').select('key, value, expires_at').in('key', keys);
+    if (error || !data) return null;
+    const out = new Map<string, string | null>();
+    for (const r of data as Array<{ key: string; value: string; expires_at: string | null }>) out.set(r.key, r.expires_at && new Date(r.expires_at).getTime() < Date.now() ? null : r.value);
+    for (const k of keys) { const held = memGet(k); if (held !== null) out.set(k, held); unread.delete(k); }
+    return out;
+  } catch { return null; }
+}
 export async function kvGet(key: string): Promise<string | null> {
   const s = snap.getStore();
   if (!s || Date.now() > s.until) return readKv(key);
+  s.read?.add(key);
   const v = wrote.get(key) ?? 0, c = s.m.get(key);
   if (c && c.v === v) return c.p;
   const p = readKv(key);

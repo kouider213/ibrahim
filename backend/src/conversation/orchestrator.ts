@@ -49,6 +49,7 @@ function localizeGuardMessage(text: string, reason: HallucinationReason, lang: G
 }
 import { chatWithTools }                         from '../integrations/claude-api.js';
 import { saveConversationTurn }                  from '../integrations/supabase.js';
+import { withKvSnapshot } from '../integrations/app-store.js';
 import { inSandbox }                             from '../integrations/crash-test-sandbox.js';
 import { synthesizeVoiceStream }                 from '../notifications/dispatcher.js';
 import { classifyRequest, callGroq, callGroqVision, callGemini, callClaudeVision, callOpenAI, callOpenAIVision, isGroqAvailable, isClaudeAvailable, isOpenAIAvailable } from '../integrations/llm-router.js';
@@ -271,7 +272,7 @@ async function processMessageInner(
   const sandbox = inSandbox();   // crash-test : ni mémoire auto ni apprentissage, sans la consigne du mode privé
   // 05/11 VITESSE : « j'ai bu 2 L », « j'ai pris 8 demis » mettaient 9-15 s alors que le code répond seul → le contexte
   // (agenda, flotte, mémoire, procédures…) se charge EN MÊME TEMPS que les raccourcis, attendu seulement si le cerveau répond.
-  const ctxP = buildContext(sessionId, effectiveMessage, actor, textOnly);
+  const ctxP = withKvSnapshot(() => buildContext(sessionId, effectiveMessage, actor, textOnly), `ctx:${actorUserId}`);   // 30/12 : lectures groupées
   ctxP.catch(() => {});
   // Rappels déclenchés par ce que dit Kouider/Houari (« quand je parle de la Clio, rappelle-moi le pneu »)
   // + procédures apprises qui concernent ce message, + tâches en attente de Houari

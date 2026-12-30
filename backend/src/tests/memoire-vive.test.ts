@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { verified, notHim, setPrive, subjectKey, chunks, type Msg } from '../integrations/memoire-vive.js';
 import { parseAtelier } from '../integrations/self-dev.js';
+import { styleSamples } from '../conversation/context-builder.js';
 import { rankMemory, clean } from '../conversation/memory-selector.js';
 const m: Msg[] = [{ at: '2026-12-01T10:00:00Z', text: 'Finalement on travaille plus avec Garage Zed, ils mentent' }];
 const S = (citation: string, fait = 'Il ne travaille plus avec Garage Zed.') => ({ sujet: 'Garage Zed', fait, domaine: 'business', citation });
@@ -16,4 +17,5 @@ assert.equal(rankMemory(facts, 'c\'est quoi le plan avec garage zed ?', new Map(
 assert.deepEqual(rankMemory(facts, 'merci', new Map()), []); assert.equal(rankMemory(facts, 'ils mentent encore', new Map([['1', 0.6], ['2', 0.72], ['3', 0.6], ['4', 0.61]]))[0]!.fact.id, '2', 'par le sens');
 assert.equal(clean('a'.repeat(64)), ''); assert.equal(clean('deposit_policy'), 'deposit policy');
 assert.deepEqual(parseAtelier('Oui atelier ab12c'), { ok: true, id: 'ab12c' }); assert.equal(parseAtelier('non l\'atelier ab12c')?.ok, false); assert.equal(parseAtelier('oui'), null); assert.equal(parseAtelier('oui j\'ai fini à l\'atelier'), null);
+assert.deepEqual(styleSamples(['salam ça va', 'calculer le trajet de Kouider', 'x'.repeat(400)]).map(x => x.length), [11, 151]);
 console.log('✅ memoire-vive'); process.exit(0);

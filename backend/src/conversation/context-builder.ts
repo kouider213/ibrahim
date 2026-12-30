@@ -122,6 +122,9 @@ function isConfirmationOnlyMessage(msg: Message): boolean {
   return OLD_CONFIRMATION_PATTERNS.some(p => p.test(text));
 }
 
+/** 30/12 : ses 20 derniers messages partaient ENTIERS (notifications et textes de robots compris) : un quart de chaque demande, pour imiter un ton.
+ *  Ses mots à lui, 12 exemples courts. */
+export const styleSamples = (l: string[]): string[] => [...new Set(l.map(m => stripCtx(m).replace(/\s+/g, ' ').trim()))].filter(m => m.length > 3 && !m.startsWith('[') && !(/\bkouider\b/i.test(m) && !/\b(je|j['’]|moi|mon|ma|mes)\b/i.test(m))).slice(-12).map(m => (m.length > 150 ? `${m.slice(0, 150)}…` : m));
 export async function buildContext(
   sessionId:   string,
   userMessage: string,
@@ -398,7 +401,7 @@ ${financeReport.bookings.map((b: any) => `- ${b.client_name} | ${b.car_name} | $
 
   // Style mirror — Dzaryx voit comment Kouider écrit et adapte ses réponses
   const styleText = (styleMessages as string[]).length >= 5
-    ? `\n\nSTYLE DE ${actor.displayName.toUpperCase()} (IMPORTANT — adapte ton registre à ces exemples réels):\n${actor.displayName} parle comme ça:\n${(styleMessages as string[]).slice(-20).map(m => `• ${m}`).join('\n')}\nMiroir son style: longueur phrases, mélange français/darija/arabe, niveau familiarité, ponctuation.`
+    ? `\n\nSTYLE DE ${actor.displayName.toUpperCase()} (IMPORTANT — adapte ton registre à ces exemples réels):\n${actor.displayName} parle comme ça:\n${styleSamples(styleMessages as string[]).map(m => `• ${m}`).join('\n')}\nMiroir son style: longueur phrases, mélange français/darija/arabe, niveau familiarité, ponctuation.`
     : '';
 
   const biensText = actor.ownerKey === 'houari' ? '' : await import('../integrations/mes-biens.js').then(async m => `\n\nMES BIENS / PARC :\n${await m.biensFacts()}`).catch(() => '')
