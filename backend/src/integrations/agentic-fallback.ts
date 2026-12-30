@@ -13,6 +13,7 @@
  *   4. OpenAI gpt-4o (payant — dernier recours si crédits restants)
  */
 import { intentTools } from './tool-intents.js';
+import { chosenTools, warmTools } from './decide.js';
 import { ruleText } from './rental-rules.js';
 import { backgroundJob } from './bg-context.js';
 import { cleanModelText } from '../utils/clean-text.js';
@@ -347,6 +348,8 @@ export function pickFallbackTools(tools: Anthropic.Tool[], userText: string, max
   // 27/12 : ses mots à lui (les blocs [notifications…] ajoutés devant faisaient choisir les outils des notifications), puis le sens (tool-intents.ts)
   const mine = ownWords(userText); if (mine.length >= 12) userText = mine;
   const meant = intentTools(userText);
+  // 30/12 : les outils choisis par Decision 2 (s'il a répondu à temps, voir decide.ts) passent devant ; la table reste derrière
+  chosenTools(userText).forEach((n, i) => meant.set(n, (meant.get(n) ?? 0) + 60 - i * 5));
   const words = [...new Set(norm(userText).split(/[^a-z0-9]+/).filter(w => w.length >= 4))].map(w => w.slice(0, 6));
   const hays  = new Map(tools.map(t => [t.name, norm(`${t.name.replace(/_/g, ' ')} ${t.description ?? ''}`)]));
   // Mot rare = signal fort (« sport »), mot présent partout = bruit (« pour », « être », « comme »)
@@ -361,6 +364,12 @@ export function pickFallbackTools(tools: Anthropic.Tool[], userText: string, max
     .sort((a, b) => b.s - a.s || a.i - b.i)
     .slice(0, max)
     .map(x => x.t);
+}
+
+/** À attendre avant pickFallbackTools (même texte) : Decision 2 choisit les outils, 1,5 s au plus. */
+export async function warmPick(userText: string, tools: Anthropic.Tool[]): Promise<void> {
+  const mine = ownWords(userText);
+  await warmTools(mine.length >= 12 ? mine : userText, tools).catch(() => {});
 }
 
 export function isAgenticFallbackAvailable(): boolean {
@@ -439,6 +448,7 @@ export async function runAgenticFallback(
       : { ...m, content: `${text}\n\n(Photo jointe, mais ce modèle de secours ne voit pas les images : dis-le, ne la décris pas.)` };
     });
   };
+  await warmPick(pickText, tools);
   const fullTools    = toOpenAITools(pickFallbackTools(tools, pickText, 120));
   // Note de passation : le secours sait où on en est (objectif, déjà fait, ce qui attend un oui)
   // 20/12 : date du jour + ses dates calculées, collées à sa question (dates passées cherchées 6 fois sur 8, voir date-note.ts)

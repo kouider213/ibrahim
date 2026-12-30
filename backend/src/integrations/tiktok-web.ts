@@ -55,6 +55,7 @@ async function ttAuto(it: TtItem): Promise<{ done: boolean; convo: string; last:
   const today = new Date().toISOString().slice(0, 10), msgs = all.filter(m => { const d = ttMsgDate(m.when, today); return !d || Date.now() - Date.parse(d) < OLD_MSG; });
   const from = msgs.slice(msgs.map(m => m.me).lastIndexOf(true) + 1).filter(m => !m.me);
   const last = from.map(m => m.text).join('\n').slice(0, 1200) || it.text, text = msgs.filter(m => !m.me).map(m => m.text).join('\n') || it.text;
+  await import('./decide.js').then(d => d.warmHot(last)).catch(() => {});   // 30/12 : panne, colère… reconnus en darija aussi
   const convo = msgs.map(m => `${m.me ? 'FIK' : 'Client'} : ${m.text.replace(/\s+/g, ' ').slice(0, 400)}`).join('\n').slice(-2500);
   const age = W.clientAge(text) ?? W.birthDateAge(text), service = SIG.talkTopic(text.split('\n')) === 'service';
   const refused = await W.ageRefusal(id), known = await ttKnown(name, all);
@@ -155,6 +156,7 @@ async function handleTtNew(it: TtItem): Promise<void> {
     + (dm ? `✍️ Réponse prête :\n« ${draft} »\n${fr.reply}\nRéponds « oui » pour ${it.kind === 'comment' ? 'la publier sous son commentaire' : 'l\'envoyer sur TikTok'}, « non » pour laisser, ou dis-moi quoi changer.`
       : (draft ? `✍️ Réponse à copier-coller sous le commentaire :\n${draft}\n\n` : '') + `Ajouté dans DEMANDES.`);
   await queueTelegramMessage(t).catch(() => {});
+  if (it.kind === 'dm') await import('./decide.js').then(d => d.warmHot(it.text)).catch(() => {});
   const hot = it.kind === 'dm' && (SIG.isDelicate(it.text) || SIG.isComplaint(it.text));
   emitProactive(`TikTok — ${it.name} : ${it.text.slice(0, 70)}`, hot ? 'alert' : 'info', t);
   // panne, accident, police… : appel, comme sur WhatsApp

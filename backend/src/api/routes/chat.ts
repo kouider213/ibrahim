@@ -28,7 +28,7 @@ const messageSchema = z.object({
 router.post('/', requireMobileAuth, async (req, res) => {
   const parsed = messageSchema.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: 'Invalid request', details: parsed.error.errors });
+    res.status(400).json({ error: 'Invalid request', details: parsed.error.issues });
     return;
   }
 

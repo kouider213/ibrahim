@@ -135,7 +135,7 @@ const intelPatchSchema = z.object({
 router.patch('/intelligence', requireMobileAuth, async (req, res) => {
   const parsed = intelPatchSchema.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: 'Invalid request', details: parsed.error.errors });
+    res.status(400).json({ error: 'Invalid request', details: parsed.error.issues });
     return;
   }
   const { client_name, owner, ...fields } = parsed.data;
@@ -393,7 +393,7 @@ router.get('/:phone', requireMobileAuth, async (req, res) => {
 const docSchema = z.object({
   clientPhone: z.string().min(1),
   clientName:  z.string().min(1),
-  bookingId:   z.string().uuid().optional(),
+  bookingId:   z.guid().optional(),
   type:        z.enum(['passport', 'license', 'contract', 'other']),
   fileUrl:     z.string().url(),
   storagePath: z.string().min(1),
@@ -403,7 +403,7 @@ const docSchema = z.object({
 router.post('/documents', requireMobileAuth, async (req, res) => {
   const parsed = docSchema.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: 'Invalid request', details: parsed.error.errors });
+    res.status(400).json({ error: 'Invalid request', details: parsed.error.issues });
     return;
   }
   try {
@@ -435,7 +435,7 @@ const scanDocSchema = z.object({
 router.post('/scan-document', requireMobileAuth, async (req, res) => {
   const parsed = scanDocSchema.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: 'Invalid request', details: parsed.error.errors });
+    res.status(400).json({ error: 'Invalid request', details: parsed.error.issues });
     return;
   }
   try {

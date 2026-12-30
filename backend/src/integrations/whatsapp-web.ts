@@ -441,6 +441,8 @@ async function handleWaNew(c: WaChat): Promise<void> {
   // → envoyées sur son Telegram (photos + description), après la proposition de réponse
   const unknownAtt = fromClient.filter(m => /^\[pièce jointe\]$/.test(m.text.trim())).length;
   if (unknownAtt) setTimeout(() => { void whatsappWebTool({ action: 'photos', chat: name, count: Math.min(unknownAtt, 6) }, `wa_att_${Date.now()}`).catch(() => {}); }, 25_000);
+  // 30/12 : panne, client seul au rendez-vous, colère… reconnus aussi en darija et avec des fautes (isDelicate le sait ensuite)
+  if (!T && fromClient.length) { const all = fromClient.map(m => m.text).join('\n'); await import('./decide.js').then(d => d.warmHot(all, all.slice(0, 1200))).catch(() => {}); }
   // 24/11 : demande de client sur WhatsApp → aussi dans la page DEMANDES de l'app (comme celles du site)
   {
     const newText = fromClient.map(m => m.text).join('\n');

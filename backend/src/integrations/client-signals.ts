@@ -86,7 +86,11 @@ const INCIDENT = /(?:perdu|lost|perdido|vol[ée]).{0,20}(?:papiers|carte grise|d
 const HYPOTHETIC = /en cas d|\bsi\s+(?:jamais|on|j|il|la|le|y|une?)\b|que se passe|(?:couvr|comprend|inclu|compris)|\bin case\b|\bif\b|لو\s|إذا/i;
 const HAPPENED = /on a (?:eu|crev)|j.?ai (?:eu|crev|accroch)|je viens|vient de|on vient|je suis en panne|est (?:en panne|tomb[ée]e|crev[ée]|bloqu)|m.a (?:arr[êe]t|vol)|il y a eu|maintenant|راني|صرا/i;
 /** Vrai incident (accident, panne, police…). « En cas de panne ? » = une question ; « c'est urgent, il me faut une voiture » = un client pressé. */
+/** 30/12 : textes où decide.ts (Decision 2) a reconnu un client en détresse que ces mots-clés ne voient pas (« tonobil habset f trig »). */
+const hotTexts = new Set<string>();
+export function noteHot(text: string): void { hotTexts.add(text.trim()); if (hotTexts.size > 200) hotTexts.delete(hotTexts.values().next().value as string); }
 export function isDelicate(text: string): boolean {
+  if (hotTexts.has(text.trim())) return true;
   if (isStranded(text)) return true;
   if (INCIDENT.test(text)) return HAPPENED.test(text) || !HYPOTHETIC.test(text);
   return /urgence|urgent/i.test(text) && !(isBookingRequest(text) || /voiture|v[ée]hicule|tomobil|\bloto\b/i.test(text));

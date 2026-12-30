@@ -30,7 +30,7 @@ const updateSchema = z.object({
 
 router.post('/site/update', requireMobileAuth, async (req, res) => {
   const parsed = updateSchema.safeParse(req.body);
-  if (!parsed.success) { res.status(400).json({ error: parsed.error.errors }); return; }
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.issues }); return; }
   const result = await updateFile(parsed.data.path, parsed.data.content, parsed.data.message);
   if (!result) { res.status(500).json({ error: 'GitHub update failed' }); return; }
   res.json({ success: true, commitSha: result.commitSha });
@@ -52,7 +52,7 @@ const clientSiteSchema = z.object({
 
 router.post('/clients/create', requireMobileAuth, async (req, res) => {
   const parsed = clientSiteSchema.safeParse(req.body);
-  if (!parsed.success) { res.status(400).json({ error: parsed.error.errors }); return; }
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.issues }); return; }
   const site = await createClientSiteOnNetlify(parsed.data);
   if (!site) { res.status(500).json({ error: 'Site creation failed' }); return; }
   res.json({ success: true, ...site });

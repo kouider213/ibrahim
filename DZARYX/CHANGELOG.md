@@ -1,3 +1,9 @@
+## 30/12/2026 (5) — Dzaryx comprend mieux, vérifie ses « c'est noté » ; bibliothèques à jour
+- **Gemini Decision 2** (`integrations/decide.ts`, gratuit, 10 000/jour) choisit les outils avant le cerveau : sur 69 phrases jamais vues, bon outil dans ses 4 premiers choix 66 fois, contre 44 avec la table seule. Il ajoute, il n'enlève rien ; sans réponse en 1,5 s, tout marche comme avant.
+- **« C'est noté » sans rien faire** : 2e regard sur la réponse quand aucun outil n'a réussi → Dzaryx recommence, sinon il dit « je n'ai rien enregistré ».
+- **Client en détresse** (panne, seul au rendez-vous, colère) reconnu en darija, en arabe, en anglais et avec des fautes, sur WhatsApp et TikTok → appel, comme pour un accident.
+- **Sécurité** : nodemailer 11, zod 4, unzipper 0.12.5, xlsx 0.20.3 (fichier officiel gardé dans `backend/vendor`) ; app v465 : ws et socket.io-parser. Interrupteur Decision 2 : `DECIDE_OFF=1`.
+
 ## 30/12/2026 (4) — Une pub renvoyée avec ta musique remplace l'ancienne
 - Une pub déjà programmée, renvoyée avec une autre musique, était refusée comme doublon. Elle prend maintenant la place de l'ancienne : même jour, même texte. Si Telegram l'a réduite, il le dit.
 - **Nouveau style de pubs** (`pubmg/film/`) : voix choisie par Kouider, images cinéma ; l'ancien moteur reste en secours.

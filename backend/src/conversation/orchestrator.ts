@@ -13,6 +13,7 @@ import { trackEpisode }                           from './episode-tracker.js';
 import { type OrgMember, DEFAULT_MEMBER }        from '../orchestrator/org-resolver.js';
 import { scrubBanned } from './banned-words.js';
 import { scrubParentCalls } from './family-guard.js';
+import { inventedAction, NOT_DONE } from '../integrations/decide.js';
 import { guardResponse, applyScopeGuard, phantomGuard, PHANTOM_REFUSAL, earlyToolAvailabilityCheck, stripWorkBreak, fixLanguageSlips } from './response-guard.js';
 import { checkAntiHallucination, fastPathGuard, localizeGuard, FAST_PATH_REFUSAL, type HallucinationCheck, type GuardLang } from '../orchestrator/anti-hallucination.js';
 import { detectLanguage } from './language-detector.js';
@@ -1074,16 +1075,21 @@ INTERDIT : lui dire de rentrer chez lui ou de quitter le travail, proposer d'app
         console.warn(`[MOBILE_RUNTIME] channel=${source_channel} session=${sessionId} provider=agentic-${agRes.provider} fast_path=false fallback=true router_used=true legacy=false`);
         let agGuarded = guardResponse(agRes.text, userMessage, requestId, agRes.toolsExecuted);
         let agPhantom = phantomGuard(agGuarded, [...agRes.toolsExecuted, ...codeActions], userMessage, requestId);
+        // 30/12 : 2e regard (Decision 2) sur les « c'est noté » que les mots-clés laissent passer (06/12 : repas annoncé noté, jamais compté)
+        const agDone = () => [...agRes.toolsExecuted, ...codeActions];
+        let agLied = !imageBase64 && agPhantom !== PHANTOM_REFUSAL && await inventedAction(userMessage, agPhantom, agDone()).catch(() => false);
         // 21/11 : « Plus jamais tu m'appelle mon rebeu » → « j'ai annulé ton appel » inventé → message mort « ⚠️ Je n'ai pas
         // exécuté cette action ». Comme le cerveau principal : 1 relance qui relit SON message et agit vraiment ou répond simplement.
-        if (agPhantom === PHANTOM_REFUSAL) {
+        if (agPhantom === PHANTOM_REFUSAL || agLied) {
           const again = await runAg(`${agentSystemExtra ?? ''}\n\n[OBLIGATOIRE À CE TOUR : ton brouillon affirmait une action faite SANS outil. Relis SON DERNIER message mot à mot : « ${userMessage.slice(-300)} ». Comprends-le comme un humain (sens le plus naturel ; « m'appelle X » peut vouloir dire « me nommer X »). Ne traite pas les sujets des messages précédents. Si une action est demandée, appelle l'outil qui la fait ; sinon réponds simplement, sans prétendre avoir fait quoi que ce soit. Si c'est vraiment ambigu, pose UNE question courte.]`, [...skip]).catch(() => null);
           if (again?.text) {
             const g = guardResponse(again.text, userMessage, requestId, again.toolsExecuted);
             const p = phantomGuard(g, [...again.toolsExecuted, ...codeActions], userMessage, requestId);
-            if (p !== PHANTOM_REFUSAL) { agRes = again; agGuarded = g; agPhantom = p; console.log(`[orch:${requestId}] agentic phantom retry SUCCESS`); }
+            if (p !== PHANTOM_REFUSAL) { agRes = again; agGuarded = g; agPhantom = p; console.log(`[orch:${requestId}] agentic phantom retry SUCCESS`);
+              agLied = await inventedAction(userMessage, p, agDone()).catch(() => false); }
           }
         }
+        if (agLied && agPhantom !== PHANTOM_REFUSAL) agPhantom = `${agPhantom.trim()}\n\n${NOT_DONE}`;
         // fastPathGuard = « aucun outil n'a tourné » : ici les vrais outils ont lu Supabase, ne pas bloquer leur réponse
         // Demande d'avis (« quel tarif lui proposer ? », « tu en penses quoi ? ») : un montant conseillé n'est pas une donnée
         // inventée → pas de blocage (22/10 : deux conseils remplacés par « je n'ai pas accès aux données en temps réel »)
@@ -1245,7 +1251,9 @@ INTERDIT : lui dire de rentrer chez lui ou de quitter le travail, proposer d'app
   // ── Auto-retry anti-« fantôme » : Claude a dit « c'est envoyé / j'ai créé » sans appeler l'outil.
   // Avant : réponse morte « ⚠️ Je n'ai pas exécuté cette action » (vu 3 fois d'affilée sur « oui envoie-lui »,
   // « envoie-moi le reçu Anthropic »). Maintenant : 1 relance qui l'oblige à VRAIMENT agir ou à dire honnêtement pourquoi il ne peut pas.
-  if (!imageBase64 && phantomText === PHANTOM_REFUSAL && !halluCheck.blocked) {
+  // 30/12 : 2e regard (Decision 2) sur les « c'est noté » que les mots-clés laissent passer
+  let lied = !imageBase64 && !halluCheck.blocked && phantomText !== PHANTOM_REFUSAL && await inventedAction(userMessage, phantomText, [...response.toolsExecuted, ...codeActions]).catch(() => false);
+  if (!imageBase64 && (phantomText === PHANTOM_REFUSAL || lied) && !halluCheck.blocked) {
     console.log(`[orch:${requestId}] phantom retry → forcing real tool call`);
     _io?.emit(SOCKET_EVENTS.STATUS, { status: 'thinking', sessionId, toolLabel: '🔁 Je le fais vraiment…' });
     const retrySystem = `${agentSystemExtra}\n\n⚠️ Ton brouillon de réponse au DERNIER message de Kouider affirmait une action (envoyé, créé, modifié, programmé…) SANS avoir appelé l'outil. `
@@ -1258,12 +1266,14 @@ INTERDIT : lui dire de rentrer chez lui ou de quitter le travail, proposer d'app
       if (retryGuards.phantomText !== PHANTOM_REFUSAL && !retryGuards.hallu.blocked) {
         console.log(`[orch:${requestId}] phantom retry SUCCESS tools=[${retry.toolsExecuted.map(t => t.name).join(',')}]`);
         response = retry; phantomText = retryGuards.phantomText; halluCheck = retryGuards.hallu;
+        lied = await inventedAction(userMessage, phantomText, [...retry.toolsExecuted, ...codeActions]).catch(() => false);
       } else {
         console.log(`[orch:${requestId}] phantom retry still blocked`);
       }
     } catch (retryErr) {
       console.error(`[orch:${requestId}] phantom retry failed:`, retryErr);
     }
+    if (lied && phantomText !== PHANTOM_REFUSAL) phantomText = `${phantomText.trim()}\n\n${NOT_DONE}`;
   }
 
   const safeText     = oranize(localizeGuardMessage(halluCheck.blocked ?? phantomText, halluCheck.reason, guardLang), actor);

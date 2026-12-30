@@ -57,6 +57,7 @@ router.post('/webhook', async (req, res) => {
     await sendWhatsApp(from, reply);
 
     // Situation délicate (plainte, accident, panne, police, vol…) → Dzaryx appelle Kouider tout de suite
+    await import('../../integrations/decide.js').then(d => d.warmHot(text)).catch(() => {});
     if (isComplaint(text) || isDelicate(text)) {
       void autoCall(`wa-delicate:${from}:${new Date().toISOString().slice(0, 13)}`,
         `Situation délicate sur WhatsApp. Le client ${from.slice(-4).split('').join(' ')} écrit : ${text.slice(0, 220)}. Tu veux que je te prépare une réponse ?`,

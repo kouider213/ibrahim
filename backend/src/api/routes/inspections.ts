@@ -35,7 +35,7 @@ function buildImages(p: z.infer<typeof postSchema>): Array<{ base64: string; mim
 // POST /api/inspections/vehicle
 router.post('/vehicle', requireMobileAuth, async (req, res) => {
   const p = postSchema.safeParse(req.body);
-  if (!p.success) { res.status(400).json({ error: 'Invalid request', details: p.error.errors }); return; }
+  if (!p.success) { res.status(400).json({ error: 'Invalid request', details: p.error.issues }); return; }
   const { mode, client_name, subject, session_id, ref_id } = p.data;
   const owner = ownerKeyFrom(session_id);
   const imgs  = buildImages(p.data);
@@ -52,7 +52,7 @@ router.post('/vehicle', requireMobileAuth, async (req, res) => {
 // POST /api/inspections/property
 router.post('/property', requireMobileAuth, async (req, res) => {
   const p = postSchema.safeParse(req.body);
-  if (!p.success) { res.status(400).json({ error: 'Invalid request', details: p.error.errors }); return; }
+  if (!p.success) { res.status(400).json({ error: 'Invalid request', details: p.error.issues }); return; }
   const { mode, client_name, subject, session_id, ref_id } = p.data;
   const owner = ownerKeyFrom(session_id);
   const imgs  = buildImages(p.data);

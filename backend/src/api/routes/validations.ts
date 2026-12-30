@@ -40,7 +40,7 @@ const decisionSchema = z.object({
 router.post('/:id/decide', requireMobileAuth, async (req, res) => {
   const parsed = decisionSchema.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: 'Invalid decision', details: parsed.error.errors });
+    res.status(400).json({ error: 'Invalid decision', details: parsed.error.issues });
     return;
   }
 

@@ -23,7 +23,7 @@ const router = Router();
 const photosSchema = z.object({
   message:  z.string().optional().default(''),
   car_name: z.string().optional(),
-  car_id:   z.string().uuid().optional(),   // 27/12 : deux voitures du même nom → les photos allaient sur la première
+  car_id:   z.guid().optional(),   // 27/12 : deux voitures du même nom → les photos allaient sur la première
   images:   z.array(z.string().min(10)).min(1).max(15),
 });
 router.post('/photos', requireMobileAuth, async (req, res) => {
@@ -173,7 +173,7 @@ router.get('/rules', requireMobileAuth, async (_req, res) => {
   const { loadRules } = await import('../../integrations/rental-rules.js');
   res.json({ rules: await loadRules(true) });
 });
-const rulesSchema = z.object({ car_id: z.string().optional(), min_age: z.number().int().min(18).max(80).nullable().optional(), passport: z.boolean().nullable().optional(), cond: z.record(z.unknown()).optional() });
+const rulesSchema = z.object({ car_id: z.string().optional(), min_age: z.number().int().min(18).max(80).nullable().optional(), passport: z.boolean().nullable().optional(), cond: z.record(z.string(), z.unknown()).optional() });
 // 27/12 : toutes les conditions d'une voiture (ce qui est réglé pour elle + ce qu'elle suit sinon)
 router.get('/rules/:id', requireMobileAuth, async (req, res) => {
   if (req.mobileActor?.id !== 'kouider') { res.status(403).json({ error: 'Réservé à Kouider' }); return; }
@@ -254,7 +254,7 @@ router.post('/describe', requireMobileAuth, (req, res) => {
 router.post('/', requireMobileAuth, async (req, res) => {
   const parsed = carCreateSchema.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: 'Invalid request', details: parsed.error.errors });
+    res.status(400).json({ error: 'Invalid request', details: parsed.error.issues });
     return;
   }
   try {
@@ -307,7 +307,7 @@ router.patch('/:id', requireMobileAuth, async (req, res) => {
   const { id } = req.params as { id: string };
   const parsed = carUpdateSchema.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: 'Invalid request', details: parsed.error.errors });
+    res.status(400).json({ error: 'Invalid request', details: parsed.error.issues });
     return;
   }
 

@@ -44,7 +44,7 @@ export async function handleReservation(payload: ActionPayload): Promise<ActionR
 async function createReservation(params: Record<string, unknown>): Promise<ActionResult> {
   const parsed = createSchema.safeParse(params);
   if (!parsed.success) {
-    return { success: false, error: parsed.error.message, message: `Paramètres invalides: ${parsed.error.errors[0]?.message}` };
+    return { success: false, error: parsed.error.message, message: `Paramètres invalides: ${parsed.error.issues[0]?.message}` };
   }
 
   const data = parsed.data;

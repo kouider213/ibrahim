@@ -22,7 +22,7 @@ const uploadSchema = z.object({
 router.post('/upload', requireMobileAuth, async (req, res) => {
   const parsed = uploadSchema.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: 'Invalid request', details: parsed.error.errors });
+    res.status(400).json({ error: 'Invalid request', details: parsed.error.issues });
     return;
   }
 

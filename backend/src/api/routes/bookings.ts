@@ -50,7 +50,7 @@ const phoneOr = (v: unknown): string => { const t = String(v ?? '').trim(), d = 
 
 // POST /api/bookings — create a new booking (with anti-doublon)
 const bookingSchema = z.object({
-  car_id:               z.string().uuid(),
+  car_id:               z.guid(),
   client_name:          z.string().min(1),
   client_email:         z.string().email().optional().or(z.literal('')),
   client_phone:         z.string().nullish().transform(phoneOr),
@@ -83,7 +83,7 @@ router.post('/import/parse', requireMobileAuth, async (req, res) => {
 router.post('/', requireMobileAuth, async (req, res) => {
   const parsed = bookingSchema.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: 'Réservation incomplète : vérifie le nom, la voiture, les dates et le prix.', details: parsed.error.errors });
+    res.status(400).json({ error: 'Réservation incomplète : vérifie le nom, la voiture, les dates et le prix.', details: parsed.error.issues });
     return;
   }
 
@@ -299,7 +299,7 @@ router.post('/:id/payments', requireMobileAuth, async (req, res) => {
   const { id } = req.params as { id: string };
   const parsed = paymentSchema.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: 'Invalid request', details: parsed.error.errors });
+    res.status(400).json({ error: 'Invalid request', details: parsed.error.issues });
     return;
   }
   try {

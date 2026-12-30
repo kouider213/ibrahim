@@ -201,6 +201,13 @@ function keepSignature(id: string, extra: unknown): void {
   if (toolSignatures.size > 500) toolSignatures.delete(toolSignatures.keys().next().value as string);
 }
 
+/** Texte qui sert à choisir les outils : son dernier message, ou les derniers échanges s'il répond juste « oui ». */
+function toolPickText(msgs: Body[]): string {
+  const lastUser = [...msgs].reverse().find(m => m.role === 'user');
+  const userText = typeof lastUser?.content === 'string' ? lastUser.content : '';
+  return userText.trim().length < 25 ? msgs.slice(-4).map(m => typeof m.content === 'string' ? m.content.slice(0, 600) : '').join('\n') : userText;
+}
+
 /** Corps Anthropic → corps OpenAI chat/completions. */
 function toOpenAI(body: Body, model: string, vision = false, maxTools = 120, deep = false): Body {
   const msgs: Body[] = [];
@@ -223,9 +230,7 @@ function toOpenAI(body: Body, model: string, vision = false, maxTools = 120, dee
     }
   }
   // Groq refuse > 128 outils : on garde les 120 plus utiles pour la demande
-  const lastUser = [...msgs].reverse().find(m => m.role === 'user');
-  const userText = typeof lastUser?.content === 'string' ? lastUser.content : '';
-  const pickText = userText.trim().length < 25 ? msgs.slice(-4).map(m => typeof m.content === 'string' ? m.content.slice(0, 600) : '').join('\n') : userText;
+  const pickText = toolPickText(msgs);
   const allTools = ((body.tools ?? []) as Array<{ name: string; description?: string; input_schema?: unknown }>).filter(t => t.input_schema);
   const tools = (allTools.length > maxTools ? pickFallbackTools(allTools as Anthropic.Tool[], pickText, maxTools) : allTools)
     .map(t => ({ type: 'function', function: { name: t.name, description: (t.description ?? '').slice(0, 1024), parameters: t.input_schema } }));
@@ -274,7 +279,7 @@ export function factualQuestion(text: string): boolean {
 }
 
 async function freeBrain(body: Body, quality = false, strongOnly = false, fast = false): Promise<Response | null> {
-  const { fallbackEndpoints, pickFallbackTools: pick, markFailure, markSuccess, isOutage, hedgedRace, visionFirst, needsDeepThought, textToolCalls: ttc, clientOrder, noteClientBrain } = await import('./agentic-fallback.js');
+  const { fallbackEndpoints, pickFallbackTools: pick, markFailure, markSuccess, isOutage, hedgedRace, visionFirst, needsDeepThought, warmPick, textToolCalls: ttc, clientOrder, noteClientBrain } = await import('./agentic-fallback.js');
   pickFallbackTools = pick;
   textToolCalls = ttc;
   const msgs = (body.messages ?? []) as Array<{ role: string; content: unknown }>;
@@ -300,6 +305,8 @@ async function freeBrain(body: Body, quality = false, strongOnly = false, fast =
   if (forClient && !hasImage && !strongOnly) eps = clientOrder(eps);
   // 17/12 : modèle Gemini saturé (503) ou figé = ses autres clés sont sautées ce tour (avant : 5 clés × 30-60 s d'attente)
   const stuck = new Set<string>();
+  // 30/12 : Decision 2 choisit les outils avant la course (même texte que toOpenAI, gardé en mémoire pour les tours suivants)
+  if (((body.tools ?? []) as unknown[]).length > 60) await warmPick(toolPickText(toOpenAI({ ...body, tools: [] }, '').messages as Body[]), (body.tools as Anthropic.Tool[]).filter(t => t.input_schema));
   const race = await hedgedRace(eps, async (ep, signal) => {
     if (ep.key === 'gemini' && stuck.has(ep.model)) throw new Error(`${ep.model} sauté (saturé ou figé)`);
     try {
