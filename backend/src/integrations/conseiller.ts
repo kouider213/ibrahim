@@ -43,6 +43,21 @@ export async function look(): Promise<Seen> {
     ages: txt.map(t => S.clientAge(t)).filter((a): a is number => a !== null), cities: countCities(txt, C.PRESETS.map(a => (a as { city?: string }).city ?? '').filter(Boolean)), services, silent: l.filter(d => d.status === 'sans suite').length,
     noPubDays: lastPub ? Math.floor((Date.now() - lastPub) / 86_400_000) : null, minAge: await R.loadRules().then(r => Number(r.min_age) || 35).catch(() => 35) };
 }
+/** LE CHEMIN DES CLIENTS : où partent les demandes. Chaque demande est comptée une fois, selon son dernier état. */
+export interface Etape { id: 'loue' | 'cours' | 'age' | 'silence' | 'non'; label: string; n: number }
+export function parcours(status: string[]): Etape[] {
+  const of = (s: string): Etape['id'] => /conclu|confirm|active|complet/i.test(s) ? 'loue' : /refus/i.test(s) ? 'age' : /sans suite/i.test(s) ? 'silence' : /perdu|cancel|reject|annul/i.test(s) ? 'non' : 'cours';
+  const L: Array<[Etape['id'], string]> = [['loue', 'ont dit oui'], ['cours', 'sont encore en discussion'], ['silence', 'n\'ont plus répondu'], ['age', 'étaient trop jeunes'], ['non', 'ont dit non ou annulé']];
+  return L.map(([id, label]) => ({ id, label, n: status.filter(s => of(s) === id).length }));
+}
+const LEVER: Record<string, string> = { silence: 'Écris-leur une phrase aujourd\'hui, avec une seule question : leurs dates. Dis « relance les clients sans réponse » et je te prépare chaque message.', age: 'Un partenaire qui accepte les jeunes conducteurs récupère ces demandes. Dis « fais-moi l\'étude voiture pour les jeunes ».', non: 'Entraîne-toi sur le prix et la confiance : dis « entraîne-moi à vendre ».', cours: 'Fais avancer chacun d\'un pas aujourd\'hui : les dates, puis le prix, puis l\'acompte. Une demande refroidit en quelques heures.' };
+export async function parcoursText(): Promise<string> {
+  const D = await import('../api/routes/demandes.js'), all = await D.collectDemandes() as Array<{ status?: string; created_at?: string; fields?: Record<string, unknown> }>;
+  const l = all.filter(d => Date.now() - Date.parse(String(d.fields?.['first_at'] ?? d.created_at ?? '')) < 90 * 86_400_000), e = parcours(l.map(d => d.status ?? '')); if (l.length < 5) return `Seulement ${l.length} demande${l.length > 1 ? 's' : ''} en 90 jours : trop peu pour dire où tu perds des clients.`;
+  const worst = e.filter(x => x.id !== 'loue').sort((a, b) => b.n - a.n)[0]!;
+  return `🛣️ Tes ${l.length} demandes des 90 derniers jours\n\n${e.filter(x => x.n).map(x => `• ${x.n} ${x.label}`).join('\n')}\n\nLe plus gros morceau : ${worst.n} ${worst.label}.\n👉 ${LEVER[worst.id]}`;
+}
+export const parseParcours = (raw: string): boolean => { const t = raw.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); return t.length < 120 && /\b(ou|pourquoi|comment)\b.{0,25}\bperd\w*\b.{0,20}\bclients?\b|\bchemin (des|de mes) clients?\b|\btaux de conversion\b|\bcombien de (demandes|clients) (perdu|disent oui|ont dit)/.test(t); };
 const text = (c: Conseil) => `🧭 ${c.title}\n${c.proof}\n\n${c.advice}`;
 export async function conseilsText(): Promise<string> {
   const s = await look(), l = conseils(s), v = s.week != null ? `Site : ${s.week} visiteurs en 7 jours${s.usual != null ? ` (d'habitude ${s.usual})` : ''}.` : '';

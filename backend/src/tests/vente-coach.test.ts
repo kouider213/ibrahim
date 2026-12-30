@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import { CAS, choisir, faible, mensonge, parseVente, type Note } from '../integrations/vente-coach.js';
+import { parcours, parseParcours } from '../integrations/conseiller.js';
+for (const t of ['entraîne-moi à vendre', 'Entraînement négociation', 'fais une simulation avec un client', 'joue un faux client']) assert.equal(parseVente(t), 'start', t);
+for (const t of ['entraînement pecs demain', 'un client veut louer', 'je vends du snus', 'stop']) assert.equal(parseVente(t), null, t);
+assert.equal(parseVente('mes progrès en vente'), 'progres');
+const N = (cas: string, écoute: number): Note => ({ date: '2026-12-01', cas, total: 10, mieux: '', notes: { écoute, clarté: 14, confiance: 14, valeur: 14, conclusion: 14 } });
+assert.equal(faible([N('cher', 5)]), null); assert.equal(faible([N('cher', 5), N('remise', 6)]), 'écoute'); assert.ok(['besoin', 'suite'].includes(choisir([N('cher', 5), N('remise', 6)]).theme));
+assert.equal(choisir(CAS.map(c => N(c.id, 10))).id, CAS[0]!.id, 'le plus ancien revient'); assert.ok(mensonge([{ qui: 'lui', t: 'Oui la voiture est disponible' }])); assert.equal(mensonge([{ qui: 'client', t: 'la voiture est libre ?' }]), null);
+const p = parcours(['conclu', 'refusé', 'sans suite', 'sans suite', 'CANCELLED', 'contacted', 'nouveau']); assert.deepEqual(p.map(x => x.n), [1, 2, 2, 1, 1]);
+for (const t of ['où je perds mes clients ?', 'pourquoi je perds des clients', 'mon taux de conversion']) assert.ok(parseParcours(t), t); assert.ok(!parseParcours('le client a perdu sa clé')); assert.ok(!parseParcours('je perds du poids'));
+console.log('✅ vente-coach'); process.exit(0);

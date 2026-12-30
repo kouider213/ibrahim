@@ -863,6 +863,19 @@ INTERDIT : lui dire de rentrer chez lui ou de quitter le travail, proposer d'app
     }
   }
 
+  // 🎭 Entraînement à la vente + 🛣️ chemin des clients (30/12) : après toutes les commandes (repas, argent, rappels…), donc une partie ouverte ne les bloque jamais
+  if (actorUserId === 'kouider' && !sandbox && !imageBase64) {
+    const V = await import('../integrations/vente-coach.js'), C = await import('../integrations/conseiller.js'), ask = V.parseVente(ownWords);
+    const done = await (ask === 'start' ? V.startVente() : ask ? V.venteProgres() : C.parseParcours(ownWords) ? C.parcoursText() : V.venteTurn(ownWords)).catch(e => { console.warn('[vente]', e instanceof Error ? e.message : e); return null; });
+    if (done) {
+      _io?.emit(SOCKET_EVENTS.TEXT_COMPLETE, { sessionId, text: done });
+      saveConversationTurn(sessionId, 'assistant', done).catch(() => {});
+      if (!textOnly) { _io?.emit(SOCKET_EVENTS.STATUS, { status: 'speaking', sessionId }); await streamAudioSentences(done, sessionId); _io?.emit(SOCKET_EVENTS.AUDIO_COMPLETE, { sessionId }); }
+      _io?.emit(SOCKET_EVENTS.STATUS, { status: 'idle', sessionId });
+      return { text: done, status: 'done' };
+    }
+  }
+
   // ── Multi-Agent path — cross-domain analysis ─────────────────────────────
   // 04/12 : « Lance l'escouade pour devenir riche » partait en multi-agents (texte inventé, AUCUN outil) parce que le test lisait
   // aussi le bloc de notifications injecté (FIK, stratégie, Oran…). On ne teste que SES mots, et une demande d'escouade va à l'outil.
