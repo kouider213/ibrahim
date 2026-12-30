@@ -31,6 +31,8 @@ export async function siteLeaks(post: (path: string, body: unknown) => Promise<{
   ]);
   return bad;
 }
+/** Anciennes fonctions de la base : un GET est toujours en lecture seule, donc rien ne peut être créé par ce contrôle. */
+const OLD_RPC = 'insert_booking_safe?p_base_price_snapshot=1&p_car_id=00000000-0000-4000-8000-ffffffffffff&p_client_age=40&p_client_email=x&p_client_name=x&p_client_phone=0&p_end_date=2030-01-09&p_final_price=1&p_notes=x&p_profit=0&p_resale_price_snapshot=1&p_start_date=2030-01-02';
 const PRIVATE_COLUMNS: Array<[string, string]> = [['cars', 'base_price'], ['cars', 'houari_base_price'], ['cars', 'maintenance_note']];
 export async function privacyCheck(): Promise<{ ok: boolean; info: string }> {
   const { data: buckets, error } = await supabase.storage.listBuckets(); if (error) return { ok: false, info: `dossiers illisibles : ${error.message}` };
@@ -49,7 +51,12 @@ export async function privacyCheck(): Promise<{ ok: boolean; info: string }> {
     if (r?.ok && Number(r.headers.get('content-range')?.split('/')[1] ?? 0) > 0) bad.push(t);
   }));
   // Colonnes internes d'une table publique : une lecture réussie = encore ouverte
-  let todo = 0;   // dit dans le bilan, sans alerte : la fermeture se fait à la main dans Supabase
+  let todo = 0;   // dit dans le bilan, sans alerte : la fermeture se fait à la main dans Supabase (SQL)
   for (const [t, c] of PRIVATE_COLUMNS) { const r = await get(`${base}/rest/v1/${t}?select=${c}&limit=1`, head, 'HEAD').catch(() => null); if (r?.ok) todo++; }
-  return bad.length ? { ok: false, info: `${bad.length} endroit(s) lisible(s) par un inconnu` } : { ok: true, info: `${tables.length} tables et ${PRIVATE_BUCKETS.length} dossiers : un inconnu ne lit que le site${todo ? ` (${todo} colonne(s) interne(s) à fermer)` : ''}` };
+  // 29/12 : un avis public ne doit jamais porter l'identifiant de la réservation (il ouvre la page de suivi du client)
+  const rv = await get(`${base}/rest/v1/reviews?select=id&booking_id=not.is.null&limit=1`, head, 'HEAD').catch(() => null);
+  if (rv?.ok && Number(rv.headers.get('content-range')?.split('/')[1] ?? 0) > 0) bad.push('avis reliés à une réservation');
+  const rpc = await get(`${base}/rest/v1/rpc/${OLD_RPC}`, head).then(r => r.text()).catch(() => '');
+  if (/read-only transaction/.test(rpc)) todo++;   // la fonction répond encore à un inconnu
+  return bad.length ? { ok: false, info: `${bad.length} endroit(s) ouvert(s) à un inconnu : ${bad.slice(0, 4).join(', ')}${bad.length > 4 ? '…' : ''}` } : { ok: true, info: `${tables.length} tables et ${PRIVATE_BUCKETS.length} dossiers : un inconnu ne lit que le site${todo ? ` (${todo} réglage(s) à fermer dans Supabase : /root/reports)` : ''}` };
 }

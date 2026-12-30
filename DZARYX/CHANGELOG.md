@@ -1,3 +1,10 @@
+## 30/12/2026 — Paiements justes, avis sans donnée privée, contrôle élargi
+- **Site, page du client** : une location payée affiche « Soldé » (avant, elle réclamait encore presque tout). Règle unique : `lib/paid.js`.
+- **Site, comptabilité** : euros et dinars comptés à part, demandes refusées ou en attente hors du chiffre d'affaires.
+- **Site, avis** : plus d'identifiant de réservation en public, prénom et initiale seulement pour une vraie location.
+- **Site, mails** : les 9 e-mails existent maintenant en espagnol complet.
+- **Contrôle du matin** (`privacy-check.ts`) : avis reliés à une réservation, anciennes fonctions de la base encore ouvertes ; l'alerte nomme maintenant l'endroit.
+
 ## 29/12/2026 (soir, 10) — Site piloté sans risque, avis Google, mails honnêtes
 - **Site par message** : `undo` / `restore` / `history` (corbeille 30 jours, retour en arrière) et `state` (ce qui marche, ce qui reste à régler) dans `site_admin`.
 - **Avis Google** (`google-reviews.ts`) : lus chez Google toutes les 3 h, vérifiés, les bons affichés à part sur le site avec un lien vers tous les avis ; « cache l'avis Google de … ».
