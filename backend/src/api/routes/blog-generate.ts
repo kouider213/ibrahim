@@ -11,6 +11,8 @@ const OPENAI_KEY = process.env['OPENAI_API_KEY'];
 
 interface Article { title: string; excerpt: string; body: string; }
 
+const words = (a: Article): number => a.body.replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length;
+
 function parseObj(out: string): Article | null {
   let s = out.replace(/^```json\s*/i, '').replace(/```$/g, '').trim();
   const a = s.indexOf('{'); const b = s.lastIndexOf('}');
@@ -41,21 +43,38 @@ async function generate(topic: string, rework?: { article: Article; ask: string 
   for (const p of providers) {
     if (!p.k) continue;
     try {
-      const { data } = await axios.post(p.url, {
+      const messages: Array<{ role: string; content: string }> = [{ role: 'system', content: sys }, { role: 'user', content: rework ? `Voici un article existant :\n${JSON.stringify(rework.article)}\n\nRéécris-le en suivant cette demande : ${rework.ask}\nGarde tous les faits, prix et conditions tels quels, n'en invente aucun. Rends l'article complet.` : `Sujet de l'article : ${topic}\nTitre de 30 à 70 lettres avec « Oran » ou « Algérie ». Accroche de 90 à 165 lettres. Au moins 3 <h2> et une liste. N'invente ni prix, ni loi, ni chiffre : si tu n'es pas sûr, dis de vérifier ou de nous demander.` }];
+      let best: Article | null = null;
+      for (let turn = 0; turn < 3; turn++) {   // 30/12 : 297 mots rendus pour 450 demandés → on lui redemande une fois de développer
+      const r = await axios.post(p.url, {
         model: p.model,
-        messages: [{ role: 'system', content: sys }, { role: 'user', content: rework ? `Voici un article existant :\n${JSON.stringify(rework.article)}\n\nRéécris-le en suivant cette demande : ${rework.ask}\nGarde tous les faits, prix et conditions tels quels, n'en invente aucun. Rends l'article complet.` : `Sujet de l'article : ${topic}\nTitre de 30 à 70 lettres avec « Oran » ou « Algérie ». Accroche de 90 à 165 lettres. Au moins 3 <h2> et une liste. N'invente ni prix, ni loi, ni chiffre : si tu n'es pas sûr, dis de vérifier ou de nous demander.` }],
+        messages,
         temperature: 0.7,
         response_format: { type: 'json_object' },
-      }, { headers: { Authorization: `Bearer ${p.k}` }, timeout: 45_000 });
+      }, { headers: { Authorization: `Bearer ${p.k}` }, timeout: 45_000 }).catch((e: Error) => { if (turn === 2 && !best) throw e; return null; });   // Groq rend parfois un JSON cassé (400) : on refait
+      if (!r) continue;
+      const data = r.data;
       const out = (data.choices?.[0]?.message?.content as string | undefined) ?? '';
       const article = parseObj(out);
-      if (article) return { ok: true, article };
+      if (article && (!best || words(article) > words(best))) best = article;
+      if (!article || words(article) >= 450) break;
+      messages.push({ role: 'assistant', content: out }, { role: 'user', content: `Il n'y a que ${words(article)} mots. Renvoie l'article COMPLET, même format JSON, entre 500 et 700 mots : développe chaque partie avec des conseils pratiques et des réponses aux questions que se pose un voyageur. N'invente aucun prix, délai, service ni condition.` });
+      }
+      if (best) return { ok: true, article: best };
       lastErr += ` || ${p.name}: format inattendu`;
     } catch (err) {
       lastErr += ` || ${p.name}: ` + (err instanceof Error ? err.message : String(err));
     }
   }
-  return { ok: false, error: lastErr };
+  // 30/12 : Groq à court (429) → les autres cerveaux gratuits prennent le relais, il ne voit jamais la limite
+  try {
+    const { ai } = await import('../../integrations/ai-util.js');
+    const ask = rework ? `Voici un article existant :\n${JSON.stringify(rework.article)}\n\nRéécris-le en suivant cette demande : ${rework.ask}\nGarde tous les faits, prix et conditions tels quels, n'en invente aucun. Rends l'article complet.` : `Sujet de l'article : ${topic}. N'invente ni prix, ni loi, ni chiffre.`;
+    const article = parseObj(await ai(ask, { system: sys, max: 4000 }));
+    if (article) return { ok: true, article };
+  } catch (err) { lastErr += ` || relais: ${err instanceof Error ? err.message : String(err)}`; }
+  console.warn('[blog]', lastErr);
+  return { ok: false, error: 'Les rédacteurs gratuits sont occupés. Réessaie dans une minute.' };
 }
 
 router.post('/', async (req, res) => {
