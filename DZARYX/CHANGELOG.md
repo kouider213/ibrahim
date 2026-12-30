@@ -5,6 +5,7 @@
 - **Résumé donné à Dzaryx** : jour de repos ≠ « prévu, pas encore fait » ; malade = aucun reproche.
 - **Fausses alertes** : « cerveaux gratuits saturés » partait pendant un essai lancé à la main, ou pour une tâche de fond ; « limite gratuite Supabase » chaque nuit alors que la formule Pro est payée.
 - **Contrôle du matin** (`data-match.ts`) : compare poids, protéines, repas et prix des voitures entre FORME, Dzaryx et le site.
+- **Blog** : article redemandé s'il est trop court ; les autres cerveaux gratuits prennent le relais quand Groq est à court.
 - **Avis** et **Newsletter** refaits ; une panne de réseau dit « Pas chargé », plus une page vide.
 
 ## 30/12/2026 (7) — Jeu refait « comme un grand jeu », Blog, Ma pub, Demandes, séances pour la peau (app v468)

@@ -6,6 +6,10 @@
 
 ---
 
+## ⚡ Session 2026-12-30 (soir) — Analyse des repas, mêmes chiffres partout (v469)
+- Repas › Analyse = `food-pro.ts` + `forme/Nutrition.tsx` ; valeurs par aliment dans app_kv `food:nutri:v1`. Contrôle du matin = `data-match.ts`.
+- Un essai à la main se lance avec `--env-file=../.env` (`backend/.env` n'a pas les clés gratuites).
+
 ## ⚡ Session 2026-12-30 — Historique public réécrit
 Les identifiants de commits d'avant le 30/12 ne correspondent plus (données privées effacées). Ne jamais repousser une ancienne copie du dépôt. Railway ne se déclenche pas sur un envoi forcé : il faut un commit normal ensuite.
 
