@@ -1,0 +1,127 @@
+{
+ "foot": "Location · Achat · Visite en vidéo",
+ "scenes": [
+  {
+   "lab": "",
+   "w": [
+    "Chez",
+    "toi",
+    "à",
+    "Oran,",
+    "/",
+    "*dès",
+    "*le",
+    "*premier",
+    "*soir"
+   ],
+   "sub": "",
+   "shots": [
+    [
+     "porte",
+     4,
+     1.01,
+     1.07
+    ],
+    [
+     "terrasse",
+     1,
+     1.0,
+     1.03
+    ]
+   ]
+  },
+  {
+   "lab": "IMMOBILIER",
+   "w": [
+    "Louer",
+    "/",
+    "*ou",
+    "*acheter"
+   ],
+   "sub": "",
+   "shots": [
+    [
+     "cuisine",
+     1,
+     1.0,
+     1.03
+    ],
+    [
+     "villa",
+     1,
+     1.0,
+     1.03
+    ],
+    [
+     "p:immo",
+     540,
+     600,
+     1
+    ]
+   ],
+   "subs": [
+    "Un appartement",
+    "Une villa",
+    "Un local"
+   ]
+  },
+  {
+   "lab": "À DISTANCE",
+   "w": [
+    "La",
+    "visite",
+    "/",
+    "*en",
+    "*vidéo"
+   ],
+   "sub": "Même si tu es loin",
+   "shots": [
+    [
+     "visite",
+     1,
+     1.0,
+     1.03
+    ]
+   ]
+  },
+  {
+   "lab": "EN CONFIANCE",
+   "w": [
+    "Biens",
+    "/",
+    "*vérifiés"
+   ],
+   "sub": "Papiers accompagnés",
+   "shots": [
+    [
+     "poignee",
+     1,
+     1.0,
+     1.03
+    ]
+   ]
+  },
+  {
+   "lab": "ON S’EN OCCUPE",
+   "w": [
+    "Dis-nous",
+    "/",
+    "*ce",
+    "*que",
+    "*tu",
+    "*cherches"
+   ],
+   "sub": "",
+   "shots": [
+    [
+     "balcon",
+     4,
+     1.01,
+     1.07
+    ]
+   ]
+  }
+ ],
+ "sign": 5,
+ "url_v": 6
+}

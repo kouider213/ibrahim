@@ -1,0 +1,121 @@
+{
+ "foot": "Recherche · Occasions vérifiées · Vente",
+ "scenes": [
+  {
+   "lab": "",
+   "w": [
+    "À",
+    "qui",
+    "/",
+    "*faire",
+    "*confiance ?"
+   ],
+   "sub": "Acheter une voiture à Oran",
+   "shots": [
+    [
+     "occasion",
+     4,
+     1.01,
+     1.07
+    ]
+   ]
+  },
+  {
+   "lab": "TU ACHÈTES",
+   "w": [
+    "Ton",
+    "modèle,",
+    "/",
+    "*ton",
+    "*budget"
+   ],
+   "sub": "On la cherche pour toi",
+   "shots": [
+    [
+     "p:vente",
+     330,
+     420,
+     1
+    ],
+    [
+     "v:p3008"
+    ]
+   ]
+  },
+  {
+   "lab": "TU ACHÈTES",
+   "w": [
+    "Occasions",
+    "/",
+    "*vérifiées"
+   ],
+   "sub": "À Oran",
+   "shots": [
+    [
+     "inspect",
+     1,
+     1.0,
+     1.03
+    ]
+   ]
+  },
+  {
+   "lab": "TU VENDS",
+   "w": [
+    "On",
+    "gère",
+    "/",
+    "*tout"
+   ],
+   "sub": "La tienne aussi",
+   "shots": [
+    [
+     "poignee",
+     1,
+     1.0,
+     1.03
+    ],
+    [
+     "v:p308"
+    ]
+   ]
+  },
+  {
+   "lab": "TU VENDS",
+   "w": [
+    "C’est",
+    "/",
+    "*pour",
+    "*nous"
+   ],
+   "sub": "",
+   "shots": [
+    [
+     "tel_nuit",
+     1,
+     1.0,
+     1.03
+    ],
+    [
+     "photo_auto",
+     1,
+     1.0,
+     1.03
+    ],
+    [
+     "cle",
+     4,
+     1.01,
+     1.07
+    ]
+   ],
+   "subs": [
+    "L’annonce",
+    "Les photos",
+    "Les contacts"
+   ]
+  }
+ ],
+ "sign": 5,
+ "url_v": 6
+}

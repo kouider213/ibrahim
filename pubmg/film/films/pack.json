@@ -1,0 +1,128 @@
+{
+ "foot": "Voiture · Logement · Chauffeur · Jet-ski",
+ "scenes": [
+  {
+   "lab": "",
+   "w": [
+    "Ton",
+    "séjour",
+    "prêt",
+    "/",
+    "*avant",
+    "*ta",
+    "*valise ?"
+   ],
+   "sub": "",
+   "shots": [
+    [
+     "valise",
+     1,
+     1.0,
+     1.03
+    ]
+   ]
+  },
+  {
+   "lab": "TA VOITURE",
+   "w": [
+    "Elle",
+    "t’attend",
+    "/",
+    "*à",
+    "*l’aéroport"
+   ],
+   "sub": "Sans caution",
+   "shots": [
+    [
+     "air",
+     50,
+     1.38,
+     1.43
+    ],
+    [
+     "cle",
+     4,
+     1.01,
+     1.07
+    ]
+   ]
+  },
+  {
+   "lab": "TON LOGEMENT",
+   "w": [
+    "Équipé",
+    "/",
+    "*et",
+    "*bien",
+    "*situé"
+   ],
+   "sub": "À Oran",
+   "shots": [
+    [
+     "balcon",
+     4,
+     1.01,
+     1.07
+    ],
+    [
+     "lit",
+     4,
+     1.01,
+     1.07
+    ]
+   ]
+  },
+  {
+   "lab": "TES EXTRAS",
+   "w": [
+    "Tu",
+    "coches,",
+    "/",
+    "*on",
+    "*prépare"
+   ],
+   "sub": "",
+   "shots": [
+    [
+     "chauffeur",
+     1,
+     1.0,
+     1.03
+    ],
+    [
+     "jetski",
+     1,
+     1.0,
+     1.03
+    ]
+   ],
+   "subs": [
+    "Chauffeur",
+    "Jet-ski"
+   ]
+  },
+  {
+   "lab": "TOUT EN UN",
+   "w": [
+    "Un",
+    "seul",
+    "pack,",
+    "/",
+    "*une",
+    "*seule",
+    "*équipe"
+   ],
+   "sub": "Pour tout",
+   "shots": [
+    [
+     "coffre",
+     4,
+     1.01,
+     1.07
+    ]
+   ]
+  }
+ ],
+ "sign": 5,
+ "url_v": 6
+}

@@ -1,0 +1,109 @@
+{
+ "foot": "Devis écrit · À ton nom · Suivi en ligne",
+ "scenes": [
+  {
+   "lab": "",
+   "w": [
+    "Pas",
+    "/",
+    "*à",
+    "*Oran ?"
+   ],
+   "sub": "La voiture que tu veux",
+   "shots": [
+    [
+     "europe",
+     1,
+     1.0,
+     1.03
+    ]
+   ]
+  },
+  {
+   "lab": "IMPORTATION",
+   "w": [
+    "On",
+    "la",
+    "cherche",
+    "/",
+    "*en",
+    "*Europe"
+   ],
+   "sub": "",
+   "shots": [
+    [
+     "v:p2008"
+    ],
+    [
+     "v:ceed"
+    ]
+   ],
+   "subs": [
+    "Peugeot 2008",
+    "Kia Ceed"
+   ]
+  },
+  {
+   "lab": "IMPORTATION",
+   "w": [
+    "Achetée",
+    "/",
+    "*à",
+    "*ton",
+    "*nom"
+   ],
+   "sub": "Avec un devis écrit",
+   "shots": [
+    [
+     "cles2",
+     1,
+     1.0,
+     1.03
+    ]
+   ]
+  },
+  {
+   "lab": "IMPORTATION",
+   "w": [
+    "Jusqu’à",
+    "/",
+    "*Oran"
+   ],
+   "sub": "À chaque étape avec toi",
+   "shots": [
+    [
+     "bateau",
+     1,
+     1.0,
+     1.03
+    ],
+    [
+     "portoran",
+     4,
+     1.01,
+     1.07
+    ]
+   ]
+  },
+  {
+   "lab": "AVANT DE CHOISIR",
+   "w": [
+    "Calcule",
+    "/",
+    "*ta",
+    "*douane"
+   ],
+   "sub": "En ligne",
+   "shots": [
+    [
+     "p:douane",
+     850,
+     925,
+     1
+    ]
+   ]
+  }
+ ],
+ "sign": 5,
+ "url_v": 6
+}

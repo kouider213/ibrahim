@@ -1,0 +1,1 @@
+for g in 33630370,6627c241,70e51c25,cef3ea30 80e76452,fb27af91,ba939f08 zitoun import,gestion,entreprise; do f=voix/$(echo $g|tr , _).wav; [ -f $f ] || { python3 tts.py $g; sleep 15; }; done; echo FIN

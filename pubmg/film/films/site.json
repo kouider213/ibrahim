@@ -1,0 +1,193 @@
+{
+ "foot": "Location · Vente · Import · Immobilier · Packs",
+ "scenes": [
+  {
+   "lab": "",
+   "w": [
+    "Et",
+    "si",
+    "tout",
+    "Oran",
+    "tenait",
+    "/",
+    "*dans",
+    "*ton",
+    "*téléphone ?"
+   ],
+   "sub": "",
+   "shots": [
+    [
+     "p:home",
+     70,
+     70,
+     2
+    ]
+   ]
+  },
+  {
+   "lab": "TES DATES",
+   "w": [
+    "Le",
+    "prix",
+    "total",
+    "/",
+    "*de",
+    "*ton",
+    "*séjour"
+   ],
+   "sub": "",
+   "shots": [
+    [
+     "p:dates",
+     300,
+     300,
+     1
+    ],
+    [
+     "p:cars",
+     1000,
+     1440,
+     0
+    ]
+   ],
+   "subs": [
+    "Choisis tes dates",
+    "Affiché sur chaque voiture"
+   ]
+  },
+  {
+   "lab": "LOCATION",
+   "w": [
+    "Zéro",
+    "/",
+    "*caution"
+   ],
+   "sub": "Livraison à l’aéroport d’Oran",
+   "shots": [
+    [
+     "air",
+     50,
+     1.38,
+     1.43
+    ],
+    [
+     "berl",
+     16,
+     1.05,
+     1.1
+    ]
+   ]
+  },
+  {
+   "lab": "IMMOBILIER · AUTO",
+   "w": [
+    "Louer",
+    "/",
+    "*ou",
+    "*acheter"
+   ],
+   "sub": "",
+   "shots": [
+    [
+     "p:immo",
+     540,
+     600,
+     0
+    ],
+    [
+     "p:vente",
+     330,
+     420,
+     1
+    ]
+   ],
+   "subs": [
+    "Un appartement, une villa",
+    "Une voiture à Oran"
+   ]
+  },
+  {
+   "lab": "IMPORTATION",
+   "w": [
+    "Calcule",
+    "/",
+    "*ta",
+    "*douane"
+   ],
+   "sub": "En ligne, avant de choisir",
+   "shots": [
+    [
+     "w_cargo",
+     6,
+     1.02,
+     1.08
+    ],
+    [
+     "p:douane",
+     850,
+     925,
+     1
+    ]
+   ]
+  },
+  {
+   "lab": "PROPRIÉTAIRES",
+   "w": [
+    "On",
+    "gère",
+    "/",
+    "*ton",
+    "*bien"
+   ],
+   "sub": "Annonce, voyageurs, ménage",
+   "shots": [
+    [
+     "lit",
+     4,
+     1,
+     1.03
+    ],
+    [
+     "p:prop",
+     540,
+     760,
+     0
+    ]
+   ]
+  },
+  {
+   "lab": "ORAN",
+   "w": [
+    "Un",
+    "seul",
+    "site,",
+    "/",
+    "*une",
+    "*seule",
+    "*équipe"
+   ],
+   "sub": "",
+   "shots": [
+    [
+     "trio"
+    ]
+   ]
+  },
+  {
+   "lab": "",
+   "w": [
+    "Cherche-nous",
+    "/",
+    "*sur",
+    "*Google"
+   ],
+   "sub": "Fik Conciergerie",
+   "shots": [
+    [
+     "cherche"
+    ]
+   ],
+   "hold": 0.5
+  }
+ ]
+}

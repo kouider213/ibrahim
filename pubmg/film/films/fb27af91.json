@@ -1,0 +1,105 @@
+{
+ "foot": "Devis écrit · À ton nom · Suivi en ligne",
+ "scenes": [
+  {
+   "lab": "",
+   "w": [
+    "Acheter",
+    "en",
+    "Europe",
+    "/",
+    "*sans",
+    "*la",
+    "*voir ?"
+   ],
+   "sub": "",
+   "shots": [
+    [
+     "v:p3008"
+    ]
+   ]
+  },
+  {
+   "lab": "ON VÉRIFIE",
+   "w": [
+    "Avant",
+    "tout,",
+    "/",
+    "*on",
+    "*contrôle"
+   ],
+   "sub": "",
+   "shots": [
+    [
+     "poignee",
+     1,
+     1.0,
+     1.03
+    ],
+    [
+     "capot",
+     1,
+     1.0,
+     1.03
+    ],
+    [
+     "photo_auto",
+     1,
+     1.0,
+     1.03
+    ]
+   ],
+   "subs": [
+    "Le vendeur",
+    "Le châssis",
+    "Les photos"
+   ]
+  },
+  {
+   "lab": "ON VÉRIFIE",
+   "w": [
+    "Avant",
+    "/",
+    "*que",
+    "*tu",
+    "*paies"
+   ],
+   "sub": "",
+   "shots": [
+    [
+     "inspect",
+     1,
+     1.0,
+     1.03
+    ]
+   ]
+  },
+  {
+   "lab": "IMPORTATION",
+   "w": [
+    "Puis",
+    "elle",
+    "prend",
+    "/",
+    "*le",
+    "*bateau"
+   ],
+   "sub": "Jusqu’à Oran",
+   "shots": [
+    [
+     "w_cargo",
+     6,
+     1.02,
+     1.08
+    ],
+    [
+     "portoran",
+     1,
+     1,
+     1.04
+    ]
+   ]
+  }
+ ],
+ "musique": "musique/fb27af91.wav"
+}

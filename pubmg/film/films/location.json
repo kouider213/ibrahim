@@ -1,0 +1,129 @@
+{
+ "foot": "Zéro caution · Km illimité · Dès 35 ans",
+ "scenes": [
+  {
+   "lab": "",
+   "w": [
+    "Ta",
+    "voiture",
+    "/",
+    "*t’attend",
+    "*déjà"
+   ],
+   "sub": "À l’aéroport d’Oran",
+   "shots": [
+    [
+     "air",
+     50,
+     1.38,
+     1.43
+    ],
+    [
+     "valise",
+     1,
+     1.0,
+     1.03
+    ]
+   ]
+  },
+  {
+   "lab": "LOCATION",
+   "w": [
+    "Zéro",
+    "/",
+    "*caution"
+   ],
+   "sub": "Même pour un long séjour",
+   "shots": [
+    [
+     "berl",
+     16,
+     1.01,
+     1.07
+    ]
+   ]
+  },
+  {
+   "lab": "INCLUS",
+   "w": [
+    "Kilométrage",
+    "/",
+    "*illimité"
+   ],
+   "sub": "Assurance incluse",
+   "shots": [
+    [
+     "volant",
+     1,
+     1.0,
+     1.03
+    ],
+    [
+     "dust",
+     16,
+     1.01,
+     1.07
+    ]
+   ]
+  },
+  {
+   "lab": "TU CHOISIS",
+   "w": [
+    "De",
+    "la",
+    "citadine",
+    "/",
+    "*au",
+    "*9",
+    "*places"
+   ],
+   "sub": "",
+   "shots": [
+    [
+     "v:fiat500"
+    ],
+    [
+     "v:jumpy9places"
+    ],
+    [
+     "p:cars",
+     1000,
+     1440,
+     0
+    ]
+   ],
+   "subs": [
+    "Fiat 500",
+    "Jumpy 9 places",
+    "Choisis en ligne"
+   ]
+  },
+  {
+   "lab": "TON ARRIVÉE",
+   "w": [
+    "Les",
+    "clés",
+    "/",
+    "*à",
+    "*l’aéroport"
+   ],
+   "sub": "Et tu prends la route",
+   "shots": [
+    [
+     "cle",
+     4,
+     1.01,
+     1.07
+    ],
+    [
+     "fiat",
+     4,
+     1.01,
+     1.07
+    ]
+   ]
+  }
+ ],
+ "sign": 5,
+ "url_v": 6
+}

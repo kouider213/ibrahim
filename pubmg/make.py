@@ -278,6 +278,24 @@ def encode(name, d, wav, out, music):
                     '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', str(out)], check=True)
 
 
+def remy_lines(textes, out):
+    """Voix de secours (Rémy) pour le style film : out/<n>.wav"""
+    out.mkdir(parents=True, exist_ok=True)
+    sc = [{'k': str(n), 'say': t, 'type': 'x'} for n, t in enumerate(textes)]
+    lines = out / 'lines.json'; lines.write_text(json.dumps([[s['k'], say_text(s['say']), tone(1, 9, s)] for s in sc], ensure_ascii=False))
+    subprocess.run(['node', str(HERE / 'tts_edge.mjs'), str(out), str(lines)], check=True, capture_output=True, timeout=300)
+    for s in sc:
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(out / f"vo_{s['k']}.mp3"), '-af', STUDIO, '-ac', '1', '-ar', '48000', str(out / f"{s['k']}.wav")], check=True)
+
+
+def livre(job, jid, with_music, no_music, voice, t0):
+    url = upload(with_music, f'studio/pub-{jid}.mp4')
+    url_nm = upload(no_music, f'studio/pub-{jid}-sans-musique.mp4')
+    dur = float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', str(with_music)], capture_output=True, text=True).stdout)
+    report({'id': job['id'], 'ok': True, 'url': url, 'url_nm': url_nm, 'seconds': round(dur, 1), 'voice': voice, 'render_s': round(time.time() - t0)})
+    log('OK', url)
+
+
 def main():
     job = json.loads(Path(sys.argv[1]).read_text())
     jid = re.sub(r'[^a-zA-Z0-9_-]', '', str(job['id']))[:24]
@@ -293,6 +311,14 @@ def main():
         musics = sorted(str(p.relative_to(HERE)) for p in (HERE / 'in').glob('*.mp3'))
         cfg['music'] = music or (musics[hash(jid) % len(musics)] if musics else None)
         (d / 'cfg.json').write_text(json.dumps(cfg, ensure_ascii=False))
+        # 30/12 : style « film » (voix Algieba choisie par Kouider) ; l'ancien moteur ne sert plus que de secours
+        try:
+            sys.path.insert(0, str(HERE / 'film'))
+            import auto
+            with_music, no_music, voice = auto.fabrique({**job, 'cfg': cfg}, d, ENV, remy_lines)
+            return livre(job, jid, with_music, no_music, voice, t0)
+        except Exception:
+            log('style film KO → ancien moteur :', traceback.format_exc()[-900:]); os.chdir(HERE)
         voice = voices(d, cfg['scenes']); log('voix', voice)
         words(d, cfg['scenes']); log('mots ok')
         subprocess.run(['python3', 'build.py', ad, 'mix'], cwd=HERE, check=True, capture_output=True, text=True)
@@ -309,11 +335,7 @@ def main():
         with_music, no_music = d / 'pub.mp4', d / 'pub_sans_musique.mp4'
         encode('music', d, 'mix.wav', with_music, True)
         encode('nm', d, 'mix_nm.wav', no_music, False)
-        url = upload(with_music, f'studio/pub-{jid}.mp4')
-        url_nm = upload(no_music, f'studio/pub-{jid}-sans-musique.mp4')
-        dur = float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', str(with_music)], capture_output=True, text=True).stdout)
-        report({'id': job['id'], 'ok': True, 'url': url, 'url_nm': url_nm, 'seconds': round(dur, 1), 'voice': voice, 'render_s': round(time.time() - t0)})
-        log('OK', url)
+        livre(job, jid, with_music, no_music, voice, t0)
     except Exception as e:
         log('ERREUR', traceback.format_exc()[-1500:])
         try:

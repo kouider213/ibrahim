@@ -1,0 +1,112 @@
+{
+ "foot": "Annonce · Voyageurs · Ménage · Relevé",
+ "scenes": [
+  {
+   "lab": "",
+   "w": [
+    "Ton",
+    "appartement",
+    "/",
+    "*est",
+    "*vide ?"
+   ],
+   "sub": "Et toi, tu es loin",
+   "shots": [
+    [
+     "vide",
+     1,
+     1.0,
+     1.03
+    ],
+    [
+     "w_avion",
+     4,
+     1.01,
+     1.07
+    ]
+   ]
+  },
+  {
+   "lab": "GESTION",
+   "w": [
+    "Photos",
+    "/",
+    "*et",
+    "*annonce"
+   ],
+   "sub": "On s’en occupe",
+   "shots": [
+    [
+     "visite",
+     1,
+     1.0,
+     1.03
+    ]
+   ]
+  },
+  {
+   "lab": "GESTION",
+   "w": [
+    "Voyageurs",
+    "/",
+    "*et",
+    "*clés"
+   ],
+   "sub": "On répond, on remet",
+   "shots": [
+    [
+     "accueil",
+     1,
+     1.0,
+     1.03
+    ]
+   ]
+  },
+  {
+   "lab": "GESTION",
+   "w": [
+    "Ménage",
+    "/",
+    "*et",
+    "*relevé"
+   ],
+   "sub": "Chaque mois",
+   "shots": [
+    [
+     "menage",
+     1,
+     1.0,
+     1.03
+    ],
+    [
+     "p:prop",
+     540,
+     760,
+     0
+    ]
+   ]
+  },
+  {
+   "lab": "GESTION",
+   "w": [
+    "Pas",
+    "loué ?",
+    "/",
+    "*Rien",
+    "*à",
+    "*payer"
+   ],
+   "sub": "",
+   "shots": [
+    [
+     "terrasse",
+     1,
+     1.0,
+     1.03
+    ]
+   ]
+  }
+ ],
+ "sign": 5,
+ "url_v": 6
+}

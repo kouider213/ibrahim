@@ -1,3 +1,7 @@
+## 30/12/2026 (4) — Une pub renvoyée avec ta musique remplace l'ancienne
+- Une pub déjà programmée, renvoyée avec une autre musique, était refusée comme doublon. Elle prend maintenant la place de l'ancienne : même jour, même texte. Si Telegram l'a réduite, il le dit.
+- **Nouveau style de pubs** (`pubmg/film/`) : voix choisie par Kouider, images cinéma ; l'ancien moteur reste en secours.
+
 ## 30/12/2026 (3) — « Dak » = Kouider, partout
 - Le numéro de test n'était connu que des réponses automatiques : la relance du matin l'a pris pour un client silencieux, puis la Conscience a annoncé « Dak t'a écrit ». `isMyTestChat` : plus de relance, de message en attente, de fiche client ni de ligne dans les non lus ; à la lecture, le cerveau sait que c'est lui.
 

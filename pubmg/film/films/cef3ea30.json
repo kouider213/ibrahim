@@ -1,0 +1,80 @@
+{
+ "foot": "Devis écrit · À ton nom · Suivi en ligne",
+ "scenes": [
+  {
+   "lab": "",
+   "w": [
+    "Tu",
+    "l’as",
+    "vue",
+    "/",
+    "*en",
+    "*Europe..."
+   ],
+   "sub": "Et tu y penses encore ?",
+   "shots": [
+    [
+     "tel_nuit",
+     1,
+     1.0,
+     1.03
+    ]
+   ]
+  },
+  {
+   "lab": "IMPORTATION",
+   "w": [
+    "Envoie",
+    "/",
+    "*l’annonce"
+   ],
+   "sub": "Sur fikconciergerie.com",
+   "shots": [
+    [
+     "v:p3008"
+    ]
+   ]
+  },
+  {
+   "lab": "IMPORTATION",
+   "w": [
+    "Peut-elle",
+    "/",
+    "*rentrer ?"
+   ],
+   "sub": "On vérifie pour toi",
+   "shots": [
+    [
+     "capot",
+     1,
+     1.0,
+     1.03
+    ]
+   ]
+  },
+  {
+   "lab": "IMPORTATION",
+   "w": [
+    "Jusqu’à",
+    "/",
+    "*Oran"
+   ],
+   "sub": "On t’accompagne",
+   "shots": [
+    [
+     "bateau",
+     1,
+     1.0,
+     1.03
+    ],
+    [
+     "oran",
+     4,
+     1.01,
+     1.07
+    ]
+   ]
+  }
+ ],
+ "musique": "musique/cef3ea30.wav"
+}

@@ -1,0 +1,99 @@
+{
+ "foot": "Devis écrit · À ton nom · Suivi en ligne",
+ "scenes": [
+  {
+   "lab": "",
+   "w": [
+    "La",
+    "voiture",
+    "/",
+    "*de",
+    "*tes",
+    "*rêves ?"
+   ],
+   "sub": "Pas en Algérie ?",
+   "shots": [
+    [
+     "f_phare",
+     40,
+     1,
+     1.06
+    ]
+   ]
+  },
+  {
+   "lab": "IMPORTATION",
+   "w": [
+    "On",
+    "la",
+    "cherche",
+    "/",
+    "*en",
+    "*Europe"
+   ],
+   "sub": "",
+   "shots": [
+    [
+     "v:p2008"
+    ],
+    [
+     "v:p308"
+    ]
+   ],
+   "subs": [
+    "Peugeot 2008",
+    "Peugeot 308"
+   ]
+  },
+  {
+   "lab": "IMPORTATION",
+   "w": [
+    "Elle",
+    "traverse",
+    "/",
+    "*la",
+    "*mer"
+   ],
+   "sub": "Jusqu’à Oran",
+   "shots": [
+    [
+     "w_cargo",
+     6,
+     1.02,
+     1.12
+    ]
+   ]
+  },
+  {
+   "lab": "IMPORTATION",
+   "w": [
+    "Elle",
+    "est",
+    "/",
+    "*à",
+    "*ton",
+    "*nom"
+   ],
+   "sub": "",
+   "shots": [
+    [
+     "cles2",
+     1,
+     1.0,
+     1.03
+    ],
+    [
+     "dossier",
+     1,
+     1.0,
+     1.03
+    ]
+   ],
+   "subs": [
+    "Devis écrit",
+    "Suivi en ligne"
+   ]
+  }
+ ],
+ "musique": "musique/6627c241.wav"
+}

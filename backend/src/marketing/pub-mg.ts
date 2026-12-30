@@ -551,17 +551,20 @@ ${describe ? `Ce qu'on voit/entend dans la vidéo : ${describe.slice(0, 1500)}\n
   const dup = await sameVideoAs(job, 'both', forJob).catch(() => null);
   const { videoHeight } = await import('./pub-print.js');
   const myH = await videoHeight(url).catch(() => 0);
-  // 01/12 : même pub renvoyée en meilleure qualité (fichier / app) alors qu'elle est déjà programmée → elle REMPLACE la vidéo prévue
+  // 01/12 : même pub renvoyée alors qu'elle est déjà programmée → elle REMPLACE la vidéo prévue
   if (dup?.kind === 'planned') {
     const { getStudioJob, saveJob } = await import('./video-studio.js');
     const old = await getStudioJob(dup.id).catch(() => null);
     const oldH = old?.url ? await videoHeight(old.url).catch(() => 0) : 0;
-    if (old && myH > oldH + 100) {
+    // 30/12 : la même pub renvoyée avec SA musique (même taille, ou réduite par Telegram) était refusée comme doublon → elle prend la place, même jour, même texte
+    if (old) {
       old.url = url; await saveJob(old);
       const { savePrint, videoPrint } = await import('./pub-print.js');
       const p = await videoPrint(url).catch(() => null); if (p) await savePrint(old.id, p);
       if (!forJob) await kvSet(AWAIT_KEY, waited.startsWith('plan:') ? waited : 'plan:suite', waited.startsWith('plan:') ? 18 * 3600 : 600).catch(() => {});
-      return `✅ Version en meilleure qualité reçue (${myH} px au lieu de ${oldH}) : elle remplace « ${old.title} », toujours prévue ${new Date(dup.at).toLocaleString('fr-FR', { timeZone: 'Europe/Brussels', weekday: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })}. Légende et agenda inchangés.`;
+      const when = new Date(dup.at).toLocaleString('fr-FR', { timeZone: 'Africa/Algiers', weekday: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+      const low = myH > 0 && myH < oldH - 100 ? `\n⚠️ Telegram l'a réduite (${myH} px au lieu de ${oldH}). Pour la meilleure qualité, renvoie-la en 📎 › Fichier : je la remplace encore.` : '';
+      return `✅ Bien reçue : ta version remplace « ${old.title} », toujours prévue ${when} (heure d'Oran). Légende et agenda inchangés.${low}`;
     }
   }
   if (dup) {

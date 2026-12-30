@@ -1,0 +1,105 @@
+{
+ "foot": "Devis écrit · À ton nom · Suivi en ligne",
+ "scenes": [
+  {
+   "lab": "",
+   "w": [
+    "Une",
+    "seule",
+    "voiture",
+    "/",
+    "*à",
+    "*ramener ?"
+   ],
+   "sub": "Tu prends laquelle ?",
+   "shots": [
+    [
+     "europe",
+     1,
+     1.0,
+     1.03
+    ]
+   ]
+  },
+  {
+   "lab": "TU CHOISIS",
+   "w": [
+    "Allemande",
+    "/",
+    "*ou",
+    "*française ?"
+   ],
+   "sub": "",
+   "shots": [
+    [
+     "v:bmw1"
+    ],
+    [
+     "v:p308"
+    ]
+   ],
+   "subs": [
+    "BMW 120",
+    "Peugeot 308"
+   ]
+  },
+  {
+   "lab": "TU CHOISIS",
+   "w": [
+    "Coréenne",
+    "/",
+    "*ou",
+    "*espagnole ?"
+   ],
+   "sub": "",
+   "shots": [
+    [
+     "v:ceed"
+    ],
+    [
+     "v:arona"
+    ]
+   ],
+   "subs": [
+    "Kia Ceed",
+    "Seat Arona"
+   ]
+  },
+  {
+   "lab": "À TOI",
+   "w": [
+    "Dis-le",
+    "/",
+    "*en",
+    "*commentaire"
+   ],
+   "sub": "Laquelle, et pourquoi ?",
+   "shots": [
+    [
+     "v:p2008"
+    ]
+   ]
+  },
+  {
+   "lab": "IMPORTATION",
+   "w": [
+    "Et",
+    "nous,",
+    "/",
+    "*on",
+    "*la",
+    "*cherche"
+   ],
+   "sub": "En Europe, pour toi",
+   "shots": [
+    [
+     "bateau",
+     1,
+     1.0,
+     1.03
+    ]
+   ]
+  }
+ ],
+ "musique": "musique/80e76452.wav"
+}

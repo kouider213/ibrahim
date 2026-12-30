@@ -1,0 +1,98 @@
+{
+ "foot": "Chauffeur · Logement · Facture société",
+ "scenes": [
+  {
+   "lab": "",
+   "w": [
+    "Tes",
+    "équipes",
+    "/",
+    "*arrivent",
+    "*à",
+    "*Oran"
+   ],
+   "sub": "Tout est prêt ?",
+   "shots": [
+    [
+     "equipe",
+     1,
+     1.0,
+     1.03
+    ]
+   ]
+  },
+  {
+   "lab": "ENTREPRISES",
+   "w": [
+    "Avec",
+    "/",
+    "*chauffeur"
+   ],
+   "sub": "Dès leur arrivée",
+   "shots": [
+    [
+     "chauffeur",
+     1,
+     1.0,
+     1.03
+    ]
+   ]
+  },
+  {
+   "lab": "ENTREPRISES",
+   "w": [
+    "Logement",
+    "/",
+    "*clé",
+    "*en",
+    "*main"
+   ],
+   "sub": "Et accompagnement",
+   "shots": [
+    [
+     "lit",
+     4,
+     1.01,
+     1.07
+    ]
+   ]
+  },
+  {
+   "lab": "ENTREPRISES",
+   "w": [
+    "Un",
+    "seul",
+    "/",
+    "*interlocuteur"
+   ],
+   "sub": "Facturation société",
+   "shots": [
+    [
+     "p:ent",
+     120,
+     420,
+     1
+    ]
+   ]
+  },
+  {
+   "lab": "ENTREPRISES",
+   "w": [
+    "Discrétion",
+    "/",
+    "*totale"
+   ],
+   "sub": "",
+   "shots": [
+    [
+     "affaires",
+     4,
+     1.01,
+     1.07
+    ]
+   ]
+  }
+ ],
+ "sign": 5,
+ "url_v": 6
+}

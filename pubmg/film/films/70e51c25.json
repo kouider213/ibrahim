@@ -1,0 +1,111 @@
+{
+ "foot": "Location · Immobilier · Importation",
+ "scenes": [
+  {
+   "lab": "",
+   "w": [
+    "Une",
+    "voiture,",
+    "/",
+    "*un",
+    "*appartement..."
+   ],
+   "sub": "",
+   "shots": [
+    [
+     "berl",
+     16,
+     1.05,
+     1.1
+    ],
+    [
+     "villa",
+     1,
+     1.0,
+     1.03
+    ],
+    [
+     "bateau",
+     1,
+     1.0,
+     1.03
+    ]
+   ],
+   "subs": [
+    "Location",
+    "Immobilier",
+    "Importation"
+   ]
+  },
+  {
+   "lab": "À ORAN",
+   "w": [
+    "Une",
+    "seule",
+    "/",
+    "*équipe"
+   ],
+   "sub": "Pour tout",
+   "shots": [
+    [
+     "poignee",
+     1,
+     1.0,
+     1.03
+    ],
+    [
+     "oran",
+     4,
+     1.01,
+     1.07
+    ]
+   ]
+  },
+  {
+   "lab": "À ORAN",
+   "w": [
+    "Ton",
+    "dossier,",
+    "/",
+    "*suivi",
+    "*jusqu’au",
+    "*bout"
+   ],
+   "sub": "Du début à la fin",
+   "shots": [
+    [
+     "dossier",
+     1,
+     1.0,
+     1.03
+    ]
+   ]
+  },
+  {
+   "lab": "À ORAN",
+   "w": [
+    "Et",
+    "toi,",
+    "/",
+    "*tu",
+    "*profites"
+   ],
+   "sub": "De ton séjour",
+   "shots": [
+    [
+     "terrasse",
+     1,
+     1.0,
+     1.03
+    ],
+    [
+     "w_corniche",
+     4,
+     1.01,
+     1.07
+    ]
+   ]
+  }
+ ],
+ "musique": "musique/70e51c25.wav"
+}

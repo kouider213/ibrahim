@@ -1,0 +1,99 @@
+{
+ "foot": "Essence ou hybride · Avec ton CCR · Suivi",
+ "scenes": [
+  {
+   "lab": "",
+   "w": [
+    "Tu",
+    "rentres",
+    "/",
+    "*pour",
+    "*de",
+    "*bon ?"
+   ],
+   "sub": "",
+   "shots": [
+    [
+     "valise",
+     1,
+     1.0,
+     1.03
+    ]
+   ]
+  },
+  {
+   "lab": "RETOUR DÉFINITIF",
+   "w": [
+    "Ta",
+    "voiture",
+    "/",
+    "*rentre",
+    "*aussi"
+   ],
+   "sub": "Moins de 5 ans",
+   "shots": [
+    [
+     "v:p308"
+    ],
+    [
+     "coffre",
+     1,
+     1,
+     1.03
+    ]
+   ]
+  },
+  {
+   "lab": "RETOUR DÉFINITIF",
+   "w": [
+    "Sans",
+    "droits",
+    "/",
+    "*de",
+    "*douane"
+   ],
+   "sub": "Avec ton certificat du consulat",
+   "shots": [
+    [
+     "dossier",
+     1,
+     1.0,
+     1.03
+    ],
+    [
+     "bateau",
+     1,
+     1.0,
+     1.03
+    ]
+   ]
+  },
+  {
+   "lab": "RETOUR DÉFINITIF",
+   "w": [
+    "On",
+    "prépare",
+    "tout",
+    "/",
+    "*avec",
+    "*toi"
+   ],
+   "sub": "Essence ou hybride",
+   "shots": [
+    [
+     "terrasse",
+     1,
+     1.0,
+     1.03
+    ],
+    [
+     "w_corniche",
+     4,
+     1.01,
+     1.07
+    ]
+   ]
+  }
+ ],
+ "musique": "musique/ba939f08.wav"
+}

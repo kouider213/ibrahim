@@ -1,0 +1,155 @@
+{
+ "foot": "Zéro Caution · Km Illimité · Aéroport",
+ "scenes": [
+  {
+   "lab": "",
+   "w": [
+    "Prépare",
+    "ton",
+    "/",
+    "*arrivée",
+    "*à",
+    "*Oran"
+   ],
+   "sub": "Évite toutes les galères",
+   "shots": [
+    [
+     "w_avion",
+     4,
+     1.01,
+     1.07
+    ],
+    [
+     "oran",
+     4,
+     1.01,
+     1.07
+    ]
+   ]
+  },
+  {
+   "lab": "FIK CONCIERGERIE",
+   "w": [
+    "L'expert",
+    "de",
+    "/",
+    "*ton",
+    "*séjour"
+   ],
+   "sub": "Prise en charge de A à Z",
+   "shots": [
+    [
+     "p:packs",
+     300,
+     560,
+     1
+    ],
+    [
+     "fleet",
+     16,
+     1.01,
+     1.07
+    ]
+   ]
+  },
+  {
+   "lab": "CHOIX DU VÉHICULE",
+   "w": [
+    "Choisis",
+    "ton",
+    "/",
+    "*style",
+    "*de",
+    "*voiture"
+   ],
+   "sub": "Fiat 500, Sandero ou Jogger",
+   "shots": [
+    [
+     "v:fiat500"
+    ],
+    [
+     "v:jogger"
+    ]
+   ]
+  },
+  {
+   "lab": "LIVRAISON AÉROPORT",
+   "w": [
+    "Ta",
+    "voiture",
+    "/",
+    "*à",
+    "*l'aéroport"
+   ],
+   "sub": "Sans aucune caution à laisser",
+   "shots": [
+    [
+     "air",
+     50,
+     1.38,
+     1.43
+    ],
+    [
+     "cle",
+     4,
+     1.01,
+     1.07
+    ]
+   ]
+  },
+  {
+   "lab": "LOGEMENT ET IMPORT",
+   "w": [
+    "Ton",
+    "logement",
+    "/",
+    "*et",
+    "*ton",
+    "*véhicule"
+   ],
+   "sub": "Hébergement et importation auto",
+   "shots": [
+    [
+     "balcon",
+     4,
+     1.01,
+     1.07
+    ],
+    [
+     "w_cargo",
+     4,
+     1.01,
+     1.07
+    ]
+   ]
+  },
+  {
+   "lab": "SÉRÉNITÉ TOTALE",
+   "w": [
+    "Kilométrage",
+    "illimité",
+    "/",
+    "*et",
+    "*assurance",
+    "*incluse"
+   ],
+   "sub": "Roule serein partout en Algérie",
+   "shots": [
+    [
+     "w_corniche",
+     4,
+     1.01,
+     1.07
+    ],
+    [
+     "f_route",
+     4,
+     1.01,
+     1.07
+    ]
+   ]
+  }
+ ],
+ "sign": 6,
+ "url_v": 7
+}

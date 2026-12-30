@@ -1,0 +1,97 @@
+{
+ "foot": "Annonce · Voyageurs · Clés · Ménage",
+ "scenes": [
+  {
+   "lab": "",
+   "w": [
+    "Tu",
+    "vis",
+    "loin...",
+    "/",
+    "*ton",
+    "*bien",
+    "*est",
+    "*à",
+    "*Oran ?"
+   ],
+   "sub": "",
+   "shots": [
+    [
+     "w_avion",
+     1,
+     1.02,
+     1.1
+    ]
+   ]
+  },
+  {
+   "lab": "GESTION DE BIENS",
+   "w": [
+    "Nous,",
+    "on",
+    "est",
+    "/",
+    "*sur",
+    "*place"
+   ],
+   "sub": "À Oran, 7 jours sur 7",
+   "shots": [
+    [
+     "portoran",
+     1,
+     1,
+     1.05
+    ]
+   ]
+  },
+  {
+   "lab": "GESTION DE BIENS",
+   "w": [
+    "On",
+    "accueille,",
+    "/",
+    "*on",
+    "*nettoie"
+   ],
+   "sub": "",
+   "shots": [
+    [
+     "porte",
+     1,
+     1,
+     1.03
+    ],
+    [
+     "lit",
+     4,
+     1,
+     1.03
+    ]
+   ],
+   "subs": [
+    "Voyageurs et clés",
+    "Ménage"
+   ]
+  },
+  {
+   "lab": "GESTION DE BIENS",
+   "w": [
+    "Tu",
+    "suis",
+    "/",
+    "*à",
+    "*distance"
+   ],
+   "sub": "Tout, depuis ton téléphone",
+   "shots": [
+    [
+     "balcon",
+     4,
+     1,
+     1.05
+    ]
+   ]
+  }
+ ],
+ "musique": "musique/33630370.wav"
+}
