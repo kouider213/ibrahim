@@ -1,3 +1,6 @@
+## 30/12/2026 (3) — « Dak » = Kouider, partout
+- Le numéro de test n'était connu que des réponses automatiques : la relance du matin l'a pris pour un client silencieux, puis la Conscience a annoncé « Dak t'a écrit ». `isMyTestChat` : plus de relance, de message en attente, de fiche client ni de ligne dans les non lus ; à la lecture, le cerveau sait que c'est lui.
+
 ## 30/12/2026 (2) — Anciennes données privées effacées de l'historique public
 - **Dépôt public** : noms de famille de clients, numéros, e-mails perso et un numéro de passeport retirés des fichiers ET de tout l'historique. Copie privée d'avant : `/root/backups-prives` sur le VPS.
 - **WhatsApp privé de Kouider** : reconnu par une empreinte (`isPrivateWa`), le numéro n'est plus écrit dans le code.

@@ -34,6 +34,19 @@ export async function rightNumber(number?: string | null): Promise<boolean> {
   return !want || !got || want.slice(-9) === got.slice(-9);
 }
 
+/**
+ * 30/12 : ce contact, c'est Kouider lui-même (test en marche ou arrêté). Jamais une relance, un client en attente ni une fiche.
+ * Vu le 30/12 : relance proposée à 9 h 45, puis « Dak t'a écrit, tu es dispo pour y répondre ? ».
+ */
+export async function isMyTestChat(chat: string): Promise<boolean> {
+  const c = String(chat ?? '').trim().toLowerCase(); if (!c) return false;
+  if (c === ((await kvGet(NAME).catch(() => null)) || 'Dak').trim().toLowerCase()) return true;
+  const d = c.replace(/\D/g, ''), want = String(await kvGet('wa:test_number').catch(() => null) ?? '').replace(/\D/g, '');
+  return d.length >= 9 && want.length >= 9 && /^[+\d\s().-]+$/.test(c) && d.slice(-9) === want.slice(-9);
+}
+/** Dit au cerveau qui est derrière cette discussion. */
+export const myTestNote = (chat: string): string => `⚠️ « ${chat} » = LE NUMÉRO DE TEST DE KOUIDER : c'est LUI qui écrit, pour essayer tes réponses aux clients. Ce n'est PAS un client : aucune réponse à proposer, aucune relance. Dis-lui « c'est ton numéro de test » et parle de ce contact en disant « tu », jamais « il ».`;
+
 /** Numéro de test arrêté : ses messages ne sont ni un client, ni son style d'écriture. */
 export async function isTestOff(chat: string): Promise<boolean> { return !(await testChat()) && ((await kvGet(NAME).catch(() => null)) || 'Dak').toLowerCase() === chat.trim().toLowerCase(); }
 

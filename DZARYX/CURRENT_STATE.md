@@ -2,9 +2,12 @@
 
 > **CE FICHIER EST MIS À JOUR À CHAQUE FIN DE SESSION.**
 > Tout agent AI lit ce fichier EN PREMIER pour savoir où en est le projet.
-> Dernière mise à jour : **2026-12-27**.
+> Dernière mise à jour : **2026-12-30**.
 
 ---
+
+## ⚡ Session 2026-12-30 — Historique public réécrit
+Les identifiants de commits d'avant le 30/12 ne correspondent plus (données privées effacées). Ne jamais repousser une ancienne copie du dépôt. Railway ne se déclenche pas sur un envoi forcé : il faut un commit normal ensuite.
 
 ## ⚡ Session 2026-12-27 (9) — Voix des pubs + aide au choix sur le site
 `clientMessages.ts` (app) et `client-messages.ts` (backend) = le même fichier, un test compare. Essai de voix seul : `make.voices()` puis `make.words()`.

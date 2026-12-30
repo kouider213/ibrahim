@@ -54,7 +54,13 @@ const dfr = (t: number | string) => new Date(t).toLocaleDateString('fr-BE', { ti
 let chain: Promise<unknown> = Promise.resolve();
 function serial<T>(fn: () => Promise<T>): Promise<T> { const n = chain.then(fn, fn); chain = n.catch(() => {}); return n; }
 
-const loadIdx = () => kvJson<Idx[]>(IDX, []);
+/** Son numéro de test n'a pas de fiche client (30/12). */
+const notMe = async (ch: Ch, chat: string): Promise<boolean> => ch !== 'wa' || !(await import('./client-test.js').then(m => m.isMyTestChat(chat)).catch(() => false));
+const loadIdx = async (): Promise<Idx[]> => {
+  const l = await kvJson<Idx[]>(IDX, []), T = await import('./client-test.js').catch(() => null); if (!T) return l;
+  const mine = await Promise.all(l.map(x => x.chats.length === 1 && x.chats[0]!.length < 40 ? T.isMyTestChat(x.chats[0]!).catch(() => false) : false));
+  return l.filter((_, i) => !mine[i]);
+};
 export const loadClient = (id: string) => kvJson<Client | null>(KEY(id), null);
 async function saveClient(c: Client, idx?: Idx[]): Promise<void> {
   c.msgs = c.msgs.sort((a, b) => a.at - b.at).slice(-MAX_MSGS);
@@ -130,6 +136,7 @@ export function remember(ch: Ch, chat: string, dir: 'in' | 'out', text: string, 
   const t = String(text ?? '').trim();
   if (!chat || !t || /^fik[_ ]?conciergerie$/i.test(chat.trim())) return Promise.resolve();
   return serial(async () => {
+    if (!await notMe(ch, chat)) return;
     const r = await resolve(ch, chat); if (!r) return;
     const { c, idx } = r;
     if (c.msgs.some(m => m.dir === dir && m.text === t.slice(0, 1500) && Math.abs(m.at - at) < 10 * 60_000)) return;
@@ -164,6 +171,7 @@ export function rememberThread(ch: Ch, chat: string, msgs: Array<{ me: boolean; 
   const list = msgs.filter(m => m.text?.trim() && !/^\[(message vocal|photo|document|pièce jointe)/i.test(m.text));
   if (!chat || !list.length || /^fik[_ ]?conciergerie$/i.test(chat.trim())) return Promise.resolve();
   return serial(async () => {
+    if (!await notMe(ch, chat)) return;
     const r = await resolve(ch, chat); if (!r) return;
     const { c, idx } = r;
     // 28/12 : WhatsApp Web perd les emojis à la relecture → le même message était gardé deux fois. Comparé sur les lettres et chiffres.

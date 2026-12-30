@@ -10,6 +10,7 @@
  */
 import { createHash } from 'node:crypto';
 import { isOwnWa, minAgeAny, minAgeFor, ruleText } from './rental-rules.js';
+import { isMyTestChat } from './client-test.js';
 import { agencyOf, carPlace, isHidden } from './agencies-core.js';
 import * as CL from './client-lang.js';
 import { supabase } from './supabase.js';
@@ -180,6 +181,7 @@ async function waSilent(today: string): Promise<Relance[]> {
     && !isPrivateWa(digits9(c.name)) && !isOwnWa(c.name)).slice(0, 8);
   const out: Relance[] = [];
   for (const c of cands) {
+    if (await isMyTestChat(c.name)) continue;   // 30/12 : son numéro de test n'est pas un client silencieux
     const key = `wa:${c.name.toLowerCase()}`;
     if (await kvGet(DONE(key)).catch(() => null)) continue;
     const r = await cloudEmit<{ ok: boolean; messages?: WaMsg[] }>('cloud:wa', { action: 'read', chat: c.name, n: 14 }, 70_000).catch(() => null);

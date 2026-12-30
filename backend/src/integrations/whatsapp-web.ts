@@ -9,7 +9,7 @@ import { kvGet, kvSet } from './app-store.js';
 import { runReadOnlyAgent } from './readonly-agent.js';
 import * as SIG from './client-signals.js';
 import * as HS from './human-style.js';
-import { correctionsHint, isTestChat, isTestOff, noteTestSent, rightNumber, testBrief, testIncoming, testMemory } from './client-test.js';
+import { correctionsHint, isMyTestChat, isTestChat, isTestOff, myTestNote, noteTestSent, rightNumber, testBrief, testIncoming, testMemory } from './client-test.js';
 import { asksServices, importAgeSafe, servicesListed, servicesText } from './fik-services.js';
 import { asksPrivate, clientAge, dateState, hasDates, isGrief, isBookingRequest, isComplaint, isDelicate, isPraise, justHello, notRental, rentalAsked, talkTopic, unclearNeed } from './client-signals.js';
 export { clientAge, hasDates };
@@ -938,7 +938,8 @@ export async function waPendingDrafts(maxH = 24): Promise<Array<{ chat: string; 
   // Brouillons de plus de 24 h = discussion déjà réglée sur son téléphone (« 11 clients attendent » faux, 28/10)
   const list = Object.values(await drafts()).filter(d => Date.now() - Date.parse(d.at) < maxH * 3600_000).map(d => ({ chat: d.chat, preview: d.preview, at: d.at }));
   const no = await Promise.all(list.map(d => ageRefusal(d.chat)));   // 17/12 : refusé (âge) = n'attend plus rien de nous
-  return list.filter((_, i) => !no[i]);
+  const mine = await Promise.all(list.map(d => isMyTestChat(d.chat)));   // 30/12 : son numéro de test n'attend rien
+  return list.filter((_, i) => !no[i] && !mine[i]);
 }
 
 /** 27/12 : il répond à un message précis → la réponse préparée pour le client nommé dedans (24 h max, jamais un client déjà traité ou refusé). */
@@ -977,7 +978,7 @@ export async function saveWaDraft(chat: string, preview: string, draft: string):
 }
 
 /** 27/11 boîte de réception (page Aujourd'hui) : tous les brouillons prêts + effacer celui d'un client traité dans l'app. */
-export async function waDraftList(): Promise<Draft[]> { return Object.values(await drafts()); }
+export async function waDraftList(): Promise<Draft[]> { const l = Object.values(await drafts()), mine = await Promise.all(l.map(d => isMyTestChat(d.chat))); return l.filter((_, i) => !mine[i]); }
 export async function dropWaDraft(chat: string): Promise<void> {
   const d = await drafts(); delete d[chat.toLowerCase()]; await kvSet(DRAFTS_KEY, JSON.stringify(d), 3 * 86_400);
   // la réponse en attente sur Telegram pour CE client ne doit plus partir sur un « oui » plus tard
@@ -1176,9 +1177,10 @@ export async function whatsappWebTool(input: Record<string, unknown>, sessionId?
       const r = await cloudEmit<R & { chats?: WaChat[]; recent?: WaChat[] }>('cloud:wa', { action: 'unread' }, 30_000);
       if (!r.ok) return `❌ ${r.error}`;
       const d = await drafts();
-      const list = r.chats ?? [];
+      const keep = async (l: WaChat[]) => { const t = await Promise.all(l.map(c => isMyTestChat(c.name))); return l.filter((_, i) => !t[i]); };   // 30/12 : son numéro de test n'est pas un client
+      const list = await keep(r.chats ?? []), recents = await keep(r.recent ?? []);
       const last = (c: WaChat) => c.out ? (AUTO_GREETING.test(c.preview) ? 'dernier message = RÉPONSE AUTO de FIK' : 'dernier message = TOI') : 'dernier message = CLIENT';
-      const recent = (r.recent ?? []).slice(0, 8).map(c => `• ${c.name} (${c.time || '?'}, ${last(c)}) : « ${c.preview.replace(/\s+/g, ' ').slice(0, 120)} »`).join('\n');
+      const recent = recents.slice(0, 8).map(c => `• ${c.name} (${c.time || '?'}, ${last(c)}) : « ${c.preview.replace(/\s+/g, ' ').slice(0, 120)} »`).join('\n');
       const how = '\nL\'aperçu ne montre que le tout dernier message (souvent la réponse auto) : pour savoir ce que le client a VRAIMENT écrit et s\'il a eu une réponse, fais action read sur la discussion.';
       if (!list.length) return `Aucun message non lu sur WhatsApp. Dernières discussions, de la plus récente à la plus ancienne :\n${recent}${how}`;
       const conv = await import('./dzd-convert.js').catch(() => null);
@@ -1201,6 +1203,10 @@ export async function whatsappWebTool(input: Record<string, unknown>, sessionId?
       const money = await import('./dzd-convert.js').then(m => m.dzdLine(msgs.filter(x => !x.me).slice(-3).map(x => x.text).join('\n'))).catch(() => '');
       const dr = (await drafts())[String(r['chat'] || chat).toLowerCase()] ?? (await drafts())[chat.toLowerCase()];
       await kvSet(`wa:handled:${String(r['chat'] || chat).toLowerCase()}`, String(Date.now()), 86_400).catch(() => {});
+      if (await isMyTestChat(String(r['chat'] || chat))) {   // 30/12
+        const name = String(r['chat'] || chat);
+        return `💬 WhatsApp — ${name}\n${myTestNote(name)}\nDerniers messages (LUI = Kouider qui joue le client, TOI = réponses de Dzaryx) :\n${msgs.map(m => `${m.me ? 'TOI' : 'LUI'} : ${m.text.slice(0, 500)}`).join('\n')}`;
+      }
       return waConversationText(String(r['chat'] || chat), msgs) + (money ? `\n${money}` : '') + (dr ? `\n✍️ Réponse déjà proposée : ${dr.draft}` : '');
     }
     if (action === 'photos') {
