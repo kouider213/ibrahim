@@ -7,6 +7,7 @@ import { ReadyMessages } from '../ClientCards.tsx';
 import { readyMessages } from '../../services/clientMessages.ts';
 import { business, apiFetch, type Booking, type Car, type ClientOperation, type ClientDetail } from '../../services/api.ts';
 import { SkeletonCards, SearchPill } from '../ui/Premium.tsx';
+import PageInsights from '../PageInsights.tsx';
 import { T, tone, Screen, PageHeader, HeadBtn, Segmented, Kpi, KpiGrid, Card, Row, Avatar, Badge, Btn, btnStyle, ActionBtn, Empty, Sheet, Field, inputStyle as inputStyleKit, waLink, money } from '../ui/Kit.tsx';
 import { Ico, Icon } from '../ui/Icon.tsx';
 import { firstLoad, useLive, isQuiet } from '../ui/live.ts';
@@ -297,6 +298,7 @@ export default function BookingsScreen({ onNavigateVoice: _, actor = 'kouider' }
             {!isHouari && (totalRevEur > 0 || !kDzd.length) && <Kpi value={money(marginEur)} label="Ma marge" color={T.warn} sub={covEur < kEur.length ? `${covEur}/${kEur.length} résas` : undefined} />}
             {!isHouari && kDzd.length > 0 && <Kpi value={money(marginDzd, 'DZD')} label="Ma marge (DA)" color={T.warn} sub={`${covDzd}/${kDzd.length} résas`} />}
           </KpiGrid>
+          <PageInsights page="reservations" style={{ marginTop: 12 }} />
           <div style={{ marginBottom: 12 }}><SearchPill value={search} onChange={handleSearch} placeholder="Chercher un client ou une voiture…" /></div>
           <GpsCalculator />
         </>

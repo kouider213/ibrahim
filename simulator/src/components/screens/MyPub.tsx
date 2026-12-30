@@ -2,6 +2,7 @@ import { errMsg } from '../../services/errors.ts';
 import { useState } from 'react';
 import { business } from '../../services/api.ts';
 import { getSimActor } from '../../services/api.ts';
+import PubStats from './PubStats.tsx';
 import { PubCalendar } from './PubCalendar.tsx';
 import { uploadFile } from './MontageEditor.tsx';
 import { C, card, btn as baseBtn, ghost, title, sub } from '../ui/studioStyle.ts';
@@ -63,6 +64,8 @@ export default function MyPub({ say }: { say: (t: string) => void }) {
     </div>
 
     <PubCalendar say={say} tick={tick} />
+
+    {getSimActor() === 'kouider' && <PubStats tick={tick} />}
 
     <div style={card}>
       <div style={title}><Label>✨ Pub animée par Dzaryx</Label></div>

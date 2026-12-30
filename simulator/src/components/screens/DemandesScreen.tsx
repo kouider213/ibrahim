@@ -4,9 +4,10 @@ import { useState, useEffect, useCallback } from 'react';
 import { apiFetch, getSimActor } from '../../services/api.ts';
 import { SkeletonCards } from '../ui/Premium.tsx';
 import { T, Screen, PageHeader, HeadBtn, Chips, Segmented, Card, Badge, Avatar, Btn, btnStyle, Empty, Sheet, Field, inputStyle } from '../ui/Kit.tsx';
-import { Ico } from '../ui/Icon.tsx';
+import { Ico, Icon } from '../ui/Icon.tsx';
 import { More } from '../ui/Pro.tsx';
 import { askOk } from '../ui/Dialog.tsx';
+import PageInsights, { DemandeSheet } from '../PageInsights.tsx';
 import { GainSheet, type GainCat, type GainRef } from './GainSheet.tsx';
 import { firstLoad, useLive, isQuiet } from '../ui/live.ts';
 
@@ -128,6 +129,7 @@ export default function DemandesScreen() {
 
   // Formulaire de création (dossier / import)
   const [showNew, setShowNew] = useState(false);
+  const [info, setInfo] = useState<Demande | null>(null), boss = getSimActor() === 'kouider';
   const [showClosed, setShowClosed] = useState(false);
   const emptyForm = { type: 'dossier', kind: 'voiture', client_name: '', client_phone: '', client_email: '', subject: '', vehicle: '', budget: '', currency: 'DZD', lang: 'fr' };
   const [form, setForm] = useState(emptyForm);
@@ -272,6 +274,7 @@ export default function DemandesScreen() {
       {loading && !demandes.length && <SkeletonCards count={4} height={150} />}
       {error && !loading && <Empty icon="📡" title="Impossible de charger" text={error} action={<Btn onClick={() => void load()}>Réessayer</Btn>} />}
       {!loading && !error && shown.length === 0 && <Empty icon="📭" title={showClosed ? 'Rien de terminé ici' : 'Aucune demande en cours'} text={showClosed ? 'Les demandes conclues, perdues ou annulées apparaissent ici.' : 'Les nouvelles demandes du site, de WhatsApp et de TikTok arrivent ici automatiquement.'} />}
+      {!error && <PageInsights page="demandes" />}
       {!loading && closedN > 0 && (
         <button onClick={() => setShowClosed(v => !v)} style={{ width: '100%', margin: '0 0 12px', padding: '10px 14px', borderRadius: 14, border: '1px solid var(--dz-line)', background: 'transparent', color: T.muted, fontFamily: T.font, fontSize: 13.5, fontWeight: 600, cursor: 'pointer' }}>
           {showClosed ? '← Revenir aux demandes en cours' : `Voir les ${closedN} terminée${closedN > 1 ? 's' : ''} (conclues, perdues, annulées)`}
@@ -296,12 +299,13 @@ export default function DemandesScreen() {
                   <span style={{ marginLeft: 'auto', fontSize: 12, color: T.faint }}>{ago(d.created_at)}</span>
                 </div>
                 <div style={{ fontSize: 15.5, fontWeight: 560, color: T.text, lineHeight: 1.35, letterSpacing: '-0.01em', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{d.title}</div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 10 }}>
+                <div onClick={boss ? () => setInfo(d) : undefined} role={boss ? 'button' : undefined} tabIndex={boss ? 0 : undefined} aria-label={boss ? `Tout savoir sur ${d.client_name || 'ce client'}` : undefined} onKeyDown={boss ? e => { if (e.key === 'Enter') setInfo(d); } : undefined} style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 10, minHeight: 44, cursor: boss ? 'pointer' : undefined }}>
                   <Avatar {...(/^\+?[\d\s.()-]+$/.test(d.client_name || 'C') ? { icon: '👤' } : { name: d.client_name || 'Client' })} color={s.color} size={36} />
                   <div style={{ minWidth: 0, flex: 1 }}>
                     <div style={{ fontSize: 14, fontWeight: 600, color: T.text }}>{d.client_name || 'Client'}</div>
                     <div style={{ fontSize: 13, color: T.muted }}>{[d.client_phone && d.client_phone.replace(/\D/g, '') === (d.client_name ?? '').replace(/\D/g, '') ? '' : d.client_phone || 'pas de téléphone', d.meta?.replace(/\b(\d{4})-(\d\d)-(\d\d)\b/g, '$3/$2/$1')].filter(Boolean).join(' · ')}</div>
                   </div>
+                  {boss && <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 13.5, fontWeight: 600, color: T.accent }}>Tout savoir<Icon name="chevronRight" size={16} /></span>}
                 </div>
 
                 {(d.source === 'whatsapp' || d.source === 'tiktok') && d.fields?.text && d.fields.text.split('\n').some(l => l.trim() && l.trim() !== d.title.trim()) && (
@@ -373,6 +377,7 @@ export default function DemandesScreen() {
         </Sheet>
       )}
 
+      {info && <DemandeSheet id={info.id} name={info.client_name || ''} phone={info.client_phone} title={info.title} onClose={() => setInfo(null)} />}
       {gain && <GainSheet cat={gain.cat} ref0={gain.ref} onClose={() => setGain(null)} onSaved={m => { setGain(null); showToast(`💰 ${m}`); }} />}
       {showNew && (
         <Sheet title="Nouvelle demande" subtitle="Dossier d'achat, immo, pack ou importation" onClose={() => setShowNew(false)}

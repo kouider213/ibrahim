@@ -1,3 +1,9 @@
+## 30/12/2026 (6) — Jeu « Mon monde », peau & muscle, « En chiffres » partout
+- **Mon monde** (`simulator/src/monde`, `/ibrahim/monde/`) : 11 jeux 3D évolutifs (15 niveaux), français + darija, coin des parents, jouable sans réseau. Suivi dans app_kv, photos et voix gardées sur l'appareil.
+- **FORME › Sèche › Peau & muscle** (`forme-skin.ts`, `Skin.tsx`) : test du pli, exercices de son programme par zone, étapes ; action `skin` de l'outil forme. Le comptage de répétitions par caméra est abandonné.
+- **En chiffres** (`page-insights.ts`, `PageInsights.tsx`) : Demandes, Ma pub, Réservations, Parc, Clients, Visibilité. Kouider seulement. « Tout savoir » sur chaque demande.
+- **Visibilité** : « demandes envoyées » affichait 0 (le site n'envoie pas ce signal) → vraies demandes comptées en base.
+
 ## 30/12/2026 (5) — Dzaryx comprend mieux, vérifie ses « c'est noté » ; bibliothèques à jour
 - **Gemini Decision 2** (`integrations/decide.ts`, gratuit, 10 000/jour) choisit les outils avant le cerveau : sur 69 phrases jamais vues, bon outil dans ses 4 premiers choix 66 fois, contre 44 avec la table seule. Il ajoute, il n'enlève rien ; sans réponse en 1,5 s, tout marche comme avant.
 - **« C'est noté » sans rien faire** : 2e regard sur la réponse quand aucun outil n'a réussi → Dzaryx recommence, sinon il dit « je n'ai rien enregistré ».

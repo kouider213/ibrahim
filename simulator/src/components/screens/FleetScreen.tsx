@@ -6,6 +6,7 @@ import { AssocBtn } from '../AssocShare.tsx';
 import { useState, useEffect, useRef, type CSSProperties } from 'react';
 import { agencies, apiFetch, business, getOrCreateSessionId, type Car, type RentalRules, type FleetIntel, type SiteProperty, type SaleVehicle, type InspectionResult, type DamageBox } from '../../services/api.ts';
 import { SkeletonCards } from '../ui/Premium.tsx';
+import PageInsights from '../PageInsights.tsx';
 import { KpiGrid, T, tone, PageHeader, Segmented, Chips, Kpi, Badge, Btn, ActionBtn, Toggle, Sheet, Field, inputStyle, Empty, Toast, SectionTitle, HeadBtn } from '../ui/Kit.tsx';
 import { CarCond, CarCondList } from './CarCond.tsx';
 import PhotoGallery, { type GalleryKind } from '../ui/PhotoGallery.tsx';
@@ -135,6 +136,7 @@ export default function FleetScreen({ actor = 'kouider' }: { actor?: string }) {
       {/* Location */}
       {tab === 'cars' && (
       <div style={{ flex: 1, overflowY: 'auto', padding: '14px 16px 130px' }}>
+        <PageInsights page="parc" />
         {actor === 'kouider' && (
           <button onClick={() => setVideoInsp(true)} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, padding: '12px 14px', borderRadius: 16, border: '1px solid var(--dz-card-line)', background: 'var(--dz-card)', color: T.text, fontFamily: T.font, fontSize: 14.5, fontWeight: 600, cursor: 'pointer', textAlign: 'left' }}>
             <span style={{ width: 38, height: 38, borderRadius: 12, background: 'rgba(var(--dz-ink-rgb),0.06)', display: 'grid', placeItems: 'center', flexShrink: 0 }}><Icon name="film" size={19} /></span><span>État des lieux en vidéo<br /><span style={{ fontSize: 12.5, color: T.muted, fontWeight: 500 }}>Filme le tour de la voiture au départ ou au retour : Dzaryx repère les dégâts</span></span>

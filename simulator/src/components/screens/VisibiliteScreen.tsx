@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { business } from '../../services/api.ts';
 import { errMsg } from '../../services/errors.ts';
+import PageInsights from '../PageInsights.tsx';
 import { T, PageHeader, Screen, Btn, Empty, Segmented } from '../ui/Kit.tsx';
 import { Panel, List, Item, StatStrip } from '../ui/Pro.tsx';
 import { SkeletonCards } from '../ui/Premium.tsx';
@@ -47,6 +48,7 @@ export default function VisibiliteScreen() {
         {v.tips.map(t => <Item key={t.title} icon={t.level === 'warn' ? '⚠️' : t.level === 'ok' ? '✅' : '💡'} color={t.level === 'warn' ? T.warn : t.level === 'ok' ? T.ok : T.accent} title={t.title} sub={t.text} />)}
       </List>
 
+      <PageInsights page="site" />
       <List title="Sur le site">
         <Item title="Vrais visiteurs" sub="Sans les robots ni nous" value={n0(s.visitors)} />
         <Item title="Venus de Google" value={n0(s.google)} />

@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { openClient, ClientName } from '../ClientSheet.tsx';
 import { business, type ClientSummary, type ClientIntelligence, type ClientOperation, type ClientType, type ClientDetail, type ClientBookingHistory, type Car } from '../../services/api.ts';
 import { SkeletonCards, SearchPill } from '../ui/Premium.tsx';
+import PageInsights from '../PageInsights.tsx';
 import { T, PageHeader, btnStyle, glass, tone, Avatar, Chips, waLink, CountUp } from '../ui/Kit.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { DocsGrid, ReadyMessages, RentalCard } from '../ClientCards.tsx';
@@ -324,6 +325,7 @@ export default function ClientsScreen() {
       )}
       <PageHeader eyebrow="Fichier clients" title="Clients" subtitle={`${clients.length} profil${clients.length !== 1 ? 's' : ''} · historique, pièces, préférences`} />
 
+      <div style={{ padding: '0 16px' }}><PageInsights page="clients" /></div>
       {/* Héros : CA cumulé + 3 chiffres + top 5 en barres */}
       <div style={{ padding: '0 16px 14px' }}>
         <div style={{ ...glass(), borderRadius: 24, padding: 18, position: 'relative', overflow: 'hidden' }}>

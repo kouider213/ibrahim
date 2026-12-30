@@ -102,6 +102,16 @@ export async function dayTraffic(offsetDays = 0): Promise<DayTraffic> {
   };
 }
 
+/** 30/12 : le site n'a jamais envoyé d'évènement « demande » → « 0 demande envoyée » affiché à tort. On compte les vraies demandes reçues en base. */
+export async function siteRequests(days: number): Promise<number> {
+  const since = new Date(Date.now() - days * 86_400_000).toISOString();
+  const n = await Promise.all(['client_leads', 'dossiers', 'import_orders', 'bookings'].map(async t => {
+    const q = supabase.from(t).select('id', { count: 'exact', head: true }).gte('created_at', since);
+    return (await (t === 'bookings' ? q.or('status.eq.PENDING,rented_by.is.null') : q)).count ?? 0;   // une réservation créée à la main n'est pas une demande du site
+  }));
+  return n.reduce((x, y) => x + y, 0);
+}
+
 /** Total des vrais visiteurs sur `days` jours (même tri que le bilan de 21h). */
 export async function periodTraffic(days: number): Promise<{ visitors: number; google: number; car: number; contact: number; sent: number }> {
   const out = { visitors: 0, google: 0, car: 0, contact: 0, sent: 0 };
@@ -109,6 +119,7 @@ export async function periodTraffic(days: number): Promise<{ visitors: number; g
     const w = await Promise.all(Array.from({ length: Math.min(7, days - i) }, (_, k) => dayTraffic(-(i + k))));
     for (const t of w) { out.visitors += t.visitors; out.google += t.sources.find(([s]) => s === 'Google')?.[1] ?? 0; out.car += t.funnel.car; out.contact += t.funnel.contact; out.sent += t.funnel.sent; }
   }
+  out.sent = Math.max(out.sent, await siteRequests(days).catch(() => 0));
   return out;
 }
 

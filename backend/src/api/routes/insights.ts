@@ -76,6 +76,17 @@ router.get('/visibility', requireMobileAuth, async (req, res) => {
   try { res.json(await (await import('../../integrations/google-visibility.js')).visibility()); }
   catch (e) { res.status(500).json({ error: (e as Error).message }); }
 });
+// 30/12 : « En chiffres » de chaque page (demandes, pub, reservations, parc, clients, site) + le détail d'une demande. Kouider seulement.
+router.get('/page/:page', requireMobileAuth, async (req, res) => {
+  if (req.mobileActor?.id !== 'kouider') { res.status(403).json({ error: 'Réservé à Kouider' }); return; }
+  try { const p = (await import('../../integrations/page-insights.js')).pageInsights(String(req.params.page)); if (!p) { res.status(404).json({ error: 'page inconnue' }); return; } res.json(await p); }
+  catch (e) { res.status(500).json({ error: (e as Error).message }); }
+});
+router.get('/demande', requireMobileAuth, async (req, res) => {
+  if (req.mobileActor?.id !== 'kouider') { res.status(403).json({ error: 'Réservé à Kouider' }); return; }
+  try { const d = await (await import('../../integrations/page-insights.js')).demandeDetail(String(req.query['id'] ?? '')); if (!d) { res.status(404).json({ error: 'Demande introuvable' }); return; } res.json(d); }
+  catch (e) { res.status(500).json({ error: (e as Error).message }); }
+});
 // GET /api/insights/forecast
 router.get('/forecast', requireMobileAuth, async (_req, res) => {
   try {
