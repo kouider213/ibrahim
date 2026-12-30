@@ -140,6 +140,10 @@ router.get('/food', async (req, res) => {
 router.get('/food/week', async (req, res) => {
   try { res.json(await (await food()).foodWeek(U(req))); } catch (err) { fail(res, err); }
 });
+// GET /api/forme/food/pro — l'analyse complète des repas (30/12)
+router.get('/food/pro', async (req, res) => {
+  try { res.json(await (await import('../../integrations/food-pro.js')).foodPro(U(req))); } catch (err) { fail(res, err); }
+});
 // GET /api/forme/food/burn — déficit réel (brûlé − mangé) + circuit maison pour le manque
 // 02/11 : heure du dernier envoi de la montre (Raccourci « Dzaryx Santé ») → l'app le relance tout seul s'il est vieux
 router.get('/watch-sync', async (req, res) => {

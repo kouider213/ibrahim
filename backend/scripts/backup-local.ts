@@ -54,12 +54,13 @@ async function mirrorStorage(): Promise<{ files: number; fresh: number; failed: 
   return { files, fresh, failed, mb: Math.round(bytes / 1e6) };
 }
 
-/** 17/12 : prévenu AVANT la limite gratuite Supabase (1 Go de fichiers, 500 Mo de base), message Telegram direct (tgcall/outbox). */
+/** 30/12 : il paie la formule Pro depuis le 18/12 (100 Go de fichiers, 8 Go de base) → l'alerte « limite gratuite » de 5 h 30 était fausse.
+ *  17/12 : prévenu AVANT la limite Supabase, message Telegram direct (tgcall/outbox). */
 export function quotaNotice(filesMb: number, gzMb: number): string | null {
   const l: string[] = [];
-  if (filesMb >= 800) l.push(`• Photos et vidéos : ${filesMb} Mo sur 1000`);
-  if (gzMb >= 40) l.push(`• Base de données : elle approche des 500 Mo (sauvegarde de ${gzMb} Mo compressée)`);
-  return l.length ? `⚠️ Supabase : bientôt la limite gratuite\n${l.join('\n')}\n\nDemande à Claude de lancer le ménage (anciennes pubs, vieux journal).` : null;
+  if (filesMb >= 80_000) l.push(`• Photos et vidéos : ${Math.round(filesMb / 1000)} Go sur 100`);
+  if (gzMb >= 640) l.push(`• Base de données : elle approche des 8 Go (sauvegarde de ${gzMb} Mo compressée)`);
+  return l.length ? `⚠️ Supabase : bientôt la limite de ta formule\n${l.join('\n')}\n\nDemande à Claude de lancer le ménage (anciennes pubs, vieux journal).` : null;
 }
 function tellKouider(text: string): void {
   const tg = join(import.meta.dirname ?? __dirname, '..', '..', 'tgcall'), name = `${new Date().toISOString().replace(/\D/g, '').slice(0, 14)}-quota.txt`;

@@ -140,6 +140,8 @@ export async function runSelfTest(): Promise<SelfTestReport> {
   checks.push(await timed('Modifier le site par message', async () => (await import('./site-admin.js')).siteEditCheck(), 40_000));
   checks.push(await timed('Vie privée (verrous)', async () => (await import('./privacy-check.js')).privacyCheck(), 60_000));
 
+  checks.push(await timed('Mêmes chiffres partout', async () => (await import('./data-match.js')).dataMatch(), 40_000));   // 30/12
+
   for (const [label, tool, input] of readTools()) {
     checks.push(await timed(label, async () => {
       let out = await executeTool(tool, input, SID);
@@ -267,6 +269,7 @@ export function remedy(name: string, info: string): string {
   if (/Démarchage/.test(name)) return 'dis-moi « relance le démarchage »';
   if (/Tâches automatiques/.test(name)) return 'souvent un redémarrage de Railway au mauvais moment : elles repartent seules le lendemain. Si la même revient 3 jours de suite, vérifie le paiement Railway (page À PAYER)';
   if (/Vie privée/.test(name)) return 'colle dans Supabase (SQL Editor) le verrou que Claude Code t\'a préparé';
+  if (/Mêmes chiffres/.test(name)) return 'dis-moi le bon chiffre (« je pèse 73,5 », « le Creta est à 45 € ») et je corrige partout';
   if (/PC cloud/.test(name)) return VPS_REBOOT;
   if (/Actualités du jour|Football|Taux de l'euro/.test(name)) return 'rien à faire de ton côté : le site gratuit que je lis a changé ou ne répond plus. Si ça reste rouge 3 jours, c\'est à noter pour une prochaine session de code';
   if (/Réservations|Parc|Disponibilités|Impayés|Retards|Dépenses|Papiers|Entretien|finances|Missions|Prospects|Mémoire/.test(name)) return 'c\'est lié à la base : relance « auto-test » dans 10 min ; si ça reste rouge, regarde supabase.com (quota / paiement)';

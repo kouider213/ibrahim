@@ -8,6 +8,9 @@ import type { Overview } from './api.ts';
 import { Ico } from '../components/ui/Icon.tsx';
 import { EnergyChart, ProteinChart } from './WeekCharts.tsx';
 import QuickProtein from './Quick.tsx';
+import { Seg, useStored } from './ui.tsx';
+import Nutrition, { MealMicros } from './Nutrition.tsx';
+import type { FoodPro } from './api.ts';
 
 // 🍽️ REPAS (Kouider 31/10, « style Cal AI ») : photo du plat → chaque aliment, grammes, kcal, protéines.
 // Le budget vient de sa montre (dépense − déficit) ; Dzaryx commente sur Telegram après chaque photo et toute la journée.
@@ -31,11 +34,18 @@ export default function FoodScreen({ toast, o, onO }: { toast: (t: string) => vo
   const [text, setText] = useState('');
   const [write, setWrite] = useState(false);   // 04/12 : champ « écrire » ouvert par ✏️
   const [settings, setSettings] = useState(false);
+  const [view, setView] = useStored<'jour' | 'analyse'>('forme:repas:vue', 'jour', ['jour', 'analyse']);
+  const [pro, setPro] = useState<FoodPro | null>(null), [proErr, setProErr] = useState('');
   const [err, setErr] = useState('');
   const load = () => forme.food().then(r => { setB(r.budget); setCfg(r.cfg); setErr(''); }).catch(e => setErr(errText(e)));
   useEffect(() => { void load(); }, [o.profile.goal, o.profile.bulk?.at]); // eslint-disable-line react-hooks/exhaustive-deps
   // 02/11 : brûlé en direct → recalculé toutes les minutes et à chaque retour sur l'appli
   useEffect(() => { const t = setInterval(() => void load(), 60_000); const f = () => void load(); window.addEventListener('focus', f); return () => { clearInterval(t); window.removeEventListener('focus', f); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 30/12 : l'analyse complète, relue dès que les repas du jour changent
+  const sig = b ? `${b.date}:${b.meals.length}:${b.eaten.kcal}` : '';
+  const loadPro = () => { setProErr(''); forme.foodPro().then(setPro).catch(e => setProErr(errText(e))); };
+  useEffect(() => { if (sig) loadPro(); }, [sig]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const go = async (file?: File | null) => {
     if (!file) return;
@@ -100,6 +110,9 @@ export default function FoodScreen({ toast, o, onO }: { toast: (t: string) => vo
         <button onClick={() => setSettings(true)} aria-label="Réglages" style={{ ...ghostBtn, width: 40, height: 40, padding: 0, borderRadius: 20 }}>⚙️</button>
       </div>
       
+      <Seg value={view} onChange={setView} items={[['jour', 'Aujourd’hui'], ['analyse', 'Analyse']]} />
+      <div style={{ height: 12 }} />
+      {view === 'analyse' ? <Nutrition d={pro} err={proErr} onRetry={loadPro} b={b} /> : <>
       {o.profile.goal === 'muscle' && (o.uid !== 'kouider' || !!o.profile.bulk) && <BulkCard o={o} onO={onO} toast={toast} />}
 
       {/* Budget du jour */}
@@ -181,8 +194,9 @@ export default function FoodScreen({ toast, o, onO }: { toast: (t: string) => vo
       ))}
 
       <WeekHistory onOpen={setOpen} />
+      </>}
 
-      <MealSheet meal={open} onClose={() => setOpen(null)} onBudget={nb => { if (nb.date === b.date) setB(nb); else void load(); setOpen(null); toast('✅ Repas mis à jour'); }} />
+      <MealSheet micros={open ? pro?.today.byMeal[open.id] : undefined} meal={open} onClose={() => setOpen(null)} onBudget={nb => { if (nb.date === b.date) setB(nb); else void load(); setOpen(null); toast('✅ Repas mis à jour'); }} />
       <Sheet open={settings} onClose={() => setSettings(false)} title="Réglages calories">
         {cfg && <Settings bulk={bulk} kouider={o.uid === 'kouider'} goalMuscle={o.profile.goal === 'muscle' && o.uid !== 'kouider'} onQuiz={() => { setSettings(false); setQuiz(true); }} cfg={cfg} onSave={async c => { try { const r = await forme.foodCfg(c); setCfg(r.cfg); setB(r.budget); toast('✅ Enregistré'); } catch (e) { toast(errText(e)); } }} />}
       </Sheet>
@@ -192,7 +206,7 @@ export default function FoodScreen({ toast, o, onO }: { toast: (t: string) => vo
   );
 }
 
-function MealSheet({ meal, onClose, onBudget }: { meal: MealLog | null; onClose: () => void; onBudget: (b: FoodBudget) => void }) {
+function MealSheet({ meal, micros, onClose, onBudget }: { micros?: Record<string, number>; meal: MealLog | null; onClose: () => void; onBudget: (b: FoodBudget) => void }) {
   // 26/11 (Kouider : « je dois pouvoir supprimer des trucs comme la mayonnaise ») : chaque aliment garde sa valeur d'origine (_b)
   // pour que le prorata reste juste même après une suppression (avant : base = meal.items[i], décalée si on retire une ligne)
   const [items, setItems] = useState<Array<FoodPart & { _b: FoodPart }>>([]);
@@ -238,6 +252,7 @@ function MealSheet({ meal, onClose, onBudget }: { meal: MealLog | null; onClose:
       ))}
       <div style={{ fontWeight: 700, fontSize: 16, margin: '10px 2px' }}>Total : {tot} kcal</div>
       <div style={{ fontSize: 12, color: F.muted, margin: '-4px 2px 10px' }}>La croix retire un aliment. Termine par « Enregistrer ».</div>
+      {micros && <MealMicros m={micros} />}
       {meal.coach && <div style={{ ...card, fontSize: 13.5, lineHeight: 1.5, whiteSpace: 'pre-wrap', marginBottom: 12 }}>{meal.coach}</div>}
       <button disabled={busy} onClick={() => void save()} style={{ ...btn, width: '100%' }}>{busy ? '…' : 'Enregistrer'}</button>
       <button disabled={busy} onClick={() => void again()} style={{ ...ghostBtn, width: '100%', marginTop: 8 }}><Ico e="🔁" />Je l'ai mangé encore une fois</button>

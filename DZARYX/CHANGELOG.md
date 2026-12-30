@@ -1,3 +1,12 @@
+## 30/12/2026 (8) — Analyse des repas, mêmes chiffres partout, fausses alertes « limite » (app v469)
+- **FORME › Repas › Analyse** (`food-pro.ts`, `Nutrition.tsx`, outil forme `food_analysis`) : calories brûlées par origine, fibres / sucres / sel / graisses saturées / minéraux, protéines par repas, calendrier de 28 jours, vraie dépense d'après la balance, aliments qui pèsent le plus. Un jour où il manque un repas ne compte dans aucune moyenne.
+- **Montre arrêtée en milieu de journée** : la demi-journée était comptée comme un jour entier (dépense trop basse). Il faut maintenant un envoi après 18 h, sinon la moyenne sert.
+- **Poids** : « je pèse X » dit dans les objectifs devient une vraie pesée ; la courbe du coach lit aussi celles de FORME.
+- **Résumé donné à Dzaryx** : jour de repos ≠ « prévu, pas encore fait » ; malade = aucun reproche.
+- **Fausses alertes** : « cerveaux gratuits saturés » partait pendant un essai lancé à la main, ou pour une tâche de fond ; « limite gratuite Supabase » chaque nuit alors que la formule Pro est payée.
+- **Contrôle du matin** (`data-match.ts`) : compare poids, protéines, repas et prix des voitures entre FORME, Dzaryx et le site.
+- **Avis** et **Newsletter** refaits ; une panne de réseau dit « Pas chargé », plus une page vide.
+
 ## 30/12/2026 (7) — Jeu refait « comme un grand jeu », Blog, Ma pub, Demandes, séances pour la peau (app v468)
 - **Mon monde** : décors vivants (herbe, eau, montagnes, papillons, météo du jour), 4 musiques originales, cinématique d'ouverture et coffres ; mémoire libérée entre deux jeux.
 - **Blog** (`blog-pro.ts`, `BlogScreen.tsx`) : lecteurs, place Google, note de qualité avec quoi corriger, sujets à écrire, éditeur complet, réécriture sur demande, retour à la version d'avant.

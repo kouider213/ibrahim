@@ -167,9 +167,9 @@ interface LifeGoal { id: string; name: string; target: number; unit: string; dea
 async function metricValue(g: LifeGoal): Promise<number | null> {
   if (g.metric === 'fortune') return import('./brain-plus.js').then(m => m.fortune()).then(f => f.total).catch(() => null);
   if (g.metric === 'poids') {
-    const h = (await kvJson<Array<{ weight?: number }>>('health:daily', [])).filter(x => x.weight);
-    if (h.length) return h[h.length - 1]!.weight!;
-    // Pas de pesée Santé : le poids qu'il tient à jour dans FORME
+    // 30/12 : la même dernière pesée que FORME (Sèche, Progrès, Analyse), jamais une autre source
+    const d = Object.entries(await kvJson<Record<string, { weight?: number }>>('kouider:forme:days', {})).filter(([, x]) => x.weight).sort(([a], [b]) => a.localeCompare(b)).pop();
+    if (d) return d[1].weight!;
     return (await kvJson<{ weightKg?: number }>('kouider:forme:profile', {})).weightKg ?? null;
   }
   if (g.metric === 'ca_mois') return import('./jarvis-hub.js').then(m => m.commandCenter()).then(c => Number(c['revenue'] ?? 0)).catch(() => null);
@@ -268,8 +268,8 @@ export async function runLifeGoalCommand(c: LifeGoalCommand): Promise<string> {
   if (c.kind === 'check') return lifeGpsTool({ action: 'check' });
   if (c.kind === 'poids') {
     // Le poids de l'objectif vient du profil FORME : on le met à jour là, comme ça l'app FORME suit aussi
-    const prof = await kvJson<Record<string, unknown>>('kouider:forme:profile', {});
-    if (prof['onboarded']) await kvPut('kouider:forme:profile', { ...prof, weightKg: c.value });
+    // 30/12 : c'est une vraie pesée (avant : seul le profil changeait, la courbe et la Sèche gardaient l'ancien poids)
+    await import('./forme.js').then(async m => { await m.logForme('weight', { kg: c.value }); await m.freshHealth(); });
     return lifeGpsTool({ action: 'update', name: 'kg', current: c.value });
   }
   if (c.kind === 'depart') return lifeGpsTool({ action: 'update', name: 'quitter', current: c.value });

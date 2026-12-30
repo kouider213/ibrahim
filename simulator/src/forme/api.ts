@@ -127,7 +127,16 @@ export interface MealLog { id: string; at: number; date: string; time: string; s
 export interface FoodBudget { sick?: boolean; date: string; bmr: number; active: number; activeSource: 'montre' | 'moyenne' | 'estimation'; burn: number; session?: { kcal: number; min: number; used: boolean }; deficit: number; mode: 'deficit' | 'surplus'; surplus: number; target: number; floor: number; eaten: { kcal: number; p: number; c: number; f: number }; left: number; proteinGoal: number; proteinLeft: number; pct: number; meals: MealLog[]; burnedNow?: number; activeNow?: number; nowSource?: 'montre' | 'estimation'; asOf?: string; macros?: { carbMin: number; carbMax: number; fatMin: number; fatMax: number } }
 export interface FoodDay { date: string; eaten: number; p: number; proteinGoal: number; burn: number; real: number; goal: number; mode: 'deficit' | 'surplus'; measured: boolean; meals: number; today: boolean; incomplete?: boolean }
 export interface FoodCfg { on: boolean; deficit: number; telegram: boolean }
+export interface Micro { id: string; label: string; unit: string; ref: number; max: boolean; tip: string; value: number }
+export interface FoodPro {
+  today: { burn: Array<{ label: string; kcal: number; why: string }>; micros: Micro[]; known: number; protein: Array<{ slot: string; time: string; p: number }>; energy: { p: number; c: number; f: number } | null; byMeal: Record<string, Record<string, number>>; sick: boolean };
+  month: { days: Array<{ date: string; state: 'ok' | 'over' | 'missing' | 'none'; eaten: number; burn: number; p: number }>; logged: number; missing: number; none: number; eaten: number; burn: number; deficit: number; protein: number; proteinGoal: number; proteinDays: number } | null;
+  metabolism: { kcal: number; watch: number; kgWeek: number; from: string; to: string; logged: number } | null; metabolismWhy: string;
+  micros: Micro[]; top: Array<{ name: string; kcal: number; share: number; n: number }>; topProtein: Array<{ name: string; p: number; per100: number; n: number }>;
+  slots: Array<{ label: string; share: number }>; habits: Array<{ label: string; value: string; sub?: string }>; notes: string[];
+}
 export const forme = {
+  foodPro: () => call<FoodPro>('/api/forme/food/pro'),
   did: (date: string, exercises: Array<{ id: string; name: string; p: string[]; sets: number; kg?: number; reps?: number }>) => post<{ message: string }>('/api/forme/did', { date, exercises }),
   cutApply: (deficit: number) => post<{ deficit: number }>('/api/forme/cut/apply', { deficit }),
   foodBurn: () => call<{ status: { burned: number; eaten: number; real: number; goal: number; missing: number; ok: boolean; measured: boolean }; plan: { kcal: number; minutes: number; rounds: number; perRound: number; circuit: Array<{ name: string; how: string }>; walkMin: number; capped: boolean } | null }>('/api/forme/food/burn'),

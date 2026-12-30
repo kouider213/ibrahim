@@ -1,4 +1,5 @@
 import { kvGet, kvSet } from './app-store.js';
+import { kvJson } from './ai-util.js';
 import { readSportLog, sportHistory, findExercise, ALL_EXERCISES, SESSIONS, ROTATION } from './sport-coach.js';
 import { readLog, type CoachLog } from './life-coach.js';
 import { localNow } from './morning-routine.js';
@@ -170,7 +171,10 @@ export async function evolution() {
     }
   }
   const lastPerDay = <T,>(arr: Array<{ date: string; v: T }>) => Object.values(Object.fromEntries(arr.map(x => [x.date, x]))) as Array<{ date: string; v: T }>;
-  const weights = lastPerDay((coachLog as CoachLog[]).filter(c => c.weight != null).map(c => ({ date: dayOf(c.at), v: c.weight! }))).map(x => ({ date: x.date, kg: x.v }));
+  // 30/12 : les pesées notées dans FORME comptent ici aussi (avant : seulement celles dites au coach) ; FORME l'emporte
+  const kgs = Object.fromEntries((coachLog as CoachLog[]).filter(c => c.weight != null).map(c => [dayOf(c.at), c.weight!]));
+  for (const [d, x] of Object.entries(await kvJson<Record<string, { weight?: number }>>('kouider:forme:days', {}).catch(() => ({} as Record<string, { weight?: number }>)))) if (x.weight) kgs[d] = x.weight;
+  const weights = Object.entries(kgs).sort(([a], [b]) => a.localeCompare(b)).map(([date, kg]) => ({ date, kg }));
   const moods = lastPerDay((coachLog as CoachLog[]).filter(c => c.mood != null).map(c => ({ date: dayOf(c.at), v: c.mood! }))).map(x => ({ date: x.date, mood: x.v }));
   return { exercises, weights: weights.slice(-90), moods: moods.slice(-60), target };
 }

@@ -126,7 +126,9 @@ export async function activeFor(date: string): Promise<{ kcal: number; source: B
   const woWatch = wo.filter(w => String(w.at).slice(0, 10) === date).reduce((a, w) => a + (w.kcal ?? 0), 0);
   const sess = await sessionKcal(date).catch(() => null);
   const woK = Math.max(woWatch, sess?.kcal ?? 0);
-  const past = all.filter(x => x.date < date && x.date >= addDays(date, -14) && (x.active_kcal ?? 0) > 50).map(x => x.active_kcal!).sort((a, b) => a - b);
+  // 30/12 : dernier envoi à 12 h 47 = une demi-journée (178 kcal comptées comme un jour entier → dépense et déficit trop bas)
+  const whole = (x: HDay) => (x.active_at ?? '22:00') >= '18:00';
+  const past = all.filter(x => x.date < date && x.date >= addDays(date, -14) && whole(x) && (x.active_kcal ?? 0) > 50).map(x => x.active_kcal!).sort((a, b) => a - b);
   const med = past.length >= 3 ? past[Math.floor(past.length / 2)]! : 0;
   // Journée « sans séance » typique (montre) : base pour savoir si la séance a été vue par la montre ou non
   const log = await import('./sport-coach.js').then(m => m.readSportLog()).catch(() => []);
@@ -136,7 +138,7 @@ export async function activeFor(date: string): Promise<{ kcal: number; source: B
   // Valeur de la montre = journée complète seulement le soir (envoi 22h) ou un jour passé ; un envoi du matin
   // (réveil) ne compte que quelques kcal → on garde la moyenne tant que la journée n'est pas finie.
   const dayDone = date < localNow().date || localNow().hhmm >= '20:00';
-  if (today > 50 && (dayDone || (med > 0 && today >= med))) {
+  if (today > 50 && ((dayDone && (!med || (row && whole(row)))) || (med > 0 && today >= med))) {
     // Séance pas lancée sur la montre : sa journée ne dépasse pas une journée sans sport + la séance → on prend ce plancher
     const floorK = sess && restMed ? r0(restMed * 0.9) + sess.kcal : 0;
     const used = !woWatch && floorK > today;

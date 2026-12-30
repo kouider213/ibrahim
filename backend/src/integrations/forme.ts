@@ -1344,6 +1344,7 @@ export async function formeTool(input: Record<string, unknown>): Promise<string>
     if (z && Number.isFinite(mm) && mm > 0) { const t = await k.logPinch(z, mm); await import('./forme-cut.js').then(m => m.clearFormeSnapshot()); return t; }
     return await k.skinText();
   }
+  if (a === 'food_analysis') return await import('./food-pro.js').then(m => m.foodProText('kouider'));   // 30/12
   if (a === 'whey_dose') return await import('./forme-food.js').then(m => m.wheyDose('kouider', Number(input.n ?? 1)));   // 17/12 : bouton « 1 dose de whey »
   // 🍽️ Compteur calories (31/10)
   if (a.startsWith('food') || a.startsWith('meal')) {

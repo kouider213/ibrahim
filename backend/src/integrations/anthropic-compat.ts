@@ -111,6 +111,8 @@ export const EMERGENCY_PER_DAY = { chat: 30, voix: 20, tout: 100, faible: 6, dem
 /** Prend 1 place de secours Claude dans le quota du jour. false = pas de secours possible (quota atteint, crédit à 0, banc). */
 export async function takeClaudeEmergency(bucket: keyof typeof EMERGENCY_PER_DAY): Promise<boolean> {
   if (Date.now() < claudeDeadUntil || process.env['BENCH'] === '1' || !env.ANTHROPIC_API_KEY) return false;
+  // 30/12 : un essai lancé à la main (réglages sans les clés gratuites) lui a envoyé « cerveaux gratuits saturés » alors que tout marchait
+  if (/[\\/](tests|scripts)[\\/]/.test(process.argv[1] ?? '')) return false;
   const { kvGet, kvSet } = await import('./app-store.js');
   const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Brussels' }).format(new Date());
   const k = `claude:emergency:${bucket}:${day}`;
@@ -120,7 +122,7 @@ export async function takeClaudeEmergency(bucket: keyof typeof EMERGENCY_PER_DAY
   await kvSet(k, String(n + 1), 3 * 86_400).catch(() => {});
   console.warn(`[claude-emergency] 🚑 ${bucket} : cerveaux gratuits en échec → Claude Haiku (${n + 1}/${cap} aujourd'hui)`);
   const told = `claude:emergency:told:${day}`;
-  if (!(await kvGet(told).catch(() => null))) {
+  if (bucket !== 'tout' && !(await kvGet(told).catch(() => null))) {   // seulement si ça touche SA conversation (tâches de fond : rien à lui dire)
     await kvSet(told, '1', 2 * 86_400).catch(() => {});
     void import('../notifications/tg-outbox.js').then(m => m.queueTelegramMessage(`🚑 Info : mes cerveaux gratuits sont saturés, je continue sur le crédit Claude (Haiku, le moins cher) jusqu'à ce qu'ils reviennent.`, undefined, 'kouider', undefined, true)).catch(() => {});
   }
