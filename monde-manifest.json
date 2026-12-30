@@ -1,0 +1,19 @@
+{
+  "id": "/ibrahim/monde/",
+  "name": "Mon monde",
+  "short_name": "Mon monde",
+  "description": "Le jeu des tout-petits : animaux, mots, chiffres, musique et couleurs, en français et en darija.",
+  "start_url": "/ibrahim/monde/",
+  "scope": "/ibrahim/monde/",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#2f9bff",
+  "theme_color": "#2f9bff",
+  "icons": [
+    { "src": "/ibrahim/icons/monde-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/ibrahim/icons/monde-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/ibrahim/icons/monde-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "lang": "fr"
+}

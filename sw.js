@@ -1,7 +1,9 @@
-const CACHE = 'dzaryx-v465';
+const CACHE = 'dzaryx-v466';
 // 15/12 : photos des exercices gardées d'une version à l'autre (la salle est en sous-sol, souvent sans réseau)
 const PHOTOS = 'forme-photos-1', PHOTOS_MAX = 500;
 const isExPhoto = u => u.hostname === 'raw.githubusercontent.com' && u.pathname.includes('/free-exercise-db/');
+// 30/12 : voix et sons du jeu « Mon monde » gardés d'une version à l'autre (il se joue sans réseau, en voiture)
+const MONDE = 'monde-1';
 const APP_URL = 'https://kouider213.github.io/ibrahim/';
 const STATIC = [
   '/ibrahim/',
@@ -20,7 +22,7 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k !== CACHE && k !== PHOTOS).map(k => caches.delete(k)))
+      Promise.all(keys.filter(k => k !== CACHE && k !== PHOTOS && k !== MONDE).map(k => caches.delete(k)))
     ).then(() => self.clients.claim())
   );
 });
@@ -48,13 +50,25 @@ self.addEventListener('fetch', e => {
   // Network-first for HTML (fresh app shell)
   if (e.request.mode === 'navigate') {
     // 13/11 : la page (FORME comprise) est gardée à chaque ouverture → elle s'ouvre aussi sans réseau (sous-sol de la salle)
-    const shell = url.pathname.startsWith('/ibrahim/forme') ? '/ibrahim/forme/index.html' : '/ibrahim/index.html';
+    const shell = url.pathname.startsWith('/ibrahim/monde') ? '/ibrahim/monde/index.html' : url.pathname.startsWith('/ibrahim/forme') ? '/ibrahim/forme/index.html' : '/ibrahim/index.html';
     e.respondWith(
       fetch(e.request).then(res => {
         if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(shell, copy)).catch(() => {}); }
         return res;
       }).catch(() => caches.match(shell).then(r => r ?? caches.match(e.request)).then(r => r ?? fetch(e.request)))
     );
+    return;
+  }
+
+  // Jeu : son + police, réponse du cache sinon réseau
+  if (url.origin === self.location.origin && /^\/ibrahim\/monde\/[vsf]\//.test(url.pathname)) {
+    e.respondWith(caches.open(MONDE).then(async c => {
+      const hit = await c.match(url.pathname);
+      if (hit) return hit;
+      const res = await fetch(url.pathname);
+      if (res.status === 200) await c.put(url.pathname, res.clone()).catch(() => {});
+      return res;
+    }));
     return;
   }
 
