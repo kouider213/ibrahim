@@ -1,3 +1,11 @@
+## 31/12/2026 (8) — Réponses clients : 26 conversations simulées relues
+- **Réservation déjà faite** (annuler, changer, « vous confirmez ? ») : on demande le nom et les dates du dossier, plus jamais « c'est pour louer ? ». Kouider est prévenu (📁, « il veut ANNULER »).
+- **« Appelez-moi »** : c'est noté, on le rappelle ; Kouider reçoit 📞. **Arrivé à l'aéroport, ne trouve personne** : traité comme urgent.
+- **Conditions** : « c'est quoi vos conditions ? », « comment ça marche ? » = tout en une fois, depuis les réglages en vigueur. Location plus courte que le minimum : dit tout de suite.
+- **Dates en anglais** (« March 3 to March 10 ») comprises.
+- **`noFalsePromise`** : « on arrive ! », « on vous appelle tout de suite » jamais écrits si personne ne l'a décidé. Une question n'est plus posée deux fois de suite.
+- **Tests** : `client-dossier`.
+
 ## 31/12/2026 (7) — Clients : une location évidente n'est plus demandée
 - **« Une voiture pour 18h »** (ou maintenant, vendredi, à l'aéroport, vacances, séjour, à pied, prix par jour) = location, dans toutes les langues : plus de « louer, acheter ou importer ? ». Reste posée quand ce n'est pas clair (`client-signals.ts`, WhatsApp et TikTok).
 - **Faux vendeurs** : « vendredi » contenait « vendre », « peu importe » et « important » contenaient « import », « j'ai vu votre publicité » = démarcheur. Ces clients ne recevaient pas la bonne réponse.

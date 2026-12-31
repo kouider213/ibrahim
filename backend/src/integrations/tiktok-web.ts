@@ -88,7 +88,7 @@ async function ttAuto(it: TtItem): Promise<{ done: boolean; convo: string; last:
     if (!r.ok) return unsure(r, out);
     if (fa.declined) { await W.markAgeRefused(id, age!); await kvSet(`tt:auto:refus:${id}`, '1', 60 * 86_400); void recordDemande('tiktok', name, last, 'refusé', { via: 'dm' }).catch(() => {}); }
     if (fa.complete) await kvSet(`tt:auto:verif:${id}`, '1', 60 * 86_400);
-    await say(head + (fa.declined ? `🚫 ${age} ans < ${minAgeAny()} : j'ai refusé gentiment, tout seul :\n${out}` : fa.complete ? `✅ Dates + âge (${age} ans) dès le 1er message. J'ai répondu seul qu'on vérifie :\n${out}\n\n${check}` : `✅ 1er message envoyé seul :\n${out}`), fa.complete);
+    await say(head + (fa.declined ? `🚫 ${age} ans < ${minAgeAny()} : j'ai refusé gentiment, tout seul :\n${out}` : fa.complete ? `✅ Dates + âge (${age} ans) dès le 1er message. J'ai répondu seul qu'on vérifie :\n${out}\n\n${check}` : `✅ 1er message envoyé seul :\n${out}`) + (fa.declined ? '' : W.todoNote(text)), fa.complete);
     if (!fa.open.length) return back({ done: true });
     more += `\nFIK : ${out}`;   // une question reste : le cerveau propose la suite
     return { done: false, convo: more, last: fa.open.join(' '), warn };
@@ -99,7 +99,7 @@ async function ttAuto(it: TtItem): Promise<{ done: boolean; convo: string; last:
     if (!r.ok) return unsure(r, out);
     if (na.tooYoung) { await W.markAgeRefused(id, age!); void recordDemande('tiktok', name, last, 'refusé', { via: 'dm' }).catch(() => {}); }
     await say(head + (na.tooYoung ? `🚫 Il a ${age} ans (< ${minAgeAny()}) : j'ai refusé poliment, tout seul :\n${out}` : na.step === 'verif' ? `✅ Dates + âge (${age} ans) reçus. J'ai répondu seul qu'on vérifie :\n${out}\n\n${check}` : `✅ Répondu seul :\n${out}`)
-      + (na.open.length && !na.tooYoung ? `\n❓ Il demande aussi : ${na.open.join(' ')}` : ''), na.step === 'verif');
+      + (na.open.length && !na.tooYoung ? `\n❓ Il demande aussi : ${na.open.join(' ')}` : '') + (na.step === 'appel' ? W.todoNote(last) : na.step.startsWith('dossier') ? W.todoNote(text) : ''), na.step === 'verif');
     return back({ done: true });
   }
   if (never === false && (NG.JUST_THANKS.test(last.trim()) || NG.isGoodbye(last))) { await markDemande(name, 'contacté', ['nouveau'], 'tiktok').catch(() => {}); return back({ done: true }); }   // « ok merci » : rien à redire
@@ -218,7 +218,7 @@ ${weDo}Réponds UNIQUEMENT avec le texte de la réponse, rien d'autre.${it.kind 
   if (out && service) out = (await import('./fik-services.js')).importAgeSafe(out, `${said}\n${it.text}`);
   if (out && it.kind === 'dm') { const b = await import('./client-memory.js').then(m => m.clientBrief('tt', it.name)).catch(() => null); if (b) out = B.dropKnownAsks(out, { age: b.age, papers: false }); }   // 29/12
   if (out) {   // 29/12 : comme WhatsApp — rien d'inventé, jamais « assistant IA », jamais redire ce que FIK a déjà écrit ici
-    out = HS.fixSalam(B.dropInvented(out, convo), `${said}\n${it.text}`);
+    out = HS.fixSalam(B.noFalsePromise(B.dropInvented(out, convo)), `${said}\n${it.text}`);
     const N = await import('./night-guard.js'); if (N.AI_WORDS.test(out)) out = (out.match(/[^.!?\n]+[.!?]*\s*|\n+/g) ?? [out]).filter(x => !N.AI_WORDS.test(x)).join('').trim();
     if (it.kind === 'dm' && !weDo) out = (await import('./client-answers.js')).addMissed(out, it.text, CL.detectClientLang(lt));
     const mine = convo.split('\n').filter(l => /^FIK\s*:/.test(l)).map(l => l.replace(/^FIK\s*:\s*/, ''));

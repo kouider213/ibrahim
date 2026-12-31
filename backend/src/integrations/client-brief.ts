@@ -109,3 +109,16 @@ export function dropInvented(reply: string, convo = ''): string {
   const t = reply.replace(INVENTED, m => { const k = m.toLowerCase().split(/\s+/).slice(0, 6).join(' '); if (said.toLowerCase().includes(k)) return m; const first = !cut; cut = true; return first ? 'On regarde où ça en est.' : ''; });
   return cut ? t.replace(/[ \t]{2,}/g, ' ').trim() : reply;
 }
+
+/** 31/12 : « On arrive ! » à un client seul à l'aéroport, « on vous appelle tout de suite » : personne ne l'a décidé. On dit ce qui est vrai. */
+export function noFalsePromise(reply: string): string {
+  return reply
+    .replace(/(^|[.!?\n]\s*)(?:oui,? )?(?:on arrive|nous arrivons|on est (?:en route|d[ée]j[àa] l[àa]|l[àa])|(?:quelqu['’]un|l['’][ée]quipe|notre agent) (?:arrive|est en route))(?: (?:tout de suite|vite|bient[ôo]t|dans \d+ ?min\w*))?\s*[.!]+/giu, (_m, a: string) => `${a}On prévient l'équipe tout de suite.`)
+    .replace(/(^|[.!?\n]\s*)(?:we['’]?(?:re| are) (?:on our way|coming)|we are coming)[^.!?\n]*[.!]+/giu, (_m, a: string) => `${a}We are alerting the team right away.`)
+    .replace(/\b(on|nous) vous (?:r?appelle|r?appelons) (?:tout de suite|maintenant|imm[ée]diatement|dans (?:une |\d+ )?(?:min\w*|instant))/giu, (_m, w: string) => `${w} vous ${w.toLowerCase() === 'nous' ? 'rappelons' : 'rappelle'} dès que possible`);
+}
+/** La réponse ne fait que redemander ses dates ou son âge (déjà demandés juste avant). */
+export const onlyAsksAgain = (reply: string): boolean => {
+  const l = reply.split(/(?<=[.!?؟])\s+|\n+/).map(x => x.trim()).filter(x => /\p{L}{3}/u.test(x));
+  return l.length > 0 && l.length <= 2 && l.every(x => /\bdates?\b|[âa]ge\b|fechas?|\bedad\b|عمر|تواريخ|لي دات/i.test(x) && /[?؟]|indique|donne|envoie|pr[ée]cise|besoin|send|give|need|a3ti|عطي/i.test(x)) && !/\d/.test(reply);
+};
