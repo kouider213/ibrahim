@@ -8,6 +8,7 @@ import {
   listDevices, legacyMobileAllowed, isBlocked, hasPassword, type DeviceActor,
 } from '../../auth/device-auth.js';
 import { requireMobileAuth } from '../middleware/auth.js';
+import { codeRequired, sendCode, verifyCode } from '../../auth/login-code.js';
 import { queueTelegramMessage } from '../../notifications/tg-outbox.js';
 import { assocCfg, assocName } from '../../auth/associate.js';
 import { assocConfigReady, updateAssocConfig } from '../../auth/associate-config.js';
@@ -50,7 +51,7 @@ router.post('/login', async (req, res) => {
   const blocked = tooMany(ip);
   if (blocked) { res.status(429).json({ error: blocked }); return; }
 
-  const body = (req.body ?? {}) as { user?: string; password?: string; label?: string };
+  const body = (req.body ?? {}) as { user?: string; password?: string; label?: string; code?: string };
   await assocConfigReady;
   const actor = userFor(String(body.user ?? '').toLowerCase().replace(/\s+/g, '').trim());
   const password = String(body.password ?? '');
@@ -70,12 +71,27 @@ router.post('/login', async (req, res) => {
   }
 
   const label = String(body.label ?? req.headers['user-agent'] ?? 'appareil').slice(0, 80);
+  // 31/12 : le compte du propriétaire ouvre TOUT (argent, clients, santé) → mot de passe + code reçu sur son Telegram
+  if (actor === 'kouider' && codeRequired()) {
+    try {
+      const code = String(body.code ?? '').trim();
+      if (!code) { res.status(401).json({ needCode: true, error: await sendCode(label.replace(/\s*—.*$/, '')) }); return; }
+      const v = await verifyCode(code);
+      if (v !== 'ok') {
+        recordFail(ip, 'code');
+        res.status(401).json({ needCode: true, error: v === 'faux' ? 'Ce code n’est pas le bon.' : 'Ce code n’est plus valable. Demande un nouveau code.' });
+        return;
+      }
+    } catch (err) { console.error('[auth] code', err); res.status(503).json({ error: 'Impossible d’envoyer le code pour le moment, réessaie dans une minute.' }); return; }
+  }
   const token = await issueDeviceToken(actor, label);
   console.log(`[auth] connexion ${actor} — ${label}`);
   if (actor === 'karim') {
     const n = listDevices('karim').filter(d => !d.label.startsWith('service:')).length;
     void queueTelegramMessage(`🔑 ${assocName()} vient de se connecter à l’app (${label.replace(/\s*—.*$/, '')}) · ${n} appareil${n > 1 ? 's' : ''} connecté${n > 1 ? 's' : ''}. Tu peux le désactiver dans Réglages › Associé.`).catch(() => {});
   }
+
+  if (actor === 'kouider') void queueTelegramMessage(`🔐 Nouvel appareil connecté à ton app Dzaryx : ${label.replace(/\s*—.*$/, '')}. Si ce n’est pas toi : Réglages, Appareils connectés, déconnecte-le.`).catch(() => {});
 
   res.json({ token, actor });
 });

@@ -12,6 +12,7 @@ assert.deepEqual(pickLegDays({ planned: week, history, today: '2030-01-12', last
 assert.deepEqual(pickLegDays({ planned: week, history, today: '2030-01-12', lastLegs: '2030-01-11' }), [], 'une seule fois par semaine');
 assert.deepEqual(pickLegDays({ planned: [...week, '2030-01-14', '2030-01-18'], history, today: '2030-01-12', lastLegs: null }), ['2030-01-12', '2030-01-18'], 'au moins 5 jours entre deux');
 assert.deepEqual(pickLegDays({ planned: week, history, today: '2030-01-07', lastLegs: null, blocked: ['2030-01-11'] }).includes('2030-01-11'), false);
+assert.deepEqual(pickLegDays({ planned: ['2030-01-12', '2030-01-14', '2030-01-16'], history, today: '2030-01-10', lastLegs: '2030-01-11', horizon: '2030-01-17' }), [], 'vendredi pas encore visible : on attend');
 assert.deepEqual(pickLegDays({ planned: [], history: {}, today: '2030-01-07', lastLegs: null }), []);
 assert.ok(legBlock(0).every(e => e.sets === 2) && legBlock(0).length === 2 && legBlock(2)[0]!.sets === 3);
 assert.ok(!JSON.stringify([legBlock(0), legBlock(5)]).match(/\bsol\b|—/));

@@ -1,3 +1,9 @@
+## 31/12/2026 (2) — Double contrôle à la connexion, outils rangés (app v476)
+- **Connexion du propriétaire** (`auth/login-code.ts`) : nouvel appareil = mot de passe + code à 6 chiffres reçu sur Telegram (10 min, 5 essais) ; message à chaque nouvel appareil. Appareils déjà connectés inchangés. Secours : `LOGIN_CODE=0`.
+- **Page Plus** : ses 8 outils les plus utilisés, le reste plié par thème ; la recherche trouve tout. Rien n'est supprimé.
+- **Jour de jambes** : une semaine vue en partie n'annonce plus un jour qui changera ensuite.
+- **Police** : plus de texte en police « journal » sans réseau.
+
 ## 31/12/2026 — Jambes au bon jour, menus et courses, proactivité reliée aux souvenirs (app v475)
 - **Jambes 1× par semaine** (`forme-legs.ts`) : ajoutées à la séance la plus suivie qui précède le plus long repos ; jamais une séance en plus, reprise douce, une séance ratée fait suivre le jour.
 - **Menus de la semaine et liste de courses** (`forme-menu.ts`, `Menus.tsx`, `/api/forme/menu`, outil forme `menu` / `courses`) : base de plats halal, calories et quantités calculées sans IA, plats refusés ou aimés retenus, liste envoyée en arrivant au supermarché.

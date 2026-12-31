@@ -825,7 +825,7 @@ export async function planSportWeek(write = true): Promise<{ slots: Array<PlanSl
   legMap = {};
   if (legsWeekly) {
     const legLogs = log.filter(didLegs).map(l => l.date).sort(), done = legLogs.length;
-    const pick = pickLegDays({ planned: Object.keys(plan).filter(d => !log.some(l => l.date === d)), history: st.history, today, lastLegs: legLogs.at(-1) ?? null,
+    const pick = pickLegDays({ planned: Object.keys(plan).filter(d => !log.some(l => l.date === d)), history: st.history, today, lastLegs: legLogs.at(-1) ?? null, horizon: addDays(today, 7),
       blocked: Object.keys(plan).filter(d => comeback(d)?.n === 1 || lowForm(d) || !!customMap[d]) });
     pick.forEach((d, i) => { legMap[d] = done + i; });
     if (st.legs) for (const [d, n] of Object.entries(st.legs)) if (d <= today && log.some(l => l.date === d)) legMap[d] = n;   // séance faite : gardée telle qu'elle était

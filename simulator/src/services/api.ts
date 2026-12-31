@@ -125,16 +125,18 @@ function signalAuthExpired() {
     .finally(() => { _checkingAuth = false; });
 }
 
-export async function loginDevice(user: string, password: string): Promise<{ token: string; actor: SimActor }> {
+export class NeedCode extends Error {}   // 31/12 : mot de passe juste, code Telegram demandé
+export async function loginDevice(user: string, password: string, code?: string): Promise<{ token: string; actor: SimActor }> {
   const label = `App ${/iPhone|iPad/.test(navigator.userAgent) ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android' : 'navigateur'} — ${new Date().toLocaleDateString('fr-BE')}`;
   let lastErr: Error | null = null;
   for (let attempt = 0; attempt < _BACKENDS.length; attempt++) {
     try {
       const res = await fetch(`${BACKEND_URL}/api/auth/login`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ user, password, label }),
+        body: JSON.stringify({ user, password, label, ...(code ? { code } : {}) }),
       });
-      const data = await res.json().catch(() => ({})) as { token?: string; actor?: SimActor; error?: string };
+      const data = await res.json().catch(() => ({})) as { token?: string; actor?: SimActor; error?: string; needCode?: boolean };
+      if (data.needCode) throw new NeedCode(data.error ?? 'Code demandé');
       if (res.ok && data.token && data.actor) return { token: data.token, actor: data.actor };
       if ([502, 503, 504].includes(res.status) && await switchIfNextAlive()) continue;
       throw new Error(data.error ?? `Erreur ${res.status}`);

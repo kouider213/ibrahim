@@ -7,7 +7,7 @@ import TextScreen from './screens/TextScreen.tsx';
 import { AppTour, KARIM_TOUR } from './AppTour.tsx';
 import CommandCenterScreen from './screens/CommandCenterScreen.tsx';
 import ClientSheet, { type ClientRef } from './ClientSheet.tsx';
-import { setSimActor, resumeWebPush, business, callApi, loginDevice, logoutDevice, setDeviceToken, getDeviceToken, refreshAssoc, getAssoc } from '../services/api.ts';
+import { setSimActor, resumeWebPush, business, callApi, loginDevice, NeedCode, logoutDevice, setDeviceToken, getDeviceToken, refreshAssoc, getAssoc } from '../services/api.ts';
 import { useAssoc } from './useAssoc.ts';
 import { page, preloadPages, PageGuard, PageSkeleton } from './ui/PageGuard.tsx';
 import { apiFetch } from '../services/api.ts';
@@ -369,19 +369,21 @@ export default function Phone() {
   };
 
   // Identifiant + mot de passe vérifiés par le serveur → jeton propre à ce téléphone
-  const doLogin = async () => {
-    setLoginLoading(true);
+  const [loginCode, setLoginCode] = useState<string | null>(null), [codeInfo, setCodeInfo] = useState('');   // null = pas de code demandé
+  const doLogin = async (resend = false) => {
+    setLoginLoading(true); setLoginErr('');
     try {
-      const { token, actor: who } = await loginDevice(loginUser.toLowerCase().trim(), loginPass);
+      const { token, actor: who } = await loginDevice(loginUser.toLowerCase().trim(), loginPass, resend ? undefined : loginCode || undefined);
       setDeviceToken(token);
       setLoggedActor(who);
       setSimActor(who);
       localStorage.setItem('dzaryx_session', JSON.stringify({ actor: who, user: loginUser.toLowerCase().trim() }));
-      setLoginPass('');
+      setLoginPass(''); setLoginCode(null);
       setSimState('app');
       setPage(who === 'karim' ? 'aujourdhui' : 'voice');
       void resumeWebPush(); // silencieux ; le prompt se fait via le bouton Réglages (geste iOS)
     } catch (e) {
+      if (e instanceof NeedCode && (resend || !loginCode)) { setLoginCode(''); setCodeInfo(e.message); return; }
       setLoginErr(e instanceof Error ? e.message : 'Connexion impossible');
       setTimeout(() => setLoginErr(''), /suspendu|Trop/.test(String((e as Error)?.message)) ? 9000 : 4000);
     } finally {
@@ -532,7 +534,8 @@ export default function Phone() {
         <LoginScreen
           user={loginUser} pass={loginPass}
           onUser={setLoginUser} onPass={setLoginPass}
-          onLogin={doLogin} loading={loginLoading} error={loginErr}
+          onLogin={() => void doLogin()} loading={loginLoading} error={loginErr}
+          code={loginCode} info={codeInfo} onCode={setLoginCode} onResend={() => void doLogin(true)} onBack={() => { setLoginCode(null); setLoginPass(''); }}
           passRef={passRef}
         />
       )}
@@ -663,7 +666,7 @@ function LockScreen({ onUnlock }: { onUnlock: () => void }) {
             {getTime()}
           </div>
           <div style={{
-            fontFamily: 'Inter', fontSize: 13, fontWeight: 400,
+            fontFamily: 'Inter, -apple-system, sans-serif', fontSize: 13, fontWeight: 400,
             color: 'rgba(var(--dz-ink-rgb),0.35)', marginTop: 10, letterSpacing: '0.06em',
           }}>
             {new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}
@@ -690,7 +693,7 @@ function LockScreen({ onUnlock }: { onUnlock: () => void }) {
         </div>
 
         <div style={{
-          fontFamily: 'Inter', fontSize: 11, fontWeight: 500,
+          fontFamily: 'Inter, -apple-system, sans-serif', fontSize: 11, fontWeight: 500,
           color: 'rgba(47,91,255,0.4)', letterSpacing: '0.3em',
           textTransform: 'uppercase',
         }}>
@@ -732,7 +735,7 @@ function HomeScreen({ onOpenApp }: { onOpenApp: () => void }) {
         <div style={{ fontFamily: 'Manrope, Inter, sans-serif', fontSize: 40, fontWeight: 620, color: 'var(--dz-text)', textShadow: '0 0 24px rgba(47,91,255,0.09)' }}>
           {getTime()}
         </div>
-        <div style={{ fontFamily: 'Inter', fontSize: 12, fontWeight: 400, color: 'rgba(var(--dz-ink-rgb),0.34)', marginTop: 6, letterSpacing: '0.04em' }}>
+        <div style={{ fontFamily: 'Inter, -apple-system, sans-serif', fontSize: 12, fontWeight: 400, color: 'rgba(var(--dz-ink-rgb),0.34)', marginTop: 6, letterSpacing: '0.04em' }}>
           {new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}
         </div>
       </div>
@@ -762,7 +765,7 @@ function HomeScreen({ onOpenApp }: { onOpenApp: () => void }) {
               <div style={{ fontFamily: 'Manrope, Inter, sans-serif', fontSize: 14, fontWeight: 620, color: 'rgb(12,14,26)', letterSpacing: '0.3em' }}>
                 DZARYX
               </div>
-              <div style={{ fontFamily: 'Inter', fontSize: 11, color: 'rgba(47,91,255,0.5)', marginTop: 3, letterSpacing: '0.08em' }}>
+              <div style={{ fontFamily: 'Inter, -apple-system, sans-serif', fontSize: 11, color: 'rgba(47,91,255,0.5)', marginTop: 3, letterSpacing: '0.08em' }}>
                 Assistant IA · Fik Conciergerie
               </div>
             </div>
@@ -780,15 +783,16 @@ function HomeScreen({ onOpenApp }: { onOpenApp: () => void }) {
 // ─── Login Screen ─────────────────────────────────────────────────────────────
 
 function LoginScreen({
-  user, pass, onUser, onPass, onLogin, loading, error, passRef
+  user, pass, onUser, onPass, onLogin, loading, error, passRef, code, info, onCode, onResend, onBack
 }: {
+  code: string | null; info: string; onCode: (s: string) => void; onResend: () => void; onBack: () => void;
   user: string; pass: string;
   onUser: (s: string) => void; onPass: (s: string) => void;
   onLogin: () => void; loading: boolean; error: string;
   passRef: React.RefObject<HTMLInputElement | null>;
 }) {
-  const ready = !!user && !!pass && !loading;
-  const label: React.CSSProperties = { fontFamily: 'Inter', fontSize: 13, fontWeight: 600, color: 'var(--dz-muted)' };
+  const ready = !!user && !!pass && !loading && (code === null || code.length === 6);
+  const label: React.CSSProperties = { fontFamily: 'Inter, -apple-system, sans-serif', fontSize: 13, fontWeight: 600, color: 'var(--dz-muted)' };
   return (
     <div style={{
       flex: 1, background: 'var(--dz-bg)', display: 'flex', flexDirection: 'column', justifyContent: 'center',
@@ -799,11 +803,18 @@ function LoginScreen({
         <div style={{ fontFamily: 'Manrope, Inter, sans-serif', fontSize: 34, fontWeight: 660, color: 'var(--dz-text)', letterSpacing: '-0.045em', lineHeight: 1.05, marginTop: 26 }}>
           Bon retour<br />sur Dzaryx
         </div>
-        <div style={{ fontFamily: 'Inter', fontSize: 15, color: 'var(--dz-muted)', marginTop: 10 }}>
+        <div style={{ fontFamily: 'Inter, -apple-system, sans-serif', fontSize: 15, color: 'var(--dz-muted)', marginTop: 10 }}>
           FIK Conciergerie · Oran
         </div>
 
         <div style={{ marginTop: 30, background: 'var(--dz-surface)', borderRadius: 28, padding: '22px 18px 18px', display: 'flex', flexDirection: 'column', gap: 14, boxShadow: '0 1px 2px rgba(var(--dz-shadow-rgb),0.04), 0 20px 44px -24px rgba(var(--dz-shadow-rgb),0.25)' }}>
+          {code !== null ? <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+            <label style={label} htmlFor="dz-code">Code reçu sur Telegram</label>
+            <input id="dz-code" autoFocus value={code} inputMode="numeric" autoComplete="one-time-code" placeholder="6 chiffres"
+              onChange={e => onCode(e.target.value.replace(/\D/g, '').slice(0, 6))} onKeyDown={e => { if (e.key === 'Enter' && ready) onLogin(); }}
+              style={{ ...loginInputStyle, letterSpacing: code ? '0.3em' : undefined, textAlign: 'center' }} />
+            <div style={{ ...label, fontWeight: 500, lineHeight: 1.45 }}>{info}</div>
+          </div> : <>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
             <label style={label}>Identifiant</label>
             <input aria-label="ton identifiant"
@@ -828,10 +839,10 @@ function LoginScreen({
               autoComplete="current-password"
               style={loginInputStyle}
             />
-          </div>
+          </div></>}
 
           {error && (
-            <div style={{ fontFamily: 'Inter', fontSize: 13.5, fontWeight: 600, color: '#e0304f', background: 'rgba(224,48,79,0.08)', borderRadius: 14, padding: '11px 14px', animation: 'fadeIn 0.2s ease' }}>
+            <div style={{ fontFamily: 'Inter, -apple-system, sans-serif', fontSize: 13.5, fontWeight: 600, color: '#e0304f', background: 'rgba(224,48,79,0.08)', borderRadius: 14, padding: '11px 14px', animation: 'fadeIn 0.2s ease' }}>
               {error}
             </div>
           )}
@@ -847,8 +858,9 @@ function LoginScreen({
               boxShadow: ready ? '0 14px 28px -14px rgba(var(--dz-ink-rgb),0.6)' : 'none',
             }}
           >
-            {loading ? 'Connexion…' : 'Se connecter'}
+            {loading ? 'Connexion…' : code !== null ? 'Valider le code' : 'Se connecter'}
           </button>
+          {code !== null && <div style={{ display: 'flex', gap: 8 }}>{([['Renvoyer le code', onResend], ['Retour', onBack]] as const).map(([t, f]) => <button key={t} onClick={f} disabled={loading} style={{ flex: 1, minHeight: 44, background: 'none', border: 'none', color: 'var(--dz-muted)', fontFamily: 'Inter, -apple-system, sans-serif', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>{t}</button>)}</div>}
         </div>
       </div>
     </div>
@@ -859,7 +871,7 @@ const loginInputStyle: React.CSSProperties = {
   width: '100%', boxSizing: 'border-box', minHeight: 52,
   background: 'var(--dz-surface2)', border: '1px solid rgba(var(--dz-ink-rgb),0.08)',
   borderRadius: 16, padding: '0 16px',
-  fontFamily: 'Inter', fontSize: 16, fontWeight: 500,
+  fontFamily: 'Inter, -apple-system, sans-serif', fontSize: 16, fontWeight: 500,
   color: 'var(--dz-text)', outline: 'none',
 };
 
@@ -1135,8 +1147,9 @@ function ToolsGrid({ onOpen, actor }: { onOpen: (p: Page) => void; actor: string
   // Favoris : les 4 outils les plus ouverts (compteur local), sinon une sélection par défaut
   const [uses] = useState<Record<string, number>>(() => { try { return JSON.parse(localStorage.getItem('dz:tool_uses') ?? '{}') as Record<string, number>; } catch { return {}; } });
   const open = (p: Page) => { try { const u = { ...uses, [p]: (uses[p] ?? 0) + 1 }; localStorage.setItem('dz:tool_uses', JSON.stringify(u)); } catch { /* ignore */ } onOpen(p); };
-  const favIds = (Object.keys(uses).length ? Object.entries(uses).sort((x, y) => y[1] - x[1]).map(([k]) => k as Page) : (['bookings', 'fleet', 'revenue', 'clients'] as Page[]))
-    .filter(id => visible.some(t => t.id === id)).slice(0, 4);
+  const favIds = (Object.keys(uses).length ? Object.entries(uses).sort((x, y) => y[1] - x[1]).map(([k]) => k as Page) : ((actor === 'kouider' ? ['sport', 'argent', 'stocksnus', 'coach', 'bookings', 'fleet', 'clients', 'calendar'] : ['bookings', 'fleet', 'revenue', 'clients']) as Page[]))
+    .filter(id => visible.some(t => t.id === id)).slice(0, actor === 'kouider' ? 8 : 4);   // 31/12 : ses 8 outils d'abord, le reste rangé par thème
+  const [openCat, setOpenCat] = useState<string | null>(null);
   const ink = 'var(--dz-text)';
   const tile = (t: (typeof TABS)[number], fav = false) => (
     <button key={t.id} data-tour={fav ? undefined : `tool-${t.id}`} onClick={() => open(t.id)} style={{ background: 'none', border: 'none', padding: '4px 0', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 7, minWidth: 0, fontFamily: '"Geist", Inter, sans-serif' }}>
@@ -1162,9 +1175,17 @@ function ToolsGrid({ onOpen, actor }: { onOpen: (p: Page) => void; actor: string
       {TOOL_CATS.map(cat => {
         const items = shown.filter(t => info(t).cat === cat).sort((a, b) => toolRank(a.id) - toolRank(b.id));
         if (!items.length) return null;
+        const folded = actor === 'kouider' && !q && openCat !== cat;   // l'associé garde tout ouvert (sa visite guidée montre chaque bouton)
+        if (folded) return (
+          <button key={cat} onClick={() => setOpenCat(cat)} aria-expanded={false} style={{ width: '100%', minHeight: 64, marginTop: 10, padding: '11px 16px', borderRadius: 18, background: 'var(--dz-card)', border: '1px solid var(--dz-card-line)', color: ink, fontFamily: 'inherit', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 12, cursor: 'pointer' }}>
+            <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: 'block', fontSize: 15.5, fontWeight: 620 }}>{cat}</span><span style={{ display: 'block', fontSize: 13, color: 'var(--dz-muted)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{items.map(t => info(t).name).join(', ')}</span></span>
+            <span style={{ fontSize: 13, color: 'var(--dz-muted)' }}>{items.length}</span><Icon name="chevronDown" size={18} />
+          </button>);
         return (
           <div key={cat}>
-            <div style={{ fontSize: 14, fontWeight: 600, letterSpacing: '-0.012em', margin: '22px 4px 10px' }}>{cat}</div>
+            {actor === 'kouider' && !q
+              ? <button onClick={() => setOpenCat(null)} aria-expanded style={{ width: '100%', minHeight: 44, marginTop: 14, padding: '0 4px', background: 'none', border: 'none', color: ink, fontFamily: 'inherit', fontSize: 15.5, fontWeight: 620, textAlign: 'left', display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}>{cat}<span style={{ transform: 'rotate(180deg)', display: 'flex' }}><Icon name="chevronDown" size={18} /></span></button>
+              : <div style={{ fontSize: 14, fontWeight: 600, letterSpacing: '-0.012em', margin: '22px 4px 10px' }}>{cat}</div>}
             <div style={{ padding: '14px 8px', borderRadius: 20, background: 'var(--dz-card)', border: '1px solid var(--dz-card-line)', display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', rowGap: 14, columnGap: 4 }}>{items.map(t => tile(t))}</div>
           </div>
         );
@@ -1195,8 +1216,8 @@ function Onboarding({ onDone }: { onDone: () => void }) {
           <div key={i} style={{ width: i === step ? 22 : 7, height: 7, borderRadius: 4, background: i === step ? 'var(--dz-ink)' : 'rgba(var(--dz-ink-rgb),0.16)', transition: 'all .2s' }} />
         ))}
       </div>
-      <button onClick={() => last ? onDone() : setStep(step + 1)} style={{ width: '100%', maxWidth: 320, minHeight: 54, borderRadius: 99, border: 'none', background: 'var(--dz-ink)', color: 'var(--dz-on-ink)', fontFamily: 'Inter', fontSize: 16, fontWeight: 620, cursor: 'pointer' }}>{last ? 'Commencer' : 'Suivant'}</button>
-      {!last && <button onClick={onDone} style={{ marginTop: 12, minHeight: 40, background: 'none', border: 'none', color: 'var(--dz-faint)', fontFamily: 'Inter', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>Passer</button>}
+      <button onClick={() => last ? onDone() : setStep(step + 1)} style={{ width: '100%', maxWidth: 320, minHeight: 54, borderRadius: 99, border: 'none', background: 'var(--dz-ink)', color: 'var(--dz-on-ink)', fontFamily: 'Inter, -apple-system, sans-serif', fontSize: 16, fontWeight: 620, cursor: 'pointer' }}>{last ? 'Commencer' : 'Suivant'}</button>
+      {!last && <button onClick={onDone} style={{ marginTop: 12, minHeight: 40, background: 'none', border: 'none', color: 'var(--dz-faint)', fontFamily: 'Inter, -apple-system, sans-serif', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>Passer</button>}
     </div>
   );
 }

@@ -1137,7 +1137,7 @@ export default function VoiceScreen({ onNavigateText, onWsStatus, compact = fals
           onClick={!audioUnlocked ? activate : undefined}
           style={{
             flex: 1, minWidth: 0, color: liveText ? '#b86e00' : 'rgb(12,14,26)',
-            fontFamily: 'Inter', fontSize: 13, fontWeight: 300, lineHeight: 1.3,
+            fontFamily: 'Inter, -apple-system, sans-serif', fontSize: 13, fontWeight: 300, lineHeight: 1.3,
             display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
             overflow: 'hidden', cursor: !audioUnlocked ? 'pointer' : 'default',
           }}
@@ -1256,7 +1256,7 @@ export default function VoiceScreen({ onNavigateText, onWsStatus, compact = fals
             width: 7, height: 7, borderRadius: '50%',
             background: wsConn ? '#0a9a5e' : '#e0304f',
           }} />
-          <span style={{ fontFamily: 'Inter', fontSize: 12.5, fontWeight: 600, color: 'var(--dz-text)' }}>
+          <span style={{ fontFamily: 'Inter, -apple-system, sans-serif', fontSize: 12.5, fontWeight: 600, color: 'var(--dz-text)' }}>
             {wsConn ? 'En ligne' : 'Hors ligne'}{wakeWordOn ? ' · à l\'écoute' : ''}
           </span>
         </div>
@@ -1269,7 +1269,7 @@ export default function VoiceScreen({ onNavigateText, onWsStatus, compact = fals
               title="Ouvrir en overlay par-dessus les autres apps"
               style={{
                 ...glass, borderRadius: '50%', width: 36, height: 36, cursor: 'pointer',
-                fontFamily: 'Inter', fontSize: 14, color: 'var(--dz-text)',
+                fontFamily: 'Inter, -apple-system, sans-serif', fontSize: 14, color: 'var(--dz-text)',
               }}
             >
               ⧉
@@ -1284,7 +1284,7 @@ export default function VoiceScreen({ onNavigateText, onWsStatus, compact = fals
               style={{
                 background: '#0a9a5e', border: 'none',
                 borderRadius: 99, height: 36, padding: '0 14px', cursor: 'pointer',
-                fontFamily: 'Inter', fontSize: 12.5, fontWeight: 620, color: '#ffffff',
+                fontFamily: 'Inter, -apple-system, sans-serif', fontSize: 12.5, fontWeight: 620, color: '#ffffff',
                 display: 'flex', alignItems: 'center', gap: 5,
               }}
             >
@@ -1301,7 +1301,7 @@ export default function VoiceScreen({ onNavigateText, onWsStatus, compact = fals
               background: handsFree ? `color-mix(in srgb, ${col} 12%, transparent)` : glass.background,
               border: `1px solid ${handsFree ? col + '99' : 'rgba(var(--dz-ink-rgb),0.16)'}`,
               borderRadius: 99, height: 36, padding: '0 14px', cursor: 'pointer',
-              fontFamily: 'Inter', fontSize: 12.5, fontWeight: 600,
+              fontFamily: 'Inter, -apple-system, sans-serif', fontSize: 12.5, fontWeight: 600,
               color: handsFree ? col : 'var(--dz-text)', transition: 'all 0.2s ease',
             }}
           >
@@ -1317,7 +1317,7 @@ export default function VoiceScreen({ onNavigateText, onWsStatus, compact = fals
           padding: '12px 16px', background: 'linear-gradient(180deg, var(--dz-bg) 70%, rgba(var(--dz-ink-rgb),0))',
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
         }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontFamily: 'Inter' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontFamily: 'Inter, -apple-system, sans-serif' }}>
             <div style={{ width: 8, height: 8, borderRadius: '50%', background: '#0a9a5e', boxShadow: '0 0 8px #0a9a5e' }} />
             <div>
               <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--dz-text)' }}>En appel avec Dzaryx</div>
@@ -1373,10 +1373,10 @@ export default function VoiceScreen({ onNavigateText, onWsStatus, compact = fals
               maxHeight: respExpanded ? '100%' : 150, animation: 'fadeIn 0.3s ease',
             }}
           >
-            <div style={{ fontFamily: 'Inter', fontSize: 12, fontWeight: 620, color: '#2f5bff', letterSpacing: '0.06em', textTransform: 'uppercase', marginBottom: 6 }}>
+            <div style={{ fontFamily: 'Inter, -apple-system, sans-serif', fontSize: 12, fontWeight: 620, color: '#2f5bff', letterSpacing: '0.06em', textTransform: 'uppercase', marginBottom: 6 }}>
               Dzaryx
             </div>
-            <div style={{ fontFamily: 'Inter', fontSize: 15, fontWeight: 400, color: 'var(--dz-text)', lineHeight: 1.55 }}>
+            <div style={{ fontFamily: 'Inter, -apple-system, sans-serif', fontSize: 15, fontWeight: 400, color: 'var(--dz-text)', lineHeight: 1.55 }}>
               {displayText}
             </div>
             {/* Images (passeport/permis/doc client) */}
@@ -1407,7 +1407,7 @@ export default function VoiceScreen({ onNavigateText, onWsStatus, compact = fals
             ].map(([ic, label, q]) => (
               <button key={label} onClick={() => void processUserText(q)} style={{
                 ...glass, borderRadius: 99, padding: '0 15px', minHeight: 40, cursor: 'pointer',
-                fontFamily: 'Inter', fontSize: 13.5, fontWeight: 600, color: 'var(--dz-text)',
+                fontFamily: 'Inter, -apple-system, sans-serif', fontSize: 13.5, fontWeight: 600, color: 'var(--dz-text)',
                 display: 'flex', alignItems: 'center', gap: 6,
               }}>
                 <span style={{ fontSize: 13 }}>{ic}</span>{label}
@@ -1426,7 +1426,7 @@ export default function VoiceScreen({ onNavigateText, onWsStatus, compact = fals
           background: continuousMode ? 'var(--dz-ink)' : 'rgba(var(--dz-ink-rgb),0.06)',
           border: 'none',
           cursor: 'pointer', color: continuousMode ? 'var(--dz-on-ink)' : 'var(--dz-muted)',
-          fontFamily: 'Inter', fontSize: 13, fontWeight: 600,
+          fontFamily: 'Inter, -apple-system, sans-serif', fontSize: 13, fontWeight: 600,
           transition: 'all 0.2s ease', whiteSpace: 'nowrap',
         }}
       >
@@ -1561,7 +1561,7 @@ export default function VoiceScreen({ onNavigateText, onWsStatus, compact = fals
           <div style={{ fontFamily: 'Manrope, Inter, sans-serif', fontSize: 34, fontWeight: 660, letterSpacing: '-0.045em', color: 'var(--dz-text)', marginTop: 34, textAlign: 'center', lineHeight: 1.05 }}>
             Parle à Dzaryx
           </div>
-          <div style={{ fontFamily: 'Inter', fontSize: 15, color: 'var(--dz-muted)', marginTop: 10, textAlign: 'center', lineHeight: 1.45, maxWidth: 280 }}>
+          <div style={{ fontFamily: 'Inter, -apple-system, sans-serif', fontSize: 15, color: 'var(--dz-muted)', marginTop: 10, textAlign: 'center', lineHeight: 1.45, maxWidth: 280 }}>
             Touche le micro : il écoute, comprend et s'occupe de tout.
           </div>
           <div style={{ marginTop: 28, padding: '15px 30px', borderRadius: 99, background: 'var(--dz-ink)', color: 'var(--dz-on-ink)', fontFamily: '"Geist", Inter, sans-serif', fontSize: 15.5, fontWeight: 620, boxShadow: '0 14px 30px -14px rgba(var(--dz-shadow-rgb),0.6)' }}>
@@ -1594,7 +1594,7 @@ export default function VoiceScreen({ onNavigateText, onWsStatus, compact = fals
               padding: '4px 10px', borderRadius: 12, background: 'rgba(0,0,0,0.4)',
             }}>
               <div style={{ width: 6, height: 6, borderRadius: '50%', background: '#e0304f', boxShadow: '0 0 6px #e0304f' }} />
-              <span style={{ fontFamily: 'Inter', fontSize: 11, fontWeight: 500, color: 'var(--dz-text)', letterSpacing: '0.02em' }}>
+              <span style={{ fontFamily: 'Inter, -apple-system, sans-serif', fontSize: 11, fontWeight: 500, color: 'var(--dz-text)', letterSpacing: '0.02em' }}>
                 {visionActive ? 'Vision en direct' : 'Caméra'}
               </span>
             </div>

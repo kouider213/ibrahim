@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import { check, hashCode, TTL, MAX_TRIES, type CodeState } from '../auth/login-code.js';
+const now = 1_900_000_000_000, exp = now + TTL, st: CodeState = { h: hashCode('012345', exp), exp, tries: 0, sent: now, first: now };
+assert.equal(check(st, '012345', now + 1000), 'ok');
+assert.equal(check(st, '012 345', now + 1000), 'ok');
+assert.equal(check(st, '12345', now), 'faux');
+assert.equal(check(st, '', now), 'faux');
+assert.equal(check(st, '012345', exp + 1), 'expire');
+assert.equal(check({ ...st, tries: MAX_TRIES }, '012345', now), 'expire', 'plus d essai possible, même avec le bon code');
+assert.equal(check(null, '012345', now), 'expire');
+console.log('✅ code de connexion'); process.exit(0);

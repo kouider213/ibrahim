@@ -31,15 +31,18 @@ export function expectedRest(day: number, p: number[]): number {
   return Math.min(4, e);
 }
 
-export interface LegInput { planned: string[]; history: Record<string, string>; today: string; lastLegs: string | null; blocked?: string[] }
+export interface LegInput { planned: string[]; history: Record<string, string>; today: string; lastLegs: string | null; blocked?: string[]; horizon?: string }
 /** Un jour de jambes au plus par semaine (lundi → dimanche), jamais à moins de 5 jours du précédent. */
-export function pickLegDays({ planned, history, today, lastLegs, blocked = [] }: LegInput): string[] {
+export function pickLegDays({ planned, history, today, lastLegs, blocked = [], horizon }: LegInput): string[] {
   const p = presence(history, today), out: string[] = [];
   let last = lastLegs;
   const free = [...new Set(planned)].filter(d => d >= today && !blocked.includes(d)).sort();
   for (const w of [...new Set(free.map(monday))]) {
     if (last && monday(last) === w) continue;
     const ok = free.filter(d => monday(d) === w && (!last || gap(last, d) >= 5));
+    // Semaine vue en partie seulement : si son meilleur jour n'est pas encore visible, on attend (sinon « mercredi » puis « vendredi »)
+    const top = [1, 2, 3, 4, 5, 6, 0].sort((a, b) => p[b]! * expectedRest(b, p) - p[a]! * expectedRest(a, p))[0]!;
+    if (horizon && p[top]! > 0 && new Date(T(w) + ((top + 6) % 7) * DAY).toISOString().slice(0, 10) > horizon) continue;
     // 0,15 : un jour où il ne vient presque jamais reste possible s'il n'y a que lui
     const score = (d: string) => (0.15 + p[wd(d)]!) * expectedRest(wd(d), p);
     const best = ok.sort((a, b) => score(b) - score(a) || b.localeCompare(a))[0];
