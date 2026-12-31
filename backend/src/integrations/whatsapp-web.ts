@@ -432,6 +432,14 @@ export function phoneReplies(msgs: Array<{ me: boolean; text: string }>, log: Ar
   if (last < 0) return [];
   return msgs.slice(last + 1, end + 1).filter((m, i, l) => m.me && !isAuto(m) && !/^\[/.test(m.text) && sig40(m.text).length >= 2 && !seen.has(`out:${sig40(m.text)}`) && l.indexOf(m) === i).map(m => m.text);
 }
+/** 31/12 : « Svp du 01 au 11 janvier » écrit PENDANT que Dzaryx envoyait sa réponse se retrouve avant elle dans la discussion : ni noté, ni dans DEMANDES,
+ * et une question serait restée sans réponse. = messages du client après le dernier déjà traité (`prevIn`) et avant notre dernier envoi, si seul Dzaryx a parlé entre-temps. */
+export function crossedMessages<M extends { me: boolean; text: string }>(msgs: M[], prevIn: string | null, isBot: (t: string) => boolean): M[] {
+  const end = msgs.map(m => m.me && !isAuto(m)).lastIndexOf(true); if (!prevIn || end < 0) return [];
+  const from = msgs.slice(0, end).map(m => !m.me && m.text.slice(0, 200) === prevIn).lastIndexOf(true); if (from < 0) return [];
+  const mid = msgs.slice(from + 1, end + 1);
+  return mid.some(m => m.me && !isAuto(m) && !isBot(m.text)) ? [] : mid.filter(m => !m.me);   // Kouider a répondu lui-même : il l'a lu
+}
 async function notePhoneReplies(name: string, msgs: Array<{ me: boolean; text: string }>): Promise<void> {
   const log = (JSON.parse((await kvGet('wa:convlog')) || '[]') as Array<{ chat: string; at: number; dir: string; text: string }>).filter(x => x.chat.toLowerCase() === name.toLowerCase() && Date.now() - x.at < 3 * 86_400_000);
   const F = await import('./foresight.js');
@@ -491,9 +499,10 @@ async function handleWaNew(c: WaChat): Promise<void> {
   // tout ce que le client a écrit depuis notre dernière réponse (pas seulement le nombre du badge, qui peut être 0)
   const lastMeIdx = msgs.map(m => m.me && !isAuto(m)).lastIndexOf(true);
   const sinceMe = msgs.slice(lastMeIdx + 1).filter(m => !m.me);
-  const fromClient = sinceMe.length ? sinceMe : msgs.filter(m => !m.me).slice(-Math.max(1, c.unread || 1));
+  const crossed = !T && sinceMe.length ? crossedMessages(msgs, prevIn, await botTextTester(name)) : [];
+  const fromClient = sinceMe.length ? [...crossed, ...sinceMe] : msgs.filter(m => !m.me).slice(-Math.max(1, c.unread || 1));
   // « Pas de soucis », « merci, bonne soirée » après NOTRE réponse : la discussion est finie. Ni brouillon, ni alerte, ni « il attend ».
-  if (sinceMe.length && conversationOver(sinceMe.map(m => m.text), msgs[lastMeIdx]?.text ?? '')) {
+  if (sinceMe.length && conversationOver(fromClient.map(m => m.text), msgs[lastMeIdx]?.text ?? '')) {
     console.log(`[wa-web] ${name} : discussion terminée, rien à répondre`);
     if (T) { await toTest('🔇 (Rien à répondre : le client a fini de parler. Un vrai client ne recevrait rien.)'); return; }
     for (const m of sinceMe) await import('./foresight.js').then(f => f.logWa(name, 'in', m.text)).catch(() => {});

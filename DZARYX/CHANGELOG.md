@@ -1,3 +1,7 @@
+## 31/12/2026 (12) — Message du client arrivé pendant notre réponse : plus jamais perdu
+- **`crossedMessages`** (`whatsapp-web.ts`) : un message écrit pendant l'envoi se retrouvait avant notre réponse, donc ignoré (journal, DEMANDES, question sans réponse). Il est maintenant traité avec le suivant. Si Kouider a répondu lui-même entre-temps, rien n'est rejoué.
+- **Tests** : `client-croise`.
+
 ## 31/12/2026 (11) — Demandes dont les dates sont passées : classées toutes seules
 - **`datesOver`** (`demande-wait.ts`) : dernier jour demandé passé et rien réécrit depuis = « sans suite », WhatsApp et TikTok. Mois absent, date illisible ou autre date à venir : la demande reste visible.
 - **Tests** : `demande-wait`.
