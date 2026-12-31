@@ -109,6 +109,7 @@ async function transcribeVoices(chat: string, count: number): Promise<string[]> 
 const AUTO_GREETING = /merci pour votre message et l.int[ée]r[êe]t que vous portez|thank you for your message and (your )?interest/i;
 interface WaMsg { me: boolean; meta?: string; text: string; reply_to?: string; links?: string[] }
 const isAuto = (m: WaMsg) => m.me && AUTO_GREETING.test(m.text);
+export const isAutoText = (t: string): boolean => AUTO_GREETING.test(t);
 const MISSED_CALL_RE = /appel\s+(vocal|vid[ée]o)?\s*manqu|missed\s+(voice|video)?\s*call|مكالمة\s+فائتة/i;
 const isArabic = (t: string) => /[\u0600-\u06FF]/.test(t);
 /** Langue d'un texte tout prêt : arabe (true), darija latine, anglais, espagnol, sinon français (false). */
@@ -935,6 +936,12 @@ export async function captureWaRewrite(chat: string, reply: string): Promise<voi
 }
 
 /** Réponse proposée (ex. suite à un mail de démarchage) : « envoie la réponse à <chat> » la retrouve. */
+/** Notre dernier message connu dans chaque discussion. */
+export async function lastOuts(): Promise<Map<string, { at: number; text: string }>> {
+  const m = new Map<string, { at: number; text: string }>();
+  try { for (const x of JSON.parse((await kvGet('wa:convlog')) || '[]') as Array<{ chat: string; dir: string; at: number; text: string }>) if (x.dir === 'out') m.set(x.chat.toLowerCase(), { at: x.at, text: x.text }); } catch { /* vide */ }
+  return m;
+}
 /** 31/12 : que du merci / au revoir / bonjour sur TOUTES ses lignes = il n'attend rien. Une question avant le merci compte toujours. */
 export function onlyGoodbye(preview: string): boolean {
   const l = preview.split('\n').map(x => x.trim()).filter(Boolean);
@@ -946,7 +953,8 @@ export async function waPendingDrafts(maxH = 24): Promise<Array<{ chat: string; 
   const list = Object.values(await drafts()).filter(d => Date.now() - Date.parse(d.at) < maxH * 3600_000).map(d => ({ chat: d.chat, preview: d.preview, at: d.at }));
   const no = await Promise.all(list.map(d => ageRefusal(d.chat)));   // 17/12 : refusé (âge) = n'attend plus rien de nous
   const mine = await Promise.all(list.map(d => isMyTestChat(d.chat)));   // 30/12 : son numéro de test n'attend rien
-  return list.filter((d, i) => !no[i] && !mine[i] && !onlyGoodbye(d.preview));
+  const { PROMISE } = await import('./demande-wait.js'), log = await lastOuts();   // 31/12 : « on revient vers vous » dit = il attend, même s'il a remercié
+  return list.filter((d, i) => !no[i] && !mine[i] && (!onlyGoodbye(d.preview) || PROMISE.test(log.get(d.chat.toLowerCase())?.text ?? '')));
 }
 
 /** 27/12 : il répond à un message précis → la réponse préparée pour le client nommé dedans (24 h max, jamais un client déjà traité ou refusé). */

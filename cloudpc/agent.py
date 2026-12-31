@@ -718,14 +718,37 @@ async def on_face_forget(d):
     return {'ok': True}
 
 
+# 31/12 : serveur en redémarrage (chaque mise en ligne) = message client jeté et noté « déjà vu » → client perdu. On garde et on renvoie.
+PENDING: list[tuple[float, str, dict]] = []
+
+
 async def wa_emit(event: str, data: dict) -> None:
-    if sio.connected:
-        await sio.emit(event, data, namespace=NS)
+    if NS in sio.namespaces:
+        try:
+            await sio.emit(event, data, namespace=NS)
+            return
+        except Exception as e:
+            log.warning('envoi %s raté (%s) : gardé', event, e)
+    if event in ('cloud:wa_new', 'cloud:tt_new'):
+        PENDING.append((time.time(), event, data))
+        del PENDING[:-200]
+
+
+async def _flush() -> None:
+    await asyncio.sleep(8)   # le serveur finit de démarrer
+    todo, PENDING[:] = list(PENDING), []
+    for at, event, data in todo:
+        if time.time() - at < 6 * 3600:
+            await wa_emit(event, data)
+            await asyncio.sleep(1)
+    if todo:
+        log.info('%d message(s) gardé(s) pendant la coupure, renvoyé(s)', len(todo))
 
 
 @sio.event(namespace=NS)
 async def connect():
     log.info('connecté à %s%s', BACKEND, NS)
+    asyncio.create_task(_flush())
 
 
 @sio.event(namespace=NS)

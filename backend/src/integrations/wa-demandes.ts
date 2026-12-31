@@ -2,6 +2,7 @@
 // Une fiche par discussion WhatsApp tant qu'elle est ouverte ; un nouveau message du même client met la fiche à jour.
 // Stockage : app_kv (clé wa:demandes ; tt:demandes pour TikTok, 24/11), pas de table Supabase à créer.
 import { minAgeAny } from './rental-rules.js';
+import { isGoodbye } from './client-signals.js';
 import { kvGet, kvSet } from './app-store.js';
 import { inAssociateContext, assocSince } from '../auth/associate.js';
 import { itemMode, chatId, sectionOpen } from '../auth/assoc-scope.js';
@@ -147,7 +148,7 @@ async function saysOldEnough(text: string): Promise<boolean> {
 }
 
 /** Même client ? Nom de discussion identique, ou mêmes 9 derniers chiffres pour un numéro. */
-function sameClient(a: string, b: string): boolean {
+export function sameClient(a: string, b: string): boolean {
   if (a.toLowerCase() === b.toLowerCase()) return true;
   const da = a.replace(/\D/g, ''), db = b.replace(/\D/g, '');
   return da.length >= 9 && db.length >= 9 && da.slice(-9) === db.slice(-9);
@@ -170,7 +171,7 @@ export function markDemande(chatOrPhone: string, status: string, from: string[],
 
 /** Titre d'une demande : la dernière vraie demande du client (pas « Non merci » ni « [photo] »). */
 export function demandeTitle(text: string): string {
-  const lines = text.split('\n').filter(l => !/^\[/.test(l));
+  const some = text.split('\n').filter(l => !/^\[/.test(l)), said = some.filter(l => !isGoodbye(l)), lines = said.length ? said : some;
   const pick = [...lines].reverse().find(l => looksLikeDemande(l)) ?? [...lines].reverse().find(l => l.length >= 20) ?? lines[lines.length - 1];
   return (pick || 'Message').slice(0, 140);
 }
@@ -183,7 +184,7 @@ export function archiveStale(days = 30): Promise<number> {
     for (const ch of ['whatsapp', 'tiktok'] as Channel[]) {
       const list = await all(ch);
       let changed = false;
-      for (const d of list) if (!WA_CLOSED.has(d.status) && Date.now() - Date.parse(d.updated_at) > days * 86_400_000) { d.status = 'sans suite'; changed = true; n++; }
+      for (const d of list) if (!WA_CLOSED.has(d.status) && Date.now() - Date.parse(d.updated_at) > (d.status === 'nouveau' ? 60 : days) * 86_400_000)   /* 31/12 : jamais répondu = reste visible 60 jours */ { d.status = 'sans suite'; changed = true; n++; }
       if (changed) await save(list, ch);
     }
     return n;

@@ -32,6 +32,7 @@ export function initCloudPcRelay(io: SocketServer): void {
       void import('../../integrations/tiktok-web.js').then(m => m.onTtNew(it))
         .catch(err => console.error('[CLOUDPC] TikTok:', err instanceof Error ? err.message : err));
     });
+    socket.on('cloud:tt_seen', () => { void import('../../integrations/app-store.js').then(m => m.kvSet('tt:scan:at', new Date().toISOString())).catch(() => {}); });
     socket.on('cloud:tt_state', (st: { logged_in?: boolean; captcha?: boolean }) => {
       void import('../../integrations/tiktok-web.js').then(m => m.onTtState(st)).catch(() => {});
     });

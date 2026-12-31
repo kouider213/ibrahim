@@ -184,9 +184,12 @@ async def _scan(emit, first: bool) -> None:
             if is_known(seen, key, c['time'], c['unread'], datetime.now().date().isoformat()):
                 continue
             seen[key] = datetime.now().isoformat()
-            if not c['unread']:
-                continue   # pas de pastille = déjà lu / dernier message = notre réponse
             at = _when(c['time'])
+            if not c['unread']:
+                # pas de pastille = notre réponse, OU un client lu sur le téléphone puis oublié (31/12) → le serveur regarde qui a parlé en dernier
+                if not first and at and datetime.fromisoformat(at) > datetime.now() - timedelta(days=7):
+                    await emit('cloud:tt_new', {'kind': 'dm', 'name': c['name'], 'text': c['text'], 'time': c['time'], 'unread': 0, 'quiet': True})
+                continue
             if first and (not at or datetime.fromisoformat(at) < cutoff):
                 continue
             # 29/11 : un client qui change de pseudo (« منتوجات رينا » → « Sherine💍 ») refaisait
@@ -222,6 +225,8 @@ async def _scan(emit, first: bool) -> None:
             log.info('commentaires TikTok illisibles : %s', e)
         _save(seen)
         log.info('TikTok : %d discussions lues', len(dms))
+        if dms:
+            await emit('cloud:tt_seen', {'n': len(dms)})
 
 
 async def watch(emit) -> None:

@@ -16,7 +16,7 @@ import { queueTelegramMessage } from '../notifications/tg-outbox.js';
 import { emitProactive } from '../notifications/mobile-push.js';
 import { ttKey } from './night-guard.js';
 
-export interface TtItem { kind: 'dm' | 'comment'; name: string; text: string; time?: string; unread?: number; video?: string; backfill?: boolean; at?: string }
+export interface TtItem { kind: 'dm' | 'comment'; name: string; text: string; time?: string; unread?: number; video?: string; backfill?: boolean; at?: string; quiet?: boolean }
 
 const GREETING_RE = /^(slm|salam|salem|salut|bonjour|bonsoir|hello|hi|cc|coucou|السلام|سلام|bjr|bsr)\b/i;
 
@@ -114,6 +114,14 @@ async function ttAuto(it: TtItem): Promise<{ done: boolean; convo: string; last:
 async function handleTtNew(it: TtItem): Promise<void> {
   if (!it?.name || /^fik[_ ]?conciergerie$/i.test(it.name.trim())) return;
   if (await isIgnoredChat('tiktok', it.name).catch(() => false)) return;   // 08/12 « Sirine » supprimée par Kouider
+  // 31/12 : message sans pastille (ouvert sur le téléphone, puis oublié) → on regarde qui a parlé en dernier ; nous = rien à faire
+  if (it.quiet) {
+    const all = await readTtChat(it.name);
+    if (!all?.length || all.at(-1)!.me) return;
+    const said = all.slice(all.map(m => m.me).lastIndexOf(true) + 1).map(m => m.text).filter(Boolean).join('\n');
+    if (!said || SIG.isGoodbye(said)) return;
+    it = { ...it, text: said.slice(0, 1200), quiet: undefined };
+  }
   // 27/12 : « 2 » sous une pub duel = un vote, compté en silence (avant : un message Telegram à valider pour chaque chiffre)
   if (it.kind === 'comment' && await import('../marketing/duel-votes.js').then(m => m.takeVote(it.name, it.text)).catch(() => false)) return;
   // 06/12 Kouider : un commentaire qui n'est pas une demande (« Les meilleures ! très sérieux », 👍) → on le remercie quand même, comme sur l'app

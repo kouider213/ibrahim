@@ -1067,7 +1067,7 @@ const handlers: Record<string, (job: Job) => Promise<void>> = {
   'tt-daily-plan':           async () => { await (await import('../marketing/tiktok-growth.js')).jobDailyPlan(); },
   'tt-weekly-meeting':       async () => { await (await import('../marketing/tiktok-growth.js')).jobWeeklyMeeting(); },
   'pub-tiktok-slots':        async () => { await (await import('../marketing/tiktok-pub.js')).jobPubSlots(); },
-  'wa-missed-check':         async () => { console.log('[wa-missed]', await (await import('../integrations/whatsapp-web.js')).jobWaMissedCheck()); },
+  'wa-missed-check':         async () => { console.log('[wa-missed]', await (await import('../integrations/whatsapp-web.js')).jobWaMissedCheck()); console.log('[wa-sweep]', await (await import('../integrations/wa-sweep.js')).jobWaSweep()); },
   'client-waiting-reply':    async () => { await (await import('../integrations/night-guard.js')).jobClientWaitingReply(); },
   'nego-watch':              async () => { await (await import('../integrations/negotiator.js')).jobNegoWatch(); },
   'predictions':             async () => { await (await import('../integrations/predictions.js')).jobPredictions(); },

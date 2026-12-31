@@ -7,7 +7,11 @@ import { supabase } from '../../integrations/supabase.js';
 import { requireMobileAuth } from '../middleware/auth.js';
 import { inAssociateContext, assocSince } from '../../auth/associate.js';
 import { sectionOpen } from '../../auth/assoc-scope.js';
-import { listWaDemandes, updateWaDemande, deleteWaDemande, archiveStale, demandeTitle as waTitle } from '../../integrations/wa-demandes.js';
+import { listWaDemandes, updateWaDemande, deleteWaDemande, archiveStale, demandeTitle as waTitle, type WaDemande } from '../../integrations/wa-demandes.js';
+
+import { waitOf, askedDates } from '../../integrations/demande-wait.js';
+import { clientAge, birthDateAge, lastOuts } from '../../integrations/whatsapp-web.js';
+import { ttKey } from '../../integrations/night-guard.js';
 
 const router = Router();
 
@@ -16,8 +20,16 @@ type Demande = {
   ref?: string; title: string; client_name?: string; client_phone?: string;
   client_email?: string; status?: string; lang?: string; created_at?: string;
   meta?: string; admin_path: string; kind?: string;
+  wait?: 'nouveau' | 'reecrit' | 'promis' | null;   // 31/12 : qui attend vraiment une réponse
+  facts?: { dates?: string; age?: number; never?: boolean };
   fields?: Record<string, unknown>; // champs bruts éditables (fiche de la Carte live)
 };
+
+/** Attente réelle + ce que le client a écrit (dates, âge), pour lire la carte d'un coup d'œil. */
+function waitInfo(w: WaDemande, lastOut?: { at: number; text: string }): Pick<Demande, 'wait' | 'facts'> {
+  const age = clientAge(w.text) ?? birthDateAge(w.text), dates = askedDates(w.text);
+  return { wait: waitOf(w, lastOut), facts: { ...(dates ? { dates } : {}), ...(age !== null ? { age } : {}), ...(!w.replied_at && /^(?:nouveau|sans suite)$/.test(w.status) ? { never: true } : {}) } };
+}
 
 /** Toutes les demandes, telles que la personne connectée les voit (contexte associé = filtré). */
 export async function collectDemandes(): Promise<Demande[]> {
@@ -89,7 +101,9 @@ export async function collectDemandes(): Promise<Demande[]> {
     }),
     safe(async () => {
       // 24/11 : demandes reçues sur WhatsApp (enregistrées par whatsapp-web.ts → wa-demandes.ts)
+      const outs = await lastOuts();
       for (const w of await listWaDemandes()) out.push({
+        ...waitInfo(w, outs.get(w.chat.toLowerCase())),
         id: 'whatsapp-' + w.id, source: 'whatsapp',
         title: waTitle(w.text),
         client_name: w.chat, client_phone: w.phone, status: w.status, lang: w.lang, created_at: w.updated_at,
@@ -99,7 +113,9 @@ export async function collectDemandes(): Promise<Demande[]> {
     }),
     safe(async () => {
       // 24/11 : messages privés + commentaires TikTok (cloudpc/tiktok_web.py → tiktok-web.ts)
+      const outs = await lastOuts();
       for (const w of await listWaDemandes('tiktok')) out.push({
+        ...waitInfo(w, outs.get(ttKey(w.chat).toLowerCase())),
         id: 'tiktok-' + w.id, source: 'tiktok',
         title: waTitle(w.text),
         client_name: w.chat, status: w.status, lang: w.lang, created_at: w.updated_at,
@@ -125,7 +141,9 @@ router.get('/', requireMobileAuth, async (_req, res) => {
     tiktok: out.filter(d => d.source === 'tiktok').length,
   };
 
-  res.json({ demandes: out, counts });
+  const { kvGet } = await import('../../integrations/app-store.js');
+  const [wa, tt] = await Promise.all(['wa:sweep:at', 'tt:scan:at'].map(k => kvGet(k).catch(() => null)));
+  res.json({ demandes: out, counts, seen: { wa, tt } });
 });
 
 /** 18/12 : l'associé ne peut lire / écrire que dans une discussion qu'il voit dans ses Demandes (les autres n'existent pas pour lui). */

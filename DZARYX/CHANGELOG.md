@@ -1,3 +1,11 @@
+## 31/12/2026 (6) — Plus aucune demande oubliée, page Demandes refaite (app v480)
+- **Messages perdus** : un message arrivé pendant un redémarrage du serveur était jeté (`agent.py`). Il est gardé et renvoyé (6 h, 200 max).
+- **`wa-sweep.ts`** : toutes les 15 min, toutes les discussions WhatsApp de 21 jours, archives comprises, comparées à DEMANDES. Oubliée = ajoutée et dite sur Telegram. Réponse faite depuis le téléphone = passe en suivi toute seule.
+- **TikTok** : message lu sur le téléphone puis oublié = vérifié aussi (7 jours).
+- **`demande-wait.ts`** : « à traiter » = nouveau, a réécrit, ou réponse promise (« on revient vers vous »). Jamais répondu = visible 60 jours avant les archives.
+- **Page** : À traiter / En suivi / Archives, filtre « Jamais répondu », dates et âge du client en étiquettes, archives par mois, heure de la dernière vérification.
+- **Tests** : `demande-wait`.
+
 ## 31/12/2026 (5) — Client qui dit au revoir : aussi dans les messages spontanés et le résumé
 - `waPendingDrafts` comptait encore « merci, à demain » comme un client qui attend. `onlyGoodbye` (`whatsapp-web.ts`) regarde toutes les lignes : une question posée avant le merci compte toujours.
 

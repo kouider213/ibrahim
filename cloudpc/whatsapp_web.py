@@ -76,6 +76,18 @@ JS_ALIVE = r"""(() => {
   } catch (e) {}
   return o;
 })()"""
+# 31/12 : TOUTES les discussions récentes, archivées comprises, lues dans la mémoire de WhatsApp (rien n'est ouvert, rien ne passe « lu »)
+JS_SWEEP = r"""((since) => {
+  try {
+    const C = window.require('WAWebChatCollection').ChatCollection, all = (C.getModelsArray ? C.getModelsArray() : C._models) || [];
+    return all.filter(c => c.t && c.t >= since && !/@(g\.us|newsletter|broadcast)/.test(String(c.id))).map(c => {
+      const ms = (c.msgs && (c.msgs.getModelsArray ? c.msgs.getModelsArray() : c.msgs._models)) || [], l = ms[ms.length - 1];
+      const pn = c.contact && c.contact.phoneNumber, id = pn ? (pn._serialized || pn.user || '') : String((c.id && c.id._serialized) || '');
+      return { name: c.name || c.formattedTitle || (c.contact && c.contact.name) || '', number: /@lid$/.test(id) ? null : (id.split('@')[0].replace(/\D/g, '') || null),
+        t: c.t, arch: !!c.archive, me: l ? !!(l.id && l.id.fromMe) : null, type: l ? l.type : null, body: l && l.type === 'chat' ? String(l.body || '').slice(0, 400) : '', unread: Math.max(0, c.unreadCount || 0) };
+    });
+  } catch (e) { return null; }
+})"""
 # Vrai numéro derrière un nom de la liste (les codes de test ne valent que pour UN numéro)
 JS_NUMBER = r"""((name) => {
   try {
@@ -365,6 +377,12 @@ async def unread() -> dict:
     if chats is None:
         return {'ok': False, 'error': 'WhatsApp non connecté sur le PC cloud.'}
     return {'ok': True, 'chats': [c for c in chats if c['unread']], 'recent': chats[:15]}
+
+
+async def sweep(days: int = 21) -> dict:
+    async with await _page(front=False) as p:
+        rows = await p.js(f'({JS_SWEEP})({int(time.time()) - max(1, min(days, 60)) * 86400})')
+    return {'ok': True, 'rows': rows} if rows is not None else {'ok': False, 'error': 'liste WhatsApp illisible'}
 
 
 async def _open_chat(p: Page, chat: str) -> bool:
@@ -1073,6 +1091,8 @@ async def action(d: dict) -> dict:
         return await link_code(str(d.get('phone') or ''), d.get('switch') is True)
     if a == 'unread':
         return await unread()
+    if a == 'sweep':
+        return await sweep(int(d.get('days') or 21))
     if a == 'read':
         return await read(str(d.get('chat') or ''), int(d.get('n') or 15))
     if a == 'send':

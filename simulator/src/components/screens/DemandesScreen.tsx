@@ -25,6 +25,8 @@ interface Demande {
   meta?: string;
   admin_path: string;
   kind?: string;
+  wait?: 'nouveau' | 'reecrit' | 'promis' | null;   // 31/12 : qui attend vraiment (calculé par le serveur)
+  facts?: { dates?: string; age?: number; never?: boolean };
   fields?: { text?: string; chat?: string; first_at?: string; video?: string };
 }
 interface Counts { total: number; lead: number; dossier: number; import: number; booking: number; whatsapp?: number; }
@@ -59,7 +61,7 @@ const CLOSED = new Set(['perdu', 'conclu', 'sans suite', 'lost', 'won', 'refuse'
 const isClosed = (d: Demande) => !!d.status && CLOSED.has(d.status);
 const ageDays = (d: Demande) => d.created_at ? Math.floor((Date.now() - Date.parse(d.created_at)) / 86_400_000) : 0;
 // 30/12 : « rends la page plus pro » → ce qui attend une réponse d'abord, le plus vieux en tête ; le reste est du suivi.
-const isTodo = (d: Demande) => !isClosed(d) && (!d.status || /^(new|nouveau|pending|requested)$/i.test(d.status));
+const isTodo = (d: Demande) => !isClosed(d) && (!!d.wait || !d.status || /^(new|nouveau|pending|requested)$/i.test(d.status));
 const flat = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const isStale = (d: Demande) => !isClosed(d) && ageDays(d) >= 2;
 /** Numéro international pour wa.me (même règle que le serveur) : 00… → …, 04… belge, 05/06/07 Oran. */
@@ -84,7 +86,7 @@ const nextStage = (d: Demande): Stage | null => {
 };
 
 const SRC: Record<Demande['source'], { label: string; color: string; icon: string }> = {
-  lead:    { label: 'Lead',        color: '#b86e00', icon: '🔔' },
+  lead:    { label: 'Site',        color: '#b86e00', icon: '🔔' },
   dossier: { label: 'Dossier',     color: '#2f5bff', icon: '📁' },
   import:  { label: 'Importation', color: '#2f5bff', icon: '🛳️' },
   booking: { label: 'Réservation', color: '#0a9a5e', icon: '🚗' },
@@ -133,7 +135,10 @@ export default function DemandesScreen() {
   // Formulaire de création (dossier / import)
   const [showNew, setShowNew] = useState(false);
   const [info, setInfo] = useState<Demande | null>(null), boss = getSimActor() === 'kouider';
-  const [showClosed, setShowClosed] = useState(false);
+  // 31/12 : trois rubriques claires au lieu d'un bouton caché ; « Jamais répondu » retrouve les clients oubliés dans les archives
+  const [view, setView] = useState<'todo' | 'suivi' | 'closed'>('todo'), [never, setNever] = useState(false), [more, setMore] = useState(20);
+  const showClosed = view === 'closed';
+  const [seen, setSeen] = useState<{ wa?: string | null; tt?: string | null }>({});
   const emptyForm = { type: 'dossier', kind: 'voiture', client_name: '', client_phone: '', client_email: '', subject: '', vehicle: '', budget: '', currency: 'DZD', lang: 'fr' };
   const [form, setForm] = useState(emptyForm);
   const setF = (k: keyof typeof emptyForm, v: string) => setForm(f => ({ ...f, [k]: v }));
@@ -159,8 +164,8 @@ export default function DemandesScreen() {
   const load = useCallback(async () => {
     try {
       if (!isQuiet()) setLoading(true);
-      const data = await apiFetch<{ demandes: Demande[]; counts: Counts }>('/api/demandes');
-      setDemandes(data.demandes || []);
+      const data = await apiFetch<{ demandes: Demande[]; counts: Counts; seen?: { wa?: string | null; tt?: string | null } }>('/api/demandes');
+      setDemandes(data.demandes || []); setSeen(data.seen ?? {});
       setError('');
     } catch (e) {
       setError(errMsg(e));
@@ -172,12 +177,15 @@ export default function DemandesScreen() {
 
   const open = demandes.filter(d => !isClosed(d));
   const closedN = demandes.length - open.length;
-  const pool = showClosed ? demandes.filter(isClosed) : open;
+  const nNever = demandes.filter(d => isClosed(d) && d.facts?.never).length;
+  const pool = showClosed ? demandes.filter(d => isClosed(d) && (!never || d.facts?.never)) : open.filter(d => isTodo(d) === (view === 'todo'));
   const [find, setFind] = useState('');
   const q = flat(find.trim()), qn = find.replace(/\D/g, ''), when = (d: Demande) => Date.parse(d.created_at ?? '') || 0;
   const list = (filter === 'all' ? pool : pool.filter(d => d.source === filter)).filter(d => !q || flat(`${d.client_name ?? ''} ${d.title} ${d.ref ?? ''} ${d.meta ?? ''} ${d.fields?.text ?? ''}`).includes(q) || (qn.length >= 4 && (d.client_phone ?? '').replace(/\D/g, '').includes(qn)));
-  const todo = showClosed ? [] : list.filter(isTodo).sort((a, b) => when(a) - when(b)), rest = list.filter(d => !todo.includes(d)).sort((a, b) => when(b) - when(a)), shown = [...todo, ...rest];
-  const nTodo = open.filter(isTodo).length, nStale = open.filter(isStale).length, week = demandes.filter(d => Date.now() - when(d) < 7 * 86_400_000).length;
+  // À traiter : celui qui attend depuis le plus longtemps d'abord ; ailleurs, le plus récent d'abord
+  const shown = [...list].sort((a, b) => view === 'todo' ? when(a) - when(b) : when(b) - when(a));
+  const nTodo = open.filter(isTodo).length, nStale = open.filter(d => isTodo(d) && isStale(d)).length, week = demandes.filter(d => Date.now() - when(d) < 7 * 86_400_000).length;
+  const month = (d: Demande) => { const t = new Date(d.created_at ?? 0).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }); return t[0]!.toUpperCase() + t.slice(1); };
   const cnt = (src?: Demande['source']) => pool.filter(d => !src || d.source === src).length;
 
   const waRelance = (d: Demande) => {
@@ -260,39 +268,34 @@ export default function DemandesScreen() {
 
   return (
     <Screen toast={toast} header={<>
-      <PageHeader eyebrow="Site, WhatsApp, TikTok & dossiers" title="Demandes"
-        subtitle={loading ? 'Chargement…' : `${open.length} demande${open.length !== 1 ? 's' : ''} en cours${closedN ? ` · ${closedN} terminée${closedN > 1 ? 's' : ''}` : ''}`}
+      <PageHeader eyebrow="Site, WhatsApp, TikTok" title="Demandes"
+        subtitle={loading && !demandes.length ? 'Chargement…' : nTodo ? `${nTodo} client${nTodo > 1 ? 's' : ''} attend${nTodo > 1 ? 'ent' : ''} ta réponse` : 'Personne n’attend de réponse'}
         right={<div style={{ display: 'flex', gap: 8 }}>
           <HeadBtn icon="↻" label="Actualiser" onClick={() => void load()} busy={loading} />
           <HeadBtn icon="＋" label="Nouveau" onClick={() => setShowNew(true)} />
         </div>} />
-      <div style={{ padding: '0 16px 10px' }}>
+      <div style={{ padding: '0 16px 10px', display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', gap: 10 }}>
+        <Segmented<'todo' | 'suivi' | 'closed'> value={view} onChange={v => { setView(v); setMore(20); }} items={[
+          { id: 'todo', label: 'À traiter', count: nTodo }, { id: 'suivi', label: 'En suivi', count: open.length - nTodo }, { id: 'closed', label: 'Archives', count: closedN },
+        ]} />
         <Chips<'all' | Demande['source']> value={filter} onChange={setFilter} items={[
           { id: 'all', label: 'Tout', count: cnt() },
-          { id: 'booking', label: '🚗 Réservations', count: cnt('booking') },
-          { id: 'whatsapp', label: '💬 WhatsApp', count: cnt('whatsapp') },
-          { id: 'tiktok', label: '🎵 TikTok', count: cnt('tiktok') },
-          { id: 'lead', label: '🔔 Leads', count: cnt('lead') },
-          { id: 'dossier', label: '📁 Dossiers', count: cnt('dossier') },
-          { id: 'import', label: '🛳️ Imports', count: cnt('import') },
+          ...(Object.keys(SRC) as Demande['source'][]).filter(k => k === filter || cnt(k) > 0).map(k => ({ id: k, label: `${SRC[k].icon} ${SRC[k].label}`, count: cnt(k) })),
         ]} />
       </div>
     </>}>
       {loading && !demandes.length && <SkeletonCards count={4} height={150} />}
       {error && !loading && <Empty icon="📡" title="Impossible de charger" text={error} action={<Btn onClick={() => void load()}>Réessayer</Btn>} />}
-      {!loading && !error && shown.length === 0 && <Empty icon="📭" title={find ? 'Aucun résultat' : showClosed ? 'Rien de terminé ici' : 'Aucune demande en cours'} text={find ? 'Essaie un autre nom ou les derniers chiffres du numéro.' : showClosed ? 'Les demandes conclues, perdues ou annulées apparaissent ici.' : 'Les nouvelles demandes du site, de WhatsApp et de TikTok arrivent ici automatiquement.'} />}
-      {!error && !loading && demandes.length > 0 && !showClosed && <StatStrip items={[{ label: 'À traiter', value: nTodo, color: nTodo ? T.warn : T.ok, sub: nTodo ? 'réponds d’abord' : 'tout est fait' }, { label: 'En retard', value: nStale, color: nStale ? T.bad : undefined, sub: nStale ? '2 jours et plus' : 'aucune' }, { label: 'Reçues', value: week, sub: 'en 7 jours' }]} />}
-      {!error && <PageInsights page="demandes" />}
+      {!loading && !error && shown.length === 0 && <Empty icon={view === 'todo' && !find ? '✅' : '📭'} title={find ? 'Aucun résultat' : view === 'todo' ? 'Tout est répondu' : view === 'suivi' ? 'Rien en suivi' : 'Archives vides'}
+        text={find ? 'Essaie un autre nom ou les derniers chiffres du numéro.' : view === 'todo' ? 'Une nouvelle demande arrive ici toute seule, dès que le client écrit.' : view === 'suivi' ? 'Les clients à qui tu as répondu et qui réfléchissent sont ici.' : 'Les demandes conclues, perdues ou refusées sont ici.'} />}
+      {!error && !loading && demandes.length > 0 && view === 'todo' && <StatStrip items={[{ label: 'À traiter', value: nTodo, color: nTodo ? T.warn : T.ok, sub: nTodo ? 'réponds d’abord' : 'tout est fait' }, { label: 'En retard', value: nStale, color: nStale ? T.bad : undefined, sub: nStale ? '2 jours et plus' : 'aucune' }, { label: 'Reçues', value: week, sub: 'en 7 jours' }]} />}
+      {!error && view === 'todo' && <PageInsights page="demandes" />}
       {demandes.length > 5 && <div style={{ marginBottom: 12 }}><SearchPill value={find} onChange={setFind} placeholder="Nom, numéro, voiture…" /></div>}
-      {!loading && closedN > 0 && (
-        <button onClick={() => setShowClosed(v => !v)} style={{ width: '100%', margin: '0 0 12px', padding: '10px 14px', borderRadius: 14, border: '1px solid var(--dz-line)', background: 'transparent', color: T.muted, fontFamily: T.font, fontSize: 13.5, fontWeight: 600, cursor: 'pointer' }}>
-          {showClosed ? '← Revenir aux demandes en cours' : `Voir les ${closedN} terminée${closedN > 1 ? 's' : ''} (conclues, perdues, annulées)`}
-        </button>
-      )}
+      {showClosed && nNever > 0 && <div style={{ marginBottom: 12 }}><Chips<'all' | 'never'> value={never ? 'never' : 'all'} onChange={v => { setNever(v === 'never'); setMore(20); }} items={[{ id: 'all', label: 'Toutes' }, { id: 'never', label: 'Jamais répondu', count: nNever }]} /></div>}
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        {shown.map((d, i) => {
-          const group = showClosed || !todo.length ? '' : i === 0 ? `À traiter (${todo.length})` : i === todo.length ? `En suivi (${rest.length})` : '';
+        {shown.slice(0, more).map((d, i) => {
+          const group = showClosed && (i === 0 || month(shown[i - 1]!) !== month(d)) ? month(d) : '';
           const s = SRC[d.source] ?? SRC.lead;   // source inconnue (nouvelle) : la page ne tombe pas
           const flow = d.source === 'dossier' || d.source === 'import' ? flowFor(d) : null;
           const stepIdx = flow ? flow.findIndex(x => x.key === d.status) : -1;
@@ -302,22 +305,26 @@ export default function DemandesScreen() {
             <div key={d.id}>{group && <div style={{ fontSize: 16, fontWeight: 620, letterSpacing: '-0.02em', color: T.text, margin: i ? '14px 0 10px' : '4px 0 10px' }}>{group}</div>}
             <Card accent={s.color} pad={0}>
               <div style={{ padding: '14px 14px 12px 16px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
-                  <Badge color={s.color}>{`${s.icon} ${s.label}`}</Badge>
-                  {isStale(d) && <Badge color={T.warn}>{`attend depuis ${ageDays(d)} j`}</Badge>}
-                  {d.ref && <span style={{ fontSize: 12, color: T.faint, fontFamily: 'ui-monospace, monospace' }}>{d.ref}</span>}
-                  {d.lang && <span style={{ fontSize: 14 }}>{LANG_FLAG[d.lang] || ''}</span>}
-                  <span style={{ marginLeft: 'auto', fontSize: 12, color: T.faint }}>{ago(d.created_at)}</span>
-                </div>
-                <div style={{ fontSize: 15.5, fontWeight: 560, color: T.text, lineHeight: 1.35, letterSpacing: '-0.01em', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{d.title}</div>
-                <div onClick={boss ? () => setInfo(d) : undefined} role={boss ? 'button' : undefined} tabIndex={boss ? 0 : undefined} aria-label={boss ? `Tout savoir sur ${d.client_name || 'ce client'}` : undefined} onKeyDown={boss ? e => { if (e.key === 'Enter') setInfo(d); } : undefined} style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 10, minHeight: 44, cursor: boss ? 'pointer' : undefined }}>
-                  <Avatar {...(/^\+?[\d\s.()-]+$/.test(d.client_name || 'C') ? { icon: '👤' } : { name: d.client_name || 'Client' })} color={s.color} size={36} />
+                <div onClick={boss ? () => setInfo(d) : undefined} role={boss ? 'button' : undefined} tabIndex={boss ? 0 : undefined} aria-label={boss ? `Tout savoir sur ${d.client_name || 'ce client'}` : undefined} onKeyDown={boss ? e => { if (e.key === 'Enter') setInfo(d); } : undefined}
+                  style={{ display: 'flex', alignItems: 'center', gap: 11, cursor: boss ? 'pointer' : undefined }}>
+                  <Avatar {...(/^\+?[\d\s.()-]+$/.test(d.client_name || 'C') ? { icon: s.icon } : { name: d.client_name || 'Client' })} color={s.color} size={40} />
                   <div style={{ minWidth: 0, flex: 1 }}>
-                    <div style={{ fontSize: 14, fontWeight: 600, color: T.text }}>{d.client_name || 'Client'}</div>
-                    <div style={{ fontSize: 13, color: T.muted }}>{[d.client_phone && d.client_phone.replace(/\D/g, '') === (d.client_name ?? '').replace(/\D/g, '') ? '' : d.client_phone || 'pas de téléphone', d.meta?.replace(/\b(\d{4})-(\d\d)-(\d\d)\b/g, '$3/$2/$1')].filter(Boolean).join(' · ')}</div>
+                    <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+                      <span style={{ fontSize: 15.5, fontWeight: 620, letterSpacing: '-0.015em', color: T.text, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.client_name || 'Client'}</span>
+                      <span style={{ marginLeft: 'auto', flexShrink: 0, fontSize: 12.5, color: isTodo(d) && isStale(d) ? T.warn : T.muted, fontWeight: isTodo(d) && isStale(d) ? 600 : 400 }}>{isTodo(d) && isStale(d) ? `attend depuis ${ageDays(d)} j` : ago(d.created_at)}</span>
+                    </div>
+                    <div style={{ fontSize: 13, color: T.muted, marginTop: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{[s.label, d.meta?.replace(/\b(\d{4})-(\d\d)-(\d\d)\b/g, '$3/$2/$1'), LANG_FLAG[d.lang ?? ''] ?? '', d.client_phone && d.client_phone.replace(/\D/g, '') !== (d.client_name ?? '').replace(/\D/g, '') ? d.client_phone : '', d.ref].filter(Boolean).join(' · ')}</div>
                   </div>
-                  {boss && <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 13.5, fontWeight: 600, color: T.accent }}>Tout savoir<Icon name="chevronRight" size={16} /></span>}
+                  {boss && <span style={{ color: T.faint, display: 'flex' }}><Icon name="chevronRight" size={18} /></span>}
                 </div>
+                <div style={{ fontSize: 15, fontWeight: 500, color: T.text, lineHeight: 1.4, marginTop: 12, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere' }}>{d.title}</div>
+                {(d.facts?.dates || d.facts?.age || d.facts?.never || (d.wait && d.wait !== 'nouveau')) && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
+                  {d.wait === 'reecrit' && <Badge color={T.warn}>Il t'a réécrit</Badge>}
+                  {d.wait === 'promis' && <Badge color={T.warn}>Tu lui as promis une réponse</Badge>}
+                  {d.facts?.dates && <Badge color={T.accent}>{`📅 ${d.facts.dates}`}</Badge>}
+                  {!!d.facts?.age && <Badge color={T.muted}>{`${d.facts.age} ans`}</Badge>}
+                  {d.facts?.never && isClosed(d) && <Badge color={T.bad}>Jamais répondu</Badge>}
+                </div>}
 
                 {(d.source === 'whatsapp' || d.source === 'tiktok') && d.fields?.text && d.fields.text.split('\n').some(l => l.trim() && l.trim() !== d.title.trim()) && (
                   <div style={{ marginTop: 10, padding: '10px 12px', borderRadius: 12, background: 'rgba(var(--dz-ink-rgb),0.04)', fontSize: 13.5, color: T.muted, lineHeight: 1.4, whiteSpace: 'pre-wrap', maxHeight: 140, overflow: 'auto' }}>{d.fields.text.split('\n').filter((l, i, a) => a.indexOf(l) === i).join('\n')}</div>
@@ -333,7 +340,7 @@ export default function DemandesScreen() {
                   </div>
                 )}
                 {d.status === 'CANCELLED' && <div style={{ marginTop: 10 }}><Badge color={T.bad}>Annulée</Badge></div>}
-                {!flow && d.status && d.status !== 'CANCELLED' && <div style={{ marginTop: 10 }}><Badge color={d.status === 'conclu' ? T.ok : d.status === 'perdu' ? T.bad : T.faint}>{({ new: 'Nouveau', nouveau: 'Nouveau', contacte: 'Contacté', contacté: 'Contacté', conclu: 'Conclu', perdu: 'Perdu', refusé: 'Refusé (âge)', 'sans suite': 'Sans suite', PENDING: 'En attente' } as Record<string, string>)[d.status] ?? d.status}</Badge></div>}
+                {!flow && isClosed(d) && d.status !== 'CANCELLED' && !d.facts?.never && <div style={{ marginTop: 10 }}><Badge color={d.status === 'conclu' ? T.ok : d.status === 'perdu' ? T.bad : T.faint}>{({ new: 'Nouveau', nouveau: 'Nouveau', contacte: 'Contacté', contacté: 'Contacté', conclu: 'Conclu', perdu: 'Perdu', refusé: 'Refusé (âge)', 'sans suite': 'Sans suite', PENDING: 'En attente' } as Record<string, string>)[d.status ?? ''] ?? d.status}</Badge></div>}
               </div>
 
               {/* Actions */}
@@ -373,6 +380,8 @@ export default function DemandesScreen() {
           );
         })}
       </div>
+      {shown.length > more && <div style={{ marginTop: 12 }}><Btn variant="ghost" onClick={() => setMore(n => n + 30)} style={{ width: '100%' }}>{`Voir plus (${shown.length - more})`}</Btn></div>}
+      {(seen.wa || seen.tt) && <div style={{ textAlign: 'center', fontSize: 12.5, color: T.muted, margin: '16px 0 4px', lineHeight: 1.5 }}>{[seen.wa && `WhatsApp vérifié ${ago(seen.wa)}, archives comprises`, seen.tt && `TikTok ${ago(seen.tt)}`].filter(Boolean).join(' · ')}</div>}
 
       {ttReply && (
         <Sheet title={`Répondre à ${ttReply.d.client_name || 'client'}`} subtitle={ttReply.d.source === 'whatsapp' ? 'Envoyé avec le WhatsApp de FIK' : 'Message privé TikTok — envoyé par le PC cloud'} onClose={() => setTtReply(null)}
