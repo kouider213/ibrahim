@@ -1,3 +1,11 @@
+## 31/12/2026 (7) — Clients : une location évidente n'est plus demandée
+- **« Une voiture pour 18h »** (ou maintenant, vendredi, à l'aéroport, vacances, séjour, à pied, prix par jour) = location, dans toutes les langues : plus de « louer, acheter ou importer ? ». Reste posée quand ce n'est pas clair (`client-signals.ts`, WhatsApp et TikTok).
+- **Faux vendeurs** : « vendredi » contenait « vendre », « peu importe » et « important » contenaient « import », « j'ai vu votre publicité » = démarcheur. Ces clients ne recevaient pas la bonne réponse.
+- **Dates** : « pour 18h » puis « je rends le 6 janvier », « vendredi pour une semaine », « jusqu'à lundi », arabe compris : la date de retour n'est plus redemandée.
+- **Relance** : « Aucune dispo ? » alors qu'il manque l'âge = réponse tout de suite, une fois, sans promettre.
+- **Refus d'âge** : « même avec une caution ? » reçoit une réponse polie.
+- **Tests** : `location-evidente`.
+
 ## 31/12/2026 (6) — Plus aucune demande oubliée, page Demandes refaite (app v480)
 - **Messages perdus** : un message arrivé pendant un redémarrage du serveur était jeté (`agent.py`). Il est gardé et renvoyé (6 h, 200 max).
 - **`wa-sweep.ts`** : toutes les 15 min, toutes les discussions WhatsApp de 21 jours, archives comprises, comparées à DEMANDES. Oubliée = ajoutée et dite sur Telegram. Réponse faite depuis le téléphone = passe en suivi toute seule.

@@ -47,20 +47,32 @@ const RANGE = [
   new RegExp(`\\d{1,2}\\s*(?:${AR_MONTH})?\\s*(?:حتي|الي|إلي|لـ?)\\s*\\d{1,2}`),
   new RegExp(`(?:aujourd.?hui|demain|today|tomorrow|${DAY})\\s*(?:soir|matin)?\\s*${TO}\\s*(?:le\\s+)?(?:${DAY}|demain|\\d{1,2}(?!\\s*h))`, 'i'),
 ];
-const LENGTH = /(?<!\d)\d{1,2}\s*(?:jours?|jrs?|j\b|nuits?|semaines?|mois|days?|nights?|weeks?|d[ií]as?|semanas?|tage?|wochen?|dagen|weken|giorni|settiman\w+|yamat|ayam|iyam|أيام|ايام|يوم)|\b(?:une|1|la)\s+semaine\b|\bun mois\b|\bsimana\b|week-?end|سمانة|أسبوع/i;
-const SOON = new RegExp(`demain|aujourd.?hui|ce\\s+(?:week|soir|${DAY})|\\b(?:today|tomorrow|ghodwa|ghedwa)\\b|غدوة|اليوم`, 'i');
+const LENGTH = /(?<!\d)\d{1,2}\s*(?:jours?|jrs?|j\b|nuits?|semaines?|mois|days?|nights?|weeks?|d[ií]as?|semanas?|tage?|wochen?|dagen|weken|giorni|settiman\w+|yamat|ayam|iyam|أيام|ايام|يوم)|\b(?:une|1|la)\s+semaine\b|\bun mois\b|\bsimana\b|\b(?:a|one|two|three)\s+(?:weeks?|months?)\b|\b(?:una|dos|tres)\s+semanas?\b|\b(?:deux|trois|quatre|cinq|six|sept|huit|neuf|dix|quinze|vingt|(?:une\s+)?(?:dizaine|quinzaine)\s+de)\s+(?:jours?|nuits?|semaines?|mois)\b|week-?end|سمانة|أسبوع/i;
+const SOON = new RegExp(`demain|aujourd.?hui|ce\\s+(?:week|soir|${DAY})|cet(?:te)?\\s+(?:apr[èe]s[- ]?midi|aprem)|\\b(?:today|tonight|tomorrow|ghodwa|ghedwa|ghoudwa|lyoum|elyoum|lyouma|l?3chiya|hoy|ma[ñn]ana|esta (?:tarde|noche))\\b|غدوة|غدا|اليوم|الليلة|العشية`, 'i');
+/** 31/12 : « j'ai besoin d'une voiture pour 18h » recevait « louer, acheter ou importer ? ». Une heure, « maintenant » ou un jour de la semaine = un départ, comme « ce soir ». */
+const NOW = new RegExp(`\\bpour\\s+(?:les\\s+)?(?:[01]?\\d|2[0-3])\\s*(?:h(?![a-zà-ÿ])|heures?\\b|:\\d{2})|\\bpour\\s+(?:midi|maintenant|tout de suite)\\b|\\b(?:pour|voiture|v[ée]hicule|louer|loto|car|coche|d[èe]s|partir de|atterri\\w*|arrive(?:rai|ra|rons|z)?|arrivons)\\s+(?:ce\\s+|le\\s+|[àa]\\s+oran\\s+(?:ce\\s+|le\\s+)?)?${DAY}|\\b(?:for|on|this|next)\\s+${DAY}|\\bfor\\s+\\d{1,2}(?::\\d{2})?\\s*(?:am|pm)\\b|(?:besoin|(?:me|nous)\\s+faut|need|khas\\w*|lazem\\w*|necesit\\w+|خاصن[يا]|لازمن[يا])[^.!?؟\\n]{0,45}(?:maintenant|tout de suite|imm[ée]diat\\w*|\\bnow\\b|\\bahora\\b|\\bdo?u?rk[ao]?\\b|\\bdrou?k\\b|ضرك|درك|دروك)`, 'i');
+/** « pour 24h », « 48 heures » = une durée, pas une heure. */
+const hoursToDays = (t: string): string => t.replace(/(?<!\d)(24|48|72|96)\s*(?:h(?![a-zà-ÿ\d])|heures?\b|hours?\b)/gi, (_m, h: string) => `${Number(h) / 24} jours`);
 /** Un numéro de téléphone (« 06.12.34.56.78 ») ou un prix ne sont pas des dates. */
 const noPhone = (t: string) => t.replace(/(?:\+|\b00)\d[\d .-]{8,}/g, ' ').replace(/\b0\d(?:[ .-]?\d{2}){4}\b/g, ' ').replace(/(?<!\d)\d+(?:\s*-\s*\d+)?\s*(?:€|euros?|da\b)/gi, ' ');
 
-const BACK = /(?:jusqu.?\s?(?:au|[àa])|hasta|hata|7ata|until|till|حتى|retour|reviens|repars?|repartons|rentre|fin|back|return\w*|leave|leaving|vuelta|regreso|devuelv\w+|r[üu]ck\w*|terug|ritorno|volta)(?![a-zà-ÿ])\D{0,14}(?<!\d)(?:[12]?\d|3[01])(?!\d|[ .]?\d{3}|\s*(?:h\b|:|€|eur|ans|personnes|valises|places))/i;   // 29/12 : « du 15 février au 25 » puis « 41 ans » à la ligne : l'âge n'efface plus la date de retour
+const BACK = /(?:jusqu.?\s?(?:au|[àa])|hasta|hata|7ata|7atta|7ta|until|till|حتي|حتى|retour|rends?|rendrai|rendons|rendre|restitu\w*|reviens|repars?|repartons|rentre|fin|back|return\w*|leave|leaving|vuelta|regreso|devuelv\w+|r[üu]ck\w*|terug|ritorno|volta)(?![a-zà-ÿ])\D{0,14}(?<!\d)(?:[12]?\d|3[01])(?!\d|[ .]?\d{3}|\s*(?:h\b|:|€|eur|ans|personnes|valises|places))/i;   // 29/12 : « du 15 février au 25 » puis « 41 ans » à la ligne : l'âge n'efface plus la date de retour
 const n0 = (t: string): number => ONE.flatMap(r => [...t.matchAll(r)]).length;
+const BACK_DAY = new RegExp(`(?:jusqu.?\\s?(?:au|[àa])|hasta|hata|7at?ta|until|till|حتي|retour|rends?|rendrai|rendre|rentre|back|return\\w*|vuelta|devuelv\\w+)\\s+(?:(?:le|la|el|l|on|voiture|ce)\\s+){0,3}(?:${DAY}|demain|tomorrow|ghodwa|غدوة)`, 'i');
+const leaves = (t: string): boolean => SOON.test(t) || NOW.test(t);
 export function dateState(raw: string): 'none' | 'start' | 'full' {
-  const t = noPhone(digits(raw)).replace(/ى/g, 'ي').replace(/(?<![\d.\/])(\d{1,2})\.(?=\s+[a-zà-ÿ])/gi, '$1').replace(/(?<!\d)\d{1,2}\s*h(?:\d{2})?\b(?:\s*(?:[àa]|-)\s*\d{1,2}\s*h(?:\d{2})?)?/gi, ' ');
+  const src = hoursToDays(noPhone(digits(raw))), t = src.replace(/ى/g, 'ي').replace(/(?<![\d.\/])(\d{1,2})\.(?=\s+[a-zà-ÿ])/gi, '$1').replace(/(?<!\d)\d{1,2}\s*h(?:\d{2})?\b(?:\s*(?:[àa]|-)\s*\d{1,2}\s*h(?:\d{2})?)?/gi, ' ');
   if (RANGE.some(r => r.test(t))) return 'full';
-  if (BACK.test(t) && (n0(t) >= 1)) return 'full';   // « j'arrive le 14 janvier, retour le 25 »
+  const soon = SOON.test(t) || NOW.test(src);
+  if (BACK.test(t) && (n0(t) >= 1 || soon)) return 'full';   // « j'arrive le 14 janvier, retour le 25 »
   const n = new Set(ONE.flatMap(r => [...t.matchAll(r)].map(m => m[0].replace(/\s+/g, '').toLowerCase()))).size;
   if (n >= 2) return 'full';
-  if (n === 1 || SOON.test(t)) return LENGTH.test(t) ? 'full' : 'start';
+  // 31/12 : « pour 18h » puis « je rends dimanche », ou juste « le 6 janvier » en réponse → on a le départ ET le retour
+  const back = BACK_DAY.exec(t);
+  if (back && (n === 1 || leaves(src.replace(back[0], ' ')))) return 'full';
+  const l = src.split('\n'), go = l.findIndex(x => leaves(x) && n0(x) === 0);
+  if (go >= 0 && l.slice(go + 1).some(x => n0(x) === 1 && !leaves(x))) return 'full';
+  if (n === 1 || soon) return LENGTH.test(t) ? 'full' : 'start';
   return 'none';
 }
 export const hasDates = (raw: string): boolean => dateState(raw) !== 'none';
@@ -96,11 +108,15 @@ export function isDelicate(text: string): boolean {
   return /urgence|urgent/i.test(text) && !(isBookingRequest(text) || /voiture|v[ée]hicule|tomobil|\bloto\b/i.test(text));
 }
 /** Il veut acheter, vendre, importer, ou c'est un vendeur → jamais « vos dates et l'âge du conducteur ». */
-const NOT_RENTAL = /\bachet|\bachat|\b[àa] vendre|\bvendre|\bvous vendez|\bvente\b|\bimport|\bexport|\bour company|\bsupplier|\bmanufactur|\bfactory|\bwe sell|\bsell cars|\bpartenaire|\bpublicit[ée]|\br[ée]f[ée]rencement|شراء|نشري|للبيع/i;
+const NOT_RENTAL = /\bachet|\bachat|\b[àa] vendre\b|\bvendre\b|\bvous vendez|\bvente\b|\bimport(?!an|e\b)|\bj['’ ]?importe\b|\bexport|\bour company|\bsupplier|\bmanufactur|\bfactory|\bwe sell|\bsell cars|\bpartenaire|\br[ée]f[ée]rencement|شراء|نشري|للبيع/i;
 /** 28/12 : « nhab nejbed tomobile men frança » (ramener une voiture de France) recevait « vos dates et l'âge du conducteur » → les mêmes sujets que le cerveau. */
-export const notRental = (text: string): boolean => {
+/** On nous vend de la publicité. « J'ai vu votre publicité, je veux louer » = un client. */
+const ADS = /\bpublicit[ée]/i, SAW_AD = /\b(?:vu|vois|voir|tomb[ée]|suite|gr[âa]ce|depuis|via|regard[ée])\b[^.!?\n]{0,30}\bpublicit[ée]/i;
+export const notRental = (raw: string): boolean => {
+  const text = raw.replace(/\b(?:peu\s+(?:m['’])?|n['’ ]?)importe\b/gi, ' ');   // 31/12 : « peu importe la voiture »
+  if (ADS.test(text) && !SAW_AD.test(text)) return true;
   if (NOT_RENTAL.test(text)) return true;
-  const t = topicsOf(text);
+  const t = topicsOf(text).filter(k => k !== 'pack' || !CAR.test(text) || /\bpacks?\b|appart|logement|villa|h[ôo]tel|jet ?ski/i.test(text));   // « une voiture pour mon séjour » n'est pas un pack
   return !t.includes('location') && t.some(k => ['import', 'ccr', 'vendre', 'proprio', 'pack', 'achat', 'mariage', 'entreprise'].includes(k) || (k === 'immo' && !/voiture|v[ée]hicule|tomobil|\bloto\b|سيارة|لوطو|\bcars?\b/i.test(text)));
 };
 /** 29/12 : de quoi parle-t-il MAINTENANT ? Un acheteur de 29 ans recevait le refus « 35 ans minimum », qui ne vaut que pour louer une voiture.
@@ -115,13 +131,22 @@ export function talkTopic(messages: string[]): 'location' | 'service' | null {
   }
   return now;
 }
-const CAR = /voiture|v[ée]hicule|tomobil|\bloto\b|سيارة|لوطو|\bcars?\b|\bcoches?\b/i;
+const CAR = /voiture|v[ée]hicules?|\bvehicles?\b|veh[ií]culos?|\bt[ou]n?m?obil\w*|\bloto\b|\bs[ai]yara\b|سيارة|لوطو|طوموبيل|طونوبيل|\bcars?\b|\bcoches?\b/i;
 /** 29/12 Kouider : « un nouveau client, il ne doit pas proposer directement la location ; si le client dit que c'est pour la location, là il en parle ».
  * Vrai seulement si la location est DITE (louer, réserver, dispo, caution, par jour…) ou évidente (des dates, l'âge du conducteur). « Je cherche une voiture » ou « combien ? » = on demande. */
 const RENTAL = /r[ée]serv|\br[ée]sa\b|\bdispos?\b|disponib|availab|\bbook(?:ing)?\b|\bcaution\b|\bkilom[ée]trage|si[èe]ge b[ée]b[ée]|\brent(?:al|als|ing)?\b|alquil|\bmiet\w*|\bhuren\b|noleggi|\baffitt|\balug\w+|kirala|wynaj|аренд|\bn?[ae]?kri(?:w|t|na)?\b|\btekri|\bl?e?kra(?:ya)?\b|\bpar jour\b|\/\s?jour|كرا|نكر|تكر|حجز/i;
-const wantsRent = (text: string): boolean => !notRental(text) && (RENTAL.test(text) || topicsOf(text).includes('location') || hasDates(text) || clientAge(text) !== null || (LENGTH.test(text) && CAR.test(text)));
+/** 31/12 Kouider : « il demande une voiture pour 18h, logiquement c'est une location, il ne doit pas poser la question ».
+ * Une voiture + un usage de passage (une heure, l'aéroport, des vacances, un séjour, « à pied », un prix par jour…) = il loue. On n'achète pas une voiture pour 18h. */
+const STAY = new RegExp(`(?:pour|vers|d[èe]s|[àa])\\s+(?:les\\s+)?(?:[01]?\\d|2[0-3])\\s*(?:h(?![a-zà-ÿ])|heures?\\b)|\\b(?:at|by|for)\\s+\\d{1,2}(?::\\d{2})?\\s*(?:am|pm)\\b|maintenant|tout de suite|imm[ée]diatement|\\burgen|\\bnow\\b|\\basap\\b|\\bahora\\b|\\bdo?u?rk[ao]\\b|\\bdrou?k\\b|ضرك|درك|دروك|\\b${DAY}\\b|week-?end|semaine|next week|semana|vacances|cong[ée]s|holidays?|vacaciones|\\b[3l]?o?3?otla\\b|عطلة|s[ée]jour|\\bstay\\b|estancia|cet (?:[ée]t[ée]|hiver|automne)|ce (?:printemps|mois)|this (?:summer|month)|este (?:verano|mes)|ramadan|\\ba[ïi]d\\b|رمضان|العيد|a[ée]roport|airport|aeropuerto|\\bmatar\\b|مطار|atterri|\\bmon vol\\b|\\bmy flight|\\bmi vuelo|j['’ ]?arrive|on arrive|nous arrivons|(?:i|we)(?:['’]ll| will)? (?:arrive|land)|\\bllego\\b|\\bllegamos\\b|[àa] pied|me d[ée]placer|nous d[ée]placer|mes d[ée]placements|quelques jours|few days|unos d[ií]as|(?:la|par|une) journ[ée]e|\\b(?:en|in|f[i]?)\\s+${MON}\\b|jusqu['’ ]?(?:au|[àa])\\b|r[ée]cup[ée]rer (?:une|la|le)|\\bvisite\\w* (?:la |ma )?famille`, 'i');
+const PER_DAY = /(?<![\d.,])(?:1\d|[2-9]\d|1\d\d)\s*(?:€|euros?|eur\b)(?!\s*\d)/i;
+/** …sauf s'il parle d'en posséder une : budget, neuve, année du modèle, gros prix, livrée d'Europe. */
+const OWN = /\bneu(?:f|ve)s?\b|occasion|budget|\b(?:20[01]\d|202[0-6])\b(?!\s*$)|\d[\d .]{3,}\s*(?:€|eur|da\b)|\d\s*(?:millions?|briques?|k€)|moins de \d+ ans|carte grise|[àa] mon nom|garantie constructeur|z[ée]ro km|0 ?km/i;
+const passing = (text: string): boolean => (CAR.test(text) || CAR_WORD.test(text)) && !OWN.test(text) && (STAY.test(text) || PER_DAY.test(text));
+/** « je vous rappelle ce soir » n'est pas une demande de location : sans voiture ni mot de location, il faut une vraie date. */
+const realDates = (text: string): boolean => hasDates(text) && (CAR.test(text) || dateState(text) === 'full' || n0(digits(noPhone(text))) > 0);
+const wantsRent = (text: string): boolean => !notRental(text) && (RENTAL.test(text) || topicsOf(text).includes('location') || realDates(text) || clientAge(text) !== null || (LENGTH.test(hoursToDays(text)) && CAR.test(text)) || passing(text));
 /** 29/12 Kouider : « c'est pour louer, mais ça peut être une voiture, un appartement ou autre » → on parle de dates et d'âge du conducteur seulement si c'est bien une voiture. */
-const FOR_CAR = /voit\w*|\bcaution\b|kilom|si[èe]ge|conduc|conduire|permis|v[ée]hicul|\bautos?\b|\b[2-4]\d ans\b|automatique|bo[iî]te|\bsuv\b|citadine|\bjvx\b|\bcoches?\b|\bcarros?\b|\bmacchina|\bwagen|\bautos?\b|tomob\w*|\blotos?\b|طوموبيل|لوطو|سيار|كروسة/i;
+const FOR_CAR = /voit\w*|\bvehicles?\b|veh[ií]culo|\bt[ou]n?m?obil\w*|\bs[ai]yara\b|\bjumpy\b|\bcaution\b|kilom|si[èe]ge|conduc|conduire|permis|v[ée]hicul|\bautos?\b|\b[2-4]\d ans\b|automatique|bo[iî]te|\bsuv\b|citadine|\bjvx\b|\bcoches?\b|\bcarros?\b|\bmacchina|\bwagen|\bautos?\b|tomob\w*|\blotos?\b|طوموبيل|لوطو|سيار|كروسة/i;
 export const aboutCar = (t: string): boolean => CAR.test(t) || CAR_WORD.test(t) || FOR_CAR.test(t) || clientAge(t) !== null;
 export const rentalAsked = (text: string): boolean => wantsRent(text) && aboutCar(text);
 /** Ce qu'il faut lui demander : 'rent' (louer, mais quoi ?), 'car' (une voiture, mais pour quoi ?), 'price' (un prix, de quoi ?), 'hello'. null = c'est clair. */
