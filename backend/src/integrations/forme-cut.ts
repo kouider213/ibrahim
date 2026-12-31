@@ -326,7 +326,9 @@ export async function formeSnapshot(): Promise<string> {
   })().catch(() => '');
   // 19/11 : ses RÈGLES SPORT (« plus de jambes sauf si je demande ») — vues par tous les cerveaux.
   const rulesLine = await import('./sport-coach.js').then(m => m.readSportRules()).then(r => r.length
-    ? ` RÈGLES SPORT DONNÉES PAR KOUIDER (OBLIGATOIRES : ne propose, ne programme, ne conseille JAMAIS l'inverse ; seule exception = il le demande lui-même dans son message) : ${r.map(x => `« ${x.text} »`).join(' · ')}.` : '').catch(() => '');
+    ? ` RÈGLES SPORT DONNÉES PAR KOUIDER (OBLIGATOIRES : ne propose, ne programme, ne conseille JAMAIS l'inverse ; seule exception = il le demande lui-même dans son message) : ${r.map(x => `« ${x.text} »`).join(' · ')}.` : '').catch(() => '')
+    + await import('./sport-coach.js').then(m => m.legPlanText()).then(t => t ? ` JAMBES : ${t}` : '').catch(() => '')
+    + await import('./forme-menu.js').then(m => m.menuLine()).then(t => t ? ` ${t}` : '').catch(() => '');
   const fl = c?.weight.goalKg ?? (await getFormeProfile('kouider').catch(() => null))?.targetKg;
   const rule = fl ? ` RÈGLE DE POIDS (décidée par Kouider) : ${fl} kg est son MINIMUM et sa cible — ne lui conseille JAMAIS de descendre dessous ni de « perdre encore ». Son but est la forme du corps : ventre plat, abdos visibles, gros bras, pecs. Arrivé à ${fl} kg : maintien des calories, protéines hautes, charges qui montent.` : '';
   // 01/12 « assez de cardio et d'abdos ? » → réponse inventée (« séance CORE & MOBILITÉ », « 20 min de cardio après chaque séance »).

@@ -6,6 +6,7 @@
 const I: Array<[RegExp, string[]]> = [
   // Corps, repas, sport
   [/\b(mang\w*|bouff\w*|graille\w*|sandwich|tacos|pizza|repas|dejeun\w*|dine\w*|diner|gouter|calories?|kcal|proteines?|shaker|whey|creatine|grignot\w*)\b/, ['forme']],
+  [/\b(menus?|recettes?|courses|cuisin\w*|a manger)\b/, ['forme', 'boite_a_outils']],
   [/\b(dormi\w*|dodo|sommeil|sieste|couche[rz]?|insomni\w*|nuit)\b/, ['sommeil', 'sante']],
   [/\b(pas aujourd|mes pas|montre|cardiaque|recuperation|vfc)\b/, ['sante']],
   [/\b(peau (en trop|qui pend|relach\w*|molle|flasque|du ventre|des pecs?|des abdos)|ma peau|pli (du|de|des)|exces de peau)\b/, ['forme']],

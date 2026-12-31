@@ -219,7 +219,7 @@ export async function buildWeekPlan(send = true): Promise<string> {
     v.of ? `Ses objectifs de cette semaine : ${v.met}/${v.of} tenus.\n${v.lines.join('\n')}` : 'Première semaine du programme : pas encore d\'objectifs à comparer.',
     `Objectifs de la semaine prochaine (déjà fixés, ne les change pas) :\n${targets.map(t => `- ${t.label} : ${t.dir === 'min' ? 'au moins' : 'au plus'} ${show(t, t.target)}`).join('\n')}`,
     week,
-    `Règles fixes : sa famille (sa femme et son fils Ibrahim, 1 an et demi) passe avant tout ; au travail il n'a JAMAIS de pause ; lundi = pas d'appels ; pas de jambes à la salle (abdos + cardio) sauf s'il le demande ; ${assoc} ; le programme Liberté reste privé ; Dzaryx ne propose jamais d'augmenter les prises.`,
+    `Règles fixes : sa famille (sa femme et son fils Ibrahim, 1 an et demi) passe avant tout ; au travail il n'a JAMAIS de pause ; lundi = pas d'appels ; jambes 1 fois par semaine seulement, le jour que le programme a choisi (jamais une 5e séance) ; ${assoc} ; le programme Liberté reste privé ; Dzaryx ne propose jamais d'augmenter les prises.`,
     `Écris en français très simple, tutoiement, sans jargon, sans citation. ${f.lib ? '' : 'Ne parle pas du programme Liberté : il est terminé. '}Pour chaque partie, 2 actions CONCRÈTES maximum, chacune avec un JOUR précis où il est libre et pourquoi (le chiffre de cette semaine qui la justifie). Parties, dans cet ordre, avec ces titres exacts :`,
     `${f.lib ? '🕊️ LIBERTÉ\n' : ''}💪 SANTÉ & FORME\n💼 BUSINESS FIK\n👨‍👩‍👦 FAMILLE\n💰 ARGENT`,
     `Termine par une ligne « 🎯 LA chose de la semaine : … » = l'action qui changera le plus de choses. N'invente aucun chiffre. 1500 caractères maximum.`,

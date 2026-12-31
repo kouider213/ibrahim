@@ -484,7 +484,7 @@ function Hud() {
       </div>
       <div style={{ display: 'flex', gap: 8 }}>
         <Btn variant={on ? 'danger' : 'primary'} onClick={() => (on ? stop() : void start())} style={{ flex: 1, minHeight: 52, fontSize: 15 }}>{on ? '⏹ Couper le HUD' : '🕶️ Activer le HUD'}</Btn>
-        <Btn onClick={() => setVoice(v => !v)} style={{ minHeight: 52 }}>{voice ? '🔊' : '🔇'}</Btn>
+        <Btn onClick={() => setVoice(v => !v)} style={{ minHeight: 52 }}><span role="img" aria-label={voice ? 'Couper la voix' : 'Activer la voix'}>{voice ? '🔊' : '🔇'}</span></Btn>
       </div>
       {err && <div style={{ color: T.bad, fontSize: 13 }}>{err}</div>}
     </div>

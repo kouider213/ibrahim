@@ -40,6 +40,7 @@ export function weekSets(sessions: Array<{ exercises: ProgramExercise[] }>, zone
 }
 
 export interface SkinStatus {
+  equilibre: import('./forme-equilibre.js').Equilibre | null;
   mode: boolean; sessions: Array<{ label: string; fills: Array<{ name: string; sets: number; reps: string; zone: string; skin: boolean }> }>; volume: Array<{ label: string; sets: number; ok: boolean }>;
   works: Array<{ ok: boolean; title: string; text: string }>;
   zones: Array<{ id: SkinZone; label: string; where: string; last: Pinch | null; first: Pinch | null; kind: string | null; advice: string | null; points: Pinch[]; exercises: Array<{ name: string; sets: number | string; reps: string; session: string; best: string | null }> }>;
@@ -71,7 +72,7 @@ const VEINS = [
 ];
 export async function skinStatus(): Promise<SkinStatus> {
   const today = localNow().date;
-  const [s, cut, plan] = await Promise.all([read(), import('./forme-cut.js').then(m => m.cutStatus('kouider')).catch(() => null), programForSkin().catch(() => ({ on: false, sessions: [] as Array<{ label: string; exercises: ProgramExercise[] }> }))]);
+  const [s, cut, plan, eq] = await Promise.all([read(), import('./forme-cut.js').then(m => m.cutStatus('kouider')).catch(() => null), programForSkin().catch(() => ({ on: false, sessions: [] as Array<{ label: string; exercises: ProgramExercise[] }> })), import('./forme-equilibre.js').then(m => m.equilibreView()).catch(() => null)]);
   const best = (name: string) => { const l = cut?.allLifts.find(x => { const g = exerciseGroup(name); return x.name.toLowerCase() === name.toLowerCase() || (g != null && g === exerciseGroup(x.name)); }); return l?.kg ? `${n1(l.kg)} kg × ${l.reps ?? '?'}` : null; };
   const all = plan.sessions.flatMap(x => x.exercises.map(e => ({ name: e.name, sets: e.sets ?? 3, reps: String(e.reps), session: x.label.split(' · ')[0]!, best: best(e.name) })));
   // les abdos sont ajoutés automatiquement à chaque séance (réserve « compléments ») : ils ne sont pas toujours écrits dans le programme
@@ -85,7 +86,7 @@ export async function skinStatus(): Promise<SkinStatus> {
   const lastDate = s.pinch.map(p => p.date).sort().pop(), cur = cut?.weight.current ?? null, goal = cut?.weight.goalKg ?? null, reached = cur != null && goal != null && cur <= goal + 0.3;
   const protein = cut?.parts.find(p => /prot/i.test(p.k)), sleep = cut?.parts.find(p => /sommeil|sleep|dormi|nuit/i.test(p.k + p.hint)), mine = s.care[today] ?? [], pct = cut?.weight.ratePct ?? null;
   return {
-    mode: plan.on,
+    mode: plan.on, equilibre: eq,
     sessions: plan.sessions.map(x => ({ label: x.label, fills: x.exercises.filter(e => !e.optional || e.skin).flatMap(e => { const z = SKIN_ZONES.find(q => !['flancs', 'basdos'].includes(q.id) && q.muscle?.test(e.name) && !(q.id === 'ventre' && /relev[ée]s/i.test(e.name))); return z ? [{ name: e.name, sets: Number(e.sets) || 3, reps: String(e.reps), zone: z.label, skin: !!e.skin }] : []; }) })),
     volume: ([['Pecs', 'pecs'], ['Côtés du dos', 'cotes'], ['Milieu du dos', 'basdos'], ['Abdos', 'ventre'], ['Arrière des bras', 'bras']] as const).map(([label, id]) => { const n = weekSets(plan.sessions, id); return { label, sets: n, ok: n >= 10 }; }),
     works: WORKS, veins: { now: veinStage(cut?.fat?.pct ?? cut?.compo?.last?.fat ?? null), tips: VEINS },
@@ -128,6 +129,7 @@ export async function skinText(): Promise<string> {
     done.length ? `Ses plis : ${done.map(z => `${z.label} ${n1(z.last!.mm)} mm (${z.kind})`).join(' · ')}.` : 'Aucun pli mesuré : propose le test du pli (7 zones, 3 minutes), en mm, à noter dans FORME ou à te dicter (« ventre 14 mm »).',
     `Exercices de SON programme par zone : ${s.zones.filter(z => z.exercises.length).map(z => `${z.label} → ${z.exercises.map(e => `${e.name}${e.best ? ` (${e.best})` : ''}`).join(', ')}`).join(' ; ')}. Ne propose jamais d'exercice au sol ni de 5e séance.`,
     `Séances adaptées (mode peau) : ${s.mode ? 'ACTIF, un abdo chargé par séance, place gardée, il peut le passer sans reproche' : 'coupé'}. Séries par semaine : ${s.volume.map(v => `${v.label} ${v.sets}${v.ok ? '' : ' (vise 10)'}`).join(', ')}.`,
+    s.equilibre ? (await import('./forme-equilibre.js')).equilibreText(s.equilibre) : '',
     `Ce qui marche : ${s.works.filter(w => w.ok).map(w => w.title).join(', ')}. Ce qui ne marche pas : ${s.works.filter(w => !w.ok).map(w => w.title).join(', ')}.`,
     `Veines (il les veut) : ${s.veins.now} ${s.veins.tips.map(t => t.title).join(', ')}.`,
     'Peau qui frotte, rougit ou s’infecte dans un pli → médecin. Toujours gênante après 18 mois de poids stable → avis d’un chirurgien plasticien.'].filter(Boolean).join('\n');

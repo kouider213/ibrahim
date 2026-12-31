@@ -23,6 +23,13 @@ export function rankMemory<T extends { id: string; key: string; value: string; u
 /** Les codes internes (empreinte, « migrated:… ») ne servent à rien au cerveau : ils mangeaient la moitié de la place. */
 export const clean = (key: string): string => /^[0-9a-f]{40,}$|^(migrated|vif|appel_)/.test(key) ? '' : key.replace(/_/g, ' ');
 
+/** 31/12 : « va commencer le sport lundi », dit en octobre, ressortait encore. Un souvenir lié à un moment précis ne vaut que 10 jours après avoir été dit. */
+export function expired(f: { value: string; updated_at: string }, now = Date.now()): boolean {
+  if (!/\b(avant|pour|d[eè]s|jusqu.?[àa]|va \S+( \S+){0,3}|commence\w*( \S+){0,2}) (lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|demain)\b|\b(demain|ce soir|ce matin|cet apr[eè]s-midi|aujourd.hui|cette semaine|ce week-?end|la semaine prochaine|en ce moment)\b/i.test(f.value)) return false;
+  const m = /\(dit le (\d{2})\/(\d{2})\/(\d{4})\)/.exec(f.value), at = m ? Date.parse(`${m[3]}-${m[2]}-${m[1]}T12:00:00Z`) : Date.parse(f.updated_at);
+  return now - at > 10 * 86_400_000;
+}
+
 export interface MemoryContextResult {
   entries:       Array<{ content: string; category: string }>;
   source:        'memory_facts' | 'ibrahim_memory' | 'empty';
@@ -40,7 +47,7 @@ export async function buildMemoryContext(
 
   // ── Primary: memory_facts (L2 Semantic, scored) ───────────────
   try {
-    const facts = await getMemoryFacts({ is_current: true, limit: 200, user_id: userId });
+    const facts = (await getMemoryFacts({ is_current: true, limit: 200, user_id: userId })).filter(f => !expired(f));
 
     if (facts.length > 0) {
       // Proximité de sens (embeddings) en plus des mots-clés — abandonnée après 1,2 s pour ne pas ralentir la réponse

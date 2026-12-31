@@ -143,7 +143,14 @@ async function checkOnce(pos: { lat: number; lng: number }): Promise<void> {
   let changed = false;
   const needShops = all.some(r => !r.done && r.brands?.length && (!r.from || Date.now() >= Date.parse(r.from)));
   const allBrands = [...new Set(all.filter(r => !r.done && r.brands?.length).flatMap(r => r.brands!))];
-  const shops = needShops ? await shopsWhereStopped(pos, allBrands).catch(() => []) : [];
+  // 31/12 : menu de la semaine prêt → en arrivant au supermarché, sa liste de courses arrive sans qu'il la demande
+  const trip = await import('./forme-menu.js').then(m => m.shopTrip()).catch(() => null);
+  const shops = needShops || trip?.wanted ? await shopsWhereStopped(pos, trip?.wanted ? [...new Set([...allBrands, ...SHOPS])] : allBrands).catch(() => []) : [];
+  if (trip?.wanted) {
+    const at = shops.find(x => x.open !== false && km(pos, x) * 1000 <= 220 && matchBrand(x.name, SHOPS));
+    const text = at ? await trip.send().catch(() => null) : null;
+    if (text) await send(`📍 Tu es chez ${at!.name}\n\n${text}`);
+  }
   for (const r of all) {
     if (r.done) continue;
     if (r.brands?.length) {

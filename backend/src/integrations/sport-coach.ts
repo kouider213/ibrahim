@@ -5,6 +5,7 @@ import { knownExerciseId, chosenPhoto, libraryPhoto, loadPhotoIndex } from './ex
 import { listAgendaRange, updateAgendaEvent, deleteAgendaEvent, type AgendaEvent } from './google-calendar.js';
 import { getLocation } from './location.js';
 import { geocode, drive, km } from './departures.js';
+import { LEG_IDS, legBlock, legWhy, pickLegDays, presence, wantsWeeklyLegs } from './forme-legs.js';
 import { comebackOn, comebackText, rampDates, rampFor, rampText, type Comeback } from './forme-comeback.js';
 import { getRoutineConfig, routinePausedReason, routineCalledRecently, localNow, localTs, hm, TZ, setSportTimeMove } from './morning-routine.js';
 import { queueTelegramMessage } from '../notifications/tg-outbox.js';
@@ -135,7 +136,7 @@ const DEMO: Record<string, string> = {
 const DEMO_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises';
 export const demoOf = (id: string): string[] => (DEMO[id] ? [0, 1].map(i => `${DEMO_BASE}/${DEMO[id]}/${i}.jpg`) : []);
 export const videoOf = (name: string) => `https://www.youtube.com/results?search_query=${encodeURIComponent(`${name} exercice technique exécution`)}`;
-export const ALL_EXERCISES = (): Exercise[] => [...Object.values(SESSIONS).flatMap(s => s.exercises), ...Object.values(customMap).flatMap(c => c.exercises)];
+export const ALL_EXERCISES = (): Exercise[] => [...Object.values(SESSIONS).flatMap(s => s.exercises), ...Object.values(customMap).flatMap(c => c.exercises), ...legBlock(9)];
 
 // ── PROGRAMME OFFICIEL de Kouider (demande du 20/10) ─────────────────────────────────────────────────────
 // Par défaut le coach suit le programme ci-dessus. Quand Kouider envoie SES séances (texte, photo du programme de son
@@ -343,7 +344,19 @@ export function parseKgCaps(rules: SportRule[]): KgCap[] {
   }
   return out;
 }
-async function refreshKgCaps(): Promise<void> { kgCaps = parseKgCaps(await readSportRules().catch(() => [])); }
+async function refreshKgCaps(): Promise<void> { const r = await readSportRules().catch(() => []); kgCaps = parseKgCaps(r); legsWeekly = !rulesNoLegs(r) && wantsWeeklyLegs(r); }
+// 31/12 : jambes 1× par semaine, ajoutées à la séance suivie du plus long repos (forme-legs.ts). date → nombre de fois déjà faites.
+let legsWeekly = false;
+let legMap: Record<string, number> = {};
+const legDay = (date?: string): boolean => !!date && legsWeekly && legMap[date] != null && !customMap[date];
+const didLegs = (l: SessionLog): boolean => l.sets.some(x => LEG_IDS.includes(String(x.ex).replace(/~.*$/, '')));
+/** Le jour de jambes prévu et pourquoi (bilan, coach, question « quand est-ce que je fais les jambes ? »). */
+export async function legPlanText(): Promise<string> {
+  const st = await getState();
+  if (!legsWeekly) return '';
+  const today = localNow().date, d = Object.keys(legMap).filter(x => x >= today && !st.skips[x] && legDay(x)).sort()[0];
+  return d ? `${legWhy(d, presence(st.history, today))} Prochaine fois : ${d.slice(8)}/${d.slice(5, 7)}.` : 'Jambes 1 fois par semaine : le jour sera choisi dès que tes prochaines séances sont dans l\'agenda.';
+}
 export function capFor(e: { id: string; name: string }): KgCap | undefined {
   const hay = capNorm(`${e.name} ${exNamesMap[e.id.replace(/~.*$/, '')] ?? ''} ${e.id.replace(/~.*$/, '')}`).split(/[^a-z0-9]+/).map(w => w.replace(/s$/, ''));
   const en = /lateral raise/.test(capNorm(e.id)) ? ['elevation', 'laterale'] : [];
@@ -356,6 +369,7 @@ async function sportRuleTool(input: Record<string, unknown>): Promise<string> {
   const norm = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   if (op === 'add') {
     if (!text) return '❌ Donne la règle (rule), dans ses mots.';
+    if (/\bjambes?\b/i.test(text)) rules = rules.filter(r => !rulesNoLegs([r]) && !wantsWeeklyLegs([r]));   // 31/12 : la dernière règle sur les jambes remplace l'ancienne
     if (!rules.some(r => norm(r.text) === norm(text))) rules.push({ text, at: new Date().toISOString().slice(0, 10) });
     await kvSet(RULES_KEY, JSON.stringify(rules.slice(-15)));
   } else if (op === 'remove') {
@@ -413,6 +427,7 @@ interface SportState {
   wellAt?: string;                                // 27/12 : jour où il s'est dit guéri → fin de l'épisode malade
   sickDays?: Record<string, 1>;   // 29/12 : jours annulés pour maladie, gardés 180 jours (les annulations, elles, s'effacent après 7)
   sickPast?: Array<{ since: string; until: string }>;   // 29/12 : maladies passées (180 jours), pour la reprise et les bilans
+  legs?: Record<string, number>;                   // 31/12 : jour de jambes de la semaine → combien de fois il les a déjà faites
   undone?: Record<string, number>;                // 07/11 : date → décochée par Kouider dans FORME (« pas faite ») : ni GPS ni montre ne la recochent
 }
 /** 15/12 Kouider : « quand je choisis un truc ici il remplace la séance prévue, sans échec dessus ».
@@ -430,7 +445,7 @@ async function getState(): Promise<SportState> {
   try {
     const s = JSON.parse((await kvGet(STATE_KEY)) ?? '{}') as Partial<SportState>;
     deloadWin = s.deload ?? null;
-    formMap = s.form ?? {}; readComeback(s);
+    formMap = s.form ?? {}; readComeback(s); legMap = s.legs ?? {};
     customMap = JSON.parse((await kvGet(CUSTOM_KEY).catch(() => null)) ?? '{}') as Record<string, CustomSession>;
     try { exNamesMap = JSON.parse((await kvGet('kouider:sport:exnames')) ?? '{}') as Record<string, string>; } catch { /* garde */ }
     // 17/12 : objectif de séances = 3 maximum (le reste = bonus), aussi pour la semaine déjà en cours (elle visait 5)
@@ -631,12 +646,18 @@ const exMinutes = (e: Exercise) => {
   return e.sets * (0.9 + e.rest / 60);
 };
 
+/** Jambes juste avant les abdos / le cardio : le dos et les pecs passent d'abord, frais. */
+function withLegs(list: Exercise[], done: number): Exercise[] {
+  const at = list.findIndex(e => e.muscle === 'abdos' || e.muscle === 'cardio' || e.optional), i = at < 1 ? list.length : at;
+  return [...list.slice(0, i), ...legBlock(done), ...list.slice(i)];
+}
+
 /** Exercices qui tiennent dans le créneau (minutes de vraie séance) ; créneau long → finisher cardio. */
 export function fitSession(type: SessionType, minutes: number, date?: string): { exercises: Exercise[]; finisher?: string; express: boolean; estMin: number; deload: boolean; low: boolean } {
   const deload = inDeload(date), low = lowForm(date);
   if (low) minutes = Math.min(minutes, 45);
   const back = comeback(date); if (back) minutes = Math.min(minutes, back.max + 13);
-  const base: { exercises: Exercise[] } = date && customMap[date] ? { ...SESSIONS[type], exercises: customMap[date]!.exercises } : SESSIONS[type];
+  const base: { exercises: Exercise[] } = date && customMap[date] ? { ...SESSIONS[type], exercises: customMap[date]!.exercises } : legDay(date) && !SESSIONS[type].exercises.some(e => e.muscle === 'jambes') ? { ...SESSIONS[type], exercises: withLegs(SESSIONS[type].exercises, legMap[date!]!) } : SESSIONS[type];
   const cut = Math.min(deload || low ? 0.6 : 1, back?.sets ?? 1);
   // reprise : jamais de fractionné « à fond » avant d'avoir retrouvé 90 % de ses charges
   if (back && back.kg < 0.9) base.exercises = base.exercises.map(e => e.muscle === 'cardio' ? { ...e, name: 'Vélo ou marche, tranquille', sets: 1, reps: `${Math.min(15, Number(/(\d+)\s*min/.exec(e.reps)?.[1] ?? 10))} min`, rest: 0, tip: 'Tu dois pouvoir parler sans être essoufflé.' } : e);
@@ -655,7 +676,7 @@ export function fitSession(type: SessionType, minutes: number, date?: string): {
   const cardio = coreDay ? s.exercises.filter(e => e.muscle === 'cardio') : [];
   // 08/12 : les compléments OPTIONNELS ne réservent plus de place : avant, 2 abdos + 1 curl optionnels faisaient sauter
   // les élévations latérales, le développé épaules et les triceps de sa séance (créneau 65 min). Ils passent s'il reste du temps.
-  const kept = new Set([...bi, ...keepAbs, ...cardio].filter(e => !e.optional || e.skin));
+  const kept = new Set([...bi, ...keepAbs, ...cardio, ...(legDay(date) ? s.exercises.filter(e => e.muscle === 'jambes') : [])].filter(e => !e.optional || e.skin));
   const extra = [...bi, ...keepAbs].filter(e => e.optional && !e.skin);
   const reserve = [...kept].reduce((a, e) => a + exMinutes(e), 0);
   for (const e of s.exercises) {
@@ -674,7 +695,7 @@ export function fitSession(type: SessionType, minutes: number, date?: string): {
   // on décide sur le contenu : pas de finisher le jour abdos/cardio ni s'il y a déjà ≥ 15 min de cardio dans la séance.
   const longCardio = s.exercises.some(e => e.muscle === 'cardio' && Number(/(\d+)\s*min/.exec(String(e.reps))?.[1] ?? 0) >= 15);
   const noFin = programInfo ? coreDay || longCardio : type === 'cardio' || type === 'core';
-  const finisher = !deload && !low && !(back && back.kg < 0.9) && !noFin ? (finMin >= 15 ? `Brûle-graisse : ${finMin} min de cardio zone 2 (vélo, elliptique ou marche inclinée 10 %) — c'est ce qui fait fondre le ventre` : `Brûle-graisse : 10 min de fractionné (30 s fort / 60 s facile au vélo ou rameur)`) : undefined;
+  const finisher = !deload && !low && !legDay(date) && !(back && back.kg < 0.9) && !noFin ? (finMin >= 15 ? `Brûle-graisse : ${finMin} min de cardio zone 2 (vélo, elliptique ou marche inclinée 10 %) — c'est ce qui fait fondre le ventre` : `Brûle-graisse : 10 min de fractionné (30 s fort / 60 s facile au vélo ou rameur)`) : undefined;
   return { exercises: out, finisher, express: out.length < s.exercises.length, estMin: Math.round(used + 13 + (finisher ? finMin : 0)), deload, low };
 }
 
@@ -696,6 +717,7 @@ export function sessionText(type: SessionType, minutes: number, log: SessionLog[
     `🔥 Échauffement : ${s.warmup}`,
     ...lines,
     fit.finisher ? `🏁 ${fit.finisher}` : '',
+    legDay(date) ? '🦵 Jour de jambes de la semaine (le seul) : placé ici pour récupérer avant la séance suivante.' : '',
     compact ? '' : '🧊 Retour au calme : 5 min d\'étirements. Douleur vive au dos = stop.',
     compact ? '' : '📱 Mode séance (séries, repos, charges) : app Dzaryx → SPORT',
   ].filter(Boolean).join('\n');
@@ -739,7 +761,7 @@ export function advancesRotation(st: { overrides: Record<string, SessionType>; s
   return !st.overrides[date] || st.overrides[date] === cur;
 }
 /** Nom réel de la séance d'un jour : celle qu'il a choisie / dictée, sinon celle du programme. */
-const dayLabel = (date: string, type: SessionType): string => customMap[date]?.label ?? SESSIONS[type].label;
+const dayLabel = (date: string, type: SessionType): string => customMap[date]?.label ?? `${SESSIONS[type].label}${legDay(date) ? ' + JAMBES' : ''}`;
 
 /** Donne une séance à chaque créneau sport des 7 prochains jours et l'écrit dans l'agenda (titre + détail). */
 export async function planSportWeek(write = true): Promise<{ slots: Array<PlanSlot & { date: string }>; note: string }> {
@@ -799,11 +821,21 @@ export async function planSportWeek(write = true): Promise<{ slots: Array<PlanSl
     const d = Object.keys(plan).sort().find(x => !fixed[x] && x >= today && x !== sat && !usedNeg.has(x));
     if (t && d) { plan[d]!.type = t; usedNeg.add(d); console.log(`[sport] ${m} pas travaillé depuis 10 j → ${t} le ${d}`); }
   }
+  // 31/12 : le jour de jambes de la semaine, recalculé à chaque plan (séance ratée ou déplacée → il suit). Pas le 1er jour de reprise.
+  legMap = {};
+  if (legsWeekly) {
+    const legLogs = log.filter(didLegs).map(l => l.date).sort(), done = legLogs.length;
+    const pick = pickLegDays({ planned: Object.keys(plan).filter(d => !log.some(l => l.date === d)), history: st.history, today, lastLegs: legLogs.at(-1) ?? null,
+      blocked: Object.keys(plan).filter(d => comeback(d)?.n === 1 || lowForm(d) || !!customMap[d]) });
+    pick.forEach((d, i) => { legMap[d] = done + i; });
+    if (st.legs) for (const [d, n] of Object.entries(st.legs)) if (d <= today && log.some(l => l.date === d)) legMap[d] = n;   // séance faite : gardée telle qu'elle était
+  }
+  st.legs = legMap;
   for (const [date, slot] of Object.entries(plan)) {
     const e = evOf[date]!, type = slot.type, minutes = slot.minutes;
     const lastSeg = (e.summary ?? '').includes(' — ') ? (e.summary ?? '').split(' — ').pop()!.trim() : '';
     const suffix = /salle|gym|fitness/i.test(lastSeg) ? lastSeg : 'salle';   // seul le lieu (« salle de Wemmel ») est gardé, jamais un morceau d'ancien nom de séance
-    const title = `🏋️ ${customMap[date]?.label ?? SESSIONS[type].label}${comeback(date) ? ` (reprise ${comeback(date)!.n}/${comeback(date)!.of})` : inDeload(date) ? ' (allégée)' : lowForm(date) ? ' (courte)' : ''} — ${suffix}`;
+    const title = `🏋️ ${dayLabel(date, type)}${comeback(date) ? ` (reprise ${comeback(date)!.n}/${comeback(date)!.of})` : inDeload(date) ? ' (allégée)' : lowForm(date) ? ' (courte)' : ''} — ${suffix}`;
     slot.title = title;
     if (write && e.id) {
       const base = (e.description ?? '').includes(MARK) ? (e.description ?? '').split(MARK).pop()! : (e.description ?? '');
@@ -2364,7 +2396,7 @@ export async function liveSessionPlan(date: string): Promise<{ type: SessionType
   const type = st.overrides[date] ?? p?.type ?? ROTATION[st.next]!;
   const blocks = c?.blocks ?? [];
   const exercises = fitSession(type, p?.minutes ?? 75, date).exercises.filter(e => !(e.muscle === 'cardio' && blocks.some(b => b.name === e.name)));
-  return { type, label: c?.label ?? SESSIONS[type].label, exercises, before: blocks.filter(b => b.when === 'avant'), after: blocks.filter(b => b.when === 'apres') };
+  return { type, label: dayLabel(date, type), exercises, before: blocks.filter(b => b.when === 'avant'), after: blocks.filter(b => b.when === 'apres') };
 }
 
 /** Ce que Santé a vu ce jour-là comparé à la séance dictée (bloc par bloc). null si rien de dicté ou déjà dit. */

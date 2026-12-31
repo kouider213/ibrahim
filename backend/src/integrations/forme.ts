@@ -10,7 +10,7 @@ import type { PushSubscription } from 'web-push';
 
 // FORME (Kouider 25/10) = depuis le 31/10 son app SPORT uniquement : séances, bibliothèque d'exercices, scanner de machines,
 // photos du corps, poids, et — si le profil l'active — rappel d'un traitement GLP-1 (jamais de conseil de dose).
-// Nutrition, repas et LISTE DE COURSES retirés définitivement le 31/10 (« je n'ai pas besoin de ça »).
+// Menus de la semaine et liste de courses : retirés le 31/10, REMIS le 31/12 à sa demande (forme-menu.ts, Kouider seulement).
 // DEUX PROFILS : Kouider et sa femme (arabe littéraire ou français), chacun son suivi.
 // Dzaryx suit Kouider (formeText → dossier) et ne lit le suivi de sa femme que si ELLE l'a autorisé.
 // Sa femme se connecte avec un lien d'invitation : jeton valable UNIQUEMENT pour /api/forme, aucun accès au business.
@@ -928,7 +928,7 @@ export async function formeText(uid: Uid = 'kouider'): Promise<string> {
   const lastA = [...photos].reverse().find(ph => ph.analysis);
   const lines = [
     uid === 'kouider'
-      ? 'APP FORME (son app SPORT : séances, bibliothèque d\'exercices, scan des machines de la salle, photos du corps — page FORME de l\'app Dzaryx et appli à part). Pas de plans de repas ni de courses ; MAIS depuis le 31/10 soir il y a le COMPTEUR CALORIES (onglet Repas : photo du plat → kcal/protéines, objectif déficit selon sa montre). Outil `forme` pour lire/noter.'
+      ? 'APP FORME (son app SPORT : séances, bibliothèque d\'exercices, scan des machines de la salle, photos du corps — page FORME de l\'app Dzaryx et appli à part). Il y a aussi ses MENUS de la semaine et sa LISTE DE COURSES (onglet Repas, Menus ; actions menu / courses) et le COMPTEUR CALORIES (onglet Repas : photo du plat → kcal/protéines, objectif déficit selon sa montre). Outil `forme` pour lire/noter.'
       : uid === 'ami' ? `SUIVI FORME DE ${who.toUpperCase()} (objectif : ${({ perte: 'perdre du gras', muscle: 'prendre du muscle (prise de masse)', recompo: 'perdre du gras et prendre du muscle' } as Record<string, string>)[p.goal]}) :` : `SUIVI FORME DE ${who.toUpperCase()} (elle a accepté de le partager avec Dzaryx ; reste discret et bienveillant, n'en parle qu'à Kouider ou à elle) :`,
     `Objectif : ${p.goal} · ${weights.length ? `${weights[0]![1].weight} kg au départ → ${weights[weights.length - 1]![1].weight} kg aujourd'hui` : `${p.weightKg} kg`} → visé ${p.targetKg} kg.`,
     p.wegovy.on ? `TRAITEMENT WEGOVY (privé ; jamais de conseil de dose → médecin) : ${p.wegovy.dose ? `dose actuelle ${p.wegovy.dose}, ` : ''}injection le ${['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'][p.wegovy.day]} ${p.wegovy.hour}${inj ? `, prochaine ${inj.inDays === 0 ? "AUJOURD'HUI" : `dans ${inj.inDays} j`} (site conseillé : ${inj.site})` : ''}.` : '',
@@ -1336,6 +1336,11 @@ export async function formeTool(input: Record<string, unknown>): Promise<string>
     if (a === 'supp_taken') { const slot = String(input.slot ?? 'creatine'); await f.takeSupp('kouider', slot, input.on !== false); return `✅ ${slot} ${input.on === false ? 'décoché' : 'coché pris aujourd\'hui'} dans FORME.`; }
     if (!input.slot && !input.brand && !input.label) return (await f.myProducts('kouider')).map(x => `• ${x.slot} : ${x.brand} — ${x.dose} ${x.unit}${x.kind === 'food' ? ` = ${x.kcal} kcal · ${x.p} g P` : ' (complément)'}`).join('\n') || 'Aucun produit.';
     return await f.setMyProduct('kouider', { slot: input.slot as string | undefined, brand: input.brand as string | undefined, label: input.label as string | undefined, dose: Number(input.dose_g ?? input.dose) || undefined, unit: input.unit as string | undefined, kcal: input.kcal as number | undefined, p: input.p as number | undefined, c: input.c as number | undefined, f: input.f as number | undefined, kind: input.product_kind as 'food' | 'supp' | undefined, remove: !!input.remove });
+  }
+  if (a === 'menu' || a === 'courses' || a === 'menu_new' || a === 'menu_change') {   // 31/12 : menus et courses remis à sa demande
+    const M = await import('./forme-menu.js'), date = /^\d{4}-\d{2}-\d{2}$/.test(String(input.date)) ? String(input.date) : null, slot = String(input.slot ?? 'soir') as import('./forme-menu.js').Slot;
+    try { return await M.menuText(a === 'courses' ? { k: 'courses' } : a === 'menu_new' ? { k: 'new' } : a === 'menu_change' ? { k: input.refuse === true ? 'refuse' : 'swap', date: date ?? localNow().date, slot } : date ? { k: 'jour', date } : { k: 'semaine' }); }
+    catch (e) { return `❌ ${e instanceof Error ? e.message : String(e)}`; }
   }
   if (a === 'ramadan') {   // 30/12
     const R = await import('./ramadan.js'), v = await R.ramadanView();

@@ -865,8 +865,8 @@ INTERDIT : lui dire de rentrer chez lui ou de quitter le travail, proposer d'app
 
   // 🎭 Entraînement à la vente + 🛣️ chemin des clients (30/12) : après toutes les commandes (repas, argent, rappels…), donc une partie ouverte ne les bloque jamais
   if (actorUserId === 'kouider' && !sandbox && !imageBase64) {
-    const V = await import('../integrations/vente-coach.js'), C = await import('../integrations/conseiller.js'), B = await import('../integrations/bord.js'), ask = V.parseVente(ownWords), per = B.parseBord(ownWords);
-    const done = await (per ? B.bordText(per) : ask === 'start' ? V.startVente() : ask ? V.venteProgres() : C.parseParcours(ownWords) ? C.parcoursText() : V.venteTurn(ownWords)).catch(e => { console.warn('[vente]', e instanceof Error ? e.message : e); return null; });
+    const V = await import('../integrations/vente-coach.js'), C = await import('../integrations/conseiller.js'), B = await import('../integrations/bord.js'), E = await import('../integrations/etude-voiture.js'), G = await import('../integrations/conge.js'), M = await import('../integrations/forme-menu.js'), menu = M.parseMenu(ownWords), ask = V.parseVente(ownWords), per = B.parseBord(ownWords), etude = E.parseEtude(ownWords), conge = G.parseConge(ownWords);
+    const done = await (etude ? Promise.resolve(E.lancerEtude(etude)) : conge ? G.congeText(conge) : menu ? M.menuText(menu) : per ? B.bordText(per) : ask === 'start' ? V.startVente() : ask ? V.venteProgres() : C.parseParcours(ownWords) ? C.parcoursText() : V.venteTurn(ownWords)).catch(e => { console.warn('[vente]', e instanceof Error ? e.message : e); return null; });
     if (done) {
       _io?.emit(SOCKET_EVENTS.TEXT_COMPLETE, { sessionId, text: done });
       saveConversationTurn(sessionId, 'assistant', done).catch(() => {});

@@ -517,6 +517,11 @@ export async function quickMeal(uid: Uid, o: { preset?: string; from?: { date: s
   return afterMeal(uid, meal, 'later');   // bouton : réponse immédiate
 }
 
+/** Un repas du menu mangé (bouton « Mangé ») : valeurs déjà calculées, aucune IA. */
+export async function logMenuMeal(title: string, items: FoodPart[], slot: MealSlot, date: string): Promise<void> {
+  await storeMeal('kouider', { title, items, confidence: 'moyenne' }, { src: 'texte', note: `menu : ${title}`, slot, date });
+}
+
 /** Avant de manger : « si je mange ça ? » → kcal estimées + verdict + compensation. Rien n'est enregistré. */
 export async function checkFood(text: string): Promise<string> {
   const { ai, jsonOf } = await import('./ai-util.js');

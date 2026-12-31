@@ -573,8 +573,10 @@ export async function jobConscience(): Promise<string> {
   const skips = (await kvJson<{ skips?: Record<string, string> }>('kouider:sport:state', {})).skips ?? {};
   const addD = (n: number) => new Date(Date.parse(`${date}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
   const sick = [-1, 0, 1].some(n => /malade|grippe/i.test(skips[addD(n)] ?? '')) || await import('./sport-coach.js').then(m => m.sickOn(date)).catch(() => false);   // 27/12 : jusqu'à sa guérison
-  const o = jsonOf<{ speak?: boolean; kind?: string; urgency?: number; text?: string; options?: Array<{ label: string; tool?: string; input?: Record<string, unknown> }> }>(await ai(
-    `Tu es LA CONSCIENCE de Dzaryx, l'assistant personnel (style Jarvis) de Kouider. Voici TOUT ce que tu vois maintenant :\n${JSON.stringify(snap, null, 1)}\n\n`
+  // 31/12 : ses souvenirs, sa santé, son cap, ses repas, ses habitudes → lus AVANT de parler (conscience-vue.ts)
+  const V = await import('./conscience-vue.js'), vie = await V.lifeView(snap, sick), seen = JSON.stringify({ ...snap, vie }, null, 1);
+  const o = jsonOf<{ speak?: boolean; kind?: string; urgency?: number; text?: string; preuves?: string[]; options?: Array<{ label: string; tool?: string; input?: Record<string, unknown> }> }>(await ai(
+    `Tu es LA CONSCIENCE de Dzaryx, l'assistant personnel (style Jarvis) de Kouider. Voici TOUT ce que tu vois maintenant :\n${seen}\n\n${V.VUE_RULES}\n`
     + `Goûts appris (type de conseil → score, négatif = il ignore, positif = il apprécie) : ${JSON.stringify(scores)}\n`
     + `Déjà ${todayN}/${MAX_PER_DAY} conseils aujourd'hui.${night ? ' C\'est la NUIT : seulement urgence 3.' : ''}${familyQuiet ? ' Temps en famille du soir : seulement urgence 3.' : ''}\n\n`
     + `Cherche UNE chose qui vaut VRAIMENT la peine d'être dite maintenant, en CROISANT les infos (ex. client qui atterrit + Houari loin ; rendez-vous dans 40 min + 35 min de route ; promesse due aujourd'hui ; décision qui attend depuis longtemps ; santé mauvaise + grosse journée ; il roule vers un lieu alors qu'un truc l'attend ailleurs). `
@@ -592,8 +594,8 @@ export async function jobConscience(): Promise<string> {
     + `PRENDRE DE SES NOUVELLES (tu es son bras droit, comme un frère) : une fois par jour maximum, s'il est libre (pas au travail, pas la nuit, pas le temps famille du soir) et que heures_sans_message_de_kouider ≥ 5, demande-lui simplement comment ça va, en lien avec SA vraie journée (sa séance, son travail, sa fatigue, un client, Ibrahim…) et propose ton aide pour une chose précise (kind "nouvelles", urgency 2). Jamais d'humeur affirmée, jamais de note, jamais les médicaments. `
     + (sick ? `IL EST MALADE (grippe / malade, il l'a dit) : AUCUN conseil business, aucun « tu as de l'énergie », aucun « ça va ? » générique, rien sur les objectifs d'argent. Seulement une vraie urgence (client, vol, RDV) ; sinon speak:false. `: '')
     + `Sinon, si rien d'utile → speak:false.\n`
-    + `Réponds UNIQUEMENT en JSON : {"speak":true|false,"kind":"type court (ex. retard-rdv, client-aeroport, promesse, sante, argent, famille, decision)","urgency":1|2|3,"text":"ce que tu lui dis, 1 à 3 phrases, tutoiement, concret","options":[{"label":"bouton court","tool":"outil Dzaryx facultatif","input":{}}]} (options facultatives, 2-3 max, seulement si un simple choix permet d'agir ; "tool" = UNIQUEMENT un vrai nom d'outil Dzaryx (ex. promesses avec input {"action":"list"}), sinon ne mets pas de "tool").`,
-    { max: 500 }));
+    + `Réponds UNIQUEMENT en JSON : {"speak":true|false,"kind":"type court (ex. retard-rdv, client-aeroport, promesse, sante, argent, famille, decision)","urgency":1|2|3,"preuves":["extrait exact 1","extrait exact 2"],"text":"ce que tu lui dis, 1 à 3 phrases, tutoiement, concret","options":[{"label":"bouton court","tool":"outil Dzaryx facultatif","input":{}}]} (options facultatives, 2-3 max, seulement si un simple choix permet d'agir ; "tool" = UNIQUEMENT un vrai nom d'outil Dzaryx (ex. promesses avec input {"action":"list"}), sinon ne mets pas de "tool").`,
+    { max: 600 }));
   if (!o?.speak || !o.text) return 'silence';
   if (MED_RE.test(o.text) || /lib[ée]rt[ée]|sant[ée]-?m[ée]d/i.test(String(o.kind))) return 'tu (Liberté a son propre suivi)';
   const kind = String(o.kind ?? 'autre').slice(0, 30);
@@ -636,7 +638,7 @@ export async function jobConscience(): Promise<string> {
     const Q = await import('./rentals-quiet.js');
     if (Q.speaksOfEmptyRentals(o.text) && await Q.rentalsQuiet().catch(() => false)) return 'tu (pas de location : voulu)';
   }
-  if (urgency < 3) { const why = clumsy(kind, o.text, hhmm); if (why) return `tu (${why})`; }
+  if (urgency < 3) { const why = clumsy(kind, o.text, hhmm) ?? V.notWorthIt({ kind, text: o.text, preuves: o.preuves }, seen); if (why) return `tu (${why})`; }
   if (/nouvelles/i.test(kind) && log.some(n => /nouvelles/i.test(n.kind) && localNow(n.at).date === date)) return 'tu (nouvelles déjà prises aujourd\'hui)';
   if (/conseil/i.test(kind) && urgency < 3 && (todayN >= 4 || log.some(n => Date.now() - n.at < 3 * 3600_000) || where === 'work')) return 'tu (conseil : trop tôt)';
   if (urgency < 2 && (scores[kind] ?? 0) <= -3) return `tu (${kind} ignoré d'habitude)`;

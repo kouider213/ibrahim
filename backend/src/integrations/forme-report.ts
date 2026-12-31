@@ -231,7 +231,7 @@ function analyse(r: Omit<Report, 'strengths' | 'weaknesses' | 'actions' | 'coach
     else if (t.sessionsTarget) { W.push(`Séances : ${t.sessions} sur ${t.sessionsTarget} prévues.`); A.push(`Séances : bloque tes ${t.sessionsTarget} créneaux dans l'agenda dès dimanche soir, sac prêt la veille.`); }
     if (!partial && r.prev && t.volume && r.prev.volume) (t.volume >= r.prev.volume ? S : W).push(`Volume soulevé : ${fr(t.volume)} kg${arrow(t.volume, r.prev.volume)} vs ${r.kind === 'week' ? 'semaine' : 'mois'} d'avant.`);
     const zero = ['pecs', 'dos', 'epaules', 'bras', 'jambes'].filter(m => !t.muscleSets[m] && !(noLegs && m === 'jambes'));
-    const low = Object.entries(t.muscleSets).filter(([m, n]) => n < (r.kind === 'week' ? 10 : 40) && MUSCLE_FR[m] && !(noLegs && m === 'jambes')).map(([m]) => m);
+    const low = Object.entries(t.muscleSets).filter(([m, n]) => n < (m === 'jambes' ? (r.kind === 'week' ? 4 : 16) : r.kind === 'week' ? 10 : 40) && MUSCLE_FR[m] && !(noLegs && m === 'jambes')).map(([m]) => m);
     if (zero.length && partial) { if (r.kind === 'week' && t.sessions) A.push(`Reste à travailler cette semaine : ${zero.map(m => MUSCLE_FR[m]).join(', ')}.`); }
     else if (zero.length) { W.push(`Muscles pas travaillés : ${zero.map(m => MUSCLE_FR[m]).join(', ')}.`); A.push(`Ajoute ${zero.map(m => MUSCLE_FR[m]).join(', ')} : 2 exercices × 3 séries chacun dans tes prochaines séances.`); }
     else if (low.length && r.kind === 'week') A.push(`Pour grossir : vise 10 à 20 séries par semaine sur ${low.map(m => MUSCLE_FR[m]).join(', ')} (tu es en dessous).`);

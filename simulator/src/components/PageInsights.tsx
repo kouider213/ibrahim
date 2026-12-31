@@ -55,7 +55,7 @@ export function InsightsBody({ d, children }: { d: Insights; children?: ReactNod
 /** La ligne « En chiffres » en haut d'une page. Kouider seulement : les autres comptes ne voient rien. */
 export default function PageInsights({ page, style }: { page: InsightPage; style?: CSSProperties }) {
   const { d, err, retry } = useInsights(page), [open, setOpen] = useState(false);
-  if (getSimActor() !== 'kouider' || (!d && !err)) return null;
+  if (getSimActor() !== 'kouider' || (!d && !err) || (d && !Array.isArray(d.tiles))) return null;
   return <>
     <button className="dz-press" onClick={() => (d ? setOpen(true) : retry())} style={{ ...glass(), width: '100%', borderRadius: 18, padding: '13px 14px', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 12, textAlign: 'left', color: T.text, fontFamily: T.font, cursor: 'pointer', ...style }}>
       <span style={{ width: 38, height: 38, borderRadius: 12, background: 'rgba(var(--dz-ink-rgb),0.06)', display: 'grid', placeItems: 'center', flexShrink: 0 }}><Icon name="chart" size={19} /></span>

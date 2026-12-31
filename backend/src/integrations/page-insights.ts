@@ -99,6 +99,7 @@ export async function pubInsights(): Promise<Insights> {
   if (flatNow) notes.push(`Tes 10 dernières pubs font toutes à peu près pareil (de ${nf(Math.min(...r10))} à ${nf(Math.max(...r10))} vues). Le sujet, la durée et le jour n’y changent presque rien pour l’instant : c’est la première seconde qu’il faut changer pour de bon.`);
   if (best && pubs.length >= 3) notes.push(`Ta meilleure pub mesurée : « ${best.title} », ${nf(best.plays)} vues le lendemain.`);
   if (m30.length >= 3 && plays) notes.push(saves + com === 0 ? `Personne n’a enregistré ni commenté tes ${m30.length} dernières pubs. Une vue sans geste ramène rarement un client : termine par une vraie question.` : `Sur ${nf(plays)} vues, ${pl(saves, 'enregistrement')} et ${pl(com, 'commentaire')}. Un enregistrement, c’est quelqu’un qui prépare son voyage.`);
+  const styles = await import('../marketing/pub-styles.js').then(m => m.stylesText([...res].sort((a, b) => b.at.localeCompare(a.at)))).catch(() => ''); if (styles && !flatNow) notes.push(styles);
   const withLeads = pubs.filter(p => p.leads !== null), top = [...withLeads].sort((a, b) => b.leads! - a.leads!)[0];
   if (top?.leads) notes.push(`Le plus de demandes dans les 48 h : après « ${top.title} » (${nf(top.leads)}). Elles peuvent aussi venir d’ailleurs.`);
   if (last && now - Date.parse(last) > 3 * DAY) notes.push(`Rien de publié depuis ${pl(Math.floor((now - Date.parse(last)) / DAY), 'jour')}.`);

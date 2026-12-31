@@ -7,7 +7,7 @@ import { Icon } from '../components/ui/Icon.tsx';
 
 interface Pinch { date: string; mm: number }
 interface Zone { id: string; label: string; where: string; last: Pinch | null; first: Pinch | null; kind: 'peau' | 'mixte' | 'gras' | null; advice: string | null; points: Pinch[]; exercises: Array<{ name: string; sets: number | string; reps: string; session: string; best: string | null }> }
-interface Skin { mode?: boolean; sessions?: Array<{ label: string; fills: Array<{ name: string; sets: number; reps: string; zone: string; skin: boolean }> }>; volume?: Array<{ label: string; sets: number; ok: boolean }>; works?: Array<{ ok: boolean; title: string; text: string }>; veins?: { now: string; tips: Array<{ title: string; text: string }> }; zones: Zone[]; due: boolean; steps: Array<{ title: string; when: string; text: string; now: boolean }>; care: Array<{ id: string; label: string; why: string; ok: boolean; auto: boolean }>; rate: string | null }
+interface Skin { equilibre?: { seances: number; paires: Array<{ id: string; label: string; a: { label: string; n: number }; b: { label: string; n: number }; ok: boolean; mot: string }>; conseil: string | null } | null; mode?: boolean; sessions?: Array<{ label: string; fills: Array<{ name: string; sets: number; reps: string; zone: string; skin: boolean }> }>; volume?: Array<{ label: string; sets: number; ok: boolean }>; works?: Array<{ ok: boolean; title: string; text: string }>; veins?: { now: string; tips: Array<{ title: string; text: string }> }; zones: Zone[]; due: boolean; steps: Array<{ title: string; when: string; text: string; now: boolean }>; care: Array<{ id: string; label: string; why: string; ok: boolean; auto: boolean }>; rate: string | null }
 const KIND = { peau: ['surtout de la peau', F.blue], mixte: ['peau et gras', F.gold], gras: ['encore du gras', F.accent] } as const;
 const n1 = (x: number) => String(Math.round(x * 10) / 10).replace('.', ',');
 const fmt = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
@@ -37,6 +37,16 @@ export default function SkinCard({ toast }: { toast: (t: string) => void }) {
       </div>
       {d.due && <button onClick={() => { setMm(''); setOpen(d.zones[0]!.id); }} style={{ ...btn, width: '100%', marginTop: 14 }}>Faire le test du pli</button>}
     </div>
+    {!!d.equilibre?.paires.length && <div style={{ ...card, marginTop: 12 }}>
+      <div style={{ fontWeight: 680, fontSize: 16 }}>Équilibre des muscles</div>
+      <div style={{ fontSize: 13.5, color: F.muted, margin: '2px 0 12px' }}>Séries vraiment faites en 6 semaines, sur {d.equilibre.seances} séances</div>
+      {d.equilibre.paires.map(p => { const t = Math.max(1, p.a.n + p.b.n); return <div key={p.id} style={{ marginBottom: 14 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 14.5, fontWeight: 600 }}><span>{p.a.n} {p.a.label}</span><span style={{ color: p.ok ? F.ink : F.gold }}>{p.b.n} {p.b.label}</span></div>
+        <div aria-hidden style={{ display: 'flex', gap: 3, height: 8, margin: '6px 0' }}><span style={{ width: `${p.a.n / t * 100}%`, borderRadius: 4, background: F.line }} /><span style={{ flex: 1, minWidth: 4, borderRadius: 4, background: p.ok ? F.green : F.gold }} /></div>
+        <div style={{ fontSize: 13.5, lineHeight: 1.4, color: F.muted }}>{p.mot}</div>
+      </div>; })}
+      {d.equilibre.conseil && <div style={{ fontSize: 14.5, lineHeight: 1.45, borderTop: `1px solid ${F.line}`, paddingTop: 12 }}>{d.equilibre.conseil}</div>}
+    </div>}
     {!!d.sessions?.length && <div style={{ ...card, marginTop: 12 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         <div style={{ flex: 1 }}><div style={{ fontWeight: 680, fontSize: 16 }}>Tes séances adaptées</div><div style={{ fontSize: 14, lineHeight: 1.45, color: F.muted, marginTop: 2 }}>{d.mode ? 'Un exercice d’abdos lourd dans chaque séance, jamais au sol. Tu peux toujours le passer.' : 'Coupé : tes abdos sautent quand la séance est courte.'}</div></div>

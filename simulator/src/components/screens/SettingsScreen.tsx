@@ -428,7 +428,7 @@ function AssociateAccess() {
   const [since, setSince] = useState(todayIso());
   const [askOn, setAskOn] = useState(false);
 
-  const keep = (r: AssocState) => { setSt(r); setAssoc({ ...getAssoc(), name: r.name, login: r.user, active: r.active && !r.fik_off, since: r.since, fik_off: r.fik_off }); };
+  const keep = (r: AssocState) => { if (!Array.isArray(r?.devices)) throw new Error('réponse incomplète'); setSt(r); setAssoc({ ...getAssoc(), name: r.name, login: r.user, active: r.active && !r.fik_off, since: r.since, fik_off: r.fik_off }); };
   useEffect(() => { apiFetch<AssocState>('/api/auth/access').then(keep).catch(() => setMsg({ ok: false, text: 'Impossible de lire le réglage de l’associé.' })); }, []);
 
   const post = async (busyKey: string, body: Record<string, unknown>): Promise<AssocState | null> => {

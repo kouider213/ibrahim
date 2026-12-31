@@ -6,6 +6,10 @@
 
 ---
 
+## ⚡ Session 2026-12-31 — Jambes, menus et courses, proactivité reliée aux souvenirs (v475)
+
+Voir CHANGELOG du 31/12. App v475, serveur sur main. Suite : revue des pages avec données inventées, rangement du menu, double contrôle à la connexion, durée de conservation des papiers clients, alerte dépense en hausse, WhatsApp sans répétitions.
+
 ## ⚡ Session 2026-12-30 (nuit) — Jeu 18 mois, deux téléphones, Ramadan (v470)
 - Détail dans le CHANGELOG. Brouillons du blog : à valider dans l'app avant publication.
 

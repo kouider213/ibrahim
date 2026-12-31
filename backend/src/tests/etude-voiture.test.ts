@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import { calcul, dossier, resume, parseEtude, MODELES, type Donnees } from '../integrations/etude-voiture.js';
+import { meilleures, parseConge, type Jour } from '../integrations/conge.js';
+const A = (total: number) => ({ titre: 'X', prix: total - 2000, annee: 2025, km: 10000, ville: '', url: 'https://x.y/z', douane: 800, total });
+const D: Donnees = { modeles: MODELES, jeunes: 6, demandes: 30, conclues: 3, ages: [22, 25, 30], ageMin: 35, joursParMois: 1, joursParLocation: 10, locations: 11, prixJour: 30, part: 9, eu: [A(12000), A(14000), A(16000)], dz: [], taux: 275, parMois: 500, conge: [] };
+const c = calcul(D)!; assert.equal(c.cout, 14000); assert.equal(c.jeunesJours, 2); assert.equal(c.scenarios[0]!.jours, 3); assert.equal(c.scenarios[0]!.net, 68); assert.equal(c.verdict, 'non'); assert.equal(c.partenaire, 27); assert.equal(c.mensualites, 28);
+assert.equal(calcul({ ...D, joursParMois: 20 })!.verdict, 'oui'); assert.equal(calcul({ ...D, eu: [] }), null, 'pas d’annonce = pas de dossier'); assert.equal(calcul({ ...D, demandes: 0, conclues: 0 })!.jeunesJours, 0);
+const txt = JSON.stringify(dossier(D, c)) + resume(D, c); assert.doesNotMatch(txt, /NaN|undefined|null|Infinity/); assert.match(txt, /épargne n’entre pas/);
+assert.deepEqual(parseEtude('Fais-moi l\'étude voiture pour jeunes conducteurs'), MODELES); assert.deepEqual(parseEtude('dossier voiture i10 et clio'), ['Hyundai i10', 'Renault Clio']); for (const t of ['le dossier du client pour la voiture', 'la voiture est où', 'étude de marché pour un café']) assert.equal(parseEtude(t), null, t);
+const J: Jour[] = Array.from({ length: 14 }, (_, i) => ({ date: `2027-02-${String(i + 1).padStart(2, '0')}`, travail: ![0, 3, 7, 10].includes(i), prevu: i === 1 ? ['RDV'] : [] })), m = meilleures(J, 4);
+assert.equal(m[0]!.du, '2027-02-08'); assert.equal(m[0]!.poser.length, 2); assert.equal(m[1]!.du, '2027-02-01'); assert.equal(m[1]!.prevu.length, 1); assert.ok(m.every((a, i) => m.every((b, k) => i === k || a.au < b.du || b.au < a.du)), 'pas de chevauchement'); assert.equal(meilleures(J, 20).length, 0);
+assert.equal(parseConge('C\'est quand le meilleur moment pour prendre 5 jours de congé ?'), 5); assert.equal(parseConge('quand je peux prendre une semaine de vacances'), 7); assert.equal(parseConge('quand est-ce que je peux poser congé'), 4); for (const t of ['je suis en congé lundi', 'c\'est quand les vacances scolaires', 'pas de travail demain congé']) assert.equal(parseConge(t), null, t);
+console.log('✅ étude voiture, congé'); process.exit(0);

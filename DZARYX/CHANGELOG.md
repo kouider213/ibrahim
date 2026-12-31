@@ -1,3 +1,12 @@
+## 31/12/2026 — Jambes au bon jour, menus et courses, proactivité reliée aux souvenirs (app v475)
+- **Jambes 1× par semaine** (`forme-legs.ts`) : ajoutées à la séance la plus suivie qui précède le plus long repos ; jamais une séance en plus, reprise douce, une séance ratée fait suivre le jour.
+- **Menus de la semaine et liste de courses** (`forme-menu.ts`, `Menus.tsx`, `/api/forme/menu`, outil forme `menu` / `courses`) : base de plats halal, calories et quantités calculées sans IA, plats refusés ou aimés retenus, liste envoyée en arrivant au supermarché.
+- **La Conscience** (`conscience-vue.ts`) lit ses souvenirs, sa santé, son cap, ses repas et ses habitudes avant de parler ; elle se tait si elle ne relie pas deux faits vrais ou si un chiffre n'existe pas dans les données.
+- **Souvenirs liés à un moment précis** : oubliés 10 jours après (`memory-selector.ts`).
+- **Dossier voiture** (`etude-voiture.ts`), **meilleures périodes de congé** (`conge.ts`), **équilibre des muscles** (`forme-equilibre.ts`), **studio qui apprend de ses pubs** (`pub-styles.ts`).
+- **App** : 64 pages contrôlées serveur coupé ; Réglages, En chiffres et Nouvel homme ne plantent plus sur une réponse incomplète ; boutons de la carte agrandis et nommés.
+- **Tests** : `forme-legs`, `forme-menu`, `conscience-vue`, `etude-voiture`, `forme-equilibre`, `pub-styles`.
+
 ## 30/12/2026 (9) — Jeu pour 18 mois, deux téléphones, séances du soir, accès au site réparé (app v470)
 - **Mon monde, tout-petit** : `monde/baby.ts` — Mes premiers mots, Animaux, Coucou, Boum, Fais comme moi ; tout l'écran répond, jamais de « non » ; nouvelles voix français + darija ; coin des parents › Ses mots.
 - **Deux téléphones** : progressions réunies sans perte (`monde-merge.ts` = `monde/merge.ts`).

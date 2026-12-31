@@ -455,11 +455,11 @@ export default function CarteScreen({ onAsk, onOpen, actor = 'kouider', startFul
         {(loading || !ready) && <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', color: 'var(--dz-text)', fontSize: 13, fontWeight: 620, background: 'rgba(255,255,255,0.35)', zIndex: 2, pointerEvents: 'none' }}>Construction de la ville…</div>}
         <div style={{ position: 'absolute', top: sTop, right: 8, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 5, zIndex: 3 }}>
           {full && <button onClick={toggleFull} aria-label="Quitter le plein écran" style={{ height: 34, borderRadius: 10, border: 'none', background: '#dc2626', color: '#fff', fontSize: 12.5, fontWeight: 660, cursor: 'pointer', boxShadow: '0 2px 8px rgba(0,0,0,0.25)', padding: '0 10px', whiteSpace: 'nowrap' }}>✕ Quitter</button>}
-          <MapBtn onClick={() => api.current?.zoom(1.5)}>+</MapBtn>
-          <MapBtn onClick={() => api.current?.zoom(1 / 1.5)}>−</MapBtn>
-          <MapBtn onClick={() => { setPick(null); api.current?.reset(); }}>⌂</MapBtn>
-          {!demo && <MapBtn onClick={() => setShowMoney(v => !v)} on={showMoney}>💶</MapBtn>}
-          <MapBtn onClick={() => setSky(m => m === 'auto' ? 'jour' : m === 'jour' ? 'nuit' : 'auto')}>{sky === 'auto' ? '🕒' : sky === 'jour' ? '☀️' : '🌙'}</MapBtn>
+          <MapBtn label="Zoomer" onClick={() => api.current?.zoom(1.5)}>+</MapBtn>
+          <MapBtn label="Dézoomer" onClick={() => api.current?.zoom(1 / 1.5)}>−</MapBtn>
+          <MapBtn label="Recentrer la carte" onClick={() => { setPick(null); api.current?.reset(); }}>⌂</MapBtn>
+          {!demo && <MapBtn label="Afficher l’argent" onClick={() => setShowMoney(v => !v)} on={showMoney}>💶</MapBtn>}
+          <MapBtn label="Jour ou nuit" onClick={() => setSky(m => m === 'auto' ? 'jour' : m === 'jour' ? 'nuit' : 'auto')}>{sky === 'auto' ? '🕒' : sky === 'jour' ? '☀️' : '🌙'}</MapBtn>
         </div>
         {/* Bas de la carte : missions + visite guidée + son */}
         <div style={{ position: 'absolute', left: 8, right: 8, bottom: sBot(10), zIndex: 3, display: 'flex', gap: 6, alignItems: 'center', pointerEvents: 'none' }}>
@@ -665,8 +665,8 @@ function SellOffer({ onCopy }: { onCopy: (url: string) => void }) {
 function Top({ onClick, title, children }: { onClick: () => void; title: string; children: ReactNode }) {
   return <button onClick={onClick} title={title} style={{ background: `color-mix(in srgb, ${C.accent} 7%, transparent)`, border: `1px solid color-mix(in srgb, ${C.accent} 20%, transparent)`, borderRadius: 10, padding: '7px 11px', cursor: 'pointer', color: C.accent, fontWeight: 620, fontSize: 13 }}>{children}</button>;
 }
-function MapBtn({ onClick, on, children }: { onClick: () => void; on?: boolean; children: ReactNode }) {
-  return <button onClick={onClick} style={{ width: 34, height: 34, borderRadius: 10, border: on ? '2px solid #f59e0b' : 'none', background: on ? '#fef3c7' : 'rgba(255,255,255,0.94)', color: 'var(--dz-text)', fontSize: 17, fontWeight: 660, cursor: 'pointer', boxShadow: '0 2px 8px rgba(0,0,0,0.15)' }}>{children}</button>;
+function MapBtn({ onClick, on, label, children }: { onClick: () => void; on?: boolean; label: string; children: ReactNode }) {
+  return <button onClick={onClick} aria-label={label} style={{ width: 40, height: 40, borderRadius: 10, border: on ? '2px solid #f59e0b' : 'none', background: on ? '#fef3c7' : 'rgba(255,255,255,0.94)', color: 'var(--dz-text)', fontSize: 17, fontWeight: 660, cursor: 'pointer', boxShadow: '0 2px 8px rgba(0,0,0,0.15)' }}>{children}</button>;
 }
 function Btn({ bg, fg, onClick, children }: { bg: string; fg: string; onClick: () => void; children: ReactNode }) {
   return <button onClick={onClick} style={{ background: bg, color: fg, border: 'none', borderRadius: 9, padding: '7px 10px', fontSize: 11.5, fontWeight: 620, cursor: 'pointer' }}>{children}</button>;

@@ -22,7 +22,7 @@ const nb = (n: number) => n.toLocaleString('fr-FR');
 
 export default function Prime({ api, s, toast, lite, sport }: { api: PrimeApi; s: Skin; toast: (t: string) => void; lite?: boolean; sport?: () => void }) {
   const [v, setV] = useState<PrimeView | null>(null), [err, setErr] = useState(false), [open, setOpen] = useState<string | null>(null), [edit, setEdit] = useState(false), [date, setDate] = useState(''), [busy, setBusy] = useState(false);
-  const load = useCallback(() => { setErr(false); api.load().then(setV).catch(() => setErr(true)); }, [api]);
+  const load = useCallback(() => { setErr(false); api.load().then(x => { if (!x?.phases?.length) throw new Error('réponse incomplète'); setV(x); }).catch(() => setErr(true)); }, [api]);
   useEffect(load, [load]);
   const small: CSSProperties = { fontSize: 13.5, lineHeight: 1.45, color: s.muted }, h: CSSProperties = { fontSize: 19, fontWeight: 660, letterSpacing: '-0.03em', margin: '28px 2px 10px' };
   const plain: CSSProperties = { background: 'none', border: 'none', color: s.ink, fontFamily: s.font, textAlign: 'left', padding: 0, cursor: 'pointer', width: '100%' };

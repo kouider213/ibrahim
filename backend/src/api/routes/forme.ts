@@ -140,6 +140,20 @@ router.get('/food', async (req, res) => {
 router.get('/food/week', async (req, res) => {
   try { res.json(await (await food()).foodWeek(U(req))); } catch (err) { fail(res, err); }
 });
+// 31/12 : menus de la semaine + liste de courses (Kouider seulement)
+router.get('/menu', async (req, res) => {
+  if (U(req) !== 'kouider') { fail(res, 'indisponible', 404); return; }
+  try { res.json(await (await import('../../integrations/forme-menu.js')).menuView()); } catch (err) { fail(res, err); }
+});
+router.post('/menu', async (req, res) => {
+  if (U(req) !== 'kouider') { fail(res, 'indisponible', 404); return; }
+  const b = (req.body ?? {}) as Record<string, unknown>, t = (v: unknown) => v == null ? undefined : String(v).slice(0, 80);
+  try {
+    const m = await import('../../integrations/forme-menu.js');
+    const message = await m.menuAction({ op: String(b.op ?? ''), date: isDate(b.date) ? b.date : undefined, slot: t(b.slot), key: t(b.key), on: b.on !== false, id: t(b.id), name: t(b.name), people: Number(b.people) || undefined });
+    res.json({ message, view: await m.menuView() });
+  } catch (err) { fail(res, err, 400); }
+});
 // GET /api/forme/food/pro — l'analyse complète des repas (30/12)
 router.get('/food/pro', async (req, res) => {
   try { res.json(await (await import('../../integrations/food-pro.js')).foodPro(U(req))); } catch (err) { fail(res, err); }

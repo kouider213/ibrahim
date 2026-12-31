@@ -10,6 +10,7 @@ import { EnergyChart, ProteinChart } from './WeekCharts.tsx';
 import QuickProtein from './Quick.tsx';
 import { Seg, useStored } from './ui.tsx';
 import Nutrition, { MealMicros } from './Nutrition.tsx';
+import Menus from './Menus.tsx';
 import type { FoodPro } from './api.ts';
 
 // 🍽️ REPAS (Kouider 31/10, « style Cal AI ») : photo du plat → chaque aliment, grammes, kcal, protéines.
@@ -34,7 +35,7 @@ export default function FoodScreen({ toast, o, onO }: { toast: (t: string) => vo
   const [text, setText] = useState('');
   const [write, setWrite] = useState(false);   // 04/12 : champ « écrire » ouvert par ✏️
   const [settings, setSettings] = useState(false);
-  const [view, setView] = useStored<'jour' | 'analyse'>('forme:repas:vue', 'jour', ['jour', 'analyse']);
+  const [view, setView] = useStored<'jour' | 'menus' | 'analyse'>('forme:repas:vue', 'jour', ['jour', 'menus', 'analyse']);
   const [pro, setPro] = useState<FoodPro | null>(null), [proErr, setProErr] = useState('');
   const [err, setErr] = useState('');
   const load = () => forme.food().then(r => { setB(r.budget); setCfg(r.cfg); setErr(''); }).catch(e => setErr(errText(e)));
@@ -110,9 +111,9 @@ export default function FoodScreen({ toast, o, onO }: { toast: (t: string) => vo
         <button onClick={() => setSettings(true)} aria-label="Réglages" style={{ ...ghostBtn, width: 40, height: 40, padding: 0, borderRadius: 20 }}>⚙️</button>
       </div>
       
-      <Seg value={view} onChange={setView} items={[['jour', 'Aujourd’hui'], ['analyse', 'Analyse']]} />
+      <Seg value={view} onChange={setView} items={o.uid === 'kouider' ? [['jour', 'Aujourd’hui'], ['menus', 'Menus'], ['analyse', 'Analyse']] : [['jour', 'Aujourd’hui'], ['analyse', 'Analyse']]} />
       <div style={{ height: 12 }} />
-      {view === 'analyse' ? <Nutrition d={pro} err={proErr} onRetry={loadPro} b={b} /> : <>
+      {view === 'menus' && o.uid === 'kouider' ? <Menus toast={toast} onEaten={() => void load()} /> : view === 'analyse' ? <Nutrition d={pro} err={proErr} onRetry={loadPro} b={b} /> : <>
       {o.profile.goal === 'muscle' && (o.uid !== 'kouider' || !!o.profile.bulk) && <BulkCard o={o} onO={onO} toast={toast} />}
 
       {/* Budget du jour */}

@@ -354,6 +354,7 @@ export async function growthContext(): Promise<string> {
     a.formats?.length ? `• Formats tendance à adapter (mécanique, jamais copie) : ${a.formats.slice(0, 4).map(fmtName).join(' ; ')}` : '',
     (m => m.length ? `• Ce qui fait le plus de vues sur les réseaux en ce moment : ${m.slice(0, 3).map(mechText).join(' ; ')}. Reprends la mécanique, jamais le texte.` : '')(rankMechanics(seenOf(g))),
     ...(await pubResults().then(l => l.length ? [`• RÉSULTATS DE NOS DERNIÈRES PUBS (apprends-en : refais ce qui a marché, change ce qui a raté) :\n${l.slice(0, 8).map(x => `  - « ${x.title} » (angle ${x.angle ?? '?'}, hook « ${x.hook ?? '?'} », ${Math.round((x.duration ?? 0) / 1000)} s) : ${x.d7 ?? x.plays} vues${x.d7 ? ' en 7 j' : ' en 24 h'}, ${x.ratio} % de la médiane, ${x.saves} enregistr., ${x.shares} partages — leçon : ${x.lesson}`).join('\n')}`] : [], () => [])),
+    await Promise.all([pubResults(), import('./pub-styles.js')]).then(([l, m]) => m.stylesText(l)).then(t => t ? `• NOS STYLES COMPARÉS (compté par le code) : ${t}` : '').catch(() => ''),
     await import('../integrations/conseiller.js').then(m => m.fikFacts()).then(f => f ? `• ${f} Dans la pub : l'âge minimum se dit tôt, et réponds à une de ces questions.` : '').catch(() => ''),
   ].filter(Boolean).join('\n');
 }
@@ -381,6 +382,7 @@ export async function weeklyMeeting(refresh = true): Promise<string> {
     g = old;
   }
   const a = g.analysis ?? {};
+  const styles = await Promise.all([pubResults(), import('./pub-styles.js')]).then(([l, m]) => m.stylesText(l)).catch(() => '');
   const { listWaDemandes, WA_CLOSED } = await import('../integrations/wa-demandes.js');
   const tt = (await listWaDemandes('tiktok')).filter(d => !WA_CLOSED.has(d.status));
   const best = g.slots?.filter(s => s.prime)[0];
@@ -392,6 +394,7 @@ export async function weeklyMeeting(refresh = true): Promise<string> {
     g.audience ? `   Ton public : ${g.audience}.` : '',
     '',
     a.summary ? `🧭 CMO : ${a.summary}` : '',
+    styles ? `\n🎯 Tes styles comparés : ${styles}` : '',
     a.winning_patterns?.length ? `\n✅ Ce qui marche chez nous :\n${a.winning_patterns.slice(0, 4).map(x => `• ${x}`).join('\n')}` : '',
     a.avoid?.length ? `\n⛔ À arrêter :\n${a.avoid.slice(0, 3).map(x => `• ${x}`).join('\n')}` : '',
     (() => {

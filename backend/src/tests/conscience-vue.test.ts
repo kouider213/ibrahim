@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import { provenLinks, inventedNumber, notWorthIt } from '../integrations/conscience-vue.js';
+import { expired } from '../conversation/memory-selector.js';
+const seen = JSON.stringify({ agenda_4h: ['14:30 RDV avec le garage Untel'], vie: { souvenirs: ['Il veut toujours un devis écrit avant une réparation (dit le 04/11/2030)'], repas_prevus: 'soir Sardines au four' }, total: '1 250 €' });
+assert.equal(provenLinks(['RDV avec le garage Untel', 'un devis écrit avant une réparation'], seen).length, 2);
+assert.equal(provenLinks(['RDV avec le garage Untel', 'le garage Untel'], seen).length, 1, 'le même fait ne compte pas deux fois');
+assert.equal(provenLinks(['il adore les pizzas du vendredi'], seen).length, 0, 'preuve inventée refusée');
+assert.equal(inventedNumber('Ton RDV est à 14h30, dans 40 min', seen), null);
+assert.equal(inventedNumber('Il te reste 1250 € à encaisser', seen), null);
+assert.equal(inventedNumber('Il te doit 480 €', seen), '480');
+assert.equal(notWorthIt({ kind: 'rdv', text: 'À 14h30 au garage, demande le devis écrit comme tu fais toujours.', preuves: ['RDV avec le garage Untel', 'un devis écrit avant une réparation'] }, seen), null);
+assert.match(notWorthIt({ kind: 'conseil-business', text: 'Relance tes clients.', preuves: [] }, seen)!, /relié/);
+assert.equal(notWorthIt({ kind: 'nouvelles', text: 'Ça va ?', preuves: ['RDV avec le garage Untel'] }, seen), null);
+const now = Date.parse('2030-12-31T12:00:00Z'), u = '2030-12-30T12:00:00Z', x = (value: string) => expired({ value, updated_at: u }, now);
+assert.ok(x('Il va commencer le sport lundi. (dit le 15/10/2030)') && x('Aucun rappel avant lundi. (dit le 15/10/2030)'));
+assert.ok(!x('Le lundi, il est en famille : ne jamais appeler. (dit le 09/10/2030)') && !x('Il part voir un ami demain. (dit le 28/12/2030)') && !x('Il préfère le thé. (dit le 01/02/2030)'));
+console.log('✅ la Conscience relie des faits vrais'); process.exit(0);
