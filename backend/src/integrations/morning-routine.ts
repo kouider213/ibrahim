@@ -461,10 +461,19 @@ export async function ensureRoutineStart(): Promise<void> {
   // 16/12 : « être à la maison à 7 h 15 » → fin de séance et retour avancés de 15 min, une fois, sans recréer les séries (séances annulées ou déplacées gardées)
   if ((await kvGetStrict(HOME715_FLAG).catch(() => '1')) !== '1') {
     await kvSet(HOME715_FLAG, '1', 90 * 86_400).catch(() => {});
-    const r = await moveHomeTo715().catch(e => `erreur : ${e instanceof Error ? e.message : String(e)}`);
+    const r = await moveGymEnd(['07:05', '08:05'], '06:50').catch(e => `erreur : ${e instanceof Error ? e.message : String(e)}`);
     if (/^(agenda|erreur)/.test(r)) await kvSet(HOME715_FLAG, '0', 90 * 86_400).catch(() => {});
     await kvSet(`${HOME715_FLAG}:result`, r, 30 * 86_400).catch(() => {});
     console.log(`[routine] maison à 07:15 : ${r}`);
+  }
+  // 31/12 : « des séances de 55-60 minutes » → fin à 06:55 (20 min de route), toujours à la maison à 07:15. Une fois.
+  if ((await kvGetStrict(GYM55_FLAG).catch(() => '1')) !== '1') {
+    await kvSet(GYM55_FLAG, '1', 90 * 86_400).catch(() => {});
+    const r = await moveGymEnd(['06:50'], '06:55').catch(e => `erreur : ${e instanceof Error ? e.message : String(e)}`);
+    if (/^(agenda|erreur)/.test(r)) await kvSet(GYM55_FLAG, '0', 90 * 86_400).catch(() => {});
+    else await import('./sport-coach.js').then(m => m.planSportWeek(true)).catch(() => null);
+    await kvSet(`${GYM55_FLAG}:result`, r, 30 * 86_400).catch(() => {});
+    console.log(`[routine] séance de 55 min : ${r}`);
   }
   if ((await kvGetStrict(START_FLAG).catch(() => '1')) === '1') return;
   const r = await syncRoutineCalendar().catch(e => String(e));
@@ -473,15 +482,16 @@ export async function ensureRoutineStart(): Promise<void> {
 }
 
 const HOME715_FLAG = 'routine:home715:2026-12-16b';
-async function moveHomeTo715(): Promise<string> {
+const GYM55_FLAG = 'routine:gym55:2026-12-31';
+/** Déplace la fin de séance (et le début du retour) dans les séries de l'agenda ; le retour finit toujours à 07:15. */
+async function moveGymEnd(OLD: string[], END: string): Promise<string> {
   const { date: today } = localNow();
   const read = () => listAgendaRange(new Date(localTs(today, '12:00')).toISOString(), new Date(localTs(addDays(today, 15), '00:00')).toISOString(), 250);
   const kind = (e: { summary?: string; start: { dateTime?: string }; end?: { dateTime?: string } }) => {
     if (!e.start.dateTime || !e.end?.dateTime) return null;
     const a = localNow(Date.parse(e.start.dateTime)), b = localNow(Date.parse(e.end.dateTime));
-    const OLD = ['07:05', '08:05'];   // semaine (07:30 − 25) et samedi (08:30 − 25)
-    if (/^🏋️/u.test(e.summary ?? '') && a.hhmm < '06:40' && OLD.includes(b.hhmm)) return { k: 'sport' as const, shift: toMin('06:50') - toMin(b.hhmm) };
-    return /^🚗 Retour maison/u.test(e.summary ?? '') && OLD.includes(a.hhmm) ? { k: 'retour' as const, shift: toMin('06:50') - toMin(a.hhmm) } : null;
+    if (/^🏋️/u.test(e.summary ?? '') && a.hhmm < '06:40' && OLD.includes(b.hhmm)) return { k: 'sport' as const, shift: toMin(END) - toMin(b.hhmm) };
+    return /^🚗 Retour maison/u.test(e.summary ?? '') && OLD.includes(a.hhmm) ? { k: 'retour' as const, shift: toMin(END) - toMin(a.hhmm) } : null;
   };
   const evs = await read();
   if (!evs) return 'agenda FIK injoignable';
@@ -490,7 +500,7 @@ async function moveHomeTo715(): Promise<string> {
   for (const e of evs) {
     const k = kind(e); if (!k || !e.id || !e.recurringEventId || done.has(e.recurringEventId)) continue;
     done.add(e.recurringEventId);
-    if (await shiftAgendaSeries(e.id, k.k === 'retour' ? k.shift : 0, k.shift) === 'ok') series++;
+    if (await shiftAgendaSeries(e.id, k.k === 'retour' ? k.shift : 0, k.k === 'retour' && END === '06:55' ? 0 : k.shift) === 'ok') series++;
   }
   // occurrences modifiées à part (nom de la séance…) : elles gardent leurs anciennes heures ; un retour ne revient pas un jour sans séance
   for (const e of await read() ?? []) {
@@ -499,7 +509,7 @@ async function moveHomeTo715(): Promise<string> {
     if (/^🚗 Retour maison/u.test(e.summary ?? '') && await isSportSkipped(day).catch(() => false)) { if (await deleteAgendaEvent(e.id).catch(() => false)) removed++; continue; }
     if (!k) continue;
     const iso = (t: string) => new Date(localTs(day, t)).toISOString();
-    if (await updateAgendaEvent(e.id, k.k === 'sport' ? { end: iso('06:50') } : { start: iso('06:50'), end: iso('07:15') })) single++;
+    if (await updateAgendaEvent(e.id, k.k === 'sport' ? { end: iso(END) } : { start: iso(END), end: iso('07:15') })) single++;
   }
   return `${series} série(s), ${single} jour(s) à part, ${removed} retour(s) retiré(s)`;
 }
@@ -612,12 +622,12 @@ export async function syncRoutineCalendar(cfg?: RoutineConfig): Promise<string> 
   };
   const after = (hhmm: string, min: number) => { const t = toMin(hhmm) + min; return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; };
   // 05/11 Kouider : « je veux être à la maison à 07:30 » → l'agenda disait séance 06:00-07:30 puis retour jusqu'à 09:15.
-  // Fin de séance = heure de retour − route (20 min) − 5 min de marge ; le coach en direct (gym-live) recalcule avec le vrai trafic.
+  // Fin de séance = heure de retour − route (20 min) ; le coach en direct (gym-live) recalcule avec le vrai trafic.
   const ROAD_BACK = 20;
   c.days.forEach((p0, d) => {
     const HOME_BY = '07:15';   // 16/12 : tous les jours de sport, samedi compris (avant 07:30 et 08:30)
     const p = p0.kind === 'sport' && p0.sport
-      ? { ...p0, sport: [p0.sport[0], after(HOME_BY, -(ROAD_BACK + 5))] as [string, string], homeAt: HOME_BY } : { ...p0, homeAt: undefined as string | undefined };
+      ? { ...p0, sport: [p0.sport[0], after(HOME_BY, -ROAD_BACK)] as [string, string], homeAt: HOME_BY } : { ...p0, homeAt: undefined as string | undefined };
     if (p.kind === 'sport' && p.sport) {
       add(`sport-${p.sport.join('-')}`, { title: '🏋️ Sport — salle de Wemmel', start: p.sport[0], end: p.sport[1], location: c.addresses.gym,
         desc: `Réveil ${p.wake} · départ ${p.leave} (Dzaryx te dit l'heure exacte selon le trafic).\nDzaryx vérifie que tu es réveillé et t'appelle si tu ne réponds pas.${p.homeAt ? `\nÀ la maison à ${p.homeAt} au plus tard : à la salle, Dzaryx te prévient 10 min avant de partir (vrai trafic) et t'appelle à l'heure.` : ''}` }, d);
@@ -676,7 +686,7 @@ export async function setOneDay(date: string, plan: DayPlan, noWork: boolean): P
   };
   if (plan.kind === 'sport' && plan.sport) {
     const homeBy = '07:15';
-    const end = after(homeBy, -25);
+    const end = after(homeBy, -20);
     const sEnd = toMin(end) > toMin(plan.sport[0]) ? end : plan.sport[1];
     if (plan.leave) await mk('🚗 Trajet → salle de Wemmel', plan.leave, plan.sport[0], 'Temps de trajet maison → salle (Dzaryx te prévient si le trafic l\'allonge).');
     await mk('🏋️ Sport — salle de Wemmel', plan.sport[0], sEnd, `Réveil ${plan.wake} · départ ${plan.leave} (séance déplacée à ce jour-là).`, c.addresses.gym);

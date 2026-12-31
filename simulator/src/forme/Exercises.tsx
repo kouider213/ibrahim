@@ -132,7 +132,7 @@ const ytOf = (q: string) => `https://www.youtube.com/results?search_query=${enco
 
 type DTab = 'about' | 'hist' | 'prog';
 /** Fiche plein écran d'un exercice : celui d'une séance / d'un scan (session) ou de la bibliothèque (id). */
-export function ExerciseSheet({ session, id, onClose, z = 65, action }: { session?: SessionInfo | null; id?: string | null; onClose: () => void; z?: number; action?: { label: string; onClick: () => void } }) {
+export function ExerciseSheet({ session, id, onClose, z = 65, action }: { session?: SessionInfo | null; id?: string | null; onClose: () => void; z?: number; action?: { label: string; onClick: () => void; photo?: boolean } }) {
   const open = !!session || !!id;
   const [d, setD] = useState<LibDetail | null>(null);
   const [err, setErr] = useState('');
@@ -198,7 +198,7 @@ export function ExerciseSheet({ session, id, onClose, z = 65, action }: { sessio
               <div style={{ height: 290, display: 'flex', alignItems: 'center', justifyContent: 'center', marginTop: 8 }}>
                 {(session?.name && photoFix.get(session.name)?.length) || img.length ? <Anim img={img} alt={title} h={280} /> : busy ? <Spinner /> : <div style={{ fontSize: 60 }}>🏋️</div>}
               </div>
-              {session?.name && !action && <button onClick={() => setPhotoPick(true)} style={{ display: 'block', margin: '0 auto 6px', border: 'none', background: 'none', color: F.muted, fontSize: 13, fontWeight: 600, padding: '6px 10px', cursor: 'pointer', fontFamily: 'inherit' }}>Mauvaise photo ? <span style={{ color: F.accent }}>Changer la photo</span></button>}
+              {session?.name && (!action || action.photo) && <button onClick={() => setPhotoPick(true)} style={{ display: 'block', margin: '0 auto 6px', border: 'none', background: 'none', color: F.muted, fontSize: 13, fontWeight: 600, padding: '6px 10px', cursor: 'pointer', fontFamily: 'inherit' }}>Mauvaise photo ? <span style={{ color: F.accent }}>Changer la photo</span></button>}
               <div style={{ display: 'flex', gap: 8, overflowX: 'auto', padding: '6px 0 4px' }}>
                 {key && <button onClick={() => toggleFav(key)} style={pill}><svg width="15" height="15" viewBox="0 0 24 24" fill={favs.includes(key) ? F.accent : 'none'} stroke={favs.includes(key) ? F.accent : F.ink} strokeWidth="2"><path d="M6 3h12v18l-6-4.5L6 21z" /></svg>{favs.includes(key) ? 'Favori' : 'Favoris'}</button>}
                 <a href={video} target="_blank" rel="noreferrer" style={pill}><span style={{ background: '#ff0000', color: '#fff', borderRadius: 4, fontSize: 11, padding: '2px 4px' }}>▶</span>YouTube</a>

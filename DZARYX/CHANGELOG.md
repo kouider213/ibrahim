@@ -1,3 +1,10 @@
+## 31/12/2026 (14) — FORME : séances de 55 min, enchaînements, options de séance (app v482)
+- **55 min** : le créneau du matin finit à 06:55 (retour 06:55 → 07:15). Déplacé une seule fois dans l'agenda par Railway (`moveGymEnd`, drapeau `routine:gym55`).
+- **Enchaînements** (`link`) : deux exercices à la suite puis repos → élévations latérales dans les 4 séances, triceps en direct dans 3. Si le 2e ne rentre pas, le repos normal revient.
+- **Options d'un jour** (`sport-options.ts`, `Options.tsx`, `POST /api/sport/options`, action `options` de l'outil) : 40 / 55 / 60 / 75 min (heure de retour recalculée), sans enchaînement, autres machines, un exercice remplacé ce jour-là ou pour toujours.
+- **Temps** : un exercice qui ne rentre pas en 3 séries est proposé en 2 ; plus de cardio ajouté par-dessus une séance pleine.
+- **Tests** : `sport-options`.
+
 ## 31/12/2026 (13) — FORME « Peau & muscle » refaite, historique d'exercices démêlé (app v481)
 - **Dzaryx disait « abdos : aucun »** : il lisait le programme brut. Il lit maintenant les séances telles qu'elles s'affichent (`programForSkin`).
 - **Identifiants d'exercice** : deux exercices différents pouvaient partager le même (corde triceps et extension derrière la tête) → charges proposées et historique mélangés. Un nom = un identifiant.

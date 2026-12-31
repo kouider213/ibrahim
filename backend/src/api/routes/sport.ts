@@ -137,8 +137,22 @@ router.post('/day-edit', async (req, res) => {
     if (b.reset) await sc.resetDaySession(b.date);
     else await sc.editDaySession(b.date, { label: typeof b.label === 'string' ? b.label : undefined, warmup: typeof b.warmup === 'string' ? b.warmup : undefined,
       exercises: (Array.isArray(b.exercises) ? b.exercises : []).map(e => ({ name: String(e['name'] ?? '').slice(0, 80), sets: Number(e['sets']) || 3, reps: String(e['reps'] ?? '10-12').slice(0, 20),
-        rest: Number(e['rest']) >= 0 ? Number(e['rest']) : 90, ...(e['muscle'] ? { muscle: String(e['muscle']) } : {}), ...(e['tip'] ? { tip: String(e['tip']).slice(0, 200) } : {}) })) });
+        rest: Number(e['rest']) > 0 || e['muscle'] === 'cardio' ? Number(e['rest']) || 0 : Number(e['rest']) === 0 ? 60 : 90, ...(e['muscle'] ? { muscle: String(e['muscle']) } : {}), ...(e['tip'] ? { tip: String(e['tip']).slice(0, 200) } : {}) })) });
     res.json(await sc.sportAgenda(120));
+  } catch (err) { fail(res, err); }
+});
+
+// 31/12 — POST /api/sport/options { date, minutes?, noLink?, styleB?, from?, to?, always?, reset? } : durée, enchaînements, autres machines, un exercice remplacé
+router.post('/options', async (req, res) => {
+  const b = req.body as { date?: string; minutes?: number; noLink?: boolean; styleB?: boolean; from?: string; to?: string; always?: boolean; reset?: boolean };
+  if (!isDate(b.date)) { fail(res, 'date invalide', 400); return; }
+  try {
+    const sc = await import('../../integrations/sport-coach.js'), from = String(b.from ?? '').slice(0, 80), to = String(b.to ?? '').slice(0, 80);
+    const msg = b.always && from && to ? await sc.replaceForever(from, to) : await sc.setDayOptions(b.date, b.reset === true ? { reset: true } : { ...(b.minutes !== undefined ? { minutes: Number(b.minutes) } : {}), ...(typeof b.noLink === 'boolean' ? { noLink: b.noLink } : {}),
+      ...(typeof b.styleB === 'boolean' ? { styleB: b.styleB } : {}), ...(from && to ? { swap: { [from]: to } } : {}) });
+    if (msg.startsWith('❌')) { fail(res, msg.slice(2), 400); return; }
+    const o = await sportOverview(); await import('../../integrations/exercise-lib.js').then(m => m.fillDemos([o.today, o.next, ...(o.planned ?? [])].flatMap(x => x?.exercises ?? []))).catch(() => {});
+    res.json({ msg, overview: o });
   } catch (err) { fail(res, err); }
 });
 
@@ -147,7 +161,7 @@ router.post('/day-edit', async (req, res) => {
 router.post('/replace', async (req, res) => {
   const b = req.body as { date?: string | null; label?: string; mode?: string; exercises?: Array<Record<string, unknown>> };
   const exercises = (Array.isArray(b.exercises) ? b.exercises : []).filter(e => typeof e?.['name'] === 'string').slice(0, 12).map(e => ({ name: String(e['name']).slice(0, 80), sets: Math.max(1, Math.min(10, Number(e['sets']) || 3)), reps: String(e['reps'] ?? '10-12').slice(0, 20),
-    rest: Number(e['rest']) >= 0 ? Number(e['rest']) : 90, ...(e['muscle'] ? { muscle: String(e['muscle']).slice(0, 12) } : {}), ...(e['tip'] ? { tip: String(e['tip']).slice(0, 200) } : {}) }));
+    rest: Number(e['rest']) > 0 || e['muscle'] === 'cardio' ? Number(e['rest']) || 0 : Number(e['rest']) === 0 ? 60 : 90, ...(e['muscle'] ? { muscle: String(e['muscle']).slice(0, 12) } : {}), ...(e['tip'] ? { tip: String(e['tip']).slice(0, 200) } : {}) }));
   const label = String(b.label ?? '').trim().slice(0, 40) || 'Ma séance';
   if (!exercises.length) { fail(res, 'Ajoute au moins un exercice', 400); return; }
   if (b.date != null && !isDate(b.date)) { fail(res, 'date invalide', 400); return; }

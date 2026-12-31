@@ -13,7 +13,7 @@ interface EditEx { name: string; sets: number; reps: string; rest: number; muscl
 
 const fr = (n: number) => String(n).replace('.', ',');
 const longDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'long' });
-const toEdit = (e: PlanEx): EditEx => ({ name: e.name, sets: e.sets, reps: String(e.reps), rest: e.rest, muscle: e.muscle, tip: e.tip, demo: e.demo });
+const toEdit = (e: PlanEx): EditEx => ({ name: e.name, sets: e.sets, reps: String(e.reps), rest: e.rest || (e.muscle === 'cardio' ? 0 : 60), muscle: e.muscle, tip: e.tip, demo: e.demo });   // 31/12 : séance écrite à la main = plus d'enchaînement, donc un vrai repos
 
 const big: CSSProperties = { fontSize: 15, lineHeight: 1.45 };
 const th: CSSProperties = { fontSize: 11.5, fontWeight: 700, color: F.muted, textTransform: 'uppercase', letterSpacing: '0.05em', padding: '0 0 6px' };

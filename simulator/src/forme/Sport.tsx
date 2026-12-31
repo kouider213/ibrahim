@@ -1,4 +1,5 @@
 import { IllCard } from './Ill.tsx';
+import { OptionsCard, ReplaceSheet, optsOf } from './Options.tsx';
 import { RamadanCard } from './Ramadan.tsx';
 import { ymdBxl } from '../services/today.ts';
 import { Retry, calm, dec } from './ui.tsx';
@@ -61,6 +62,7 @@ function ExRow({ e, onClick, sub }: { e: SportExercise; onClick: () => void; sub
       <div style={thumb}>{e.demo.length ? <Anim img={e.demo} alt={e.name} h={56} /> : <NoPhoto muscle={e.muscle} h={56} />}</div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.25 }}>{e.name}</div>
+        {(e.link || e.optional) && <div style={{ fontSize: 12.5, fontWeight: 600, color: e.link ? F.accent : F.muted, marginTop: 2 }}>{e.link ? 'Enchaîné avec le suivant' : 'En plus, si tu veux'}</div>}
         <div style={{ fontSize: 12.5, color: F.muted, marginTop: 2 }}>{sub ?? `${e.sets} série${Number(e.sets) > 1 ? 's' : ''} × ${e.reps}${e.suggestion.kg != null ? ` · ${String(e.suggestion.kg).replace('.', ',')} kg${e.suggestion.up ? ' ↑' : ''}` : ''}`}</div>
       </div>
       <span style={{ color: '#b5b0c0', fontSize: 20 }}>›</span>
@@ -297,7 +299,7 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
   const [newPrs, setNewPrs] = useState<string[]>([]);
   const [feel, setFeel] = useState<Record<string, Feel>>(resume?.feel ?? {});
   // 13/11 : SUPERSETS (Hevy) — ss[idA] = A enchaîné avec l'exercice suivant, sans repos entre les deux
-  const [ss, setSs] = useState<Record<string, boolean>>(resume?.ss ?? {});
+  const [ss, setSs] = useState<Record<string, boolean>>(() => resume?.ss ?? Object.fromEntries(s.exercises.filter((e, k, l) => e.link && l[k + 1]).map(e => [e.id, true])));   // 31/12 : enchaînements prévus dans le programme
   // 13/11 : HORS LIGNE (sous-sol de la salle) — tout reste sur le téléphone, l'envoi repart tout seul quand le réseau revient
   const [online, setOnline] = useState(() => typeof navigator === 'undefined' ? true : navigator.onLine !== false);
   const [pendingSave, setPendingSave] = useState(!!resume?.pending);
@@ -610,7 +612,7 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
               <div style={{ padding: '12px 14px 4px' }}>
                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
                   <div style={{ flex: 1 }}>
-                    <div style={{ fontSize: 12, fontWeight: 600, color: F.accent }}>{i + 1}/{exs.length}{isWarmEx(ex) ? ' · Échauffement · toujours en 1er' : <>{ex.muscle ? ` · ${MUSCLE[ex.muscle] ?? ex.muscle}` : ''}{isCardioEx(ex) ? '' : ` · repos ${ex.rest}s`}</>}{best(ex) ? ` · record ${best(ex)} kg` : ''}</div>
+                    <div style={{ fontSize: 12, fontWeight: 600, color: F.accent }}>{i + 1}/{exs.length}{isWarmEx(ex) ? ' · Échauffement · toujours en 1er' : <>{ex.muscle ? ` · ${MUSCLE[ex.muscle] ?? ex.muscle}` : ''}{isCardioEx(ex) ? '' : ex.rest ? ` · repos ${ex.rest}s` : ''}</>}{best(ex) ? ` · record ${best(ex)} kg` : ''}</div>
                     <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: '-0.01em', marginTop: 2 }}>{ex.name}</div>
                     {ex.optional && <div style={{ display: 'inline-block', fontSize: 12, fontWeight: 700, marginTop: 4, padding: '3px 8px', borderRadius: 8, background: F.soft, color: F.accent }}>➕ Optionnel — tu choisis</div>}
                   </div>
@@ -964,6 +966,7 @@ export default function SportScreen({ toast, go, o }: { toast: (t: string) => vo
   const [err, setErr] = useState('');
   const [play, setPlay] = useState<SportSession | null>(null);
   const [ex, setEx] = useState<SportExercise | null>(null);
+  const [chg, setChg] = useState<SportExercise | null>(null);
   const [pick, setPick] = useState<string | null>(null);
   const [bump, setBump] = useState(0);
   const [hist, setHist] = useState<string | null>(null);
@@ -1026,6 +1029,7 @@ export default function SportScreen({ toast, go, o }: { toast: (t: string) => vo
   const stillOk = strip.filter(w => w.status === 'done').length + strip.filter(w => w.type && !w.skip && w.date >= (today ?? '') && w.status !== 'done' && w.status !== 'missed').length >= 3;
   const weekVol = d.stats.weeks[d.stats.weeks.length - 1]?.volume ?? 0;
   const prs = Object.fromEntries(d.stats.prs.map(p => [norm(p.ex), p.kg]));
+  const canOpt = !!s && !homeDate && !homeOn && !!optsOf(s) && !(s as { custom?: string }).custom && s.date >= (today ?? '') && statusOf(s.date) !== 'done' && statusOf(s.date) !== 'en_cours';
   const dateLong = new Date().toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'long' });
   const salleMaison = <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 14, background: 'var(--f-card)', borderRadius: 14, padding: 4, border: `1px solid ${F.line}` }}>
     {([['🏋️ Salle', false], ['🏠 Maison', true]] as const).map(([t, on]) => (
@@ -1072,6 +1076,7 @@ export default function SportScreen({ toast, go, o }: { toast: (t: string) => vo
         <H2 right={<span style={{ fontSize: 13, color: F.muted }}>{(shown ?? s).exercises.length}</span>}>{homeOn ? 'Exercices à la maison' : 'Exercices'}</H2>
         <div style={{ ...card, padding: '4px 14px' }}>{(shown ?? s).exercises.map((e, k, a) => <div key={e.id} style={{ borderBottom: k < a.length - 1 ? `1px solid ${F.line}` : 'none' }}><ExRow e={e} onClick={() => setEx(e)} /></div>)}</div>
       </>}
+      {canOpt && s && <OptionsCard key={s.date} s={s} toast={toast} onD={x => { setD(x); setPick(s.date); }} />}
       <More>
       {s && !homeDate && !homeOn && salleMaison}
       {s && !homeDate && s.date <= (today ?? '') && <DoneToggle date={s.date} label={s.label} done={statusOf(s.date) === 'done'} live={statusOf(s.date) === 'en_cours'} toast={toast} onD={x => { setD(x); setPick(s.date); }} />}
@@ -1119,7 +1124,8 @@ export default function SportScreen({ toast, go, o }: { toast: (t: string) => vo
         </div>
       </>}
       </>}
-      <ExerciseSheet session={ex} onClose={() => setEx(null)} />
+      <ExerciseSheet session={ex} onClose={() => setEx(null)} {...(canOpt && ex && ex.muscle !== 'cardio' ? { action: { label: 'Changer cet exercice', photo: true, onClick: () => { setChg(ex); setEx(null); } } } : {})} />
+      {canOpt && s && <ReplaceSheet s={s} ex={chg} toast={toast} onD={x => { setD(x); setPick(s.date); }} onClose={() => setChg(null)} />}
       {play && <Player s={play} prs={prs} onClose={() => setPlay(null)} onFinished={msg => { setPlay(null); toast(msg); void load(); setBump(b => b + 1); }} save={async (sets, durationMin, rpe, exs, rws, note, m) => {
         const r = await postSport({ ...m, type: play.type, ...(play.focus === 'zones' || swapOf(play) || play.label.startsWith('🏠') ? { label: play.label } : {}), sets, durationMin, rpe, ...logExtras(exs, rws, play.date), ...(note ? { note } : {}) });
         return `💪 Séance enregistrée${r.prs.length ? ` — 🏆 record : ${r.prs.join(', ')}` : ''} · Dzaryx est prévenu`;

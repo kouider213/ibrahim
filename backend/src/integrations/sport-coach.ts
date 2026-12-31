@@ -1,4 +1,5 @@
 import { SESSIONS_TARGET, missIsBonus } from './session-target.js';
+import { DEFAULT_MIN, DURATIONS, altsOf, applyOpts, cleanOpts, optsText, timesFor, type DayOpts } from './sport-options.js';
 import { stripCtx } from './strip-ctx.js';
 import { kvGet, kvSet } from './app-store.js';
 import { knownExerciseId, chosenPhoto, libraryPhoto, loadPhotoIndex } from './exercise-lib.js';
@@ -36,6 +37,7 @@ export interface Exercise {
   tip: string; alt: string[]; step?: number;                                           // step : kg ajoutés quand tout est réussi
   optional?: boolean;                                                                  // 02/12 : complément (abdos/biceps de fin) → il choisit de le faire ou pas
   skin?: boolean;                                                                      // 30/12 : abdo chargé du mode peau → sa place est gardée dans le temps de la séance
+  link?: boolean;                                                                      // 31/12 : enchaîné avec le suivant, sans repos entre les deux (repos après le 2e)
 }
 
 const ex = (id: string, name: string, muscle: Muscle, sets: number, reps: string, rest: number, tip: string, alt: string[], step?: number): Exercise =>
@@ -145,7 +147,7 @@ export const ALL_EXERCISES = (): Exercise[] => [...Object.values(SESSIONS).flatM
 const PROGRAM_KEY = 'kouider:sport:program';
 const DEFAULT_SESSIONS = structuredClone(SESSIONS);
 const DEFAULT_ROTATION = [...ROTATION];
-export interface ProgramExercise { name: string; sets?: number; reps?: string | number; rest?: number; tip?: string; muscle?: string; alt?: string[]; optional?: boolean; skin?: boolean }
+export interface ProgramExercise { name: string; sets?: number; reps?: string | number; rest?: number; tip?: string; muscle?: string; alt?: string[]; optional?: boolean; skin?: boolean; link?: boolean }
 export interface ProgramSession { label: string; emoji?: string; focus?: string; warmup?: string; exercises: ProgramExercise[] }
 interface SportProgram { sessions: ProgramSession[]; source?: string; updatedAt: string }
 let programLoadedAt = 0;
@@ -191,11 +193,12 @@ const ADDON_POOL: Record<AddonGroup, ProgramExercise[]> = {
 // Il reste passable (« Pas aujourd'hui »), et le mode se coupe dans FORME › Sèche › Peau & muscle.
 export const SKIN_KEY = 'kouider:forme:skin_mode';
 export const SKIN_ABS: ProgramExercise[] = [
-  { name: 'Machine à abdos crunch', sets: 3, reps: '8-12', rest: 60, muscle: 'abdos', tip: 'Lourd : 12 reps partout = tu montes le poids. Enroule le buste, descente en 3 s. C’est ce muscle qui remplit sous la peau du ventre.' },
-  { name: 'Relevés de genoux suspendu', sets: 3, reps: '8-15', rest: 60, muscle: 'abdos', tip: 'Bas du ventre : enroule le bassin vers toi en haut, descends en 3 s sans balancer. 15 faciles = jambes presque tendues.' },
-  { name: 'Crunch assis à la poulie', sets: 3, reps: '8-12', rest: 60, muscle: 'abdos', tip: 'Assis dos à la poulie, corde derrière la nuque : enroule le buste vers les cuisses. 12 reps partout = tu montes le poids.' },
-  { name: 'Crunch décliné', sets: 3, reps: '8-12', rest: 60, muscle: 'abdos', tip: 'Banc décliné, pieds calés. 12 faciles = un disque léger sur la poitrine. Ne tire pas sur la nuque.' },
+  { name: 'Machine à abdos crunch', sets: 3, reps: '8-12', rest: 45, muscle: 'abdos', tip: 'Lourd : 12 reps partout = tu montes le poids. Enroule le buste, descente en 3 s. C’est ce muscle qui remplit sous la peau du ventre.' },
+  { name: 'Relevés de genoux suspendu', sets: 3, reps: '8-15', rest: 45, muscle: 'abdos', tip: 'Bas du ventre : enroule le bassin vers toi en haut, descends en 3 s sans balancer. 15 faciles = jambes presque tendues.' },
+  { name: 'Crunch assis à la poulie', sets: 3, reps: '8-12', rest: 45, muscle: 'abdos', tip: 'Assis dos à la poulie, corde derrière la nuque : enroule le buste vers les cuisses. 12 reps partout = tu montes le poids.' },
+  { name: 'Crunch décliné', sets: 3, reps: '8-12', rest: 45, muscle: 'abdos', tip: 'Banc décliné, pieds calés. 12 faciles = un disque léger sur la poitrine. Ne tire pas sur la nuque.' },
 ];
+let optMap: Record<string, DayOpts> = {};   // options d'un jour (durée, version B…), rafraîchies par getState()
 let skinMode = false, programLabels: string[] = [];
 const isBiceps = (n: string) => { const t = norm(n); return /curl|biceps/.test(t) && !/poignet|jambe|ischio|leg/.test(t); };
 const inGroup = (e: ProgramExercise, g: AddonGroup) => g === 'biceps' ? isBiceps(e.name) : guessMuscle(e.name, e.muscle) === 'abdos';
@@ -254,7 +257,7 @@ export async function programForSkin(): Promise<{ on: boolean; minutes: number; 
   await loadProgram(true);
   const p = JSON.parse((await kvGet(PROGRAM_KEY)) ?? 'null') as SportProgram | null; programLabels = p?.sessions?.map(x => x.label) ?? [];
   // 31/12 : son créneau du matin (≈ 50 min) ne contient pas tout. fits = l'exercice y tient vraiment ; sinon l'app le coupe, et ce n'est pas lui qui le « saute ».
-  const st = await getState().catch(() => null), mins = Object.values(st?.plan ?? {}).map(x => x.minutes).filter(m => m >= 30).sort((a, b) => a - b), minutes = mins[mins.length >> 1] ?? 50;
+  const st = await getState().catch(() => null), mins = Object.values(st?.plan ?? {}).map(x => x.minutes).filter(m => m >= 30).sort((a, b) => a - b), minutes = mins[mins.length >> 1] ?? DEFAULT_MIN;
   return { on: skinMode, minutes, sessions: (p?.sessions ?? []).map((x, i) => {
     const slot = ROTATION[i], names = new Set(slot && programInfo ? fitSession(slot, minutes, undefined, true).exercises.map(e => norm(e.name)) : []);
     return { label: x.label, exercises: withAddons(x.exercises, addons, x.label).exercises.map(e => ({ ...e, fits: !names.size || names.has(norm(e.name.slice(0, 80))) })) };
@@ -275,15 +278,16 @@ function toSession(p: ProgramSession, slot: SessionType): typeof SESSIONS[Sessio
     used.add(id);
     const muscle = (['pecs', 'dos', 'epaules', 'bras', 'jambes', 'abdos', 'cardio'] as Muscle[]).includes(e.muscle as Muscle) ? e.muscle as Muscle : known?.muscle ?? guessMuscle(e.name, e.muscle);
     const x = ex(id, e.name.slice(0, 80), muscle, Math.max(1, Math.min(10, Math.round(Number(e.sets) || 3))), String(e.reps ?? '10-12').slice(0, 20),
-      Math.max(0, Math.min(300, Math.round(Number(e.rest) || (muscle === 'cardio' || muscle === 'abdos' ? 45 : 90)))),
-      (e.tip || known?.tip || 'Mouvement contrôlé, amplitude complète, pas d\'élan.').slice(0, 200), (e.alt?.length ? e.alt : known?.alt ?? []).slice(0, 3), known?.step);
+      e.link ? 0 : Math.max(0, Math.min(300, Math.round(Number(e.rest) || (muscle === 'cardio' || muscle === 'abdos' ? 45 : 90)))),
+      (e.tip || known?.tip || 'Mouvement contrôlé, amplitude complète, pas d\'élan.').slice(0, 200), [...new Set([...altsOf(e.name), ...(e.alt ?? []), ...(altsOf(e.name).length || e.alt?.length ? [] : known?.alt ?? [])])].slice(0, 3), known?.step);
+    if (e.link) x.link = true;
     return e.optional ? { ...x, optional: true, ...(e.skin ? { skin: true } : {}) } : x;
   });
   const muscles = [...new Set(exercises.map(e => e.muscle))];
   return { label: p.label.slice(0, 40).toUpperCase(), emoji: p.emoji?.slice(0, 4) || DEFAULT_SESSIONS[slot].emoji,
     focus: (p.focus || muscles.join(' · ')).slice(0, 80), muscles, warmup: (p.warmup || '8 min cardio facile + 2 séries légères au premier exercice').slice(0, 200), exercises };
 }
-function applyProgram(p: SportProgram | null): void {
+export function applyProgram(p: SportProgram | null): void {
   for (const t of DEFAULT_ROTATION) SESSIONS[t] = structuredClone(DEFAULT_SESSIONS[t]);
   ROTATION.splice(0, ROTATION.length, ...DEFAULT_ROTATION);
   programInfo = null; programLabels = p?.sessions?.map(x => x.label) ?? [];
@@ -434,6 +438,7 @@ interface SportState {
   wellAt?: string;                                // 27/12 : jour où il s'est dit guéri → fin de l'épisode malade
   sickDays?: Record<string, 1>;   // 29/12 : jours annulés pour maladie, gardés 180 jours (les annulations, elles, s'effacent après 7)
   sickPast?: Array<{ since: string; until: string }>;   // 29/12 : maladies passées (180 jours), pour la reprise et les bilans
+  opts?: Record<string, DayOpts>;                 // 31/12 : options choisies pour un jour (sport-options.ts)
   legs?: Record<string, number>;                   // 31/12 : jour de jambes de la semaine → combien de fois il les a déjà faites
   undone?: Record<string, number>;                // 07/11 : date → décochée par Kouider dans FORME (« pas faite ») : ni GPS ni montre ne la recochent
 }
@@ -452,7 +457,7 @@ async function getState(): Promise<SportState> {
   try {
     const s = JSON.parse((await kvGet(STATE_KEY)) ?? '{}') as Partial<SportState>;
     deloadWin = s.deload ?? null;
-    formMap = s.form ?? {}; readComeback(s); legMap = s.legs ?? {};
+    formMap = s.form ?? {}; readComeback(s); legMap = s.legs ?? {}; optMap = s.opts ?? {};
     customMap = JSON.parse((await kvGet(CUSTOM_KEY).catch(() => null)) ?? '{}') as Record<string, CustomSession>;
     try { exNamesMap = JSON.parse((await kvGet('kouider:sport:exnames')) ?? '{}') as Record<string, string>; } catch { /* garde */ }
     // 17/12 : objectif de séances = 3 maximum (le reste = bonus), aussi pour la semaine déjà en cours (elle visait 5)
@@ -669,8 +674,10 @@ export function fitSession(type: SessionType, minutes: number, date?: string, pl
   const cut = Math.min(deload || low ? 0.6 : 1, back?.sets ?? 1);
   // reprise : jamais de fractionné « à fond » avant d'avoir retrouvé 90 % de ses charges
   if (back && back.kg < 0.9) base.exercises = base.exercises.map(e => e.muscle === 'cardio' ? { ...e, name: 'Vélo ou marche, tranquille', sets: 1, reps: `${Math.min(15, Number(/(\d+)\s*min/.exec(e.reps)?.[1] ?? 10))} min`, rest: 0, tip: 'Tu dois pouvoir parler sans être essoufflé.' } : e);
-  const s = cut < 1 ? { ...base, exercises: base.exercises.map(e => ({ ...e, sets: Math.min(e.sets, Math.max(2, Math.round(e.sets * cut))) })) } : base;
+  const s = cut < 1 ? { ...base, exercises: base.exercises.map(e => ({ ...e, sets: Math.min(e.sets, Math.max(2, Math.round(e.sets * cut))) })) } : { ...base };   // copie : les options du jour ne touchent jamais le programme
   if (date && customMap[date]?.exact) return { exercises: s.exercises, express: false, estMin: Math.round(s.exercises.reduce((a, e) => a + exMinutes(e), 0) + 5), deload, low };
+  // 31/12 : options du jour (jamais sur une séance écrite par lui : elle est déjà exacte)
+  if (date && !customMap[date] && optMap[date]) s.exercises = applyOpts(s.exercises, optMap[date], n => `${type}_${slug(n)}`);
   const budget = Math.max(20, minutes - 8 - 5);           // échauffement + retour au calme
   const out: Exercise[] = []; let used = 0;
   // 01/12 : séance raccourcie = on coupe le reste, JAMAIS ses compléments (N abdos, 1 biceps) ni le cardio du jour abdos/cardio.
@@ -689,22 +696,31 @@ export function fitSession(type: SessionType, minutes: number, date?: string, pl
   const reserve = [...kept].reduce((a, e) => a + exMinutes(e), 0);
   for (const e of s.exercises) {
     if (kept.has(e) || extra.includes(e)) continue;
-    if (used + exMinutes(e) > budget - reserve && out.length >= 2) continue;   // continue : un exercice plus court peut encore entrer
+    if (used + exMinutes(e) > budget - reserve && out.length >= 2) {
+      // 31/12 : 3 séries ne rentrent pas mais 2 oui → 2 séries plutôt que rien (sinon 60 min = la même séance que 55)
+      const two = { ...e, sets: 2 }, i = s.exercises.indexOf(e);
+      if (e.link || s.exercises[i - 1]?.link || e.sets <= 2 || e.muscle === 'cardio' || used + exMinutes(two) > budget - reserve) continue;   // continue : un exercice plus court peut encore entrer
+      s.exercises = s.exercises.map(x => x === e ? two : x); out.push(two); used += exMinutes(two); continue;
+    }
     out.push(e); used += exMinutes(e);
   }
   for (const e of kept) { out.push(e); used += exMinutes(e); }
+  const core = used;   // durée annoncée = sans les exercices en plus (il choisit de les faire ou pas)
   for (const e of extra) if (used + exMinutes(e) <= budget + 6) { out.push(e); used += exMinutes(e); }
   // même ordre que son programme (rien n'est déplacé, on retire seulement ce qui ne rentre pas)
   const chosen = new Set(out); out.splice(0, out.length, ...s.exercises.filter(e => chosen.has(e)));
+  // enchaînement cassé (le 2e exercice ne rentre pas) → repos normal
+  for (let i = 0; i < out.length; i++) if (out[i]!.link && s.exercises[s.exercises.indexOf(out[i]!) + 1] !== out[i + 1]) out[i] = { ...out[i]!, link: false, rest: 60 };
   const left = budget - used;
   // Objectif de Kouider (25/10) : perdre le ventre et du poids en gardant le muscle → finisher brûle-graisse à chaque séance de muscu
   const finMin = Math.max(10, Math.min(25, Math.floor(left / 5) * 5));
   // 01/12 : avec SON programme, 'cardio'/'core' ne sont que des numéros de case (HAUT C est dans la case « cardio ») →
   // on décide sur le contenu : pas de finisher le jour abdos/cardio ni s'il y a déjà ≥ 15 min de cardio dans la séance.
   const longCardio = s.exercises.some(e => e.muscle === 'cardio' && Number(/(\d+)\s*min/.exec(String(e.reps))?.[1] ?? 0) >= 15);
-  const noFin = programInfo ? coreDay || longCardio : type === 'cardio' || type === 'core';
+  // 31/12 : séance pleine = pas de cardio ajouté par-dessus (il dépassait le créneau de 10 min)
+  const noFin = left < 8 && !coreDay ? true : programInfo ? coreDay || longCardio : type === 'cardio' || type === 'core';
   const finisher = !deload && !low && !legDay(date) && !(back && back.kg < 0.9) && !noFin ? (finMin >= 15 ? `Brûle-graisse : ${finMin} min de cardio zone 2 (vélo, elliptique ou marche inclinée 10 %) — c'est ce qui fait fondre le ventre` : `Brûle-graisse : 10 min de fractionné (30 s fort / 60 s facile au vélo ou rameur)`) : undefined;
-  return { exercises: out, finisher, express: out.length < s.exercises.length, estMin: Math.round(used + 13 + (finisher ? finMin : 0)), deload, low };
+  return { exercises: out, finisher, express: out.length < s.exercises.length, estMin: Math.round(core + 13 + (finisher ? finMin : 0)), deload, low };
 }
 
 export function sessionText(type: SessionType, minutes: number, log: SessionLog[], compact = false, date?: string): string {
@@ -714,7 +730,7 @@ export function sessionText(type: SessionType, minutes: number, log: SessionLog[
   const lines = fit.exercises.map((e, i) => {
     const sug = suggestFor(e, log, date);
     const kg = sug.kg != null ? ` — ${sug.kg} kg${sug.up ? ' ⬆️' : ''}` : '';
-    const opt = e.optional ? ' (optionnel)' : '';
+    const opt = `${e.optional ? ' (optionnel)' : ''}${e.link && fit.exercises[i + 1] ? ` 🔗 enchaîné avec ${fit.exercises[i + 1]!.name}` : ''}`;
     return compact ? `${i + 1}. ${e.name}${opt} ${e.sets}×${e.reps}${kg}` : `${i + 1}. ${e.name}${opt} — ${e.sets} × ${e.reps}, repos ${e.rest ? `${e.rest} s` : '—'}${kg}\n   💡 ${e.tip}`;
   });
   return [
@@ -796,7 +812,7 @@ export async function planSportWeek(write = true): Promise<{ slots: Array<PlanSl
     const type: SessionType = doneLog?.type ?? st.overrides[date] ?? ROTATION[idx % ROTATION.length]!;
     // 15/12 : séance faite ce matin mais pas encore clôturée (20h15) → elle compte déjà, sinon demain affichait la MÊME séance toute la journée
     if (st.history[date] !== 'done' && st.history[date] !== 'missed' && advancesRotation(st, date, ROTATION[idx % ROTATION.length]!)) idx++;   // séance choisie = celle qui venait → la rotation avance
-    const minutes = freeMinutes(e, evs);
+    const minutes = Math.min(freeMinutes(e, evs), st.opts?.[date]?.minutes ?? 999);
     plan[date] = { type, eventId: e.id!, start: e.start.dateTime!, end: e.end.dateTime!, minutes, title: '' };
     fixed[date] = !!doneLog || !!st.overrides[date];
     evOf[date] = e;
@@ -1286,7 +1302,7 @@ export async function sportOverview() {
         : ex('cardio_fin_tapis', 'Cardio fin — Tapis incliné', 'cardio', 1, `${min} min`, 0, 'Pente 10-12 %, 5,5 km/h, sans te tenir aux barres. Allure où tu peux parler en phrases courtes (zone 2) : c\'est ce qui fait fondre le ventre.', ['Elliptique', 'Vélo']));
       fit.finisher = undefined;
     }
-    return { date, type: p.type, ...SESSIONS[p.type], ...(customMap[date] ? { label: customMap[date]!.label, focus: customMap[date]!.focus, custom: customMap[date]!.why, ...(customMap[date]!.warmup ? { warmup: customMap[date]!.warmup } : {}), ...(customMap[date]!.emoji ? { emoji: customMap[date]!.emoji } : {}) } : {}), swapped: swapInfo(st, date), comeback: backInfo(date), deload: fit.deload, low: fit.low, form: st.form[date] ?? null, exercises: fit.exercises.map(e => ({ ...e, suggestion: suggestFor(e, log, date), timed: isTimed(e), demo: demoFor(e), video: videoOf(e.name) })),
+    return { date, type: p.type, ...SESSIONS[p.type], ...(customMap[date] ? { label: customMap[date]!.label, focus: customMap[date]!.focus, custom: customMap[date]!.why, ...(customMap[date]!.warmup ? { warmup: customMap[date]!.warmup } : {}), ...(customMap[date]!.emoji ? { emoji: customMap[date]!.emoji } : {}) } : {}), swapped: swapInfo(st, date), opts: st.opts?.[date] ?? {}, comeback: backInfo(date), deload: fit.deload, low: fit.low, form: st.form[date] ?? null, exercises: fit.exercises.map(e => ({ ...e, suggestion: suggestFor(e, log, date), timed: isTimed(e), demo: demoFor(e), video: videoOf(e.name) })),
       finisher: fit.finisher ?? null, estMin: fit.estMin, start: p.start, end: p.end, minutes: p.minutes, arrived: st.arrived[date] ?? null };
   };
   const nextDate = week.find(w => w.type && w.status !== 'done' && (w.date > today || Date.parse(w.end!) > Date.now()))?.date;
@@ -2019,6 +2035,15 @@ export async function sportCoachTool(input: Record<string, unknown>, sessionId?:
     await setHomeBy(date, h.replace('h', ':').padStart(5, '0'));
     return `✅ ${fmt(date)} : à la maison à ${h.replace(':', 'h')}. À la salle je calcule le départ avec le trafic, je l'appelle pour partir et le cardio de fin prend le temps qui reste.`;
   }
+  if (action === 'options') {   // 31/12 : « demain séance de 60 min », « autres machines », « remplace les dips par… »
+    const st = await getState(), d = input['date'] ? parseDate(String(input['date'])) ?? '' : Object.keys(st.plan).sort().find(x => x >= localNow().date && !st.skips[x]) ?? '';
+    if (!d) return '❌ Pas de séance prévue : donne une date.';
+    const has = ['minutes', 'linked', 'version_b', 'ex_from', 'reset'].some(k => input[k] !== undefined);
+    if (!has) return `Options de la séance du ${fmt(d)} : ${optsText(st.opts?.[d], st.plan[d] ? hm(Date.parse(st.plan[d]!.start)).replace('h', ':').padStart(5, '0') : undefined)}. Durées possibles : ${DURATIONS.join(', ')} min.`;
+    if (input['ex_from'] && input['ex_to'] && input['always'] === true) return await replaceForever(String(input['ex_from']), String(input['ex_to']));
+    return await setDayOptions(d, input['reset'] === true ? { reset: true } : { ...(input['minutes'] !== undefined ? { minutes: Number(input['minutes']) } : {}), ...(input['linked'] !== undefined ? { noLink: input['linked'] === false } : {}),
+      ...(input['version_b'] !== undefined ? { styleB: input['version_b'] === true } : {}), ...(input['ex_from'] && input['ex_to'] ? { swap: { [String(input['ex_from'])]: String(input['ex_to']) } } : {}) });
+  }
   if (action === 'sync') { const r = await planSportWeek(true); return `✅ ${r.slots.length} séance(s) planifiées, ${r.note}.`; }
   if (action === 'program') { await getState(); const rules = await readSportRules(); return sportProgramText() + `\n\n${addonsText()}` + (rules.length ? `\n\n📌 RÈGLES de Kouider (à respecter) :\n${rules.map(r => `- ${r.text}`).join('\n')}` : ''); }
   if (action === 'rule') return sportRuleTool(input);
@@ -2214,6 +2239,46 @@ export async function setCustomSession(date: string, p: ProgramSession, why: str
   return sessionText(type, st.plan[date]?.minutes ?? 75, log, false, date);
 }
 
+/** 31/12 — options d'UN jour (app et Telegram). Durée changée → séance et retour recalés dans l'agenda, heure de retour à la maison suivie. */
+export async function setDayOptions(date: string, o: DayOpts & { reset?: boolean }): Promise<string> {
+  const st = await getState(), p = st.plan[date], today = localNow().date;
+  if (date < today) return '❌ Ce jour est passé.';
+  if (!p || st.skips[date]) return '❌ Pas de séance prévue ce jour-là.';
+  if (o.minutes !== undefined && !(DURATIONS as readonly number[]).includes(o.minutes)) return `❌ Durées possibles : ${DURATIONS.join(', ')} min.`;
+  const all = SESSIONS[st.overrides[date] ?? p.type].exercises, swap = { ...(o.reset ? {} : st.opts?.[date]?.swap) };
+  for (const [a, b] of Object.entries(o.swap ?? {})) {
+    const from = all.find(e => sameName(e.name, a)) ?? all.find(e => sameExercise(e.name, a)) ?? findExerciseIn(all, a, 1);
+    if (!from) return `❌ « ${a} » n'est pas dans cette séance : ${all.map(e => e.name).join(', ')}.`;
+    if (all.some(e => sameName(e.name, b) && e !== from)) return `❌ « ${b} » est déjà dans cette séance.`;
+    if (sameName(from.name, b)) delete swap[from.name]; else swap[from.name] = b;
+  }
+  const { reset: _r, ...given } = o, before = st.opts?.[date]?.minutes ?? DEFAULT_MIN, next = o.reset ? null : cleanOpts({ ...st.opts?.[date], ...given, swap });
+  st.opts = Object.fromEntries(Object.entries(st.opts ?? {}).filter(([d]) => d >= today && d !== date)); if (next) st.opts[date] = next;
+  optMap = st.opts; await saveState(st);
+  const min = next?.minutes ?? DEFAULT_MIN, start = hm(Date.parse(p.start)).replace('h', ':').padStart(5, '0'), t = timesFor(start, min);
+  let warn = '';
+  if (min !== before) {
+    const evs = await listAgendaRange(new Date(localTs(date, '00:00')).toISOString(), new Date(localTs(date, '23:59')).toISOString(), 60).catch(() => null);
+    const iso = (x: string) => new Date(localTs(date, x)).toISOString(), back = evs?.find(e => e.id && /^🚗 Retour maison/u.test(e.summary ?? ''));
+    const ok = !!evs && await updateAgendaEvent(p.eventId, { end: iso(t.end) }).catch(() => false) && (!back || await updateAgendaEvent(back.id!, { start: iso(t.end), end: iso(t.home) }).catch(() => false));
+    if (!ok) warn = '\n⚠️ L\'agenda n\'a pas pris la nouvelle heure de fin.';
+    if (start < '07:15') await import('./gym-live.js').then(m => m.setHomeBy(date, min > DEFAULT_MIN ? t.home : null)).catch(() => {});
+  }
+  await planSportWeek(true).catch(() => null);
+  return `✅ ${dayLabel(date, p.type)} du ${date.slice(8)}/${date.slice(5, 7)} : ${optsText(next, start)}.${warn}`;
+}
+/** Remplacement gardé dans le programme officiel (toutes les semaines), partout où l'exercice est prévu. */
+export async function replaceForever(from: string, to: string): Promise<string> {
+  const p = JSON.parse((await kvGet(PROGRAM_KEY)) ?? 'null') as SportProgram | null; if (!p?.sessions?.length) return '❌ Pas de programme enregistré.';
+  const name = to.trim().slice(0, 80); if (!name) return '❌ Par quel exercice ?';
+  let n = 0;
+  const sessions = p.sessions.map(s => s.exercises.some(e => sameName(e.name, name)) ? s : { ...s, exercises: s.exercises.map(e => { if (!sameName(e.name, from)) return e; n++; const { tip: _t, alt: _a, ...rest } = e; return { ...rest, name, alt: [e.name, ...altsOf(name)].filter((a, i, l) => l.indexOf(a) === i).slice(0, 3) }; }) });
+  if (!n) return `❌ « ${from} » n'est pas dans ton programme, ou « ${name} » est déjà dans la même séance.`;
+  await kvSet(`${PROGRAM_KEY}:avant`, JSON.stringify(p), 60 * 86_400);   // filet
+  await setSportProgram({ sessions, source: p.source });
+  return `✅ Programme : « ${from} » devient « ${name} » (${n} séance${n > 1 ? 's' : ''}), chaque semaine.`;
+}
+
 /** 29/11 (Kouider : « cliquer sur les séances à venir, les afficher en grand et modifier les exercices ») :
  *  séance d'UN jour réécrite depuis l'agenda FORME — ses exercices, dans SON ordre (exact), échauffement et cardio gardés. */
 export async function editDaySession(date: string, o: { label?: string; warmup?: string; exercises: ProgramExercise[] }): Promise<void> {
@@ -2404,7 +2469,8 @@ export async function liveSessionPlan(date: string): Promise<{ type: SessionType
   const type = st.overrides[date] ?? p?.type ?? ROTATION[st.next]!;
   const blocks = c?.blocks ?? [];
   const exercises = fitSession(type, p?.minutes ?? 75, date).exercises.filter(e => !(e.muscle === 'cardio' && blocks.some(b => b.name === e.name)));
-  return { type, label: dayLabel(date, type), exercises, before: blocks.filter(b => b.when === 'avant'), after: blocks.filter(b => b.when === 'apres') };
+  // coach à la voix : il compte un exercice après l'autre → repos court sur le 1er d'un enchaînement
+  return { type, label: dayLabel(date, type), exercises: exercises.map(e => e.link ? { ...e, rest: 45 } : e), before: blocks.filter(b => b.when === 'avant'), after: blocks.filter(b => b.when === 'apres') };
 }
 
 /** Ce que Santé a vu ce jour-là comparé à la séance dictée (bloc par bloc). null si rien de dicté ou déjà dit. */
