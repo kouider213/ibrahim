@@ -250,10 +250,15 @@ export async function setSkinMode(on: boolean): Promise<void> {
   await setSportProgram({ sessions: undefined, reapply: true });
 }
 /** Ses séances telles qu'il les fait (compléments et mode peau compris). */
-export async function programForSkin(): Promise<{ on: boolean; sessions: Array<{ label: string; exercises: ProgramExercise[] }> }> {
-  await loadAddons();
+export async function programForSkin(): Promise<{ on: boolean; minutes: number; sessions: Array<{ label: string; exercises: Array<ProgramExercise & { fits: boolean }> }> }> {
+  await loadProgram(true);
   const p = JSON.parse((await kvGet(PROGRAM_KEY)) ?? 'null') as SportProgram | null; programLabels = p?.sessions?.map(x => x.label) ?? [];
-  return { on: skinMode, sessions: (p?.sessions ?? []).map(x => ({ label: x.label, exercises: withAddons(x.exercises, addons, x.label).exercises })) };
+  // 31/12 : son créneau du matin (≈ 50 min) ne contient pas tout. fits = l'exercice y tient vraiment ; sinon l'app le coupe, et ce n'est pas lui qui le « saute ».
+  const st = await getState().catch(() => null), mins = Object.values(st?.plan ?? {}).map(x => x.minutes).filter(m => m >= 30).sort((a, b) => a - b), minutes = mins[mins.length >> 1] ?? 50;
+  return { on: skinMode, minutes, sessions: (p?.sessions ?? []).map((x, i) => {
+    const slot = ROTATION[i], names = new Set(slot && programInfo ? fitSession(slot, minutes, undefined, true).exercises.map(e => norm(e.name)) : []);
+    return { label: x.label, exercises: withAddons(x.exercises, addons, x.label).exercises.map(e => ({ ...e, fits: !names.size || names.has(norm(e.name.slice(0, 80))) })) };
+  }) };
 }
 export function addonsText(): string {
   return addons.length ? `➕ Compléments à CHAQUE séance muscu : ${addons.map(a => `${a.min} exercice(s) ${a.group === 'abdos' ? 'd\'abdos' : 'de biceps (pas les jours abdos/cardio)'}`).join(' · ')} — ajoutés tout seuls s'il en manque, même quand il change de séance au dernier moment. OPTIONNELS (02/12) : proposés à la fin, il choisit de les faire ou pas ; ne jamais lui reprocher de les avoir sautés.` : '➕ Aucun complément obligatoire.';
@@ -263,7 +268,9 @@ function toSession(p: ProgramSession, slot: SessionType): typeof SESSIONS[Sessio
   const exercises: Exercise[] = withAddons(p.exercises, addons, p.label).exercises.slice(0, 15).map(e => {
     const known0 = findExerciseIn(Object.values(DEFAULT_SESSIONS).flatMap(x => x.exercises), e.name, 2);
     const known = known0 && sameMove(e.name, known0.name) ? known0 : null;   // même mouvement ET même matériel, sinon c'est un autre exercice
-    let id = known?.id ?? `${slot}_${slug(e.name)}`;
+    // 31/12 : l'identifiant de base ne sert QUE pour le même nom. Avant, « Poulie triceps (corde) » et « Extension derrière la tête » partageaient triceps_rope,
+    // « Écarté poulie » et « Papillon » pec_deck… → le dernier nom noté rebaptisait tout l'historique, et les charges se mélangeaient.
+    let id = known && sameName(known.name, e.name) ? known.id : `${slot}_${slug(e.name)}`;
     if (used.has(id)) id = `${slot}_${slug(e.name)}_${used.size}`;
     used.add(id);
     const muscle = (['pecs', 'dos', 'epaules', 'bras', 'jambes', 'abdos', 'cardio'] as Muscle[]).includes(e.muscle as Muscle) ? e.muscle as Muscle : known?.muscle ?? guessMuscle(e.name, e.muscle);
@@ -653,10 +660,11 @@ function withLegs(list: Exercise[], done: number): Exercise[] {
 }
 
 /** Exercices qui tiennent dans le créneau (minutes de vraie séance) ; créneau long → finisher cardio. */
-export function fitSession(type: SessionType, minutes: number, date?: string): { exercises: Exercise[]; finisher?: string; express: boolean; estMin: number; deload: boolean; low: boolean } {
-  const deload = inDeload(date), low = lowForm(date);
+export function fitSession(type: SessionType, minutes: number, date?: string, plain = false): { exercises: Exercise[]; finisher?: string; express: boolean; estMin: number; deload: boolean; low: boolean } {
+  // plain = une semaine normale (ni reprise, ni semaine légère, ni petite forme) : sert à compter ce qui tient vraiment dans son créneau
+  const deload = !plain && inDeload(date), low = plain ? false : lowForm(date);
   if (low) minutes = Math.min(minutes, 45);
-  const back = comeback(date); if (back) minutes = Math.min(minutes, back.max + 13);
+  const back = plain ? null : comeback(date); if (back) minutes = Math.min(minutes, back.max + 13);
   const base: { exercises: Exercise[] } = date && customMap[date] ? { ...SESSIONS[type], exercises: customMap[date]!.exercises } : legDay(date) && !SESSIONS[type].exercises.some(e => e.muscle === 'jambes') ? { ...SESSIONS[type], exercises: withLegs(SESSIONS[type].exercises, legMap[date!]!) } : SESSIONS[type];
   const cut = Math.min(deload || low ? 0.6 : 1, back?.sets ?? 1);
   // reprise : jamais de fractionné « à fond » avant d'avoir retrouvé 90 % de ses charges

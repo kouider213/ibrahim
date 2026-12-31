@@ -1,3 +1,10 @@
+## 31/12/2026 (13) — FORME « Peau & muscle » refaite, historique d'exercices démêlé (app v481)
+- **Dzaryx disait « abdos : aucun »** : il lisait le programme brut. Il lit maintenant les séances telles qu'elles s'affichent (`programForSkin`).
+- **Identifiants d'exercice** : deux exercices différents pouvaient partager le même (corde triceps et extension derrière la tête) → charges proposées et historique mélangés. Un nom = un identifiant.
+- **`fits`** : on compte ce qui tient vraiment dans le créneau du matin ; ce que l'app coupe n'est plus présenté comme « sauté ». Un crunch décliné ne compte plus comme des pecs.
+- **Page** : une priorité en haut, séries faites / prévues et force par zone, explications repliées. Même priorité dans Telegram et la voix.
+- **Tests** : `skin-progress`.
+
 ## 31/12/2026 (12) — Message du client arrivé pendant notre réponse : plus jamais perdu
 - **`crossedMessages`** (`whatsapp-web.ts`) : un message écrit pendant l'envoi se retrouvait avant notre réponse, donc ignoré (journal, DEMANDES, question sans réponse). Il est maintenant traité avec le suivant. Si Kouider a répondu lui-même entre-temps, rien n'est rejoué.
 - **Tests** : `client-croise`.

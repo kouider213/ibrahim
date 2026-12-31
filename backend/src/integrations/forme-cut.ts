@@ -335,11 +335,11 @@ export async function formeSnapshot(): Promise<string> {
   // Le VRAI programme en une ligne : séances, exercices abdos et cardio de chacune.
   const progLine = await (async () => {
     try {
-      const { kvGet } = await import('./app-store.js');
-      const p = JSON.parse((await kvGet('kouider:sport:program')) ?? 'null') as { sessions?: Array<{ label: string; exercises?: Array<{ name: string; sets?: number | string; reps?: string }> }> } | null;
+      // 31/12 : programForSkin = ses séances telles qu'il les voit (abdos ajoutés compris). Avant, le programme brut disait « abdos : aucun ».
+      const p = await import('./sport-coach.js').then(m => m.programForSkin());
       if (!p?.sessions?.length) return '';
       const ABS = /abdo|crunch|gainage|relev|roue|bûcheron|planche/i, CARDIO = /tapis|\bv[ée]lo\b|elliptique|rameur|marche|course|cardio/i;
-      return ` · PROGRAMME RÉEL (${p.sessions.length} séances, n'en invente aucune autre) : ${p.sessions.map(x => { const ex = x.exercises ?? []; const a = ex.filter(e => ABS.test(e.name)).map(e => e.name), c = ex.filter(e => CARDIO.test(e.name)).map(e => `${e.name}${e.reps ? ` ${e.reps}` : ''}`); return `${x.label} [abdos : ${a.join(', ') || 'aucun'} ; cardio : ${c.join(', ') || 'aucun (seulement l\'échauffement)'}]`; }).join(' / ')}. Son cardio quotidien = ses pas au travail (montre).`;
+      return ` · PROGRAMME RÉEL (${p.sessions.length} séances, n'en invente aucune autre) : ${p.sessions.map(x => { const ex = x.exercises ?? []; const a = ex.filter(e => ABS.test(e.name)).map(e => `${e.name}${e.sets ? ` ${e.sets} × ${e.reps}` : ''}${e.optional && !e.skin ? ' (en plus, s\'il reste du temps)' : ''}`), c = ex.filter(e => CARDIO.test(e.name)).map(e => `${e.name}${e.reps ? ` ${e.reps}` : ''}`); return `${x.label} [abdos : ${a.join(', ') || 'aucun'} ; cardio : ${c.join(', ') || 'aucun (seulement l\'échauffement)'}]`; }).join(' / ')}. Son cardio quotidien = ses pas au travail (montre).`;
     } catch { return ''; }
   })();
   snapCache = { at: Date.now(), text: text + progLine + goalsLine + rulesLine + nextLine + rule };
