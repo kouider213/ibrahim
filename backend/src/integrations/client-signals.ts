@@ -101,13 +101,17 @@ export const asksPrivate = (t: string): boolean => /(?:client|personne|monsieur|
 const INCIDENT = /(?:perdu|lost|perdido|vol[ée]).{0,20}(?:papiers|carte grise|documents|passeport|passport|papers|papeles|pasaporte)|(?:ضاعو|ضيعت|راحو).{0,15}(?:الكواغط|كواغط|الوثائق|الباسبور)|(?:day3e?t|dya3t).{0,15}(?:les? papiers|le ?passeport|la carte grise|les cl[ée]s?)|(?:perdu|lost|perdido|cass[ée]).{0,20}(?:cl(?:é|e|és|efs?)(?![a-zà-ÿ])|keys?\b|llaves?)|ضيعت.{0,12}(?:المفتاح|الكلي)|accident|accroch|\bpannes?\b|crev[ée]|police|gendarm|\bvol[ée]e?s?(?![a-zà-ÿ])|amende|fourri[èe]re|bless[ée]|حادث|عطب|شرطة|سرقة/i;
 const HYPOTHETIC = /en cas d|\bsi\s+(?:jamais|on|j|il|la|le|y|une?)\b|que se passe|(?:couvr|comprend|inclu|compris)|\bin case\b|\bif\b|لو\s|إذا/i;
 const HAPPENED = /on a (?:eu|crev)|j.?ai (?:eu|crev|accroch)|je viens|vient de|on vient|je suis en panne|est (?:en panne|tomb[ée]e|crev[ée]|bloqu)|m.a (?:arr[êe]t|vol)|il y a eu|maintenant|راني|صرا/i;
+/** 31/12 : « la voiture démarre plus, je suis à Mostaganem » recevait « Avec plaisir, c'est pour louer ? ». Une panne se dit rarement avec le mot « panne ». */
+const BROKEN = /\bd[ée]marr\w*\s+(?:plus|pas)\b|(?:voiture|v[ée]hicule|moteur|bo[iî]te|embrayage|\belle)\s+(?:ne |n['’])?(?:roule|avance|fonctionne|marche|s['’]allume)\s+(?:plus|pas)\b|batterie\s+(?:est\s+)?(?:morte|vide|[àa] plat|d[ée]charg|hs)|(?:pneu|roue)\s+(?:est\s+)?(?:[àa] plat|d[ée]gonfl|[ée]clat|mort)|voyant\b.{0,30}(?:allum|rouge|orange|clignot)|(?:voiture|moteur|capot|v[ée]hicule)\b.{0,25}(?:fume\b|chauffe|surchauff|cal[ée]e?\b|l[âa]ch[ée]|s['’]est (?:arr[êe]t|[ée]teint))|freins?\b.{0,20}(?:marche|r[ée]pond|fonctionne|l[âa]ch)|(?:won['’]?t|doesn['’]?t|not|can['’]?t) (?:start|starting)\b|flat (?:tyre|tire|battery)|dead battery|warning light|no (?:me )?arranca|rueda pinchada|ma(?:t|y|n)?\s?(?:t|y)?(?:d[ée]?mar+i|khdem|mchi)\w*ch\b|ما\s?(?:ت|ي)?(?:ديماري|خدم|مشي)\S*ش|خسرت/i;
+const CAR_PART = /voiture|v[ée]hicule|batterie|pneu|roue|voyant|moteur|capot|frein|\bcar\b|tyre|tire|battery|light|\bcoche\b|rueda|arranca|\bt[ou]n?m?obil\w*|\bloto\b|سيارة|لوطو|طوموبيل|طونوبيل|\belle\b|d[ée]marr|\bit\b/i;
+const isBroken = (t: string): boolean => BROKEN.test(t) && CAR_PART.test(t) && !NOT_RENTAL.test(t) && !/\b(?:je|on) vends?\b/i.test(t) && (HAPPENED.test(t) || !HYPOTHETIC.test(t));
 /** Vrai incident (accident, panne, police…). « En cas de panne ? » = une question ; « c'est urgent, il me faut une voiture » = un client pressé. */
 /** 30/12 : textes où decide.ts (Decision 2) a reconnu un client en détresse que ces mots-clés ne voient pas (« tonobil habset f trig »). */
 const hotTexts = new Set<string>();
 export function noteHot(text: string): void { hotTexts.add(text.trim()); if (hotTexts.size > 200) hotTexts.delete(hotTexts.values().next().value as string); }
 export function isDelicate(text: string): boolean {
   if (hotTexts.has(text.trim())) return true;
-  if (isStranded(text)) return true;
+  if (isStranded(text) || isBroken(text)) return true;
   if (INCIDENT.test(text)) return HAPPENED.test(text) || !HYPOTHETIC.test(text);
   return /urgence|urgent/i.test(text) && !(isBookingRequest(text) || /voiture|v[ée]hicule|tomobil|\bloto\b/i.test(text));
 }
@@ -160,8 +164,15 @@ export const wantsCall = (t: string): boolean => CALL_ME.test(t) && !/je vous (?
 /** 31/12 : « je veux annuler ma réservation » recevait « Avec plaisir, c'est pour louer ? ». Il a DÉJÀ une réservation : on s'occupe de son dossier. */
 const BOOKED = /\b(?:j['’ ]?ai|on a|nous avons|i|we|i['’]ve|we['’]ve)\s+(?:d[ée]j[àa]\s+|already\s+|have\s+|bien\s+)*(?:r[ée]serv[ée]e?|booked|reserved|(?:fait|pris|pass[ée]|made)\s+(?:une?|ma|a)\s+(?:r[ée]servation|r[ée]sa|booking|reservation))|\b(?:he|hemos)\s+reservado|\b(?:ma|notre|mi|my|our)\s+(?:r[ée]servation|r[ée]sa|location|reserva|booking|reservation|rental)\b|\bmes dates de (?:r[ée]serv|loc)|(?:modifi|chang|d[ée]cal|report|prolong|annul|cancel)\w*\s+(?:(?:la|une|votre|the|a|les dates de|mes dates de)\s+)?(?:r[ée]servation|r[ée]sa\b|location|booking|reservation|reserva)|حجزي|(?:نلغي|نبدل)\s+(?:الحجز|لاريزيرفاسيون)|r[ée]servation ta3i/i;
 const TO_BOOK = /(?:faire|finaliser|passer|lancer|make|hacer)\s+(?:ma|une|notre|my|a|mi)\s+(?:r[ée]s|location|book|res)|\b(?:si|if|en cas)\b[^.!?\n]{0,25}(?:annul|cancel)|(?:peut|possible|puis)[^.!?\n]{0,12}annuler/i;
-export const hasBooking = (t: string): boolean => BOOKED.test(t) && !TO_BOOK.test(t);
-export const wantsCancel = (t: string): boolean => hasBooking(t) && /annul|cancel|نلغي/i.test(t);
+/** 31/12 : « j'ai oublié mes lunettes dans la voiture » recevait « c'est pour louer ? ». */
+const THING = '(?:voiture|v[ée]hicule|coffre|bo[iî]te [àa] gants|\\bcar\\b|trunk|\\bcoche\\b|maletero|\\bt[ou]n?m?obil\\w*|\\bloto\\b|سيارة|لوطو|طوموبيل)';
+const FORGOT = new RegExp(`(?:\\b(?:ai|a|avons|avait)\\s+(?:bien |peut-[êe]tre |s[ûu]rement )?(?:oubli|laiss)(?:[ée]e?s?)?(?![\\wà-ÿ]|\\s+(?:de |d['’]))|\\b(?:forgot|left)\\b(?! to)|\\bolvid[ée]|\\bdej[ée](?![a-zà-ÿ])|\\bnsit\\b|نسيت)[^.!?\\n]{0,60}(?:\\s)(?:dans|in|inside|en|fi?|في|ف)[^.!?\\n]{0,12}${THING}|(?:retrouv|trouv)[ée]\\s+(?:mes?|mon|ma|un|une|des)\\b[^.!?\\n]{0,40}(?:dans|in)[^.!?\\n]{0,12}${THING}`, 'i');
+export const isForgotten = (t: string): boolean => FORGOT.test(t);
+/** Il a la voiture et veut la garder plus longtemps. « On peut prolonger sur place si besoin ? » d'un nouveau client = une question. */
+const EXTEND = /(?:veu[xt]|voudrai[st]|aimerai[st]|souhait\w*|besoin de|peu[xt]|envie de|want to|would like to|can i|need to|quiero|puedo|nh?ab|n?bghi\w*)\b[^.!?\n]{0,25}(?:prolong|rallong|extend|alargar|nzid)\w*[^.!?\n]{0,30}(?:\d|\b(?:un|une|deux|trois|quelques|encore|jusqu|ma|my|mi|a|two|few|until)\b)|gard\w*\b[^.!?\n]{0,25}(?:\d+|un|une|deux|trois|quelques)\s*(?:jours?|semaines?)\s+(?:de|en) plus|(?:keep|have) (?:the car|it)\b[^.!?\n]{0,20}(?:more|longer|extra)/i;
+export const wantsExtend = (t: string): boolean => EXTEND.test(t) && !/\bsi\b|\bif\b|possible de|en cas/i.test(t);
+export const hasBooking = (t: string): boolean => isForgotten(t) || wantsExtend(t) || (BOOKED.test(t) && !TO_BOOK.test(t));
+export const wantsCancel = (t: string): boolean => BOOKED.test(t) && !TO_BOOK.test(t) && /annul|cancel|نلغي/i.test(t);
 export const unclearNeed = (raw: string): 'rent' | 'car' | 'price' | 'hello' | null => { const text = raw.replace(new RegExp(CALL_ME.source, 'gi'), ' '); return notRental(text) ? null : wantsRent(text) ? (aboutCar(text) ? null : 'rent') : aboutCar(text) ? 'car' : /combien|\bprix\b|tarif|\bprices?\b|how much|precio|cu[aá]nto|ch[7h]?al|شحال|سعر/i.test(text) ? 'price' : 'hello'; };
 /** 29/12 : un client qui remercie APRÈS sa location (« merci pour la voiture, tout était parfait ») → jamais « c'est pour louer, acheter ou importer ? ». */
 export const isPraise = (text: string): boolean => !/[?؟]/.test(text) && dateState(text) === 'none'

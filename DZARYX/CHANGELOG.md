@@ -1,3 +1,9 @@
+## 31/12/2026 (10) — Panne dite avec d'autres mots, objet oublié, prolongation
+- **Panne** : « elle démarre plus », batterie à plat, voyant allumé, pneu à plat… (français, anglais, espagnol, darija, arabe) = urgence, réponse à valider + alerte. Avant : « c'est pour louer, acheter ou importer ? ».
+- **Objet oublié dans la voiture** : on demande le nom et la voiture ; Kouider reçoit 🧳.
+- **Prolonger** : on demande le nom et la nouvelle date, sans rien promettre ; Kouider reçoit 📁 « il veut PROLONGER ».
+- **Tests** : `client-panne-oubli`.
+
 ## 31/12/2026 (9) — « Pas de soucis » n'attend rien, panne = dépannage et remplacement
 - **Discussion finie** : « pas de soucis », « tant pis, une prochaine fois », « merci » après NOTRE réponse = ni brouillon, ni alerte, ni « il attend » (`conversationOver`). Après une question de notre part, c'est un accord : traité.
 - **Réponses tapées sur le téléphone** : elles entrent dans le journal (`phoneReplies`). Avant, Dzaryx croyait que le client n'avait rien reçu.
