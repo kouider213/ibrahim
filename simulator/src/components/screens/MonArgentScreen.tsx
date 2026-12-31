@@ -245,8 +245,8 @@ export default function MonArgentScreen() {
               {dd.lines.length > dayN && <LinkBtn color={T.accent} onClick={() => setDayN(n => n + 20)}>Voir les {dd.lines.length - dayN} autres</LinkBtn>}
             </div> : <div style={{ fontSize: 13, color: T.faint, marginTop: 12 }}>Rien noté pour l'instant aujourd'hui.</div>}
             <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
-              <Btn variant="ghost" onClick={() => { setG(v => ({ ...v, amount: '', why: '' })); setSheet('prise'); }} style={{ flex: 1, minHeight: 42, fontSize: 13.5 }}>Pris sur les ventes</Btn>
-              <Btn variant="ghost" onClick={() => { setG(v => ({ ...v, amount: String(dd.net) })); setSheet('jour'); }} style={{ flex: 1, minHeight: 42, fontSize: 13.5 }}>Corriger le montant</Btn>
+              <Btn variant="ghost" onClick={() => { setG(v => ({ ...v, amount: '', why: '' })); setSheet('prise'); }} style={{ flex: '1 1 0', minWidth: 0, minHeight: 42, fontSize: 13, padding: '0 8px' }}>Pris sur les ventes</Btn>
+              <Btn variant="ghost" onClick={() => { setG(v => ({ ...v, amount: String(dd.net) })); setSheet('jour'); }} style={{ flex: '1 1 0', minWidth: 0, minHeight: 42, fontSize: 13, padding: '0 8px' }}>Corriger le montant</Btn>
             </div>
           </Panel>}
 
@@ -426,9 +426,9 @@ export default function MonArgentScreen() {
           {curModel && <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14, fontSize: 13, color: T.muted }}>Modèle : <ProdTag p={curModel} small /></div>}
           <Field label="Nombre de pièces">
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <button onClick={() => setGG('pieces', String(Math.max(1, n - 1)))} style={stepBtn}><Icon name="minus" size={18} /></button>
+              <button onClick={() => setGG('pieces', String(Math.max(1, n - 1)))} aria-label="Moins" style={stepBtn}><Icon name="minus" size={18} /></button>
               <input inputMode="numeric" value={g.pieces} onChange={e => setGG('pieces', e.target.value.replace(/\D/g, ''))} style={{ ...inputStyle, textAlign: 'center', fontSize: 20, fontWeight: 600 }} />
-              <button aria-label="Ajouter" onClick={() => setGG('pieces', String(n + 1))} style={stepBtn}><Icon name="plus" size={18} /></button>
+              <button onClick={() => setGG('pieces', String(n + 1))} aria-label="Plus" style={stepBtn}><Icon name="plus" size={18} /></button>
             </div>
           </Field>
           <Field label="Prix total payé par le client (€)" hint={ok ? `soit ${(t / n).toFixed(2).replace('.', ',')} € la pièce` : undefined}>

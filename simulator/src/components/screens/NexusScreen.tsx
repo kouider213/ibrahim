@@ -626,7 +626,7 @@ function Grid({ children }: { children: React.ReactNode }) {
 
 function Key({ label, onClick, disabled }: { label: string; onClick: () => void; disabled?: boolean }) {
   return (
-    <button onClick={onClick} disabled={disabled} style={{ padding: '11px 2px', borderRadius: 10, border: `1px solid ${C.border}`, background: 'rgba(var(--dz-ink-rgb),0.03)', color: C.text, fontSize: 13, fontFamily: C.font, cursor: disabled ? 'default' : 'pointer', opacity: disabled ? 0.4 : 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</button>
+    <button aria-label={({ '⏮': 'Précédent', '⏯': 'Lecture ou pause', '⏭': 'Suivant', '🔇': 'Muet', '🔉': 'Moins fort', '🔊': 'Plus fort', '⌫': 'Effacer', '←': 'Gauche', '↑': 'Haut', '↓': 'Bas', '→': 'Droite' } as Record<string, string>)[label]} onClick={onClick} disabled={disabled} style={{ minHeight: 44, padding: '11px 2px', borderRadius: 10, border: `1px solid ${C.border}`, background: 'rgba(var(--dz-ink-rgb),0.03)', color: C.text, fontSize: 13, fontFamily: C.font, cursor: disabled ? 'default' : 'pointer', opacity: disabled ? 0.4 : 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</button>
   );
 }
 

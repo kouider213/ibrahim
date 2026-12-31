@@ -198,7 +198,7 @@ export default function FleetScreen({ actor = 'kouider' }: { actor?: string }) {
                     </div>
                     <div style={{ position: 'absolute', left: 14, right: 14, bottom: 10, textShadow: '0 1px 8px rgba(0,0,0,0.55)' }}>
                       <div style={{ fontSize: 21, fontWeight: 660, letterSpacing: '-0.02em', color: '#ffffff', fontFamily: T.display, lineHeight: 1.15 }}>{car.name}{towns[car.id] && <span style={{ fontSize: 13, fontWeight: 600, letterSpacing: 0, marginLeft: 8, opacity: 0.85 }}>{towns[car.id]}</span>}</div>
-                      <div style={{ fontSize: 12.5, color: 'rgba(255,255,255,0.8)', marginTop: 2, display: 'flex', alignItems: 'center', gap: 8 }}><span style={{ textTransform: 'capitalize' }}>{[car.category, car.fuel].filter(Boolean).join(' · ') || 'Standard'}</span><span style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 620, color: '#ffffff' }}>Voir la fiche ›</span></div>
+                      <div style={{ fontSize: 12.5, color: 'rgba(255,255,255,0.8)', marginTop: 2, display: 'flex', alignItems: 'center', gap: 8 }}><span style={{ textTransform: 'capitalize' }}>{[car.category, car.fuel].filter(Boolean).join(' · ') || 'Standard'}</span><span style={{ marginLeft: 'auto', whiteSpace: 'nowrap', fontSize: 12, fontWeight: 620, color: '#ffffff' }}>Voir la fiche ›</span></div>
                     </div>
                   </div>
 

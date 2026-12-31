@@ -7,6 +7,8 @@
  * et une réponse qui parlerait quand même de dispo est remplacée par un message sûr. Au réveil : le récap de la nuit.
  * Réglages app_kv `nightguard:cfg` ; journal de la nuit `nightguard:log`.
  */
+import { isGoodbye } from './client-signals.js';
+export { isGoodbye };
 import { agencyOf, isHidden } from './agencies-core.js';
 import { loadRules, ruleText, rulesPrompt } from './rental-rules.js';
 import * as CL from './client-lang.js';
@@ -156,7 +158,7 @@ export async function draftNightReply(chat: string, said: string, convo: string,
   const seen = fikSaid(convo), sentAll = [...seen, ...past], already = sentAll.length > 0;
   const lang = CL.langBasis(said, convo.split('\n').filter(l => /^Client : /.test(l)).map(l => l.slice(9)));
   if (HS.asksIfBot(said)) return { reply: '', asked: said.slice(0, 160), needs: 'il demande s\'il parle à un robot : réponse proposée, à toi de l\'envoyer' };
-  if (already && JUST_THANKS.test(said.trim())) return { reply: '', asked: said.slice(0, 160), needs: '' };
+  if (already && (JUST_THANKS.test(said.trim()) || isGoodbye(said))) return { reply: '', asked: said.slice(0, 160), needs: '' };
   const [info, fleet, mem, services, style] = await Promise.all([publicInfo(), fleetNoAvailability(), import('./client-memory.js').then(m => m.clientMemoryContext(via, chat, 12, said)).catch(() => ''),
     serviceInfo(`${said}\n${convo.split('\n').filter(l => /^Client : /.test(l)).slice(-4).join('\n')}`).catch(() => ''), HS.clientStyle(said).catch(() => '')]);
   const fixes = await import('./client-test.js').then(m => m.correctionsHint()).catch(() => '');

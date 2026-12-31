@@ -221,7 +221,7 @@ export default function VenteAutoScreen({ actor = 'kouider' }: { actor?: string 
                 <div style={{ padding: 14 }}>
                   <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
                     <div style={{ fontSize: 18, fontWeight: 620, letterSpacing: '-0.02em' }}>{vName(v)} {v.year && <span style={{ color: T.muted, fontWeight: 500 }}>{v.year}</span>}</div>
-                    <div style={{ fontSize: 19, fontWeight: 660 }}>{money(v.price, cur(v))}</div>
+                    <div style={{ fontSize: 19, fontWeight: 660, whiteSpace: 'nowrap' }}>{money(v.price, cur(v))}</div>
                   </div>
                   <div style={{ fontSize: 13, color: T.muted, marginTop: 4 }}>
                     {[v.mileage ? `${Number(v.mileage).toLocaleString('fr-FR')} km` : null, v.fuel, v.transmission, v.city].filter(Boolean).join(' · ') || '—'}

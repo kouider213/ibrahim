@@ -286,7 +286,7 @@ function RunDetailSheet({ id, onClose, onChanged, onGhost, toast, name, shoes, o
     <Sheet open={!!id} onClose={onClose} z={60} title={r ? <div><div style={{ fontSize: 12.5, color: F.muted, fontWeight: 600 }}>{TYPE_E[r.type]} {fmtDate(r.date)} · {new Date(r.startedAt).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' })}</div><div style={{ fontSize: 24, fontWeight: 680, letterSpacing: '-0.02em', marginTop: 2 }}>{r.title}</div></div> : 'Sortie'}>
       {err && <div style={{ color: F.red, fontWeight: 700 }}>{err}</div>}
       {!d && !err && <div style={{ display: 'flex', justifyContent: 'center', padding: 40 }}><Spinner /></div>}
-      {d && r && <div style={{ display: 'grid', gap: 12 }}>
+      {d && r && <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12 }}>
         <RouteMap d={d} cursor={cursor} />
         {r.prs.length > 0 && <div style={{ ...card, background: 'linear-gradient(135deg,#fff6e0,#fff)', border: `1px solid ${F.gold}55`, padding: 12 }}>
           <div style={{ fontWeight: 680, color: '#a86b00' }}>🏆 {r.prs.length} record{r.prs.length > 1 ? 's' : ''} battu{r.prs.length > 1 ? 's' : ''} !</div>
@@ -793,7 +793,7 @@ export default function RunScreen({ toast, name = '' }: { toast: (t: string) => 
         {!s.recent.length && <div style={{ ...card, textAlign: 'center', color: F.muted, padding: 26 }}>
           <div style={{ fontSize: 40 }}>🗺️</div><div style={{ fontWeight: 700, color: F.ink, marginTop: 6 }}>Pas encore de sortie</div>
           <div style={{ fontSize: 13.5, marginTop: 4, lineHeight: 1.45 }}>Appuie sur « Démarrer » : parcours sur la carte, allure, splits, dénivelé, records… tout est enregistré.</div></div>}
-        <div style={{ display: 'grid', gap: 8 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 8 }}>
           {s.recent.map(r => (
             <motion.button key={r.id} whileTap={{ scale: 0.98 }} onClick={() => setOpenId(r.id)} style={{ ...card, display: 'flex', gap: 12, alignItems: 'center', border: 'none', cursor: 'pointer', textAlign: 'start', fontFamily: F.sans, color: F.ink, padding: 12 }}>
               <MiniRoute poly={r.poly} color={r.prs.length ? F.gold : F.accent} />

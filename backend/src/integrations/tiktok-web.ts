@@ -102,7 +102,7 @@ async function ttAuto(it: TtItem): Promise<{ done: boolean; convo: string; last:
       + (na.open.length && !na.tooYoung ? `\n❓ Il demande aussi : ${na.open.join(' ')}` : ''), na.step === 'verif');
     return back({ done: true });
   }
-  if (never === false && NG.JUST_THANKS.test(last.trim())) { await markDemande(name, 'contacté', ['nouveau'], 'tiktok').catch(() => {}); return back({ done: true }); }   // « ok merci » : rien à redire
+  if (never === false && (NG.JUST_THANKS.test(last.trim()) || NG.isGoodbye(last))) { await markDemande(name, 'contacté', ['nouveau'], 'tiktok').catch(() => {}); return back({ done: true }); }   // « ok merci » : rien à redire
   const calm = !SIG.isDelicate(last) && !SIG.isComplaint(last) && !HS.asksIfBot(last) && !full && !flags.length;
   if (calm && await NG.nightGuardActive().catch(() => false)) {
     const t = await NG.nightReply(name, last, convo, 'tt').catch(() => null);

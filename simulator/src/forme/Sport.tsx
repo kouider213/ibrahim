@@ -1,7 +1,7 @@
 import { IllCard } from './Ill.tsx';
 import { RamadanCard } from './Ramadan.tsx';
 import { ymdBxl } from '../services/today.ts';
-import { Retry, calm } from './ui.tsx';
+import { Retry, calm, dec } from './ui.tsx';
 import { askText, askOk, tell } from '../components/ui/Dialog.tsx';
 import Dashboard from './Dashboard.tsx';
 import { DidButton } from './Did.tsx';
@@ -217,13 +217,13 @@ function PlateCalc({ open, onClose, kg0 }: { open: boolean; onClose: () => void;
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <input inputMode="decimal" value={kg} onChange={e => setKg(e.target.value)} style={{ ...cellBig, flex: 1 }} /><span style={{ fontWeight: 600 }}>kg au total</span>
       </div>
-      <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>{[20, 15, 10, 0].map(b => <button key={b} onClick={() => setBar(b)} style={{ ...ghostBtn, padding: '8px 12px', background: bar === b ? F.ink : 'var(--f-card)', color: bar === b ? F.bg : F.ink }}>{b ? `Barre ${b} kg` : 'Sans barre'}</button>)}</div>
+      <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>{[20, 15, 10, 0].map(b => <button key={b} onClick={() => setBar(b)} style={{ ...ghostBtn, padding: '8px 12px', background: bar === b ? F.ink : 'var(--f-card)', color: bar === b ? F.bg : F.ink }}>{b ? `Barre ${dec(b)} kg` : 'Sans barre'}</button>)}</div>
       <div style={{ ...card, marginTop: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 120, gap: 3 }}>
         <div style={{ width: 70, height: 10, background: '#b9b9c2', borderRadius: 3 }} />
         {out.map((p, i) => <div key={i} style={{ width: 13, height: p.h, background: p.c, borderRadius: 3, border: '1px solid rgba(0,0,0,0.15)' }} />)}
         <div style={{ width: 22, height: 10, background: '#b9b9c2', borderRadius: 3 }} />
       </div>
-      <div style={{ textAlign: 'center', marginTop: 10, fontSize: 15 }}>{out.length ? <>De <b>chaque côté</b> : {out.map(p => p.kg).join(' + ')} kg</> : 'Juste la barre'}{side > 0 ? <div style={{ color: F.red, fontSize: 13 }}>Reste {side} kg impossible à charger</div> : null}</div>
+      <div style={{ textAlign: 'center', marginTop: 10, fontSize: 15 }}>{out.length ? <>De <b>chaque côté</b> : {out.map(p => p.kg).join(' + ')} kg</> : 'Juste la barre'}{side > 0 ? <div style={{ color: F.red, fontSize: 13 }}>Reste {dec(side)} kg impossible à charger</div> : null}</div>
     </Sheet>
   );
 }
@@ -239,7 +239,7 @@ const FEEL: Array<{ id: Feel; e: string; l: string }> = [{ id: 'easy', e: '😌'
 /** Carte à partager (façon Strava) : image 1080×1350 de la séance. */
 async function shareCard(o: { title: string; dur: string; volume: number; sets: number; lines: string[]; prs: string[] }) {
   const c = document.createElement('canvas'); c.width = 1080; c.height = 1350; const g = c.getContext('2d')!;
-  const gr = g.createLinearGradient(0, 0, 1080, 1350); gr.addColorStop(0, '#1f63f0'); gr.addColorStop(1, '#5b3fe0'); g.fillStyle = gr; g.fillRect(0, 0, 1080, 1350);
+  const gr = g.createLinearGradient(0, 0, 1080, 1350); gr.addColorStop(0, '#ff7a1a'); gr.addColorStop(1, '#ff2d55'); g.fillStyle = gr; g.fillRect(0, 0, 1080, 1350);
   g.fillStyle = 'rgba(255,255,255,0.85)'; g.font = '600 40px -apple-system, Inter, sans-serif'; g.fillText(new Date().toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'long' }), 80, 130);
   g.fillStyle = '#fff'; g.font = '800 84px -apple-system, Inter, sans-serif'; g.fillText(o.title.slice(0, 22), 80, 240);
   const stat = (x: number, v: string, l: string) => { g.font = '800 76px -apple-system, Inter, sans-serif'; g.fillText(v, x, 400); g.font = '500 34px -apple-system, Inter, sans-serif'; g.fillStyle = 'rgba(255,255,255,0.75)'; g.fillText(l, x, 450); g.fillStyle = '#fff'; };
@@ -366,14 +366,14 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
       let r = await forme.fixPrev({ ...base, day: `${m[2]}/${m[3]}` });
       if (!r.fixed) { setFlash('Je n\'ai pas retrouvé cette séance'); setTimeout(() => setFlash(null), 3000); return; }
       const fr = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`;
-      if (r.higher.length && (await askOk(`Corrigé : ${kg} kg le ${m[2]}/${m[3]}.\n\nIl reste aussi ${r.higher.map(h => `${h.kg} kg le ${fr(h.date)}`).join(', ')}.\nC'est faux aussi ?`, { ok: `Mettre à ${kg} kg`, no: 'Les garder' }))) {
+      if (r.higher.length && (await askOk(`Corrigé : ${dec(kg)} kg le ${m[2]}/${m[3]}.\n\nIl reste aussi ${r.higher.map(h => `${dec(h.kg)} kg le ${fr(h.date)}`).join(', ')}.\nC'est faux aussi ?`, { ok: `Mettre à ${dec(kg)} kg`, no: 'Les garder' }))) {
         for (const h of r.higher) r = await forme.fixPrev({ ...base, date: h.date });
       }
       const old = String(ex.suggestion.kg ?? '');
       setPrFix(p => ({ ...p, [ex.id]: r.best }));
-      setExs(e => e.map(y => y.id === ex.id ? { ...y, suggestion: { ...y.suggestion, kg, last: (y.suggestion.last ?? '').replace(`à ${m[1]} kg`, `à ${kg} kg`), ...(y.suggestion.prev ? { prev: y.suggestion.prev.map(p => p.kg === Number(m[1]!.replace(',', '.')) ? { ...p, kg } : p) } : {}), ...(y.suggestion.plan ? { plan: y.suggestion.plan.map(p => p === Number(m[1]!.replace(',', '.')) ? kg : p) } : {}) } } : y));
+      setExs(e => e.map(y => y.id === ex.id ? { ...y, suggestion: { ...y.suggestion, kg, last: (y.suggestion.last ?? '').replace(`à ${m[1]} kg`, `à ${dec(kg)} kg`), ...(y.suggestion.prev ? { prev: y.suggestion.prev.map(p => p.kg === Number(m[1]!.replace(',', '.')) ? { ...p, kg } : p) } : {}), ...(y.suggestion.plan ? { plan: y.suggestion.plan.map(p => p === Number(m[1]!.replace(',', '.')) ? kg : p) } : {}) } } : y));
       setRows(rw => ({ ...rw, [ex.id]: (rw[ex.id] ?? []).map(x => !x.done && x.t !== 'w' && x.kg === old ? { ...x, kg: String(kg) } : x) }));
-      setFlash(`✅ Corrigé : ${kg} kg`); setTimeout(() => setFlash(null), 3000);
+      setFlash(`✅ Corrigé : ${dec(kg)} kg`); setTimeout(() => setFlash(null), 3000);
     } catch (e) { setFlash(errText(e)); setTimeout(() => setFlash(null), 4000); }
   };
   const validate = (k: number) => {
@@ -388,7 +388,7 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
     if (warm) stopWarm();
     const r0 = rows[ex.id]![k]!;
     const kg = Number(r0.kg.replace(',', '.')) || 0;
-    if (r0.t !== 'w' && r0.t !== 't' && kg > 0 && best(ex) > 0 && kg > best(ex) && !newPrs.includes(ex.name)) { setNewPrs(p => [...p, ex.name]); setFlash(`🏆 Nouveau record : ${kg} kg !`); vibrate(300); setTimeout(() => setFlash(null), 3500); }
+    if (r0.t !== 'w' && r0.t !== 't' && kg > 0 && best(ex) > 0 && kg > best(ex) && !newPrs.includes(ex.name)) { setNewPrs(p => [...p, ex.name]); setFlash(`🏆 Nouveau record : ${dec(kg)} kg !`); vibrate(300); setTimeout(() => setFlash(null), 3500); }
     if (r0.t === 't') { setFlash('🎯 Noté : technique à perfectionner — pas un échec'); setTimeout(() => setFlash(null), 3000); }
     setRows(r => ({ ...r, [ex.id]: r[ex.id]!.map((x, j) => j === k ? { ...x, done: true, at: Date.now() } : j === k + 1 && !x.done ? { ...x, kg: x.kg || r0.kg } : x) }));
     const last = sets.every((x, j) => j === k || x.done);
@@ -453,11 +453,11 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
     if (k >= 0 && !isCardioEx(ex)) {
       const r = l[k]!, unit = ex.timed ? 's' : 'reps';
       const n = r.t === 'w' ? 'Échauffement' : `Série ${l.slice(0, k + 1).filter(x => x.t !== 'w').length}/${l.filter(x => x.t !== 'w').length}`;
-      return { ex, text: `${n}${r.kg ? ` · ${r.kg} kg` : ''}${r.reps ? ` × ${r.reps}${r.kg ? '' : ` ${unit}`}` : ''}` };
+      return { ex, text: `${n}${r.kg ? ` · ${dec(r.kg)} kg` : ''}${r.reps ? ` × ${r.reps}${r.kg ? '' : ` ${unit}`}` : ''}` };
     }
     const nx = exs[i + 1]; if (!nx) return null;
     const kg = isCardioEx(nx) ? '' : (rows[nx.id] ?? [])[0]?.kg;
-    return { ex: nx, text: `${nx.name}${kg ? ` · ${kg} kg` : ''}` };
+    return { ex: nx, text: `${nx.name}${kg ? ` · ${dec(kg)} kg` : ''}` };
   };
   // 12/12 « Machine prise ? » : 3 remplaçants en photo, 1 tap
   const [plans, setPlans] = useState<LibItem[]>([]);
@@ -476,7 +476,7 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
     void forme.exLast([x.id]).then(({ last }) => {
       const l = (last[x.id] ?? []).filter(z => z.kg && !z.tech); if (!l.length) return;
       const kg = Math.max(...l.map(z => z.kg!)), d = l[0]!.date;
-      const sug = { kg, last: `${l.length}×${l.map(z => z.reps ?? '?').join('/')} à ${kg} kg (${d.slice(8)}/${d.slice(5, 7)})` };
+      const sug = { kg, last: `${l.length}×${l.map(z => z.reps ?? '?').join('/')} à ${dec(kg)} kg (${d.slice(8)}/${d.slice(5, 7)})` };
       setExs(e => e.map(y => y.id === ne.id ? { ...y, suggestion: { ...y.suggestion, ...sug } } : y));
       if (!isBw(ne.name, x.id)) setRows(r => r[ne.id] ? { ...r, [ne.id]: r[ne.id]!.map(z => z.kg || z.done ? z : { ...z, kg: String(kg) }) } : r);
     }).catch(() => {});
@@ -564,7 +564,7 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
           {newPrs.length > 0 && <div style={{ ...card, marginTop: 10, background: 'color-mix(in srgb, #e09a12 14%, var(--f-card))', fontWeight: 600 }}><Ico e="🏆" />Record{newPrs.length > 1 ? 's' : ''} battu{newPrs.length > 1 ? 's' : ''} : {newPrs.join(', ')}</div>}
           {doneSets.length > 0 && <div style={{ ...card, marginTop: 10, textAlign: 'start', padding: '4px 14px' }}>
             {lifts.filter(e => (rows[e.id] ?? []).some(r => r.done && r.t !== 'w')).map((e, k, arr) => { const d = rows[e.id]!.filter(r => r.done && r.t !== 'w'); const top = d.reduce((a, r) => (Number(r.kg.replace(',', '.')) || 0) > (Number(a.kg.replace(',', '.')) || 0) ? r : a, d[0]!); return (
-              <div key={e.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '10px 0', borderBottom: k < arr.length - 1 ? `1px solid ${F.line}` : 'none', fontSize: 14 }}><span style={{ fontWeight: 600 }}>{d.length} × {e.name}</span><span style={{ color: F.muted, whiteSpace: 'nowrap' }}>{top.kg ? `${top.kg} kg × ${top.reps}` : `${top.reps} reps`}</span></div>); })}
+              <div key={e.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '10px 0', borderBottom: k < arr.length - 1 ? `1px solid ${F.line}` : 'none', fontSize: 14 }}><span style={{ fontWeight: 600 }}>{d.length} × {e.name}</span><span style={{ color: F.muted, whiteSpace: 'nowrap' }}>{top.kg ? `${dec(top.kg)} kg × ${top.reps}` : `${top.reps} reps`}</span></div>); })}
           </div>}
           {cardioDone.length > 0 && <div style={{ ...card, marginTop: 10, textAlign: 'start', fontSize: 14, fontWeight: 600 }}>🏃 {cardioDone.join(' · ')}</div>}
           {(doneSets.length > 0 || cardioDone.length > 0) && <button onClick={() => { vibrate(10); setStretch(true); }} style={{ ...ghostBtn, width: '100%', marginTop: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}><Icon name="feather" size={17} color={F.accent} />M'étirer 3 minutes</button>}
@@ -575,7 +575,7 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
           <div style={{ fontSize: 12.5, color: F.muted, marginTop: 6 }}>5 = facile · 9 = à fond</div>
           <button disabled={busy || !(doneSets.length || cardioDone.length)} onClick={save} style={{ ...btn, width: '100%', marginTop: 22, opacity: doneSets.length || cardioDone.length ? 1 : 0.5 }}>{busy ? 'Enregistrement…' : pendingSave ? '📴 En attente du réseau… (touche pour réessayer)' : doneSets.length || cardioDone.length ? 'Enregistrer ma séance' : 'Aucune série validée'}</button>
           {pendingSave && <div role="status" style={{ fontSize: 13, color: F.muted, marginTop: 8, lineHeight: 1.45 }}>Séance gardée sur ton téléphone. J'essaie de l'envoyer toutes les 20 secondes, et quand tu rouvres FORME.</div>}
-          {doneSets.length > 0 && <button onClick={() => void shareCard({ title: s.label, dur: fmtTime(elapsed), volume, sets: doneSets.length, prs: newPrs, lines: exs.filter(e => (rows[e.id] ?? []).some(r => r.done && r.t !== 'w')).map(e => { const d = rows[e.id]!.filter(r => r.done && r.t !== 'w'); const top = Math.max(...d.map(r => Number(r.kg.replace(',', '.')) || 0)); return `${d.length} × ${e.name}${top ? ` · ${top} kg` : ''}`; }) })} style={{ ...ghostBtn, width: '100%', marginTop: 10 }}><Ico e="📤" />Partager ma séance (image)</button>}
+          {doneSets.length > 0 && <button onClick={() => void shareCard({ title: s.label, dur: fmtTime(elapsed), volume, sets: doneSets.length, prs: newPrs, lines: exs.filter(e => (rows[e.id] ?? []).some(r => r.done && r.t !== 'w')).map(e => { const d = rows[e.id]!.filter(r => r.done && r.t !== 'w'); const top = Math.max(...d.map(r => Number(r.kg.replace(',', '.')) || 0)); return `${d.length} × ${e.name}${top ? ` · ${dec(top)} kg` : ''}`; }) })} style={{ ...ghostBtn, width: '100%', marginTop: 10 }}><Ico e="📤" />Partager ma séance (image)</button>}
           </>}
         </div>
       ) : <>
@@ -743,7 +743,7 @@ async function routineSession(r: Routine | null): Promise<SportSession> {
       const st = isDb(e.name, e.id) ? 2 : 2.5, rd = (k: number) => isDb(e.name, e.id) ? dbKg(k) : k;
       return { id: `${e.id}~${k}`, libId: e.id, name: e.name, muscle: '', sets: e.sets, reps: e.reps, rest: e.rest, tip: '', alt: [], timed: false, demo: e.img,
         video: `https://www.youtube.com/results?search_query=${encodeURIComponent(`${e.name} technique musculation`)}`,
-        suggestion: { kg: (top ? rd(Math.max(0, top + (l.some(x => x.fb === 'easy') ? st : l.some(x => x.fb === 'hard') ? -st : 0))) : 0) || null, up: l.some(x => x.fb === 'easy'), ...(l.length ? { last: `${l.length}×${l.map(x => x.reps ?? '?').join('/')} à ${top} kg (${l[0]!.date.slice(8)}/${l[0]!.date.slice(5, 7)})` } : {}) } } as PEx;
+        suggestion: { kg: (top ? rd(Math.max(0, top + (l.some(x => x.fb === 'easy') ? st : l.some(x => x.fb === 'hard') ? -st : 0))) : 0) || null, up: l.some(x => x.fb === 'easy'), ...(l.length ? { last: `${l.length}×${l.map(x => x.reps ?? '?').join('/')} à ${dec(top)} kg (${l[0]!.date.slice(8)}/${l[0]!.date.slice(5, 7)})` } : {}) } } as PEx;
     }) } as unknown as SportSession;
 }
 
@@ -868,7 +868,7 @@ export function ReviewView({ r, startOpen = false }: { r: SessionReviewV; startO
   const col = (n: number) => n >= 8 ? F.accent : n >= 6 ? '#e9a23b' : F.red;
   const note = (l: string, n: number | null) => n == null ? null : (
     <div key={l} style={{ flex: '1 1 40%', minWidth: 110 }}><div style={{ fontSize: 12, color: F.muted }}>{l}</div>
-      <div style={{ height: 6, borderRadius: 3, background: F.line, marginTop: 4 }}><div style={{ width: `${n * 10}%`, height: '100%', borderRadius: 3, background: col(n) }} /></div>
+      <div style={{ height: 6, borderRadius: 3, background: F.line, marginTop: 4 }}><div style={{ width: `${Math.min(100, n * 10)}%`, height: '100%', borderRadius: 3, background: col(n) }} /></div>
       <div style={{ fontSize: 12.5, fontWeight: 700, marginTop: 2 }}>{n}/10</div></div>);
   const maxV = Math.max(1, ...r.exercises.map(e => Math.max(e.volume, e.prev?.volume ?? 0)));
   return (
@@ -889,13 +889,13 @@ export function ReviewView({ r, startOpen = false }: { r: SessionReviewV; startO
             {r.context?.protYday ? <span style={{ background: F.bg, borderRadius: 8, padding: '5px 8px' }}>🥩 {Math.round(r.context.protYday)}{r.context.protGoal ? `/${r.context.protGoal}` : ''} g protéines hier</span> : null}
             {r.rests && <span style={{ background: F.bg, borderRadius: 8, padding: '5px 8px' }}><Ico e="⏱️" />repos {fmtS(r.rests.avgSec)} (prévu {fmtS(r.rests.plannedSec)})</span>}
           </div>}
-          {r.forecast?.length ? <div style={{ marginTop: 10 }}><div style={{ fontWeight: 700, fontSize: 13.5 }}><Ico e="🔮" />À ce rythme</div>{r.forecast.map((f, i) => <div key={i} style={{ fontSize: 13, marginTop: 3 }}>• {f.name} à {f.target} kg vers le {f.eta.slice(8)}/{f.eta.slice(5, 7)}</div>)}</div> : null}
+          {r.forecast?.length ? <div style={{ marginTop: 10 }}><div style={{ fontWeight: 700, fontSize: 13.5 }}><Ico e="🔮" />À ce rythme</div>{r.forecast.map((f, i) => <div key={i} style={{ fontSize: 13, marginTop: 3 }}>• {f.name} à {dec(f.target)} kg vers le {f.eta.slice(8)}/{f.eta.slice(5, 7)}</div>)}</div> : null}
           {r.links?.length ? <div style={{ marginTop: 10 }}><div style={{ fontWeight: 700, fontSize: 13.5 }}><Ico e="🔗" />Ce que disent tes séances</div>{r.links.map((x, i) => <div key={i} style={{ fontSize: 13, marginTop: 3 }}>• {x}</div>)}</div> : null}
           {r.month?.best && <div style={{ fontSize: 13, marginTop: 10 }}><Ico e="📅" />Ce mois : <b>{r.month.volume.toLocaleString('fr-FR')} kg</b> · meilleur mois ({r.month.best.month.slice(5)}/{r.month.best.month.slice(0, 4)}) : {r.month.best.volume.toLocaleString('fr-FR')} kg</div>}
           <div style={{ marginTop: 12, fontWeight: 700, fontSize: 13.5 }}><Ico e="📈" />Volume par exercice <span style={{ fontWeight: 400, color: F.muted }}>(gris = dernière fois)</span></div>
           {r.exercises.map(e => (
             <div key={e.id} style={{ marginTop: 8 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5 }}><span style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.pr ? '🏆 ' : ''}{e.name}</span><span style={{ color: F.muted, flexShrink: 0, marginLeft: 8 }}>{e.topKg ? `${e.topKg} kg × ${e.topReps ?? '?'}` : `${e.sets} séries`}{e.prev?.topKg ? ` (avant ${e.prev.topKg})` : ''}</span></div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5 }}><span style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.pr ? '🏆 ' : ''}{e.name}</span><span style={{ color: F.muted, flexShrink: 0, marginLeft: 8 }}>{e.topKg ? `${dec(e.topKg)} kg × ${e.topReps ?? '?'}` : `${e.sets} séries`}{e.prev?.topKg ? ` (avant ${e.prev.topKg})` : ''}</span></div>
               {e.prev && <div style={{ height: 5, borderRadius: 3, background: '#c7cbd6', width: `${(e.prev.volume / maxV) * 100}%`, marginTop: 3 }} />}
               <div style={{ height: 7, borderRadius: 3, background: F.accent, width: `${Math.max(2, (e.volume / maxV) * 100)}%`, marginTop: 2 }} />
             </div>
@@ -903,7 +903,7 @@ export function ReviewView({ r, startOpen = false }: { r: SessionReviewV; startO
         </>}
         <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
           <button onClick={() => setOpen(!open)} style={{ flex: 1, border: 'none', background: F.bg, borderRadius: 10, padding: '9px 12px', cursor: 'pointer', fontWeight: 600, color: F.ink }}>{open ? 'Masquer le détail' : 'Voir le détail + graphique'}</button>
-          <button onClick={() => void shareCard({ title: `${r.label} · ${r.scores.global}/10`, dur: r.totals.durationMin ? `${r.totals.durationMin} min` : '—', volume: r.totals.volume, sets: r.totals.sets, prs: r.exercises.filter(e => e.pr).map(e => `${e.name} ${e.topKg} kg`), lines: r.exercises.map(e => `${e.sets} × ${e.name}${e.topKg ? ` · ${e.topKg} kg` : ''}`) })} aria-label="Partager" style={{ border: 'none', background: F.bg, borderRadius: 10, padding: '9px 14px', cursor: 'pointer', fontWeight: 600, color: F.ink }}>📤</button>
+          <button onClick={() => void shareCard({ title: `${r.label} · ${r.scores.global}/10`, dur: r.totals.durationMin ? `${r.totals.durationMin} min` : '—', volume: r.totals.volume, sets: r.totals.sets, prs: r.exercises.filter(e => e.pr).map(e => `${e.name} ${dec(e.topKg)} kg`), lines: r.exercises.map(e => `${e.sets} × ${e.name}${e.topKg ? ` · ${dec(e.topKg)} kg` : ''}`) })} aria-label="Partager" style={{ border: 'none', background: F.bg, borderRadius: 10, padding: '9px 14px', cursor: 'pointer', fontWeight: 600, color: F.ink }}>📤</button>
         </div>
       </div>
     </>
@@ -929,7 +929,7 @@ function HistorySheet({ date, onClose, onAgain }: { date: string | null; onClose
           {s.exercises.map((e, k) => (
             <div key={e.id} style={{ padding: '10px 0', borderBottom: k < s.exercises.length - 1 ? `1px solid ${F.line}` : 'none' }}>
               <div style={{ fontWeight: 600, fontSize: 14.5 }}>{e.name}</div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{e.sets.map((z, i) => <span key={i} style={{ fontSize: 12.5, background: F.bg, borderRadius: 8, padding: '4px 8px' }}>{i + 1}. {z.kg ? `${z.kg} kg` : '—'} × {z.reps ?? '?'}</span>)}</div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{e.sets.map((z, i) => <span key={i} style={{ fontSize: 12.5, background: F.bg, borderRadius: 8, padding: '4px 8px' }}>{i + 1}. {z.kg ? `${dec(z.kg)} kg` : '—'} × {z.reps ?? '?'}</span>)}</div>
             </div>
           ))}
         </div>
@@ -1107,7 +1107,7 @@ export default function SportScreen({ toast, go, o }: { toast: (t: string) => vo
       </button>}
       {d.recent?.length > 0 && <>
         <H2>Historique</H2>
-        <div style={{ display: 'grid', gap: 8 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 8 }}>
           {d.recent.slice(0, histAll ? 30 : 5).map(r => (
             <button key={`${r.date}-${r.type}`} onClick={() => setHist(r.date)} style={{ ...card, padding: 14, width: '100%', textAlign: 'start', cursor: 'pointer', color: F.ink, fontFamily: 'inherit' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}><div style={{ fontWeight: 700 }}>{r.label}</div><div style={{ fontSize: 12.5, color: F.muted }}>{new Date(`${r.date}T12:00:00Z`).toLocaleDateString('fr-BE', { weekday: 'short', day: 'numeric', month: 'short' })}</div></div>

@@ -666,7 +666,7 @@ function Top({ onClick, title, children }: { onClick: () => void; title: string;
   return <button onClick={onClick} title={title} style={{ background: `color-mix(in srgb, ${C.accent} 7%, transparent)`, border: `1px solid color-mix(in srgb, ${C.accent} 20%, transparent)`, borderRadius: 10, padding: '7px 11px', cursor: 'pointer', color: C.accent, fontWeight: 620, fontSize: 13 }}>{children}</button>;
 }
 function MapBtn({ onClick, on, label, children }: { onClick: () => void; on?: boolean; label: string; children: ReactNode }) {
-  return <button onClick={onClick} aria-label={label} style={{ width: 40, height: 40, borderRadius: 10, border: on ? '2px solid #f59e0b' : 'none', background: on ? '#fef3c7' : 'rgba(255,255,255,0.94)', color: 'var(--dz-text)', fontSize: 17, fontWeight: 660, cursor: 'pointer', boxShadow: '0 2px 8px rgba(0,0,0,0.15)' }}>{children}</button>;
+  return <button onClick={onClick} aria-label={label} style={{ width: 40, height: 40, borderRadius: 10, border: on ? '2px solid #f59e0b' : 'none', background: on ? '#fef3c7' : 'rgba(255,255,255,0.94)', color: '#0f172a', fontSize: 17, fontWeight: 660, cursor: 'pointer', boxShadow: '0 2px 8px rgba(0,0,0,0.15)' }}>{children}</button>;
 }
 function Btn({ bg, fg, onClick, children }: { bg: string; fg: string; onClick: () => void; children: ReactNode }) {
   return <button onClick={onClick} style={{ background: bg, color: fg, border: 'none', borderRadius: 9, padding: '7px 10px', fontSize: 11.5, fontWeight: 620, cursor: 'pointer' }}>{children}</button>;

@@ -168,7 +168,7 @@ function PlanSheet({ open, onClose, onPlan, hasPlan, toast }: { open: boolean; o
   ];
   return (
     <Sheet open={open} onClose={onClose} z={65} title="Mon plan">
-      <div style={{ display: 'grid', gap: 8 }}>{G.map(g => <button key={g.id} onClick={() => { setGoal(g.id); setWeeks(g.w); }} style={{ ...card, display: 'flex', gap: 12, alignItems: 'center', border: goal === g.id ? `2px solid ${F.accent}` : '2px solid transparent', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'start', color: F.ink, padding: 12 }}><span style={{ fontSize: 26 }}>{g.e}</span><div><div style={{ fontWeight: 700 }}>{g.l}</div><div style={{ fontSize: 12.5, color: F.muted }}>{g.sub}</div></div></button>)}</div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 8 }}>{G.map(g => <button key={g.id} onClick={() => { setGoal(g.id); setWeeks(g.w); }} style={{ ...card, display: 'flex', gap: 12, alignItems: 'center', border: goal === g.id ? `2px solid ${F.accent}` : '2px solid transparent', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'start', color: F.ink, padding: 12 }}><span style={{ fontSize: 26 }}>{g.e}</span><div><div style={{ fontWeight: 700 }}>{g.l}</div><div style={{ fontSize: 12.5, color: F.muted }}>{g.sub}</div></div></button>)}</div>
       <div style={{ fontWeight: 700, margin: '16px 2px 8px' }}>Mes jours de course <span style={{ color: F.muted, fontWeight: 600 }}>(2 à 5)</span></div>
       <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>{[1, 2, 3, 4, 5, 6, 0].map(d => <Chip key={d} on={days.includes(d)} onClick={() => setDays(x => x.includes(d) ? x.filter(y => y !== d) : x.length >= 5 ? x : [...x, d])}>{DAYS_S[d]}</Chip>)}</div>
       <div style={{ fontWeight: 700, margin: '16px 2px 8px' }}>Durée</div>

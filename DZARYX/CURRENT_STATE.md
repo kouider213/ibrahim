@@ -2,9 +2,13 @@
 
 > **CE FICHIER EST MIS À JOUR À CHAQUE FIN DE SESSION.**
 > Tout agent AI lit ce fichier EN PREMIER pour savoir où en est le projet.
-> Dernière mise à jour : **2026-12-30**.
+> Dernière mise à jour : **2026-12-31**.
 
 ---
+
+## ⚡ Session 2026-12-31 (3) — Revue des pages terminée (v477)
+
+App v477. Revue des pages, rangement de la page Plus et double contrôle à la connexion : faits. Alerte dépense en hausse : volontairement pas faite tant que trop peu de dépenses sont notées.
 
 ## ⚡ Session 2026-12-31 — Jambes, menus et courses, proactivité reliée aux souvenirs (v475)
 

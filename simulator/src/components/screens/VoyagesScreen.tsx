@@ -86,10 +86,10 @@ export default function VoyagesScreen() {
                 <span style={{ fontSize: 24 }}>{x.status === 'preparing' ? '⏳' : x.status === 'failed' ? '❌' : '🧳'}</span>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 15, fontWeight: 620, color: T.text }}>{x.title}</div>
-                  <div style={{ fontSize: 12.5, color: T.muted, marginTop: 2 }}>{x.status === 'preparing' ? 'Préparation en cours (3 à 5 min)…' : x.status === 'failed' ? (x.error ?? 'échec') : `${x.start && dayDiff(todayStr(), x.start) > 0 ? `J-${dayDiff(todayStr(), x.start)} · ` : ''}${x.days} jours · ${money(x.total ?? 0)}${x.budget ? ` (budget ${money(x.budget)})` : x.lastCost ? ` (dernière fois ${money(x.lastCost)})` : ''}`}</div>
+                  <div style={{ fontSize: 12.5, color: T.muted, marginTop: 2 }}>{x.status === 'preparing' ? 'Préparation en cours (3 à 5 min)…' : x.status === 'failed' ? (x.error ?? 'Préparation ratée. Supprime-le et redemande.') : `${x.start && dayDiff(todayStr(), x.start) > 0 ? `J-${dayDiff(todayStr(), x.start)} · ` : ''}${x.days} jours · ${money(x.total ?? 0)}${x.budget ? ` (budget ${money(x.budget)})` : x.lastCost ? ` (dernière fois ${money(x.lastCost)})` : ''}`}</div>
                 </div>
                 {x.status === 'ready' && <span style={{ color: T.muted }}>›</span>}
-                {x.status === 'failed' && <button onClick={e => { e.stopPropagation(); void del(x); }} style={{ border: 'none', background: 'transparent', color: T.bad, cursor: 'pointer' }}>🗑</button>}
+                {x.status === 'failed' && <button onClick={e => { e.stopPropagation(); void del(x); }} aria-label="Supprimer" style={{ width: 40, height: 40, border: 'none', background: 'transparent', color: T.bad, cursor: 'pointer' }}>🗑</button>}
               </div>
             </div>
           ))}

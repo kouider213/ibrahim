@@ -46,7 +46,7 @@ export default function ScanScreen({ toast }: { toast: (t: string) => void }) {
       <input ref={lib} type="file" accept="image/*" hidden onChange={e => void go(e.target.files?.[0])} />
 
       {!scan && !busy && (
-        <motion.button whileTap={{ scale: 0.98 }} onClick={() => cam.current?.click()} style={{ width: '100%', border: 'none', cursor: 'pointer', borderRadius: 24, padding: '30px 20px', background: `linear-gradient(160deg, #2c63f2, #5b3fe0)`, color: '#fff', fontFamily: 'inherit', boxShadow: '0 16px 34px rgba(44,99,242,0.3)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
+        <motion.button whileTap={{ scale: 0.98 }} onClick={() => cam.current?.click()} style={{ width: '100%', border: 'none', cursor: 'pointer', borderRadius: 24, padding: '30px 20px', background: F.grad, color: '#fff', fontFamily: 'inherit', boxShadow: '0 16px 34px rgba(255,90,31,0.28)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
           <div style={{ width: 76, height: 76, borderRadius: 38, background: 'rgba(255,255,255,0.18)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinejoin="round"><path d="M3 8a2 2 0 0 1 2-2h2l1.5-2h7L17 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /><circle cx="12" cy="13" r="4" /></svg>
           </div>

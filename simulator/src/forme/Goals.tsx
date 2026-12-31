@@ -2,7 +2,7 @@ import { ymdBxl } from '../services/today.ts';
 import { askOk } from '../components/ui/Dialog.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { forme, errText, vibrate, type GoalsView, type GoalChallenge } from './api.ts';
-import { Retry, F, card, darkCard, btn, darkBtn, ghostBtn, input, Sheet, Spinner, Bar, Chip, Kicker } from './ui.tsx';
+import { Retry, F, card, darkCard, btn, darkBtn, ghostBtn, input, Sheet, Spinner, Bar, Chip, Kicker, dec } from './ui.tsx';
 import { GoalEvolution, GoalHero, GoalToday, GoalBody, GoalWeight, GoalJourney, GoalExercises, GoalTips, GoalBadges, GoalExSheet } from './GoalsVisual.tsx';
 import { Ico } from '../components/ui/Icon.tsx';
 
@@ -200,16 +200,16 @@ function Challenges({ g, setG, toast }: { g: GoalsView; setG: (g: GoalsView) => 
   const kindTxt = (k: GoalChallenge['kind'], t: number, u: string, d: number) => k === 'daily' ? `${t} ${u}/jour · ${d} j` : k === 'total' ? `${t} ${u} en ${d} j` : k === 'record' ? `objectif ${t} ${u} · ${d} j` : `chaque jour · ${d} j`;
   return <>
     <div style={{ fontSize: 17, fontWeight: 680, margin: '20px 2px 8px' }}><Ico e="🏆" />Défis</div>
-    <div style={{ display: 'grid', gap: 8 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 8 }}>
       {s.challenges.filter(c => !c.finished).map(c => <ChallengeRow key={c.id} c={c} setG={setG} toast={toast} />)}
       {s.challenges.filter(c => c.finished).slice(-3).map(c => <div key={c.id} style={{ ...card, padding: 10, fontSize: 13, display: 'flex', justifyContent: 'space-between' }}><span>{c.progress >= 1 ? '🏅' : '🏳️'} {c.title}</span><span style={{ color: F.muted }}>{c.label}</span></div>)}
     </div>
     {fromPlan.length > 0 && <div style={{ fontSize: 13, fontWeight: 680, margin: '12px 2px 6px', color: F.muted }}>PROPOSÉS PAR TON COACH</div>}
-    <div style={{ display: 'grid', gap: 6 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 6 }}>
       {fromPlan.map(({ p, i }) => <button key={`p${i}`} onClick={() => add({ fromPlan: i })} style={{ ...card, padding: 10, border: 'none', textAlign: 'left', cursor: 'pointer', display: 'flex', gap: 10, alignItems: 'center', fontFamily: F.sans, color: F.ink }}><span style={{ fontSize: 22 }}>{p.emoji}</span><span style={{ flex: 1 }}><b style={{ fontSize: 14 }}>{p.title}</b><br /><span style={{ fontSize: 12, color: F.muted }}>{kindTxt(p.kind, p.target, p.unit, p.days)}</span></span><span style={{ color: F.accent, fontWeight: 680 }}>+ Lancer</span></button>)}
     </div>
     {forMe.length > 0 && <div style={{ fontSize: 13, fontWeight: 680, margin: '12px 2px 6px', color: F.muted }}>{more ? 'TOUS LES DÉFIS' : 'POUR TES OBJECTIFS'}</div>}
-    <div style={{ display: 'grid', gap: 6 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 6 }}>
       {forMe.map(({ p, i }) => <button key={i} onClick={() => add({ preset: i })} style={{ ...card, padding: 10, border: 'none', textAlign: 'left', cursor: 'pointer', display: 'flex', gap: 10, alignItems: 'center', fontFamily: F.sans, color: F.ink }}><span style={{ fontSize: 22 }}>{p.emoji}</span><span style={{ flex: 1 }}><b style={{ fontSize: 14 }}>{p.title}</b><br /><span style={{ fontSize: 12, color: F.muted }}>{kindTxt(p.kind, p.target, p.unit, p.days)}</span></span><span style={{ color: F.accent, fontWeight: 680 }}>+ Lancer</span></button>)}
     </div>
     {!more && <button onClick={() => setMore(true)} style={{ ...ghostBtn, width: '100%', marginTop: 8 }}>Voir tous les défis</button>}
@@ -258,7 +258,7 @@ function Tracking({ g, setG, toast, busy, run }: { g: GoalsView; setG: (g: Goals
       <div style={{ fontWeight: 680, color: col }}>{pc?.status === 'retard' ? '⚠️ En retard sur tes deadlines' : pc?.status === 'avance' ? '🚀 En avance sur tes deadlines' : pc?.status === 'ok' ? '✅ Dans les temps' : '📊 Suivi automatique'}</div>
     </div>
     {pc && <div style={{ fontSize: 13.5, lineHeight: 1.45, marginTop: 4 }}>{pc.text}</div>}
-    {pc?.next?.projected != null && <div style={{ fontSize: 12.5, color: F.muted, marginTop: 4 }}>Projection au {fmt(pc.next.date)} : {pc.next.projected} kg (objectif {pc.next.target} kg)</div>}
+    {pc?.next?.projected != null && <div style={{ fontSize: 12.5, color: F.muted, marginTop: 4 }}>Projection au {fmt(pc.next.date)} : {dec(pc.next.projected)} kg (objectif {dec(pc.next.target)} kg)</div>}
     <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, marginTop: 10 }}>
       <input type="checkbox" checked={s.autoAdjust !== false} onChange={e => run('auto', async () => setG(await forme.goalPrefs({ autoAdjust: e.target.checked })))} />
       Si je prends du retard, ajuster tout seul ma séance et mon déficit (bilan chaque dimanche 19h)

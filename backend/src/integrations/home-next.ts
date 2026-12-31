@@ -3,6 +3,7 @@
 // montre donc UNE seule chose à faire maintenant, avec le bouton qui la règle, puis propose la suivante.
 // Sources (aucune donnée nouvelle à tenir à jour) : boîte de réception (clients, réservations, relances), Mes tâches, les 3 actions du jour.
 // Un message part chez un client SEULEMENT quand il l'a lu sur son écran et appuyé sur « Envoyer » (inboxAct).
+import { isGoodbye } from './client-signals.js';
 import { kvJson, kvPut, tg } from './ai-util.js';
 import { localNow } from './morning-routine.js';
 import { MISSING_MEAL_KCAL } from './session-target.js';
@@ -39,6 +40,7 @@ export const quoteOf = (text: string, his = true): string | undefined => { const
 export function calmWhy(text: string, site: boolean, today: string): string {
   const t = (text ?? '').toLowerCase().replace(/[’']/g, ' ').replace(/[^\p{L}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
   if (/merci|thank|شكرا/.test(t) && /^(?:(?:ok(?:ay)?|oui|d accord|dac|dacc|tr[eè]s bien|parfait|super|merci|beaucoup|bien|[aà] vous|[aà] toi|bonne (?:journ[ée]e|soir[ée]e)|khoya|khouya|fr[eè]re|thanks?|thank you|شكرا|خويا|بزاف)(?:\s|$))+$/u.test(t)) return 'a juste dit merci';
+  if (!site && isGoodbye(text ?? '')) return 'a juste dit au revoir';
   const start = site ? text.match(/\b\d{4}-\d\d-\d\d\b/)?.[0] : undefined;
   return start && start < today ? 'sa date de départ est passée' : '';
 }

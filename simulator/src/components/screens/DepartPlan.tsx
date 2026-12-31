@@ -342,7 +342,7 @@ function BizSection({ p, fm, onChange }: { p: Plan; fm: Fm; onChange: (p: Plan) 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 12 }}>
         {([['autre', 'Nouveau business'], ['fik', 'Développer FIK']] as const).map(([k, l]) => <Btn key={k} variant={ed.kind === k ? 'primary' : 'ghost'} onClick={() => { setEd({ ...ed, kind: k }); setF({ ...f, val: '' }); }}>{l}</Btn>)}
       </div>
-      <div style={{ display: 'grid', gap: 10 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 10 }}>
         {ed.kind === 'autre' && <Field label="Nom"><input value={ed.name} placeholder="Ex. snack, import, lavage…" onChange={e => setEd({ ...ed, name: e.target.value })} style={inp} /></Field>}
         <Field label={ed.kind === 'fik' ? 'Jours de location en plus par mois' : 'Ta part par mois, frais payés (€)'}><input inputMode="decimal" value={f.val} onChange={e => setF({ ...f, val: num(e.target.value) })} style={inp} /></Field>
         {ed.kind === 'fik' && <div style={{ fontSize: 12.5, color: T.muted }}>Ta vraie marge : {(p.fikDay ?? 8).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} € par jour loué{Number(f.val) > 0 ? `, soit +${fm(Number(f.val) * (p.fikDay ?? 8))}/mois` : ''}.</div>}

@@ -24,7 +24,7 @@ const KIND: Record<string, string> = {
 const MSG_KIND = { table: '🍽️ Réservation', rdv: '📅 Rendez-vous', contact: '✉️ Message' } as const;
 
 const money = (n: number, cur: string) => `${n.toLocaleString('fr-FR')} ${cur}`;
-const fmtDay = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+const fmtDay = (d: string) => new Date(`${d.slice(0, 10)}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
 const fmtAt = (iso: string) => new Date(iso).toLocaleString('fr-FR', { timeZone: 'Africa/Algiers', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const packPrice = (p: SitePack) => p.once != null
   ? `${money(p.once, p.currency)} une fois + ${money(p.renewal ?? 0, p.currency)}/an`

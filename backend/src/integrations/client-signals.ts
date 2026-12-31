@@ -148,3 +148,14 @@ export function redFlags(text: string, deposit = false): string[] {
   ];
   return L.filter(([re]) => re.test(text)).map(([, l]) => l);
 }
+
+// 31/12 : « Pas de problème merci bien à bientôt inchallah » était présenté comme « il attend ». On retire les mots de
+// politesse : s'il ne reste rien, le client a fini de parler et n'attend aucune réponse.
+const POLITE = /(?:pas de (?:souci|probl[èe]me)s?|y a pas de (?:souci|probl[èe]me)s?|(?:ok|okay|oki|d'?accord|dac+|merci|mercii+|mrc|beaucoup|bcp|bien|infiniment|parfait|super|top|nickel|entendu|not[ée]|[çc]a marche|c'?est (?:bon|not[ée])|tr[èe]s)|(?:[àa]|a) (?:demain|bient[ôo]t|plus(?: tard)?|tout [àa] l'?heure|vous|toi)|bonne (?:journ[ée]e|soir[ée]e|nuit|continuation)|in ?s?h?ch?all?ah?|inchallah|inshallah|nchallah|incha'?allah|saha|sahit|sa7it|(?:baraka?|barak) ?(?:allahou?|llahou?|allah)(?: ?(?:fik|fikoum|fikom))?|choukran|chokran|shukran|khoya|khouya|mon fr[èe]re|fr[èe]re|monsieur|madame|et|thanks?(?: you)?|thank you|see you|gracias|hasta ma[ñn]ana|vale|شكرا|صحيت|صحا|بارك الله فيك|ان شاء الله|إن شاء الله)(?![\p{L}\d])/giu;
+export function isGoodbye(text: string): boolean {
+  const t = (text.trim().split('\n').filter(x => x.trim()).at(-1) ?? '').replace(/[’`]/g, "'");
+  if (!/\p{L}/u.test(t) || /[?؟\d]/.test(t)) return false;
+  // « Ok » ou « d'accord » seul peut vouloir dire oui : il faut un vrai merci ou un vrai au revoir
+  if (!/merci|mrc|bonne|demain|bient[ôo]t|plus tard|saha|sahit|bara?k|ch[ou]*kran|shukran|thank|see you|gracias|hasta|شكرا|صحيت|بارك/i.test(t)) return false;
+  return !/[\p{L}]/u.test(t.replace(POLITE, ' '));
+}

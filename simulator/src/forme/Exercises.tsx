@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { get, errText, forme, vibrate, type LibItem, type LibDetail, type ExSet } from './api.ts';
-import { F, card, btn, ghostBtn, input, Sheet, Img, Spinner, LineChart } from './ui.tsx';
+import { F, card, btn, ghostBtn, input, Sheet, Img, Spinner, LineChart, dec } from './ui.tsx';
 import { Ico } from '../components/ui/Icon.tsx';
 
 // BIBLIOTHÈQUE + FICHE EXERCICE — 31/10 refaites au style de l'appli de la vidéo (« Library ») : petits bonshommes
@@ -272,7 +272,7 @@ function HistoryTab({ id, prog }: { id: string; prog: boolean }) {
     return (
       <div style={{ paddingTop: 16 }}>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
-          {[[best?.kg ? `${best.kg} kg` : '—', 'Record'], [bestE ? `${bestE} kg` : '—', '1RM estimé'], [vol ? `${Math.round(vol)} kg` : '—', 'Volume 30 j']].map(([v, l]) => (
+          {[[best?.kg ? `${dec(best.kg)} kg` : '—', 'Record'], [bestE ? `${dec(bestE)} kg` : '—', '1RM estimé'], [vol ? `${Math.round(vol)} kg` : '—', 'Volume 30 j']].map(([v, l]) => (
             <div key={l} style={{ ...card, padding: 12 }}><div style={{ fontSize: 19, fontWeight: 700 }}>{v}</div><div style={{ fontSize: 12, color: F.muted }}>{l}</div></div>
           ))}
         </div>
@@ -301,7 +301,7 @@ function HistoryTab({ id, prog }: { id: string; prog: boolean }) {
             {[...l].reverse().map((s, i) => (
               <div key={s.at} style={{ display: 'flex', alignItems: 'center', padding: '10px 0', borderBottom: i < l.length - 1 ? `1px solid ${F.line}` : 'none' }}>
                 <div style={{ width: 28, color: F.muted, fontWeight: 600 }}>{i + 1}</div>
-                <div style={{ flex: 1, fontWeight: 600 }}>{s.kg ? `${s.kg} kg` : '—'} × {s.reps ?? '—'}</div>
+                <div style={{ flex: 1, fontWeight: 600 }}>{s.kg ? `${dec(s.kg)} kg` : '—'} × {s.reps ?? '—'}</div>
                 <button onClick={async () => { if (!(await askOk('Supprimer cette série ?'))) return; try { setSets((await forme.exDel(id, s.at)).sets); } catch (e) { void tell(errText(e)); } }} aria-label="Supprimer cette série" style={{ background: 'none', border: 'none', color: F.muted, fontSize: 16, cursor: 'pointer', width: 40, height: 40, padding: 0 }}>✕</button>
               </div>
             ))}
@@ -469,7 +469,7 @@ export function LibraryPicker({ open, onClose, onPick, multi = false, group: g0 
         {GROUPS.map(x => <button key={x.id} onClick={() => setGroup(group === x.id ? null : x.id)} style={{ flexShrink: 0, padding: '7px 12px', borderRadius: 999, border: 'none', background: group === x.id ? F.ink : F.tile, color: group === x.id ? F.bg : F.ink, fontWeight: 600, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>{x.label}</button>)}
       </div>
       {!items && <div style={{ display: 'flex', justifyContent: 'center', padding: 30 }}><Spinner /></div>}
-      <div style={{ display: 'grid', gap: 2 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 2 }}>
         {list.slice(0, n).map(x => { const on = sel.some(y => y.id === x.id); return (
           <button key={x.id} onClick={() => pick(x)} style={{ display: 'flex', gap: 12, alignItems: 'center', padding: '7px 6px', borderRadius: 12, border: 'none', background: on ? F.soft : 'transparent', cursor: 'pointer', textAlign: 'start', fontFamily: 'inherit', color: F.ink }}>
             <div style={{ width: 54, height: 54, borderRadius: 12, background: F.tile, flexShrink: 0, padding: 3, boxSizing: 'border-box', display: 'flex', alignItems: 'center' }}><Img src={x.img[0]} style={{ width: '100%', height: 46, objectFit: 'contain', background: 'transparent', mixBlendMode: 'var(--f-blend)' as CSSProperties['mixBlendMode'], borderRadius: 8 }} /></div>

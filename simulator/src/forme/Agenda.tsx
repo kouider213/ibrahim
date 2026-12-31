@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { apiFetch } from '../services/api.ts';
-import { F, card, Sheet, Spinner, cap } from './ui.tsx';
+import { F, card, Sheet, Spinner, cap, dec } from './ui.tsx';
 import { errText, vibrate } from './api.ts';
 import { Anim, NoPhoto, ExerciseSheet, type SessionInfo } from './Exercises.tsx';
 import { SessionEditor } from './SessionEditor.tsx';
@@ -179,7 +179,7 @@ function DayCard({ d, open, onToggle, onEx, onFull }: { d: Day; open: boolean; o
         {rich && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
           {d.status === 'done' ? <>
             {d.durationMin ? pill(`⏱ ${d.durationMin} min`) : null}
-            {d.volume ? pill(`🏋️ ${d.volume >= 1000 ? `${fr(Math.round(d.volume / 100) / 10)} t` : `${d.volume} kg`}`) : null}
+            {d.volume ? pill(`🏋️ ${d.volume >= 1000 ? `${fr(Math.round(d.volume / 100) / 10)} t` : `${dec(d.volume)} kg`}`) : null}
             {pill(`${(d.exercises as DoneEx[]).reduce((a, e) => a + e.sets.length, 0)} séries`)}
             {d.rpe ? pill(`💥 ${d.rpe}/10`) : null}
             {d.prs?.length ? pill(<span style={{ color: F.gold }}>🏆 {d.prs.length} record{d.prs.length > 1 ? 's' : ''}</span>) : null}

@@ -208,7 +208,7 @@ function LiveMode({ kind }: { kind: Kind }) {
 
   if (!id && !ending) {
     return (
-      <div style={{ display: 'grid', gap: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12 }}>
         <Card accent={color}><div style={{ fontSize: 13.5, color: T.muted, lineHeight: 1.5 }}>{intro}</div></Card>
         {kind === 'sparring' && (
           <Field label="Qui joue-t-il ?" hint="ex. « Samir, client d'Alger qui trouve 30 €/jour trop cher » ou « garagiste qui veut 40 000 DA pour la vidange »">
@@ -233,7 +233,7 @@ function LiveMode({ kind }: { kind: Kind }) {
   }
 
   return (
-    <div style={{ display: 'grid', gap: 12 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12 }}>
       <Card accent={color}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <div style={{ width: 12, height: 12, borderRadius: 6, background: ending ? T.warn : T.bad, boxShadow: `0 0 12px ${ending ? T.warn : T.bad}`, animation: ending ? undefined : 'pulse 1.4s infinite' }} />
@@ -280,7 +280,7 @@ function History({ kind }: { kind: Kind }) {
   return (
     <>
       <SectionTitle>{kind === 'sparring' ? 'Mes entraînements' : 'Comptes rendus'}</SectionTitle>
-      <div style={{ display: 'grid', gap: 8 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 8 }}>
         {mine.slice(0, 10).map(m => (
           <Card key={m.id} onClick={() => setOpen(open === m.id ? null : m.id)} pad={12}>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -308,7 +308,7 @@ function Protocols({ onAsk }: { onAsk: (p: string) => void }) {
   const [draft, setDraft] = useState('');
   useEffect(() => { apiFetch<{ protocols: Protocol[] }>('/api/jarvis/protocols').then(r => setList(r.protocols)).catch(() => setList([])); }, []);
   return (
-    <div style={{ display: 'grid', gap: 10 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 10 }}>
       <Card accent={T.accent}><div style={{ fontSize: 13.5, color: T.muted, lineHeight: 1.5 }}>Une phrase, toute une suite d'actions. Tu peux aussi le dire à la voix : « Dzaryx, lance le protocole panne ». Tout ce qui envoie ou paie attend ton oui.</div></Card>
       {list === null && <div style={{ color: T.faint, fontSize: 13 }}>Chargement…</div>}
       {list?.map(p => (
@@ -376,7 +376,7 @@ export function VideoInspection() {
     finally { setStep(''); if (fileRef.current) fileRef.current.value = ''; }
   };
   return (
-    <div style={{ display: 'grid', gap: 12 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12 }}>
       <Card accent={T.ok}><div style={{ fontSize: 13.5, color: T.muted, lineHeight: 1.5 }}>Filme le tour complet de la voiture (lentement, 20 à 60 s), puis le tableau de bord moteur allumé. Dzaryx relève la plaque, le compteur, l'essence, chaque rayure, et compare avec le départ. Marche aussi en envoyant la vidéo sur Telegram avec « départ Clio Benali ».</div></Card>
       <Segmented items={[{ id: 'départ', label: '🚗 Départ' }, { id: 'retour', label: '🏁 Retour' }]} value={type} onChange={setType} />
       <Field label="Voiture et client">
@@ -459,7 +459,7 @@ function Hud() {
   }, [on]);
 
   return (
-    <div style={{ display: 'grid', gap: 12 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12 }}>
       {!on && <Card accent={T.accent}><div style={{ fontSize: 13.5, color: T.muted, lineHeight: 1.5 }}>Lève la caméra : Dzaryx pose ses étiquettes sur ce qu'il voit — tes voitures (client, retour), les textes à traduire, les reçus déjà vus, les compteurs, les voyants. Il ne regarde pas les visages des gens.</div></Card>}
       <div style={{ position: 'relative', width: '100%', aspectRatio: String(ratio), maxHeight: '64vh', borderRadius: 18, overflow: 'hidden', background: '#000', display: on ? 'block' : 'none', border: `1px solid ${tone(T.accent, 0.5)}`, boxShadow: `0 0 30px ${tone(T.accent, 0.25)}` }}>
         <video ref={videoRef} playsInline muted autoPlay style={{ width: '100%', height: '100%', objectFit: 'fill', display: 'block' }} />
@@ -484,7 +484,7 @@ function Hud() {
       </div>
       <div style={{ display: 'flex', gap: 8 }}>
         <Btn variant={on ? 'danger' : 'primary'} onClick={() => (on ? stop() : void start())} style={{ flex: 1, minHeight: 52, fontSize: 15 }}>{on ? '⏹ Couper le HUD' : '🕶️ Activer le HUD'}</Btn>
-        <Btn onClick={() => setVoice(v => !v)} style={{ minHeight: 52 }}><span role="img" aria-label={voice ? 'Couper la voix' : 'Activer la voix'}>{voice ? '🔊' : '🔇'}</span></Btn>
+        <Btn onClick={() => setVoice(v => !v)} style={{ minHeight: 52 }}>{voice ? '🔊 Voix' : '🔇 Muet'}</Btn>
       </div>
       {err && <div style={{ color: T.bad, fontSize: 13 }}>{err}</div>}
     </div>
@@ -517,7 +517,7 @@ function Escouade() {
   };
   const color = (st: SquadAgent['status']) => st === 'done' ? T.ok : st === 'error' ? T.bad : st === 'working' ? T.accent : T.faint;
   return (
-    <div style={{ display: 'grid', gap: 12 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12 }}>
       {!running && (
         <>
           <Card accent={T.violet}><div style={{ fontSize: 13.5, color: T.muted, lineHeight: 1.5 }}>Une grosse question ? Plusieurs Dzaryx s'y mettent en même temps (chercheur, analyste, stratège…) avec tes vraies données et le web. Tu les regardes travailler ici, puis le plan final arrive aussi sur Telegram. Ils proposent, ils n'envoient rien.</div></Card>
@@ -718,7 +718,7 @@ function Salle({ onAsk }: { onAsk: (p: string) => void }) {
   useEffect(() => { load(); const t = window.setInterval(load, 60_000); return () => window.clearInterval(t); }, [load]);
   const full = () => { const el = boxRef.current as (HTMLDivElement & { webkitRequestFullscreen?: () => void }) | null; (el?.requestFullscreen?.() ?? el?.webkitRequestFullscreen?.()); };
   return (
-    <div style={{ display: 'grid', gap: 12 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12 }}>
       <div style={{ display: 'flex', gap: 8 }}>
         <Btn onClick={full} style={{ flex: 1 }}>⛶ Plein écran (TV / PC)</Btn>
         <Btn onClick={load}>↻</Btn>
@@ -838,7 +838,7 @@ function Cerveau({ onAsk }: { onAsk: (p: string) => void }) {
   };
   const full = () => { const el = screenRef.current as (HTMLDivElement & { webkitRequestFullscreen?: () => void }) | null; (el?.requestFullscreen?.() ?? el?.webkitRequestFullscreen?.()); };
   return (
-    <div style={{ display: 'grid', gap: 12 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12 }}>
       {w && (
         <Card accent={T.accent}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -937,7 +937,7 @@ export function Coach({ onAsk }: { onAsk: (prompt: string) => void }) {
   if (!o) return <Empty icon="🏆" title={msg || 'Chargement…'} />;
   const grid = { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 8 } as const;
   return (
-    <div style={{ display: 'grid', gap: 12 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12 }}>
       {msg && <Card accent={T.accent}><div style={{ fontSize: 13.5, lineHeight: 1.5, whiteSpace: 'pre-wrap' }} dir="auto">{msg.replace(/\*\*/g, '')}</div></Card>}
       <SectionTitle><Ico e="☀️" />Texte du jour</SectionTitle>
       <Card>
@@ -1011,10 +1011,10 @@ export function Vie({ onAsk }: { onAsk: (prompt: string) => void }) {
   };
   if (!o) return <Empty icon="🧭" title={msg || 'Chargement…'} />;
   return (
-    <div style={{ display: 'grid', gap: 12 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12 }}>
       {o.readiness && <Card accent={T.ok}><div style={{ fontSize: 13.5, lineHeight: 1.45 }}>{o.readiness}</div>{o.curve && <div style={{ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 12, color: T.muted, whiteSpace: 'pre-wrap', marginTop: 8 }}>{o.curve}</div>}</Card>}
       <SectionTitle><Ico e="🗳️" />Qui je deviens</SectionTitle>
-      <div style={{ display: 'grid', gap: 10 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 10 }}>
         {o.identities.map(i => (
           <Card key={i.name} style={{ padding: 0, overflow: 'hidden' }}>
             {i.image && <img src={i.image} alt="" loading="lazy" style={{ width: '100%', height: 120, objectFit: 'cover', display: 'block' }} />}
@@ -1075,14 +1075,14 @@ function SanteSiri() {
   );
   const step = (n: number, t: React.ReactNode) => <div style={{ display: 'flex', gap: 8, fontSize: 13, lineHeight: 1.45 }}><b style={{ color: T.accent, minWidth: 18 }}>{n}.</b><div style={{ flex: 1 }}>{t}</div></div>;
   return (
-    <div style={{ display: 'grid', gap: 12 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12 }}>
       <Card accent={T.ok}>
         <div style={{ fontWeight: 660, fontSize: 15 }}><Ico e="🩺" />Jarvis santé</div>
         <div style={{ fontSize: 12.5, color: T.muted, whiteSpace: 'pre-wrap', marginTop: 6 }}>{text || 'Chargement…'}</div>
       </Card>
       <Card>
         <div style={{ fontWeight: 660, fontSize: 14.5, marginBottom: 8 }}>Installer le Raccourci « Dzaryx Santé » (une seule fois)</div>
-        <div style={{ display: 'grid', gap: 8 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 8 }}>
           {step(1, <>Ouvre l'app <b>Raccourcis</b> › <b>+</b> › nomme-le « Dzaryx Santé ».</>)}
           {step(2, <>Ajoute <b>Rechercher des échantillons de santé</b> pour chacun, filtre <b>Date de début : aujourd'hui</b> : <b>Nombre de pas</b>, <b>Énergie active</b>, <b>Fréquence cardiaque au repos</b>, <b>Variabilité de la fréquence cardiaque</b>, <b>Poids</b> (si tu as une balance connectée).</>)}
           {step(3, <>Ajoute <b>Rechercher des entraînements</b> (date : aujourd'hui) : leur <b>Type</b> et leur <b>Durée</b>. Pas de sommeil : tu ne dors pas avec la montre.</>)}
@@ -1093,7 +1093,7 @@ function SanteSiri() {
       <Card accent={T.warn}>
         <div style={{ fontWeight: 660, fontSize: 14.5, marginBottom: 4 }}><Ico e="⌚" />Séance en direct avec la montre</div>
         <div style={{ fontSize: 12.5, color: T.muted, marginBottom: 8 }}>Dès que tu lances un entraînement sur l'Apple Watch, Dzaryx le sait : tapis fini → il t'envoie la muscu ; fin → durée, calories, cœur moyen / max, minutes par zone, comparaison avec la dernière fois et bilan. Tu n'as rien à lui dire.</div>
-        <div style={{ display: 'grid', gap: 8 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 8 }}>
           {step(1, <>Raccourcis › <b>Automatisation</b> › <b>+</b> › <b>Entraînement Apple Watch</b> › <b>Commence</b> › choisis <b>Course en salle, Marche en salle, Elliptique, Vélo en salle</b> › <b>Exécuter immédiatement</b>.</>)}
           {step(2, <>Action <b>Obtenir le contenu de l'URL</b> : <b>POST</b> sur <Copy label="wo" v={`${PRIMARY_BACKEND}/api/jarvis/workout`} /> En-tête <b>Authorization</b> = <Copy label="tok3" v={`Bearer ${token}`} /> Corps JSON : <code>event</code> = <b>start</b>, <code>type</code> = <b>tapis</b>.</>)}
           {step(3, <>Même chose avec <b>Se termine</b> (mêmes types). Avant l'URL, ajoute <b>Rechercher des échantillons de santé</b> × 2, filtre <b>Date de début : dans les dernières 60 minutes</b> : <b>Fréquence cardiaque</b> et <b>Énergie active</b>. Corps JSON : <code>event</code> = <b>end</b>, <code>type</code> = <b>tapis</b>, <code>heart_rate</code> et <code>active_kcal</code> = les résultats.</>)}
@@ -1105,7 +1105,7 @@ function SanteSiri() {
       <Card accent={T.accent}>
         <div style={{ fontWeight: 660, fontSize: 14.5, marginBottom: 4 }}><Ico e="🍏" />« Dis Siri, Dzaryx » — ton iPhone à la voix</div>
         <div style={{ fontSize: 12.5, color: T.muted, marginBottom: 8 }}>Tu dis « Dis Siri, Dzaryx », tu parles, Dzaryx répond à voix haute et utilise tous ses outils (clients, WhatsApp Business, papiers des clients → Telegram), appelle, envoie un SMS, ouvre Waze, la musique… et te répond en conversation suivie.</div>
-        <div style={{ display: 'grid', gap: 8 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 8 }}>
           {step(1, <>Raccourcis › <b>+</b> › nomme-le exactement <b>Dzaryx</b>.</>)}
           {step(2, <>Ajoute <b>Dicter le texte</b> (langue : français, <b>Arrêter l'écoute : après une pause</b>).</>)}
           {step(3, <>Ajoute <b>Obtenir le contenu de l'URL</b> : <b>POST</b> sur <Copy label="siri" v={`${PRIMARY_BACKEND}/api/jarvis/siri`} /> En-tête <b>Authorization</b> = <Copy label="tok2" v={`Bearer ${token}`} /> Corps JSON : <code>text</code> = « Texte dicté ».</>)}
@@ -1119,7 +1119,7 @@ function SanteSiri() {
       <Card accent={T.ok}>
         <div style={{ fontWeight: 660, fontSize: 14.5, marginBottom: 4 }}><Ico e="⌚" />Dzaryx sur ta montre (Dzaryx, FORME, vocal)</div>
         <div style={{ fontSize: 12.5, color: T.muted, marginBottom: 8 }}>Le MÊME raccourci « Dzaryx » marche au poignet. Depuis la montre, Dzaryx répond en une phrase courte. À la salle, pendant ta séance, « 60 kilos 12 », « suivant », « il me reste quoi », « séance finie » sont notés <b>en moins d'une seconde</b> (sans passer par l'IA). Le reste (clients, Liberté, FORME, agenda, mails…) marche comme sur l'iPhone.</div>
-        <div style={{ display: 'grid', gap: 8 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 8 }}>
           {step(1, <>Il faut d'abord le raccourci <b>Dzaryx</b> ci-dessus sur ton iPhone.</>)}
           {step(2, <>Dans ton raccourci <b>Dzaryx</b>, AVANT « Obtenir le contenu de l'URL » : ajoute <b>Obtenir les détails de l'appareil</b> › <b>Modèle de l'appareil</b>. Puis dans le corps JSON de l'URL, ajoute un champ texte <code>appareil</code> = <b>Modèle de l'appareil</b>. Comme ça Dzaryx sait quand tu lui parles depuis la montre.</>)}
           {step(3, <>Toujours dans le raccourci <b>Dzaryx</b> : touche <b>ⓘ</b> (en bas) › active <b>Afficher sur Apple Watch</b>. Fais pareil pour <b>Dzaryx cœur</b>. Pas besoin pour « Dzaryx Faire » : l'iPhone s'en occupe.</>)}
@@ -1131,7 +1131,7 @@ function SanteSiri() {
       <Card accent={T.accent}>
         <div style={{ fontWeight: 660, fontSize: 14.5, marginBottom: 4 }}><Ico e="📲" />Dzaryx pilote ton iPhone</div>
         <div style={{ fontSize: 12.5, color: T.muted, marginBottom: 8 }}>« Réveille-moi à 5h » (3 alarmes : 5h, 5h05, 5h10), « minuteur 10 min », « mode avion », « baisse le son », « lance Waze vers la salle », « appelle Houari », « mets Ne pas déranger »… Dzaryx le fait VRAIMENT sur ton iPhone. Par Siri : tout de suite. Par Telegram : dès que tu fermes Telegram. 🔒 Toi seul : ta clé personnelle est obligatoire (elle n'est jamais dans GitHub), Houari, les clients et les tâches automatiques ne peuvent pas s'en servir, et aucun lien inconnu ne peut s'ouvrir.</div>
-        <div style={{ display: 'grid', gap: 8 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 8 }}>
           {step(1, <>Raccourcis › <b>+</b> › nomme-le exactement <b>Dzaryx Faire</b>.</>)}
           {step(2, <>Ajoute <b>Obtenir le contenu de l'URL</b> : <b>GET</b> sur <Copy label="pdo" v={`${PRIMARY_BACKEND}/api/jarvis/phone-do`} /> En-tête <b>Authorization</b> = <Copy label="tok4" v={`Bearer ${token}`} /></>)}
           {step(3, <>Ajoute <b>Obtenir la valeur du dictionnaire</b> « items » → <b>Répéter avec chaque élément</b>. Dedans : <b>Obtenir la valeur du dictionnaire</b> « do » de <i>Élément de répétition</i>.</>)}

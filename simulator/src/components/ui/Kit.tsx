@@ -48,6 +48,7 @@ button{-webkit-tap-highlight-color:transparent;transition:transform .16s cubic-b
 button:not(:disabled):active{transform:scale(.96)}
 .dz-press{transition:transform .18s cubic-bezier(.3,.7,.4,1),box-shadow .25s,border-color .25s;-webkit-tap-highlight-color:transparent}
 .dz-press:active{transform:scale(.982)}
+.dz-in>.dz-st:first-child{margin-top:4px!important}
 .dz-in>*{animation:dzIn .5s cubic-bezier(.16,.84,.3,1) both}
 .dz-in>*:nth-child(2){animation-delay:.035s}.dz-in>*:nth-child(3){animation-delay:.07s}.dz-in>*:nth-child(4){animation-delay:.105s}
 .dz-in>*:nth-child(5){animation-delay:.14s}.dz-in>*:nth-child(6){animation-delay:.175s}.dz-in>*:nth-child(7){animation-delay:.21s}.dz-in>*:nth-child(n+8){animation-delay:.24s}
@@ -340,7 +341,7 @@ export function Toast({ text }: { text: string }) {
 /** Titre de section. */
 export function SectionTitle({ children, right }: { children: ReactNode; right?: ReactNode }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '22px 2px 10px' }}>
+    <div className="dz-st" style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '22px 2px 10px' }}>
       <div style={{ fontFamily: T.display, fontSize: 17.5, fontWeight: 650, letterSpacing: '-0.025em', color: T.text }}><Label size={17} gap={8}>{children}</Label></div>
       <div style={{ flex: 1 }} />
       {right}

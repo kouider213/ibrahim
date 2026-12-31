@@ -2,7 +2,7 @@ import { ymdBxl } from '../services/today.ts';
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { get, type GoalsView } from './api.ts';
-import { F, card, darkCard, Ring, Bar, LineChart } from './ui.tsx';
+import { F, card, darkCard, Ring, Bar, LineChart, dec } from './ui.tsx';
 import { ExerciseSheet } from './Exercises.tsx';
 import type { Cut } from './Cut.tsx';
 import { Ico } from '../components/ui/Icon.tsx';
@@ -173,7 +173,7 @@ export function GoalWeight() {
       </div>
       <LineChart points={w.points.map(x => ({ x: x.date, y: x.kg }))} goal={w.goalKg ?? undefined} color={F.violet} />
       {w.goalKg && <><Bar value={Math.max(0, first - nowKg)} max={Math.max(0.1, first - w.goalKg)} color={F.violet} track={F.bg2} h={8} />
-        <div style={{ fontSize: 12.5, color: F.muted, marginTop: 6 }}>Objectif {w.goalKg} kg{w.rateWeek != null ? ` · ${w.rateWeek > 0 ? '−' : '+'}${String(Math.abs(w.rateWeek)).replace('.', ',')} kg/semaine` : ''}{w.eta ? ` · atteint vers le ${fmt(w.eta)} à ce rythme` : ''}</div></>}
+        <div style={{ fontSize: 12.5, color: F.muted, marginTop: 6 }}>Objectif {dec(w.goalKg)} kg{w.rateWeek != null ? ` · ${w.rateWeek > 0 ? '−' : '+'}${String(Math.abs(w.rateWeek)).replace('.', ',')} kg/semaine` : ''}{w.eta ? ` · atteint vers le ${fmt(w.eta)} à ce rythme` : ''}</div></>}
     </div>
   </>;
 }
@@ -296,7 +296,7 @@ export function GoalEvolution({ g }: { g: GoalsView }) {
   if (!all.length) return null;
   const before = list.find(x => x.id === beforeId) ?? list[0], after = list[list.length - 1];
   const move = (clientX: number) => { const r = ref.current?.getBoundingClientRect(); if (r) setPos(Math.max(0, Math.min(100, ((clientX - r.left) / r.width) * 100))); };
-  const tag = (x: typeof all[number] | undefined, l: string) => x ? `${l} · ${fmt(x.date)}${x.kg ? ` · ${x.kg} kg` : ''}` : l;
+  const tag = (x: typeof all[number] | undefined, l: string) => x ? `${l} · ${fmt(x.date)}${x.kg ? ` · ${dec(x.kg)} kg` : ''}` : l;
   const days = before && after ? Math.round((Date.parse(after.date) - Date.parse(before.date)) / 86_400_000) : 0;
   const dKg = before?.kg && after?.kg ? Math.round((after.kg - before.kg) * 10) / 10 : null;
   return <>
@@ -314,7 +314,7 @@ export function GoalEvolution({ g }: { g: GoalsView }) {
       <div style={{ position: 'absolute', left: 10, top: 10, background: 'rgba(0,0,0,0.6)', color: '#fff', borderRadius: 999, padding: '4px 10px', fontSize: 11.5, fontWeight: 680 }}>{tag(before, 'AVANT')}</div>
       <div style={{ position: 'absolute', right: 10, top: 10, background: F.accent, color: '#fff', borderRadius: 999, padding: '4px 10px', fontSize: 11.5, fontWeight: 680 }}>{tag(after, 'MAINTENANT')}</div>
       <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: '30px 14px 12px', background: 'linear-gradient(transparent, rgba(0,0,0,0.75))', color: '#fff', display: 'flex', justifyContent: 'center', gap: 18, fontWeight: 740 }}>
-        <span>⏱ {days} jours</span>{dKg != null && <span style={{ color: dKg <= 0 ? '#7ee2a8' : '#ffb4a8' }}>{dKg > 0 ? '+' : ''}{dKg} kg</span>}
+        <span>⏱ {days} jours</span>{dKg != null && <span style={{ color: dKg <= 0 ? '#7ee2a8' : '#ffb4a8' }}>{dKg > 0 ? '+' : ''}{dec(dKg)} kg</span>}
       </div>
     </div> : after ? <div style={{ position: 'relative', aspectRatio: '3 / 4', borderRadius: 22, overflow: 'hidden' }}>
       <img data-priv="" src={after.url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />

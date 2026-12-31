@@ -43,7 +43,7 @@ export default function Insights({ part, toast }: { part?: 'bilans' | 'regularit
   if (!d) return null;
   const max = Math.max(20, ...Object.values(d.sets));
   const last = d.calendar.slice(-35);
-  const cal = Array.from({ length: 5 }, (_, w) => last.slice(w * 7, w * 7 + 7));
+  const cal = Array.from({ length: 5 }, (_, w) => last.slice(w * 7, w * 7 + 7)).filter(w => w.length);
   const today = d.calendar.filter(c => !c.future).pop()?.date ?? '';
   const h = d.health;
   return (

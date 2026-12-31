@@ -622,7 +622,7 @@ async function handleWaNew(c: WaChat): Promise<void> {
     console.warn('[wa-web] proposition:', err instanceof Error ? err.message : err);
     failed = true;
     const NG = await import('./night-guard.js');
-    if (!NG.JUST_THANKS.test(preview.trim())) {
+    if (!NG.JUST_THANKS.test(preview.trim()) && !NG.isGoodbye(preview)) {
       if (!followUp) reply = (await import('./safe-reply.js')).safeReply({ price: true, message: preview, all: clientText, brief, age, already: msgs.some(m => m.me && !isAuto(m)) });
       if (isBookingRequest(preview)) kind = 'location';
     }

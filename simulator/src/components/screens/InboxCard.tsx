@@ -104,7 +104,7 @@ function Card({ it, onGone, onToast }: { it: Item; onGone: (id: string) => void;
           <div style={{ fontSize: 15, fontWeight: 620, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.name}</div>
           <div style={{ fontSize: 12, color: T.muted }}>{it.meta ?? ch.label}{it.kind !== 'rel' ? ` · ${ago(it.at)}` : ''}{it.lang ? ` · ${it.lang}` : ''}</div>
         </div>
-        {it.phone && <a href={`tel:${it.phone.replace(/[^\d+]/g, '')}`} onClick={e => e.stopPropagation()} style={{ width: 36, height: 36, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none', background: 'var(--dz-card)', border: '1px solid var(--dz-card-line)', fontSize: 16 }}>📞</a>}
+        {it.phone && <a aria-label={`Appeler ${it.name}`} href={`tel:${it.phone.replace(/[^\d+]/g, '')}`} onClick={e => e.stopPropagation()} style={{ width: 36, height: 36, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none', background: 'var(--dz-card)', border: '1px solid var(--dz-card-line)', fontSize: 16 }}>📞</a>}
       </div>
 
       {/* Repères */}

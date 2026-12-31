@@ -110,7 +110,7 @@ export default function OpportunitiesScreen({ onAsk }: { onAsk?: (prompt: string
         <div style={{ fontSize: 13.5, color: C.muted, marginTop: 6, lineHeight: 1.45 }}>
           {opps?.summary || 'Dzaryx surveille chaque jour TOUT le business algérien : auto, immobilier, devises (euro/dinar), investissement, aides de l\'État, lois & toute affaire intéressante. Touche une opportunité pour la lire en entier.'}
         </div>
-        {opps?.updated_at && <div style={{ fontSize: 13.5, color: C.muted, marginTop: 6 }}><Ico e="🔄" />Auto chaque jour · mis à jour : {new Date(opps.updated_at).toLocaleString('fr-FR')}</div>}
+        {opps?.updated_at && <div style={{ fontSize: 13.5, color: C.muted, marginTop: 6 }}><Ico e="🔄" />Auto chaque jour · mis à jour : {new Date(opps.updated_at).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}</div>}
       </div>
 
       {/* Filtres par axe */}

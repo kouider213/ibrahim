@@ -293,7 +293,7 @@ export default function DemandesScreen() {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         {shown.map((d, i) => {
           const group = showClosed || !todo.length ? '' : i === 0 ? `À traiter (${todo.length})` : i === todo.length ? `En suivi (${rest.length})` : '';
-          const s = SRC[d.source];
+          const s = SRC[d.source] ?? SRC.lead;   // source inconnue (nouvelle) : la page ne tombe pas
           const flow = d.source === 'dossier' || d.source === 'import' ? flowFor(d) : null;
           const stepIdx = flow ? flow.findIndex(x => x.key === d.status) : -1;
           const next = flow && d.status !== 'CANCELLED' ? nextStage(d) : null;

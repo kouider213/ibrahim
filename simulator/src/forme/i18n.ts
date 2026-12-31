@@ -91,7 +91,10 @@ function walk(root: Node) {
     if (!p || p.closest('[data-notr], script, style, textarea')) return;
     const cur = root.nodeValue ?? '';
     const base = shown.get(root) === cur ? orig.get(root) ?? cur : cur;   // changé par React → nouveau texte d'origine
-    const n = tr(base);
+    // « séance » + « s » : le pluriel français est un morceau à part, il n'a pas de sens après un mot arabe
+    const prev = root.previousSibling;
+    const plural = lang === 'ar' && /^e?s$/.test(base) && prev?.nodeType === Node.TEXT_NODE && /[a-zà-ÿ]$/i.test(orig.get(prev) ?? prev.nodeValue ?? '');
+    const n = plural ? '' : tr(base);
     orig.set(root, base); shown.set(root, n);
     if (n !== cur) root.nodeValue = n;
     return;

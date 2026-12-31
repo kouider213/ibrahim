@@ -161,6 +161,11 @@ const EMOJI: Record<string, IconName> = {
   '🏃': 'activity', '🚶': 'foot', '👣': 'foot', '🚴': 'activity', '🥩': 'utensils', '🍩': 'utensils', '🍔': 'utensils', '🥄': 'utensils', '😀': 'smile', '😌': 'smile', '👍': 'check', '😮': 'wind', '💨': 'wind',
   '😕': 'frown', '😫': 'angry', '😐': 'meh', '🥵': 'flame', '🧘': 'feather', '🔋': 'bolt', '🧬': 'sparkles', '📌': 'pin', '💎': 'star', '🏳': 'flag', '🎽': 'timer', '🔟': 'target', '🥈': 'trophy', '🥉': 'trophy', '🛣': 'route',
   '🐢': 'feather', '💺': 'monitor', '🦴': 'user', '🤸': 'user', '🪢': 'link', '➰': 'link', '⚪': 'hexagon', '🟤': 'hexagon', '🧻': 'hexagon', '🙌': 'user', '🙈': 'eye', '📴': 'cloud', '✎': 'pen', '👫': 'users', '🔪': 'scissors', '🛒': 'receipt', '❓': 'info',
+  // 31/12 : revue des pages — icônes qui restaient vides ou en emoji couleur
+  '➖': 'minus', '🧳': 'plane', '🛢': 'droplet', '⛔': 'ban', '🔨': 'settings', '📡': 'activity', '🪪': 'card', '📎': 'link', '⛽': 'car', '👷': 'user', '🎨': 'pen', '📓': 'book', '🎞': 'film', '🕒': 'clock',
+  '🌦': 'cloud', '🌨': 'cloud', '🌧': 'cloud', '🌫': 'cloud', '🌤': 'sun', '🏛': 'building', '📜': 'file', '🆕': 'sparkles', '📭': 'inbox', '🏪': 'building', '🏬': 'building', '🎧': 'bell', '🥊': 'target', '🕶': 'eye', '🎼': 'bell',
+  '🏦': 'building', '🫙': 'coins', '🪞': 'user', '🐷': 'coins', '🤲': 'gift', '💌': 'mail', '🔦': 'bulb', '📶': 'activity', '🎒': 'wallet', '📒': 'book', '📐': 'scale', '🧩': 'layers', '🕳': 'calendar', '🛍': 'tag', '🔓': 'lock', '🆔': 'card', '📹': 'camera',
+  '🔖': 'tag', '🎣': 'target', '🎤': 'mic', '🗣': 'mic', '❔': 'info',
 };
 const LEAD = /^\s*((?:\p{Extended_Pictographic}|[✓✔✕↻⟳↩→＋])(?:️|‍(?:\p{Extended_Pictographic})️?|[\u{1F3FB}-\u{1F3FF}])*)\s*/u;
 
@@ -190,7 +195,7 @@ export function Ico({ e, color }: { e: string; color?: string }) {
   if (!name) return <>{e} </>;
   return (
     <svg width="1.05em" height="1.05em" viewBox="0 0 24 24" fill="none" stroke={color ?? 'currentColor'} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"
-      style={{ display: 'inline-block', verticalAlign: '-0.16em', marginRight: '0.38em', flexShrink: 0, opacity: 0.9 }} aria-hidden>{P[name]}</svg>
+      style={{ display: 'inline-block', verticalAlign: '-0.16em', marginInlineEnd: '0.38em', flexShrink: 0, opacity: 0.9 }} aria-hidden>{P[name]}</svg>
   );
 }
 

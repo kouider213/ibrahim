@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { forme, errText, vibrate, type Overview, type Profile, type Bulk, type BulkPlan } from './api.ts';
-import { F, card, btn, ghostBtn, input, Sheet, Spinner } from './ui.tsx';
+import { F, card, btn, ghostBtn, input, Sheet, Spinner, dec } from './ui.tsx';
 
 // 💪 QUESTIONNAIRE PRISE DE MASSE (01/11, pour son ami qui veut prendre du muscle, pas maigrir) :
 // 7 questions → objectif « muscle » = SURPLUS calorique (au lieu du déficit) + plan chiffré et conseils.
@@ -11,7 +11,7 @@ const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-
 
 function Choice<T extends string>({ v, set, opts }: { v: T; set: (x: T) => void; opts: Array<{ id: T; e: string; l: string; sub?: string }> }) {
   return (
-    <div style={{ display: 'grid', gap: 8 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 8 }}>
       {opts.map(o => (
         <button key={o.id} onClick={() => { set(o.id); vibrate(8); }} style={{ ...card, display: 'flex', gap: 12, alignItems: 'center', padding: 13, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'start', color: F.ink, border: v === o.id ? `2px solid ${F.accent}` : '2px solid transparent' }}>
           <span style={{ fontSize: 26 }}>{o.e}</span>
@@ -26,7 +26,7 @@ function Choice<T extends string>({ v, set, opts }: { v: T; set: (x: T) => void;
 export function BulkPlanView({ plan }: { plan: BulkPlan }) {
   const big = (v: ReactNode, l: string, c: string = F.ink) => <div style={{ ...card, padding: 12, flex: 1, minWidth: 0 }}><div style={{ fontSize: 22, fontWeight: 680, color: c, letterSpacing: '-0.02em' }}>{v}</div><div style={{ fontSize: 11.5, color: F.muted, fontWeight: 600 }}>{l}</div></div>;
   return (
-    <div style={{ display: 'grid', gap: 10 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 10 }}>
       <div style={{ display: 'flex', gap: 8 }}>{big(plan.kcal, 'kcal par jour', F.green)}{big(`${plan.prot} g`, 'protéines / jour', '#1f63f0')}{big(`+${String(plan.kgMonth).replace('.', ',')} kg`, 'par mois')}</div>
       <div style={{ ...card, padding: 14, fontSize: 14, lineHeight: 1.5 }}>
         Ta dépense ≈ <b>{plan.tdee} kcal</b>, on ajoute <b>+{plan.surplus} kcal</b> pour construire du muscle.
@@ -35,7 +35,7 @@ export function BulkPlanView({ plan }: { plan: BulkPlan }) {
       </div>
       <div style={{ ...card, padding: 14 }}>
         <div style={{ fontWeight: 680, marginBottom: 8 }}>Ton plan prise de masse</div>
-        <div style={{ display: 'grid', gap: 10 }}>{plan.tips.map((t, i) => <div key={i} style={{ display: 'flex', gap: 10, fontSize: 14, lineHeight: 1.45 }}><span style={{ color: F.green, fontWeight: 680 }}>✓</span><span>{t}</span></div>)}</div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 10 }}>{plan.tips.map((t, i) => <div key={i} style={{ display: 'flex', gap: 10, fontSize: 14, lineHeight: 1.45 }}><span style={{ color: F.green, fontWeight: 680 }}>✓</span><span>{t}</span></div>)}</div>
       </div>
     </div>
   );
@@ -58,9 +58,9 @@ export function BulkQuiz({ open, onClose, o, onO, toast }: { open: boolean; onCl
       <div style={{ ...card, padding: '4px 14px' }}>{([['Poids actuel (kg)', w, setW], ['Taille (cm)', h, setH], ['Âge', age, setAge]] as const).map(([l, v, s]) => (
         <label key={l} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '8px 0', borderBottom: `1px solid ${F.line}` }}><span style={{ fontWeight: 600 }}>{l}</span><input inputMode="decimal" value={v} onChange={e => s(e.target.value)} style={{ ...input, width: 100, textAlign: 'right', padding: '9px 12px' }} /></label>))}</div>) },
     { q: 'Combien veux-tu peser ?', sub: 'Le poids que tu vises. On peut le changer plus tard.', ok: n(tg) > n(w), body: (
-      <div style={{ display: 'grid', gap: 10 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 10 }}>
         <input inputMode="decimal" value={tg} onChange={e => setTg(e.target.value)} style={{ ...input, fontSize: 28, fontWeight: 680, textAlign: 'center' }} />
-        <div style={{ display: 'flex', gap: 6, justifyContent: 'center' }}>{[3, 5, 8, 10].map(k => <button key={k} onClick={() => setTg(String(n(w) + k))} style={{ ...ghostBtn, padding: '8px 12px' }}>+{k} kg</button>)}</div>
+        <div style={{ display: 'flex', gap: 6, justifyContent: 'center' }}>{[3, 5, 8, 10].map(k => <button key={k} onClick={() => setTg(String(n(w) + k))} style={{ ...ghostBtn, padding: '8px 12px' }}>+{dec(k)} kg</button>)}</div>
         {n(tg) <= n(w) && <div style={{ color: F.red, fontSize: 13, textAlign: 'center' }}>Le poids visé doit être plus haut que ton poids actuel.</div>}
       </div>) },
     { q: 'Ton physique', sub: 'Ça change la vitesse à laquelle on peut monter sans prendre de gras.', body: <Choice v={b.body} set={x => set({ body: x })} opts={[
@@ -74,7 +74,7 @@ export function BulkQuiz({ open, onClose, o, onO, toast }: { open: boolean; onCl
       { id: 'petit', e: '🥄', l: 'Petit mangeur', sub: 'J\'ai vite plus faim, j\'oublie de manger' },
       { id: 'normal', e: '🍽️', l: 'Normal' }, { id: 'gros', e: '🍔', l: 'Gros mangeur', sub: 'Manger beaucoup, pas de problème' }]} /> },
     { q: 'Ta semaine', sub: 'Pour ne pas sous-estimer ce que tu dépenses.', body: (
-      <div style={{ display: 'grid', gap: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12 }}>
         <div><div style={{ fontWeight: 700, marginBottom: 8 }}>Séances de muscu par semaine</div><div style={{ display: 'flex', gap: 6 }}>{[2, 3, 4, 5, 6].map(x => <button key={x} onClick={() => setSpw(x)} style={{ ...ghostBtn, flex: 1, padding: '10px 0', background: spw === x ? F.accent : 'var(--f-card)', color: spw === x ? '#fff' : F.ink }}>{x}</button>)}</div></div>
         <div><div style={{ fontWeight: 700, marginBottom: 8 }}>Ton travail</div><Choice v={b.job} set={x => set({ job: x })} opts={[{ id: 'assis', e: '💺', l: 'Assis (bureau, voiture)' }, { id: 'debout', e: '🧍', l: 'Debout (magasin, service)' }, { id: 'physique', e: '🧱', l: 'Physique (chantier, port de charges)' }]} /></div>
         <div><div style={{ fontWeight: 700, marginBottom: 8 }}>Autre sport ? <span style={{ color: F.muted, fontWeight: 500 }}>(facultatif)</span></div><input value={b.sports} onChange={e => set({ sports: e.target.value })} placeholder="ex. foot 2×/semaine, footing" style={input} /></div>
@@ -128,7 +128,7 @@ export function BulkCard({ o, onO, toast }: { o: Overview; onO: (o: Overview) =>
         <div style={{ ...card, marginBottom: 14 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <span style={{ fontSize: 26 }}>💪</span>
-            <div style={{ flex: 1 }}><div style={{ fontWeight: 680 }}>Prise de masse</div><div style={{ fontSize: 13, color: F.muted }}>{plan.kcal} kcal · {plan.prot} g protéines · +{String(plan.kgMonth).replace('.', ',')} kg/mois{plan.eta ? ` · ${plan.targetKg} kg vers le ${new Date(`${plan.eta}T12:00:00Z`).toLocaleDateString('fr-BE', { day: 'numeric', month: 'short', timeZone: 'UTC' })}` : ''}</div></div>
+            <div style={{ flex: 1 }}><div style={{ fontWeight: 680 }}>Prise de masse</div><div style={{ fontSize: 13, color: F.muted }}>{plan.kcal} kcal · {plan.prot} g protéines · +{String(plan.kgMonth).replace('.', ',')} kg/mois{plan.eta ? ` · ${dec(plan.targetKg)} kg vers le ${new Date(`${plan.eta}T12:00:00Z`).toLocaleDateString('fr-BE', { day: 'numeric', month: 'short', timeZone: 'UTC' })}` : ''}</div></div>
           </div>
           <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
             <button onClick={() => setShow(true)} style={{ ...ghostBtn, flex: 1 }}>Mon plan</button>

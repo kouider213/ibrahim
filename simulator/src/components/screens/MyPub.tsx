@@ -103,7 +103,7 @@ export default function MyPub({ say }: { say: (t: string) => void }) {
       <div style={sub}>Voix naturelle, textes animés, tes vraies voitures. Gratuite, prête en 10 à 15 minutes {getSimActor() === 'karim' ? '(tu reçois une notification)' : 'sur Telegram (avec et sans musique)'}.</div>
       <input aria-label="Ton idée (facultatif) : ex. les packs pour l'été" value={idea} onChange={e => setIdea(e.target.value)} placeholder="Ton idée (facultatif) : ex. les packs pour l'été"
         style={{ ...input, marginBottom: 10 }} />
-      <div style={{ display: 'grid', gap: 7 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 7 }}>
         <button style={wbtn(C.accent, '#fff')} disabled={!!busy} onClick={() => void act('pub_ideas')}><Label>{busy === 'pub_ideas' ? 'Dzaryx réfléchit…' : '💡 Propose-moi 3 idées'}</Label></button>
         <button style={ghost} disabled={!!busy} onClick={() => void act('pub_mg')}><Label>{busy === 'pub_mg' ? 'Écriture du script…' : '⚡ Fais-la direct'}</Label></button>
         <button style={{ ...ghost, fontWeight: 600, color: C.muted }} disabled={!!busy} onClick={() => void act('pub_skip')}><Label>🚫 Pas de pub aujourd'hui</Label></button>

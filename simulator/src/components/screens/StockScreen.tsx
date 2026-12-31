@@ -31,7 +31,7 @@ export interface StockOv {
   perOrder: Array<{ id: string; d: string; pieces: number; total: number; fees: number; feePiece: number; costPiece: number; revenue: number; profit: number }>;
   weekdays: Array<{ name: string; pieces: number }>; tips: Array<{ icon: string; title: string; text: string }>;
 }
-const dm = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+const dm = (d: string) => new Date(`${d.slice(0, 10)}T12:00:00Z`).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 
 /** Luminance 0..1 d'une couleur #rrggbb (repli : moyenne). */
 const lum = (c: string) => { const m = /^#?([0-9a-f]{6})$/i.exec(c.trim()); if (!m) return 0.5; const n = parseInt(m[1]!, 16); return (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; };

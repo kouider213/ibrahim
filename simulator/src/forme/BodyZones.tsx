@@ -261,7 +261,7 @@ function GoalSheet({ open, zones, defs, lab, onClose, onSaved, toast }: { open: 
   };
   return (
     <Sheet open={open} onClose={onClose} z={65} title={<div style={{ fontSize: 20, fontWeight: 700, paddingTop: 6 }}>📝 Ce que tu veux : {zones.map(lab).join(' + ')}</div>}>
-      <div style={{ display: 'grid', gap: 8 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 8 }}>
         {defs && (Object.entries(defs.goals) as Array<[ZoneGoal, { label: string; emoji: string }]>).map(([id, g]) => (
           <button key={id} onClick={() => setGoal(id)} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px', borderRadius: 14, border: goal === id ? `2px solid ${F.accent}` : `1px solid ${F.line}`, background: 'var(--f-card)', color: F.ink, fontWeight: 600, fontSize: 15, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'start' }}>
             <span style={{ fontSize: 20 }}>{g.emoji}</span>{g.label}

@@ -19,7 +19,7 @@ function Ramp({ s }: { s: State }) {
     <div style={{ display: 'flex', gap: 6, alignItems: 'flex-end', height: 76, marginTop: 14 }} role="img" aria-label={`Reprise : ${s.ramp.map(r => `${r.kg} %`).join(', ')}, puis 100 %`}>
       {[...s.ramp, { n: 99, kg: 100, min: 0, now: false }].map(r => (
         <div key={r.n} style={{ flex: 1, textAlign: 'center' }}>
-          <div style={{ fontSize: 12.5, fontWeight: r.now ? 700 : 550, color: r.now ? F.ink : F.muted, marginBottom: 5, fontVariantNumeric: 'tabular-nums' }}>{r.kg} %</div>
+          <div style={{ fontSize: 12.5, fontWeight: r.now ? 700 : 550, color: r.now ? F.ink : F.muted, marginBottom: 5, fontVariantNumeric: 'tabular-nums' }}>{String(r.kg).replace('.', ',')} %</div>
           <div style={{ height: 10 + (r.kg - 60) * 1.05, borderRadius: 9, background: r.now ? F.accent : r.n === 99 ? F.green : 'var(--f-tile)' }} />
         </div>
       ))}

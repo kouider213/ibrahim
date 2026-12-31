@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { weighMsg, get, postJson, forme, errText, compressImage, type Overview, type Photo, type Analysis, vibrate } from './api.ts';
-import { F, Title, Section, card, darkCard, btn, darkBtn, ghostBtn, Sheet, Spinner, LineChart, Ring, Stat, input, Chip, Seg, useStored, More } from './ui.tsx';
+import { F, Title, Section, card, darkCard, btn, darkBtn, ghostBtn, Sheet, Spinner, LineChart, Ring, Stat, input, Chip, Seg, useStored, More, dec } from './ui.tsx';
 import { beep } from './Sport.tsx';
 import Insights from './Insights.tsx';
 import { GoalsCard } from './Goals.tsx';
@@ -242,9 +242,9 @@ export default function BodyScreen({ o, onO, toast }: { o: Overview; onO: (o: Ov
       <div style={{ display: 'flex', gap: 8 }}>
         <Stat v={`${cur}`.replace('.', ',')} l="kg aujourd'hui" />
         <Stat v={`${cur - start > 0 ? '+' : ''}${(cur - start).toFixed(1).replace('.', ',')}`} l="kg depuis le début" color={cur <= start ? F.green : F.accent} />
-        {o.profile.targetKg ? <Stat v={`${Math.max(0, cur - o.profile.targetKg).toFixed(1).replace('.', ',')}`} l={`kg avant ${o.profile.targetKg}`} color={F.accent} /> : <Stat v="—" l="objectif à régler (profil)" />}
+        {o.profile.targetKg ? <Stat v={`${Math.max(0, cur - o.profile.targetKg).toFixed(1).replace('.', ',')}`} l={`kg avant ${dec(o.profile.targetKg)}`} color={F.accent} /> : <Stat v="—" l="objectif à régler (profil)" />}
       </div>
-      {o.eta && !me && <div style={{ ...card, marginTop: 10, display: 'flex', gap: 12, alignItems: 'center' }}><span style={{ fontSize: 30 }}>🎯</span><div><b>{o.profile.targetKg} kg vers le {o.eta.slice(8)}/{o.eta.slice(5, 7)}/{o.eta.slice(0, 4)}</b><div style={{ fontSize: 13, color: F.muted }}>à ton rythme actuel ({String(o.weightRate).replace('.', ',')} kg/semaine) — continue comme ça</div></div></div>}
+      {o.eta && !me && <div style={{ ...card, marginTop: 10, display: 'flex', gap: 12, alignItems: 'center' }}><span style={{ fontSize: 30 }}>🎯</span><div><b>{dec(o.profile.targetKg)} kg vers le {o.eta.slice(8)}/{o.eta.slice(5, 7)}/{o.eta.slice(0, 4)}</b><div style={{ fontSize: 13, color: F.muted }}>à ton rythme actuel ({String(o.weightRate).replace('.', ',')} kg/semaine) — continue comme ça</div></div></div>}
       {o.tooFast && <div style={{ ...card, marginTop: 10, background: 'color-mix(in srgb, #e09a12 14%, var(--f-card))', fontSize: 13.5, lineHeight: 1.4 }}><Ico e="⚠️" />Tu perds {String(o.weightRate).replace('.', ',')} kg/semaine : un peu vite. Pour garder ton muscle : atteins tes {o.targets.p} g de protéines chaque jour et ne saute pas la muscu. {o.uid !== 'ami' ? 'Parles-en à ton médecin au prochain contrôle.' : ''}</div>}
       <div style={{ ...card, marginTop: 12 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><div style={{ fontWeight: 680 }}><Ico e="⚖️" />Courbe de poids</div>{o.weightRate != null && <div style={{ fontSize: 12.5, color: F.muted, fontWeight: 700 }}>{o.weightRate > 0 ? '−' : '+'}{String(Math.abs(o.weightRate)).replace('.', ',')} kg/sem.</div>}</div>

@@ -11,7 +11,7 @@ interface Fact { id: string; text: string; at: string; sure: 'sûr' | 'ancien' }
 interface View { groups: Array<{ name: string; facts: Fact[] }>; total: number; guesses: Array<{ id: string; text: string; proof: string }>; suites: Array<{ question: string; le: string }>; links: Array<{ id: string; name: string; reads: string; does: string; asks: string; state: string }> }
 type Tab = 'sait' | 'devine' | 'liens';
 const norm = (x: string) => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const day = (d: string) => new Date(`${d.slice(0, 10)}T12:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const small = { fontSize: 13.5, lineHeight: 1.45, color: T.muted } as const;
 const link = { background: 'none', border: 'none', padding: '0 2px', minHeight: 44, color: T.text, fontFamily: 'inherit', fontSize: 14, fontWeight: 600, cursor: 'pointer' } as const;
 

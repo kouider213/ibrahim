@@ -24,7 +24,7 @@ export default function Lesson({ lang, run, onEnd, onTalk, say }: { lang: Lang; 
   useEffect(() => hush, []);
 
   if (!s) return <Focus title={run.free ?? 'Leçon du jour'} onClose={onEnd} footer={run.free ? <Btn variant="primary" onClick={onEnd} style={{ width: '100%', minHeight: 54, fontSize: 16 }}>Terminer</Btn>
-    : <div style={{ display: 'grid', gap: 8 }}><Btn variant="primary" onClick={onTalk} style={{ width: '100%', minHeight: 54, fontSize: 16 }}>Les utiliser en conversation</Btn><Btn variant="ghost" onClick={onEnd} style={{ width: '100%' }}>Terminer</Btn></div>}>
+    : <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 8 }}><Btn variant="primary" onClick={onTalk} style={{ width: '100%', minHeight: 54, fontSize: 16 }}>Les utiliser en conversation</Btn><Btn variant="ghost" onClick={onEnd} style={{ width: '100%' }}>Terminer</Btn></div>}>
     <div style={{ textAlign: 'center', padding: '34px 0 26px' }}>
       <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 20 }}><Ring pct={good / Math.max(1, firsts) * 100} size={132} stroke={10}><span className="dz-num" style={{ fontSize: 30, fontWeight: 660, letterSpacing: '-0.04em' }}>{good}/{firsts}</span></Ring></div>
       <div style={{ fontSize: 26, fontWeight: 660, letterSpacing: '-0.035em' }}>{good === firsts ? 'Sans faute' : 'C\'est fait'}</div>

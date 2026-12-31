@@ -109,7 +109,7 @@ function DaySheet({ day, data, say, onClose, onData, reload }: { day: string; da
           {cur && <label style={{ flex: 1.4, minWidth: 0, fontSize: 13, color: C.muted }}>Date<input type="date" value={date} min={today} onChange={e => setDate(e.target.value || day)} style={{ ...input, marginTop: 6, minHeight: 48 }} /></label>}
           <label style={{ flex: 1, minWidth: 0, fontSize: 13, color: C.muted }}>Heure<input type="time" value={time} onChange={e => setTime(e.target.value)} style={{ ...input, marginTop: 6, minHeight: 48 }} /></label>
         </div>
-        {cur && <div style={{ display: 'grid', gap: 9 }}>
+        {cur && <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 9 }}>
           {changed && <button style={btn(C.accent, '#fff')} disabled={!!busy} onClick={() => void run(cur.id, iso(date))}>{busy === cur.id ? 'Enregistrement…' : 'Enregistrer la nouvelle date'}</button>}
           {!pick && <button style={ghost} disabled={!!busy} onClick={() => setPick(true)}>Mettre une autre vidéo ce jour-là</button>}
           <button style={{ ...ghost, color: C.red }} disabled={!!busy} onClick={() => void remove()}>Retirer du calendrier</button>

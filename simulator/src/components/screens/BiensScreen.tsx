@@ -135,7 +135,7 @@ export default function BiensScreen() {
               { label: 'Dépenses', value: money(open.bilan.costs) },
             ]} />
             <Panel title="Valeur" right={<LinkBtn color={T.accent} onClick={() => openSheet('edit', { new_name: open.name, type: open.type, achat: String(open.fin?.achat ?? ''), valeur: String(open.fin?.valeur ?? ''), achat_date: open.fin?.date ?? '' })}>{open.fin?.achat || open.fin?.valeur ? 'Modifier' : 'Ajouter'}</LinkBtn>}>
-              {open.fin?.achat || open.fin?.valeur ? <div style={{ display: 'grid', gap: 9 }}>
+              {open.fin?.achat || open.fin?.valeur ? <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 9 }}>
                 {open.fin.achat != null && <Line k={open.fin.date ? `Acheté le ${dm(open.fin.date)}` : 'Prix d\'achat'} v={money(open.fin.achat)} />}
                 {open.fin.valeur != null && <Line k="Valeur aujourd'hui" v={money(open.fin.valeur)} />}
                 {open.fin.achat != null && open.fin.valeur != null && <Line k="Différence" v={`${open.fin.valeur >= open.fin.achat ? '+' : ''}${money(open.fin.valeur - open.fin.achat)}`} c={open.fin.valeur >= open.fin.achat ? T.ok : T.bad} />}

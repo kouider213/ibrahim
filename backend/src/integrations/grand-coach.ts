@@ -184,7 +184,7 @@ async function briefSignals(): Promise<{ signals: Signal[]; stats: string[] }> {
   const all7 = (await Promise.all((['whatsapp', 'tiktok'] as const).map(async ch => (await dm.listWaDemandes(ch).catch(() => [])).map(d => ({ ...d, ch })))))
     .flat().filter(d => !dm.WA_CLOSED.has(d.status) && Date.now() - Date.parse(d.updated_at) < 7 * 86_400_000);
   // 17/12 : un client refusé pour son âge n'est JAMAIS une priorité, même s'il réécrit
-  const { ageRefusal } = await import('./whatsapp-web.js');
+  const { ageRefusal } = await import('./whatsapp-web.js'); const { isGoodbye } = await import('./client-signals.js');
   const isRefused = await Promise.all(all7.map(d => ageRefusal(d.chat).catch(() => null)));
   const open = all7.filter((_, i) => !isRefused[i]);
   const waiting = open.filter(d => d.status === 'nouveau' && hAgo(d.updated_at) >= 1).sort((a, b) => a.updated_at.localeCompare(b.updated_at));
@@ -195,7 +195,7 @@ async function briefSignals(): Promise<{ signals: Signal[]; stats: string[] }> {
   const closedByThanks = (t: string) => /(d'?accord|ok|merci|saha|baraka ?llahou?)[\s\w!.]{0,25}$/i.test(t.trim().split('\n').at(-1) ?? '') && !/\d{1,2}\s*(\/|au|→|-|hata|jusqu|déc|janv|fév|mars|avr|mai|juin|juil|août|sept|oct|nov)/i.test(t);
   // 27/11 Kouider : « il me dit de répondre à des clients auxquels j'ai déjà répondu ». Répondu (contacté) et le client n'a rien
   // réécrit depuis = la balle est chez le client → rien à faire. Seulement s'il a RÉÉCRIT après notre réponse (replied_at).
-  const leads = open.filter(d => d.status === 'contacté' && d.replied_at && d.updated_at > d.replied_at && hAgo(d.updated_at) >= 2 && hAgo(d.updated_at) <= 96 && !closedByThanks(d.text))
+  const leads = open.filter(d => d.status === 'contacté' && d.replied_at && d.updated_at > d.replied_at && hAgo(d.updated_at) >= 2 && hAgo(d.updated_at) <= 96 && !closedByThanks(d.text) && !isGoodbye(d.text))
     .sort((a, b) => b.updated_at.localeCompare(a.updated_at));
   for (const d of leads.slice(0, 2)) {
     const ask = (d.text.split('\n').map(x => x.trim()).filter(x => x.length > 3 && !/^(slm|salam|bonjour|bonsoir|salut)\b.{0,20}$/i.test(x)).at(-1) ?? '').slice(0, 70);

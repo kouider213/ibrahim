@@ -56,7 +56,7 @@ function slides(y: Year, still: boolean): Slide[] {
     <Note>De {nf(y.poids.de, 1)} kg le {day(y.poids.d1)} à {nf(y.poids.a, 1)} kg le {day(y.poids.d2)}.</Note></> });
   if (y.progres.length) out.push({ id: 'progres', bg: 'linear-gradient(160deg, #1c0f33, #4c2a9c 65%, #8b5cf6)', body: <>
     <Lead>Tu es plus fort</Lead>
-    <div style={{ display: 'grid', gap: 12 }}>{y.progres.map((p, i) => (
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12 }}>{y.progres.map((p, i) => (
       <motion.div key={p.name} {...up} transition={{ delay: 0.15 + i * 0.16 }} style={{ background: 'rgba(255,255,255,0.12)', borderRadius: 20, padding: '15px 17px' }}>
         <div style={{ fontSize: 15.5, fontWeight: 560, lineHeight: 1.3 }}>{p.name}</div>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 9, marginTop: 5, fontVariantNumeric: 'tabular-nums' }}><span style={{ fontSize: 19, opacity: 0.7 }}>{nf(p.de, 1)}</span><span style={{ opacity: 0.6 }}>→</span><span style={{ fontSize: 33, fontWeight: 700, letterSpacing: '-0.045em' }}>{nf(p.a, 1)} {p.unit}</span></div>

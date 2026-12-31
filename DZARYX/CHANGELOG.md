@@ -1,3 +1,10 @@
+## 31/12/2026 (3) — Revue de toutes les pages et de FORME (app v477)
+- **64 pages + FORME** contrôlées avec des données inventées, en clair et en sombre : boutons qui dépassaient, icônes, noms coupés, boutons sans nom, pages qui tombaient sur une donnée absente ou inconnue.
+- **Listes empilées** : largeur bornée partout (`minmax(0, 1fr)`), un texte long n'élargit plus la page.
+- **FORME** : nombres à la française partout (`dec` dans `ui.tsx`), couleurs unifiées (Scanner, carte à partager), mesure absente = tuile vide.
+- **FORME en arabe** : 205 textes de plus dans `ar.json` (affichage immédiat), plus de « s » de pluriel après un mot arabe, icônes bien espacées.
+- **Client qui dit au revoir** (`isGoodbye`, `client-signals.ts`) : « merci, à demain » n'est plus présenté comme un client qui attend, sur WhatsApp, TikTok, la nuit et l'accueil. Test `client-goodbye`.
+
 ## 31/12/2026 (2) — Double contrôle à la connexion, outils rangés (app v476)
 - **Connexion du propriétaire** (`auth/login-code.ts`) : nouvel appareil = mot de passe + code à 6 chiffres reçu sur Telegram (10 min, 5 essais) ; message à chaque nouvel appareil. Appareils déjà connectés inchangés. Secours : `LOGIN_CODE=0`.
 - **Page Plus** : ses 8 outils les plus utilisés, le reste plié par thème ; la recherche trouve tout. Rien n'est supprimé.

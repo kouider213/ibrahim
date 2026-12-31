@@ -11,6 +11,8 @@ import { WatchGuide } from './Watch.tsx';
 
 type Tone = 'good' | 'ok' | 'warn' | 'none';
 interface Vital { id: 'sleep' | 'hrv' | 'rhr' | 'steps' | 'active'; label: string; unit: string; value: number | null; date: string | null; today: boolean; usual: number | null; lo: number | null; hi: number | null; tone: Tone; note: string; series: Array<{ date: string; v: number | null }> }
+// Mesure absente de la réponse : tuile « — », jamais d'écran cassé
+const BLANK: Omit<Vital, 'id'> = { label: '', unit: '', value: null, date: null, today: false, usual: null, lo: null, hi: null, tone: 'none', note: 'Pas encore de mesure', series: [] };
 interface Action { id: string; icon: string; title: string; why: string; cta: string; go: 'sleep' | 'weight' | 'sport' | 'food' | 'none' }
 interface HealthData {
   ok: boolean; date: string; hhmm: string; score: number | null; partial: boolean; energy: number | null; from: string | null;
@@ -151,7 +153,7 @@ function AskBox() {
   return (
     <div style={{ ...card }}>
       {(list.length > 0 || wait) && <div style={{ display: 'grid', gap: 12, marginBottom: 14 }}>
-        {list.map((x, i) => <div key={i} style={{ display: 'grid', gap: 10 }}>{bubble(x.q)}<div style={{ fontSize: 15, lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>{x.a.replace(/\*\*/g, '')}</div></div>)}
+        {list.map((x, i) => <div key={i} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 10 }}>{bubble(x.q)}<div style={{ fontSize: 15, lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>{x.a.replace(/\*\*/g, '')}</div></div>)}
         {wait && <>{bubble(wait)}<div style={{ display: 'flex', alignItems: 'center', gap: 10, color: F.muted, fontSize: 14 }}><Spinner size={16} />Dzaryx regarde tes données…</div></>}
       </div>}
       {!list.length && !wait && <div style={{ display: 'grid', gap: 0, marginBottom: 12 }}>{ASK.map((x, i) => <button key={x} onClick={() => void send(x)} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', textAlign: 'start', background: 'none', border: 'none', borderTop: i ? `1px solid ${F.line}` : 'none', padding: '12px 2px', color: F.ink, fontFamily: F.sans, fontSize: 15, cursor: 'pointer' }}><span style={{ flex: 1 }}>{x}</span><Icon name="chevronRight" size={16} color="var(--f-muted)" /></button>)}</div>}
@@ -184,7 +186,7 @@ export default function HealthScreen({ toast, go }: { toast: (t: string) => void
       : [190, 150, 220].map((h, i) => <motion.div key={i} animate={{ opacity: [0.5, 0.9, 0.5] }} transition={{ repeat: Infinity, duration: 1.6, delay: i * 0.15 }} style={{ ...card, height: h, marginBottom: 12 }} />)}
   </div>;
 
-  const v = (id: Vital['id']) => d.vitals.find(x => x.id === id)!;
+  const v = (id: Vital['id']) => d.vitals.find(x => x.id === id) ?? { ...BLANK, id };
   const color = d.score == null ? TONE.none : d.score >= 67 ? TONE.good : d.score >= 45 ? TONE.ok : TONE.warn;
   const act = (a: Action) => { vibrate(10); if (a.go === 'sleep') setNight(true); else if (a.go === 'weight') go('cut'); else if (a.go !== 'none') go(a.go); };
   const s = d.sleep, nights = v('sleep').series.slice(-7), cur = open ? v(open) : null;
@@ -239,7 +241,7 @@ export default function HealthScreen({ toast, go }: { toast: (t: string) => void
             <div key={a.id} style={{ display: 'flex', alignItems: 'center', gap: 13, padding: '13px 0', borderTop: i ? `1px solid ${F.line}` : 'none' }}>
               <span style={{ width: 40, height: 40, borderRadius: 13, background: 'var(--f-soft)', color: F.accent, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Icon name={a.icon} size={20} /></span>
               <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 15.5, fontWeight: 600, letterSpacing: '-0.02em' }}>{a.title}</div><div style={{ fontSize: 13, color: F.muted, lineHeight: 1.35, marginTop: 2 }}>{a.why}</div></div>
-              {a.cta && <button onClick={() => act(a)} style={{ ...ghostBtn, padding: '9px 14px', background: 'var(--f-tile)', border: 'none' }}>{a.cta}</button>}
+              {a.cta && <button onClick={() => act(a)} style={{ ...ghostBtn, flexShrink: 0, maxWidth: '40%', minHeight: 40, padding: '9px 14px', background: 'var(--f-tile)', border: 'none' }}>{a.cta}</button>}
             </div>
           ))}
         </div>

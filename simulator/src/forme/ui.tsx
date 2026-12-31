@@ -47,6 +47,8 @@ export function Section({ a, b, right, onRight }: { a: string; b?: string; right
 
 export const btn: CSSProperties = { background: F.grad, color: '#fff', border: 'none', borderRadius: 16, padding: '14px 20px', fontSize: 15.5, fontWeight: 650, letterSpacing: '-0.015em', fontFamily: F.sans, cursor: 'pointer', boxShadow: '0 1px 0 rgba(255,255,255,0.3) inset, 0 12px 26px -12px rgba(255,74,40,0.75)' };
 export const darkBtn: CSSProperties = { ...btn, background: F.ink, color: 'var(--f-bg)', boxShadow: '0 10px 22px -12px rgba(var(--f-shadow-rgb),0.5)' };
+/** Nombre écrit à la française : 73,5 et jamais 73.5 */
+export const dec = (n: number | string | null | undefined) => String(n ?? '').replace('.', ',');
 export const ghostBtn: CSSProperties = { background: 'var(--f-card)', color: F.ink, border: `1px solid ${F.line}`, borderRadius: 14, padding: '11px 16px', fontSize: 14, fontWeight: 600, fontFamily: F.sans, cursor: 'pointer' };
 export const input: CSSProperties = { width: '100%', boxSizing: 'border-box', background: 'var(--f-card)', border: `1px solid ${F.line}`, borderRadius: 14, padding: '13px 14px', fontSize: 16, fontFamily: F.sans, color: F.ink, outline: 'none' };
 
