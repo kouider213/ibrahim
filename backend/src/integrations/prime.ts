@@ -140,6 +140,7 @@ async function build() {
     fresh.base ??= snap; fresh.months = { ...fresh.months, [ym]: fresh.months?.[ym] ?? snap };
     await kvPut(KEY, fresh); s.base = fresh.base; s.months = fresh.months;
   }
+  const dep = await import('./depart.js').then(m => m.getDepart()).catch(() => null);
   const base = s.base ?? snap, list = phasesFor(s.start, s.depart), ph = phaseAt(list, today), left = Math.max(0, gap(today, s.depart));
   const common = Object.keys(base.lifts).filter(k => snap.lifts[k] && base.lifts[k]), force = common.length ? common.reduce((a, k) => a + (snap.lifts[k]! / base.lifts[k]! - 1), 0) / common.length * 100 : null;
   const diff = (a: number | null, b: number | null, u: string) => a == null || b == null || Math.abs(b - a) < 0.05 ? null : `${b > a ? '+' : '−'}${n1(Math.abs(b - a))}${u}`;
@@ -154,7 +155,7 @@ async function build() {
   ];
   const d = detailFor(s.start, today);
   return {
-    today, start: s.start, depart: s.depart, left, weeks: Math.floor(left / 7), pct: Math.min(100, Math.max(0, Math.round(gap(s.start, today) / Math.max(1, gap(s.start, s.depart)) * 100))), before: today < s.start,
+    today, start: s.start, depart: s.depart, sure: !!dep?.sure, back: dep?.back ?? null, left, weeks: Math.floor(left / 7), pct: Math.min(100, Math.max(0, Math.round(gap(s.start, today) / Math.max(1, gap(s.start, s.depart)) * 100))), before: today < s.start,
     phases: list.map(p => ({ id: p.id, title: p.title, from: p.from, to: p.to, body: p.body, work: p.work, now: p.id === ph.id, past: p.to < today })), week: board, sick: !!sick,
     lever: board ? leverOf(board.rows, { whey, protGoal: Math.round(cut?.protein.goal ?? 150), sick: !!sick }) : null,
     body, since: base.date, cutEta: cut?.weight.eta ?? null,
@@ -170,14 +171,18 @@ export async function detailDone(id: string, on: boolean): Promise<void> {
   const s = await read(); s.done = { ...s.done }; if (on) s.done[id] = localNow().date; else delete s.done[id];
   await kvPut(KEY, s); cache = null;
 }
-/** « Je pars le … » : tout le calendrier suit, l'objectif physique de FORME aussi. */
-export async function setDepart(date: string): Promise<string> {
-  const today = localNow().date;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date)) || date <= addDays(today, 13) || date > addDays(today, 730)) return '❌ Donne-moi une vraie date, dans plus de deux semaines (exemple : 20 juin 2027).';
+/** Sa date de départ telle qu'il l'a dite, ou null s'il n'en a jamais donné. */
+export async function departDate(): Promise<string | null> { return (await kvJson<Partial<State>>(KEY, {})).depart ?? null; }
+/** La date a changé (depart.ts) : étapes de l'année, objectif physique et note de FORME suivent. */
+export async function moveDepart(date: string): Promise<void> {
   const s = await read(); s.depart = date; await kvPut(KEY, s); cache = null;
-  await import('./forme-goals.js').then(m => m.setGoalPrefs('kouider', { wantBy: date })).catch(() => {});
-  const l = phasesFor(s.start, date);
-  return `✅ Départ le ${fmt(date)}, dans ${gap(today, date)} jours. Ton calendrier a suivi :\n${l.map(p => `• ${p.title} : du ${fmt(p.from)} au ${fmt(p.to)}`).join('\n')}`;
+  const g = await kvJson<{ note?: string } | null>('kouider:forme:goals', null), note = g?.note?.replace(/(d[ée]part[^.\n]{0,25}?)\b\d{1,2}\/\d{1,2}\/\d{4}\b/i, (_m, a: string) => `${a}${date.slice(8)}/${date.slice(5, 7)}/${date.slice(0, 4)}`);
+  await (await import('./forme-goals.js')).setGoalPrefs('kouider', { wantBy: date, ...(note && note !== g?.note ? { note } : {}) });
+}
+/** Date choisie dans l'app ou donnée par un cerveau : même chemin que « je pars le … » dit sur Telegram. */
+export async function setDepart(date: string, back?: string | null, sure = true): Promise<string> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date)) || (back && (!/^\d{4}-\d{2}-\d{2}$/.test(back) || Number.isNaN(Date.parse(back))))) return '❌ Donne-moi une vraie date (exemple : le 20 juin 2027).';
+  return (await import('./depart.js')).applyDepart({ date, back, sure });
 }
 
 // ── Textes ───────────────────────────────────────────────────────────────────
@@ -195,16 +200,17 @@ export async function primeText(): Promise<string> {
 export async function primeLine(): Promise<string> {
   const s = await read(), t = localNow().date; if (t > s.depart) return '';
   const p = phaseAt(phasesFor(s.start, s.depart), t), d = detailFor(s.start, t);
-  return `NOUVEL HOMME 2027 (son cap, à servir dans chaque conseil sport, santé, argent, FIK, famille) : grand départ vers le ${fmt(s.depart)} ${s.depart.slice(0, 4)} (J-${gap(t, s.depart)}, ce n’est plus l’Aïd de mars), changement voulu au plus vite. Étape « ${p.title} » jusqu’au ${fmt(p.to)} : ${p.body} FIK : ${p.work} Détail de la semaine : ${d.title}. Rappelle-toi : un conseil à la fois, mesuré, jamais un reproche ; son programme complet = outil ma_semaine action nouvel_homme.`;
+  return `NOUVEL HOMME 2027 (son cap, à servir dans chaque conseil sport, santé, argent, FIK, famille) : grand départ vers le ${fmt(s.depart)} ${s.depart.slice(0, 4)} (J-${gap(t, s.depart)} : ce n’est plus l’Aïd), changement voulu au plus vite. Étape « ${p.title} » jusqu’au ${fmt(p.to)} : ${p.body} FIK : ${p.work} Détail de la semaine : ${d.title}. Rappelle-toi : un conseil à la fois, mesuré, jamais un reproche ; son programme complet = outil ma_semaine action nouvel_homme.\n${await import('./depart.js').then(m => m.departLine()).catch(() => '')}`.trim();
 }
 /** Dans LE message du dimanche (via MA SEMAINE+), jamais un message de plus. */
 export async function primeSunday(nextMonday: string): Promise<string> {
   const s = await read(); if (nextMonday > s.depart) return '';
   const l = phasesFor(s.start, s.depart), p = phaseAt(l, nextMonday), d = detailFor(s.start, nextMonday);
-  return `🎯 NOUVEL HOMME 2027 : J-${gap(nextMonday, s.depart)}, étape « ${p.title} ». ${p.body}\n🔎 Le détail de la semaine : ${d.title}. ${d.text}`;
+  return `🎯 NOUVEL HOMME 2027 : J-${gap(nextMonday, s.depart)}, étape « ${p.title} ». ${p.body}\n🔎 Le détail de la semaine : ${d.title}. ${d.text}${await import('./depart.js').then(m => m.departNudge(nextMonday)).catch(() => '')}`;
 }
 /** Dans le message du matin, seulement le jour où une étape commence. */
 export async function primeMorning(date: string): Promise<string> {
+  await import('./depart.js').then(m => m.departRetry()).catch(e => console.warn('[depart]', e instanceof Error ? e.message : e));
   const s = await read(), l = phasesFor(s.start, s.depart), p = l.find(x => x.from === date) ?? (date === s.depart ? null : undefined);
   if (p === undefined) return '';
   if (p === null) return `\n🕊️ C’est le jour du départ. Regarde tes photos du 1er janvier avant de partir.`;

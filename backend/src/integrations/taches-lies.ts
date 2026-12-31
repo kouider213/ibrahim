@@ -38,7 +38,8 @@ export async function currentPlace(): Promise<Lieu> {
 /** Son séjour en Algérie (voyage) qui couvre une date, pour « tu es sur place ». */
 async function staysInDz(): Promise<Array<{ from: string; to: string }>> {
   const { readTrips } = await import('./trips.js');
-  return (await readTrips()).filter(t => t.who === 'kouider' && t.pauseFrom && t.pauseTo && DZ.test(`${t.to ?? ''}`)).map(t => ({ from: t.pauseFrom!, to: t.pauseTo! }));
+  const d = await import('./depart.js').then(m => m.getDepart()).catch(() => null);
+  return [...(await readTrips()).filter(t => t.who === 'kouider' && t.pauseFrom && t.pauseTo && DZ.test(`${t.to ?? ''}`)).map(t => ({ from: t.pauseFrom!, to: t.pauseTo! })), ...(d?.sure && d.back ? [{ from: d.date, to: d.back }] : [])];
 }
 
 export async function clientMoves(days = 3): Promise<ClientMove[]> {

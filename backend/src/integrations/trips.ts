@@ -176,7 +176,10 @@ function linkPause(list: Trip[], out: Trip, back?: Trip): void {
 
 export async function kouiderAwayOn(date: string): Promise<string | null> {
   const t = (await readTrips()).find(x => x.who === 'kouider' && x.pauseFrom && x.pauseTo && x.pauseFrom <= date && date <= x.pauseTo);
-  return t ? `${t.to}, retour le ${t.pauseTo}` : null;
+  if (t) return `${t.to}, retour le ${t.pauseTo}`;
+  // date donnée avec ses mots, sans billet enregistré : la routine se met en pause pareil
+  const D = await import('./depart.js'), d = await D.getDepart().catch(() => null);
+  return D.goneOn(d, date) ? `Oran${d!.back ? `, retour le ${d!.back}` : ''}` : null;
 }
 
 /** 13/11 (Belarbi : « arrivée 18:05 » dans la résa mais fiche d'arrivée à 10:00) : heures d'arrivée / de retour lues dans les notes
@@ -341,7 +344,8 @@ async function saveExtracted(ex: { passengers?: string[]; flights?: NewFlight[] 
     linkPause(list, out, back);
     await writeTrips(list);
   }
-  return made.map(t => `✈️ ${t.title} — ${fmtWhen(t.departAt, t.tz)}`).join('\n');
+  const dep = p.who === 'kouider' ? await import('./depart.js').then(m => m.departFromTicket(made[0]!, made.length >= 2 ? made[made.length - 1] : undefined)).catch(() => '') : '';
+  return made.map(t => `✈️ ${t.title} — ${fmtWhen(t.departAt, t.tz)}`).join('\n') + (dep ? `\n\n${dep}` : '');
 }
 
 /** Toutes les 15 min : billets d'avion arrivés dans la boîte pro (transférés par Kouider ou envoyés par la compagnie). */
@@ -508,12 +512,14 @@ C'est ajouté à ta check-list, je te le rappelle avant le départ.`);
       }
     }
     if (o.who === 'client') return `✅ ${o.title} ajouté à l'agenda FIK (${fmtWhen(o.arriveAt ?? o.departAt, guessTz(o.to ?? ''))}). Le point « vol connu » de sa check-list d'arrivée est coché.`;
+    const dep = await import('./depart.js').then(m => m.departFromTicket(o, back)).catch(() => '');
     return [
       `✅ Voyage enregistré : ${o.title} — ${fmtWhen(o.departAt, o.tz)}${back ? `\n↩️ Retour : ${back.title} — ${fmtWhen(back.departAt, back.tz)}` : ''}`,
       `📅 Dans l'agenda FIK : le vol + « être à l'aéroport » 2 h 30 avant (je te dirai quand partir selon le trafic).${pendingNote}`,
       o.pauseFrom && o.pauseTo ? `⏸️ Routine du matin en pause du ${o.pauseFrom} au ${o.pauseTo}.` : `ℹ️ Donne-moi la date de retour pour mettre la routine du matin en pause pendant le voyage.`,
       '', show(o), '',
       `Je te rappelle ce qui manque chaque soir dès J-5, et je t'appelle à J-2 si ce n'est pas validé. Dis « ajoute … » pour compléter.`,
+      ...(dep ? ['', dep] : []),
     ].join('\n');
   }
 

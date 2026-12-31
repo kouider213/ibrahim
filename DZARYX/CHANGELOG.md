@@ -1,3 +1,10 @@
+## 31/12/2026 (4) — Grand départ : une date dite avec ses mots, tout suit (app v478)
+- **`depart.ts`** : comprend « je pars le … », « du … au … », « vers fin … », « je rentre le … », « pour 2 mois », « finalement … », « annulé ». Doute (date éloignée, mauvais jour de semaine) = une question, oui / non. Autre pays, client, travail, salle : ignorés.
+- **Tout suit** : programme 2027, objectif et note FORME, agenda (départ, retour), 7 tâches à leur date, pause de la routine pendant l'absence, mode Algérie, ligne lue par tous les cerveaux. Date pas sûre = ni agenda ni tâches. Ce qui est déjà prévu pendant l'absence est signalé, jamais déplacé seul.
+- **Billet d'avion** enregistré = date confirmée, tâche « billets » cochée, pas de doublon dans l'agenda. Panne d'agenda = dite, puis rattrapée le lendemain matin.
+- **App** : COACH › 2027, départ + retour + « c'est sûr ». Rappel dans le message du dimanche, une fois par mois, tant qu'une date manque.
+- **Tests** : `depart` (phrases), `depart-complet` (bout en bout, base et agenda inventés en mémoire).
+
 ## 31/12/2026 (3) — Revue de toutes les pages et de FORME (app v477)
 - **64 pages + FORME** contrôlées avec des données inventées, en clair et en sombre : boutons qui dépassaient, icônes, noms coupés, boutons sans nom, pages qui tombaient sur une donnée absente ou inconnue.
 - **Listes empilées** : largeur bornée partout (`minmax(0, 1fr)`), un texte long n'élargit plus la page.

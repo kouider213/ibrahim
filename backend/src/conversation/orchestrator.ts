@@ -216,6 +216,7 @@ export async function processMessage(
 async function doSeveral(raw: string, sessionId: string): Promise<{ text: string; rest: string } | null> {
   const M = await import('../integrations/multi-ask.js');
   if (M.splitAsks(raw).length < 2 || (await import('../integrations/open-question.js')).isOpenQuestion(raw)) return null;
+  if (M.splitAsks(raw).every((await import('../integrations/depart.js')).aboutTrip)) return null;   // « je pars le … et je rentre le … » = une seule chose
   const { frCommand } = await import('../integrations/fr-commands.js');
   const r = await M.runAsks(raw, p => frCommand(p, sessionId));
   if (!r) return null;

@@ -52,7 +52,8 @@ export async function inAlgeriaNow(): Promise<{ here: boolean; lat: number; lng:
 /** Date de retour si un voyage est noté. */
 export async function algReturn(date = localNow().date): Promise<string | null> {
   const { readTrips } = await import('./trips.js');
-  return (await readTrips()).find(t => t.who === 'kouider' && t.pauseFrom && t.pauseTo && t.pauseFrom <= date && date <= t.pauseTo)?.pauseTo ?? null;
+  return (await readTrips()).find(t => t.who === 'kouider' && t.pauseFrom && t.pauseTo && t.pauseFrom <= date && date <= t.pauseTo)?.pauseTo
+    ?? await import('./depart.js').then(async D => { const d = await D.getDepart(); return D.goneOn(d, date) ? d!.back : null; }).catch(() => null);
 }
 /** Ce jour-là, est-il en mode Algérie (donc ni travail, ni réveil, ni salle belges) ? Sans date de retour connue : aujourd'hui et demain seulement. */
 export async function algeriaCovers(date: string): Promise<boolean> {

@@ -6,7 +6,7 @@ import { Icon } from './ui/Icon.tsx';
 interface Row { key: string; label: string; state: 'ok' | 'possible' | 'manque' | 'inconnu'; shown: string; goal: string; dir: 'min' | 'max' }
 export interface PrimeView {
   learned?: Array<{ id: string; text: string; proof: string }>;
-  today: string; start: string; depart: string; left: number; weeks: number; pct: number; before: boolean; since: string; sick: boolean; cutEta: string | null;
+  today: string; start: string; depart: string; sure?: boolean; back?: string | null; left: number; weeks: number; pct: number; before: boolean; since: string; sick: boolean; cutEta: string | null;
   phases: Array<{ id: string; title: string; from: string; to: string; body: string; work: string; now: boolean; past: boolean }>;
   week: { rows: Row[]; met: number; of: number; daysLeft: number; history: Array<{ week: string; met: number; of: number }>; oneThing: string } | null;
   lever: { key: string; title: string; why: string } | null;
@@ -15,13 +15,13 @@ export interface PrimeView {
   detail: { id: string; area: string; title: string; text: string; done: boolean }; details: { done: number; of: number };
 }
 export interface Skin { ink: string; muted: string; line: string; tile: string; accent: string; ok: string; warn: string; font: string; card: CSSProperties }
-export interface PrimeApi { load: () => Promise<PrimeView>; send: (b: { detail?: string; on?: boolean; depart?: string; faux?: string }) => Promise<{ message: string; view: PrimeView }> }
+export interface PrimeApi { load: () => Promise<PrimeView>; send: (b: { detail?: string; on?: boolean; depart?: string; back?: string | null; sure?: boolean; faux?: string }) => Promise<{ message: string; view: PrimeView }> }
 
 const day = (d: string, o: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long' }) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-FR', { ...o, timeZone: 'UTC' }).replace(/^1 /, '1er ');
 const nb = (n: number) => n.toLocaleString('fr-FR');
 
 export default function Prime({ api, s, toast, lite, sport }: { api: PrimeApi; s: Skin; toast: (t: string) => void; lite?: boolean; sport?: () => void }) {
-  const [v, setV] = useState<PrimeView | null>(null), [err, setErr] = useState(false), [open, setOpen] = useState<string | null>(null), [edit, setEdit] = useState(false), [date, setDate] = useState(''), [busy, setBusy] = useState(false);
+  const [v, setV] = useState<PrimeView | null>(null), [err, setErr] = useState(false), [open, setOpen] = useState<string | null>(null), [edit, setEdit] = useState(false), [date, setDate] = useState(''), [back, setBack] = useState(''), [sure, setSure] = useState(true), [busy, setBusy] = useState(false);
   const load = useCallback(() => { setErr(false); api.load().then(x => { if (!x?.phases?.length) throw new Error('réponse incomplète'); setV(x); }).catch(() => setErr(true)); }, [api]);
   useEffect(load, [load]);
   const small: CSSProperties = { fontSize: 13.5, lineHeight: 1.45, color: s.muted }, h: CSSProperties = { fontSize: 19, fontWeight: 660, letterSpacing: '-0.03em', margin: '28px 2px 10px' };
@@ -39,11 +39,16 @@ export default function Prime({ api, s, toast, lite, sport }: { api: PrimeApi; s
     <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12 }}>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: lite ? 44 : 60, fontWeight: 680, letterSpacing: '-0.065em', lineHeight: 0.95, fontVariantNumeric: 'tabular-nums' }}>{v.left}</div>
-        <div style={{ fontSize: 15, marginTop: 6 }}>jours avant ton départ, le {day(v.depart)}</div>
+        <div style={{ fontSize: 15, marginTop: 6 }}>jours avant ton départ, {v.sure ? 'le' : 'vers le'} {day(v.depart)}</div>
+        {!lite && <div style={{ ...small, marginTop: 2 }}>{v.back ? `Retour le ${day(v.back)}` : v.sure ? 'Retour pas encore connu' : 'Date à confirmer'}</div>}
       </div>
-      {!lite && <button onClick={() => { setDate(v.depart); setEdit(!edit); }} aria-label="Changer la date du départ" style={{ ...plain, width: 44, height: 44, display: 'grid', placeItems: 'center', color: s.muted }}><Icon name="edit" size={19} /></button>}
+      {!lite && <button onClick={() => { setDate(v.depart); setBack(v.back ?? ''); setSure(true); setEdit(!edit); }} aria-label="Changer la date du départ" style={{ ...plain, width: 44, height: 44, display: 'grid', placeItems: 'center', color: s.muted }}><Icon name="edit" size={19} /></button>}
     </div>
-    {edit && <div style={{ display: 'flex', gap: 8, marginTop: 14 }}><input type="date" aria-label="Date du départ" value={date} onChange={e => setDate(e.target.value)} style={{ flex: 1, minWidth: 0, minHeight: 44, boxSizing: 'border-box', borderRadius: 14, border: `1px solid ${s.line}`, background: s.tile, color: s.ink, fontFamily: s.font, fontSize: 16, padding: '0 12px' }} /><button disabled={busy || !date || date === v.depart} onClick={() => void save({ depart: date })} style={{ ...act, opacity: busy || !date || date === v.depart ? 0.45 : 1 }}>Changer</button></div>}
+    {edit && <div style={{ marginTop: 14, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 10 }}>
+      {([['Je pars le', date, setDate, 'Date du départ'], ['Je rentre le (si tu le sais)', back, setBack, 'Date du retour']] as const).map(([l, val, set, aria]) => <label key={aria} style={{ ...small, display: 'block' }}>{l}<input type="date" aria-label={aria} value={val} min={aria === 'Date du retour' ? date : undefined} onChange={e => set(e.target.value)} style={{ display: 'block', width: '100%', marginTop: 5, minHeight: 46, boxSizing: 'border-box', borderRadius: 14, border: `1px solid ${s.line}`, background: s.tile, color: s.ink, fontFamily: s.font, fontSize: 16, padding: '0 12px' }} /></label>)}
+      <button role="switch" aria-checked={sure} onClick={() => setSure(!sure)} style={{ ...plain, minHeight: 44, display: 'flex', alignItems: 'center', gap: 10, fontSize: 15 }}><span style={{ width: 24, height: 24, borderRadius: 8, flexShrink: 0, display: 'grid', placeItems: 'center', border: `1.5px solid ${sure ? s.ok : s.line}`, background: sure ? s.ok : 'transparent' }}><Icon name="check" size={15} color={sure ? '#fff' : 'transparent'} stroke={2.6} /></span>C’est sûr, mets tout à jour</button>
+      <button disabled={busy || !date} onClick={() => void save({ depart: date, back: back || null, sure })} style={{ ...act, opacity: busy || !date ? 0.45 : 1 }}>Enregistrer</button>
+    </div>}
     {road}
     <div style={{ marginTop: 14, fontSize: 16, fontWeight: 640 }}>{ph.title} <span style={{ fontWeight: 450, color: s.muted }}>{v.before ? `dès le ${day(v.start)}` : `jusqu’au ${day(ph.to)}`}</span></div>
     <div style={{ fontSize: 15, lineHeight: 1.5, marginTop: 4 }}>{ph.body}</div>

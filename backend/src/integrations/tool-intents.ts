@@ -14,7 +14,7 @@ const I: Array<[RegExp, string[]]> = [
   [/\b(ramadan|ramdan|ftour|iftar|shour|suhoor|jeun|jeune)\b/, ['forme', 'sport_coach']],
   [/\b(appris (quoi )?sur moi|tu me connais|mes habitudes)\b/, ['ma_semaine']],
   [/\b(tu me conseilles?|tes conseils|quoi ameliorer|m'?agrandir|je m'?agrandis)\b/, ['ma_semaine']],
-  [/\b(nouvel homme|mon prime|ma transformation|programme 2027|pour 2027|en 2027|meconnaissable|mon depart|je pars (le|en|fin|debut|vers))\b/, ['ma_semaine', 'grand_coach']],
+  [/\b(nouvel homme|mon prime|ma transformation|programme 2027|pour 2027|en 2027|meconnaissable|mon (grand )?depart|mes dates|date de depart|(je|on) (pars?|part|partirai) (le|en|du|fin|debut|mi|vers|a oran|au bled)|(je|on) (rentre|reviens|revient) (le|en|du|fin|debut|vers))\b/, ['ma_semaine', 'grand_coach']],
   [/\b(veines?|veineux)\b/, ['forme', 'sport_coach']],
   [/\b(records?|charges?|souleve\w*|developpe)\b/, ['mes_records']],
   [/\b(prise de sang|analyses?|labo|bilan sanguin)\b/, ['vitalite']],

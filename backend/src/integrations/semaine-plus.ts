@@ -300,7 +300,7 @@ export async function semaineTool(input: Record<string, unknown>): Promise<strin
   if (a === 'appris') return (await import('./appris.js')).learnedText();
   if (a === 'conseils') return (await import('./conseiller.js')).conseilsText();
   if (a === 'nouvel_homme') return (await import('./prime.js')).primeText();
-  if (a === 'date_depart') return (await import('./prime.js')).setDepart(String(input['date'] ?? ''));
+  if (a === 'date_depart') return (await import('./prime.js')).setDepart(String(input['date'] ?? ''), typeof input['retour'] === 'string' && input['retour'] ? input['retour'] : undefined, input['confirme'] !== false);
   if (a === 'annee') return (await import('./annee.js')).monAnnee(Number(input['an']) || undefined);
   if (a === 'refaire') { cache = null; return buildWeekPlan(true); }
   if (a === 'point') return (await midWeek(false)) || 'Pas encore de programme cette semaine : dis « refais mon programme de la semaine ».';

@@ -6,6 +6,10 @@
 
 ---
 
+## ⚡ Session 2026-12-31 (4) — Grand départ (v478)
+
+Un seul endroit pour la date : `depart.ts` (`applyDepart`). Ne jamais écrire la date ailleurs. Essai sans vraies données = copier `depart-complet.test.ts`.
+
 ## ⚡ Session 2026-12-31 (3) — Revue des pages terminée (v477)
 
 App v477. Revue des pages, rangement de la page Plus et double contrôle à la connexion : faits. Alerte dépense en hausse : volontairement pas faite tant que trop peu de dépenses sont notées.
