@@ -935,13 +935,18 @@ export async function captureWaRewrite(chat: string, reply: string): Promise<voi
 }
 
 /** Réponse proposée (ex. suite à un mail de démarchage) : « envoie la réponse à <chat> » la retrouve. */
+/** 31/12 : que du merci / au revoir / bonjour sur TOUTES ses lignes = il n'attend rien. Une question avant le merci compte toujours. */
+export function onlyGoodbye(preview: string): boolean {
+  const l = preview.split('\n').map(x => x.trim()).filter(Boolean);
+  return l.some(x => SIG.isGoodbye(x)) && l.every(x => SIG.isGoodbye(x) || SIG.justHello(x));
+}
 /** Pour le brief du matin : les messages WhatsApp qui attendent une réponse (brouillon prêt). */
 export async function waPendingDrafts(maxH = 24): Promise<Array<{ chat: string; preview: string; at: string }>> {
   // Brouillons de plus de 24 h = discussion déjà réglée sur son téléphone (« 11 clients attendent » faux, 28/10)
   const list = Object.values(await drafts()).filter(d => Date.now() - Date.parse(d.at) < maxH * 3600_000).map(d => ({ chat: d.chat, preview: d.preview, at: d.at }));
   const no = await Promise.all(list.map(d => ageRefusal(d.chat)));   // 17/12 : refusé (âge) = n'attend plus rien de nous
   const mine = await Promise.all(list.map(d => isMyTestChat(d.chat)));   // 30/12 : son numéro de test n'attend rien
-  return list.filter((_, i) => !no[i] && !mine[i]);
+  return list.filter((d, i) => !no[i] && !mine[i] && !onlyGoodbye(d.preview));
 }
 
 /** 27/12 : il répond à un message précis → la réponse préparée pour le client nommé dedans (24 h max, jamais un client déjà traité ou refusé). */

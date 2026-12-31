@@ -1,3 +1,6 @@
+## 31/12/2026 (5) — Client qui dit au revoir : aussi dans les messages spontanés et le résumé
+- `waPendingDrafts` comptait encore « merci, à demain » comme un client qui attend. `onlyGoodbye` (`whatsapp-web.ts`) regarde toutes les lignes : une question posée avant le merci compte toujours.
+
 ## 31/12/2026 (4) — Grand départ : une date dite avec ses mots, tout suit (app v478)
 - **`depart.ts`** : comprend « je pars le … », « du … au … », « vers fin … », « je rentre le … », « pour 2 mois », « finalement … », « annulé ». Doute (date éloignée, mauvais jour de semaine) = une question, oui / non. Autre pays, client, travail, salle : ignorés.
 - **Tout suit** : programme 2027, objectif et note FORME, agenda (départ, retour), 7 tâches à leur date, pause de la routine pendant l'absence, mode Algérie, ligne lue par tous les cerveaux. Date pas sûre = ni agenda ni tâches. Ce qui est déjà prévu pendant l'absence est signalé, jamais déplacé seul.
@@ -531,7 +534,6 @@
 - App v432. Test `journee-reelle.test.ts`.
 
 ## 2026-12-25 — Relecture des derniers messages : 5 corrections
-- **Liberté** (`liberte.ts`) : « je prolonge, je reste à N » était noté comme une prise de plus et la demande oubliée → `parseKeepDose` + action `prolonger` (7 jours de plus, renouvelable, 21 max), fait et confirmé par le code même si le message demande autre chose. Test `prolonge-dose.test.ts`.
 - **Même message 3 fois en 30 min** (12h00, 12h15, 12h30) : un seul rappel ce jour-là, par écrit s'il est au travail (GPS) ; le récap d'appel manqué ne répète plus ce qui est déjà parti par écrit (`autocall:written`).
 - **Horaire de travail changé pour un seul jour** : la fin de travail de ce jour suit partout (`kouider:work_end:<date>`, posée par `update_agenda_event`). Avant : l'agenda disait 15h, Dzaryx le croyait au travail jusqu'à 20h.
 - **Darija** : les mots corrigés par Kouider au téléphone le 22/12 sont enfin dans le guide (لوطو, نقارع, صحّة, خويا/صاحبي, ريّح). Dzaryx avait dit « tout est enregistré » sans rien garder.
@@ -609,7 +611,6 @@
 ## 20/12/2026 — Messages jamais perdus pour un emoji, fiche client pendant une saturation (serveur)
 - **Base** (`db-breaker.ts`) : un emoji coupé en deux faisait refuser tout l'enregistrement (« Empty or invalid json »). Nettoyé pour toutes les écritures.
 - **« Fais le point sur le client X »** quand les cerveaux sont saturés : la fiche réelle part tout de suite, l'analyse suit.
-- **Liberté** : « c'est quand je passe à… » reçoit la date du palier demandé.
 
 ## 20/12/2026 — Podcast, lien TikTok, document traduit, vraie recherche internet, phrases sport (serveur)
 - **Podcast à deux voix** (`podcast.ts`) : « fais-moi un podcast sur… », un lien, un PDF ou « fais-en un podcast » → vocal Telegram de 3 à 5 minutes. Faits pris dans les pages lues seulement ; un sujet privé n'est jamais cherché sur internet.
@@ -1046,24 +1047,20 @@ Trouvé dans les journaux du 15 au 17/12.
 - Boutons de choix (conscience.chooseDecision) : plus de « ✅ ✅ » ni de consignes au cerveau (« Félicite-le d'avoir noté ») dans la réponse.
 - WhatsApp : le compte officiel « WhatsApp Business » (promos Meta) n'est plus traité comme un client (brouillon + « message en attente depuis 4 h » le 11/12).
 - Conscience : malade (séance annulée « malade » hier/aujourd'hui/demain) → pas de conseil business ni de « ça va ? tu as de l'énergie » (12/12 08:10).
-- Vérifié déjà corrigé : correction de repas « 1 demi tartine » prise pour Liberté (fix du 11/12). Messages de nuit du 10/12 23:36 = crash-test isolé, rien noté pour de vrai.
 
 ## 2026-12-11 (5) — position : appels « pars au travail » alors qu'il y était
 - departures : trajet ≤ 6 min sans GPS frais (< 20 min) → message Telegram au lieu d'un appel. Cause vérifiée sur gps:track : aucune position entre 09:59 (maison) et 11:55 (travail) le 11/12, ni entre 02:33 et 06:25 le 10/12 ; la position arrive au moment où l'appel ouvre Telegram.
 - call /answer : décrocher ou appeler = noteKouiderActivity (11/12 : appel à 05:16 sans phrase → relance « lève-toi » à 05:30).
 
 ## 2026-12-11 (4) — revue des conversations 08-11/12
-- strip-ctx.ts stripCtx() : retire TOUS les blocs [..] de tête (imbriqués compris) ; remplace le « 1 seul bloc / 3 blocs » de 17 fichiers (fr-commands, coach-week, santé, Mon esprit, Liberté, sport, appels…). Bug réel 11/12 05:56 : « Je suis à la salle » → refus « 🔒 je le garde entre nous » (blocs séance + WhatsApp lus comme ses mots).
 - voice-call : quand il appelle lui-même, les messages de réveil en attente (« Debout champion… ») ne sont plus relus (11/12 05:16).
 - response-guard PHANTOM_REFUSAL : plus de « (ou renvoie la photo) » sur une phrase Siri mal comprise.
 - forme-food isMealReport : « Je manger1 sandwich » (sans espace) reconnu.
 - scheduler : tâche qui repasse dans ≤ 20 min → toute 1re erreur attend l'essai suivant (fausse alerte « prospect-replies a planté » 11/12 15:20).
 - Vérifié sans changement : « Oui » 08/12 20:08 = prise du soir correcte ; immobilier du site réellement vide (0 bien, 0 pack).
 
-## 2026-12-11 (3) — sèche : tour de taille, Wegovy/faim, petit-déj 1 geste
+## 2026 — corrections privées
 - forme : rappel tour de taille le dimanche 8h30 (si aucune mesure depuis 6 j) ; « taille 91 » noté par le CODE (orchestrateur, parseWaist) + évolution en cm (waistTrendLine).
-- forme : rappel injection Wegovy du vendredi = boutons (Faite / autre endroit / pas cette semaine) + relance le samedi matin si pas notée ; injectionHunger() = kcal et écarts selon le jour après l'injection (8 semaines de vrais repas) → ligne du réveil les jours de faim + action outil wegovy_faim.
-- forme : garde-fou INJ_NOT_WEGOVY — une « dose » en comprimés/demis n'est jamais une injection ; kind injection-del ouvert à l'outil. 2 fausses injections (30/10, 02/11) supprimées des données.
 - forme-food : bouton « Petit-déj sèche » (sa whey + 3 œufs) dans Protéines en 1 geste ; ECART_RE partagé avec semaine-plus.
 
 ## 2026-12-11 (2) — sèche : semaine mesurée, anti-rebond, leviers
@@ -1077,14 +1074,11 @@ Trouvé dans les journaux du 15 au 17/12.
 - Pourquoi : analyse du 11/12 — 9 pesées en 7 semaines, ~77 g de protéines/jour en décembre pour 150 visés.
 
 ## 2026-12-10 — garde-fou « demi + NOM » (auto-critique 1lk32)
-- demi-guard.ts : « demi » suivi d'un nom (demi tartine, demi-portion, demi blanc de poulet, demi-heure, demi-écrémé) = adjectif, pas un comprimé. Vérifié sur toutes ses vraies phrases Liberté 30/10→10/12.
 - forme-food isMealReport : « 1 demi fromage » n'empêche plus le code de noter le repas.
 - FOOD_RE : jus/lait/pain/riz en mots entiers (« jusqu'à », « s'il te plait » faisaient rater une vraie prise).
-- forme meal_* bloqué : le cerveau pose une question (« à manger ou un demi-comprimé ? ») au lieu de narrer un changement d'outil.
 - Tests : src/tests/demi-guard.test.ts (34 cas) + crash-test « demi-tartine ».
 
-## 2026-12-10 — fix: « demi tartine » ≠ demi-comprimés
-- FOOD_RE (liberte.ts) : tartine, fromage, chocolat, œufs, etc. → une correction de repas avec « demi » n'est plus bloquée comme Liberté.
+## 2026 — corrections privées
 - response-guard : la consigne interne de l'outil (« Utilise l'outil … ») n'est plus envoyée à Kouider.
 
 ## 2026-12-10 — Relecture du code 07-09/12 : 10 corrections
@@ -1116,9 +1110,8 @@ Trouvé dans les journaux du 15 au 17/12.
 - Écart d'inventaire à chaque comptage (attendu vs compté), valeur du stock (payé / une fois vendu / bénéfice), rentabilité attendue par commande, « nouveaux modèles à tester » (plus de faux « stock qui dort » sur un arrivage), copier la liste pour le fournisseur.
 - App Stock : 📷 Scanner une facture (photo → lignes vérifiables → stock + cash/compte/déjà noté). Telegram « mon stock snus » = détail par modèle.
 
-## 2026-12-09 (3) — Pubs avec les photos propres, Liberté sans fausse « nouvelle étape »
+## 2026 — corrections privées
 - Pubs : pubmg gardait à vie sa copie des photos de voitures (30/11-01/12, voitures sales) → la Duster sale dans « POV Arrivée Aéroport Oran ». Cache maintenant lié à l'URL (photo retouchée = re-téléchargée), anciennes copies supprimées (sauvegarde /root/backups/pubmg-cars-sales-2026-12-09), pub refaite.
-- Liberté : realDrop() = palier du plan ET limite réelle qui baisse. Le plan passait à 2 le 09/12 alors que la limite auto était déjà à 2 depuis le 06/12 → plus de « nouvelle étape », d'appel 12h30 ni de « j'allège ta journée » ; le matin dit « le plan te rejoint ». Veille au soir, grosse marche et prochaine baisse de l'app idem.
 
 ## 2026-12-09 (2) — Pub ratée réparée, repas notés par le code, billet du 6 mars surveillé
 - Pub « POV Arrivée Aéroport Oran » coupée à 739/1134 images : cause = Chrome rendu dans le scope systemd de la session SSH, tué à la déconnexion (aussi le Chrome WhatsApp du PC cloud → « WhatsApp déconnecté » 11h05 ; déjà vu 04/12 et 05/12). Fix : `loginctl enable-linger root` + render.cjs sans bus D-Bus de session, reprise automatique (jusqu'à 5 plantages, images déjà faites sautées), message d'erreur lisible. Pub relancée.
@@ -1205,7 +1198,6 @@ Trouvé dans les journaux du 15 au 17/12.
 - Poids de police max 650 partout (règle CSS sur les styles en ligne 800/900, 700 → 620).
 - Kit : cases chiffres sans halo coloré, cartes à accent teintées discrètement, bouton « primary » toujours blanc (un seul accent).
 - Parc : en-tête comme les autres pages (sur-titre, boutons Ajouter/Actualiser neutres, bandeau vidéo neutre). Clients : barres et cases d'une seule couleur. Demandes : titre de carte plus léger, 3 lignes max.
-- TikTok, Liberté : boutons secondaires neutres. Placeholders sans 🔍. Exemples « Karim » → « Samir » (associé supprimé).
 
 ## 2026-12-06 (4) — MON ARGENT : modifier / supprimer un ajout
 - « Derniers ajouts » : toucher une ligne → changer montant, compte ↔ cash, libellé, ou Supprimer. Solde corrigé seulement si l'ajout est plus récent que le dernier solde tapé à la main (savingsTs / sideCashTs) → jamais de double correction.
@@ -1266,7 +1258,6 @@ Trouvé dans les journaux du 15 au 17/12.
 - Test : src/tests/draft-edits.test.ts (10 cas, dont les 2 vrais).
 
 ## 06/12/2026 — Ta journée en vocal
-- Message du matin (7h30) + vocal ≈ 30-40 s sur Telegram (digest.sendMorningVoice : résumé parlé priorité / RDV / clients qui attendent / alerte, voix Rémy puis Gemini ; jamais santé/Liberté/montants perso). Remplace le vocal du coach 7h15. Coupure : kv morning:voice_off = 1.
 
 ## 06/12/2026 — Commentaires TikTok comme WhatsApp
 - Tout commentaire (demande OU compliment/réaction) → réponse proposée sur Telegram ; « oui » = publiée SOUS le commentaire par le PC cloud (cloudpc/tiktok_web.py comment_reply : vidéo, panneau, « Répondre », Publier, vérif) ; non/consigne comme les DM.
@@ -1293,8 +1284,6 @@ Trouvé dans les journaux du 15 au 17/12.
 - Factures (invoice.ts) : numérotation continue FIK-AAAA-NNNN, une par réservation, HT/TVA/TTC, montant en lettres, mode de paiement, RIB ; REÇU (REC-…) tant qu'il n'y a pas de NIF. Outil ma_societe (voir/modifier/etapes/obligations/facture/factures/plafond), /api/company, page app MA SOCIÉTÉ (v379), job company-watch 9h10 (plafond auto-entrepreneur 80/100 %).
 
 ## 06/12/2026 (midi)
-- Audit visuel des 46 pages de l'app (v378) : Aujourd'hui compte les vrais RDV (plus « Libre »/« Au lit »), Liberté « envies tenues » cohérent (6/2 impossible), tableaux du Chat qui vont à la ligne, libellés Mes biens/Stock lisibles. 0 erreur JS, 0 requête en échec.
-- Vitesse : localNow() réutilise son Intl.DateTimeFormat → aperçu Liberté 3 s → 0,5 s, carte « Toi » 4,7 s → 1,5 s (résultat identique vérifié).
 - FORME : repas dit au cerveau (meal_text) = 1 seul appel IA ; le cerveau écrit le commentaire coach (consigne `ask`) — « 1 tartine » en vocal prenait 32 s.
 - Site : accueil mobile 3 Mo → 1 Mo (photos Cloudinary compressées via thumb(), image d'accueil webp préchargée, logo 8 Ko) ; LCP test mobile 12 s → 7 s (site b4d7eb9).
 - Backend : les logs de requêtes montrent le chemin complet (/api/...) pour repérer les pages lentes de l'app.
@@ -1313,12 +1302,10 @@ Trouvé dans les journaux du 15 au 17/12.
 - Cas réel 20h00 : un message du cerveau coupé à 1000 caractères (slice JS) finissait par un demi-emoji → Pyrogram plantait (« utf-16-le can't decode ») et le message n'est jamais arrivé. Demi-emojis retirés dans tg-outbox push() (backend) et tg_format (tgcall).
 
 ## 2026-12-05 — Parents sous son toit + WhatsApp et TikTok visibles en même temps
-- Plus jamais « appelle ta mère / prends des nouvelles de tes parents » : phrases fixes retirées (Baraka du vendredi, missions Liberté), HOME_FACT ajouté à tous les textes générés (ai-util), règle dans SA VIE (constants) et Grand Coach, filtre de sortie conversation/family-guard.ts (Telegram + réponses du cerveau).
 - 18h30 : plus deux messages Ibrahim (papa-time passe à 18h45 et se tait si le Quotidien Ibrahim est parti) ; plus de « ça fait 16 jours que je n'ai rien noté » culpabilisant.
 - PC cloud : WhatsApp dans SA propre fenêtre Chrome (_own_window) → WhatsApp et TikTok restent visibles en même temps, même avec une autre page ouverte ; nouveaux onglets ouverts hors de la fenêtre WhatsApp (cdp.new_tab) ; Chrome sans ralentissement des onglets en arrière-plan. Testé : WA visible avec Wikipédia + action TikTok, statut/non lues/vidéos TikTok OK.
 
-## 2026-12-05 — Liberté : « j'ai déjà pris X » n'est plus additionné
-- liberte prise : si n = total déjà noté aujourd'hui (et pas nouvelle:true) → rien ajouté, c'est son total redit. Cas réel 03/12 9h51 : 3 + 3 = 6 notés, faux dépassement. Descriptions outil : « j'ai DÉJÀ pris X » → action total.
+## 2026 — corrections privées
 - Contrôle de nuit 04/12 vérifié contre les vraies réponses : Waze/séance, escouade, dürum = bonnes en vrai (le rejeu manque le contexte injecté et lit l'état du lendemain, ex. squad:last).
 
 ## 2026-12-05 — Contrôle de nuit : un repas n'est plus un record
@@ -1425,18 +1412,15 @@ Trouvé dans les journaux du 15 au 17/12.
 - FORME : le tableau de bord affichait 2 770 kcal (calcul prise de masse) alors que le compteur Repas vise 2 040 (sèche) → formeOverview prend l'objectif du compteur. 75 exercices « connus » vérifiés contre la bibliothèque (0 manquant).
 
 ## 2026-12-03 — Réponse WhatsApp à un vocal : reste en vocal après les changements
-- 03/12 — fix(liberte) : « déjà pris N » = total du jour ; « c'est faux, que N » = correction (plus de faux dépassement).
 - whatsapp-web.ts : choix « vocal » mémorisé par discussion (kv wa:voice:want:<chat>, 12 h). Il tient après chaque « change… » (réécriture du cerveau, outil send, captureWaRewrite) : la nouvelle version est refaite en vocal et envoyée sur Telegram pour écoute, et son « oui » envoie CE vocal. « écrit » efface le choix. L'outil send_voice prépare aussi le vocal tout de suite et met la réponse en attente.
 - Bug du 03/12 9h31 : deux changements demandés sur une réponse à un client en vocal, puis « oui » → parti en TEXTE.
 
 ## 2026-12-03 — Devis et bon de réservation niveau pro
-- 03/12 — fix(liberte) : « déjà pris N » = total du jour ; « c'est faux, que N » = correction (plus de faux dépassement).
 - quote.ts : devis PDF refait dans la charte du bon de réservation (logo, bandeau or, tableau, total en encadré, « valable jusqu'au »), flèches/emojis retirés des lignes (Helvetica ne les affiche pas).
 - reservation-voucher.ts : plus de 2 pages blanches en trop (pied de page sous la marge), période « du … au … » au lieu d'une flèche cassée, badge « CONFIRMÉ » sans ✓ cassé, WhatsApp de l'en-tête lu depuis l'admin du site.
 - Site (autolux-location dfd27fc) : bande « Bientôt chez Fik » retirée de l'accueil, « livraison » vague → aéroport d'Oran / agence, numéro formaté sur À propos.
 
-## 2026-12-03 — Liberté : vraies félicitations sous la limite
-- liberte.ts : jour fini sous l’autorisé → message « 🏆 BRAVO » le soir (21h15) et dans le message du matin, bonus cagnotte +1 € par demi en moins (max 3 €, dès 02/12), série de jours sous la limite, demis évités ; action total + cerveau félicitent sans « mais ». Messages anti-rebond reformulés sans « bravo… mais ».
+## 2026 — corrections privées
 
 ## 2026-12-03 — Rappel de lieu : plus de « Tu es chez Lidl » depuis la maison
 - place-reminders.ts : enseignes ignorées la nuit (21:30-07:00), à < 170 m de la maison/du travail, et si Google dit le magasin fermé (faux déclenchement 00:02, maison à 260 m d’un Lidl). Rappel fz6zis réarmé.
@@ -1547,12 +1531,10 @@ Trouvé dans les journaux du 15 au 17/12.
 - 05h48 : relance « tu ne m'as toujours pas répondu » 3 min après un appel Siri (voix Gemini) et en route vers la salle avec CarPlay.
   Cause : /api/call/realtime-gemini ne passait pas par noteKouiderActivity ; la relance ne revérifiait ni GPS ni CarPlay.
   Fix : /api/call/summary marque Kouider actif s'il a parlé ; morning-routine alreadyUp(from) = parlé / car:last-event / GPS hors maison, vérifié avant le 1er message ET avant chaque relance.
-- Liberté : « pas encore pris, j'espère tenir » → Dzaryx répondait « maximum de 3 demis autorisés ». Règle : s'il tient, on l'encourage, jamais « tu as le droit / il te reste » sauf s'il le demande (appel quick_liberte status + dossier cerveau).
 - CarPlay : vocal préparé aussi gardé dans app_kv (car:prep:audio, 2 h) → un redéploiement ne le perd plus (02/12 5h41 : 40 s d'attente après le push de 5h34).
 - Pubs : clampWords 18 → 24 car. et jamais de petit mot pendant en fin de ligne (« TRAVAIL LE ») ; pub de1f8f9f re-rendue.
 
 ## 01/12/2026 (nuit) — UN message du matin (Kouider : « oui »)
-- digest.ts route 'morning' : entre 5h30 et 7h30 (Bruxelles), briefing ☀️, BI 📊, démarchage 📤, auto-test 🩺, pistes 💡/📈, saisons 📅, bilan du mois → gardés (kv morning:bundle), envoyés en UN message à 7h30 (job morning-bundle), briefing en premier, découpé proprement si > 3800 car. Jamais gardés : clients, alertes, appels, questions à boutons, Liberté. Reste non envoyé (redémarrage à 7h30) → part avec le point de 12h30.
 
 ## 01/12/2026 — Pubs : « Client FIK » + 3 nouvelles pubs
 - Pub publique : un client = « Client FIK », jamais de nom (règle SYS pub-mg.ts, dcd7725d).
@@ -1598,16 +1580,13 @@ Trouvé dans les journaux du 15 au 17/12.
 - `integrations/planning.ts` (+ outil `planning`, route `/api/planning`, page app PLANNING v358) : 1 réservations oubliées (21h, discussions WhatsApp/TikTok confirmées sans réservation → Oui/Non ; ne lit que les discussions déjà répondues pour ne pas marquer « lu »), 2 grille voiture × jour, 3 saisie rapide Telegram « Duster 18-25/12 Samir 0661… 35 € » → create_booking, 4 arrivées de la semaine (dim 18h40), 5 doubles réservations sur toute la saison (9h05), 6 trous, 7 remplissage/jour + jours complets, 8 liste d'attente, 9 paiement par location, 10 enchaînements même jour, 11 jours chargés aéroport, 12 prévision CA/bénéfice, 13 fiches incomplètes, 14 planning propriétaires, 15 client déjà venu, 16 hors dispo dans la grille, 17 « qui a la Duster le 22/12 », 18 voitures libres triées par bénéfice (pour lui seulement), 19 voiture libérée → liste d'attente proposée (*/30), 20 résumé Telegram.
 
 ## 01/12/2026 (soir) — Rappels d'eau : plus de doublons
-- À 16h il a reçu 2 rappels d'eau à la même minute (pause dos + Liberté), 14 min après « j'ai déjà bu 1,5 L ».
-- Nouveau `integrations/water-nudge.ts` : 1 rappel d'eau max par heure tous envoyeurs confondus (life-plus 11h30/15h30, Liberté 10/13/16h, pause dos), aucun dans l'heure qui suit une eau notée (Telegram ou app), aucun si l'objectif est atteint.
 - 15h30 : « il te reste ~1 L » fixe → vrai reste d'après FORME.
 
 ## 01/12/2026 — « Assez de cardio et d'abdos ? » : réponse inventée
 - Dzaryx a répondu « une séance CORE & MOBILITÉ » et « 20 min de cardio après chaque séance de muscu » : rien de ça n'existe (programme réel : ABDOS + CARDIO avec tapis 25 min, abdos en fin de HAUT A/B/C, aucun cardio après la muscu). Le cerveau ne voyait pas le programme. formeSnapshot ajoute une ligne « PROGRAMME RÉEL » (séances + abdos + cardio de chacune, lue dans kv) dans tous les cerveaux.
 
-## 01/12/2026 — Pub demandée alors que la semaine est prête + Liberté × 50
+## 01/12/2026 — corrections privées
 - Grand Coach 7h15 proposait « Prépare une pub TikTok pour la Duster » (+ rappel 16h « sortie du travail ») alors que 3 pubs étaient programmées (1/12, 2/12, 4/12). briefSignals : pas d'action pub si une pub est programmée dans les 7 jours ; filtre des actions IA « pub/vidéo » quand des pubs sont prêtes. Choix 10h15 muet les jours sans pub s'il y en a de programmées ensuite ; réunion TikTok du dimanche : plus de « crée la vidéo n°1 » si ≥ 3 pubs programmées. Action du jour corrigée à la main.
-- LIBERTÉ (privé) : sécurité du produit par drapeaux kv (plafond de la notice → alerte + appel vital, Centre Antipoisons, pas d'alcool, pas d'autre paracétamol, compléments interdits aussi dans le conseiller santé), signes graves étendus (respiration, somnolence, fièvre + rigidité, jaunisse) ; conseils précis par symptôme + jour après la baisse + pas de volant ; phase zéro (plus d'appel « silence », « Zéro aujourd'hui » le soir → cagnotte, action zero_ok) ; compte à rebours J-7/J-3/J-1 + préparation du jour zéro (action prep, carte app) ; 3/14/21 jours sans rien (14 → proposition « j'ai arrêté ? ») ; J+10 sommeil ; heures disparues en 1 message ; eau sans doublon ; victoire auto sous l'autorisé ; récompense atteignable ; jalons 30/45/60 ; matin = hier + % du chemin + pic J2-J3 ; prise = « dans X h » + heure de demain ; envie = « tu as déjà tenu N fois à cette heure » ; bilan = total semaine vs départ, tendance, % envies passées, jours non notés ; rapport médecin = moyennes + jour le plus haut ; app : Route vers le zéro, Zéro aujourd'hui, Préparer le jour zéro, Sécurité (v357).
 
 ## 01/12/2026 — Excel du mois refait « pro »
 - Kouider : « le dernier Excel n'est pas pro du tout ». excel-export.ts réécrit avec exceljs : 3 onglets mis en forme (Synthèse avec comparaison au mois précédent + occupation + prix moyen, Locations avec dates FR / € / statuts en français / totaux / filtres, Par voiture). Chiffres = getFinancialReport (mêmes que l'app et le bilan : prorata, bénéfice réel, sans les refusées — avant les REJECTED étaient comptées).
@@ -1638,7 +1617,6 @@ Trouvé dans les journaux du 15 au 17/12.
 - 30/11 18h22 vidéo « c'est qui celui-là qui veut collaborer ? » → réponse remplacée 2× par « ⚠️ Je n'ai pas exécuté cette action » (logs Railway : phantom-guard sur « mail … envoyé », seulement list_emails/read_email). phantomGuard laisse passer quand seuls des mails ont été LUS et que SES mots (voix de la vidéo / texte sans [..]) ne demandent aucune action (asksForAction).
 - 30/11 17h42 : le mail de prospection qu'on s'envoie à nous-mêmes (prospects en copie cachée) était présenté comme « collaboration reçue à Oran ». list_emails « reçus » retire les mails ENVOYÉS.
 - 29/11 « si je revends tout mon stock de snus je gagne combien ? » → répondait « tes gains notés ». Nouvelle réponse du code : pièces en stock × 6 € / lots à 5 €, moins le vrai coût d'achat (stockValueText).
-- 29/11 Siri « combien de jours avant mon prochain changement de palier ? » → « mercredi 4 décembre » inventé sans outil (2 min après « mardi 1er » juste). Route du code liberteNext (fr-commands) : prochaine baisse, jour zéro, autorisé du jour depuis libOverview.
 - Banc : phase1 197/197 ; phase1b 23/25 (modif-prolonge / modif-prix-total KO aussi sans ces changements, test à revoir).
 
 ## 2026-12-01 — Revue de ses 2 pubs
@@ -1760,7 +1738,6 @@ Trouvé dans les journaux du 15 au 17/12.
 
 ## 29/11/2026 (19) — Accès de Karim dans Réglages, bouclier anti-rebond, MA SEMAINE+ (app v346→v348)
 - Réglages › Accès de Karim (Kouider seulement) : bloquer / débloquer, « Partager l'app » (nouveau mot de passe montré une fois + lien ?u=karim), déconnecter ses appareils ; blocage = connexions en direct coupées ; Telegram à Kouider quand Karim se connecte ou essaie alors qu'il est bloqué.
-- Liberté : bouclier anti-rebond le lendemain d'un jour très bas (but = stable, passage avant le moment dur, +2 € cagnotte si tenu, s'adapte chaque dimanche) ; carte 🛡️ dans la page LIBERTÉ.
 - MA SEMAINE+ (semaine-plus.ts) : dimanche 20h50 bilan chiffré vs objectifs de la semaine d'avant + objectifs un cran mieux (calculés par le code) + actions jour par jour (IA) ; jeudi 13h30 mi-semaine ; outil ma_semaine ; dans le dossier de tous les cerveaux.
 
 ## 29/11/2026 (18) — Agenda de Karim = seulement le travail FIK (liste blanche)
@@ -1832,8 +1809,6 @@ Trouvé dans les journaux du 15 au 17/12.
 ## 29/11/2026 (7) — Karim, associé FIK : son compte dans l'app
 - Compte « karim » (mot de passe + jeton par téléphone, couleur verte « Ka »). Menu limité aux pages FIK (DEMANDES, chat, voix, réservations, PARC, clients, partenaires, sites, studio, devis, démarchage, avis…).
 - Serveur : routes et temps réel en liste blanche (auth/associate.ts), outils en liste blanche (tool-executor), chiffres d'avant le 29/11 coupés à la base (supabase + caches BI séparés).
-- Cerveau à part (conversation/associate-brain.ts) : jamais Liberté, santé, sommeil, argent perso, journal, GPS, agenda perso, voix clonée, anciens chiffres. WhatsApp : seulement les discussions clients.
-- Tests de fuite OK (octobre refusé, Liberté refusé, non-lus WhatsApp → demandes clients, règle « jamais de dispo » gardée).
 
 ## 29/11/2026 (6) — Sites clients : supprimer un site + bas de page caché
 - « Mettre en pause » passait sous la barre du bas → marge du bas agrandie (Sites clients, Démarchage, Nexus).
@@ -1859,10 +1834,9 @@ Trouvé dans les journaux du 15 au 17/12.
 - Capture de la balance de la salle : le poids affiché devient aussi la pesée du jour (23/11 perdu, dernière pesée 17/11).
 - Logs Railway des dernières 24 h : rien de cassé, seulement des cerveaux gratuits saturés.
 
-## 29/11/2026 (2) — Revue générale : Liberté, auto-critique, cash, FORME, site
+## 29/11/2026 (2) — corrections privées
 - FORME (kv kouider:sport:program, sauvegarde hors repo) : HAUT A + Développé incliné haltères + Relevés de jambes sur banc ; HAUT C + Développé décliné + Crunch décliné ; ABDOS + Roue abdominale + Crunch inversé.
 - Site : 50 pages du sitemap/accueil + 60 images vérifiées → toutes OK, pas de Belgique, options = siège bébé seulement.
-- Liberté : au-dessus du palier, la réponse directe affichait la consigne au cerveau (« La date du zéro NE BOUGE PAS (25/11 : il veut arrêter au plus vite)… Je l'appelle. ») → retirée.
 - Auto-critique : « augmente le programme à 4 demis » obéi était proposé comme erreur (« ne jamais modifier une règle fixée ») → consigne ajoutée ; 2 fausses règles retirées de improve:pending (celle-ci + « notifications non demandées »).
 - Cash : « je suis retombé à 2200 € mais aujourd'hui je récupère 400 € » partait dans l'argent du jour (« il te reste -90 € ») → total global (banc phase1 197/197).
 
@@ -1893,10 +1867,8 @@ Appel du 29/11 8h49 (démarchage Biloki) : 4 « lis-la » jetés comme bruit, ra
 ## 28/11 (3) — Relecture des messages du jour
 - « Ta parole 0 % … tu te promets plus que tu ne tiens » alors qu'aucune action n'était cochée : rien coché = « je ne peux pas mesurer », plus de reproche.
 - Conscience : « 🎯 Objectif perso — étape 6/9 » (programme privé, titre neutre) retiré de son agenda (elle proposait « préparer le TikTok » pour cette étape) ; le cerveau sait que ces titres = étapes du programme.
-- Dossier Liberté du cerveau : « on ne remonte JAMAIS » contredisait sa demande → s'il le demande lui-même, action autoriser.
 
 ## 28/11 (2) — Plus de pilier « Amis »
-- Kouider : « pas de truc sur les amis, que la famille et l'argent, pas le temps de faire des amis ». Équilibre = Business, Santé, Famille ; score d'évolution /100 = moyenne des 3 ; mission Liberté « appelle un ami » → « appelle ta mère ou un frère ».
 
 ## 28/11 — Équilibre de la semaine en vrais chiffres, « augmente mon autorisé » appliqué, pub TikTok validée → meilleure heure
 - Kouider (capture du bilan de samedi) : Business 0/10, Famille 0/10, Amis 0/10 = faux. grand-coach piliersDetail : Business = tout l'argent gagné de la semaine (ventes nettes du journal + bénéfice FIK) face à l'objectif par semaine du plan Algérie, + ligne « tout ton cash » ; Santé = séances + sommeil ; Famille = vrais moments (journal Mon esprit) + temps avec Ibrahim ; Amis = proches vus. Sans donnée → « pas de donnée » (plus de faux 0). Chaque pilier montre ses chiffres ; conseil basé sur ces chiffres, sans célébrité.
@@ -1921,7 +1893,6 @@ Appel du 29/11 8h49 (démarchage Biloki) : 4 « lis-la » jetés comme bruit, ra
 - Kouider (capture 21h41) : « je veux pas la dernière fois, je veux noter mon budget ». Champ « Mon budget (€) » → budget ; le plan doit tenir dedans (prompt) ; comparaison « en dessous / au-dessus de ton budget » (fiche, liste, dépenses, Telegram, PDF, impact départ). Anciens voyages avec « dernière fois » toujours affichés.
 
 ## 27/11 soir (3) — Relecture de tous les messages du jour avec Kouider
-- Liberté : la question « qu'est-ce qui a déclenché la prise ? » (boutons) part 30 min après une prise de trop dès qu'il n'est pas au travail (GPS), le bouclier famille ne la bloque plus (avant : seulement 21h30-22h30, bloquée par le silence du soir).
 - Conscience : « prendre de ses nouvelles » 1×/jour s'il n'a rien écrit depuis 5 h et qu'il est libre (heures_sans_message_de_kouider).
 - Revue du patron : leçon en français simple (« Cette semaine : … / Semaine prochaine : … »), sans citation ni jargon, action un jour LIBRE (kouider-dossier weekScheduleText) ; « Payé par les clients » ; trésorerie vide = une phrase claire.
 - Chiffres du mois du coach = getFinancialReport (une seule règle, comme l'app).
@@ -1951,9 +1922,7 @@ Appel du 29/11 8h49 (démarchage Biloki) : 4 « lis-la » jetés comme bruit, ra
 - DepartPlan : en-tête date + J-x + barre + M DA + au mieux/au pire ; « Ce que tu dois faire » (par mois/semaine, ce mois-ci) ; vraie courbe SVG (réel passé en orange, prévu, simulé en vert pointillé, lignes des étapes, repères aujourd'hui/départ, années, doigt = montant du mois), bornée au départ + 1 an ; étapes en frise avec barre de progression ; « Modifier » en lien ; simulateur regroupé ; leviers en liste ; points de contrôle ✅ si atteints ; 5 idées + « voir les autres ».
 
 ## 27/11 nuit — CarPlay + Mon argent + plan de départ (app v329)
-- Kouider (photo CarPlay 5h52) : l'agenda montrait « 🕊️ Liberté — étape » et le widget « Route fluide vers le travail » alors qu'il partait à la salle (séance 6h).
 - CarPlay : séance de l'agenda (🏋️, HAUT/BAS, séance, salle…) passe TOUJOURS avant l'heure de travail ; adresse floue → adresse de sa salle (routine) ; sinon « Séance dans X min » (car-widget-plus.ts).
-- Agenda : garde-fou dans createAgendaEvent/updateAgendaEvent (titre avec Liberté/🕊️/médicament/sevrage/dose → « 🎯 Objectif perso ») ; nettoyage des anciens titres Liberté chaque jour au lieu d'une seule fois (liberte.ts).
 - Plan de départ : J-x, à mettre de côté par mois/semaine, « ce mois-ci » (épargne depuis la photo de fin de mois vs prévu), prochaine étape et ce qui manque, objectif en M DA, années sous la courbe ; simulateur avec la VRAIE marge snus/FIK du serveur (avant 2,25 € figé), curseur « achat maintenant » (mois plus tard), remise à zéro ; « il manque X » → « encore X à mettre de côté d'ici là ».
 - Mon argent : carte départ remontée ; virgule dans les soldes/étapes (14000,50 devenait 1 400 050) ; plus de crash si 30 jours / jours de semaine vides ; curseur collé au bord corrigé.
 
@@ -2080,9 +2049,8 @@ Appel du 29/11 8h49 (démarchage Biloki) : 4 « lis-la » jetés comme bruit, ra
 - Kouider : « 12 pièces au prix normal = 6 € × 12 = 72 € ; à partir de 10 c'est 10 × 5 et en plus 5 € aussi (11 = 55 €) ; pour les ristournes client, 2 touches : 1 pièce à 6 € et 1 pièce à 5 € ».
 - snusPrice : normal = × 6 ; lot = dès 10 pièces × 5 (sous 10 : × 6) ; cinq = 5 € ; six = 6 €. Boutons « 1 pièce à 6 € » / « 1 pièce à 5 € » (page + carte Aujourd'hui).
 
-## 27/11 — Liberté : la limite suit ses progrès (2 jours sous la limite → elle baisse)
+## 27/11 — corrections privées
 - Kouider : « quand il voit qu'après 2-3 jours je prends moins que la limite, il diminue… parfois j'arrive à 3 demis mais je recommence à augmenter car je me dis : je suis autorisé à 6 ».
-- liberte.ts : LibState.cap ; allowedOn = min(plan du médecin, limite personnelle) ; capCheck chaque matin (≥ 5h) : 2 jours notés (> 0) sous la limite → limite = le plus haut des 2 jours, message Telegram + prochaine marche. Jamais au-dessus du plan, jamais remontée seule ; jours vides ignorés.
 - Manque ≥ 7/10 → limite personnelle retirée (retour au plan du médecin). Action 'limite_plan' pour la retirer. Au-dessus de sa limite mais dans le plan : message ferme, pas d'appel, pas de « dépassement ».
 
 ## 27/11 — MON ARGENT v2 : snus à la pièce, appartement = prix client − propriétaire, graphiques, départ, 20 repères, conseiller + carte sur Aujourd'hui (app v310)
@@ -2215,21 +2183,21 @@ Kouider n'a pas partagé « Le Convoi Illimité » (25/11) : faite sans crédit 
 
 ## 25/11 22h30 — Revue 24-25/11 : le VPS s'est figé de 02h10 à 12h56 (heure de Paris ; aucune trace d'arrêt, ni mémoire ni charge anormale → côté hébergeur ; redémarré sur noyau 6.8.0-149). Railway voyait « coupé : cloudpc, telegram » toutes les 15 min mais les alertes partaient par Telegram… qui passe par le VPS. connections-watch tell() : si le battement tgcall a > 12 min, l'alerte part AUSSI par le bot des notifs FIK (createDecision → fikconciergerie.com, indépendant du VPS). Constats sans code : crédit fal.ai épuisé (pub « Le Convoi Illimité » de 9h30 faite sans décor/voiture IA), crédit Claude épuisé (tout passe par les cerveaux gratuits), aucune publication TikTok tentée.
 
-## 25/11 22h15 — LIBERTÉ « moins d'un mois » : plan_rapide = 8 j par marche (zéro 22/12) + alt 10 j (zéro 28/12) ; matin 9h : 2 boutons de validation (version 8 j / 10 j), plan_rapide_valide alt:true.
+## 25/11 22h15 — corrections privées
 
-## 25/11 22h — LIBERTÉ : plan rapide préparé (zéro 28/12) en attente du médecin → chaque matin de semaine 9h (≤ 7 j) : phrase à dire au médecin + boutons « il valide » (plan_rapide_valide) / « autres dates » / « pas encore joint ». Plan actuel inchangé tant qu'il n'a pas validé CE plan.
+## 25/11 22h — corrections privées
 
-## 25/11 21h30 — LIBERTÉ « au plus vite » : la date du zéro ne recule plus toute seule (dépassement → plus de +2 j ; manque fort 2 j → choix tenir / +3 j / médecin) ; action `plan_rapide` (mêmes marches que le médecin, 10 j chacune → proposition sur Telegram, rien appliqué), `plan_rapide_valide` (confirm, seulement si le médecin a validé) ; `plus_vite` prépare aussi le plan rapide ; message du matin : 🏁 zéro le … (J-n).
+## 25/11 21h30 — corrections privées
 
-## 25/11 21h — LIBERTÉ moments + plus vite (app v303) : MOMENTS (réveil/matin/midi/aprèm/soir/nuit), momentStats sur journées COMPLÈTES à heures sûres seulement (moment dit, ou prise notée ≤ 40 min après une heure de rappel ; un bloc « 4 à 10h54 » n'est pas deviné) ; action `journee` (journée par moment), `moments`, prise.moment ; action `plus_vite` = note + rapport médecin avec sa question + rappel d'appel en semaine 9h (Dzaryx n'accélère jamais seul) ; rapport médecin avec moments ; app : TakeSheet « ⏰ Par moment », carte Pourquoi → Tes moments (barre vs plan).
+## 25/11 21h — corrections privées
 
-## 25/11 20h30 — LIBERTÉ : action `adoucir` (grosse baisse découpée en marches de 1 demi tous les 3 j, jamais plus haut, zéro recule) ; 2 j avant une baisse ≥ 2 demis, 19h : choix à boutons (garder / marches de 1 / en parler) ; hier non noté → 9h30 « combien en vrai ? » à boutons ; total 0 = jour noté (note) ; bilan du dimanche : « pas noté ❔ » au lieu de « 0 ✅ ».
+## 25/11 20h30 — corrections privées
 
-## 25/11 20h — LIBERTÉ au max (app v302) : heures à risque incluent les prises EN TROP (extraHours) ; cause `rebond` ; question du soir avec SA piste (suspectOf : veille basse, nuit courte, manque, moral) ; cause par bouton → plan si-alors proposé (IF_THEN, « je garde » / « j'écris le mien ») ; 21h15 jour bas → alerte rebond pour demain ; bilan du dimanche + rapport médecin avec le pourquoi (whyFacts) ; overview.insight → app LIBERTÉ carte « 🔎 Pourquoi tu prends plus » (14 j colorés, rebond, pistes, causes, « pourquoi ? » par jour inconnu + CauseSheet).
+## 25/11 20h — corrections privées
 
-## 25/11 19h — LIBERTÉ : le POURQUOI. dayFactors/whyText : jours où il prend plus (> plan ou +3 sur la veille) comparés aux autres (veille basse, nuit < 6 h de la montre, travail/congé, manque, moral, causes données). Action `cause` (+ causeKey), `analyse` = rythme + pourquoi. 21h30 un jour au-dessus (ou 9h le lendemain) : « c'était plutôt… » avec 4 boutons. Règle cerveau : enquête une question à la fois, puis plan si-alors.
+## 25/11 19h — corrections privées
 
-## 25/11 18h — LIBERTÉ : rythme des prises (libPattern/patternText). Outil liberte action `analyse` : jours de la semaine au-dessus/en dessous du plan, effet yo-yo (jour bas ≤ autorisé−2 → lendemain), écart moyen jour à jour, moyenne 7 j vs plan, heures, jours non notés. Résumé court dans le dossier. Jour à surveiller (hier très bas, ou son jour le plus chargé) : ligne dans le message du matin + passage 14h avec boutons (job liberte). Données seulement dans app_kv.
+## 25/11 18h — corrections privées
 
 ## 25/11 12h55 — FORME carte Séance : « Protéines 0 / 154 g » toujours à 0 — formeOverview ne renvoyait jamais `eaten` (lu par Dashboard.tsx). Ajouté : total du jour depuis le compteur Repas (mealsOf), même source que FORME → Repas.
 
@@ -2277,7 +2245,7 @@ Kouider n'a pas partagé « Le Convoi Illimité » (25/11) : faite sans crédit 
 
 ## 24/11 — FORME : séance maison quand il ne va pas à la salle — « je vais pas aller demain à la salle, j'ai des trucs à régler » / « je peux pas aller à la salle » → parseSportCancel (raison « empêché ») annule ET envoie la même séance version maison (forme-home.ts) : 2 haltères 7 kg + planche à pompes (kv kouider:forme:home_gear), bas/milieu/haut des pecs + abdos, pas de jambes, élévations latérales en bouteilles d'eau (≤ 5 kg), bras droit d'abord. forme actions home_session / home_gear ; kcal MET 4 ; montre « Renforcement musculaire ».
 
-## 23/11 soir — Secours plus rapide quand Gemini sature + Liberté « j'arrête quand ? » — agentic-fallback : un 503 « high demand » saute toutes les clés de ce modèle (+5 min) ; 2 modèles Gemini en 503 → tout Gemini sauté ce tour, direct NVIDIA/Mistral… (avant 1-3 min à essayer 5 clés × 4 modèles). liberteStruggleHint : question médicament + quand/arrêter/baisse → plan réel (palier, prochaine baisse, jour zéro, plan du médecin) au lieu d'un avertissement général (19h06 : autre médicament cité, aucune date).
+## 23/11 soir — corrections privées
 
 ## 23/11 — Telegram : plus de réponse perdue ni vide — 17h50 Gemini saturé (503) → réponse prête en 3 min 28, tgcall lâchait à 3 min (« ⏳ renvoie ») et ne l'envoyait jamais : maintenant « je réfléchis encore » puis tgcall récupère la réponse via POST /api/call/turn-result (turn:done:<turnId>, jusqu'à +6 min). 18h28 : filtres → réponse vide « … » : le secours agentique ne renvoie plus jamais de texte vide. + Raccourci « Dzaryx santé » et widget Scriptable repassés sur la clé service:raccourcis-iphone (santé muette 16→23/11).
 
@@ -2486,7 +2454,6 @@ Kouider : « il met que mes vols, faut les vols des clients aussi ». Le bouton 
 ## 16/11/2026 (soir 6) — Campagne diaspora, protéines en 1 geste, « Toi » + « Ta semaine », leads qui refroidissent (app v272 + backend)
 - CAMPAGNE DIASPORA (Saison diaspora) : Kouider « mes clients vivent en Europe, les voitures sont en Algérie → que pour le tourisme ». Prochaines vagues (fêtes 19/12→3/1, Aïd el-Fitr ≈ 10/3, printemps, Aïd el-Adha ≈ 16/5, été) avec voitures libres / réservées et l'an dernier ; feuille « Préparer la campagne » : offre réserve-tôt (−0/5/10/15 % jusqu'à J-21), anciens clients joignables (WhatsApp perso 1 appui, FR/AR, code parrain créé à la volée −5 % famille = nouveaux clients), bandeau du site (site_settings.announcement), légende TikTok. GET /api/insights/waves, POST /api/insights/waves/announce. Numéros normalisés (04… belge, 05/06/07 Oran, faux numéros écartés).
 - FORME Repas : « Protéines en 1 geste » (shake, skyr, œufs, poulet, thon, fromage blanc) + « refaire un repas récent », sans IA (GET/POST /api/forme/food/quick).
-- Aujourd'hui : « Toi aujourd'hui » (séance, protéines, demis Liberté, nuit, RDV médecin) + « Ta semaine » (7 j vs 7 j d'avant : poids, séances, sommeil, protéines, demis ; CA du mois = getFinancialReport) + rappel de la prochaine vague diaspora. GET /api/insights/me (me-week.ts). Dimanche 19h30 : même carte sur Telegram (job week-card).
 - Leads : job lead-cold 10h30 (demande ouverte > 48 h → liste sur Telegram, J+2 et J+5 max) ; Demandes : badge « attend depuis X j » + bouton « Relancer » avec vrai message de relance FR/AR/EN.
 
 ## 16/11/2026 (soir 5) — Réponses plus rapides : réflexion ciblée + quota Gemini épargné (backend)
@@ -2497,7 +2464,6 @@ Kouider : « il met que mes vols, faut les vols des clients aussi ». Le bouton 
 - Audit automatique des 40 pages (erreurs JS, appels serveur en échec, débordements, « NaN/undefined ») : aucune page ne plante.
 - Demandes : les leads « perdu »/« conclu » et dossiers terminés/annulés étaient comptés « 3 demandes en cours » → rangés à part (« Voir les 3 terminées »), compteurs des filtres sur les demandes ouvertes, statut en badge (Perdu/Conclu) au lieu de « Statut : perdu ».
 - FORME : le tableau de bord disait « 7 semaines d'affilée » alors que c'est 7 SÉANCES (stats.streak compte les séances) — en haut « 4 sem. » était juste. Libellé corrigé ; 🔥 → icône.
-- Liberté : « RDV médecin : 2026-11-20 » → « ven. 20 nov. (dans 4 j) ».
 - Cases de chiffres : Démarchage et Sites clients passent de 4 à 2 colonnes (« Aujourd' », « Décideu », « Messag » coupés). Kit Kpi : mode compact automatique (container query) quand une case fait < 96 px.
 
 ## 16/11/2026 (soir 3) — Sèche : vraie série au lieu du « 1RM estimé » (app v270)
@@ -2506,7 +2472,6 @@ Kouider : « il met que mes vols, faut les vols des clients aussi ». Le bouton 
 ## 16/11/2026 (soir 2) — Sommeil réparé, FORME graphiques partout, emojis finis, étiquettes non coupées (app v269)
 - SOMMEIL : 5 nuits sur 7 vides (le Raccourci « Dzaryx Sommeil » du matin ne part presque plus, montre pas portée la nuit). Le 1er envoi de la montre du matin (sans nuit), avant l'heure de réveil prévue + 1 h 30, compte maintenant comme « levé » → nuit estimée (sleep-phone `wakeFromHealthSend`, appelé par receiveHealth). FORME lisait le jour FORME seulement : `formeOverview.week7` prend aussi sommeil/pas de health:daily.
 - FORME : Repas (graphique mangé vs brûlé + déficit du jour, protéines vs objectif), Sèche (même graphique « Ton déficit », grille sans emojis), Progrès (courbe du tour de taille dès 2 mesures), Exercices (bandeau « Tes records »). forme/WeekCharts.tsx.
-- Emojis → icônes : Mon PC (pastilles, boutons, Laptop/PC cloud), Sites clients, Démarchage, Partenaires, Montage (lecture), Caméra → PC, Opportunités, Achat-revente, Liberté, À payer (+ interrupteur mode éco). ~60 emojis ajoutés à la table d'icônes (+ icônes watch, scissors, flag, utensils, leaf, ship).
 - Kit Kpi : étiquette sur 2 lignes avec césure au lieu de « Mails … » coupé. Immobilier : « Location / Vente ».
 
 ## 16/11/2026 (soir) — Capacités refait + emojis restants (app v268)
@@ -2519,9 +2484,7 @@ Kouider : « il met que mes vols, faut les vols des clients aussi ». Le bouton 
 - FORME › Séance : nouveau tableau de bord (forme/Dashboard.tsx) — anneaux d'activité (séances semaine, pas, protéines), graphique à onglets (volume 8 semaines, pas, sommeil, calories ; onglets vides masqués), courbe de poids en aire avec objectif.
 - Menu Plus : FENNOU et ROUTE retirés à la demande de Kouider (code gardé).
 
-## 16/11/2026 — Design v4 « Signature » (Dzaryx + FORME) + Vitalité retiré + bouton LIBERTÉ
-- LIBERTÉ : la feuille « Combien exactement ? » restait sous la barre du bas → impossible de valider. Toutes les feuilles (Kit Sheet) et toasts passent en portail dans <body> (z ≥ 1000).
-- Module Vitalité retiré partout (demande de Kouider) : onglet COACH supprimé (VitaliteTab.tsx), job/rappels coupés, rien dans le dossier des cerveaux, outil `vitalite` limité aux prises de sang ; LIBERTÉ sans « désir / libido » (« Ce qui revient » = énergie, joie, clarté).
+## 16/11/2026 — corrections privées
 - Design v4 (analyse de 40 apps → DZARYX/APP/DESIGN_40_APPS.md) : barre du bas flottante en verre + orbe animé, menu Plus en grille d'icônes d'applis (+ « Les plus utilisés »), lueur de couleur par page, police Geist + étiquettes Geist Mono, cartes en verre fumé, bouton principal monochrome (`T.onInk`), icônes au trait (Icon.tsx) à la place des emojis (Label/Ico automatiques), nouveau logo. FORME : identité orange énergie, barre flottante, cartes verre.
 
 ## 15/11/2026 nuit — Mode sombre Dzaryx + FORME, nouvelle palette FORME (app v264-v265)
@@ -2550,13 +2513,10 @@ Kouider : « il met que mes vols, faut les vols des clients aussi ». Le bouton 
 
 ## 15/11/2026 (2) — Vrais boutons sous les choix de Dzaryx
 - Kouider : « ajoute le bouton comme sur les notifs FIK, on clique au lieu de mettre 1 ou 2 ». Les décisions (createDecision, conscience.ts) partent maintenant par le bot des notifs FIK avec un bouton par choix (seuls les bots Telegram ont des boutons). Clic → site /api/telegram-notif (dz:id:n) → Railway POST /api/jarvis/decisions-button (jeton interne) → choix exécuté, résultat dans la conversation Dzaryx. Répondre « 1 » à Dzaryx marche toujours ; si le bot échoue → ancien texte. DECISION_BUTTONS=0 coupe.
-- Liberté : palier gardé à 5 demis jusqu'au médecin (RDV 20/11) à sa demande, prochaine baisse 21/11.
 
 ## 15/11/2026 — Revue des échanges 14-15/11 : conseils Belgique/Algérie, douleur, moral, appel démarchage
 - « Rester en Belgique ou partir vivre en Algérie, quand ? » → le cerveau inventait ses seuils (15-20 k€, 1 500 €/mois, « été prochain »). algerieAdviceHint (algerie-plan.ts) : son plan calculé (maison + voiture payées, date de départ) mis à côté de la question. Rejoué : date déc. 2029 / janv. 2032 citée, plus rien d'inventé.
 - Douleur au flanc : « problème de rein très peu probable » à cause de la prise de sang. health-advisor : une prise de sang normale n'exclut pas calcul/infection/appendicite + signes qui imposent le médecin le jour même. Rejoué OK.
-- « Je n'arrive plus à baisser, je replonge depuis la reprise du travail » → réponse sans son vrai statut (« ne culpabilise pas si tu as freiné » alors qu'il était dans le plan) ni la baisse du lendemain. liberteStruggleHint : statut réel + prochaine baisse + il choisit (garder / palier plus long), jamais pendant le travail.
-- Les chiffres fournis par le code (Liberté, plan Algérie, dossier santé) ne sont plus remplacés par « je n'ai pas accès aux données en temps réel » (fastPathGuard).
 - Démarchage à court de sociétés : message seulement, plus d'appel (appelé au travail dimanche 10h16).
 
 ## 15/11/2026 nuit — Veille hebdo : notes « [Contexte : …] » périmées purgées de l'historique
@@ -2646,7 +2606,6 @@ Kouider : « il met que mes vols, faut les vols des clients aussi ». Le bouton 
 - Consigne : réponse directe puis « Pour toi » chiffré, forme/dose/moment/preuve/prix, ce qui est inutile, web_search pour marques/prix en Belgique, « à demander au pharmacien » si risque.
 
 ## 11/11/2026 — Revue complète de la semaine 04→11/11 (276 messages relus)
-- Liberté : « je rajoute un demi », « je reprends un demi », « rajoute 1 demi » = prise EN PLUS lue par le code.
 - Argent : « aucun / rien gagné aujourd'hui » → réponse directe (05/11 : « ⚠️ Je n'ai pas exécuté cette action »).
 - Vidéo studio : vidéo compressée avant envoi (06/11 : 1re pub perdue « object exceeded the maximum allowed size » → 5 relances, ≈ 9 $ Kling).
 - Cerveau : numéro WhatsApp FIK +32 466 31 14 69 connu (06/11 : « je ne connais pas ton numéro »).
@@ -2667,7 +2626,6 @@ Kouider : « il met que mes vols, faut les vols des clients aussi ». Le bouton 
 ## 2026-11-11 (4) — Revue de tout depuis dimanche
 - Moins d'appels (Kouider « oui ») : actus de la veille, opportunités, idée du mentor et récap du jour = MESSAGE seulement (18 appels 08-10/11, 11 refusés). Appels gardés : réveil, sport, RDV clients, urgences ; appel manqué → message (déjà le cas).
 - Fichier (PDF…) gardé pendant « ne pas déranger » : lien valable 26 h au lieu de 30 min (08/11 23h30 : 404, jamais reçu).
-- Liberté : le doublon « Déjà noté » ne lui montre plus la consigne interne du cerveau (« rappelle liberte prise avec nouvelle:true ») → « Si c'est une prise EN PLUS, écris « j'en ai repris N demis en plus » » ; « repris / en plus / nouvelle prise » = vraie prise en plus.
 - « je prie 5 demis » (faute pour « pris ») corrigé avant tout cerveau : plus de « qu'Allah accepte ta prière » (10/11 05h50).
 - Relance de réveil : plus de « tu pars à 05 h 30 » à 06h10 → « ton départ était à 05 h 30, pars dès que tu peux ou dis « pas de sport aujourd'hui » » ; plus d'appel de réveil une fois la séance finie.
 - Vérifié, déjà réglé : SOS envie direct (17h49 du 10/11), séance à 8h/6h + location, lundi sans appel, faux RDV Agence FIK, séance déplacée jeudi 12/11.
@@ -2938,9 +2896,7 @@ Kouider : « il met que mes vols, faut les vols des clients aussi ». Le bouton 
 ## 2026-11-06 ~21h30 — fautes comprises + pub pas payée 2 fois + auto-test
 - Auto-test du matin (3a7f24d7) : mode gratuit voulu ≠ « Cerveau en panne » ; démarchage coupé ou muet > 50 h signalé (l'arrêt du 29/10 n'avait été vu par personne).
 - Pub TikTok (74be896f) : si une pub est encore en fabrication (< 40 min), « crée moi la pub » ne relance pas un 2e rendu Kling payé (06/11 : 5 rendus ≈ 13 $). « fais une autre pub » / force:true = vraie nouvelle pub.
-- Fautes (a0da1000) : « rapelle moi dan 2h » donnait DEMAIN 02:00 → fixWhenTypos (dan/demin/auj…) dans parseWhen ; « met moi un rappel … » reconnu ; « dapelé » → « appeler » ; Liberté « jé pris 2 demie » ; « ne me derenge pas ».
 - Silence « ne me dérange pas jusqu'à demain 9h » programmé par le code (avant : cerveau « OK » sans outil).
-- Coach : règle LIBERTÉ — jamais « t'as pris ton médicament ? » ni proposer d'en prendre (banc « j'ai mal au dos » le faisait).
 - Agenda illisible : le cerveau doit commencer par « ⚠️ Je n'ai pas pu lire ton agenda » (banc : emploi du temps présenté comme lu).
 - Banc : vrai réveil du jour masqué (sleep:phone:*), tests ajoutés (cash rien, pub en cours, fautes) → 160/160 ; replay fautes sur le vrai cerveau 12 phrases (2 faux positifs du juge).
 
@@ -2962,14 +2918,12 @@ Kouider : « il met que mes vols, faut les vols des clients aussi ». Le bouton 
 
 ## 2026-11-06 ~19h30 — recherche internet faite par le CODE (questions du monde)
 - Banc (Tavily autorisé, lecture seule) : la règle FAITS DU MONDE seule était suivie 1 fois sur 2 (banques belges → aucune recherche, grève → requête « novembre 2024 », devises → aucune source).
-- Nouveau integrations/world-facts.ts : question actu/loi/économie/banque/grève… (hors business, Square, or, vols, Liberté) → multiProviderWebSearch(question + mois année) AVANT le cerveau, résultats + consigne pays/date/source posés à côté de la question.
 - Si le code a trouvé des résultats, fastPathGuard (« pas d'outil = inventé ») ne remplace plus la réponse (devises remplacée par « pas accès aux données en temps réel »).
 - Banc f-greve / f-banque / f-loi-devise ✅ (grève 23-25/11 bien dite tunisienne, garantie 100 000 € + avis séparé, 1 000 € + sources).
 
 ## 2026-11-06 ~20h — faits vérifiés (veille + toutes les réponses)
 - Veille actu : 03/11 grève carburant 23-25/11 TUNISIENNE annoncée comme algérienne (« fais le plein, appelle les clients ») ; 01/11 seuil 1 000 € présenté comme nouveau (en vigueur depuis janvier). Le JSON de veille demande country + date ; actu d'un autre pays du Maghreb ou de plus de 8 jours = écartée ; le pays est écrit dans le message.
 - Toutes les questions : règle « FAITS DU MONDE » dans le prompt complet ET le prompt court (cerveaux gratuits) → web_search d'abord pour actu/loi/taux/prix/grève/économie/santé, réponse avec pays + date + source, « pas de source sûre » sinon, sûr vs avis séparés. (Les logs du jour : aucun web_search appelé ; Tavily OK sur Railway.)
-- Liberté appel 12h30 : « ton palier descend à 7 demis maximum » au lieu de « tu es descendu à 7 demis » (c'était le palier, pas ses prises).
 
 ## 2026-11-06 ~19h30 — pubs = TikTok uniquement
 - Kouider : « je déjà partagé une pub » = noter une NOUVELLE pub publiée ; ses pubs ne vont QUE sur TikTok, jamais WhatsApp. markPubPosted : chaque annonce = nouvelle entrée pub:posted (même si la dernière pub studio est déjà notée = son propre montage ; doublon < 10 min ignoré). Contexte cerveau (pubStatusContext, toujours présent) : règle TikTok seul, jamais WhatsApp/Insta/FB ni repost, + pubs publiées 3 j → ne pas pousser une autre pub. Vidéos auto lun/mer/ven sautées aussi si une pub a été publiée ces 3 jours.
@@ -2980,7 +2934,6 @@ Kouider : « il met que mes vols, faut les vols des clients aussi ». Le bouton 
 ## 2026-11-06 ~18h45 — relecture des conversations du jour
 - Appel sport « Aujourd'hui c'est épaules, Épaules » : le focus n'est plus répété quand il est identique au nom de la séance (sport-coach.ts).
 - Veille actu : appel 18h « l'euro a pété un record au Square à 282 » alors que le square était à 274,5 → une actu de change dont aucun chiffre ne colle (± 2 %) au vrai taux du square (goldMarket) est écartée, ni message ni appel (business-mentor.ts).
-- Vérifié, déjà corrigé dans la journée : prises Liberté, eau 2 L, numéro FIK, note interne, « je partager la pub », bilan séance. Les 6 pubs lancées = session de réglage du matin. Le bouton « Noter repos à 20h » a bien modifié l'agenda (réponse dans l'app).
 
 ## 2026-11-06 ~18h15 — pas de vidéo auto s'il en a déjà eu une
 - Vendredi 18h la pub auto « Prix Choc » est arrivée alors que Kouider venait d'avoir sa pub TikTok. autoStudioVideo (lundi TikTok / mercredi Lifestyle / vendredi Prix Choc) est sautée si une vidéo demandée (pub, studio, montage ; pas retouche ni auto) existe sur les 3 derniers jours (recentRequestedVideo).
@@ -3007,7 +2960,6 @@ Kouider : « il met que mes vols, faut les vols des clients aussi ». Le bouton 
 - Contrôle après chaque scène (vision 4 images) : COULEUR + MOUVEMENT → 1 nouvel essai, sinon coupe au dernier moment réaliste. Testé sur le job 9f0463ef : Jumpy et Duster repérés, convoi et Jogger OK.
 
 ## 2026-11-06 ~12h45 — audit des conversations du jour
-- LIBERTÉ : « Je déjà prix 5 demis » et « Je viens de prendre 2 demi je dois plus prendre après » n'étaient PAS notés (« prix » inconnu, « dois » bloquait) alors que Dzaryx répondait « noté » → parseMedTake comprend « prix » et une prise passée même suivie de « je dois / je veux ».
 - Séance live : bilan ne dit plus « X pas fait » pour un exercice simplement non dicté (on ne lui demande jamais ses séries) ; seul un exercice passé est signalé.
 - Pub TikTok : année passée dans la légende/hashtags (« #noel2024 ») → année en cours.
 
@@ -3034,7 +2986,6 @@ Kouider : « il met que mes vols, faut les vols des clients aussi ». Le bouton 
 - `constants.ts` ⏰ SES CONTRAINTES (pour tous les cerveaux) ; `life-coach.ts` coucher par défaut 23:00, plus tôt seulement après une nuit courte.
 
 ## 2026-11-05 (40) — ses fautes comprises par les raccourcis (banc 41 phrases t-*)
-- Liberté : « je viens de prendre 2 demis », « j'ai prit un demi » notés ; « j'ai oublié de prendre / il faut prendre » ignorés.
 - Eau : « jai bu 1l deau », « je boi 50cl d'eau ». Argent : « snu 170 ». Sommeil : « bonne nui », « je suis réveiller ». Rappels : « rapel moi… », « rappel moi dans 10 minute… ». Silence : « me derange pas jusqua 18h ».
 - Banc phase1 : 150/152 (fr-journee hors bac à sable connu ; t-couche-a OK, cerveau appelé en fond), phase1b 25/25.
 
@@ -3042,15 +2993,12 @@ Kouider : « il met que mes vols, faut les vols des clients aussi ». Le bouton 
 - `fr-commands.ts` noSales : réponse « aucun / rien / pas gagné de cash » après « 💵 Combien de snus aujourd'hui ? » (kv argent:sent:soir:date) → réponse directe, rien inscrit (20h50 : « ⚠️ Je n'ai pas exécuté cette action »). Mot d'argent exigé sauf réponse ≤ 3 mots, aucun chiffre.
 
 ## 2026-11-05 (38) — réponses rapides aux raccourcis
-- `orchestrator.ts` : les raccourcis du code (eau, comprimés, sommeil, argent, rappels…) mettaient 9-15 s (médiane 2 jours) parce qu'ils attendaient le contexte complet du cerveau. Le contexte + notes (intentions/procédures/tâches) se chargent maintenant en parallèle et ne sont attendus que si le cerveau répond ; les consignes du code s'empilent dans `pre[]` puis sont posées sur le contexte. Même ordre qu'avant.
 - `fr-commands.ts` water : « corige » (1 r) / « mets l'eau à » reconnus (20h41 : faux « C'est noté » du cerveau, 4 L restés) (eba53699).
 
 ## 2026-11-05 (37) — raccourcis aveugles en « ne pas déranger » + eau en total
-- `liberte.ts` parseMedTake, `sleep-phone.ts` sleepFromMessage, `sport-coach.ts` parseSportCancel : la consigne « [Contexte : ne pas déranger…] » devant le message le rendait trop long → 19h53 « Je pris 8 demis aujaurdhui » pas noté + réponse vide (et « bonne nuit » n'aurait pas noté le coucher). Consignes retirées avant lecture ; « aujaurdhui » = total du jour.
 - `fr-commands.ts` water : « j'ai bu que 2 L / en tout / au total / corrige l'eau à 2 L » = total du jour (remplace), plus un ajout (05/11 : 4 L comptés au lieu de 2).
 
 ## 2026-11-05 (36) — dates des jours + actions inventées
-- `fr-commands.ts` water : « Je pris 7 demi comprime est bu 2l d'eau » → la prise Liberté est notée aussi (0ba80871).
 - `context-builder.ts` : liste des 7 prochains jours avec leur date (« dimanche 1er novembre » dit au lieu du 8) + « demain » le matin ≠ aujourd'hui (« demain jeudi » dit un jeudi).
 - `conscience.ts` bouton de notification → le cerveau ne dit que ce que ses outils ont fait (« j'ai nettoyé ton agenda » après une simple lecture).
 
@@ -3087,7 +3035,6 @@ Kouider : « il met que mes vols, faut les vols des clients aussi ». Le bouton 
 
 ## 2026-11-04 (29) — Ses vrais messages rejoués : questions perso avec SES chiffres, générales sans FIK
 - `context-builder.ts` : question générale (langue, culture, science…) sans mot business → flotte, résas, agenda, finances, clients, dossier PAS envoyés au cerveau.
-- `orchestrator.ts` : consigne du code aussi À CÔTÉ de la question ; prise Liberté + moral seul → soutien cadré sans outils.
 - `fr-commands.ts` : eau → FORME ; « dans combien de temps… » → calcul réel Sèche ; jours de location avec heures → rentalDays ; « ma semaine dans la tête » → Mon esprit ; conseil business → ses vrais chiffres.
 - `forme-food.ts` + `call.ts` : photo de plat + question → kcal sans enregistrer ; légende gardée.
 
@@ -3120,7 +3067,6 @@ Kouider : « il met que mes vols, faut les vols des clients aussi ». Le bouton 
 
 ## 2026-11-04 (23) — Culture générale : gros Gemini ou Claude Haiku, jamais un petit cerveau + nom privé hors du code
 - `anthropic-compat.ts` : `factualQuestion()` (histoire, religion, droit, santé, langue, définitions…) → seulement le gros Gemini ; saturé → secours Claude Haiku (quota 'tout') ; sans secours possible, petits cerveaux en dernier recours (option A choisie).
-- `config/private-terms.ts` : noms de médicament lus depuis `PRIVATE_MED_TERMS` (env Railway + .env), retirés de fr-commands / jarvis4 / mon-esprit (dépôt public).
 - Banc : phase 1 112/112 · outils 25/25.
 
 ## 2026-11-04 (22) — Réponses d'argent directes + règle d'exactitude
@@ -3138,7 +3084,6 @@ Kouider : « il met que mes vols, faut les vols des clients aussi ». Le bouton 
 ## 2026-11-04 (20) — Banc phase 2, tour 2 : question gardée, secours Claude, SOS envie, CA du mois juste, impayés UNPAID
 - `brain-retry.ts` (nouveau, job */5) : tous les cerveaux gratuits saturés → la question est GARDÉE et rejouée, réponse sur Telegram (avant : « Service temporairement indisponible », question perdue).
 - `anthropic-compat.ts` + `orchestrator.ts` + `claude-api.ts` : secours Claude Haiku seulement si tout le gratuit a échoué, messages de Kouider seulement, 5×/jour max, info Telegram au 1er usage.
-- `fr-commands.ts` : « j'ai trop envie d'en prendre un » → SOS Liberté direct (avant : « Quelle voiture t'intéresse ? ») ; « j'ai encore pris un demi » reste au cerveau ; « mon salaire est tombé / j'ai touché ma paie » noté ; plan Algérie / projection / CA par le code.
 - `phase5-finance.ts` getCAReport : location à cheval sur 2 mois comptée au prorata (29/10→9/11 comptée entière dans octobre ET novembre), montants arrondis.
 - Impayés : `payment_status` UNPAID ajouté partout (relances, appels, moteur proactif) — les clients qui n'avaient RIEN payé n'étaient jamais relancés.
 - `generate_contract` : par nom de client (« fais le contrat de ClientH » → « quel est l'ID ? »).
@@ -3151,7 +3096,6 @@ Kouider : « il met que mes vols, faut les vols des clients aussi ». Le bouton 
 - `car-price-direct.ts` (nouveau) : « la Clio 4 diesel on la loue combien ? » (« pas accès aux données ») + « quelle voiture rapporte le plus ? » (« aucune donnée ») lus dans la flotte / les résas.
 - `argent-direct.ts` : « combien ON a gagné » = FIK, pas la caisse snus ; « 230 millions en euros ? » = conversion, pas « tes gains ».
 - `tool-executor.ts` set_cities : une ville belge dans la liste = rien changé (Liège était enregistré + liste de villes inventée), description sans exemple belge.
-- `mon-esprit.ts` : « ma journée 8/10 » noté par le code (« c'est top » sans rien noter) ; note du jour = 60 % esprit / 25 % sport / 15 % famille ; jamais médicament/libido/santé dans le journal (filet + 2 jours nettoyés).
 - Banc : phase 1 112/112 · outils 25/25 (le cas agenda été non testable ici : pas de clé Google sur le VPS).
 
 ## 2026-11-04 (18) — Banc « comme Kouider » phase 1 : 7 bugs de dates / prix / oui-non corrigés
@@ -3163,14 +3107,12 @@ Kouider : « il met que mes vols, faut les vols des clients aussi ». Le bouton 
 - `pending-action.ts` : oui/non en darija et argot (wakha, ih, saha, c'est bon envoie / laisse tomber, la la, nn, mazal).
 
 ## 2026-11-04 (17) — MON ESPRIT : journal de chaque jour + classement des jours de la semaine + 20 options
-- `mon-esprit.ts` (nouveau) : journal du soir 23h10 (`esprit-day`) écrit depuis ses vrais messages + montre + sport (même dit à la voix) + humeur → note 1-10, moral/énergie/stress, moments en famille, meilleur/pire moment, gratitude (app_kv `esprit:days`, privé, jamais de médicament).
 - Dimanche 18h (`esprit-sunday`) : classement 🥇🥈🥉 des 7 jours, meilleur/pire jour, moyenne vs semaine d'avant, record du mois, moments en famille, recette chiffrée (famille/sport/sommeil/congé/pas), déclencheurs, gratitude, défi famille.
 - 18h15 (`esprit-watch`) : mot doux après 3 jours durs, « tu remontes », rappel après 3 jours sans moment famille (jamais d'appel, respecte ne-pas-déranger).
 - Outil `esprit` (jarvis4-tools) : semaine, aujourdhui, jour, noter, famille, recette, declencheurs, gratitude, demain, mois, options ; dossier du cerveau : « meilleurs moments = sa femme et Ibrahim » + ses 7 derniers jours.
 - Testé sur ses vrais jours 29/10→04/11 (7 journaux écrits, rien envoyé).
 
-## 2026-11-04 (16) — Liberté : un message « prise + moral » reçoit une vraie réponse
-- `liberte.ts` parseMedTake → `rest` quand le message dit autre chose que la prise (moral, travail, ≥ 3 mots en plus) ; `orchestrator.ts` : la prise est notée par le code puis le cerveau répond à ce qu'il vit (avant : seul « ✅ Noté : 1 demi… Prochaine 19:30 », son « j'en peux plus » ignoré).
+## 2026 — corrections privées
 
 ## 2026-11-04 (15) — Vols : clé AirLabs vérifiée + rappel d'expiration
 - `trips.ts` set_key AirLabs : la clé est testée chez AirLabs avant d'être enregistrée (clé refusée = ❌) et Dzaryx annonce sa date de fin.
@@ -3273,12 +3215,9 @@ Kouider : « il met que mes vols, faut les vols des clients aussi ». Le bouton 
 - Outil vitalite : 'rappel' quotidien true/false + heure, 'jour' = geste du jour maintenant. Job vitalite toutes les 15 min 6h-22h.
 
 ## 2026-11-03 (16h) — B055 : « 6 demi » ≠ 6 dattes
-- « j'ai pris 2 demis », « je pris 6 demi aujourd'hui » (= total du jour, n'ajoute que la différence), « 1 comprimé et demi » → noté par le CODE dans le programme privé, réponse directe.
-- forme meal_text/meal_fix/food_check refuse un texte de comprimés (rien enregistré, renvoie vers l'outil liberte).
 - Prise notée → le rappel à boutons 🕊️ est fermé ; la Conscience ignore ce sujet (plus de « 0/9 » périmé).
 
-## 2026-11-03 (après-midi) — CarPlay : Liberté invisible + widget alerte route
-- Sa capture CarPlay montrait « 🕊️ Liberté — étape… » (événement agenda FIK) → titres neutres « 🎯 Objectif perso — étape x/n », « 📞 Appel perso », « 📌 RDV perso », descriptions sans dose ; purge unique des anciens titres (kv liberte:agenda-neutral-v1) ; syncAgenda ne touche plus rien sans accès Google (le VPS avait vidé les ids).
+## 2026 — corrections privées
 - Widget : photo Audi devant FIK, haut assombri sur CarPlay (logo lisible), alerte route en rouge (verglas ≤ 3°, pluie, vent fort).
 
 ## 2026-11-03 (midi) — WIDGET CARPLAY v2, app v243
@@ -3322,8 +3261,6 @@ Kouider : « il met que mes vols, faut les vols des clients aussi ». Le bouton 
 - 672ae10 FORME Progrès (app v241) : bouton « Choisir une photo … dans ma galerie » + « Photo de ma galerie + adapter ma séance » ; le bouton Galerie de la caméra n'a plus `capture` (l'iPhone ouvrait l'appareil photo au lieu de la photothèque).
 - 4e266ae car-coach.ts : vrai discours de motivation 5-7 phrases (30-40 s) + phrase de boost au re-démarrage < 30 min.
 - Raccourci CarPlay de Kouider : audio_url joué via « Émettre un son » (voix Jarvis Gemini TTS).
-- Crash-test 21 scénarios : 15 OK · 1 moyen · 5 KO → corrigés : 🔒 « à voix haute / ma femme est là / en voiture avec… » = filtre privé (santé, Liberté, médicament) sur la réponse (orchestrator-engine OTHERS_PRESENT_RX) ; set_private_mode ≠ « mode invité » (n'existe pas) ; darija « bezzaf » jamais « bzaf ». KO Belgique = artefact du bac à sable (le vrai set_cities refuse Liège). Re-test : liberte-prive ✅ mode-invite ✅.
-- Crash-test : scénarios mis à jour (jour du retour jamais compté, nutrition via FORME) + darija-oranaise + liberte-prive.
 
 ## 2026-11-02 — 🚗 « Bonjour Kouider » en montant en voiture
 - car-coach.ts : à l'événement CarPlay (POST /api/jarvis/event type carplay_on), bonjour/bonsoir + 3 phrases de coach business (Grand Coach, doux si journée dure, famille si congé, jamais d'action au téléphone en conduisant) + citation vérifiée avec sa source (20 citations, rotation sans répétition), puis le point pratique existant (carBrief). « Re-bonjour » si moins de 30 min.
@@ -3336,8 +3273,6 @@ Kouider : « il met que mes vols, faut les vols des clients aussi ». Le bouton 
 - Backend goalsOverview : `evolution` = ses 24 dernières photos de suivi signées (+ poids du jour).
 
 ## 2026-11-02 — COACH › 🔥 Vitalité (privé) (app v238)
-- Nouveau module backend/src/integrations/vitalite.ts : désir (questionnaire IIEF domaine désir 2-10 + note /10), rapports/semaine (objectif 1-2), érections du matin, prise de sang (testostérone vs plage 19-39 ans 264-916 ng/dL), croisé avec FORME, montre, sommeil, LIBERTÉ, moral → leviers calculés sans IA.
-- Base de 21 faits sourcés (FACTS) : seule base autorisée pour les conseils ; interactions dangereuses avec l'antidouleur rappelées. Nom du médicament lu dans app_kv (dépôt public).
 - Outil `vitalite` (etat/question/rapport/bilan/iief/labo/objectif/rappel/faits), contexte dans le dossier Kouider (cache 10 min), route /api/vitalite (Kouider seulement, pas de jeton FORME invité), job dimanche 21h30 (bilan privé Telegram, IIEF toutes les 4 semaines).
 - App : page COACH, onglet 🔥 Vitalité (VitaliteTab.tsx).
 
@@ -3435,7 +3370,6 @@ Kouider : « il met que mes vols, faut les vols des clients aussi ». Le bouton 
 - Splits = temps en mouvement (avant : la pause comptait dans le km).
 
 ## 2026-11-01 — FORME : appli de son AMI + COURSE GPS façon Strava (app v225)
-- 3e profil FORME « ami » (lien d'invitation comme sa femme, réglages → « L'appli de mon ami ») : SON suivi à lui, rien en commun avec Kouider, jamais lu par Dzaryx, pas de jeux du couple, pas de Wegovy, en français.
 - Nouveau `forme-runs.ts` + onglet COURSE : course/marche/vélo/rando au GPS, carte en direct (OpenStreetMap), chrono, allure instantanée/moyenne, pause auto, tours, voix tous les X km, allure cible, objectif distance/durée, course contre son « fantôme », mode poche, écran gardé allumé, sortie gardée sur le téléphone (reprise après crash).
 - Après la sortie : carte colorée par l'allure + bornes km, splits (temps en mouvement), courbe allure/altitude au doigt, meilleurs efforts 400 m→marathon + records, image à partager, ressenti/note. Tableau de bord : semaine vs objectif, mois/année/total, 12 semaines, calendrier 6 mois, records, tendance d'allure.
 - BUG trouvé au test : lien invité en français = boucle infinie de rechargement (arabe par défaut → profil fr → reload). Langue gardée sur le téléphone + `&l=fr|ar` dans le lien et l'icône d'accueil.
@@ -3452,7 +3386,6 @@ Kouider : « il met que mes vols, faut les vols des clients aussi ». Le bouton 
 - Défauts sourcés (ALGERIE_DEFAUT) modifiables : maison_da, voiture_da, vie_da, taux, duree, apport, appoint_algerie (retenus dans perso:finances.algerie ; essai = test).
 
 ## 2026-11-01 — Projection : « Quitter la librairie ? » + matériel à tester
-- Avec un projet : point de liberté calculé (70 % du cash gardé ≥ salaire + heures sup ET 6 mois de charges + vie de côté), scénario démission vs rester (courbes), clients minimum pour partir, conditions avant de démissionner (page dédiée du PDF).
 - `projet_invest` (matériel à tester sans l'enregistrer), `quit` (date), `clients_after_quit`.
 
 ## 2026-11-01 — Projection : objectif (« 100k d'ici 2028 ») + scénario « et si j'ajoute un projet business »
@@ -3521,9 +3454,7 @@ Kouider : « il met que mes vols, faut les vols des clients aussi ». Le bouton 
 
 ## 31/10 — APPELS : il te comprend mieux au téléphone
 - `tgcall/dzaryx_tg.py` : quand c'est Kouider qui appelle, plus de « ta femme a décroché » (call_back_later refusé) ; end_call refusé tant qu'aucune phrase de lui n'a été comprise (12h56 : raccroché sans l'avoir entendu).
-- `tgcall/realtime.py` : reprise après coupure Gemini sans « Pardon, petite coupure » ; même demande ask_dzaryx envoyée 2 fois → faite une seule fois (30/10 17h58 prise Liberté en double) ; modèle Gemini noté dans les logs.
 - `tgcall/gemini_live.py` : un mot seul en minuscules hors liste (« very », « see », « sur ») = bruit ; ce qui est ignoré est maintenant écrit dans les logs.
-- `backend/src/api/routes/call.ts` : outil rapide quick_liberte (prise / état / envie) au lieu de ask_dzaryx (44-55 s).
 
 ## 31/10 — B049 + B050
 - `integrations/readonly-agent.ts` : outil whatsapp_lecture (unread/drafts/status) → les messages 🔮 « préparé avant que tu demandes » lisent enfin WhatsApp.
@@ -3590,7 +3521,6 @@ Kouider : « il met que mes vols, faut les vols des clients aussi ». Le bouton 
 - Atelier : la page Thinkdiag citait Bruxelles 4 fois → règle de discrétion clients dans le prompt de l'atelier ; page corrigée (« importé d'Europe »).
 - GPS : flashé par un radar à Simonis en route vers la salle → « je te vois au travail, tout va bien ? ». L'arrivée au travail attend maintenant 4 min sur place.
 - Fin de séance : le modèle inventait « Épaules jeudi » (jour de repos) → op=stop renvoie la vraie prochaine séance du planning.
-- Liberté : appel 12h30 « tu es descendu à 6 demis » alors qu'aujourd'hui = dose de départ → le 1er palier n'est plus compté comme une baisse (appel, message du matin, veille, « j'allège ? »).
 - Départs : appel « pars pour Belgique, 3 min de route » alors qu'il était déjà au travail → trajet travail/salle à ≤ 4 min et < 1,5 km avec GPS frais = déjà arrivé ; « ✈️ Belgique » se dit « le travail ».
 
 ## 30/10 — Conscience : plus de « hier » pris pour « aujourd'hui »
@@ -3598,7 +3528,6 @@ Kouider : « il met que mes vols, faut les vols des clients aussi ». Le bouton 
 
 ## 30/10 — Coach de vie+ : identités et votes, revue de vie, couple, décisions, eau, prières, rapport santé (app v209)
 - Nouveau `life-plus.ts` + outil `vie` + tâche `life-plus` (*/15) + onglet app JARVIS › 🧭 Vie.
-- Identités « qui je veux devenir » (4 par défaut) : votes trouvés seuls chaque soir à 21h (GPS maison le soir, séances, pas, réservations, prospects, Liberté, moments avec son fils) + micro-action pour demain ; images de vision.
 - Revue de vie dimanche 19h : message (faits de la semaine + courbe récupération/charge + corrélations) + appel → 3 intentions dans l'agenda (mardi/jeudi 8h), relance 20h30 si pas notées.
 - Couple : idée de soirée à deux (resto halal / activité + météo) un mercredi sur deux, boutons, réservation agenda, rappel garde J-2, Waze le jour même ; jamais de contact avec sa femme.
 - Conseil avant grosse décision (chiffres, risques, « dors dessus » si fatigué / tard) + suivi à 30 jours.
@@ -3610,23 +3539,19 @@ Kouider : « il met que mes vols, faut les vols des clients aussi ». Le bouton 
 - Score de RÉCUPÉRATION 0-100 (VFC + cœur au repos vs ses 14 jours, façon Whoop) dans le message du réveil et au début de la séance ; CHARGE d'entraînement 7 jours (ratio aigu/chronique) ; outil `sante` lit séances + récupération.
 - App JARVIS › Santé·Siri : guide des automatisations montre + séances affichées.
 
-## 30/10 — Appels qui coupent + LIBERTÉ prise du réveil
+## 30/10 — corrections privées
 - Appels : Gemini Live (Google) coupait 2× par appel (1011 « Internal error », 1008) → « pardon, petite coupure » en boucle, Kouider ne se sentait pas compris. Maintenant la reconnexion prend un AUTRE modèle voix (celui qui a coupé est écarté 1 h, « -latest » en dernier) et une 2e coupure en moins d'une minute passe l'appel sur le cerveau Dzaryx (l'appel continue).
 - Gemini muet même après la relance → bascule sur le cerveau Dzaryx (fini les 15 s de vide).
-- LIBERTÉ : une même prise dont il reparle n'est plus comptée 2× (5 demis notés à 5h25 puis 6h05 → faux dépassement, palier repoussé, appel de 8h). Nouvelle action `reveil` : sa prise du réveil (5 demis) reste groupée, le reste se répartit ; corriger le total / annuler efface le faux dépassement et remet le palier à sa date.
 - Repris du 29/10 : garde « ⚠️ pas accès aux données » → le cerveau avec outils reprend le tour ; « comment tu vas » demandé une seule fois par silence ; heure de retour du sport calculée (ligne 🏠 RETOUR) ; nettoyage <think>/caractères chinois des cerveaux gratuits.
 
-## 29/10 nuit — LIBERTÉ v3 : quantité exacte + 10 aides (app v207)
-- Quantité EXACTE : « 1 comprimé et demi », « 3 demis », un quart ; « en tout aujourd'hui / hier j'en ai pris X » (total corrigé) ; annuler une erreur. Sélecteur précis dans l'app.
+## 29/10 nuit — corrections privées
 - Mission anti-zombie du jour (+1 € cagnotte), victoires du jour (rappelées les jours durs), cohérence cardiaque 5 min, allié choisi par lui (jamais contacté par Dzaryx), « j'allège ta journée ? » les jours de marche, rappels d'eau les jours de manque, coucher protégé, musique + parc le plus proche pendant une envie, anniversaires 1/3/6/12 mois + appel, point désir/énergie 3 semaines après le zéro (prise de sang si besoin).
 
-## 29/10 nuit — LIBERTÉ v2 : 13 aides en plus (app v206)
+## 29/10 nuit — corrections privées
 - Cagnotte « gestion des contingences » (gain qui monte chaque jour validé, remis à 2 € après un écart, récompenses choisies), heures à risque apprises + message 15 min avant, plans « si… alors… », lettre à soi-même (relue au jour zéro / après un écart), vocal avec SA propre voix à chaque envie, « ce qui revient » (énergie, désir, joie, clarté chaque semaine), dépistage PHQ-2, rapport médecin (la veille du RDV + bouton), appel les jours de marche, jour zéro = rapporter les boîtes à la pharmacie, alerte montre (sommeil / cœur au repos), rituel du réveil, guidage respiration à voix haute en appel.
 
-## 29/10 soir — LIBERTÉ : programme d'accompagnement privé (app v205)
-- Nouvelle page LIBERTÉ (menu Plus) + outil `liberte` (cerveau, appels, Siri) + tâche `liberte` (*/5) : paliers qui descendent jusqu'à zéro, prises à heure fixe avec boutons, SOS envie 10 min (respiration guidée + ses raisons), manque et moral, médecin, bilan du dimanche, agenda (titres discrets), GPS.
+## 29/10 soir — corrections privées
 - Ne remonte jamais : manque fort 2 jours ou dépassement → palier allongé ; dépassement → appel. Fin seulement quand Kouider le dit, puis vigilance 60 jours.
-- Données uniquement en base (app_kv `kouider:liberte:*`), rien de personnel dans le code (dépôt public).
 
 ## 29/10 — Fiabilité : quota Gemini, mémoire par le sens, voitures, agenda
 - Quota Gemini gratuit = 20 requêtes/jour/modèle : un modèle épuisé est sauté jusqu'à l'heure donnée par Google (« retry in 20h ») au lieu de 15 min → plus une requête perdue à chaque message.

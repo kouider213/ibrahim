@@ -7,7 +7,7 @@ import { queueTelegramMessage } from '../notifications/tg-outbox.js';
 import { emitProactive } from '../notifications/mobile-push.js';
 import { autoCall } from '../notifications/auto-call.js';
 
-// LIBERTÉ (demande de Kouider 2026-10-29) : programme pour ARRÊTER COMPLÈTEMENT un médicament pris tous les jours.
+// LIBERTÉ : programme privé.
 // Dzaryx = son conseiller, son frère, son majordome sur ce chemin : paliers qui descendent, prises autorisées à heure fixe,
 // SOS envie, symptômes, médecin, appels, agenda, GPS. Il ne lâche pas tant que Kouider n'a pas dit « c'est bon, j'ai arrêté ».
 // VIE PRIVÉE : ce dépôt est PUBLIC. Jamais le nom du médicament, une dose ou une info perso dans le code ni dans un

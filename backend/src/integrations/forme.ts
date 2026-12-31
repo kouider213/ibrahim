@@ -142,7 +142,7 @@ export const LANG_RULE = (l: Lang) => l === 'ar'
 export async function getFormeProfile(uid: Uid = 'kouider'): Promise<FormeProfile> {
   const p = await readJson<Partial<FormeProfile>>(PK(uid), {});
   const d = DEFAULTS[uid];
-  // Son AMI ne doit JAMAIS voir de traitement (Kouider 01/11 : « il ne doit jamais savoir que je prends Wegovy ») → toujours coupé
+  // Profil « ami » : aucune donnée de traitement, toujours coupé
   if (uid === 'ami') return { ...d, ...p, wegovy: { ...d.wegovy, on: false, dose: '', doses: [] }, notif: { ...d.notif, ...(p.notif ?? {}), injection: false } };
   return { ...d, ...p, wegovy: { ...d.wegovy, ...(p.wegovy ?? {}) }, notif: { ...d.notif, ...(p.notif ?? {}) } };
 }

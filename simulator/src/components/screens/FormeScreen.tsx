@@ -1,7 +1,7 @@
 import { createPortal } from 'react-dom';
 import { useEffect, useRef } from 'react';
 
-// FORME (remplace l'ancien COACH, Kouider 25/10) : l'appli sport + nutrition halal + Wegovy + photos avant/après.
+// FORME (remplace l'ancien COACH, Kouider 25/10) : l'appli sport + nutrition.
 // C'est une page à part (forme/index.html, aussi installable seule sur l'écran d'accueil) ouverte ici en plein écran :
 // même origine → même session, rien à reconnecter. Sortie = flèche ← en haut (message « forme:exit »).
 export default function FormeScreen({ onExit }: { onExit: () => void }) {
