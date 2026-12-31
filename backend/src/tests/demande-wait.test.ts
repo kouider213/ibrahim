@@ -1,6 +1,6 @@
 // Aucun client oublié : qui attend, dates écrites, discussions ratées (données inventées)
 import assert from 'node:assert/strict';
-import { waitOf, askedDates } from '../integrations/demande-wait.js';
+import { waitOf, askedDates, datesOver } from '../integrations/demande-wait.js';
 import { toCatch, answeredByPhone, type SweepRow } from '../integrations/wa-sweep.js';
 const now = Date.parse('2030-01-20T12:00:00Z'), iso = (h: number) => new Date(now - h * 3600_000).toISOString();
 const auto = (t: string) => t.startsWith('ACCUEIL');
@@ -10,6 +10,14 @@ assert.equal(waitOf({ status: 'contacté', text: 'merci à demain', replied_at: 
 assert.equal(waitOf({ status: 'contacté', text: 'merci à demain', replied_at: iso(5), updated_at: iso(3) }, { at: now - 5 * 3600_000, text: 'Nous sommes complets.' }, now), null);
 assert.equal(waitOf({ status: 'perdu', text: 'x', replied_at: iso(5), updated_at: iso(3) }), null);
 for (const [t, want] of [['séjour du 12 au 19 janvier 2027 ?', '12 au 19 janvier 2027'], ['14/01 au 18/01', '14/01 au 18/01'], ['du 7 au 15', '7 au 15'], ['1 janvier au 29 janvier', '1 janvier au 29 janvier'], ['J\'ai 25-30 ans', ''], ['06 12 34 56 78', ''], ['de 25 à 55 € par jour', ''], ['', '']] as const) assert.equal(askedDates(t), want, t);
+// dates passées : classée ; au moindre doute, elle reste
+const over = (text: string, said: string, day: string, up = said) => datesOver({ text, created_at: `${said}T10:00:00Z`, updated_at: `${up}T10:00:00Z` }, Date.parse(`${day}T12:00:00Z`));
+for (const [t, said, day, want] of [
+  ['une clio du 21/12 au 28/12', '2030-12-18', '2030-12-31', true], ['une clio du 21/12 au 28/12', '2030-12-18', '2030-12-29', false], ['du 28 décembre au 4 janvier', '2030-12-18', '2031-01-03', false], ['du 28 décembre au 4 janvier', '2030-12-18', '2031-01-07', true],
+  ['du 29 décembre au 2', '2030-12-18', '2031-01-01', false], ['du 29 décembre au 2', '2030-12-18', '2031-01-05', true], ['du 12 au 19 janvier 2031', '2030-12-30', '2030-12-31', false], ['du 7 au 15', '2030-12-05', '2030-12-31', false],
+  ['du 21/12 au 28/12\nsinon du 3 au 9 février', '2030-12-18', '2030-12-31', false], ['du 5 au 12 mars', '2030-12-18', '2030-12-31', false], ['je veux une voiture', '2030-12-01', '2030-12-31', false], ['du 45/12 au 28/12', '2030-12-18', '2030-12-31', false], ['', '2030-12-18', '2030-12-31', false],
+] as const) assert.equal(over(t, said, day), want, `${t} @${day}`);
+assert.equal(over('du 21/12 au 28/12\nbonjour ?', '2030-12-18', '2030-12-31', '2030-12-30'), false, 'il a réécrit après');
 const row = (o: Partial<SweepRow>): SweepRow => ({ name: '+33 6 00 00 00 01', number: '33600000001', t: (now - 26 * 3600_000) / 1000, arch: false, me: false, type: 'chat', body: 'Bonjour', unread: 0, ...o });
 const c = (r: SweepRow, known: Parameters<typeof toCatch>[1] = []) => toCatch([r], known, auto, now).length;
 assert.equal(c(row({})), 1, 'hier, jamais vu');

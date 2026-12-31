@@ -1,3 +1,7 @@
+## 31/12/2026 (11) — Demandes dont les dates sont passées : classées toutes seules
+- **`datesOver`** (`demande-wait.ts`) : dernier jour demandé passé et rien réécrit depuis = « sans suite », WhatsApp et TikTok. Mois absent, date illisible ou autre date à venir : la demande reste visible.
+- **Tests** : `demande-wait`.
+
 ## 31/12/2026 (10) — Panne dite avec d'autres mots, objet oublié, prolongation
 - **Panne** : « elle démarre plus », batterie à plat, voyant allumé, pneu à plat… (français, anglais, espagnol, darija, arabe) = urgence, réponse à valider + alerte. Avant : « c'est pour louer, acheter ou importer ? ».
 - **Objet oublié dans la voiture** : on demande le nom et la voiture ; Kouider reçoit 🧳.

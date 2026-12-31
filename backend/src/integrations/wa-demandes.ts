@@ -1,6 +1,7 @@
 // 24/11 Kouider : « les demandes WhatsApp vont dans les DEMANDES aussi » (avant : seulement celles du site).
 // Une fiche par discussion WhatsApp tant qu'elle est ouverte ; un nouveau message du même client met la fiche à jour.
 // Stockage : app_kv (clé wa:demandes ; tt:demandes pour TikTok, 24/11), pas de table Supabase à créer.
+import { datesOver } from './demande-wait.js';
 import { minAgeAny } from './rental-rules.js';
 import { isGoodbye } from './client-signals.js';
 import { kvGet, kvSet } from './app-store.js';
@@ -184,7 +185,7 @@ export function archiveStale(days = 30): Promise<number> {
     for (const ch of ['whatsapp', 'tiktok'] as Channel[]) {
       const list = await all(ch);
       let changed = false;
-      for (const d of list) if (!WA_CLOSED.has(d.status) && Date.now() - Date.parse(d.updated_at) > (d.status === 'nouveau' ? 60 : days) * 86_400_000)   /* 31/12 : jamais répondu = reste visible 60 jours */ { d.status = 'sans suite'; changed = true; n++; }
+      for (const d of list) if (!WA_CLOSED.has(d.status) && (datesOver(d) || Date.now() - Date.parse(d.updated_at) > (d.status === 'nouveau' ? 60 : days) * 86_400_000))   /* 31/12 : jamais répondu = reste visible 60 jours */ { d.status = 'sans suite'; changed = true; n++; }
       if (changed) await save(list, ch);
     }
     return n;
