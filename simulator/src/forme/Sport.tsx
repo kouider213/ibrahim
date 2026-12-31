@@ -1,5 +1,7 @@
 import { IllCard } from './Ill.tsx';
 import { OptionsCard, ReplaceSheet, optsOf } from './Options.tsx';
+import { PaceBar } from './Pace.tsx';
+import { postpone, type Cut } from './pace.ts';
 import { RamadanCard } from './Ramadan.tsx';
 import { ymdBxl } from '../services/today.ts';
 import { Retry, calm, dec } from './ui.tsx';
@@ -431,6 +433,15 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
     setExs(e => e.filter(y => y.id !== ex.id)); setRows(r => { const n = { ...r }; delete n[ex.id]; return n; });
     setI(j => Math.max(0, Math.min(j, exs.length - 2)));
   };
+  // 01/01 : en retard → séries / exercices de fin enlevés après son accord ; machine prise → l'exercice passe après le suivant
+  const applyCuts = (cuts: Cut[]) => {
+    const to = new Map(cuts.map(c => [c.id, c.to])), next = exs.filter(e => to.get(e.id) !== 0);
+    setExs(next); setI(Math.max(0, next.findIndex(e => e.id === ex?.id)));
+    setRows(r => Object.fromEntries(Object.entries(r).filter(([id]) => to.get(id) !== 0).map(([id, l]) => { let n = 0; return [id, to.has(id) ? l.filter(x => x.t === 'w' || ++n <= to.get(id)!) : l]; })));
+    setFlash('Séance raccourcie'); setTimeout(() => setFlash(null), 2200);
+  };
+  const later = ex && !isWarmEx(ex) ? postpone(exs, ss, ex.id) : null;
+  const doLater = () => { if (!later || !ex) return; vibrate(15); setRest(null); setI(Math.max(0, later.findIndex((e, k) => e.id !== exs[k]?.id))); setExs(later); setFlash(`${ex.name} : juste après`); setTimeout(() => setFlash(null), 2200); };
   // 02/12 Kouider : les abdos / biceps ajoutés en fin de séance sont OPTIONNELS → 1 tap, sans confirmation, rien compté comme raté
   const skipOptional = () => {
     if (!ex) return;
@@ -595,6 +606,7 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
           <div style={{ flex: 1, minWidth: 0, fontSize: 13 }}><div style={{ fontWeight: 700 }}>{warm ? (now < warm ? `Échauffement : ${fmtTime(Math.round((warm - now) / 1000))}` : `Échauffement fini · +${fmtTime(Math.round((now - warm) / 1000))}`) : warmDone ? `✅ Échauffement noté : ${warmDone} min` : `Échauffement général ${warmMin} min`}</div><div style={{ color: F.muted, lineHeight: 1.3 }}>{s.warmup || 'Vélo ou rameur léger, rotations des épaules et des hanches'}</div></div>
           <button onClick={() => { if (warm) stopWarm(); else { warmAt.current = Date.now(); warmSaid.current = false; setWarm(Date.now() + warmMin * 60_000); speak(`Échauffement ${warmMin} minutes. ${s.warmup || ''}`); } }} style={{ ...btn, padding: '8px 12px', fontSize: 13, boxShadow: 'none' }}>{warm ? (now < warm ? 'Stop' : '✓ Fini') : warmDone ? '▶ Encore' : '▶ Lancer'}</button>
         </div>}
+        {kind === 'coach' && ex && <PaceBar s={s} start={start.current} now={now} exs={exs} rows={rows} ss={ss} current={ex.id} onCut={applyCuts} />}
         {!ex ? (
           <div style={{ padding: '30px 20px', textAlign: 'center' }}>
             <div style={{ fontSize: 44 }}>🏋️</div>
@@ -618,8 +630,8 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
                   </div>
                   <button onClick={() => setHow(true)} aria-label="Comment faire" style={{ width: 40, height: 40, borderRadius: 20, border: `1px solid ${F.line}`, background: 'var(--f-card)', cursor: 'pointer', fontWeight: 700, color: F.accent, flexShrink: 0 }}>i</button>
                 </div>
-                {(ss[ex.id] && exs[i + 1]) ? <div style={{ fontSize: 13, fontWeight: 700, marginTop: 6, color: F.accent }}><Ico e="🔗" />Superset avec « {exs[i + 1]!.name} » : 1 série ici → direct l'autre, puis repos</div>
-                  : (exs[i - 1] && ss[exs[i - 1]!.id]) ? <div style={{ fontSize: 13, fontWeight: 700, marginTop: 6, color: F.accent }}><Ico e="🔗" />Superset avec « {exs[i - 1]!.name} » : après ta série, repos puis retour dessus</div> : null}
+                {(ss[ex.id] && exs[i + 1]) ? <div style={{ fontSize: 13, fontWeight: 700, marginTop: 6, color: F.accent }}><Ico e="🔗" />Enchaîné avec « {exs[i + 1]!.name} » : 1 série ici → direct l'autre, puis repos</div>
+                  : (exs[i - 1] && ss[exs[i - 1]!.id]) ? <div style={{ fontSize: 13, fontWeight: 700, marginTop: 6, color: F.accent }}><Ico e="🔗" />Enchaîné avec « {exs[i - 1]!.name} » : après ta série, repos puis retour dessus</div> : null}
                 {ex.tip && <div style={{ fontSize: 13.5, color: F.muted, marginTop: 6, lineHeight: 1.4 }}>💡 {ex.tip}</div>}
                 {ex.suggestion.up && <div style={{ fontSize: 13, fontWeight: 600, marginTop: 6, color: F.green }}>↑ On monte à {String(ex.suggestion.kg).replace('.', ',')} kg aujourd'hui</div>}
                 {ex.suggestion.goal && <div style={{ fontSize: 13, fontWeight: 700, marginTop: 6, padding: '8px 10px', borderRadius: 10, background: 'color-mix(in srgb, #e09a12 14%, var(--f-card))', lineHeight: 1.35 }}><Ico e="🎯" />{ex.suggestion.goal}</div>}
@@ -629,7 +641,8 @@ function Player({ s, onClose, onFinished, save: saveFn, prs = {}, kind = 'coach'
                   {!isCardioEx(ex) && !bw && <button onClick={warmup} style={tool}><Ico e="🔥" />Échauffement</button>}
                   {!isCardioEx(ex) && !bw && <button onClick={() => setPlates(true)} style={tool}><Ico e="🧮" />Disques</button>}
                   <button onClick={() => isCardioEx(ex) ? setCardioPick(true) : setPicker('swap')} style={tool}><Ico e="🔁" />Remplacer</button>
-                  {!isCardioEx(ex) && exs[i + 1] && !isCardioEx(exs[i + 1]!) && <button onClick={() => { vibrate(15); setSs(x => ({ ...x, [ex.id]: !x[ex.id] })); }} aria-label="Superset avec l'exercice suivant" style={{ ...tool, padding: '9px 11px', background: ss[ex.id] ? F.accent : F.bg, color: ss[ex.id] ? '#fff' : F.ink }}><Ico e="🔗" />Superset</button>}
+                  {later && <button onClick={doLater} style={tool}><Ico e="⏭️" />Machine prise</button>}
+                  {!isCardioEx(ex) && exs[i + 1] && !isCardioEx(exs[i + 1]!) && <button onClick={() => { vibrate(15); setSs(x => ({ ...x, [ex.id]: !x[ex.id] })); }} aria-label="Enchaîner avec l'exercice suivant" style={{ ...tool, padding: '9px 11px', background: ss[ex.id] ? F.accent : F.bg, color: ss[ex.id] ? '#fff' : F.ink }}><Ico e="🔗" />Enchaîner</button>}
                   <button onClick={removeEx} aria-label="Retirer cet exercice" style={{ ...tool, padding: '9px 11px' }}><Ico e="🗑️" />Retirer</button>
                 </div>
               </div>

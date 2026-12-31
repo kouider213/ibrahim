@@ -1,0 +1,23 @@
+// npx tsx src/forme/pace.test.ts
+import { deadline, groups, minutesLeft, paceFactor, postpone, shortenPlan, type PaceEx, type PaceRow } from './pace.ts';
+const ok = (c: boolean, m: string) => { if (!c) throw new Error(m); };
+const E = (id: string, rest: number, x: Partial<PaceEx> = {}): PaceEx => ({ id, name: id, muscle: 'dos', sets: 3, reps: '8', rest, ...x });
+const exs = [E('a', 60), E('b', 60), E('c', 60), E('d', 0), E('e', 60), E('f', 60), E('opt', 60, { optional: true })], ss = { d: true };
+const fresh = (): Record<string, PaceRow[]> => Object.fromEntries(exs.map(e => [e.id, [0, 1, 2].map(() => ({ done: false, t: 'n' }))]));
+const near = (a: number, b: number) => Math.abs(a - b) < 0.01;
+let r = fresh();
+ok(near(minutesLeft(exs, r, ss), 5 * 3 * 1.9 + 3 * 0.9), 'temps restant, sans l’optionnel');
+ok(paceFactor(exs, r, ss) === 1, 'pas de rythme sans série');
+[...r.a!, ...r.b!].forEach((x, k) => { x.done = true; x.at = k * 1.9 * 1.3 * 60_000; });
+ok(near(paceFactor(exs, r, ss), 1.3), '30 % plus lent');
+r.b!.forEach(x => { x.at! += 20 * 60_000; }); ok(near(paceFactor(exs, r, ss), 1.3), 'une longue coupure ne compte pas');
+r = fresh();
+const p = shortenPlan(exs, r, ss, 'a', 1.5); ok(p.cuts.length === 1 && p.cuts[0]!.id === 'f' && p.cuts[0]!.to === 2, 'une série de moins à la fin d’abord');
+const q = shortenPlan(exs, r, ss, 'a', 99); ok(q.cuts.map(c => c.id).join() === 'd,e,f' && q.cuts.every(c => c.to === 0), 'jamais les 3 premiers, la paire part ensemble'); ok(near(q.saved, 3 * 1.9 * 2 + 3 * 0.9), 'gain exact');
+r.e![0]!.done = true; ok(!shortenPlan(exs, r, ss, 'a', 99).cuts.some(c => c.id === 'd' || c.id === 'e'), 'paire commencée gardée');
+ok(!shortenPlan(exs, fresh(), ss, 'f', 99).cuts.some(c => c.id === 'f'), 'exercice en cours gardé');
+ok(groups(exs, ss).length === 6, 'groupes');
+ok(postpone(exs, ss, 'c')!.map(e => e.id).join('') === 'abdecfopt', 'passe après la paire'); ok(postpone(exs, ss, 'e')!.map(e => e.id).join('') === 'abcfdeopt', 'la paire bouge ensemble'); ok(postpone(exs, ss, 'opt') === null, 'rien après');
+const t = Date.parse('2027-01-02T06:10:00+01:00'), end = '2027-01-02T06:55:00+01:00';
+ok(deadline({ end, minutes: 55 }, t) === Date.parse(end), 'arrivé en retard : la fin ne bouge pas'); ok(deadline({ end, minutes: 55 }, t - 86_400_000) === t - 86_400_000 + 55 * 60_000, 'autre jour : durée');
+console.log('✅ rythme de séance');

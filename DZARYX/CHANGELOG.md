@@ -1,3 +1,9 @@
+## 31/12/2026 (15) — FORME pendant la séance : heure de fin, raccourcir, machine prise (app v483)
+- **« Fin vers … »** (`pace.ts`, `Pace.tsx`) : calculée avec les séries restantes et son rythme réel (dès 5 séries), comparée à la fin du créneau.
+- **Raccourcir** (dès 3 min de retard) : montre ce qui change avant d'accepter. D'abord 2 séries au lieu de 3 en partant de la fin, puis des exercices entiers. Jamais les 3 premiers, ni un exercice commencé ; un enchaînement reste entier.
+- **Machine prise** : l'exercice passe après le suivant. « Superset » s'appelle « Enchaîner ».
+- **Tests** : `simulator/src/forme/pace.test.ts`.
+
 ## 31/12/2026 (14) — FORME : séances de 55 min, enchaînements, options de séance (app v482)
 - **55 min** : le créneau du matin finit à 06:55 (retour 06:55 → 07:15). Déplacé une seule fois dans l'agenda par Railway (`moveGymEnd`, drapeau `routine:gym55`).
 - **Enchaînements** (`link`) : deux exercices à la suite puis repos → élévations latérales dans les 4 séances, triceps en direct dans 3. Si le 2e ne rentre pas, le repos normal revient.
