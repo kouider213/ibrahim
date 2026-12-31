@@ -229,6 +229,8 @@ export function waConversationText(chat: string, msgs: WaMsg[]): string {
   let status: string;
   if (lastClient < 0) status = 'ℹ️ Aucun message du client dans ce qui est visible : seulement des messages de FIK.';
   else if (lastReply > lastClient) status = `✅ Kouider a DÉJÀ RÉPONDU au dernier message du client (message n°${lastReply + 1}, ${when(msgs[lastReply])}). Dis-le-lui.`;
+  else if (lastReply >= 0 && conversationOver(msgs.slice(lastReply + 1).filter(m => !m.me).map(m => m.text), msgs[lastReply]!.text))
+    status = `✅ DISCUSSION TERMINÉE : FIK a répondu (message n°${lastReply + 1}), le client a juste dit « ${msgs[lastClient]!.text.replace(/\s+/g, ' ').slice(0, 80)} ». Il n'attend RIEN. Dis-le à Kouider en une phrase, ne propose AUCUNE réponse.`;
   else {
     const autoAfter = msgs.slice(lastClient + 1).some(isAuto);
     status = `⏳ PAS ENCORE RÉPONDU : le dernier message du client (n°${lastClient + 1}, ${when(msgs[lastClient])}) `
@@ -418,6 +420,25 @@ export function previewMissing(preview: string, msgs: Array<{ text: string; me?:
   if (!b || /^(?:[^\p{L}\p{N}#/¿¡«"'(+-]*\s*)?(?:photos?|vid[ée]os?|audio|document|sticker|autocollant|gif|contact|localisation|position|message (?:vocal|supprim\p{L}*|manqu\p{L}*)|voice|image|album|vous avez (?:supprim\p{L}*|r[ée]agi)|ce message|en attente|\d{1,2}:\d{2}$)(?!\p{L})|r[ée]agi|reacted|en train d|^(?:.{0,30}\s)?(?:[ée]crit|enregistre|typing|recording)[.… ]*|\.(?:pdf|jpe?g|png|docx?)\b|appel (?:\p{L}+ )?manqu|missed (?:voice|video)/iu.test(p)) return false;
   return !msgs.slice(-12).some(m => { if (m.me) return false; const t = bareText(m.text); return t.includes(b) || (t.length > 5 && b.startsWith(t)); });
 }
+/** Il n'y a plus rien à répondre : que de la politesse depuis notre dernier message, et on ne lui posait pas de question. */
+export function conversationOver(since: string[], ourLast: string): boolean {
+  return since.length > 0 && !!ourLast.trim() && !/[?؟]\s*[^\p{L}\p{N}]*$/u.test(ourLast.trim()) && onlyGoodbye(since.join('\n'));
+}
+/** Les réponses de FIK absentes du journal, situées APRÈS le dernier message du client déjà noté (jamais de vieux messages datés d'aujourd'hui). */
+export function phoneReplies(msgs: Array<{ me: boolean; text: string }>, log: Array<{ dir: string; text: string }>): string[] {
+  const seen = new Set(log.map(x => `${x.dir}:${sig40(x.text)}`));
+  const end = msgs.map(m => m.me && !isAuto(m)).lastIndexOf(true);
+  const last = msgs.slice(0, Math.max(0, end)).map(m => !m.me && !!sig40(m.text) && seen.has(`in:${sig40(m.text)}`)).lastIndexOf(true);
+  if (last < 0) return [];
+  return msgs.slice(last + 1, end + 1).filter((m, i, l) => m.me && !isAuto(m) && !/^\[/.test(m.text) && sig40(m.text).length >= 2 && !seen.has(`out:${sig40(m.text)}`) && l.indexOf(m) === i).map(m => m.text);
+}
+async function notePhoneReplies(name: string, msgs: Array<{ me: boolean; text: string }>): Promise<void> {
+  const log = (JSON.parse((await kvGet('wa:convlog')) || '[]') as Array<{ chat: string; at: number; dir: string; text: string }>).filter(x => x.chat.toLowerCase() === name.toLowerCase() && Date.now() - x.at < 3 * 86_400_000);
+  const F = await import('./foresight.js');
+  const said = phoneReplies(msgs, log);
+  for (const t of said) await F.logWa(name, 'out', t);
+  if (said.length) await markDemande(name, 'contacté', ['nouveau']);
+}
 async function handleWaNew(c: WaChat): Promise<void> {
   const name = String(c.name ?? '').slice(0, 80);
   let preview = String(c.preview ?? '').slice(0, 600);
@@ -463,11 +484,23 @@ async function handleWaNew(c: WaChat): Promise<void> {
     void import('./client-memory.js').then(m => m.rememberThread('wa', name, msgs)).catch(() => {});
     void learnTyped(name, msgs).catch(() => {});
   }
+  // 31/12 : Kouider avait répondu « désolé » depuis son téléphone, le client « pas de soucis », et Dzaryx disait « il attend toujours » →
+  // ses réponses tapées au téléphone entrent dans le journal, comme celles envoyées d'ici.
+  if (!T && msgs.length) await notePhoneReplies(name, msgs).catch(err => console.warn('[wa-web] réponses du téléphone:', err instanceof Error ? err.message : err));
   // 07/12 (nouveau client : « Du 7 au 15 » puis « Et j'ai 24 permis français » jamais traités) : les nouveaux messages =
   // tout ce que le client a écrit depuis notre dernière réponse (pas seulement le nombre du badge, qui peut être 0)
   const lastMeIdx = msgs.map(m => m.me && !isAuto(m)).lastIndexOf(true);
   const sinceMe = msgs.slice(lastMeIdx + 1).filter(m => !m.me);
   const fromClient = sinceMe.length ? sinceMe : msgs.filter(m => !m.me).slice(-Math.max(1, c.unread || 1));
+  // « Pas de soucis », « merci, bonne soirée » après NOTRE réponse : la discussion est finie. Ni brouillon, ni alerte, ni « il attend ».
+  if (sinceMe.length && conversationOver(sinceMe.map(m => m.text), msgs[lastMeIdx]?.text ?? '')) {
+    console.log(`[wa-web] ${name} : discussion terminée, rien à répondre`);
+    if (T) { await toTest('🔇 (Rien à répondre : le client a fini de parler. Un vrai client ne recevrait rien.)'); return; }
+    for (const m of sinceMe) await import('./foresight.js').then(f => f.logWa(name, 'in', m.text)).catch(() => {});
+    const d = await drafts(); if (d[name.toLowerCase()]) { delete d[name.toLowerCase()]; await kvSet(DRAFTS_KEY, JSON.stringify(d), 3 * 86_400).catch(() => {}); }
+    await kvSet(`wa:handled:${name.toLowerCase()}`, String(Date.now()), 86_400).catch(() => {});
+    return;
+  }
   // Vocaux : remplacés par leur transcription (le client attend une réponse à ce qu'il a DIT)
   const voiceCount = fromClient.filter(m => m.text.startsWith('[message vocal')).length;
   if (voiceCount) {
@@ -657,7 +690,7 @@ async function handleWaNew(c: WaChat): Promise<void> {
   else if (!askBot) try {
     const run = await runReadOnlyAgent(`Client WhatsApp « ${test ? test.persona.name || 'nouveau numéro' : name} » (${c.unread} message(s) non lu(s)).${msgs.some(m => m.me && !isAuto(m)) ? ' ⚠️ SUITE de conversation : FIK lui a déjà répondu (voir la discussion) — pas de re-présentation, pas de question déjà posée.' : ' Premier échange.'} Nouveau(x) message(s) du client :\n« ${preview} »`
       + (convo ? `\n\nDiscussion récente (contexte) :\n${convo}` : '') + `\n\n${CL.langRule(said)}${(await import('./safe-reply.js')).darijaModel(preview)}${forService ? (await import('./fik-services.js')).SERVICE_ONLY : QA.factsFor(preview)}${followUp ? '\n\nFIK vient de lui répondre (dernière ligne « FIK : ») : ne répète rien de ce qui y est, réponds seulement à ce qui reste.' : ''}` + (memCtx ? `\n\n${memCtx}` : ''),
-      { system: `${ruleText(REPLY_SYSTEM).replace('nos prix vont de 25 € à 55 € par jour selon la voiture', RP.priceLine('fr').toLowerCase().replace(/\.$/, ''))}\n\nCONDITIONS EXACTES DE FIK (24/11 : n'en cite aucune autre${anyDeposit() ? '' : ' — ex. il n\'y a AUCUNE caution'}) :\n${await import('./night-guard.js').then(m => m.exactConditions()).catch(() => '')}\n\nNOS VOITURES (prix du site ; ne les liste que s'il le demande) :\n${await import('./night-guard.js').then(m => m.fleetNoAvailability()).catch(() => '')}${prio?.rule ?? ''}\n\n${await import('./gestion-biens.js').then(m => m.grilleText()).catch(() => '')}\n\n${await import('./fik-services.js').then(m => m.serviceInfo(`${preview}\n${clientText.slice(-600)}`)).catch(() => '')}\n\n${await ND.noDispoRule(name)}${await import('./draft-edits.js').then(m => m.draftStyleHint()).catch(() => '')}${await correctionsHint()}${isDelicate(preview) || (brief?.phase === 'pendant' && /voyant|batterie|pneu|d[ée]marre|fum[ée]e|frein|perdu.{0,12}cl[ée]/i.test(preview)) ? '\n\nIL A UN PROBLÈME MAINTENANT (29/12) : 3 phrases courtes, calmes, sans excuses ni question sur ses dates. 1) on s\'en occupe ; 2) demande où il est exactement et s\'il va bien ; 3) dis-lui qu\'il peut nous appeler ici sur WhatsApp, et d\'envoyer une photo si elle aide. Ne promets ni remorquage, ni double de clé, ni délai, ni prise en charge.' : ''}${test?.how ? `\n\nPOUR CETTE RÉPONSE : ${test.how}` : ''}${await HS.clientStyle(said)}`, sessionId: 'wa_web_draft', maxRounds: 1, client: true, maxTokens: 900 });
+      { system: `${ruleText(REPLY_SYSTEM).replace('nos prix vont de 25 € à 55 € par jour selon la voiture', RP.priceLine('fr').toLowerCase().replace(/\.$/, ''))}\n\nCONDITIONS EXACTES DE FIK (24/11 : n'en cite aucune autre${anyDeposit() ? '' : ' — ex. il n\'y a AUCUNE caution'}) :\n${await import('./night-guard.js').then(m => m.exactConditions()).catch(() => '')}\n\nNOS VOITURES (prix du site ; ne les liste que s'il le demande) :\n${await import('./night-guard.js').then(m => m.fleetNoAvailability()).catch(() => '')}${prio?.rule ?? ''}\n\n${await import('./gestion-biens.js').then(m => m.grilleText()).catch(() => '')}\n\n${await import('./fik-services.js').then(m => m.serviceInfo(`${preview}\n${clientText.slice(-600)}`)).catch(() => '')}\n\n${await ND.noDispoRule(name)}${await import('./draft-edits.js').then(m => m.draftStyleHint()).catch(() => '')}${await correctionsHint()}${isDelicate(preview) || (brief?.phase === 'pendant' && /voyant|batterie|pneu|d[ée]marre|fum[ée]e|frein|perdu.{0,12}cl[ée]/i.test(preview)) ? '\n\nIL A UN PROBLÈME MAINTENANT (29/12) : 3 phrases courtes, calmes, sans excuses ni question sur ses dates. 1) on s\'en occupe ; 2) demande où il est exactement et s\'il va bien ; 3) dis-lui qu\'il peut nous appeler ici sur WhatsApp, et d\'envoyer une photo si elle aide. Panne : dis-lui qu\'on le dépanne et qu\'on remplace la voiture (règle de Kouider, 31/12). Ne promets ni délai, ni double de clé, ni qui paie. N\'écris jamais « on arrive ».' : ''}${test?.how ? `\n\nPOUR CETTE RÉPONSE : ${test.how}` : ''}${await HS.clientStyle(said)}`, sessionId: 'wa_web_draft', maxRounds: 1, client: true, maxTokens: 900 });
     const a = run.text.indexOf('{'), z = run.text.lastIndexOf('}');
     const o = JSON.parse(run.text.slice(a, z + 1)) as { summary?: string; reply?: string; kind?: string; translation?: string };
     summary = String(o.summary ?? preview); reply = String(o.reply ?? '').trim(); kind = String(o.kind ?? 'autre');
@@ -997,7 +1030,8 @@ export async function waPendingDrafts(maxH = 24): Promise<Array<{ chat: string; 
   const no = await Promise.all(list.map(d => ageRefusal(d.chat)));   // 17/12 : refusé (âge) = n'attend plus rien de nous
   const mine = await Promise.all(list.map(d => isMyTestChat(d.chat)));   // 30/12 : son numéro de test n'attend rien
   const { PROMISE } = await import('./demande-wait.js'), log = await lastOuts();   // 31/12 : « on revient vers vous » dit = il attend, même s'il a remercié
-  return list.filter((d, i) => !no[i] && !mine[i] && (!onlyGoodbye(d.preview) || PROMISE.test(log.get(d.chat.toLowerCase())?.text ?? '')));
+  // 31/12 : on lui a écrit APRÈS ce brouillon (depuis le téléphone ou ici) → il n'attend plus
+  return list.filter((d, i) => !no[i] && !mine[i] && !((log.get(d.chat.toLowerCase())?.at ?? 0) > Date.parse(d.at) + 60_000) && (!onlyGoodbye(d.preview) || PROMISE.test(log.get(d.chat.toLowerCase())?.text ?? '')));
 }
 
 /** 27/12 : il répond à un message précis → la réponse préparée pour le client nommé dedans (24 h max, jamais un client déjà traité ou refusé). */

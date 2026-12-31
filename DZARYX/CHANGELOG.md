@@ -1,3 +1,10 @@
+## 31/12/2026 (9) — « Pas de soucis » n'attend rien, panne = dépannage et remplacement
+- **Discussion finie** : « pas de soucis », « tant pis, une prochaine fois », « merci » après NOTRE réponse = ni brouillon, ni alerte, ni « il attend » (`conversationOver`). Après une question de notre part, c'est un accord : traité.
+- **Réponses tapées sur le téléphone** : elles entrent dans le journal (`phoneReplies`). Avant, Dzaryx croyait que le client n'avait rien reçu.
+- **« Lis la discussion »** : dit « discussion terminée » au lieu de proposer un message de trop.
+- **Panne** (règle de Kouider) : on dépanne et on remplace la voiture, partout. Délai et frais : jamais promis.
+- **Tests** : `client-goodbye`, `client-dossier`.
+
 ## 31/12/2026 (8) — Réponses clients : 26 conversations simulées relues
 - **Réservation déjà faite** (annuler, changer, « vous confirmez ? ») : on demande le nom et les dates du dossier, plus jamais « c'est pour louer ? ». Kouider est prévenu (📁, « il veut ANNULER »).
 - **« Appelez-moi »** : c'est noté, on le rappelle ; Kouider reçoit 📞. **Arrivé à l'aéroport, ne trouve personne** : traité comme urgent.
