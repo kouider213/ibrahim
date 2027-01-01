@@ -123,13 +123,13 @@ export function settle(v: Verdict, s: Signs, age: number | null, weWrote: boolea
 }
 
 const LABEL = { oui: '🟢 Fiable', plutot: '🟢 Plutôt fiable', douteux: '🟠 Pas sûr', non: '🔴 Pas fiable' } as const;
-export function verdictText(v: Verdict, facts: string[], draft: boolean, boxDown = false): string {
+export function verdictText(v: Verdict, facts: string[], draft: boolean, boxDown = false, to = ''): string {
   return [`**${LABEL[v.fiable ?? 'douteux']}**${v.resume ? ` — ${v.resume}` : ''}`,
     facts.length ? `\n**Ce que j'ai vérifié**\n${facts.map(f => `• ${f}`).join('\n')}` : '',
     v.raisons?.length ? `\n**Mon analyse**\n${v.raisons.slice(0, 4).map(r => `• ${r}`).join('\n')}` : '',
     v.interet ? `\n**Pour FIK** : ${v.interet}` : '',
     `\n**Mon conseil : ${v.conseil === 'repondre' ? 'réponds' : v.conseil === 'ignorer' ? 'ne réponds pas' : 'vérifie avant de répondre'}.** ${v.pourquoi ?? ''}`.trimEnd(),
-    v.reponse ? `\n**Réponse proposée**\n${v.reponse}${v.traduction ? `\n\n(En français : ${v.traduction})` : ''}\n\n${draft ? 'Je l\'envoie ? Réponds « oui », ou dis-moi ce que je change.' : boxDown ? 'Ta boîte mail ne répond pas pour le moment : copie la réponse, ou redemande-moi dans quelques minutes.' : 'Je n\'ai pas retrouvé ce message dans ta boîte mail : copie la réponse, ou dis-moi où l\'envoyer.'}` : '',
+    v.reponse ? `\n**Réponse proposée**\n${v.reponse}${v.traduction ? `\n\n(En français : ${v.traduction})` : ''}\n\n${draft ? `${to ? `Je l'envoie à ${to} (adresse lue sur la capture, vérifie-la) ?` : 'Je l\'envoie ?'} Réponds « oui », ou dis-moi ce que je change.` : boxDown ? 'Ta boîte mail ne répond pas pour le moment : copie la réponse, ou redemande-moi dans quelques minutes.' : 'Je n\'ai pas retrouvé ce message dans ta boîte mail : copie la réponse, ou dis-moi où l\'envoyer.'}` : '',
   ].filter(Boolean).join('\n');
 }
 
@@ -161,14 +161,17 @@ export async function examine(o: { text?: string; from?: string; query?: string;
   const v = settle(ok ?? { fiable: 'douteux', conseil: 'verifier', pourquoi: 'Je n\'ai que les faits ci-dessus : mon analyse complète n\'a pas abouti, redemande-moi dans quelques minutes.' }, signs, d?.ageDays ?? null, mail?.weWrote ?? false);
   let drafted = false;
   if (body) await kvPut(LAST, { id: mail?.id, from, text: body.slice(0, 4000), at: Date.now() } satisfies Last, 24 * 3600).catch(() => {});
-  if (v.reponse && mail && o.sessionId && o.draft !== false) drafted = (await reply(v.reponse, o.sessionId, mail.id).catch(() => '')).startsWith('📝');
-  return verdictText(v, facts, drafted, boxDown);
+  // les mails écrits à contact@ restent chez Zoho, hors du Gmail lu ici → réponse à l'adresse de la capture, montrée avant son oui
+  const to: Target | null = mail ? { id: mail.id } : addr ? { from: addr } : null;
+  if (v.reponse && to && o.sessionId && o.draft !== false) drafted = (await reply(v.reponse, o.sessionId, to).catch(() => '')).startsWith('📝');
+  return verdictText(v, facts, drafted, boxDown, mail ? '' : addr ?? '');
 }
 
-async function reply(body: string, sessionId: string, id?: string): Promise<string> {
-  const to = id ?? (await kvJson<Last | null>(LAST, null))?.id;
-  if (!to) return '❌ Je ne sais plus à quel mail répondre. Dis-moi de qui il vient.';
-  return (await import('./tool-executor.js')).executeTool('draft_email', { reply_to_email_id: to, body }, sessionId);
+type Target = { id?: string; from?: string };
+async function reply(body: string, sessionId: string, target?: Target): Promise<string> {
+  const t = target ?? await kvJson<Last | null>(LAST, null), to = (t?.from?.match(MAIL) ?? [])[0];
+  if (!t || (!t.id && !to)) return '❌ Je ne sais plus à quel mail répondre. Dis-moi de qui il vient.';
+  return (await import('./tool-executor.js')).executeTool('draft_email', t.id ? { reply_to_email_id: t.id, body } : { to, subject: 'Re: FIK Conciergerie', body }, sessionId);
 }
 
 /** Ses mots avec la photo : rien, ou une question sur le message → réponse directe, sans attendre le choix d'un cerveau. */

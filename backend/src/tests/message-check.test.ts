@@ -19,6 +19,7 @@ assert.equal(settle({ fiable: 'oui', conseil: 'repondre', reponse: 'Ok' }, { gra
 assert.equal(settle({ fiable: 'oui', conseil: 'repondre', reponse: 'Ok' }, { graves: [], prudence: [] }, 20, true).fiable, 'oui');
 assert.equal(settle({ fiable: 'plutot', conseil: 'repondre', reponse: '' }, { graves: [], prudence: [] }, 900, false).conseil, 'verifier');
 assert.match(verdictText(settle({ fiable: 'plutot', conseil: 'repondre', reponse: 'Hello' }, { graves: [], prudence: [] }, 900, false), ['a'], true), /Plutôt fiable[\s\S]*réponds\.[\s\S]*Je l'envoie \?/);
+assert.match(verdictText({ fiable: 'plutot', conseil: 'repondre', reponse: 'Hello' }, [], true, false, 'leo@guide-exemple.info'), /Je l'envoie à leo@guide-exemple\.info[\s\S]*« oui »/);
 assert.doesNotMatch(verdictText(g, [], false), /Je l'envoie|undefined/);
 assert.equal(ageText(1), '1 jour'); assert.equal(ageText(400), '13 mois'); assert.equal(ageText(1200), '3 ans');
 for (const x of ['Oui regarde le site', 'vérifie ce mail', 'va voir son site stp']) assert.ok(followsMessage(x), x);
