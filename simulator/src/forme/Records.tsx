@@ -52,9 +52,9 @@ export default function RecordsCard({ toast }: { toast: (t: string) => void }) {
   const ago = (d: string) => Math.round((Date.parse(`${today()}T12:00:00Z`) - Date.parse(`${d}T12:00:00Z`)) / 86_400_000);
   const LEGS = /squat|presse|jambe|cuisse|mollet|fente|fessier|ischio|quadri|hip thrust|leg /i;
   const gym = (recs ?? []).filter(r => r.last && (r.kind === 'kg' || r.kind === 'reps'));
-  const stuck = gym.filter(r => (r.since ?? 0) >= 3 && ago(r.best.date) - off >= 14 && ago(r.last!) - off <= 21).sort((a, b) => (b.since ?? 0) - (a.since ?? 0)).slice(0, 3);
   // 01/01/2027 : compté depuis sa DERNIÈRE séance, pas depuis aujourd'hui → après une maladie ou des vacances, tout n'est pas « oublié »
   const off = gym.length ? Math.min(...gym.map(r => ago(r.last!))) : 0;
+  const stuck = gym.filter(r => (r.since ?? 0) >= 3 && ago(r.best.date) - off >= 14 && ago(r.last!) - off <= 21).sort((a, b) => (b.since ?? 0) - (a.since ?? 0)).slice(0, 3);
   const gone = gym.filter(r => r.times >= 3 && ago(r.last!) - off > 21 && ago(r.last!) - off <= 120 && !LEGS.test(r.name)).sort((a, b) => b.times - a.times).slice(0, 3);
 
   // Tous les records dans un fichier Excel / Numbers (point-virgule + BOM = accents justes)

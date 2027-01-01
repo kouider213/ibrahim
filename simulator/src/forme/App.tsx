@@ -18,6 +18,7 @@ import CutScreen from './Cut.tsx';
 import { LiveViewer } from './RunPro.tsx';
 import { BulkQuiz } from './Bulk.tsx';
 import { Ico } from '../components/ui/Icon.tsx';
+import { Guard } from './Guard.tsx';
 
 // FORME — l'app SPORT de Kouider (31/10 : refaite au style de l'appli « Library » de sa vidéo, nourriture retirée).
 // Marche seule (écran d'accueil : /ibrahim/forme/) ou dans l'app Dzaryx (page FORME, en iframe : même session).
@@ -332,6 +333,7 @@ function FormeApp() {
       )}
       <AnimatePresence mode="wait">
         <motion.main key={tab} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }}>
+          <Guard id={tab} name="Cette page">
           {tab === 'health' && o.uid === 'kouider' && <HealthScreen toast={toast} go={setTab} />}
           {tab === 'sport' && (o.uid === 'kouider' ? <SportScreen toast={toast} go={setTab} o={o} /> : <ProgramSport toast={toast} go={setTab} />)}
           {tab === 'cut' && <CutScreen toast={toast} />}
@@ -341,6 +343,7 @@ function FormeApp() {
           {tab === 'library' && <LibraryScreen onScan={() => setTab('scan')} />}
           {tab === 'scan' && <><button onClick={() => setTab('sport')} style={{ border: 'none', background: 'none', color: F.accent, fontWeight: 600, fontSize: 15, padding: '4px 16px', cursor: 'pointer', fontFamily: F.sans }}>‹ Retour</button><ScanScreen toast={toast} /></>}
           {tab === 'body' && <BodyScreen o={o} onO={setO} toast={toast} />}
+          </Guard>
         </motion.main>
       </AnimatePresence>
       <nav style={{ position: 'fixed', left: 12, right: 12, bottom: 'max(10px, env(safe-area-inset-bottom))', zIndex: 30, height: 66, borderRadius: 26, background: 'var(--f-dock)', backdropFilter: 'blur(28px) saturate(180%)', WebkitBackdropFilter: 'blur(28px) saturate(180%)', border: `1px solid ${F.line}`, boxShadow: '0 1px 0 rgba(255,255,255,0.08) inset, 0 20px 50px -14px rgba(0,0,0,0.55)', padding: '0 6px', display: 'flex', alignItems: 'center', maxWidth: 560, margin: '0 auto' }}>

@@ -10,6 +10,7 @@ import { Ico } from '../components/ui/Icon.tsx';
 import { MeasureLine } from './WeekCharts.tsx';
 import WeighIns from './WeighIns.tsx';
 import YearCard from './YearStory.tsx';   // 27/12 Mon année
+import { Guard } from './Guard.tsx';
 import RecordsCard from './Records.tsx';   // 30/11 Mes records
 
 // Onglet CORPS : poids, mensurations et PHOTOS DE SUIVI. Caméra avec la photo d'avant en transparence pour se placer
@@ -235,10 +236,10 @@ export default function BodyScreen({ o, onO, toast }: { o: Overview; onO: (o: Ov
     <div style={{ padding: '6px 18px 0' }}>
       <Title a="Ton" b="évolution" />
       {me && <div style={{ marginTop: -4, marginBottom: 14 }}><Seg value={tab} onChange={setTab} items={[['objectif', 'Objectif'], ['photos', 'Photos'], ['records', 'Records']]} /></div>}
-      {me && <YearCard toast={toast} />}
+      {me && <Guard id="annee" name="Mon année"><YearCard toast={toast} /></Guard>}
       {show('objectif') && <>
-      {me && <div style={{ marginBottom: 12 }}><Prime lite api={PRIME_API} s={PRIME_SKIN} toast={toast} /></div>}
-      <div style={{ marginTop: me ? 0 : -6, marginBottom: 12 }}><GoalsCard toast={toast} /></div>
+      {me && <div style={{ marginBottom: 12 }}><Guard id="prime" name="Ton plan 2027"><Prime lite api={PRIME_API} s={PRIME_SKIN} toast={toast} /></Guard></div>}
+      <div style={{ marginTop: me ? 0 : -6, marginBottom: 12 }}><Guard id="objectifs" name="Objectifs et défis"><GoalsCard toast={toast} /></Guard></div>
       <div style={{ display: 'flex', gap: 8 }}>
         <Stat v={`${cur}`.replace('.', ',')} l="kg aujourd'hui" />
         <Stat v={`${cur - start > 0 ? '+' : ''}${(cur - start).toFixed(1).replace('.', ',')}`} l="kg depuis le début" color={cur <= start ? F.green : F.accent} />
@@ -256,9 +257,9 @@ export default function BodyScreen({ o, onO, toast }: { o: Overview; onO: (o: Ov
         <WeighIns weights={o.weights} onChanged={onO} toast={toast} />
       </div>
 
-      <Insights part={me ? 'bilans' : undefined} toast={toast} />
+      <Guard id="bilans" name="Mes bilans"><Insights part={me ? 'bilans' : undefined} toast={toast} /></Guard>
       </>}
-      {me && tab === 'records' && <><RecordsCard toast={toast} /><Insights part="regularite" /></>}
+      {me && tab === 'records' && <><Guard id="records" name="Mes records"><RecordsCard toast={toast} /></Guard><Guard id="regularite" name="Ta régularité"><Insights part="regularite" /></Guard></>}
       {show('photos') && <>
       <Section a="Photos" b="de suivi" right={o.photoDue ? '📸 à faire' : undefined} />
       <div style={{ ...darkCard }}>
