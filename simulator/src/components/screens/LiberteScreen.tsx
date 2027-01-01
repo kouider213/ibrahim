@@ -14,6 +14,7 @@ interface Step { from: string; max: number }
 interface Log { at: string; kind: string; n?: number; score?: number; trigger?: string; symptoms?: string[]; note?: string }
 interface Overview {
   state: null | {
+    pause?: { since: string; level: number };   // 01/01/2027 : malade = rien ne baisse, pas de date de zéro
     active: boolean; med: string; baseline: number; start: string; steps: Step[]; times: string[]; holdDays: number; doctorPlan?: boolean;
     doctor: { status: 'a_appeler' | 'rdv_pris' | 'vu'; date?: string; note?: string }; why: string[]; consequence?: string; finishedAt?: string;
     ifThen?: string[]; rewards?: Array<{ name: string; cost: number; at?: string }>; letter?: string; ally?: { name: string; phone?: string };
@@ -92,7 +93,7 @@ export default function LiberteScreen() {
   };
 
   const s = o?.state;
-  const header = <PageHeader eyebrow="Dzaryx · privé" title="🕊️ Liberté" subtitle={!s ? 'Arrêter pour de bon, avec Dzaryx à côté' : s.finishedAt ? 'Terminé. Tu l\'as fait.' : `Jour ${o!.day} sur ${o!.totalDays} · zéro le ${fmt(o!.zero)}`} />;
+  const header = <PageHeader eyebrow="Dzaryx · privé" title="🕊️ Liberté" subtitle={!s ? 'Arrêter pour de bon, avec Dzaryx à côté' : s.finishedAt ? 'Terminé. Tu l\'as fait.' : s.pause ? 'En pause : soigne-toi d\'abord' : `Jour ${o!.day} sur ${o!.totalDays} · zéro le ${fmt(o!.zero)}`} />;
 
   if (!o) return <Screen header={header}><Card>{err ? `❌ ${err}` : 'Chargement…'}</Card></Screen>;
   // 30/12 : une page calme, plus rien à noter ; recommencer reste possible
@@ -111,6 +112,13 @@ export default function LiberteScreen() {
 
   return (
     <Screen header={header} toast={toast}>
+      {s.pause && (
+        <Card accent={T.ok} style={{ marginBottom: 12 }}>
+          <div style={{ fontWeight: 620 }}><Ico e="🤒" />En pause depuis le {fmt(s.pause.since)}</div>
+          <div style={{ fontSize: 14, lineHeight: 1.5, color: T.muted, margin: '6px 0 12px' }}>Tu es malade, alors tu restes à {demis(s.pause.level)} par jour. Rien ne baisse. Quand tu es guéri, tu gardes encore 7 jours stables, puis la suite reprend.</div>
+          <Btn variant="ghost" disabled={busy} onClick={async () => { if (await askOk('Tu es guéri ? Tu gardes 7 jours stables, puis la suite reprend.')) void act({ action: 'reprise' }, '🕊️ On reprend en douceur'); }}><Ico e="💪" />Je suis guéri</Btn>
+        </Card>
+      )}
       {/* Aujourd'hui */}
       <Card accent={over ? T.bad : DOVE} style={{ marginBottom: 12 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
@@ -173,7 +181,7 @@ export default function LiberteScreen() {
       </KpiGrid>
 
       {/* 01/12 Route vers le zéro : % du chemin, moyenne 7 j, compte à rebours */}
-      {o.journey && !s.finishedAt && (
+      {o.journey && !s.finishedAt && !s.pause && (
         <Card accent={DOVE} style={{ marginTop: 12, marginBottom: 12 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
             <div style={{ fontWeight: 620 }}><Ico e="🏁" />Route vers le zéro</div>
@@ -193,7 +201,7 @@ export default function LiberteScreen() {
       )}
 
       {/* 01/12 Préparer le jour zéro (visible les 14 derniers jours) */}
-      {o.prep && o.journey && o.journey.zeroIn > 0 && o.journey.zeroIn <= 14 && (
+      {o.prep && !s.pause && o.journey && o.journey.zeroIn > 0 && o.journey.zeroIn <= 14 && (
         <Card accent={T.violet} style={{ marginBottom: 12 }}>
           <div style={{ fontWeight: 620, marginBottom: 8 }}><Ico e="🎒" />Préparer le jour zéro · {o.prep.filter(p => p.done).length}/{o.prep.length}</div>
           {o.prep.map(p => (
@@ -267,7 +275,7 @@ export default function LiberteScreen() {
         </div>
         <Stairs steps={s.steps} today={o.today} />
         <div style={{ fontSize: 13, color: T.muted, marginTop: 8 }}>
-          {o.nextDrop ? `Prochaine marche : ${fmt(o.nextDrop.from)} → ${o.nextDrop.max ? demis(o.nextDrop.max) : 'ZÉRO'} par jour` : `Au palier zéro depuis le ${fmt(o.zero)} · ${o.zeroStreak} jour${o.zeroStreak > 1 ? 's' : ''} sans rien`}
+          {s.pause ? 'En pause : aucune marche prévue tant que tu n\'es pas guéri.' : o.nextDrop ? `Prochaine marche : ${fmt(o.nextDrop.from)} → ${o.nextDrop.max ? demis(o.nextDrop.max) : 'ZÉRO'} par jour` : `Au palier zéro depuis le ${fmt(o.zero)} · ${o.zeroStreak} jour${o.zeroStreak > 1 ? 's' : ''} sans rien`}
           {s.holdDays ? ` · paliers allongés de ${s.holdDays} j` : ''}
         </div>
       </Card>

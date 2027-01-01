@@ -12,6 +12,8 @@ const I: Array<[RegExp, string[]]> = [
   [/\b(peau (en trop|qui pend|relach\w*|molle|flasque|du ventre|des pecs?|des abdos)|ma peau|pli (du|de|des)|exces de peau)\b/, ['forme']],
   [/\b(seance|salle|sport|muscu\w*|entrain\w*|cardio|abdos?|pecs?|biceps|machine)\b/, ['sport_coach', 'forme', 'forme_programme']],
   [/\b(ramadan|ramdan|ftour|iftar|shour|suhoor|jeun|jeune)\b/, ['forme', 'sport_coach']],
+  // 01/01/2027 : 100 outils sur sa vie (options-vie.ts)
+  [/\b(mes outils|jours? ferie\w*|chevauch\w*|meme heure|creneaux?|trous? (dans|de)|(ai|j ai|jai) du temps|ou (placer|caser)|heures? de travail|heures? (je|j ai|jai) travail\w*|soirees? libres?|reste de l ?annee|fin de l ?annee|stagne\w*|mes disques|quels? disques?|maximum sur une|rendre la monnaie|monnaie (sur|a rendre)|zakat|quelle? heure (je dois )?partir|combien (de )?(jours|temps) (avant|entre|depuis)|mon stock tient|meilleur jour pour vendre|a quelle heure je vends|ca me coute par an|mettre de cote par)\b/, ['mes_outils']],
   [/\b(appris (quoi )?sur moi|tu me connais|mes habitudes)\b/, ['ma_semaine']],
   [/\b(tu me conseilles?|tes conseils|quoi ameliorer|m'?agrandir|je m'?agrandis)\b/, ['ma_semaine']],
   [/\b(nouvel homme|mon prime|ma transformation|programme 2027|pour 2027|en 2027|meconnaissable|mon (grand )?depart|mes dates|date de depart|(je|on) (pars?|part|partirai) (le|en|du|fin|debut|mi|vers|a oran|au bled)|(je|on) (rentre|reviens|revient) (le|en|du|fin|debut|vers))\b/, ['ma_semaine', 'grand_coach']],

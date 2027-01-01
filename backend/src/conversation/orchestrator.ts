@@ -472,7 +472,7 @@ async function processMessageInner(
   // confirmé à part (le cerveau l'avait oublié dans sa réponse), puis le cerveau fait le reste de la demande
   const keepDose = actorUserId === 'kouider' && !sandbox ? (await import('../integrations/liberte.js')).parseKeepDose(userMessage) : null;
   if (keepDose) {
-    const done = await (await import('../integrations/liberte.js')).liberteTool({ action: 'prolonger', n: keepDose }, 'kouider').catch(e => `❌ échec : ${e instanceof Error ? e.message : e}`);
+    const done = await (await import('../integrations/liberte.js')).liberteTool({ action: 'prolonger', n: keepDose, malade: /malade|gu[ée]ri|r[ée]tabli/i.test(stripCtx(userMessage)) }, 'kouider').catch(e => `❌ échec : ${e instanceof Error ? e.message : e}`);
     if (/s[ée]ance|sport|salle|agenda|rappel|travail|r[ée]veil|alarme|rdv|rendez|envoi|appelle/i.test(stripCtx(userMessage))) {
       await import('../notifications/tg-outbox.js').then(m => m.queueTelegramMessage(done, undefined, 'kouider', undefined, true)).catch(() => {});
       pre.unshift(`DÉJÀ FAIT PAR LE CODE et déjà confirmé à part sur Telegram (n'appelle PAS liberte, n'en reparle pas) : ${done}\nOccupe-toi seulement du RESTE de son message.`);
@@ -482,6 +482,27 @@ async function processMessageInner(
       _io?.emit(SOCKET_EVENTS.STATUS, { status: 'idle', sessionId });
       return { text: done, status: 'done' };
     }
+  }
+  // 01/01/2027 « je repousse Liberté tant que je suis pas guéri » (sans chiffre) → pause par le CODE
+  const gel = actorUserId === 'kouider' && !sandbox && !keepDose ? (await import('../integrations/liberte-pause.js')).parsePause(userMessage) : null;
+  if (gel) {
+    const lib = await import('../integrations/liberte.js');
+    const done = await (gel === 'on' ? lib.pauseLiberte() : lib.resumeLiberte()).catch(e => `❌ échec : ${e instanceof Error ? e.message : e}`);
+    if (done) {
+      _io?.emit(SOCKET_EVENTS.TEXT_COMPLETE, { sessionId, text: done });
+      saveConversationTurn(sessionId, 'assistant', done).catch(() => {});
+      _io?.emit(SOCKET_EVENTS.STATUS, { status: 'idle', sessionId });
+      return { text: done, status: 'done' };
+    }
+  }
+  // 01/01/2027 « mon but 2027 : … » → gardé par le CODE, lu ensuite par tous les cerveaux
+  const but = actorUserId === 'kouider' && !sandbox ? (await import('../integrations/nouvelle-annee.js')).parseBut(userMessage) : null;
+  if (but) {
+    const done = await (await import('../integrations/nouvelle-annee.js')).setBut(but).catch(e => `❌ échec : ${e instanceof Error ? e.message : e}`);
+    _io?.emit(SOCKET_EVENTS.TEXT_COMPLETE, { sessionId, text: done });
+    saveConversationTurn(sessionId, 'assistant', done).catch(() => {});
+    _io?.emit(SOCKET_EVENTS.STATUS, { status: 'idle', sessionId });
+    return { text: done, status: 'done' };
   }
   // 30/12 : boutons de confirmation par le CODE
   if (actorUserId === 'kouider' && !sandbox && (await import('../integrations/liberte.js')).parseFinish(userMessage)) {

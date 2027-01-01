@@ -1,3 +1,4 @@
+import { hijriDays } from '../integrations/seasons.js';
 import { waShow } from '../integrations/rental-rules.js';
 import { isCar } from '../integrations/vehicle-kinds.js';   // les scènes montrent des voitures qui roulent : pas un jet-ski
 import { isOran } from '../integrations/agencies-core.js';
@@ -222,10 +223,13 @@ export function momentOfYear(now = new Date()): { label: string; hints: string[]
     [101, 108, 'Nouvel an / fin des vacances', 'nouvelle année, nouveaux départs'],
     [109, 114, 'Yennayer (12 janvier)', 'fête berbère, tradition'],
   ];
-  if (y === 2027) ev.push([125, 207, 'Avant le Ramadan (≈ 8 février 2027)', 'préparer le mois : voitures familiales pour les courses et les visites'],
-    [208, 309, 'Ramadan (≈ 8 fév → 9 mars 2027)', 'poster APRÈS le ftour (21h-23h), ton doux, famille, soirées'],
-    [310, 316, 'Aïd el-Fitr (≈ 10 mars 2027)', 'visites familiales, grande voiture, élégance'],
-    [505, 520, 'Aïd el-Adha (≈ 16 mai 2027)', 'retour au bled, famille, grands volumes']);
+  // 01/01/2027 : calculé chaque année (avant : seulement 2027 écrit à la main)
+  const mmdd = (d: string, n: number) => { const x = new Date(Date.parse(`${d}T12:00:00Z`) + n * 86_400_000); return (x.getUTCMonth() + 1) * 100 + x.getUTCDate(); };
+  const dit = (d: string, n = 0) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 86_400_000).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+  for (const r of hijriDays(`${y}-01-01`, `${y}-12-31`, 9, 1)) ev.push([mmdd(r, -14), mmdd(r, -1), `Avant le Ramadan (≈ ${dit(r)} ${y})`, 'préparer le mois : voitures familiales pour les courses et les visites'],
+    [mmdd(r, 0), mmdd(r, 29), `Ramadan (≈ ${dit(r)} → ${dit(r, 29)} ${y})`, 'poster APRÈS le ftour (21h-23h), ton doux, famille, soirées'],
+    [mmdd(r, 30), mmdd(r, 36), `Aïd el-Fitr (≈ ${dit(r, 30)} ${y})`, 'visites familiales, grande voiture, élégance']);
+  for (const a of hijriDays(`${y}-01-01`, `${y}-12-31`, 12, 10)) ev.push([mmdd(a, -11), mmdd(a, 4), `Aïd el-Adha (≈ ${dit(a)} ${y})`, 'retour au bled, famille, grands volumes']);
   ev.push([601, 630, 'Début de la saison des mariages', 'voiture de mariage, convoi, prestige'],
     [701, 831, 'Été — diaspora + mariages + plages', 'Les Andalouses, corniche, convois de mariage, aéroport'], [702, 706, 'Fête de l\'Indépendance (5 juillet)', 'fierté, Algérie'],
     [901, 920, 'Rentrée', 'dernier mariages, retour des vacances']);

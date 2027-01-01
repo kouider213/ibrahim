@@ -47,7 +47,7 @@ const wa = (phone: string | null, text: string) => { const d = String(phone ?? '
 /** Job quotidien 9h30 : (a) 6 semaines avant une vague → messages prioritaires prêts ; (b) une réservation annulée sur une
  *  vague → la voiture libérée est proposée D'ABORD aux prioritaires. Rien n'est envoyé seul : Kouider appuie sur chaque lien. */
 export async function jobPriorityEarlyAccess(): Promise<string> {
-  const { WAVES } = await import('../api/routes/insights.js');
+  const { wavesFrom } = await import('../api/routes/insights.js');
   const today = new Date().toISOString().slice(0, 10);
   const prio = await priorityClients();
   const out: string[] = [];
@@ -57,7 +57,7 @@ export async function jobPriorityEarlyAccess(): Promise<string> {
   ]);
   const C = (cars ?? []) as Array<{ id: string; name: string }>;
   const B = (bk ?? []) as Array<{ id: string; car_id: string; client_name: string; client_phone: string | null; client_lang: string | null; status: string; start_date: string; end_date: string; updated_at: string | null }>;
-  for (const w of WAVES.filter(x => x.from > today)) {
+  for (const w of wavesFrom(today).filter(x => x.from > today)) {
     const days = Math.round((Date.parse(w.from) - Date.parse(today)) / 86_400_000);
     const taken = new Set(B.filter(b => BUSY.includes(String(b.status).toUpperCase()) && b.start_date <= w.to && b.end_date >= w.from).map(b => b.car_id));
     const free = C.filter(c => !taken.has(c.id));

@@ -105,7 +105,7 @@ import companyRoutes from './api/routes/company.js';
 import gestionRoutes from './api/routes/gestion.js';
 import importationRoutes from './api/routes/importation.js';
 import planningRoutes from './api/routes/planning.js';
-import optionsRoutes from './api/routes/options.js';
+import optionsRoutes, { outilsRouter } from './api/routes/options.js';
 import languesRoutes from './api/routes/langues.js';
 import flipRoutes from './api/routes/flip.js';
 import algerieRoutes from './api/routes/algerie.js';
@@ -464,6 +464,7 @@ app.use('/api/agencies', apiLimiter, agenciesRoutes);   // page AGENCES (Kouider
 app.use('/api/flip', apiLimiter, flipRoutes);         // page ACHAT-REVENTE (Kouider + associé)
 app.use('/api/algerie', apiLimiter, algerieRoutes);   // MODE ALGÉRIE (Kouider seul)
 app.use('/api/langues', apiLimiter, languesRoutes);   // 25/12 page LANGUES (Kouider)
+app.use('/api/mes-outils', apiLimiter, outilsRouter);   // 01/01/2027 page MES OUTILS (Kouider seul)
 app.use('/api/options', apiLimiter, optionsRoutes);   // page OPTIONS (Kouider + associé)
 app.use('/api/planning', apiLimiter, planningRoutes);   // page PLANNING haute saison (Kouider)
 app.use('/api/inbox',      apiLimiter, inboxRoutes);         // 27/11 boîte de réception (page Aujourd'hui)

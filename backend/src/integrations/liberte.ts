@@ -1,3 +1,4 @@
+import { CALM_DAYS, endPause, rollPause, startPause, type LibPause } from './liberte-pause.js';
 import { stripCtx } from './strip-ctx.js';
 import { kvGet, kvSet } from './app-store.js';
 import { hasPillDemi } from './demi-guard.js';
@@ -51,6 +52,9 @@ export interface LibState {
   safety?: { dayMaxHalves?: number; paracetamol?: boolean; serotonin?: boolean };
   /** 01/12 : préparation du jour zéro (cases cochées dans l'app / au chat) */
   prep?: string[];
+  /** 01/01/2027 : malade = aucune baisse, jusqu'à ce qu'il se dise guéri (liberte-pause.ts) */
+  pause?: LibPause;
+  noPause?: string;            // il a repris lui-même alors qu'il était encore noté malade : pas de nouvelle pause automatique pendant 14 jours
 }
 export type LibKind = 'prise' | 'envie' | 'resiste' | 'craque' | 'symptomes' | 'humeur' | 'note' | 'depassement' | 'palier' | 'retour' | 'phq2' | 'victoire' | 'mission' | 'calme' | 'cause';
 export interface LibLog { at: string; kind: LibKind; n?: number; score?: number; trigger?: string; symptoms?: string[]; note?: string; scores?: Record<string, number>; day?: string; moment?: string }
@@ -118,7 +122,7 @@ const SYMPTOM_TIPS: Array<[RegExp, string]> = [
 // ── Lecture / écriture ───────────────────────────────────────────────────────
 
 const parse = <T>(raw: string | null, dflt: T): T => { try { return raw ? JSON.parse(raw) as T : dflt; } catch { return dflt; } };
-export async function getLib(): Promise<LibState | null> { return parse<LibState | null>(await kvGet(STATE_KEY).catch(() => null), null); }
+export async function getLib(): Promise<LibState | null> { return rollPause(parse<LibState | null>(await kvGet(STATE_KEY).catch(() => null), null), localNow().date); }
 const saveLib = (s: LibState) => kvSet(STATE_KEY, JSON.stringify(s));
 export async function readLibLog(): Promise<LibLog[]> { return parse<LibLog[]>(await kvGet(LOG_KEY).catch(() => null), []); }
 async function addLog(e: Omit<LibLog, 'at'>): Promise<LibLog[]> {
@@ -222,6 +226,7 @@ export function allowedOn(s: LibState, date: string): number {
  *  si 2 jours pareil, aujourd'hui la limite passe à 5, puis m'aide à passer de 5 à 3… parfois j'arrive à 3 demis mais je
  *  recommence à augmenter car je me dis : je suis autorisé à 6 ». Jours vides (rien noté) ignorés : jamais une limite à 0 par oubli. */
 export function capCheck(s: LibState, log: LibLog[], today: string): { max: number; days: [number, number] } | null {
+  if (s.pause) return null;   // malade : la limite ne bouge pas, même après deux petits jours
   const d1 = addDays(today, -1), d2 = addDays(today, -2);
   const t1 = takenOn(log, d1), t2 = takenOn(log, d2);
   if (!(t1 > 0 && t2 > 0)) return null;
@@ -759,6 +764,52 @@ async function holdSteps(s: LibState, days: number, why: string): Promise<string
   return `Palier allongé de ${d} jour${d > 1 ? 's' : ''} (${why}) : prochaine baisse le ${fmtDate(future[0]!.from)}, zéro le ${fmtDate(zeroDay(s))}.`;
 }
 
+const pauseLine = (s: LibState): string => `EN PAUSE depuis le ${fmtDate(s.pause!.since)} (malade) : il reste à ${halvesShort(s.pause!.level)} par jour, aucune baisse prévue. La suite reprend ${CALM_DAYS} jours après qu'il se dit guéri.`;
+/** Malade : aucune baisse tant qu'il ne se dit pas guéri. '' = pas de programme en cours. */
+export async function pauseLiberte(): Promise<string> {
+  const s = await getLib(), today = localNow().date;
+  if (!s?.active || s.finishedAt) return '';
+  const txt = (l: number) => `🕊️ Liberté en pause : tu restes à ${halvesShort(l)} par jour, aucune baisse tant que tu n'es pas guéri. Quand tu me dis « je suis guéri », je te laisse encore ${CALM_DAYS} jours stables avant la suite.`;
+  if (s.pause) return txt(s.pause.level);
+  if (!s.steps.some((x, i) => i > 0 && x.from >= addDays(today, -1))) return '';   // déjà au bout du plan depuis plusieurs jours : rien à geler
+  const p = startPause(s, today);
+  await saveLib(s);
+  await addLog({ kind: 'palier', note: `en pause : malade (${halvesShort(p.level)} par jour)` });
+  if (takenOn(await readLibLog(), today) <= p.level) await undoOverrun(s, today);   // sa prise d'aujourd'hui n'est plus « de trop »
+  await syncAgenda(s).catch(err => console.error('[liberte] agenda:', err instanceof Error ? err.message : err));
+  return txt(p.level);
+}
+/** Guéri : la suite du plan repart, 7 jours stables d'abord. '' = pas en pause. */
+export async function resumeLiberte(): Promise<string> {
+  const s = await getLib(), today = localNow().date;
+  if (!s?.pause || !s.active || s.finishedAt) return '';
+  const lvl = s.pause.level, next = endPause(s, today);
+  if (await isIll()) s.noPause = today; else delete s.noPause;
+  await saveLib(s);
+  await addLog({ kind: 'palier', note: 'pause terminée : guéri' });
+  await syncAgenda(s).catch(err => console.error('[liberte] agenda:', err instanceof Error ? err.message : err));
+  const st = s.steps.find(x => x.from === next);
+  return `🕊️ Liberté reprend en douceur : tu restes à ${halvesShort(lvl)} jusqu'au ${fmtDate(addDays(next ?? today, -1))}${st ? `, puis ${st.max ? halvesShort(st.max) : 'zéro'} le ${fmtDate(st.from)}` : ''}. Pas prêt ce jour-là ? Dis « je repousse Liberté ».`;
+}
+/** Pendant la pause : plus noté malade mais jamais dit « guéri » → on demande (1×/3 jours), on ne reprend JAMAIS tout seul. */
+async function watchPause(s: LibState): Promise<void> {
+  const { date: today, hhmm } = localNow(), p = s.pause!;
+  if (hhmm < '18:00' || hhmm >= '20:30') return;
+  const save = async () => { const s2 = await getLib(); if (s2?.pause) { Object.assign(s2.pause, p); await saveLib(s2); } };
+  if (daysBetween(p.since, today) >= 10 && !p.doc) {
+    p.doc = today; await save();
+    await queueTelegramMessage(`🩺 Liberté est en pause depuis ${daysBetween(p.since, today)} jours, et c'est normal tant que tu es malade. Par contre, être malade aussi longtemps mérite un médecin : parle-lui aussi de la pause.`);
+    return;
+  }
+  if (await isIll() || daysBetween(p.asked ?? p.since, today) < (p.asked ? 3 : 1)) return;
+  p.asked = today; await save();
+  const { createDecision } = await import('./conscience.js');
+  await createDecision('🕊️ Liberté est en pause parce que tu étais malade. Tu es guéri ?', [
+    { label: '💪 Oui, guéri', tool: 'liberte', input: { action: 'reprise' } },
+    { label: '🤒 Pas encore', say: 'Il est encore malade : le programme reste en pause, dis juste « d\'accord, repose-toi ».' },
+  ]);
+}
+
 // ── Agenda (titres discrets, sans nom de médicament) ─────────────────────────
 // 03/11 : CarPlay affiche les événements du jour à l'écran de la voiture (passagers) → titres NEUTRES, jamais « Liberté »,
 // ni dose dans la description (tout le détail reste dans la page LIBERTÉ de l'app).
@@ -782,7 +833,7 @@ async function syncAgenda(s: LibState): Promise<void> {
   if (!s.active) { await saveLib(s); return; }
   const today = localNow().date;
   const n = s.steps.length;
-  for (const [i, st] of s.steps.entries()) {
+  for (const [i, st] of s.pause ? [] : s.steps.entries()) {   // en pause : aucune étape datée dans l'agenda
     const end = s.steps[i + 1]?.from ?? addDays(st.from, 1);
     if (end <= today) continue;
     const plan = slotPlan(st.max, s.times, s.wakeDose).filter(p => p.n).map(p => `${p.time} → ${p.n} demi${p.n > 1 ? 's' : ''}`).join(', ');
@@ -900,12 +951,12 @@ function statusText(o: LibOverview): string {
   if (s.finishedAt) return `🕊️ LIBRE depuis le ${fmtDate(dayOf(s.finishedAt))} (il l'a confirmé). ${o.taken ? `⚠️ Il a noté ${halvesShort(o.taken)} aujourd'hui.` : `${o.zeroStreak} jour(s) sans rien.`} Mode vigilance : prends des nouvelles, sans le lâcher.`;
   const plan = o.plan.filter(p => p.n).map(p => `${p.time} ${p.n}`).join(' · ') || 'aucune prise';
   return [
-    `🕊️ LIBERTÉ — jour ${o.day}/${o.totalDays}${s.doctorPlan ? ' (plan du médecin)' : ''}. Aujourd'hui max ${halvesShort(o.allowed)} (${plan}), déjà pris ${halvesShort(o.taken)}${o.taken > o.allowed ? ' ⚠️ DÉPASSÉ' : `, reste ${halvesShort(o.left)}`}.`,
+    `🕊️ LIBERTÉ — jour ${o.day}${s.pause ? '' : `/${o.totalDays}`}${s.doctorPlan ? ' (plan du médecin)' : ''}. Aujourd'hui max ${halvesShort(o.allowed)} (${plan}), déjà pris ${halvesShort(o.taken)}${o.taken > o.allowed ? ' ⚠️ DÉPASSÉ' : `, reste ${halvesShort(o.left)}`}.`,
     o.next ? `Prochaine prise autorisée : ${o.next.time} (${halvesShort(o.next.n)}).` : o.left ? '' : 'Plus aucune prise aujourd\'hui.',
     o.taken > o.byNow && o.taken <= o.allowed ? `Il est en avance sur ses heures (${o.taken} pris, ${o.byNow} prévus à ${o.hhmm}) : les prochaines sont à décaler.` : '',
-    o.nextDrop ? `Prochaine baisse : ${fmtDate(o.nextDrop.from)} → ${halvesShort(o.nextDrop.max)}/jour. Jour zéro : ${fmtDate(o.zero)}.` : `Il est au palier zéro depuis le ${fmtDate(o.zero)} (${o.zeroStreak} jour(s) sans rien).`,
+    s.pause ? pauseLine(s) : o.nextDrop ? `Prochaine baisse : ${fmtDate(o.nextDrop.from)} → ${halvesShort(o.nextDrop.max)}/jour. Jour zéro : ${fmtDate(o.zero)}.` : `Il est au palier zéro depuis le ${fmtDate(o.zero)} (${o.zeroStreak} jour(s) sans rien).`,
     `${o.streak} jour(s) d'affilée dans le plan · ${o.avoided} demis évités · envies : ${o.cravings.total} (${o.cravings.resisted} résistées).`,
-    o.journey ? `Chemin : ${o.journey.pct} % de baisse depuis le départ (${s.baseline} demis/jour)${o.journey.avg7 != null ? `, moyenne 7 j ${String(o.journey.avg7).replace('.', ',')}${o.journey.avgPrev7 != null ? ` (avant : ${String(o.journey.avgPrev7).replace('.', ',')})` : ''}` : ''}${o.journey.zeroIn > 0 ? ` · zéro dans ${o.journey.zeroIn} jour(s)` : ''}.` : '',
+    o.journey ? `Chemin : ${o.journey.pct} % de baisse depuis le départ (${s.baseline} demis/jour)${o.journey.avg7 != null ? `, moyenne 7 j ${String(o.journey.avg7).replace('.', ',')}${o.journey.avgPrev7 != null ? ` (avant : ${String(o.journey.avgPrev7).replace('.', ',')})` : ''}` : ''}${o.journey.zeroIn > 0 && !s.pause ? ` · zéro dans ${o.journey.zeroIn} jour(s)` : ''}.` : '',
     !o.allowed && !s.finishedAt ? `Phase ZÉRO : ${o.zeroStreak} jour(s) d'affilée sans rien. Chaque soir il confirme « zéro aujourd'hui » (liberte action zero_ok).` : '',
     o.lastSymptoms ? `Dernier manque noté : ${o.lastSymptoms.score}/10${o.lastSymptoms.symptoms?.length ? ` (${o.lastSymptoms.symptoms.join(', ')})` : ''} le ${fmtDate(dayOf(o.lastSymptoms.at))}.` : '',
     `Médecin : ${s.doctor.status === 'a_appeler' ? 'PAS ENCORE APPELÉ — à pousser gentiment chaque jour' : s.doctor.status === 'rdv_pris' ? `RDV ${s.doctor.date ?? 'pris'}` : `vu${s.doctor.note ? ` (${s.doctor.note})` : ''}`}.`,
@@ -970,6 +1021,7 @@ export async function liberteText(): Promise<string> {
     '- « Quels jours je prends le plus ? », « analyse mes prises », « hier presque rien et aujourd\'hui trop » → liberte action analyse, puis aide-le : la régularité compte plus qu\'un jour héroïque ; le lendemain d\'un jour bas = prises à l\'heure, pas de rattrapage.',
     '- CHERCHER LE POURQUOI : quand il a pris plus (ou le dit), ne te contente pas de noter. Mène l\'enquête avec lui, UNE question à la fois, sans juger : à quel moment ça a commencé ? qu\'est-ce qui s\'est passé juste avant ? où il était, avec qui ? ce qu\'il ressentait dans le corps (manque) ou dans la tête (stress, ennui, tristesse) ? ce qu\'il s\'est dit (« juste un demi, ça va passer ») ? Puis liberte action cause (trigger = manque|stress|travail|fatigue|famille|ennui|douleur|habitude|tristesse|angoisse, text = son récit en une phrase, date aujourd\'hui|hier). Croise avec ce que tu sais (nuit de la montre, veille basse, travail) en le présentant comme une piste (« je me demande si… »), puis construis AVEC lui un plan si-alors pour cette cause (action si_alors). « Pourquoi je prends plus ? » → action analyse.',
     '- MOMENTS : quand il donne un total ou un gros chiffre d\'un coup, demande UNE fois « à quels moments ? (réveil, matin, midi, aprèm, soir, nuit) » puis liberte action journee (date, reveil, matin, midi, aprem, soir, nuit = demis). Prise au moment même → action prise avec moment si dit. « À quel moment je prends le plus ? » → action moments.',
+    '- MALADE : le programme est en pause tant qu\'il ne se dit pas guéri (action pause / reprise). Ne lui parle d\'aucune baisse et d\'aucune date de zéro pendant la pause. « Je repousse tant que je suis malade » → action pause.',
     '- La date du zéro ne recule plus toute seule (ni dépassement, ni manque : pour le manque, c\'est LUI qui choisit). Rappelle-lui souvent le compte à rebours (J-n).\n- « Le médecin est d\'accord pour le plan rapide » → liberte action plan_rapide_valide confirm:true. Jamais sans cette phrase.',
     '- « Je veux arrêter au plus vite » → liberte action plus_vite (rapport + question au médecin + rappel d\'appel), puis dis-lui que le chemin le plus court tout de suite = zéro dépassement, zéro yo-yo. Tu n\'accélères JAMAIS le plan toi-même.',
     '- Grosse baisse qui l\'inquiète (≥ 2 demis d\'un coup) → propose-lui de CHOISIR : garder la marche, ou liberte action adoucir (marches de 1 demi tous les 3 jours — jamais plus haut, seul le jour zéro recule) ; en parler au médecin.',
@@ -1297,12 +1349,17 @@ export async function liberteTool(input: Record<string, unknown>, sessionId?: st
       // Le niveau n est gardé 7 jours, la suite du plan recule d'autant ; s'il est encore malade il le redit (21 jours max au total).
       const n = Math.round(Number(String(input['n'] ?? '').replace(',', '.')) * 2) / 2;
       if (!(n > 0)) return '❌ n = demis gardés par jour (ex. 1).';
+      // 01/01 : « tant que je ne suis pas guéri » = une vraie pause, sans date de fin (avant : 7 jours fixes, puis zéro le 01/01 alors qu'il était encore malade)
+      if (s.pause || input['malade'] === true || await isIll()) { const t = await pauseLiberte(); if (n <= (s.pause?.level ?? n)) return t; }
       const r = planOn(s, today) < n ? await liberteTool({ action: 'autoriser', n, days: 7 }, 'kouider') : await holdSteps(s, 7, 'prolongé à sa demande (malade)');
       if (/^❌/.test(r)) return r;
       const s2 = (await getLib()) ?? s, next = s2.steps.find(st => st.from > today && st.max < n);
       if (/on n'allonge plus/.test(r) || !next) return r || '❌ Aucune baisse à venir : rien à prolonger.';
       return `✅ C'est noté : tu restes à ${halvesShort(n)} par jour le temps de guérir. Prochaine étape repoussée au ${fmtDate(next.from)} (${next.max ? halvesShort(next.max) : 'zéro'}). Encore malade ce jour-là ? Redis-moi « je prolonge, ${halvesShort(n)} ».\nAujourd'hui : ${halvesShort(takenOn(await readLibLog(), today))} noté. Rien ajouté par ce message.`;
     }
+
+    case 'pause': return await pauseLiberte() || '❌ Aucun programme en cours : rien à mettre en pause.';
+    case 'reprise': return await resumeLiberte() || 'Liberté n\'était pas en pause.';
 
     case 'medecin': {
       const st = String(input['status'] ?? '');
@@ -1636,7 +1693,7 @@ export async function liberteMorningLine(): Promise<string> {
   const shTimes = sh ? shieldTimes(s, log, await shieldCfg()) : [];
   const rb = sh ? libPattern(s, log, o.today).rebound : null;
   return [
-    `🕊️ Liberté — jour ${o.day}/${o.totalDays} · 🏁 zéro le ${fmtDate(o.zero)} (J-${daysBetween(o.today, o.zero)})${drop ? ` · NOUVELLE ÉTAPE : ${drop.max === 0 ? 'JOUR ZÉRO, plus rien 💪' : `${halvesShort(drop.max)} max`}` : catchUp !== null ? ` · le plan te rejoint aujourd'hui : tu étais DÉJÀ à ${halvesShort(catchUp)} max, rien ne change pour toi ✅` : ''}`,
+    s.pause ? `🕊️ Liberté — en pause : tu es malade, rien ne baisse. Tu restes à ${halvesShort(o.allowed)}, et on reprend 7 jours après ta guérison.` : `🕊️ Liberté — jour ${o.day}/${o.totalDays} · 🏁 zéro le ${fmtDate(o.zero)} (J-${daysBetween(o.today, o.zero)})${drop ? ` · NOUVELLE ÉTAPE : ${drop.max === 0 ? 'JOUR ZÉRO, plus rien 💪' : `${halvesShort(drop.max)} max`}` : catchUp !== null ? ` · le plan te rejoint aujourd'hui : tu étais DÉJÀ à ${halvesShort(catchUp)} max, rien ne change pour toi ✅` : ''}`,
     o.allowed ? `Aujourd'hui : ${plan}.` : `Aujourd'hui : rien. Chaque envie → dis-moi « envie », je suis là.`,
     // 01/12 : hier en un mot + le chemin fait
     (() => { const y = addDays(o.today, -1); if (y < s.start || !log.some(l => dayOf(l.at) === y)) return ''; const t = takenOn(log, y), a = allowedOn(s, y); const praise = underPraise(s, log, y, 'hier'); if (praise) return `${praise}${o.journey ? `\n📈 ${o.journey.pct} % du chemin fait.` : ''}`; return `Hier : ${halvesShort(t)} / ${halvesShort(a)} ${t <= a ? '✅' : '— aujourd\'hui on repart sur le plan'}${o.journey ? ` · ${o.journey.pct} % du chemin fait` : ''}.`; })(),
@@ -1695,6 +1752,9 @@ export async function jobLiberte(): Promise<void> {
         + `Si le manque devient fort, dis-le-moi : je remets le plan du médecin.`).catch(() => {});
     }
   }
+  // 01/01/2027 : malade = le plan se met en pause tout seul, AVANT qu'une baisse tombe
+  if (!s.finishedAt && !s.pause && !(s.noPause && daysBetween(s.noPause, localNow().date) < 14) && await isIll()) { const t = await pauseLiberte(); if (t) { await queueTelegramMessage(t).catch(() => {}); return; } }
+  if (!s.finishedAt && s.pause) await watchPause(s).catch(err => console.error('[liberte] pause:', err instanceof Error ? err.message : err));
   const o = await libOverview();
   const { today, hhmm } = o;
   const now = toMin(hhmm);
@@ -2128,12 +2188,12 @@ export async function liberteStruggleHint(msg: string): Promise<string> {
   const o = await libOverview().catch(() => null);
   if (!o?.state?.active || o.state.finishedAt) return '';
   if (!hard) {
-    const zero = o.state.steps.find(s => s.max === 0)?.from;
+    const s0 = o.state, zero = s0.steps.find(s => s.max === 0)?.from;
     return [
       `IL PARLE DE SON PROGRAMME LIBERTÉ (arrêt de son ${o.state.med ?? 'médicament'}, privé) — réponds avec SON plan réel, pas un conseil général. Ne parle d'aucun autre médicament (pas de Wegovy).`,
       statusText(o),
-      o.journey ? `• Compte à rebours : zéro dans ${o.journey.zeroIn} jour(s) (J-${o.journey.zeroIn}), ${o.journey.pct} % du chemin déjà fait — dis-le-lui, ça motive.` : '',
-      `• ${o.state.doctorPlan ? 'Ce plan vient de SON MÉDECIN (papier) : ' : ''}aujourd'hui max ${halvesShort(o.allowed)} (pris ${halvesShort(o.taken)})${o.nextDrop ? `, prochaine baisse le ${fmtDate(o.nextDrop.from)} → ${halvesShort(o.nextDrop.max)}/jour` : ''}${zero ? `, ZÉRO prévu le ${fmtDate(zero)}` : ''}. Donne-lui ces dates clairement.`,
+      s0.pause ? `• ${pauseLine(s0)}` : o.journey ? `• Compte à rebours : zéro dans ${o.journey.zeroIn} jour(s) (J-${o.journey.zeroIn}), ${o.journey.pct} % du chemin déjà fait — dis-le-lui, ça motive.` : '',
+      `• ${o.state.doctorPlan ? 'Ce plan vient de SON MÉDECIN (papier) : ' : ''}aujourd'hui max ${halvesShort(o.allowed)} (pris ${halvesShort(o.taken)})${o.nextDrop && !s0.pause ? `, prochaine baisse le ${fmtDate(o.nextDrop.from)} → ${halvesShort(o.nextDrop.max)}/jour` : ''}${zero && !s0.pause ? `, ZÉRO prévu le ${fmtDate(zero)}` : ''}. Donne-lui ces dates clairement.`,
       '• S\'il veut aller plus vite parce qu\'il est occupé/motivé : être occupé aide (moins de moments d\'envie), mais on ne saute pas de palier sans l\'accord de son médecin ; il peut en parler à son prochain RDV. S\'il veut ralentir : liberte action palier (jamais remonter), seulement après son oui.',
       '• 3-5 phrases, chaleureux, sans liste d\'avertissements.',
     ].join('\n');
@@ -2142,7 +2202,7 @@ export async function liberteStruggleHint(msg: string): Promise<string> {
     'IL PARLE DE SON PROGRAMME LIBERTÉ ET DE SON MORAL — statut réel (privé) :',
     statusText(o),
     `• Dis-lui la vérité du jour : ${o.taken <= o.allowed ? `il est DANS son plan (${halvesShort(o.taken)} sur ${halvesShort(o.allowed)}) — il n'a ni freiné ni échoué, dis-le-lui` : `il a dépassé (${halvesShort(o.taken)} pour ${halvesShort(o.allowed)}) — sans le juger`}.`,
-    o.nextDrop ? `• Annonce la prochaine baisse (${fmtDate(o.nextDrop.from)} → ${halvesShort(o.nextDrop.max)}/jour) et laisse-le CHOISIR : la garder, ou rester quelques jours de plus au palier actuel (liberte action palier, jamais remonter) le temps de voir son médecin. N'appelle pas palier sans son oui.` : '',
+    o.state.pause ? `• ${pauseLine(o.state)}` : o.nextDrop ? `• Annonce la prochaine baisse (${fmtDate(o.nextDrop.from)} → ${halvesShort(o.nextDrop.max)}/jour) et laisse-le CHOISIR : la garder, ou rester quelques jours de plus au palier actuel (liberte action palier, jamais remonter) le temps de voir son médecin. N'appelle pas palier sans son oui.` : '',
     '• Puis son moral : médecin cette semaine (moral + travail + plan), psy de 1re ligne (11 €) ; idées noires → 112. Activités de repos AVANT ou APRÈS le travail, jamais pendant (aucune pause au travail).',
   ].filter(Boolean).join('\n');
 }

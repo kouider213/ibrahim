@@ -17,3 +17,19 @@ export const optionsFikTool = {
     required: ['action'],
   },
 };
+
+/** 01/01/2027 : 100 outils sur SA vie (options-vie.ts). Les ids ne sont pas listés : le cerveau cherche, la description reste courte. */
+export const mesOutilsTool = {
+  name: 'mes_outils',
+  description: "MES OUTILS (Kouider seulement, privé, page MES OUTILS) : 100 réponses calculées sur SA vie, LECTURE SEULE. Année : ce qui reste de l'année, rythme, meilleurs jours, jours fériés belges, ce jour-là il y a un mois. Temps : chevauchements dans l'agenda, trous libres, où placer 1 h, heures de travail de la semaine ou du mois, jours sans travail, soirées libres. Forme : régularité, records, exercices qui stagnent ou oubliés, histoire d'un exercice, maximum sur une répétition, disques à mettre, poids, pas, sommeil, protéines. Argent : meilleur jour et meilleure heure de vente, produits, fin du mois au même rythme, combien de temps tient le stock, prix en heures de travail, mettre de côté pour une date, comparer deux lots, zakat. Famille : moments, fêtes, vacances scolaires. Calculs : entre deux dates, durée, heure de départ, monnaie à rendre. action='chercher' + texte (donne l'id et ses champs), puis action='lancer' + id + champs. action='auto' = le recevoir chaque jour ou chaque lundi dans le message groupé. Transmets le résultat tel quel, sans changer un chiffre.",
+  input_schema: {
+    type: 'object' as const,
+    properties: {
+      action: { type: 'string', enum: ['chercher', 'lancer', 'liste', 'favori', 'auto'] },
+      id: { type: 'string', description: 'id donné par chercher' }, texte: { type: 'string', description: 'chercher : ses mots' },
+      champs: { type: 'object', description: 'lancer : les champs demandés par cet outil, ex. {"duree":60} ou {"date":"2027-06-25"}' },
+      frequence: { type: 'string', enum: ['jour', 'lundi', 'non'] },
+    },
+    required: ['action'],
+  },
+};

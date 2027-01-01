@@ -894,13 +894,17 @@ export function dateDiffText(raw: string, today = localNow().date): string | nul
   const unit = /combien\s+(?:de\s+|d')?(mois|jours?|semaines?|ans|annees?)|(?:ca|cela)\s+fait\s+combien/.exec(t);
   if (!unit || /locat|lou[eé]|r[ée]serv|voiture|client|resa\b/.test(t)) return null;   // jours de location = rentalCount (règle 24 h)
   const re = /\b(\d{1,2})(?:er)?\s+(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?:\s+(\d{4}))?|\b(\d{1,2})\/(\d{1,2})\/(\d{4}|\d{2})\b/g;
-  const ds: string[] = [];
+  const ds: string[] = [], said: boolean[] = [];
   for (const m of t.matchAll(re)) {
     const d = Number(m[1] ?? m[4]), mo = m[2] ? MOIS_N[m[2]]! : Number(m[5]);
     let y = Number(m[3] ?? m[6] ?? today.slice(0, 4)); if (y < 100) y += 2000;
     if (d < 1 || d > 31 || mo < 1 || mo > 12) return null;
-    ds.push(`${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`);
+    ds.push(`${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`); said.push(!!(m[3] ?? m[6]));
   }
+  // « du 20 décembre au 3 janvier » sans année = à cheval sur deux années (début janvier : c'était l'an dernier)
+  const plus = (d: string, n: number) => `${Number(d.slice(0, 4)) + n}${d.slice(4)}`;
+  if (ds.length === 2 && ds[0]! > ds[1]!) { if (!said[0] && (said[1] || Number(today.slice(5, 7)) <= 6)) ds[0] = plus(ds[0]!, -1); else if (!said[1]) ds[1] = plus(ds[1]!, 1); }
+  else if (ds.length === 1 && !said[0] && ds[0]! > today && /depuis/.test(t)) ds[0] = plus(ds[0]!, -1);
   if (ds.length === 1 && /aujourd|maintenant|depuis|a\s+ce\s+jour/.test(t)) ds.push(today);
   if (ds.length !== 2) return null;
   const [a, b] = ds[0]! <= ds[1]! ? [ds[0]!, ds[1]!] : [ds[1]!, ds[0]!];

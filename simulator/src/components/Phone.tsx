@@ -77,7 +77,7 @@ export type Page =
   | 'voice' | 'text' | 'bookings' | 'planning' | 'fleet' | 'revenue'
   | 'clients' | 'documents' | 'calendar'
   | 'notifs' | 'settings' | 'immo' | 'vente' | 'tiktok' | 'deals' | 'leads' | 'newsletter' | 'caisse' | 'reviews' | 'blog' | 'devis' | 'reponse'
-  | 'aujourdhui' | 'forecast' | 'reengage' | 'social' | 'search' | 'parrainage' | 'pricing' | 'opportunities' | 'voucher' | 'demarchage' | 'sites' | 'partners' | 'biens' | 'societe' | 'agences' | 'importation' | 'visibilite' | 'gestion' | 'paiements' | 'studio' | 'carte' | 'nexus' | 'globe' | 'camera' | 'route' | 'sport' | 'monde' | 'coach' | 'fennou' | 'liberte' | 'argent' | 'stocksnus' | 'analyse' | 'voyages' | 'algerie' | 'jeux' | 'jarvis' | 'langues' | 'options' | 'flip' | 'memoire' | 'plus';
+  | 'aujourdhui' | 'forecast' | 'reengage' | 'social' | 'search' | 'parrainage' | 'pricing' | 'opportunities' | 'voucher' | 'demarchage' | 'sites' | 'partners' | 'biens' | 'societe' | 'agences' | 'importation' | 'visibilite' | 'gestion' | 'paiements' | 'studio' | 'carte' | 'nexus' | 'globe' | 'camera' | 'route' | 'sport' | 'monde' | 'coach' | 'fennou' | 'liberte' | 'argent' | 'stocksnus' | 'analyse' | 'voyages' | 'algerie' | 'jeux' | 'jarvis' | 'langues' | 'options' | 'outils' | 'flip' | 'memoire' | 'plus';
 
 // Onglets du bas : pas de bouton retour
 const ROOT_PAGES: Page[] = ['voice', 'aujourdhui', 'text', 'leads', 'plus'];
@@ -120,6 +120,7 @@ const TABS: Array<{ id: Page; icon: string; label: string; kouiderOnly?: boolean
   { id: 'globe',         icon: '🌍', label: 'GLOBE',   kouiderOnly: true, group: 'tool' },
   { id: 'camera',        icon: '👁️', label: 'CAMÉRA → PC', kouiderOnly: true, group: 'tool' },
   { id: 'demarchage',    icon: '📤', label: 'DÉMARCHAGE', kouiderOnly: true, group: 'tool' },
+  { id: 'outils',        icon: '🧰', label: 'MES OUTILS', kouiderOnly: true, group: 'tool' },   // 01/01/2027 : 100 réponses sur sa vie
   { id: 'options',       icon: '✨', label: 'OPTIONS', kouiderOnly: true, group: 'tool' },   // 18/12 : calculs, contrôles, messages prêts
   { id: 'partners',      icon: '🤝', label: 'PARTENAIRES', kouiderOnly: true, group: 'tool' },
   { id: 'biens',         icon: '🔑', label: 'MES BIENS', kouiderOnly: true, group: 'tool' },
@@ -423,7 +424,7 @@ export default function Phone() {
   const actor = loggedActor ?? 'kouider';
 
   const houariOnlyPages: Page[] = [];
-  const kouiderOnlyPages: Page[] = ['memoire', 'langues', 'agences', 'importation', 'visibilite', 'notifs', 'options', 'flip', 'planning', 'argent', 'stocksnus', 'analyse', 'voyages', 'algerie', 'coach', 'jarvis', 'jeux', 'fennou', 'liberte', 'documents', 'demarchage', 'sites', 'partners', 'biens', 'societe', 'gestion', 'paiements', 'studio', 'tiktok', 'carte', 'camera', 'route'];
+  const kouiderOnlyPages: Page[] = ['memoire', 'langues', 'agences', 'importation', 'visibilite', 'notifs', 'options', 'outils', 'flip', 'planning', 'argent', 'stocksnus', 'analyse', 'voyages', 'algerie', 'coach', 'jarvis', 'jeux', 'fennou', 'liberte', 'documents', 'demarchage', 'sites', 'partners', 'biens', 'societe', 'gestion', 'paiements', 'studio', 'tiktok', 'carte', 'camera', 'route'];
 
   const safePage: Page = (() => {
     if (actor === 'karim') return karimSees(page) ? page : 'voice';
@@ -472,7 +473,8 @@ export default function Phone() {
       case 'importation':   return <ImportationScreen />;
       case 'gestion':       return <GestionScreen />;
       case 'memoire':       return <MemoireScreen />;
-      case 'options':       return <OptionsScreen />;
+      case 'outils':        return <OptionsScreen key="outils" vie />;
+      case 'options':       return <OptionsScreen key="options" />;
       case 'flip':          return <FlipScreen />;
       case 'paiements':     return <PaiementsScreen />;
       case 'studio':        return <StudioScreen />;
@@ -1109,7 +1111,7 @@ const TOOL_INFO: Partial<Record<Page, { name: string; hint: string; cat: string 
 };
 const TOOL_CATS = ['Activité', 'Clients & ventes', 'Marketing', 'Pilotage', 'Perso & PC'];
 // 29/11 : ordre dans chaque thème (Kouider : location, immobilier, vente ensemble ; Équipe TikTok en haut du marketing)
-const TOOL_ORDER: Page[] = ['bookings', 'planning', 'fleet', 'agences', 'immo', 'gestion', 'vente', 'importation', 'flip', 'revenue', 'clients', 'calendar', 'caisse', 'paiements', 'documents', 'options',
+const TOOL_ORDER: Page[] = ['bookings', 'planning', 'fleet', 'agences', 'immo', 'gestion', 'vente', 'importation', 'flip', 'revenue', 'clients', 'calendar', 'caisse', 'paiements', 'documents', 'outils', 'options',
   'visibilite', 'tiktok', 'studio', 'social', 'newsletter', 'blog'];
 const toolRank = (p: Page) => { const i = TOOL_ORDER.indexOf(p); return i < 0 ? 999 : i; };
 

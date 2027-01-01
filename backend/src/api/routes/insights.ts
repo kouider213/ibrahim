@@ -2,6 +2,7 @@
 //  - /today      : command center du matin (départs, retours, à encaisser, demandes)
 //  - /forecast   : prévision saison (pics diaspora à partir de l'historique)
 //  - /reengage   : clients dormants à relancer (CRM lifecycle)
+import { seasonsBetween } from '../../integrations/seasons.js';
 import { Router } from 'express';
 import { supabase } from '../../integrations/supabase.js';
 import { requireMobileAuth } from '../middleware/auth.js';
@@ -132,13 +133,21 @@ router.get('/reengage', requireMobileAuth, async (req, res) => {
 // seulement quand ils descendent ») → on vise les PROCHAINS VOYAGES (vacances scolaires FR/BE, Aïd, été), pas « cette semaine ».
 // Dates d'Aïd = estimations (calendrier lunaire, ± 1 jour). Canaux : anciens clients (WhatsApp, 1 appui chacun) + leur famille
 // (code parrain dans le message) + nouveaux clients (bandeau du site + légende TikTok — pubs = TikTok seulement).
-export const WAVES = [
+interface Wave { id: string; name: string; short: string; from: string; to: string; note: string }
+const FIXES: Wave[] = [
   { id: 'noel26',  name: 'Fêtes de fin d\'année', short: 'les fêtes', from: '2026-12-19', to: '2027-01-03', note: 'vacances scolaires France et Belgique' },
   { id: 'fitr27',  name: 'Aïd el-Fitr', short: 'l\'Aïd', from: '2027-03-05', to: '2027-03-15', note: 'date estimée (≈ 10 mars), fin du Ramadan' },
   { id: 'paq27',   name: 'Vacances de printemps', short: 'les vacances de printemps', from: '2027-04-03', to: '2027-05-09', note: 'Pâques Belgique + zones France, étalées' },
   { id: 'adha27',  name: 'Aïd el-Adha', short: 'l\'Aïd el-Kebir', from: '2027-05-13', to: '2027-05-23', note: 'date estimée (≈ 16-17 mai)' },
   { id: 'ete27',   name: 'Été', short: 'l\'été', from: '2027-07-03', to: '2027-08-31', note: 'le gros de la saison diaspora' },
 ];
+/** 01/01/2027 : après la dernière date écrite, les vagues suivantes viennent du calendrier (fêtes calculées, vacances officielles). */
+export function wavesFrom(today: string): Wave[] {
+  const last = FIXES.reduce((m, w) => (w.to > m ? w.to : m), ''), end = new Date(Date.parse(`${today}T12:00:00Z`) + 400 * 86_400_000).toISOString().slice(0, 10);
+  const more = end <= last ? [] : seasonsBetween(last, end).filter(s => s.start > last && (s.kind === 'diaspora' || s.name.startsWith('Aïd')))
+    .map(s => ({ id: `${s.name.toLowerCase().normalize('NFD').replace(/[^a-z]/g, '').slice(0, 14)}${s.start.slice(2, 4)}`, name: s.name, short: s.name.startsWith('Aïd') ? "l'Aïd" : 'les vacances', from: s.start, to: s.end, note: s.note }));
+  return [...FIXES, ...more];
+}
 const BUSY = [...CONFIRMED, 'PENDING'];
 /** Numéro au format international sans + (wa.me) : 0033… → 33…, 06/07/05 algérien → 213…, +32 4… → 324… */
 function intlPhone(raw: string | null): string | null {
@@ -166,7 +175,7 @@ router.get('/waves', requireMobileAuth, async (_req, res) => {
     ]);
     const C = (cars ?? []) as Array<{ id: string; name: string; resale_price: number | null; image_url: string | null }>;
     const Bk = (bk ?? []) as Array<{ car_id: string; client_name: string; client_phone: string | null; client_lang: string | null; status: string; start_date: string; end_date: string }>;
-    const waves = WAVES.filter(w => w.to >= today).slice(0, 4).map(w => {
+    const waves = wavesFrom(today).filter(w => w.to >= today).slice(0, 4).map(w => {
       const taken = new Set(Bk.filter(b => BUSY.includes(b.status) && b.start_date <= w.to && b.end_date >= w.from).map(b => b.car_id));
       // Même période l'an dernier (± les mêmes dates, 1 an avant) : combien de locations ?
       const ly = (d: string) => `${Number(d.slice(0, 4)) - 1}${d.slice(4)}`;

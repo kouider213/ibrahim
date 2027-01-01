@@ -10,7 +10,7 @@ import { listPartners, findPartner, offerLine } from './partners.js';
 
 type Car = { id: string; name: string; category: string; client: number | null; owner: number | null; available: boolean };
 type CarStat = Car & { days: number; profit: number; revenue: number };
-type Baseline = {
+type Baseline = { periode: string;
   year: number; cars: CarStat[]; bookings: number; days: number; revenue: number; ownerTotal: number; profit: number;
   monthsElapsed: number; daysPerMonth: number; profitPerMonth: number; marginPerDay: number; occupancy: number;
 };
@@ -46,10 +46,13 @@ export function findCar(cars: Car[], q: string): Car | null {
 }
 
 async function loadBaseline(year: number): Promise<Baseline> {
-  const cars = await loadCars();
+  const cars = await loadCars(), auj = new Date(), iso = (d: Date) => d.toISOString().slice(0, 10);
+  // 01/01/2027 : le 1er janvier tous les simulateurs repartaient de zéro. Avant juillet, l'année en cours = les 12 derniers mois.
+  const glisse = year === auj.getFullYear() && auj.getMonth() < 6;
+  const from = glisse ? iso(new Date(Date.UTC(year - 1, auj.getMonth(), auj.getDate()))) : `${year}-01-01`, to = glisse ? iso(auj) : `${year}-12-31`;
   const { data, error } = await supabase.from('bookings')
     .select('car_id, status, start_date, end_date, nb_days, final_price, client_price_per_day, owner_price_per_day, paid_amount, rented_by, discount_applied')
-    .gte('start_date', `${year}-01-01`).lte('start_date', `${year}-12-31`)
+    .gte('start_date', from).lte('start_date', to)
     .not('status', 'in', '(CANCELLED,REJECTED,PENDING)');
   if (error) throw new Error(error.message);
   const stats = new Map<string, CarStat>(cars.map(c => [c.id, { ...c, days: 0, profit: 0, revenue: 0 }]));
@@ -61,10 +64,10 @@ async function loadBaseline(year: number): Promise<Baseline> {
     if (s) { s.days += f.nb_days; s.profit += f.kouider_profit ?? 0; s.revenue += f.final_price ?? 0; }
   }
   const now = new Date();
-  const monthsElapsed = year < now.getFullYear() ? 12 : Math.max(1, now.getMonth() + now.getDate() / 31);
+  const monthsElapsed = glisse || year < now.getFullYear() ? 12 : Math.max(1, now.getMonth() + now.getDate() / 31);
   const fleetDays = Math.max(1, cars.length) * monthsElapsed * 30.4;
   return {
-    year, cars: [...stats.values()], bookings: (data ?? []).length, days, revenue, ownerTotal, profit, monthsElapsed,
+    year, periode: glisse ? 'des 12 derniers mois' : String(year), cars: [...stats.values()], bookings: (data ?? []).length, days, revenue, ownerTotal, profit, monthsElapsed,
     daysPerMonth: days / monthsElapsed, profitPerMonth: profit / monthsElapsed,
     marginPerDay: days ? profit / days : avgCatalogMargin(cars), occupancy: days / fleetDays * 100,
   };
@@ -218,7 +221,7 @@ async function scenario(input: Record<string, unknown>): Promise<string> {
   const capacity = cars.length * 30.4;
 
   const lines = [
-    `🔮 SCÉNARIO${label ? ` « ${label} »` : ''} — calculé sur tes vraies données ${b.year}`,
+    `🔮 SCÉNARIO${label ? ` « ${label} »` : ''} — calculé sur tes vraies données ${b.periode}`,
     `Hypothèses : ${notes.length ? notes.join(' ; ') : 'prix actuels'} ; ${daysPerMonth.toFixed(1)} jours loués/mois (aujourd'hui ${b.daysPerMonth.toFixed(1)}) = ${(daysPerMonth / capacity * 100).toFixed(0)} % d'occupation de ${cars.length} voitures${costs ? ` ; charges ${eur(costs)}/mois` : ''}.`,
     unknown.length ? `⚠️ Voitures introuvables (ignorées) : ${unknown.join(', ')}` : '',
     '',
@@ -231,7 +234,7 @@ async function scenario(input: Record<string, unknown>): Promise<string> {
     `Grille du scénario :\n${carTable(b.cars, cars)}`,
     partnerLines.length ? `\nAutres offres du partenaire (marge par unité — pour les compter, ajoute-les dans other_income avec unit_price = marge et units_per_month) :\n${partnerLines.join('\n')}` : '',
     '',
-    'ℹ️ « Volume égal » = mêmes jours loués qu\'en ' + b.year + ' ; une baisse de prix client peut attirer plus de clients (demand_change_pct pour le tester). Pour appliquer ces prix au site : action apply_prices.',
+    'ℹ️ « Volume égal » = mêmes jours loués que dans tes données ' + b.periode + ' ; une baisse de prix client peut attirer plus de clients (demand_change_pct pour le tester). Pour appliquer ces prix au site : action apply_prices.',
   ];
   return lines.filter(l => l !== '').join('\n').replace(/\n(?=Grille|ℹ️)/g, '\n\n');
 }
@@ -270,7 +273,7 @@ async function targetIncome(input: Record<string, unknown>): Promise<string> {
   }).join('\n') : '';
 
   return [
-    `🎯 OBJECTIF ${eur(target)} NET / MOIS — calculé sur tes chiffres réels ${b.year}`,
+    `🎯 OBJECTIF ${eur(target)} NET / MOIS — calculé sur tes chiffres réels ${b.periode}`,
     `Aujourd'hui : ${eur(b.profitPerMonth)} / mois (${b.daysPerMonth.toFixed(1)} jours loués/mois × ${eur1(b.marginPerDay)} de marge).`,
     `À trouver par la location : ${eur(target)}${costs ? ` + ${eur(costs)} de charges` : ''}${other ? ` − ${eur(other)} d'autres revenus (${income.map(i => i.label).join(', ')})` : ''} = ${eur(need)} / mois.`,
     '',

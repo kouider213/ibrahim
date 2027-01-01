@@ -1560,17 +1560,17 @@ export async function setIll(on: boolean, o: { why?: string; since?: string } = 
     st.ill = { since, why: String(o.why || 'malade').slice(0, 60), at: Date.now(), ...(st.wellAt ? { well: st.wellAt } : {}) };
     delete st.wellAt; await saveState(st);
     const n = await skipWhileIll();
-    return `🤒 Mode malade activé${since < today ? ` (depuis le ${dayFr(since)})` : ''}.\n${n ? `${n} séance${n > 1 ? 's' : ''} enlevée${n > 1 ? 's' : ''} de l'agenda. ` : ''}Déficit, défis, routine et relances sont en pause : rien ne sera compté comme raté.\nDors, bois souvent, mange même peu. Fièvre au-delà de 3 jours, gêne pour respirer ou douleur à la poitrine : un médecin, sans attendre.${await libNext(today)}\nQuand ça va mieux, dis « je suis guéri » ou touche le bouton dans FORME.`;
+    return `🤒 Mode malade activé${since < today ? ` (depuis le ${dayFr(since)})` : ''}.\n${n ? `${n} séance${n > 1 ? 's' : ''} enlevée${n > 1 ? 's' : ''} de l'agenda. ` : ''}Déficit, défis, routine et relances sont en pause : rien ne sera compté comme raté.\nDors, bois souvent, mange même peu. Fièvre au-delà de 3 jours, gêne pour respirer ou douleur à la poitrine : un médecin, sans attendre.${await lib(true)}\nQuand ça va mieux, dis « je suis guéri » ou touche le bouton dans FORME.`;
   }
   const wasIll = illOn(st, today), since = st.ill?.since ?? illSince(st, today);
-  if (!wasIll) return '👍 Le mode malade n\'était pas activé.';
+  if (!wasIll) return `👍 Le mode malade n'était pas activé.${await lib(false)}`;
   // 29/12 : activé par erreur puis coupé dans les 2 heures → tout est remis comme avant, la séance d'aujourd'hui aussi
   if (st.ill?.at && Date.now() - st.ill.at < 2 * 3_600_000 && !(await illLog()).some(e => Date.parse(e.at) >= st.ill!.at!)) {
     const mine = Object.keys(st.skips).filter(d => d >= today && st.skips[d] === ILL_SKIP); if (st.ill.well) st.wellAt = st.ill.well;
     delete st.ill; await saveState(st);
     for (const d of mine) await setSportSkip(d, null);
     if (mine.length) await planSportWeek(true).catch(() => null);
-    return `↩️ Mode malade annulé, tout est comme avant.${mine.length ? ` ${mine.length > 1 ? `Tes ${mine.length} séances sont remises` : 'Ta séance est remise'}.` : ''}`;
+    return `↩️ Mode malade annulé, tout est comme avant.${mine.length ? ` ${mine.length > 1 ? `Tes ${mine.length} séances sont remises` : 'Ta séance est remise'}.` : ''}${await lib(false)}`;
   }
   const hot = (await illLog()).filter(e => (e.temp ?? 0) >= 38).map(e => localNow(Date.parse(e.at)).date).sort().at(-1), rest = hot && addDays(hot, 2) >= today ? addDays(hot, 2) : '';
   const until = addDays(today, -1);
@@ -1587,13 +1587,10 @@ export async function setIll(on: boolean, o: { why?: string; since?: string } = 
   return [`💪 Content que tu ailles mieux ! Mode malade coupé, tes calories et ta routine reprennent.`,
     next ? `Prochaine séance : ${s2.plan[next]!.title.replace(/ — .*/, '')}, ${dayFr(next)}.` : 'Aucune séance prévue dans les 7 jours : dis-moi quel jour tu veux reprendre.',
     rest ? `Tu avais encore de la fièvre le ${dayFr(hot!)} : pas de salle avant le ${dayFr(addDays(rest, 1))}. Si elle remonte, réactive le mode malade.` : '',
-    c ? `Tu reviens après ${c.gap} jours d'arrêt, je remonte les charges petit à petit :\n${rampText(c.gap, c.sick)}\nEnsuite, tes vraies charges d'avant.` : ''].filter(Boolean).join('\n');
+    c ? `Tu reviens après ${c.gap} jours d'arrêt, je remonte les charges petit à petit :\n${rampText(c.gap, c.sick)}\nEnsuite, tes vraies charges d'avant.` : '', (await lib(false)).trim()].filter(Boolean).join('\n');
 }
-/** LIBERTÉ : rien n'est changé sans lui, on lui rappelle seulement qu'il peut repousser la prochaine étape. */
-async function libNext(today: string): Promise<string> {
-  const n = await import('./liberte.js').then(m => m.getLib()).then(l => (l?.active ? l : null)?.steps.find(x => x.from > today && x.from <= addDays(today, 7))).catch(() => null);
-  return n ? `\nLIBERTÉ : ta prochaine étape est prévue ${dayFr(n.from)}. Si tu préfères attendre d'être guéri, dis « je prolonge ».` : '';
-}
+/** LIBERTÉ suit le mode malade : en pause quand il l'active, reprise (7 jours stables d'abord) quand il se dit guéri. */
+const lib = async (on: boolean): Promise<string> => { const t = await import('./liberte.js').then(m => on ? m.pauseLiberte() : m.resumeLiberte()).catch(e => { console.error('[liberte] pause', e); return ''; }); return t ? `\n${t}` : ''; };
 const dayFr = (d: string) => new Date(localTs(d, '12:00')).toLocaleDateString('fr-FR', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long' });
 /** Début de la maladie : 1re séance annulée pour maladie de la suite en cours, sinon aujourd'hui. */
 function illSince(st: SportState, today: string): string {
@@ -1951,7 +1948,7 @@ export async function sportCoachTool(input: Record<string, unknown>, sessionId?:
       if (ill) {
         const planned = !!(await getState()).plan[date];
         if (input['light'] === true && planned) await setMorningForm(date, 2);
-        return `💪 Content que tu ailles mieux.${planned ? ` Séance du ${fmt(date)} : ${input['light'] === true ? 'version courte et légère, charges −10 %' : 'normale'}.` : ''} Tes calories reprennent comme avant.`;
+        return `💪 Content que tu ailles mieux.${planned ? ` Séance du ${fmt(date)} : ${input['light'] === true ? 'version courte et légère, charges −10 %' : 'normale'}.` : ''} Tes calories reprennent comme avant.${await lib(false)}`;
       }
       return was ? `✅ Fin du mode repos le ${fmt(date)} : sport, appels et routine reprennent.` : `Pas de mode repos le ${fmt(date)}.`;
     }

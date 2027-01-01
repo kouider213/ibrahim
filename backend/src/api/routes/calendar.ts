@@ -131,7 +131,15 @@ router.patch('/agenda/:id', requireMobileAuth, async (req, res) => {
   const b = req.body as { title?: string; start?: string; end?: string; location?: string; description?: string; allDay?: boolean; series?: boolean; startTime?: string; endTime?: string };
   // series=true : toute la série (titre / heures HH:MM), sinon cet événement seulement
   const ok = b.series ? await updateAgendaSeries(String(req.params['id']), b) : await updateAgendaEvent(String(req.params['id']), b);
-  res.status(ok ? 200 : 502).json({ success: ok });
+  // 01/01/2027 : heures de travail changées dans l'appli → le reste de ce jour-là suit, comme quand il le dit à Dzaryx
+  const day = /^\d{4}-\d\d-\d\d/.exec(b.start ?? b.end ?? '')?.[0];
+  const suite = ok && !b.series && day && !b.allDay ? await (async () => {
+    const ev = (await listAgendaRange(new Date(`${day}T00:00:00+01:00`).toISOString(), new Date(`${day}T23:59:00+01:00`).toISOString(), 80))?.find(e => e.id === String(req.params['id']));
+    if (!ev || !/belgique.*travail/i.test(ev.summary ?? '')) return '';
+    (await import('../../integrations/kouider-dossier.js')).forgetAgendaWork();
+    return (await import('../../integrations/agenda-suivi.js')).followWork(day, undefined, ev.id);
+  })().catch(e => { console.error('[agenda-suivi]', e); return ''; }) : '';
+  res.status(ok ? 200 : 502).json({ success: ok, suite });
 });
 router.delete('/agenda/:id', requireMobileAuth, async (req, res) => {
   if (ownerOf(req) === 'houari') { res.status(403).json({ error: 'Agenda de Kouider seulement' }); return; }

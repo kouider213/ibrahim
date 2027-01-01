@@ -1,3 +1,12 @@
+## 01/01/2027 — Nouvelle année partout, 100 outils personnels, la journée suit les heures de travail (app v484)
+- **Nouvelle année** (`nouvelle-annee.ts`) : message du 1er janvier (une fois, 8h-21h, vrais chiffres de l'année finie), « mon but 2027 : … » gardé et rappelé le 1er du mois, année en cours donnée à tous les cerveaux et à La Conscience. Années écrites en dur retirées (lettre, pubs, modèles de voitures, vagues de voyages, bilan, simulateur, durées « du 20 décembre au 3 janvier »).
+- **Ramadan, Aïd, vacances scolaires** : calculés ou téléchargés pour les années suivantes (`seasons.ts`, `refreshSchool` le lundi).
+- **MES OUTILS** (`options-vie.ts`, outil `mes_outils`, `/api/mes-outils`, page `outils`) : 100 réponses en lecture seule, Kouider seul, jamais l'associé. Envoi automatique = message groupé de 12h30.
+- **Heures de travail changées** (`agenda-suivi.ts`, `followWork`) : trajet, repas, famille, temps libre et FIK du jour suivent, depuis Dzaryx, l'outil agenda et l'app.
+- **Programme privé** (`liberte-pause.ts`) : pause sans date de fin, levée seulement quand il le dit ; affichée dans l'app.
+- **Texte à trou** (`trou.ts`) : un brouillon contenant « [résultat] », « {{nom}} » ou « XX € » ne peut plus partir chez un client.
+- **Tests** : `nouvelle-annee`, `options-vie`, `agenda-suivi`, `liberte-pause`, `tool-pick`.
+
 ## 31/12/2026 (15) — FORME pendant la séance : heure de fin, raccourcir, machine prise (app v483)
 - **« Fin vers … »** (`pace.ts`, `Pace.tsx`) : calculée avec les séries restantes et son rythme réel (dès 5 séries), comparée à la fin du créneau.
 - **Raccourcir** (dès 3 min de retard) : montre ce qui change avant d'accepter. D'abord 2 séries au lieu de 3 en partant de la fin, puis des exercices entiers. Jamais les 3 premiers, ni un exercice commencé ; un enchaînement reste entier.

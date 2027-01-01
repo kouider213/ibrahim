@@ -7,7 +7,7 @@ import { SAGES } from './grand-coach-sages.js';
 // jamais pensé »). Les sections s'ajoutent aux messages existants du Grand Coach (pas de message en plus quand c'est possible).
 //  1 vocal du coach (texte du matin à écouter en voiture)   2 compte à rebours de ta liberté
 //  3 arrivée au travail (GPS) → mission d'après le travail         4 sas de décompression avant la maison (GPS)
-//  5 lettre du Kouider de 2036 (1er du mois)                 6 pré-mortem du mardi (inversion de Munger)
+//  5 lettre du Kouider dans 10 ans (1er du mois)                 6 pré-mortem du mardi (inversion de Munger)
 //  7 bocal des victoires (auto + « j'ai gagné… »)            8 anti-procrastination 16h (2 minutes) + report au lendemain
 //  9 score de parole envers toi-même (samedi)               10 technique de négociation du jour (Voss, Cialdini…)
 // 11 gym du vendeur : une objection, il note ta réponse     12 les Principes de Kouider (chaque échec → une règle)
@@ -98,10 +98,11 @@ export async function workMissionLine(): Promise<string> {
   return `🎯 Concentre-toi ici. Ta mission pour la sortie du travail : ${first ?? 'une action FIK de 10 minutes'}.\nIci tu gagnes ta sécurité, à Oran tu construis ta liberté. Les deux comptent aujourd'hui. 💪`;
 }
 
-// ── 5. Lettre du Kouider de 2036 ─────────────────────────────────────────────
+// ── 5. Lettre du Kouider dans 10 ans ─────────────────────────────────────────────
 export async function letter2036(): Promise<string> {
   const [vision, wins, b] = await Promise.all([kvJson<Record<string, string> | null>('gc:vision', null), kvJson<Array<{ date: string; text: string }>>(K.wins, []), kvJson<{ n: number }>('gc:streak', { n: 0 })]);
-  return ai(`Écris une lettre de Kouider en 2036 (10 ans plus tard, devenu le businessman qu'il voulait être en Algérie) au Kouider d'aujourd'hui (${localNow().date}).\nSa vision : ${vision ? JSON.stringify(vision) : 'grand businessman indépendant à Oran, famille heureuse, bien financièrement'}.\nSes victoires récentes : ${wins.slice(-6).map(w => w.text).join(' ; ') || 'il démarre'}. Série d'actions : ${b.n} j.\n12 à 16 lignes, « Cher moi de 2026 », tutoiement, concret (Oran, FIK, Ibrahim qui grandit, sa femme), ce qu'il a bien fait, l'erreur à ne pas faire, et un encouragement. N'invente pas de chiffres précis de fortune.`, { max: 700 });
+  const an = Number(localNow().date.slice(0, 4));   // 01/01/2027 : la lettre disait encore « Cher moi de ${an} »
+  return ai(`Écris une lettre de Kouider en ${an + 10} (10 ans plus tard, devenu le businessman qu'il voulait être en Algérie) au Kouider d'aujourd'hui (${localNow().date}).\nSa vision : ${vision ? JSON.stringify(vision) : 'grand businessman indépendant à Oran, famille heureuse, bien financièrement'}.\nSes victoires récentes : ${wins.slice(-6).map(w => w.text).join(' ; ') || 'il démarre'}. Série d'actions : ${b.n} j.\n12 à 16 lignes, « Cher moi de ${an} », tutoiement, concret (Oran, FIK, Ibrahim qui grandit, sa femme), ce qu'il a bien fait, l'erreur à ne pas faire, et un encouragement. N'invente pas de chiffres précis de fortune.`, { max: 700 });
 }
 
 // ── 6. Pré-mortem ────────────────────────────────────────────────────────────

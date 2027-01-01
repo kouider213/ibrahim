@@ -745,8 +745,8 @@ export async function jobGrandCoach(): Promise<void> {
   if (weekday === 2 && at('10:00')) await run('anciens', async () => { if (await import('./rentals-quiet.js').then(m => m.rentalsQuiet()).catch(() => false)) return ''; const t = await anciensClients(); return t.startsWith('😴') ? '' : t; });
   if (date.endsWith('-01') && at('09:00')) await run('mois', async () => {
     const m = plus.mentorOfMonth(date);
-    return [`✉️ LETTRE DU KOUIDER DE 2036\n\n${await plus.letter2036()}`, '', await plus.versus30(), '', `👑 Ton mentor du mois : ${m.name} — ${m.principles[0]}. Tout ce mois-ci, demande-toi : « que ferait ${m.name} ? »`,
-      '', await voitures(), '', await statut(), '', await plus.principles(), '', '🧭 Nouveau mois : relis ta vision (« ma vision ») et donne-moi ton objectif du mois.'].join('\n');
+    return [`✉️ LETTRE DU KOUIDER DE ${Number(date.slice(0, 4)) + 10}\n\n${await plus.letter2036()}`, '', await plus.versus30(), '', `👑 Ton mentor du mois : ${m.name} — ${m.principles[0]}. Tout ce mois-ci, demande-toi : « que ferait ${m.name} ? »`,
+      '', await voitures(), '', await statut(), '', await plus.principles(), '', await import('./nouvelle-annee.js').then(m => m.butDuMois(date)).catch(() => ''), '🧭 Nouveau mois : relis ta vision (« ma vision ») et donne-moi ton objectif du mois.'].join('\n');
   });
 }
 
@@ -829,7 +829,8 @@ export async function grandCoachTool(input: Row): Promise<string> {
         await kvPut(K.vision, v); return `🧭 Vision enregistrée.\n10 ans : ${v['ten'] ?? '—'}\nCette année : ${v['one'] ?? '—'}\nCe mois : ${v['month'] ?? '—'}\nJe la relie à ton texte du matin.`;
       }
       const v = await kvJson<Record<string, string> | null>(K.vision, null);
-      return v ? `🧭 Ta vision\n10 ans : ${v['ten'] ?? '—'}\nCette année : ${v['one'] ?? '—'}\nCe mois : ${v['month'] ?? '—'}` : '🧭 Pas encore de vision écrite. Réponds : où tu te vois dans 10 ans ? cette année ? ce mois ? (ex. « 10 ans : 30 voitures à Oran et Alger, une maison, libre ; cette année : 5 voitures ; ce mois : 3 000 € de CA »).';
+      const vieux = v?.['one'] && v['updated'] && v['updated'].slice(0, 4) < localNow().date.slice(0, 4) ? ` (écrit en ${v['updated'].slice(0, 4)}, à refaire pour ${localNow().date.slice(0, 4)})` : '';
+      return v ? `🧭 Ta vision\n10 ans : ${v['ten'] ?? '—'}\nCette année : ${v['one'] ?? '—'}${vieux}\nCe mois : ${v['month'] ?? '—'}` : '🧭 Pas encore de vision écrite. Réponds : où tu te vois dans 10 ans ? cette année ? ce mois ? (ex. « 10 ans : 30 voitures à Oran et Alger, une maison, libre ; cette année : 5 voitures ; ce mois : 3 000 € de CA »).';
     }
     case 'tempete': return tempete(text);
     case 'equilibre': return equilibre();

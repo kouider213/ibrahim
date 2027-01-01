@@ -9,21 +9,23 @@ import { localNow } from './morning-routine.js';
 
 const flat = (t: string): string => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 
-export interface Vue { sante: string | null; souvenirs: string[]; a_redemander: string[]; son_cap: string | null; seances_a_venir: string | null; repas_prevus: string | null; habitudes_mesurees: string | null }
+export interface Vue { annee: string | null; sante: string | null; souvenirs: string[]; a_redemander: string[]; son_cap: string | null; seances_a_venir: string | null; repas_prevus: string | null; habitudes_mesurees: string | null }
 /** `snap` sert à choisir les bons souvenirs : ceux qui parlent des gens, lieux et sujets présents MAINTENANT. */
 export async function lifeView(snap: Record<string, unknown>, sick: boolean): Promise<Vue> {
   const topics = [snap['agenda_4h'], snap['whatsapp_en_attente'], snap['promesses_dues'], snap['kouider_a_dit_2h'], snap['locations_aujourdhui_demain'], snap['pistes_business'], snap['vols_24h']].flat().filter(Boolean).join(' . ').slice(0, 1500);
   const safe = <T>(p: Promise<T>, d: T) => p.catch(() => d);
-  const [mem, suites, cap, menu, habits, legs] = await Promise.all([
+  const [mem, suites, cap, menu, habits, legs, annee] = await Promise.all([
     topics ? safe(import('../conversation/memory-selector.js').then(m => m.buildMemoryContext(topics, 450)), null) : null,
     safe(kvJson<Array<{ question?: string; le?: string }>>('perso:suites', []), []),
     safe(import('./prime.js').then(m => m.primeLine()), ''),
     safe(import('./forme-menu.js').then(m => m.menuLine()), ''),
     safe(import('./appris.js').then(m => m.learnedLine()), ''),
     safe(import('./sport-coach.js').then(m => m.legPlanText()), ''),
+    safe(import('./nouvelle-annee.js').then(m => m.yearLine()), ''),
   ]);
   const t = localNow().date;
   return {
+    annee: annee || null,
     sante: sick ? 'MALADE en ce moment (il l\'a dit) : repos, zéro reproche, zéro objectif' : null,
     souvenirs: (mem?.entries ?? []).map(e => e.content).filter(c => !/^Appel du/i.test(c)).slice(0, 8),   // résumés d'appels anciens = « à faire » déjà réglés
     a_redemander: (Array.isArray(suites) ? suites : []).filter(s => s?.question && String(s.le ?? '') <= t).map(s => `${s.question} (depuis le ${s.le})`).slice(0, 3),

@@ -217,7 +217,7 @@ export async function buildSelfReport(days = 30): Promise<string> {
   const health = (await kvJson<Array<{ date: string; sleep_h?: number; steps?: number; rhr?: number }>>('health:daily', [])).filter(h => h.date >= from.slice(0, 10));
   const { executeTool } = await import('./tool-executor.js');
   const [money, expenses] = await Promise.all([
-    executeTool('get_revenue_report', { year: Number(localNow().date.slice(0, 4)), month: Number(localNow().date.slice(5, 7)) === 1 ? 12 : Number(localNow().date.slice(5, 7)) - 1 }, 'self-report').then(t => `(MOIS ÉCOULÉ uniquement — ce n'est pas l'année) ${t}`).catch(() => ''),
+    executeTool('get_revenue_report', { year: Number(localNow().date.slice(0, 4)) - (localNow().date.slice(5, 7) === '01' ? 1 : 0), month: Number(localNow().date.slice(5, 7)) === 1 ? 12 : Number(localNow().date.slice(5, 7)) - 1 }, 'self-report').then(t => `(MOIS ÉCOULÉ uniquement — ce n'est pas l'année) ${t}`).catch(() => ''),
     executeTool('get_expenses', {}, 'self-report').catch(() => ''),
   ]);
   const perso = await import('./perso-finances.js').then(m => m.financesText()).catch(() => '');

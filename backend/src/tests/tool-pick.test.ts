@@ -4,6 +4,8 @@ import { pickFallbackTools } from '../integrations/agentic-fallback.js';
 import { INTENT_TOOL_NAMES } from '../integrations/tool-intents.js';
 import { Dzaryx_TOOLS } from '../integrations/tools.js';
 const T: Array<[string, string]> = [
+  // 01/01/2027 : mes outils
+  ['ya des truc qui se chevauche dans mon agenda', 'mes_outils'], ['cest quand les prochain jour ferié', 'mes_outils'], ['jai fais combien dheure de travail ce mois', 'mes_outils'], ['quel exercice stagne', 'mes_outils'], ['mon stock tient combien de temp', 'mes_outils'], ['ou placer 1h cette semaine', 'mes_outils'], ['mon meilleur jour pour vendre', 'mes_outils'], ['quels disques je met pour 80 kilo', 'mes_outils'],
   // 29/12 : tout le site
   ['met le pack evasion a 60000', 'update_pack'], ['suprime le pack prestige', 'update_pack'], ['change la photo du pack mariage', 'update_pack'], ['change la phrase pret a reserver sur le site', 'site_admin'], ['montre moi les cgv', 'site_admin'], ['ya combien dabonné a la newsletter', 'site_admin'],
   // 27/12 : annonces du site

@@ -27,6 +27,9 @@ const DEC_KEY = 'decisions';
 const MED_RE = /comprim|cachet|m[ée]doc|m[ée]dicament|traitement|lib[ée]rt[ée]|\bdemis?\b|prise autoris/i;
 
 export async function createDecision(title: string, options: DecisionOption[], send = true, video?: string): Promise<Decision> {   // video = lien mp4 envoyé AVEC les boutons (pub)
+  // 01/01/2027 : un bouton qui enverrait un texte à trou (« [résultat] ») n'est jamais proposé
+  const { trou } = await import('./trou.js');
+  options = options.filter(o => !(typeof o.input?.['text'] === 'string' && trou(o.input['text'] as string)));
   // Bouton « Envoyer au client » : le texte qui partira doit être visible (01/11 14h20 : « Voici le message… » sans le message)
   const waText = options.map(o => o.tool === 'whatsapp_web' && typeof o.input?.['text'] === 'string' ? String(o.input['text']) : '').find(Boolean);
   if (waText && !title.includes(waText.slice(0, 40))) title = `${title.slice(0, 300)}\n« ${waText.slice(0, 1200)} »`;

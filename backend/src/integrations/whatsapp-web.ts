@@ -1,3 +1,4 @@
+import { trou, trouMsg } from './trou.js';
 import { UNDERSTAND } from './client-brief.js';
 import { ageNote, anyDeposit, applyRules, minAgeAny, minAgeFor, ruleText } from './rental-rules.js';
 import { createHash } from 'crypto';
@@ -1065,7 +1066,9 @@ export async function clearWaPending(): Promise<void> {
 }
 
 /** Brouillon proposé ailleurs (décision à boutons…) : devient la réponse en attente (« montre-moi le message », « oui »). */
-export async function setWaPending(chat: string, draft: string, extra: Record<string, unknown> = {}): Promise<void> {
+export async function setWaPending(name: string, draft: string, extra: Record<string, unknown> = {}): Promise<void> {
+  const chat = name.replace(/^whats ?app\s*(?:de\s+)?(?=\+?\d)/i, '').trim();   // « WhatsApp +33 6… » = le même client que « +33 6… »
+  if (trou(draft)) { console.warn('[wa-web] brouillon à trou ignoré :', chat); return; }
   await import('./tiktok-web.js').then(m => m.clearTtPending()).catch(() => {});
   await kvSet(PENDING_KEY, JSON.stringify({ ...extra, chat, draft }), 12 * 3600);
   await saveWaDraft(chat, (await drafts())[chat.toLowerCase()]?.preview ?? '', draft);
@@ -1382,6 +1385,7 @@ export async function whatsappWebTool(input: Record<string, unknown>, sessionId?
       if (!chat) return '❌ À qui ? (nom du contact tel qu\'il apparaît dans WhatsApp, ou numéro)';
       const text = (String(input['text'] ?? '').trim() || (await drafts())[chat.toLowerCase()]?.draft || '').trim();
       if (!text) return '❌ Quel message ? (aucune réponse proposée pour ce contact)';
+      const vide = trou(text); if (vide) return `❌ PAS ENVOYÉ : ${trouMsg(vide)} Demande l'information à Kouider ou retire la phrase, puis recommence.`;
       // Signature tolérante : numéro → chiffres seuls ; texte sans guillemets ni espaces multiples
       const digits = chat.replace(/\D/g, '');
       const chatKey = digits.length >= 9 && /^[+\d\s().-]+$/.test(chat) ? digits : chat.toLowerCase();

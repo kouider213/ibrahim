@@ -23,7 +23,7 @@ const c0 = calls; await F.warmPick(q, Dzaryx_TOOLS); assert.equal(calls, c0);
 await runInBackground('test', () => F.warmPick('une autre phrase de tache de fond', Dzaryx_TOOLS)); assert.equal(calls, c0);
 // quota d'une clé atteint : la suivante répond
 let bad = ''; answer = (_q, k) => { if (!bad || bad === k) { bad = k; return new Response('', { status: 429 }); } return ok({ hot: { noul: 0.98 } }); };
-const t1 = 'tonobil habset f trig ma tmchich'; assert.equal(isDelicate(t1), false); await D.warmHot(` ${t1} `); assert.equal(isDelicate(t1), true);
+const t1 = 'rani wahdi f trig w lil dja wach ndir'; assert.equal(isDelicate(t1), false); await D.warmHot(` ${t1} `); assert.equal(isDelicate(t1), true);
 answer = () => ok({ hot: { noul: 0.2 } }); await D.warmHot('mon vol a 3h de retard'); assert.equal(isDelicate('mon vol a 3h de retard'), false);
 const c1 = calls; await D.warmHot('[photo]'); assert.equal(calls, c1);
 // « c'est noté »

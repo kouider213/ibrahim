@@ -540,6 +540,7 @@ async function _dispatch(
       case 'search_images':              return await searchImages(input);
       case 'mots_vocaux':                return await import('./stt-vocab.js').then(m => m.motsVocauxTool(input));
       case 'acces_associe':              return inAssociateContext() || sessionId?.includes('houari') ? ASSOCIATE_REFUSAL : await (await import('./assoc-access.js')).accesAssocie(input);
+      case 'mes_outils':                 return inAssociateContext() || isAssociateSession(sessionId) || sessionId?.includes('houari') ? 'Réservé à Kouider.' : await import('./options-vie.js').then(m => m.mesOutils(input));
       case 'options_fik':                return sessionId?.includes('houari') ? 'Réservé à Kouider et son associé.' : await import('./options-fik.js').then(m => m.optionsFik(input));
       case 'boite_a_outils':             return await import('./boite-outils.js').then(m => m.boiteOutilsTool(input, sessionId));
       case 'envoie_moi':                 return await import('./envoie-moi.js').then(m => m.envoieMoiTool(input, sessionId));
@@ -1031,17 +1032,8 @@ async function createBooking(input: Record<string, unknown>, sessionId?: string)
     : '';
 
   // ── Ramadan: détection automatique + note tarifs ──────────────────────────
-  function isInRamadan(d: string): boolean {
-    const periods: Record<number, [string, string]> = {
-      2025: ['2025-03-01', '2025-03-30'],
-      2026: ['2026-02-18', '2026-03-19'],
-      2027: ['2027-02-07', '2027-03-08'],
-      2028: ['2028-01-27', '2028-02-25'],
-    };
-    const y = new Date(d).getFullYear();
-    const p = periods[y];
-    return !!p && d >= p[0] && d <= p[1];
-  }
+  const { seasonsBetween } = await import('./seasons.js');   // 01/01/2027 : calculé pour toutes les années (avant : liste écrite jusqu'à 2028)
+  const isInRamadan = (d: string): boolean => { const x = d.slice(0, 10); return seasonsBetween(x, x).some(s => s.name === 'Ramadan'); };
   const ramadanNote = (isInRamadan(input['start_date'] as string) || isInRamadan(input['end_date'] as string))
     ? '\n📅 RAMADAN: Dates en période de Ramadan — tarifs spéciaux Ramadan peuvent s\'appliquer. Vérifie si une remise Ramadan a été accordée au client.'
     : '';
@@ -2638,6 +2630,7 @@ async function updateAgendaEventTool(input: Record<string, unknown>): Promise<st
   (await import('./kouider-dossier.js')).forgetAgendaWork();
   // 25/12 : horaire de travail changé pour UN jour → la fin de travail de ce jour-là suit partout (soirée libre, trajets, appels)
   const day = (s('end_datetime') ?? s('start_datetime'))?.slice(0, 10) ?? '';
+  let suite = '';
   if (input['whole_series'] !== true && /^\d{4}-\d{2}-\d{2}$/.test(day)) await (async () => {
     const { listAgendaRange } = await import('./google-calendar.js');
     const { localTs } = await import('./morning-routine.js');
@@ -2646,8 +2639,9 @@ async function updateAgendaEventTool(input: Record<string, unknown>): Promise<st
     if (!ev || !endAt || !/belgique.*travail/i.test(ev.summary ?? '')) return;
     const end = new Date(endAt).toLocaleTimeString('fr-FR', { timeZone: 'Europe/Brussels', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
     if (/^\d{2}:\d{2}$/.test(end)) await (await import('./kouider-dossier.js')).setWorkEndOn(day, end);
+    suite = await (await import('./agenda-suivi.js')).followWork(day, undefined, id);   // 01/01 : FIK, libre, famille, repas suivent
   })().catch(e => console.error('[work-end]', e));
-  return `✅ RDV modifié dans l'agenda FIK${s('title') ? ` : ${s('title')}` : ''}${s('start_datetime') ? ` → ${s('start_datetime')!.replace('T', ' ').slice(0, 16)}` : ''}.${await guestsLine(id, input)}`;
+  return `✅ RDV modifié dans l'agenda FIK${s('title') ? ` : ${s('title')}` : ''}${s('start_datetime') ? ` → ${s('start_datetime')!.replace('T', ' ').slice(0, 16)}` : ''}.${suite ? `\nLe reste de sa journée a suivi, DÉJÀ FAIT (dis-le-lui) :\n${suite}` : ''}${await guestsLine(id, input)}`;
 }
 
 // Seule la boîte fikconciergerie@gmail.com est lue (demande Kouider 2026-10-12)

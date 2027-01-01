@@ -7,6 +7,12 @@
 
 ## Bugs Ouverts 🔴
 
+### B093 — Heures de travail changées, mais le reste de la journée ne bougeait pas ✅ FIXÉ (01/01/2027)
+« Je travaille de 10h à 15h » changeait un seul bloc → `followWork` refait la journée autour.
+
+### B092 — Brouillon client avec « [résultat] » à la place de la réponse ✅ FIXÉ (01/01/2027)
+Bloqué à la création et à l'envoi (`trou.ts`).
+
 ### B091 — L'app ne pouvait plus accepter une réservation ni toucher aux dossiers du site ✅ FIXÉ (30/12)
 Accès refusé par le site à cinq endroits → `site-auth.ts` + contrôle quotidien.
 

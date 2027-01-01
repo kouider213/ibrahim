@@ -1,5 +1,6 @@
 // PC cloud (cloudpc/agent.py sur le VPS) : bureau virtuel toujours allumé, à côté du Nexus du laptop.
 // Appareil SÉPARÉ (namespace /cloudpc) pour ne rien changer au Nexus du laptop. Même jeton (PC_AGENT_TOKEN).
+import { trou, trouMsg } from '../../integrations/trou.js';
 import type { Server as SocketServer, Socket } from 'socket.io';
 import axios from 'axios';
 import { env } from '../../config/env.js';
@@ -100,6 +101,9 @@ export const isCloudPcOnline = (): boolean => _socket !== null && _socket.connec
 export const cloudPcSince = (): string | null => _since;
 
 export function cloudEmit<T = { ok: boolean; result?: string; error?: string }>(event: string, data: unknown, ms = 10_000): Promise<T> {
+  // 01/01/2027 : dernier contrôle avant un client — un texte à trou (« [résultat] ») ne part jamais
+  const o = (data ?? {}) as { action?: unknown; text?: unknown }, t = typeof o.text === 'string' && /send|reply/i.test(String(o.action ?? '')) ? trou(o.text) : null;
+  if (t) { console.warn(`[trou] ${event} bloqué : ${t}`); return Promise.resolve({ ok: false, error: trouMsg(t) } as T); }
   return new Promise((resolve, reject) => {
     if (!_socket) { reject(new Error('PC cloud non connecté')); return; }
     const timer = setTimeout(() => reject(new Error(`${event} : pas de réponse en ${ms / 1000} s`)), ms);

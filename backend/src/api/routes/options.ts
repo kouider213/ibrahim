@@ -22,4 +22,12 @@ router.post('/prefs', async (req, res) => {
     res.json({ prefs: await setPref(who(req), String(b.id ?? ''), { ...(typeof b.fav === 'boolean' ? { fav: b.fav } : {}), ...(b.auto === null || b.auto === 'jour' || b.auto === 'lundi' ? { auto: b.auto } : {}) }) });
   } catch (e) { fail(res, e); }
 });
+
+// Page MES OUTILS (01/01/2027) : 100 réponses sur la vie de Kouider. Lui seul, jamais l'associé.
+export const outilsRouter = Router();
+outilsRouter.use(requireMobileAuth, (req, res, next) => { if (req.mobileActor?.id !== 'kouider') { res.status(403).json({ error: 'Réservé à Kouider' }); return; } next(); });
+const V = () => import('../../integrations/options-vie.js');
+outilsRouter.get('/', async (_req, res) => { try { const m = await V(); res.json({ cats: m.CATS, options: m.publicList(), prefs: await m.prefs(), choices: { cars: [], clients: [] }, canAuto: true }); } catch (e) { fail(res, e); } });
+outilsRouter.post('/run', async (req, res) => { try { const b = (req.body ?? {}) as { id?: unknown; args?: unknown }; res.json(await (await V()).runOutil(String(b.id ?? ''), b.args && typeof b.args === 'object' ? b.args as Record<string, unknown> : {})); } catch (e) { fail(res, e); } });
+outilsRouter.post('/prefs', async (req, res) => { try { const b = (req.body ?? {}) as { id?: unknown; fav?: unknown; auto?: unknown }; res.json({ prefs: await (await V()).setPref(String(b.id ?? ''), { ...(typeof b.fav === 'boolean' ? { fav: b.fav } : {}), ...(b.auto === null || b.auto === 'jour' || b.auto === 'lundi' ? { auto: b.auto } : {}) }) }); } catch (e) { fail(res, e); } });
 export default router;

@@ -279,9 +279,15 @@ export async function listAgendaRange(fromIso: string, toIso: string, max = 50):
   });
 }
 
+/** Pas une location (aucune réservation liée) = un événement de sa vie. Base muette = comme avant. */
+async function ownEvent(id: string): Promise<boolean> {
+  const { data, error } = await supabase.from('calendar_events').select('booking_id').eq('google_event_id', id).limit(1);
+  return !error && !(data as Array<{ booking_id?: string }> | null)?.[0]?.booking_id;
+}
 // Modifier un RDV : titre, horaires (avec l'heure), lieu, notes — seuls les champs donnés changent
 export async function updateAgendaEvent(googleEventId: string, u: Partial<{ title: string; start: string; end: string; description: string; location: string; allDay: boolean }>): Promise<boolean> {
-  const patch: Record<string, unknown> = {}, { tz } = u.start || u.end ? await eventPlace(googleEventId) : { tz: 'Africa/Algiers' };
+  // 01/01/2027 : heure sans fuseau = heure de Kouider, comme à la création (Oran seulement pour une location ou s'il y est). Avant : 1 h de décalage dès l'heure d'été.
+  const patch: Record<string, unknown> = {}, tz = u.start || u.end ? await ownEvent(googleEventId) ? (await import('./gps-life.js').then(m => m.oranActive()).catch(() => null) ? 'Africa/Algiers' : 'Europe/Brussels') : (await eventPlace(googleEventId)).tz : 'Africa/Algiers';
   if (u.title) patch['summary'] = neutralAgendaTitle(u.title);
   if (u.description !== undefined) patch['description'] = u.description;
   if (u.location !== undefined) patch['location'] = u.location;
@@ -343,6 +349,14 @@ export async function shiftAgendaSeries(anyId: string, startMin: number, endMin:
   const mv = (t: { dateTime?: string; timeZone?: string }, min: number) => ({ dateTime: new Date(new Date(t.dateTime!).getTime() + min * 60_000).toISOString(), timeZone: t.timeZone ?? 'Europe/Brussels' });
   const r = await calendarRequest('PATCH', fikPath(`/events/${encodeURIComponent(masterId)}`), { start: mv(m.start, startMin), end: mv(m.end, endMin) });
   return r !== null ? 'ok' : 'fail';
+}
+
+/** 01/01/2027 : heure NORMALE d'une occurrence (celle de sa série), même si elle a été déplacée. L'id d'une occurrence contient son heure d'origine. */
+export async function agendaSeriesSpan(eventId: string, masterId: string): Promise<{ start: number; minutes: number } | null> {
+  const m = /_(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z$/.exec(eventId); if (!m) return null;
+  const s = await calendarRequest<AgendaEvent>('GET', fikPath(`/events/${encodeURIComponent(masterId)}`));
+  if (!s?.start?.dateTime || !s.end?.dateTime) return null;
+  return { start: Date.UTC(+m[1]!, +m[2]! - 1, +m[3]!, +m[4]!, +m[5]!), minutes: Math.round((Date.parse(s.end.dateTime) - Date.parse(s.start.dateTime)) / 60_000) };
 }
 
 // Créneaux « 🟢 Libre » de l'agenda FIK (transparents) sur une période — là où Dzaryx peut donner des RDV

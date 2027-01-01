@@ -10,7 +10,7 @@ import { JARVIS4_TOOLS } from './jarvis4-tools.js';
 import { equipeFikTool } from './team-fik.js';
 import { partageFikTool } from './fik-split.js';
 import { accesAssocieTool } from './acces-associe-def.js';
-import { optionsFikTool } from './options-tool-def.js';
+import { mesOutilsTool, optionsFikTool } from './options-tool-def.js';
 
 // 🧹 02/11 (Kouider « oui cache les ») : outils morts cachés au cerveau — le code reste (tool-executor), on peut les
 // remettre en les retirant de cette liste. Le cerveau gratuit ne voit qu'~120 outils par message : les morts prenaient la place.
@@ -3598,6 +3598,7 @@ Ne dis "appel programmé" que si le résultat commence par ✅.`,
   ...JARVIS4_TOOLS,
   accesAssocieTool,   // 18/12 soir : ce que l'associé a le droit de voir
   optionsFikTool,  // 18/12 page OPTIONS
+  mesOutilsTool,   // 01/01/2027 page MES OUTILS
   equipeFikTool,   // 29/11 Kouider ↔ Karim — réactivé le 18/12
   partageFikTool,  // 29/11 50/50 — caché depuis le 03/12
 ];

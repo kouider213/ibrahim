@@ -2,9 +2,13 @@
 
 > **CE FICHIER EST MIS À JOUR À CHAQUE FIN DE SESSION.**
 > Tout agent AI lit ce fichier EN PREMIER pour savoir où en est le projet.
-> Dernière mise à jour : **2026-12-31**.
+> Dernière mise à jour : **2027-01-01**.
 
 ---
+
+## ⚡ Session 2027-01-01 — Nouvelle année et MES OUTILS (v484)
+
+Jamais d'année écrite en dur : `localNow()`, `wavesFrom`, `seasonsBetween`, `anneeParDefaut`. Ajouter un outil personnel = une ligne `opt(...)` dans `options-vie.ts` (le test en attend exactement 100). Heures de travail : toujours passer par `followWork`.
 
 ## ⚡ Session 2026-12-31 (4) — Grand départ (v478)
 

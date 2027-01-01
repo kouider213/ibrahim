@@ -245,9 +245,9 @@ async function ttSilent(today: string): Promise<Relance[]> {
 const WINBACK_PER_DAY = 5;
 async function ttWinback(today: string): Promise<Relance[]> {
   if (!isCloudPcOnline()) return [];
-  const { WAVES } = await import('../api/routes/insights.js');
+  const { wavesFrom } = await import('../api/routes/insights.js');
   const t0 = Date.parse(today);
-  const wave = WAVES.find(w => { const d = (Date.parse(w.from) - t0) / 86_400_000; return d >= 7 && d <= 60; });
+  const wave = wavesFrom(today).find(w => { const d = (Date.parse(w.from) - t0) / 86_400_000; return d >= 7 && d <= 60; });
   if (!wave) return [];
   const tt = await import('./tiktok-web.js');
   const { listWaDemandes } = await import('./wa-demandes.js');

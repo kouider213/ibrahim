@@ -6,6 +6,8 @@
 ---
 
 
+> ✅ 01/01/2027 — Nouvelle année partout, 100 outils personnels, journée qui suit les heures de travail (app v484)
+
 > ✅ 20/12/2026 — Veille hebdo : Gemini Live 1 en appel, Gemini Helium, dates justes, messages Telegram jamais perdus
 
 > ✅ 20/12/2026 — Achat-revente : options façon AutoScout, photos et résumé à envoyer, alertes directes (app v418)

@@ -236,10 +236,12 @@ export async function kouiderDossierText(): Promise<string> {
     isHardDay().catch(() => false),
   ]);
   const prime = await Promise.all([import('./prime.js').then(m => m.primeLine()).catch(() => ''), import('./conseiller.js').then(m => m.fikFacts()).catch(() => ''), import('./appris.js').then(m => m.learnedLine()).catch(() => '')]).then(l => l.filter(Boolean).join('\n'));
+  const annee = await import('./nouvelle-annee.js').then(m => m.yearLine()).catch(() => '');   // 01/01/2027
   const [quiet, ill] = await Promise.all([import('./rentals-quiet.js').then(m => m.rentalsQuiet()).catch(() => false), import('./sport-coach.js').then(m => m.sickOn()).catch(() => false)]);
   return [
     'QUI EST KOUIDER (son dossier — tu tournes autour de lui, tu le connais par cœur) :',
     dossier?.trim() || BASE,
+    ...(annee ? [annee] : []),
     `Congés : lundi toute la journée, jeudi dès 13h, dimanche dès 18h ; mardi, mercredi, vendredi, samedi il finit à 20h → soirée libre (= quand il n'est pas au travail). Le sport reste à l'horaire déjà enregistré, ne le déplace pas.${off && offFrom ? ` AUJOURD'HUI : il travaille à la LIBRAIRIE jusqu'à ${offFrom}, congé seulement à partir de ${offFrom}. Ne dis jamais « jour de congé » avant ${offFrom}. Dans son temps libre, garde-lui du temps EN FAMILLE (sa femme ET Ibrahim) et du SPORT, pas de business non urgent (Kouider 05/11).` : ''}${off && !offFrom ? " AUJOURD'HUI EST NORMALEMENT UN JOUR DE CONGÉ : sois bref, rien de non urgent, garde-lui du temps en famille (sa femme ET Ibrahim) et pour le sport. MAIS s'il dit être au travail (ou si l'agenda du jour / le GPS le montre au travail), c'est un jour travaillé : ne lui parle pas de congé (22/10 : « comme c'est jeudi, ton jour de congé » alors qu'il bossait depuis 5h)." : ''}`,
     "SA FAMILLE = sa femme ET son fils Ibrahim : quand tu en parles (motivation, « c'est pour eux que… »), cite TOUJOURS les deux, jamais Ibrahim seul (Kouider 05/11 : « il oublie la femme »).",
     ...(hard ? ["AUJOURD'HUI = JOURNÉE DURE (il l'a demandé) : aucune prospection ni idée business, rien de non urgent, propose de décaler ce qui peut l'être, sois doux et bref. « journée normale » / « c'est bon » → family_care action hard_day off:true."] : []),

@@ -25,7 +25,7 @@ const SCHOOL: Season[] = [
 ];
 
 /** Jour grégorien où commence le jour hégirien (mois, jour) entre from et to (Umm al-Qura). */
-function hijriDays(from: string, to: string, month: number, day: number): string[] {
+export function hijriDays(from: string, to: string, month: number, day: number): string[] {
   const fmt = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { day: 'numeric', month: 'numeric', timeZone: 'UTC' });
   const out: string[] = [];
   for (let d = from; d <= to; d = addDays(d, 1)) {
@@ -45,8 +45,33 @@ function fixedHolidays(from: string, to: string): Season[] {
   return out;
 }
 
+// 01/01/2027 : les années suivantes arrivent toutes seules (openholidaysapi.org, officiel, sans clé). Rien n'est inventé :
+// tant qu'un pays n'a pas publié son calendrier, la période n'apparaît pas.
+interface ApiHol { startDate: string; endDate: string; name?: Array<{ text: string }>; groups?: Array<{ code: string }> }
+const S2 = 'seasons:school2';
+const LAST = SCHOOL.reduce((m, s) => (s.end > m ? s.end : m), '');
+let school2: Season[] = [];
+void kvGet(S2).then(v => { if (v) school2 = JSON.parse(v) as Season[]; }).catch(() => {});
+export function mergeSchool(land: string, rows: ApiHol[], after: string): Season[] {
+  const out: Season[] = [];
+  for (const r of rows.filter(r => r.startDate > after && Date.parse(r.endDate) - Date.parse(r.startDate) >= 4 * 86_400_000).sort((a, b) => a.startDate.localeCompare(b.startDate))) {
+    const p = out.at(-1);
+    if (p && r.startDate <= p.end) { if (r.endDate > p.end) p.end = r.endDate; continue; }   // zones qui se suivent = une seule période
+    out.push({ name: `${r.name?.[0]?.text ?? 'Vacances'} (${land})`, start: r.startDate, end: r.endDate, kind: 'diaspora', note: 'vacances scolaires officielles' });
+  }
+  return out;
+}
+export async function refreshSchool(now = new Date()): Promise<string> {
+  const to = `${now.getUTCFullYear() + 2}-08-31`; if (to <= LAST) return 'rien à chercher';
+  const ask = async (c: string): Promise<ApiHol[]> => { const r = await fetch(`https://openholidaysapi.org/SchoolHolidays?countryIsoCode=${c}&languageIsoCode=FR&validFrom=${addDays(LAST, 1)}&validTo=${to}`, { signal: AbortSignal.timeout(20_000) }); if (!r.ok) throw new Error(`openholidays ${r.status}`); return await r.json() as ApiHol[]; };
+  const [f, b] = await Promise.all([ask('FR'), ask('BE')]), bf = b.filter(x => x.groups?.some(g => g.code === 'BE-FR'));
+  const list = [...mergeSchool('France', f, LAST), ...mergeSchool('Belgique', bf.length ? bf : b, LAST)];
+  if (list.length) { school2 = list; await kvSet(S2, JSON.stringify(list)); }
+  return `${list.length} période(s) de vacances après le ${LAST}`;
+}
+
 export function seasonsBetween(from: string, to: string): Season[] {
-  const list: Season[] = [...SCHOOL, ...fixedHolidays(from, to)];
+  const list: Season[] = [...SCHOOL, ...school2, ...fixedHolidays(from, to)];
   const span = { from: addDays(from, -40), to };
   for (const d of hijriDays(span.from, span.to, 9, 1)) list.push({ name: 'Ramadan', start: d, end: addDays(d, 29), kind: 'fete', note: '±1 jour selon l\'annonce officielle' });
   for (const d of hijriDays(span.from, span.to, 10, 1)) list.push({ name: 'Aïd el-Fitr', start: addDays(d, -3), end: addDays(d, 2), kind: 'fete', note: `Aïd le ${d} (±1 j) — familles en déplacement` });
@@ -101,6 +126,7 @@ export async function seasonsReport(horizonDays = 120): Promise<string> {
 
 /** Job lundi 9h15 : périodes qui commencent dans ≤ 6 semaines, chacune annoncée 2 fois max (≈ J-42 et J-14). */
 export async function jobSeasonWatch(): Promise<string> {
+  await refreshSchool().catch(e => console.warn('[seasons] vacances :', e instanceof Error ? e.message : e));
   const today = iso(new Date());
   const soon = seasonsBetween(today, addDays(today, 42)).filter(s => s.start >= today);
   const fresh: Season[] = [];

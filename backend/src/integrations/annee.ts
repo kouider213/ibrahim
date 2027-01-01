@@ -61,12 +61,14 @@ export function anneeSportFrom(f: AnneeFaits, done: string[], log: Array<{ date:
     jours: from ? Math.round((Date.parse(fin) - Date.parse(from)) / 86_400_000) + 1 : 0 };
 }
 export async function anneeSport(an?: number): Promise<AnneeSport> {
-  const t = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Brussels' }), y = an && an >= 2020 && an <= Number(t.slice(0, 4)) ? an : Number(t.slice(0, 4)), fin = t < `${y}-12-31` ? t : `${y}-12-31`;
+  const t = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Brussels' }), y = an && an >= 2020 && an <= Number(t.slice(0, 4)) ? an : anneeParDefaut(t), fin = t < `${y}-12-31` ? t : `${y}-12-31`;
   const S = await import('./sport-coach.js');
   const [f, att, log, nom] = await Promise.all([anneeFaits(y, fin), S.weekAttendance(`${y}-01-01`, fin), S.readSportLog(), import('./forme-records.js').then(m => m.exNames())]);
   return anneeSportFrom(f, att.done, log, fin, nom);
 }
-export async function monAnnee(an?: number): Promise<string> { const t = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Brussels' }); return anneeText(await anneeFaits(an && an >= 2020 && an <= Number(t.slice(0, 4)) ? an : Number(t.slice(0, 4)), t)); }
+/** « Mon bilan de l'année » dit en janvier = l'année qui vient de finir (la nouvelle est encore vide). */
+export const anneeParDefaut = (t: string): number => Number(t.slice(0, 4)) - (t.slice(5, 7) === '01' ? 1 : 0);
+export async function monAnnee(an?: number): Promise<string> { const t = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Brussels' }), y = an && an >= 2020 && an <= Number(t.slice(0, 4)) ? an : anneeParDefaut(t); return anneeText(await anneeFaits(y, t)); }
 /** Appelé tous les quarts d'heure : ne fait rien hors du 31 décembre entre 18 h et 21 h, et une seule fois. */
 export async function jobAnnee(now = new Date()): Promise<boolean> {
   const t = now.toLocaleString('sv-SE', { timeZone: 'Europe/Brussels' }); if (!/-12-31 (?:18|19|20):/.test(t)) return false;

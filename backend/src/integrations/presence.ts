@@ -222,7 +222,7 @@ export async function buildMorningBrief(force = false): Promise<{ written: strin
   try {
     const res = await createAnthropic().messages.create({
       model: 'claude-sonnet-5-5', max_tokens: 1800, system: BRIEF_SYSTEM,
-      messages: [{ role: 'user', content: `Nous sommes le ${new Date().toLocaleDateString('fr-FR', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long' })}, il est ${hm(Date.now())}.\n\nFAITS :\n${facts}` }],
+      messages: [{ role: 'user', content: `Nous sommes le ${new Date().toLocaleDateString('fr-FR', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}, il est ${hm(Date.now())}.\n\nFAITS :\n${facts}` }],
     }, QUALITY);
     const t = res.content.filter(b => b.type === 'text').map(b => (b as { text: string }).text).join('');
     const j = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)) as { written?: string; spoken?: string };

@@ -22,6 +22,7 @@ const CAT: Record<string, { icon: IconName; col: string }> = {
   'Argent': { icon: 'coins', col: '#12b76a' }, 'Voitures': { icon: 'car', col: '#3d6bff' }, 'Clients': { icon: 'users', col: '#6366f1' }, 'Messages prêts': { icon: 'chat', col: '#22c55e' },
   'Partenaires': { icon: 'handshake', col: '#0d9488' }, 'Immobilier': { icon: 'home', col: '#a855f7' },
   'Terrain': { icon: 'key', col: '#f97316' }, 'Site et avis': { icon: 'globe', col: '#0ea5e9' }, 'Publicité': { icon: 'megaphone', col: '#ec4899' }, 'Prospects': { icon: 'send', col: '#14b8a6' },
+  'Mon année': { icon: 'calendar', col: '#f59e0b' }, 'Mon temps': { icon: 'clock', col: '#3d6bff' }, 'Ma forme': { icon: 'dumbbell', col: '#ef4444' }, 'Mon argent': { icon: 'coins', col: '#12b76a' }, 'Ma famille': { icon: 'home', col: '#ec4899' }, 'Calculs rapides': { icon: 'calc', col: '#0ea5e9' }, 'Mon Dzaryx': { icon: 'sparkles', col: '#8b5cf6' },
   'Équipe': { icon: 'handshake', col: '#8b5cf6' }, 'Contrôles': { icon: 'shield', col: '#f59e0b' }, 'Calendrier': { icon: 'calendar', col: '#ef4444' },
 };
 const norm = (x: string) => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -37,7 +38,9 @@ function Lines({ text }: { text: string }) {
   </div>;
 }
 
-export default function OptionsScreen() {
+/** `vie` = page MES OUTILS (01/01/2027) : même page, 100 réponses sur sa vie (/api/mes-outils, Kouider seul). */
+export default function OptionsScreen({ vie = false }: { vie?: boolean }) {
+  const api = vie ? '/api/mes-outils' : '/api/options';
   const [d, setD] = useState<Data | null>(null);
   const [err, setErr] = useState('');
   const [toast, setToast] = useState('');
@@ -45,12 +48,12 @@ export default function OptionsScreen() {
   const [cat, setCat] = useState('Tout');
   const [open, setOpen] = useState<Opt | null>(null);
 
-  const load = useCallback(async () => { try { setD(await apiFetch<Data>('/api/options')); setErr(''); } catch (e) { setErr(errText(e)); } }, []);
+  const load = useCallback(async () => { try { setD(await apiFetch<Data>(api)); setErr(''); } catch (e) { setErr(errText(e)); } }, [api]);
   useEffect(() => { firstLoad(load); }, [load]);
   useLive(load);
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(''), 2600); };
   const pref = async (id: string, body: { fav?: boolean; auto?: Freq | null }) => {
-    try { const r = await apiFetch<{ prefs: Prefs }>('/api/options/prefs', { method: 'POST', body: JSON.stringify({ id, ...body }) }); setD(x => x && { ...x, prefs: r.prefs }); return true; } catch (e) { say(`❌ ${errText(e)}`); return false; }
+    try { const r = await apiFetch<{ prefs: Prefs }>(`${api}/prefs`, { method: 'POST', body: JSON.stringify({ id, ...body }) }); setD(x => x && { ...x, prefs: r.prefs }); return true; } catch (e) { say(`❌ ${errText(e)}`); return false; }
   };
 
   const shown = useMemo(() => {
@@ -69,21 +72,21 @@ export default function OptionsScreen() {
 
   return (
     <Screen toast={toast} header={<>
-      <PageHeader eyebrow="FIK Conciergerie" title="Options" compact subtitle={d ? `${d.options.length} réponses en un geste, sur tes vrais chiffres` : 'Calculs, contrôles, messages prêts'} right={<HeadBtn icon="↻" label="Actualiser" onClick={() => void load()} />} />
-      <div style={{ padding: '0 16px 10px' }}><SearchPill value={q} onChange={setQ} placeholder="Remise, retour, passeport, pub…" /></div>
+      <PageHeader eyebrow={vie ? 'Rien que pour toi' : 'FIK Conciergerie'} title={vie ? 'Mes outils' : 'Options'} compact subtitle={d ? `${d.options.length} réponses en un geste, sur tes vrais chiffres` : vie ? 'Ton année, ton temps, ta forme, ton argent' : 'Calculs, contrôles, messages prêts'} right={<HeadBtn icon="↻" label="Actualiser" onClick={() => void load()} />} />
+      <div style={{ padding: '0 16px 10px' }}><SearchPill value={q} onChange={setQ} placeholder={vie ? 'Sommeil, travail, férié, stock…' : 'Remise, retour, passeport, pub…'} /></div>
       {d && !q && <Tabs items={['Tout', ...d.cats].map(c => ({ id: c, label: c, count: c === 'Tout' ? d.options.length : d.options.filter(o => o.cat === c).length }))} value={cat} onChange={setCat} />}
     </>}>
       {err && !d ? <Empty icon="⚠️" title="Page indisponible" text={err} action={<Btn onClick={() => void load()}>Réessayer</Btn>} /> : !d ? <SkeletonCards count={7} height={60} /> : <>
         {!q && cat === 'Tout' && favs.length > 0 && <List title="Mes favoris">{favs.map(row)}</List>}
         {(q || cat !== 'Tout' ? [...new Set(shown.map(o => o.cat))] : d.cats).map(c => { const l = shown.filter(o => o.cat === c); return l.length ? <List key={c} title={c}>{l.map(row)}</List> : null; })}
-        {!shown.length && <Empty icon="🔍" title="Aucune option ne correspond" text="Essaie un mot plus simple, par exemple « prix » ou « client »." />}
+        {!shown.length && <Empty icon="🔍" title={vie ? 'Aucun outil ne correspond' : 'Aucune option ne correspond'} text={vie ? 'Essaie un mot plus simple, par exemple « poids » ou « travail ».' : 'Essaie un mot plus simple, par exemple « prix » ou « client ».'} />}
       </>}
-      {open && d && <OptionSheet key={open.id} o={open} d={d} onClose={() => setOpen(null)} say={say} pref={pref} />}
+      {open && d && <OptionSheet key={open.id} api={api} page={vie ? 'Mes outils' : 'Options'} o={open} d={d} onClose={() => setOpen(null)} say={say} pref={pref} />}
     </Screen>
   );
 }
 
-function OptionSheet({ o, d, onClose, say, pref }: { o: Opt; d: Data; onClose: () => void; say: (t: string) => void; pref: (id: string, b: { fav?: boolean; auto?: Freq | null }) => Promise<boolean> }) {
+function OptionSheet({ api, page, o, d, onClose, say, pref }: { api: string; page: string; o: Opt; d: Data; onClose: () => void; say: (t: string) => void; pref: (id: string, b: { fav?: boolean; auto?: Freq | null }) => Promise<boolean> }) {
   const [v, setV] = useState<Record<string, string>>(() => Object.fromEntries((o.fields ?? []).map(f => [f.k, f.def != null ? String(f.def) : ''])));
   const [r, setR] = useState<Result | null>(null);
   const [err, setErr] = useState('');
@@ -91,7 +94,7 @@ function OptionSheet({ o, d, onClose, say, pref }: { o: Opt; d: Data; onClose: (
   const missing = (o.fields ?? []).filter(f => !f.opt && !v[f.k]?.trim());
   const run = async () => {
     setBusy(true); setErr('');
-    try { setR(await apiFetch<Result>('/api/options/run', { method: 'POST', body: JSON.stringify({ id: o.id, args: v }) })); } catch (e) { setR(null); setErr(errText(e)); } finally { setBusy(false); }
+    try { setR(await apiFetch<Result>(`${api}/run`, { method: 'POST', body: JSON.stringify({ id: o.id, args: v }) })); } catch (e) { setR(null); setErr(errText(e)); } finally { setBusy(false); }
   };
   useEffect(() => { if (!missing.length) void run(); }, []);   // rien à choisir → la réponse arrive toute seule
   const set = (k: string, x: string) => setV(s => ({ ...s, [k]: x }));
@@ -124,7 +127,7 @@ function OptionSheet({ o, d, onClose, say, pref }: { o: Opt; d: Data; onClose: (
         {r.message && <Panel title="À copier"><div dir="auto" style={{ userSelect: 'text' }}><Lines text={r.message} /></div></Panel>}
       </div>}
       <List style={{ marginTop: 4 }}>
-        <Item icon="star" color="#f59e0b" title={fav ? 'Dans tes favoris' : 'Ajouter aux favoris'} sub="En haut de la page Options" onClick={() => void pref(o.id, { fav: !fav })} right={fav ? <Icon name="check" size={18} color={T.ok} /> : undefined} />
+        <Item icon="star" color="#f59e0b" title={fav ? 'Dans tes favoris' : 'Ajouter aux favoris'} sub={`En haut de la page ${page}`} onClick={() => void pref(o.id, { fav: !fav })} right={fav ? <Icon name="check" size={18} color={T.ok} /> : undefined} />
       </List>
       {o.auto && d.canAuto && <Panel title="La recevoir toute seule">
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{([[null, 'Jamais'], ['jour', 'Chaque jour'], ['lundi', 'Chaque lundi']] as const).map(([id, n]) => <Pill key={n} on={auto === id} onClick={() => void pref(o.id, { auto: id })}>{n}</Pill>)}</div>
