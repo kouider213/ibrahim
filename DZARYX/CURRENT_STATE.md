@@ -6,6 +6,10 @@
 
 ---
 
+## ⚡ Session 2027-01-01 (4) — Examiner un message reçu
+
+Lecture d'une photo : toujours `photoReading` (une seule lecture partagée). Message, mail ou site inconnu : `examine` dans `message-check.ts`, jamais un avis sans les faits.
+
 ## ⚡ Session 2027-01-01 (3) — Agenda et visites
 
 Ne plus utiliser `listUpcomingEvents(N)` pour chercher un rendez-vous : `realEvents(jours)` ou `agendaHorizon()`. Toute lecture qui peut dépasser 1 000 lignes passe par `allRows`.

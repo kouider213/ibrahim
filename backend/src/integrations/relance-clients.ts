@@ -170,7 +170,17 @@ export async function judgeRelance(name: string, msgs: WaMsg[], today: string): 
   const o = jsonOf<{ relancer?: boolean; pourquoi?: string; message?: string }>(
     await ai(`Aujourd'hui : ${today}. Discussion WhatsApp avec « ${name} » (du plus ancien au plus récent) :\n${convo}\n\n${CL.langRule(clientText)}${mem ? `\n\n${mem}\nS'il a REFUSÉ ou dit non (voir ⛔), relancer=false.` : ''}`, { system: RELANCE_SYSTEM, max: 500 }).catch(() => ''));
   if (o?.message && clientText && !CL.replyMatches(clientText, o.message)) o.message = await CL.rewriteInLang(o.message, clientText).catch(() => o.message);   // 26/11
+  if (o?.message) o.message = await safeRelance(name, o.message, clientText);
   return o;
+}
+
+/** 01/01 : « on a bien la Clio 4 qui rentre samedi » proposé en relance — seul chemin client sans la garde « jamais de dispo ». Sauf voiture confirmée par Kouider. */
+export async function safeRelance(name: string, message: string, clientText: string, confirmed?: boolean): Promise<string> {
+  const ND = await import('./no-dispo.js');
+  if (!ND.claimsAvailability(message) || (confirmed ?? await ND.hasConfirmation(name).catch(() => false))) return message;
+  console.log('[relance] dispo promise retirée:', message.slice(0, 120));
+  const safe = 'Bonjour, est-ce que vous cherchez toujours une voiture à Oran ? Si oui, on vérifie pour vos dates et on revient vers vous.';
+  return CL.replyMatches(clientText, safe) ? safe : await CL.rewriteInLang(safe, clientText).then(r => r && !ND.claimsAvailability(r) ? r : safe).catch(() => safe);
 }
 
 async function waSilent(today: string): Promise<Relance[]> {

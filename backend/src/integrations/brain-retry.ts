@@ -3,12 +3,16 @@ import { stripCtx } from './strip-ctx.js';
 // « ⚠️ Service temporairement indisponible. Réessaie dans quelques secondes. » et la question était perdue. Maintenant elle
 // est gardée, rejouée toutes les 5 min (6 essais, 6 h max) et la réponse part sur Telegram dès qu'un cerveau revient.
 // Jamais rejouée si un outil qui ÉCRIT a déjà tourné à ce tour (pas de résa / mail en double).
-import { kvGet, kvSet } from './app-store.js';
+import { kvDel, kvGet, kvSet } from './app-store.js';
 
 const KEY = 'brain:retry-queue';
-interface Q { sessionId: string; message: string; at: number; tries: number; waitBig?: boolean }
+interface Q { sessionId: string; message: string; at: number; tries: number; waitBig?: boolean; photo?: string }
 const READ_ONLY = /^(list|get|check|read|search|recall|show|find|fetch|watch|web_search|gold_watch|demain|esprit|travel)/;
 
+async function drop(it: Q): Promise<void> {
+  await kvSet(KEY, JSON.stringify((await readQ()).filter(x => !(x.at === it.at && x.sessionId === it.sessionId))));
+  if (it.photo) await kvDel(it.photo).catch(() => {});
+}
 async function readQ(): Promise<Q[]> { try { return JSON.parse((await kvGet(KEY)) ?? '[]') as Q[]; } catch { return []; } }
 
 // ── Questions EN COURS quand le serveur s'arrête (redéploiement) ─────────────────────────────────────────────
@@ -90,6 +94,19 @@ export async function keepImportant(sessionId: string, message: string, since: n
   return '⏳ Celle-là est importante, je ne veux pas te répondre au hasard. Je la garde et je te réponds ici sur Telegram dès que je peux bien réfléchir. Pas besoin de la renvoyer.' + await enAttendant(sessionId, message);
 }
 
+/** 01/01 : photo reçue pendant que tous les cerveaux qui voient sont saturés → gardée 6 h avec l'image, rejouée par le job. */
+export async function keepPhoto(sessionId: string, message: string, base64: string, mime: string): Promise<string> {
+  const q = (await readQ()).filter(x => Date.now() - x.at < (x.waitBig ? 18 : 6) * 3600_000);
+  const msg = message.slice(0, 6000);   // la consigne photo fait déjà ~1 700 caractères, ses mots sont à la fin
+  if (!q.some(x => x.photo && x.sessionId === sessionId && x.message === msg && x.tries > 0)) {   // rejeu en cours : on garde son compteur
+    const at = Date.now(), photo = `brain:retry-photo:${at}`;
+    await kvSet(photo, JSON.stringify({ base64, mime }), 6 * 3600);
+    q.push({ sessionId, message: msg, at, tries: 0, photo });
+    await kvSet(KEY, JSON.stringify(q.slice(-10)));
+  }
+  return '⏳ J\'ai bien ta photo, mais je n\'arrive pas à l\'ouvrir tout de suite. Je réessaie tout seul et je te réponds ici sur Telegram, pas besoin de la renvoyer.';
+}
+
 /** Job toutes les 5 min : rejoue la plus ancienne question gardée. */
 export async function jobBrainRetry(): Promise<string> {
   const q = (await readQ()).filter(x => Date.now() - x.at < (x.waitBig ? 18 : 6) * 3600_000 && x.tries < 6);
@@ -100,12 +117,15 @@ export async function jobBrainRetry(): Promise<string> {
   item.tries++;
   await kvSet(KEY, JSON.stringify(q));
   const { processWithOrchestration } = await import('../orchestrator/orchestrator-engine.js');
-  const r = await processWithOrchestration(item.message, item.sessionId, true).catch(() => null);
+  const img = item.photo ? await kvGet(item.photo).then(v => v ? JSON.parse(v) as { base64: string; mime: string } : null).catch(() => null) : null;
+  if (item.photo && !img) { await drop(item); return 'photo expirée'; }
+  const r = await processWithOrchestration(item.message, item.sessionId, true, img?.base64, img?.mime).catch(() => null);
   const text = String(r?.text ?? '');
-  if (!text || /^⏳ (?:J'ai bien ta question|Celle-là est importante)|cerveaux gratuits sont saturés|Service temporairement indisponible/.test(text)) return `toujours saturé (essai ${item.tries})`;
-  await kvSet(KEY, JSON.stringify((await readQ()).filter(x => !(x.at === item.at && x.sessionId === item.sessionId))));
+  if (!text || /^⏳ (?:J'ai bien ta (?:question|photo)|Celle-là est importante)|cerveaux gratuits sont saturés|Service temporairement indisponible/.test(text)) return `toujours saturé (essai ${item.tries})`;
+  await drop(item);
   const { queueTelegramMessage } = await import('../notifications/tg-outbox.js');
   const hh = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Brussels', hour: '2-digit', minute: '2-digit' }).format(new Date(item.at));
-  await queueTelegramMessage(`↩️ Ta question de ${hh} : « ${stripCtx(item.message).slice(0, 140)} »\n\n${text}`, undefined, 'kouider', undefined, true);
+  const said = stripCtx(item.message).replace(/^Voici une photo\.?$/, '').slice(0, 140);
+  await queueTelegramMessage(`↩️ Ta ${item.photo ? 'photo' : 'question'} de ${hh}${said ? ` : « ${said} »` : ''}\n\n${text}`, undefined, 'kouider', undefined, true);
   return 'répondu';
 }

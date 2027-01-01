@@ -410,6 +410,8 @@ export interface AgenticFallbackResult {
   provider:      string;
   /** Modèle qui a répondu (pour relancer AILLEURS si sa réponse est refusée par les gardes) */
   model?:        string;
+  /** 01/01 : une photo était jointe et aucun cerveau n'a pu la voir ni la lire → pas de réponse à l'aveugle */
+  blind?:        boolean;
 }
 
 /**
@@ -436,7 +438,14 @@ export async function runAgenticFallback(
   const shortReply   = lastUserText.trim().length < 25;
   const tools        = toolOverride && toolOverride.length > 0 && !shortReply ? toolOverride : Dzaryx_TOOLS;
   const pickText     = shortReply ? flat.slice(-4).map(m => String(m.content ?? '').slice(0, 600)).join('\n') : lastUserText;
-  // Photo : Gemini/OpenAI la voient (image_url) ; Groq non → on le lui dit pour qu'il n'invente rien
+  // Photo : Gemini/OpenAI la voient (image_url). 01/01 16h17 : Gemini figé → un cerveau sans yeux a répondu « c'est quoi sur la
+  // photo ? » alors que la mémoire photo la lisait. Un cerveau sans yeux attend maintenant cette lecture ; sans elle, il ne répond pas.
+  let seen: string | null = null, blind = false;
+  const look = async (ep: FallbackEndpoint): Promise<void> => {
+    if (!image || ep.vision || seen) return;
+    seen = blind ? null : await import('./photo-memory.js').then(m => m.photoNote(image.base64, image.mime)).catch(() => null);
+    if (!seen) { blind = true; throw new Error(`${ep.name} : photo pas lue`); }
+  };
   const withImage = (msgs: OAIMessage[], vision: boolean): OAIMessage[] => {
     const last = msgs.map(m => m.role).lastIndexOf('user');
     if (!image || last < 0) return msgs;
@@ -445,7 +454,7 @@ export async function runAgenticFallback(
     const text = String(m.content ?? '');
     return vision
       ? { ...m, content: [{ type: 'image_url', image_url: { url: `data:${image.mime};base64,${image.base64}` } }, { type: 'text', text }] }
-      : { ...m, content: `${text}\n\n(Photo jointe, mais ce modèle de secours ne voit pas les images : dis-le, ne la décris pas.)` };
+      : { ...m, content: `${text}\n\n${seen ?? '(Photo jointe, mais ce modèle de secours ne voit pas les images : dis-le, ne la décris pas.)'}` };
     });
   };
   await warmPick(pickText, tools);
@@ -548,6 +557,7 @@ export async function runAgenticFallback(
     if (!rest.length) break;
     const race = await hedgedRace(rest, async (ep, signal) => {
       if (geminiSkipped(ep)) throw new Error(`${ep.name} sauté (Gemini saturé)`);
+      await look(ep);
       const history  = withImage([...(ep.compact ? compactHistory : fullHistory)], !!ep.vision);
       const oaiTools = toolsFor(ep);
       try {
@@ -578,6 +588,7 @@ export async function runAgenticFallback(
           if (!to) throw err;
           const done = toolsExecuted.map(t => `• ${t.name} → ${t.result.slice(0, to.compact ? 600 : 4_000)}`).join('\n');
           console.warn(`[agentic-fallback] reprise du tour par ${to.key}/${to.model} (${toolsExecuted.length} outils déjà faits)`);
+          await look(to).catch(() => {});   // des outils ont déjà tourné : on finit le tour, même sans la photo
           ep = to;
           oaiTools = toolsFor(to);
           history = [...withImage([...(to.compact ? compactHistory : fullHistory)], !!to.vision),
@@ -646,5 +657,6 @@ export async function runAgenticFallback(
     }
   }
 
+  if (blind) return { text: '', toolsExecuted: [], provider: 'aucun', blind: true };
   throw lastErr instanceof Error ? lastErr : new Error('All agentic fallback providers failed');
 }

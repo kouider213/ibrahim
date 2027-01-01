@@ -747,6 +747,7 @@ async function _dispatch(
       case 'gold_watch':                 return await goldWatchTool(input);
       case 'protocol':                   return await import('./protocols.js').then(m => m.protocolTool(input));
       case 'photo_memory':               return await import('./photo-memory.js').then(m => m.photoMemoryTool(input));
+      case 'examine_message':            return await import('./message-check.js').then(m => m.messageCheckTool(input, sessionId));
       case 'anti_arnaque':               return await import('./anti-fraud.js').then(m => m.antiFraudTool(input, sessionId));
       case 'gardien_nuit':               return await import('./night-guard.js').then(m => m.nightGuardTool(input));
       case 'negociateur':                return await import('./negotiator.js').then(m => m.negotiatorTool(input, sessionId));

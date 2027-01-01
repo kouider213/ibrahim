@@ -10,7 +10,7 @@ import { askJson, startDossierJob, type DocSpec, type Section } from './pro-doc.
 // Ordre important : la première catégorie qui correspond gagne.
 const CATEGORIES: Array<[string, RegExp]> = [
   ['Assistant universel : envoie-moi (photos, liens, vidéos de n\'importe quoi) + boîte à outils exacte', /^envoie_moi$|^boite_a_outils$|^mots_vocaux$/],
-  ['Jarvis : protocoles, mémoire photo, anti-arnaque, réunions', /^protocol$|^photo_memory$|^anti_arnaque$|^meetings$/],
+  ['Jarvis : protocoles, mémoire photo, anti-arnaque, réunions', /^protocol$|^photo_memory$|^anti_arnaque$|^examine_message$|^meetings$/],
   ['Jarvis : gardien de nuit, négociateur, prédictions, rappels de lieu, escouade', /^gardien_nuit$|^negociateur$|^predictions$|^rappel_lieu$|^escouade$/],
   ['Jarvis : mémoire des gens, liste de nuit, avocat de poche, courriers, économies, prof perso, conseil des sages', /^memoire_gens$|^liste_nuit$|^avocat_de_poche$|^courrier_admin$|^economies$|^prof$|^conseil_sages$/],
   ['Jarvis : satellite, change des euros, opportunités, projets, vacances, rapport sur toi, fortune, santé', /^vue_satellite$|^change_euros$|^opportunites$|^projet$|^mode_vacances$|^rapport_moi$|^fortune$|^sante$/],

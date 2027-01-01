@@ -1,3 +1,9 @@
+## 01/01/2027 (4) — Examiner un message reçu, photos jamais traitées à l'aveugle (serveur seulement)
+- **Examiner un message** (`message-check.ts`, outil `examine_message`) : capture d'un mail ou d'une proposition envoyée sans un mot → mail d'origine dans la boîte, échanges passés, âge du domaine (registre officiel), site, web, signes d'arnaque, puis avis, intérêt pour FIK, conseil et réponse prête en brouillon. Aussi « ce site est fiable ? » et « examine le mail de X ». Le code a le dernier mot (`settle`) ; une vérification impossible n'est jamais un défaut. Rien ne part sans son oui.
+- **Photo** : un cerveau qui ne voit pas les images attend la lecture faite par la mémoire photo (`photoReading`). Si personne ne peut la lire, elle est gardée 6 h et rejouée (`keepPhoto`).
+- **Relances** : `safeRelance`, même garde « jamais de dispo » que les autres réponses client.
+- **Tests** : `message-check`, `photo-relance`.
+
 ## 01/01/2027 (3) — L'agenda voit loin, les visites du site sont complètes (serveur seulement)
 - **Agenda** (`agenda-horizon.ts`) : le planning de vie fait ~10 lignes par jour, donc « les N prochains événements » = 1 à 5 jours. Désormais : planning sur 2 mois, vrais événements sur 13 mois et le mois passé. Utilisé par la page Agenda (elle s'arrêtait au 26 février), le cerveau, l'outil agenda, la préparation de RDV, l'agenda au téléphone et le brief.
 - **Outil agenda** : heures de Bruxelles (ou d'Oran s'il y est) ; les vrais rendez-vous ne sont plus coupés par le planning.

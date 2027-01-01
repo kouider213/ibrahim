@@ -737,6 +737,20 @@ INTERDIT : lui dire de rentrer chez lui ou de quitter le travail, proposer d'app
     void import('../integrations/photo-memory.js').then(m => m.rememberPhoto(imageBase64, imageMime, caption)).catch(() => {});
   }
 
+  // 01/01 : capture d'un message reçu → examen complet par le code (faits, avis, réponse en brouillon), quel que soit le cerveau du moment
+  if (imageBase64 && actorUserId === 'kouider' && !privateMode && !sandbox
+      && (!sessionId.startsWith('voice_') || userMessage.includes('[Photo envoyée par écrit sur Telegram'))) {
+    const { stripCtx } = await import('../integrations/strip-ctx.js');
+    const checked = await import('../integrations/message-check.js').then(m => m.examinePhoto(imageBase64, imageMime ?? 'image/jpeg', stripCtx(userMessage), sessionId))
+      .catch(e => { console.warn('[message-check]', e instanceof Error ? e.message : e); return null; });
+    if (checked) {
+      _io?.emit(SOCKET_EVENTS.TEXT_COMPLETE, { sessionId, text: checked });
+      saveConversationTurn(sessionId, 'assistant', checked, { tools: ['examine_message ✅'] }).catch(() => {});
+      _io?.emit(SOCKET_EVENTS.STATUS, { status: 'idle', sessionId });
+      return { text: checked, status: 'done' };
+    }
+  }
+
   // ── Inspection pre-check (photo + état avant/après keywords) — véhicule OU bien ─
   const INSPECTION_BEFORE_RE = /[eé]tat\s+(v[eé]hicule|voiture|bien|appartement|maison|villa|avant)|inspection\s+(avant|initiale|d[eé]part)|d[eé]part\s+v[eé]hicule|[eé]tat\s+des\s+lieux.*(entr[eé]e|avant)?|entr[eé]e\s+locataire/i;
   const INSPECTION_AFTER_RE  = /retour\s+(v[eé]hicule|bien)|v[eé]rifie?\s+retour|[eé]tat\s+(retour|apr[eè]s|fin)|inspection\s+(retour|apr[eè]s|fin)|[eé]tat\s+des\s+lieux.*(sortie|apr[eè]s)|sortie\s+locataire/i;
@@ -1115,6 +1129,15 @@ INTERDIT : lui dire de rentrer chez lui ou de quitter le travail, proposer d'app
           imageBase64 ? { base64: imageBase64, mime: imageMime ?? 'image/jpeg' } : undefined, skip,
         );
         let agRes = await runAg();
+        if (agRes.blind && imageBase64) {   // 01/01 : photo que personne n'a pu lire → gardée et rejouée, jamais « c'est quoi sur la photo ? »
+          const wait = actorUserId === 'kouider' && !sandbox && !privateMode
+            ? await (await import('../integrations/brain-retry.js')).keepPhoto(sessionId, userMessage, imageBase64, imageMime ?? 'image/jpeg').catch(() => null) : null;
+          const txt = wait ?? 'Je n\'arrive pas à ouvrir ta photo pour le moment. Renvoie-la-moi dans quelques minutes.';
+          _io?.emit(SOCKET_EVENTS.TEXT_COMPLETE, { sessionId, text: txt });
+          saveConversationTurn(sessionId, 'assistant', txt).catch(() => {});
+          _io?.emit(SOCKET_EVENTS.STATUS, { status: 'idle', sessionId });
+          return { text: txt, status: 'done' };
+        }
         // Le secours a répondu « de tête » sur une donnée métier → la garde l'aurait remplacé par « je n'ai pas accès aux
         // données en temps réel » (27/10 : « je vois pas qu'il a été envoyé ? »). On lui redonne UNE chance, outils obligatoires.
         // 29/10 : jusqu'à 2 relances, chacune sur un AUTRE cerveau (le même modèle faible réinventait pareil → « pas accès aux données »)

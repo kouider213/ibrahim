@@ -7,6 +7,12 @@
 
 ## Bugs Ouverts 🔴
 
+### B097 — Relance client « on a bien la Clio 4 » ✅ FIXÉ (01/01/2027)
+Seul chemin client sans la garde de disponibilité → `safeRelance`.
+
+### B096 — « Je ne peux pas voir les images, c'est quoi sur la photo ? » ✅ FIXÉ (01/01/2027)
+Gemini figé → cerveau sans yeux. Il reçoit maintenant la lecture de la photo, sinon la photo est gardée et rejouée.
+
 ### B095 — FORME : environ 12 s pour ouvrir la page sport ✅ FIXÉ (01/01/2027)
 Agenda relu pendant l'attente → recalcul en arrière-plan, lectures groupées.
 

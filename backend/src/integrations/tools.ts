@@ -3091,6 +3091,18 @@ Ne dis "appel programmé" que si le résultat commence par ✅.`,
     },
   },
   {
+    name: 'examine_message',
+    description: "EXAMINER UN MESSAGE REÇU et conseiller Kouider : mail, SMS, proposition, partenariat, offre ou site inconnu. À utiliser dès qu'il montre la capture d'un message, ou demande « c'est fiable ? », « c'est sérieux ce mail ? », « je réponds quoi ? », « examine le mail de X », « ce site est fiable ? ». Vérifie pour de vrai (mail d'origine, échanges passés, âge du site, web, signes d'arnaque) puis donne : fiable ou pas, intérêt pour FIK, répondre ou non, et la réponse prête (brouillon mail, envoyé seulement après son oui avec send_email). action examiner : message (texte), de (adresse, site ou nom), recherche (mots pour retrouver le mail dans la boîte), question ; sans rien = la dernière photo envoyée. action reponse : reponse = nouveau texte quand il demande un changement, ou une réponse malgré le conseil. Recopie le résultat tel quel. PAS pour un client qui veut louer (whatsapp_web), ni pour un reçu de paiement ou une pièce d'identité (anti_arnaque).",
+    input_schema: {
+      type: 'object' as const,
+      properties: {
+        action: { type: 'string', enum: ['examiner', 'reponse'] }, message: { type: 'string' }, de: { type: 'string' },
+        recherche: { type: 'string' }, question: { type: 'string' }, reponse: { type: 'string' },
+      },
+      required: ['action'],
+    },
+  },
+  {
     name: 'anti_arnaque',
     description: "ANTI-ARNAQUE : à utiliser DÈS que Kouider envoie (ou transfère) une preuve de paiement d'un client (capture BaridiMob, reçu CCP, virement, CIB) ou une pièce d'identité / un permis à vérifier, et quand il demande « c'est un vrai ? », « vérifie ce reçu ». action check (sur la photo qu'il vient d'envoyer) : chiffres retouchés, date impossible, même reçu déjà présenté, logiciel de retouche, papiers expirés ; client, expected_amount (montant attendu, ex. « 24 000 DA ») et phone (numéro du client) si tu les connais. 'report_number' (phone, reason) : signaler un numéro d'arnaqueur ; 'check_number' (phone) ; 'list_numbers'. Toujours rappeler de vérifier l'arrivée de l'argent dans SON appli avant de donner les clés.",
     input_schema: {
