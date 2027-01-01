@@ -176,7 +176,7 @@ export const asksAboutMessage = (said: string): boolean => /^(voici une photo\.?
 /** Capture d'un message reçu → examen complet ; null = ce n'en est pas une, le cerveau continue. */
 export async function examinePhoto(base64: string, mime: string, said: string, sessionId: string): Promise<string | null> {
   if (!asksAboutMessage(said)) return null;
-  const r = await (await import('./photo-memory.js')).photoReading(base64, mime, 60_000);
+  const r = await (await import('./photo-memory.js')).photoReading(base64, mime, 110_000);   // 01/01 16h41 : lue en 72 s (Gemini saturé), 60 s ne suffisaient pas
   if (!isReceivedMessage(r)) return null;
   // une demande de location suit le chemin client (conditions, âge, dates), pas celui-ci
   if ((await import('./client-signals.js')).rentalAsked(r!.text ?? '')) return null;

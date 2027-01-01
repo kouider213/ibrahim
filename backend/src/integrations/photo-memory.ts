@@ -37,7 +37,13 @@ const photoId = (b64: string) => createHash('sha1').update(b64).digest('hex');
 function readPhoto(base64: string, mime: string, caption = ''): Promise<PhotoReading | null> {
   const id = photoId(base64), known = readings.get(id);
   if (known) return known;
-  const p = vision([{ base64, mime }], PROMPT(caption), { maxTokens: 1000 }).then(raw => jsonOf<PhotoReading>(raw)).catch(() => null)
+  // déjà rangée (renvoyée, ou rejouée après une panne) → lecture gardée, sans attendre un cerveau qui voit
+  const stored = async (): Promise<PhotoReading | null> => {
+    const hash = await imageHash(base64); if (!hash) return null;
+    const m = (await month(monthKey(new Date()))).slice(-40).reverse().find(x => x.hash === hash);
+    return m ? { kind: m.kind, desc: m.desc, text: m.text, tags: m.tags } : null;
+  };
+  const p = stored().catch(() => null).then(async s => s ?? jsonOf<PhotoReading>(await vision([{ base64, mime }], PROMPT(caption), { maxTokens: 1000 }))).catch(() => null)
     .then(r => { if (!r) readings.delete(id); return r; });
   readings.set(id, p);
   for (const k of [...readings.keys()].slice(0, -12)) readings.delete(k);
