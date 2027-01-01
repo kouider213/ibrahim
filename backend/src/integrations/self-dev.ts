@@ -121,7 +121,6 @@ export async function jobToolCleanup(): Promise<string> {
   const unused = CORE_TOOL_NAMES.filter(n => !used.has(n));
   if (!unused.length) return 'tous les outils servent';
   await kvPut('dev:cleanup_candidates', unused, 10 * 86_400);
-  const { tg } = await import('./ai-util.js');
-  await tg(`🧹 Grand ménage du mois : ${unused.length} outils toujours chargés n'ont jamais servi en 30 jours :\n${unused.join(', ')}\n\nSi je les range (ils restent utilisables, je les cherche quand il faut), je suis plus rapide et je me trompe moins d'outil. Dis « fais le ménage » (ou « garde X »).`);
-  return `${unused.length} proposés`;
+  // 01/01/2027 : il recevait 130 noms d'outils en anglais (dont « create_booking »), sans rien pouvoir en faire → gardé pour l'atelier, plus de message
+  return `${unused.length} notés pour l'atelier`;
 }

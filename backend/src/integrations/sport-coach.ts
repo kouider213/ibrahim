@@ -1262,9 +1262,21 @@ export async function fixSportKg(ex: string, kg: number, o: { date?: string; day
 
 const RECOVERY_H: Record<Muscle, number> = { pecs: 72, dos: 72, jambes: 72, epaules: 48, bras: 48, abdos: 24, cardio: 24 };
 
+/** 01/01/2027 : la page attendait ~10 s que l'agenda Google soit relu, à chaque ouverture après 30 min. Planning d'AUJOURD'HUI de moins de 6 h :
+ *  affiché tout de suite, et recalculé derrière. Trop vieux ou d'hier : on attend, comme avant. true = le planning vient d'être refait. */
+let planning: Promise<unknown> | null = null;
+export const planAge = (plannedAt: number | undefined, now = Date.now()): 'frais' | 'derriere' | 'attendre' =>
+  !plannedAt || now - plannedAt > 6 * 3600_000 || localNow(plannedAt).date !== localNow(now).date ? 'attendre' : now - plannedAt > 30 * 60_000 ? 'derriere' : 'frais';
+async function freshPlan(st: { plannedAt?: number }): Promise<boolean> {
+  const a = planAge(st.plannedAt); if (a === 'frais') return false;
+  planning ??= planSportWeek(true).catch(() => null).finally(() => { planning = null; });
+  if (a === 'derriere') return false;
+  await planning; return true;
+}
+
 export async function sportOverview() {
   let st = await getState();
-  if (!st.plannedAt || Date.now() - st.plannedAt > 30 * 60_000) { await planSportWeek(true).catch(() => null); st = await getState(); }
+  if (await freshPlan(st)) st = await getState();
   const log = await readSportLog();
   const today = localNow().date;
   // 07/11 Kouider : « il note ma séance d'aujourd'hui comme faite alors qu'elle est pas faite » → arrivé à la salle (GPS) = « en cours »,
@@ -2121,7 +2133,7 @@ async function homeLine(date: string): Promise<string> {
 /** Prochain jour avec une séance prévue à partir de demain (pour « adapte ma séance de demain »). */
 export async function nextSessionDate(from = addDays(localNow().date, 1)): Promise<{ date: string; type: SessionType } | null> {
   const st = await getState();
-  if (!st.plannedAt || Date.now() - st.plannedAt > 30 * 60_000) await planSportWeek(true).catch(() => null);
+  await freshPlan(st);
   const plan = (await getState()).plan;
   const d = Object.keys(plan).filter(x => x >= from).sort()[0];
   return d ? { date: d, type: plan[d]!.type } : null;
@@ -2334,7 +2346,7 @@ export interface UpcomingSlot { date: string; type: SessionType; label: string; 
 /** Séances encore à faire (aujourd'hui compris), celles qu'il peut remplacer. */
 export async function upcomingSlots(): Promise<UpcomingSlot[]> {
   let st = await getState();
-  if (!st.plannedAt || Date.now() - st.plannedAt > 30 * 60_000) { await planSportWeek(true).catch(() => null); st = await getState(); }
+  if (await freshPlan(st)) st = await getState();
   const today = localNow().date, log = await readSportLog();
   return Object.keys(st.plan).sort().filter(d => d >= today && !st.skips[d] && !log.some(l => l.date === d)).map(d => {
     const p = st.plan[d]!;

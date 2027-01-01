@@ -364,6 +364,14 @@ app.get('/test_ai', requireMobileAuth, async (_req, res) => {
 });
 
 // API routes
+// 01/01/2027 : une page de l'app lisait la base 25 à 60 fois, l'une après l'autre (2 s). Pour les LECTURES, les clés habituelles de la page sont
+// demandées ensemble, et jamais deux fois. Les flux en direct et le chat restent comme avant.
+app.use('/api', (req, res, next) => {
+  if (req.method !== 'GET' || /\/(chat|live|stream|events|browser|call|tts|widget|scheduler)\b/.test(req.path)) { next(); return; }
+  const tok = extractBearerToken(req), isAssocReq = tok ? identifyMobileActor(tok)?.id === ASSOCIATE_ID : false;   // l'associé ne précharge jamais les clés de Kouider
+  const page = req.path.replace(/\/(?=[^/]*\d)[^/]+/g, '/:id').slice(0, 80);
+  void import('./integrations/app-store.js').then(m => m.withKvSnapshot(() => new Promise<void>(done => { res.once('close', () => done()); next(); }), isAssocReq ? undefined : `get:${page}`)).catch(next);
+});
 app.use('/api/chat',          chatLimiter, chatRoutes);
 app.use('/api/tasks',         apiLimiter, tasksRoutes);
 app.use('/api/validations',   apiLimiter, validationsRoutes);

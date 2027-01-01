@@ -21,6 +21,7 @@ const DROP: RegExp[] = [
 // alertes, rappels à l'heure, questions à boutons, repas, Liberté, réponses à ses demandes (bypass).
 const DIGEST: RegExp[] = [
   /^📦 C'est le moment de recommander/, /^📡 Radar/, /^🚗 Voiture à pousser/, /^🚘 Bonnes affaires/, /^📈 (\*?Opportunité|Patterns)/, /^🗺️ Plan —/, /^💡 \d+ pistes/,
+  /^🪞 Le rapport du mois/, /^📅 TON VRAI REVENU/,   // 01/01/2027 : 5 bilans séparés le 1er du mois avant midi → dans le message groupé
   /^🌐 Site fik/i, /^🗳️ Tes votes/, /^🔮 Demain/, /^🌙 Ton plan pour demain/, /^💱 /,
   /^🔧 (RAPPORT ENTRETIEN|Véhicules immobilisés)/, /^🚗 \d+ véhicule\(s\) sans location/, /^🕵️ VEILLE/, /^📅 Saisons/,
   /^📊 \*?(Rapport hebdo|Ta semaine FIK|Bilan démarchage|RAPPORT MARKETING)/,

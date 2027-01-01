@@ -48,9 +48,13 @@ export const formeToken = () => { try { return localStorage.getItem(FORME_TOKEN)
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   const t = formeToken();
   if (!t) return apiFetch<T>(path, init);
-  const r = await fetch(`${BACKEND_URL}${path}`, { ...init, headers: { 'Content-Type': 'application/json', 'x-forme-token': t, ...(init.headers ?? {}) } });
-  const txt = await r.text();
+  // 01/01/2027 : les invités (lien) n'avaient aucune copie → page vide dès que le réseau de la salle coupe. Lecture ratée = dernière copie de CE lien.
+  const read = (init.method ?? 'GET') === 'GET' && !/live|translate|watch/.test(path), k = `forme:copie:${t.slice(-8)}:${path}`;
+  let r: Response, txt: string;
+  try { r = await fetch(`${BACKEND_URL}${path}`, { ...init, headers: { 'Content-Type': 'application/json', 'x-forme-token': t, ...(init.headers ?? {}) } }); txt = await r.text(); }
+  catch (e) { if (read) { try { const c = JSON.parse(localStorage.getItem(k) ?? 'null') as { at: number; d: T } | null; if (c && Date.now() - c.at < 36 * 3600_000) return c.d; } catch { /* copie illisible */ } } throw e; }
   if (!r.ok) throw new Error(`API ${r.status}: ${txt}`);
+  if (read && txt.length < 250_000) { try { localStorage.setItem(k, `{"at":${Date.now()},"d":${txt}}`); } catch { /* téléphone plein : pas de copie */ } }
   return JSON.parse(txt) as T;
 }
 export interface ProgramView { session: (import('../services/api.ts').SportSession & { index: number }) | null; todayPlanned: boolean; doneToday: boolean; week: Array<{ date: string; planned: boolean; done: boolean }>; total: number; sessions: Array<{ label: string; emoji: string; focus: string }>; days: number[] }

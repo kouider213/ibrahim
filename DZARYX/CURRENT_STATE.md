@@ -6,7 +6,7 @@
 
 ---
 
-## ⚡ Session 2027-01-01 — Nouvelle année et MES OUTILS (v484)
+## ⚡ Session 2027-01-01 — Nouvelle année et MES OUTILS (v484, puis v485 : lectures groupées par page dans `index.ts`)
 
 Jamais d'année écrite en dur : `localNow()`, `wavesFrom`, `seasonsBetween`, `anneeParDefaut`. Ajouter un outil personnel = une ligne `opt(...)` dans `options-vie.ts` (le test en attend exactement 100). Heures de travail : toujours passer par `followWork`.
 

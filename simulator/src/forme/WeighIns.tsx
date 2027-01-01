@@ -26,9 +26,11 @@ export default function WeighIns({ weights, onChanged, toast }: { weights?: Arra
     setBusy(true); try { await done(await forme.log('weight-del', { date }), `🗑️ Pesée du ${fmt(date)} supprimée`); } catch (e) { toast(errText(e)); } finally { setBusy(false); }
   };
 
+  const days = (d: string) => Math.round((Date.now() - Date.parse(`${d}T12:00:00Z`)) / 86_400_000);
   const rows = [...list].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 10);
   return (
     <div style={{ marginTop: 10 }}>
+      {rows[0] && days(rows[0].date) >= 7 && <div style={{ fontSize: 13, color: F.muted, marginBottom: 6 }}>{`Dernière pesée il y a ${days(rows[0].date)} jours. Une par semaine suffit, le matin à jeun.`}</div>}
       <button onClick={() => setOpen(!open)} style={{ background: 'none', border: 'none', padding: 0, color: F.accent, fontWeight: 700, fontSize: 13.5, cursor: 'pointer' }}>
         ✏️ {open ? 'Fermer mes pesées' : 'Mes pesées — corriger une erreur'}
       </button>

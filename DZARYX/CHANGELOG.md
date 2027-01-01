@@ -1,3 +1,10 @@
+## 01/01/2027 (2) — Pages rapides, « Oui » sur un texte réécrit, FORME sans réseau pour les invités (app v485)
+- **Vitesse** : chaque page de l'app (GET `/api`) demande ses clés habituelles en une fois (`withKvSnapshot`, groupe par page, jamais pour l'associé) : page sport 55 lectures → 3. Le planning sport de moins de 6 h s'affiche tout de suite et se recalcule derrière (`freshPlan`) : avant, environ 12 s d'attente toutes les 30 min.
+- **WhatsApp** (`wa-relu.ts`) : un texte réécrit dans le chat puis « Oui » part du premier coup. Un mot changé, un autre client, plus de 20 min ou un oui avec réserve : on redemande.
+- **1er du mois** : plus de liste d'outils techniques, plus de rapport FIK vide, bilans rangés dans le message groupé.
+- **FORME** : copie de secours 36 h pour les invités sans réseau ; « plus fait depuis » compté depuis la dernière séance ; rappel discret de la dernière pesée après 7 jours.
+- **Tests** : `relu-et-planning`.
+
 ## 01/01/2027 — Nouvelle année partout, 100 outils personnels, la journée suit les heures de travail (app v484)
 - **Nouvelle année** (`nouvelle-annee.ts`) : message du 1er janvier (une fois, 8h-21h, vrais chiffres de l'année finie), « mon but 2027 : … » gardé et rappelé le 1er du mois, année en cours donnée à tous les cerveaux et à La Conscience. Années écrites en dur retirées (lettre, pubs, modèles de voitures, vagues de voyages, bilan, simulateur, durées « du 20 décembre au 3 janvier »).
 - **Ramadan, Aïd, vacances scolaires** : calculés ou téléchargés pour les années suivantes (`seasons.ts`, `refreshSchool` le lundi).

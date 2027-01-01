@@ -7,6 +7,12 @@
 
 ## Bugs Ouverts 🔴
 
+### B095 — FORME : environ 12 s pour ouvrir la page sport ✅ FIXÉ (01/01/2027)
+Agenda relu pendant l'attente → recalcul en arrière-plan, lectures groupées.
+
+### B094 — « Pas envoyé, ce texte n'est pas celui relu » alors qu'il était identique ✅ FIXÉ (01/01/2027)
+Texte montré dans le chat sans passer par l'outil → `wa-relu.ts`.
+
 ### B093 — Heures de travail changées, mais le reste de la journée ne bougeait pas ✅ FIXÉ (01/01/2027)
 « Je travaille de 10h à 15h » changeait un seul bloc → `followWork` refait la journée autour.
 

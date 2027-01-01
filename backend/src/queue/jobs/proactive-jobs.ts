@@ -2029,6 +2029,8 @@ export async function jobMonthlyExcel(_job: Job): Promise<void> {
 
     // 01/12 : le vrai fichier mis en forme sur Telegram (avant : un lien ou « généré (19 KB) »)
     const { sendExcelToTelegram } = await import('../../integrations/excel-export.js');
+    // 01/01/2027 : un mois sans location = un fichier vide et « 0 location », à lui envoyé pour rien (pas de location = voulu, ne plus en parler)
+    if (!(await getFinancialReport(prevYear, prevMonth)).totalBookings) { console.log('[job:monthly-excel] SKIP — aucune location ce mois-là'); return; }
     const { caption, filename, size } = await sendExcelToTelegram(prevYear, prevMonth);
     emitProactive(caption.split('\n')[0]!, 'info', caption, 'kouider');
     const buffer = { length: size };

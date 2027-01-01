@@ -1392,7 +1392,9 @@ export async function whatsappWebTool(input: Record<string, unknown>, sessionId?
       // 13/11 : gras / citations markdown ignorés (le texte montré avait des ** → « oui » refusé en silence)
       const sig = `${chatKey}|${text.replace(/[«»"“”*_`>]/g, '').replace(/\s+/g, ' ').trim()}`;
       const shown = await kvGet(PREVIEW_KEY).catch(() => null);
-      if (input['confirmed'] !== true || shown !== sig) {
+      // 01/01/2027 : texte réécrit dans le chat puis « Oui » = il l'a bien relu, même s'il n'était pas passé par l'outil (wa-relu.ts)
+      const relu = input['confirmed'] === true && shown !== sig && !inAssociateContext() && await import('./wa-relu.js').then(m => m.vientDeRelire(chat, text)).catch(() => false);
+      if (input['confirmed'] !== true || (shown !== sig && !relu)) {
         const refused = input['confirmed'] === true;
         await kvSet(PREVIEW_KEY, sig, 20 * 60);
         // Le texte relu devient LE brouillon en attente : « montre-moi le message » / « oui » portent sur la dernière version
@@ -1402,7 +1404,7 @@ export async function whatsappWebTool(input: Record<string, unknown>, sessionId?
         // Anti-regret (Jarvis 4) : message écrit sous l'énervement → version calme proposée, il choisit
         const calm = await import('./foresight.js').then(m => m.calmVersion(text)).catch(() => null);
         if (calm) return `📝 À envoyer sur WhatsApp à ${chat} :\n« ${text} »\n\n🧯 ANTI-REGRET : ce message risque de braquer. Version calme, même fond :\n« ${calm} »\n\nDEMANDE À KOUIDER : « J'envoie la tienne ou la version calme ? ». Envoie celle qu'il choisit (même outil, même chat, le texte choisi ; montre-le s'il change, puis confirmed:true après son oui). Ne bloque jamais.`;
-        return `${refused ? '⛔ PAS ENVOYÉ (ce texte n\'est pas celui qu\'il a relu) — ne dis SURTOUT PAS « envoyé » ou « c\'est fait ».\n' : ''}📝 À envoyer sur WhatsApp à ${chat} :\n« ${text} »\n\nDEMANDE À KOUIDER : « Je l'envoie ? ». Seulement après son oui clair → même outil, même chat, même texte, confirmed:true.`;
+        return `${refused ? '⛔ PAS ENVOYÉ (ce texte n\'est pas celui qu\'il a relu) — ne dis SURTOUT PAS « envoyé » ou « c\'est fait », et ne lui parle ni d\'outil ni de blocage : montre juste le texte et demande.\n' : ''}📝 À envoyer sur WhatsApp à ${chat} :\n« ${text} »\n\nDEMANDE À KOUIDER : « Je l'envoie ? ». Seulement après son oui clair → même outil, même chat, même texte, confirmed:true.`;
       }
       // 03/12 : client qui a parlé en vocal → la réponse part en VOCAL (sauf s'il a dit « écrit », qui efface ce choix)
       if (await wantsVoice(chat)) { await kvSet(PREVIEW_KEY, '', 60); return sendWaVoice(chat, text); }
