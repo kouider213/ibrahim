@@ -65,7 +65,7 @@ export async function jobMorningBriefing(_job: Job): Promise<void> {
       .gt('start_date', today)
       .lte('start_date', new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10)),
     getOranWeather().catch(() => null),
-    listUpcomingEvents(5).catch(() => []),
+    import('../../integrations/agenda-horizon.js').then(m => m.realEvents(7, 3) as unknown as ReturnType<typeof listUpcomingEvents>).catch(() => []),   // ses rendez-vous de la semaine, pas « Douche » et « Trajet »
     getFinancialReport(new Date().getFullYear(), new Date().getMonth() + 1).catch(() => null),
     // Soldes à encaisser : voiture déjà remise (start passé), encore dû. Même règle que jobUnpaidReminder.
     supabase.from('bookings').select('client_name, final_price, paid_amount, currency, cars(name)')

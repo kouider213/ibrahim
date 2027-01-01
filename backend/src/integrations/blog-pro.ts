@@ -3,6 +3,7 @@
  * Pour chaque article : lectures réelles, place sur Google, note de qualité avec quoi corriger. Et des sujets à écrire.
  * Rien d'inventé : visites = page_views (vrais visiteurs), Google = Search Console. Pas de mesure = null, jamais 0.
  */
+import { allRows } from './all-rows.js';
 import { supabase } from './supabase.js';
 import { gscRows } from './search-console.js';
 
@@ -52,7 +53,7 @@ export async function blogOverview() {
   const since = new Date(Date.now() - 28 * 86_400_000).toISOString();
   const [{ data, error }, v, g, q] = await Promise.all([
     supabase.from('blog_posts').select('id, slug, title_fr, excerpt_fr, body_fr, cover_url, published, created_at, updated_at').order('created_at', { ascending: false }).limit(200),
-    supabase.from('page_views').select('page, session_id, ip_hash').like('page', '/blog/%').eq('visitor', 'visiteur').gte('created_at', since).limit(5000),
+    allRows((a, b) => supabase.from('page_views').select('page, session_id, ip_hash').like('page', '/blog/%').eq('visitor', 'visiteur').gte('created_at', since).order('created_at').order('id').range(a, b)),
     gscRows(['page'], 28, 0, 200).catch(() => 'erreur'), gscRows(['query'], 28, 0, 200).catch(() => 'erreur')]);
   if (error) throw new Error(error.message);
   const slugOf = (u: string) => { try { return decodeURIComponent(u.replace(/^https?:\/\/[^/]+/, '').split(/[?#]/)[0]!.replace(/^\/blog\//, '').replace(/\/$/, '')); } catch { return ''; } };

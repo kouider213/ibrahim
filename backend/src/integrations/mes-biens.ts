@@ -166,9 +166,9 @@ export async function kouiderSituation(): Promise<string> {
       : "OÙ IL EST : il vit à l'ÉTRANGER (en Europe, salarié avec un emploi fixe, jours de repos lundi et jeudi après-midi) ; FIK tourne à Oran À DISTANCE. Tout plan doit marcher depuis l'étranger (téléphone, WhatsApp, partenaires sur place) ou attendre un voyage. Démarchage FIK Sites : France et Algérie seulement.");
   } catch { /* */ }
   try {
-    const { listUpcomingEvents } = await import('./google-calendar.js');
+    const { realEvents } = await import('./agenda-horizon.js');   // 15 « prochains événements » = 1 jour et demi de planning, pas 14 jours
     const when = (e: { start?: { dateTime?: string; date?: string } }) => String(e.start?.dateTime ?? e.start?.date ?? '');
-    const ev = (await listUpcomingEvents(15)).filter(e => when(e) <= `${addDays(localNow().date, 14)}T23:59`);
+    const ev = (await realEvents(15, 15)).filter(e => when(e) <= `${addDays(localNow().date, 14)}T23:59`);
     if (ev.length) parts.push(`SON AGENDA (14 j) : ${ev.map(e => `${when(e).slice(0, 16).replace('T', ' ')} ${e.summary ?? ''}`).join(' ; ')}.`);
   } catch { /* agenda injoignable */ }
   try {

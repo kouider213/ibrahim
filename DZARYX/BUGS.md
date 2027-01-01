@@ -13,6 +13,12 @@ Agenda relu pendant l'attente → recalcul en arrière-plan, lectures groupées.
 ### B094 — « Pas envoyé, ce texte n'est pas celui relu » alors qu'il était identique ✅ FIXÉ (01/01/2027)
 Texte montré dans le chat sans passer par l'outil → `wa-relu.ts`.
 
+### B095 — Un rendez-vous dans plus de 2 semaines était invisible pour Dzaryx ✅ FIXÉ (01/01/2027)
+« Les 10 / 15 / 25 prochains événements » étaient remplis par le planning de vie → `agendaHorizon` / `realEvents`.
+
+### B094 — Visites du site calculées sur 1 000 lignes seulement ✅ FIXÉ (01/01/2027)
+`.limit(5000)` ne dépasse jamais 1 000 lignes → `allRows` avec `order` + `range`.
+
 ### B093 — Heures de travail changées, mais le reste de la journée ne bougeait pas ✅ FIXÉ (01/01/2027)
 « Je travaille de 10h à 15h » changeait un seul bloc → `followWork` refait la journée autour.
 

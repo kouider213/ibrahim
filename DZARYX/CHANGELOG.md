@@ -1,3 +1,10 @@
+## 01/01/2027 (3) — L'agenda voit loin, les visites du site sont complètes (serveur seulement)
+- **Agenda** (`agenda-horizon.ts`) : le planning de vie fait ~10 lignes par jour, donc « les N prochains événements » = 1 à 5 jours. Désormais : planning sur 2 mois, vrais événements sur 13 mois et le mois passé. Utilisé par la page Agenda (elle s'arrêtait au 26 février), le cerveau, l'outil agenda, la préparation de RDV, l'agenda au téléphone et le brief.
+- **Outil agenda** : heures de Bruxelles (ou d'Oran s'il y est) ; les vrais rendez-vous ne sont plus coupés par le planning.
+- **Visites du site** (`all-rows.ts`) : la base rend 1 000 lignes au maximum, même avec `.limit(5000)`. Bilan du jour, 30 derniers jours et lectures du blog lisent tout. Accueil regroupé, visites venues d'une IA nommées.
+- **Associé** : `realEvents` ne lui rend que ce qui parle de FIK.
+- **Tests** : `agenda-horizon`.
+
 ## 01/01/2027 (2) — Pages rapides, « Oui » sur un texte réécrit, FORME sans réseau pour les invités (app v485)
 - **Vitesse** : chaque page de l'app (GET `/api`) demande ses clés habituelles en une fois (`withKvSnapshot`, groupe par page, jamais pour l'associé) : page sport 55 lectures → 3. Le planning sport de moins de 6 h s'affiche tout de suite et se recalcule derrière (`freshPlan`) : avant, environ 12 s d'attente toutes les 30 min.
 - **WhatsApp** (`wa-relu.ts`) : un texte réécrit dans le chat puis « Oui » part du premier coup. Un mot changé, un autre client, plus de 20 min ou un oui avec réserve : on redemande.

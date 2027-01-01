@@ -2522,10 +2522,10 @@ async function syncCalendarTool(): Promise<string> {
 
 async function listCalendarEventsTool(input: Record<string, unknown>): Promise<string> {
   const maxResults = Number(input['max_results'] ?? 20);
-  const events = await listUpcomingEvents(maxResults);
+  const events = await (await import('./agenda-horizon.js')).realEvents(400, maxResults);
   if (!events.length) return 'Aucun événement à venir dans Google Agenda.';
   return `📅 ${events.length} événement(s) dans Google Agenda:\n${events.map(e =>
-    `- ${e.summary} | ${e.start.dateTime?.slice(0, 10) ?? '?'} → ${e.end.dateTime?.slice(0, 10) ?? '?'}`
+    `- ${e.summary} | ${(e.start.dateTime ?? e.start.date)?.slice(0, 10) ?? '?'} → ${(e.end?.dateTime ?? e.end?.date)?.slice(0, 10) ?? '?'}`
   ).join('\n')}`;
 }
 
@@ -2599,20 +2599,24 @@ async function listAgendaEventsTool(input: Record<string, unknown>): Promise<str
   // Période : un jour précis (date), ou à partir d'aujourd'hui sur N jours (défaut 14)
   const date = /^\d{4}-\d{2}-\d{2}$/.test(String(input['date'] ?? '')) ? String(input['date']) : null;
   const days = Math.min(120, Math.max(1, Number(input['days'] ?? (date ? 1 : 14))));
-  const start = date ? new Date(`${date}T00:00:00+01:00`) : new Date(new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Algiers' }) + 'T00:00:00+01:00');
+  // 01/01/2027 : heure de là où il est. Oran et Bruxelles ont 1 h d'écart dès le 28 mars : son travail de 12h se serait affiché 11h.
+  const tz = (await import('./gps-life.js').then(m => m.oranActive()).catch(() => null)) ? 'Africa/Algiers' : 'Europe/Brussels';
+  const { localNow, localTs } = await import('./morning-routine.js');
+  const start = new Date(localTs(date ?? localNow(Date.now(), tz).date, '00:00', tz));
   const end = new Date(start.getTime() + days * 86_400_000);
-  const raw = await listAgendaRange(start.toISOString(), end.toISOString(), inAssociateContext() ? 1000 : Number(input['max_results'] ?? 50));
-  const events = raw && inAssociateContext() ? raw.filter(agendaVisible) : raw;
+  const raw = await listAgendaRange(start.toISOString(), end.toISOString(), 1000);
+  // 01/01/2027 : 50 lignes = 5 jours, annoncés « les 14 prochains jours ». Les vrais rendez-vous passent toujours.
+  const { list: events, note } = raw && !inAssociateContext() ? (await import('./agenda-horizon.js')).pickForTool(raw, days, Number(input['max_results'] ?? 50)) : { list: raw && raw.filter(agendaVisible), note: '' };
   if (events === null) {
     const acc = await agendaAccess();
     return `❌ Je n'arrive pas à lire l'agenda FIK (${acc.calendar}) : ${acc.reason}. Ne dis pas que l'agenda est vide, n'écris AUCUN horaire ou RDV comme s'il venait de l'agenda : commence ta réponse par « ⚠️ Je n'ai pas pu lire ton agenda » puis donne seulement ce que tu sais d'ailleurs (routine, locations), en disant d'où ça vient.`;
   }
   const when = (e: { start: { dateTime?: string; date?: string } }) => e.start.dateTime
-    ? new Date(e.start.dateTime).toLocaleString('fr-FR', { timeZone: 'Africa/Algiers', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+    ? new Date(e.start.dateTime).toLocaleString('fr-FR', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
     : `${new Date(`${e.start.date}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })} (journée)`;
   const span = date ? `le ${date}` : `les ${days} prochains jours`;
-  if (!events.length) return `📅 Agenda FIK : rien de prévu ${span}.`;
-  return `📅 Agenda FIK — ${events.length} événement(s) ${span} :\n${events.map(e => `- ${when(e)} · ${e.summary}${e.location ? ` · 📍 ${e.location}` : ''} [id: ${e.id}]`).join('\n')}\n(Pour modifier/supprimer : update_agenda_event / delete_agenda_event avec l'id.)`;
+  if (!events.length) return `📅 Agenda FIK : aucun rendez-vous ${span}.${note}`;
+  return `📅 Agenda FIK — ${events.length} événement(s) ${span} :\n${events.map(e => `- ${when(e)} · ${e.summary}${e.location ? ` · 📍 ${e.location}` : ''} [id: ${e.id}]`).join('\n')}${note}\n(Pour modifier/supprimer : update_agenda_event / delete_agenda_event avec l'id.)`;
 }
 
 async function updateAgendaEventTool(input: Record<string, unknown>): Promise<string> {
@@ -7174,13 +7178,13 @@ async function getSiteAnalyticsTool(input: Record<string, unknown>): Promise<str
 
   try {
     const [pvRes, cvRes, bookRes] = await Promise.all([
-      supabase.from('page_views').select('page, device, country, session_id, created_at, visitor').gte('created_at', since),
-      supabase.from('car_views').select('car_id, device, country, created_at, cars(name)').gte('created_at', since),
+      (await import('./all-rows.js')).allRows<Record<string, unknown>>((a, b) => supabase.from('page_views').select('page, device, country, session_id, created_at, visitor').gte('created_at', since).or('visitor.is.null,visitor.eq.visiteur').order('created_at').order('id').range(a, b)),
+      (await import('./all-rows.js')).allRows<Record<string, unknown>>((a, b) => supabase.from('car_views').select('car_id, device, country, created_at, cars(name)').gte('created_at', since).order('created_at').order('id').range(a, b)),
       supabase.from('bookings').select('id, created_at, status').gte('created_at', since),
     ]);
 
     // Sans nous (équipe, Dzaryx, PC cloud) ni les robots — les visites d'avant le tri (visitor vide) restent comptées
-    const pvAll   = ((pvRes.data || []) as Array<{ visitor?: string | null; page?: string; session_id?: string | null; created_at: string }>).filter(v => !v.visitor || v.visitor === 'visiteur');
+    const pvAll   = ((pvRes.data || []) as unknown as Array<{ visitor?: string | null; page?: string; session_id?: string | null; created_at: string }>).filter(v => !v.visitor || v.visitor === 'visiteur');
     // 13/11 : comme le rapport de 21h — depuis le 24/10 le site envoie « #event:engaged » au 1er geste humain ;
     // une visite sans ce geste = robot (254 sessions sur 351 en 30 j : ordinateurs Chine/Singapour/USA, une page, rien d'autre).
     const engagedSids = new Set(pvAll.filter(v => v.page === '#event:engaged').map(v => v.session_id));
@@ -7198,7 +7202,7 @@ async function getSiteAnalyticsTool(input: Record<string, unknown>): Promise<str
 
     // Top pages
     const pageCount: Record<string, number> = {};
-    pv.forEach((v: { page: string }) => { pageCount[v.page] = (pageCount[v.page] || 0) + 1; });
+    pv.forEach((v: { page: string }) => { const k = String(v.page ?? '/').split(/[?#]/)[0] || '/'; pageCount[k] = (pageCount[k] || 0) + 1; });
     const topPages = Object.entries(pageCount).sort((a, b) => b[1] - a[1]).slice(0, 5);
 
     // Top countries

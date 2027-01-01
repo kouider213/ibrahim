@@ -7,7 +7,7 @@ import { supabase, checkCarAvailability as isCarFree } from './supabase.js';
 import { findCar } from './expenses.js';
 import { executeTool } from './tool-executor.js';
 import { clientRisk } from '../notifications/client-care.js';
-import { listUpcomingEvents, updateCalendarEvent, deleteCalendarEvent } from './google-calendar.js';
+import { listAgendaRange, updateCalendarEvent, deleteCalendarEvent } from './google-calendar.js';
 import { listInboxMessages, readEmail, sendEmail, canSendEmail, countSentToday, getGmailConnectLink, proSenderAddress } from './gmail.js';
 import { isOptedOut, listPendingReplies, updateProspect } from './prospects.js';
 import { paperWarning } from './car-papers.js';
@@ -200,7 +200,8 @@ export async function quickAgenda(input: Record<string, unknown>, actor: string)
   const sameDay = (iso?: string) => !!iso && new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(iso)) === day;
   const hhmm = (iso?: string) => iso && iso.length > 10 ? new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: TZ }) : 'journée';
   type Ev = { summary: string; start: { dateTime?: string; date?: string } };
-  const pro = await listUpcomingEvents(50).catch(() => [] as unknown[]);   // agenda FIK seulement (jamais l'agenda perso)
+  // 01/01/2027 : on lit CE jour-là. Avant : les 50 prochains = 5 jours, donc « j'ai quoi le 20 ? » répondait « rien »
+  const pro = await listAgendaRange(new Date(Date.parse(`${day}T00:00:00Z`) - 3 * 3600_000).toISOString(), new Date(Date.parse(`${day}T23:59:59Z`) + 3 * 3600_000).toISOString(), 100).then(l => l ?? []).catch(() => [] as unknown[]);   // agenda FIK seulement (jamais l'agenda perso)
   for (const e of pro as Ev[]) {   // les locations (« 🚗 … ») sont déjà listées en départs/retours
     const iso = e.start?.dateTime ?? e.start?.date;
     if ((e.start?.date === day || sameDay(iso)) && !(e.summary ?? '').startsWith('🚗')) out.push(`🗓 ${hhmm(e.start?.dateTime)} ${e.summary}${ROUTINE_RE.test(e.summary ?? '') ? ' (créneau de sa routine, PAS un rendez-vous ni une réunion)' : ''}`);

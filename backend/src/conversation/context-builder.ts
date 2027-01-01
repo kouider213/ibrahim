@@ -3,7 +3,6 @@ import { ME_STYLE } from '../integrations/human-style.js';
 import { turnChannel } from '../integrations/turn-channel.js';
 import { kouiderDossierText } from '../integrations/kouider-dossier.js';
 import { getOranWeather, formatWeatherForContext, getAlgeriaNews, formatNewsForContext, type WeatherData } from '../integrations/web-search.js';
-import { listUpcomingEvents } from '../integrations/google-calendar.js';
 import { getFinancialReport } from '../integrations/finance.js';
 import { formatPricingTable } from '../config/pricing.js';
 import type { Message } from '../integrations/claude-api.js';
@@ -197,7 +196,7 @@ export async function buildContext(
     getCachedBookings(),
     getCachedWeather(),
     needsNews     ? getAlgeriaNews(4).catch(() => [])                                            : Promise.resolve([]),
-    needsCalendar ? listUpcomingEvents(10).catch(() => [])                                       : Promise.resolve([]),
+    needsCalendar ? import('../integrations/agenda-horizon.js').then(m => m.realEvents(90, 12)).catch(() => [])  : Promise.resolve([]),   // 10 lignes de planning = aujourd'hui seulement
     needsFinance  ? getFinancialReport(now.getFullYear(), needsAnnualFinance ? undefined : now.getMonth() + 1).catch(() => null)  : Promise.resolve(null),
     buildMemoryContext(ask, 900, actor.ownerKey === 'houari' ? 'houari' : 'kouider'),
     getRecentUserMessages(40).catch(() => [] as string[]),
@@ -308,8 +307,8 @@ export async function buildContext(
 
   // Agenda Fik Conciergerie (seulement si demandé)
   const calendarText = calendarEvents.length > 0
-    ? `\n\nAGENDA FIK CONCIERGERIE (${calendarEvents.length} événements):\n${calendarEvents.slice(0, 5).map((e: any) =>
-        `- ${e.summary} → ${e.start?.dateTime?.slice(0, 16).replace('T', ' ') ?? e.start?.date ?? '?'}`
+    ? `\n\nAGENDA FIK CONCIERGERIE — ses prochains VRAIS rendez-vous, sans son planning habituel (travail, sport, repas, famille : outil list_agenda_events avec date) :\n${calendarEvents.slice(0, 12).map((e: any) =>
+        `- ${e.summary} → ${e.start?.dateTime ? new Date(e.start.dateTime).toLocaleString('fr-BE', { timeZone: 'Europe/Brussels', weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : e.start?.date ?? '?'}`
       ).join('\n')}`
     : '';
 

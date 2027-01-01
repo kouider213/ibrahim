@@ -1,4 +1,5 @@
 import { supabase } from './supabase.js';
+import { allRows } from './all-rows.js';
 import { runSql } from './app-store.js';
 import { emitProactive } from '../notifications/mobile-push.js';
 import { queueTelegramMessage } from '../notifications/tg-outbox.js';
@@ -38,6 +39,7 @@ const bump = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1
 
 function sourceOf(referrer: string | null, page: string | null): string {
   if (page && /[?&]ref=/.test(page)) return 'mail de démarchage';
+  if (page && /[?&]utm_source=(?:chatgpt|openai|perplexity|claude|gemini|copilot)/i.test(page)) return 'une IA (ChatGPT…)';   // ChatGPT n'envoie souvent que ce repère
   if (!referrer) return 'direct';
   const host = (() => { try { return new URL(referrer).hostname.replace(/^www\./, ''); } catch { return ''; } })();
   if (!host || /fikconciergerie\.com|autolux-location/.test(host)) return 'direct';
@@ -45,14 +47,15 @@ function sourceOf(referrer: string | null, page: string | null): string {
   if (/facebook|instagram|fb\.|t\.co|twitter|x\.com|tiktok|linkedin|snapchat/.test(host)) return 'réseaux sociaux';
   if (/whatsapp|wa\.me|telegram|t\.me/.test(host)) return 'WhatsApp / Telegram';
   if (/bing|yahoo|duckduckgo|qwant|ecosia/.test(host)) return 'autre moteur';
+  if (/chatgpt|openai|perplexity|claude\.ai|gemini|copilot/.test(host)) return 'une IA (ChatGPT…)';
   return host;
 }
 
 /** Visites d'un jour (0 = aujourd'hui, -1 = hier), heure d'Alger. */
 export async function dayTraffic(offsetDays = 0): Promise<DayTraffic> {
   const from = new Date(algiersDayStart(offsetDays)).toISOString(), to = new Date(algiersDayStart(offsetDays + 1)).toISOString();
-  let { data, error } = await supabase.from('page_views').select('page, session_id, visitor, ip_hash, country, referrer, created_at')
-    .gte('created_at', from).lt('created_at', to).order('created_at').limit(5000);
+  let { data, error }: { data: View[] | null; error: { message: string } | null } = await allRows<View>((a, b) => supabase.from('page_views').select('page, session_id, visitor, ip_hash, country, referrer, created_at')
+    .gte('created_at', from).lt('created_at', to).order('created_at').order('id').range(a, b));
   if (error) {   // colonnes pas encore créées : tout passe en « avant le tri »
     ({ data } = await supabase.from('page_views').select('page, session_id, country, referrer, created_at')
       .gte('created_at', from).lt('created_at', to).order('created_at').limit(5000) as unknown as { data: View[] | null; error: null });

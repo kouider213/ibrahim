@@ -116,6 +116,7 @@ async function calendarRequest<T>(
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       data: body,
     });
+    if (method !== 'GET') void import('./agenda-horizon.js').then(m => m.forgetHorizon());
     return res.data;
   } catch (err: unknown) {
     const axErr = err as { response?: { status?: number; data?: unknown } };
@@ -277,6 +278,18 @@ export async function listAgendaRange(fromIso: string, toIso: string, max = 50):
     const rental = /^🚗/.test(String(x.summary ?? '')) || (e0 - s0 > 36 * 3600_000 && (!!x.start?.dateTime || /^🏠 .+ — /u.test(String(x.summary ?? ''))));   // 27/12 : séjour dans un logement, pareil
     return !(short && rental && s0 < from && e0 > to);
   });
+}
+
+/** 01/01/2027 : TOUTE la période, page par page (Google en donne 2 500 à la fois). null = pas d'accès. Utiliser `agendaHorizon` / `realEvents`. */
+export async function listAgendaPages(fromIso: string, toIso: string): Promise<AgendaEvent[] | null> {
+  const out: AgendaEvent[] = [], fields = encodeURIComponent('nextPageToken,items(id,summary,description,location,start,end,status,recurringEventId,transparency,colorId,attendees(email,displayName,self))');
+  for (let i = 0, tok = ''; i < 4; i++) {
+    const r: { items?: AgendaEvent[]; nextPageToken?: string } | null = await calendarRequest('GET',
+      fikPath(`/events?maxResults=2500&orderBy=startTime&singleEvents=true&fields=${fields}&timeMin=${encodeURIComponent(fromIso)}&timeMax=${encodeURIComponent(toIso)}${tok ? `&pageToken=${encodeURIComponent(tok)}` : ''}`));
+    if (!r) return i ? out : null;
+    out.push(...(r.items ?? [])); if (!r.nextPageToken) break; tok = r.nextPageToken;
+  }
+  return out;
 }
 
 /** Pas une location (aucune réservation liée) = un événement de sa vie. Base muette = comme avant. */

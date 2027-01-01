@@ -150,9 +150,11 @@ router.delete('/agenda/:id', requireMobileAuth, async (req, res) => {
 // GET /api/calendar/all — multi-calendar events, actor-aware
 router.get('/all', requireMobileAuth, async (req, res) => {
   const actor = (req.query['actor'] as string) === 'houari' ? 'houari' : 'kouider';
+  const { agendaHorizon: horizon, isLifeBlock } = await import('../../integrations/agenda-horizon.js');
   try {
     const [fikRaw, kouiderRaw, houariRaw] = await Promise.all([
-      listUpcomingEvents(500),     // 18/12 : 50 = l'agenda s'arrêtait au bout de 5 jours (le planning de vie remplit tout)
+      // 01/01/2027 : 500 lignes = l'agenda s'arrêtait au 26 février (le planning de vie remplit tout) → vrais événements sur 13 mois + le mois passé
+      horizon().then(l => l ?? []),
       Promise.resolve([]),          // agenda perso de Kouider : jamais lu (agenda FIK seulement)
       listHouariEvents(20),
     ]);
@@ -183,8 +185,7 @@ router.get('/all', requireMobileAuth, async (req, res) => {
       return;
     }
     // Son planning de vie (salle, trajets, repas…) est marqué : l'app ne le compte pas comme des rendez-vous
-    const { isKouiderRoutine } = await import('../../integrations/team-fik.js');
-    res.json({ events: events.map(e => isKouiderRoutine(e.summary ?? '') ? { ...e, routine: true } : e), actor });
+    res.json({ events: events.map(e => isLifeBlock(e) ? { ...e, routine: true } : e), actor });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : String(err) });
   }
