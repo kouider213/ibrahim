@@ -1,3 +1,9 @@
+## 01/01/2027 (5) — WhatsApp montré tout de suite, relais plus rapide, dernier contrôle avant envoi (serveur seulement)
+- **« Montre-moi le(s) message(s) WhatsApp »** (`wa-montre.ts`) : lu et affiché par le code, avec la réponse prête si elle correspond au dernier message (avant : 42 à 81 s par un cerveau, ou notre brouillon à la place du message du client).
+- **Cerveaux figés après un outil** : course relais (`takeOver` + `hedgedRace`), un autre fournisseur dès le 3e. Aucun outil relancé.
+- **Brouillon qui dit qu'une voiture est disponible** sans confirmation : « oui » redemande une fois avant d'envoyer.
+- **Tests** : `relais-et-whatsapp` (`--banc` pour le contrôle avant envoi).
+
 ## 01/01/2027 (4) — Examiner un message reçu, photos jamais traitées à l'aveugle (serveur seulement)
 - **Examiner un message** (`message-check.ts`, outil `examine_message`) : capture d'un mail ou d'une proposition envoyée sans un mot → mail d'origine dans la boîte, échanges passés, âge du domaine (registre officiel), site, web, signes d'arnaque, puis avis, intérêt pour FIK, conseil et réponse prête en brouillon. Aussi « ce site est fiable ? » et « examine le mail de X ». Le code a le dernier mot (`settle`) ; une vérification impossible n'est jamais un défaut. Rien ne part sans son oui.
 - **Photo** : un cerveau qui ne voit pas les images attend la lecture faite par la mémoire photo (`photoReading`). Si personne ne peut la lire, elle est gardée 6 h et rejouée (`keepPhoto`).

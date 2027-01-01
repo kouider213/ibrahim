@@ -160,6 +160,10 @@ async function didToday(sessionId: string): Promise<string> {
 const pick = (a: string[]) => a[Math.floor(Math.random() * a.length)]!;
 export async function dailyAnswer(raw: string, sessionId: string): Promise<Direct | null> {
   const t = norm(raw); if (t.length > 95) return null;
+  if (/what?s? ?app?/.test(t) && !/houari|karim|assoc/i.test(sessionId)) {
+    const M = await import('./wa-montre.js'), k = M.waShowAsk(raw), text = k ? await M.waShow(k).catch(() => null) : null;
+    if (text) return { text, direct: true };
+  }
   const a = dailyAsk(raw, /\bou\b|\bqui\b/.test(t) ? await carNames().catch(() => []) : []);
   if (!a) return null;
   const text = a.k === 'merci' ? pick(['Avec plaisir khouya.', 'De rien, c\'est fait pour ça.', 'T\'inquiète, c\'est normal.', 'Quand tu veux.'])

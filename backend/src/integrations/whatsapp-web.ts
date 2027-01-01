@@ -37,7 +37,7 @@ const clearTt = () => import('./tiktok-web.js').then(m => m.clearTtPending()).ca
 
 /** 26/12 : un 2e client écrit pendant qu'une réponse attend son « oui » → l'ancienne n'est plus perdue, elle repasse juste après. */
 const NEXT_KEY = 'wa:pending:next';
-interface Pend { chat: string; draft: string; voice?: boolean; kind?: string; relance?: boolean; at?: number }
+interface Pend { chat: string; draft: string; okDispo?: string; voice?: boolean; kind?: string; relance?: boolean; at?: number }
 const waiting = async (): Promise<Pend[]> => { try { return JSON.parse((await kvGet(NEXT_KEY)) || '[]') as Pend[]; } catch { return []; } };
 export async function putPending(p: Pend): Promise<void> {
   let old: Pend | null = null;
@@ -904,6 +904,7 @@ export async function sendWaVoice(chat: string, text: string, _own = true): Prom
 /** Message écrit de Kouider juste après une réponse WhatsApp proposée : « oui » → envoi, « non » → on laisse.
  *  Tout autre message annule l'attente (il passe à Dzaryx normalement, le brouillon reste disponible). null = pas concerné. */
 export async function handleWaYesNo(message: string): Promise<{ reply?: string; note?: string; chat?: string } | null> {
+  if ((await import('./wa-montre.js')).waShowAsk(message)) return null;   // il veut le message du CLIENT, pas notre brouillon (qui reste en attente)
   // 26/11 : TikTok d'abord (« montre les messages tiktok » montrait le brouillon WhatsApp, puis lançait le navigateur)
   const tt = await import('./tiktok-web.js').then(m => m.handleTtYesNo(message)).catch(() => null);
   if (tt) return tt;
@@ -935,6 +936,11 @@ export async function handleWaYesNo(message: string): Promise<{ reply?: string; 
       await kvSet(PENDING_KEY, JSON.stringify({ ...p, at: undefined }), 12 * 3600);
       return { reply: `✋ Rien envoyé : ${p.chat} vient d'écrire pendant que tu répondais à ${prev.chat}.\n\nPour ${p.chat}, la réponse prête est :\n« ${p.draft} »\nRéponds « oui » pour l'envoyer à ${p.chat}, « non » pour laisser. Je te repropose ${prev.chat} juste après.` };
     }
+  }
+  // 01/01 : brouillon préparé avant la règle (« on a bien la Clio 4 ») → un simple « oui » l'envoyait. Une seule question, puis son « oui » compte.
+  if (yes && p.okDispo !== p.draft && ND.claimsAvailability(p.draft) && !(await ND.hasConfirmation(p.chat).catch(() => false))) {
+    await kvSet(PENDING_KEY, JSON.stringify({ ...p, at: undefined, okDispo: p.draft }), 12 * 3600);
+    return { reply: `✋ Pas encore envoyé à ${p.chat} : ce message lui dit qu'une voiture est disponible, et je n'ai pas de confirmation.\n\n« ${p.draft} »\n\nC'est confirmé avec Houari ? « oui » = je l'envoie, « non » = je laisse.` };
   }
   // 26/11 Kouider : « la Clio est dispo » / « j'ai des voitures » / « c'est complet » → retenu + réponse réécrite avec ÇA
   // (même « oui elle est dispo » : sinon le « oui » envoyait l'ancienne réponse « on vérifie »)
@@ -1100,6 +1106,18 @@ export async function sendWaToChat(chat: string, text: string): Promise<{ ok: bo
   return { ok: true };
 }
 /** Les derniers messages d'une discussion (lus sur le PC cloud). null = injoignable. */
+/** Non lus + dernières discussions (sans son numéro de test), null si WhatsApp ne répond pas. */
+export async function waInbox(): Promise<{ chats: WaChat[]; recent: WaChat[] } | null> {
+  if (!isCloudPcOnline()) return null;
+  const r = await cloudEmit<R & { chats?: WaChat[]; recent?: WaChat[] }>('cloud:wa', { action: 'unread' }, 30_000).catch(() => null);
+  if (!r?.ok) return null;
+  const keep = async (l: WaChat[]) => { const t = await Promise.all(l.map(c => isMyTestChat(c.name))); return l.filter((_, i) => !t[i]); };
+  return { chats: await keep((r['chats'] as WaChat[] | undefined) ?? []), recent: await keep((r['recent'] as WaChat[] | undefined) ?? []) };
+}
+export const waDraftOf = async (chat: string): Promise<{ preview: string; draft: string } | null> => (await drafts())[chat.toLowerCase()] ?? null;
+/** Kouider a vu cette discussion (même marque que l'action read). */
+export const noteWaSeen = (chat: string): Promise<void> => kvSet(`wa:handled:${chat.toLowerCase()}`, String(Date.now()), 86_400).catch(() => {});
+
 export async function readWaChat(chat: string, n = 12): Promise<Array<{ me: boolean; text: string }> | null> {
   if (!isCloudPcOnline()) return null;
   const r = await cloudEmit<R & { messages?: Array<{ me: boolean; text: string }> }>('cloud:wa', { action: 'read', chat, n }, 70_000).catch(() => null);

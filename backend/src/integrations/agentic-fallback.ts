@@ -579,22 +579,35 @@ export async function runAgenticFallback(
     // 29/10 11h42 : Gemini lance un outil puis prend un 429 au tour suivant → tout le secours abandonnait et Groq
     // répondait sans données (« ⚠️ Réponse de secours NON vérifiée »). Désormais le cerveau suivant REPREND le tour
     // avec les résultats d'outils déjà obtenus (rien n'est relancé, donc pas de doublon).
+    // 01/01 : après un outil, un Gemini figé faisait attendre 15 s, puis le suivant encore 15 s (78 s pour « je travaille de 10h à 15h »).
+    // → course relais ici aussi : le suivant démarre après quelques secondes, le premier qui répond garde la main. Aucun outil n'est relancé.
     const takeOver = async (skipCurrent = false): Promise<void> => {
-      for (;;) {
-        try { if (skipCurrent) { skipCurrent = false; throw new Error(`${ep.name} réponse vide`); } data = await call(ep, history, oaiTools); return; } catch (err) {
-          noteFailure(ep, err);
-          rest = rest.filter(e => !geminiSkipped(e));
-          const to = rest.shift();
-          if (!to) throw err;
-          const done = toolsExecuted.map(t => `• ${t.name} → ${t.result.slice(0, to.compact ? 600 : 4_000)}`).join('\n');
-          console.warn(`[agentic-fallback] reprise du tour par ${to.key}/${to.model} (${toolsExecuted.length} outils déjà faits)`);
+      const cur = ep;
+      if (skipCurrent) console.warn(`[agentic-fallback] ${cur.name} réponse vide → cerveau suivant`);
+      // au plus 2 Gemini d'affilée, puis un AUTRE fournisseur : quand Google est figé, tous ses modèles le sont ensemble
+      const ok = rest.filter(e => !geminiSkipped(e)), other = ok.find(e => e.key !== 'gemini' && !e.compact), g = ok.find(e => e.key === 'gemini');
+      const head = [g, other].filter((e): e is FallbackEndpoint => !!e), dead = new Set<FallbackEndpoint>();
+      const line = [...(skipCurrent ? [] : [cur]), ...head, ...ok.filter(e => !head.includes(e))];
+      const next = await hedgedRace(line, async (to, signal) => {
+        if (to !== cur && geminiSkipped(to)) throw new Error(`${to.name} sauté (Gemini saturé)`);
+        let h = history, t = oaiTools;
+        if (to !== cur) {
           await look(to).catch(() => {});   // des outils ont déjà tourné : on finit le tour, même sans la photo
-          ep = to;
-          oaiTools = toolsFor(to);
-          history = [...withImage([...(to.compact ? compactHistory : fullHistory)], !!to.vision),
+          t = toolsFor(to);
+          const done = toolsExecuted.map(x => `• ${x.name} → ${x.result.slice(0, to.compact ? 600 : 4_000)}`).join('\n');
+          h = [...withImage([...(to.compact ? compactHistory : fullHistory)], !!to.vision),
             { role: 'system', content: `[REPRISE : un autre cerveau a déjà exécuté ces outils à ce tour. NE LES RELANCE PAS, réponds avec leurs résultats (ou appelle un AUTRE outil si vraiment nécessaire) :]\n${done}` }];
         }
-      }
+        try {
+          const d = await call(to, h, t, signal);
+          if (!d?.choices?.[0]?.message) throw new Error(`${to.name} empty choice`);
+          return { d, h, t };
+        } catch (err) { if (!signal.aborted) { dead.add(to); noteFailure(to, err); } throw err; }
+      }, e => e.key !== 'gemini' ? 14_000 : deep ? 12_000 : 6_000, 3);
+      rest = line.filter(e => e !== cur && !dead.has(e));   // interrompu car un autre a répondu avant ≠ en panne : il reste disponible
+      if ('error' in next) throw next.error;
+      if (next.ep !== cur) console.warn(`[agentic-fallback] reprise du tour par ${next.ep.key}/${next.ep.model} (${toolsExecuted.length} outils déjà faits)`);
+      rest = rest.filter(e => e !== next.ep); ep = next.ep; data = next.value.d; history = next.value.h; oaiTools = next.value.t;
     };
     const seenCalls = new Map<string, string>();
     try {
