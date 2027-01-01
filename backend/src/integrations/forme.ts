@@ -99,7 +99,7 @@ export interface FormeDay {
   weightAt?: string;                     // 21/11 : heure de la pesée (HH:MM) ; weightPm = pesée de l'après-midi/soir gardée à part
   weightPm?: number;
   compo?: { fat: number; muscle?: number; water?: number; at?: string };   // 23/11 : balance à impédance de la salle (capture d'écran)
-  measures?: Partial<Record<'taille' | 'hanches' | 'poitrine' | 'bras' | 'cuisse' | 'cou', number>>;
+  measures?: Partial<Record<'taille' | 'hanches' | 'poitrine' | 'bras' | 'cuisse' | 'cou' | 'epaules', number>>;
   injection?: { at: number; site: string; dose?: string };
   sides?: Array<{ what: string; level: number; at: number }>;
   workout?: WorkoutLog;
@@ -875,7 +875,7 @@ export async function logForme(kind: string, b: Record<string, unknown>, date = 
     else if (kind === 'food') d.extra.push({ name: String(b.name ?? 'Aliment').slice(0, 60), kcal: Math.round(n(b.kcal)), p: Math.round(n(b.p)), c: Math.round(n(b.c)), f: Math.round(n(b.f)), at: Date.now(), src: String(b.src ?? 'manuel').slice(0, 20) });
     else if (kind === 'food-del') d.extra.splice(n(b.index), 1);
     else if (kind === 'protein') d.extra.push({ name: String(b.name ?? 'Protéines').slice(0, 60), kcal: Math.round(n(b.p) * 4.5), p: Math.round(n(b.p)), c: 0, f: 0, at: Date.now(), src: 'rapide' });
-    else if (kind === 'measures') d.measures = { ...(d.measures ?? {}), ...Object.fromEntries(Object.entries(b.measures as Record<string, unknown> ?? {}).filter(([k, v]) => ['taille', 'hanches', 'poitrine', 'bras', 'cuisse', 'cou'].includes(k) && n(v) > 10).map(([k, v]) => [k, n(v)])) };
+    else if (kind === 'measures') d.measures = { ...(d.measures ?? {}), ...Object.fromEntries(Object.entries(b.measures as Record<string, unknown> ?? {}).filter(([k, v]) => ['taille', 'hanches', 'poitrine', 'bras', 'cuisse', 'cou', 'epaules'].includes(k) && n(v) > 10).map(([k, v]) => [k, n(v)])) };
     // 23/11 : composition corporelle (balance impédance de la salle) — % de gras / muscle / eau
     else if (kind === 'compo' && n(b.fat) > 3 && n(b.fat) < 60) d.compo = { fat: Math.round(n(b.fat) * 10) / 10, ...(n(b.muscle) > 20 && n(b.muscle) < 95 ? { muscle: Math.round(n(b.muscle) * 10) / 10 } : {}), ...(n(b.water) > 30 && n(b.water) < 80 ? { water: Math.round(n(b.water) * 10) / 10 } : {}), ...(/^\d{2}:\d{2}$/.test(String(b.at ?? '')) ? { at: String(b.at) } : {}) };
     else if (kind === 'compo-del') delete d.compo;

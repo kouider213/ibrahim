@@ -6,6 +6,10 @@
 
 ---
 
+## ⚡ Session 2027-01-01 (5) — FORME « Mes outils » (v487)
+
+Nouvel outil ou nouvelle page de FORME : une ligne dans `TOOLS` ou `PAGES` de `simulator/src/forme/Tools.tsx` (avec ses mots à lui dans `words`). Nouveau bloc : toujours entouré de `Guard`. Avant de publier : `node simulator/scripts/check-tdz.mjs`.
+
 ## ⚡ Session 2027-01-01 (4) — Examiner un message reçu
 
 Lecture d'une photo : toujours `photoReading` (une seule lecture partagée). Message, mail ou site inconnu : `examine` dans `message-check.ts`, jamais un avis sans les faits.

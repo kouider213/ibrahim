@@ -203,6 +203,11 @@ export async function runSelfTest(): Promise<SelfTestReport> {
   }));
 
   checks.push(await timed('Appels d\'hier', callHealthYesterday));
+  // 01/01/2027 : un bloc de FORME a planté sur un téléphone (signalé par l'app elle-même)
+  checks.push(await timed('Pages de FORME', async () => {
+    const l = (JSON.parse((await kvGet('forme:client-errors')) || '[]') as Array<{ at: string; where: string; message: string }>).filter(e => ageH(e.at) < 24);
+    return l.length ? { ok: false, info: `${l.length} bloc(s) en panne en 24 h, dernier : ${l[0]!.where} (${l[0]!.message.slice(0, 90)})` } : { ok: true, info: 'aucun bloc en panne en 24 h' };
+  }));
   checks.push(await timed('Crédit Claude', async () => {
     const { getBilling } = await import('./billing.js');
     const row = (await getBilling()).rows.find(r => r.id === 'anthropic');

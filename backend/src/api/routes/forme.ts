@@ -323,6 +323,16 @@ router.get('/cut', async (req, res) => {
 router.post('/cut/apply', async (req, res) => {
   try { const d = Number((req.body as { deficit?: unknown }).deficit); if (!Number.isFinite(d)) throw new Error('déficit manquant'); res.json({ deficit: await import('../../integrations/forme-cut.js').then(m => m.applyCutDecision(U(req), d)) }); } catch (err) { fail(res, err); }
 });
+// 01/01/2027 : un bloc de FORME qui plante le signale ici (avant : écran noir et personne ne le savait)
+router.post('/client-error', async (req, res) => {
+  try {
+    const b = (req.body ?? {}) as { where?: string; message?: string; stack?: string }, { kvGet, kvSet } = await import('../../integrations/app-store.js');
+    const e = { at: new Date().toISOString(), uid: U(req), where: String(b.where ?? '').slice(0, 40), message: String(b.message ?? '').slice(0, 300), stack: String(b.stack ?? '').slice(0, 900) };
+    console.error(`[forme app] ${e.where} : ${e.message}`);
+    let l: unknown[] = []; try { const v = JSON.parse((await kvGet('forme:client-errors')) || '[]'); if (Array.isArray(v)) l = v; } catch { /* liste illisible : on repart de zéro */ }
+    await kvSet('forme:client-errors', JSON.stringify([e, ...l].slice(0, 30))); res.json({ ok: true });
+  } catch (err) { fail(res, err); }
+});
 // 30/12 : peau & muscle après la perte de poids, Kouider seulement
 router.get('/skin', async (req, res) => {
   try { if (U(req) !== 'kouider') { res.status(403).json({ error: 'réservé' }); return; } res.json(await import('../../integrations/forme-skin.js').then(m => m.skinStatus())); } catch (err) { fail(res, err); }

@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { weighMsg, get, forme, errText, vibrate } from './api.ts';
-import { Retry, F, card, darkCard, btn, ghostBtn, input, Ring, Bar, LineChart, Spinner, Info, dec } from './ui.tsx';
+import { Retry, F, card, darkCard, btn, ghostBtn, input, Ring, Bar, LineChart, Spinner, Info, dec, Seg, useStored } from './ui.tsx';
 import { Ico, Icon } from '../components/ui/Icon.tsx';
-import SkinCard from './Skin.tsx';
 import WeighIns from './WeighIns.tsx';
 import { EnergyChart, useFoodWeek } from './WeekCharts.tsx';
 
@@ -11,7 +10,7 @@ import { EnergyChart, useFoodWeek } from './WeekCharts.tsx';
 // 20 applis (MacroFactor, Happy Scale, RP Diet, Carbon, Hevy, Strong, Alpha Progression, Whoop, Gravl, Fitbod…), calculé
 // sur ses vraies données par /api/forme/cut (backend forme-cut.ts), sans IA.
 export interface Cut {
-  today: string; start: string; weeksIn: number; deficit: number;
+  today: string; start: string; weeksIn: number; sick?: boolean; deficit: number;
   weight: { current: number; trend?: number; last: { date: string; kg: number } | null; goalKg: number | null; toLose: number; eta: string | null; rateWeek: number | null; ratePct: number | null; points: Array<{ date: string; kg: number; trend: number }>; loggedToday: boolean };
   adaptive: { tdee: number; vsWatch: number; days: number } | null; adaptiveWhy?: string; avgEaten: number | null; avgBurnWatch: number | null;
   week: Array<{ date: string; logged: boolean; deficitOk: boolean; proteinOk: boolean }>;
@@ -28,7 +27,8 @@ const fmt = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-BE'
 const n1 = (n: number) => String(Math.round(n * 10) / 10).replace('.', ',');
 const dow = (d: string) => 'DLMMJVS'[new Date(`${d}T12:00:00Z`).getUTCDay()];
 
-export default function CutScreen({ toast }: { toast: (t: string) => void }) {
+export default function CutScreen({ toast, onSkin }: { toast: (t: string) => void; onSkin: () => void }) {
+  const [view, setView] = useStored<'jour' | 'corps'>('forme:cut:view', 'jour', ['jour', 'corps']);
   const [c, setC] = useState<Cut | null>(null);
   const fw = useFoodWeek();
   const [err, setErr] = useState('');
@@ -66,8 +66,10 @@ export default function CutScreen({ toast }: { toast: (t: string) => void }) {
   return (
     <div style={{ padding: '0 14px', overflowX: 'hidden' }}>
       <div style={{ fontSize: 28, fontWeight: 700, letterSpacing: '-0.02em', padding: '4px 2px' }}>Sèche</div>
-      <div style={{ fontSize: 14, color: F.muted, margin: '0 2px 14px', lineHeight: 1.4, display: 'flex', alignItems: 'center', flexWrap: 'wrap' }}>Semaine {c.weeksIn + 1} · déficit {c.deficit} kcal · {c.protein.goal} g protéines<Info text={<>Perdre le gras, garder (et monter) le muscle. {c.protein.goal} g de protéines = {c.protein.perKg} g par kg.<br /><br /><b>Les 5 règles :</b> charges lourdes (baisse les séries si fatigué, jamais la charge) · {c.protein.goal} g de protéines sur 3-4 repas · 8 000 pas minimum · au lit à 23 h · photo de chaque repas.</>} /></div>
+      <div style={{ fontSize: 14, color: F.muted, margin: '0 2px 14px', lineHeight: 1.4, display: 'flex', alignItems: 'center', flexWrap: 'wrap' }}>Semaine {c.weeksIn + 1} · {c.sick ? 'en pause, tu guéris' : `déficit ${c.deficit} kcal`} · {c.protein.goal} g protéines<Info text={<>Perdre le gras, garder (et monter) le muscle. {c.protein.goal} g de protéines = {c.protein.perKg} g par kg.<br /><br /><b>Les 5 règles :</b> charges lourdes (baisse les séries si fatigué, jamais la charge) · {c.protein.goal} g de protéines sur 3-4 repas · 8 000 pas minimum · au lit à 23 h · photo de chaque repas.</>} /></div>
 
+      <div style={{ marginBottom: 14 }}><Seg value={view} onChange={setView} items={[['jour', 'Ma journée'], ['corps', 'Mon corps']]} /></div>
+      {view === 'jour' && <>
       {/* Score du jour */}
       <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} style={{ ...darkCard, display: 'flex', gap: 16, alignItems: 'center' }}>
         {/* 04/12 « FORME pro » : plus de « 0 / 100 » au réveil (ressemblait à un échec) → objectifs remplis au fil de la journée */}
@@ -105,10 +107,6 @@ export default function CutScreen({ toast }: { toast: (t: string) => void }) {
         <WeighIns onChanged={() => load()} toast={toast} />
       </div>
 
-      {/* 30/12 : peau après la perte de poids */}
-      <H2>Peau & muscle</H2>
-      <SkinCard toast={toast} />
-
       {/* Vraie dépense */}
       <H2>Ta vraie dépense</H2>
       <div style={card}>
@@ -130,6 +128,9 @@ export default function CutScreen({ toast }: { toast: (t: string) => void }) {
         <div style={{ gridColumn: '1 / -1', fontSize: 12, color: F.muted, marginTop: 4, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>Déficit · protéines<Info text="1re ligne : déficit tenu · 2e ligne : protéines ≥ 90 % · « · » = repas pas notés ou journée incomplète." /></div>
       </div>
 
+      </>}
+      {view === 'corps' && <>
+      <button onClick={onSkin} style={{ ...card, width: '100%', display: 'flex', alignItems: 'center', gap: 12, textAlign: 'start', color: F.ink, fontFamily: F.sans, cursor: 'pointer' }}><Icon name="layers" size={21} color={F.accent} /><span style={{ flex: 1 }}><span style={{ display: 'block', fontSize: 16, fontWeight: 660 }}>Peau et muscle</span><span style={{ fontSize: 13.5, color: F.muted }}>Maintenant dans Progrès, onglet Peau</span></span><Icon name="chevronRight" size={18} color={F.muted} /></button>
       {/* Force */}
       <H2>Ta force pendant la sèche</H2>
       <div style={card}>
@@ -193,7 +194,7 @@ export default function CutScreen({ toast }: { toast: (t: string) => void }) {
         </> : <div style={{ fontSize: 14, color: F.muted, lineHeight: 1.45 }}>Envoie à Dzaryx sur Telegram la capture « Composition corporelle » de la balance de la salle : je note ton % de gras et je trace la courbe ici.</div>}
         <div style={{ fontSize: 11.5, color: F.muted, marginTop: 8, display: 'flex', alignItems: 'center' }}>Même machine, à jeun, 1×/semaine<Info text="Ces balances varient de 3-5 points selon l'eau : même machine, le matin à jeun avant la séance, 1 fois par semaine. On juge la courbe, pas un chiffre. Le « % muscle » de la balance = tout sauf le gras : le vrai repère, c'est la masse maigre en kg qui tient pendant que le gras baisse." /></div>
       </div>
-
+      </>}
     </div>
   );
 }

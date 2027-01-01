@@ -251,9 +251,12 @@ export async function cutStatus(uid: Uid = 'kouider') {
   else if (ratePct != null && ratePct < 0.25 && prevRate != null && prevRate < cur * 0.0025 && logged7 >= 5) decision = { level: 'down', deficit: Math.min(750, cfg.deficit + 100), text: `Ça stagne depuis 2 semaines (${frN(rateWeek ?? 0)} kg/sem) alors que tu notes bien : −100 kcal par jour OU +2 000 pas par jour (ton choix).` };
   else if (dropping.length) decision = { level: 'ok', deficit: null, text: `Bonne vitesse, mais ${dropping[0]!.name} baisse (${String(dropping[0]!.pct).replace('.', ',').replace('-', '−')} %) : garde les charges lourdes, 2 g de protéines/kg, dors le plus possible. On ne touche pas aux calories.` };
   else decision = { level: 'ok', deficit: null, text: rateWeek != null ? `Parfait : ${frN(rateWeek)} kg/semaine (${frN(ratePct)} %), dans la zone 0,5-1 %. On ne change rien, continue.` : 'Continue comme ça cette semaine.' };
+  // 01/01/2027 : malade = sèche en pause partout (la carte proposait « Appliquer : déficit 250 » alors que Séance disait « déficit en pause »)
+  const sick = uid === 'kouider' && await import('./sport-coach.js').then(m => m.sickOn(today)).catch(() => false);
+  if (sick) decision = { level: 'wait', deficit: null, text: 'Tu es malade : la sèche est en pause. Mange à ta faim, bois et dors. On reprend les calculs quand tu es guéri.' };
 
   return {
-    today, start, weeksIn, deficit: cfg.deficit,
+    today, start, weeksIn, sick, deficit: cfg.deficit,
     weight: { current: r1(real), trend: r1(cur), last: weights[weights.length - 1] ?? null, goalKg, toLose, eta, rateWeek, ratePct, points: tr.slice(-60), loggedToday: !!days[today]?.weight },
     adaptive, adaptiveWhy, avgEaten, avgBurnWatch, week, lifts, allLifts, dropping: dropping.map(x => x.name),
     score, parts, decision, waist: waist.slice(-12), fat, neck, compo: await compoTrend(uid, days).catch(() => null), protein: { goal: t.pGoal, perKg: r1(t.pGoal / cur) },

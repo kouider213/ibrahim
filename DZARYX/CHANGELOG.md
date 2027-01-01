@@ -1,3 +1,10 @@
+## 01/01/2027 (6) — FORME : « Mes outils », onglet Peau, plus d'écran noir (app v486 puis v487)
+- **Écran noir de Progrès** : l'onglet Records plantait et la page rouvrait toujours le dernier onglet. Corrigé ; chaque bloc a un garde-fou (`Guard.tsx`), une panne est signalée au serveur (`/api/forme/client-error`) et vue par l'auto-contrôle. `simulator/scripts/check-tdz.mjs` cherche ce type d'erreur.
+- **Peau** : onglet à part dans Progrès (avant : au milieu de Sèche). Sèche en 2 vues : Ma journée, Mon corps.
+- **Mes outils** (`Tools.tsx`, calculs `calc.ts`) : bouton en haut de chaque page, recherche avec ses mots, 9 outils : charge et échauffement, niveau de force, test du mois, chrono, posture, respiration, douleur, silhouette, date du poids voulu.
+- **Malade** : la sèche est en pause partout, plus de « Appliquer : déficit ». Pesée de plus de 7 jours : plus de vitesse ni de date.
+- **Tests** : `simulator/src/forme/calc.test.ts`.
+
 ## 01/01/2027 (5) — WhatsApp montré tout de suite, relais plus rapide, dernier contrôle avant envoi (serveur seulement)
 - **« Montre-moi le(s) message(s) WhatsApp »** (`wa-montre.ts`) : lu et affiché par le code, avec la réponse prête si elle correspond au dernier message (avant : 42 à 81 s par un cerveau, ou notre brouillon à la place du message du client).
 - **Cerveaux figés après un outil** : course relais (`takeOver` + `hedgedRace`), un autre fournisseur dès le 3e. Aucun outil relancé.

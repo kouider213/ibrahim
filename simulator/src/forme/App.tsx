@@ -19,6 +19,8 @@ import { LiveViewer } from './RunPro.tsx';
 import { BulkQuiz } from './Bulk.tsx';
 import { Ico } from '../components/ui/Icon.tsx';
 import { Guard } from './Guard.tsx';
+import { ToolsSheet } from './Tools.tsx';
+import { Icon } from '../components/ui/Icon.tsx';
 
 // FORME — l'app SPORT de Kouider (31/10 : refaite au style de l'appli « Library » de sa vidéo, nourriture retirée).
 // Marche seule (écran d'accueil : /ibrahim/forme/) ou dans l'app Dzaryx (page FORME, en iframe : même session).
@@ -64,6 +66,10 @@ try {
   const t = SUIVI ? null : new URLSearchParams(location.search).get('invite') ?? localStorage.getItem(FORME_TOKEN);
   if (t) { localStorage.setItem(FORME_TOKEN, t); keepInvite(t, savedLang() ?? 'ar', savedLang() === 'fr' ? 'ami' : 'femme'); }
 } catch { /* */ }
+// 01/01 : ouvrir une page sur la bonne vue (loupe « Mes outils », notifications ?tab=body&view=peau)
+const VIEW_K: Record<string, string> = { body: 'forme:body:view', sport: 'forme:sport:view', food: 'forme:repas:vue', cut: 'forme:cut:view' };
+const setView = (t: string, v?: string | null) => { if (v && VIEW_K[t]) try { localStorage.setItem(VIEW_K[t]!, v); } catch { /* */ } };
+try { const q = new URLSearchParams(location.search); setView(q.get('tab') ?? '', q.get('view')); } catch { /* */ }
 const embedded = (() => { try { return window.self !== window.top; } catch { return true; } })();
 
 function Login({ onOk }: { onOk: () => void }) {
@@ -245,6 +251,8 @@ function FormeApp() {
     } catch { return def; }
   });
   const [settings, setSettings] = useState(false);
+  const [tools, setTools] = useState<string | null>(() => { try { return new URLSearchParams(location.search).get('outil'); } catch { return null; } });
+  const [nav, setNav] = useState(0);
   const [bulkLater, setBulkLater] = useState(() => { try { return sessionStorage.getItem('forme:bulk-later') === '1'; } catch { return false; } });
   const [toastText, setToastText] = useState<string | null>(null);
   const [offline, setOffline] = useState(() => navigator.onLine === false);
@@ -320,6 +328,7 @@ function FormeApp() {
           </span>
           <span style={{ fontWeight: 680, fontSize: 19, letterSpacing: '-0.05em' }}>FORME</span>
         </div>
+        <button onClick={() => { vibrate(8); setTools('tous'); }} aria-label="Chercher et outils" style={{ height: 38, padding: '0 13px', borderRadius: 19, border: `1px solid ${F.line}`, background: 'var(--f-card)', color: F.ink, display: 'flex', alignItems: 'center', gap: 7, fontFamily: F.sans, fontSize: 14, fontWeight: 600, cursor: 'pointer' }}><Icon name="search" size={17} color={F.ink} />Outils</button>
         <button data-tour="profile" onClick={() => setSettings(true)} aria-label="Profil" style={{ width: 38, height: 38, borderRadius: 19, border: '1px solid rgba(255,255,255,0.18)', background: 'linear-gradient(145deg, #ff7a1a, #ff2d55)', color: '#fff', fontWeight: 700, fontSize: 15, cursor: 'pointer', padding: 0 }}>{(o.profile.name || 'K').slice(0, 1).toUpperCase()}</button>
       </header>
       {offline && <div role="status" style={{ margin: '4px 14px 0', padding: '8px 12px', borderRadius: 12, fontSize: 13, fontWeight: 600, textAlign: 'center', background: 'color-mix(in srgb, #f59e0b 16%, var(--f-card))', color: F.ink }}>Hors ligne : dernières données connues</div>}
@@ -332,11 +341,11 @@ function FormeApp() {
         </div>
       )}
       <AnimatePresence mode="wait">
-        <motion.main key={tab} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }}>
+        <motion.main key={`${tab}${nav}`} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }}>
           <Guard id={tab} name="Cette page">
           {tab === 'health' && o.uid === 'kouider' && <HealthScreen toast={toast} go={setTab} />}
           {tab === 'sport' && (o.uid === 'kouider' ? <SportScreen toast={toast} go={setTab} o={o} /> : <ProgramSport toast={toast} go={setTab} />)}
-          {tab === 'cut' && <CutScreen toast={toast} />}
+          {tab === 'cut' && <CutScreen toast={toast} onSkin={() => { setView('body', 'peau'); setTab('body'); }} />}
           {tab === 'run' && <RunScreen toast={toast} name={o.profile.name} />}
           {tab === 'food' && <FoodScreen toast={toast} o={o} onO={setO} />}
           {tab === 'library' && o.uid === 'kouider' && <button onClick={() => setTab('sport')} style={{ border: 'none', background: 'none', color: F.accent, fontWeight: 600, fontSize: 15, padding: '4px 16px', cursor: 'pointer', fontFamily: F.sans }}>‹ Séance</button>}
@@ -358,6 +367,7 @@ function FormeApp() {
         })}
       </nav>
       <BulkQuiz open={bulkOpen} onClose={() => { setBulkOpen(false); setBulkLater(true); try { sessionStorage.setItem('forme:bulk-later', '1'); } catch { /* */ } }} o={o} onO={setO} toast={toast} />
+      <ToolsSheet open={!!tools} first={tools} onClose={() => setTools(null)} o={o} toast={toast} go={(t, v) => { if (!isTab(t)) return; setView(t, v); setNav(x => x + 1); setTab(t); window.scrollTo({ top: 0 }); }} />
       <Settings o={o} open={settings} onClose={() => setSettings(false)} onO={setO} toast={toast} />
       <Toast text={toastText} />
     </div>

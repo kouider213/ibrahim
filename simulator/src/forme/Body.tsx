@@ -11,6 +11,7 @@ import { MeasureLine } from './WeekCharts.tsx';
 import WeighIns from './WeighIns.tsx';
 import YearCard from './YearStory.tsx';   // 27/12 Mon année
 import { Guard } from './Guard.tsx';
+import SkinCard from './Skin.tsx';   // 01/01 : la peau a son onglet (avant : cachée au milieu de Sèche)
 import RecordsCard from './Records.tsx';   // 30/11 Mes records
 
 // Onglet CORPS : poids, mensurations et PHOTOS DE SUIVI. Caméra avec la photo d'avant en transparence pour se placer
@@ -179,7 +180,7 @@ const PRIME_SKIN = { ink: F.ink, muted: F.muted, line: F.line, tile: F.tile, acc
 export default function BodyScreen({ o, onO, toast }: { o: Overview; onO: (o: Overview) => void; toast: (t: string) => void }) {
   // 17/12 : 9 écrans à faire défiler → 3 vues (Objectif / Photos / Records). Les autres profils gardent la page entière.
   const me = o.uid === 'kouider';
-  const [tab, setTab] = useStored<'objectif' | 'photos' | 'records'>('forme:body:view', 'objectif', ['objectif', 'photos', 'records']);
+  const [tab, setTab] = useStored<'objectif' | 'peau' | 'photos' | 'records'>('forme:body:view', 'objectif', ['objectif', 'peau', 'photos', 'records']);
   const show = (t: typeof tab) => !me || tab === t;
   const [allPh, setAllPh] = useState(false);
   const [pose, setPose] = useState<Photo['pose']>('face');
@@ -214,6 +215,8 @@ export default function BodyScreen({ o, onO, toast }: { o: Overview; onO: (o: Ov
     try { setAdapted(await forme.adapt(goal.trim())); vibrate(60); } catch (e) { toast(errText(e)); } finally { setAdapting(false); }
   };
   const start = o.weights[0]?.kg ?? o.profile.weightKg, cur = o.weights[o.weights.length - 1]?.kg ?? o.profile.weightKg;
+  // 01/01 : dernière pesée vieille de plus d'une semaine → plus de vitesse ni de date (la page disait « trop vite » et « pas assez de pesées » en même temps)
+  const lastW = o.weights[o.weights.length - 1], old = !lastW || Date.parse(`${o.today}T12:00:00Z`) - Date.parse(`${lastW.date}T12:00:00Z`) > 7 * 86_400_000;
   const lastOf = (p: Photo['pose']) => o.photos.find(x => x.pose === p) ?? null;
   const beforeOf = (ph: Photo) => (ph.analysis?.vs ? o.photos.find(x => x.id === ph.analysis!.vs) : null) ?? null;
 
@@ -235,8 +238,8 @@ export default function BodyScreen({ o, onO, toast }: { o: Overview; onO: (o: Ov
   return (
     <div style={{ padding: '6px 18px 0' }}>
       <Title a="Ton" b="évolution" />
-      {me && <div style={{ marginTop: -4, marginBottom: 14 }}><Seg value={tab} onChange={setTab} items={[['objectif', 'Objectif'], ['photos', 'Photos'], ['records', 'Records']]} /></div>}
-      {me && <Guard id="annee" name="Mon année"><YearCard toast={toast} /></Guard>}
+      {me && <div style={{ marginTop: -4, marginBottom: 14 }}><Seg value={tab} onChange={setTab} items={[['objectif', 'Objectif'], ['peau', 'Peau'], ['photos', 'Photos'], ['records', 'Records']]} /></div>}
+      {me && tab === 'objectif' && <Guard id="annee" name="Mon année"><YearCard toast={toast} /></Guard>}
       {show('objectif') && <>
       {me && <div style={{ marginBottom: 12 }}><Guard id="prime" name="Ton plan 2027"><Prime lite api={PRIME_API} s={PRIME_SKIN} toast={toast} /></Guard></div>}
       <div style={{ marginTop: me ? 0 : -6, marginBottom: 12 }}><Guard id="objectifs" name="Objectifs et défis"><GoalsCard toast={toast} /></Guard></div>
@@ -245,11 +248,11 @@ export default function BodyScreen({ o, onO, toast }: { o: Overview; onO: (o: Ov
         <Stat v={`${cur - start > 0 ? '+' : ''}${(cur - start).toFixed(1).replace('.', ',')}`} l="kg depuis le début" color={cur <= start ? F.green : F.accent} />
         {o.profile.targetKg ? <Stat v={`${Math.max(0, cur - o.profile.targetKg).toFixed(1).replace('.', ',')}`} l={`kg avant ${dec(o.profile.targetKg)}`} color={F.accent} /> : <Stat v="—" l="objectif à régler (profil)" />}
       </div>
-      {o.eta && !me && <div style={{ ...card, marginTop: 10, display: 'flex', gap: 12, alignItems: 'center' }}><span style={{ fontSize: 30 }}>🎯</span><div><b>{dec(o.profile.targetKg)} kg vers le {o.eta.slice(8)}/{o.eta.slice(5, 7)}/{o.eta.slice(0, 4)}</b><div style={{ fontSize: 13, color: F.muted }}>à ton rythme actuel ({String(o.weightRate).replace('.', ',')} kg/semaine) — continue comme ça</div></div></div>}
-      {o.tooFast && <div style={{ ...card, marginTop: 10, background: 'color-mix(in srgb, #e09a12 14%, var(--f-card))', fontSize: 13.5, lineHeight: 1.4 }}><Ico e="⚠️" />Tu perds {String(o.weightRate).replace('.', ',')} kg/semaine : un peu vite. Pour garder ton muscle : atteins tes {o.targets.p} g de protéines chaque jour et ne saute pas la muscu. {o.uid !== 'ami' ? 'Parles-en à ton médecin au prochain contrôle.' : ''}</div>}
+      {o.eta && !me && !old && <div style={{ ...card, marginTop: 10, display: 'flex', gap: 12, alignItems: 'center' }}><span style={{ fontSize: 30 }}>🎯</span><div><b>{dec(o.profile.targetKg)} kg vers le {o.eta.slice(8)}/{o.eta.slice(5, 7)}/{o.eta.slice(0, 4)}</b><div style={{ fontSize: 13, color: F.muted }}>à ton rythme actuel ({String(o.weightRate).replace('.', ',')} kg/semaine) — continue comme ça</div></div></div>}
+      {o.tooFast && !old && <div style={{ ...card, marginTop: 10, background: 'color-mix(in srgb, #e09a12 14%, var(--f-card))', fontSize: 13.5, lineHeight: 1.4 }}><Ico e="⚠️" />Tu perds {String(o.weightRate).replace('.', ',')} kg/semaine : un peu vite. Pour garder ton muscle : atteins tes {o.targets.p} g de protéines chaque jour et ne saute pas la muscu. {o.uid !== 'ami' ? 'Parles-en à ton médecin au prochain contrôle.' : ''}</div>}
       <div style={{ ...card, marginTop: 12 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><div style={{ fontWeight: 680 }}><Ico e="⚖️" />Courbe de poids</div>{o.weightRate != null && <div style={{ fontSize: 12.5, color: F.muted, fontWeight: 700 }}>{o.weightRate > 0 ? '−' : '+'}{String(Math.abs(o.weightRate)).replace('.', ',')} kg/sem.</div>}</div>
-        <LineChart points={o.weights.slice(-30).map(w => ({ x: w.date, y: w.kg }))} goal={o.profile.targetKg} digits={1} forecast={o.eta ? { x: o.eta, y: o.profile.targetKg } : null} />
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><div style={{ fontWeight: 680 }}><Ico e="⚖️" />Courbe de poids</div>{o.weightRate != null && !old && <div style={{ fontSize: 12.5, color: F.muted, fontWeight: 700 }}>{o.weightRate > 0 ? '−' : '+'}{String(Math.abs(o.weightRate)).replace('.', ',')} kg/sem.</div>}</div>
+        <LineChart points={o.weights.slice(-30).map(w => ({ x: w.date, y: w.kg }))} goal={o.profile.targetKg} digits={1} forecast={o.eta && !old ? { x: o.eta, y: o.profile.targetKg } : null} />
         <div style={{ display: 'flex', gap: 8 }}>
           <input inputMode="decimal" value={kg} onChange={e => setKg(e.target.value)} placeholder="Poids du jour (kg)" style={input} />
           <button onClick={logKg} style={{ ...btn, padding: '0 18px' }}>OK</button>
@@ -260,6 +263,7 @@ export default function BodyScreen({ o, onO, toast }: { o: Overview; onO: (o: Ov
       <Guard id="bilans" name="Mes bilans"><Insights part={me ? 'bilans' : undefined} toast={toast} /></Guard>
       </>}
       {me && tab === 'records' && <><Guard id="records" name="Mes records"><RecordsCard toast={toast} /></Guard><Guard id="regularite" name="Ta régularité"><Insights part="regularite" /></Guard></>}
+      {me && tab === 'peau' && <Guard id="peau" name="Peau et muscle"><SkinCard toast={toast} /></Guard>}
       {show('photos') && <>
       <Section a="Photos" b="de suivi" right={o.photoDue ? '📸 à faire' : undefined} />
       <div style={{ ...darkCard }}>
@@ -303,9 +307,9 @@ export default function BodyScreen({ o, onO, toast }: { o: Overview; onO: (o: Ov
       <div style={{ ...card }}>
         {o.measures.length ? (() => {
           const first = o.measures[0]!, last = o.measures[o.measures.length - 1]!;
-          return ['taille', 'hanches', 'poitrine', 'bras', 'cuisse'].filter(k => last[k] != null).map(k => {
+          return ['taille', 'epaules', 'hanches', 'poitrine', 'bras', 'cuisse'].filter(k => last[k] != null).map(k => {
             const d = Number(last[k]) - Number(first[k] ?? last[k]);
-            return <div key={k} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: `1px solid ${F.line}`, fontSize: 14.5 }}><span style={{ textTransform: 'capitalize', fontWeight: 700 }}>{k}</span><span><b>{last[k]} cm</b> {d !== 0 && <span style={{ color: (k === 'bras' || k === 'poitrine') === d > 0 ? F.green : F.accent, fontWeight: 680, fontSize: 13 }}>{d > 0 ? '+' : ''}{d.toFixed(1)}</span>}</span></div>;
+            return <div key={k} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: `1px solid ${F.line}`, fontSize: 14.5 }}><span style={{ textTransform: 'capitalize', fontWeight: 700 }}>{k === 'epaules' ? 'épaules' : k}</span><span><b>{last[k]} cm</b> {d !== 0 && <span style={{ color: (k === 'bras' || k === 'epaules' || k === 'poitrine') === d > 0 ? F.green : F.accent, fontWeight: 680, fontSize: 13 }}>{d > 0 ? '+' : ''}{d.toFixed(1)}</span>}</span></div>;
           });
         })() : <div style={{ color: F.muted, fontSize: 14 }}>Le tour de taille dit souvent mieux la vérité que la balance (le muscle pèse lourd). Note-le toutes les 2 semaines.</div>}
       </div>
@@ -317,7 +321,7 @@ export default function BodyScreen({ o, onO, toast }: { o: Overview; onO: (o: Ov
       </Sheet>
       <Sheet open={mOpen} onClose={() => setMOpen(false)} title="Mensurations">
         <div style={{ fontSize: 13.5, color: F.muted, marginBottom: 10 }}>Mètre ruban, le matin, sans serrer. Taille = au niveau du nombril.</div>
-        {['taille', 'hanches', 'poitrine', 'bras', 'cuisse'].map(k => <label key={k} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}><span style={{ width: 80, flexShrink: 0, fontWeight: 700, textTransform: 'capitalize' }}>{k}</span><input inputMode="decimal" placeholder="cm" value={m[k] ?? ''} onChange={e => setM({ ...m, [k]: e.target.value })} style={input} /></label>)}
+        {['taille', 'epaules', 'hanches', 'poitrine', 'bras', 'cuisse'].map(k => <label key={k} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}><span style={{ width: 80, flexShrink: 0, fontWeight: 700, textTransform: 'capitalize' }}>{k === 'epaules' ? 'épaules' : k}</span><input inputMode="decimal" placeholder="cm" value={m[k] ?? ''} onChange={e => setM({ ...m, [k]: e.target.value })} style={input} /></label>)}
         <button disabled={busy || !Object.values(m).some(v => Number(v.replace(',', '.')) > 10)} onClick={async () => { setBusy(true); try { onO(await forme.log('measures', { measures: Object.fromEntries(Object.entries(m).map(([k, v]) => [k, Number(v.replace(',', '.'))])) })); setM({}); setMOpen(false); toast('📏 Mensurations notées'); } catch (e) { toast(errText(e)); } finally { setBusy(false); } }} style={{ ...btn, width: '100%', marginTop: 8, opacity: busy || !Object.values(m).some(v => Number(v.replace(',', '.')) > 10) ? 0.5 : 1 }}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>
       </Sheet>
       <Sheet open={!!view} onClose={() => setView(null)} title={<Title a="Avant /" b="maintenant" size={24} />}>

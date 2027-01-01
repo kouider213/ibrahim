@@ -55,7 +55,7 @@ export function EnergyChart({ days, title = 'Mangé vs brûlé', scaleKcal }: { 
         <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}><i style={{ width: 9, height: 9, borderRadius: 3, background: '#3d6bff' }} />Mangé</span>
         <span style={{ marginLeft: 'auto' }}>chiffre = déficit du jour</span>
       </div>
-      {avg != null && logged[0]!.mode === 'deficit' && avg > logged[0]!.goal * 1.6 && <div style={{ fontSize: 13, lineHeight: 1.45, color: F.muted, marginTop: 10, paddingTop: 10, borderTop: `1px solid ${F.line}` }}>
+      {avg != null && logged[0]!.mode === 'deficit' && logged[0]!.goal > 0 && avg > logged[0]!.goal * 1.6 && <div style={{ fontSize: 13, lineHeight: 1.45, color: F.muted, marginTop: 10, paddingTop: 10, borderTop: `1px solid ${F.line}` }}>
         {scaleKcal ? <>C'est le calcul de ta montre, qui compte souvent trop. Ta balance, elle, montre environ <b style={{ color: F.ink, fontWeight: 600 }}>{scaleKcal} kcal par jour</b> : fie-toi à elle.</> : <>Plus que ton objectif de {logged[0]!.goal} kcal. Ne mange pas moins : complète d'abord tes protéines.</>}
       </div>}
     </div>
