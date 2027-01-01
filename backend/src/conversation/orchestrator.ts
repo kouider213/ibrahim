@@ -738,10 +738,10 @@ INTERDIT : lui dire de rentrer chez lui ou de quitter le travail, proposer d'app
   }
 
   // 01/01 : capture d'un message reçu → examen complet par le code (faits, avis, réponse en brouillon), quel que soit le cerveau du moment
-  if (imageBase64 && actorUserId === 'kouider' && !privateMode && !sandbox
-      && (!sessionId.startsWith('voice_') || userMessage.includes('[Photo envoyée par écrit sur Telegram'))) {
-    const { stripCtx } = await import('../integrations/strip-ctx.js');
-    const checked = await import('../integrations/message-check.js').then(m => m.examinePhoto(imageBase64, imageMime ?? 'image/jpeg', stripCtx(userMessage), sessionId))
+  if (actorUserId === 'kouider' && !privateMode && !sandbox
+      && (!imageBase64 || !sessionId.startsWith('voice_') || userMessage.includes('[Photo envoyée par écrit sur Telegram'))) {
+    const { stripCtx } = await import('../integrations/strip-ctx.js'), said = stripCtx(userMessage);
+    const checked = await import('../integrations/message-check.js').then(m => imageBase64 ? m.examinePhoto(imageBase64, imageMime ?? 'image/jpeg', said, sessionId) : m.examineAgain(said, sessionId))
       .catch(e => { console.warn('[message-check]', e instanceof Error ? e.message : e); return null; });
     if (checked) {
       _io?.emit(SOCKET_EVENTS.TEXT_COMPLETE, { sessionId, text: checked });

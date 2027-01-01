@@ -7,6 +7,9 @@
 
 ## Bugs Ouverts 🔴
 
+### B098 — « J'ai analysé le site » alors que le navigateur venait de démarrer ✅ FIXÉ (01/01/2027)
+Tâche seulement lancée → aucun résultat annoncé (`phantomGuard`) ; « regarde le site » après un examen relance `examineAgain`.
+
 ### B097 — Relance client « on a bien la Clio 4 » ✅ FIXÉ (01/01/2027)
 Seul chemin client sans la garde de disponibilité → `safeRelance`.
 

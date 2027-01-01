@@ -10,6 +10,7 @@ import { ai, jsonOf, kvJson, kvPut } from './ai-util.js';
 import type { PhotoReading } from './photo-memory.js';
 
 const LAST = 'msgcheck:last';
+interface Last { id?: string; from: string; text: string; at: number }
 const FREE = /^(gmail|googlemail|outlook|hotmail|live|msn|yahoo|ymail|icloud|me|aol|proton|protonmail|gmx|orange|free|laposte|skynet|telenet|wanadoo|sfr)\.[a-z.]{2,7}$/;
 const SECOND = /^(co|com|net|org|gov|gouv|ac|edu)$/;
 const MAIL = /[\w.+-]+@([\w-]+\.)+[a-z]{2,}/gi;
@@ -104,7 +105,7 @@ interface Found { id: string; from: string; subject: string; body: string; earli
 async function originalMail(addr: string | null, query: string): Promise<Found | null> {
   const g = await import('./gmail.js');
   const q = addr ? `from:${addr}` : query.replace(/["\r\n]/g, ' ').trim(); if (!q) return null;
-  const list = await g.listEmails('pro', { query: q, folder: 'inbox', max: 5 }), m = list[0]; if (!m) return null;
+  const list = await g.listEmails('pro', { query: q, folder: 'all', max: 6 }).then(l => l.filter(x => !x.sent)), m = list[0]; if (!m) return null;
   const a = (m.from.match(MAIL) ?? [])[0] ?? addr;
   const [full, sent] = await Promise.all([g.readEmail('pro', m.id, 4000), a ? g.listEmails('pro', { query: `to:${a}`, folder: 'sent', max: 1 }).catch(() => []) : []]);
   return { id: m.id, from: m.from, subject: full.subject, body: full.body, earlier: Math.max(0, list.length - 1), weWrote: sent.length > 0 };
@@ -122,13 +123,13 @@ export function settle(v: Verdict, s: Signs, age: number | null, weWrote: boolea
 }
 
 const LABEL = { oui: '🟢 Fiable', plutot: '🟢 Plutôt fiable', douteux: '🟠 Pas sûr', non: '🔴 Pas fiable' } as const;
-export function verdictText(v: Verdict, facts: string[], draft: boolean): string {
+export function verdictText(v: Verdict, facts: string[], draft: boolean, boxDown = false): string {
   return [`**${LABEL[v.fiable ?? 'douteux']}**${v.resume ? ` — ${v.resume}` : ''}`,
     facts.length ? `\n**Ce que j'ai vérifié**\n${facts.map(f => `• ${f}`).join('\n')}` : '',
     v.raisons?.length ? `\n**Mon analyse**\n${v.raisons.slice(0, 4).map(r => `• ${r}`).join('\n')}` : '',
     v.interet ? `\n**Pour FIK** : ${v.interet}` : '',
     `\n**Mon conseil : ${v.conseil === 'repondre' ? 'réponds' : v.conseil === 'ignorer' ? 'ne réponds pas' : 'vérifie avant de répondre'}.** ${v.pourquoi ?? ''}`.trimEnd(),
-    v.reponse ? `\n**Réponse proposée**\n${v.reponse}${v.traduction ? `\n\n(En français : ${v.traduction})` : ''}\n\n${draft ? 'Je l\'envoie ? Réponds « oui », ou dis-moi ce que je change.' : 'Je n\'ai pas retrouvé ce message dans ta boîte mail : copie la réponse, ou dis-moi où l\'envoyer.'}` : '',
+    v.reponse ? `\n**Réponse proposée**\n${v.reponse}${v.traduction ? `\n\n(En français : ${v.traduction})` : ''}\n\n${draft ? 'Je l\'envoie ? Réponds « oui », ou dis-moi ce que je change.' : boxDown ? 'Ta boîte mail ne répond pas pour le moment : copie la réponse, ou redemande-moi dans quelques minutes.' : 'Je n\'ai pas retrouvé ce message dans ta boîte mail : copie la réponse, ou dis-moi où l\'envoyer.'}` : '',
   ].filter(Boolean).join('\n');
 }
 
@@ -142,13 +143,14 @@ export async function examine(o: { text?: string; from?: string; query?: string;
   const text = (o.text ?? '').trim();
   // l'expéditeur, jamais notre propre adresse lue sur la capture
   const addr = [...(o.from ?? '').matchAll(MAIL), ...text.matchAll(MAIL)].map(m => m[0].toLowerCase()).find(a => !/fikconciergerie/.test(a)) ?? null;
-  const mail = addr || o.query ? await late(originalMail(addr, o.query ?? ''), 20_000, null) : null;
+  let boxDown = false;   // boîte injoignable ≠ mail introuvable
+  const mail = addr || o.query ? await late(originalMail(addr, o.query ?? '').catch(e => { boxDown = true; console.warn('[message-check] boîte mail :', e instanceof Error ? e.message : e); return null; }), 25_000, null) : null;
   const from = mail?.from ?? addr ?? o.from ?? '', body = mail?.body || text;
   if (!body && !rootDomain(from)) return '❌ Je n\'ai pas de message à examiner. Envoie-moi la capture, ou dis-moi de qui vient le mail.';
   const dom = rootDomain((from.match(MAIL) ?? [])[0] ?? from), signs = messageSigns(`${mail?.subject ?? ''}\n${body}`, (from.match(MAIL) ?? [])[0] ?? from);
   const d = dom && !FREE.test(dom) ? await domainFacts(dom) : null;
   const facts = [
-    mail ? (mail.weWrote ? 'on lui a déjà écrit : ce n\'est pas un inconnu' : mail.earlier ? `il t'a déjà écrit ${mail.earlier} fois, tu n'as jamais répondu` : 'premier message de sa part, on ne se connaît pas') : '',
+    mail ? (mail.weWrote ? 'on lui a déjà écrit : ce n\'est pas un inconnu' : mail.earlier ? `il t'a déjà écrit ${mail.earlier} fois, tu n'as jamais répondu` : 'premier message de sa part, on ne se connaît pas') : boxDown ? 'ta boîte mail ne répond pas : je ne sais pas si vous vous êtes déjà écrit' : '',
     d?.ageDays != null ? `son site ${d.domain} existe depuis ${ageText(d.ageDays)}${d.ageDays < 180 ? ' : c\'est très récent' : ''}` : d ? `${d.domain} : je n'ai pas pu vérifier l'âge du site` : dom ? 'adresse gratuite, pas celle d\'une société' : '',
     d?.site ? (/^le site existe/.test(d.site) ? 'son site est en ligne' : `son site : ${d.site}`) : d ? 'son site : je n\'ai pas pu le vérifier' : '',
     ...signs.graves.map(s => `⚠️ ${s}`), ...signs.prudence,
@@ -158,13 +160,13 @@ export async function examine(o: { text?: string; from?: string; query?: string;
   const ok = jsonOf<Verdict>(raw);
   const v = settle(ok ?? { fiable: 'douteux', conseil: 'verifier', pourquoi: 'Je n\'ai que les faits ci-dessus : mon analyse complète n\'a pas abouti, redemande-moi dans quelques minutes.' }, signs, d?.ageDays ?? null, mail?.weWrote ?? false);
   let drafted = false;
-  if (mail) await kvPut(LAST, { id: mail.id, from: mail.from }, 24 * 3600).catch(() => {});
+  if (body) await kvPut(LAST, { id: mail?.id, from, text: body.slice(0, 4000), at: Date.now() } satisfies Last, 24 * 3600).catch(() => {});
   if (v.reponse && mail && o.sessionId && o.draft !== false) drafted = (await reply(v.reponse, o.sessionId, mail.id).catch(() => '')).startsWith('📝');
-  return verdictText(v, facts, drafted);
+  return verdictText(v, facts, drafted, boxDown);
 }
 
 async function reply(body: string, sessionId: string, id?: string): Promise<string> {
-  const to = id ?? (await kvJson<{ id: string } | null>(LAST, null))?.id;
+  const to = id ?? (await kvJson<Last | null>(LAST, null))?.id;
   if (!to) return '❌ Je ne sais plus à quel mail répondre. Dis-moi de qui il vient.';
   return (await import('./tool-executor.js')).executeTool('draft_email', { reply_to_email_id: to, body }, sessionId);
 }
@@ -181,6 +183,17 @@ export async function examinePhoto(base64: string, mime: string, said: string, s
   // une demande de location suit le chemin client (conditions, âge, dates), pas celui-ci
   if ((await import('./client-signals.js')).rentalAsked(r!.text ?? '')) return null;
   return examine({ text: r!.text, question: /^voici une photo/i.test(said) ? '' : said, sessionId });
+}
+
+/** « Oui regarde le site », « vérifie encore ce mail » juste après un examen → le vrai examen, pas un cerveau qui dit l'avoir fait. */
+export const followsMessage = (said: string): boolean => said.length < 90
+  && /\b(regarde|v[ée]rifie|examine|analyse|check|va voir|ouvre)\b.{0,25}\b(site|guide|mail|message|lien|exp[ée]diteur)\b/i.test(said)
+  && !/\b(notre|nos|mon|mes|ma|fik|client|whatsapp|tiktok|dernier|nouveaux?|agenda)\b/i.test(said) && !/[\w-]+\.[a-z]{2,}\b/i.test(said);
+export async function examineAgain(said: string, sessionId: string): Promise<string | null> {
+  if (!followsMessage(said)) return null;
+  const l = await kvJson<Last | null>(LAST, null);
+  if (!l?.text || Date.now() - l.at > 3 * 3600_000) return null;
+  return examine({ text: l.text, from: l.from, question: said, sessionId });
 }
 
 export async function messageCheckTool(input: Record<string, unknown>, sessionId?: string): Promise<string> {

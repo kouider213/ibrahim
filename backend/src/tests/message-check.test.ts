@@ -1,6 +1,7 @@
 /** 01/01/2027 : examen d'un message reçu. Messages inventés. npx tsx --env-file ../.env src/tests/message-check.test.ts */
 import assert from 'node:assert/strict';
-import { ageText, asksAboutMessage, isReceivedMessage, messageSigns, rootDomain, settle, verdictText } from '../integrations/message-check.js';
+import { phantomGuard } from '../conversation/response-guard.js';
+import { ageText, asksAboutMessage, followsMessage, isReceivedMessage, messageSigns, rootDomain, settle, verdictText } from '../integrations/message-check.js';
 for (const [a, b] of [['Leo <leo@guide-exemple.info>', 'guide-exemple.info'], ['https://www.exemple.co.uk/x?y', 'exemple.co.uk'], ['shop.exemple.com', 'exemple.com'], ['Bonjour toi', null], ['localhost', null], ['http://127.0.0.1/', null]] as const) assert.equal(rootDomain(a), b, a);
 const guide = 'Hi there,\nOur guide shows local places. Can I add you? It is free. Write "yes" and I will add you.';
 const s = messageSigns(guide, 'leo@guide-exemple.info'); assert.equal(s.graves.length, 0); assert.equal(s.prudence.length, 2, JSON.stringify(s));
@@ -20,4 +21,10 @@ assert.equal(settle({ fiable: 'plutot', conseil: 'repondre', reponse: '' }, { gr
 assert.match(verdictText(settle({ fiable: 'plutot', conseil: 'repondre', reponse: 'Hello' }, { graves: [], prudence: [] }, 900, false), ['a'], true), /Plutôt fiable[\s\S]*réponds\.[\s\S]*Je l'envoie \?/);
 assert.doesNotMatch(verdictText(g, [], false), /Je l'envoie|undefined/);
 assert.equal(ageText(1), '1 jour'); assert.equal(ageText(400), '13 mois'); assert.equal(ageText(1200), '3 ans');
+for (const x of ['Oui regarde le site', 'vérifie ce mail', 'va voir son site stp']) assert.ok(followsMessage(x), x);
+for (const x of ['regarde notre site', 'regarde le site exemple.com', 'vérifie mes mails', 'regarde la voiture', 'vérifie le message du client']) assert.ok(!followsMessage(x), x);
+// navigateur seulement lancé : aucun résultat annoncé
+const run = [{ name: 'browser_task', success: true, result: '🌐 C\'est parti sur le navigateur' }] as Parameters<typeof phantomGuard>[1];
+assert.match(phantomGuard('J\'ai analysé le site. Il est sérieux.', run, 'regarde le site', 't'), /Je suis dessus/);
+assert.equal(phantomGuard('C\'est parti, je te préviens.', run, 'regarde le site', 't'), 'C\'est parti, je te préviens.');
 console.log('message-check OK'); process.exit(0);

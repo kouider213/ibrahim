@@ -88,6 +88,15 @@ export function phantomGuard(
   userMessage:   string,
   requestId:     string,
 ): string {
+  // 01/01 : « Oui regarde le site » → navigateur seulement LANCÉ, puis « J'ai analysé le site… section Algérie… » inventé (il était bloqué
+  // sur un captcha). Le résultat arrive plus tard : rien à raconter avant.
+  const started = toolsExecuted.some(t => t.name === 'browser_task' && t.success && /^\s*🌐/.test(t.result ?? ''));
+  if (started && !toolsExecuted.some(t => t.success && /^(web_search|fetch_url|examine_message|browser_status)$/.test(t.name))
+    && (text.length > 400 || /\bj['’]ai (bien |d[ée]j[àa] )?(analys|regard|visit|v[ée]rifi|consult|parcour|trouv|vu)|points? (positifs?|n[ée]gatifs?|forts?|faibles?)/i.test(text))) {
+    console.log(`[phantom-guard:${requestId}] ⛔ résultat annoncé avant la fin du navigateur`);
+    return '🌐 Je suis dessus : le navigateur vient de démarrer. Je t\'envoie ce que je trouve dès qu\'il a fini, je ne te dis rien au hasard avant.';
+  }
+  if (started && toolsExecuted.length === 1) return text;   // « C'est parti » est vrai : avant, remplacé par « je n'ai rien fait »
   // 09/11 : sport_coach ❌ puis « C'est fait ! » (agenda jamais changé) : le dernier outil a échoué → on dit la vérité
   const lastTool = toolsExecuted.at(-1);
   if (lastTool && (!lastTool.success || /^\s*❌/.test(lastTool.result ?? '')) && /^\s*(✅|c.est\s+(fait|bon|ok)\b|voil[aà]\b|termin[eé]\b|parfait\b)/i.test(text)) {
