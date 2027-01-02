@@ -1,3 +1,13 @@
+## 02/01/2027 (nuit) — Réponses clients prêtes : plus de trou, de doublon ni de « on avait une Clio dispo » (serveur seulement)
+- **Jamais de dispo annoncée** : « on avait une Clio 4 dispo », « on a plus de choix à partir du 15/01 » (français, anglais, espagnol) sont maintenant retirés comme les autres (`no-dispo.ts`).
+- **Liste des réponses prêtes nettoyée** : texte à trou refusé, un seul brouillon par client (« WhatsApp +33… » = « +33… »), rien de plus de 3 jours (`cleanDrafts`).
+
+## 02/01/2027 (fin de journée) — Coordonnées bancaires : écrit + photo, et preuve de virement (serveur seulement)
+- **« envoie le RIB à X »** : le texte part après le oui de Kouider, puis la photo du même compte suit toute seule. La photo est gardée en privé (app_kv `resa:banque:photo`), numéro d'identité masqué, et n'est jointe que si son IBAN est celui du texte (`iban.ts`, clé de contrôle vérifiée).
+- **Client accepté qui demande le RIB sur WhatsApp** : message prêt avec son montant et sa référence, bouton pour l'envoyer.
+- **Client qui dit avoir payé, ou envoie une capture de virement** : bouton « 💶 Acompte reçu » avec le rappel de vérifier le compte d'abord. Rien n'est noté tout seul.
+- **Un IBAN ne part jamais en vocal**, même si le client a parlé en vocal. Rien de tout cela n'est sur le site.
+
 ## 02/01/2027 (soir) — Accepter ≠ bloquer : la voiture est à celui dont l'acompte arrive (serveur + site)
 - **Règle (Kouider)** : une demande acceptée veut dire « on peut prendre la réservation ». La voiture n'est bloquée qu'une fois l'acompte reçu. Une seule règle : `backend/src/integrations/hold.ts` et `lib/hold.js` (site). Pas d'acompte demandé, location commencée ou gérée par le propriétaire = bloquée tout de suite.
 - **Site** : dates libres tant que l'acompte manque ; page du client « Acceptée, acompte attendu » avec le montant et deux boutons ; bon PDF et agenda seulement une fois la voiture bloquée ; calendrier et planning de l'admin en orange.

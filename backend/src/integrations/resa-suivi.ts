@@ -9,6 +9,7 @@
  */
 import { supabase } from './supabase.js';
 import { kvSet } from './app-store.js';
+import { ibanOf } from './iban.js';
 import { kvJson } from './ai-util.js';
 import { condFor, loadRules } from './rental-rules.js';
 import { msgLang, type MsgLang } from './client-messages.js';
@@ -270,20 +271,29 @@ export async function acompteRecu(client: string, amount?: number): Promise<stri
 }
 
 // ── Coordonnées bancaires données aux clients (gardées en privé, jamais dans le code) ──
-const BANK = 'resa:banque';
+const BANK = 'resa:banque', BANK_PHOTO = 'resa:banque:photo';   // photo : { iban, b64 }, numéro d'identité masqué
+/** La photo du compte, seulement si c'est bien l'IBAN écrit dans ce texte (coordonnées changées = plus de photo). */
+export async function bankPhotoFor(text: string): Promise<string | null> {
+  const p = await kvJson<{ iban: string; b64: string } | null>(BANK_PHOTO, null);
+  return p && p.iban === ibanOf(text) ? p.b64 : null;
+}
 export async function banque(text?: string, client?: string): Promise<string> {
   const { kvGet } = await import('./app-store.js');
   if (text?.trim()) { await kvSet(BANK, text.trim().slice(0, 600)); return '✅ Coordonnées bancaires gardées (en privé). Dis « envoie le RIB à <client> » et le message est prêt avec son montant et sa référence.'; }
   const coord = await kvGet(BANK).catch(() => null);
   if (!coord) return '❓ Je n\'ai pas encore tes coordonnées bancaires pour les clients. Écris-les une fois : « mes coordonnées bancaires : titulaire, IBAN, BIC », et je prépare le message à chaque fois.';
   const q = (client ?? '').replace(/[,()"%*]/g, ' ').trim();
-  if (!q) return `Coordonnées bancaires gardées :\n${coord}`;
+  const photo = await bankPhotoFor(coord);
+  if (!q) {
+    if (photo) await (await import('../notifications/tg-outbox.js')).queueTelegramMessage('🏦 La photo de ton compte (numéro d\'identité caché)', photo).catch(() => {});
+    return `Coordonnées bancaires gardées :\n${coord}${photo ? '\nLa photo arrive sur Telegram.' : ''}`;
+  }
   await loadRules().catch(() => {});
   const { data } = await supabase.from('bookings').select(COLS).ilike('client_name', `%${q}%`).in('status', ['CONFIRMED', 'ACCEPTED']).gte('end_date', new Date().toISOString().slice(0, 10)).order('start_date').limit(5);
   const l = (data ?? []) as unknown as Resa[];
   if (l.length !== 1) return l.length ? `❓ Plusieurs réservations : ${l.map(b => b.client_name).join(', ')}. Laquelle ?` : `❌ Aucune réservation acceptée au nom de « ${q} ».`;
   const b = l[0]!, { waPhone } = await import('./relance-clients.js');
-  return `Message prêt pour ${b.client_name} (${waPhone(b.client_phone) ?? b.client_phone ?? 'numéro à demander'}). Montre-le, et envoie-le avec whatsapp_web seulement après son oui :\n« ${bankText(b, coord, depOf(b))} »`;
+  return `Message prêt pour ${b.client_name} (${waPhone(b.client_phone) ?? b.client_phone ?? 'numéro à demander'}). Montre-le, et envoie-le avec whatsapp_web seulement après son oui${photo ? ' (la photo du RIB partira toute seule juste après le texte, dis-le-lui)' : ''} :\n« ${bankText(b, coord, depOf(b))} »`;
 }
 export function bankText(b: Resa, coord: string, dep: number): string {
   const l = msgLang(b.client_lang), n = fullName(b.client_name), ref = b.id.slice(0, 8).toUpperCase(), a = dep ? ` : ${dep} ${curOf(b)}` : '', car = b.cars?.name ?? '', S = longDay(b.start_date, l), E = longDay(b.end_date, l);
@@ -291,6 +301,53 @@ export function bankText(b: Resa, coord: string, dep: number): string {
     en: `Hello${n ? ` ${n}` : ''}, here are our bank details for the deposit${a}.\n\n${coord}\n\nReference: ${ref}\n${car}, from ${S} to ${E}\n\nAs soon as we receive it, the vehicle is reserved in your name and you get your confirmation. You can send us the proof of transfer here.`,
     es: `Hola${n ? ` ${n}` : ''}, aquí tiene nuestros datos bancarios para el anticipo${a}.\n\n${coord}\n\nReferencia: ${ref}\n${car}, del ${S} al ${E}\n\nEn cuanto lo recibamos, el vehículo queda reservado a su nombre y recibe su confirmación. Puede enviarnos aquí el justificante de la transferencia.`,
     ar: `السلام عليكم${n ? ` ${n}` : ''}، هاذي المعلومات البنكية تاعنا للعربون${a}.\n\n${coord}\n\nالمرجع: ${ref}\n${car}، من ${S} إلى ${E}\n\nغير يوصلنا، السيارة تتحجز باسمك وتوصلك التأكيد. تقدر تبعثلنا هنا إثبات التحويل.` }[l];
+}
+
+// ── WhatsApp : le client demande le RIB, ou dit avoir payé (02/01/2027) ──
+const RIB_ASK = /\b(?:rib|iban)\b|coordonn[ée]e?s?\s+bancaires?|num[ée]ro\s+de\s+compte|(?:où|comment|sur quel compte)\b.{0,30}\b(?:virement|verser|envoyer|payer|r[ée]gler)\b.{0,25}\b(?:acompte|avance)|bank\s+(?:details|account)|account\s+number|datos\s+bancarios|n[úu]mero\s+de\s+cuenta|رقم الحساب|المعلومات البنكية/i;
+const PAID_SAID = /\b(?:j.?ai|je viens de?|on a|nous avons|c.?est)\b.{0,25}\b(?:fait|faire|envoy\p{L}*|vers\p{L}*|pay\p{L}*|effectu\p{L}*|parti)\b.{0,30}\b(?:virement|acompte|avance)|\b(?:virement|acompte)\b.{0,15}\b(?:est |bien )*(?:fait|effectu[ée]|envoy[ée]|parti|pay[ée]|vers[ée])|(?:preuve|capture|justificatif|re[çc]u)\s+(?:du |de |d.)?(?:virement|paiement|acompte)|(?:sent|made|done)\b.{0,20}\b(?:transfer|deposit)|(?:transfer|deposit)\b.{0,12}\b(?:done|sent|paid)|(?:hice|he hecho|he enviado)\b.{0,15}\btransferencia/iu;
+const NOT_YET = /\b(?:pas|ferai|vais|ferons|demain|quand|apr[èe]s|d[èe]s que|si|will|not|when|ma[ñn]ana|cuando)\b/iu;
+/** Ce que dit un client à qui on attend l'acompte : il veut le RIB, il dit avoir payé, ou rien de tout ça. */
+export function bankWish(text: string): 'rib' | 'paye' | null {
+  for (const part of text.split(/[\n.!;]+/)) if (PAID_SAID.test(part) && !NOT_YET.test(part) && !/\?/.test(part)) return 'paye';
+  return RIB_ASK.test(text) ? 'rib' : null;
+}
+/** Sa seule réservation acceptée sans acompte (numéro WhatsApp, ou nom exact du contact). null = aucune, ou doute. */
+async function dueOf(chat: string): Promise<Resa | null> {
+  await loadRules().catch(() => {});
+  const d9 = chat.replace(/\D/g, '').slice(-9), nm = (x?: string | null) => String(x ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().split(/[^a-z]+/).filter(Boolean).sort().join(' ');
+  const { data } = await supabase.from('bookings').select(COLS).in('status', ['CONFIRMED', 'ACCEPTED']).gt('start_date', new Date().toISOString().slice(0, 10)).limit(100);
+  const l = ((data ?? []) as unknown as Resa[]).filter(b => awaitsDeposit(b) && (/^\+?[\d\s().-]{8,}$/.test(chat) ? d9.length === 9 && (b.client_phone ?? '').replace(/\D/g, '').endsWith(d9) : nm(chat).includes(' ') && nm(b.client_name) === nm(chat)));
+  return l.length === 1 ? l[0]! : null;
+}
+async function payButton(b: Resa, head: string): Promise<boolean> {
+  const dep = depOf(b); if (!dep) return false;
+  return (await import('./conscience.js')).sendBotButtons(`${head}\n${b.cars?.name ?? 'Voiture'}, du ${longDay(b.start_date)} au ${longDay(b.end_date)}\nAcompte attendu : ${dep} ${curOf(b)}\n\nRegarde d'abord sur ton compte que l'argent est arrivé : une capture peut être fausse. Ensuite appuie ici et la voiture est bloquée pour lui.`,
+    [{ text: `💶 Acompte reçu (${dep} ${curOf(b)})`, data: `bk:dep:${b.id}` }]).catch(() => false);
+}
+/** Message WhatsApp d'un client. true = la demande de RIB est traitée, pas besoin d'un autre brouillon. Rien ne part sans le oui de Kouider. */
+export async function bankMessage(chat: string, text: string): Promise<boolean> {
+  const w = bankWish(text); if (!w) return false;
+  const b = await dueOf(chat); if (!b) return false;
+  const K = `resa:banque:${w}:${b.id}`, { kvGet } = await import('./app-store.js');
+  if (await kvGet(K).catch(() => null)) return false;
+  if (w === 'paye') { if (await payButton(b, `💶 ${b.client_name} dit avoir payé son acompte.\n« ${text.trim().slice(0, 200)} »`)) await kvSet(K, '1', 6 * 3600); return false; }
+  const coord = await kvGet(BANK).catch(() => null), phone = (await import('./relance-clients.js')).waPhone(b.client_phone);
+  if (!coord || !phone) return false;
+  await kvSet(K, '1', 6 * 3600);
+  const msg = bankText(b, coord, depOf(b));
+  await (await import('./conscience.js')).createDecision(`🏦 ${b.client_name} demande tes coordonnées bancaires pour l'acompte.\n« ${text.trim().slice(0, 200)} »\n\nMessage prêt${await bankPhotoFor(msg) ? ' (la photo du RIB part avec)' : ''} :\n${msg}`, [
+    { label: '📲 Envoyer sur WhatsApp', tool: 'whatsapp_web', input: { action: 'send', chat: phone, text: msg } },
+    { label: 'Non, je m\'en occupe', say: 'D\'accord, je ne lui envoie rien.' }]);
+  return text.trim().length < 140;
+}
+/** Photo d'un client dont on attend l'acompte : preuve de virement ? → montant lu, bouton pour bloquer. Ne note jamais l'argent tout seul. */
+export async function bankPhoto(chat: string, b64: string): Promise<boolean> {
+  const b = await dueOf(chat); if (!b) return false;
+  const t = (await (await import('./llm-router.js')).readDocVision('Cette image est-elle une preuve de virement ou de paiement (application bancaire, reçu de banque) ? Si NON, réponds seulement NON. Si OUI, réponds UNE ligne : OUI | montant et devise | date | bénéficiaire.', b64, 'image/jpeg', 80).catch(() => '')).replace(/\s+/g, ' ').trim();
+  if (!/^oui\b/i.test(t)) return false;
+  const [, sum = '', date = '', to = ''] = t.split('|').map(x => x.trim().slice(0, 60));
+  return payButton(b, `🧾 ${b.client_name} a envoyé une preuve de virement sur WhatsApp.\nLu sur l'image : ${[sum, date, to && `vers ${to}`].filter(Boolean).join(', ') || 'rien de lisible'}`);
 }
 
 /** « où en sont mes réservations ? » : chaque réservation à venir et ce qui reste à faire. */

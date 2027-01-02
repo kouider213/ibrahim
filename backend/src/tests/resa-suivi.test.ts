@@ -1,6 +1,7 @@
 // 02/01/2027 : suivi des réservations + étude des jours (npx tsx --env-file ../.env src/tests/resa-suivi.test.ts)
 import assert from 'node:assert/strict';
-import { siteAck, nextStep, stepText, waitStep, waitText, otherCarText, bankText, PROMISED, longDay, type Resa, type Seen } from '../integrations/resa-suivi.js';
+import { siteAck, nextStep, stepText, waitStep, waitText, otherCarText, bankText, bankWish, PROMISED, longDay, type Resa, type Seen } from '../integrations/resa-suivi.js';
+import { ibanOf } from '../integrations/iban.js';
 import { awaitsDeposit, isHeld } from '../integrations/hold.js';
 import { DEFAULT_RULES, useRulesForTest } from '../integrations/rental-rules.js';
 useRulesForTest(DEFAULT_RULES);
@@ -47,4 +48,10 @@ const full = studyText(rows, [p('2027-01-01T19:30:00Z', 'Importer sa voiture �
 assert.match(full, /14 demandes : WhatsApp 14/); assert.match(full, /France 60 %, Algérie 40 %/); assert.match(full, /Importer sa voiture/); assert.doesNotMatch(full, /NaN|undefined|—/);
 assert.match(studyText(rows, [p('2027-01-01T19:30:00Z', 'Importer', 12)], undefined, false), /^📈 Étude d'hier, vendredi 1er janvier\n• Pub « Importer » : 700 vues/); assert.equal(busyHours(rows)?.pct, 100); assert.equal(studyText([], [], undefined, true), '');
 assert.ok(badLesson('La prochaine fois, affiche le prix dès le début.', 15)); assert.ok(!badLesson('Garde cette accroche, elle parle de la famille.', 15));
+for (const t of ['Envoyez-moi votre RIB svp', 'Bonjour, quelles sont vos coordonnées bancaires ?', 'Comment je fais pour vous verser l\'acompte ?', 'Can you send your bank details?', 'je n\'ai pas encore fait le virement, envoyez le rib', 'Sus datos bancarios por favor']) assert.equal(bankWish(t), 'rib', t);
+for (const t of ['J\'ai fait le virement ce matin', 'Le virement est fait', 'je viens de faire le virement de l\'acompte', 'Voici la preuve de virement', 'I have sent the deposit', 'C\'est bon j\'ai payé l\'acompte']) assert.equal(bankWish(t), 'paye', t);
+for (const t of ['Je ferai le virement demain', 'Je n\'ai pas encore payé l\'acompte', 'Merci beaucoup', 'Vous avez une Clio ?', 'Quand je vais faire le virement, la voiture est à moi ?', 'J\'arrive à 15h']) assert.equal(bankWish(t), null, t);
+const EX = 'ES91 2100 0418 4502 0005 1332';   // IBAN d'exemple public
+assert.equal(ibanOf(`Titulaire : X\nIBAN : ${EX}\nBIC / SWIFT : ABCDESMM`), EX.replace(/ /g, '')); assert.equal(ibanOf(`${EX.replace(/ /g, '')} BIC ABCD`), EX.replace(/ /g, ''));
+assert.equal(ibanOf('ES92 2100 0418 4502 0005 1332'), null); assert.equal(ibanOf('Bonjour, la Clio du 12 au 20 avril, 550 €. Réf AB12CD34'), null);
 console.log('✅ resa-suivi + étude'); process.exit(0);

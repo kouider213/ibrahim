@@ -6,6 +6,10 @@
 
 ---
 
+## ⚡ Session 2027-01-02 (2) — Coordonnées bancaires et réponses prêtes
+
+Un IBAN se reconnaît avec `iban.ts`, jamais en vocal, et les coordonnées restent dans app_kv (jamais dans le code ni sur le site). Les réponses prêtes se lisent par `drafts()`, qui passe par `cleanDrafts`.
+
 ## ⚡ Session 2027-01-02 — Suivi des réservations et étude des jours
 
 Nouveau message de suivi : une étape dans `nextStep` + `stepText` (`resa-suivi.ts`, 4 langues). Étude : `etude-jour.ts`, tout est compté, ne jamais annoncer un jour gagnant sans `sure`. Une pub par jour, plus de jour de repos.

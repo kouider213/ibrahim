@@ -1,4 +1,5 @@
 import { trou, trouMsg } from './trou.js';
+import { hasIban } from './iban.js';
 import { siteAck } from './resa-suivi.js';
 import { UNDERSTAND } from './client-brief.js';
 import { ageNote, anyDeposit, applyRules, minAgeAny, minAgeFor, ruleText } from './rental-rules.js';
@@ -65,8 +66,20 @@ async function nextPending(): Promise<string> {
 export interface WaChat { name: string; preview: string; unread: number; time: string; out?: boolean; number?: string | null }
 interface Draft { chat: string; preview: string; draft: string; at: string }
 
+/** « WhatsApp +33 6… » = le même client que « +33 6… » */
+const chatName = (name: string): string => name.replace(/^whats ?app\s*(?:de\s+)?(?=\+?\d)/i, '').trim();
+/** 02/01 : restaient proposés un texte à trou (« [résultat] »), le même client en double et des réponses vieilles de 10 jours (la durée repartait à chaque nouveau client). */
+export function cleanDrafts(all: Record<string, Draft>, now = Date.now()): Record<string, Draft> {
+  const out: Record<string, Draft> = {};
+  for (const d of Object.values(all)) {
+    if (!d?.draft || trou(d.draft) || !(now - Date.parse(d.at) < 3 * 86_400_000)) continue;
+    const chat = chatName(d.chat), k = chat.toLowerCase();
+    if (!out[k] || out[k]!.at < d.at) out[k] = { ...d, chat };
+  }
+  return out;
+}
 async function drafts(): Promise<Record<string, Draft>> {
-  try { return JSON.parse((await kvGet(DRAFTS_KEY)) ?? '{}') as Record<string, Draft>; } catch { return {}; }
+  try { return cleanDrafts(JSON.parse((await kvGet(DRAFTS_KEY)) ?? '{}') as Record<string, Draft>); } catch { return {}; }
 }
 
 const REPLY_SYSTEM = `Tu prépares une RÉPONSE WhatsApp pour Kouider (FIK Conciergerie, à Oran : location, importation et vente de voitures, immobilier, gestion de biens, packs séjour, entreprises) à un message de client.
@@ -525,6 +538,8 @@ async function handleWaNew(c: WaChat): Promise<void> {
   // Le client envoie une photo / un document → analysé tout seul : passeport, carte d'identité, permis → dossier client
   // (nom, n°, dates, âge), résa renommée et contact WhatsApp enregistré à son nom (Kouider 28/10)
   if (!T && fromClient.some(m => /^\[(photo|document)\]/.test(m.text))) autoScanClientPapers(name);
+  // 02/01/2027 : il demande le RIB ou dit avoir versé l'acompte → message prêt / bouton « acompte reçu » (Kouider décide)
+  if (!T && sinceMe.length && await import('./resa-suivi.js').then(m => m.bankMessage(name, sinceMe.map(x => x.text).join('\n'))).catch(e => { console.warn('[banque]', e instanceof Error ? e.message : e); return false; })) return;
   // 07/12 : « [pièce jointe] » (album, image pas encore reconnue) — le propriétaire en a envoyé 2, Kouider ne les a jamais vues
   // → envoyées sur son Telegram (photos + description), après la proposition de réponse
   const unknownAtt = fromClient.filter(m => /^\[pièce jointe\]$/.test(m.text.trim())).length;
@@ -932,7 +947,7 @@ export async function handleWaYesNo(message: string): Promise<{ reply?: string; 
   const yes = short && bareAnswer(YES_RE, message), no = short && bareAnswer(NO_RE, message);
   let p: Pend;
   try { p = JSON.parse(raw) as Pend; } catch { return null; }
-  if (!p.voice && await wantsVoice(p.chat)) p.voice = true;
+  if (hasIban(p.draft)) p.voice = false; else if (!p.voice && await wantsVoice(p.chat)) p.voice = true;   // un IBAN ne part jamais en vocal
   // Un autre client est arrivé il y a quelques secondes, pendant qu'il tapait « oui » : on demande pour qui avant d'envoyer
   if (yes && p.at && Date.now() - p.at < 20_000) {
     const prev = (await waiting())[0];
@@ -1012,7 +1027,7 @@ export async function handleWaYesNo(message: string): Promise<{ reply?: string; 
   noteWaSent(); void markDemande(p.chat, 'contacté', ['nouveau']).catch(() => {});
   const d = await drafts(); delete d[p.chat.toLowerCase()]; await kvSet(DRAFTS_KEY, JSON.stringify(d), 3 * 86_400);
   void import('./night-guard.js').then(m => m.clearClientWaiting(p.chat)).catch(() => {});
-  return { reply: `✅ Envoyé sur WhatsApp à ${r['chat'] || p.chat}.${await next()}` };
+  return { reply: `✅ Envoyé sur WhatsApp à ${r['chat'] || p.chat}.${await ribPhotoAfter(p.chat, p.draft)}${await next()}` };
 }
 
 /** 13/11 : le cerveau (surtout le gratuit) réécrit le brouillon dans sa réponse SANS appeler send → le « oui » suivant ne trouvait
@@ -1077,7 +1092,7 @@ export async function clearWaPending(): Promise<void> {
 
 /** Brouillon proposé ailleurs (décision à boutons…) : devient la réponse en attente (« montre-moi le message », « oui »). */
 export async function setWaPending(name: string, draft: string, extra: Record<string, unknown> = {}): Promise<void> {
-  const chat = name.replace(/^whats ?app\s*(?:de\s+)?(?=\+?\d)/i, '').trim();   // « WhatsApp +33 6… » = le même client que « +33 6… »
+  const chat = chatName(name);   // « WhatsApp +33 6… » = le même client que « +33 6… »
   if (trou(draft)) { console.warn('[wa-web] brouillon à trou ignoré :', chat); return; }
   await import('./tiktok-web.js').then(m => m.clearTtPending()).catch(() => {});
   await kvSet(PENDING_KEY, JSON.stringify({ ...extra, chat, draft }), 12 * 3600);
@@ -1085,6 +1100,8 @@ export async function setWaPending(name: string, draft: string, extra: Record<st
 }
 
 export async function saveWaDraft(chat: string, preview: string, draft: string): Promise<void> {
+  if (trou(draft)) { console.warn('[wa-web] brouillon à trou ignoré :', chat); return; }
+  chat = chatName(chat);
   const all = await drafts();
   all[chat.toLowerCase()] = { chat, preview, draft, at: new Date().toISOString() };
   const keep = Object.entries(all).sort((x, y) => y[1].at.localeCompare(x[1].at)).slice(0, 20);
@@ -1098,6 +1115,18 @@ export async function dropWaDraft(chat: string): Promise<void> {
   // la réponse en attente sur Telegram pour CE client ne doit plus partir sur un « oui » plus tard
   try { const p = JSON.parse((await kvGet(PENDING_KEY)) ?? 'null') as { chat?: string } | null; if (p?.chat?.toLowerCase() === chat.toLowerCase()) await kvSet(PENDING_KEY, '', 60); } catch { /* */ }
 }
+/** 02/01/2027 Kouider : « quand il s'agit de ça, il envoie la photo et aussi à l'écrit ». Le texte avec l'IBAN vient de partir → la photo du même compte suit.
+ *  Renvoie la phrase à ajouter à « Envoyé » ('' = pas un message de RIB, ou pas de photo gardée). */
+async function ribPhotoAfter(chat: string, text: string): Promise<string> {
+  if (!hasIban(text)) return '';
+  const b64 = await import('./resa-suivi.js').then(m => m.bankPhotoFor(text)).catch(() => null);
+  if (!b64) return '';
+  const up = await cloudEmit<R & { name?: string }>('cloud:file_put', { name: 'coordonnees-bancaires.jpg', b64 }, 60_000).catch(() => ({ ok: false } as R & { name?: string }));
+  const file = up.ok ? String(up['name'] ?? '') : '';
+  const r = file ? await cloudEmit<R>('cloud:wa', { action: 'send_file', chat, file, caption: '' }, 120_000).catch(() => ({ ok: false } as R)) : { ok: false };
+  if (file) void cloudEmit('cloud:file_delete', { name: file }, 20_000).catch(() => {});
+  return r.ok ? ' La photo du RIB est partie avec.' : ' ⚠️ Le texte est bien parti, mais pas la photo du RIB.';
+}
 /** Envoi par nom de discussion depuis l'app (déjà validé par Kouider) : mêmes suites qu'un « oui » sur Telegram. */
 export async function sendWaToChat(chat: string, text: string): Promise<{ ok: boolean; error?: string }> {
   if (!isCloudPcOnline()) return { ok: false, error: 'le PC cloud ne répond pas (WhatsApp injoignable)' };
@@ -1107,6 +1136,7 @@ export async function sendWaToChat(chat: string, text: string): Promise<{ ok: bo
   noteWaSent(); void markDemande(chat, 'contacté', ['nouveau']).catch(() => {});
   await dropWaDraft(chat);
   void import('./night-guard.js').then(m => m.clearClientWaiting(chat)).catch(() => {});
+  await ribPhotoAfter(chat, text);
   return { ok: true };
 }
 /** Les derniers messages d'une discussion (lus sur le PC cloud). null = injoignable. */
@@ -1421,7 +1451,7 @@ export async function whatsappWebTool(input: Record<string, unknown>, sessionId?
         await kvSet(PREVIEW_KEY, sig, 20 * 60);
         // Le texte relu devient LE brouillon en attente : « montre-moi le message » / « oui » portent sur la dernière version
         await clearTt();
-        await kvSet(PENDING_KEY, JSON.stringify({ chat, draft: text, ...(await wantsVoice(chat) ? { voice: true } : {}) }), 12 * 3600).catch(() => {});
+        await kvSet(PENDING_KEY, JSON.stringify({ chat, draft: text, ...(!hasIban(text) && await wantsVoice(chat) ? { voice: true } : {}) }), 12 * 3600).catch(() => {});
         await saveWaDraft(chat, (await drafts())[chat.toLowerCase()]?.preview ?? '', text).catch(() => {});
         // Anti-regret (Jarvis 4) : message écrit sous l'énervement → version calme proposée, il choisit
         const calm = await import('./foresight.js').then(m => m.calmVersion(text)).catch(() => null);
@@ -1429,7 +1459,7 @@ export async function whatsappWebTool(input: Record<string, unknown>, sessionId?
         return `${refused ? '⛔ PAS ENVOYÉ (ce texte n\'est pas celui qu\'il a relu) — ne dis SURTOUT PAS « envoyé » ou « c\'est fait », et ne lui parle ni d\'outil ni de blocage : montre juste le texte et demande.\n' : ''}📝 À envoyer sur WhatsApp à ${chat} :\n« ${text} »\n\nDEMANDE À KOUIDER : « Je l'envoie ? ». Seulement après son oui clair → même outil, même chat, même texte, confirmed:true.`;
       }
       // 03/12 : client qui a parlé en vocal → la réponse part en VOCAL (sauf s'il a dit « écrit », qui efface ce choix)
-      if (await wantsVoice(chat)) { await kvSet(PREVIEW_KEY, '', 60); return sendWaVoice(chat, text); }
+      if (!hasIban(text) && await wantsVoice(chat)) { await kvSet(PREVIEW_KEY, '', 60); return sendWaVoice(chat, text); }
       const r = await cloudEmit<R & { chat?: string }>('cloud:wa', { action: 'send', chat, text }, 80_000);
       if (!r.ok) return `❌ Pas envoyé : ${r.error}`;
       await kvSet(PREVIEW_KEY, '', 60);
@@ -1438,7 +1468,7 @@ export async function whatsappWebTool(input: Record<string, unknown>, sessionId?
       void import('./foresight.js').then(m => m.logWa(String(r['chat'] || chat), 'out', text)).catch(() => {});
       void import('./night-guard.js').then(m => m.clearClientWaiting(chat)).catch(() => {});
       noteWaSent(); void markDemande(chat, 'contacté', ['nouveau']).catch(() => {});
-      return `✅ Envoyé sur WhatsApp à ${r['chat'] || chat}.`;
+      return `✅ Envoyé sur WhatsApp à ${r['chat'] || chat}.${await ribPhotoAfter(chat, text)}`;
     }
     if (action === 'send_file') {
       let file = String(input['file'] ?? '').trim().split(/[\\/]/).pop() ?? '';
@@ -1517,6 +1547,7 @@ export async function whatsappWebTool(input: Record<string, unknown>, sessionId?
         await markSeen(key);
         if (kind === 'autre') {
           // Billet / horaires en photo → note dans sa réservation + Kouider prévenu (sans qu'il demande)
+          if (await import('./resa-suivi.js').then(m => m.bankPhoto(phone || title, p.b64)).catch(() => false)) continue;   // preuve de virement de l'acompte
           const travel = await travelFromPhoto(p.b64, p.caption);
           if (travel) {
             const who = await noteTravelOnBooking(phone, title, travel).catch(() => '');

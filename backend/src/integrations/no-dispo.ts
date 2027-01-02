@@ -26,6 +26,8 @@ export function claimsAvailability(reply: string): boolean {
     || /\b(est|sont|reste|restent|encore|toujours|is|are|still)\s+(encore\s+|toujours\s+)?(dispo\w*|libres?|available)\b/.test(t)
     || /\bil (nous )?reste\b[^.!?\n]{0,25}\b(vehicule|voiture|place)/.test(t)
     || /\b(on a|nous avons|j'ai|3andna|andna|kayen|kayna)\b[^.!?\n]{0,40}\b(vehicules?|voitures?|tomobil\w*|clio|duster|creta|500x|polo|picanto|i10|sandero|logan)\b/.test(t)
+    // 02/01 : « on avait une Clio 4 dispo pour aujourd'hui », « à partir du 15/01 on a plus de choix » passaient en relance
+    || /\b(on a|on avait|on aura|nous (?:avons|avions|aurons)|we (?:still )?(?:have|had)|we've got|tenemos|teniamos)\b[^.!?\n]{0,45}\b(dispo|dispos|disponibles?|libres?|available|plus de choix|more choice|(?:vehicules?|voitures?|clio|duster|creta|500x|polo|picanto|i10|sandero|logan|jumpy|berlingo|golf)\b[^.!?\n]{0,25}\b(?:rentre|revient|se libere))\b/.test(t)
     || /(متوفر|متاحة|متاح|كاين[ةه]?\s+(طوموبيل|سيار)|عندنا\s+(طوموبيل|سيار))/.test(reply);
 }
 
