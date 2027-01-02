@@ -712,6 +712,8 @@ async function addMonthSpent(usd: number): Promise<void> {
 const running = new Set<string>();
 
 /** 30/11 : ajoute un job rendu ailleurs (VPS) à la liste de la page MONTAGE, sans le lancer ici. */
+/** Légende corrigée sans toucher au reste ni à l'ordre de la liste. */
+export async function saveCaption(id: string, caption: string): Promise<void> { const j = await getStudioJob(id); if (j) await saveJob({ ...j, caption }); }
 export async function registerJob(job: StudioJob): Promise<void> {
   await saveJob(job);
   const ids = JSON.parse((await kvGet(JOBS_INDEX).catch(() => null)) ?? '[]') as string[];

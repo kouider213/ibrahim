@@ -24,6 +24,9 @@ export function falseClaims(text: string, c: Cond, ages: number[]): string[] {
   for (const m of t.matchAll(/(?:age minimum|a partir de|des|minimum)[^.\d]{0,12}(\d{2}) ans|(\d{2}) ans (?:minimum|min\b|et plus)/g)) {
     const n = Number(m[1] ?? m[2]); if (n >= 18 && !ages.includes(n)) { out.push(`« ${n} ans »`); break; }
   }
+  for (const m of t.matchAll(/(\d{1,2}) jours?(?: de location)? (?:minimum|min\b)|minimum(?: de)? (\d{1,2}) jours?|(?:location|louer?) (?:a partir de|des) (\d{1,2}) jours?/g)) {   // 02/01
+    const n = Number(m[1] ?? m[2] ?? m[3]); if (n !== c.min_days) { out.push(`« ${n} jours minimum »`); break; }
+  }
   return out;
 }
 

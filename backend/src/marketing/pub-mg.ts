@@ -151,7 +151,9 @@ async function facts(): Promise<string> {
   const refus = refusalFact(await pubRefusals().catch(() => []));
   const hist = await pubHistory().catch(() => []);
   const mo = momentOfYear();
+  const news = await import('./nouveautes.js').then(async m => m.newsText(await m.recentNews())).catch(() => '');
   return [`CONDITIONS VRAIES (ne rien promettre d'autre) :\n${cond.slice(0, 2500)}`,
+    news ? `\n${news} À mettre en avant si ça colle à l'idée, sans jamais inventer de détail.` : '',
     growth ? `\nCE QUI MARCHE SUR NOTRE TIKTOK :\n${growth.slice(0, 2500)}` : '',
     `\nMoment de l'année : ${mo.label} (${mo.hints.join(' ; ')})`,
     hist.length ? `\nDernières pubs (ne pas refaire le même angle/hook) : ${hist.slice(0, 8).map(h => `« ${h.title} » (${h.hook})`).join(' · ')}` : '', refus].join('\n');

@@ -281,7 +281,8 @@ ${history.slice(0, 6).map(h => `- ${h.at.slice(0, 10)} « ${h.title} » angle ${
   ].filter(Boolean).join('\n');
   // 24/11 : l'équipe travaille sur les VRAIES stats TikTok de FIK + les tendances (tiktok-growth.ts)
   const data = await import('./tiktok-growth.js').then(m => m.growthContext()).catch(() => '');
-  return { angle, push: top, moment, history, text: data ? `${text}\n\n${data}` : text };
+  const news = await import('./nouveautes.js').then(async m => m.newsText(await m.recentNews())).catch(() => '');
+  return { angle, push: top, moment, history, text: [text, news, data].filter(Boolean).join('\n\n') };
 }
 
 /** Le comité de relecture : note la pub comme une équipe d'agence et rend la version corrigée. */
@@ -888,8 +889,9 @@ export async function pubStatusContext(): Promise<string> {
   const postedLine = recentPosted.length ? `\n📢 Pubs publiées sur TikTok ces 3 derniers jours : ${recentPosted.map(x => `${x.title ? `« ${x.title} » ` : ''}le ${new Date(x.at).toLocaleString('fr-FR', { timeZone: 'Europe/Brussels', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}`).join(' · ')} → ne lui pousse pas une autre pub à publier (sauf s'il la demande).` : '';
   // 01/12 : « combien de pubs, quand elles vont être partagées » → la vraie liste programmée, toujours dans le contexte
   const plannedTxt = await plannedPubsText().catch(() => '');
+  const news = await import('./nouveautes.js').then(async m => m.newsText(await m.recentNews())).catch(() => '');
   const plannedLine = plannedTxt ? `\n${plannedTxt}\n(heure d'Oran ; Dzaryx les publie tout seul sur TikTok. Pour « combien / quand », recopie cette liste, rien d'autre.)` : '\n📅 Aucune pub programmée pour le moment.';
-  if (!h[0] || Date.now() - Date.parse(h[0].at) > 12 * 3600_000) return RULE + postedLine + plannedLine;
+  if (!h[0] || Date.now() - Date.parse(h[0].at) > 12 * 3600_000) return RULE + (news ? `\n🆕 ${news}` : '') + postedLine + plannedLine;
   const { getStudioJob } = await import('./video-studio.js');
   const { kvGet } = await import('../integrations/app-store.js');
   const ids = (JSON.parse((await kvGet('studio:jobs').catch(() => null)) ?? '[]') as string[]).slice(0, 6);
@@ -897,7 +899,7 @@ export async function pubStatusContext(): Promise<string> {
   const fmt = (d: string) => new Date(d).toLocaleTimeString('fr-FR', { timeZone: 'Europe/Brussels', hour: '2-digit', minute: '2-digit' });
   const jobs = (await Promise.all(ids.map(id => getStudioJob(id).catch(() => null))))
     .filter((j): j is NonNullable<typeof j> => !!j && j.planId === 'pub' && Date.parse(j.createdAt) >= since);
-  if (!jobs.length) return RULE + postedLine + plannedLine;
+  if (!jobs.length) return RULE + (news ? `\n🆕 ${news}` : '') + postedLine + plannedLine;
   const posted = postedAll;
   const lines = jobs.map(j => {
     const p = posted.find(x => x.id === j.id);
@@ -908,7 +910,7 @@ export async function pubStatusContext(): Promise<string> {
       : stale ? 'bloquée (rendu interrompu, ne compte pas dessus)' : `en cours (${j.step})`;
     return `• « ${j.title} » lancée à ${fmt(j.createdAt)} : ${st}`;
   });
-  return `🎬 PUBS TIKTOK DES 12 DERNIÈRES HEURES (état réel) :\n${lines.join('\n')}\n→ Ne propose PAS d'en lancer une nouvelle si une est prête ou en cours (sauf s'il le demande). « J'ai partagé / je partager / j'ai posté la pub » = INFO (il l'a publiée) → félicite, ne renvoie rien. « Renvoie / envoie-moi / partage-moi la pub » = outil publish_to_socials (renvoie la dernière pub prête), JAMAIS create_marketing_video ni animate_car_photo. « Publie-la sur TikTok / mets-la en ligne / poste-la toi-même » = video_studio action publish_tiktok (Dzaryx la publie LUI-MÊME sur le TikTok FIK ; at = ISO pour plus tard ; jamais sans qu'il le demande).\n${RULE}${postedLine}`;
+  return `🎬 PUBS TIKTOK DES 12 DERNIÈRES HEURES (état réel) :\n${lines.join('\n')}\n→ Ne propose PAS d'en lancer une nouvelle si une est prête ou en cours (sauf s'il le demande). « J'ai partagé / je partager / j'ai posté la pub » = INFO (il l'a publiée) → félicite, ne renvoie rien. « Renvoie / envoie-moi / partage-moi la pub » = outil publish_to_socials (renvoie la dernière pub prête), JAMAIS create_marketing_video ni animate_car_photo. « Publie-la sur TikTok / mets-la en ligne / poste-la toi-même » = video_studio action publish_tiktok (Dzaryx la publie LUI-MÊME sur le TikTok FIK ; at = ISO pour plus tard ; jamais sans qu'il le demande).\n${RULE}${news ? `\n🆕 ${news}` : ''}${postedLine}`;
 }
 
 // ─── 24/11 : « quand il crée une vidéo pub, j'ai le choix entre valider et la partager sur TikTok, ou pas » ───
@@ -1260,11 +1262,11 @@ async function publishNow(job: StudioJob): Promise<string> {
   const dup = await sameVideoAs(job, 'posted').catch(() => null);
   if (dup) { await dropPubSlots(job.id).catch(() => {}); return dupText(job.title, dup); }
   // 21/12 : conditions changées depuis la fabrication → une vidéo ne se corrige pas, on ne publie pas une promesse fausse
-  const { claimsNow, currentCond } = await import('./pub-cond.js');
-  const now = await currentCond();
-  const script = await (await import('../integrations/app-store.js')).kvGet(`pub:mg:meta:${job.id}`).catch(() => null);
-  const old = claimsNow(`${job.title} ${job.caption ?? ''} ${script ?? ''}`, now);
-  if (old.length) return `⚠️ Je n'ai pas publié « ${job.title} » : elle dit ${old.join(', ')}, et ce n'est plus vrai depuis que tu as changé tes conditions. Dis « crée une pub » et j'en fais une avec les nouvelles.`;
+  //         02/01 : légende seule dépassée → corrigée ; le texte écrit DANS la vidéo est relu aussi
+  const { currentCond } = await import('./pub-cond.js'), { adText, reviewAd } = await import('./nouveautes.js'), { ruleText } = await import('../integrations/rental-rules.js');
+  const rev = reviewAd({ title: job.title, ...(job.caption ? { caption: job.caption } : {}), said: await adText(job.id) }, await currentCond(), ruleText);
+  if (rev.state === 'false') return `⚠️ Je n'ai pas publié « ${job.title} » : elle dit ${rev.why.join(', ')}, et ce n'est plus vrai depuis que tu as changé tes conditions. Dis « crée une pub » et j'en fais une avec les nouvelles.`;
+  if (rev.state === 'caption') { job = { ...job, caption: rev.caption }; await (await import('./video-studio.js')).saveCaption(job.id, rev.caption).catch(() => {}); }
   const { cloudEmit, isCloudPcOnline } = await import('../actions/handlers/cloudpc-relay.js');
   // Déjà sur le compte avec cette légende (postée à la main, réponse perdue…) ? Sauf si c'est une autre pub à nous qui a la même légende.
   const twin = async () => { const { getStudioJob } = await import('./video-studio.js'); for (const p of await postedPubIds()) if (p.id && p.id !== job.id && Date.parse(p.at) > Date.parse(job.createdAt)) { const j = await getStudioJob(p.id); if (j && capKey(pubCaption(j)) === capKey(pubCaption(job))) return true; } return false; };

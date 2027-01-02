@@ -1,3 +1,8 @@
+## 02/01/2027 (nuit, 3) — Conditions changées ou nouveauté : les pubs suivent (serveur seulement)
+- **Surveillance toutes les 15 min** (`marketing/nouveautes.ts`, job `nouveautes`) : âge, caution, durée, kilomètres, assurance, aéroport, permis, acompte ; nouvelle voiture, pack, logement, voiture à vendre, ville ouverte. Annoncé une fois, quand le changement est stable.
+- **Calendrier TikTok relu aussitôt** : légende corrigée toute seule si la vidéo reste vraie ; sinon la pub est signalée avec son jour et ne part pas. Le texte écrit dans la vidéo compte (`pub:said:<id>`), la durée minimum aussi.
+- **Nouveautés données 45 jours** à l'équipe pub et au cerveau, avec un bouton « Propose-moi une pub dessus ».
+
 ## 02/01/2027 (nuit, 2) — « Dernier message whatsapp » répondu à côté, et cerveaux de secours perdus pour un emoji (serveur seulement)
 - **« Dernier message whatsapp »** (sans « montre-moi ») : réponse directe avec le message du client et la réponse prête, comme la phrase complète (`wa-montre.ts`).
 - **Emoji coupé en deux** : il rendait la demande illisible pour NVIDIA et OpenRouter (erreur 400), donc deux secours de moins quand Gemini est saturé. Réparé au départ de chaque requête (`json-safe.ts`).

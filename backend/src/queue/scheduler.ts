@@ -454,6 +454,11 @@ const JOBS = [
     tz:    'Africa/Algiers',
   },
   {
+    name:  'nouveautes',
+    cron:  '*/15 9-20 * * *',         // 02/01/2027 : conditions changées, véhicule, pack, ville… → pubs et calendrier suivent
+    tz:    'Africa/Algiers',
+  },
+  {
     name:  'relance-clients',
     cron:  '45 9 * * 0-3,5,6',       // 21/11 : relances (WhatsApp silencieux, paniers du site, prolongations) une par une, avant le travail
     tz:    'Europe/Brussels',
@@ -1025,6 +1030,7 @@ const handlers: Record<string, (job: Job) => Promise<void>> = {
   'client-promises':          async () => { console.log(`[cmem] ${await (await import('../integrations/client-memory.js')).jobClientPromises()}`); },
   'client-memory':            async () => { console.log(`[cmem] ${await (await import('../integrations/client-memory.js')).jobClientMemory()}`); },
   'resa-attente':             async () => { console.log(`[resa] ${await (await import('../integrations/resa-suivi.js')).jobResaAttente()}`); },
+  'nouveautes':               async () => { console.log(`[nouveautes] ${await (await import('../marketing/nouveautes.js')).jobNouveautes()}`); },
   'relance-clients':          async () => { console.log(`[relance] ${await (await import('../integrations/relance-clients.js')).jobRelanceClients()}`); },
   'relance-clients-jeudi':    async () => { console.log(`[relance] ${await (await import('../integrations/relance-clients.js')).jobRelanceClients()}`); },
   'lead-cold':                async () => { console.log(`[lead-cold] ${await (await import('../integrations/lead-cold.js')).jobLeadCold()}`); },
