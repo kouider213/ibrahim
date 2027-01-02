@@ -55,6 +55,10 @@ router.post('/notify', async (req, res) => {
 
       void msg;   // 13/11 : notif Telegram déjà envoyée par le site (submit-review) → pas de doublon
     } else if (type === 'booking_status') {
+      // 02/01/2027 : « 💶 Acompte reçu » appuyé sur Telegram (sa confirmation WhatsApp est déjà sous le bouton) → ceux qui attendaient la même voiture
+      if (data['status'] === 'DEPOSIT_PAID' && data['id']) void import('../../integrations/resa-suivi.js').then(m => m.depositReceived(String(data['id']), true)).catch(e => console.warn('[acompte]', e instanceof Error ? e.message : e));
+      // Accepté par le bouton Telegram : le message porte déjà « 💶 Acompte reçu », Dzaryx ne le renvoie pas
+      if (data['status'] === 'CONFIRMED' && data['id']) void import('../../integrations/resa-suivi.js').then(async m => { await m.markStep(String(data['id']), 'conf'); if (/bouton/.test(String(data['via'] ?? ''))) await m.markStep(String(data['id']), 'btn'); }).catch(() => {});
       // 13/11 : changé par Kouider lui-même (bouton Telegram / admin) → pas besoin de le lui redire
       if (!data['via']) { const msg = `📋 Réservation ${data['car_name']} / ${data['client_name']} → ${data['status']}`; emitProactive(msg, 'info', msg, 'kouider'); }
     } else {

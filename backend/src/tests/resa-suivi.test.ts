@@ -1,6 +1,9 @@
 // 02/01/2027 : suivi des réservations + étude des jours (npx tsx --env-file ../.env src/tests/resa-suivi.test.ts)
 import assert from 'node:assert/strict';
-import { siteAck, nextStep, stepText, waitStep, waitText, PROMISED, longDay, type Resa, type Seen } from '../integrations/resa-suivi.js';
+import { siteAck, nextStep, stepText, waitStep, waitText, otherCarText, bankText, PROMISED, longDay, type Resa, type Seen } from '../integrations/resa-suivi.js';
+import { awaitsDeposit, isHeld } from '../integrations/hold.js';
+import { DEFAULT_RULES, useRulesForTest } from '../integrations/rental-rules.js';
+useRulesForTest(DEFAULT_RULES);
 import { verdict, reaction, studyText, busyHours, type DayRow } from '../marketing/etude-jour.js';
 import { badLesson } from '../marketing/tiktok-growth.js';
 const fr = `Bonjour, je viens de faire une demande de réservation sur votre site.\n\n*Véhicule :* Berlingo\n*Départ :* lundi 19 avril 2027\n*Retour :* jeudi 29 avril 2027\n*Durée :* 10 jours\n*Total estimé :* 550 € (+ options sur demande)\n\n*Nom :* DUPONT jean\n*Âge :* 40 ans\n\nVol AH1234 à 21:00\n\n*Référence :* ABCD1234\nSuivi : https://fikconciergerie.com/suivi/aaaaaaaa-0000-4000-8000-000000000000`;
@@ -16,11 +19,19 @@ assert.equal(st({}, { conf: t0 }, '2027-01-03'), null); assert.equal(st({}, { co
 assert.equal(st({}, { conf: t0, acompte1: t0 + 2 * D }, '2027-01-06'), null); assert.equal(st({}, { conf: t0, acompte1: t0 + 2 * D }, '2027-01-09'), 'acompte2'); assert.equal(st({}, { conf: t0, acompte1: 1, acompte2: 1 }, '2027-02-09'), null);
 assert.equal(st({}, { conf: t0 }, '2027-01-04', undefined, 0), null);   // pas d'acompte chez ce propriétaire
 assert.equal(st({ paid_amount: 165 }, { conf: t0 }, '2027-01-03'), 'acompte_ok'); assert.equal(st({ paid_amount: 165 }, { conf: t0, acompte_ok: 1 }, '2027-01-20'), null);
-assert.equal(st({ paid_amount: 165 }, { acompte_ok: 1 }, '2027-04-12'), 'j7'); assert.equal(st({}, { j7: 1 }, '2027-04-18'), 'j1'); assert.equal(st({}, { j1: 1 }, '2027-04-18'), null);
+assert.equal(st({ paid_amount: 165 }, { acompte_ok: 1 }, '2027-04-12'), 'j7'); assert.equal(st({ paid_amount: 165 }, { acompte_ok: 1, j7: 1 }, '2027-04-18'), 'j1'); assert.equal(st({ paid_amount: 165 }, { acompte_ok: 1, j1: 1, j7: 1 }, '2027-04-18'), null);
+// sans acompte : jamais « votre voiture vous attend », un seul dernier rappel dans la dernière semaine
+assert.equal(st({}, { conf: t0, acompte1: 1, acompte2: 1 }, '2027-04-13'), 'acompte3'); assert.equal(st({}, { acompte3: 1 }, '2027-04-15'), null); assert.equal(st({}, { acompte3: 1 }, '2027-04-18'), null);
+assert.equal(st({}, {}, '2027-04-18', undefined, 0), 'j1');   // pas d'acompte demandé : suivi normal
+// règle du 02/01/2027 : acceptée ≠ bloquée
+const T = '2027-01-02'; assert.ok(awaitsDeposit(b(), T)); assert.ok(!isHeld(b(), T)); assert.ok(isHeld(b({ paid_amount: 165 }), T)); assert.ok(isHeld(b({ payment_status: 'PAID' }), T)); assert.ok(isHeld({ ...b(), rented_by: 'Houari' }, T));
+assert.ok(isHeld(b(), '2027-04-19')); assert.ok(isHeld(b({ status: 'ACTIVE' }), T)); assert.ok(!isHeld(b({ status: 'PENDING' }), T)); assert.ok(!awaitsDeposit(b({ status: 'PENDING' }), T)); assert.ok(!isHeld(b({ status: 'REJECTED' }), T));
+assert.match(stepText(b(), 'acompte1', 3), /pas encore bloqué/); assert.match(stepText(b(), 'acompte3', 3), /n'est donc pas bloqué/);
+for (const l of ['fr', 'en', 'es', 'ar']) { assert.doesNotMatch(otherCarText(b({ client_lang: l }), 'Berlingo'), /undefined|Houari/); assert.match(bankText(b({ client_lang: l, id: '39d5c0af-0000' }), 'IBAN TEST', 165), /165[\s\S]*IBAN TEST[\s\S]*39D5C0AF/); }
 assert.equal(st({}, {}, '2027-04-20'), 'plus1'); assert.equal(st({}, {}, '2027-04-22'), null); assert.equal(st({}, {}, '2027-04-28'), 'retour'); assert.equal(st({}, { retour: 1 }, '2027-04-28'), null);
 assert.match(stepText(b(), 'acompte1', 3), /acompte de 3 jours \(165 €\), déduit du total/); assert.match(stepText(b({ paid_amount: 165 }), 'acompte_ok', 3), /paiement de 165 €.*\n?[\s\S]*385 €/);
 assert.doesNotMatch(stepText(b({ paid_amount: 550 }), 'j1', 3), /Reste/); assert.match(stepText(b({ notes: '📍 Prise : Aéroport d\'Oran\n✈️ Vol AH1234 arrivée : 21:00' }), 'j7', 3), /à l'aéroport d'Oran.*AH1234, arrivée à 21:00/);
-for (const l of ['fr', 'en', 'es', 'ar']) for (const s of ['acompte_ok', 'acompte1', 'acompte2', 'j7', 'j1', 'plus1', 'retour'] as const) { const t = stepText(b({ client_lang: l }), s, 3); assert.doesNotMatch(t, /undefined|NaN|Houari|disponible|\d{4}-\d\d-\d\d|null/, `${l} ${s}`); }
+for (const l of ['fr', 'en', 'es', 'ar']) for (const s of ['acompte_ok', 'acompte1', 'acompte2', 'acompte3', 'j7', 'j1', 'plus1', 'retour'] as const) { const t = stepText(b({ client_lang: l }), s, 3); assert.doesNotMatch(t, /undefined|NaN|Houari|disponible|\d{4}-\d\d-\d\d|null/, `${l} ${s}`); }
 assert.equal(longDay('2027-03-01'), 'lundi 1er mars');
 const w = (h: number, s: Seen = {}) => waitStep(b({ status: 'PENDING' }), s, '2027-01-03', t0 + h * 3_600_000);
 assert.equal(w(1), null); assert.equal(w(3), 'att1'); assert.equal(w(3, { att1: 1 }), null); assert.equal(w(30, { att1: 1 }), 'att2'); assert.equal(w(80, { att1: 1, att2: 1 }), 'att3'); assert.equal(w(200, { att3: 1 }), null);

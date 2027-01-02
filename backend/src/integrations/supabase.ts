@@ -151,9 +151,11 @@ export const supabase = new Proxy(_rawSupabase, {
 
 /** Voitures prises sur ces dates, sans dire par qui (l'associé ne voit pas toutes les locations). */
 export async function busyCarIdsAll(start: string, end: string): Promise<Set<string>> {
-  const { data, error } = await _rawSupabase.from('bookings').select('car_id').in('status', ['PENDING', 'CONFIRMED', 'ACCEPTED', 'ACTIVE']).lt('start_date', end).gt('end_date', start);
+  // 02/01/2027 : une demande ou une location acceptée SANS acompte ne bloque pas la voiture (hold.ts)
+  const { HOLD_COLS, isHeld } = await import('./hold.js'); await (await import('./rental-rules.js')).loadRules().catch(() => {});
+  const { data, error } = await _rawSupabase.from('bookings').select(HOLD_COLS).in('status', ['CONFIRMED', 'ACCEPTED', 'ACTIVE']).lt('start_date', end).gt('end_date', start);
   if (error) throw new Error(error.message);
-  return new Set(((data ?? []) as Array<{ car_id: string | null }>).map(r => r.car_id).filter((x): x is string => !!x));
+  return new Set(((data ?? []) as unknown as Array<{ car_id: string | null }>).filter(r => isHeld(r)).map(r => r.car_id).filter((x): x is string => !!x));
 }
 
 // ── Fik Conciergerie real table types ─────────────────────────
@@ -368,15 +370,9 @@ export async function getFleet(): Promise<Car[]> {
 }
 
 export async function getAvailableCars(startDate: string, endDate: string): Promise<Car[]> {
-  try {
-    const { data } = await supabase
-      .rpc('check_car_availability', { p_start: startDate, p_end: endDate });
-    if (data) return await withoutHorsDispo(data as Car[], startDate, endDate);
-  } catch { /* RPC not available, fallback below */ }
-
-  // Fallback: filter by available flag
-  const { data: cars } = await supabase.from('cars').select('*').eq('available', true);
-  return withoutHorsDispo((cars ?? []) as Car[], startDate, endDate);
+  // 02/01/2027 : l'ancienne fonction de la base n'existe plus sous cette forme, toutes les voitures sortaient « libres »
+  const [{ data: cars }, busy] = await Promise.all([supabase.from('cars').select('*').eq('available', true), busyCarIdsAll(startDate, endDate > startDate ? endDate : new Date(Date.parse(startDate) + 86_400_000).toISOString().slice(0, 10))]);
+  return withoutHorsDispo(((cars ?? []) as Car[]).filter(c => !busy.has(c.id)), startDate, endDate);
 }
 
 // 01/12 : voitures louées par Houari hors FIK (owner-rentals.ts) → jamais « libres » sur ces dates
@@ -391,19 +387,20 @@ export async function checkCarAvailability(
   endDate: string,
   excludeBookingId?: string,
 ): Promise<boolean> {
+  const { HOLD_COLS, isHeld } = await import('./hold.js'); await (await import('./rental-rules.js')).loadRules().catch(() => {});
   let query = _rawSupabase   // toutes les locations, même celles que l'associé ne voit pas : jamais deux clients sur la même voiture
     .from('bookings')
-    .select('id', { count: 'exact', head: true })
+    .select(HOLD_COLS)
     .eq('car_id', carId)
-    .in('status', ['PENDING', 'CONFIRMED', 'ACTIVE'])
+    .in('status', ['CONFIRMED', 'ACCEPTED', 'ACTIVE'])
     .lt('start_date', endDate)
     .gt('end_date', startDate);
 
   if (excludeBookingId) query = query.neq('id', excludeBookingId);
 
-  const { count, error } = await query;
+  const { data: on, error } = await query;
   if (error) throw new Error(`Availability check failed: ${error.message}`);
-  if ((count ?? 0) > 0) return false;
+  if (((on ?? []) as unknown as Array<{ car_id: string | null }>).some(b => isHeld(b))) return false;   // acceptée sans acompte = encore libre
   const blocked = await (await import('./owner-rentals.js')).blockedCarIds(startDate, endDate).catch(() => new Set<string>());
   return !blocked.has(carId);
 }

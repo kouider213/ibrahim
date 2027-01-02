@@ -323,6 +323,7 @@ router.post('/:id/payments', requireMobileAuth, async (req, res) => {
       .from('bookings')
       .update({ paid_amount: totalPaid, payment_status: newPayStatus, updated_at: new Date().toISOString() })
       .eq('id', id);
+    void import('../../integrations/resa-suivi.js').then(m => m.depositReceived(id)).catch(() => {});   // 1er paiement = voiture bloquée
 
     res.json({ payment: data, totalPaid, paymentStatus: newPayStatus });
   } catch (err) {

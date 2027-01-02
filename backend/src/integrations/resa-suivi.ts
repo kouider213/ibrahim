@@ -4,6 +4,7 @@
  * alors qu'elle restait « en attente » sur le site ; et rien ne suivait ensuite l'acompte, l'arrivée ni le retour.
  *  1. siteAck : le client qui écrit juste après sa demande sur le site reçoit un accusé de réception avec SA voiture et SES dates.
  *  2. nextStep / stepText : le bon message au bon moment (acompte, acompte reçu, J-7, veille, lendemain, retour). Proposé, jamais envoyé sans son « oui ».
+ *  4. 02/01 soir : accepter ne bloque PAS la voiture (hold.ts). depositReceived : acompte noté → voiture bloquée, confirmation prête, autres clients prévenus.
  *  3. jobResaAttente : une demande sans réponse est rappelée à Kouider (2 h, 1 jour, 3 jours), avec les boutons.
  */
 import { supabase } from './supabase.js';
@@ -11,13 +12,14 @@ import { kvSet } from './app-store.js';
 import { kvJson } from './ai-util.js';
 import { condFor, loadRules } from './rental-rules.js';
 import { msgLang, type MsgLang } from './client-messages.js';
+import { awaitsDeposit, othersOn, waitingNote } from './hold.js';
 
 export interface Resa {
   id: string; car_id: string | null; client_name: string | null; client_phone: string | null; client_lang?: string | null; start_date: string; end_date: string; status: string;
-  final_price: number | null; paid_amount: number | null; payment_status?: string | null; client_price_per_day: number | null; currency?: string | null; notes: string | null; created_at: string; cars?: { name?: string } | null;
+  final_price: number | null; paid_amount: number | null; payment_status?: string | null; client_price_per_day: number | null; currency?: string | null; notes: string | null; created_at: string; rented_by?: string | null; cars?: { name?: string } | null;
 }
-export type Step = 'acompte_ok' | 'acompte1' | 'acompte2' | 'j7' | 'j1' | 'plus1' | 'retour';
-export type Seen = Partial<Record<Step | 'conf' | 'att1' | 'att2' | 'att3', number>>;
+export type Step = 'acompte_ok' | 'acompte1' | 'acompte2' | 'acompte3' | 'j7' | 'j1' | 'plus1' | 'retour';
+export type Seen = Partial<Record<Step | 'conf' | 'btn' | 'att1' | 'att2' | 'att3', number>>;
 const START = '2027-01-02';
 const H = 3_600_000, KEY = (id: string) => `resa:suivi:${id}`, KEEP = 400 * 86_400;
 const day = (d: string) => String(d).slice(0, 10);
@@ -58,19 +60,20 @@ export function nextStep(b: Resa, seen: Seen, today: string, now: number, advanc
   if (!/^(confirmed|accepted|active)$/i.test(b.status)) return null;
   const d = gap(b.start_date, today), back = gap(b.end_date, today);
   if (d > 0) {
+    // Sans acompte, la voiture n'est pas à lui : jamais « votre voiture vous attend », seulement le rappel de l'acompte
+    if (paidOf(b) <= 0 && advance > 0 && b.rented_by !== 'Houari') {
+      if (d <= 7) return d > 1 && !seen.acompte3 ? 'acompte3' : null;
+      if (!seen.acompte1) return seen.conf && now - seen.conf >= 48 * H ? 'acompte1' : null;
+      return !seen.acompte2 && now - seen.acompte1 >= 5 * 24 * H ? 'acompte2' : null;
+    }
     if (d === 1) return seen.j1 ? null : 'j1';
     if (paidOf(b) > 0 && !seen.acompte_ok) return 'acompte_ok';
-    if (d <= 7 && !seen.j7) return 'j7';
-    if (paidOf(b) <= 0 && advance > 0 && d > 2) {
-      if (!seen.acompte1) return seen.conf && now - seen.conf >= 48 * H ? 'acompte1' : null;
-      if (!seen.acompte2 && now - seen.acompte1 >= 5 * 24 * H) return 'acompte2';
-    }
-    return null;
+    return d <= 7 && !seen.j7 ? 'j7' : null;
   }
   if (back === 1 && !seen.retour) return 'retour';
   return d === -1 && back > 1 && !seen.plus1 ? 'plus1' : null;
 }
-export const STEP_LABEL: Record<Step, string> = { acompte_ok: 'acompte reçu', acompte1: 'acompte pas encore reçu', acompte2: 'acompte toujours pas reçu', j7: 'préparer son arrivée', j1: 'il arrive demain', plus1: 'prendre des nouvelles', retour: 'retour demain' };
+export const STEP_LABEL: Record<Step, string> = { acompte_ok: 'acompte reçu', acompte1: 'acompte pas encore reçu', acompte2: 'acompte toujours pas reçu', acompte3: 'dernier rappel de l\'acompte', j7: 'préparer son arrivée', j1: 'il arrive demain', plus1: 'prendre des nouvelles', retour: 'retour demain' };
 
 export function stepText(b: Resa, s: Step, advance: number): string {
   const l = msgLang(b.client_lang), n = fullName(b.client_name), car = b.cars?.name ?? '', cur = b.currency === 'DZD' ? 'DA' : '€', m = (x: number) => `${Math.round(x).toLocaleString('fr-FR')} ${cur}`;
@@ -88,15 +91,20 @@ export function stepText(b: Resa, s: Step, advance: number): string {
       es: `hemos recibido su pago de ${m(paid)}, gracias 🙏 Su coche${c} está reservado a su nombre del ${S} al ${E}.${due ? `\nPendiente al recoger las llaves: ${m(rest)}.` : ''}\nLe escribiremos una semana antes de su llegada para prepararlo todo.`,
       ar: `وصلنا الدفع تاعك ${m(paid)}، شكراً 🙏 السيارة${c} محجوزة باسمك من ${S} إلى ${E}.${due ? `\nالباقي عند تسليم المفاتيح: ${m(rest)}.` : ''}\nنتواصلو معك أسبوع قبل الوصول باش نحضرو كلش.` },
     acompte1: {
-      fr: `votre réservation${c} du ${S} au ${E} est bien enregistrée. Pour bloquer définitivement le véhicule, il reste l'acompte de ${advance} jours${dep ? ` (${m(dep)})` : ''}, déduit du total. Souhaitez-vous que nous vous renvoyions nos coordonnées bancaires ?`,
-      en: `your booking${c} from ${S} to ${E} is registered. To secure the vehicle, we only need the ${advance}-day deposit${dep ? ` (${m(dep)})` : ''}, deducted from the total. Would you like us to send our bank details again?`,
-      es: `su reserva${c} del ${S} al ${E} está registrada. Para bloquear el vehículo solo falta el anticipo de ${advance} días${dep ? ` (${m(dep)})` : ''}, descontado del total. ¿Desea que le enviemos de nuevo nuestros datos bancarios?`,
-      ar: `الحجز تاعك${c} من ${S} إلى ${E} مسجل. باش نحجزو السيارة نهائياً يبقى العربون تاع ${advance} أيام${dep ? ` (${m(dep)})` : ''}، يتنقص من المجموع. تحب نعاودو نبعثولك المعلومات البنكية؟` },
+      fr: `votre demande${c} du ${S} au ${E} est acceptée. Le véhicule n'est pas encore bloqué : il sera réservé à votre nom dès réception de l'acompte de ${advance} jours${dep ? ` (${m(dep)})` : ''}, déduit du total. Souhaitez-vous que nous vous renvoyions nos coordonnées bancaires ?`,
+      en: `your request${c} from ${S} to ${E} is accepted. The vehicle is not held yet: it will be reserved in your name as soon as we receive the ${advance}-day deposit${dep ? ` (${m(dep)})` : ''}, deducted from the total. Would you like us to send our bank details again?`,
+      es: `su solicitud${c} del ${S} al ${E} está aceptada. El vehículo aún no está bloqueado: quedará reservado a su nombre en cuanto recibamos el anticipo de ${advance} días${dep ? ` (${m(dep)})` : ''}, descontado del total. ¿Desea que le enviemos de nuevo nuestros datos bancarios?`,
+      ar: `الطلب تاعك${c} من ${S} إلى ${E} مقبول. السيارة مازال ماشي محجوزة: تتحجز باسمك غير يوصلنا العربون تاع ${advance} أيام${dep ? ` (${m(dep)})` : ''}، يتنقص من المجموع. تحب نعاودو نبعثولك المعلومات البنكية؟` },
     acompte2: {
       fr: `nous préparons les arrivées du ${S} et nous n'avons pas encore reçu l'acompte pour votre réservation${c}. Est-elle toujours d'actualité pour vous ? Si vos dates ont changé, dites-le-nous simplement.`,
       en: `we are preparing the arrivals of ${S} and have not received the deposit for your booking${c} yet. Is it still on for you? If your dates have changed, just let us know.`,
       es: `estamos preparando las llegadas del ${S} y aún no hemos recibido el anticipo de su reserva${c}. ¿Sigue en pie? Si sus fechas han cambiado, díganoslo sin problema.`,
       ar: `رانا نحضرو الوصول تاع ${S} ومازال ما وصلناش العربون على الحجز تاعك${c}. مازال يصلح لك؟ إذا تبدلو التواريخ، قولنا برك.` },
+    acompte3: {
+      fr: `votre arrivée du ${S} approche et nous n'avons pas encore reçu l'acompte${dep ? ` (${m(dep)})` : ''} : le véhicule${c} n'est donc pas bloqué à votre nom. Souhaitez-vous le garder ? Dites-le-nous aujourd'hui et nous vous renvoyons nos coordonnées bancaires.`,
+      en: `your arrival on ${S} is coming up and we have not received the deposit${dep ? ` (${m(dep)})` : ''} yet, so the vehicle${c} is not reserved in your name. Would you like to keep it? Let us know today and we will send our bank details again.`,
+      es: `se acerca su llegada del ${S} y aún no hemos recibido el anticipo${dep ? ` (${m(dep)})` : ''}: el vehículo${c} no está reservado a su nombre. ¿Desea mantenerlo? Díganoslo hoy y le enviamos de nuevo nuestros datos bancarios.`,
+      ar: `قرب الوصول تاعك يوم ${S} ومازال ما وصلناش العربون${dep ? ` (${m(dep)})` : ''}: السيارة${c} ماشي محجوزة باسمك. تحب تخليها؟ قولنا اليوم ونعاودو نبعثولك المعلومات البنكية.` },
     j7: {
       fr: `votre arrivée approche : votre voiture${c} vous attend le ${S}${where}. ${fl ? `Nous avons noté le vol ${fl}${hour ? `, arrivée à ${hour}` : ''} : est-ce toujours bon ?` : 'Pouvez-vous nous donner votre numéro de vol et l\'heure d\'arrivée ?'} Nous suivons le vol, même en cas de retard.\nÀ prendre avec vous : passeport et permis de conduire.`,
       en: `your arrival is coming up: your car${c} will be waiting for you on ${S}${where}. ${fl ? `We have flight ${fl}${hour ? `, arriving at ${hour}` : ''}: is that still correct?` : 'Could you send us your flight number and arrival time?'} We follow the flight, even if it is late.\nPlease bring your passport and driving licence.`,
@@ -123,7 +131,7 @@ export function stepText(b: Resa, s: Step, advance: number): string {
 
 export const seenOf = (id: string): Promise<Seen> => kvJson<Seen>(KEY(id), {});
 export async function markStep(id: string, s: keyof Seen, at = Date.now()): Promise<void> { await kvSet(KEY(id), JSON.stringify({ ...await seenOf(id), [s]: at }), KEEP); }
-const COLS = 'id, car_id, client_name, client_phone, client_lang, start_date, end_date, status, final_price, paid_amount, payment_status, client_price_per_day, currency, notes, created_at, cars(name)';
+const COLS = 'id, car_id, client_name, client_phone, client_lang, start_date, end_date, status, final_price, paid_amount, payment_status, client_price_per_day, currency, notes, created_at, rented_by, cars(name)';
 
 export interface ResaRelance { key: string; kind: 'resa'; chat: string; label: string; why: string; draft: string; ask?: boolean }
 /** Les messages de suivi à proposer aujourd'hui (appelé par relance-clients, qui les montre un par un). */
@@ -159,8 +167,8 @@ export const PROMISED = /acompte|coordonn[ée]es bancaires|\brib\b|virement|bank
 export function waitText(b: Resa, promised: boolean, now: number): string {
   const h = Math.round((now - Date.parse(b.created_at)) / H), since = h < 24 ? `${h} h` : `${Math.round(h / 24)} jour${h >= 36 ? 's' : ''}`, n = gap(b.end_date, b.start_date);
   return `📋 Réservation à confirmer : ${b.client_name}\n${b.cars?.name ?? 'Voiture'}, du ${longDay(b.start_date)} au ${longDay(b.end_date)} (${n} jours), ${Math.round(b.final_price ?? 0)} ${b.currency === 'DZD' ? 'DA' : '€'}\n\n`
-    + (promised ? `Sur WhatsApp, on lui a déjà parlé de l'acompte ou dit que c'était bon, mais sa page de suivi affiche encore « en attente » depuis ${since}. Accepte-la pour qu'il reçoive sa confirmation et son bon.`
-      : `Il attend une réponse depuis ${since}. Dès que tu as vérifié la voiture, accepte ou refuse : le message pour lui est prêt.`);
+    + (promised ? `Sur WhatsApp, on lui a déjà parlé de l'acompte ou dit que c'était bon, mais sa page de suivi affiche encore « en attente » depuis ${since}. Accepte-la : il verra que c'est bon pour nous. La voiture, elle, ne sera bloquée qu'à l'acompte.`
+      : `Il attend une réponse depuis ${since}. Dès que tu as vérifié la voiture, accepte ou refuse : le message pour lui est prêt. Accepter ne bloque pas la voiture, c'est l'acompte qui la bloque.`);
 }
 export async function jobResaAttente(): Promise<string> {
   const { isDemoName, isFakePhone } = await import('./relance-clients.js');
@@ -175,14 +183,114 @@ export async function jobResaAttente(): Promise<string> {
     const tel = (b.client_phone ?? '').replace(/\D/g, '').slice(-9), t0 = Date.parse(b.created_at);
     const promised = tel.length === 9 && log.some(m => m.dir === 'out' && m.at > t0 && m.chat.replace(/\D/g, '').endsWith(tel) && PROMISED.test(m.text));
     await markStep(b.id, s);
-    await (await import('./conscience.js')).createDecision(waitText(b, promised, now), [
+    const note = b.car_id ? await waitingNote(b.car_id, day(b.start_date), day(b.end_date), b.id) : '';
+    await (await import('./conscience.js')).createDecision(waitText(b, promised, now) + (note ? `\n\n${note}` : ''), [
       { label: '✅ Accepter', tool: 'site_admin', input: { action: 'accept', id: b.id } },
       { label: '❌ Refuser', tool: 'site_admin', input: { action: 'reject', id: b.id } },
       { label: '⏳ Je vérifie encore', say: 'D\'accord, je te le redemande plus tard.' },
     ]);
     n++;
   }
-  return `${n} demande(s) rappelée(s)`;
+  // Acceptées : acompte noté depuis l'admin du site → même suite que par Telegram ; pas encore noté → le bouton « acompte reçu », une seule fois
+  const { data: ok } = await supabase.from('bookings').select(COLS).in('status', ['CONFIRMED', 'ACCEPTED']).gt('start_date', today).limit(60);
+  let k = 0;
+  for (const b of (ok ?? []) as unknown as Resa[]) {
+    if (isFakePhone(b.client_phone) || isDemoName(b.client_name)) continue;
+    const seen = await seenOf(b.id);
+    if (paidOf(b) > 0) { if (b.created_at >= START && !seen.acompte_ok && await depositReceived(b.id)) k++; }
+    else if (!seen.btn && awaitsDeposit(b, today) && await askDeposit(b)) k++;
+  }
+  return `${n} demande(s) rappelée(s), ${k} acompte(s)`;
+}
+
+const depOf = (b: Resa) => b.client_price_per_day ? Math.min(b.final_price || Infinity, Math.round(b.client_price_per_day * condFor(b.car_id).advance)) : 0;
+const curOf = (b: Resa) => b.currency === 'DZD' ? 'DA' : '€';
+/** Message qui reste dans Telegram avec « 💶 Acompte reçu » : un appui (puis « oui ») note l'argent et bloque la voiture. */
+export async function askDeposit(b: Resa): Promise<boolean> {
+  await loadRules().catch(() => {});
+  const dep = depOf(b); if (!dep || !awaitsDeposit(b)) return false;
+  const others = b.car_id ? await waitingNote(b.car_id, day(b.start_date), day(b.end_date), b.id) : '';
+  const sent = await (await import('./conscience.js')).sendBotButtons(
+    `🟡 Acceptée, voiture PAS encore bloquée : ${b.client_name}\n${b.cars?.name ?? 'Voiture'}, du ${longDay(b.start_date)} au ${longDay(b.end_date)}, ${Math.round(b.final_price ?? 0)} ${curOf(b)}\n\nLes dates restent libres sur le site. Quand son acompte de ${dep} ${curOf(b)} arrive, appuie ici et la voiture est à lui.${others ? `\n\n${others}` : ''}\n\nAutre montant ? Dis à Dzaryx « ${String(b.client_name ?? '').trim()} a payé 200 € d'acompte ».`,
+    [{ text: `💶 Acompte reçu (${dep} ${curOf(b)})`, data: `bk:dep:${b.id}` }]).catch(() => false);
+  if (sent) await markStep(b.id, 'btn');
+  return sent;
+}
+
+/** L'acompte vient d'être noté : la voiture est bloquée. Confirmation prête pour lui, et autre voiture proposée à ceux qui attendaient la même. true = Kouider prévenu. */
+export async function depositReceived(id: string, clientTold = false): Promise<boolean> {
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Algiers' });
+  const { data } = await supabase.from('bookings').select(COLS).eq('id', id).maybeSingle();
+  const b = data as unknown as Resa | null;
+  if (!b || !/^(confirmed|accepted)$/i.test(b.status) || paidOf(b) <= 0 || day(b.start_date) <= today || (await seenOf(id)).acompte_ok) return false;
+  await markStep(id, 'acompte_ok');
+  await loadRules().catch(() => {});
+  const { waPhone, isDemoName, isFakePhone } = await import('./relance-clients.js'), { createDecision } = await import('./conscience.js');
+  if (isFakePhone(b.client_phone) || isDemoName(b.client_name)) return false;
+  const phone = waPhone(b.client_phone), car = b.cars?.name ?? 'Voiture', { held, waiting } = b.car_id ? await othersOn(b.car_id, day(b.start_date), day(b.end_date), id) : { held: [], waiting: [] };
+  const clash = held.length ? `\n\n⛔ Attention : ${held.map(h => h.client_name).join(', ')} a déjà cette voiture bloquée sur ces dates. Il faut changer la voiture de l'un des deux.` : '';
+  const head = `🔒 Voiture bloquée : ${car} pour ${b.client_name}, du ${longDay(b.start_date)} au ${longDay(b.end_date)}. ${Math.round(paidOf(b))} ${curOf(b)} reçus.${clash}`;
+  if (!clientTold && phone && !held.length) await createDecision(`${head}\n\nJe lui envoie sa confirmation ?`, [
+    { label: '📲 Envoyer sur WhatsApp', tool: 'whatsapp_web', input: { action: 'send', chat: phone, text: stepText(b, 'acompte_ok', condFor(b.car_id).advance) } },
+    { label: 'Non, je m\'en occupe', say: 'D\'accord, je ne lui écris pas.' }]);
+  else if (!clientTold || held.length) await (await import('../notifications/tg-outbox.js')).queueTelegramMessage(head, undefined, 'kouider', undefined, true);
+  for (const w of waiting.slice(0, 3)) {
+    const p = waPhone(w.client_phone); if (!p || isDemoName(w.client_name)) continue;
+    await createDecision(`↪️ ${w.client_name} voulait la même voiture (${car}) à ces dates, sans acompte payé. Je lui propose un autre véhicule ?`, [
+      { label: '📲 Lui proposer', tool: 'whatsapp_web', input: { action: 'send', chat: p, text: otherCarText(w, car) } },
+      { label: 'Pas maintenant', say: 'D\'accord, je ne lui écris pas.' }]);
+  }
+  return true;
+}
+export function otherCarText(w: { client_name: string | null; client_lang?: string | null; start_date: string; end_date: string }, car: string): string {
+  const l = msgLang(w.client_lang), n = fullName(w.client_name), S = longDay(w.start_date, l), E = longDay(w.end_date, l);
+  return { fr: `Bonjour${n ? ` ${n}` : ''}, le véhicule que vous aviez choisi (${car}) vient d'être réservé du ${S} au ${E} : un acompte a été versé avant le vôtre. Nous pouvons vous proposer un autre véhicule pour les mêmes dates. Souhaitez-vous que nous vous envoyions les modèles ?`,
+    en: `Hello${n ? ` ${n}` : ''}, the vehicle you chose (${car}) has just been reserved from ${S} to ${E}: another deposit arrived before yours. We can offer you another vehicle for the same dates. Would you like us to send you the models?`,
+    es: `Hola${n ? ` ${n}` : ''}, el vehículo que eligió (${car}) acaba de ser reservado del ${S} al ${E}: llegó antes otro anticipo. Podemos proponerle otro vehículo para las mismas fechas. ¿Desea que le enviemos los modelos?`,
+    ar: `السلام عليكم${n ? ` ${n}` : ''}، السيارة اللي خيرتها (${car}) تحجزت من ${S} إلى ${E}: وصلنا عربون آخر قبل تاعك. نقدرو نقترحو عليك سيارة أخرى في نفس التواريخ. تحب نبعثولك الموديلات؟` }[l];
+}
+
+/** « X a payé l'acompte » : trouve SA réservation, note le montant (par défaut l'acompte prévu) et bloque la voiture. */
+export async function acompteRecu(client: string, amount?: number): Promise<string> {
+  await loadRules().catch(() => {});
+  const q = client.replace(/[,()"%*]/g, ' ').trim(); if (q.length < 2) return '❓ Quel client a payé son acompte ?';
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Algiers' });
+  const { data, error } = await supabase.from('bookings').select(COLS).ilike('client_name', `%${q}%`).in('status', ['PENDING', 'CONFIRMED', 'ACCEPTED']).gt('start_date', today).order('start_date').limit(10);
+  if (error) return '❌ Réservations illisibles pour le moment, rien n\'est noté.';
+  const all = (data ?? []) as unknown as Resa[], l = all.filter(b => paidOf(b) <= 0);
+  if (!l.length) return all.length ? `${all[0]!.client_name} a déjà ${Math.round(paidOf(all[0]!))} ${curOf(all[0]!)} notés : sa voiture est bloquée. Pour un paiement en plus, dis-moi le montant et « solde ».` : `❌ Aucune réservation à venir au nom de « ${q} ». Rien n'est noté.`;
+  if (l.length > 1) return `❓ Plusieurs réservations, laquelle ?\n${l.map(b => `• ${b.client_name}, ${b.cars?.name ?? 'voiture'}, du ${longDay(b.start_date)} au ${longDay(b.end_date)}`).join('\n')}`;
+  const b = l[0]!, sum = amount && amount > 0 ? amount : depOf(b);
+  if (!sum) return `❓ Combien ${b.client_name} a payé ?`;
+  if (/pending/i.test(b.status)) return `⚠️ La demande de ${b.client_name} n'est pas encore acceptée. Accepte-la d'abord (« accepte ${b.client_name} »), puis redis-moi que l'acompte est reçu. Rien n'est noté.`;
+  const { held } = b.car_id ? await othersOn(b.car_id, day(b.start_date), day(b.end_date), b.id) : { held: [] };
+  if (held.length) return `⛔ Rien n'est noté : la ${b.cars?.name ?? 'voiture'} est déjà bloquée pour ${held[0]!.client_name} sur ces dates. Change d'abord la voiture de ${b.client_name}.`;
+  const r = await (await import('./phase5-finance.js')).recordPayment(b.id, sum, 'acompte', 'acompte reçu');
+  return /Paiement enregistré/.test(r) ? `🔒 C'est noté : ${sum} ${curOf(b)} d'acompte pour ${b.client_name}. La ${b.cars?.name ?? 'voiture'} est bloquée du ${longDay(b.start_date)} au ${longDay(b.end_date)}. Reste à régler : ${Math.max(0, Math.round((b.final_price ?? 0) - sum))} ${curOf(b)}. Sa confirmation arrive avec un bouton pour l'envoyer.` : `❌ Pas noté : ${r}`;
+}
+
+// ── Coordonnées bancaires données aux clients (gardées en privé, jamais dans le code) ──
+const BANK = 'resa:banque';
+export async function banque(text?: string, client?: string): Promise<string> {
+  const { kvGet } = await import('./app-store.js');
+  if (text?.trim()) { await kvSet(BANK, text.trim().slice(0, 600)); return '✅ Coordonnées bancaires gardées (en privé). Dis « envoie le RIB à <client> » et le message est prêt avec son montant et sa référence.'; }
+  const coord = await kvGet(BANK).catch(() => null);
+  if (!coord) return '❓ Je n\'ai pas encore tes coordonnées bancaires pour les clients. Écris-les une fois : « mes coordonnées bancaires : titulaire, IBAN, BIC », et je prépare le message à chaque fois.';
+  const q = (client ?? '').replace(/[,()"%*]/g, ' ').trim();
+  if (!q) return `Coordonnées bancaires gardées :\n${coord}`;
+  await loadRules().catch(() => {});
+  const { data } = await supabase.from('bookings').select(COLS).ilike('client_name', `%${q}%`).in('status', ['CONFIRMED', 'ACCEPTED']).gte('end_date', new Date().toISOString().slice(0, 10)).order('start_date').limit(5);
+  const l = (data ?? []) as unknown as Resa[];
+  if (l.length !== 1) return l.length ? `❓ Plusieurs réservations : ${l.map(b => b.client_name).join(', ')}. Laquelle ?` : `❌ Aucune réservation acceptée au nom de « ${q} ».`;
+  const b = l[0]!, { waPhone } = await import('./relance-clients.js');
+  return `Message prêt pour ${b.client_name} (${waPhone(b.client_phone) ?? b.client_phone ?? 'numéro à demander'}). Montre-le, et envoie-le avec whatsapp_web seulement après son oui :\n« ${bankText(b, coord, depOf(b))} »`;
+}
+export function bankText(b: Resa, coord: string, dep: number): string {
+  const l = msgLang(b.client_lang), n = fullName(b.client_name), ref = b.id.slice(0, 8).toUpperCase(), a = dep ? ` : ${dep} ${curOf(b)}` : '', car = b.cars?.name ?? '', S = longDay(b.start_date, l), E = longDay(b.end_date, l);
+  return { fr: `Bonjour${n ? ` ${n}` : ''}, voici nos coordonnées bancaires pour l'acompte${a}.\n\n${coord}\n\nRéférence à indiquer : ${ref}\n${car}, du ${S} au ${E}\n\nDès réception, le véhicule est réservé à votre nom et vous recevez votre confirmation. Vous pouvez nous envoyer ici la preuve du virement.`,
+    en: `Hello${n ? ` ${n}` : ''}, here are our bank details for the deposit${a}.\n\n${coord}\n\nReference: ${ref}\n${car}, from ${S} to ${E}\n\nAs soon as we receive it, the vehicle is reserved in your name and you get your confirmation. You can send us the proof of transfer here.`,
+    es: `Hola${n ? ` ${n}` : ''}, aquí tiene nuestros datos bancarios para el anticipo${a}.\n\n${coord}\n\nReferencia: ${ref}\n${car}, del ${S} al ${E}\n\nEn cuanto lo recibamos, el vehículo queda reservado a su nombre y recibe su confirmación. Puede enviarnos aquí el justificante de la transferencia.`,
+    ar: `السلام عليكم${n ? ` ${n}` : ''}، هاذي المعلومات البنكية تاعنا للعربون${a}.\n\n${coord}\n\nالمرجع: ${ref}\n${car}، من ${S} إلى ${E}\n\nغير يوصلنا، السيارة تتحجز باسمك وتوصلك التأكيد. تقدر تبعثلنا هنا إثبات التحويل.` }[l];
 }
 
 /** « où en sont mes réservations ? » : chaque réservation à venir et ce qui reste à faire. */
@@ -194,7 +302,7 @@ export async function suiviText(): Promise<string> {
   const l = (data ?? []) as unknown as Resa[]; if (!l.length) return 'Aucune réservation en cours ou à venir.';
   const rows = await Promise.all(l.map(async b => {
     const seen = await seenOf(b.id), cur = b.currency === 'DZD' ? 'DA' : '€', paid = paidOf(b), d = gap(b.start_date, today), total = Math.round(b.final_price ?? 0);
-    const todo = /pending/i.test(b.status) ? '🟠 à accepter ou refuser' : d <= 0 ? `🟢 en cours, retour ${longDay(b.end_date)}` : paid <= 0 && condFor(b.car_id).advance > 0 ? '🟡 acompte pas encore reçu' : `🟢 confirmée, ${Math.round(paid)} ${cur} reçus`;
+    const todo = /pending/i.test(b.status) ? '🟠 à accepter ou refuser' : d <= 0 ? `🟢 en cours, retour ${longDay(b.end_date)}` : paid <= 0 && condFor(b.car_id).advance > 0 ? `🟡 acceptée, voiture pas bloquée : acompte${depOf(b) ? ` de ${depOf(b)} ${cur}` : ''} pas encore reçu` : `🔒 voiture bloquée, ${Math.round(paid)} ${cur} reçus`;
     const sent = (Object.keys(STEP_LABEL) as Step[]).filter(s => seen[s]).map(s => STEP_LABEL[s]);
     return `**${b.client_name}**, ${b.cars?.name ?? 'voiture'}\n• Du ${longDay(b.start_date)} au ${longDay(b.end_date)}, ${total} ${cur}\n• ${todo}${d > 0 ? `, arrive dans ${d} jour${d > 1 ? 's' : ''}` : ''}${sent.length ? `\n• Messages déjà proposés : ${sent.join(', ')}` : ''}`;
   }));

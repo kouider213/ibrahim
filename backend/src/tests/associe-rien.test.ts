@@ -97,8 +97,9 @@ async function main() {
   assert.deepEqual(A.neutralJson({ error: 'Réservé à Kouider', items: [{ name: 'x', solo: true, share_karim: false }] }), { error: 'Je ne peux pas faire ça ici.', items: [{ name: 'x' }] });
 
   // ── 3. Les conflits de dates restent vus, sans nommer personne ──
-  const past = (await supabase.from('bookings').select('car_id,start_date,end_date,status').in('status', ['CONFIRMED', 'ACTIVE']).limit(1)).data?.[0] as { car_id: string; start_date: string; end_date: string } | undefined;
-  if (past) assert.equal(await A.runAsAssociate(() => DB.checkCarAvailability(past.car_id, past.start_date, past.end_date)), false, 'voiture déjà prise');
+  const H = await import('../integrations/hold.js');
+  const past = (await supabase.from('bookings').select(H.HOLD_COLS).in('status', ['CONFIRMED', 'ACTIVE']).limit(1)).data?.[0] as unknown as { car_id: string; start_date: string; end_date: string } | undefined;   // 02/01/2027 : acceptée sans acompte = pas bloquée
+  if (past) assert.equal(await A.runAsAssociate(() => DB.checkCarAvailability(past.car_id, past.start_date, past.end_date)), !H.isHeld(past as never), 'voiture déjà prise');
 
   // ── 4. Partenaire partagé : ses voitures seulement, rien d'ancien ──
   const p0 = partners.find(p => (p.offers ?? []).some(o => o.car_id)), n0 = new Set((p0?.offers ?? []).map(o => o.car_id).filter(Boolean));

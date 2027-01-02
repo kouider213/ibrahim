@@ -1208,7 +1208,10 @@ async function createBooking(input: Record<string, unknown>, sessionId?: string)
     }
   }
 
-  return `✅ Réservation créée! ID: ${booking.id} | ${input['client_name']} | ${input['start_date']} → ${input['end_date']} | ${input['final_price']}€${calendarNote}${owner_ppd === null ? ' | ⚠️ Prix proprio manquant' : ''}${papersNote}${fridayWarning}${ramadanNote}${status === 'CONFIRMED' ? `\n📲 Lien à donner au client (agenda, bon PDF, suivi) : https://fikconciergerie.com/suivi/${booking.id}` : ''}${notes.length ? `\n${notes.join('\n')}` : ''}`;
+  // 02/01/2027 : sans acompte, la réservation est prise mais la voiture n'est pas bloquée
+  const hold = await import('./hold.js'), others = await hold.waitingNote(carId, String(input['start_date']), String(input['end_date']), String(booking.id));
+  const holdNote = `${hold.awaitsDeposit({ car_id: carId, status, start_date: String(input['start_date']), paid_amount: paidAmount, payment_status, rented_by: rentedBy }) ? '\n🟡 Voiture PAS encore bloquée : elle le sera dès que l\'acompte est noté.' : ''}${others ? `\n${others}` : ''}`;
+  return `✅ Réservation créée! ID: ${booking.id} | ${input['client_name']} | ${input['start_date']} → ${input['end_date']} | ${input['final_price']}€${calendarNote}${owner_ppd === null ? ' | ⚠️ Prix proprio manquant' : ''}${papersNote}${holdNote}${fridayWarning}${ramadanNote}${status === 'CONFIRMED' ? `\n📲 Lien à donner au client (agenda, bon PDF, suivi) : https://fikconciergerie.com/suivi/${booking.id}` : ''}${notes.length ? `\n${notes.join('\n')}` : ''}`;
 }
 
 async function cancelBooking(input: Record<string, unknown>): Promise<string> {
@@ -1910,16 +1913,17 @@ async function checkCarAvailability(input: Record<string, unknown>): Promise<str
   const past = (await import('./date-note.js')).pastRange(startDate, endDate);   // 20/12 : « oui, libre » sur des dates passées
   if (past) return past;
 
+  const { HOLD_COLS, isHeld } = await import('./hold.js'); await loadRules().catch(() => {});
   const overlappingQuery = supabase
     .from('bookings')
-    .select('car_id, rented_by, client_name, start_date, end_date')
-    .in('status', ['CONFIRMED', 'ACTIVE'])
+    .select(`client_name, ${HOLD_COLS}`)
+    .in('status', ['CONFIRMED', 'ACCEPTED', 'ACTIVE', 'PENDING'])
     .lt('start_date', endDate)
     .gt('end_date', startDate);
 
   const { data: overlapping } = await overlappingQuery;
   type OverlapRow = { car_id: string; rented_by?: string; client_name?: string; start_date?: string; end_date?: string };
-  const overlapRows = (overlapping ?? []) as OverlapRow[];
+  const allRows = (overlapping ?? []) as unknown as OverlapRow[], overlapRows = allRows.filter(b => isHeld(b)), waitRows = allRows.filter(b => !isHeld(b));   // 02/01/2027 : sans acompte, la voiture n'est pas bloquée
   const busyCarIds = new Set([...overlapRows.map(b => b.car_id), ...(inAssociateContext() ? await (await import('./supabase.js')).busyCarIdsAll(startDate, endDate) : [])]);
 
   let carsQuery = supabase.from('cars').select('id, name, base_price, resale_price, houari_resale_price, category').eq('available', true);
@@ -1954,7 +1958,8 @@ async function checkCarAvailability(input: Record<string, unknown>): Promise<str
   const lines = available.map((c: { id: string; name: string; base_price: number | null; resale_price: number | null; houari_resale_price: number | null; category: string }) => {
     const client = c.resale_price != null ? `${c.resale_price} €/jour → ${Math.round(c.resale_price * days * 100) / 100} € (${days}j)` : 'prix client ?';
     const houari = c.houari_resale_price != null ? ` | Houari ${c.houari_resale_price.toLocaleString('fr-FR')} DA/jour` : '';
-    return `🚗 ${c.name} (${c.category}) — client ${client} | coût Houari ${c.base_price ?? '?'} €/jour${houari}`;
+    const wait = inAssociateContext() ? [] : waitRows.filter(w => w.car_id === c.id);
+    return `🚗 ${c.name} (${c.category})${wait.length ? ` ⚠️ pas bloquée, mais ${wait.map(w => w.client_name).join(', ')} attend dessus sans acompte payé` : ''} — client ${client} | coût Houari ${c.base_price ?? '?'} €/jour${houari}`;
   });
 
   return `✅ Disponible du ${startDate} au ${endDate} (${days} jours):\n${lines.join('\n')}`;

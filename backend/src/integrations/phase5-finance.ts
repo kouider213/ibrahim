@@ -160,6 +160,9 @@ export async function recordPayment(
 
   if (error) return `Erreur enregistrement paiement: ${error.message}`;
 
+  // 02/01/2027 : premier paiement = voiture bloquée → confirmation prête pour le client, autre voiture proposée à ceux qui attendaient la même
+  if (currentPaid <= 0) void import('./resa-suivi.js').then(m => m.depositReceived(bookingId)).catch(e => console.warn('[acompte]', e instanceof Error ? e.message : e));
+
   const remaining = total - newPaid;
   const statusEmoji = newStatus === 'PAID' ? '✅' : '⚠️';
 

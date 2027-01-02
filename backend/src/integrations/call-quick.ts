@@ -4,6 +4,7 @@
 // Prix (Kouider, en €) : cars.resale_price = prix client catalogue, cars.base_price = prix Houari (coût).
 // Jours = tranches de 24 h (rentalDays), comme create_booking.
 import { supabase, checkCarAvailability as isCarFree } from './supabase.js';
+import { HOLD_COLS, isHeld, waitingNote, type HoldRow } from './hold.js';
 import { findCar } from './expenses.js';
 import { executeTool } from './tool-executor.js';
 import { clientRisk } from '../notifications/client-care.js';
@@ -38,9 +39,9 @@ function checkDates(start: string, end: string): string | null {
 }
 
 async function conflictText(carId: string, start: string, end: string): Promise<string> {
-  const { data } = await supabase.from('bookings').select('client_name, start_date, end_date, rented_by')
-    .eq('car_id', carId).in('status', ['PENDING', 'CONFIRMED', 'ACTIVE']).lt('start_date', end).gt('end_date', start).limit(3);
-  return (data ?? []).map(b => `${b.client_name} du ${b.start_date} au ${b.end_date}${b.rented_by ? ` (${b.rented_by})` : ''}`).join(' ; ');
+  const { data } = await supabase.from('bookings').select(`client_name, ${HOLD_COLS}`)
+    .eq('car_id', carId).in('status', ['CONFIRMED', 'ACCEPTED', 'ACTIVE']).lt('start_date', end).gt('end_date', start).limit(6);
+  return ((data ?? []) as unknown as Array<HoldRow & { client_name: string; end_date: string }>).filter(b => isHeld(b)).slice(0, 3).map(b => `${b.client_name} du ${b.start_date} au ${b.end_date}${b.rented_by ? ` (${b.rented_by})` : ''}`).join(' ; ');
 }
 
 // ── 1. Réservation dictée ────────────────────────────────────────────────────
@@ -77,7 +78,8 @@ export async function quickBooking(input: Record<string, unknown>, actor: string
       `${eur(perDay)} par jour${priceSrc} = ${eur(finalPrice)}.`,
       owner != null ? `Prix Houari ${eur(owner)}/jour → bénéfice ${eur(profit!)}${profit! < 0 ? ' ⚠️ PERTE' : ''}.` : 'Prix Houari inconnu : bénéfice non calculé.',
       paid ? `Acompte déjà payé : ${eur(paid)}.` : '',
-      `Voiture libre ✅.`,
+      `Voiture libre ✅.`, await waitingNote(car.id, start, end),
+      paid ? '' : 'Sans acompte, la voiture ne sera pas bloquée.',
       await paperWarning(car.id, end).catch(() => ''),
       risk?.spoken || risk?.text ? `Client : ${risk.spoken || risk.text}` : '',
     ].filter(Boolean).join(' ');
@@ -279,11 +281,12 @@ export async function quickModifyBooking(input: Record<string, unknown>, session
   if (nothing) return 'Rien à changer : donne les nouvelles dates, la nouvelle voiture ou le nouveau prix (ou cancel:true pour annuler).';
 
   // La voiture doit rester libre sur les nouvelles dates (hors cette réservation)
-  const { data: clash } = await supabase.from('bookings').select('client_name, start_date, end_date')
-    .eq('car_id', carId).neq('id', b.id).in('status', ['PENDING', 'CONFIRMED', 'ACTIVE'])
-    .lte('start_date', newEnd).gte('end_date', newStart).limit(3);
+  const { data: near } = await supabase.from('bookings').select(`client_name, ${HOLD_COLS}`)
+    .eq('car_id', carId).neq('id', b.id).in('status', ['CONFIRMED', 'ACCEPTED', 'ACTIVE'])
+    .lte('start_date', newEnd).gte('end_date', newStart).limit(6);
+  const clash = ((near ?? []) as unknown as HoldRow[]).filter(x => isHeld(x));
   const carLabel = car?.name ?? carOf(b);
-  if (clash?.length) return `❌ ${carLabel} pas libre sur ces dates : ${(clash as { client_name: string; start_date: string; end_date: string }[]).map(c => `${c.client_name} du ${c.start_date} au ${c.end_date}`).join(' ; ')}. Propose d'autres dates ou une autre voiture.`;
+  if (clash?.length) return `❌ ${carLabel} pas libre sur ces dates : ${(clash as unknown as { client_name: string; start_date: string; end_date: string }[]).map(c => `${c.client_name} du ${c.start_date} au ${c.end_date}`).join(' ; ')}. Propose d'autres dates ou une autre voiture.`;
 
   const profit = perDay != null && owner != null ? Math.round((perDay - owner) * days * 100) / 100 : null;
   if (input['confirmed'] !== true) {

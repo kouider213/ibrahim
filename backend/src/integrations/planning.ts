@@ -17,6 +17,7 @@
 //
 // Règles : 1 jour = 24 h, le jour du retour ne compte jamais (rentalDays) ; jamais de dispo annoncée au client sans son oui
 // (no-dispo-clients) → tout passe par des boutons qu'il touche ; locations au départ/retour de l'aéroport d'Oran.
+import { isHeld } from './hold.js';
 import { agencyOf, openAgencies } from './agencies-core.js';
 import { supabase } from './supabase.js';
 import { kvJson, kvPut, tg, ai, uid, jsonOf } from './ai-util.js';
@@ -31,7 +32,7 @@ export interface PBook {
   rented_by?: string | null; discount_applied?: number | null; currency?: string | null;
 }
 export type PayState = 'payé' | 'acompte' | 'rien';
-export interface Segment { id: string; client: string; phone: string | null; start: string; end: string; days: number; pay: PayState; due: number; acompte: number; conflict: boolean; hors?: boolean; note?: string }
+export interface Segment { id: string; client: string; phone: string | null; start: string; end: string; days: number; pay: PayState; due: number; acompte: number; conflict: boolean; held?: boolean; hors?: boolean; note?: string }
 export interface CarRow { car: PCar; segments: Segment[]; bookedDays: number; gaps: Array<{ from: string; to: string; days: number }> }
 
 const DEAD = /^(REJECTED|CANCELLED|CANCELED)$/i;
@@ -95,11 +96,11 @@ export async function buildPlanning(from?: string, to?: string): Promise<Plannin
     const segments: Segment[] = mine.map(b => {
       const start = d10(b.start_date), end = d10(b.end_date);
       const fp = Number(b.final_price) || 0;
-      return { id: b.id, client: b.client_name, phone: b.client_phone ?? null, start, end, days: rentalDays(start, end, b.nb_days), pay: payState(b), due: Math.max(0, fp - paidOf(b)), acompte: acompteOf(b), conflict: false };
+      return { id: b.id, client: b.client_name, phone: b.client_phone ?? null, start, end, days: rentalDays(start, end, b.nb_days), pay: payState(b), due: Math.max(0, fp - paidOf(b)), acompte: acompteOf(b), conflict: false, held: isHeld(b) || /completed/i.test(b.status ?? '') };
     });
     for (let i = 0; i < segments.length; i++) for (let j = i + 1; j < segments.length; j++) {
       const a = segments[i]!, b = segments[j]!;
-      if (overlaps(a, b)) {
+      if (overlaps(a, b) && a.held && b.held) {   // sans acompte, la voiture n'est pas bloquée : pas un conflit
         a.conflict = b.conflict = true;
         conflicts.push({ car: car.name, a: a.client, b: b.client, from: a.start > b.start ? a.start : b.start, to: a.end < b.end ? a.end : b.end });
       }
@@ -171,7 +172,7 @@ export async function freeCars(start: string, end: string): Promise<Array<{ car:
   return cars
     .filter(c => !busy.has(c.id))
     .filter(c => c.available !== false)
-    .filter(c => !books.some(b => b.car_id === c.id && overlaps({ start: d10(b.start_date), end: d10(b.end_date) }, { start, end })))
+    .filter(c => !books.some(b => b.car_id === c.id && (isHeld(b) || /completed/i.test(b.status ?? '')) && overlaps({ start: d10(b.start_date), end: d10(b.end_date) }, { start, end })))
     .filter(c => !hors.some(h => h.car_id === c.id && overlaps({ start: h.from, end: h.to }, { start, end })))
     .map(car => ({ car, margin: marginPerDay(car) }))
     .sort((a, b) => b.margin - a.margin);

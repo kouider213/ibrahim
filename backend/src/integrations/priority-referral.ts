@@ -6,6 +6,7 @@
 //     reçoit d'autres dates / une autre voiture libre, et il est prévenu EN PREMIER si une voiture se libère (annulation) ;
 //  3. sur WhatsApp, son message est marqué « ⭐ client prioritaire » et la réponse proposée suit ces règles.
 // Le message de remerciement après la location explique l'avantage (client-care reviewText).
+import { isHeld } from './hold.js';
 import { supabase } from './supabase.js';
 import { kvGet, kvSet } from './app-store.js';
 import { queueTelegramMessage } from '../notifications/tg-outbox.js';
@@ -53,13 +54,13 @@ export async function jobPriorityEarlyAccess(): Promise<string> {
   const out: string[] = [];
   const [{ data: cars }, { data: bk }] = await Promise.all([
     supabase.from('cars').select('id, name').eq('available', true),
-    supabase.from('bookings').select('id, car_id, client_name, client_phone, client_lang, status, start_date, end_date, updated_at').gte('end_date', today).limit(1500),
+    supabase.from('bookings').select('id, car_id, client_name, client_phone, client_lang, status, start_date, end_date, updated_at, paid_amount, payment_status, rented_by').gte('end_date', today).limit(1500),
   ]);
   const C = (cars ?? []) as Array<{ id: string; name: string }>;
   const B = (bk ?? []) as Array<{ id: string; car_id: string; client_name: string; client_phone: string | null; client_lang: string | null; status: string; start_date: string; end_date: string; updated_at: string | null }>;
   for (const w of wavesFrom(today).filter(x => x.from > today)) {
     const days = Math.round((Date.parse(w.from) - Date.parse(today)) / 86_400_000);
-    const taken = new Set(B.filter(b => BUSY.includes(String(b.status).toUpperCase()) && b.start_date <= w.to && b.end_date >= w.from).map(b => b.car_id));
+    const taken = new Set(B.filter(b => isHeld(b) && b.start_date <= w.to && b.end_date >= w.from).map(b => b.car_id));
     const free = C.filter(c => !taken.has(c.id));
     // (a) Accès prioritaire : 42 jours avant (une seule fois par vague)
     if (prio.length && days <= 42 && days > 21 && !(await kvGet(`prio:early:${w.id}`))) {

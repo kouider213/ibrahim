@@ -1,3 +1,12 @@
+## 02/01/2027 (soir) — Accepter ≠ bloquer : la voiture est à celui dont l'acompte arrive (serveur + site)
+- **Règle (Kouider)** : une demande acceptée veut dire « on peut prendre la réservation ». La voiture n'est bloquée qu'une fois l'acompte reçu. Une seule règle : `backend/src/integrations/hold.ts` et `lib/hold.js` (site). Pas d'acompte demandé, location commencée ou gérée par le propriétaire = bloquée tout de suite.
+- **Site** : dates libres tant que l'acompte manque ; page du client « Acceptée, acompte attendu » avec le montant et deux boutons ; bon PDF et agenda seulement une fois la voiture bloquée ; calendrier et planning de l'admin en orange.
+- **Telegram** : bouton « 💶 Acompte reçu » sous la demande acceptée, avec une confirmation avant de noter. L'argent est noté, la voiture bloquée, la confirmation WhatsApp prête.
+- **Deux clients, même voiture** : prévenu dès la 2e demande ; au premier acompte, message prêt pour proposer un autre véhicule à l'autre.
+- **Outil `suivi_resa`** : `acompte_recu`, `rib`, `rib_set` (coordonnées bancaires gardées en privé dans app_kv, `resa:banque`).
+- **Corrigés** : `getAvailableCars` disait toutes les voitures libres (ancienne fonction de la base disparue) ; calendrier de l'admin : total multiplié par le nombre de jours ; « votre voiture vous attend » n'est plus proposé à un client qui n'a pas payé d'acompte.
+- **Limite connue** : la base a peut-être encore son ancien verrou, qui compte les acceptées sans acompte. Dans ce cas la demande arrive quand même sur Telegram avec « à ajouter à la main ».
+
 ## 02/01/2027 — Suivi des réservations, étude de chaque jour (serveur seulement)
 - **Demande faite sur le site** (`resa-suivi.ts`, `siteAck`) : le client qui écrit juste après reçoit un accusé de réception avec sa voiture, ses dates, son total et son lien de suivi, en 4 langues (avant : « nos prix vont de… »).
 - **Suivi étape par étape** : acompte, acompte reçu, J-7, veille, lendemain, veille du retour. Un message prêt, proposé avec les relances du matin, jamais envoyé sans son oui. Chaque étape n'est proposée qu'une fois.
