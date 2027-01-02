@@ -295,17 +295,28 @@ export async function banque(text?: string, client?: string): Promise<string> {
   const b = l[0]!, { waPhone } = await import('./relance-clients.js');
   return `Message prêt pour ${b.client_name} (${waPhone(b.client_phone) ?? b.client_phone ?? 'numéro à demander'}). Montre-le, et envoie-le avec whatsapp_web seulement après son oui${photo ? ' (la photo du RIB partira toute seule juste après le texte, dis-le-lui)' : ''} :\n« ${bankText(b, coord, depOf(b))} »`;
 }
+/** 02/01/2027 Kouider : « il doit toujours demander que le client envoie la preuve du virement ». Dans chaque message de RIB, toutes langues. */
 export function bankText(b: Resa, coord: string, dep: number): string {
   const l = msgLang(b.client_lang), n = fullName(b.client_name), ref = b.id.slice(0, 8).toUpperCase(), a = dep ? ` : ${dep} ${curOf(b)}` : '', car = b.cars?.name ?? '', S = longDay(b.start_date, l), E = longDay(b.end_date, l);
-  return { fr: `Bonjour${n ? ` ${n}` : ''}, voici nos coordonnées bancaires pour l'acompte${a}.\n\n${coord}\n\nRéférence à indiquer : ${ref}\n${car}, du ${S} au ${E}\n\nDès réception, le véhicule est réservé à votre nom et vous recevez votre confirmation. Vous pouvez nous envoyer ici la preuve du virement.`,
-    en: `Hello${n ? ` ${n}` : ''}, here are our bank details for the deposit${a}.\n\n${coord}\n\nReference: ${ref}\n${car}, from ${S} to ${E}\n\nAs soon as we receive it, the vehicle is reserved in your name and you get your confirmation. You can send us the proof of transfer here.`,
-    es: `Hola${n ? ` ${n}` : ''}, aquí tiene nuestros datos bancarios para el anticipo${a}.\n\n${coord}\n\nReferencia: ${ref}\n${car}, del ${S} al ${E}\n\nEn cuanto lo recibamos, el vehículo queda reservado a su nombre y recibe su confirmación. Puede enviarnos aquí el justificante de la transferencia.`,
-    ar: `السلام عليكم${n ? ` ${n}` : ''}، هاذي المعلومات البنكية تاعنا للعربون${a}.\n\n${coord}\n\nالمرجع: ${ref}\n${car}، من ${S} إلى ${E}\n\nغير يوصلنا، السيارة تتحجز باسمك وتوصلك التأكيد. تقدر تبعثلنا هنا إثبات التحويل.` }[l];
+  return { fr: `Bonjour${n ? ` ${n}` : ''},\n\nVoici nos coordonnées bancaires pour régler l'acompte de votre réservation.\n\n🚗 ${car}, du ${S} au ${E}\n💶 Acompte${a}\n\n${coord}\n\nRéférence à indiquer sur le virement : ${ref}\n\nUne fois le virement instantané effectué, merci de nous envoyer ici la preuve du virement (capture d'écran ou reçu de votre banque). Dès que le paiement est bien arrivé sur notre compte, le véhicule est réservé à votre nom et nous vous envoyons votre confirmation.\n\nMerci de votre confiance,\nL'équipe FIK Conciergerie`,
+    en: `Hello${n ? ` ${n}` : ''},\n\nHere are our bank details to pay the deposit for your rental.\n\n🚗 ${car}, from ${S} to ${E}\n💶 Deposit${a}\n\n${coord}\n\nReference to include with the transfer: ${ref}\n\nOnce you have made the instant transfer, please send us the proof of transfer here (screenshot or bank receipt). As soon as the payment has arrived in our account, the vehicle is reserved in your name and we send you your confirmation.\n\nThank you for your trust,\nThe FIK Conciergerie team`,
+    es: `Hola${n ? ` ${n}` : ''}:\n\nAquí tiene nuestros datos bancarios para pagar el anticipo de su alquiler.\n\n🚗 ${car}, del ${S} al ${E}\n💶 Anticipo${a}\n\n${coord}\n\nReferencia que debe indicar en la transferencia: ${ref}\n\nUna vez hecha la transferencia inmediata, envíenos aquí el justificante (captura de pantalla o recibo del banco), por favor. En cuanto el pago haya llegado a nuestra cuenta, el vehículo queda reservado a su nombre y le enviamos su confirmación.\n\nGracias por su confianza,\nEl equipo de FIK Conciergerie`,
+    ar: `السلام عليكم${n ? ` ${n}` : ''}،\n\nهاذي المعلومات البنكية تاعنا باش تخلص العربون.\n\n🚗 ${car}، من ${S} إلى ${E}\n💶 العربون${a}\n\n${coord}\n\nالمرجع لي تكتبو في التحويل: ${ref}\n\nكي تدير التحويل الفوري، من فضلك ابعثلنا هنا إثبات التحويل (صورة الشاشة ولا وصل البنك). غير يوصل المبلغ لحسابنا، السيارة تتحجز باسمك ونبعثولك التأكيد.\n\nشكرا على ثقتك،\nفريق FIK Conciergerie` }[l];
+}
+/** Il dit avoir payé, sans rien joindre → on lui demande la preuve, poliment. Jamais « c'est réservé » ici. */
+export function proofText(b: Resa): string {
+  const l = msgLang(b.client_lang), n = fullName(b.client_name);
+  return { fr: `Merci${n ? ` ${n}` : ''}. Pour suivre votre paiement, pouvez-vous nous envoyer ici la preuve du virement (capture d'écran ou reçu de votre banque) ? Dès que le paiement est bien arrivé sur notre compte, nous vous envoyons votre confirmation.`,
+    en: `Thank you${n ? ` ${n}` : ''}. So we can follow your payment, could you please send us the proof of transfer here (screenshot or bank receipt)? As soon as the payment has arrived in our account, we will send you your confirmation.`,
+    es: `Gracias${n ? ` ${n}` : ''}. Para seguir su pago, ¿puede enviarnos aquí el justificante de la transferencia (captura de pantalla o recibo del banco)? En cuanto el pago haya llegado a nuestra cuenta, le enviamos su confirmación.`,
+    ar: `شكرا${n ? ` ${n}` : ''}. باش نتبعو الدفع تاعك، تقدر تبعثلنا هنا إثبات التحويل (صورة الشاشة ولا وصل البنك)؟ غير يوصل المبلغ لحسابنا، نبعثولك التأكيد.` }[l];
 }
 
 // ── WhatsApp : le client demande le RIB, ou dit avoir payé (02/01/2027) ──
 const RIB_ASK = /\b(?:rib|iban)\b|coordonn[ée]e?s?\s+bancaires?|num[ée]ro\s+de\s+compte|(?:où|comment|sur quel compte)\b.{0,30}\b(?:virement|verser|envoyer|payer|r[ée]gler)\b.{0,25}\b(?:acompte|avance)|bank\s+(?:details|account)|account\s+number|datos\s+bancarios|n[úu]mero\s+de\s+cuenta|رقم الحساب|المعلومات البنكية/i;
 const PAID_SAID = /\b(?:j.?ai|je viens de?|on a|nous avons|c.?est)\b.{0,25}\b(?:fait|faire|envoy\p{L}*|vers\p{L}*|pay\p{L}*|effectu\p{L}*|parti)\b.{0,30}\b(?:virement|acompte|avance)|\b(?:virement|acompte)\b.{0,15}\b(?:est |bien )*(?:fait|effectu[ée]|envoy[ée]|parti|pay[ée]|vers[ée])|(?:preuve|capture|justificatif|re[çc]u)\s+(?:du |de |d.)?(?:virement|paiement|acompte)|(?:sent|made|done)\b.{0,20}\b(?:transfer|deposit)|(?:transfer|deposit)\b.{0,12}\b(?:done|sent|paid)|(?:hice|he hecho|he enviado)\b.{0,15}\btransferencia/iu;
+/** « Voici la preuve » : elle est là, ou elle arrive. */
+const PROOF_SENT = /preuve|capture|justificatif|re[çc]u (?:du|de)|ci-joint|screenshot|proof|receipt|justificante|comprobante|إثبات|وصل/i;
 const NOT_YET = /\b(?:pas|ferai|vais|ferons|demain|quand|apr[èe]s|d[èe]s que|si|will|not|when|ma[ñn]ana|cuando)\b/iu;
 /** Ce que dit un client à qui on attend l'acompte : il veut le RIB, il dit avoir payé, ou rien de tout ça. */
 export function bankWish(text: string): 'rib' | 'paye' | null {
@@ -331,7 +342,15 @@ export async function bankMessage(chat: string, text: string): Promise<boolean> 
   const b = await dueOf(chat); if (!b) return false;
   const K = `resa:banque:${w}:${b.id}`, { kvGet } = await import('./app-store.js');
   if (await kvGet(K).catch(() => null)) return false;
-  if (w === 'paye') { if (await payButton(b, `💶 ${b.client_name} dit avoir payé son acompte.\n« ${text.trim().slice(0, 200)} »`)) await kvSet(K, '1', 6 * 3600); return false; }
+  if (w === 'paye') { if (await payButton(b, `💶 ${b.client_name} dit avoir payé son acompte.\n« ${text.trim().slice(0, 200)} »`)) await kvSet(K, '1', 6 * 3600);
+    const to = (await import('./relance-clients.js')).waPhone(b.client_phone);
+    if (!to || PROOF_SENT.test(text)) return false;
+    const ask = proofText(b);
+    await (await import('./conscience.js')).createDecision(`🧾 ${b.client_name} n'a pas joint la preuve du virement. Je la lui demande ? (Inutile si sa capture arrive juste après.)\n\n${ask}`, [
+      { label: '📲 Demander la preuve', tool: 'whatsapp_web', input: { action: 'send', chat: to, text: ask } },
+      { label: 'Non, pas besoin', say: 'D\'accord, je ne lui demande rien.' }]);
+    return text.trim().length < 140;
+  }
   const coord = await kvGet(BANK).catch(() => null), phone = (await import('./relance-clients.js')).waPhone(b.client_phone);
   if (!coord || !phone) return false;
   await kvSet(K, '1', 6 * 3600);

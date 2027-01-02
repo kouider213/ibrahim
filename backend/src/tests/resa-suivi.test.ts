@@ -1,6 +1,7 @@
 // 02/01/2027 : suivi des réservations + étude des jours (npx tsx --env-file ../.env src/tests/resa-suivi.test.ts)
 import assert from 'node:assert/strict';
-import { siteAck, nextStep, stepText, waitStep, waitText, otherCarText, bankText, bankWish, PROMISED, longDay, type Resa, type Seen } from '../integrations/resa-suivi.js';
+import { claimsAvailability, claimsBooked } from '../integrations/no-dispo.js';
+import { siteAck, nextStep, stepText, waitStep, waitText, otherCarText, bankText, proofText, bankWish, PROMISED, longDay, type Resa, type Seen } from '../integrations/resa-suivi.js';
 import { ibanOf } from '../integrations/iban.js';
 import { awaitsDeposit, isHeld } from '../integrations/hold.js';
 import { DEFAULT_RULES, useRulesForTest } from '../integrations/rental-rules.js';
@@ -49,6 +50,8 @@ assert.match(full, /14 demandes : WhatsApp 14/); assert.match(full, /France 60 %
 assert.match(studyText(rows, [p('2027-01-01T19:30:00Z', 'Importer', 12)], undefined, false), /^📈 Étude d'hier, vendredi 1er janvier\n• Pub « Importer » : 700 vues/); assert.equal(busyHours(rows)?.pct, 100); assert.equal(studyText([], [], undefined, true), '');
 assert.ok(badLesson('La prochaine fois, affiche le prix dès le début.', 15)); assert.ok(!badLesson('Garde cette accroche, elle parle de la famille.', 15));
 for (const t of ['Envoyez-moi votre RIB svp', 'Bonjour, quelles sont vos coordonnées bancaires ?', 'Comment je fais pour vous verser l\'acompte ?', 'Can you send your bank details?', 'je n\'ai pas encore fait le virement, envoyez le rib', 'Sus datos bancarios por favor']) assert.equal(bankWish(t), 'rib', t);
+// 02/01/2027 Kouider : « toujours demander la preuve du virement », dans chaque langue ; et jamais « réservé » avant l'argent
+for (const l of ['fr', 'en', 'es', 'ar']) for (const x of [bankText(b({ client_lang: l }), 'IBAN TEST', 165), proofText(b({ client_lang: l }))]) { assert.match(x, /preuve du virement|proof of transfer|justificante|إثبات التحويل/, x); assert.ok(!claimsBooked(x) && !claimsAvailability(x), x); assert.doesNotMatch(x, /undefined|Houari/); }
 for (const t of ['J\'ai fait le virement ce matin', 'Le virement est fait', 'je viens de faire le virement de l\'acompte', 'Voici la preuve de virement', 'I have sent the deposit', 'C\'est bon j\'ai payé l\'acompte']) assert.equal(bankWish(t), 'paye', t);
 for (const t of ['Je ferai le virement demain', 'Je n\'ai pas encore payé l\'acompte', 'Merci beaucoup', 'Vous avez une Clio ?', 'Quand je vais faire le virement, la voiture est à moi ?', 'J\'arrive à 15h']) assert.equal(bankWish(t), null, t);
 const EX = 'ES91 2100 0418 4502 0005 1332';   // IBAN d'exemple public

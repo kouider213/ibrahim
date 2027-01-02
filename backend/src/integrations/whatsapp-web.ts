@@ -1299,6 +1299,7 @@ export async function sendWaText(chat: string, text: string): Promise<{ ok: bool
   void import('./foresight.js').then(m => m.logWa(chat, 'out', text)).catch(() => {});
   void import('./night-guard.js').then(m => m.clearClientWaiting(chat)).catch(() => {});
   noteWaSent(); await markDemande(chat, 'contacté', ['nouveau']).catch(() => {});
+  await ribPhotoAfter(chat, text);   // RIB écrit depuis l'app : la photo suit aussi
   return { ok: true };
 }
 

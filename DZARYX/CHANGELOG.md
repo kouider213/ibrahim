@@ -1,3 +1,8 @@
+## 02/01/2027 (nuit, 6) — RIB : message plus pro, preuve du virement toujours demandée (serveur)
+- **Chaque message de RIB** (français, anglais, espagnol, arabe) présente la voiture, les dates, l'acompte et la référence, et demande d'envoyer la preuve du virement. Le véhicule est réservé seulement quand l'argent est arrivé (`bankText`, `resa-suivi.ts`).
+- **Un client dit « j'ai payé » sans rien joindre** : Kouider reçoit un message prêt qui lui demande la preuve (`proofText`). Rien ne part sans son appui.
+- **RIB envoyé depuis l'app** : la photo du compte suit, comme sur Telegram.
+
 ## 02/01/2027 (nuit, 5) — Pubs renvoyées en lot, promesses de réservation, réponses directes (serveur + bot Telegram + VPS)
 - **Plusieurs pubs envoyées d'un coup** : le bot les ré-encodait toutes en même temps, la mémoire saturait et tout tombait (pubs perdues). Maintenant une file sur disque (`tgcall/mypub.py`, dossier `pubs_attente`) : une à la fois, reprise après une coupure, 5 essais, jamais effacée, la même pub envoyée deux fois = la meilleure image gardée, un seul bilan à la fin. Vidéo déjà en HD : image intacte, son remonté à −14 LUFS comme les autres.
 - **Machine** : 4 Go de mémoire de secours (`/swapfile`), et un programme tué par manque de mémoire ne redémarre plus tous les autres (`pm2-root.service.d/oom.conf`).
