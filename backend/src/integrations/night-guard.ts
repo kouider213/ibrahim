@@ -181,7 +181,8 @@ export async function draftNightReply(chat: string, said: string, convo: string,
   const brief = reply ? await import('./client-memory.js').then(m => m.clientBrief(via, chat)).catch(() => null) : null;
   if (reply) { const B = await import('./client-brief.js'); reply = B.noFalsePromise(B.dropInvented(brief ? B.dropKnownAsks(reply, brief) : reply, convo)); }   // 29/12
   // Phrase interdite (dispo, réservation, « assistant IA ») : on retire la phrase, on garde la bonne partie de la réponse
-  if (reply && (FORBIDDEN.test(reply) || AI_WORDS.test(reply))) { cutBad = true; needs ||= 'disponibilité à confirmer'; reply = sentences(reply).filter(s => !FORBIDDEN.test(s) && !AI_WORDS.test(s)).join('').trim(); if (norm(reply).length < 25) reply = ''; }
+  const { claimsBooked } = await import('./no-dispo.js');   // 02/01 : « à demain », « on vous la garde » passaient
+  if (reply && (FORBIDDEN.test(reply) || claimsBooked(reply) || AI_WORDS.test(reply))) { cutBad = true; needs ||= 'disponibilité à confirmer'; reply = sentences(reply).filter(s => !FORBIDDEN.test(s) && !claimsBooked(s) && !AI_WORDS.test(s)).join('').trim(); if (norm(reply).length < 25) reply = ''; }
   const fallback = !reply;
   if (fallback) reply = already ? SAFE_AGAIN(lang) : SAFE(lang);
   const whole = reply;

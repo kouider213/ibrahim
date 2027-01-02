@@ -1436,7 +1436,73 @@ def mypub_compress(path: str) -> str | None:
     return out
 
 
+import mypub as pubq   # file d'attente des pubs (sur disque)
 from mypub import mypub_film, mypub_hd   # image HD d'origine + sa musique au bon volume
+
+VIDEO_LOCK = asyncio.Semaphore(1)   # 02/01 : 10 vidéos d'un coup = 10 ffmpeg en même temps = mémoire pleine, tout tombait
+VIDEO_BUSY = 0                      # vidéos reçues pas encore triées : le bilan attend la dernière
+PUB_WAKE = asyncio.Event()
+PUB_ACK: dict[int, float] = {}
+
+
+async def mypub_enqueue(msg: Message, path: str, caption: str, frames: list[str], audio: str | None, actor: str, film: dict | None) -> None:
+    uid = msg.from_user.id
+    await asyncio.to_thread(pubq.queue_add, path, {'uid': uid, 'actor': actor, 'caption': caption, 'film': film, 'frames': [] if film else frames[:10], 'audio': None if film else audio})
+    if time.monotonic() - PUB_ACK.get(uid, -999) > 60:   # un album = un seul accusé de réception
+        PUB_ACK[uid] = time.monotonic()
+        await msg.reply_text("🎬 Bien reçu. Je prépare ta pub pour TikTok (HD, son, légende, jour). S'il y en a plusieurs, je les fais une par une et je te fais un seul bilan à la fin.")
+    PUB_WAKE.set()
+
+
+async def mypub_worker() -> None:
+    """Une pub à la fois. La file est sur le disque : une coupure ou un redémarrage ne perd rien."""
+    bilan = pubq.QUEUE_DIR / 'bilan.txt'
+    done: list[dict] = json.loads(bilan.read_text()) if bilan.exists() else []
+    uid = None
+    while True:
+        try:
+            item = await asyncio.to_thread(pubq.queue_next)
+            if not item:
+                if done and not VIDEO_BUSY:
+                    who = uid or done[0].get('uid')
+                    for part in split_text(pubq.recap(done)):
+                        await app.send_message(who, part)
+                    done = []; bilan.unlink(missing_ok=True)
+                PUB_WAKE.clear()
+                try:
+                    await asyncio.wait_for(PUB_WAKE.wait(), 5 if done else 60)
+                except asyncio.TimeoutError:
+                    pass
+                continue
+            mp4, meta = item
+            uid, film = meta['uid'], meta.get('film')
+            if meta['tries'] > pubq.MAX_TRIES:   # elle a déjà fait tomber le bot plusieurs fois
+                pubq.queue_fail(mp4)
+                done.append({'uid': uid, 'text': "❌ Je n'arrive pas à la préparer. Je garde la vidéo de côté, tu n'as rien à renvoyer.", 'film': film, 'title': (film or {}).get('title') or ''})
+                continue
+            for _ in range(20):   # pas assez de mémoire (rendu en cours…) → on patiente, 10 min au plus
+                if pubq.free_mb() > 1200:
+                    break
+                await asyncio.sleep(30)
+            try:
+                async with VIDEO_LOCK:
+                    out = await save_mypub(str(mp4), meta.get('caption') or '', meta.get('frames') or [], meta.get('audio'), meta['actor'], film)
+                text = str(out.get('text') or out.get('error') or 'OK')
+            except Exception as e:
+                log.warning('mypub %s essai %s: %s', mp4.name, meta['tries'], e)
+                if meta['tries'] < pubq.MAX_TRIES:   # serveur qui redémarre, réseau : on réessaie tout seul
+                    await asyncio.sleep(45 * meta['tries'])
+                    continue
+                pubq.queue_fail(mp4)
+                text = f"❌ Je n'ai pas réussi à la préparer ({str(e)[:120]}). Je garde la vidéo de côté, tu n'as rien à renvoyer."
+            else:
+                pubq.queue_done(mp4)
+            done.append({'uid': uid, 'text': text, 'film': film, 'title': (film or {}).get('title') or ''})
+            bilan.write_text(json.dumps(done, ensure_ascii=False))
+            log.info('mypub: %s', text[:120].replace('\n', ' '))
+        except Exception as e:
+            log.warning('mypub_worker: %s', e)
+            await asyncio.sleep(20)
 
 
 async def save_mypub(path: str, caption: str, frames: list[str], audio: str | None, actor: str, film: dict | None = None) -> dict:
@@ -1805,11 +1871,20 @@ async def on_message(_, msg: Message) -> None:
                 photo_wait[uid] = caption_wait
             if not (caption and EDL_CMD.search(caption) and not SPORT_CODE_CMD.search(caption)):
                 await app.send_chat_action(uid, enums.ChatAction.TYPING)
-                path = await msg.download(file_name=tempfile.mktemp(prefix='dzvid_', suffix='.mp4'))
+                global VIDEO_BUSY
+                VIDEO_BUSY += 1
+                path = ''
                 try:
-                    frames = await asyncio.to_thread(video_frames, path, 16)
-                    audio = await asyncio.to_thread(video_audio, path)
-                    son = await asyncio.to_thread(sound_audio, path)
+                    path = await msg.download(file_name=tempfile.mktemp(prefix='dzvid_', suffix='.mp4'))
+
+                    async def extract():
+                        async with VIDEO_LOCK:
+                            return (await asyncio.to_thread(video_frames, path, 16), await asyncio.to_thread(video_audio, path), await asyncio.to_thread(sound_audio, path))
+                    film = None
+                    if not msg.video_note and not (caption and (RUSH_CMD.search(caption) or EDL_CMD.search(caption))):
+                        async with VIDEO_LOCK:
+                            film = await asyncio.to_thread(mypub_film, path)   # 02/01 : une de nos pubs revenue avec sa musique, même sans un mot
+                    frames, audio, son = ([], None, None) if film else await extract()
                     if caption_wait is not None:
                         try:
                             caption = await asyncio.wait_for(asyncio.shield(caption_wait), max(0.5, VIDEO_TEXT_WAIT_S - (time.monotonic() - t_vid)))
@@ -1831,17 +1906,12 @@ async def on_message(_, msg: Message) -> None:
                             mine = bool((await api('/api/studio/my-pub/waiting', {}, actor, 15)).get('waiting'))
                         except Exception as e:
                             log.warning('mypub waiting: %s', e)
-                    film = None if msg.video_note or (caption and (RUSH_CMD.search(caption) or EDL_CMD.search(caption))) else await asyncio.to_thread(mypub_film, path)
-                    mine = mine or bool(film)   # 02/01 : une de nos pubs revenue avec sa musique, même sans un mot
+                    if film and caption and (RUSH_CMD.search(caption) or EDL_CMD.search(caption)):   # consigne arrivée après : pas pour TikTok
+                        film = None
+                        frames, audio, son = await extract()
+                    mine = mine or bool(film)
                     if mine:
-                        await msg.reply_text('🎬 Ta pub : je la prépare pour TikTok (légende + meilleur moment, 1 min environ)…')
-                        try:
-                            out = await save_mypub(path, caption, frames, audio, actor, film)
-                        except Exception as e:
-                            log.warning('mypub: %s', e)
-                            out = {'text': f'❌ Pub pas reçue : {str(e)[:150]}'}
-                        for part in split_text(str(out.get('text') or out.get('error') or 'OK')):
-                            await msg.reply_text(part)
+                        await mypub_enqueue(msg, path, caption, frames, audio, actor, film)
                         return
                     # 25/11 : « pub Clio » = VRAIE vidéo de la voiture pour les pubs TikTok → stockage FIK + bibliothèque
                     if caption and RUSH_CMD.search(caption):
@@ -1854,7 +1924,9 @@ async def on_message(_, msg: Message) -> None:
                         await msg.reply_text(str(out.get('text') or out.get('error') or 'OK'))
                         return
                 finally:
-                    os.unlink(path)
+                    VIDEO_BUSY -= 1
+                    if path:
+                        Path(path).unlink(missing_ok=True)
                 if caption and not mine and await car_tour(msg, actor, frames[::max(1, -(-len(frames) // 10))], caption):
                     return
                 if caption and SOUND_CMD.search(caption) and await car_sound(msg, actor, son, caption, frames):
@@ -2356,6 +2428,7 @@ async def main() -> None:
     asyncio.create_task(poll_pending())
     asyncio.create_task(heartbeat())
     asyncio.create_task(outbox_loop())
+    asyncio.create_task(mypub_worker())
     asyncio.create_task(catch_up_missed())
     await asyncio.Event().wait()
 

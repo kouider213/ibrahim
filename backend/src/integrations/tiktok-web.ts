@@ -225,7 +225,7 @@ ${weDo}Réponds UNIQUEMENT avec le texte de la réponse, rien d'autre.${it.kind 
     const cut = mine.length ? (await import('./fik-services.js')).dropRepeats(out, mine, it.text) : out; if (cut.length >= 12) out = cut;
   }
   if (!out && !extra) out = await ttSafe(it, { all: said, age: a, already: /^FIK\s*:/m.test(convo) });   // 28/12 : cerveaux gratuits à sec → le client a quand même une réponse prête
-  if (out && ND.claimsAvailability(out) && !(await ND.hasConfirmation(it.name).catch(() => false))) out = ND.withoutDispo(out, lt, `${said}\n${it.text}`);   // 26/11 jamais de dispo promise
+  if (out && await ND.overPromises(out, it.name, 'tt')) out = ND.withoutDispo(out, lt, `${said}\n${it.text}`);   // 26/11 jamais de dispo promise
   // 17/12 : complet jusqu'à début janvier (dates du client dans la discussion privée, pas encore dit)
   if (it.kind === 'dm' && !extra && !ND.FULL_RE.test(convo) && young === null && await ND.fullFor(it.name, it.text)
     && !(await import('./client-memory.js').then(m => m.hasUpcomingBooking('tt', it.name)).catch(() => true))) return ND.fullText(CL.detectClientLang(lt));

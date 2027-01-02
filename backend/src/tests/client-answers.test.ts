@@ -11,6 +11,13 @@ import { birthDateAge } from '../integrations/whatsapp-web.js';
 import { cleanRules, useRulesForTest } from '../integrations/rental-rules.js';
 useRulesForTest(cleanRules({}));
 const t = (s: string) => A(s, L(s)).topics.sort().join();
+{ // 02/01/2027 : plein, accident (question, pas urgence), jours d'ouverture
+  for (const [q, id] of [['Il faut rendre avec le plein ?', 'carburant'], ["L'essence est comprise ?", 'carburant'], ['Is it full tank to full tank?', 'carburant'], ["En cas d'accident ça se passe comment ?", 'accident'], ["Et si j'ai un accident ?", 'accident'], ['What if I have an accident?', 'accident'],
+    ['Bonjour vous êtes ouvert le dimanche ?', 'ouverture'], ['Vous travaillez le vendredi ?', 'ouverture'], ["C'est quoi vos horaires ?", 'ouverture'], ['Are you open on Sunday?', 'ouverture']] as const) assert.equal(t(q), id, q);
+  for (const q of ["J'ai eu un accident, je fais quoi ?", 'Vous avez une voiture essence ?', 'Elle est essence ou diesel ?', "L'appartement est ouvert le dimanche ?", 'Je peux venir dimanche ?', 'En plein été il y a des voitures ?']) assert.doesNotMatch(t(q), /carburant|accident|ouverture/, q);
+  assert.ok(isDelicate("J'ai eu un accident avec la voiture"));
+  for (const q of ['le plein ?', "et si j'ai un accident ?", 'vous êtes ouvert le dimanche ?']) for (const l of ['fr', 'en', 'es', 'darija_ar', 'darija_latin'] as const) { const x = A(q, l).lines[0] ?? ''; assert.ok(x, `${l} ${q}`); assert.equal(D.claimsAvailability(x) || D.claimsBooked(x), false, x); }
+}
 { // 29/12 : question connue oubliée → réponse exacte ajoutée ; déjà répondue → rien ne change
     assert.match(M('Bonjour ! Vous avez déjà vos dates ?', 'vous avez des sièges bébé ?', 'fr'), /^Bonjour ! Le siège bébé .*gratuit.* Vous avez déjà vos dates \?$/);
   for (const ok of ['Oui, le siège bébé est gratuit.', 'Oui, on a des sièges pour enfants, c\'est offert.']) assert.equal(M(ok, 'vous avez des sièges bébé ?', 'fr'), ok);

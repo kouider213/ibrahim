@@ -100,9 +100,10 @@ export async function inboxList(): Promise<{ items: InboxItem[]; stats: DayStats
       const f = await flagsFor(d.chat, d.preview, d.at);
       let draft = d.draft;
       // 27/11 : ancien brouillon qui promet des voitures « disponibles » sans que Kouider l'ait confirmé → remplacé (règle du 26/11)
-      if (ND.claimsAvailability(draft) && !(await ND.hasConfirmation(d.chat).catch(() => false))) {
+      const over = await ND.overPromises(draft, d.chat, tiktok ? 'tt' : 'wa');
+      if (over) {
         draft = ND.withoutDispo(draft, d.preview);
-        f.flags.push({ icon: '🛡', label: 'Réponse corrigée : jamais de dispo sans toi (touche Accepter pour dire que c\'est dispo)', tone: 'info' });
+        f.flags.push({ icon: '🛡', label: over === 'dispo' ? 'Réponse corrigée : jamais de dispo sans toi (touche Accepter pour dire que c\'est dispo)' : 'Réponse corrigée : elle disait « réservé » sans acompte noté', tone: 'info' });
       }
       items.push({ id, kind: tiktok ? 'tt' : 'wa', channel: tiktok ? 'tiktok' : 'whatsapp', name: d.chat, chat: d.chat, phone: /^\+?[\d\s]{8,}$/.test(d.chat) ? d.chat : null,
         text: clip(d.preview), draft, at: d.at, flags: f.flags, lang: langOf(d.preview), prio: 80 + f.bonus,
@@ -187,7 +188,7 @@ export async function inboxList(): Promise<{ items: InboxItem[]; stats: DayStats
 async function polish(out: string, clientText: string, chat: string): Promise<string> {
   out = out.trim().replace(/^["«]\s*|\s*["»]$/g, '').slice(0, 900);
   if (out && clientText && !CL.replyMatches(clientText, out)) out = await CL.rewriteInLang(out, clientText).catch(() => out);
-  if (out && ND.claimsAvailability(out) && !(await ND.hasConfirmation(chat).catch(() => false))) out = ND.withoutDispo(out, clientText);
+  if (out && await ND.overPromises(out, chat)) out = ND.withoutDispo(out, clientText);
   return out;
 }
 
@@ -236,7 +237,7 @@ const STYLE: Record<string, string> = {
 async function rewrite(it: InboxItem, draft: string, how: string): Promise<string> {
   if (LANGS[how]) {
     const out = await CL.rewriteInLang(draft, it.text, LANGS[how]);
-    return ND.claimsAvailability(out) && !(await ND.hasConfirmation(it.chat ?? it.name).catch(() => false)) ? CL.rewriteInLang(ND.checkingText('fr', it.text), it.text, LANGS[how]) : out;
+    return await ND.overPromises(out, it.chat ?? it.name, it.kind === 'tt' ? 'tt' : 'wa') ? CL.rewriteInLang(ND.checkingText('fr', it.text), it.text, LANGS[how]) : out;
   }
   const ag = how === 'aeroport' ? agencyIn(`${it.text} ${draft}`) : null;   // ville citée par le client ; sinon Oran
   const consigne = ag ? placeText(STYLE[how]!, ag) : STYLE[how] ?? how;

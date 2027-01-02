@@ -241,13 +241,13 @@ export async function editSheetClient(name: string, phone: string, create: boole
 }
 
 // ── Données Supabase (réservations, papiers, ancien cerveau client) ────────────────────────────────────────────
-export interface Bk { client_name: string | null; client_phone: string | null; start_date: string | null; end_date: string | null; status: string | null; final_price: number | null; total_price: number | null; payment_status: string | null; notes: string | null; client_age: number | null; cars?: { name?: string } | null }
+export interface Bk { client_name: string | null; client_phone: string | null; start_date: string | null; end_date: string | null; status: string | null; final_price: number | null; total_price: number | null; payment_status: string | null; notes: string | null; client_age: number | null; car_id?: string | null; paid_amount?: number | null; rented_by?: string | null; cars?: { name?: string } | null }
 export async function bookingsOf(c: Client): Promise<Bk[]> {
   const ors: string[] = [];
   for (const p of c.phones) { const k = phoneKey(p); if (k) ors.push(`client_phone.ilike.%${k.slice(-8)}%`); }
   for (const n of c.names) if (norm(n).split(' ').length >= 2) ors.push(`client_name.ilike.${n.replace(/[,()%]/g, ' ').trim()}`);
   if (!ors.length) return [];
-  const { data } = await supabase.from('bookings').select('client_name, client_phone, start_date, end_date, status, final_price, total_price, payment_status, notes, client_age, cars(name)')
+  const { data } = await supabase.from('bookings').select('client_name, client_phone, start_date, end_date, status, final_price, total_price, payment_status, notes, client_age, car_id, paid_amount, rented_by, cars(name)')
     .or(ors.join(',')).order('start_date', { ascending: false }).limit(20);
   return (data ?? []) as unknown as Bk[];
 }
@@ -651,6 +651,13 @@ export async function hasUpcomingBooking(ch: Ch, chat: string): Promise<boolean>
     const today = new Date().toISOString().slice(0, 10);
     return (await bookingsOf(r.c)).filter(REAL_BK).some(b => String(b.end_date ?? '').slice(0, 10) >= today);
   } catch { return true; }
+}
+/** 02/01 : une voiture est-elle VRAIMENT bloquée pour lui (acompte reçu, location en cours) ? Accepté sans acompte = non. */
+export async function hasHeldBooking(ch: Ch, chat: string): Promise<boolean> {
+  const r = await resolve(ch, chat, false); if (!r) return false;
+  const [{ isHeld }, { loadRules }] = await Promise.all([import('./hold.js'), import('./rental-rules.js')]); await loadRules();
+  const today = new Date().toISOString().slice(0, 10);
+  return (await bookingsOf(r.c)).some(b => String(b.end_date ?? '').slice(0, 10) >= today && isHeld(b));
 }
 /**
  * 07/12 Kouider : « Dzaryx ne doit JAMAIS répondre seul à un client avec qui on a déjà parlé sans mon accord ».

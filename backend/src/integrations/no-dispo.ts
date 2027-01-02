@@ -31,6 +31,40 @@ export function claimsAvailability(reply: string): boolean {
     || /(متوفر|متاحة|متاح|كاين[ةه]?\s+(طوموبيل|سيار)|عندنا\s+(طوموبيل|سيار))/.test(reply);
 }
 
+const CAR = '(?:voitures?|vehicules?|clio|duster|creta|500x|polo|picanto|i10|sandero|logan|jumpy|berlingo|golf|mercedes|cls|modele|car|vehicle|coche|tomobil\\w*)';
+const ASKED = `(?:${CAR}|reservation|location|booking|reserva|rental|dates|elle|il|it|tout)`;
+const DAYS = '(?:demain|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|ce soir|tout a l.heure)';
+const BOOKED = [
+  new RegExp(`\\b${ASKED}\\b[^.!?\\n]{0,40}\\b(?:est|sont|a ete)\\s+(?:(?:bien|deja|donc|maintenant|desormais)\\s+)*(?:reserve|confirme|bloque|valide|garde|a vous\\b|a toi\\b)`),
+  /\bc.?est\s+(?:(?:bien|donc|tout)\s+)*(?:confirme|reserve|bloque|valide|bon pour (?:vous|toi|le|la|les|du|vos|tes|demain)\b)/,
+  new RegExp(`\\b(?:on|nous|je)\\s+(?:vous|te)\\s+(?:la|le|l.|les)\\s?(?:ai |avons |a )?(?:garde|bloque|reserve|met)`), /\b(?:on|nous|je)\s+(?:vous|te|t.)\s?(?:a|avons|ai)\s+(?:bien\s+)?(?:reserve|bloque|garde)/,
+  new RegExp(`\\b${CAR}\\b[^.!?\\n]{0,30}\\b(?:vous|t.)\\s?(?:attend|attendra|attendent)\\b`), /\b(?:on|nous)\s+(?:vous|t.)\s?(?:attend|attendra|attendons|attendrons)\b/,
+  new RegExp(`(?:^|[,;:!]|\\bet|\\bsalam|\\bok|\\bparfait|\\bmerci|\\bbeaucoup)\\s*a ${DAYS}\\b`), new RegExp(`\\bon se (?:voit|retrouve)\\b`),
+  new RegExp(`\\b${ASKED}\\b[^.!?\\n]{0,40}\\b(?:is|are|has been|have been)\\s+(?:(?:now|all|already)\\s+)*(?:booked|confirmed|reserved|held|set|yours)\\b`), /\byou.?(?:re| are)\s+(?:all set|booked|confirmed)\b/, /\bwe.?(?:ll| will| have|ve)\s+(?:hold|keep|held|kept|booked|reserved)\b/, /\bsee you (?:tomorrow|tonight|on|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/,
+  /\b(?:coche|vehiculo|reserva|todo)\b[^.!?\n]{0,40}\b(?:esta|queda|estan)\s+(?:ya\s+)?(?:reservad|confirmad|bloquead)/, /\b(?:le|te) (?:guardamos|hemos reservado)\b/, /\bhasta manana\b/,
+  /\b(?:rah?i|rah|raha)\b[^.!?\n]{0,15}\b(?:m[7h]aj?ou?z|mahjou|reserv|confirm|bloqu)/, /\b(?:ghedwa|ghodwa|ghoudwa)\b[^.!?\n]{0,20}\b(?:n?chall?ah|inch?allah|nchouf|nchoufouk|aeroport|matar)/,
+];
+/** Phrase au conditionnel : « réservée DÈS RÉCEPTION de l'acompte », « pas encore bloquée » = la vérité, pas une promesse. */
+const NOT_YET = /\b(?:acompte|arbo?un|3arbo?un|deposit|anticipo|une fois|des que|des reception|apres|quand|lorsque|sans|si|s.il|pas|plus|jamais|avant de|pour (?:bloquer|reserver|confirmer)|once|when|after|until|as soon as|not|n.?t|if|cuando|en cuanto|aun|todavia|mazal|ki)\b/;
+/** 02/01/2027 : « c'est réservé », « à demain », « on vous la garde », « la voiture vous attend » à un client qui n'a rien versé (règle du jour : pas d'acompte = pas de voiture bloquée). */
+export function claimsBooked(reply: string): boolean {
+  return reply.split(/(?<=[.!?؟])\s+|\n+/).some(raw => {
+    if (/[?؟]\s*$/.test(raw.trim())) return false;
+    if (/محجوز[ةه]?\s*(?:لك|ليك|لكم|ليكم|باسمك|باسمكم)|تم\s+(?:تأكيد|حجز|الحجز)|حجزنا\s*(?:لك|لكم)|نخلوها\s*لك/.test(raw)) return !/عربون|مازال|بعد استلام|فور/.test(raw);
+    const t = raw.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘]/g, "'");
+    return BOOKED.some(re => re.test(t)) && !NOT_YET.test(t.replace(/\bpas de soucis?\b|\b(?:si|s'il) (?:vous|te) plait\b|\bif you like\b/g, ' '));
+  });
+}
+/** La règle entière, pour TOUS les canaux : ni dispo sans la confirmation de Kouider, ni réservation promise sans voiture vraiment bloquée pour lui. */
+export async function overPromises(reply: string, chat: string, ch: 'wa' | 'tt' = 'wa'): Promise<'dispo' | 'reserve' | null> {
+  if (claimsAvailability(reply) && !(await hasConfirmation(chat).catch(() => false))) return 'dispo';
+  if (!claimsBooked(reply)) return null;
+  const M = await import('./client-memory.js');
+  if (await M.hasHeldBooking(ch, chat).catch(() => false)) return null;
+  // Kouider le lui a déjà écrit lui-même (location réglée de vive voix, pas encore notée) : on ne le contredit pas
+  return (await M.sentTo(ch, chat).catch(() => [] as string[])).some(claimsBooked) ? null : 'reserve';
+}
+
 /** Réponse sûre dans la langue du client : on vérifie, on revient vers lui (+ période chargée si fêtes). */
 export function checkingText(l: ClientLang, clientText = ''): string {
   // 26/12 : « très demandée » seulement quand c'est vrai (mi-décembre → 5 janvier) ; avant, tout janvier y passait
@@ -57,7 +91,7 @@ export const stillChecking = (l: ClientLang): string => ({
 /** 26/12 : une phrase laissait croire qu'une voiture est libre → TOUTE la réponse devenait « on vérifie pour vos dates ». On enlève seulement cette phrase, et on dit ce qui est vrai. `all` : tous ses messages. */
 export function withoutDispo(reply: string, clientText: string, all = clientText): string {
   const l = detectClientLang(clientText || all);
-  const kept = reply.split(/(?<=[.!?؟])\s+|\n+/).map(x => x.trim()).filter(x => x && !claimsAvailability(x)).join(' ').trim();
+  const kept = reply.split(/(?<=[.!?؟])\s+|\n+/).map(x => x.trim()).filter(x => x && !claimsAvailability(x) && !claimsBooked(x)).join(' ').trim();
   const good = /[\p{L}]{3,}.*[\p{L}]{3,}.*[\p{L}]{3,}/u.test(kept) && kept.length >= 40 && !claimsAvailability(kept);
   if (notRental(clientText) || !rentalAsked(all)) return good ? kept : {
     darija_latin: 'Saha, c\'est noté 👍 Nchoufou w nroddoulek khbar nchallah.', darija_ar: 'صحا، سجلنا 👍 نشوفو ونردولك خبر إن شاء الله.',

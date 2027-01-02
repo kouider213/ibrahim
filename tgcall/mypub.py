@@ -2,6 +2,7 @@
 import json
 import logging
 import re
+import shutil
 import subprocess
 import tempfile
 import time
@@ -88,8 +89,17 @@ def mypub_hd(path: str) -> str | None:
             return np.frombuffer(raw, np.int16).astype(np.float64)
 
         dur, h = probe(path)
-        if not dur or h >= 1000:
+        if not dur:
             return None
+        if h >= 1000:   # 02/01 : déjà en HD → image intacte, mais son remonté comme les autres (il restait à -20 LUFS)
+            gain = loud_gain(path)
+            if gain < 0.5:
+                return None
+            out = tempfile.mktemp(prefix='dzmypubhd_', suffix='.mp4')
+            subprocess.run(['nice', '-n', '10', 'ffmpeg', '-v', 'error', '-y', '-i', path, '-map', '0:v:0', '-map', '0:a:0', '-c:v', 'copy',
+                            '-af', f'volume={gain:.1f}dB,alimiter=limit=0.84:level=false', '-c:a', 'aac', '-ar', '48000', '-b:a', '192k', '-movflags', '+faststart', out], check=True, timeout=300)
+            log.info('mypub hd: déjà en HD, son %+.1f dB', gain)
+            return out
         cands = []
         for f in [*PUBMG_DIR.glob('job_*/pub_sans_musique.mp4'), *PUBMG_DIR.glob('film/job/*/pub_sans_musique.mp4')]:   # 02/01 : pubs « film » aussi
             if time.time() - f.stat().st_mtime > 90 * 86_400:
@@ -121,11 +131,111 @@ def mypub_hd(path: str) -> str | None:
         vf = f'trim=start={-off:.3f},setpts=PTS-STARTPTS' if off < 0 else f'tpad=start_duration={off:.3f}:start_mode=clone'
         gain = loud_gain(path)
         out = tempfile.mktemp(prefix='dzmypubhd_', suffix='.mp4')
-        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(src), '-i', path, '-filter_complex', f'[0:v]{vf}[v];[1:a]volume={gain:.1f}dB,alimiter=limit=0.84:level=false[a]',
-                        '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-crf', '18', '-preset', 'medium', '-pix_fmt', 'yuv420p',
+        subprocess.run(['nice', '-n', '10', 'ffmpeg', '-v', 'error', '-y', '-threads', '2', '-i', str(src), '-i', path, '-filter_complex', f'[0:v]{vf}[v];[1:a]volume={gain:.1f}dB,alimiter=limit=0.84:level=false[a]',
+                        '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-crf', '18', '-preset', 'medium', '-threads', '2', '-pix_fmt', 'yuv420p',
                         '-r', '30', '-c:a', 'aac', '-ar', '48000', '-b:a', '192k', '-shortest', '-movflags', '+faststart', out], check=True, timeout=900)
         log.info('mypub hd: %s recalée (%.2f s, corr %.2f, son %+.1f dB) → 1080p', src.parent.name, off, score, gain)
         return out
     except Exception as e:
         log.warning('mypub hd: %s', e)
         return None
+
+
+# ── File d'attente sur disque ────────────────────────────────────────────────
+# 02/01/2027 : 10 pubs envoyées d'un coup → 10 ré-encodages HD en même temps → mémoire pleine, tout est tombé et les 10 pubs
+# ont été perdues. Maintenant : une seule à la fois, et la file est sur le disque (reprise après une coupure).
+QUEUE_DIR = Path(__file__).resolve().parent / 'pubs_attente'
+MAX_TRIES = 5
+
+
+def _height(path) -> int:
+    out = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=height', '-of', 'csv=p=0', str(path)],
+                         capture_output=True, text=True, timeout=30).stdout.strip().split('\n')[0]
+    return int(out) if out.isdigit() else 0
+
+
+def _write(f: Path, d) -> None:
+    t = f.with_suffix('.tmp'); t.write_text(json.dumps(d, ensure_ascii=False)); t.replace(f)
+
+
+def queue_add(path: str, meta: dict, base: Path | None = None) -> bool:
+    """Range la vidéo dans la file. La même pub déjà en attente (envoyée 2 fois) : on garde la meilleure image. False = déjà là en mieux."""
+    base = base or QUEUE_DIR; base.mkdir(exist_ok=True)
+    fid = (meta.get('film') or {}).get('id')
+    meta = {**meta, 'height': _height(path), 'tries': 0}
+    for j in sorted(base.glob('*.json')) if fid else []:
+        try:
+            old = json.loads(j.read_text())
+        except Exception:
+            continue
+        if (old.get('film') or {}).get('id') != fid or old.get('tries'):
+            continue   # autre pub, ou déjà en cours de préparation
+        if old.get('height', 0) < meta['height']:
+            shutil.move(path, j.with_suffix('.mp4')); _write(j, {**meta, 'caption': meta.get('caption') or old.get('caption', '')})
+            return True
+        Path(path).unlink(missing_ok=True)
+        return False
+    stem = base / f'{time.time_ns()}'
+    shutil.move(path, stem.with_suffix('.mp4'))
+    _write(stem.with_suffix('.json'), meta)   # écrit en dernier : sans lui, la vidéo n'existe pas pour la file
+    return True
+
+
+def queue_next(base: Path | None = None) -> tuple[Path, dict] | None:
+    """La plus ancienne. L'essai est compté AVANT le travail : une vidéo qui fait tout tomber ne tourne pas en boucle."""
+    for j in sorted((base or QUEUE_DIR).glob('*.json')):
+        mp4 = j.with_suffix('.mp4')
+        try:
+            meta = json.loads(j.read_text())
+        except Exception as e:
+            log.warning('pubs_attente %s illisible: %s', j.name, e); j.rename(j.with_suffix('.abime')); continue
+        if not mp4.exists():
+            j.unlink(missing_ok=True); continue
+        meta['tries'] = int(meta.get('tries') or 0) + 1
+        _write(j, meta)
+        return mp4, meta
+    return None
+
+
+def queue_done(mp4: Path) -> None:
+    mp4.with_suffix('.json').unlink(missing_ok=True); mp4.unlink(missing_ok=True)
+
+
+def queue_fail(mp4: Path) -> Path:
+    """Trop d'échecs : mise de côté (jamais effacée)."""
+    d = mp4.parent / 'echec'; d.mkdir(exist_ok=True)
+    mp4.with_suffix('.json').replace(d / f'{mp4.stem}.json'); mp4.replace(d / mp4.name)
+    return d / mp4.name
+
+
+def free_mb() -> int:
+    m = re.search(r'MemAvailable:\s+(\d+)', Path('/proc/meminfo').read_text())
+    return int(m.group(1)) // 1024 if m else 9999
+
+
+JOURS = ('lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.')
+MOIS = ('janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre')
+
+
+def recap(done: list[dict]) -> str:
+    """Une seule pub : la réponse complète. Plusieurs : UN message, dans l'ordre des dates, puis ce qui a un souci."""
+    if len(done) == 1:
+        return done[0]['text']
+    ok, bad = [], []
+    for d in done:
+        m = re.search(r'TikTok (?:\w+ )?(\d{1,2}) (\w+)', d['text']) or re.search(r'pr[ée]vue (?:\w+ )?(\d{1,2})()\b', d['text'])
+        (ok if re.match(r'[📅✅]', d['text']) and m and '⚠️' not in d['text'] else bad).append(d)
+        at = ((d.get('film') or {}).get('at') or '')[:10]
+        if m and at and int(at[8:]) == int(m.group(1)):
+            t = time.strptime(at, '%Y-%m-%d'); d['day'] = at; d['label'] = f"{JOURS[t.tm_wday]} {t.tm_mday} {MOIS[t.tm_mon - 1]}"
+        elif m:
+            d['day'] = f"z{int(m.group(1)):02d}"; d['label'] = ' '.join(x for x in m.groups() if x)
+    out = []
+    if ok:
+        ok.sort(key=lambda d: d['day'])
+        out.append(f"✅ {'Ta pub est' if len(ok) == 1 else f'Tes {len(ok)} pubs sont'} au calendrier, en HD avec ta musique :\n"
+                   + '\n'.join(f"• {d['label']} : {d.get('title') or 'ta pub'}" for d in ok)
+                   + '\n\nUne par jour, légendes déjà écrites. Je te préviens à chaque mise en ligne. Pour changer une date : app, MONTAGE › Ma pub.')
+    if bad:
+        out.append('\n\n'.join(f"« {d.get('title') or 'Ta pub'} » : {d['text']}" for d in bad))
+    return '\n\n'.join(out)

@@ -10,7 +10,7 @@ const add = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n 
 const say = (d: string, today: string) => d === today ? "aujourd'hui" : d === add(today, 1) ? 'demain' : new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 const h = (x: string) => x.replace(':', 'h');
 
-export type Ask = { k: 'moves'; from: number; days: number } | { k: 'plan'; from: number; days: number } | { k: 'car'; car: string } | { k: 'stock' | 'undo' | 'merci' | 'la' | 'rappels' | 'msgs' | 'unpaid' | 'did' | 'style' | 'duel' | 'duelpub' } | { k: 'camp'; what: CampAsk };
+export type Ask = { k: 'moves'; from: number; days: number } | { k: 'plan'; from: number; days: number } | { k: 'car'; car: string } | { k: 'stock' | 'undo' | 'merci' | 'la' | 'rappels' | 'msgs' | 'unpaid' | 'did' | 'style' | 'duel' | 'duelpub' | 'walink' | 'gotpubs' | 'wrote' | 'resas' } | { k: 'pubs'; what: 'soir' | 'demain' | 'semaine' | 'tout' } | { k: 'rib' | 'paid'; who: string } | { k: 'lieu'; text: string; on: 'arrive' | 'leave' } | { k: 'camp'; what: CampAsk };
 /** Phrase courte et sans ambiguïté seulement ; tout le reste part au cerveau. */
 export function dailyAsk(raw: string, cars: string[] = []): Ask | null {
   const t = norm(raw).replace(/^(?:(?:dis|hey|salut|dis moi|dzaryx|stp|au fait|khouya|frere|bon|et)[ ,]+)+/, '').replace(/[ ,]*(?:stp|s'il te plait|dzaryx|khouya|frere)?[ ?!.…]*$/, '');
@@ -24,6 +24,22 @@ export function dailyAsk(raw: string, cars: string[] = []): Ask | null {
   if (/^(?:qu'est[- ]ce que )?(?:tu as|t'as|ta) fait (?:quoi )?(?:aujourd'?hui|ce matin|pour moi aujourd'?hui)$/.test(t)) return { k: 'did' };
   if (/^(?:refais|fais|cree|donne)[- ]?(?:moi |la |moi la )?(?:une )?(?:autre )?(?:pub|video)? ?(?:avec |dans |en )(?:un )?(?:autre|nouveau) style$/.test(t)) return { k: 'style' };
   if (/^(?:fais|cree|lance)(?:[ -]moi)? (?:la |une )?(?:pub|video) (?:du |avec le )resultat(?: du duel| des votes)?$/.test(t)) return { k: 'duelpub' };
+  // 02/01 : demandes simples qui attendaient un cerveau (jusqu'à 80 s) alors que le code a la réponse
+  if (/^(?:re)?connect(?:e|er|es|ez)?[ -]?(?:moi |toi )?(?:a |au |mon |le )?(?:what?s? ?app|wtsp|wa)(?: business)?$/.test(t)) return { k: 'walink' };
+  if (/^(?:t'?as|tu as|tu a|ta|as[- ]tu) (?:bien |deja )?(?:recu|eu) (?:mes|les|toutes mes|toutes les) (?:\d+ )?(?:videos?|pubs?)(?: (?:que je t'ai envoyees?|avec (?:la |ma )?musique))?$/.test(t)) return { k: 'gotpubs' };
+  if (/^(?:c'est )?(?:quoi |quelle est |quelle |montre[- ]moi )?(?:la )?(?:pub|video)(?: tiktok)?(?: (?:qui )?(?:sort|part|passe|est publiee|est prevue|prevue))? (?:de |d')?(?:ce soir|aujourd'?hui|demain)(?: soir)?$/.test(t) || /^tu (?:publies|postes|partages) (?:quoi|quelle (?:pub|video)) (?:ce soir|aujourd'?hui|demain)$/.test(t)) return { k: 'pubs', what: /demain/.test(t) ? 'demain' : 'soir' };
+  if (/^(?:c'est quoi |quelles sont |montre[- ]moi |donne[- ]moi |liste )?(?:mes |les )(?:prochaines )?pubs?(?: (?:prevues|programmees|a venir))?(?: (?:du mois|de la semaine|cette semaine|ce mois[- ]ci|sur tiktok))?$/.test(t) || /^(?:c'est quoi |montre[- ]moi )?(?:le |mon )?calendrier (?:des pubs|tiktok)$/.test(t)) return { k: 'pubs', what: /semaine/.test(t) ? 'semaine' : 'tout' };
+  if (/^(?:qui|quels? clients?|combien de clients?) (?:m'a|m'ont|nous a|nous ont|a|ont) (?:ecrit|contacte)(?: (?:aujourd'?hui|sur what?s? ?app))*$/.test(t)) return { k: 'wrote' };
+  if (/^(?:montre[- ]moi |c'est quoi |donne[- ]moi |liste )?(?:mes |les |toutes les |tes )reservations?(?: (?:en cours|a venir|du moment|en attente))?$/.test(t) || /^(?:on a|j'ai|il y a) (?:quoi|combien) (?:comme |de )?reservations?$/.test(t)) return { k: 'resas' };
+  const rib = /^(?:envoie|envoi|envoies|prepare|donne)(?:[- ]lui)? (?:le |nos |mes |les )?(?:rib|iban|coordonnees bancaires)(?: (?:a|au client|pour) (?:monsieur |mr |m\. |madame |mme )?(.{3,40}))$/.exec(t); if (rib) return { k: 'rib', who: rib[1]!.trim() };
+  // Une QUESTION seulement : « il a payé l'acompte » sans « ? » = il l'annonce (c'est suivi_resa qui le note)
+  const paid = /\?/.test(raw) || /^est[- ]ce que /.test(t) ? /^(?:est[- ]ce que )?(?:le client |monsieur |mr |madame |la |le )?(.{3,32}?)(?: (?:il|elle))? a (?:bien |deja )?(?:paye|verse|envoye|regle) (?:son |l')?(?:acompte|avance)$/.exec(t) : null;
+  if (paid && !/^(?:il|elle|qui|on|client)$/.test(paid[1]!)) return { k: 'paid', who: paid[1]! };
+  const lieu = /^rappel(?:le|les|l)?[- ]moi (?:de |d')(.{3,48}?) (en rentrant(?: (?:a la maison|chez moi))?|quand je rentre(?: (?:a la maison|chez moi))?|quand j'arrive (?:a la maison|chez moi)|en arrivant (?:a la maison|chez moi)|en partant de la maison|quand je (?:pars|sors) de (?:la maison|chez moi))$/.exec(t);
+  if (lieu && !/\b\d{1,2} ?h\b|demain|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche/.test(lieu[1]!)) {
+    const own = /rappel\p{L}*[- ]moi (?:de |d['’])(.+?) (?:en|quand) /iu.exec(raw.replace(/\s+/g, ' '))?.[1];   // ses mots, accents compris
+    return { k: 'lieu', text: own && norm(own) === lieu[1] ? own : lieu[1]!, on: /pars|sors|partant/.test(lieu[2]!) ? 'leave' : 'arrive' };
+  }
   const camp = campAsk(t); if (camp) return { k: 'camp', what: camp };
   if (/^(?:c'est quoi |donne[- ]moi |montre[- ]moi )?(?:le |les )?(?:resultats?|votes?|score) (?:du|des|de mon|sur le|pour le) (?:duel|votes?)(?: tiktok)?$/.test(t) || /^(?:c'est )?(?:qui|quelle voiture) (?:gagne|a gagne|mene) (?:le |dans le )?duel$/.test(t)) return { k: 'duel' };
   if (/^(?:il )?(?:me |nous )?manque quoi (?:pour )?(?:demain|aujourd'?hui)$/.test(t)) return { k: 'moves', from: /demain/.test(t) ? 1 : 0, days: 1 };
@@ -157,6 +173,53 @@ async function didToday(sessionId: string): Promise<string> {
   return rows.length ? `Ce que j'ai fait pour toi aujourd'hui dans cette discussion :\n${rows.slice(-12).join('\n')}` : "Aujourd'hui, tu ne m'as encore rien demandé à faire dans cette discussion, à part des questions.";
 }
 
+const dz = (at: string) => localNow(Date.parse(at), 'Africa/Algiers');
+/** Le calendrier TikTok, tel qu'il est vraiment. */
+async function pubs(what: 'soir' | 'demain' | 'semaine' | 'tout'): Promise<string | null> {
+  const { pubSlots, postedPubIds } = await import('../marketing/tiktok-pub.js'), today = dz(new Date().toISOString()).date;
+  const l = (await pubSlots()).filter(x => x.mode === 'publish' && Date.parse(x.at) > Date.now()).sort((a, b) => a.at.localeCompare(b.at));
+  if (!l.length) return null;   // vide ou illisible : jamais « aucune pub » au hasard
+  const line = (x: { at: string; title: string }) => { const a = dz(x.at); return `• ${say(a.date, today)} à ${h(a.hhmm)} : « ${x.title} »`; };
+  if (what === 'soir' || what === 'demain') {
+    const d = add(today, what === 'demain' ? 1 : 0), s = l.find(x => dz(x.at).date === d); if (s) return `${what === 'demain' ? 'Demain' : 'Ce soir'} à ${h(dz(s.at).hhmm)} (heure d'Oran) : « ${s.title} ». Je te préviens quand elle est en ligne.`;
+    const done = what === 'soir' ? (await postedPubIds()).find(p => dz(p.at).date === today) : undefined;
+    return done ? `Celle d'aujourd'hui est déjà en ligne : « ${done.title ?? 'ta pub'} ».` : `Aucune pub prévue ${what === 'demain' ? 'demain' : 'ce soir'}.${l[0] ? `\nLa prochaine :\n${line(l[0])}` : ''}`;
+  }
+  const k = what === 'semaine' ? l.filter(x => dz(x.at).date < add(today, 7)) : l; if (!k.length) return 'Aucune pub programmée pour le moment.';
+  const taken = new Set(l.map(x => dz(x.at).date)), last = dz(k.at(-1)!.at).date, free: string[] = []; for (let d = today; d <= last; d = add(d, 1)) if (!taken.has(d) && d !== today) free.push(say(d, today));
+  return `${k.length} pub${k.length > 1 ? 's' : ''} programmée${k.length > 1 ? 's' : ''}, une par jour (heure d'Oran) :\n${k.slice(0, 35).map(line).join('\n')}${free.length ? `\n\nJour${free.length > 1 ? 's' : ''} encore libre${free.length > 1 ? 's' : ''} : ${free.slice(0, 8).join(', ')}.` : ''}`;
+}
+/** « T'as reçu mes vidéos ? » : ce qui est vraiment arrivé ces dernières 24 h, et où c'est rangé. */
+async function gotPubs(): Promise<string> {
+  const { kvGet } = await import('./app-store.js'), { pubSlots } = await import('../marketing/tiktok-pub.js'), today = dz(new Date().toISOString()).date;
+  const mine = (JSON.parse((await kvGet('pub:mine')) ?? '[]') as Array<{ id: string; at: string; title: string }>).filter(x => Date.now() - Date.parse(x.at) < 24 * 3600_000);
+  if (!mine.length) return 'Je n\'ai aucune pub à toi dans les dernières 24 h. Si tu viens de les envoyer, je les prépare une par une : je t\'écris dès que c\'est fini.';
+  const sl = new Map((await pubSlots()).map(x => [x.jobId, x.at]));
+  const rows = mine.map(x => ({ ...x, slot: sl.get(x.id) ?? '' })).sort((a, b) => (a.slot || '9').localeCompare(b.slot || '9'));
+  return `Oui, ${mine.length === 1 ? 'je l\'ai' : `j'en ai ${mine.length}`} :\n${rows.map(x => `• « ${x.title} » : ${x.slot ? `prévue ${say(dz(x.slot).date, today)} à ${h(dz(x.slot).hhmm)}` : 'reçue, pas au calendrier'}`).join('\n')}`;
+}
+async function whoWrote(): Promise<string | null> {
+  const { kvGet } = await import('./app-store.js'), today = localNow().date;
+  const log = (JSON.parse((await kvGet('wa:convlog')) ?? '[]') as Array<{ chat: string; at: number; dir: string; text: string }>).filter(x => localNow(x.at).date === today), by = new Map<string, { n: number; last: string; at: number; out: number }>();
+  for (const x of log) { const o = by.get(x.chat) ?? { n: 0, last: '', at: 0, out: 0 }; if (x.dir === 'in') { o.n++; o.last = x.text; o.at = x.at; } else o.out = x.at; by.set(x.chat, o); }
+  const l = [...by].filter(([, o]) => o.n).sort((a, b) => b[1].at - a[1].at);
+  if (!l.length) return 'Aucun client ne t\'a écrit sur WhatsApp aujourd\'hui.';
+  return `${l.length === 1 ? 'Un client t\'a écrit' : `${l.length} clients t'ont écrit`} sur WhatsApp aujourd'hui :\n${l.slice(0, 10).map(([c, o]) => `• ${c} à ${h(localNow(o.at).hhmm)} : « ${o.last.replace(/\s+/g, ' ').slice(0, 90)} »${o.out >= o.at ? ' (répondu)' : ' ⏳ attend ta réponse'}`).join('\n')}`;
+}
+async function rib(who: string, sessionId: string): Promise<string | null> {
+  if (/houari|karim|assoc/i.test(sessionId)) return null;
+  const r = await (await import('./resa-suivi.js')).banque(undefined, who), m = /^Message prêt pour (.+?) \((\+[\d\s]+)\)\.[\s\S]*? :\n« ([\s\S]+) »$/.exec(r);
+  if (!m) return /^(?:Message prêt|❌)/.test(r) ? null : r;   // numéro incomplet, nom pas trouvé : le cerveau cherche
+  await (await import('./whatsapp-web.js')).setWaPending(m[2]!, m[3]!);
+  return `✍️ Prêt pour ${m[1]} (${m[2]}) :\n\n« ${m[3]} »\n\nRéponds « oui » et je l'envoie sur WhatsApp. « non » pour laisser.`;
+}
+async function paidAsk(who: string): Promise<string | null> {
+  const today = localNow(Date.now(), 'Africa/Algiers').date, q = norm(who), l = (await nearBookings(0, 400)).filter(b => /confirmed|accepted|active/i.test(b.status) && (` ${norm(`${b.client_name ?? ''} ${b.cars?.name ?? ''}`)} `).includes(` ${q} `));
+  if (!l.length || l.length > 3) return null;
+  return l.map(b => { const c = b.currency === 'DZD' ? 'DA' : '€', p = Math.round(b.paid_amount ?? 0), full = /^paid$/i.test(b.payment_status ?? ''), d = String(b.start_date).slice(0, 10);
+    return `${b.client_name} (${b.cars?.name ?? 'voiture'}, ${d <= today ? 'en cours' : `départ ${say(d, today)}`}) : ${full ? 'oui, tout est payé.' : p > 0 ? `oui, ${p} ${c} reçus.` : `non, rien n'est noté. La voiture n'est pas bloquée tant que l'acompte n'est pas là.\nS'il vient de payer, dis « acompte reçu, ${b.client_name} ». Pour lui envoyer le RIB : « envoie le RIB à ${b.client_name} ».`}`; }).join('\n');
+}
+
 const pick = (a: string[]) => a[Math.floor(Math.random() * a.length)]!;
 export async function dailyAnswer(raw: string, sessionId: string): Promise<Direct | null> {
   const t = norm(raw); if (t.length > 95) return null;
@@ -166,7 +229,11 @@ export async function dailyAnswer(raw: string, sessionId: string): Promise<Direc
   }
   const a = dailyAsk(raw, /\bou\b|\bqui\b/.test(t) ? await carNames().catch(() => []) : []);
   if (!a) return null;
-  const text = a.k === 'merci' ? pick(['Avec plaisir khouya.', 'De rien, c\'est fait pour ça.', 'T\'inquiète, c\'est normal.', 'Quand tu veux.'])
+  if (/^(?:walink|gotpubs|wrote|resas|pubs|rib|paid|lieu)$/.test(a.k) && /houari|karim|assoc/i.test(sessionId)) return null;   // données de Kouider
+  const text = a.k === 'walink' ? await (await import('./whatsapp-web.js')).whatsappWebTool({ action: 'connect' }, sessionId).then(x => x.startsWith('🔗') ? 'Ton code WhatsApp vient de partir sur Telegram, avec la marche à suivre. Il expire en quelques minutes.' : x) : a.k === 'gotpubs' ? await gotPubs() : a.k === 'wrote' ? await whoWrote() : a.k === 'pubs' ? await pubs(a.what)
+    : a.k === 'resas' ? await (await import('./resa-suivi.js')).suiviText() : a.k === 'rib' ? await rib(a.who, sessionId) : a.k === 'paid' ? await paidAsk(a.who)
+    : a.k === 'lieu' ? await (await import('./place-reminders.js')).placeReminderTool({ action: 'add', text: a.text.replace(/^./, c => c.toUpperCase()), place: 'maison', on: a.on }).then(x => x.startsWith('❌') ? null : `📍 C'est noté : ${a.on === 'leave' ? 'quand tu pars de la maison' : 'quand tu rentres à la maison'}, je te dis « ${a.text} ».`)
+    : a.k === 'merci' ? pick(['Avec plaisir khouya.', 'De rien, c\'est fait pour ça.', 'T\'inquiète, c\'est normal.', 'Quand tu veux.'])
     : a.k === 'la' ? pick(['Oui, je suis là. Dis-moi.', 'Toujours là. Tu as besoin de quoi ?', 'Oui khouya, je t\'écoute.'])
       : a.k === 'undo' ? await undo(sessionId) : a.k === 'rappels' ? await reminders()
         : a.k === 'stock' ? await (await import('./stock-produits.js')).stockText() : a.k === 'car' ? await whereCar(a.car)

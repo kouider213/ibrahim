@@ -6,6 +6,10 @@
 
 ---
 
+## ⚡ Session 2027-01-02 (3) — File des pubs, promesses, réponses directes
+
+Toute réponse à un client passe par `overPromises` (jamais `claimsAvailability` seul). Traitement vidéo lourd dans le bot Telegram : sous `VIDEO_LOCK`, ou dans la file `pubs_attente`. Nouvelle question fréquente : `daily-answers.ts` + une phrase dans son test.
+
 ## ⚡ Session 2027-01-02 (2) — Coordonnées bancaires et réponses prêtes
 
 Un IBAN se reconnaît avec `iban.ts`, jamais en vocal, et les coordonnées restent dans app_kv (jamais dans le code ni sur le site). Les réponses prêtes se lisent par `drafts()`, qui passe par `cleanDrafts`.

@@ -736,7 +736,7 @@ async function handleWaNew(c: WaChat): Promise<void> {
   // 26/11 Kouider : « 18 hata 22 décembre » → réponse proposée en français. On répond comme le client écrit, sinon on réécrit.
   if (reply && !CL.replyMatches(said, reply)) reply = await CL.rewriteInLang(reply, said).catch(() => reply);
   // 26/11 Kouider : jamais « nos véhicules / c'est dispo » — lui-même doit demander à chaque fois (presque complet dès le 15/12)
-  if (reply && ND.claimsAvailability(reply) && !(await ND.hasConfirmation(name).catch(() => false))) { console.log('[wa-web] dispo promise retirée:', reply.slice(0, 120)); reply = ND.withoutDispo(reply, said, clientText); }
+  if (reply && (T ? ND.claimsAvailability(reply) || ND.claimsBooked(reply) : await ND.overPromises(reply, name))) { console.log('[wa-web] promesse retirée:', reply.slice(0, 120)); reply = ND.withoutDispo(reply, said, clientText); }
   if (reply) reply = HS.vouvoie(HS.humanize(reply), clientText);
   if (reply && forService) reply = importAgeSafe(reply, clientText);
   if (reply) reply = HS.fixSalam(reply, clientText || preview);
@@ -957,9 +957,10 @@ export async function handleWaYesNo(message: string): Promise<{ reply?: string; 
     }
   }
   // 01/01 : brouillon préparé avant la règle (« on a bien la Clio 4 ») → un simple « oui » l'envoyait. Une seule question, puis son « oui » compte.
-  if (yes && p.okDispo !== p.draft && ND.claimsAvailability(p.draft) && !(await ND.hasConfirmation(p.chat).catch(() => false))) {
+  const over = yes && p.okDispo !== p.draft ? await ND.overPromises(p.draft, p.chat) : null;
+  if (over) {
     await kvSet(PENDING_KEY, JSON.stringify({ ...p, at: undefined, okDispo: p.draft }), 12 * 3600);
-    return { reply: `✋ Pas encore envoyé à ${p.chat} : ce message lui dit qu'une voiture est disponible, et je n'ai pas de confirmation.\n\n« ${p.draft} »\n\nC'est confirmé avec Houari ? « oui » = je l'envoie, « non » = je laisse.` };
+    return { reply: `✋ Pas encore envoyé à ${p.chat} : ce message lui dit ${over === 'dispo' ? 'qu\'une voiture est disponible, et je n\'ai pas de confirmation' : 'que c\'est réservé, et aucun acompte n\'est noté pour lui'}.\n\n« ${p.draft} »\n\n${over === 'dispo' ? 'C\'est confirmé avec Houari ?' : 'C\'est bien réglé avec lui ?'} « oui » = je l'envoie, « non » = je laisse.` };
   }
   // 26/11 Kouider : « la Clio est dispo » / « j'ai des voitures » / « c'est complet » → retenu + réponse réécrite avec ÇA
   // (même « oui elle est dispo » : sinon le « oui » envoyait l'ancienne réponse « on vérifie »)
