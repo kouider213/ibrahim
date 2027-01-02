@@ -39,8 +39,8 @@ export async function privacyCheck(): Promise<{ ok: boolean; info: string }> {
   const bad = (buckets ?? []).filter(b => b.public && PRIVATE_BUCKETS.includes(b.name)).map(b => `dossier ${b.name}`);
   const key = await siteKey(); if (!key) return { ok: !bad.length, info: bad.length ? `à fermer : ${bad.join(', ')}` : 'dossiers privés OK (clé du site non trouvée, tables non testées)' };
   const { data: st } = await supabase.from('site_settings').select('content').eq('id', 1).single();
-  const pub = (st?.content ?? {}) as { profit?: unknown; company?: { rib?: string } };
-  if (pub.profit || pub.company?.rib) bad.push('réglages du site (bénéfices ou RIB)');
+  const pub = (st?.content ?? {}) as { profit?: unknown; company?: { rib?: string; titulaire?: string; bic?: string } };
+  if (pub.profit || pub.company?.rib || pub.company?.titulaire || pub.company?.bic) bad.push('réglages du site (bénéfices ou RIB)');
   bad.push(...await siteLeaks(async (p, b) => { const r = await fetch(SITE + p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b), signal: AbortSignal.timeout(15_000) }); return { status: r.status, json: await r.json().catch(() => null) as Record<string, unknown> | null }; }));
   const base = env.SUPABASE_URL, k = env.SUPABASE_SERVICE_KEY;
   const api = await (await get(`${base}/rest/v1/`, { apikey: k, Authorization: `Bearer ${k}` })).json() as { paths?: Record<string, unknown> };

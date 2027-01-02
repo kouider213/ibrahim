@@ -31,7 +31,7 @@ export async function getBrandInfo(): Promise<BrandInfo> {
       info.legal = co.legalLine(c);
       info.name = co.displayName(c).toUpperCase();
       info.tax = co.taxMention(c);
-      info.rib = c.rib?.trim() ? `RIB ${c.rib.trim()}${c.banque ? ` (${c.banque.trim()})` : ''}` : '';
+      info.rib = c.rib?.trim() ? [`${/^[A-Z]{2}/.test(c.rib) ? 'IBAN' : 'RIB'} ${c.rib.trim()}`, c.bic && `BIC ${c.bic}`, c.titulaire, c.banque].filter(Boolean).join(' · ') : '';
       info.registered = co.isRegistered(c);
       if (c.emailPro?.trim()) info.email = c.emailPro.trim();
       if (c.siege?.trim()) info.address = c.siege.trim();

@@ -6,6 +6,7 @@ export function ibanOf(text: string): string | null {
       if (r === 1) return c;
     }
   }
-  return null;
+  // RIB algérien : 20 chiffres (banque 3, agence 5, compte 10, clé 2)
+  return /(?<![\d+][ \u00a0]?)(?<![A-Za-z])\d(?:[ \u00a0]?\d){19}(?![ \u00a0]?\d)/.exec(text)?.[0].replace(/\s/g, '') ?? null;
 }
 export const hasIban = (text: string): boolean => ibanOf(text) !== null;

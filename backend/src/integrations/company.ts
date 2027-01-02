@@ -22,6 +22,10 @@ export interface Company {
   tva?: 0 | 9 | 19;       // taux appliqué sur les factures (0 = non assujetti / IFU)
   rib?: string;           // RIB pour les virements, imprimé sur les factures
   banque?: string;
+  titulaire?: string;     // titulaire du compte (02/01/2027 : compte donné aux clients = ce compte, voir pay-account.ts)
+  bic?: string;
+  refVirement?: string;   // ce que le client écrit sur le virement ; « numero » = numéro de réservation
+  numTva?: string;        // numéro de TVA de la société (le taux, c'est « tva »)
   emailPro?: string;
   dateCreation?: string;  // YYYY-MM-DD
   prep?: string[];        // 06/12 étapes de création cochées à la main (nom, notaire, siège…)
@@ -34,11 +38,13 @@ export const STATUS_LABEL: Record<CompanyStatus, string> = {
 };
 const FIELD_LABEL: Record<string, string> = {
   status: 'statut', raison: 'raison sociale', nomCommercial: 'nom commercial', gerant: 'gérant', capital: 'capital', siege: 'siège',
-  rc: 'RC', nif: 'NIF', nis: 'NIS', ai: 'article d\'imposition', carteAE: 'carte auto-entrepreneur', tva: 'TVA', rib: 'RIB', banque: 'banque',
+  rc: 'RC', nif: 'NIF', nis: 'NIS', ai: 'article d\'imposition', carteAE: 'carte auto-entrepreneur', tva: 'TVA', rib: 'compte bancaire', banque: 'banque', titulaire: 'titulaire du compte', bic: 'BIC', refVirement: 'référence du virement', numTva: 'numéro de TVA',
   emailPro: 'email pro', dateCreation: 'date de création', prep: 'étapes',
 };
 
-async function bankInfo(): Promise<Pick<Company, 'rib' | 'banque'>> { const r = await kvGetStrict('company:bank'); return r ? JSON.parse(r) as Pick<Company, 'rib' | 'banque'> : {}; }
+const BANK_KEYS = ['rib', 'banque', 'titulaire', 'bic', 'refVirement'] as const;   // jamais dans site_settings (lu par tous les visiteurs)
+type Bank = Pick<Company, (typeof BANK_KEYS)[number]>;
+async function bankInfo(): Promise<Bank> { const r = await kvGetStrict('company:bank'); return r ? JSON.parse(r) as Bank : {}; }
 
 let cache: { at: number; c: Company } | null = null;
 export async function getCompany(): Promise<Company> {
@@ -55,7 +61,7 @@ export async function getCompany(): Promise<Company> {
 }
 
 /** Une vraie société = au moins un NIF (ou une carte auto-entrepreneur) : factures, mentions légales, TVA/IFU s'activent. */
-export const isRegistered = (c: Company) => !!(c.nif?.trim() || c.carteAE?.trim());
+export const isRegistered = (c: Company) => !!(c.nif?.trim() || c.carteAE?.trim() || c.numTva?.trim());
 export const displayName = (c: Company) => (c.raison?.trim() || c.nomCommercial?.trim() || 'Fik Conciergerie');
 
 /** Ligne légale imprimée en pied de page de TOUS les documents (vide tant qu'il n'y a rien). */
@@ -65,7 +71,7 @@ export function legalLine(c: Company): string {
     forme && !(c.raison ?? '').toUpperCase().includes(forme.toUpperCase()) ? forme : '',
     c.capital?.trim() && ['eurl', 'sarl', 'spa'].includes(c.status) ? `capital ${c.capital.trim()}` : '',
     c.rc?.trim() && `RC ${c.rc.trim()}`, c.nif?.trim() && `NIF ${c.nif.trim()}`, c.nis?.trim() && `NIS ${c.nis.trim()}`,
-    c.ai?.trim() && `AI ${c.ai.trim()}`, c.carteAE?.trim() && `Carte AE ${c.carteAE.trim()}`,
+    c.ai?.trim() && `AI ${c.ai.trim()}`, c.carteAE?.trim() && `Carte AE ${c.carteAE.trim()}`, c.numTva?.trim() && `TVA ${c.numTva.trim()}`,
   ].filter(Boolean).join(' · ');
 }
 
@@ -82,7 +88,8 @@ export function checkCompany(c: Company): string[] {
   const w: string[] = [];
   if (c.nif && digits(c.nif).length !== 15) w.push(`NIF : ${digits(c.nif).length} chiffres (un NIF algérien en a en général 15) — vérifie.`);
   if (c.nis && digits(c.nis).length !== 15) w.push(`NIS : ${digits(c.nis).length} chiffres (en général 15) — vérifie.`);
-  if (c.rib && digits(c.rib).length !== 20) w.push(`RIB : ${digits(c.rib).length} chiffres (un RIB algérien en a 20) — vérifie.`);
+  if (c.rib && !c.titulaire) w.push('Compte bancaire : ajoute le nom du titulaire, le client en a besoin pour le virement.');
+  if (c.rib && !/^[A-Z]{2}/.test(c.rib)) w.push('RIB algérien : vérifie avec ta banque que tes clients d\'Europe peuvent y faire un virement en euros.');
   if (c.status === 'auto_entrepreneur' && c.tva) w.push('Auto-entrepreneur : l\'IFU remplace la TVA → je mets la TVA à 0 sur les factures.');
   if (['eurl', 'sarl', 'spa'].includes(c.status) && !c.capital) w.push('Société : ajoute le capital (obligatoire sur les documents).');
   return w;
@@ -206,10 +213,19 @@ async function setCompany0(patch: Partial<Company>): Promise<{ company: Company;
     (next as unknown as Record<string, unknown>)[k] = s || undefined;
   }
   if (next.status === 'auto_entrepreneur') next.tva = 0;
+  if (next.rib && next.rib !== cur.rib) {
+    const ok = (await import('./pay-account.js')).cleanRib(next.rib);
+    if (!ok) throw new Error('Compte bancaire : ce numéro est faux ou incomplet (IBAN, ou RIB de 20 chiffres). Rien n\'est changé.');
+    next.rib = ok;
+  }
+  // autre compte : l'ancien titulaire, l'ancien BIC et l'ancienne référence ne restent jamais collés au nouveau numéro
+  if (cur.rib && next.rib !== cur.rib) for (const k of ['titulaire', 'bic', 'banque'] as const) if (!patch[k]) next[k] = undefined;
+  if (next.rib !== cur.rib && !patch.refVirement) next.refVirement = undefined;   // « service rendu » = tant que son compte n'est pas là
   next.updatedAt = new Date().toISOString();
   // 18/12 : RIB et banque à part — site_settings est lu par tous les visiteurs du site
-  const { rib, banque, ...open } = next;
-  if (rib !== cur.rib || banque !== cur.banque) await kvSet('company:bank', JSON.stringify({ rib, banque }));
+  const open: Company = { ...next }, bank = Object.fromEntries(BANK_KEYS.map(k => [k, next[k]]));
+  for (const k of BANK_KEYS) delete open[k];
+  if (BANK_KEYS.some(k => next[k] !== cur[k])) await kvSet('company:bank', JSON.stringify(bank));
   content['company'] = open;
   // Les cases RC / NIF de l'admin du site restent synchronisées (pied de page du site, mentions légales)
   content['rc'] = next.rc ?? ''; content['nif'] = next.nif ?? '';
@@ -358,19 +374,20 @@ export async function companyFacts(): Promise<string> {
 export const maSocieteTool = {
   name: 'ma_societe',
   description: "SA SOCIÉTÉ (fiche unique recopiée partout : site, devis, contrats, bons de réservation, factures). "
-    + "'voir' = la fiche + ce qui manque ; 'modifier' + champs (status auto_entrepreneur|personne_physique|eurl|sarl|snc|spa|aucun, raison, nomCommercial, gerant, capital, siege, rc, nif, nis, ai, carteAE, tva 0|9|19, rib, banque, whatsapp, telephone (numéro algérien), email, adresse (agence), instagram, tiktok, facebook, dateCreation) — « vide » efface un champ — : « mon NIF c'est 0016… », « j'ai fait une SARL au capital de 100 000 DA » ; "
+    + "'voir' = la fiche + ce qui manque ; 'modifier' + champs (status auto_entrepreneur|personne_physique|eurl|sarl|snc|spa|aucun, raison, nomCommercial, gerant, capital, siege, rc, nif, nis, ai, carteAE, tva 0|9|19 (le TAUX), numTva (le NUMÉRO de TVA), rib (IBAN ou RIB) + titulaire + bic + banque, refVirement, whatsapp, telephone (numéro algérien), email, adresse (agence), instagram, tiktok, facebook, dateCreation) — « vide » efface un champ — : « mon NIF c'est 0016… », « j'ai fait une SARL au capital de 100 000 DA » ; "
     + "'etapes' = comment devenir une vraie société ; 'cocher'/'decocher' + etape = étape faite à la main (« j'ai réservé le nom », « le notaire c'est fait ») ; 'obligations' = déclarations, TVA/IFU ; 'facture' + client (nom ou id de réservation) [+ paiement, nif_client, adresse_client, nouvelle=true pour refaire] = facture (ou reçu sans NIF) envoyée en PDF sur Telegram ; 'factures' = liste ; 'plafond' = CA de l'année vs plafond auto-entrepreneur ; 'dossier_notaire' = dossier PDF pro pour le notaire (activités, fonctionnement, travail avec les propriétaires, forme EURL/SARL — SEL = non, objet social, questions, documents, étapes) envoyé sur Telegram ; « dossier/document pour le notaire », « présenter FIK au notaire », « refais-le ». Options : associe (prénom → SARL) ; retirer (« enlève X du dossier » : mots ou phrase, plusieurs séparés par ; — toute puce/phrase/partie qui les contient disparaît) ; ajouter + partie (« ajoute … dans la partie … ») ; annuler (« remets X ») ; reset=true (toutes les modifs effacées) ; voir_modifs=true. Les modifs sont GARDÉES pour les prochaines versions. Déjà voulu par Kouider (08/12) : pas de prénoms de partenaires, pas de chiffres, pas d'adresse tant qu'il n'a pas de local ; FIK travaille avec des propriétaires pour le moment et compte le devenir ; adresse = siège de la fiche (modifier siege). "
     + "PLUSIEURS NUMÉROS sur le site : 'numeros' = la liste ; 'ajouter_numero' + numero [+ nom_numero, service, appel, sans_whatsapp] = un numéro EN PLUS (le principal ne change pas ; pour le CHANGER = modifier whatsapp) ; 'enlever_numero' + numero. "
+    + "COMPTE BANCAIRE donné aux clients pour l'acompte ET imprimé sur les factures : « voici mon nouveau compte », « change le compte bancaire » = modifier avec rib, titulaire, bic, banque (tout ce qu'il donne, chiffres exacts) ; « rib » vide = retour au compte provisoire. RÉFÉRENCE que le client écrit sur le virement : refVirement (texte exact, ou « numero » = numéro de réservation). 'compte' = lire le compte et la référence donnés aujourd'hui. "
     + "JAMAIS inventer un numéro : seulement ceux qu'il donne.",
   input_schema: {
     type: 'object' as const,
     properties: {
-      action: { type: 'string', enum: ['voir', 'modifier', 'etapes', 'cocher', 'decocher', 'obligations', 'facture', 'factures', 'plafond', 'dossier_notaire', 'numeros', 'ajouter_numero', 'enlever_numero'] },
+      action: { type: 'string', enum: ['voir', 'modifier', 'compte', 'etapes', 'cocher', 'decocher', 'obligations', 'facture', 'factures', 'plafond', 'dossier_notaire', 'numeros', 'ajouter_numero', 'enlever_numero'] },
       numero: { type: 'string', description: 'ajouter_numero / enlever_numero : le numéro en plus' }, nom_numero: { type: 'string', description: 'nom affiché sur le site (ex. « Importation »)' }, service: { type: 'string', enum: Object.keys(PHONE_SERVICES), description: 'pages du site qui ouvrent ce WhatsApp' }, appel: { type: 'boolean', description: 'on peut aussi appeler' }, sans_whatsapp: { type: 'boolean' },
       etape: { type: 'string', description: 'cocher/decocher : activite|comptable|nom|siege|notaire|depot|casnos|assurance|contrats|belgique' },
       status: { type: 'string' }, raison: { type: 'string' }, nomCommercial: { type: 'string' }, gerant: { type: 'string' }, capital: { type: 'string' },
       siege: { type: 'string' }, rc: { type: 'string' }, nif: { type: 'string' }, nis: { type: 'string' }, ai: { type: 'string' }, carteAE: { type: 'string' },
-      tva: { type: 'number' }, rib: { type: 'string' }, banque: { type: 'string' }, emailPro: { type: 'string' }, dateCreation: { type: 'string' },
+      tva: { type: 'number' }, rib: { type: 'string' }, banque: { type: 'string' }, titulaire: { type: 'string' }, bic: { type: 'string' }, refVirement: { type: 'string', description: 'référence que le client écrit sur le virement' }, numTva: { type: 'string', description: 'numéro de TVA' }, emailPro: { type: 'string' }, dateCreation: { type: 'string' },
       whatsapp: { type: 'string' }, telephone: { type: 'string' }, email: { type: 'string' }, adresse: { type: 'string' }, instagram: { type: 'string' }, tiktok: { type: 'string' }, facebook: { type: 'string' },
       associe: { type: 'string', description: 'dossier_notaire : prénom de l\'associé (SARL) ; vide = seul (EURL)' },
       retirer: { type: 'string', description: 'dossier_notaire : mots/phrases à enlever, séparés par ;' }, ajouter: { type: 'string', description: 'dossier_notaire : texte à ajouter' }, partie: { type: 'string', description: 'dossier_notaire : partie où ajouter (ex. activités, propriétaires, questions)' }, annuler: { type: 'string', description: 'dossier_notaire : modif à défaire (mots)' }, reset: { type: 'boolean' }, voir_modifs: { type: 'boolean' },
@@ -386,15 +403,23 @@ export async function companyText(c: Company): Promise<string> {
     `🏢 ${STATUS_LABEL[c.status]}${c.raison ? ` — ${c.raison}` : ''}`,
     legalLine(c) ? `Sur tous tes documents : ${legalLine(c)}` : 'Aucun numéro légal pour l\'instant → rien n\'apparaît sur le site ni les documents, et je fais des REÇUS (pas des factures).',
     taxMention(c) ? `Factures : ${taxMention(c)}` : '',
-    c.rib ? `RIB imprimé sur les factures : ${c.rib}` : '',
+    c.rib ? `Compte donné aux clients et imprimé sur les factures : ${c.rib}${c.titulaire ? ` (${c.titulaire})` : ''}` : '',
     `Étapes : ${steps.filter(s => s.done).length}/${steps.length} faites${steps.some(s => !s.done) ? ` — reste : ${steps.filter(s => !s.done).map(s => s.label).join(' ; ')}` : ''}.`,
     ...checkCompany(c).map(w => `⚠️ ${w}`),
   ].filter(Boolean).join('\n');
 }
 
+/** Ce que les clients reçoivent aujourd'hui, mot pour mot. */
+export async function accountNow(): Promise<string> {
+  const P = await import('./pay-account.js'), p = await P.payAccount(), c = await getCompany();
+  return p ? `🏦 Compte donné aux clients (${p.own ? 'compte de ta société, aussi sur les factures' : 'compte provisoire, pas sur les factures'}) :\n${p.text}\nRéférence demandée au client : ${P.refText(c)}` : '❓ Aucun compte bancaire enregistré.';
+}
+
 export async function maSociete(input: Record<string, unknown>): Promise<string> {
   const a = String(input['action'] ?? 'voir');
   const c = await getCompany();
+  if ((a === 'compte' || BANK_KEYS.some(k => input[k])) && (await import('../auth/associate.js')).inAssociateContext()) return '❌ Réservé à Kouider.';
+  if (a === 'compte') return accountNow();
   if (a === 'voir') { const l = await getPhones(); return `${await companyText(c)}${l.length ? `\nNuméros en plus sur le site :\n${phonesText(l)}` : ''}`; }
   if (/numero/.test(a)) {
     const LIM = '\nJe ne lis que le WhatsApp principal : les messages reçus sur ces autres numéros arrivent seulement sur leur téléphone.';
@@ -424,7 +449,10 @@ export async function maSociete(input: Record<string, unknown>): Promise<string>
     if (Object.keys(ct).length) { try { const n = await setContact(ct); ctTxt = `✅ ${Object.keys(ct).map(k => `${CONTACT_LABEL[k as keyof Contact]} : ${n[k as keyof Contact] || 'effacé'}`).join(' · ')}. Changé sur le site, les documents et dans mes réponses aux clients.${ct['whatsapp'] ? ' ⚠️ RESTE À FAIRE : relier ce nouveau numéro au PC cloud, sinon je ne vois pas les messages qu\'il reçoit → propose-le tout de suite (whatsapp_web connect). À changer par Kouider lui-même : bio TikTok, Instagram, Facebook, fiche Google.' : ''}`; } catch (e) { return `❌ ${e instanceof Error ? e.message : e}`; } }
     if (ctTxt && !Object.keys(patch).length) return ctTxt;
     if (!Object.keys(patch).length) return '❌ Rien à modifier : donne le champ (ex. nif, rc, nis, ai, rib, status, raison, capital).';
-    const { company, warnings } = await setCompany(patch);
+    let company: Company, warnings: string[];
+    try { ({ company, warnings } = await setCompany(patch)); } catch (e) { return `❌ ${e instanceof Error ? e.message : String(e)}`; }
+    const bankOnly = Object.keys(patch).every(k => (BANK_KEYS as readonly string[]).includes(k));
+    if (bankOnly) return `${ctTxt ? `${ctTxt}\n` : ''}✅ C'est changé partout : messages de RIB aux clients, photo du compte${company.rib ? ', factures' : ''}.\n${await accountNow()}${warnings.filter(w => /compte|RIB/i.test(w)).map(w => `\n⚠️ ${w}`).join('')}\nRelis chaque chiffre. Les messages déjà envoyés ne changent pas.`;
     const changed = Object.keys(patch).map(k => FIELD_LABEL[k]).join(', ');
     return `${ctTxt ? `${ctTxt}\n` : ''}✅ ${changed} enregistré${Object.keys(patch).length > 1 ? 's' : ''}. C'est maintenant sur le site (pied de page, mentions légales), les devis, contrats, bons de réservation et factures.\n${await companyText(company)}${warnings.length ? '' : ''}`;
   }

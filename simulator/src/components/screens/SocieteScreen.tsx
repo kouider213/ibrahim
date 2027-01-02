@@ -14,11 +14,11 @@ import WaNumberSheet, { loadWa, waStatus, type WaLink } from './WaNumberSheet.ts
 // 26/12 : coordonnées réglables ici aussi, chaque ligne se touche pour être changée, trois onglets. /api/company (Kouider). Aucun numéro dans ce code.
 
 type Status = 'aucun' | 'auto_entrepreneur' | 'personne_physique' | 'eurl' | 'sarl' | 'snc' | 'spa';
-interface Company { status: Status; raison?: string; nomCommercial?: string; gerant?: string; capital?: string; siege?: string; rc?: string; nif?: string; nis?: string; ai?: string; carteAE?: string; tva?: 0 | 9 | 19; rib?: string; banque?: string; dateCreation?: string; prep?: string[] }
+interface Company { status: Status; raison?: string; nomCommercial?: string; gerant?: string; capital?: string; siege?: string; rc?: string; nif?: string; nis?: string; ai?: string; carteAE?: string; tva?: 0 | 9 | 19; rib?: string; banque?: string; titulaire?: string; bic?: string; refVirement?: string; numTva?: string; dateCreation?: string; prep?: string[] }
 interface Contact extends FikContact { maps_url: string; instagram: string; tiktok: string; facebook: string }
 interface Inv { no: string; bookingId: string; date: string; client: string; ttc: number; currency: string; url?: string; kind: 'facture' | 'recu' }
 interface Step { key: string; label: string; done: boolean; why: string; manual?: boolean; phase?: 'avant' | 'creation' | 'apres' }
-interface View { company: Company; contact?: Contact; phones?: ExtraPhone[]; statusLabels: Record<Status, string>; legal: string; tax: string; warnings: string[]; steps: Step[]; obligations: string[]; invoices: Inv[]; ae: { ca: number; ceiling: number; pct: number } }
+interface View { account?: string; company: Company; contact?: Contact; phones?: ExtraPhone[]; statusLabels: Record<Status, string>; legal: string; tax: string; warnings: string[]; steps: Step[]; obligations: string[]; invoices: Inv[]; ae: { ca: number; ceiling: number; pct: number } }
 
 type CK = Exclude<keyof Company, 'prep' | 'tva' | 'status'>;
 type Def<K> = { k: K; label: string; icon: string; hint?: string; ph?: string; mode?: 'numeric' | 'tel' | 'email' | 'url'; show?: (s: Status) => boolean };
@@ -36,8 +36,14 @@ const NUM_FIELDS: Array<Def<CK>> = [
   { k: 'nif', label: 'NIF, identifiant fiscal', icon: 'file', hint: 'En général 15 chiffres.' },
   { k: 'nis', label: 'NIS, identifiant statistique', icon: 'chart', hint: 'En général 15 chiffres.' },
   { k: 'ai', label: 'Article d\'imposition', icon: 'receipt', show: s => s !== 'auto_entrepreneur' },
-  { k: 'rib', label: 'RIB du compte pro', icon: 'card', hint: '20 chiffres. Imprimé sur les factures pour les virements.' },
-  { k: 'banque', label: 'Banque', icon: 'wallet', ph: 'BNA, CPA, BEA…' },
+  { k: 'numTva', label: 'Numéro de TVA', icon: 'receipt', hint: 'Le numéro. Le taux se règle dans « Changer le statut ».' },
+];
+const BANK_FIELDS: Array<Def<CK>> = [
+  { k: 'rib', label: 'IBAN ou RIB', icon: 'card', hint: 'Il remplace le compte donné aux clients et s\'imprime sur les factures. Commence par lui : un nouveau numéro efface l\'ancien titulaire, le BIC et la référence. Vide = retour au compte provisoire.' },
+  { k: 'titulaire', label: 'Titulaire du compte', icon: 'user', ph: 'Nom exact du compte' },
+  { k: 'bic', label: 'BIC', icon: 'globe', ph: 'Code de la banque' },
+  { k: 'banque', label: 'Banque', icon: 'wallet' },
+  { k: 'refVirement', label: 'Référence du virement', icon: 'tag', hint: 'Ce que le client écrit sur son virement. Écris « numero » pour utiliser le numéro de réservation.', ph: 'Service rendu' },
 ];
 const CT_FIELDS: Array<Def<keyof Contact>> = [
   { k: 'whatsapp', label: 'WhatsApp principal', icon: 'whatsapp', mode: 'tel', ph: '+213 5…' },
@@ -50,7 +56,7 @@ const CT_FIELDS: Array<Def<keyof Contact>> = [
   { k: 'facebook', label: 'Facebook', icon: 'globe', mode: 'url' },
 ];
 const ORDER: Status[] = ['aucun', 'auto_entrepreneur', 'personne_physique', 'eurl', 'sarl', 'snc', 'spa'];
-const WHERE = ['Site', 'Mentions légales', 'Emails', 'Devis', 'Bons', 'Contrats', 'Factures', 'Réponses de Dzaryx'];
+const WHERE = ['Site', 'Mentions légales', 'Emails', 'Devis', 'Bons', 'Contrats', 'Factures', 'RIB aux clients', 'Réponses de Dzaryx'];
 const dm = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const short = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
 type Tab = 'fiche' | 'etapes' | 'pieces';
@@ -98,7 +104,7 @@ export default function SocieteScreen() {
   const toggle = (s: Step) => { const set = new Set(v?.company.prep ?? []); if (set.has(s.key)) set.delete(s.key); else set.add(s.key); void save({ prep: [...set] }, set.has(s.key) ? 'Étape faite' : 'Étape à refaire'); };
 
   const c = v?.company, ct = v?.contact;
-  const registered = !!(c?.nif || c?.carteAE);
+  const registered = !!(c?.nif || c?.carteAE || c?.numTva);
   const done = v ? v.steps.filter(s => s.done).length : 0, next = v?.steps.find(s => !s.done);
   const line = (group: Edit['group'], d: Def<string>, val: string) => (
     <Item key={d.k} icon={d.icon} color={val ? T.accent : T.muted} title={d.label} sub={<span style={{ color: val ? T.text : T.faint, overflowWrap: 'anywhere' }}>{val ? (d.k === 'whatsapp' || d.k === 'phone' ? showPhone(val) : /^https?:/.test(val) ? short(val) : val) : 'À ajouter'}</span>}
@@ -132,6 +138,9 @@ export default function SocieteScreen() {
           {ct && <PhonesList phones={v.phones ?? []} busy={busy} onSave={savePhones} />}
           <List title="Identité">{ID_FIELDS.filter(d => !d.show || d.show(c.status)).map(d => line('company', d, String(c[d.k] ?? '')))}</List>
           <List title="Numéros officiels">{NUM_FIELDS.filter(d => !d.show || d.show(c.status)).map(d => line('company', d, String(c[d.k] ?? '')))}</List>
+
+          <List title="Compte bancaire">{BANK_FIELDS.map(d => line('company', d, String(c[d.k] ?? '')))}</List>
+          {v.account && <div style={{ fontSize: 13, color: T.muted, lineHeight: 1.55, margin: '-4px 4px 16px', whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{v.account}</div>}
 
           <Panel title="Où ça s'affiche">
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>{WHERE.map(w => <Badge key={w} color={T.muted}>{w}</Badge>)}</div>

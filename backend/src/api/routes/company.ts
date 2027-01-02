@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { requireMobileAuth } from '../middleware/auth.js';
-import { getCompany, setCompany, companySteps, companyObligations, checkCompany, legalLine, taxMention, invoiceList, yearRevenueDA, getContact, setContact, getPhones, setPhones, AE_CEILING_DA, STATUS_LABEL, type Company } from '../../integrations/company.js';
+import { accountNow, getCompany, setCompany, companySteps, companyObligations, checkCompany, legalLine, taxMention, invoiceList, yearRevenueDA, getContact, setContact, getPhones, setPhones, AE_CEILING_DA, STATUS_LABEL, type Company } from '../../integrations/company.js';
 
 // 06/12 : page « MA SOCIÉTÉ » de l'app — fiche unique recopiée partout (site, devis, contrats, bons, factures). Kouider seulement.
 const router = Router();
@@ -16,7 +16,7 @@ async function view(c?: Company) {
   const co = c ?? await getCompany();
   const ca = await yearRevenueDA().catch(() => 0);
   return {
-    company: co, statusLabels: STATUS_LABEL, legal: legalLine(co), tax: taxMention(co), warnings: checkCompany(co),
+    account: await accountNow().catch(() => ''), company: co, statusLabels: STATUS_LABEL, legal: legalLine(co), tax: taxMention(co), warnings: checkCompany(co),
     steps: companySteps(co), obligations: companyObligations(co), invoices: (await invoiceList()).slice(-30).reverse(),
     contact: await getContact(), phones: await getPhones(),
     ae: { ca, ceiling: AE_CEILING_DA, pct: Math.round((ca / AE_CEILING_DA) * 100) },

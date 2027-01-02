@@ -271,37 +271,44 @@ export async function acompteRecu(client: string, amount?: number): Promise<stri
 }
 
 // ── Coordonnées bancaires données aux clients (gardées en privé, jamais dans le code) ──
-const BANK = 'resa:banque', BANK_PHOTO = 'resa:banque:photo';   // photo : { iban, b64 }, numéro d'identité masqué
+const BANK_PHOTO = 'resa:banque:photo';   // photo : { iban, b64 }, numéro d'identité masqué
 /** La photo du compte, seulement si c'est bien l'IBAN écrit dans ce texte (coordonnées changées = plus de photo). */
 export async function bankPhotoFor(text: string): Promise<string | null> {
   const p = await kvJson<{ iban: string; b64: string } | null>(BANK_PHOTO, null);
-  return p && p.iban === ibanOf(text) ? p.b64 : null;
+  const id = ibanOf(text); if (!id) return null;
+  if (p && p.iban === id) return p.b64;
+  // compte de la société : image fabriquée depuis la fiche, elle suit donc tout changement
+  const c = await (await import('./company.js')).getCompany().catch(() => null);
+  return c?.rib && ibanOf(c.rib) === id ? (await import('./pay-account.js')).accountImage(c).catch(() => null) : null;
 }
 export async function banque(text?: string, client?: string): Promise<string> {
-  const { kvGet } = await import('./app-store.js');
-  if (text?.trim()) { await kvSet(BANK, text.trim().slice(0, 600)); return '✅ Coordonnées bancaires gardées (en privé). Dis « envoie le RIB à <client> » et le message est prêt avec son montant et sa référence.'; }
-  const coord = await kvGet(BANK).catch(() => null);
-  if (!coord) return '❓ Je n\'ai pas encore tes coordonnées bancaires pour les clients. Écris-les une fois : « mes coordonnées bancaires : titulaire, IBAN, BIC », et je prépare le message à chaque fois.';
+  const P = await import('./pay-account.js');
+  if (text?.trim()) {
+    const a = P.parseAccount(text); if (!a) return '❌ Je ne trouve pas de numéro de compte juste dans ce texte (IBAN, ou RIB de 20 chiffres). Rien n\'est changé.';
+    return (await import('./company.js')).maSociete({ action: 'modifier', ...a });
+  }
+  const pay = await P.payAccount(), coord = pay?.text;
+  if (!pay || !coord) return '❓ Je n\'ai pas encore tes coordonnées bancaires pour les clients. Écris-les une fois : « mes coordonnées bancaires : titulaire, IBAN, BIC », et je prépare le message à chaque fois.';
   const q = (client ?? '').replace(/[,()"%*]/g, ' ').trim();
   const photo = await bankPhotoFor(coord);
   if (!q) {
     if (photo) await (await import('../notifications/tg-outbox.js')).queueTelegramMessage('🏦 La photo de ton compte (numéro d\'identité caché)', photo).catch(() => {});
-    return `Coordonnées bancaires gardées :\n${coord}${photo ? '\nLa photo arrive sur Telegram.' : ''}`;
+    return `${await (await import('./company.js')).accountNow()}${photo ? '\nLa photo arrive sur Telegram.' : ''}`;
   }
   await loadRules().catch(() => {});
   const { data } = await supabase.from('bookings').select(COLS).ilike('client_name', `%${q}%`).in('status', ['CONFIRMED', 'ACCEPTED']).gte('end_date', new Date().toISOString().slice(0, 10)).order('start_date').limit(5);
   const l = (data ?? []) as unknown as Resa[];
   if (l.length !== 1) return l.length ? `❓ Plusieurs réservations : ${l.map(b => b.client_name).join(', ')}. Laquelle ?` : `❌ Aucune réservation acceptée au nom de « ${q} ».`;
   const b = l[0]!, { waPhone } = await import('./relance-clients.js');
-  return `Message prêt pour ${b.client_name} (${waPhone(b.client_phone) ?? b.client_phone ?? 'numéro à demander'}). Montre-le, et envoie-le avec whatsapp_web seulement après son oui${photo ? ' (la photo du RIB partira toute seule juste après le texte, dis-le-lui)' : ''} :\n« ${bankText(b, coord, depOf(b))} »`;
+  return `Message prêt pour ${b.client_name} (${waPhone(b.client_phone) ?? b.client_phone ?? 'numéro à demander'}). Montre-le, et envoie-le avec whatsapp_web seulement après son oui${photo ? ' (la photo du RIB partira toute seule juste après le texte, dis-le-lui)' : ''} :\n« ${bankText(b, coord, depOf(b), pay.ref(b.id.slice(0, 8).toUpperCase()))} »`;
 }
 /** 02/01/2027 Kouider : « il doit toujours demander que le client envoie la preuve du virement ». Dans chaque message de RIB, toutes langues. */
-export function bankText(b: Resa, coord: string, dep: number): string {
-  const l = msgLang(b.client_lang), n = fullName(b.client_name), ref = b.id.slice(0, 8).toUpperCase(), a = dep ? ` : ${dep} ${curOf(b)}` : '', car = b.cars?.name ?? '', S = longDay(b.start_date, l), E = longDay(b.end_date, l);
-  return { fr: `Bonjour${n ? ` ${n}` : ''},\n\nVoici nos coordonnées bancaires pour régler l'acompte de votre réservation.\n\n🚗 ${car}, du ${S} au ${E}\n💶 Acompte${a}\n\n${coord}\n\nRéférence à indiquer sur le virement : ${ref}\n\nUne fois le virement instantané effectué, merci de nous envoyer ici la preuve du virement (capture d'écran ou reçu de votre banque). Dès que le paiement est bien arrivé sur notre compte, le véhicule est réservé à votre nom et nous vous envoyons votre confirmation.\n\nMerci de votre confiance,\nL'équipe FIK Conciergerie`,
-    en: `Hello${n ? ` ${n}` : ''},\n\nHere are our bank details to pay the deposit for your rental.\n\n🚗 ${car}, from ${S} to ${E}\n💶 Deposit${a}\n\n${coord}\n\nReference to include with the transfer: ${ref}\n\nOnce you have made the instant transfer, please send us the proof of transfer here (screenshot or bank receipt). As soon as the payment has arrived in our account, the vehicle is reserved in your name and we send you your confirmation.\n\nThank you for your trust,\nThe FIK Conciergerie team`,
-    es: `Hola${n ? ` ${n}` : ''}:\n\nAquí tiene nuestros datos bancarios para pagar el anticipo de su alquiler.\n\n🚗 ${car}, del ${S} al ${E}\n💶 Anticipo${a}\n\n${coord}\n\nReferencia que debe indicar en la transferencia: ${ref}\n\nUna vez hecha la transferencia inmediata, envíenos aquí el justificante (captura de pantalla o recibo del banco), por favor. En cuanto el pago haya llegado a nuestra cuenta, el vehículo queda reservado a su nombre y le enviamos su confirmación.\n\nGracias por su confianza,\nEl equipo de FIK Conciergerie`,
-    ar: `السلام عليكم${n ? ` ${n}` : ''}،\n\nهاذي المعلومات البنكية تاعنا باش تخلص العربون.\n\n🚗 ${car}، من ${S} إلى ${E}\n💶 العربون${a}\n\n${coord}\n\nالمرجع لي تكتبو في التحويل: ${ref}\n\nكي تدير التحويل الفوري، من فضلك ابعثلنا هنا إثبات التحويل (صورة الشاشة ولا وصل البنك). غير يوصل المبلغ لحسابنا، السيارة تتحجز باسمك ونبعثولك التأكيد.\n\nشكرا على ثقتك،\nفريق FIK Conciergerie` }[l];
+export function bankText(b: Resa, coord: string, dep: number, ref: string): string {
+  const l = msgLang(b.client_lang), n = fullName(b.client_name), a = dep ? ` : ${dep} ${curOf(b)}` : '', car = b.cars?.name ?? '', S = longDay(b.start_date, l), E = longDay(b.end_date, l);
+  return { fr: `Bonjour${n ? ` ${n}` : ''},\n\nVoici nos coordonnées bancaires pour régler l'acompte de votre réservation.\n\n🚗 ${car}, du ${S} au ${E}\n💶 Acompte${a}\n\n${coord}\n\nRéférence à indiquer sur le virement : « ${ref} »\n\nUne fois le virement instantané effectué, merci de nous envoyer ici la preuve du virement (capture d'écran ou reçu de votre banque). Dès que le paiement est bien arrivé sur notre compte, le véhicule est réservé à votre nom et nous vous envoyons votre confirmation.\n\nMerci de votre confiance,\nL'équipe FIK Conciergerie`,
+    en: `Hello${n ? ` ${n}` : ''},\n\nHere are our bank details to pay the deposit for your rental.\n\n🚗 ${car}, from ${S} to ${E}\n💶 Deposit${a}\n\n${coord}\n\nReference to include with the transfer: « ${ref} »\n\nOnce you have made the instant transfer, please send us the proof of transfer here (screenshot or bank receipt). As soon as the payment has arrived in our account, the vehicle is reserved in your name and we send you your confirmation.\n\nThank you for your trust,\nThe FIK Conciergerie team`,
+    es: `Hola${n ? ` ${n}` : ''}:\n\nAquí tiene nuestros datos bancarios para pagar el anticipo de su alquiler.\n\n🚗 ${car}, del ${S} al ${E}\n💶 Anticipo${a}\n\n${coord}\n\nReferencia que debe indicar en la transferencia: « ${ref} »\n\nUna vez hecha la transferencia inmediata, envíenos aquí el justificante (captura de pantalla o recibo del banco), por favor. En cuanto el pago haya llegado a nuestra cuenta, el vehículo queda reservado a su nombre y le enviamos su confirmación.\n\nGracias por su confianza,\nEl equipo de FIK Conciergerie`,
+    ar: `السلام عليكم${n ? ` ${n}` : ''}،\n\nهاذي المعلومات البنكية تاعنا باش تخلص العربون.\n\n🚗 ${car}، من ${S} إلى ${E}\n💶 العربون${a}\n\n${coord}\n\nالمرجع لي تكتبو في التحويل: « ${ref} »\n\nكي تدير التحويل الفوري، من فضلك ابعثلنا هنا إثبات التحويل (صورة الشاشة ولا وصل البنك). غير يوصل المبلغ لحسابنا، السيارة تتحجز باسمك ونبعثولك التأكيد.\n\nشكرا على ثقتك،\nفريق FIK Conciergerie` }[l];
 }
 /** Il dit avoir payé, sans rien joindre → on lui demande la preuve, poliment. Jamais « c'est réservé » ici. */
 export function proofText(b: Resa): string {
@@ -351,10 +358,10 @@ export async function bankMessage(chat: string, text: string): Promise<boolean> 
       { label: 'Non, pas besoin', say: 'D\'accord, je ne lui demande rien.' }]);
     return text.trim().length < 140;
   }
-  const coord = await kvGet(BANK).catch(() => null), phone = (await import('./relance-clients.js')).waPhone(b.client_phone);
-  if (!coord || !phone) return false;
+  const pay = await (await import('./pay-account.js')).payAccount().catch(() => null), coord = pay?.text, phone = (await import('./relance-clients.js')).waPhone(b.client_phone);
+  if (!pay || !coord || !phone) return false;
   await kvSet(K, '1', 6 * 3600);
-  const msg = bankText(b, coord, depOf(b));
+  const msg = bankText(b, coord, depOf(b), pay.ref(b.id.slice(0, 8).toUpperCase()));
   await (await import('./conscience.js')).createDecision(`🏦 ${b.client_name} demande tes coordonnées bancaires pour l'acompte.\n« ${text.trim().slice(0, 200)} »\n\nMessage prêt${await bankPhotoFor(msg) ? ' (la photo du RIB part avec)' : ''} :\n${msg}`, [
     { label: '📲 Envoyer sur WhatsApp', tool: 'whatsapp_web', input: { action: 'send', chat: phone, text: msg } },
     { label: 'Non, je m\'en occupe', say: 'D\'accord, je ne lui envoie rien.' }]);

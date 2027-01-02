@@ -88,7 +88,8 @@ const I: Array<[RegExp, string[]]> = [
   [/\b(meteo|temps (il )?(fait|fera)|pluie|pleuv\w*|chaud|froid|neige)\b/, ['get_weather', 'get_weather_alerts']],
   [/\b(vols?|avion|aeroport|billets?|valise|bagages?)\b/, ['travel', 'air_algerie_search', 'voyage', 'promos_air_algerie']],
   // Médias, pubs, site, PC
-  [/\b(rib|iban|coordonnees bancaires)\b/, ['suivi_resa']],   // 02/01/2027 : « envoie le RIB à X »
+  [/\b(rib|iban|coordonnees bancaires)\b/, ['suivi_resa', 'ma_societe']],
+  [/\b(compte (?:bancaire|en banque)|reference (?:du|des|de|sur le) virements?|numero de tva|service rendu)\b/, ['ma_societe', 'suivi_resa']],   // 02/01/2027 : « envoie le RIB à X »
   [/\b(suivi (de |des |d )?(mes |la |les )?(resas?|reservations?)|(ou|comment) en (sont|est) (mes|les|la|ma) (resas?|reservations?)|acomptes?|arrhes)\b/, ['suivi_resa']],
   [/\b(quels? jours? (marche\w*|fonctionne\w*|on a le plus|j ai le plus|il y a le plus)|etude (des|de mes|de|du) (jours?|pubs?|tiktok)|quel public|(le plus|plus) de demandes?)\b/, ['equipe_tiktok']],
   [/\b(pubs?|publicite|videos?|tik ?tok|montage)\b/, ['video_studio', 'equipe_tiktok', 'publish_to_socials']],

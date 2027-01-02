@@ -1,3 +1,8 @@
+## 02/01/2027 (nuit, 7) — Un seul compte bancaire, changé partout ; référence « Service rendu » ; numéro de TVA (v488)
+- **Référence du virement** : tous les clients écrivent « Service rendu » tant que le compte est provisoire. Réglable (`refVirement`, « numero » = numéro de réservation).
+- **Nouveau compte** (« voici mon nouveau compte : titulaire, IBAN, BIC, banque » ou app › MA SOCIÉTÉ › Compte bancaire) : suit dans les messages de RIB (4 langues), la photo du compte (fabriquée depuis la fiche) et les factures. Numéro faux = refusé, rien ne change. L'ancien titulaire ne reste jamais collé au nouveau numéro. Vide = retour au compte provisoire. Une seule source : `pay-account.ts`, rangée en privé.
+- **Numéro de TVA** de la société (`numTva`) : site, mentions légales, devis, bons, contrats, factures.
+
 ## 02/01/2027 (nuit, 6) — RIB : message plus pro, preuve du virement toujours demandée (serveur)
 - **Chaque message de RIB** (français, anglais, espagnol, arabe) présente la voiture, les dates, l'acompte et la référence, et demande d'envoyer la preuve du virement. Le véhicule est réservé seulement quand l'argent est arrivé (`bankText`, `resa-suivi.ts`).
 - **Un client dit « j'ai payé » sans rien joindre** : Kouider reçoit un message prêt qui lui demande la preuve (`proofText`). Rien ne part sans son appui.
