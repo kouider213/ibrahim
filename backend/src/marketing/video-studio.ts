@@ -916,6 +916,7 @@ export async function videoStudioTool(input: Record<string, unknown>, actor = 'k
   // 30/11 : pubs motion design (style « Tout Oran ») + choix du jour + sa pub à lui
   if (action === 'pub_ideas') return (await import('./pub-mg.js')).proposePubConcepts(String(input['idea'] ?? ''));
   if (action === 'campagne') return (await import('./import-ads.js')).campaignTool((['lance', 'stop', 'auto', 'manuel'].includes(String(input['campagne'])) ? input['campagne'] : 'etat') as 'etat');
+  if (action === 'pub_refaire') return (await import('./pub-film.js')).remakeBad(input['job_id'] ? String(input['job_id']) : '');
   if (action === 'pub_mg') return (await import('./pub-mg.js')).createMgPub(input, actor);
   if (action === 'pub_mine_wait') return (await import('./pub-mg.js')).waitMyPub(input['job_id'] ? String(input['job_id']) : '', input['plan'] ? String(input['plan']) : '');
   if (action === 'pub_skip') return (await import('./pub-mg.js')).skipPubToday();

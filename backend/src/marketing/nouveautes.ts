@@ -6,6 +6,7 @@
  * - nouveautés gardées 45 jours → données à l'équipe pub et au cerveau ;
  * - conditions changées → chaque pub déjà programmée est relue : légende corrigée toute seule si la vidéo reste vraie, sinon signalée tout de suite.
  */
+import { createHash } from 'node:crypto';
 import { supabase } from '../integrations/supabase.js';
 import { kvGet, kvGetStrict, kvSet } from '../integrations/app-store.js';
 import type { Cond } from '../integrations/agencies-core.js';
@@ -73,15 +74,15 @@ export async function adText(jobId: string): Promise<string> {
   const [m, s] = await Promise.all([kvGet(`pub:mg:meta:${jobId}`).catch(() => null), kvGet(`pub:said:${jobId}`).catch(() => null)]);
   return `${m ?? ''} ${s ?? ''}`.trim();
 }
-export async function reviewCalendar(gone: string[] = []): Promise<{ fixed: string[]; bad: Array<{ title: string; at: string; why: string[] }>; blind: number }> {
+export async function reviewCalendar(gone: string[] = []): Promise<{ fixed: string[]; bad: Array<{ id: string; title: string; at: string; why: string[] }>; blind: number }> {
   const { pubSlots } = await import('./tiktok-pub.js'), { getStudioJob, saveCaption } = await import('./video-studio.js'), { ruleText } = await import('../integrations/rental-rules.js');
-  const now = await currentCond(), out = { fixed: [] as string[], bad: [] as Array<{ title: string; at: string; why: string[] }>, blind: 0 };
+  const now = await currentCond(), out = { fixed: [] as string[], bad: [] as Array<{ id: string; title: string; at: string; why: string[] }>, blind: 0 };
   for (const x of (await pubSlots()).filter(s => Date.parse(s.at) > Date.now())) {
     const job = await getStudioJob(x.jobId); if (!job) continue;
     const said = await adText(x.jobId); if (!said) out.blind++;
     const r = reviewAd({ title: job.title, ...(job.caption ? { caption: job.caption } : {}), said }, now, ruleText), txt = `${job.title} ${job.caption ?? ''} ${said}`.toLowerCase();
     const lost = gone.filter(g => g.length > 3 && txt.includes(g.toLowerCase())).map(g => `« ${g} » qui n'est plus proposé`);
-    if (r.state === 'false' || lost.length) out.bad.push({ title: job.title, at: x.at, why: [...(r.state === 'false' ? r.why : []), ...lost] });
+    if (r.state === 'false' || lost.length) out.bad.push({ id: x.jobId, title: job.title, at: x.at, why: [...(r.state === 'false' ? r.why : []), ...lost] });
     else if (r.state === 'caption') { await saveCaption(job.id, r.caption); out.fixed.push(job.title); }
   }
   return out;
@@ -99,7 +100,20 @@ export function changeMessage(d: { fresh: Item[]; gone: Item[]; cond: string[] }
   return L.join('\n\n');
 }
 
+/** 02/01 : textes, tarifs ou conditions changés sur le site (même sans passer par Dzaryx) → les réponses aux clients relisent tout de suite, au lieu d'attendre 6 h. */
+export async function followSite(): Promise<boolean> {
+  const { data, error } = await supabase.from('site_settings').select('content').eq('id', 1).single(); if (error || !data) return false;
+  const sig = createHash('sha1').update(JSON.stringify(data.content ?? {})).digest('hex'), K = 'site:contenu:sig', old = await kvGetStrict(K);
+  const again = await kvGetStrict(`${K}:encore`), same = old === sig;   // le site peut servir l'ancienne page quelques minutes → on relit une 2e fois au passage suivant
+  if (same && !again) return false;
+  if (old) { await kvSet('nightguard:site', '', 60); await (await import('../integrations/fik-services.js')).forgetPages(); await kvSet(`${K}:encore`, same ? '' : '1', 6 * 3600); }
+  if (same) return false;
+  await kvSet(K, sig); return !!old;
+}
+
 export async function jobNouveautes(): Promise<string> {
+  await followSite().catch(e => console.warn('[nouveautes] site', e instanceof Error ? e.message : e));
+  await (await import('./pub-film.js')).nextRemake().catch(e => console.warn('[nouveautes] refaire', e instanceof Error ? e.message : e));
   const prev = parse<Snap | null>(await kvGetStrict(STATE), null), cur = await snapshot(prev?.seen);   // lecture en panne → exception : rien n'est écrit
   if (!cur) return 'lecture incomplète, rien conclu';
   if (!prev) { await kvSet(STATE, JSON.stringify(cur)); return `point de départ : ${cur.items.length} offres`; }
@@ -114,7 +128,9 @@ export async function jobNouveautes(): Promise<string> {
   if (!d.fresh.length && !d.cond.length && !r.bad.length) return 'offre retirée, aucune pub touchée';
   const { createDecision } = await import('../integrations/conscience.js');
   const note = d.fresh.length ? `Annonce la nouveauté : ${d.fresh.slice(0, 3).map(i => `${WORD[i.kind]} ${i.name}`).join(', ')}` : `Nos conditions ont changé (${d.cond.join(' ; ')}) : mets en avant un avantage encore vrai`;
+  if (d.gone.length) await kvSet('pub:offre:parties', JSON.stringify(d.gone.map(g => g.name)), 30 * 86_400);
   await createDecision(changeMessage(d, r), [
+    ...(r.bad.length ? [{ label: r.bad.length > 1 ? `🔁 Refais ces ${r.bad.length} pubs, mêmes dates` : '🔁 Refais cette pub, même date', tool: 'video_studio', input: { action: 'pub_refaire' } }] : []),
     { label: d.fresh.length ? '🎬 Propose-moi une pub dessus' : '🎬 Propose-moi une nouvelle pub', tool: 'video_studio', input: { action: 'pub_ideas', idea: note } },
     { label: 'Pas de pub, merci', say: 'D\'accord, pas de pub. Je garde l\'information.' }]);
   return `annoncé : ${d.fresh.length} nouveauté(s), ${d.cond.length} condition(s), ${r.bad.length} pub(s) à refaire`;

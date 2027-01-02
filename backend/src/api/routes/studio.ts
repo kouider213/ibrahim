@@ -1,4 +1,5 @@
 import { sectionOpen } from '../../auth/assoc-scope.js';
+import type { FilmPub } from '../../marketing/pub-mg.js';
 import { Router } from 'express';
 import { requireMobileAuth } from '../middleware/auth.js';
 import { supabase } from '../../integrations/supabase.js';
@@ -100,9 +101,9 @@ router.post('/rush', async (req, res) => {
 
 // 30/11 POST /api/studio/my-pub { url, text?, describe? } — SA pub (sa musique), Telegram ou app → légende + boutons publier
 router.post('/my-pub', async (req, res) => {
-  const b = req.body as { url?: string; text?: string; describe?: string; at?: string };
+  const b = req.body as { url?: string; text?: string; describe?: string; at?: string; film?: FilmPub };
   if (!b.url || !/^https:\/\//.test(String(b.url))) { res.status(400).json({ error: 'url requise' }); return; }
-  try { res.json({ text: await (await import('../../marketing/pub-mg.js')).importMyPub(String(b.url), String(b.text ?? ''), String(b.describe ?? ''), String(b.at ?? '')) }); }
+  try { res.json({ text: await (await import('../../marketing/pub-mg.js')).importMyPub(String(b.url), String(b.text ?? ''), String(b.describe ?? ''), String(b.at ?? ''), b.film) }); }
   catch (err) { fail(res, err); }
 });
 // 30/11 POST /api/studio/pub-action { action: pub_ideas|pub_mg|pub_mine_wait|pub_skip, idea? } — boutons de l'onglet 📤 Ma pub

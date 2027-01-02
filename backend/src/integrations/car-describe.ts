@@ -3,6 +3,7 @@
 // utilisée quand une voiture est ajoutée sans description (app PARC, Dzaryx, partenaires).
 // Le site la traduit tout seul en EN/AR.
 
+import { ruleText } from './rental-rules.js';
 import { isCar, isWater, kindOf, type Kind } from './vehicle-kinds.js';
 
 export interface CarSpecs {
@@ -52,6 +53,6 @@ export function carDescription(c: CarSpecs): string {
     '',
     pts.map(p => `• ${p}`).join('\n'),
     '',
-    'Récupération et retour à l\'aéroport d\'Oran, sans caution, confirmation rapide sur WhatsApp.',
+    ruleText('Récupération et retour à l\'aéroport d\'Oran, sans caution, confirmation rapide sur WhatsApp.'),
   ].join('\n');
 }

@@ -1,3 +1,11 @@
+## 02/01/2027 (nuit, 4) — Dzaryx fait les pubs « film » lui-même, remplace celles qui sont dépassées, et tout suit (serveur + bot Telegram)
+- **Style « film »** (`marketing/pub-film.ts`) : sans style demandé, une petite histoire de 5 phrases, une image par phrase, titres écrits avec l'histoire, légende avec les conditions du moment et la mention des images IA. Textes refusés et réécrits s'ils contiennent un prix, « vous », « tout inclus », un mot de brochure ou une condition fausse. 20 images ajoutées au catalogue (`pubmg/film/catalogue.json`).
+- **Rendu jamais coupé** : avec peu de mémoire, le film restait incomplet et repartait dans l'ancien style ; il reprend maintenant jusqu'au bout (`pubmg/film/rendu.sh`).
+- **Remplacement** : bouton « Refais ces pubs, mêmes dates » (ou « refais les pubs fausses », action `pub_refaire`). Une à la fois ; la nouvelle ne prend la date de l'ancienne qu'après son oui, avec ou sans sa musique.
+- **Pub renvoyée avec sa musique** : reconnue à la voix (`tgcall/mypub.py`, `pubmg/film/prevues.json`), même sans un mot. Image HD remise, bonne légende, son jour prévu, texte gardé pour les contrôles.
+- **Conditions partout** : description de voiture, prospection et veille des concurrents ne suivaient pas. Un test bloque maintenant tout nouveau texte écrit en dur.
+- **Site modifié** (textes, tarifs) : les réponses aux clients relisent les pages sous 15 à 30 min au lieu de 6 h.
+
 ## 02/01/2027 (nuit, 3) — Conditions changées ou nouveauté : les pubs suivent (serveur seulement)
 - **Surveillance toutes les 15 min** (`marketing/nouveautes.ts`, job `nouveautes`) : âge, caution, durée, kilomètres, assurance, aéroport, permis, acompte ; nouvelle voiture, pack, logement, voiture à vendre, ville ouverte. Annoncé une fois, quand le changement est stable.
 - **Calendrier TikTok relu aussitôt** : légende corrigée toute seule si la vidéo reste vraie ; sinon la pub est signalée avec son jour et ne part pas. Le texte écrit dans la vidéo compte (`pub:said:<id>`), la durée minimum aussi.

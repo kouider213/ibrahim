@@ -87,6 +87,8 @@ export function pageToText(html: string): string {
   const out = s.split('\n').map(x => x.trim()).filter(x => x.length > 1 || /\d|€/.test(x)).join(' | ');
   return out.replace(/^.*?Aller au contenu \| /, '').replace(/ \| Nous utilisons des cookies[\s\S]*$/, '');
 }
+/** Le site vient de changer : les pages gardées 6 h sont relues à la prochaine question. */
+export const forgetPages = (): Promise<unknown> => Promise.all([...new Set(Object.values(PAGE))].map(p => kvSet(`services:page:${p}`, '', 60)));
 async function page(path: string): Promise<string> {
   const k = `services:page:${path}`;
   const old = await kvGet(k).catch(() => null);

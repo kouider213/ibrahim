@@ -19,6 +19,7 @@ def plan_ia(says,cars,env):
     p=f"""Tu es réalisateur de films publicitaires haut de gamme. Voix off, phrase par phrase : {json.dumps(says,ensure_ascii=False)}
 Images disponibles : {json.dumps(cat,ensure_ascii=False)}
 Pour CHAQUE phrase, dans l'ordre, donne {{"lab":"service en 1 à 3 mots MAJUSCULES (vide pour la 1re)","haut":"début du titre, 1 à 3 mots","bas":"fin du titre, 1 à 3 mots","sub":"précision de 2 à 5 mots ou vide","img":["1 ou 2 images de la liste, qui montrent ce que dit la phrase"]}}.
+Images : si une phrase nomme un objet ou un lieu (valise, clé, mer, porte, lit…), son image le montre ; la 1re phrase passe en premier, c'est elle qui arrête le pouce.
 Règles : le titre dit la même chose que la phrase, rien d'inventé (aucun chiffre ni promesse absents de la phrase), français parfait avec accents, chaque image utilisée une seule fois dans toute la pub. Titres en minuscules normales (majuscule au début et aux noms propres seulement), 2 à 5 mots en tout. Tutoiement (ton, ta, tes ; jamais vous, votre). Ne dis jamais qu'une voiture ou un logement est disponible. Réponds par le tableau JSON seul."""
     for m in ('gemini-3.8-flash','gemini-3.5-flash-lite','gemini-3.5-flash'):
         for k in [x for x in dict.fromkeys([env.get('GEMINI_API_KEY')]+(env.get('GEMINI_API_KEYS')or'').split(',')) if x]:
@@ -33,9 +34,12 @@ NOMS={'oran':'Oran','algerie':'Algérie','europe':'Europe','fik':'Fik','concierg
 def casse(t):
     if sum(c.isupper() for c in t)>.5*max(1,sum(c.isalpha() for c in t)): t=' '.join(NOMS.get(sans(re.sub(r"\W",'',w)),w.lower()) if not re.search(r"['’]",w) else w.lower() for w in t.split())
     return t[:1].upper()+t[1:] if t else t
-def scenes(says,cars,env):
+def pied(t):   # « SANS CAUTION · AÉROPORT D'ORAN » → « Sans caution · Aéroport d'Oran »
+    return ' · '.join(re.sub(r"\b([dl]['’])(oran|alg[ée]rie|europe)\b",lambda m:m[1]+m[2].capitalize(),casse(p.strip())) for p in t.split('·') if p.strip())
+def scenes(says,cars,env,ecrans=None):
     ia=plan_ia(says,cars,env) or [{} for _ in says];vus=set();out=[]
     for n,(say,x) in enumerate(zip(says,ia)):
+        x={**x,**((ecrans or [])[n:n+1] or [None])[0]} if n<len(ecrans or []) and isinstance(ecrans[n],dict) else x   # 02/01 : titres écrits avec l'histoire (pub-film.ts)
         im=[i for i in (x.get('img') or []) if isinstance(i,str) and ok_src(i) and i not in vus][:2]
         # un chiffre absent de la voix n'a rien à faire à l'écran
         dit=re.findall(r'\d+',say);bon=lambda s:isinstance(s,str) and not INTERDIT.search(s) and all(c in dit for c in re.findall(r'\d+',s))
@@ -57,11 +61,11 @@ def scenes(says,cars,env):
                 if v: v[-1]+='\u00a0'+t[-1]
             else: v.append(re.sub(r'(?<=\w)([?!])$','\u00a0\\1',t))
         w=v
-        out.append(dict(lab=(x.get('lab') or '')[:22] if n else '',w=w,sub=(x.get('sub') or '')[:38] if bon(x.get('sub') or '') else '',shots=shots))
+        out.append(dict(lab=(x.get('lab') or '')[:22].upper() if n else '',w=w,sub=(x.get('sub') or '')[:38] if bon(x.get('sub') or '') else '',shots=shots))
     return out
 def fabrique(job,d,env,remy):
     os.chdir(F);sys.path.insert(0,str(F));import tts,decoupe
-    i='auto_'+re.sub(r'\W','',str(job['id']))[:20];S=job['cfg']['scenes'];says=[re.sub(r'\s+',' ',s['say']).strip() for s in S if s.get('say')]
+    i='auto_'+re.sub(r'\W','',str(job['id']))[:20];S=job['cfg']['scenes'];says=[re.sub(r'\s+',' ',s['say']).strip() for s in S if s.get('say')];ecrans=[s.get('ecran') for s in S if s.get('say')]
     fin=says.pop() if S[-1].get('type')=='cta' and len(says)>2 else None
     url=fin if fin and re.search('conciergerie',sans(fin)) and len(fin)<90 else 'Réserve sur fik conciergerie point com.'
     lit=lambda t:re.sub(r'fik ?conciergerie\.com','Fik Conciergerie point com',t,flags=re.I)
@@ -76,7 +80,7 @@ def fabrique(job,d,env,remy):
         if max(deb)>34 or min(deb)<6: raise RuntimeError(f'découpe de la voix douteuse {[round(x,1) for x in ds]}')
     for c in cars_dispo(job):
         if not (F/f'car/{c}.png').exists() or (F/f'car/{c}.png').stat().st_mtime<(F.parent/f'cars/{c}.jpg').stat().st_mtime: subprocess.run([PY,'detoure.py',f'../cars/{c}.jpg'],timeout=90)
-    sc=scenes(says,cars_dispo(job),env);foot=re.sub('<[^>]+>','',str(S[-1].get('foot') or '')).strip().title()[:52] or 'Location · Immobilier · Import · Packs'
+    sc=scenes(says,cars_dispo(job),env,ecrans);foot=pied(re.sub('<[^>]+>','',str(S[-1].get('foot') or '')).strip())[:52] or 'Location · Immobilier · Import · Packs'
     J=dict(foot=foot,scenes=sc,sign=len(says),url_v=len(says)+1)
     m=job['cfg'].get('music')
     if m and (F.parent/m).exists(): J['musique']=str(F.parent/m)

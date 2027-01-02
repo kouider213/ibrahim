@@ -8,6 +8,7 @@
  *    rapporterait en location chez FIK (prix/jour d'un modèle équivalent × taux d'occupation réel) → mois pour la rembourser.
  *    Mercredi 9h30 + à la demande.
  */
+import { ruleText } from './rental-rules.js';
 import { kvJson, kvPut, tg, research, extractJson } from './ai-util.js';
 import { supabase } from './supabase.js';
 
@@ -55,10 +56,10 @@ interface Comp { agency: string; car: string; price_da: number; caution?: string
 
 export async function radarScan(): Promise<{ comps: Comp[]; text: string }> {
   const f = await fleet();
-  const raw = await research(`Tu es le radar de la concurrence de FIK Conciergerie (location de voitures à Oran, sans caution).
+  const raw = await research(`Tu es le radar de la concurrence de FIK Conciergerie (location de voitures à Oran, ${ruleText('sans caution')}).
 Cherche sur le web (5 recherches maximum, va vite) les prix ACTUELS de location de voitures à Oran chez les autres agences (leurs sites, pages Facebook, annonces Ouedkniss visibles dans les résultats de recherche, comparateurs). Note pour chaque offre : agence, voiture, prix par jour en DA (convertis si en €), caution demandée, lien.
 Nos prix FIK (1 € = ${Math.round(f.rate)} DA au square) :\n${f.text}
-Puis compare : sur quelles voitures / catégories une agence est NETTEMENT moins chère (> 15 %) que FIK, et où FIK est le moins cher. Pense à l'argument « sans caution » de FIK.
+Puis compare : sur quelles voitures / catégories une agence est NETTEMENT moins chère (> 15 %) que FIK, et où FIK est le moins cher. Pense aux conditions de FIK : ${ruleText('sans caution, kilométrage illimité')}.
 ${DA_RULE}
 Un prix « à partir de / dès » compte (mets car = « dès » + catégorie si le modèle n'est pas dit).
 Termine par ce JSON : {"comps":[{"agency":"","car":"","price_da":0,"caution":"","source":"url"}],"summary":"5 lignes : où FIK est cher, où FIK est bien placé, la riposte conseillée (sans casser les prix)"}`, { rounds: 6, sessionId: 'radar' });

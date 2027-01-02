@@ -973,19 +973,21 @@ export function syncPubAgenda(): Promise<string> {
 }
 
 /** Pub prête → choix sur Telegram + rappel au meilleur créneau (remplacé par la publication s'il choisit « plus tard »). */
-export async function offerPubChoice(job: StudioJob, prime?: { at: Date; label: string }, video?: string): Promise<void> {
+export async function offerPubChoice(job: StudioJob, prime?: { at: Date; label: string }, video?: string, rep?: { id: string; title: string; at: string }): Promise<void> {
   const { createDecision } = await import('../integrations/conscience.js');
   const opts: Array<{ label: string; tool: string; input: Record<string, unknown> }> = [
     { label: '✅ Valider et publier sur TikTok maintenant', tool: 'video_studio', input: { action: 'publish_tiktok', job_id: job.id } },
   ];
-  if (prime && prime.at.getTime() - Date.now() > 20 * 60_000)
+  if (rep) { opts.length = 0; opts.push({ label: '✅ Elle remplace l\'ancienne, même date', tool: 'video_studio', input: { action: 'publish_tiktok', job_id: job.id, at: rep.at } }); }   // 02/01
+  else if (prime && prime.at.getTime() - Date.now() > 20 * 60_000)
     opts.push({ label: `⏰ Valider et publier ${prime.label.replace(/\s*\(.*\)\s*$/, '')} (heure d'Oran)`, tool: 'video_studio', input: { action: 'publish_tiktok', job_id: job.id, at: prime.at.toISOString() } });
   // 30/11 Kouider : « il me propose pas le truc quand je vais rajouter une musique et lui renvoyer pour qu'il la publie au bon moment »
   opts.push({ label: '🎵 J\'ajoute ma musique et je te la renvoie', tool: 'video_studio', input: { action: 'pub_mine_wait', job_id: job.id } });
   opts.push({ label: '🔄 Fais-en une autre, autre style', tool: 'video_studio', input: { action: 'pub_mg' } });   // 27/12 : jamais un des 4 derniers styles
   opts.push({ label: '❌ Ne pas la publier', tool: 'video_studio', input: { action: 'publish_tiktok', job_id: job.id, decline: true } });
-  if (prime) await editSlots(l => [...l.filter(s => s.jobId !== job.id), { jobId: job.id, at: prime.at.toISOString(), mode: 'remind', title: job.title }]);
+  if (prime && !rep) await editSlots(l => [...l.filter(s => s.jobId !== job.id), { jobId: job.id, at: prime.at.toISOString(), mode: 'remind', title: job.title }]);
   // 01/12 : « il m'envoie ça sans que je voie la vidéo » → la vidéo part AVEC les boutons (bot des notifs)
+  if (rep) { await createDecision(`🎬 « ${job.title} » est prête : je l'ai refaite pour remplacer « ${rep.title} », prévue ${whenFr(rep.at)}. Tu la gardes ?`, opts, true, video); return; }
   await createDecision(`🎬 Ta pub « ${job.title} » est prête${video ? '' : ' (vidéo juste au-dessus, dans Dzaryx)'}. Tu la valides et je la publie sur ton TikTok ?`, opts, true, video);
 }
 
@@ -1142,6 +1144,8 @@ export async function publishPubTool(input: Record<string, unknown>): Promise<st
   if ((await postedPubIds()).some(p => p.id === job.id)) { await unplan(); return `ℹ️ « ${job.title} » est déjà publiée sur TikTok.`; }
   const at = input['at'] ? Date.parse(String(input['at'])) : NaN;
   if (at && at - Date.now() > 5 * 60_000) {
+    const rep = await (await import('./pub-film.js')).replaceOf(job.id).catch(() => null);   // 02/01 : l'ancienne laisse sa place
+    if (rep && Math.abs(Date.parse(rep.at) - at) < 12 * 3600_000) await editSlots(l => l.filter(s => s.jobId !== rep.id));
     const { shared, moved } = await placePub(job, new Date(at).toISOString());
     if (shared) return `⚠️ Une autre pub est déjà prévue ce jour-là, et c'est 1 pub par jour. Choisis un autre jour.`;
     return `⏰ C'est validé : je publie « ${job.title} » sur ton TikTok ${whenFr(new Date(at).toISOString())}, et je te préviens quand c'est en ligne.${moved ? `\n🔁 1 pub par jour : « ${moved.title} » passe au ${whenFr(moved.at)}.` : ''}`;

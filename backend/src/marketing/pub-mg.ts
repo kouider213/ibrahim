@@ -66,6 +66,7 @@ async function rememberCars(s: Script): Promise<void> {
 const CLIPS = ['home', 'list', 'dates', 'form', 'poles', 'immo', 'packs', 'vente', 'importv', 'concierge', 'entreprises'];
 const TYPES = ['hook', 'strike', 'logo', 'cars', 'check', 'photo', 'site', 'urg', 'poles', 'service', 'pov', 'cta'];
 const FORMATS = [
+  { id: 'film', name: 'Film (le style choisi par Kouider)', how: 'une petite histoire vécue, une image par phrase, un seul avantage, puis l\'appel' },
   { id: 'probleme', name: 'Problème → solution', how: 'hook choc, ce qui énerve (strike), la solution FIK (logo), les voitures, les avantages (check), le site, CTA' },
   { id: 'raisons', name: '3 raisons', how: 'hook « 3 raisons de… », raison 1/2/3 (photo, check, site avec pill RAISON n), urgence, CTA' },
   { id: 'pov', name: 'POV', how: 'hook « POV : … », étapes vécues (check icon num), logo, voitures, avantages, photo émotion, site, CTA' },
@@ -324,7 +325,8 @@ export async function writeScript(input: Record<string, unknown>): Promise<{ scr
   const v = await variety(), look = nextLook(v.look);
   const said0 = codeFormatAsked(idea);
   // consigne libre = le cerveau écrit SON idée ; rien de demandé = format neuf, poussé par ce qui marche sur les réseaux
-  const want = asked || said0 || concept?.format || (idea ? pickFormat(SHORT_FORMATS.map(f => f.id).filter(f => !CODE_FORMATS.includes(f)), v.hist, v.mech) : pickFormat(SHORT_FORMATS.map(f => f.id), v.hist, v.mech));
+  // 02/01 : sans style demandé = « film », comme les pubs du calendrier ; duel, devine, billet… viennent des idées ou sur demande
+  const want = asked || said0 || (concept?.format && [...CODE_FORMATS, 'histoire', 'vitrine', 'question'].includes(concept.format) ? concept.format : 'film');
   const fmt = FORMATS.find(x => x.id === want) ?? SHORT_FORMATS[0]!;
   if (CODE_FORMATS.includes(fmt.id)) {
     await carRotation();
@@ -334,6 +336,22 @@ export async function writeScript(input: Record<string, unknown>): Promise<{ scr
   }
   const theme = nextTheme(v.themes);
   const said = (x: Script) => claimsNow(`${x.title} ${x.caption} ${x.hashtags.join(' ')} ${JSON.stringify(x.scenes)}`, now);
+  if (fmt.id === 'film') {
+    const F = await import('./pub-film.js'), R = await import('../integrations/rental-rules.js'), { pubHistory } = await import('./tiktok-pub.js');
+    const hist = (await pubHistory().catch(() => [])) as Array<{ hook?: string; theme?: string }>, sujet0 = concept || idea ? '' : F.filmSubject(hist.slice(0, 6).map(h => h.theme ?? ''));
+    const sujet = concept ? `IDÉE CHOISIE PAR KOUIDER : « ${concept.title} » : ${concept.pitch}. 1re phrase : « ${concept.hook} ».` : idea ? `Consigne de Kouider (corrige l'orthographe, garde son sens) : « ${idea} ».` : `Sujet : ${sujet0}.`;
+    const base = { facts: await facts(), vrais: trueAdvantages(cond), sujet, deja: hist.slice(0, 6).map(h => h.hook ?? '').filter(Boolean) };
+    let fix = '', out: Script | null = null;
+    for (let i = 0; i < 3 && !out; i++) {
+      const t = F.filmText(await askJson<Record<string, unknown>>(SYS, F.filmPrompt({ ...base, fix }), 2000));
+      const rental = /voiture|location|lou(?:er|e)\b|a[ée]roport|route|cl[ée]s/i.test(t.says.join(' ')) && !/import|occasion|douane|d['’]europe|vendre|appartement|ton bien/i.test(t.says.join(' '));
+      const s = cleanScript({ title: t.title, caption: F.filmCaption(t.caption, { age: R.minAgeFor(), days: cond.min_days, rental }), hashtags: t.hashtags, scenes: F.filmScenes(t.says, pubFoot(cond), t.ecrans) }, cond);
+      const bad = [...F.filmIssues(t.says), ...F.filmLabelIssues(t), ...said(s).map(x => `${x} n'est plus vrai`), ...(s.scenes.length < t.says.length ? ['une phrase interdite (prix, gratuit, disponible, offert)'] : [])];
+      if (bad.length) { fix = `\nTA VERSION PRÉCÉDENTE ÉTAIT REFUSÉE : ${bad.join(' ; ')}. Corrige.`; console.warn('[pub-film] refusé :', bad.join(' ; ')); } else out = s;
+    }
+    if (out) { out.trans = look.trans; if (sujet0) out.theme = sujet0; return { script: out, concept, fmt, idea }; }
+    return { script: { title: '', caption: '', hashtags: [], scenes: [] }, concept, fmt, idea };   // → « script raté, réessaie »
+  }
   const write = async (fix = ''): Promise<Script> => { const raw = await askJson<Partial<Script>>(SYS, `${await facts()}
 AVANTAGES À DIRE (les seuls vrais aujourd'hui) : ${trueAdvantages(cond).join(', ')}. Une ancienne pub ou un ancien chiffre qui dit autre chose n'est plus valable.${fix}
 
@@ -387,7 +405,9 @@ export async function createMgPub(input: Record<string, unknown>, actor = 'kouid
     step: '🖥️ Voix + animation sur le serveur…', progress: 10, estimateUsd: 0, costUsd: 0, shotsDone: 0, shotsTotal: script.scenes.length,
     createdAt: now, updatedAt: now, actor, caption: `${script.caption}\n\n${script.hashtags.join(' ')}`.trim() };
   await registerJob(job);
-  await kvSet(META_KEY(job.id), JSON.stringify({ script, concept: concept ?? null, idea, format: fmt.id }), 7 * 86_400);
+  const rep = input['remplace'] as { id: string; title: string; at: string } | undefined;   // 02/01 : refait une pub du calendrier (pub-film.ts)
+  if (rep?.id && rep.at) await (await import('./pub-film.js')).setReplace(job.id, rep);
+  await kvSet(META_KEY(job.id), JSON.stringify({ script, concept: concept ?? null, idea, format: fmt.id }), 200 * 86_400);   // 02/01 : 7 j → une pub placée loin au calendrier n'était plus relue quand les conditions changeaient
   const payload = { id: job.id, title: script.title, cfg: { scenes: script.scenes, trans: script.trans }, cars: CAR_URLS };
   const r = await (emit ? emit(payload) : cloudEmit<{ ok: boolean; error?: string }>('cloud:pubmg', payload, 30_000))
     .catch(e => ({ ok: false, error: e instanceof Error ? e.message : String(e) }));
@@ -416,7 +436,7 @@ export async function pubMgDone(b: { id?: string; ok?: boolean; url?: string; ur
   }
   Object.assign(job, { status: 'done', step: 'Terminé ✅', progress: 100, url: b.url }); await saveJob(job);
   const meta = JSON.parse((await kvGet(META_KEY(job.id)).catch(() => null)) ?? '{}') as Record<string, unknown>;
-  await kvSet(META_KEY(job.id), JSON.stringify({ ...meta, url_nm: b.url_nm }), 7 * 86_400).catch(() => {});
+  await kvSet(META_KEY(job.id), JSON.stringify({ ...meta, url_nm: b.url_nm }), 200 * 86_400).catch(() => {});
   const { bestPostSlots, loadLearnedSlots, offerPubChoice } = await import('./tiktok-pub.js');
   await loadLearnedSlots().catch(() => {});
   const slots = bestPostSlots(); const prime = await (await import('./tiktok-pub.js')).planSlot('', job.id).catch(() => slots.find(s => s.prime) ?? slots[0]);   // 30/11 : 1 pub par jour
@@ -424,7 +444,8 @@ export async function pubMgDone(b: { id?: string; ok?: boolean; url?: string; ur
   // Plus de vidéo en double dans le chat Dzaryx, plus de pavés (musique, pack TikTok, conseils) : la légende de l'équipe est gardée en silence.
   const sc = (meta['script'] as Script | undefined)?.scenes ?? [];
   const isImport = IMPORT_IDS.includes(String(meta['format'] ?? ''));   // légende écrite pour l'importation : l'équipe la remplacerait par des arguments de location
-  const pack = isImport ? null : await teamPack(`Pub animée de Dzaryx « ${job.title} ». Voix off : ${sc.map(x => x.say).join(' ').slice(0, 1500)}`);
+  const isFilm = meta['format'] === 'film';   // 02/01 : sa légende est écrite avec le film (conditions du moment + images IA signalées)
+  const pack = isImport || isFilm ? null : await teamPack(`Pub animée de Dzaryx « ${job.title} ». Voix off : ${sc.map(x => x.say).join(' ').slice(0, 1500)}`);
   if (pack) { job.caption = `${pack.caption}\n\n${pack.hashtags.join(' ')}`.trim(); await saveJob(job); }
   void slots; void packText;
   if (isImport && prime && await autoPublish(String(meta['format']))) {
@@ -433,7 +454,8 @@ export async function pubMgDone(b: { id?: string; ok?: boolean; url?: string; ur
     await createDecision(`🚢 Campagne importation : « ${job.title} ». ${said}`, [{ label: '👍 Parfait', say: 'Parfait, elle part toute seule.' }, { label: '❌ Ne pas la publier', tool: 'video_studio', input: { action: 'publish_tiktok', job_id: job.id, decline: true } }], true, b.url_nm ?? b.url);
     return;
   }
-  await offerPubChoice(job, prime, b.url_nm ?? b.url).catch(e => console.warn('[pub-mg] choix :', e instanceof Error ? e.message : e));
+  const rep = await (await import('./pub-film.js')).replaceOf(job.id).catch(() => null);
+  await offerPubChoice(job, prime, b.url_nm ?? b.url, rep ?? undefined).catch(e => console.warn('[pub-mg] choix :', e instanceof Error ? e.message : e));
 }
 
 // ── L'équipe TikTok sur chaque pub (la sienne ou celle de Dzaryx) ───────────
@@ -515,27 +537,34 @@ export async function skipPubToday(): Promise<string> {
 // 01/12 : il envoie 3 pubs d'un coup (album Telegram / plusieurs fichiers dans l'app) → traitées une par une,
 // sinon les 3 lisaient les mêmes créneaux libres et tombaient le même jour.
 let myPubChain: Promise<unknown> = Promise.resolve();
-export function importMyPub(url: string, note = '', describe = '', at = ''): Promise<string> {
-  const run = myPubChain.then(() => importMyPubOne(url, note, describe, at));
+/** 02/01/2027 : pub « film » reconnue par le VPS (tgcall/mypub.py) : titre, légende, jour et texte de la vidéo déjà connus. */
+export interface FilmPub { id: string; title: string; caption: string; at: string; said?: string }
+export function importMyPub(url: string, note = '', describe = '', at = '', film?: FilmPub): Promise<string> {
+  const run = myPubChain.then(() => importMyPubOne(url, note, describe, at, film?.title && film.caption ? film : undefined));
   myPubChain = run.catch(() => {});
   return run;
 }
-async function importMyPubOne(url: string, note = '', describe = '', at = ''): Promise<string> {
+async function importMyPubOne(url: string, note = '', describe = '', at = '', film?: FilmPub): Promise<string> {
+  // Son jour prévu, sauf s'il dit autre chose avec la vidéo ou si le jour est déjà pris (on ne déplace pas une autre pub)
+  if (film && !at && Date.parse(film.at) > Date.now() + 10 * 60_000 && !/\b(maintenant|tout de suite|demain|ce soir|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|\d{1,2} (?:janvier|f[ée]vrier|mars))\b/i.test(note)) {
+    const { dayTaken, pubSlots } = await import('./tiktok-pub.js'); if (!dayTaken(await pubSlots(), '', film.at)) at = film.at;
+  }
   const { registerJob } = await import('./video-studio.js');
-  const known = await knownAd(url).catch(e => { console.warn('[campagne] reconnaissance :', e); return null; });   // 27/12 : une pub de la campagne avec sa musique
+  const known = film ? null : await knownAd(url).catch(e => { console.warn('[campagne] reconnaissance :', e); return null; });   // 27/12 : une pub de la campagne avec sa musique
   if (known) {   // la loi a changé depuis la vidéo : on ne publie pas une règle fausse
     const L = await import('../integrations/import-law.js'); if (L.staleAds(await L.loadLaw()).includes(known.id)) return `⛔ Je ne publie pas la pub ${adLetter(known.id)} : la loi a changé et elle dit l'ancienne règle. Prends-en une autre, celle-ci est à refaire.`;
   }
   if (known) await markReceived(known.id).catch(e => console.warn('[campagne]', e));
-  const pack = known ? null : await teamPack(`Kouider a fait SA pub TikTok (vidéo avec sa musique) pour FIK Conciergerie.
+  const pack = known || film ? null : await teamPack(`Kouider a fait SA pub TikTok (vidéo avec sa musique) pour FIK Conciergerie.
 ${describe ? `Ce qu'on voit/entend dans la vidéo : ${describe.slice(0, 1500)}\n` : ''}${note ? `Ce qu'il a écrit avec : « ${note} »` : ''}`);
-  let title = known?.script.title ?? pack?.title ?? '', caption = known ? `${known.script.caption}\n\n${known.script.hashtags.join(' ')}` : pack ? `${pack.caption}\n\n${pack.hashtags.join(' ')}`.trim() : '';
+  let title = film?.title ?? known?.script.title ?? pack?.title ?? '', caption = film ? film.caption : known ? `${known.script.caption}\n\n${known.script.hashtags.join(' ')}` : pack ? `${pack.caption}\n\n${pack.hashtags.join(' ')}`.trim() : '';
   if (!title) title = `Ta pub du ${new Date().toLocaleDateString('fr-FR', { timeZone: 'Africa/Algiers', day: 'numeric', month: 'long' })}`;
   if (!caption) caption = '🚗 Ta voiture t\'attend à l\'aéroport d\'Oran. Réserve sur fikconciergerie.com\n\n#oran #algerie #locationvoiture #diaspora #fikconciergerie';
   const now = new Date().toISOString();
   const job: StudioJob = { id: randomUUID().slice(0, 8), planId: 'pub', title, model: 'gratuit', status: 'done', step: 'Ta pub ✅', progress: 100,
     estimateUsd: 0, costUsd: 0, shotsDone: 0, shotsTotal: 0, createdAt: now, updatedAt: now, actor: 'kouider', url, caption };
   await registerJob(job);
+  if (film?.said) await kvSet(`pub:said:${job.id}`, film.said, 200 * 86_400).catch(() => {});   // relu si les conditions changent (nouveautes.ts)
   const mine = JSON.parse((await kvGet(MINE_KEY).catch(() => null)) ?? '[]') as Array<{ id: string; at: string; title: string }>;
   mine.unshift({ id: job.id, at: now, title });
   await kvSet(MINE_KEY, JSON.stringify(mine.slice(0, 30)), 180 * 86_400).catch(() => {});
@@ -603,7 +632,10 @@ ${describe ? `Ce qu'on voit/entend dans la vidéo : ${describe.slice(0, 1500)}\n
     const orig = await getStudioJob(forJob).catch(() => null);
     const { dropPubSlots, planSlot, publishPubTool } = await import('./tiktok-pub.js');
     await dropPubSlots(forJob).catch(() => {});
-    const slot = await planSlot(note, job.id);
+    const PF = await import('./pub-film.js'), rep = await PF.replaceOf(forJob).catch(() => null);   // 02/01 : refaite pour remplacer une pub → elle garde la date de l'ancienne
+    if (rep) await PF.setReplace(job.id, rep);
+    if (orig?.caption && !known && !film) { const text = await (await import('./nouveautes.js')).adText(forJob).catch(() => ''); if (text) await kvSet(`pub:said:${job.id}`, text.slice(0, 6000), 200 * 86_400).catch(() => {}); }
+    const slot = rep ? { at: new Date(rep.at), label: new Date(rep.at).toLocaleString('fr-FR', { timeZone: 'Africa/Algiers', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) } : await planSlot(note, job.id);
     await publishPubTool({ job_id: job.id, at: slot.at });
     if (pack) await queueTelegramMessage(packText(pack, slots), undefined, 'kouider', undefined, true).catch(() => {});
     return [`🎵 Bien reçu, ta version avec ta musique${orig ? ` remplace « ${orig.title} »` : ''}.`,

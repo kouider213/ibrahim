@@ -1436,10 +1436,11 @@ def mypub_compress(path: str) -> str | None:
     return out
 
 
-from mypub import mypub_hd   # image HD d'origine + sa musique au bon volume
+from mypub import mypub_film, mypub_hd   # image HD d'origine + sa musique au bon volume
 
 
-async def save_mypub(path: str, caption: str, frames: list[str], audio: str | None, actor: str) -> dict:
+async def save_mypub(path: str, caption: str, frames: list[str], audio: str | None, actor: str, film: dict | None = None) -> dict:
+    film = film or await asyncio.to_thread(mypub_film, path)
     hd = await asyncio.to_thread(mypub_hd, path)
     if hd:
         path = hd
@@ -1452,6 +1453,8 @@ async def save_mypub(path: str, caption: str, frames: list[str], audio: str | No
             if r.status >= 400:
                 raise RuntimeError(f'stockage HTTP {r.status}: {(await r.text())[:150]}')
         describe = ''
+        if film:   # pub à nous : titre, légende et jour déjà connus
+            return await api('/api/studio/my-pub', {'url': up['publicUrl'], 'text': caption, 'describe': f"{film['title']}. {film['said'][:900]}", 'film': film}, actor, 180)
         try:   # ce qu'on voit / entend → légende fidèle (facultatif)
             seen = await api('/api/jarvis/video-read', {'frames': [{'base64': f, 'mime': 'image/jpeg'} for f in frames[:10]], 'caption': caption,
                                                         **({'audio': audio, 'audioMime': 'audio/mpeg'} if audio else {})}, actor, 120)
@@ -1828,10 +1831,12 @@ async def on_message(_, msg: Message) -> None:
                             mine = bool((await api('/api/studio/my-pub/waiting', {}, actor, 15)).get('waiting'))
                         except Exception as e:
                             log.warning('mypub waiting: %s', e)
+                    film = None if msg.video_note or (caption and (RUSH_CMD.search(caption) or EDL_CMD.search(caption))) else await asyncio.to_thread(mypub_film, path)
+                    mine = mine or bool(film)   # 02/01 : une de nos pubs revenue avec sa musique, même sans un mot
                     if mine:
                         await msg.reply_text('🎬 Ta pub : je la prépare pour TikTok (légende + meilleur moment, 1 min environ)…')
                         try:
-                            out = await save_mypub(path, caption, frames, audio, actor)
+                            out = await save_mypub(path, caption, frames, audio, actor, film)
                         except Exception as e:
                             log.warning('mypub: %s', e)
                             out = {'text': f'❌ Pub pas reçue : {str(e)[:150]}'}

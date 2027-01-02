@@ -20,7 +20,7 @@ const r = reviewAd({ title: 'La corniche', caption: cap, said: 'Kilométrage ill
 assert.equal(r.state, 'caption'); assert.match(r.state === 'caption' ? r.caption : '', /dès 30 ans, 3 jours minimum/);
 assert.deepEqual(reviewAd({ title: 'La corniche', caption: cap, said: 'Zéro caution · Dès 35 ans' }, now, ruleText), { state: 'false', why: ['« 35 ans »'] });
 useRulesForTest(DEFAULT_RULES); assert.equal(reviewAd({ title: 'La corniche', caption: cap, said: 'Zéro caution · Dès 35 ans' }, { cond: C, ages: [35], cars: [] }, ruleText).state, 'ok');
-const t = changeMessage(d, { fixed: ['La corniche'], bad: [{ title: 'Zéro caution', at: '2027-01-28T19:30:00Z', why: ['« sans caution »'] }], blind: 1 });
+const t = changeMessage(d, { fixed: ['La corniche'], bad: [{ id: 'x1', title: 'Zéro caution', at: '2027-01-28T19:30:00Z', why: ['« sans caution »'] }], blind: 1 });
 assert.match(t, /Alger/); assert.match(t, /jeudi 28 janvier : « Zéro caution »/); assert.doesNotMatch(t, /undefined|NaN/);
 assert.equal(newsText([]), ''); assert.match(newsText([{ kind: 'pack', id: '2', name: 'Pack Aïd', at: '2027-01-02T12:00:00Z' }]), /pack « Pack Aïd » depuis le 2 janvier/);
 console.log('✅ nouveautes'); process.exit(0);

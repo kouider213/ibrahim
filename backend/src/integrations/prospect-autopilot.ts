@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { ruleText } from './rental-rules.js';
 import { env } from '../config/env.js';
 import { supabase } from './supabase.js';
 import { multiProviderWebSearch, jinaAuthHeaders } from './web-search-provider.js';
@@ -56,7 +57,7 @@ sur devis (packs Essentiel/Premium/Signature : hébergement + véhicules pour em
 let siteCache: { text: string; at: number } | null = null;
 
 async function getSiteInfo(): Promise<string> {
-  if (siteCache && Date.now() - siteCache.at < 24 * 3600_000) return siteCache.text;
+  if (siteCache && Date.now() - siteCache.at < 3600_000) return siteCache.text;
   const read = async (path: string) => {
     try {
       const { data } = await axios.get(`https://r.jina.ai/${SITE_URL}${path}`, { headers: jinaAuthHeaders(), timeout: 20_000 });
@@ -65,7 +66,7 @@ async function getSiteInfo(): Promise<string> {
   };
   const [home, b2b] = await Promise.all([read('/'), read('/entreprises')]);
   const text = [home.slice(0, 3500), b2b.slice(0, 2500)].filter(t => t.length > 200).join('\n\n---\n\n');
-  siteCache = { text: text || SITE_FALLBACK, at: Date.now() };
+  siteCache = { text: text || ruleText(SITE_FALLBACK), at: Date.now() };
   return siteCache.text;
 }
 
